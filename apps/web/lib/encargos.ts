@@ -149,7 +149,8 @@ export async function reservarEncargo(c: PoolClient, x: { negocio: string; userI
   const F = campos.flat().flatMap((k) => (k.foto ? [k.foto] : []));
   if (F.length) {
     const suyas = (await c.query(
-      `select 1 from media where id = any($1::uuid[]) and uploaded_by = $2::uuid and owner_kind = 'user' and private and status = 'visible' and purged_at is null and url = '/api/medios/privada/' || id::text`, [F, x.userId])).rowCount ?? 0;
+      `select 1 from media where id = any($1::uuid[]) and uploaded_by = $2::uuid and owner_kind = 'user' and private and status = 'visible' and purged_at is null and url = '/api/medios/privada/' || id::text
+          and not exists (select 1 from rentals r where r.damage_photo = media.id)`, [F, x.userId])).rowCount ?? 0;
     if (suyas !== new Set(F).size || suyas !== F.length) return no("Sube la foto otra vez.", "Upload the photo again.");
   }
   await c.query(`select encargo_candado($1, $2::date)`, [x.negocio, x.fecha]);
@@ -292,12 +293,12 @@ export async function cancelarEncargoNegocio(x: { negocio: string; numero: strin
 export async function devolverEncargo(opId: string, actorId: string | null): Promise<DevCancelar> {
   const leer = async () => (await qAcceso<{ pid: string; st: string; amt: number; ref: number }>({ sistema: "encargos" },
     `select id::text as pid, status as st, amount_cents as amt, refunded_cents as ref from payments where operation_id = $1::bigint and kind = 'full' order by id desc limit 1`, [opId])).rows[0];
-  let y = await leer(), resulto = false;
+  let y = await leer();
   if (!y) return { e: "nada", monto: 0 };
   if (y.st === "held") {
     const s = await soltarRetencion(opId, SOLTAR);
     if (s.e === "retenida") return { e: "retenida", monto: s.monto };
-    y = (await leer())!; resulto = true;
+    y = (await leer())!;
   }
   if (y.st === "released") return { e: "liberada", monto: y.amt };
   if (!["captured", "partially_refunded", "refunded"].includes(y.st)) return { e: "nada", monto: 0 };
@@ -305,8 +306,8 @@ export async function devolverEncargo(opId: string, actorId: string | null): Pro
   const pend = (await db().query<{ id: string }>(`select id::text from refunds where payment_id = $1::bigint and idem_key = $2 and status = 'pending' and manual_at is null`, [y.pid, llave])).rows[0];
   if (pend) await ejecutarDevolucionPago(pend.id, { nadieMira: true });
   const d = (await devDeLaLlave(y.pid, llave)) ?? (await devolverAlCancelar({ id: opId, pay: y.st, pid: y.pid, amount: y.amt, refunded: y.ref }, { actorId, motivo: MOTIVO.es, idem: llave, por: "policy" }));
-  // La alerta «resultó cobrada» (soltarRetencion) pide mirarlo a mano: con la devolución hecha ya no hace falta.
-  if (resulto && d.e === "hecha") await (await import("./dinero-alertas")).cerrarAlertaSola("hold_stuck", `cobrada:${y.pid}`,
+  // La alerta «resultó cobrada» (soltarRetencion, la ponga quien la ponga) pide mirarlo a mano: con la devolución hecha ya no hace falta.
+  if (d.e === "hecha") await (await import("./dinero-alertas")).cerrarAlertaSola("hold_stuck", `cobrada:${y.pid}`,
     { es: "Cerrada sola: era un encargo cancelado y se devolvió completo.", en: "Closed by itself: it was a cancelled special order and it was fully refunded." }).catch(() => false);
   return d;
 }

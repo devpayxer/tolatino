@@ -1,6 +1,7 @@
 import "server-only";
+import type { PoolClient } from "pg";
 import { ponerAcceso, qAcceso } from "./acceso-db";
-import { capturaSinRespuesta, cobrarOperacion } from "./cobros";
+import { CAPTURA_TERMINAL, cobrarOperacion } from "./cobros";
 import { db, tx } from "./db";
 import { dineroAlCancelar, dineroAlNegocio, type DevCancelar } from "./devolucion-cancelar";
 import { usd } from "./dinero-comun";
@@ -77,9 +78,14 @@ export async function cancelarEncargoCliente(userId: string, numero: string, mot
 export type CobroEncargo = "cobrado" | "pendiente" | "efectivo" | "rechazada" | "cancelado";
 /* Cobra lo retenido. Un «no» claro de la tarjeta deshace la aceptación, con el candado y solo si el cobro sigue retenido (otro pudo cobrarlo o cancelarlo
    mientras tanto); lo retenido se suelta y, si resultó cobrado, se devuelve. */
+/* Revisión de P-2 · Un «no» es solo lo que dice el banco o que el intento ya no se deja cobrar. Los pagos apagados, una llave mal puesta o cualquier otro error nuestro
+   dejan el cobro pendiente y el barrido lo repite: no tumban un encargo bueno ni le dicen a la persona que su tarjeta falló. */
+const TARJETA_NO = new Set([...CAPTURA_TERMINAL, "card_declined", "insufficient_funds", "expired_card", "incorrect_cvc", "authentication_required"]);
 export async function cobrarEncargo(opId: string): Promise<CobroEncargo> {
-  const r = await cobrarOperacion(opId);
-  if (r && !r.ok && !capturaSinRespuesta(r)) {
+  // Solo se cobra lo que sigue en pie: si el proceso murió después de cancelarlo, el barrido vuelve por aquí y no debe cobrar para luego devolver.
+  const enPie = (await db().query(`select 1 from operations where id = $1::bigint and status = 'confirmed'`, [opId])).rowCount;
+  const r = enPie ? await cobrarOperacion(opId) : null;
+  if (r && !r.ok && TARJETA_NO.has(r.codigo)) {
     const quitado = await tx(async (c) => {
       await ponerAcceso(c, { sistema: "encargos" });
       const o = (await c.query<{ status: string; stage: string | null }>(
@@ -98,6 +104,17 @@ export async function cobrarEncargo(opId: string): Promise<CobroEncargo> {
     `select o.status as st, o.cancel_reason as por, (select p.status from payments p where p.operation_id = o.id and p.kind = 'full' order by p.id desc limit 1) as pay from operations o where o.id = $1::bigint`, [opId])).rows[0];
   if (x?.st === "cancelled") return x.por === "tarjeta" ? "rechazada" : "cancelado";
   return !x?.pay ? "efectivo" : x.pay === "held" ? "pendiente" : x.pay === "released" ? "cancelado" : "cobrado";
+}
+/* Antes de «Entregado» en Comida (en Tiendas lo hace entregarPagado): se intenta cobrar lo pendiente, y con el candado se mira si ya quedó. */
+export async function cobrarAntesDeEntregar(negocio: string, numero: string): Promise<void> {
+  const o = (await qAcceso<{ id: string }>({ sistema: "encargos" },
+    `select o.id::text from operations o join operation_encargos e on e.operation_id = o.id where o.business_id = $1 and o.number = $2 and o.kind = 'order' and o.status = 'confirmed'
+        and (now() at time zone (select timezone from cities where id = o.city_id))::date >= e.fecha and exists (select 1 from payments p where p.operation_id = o.id and p.kind = 'full' and p.status = 'held')`, [negocio, numero])).rows[0];
+  if (o) await cobrarOperacion(o.id);
+}
+export async function sigueSinCobrar(c: PoolClient, opId: string): Promise<boolean> {
+  await ponerAcceso(c, { sistema: "encargos" });
+  return ((await c.query(`select 1 from payments where operation_id = $1::bigint and kind = 'full' and status = 'held'`, [opId])).rowCount ?? 0) > 0;
 }
 const una = async (k: string) => ((await db().query(`insert into notif_once (key) values ($1) on conflict do nothing`, [k])).rowCount ?? 0) > 0;
 /* Después de aceptar (y otra vez desde el barrido, si el proceso murió o el cobro quedó pendiente): cobrar, decirlo una vez y mandar el recibo al cobrar. */
@@ -156,13 +173,13 @@ async function recordarEncargos(): Promise<void> {
 async function terminarPendientes(): Promise<void> {
   const L = (await qAcceso<{ id: string }>({ sistema: "encargos" },
     `select o.id::text from operation_encargos e join operations o on o.id = e.operation_id
-       left join lateral (select p.status as st from payments p where p.operation_id = o.id and p.kind = 'full' order by p.id desc limit 1) p on true
+       left join lateral (select p.status as st, p.failure_code as fallo from payments p where p.operation_id = o.id and p.kind = 'full' order by p.id desc limit 1) p on true
       where e.fecha > (now() - interval '30 days')::date and o.confirmed_at < now() - interval '1 minute'
-        and (o.status = 'confirmed' and (p.st = 'held' and o.stage in ('accepted', 'preparing')
+        and (o.status = 'confirmed' and (p.st = 'held' and (o.stage in ('accepted', 'preparing') or o.stage = 'ready' and coalesce(p.fallo, '') <> all($1::text[]))
                or p.st = 'captured' and not exists (select 1 from notif_once n where n.key = 'enc_cobrado:' || o.id)
                or o.confirmed_at > now() - interval '3 days' and not exists (select 1 from notif_once n where n.key = 'enc_ok:' || o.id || ':' || o.user_id))
              or o.status = 'cancelled' and o.cancel_reason = 'tarjeta' and o.cancelled_at > now() - interval '3 days' and not exists (select 1 from notif_once n where n.key = 'enc_tarjeta:' || o.id || ':' || o.user_id))
-      order by o.confirmed_at, o.id limit 50`)).rows;
+      order by o.confirmed_at, o.id limit 50`, [[...TARJETA_NO]])).rows;
   const B = new (await import("./barrido-uno")).Fallos("encargos.cobrar");
   await B.cada(L, (x) => `op ${x.id}`, (x) => terminarAceptar(x.id));
   B.fin();

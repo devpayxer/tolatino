@@ -5,6 +5,7 @@ const fs = require('fs'), path = require('path'), { execSync } = require('child_
 const R = ENT.RAIZ, G = 'encargoConFecha';
 const E = 'apps/web/lib/encargos.ts', F = 'apps/web/lib/fotos-privadas.ts', B = 'apps/web/lib/barrido.ts', U = 'apps/web/lib/datos/purgar.ts', M = 'packages/db/migrations/0543_encargos_con_fecha.sql', MD = 'packages/db/mapa-de-datos.json';
 const PD = 'apps/web/lib/pedir.ts', PS = 'apps/web/lib/pedidos.ts', CI = 'apps/web/lib/encargos-ciclo.ts', CN = 'apps/web/lib/pedido-cancelar.ts', AP = 'apps/web/app/panel/acciones-pedidos.ts', AE = 'apps/web/app/panel/acciones-encargos.ts', M4 = 'packages/db/migrations/0544_encargos_avisos.sql';
+const PA = 'apps/web/app/panel/acciones-apartados.ts', MV = 'packages/db/migrations/0551_encargo_vivo_con_fecha.sql';
 const TA = 'apps/web/lib/apartados.ts', TE = 'apps/web/lib/apartados-encargo.ts', TP = 'apps/web/lib/encargos-panel.ts', M9 = 'packages/db/migrations/0549_encargos_tiendas_codigo.sql';
 const casos = [
   // El cobro y los plazos: un anticipo; cambiar lo guardado; contestar más tarde de lo que dura la retención.
@@ -20,7 +21,7 @@ const casos = [
   [G, E, 'if (pg && pg.falta > 0) await anotarDevolucionPago(c,', 'if (false) await anotarDevolucionPago(c,'],
   [G, E, 'centavos: pg.falta,', 'centavos: Math.round(pg.falta / 2),'],
   [G, E, 'const llave = `ccx-${opId}`;', 'const llave = `ccx-${opId}-${Date.now()}`;'],
-  [G, E, 'y = (await leer())!; resulto = true;', 'return { e: "liberada", monto: s.monto };'],
+  [G, E, 'y = (await leer())!;', 'return { e: "liberada", monto: s.monto };'],
   [G, E, "in ('ccx-' || o.id, 'pcx-' || o.id)", "in ('ccx-' || o.id)"],
   [G, E, "\n        and not exists (select 1 from disputes d where d.payment_id = p.id and d.status in ('needs_response', 'under_review', 'lost', 'accepted'))", ''],
   [G, B, '(await import("./encargos")).barrerEncargosSinDevolver()', '0'],
@@ -36,7 +37,12 @@ const casos = [
   [G, E, 'if (neg && soloLectura()) return [];', ''],
   [G, E, 'then o.business_id = $2 else', 'then true else'],
   [G, E, 'select not $3::boolean or encargo_foto_negocio(o.id) as ve', 'select true or $3::boolean as ve'],
-  [G, M, "<= now() - interval '30 days'", "<= now() - interval '3000 days'"],
+  [G, MV, "<= now() - interval '30 days'", "<= now() - interval '3000 days'"],
+  // Revisión de P-2: cancelar lo cobrado sin «Cobros»; un encargo sin cerrar vivo para siempre (la foto y la cuenta borrada); la foto de daño de una renta.
+  [G, PA, 'if ((a.que === "cancelarEncargo" || a.que === "cancelarPlan") &&', 'if (a.que === "cancelarPlan" &&'],
+  [G, MV, "and e.fecha >= (now() - interval '30 days')::date", ''],
+  [G, MV, "then e.fecha < (now() - interval '30 days')::date", 'then false'],
+  [G, E, 'and not exists (select 1 from rentals r where r.damage_photo = media.id)', ''],
   [G, F, 'case when encargo_foto_negocio(o.id) then o.business_id end', 'o.business_id'],
   [G, F, 'case when not exists (select 1 from operation_encargos e where e.operation_id = o.id) then o.id end', 'o.id'],
   [G, E, "uploaded_by = $2::uuid and owner_kind = 'user' and private and status = 'visible' and purged_at is null and url", "$2::uuid is not null and owner_kind = 'user' and private and status = 'visible' and purged_at is null and url"],
@@ -63,7 +69,10 @@ const casos = [
   [G, PS, 'if ((await c.query(`select 1 from operation_encargos where operation_id = $1::bigint`, [opId])).rowCount) return;', ''],
   [G, PS, 'and not ${POR_ENCARGO} order by l.id`', 'order by l.id`'],
   // El cobro: deshacer sin respuesta clara o ya cobrado; dos veces a la cocina; el barrido apagado; lo personal en un aviso.
-  [G, CI, 'if (r && !r.ok && !capturaSinRespuesta(r))', 'if (r && !r.ok)'],
+  [G, CI, 'if (r && !r.ok && TARJETA_NO.has(r.codigo))', 'if (r && !r.ok)'],
+  [G, CI, 'const r = enPie ? await cobrarOperacion(opId) : null;', 'const r = await cobrarOperacion(opId);'],
+  [G, CI, '"card_declined", "insufficient_funds"', '"apagado", "card_declined", "insufficient_funds"'],
+  [G, PS, 'if (o.enc && paso === "entregado" && await', 'if (false && await'],
   [G, CI, 'if (p?.st !== "held") return false;', ''],
   [G, CI, "and o.stage = 'accepted'", ''],
   [G, M4, 'hizo el encargo #{num}', 'hizo el encargo #{num} ({texto})'],

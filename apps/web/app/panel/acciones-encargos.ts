@@ -2,6 +2,7 @@
 /* P-2 (DB; plan docs/diseno/plan/productos-p2.md) · Los encargos del panel (Comida y Tiendas): la regla de cada producto (anticipación, paquete, mínimo y hasta 2 campos)
    y los ajustes del negocio (cupo por día, hasta cuántos días adelante y efectivo). Como el menú: mismo sitio, miembro con «Lo que vendes» (parte cat), datos
    revisados aquí y una línea en la auditoría, en la misma transacción. Cambiarlos no toca los encargos ya hechos: guardan su copia. */
+import { notaLinea } from "@/lib/nota-linea";
 import { mismoOrigen } from "@/lib/cuenta";
 import { cfgSql } from "@/lib/config";
 import { tx } from "@/lib/db";
@@ -63,6 +64,8 @@ export async function encargoGuardarItem(negocio: string, itemId: string, p: Enc
       const es = txt(x?.es, 60), en = txt(x?.en, 60) || es, tipo = x?.tipo;
       if (tipo !== "texto" && tipo !== "foto") return no("Elige si el dato es un texto o una foto.", "Choose whether the detail is text or a photo.");
       if (es.length < 2 || es.length > 40 || en.length < 2 || en.length > 40) return no("El nombre de cada dato es de 2 a 40 letras.", "Each detail’s name is 2 to 40 characters.");
+      // El cliente lee este nombre: sin teléfonos, correos ni enlaces (la misma regla de la nota por línea).
+      if (!notaLinea(es).ok || !notaLinea(en).ok) return no("En el nombre de un dato no van teléfonos, correos ni enlaces.", "No phone numbers, emails or links in a detail’s name.");
       const tope = tipo === "texto" ? entero(x.tope ?? 60, 1, TOPE_TEXTO_MAX) : null;
       if (tipo === "texto" && tope == null) return no(`El texto es de 1 a ${TOPE_TEXTO_MAX} letras.`, `The text is 1 to ${TOPE_TEXTO_MAX} characters.`);
       // El nombre fijo del campo no cambia al editar su etiqueta; uno nuevo toma el primero libre.

@@ -344,6 +344,8 @@ export type ResPaso = { ok: true; soltada?: import("./devolucion-cancelar").Solt
 export async function cambiarPaso(negocio: string, numero: string, paso: Paso, actorId: string, alGuardar?: AlGuardar): Promise<ResPaso> {
   if (!/^\d{1,12}$/.test(numero) || !DESDE[paso]) return { ok: false, msg: { es: "Ese pedido no existe.", en: "That order does not exist." } };
   await vencer({ negocio, numero });
+  // P-2 · Un encargo con el cobro pendiente se cobra antes de entregarlo; si no se deja, no se entrega (abajo, con el candado).
+  if (paso === "entregado") await (await import("./encargos-ciclo")).cobrarAntesDeEntregar(negocio, numero);
   return txAuditada(alGuardar, async (c) => {
     const o = (await c.query<{ id: string; status: string; stage: string | null; vivo: boolean; mode: string; alcohol: boolean; enc: { listo: boolean; dia: boolean } | null }>(
       `select id::text, status, stage, (status <> 'pending' or respond_by > clock_timestamp()) as vivo, coalesce(mode, 'pickup') as mode, alcohol,
@@ -361,6 +363,7 @@ export async function cambiarPaso(negocio: string, numero: string, paso: Paso, a
     // P-2 · Un encargo no se marca antes de tiempo: «Listo» desde que empieza su preparación y «Entregado» desde su día, con el reloj del negocio.
     if (o.enc && paso === "listo" && !o.enc.listo) return { ok: false, msg: { es: "Es un encargo para otro día: su preparación todavía no empieza.", en: "This special order is for another day: its preparation has not started." } };
     if (o.enc && paso === "entregado" && !o.enc.dia) return { ok: false, msg: { es: "Es un encargo para otro día: se entrega en su fecha.", en: "This special order is for another day: hand it over on its date." } };
+    if (o.enc && paso === "entregado" && await (await import("./encargos-ciclo")).sigueSinCobrar(c, o.id)) return { ok: false, msg: { es: "El cobro de la tarjeta sigue pendiente: todavía no lo entregues. Prueba de nuevo en un momento o escríbenos.", en: "The card charge is still pending: do not hand it over yet. Try again in a moment or contact us." } };
     // 9al-6 · «Lo recogió» / «Entregado» de un pedido con alcohol: con la identificación revisada «ok» (en el mostrador, con el pedido listo; a domicilio, la
     // del repartidor asignado, en la puerta), en esta misma transacción (alcohol_entrega_motivo). El disparador operations_alcohol_entregado lo repite.
     if (paso === "entregado" && o.alcohol) {

@@ -18,6 +18,9 @@ export async function apartadoAccionPanel(id: string, numero: string, a: QueNego
   const x = typeof id === "string" ? await accesoPanel(id, "ord") : null;
   if (!x) return SIN;
   if (!a || !QUE.has(String(a.que))) return { ok: false, mensaje: { es: "Esa acción no existe.", en: "That action does not exist." } };
+  // P-2 (como BX en Comida) · Cancelar algo ya cobrado devuelve dinero: el dueño, «todo el panel» o quien tiene «Hoy y pedidos» Y «Cobros».
+  if ((a.que === "cancelarEncargo" || a.que === "cancelarPlan") && x.kind !== "owner" && !x.partes.includes("all") && !x.partes.includes("pay"))
+    return { ok: false, mensaje: { es: "Cancelarlo devuelve dinero: lo hace el dueño o quien tiene «Cobros».", en: "Cancelling it refunds money: the owner or someone with “Payouts” does it." } };
   // P-1 · La auditoría dice si se entregó con identificación; nunca lleva el código que se escribió.
   // 9n · La auditoría entra en la misma transacción que el paso del apartado (guardián auditoriaEnLaTransaccion).
   const r = await apartadoNegocio(x.negocio.id, String(numero ?? ""), a, x.yo.id, (c) => c.query(

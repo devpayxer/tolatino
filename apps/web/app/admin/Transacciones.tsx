@@ -48,7 +48,7 @@ const E_M = (x: { mEst: number | null; mRet: number | null; pago: string | null;
   : `estimate ${money2(x.mEst ?? 0)} · held ${money2(x.mRet)}${x.pago === "captured" || x.pago === "partially_refunded" || x.pago === "refunded" ? ` · charged ${money2(x.cob)} · released ${money2(x.mRet - x.cob)}` : x.pago === "released" ? " · all released" : " · not charged"}`) : x.mRet == null ? `estimado ${money2(x.mEst ?? x.total)} · paga en el mercado`
   : `estimado ${money2(x.mEst ?? 0)} · retenido ${money2(x.mRet)}${x.pago === "captured" || x.pago === "partially_refunded" || x.pago === "refunded" ? ` · cobrado ${money2(x.cob)} · liberado ${money2(x.mRet - x.cob)}` : x.pago === "released" ? " · liberado todo" : " · sin cobrar"}`;
 // Lo que el Super Admin puede devolver desde aquí (acciones-tx.ts › devolverTx decide lo mismo en el servidor).
-const DEVUELVE = new Set(["order", "appointment", "party", "trip", "night", "enrollment", "private_event", "plan", "rental"]);
+const DEVUELVE = new Set(["order", "hold", "appointment", "party", "trip", "night", "enrollment", "private_event", "plan", "rental"]);
 // 9k · Planes y rentas: un cobro por período; se devuelve de lo cobrado (neto), repartido entre los cobros (L455).
 const PERIODOS = new Set(["plan", "rental"]);
 const FIN = (E2: EF): Record<string, string> => ({

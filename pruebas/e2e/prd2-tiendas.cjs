@@ -62,6 +62,7 @@ const mover = async (op, set) => { const c = await db.connect(); try { await c.q
     const g = [await ACC.encargoGuardarItem(B, PLACA, regla), await ACC.encargoGuardarItem(B, RAMO, { ...regla, lead: 3, min: 2, campos: [] }), await ACC.encargoGuardarAjustes(B, { cupoDia: 50, diasMax: 30, efectivo: true })];
     ok(g.every((x) => x.ok), 'una tienda guarda la regla de sus productos y sus ajustes', g);
     ok(!(await ACC.encargoGuardarItem(B, PLAN, regla)).ok, 'lo que va en plan de pagos, no');
+    ok(!(await ACC.encargoGuardarItem(B, PLACA, { ...regla, campos: [{ ...campos[0], es: 'Llama al 570-555-0134' }] })).ok, 'el nombre de un dato no lleva un teléfono');
     let V = await APT.tiendaVenta(B, U); const vp = V.find((x) => x.id === PLACA), K1 = vp.encargo.campos[0].k, K2 = vp.encargo.campos[1].k;
     ok(vp.encargo.lead === 2 && V.find((x) => x.id === LISTON).encargo === null && V.find((x) => x.id === RAMO).tallas.every((t) => t.quedan > 0), 'la tienda dice qué va por encargo; lo que queda hoy no lo limita');
 
@@ -124,6 +125,16 @@ const mover = async (op, set) => { const c = await db.connect(); try { await c.q
     console.log('6 · La tarjeta que no se deja cobrar, y la que no contesta');
     decir = NO('card_declined'); r = await tienda(dt[0].numero, { que: 'tengo' }); decir = null; x = await estado(dt[0].numero);
     ok(!r.ok && x.status === 'cancelled' && x.motivo === 'tarjeta' && x.pago === 'released' && (await avisos(dt[0].numero, 'enc_tarjeta')).length === 1 && (await avisos(dt[0].numero, 'biz_enc_tarjeta')).length === 1 && (await avisos(dt[0].numero, 'enc_ok')).length === 0 && (await APT.apartadoVista(U, dt[0].numero)).encargo.sinCobro, 'rechazada: no queda en pie, se suelta y los dos lo saben', { r, x });
+    // Un error nuestro (pagos apagados) no es un «no» del banco: queda pendiente; ya «Listo», el barrido también lo cobra.
+    const ap = await encargar(U, [placa()], DIA2); decir = NO('apagado'); r = await tienda(ap.numero, { que: 'tengo' }); decir = null; x = await estado(ap.numero);
+    ok(r.ok && r.cobro === 'pendiente' && x.status === 'confirmed' && x.pago === 'held' && (await avisos(ap.numero, 'enc_tarjeta')).length === 0, 'con los pagos apagados el encargo queda en pie, con el cobro pendiente', { r, x });
+    await db.query(`update operations set stage = 'ready', confirmed_at = now() - interval '2 minutes' where id = $1::bigint`, [x.id]); await CICLO.barrerEncargos();
+    ok((await estado(ap.numero)).pago === 'captured', 'uno ya «Listo» con el cobro pendiente también lo cobra el barrido');
+    // El proceso muere después de cancelarlo por la tarjeta: el barrido suelta y avisa, sin cobrar.
+    const mu = await encargar(U, [placa()], DIA2); x = await estado(mu.numero); const cap0 = capturas;
+    await db.query(`update operations set status = 'cancelled', cancelled_at = now(), cancelled_by = 'system', cancel_reason = 'tarjeta', confirmed_at = now() - interval '2 minutes', answered_at = now() where id = $1::bigint`, [x.id]);
+    await CICLO.barrerEncargos(); x = await estado(mu.numero);
+    ok(capturas === cap0 && x.pago === 'released' && x.devs === 0 && (await avisos(mu.numero, 'enc_tarjeta')).length === 1, 'si el proceso muere tras cancelarlo, se suelta y se avisa sin cobrarle nada', { x, capturas, cap0 });
     const p = await encargar(U, [placa()], DIA2); decir = NO('red'); r = await tienda(p.numero, { que: 'tengo' }); x = await estado(p.numero);
     ok(r.ok && r.cobro === 'pendiente' && x.status === 'confirmed' && x.pago === 'held' && (await APT.apartadoVista(U, p.numero)).encargo.cobro === 'pendiente' && (await rec(x.id)).length === 0, 'sin respuesta: confirmado con el cobro pendiente, y se dice');
     await mover(x.id, `prep_from = now() - interval '1 second', cancel_until = now() - interval '1 second', fecha = (now() at time zone 'America/New_York')::date`);
@@ -138,6 +149,9 @@ const mover = async (op, set) => { const c = await db.connect(); try { await c.q
     ok(cs.some((c) => c.ok && c.devolucion?.e === 'hecha') && x.status === 'cancelled' && x.por === 'user' && x.devs === 1 && x.ref === x.total && (await avisos(n1.numero, 'enc_cx')).length === 1 && (await avisos(n1.numero, 'biz_enc_cx')).length === 1, 'quien encargó, a tiempo y ya cobrado: todo de vuelta, una vez', { cs, x });
     ok(!(await cancelar(U2, a.numero)).ok && (await estado(a.numero)).status === 'confirmed', 'el de otra persona, no');
     const n2 = await encargar(U, [placa()], DIA2); await tienda(n2.numero, { que: 'tengo' });
+    const sinCobros = await tienda(n2.numero, { que: 'cancelarEncargo', motivo: 'agotado' });
+    ok(!sinCobros.ok && /Cobros/.test(sinCobros.mensaje.es) && (await estado(n2.numero)).status === 'confirmed' && (await estado(n2.numero)).devs === 0, 'un empleado sin «Cobros» no lo cancela: devuelve dinero', sinCobros);
+    panel.partes.push('pay');
     ok(!(await tienda(n2.numero, { que: 'cancelarEncargo', motivo: 'nada' })).ok, 'la tienda lo cancela con un motivo de la lista');
     const cn = await Promise.all([1, 2].map(() => tienda(n2.numero, { que: 'cancelarEncargo', motivo: 'otro', texto: 'Se rompió el torno' }))); x = await estado(n2.numero); const cxn = await avisos(n2.numero, 'enc_cx_neg');
     ok(cn.some((c) => c.ok && c.devolucion.e === 'hecha') && x.por === 'business' && x.devs === 1 && x.ref === x.total && cxn.length === 1 && !cxn[0].body.includes('torno'), `la tienda lo cancela: devolución completa, una vez («${cxn[0]?.body}»)`, { cn, x });
