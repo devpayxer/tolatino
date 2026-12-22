@@ -58,6 +58,11 @@ export function apartadoPagado({ readFileSync, readdirSync, existsSync, falla, u
   const EN = "apps/web/lib/apartados-encargo.ts", et = sinComent(EN), ie = et.indexOf("async function entregarEncargo("), ee = ie < 0 ? "" : et.slice(ie, et.indexOf("\n}", ie));
   if (en.search(cobroAntes) < 0 || en.search(cobroAntes) > en.indexOf("from operations where id = $1::bigint")) no(A, "entregarPagado: el candado del cobro va antes que el de la operación (si no, dos toques a la vez se bloquean entre sí)");
   if (ee.search(cobroAntes) < 0 || ee.search(cobroAntes) > ee.indexOf("conCandado(")) no(EN, "entregarEncargo: el candado del cobro va antes que el de la operación");
+  const EC = "apps/web/lib/encargos.ts", ec = sinComent(EC);
+  for (const n of ["cancelarEncargo", "cancelarEncargoNegocio"]) {
+    const i = ec.indexOf(`async function ${n}(`), t = i < 0 ? "" : ec.slice(i, ec.indexOf("\n}", i));
+    if (t.indexOf("await tomarCobro(c, ") < 0 || t.indexOf("await tomarCobro(c, ") > t.indexOf("for update of o")) no(EC, `${n}: el candado del cobro va antes que el de la operación`);
+  }
   const ca = fn("pasarACaja");
   if (!/kind = 'full' order by id desc limit 1 for update/.test(ca) || !/if \(!p \|\| !\(p\.st === "released" \|\| \(p\.st === "held" && s\.e === "retenida"\)\)\) return null;/.test(ca)) no(A, "pasarACaja: relee el cobro con candado; si resultó cobrado, no se mueve");
   if (!/\(status = 'done' and stage = 'picked_up' or status = 'confirmed' and \$2 = 'released'\) and pay_mode = 'app' and details->>'como' = 'pagado'\s*returning/.test(ca)) no(A, "pasarACaja: un update condicionado desde el estado exacto de la entrega");

@@ -241,12 +241,15 @@ async function porDevolver(c: Q, op: string): Promise<{ pid: string; falta: numb
     `select p.id::text as pid, (p.amount_cents - p.refunded_cents - coalesce((select sum(r.amount_cents) from refunds r where r.payment_id = p.id and r.status = 'pending'), 0))::int as falta
        from payments p where p.operation_id = $1::bigint and p.kind = 'full' and p.status in ('captured', 'partially_refunded') order by p.id desc limit 1`, [op])).rows[0];
 }
+/* El cobro se toma antes que la operación, como todo lo que mueve dinero (cobros.ts): cancelar mientras se cobra espera su turno, no se bloquean entre sí. */
+const tomarCobro = (c: Q, numero: string) => c.query(`select 1 from payments p where p.operation_id = (select o.id from operations o where o.number = $1 and o.kind in ('order', 'hold')) and p.kind = 'full' order by p.id for update`, [numero]);
 /* Quien encargó lo cancela, esperando respuesta o ya aceptado, hasta cancel_until: todo vuelve. Un segundo toque (o el proceso que murió después de
    cancelar) solo termina lo que falte, con la misma llave. Quien llama avisa con lo que de verdad pasó (devolucion). */
 export async function cancelarEncargo(userId: string, numero: string, motivo: string | null): Promise<{ ok: true; ya?: true; opId: string; aceptado: boolean; devolucion: DevCancelar } | No> {
   if (!NUMERO.test(numero)) return NO_ES;
   const r = await tx(async (c): Promise<{ ok: true; ya?: true; opId: string; aceptado: boolean } | No> => {
     await ponerAcceso(c, { sistema: "encargos" });
+    await tomarCobro(c, numero);
     // El candado primero; el estado y el plazo se miran después, con la hora de verdad (clock_timestamp): quien esperó detrás de «aceptar» ve lo aceptado.
     const id = (await c.query<{ id: string }>(`select o.id::text from operations o where o.number = $1 and o.user_id = $2::uuid and exists (select 1 from operation_encargos e where e.operation_id = o.id) for update of o`, [numero, userId])).rows[0]?.id;
     if (!id) return NO_ES;
@@ -272,6 +275,7 @@ export async function cancelarEncargoNegocio(x: { negocio: string; numero: strin
   if (!NUMERO.test(x.numero)) return NO_ES;
   const r = await tx(async (c): Promise<{ ok: true; ya?: true; opId: string } | No> => {
     await ponerAcceso(c, { sistema: "encargos" });
+    await tomarCobro(c, x.numero);
     const id = (await c.query<{ id: string }>(`select o.id::text from operations o where o.number = $1 and o.business_id = $2 and exists (select 1 from operation_encargos e where e.operation_id = o.id) for update of o`, [x.numero, x.negocio])).rows[0]?.id;
     if (!id) return NO_ES;
     const o = (await c.query<{ status: string; por: string | null }>(`select status, cancelled_by as por from operations where id = $1::bigint`, [id])).rows[0]!;
