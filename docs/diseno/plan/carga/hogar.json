@@ -5220,7 +5220,8 @@
       "aviso": {
        "es": "En casas antiguas, algunas losetas y su pegamento pueden tener asbesto; si tu casa es antigua, pide una prueba antes de retirarlas y, si sale positiva, el retiro lo hace una empresa certificada.",
        "en": "In older homes, some floor tiles and their adhesive may contain asbestos; if your home is older, ask for a test before removal and, if it is positive, removal is done by a certified company."
-      }
+      },
+      "razon": "Retirar piso es un trabajo común; el asbesto solo aparece en losetas de casas antiguas y basta un aviso de que se prueba antes y, si sale positivo, lo retira una empresa certificada."
      }
     },
     {
@@ -9671,7 +9672,8 @@
       "aviso": {
        "es": "Si tu aislamiento es suelto y con trocitos brillantes como piedritas, puede ser vermiculita con asbesto: no lo muevas y pide que lo revise una empresa certificada en asbesto antes de este servicio.",
        "en": "If your insulation is loose with small shiny pebble-like bits, it may be vermiculite with asbestos: do not disturb it and have a certified asbestos company check it before this service."
-      }
+      },
+      "razon": "El servicio ya excluye la vermiculita, que la retira una empresa de asbesto; para el resto del aislamiento basta un aviso prudente."
      }
     },
     {
@@ -13005,7 +13007,10 @@
        ],
        "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
        "license_kind_propuesta": "certificacion_aplicador_fertilizante"
-      }
+      },
+      "razon": "Aplicar fertilizante por paga pide certificación estatal en varios estados, y si lleva herbicida, licencia de aplicador de pesticidas; se resuelve con un permiso que el negocio puede mostrar.",
+      "tipo_permiso": "certificación de aplicador de fertilizante del Departamento de Agricultura del estado y, si usa herbicida, licencia de aplicador de pesticidas del estado",
+      "ambito": "PA"
      }
     },
     {
@@ -14183,7 +14188,10 @@
        ],
        "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
        "license_kind_propuesta": "licencia_aplicador_pesticidas"
-      }
+      },
+      "razon": "El alguicida es un pesticida registrado y varios estados piden licencia de aplicador para usarlo por paga; se resuelve mostrando esa licencia.",
+      "tipo_permiso": "licencia de aplicador de pesticidas del estado (categoría piscinas o la que el estado pida)",
+      "ambito": "PA"
      }
     },
     {
@@ -16611,7 +16619,10 @@
        ],
        "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
        "license_kind_propuesta": "certificacion_epa_608"
-      }
+      },
+      "razon": "Refrigeradores y aires llevan refrigerante que por ley federal debe recuperar un técnico certificado; algunos estados o condados piden además permiso de transporte de desechos.",
+      "tipo_permiso": "certificación EPA sección 608 para recuperar refrigerante y, donde se pida, permiso estatal o del condado para transportar desechos",
+      "ambito": "federal y PA"
      }
     },
     {
@@ -17718,7 +17729,10 @@
        ],
        "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
        "license_kind_propuesta": "licencia_instalador_sistemas_seguridad"
-      }
+      },
+      "razon": "Varios estados piden licencia a quien instala sistemas de seguridad o de bajo voltaje; se resuelve mostrando esa licencia, sin interpretar la ley del audio.",
+      "tipo_permiso": "licencia de instalador de sistemas de seguridad o de bajo voltaje del estado, donde el estado la pida",
+      "ambito": "PA"
      }
     },
     {
@@ -17779,7 +17793,10 @@
        ],
        "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
        "license_kind_propuesta": "licencia_instalador_sistemas_seguridad"
-      }
+      },
+      "razon": "Es parte de un sistema de video y en los estados que licencian a instaladores de seguridad entra en esa licencia; entre normal y permiso va al más estricto.",
+      "tipo_permiso": "licencia de instalador de sistemas de seguridad o de bajo voltaje del estado, donde el estado la pida",
+      "ambito": "PA"
      }
     },
     {
@@ -17870,7 +17887,10 @@
        ],
        "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
        "license_kind_propuesta": "licencia_instalador_sistemas_seguridad"
-      }
+      },
+      "razon": "Es la instalación del sistema de vigilancia y cae en la misma licencia de instalador de seguridad que piden varios estados.",
+      "tipo_permiso": "licencia de instalador de sistemas de seguridad o de bajo voltaje del estado, donde el estado la pida",
+      "ambito": "PA"
      }
     },
     {
@@ -17898,7 +17918,8 @@
       "aviso": {
        "es": "En muchos estados grabar audio exige el permiso de todas las personas grabadas; si tienes dudas, deja el audio apagado y apunta las cámaras solo a tu propiedad.",
        "en": "In many states, recording audio requires consent from everyone being recorded; if you are unsure, keep audio off and point cameras only at your property."
-      }
+      },
+      "razon": "Solo se conecta la aplicación de cámaras ya instaladas; no hace falta licencia y basta un aviso sobre el audio y hacia dónde apuntan."
      }
     },
     {
@@ -17971,7 +17992,10 @@
        ],
        "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
        "license_kind_propuesta": "licencia_instalador_sistemas_seguridad"
-      }
+      },
+      "razon": "Va unida a la instalación de cámaras y pide la misma licencia de instalador de seguridad donde el estado la exige.",
+      "tipo_permiso": "licencia de instalador de sistemas de seguridad o de bajo voltaje del estado, donde el estado la pida",
+      "ambito": "PA"
      }
     }
    ],

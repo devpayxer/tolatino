@@ -6818,7 +6818,10 @@
         ],
         "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
         "license_kind_propuesta": "permiso_arte_corporal"
-       }
+       },
+       "razon": "La duda se resuelve con el permiso de tatuaje o maquillaje permanente que el negocio puede tener y mostrar; sigue solo 18+.",
+       "tipo_permiso": "permiso de tatuaje o maquillaje permanente (arte corporal) del estado o del condado",
+       "ambito": "PA"
       }
      },
      {
@@ -6876,7 +6879,10 @@
         ],
         "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
         "license_kind_propuesta": "permiso_arte_corporal"
-       }
+       },
+       "razon": "Se resuelve con el permiso de tatuaje o maquillaje permanente del negocio; la vía de menores con tutor no se abre: queda solo 18+.",
+       "tipo_permiso": "permiso de tatuaje o maquillaje permanente (arte corporal) del estado o del condado",
+       "ambito": "PA"
       }
      },
      {
@@ -6932,7 +6938,10 @@
         ],
         "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
         "license_kind_propuesta": "permiso_arte_corporal"
-       }
+       },
+       "razon": "Es el mismo trabajo con pigmento que el microblading; pide el mismo permiso de tatuaje o maquillaje permanente.",
+       "tipo_permiso": "permiso de tatuaje o maquillaje permanente (arte corporal) del estado o del condado",
+       "ambito": "PA"
       }
      },
      {
@@ -6990,7 +6999,10 @@
         ],
         "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
         "license_kind_propuesta": "permiso_arte_corporal"
-       }
+       },
+       "razon": "Es pigmento con máquina en la piel; se resuelve con el permiso de tatuaje o maquillaje permanente que el negocio muestra.",
+       "tipo_permiso": "permiso de tatuaje o maquillaje permanente (arte corporal) del estado o del condado",
+       "ambito": "PA"
       }
      }
     ],
@@ -7877,7 +7889,8 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Si un peeling entra en lo que una esteticista puede hacer o pide supervisión médica cambia por estado; es salud y la licencia sola no lo resuelve."
+       "porque": "Si un peeling entra en lo que una esteticista puede hacer o pide supervisión médica cambia por estado; es salud y la licencia sola no lo resuelve.",
+       "razon": "Si un peeling entra en lo que una esteticista puede hacer o pide supervisión médica cambia por estado; es salud y la licencia sola no lo resuelve."
       }
      },
      {
@@ -7917,7 +7930,8 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "En algunos estados el dermaplaning (hoja sobre el rostro) queda fuera de lo que cubre la licencia de esteticista; hay que interpretar la ley."
+       "porque": "En algunos estados el dermaplaning (hoja sobre el rostro) queda fuera de lo que cubre la licencia de esteticista; hay que interpretar la ley.",
+       "razon": "En algunos estados el dermaplaning (hoja sobre el rostro) queda fuera de lo que cubre la licencia de esteticista; hay que interpretar la ley."
       }
      },
      {
@@ -7952,7 +7966,8 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Si un equipo de este tipo lo puede operar cualquier esteticista o solo con supervisión cambia por estado; en la duda de salud, abogado."
+       "porque": "Si un equipo de este tipo lo puede operar cualquier esteticista o solo con supervisión cambia por estado; en la duda de salud, abogado.",
+       "razon": "Si un equipo de este tipo lo puede operar cualquier esteticista o solo con supervisión cambia por estado; en la duda de salud, abogado."
       }
      }
     ],
@@ -8322,7 +8337,8 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Es peeling sobre piel con brotes (acné), cerca de tratar una condición de la piel; en salud, en la duda, abogado. No es claro que baste la licencia."
+       "porque": "Es peeling sobre piel con brotes (acné), cerca de tratar una condición de la piel; en salud, en la duda, abogado. No es claro que baste la licencia.",
+       "razon": "Es peeling sobre piel con brotes (acné), cerca de tratar una condición de la piel; en salud, en la duda, abogado. No es claro que baste la licencia."
       }
      }
     ]
@@ -9616,7 +9632,8 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Los equipos de compresión pueden ser aparatos médicos y quién puede operarlos cambia por estado; es salud y hay que interpretar la ley."
+       "porque": "Los equipos de compresión pueden ser aparatos médicos y quién puede operarlos cambia por estado; es salud y hay que interpretar la ley.",
+       "razon": "Los equipos de compresión pueden ser aparatos médicos y quién puede operarlos cambia por estado; es salud y hay que interpretar la ley."
       }
      }
     ],
@@ -10199,7 +10216,8 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Igual que en la 28: equipo que puede ser aparato médico, con reglas distintas por estado sobre quién lo opera."
+       "porque": "Igual que en la 28: equipo que puede ser aparato médico, con reglas distintas por estado sobre quién lo opera.",
+       "razon": "Igual que en la 28: equipo que puede ser aparato médico, con reglas distintas por estado sobre quién lo opera."
       }
      },
      {
@@ -10247,7 +10265,8 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Quién puede operar equipos de ultrasonido corporal y si hace falta supervisión médica cambia por estado; no hay una licencia única que lo resuelva."
+       "porque": "Quién puede operar equipos de ultrasonido corporal y si hace falta supervisión médica cambia por estado; no hay una licencia única que lo resuelva.",
+       "razon": "Quién puede operar equipos de ultrasonido corporal y si hace falta supervisión médica cambia por estado; no hay una licencia única que lo resuelva."
       }
      },
      {
@@ -10295,7 +10314,8 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "La radiofrecuencia en el cuerpo en varios estados exige supervisión médica; hay que interpretar la ley y es salud."
+       "porque": "La radiofrecuencia en el cuerpo en varios estados exige supervisión médica; hay que interpretar la ley y es salud.",
+       "razon": "La radiofrecuencia en el cuerpo en varios estados exige supervisión médica; hay que interpretar la ley y es salud."
       }
      },
      {
@@ -10343,7 +10363,8 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Quién puede operar equipos de vacío corporal no lo resuelve una licencia clara; cambia por estado y es salud."
+       "porque": "Quién puede operar equipos de vacío corporal no lo resuelve una licencia clara; cambia por estado y es salud.",
+       "razon": "Quién puede operar equipos de vacío corporal no lo resuelve una licencia clara; cambia por estado y es salud."
       }
      },
      {
@@ -10391,7 +10412,8 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "El paquete incluye cavitación, radiofrecuencia o vacumterapia, que están en abogado; va al más estricto."
+       "porque": "El paquete incluye cavitación, radiofrecuencia o vacumterapia, que están en abogado; va al más estricto.",
+       "razon": "El paquete incluye cavitación, radiofrecuencia o vacumterapia, que están en abogado; va al más estricto."
       }
      }
     ],
@@ -10779,7 +10801,8 @@
     {
      "grupo": "abogado",
      "porque": "Tatuar a menores con tutor es tema de menores y cambia por estado; hasta que un abogado lo revise, solo 18+ sin vía de tutor.",
-     "que": "confirmar 18 años o tutor presente"
+     "que": "confirmar 18 años o tutor presente",
+     "razon": "Tatuar a menores con tutor es tema de menores y cambia por estado; hasta que un abogado lo revise, solo 18+ sin vía de tutor."
     }
    ]
   },
@@ -10872,7 +10895,8 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Perforar a bebés y menores con tutor es tema de menores con reglas distintas por estado; en la duda, abogado."
+       "porque": "Perforar a bebés y menores con tutor es tema de menores con reglas distintas por estado; en la duda, abogado.",
+       "razon": "Perforar a bebés y menores con tutor es tema de menores con reglas distintas por estado; en la duda, abogado."
       }
      }
     ],
@@ -11105,7 +11129,8 @@
     {
      "grupo": "abogado",
      "porque": "La regla para perforar a menores cambia por estado y toca a menores; queda solo 18+ hasta que un abogado la revise.",
-     "que": "confirmar 18 años o tutor presente"
+     "que": "confirmar 18 años o tutor presente",
+     "razon": "La regla para perforar a menores cambia por estado y toca a menores; queda solo 18+ hasta que un abogado la revise."
     }
    ]
   },
@@ -11461,7 +11486,10 @@
      ],
      "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
      "license_kind_propuesta": "permiso_arte_corporal"
-    }
+    },
+    "razon": "El maquillaje permanente es pigmento en la piel y se resuelve con el permiso de tatuaje o maquillaje permanente que el negocio muestra; queda solo 18+.",
+    "tipo_permiso": "permiso de tatuaje o maquillaje permanente (arte corporal) del estado o del condado",
+    "ambito": "PA"
    }
   },
   {
@@ -12705,7 +12733,8 @@
     "fuente": "Quién puede operar láser de depilación en PA (esteticista, técnico con supervisión médica o clínica) está por verificar; sin promesas de resultados.",
     "control": {
      "grupo": "abogado",
-     "porque": "Quién puede usar láser (esteticista, técnico con supervisión médica o solo clínica) cambia por estado y puede ser práctica médica; es salud y hay que interpretar la ley."
+     "porque": "Quién puede usar láser (esteticista, técnico con supervisión médica o solo clínica) cambia por estado y puede ser práctica médica; es salud y hay que interpretar la ley.",
+     "razon": "Quién puede usar láser (esteticista, técnico con supervisión médica o solo clínica) cambia por estado y puede ser práctica médica; es salud y hay que interpretar la ley."
     }
    },
    {
@@ -12940,7 +12969,8 @@
     "fuente": "Quién puede hacer blanqueamiento dental en PA está por verificar (puede ser práctica dental; fuera de un consultorio lo usual es que el cliente se aplique el gel)",
     "control": {
      "grupo": "abogado",
-     "porque": "Blanquear dientes fuera de un consultorio puede ser práctica dental no autorizada; es salud y hay que interpretar la ley."
+     "porque": "Blanquear dientes fuera de un consultorio puede ser práctica dental no autorizada; es salud y hay que interpretar la ley.",
+     "razon": "Blanquear dientes fuera de un consultorio puede ser práctica dental no autorizada; es salud y hay que interpretar la ley."
     }
    },
    {
@@ -13212,7 +13242,8 @@
     "fuente": "Quién puede operar láser de borrado en PA está por verificar (puede exigir supervisión médica)",
     "control": {
      "grupo": "abogado",
-     "porque": "El láser para borrar tatuajes puede exigir supervisión médica según el estado; es salud y hay que interpretar la ley."
+     "porque": "El láser para borrar tatuajes puede exigir supervisión médica según el estado; es salud y hay que interpretar la ley.",
+     "razon": "El láser para borrar tatuajes puede exigir supervisión médica según el estado; es salud y hay que interpretar la ley."
     }
    },
    {
@@ -13405,7 +13436,8 @@
     "fuente": "El título de nutricionista en PA está por verificar. / en PA el título de dietista está protegido.",
     "control": {
      "grupo": "abogado",
-     "porque": "Los títulos de dietista y nutricionista están protegidos en muchos estados; si un coach puede ofrecer esto y cómo nombrarlo es interpretar la ley y es salud."
+     "porque": "Los títulos de dietista y nutricionista están protegidos en muchos estados; si un coach puede ofrecer esto y cómo nombrarlo es interpretar la ley y es salud.",
+     "razon": "Los títulos de dietista y nutricionista están protegidos en muchos estados; si un coach puede ofrecer esto y cómo nombrarlo es interpretar la ley y es salud."
     }
    },
    {
@@ -13883,7 +13915,8 @@
     "fuente": "Quién puede dar servicios de belleza a domicilio en PA está por verificar (licencia de cosmetología móvil)",
     "control": {
      "grupo": "abogado",
-     "porque": "En varios estados la cosmetología fuera de un salón con licencia solo se permite en casos puntuales; no basta mostrar una licencia, hay que interpretar la ley."
+     "porque": "En varios estados la cosmetología fuera de un salón con licencia solo se permite en casos puntuales; no basta mostrar una licencia, hay que interpretar la ley.",
+     "razon": "En varios estados la cosmetología fuera de un salón con licencia solo se permite en casos puntuales; no basta mostrar una licencia, hay que interpretar la ley."
     }
    }
   ]

@@ -7466,7 +7466,8 @@
     "aviso": {
      "es": "Son piezas usadas y únicas; revísalas en la tienda y pregunta por las devoluciones antes de pagar.",
      "en": "These are used, one-of-a-kind items; check them at the store and ask about returns before you pay."
-    }
+    },
+    "razon": "La ropa y el calzado usados no piden licencia de segunda mano en la práctica; basta un texto prudente."
    }
   },
   {
@@ -12768,7 +12769,10 @@
        ],
        "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
        "license_kind_propuesta": "licencia_comerciante_segunda_mano"
-      }
+      },
+      "razon": "Las bicicletas usadas suelen estar en las reglas de comerciante de segunda mano por el riesgo de robo; la duda se resuelve con esa licencia donde el estado o la ciudad la pide.",
+      "tipo_permiso": "licencia o registro de comerciante de segunda mano del estado o de la ciudad",
+      "ambito": "PA"
      }
     },
     {
@@ -13247,7 +13251,8 @@
       "aviso": {
        "es": "Solo se venden cunas nuevas; sigue las instrucciones de armado del fabricante y revisa si tiene avisos de retiro.",
        "en": "Only new cribs are sold; follow the manufacturer's assembly instructions and check for recall notices."
-      }
+      },
+      "razon": "El fundador puso las cunas como ejemplo de normal; se venden nuevas y basta un texto prudente."
      }
     },
     {
@@ -13284,7 +13289,8 @@
       "aviso": {
        "es": "Solo se venden sillas nuevas; revisa la etiqueta de la norma federal y registra la silla con el fabricante para recibir avisos de retiro.",
        "en": "Only new car seats are sold; check the federal safety label and register the seat with the manufacturer to get recall notices."
-      }
+      },
+      "razon": "Se vende solo nueva y la norma federal la cumple el fabricante; no hace falta permiso ni abogado, igual que las cunas que el fundador puso como normal."
      }
     },
     {
@@ -16842,7 +16848,8 @@
     },
     "control": {
      "grupo": "abogado",
-     "porque": "La consignación vende cosas de otra persona y le debe su parte (dinero ajeno), con contrato y registro de quien entrega; eso pide interpretar la ley y no basta una licencia. Entre permiso y abogado va el más estricto."
+     "porque": "La consignación vende cosas de otra persona y le debe su parte (dinero ajeno), con contrato y registro de quien entrega; eso pide interpretar la ley y no basta una licencia. Entre permiso y abogado va el más estricto.",
+     "razon": "La consignación vende cosas de otra persona y le debe su parte (dinero ajeno), con contrato y registro de quien entrega; eso pide interpretar la ley y no basta una licencia. Entre permiso y abogado va el más estricto."
     }
    },
    {
@@ -16932,7 +16939,8 @@
     },
     "control": {
      "grupo": "abogado",
-     "porque": "El empeño es un préstamo con prenda: tasas, plazos y crédito al consumidor exigen interpretar la ley de cada estado; el fundador lo puso como ejemplo de abogado."
+     "porque": "El empeño es un préstamo con prenda: tasas, plazos y crédito al consumidor exigen interpretar la ley de cada estado; el fundador lo puso como ejemplo de abogado.",
+     "razon": "El empeño es un préstamo con prenda: tasas, plazos y crédito al consumidor exigen interpretar la ley de cada estado; el fundador lo puso como ejemplo de abogado."
     }
    },
    {
@@ -17248,7 +17256,8 @@
     },
     "control": {
      "grupo": "abogado",
-     "porque": "La renta cobra un depósito (dinero ajeno) y exige un contrato con responsabilidad por daños o lesiones; eso pide interpretar la ley, y por el depósito va igual que las botellas VIP con depósito."
+     "porque": "La renta cobra un depósito (dinero ajeno) y exige un contrato con responsabilidad por daños o lesiones; eso pide interpretar la ley, y por el depósito va igual que las botellas VIP con depósito.",
+     "razon": "La renta cobra un depósito (dinero ajeno) y exige un contrato con responsabilidad por daños o lesiones; eso pide interpretar la ley, y por el depósito va igual que las botellas VIP con depósito."
     }
    }
   ]

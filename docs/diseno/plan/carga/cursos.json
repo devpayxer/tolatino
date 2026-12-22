@@ -3385,7 +3385,8 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Cobrar por ayudar con la FAFSA tiene reglas y avisos federales que hay que interpretar, y toca dinero y datos de la familia; no lo resuelve un permiso."
+       "porque": "Cobrar por ayudar con la FAFSA tiene reglas y avisos federales que hay que interpretar, y toca dinero y datos de la familia; no lo resuelve un permiso.",
+       "razon": "Cobrar por ayudar con la FAFSA tiene reglas y avisos federales que hay que interpretar, y toca dinero y datos de la familia; no lo resuelve un permiso."
       }
      },
      {
@@ -3422,7 +3423,8 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Cobrar por corregir una FAFSA tiene reglas y avisos federales que hay que interpretar, y toca dinero y datos de la familia; no lo resuelve un permiso."
+       "porque": "Cobrar por corregir una FAFSA tiene reglas y avisos federales que hay que interpretar, y toca dinero y datos de la familia; no lo resuelve un permiso.",
+       "razon": "Cobrar por corregir una FAFSA tiene reglas y avisos federales que hay que interpretar, y toca dinero y datos de la familia; no lo resuelve un permiso."
       }
      }
     ],
@@ -3884,7 +3886,10 @@
        ],
        "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
        "license_kind_propuesta": "agencia_consejeria_vivienda_hud"
-      }
+      },
+      "razon": "El certificado que piden los programas de compra solo lo da una agencia de consejería de vivienda aprobada por HUD; la aprobación es pública y se puede mostrar.",
+      "tipo_permiso": "aprobación federal de agencia de consejería de vivienda de HUD",
+      "ambito": "federal"
      }
     },
     {
@@ -8001,7 +8006,10 @@
        ],
        "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
        "license_kind_propuesta": "instructor_osha_outreach"
-      }
+      },
+      "razon": "La tarjeta del Departamento de Trabajo solo la emite un instructor autorizado de OSHA Outreach; se resuelve mostrando esa autorización.",
+      "tipo_permiso": "autorización federal de instructor de OSHA Outreach (construcción)",
+      "ambito": "federal"
      }
     },
     {
@@ -8045,7 +8053,10 @@
        ],
        "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
        "license_kind_propuesta": "instructor_osha_outreach"
-      }
+      },
+      "razon": "La tarjeta del Departamento de Trabajo solo la emite un instructor autorizado de OSHA Outreach; se resuelve mostrando esa autorización.",
+      "tipo_permiso": "autorización federal de instructor de OSHA Outreach (construcción)",
+      "ambito": "federal"
      }
     },
     {
@@ -8084,7 +8095,10 @@
        ],
        "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
        "license_kind_propuesta": "instructor_osha_outreach"
-      }
+      },
+      "razon": "La tarjeta del Departamento de Trabajo solo la emite un instructor autorizado de OSHA Outreach; se resuelve mostrando esa autorización.",
+      "tipo_permiso": "autorización federal de instructor de OSHA Outreach (industria general)",
+      "ambito": "federal"
      }
     },
     {
@@ -8147,7 +8161,10 @@
        ],
        "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
        "license_kind_propuesta": "instructor_osha_outreach"
-      }
+      },
+      "razon": "La tarjeta del Departamento de Trabajo solo la emite un instructor autorizado de OSHA Outreach; se resuelve mostrando esa autorización.",
+      "tipo_permiso": "autorización federal de instructor de OSHA Outreach (industria general)",
+      "ambito": "federal"
      }
     },
     {
@@ -8301,7 +8318,10 @@
        ],
        "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
        "license_kind_propuesta": "instructor_manejo_alimentos"
-      }
+      },
+      "razon": "Usar la marca ServSafe y preparar para su examen exige ser instructor registrado del programa; el estado acepta certificados de gerente acreditados. Se resuelve mostrando el registro.",
+      "tipo_permiso": "registro de instructor de un programa acreditado de gerente de alimentos (ServSafe u otro reconocido por el estado)",
+      "ambito": "federal y PA"
      }
     },
     {
@@ -8349,7 +8369,10 @@
        ],
        "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
        "license_kind_propuesta": "instructor_manejo_alimentos"
-      }
+      },
+      "razon": "El curso con la marca ServSafe solo es oficial con instructor registrado del programa; se resuelve mostrando ese registro.",
+      "tipo_permiso": "registro de instructor de un programa acreditado de manejo de alimentos (ServSafe u otro reconocido por el estado)",
+      "ambito": "federal y PA"
      }
     },
     {
@@ -8396,7 +8419,10 @@
        ],
        "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
        "license_kind_propuesta": "supervisor_examen_manejo_alimentos"
-      }
+      },
+      "razon": "El examen solo lo puede supervisar un supervisor registrado del programa; se resuelve mostrando ese registro.",
+      "tipo_permiso": "registro de supervisor de examen de un programa acreditado de gerente de alimentos (ServSafe u otro reconocido por el estado)",
+      "ambito": "federal y PA"
      }
     },
     {
@@ -8839,7 +8865,10 @@
        ],
        "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
        "license_kind_propuesta": "programa_cna_aprobado"
-      }
+      },
+      "razon": "Un programa de CNA solo prepara para el examen estatal si el estado lo aprobó; es una aprobación concreta que el negocio puede mostrar.",
+      "tipo_permiso": "aprobación estatal del programa de formación de asistente de enfermería (CNA)",
+      "ambito": "PA"
      }
     },
     {
@@ -9031,7 +9060,8 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Salud: quién puede dar la formación de HHA, con qué horas y supervisión, mezcla regla federal y reglas estatales distintas; hay que interpretar la ley y en la duda va a abogado."
+       "porque": "Salud: quién puede dar la formación de HHA, con qué horas y supervisión, mezcla regla federal y reglas estatales distintas; hay que interpretar la ley y en la duda va a abogado.",
+       "razon": "Salud: quién puede dar la formación de HHA, con qué horas y supervisión, mezcla regla federal y reglas estatales distintas; hay que interpretar la ley y en la duda va a abogado."
       }
      }
     ],
@@ -9364,7 +9394,10 @@
        ],
        "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
        "license_kind_propuesta": "escuela_bienes_raices"
-      }
+      },
+      "razon": "Solo una escuela aprobada por la comisión de bienes raíces del estado puede dar horas válidas para la licencia; se resuelve mostrando esa aprobación.",
+      "tipo_permiso": "aprobación de escuela o proveedor de cursos de bienes raíces de la comisión del estado",
+      "ambito": "PA"
      }
     },
     {
@@ -9554,7 +9587,10 @@
        ],
        "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
        "license_kind_propuesta": "proveedor_prelicencia_seguros"
-      }
+      },
+      "razon": "La prelicencia solo vale si el proveedor está aprobado por el departamento de seguros del estado; se resuelve mostrando esa aprobación.",
+      "tipo_permiso": "aprobación de proveedor de prelicencia del departamento de seguros del estado",
+      "ambito": "PA"
      }
     },
     {
@@ -9595,7 +9631,10 @@
        ],
        "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
        "license_kind_propuesta": "proveedor_prelicencia_seguros"
-      }
+      },
+      "razon": "La prelicencia solo vale si el proveedor está aprobado por el departamento de seguros del estado; se resuelve mostrando esa aprobación.",
+      "tipo_permiso": "aprobación de proveedor de prelicencia del departamento de seguros del estado",
+      "ambito": "PA"
      }
     },
     {
@@ -9803,7 +9842,10 @@
        ],
        "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
        "license_kind_propuesta": "proveedor_curso_notario"
-      }
+      },
+      "razon": "Donde el estado exige el curso, solo cuenta si lo da un proveedor aprobado por la autoridad estatal de notarios; se resuelve mostrando esa aprobación.",
+      "tipo_permiso": "aprobación de proveedor de educación para notarios de la autoridad estatal (en PA, el Departamento de Estado)",
+      "ambito": "PA"
      }
     },
     {
@@ -9842,7 +9884,10 @@
        ],
        "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
        "license_kind_propuesta": "proveedor_curso_notario"
-      }
+      },
+      "razon": "Donde el estado exige el curso de renovación, solo cuenta si lo da un proveedor aprobado por la autoridad estatal de notarios; se resuelve mostrando esa aprobación.",
+      "tipo_permiso": "aprobación de proveedor de educación para notarios de la autoridad estatal (en PA, el Departamento de Estado)",
+      "ambito": "PA"
      }
     },
     {
@@ -10922,7 +10967,10 @@
        ],
        "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
        "license_kind_propuesta": "escuela_cosmetologia"
-      }
+      },
+      "razon": "Las horas para la licencia de uñas solo cuentan si la escuela está aprobada por la junta de cosmetología del estado; basta con que el negocio muestre esa aprobación.",
+      "tipo_permiso": "licencia o aprobación de escuela de cosmetología (técnico de uñas) de la junta del estado",
+      "ambito": "PA"
      }
     },
     {

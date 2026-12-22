@@ -437,7 +437,8 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "La licencia del médico se puede mostrar, pero la conformidad HIPAA del video necesita un abogado. Es salud y no está claro."
+       "porque": "La licencia del médico se puede mostrar, pero la conformidad HIPAA del video necesita un abogado. Es salud y no está claro.",
+       "razon": "La licencia del médico se puede mostrar, pero la conformidad HIPAA del video necesita un abogado. Es salud y no está claro."
       }
      }
     ],
@@ -1147,7 +1148,8 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Clínica comunitaria por video: falta revisar HIPAA y la licencia según el estado del paciente. Es salud y en la duda va a abogado."
+       "porque": "Clínica comunitaria por video: falta revisar HIPAA y la licencia según el estado del paciente. Es salud y en la duda va a abogado.",
+       "razon": "Clínica comunitaria por video: falta revisar HIPAA y la licencia según el estado del paciente. Es salud y en la duda va a abogado."
       }
      }
     ],
@@ -1526,7 +1528,8 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Consulta de menores por video, con tutor y HIPAA: junta salud y menores, así que va a abogado."
+       "porque": "Consulta de menores por video, con tutor y HIPAA: junta salud y menores, así que va a abogado.",
+       "razon": "Consulta de menores por video, con tutor y HIPAA: junta salud y menores, así que va a abogado."
       }
      }
     ],
@@ -2159,7 +2162,8 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Es salud reproductiva por video y depende de HIPAA y de leyes que cambian por estado; necesita un abogado."
+       "porque": "Es salud reproductiva por video y depende de HIPAA y de leyes que cambian por estado; necesita un abogado.",
+       "razon": "Es salud reproductiva por video y depende de HIPAA y de leyes que cambian por estado; necesita un abogado."
       }
      }
     ],
@@ -2428,7 +2432,8 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Atención prenatal por video: falta revisar HIPAA y la licencia según el estado del paciente. Es salud y en la duda va a abogado."
+       "porque": "Atención prenatal por video: falta revisar HIPAA y la licencia según el estado del paciente. Es salud y en la duda va a abogado.",
+       "razon": "Atención prenatal por video: falta revisar HIPAA y la licencia según el estado del paciente. Es salud y en la duda va a abogado."
       }
      }
     ],
@@ -2903,7 +2908,8 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Fertilidad por video: son datos de salud delicados y falta revisar HIPAA; va a abogado."
+       "porque": "Fertilidad por video: son datos de salud delicados y falta revisar HIPAA; va a abogado.",
+       "razon": "Fertilidad por video: son datos de salud delicados y falta revisar HIPAA; va a abogado."
       }
      }
     ],
@@ -3518,7 +3524,8 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Terapia de salud mental por video: confidencialidad y HIPAA del video necesitan un abogado."
+       "porque": "Terapia de salud mental por video: confidencialidad y HIPAA del video necesitan un abogado.",
+       "razon": "Terapia de salud mental por video: confidencialidad y HIPAA del video necesitan un abogado."
       }
      }
     ],
@@ -3729,7 +3736,8 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "La terapia de pareja o familia por video puede incluir menores y toca HIPAA; va a abogado."
+       "porque": "La terapia de pareja o familia por video puede incluir menores y toca HIPAA; va a abogado.",
+       "razon": "La terapia de pareja o familia por video puede incluir menores y toca HIPAA; va a abogado."
       }
      }
     ],
@@ -6677,7 +6685,8 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "La consulta por video de especialista depende de que un abogado revise HIPAA; en salud, en la duda va a abogado."
+       "porque": "La consulta por video de especialista depende de que un abogado revise HIPAA; en salud, en la duda va a abogado.",
+       "razon": "La consulta por video de especialista depende de que un abogado revise HIPAA; en salud, en la duda va a abogado."
       }
      }
     ],
@@ -6955,7 +6964,8 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "La consulta por video de especialista depende de que un abogado revise HIPAA; en salud, en la duda va a abogado."
+       "porque": "La consulta por video de especialista depende de que un abogado revise HIPAA; en salud, en la duda va a abogado.",
+       "razon": "La consulta por video de especialista depende de que un abogado revise HIPAA; en salud, en la duda va a abogado."
       }
      }
     ],
@@ -7190,7 +7200,8 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "La consulta por video de especialista depende de que un abogado revise HIPAA; en salud, en la duda va a abogado."
+       "porque": "La consulta por video de especialista depende de que un abogado revise HIPAA; en salud, en la duda va a abogado.",
+       "razon": "La consulta por video de especialista depende de que un abogado revise HIPAA; en salud, en la duda va a abogado."
       }
      }
     ],
@@ -7473,7 +7484,8 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "La consulta por video de especialista depende de que un abogado revise HIPAA; en salud, en la duda va a abogado."
+       "porque": "La consulta por video de especialista depende de que un abogado revise HIPAA; en salud, en la duda va a abogado.",
+       "razon": "La consulta por video de especialista depende de que un abogado revise HIPAA; en salud, en la duda va a abogado."
       }
      }
     ],
@@ -7764,7 +7776,8 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "La consulta por video de especialista depende de que un abogado revise HIPAA; en salud, en la duda va a abogado."
+       "porque": "La consulta por video de especialista depende de que un abogado revise HIPAA; en salud, en la duda va a abogado.",
+       "razon": "La consulta por video de especialista depende de que un abogado revise HIPAA; en salud, en la duda va a abogado."
       }
      }
     ],
@@ -8046,7 +8059,8 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "La consulta por video de especialista depende de que un abogado revise HIPAA; en salud, en la duda va a abogado."
+       "porque": "La consulta por video de especialista depende de que un abogado revise HIPAA; en salud, en la duda va a abogado.",
+       "razon": "La consulta por video de especialista depende de que un abogado revise HIPAA; en salud, en la duda va a abogado."
       }
      }
     ],
@@ -8339,7 +8353,8 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "La consulta por video de especialista depende de que un abogado revise HIPAA; en salud, en la duda va a abogado."
+       "porque": "La consulta por video de especialista depende de que un abogado revise HIPAA; en salud, en la duda va a abogado.",
+       "razon": "La consulta por video de especialista depende de que un abogado revise HIPAA; en salud, en la duda va a abogado."
       }
      }
     ],
@@ -8596,7 +8611,8 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "La consulta por video de especialista depende de que un abogado revise HIPAA; en salud, en la duda va a abogado."
+       "porque": "La consulta por video de especialista depende de que un abogado revise HIPAA; en salud, en la duda va a abogado.",
+       "razon": "La consulta por video de especialista depende de que un abogado revise HIPAA; en salud, en la duda va a abogado."
       }
      }
     ],
@@ -8899,7 +8915,8 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "La consulta por video de especialista depende de que un abogado revise HIPAA; en salud, en la duda va a abogado."
+       "porque": "La consulta por video de especialista depende de que un abogado revise HIPAA; en salud, en la duda va a abogado.",
+       "razon": "La consulta por video de especialista depende de que un abogado revise HIPAA; en salud, en la duda va a abogado."
       }
      }
     ],
@@ -10298,7 +10315,8 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "La consulta por video de especialista depende de que un abogado revise HIPAA; en salud, en la duda va a abogado."
+       "porque": "La consulta por video de especialista depende de que un abogado revise HIPAA; en salud, en la duda va a abogado.",
+       "razon": "La consulta por video de especialista depende de que un abogado revise HIPAA; en salud, en la duda va a abogado."
       }
      }
     ],
@@ -10574,7 +10592,8 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Oncología por video: son datos de salud delicados y falta revisar HIPAA; va a abogado."
+       "porque": "Oncología por video: son datos de salud delicados y falta revisar HIPAA; va a abogado.",
+       "razon": "Oncología por video: son datos de salud delicados y falta revisar HIPAA; va a abogado."
       }
      }
     ],
@@ -10850,7 +10869,8 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "El manejo del dolor por video toca HIPAA y las reglas de recetas a distancia; necesita un abogado."
+       "porque": "El manejo del dolor por video toca HIPAA y las reglas de recetas a distancia; necesita un abogado.",
+       "razon": "El manejo del dolor por video toca HIPAA y las reglas de recetas a distancia; necesita un abogado."
       }
      }
     ],
@@ -11132,7 +11152,8 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "La consulta por video de especialista depende de que un abogado revise HIPAA; en salud, en la duda va a abogado."
+       "porque": "La consulta por video de especialista depende de que un abogado revise HIPAA; en salud, en la duda va a abogado.",
+       "razon": "La consulta por video de especialista depende de que un abogado revise HIPAA; en salud, en la duda va a abogado."
       }
      }
     ],
@@ -11428,7 +11449,8 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "La consulta de nutrición por video sigue apagada como las demás consultas por video: HIPAA y licencia según el estado del paciente necesitan un abogado."
+       "porque": "La consulta de nutrición por video sigue apagada como las demás consultas por video: HIPAA y licencia según el estado del paciente necesitan un abogado.",
+       "razon": "La consulta de nutrición por video sigue apagada como las demás consultas por video: HIPAA y licencia según el estado del paciente necesitan un abogado."
       }
      }
     ]
@@ -11445,7 +11467,10 @@
      ],
      "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
      "license_kind": "ldn"
-    }
+    },
+    "razon": "La duda se resuelve pidiendo la licencia de dietista verificada para su estado, sin aceptar coaches.",
+    "tipo_permiso": "licencia de dietista-nutricionista del estado (LDN o la que dé cada estado)",
+    "ambito": "PA"
    }
   },
   {
@@ -11696,7 +11721,8 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "La pérdida de peso por video toca HIPAA y las recetas a distancia de medicinas para bajar de peso; necesita un abogado."
+       "porque": "La pérdida de peso por video toca HIPAA y las recetas a distancia de medicinas para bajar de peso; necesita un abogado.",
+       "razon": "La pérdida de peso por video toca HIPAA y las recetas a distancia de medicinas para bajar de peso; necesita un abogado."
       }
      }
     ],
@@ -12790,7 +12816,8 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Si se puede hacer y anunciar sin orden médica cambia por estado y hay que interpretar la ley; una licencia no lo resuelve."
+       "porque": "Si se puede hacer y anunciar sin orden médica cambia por estado y hay que interpretar la ley; una licencia no lo resuelve.",
+       "razon": "Si se puede hacer y anunciar sin orden médica cambia por estado y hay que interpretar la ley; una licencia no lo resuelve."
       }
      },
      {
@@ -12820,7 +12847,8 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Hacerla sin orden médica depende de la ley de cada estado; hay que interpretarla."
+       "porque": "Hacerla sin orden médica depende de la ley de cada estado; hay que interpretarla.",
+       "razon": "Hacerla sin orden médica depende de la ley de cada estado; hay que interpretarla."
       }
      },
      {
@@ -12852,7 +12880,8 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Combina la prueba sin orden médica con las reglas de pruebas de drogas para empleadores; hay que interpretar la ley."
+       "porque": "Combina la prueba sin orden médica con las reglas de pruebas de drogas para empleadores; hay que interpretar la ley.",
+       "razon": "Combina la prueba sin orden médica con las reglas de pruebas de drogas para empleadores; hay que interpretar la ley."
       }
      },
      {
@@ -12875,7 +12904,8 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "La prueba sin orden médica, la confidencialidad de VIH e ITS y los menores necesitan un abogado."
+       "porque": "La prueba sin orden médica, la confidencialidad de VIH e ITS y los menores necesitan un abogado.",
+       "razon": "La prueba sin orden médica, la confidencialidad de VIH e ITS y los menores necesitan un abogado."
       }
      },
      {
@@ -12898,7 +12928,8 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Hacerla sin orden médica y atender a menores depende de la ley de cada estado; va a abogado."
+       "porque": "Hacerla sin orden médica y atender a menores depende de la ley de cada estado; va a abogado.",
+       "razon": "Hacerla sin orden médica y atender a menores depende de la ley de cada estado; va a abogado."
       }
      }
     ],
@@ -14805,7 +14836,8 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "La licencia del terapeuta físico se puede mostrar, pero la conformidad HIPAA del video necesita un abogado."
+       "porque": "La licencia del terapeuta físico se puede mostrar, pero la conformidad HIPAA del video necesita un abogado.",
+       "razon": "La licencia del terapeuta físico se puede mostrar, pero la conformidad HIPAA del video necesita un abogado."
       }
      }
     ],
@@ -15304,7 +15336,8 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Terapia del habla por video, muchas veces con niños: falta revisar HIPAA y menores; va a abogado."
+       "porque": "Terapia del habla por video, muchas veces con niños: falta revisar HIPAA y menores; va a abogado.",
+       "razon": "Terapia del habla por video, muchas veces con niños: falta revisar HIPAA y menores; va a abogado."
       }
      }
     ],
@@ -15611,7 +15644,10 @@
      ],
      "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
      "license_kind_propuesta": "licencia_agencia_cuidado_casa"
-    }
+    },
+    "razon": "La duda es qué licencia de agencia debe tener; se resuelve pidiendo esa licencia verificada para su estado.",
+    "tipo_permiso": "licencia de agencia de cuidado en casa del departamento de salud del estado",
+    "ambito": "PA"
    }
   },
   {
@@ -15913,7 +15949,10 @@
      ],
      "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
      "license_kind_propuesta": "licencia_agencia_salud_casa"
-    }
+    },
+    "razon": "La agencia de enfermería a domicilio necesita una licencia de agencia de salud que puede mostrar; se pide verificada.",
+    "tipo_permiso": "licencia de agencia de salud en casa (home health agency) del departamento de salud del estado",
+    "ambito": "PA"
    }
   },
   {
@@ -16169,7 +16208,10 @@
      ],
      "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
      "license_kind_propuesta": "licencia_cuidado_adultos_mayores"
-    }
+    },
+    "razon": "La agencia o el centro de día tiene una licencia del estado que puede mostrar; se pide verificada.",
+    "tipo_permiso": "licencia del estado de agencia de cuidado en casa o de centro de día para adultos mayores",
+    "ambito": "PA"
    }
   },
   {
@@ -16388,7 +16430,10 @@
      ],
      "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
      "license_kind_propuesta": "licencia_hospicio"
-    }
+    },
+    "razon": "El hospicio funciona con una licencia de agencia del estado que puede mostrar; se pide verificada.",
+    "tipo_permiso": "licencia de agencia de hospicio del departamento de salud del estado",
+    "ambito": "PA"
    }
   },
   {
@@ -16507,7 +16552,10 @@
        ],
        "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
        "license_kind_propuesta": "licencia_ambulancia"
-      }
+      },
+      "razon": "El viaje en camilla sale solo si el negocio muestra su licencia de ambulancia verificada; sin ella no aparece.",
+      "tipo_permiso": "licencia de ambulancia del estado (viajes en camilla)",
+      "ambito": "PA"
      }
     },
     {
@@ -16647,7 +16695,10 @@
      ],
      "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
      "license_kind_propuesta": "licencia_transporte_medico"
-    }
+    },
+    "razon": "Se resuelve pidiendo el permiso de transporte médico no urgente verificado para su estado.",
+    "tipo_permiso": "permiso del estado de transporte médico no urgente",
+    "ambito": "PA"
    }
   }
  ],
@@ -16940,7 +16991,8 @@
     "fuente": "Todo `tele`: el profesional necesita licencia de PA (o del acuerdo entre estados) [...] la conformidad con HIPAA está por revisar con un abogado (LAUNCH-CHECKLIST).",
     "control": {
      "grupo": "abogado",
-     "porque": "Toda la telemedicina pide interpretar la ley: licencia del estado donde está el paciente, recetas a distancia y HIPAA del video. Es salud y no está claro, así que sigue en abogado."
+     "porque": "Toda la telemedicina pide interpretar la ley: licencia del estado donde está el paciente, recetas a distancia y HIPAA del video. Es salud y no está claro, así que sigue en abogado.",
+     "razon": "Toda la telemedicina pide interpretar la ley: licencia del estado donde está el paciente, recetas a distancia y HIPAA del video. Es salud y no está claro, así que sigue en abogado."
     }
    },
    {
@@ -17179,7 +17231,8 @@
     "fuente": "confidencialidad de tratamiento por revisar; recetas sin medicinas controladas. Consulta por video: [...] HIPAA está por revisar con un abogado",
     "control": {
      "grupo": "abogado",
-     "porque": "Psiquiatría junta la confidencialidad de salud mental de cada estado, recetas y video con HIPAA; hay que interpretar la ley."
+     "porque": "Psiquiatría junta la confidencialidad de salud mental de cada estado, recetas y video con HIPAA; hay que interpretar la ley.",
+     "razon": "Psiquiatría junta la confidencialidad de salud mental de cada estado, recetas y video con HIPAA; hay que interpretar la ley."
     }
    },
    {
@@ -17481,7 +17534,8 @@
     "fuente": "confidencialidad federal del tratamiento de adicciones (42 CFR Part 2) por revisar",
     "control": {
      "grupo": "abogado",
-     "porque": "El tratamiento de adicciones tiene una regla federal de confidencialidad (42 CFR Part 2) que afecta reservas y reseñas, más la consejería por video y las reglas de cada estado; hay que interpretarlas."
+     "porque": "El tratamiento de adicciones tiene una regla federal de confidencialidad (42 CFR Part 2) que afecta reservas y reseñas, más la consejería por video y las reglas de cada estado; hay que interpretarlas.",
+     "razon": "El tratamiento de adicciones tiene una regla federal de confidencialidad (42 CFR Part 2) que afecta reservas y reseñas, más la consejería por video y las reglas de cada estado; hay que interpretarlas."
     }
    }
   ]

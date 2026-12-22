@@ -1491,7 +1491,10 @@
        ],
        "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
        "license_kind": "pa_inflables"
-      }
+      },
+      "razon": "El paquete incluye un inflable: pide el mismo registro de atracciones verificado que Brincolines (18).",
+      "tipo_permiso": "registro e inspección de inflables y atracciones del estado",
+      "ambito": "PA"
      }
     },
     {
@@ -3745,7 +3748,8 @@
       "aviso": {
        "es": "Tú preparas y sirves lo que sale de la máquina; pide que te expliquen cómo usarla y sigue sus indicaciones.",
        "en": "You prepare and serve what the machine makes; ask how to use it and follow the instructions you are given."
-      }
+      },
+      "razon": "Misma máquina que en Juegos (19), que queda normal; en Renta es solo el aparato, basta un texto prudente."
      }
     },
     {
@@ -3778,7 +3782,8 @@
       "aviso": {
        "es": "Tú preparas y sirves lo que sale de la máquina; pide que te expliquen cómo usarla y sigue sus indicaciones.",
        "en": "You prepare and serve what the machine makes; ask how to use it and follow the instructions you are given."
-      }
+      },
+      "razon": "El fundador la dio como ejemplo de normal; en Renta es solo el aparato, coherente con Juegos (19)."
      }
     },
     {
@@ -8555,7 +8560,10 @@
      ],
      "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
      "license_kind": "pa_inflables"
-    }
+    },
+    "razon": "Los brincolines se resuelven con el registro e inspección de atracciones que da cada estado; el negocio lo tiene y lo muestra, sin interpretar la ley (el fundador puso brincolines como ejemplo de permiso).",
+    "tipo_permiso": "registro e inspección de inflables y atracciones del estado",
+    "ambito": "PA"
    }
   },
   {
@@ -8607,7 +8615,8 @@
       "aviso": {
        "es": "Tú preparas y sirves lo que sale de la máquina; pide que te expliquen cómo usarla y sigue sus indicaciones.",
        "en": "You prepare and serve what the machine makes; ask how to use it and follow the instructions you are given."
-      }
+      },
+      "razon": "Es renta de un aparato de cocina, no una atracción; igual que la máquina de palomitas que el fundador puso como normal, basta un texto prudente."
      }
     },
     {
@@ -8640,7 +8649,8 @@
       "aviso": {
        "es": "Tú preparas y sirves lo que sale de la máquina; pide que te expliquen cómo usarla y sigue sus indicaciones.",
        "en": "You prepare and serve what the machine makes; ask how to use it and follow the instructions you are given."
-      }
+      },
+      "razon": "El fundador la dio como ejemplo de normal: es renta de un aparato, no hace falta permiso ni abogado."
      }
     },
     {
@@ -8673,7 +8683,8 @@
       "aviso": {
        "es": "Tú preparas y sirves lo que sale de la máquina; pide que te expliquen cómo usarla y sigue sus indicaciones.",
        "en": "You prepare and serve what the machine makes; ask how to use it and follow the instructions you are given."
-      }
+      },
+      "razon": "Es renta de un aparato igual que la de palomitas; no es atracción ni venta de comida del negocio, basta un texto prudente."
      }
     },
     {
@@ -8713,7 +8724,10 @@
        ],
        "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
        "license_kind": "pa_inflables"
-      }
+      },
+      "razon": "Es una atracción mecánica que los estados registran e inspeccionan como los inflables; con ese registro verificado y operador del negocio se puede ofrecer.",
+      "tipo_permiso": "registro e inspección de atracciones mecánicas e inflables del estado",
+      "ambito": "PA"
      }
     },
     {
@@ -8773,7 +8787,10 @@
        ],
        "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
        "license_kind": "pa_inflables"
-      }
+      },
+      "razon": "Es un inflable igual que un brincolín: basta el registro de atracciones del estado verificado.",
+      "tipo_permiso": "registro e inspección de inflables y atracciones del estado",
+      "ambito": "PA"
      }
     },
     {
@@ -8813,7 +8830,10 @@
        ],
        "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
        "license_kind": "pa_inflables"
-      }
+      },
+      "razon": "Está entre atracción y renta simple; algunos estados lo registran como atracción, así que va al más estricto: solo con el registro de atracciones verificado.",
+      "tipo_permiso": "registro e inspección de atracciones e inflables del estado",
+      "ambito": "PA"
      }
     },
     {
@@ -8884,7 +8904,10 @@
        ],
        "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
        "license_kind": "alimentos"
-      }
+      },
+      "razon": "La persona sirve a los invitados lo que sale de las máquinas, y servir comida en un evento se resuelve con licencia de alimentos verificada.",
+      "tipo_permiso": "licencia de alimentos del estado o del condado",
+      "ambito": "PA"
      }
     }
    ],
@@ -10576,7 +10599,10 @@
      ],
      "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
      "license_kind_propuesta": "licencia_transporte_pasajeros"
-    }
+    },
+    "razon": "Llevar invitados en limosina o party bus se resuelve con el permiso de transporte de pasajeros (el fundador puso limosinas como ejemplo de permiso); el de EE. UU. aplica si el viaje cruza de estado.",
+    "tipo_permiso": "permiso de transporte de pasajeros por contrato del estado (y autorización federal de transporte si cruza de estado)",
+    "ambito": "federal y PA"
    }
   },
   {
@@ -10859,7 +10885,8 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "El fundador puso pirotecnia como ejemplo de abogado: los permisos son federales, estatales y del municipio, y hay que interpretar si y cómo se puede ofrecer."
+       "porque": "El fundador puso pirotecnia como ejemplo de abogado: los permisos son federales, estatales y del municipio, y hay que interpretar si y cómo se puede ofrecer.",
+       "razon": "El fundador puso pirotecnia como ejemplo de abogado: los permisos son federales, estatales y del municipio, y hay que interpretar si y cómo se puede ofrecer."
       }
      }
     ]
@@ -15359,7 +15386,10 @@
      ],
      "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
      "license_kind_propuesta": "certificado_dron_faa"
-    }
+    },
+    "razon": "Volar un dron con fines comerciales se resuelve con el certificado de piloto remoto de la FAA (Part 107), que el negocio tiene y puede mostrar.",
+    "tipo_permiso": "certificado de piloto remoto de la FAA (Part 107)",
+    "ambito": "federal"
    }
   },
   {

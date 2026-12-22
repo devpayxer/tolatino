@@ -4341,7 +4341,8 @@
       "aviso": {
        "es": "Se vende como hierba seca, sin promesa de ningún efecto; no es un medicamento ni reemplaza la atención médica. Si piensas tomarla o estás embarazada, consulta antes con tu médico.",
        "en": "Sold as a dried herb, with no promise of any effect; it is not a medicine and does not replace medical care. If you plan to ingest it or you are pregnant, check with your doctor first."
-      }
+      },
+      "razon": "Es una hierba seca que se vende sin licencia, igual que la manzanilla; basta con nombrar el producto sin prometer efecto y con un aviso prudente que también cuida el tema de salud."
      }
     }
    ],
@@ -8498,7 +8499,8 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "La venta por adelantado guarda dinero de la familia en fideicomiso y cada estado la regula distinto, a veces con licencia aparte de vendedor; es dinero ajeno y hay que interpretar la ley, así que sigue en abogado."
+       "porque": "La venta por adelantado guarda dinero de la familia en fideicomiso y cada estado la regula distinto, a veces con licencia aparte de vendedor; es dinero ajeno y hay que interpretar la ley, así que sigue en abogado.",
+       "razon": "La venta por adelantado guarda dinero de la familia en fideicomiso y cada estado la regula distinto, a veces con licencia aparte de vendedor; es dinero ajeno y hay que interpretar la ley, así que sigue en abogado."
       }
      }
     ],
@@ -9205,7 +9207,8 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Mismo caso que el plan funerario por adelantado: dinero de la familia en fideicomiso con reglas distintas en cada estado; la licencia de funeraria sola no resuelve la duda."
+       "porque": "Mismo caso que el plan funerario por adelantado: dinero de la familia en fideicomiso con reglas distintas en cada estado; la licencia de funeraria sola no resuelve la duda.",
+       "razon": "Mismo caso que el plan funerario por adelantado: dinero de la familia en fideicomiso con reglas distintas en cada estado; la licencia de funeraria sola no resuelve la duda."
       }
      }
     ],
@@ -10358,7 +10361,8 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Orientar a alguien con aviso de desalojo o de corte puede volverse consejo legal al inquilino y toca dinero y vivienda; no es claro, así que sigue en abogado."
+       "porque": "Orientar a alguien con aviso de desalojo o de corte puede volverse consejo legal al inquilino y toca dinero y vivienda; no es claro, así que sigue en abogado.",
+       "razon": "Orientar a alguien con aviso de desalojo o de corte puede volverse consejo legal al inquilino y toca dinero y vivienda; no es claro, así que sigue en abogado."
       }
      }
     ]
@@ -10594,7 +10598,8 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Formularios de inmigración: riesgo de práctica no autorizada del derecho migratorio y hay que definir cómo se verifica la acreditación del DOJ; hace falta interpretar la ley."
+       "porque": "Formularios de inmigración: riesgo de práctica no autorizada del derecho migratorio y hay que definir cómo se verifica la acreditación del DOJ; hace falta interpretar la ley.",
+       "razon": "Formularios de inmigración: riesgo de práctica no autorizada del derecho migratorio y hay que definir cómo se verifica la acreditación del DOJ; hace falta interpretar la ley."
       }
      }
     ],

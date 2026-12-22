@@ -3214,7 +3214,8 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "El texto sobre el efecto migratorio de un cargo penal es interpretación de ley de inmigración; lo redacta o revisa un abogado."
+       "porque": "El texto sobre el efecto migratorio de un cargo penal es interpretación de ley de inmigración; lo redacta o revisa un abogado.",
+       "razon": "El texto sobre el efecto migratorio de un cargo penal es interpretación de ley de inmigración; lo redacta o revisa un abogado."
       }
      }
     ]
@@ -3712,7 +3713,8 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "La duda es cómo redactar el aviso del honorario contingente y de los gastos; eso es interpretar las reglas de cada estado."
+       "porque": "La duda es cómo redactar el aviso del honorario contingente y de los gastos; eso es interpretar las reglas de cada estado.",
+       "razon": "La duda es cómo redactar el aviso del honorario contingente y de los gastos; eso es interpretar las reglas de cada estado."
       }
      },
      {
@@ -3741,7 +3743,8 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "La duda es cómo redactar el aviso del honorario contingente y de los gastos; eso es interpretar las reglas de cada estado."
+       "porque": "La duda es cómo redactar el aviso del honorario contingente y de los gastos; eso es interpretar las reglas de cada estado.",
+       "razon": "La duda es cómo redactar el aviso del honorario contingente y de los gastos; eso es interpretar las reglas de cada estado."
       }
      },
      {
@@ -3770,7 +3773,8 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "La duda es cómo redactar el aviso del honorario contingente y de los gastos; eso es interpretar las reglas de cada estado."
+       "porque": "La duda es cómo redactar el aviso del honorario contingente y de los gastos; eso es interpretar las reglas de cada estado.",
+       "razon": "La duda es cómo redactar el aviso del honorario contingente y de los gastos; eso es interpretar las reglas de cada estado."
       }
      },
      {
@@ -3799,7 +3803,8 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "La duda es cómo redactar el aviso del honorario contingente y de los gastos; eso es interpretar las reglas de cada estado."
+       "porque": "La duda es cómo redactar el aviso del honorario contingente y de los gastos; eso es interpretar las reglas de cada estado.",
+       "razon": "La duda es cómo redactar el aviso del honorario contingente y de los gastos; eso es interpretar las reglas de cada estado."
       }
      },
      {
@@ -3828,7 +3833,8 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "La duda es cómo redactar el aviso del honorario contingente y de los gastos; eso es interpretar las reglas de cada estado."
+       "porque": "La duda es cómo redactar el aviso del honorario contingente y de los gastos; eso es interpretar las reglas de cada estado.",
+       "razon": "La duda es cómo redactar el aviso del honorario contingente y de los gastos; eso es interpretar las reglas de cada estado."
       }
      },
      {
@@ -3852,7 +3858,8 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "La duda es cómo redactar el aviso del honorario contingente y de los gastos; eso es interpretar las reglas de cada estado."
+       "porque": "La duda es cómo redactar el aviso del honorario contingente y de los gastos; eso es interpretar las reglas de cada estado.",
+       "razon": "La duda es cómo redactar el aviso del honorario contingente y de los gastos; eso es interpretar las reglas de cada estado."
       }
      }
     ]
@@ -3982,7 +3989,8 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "El honorario en compensación laboral lo limita la ley de cada estado; redactar el aviso es interpretar la ley."
+       "porque": "El honorario en compensación laboral lo limita la ley de cada estado; redactar el aviso es interpretar la ley.",
+       "razon": "El honorario en compensación laboral lo limita la ley de cada estado; redactar el aviso es interpretar la ley."
       }
      },
      {
@@ -4011,7 +4019,8 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "El honorario en compensación laboral lo limita la ley de cada estado; redactar el aviso es interpretar la ley."
+       "porque": "El honorario en compensación laboral lo limita la ley de cada estado; redactar el aviso es interpretar la ley.",
+       "razon": "El honorario en compensación laboral lo limita la ley de cada estado; redactar el aviso es interpretar la ley."
       }
      },
      {
@@ -4040,7 +4049,8 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "El honorario en compensación laboral lo limita la ley de cada estado; redactar el aviso es interpretar la ley."
+       "porque": "El honorario en compensación laboral lo limita la ley de cada estado; redactar el aviso es interpretar la ley.",
+       "razon": "El honorario en compensación laboral lo limita la ley de cada estado; redactar el aviso es interpretar la ley."
       }
      }
     ]
@@ -5056,7 +5066,10 @@
        ],
        "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
        "license_kind": "ea"
-      }
+      },
+      "razon": "La regla federal es clara: ante el IRS solo representan un enrolled agent, un CPA o un abogado; el PTIN solo no basta. Se resuelve mostrando una de esas credenciales verificada.",
+      "tipo_permiso": "credencial para representar ante el IRS: enrolled agent (federal), o CPA o abogado con licencia del estado; también sirven las claves cpa y abogado",
+      "ambito": "federal y PA"
      }
     }
    ],
@@ -5901,7 +5914,10 @@
        ],
        "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
        "license_kind": "caa"
-      }
+      },
+      "razon": "Revisar y dar por buenos los documentos del ITIN es la función del agente certificador del IRS; con CAA verificado no hace falta interpretar nada.",
+      "tipo_permiso": "agente certificador de ITIN del IRS (CAA) vigente",
+      "ambito": "federal"
      }
     },
     {
@@ -5949,7 +5965,10 @@
        ],
        "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
        "license_kind": "caa"
-      }
+      },
+      "razon": "Pedir CAA verificado, como en el resto del ITIN, cierra la duda sin interpretar la ley y protege a quien mandaría documentos originales.",
+      "tipo_permiso": "agente certificador de ITIN del IRS (CAA) vigente",
+      "ambito": "federal"
      }
     },
     {
@@ -8222,7 +8241,8 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Salud: el registro del mercado cambia según el estado (federal o estatal) y hay reglas de mercadeo; en salud, en la duda, abogado."
+       "porque": "Salud: el registro del mercado cambia según el estado (federal o estatal) y hay reglas de mercadeo; en salud, en la duda, abogado.",
+       "razon": "Salud: el registro del mercado cambia según el estado (federal o estatal) y hay reglas de mercadeo; en salud, en la duda, abogado."
       }
      },
      {
@@ -8257,7 +8277,8 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Salud: Medicare tiene reglas federales de mercadeo y avisos obligatorios que hay que interpretar; en la duda, abogado."
+       "porque": "Salud: Medicare tiene reglas federales de mercadeo y avisos obligatorios que hay que interpretar; en la duda, abogado.",
+       "razon": "Salud: Medicare tiene reglas federales de mercadeo y avisos obligatorios que hay que interpretar; en la duda, abogado."
       }
      },
      {
@@ -8304,7 +8325,8 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Salud: no está claro qué certificación federal o estatal exige cada inscripción; en la duda, abogado."
+       "porque": "Salud: no está claro qué certificación federal o estatal exige cada inscripción; en la duda, abogado.",
+       "razon": "Salud: no está claro qué certificación federal o estatal exige cada inscripción; en la duda, abogado."
       }
      }
     ],
@@ -12901,7 +12923,8 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Aunque pida licencia de investigador, el riesgo de acoso, de ubicar a víctimas protegidas o por estatus migratorio pide límites que define un abogado."
+       "porque": "Aunque pida licencia de investigador, el riesgo de acoso, de ubicar a víctimas protegidas o por estatus migratorio pide límites que define un abogado.",
+       "razon": "Aunque pida licencia de investigador, el riesgo de acoso, de ubicar a víctimas protegidas o por estatus migratorio pide límites que define un abogado."
       }
      },
      {
@@ -12941,7 +12964,8 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Los límites legales de la vigilancia privada (privacidad, grabación, acoso) varían por estado y hay que interpretarlos."
+       "porque": "Los límites legales de la vigilancia privada (privacidad, grabación, acoso) varían por estado y hay que interpretarlos.",
+       "razon": "Los límites legales de la vigilancia privada (privacidad, grabación, acoso) varían por estado y hay que interpretarlos."
       }
      }
     ],
@@ -13371,7 +13395,10 @@
      ],
      "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
      "license_kind_propuesta": "autoridad_corredor_fmcsa"
-    }
+    },
+    "razon": "La duda se cierra pidiendo autoridad de corredor de la FMCSA verificada (número MC, se consulta en línea); con ella conseguir cargas para otro está permitido.",
+    "tipo_permiso": "autoridad de corredor de carga (broker) de la FMCSA, con número MC vigente",
+    "ambito": "federal"
    }
   },
   {
@@ -15443,7 +15470,8 @@
        },
        "control": {
         "grupo": "abogado",
-        "porque": "Inmigración: saber si quien no es abogado ni acreditado puede llenar formularios de USCIS es interpretar la ley (práctica no autorizada y fraude de notario)."
+        "porque": "Inmigración: saber si quien no es abogado ni acreditado puede llenar formularios de USCIS es interpretar la ley (práctica no autorizada y fraude de notario).",
+        "razon": "Inmigración: saber si quien no es abogado ni acreditado puede llenar formularios de USCIS es interpretar la ley (práctica no autorizada y fraude de notario)."
        }
       },
       {
@@ -15482,7 +15510,8 @@
        },
        "control": {
         "grupo": "abogado",
-        "porque": "Inmigración: llenar el N-400 sin ser abogado ni acreditado puede cruzar a práctica no autorizada; lo decide un abogado."
+        "porque": "Inmigración: llenar el N-400 sin ser abogado ni acreditado puede cruzar a práctica no autorizada; lo decide un abogado.",
+        "razon": "Inmigración: llenar el N-400 sin ser abogado ni acreditado puede cruzar a práctica no autorizada; lo decide un abogado."
        }
       },
       {
@@ -15521,7 +15550,8 @@
        },
        "control": {
         "grupo": "abogado",
-        "porque": "Inmigración: llenar el I-765 sin ser abogado ni acreditado puede cruzar a práctica no autorizada; lo decide un abogado."
+        "porque": "Inmigración: llenar el I-765 sin ser abogado ni acreditado puede cruzar a práctica no autorizada; lo decide un abogado.",
+        "razon": "Inmigración: llenar el I-765 sin ser abogado ni acreditado puede cruzar a práctica no autorizada; lo decide un abogado."
        }
       },
       {
@@ -15559,7 +15589,8 @@
        },
        "control": {
         "grupo": "abogado",
-        "porque": "Inmigración: llenar el I-130 sin ser abogado ni acreditado puede cruzar a práctica no autorizada; lo decide un abogado."
+        "porque": "Inmigración: llenar el I-130 sin ser abogado ni acreditado puede cruzar a práctica no autorizada; lo decide un abogado.",
+        "razon": "Inmigración: llenar el I-130 sin ser abogado ni acreditado puede cruzar a práctica no autorizada; lo decide un abogado."
        }
       },
       {
@@ -15582,7 +15613,8 @@
        },
        "control": {
         "grupo": "abogado",
-        "porque": "Repasar un paquete de inmigración es casi dar consejo legal; en inmigración, en la duda, abogado."
+        "porque": "Repasar un paquete de inmigración es casi dar consejo legal; en inmigración, en la duda, abogado.",
+        "razon": "Repasar un paquete de inmigración es casi dar consejo legal; en inmigración, en la duda, abogado."
        }
       }
      ],
@@ -15654,7 +15686,8 @@
     "fuente": "Quien no es abogado ni representante acreditado por el DOJ no da consejo ni representa ante USCIS (línea Sensible de 02); primera de la lista «necesita abogado» del fundador.",
     "control": {
      "grupo": "abogado",
-     "porque": "Inmigración: toda la ayuda con papeles de USCIS por quien no es abogado ni acreditado del DOJ es práctica no autorizada; la regla general de la subcategoría va a abogado."
+     "porque": "Inmigración: toda la ayuda con papeles de USCIS por quien no es abogado ni acreditado del DOJ es práctica no autorizada; la regla general de la subcategoría va a abogado.",
+     "razon": "Inmigración: toda la ayuda con papeles de USCIS por quien no es abogado ni acreditado del DOJ es práctica no autorizada; la regla general de la subcategoría va a abogado."
     }
    },
    {
@@ -16028,7 +16061,8 @@
     "fuente": "El nombre ES de la subcategoría 15 (Notario público) choca con la ley de PA y lo decide el fundador.",
     "control": {
      "grupo": "abogado",
-     "porque": "El nombre «Notario público» y su aviso chocan con leyes estatales contra el fraude de notario hacia latinos; redactarlo es tarea de un abogado."
+     "porque": "El nombre «Notario público» y su aviso chocan con leyes estatales contra el fraude de notario hacia latinos; redactarlo es tarea de un abogado.",
+     "razon": "El nombre «Notario público» y su aviso chocan con leyes estatales contra el fraude de notario hacia latinos; redactarlo es tarea de un abogado."
     }
    },
    {
@@ -16210,7 +16244,8 @@
     "fuente": "Sin confirmar: texto exacto del aviso de notario, licencias de cambio de cheques, préstamos, reparación de crédito y fianzas en PA.",
     "control": {
      "grupo": "abogado",
-     "porque": "Además de la licencia de fianzas, falta decidir si se publica la fianza federal y cómo tratar la de inmigración; toca inmigración y dinero, así que va a abogado."
+     "porque": "Además de la licencia de fianzas, falta decidir si se publica la fianza federal y cómo tratar la de inmigración; toca inmigración y dinero, así que va a abogado.",
+     "razon": "Además de la licencia de fianzas, falta decidir si se publica la fianza federal y cómo tratar la de inmigración; toca inmigración y dinero, así que va a abogado."
     }
    },
    {
@@ -16453,7 +16488,8 @@
     "fuente": "Licencias de dinero (31 a 37): ¿qué se exige antes de publicar?",
     "control": {
      "grupo": "abogado",
-     "porque": "Envío de dinero: licencia de transmisor por estado, registro federal y figura de agente; es dinero ajeno y lo dijo el fundador: abogado."
+     "porque": "Envío de dinero: licencia de transmisor por estado, registro federal y figura de agente; es dinero ajeno y lo dijo el fundador: abogado.",
+     "razon": "Envío de dinero: licencia de transmisor por estado, registro federal y figura de agente; es dinero ajeno y lo dijo el fundador: abogado."
     }
    },
    {
@@ -16621,7 +16657,8 @@
     "fuente": "Sin confirmar: texto exacto del aviso de notario, licencias de cambio de cheques, préstamos, reparación de crédito y fianzas en PA.",
     "control": {
      "grupo": "abogado",
-     "porque": "Cambio de cheques: cada estado lo regula distinto (licencia, topes de comisión); es dinero, en la duda, abogado."
+     "porque": "Cambio de cheques: cada estado lo regula distinto (licencia, topes de comisión); es dinero, en la duda, abogado.",
+     "razon": "Cambio de cheques: cada estado lo regula distinto (licencia, topes de comisión); es dinero, en la duda, abogado."
     }
    },
    {
@@ -16820,7 +16857,8 @@
     "fuente": "Cobrar facturas para otros se hace con licencia de transmisor; sin tarifas en el catálogo y sin pedir números de cuenta ni de tarjeta en la app.",
     "control": {
      "grupo": "abogado",
-     "porque": "Cobrar facturas por otros puede ser transmisión de dinero según el estado; hay que interpretar la ley y es dinero ajeno."
+     "porque": "Cobrar facturas por otros puede ser transmisión de dinero según el estado; hay que interpretar la ley y es dinero ajeno.",
+     "razon": "Cobrar facturas por otros puede ser transmisión de dinero según el estado; hay que interpretar la ley y es dinero ajeno."
     }
    },
    {
@@ -17041,7 +17079,8 @@
     "fuente": "¿Qué registro se exige para retiro, IRA y 529: asesor registrado (SEC o estado) o Series 65 o 7?",
     "control": {
      "grupo": "abogado",
-     "porque": "Inversiones y retiro: qué registro (SEC, estado, Series 65 o 7) aplica a cada servicio es interpretar la ley de valores; es dinero."
+     "porque": "Inversiones y retiro: qué registro (SEC, estado, Series 65 o 7) aplica a cada servicio es interpretar la ley de valores; es dinero.",
+     "razon": "Inversiones y retiro: qué registro (SEC, estado, Series 65 o 7) aplica a cada servicio es interpretar la ley de valores; es dinero."
     }
    },
    {
@@ -17240,7 +17279,8 @@
     "fuente": "¿Se exige contrato por escrito con 3 días para cancelar (CROA) y el registro de Pensilvania antes de publicar?",
     "control": {
      "grupo": "abogado",
-     "porque": "Reparación de crédito: la ley federal (CROA) y las estatales fijan contrato, cancelación y cobros; es crédito al consumidor."
+     "porque": "Reparación de crédito: la ley federal (CROA) y las estatales fijan contrato, cancelación y cobros; es crédito al consumidor.",
+     "razon": "Reparación de crédito: la ley federal (CROA) y las estatales fijan contrato, cancelación y cobros; es crédito al consumidor."
     }
    },
    {
@@ -17490,7 +17530,8 @@
     "fuente": "¿Qué licencia de Pensilvania se exige para prestar: NMLS, licencia de préstamos al consumidor o ambas?",
     "control": {
      "grupo": "abogado",
-     "porque": "Préstamos: qué licencia exige cada estado y la precalificación con ITIN tocan crédito al consumidor e inmigración."
+     "porque": "Préstamos: qué licencia exige cada estado y la precalificación con ITIN tocan crédito al consumidor e inmigración.",
+     "razon": "Préstamos: qué licencia exige cada estado y la precalificación con ITIN tocan crédito al consumidor e inmigración."
     }
    },
    {
@@ -17778,7 +17819,8 @@
     "fuente": "¿Se exige NMLS verificado para toda la subcategoría, ya que precalificar es parte de originar un préstamo?",
     "control": {
      "grupo": "abogado",
-     "porque": "Hipotecas: hay que interpretar si precalificar ya es originar (NMLS y licencia estatal); son préstamos, en la duda, abogado."
+     "porque": "Hipotecas: hay que interpretar si precalificar ya es originar (NMLS y licencia estatal); son préstamos, en la duda, abogado.",
+     "razon": "Hipotecas: hay que interpretar si precalificar ya es originar (NMLS y licencia estatal); son préstamos, en la duda, abogado."
     }
    }
   ]

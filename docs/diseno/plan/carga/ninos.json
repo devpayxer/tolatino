@@ -1635,7 +1635,10 @@
      ],
      "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
      "license_kind": "pa_dhs_childcare"
-    }
+    },
+    "razon": "El cuidado de noche y de fin de semana se resuelve con la licencia de cuidado infantil del estado, que dice el tipo de lugar y su horario; se muestra solo con esa licencia verificada.",
+    "tipo_permiso": "licencia de cuidado infantil del estado, vigente y que cubra el horario de noche o fin de semana",
+    "ambito": "PA"
    }
   },
   {
@@ -2421,7 +2424,10 @@
      ],
      "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
      "license_kind": "pa_dhs_childcare"
-    }
+    },
+    "razon": "El cuidado antes y después de la escuela se resuelve con la licencia de cuidado infantil del estado; sin licencia verificada no aparece, sin entrar a interpretar las exenciones.",
+    "tipo_permiso": "licencia de cuidado infantil del estado para edad escolar, vigente",
+    "ambito": "PA"
    }
   },
   {
@@ -7102,7 +7108,10 @@
         ],
         "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
         "license_kind_propuesta": "inspeccion_inflables"
-       }
+       },
+       "razon": "La duda se resuelve con el registro o la inspección estatal de inflables y su seguro; no hace falta interpretar la ley.",
+       "tipo_permiso": "registro o inspección estatal de inflables y juegos de diversión, con seguro de responsabilidad vigente",
+       "ambito": "PA"
       }
      },
      {
@@ -7274,7 +7283,8 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Incluye una silla de carro usada: mismas dudas de norma federal, retiros y responsabilidad; seguridad de menores, va al más estricto."
+       "porque": "Incluye una silla de carro usada: mismas dudas de norma federal, retiros y responsabilidad; seguridad de menores, va al más estricto.",
+       "razon": "Incluye una silla de carro usada: mismas dudas de norma federal, retiros y responsabilidad; seguridad de menores, va al más estricto."
       }
      },
      {
@@ -7306,7 +7316,8 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Rentar sillas de carro usadas depende de normas federales y estatales (vencimiento, retiros, historial de choques) y de la responsabilidad del negocio; es seguridad de menores y no hay permiso que lo resuelva."
+       "porque": "Rentar sillas de carro usadas depende de normas federales y estatales (vencimiento, retiros, historial de choques) y de la responsabilidad del negocio; es seguridad de menores y no hay permiso que lo resuelva.",
+       "razon": "Rentar sillas de carro usadas depende de normas federales y estatales (vencimiento, retiros, historial de choques) y de la responsabilidad del negocio; es seguridad de menores y no hay permiso que lo resuelva."
       }
      },
      {
@@ -7338,7 +7349,8 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "El paquete trae silla de carro usada además de la cuna; por la silla cae en abogado, que es el más estricto."
+       "porque": "El paquete trae silla de carro usada además de la cuna; por la silla cae en abogado, que es el más estricto.",
+       "razon": "El paquete trae silla de carro usada además de la cuna; por la silla cae en abogado, que es el más estricto."
       }
      }
     ],
@@ -7372,7 +7384,8 @@
        "aviso": {
         "es": "Antes de rentarla, pregunta al negocio el modelo y el año de la cuna, y revisa que cumpla la norma federal vigente y no tenga retiros del mercado.",
         "en": "Before renting, ask the business for the crib's model and year, and check that it meets the current federal standard and has no recalls."
-       }
+       },
+       "razon": "El fundador puso las cunas como ejemplo de lo marcado de más; no hay permiso que mostrar y basta un texto prudente sobre la norma federal y los retiros."
       }
      },
      {
@@ -8278,7 +8291,8 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Acompañar en reuniones de educación especial puede ser representación o asesoría de derechos del menor; hay que interpretar la ley y toca a menores."
+       "porque": "Acompañar en reuniones de educación especial puede ser representación o asesoría de derechos del menor; hay que interpretar la ley y toca a menores.",
+       "razon": "Acompañar en reuniones de educación especial puede ser representación o asesoría de derechos del menor; hay que interpretar la ley y toca a menores."
       }
      }
     ],
@@ -8768,7 +8782,8 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Es salud a distancia: hay que interpretar reglas de telesalud y licencias que cambian por estado y cuando la mamá está en otro estado; en salud, en la duda, abogado."
+       "porque": "Es salud a distancia: hay que interpretar reglas de telesalud y licencias que cambian por estado y cuando la mamá está en otro estado; en salud, en la duda, abogado.",
+       "razon": "Es salud a distancia: hay que interpretar reglas de telesalud y licencias que cambian por estado y cuando la mamá está en otro estado; en salud, en la duda, abogado."
       }
      }
     ]
@@ -9465,7 +9480,8 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Hay que interpretar si un negocio que no es agencia autorizada puede dar el curso de acogida o adopción y cómo redactarlo para que no se confunda con el oficial; toca a menores."
+       "porque": "Hay que interpretar si un negocio que no es agencia autorizada puede dar el curso de acogida o adopción y cómo redactarlo para que no se confunda con el oficial; toca a menores.",
+       "razon": "Hay que interpretar si un negocio que no es agencia autorizada puede dar el curso de acogida o adopción y cómo redactarlo para que no se confunda con el oficial; toca a menores."
       }
      },
      {
@@ -9495,7 +9511,8 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Roza custodia y tutela de menores; decidir qué se puede decir sin ejercer el derecho sin licencia requiere un abogado."
+       "porque": "Roza custodia y tutela de menores; decidir qué se puede decir sin ejercer el derecho sin licencia requiere un abogado.",
+       "razon": "Roza custodia y tutela de menores; decidir qué se puede decir sin ejercer el derecho sin licencia requiere un abogado."
       }
      }
     ]

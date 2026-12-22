@@ -8145,7 +8145,8 @@
     },
     "control": {
      "grupo": "abogado",
-     "porque": "Transportar trabajadores agrícolas cae en la ley federal MSPA, que tiene excepciones y reglas de vehículo, seguro y contratista que hay que interpretar; el propio catálogo duda de si dejarlo. Son trabajadores vulnerables y hay riesgo de tocar temas migratorios. Se queda apagado hasta que lo revise un abogado."
+     "porque": "Transportar trabajadores agrícolas cae en la ley federal MSPA, que tiene excepciones y reglas de vehículo, seguro y contratista que hay que interpretar; el propio catálogo duda de si dejarlo. Son trabajadores vulnerables y hay riesgo de tocar temas migratorios. Se queda apagado hasta que lo revise un abogado.",
+     "razon": "Transportar trabajadores agrícolas cae en la ley federal MSPA, que tiene excepciones y reglas de vehículo, seguro y contratista que hay que interpretar; el propio catálogo duda de si dejarlo. Son trabajadores vulnerables y hay riesgo de tocar temas migratorios. Se queda apagado hasta que lo revise un abogado."
     }
    },
    {
@@ -8353,7 +8354,8 @@
     },
     "control": {
      "grupo": "abogado",
-     "porque": "No hay una licencia clara que mostrar: el chofer maneja el carro del cliente, y cada estado decide si eso necesita autoridad de transporte (PUC u otra). Además, hay que interpretar la ley para saber quién responde y qué seguro cubre si hay un choque, y el servicio va pegado a clientes que han tomado. Eso le toca a un abogado; queda apagado hasta su revisión."
+     "porque": "No hay una licencia clara que mostrar: el chofer maneja el carro del cliente, y cada estado decide si eso necesita autoridad de transporte (PUC u otra). Además, hay que interpretar la ley para saber quién responde y qué seguro cubre si hay un choque, y el servicio va pegado a clientes que han tomado. Eso le toca a un abogado; queda apagado hasta su revisión.",
+     "razon": "No hay una licencia clara que mostrar: el chofer maneja el carro del cliente, y cada estado decide si eso necesita autoridad de transporte (PUC u otra). Además, hay que interpretar la ley para saber quién responde y qué seguro cubre si hay un choque, y el servicio va pegado a clientes que han tomado. Eso le toca a un abogado; queda apagado hasta su revisión."
     }
    }
   ]
