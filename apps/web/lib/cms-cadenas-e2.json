@@ -13651,6 +13651,7 @@
   {"id":"APP-PUBLICA-VISTA.e2-db033aa918e3","es":"DIRECCIÓN EXACTA AL CONFIRMAR","en":"EXACT ADDRESS ON CONFIRMATION","max_len":50,"locked":false,"n":1,"donde":["app/(app)/publica/vista.ts"]},
   {"id":"APP-PUBLICA-VISTA.e2-eeb21d2425b0","es":"EN RESULTADOS · DESTACADOS","en":"IN RESULTS · FEATURED","max_len":40,"locked":false,"n":1,"donde":["app/(app)/publica/vista.ts"]},
   {"id":"APP-PUBLICA-VISTA.e2-f7e7d627c1e0","es":"SELLO EN REVISIÓN","en":"BADGE IN REVIEW","max_len":40,"locked":false,"n":1,"donde":["app/(app)/publica/vista.ts"]},
+  {"id":"APP-PUBLICA.e2-147ef2c80e1d","es":"Servicios comunes en tu especialidad. Marca los que haces: el precio lo pones en tu panel.","en":"Common services in your specialty. Check the ones you do: you set the price in your dashboard.","max_len":150,"locked":false,"n":1,"donde":["app/(app)/publica/Publica.tsx"]},
   {"id":"APP-PUBLICA.e2-1e2efc9c4568","es":"Se arma con lo que llenas. Así te verán los vecinos con Pro.","en":"It builds as you fill it in. This is how neighbors will see you with Pro.","max_len":110,"locked":false,"n":1,"donde":["app/(app)/publica/Publica.tsx"]},
   {"id":"APP-PUBLICA.e2-24e5172ac6d3","es":"Con esto armamos lo demás: tus preguntas, tu lista y tu página.","en":"Everything else builds from this: your questions, your list and your page.","max_len":120,"locked":false,"n":1,"donde":["app/(app)/publica/Publica.tsx"]},
   {"id":"APP-PUBLICA.e2-2b1df359b66e","es":"ELIGE QUÉ HACES","en":"PICK WHAT YOU DO","max_len":40,"locked":false,"n":1,"donde":["app/(app)/publica/Publica.tsx"]},
