@@ -10,6 +10,7 @@ const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
 const { chromium } = require('playwright');
 const { cargar, cargarApp } = require('../lib/ts-servidor.cjs');
+const { hastaD1 } = require('../lib/alta-hasta-d1.cjs');
 const { Client } = require(path.join(__dirname, '..', '..', 'apps/web/node_modules/pg'));
 const B = ENT.B, CAT = 'NEG-HOGAR', ADM = '5705550199', DUENO = '5705550222', CLIENTA = '5705550122', NEG = 'plomeria-rodriguez';
 const CAP = process.env.PRUEBAS_CAPTURAS || path.join(ENT.RAIZ, 'docs', 'capturas', 'hogar'); fs.mkdirSync(CAP, { recursive: true });
@@ -143,27 +144,6 @@ async function enLaBase() {
   } finally { await C.query('rollback').catch(() => {}); await C.end(); }
 }
 
-// Hasta D1 del alta por la pantalla (como alta-catalogo.cjs).
-async function hastaD1(p, tel, subs, nombre) {
-  const seguir = () => p.getByText('Seguir', { exact: true }).last().click();
-  await p.goto(B + '/publica'); await p.getByText('Publica tu negocio en 5 minutos').waitFor();
-  await p.getByPlaceholder('(570) 555-0134').fill(tel); await p.getByText('Enviarme el código').click();
-  const cod = await p.locator('[data-modo-pruebas] b').textContent({ timeout: 8000 });
-  await p.getByPlaceholder('······').fill(cod.trim()); await p.getByText('Verificar').click();
-  await p.getByText('¿Cómo te llamas?').waitFor(); await p.getByPlaceholder('Rafael').fill('Lucía'); await p.getByPlaceholder('Núñez').fill('Prueba'); await seguir();
-  await p.getByText('¿Qué tipo de negocio tienes?').waitFor({ timeout: 10000 });
-  await p.getByText('Hogar', { exact: true }).first().click(); await p.locator('text=/¿QUÉ HACES/').waitFor({ timeout: 8000 });
-  for (const s of subs) { const x = p.locator(`[data-screen-label="ONB-NEG-B1 · tu negocio"] span:has-text("${s}")`).first(); if (!(await x.count())) await p.getByText(/^Ver (más|todas)/).first().click().catch(() => {}); await x.click(); }
-  await p.getByPlaceholder(/^Ej\.: /).first().fill(nombre); await p.waitForTimeout(700); await seguir();
-  await p.locator('[data-screen-label^="ONB-NEG-C1"], [data-screen-label^="ONB-NEG-D1"]').first().waitFor({ timeout: 20000 }); await p.waitForTimeout(300);
-  for (let i = 0; i < 6 && await p.locator('text=RESPONDE LO QUE FALTA').count(); i++) {
-    const g = p.locator('[data-screen-label^="ONB-NEG-C1"]').first().locator(':scope > div');
-    for (let k = 0, n = await g.count(); k < n; k++) { const o = g.nth(k).locator('div[role=button], span[style*="border-radius: 999px"], div[style*="cursor: pointer"]').first(); if (await o.count()) await o.click().catch(() => {}); await p.waitForTimeout(80); }
-  }
-  if (await p.locator('[data-screen-label^="ONB-NEG-C1"]').count()) await seguir();
-  await p.locator('[data-screen-label^="ONB-NEG-D1"]').first().waitFor({ timeout: 20000 }); await p.waitForTimeout(600);
-}
-
 (async () => {
   console.log('\n1 · En la base y en el servidor'); await enLaBase();
   const ON0 = sql(`select catalog_on from categories where id = '${CAT}'`);
@@ -263,7 +243,7 @@ async function hastaD1(p, tel, subs, nombre) {
     ok(await contiene(cli, `${nP} resultado`), `elegir una familia deja sus negocios (${nP})`);
     for (const [d, o] of [['tel', TEL], ['esc', ESC]]) {
       const p = await nueva(o), tel = telLibre();
-      await hastaD1(p, tel, ['Plomería'], `Plomeria CA7 ${tel.slice(-4)}`);
+      await hastaD1(p, B, tel, 'Hogar', ['Plomería'], `Plomeria CA7 ${tel.slice(-4)}`);
       const D1 = p.locator('[data-screen-label^="ONB-NEG-D1"]').first(), t = (await D1.innerText()).replace(/\s+/g, ' ');
       ok(t.includes('PON EL PRECIO DESPUÉS') && t.includes('Reparación de fuga') && !/\$\s?\d/.test(t), `${d}: el alta enseña los sugeridos del catálogo y ningún precio de la lista vieja`);
       await cabe(p, `alta ${d}`); await foto(p, `on-${d}-3-alta`); await p.context().close();

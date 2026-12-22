@@ -17,6 +17,7 @@
      · «control» {grupo: normal | permiso | abogado, porque, aviso, permiso: {license_kind_propuesta}}: lo que no es normal se escribe APAGADO (status off) con su
        motivo; la clase de permiso tiene que tener nombre en PERMISO_ETIQ (catalogo-sub-comun.ts). «apagado_abogado» (dentro de subcategoria.fuera, y arriba con sus
        subcategorías) entra igual, apagado: no se omite;
+     · «control» de la subcategoría {grupo: permiso, permiso}: va a subcategory_profiles (control, license_need; 0533).
      · «fuera»: seccion, alias (separados por coma), marcas (lib/marcas; 18+, 21+ y edad21 van a age_min), grupos (las opciones, con la forma de items.svc_opts y sin precio; se guardan, no se
        copian al negocio) y forma (Iglesias). El inglés que la lista no trae (motivos, opciones) vive en scripts/catalogo/en/<categoría>.json: si falta, falla.
      · «fuera.preguntas_en_espera»: preguntas aprobadas que NO se cargan porque el guardián plantillaSinDireccion las rechaza en lo que se cotiza (llegan a varios
@@ -148,6 +149,19 @@ function extra(s, t, q) {
   return x;
 }
 const EXTRA = new Map();
+/* Una subcategoría entera en permiso (P3; subcategory_profiles.control, 0533): la clase es la que la lista propone o, si la subcategoría solo nombra la clave del
+   registro (license_kind), la que la propia lista le da a esa clave en sus sugeridos. Sin clase con nombre, falla. */
+const CLASE_DE = new Map();
+for (const s of d.subcategorias ?? []) for (const t of s.servicios ?? []) { const p = t.control?.permiso; if (p?.license_kind && p.license_kind_propuesta) CLASE_DE.set(p.license_kind, (CLASE_DE.get(p.license_kind) ?? new Set()).add(p.license_kind_propuesta)); }
+const SUB_PERMISO = new Map();
+for (const s of d.subcategorias ?? []) {
+  const g = s.control?.grupo ?? "normal", p = s.control?.permiso, w = `${s.id} · control de la subcategoría`;
+  if (g === "normal") continue;
+  if (g !== "permiso") { mal(w, `«${g}»: una subcategoría entera solo puede pedir permiso`); continue; }
+  const de = [...(CLASE_DE.get(p?.license_kind) ?? [])], clase = p?.license_kind_propuesta ?? (de.length === 1 ? de[0] : null);
+  if (!PERMISOS.includes(clase)) mal(w, `la clase de permiso «${clase ?? p?.license_kind}» no tiene nombre en PERMISO_ETIQ (${PERMISOS.join(", ")})`);
+  else SUB_PERMISO.set(s.id, clase);
+}
 if (!/^NEG-[A-Z]+$/.test(cat)) mal("categoria", `«${cat}» no es NEG-<CAT>`);
 if (!MODS[cat]) mal("categoria", `«${cat}» no está en packages/db/seeds/catalogo.sql`);
 if (!Number.isInteger(d.version) || d.version < 1) mal("version", "entero desde 1");
@@ -259,7 +273,9 @@ let sql = `-- Catálogo ${cat} por subcategoría, versión ${d.version}: ${conPe
 ${conExtra ? `-- Entra APAGADA: no toca categories.catalog_on; la enciende el fundador en Super Admin › Catálogo.${apagados.length ? ` ${apagados.length} sugeridos entran apagados con su motivo (${apagados.filter((x) => x.control === "permiso").length} piden permiso, ${apagados.filter((x) => x.control === "abogado").length} los revisa un abogado).` : ""}${conEdad ? `
 -- ${[...EXTRA.values()].filter((x) => x.edad).length} piden edad (age_min): la base no deja encender la categoría mientras nadie la exija (0535).` : ""}${enEspera ? `
 -- ${enEspera} preguntas de la lista quedan en espera, sin cargar (fuera.preguntas_en_espera en el JSON: el guardián plantillaSinDireccion las lee como un lugar exacto).` : ""}
--- compatible: solo inserta filas. La app anterior enseña en el panel los sugeridos y en la ficha las especialidades de una categoría apagada (no mira catalog_on):
+${SUB_PERMISO.size ? `-- ${SUB_PERMISO.size} subcategorías enteras piden permiso (subcategory_profiles.control, 0533): ${[...SUB_PERMISO].map(([k, v]) => `${k} (${v})`).join(", ")}. Vale aunque la categoría esté
+--   apagada: lo publicado ANTES sigue (control_grace_until nulo = sin plazo); lo que se publique después no sale sin ese permiso verificado.
+` : ""}-- compatible: solo inserta filas. La app anterior enseña en el panel los sugeridos y en la ficha las especialidades de una categoría apagada (no mira catalog_on):
 --   solo mientras el servidor cambia de versión.
 -- Vuelta atrás: nada que deshacer con la categoría apagada; para retirar un servicio, status 'off'.` : `-- compatible: solo inserta filas en tablas nuevas (0484) que la app anterior no lee.
 -- Vuelta atrás: nada que deshacer (la app anterior no lee estas tablas); para retirar un servicio, status 'off'.`}
@@ -271,8 +287,8 @@ insert into catalog_families (category_id, key, sort, name) values
 ${familias.map((f, i) => `  (${lit(cat)}, ${lit(f.key)}, ${i + 1}, ${js({ es: f.es, en: f.en ?? "" })})`).join(",\n")}
 on conflict (category_id, key) do nothing;
 ` : ""}
-insert into subcategory_profiles (subcategory_id, family, cta, kinds, ask, biz_fields, staff_label) values
-${conPerfil.map((s) => `  (${lit(s.id)}, ${lit(s.familia)}, ${lit(s.cta)}, ${arr(s.kinds)}, ${js(s.ask ?? {})}, ${arr(s.biz_fields ?? [])}, ${s.equipo ? js({ es: s.equipo.es, en: s.equipo.en ?? "" }) : "null"})`).join(",\n")}
+insert into subcategory_profiles (subcategory_id, family, cta, kinds, ask, biz_fields, staff_label${SUB_PERMISO.size ? ", control, license_need" : ""}) values
+${conPerfil.map((s) => `  (${lit(s.id)}, ${lit(s.familia)}, ${lit(s.cta)}, ${arr(s.kinds)}, ${js(s.ask ?? {})}, ${arr(s.biz_fields ?? [])}, ${s.equipo ? js({ es: s.equipo.es, en: s.equipo.en ?? "" }) : "null"}${SUB_PERMISO.size ? `, ${lit(SUB_PERMISO.has(s.id) ? "permiso" : "normal")}, ${litN(SUB_PERMISO.get(s.id))}` : ""})`).join(",\n")}
 on conflict (subcategory_id) do nothing;
 ${svcs.length ? `
 insert into service_templates (subcategory_id, key, sort, name, descr, svc_kind, duration_min, attrs, questions, coordina${COLX}) values
