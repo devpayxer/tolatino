@@ -7,6 +7,7 @@ import { misTarjetas, tarjetaDe } from "@/lib/cobros";
 import { sinAceptarVigente } from "@/lib/legal";
 import { Pagar } from "./Pagar";
 import { llave } from "@/lib/llaves-proveedores";
+import { db } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Finalizar pedido · To'Latino" };
@@ -22,5 +23,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   const T = await tarjetaDe(id), modo = T.modo; // 9 dic (modo por cuenta) · el de la cuenta del negocio
   const pago = T.on && modo !== "apagado" ? { modo, pk: await llave("STRIPE_PUBLISHABLE_KEY"), tarjetas: await misTarjetas(u.id, modo) } : null;
   // 9e · Si todavía no aceptó la versión vigente de Términos y Privacidad (su primer pedido), la pantalla lo dice y al enviar queda anotado.
-  return <Pagar m={m} es={lang === "es"} pago={pago} acepta={await sinAceptarVigente(u.id).catch(() => false)} />;
+  // P-2 · El reloj del negocio: los plazos de un encargo se dicen en su hora.
+  const tz = (await db().query<{ tz: string }>(`select c.timezone as tz from businesses b join cities c on c.id = b.city_id where b.id = $1`, [id])).rows[0]!.tz;
+  return <Pagar tz={tz} m={m} es={lang === "es"} pago={pago} acepta={await sinAceptarVigente(u.id).catch(() => false)} />;
 }
