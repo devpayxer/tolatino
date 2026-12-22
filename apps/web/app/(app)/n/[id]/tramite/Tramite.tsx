@@ -108,7 +108,7 @@ export function Tramite({ pp, svcId, con0, notaDias, es, yo }: { pp: ProPublico;
   const como: [string, string][] = [[E2("Hoy, al enviar", "Today, when you send"), "$0"],
     ...(s.k === "cons" ? [[E2("La consulta, en la oficina", "The consultation, at the office"), s.cents ? usd(s.cents) : E2("Gratis", "Free")] as [string, string]] : []),
     ...(s.k === "pct" ? [[E2("Solo si ganas", "Only if you win"), E2(`${s.cents / 100} %. Si no ganas, no pagas nada.`, `${s.cents / 100}%. If you do not win, you pay nothing.`)] as [string, string]] : []),
-    ...(s.k === "fijo" ? [[E2(`Honorario a ${pp.negocio.nombre}`, `Fee to ${pp.negocio.nombre}`), usd(s.cents)] as [string, string], ...(s.gov ? [[E2("Gobierno, aparte, a la agencia", "Government, separately, to the agency"), usd(s.gov)] as [string, string]] : [])] : []),
+    ...(s.k === "fijo" ? [[E2(`Honorario a ${pp.negocio.nombre}`, `Fee to ${pp.negocio.nombre}`), s.gratis ? E2("Gratis", "Free") : usd(s.cents)] as [string, string], ...(s.gov ? [[E2("Gobierno, aparte, a la agencia", "Government, separately, to the agency"), usd(s.gov)] as [string, string]] : [])] : []),
     [E2("Antes de empezar", "Before starting"), E2("Te dan el total por escrito.", "You get the total in writing.")]];
   const resumen = (
     <div className={`overflow-hidden ${caja}`}>

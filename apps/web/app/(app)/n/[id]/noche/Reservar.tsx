@@ -8,7 +8,7 @@ import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type ComponentType } from "react";
-import { coverTexto, diaNoche, hNoche, LINEA_NOCHE, precioNoche, usdN } from "@/lib/noche-comun";
+import { coverTexto, diaNoche, hNoche, LINEA_NOCHE, precioNoche, usdN as usdB } from "@/lib/noche-comun";
 import type { BookingNoche } from "@/lib/noche-reservas";
 import { MetodoPago, marcaB, tarjetaL, type ModoTarjeta, type Tarjeta } from "../../../pago/MetodoPago";
 import { ResumenPago, SalidasDeposito } from "../../../pago/ResumenPago";
@@ -30,6 +30,8 @@ export function ReservarNoche({ b, es, pago, yo, pax0 }: { b: BookingNoche; es: 
   const E2 = (a: string, z: string) => dosIdiomas(es, a, z);
   const router = useRouter();
   const s = b.svc, lista = s.k === "lista", nm = (x: { es: string; en: string }) => (es ? x.es : x.en || x.es), linea = nm(LINEA_NOCHE);
+  // CZ (0536) · Lo marcado «Gratis» se dice «Gratis», nunca «$0».
+  const usdN = (c: number) => (s.gratis && !c ? E2("Gratis", "Free") : usdB(c));
   const maxP = Math.min(s.pax, lista ? 20 : 50, 10);
   const elegible = (n: BookingNoche["noches"][number]) => n.abre && n.slots.length > 0 && !(n.cupo != null && n.cupo < 1) && !n.llena && !(lista && b.mias.some((m) => m.fecha === n.fecha));
   const [paso, setPaso] = useState(0), [noche, setNoche] = useState(b.noches.find(elegible)?.fecha ?? b.noches[0]?.fecha ?? ""), [llega, setLlega] = useState<number | null>(null);
@@ -44,7 +46,7 @@ export function ReservarNoche({ b, es, pago, yo, pax0 }: { b: BookingNoche; es: 
   // Lo de la puerta (la vista; el servidor lo copia al enviar).
   const despues = N ? (N.after && b.listaHasta != null && N.after.min <= b.listaHasta ? N.after.cents : N.cover) : 0;
   const puerta = lista ? `${s.cents ? E2(`${usdN(s.cents)} por persona`, `${usdN(s.cents)} per person`) : E2("Gratis", "Free")}${b.listaHasta != null ? E2(` antes de las ${hNoche(b.listaHasta)}`, ` before ${hNoche(b.listaHasta)}`) : ""}${N ? E2(`; después, ${despues ? `cover ${usdN(despues)}` : "sin cover"}`, `; after that, ${despues ? `${usdN(despues)} cover` : "no cover"}`) : ""}`
-    : s.hr ? `${usdN(s.cents)}${E2("/hora", "/hr")}` : s.cents ? E2(`Mínimo ${usdN(s.cents)} en consumo`, `${usdN(s.cents)} minimum spend`) : E2("Sin mínimo", "No minimum");
+    : s.gratis ? E2("Gratis", "Free") : s.hr ? `${usdN(s.cents)}${E2("/hora", "/hr")}` : s.cents ? E2(`Mínimo ${usdN(s.cents)} en consumo`, `${usdN(s.cents)} minimum spend`) : E2("Sin mínimo", "No minimum");
   const ok0 = pax >= 1 && pax <= maxP;
   const ok1 = !!N && elegible(N) && llega != null && N.slots.includes(llega);
   const listo = ok0 && ok1 && (!dep || !!tarjeta);
@@ -138,10 +140,10 @@ export function ReservarNoche({ b, es, pago, yo, pax0 }: { b: BookingNoche; es: 
     </div>
   );
   const pay = {
-    screenLabel: "Reserva · pago", priceLabel: E2("PRECIO", "PRICE"), lines: [{ label: nm(s.name), value: lista ? E2("Gratis", "Free") : dep ? E2(`Depósito ${usdN(dep)}`, `${usdN(dep)} deposit`) : E2("Sin depósito", "No deposit") }],
+    screenLabel: "Reserva · pago", priceLabel: E2("PRECIO", "PRICE"), lines: [{ label: nm(s.name), value: lista || s.gratis ? E2("Gratis", "Free") : dep ? E2(`Depósito ${usdN(dep)}`, `${usdN(dep)} deposit`) : E2("Sin depósito", "No deposit") }],
     totalLabel: E2("HOY PAGAS", "TODAY YOU PAY"), total: usdN(dep), howLabel: E2("CÓMO SE PAGA", "HOW YOU PAY"), bar: null,
     rows: [[lista ? E2("Anotarte", "Joining") : E2("Hoy, al enviar · depósito", "Today, on sending · deposit"), lista ? E2("Anotarte no cobra nada.", "Joining costs nothing.") : dep ? E2("Se retiene en tu tarjeta y se cobra cuando confirmen; se descuenta de tu cuenta. Si no confirman, se libera completo.", "Held on your card and charged when they confirm; it comes off your bill. If they do not confirm, it is fully released.") : E2("No pide depósito ni tarjeta.", "No deposit or card needed."), dep],
-      [E2("En el local", "At the venue"), lista ? puerta : E2(`${puerta}. El mínimo es consumo, no un cargo aparte.`, `${puerta}. The minimum is spend, not an extra fee.`), null]]
+      [E2("En el local", "At the venue"), lista ? puerta : s.gratis ? E2("La mesa es gratis: no se cobra nada por apartarla.", "The table is free: nothing is charged to hold it.") : E2(`${puerta}. El mínimo es consumo, no un cargo aparte.`, `${puerta}. The minimum is spend, not an extra fee.`), null]]
       .map(([label, sub, v], k) => ({ label, sub, value: v == null ? E2("En el local", "At the venue") : usdN(Number(v)), dot: k === 0 && dep ? "var(--tl-ink)" : "rgba(11,14,18,.18)", color: "var(--tl-ink)" })),
     card: dep > 0 ? { screenLabel: "Reserva · método de pago", kind: (yo && tarjeta ? "brand" : "none") as "brand" | "none", brand: tarjeta ? marcaB(tarjeta.marca) : "", label: yo && tarjeta ? tarjetaL(tarjeta) : !yo ? E2("Tu tarjeta", "Your card") : tarjetas.length === 0 ? E2("Agregar tarjeta", "Add a card") : E2("Elegir tarjeta", "Choose a card"),
       sub: !yo ? E2("Entra para elegir tu tarjeta", "Sign in to choose your card") : declinada && tarjeta?.pm === declinada ? E2("Tu banco la rechazó. Cambia de tarjeta.", "Your bank declined it. Change card.") : tarjeta ? E2("Tarjeta del depósito. Se retiene al enviar", "Deposit card. Held when you send") : E2("Crédito o débito. Tarjeta del depósito. Se retiene al enviar.", "Credit or debit. Deposit card. Held when you send."),

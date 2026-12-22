@@ -4,6 +4,7 @@
    (cómo se cobra, «Guárdame las piezas viejas», depósito). Hogar: 1 Tu casa (¿dónde es?, qué pasa, fotos) → 2 Franja de
    llegada de 2 h + ¿vas a estar en casa? → 3 Revisa y envía (permiso del landlord si alquilas). En el teléfono un paso a la
    vez; en escritorio, todo en una página con la columna de pago. Las horas y el precio los decide el servidor. */
+import { totalSinRecorte } from "@/lib/total-servicio";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useRef, useState, type ComponentType } from "react";
@@ -73,9 +74,13 @@ export function Visita({ op, svcId, inicial, es, pago, yo, pre = null, warr = nu
 
   // Precio y tiempo de lo elegido (la vista; el servidor recalcula al enviar).
   const szI = a.sz ? (tam ? (tam === "c" ? 0 : tam === "v" ? 2 : 1) : zSel) : null;
-  let total = a.sz && szI != null ? a.sz[szI]! : s.cents, dur = s.dur ?? 60;
+  let dur = s.dur ?? 60;
+  const cambios: number[] = [];
   const ol = s.opts.map((g, gi) => ({ g, o: g.o[inicial.opts[String(gi)] ?? -1] })).filter((x) => x.o);
-  ol.forEach((x) => { total += x.o!.p; dur += x.o!.m; });
+  ol.forEach((x) => { cambios.push(x.o!.p); dur += x.o!.m; });
+  // La misma regla que el servidor (lib/total-servicio.ts): sin un total válido no se puede enviar.
+  const conOp = totalSinRecorte(a.sz && szI != null ? a.sz[szI]! : s.cents, cambios), sinTotal = conOp === null;
+  let total = conOp ?? 0;
   const al = inicial.adds.map((k) => a.x?.[k]).filter(Boolean) as NonNullable<typeof a.x>;
   al.forEach((x) => { total += x.p; dur += x.m; });
   // 9n-4 · La visita de garantía (?warr=H-…): $0, sin depósito ni tarjeta (el servidor vuelve a mirar que la garantía es suya y sigue libre).
@@ -88,11 +93,11 @@ export function Visita({ op, svcId, inicial, es, pago, yo, pre = null, warr = nu
   const inq = !auto && v.casa?.tenure === "inq", desdeK = ["desde", "cotiza", "pres", "diag", "visita", "hora", "area"].includes(s.k);
   // B3 · Con perfil de subcategoría (solo Auto) el paso pide lo que el perfil dice; sin perfil, como siempre. El servidor vuelve a validar.
   const fotosM = P ? P.ask.fotos ?? (desdeK ? "opt" : "no") : desdeK ? "opt" : "no", sinto = P ? !!P.ask.sintomas : true;
-  const okVeh = vehM === "no" || (vehM === "opt" && !dato) || (!!dato && !!cp?.ok), okTam = !a.sz || szI != null, okFoto = fotosM !== "req" || fotos.length > 0, zonaOk = !!lugar && zona?.k === claveLugar(lugar) && zona.e === "ok", okLugar = !dom || !!pre?.lugar || zonaOk, ok0 = okVeh && okTam && okFoto && okLugar;
+  const okVeh = vehM === "no" || (vehM === "opt" && !dato) || (!!dato && !!cp?.ok), okTam = !a.sz || szI != null, okFoto = fotosM !== "req" || fotos.length > 0, zonaOk = !!lugar && zona?.k === claveLugar(lugar) && zona.e === "ok", okLugar = !dom || !!pre?.lugar || zonaOk, ok0 = !sinTotal && okVeh && okTam && okFoto && okLugar;
   const pideVin = !!P && !!P.ask.vin && P.ask.vin !== "no", verPlaca = !!P && P.ask.vin !== "no" && !!(vehU?.placa || vehU?.vin);
   // CZ · Lo que sale gratis se dice «Gratis»: nunca «$0», ni «Desde $0» (22 dic, revisión de Hogar).
-  const gratis = s.k !== "cotiza" && total === 0, totalV = s.k === "cotiza" ? E2("Se cotiza", "Quoted") : gratis ? E2("Gratis", "Free") : dinero(total);
-  const precioL = s.k === "cotiza" ? E2("Se cotiza", "Quoted") : `${["desde", "pres"].includes(s.k) && !gratis ? E2("Desde ", "From ") : ""}${s.k === "hora" && !gratis ? `${dinero(total)}/h` : total ? dinero(total) : E2("Gratis", "Free")}`;
+  const gratis = s.k !== "cotiza" && !sinTotal && total === 0, totalV = sinTotal ? E2("No disponible", "Not available") : s.k === "cotiza" ? E2("Se cotiza", "Quoted") : gratis ? E2("Gratis", "Free") : dinero(total);
+  const precioL = sinTotal ? E2("No disponible", "Not available") : s.k === "cotiza" ? E2("Se cotiza", "Quoted") : `${["desde", "pres"].includes(s.k) && !gratis ? E2("Desde ", "From ") : ""}${s.k === "hora" && !gratis ? `${dinero(total)}/h` : total ? dinero(total) : E2("Gratis", "Free")}`;
   const ymd = H?.dias[i]?.ymd ?? op.hoy, dowN = new Date(`${ymd}T12:00:00Z`).getUTCDay(), diaL = `${DL(es)[dowN]} ${Number(ymd.slice(8))}`;
   const dias = (H?.dias ?? []).map((d) => ({ id: `d${d.i}`, dow: d.i === 0 ? E2("HOY", "TODAY") : DOW(es)[d.dow], num: d.num, off: d.off }));
   const hora = auto && !dom; // a domicilio la cita es una franja de 2 h (como Hogar), no una hora

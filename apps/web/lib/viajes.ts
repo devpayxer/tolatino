@@ -199,7 +199,7 @@ export async function reservarViaje(userId: string, negocio: string, f: ViajeIn,
       retenido = { pi: ret.pi, que: { es: `Viaje ${numero} (se retuvo el total y no se guardó)`, en: `Trip ${numero} (total held and not saved)` }, monto: tot, persona: userId, negocio: x.id, ciudad: x.city };
       if (ret.estado === "accion") { await c.query("rollback"); const r0 = retenido; retenido = null; return bancoPide(ret, r0); }
     }
-    const det = { svc: s.name, svcId: s.id, k: s.k, unit: s.cents, child: s.child, adults: calc.adults, kids: calc.kids, childSeat: !!f.childSeat && aj.nino, bagsIncl: aj.bags, bagsExtra: calc.bags, extraBag: aj.extra,
+    const det = { ...(s.gratis ? { gratis: true } : {}), svc: s.name, svcId: s.id, k: s.k, unit: s.cents, child: s.child, adults: calc.adults, kids: calc.kids, childSeat: !!f.childSeat && aj.nino, bagsIncl: aj.bags, bagsExtra: calc.bags, extraBag: aj.extra,
       inc: s.inc, from: s.from, to: s.to, run, pickup, sms: f.sms !== false, terms: { cancelH: 24, feePct: 50 },
       ...(s.k === "caja" ? { boxes: calc.boxes, prov: dest!.prov } : {}), ...(s.k === "cotiza" ? { quote: true, drop, fotos: fotos.length } : {}) };
     const op = (await c.query<{ id: string }>(

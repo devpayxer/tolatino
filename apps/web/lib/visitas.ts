@@ -253,6 +253,7 @@ export async function enviarVisita(userId: string, negocio: string, f: VisitaIn,
     const area = AREAS.includes(String(f.area)) ? String(f.area) : null;
     const det = {
       ...(warr ? { warr: warr.h, garantiaDe: warr.de } : {}),
+      ...(s.gratis && !calc.cents && !pre ? { gratis: true } : {}), // CZ · el negocio lo marcó «Gratis»: la cita, el panel y Transacciones lo dicen así
       ...(pre ? { pre: { num: pre.num, lo: pre.lo, hi: pre.hi }, preFotos: pre.fotos } : {}),
       svc: s.name, svcId: s.id, k: s.k, ...(calc.u ? { n: calc.n, u: calc.u } : {}), ...(calc.u === "goma" && medida ? { medida } : {}), opts: calc.ol, adds: calc.al.map((a) => ({ name: a.n, cents: a.cents })), sel: q.opts, rubro, sms: f.sms !== false,
       ...(veh ? { veh: { id: veh.id, t: veh.t, size: veh.size, mi: veh.mileage } } : {}),

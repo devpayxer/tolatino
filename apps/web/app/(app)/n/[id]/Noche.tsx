@@ -158,6 +158,7 @@ export function NoHoja({ v }: { v: No }) {
   const P = precioNoche(s, es), e = np.noche, max = Math.min(10, s.pax ?? 10), pn = Math.min(v.pax, max);
   const pago = s.k === "lista" ? E2(`Anotarte no cobra nada. En la puerta pagas ${s.cents ? `${usdN(s.cents)} por persona` : "nada"} si llegas antes de las ${hNoche(s.until ?? 660)}; después, el cover normal.`, `Joining costs nothing. At the door you pay ${s.cents ? `${usdN(s.cents)} per person` : "nothing"} if you arrive before ${hNoche(s.until ?? 660)}; after that, the regular cover.`)
     : s.k === "cover" ? v.linea
+    : s.gratis ? E2("La mesa es gratis: sin depósito y sin tarjeta.", "The table is free: no deposit and no card.")
     : `${s.dep ? E2(`Hoy se retiene el depósito de ${usdN(s.dep)}; se cobra cuando confirmen y se descuenta de tu cuenta. Si no confirman, se libera completo. `, `Today a ${usdN(s.dep)} deposit is held; it is charged when they confirm and comes off your bill. If they do not confirm, it is fully released. `) : E2("Sin depósito y sin tarjeta. ", "No deposit and no card. ")}${!s.hr && s.cents ? E2("El mínimo es consumo, no un cargo aparte.", "The minimum is spend, not an extra fee.") : ""}`;
   const app = np.booking && s.k !== "cover";
   const cta = s.k === "cover" ? E2("Cómo llegar", "Directions") : !app ? E2("Llamar al local", "Call the venue") : s.k === "lista" ? E2("Anotarme en la lista", "Join the list") : E2("Pedir la mesa", "Request the table");

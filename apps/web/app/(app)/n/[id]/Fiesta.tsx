@@ -148,6 +148,7 @@ export function FiHoja({ v }: { v: Fi }) {
   if (!s) return null;
   const P = precioFiesta(s, es), visita = s.k === "visita", d = dispoFiesta(fp.cal, fecha, es, s.cap), meta = metaFiesta(s, es);
   const pago = visita ? E2("La visita es gratis y no aparta la fecha.", "The tour is free and does not hold the date.")
+    : s.gratis ? E2("Es gratis: no se cobra nada ni se pide depósito.", "It is free: nothing is charged and no deposit is needed.")
     : fp.dep ? E2(`Hoy se retiene el depósito de ${usd(fp.dep)} para apartar la fecha y se cobra cuando confirman; se descuenta del total. Si no confirman, se libera completo.`, `Today the ${usd(fp.dep)} deposit is held to reserve the date and charged once they confirm; credited to the total. If they do not confirm, it is fully released.`)
       : E2("No pide depósito. Pagas como diga el acuerdo.", "No deposit. You pay per the agreement.");
   const otra = !visita && fecha && !d.ok;

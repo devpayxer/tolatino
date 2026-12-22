@@ -180,7 +180,7 @@ export async function pedirFecha(userId: string, negocio: string, f: FiestaIn, e
     }
     // El paquete se copia al enviar: si el negocio cambia el precio o lo que incluye después, lo pedido no cambia.
     const det = {
-      svc: s.name, svcId: s.id, k: s.k, qty: calc.qty, horas: calc.horas, unit: s.cents, u: s.u, inc: s.inc, h: s.h, cap: s.cap, mont: s.mont, visit: vis,
+      ...(s.gratis ? { gratis: true } : {}), svc: s.name, svcId: s.id, k: s.k, qty: calc.qty, horas: calc.horas, unit: s.cents, u: s.u, inc: s.inc, h: s.h, cap: s.cap, mont: s.mont, visit: vis,
       e: vis ? null : e, g: vis ? null : g, donde, sms: f.sms !== false, terms: { v: 1, cancel: aj.cancel, dep, ip: ip ? ip.slice(0, 64) : null },
     };
     const op = (await c.query<{ id: string }>(
