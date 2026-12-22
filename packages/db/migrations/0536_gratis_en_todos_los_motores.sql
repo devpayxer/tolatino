@@ -28,6 +28,7 @@ create or replace function gratis_admite(cat text, k text) returns boolean langu
     when 'NEG-NINOS' then k in ('curso', 'semana', 'mes', 'clase')
     when 'NEG-DEPORTE' then k in ('curso', 'mes', 'clase', 'hora')
     when 'NEG-FE' then k in ('clase', 'curso')
+    when 'NEG-BELL' then k in ('', 'fijo', 'cons')
     else k = '' end
 $$;
 

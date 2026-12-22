@@ -168,16 +168,20 @@ await q(`update business_members set chair_deposit_cents = null where business_i
     }
     // Cada forma de GRATIS_K, guardada por el camino del panel (nunca por la base): crear, y volver a guardar con la marca puesta.
     const { GRATIS_K } = L('oficios-texto'), FORMA = { mesa: { pax: 6, tables: 4, dep: 0 }, lista: { until: 600 }, asiento: { sal: [8], pax: 14, to: { es: 'Nueva York', en: 'New York' } }, priv: { pax: 4 }, curso: { sem: 8, horas: 40, dep: 0, plan_n: 0 } };
-    const NEGK = { gen: bel, auto: 'taller-hermanos-pena', hogar: 'hermanos-diaz-multiservicios', salud: 'centro-medico-quisqueya', pro: 'bufete-almonte', fiesta: 'salon-imperial', trans: 'van-express-nyc', noche: 'la-terraza-night', edu: 'ingles-para-todos', ninos: 'guarderia-mis-angelitos', dep: 'power-gym-hzl', fe: 'parroquia-san-gabriel' };
+    const NEGK = { gen: bel, auto: 'taller-hermanos-pena', hogar: 'hermanos-diaz-multiservicios', salud: 'centro-medico-quisqueya', pro: 'bufete-almonte', fiesta: 'salon-imperial', trans: 'van-express-nyc', noche: 'la-terraza-night', edu: 'ingles-para-todos', ninos: 'guarderia-mis-angelitos', dep: 'power-gym-hzl', fe: 'parroquia-san-gabriel', bell: bel };
     ok(Object.keys(GRATIS_K).sort().join() === Object.keys(NEGK).sort().join(), 'la prueba cubre todos los motores de GRATIS_K');
     const malas = []; let formas = 0;
     for (const [mot, ks] of Object.entries(GRATIS_K)) for (const k of ks) {
       const b = NEGK[mot], ofic = mot === 'auto' || mot === 'hogar', X = await acc(ofic ? 'acciones-oficios' : 'acciones-servicios', b), s = await sec(b), a = FORMA[k] ?? {}, kP = mot === 'fe' && k === 'clase' ? 'gratis' : k;
-      const guarda = (idn, extra) => (ofic ? X.oficioGuardar(b, idn, ofi({ sec: s, k, cents: 0, a, ...extra })) : X.servicioGuardar(b, idn, svc({ sec: s, price: 0, ...(mot === 'gen' ? {} : { k: kP, a }), ...extra })));
+      const guarda = (idn, extra) => (ofic ? X.oficioGuardar(b, idn, ofi({ sec: s, k, cents: 0, a, ...extra })) : X.servicioGuardar(b, idn, svc({ sec: s, price: 0, ...(mot === 'gen' || mot === 'bell' ? {} : { k: kP, a }), ...extra })));
       const r1 = await guarda('new', { gratis: true }), idn = r1.id ?? (r1.ok ? (await v1(`select id::text from items where business_id = $1 order by items.id desc limit 1`, [b])).id : null);
       const f1 = idn && (await v1(`select is_free as g, price_cents as c, svc_kind as k, deposit_cents as d, svc_attrs ?| array['dep', 'plan_n'] as cobra from items where id = $1`, [idn])), r2 = idn && (await guarda(idn, { gratis: true })), f2 = idn && (await v1(`select is_free as g from items where id = $1`, [idn]));
-      formas++; if (!(r1.ok && f1.g && f1.c === 0 && !f1.d && !f1.cobra && (f1.k ?? '') === k && r2.ok && f2.g)) malas.push(`${mot}/${k || '-'}: ${r1.mensaje?.es ?? r2?.mensaje?.es ?? JSON.stringify(f1)}`);
+      formas++; if (!(r1.ok && f1.g && f1.c === 0 && !f1.d && !f1.cobra && f1.k === (mot === 'gen' || mot === 'bell' ? 'fijo' : k) && r2.ok && f2.g)) malas.push(`${mot}/${k || '-'}: ${r1.mensaje?.es ?? r2?.mensaje?.es ?? JSON.stringify(f1)}`);
     }
+    // Belleza: el editor guarda precio fijo; una consulta que ya era consulta lo sigue siendo, también gratis.
+    const cb = (await AS.servicioGuardar(bel, 'new', svc({ price: 20 }))).id ?? (await v1(`select id::text from items where business_id = $1 order by items.id desc limit 1`, [bel])).id;
+    await q(`update items set svc_kind = 'cons' where id = $1`, [cb]); r = await AS.servicioGuardar(bel, cb, svc({ price: 0, gratis: true }));
+    const fc = await v1(`select is_free as g, svc_kind as k from items where id = $1`, [cb]); ok(r.ok && fc.g && fc.k === 'cons', 'Belleza: una consulta se marca gratis y sigue siendo consulta');
     ok(!malas.length, `las ${formas} formas que admiten «Gratis» se guardan marcadas desde el panel${malas.length ? ': ' + malas.join(' · ') : ''}`);
     const NC = L('noche-comun');
     ok(NC.mesaGratisL(2000, { min: 660, cents: 3000 }, 600, true) === 'La mesa es gratis; el cover es aparte: $20 por persona' && /\$30/.test(NC.mesaGratisL(2000, { min: 660, cents: 3000 }, 660, false)) && NC.mesaGratisL(0, null, 600, true) === 'La mesa es gratis; sin cover', 'Noche: la mesa gratis dice el cover aparte, el de la hora que llegan');

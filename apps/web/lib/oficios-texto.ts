@@ -51,7 +51,7 @@ export const puedePre = (rubro: string | null | undefined, k: string): boolean =
    0536, que dice lo mismo: guardián servicioSinPrecioOculto). `gen` = los servicios sin forma de cobrar (Belleza y las demás). Nunca lo que se cotiza, lo que va
    por medida o por unidad, los planes, la emergencia, la grúa, el VIP ni la entrada; y el donativo de una iglesia no es gratis. */
 export const GRATIS_K: Record<string, string[]> = { gen: [""], auto: ["fijo", "diag", "insp"], hogar: ["visita", "pres"], salud: ["cons", "tele", "walk", "proc"], pro: ["cons", "fijo", "walk"],
-  fiesta: ["visita", "fijo"], trans: ["asiento", "priv", "caja"], noche: ["lista", "mesa"], edu: ["curso", "mes", "clase", "hora"], ninos: ["curso", "semana", "mes", "clase"], dep: ["curso", "mes", "clase", "hora"], fe: ["clase", "curso"] };
+  fiesta: ["visita", "fijo"], trans: ["asiento", "priv", "caja"], noche: ["lista", "mesa"], edu: ["curso", "mes", "clase", "hora"], ninos: ["curso", "semana", "mes", "clase"], dep: ["curso", "mes", "clase", "hora"], fe: ["clase", "curso"], bell: ["", "fijo", "cons"] };
 export const puedeGratis = (rubro: string | null | undefined, k: string): boolean => !!rubro && (GRATIS_K[rubro] ?? []).includes(k);
 
 /* Cierre de Auto (decisión CT) · La cantidad de un servicio que se cobra por unidad: por goma (svc_kind 'goma' sin otra unidad, o per 'goma'), por

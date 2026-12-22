@@ -100,6 +100,7 @@ const casos = [
   [D, M36, "    new.deposit_cents := 0;\n", ''], // lo gratis guarda depósito
   [D, M36, "when (new.price_cents > 0) execute function staff_gratis_sin_precio", "when (new.price_cents < 0) execute function staff_gratis_sin_precio"], // el precio de una persona no la apaga
   // P (0536) · «Gratis» en todos los motores y la regla única del total
+  [D, M36, "when 'NEG-BELL' then k in ('', 'fijo', 'cons')", "when 'NEG-BELL' then k in ('')"], // la base apaga el «Gratis» que el editor de Belleza acaba de guardar
   [D, 'apps/web/lib/oficios-texto.ts', 'noche: ["lista", "mesa"]', 'noche: ["lista", "mesa", "vip"]'], // el panel marca lo que la base apaga
   [D, AS, '(p?.gratis === undefined ? antesG : p.gratis === true) && puedeG && cents === 0;', 'puedeG && cents === 0;'], // un $0 a secas queda «Gratis»
   [D, AS, '    if (rubroDe(cat)) return no(', '    if (false) return no('], // el camino genérico escribe en Auto y Hogar
