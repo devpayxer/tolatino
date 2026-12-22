@@ -242,3 +242,13 @@ Orden: Comida y Hogar; después Mercados y Belleza; luego Tiendas y Profesionale
 | **Falta para cerrarla** | Controles de subcategoría (6, los carga Auto en la 0570); nota libre y datos de salud antes de abrir; mandato de cierre (alta, página, panel, Super Admin, Mi cuenta, ayuda, una prueba por familia, dos apps, capturas) | Controles (10 abogado, 1 permiso; 0604); remesas (tarifa y cambio, con licencia y abogado); enlace de video; revisión de abogado de Despacho de camiones; mandato de cierre completo |
 | **Comprobado** | `belleza-catalogo` (base, panel, ficha y reserva; teléfono, computadora, inglés), `belleza-sin-cambios`, «al revés» de edad y marcas | `pro-catalogo` (base, editor, ficha, categoría; teléfono, computadora, inglés), `gratis-motores`, `cat-familias-icono` |
 | **Sin comprobar** | El alta y el Super Admin en pantalla con la categoría encendida; cada familia por separado; cuántos negocios reales hay en subcategorías controladas (en el sandbox no se puede contar desde aquí) | Lo mismo, y la reserva entera en pantalla de cada forma de cobro (en la base sí se probó) |
+
+**Motor de citas, compartido (22 dic, sin construir aquí).** Lo arregla Auto en `docs/diseno/plan/citas-dinero-salidas.md` (su rama). Lo que alcanza a Belleza, Profesionales y Doctores, leído en el código, sin reproducirlo en pantalla:
+- **S5:** el negocio no puede mover, cancelar ni pasar una cita confirmada (`citas-flujo.ts:278`, «otra hora» solo con la solicitud pendiente; `:297`). En Belleza con sillas rentadas el precio y el depósito son de cada silla;
+  en Profesionales y Doctores solo atiende quien tiene licencia verificada (`citas-salud.ts`, `preparar`): pasar la cita a otra persona tiene que respetar las dos cosas.
+- **S3:** si nadie atiende al cliente no hay salida: la Ayuda exige una cita terminada (`ayuda-cita.ts:187`).
+- **«No llegó» en Belleza** se puede marcar desde el minuto de la cita y el depósito se queda, aunque la tolerancia que ve el cliente sea de 15 min (`citas-flujo.ts:348-350`; `Estado.tsx:378`).
+- **S4 en Profesionales:** pasada la consulta (`consulted`, `quote`, `hired`) el cliente ya no puede cancelar (`citas-flujo.ts:423`).
+- **Al mover una hora** quedan las marcas `rec24` y `rec2` de la anterior: el recordatorio de la hora nueva no sale (`citas-flujo.ts:224-233`, `:384`, `:455`).
+- **D4 y D5 en Belleza:** «Terminada · cobrar» no guarda el total final ni cómo se pagó (`citas-flujo.ts:355-357`).
+- **S9** (franja) no aplica: ninguna de las tres vende franjas.
