@@ -87,6 +87,8 @@ function cargar(rel, stubs = {}) {
     // con otra lista de formas que el servidor. Desde fuera («./cobro/auto», «@/lib/cobro/indice») y entre ellos («./auto» dentro de lib/cobro).
     { const x = /(?:^|\/)cobro\/([a-z]+)$/.exec(m) ?? (/^apps\/web\/lib\/cobro\//.test(rel) ? /^\.\/([a-z]+)$/.exec(m) : null);
       if (x) return cargar(`apps/web/lib/cobro/${x[1]}.ts`); }
+    // 22 dic (decisión DE) · LA regla de quién puede empezar algo nuevo (lib/partes-vivas.ts) solo pregunta a la base: se carga la real, con la base que la prueba pasó.
+    if (/(^|\/)partes-vivas$/.test(m)) return cargar('apps/web/lib/partes-vivas.ts', { './db': stubs['./db'] ?? stubs['../db'] ?? stubs['@/lib/db'] ?? { db: () => { throw new Error("partes-vivas: la prueba no pasó './db' en stubs"); } } });
     if (m.startsWith('.')) throw new Error(`${rel} importa ${m}: pásalo en stubs`);
     return require(require.resolve(m, { paths: [WEB] }));
   };

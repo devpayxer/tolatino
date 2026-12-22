@@ -22,6 +22,7 @@ type Res<T = object> = ({ ok: true } & T) | { ok: false; msg: Bi; tarjeta?: bool
 const no = (es: string, en: string, x: { tarjeta?: boolean } = {}): { ok: false; msg: Bi; tarjeta?: boolean } => ({ ok: false, msg: { es, en }, ...x });
 const NUM = /^C-\d{1,10}$/;
 import { usd as money } from "./dinero-comun";
+import { puedeCobrarNuevo, textoParte } from "./partes-vivas";
 const ev = (c: Q, op: string, kind: string, actor: "user" | "member" | "system", actorId: string | null, note?: Bi) =>
   c.query(`insert into operation_events (operation_id, kind, actor, actor_id, note) values ($1::bigint, $2, $3, $4, $5::jsonb)`, [op, kind, actor, actorId, note ? JSON.stringify(note) : null]);
 
@@ -257,6 +258,8 @@ export async function decidirEstimado(userId: string, numero: string, ids: unkno
     if (!e) return YA;
     const L = (await c.query<{ id: string; tot: number }>(`select id::text, line_total_cents as tot from estimate_lines where estimate_id = $1::bigint and not is_extra`, [e.id])).rows;
     if (sel.some((x) => !L.some((l) => l.id === x))) return no("El estimado cambió. Revísalo otra vez.", "The estimate changed. Review it again.");
+    // Decisión DE · Aprobar un arreglo es comprometer algo nuevo; no aprobar ninguno (pagar solo lo ya aceptado) siempre se puede.
+    if (sel.length) { const pn = await puedeCobrarNuevo({ negocio: biz, persona: userId }, c); if (!pn.ok) return { ok: false, msg: textoParte(pn.parte, "cliente") }; }
     await c.query(`update estimate_lines set decision = case when id = any($2::bigint[]) then 'ok' else 'no' end, decided_at = now() where estimate_id = $1::bigint`, [e.id, sel]);
     await c.query(`update estimates set status = 'answered', answered_at = now() where id = $1::bigint`, [e.id]);
     const st = await estadoEstimado(c, o.id);
@@ -288,6 +291,8 @@ export async function pedirExtra(negocio: string, numero: string, actorId: strin
     const o = await abrirEstimado(c, negocio, numero, null);
     if (!o) return no("Esa cita no existe.", "That booking does not exist.");
     if ("msg" in o) return o;
+    const pn = await puedeCobrarNuevo({ negocio }, c); // Decisión DE · preguntar por algo más es empezar algo nuevo
+    if (!pn.ok) return { ok: false, msg: textoParte(pn.parte, "negocio") };
     if (o.status !== "confirmed" || o.detail !== "work") return no("«Algo más» se pide mientras trabajas.", "“Something else” is asked while working.");
     if ((await c.query(`select 1 from estimate_lines where operation_id = $1::bigint and is_extra and decision is null`, [o.id])).rowCount) return no("Ya hay una pregunta esperando al cliente.", "A question is already waiting for the client.");
     // Un precio cerrado no trae estimado: «algo más» cuelga de un estimado sin líneas propias (con su tarifa e impuesto).
@@ -323,6 +328,7 @@ export async function decidirExtra(userId: string, numero: string, si: boolean, 
     if (o.status !== "confirmed" || o.detail !== "xtra") return YA;
     const l = (await c.query<{ id: string; t: Bi; tot: number }>(`select id::text, title as t, line_total_cents as tot from estimate_lines where operation_id = $1::bigint and is_extra and decision is null`, [o.id])).rows[0];
     if (!l) return YA;
+    if (si) { const pn = await puedeCobrarNuevo({ negocio: biz, persona: userId }, c); if (!pn.ok) return { ok: false, msg: textoParte(pn.parte, "cliente") }; }
     await c.query(`update estimate_lines set decision = $2, decided_at = now() where id = $1::bigint`, [l.id, si ? "ok" : "no"]);
     if (si) {
       const st = await estadoEstimado(c, o.id);

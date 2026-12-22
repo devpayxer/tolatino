@@ -10,6 +10,7 @@ import { cotizar } from "./reparto-tarifas";
 import type { Punto } from "./ruta-servidor";
 import { esSuNegocio, esSuPersona } from "./su-persona";
 import { ENTORNO } from "./entorno";
+import { puedeCobrarNuevo, textoParte, textoParteFuera } from "./partes-vivas";
 
 /* 9w-3 · Envíos y Mandao: la operación con tramos (decisiones AZ y BA; plan repartidor-envios-mandao.md §2.4, §3.6, §3.8 y §5; migración 0270).
    El servidor decide TODO lo que se ve y quién lo hace; la base impone las reglas (la máquina de estados, los prohibidos, el valor declarado, el link de
@@ -116,7 +117,7 @@ function motivo(e: unknown): Bi | null {
   return null;
 }
 async function atrapa<T>(f: () => Promise<T>): Promise<T | { ok: false; msg: Bi }> {
-  try { return await f(); } catch (e) { const m = motivo(e); if (m) return { ok: false as const, msg: m }; throw e; }
+  try { return await f(); } catch (e) { const m = textoParteFuera(e, "cliente") ?? motivo(e); if (m) return { ok: false as const, msg: m }; throw e; }
 }
 
 /* ── Crear ── */
@@ -179,6 +180,9 @@ export async function crearEnvio(quien: { userId: string; negocio?: string | nul
       const b = (await c.query<{ city: string; geo: boolean }>(`select city_id as city, geo is not null as geo from businesses where id = $1`, [quien.negocio])).rows[0];
       if (!b) return no("Ese negocio no existe.", "That business doesn't exist.");
       if (!b.geo) return no("Tu negocio necesita su dirección en el mapa para mandar envíos.", "Your business needs its address on the map to send deliveries.");
+      // Decisión DE · Un envío nuevo es del negocio (no se mira a quien lo pide por él); lo que ya va en camino sigue.
+      const pn = await puedeCobrarNuevo({ negocio: quien.negocio }, c);
+      if (!pn.ok) return { ok: false as const, msg: textoParte(pn.parte, "negocio") };
       ciudad = b.city;
     } else {
       ciudad = String(a.ciudad ?? "");

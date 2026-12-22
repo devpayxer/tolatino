@@ -292,10 +292,10 @@
    "altfin-mesas",
    "auto-e3-textos",
    "auto-fam-domicilio",
+   "belleza-sin-cambios",
    "cat020",
    "ciudad",
    "fic006",
-   "belleza-sin-cambios",
    "hogar-sin-cambios",
    "prd1-pagar-ui",
    "qa2-pedido-dia",
@@ -391,7 +391,8 @@
    "purga-citas-hogar",
    "qa2-chat-y-horas",
    "qa2-fiesta-decimal",
-   "qa4-gente"
+   "qa4-gente",
+   "vivo-regla"
   ],
   [
    "c2a-pieza",
@@ -913,6 +914,8 @@
   "auto-fam-taller": 60,
   "auto-fam-urgencia": 60,
   "barr": 3,
+  "belleza-catalogo": 60,
+  "belleza-sin-cambios": 60,
   "cat-abierto-base": 60,
   "cat-abierto-motor": 60,
   "cat-abierto-precio": 60,
@@ -941,8 +944,6 @@
   "flota-ui": 90,
   "flota": 60,
   "fot-purga": 5,
-  "belleza-catalogo": 60,
-  "belleza-sin-cambios": 60,
   "hogar-catalogo": 60,
   "hogar-sin-cambios": 60,
   "lic": 8,
@@ -1024,6 +1025,7 @@
   "vi-auto-dom": 60,
   "vi-auto-pantalla": 60,
   "vid001": 14,
+  "vivo-regla": 60,
   "zona-al-elegir": 60
  }
 }

@@ -1,0 +1,62 @@
+import "server-only";
+import type { PoolClient } from "pg";
+import { db } from "./db";
+
+/* 22 dic (decisión DE, «lo vivo») · Qué pasa con lo que está en curso cuando una de las partes se va. LA regla vive en la base (0555: negocio_recibe,
+   persona_recibe y el disparador operations_partes); aquí se pregunta y se traduce. Tres reglas para quien la use:
+   - Lo nuevo (pedir, aceptar, cobrar un período o una cuota más) pasa por aquí. Terminar lo ya aceptado (capturar lo retenido, el atraso y el daño de una
+     renta, renovar una retención, cancelar, devolver) NO: siempre se puede.
+   - Al negocio nunca se le dice por qué su cliente ya no está; al cliente, tampoco por qué el negocio no recibe. Los textos son neutros.
+   - Un error de la base se traduce con textoParteFuera: si no es de las partes, da null y se lanza como siempre. Guardián parteQueSeVa. */
+export type Bi = { es: string; en: string };
+export type Parte = "negocio" | "persona";
+type Q = Pick<PoolClient, "query">;
+
+const PARA_CLIENTE: Record<Parte, Bi> = {
+  negocio: { es: "Este negocio no está recibiendo nada nuevo por ahora. No se cobró nada. Lo que ya te aceptó sigue igual.", en: "This business is not taking anything new right now. Nothing was charged. What it already accepted stays the same." },
+  persona: { es: "Pediste borrar tu cuenta: no se puede empezar nada nuevo. Si cambias de idea, cancela el borrado en tu perfil.", en: "You asked to delete your account: nothing new can be started. If you change your mind, cancel the deletion in your profile." },
+};
+const PARA_NEGOCIO: Record<Parte, Bi> = {
+  negocio: { es: "Tu página no está recibiendo nada nuevo. Termina lo que ya aceptaste; si tienes dudas, escríbele a Soporte.", en: "Your page is not taking anything new. Finish what you already accepted; if you have questions, contact Support." },
+  persona: { es: "Ese cliente ya no está disponible. No se le cobró nada.", en: "That client is no longer available. They were not charged." },
+};
+export const textoParte = (parte: Parte, para: "cliente" | "negocio"): Bi => (para === "negocio" ? PARA_NEGOCIO : PARA_CLIENTE)[parte];
+
+/* Qué parte falta según el error de la base (operations_partes), o null si es otro error. */
+export function parteFuera(e: unknown): Parte | null {
+  const m = /^parte_fuera:(negocio|persona)$/.exec(String((e as { message?: string })?.message ?? ""));
+  return m ? (m[1] as Parte) : null;
+}
+export function textoParteFuera(e: unknown, para: "cliente" | "negocio"): Bi | null {
+  const p = parteFuera(e);
+  return p && textoParte(p, para);
+}
+
+/* ¿Se le puede cobrar algo NUEVO a esta persona a favor de este negocio? (una cuota, un mes de plan, una línea más, una renovación). Sin negocio o sin
+   persona, esa mitad no se mira. */
+// `pro`: el Pro es lo que el dueño paga por su página; solo se detiene si el negocio se fue (suspendido, cerrado o sin dueño), no por estar en borrador o cerrado un tiempo.
+export async function puedeCobrarNuevo(x: { negocio?: string | null; persona?: string | null; pro?: true }, q: Q | null = null): Promise<{ ok: true } | { ok: false; parte: Parte }> {
+  const r = (await (q ?? db()).query<{ n: boolean; p: boolean }>(`select case when $3::boolean then not negocio_se_fue($1::text) else negocio_recibe($1::text) end as n, $2::uuid is null or persona_recibe($2::uuid) as p`, [x.negocio ?? null, x.persona ?? null, x.pro === true])).rows[0];
+  if (r?.n !== true) return { ok: false, parte: "negocio" };
+  return r.p === true ? { ok: true } : { ok: false, parte: "persona" };
+}
+
+/* ── El plan mensual del Hogar ──
+   Lo primero que mira el barrido de cada plan (lib/planes.ts › unPlan). null = sigue como siempre. Si no, el plan no cobra: queda en pausa con su razón
+   (plan_subscriptions.pause_reason) y `visita` es la que ya estaba pagada y todavía se da (se crea su cita; nada más). Un plan en pausa por el negocio sigue
+   solo cuando el negocio vuelve a recibir: su próxima visita y su cobro empiezan de nuevo desde hoy (`sigue`), sin cobrar lo que estuvo parado. En pausa
+   por la cuenta, espera a que la persona toque «Reanudar». Un cobro que ya salió hacia la pasarela se termina aparte (terminarCobroPlan), no aquí. */
+export type FrenoPlan = { parte: Parte; visita: string | null } | { sigue: true };
+export async function frenarPlan(subId: string, q: Q | null = null): Promise<FrenoPlan | null> {
+  const c = q ?? db();
+  const s = (await c.query<{ biz: string; uid: string; st: string; razon: string | null; visita: string | null }>(
+    `select s.business_id as biz, s.user_id::text as uid, s.status as st, s.pause_reason as razon,
+            case when s.charges_ok > 0 and s.next_visit_on < s.next_charge_on and s.next_visit_on >= (now() at time zone ci.timezone)::date then s.next_visit_on::text end as visita
+       from plan_subscriptions s join cities ci on ci.id = s.city_id where s.id = $1::bigint and s.status <> 'cancelled'`, [subId])).rows[0];
+  if (!s || (s.st === "paused" && !s.razon)) return null;
+  const p = await puedeCobrarNuevo({ negocio: s.biz, persona: s.uid }, c);
+  if (p.ok) return s.st === "paused" && s.razon === "negocio" ? { sigue: true } : s.st === "paused" ? { parte: "persona", visita: null } : null;
+  await c.query(`update plan_subscriptions set status = 'paused', paused_until = null, account_wait_at = null, retry_on = null, pause_reason = $2, updated_at = now()
+                  where id = $1::bigint and (status = 'active' or (status = 'paused' and pause_reason is distinct from $2 and pause_reason is not null))`, [subId, p.parte === "negocio" ? "negocio" : "cuenta"]);
+  return { parte: p.parte, visita: s.visita };
+}
