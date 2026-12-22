@@ -18,7 +18,7 @@ let fallas = 0, checks = 0;
 const ok = (c, m, det) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fallas++; console.log(`  ✗ ${m}${det === undefined ? '' : ` · ${JSON.stringify(det).slice(0, 400)}`}`); } };
 const parte = (m) => console.log(`\n${m}`), js = JSON.stringify, bi = (es, en) => ({ es, en });
 const RUN = crypto.randomBytes(4).toString('hex'), CAP = path.join(ENT.S, 'cap'), PASO = 'caed-';
-const CATS = ['NEG-FOOD', 'NEG-MERC', 'NEG-TIENDA'], SUB = { F: 'NEG-FOOD-01', M: 'NEG-MERC-01', T: 'NEG-TIENDA-01' };
+const CATS = ['NEG-FOOD', 'NEG-MERC', 'NEG-TIENDA'], SUB = { F: 'NEG-FOOD-09', M: 'NEG-MERC-01', T: 'NEG-TIENDA-01' };
 
 (async () => {
   const A = new Client({ connectionString: ENT.DBURL }); await A.connect(); // la dueña de la base: solo monta y limpia
@@ -42,7 +42,7 @@ const CATS = ['NEG-FOOD', 'NEG-MERC', 'NEG-TIENDA'], SUB = { F: 'NEG-FOOD-01', M
       if ((await A.query(`insert into catalog_age_ready (category_id) values ($1) on conflict do nothing returning 1`, [cat])).rowCount) hecho.edad.push(cat);
       void k;
     }
-    const tpl = async (sub, key, x) => { const f = { subcategory_id: sub, key: `zz_${key}_${RUN}`, sort: -50, module: 'shop', unit: 'u', shop_kind: 'unid', ...x }, k = Object.keys(f);
+    const tpl = async (sub, key, x) => { const f = { subcategory_id: sub, key: `zz_${key}_${RUN}`, sort: -50, module: 'shop', unit: 'u', shop_kind: 'unid', tax_class: x.module === 'menu' ? 'comida_preparada' : 'general', ...x }, k = Object.keys(f); // 0572: todo sugerido de producto lleva su clase de impuesto
       return (await q1(`insert into service_templates (${k.join(', ')}) values (${k.map((_, i) => `$${i + 1}`).join(', ')}) returning id::text`, k.map((c) => (c === 'opts' || (f[c] && typeof f[c] === 'object' && !Array.isArray(f[c])) ? js(f[c]) : f[c])))).id; };
     const o = (es, en) => ({ n: bi(es, en), p: 0 }), MENUT = { module: 'menu', shop_kind: null };
     const T = {

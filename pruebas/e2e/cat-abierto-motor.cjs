@@ -68,6 +68,7 @@ const parte = (m) => console.log(`\n${m}`);
     ok(/fuera de las de NEG-SALUD/.test(rechaza((x) => { x.subcategorias[0].familia = 'taller'; })), 'el generador rechaza una familia de otra categoría');
     for (const m of ['menu', 'shop']) ok(new RegExp(`module «${m}» fuera`).test(rechaza((x) => { x.subcategorias[2].servicios.push({ key: 'lentes', es: 'Lentes', en: 'Lenses', module: m, unit: 'u' }); })),
       `el generador rechaza «${m}» en Salud: su panel no lo sabe editar (hallazgo G)`);
+    await q(`insert into catalog_age_ready (category_id) values ('NEG-MERC') on conflict do nothing`); // 0577: Mercados ya trae sugeridos con edad; aquí no se prueba esa puerta
     await q(`update categories set catalog_on = true where id in ('NEG-SALUD', 'NEG-MERC')`);
     await q(sqlM.replace(/^(begin|commit);$/gm, ''));
     await q(sql.replace(/^(begin|commit);$/gm, ''));

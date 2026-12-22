@@ -254,6 +254,7 @@ const PONLE = 'Ponle tu precio para que salga en tu página.';
 
     parte('7b · Donde no hay forma de cobrar ni editor (Belleza sin perfil: BELL-02), lo escrito a mano en el alta se queda en el JSON (hallazgo G)');
     const AC = cargarApp('apps/web/lib/onb/alta-catalogo.ts', stubs);
+    await q(`insert into catalog_age_ready (category_id) values ('NEG-MERC') on conflict do nothing`); // 0577: Mercados ya trae sugeridos con edad; aquí no se prueba esa puerta
     await q(`update categories set catalog_on = true where id in ('NEG-BELL', 'NEG-MERC')`);
     const alta = async (cat, cust, sub0) => { const sb = sub0 ?? (await v1(`select id from subcategorias_vivas where category_id = $1 order by id limit 1`, [cat])).id, b = await negocio(cat, [sb]);
       const n = await AC.altaCatalogo(C, { cat, negocio: b, ciudad: 'hzl', actor: dueno, op: 'local', tpls: [], cust });
