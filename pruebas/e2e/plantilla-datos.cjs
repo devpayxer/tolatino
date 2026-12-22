@@ -7,7 +7,9 @@
 //   3. Una plantilla de cada forma (curso ×3, mesa, VIP, lista, asiento, vehículo completo, por unidad y las 4 de Iglesias) pasa el generador, la base y el alta:
 //      fila real con sus datos, a $0, sin vender y sin marcar «Gratis».
 //   4. La misma sin UN dato de los que su motor exige: el generador la rechaza y, metida a mano en la base, ni se sugiere ni se agrega.
-//   5. El Super Admin no guarda un dato que no vale; Auto y Hogar siguen iguales.
+//   5. Las marcas: solo las de catalog_marks, que la app no escribe ni nadie borra; la lista con 18+, 21+ o edad21 llena age_min y una regla (tabaco, alcohol…) se rechaza.
+//      Mientras nadie exija la edad, un sugerido encendido con edad y una categoría encendida no conviven (la base, por los dos lados, y el Super Admin lo dice).
+//   6. El Super Admin no guarda un dato que no vale; Auto y Hogar siguen iguales.
 // Uso: PRUEBAS_DB_CONT=tlprueba-db-1 node pruebas/e2e/plantilla-datos.cjs
 const path = require('path'), fs = require('fs'), { spawnSync } = require('child_process'), { isDeepStrictEqual } = require('util');
 const ENT = require('../lib/entorno.cjs');
@@ -37,8 +39,8 @@ const CASOS = [
   const q = (t, p) => conSp(() => C.query(t, p)), v1 = async (t, p) => (await q(t, p)).rows[0], cx = { query: q };
   const cod = async (t, p) => { try { await q(t, p); return 'pasó'; } catch (e) { return `${e.code} ${e.constraint ?? ''}`; } };
   const B = { 'apps/web/lib/db.ts': { db: () => cx, tx: (f) => conSp(() => f(cx)) } };
-  const AP = cargar('apps/web/lib/attrs-plantilla.ts'), AC = cargarApp('apps/web/lib/onb/alta-catalogo.ts', B), CS = cargarApp('apps/web/lib/catalogo-sub.ts', B), VP = cargar('apps/web/lib/visible-publico.ts');
-  const { cargarCobro } = await import('../../scripts/catalogo/cobro.mjs'), P = cargarCobro(R).porArchivo;
+  const AP = cargar('apps/web/lib/attrs-plantilla.ts'), AC = cargarApp('apps/web/lib/onb/alta-catalogo.ts', B), CS = cargarApp('apps/web/lib/catalogo-sub.ts', B), VP = cargar('apps/web/lib/visible-publico.ts'), CE = cargarApp('apps/web/lib/catalogo-errores.ts', {});
+  const { cargarCobro, cargarMarcas } = await import('../../scripts/catalogo/cobro.mjs'), P = cargarCobro(R).porArchivo;
   const def = async () => (await v1(`select string_agg(conname || convalidated || pg_get_constraintdef(oid), ' ' order by conname) as d from pg_constraint where conrelid = 'service_templates'::regclass and conname like 'service_templates_attrs%'`)).d;
   const clavesBase = async () => [.../attrs - ARRAY\[([^\]]*)\]/.exec((await v1(`select pg_get_constraintdef(oid) as d from pg_constraint where conname = 'service_templates_attrs_check'`)).d)[1].matchAll(/'([a-z0-9_]+)'::text/g)].map((m) => m[1]);
   const tmp = path.join(process.env.PRUEBAS_SALIDA || require('os').tmpdir(), 'plantilladatos.json');
@@ -116,7 +118,32 @@ const CASOS = [
     ok(/la forma «tot» se guarda como «fijo»/.test(cruz.stderr) && /NEG-TRANS no lleva forma/.test(otra.stderr) && !AC.formaCobrable('NEG-FE', 'clase', {}, 'tot') && !AC.formaCobrable('NEG-FE', 'fijo', {}, 'gratis') && !AC.formaCobrable('NEG-FE', 'clase', {}), 'una forma que no casa con cómo se guarda, o en otra categoría, se rechaza');
     ok(/attrs\.dep: solo 0/.test(generar(lista('NEG-NOCHE', 'noche', 'NEG-NOCHE-01', [['mesa', 'mesa', { pax: 4, dep: 5000 }]])).stderr), 'un depósito con dinero en la lista se rechaza: lo pone el negocio');
 
-    parte('5 · Super Admin, Auto y Hogar');
+    parte('5 · Las marcas y la edad');
+    const { MARCA_ETIQ } = cargarMarcas(R), enB = (await q(`select key, name from catalog_marks order by key`)).rows;
+    ok(isDeepStrictEqual(Object.fromEntries(enB.map((x) => [x.key, x.name])), { ...MARCA_ETIQ }), `las ${enB.length} marcas de la base son las de la app, con el mismo nombre`);
+    ok((await v1(`select has_table_privilege('tolatino_app', 'catalog_marks', 'select') and not has_table_privilege('tolatino_app', 'catalog_marks', 'insert') and not has_table_privilege('tolatino_app', 'catalog_marks', 'update') and not has_table_privilege('tolatino_app', 'catalog_marks', 'delete') as b`)).b, 'la app las lee y no las escribe');
+    const unaT = (await v1(`select id from service_templates where key = 'zz_mantel'`)).id, marcar = (m) => cod(`update service_templates set marks = $2 where id = $1`, [unaT, m]);
+    ok((await marcar(['exterior', 'licencia'])) === 'pasó' && (await marcar(['zz_nadie'])).startsWith('23514') && (await marcar([null])).startsWith('23514') && (await marcar([])) === 'pasó', 'una marca que existe entra; una inventada o vacía, no');
+    ok((await cod(`delete from catalog_marks where key = 'pica'`)).startsWith('23514') && (await cod(`update catalog_marks set key = 'zz' where key = 'pica'`)).startsWith('23514') && (await cod(`insert into catalog_marks (key, name) values ('ebt', '{"es":"EBT","en":"EBT"}')`)).startsWith('23514')
+      && (await cod(`insert into catalog_marks (key, name) values ('zz_sin_en', '{"es":"Algo"}')`)).startsWith('23514'), 'no se borra, no cambia de clave, no entra una regla ni una sin inglés');
+    ok((await v1(`select count(*)::int as n from pg_constraint where conname = 'service_templates_marks_ok'`)).n === 0, 'el check con la lista a mano salió');
+    const conM = (cat, n, sub, key, kind, attrs, marcas) => { const J = lista(cat, n, sub, [[key, kind, attrs]]); J.subcategorias[0].servicios[0].fuera = { marcas }; return generar(J); };
+    const cancha = (m) => conM('NEG-DEPORTE', 'deporte', 'NEG-DEPORTE-01', 'edad', 'curso', { sem: 4, dep: 0 }, m), g18 = cancha(['18+', 'renuncia', '21+']);
+    ok(g18.status === 0 && /marks, notice, form, age_min\) values/.test(g18.stdout) && /array\['renuncia'\]::text\[\], null, null, 21\)/.test(g18.stdout), '18+ y 21+ no quedan de marca: van a age_min, la mayor');
+    for (const m of ['tabaco', 'alcohol', 'alcohol:vino', 'ebt', 'tienda']) if (!/no es una marca: .*porción C/.test(cancha([m]).stderr)) ok(false, `«${m}» se rechaza y dice en qué porción entra`);
+    ok(/no es una marca: .*falta decidir/.test(cancha(['solo_contacto']).stderr) && /no existe para NEG-DEPORTE/.test(cancha(['pica']).stderr) && /array\['espacio_privado'\]/.test(conM('NEG-NOCHE', 'noche', 'NEG-NOCHE-01', 'sala', 'mesa', { pax: 4, dep: 0 }, ['privado']).stdout), 'una regla sin porción, una marca de otra categoría y una palabra con dos significados');
+    ok(!/age_min/.test(cancha(['renuncia']).stdout), 'sin edad, la migración generada no cambia');
+    await q(`update categories set catalog_on = false where id = 'NEG-DEPORTE'`);
+    await q(g18.stdout.replace(/^(begin|commit);$/gm, ''));
+    const E = await v1(`select id, age_min as e, marks, status from service_templates where key = 'zz_edad'`), prende = () => cod(`update categories set catalog_on = true where id = 'NEG-DEPORTE'`);
+    ok(E.e === 21 && E.status === 'on' && E.marks.join() === 'renuncia' && (await prende()).startsWith('23514'), 'con un sugerido encendido que pide edad, la categoría no se enciende');
+    let ERR = null; try { await q(`update categories set catalog_on = true where id = 'NEG-DEPORTE'`); } catch (e) { ERR = e; }
+    ok(/1 de sus sugeridos piden edad mínima/.test(CE.errorDelCatalogo(ERR, true)) && /minimum age/.test(CE.errorDelCatalogo(ERR, false)), 'y el Super Admin lo dice en claro, en ES y EN');
+    await q(`update service_templates set status = 'off' where id = $1`, [E.id]);
+    ok((await prende()) === 'pasó' && (await cod(`update service_templates set status = 'on' where id = $1`, [E.id])).startsWith('23514') && (await cod(`update service_templates set age_min = 18 where key = 'zz_equipo'`)).startsWith('23514')
+      && (await cod(`update service_templates set age_min = 16 where id = $1`, [E.id])).startsWith('23514'), 'apagado, sí; y ya encendida, ni se enciende el sugerido ni se le pone edad a uno encendido');
+
+    parte('6 · Super Admin, Auto y Hogar');
     const vp = (k, a) => CS.validarPlantilla({ kinds: [k], modulos: ['svc'] }, { key: 'zz_x', name: { es: 'Prueba', en: 'Test' }, k, a });
     ok(vp('curso', { sem: 8, dep: 0 }).ok && !vp('curso', { sem: '8' }).ok && !vp('curso', { dep: 5000 }).ok && !vp('area', { u: MANTEL }).ok && !vp('fijo', { zz: 1 }).ok && vp('goma', { pm: true }).ok && !vp('fijo', { pm: true }).ok, 'validarPlantilla: los datos que valen entran; los que no, no');
     const ah = await v1(`select count(*)::int as n, count(*) filter (where attrs ?| array['dep', 'plan_n', 'sem', 'horas', 'until', 'pax', 'sal', 'to', 'team', 'u'])::int as nuevas from service_templates where subcategory_id ~ '^NEG-(AUTO|HOGAR)-'`);

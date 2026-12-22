@@ -196,4 +196,13 @@ Super Admin (`validarPlantilla`), el alta y el generador; la base la repite en d
 - `u` tiene dos formas y la manda `svc_kind`: por unidad (Fiestas), un texto {es, en}; en las demás, la clave de Hogar (`pie2`, `cuarto`, `salida`). `Attrs`, el tipo de Auto y Hogar, no cambió.
 - **Iglesias:** gratis y donativo se guardan las dos como «clase», así que sin forma no se adivina: no se sugiere. Las cuatro se crean a $0, sin vender y sin marcar «Gratis»: salen cuando el negocio pone el donativo o el precio, o la marca.
 - El editor del Super Admin conserva estos datos al editar, pero todavía no los pide: un sugerido nuevo de estas formas entra por la lista (LAUNCH-CHECKLIST).
+**Agregar una marca (`service_templates.marks`, 0535).** La lista es la tabla `catalog_marks` (como `charge_kinds`): ya no hay un check que rehacer, y dos carriles no se pisan.
+1. En la migración del carril: `insert into catalog_marks (key, name) values ('clave', '{"es":"…","en":"…"}') on conflict (key) do nothing;` (nombres de 2 a 40; la app no la escribe y una clave no se borra).
+2. La misma clave y el mismo nombre en `apps/web/lib/marcas/<categoría>.ts` (`nombres`), o en `comunes.ts` si varias la usan con el MISMO significado. De ahí sale `MARCA_ETIQ`. Las ata `marcasDelCatalogo`.
+3. Si la lista usa una palabra que en otra categoría quiere decir otra cosa (`privado`, `entrega`, `menores`, `certificado`), la marca lleva otra clave y la palabra va en `palabras`: la lista no se toca.
+- **Una marca informa; no obliga.** Lo que la app tiene que hacer cumplir no es una marca (`lib/marcas/reglas.ts`): alcohol, tabaco, EBT y «solo en la tienda» los rechaza el generador hasta la porción C; `solo_contacto`
+  (Deporte) y `privado` (Salud: reseña sin perfil público), hasta decidir quién los hace cumplir.
+- **La edad** (`18+`, `21+`, `edad21`) la pasa el generador a `service_templates.age_min` (0, 18 o 21). La fila del negocio todavía no la hereda ni nadie la exige: por eso la base no deja juntos un sugerido encendido con edad y una
+  categoría encendida (`catalogo_edad_en_espera`). Cargarla apagada sí se puede. Lo quita la pieza que herede la edad y la exija.
+
 **Noche** no suma formas sin el fundador (F5): `alcoholNoSeVende` y `alcoholFinal` fijan las seis de `lib/cobro/noche.ts`.

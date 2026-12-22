@@ -181,11 +181,13 @@ export async function plantillaEstado(id: string, encender: boolean, motivo: str
     if (!ab) return E2("Ese servicio no existe.", "That service does not exist.");
     // Apagar siempre se puede; encender, solo con la experiencia de la categoría encendida.
     if (encender && !ab.on) return sinExperiencia(E2);
-    const x = (await c.query<{ sub: string; es: string; status: string; k: string; mod: Modulo; control: string }>(`select subcategory_id as sub, name->>'es' as es, status, coalesce(svc_kind, '') as k, module as mod, control from service_templates where id = $1 for update`, [id])).rows[0];
+    const x = (await c.query<{ sub: string; es: string; status: string; k: string; mod: Modulo; control: string; edad: number }>(`select subcategory_id as sub, name->>'es' as es, status, coalesce(svc_kind, '') as k, module as mod, control, age_min as edad from service_templates where id = $1 for update`, [id])).rows[0];
     if (!x || x.sub !== de.sub) return E2("Ese servicio no existe.", "That service does not exist.");
     if ((x.status === "on") === (encender === true)) return encender ? E2("Ya está encendido.", "It is already on.") : E2("Ya está apagado.", "It is already off.");
     // CA-7a, porción H (0528) · Lo que pide permiso o lo revisa un abogado no se enciende hasta que exista quien lo compruebe (porción P); la base también lo rechaza.
     if (encender && x.control !== "normal") return x.control === "permiso" ? E2("Pide un permiso: sigue apagado hasta que To’Latino pueda comprobarlo.", "It needs a permit: it stays off until To’Latino can check it.") : E2("Lo revisa un abogado: sigue apagado hasta entonces.", "It is under legal review: it stays off until then.");
+    // 0535 · Con edad mínima, tampoco: la fila del negocio no la hereda y nadie la exige todavía; la base también lo rechaza.
+    if (encender && x.edad > 0) return E2("Pide edad mínima y la app todavía no la exige: sigue apagado.", "It needs a minimum age and the app doesn’t enforce it yet: it stays off.");
     if (encender) {
       // Al encender, su forma de cobrar tiene que seguir en la experiencia de la subcategoría.
       const p = (await perfilesDe([x.sub], c)).get(x.sub);
