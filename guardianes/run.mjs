@@ -3223,33 +3223,56 @@ const guardianes = {
       falla(G, AO, 0, "el panel guarda las preguntas del perfil con una copia de la regla: usa espAplicar y herramientaAplicar (lib/oficios.ts), las mismas del alta");
   },
 
-  /* 21 dic (E-1, cambio 2, dinero) · servicioSinPrecioOculto: un servicio de Auto ligado a una subcategoría y sin precio (lib/oficios.ts tienePrecio) nunca
-     se vende ni sale: el alta lo crea con price_cents = 0 y sell = false; oficioGuardar no lo guarda visible; servicioVisible no lo muestra; SERVICIO_VIVO
-     (fichas, Buscar, reserva) lo deja fuera; y la fuerza del perfil (0509) y los conteos (SERVICIOS_CONTADOS) solo cuentan lo que se ve. Al revés: alrevesAutoE1. */
+  /* 21 dic (E-1, cambio 2, dinero; CA-2a, cambios 1 y 2 de catalogo-abierto) · servicioSinPrecioOculto: un servicio ligado a una subcategoría (o plantilla) de
+     una categoría con catalog_on (0519) y sin precio (lib/oficios.ts tienePrecio) nunca se vende ni sale, y un plato o producto de plantilla a $0 tampoco: el
+     alta de Auto lo crea con price_cents = 0 y sell = false; oficioGuardar no lo guarda visible; servicioGuardar y servicioVisible no lo muestran; SERVICIO_VIVO,
+     PLATO_VIVO y PRODUCTO_MERCADO_VIVO (fichas, Buscar, reserva) leen CON_PRECIO_CATALOGO, con catalogo_encendido (0521, una sola definición); y la fuerza del
+     perfil (0521, el texto de CON_PRECIO_CATALOGO con `i`) y los conteos (SERVICIOS_CONTADOS) solo cuentan lo que se ve, por catalog_on y no por «NEG-AUTO». Al revés: alrevesAutoE1. */
   servicioSinPrecioOculto() {
     const G = "servicioSinPrecioOculto", AA = "apps/web/lib/onb/alta-auto.ts", OF = "apps/web/lib/oficios.ts", VP = "apps/web/lib/visible-publico.ts", AO = "apps/web/app/panel/acciones-oficios.ts",
-      AS = "apps/web/app/panel/acciones-servicios.ts", M = "packages/db/migrations/0509_auto_e1_conteo_servicios.sql";
+      AS = "apps/web/app/panel/acciones-servicios.ts", M = "packages/db/migrations/0521_precio_en_toda_categoria.sql";
     for (const f of [AA, OF, VP, AO, AS, M]) if (!existsSync(f)) return falla(G, f, 0, "falta una pieza de «sin precio no se vende»");
     if (!/select \$1, 'svc', r\.sec::bigint, r\.name, r\.descr, 0, r\.dur, r\.k in \('desde', 'cotiza'\), r\.k, r\.a, false, /.test(cuerpoFn(sinComent(AA), "altaAuto"))) falla(G, AA, 0, "el alta crea el servicio con precio o a la venta (debe ser price_cents = 0 y sell = false)");
     const tp = cuerpoFn(sinComent(OF), "tienePrecio");
     if (!/: k === "diag" \? c \|\| Number\(x\.alt\) > 0 : c;/.test(tp) || !/return precio && \(k === "grua" \|\| Array\.isArray\(x\.days\) \|\| Number\(dur\) > 0\);/.test(tp)) falla(G, OF, 0, "tienePrecio no exige precio y duración por forma de cobrar");
-    const vp = readFileSync(VP, "utf8"), lv = vp.slice(vp.indexOf("export const SERVICIO_VIVO = "), vp.indexOf("\n", vp.indexOf("export const SERVICIO_VIVO = ")));
-    if (!lv.includes("${AUTO_CON_PRECIO(i)}") || !/export const AUTO_CON_PRECIO = \(i: string\) =>\n\s+`not coalesce\(\$\{i\}\.subcategory_id like 'NEG-AUTO-%' and \$\{i\}\.price_cents <= 0 and /.test(vp)) falla(G, VP, 0, "SERVICIO_VIVO deja salir un servicio de Auto sin precio");
-    if (!/if \(cat === "NEG-AUTO" && sub !== null && p\?\.visible !== false && !tienePrecio\(v\.v\.k, v\.v\.cents, v\.v\.dur, v\.v\.a\)\) return no\(/.test(cuerpoFn(sinComent(AO), "oficioGuardar"))) falla(G, AO, 0, "oficioGuardar guarda visible un servicio de Auto sin precio");
+    const vp = readFileSync(VP, "utf8"), linea = (k) => { const i = vp.indexOf(`export const ${k} = `); return i < 0 ? "" : vp.slice(i, vp.indexOf("\n", i)); };
+    // La regla, una sola vez: precio primero; servicio de subcategoría (o plantilla) con catalog_on (catalogo_encendido, 0521).
+    const m = /export const CON_PRECIO_CATALOGO = \(i: string\) =>\n\s+`([^`]*)`;/.exec(vp), CP = m ? m[1] : "";
+    if (CP !== "not coalesce(${i}.price_cents <= 0 and not (coalesce(${i}.svc_kind, '') = 'diag' and coalesce((${i}.svc_attrs->>'alt')::int, 0) > 0) and catalogo_encendido(${i}.subcategory_id, ${i}.template_id), false)")
+      falla(G, VP, 0, "CON_PRECIO_CATALOGO no es «sin precio no sale»: a $0 (salvo el diagnóstico con su precio aparte), un servicio de una categoría con catalog_on (catalogo_encendido)");
+    const ce = ultimaFn("catalogo_encendido").replace(/\s+/g, " ").trim();
+    if (ce !== "begin return (select c.catalog_on from subcategories s join categories c on c.id = s.category_id where s.id = coalesce(sub, (select t.subcategory_id from service_templates t where t.id = tpl))); end")
+      falla(G, M, 0, "catalogo_encendido no lee catalog_on de la categoría de la subcategoría del artículo (o de su plantilla) por llave primaria, en la tabla (no en la vista: una subcategoría apagada dejaría salir lo suyo a $0)");
+    if (!linea("SERVICIO_VIVO").includes(" and ${CON_PRECIO_CATALOGO(i)}")) falla(G, VP, 0, "SERVICIO_VIVO deja salir un servicio sin precio (falta CON_PRECIO_CATALOGO)");
+    // Platos y productos de plantilla a $0 (cambio 2): la regla del disparador de la 0519, escrita tal cual (sin otro nivel de llamada: sql9u).
+    for (const k of ["PLATO_VIVO", "PRODUCTO_MERCADO_VIVO"]) if (!linea(k).endsWith(" and not (${i}.template_id is not null and ${i}.price_cents <= 0)`;")) falla(G, VP, 0, `${k} deja salir un plato o producto de plantilla sin precio`);
+    // Los conteos y la fuerza del perfil: por catalog_on de la categoría del negocio (no «NEG-AUTO») y solo lo que se ve.
+    const sc = vp.slice(vp.indexOf("export const SERVICIOS_CONTADOS"));
+    if (!/\$\{SERVICIO_VIVO\("ic"\)\}/.test(sc) || !sc.includes("case when coalesce((select ct.catalog_on from categories ct where ct.id = ${b}.category_id), false) and exists")) falla(G, VP, 0, "SERVICIOS_CONTADOS cuenta servicios que no se ven (debe usar SERVICIO_VIVO, por catalog_on de la categoría)");
+    const pf = ultimaFn("perfil_fuerza"), cpSql = CP.replace(/\$\{i\}/g, "i");
+    if (!readFileSync(M, "utf8").includes("create or replace function perfil_fuerza(") || !pf.includes(" and not i.is_extra\n") || !pf.replace(/\s+/g, " ").includes(" and " + cpSql + ")")
+        || !pf.includes("case when coalesce((select ct.catalog_on from categories ct where ct.id = b.category_id), false) and exists") || /NEG-AUTO/.test(pf))
+      falla(G, M, 0, "perfil_fuerza cuenta servicios sin precio (debe ser la regla de SERVICIOS_CONTADOS y el texto de CON_PRECIO_CATALOGO con `i`)");
+    // El panel: oficioGuardar, servicioGuardar y servicioVisible rechazan dejarlo visible sin precio en toda categoría con catalog_on (no solo NEG-AUTO).
+    const og = cuerpoFn(sinComent(AO), "oficioGuardar");
+    if (!/if \(sub !== null && p\?\.visible !== false && !tienePrecio\(v\.v\.k, v\.v\.cents, v\.v\.dur, v\.v\.a\)\n\s+&& \(await c\.query<\{ on: boolean \}>\(`select coalesce\(catalogo_encendido\(\$1, null\), false\) as on`, \[sub\]\)\)\.rows\[0\]!\.on\)\n\s+return no\(/.test(og))
+      falla(G, AO, 0, "oficioGuardar guarda visible sin precio un servicio de una categoría con catalog_on");
     const sv = cuerpoFn(sinComent(AS), "servicioVisible"), i = sv.search(/if \(x && !tienePrecio\(x\.k, x\.cents, x\.dur, x\.a\)\) return no\(/), j = sv.indexOf("update items set sell = $3");
-    if (i < 0 || j < 0 || i > j || !/if \(visible\) \{/.test(sv)) falla(G, AS, 0, "servicioVisible muestra un servicio de Auto sin precio («Mostrar» lo dejaría reservable a $0)");
-    if (!/and not coalesce\(i\.subcategory_id like 'NEG-AUTO-%' and i\.price_cents <= 0 and not \(i\.svc_kind = 'diag' and coalesce\(\(i\.svc_attrs->>'alt'\)::int, 0\) > 0\), false\)\)/.test(readFileSync(M, "utf8"))) falla(G, M, 0, "perfil_fuerza cuenta servicios de Auto sin precio (debe ser la regla de SERVICIOS_CONTADOS)");
-    if (!/\$\{SERVICIO_VIVO\("ic"\)\}/.test(vp.slice(vp.indexOf("export const SERVICIOS_CONTADOS")))) falla(G, VP, 0, "SERVICIOS_CONTADOS cuenta servicios que no se ven (debe usar SERVICIO_VIVO)");
-    // Revisión E · El cinturón también en la reserva (visitas.ts servicio: lo que se cobra);
-    // y el camino genérico del panel (servicioGuardar) y «Mostrar» rechazan un servicio de Auto con subcategoría o plantilla sin precio.
+    if (i < 0 || j < 0 || i > j || !/if \(visible\) \{/.test(sv)) falla(G, AS, 0, "servicioVisible muestra un servicio sin precio («Mostrar» lo dejaría reservable a $0)");
+    const DONDE = "and i.module = 'svc' and (i.subcategory_id is not null or i.template_id is not null)\n            and coalesce(catalogo_encendido(i.subcategory_id, i.template_id), false) for update of i`";
+    if (!sv.includes(DONDE) || /NEG-AUTO/.test(sv)) falla(G, AS, 0, "servicioVisible solo mira Auto o no ve el servicio con plantilla (debe ser catalog_on por catalogo_encendido)");
+    // Revisión E · El cinturón también en la reserva (visitas.ts servicio: lo que se cobra).
     const VI = "apps/web/lib/visitas.ts", vi = sinComent(VI);
     // Con un pre-estimado, presupuesto o garantía (conPre) el precio sale de ahí y enviarVisita los confirma (usarPre, garantiaPara) en la misma transacción.
-    if (!/i\.sell and i\.status = 'live' and not i\.is_extra and \(\$\{conPre \? "true" : AUTO_CON_PRECIO\("i"\)\}\)`, \[id, negocio\]\)/.test(cuerpoFn(vi, "servicio"))) falla(G, VI, 0, "la reserva toma un servicio de Auto sin precio (falta AUTO_CON_PRECIO en servicio())");
+    if (!/i\.sell and i\.status = 'live' and not i\.is_extra and \(\$\{conPre \? "true" : CON_PRECIO_CATALOGO\("i"\)\}\)`, \[id, negocio\]\)/.test(cuerpoFn(vi, "servicio"))) falla(G, VI, 0, "la reserva toma un servicio sin precio (falta CON_PRECIO_CATALOGO en servicio())");
     const ev = cuerpoFn(vi, "enviarVisita");
     if (!/const P = await preparar\(c, negocio, q, !!f\.pre \|\| !!f\.warr\);/.test(ev) || !/if \(f\.pre && !pre\) \{ await c\.query\("rollback"\);/.test(ev) || !/if \(f\.warr && !warr\) \{ await c\.query\("rollback"\);/.test(ev)) falla(G, VI, 0, "la reserva sin precio propio entra sin confirmar el pre-estimado o la garantía");
     const sg = cuerpoFn(sinComent(AS), "servicioGuardar");
-    if (!/\(subcategory_id is not null or template_id is not null\) for update`/.test(sg) || !/if \(x && !tienePrecio\(x\.k, cents2, dur, x\.a\)\) return no\(/.test(sg)) falla(G, AS, 0, "servicioGuardar deja a la venta sin precio un servicio de Auto con subcategoría o plantilla");
-    if (!/\(i\.subcategory_id is not null or i\.template_id is not null\) for update of i/.test(sv)) falla(G, AS, 0, "servicioVisible muestra un servicio de Auto con plantilla y sin precio");
+    if (!sg.includes(DONDE) || !/if \(itemId !== "new" && p\?\.visible !== false && ID\.test\(itemId\)\) \{/.test(sg) || !/if \(x && !tienePrecio\(x\.k, cents2, dur, x\.a\)\) return no\(/.test(sg) || /NEG-AUTO/.test(sg))
+      falla(G, AS, 0, "servicioGuardar deja a la venta sin precio un servicio con subcategoría o plantilla de una categoría con catalog_on");
+    // El panel marca «Pon el precio» por catalog_on (no por rubro auto).
+    if (!/coalesce\(catalogo_encendido\(i\.subcategory_id, i\.template_id\), false\) as con/.test(cuerpoFn(sinComent(OF), "oficiosPanel")) || !/\(\{ con, \.\.\.s \}\) => \(con && !tienePrecio\(s\.k, s\.cents, s\.dur, s\.a\) \? \{ \.\.\.s, sinPrecio: true \} : s\)/.test(sinComent(OF)))
+      falla(G, OF, 0, "el panel no marca «Pon el precio» en toda categoría con catalog_on");
   },
 
   /* 21 dic (E-1, cambio 1, datos personales) · puntoBaseNuncaExacto: el taller que va a domicilio no tiene local; su punto base es su casa. Se guarda

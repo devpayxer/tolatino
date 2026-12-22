@@ -30,7 +30,7 @@ export type Oficio = {
   foto: string | null; oculto: boolean; adm: string | null; sort: number;
   /* De qué subcategoría del negocio y de qué servicio sugerido sale (0484); null en los propios y en Hogar. */
   sub: string | null; tpl: string | null;
-  /* E-1 · Auto: ligado a una subcategoría y sin precio (tienePrecio): no se muestra hasta que el dueño lo pone («Pon el precio»). */
+  /* E-1, CA-2a · Ligado a una subcategoría de una categoría con catalog_on y sin precio (tienePrecio): no se muestra hasta que el dueño lo pone («Pon el precio»). */
   sinPrecio?: boolean;
 };
 export type Herramienta = { rate: number; warrM: number | null; warrMi: number | null; cut: number | null; zone: number | null; h24: boolean; eta: number; bays: number | null };
@@ -65,9 +65,10 @@ export async function oficiosPanel(negocio: string, cat: string): Promise<OfiPan
   const [b, S, I, T, P, R, V, SN] = await Promise.all([
     db().query<{ mods: string[]; off: Record<string, { reason?: string }> | null; zone: number | null; model: string; esp: Record<string, unknown> }>(`select coalesce(category_attrs->'esp', '{}'::jsonb) as esp, modules_on as mods, modules_off as off, service_radius_mi as zone, svc_model as model from businesses where id = $1`, [negocio]),
     db().query<{ id: string; name: Bi; sort: number }>(`select id::text, name, sort from item_sections where business_id = $1 and module = 'svc' and removed_at is null order by sort, item_sections.id`, [negocio]),
-    db().query<Oficio>(
+    db().query<Oficio & { con?: boolean }>(
       `select i.id::text, i.section_id::text as sec, i.name, coalesce(i.descr, '{"es":"","en":""}'::jsonb) as desc, coalesce(i.svc_kind, 'fijo') as k, i.price_cents as cents, i.duration_min as dur,
-              i.svc_attrs as a, i.svc_opts as opts, i.photos[1] as foto, not i.sell as oculto, case when i.status = 'hidden' then coalesce(i.hidden_reason, '') end as adm, i.sort, i.subcategory_id as sub, i.template_id::text as tpl
+              i.svc_attrs as a, i.svc_opts as opts, i.photos[1] as foto, not i.sell as oculto, case when i.status = 'hidden' then coalesce(i.hidden_reason, '') end as adm, i.sort, i.subcategory_id as sub, i.template_id::text as tpl,
+              coalesce(catalogo_encendido(i.subcategory_id, i.template_id), false) as con
          from items i where i.business_id = $1 and i.module = 'svc' and i.removed_at is null and not i.is_extra order by i.sort, i.id`, [negocio]),
     db().query<Herramienta>(`select labor_rate_cents as rate, warranty_months as "warrM", warranty_miles as "warrMi", same_day_cutoff_h as cut, h24, emergency_eta_min as eta, bays from trade_settings where business_id = $1`, [negocio]),
     db().query<PolOficio>(
@@ -91,7 +92,8 @@ export async function oficiosPanel(negocio: string, cat: string): Promise<OfiPan
   let espec: { id: string; name: Bi }[] = [], sug: Plantilla[] = [];
   if (perfiles.size) { sug = await plantillasDe([...perfiles.keys()]); espec = V; }
   const subNombres = SN;
-  const servicios = I.rows.map((s) => (rubro === "auto" && s.sub && !tienePrecio(s.k, s.cents, s.dur, s.a) ? { ...s, sinPrecio: true } : s));
+  // CA-2a · «Pon el precio» en toda categoría con catalog_on (la misma regla que CON_PRECIO_CATALOGO), no solo en Auto. `con` no sale a la pantalla.
+  const servicios = I.rows.map(({ con, ...s }) => (con && !tienePrecio(s.k, s.cents, s.dur, s.a) ? { ...s, sinPrecio: true } : s));
   return {
     etq: rubro === "auto" ? await rotulosEsp() : {},
     rubro, secciones: S.rows, servicios, model: x.model, esp: x.esp ?? {}, rentas: R.rows, espec, perfiles: Object.fromEntries(perfiles), sug, subNombres, urgAuto: rubro === "auto" ? Object.entries(EMER_AUTO).map(([k, t]) => ({ k, es: t[0], en: t[1] })) : [],
@@ -177,8 +179,9 @@ export function limpiarOficio(rubro: Rubro, p: { k?: unknown; cents?: unknown; d
 }
 
 /* E-1 (cambio 2 de docs/diseno/plan/auto-e.md) · «Tener precio» por forma de cobrar de Auto: lo mismo que exige limpiarOficio, más duración. Un servicio de
-   Auto ligado a una subcategoría que no lo cumple (el alta lo crea así: price_cents = 0 y sell = false) no se muestra ni se vende hasta que el dueño pone
-   el precio: lo hacen cumplir oficioGuardar, servicioVisible (acciones-servicios.ts) y SERVICIO_VIVO (lib/visible-publico.ts). */
+   Auto (CA-2a: de toda categoría con catalog_on) ligado a una subcategoría que no lo cumple (el alta lo crea así: price_cents = 0 y sell = false) no se
+   muestra ni se vende hasta que el dueño pone el precio: lo hacen cumplir oficioGuardar, servicioGuardar y servicioVisible (acciones-servicios.ts) y
+   SERVICIO_VIVO con CON_PRECIO_CATALOGO (lib/visible-publico.ts). */
 export function tienePrecio(k: string, cents: number, dur: number | null, a: Attrs | null | undefined): boolean {
   const x = a ?? {}, c = Number(cents) > 0;
   const precio = k === "cotiza" ? !!(Array.isArray(x.rng) && x.rng[0] > 0 && x.rng[1] >= x.rng[0])

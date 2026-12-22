@@ -122,7 +122,7 @@ const parte = (m) => console.log(`\n${m}`);
     ok(!e, `un plato sin plantilla a $0 sigue como antes (${e || 'ok'})`);
     const tSvc = (await v1(`select id from service_templates where svc_kind is not null and module = 'svc' order by id limit 1`)).id;
     e = null; try { await prod('svc', tSvc, 0, true); } catch (x) { e = x.message; }
-    ok(!e, `un servicio de plantilla a $0 no lo toca este disparador (lo cubre AUTO_CON_PRECIO) (${e || 'ok'})`);
+    ok(!e, `un servicio de plantilla a $0 no lo toca este disparador (lo cubre CON_PRECIO_CATALOGO) (${e || 'ok'})`);
   } catch (e) {
     fallas++; console.log(`  ✗ ${e.stack || e.message}`);
   } finally {

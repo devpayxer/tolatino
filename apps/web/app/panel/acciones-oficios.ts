@@ -85,9 +85,12 @@ export async function oficioGuardar(negocio: string, itemId: string, p: OficioFo
     }
     // Un servicio que nace de un servicio sugerido trae su precio (el sugerido no lo tiene: lo pone el negocio).
     if (itemId === "new" && tpl !== null && ["fijo", "insp", "goma", "grua"].includes(v.v.k) && !(v.v.cents > 0)) return no("Ponle tu precio.", "Set your price.");
-    // E-1 (cambio 2) · Un servicio de Auto ligado a una subcategoría no se guarda como visible sin precio (el alta lo crea sin precio y oculto): ni
-    // «Mostrar» ni editarlo lo dejan reservable a $0. Oculto sí se guarda (el dueño completa sus datos y lo muestra al poner el precio).
-    if (cat === "NEG-AUTO" && sub !== null && p?.visible !== false && !tienePrecio(v.v.k, v.v.cents, v.v.dur, v.v.a)) return no("Ponle tu precio para que salga en tu página.", "Set your price so it shows on your page.");
+    // E-1 (cambio 2), CA-2a · Un servicio ligado a una subcategoría de una categoría con catalog_on no se guarda como visible sin precio (el alta lo crea sin
+    // precio y oculto): ni «Mostrar» ni editarlo lo dejan reservable a $0. Oculto sí se guarda (el dueño completa sus datos y lo muestra al poner el precio).
+    // La misma regla que CON_PRECIO_CATALOGO (lib/visible-publico.ts): catalogo_encendido (0521), por llave primaria y solo si le falta el precio.
+    if (sub !== null && p?.visible !== false && !tienePrecio(v.v.k, v.v.cents, v.v.dur, v.v.a)
+      && (await c.query<{ on: boolean }>(`select coalesce(catalogo_encendido($1, null), false) as on`, [sub])).rows[0]!.on)
+      return no("Ponle tu precio para que salga en tu página.", "Set your price so it shows on your page.");
     const foto = typeof p?.foto === "string" && /^(https?:\/\/|\/)[^\s"']{1,500}$/.test(p.foto) ? p.foto : null;
     // F3 · Una foto nueva: de media, visible, no privada (lib/fotos-catalogo.ts; el mismo criterio que los demás destinos públicos).
     if (!(await fotosDeCatalogoOk(c, { negocio: a.negocio.id, userId: a.yo.id, itemId: itemId === "new" ? null : itemId, fotos: foto ? [foto] : [] }))) return no("Vuelve a subir la foto.", "Upload the photo again.");
