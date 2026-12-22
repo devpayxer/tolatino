@@ -135,6 +135,11 @@ despacho) y las preguntas nuevas al cliente fuera de las de hoy (`ask`): el voca
   casa, general…) con la tasa de la ciudad o el estado (DG): hoy `acciones-menu.ts:79` solo guarda 0 o 6, el editor lo ofrece así (`Menu.tsx:343`) y `Oficios.tsx:268`
   dice «6 % de PA». Un solo lugar calcula la tasa: `tasa_articulo(p_item bigint, p_city text) returns numeric` (en %, `stable`). Productos crea la mínima en la
   0540 si no existe; CA-7a la redefine con la misma firma. Lo ya cobrado guarda su tasa y no cambia. Dinero: revisión de dos miradas.
+- **CA-7a, tres grupos (DH):** cada sugerido trae `permiso`, `abogado` o `normal`, el tipo de permiso y si la regla es federal o de un estado (lo clasifica Catálogo). El
+  servidor lo resuelve con el permiso **verificado y vigente** del negocio en su estado, en la misma regla que decide qué se ve (`visible-publico.ts` y la base), no en la
+  pantalla. Pruebas: sin permiso, vencido, de otro estado y estado sin regla = no sale ni se reserva ni se pide; al vencer, se oculta solo.
+- **Contrato de formas de cobro (previo a CA-7b):** pasan de `catalogo-kinds.ts` y el check de la base a una tabla por categoría, para que cada carril agregue filas en su
+  propia migración sin chocar; con su guardián. CA-7b la hace cada carril en su motor.
 - **CA-7b · Formas de cobro que faltan:** Belleza (361), Bienes Raíces (283), Venta de Autos (219), Profesionales (180), Deporte (163), Niños (114), Doctores (76), Transporte
   (73), Cursos (60) y Noche (10). Solo donde un motor las cobra de verdad.
 - **Se enciende por categoría**, cuando la suya esté completa; no se espera a las 16.
