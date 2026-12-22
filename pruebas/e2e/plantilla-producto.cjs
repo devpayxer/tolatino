@@ -71,7 +71,7 @@ const js = JSON.stringify, MOT = { es: 'Un motivo de prueba.', en: 'A test reaso
     ok(ve(await item({ template_id: svc, module: 'svc', shop_kind: null, svc_kind: 'fijo' })) === js([0, false, null, false]), 'un servicio con edad no cambia: la suya la lleva su subcategoría');
 
     parte('3 · El artículo');
-    ok((await caso(item, { restricted: 'tabaco' })) === 'items_tabaco_en_tienda', 'tabaco sin 21 y fuera de la tienda: cae');
+    ok(ve(await item({ restricted: 'tabaco', ebt: true })) === js([21, true, 'tabaco', false]), 'tabaco sin 21, fuera de la tienda y con EBT (lo que manda la app anterior): queda en 21, en la tienda y sin EBT');
     ok((await caso(item, { restricted: 'tabaco', age_min: 21, in_store_only: true })) === 'pasó', 'tabaco con 21 y en la tienda: entra');
     ok((await caso(item, { tax_class: 'comida' })) === 'items_tax_class' && (await caso(item, { tax_class: 'ropa' })) === 'pasó', 'la clase de impuesto, de la lista cerrada');
     ok((await v1(`select count(*)::int as n from items where tax_class is not null and name->>'es' <> 'Fila de prueba'`)).n === 0, 'a nada de lo publicado se le puso clase');

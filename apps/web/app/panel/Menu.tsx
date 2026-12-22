@@ -28,6 +28,7 @@ const MAGO: Record<string, Bi> = { hoy: ["Vuelve mañana", "Back tomorrow"], vie
 const MDAY = (es: unknown): string[] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [E2("Dom", "Sun"), E2("Lun", "Mon"), E2("Mar", "Tue"), E2("Mié", "Wed"), E2("Jue", "Thu"), E2("Vie", "Fri"), E2("Sáb", "Sat")]; };
 import { usd as __usd_fp } from "@/lib/dinero-comun";
 export const fp = __usd_fp;
+const enTallas = (v: string) => v.split(",").map((x) => x.trim().slice(0, 16)).filter(Boolean).slice(0, 20); // lo escrito en «Tallas», separado por coma
 const norm = (t: string) => String(t || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
 const tl = (m: number) => { m = ((m % 1440) + 1440) % 1440; const h = Math.floor(m / 60), mm = m % 60; return (h % 12 || 12) + (mm ? ":" + String(mm).padStart(2, "0") : "") + (h < 12 ? " AM" : " PM"); };
 const fmtH = (x: number) => tl(Math.round(x * 60));
@@ -372,8 +373,8 @@ function platoDet(c: Ctx, iid: string): Sec {
     if (S0.k === "peso") out.push({ type: "note", tone: "info", icon: "scale", t: E2("El precio es por libra. Se pesa delante del cliente, con foto de la balanza, y se cobra el peso real.", "The price is per pound. It is weighed in front of the customer, with a photo of the scale, and the real weight is charged.") });
     if (S0.k === "talla" || (S0.k === sh0?.k && sh0.tallas.length > 0)) out.push(
       { type: "chips", k: E2("SE DICE", "CALLED"), items: [["Talla", E2("Talla", "Size")], ["Número", E2("Número (calzado)", "Number (shoes)")]].map(([v, l]) => ({ l: l!, v: S0.label === v ? "selected" : "filter", onClick: () => setS({ label: v! }) })) },
-      { type: "field", k: E2("TALLAS · SEPARADAS POR COMA", "SIZES · COMMA SEPARATED"), val: ui.mTal?.id === iid ? ui.mTal.v : S0.tallas.join(", "), max: 400, ph: "S, M, L, XL, 2X", help: E2("Las nuevas entran en 0: cuántas quedan lo pones en Tu herramienta. Una talla en 0 no se aparta.", "New sizes start at 0: set how many are left in Your tool. A size at 0 cannot be held."),
-        onChange: (v) => { c.setUi({ mTal: { id: iid, v } }); setS({ tallas: v.split(",").map((x) => x.trim().slice(0, 16)).filter(Boolean).slice(0, 20) }); } }); // lo escrito se queda tal cual: una talla puede llevar espacios
+      { type: "field", k: E2("TALLAS · SEPARADAS POR COMA", "SIZES · COMMA SEPARATED"), val: ui.mTal?.id === iid && enTallas(ui.mTal.v).join() === S0.tallas.join() ? ui.mTal.v : S0.tallas.join(", "), max: 400, ph: "S, M, L, XL, 2X", help: E2("Las nuevas entran en 0: cuántas quedan lo pones en Tu herramienta. Una talla en 0 no se aparta.", "New sizes start at 0: set how many are left in Your tool. A size at 0 cannot be held."),
+        onChange: (v) => { c.setUi({ mTal: { id: iid, v } }); setS({ tallas: enTallas(v) }); } }); // lo escrito se queda tal cual: una talla puede llevar espacios
     const filas: Fila[] = [];
     // Lo que fija su sugerido no tiene interruptor: se dice (la base no lo deja bajar).
     const fija = T && (T.edad > 0 || T.tienda), tab = d.rest === "tabaco";

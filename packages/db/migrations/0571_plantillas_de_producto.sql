@@ -10,7 +10,7 @@
 --     hacia lo seguro, no se rechaza: una pestaña o una app antigua que no manda el campo guarda igual. El alcohol sin clasificar se queda en la tienda. Un servicio no: su edad es de su subcategoría (0600).
 --   · items: el tabaco es siempre 21 y solo en la tienda (items_tabaco_en_tienda). item_variants.label: de 8 a 16 letras («Recién nacido»).
 --
--- compatible: columnas nuevas nulas o con valor de fábrica, checks que cumplen todas las filas de hoy (ninguna plantilla es un producto con edad y ningún artículo es 'tabaco') y un
+-- compatible: columnas nuevas nulas o con valor de fábrica, checks que cumplen todas las filas de hoy (ninguna plantilla es un producto con edad; el tabaco que hubiera se corrige antes) y un
 --   disparador que solo actúa en filas ligadas a un plato o producto sugerido: hoy no hay ninguna lista de ellos encendida. La app anterior no escribe nada de esto.
 -- contraer: item_variants_label_check se reemplaza por una más ancha (1 a 16); la app anterior escribe hasta 8.
 -- Vuelta atrás: drop trigger items_de_su_plantilla on items y service_templates_serv_en_tienda on service_templates; las columnas y los checks pueden quedarse. La talla vuelve a 8
@@ -27,6 +27,18 @@ alter table service_templates add column if not exists tax_class text;
 alter table service_templates add column if not exists tax_class_guess text;
 alter table service_templates add column if not exists hold_reason jsonb;
 alter table items add column if not exists tax_class text;
+
+-- El panel de antes deja marcar «tabaco o vape» en «¿DoorDash lo puede llevar?» sin tocar la edad ni la tienda. Se corrige hacia lo seguro: lo que ya está (antes del
+-- check, para que una fila así no detenga el despliegue) y lo que siga mandando la app anterior mientras cambia de versión.
+update items set age_min = 21, in_store_only = true, ebt = false, updated_at = now() where restricted = 'tabaco' and (age_min <> 21 or not in_store_only or ebt);
+create or replace function items_tabaco_seguro() returns trigger language plpgsql set search_path = public, pg_temp as $$
+begin
+  new.age_min := 21; new.in_store_only := true; new.ebt := false;
+  return new;
+end $$;
+drop trigger if exists items_tabaco_seguro on items;
+create trigger items_tabaco_seguro before insert or update of restricted, age_min, in_store_only, ebt on items
+  for each row when (new.restricted = 'tabaco') execute function items_tabaco_seguro();
 
 do $$
 declare
