@@ -1,4 +1,5 @@
 import "server-only";
+import { FRANJA_MIN } from "./encargos-comun";
 import type { Pool, PoolClient } from "pg";
 import { db, tx, txAuditada, type AlGuardar } from "./db";
 import { ponerAcceso, txAcceso } from "./acceso-db";
@@ -379,7 +380,8 @@ async function hechosDe(c: PoolClient | Pool, opId: string): Promise<Hechos> {
   const o = (await c.query<{ prom: number | null; real: number | null; late: number | null }>(
     `with o as (
        select o.*, ci.timezone as tz,
-              case when o.mode = 'delivery' and o.details ? 'eta'
+              case when o.mode = 'delivery' and exists (select 1 from operation_encargos ee where ee.operation_id = o.id) then o.scheduled_at + interval '${FRANJA_MIN} minutes' -- P-2b: el final de su franja, en su día
+                   when o.mode = 'delivery' and o.details ? 'eta'
                    then (date_trunc('day', o.sent_at at time zone ci.timezone) + make_interval(mins => (o.details->'eta'->>'d2')::int)) at time zone ci.timezone
                    else coalesce(o.scheduled_at, o.ready_at) end as prom,
               coalesce((select e.at from operation_events e where e.operation_id = o.id and e.kind = case when o.mode = 'delivery' then 'delivered' else 'ready' end order by e.at limit 1), o.done_at) as real

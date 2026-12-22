@@ -31,15 +31,27 @@ un pedido (dueño, todo el panel, o Hoy y pedidos más Cobros).
 | El día ya está lleno | El cliente no puede elegirlo. |
 | Apagas un producto | Los encargos ya hechos siguen igual. |
 | Alcohol | No se vende por encargo. |
+| Con entrega | La agenda dice **Entrega**, la franja, el código postal y las millas, quién lo lleva y a qué hora sale. La dirección completa se ve al aceptar. |
+| Marcar el camino | Primero **Listo**; el día de la entrega se asigna u ofrece el repartidor y aparece **Salió en camino**. Con el cobro pendiente no sale, y se dice. |
+| La franja pasó sin salir | La agenda y el detalle lo avisan: llévalo, entrégalo en tu local o cancélalo (se le devuelve todo). |
+| Nadie abre | El repartidor lo anota. Puedes intentar otra vez ese día, entregarlo en el mostrador o cerrarlo con **No se pudo entregar › Nadie lo recibió** (desde que empieza la franja): se devuelve todo menos el envío y la propina. Queda anotado quién lo dijo. |
+| Un accidente, se dañó u otra causa tuya | **No se pudo entregar › No pudimos llevarlo**: se devuelve todo. |
+| Quién puede cerrarlo | El dueño o quien tiene **Hoy y pedidos** y **Cobros**, como cancelar. Antes de confirmar ves cuánto se devuelve. No se deshace. |
+| Sigue «En camino» y ya pasó | Dos horas después de la franja te avisamos una vez; al día siguiente lo revisa el equipo de To'Latino. Márcalo **Entregado** o **No se pudo entregar**. |
+| Aceptas uno con entrega y no tienes quién lo lleve | El panel te lo advierte antes. Puedes aceptarlo: enciende la entrega o agrega un repartidor antes de su día. |
+| Ayuda de un encargo | No hay **Reponer sin costo**: devuelves el dinero o lo acuerdas con el cliente. |
+| Quién puede llevarlo | Solo tu equipo (nunca DoorDash). Necesitas tener la entrega con tu equipo y al menos un repartidor activo. |
 
 ## Preguntas frecuentes
 **¿El encargo descuenta mi inventario de hoy?** No.
 
 **¿Quién ve el texto y la foto?** Solo tu negocio (la foto, hasta 30 días después de terminar). El equipo de To'Latino no.
 
+**¿Y la foto de un encargo que llegó mal?** Sale en la ayuda, en el detalle del pedido, para quien tiene «Pedidos»: hasta 30 días después de resolverse.
+
 **¿«Cerrar por hoy» frena los encargos?** No: valen los horarios y días del día elegido.
 
-**¿Puedo mandarlo a domicilio?** Todavía no: los encargos son para recoger.
+**¿Puedo mandarlo a domicilio?** Sí, con tu propio repartidor: el cliente lo elige al pagar. El envío es el de tus ajustes de Entrega y se paga con tarjeta.
 
 ## English
 
@@ -71,12 +83,24 @@ money is the same as for any order (owner, whole dashboard, or Today and orders 
 | The day is full | The client cannot pick it. |
 | You turn an item off | Orders already placed carry on. |
 | Alcohol | Never sold as a special order. |
+| With delivery | The calendar says **Delivery**, the window, ZIP and miles, who takes it and when it leaves. The full address shows once you accept. |
+| Marking it out | **Ready** first; on delivery day you assign or offer the driver and **Out for delivery** shows. With a pending charge it cannot leave, and it says so. |
+| The window passed without leaving | The calendar and detail warn you: take it, hand it over at your store, or cancel (full refund). |
+| Nobody opens | The driver notes it. You can try again that day, hand it over at the counter, or close it with **Could not deliver › Nobody received it** (once the window starts): everything is refunded except the delivery fee and tip. Who said so is recorded. |
+| An accident, damage or another cause on your side | **Could not deliver › We could not deliver it**: everything is refunded. |
+| Who can close it | The owner or someone with **Today and orders** and **Payouts**, like cancelling. You see the refund before confirming. It cannot be undone. |
+| Still “On the way” and overdue | Two hours after the window we tell you once; the next day the To'Latino team looks into it. Mark it **Delivered** or **Could not deliver**. |
+| You accept one with delivery and nobody can take it | The dashboard warns you first. You can still accept: turn delivery on or add a driver before its date. |
+| Help on a special order | There is no **Replace at no cost**: refund the money or settle it with the client. |
+| Who can take it | Only your team (never DoorDash). You need delivery with your team and at least one active driver. |
 
 ### FAQ
 **Does a special order use today’s stock?** No.
 
 **Who sees the text and photo?** Only your business (the photo, until 30 days after it ends). The To'Latino team does not.
 
+**What about the photo of an order that arrived wrong?** It shows in the help request, in the order detail, to whoever has “Orders”: up to 30 days after it is resolved.
+
 **Does “Close for today” stop special orders?** No: the hours and days of the chosen day apply.
 
-**Can I deliver it?** Not yet: special orders are pickup only.
+**Can I deliver it?** Yes, with your own driver: the client chooses it at checkout. The fee is the one in your Delivery settings and it is paid by card.
