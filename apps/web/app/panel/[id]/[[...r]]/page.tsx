@@ -66,13 +66,14 @@ const DET_PARTE: Record<string, string> = {
   msg: "msg", rep: "dlv", env: "dlv", envsr: "dlv", evt: "evt", door: "evt",
 };
 
-export default async function Page({ params, searchParams }: { params: Promise<{ id: string; r?: string[] }>; searchParams: Promise<{ det?: string; f?: string; q?: string; antes?: string; t?: string; vuelta?: string; equipo?: string; h?: string; m?: string; l?: string; p?: string }> }) {
+export default async function Page({ params, searchParams }: { params: Promise<{ id: string; r?: string[] }>; searchParams: Promise<{ puesto?: string; det?: string; f?: string; q?: string; antes?: string; t?: string; vuelta?: string; equipo?: string; h?: string; m?: string; l?: string; p?: string }> }) {
   const [{ id, r = [] }, sp, lang, u] = await Promise.all([params, searchParams, idioma(), yo()]);
   if (!u?.first_name) redirect(`/entrar?volver=${encodeURIComponent(`/panel/${id}${r.length ? `/${r.join("/")}` : ""}`)}`);
   let ruta: Ruta;
   if (r.length === 0) ruta = { sec: "pag", sub: null, det: null };
   else if (r.length === 1 && r[0] === "hoy") ruta = { sec: "hoy", sub: null, det: null };
   else if (r.length === 1 && r[0] === "encargos") ruta = { sec: "hoy", sub: "encargos", det: null }; // P-2 · la agenda (Hoy y pedidos)
+  else if (r.length === 1 && r[0] === "puestos") ruta = { sec: "mod", sub: "puestos", det: null }; // P-3 · puestos del mercado de agricultores (?puesto=)
   else if (r.length === 1 && r[0] === "clientes") ruta = { sec: "cli", sub: null, det: null };
   else if (r.length === 1 && r[0] === "mensajes") ruta = { sec: "msg", sub: null, det: null };
   else if (r.length === 2 && r[0] === "pagina" && SUBS.has(r[1]!)) ruta = { sec: "pag", sub: r[1]!, det: null };
@@ -80,6 +81,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   else if (r.length === 1 && r[0] === "entrega") ruta = { sec: "dlv", sub: null, det: null };
   else if (r.length === 1 && r[0] === "envios") ruta = { sec: "env", sub: null, det: null };
   else if (r.length === 2 && r[0] === "envios" && r[1] === "cobros") ruta = { sec: "env", sub: "cobros", det: null };
+  else if (r.length === 2 && r[0] === "hoy" && r[1] === "puestos") ruta = { sec: "hoy", sub: "puestos", det: null };
   else if (r.length === 1 && r[0] === "mas") ruta = { sec: "mas", sub: null, det: null };
   else if (r.length === 1 && r[0] === "compa") ruta = { sec: "cpa", sub: null, det: null };
   else if (r.length === 1 && r[0] === "eventos") ruta = { sec: "evt", sub: null, det: null };
@@ -90,6 +92,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   else notFound();
   if (typeof sp.det === "string" && DET.test(sp.det)) ruta.det = sp.det;
   const dueno = await accesoPanel(id, ruta.sec === "hoy" || ruta.sec === "cli" ? "ord" : ruta.sec === "msg" ? "msg" : ruta.sec === "mod" ? "cat" : ruta.sec === "dlv" || ruta.sec === "env" ? "dlv" : ruta.sec === "pay" ? "pay" : ruta.sec === "evt" ? "evt" : ruta.sec === "mas" || ruta.sec === "cpa" ? undefined : "page");
+  // P-3 · Puestos es de «Lo que vendes»; quien solo tiene «Hoy y pedidos» (y sigue el aviso de un apartado) va a la misma pantalla por /hoy/puestos.
+  if (!dueno && ruta.sec === "mod" && ruta.sub === "puestos" && (await accesoPanel(id, "ord"))) redirect(`/panel/${id}/hoy/puestos${typeof sp.puesto === "string" ? `?puesto=${encodeURIComponent(sp.puesto)}` : ""}`);
   // 9n-23 · «Panel del dueño»: solo si no es del negocio, viene con ?equipo=1 y es del equipo con neg:ver (dentro de las ciudades de su rol).
   const equipo = !dueno && sp.equipo === "1" ? await accesoPanelSoloLectura(id) : null;
   const acc = dueno ?? equipo;
@@ -293,6 +297,17 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       aj: mercDlv ? await ajustesPedidos(d.id) : undefined,
     };
   })() : undefined;
+  // P-3 · Puestos: la lista, y el detalle de uno (?puesto=). Cada parte recibe solo lo suyo: sin «Hoy y pedidos» no llega ningún apartado ni
+  // nombre de cliente; sin «Lo que vendes», ni la invitación ni el teléfono; en la vista del equipo, tampoco el código.
+  const pst = d.cat === "NEG-MERC" && ((ruta.sec === "mod" && ruta.sub === null) || ruta.sub === "puestos") ? await (async () => {
+    const P = await import("@/lib/puestos"), x = await P.puestosPanel(d.id);
+    if (!x) return undefined;
+    const cat = puedeParte(acc.partes, "cat"), orden = puedeParte(acc.partes, "ord");
+    const det = ruta.sub === "puestos" && typeof sp.puesto === "string" ? await P.miPuesto({ negocio: d.id, actor: acc.yo.id }, sp.puesto) : null;
+    const puestos = x.puestos.map((p) => ({ ...p, pendientes: orden ? p.pendientes : 0, proximos: orden ? p.proximos : 0, invitacion: !cat ? null : p.invitacion && acc.soloVer ? { ...p.invitacion, codigo: "", tel: "" } : p.invitacion }));
+    return { p: { ...x, apartados: orden ? x.apartados : 0, puestos }, det: det && !orden ? { ...det, apartados: [] } : det, cat, ord: orden };
+  })() : undefined;
+  if (ruta.sub === "puestos" && !pst) redirect(`/panel/${d.id}/vendes`);
   // Fiestas (4v): las solicitudes de fecha que esperan respuesta, las próximas y el detalle. Responder pide «Hoy y pedidos».
   const fiesOk = d.cat === "NEG-FIESTA" && ord;
   if (ruta.det?.startsWith("fiesta:") && !fiesOk) ruta.det = null;
@@ -466,5 +481,5 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const alcSec = (await import("@/lib/admin-alcohol-comun")).vendeAlcohol(d.cat) && ((ruta.sec === "dlv" && puedeParte(acc.partes, "dlv")) || (ruta.det?.startsWith("item:") && puedeParte(acc.partes, "cat"))
     || ((ruta.det?.startsWith("ped:") || ruta.det?.startsWith("merc:")) && puedeParte(acc.partes, "ord")) || (ruta.sec === "pay" && !ruta.sub && cobraPanel));
   const alc = alcSec ? await (await import("@/lib/panel-alcohol")).alcoholPanel(d.id, { cobros: ruta.sec === "pay", pedido: ruta.det?.startsWith("ped:") || ruta.det?.startsWith("merc:") ? { numero: ruta.det.slice(ruta.det.indexOf(":") + 1), usuario: acc.yo.id } : null, entrega: ruta.sec === "dlv" }) : null;
-  return <>{faltan.length ? <HojaTerminos es={lang === "es"} faltan={faltan} /> : null}<Panel act={act} alc={alc} cpa={cpa} cpaAuto={cpaAuto} d={d} lang={lang} ruta={ruta} modoPruebas={ENTORNO !== "produccion"} compraPro={await (await import("@/lib/tiendas/reglas")).compraDigitalAqui()} menu={menu} ped={ped} enc={enc} rsv={rsv} res={res} nov={nov} cup={cup} jobs={jobs} cob={cob} reps={reps} plan={plan} pat={pat} patRes={patRes} msj={msj} svc={svcVis} citas={citas} ofi={ofi} ret={ret} mped={mped} fies={fies} via={via} noc={noc} ins={ins} vis={vis} evt={evt} evp={evp} arts={arts} env={env} /></>;
+  return <>{faltan.length ? <HojaTerminos es={lang === "es"} faltan={faltan} /> : null}<Panel pst={pst} act={act} alc={alc} cpa={cpa} cpaAuto={cpaAuto} d={d} lang={lang} ruta={ruta} modoPruebas={ENTORNO !== "produccion"} compraPro={await (await import("@/lib/tiendas/reglas")).compraDigitalAqui()} menu={menu} ped={ped} enc={enc} rsv={rsv} res={res} nov={nov} cup={cup} jobs={jobs} cob={cob} reps={reps} plan={plan} pat={pat} patRes={patRes} msj={msj} svc={svcVis} citas={citas} ofi={ofi} ret={ret} mped={mped} fies={fies} via={via} noc={noc} ins={ins} vis={vis} evt={evt} evp={evp} arts={arts} env={env} /></>;
 }

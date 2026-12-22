@@ -18,6 +18,7 @@ import { horasApartado, pagoRecogerDe, tiendaMia, tiendaPopulares, tiendaVenta }
 import { reglaPlan } from "@/lib/layaway";
 import { mercPublico } from "@/lib/merc-publico";
 import { catalogoMayoreo } from "@/lib/mayoreo";
+import { mercadoPuestos } from "@/lib/puestos";
 import { platosGuardadosDe } from "@/lib/platos-guardados";
 import { fiestaPublico } from "@/lib/fiestas-publico";
 import { transPublico } from "@/lib/trans-publico";
@@ -90,7 +91,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     after(() => registrarVista(fid, u?.id ?? null, ua, ctx.dev).catch(() => undefined));
     after(() => evento("ver_ficha", { ref: fid, ciudad: loc.c.id, userId: u?.id ?? null }, ctx));
   }
-  const [evts, fav, menu, rsv, res, nov, jobs, svc, ofi, tienda, salud, prof, merc, fiesta, trans, noche, insc, fe, inm, dl] = await Promise.all([
+  const [evts, fav, menu, rsv, res, nov, jobs, svc, ofi, tienda, salud, prof, merc, fiesta, trans, noche, insc, fe, inm, dl, puestos] = await Promise.all([
     // 6b · Ficha › Eventos: solo réplica de sus fechas vivas, en Pro.
     f.pro ? eventosDelOrganizador(f.id, u?.id ?? null, lang === "es") : Promise.resolve([]),
     guardados(u?.id ?? null, [f.id]),
@@ -126,7 +127,11 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     f.cat === "NEG-FE" ? fePublica(f.id) : Promise.resolve(null),
     f.cat === "NEG-INMUEBLE" ? inmPublica(f.id) : Promise.resolve(null),
     f.cat === "NEG-DEALER" ? autosPublica(f.id) : Promise.resolve(null),
+    // P-3 · Mercado de agricultores: los puestos (null si no lo es o el interruptor está apagado en su ciudad).
+    f.cat === "NEG-MERC" ? mercadoPuestos(f.id) : Promise.resolve(null),
   ]);
+  // P-3 · Con puestos, lo que se aparta se paga en el puesto.
+  if (puestos) f.hoy = { ...f.hoy, sub: lang === "es" ? "Pagas en el puesto." : "You pay at the stall." };
   // 4id · La tarjeta de Hoy, la FAQ, el rótulo de las reseñas y la variante sin local de las tres (neg-fe-kind / neg-inm-kind /
   // neg-dealer-kind post). El servidor decide: columnas con datos reales; la FAQ de Tu página gana a la automática.
   if (fe || inm || dl) {
@@ -240,12 +245,13 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     {vistaEquipo ? <AvisoEquipo es={lang === "es"} estado={f.situacion} /> : null}
     {/* C-005 · Ficha nueva (cambios.md · paquete C-005 → C-008): solo Pro y solo las categorías que ya tienen su versión nueva. Free sigue con la de siempre. */}
     {f.pro && CFG_FICHA[f.cat] && fichaNueva ? (
-      <FichaNueva f={{ ...f, guardado: fav.has(f.id) }} svc={svc} menu={menu} rsv={rsv} ofi={ofi} salud={salud} prof={prof} merc={merc} fiesta={fiesta} trans={trans}
+      <FichaNueva puestos={puestos} f={{ ...f, guardado: fav.has(f.id) }} svc={svc} menu={menu} rsv={rsv} ofi={ofi} salud={salud} prof={prof} merc={merc} fiesta={fiesta} trans={trans}
         noche={noche} insc={insc} fe={fe} inm={inm} dl={dl} tienda={tienda} resenas={res} novedades={nov && nov.posts.length ? nov : null} jobs={jobs} eventos={evts}
         sesion={!!u} es={lang === "es"} tabInicial={sp.tab} platoInicial={platoInicial} productoInicial={productoInicial} rsvInicial={rsvInicial}
         t={{ ...t, photosAll: f.nFotos === 1 ? t.photosOne : t.photosN.replace("{n}", String(f.nFotos)) }} />
     ) : (
     <Ficha
+      puestos={puestos}
       f={{ ...f, guardado: fav.has(f.id) }}
       menu={menu}
       rsv={rsv}

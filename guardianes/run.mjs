@@ -20986,7 +20986,7 @@ const guardianes = {
     // motivo. POR SITIO (archivo + función); una nueva sin clasificar cae y una que ya no existe, también.
     const CAMINOS = {
       [AN]: Object.fromEntries(["mensajeAlDueno", "invitarReclamar", "cambiarEstado", "restaurar", "cierreTemporal", "reabrir", "sello", "editarCampo", "especialidadesCambiar", "foto", "staffPagina", "nota", "licencia", "platoOcultar",
-        "resenaOcultar", "novedadOcultar", "vacanteOcultar", "comentarioOcultar", "tipoForzado", "precioCorregir", "quienCorregir", "moduloPausar", "propiedadOcultar", "mayoresRevisar", "carroOcultar", "puntoCorregir", "pedirFusion", "noEsDuplicado",
+        "resenaOcultar", "novedadOcultar", "vacanteOcultar", "comentarioOcultar", "tipoForzado", "precioCorregir", "quienCorregir", "moduloPausar", "propiedadOcultar", "mayoresRevisar", "carroOcultar", "puntoCorregir", "pedirFusion", "noEsDuplicado", "puestoOcultar", "puestoProductoOcultar",
         "pedirCategoria", "pedirTransferencia", "accesoPanelEquipo"].map((x) => [x, ["hacer"]])),
       [PL]: { ...Object.fromEntries(["planExtender", "planCortesia", "planQuitarCortesia", "planReintentar", "planAnular"].map((x) => [x, ["hacer"]])), mayoristaConfirmar: [] },
       [AD]: { pagosPausar: [] }, [A + "acciones-cotizaciones.ts"]: { cotizacionCerrar: [] }, [ACP]: { compaAutoNegocio: [], compaPausarEn: ["pausarEn"], compaLevantar: ["levantarPausa"], compaHilo: ["apagarEnHilo"], compaNumero: ["agregarNumero"], compaNumeroRetirar: ["retirarNumero"] },
@@ -21980,7 +21980,11 @@ const guardianes = {
     const fu = cuerpoFn(sinComent(F), "fusionar");
     if (!fu.includes("u.delete_at is not null as borrar") || !fu.includes("if (x.borrar) return { ok: false")) falla(G, F, 0, "fusionar no fusiona una cuenta con su borrado pedido (si no, la purga llegaría antes que la retención de los códigos de entrada de la que se va)");
     const tel = filasMapa(leerMapa()).filter((r) => r.rol === "telefono" && r.accion !== "guardar").map((r) => `${r.tabla}.${r.columna}`);
-    if (tel.join(",") !== "otp_codes.phone") falla(G, "packages/db/mapa-de-datos.json", 0, `la purga borra por el teléfono ${tel.join(", ") || "nada"}: solo otp_codes lo cubre la retención (retener_codigos_dias); decide cómo se purga lo nuevo en una cuenta fusionada (la fusión vacía su teléfono)`);
+    // 22 dic (P-3) · La invitación a un puesto lleva el teléfono, pero dura 7 días y el barrido la vacía: mucho antes de los 30 del borrado.
+    const PI = "packages/db/migrations/0558_puestos.sql", PL = "apps/web/lib/puestos.ts";
+    if (tel.includes("puesto_invitaciones.telefono") && (!existsSync(PI) || !existsSync(PL) || !/vence_at\s+timestamptz not null default now\(\) \+ interval '7 days'/.test(readFileSync(PI, "utf8")) || !sinComent(PL).includes("update puesto_invitaciones set estado = 'vencida', telefono = null, codigo = null, nombre = null, cerrada_at = now() where estado = 'abierta' and vence_at <= now()")))
+      falla(G, PL, 0, "la invitación a un puesto dura 7 días y el barrido le quita el teléfono al vencer (lo que cubre a una cuenta fusionada, que ya no tiene teléfono)");
+    if (tel.filter((x) => x !== "puesto_invitaciones.telefono").join(",") !== "otp_codes.phone") falla(G, "packages/db/mapa-de-datos.json", 0, `la purga borra por el teléfono ${tel.join(", ") || "nada"}: solo otp_codes lo cubre la retención (retener_codigos_dias); decide cómo se purga lo nuevo en una cuenta fusionada (la fusión vacía su teléfono)`);
     for (const f of ["docs/ayuda/admin-privacidad.md", "docs/ayuda/borrar-mi-cuenta.md"]) {
       const t = existsSync(f) ? readFileSync(f, "utf8") : "";
       if (!/códigos de entrada/.test(t) || !/fusion|junt/i.test(t) || !/sign-in codes/i.test(t) || !/merge/i.test(t)) falla(G, f, 0, "la ayuda (ES/EN) dice qué pasa con los códigos de entrada del teléfono de una cuenta fusionada (la retención los saca antes de la purga)");
@@ -38826,7 +38830,7 @@ const guardianes = {
       "payments"]) if (!activas.includes(t)) falla(G, J, 0, `${t} sale de «activas»: la tanda 2 (Seguridad · S-02) no se afloja`);
     const vistas = new Set();
     for (const t of [...activas, ...pend, ...fuera]) { if (!/^[a-z_][a-z0-9_]*$/.test(t)) falla(G, J, 0, `«${t}» no es un nombre de tabla`); if (vistas.has(t)) falla(G, J, 0, `${t} está en dos listas`); vistas.add(t); }
-    for (const t of activas) { const x = L.activas[t]; if (!x?.motivo || !["persona", "operacion", "sistema", "conversacion", "conversacion_mensaje", "silla", "negocio", "chat_hilo", "chat_mensaje", "reparto_mensaje", "soporte_mensaje", "compa_mensaje", "pago", "encargo", "comprador", "persona_sola"].includes(x?.politica)) falla(G, J, 0, `${t}: cada activa lleva su motivo y su política (persona, operacion, sistema, conversacion, conversacion_mensaje, silla, negocio, chat_hilo, chat_mensaje, reparto_mensaje, soporte_mensaje, compa_mensaje, pago o encargo)`); }
+    for (const t of activas) { const x = L.activas[t]; if (!x?.motivo || !["persona", "operacion", "sistema", "conversacion", "conversacion_mensaje", "silla", "negocio", "chat_hilo", "chat_mensaje", "reparto_mensaje", "soporte_mensaje", "compa_mensaje", "pago", "encargo", "comprador", "persona_sola", "mercado", "puesto", "puesto_producto", "puesto_invitacion", "puesto_apartado", "puesto_linea"].includes(x?.politica)) falla(G, J, 0, `${t}: cada activa lleva su motivo y su política (persona, operacion, sistema, conversacion, conversacion_mensaje, silla, negocio, chat_hilo, chat_mensaje, reparto_mensaje, soporte_mensaje, compa_mensaje, pago, encargo o una de los puestos)`); }
     for (const t of pend) { const x = L.pendientes[t]; if (!x?.motivo || !Number.isInteger(x?.tanda) || x.tanda < 2) falla(G, J, 0, `${t}: cada pendiente lleva su tanda (2 o más) y su motivo`); }
     for (const t of fuera) if (typeof L.fuera[t] !== "string" || L.fuera[t].length < 10) falla(G, J, 0, `${t}: lo que queda fuera lleva su motivo`);
     if (!existsSync(M1)) falla(G, M1, 0, "falta la migración de RLS de la tanda 1");
@@ -38841,6 +38845,13 @@ const guardianes = {
       // 22 dic (P-3, 0557) · tan estrechas como la de los encargos (el equipo no entra): la copia del comprador en un pedido de mayoreo y su perfil.
       comprador: new RegExp(`^\\(coalesce\\(\\(select acceso_texto\\(\\)\\) like 'sistema:%', false\\) or exists \\(select 1 from operations o where o\\.id = operation_comprador\\.operation_id and \\(coalesce\\(o\\.user_id = ${US}, false\\) or coalesce\\(o\\.business_id = ${NE}, false\\)\\)\\)\\)$`),
       persona_sola: new RegExp(`^\\(coalesce\\(\\(select acceso_texto\\(\\)\\) like 'sistema:%', false\\) or coalesce\\(user_id = ${US}, false\\)\\)$`),
+      // 22 dic (P-3, 0558) · los puestos: el vendedor, el suyo; el mercado, los suyos. El equipo ve puestos y productos (los oculta), nunca invitaciones ni apartados.
+      mercado: new RegExp(`^${VT} or coalesce\\(business_id = ${NE}, false\\)\\)$`),
+      puesto: new RegExp(`^${VT} or coalesce\\(vendedor_id = ${US}, false\\) or coalesce\\(business_id = ${NE}, false\\)\\)$`),
+      puesto_producto: new RegExp(`^${VT} or exists \\(select 1 from mercado_puestos p where p\\.id = puesto_productos\\.puesto_id and \\(coalesce\\(p\\.vendedor_id = ${US}, false\\) or coalesce\\(p\\.business_id = ${NE}, false\\)\\)\\)\\)$`),
+      puesto_invitacion: new RegExp(`^\\(coalesce\\(\\(select acceso_texto\\(\\)\\) like 'sistema:%', false\\) or coalesce\\(business_id = ${NE}, false\\)\\)$`),
+      puesto_apartado: new RegExp(`^\\(coalesce\\(\\(select acceso_texto\\(\\)\\) like 'sistema:%', false\\) or coalesce\\(user_id = ${US}, false\\) or coalesce\\(business_id = ${NE}, false\\) or exists \\(select 1 from mercado_puestos p where p\\.id = puesto_apartados\\.puesto_id and coalesce\\(p\\.vendedor_id = ${US}, false\\)\\)\\)$`),
+      puesto_linea: new RegExp(`^\\(coalesce\\(\\(select acceso_texto\\(\\)\\) like 'sistema:%', false\\) or exists \\(select 1 from puesto_apartados a where a\\.id = puesto_apartado_lineas\\.apartado_id\\)\\)$`),
       persona: new RegExp(`^${VT} or user_id = ${US}\\)$`), sistema: new RegExp(`^${VT}\\)$`),
       operacion: new RegExp(`^${VT} or exists \\(select 1 from operations o where o\\.id = op_private\\.operation_id and \\(o\\.user_id = ${US} or o\\.business_id = ${NE}\\)\\)\\)$`),
       // Seguridad · S-02 · las de dos personas (mensajes entre vecinos), con la comparación cerrada: sin declaración, ninguna fila.

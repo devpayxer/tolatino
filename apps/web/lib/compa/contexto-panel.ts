@@ -56,7 +56,7 @@ export async function contextoPanel(userId: string, negocio: string, lang: Lang)
   const es = lang === "es";
   const partes = m.kind === "owner" ? ["all"] : m.access ?? [];
   const sells = m.mods.some((x) => VENDE.includes(x));
-  const aplica = (s: SeccionPanel) => s.needs === "always" || (s.needs === "sells" && sells) || (s.needs === "events" && m.evt)
+  const aplica = (s: SeccionPanel) => s.ruta.endsWith("puestos") ? m.cat === "NEG-MERC" : s.needs === "always" || (s.needs === "sells" && sells) || (s.needs === "events" && m.evt)
     || (s.needs === "delivery" && m.cat === "NEG-FOOD" && m.mods.includes("pedidos")) || (s.needs === "licenses" && CON_LICENCIAS.includes(m.cat));
   const guia = (await guiaPanel()).filter(aplica);
   const secciones = new Map<string, SeccionPanel>(), prohibidas = new Map<string, SeccionPanel>();

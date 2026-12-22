@@ -206,6 +206,10 @@
     "door_syncs": { "reglas": [ { "col": "user_id", "accion": "guardar", "porque": "negocio", "fusion": "no" } ] },
     "private_event_asks": { "reglas": [ { "col": "user_id", "accion": "seudonimizar", "porque": "dinero", "exporta": "eventos_privados", "fusion": "no", "set": { "note": "'Cuenta borrada'" } } ] },
     "op_private": { "reglas": [ { "col": "operation_id", "accion": "vaciar", "fusion": "no", "por": [ { "tabla": "operations", "id": "id", "persona": "user_id" } ], "set": { "note_enc": "null", "purge_at": "coalesce(purge_at, now())" } } ] },
+    "mercado_puestos": { "equipo": ["hidden_by"], "reglas": [ { "col": "vendedor_id", "accion": "vaciar", "exporta": "puestos_que_llevas", "fusion": "no", "set": { "vendedor_id": "null", "vendedor_at": "null", "pagina_id": "null" } } ] },
+    "puesto_productos": { "equipo": ["hidden_by"] },
+    "puesto_invitaciones": { "reglas": [ { "col": "telefono", "accion": "borrar", "telefono": true, "fusion": "no" } ] },
+    "puesto_apartados": { "reglas": [ { "col": "user_id", "accion": "vaciar", "exporta": "apartados_en_el_mercado", "fusion": "mover", "set": { "nombre": "'Cuenta borrada'", "nota": "null" } } ] },
     "compradores": { "reglas": [ { "col": "user_id", "accion": "borrar", "exporta": "datos_de_tu_negocio_al_comprar", "fusion": "no" } ] },
     "operation_comprador": { "reglas": [ { "col": "operation_id", "accion": "vaciar", "fusion": "no", "por": [ { "tabla": "operations", "id": "id", "persona": "user_id" } ], "set": { "nombre": "null", "giro": "null", "telefono": "null", "calle": "null", "ciudad": "null", "estado": "null", "zip": "null", "orden_compra": "null" } } ] },
     "operation_line_encargo": { "reglas": [ { "col": "operation_id", "accion": "vaciar", "fusion": "no", "por": [ { "tabla": "operations", "id": "id", "persona": "user_id" } ], "set": { "texto": "null", "media_id": "null" } } ] },
@@ -449,7 +453,9 @@
     "driver_alcohol_certs.object_key": {"ve": "la ruta interna del archivo de la constancia RAMP en el almacén privado (9al-6): no sirve fuera del servicio; en el archivo sale su estado y su vencimiento"},
     "driver_documents.object_key": {"ve": "la ruta interna del archivo del documento en el almacén privado (9w-5): no sirve fuera del servicio; la persona ve su documento con su enlace firmado y en el archivo sale su tipo, su estado y su vencimiento"},
     "driver_background_checks.aviso_dias": {"ve": "la marca interna del barrido (W1, 9w-10): el último tramo del aviso de renovación (30, 7 o 0 días) ya avisado, para no repetir el aviso; la fecha de renovación sí sale en el archivo"},
-    "driver_documents.aviso_dias": {"ve": "la marca interna del barrido (9w-12d): el último tramo de «por vencer» (30, 7, 1 o 0 días) ya avisado, para no repetir el aviso; el vencimiento sí sale en el archivo"}
+    "driver_documents.aviso_dias": {"ve": "la marca interna del barrido (9w-12d): el último tramo de «por vencer» (30, 7, 1 o 0 días) ya avisado, para no repetir el aviso; el vencimiento sí sale en el archivo"},
+    "puesto_apartados.clave": {"ve": "la llave interna del intento (evita apartar dos veces con el mismo toque); no dice nada de la persona"},
+    "puesto_apartados.aviso_pendiente": {"ve": "la marca interna de un aviso por mandar (0558): se vacía al salir el aviso, que la persona ya ve en su campana"}
   },
   "notas": {
     "$fuente": "9u-2 · Las notas y los motivos (reason, *_reason, note, *_note, notes, motivo, *_motivo, nota, *_nota, notas) de lo que sale en «Descargar mis datos» y en el archivo del negocio. sale: true = la persona la ve (ve: dónde); false = interna (la escribe el equipo, el sistema o el negocio para sí): NO sale; un texto = sale solo en las filas que cumplen esa condición («columna = 'valor'» o «columna in ('a', 'b')»), vacía en las demás. Una nota sin clasificar no sale y la prueba nota9u2 (contra la base) se pone en rojo. La lee apps/web/lib/datos/mapa.ts (notaSale); guardián notaInternaFueraDelArchivo.",
@@ -514,7 +520,10 @@
     "recommendations.decision_reason": {"sale": false, "ve": "hoja «Descartar» de la recomendación, nota interna"},
     "support_email_in.reason": {"sale": false, "ve": "clasificación del correo entrante; solo el equipo"},
     "support_messages.hidden_reason": {"sale": false, "ve": "hoja sopOcultar, nota interna"},
-    "user_badges.reason": {"sale": false, "ve": "el porqué del equipo al subir un rango; nadie lo pinta"}
+    "user_badges.reason": {"sale": false, "ve": "el porqué del equipo al subir un rango; nadie lo pinta"},
+    "mercado_puestos.hidden_reason": {"sale": true, "ve": "el vendedor lo ve en su puesto (/puesto/[id]) cuando el equipo lo oculta"},
+    "puesto_apartados.nota": {"sale": true, "ve": "la escribió la persona al apartar; la ve en su apartado"},
+    "puesto_apartados.motivo": {"sale": true, "ve": "por qué se canceló: la persona lo ve en su apartado y en el aviso"}
   },
   "archivo": {
     "$fuente": "2 dic · Lo que sale de cada tabla en un archivo («Descargar mis datos», lo mismo que arma el equipo en Usuarios 360°, su vista previa y lo de cada cuenta fusionada; y el catálogo del archivo del negocio, items), columna por columna: «sale» es la ÚNICA lista de lo que sale; «no» dice por qué no sale (una clave de «$no»). Una columna que no está en ninguna de las dos NO sale (falla cerrada: limpiar() de apps/web/lib/datos/exportar.ts solo deja pasar «sale», por tabla y columna, nunca por cómo se llama). Antes se iba por el nombre (reason, note…) y una nota del equipo guardada con otro nombre salía (LAUNCH 9u). Lo que sale además pasa por «notas» (las que salen solo en ciertas filas), «internas», NUNCA_SE_EXPORTA y las columnas de otra persona. Guardián archivoPorColumna: toda columna de toda tabla que sale en un archivo (según las migraciones) está aquí una vez y es coherente con «notas», «internas» y NUNCA_SE_EXPORTA; la prueba nota9u2 lo compara con la base. Al revés: alreves9u2.",
@@ -528,6 +537,8 @@
     "vehicle_odometer": {"sale": ["id", "user_id", "vehicle_id", "city_id", "miles", "at", "source", "operation_id", "created_at", "removed_at"], "no": {}},
     "vehicle_services": {"sale": ["id", "user_id", "vehicle_id", "city_id", "done_on", "miles", "what", "note", "created_at", "removed_at"], "no": {}},
     "vehicle_reminders": {"sale": ["id", "user_id", "vehicle_id", "city_id", "kind", "title", "due_on", "due_miles", "every_months", "every_miles", "source_line_id", "operation_id", "status", "cycle", "snooze_until", "notified_cycle", "notified_snooze", "next_check_on", "created_at", "updated_at", "removed_at"], "no": {}},
+    "mercado_puestos": {"sale": ["id", "business_id", "city_id", "nombre", "lugar", "vende", "foto_media", "dias", "no_va", "pagos", "snap", "wic", "mayores", "programas_at", "vendedor_id", "vendedor_at", "pagina_id", "status", "created_at", "updated_at", "removed_at", "hidden_reason"], "no": {"hidden_by": "otra"}},
+    "puesto_apartados": {"sale": ["id", "numero", "puesto_id", "business_id", "city_id", "user_id", "nombre", "puesto_nombre", "puesto_lugar", "fecha", "abre_at", "cierra_at", "corte_at", "responde_antes", "total_cents", "nota", "estado", "por", "motivo", "created_at", "updated_at", "contestado_at", "cerrado_at"], "no": {"clave": "interna", "aviso_pendiente": "interna"}},
     "compradores": {"sale": ["user_id", "nombre", "giro", "telefono", "calle", "ciudad", "estado", "zip", "created_at", "updated_at"], "no": {}},
     "user_insurances": {"sale": ["id", "user_id", "kind", "insurer", "plan", "member_last4", "for_whom", "is_default", "created_at", "removed_at"], "no": {}},
     "favorites": {"sale": ["user_id", "kind", "target_id", "created_at"], "no": {}},
