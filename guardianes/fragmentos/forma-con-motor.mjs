@@ -80,7 +80,7 @@ const LEGITIMAS = [
     "apps/web/lib/estimados.ts": ["#EST_K x2"], "apps/web/lib/oficios-texto.ts": ["#PRE_K x2", "#SIN_DESDE", "arr:fijo desde goma"],
     "apps/web/lib/oficios.ts": ["arr:fijo desde goma", "arr:fijo desde", "arr:fijo area"], "apps/web/lib/solicitudes.ts": ["sql:diag visita x2"] }],
   ["qué formas se guardan como «desde» o pueden ir sin precio al crear la fila: un subconjunto", {
-    "apps/web/lib/onb/alta-catalogo.ts": ["sql:desde cotiza x2"], "apps/web/app/panel/Servicios.tsx": ["arr:free cotiza walk"] }],
+    "apps/web/lib/onb/alta-catalogo.ts": ["sql:desde cotiza x1"], "apps/web/app/panel/Servicios.tsx": ["arr:free cotiza walk"] }],
   ["las formas de Noche que se reservan (lista, mesa y VIP) y las que cuentan como incidente: un subconjunto", {
     "apps/web/lib/noche-reservas.ts": ["uni:lista mesa vip x2", "sql:lista mesa vip"], "apps/web/lib/noche-vigilar.ts": ["sql:mesa lista"] }],
   ["lo que vive en su propio módulo (propiedades y vehículos), para dejarlo fuera de Servicios, y los dos tratos de una propiedad", {

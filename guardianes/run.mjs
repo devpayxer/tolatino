@@ -2,6 +2,7 @@
 /* Guardianes del build (decisión N). Cada uno vigila una CLASE de problema y rompe el build si la encuentra.
    Regla de oro: un guardián se prueba al revés (se inyecta el defecto y debe fallar) antes de confiar en él.
    Uso: node guardianes/run.mjs   (corre todos)   ·   node guardianes/run.mjs --solo secretos */
+import { clavesDesconocidas, LISTA_CLAVES } from "../scripts/catalogo/claves.mjs";
 import { execSync as ejecutar } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readFileSync as leerDisco, readdirSync, statSync } from "node:fs";
@@ -3187,6 +3188,18 @@ const guardianes = {
       if (!/= cargarPuro\(RAIZ, "apps\/web\/lib\/attrs-plantilla\.ts"\);/.test(ge) || !/const mA = malAttrs\(String\(t\.kind\), a\);\n\s+if \(mA\) mal\(/.test(ge)) falla(G, GEN, 0, "el generador no valida attrs con malAttrs (attrs-plantilla.ts)");
       if (!/const faltan = \(R\.pide\?\.\[t\.kind\] \?\? \[\]\)\.filter\(\(k\) => a\[k\] === undefined\);\n\s+if \(faltan\.length\) mal\(/.test(ge)) falla(G, GEN, 0, "el generador carga una plantilla sin lo que su motor exige: nunca se sugeriría");
     }
+    // 22 dic (CA-7a, porción C, regla 2) · Ninguna clave de una lista se pierde en silencio: el generador para ante la que no conoce, en cada nivel, y la que ignora lleva su motivo.
+    { const CL = "scripts/catalogo/claves.mjs", ge = readFileSync(GEN, "utf8");
+      if (!/for \(const \[donde, k\] of clavesDesconocidas\(LISTA_CLAVES, d\)\) mal\(/.test(ge) || !/for \(const \[donde, k\] of clavesDesconocidas\(INGLES_CLAVES, EN\)\) mal\(/.test(ge)) falla(G, GEN, 0, "el generador no comprueba las claves de la lista (clavesDesconocidas)");
+      const S = (x) => ({ subcategorias: [{ id: "X", ...x }] }), T = (x) => S({ servicios: [{ key: "x", ...x }] }), z = { zz_nueva: 1 };
+      for (const [q, d] of [["la lista", z], ["una familia", { familias: [z] }], ["una subcategoría", S(z)], ["su fuera", S({ fuera: z })], ["su control", S({ control: z })], ["un sugerido", T(z)], ["su fuera", T({ fuera: z })], ["su control", T({ control: z })], ["su permiso", T({ control: { permiso: z } })],
+        ["un grupo del sugerido", T({ fuera: { grupos: [z] } })], ["lo apagado de una subcategoría", S({ fuera: { apagado_abogado: [z] } })], ["lo apagado de arriba", { apagado_abogado: { subcategorias: [{ servicios: [z] }] } }], ["un grupo de opciones", { fuera: { grupos: { tam: z } } }]])
+        if (clavesDesconocidas(LISTA_CLAVES, d).length !== 1) falla(G, CL, 0, `una clave nueva en ${q} se perdería en silencio`);
+      const sinMotivo = (n) => n && typeof n === "object" ? [...Object.entries(n.ignora ?? {}).filter(([, m]) => typeof m !== "string" || m.length < 10).map(([k]) => k), ...Object.values(n.lee ?? {}).flatMap(sinMotivo), ...sinMotivo(n.otras)] : [];
+      for (const k of sinMotivo(LISTA_CLAVES)) falla(G, CL, 0, `«${k}» se ignora sin decir por qué`);
+      // El control de una subcategoría entera va a subcategory_controls; solo las dos listas ya servidas quedan fuera.
+      if (!ge.includes('const CARGADA_ANTES = new Set(["NEG-BELL"]), EN_EL_PERFIL = new Set(["NEG-FIESTA"]);') || !ge.includes("SUB_CONTROL.set(s.id, { control: g, clase, motivo });") || !ge.includes("insert into subcategory_controls (subcategory_id, control, license_need, reason) values")) falla(G, GEN, 0, "el control de una subcategoría entera no llega a subcategory_controls");
+    }
     for (const j of readdirSync("packages/db/catalogo").filter((x) => x.endsWith(".json"))) {
       const r = lanzar(process.execPath, [GEN, j.replace(/\.json$/, ""), "--revisar"], { encoding: "utf8" });
       if (r.status !== 0) falla(G, `packages/db/catalogo/${j}`, 0, `la migración de contenido no es la que sale del JSON: ${String(r.stderr || r.stdout).trim().split("\n").pop().slice(0, 160)}`);
@@ -3254,8 +3267,9 @@ const guardianes = {
     for (const f of [AA, AC, PA, AO, AG]) if (!existsSync(f)) return falla(G, f, 0, "falta una pieza del alta del catálogo");
     // CA-5 · Las piezas comunes (lib/onb/alta-catalogo.ts) las usan Auto y toda categoría con catalog_on: filas reales, solo plantillas de la base, encendidas.
     const ac = sinComent(AC), insF = cuerpoFn(ac, "insertarFilas"), pl = cuerpoFn(ac, "plantillasCat"), pd = cuerpoFn(ac, "pedidasDe"), dn = cuerpoFn(ac, "dondeOficio"), mo = cuerpoFn(ac, "motorSvc"),
-      ag = cuerpoFn(ac, "altaCatalogo"), con = cuerpoFn(ac, "catalogoOn"), sg = cuerpoFn(ac, "agregarSugerido"), vm = cuerpoFn(ac, "verMotor"), fc = cuerpoFn(ac, "formaCobrable");
-    if (!/insert into items \(business_id, module, section_id, name, descr, price_cents, duration_min, price_from, svc_kind, svc_attrs, unit, shop_kind, sell, sort, subcategory_id, template_id, is_extra\)/.test(insF)
+      pf = cuerpoFn(ac, "ponerFilas"), ag = cuerpoFn(ac, "altaCatalogo"), con = cuerpoFn(ac, "catalogoOn"), sg = cuerpoFn(ac, "agregarSugerido"), vm = cuerpoFn(ac, "verMotor"), fc = cuerpoFn(ac, "formaCobrable");
+    if (!/insert into items \(business_id, module, section_id, name, descr, price_cents, duration_min, price_from, svc_kind, svc_attrs, unit, shop_kind, sell, sort, subcategory_id, template_id, is_extra,\s+age_min, in_store_only, restricted, ebt, tags, size_label, alcohol_class, alcohol_ml, alcohol_abv\)/.test(pf)
+      || (ac.match(/insert into items\b/g) ?? []).length !== 1 || !/return ponerFilas\(c, negocio, filas\.map\(/.test(insF) // 22 dic (C-a) · un solo insert de lo sugerido
       || !/insert into item_sections \(business_id, module, name, sort\)/.test(insF)) falla(G, AC, 0, "insertarFilas no crea filas de items con su sección, su subcategoría y su plantilla");
     if (!/where t\.status = 'on'/.test(pl) || !/join subcategorias_vivas v on v\.category_id = \$1/.test(pl)) falla(G, AC, 0, "plantillasCat: solo plantillas encendidas de subcategorías vivas de SU categoría (el Super Admin las controla)");
     if (!/filter\(\(i\) => ID\.test\(i\) && porId\.has\(i\)\)/.test(pd)) falla(G, AC, 0, "pedidasDe toma ids de plantilla que no salen de la base (la pantalla no manda)");
@@ -3274,7 +3288,8 @@ const guardianes = {
     if (!/ for share/.test(con) || !/await catalogoOn\(c, x\.cat, true\)/.test(ag) || !/await catalogoOn\(c, b\.cat, true\)/.test(sg)) falla(G, AC, 0, "el alta y el panel leen catalog_on con «for share» dentro de su transacción");
     if ((ag.match(/if \(filas\.length >= TOPE_ALTA\) break;/g) ?? []).length !== 2 || !/await insertarFilas\(c, x\.negocio, /.test(ag) || !/'alta\.catalogo', 'business'/.test(ag)
       || (ag.match(/ no\("/g) ?? []).length !== 3 || /return no\(/.test(ag)) falla(G, AC, 0, "altaCatalogo: con tope, por insertarFilas, auditado y sus «no» lanzan (deshacen la publicación)");
-    if (!/pg_advisory_xact_lock\(hashtext\('sugerido:'/.test(sg) || !/from items where business_id = \$1 and template_id = \$2::bigint and removed_at is null/.test(sg) || !/x\.id === String\(tpl\) && x\.mod === mod/.test(sg))
+    if (!/pg_advisory_xact_lock\(hashtext\('sugerido:'/.test(sg) || !/from items where business_id = \$1 and template_id = \$2::bigint and removed_at is null/.test(sg) || !/x\.id === String\(tpl\) && x\.mod === mod/.test(sg)
+      || !/if \(ya\) return \{ ok: true, nuevo: false, id: ya\.id \};/.test(sg) || !/s0 \? await ponerFilas\(c, negocio, \[\{ \.\.\.f, sec: s0\.id \}\]\) : await insertarFilas\(/.test(sg))
       falla(G, AC, 0, "agregarSugerido: idempotente (candado y «ya lo ofrece») y solo una plantilla de la base de sus subcategorías y del módulo pedido");
     if (!/await accesoPanel\(negocio, "cat"\)/.test(readFileSync(AG, "utf8")) || !/'sugerido\.agregar'/.test(readFileSync(AG, "utf8"))) falla(G, AG, 0, "sugeridoAgregar: pide acceso a «Lo que vendes» y deja auditoría");
     const aa = sinComent(AA), alta = cuerpoFn(aa, "altaAuto");
@@ -3314,8 +3329,8 @@ const guardianes = {
     for (const f of [AA, OF, VP, AO, AS, M]) if (!existsSync(f)) return falla(G, f, 0, "falta una pieza de «sin precio no se vende»");
     // CA-5 · El alta (Auto y toda categoría con catalog_on) y «Agregar» un sugerido del panel crean servicio, plato y producto a $0 y sin vender, sin excepción por módulo.
     const AC = "apps/web/lib/onb/alta-catalogo.ts", acx = existsSync(AC) ? sinComent(AC) : "";
-    if (!/select \$1, r\.mod, r\.sec::bigint, r\.name, r\.descr, 0, r\.dur, coalesce\(r\.k in \('desde', 'cotiza'\), false\), r\.k, case when r\.mod = 'svc' then r\.a else '\{\}'::jsonb end,\s+coalesce\(r\.unit, 'u'\), r\.sk, false,/.test(cuerpoFn(acx, "insertarFilas"))
-      || !/values \(\$1, \$2, \$3::bigint, \$4::jsonb, \$5::jsonb, 0, \$6, coalesce\(\$7 in \('desde', 'cotiza'\), false\), \$7, case when \$2 = 'svc' then \$8::jsonb else '\{\}'::jsonb end,\s+coalesce\(\$9, 'u'\), \$10, false,/.test(cuerpoFn(acx, "agregarSugerido"))
+    if (!/select \$1, r\.mod, r\.sec::bigint, r\.name, r\.descr, 0, r\.dur, coalesce\(r\.k in \('desde', 'cotiza'\), false\), r\.k, case when r\.mod = 'svc' then r\.a else '\{\}'::jsonb end,\s+coalesce\(r\.unit, 'u'\), r\.sk, false,/.test(cuerpoFn(acx, "ponerFilas"))
+      || (acx.match(/insert into items\b/g) ?? []).length !== 1 // 22 dic (C-a) · «Agregar» usa el mismo insert: uno propio podría dejarlo a la venta
       || !/await insertarFilas\(c, x\.negocio, filas, /.test(cuerpoFn(sinComent(AA), "altaAuto"))) falla(G, AC, 0, "el alta crea el servicio, plato o producto con precio o a la venta (debe ser price_cents = 0 y sell = false, en todo módulo)");
     // 22 dic (hallazgo F) · Con la categoría: en toda, precio = price_cents > 0 (o el diagnóstico con alt), la regla de la base; rng, sz y duración, solo en Auto.
     const tp = cuerpoFn(sinComent(OF), "tienePrecio").replace(/\s+/g, " ");
@@ -3329,6 +3344,13 @@ const guardianes = {
     if (CP !== "not (${i}.price_cents <= 0 and (${i}.subcategory_id is not null or ${i}.template_id is not null) and not (coalesce(${i}.svc_kind, '') = 'diag' and coalesce((${i}.svc_attrs->>'alt')::int, 0) > 0) and not ${i}.is_free)")
       falla(G, VP, 0, "CON_PRECIO_CATALOGO no es «sin precio no sale»: a $0 (salvo el diagnóstico con su precio aparte y lo que el negocio marcó «Gratis», is_free), todo servicio con subcategoría o plantilla, esté o no encendida su categoría");
     for (const f of [VP, OF, AO, AS, "apps/web/lib/visitas.ts"]) if (/catalogo_encendido|catalog_on/.test(sinComent(f))) falla(G, f, 0, "«sin precio no se vende» depende de que la categoría esté encendida (catalog_on): apagarla dejaría salir y reservar a $0");
+    // 22 dic (Auto, retoques) · Las solicitudes leen la misma regla que la página: elegir a quién se le pide, el pre-estimado, la visita y el diagnóstico que se ofrecen, la
+    // urgencia, los planes, la zona y lo que lee El Compa. Un servicio que no sale por no tener precio tampoco se pide, ni da un estimado de $0.
+    for (const f of ["apps/web/lib/solicitudes.ts", "apps/web/lib/planes.ts", "apps/web/lib/lugar-auto.ts", "apps/web/lib/compa/contexto-negocio.ts"]) {
+      const L = sinComent(f).split("\n"), n = L.filter((l) => l.includes("${CONTROL_OK(")).length;
+      if (!n) falla(G, f, 0, "ya no se reconoce dónde lee los servicios que ofrece (CONTROL_OK)");
+      L.forEach((l, i) => { for (const m of l.matchAll(/\$\{CONTROL_OK\("(\w+)"\)\}/g)) if (!l.includes(`\${CON_PRECIO_CATALOGO("${m[1]}")}`) && !l.includes(`${m[1]}.price_cents > 0`)) falla(G, f, i + 1, "ofrece o cotiza un servicio sin precio (falta CON_PRECIO_CATALOGO junto a CONTROL_OK)"); });
+    }
     const ce = ultimaFn("catalogo_encendido").replace(/\s+/g, " ").trim();
     if (ce !== "begin return (select c.catalog_on from subcategories s join categories c on c.id = s.category_id where s.id = coalesce(sub, (select t.subcategory_id from service_templates t where t.id = tpl))); end")
       falla(G, M, 0, "catalogo_encendido no lee catalog_on de la categoría de la subcategoría del artículo (o de su plantilla) por llave primaria, en la tabla (no en la vista: una subcategoría apagada dejaría salir lo suyo a $0)");
@@ -21103,7 +21125,7 @@ const guardianes = {
       [ACG, ["etiquetaGuardar"], "el rótulo ES/EN de una etiqueta de Auto de toda la plataforma (esp_etiquetas, 0516): no recibe ni cambia un negocio"],
       ["apps/web/app/admin/acciones-permisos.ts", ["reglaAgregar", "reglaEstado", "subControl"], "CA-7a: las reglas de permisos de un estado entero y el control de una subcategoría entera (de toda la plataforma): no reciben ni cambian un negocio"],
       ["apps/web/app/admin/acciones-catalogo-sub.ts", ["perfilGuardar", "plantillaAgregar", "plantillaEditar", "plantillaEstado", "plantillaControl", "plantillaMover"], "el catálogo por subcategoría (perfil y servicios sugeridos de toda la plataforma, 0484): no recibe ni cambia un negocio"],
-      [PL, ["comisionProgramar", "impuestoProgramar", "ingresosCsv", "margenGuardar", "margenAnular", "margenSimular"], "reglas de toda la ciudad (comisiones, impuestos y Márgenes, con su simulador) o un CSV: no son de un negocio"],
+      [PL, ["comisionProgramar", "impuestoProgramar", "impuestoClaseProgramar", "ingresosCsv", "margenGuardar", "margenAnular", "margenSimular"], "reglas de toda la ciudad (comisiones, impuestos y Márgenes, con su simulador) o un CSV: no son de un negocio"],
       [ACP, ["compaInterruptor", "compaTope", "compaSimular", "compaMarcar", "compaDesmarcar", "compaNoSupo"], "interruptores y topes de toda la plataforma, el simulador del sandbox y las marcas de calidad de una respuesta (no cambian un negocio); pausar, levantar, la conversación y los números pasan por la regla"],
       [AGM, ["gamRenombrar", "gamCondicion", "gamRegla", "gamTope", "gamExcluir", "gamCerrarMes", "usrAjustarPuntos", "usrPisoRango", "gamMonedaRegla", "usrAjustarMonedas"], "reglas de puntos y rangos o lo de una persona (su persona: equipoNoActuaSobreSuPersona)"],
       [AH, ["oficialPublicar", "oficialFijar"], "la cuenta oficial de To'Latino: no es de un negocio"],

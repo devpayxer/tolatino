@@ -13,6 +13,7 @@ import { rutaBloque, type RutaUi } from "./RutaPanel";
 import { driveCancelar } from "./acciones-drive";
 import type { DriveVista } from "@/lib/drive-panel";
 import { ayudaReponer, ayudaResponder, encargoNoEntregado, pedidoCancelar, pedidoDevolver, pedidoPaso, pedidoPedirResena, pedidoSeguimiento, pedidosAjustes, pedidosModulo } from "./acciones-pedidos";
+import { nombreUnidad } from "@/lib/unidad-venta";
 import type { Ctx, Editor } from "./Panel";
 import { clientesTabs, hoyMesas } from "./Reservas";
 import { hoyCitas } from "./Citas";
@@ -256,7 +257,7 @@ export function pedidoDetalle(c: Ctx): Sec {
     ...x.lineas.flatMap((l): Fila[] => {
       const t = `${l.q} × ${es ? l.name.es : l.name.en || l.name.es}`, p = x.personal.filter((y) => y.linea === l.id);
       return [{ icon: "check", ibg: "var(--tl-paper)", ifg: "rgba(11,14,18,.6)", t,
-        s: [l.opts.map((o) => (es ? o.es : o.en || o.es)).join(" · "), ...textosPersonal(c, p), l.nota ? `“${l.nota}”` : ""].filter(Boolean).join(" · ") || undefined, r: money(l.cents), compact: true, chev: false }, ...fotosPersonal(c, p, t)];
+        s: [nombreUnidad(E2, l.unidad), l.opts.map((o) => (es ? o.es : o.en || o.es)).join(" · "), ...textosPersonal(c, p), l.nota ? `“${l.nota}”` : ""].filter(Boolean).join(" · ") || undefined, r: money(l.cents), compact: true, chev: false }, ...fotosPersonal(c, p, t)];
     }),
     { icon: "wallet", t: E2("Total", "Total"), s: [`${E2("platos", "items")} ${money(x.sub)}`, x.entrega ? `${E2("envío", "delivery")} ${money(x.envio)}` : "", x.propina ? `${E2("propina", "tip")} ${money(x.propina)}` : "", x.cupon ? `${E2("cupón", "coupon")} ${x.cupon.code} −${money(x.cupon.cents)}` : "", `${E2("impuestos", "taxes")} ${money(x.tax)}`,
       x.servicio ? E2(`cargo de servicio del cliente ${money(x.servicio)} (de To’Latino, no es tuyo)`, `customer service fee ${money(x.servicio)} (To’Latino’s, not yours)`) : ""].filter(Boolean).join(" · "), r: money(x.amt), compact: true, chev: false },

@@ -4,8 +4,10 @@ _Actualizado: 22 dic 2026 (ver «Ahora»). Antes: 11 dic 2026 (noche). Antes: 6 
 
 ## Ahora (léelo primero: ≤60 líneas; lo de abajo de «Ramas» es historia y no hace falta leerla)
 - **22 dic, tarde (léelo primero al abrir sesión):** **una categoría entera cada vez, de dos en dos (DQ): Comida (carril Productos) y Hogar (esta rama).** Hogar: primero su plan completo, `docs/diseno/plan/hogar-completa.md`;
-  **aprobado (DR)**, diez mandatos en serie sin pedir otro OK. Orden de subidas de esta rama: 0570 + 0573 → «dinero y salidas» A y B (`docs/diseno/plan/citas-dinero-salidas.md`; 0579, 0581, 0582) → H-1a … H-8; entre medias, cuando haya
-  turno, los retoques de Auto con la porción C (rama local `porcion-c`: 0571, 0572, 0574-0578, 0580; Comida, Mercados y Tiendas cargadas y APAGADAS).
+  **aprobado (DR)**, diez mandatos en serie sin pedir otro OK. Orden de subidas de esta rama: 0570 + 0573 **SERVIDA** (42603485) → «dinero de las citas» A (`docs/diseno/plan/citas-dinero-salidas.md`; 0579, 0581, 0582 y S-26; dirigida 51142181601 con
+  su repaso 51150143205) → «salidas» B (0583; espera a que «datos» de Productos esté en `main`: usa `VE_LA_CASA` de `lib/lugar-pedido.ts`; «Cambiar hora» ya está hecho en la rama local `visita-cambiar`) → porción C con los retoques de Auto (rama
+  local `porcion-c`: 0571, 0572, 0574-0578, 0580; Comida, Mercados y Tiendas cargadas y APAGADAS; los alérgenos se le sugieren al dueño y no salen hasta que él los marca) → C-b (impuesto por clase, y el 6 % escrito a mano en `Menu.tsx` y `Oficios.tsx`) →
+  H-1a … H-8 (con la semana nueva, desde el 23 dic ~20:00 UTC). H-5: el momento del cobro de un plan es un dato. H-6 hereda el refresco y el sonido de Productos. El depósito cuando el cliente no aprueba nada ya está decidido (DS: vuelve lo que sobre) y se construye en H-1a. La subida A está servida (53dcbb3c) y su corrida de `main`, 51158736825, en verde.
 - **22 dic · carril Servicios (rama `claude/carril-servicios`; plan `docs/diseno/plan/carril-servicios.md`; migraciones 0600-0629, letras DK a DP):** **S-1** (Belleza cargada
   y APAGADA, con su motor de citas; 0600-0601) **SERVIDA** (36e57fcb; dirigida 51031061820). No pregunta por la salud de nadie: aviso fijo ES/EN. Lo que falta para encenderla, en LAUNCH.
   **S-1b** (íconos por familia, una sola fila, ejemplo de la nota, precio con opciones) **SERVIDA** (2a98e73d; dirigida 51054471452).

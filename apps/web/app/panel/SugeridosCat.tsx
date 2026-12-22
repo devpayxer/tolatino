@@ -4,6 +4,7 @@ import type { SugPanel } from "@/lib/onb/alta-catalogo";
 import { sugeridoAgregar } from "./acciones-sugeridos";
 import { pidePermiso } from "./Licencias";
 import type { Ctx } from "./Panel";
+import { nombreUnidad } from "@/lib/unidad-venta";
 
 /* CA-5 · «Sugeridos para tu negocio» y «Pon el precio» en Servicios, Menú y Productos de una categoría con el catálogo encendido (el mismo patrón que
    Oficios.tsx de Auto y Hogar): lo que suele ofrecer cada subcategoría del negocio; «Agregar» crea la fila sin precio (acciones-sugeridos.ts) y el
@@ -37,7 +38,7 @@ export function sugeridosCatBloques(c: Ctx, S: SugPanel | null | undefined, mod:
     : E2("Agrega lo que ofreces y pon tu precio. El precio es solo tuyo: no te sugerimos ninguno.", "Add what you offer and set your price. The price is yours alone: we never suggest one.") });
   const L = S.sug.filter((t) => t.sub === sel.id), P = L.filter((t) => !tiene(t)), Y = L.filter(tiene), todos = !!ui.sgTodos, cab = 5;
   const fila = (t: SugPanel["sug"][number], ya: boolean): Fila => ({ key: `sgc${t.id}`, imgIni: (t.name.es || "?").slice(0, 1).toUpperCase(), imgW: "44px", t: es ? t.name.es : t.name.en,
-    s: mod === "svc" ? [t.k === "extra" ? E2("EXTRA", "ADD-ON") : "", DUR(t.dur)].filter(Boolean).join(" · ") || undefined : t.unit === "lb" ? E2("Por libra", "Per pound") : undefined,
+    s: mod === "svc" ? [t.k === "extra" ? E2("EXTRA", "ADD-ON") : "", DUR(t.dur)].filter(Boolean).join(" · ") || undefined : [nombreUnidad(E2, t.unit).replace(/^./, (x) => x.toUpperCase()), t.edad ? E2("21+ · solo en la tienda", "21+ · in store only") : t.tienda ? E2("Solo en la tienda", "In store only") : "", t.ebt ? "EBT" : ""].filter(Boolean).join(" · ") || undefined,
     ...(ya ? { tag: E2("YA LO OFRECES", "YOU ALREADY OFFER IT"), tone: "ok", dim: true, chev: false }
       : pidePermiso(c, t.id) ?? { tag: E2("AGREGAR", "ADD"), tone: "action", chev: false, onClick: () => { void c.run(() => sugeridoAgregar(c.d.id, mod, t.id), E2(`«${t.name.es}» agregado: ponle tu precio.`, `“${t.name.en}” added: set your price.`)); } }) });
   if (!P.length) out.push({ type: "note", tone: "ok", icon: "check", t: E2("Ya ofreces todos los sugeridos de esta subcategoría.", "You already offer every suggestion for this subcategory.") });
