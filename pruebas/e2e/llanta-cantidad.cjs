@@ -51,7 +51,7 @@ const UUID = () => require('crypto').randomUUID();
   const LUGAR = { lugarDe: async () => ({ ok: false, msg: { es: '-', en: '-' } }), lugarMio: async () => null, lugarCita: async () => null, entradaLugar: () => null };
   const OT = cargar('apps/web/lib/oficios-texto.ts');
   const comunSub = cargar('apps/web/lib/catalogo-auto-comun.ts');
-  const CIT = cargar('apps/web/lib/citas.ts', {
+  const CIT = cargar('apps/web/lib/citas.ts', { './catalogo-sub': cargar('apps/web/lib/catalogo-sub.ts', { './db': B, './catalogo-auto-comun': cargar('apps/web/lib/catalogo-auto-comun.ts') }),
     './dias-especiales': cargar('apps/web/lib/dias-especiales.ts'), './visible-publico': cargar('apps/web/lib/visible-publico.ts'),
     './estimados': { estadoEstimado: async () => null }, './db': B, './acceso-db': { qAcceso: (_a, t, p) => q(t, p), txAcceso: (_a, f) => f(C) },
     './config': CFG, './lugar-auto': LUGAR, './pagos/pasarela': PAS, './pagos/verificacion': VER, './cobros': COB, './oficios-texto': OT,

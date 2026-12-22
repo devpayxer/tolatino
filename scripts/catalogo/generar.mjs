@@ -107,7 +107,7 @@ const claves = (nom) => { const m = new RegExp(`export const ${nom}: Record<stri
 const PERMISOS = claves("PERMISO_ETIQ"), MARCAS = claves("MARCA_ETIQ"), FORMAS = ["gratis", "don", "tot", "curso"];
 /* Lo que la lista trae además de lo de siempre, listo para sus columnas (0528); anota en `mal` lo que no cumple. */
 function extra(s, t, q) {
-  const f = t.fuera ?? {}, c = t.control ?? {}, control = c.grupo ?? "normal", x = { control, status: control === "normal" ? "on" : "off", motivo: null, permiso: null, seccion: null, opts: [], alias: [], marcas: f.marcas ?? [], aviso: c.aviso ?? null, forma: f.forma ?? null };
+  const f = t.fuera ?? {}, c = t.control ?? {}, control = c.grupo ?? "normal", x = { control, status: control === "normal" ? "on" : "off", motivo: null, permiso: null, seccion: null, opts: [], alias: [], marcas: f.marcas ?? [], aviso: c.aviso ?? f.aviso ?? null, forma: f.forma ?? null };
   if (!["normal", "permiso", "abogado"].includes(control)) mal(q, `control.grupo «${control}» fuera de normal, permiso, abogado`);
   if (control !== "normal") {
     x.motivo = { es: String(c.porque ?? ""), en: EN.motivos?.[c.porque] ?? "" };
@@ -117,7 +117,7 @@ function extra(s, t, q) {
     x.permiso = c.permiso?.license_kind_propuesta ?? null;
     if (!PERMISOS.includes(x.permiso)) mal(q, `la clase de permiso «${x.permiso}» no tiene nombre en PERMISO_ETIQ (${PERMISOS.join(", ")})`);
   }
-  if (x.aviso !== null && !(bi(x.aviso, 5, 400) && (x.aviso.en ?? "").length >= 5)) mal(q, "control.aviso: {es, en} de 5 a 400");
+  if (x.aviso !== null && !(bi(x.aviso, 5, 400) && (x.aviso.en ?? "").length >= 5)) mal(q, "el aviso (control.aviso o fuera.aviso): {es, en} de 5 a 400");
   if (f.seccion != null) {
     const z = (s.fuera?.secciones ?? []).find((y) => y.es === f.seccion);
     x.seccion = { es: String(f.seccion), en: z?.en ?? "" };
@@ -186,6 +186,7 @@ for (const s of d.subcategorias ?? []) {
   if (!Array.isArray(s.biz_fields) || s.biz_fields.length > 20 || s.biz_fields.some((x) => !/^[a-z0-9_]{2,40}$/.test(x))) mal(w, "biz_fields: hasta 20 claves ^[a-z0-9_]{2,40}$");
   else for (const x of s.biz_fields) if (!R.biz.includes(x)) mal(w, `biz_fields: «${x}» no es de ${cat} (${R.biz.join(", ") || "ninguna"})`);
   if (!Array.isArray(s.servicios)) mal(w, "servicios tiene que ser una lista");
+  if (s.edad_min !== undefined && ![18, 21].includes(s.edad_min)) mal(w, "edad_min va 18 o 21 (0600: subcategory_profiles.min_age)");
   if (s.equipo != null && !bi(s.equipo, 2, 40)) mal(w, "equipo: {es 2–40, en ≤ 40}");
   const keys = new Set();
   (Array.isArray(s.servicios) ? s.servicios : []).forEach((t, i) => {
@@ -235,7 +236,7 @@ const conExtra = EXTRA.size > 0, nada = { control: "normal", status: "on", motiv
 const jsN = (v) => (v ? js(v) : "null"), litN = (v) => (v ? lit(v) : "null");
 const COLX = conExtra ? ", control, status, control_reason, license_need, section, opts, alias, marks, notice, form" : "";
 const valX = (t) => { if (!conExtra) return ""; const x = EXTRA.get(t) ?? nada; return `, ${lit(x.control)}, ${lit(x.status)}, ${jsN(x.motivo)}, ${litN(x.permiso)}, ${jsN(x.seccion)}, ${js(x.opts)}, ${arr(x.alias)}, ${arr(x.marcas)}, ${jsN(x.aviso)}, ${litN(x.forma)}`; };
-const apagados = [...EXTRA.values()].filter((x) => x.status === "off"), conPerfil = subs.filter((s) => !s.sinPerfil);
+const apagados = [...EXTRA.values()].filter((x) => x.status === "off"), conPerfil = subs.filter((s) => !s.sinPerfil), conEdad = conPerfil.some((s) => s.edad_min);
 const enEspera = subs.reduce((n, s) => n + s.servicios.reduce((m, t) => m + (t.fuera?.preguntas_en_espera?.length ?? 0), 0), 0);
 const filas = (f) => subs.flatMap((s) => s.servicios.map((t, i) => [s, t, i]).filter(([, t]) => f(t)));
 const svcs = filas(esSvc), prods = filas((t) => !esSvc(t));
@@ -258,8 +259,8 @@ insert into catalog_families (category_id, key, sort, name) values
 ${familias.map((f, i) => `  (${lit(cat)}, ${lit(f.key)}, ${i + 1}, ${js({ es: f.es, en: f.en ?? "" })})`).join(",\n")}
 on conflict (category_id, key) do nothing;
 ` : ""}
-insert into subcategory_profiles (subcategory_id, family, cta, kinds, ask, biz_fields, staff_label) values
-${conPerfil.map((s) => `  (${lit(s.id)}, ${lit(s.familia)}, ${lit(s.cta)}, ${arr(s.kinds)}, ${js(s.ask ?? {})}, ${arr(s.biz_fields ?? [])}, ${s.equipo ? js({ es: s.equipo.es, en: s.equipo.en ?? "" }) : "null"})`).join(",\n")}
+insert into subcategory_profiles (subcategory_id, family, cta, kinds, ask, biz_fields, staff_label${conEdad ? ", min_age" : ""}) values
+${conPerfil.map((s) => `  (${lit(s.id)}, ${lit(s.familia)}, ${lit(s.cta)}, ${arr(s.kinds)}, ${js(s.ask ?? {})}, ${arr(s.biz_fields ?? [])}, ${s.equipo ? js({ es: s.equipo.es, en: s.equipo.en ?? "" }) : "null"}${conEdad ? `, ${s.edad_min ?? 0}` : ""})`).join(",\n")}
 on conflict (subcategory_id) do nothing;
 ${svcs.length ? `
 insert into service_templates (subcategory_id, key, sort, name, descr, svc_kind, duration_min, attrs, questions, coordina${COLX}) values

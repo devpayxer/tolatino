@@ -40,9 +40,9 @@ export async function contextoVecino(userId: string, lang: Lang): Promise<Contex
   const [P, O] = await Promise.all([
     db().query<{ nombre: string | null; ciudad: string; ciudad_nombre: string | null; lang: string }>(
       `select u.first_name as nombre, coalesce(u.home_city_id, 'hzl') as ciudad, c.name as ciudad_nombre, u.lang from users u left join cities c on c.id = coalesce(u.home_city_id, 'hzl') where u.id = $1`, [userId]),
-    db().query<{ id: string; number: string; kind: string; status: string; detail: string | null; pago: string | null; negocio: string; nid: string; cuando: string; total: number }>(
+    db().query<{ id: string; number: string; kind: string; status: string; detail: string | null; pago: string | null; negocio: string; nid: string; cuando: string; total: number; desde: boolean }>(
       `select o.id::text, o.number, o.kind, o.status, o.status_detail as detail, o.pay_status as pago, b.name as negocio, b.id as nid,
-              to_char(coalesce(o.scheduled_at, o.sent_at) at time zone coalesce(ci.timezone, 'America/New_York'), 'YYYY-MM-DD HH24:MI') as cuando, case when o.mayoreo then mayoreo_debe(o.id) else o.total_cents end as total
+              to_char(coalesce(o.scheduled_at, o.sent_at) at time zone coalesce(ci.timezone, 'America/New_York'), 'YYYY-MM-DD HH24:MI') as cuando, coalesce(o.details->>'desde', '') = 'true' as desde, case when o.mayoreo then mayoreo_debe(o.id) else o.total_cents end as total
          from operations o join businesses b on b.id = o.business_id left join cities ci on ci.id = o.city_id
         where o.user_id = $1
           and o.kind not in ('enrollment')
@@ -57,7 +57,7 @@ export async function contextoVecino(userId: string, lang: Lang): Promise<Contex
     const cancelableGratis = (KINDS_CANCELABLES as readonly string[]).includes(o.kind) && o.status === "pending" && !o.detail && (o.pago == null || o.pago === "held");
     refs.set(ref, { id: o.id, numero: o.number, kind: o.kind, status: o.status, detail: o.detail, pago: o.pago, negocio: o.negocio, negocioId: o.nid, cancelableGratis });
     return { ref, numero: o.number, tipo: (TIPO(es)[o.kind] ?? o.kind), negocio: tapar(o.negocio).texto, estado: (ESTADO(es)[o.status] ?? o.status),
-      cuando: o.cuando, total: o.total > 0 ? usd(o.total) : null, cancelable_gratis: cancelableGratis };
+      cuando: o.cuando, total: o.total > 0 ? `${o.desde ? (es ? "desde " : "from ") : ""}${usd(o.total)}` : null, cancelable_gratis: cancelableGratis };
   });
   const datos = { persona: { nombre: tapar(p?.nombre ?? "").texto || null, idioma: lang, ciudad: p?.ciudad_nombre ?? null }, operaciones: ops };
   return { datos, refs, texto: JSON.stringify(datos), confirmadas: O.rows.some((o) => o.status === "confirmed"), canceladasNum: O.rows.filter((o) => o.status === "cancelled").map((o) => o.number), activasNum: O.rows.filter((o) => o.status !== "cancelled").map((o) => o.number), ciudad: p?.ciudad ?? "hzl", lang };
