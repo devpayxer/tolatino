@@ -495,7 +495,7 @@ export function Analitica({ d }: { d: DatosAnalitica }) {
         <PanelBloques bloques={[{ type: "rows", k: E2("POR TIPO DE OPERACIÓN", "BY TRANSACTION TYPE"), items: D.tipos.length ? D.tipos.map((x) => ({ key: x.tipo, icon: "card", t: nom(x.tipo), r: usd(x.bruto),
             s: E2(`${x.operaciones} cobradas · comisión ${usd(x.comision)} · devuelto ${usd(x.devuelto)}`, `${x.operaciones} paid · commission ${usd(x.comision)} · refunded ${usd(x.devuelto)}`) })) : [{ key: "0", icon: "card", t: E2("Sin cobros en el período", "No charges in the period") }] },
           // P-2 · Encargos con fecha: van dentro de «Pedido» arriba; aquí salen aparte.
-          ...(D.encargos.n ? [{ type: "group", k: E2("ENCARGOS CON FECHA · YA CONTADOS EN PEDIDOS", "SPECIAL ORDERS BY DATE · ALREADY IN ORDERS") } as Bloque, kpis([
+          ...(D.encargos.n ? [{ type: "group", k: E2("ENCARGOS CON FECHA · YA CONTADOS EN PEDIDOS Y APARTADOS", "SPECIAL ORDERS BY DATE · ALREADY IN ORDERS AND HOLDS") } as Bloque, kpis([
             { k: E2("ENCARGOS ENVIADOS", "SPECIAL ORDERS SENT"), v: String(D.encargos.n), s: E2(`${D.encargos.aceptados} aceptados · ${D.encargos.entregados} entregados`, `${D.encargos.aceptados} accepted · ${D.encargos.entregados} handed over`), onClick: () => router.push("/admin/transacciones?tab=enc") },
             { k: E2("MONTO ACEPTADO", "ACCEPTED AMOUNT"), v: usd(D.encargos.bruto) },
             { k: E2("NO SE DIERON", "DIDN’T HAPPEN"), v: String(D.encargos.nodados), s: E2("cancelados, rechazados o sin respuesta", "cancelled, declined or unanswered") },
