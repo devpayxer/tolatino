@@ -5,10 +5,11 @@
    Buscar también. Solo texto SQL (sin valores): `i` es el alias de items, `s` el de item_sections, `m` el de business_members. */
 
 /* Menú (Comida): el plato que no se quitó y que To'Latino no ocultó. CA-2a (cambio 2) · Uno que salió de una plantilla (template_id) y sigue sin precio
-   no sale, en ninguna categoría: la regla del disparador items_plantilla_sin_precio (0519), que además impide venderlo. Escrita aquí y en
+   no sale, en ninguna categoría: la regla del disparador items_plantilla_sin_precio (0519), que además impide venderlo. Arreglo de CA-5 (0522) · Lo
+   mismo con lo propio del alta (subcategory_id sin plantilla: lo que el dueño escribe a mano al publicar); el panel no pone subcategoría a lo suyo. Escrita aquí y en
    PRODUCTO_MERCADO_VIVO tal cual (sin llamar a otra función: el extractor de sql9u no llega a desplegar las consultas de lib/platos-guardados.ts con un
    nivel más; guardián servicioSinPrecioOculto). */
-export const PLATO_VIVO = (i: string) => `${i}.module = 'menu' and ${i}.removed_at is null and ${i}.status = 'live' and not (${i}.template_id is not null and ${i}.price_cents <= 0)`;
+export const PLATO_VIVO = (i: string) => `${i}.module = 'menu' and ${i}.removed_at is null and ${i}.status = 'live' and not ((${i}.template_id is not null or ${i}.subcategory_id is not null) and ${i}.price_cents <= 0)`;
 /* 9t · Mercados (lib/merc-publico.ts mercPublico): el producto que no se quitó y que To'Latino no ocultó (lo de 21+ o solo en la tienda también sale,
    con «Cómo llegar»). Tiendas, y la tienda de Auto, Hogar y Transporte (lib/apartados.ts tiendaVenta): lo que se vende en la app (sin 21+ ni solo en la
    tienda, ni alcohol: EL predicado de 9al-5,
@@ -16,7 +17,7 @@ export const PLATO_VIVO = (i: string) => `${i}.module = 'menu' and ${i}.removed_
    lib/platos-guardados.ts (consultasSinComprobar); el guardián alcoholVentaDecidida exige que sea idéntico). Las fichas y los platos guardados (lib/platos-guardados.ts) leen esto mismo.
    CA-2a · En Mercados, un producto de plantilla sin precio no sale (la regla de PLATO_VIVO). ARTICULO_TIENDA_VIVO no lo repite: exige sell y status
    'live', y la base (0519, items_plantilla_sin_precio) rechaza un producto de plantilla vivo, a la venta y a $0. */
-export const PRODUCTO_MERCADO_VIVO = (i: string) => `${i}.module = 'shop' and ${i}.removed_at is null and ${i}.status = 'live' and not (${i}.template_id is not null and ${i}.price_cents <= 0)`;
+export const PRODUCTO_MERCADO_VIVO = (i: string) => `${i}.module = 'shop' and ${i}.removed_at is null and ${i}.status = 'live' and not ((${i}.template_id is not null or ${i}.subcategory_id is not null) and ${i}.price_cents <= 0)`;
 export const ARTICULO_TIENDA_VIVO = (i: string) => `${i}.module = 'shop' and ${i}.removed_at is null and ${i}.sell and not ${i}.in_store_only and ${i}.age_min = 0 and not coalesce(${i}.age_min > 0 or ${i}.alcohol_class is not null or ${i}.restricted = 'alcohol', false) and ${i}.status = 'live'`;
 /* La sección del menú que se ve en la página («Se ve en tu página»). */
 export const SECCION_MENU_VISIBLE = (s: string) => `${s}.module = 'menu' and ${s}.removed_at is null and ${s}.visible`;

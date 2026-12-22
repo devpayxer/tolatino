@@ -30,7 +30,12 @@ Audiencia: negocio. Tema: panel._
 - **Tu categoría cambia mientras publicas** (el equipo enciende o apaga su lista). No se publica nada y te pedimos revisar el paso 3.
 - **Un sugerido ya no está** (el equipo lo apagó). No se agrega y te lo decimos; lo que ya tenías sigue en tu panel.
 - **Intentas mostrar algo sin precio.** El panel no te deja: primero el precio.
-- **Servicios que se cotizan o que son gratis** siguen las reglas de tu categoría al ponerles el precio.
+- **Agregas lo tuyo con su nombre en el paso 3.** Entra igual que lo de la lista: sin precio, sin salir en tu página y sin venderse hasta
+  que le pones el precio. También cuenta en «Pon el precio a N…».
+- **Duplicas algo que todavía no tiene precio.** La copia tampoco sale hasta que le pones precio.
+- **Servicios que se cotizan** siguen las reglas de tu categoría al ponerles el precio.
+- **Servicios que solo pueden ser gratis** (por ejemplo, una consulta gratis) no vienen en la lista sugerida: para que algo salga en tu
+  página necesita un precio. Si lo das gratis, agrégalo desde tu panel como un servicio tuyo.
 
 ## FAQ
 - **¿Por qué no me sugieren el precio?** Porque cada negocio cobra distinto; así lo hacen también Fresha, Square y Angi.
@@ -64,7 +69,12 @@ Audiencia: negocio. Tema: panel._
 - **Your category changes while you publish** (the team turns its list on or off). Nothing is published and we ask you to check step 3.
 - **A suggestion is gone** (the team turned it off). It is not added and we tell you; what you already had stays in your dashboard.
 - **You try to show something without a price.** The dashboard does not let you: price first.
-- **Quoted or free services** follow your category's rules when you set their price.
+- **You add your own item by name in step 3.** It goes in like the suggested ones: no price, not on your page and not sold until you set
+  its price. It also counts in «Set the price of N…».
+- **You duplicate something that has no price yet.** The copy does not show either until you set its price.
+- **Quoted services** follow your category's rules when you set their price.
+- **Services that can only be free** (for example, a free visit) are not in the suggested list: to show on your page an item needs a
+  price. If you offer it for free, add it from your dashboard as your own service.
 
 ### FAQ
 - **Why don't you suggest a price?** Because every business charges differently; Fresha, Square and Angi do the same.

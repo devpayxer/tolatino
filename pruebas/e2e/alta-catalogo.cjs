@@ -7,6 +7,8 @@
 //   2. Mercados (productos) por la acción publicar con el borrador real y una plantilla AJENA metida a mano: solo se crean las suyas (unidad y shop_kind).
 //   3. Panel: «Pon el precio» y «Sugeridos para tu negocio»; «Agregar» crea la fila sin precio, dos toques = una fila, una plantilla ajena se rechaza.
 //   4. Con precio sí sale (servicio en la ficha; producto cumple PRODUCTO_MERCADO_VIVO).  5. Una categoría apagada (Belleza) sigue con el JSON.
+//   Arreglos de la revisión de CA-5: lo propio del alta (escrito a mano, sin plantilla) va con su subcategoría, a $0 no sale ni se puede vender
+//   (0522) y pide su precio; una forma que solo puede ser gratis (Salud «free») ni se sugiere ni se agrega (nunca tendría precio).
 // Capturas: docs/capturas/catalogo-abierto/alta-{tel,esc}-*.png. Uso: node pruebas/correr.mjs alta-catalogo
 const ENT = require('../lib/entorno.cjs');
 const { chromium } = require('playwright'); const fs = require('fs'); const { execSync } = require('child_process');
@@ -82,6 +84,9 @@ const entrarEsc = async (br, tel) => {
   for (const f of ['pruebas/catalogo/prueba.json', 'pruebas/catalogo/pruebaproductos.json'])
     execSync(`node scripts/catalogo/generar.mjs --fuente ${f} --sql | docker exec -i ${ENT.DB} psql -q -v ON_ERROR_STOP=1 -U tolatino -d tolatino`, { cwd: R, stdio: ['pipe', 'pipe', 'pipe'] });
   sql(`update categories set catalog_on = true where id in ('NEG-SALUD', 'NEG-MERC')`);
+  // Hallazgo 3 · Una plantilla de forma que solo puede ser gratis (Salud «free»), que el perfil admite: primera en el orden, para que saltara a la vista.
+  sql(`update subcategory_profiles set kinds = array_append(kinds, 'free') where subcategory_id = 'NEG-SALUD-01' and not 'free' = any(kinds)`);
+  sql(`insert into service_templates (subcategory_id, key, sort, name, svc_kind, duration_min) values ('NEG-SALUD-01', 'consulta_gratis_ca5', -1, '{"es": "Consulta gratis CA5", "en": "Free visit CA5"}', 'free', 30)`);
   const tplId = (key) => sql(`select id from service_templates where key = '${key}' and subcategory_id = any(array['${SUBS_J.join("','")}'])`);
   const br = await chromium.launch();
   try {
@@ -94,6 +99,7 @@ const entrarEsc = async (br, tel) => {
     const marcados = await D1.locator('[role=checkbox][aria-checked=true]').count();
     ok(marcados === 3, `D1: los sugeridos de la base (hasta 3 por subcategoría) salen marcados (${marcados})`);
     ok(await D1.getByText('Atención sin cita').count() > 0 && await D1.getByText('Consulta general').count() > 0, 'D1: los servicios de las plantillas, no la lista fija de datos.ts');
+    ok(await D1.getByText('Consulta gratis CA5').count() === 0, 'D1: una forma que solo puede ser gratis (nunca tendría precio) no se sugiere');
     await hastaF1(p);
     await p.locator('text=/^Publicar · /').last().click();
     await p.getByText('PUBLICADA').first().waitFor({ timeout: 20000 });
@@ -123,6 +129,9 @@ const entrarEsc = async (br, tel) => {
     const r2 = await accion(p, SUG, [id, 'shop', tplId('bistec_de_res')]); // de otra categoría
     const r3 = await accion(p, SUG, [id, 'svc', tplId('lentes_de_contacto')]); // un producto pedido como servicio
     ok(r1 && r1.ok === false && r2 && r2.ok === false && r3 && r3.ok === false, 'panel: plantillas ajenas (otra subcategoría, otra categoría, otro módulo) rechazadas');
+    const r4 = await accion(p, SUG, [id, 'svc', tplId('consulta_gratis_ca5')]);
+    ok(r4 && r4.ok === false && sql(`select count(*) from items where business_id = '${id}' and template_id = ${tplId('consulta_gratis_ca5')}`) === '0'
+      && !(await p.content()).includes('Consulta gratis CA5'), 'panel: la forma que solo puede ser gratis ni se sugiere ni se agrega');
     const svc = sql(`select id from items where business_id = '${id}' and module = 'svc' and name->>'es' = 'Consulta general'`);
     const sec = sql(`select section_id from items where id = ${svc}`);
     const g = await accion(p, idDe('servicioGuardar', 'acciones-servicios'), [id, svc, { name: 'Consulta general', en: 'General visit', desc: '', descEn: '', sec, newSec: '', price: 75, desde: false, dur: 30, buf: 0, foto: null, visible: true, extra: false, hacen: {}, k: 'cons', a: {}, opts: [] }]);
@@ -140,6 +149,7 @@ const entrarEsc = async (br, tel) => {
     const dM = JSON.parse(sql(`select answers::text from onboarding_drafts o join users u on u.id = o.user_id where u.phone = '+1${tel2}'`));
     ok(!!dM.cover, 'el borrador real ya tiene sus fotos');
     dM.tpls = [tplId('bistec_de_res'), tplId('chorizo_casero'), tplId('consulta_general'), tplId('cafe_molido'), '999999999'];
+    dM.cust = [{ n: 'Morcilla de la casa', p: 0 }]; // lo propio, escrito a mano en el alta (sin plantilla)
     await m.goto(B + '/publica?paso=F1');
     const xm = await accion(m, PUB, [dM]);
     ok(xm && xm.ok, `Mercados publicado (${xm && xm.ok ? xm.negocio.id : JSON.stringify(xm)})`);
@@ -148,6 +158,13 @@ const entrarEsc = async (br, tel) => {
       'solo sus plantillas: la de Salud, la de una subcategoría que no eligió y un id inventado no se crean');
     ok(sql(`select count(*) from items where business_id = '${idM}' and module = 'shop' and price_cents = 0 and not sell and ((unit = 'lb' and shop_kind = 'peso') or (unit = 'u' and shop_kind = 'unid'))`) === '2', 'productos por libra y por unidad, sin precio y sin vender');
     ok(sql(`select count(*) from items i where i.business_id = '${idM}' and (${VP.PRODUCTO_MERCADO_VIVO('i')})`) === '0', 'shop: cero visibles tras el alta');
+    // Hallazgos 1 y 2 · Lo propio del alta: fila real de su subcategoría, sin plantilla, sin precio y sin vender; no sale, la base no deja venderlo a $0.
+    const cu = sql(`select id from items where business_id = '${idM}' and template_id is null and subcategory_id = 'NEG-MERC-04' and module = 'shop' and price_cents = 0 and not sell and name->>'es' = 'Morcilla de la casa'`);
+    ok(/^\d+$/.test(cu), 'shop: lo propio del alta es una fila de su subcategoría, sin plantilla, sin precio y sin vender');
+    ok(sql(`select count(*) from items i where i.id = ${cu} and ((${VP.PRODUCTO_MERCADO_VIVO('i')}) or (${VP.ARTICULO_TIENDA_VIVO('i')}))`) === '0', 'shop: lo propio a $0 no sale');
+    let vendido = true; try { sql(`update items set sell = true where id = ${cu}`); } catch (e) { vendido = !/no tiene precio/.test(String(e.stderr)); }
+    ok(!vendido && sql(`select sell::text from items where id = ${cu}`) === 'false', 'la base no deja vender a $0 lo propio del alta (0522)');
+    ok(Array.isArray(xm.negocio.sigue) && xm.negocio.sigue.some((s) => s.k === 'precio' && !s.ok && s.n === 3), '«Lo que sigue»: poner el precio a los 2 sugeridos y a lo propio');
     await m.goto(B + `/panel/${idM}/vendes/productos`); await m.getByText('PON EL PRECIO').first().waitFor({ timeout: 20000 });
     await m.getByText('SUGERIDOS PARA TU NEGOCIO').first().waitFor({ timeout: 10000 });
     await foto(m, 'alta-tel-2-panel-pon-el-precio', null);
@@ -161,6 +178,8 @@ const entrarEsc = async (br, tel) => {
     const pr = sql(`select id from items where business_id = '${idM}' and template_id = ${pollo}`);
     sql(`update items set price_cents = 899, sell = true where id = ${pr}`); // el dueño pone su precio (el disparador de la 0519 lo deja a $8.99)
     ok(sql(`select count(*) from items i where i.id = ${pr} and (${VP.PRODUCTO_MERCADO_VIVO('i')})`) === '1', 'con precio el producto sí sale');
+    sql(`update items set price_cents = 650, sell = true where id = ${cu}`);
+    ok(sql(`select count(*) from items i where i.id = ${cu} and (${VP.PRODUCTO_MERCADO_VIVO('i')})`) === '1', 'con precio lo propio también sale');
     await c2.close();
 
     // ── 4 · Una categoría apagada (Belleza) sigue EXACTAMENTE como hoy: la lista de datos.ts y el JSON ──
@@ -181,7 +200,7 @@ const entrarEsc = async (br, tel) => {
     // la prueba se quitan (no existían; las familias «no se borran, se apagan» en la app: aquí, solo en la base de pruebas, con los disparadores en pausa)
     // y catalog_on vuelve a su valor. Cada paso por separado: un fallo de la limpieza no tapa el de la prueba.
     const limpia = (q) => { try { sql(q); } catch (e) { console.log('  ! limpieza:', String(e.stderr || e.message).split('\n')[0]); } };
-    if (negocios.length) { const L = negocios.map((x) => `'${x}'`).join(','); limpia(`update businesses set status = 'temp_closed' where id in (${L})`); limpia(`delete from items where business_id in (${L}) and template_id is not null`); }
+    if (negocios.length) { const L = negocios.map((x) => `'${x}'`).join(','); limpia(`update businesses set status = 'temp_closed' where id in (${L})`); limpia(`delete from items where business_id in (${L}) and (template_id is not null or subcategory_id is not null)`); }
     for (const x of antes.on) { const [cat, v] = x.split('='); limpia(`update categories set catalog_on = ${v === 't'} where id = '${cat}'`); }
     limpia(`delete from service_templates where subcategory_id = any(array['${SUBS_J.join("','")}'])${antes.tpl.length ? ` and id not in (${antes.tpl.join(',')})` : ''}`);
     limpia(`delete from subcategory_profiles where subcategory_id = any(array['${SUBS_J.join("','")}'])${antes.prof.length ? ` and subcategory_id not in (${antes.prof.map((x) => `'${x}'`).join(',')})` : ''}`);

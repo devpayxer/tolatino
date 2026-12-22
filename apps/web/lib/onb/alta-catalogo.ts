@@ -27,7 +27,8 @@ export async function catalogoOn(c: Q, cat: string, compartir = false): Promise<
 }
 
 export type TplCat = { id: string; sub: string; name: Bi; desc: Bi | null; mod: Modulo; k: string; dur: number | null; a: Attrs; unit: string | null; sk: string | null; sort: number };
-/* Plantillas ENCENDIDAS de subcategorías vivas de la categoría (o de una fusionada en una viva: cuentan como de la viva), en el orden del Catálogo. */
+/* Plantillas ENCENDIDAS de subcategorías vivas de la categoría (o de una fusionada en una viva: cuentan como de la viva), en el orden del Catálogo.
+   Sin las de una forma de cobrar que solo puede ser gratis (formaCobrable): nunca tendrían precio, así que ni se sugieren ni se crean (alta y panel). */
 export async function plantillasCat(cat: string, subIds: string[] | null, c: Q): Promise<TplCat[]> {
   return (await c.query<TplCat>(
     `select t.id::text, v.id as sub, t.name, t.descr as desc, t.module as mod, coalesce(t.svc_kind, '') as k, t.duration_min as dur, coalesce(t.attrs, '{}'::jsonb) as a,
@@ -36,7 +37,7 @@ export async function plantillasCat(cat: string, subIds: string[] | null, c: Q):
        join subcategorias_vivas v on v.category_id = $1 and (v.id = t.subcategory_id
             or exists (select 1 from subcategory_merges m where m.from_id = t.subcategory_id and m.into_id = v.id and m.undone_at is null))
       where t.status = 'on' and ($2::text[] is null or v.id = any($2::text[]))
-      order by v.sort, v.id, t.sort, t.id`, [cat, subIds])).rows;
+      order by v.sort, v.id, t.sort, t.id`, [cat, subIds])).rows.filter((t) => t.mod !== "svc" || formaCobrable(cat, t.k, t.a));
 }
 
 /* Lo que la pantalla de Publica necesita (subcategorías con perfil y sus sugeridos, sin precio). null = la categoría no tiene el catálogo encendido. */
@@ -70,13 +71,30 @@ export function dondeOficio(p: Perfil | undefined, op: string, k: string, a0: At
    aquí (si el motor pide uno para esa forma, se comprueba la forma con un precio de muestra y la fila se guarda igual a $0, sin vender). Iglesias
    guarda clase/fijo/curso y su validador recibe la forma (gratis, total, curso). */
 const FE_FORMA: Record<string, string> = { clase: "gratis", fijo: "tot", curso: "curso" };
+type VerMotor = (cents: number) => { ok: true; k: string; a: unknown; cents: number } | { ok: false; es: string; en: string };
+function verMotor(cat: string, k: string, a0: Attrs): VerMotor | null {
+  const rub = rubroSvc(cat);
+  if (!rub) return null;
+  return (cents: number) => rub === "fe" ? limpiarFe(FE_FORMA[k], cents, a0, k === "fijo") : rub === "fiesta" ? limpiarFiesta(k, cents, a0) : rub === "trans" ? limpiarTrans(k, cents, a0)
+    : rub === "noche" ? limpiarNoche(k, cents, a0) : rub === "edu" || rub === "ninos" || rub === "dep" ? limpiarInsc(k, cents, a0, rub) : limpiarSP(rub, k, cents, a0);
+}
+/* Arreglo de CA-5 (hallazgo 3 de su revisión) · ¿La forma puede llevar precio? «Sin precio no sale» (tienePrecio, CON_PRECIO_CATALOGO, servicioGuardar)
+   exige un precio mayor que $0, y una forma que el motor solo admite gratis (Iglesias: la clase gratis; Salud: la consulta gratis, «free») no lo tendría
+   nunca: quedaría oculta para siempre y «Pon el precio» no se podría cumplir. Esas plantillas no se sugieren ni se crean (en el alta ni en el panel)
+   mientras el fundador no decida si «gratis» cuenta como precio (cambiaría CON_PRECIO_CATALOGO y su guardián). La entrada de Noche (cover) toma su
+   precio de «Esta noche». Auto y Hogar (oficios): todas sus formas llevan precio. */
+export function formaCobrable(cat: string, k: string, a0: Attrs): boolean {
+  if (cat === "NEG-AUTO" || cat === "NEG-HOGAR") return true;
+  const ver = verMotor(cat, k, a0);
+  if (!ver) return false;
+  if (rubroSvc(cat) === "noche" && k === "cover") return true;
+  return [1000, 10000].some((cents) => { const v = ver(cents); return v.ok && v.k === k && v.cents > 0; });
+}
 export function motorSvc(cat: string, p: Perfil | undefined, op: string, k: string, a0: Attrs): { k: string; a: Attrs } | null {
   if (!p || !p.kinds.includes(k) || !kindsDe(cat).includes(k)) return null; // una forma que el perfil o la categoría ya no admiten no se crea
   if (cat === "NEG-AUTO" || cat === "NEG-HOGAR") { const a = dondeOficio(p, op, k, a0); return a ? { k, a } : null; }
-  const rub = rubroSvc(cat);
-  if (!rub) return null;
-  const ver = (cents: number) => rub === "fe" ? limpiarFe(FE_FORMA[k], cents, a0, k === "fijo") : rub === "fiesta" ? limpiarFiesta(k, cents, a0) : rub === "trans" ? limpiarTrans(k, cents, a0)
-    : rub === "noche" ? limpiarNoche(k, cents, a0) : rub === "edu" || rub === "ninos" || rub === "dep" ? limpiarInsc(k, cents, a0, rub) : limpiarSP(rub, k, cents, a0);
+  const ver = verMotor(cat, k, a0);
+  if (!ver || !formaCobrable(cat, k, a0)) return null; // una forma que solo puede ser gratis no se crea: nunca saldría
   let v = ver(0);
   if (!v.ok) v = ver(10000);
   return v.ok && v.k === k ? { k: v.k, a: v.a as Attrs } : null;
@@ -133,6 +151,8 @@ export async function altaCatalogo(c: PoolClient, x: EntradaCat): Promise<number
     if (f) filas.push(f);
   }
   // Lo que agregó él (sin plantilla): en el módulo de su categoría (servicio con la forma más simple de su perfil, o plato/producto), también sin precio.
+  // Va SIEMPRE con su subcategoría (sub0): sin plantilla, es lo que lo deja oculto y sin vender a $0 (CON_PRECIO_CATALOGO; PLATO_VIVO,
+  // PRODUCTO_MERCADO_VIVO y el disparador items_plantilla_sin_precio desde la 0522). Arreglo de CA-5, hallazgos 1 y 2 de su revisión.
   const m = (await c.query<{ main: string; mods: string[] }>(`select main_module as main, allowed_modules as mods from categories where id = $1`, [x.cat])).rows[0];
   const sub0 = conPerfil[0]?.id ?? vivas[0]?.id ?? null, p0 = sub0 ? perfiles.get(sub0) : undefined;
   const k0 = p0?.kinds.find((k) => motorSvc(x.cat, p0, x.op, k, {}) !== null) ?? null;
@@ -155,7 +175,7 @@ export async function sigueCatalogo(negocio: string, c: Q = db()): Promise<Sigue
   const I = (await c.query<{ mod: Modulo; k: string; cents: number; dur: number | null; a: Attrs }>(
     `select i.module as mod, coalesce(i.svc_kind, 'fijo') as k, i.price_cents as cents, i.duration_min as dur, coalesce(i.svc_attrs, '{}'::jsonb) as a
        from items i join businesses b on b.id = i.business_id join categories k on k.id = b.category_id and k.catalog_on
-      where i.business_id = $1 and i.removed_at is null and not i.is_extra and i.template_id is not null and i.module in ('svc', 'menu', 'shop')`, [negocio])).rows;
+      where i.business_id = $1 and i.removed_at is null and not i.is_extra and (i.template_id is not null or i.subcategory_id is not null) and i.module in ('svc', 'menu', 'shop')`, [negocio])).rows;
   if (!I.length) return [];
   const sin = I.filter((i) => (i.mod === "svc" ? !tienePrecio(i.k, i.cents, i.dur, i.a) : i.cents <= 0));
   const mod = (sin[0] ?? I[0])!.mod, base = `/panel/${negocio}/vendes`;

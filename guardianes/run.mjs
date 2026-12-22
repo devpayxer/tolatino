@@ -3229,14 +3229,20 @@ const guardianes = {
     for (const f of [AA, AC, PA, AO, AG]) if (!existsSync(f)) return falla(G, f, 0, "falta una pieza del alta del catálogo");
     // CA-5 · Las piezas comunes (lib/onb/alta-catalogo.ts) las usan Auto y toda categoría con catalog_on: filas reales, solo plantillas de la base, encendidas.
     const ac = sinComent(AC), insF = cuerpoFn(ac, "insertarFilas"), pl = cuerpoFn(ac, "plantillasCat"), pd = cuerpoFn(ac, "pedidasDe"), dn = cuerpoFn(ac, "dondeOficio"), mo = cuerpoFn(ac, "motorSvc"),
-      ag = cuerpoFn(ac, "altaCatalogo"), con = cuerpoFn(ac, "catalogoOn"), sg = cuerpoFn(ac, "agregarSugerido");
+      ag = cuerpoFn(ac, "altaCatalogo"), con = cuerpoFn(ac, "catalogoOn"), sg = cuerpoFn(ac, "agregarSugerido"), vm = cuerpoFn(ac, "verMotor"), fc = cuerpoFn(ac, "formaCobrable");
     if (!/insert into items \(business_id, module, section_id, name, descr, price_cents, duration_min, price_from, svc_kind, svc_attrs, unit, shop_kind, sell, sort, subcategory_id, template_id\)/.test(insF)
       || !/insert into item_sections \(business_id, module, name, sort\)/.test(insF)) falla(G, AC, 0, "insertarFilas no crea filas de items con su sección, su subcategoría y su plantilla");
     if (!/where t\.status = 'on'/.test(pl) || !/join subcategorias_vivas v on v\.category_id = \$1/.test(pl)) falla(G, AC, 0, "plantillasCat: solo plantillas encendidas de subcategorías vivas de SU categoría (el Super Admin las controla)");
     if (!/filter\(\(i\) => ID\.test\(i\) && porId\.has\(i\)\)/.test(pd)) falla(G, AC, 0, "pedidasDe toma ids de plantilla que no salen de la base (la pantalla no manda)");
     if (!/wPorPerfil\(ubic, a\)\.ok/.test(dn)) falla(G, AC, 0, "dondeOficio no aplica dónde se hace (wPorPerfil)");
-    if (!/if \(!p \|\| !p\.kinds\.includes\(k\) \|\| !kindsDe\(cat\)\.includes\(k\)\) return null;/.test(mo) || !/limpiarSP\(rub, k, cents, a0\)/.test(mo) || !/limpiarFiesta\(k, cents, a0\)/.test(mo))
+    if (!/if \(!p \|\| !p\.kinds\.includes\(k\) \|\| !kindsDe\(cat\)\.includes\(k\)\) return null;/.test(mo) || !/const ver = verMotor\(cat, k, a0\);/.test(mo) || !/limpiarSP\(rub, k, cents, a0\)/.test(vm) || !/limpiarFiesta\(k, cents, a0\)/.test(vm))
       falla(G, AC, 0, "motorSvc no pasa el servicio por la forma de cobrar del perfil y el validador del motor de su categoría");
+    // Arreglo de CA-5 (hallazgo 3) · Una forma que el motor solo admite gratis nunca tendría precio (tienePrecio exige > 0): ni se sugiere ni se crea.
+    if (!/if \(!ver \|\| !formaCobrable\(cat, k, a0\)\) return null;/.test(mo) || !/return \[1000, 10000\]\.some\(\(cents\) => \{ const v = ver\(cents\); return v\.ok && v\.k === k && v\.cents > 0; \}\);/.test(fc)
+      || !/\.rows\.filter\(\(t\) => t\.mod !== "svc" \|\| formaCobrable\(cat, t\.k, t\.a\)\);/.test(pl))
+      falla(G, AC, 0, "el alta o el panel sugieren o crean un servicio cuya forma solo puede ser gratis: quedaría oculto para siempre («Pon el precio» no se puede cumplir)");
+    // Arreglo de CA-5 (hallazgos 1 y 2) · Lo propio del alta (sin plantilla) va con su subcategoría: es lo que lo deja oculto y sin vender a $0 en todo módulo.
+    if (!/filas\.push\(\{ sub: sub0!, tpl: null, mod: modC!,/.test(ag)) falla(G, AC, 0, "altaCatalogo crea lo propio sin su subcategoría: un plato o producto a $0 saldría en la página");
     if (!/ for share/.test(con) || !/await catalogoOn\(c, x\.cat, true\)/.test(ag) || !/await catalogoOn\(c, b\.cat, true\)/.test(sg)) falla(G, AC, 0, "el alta y el panel leen catalog_on con «for share» dentro de su transacción");
     if ((ag.match(/if \(filas\.length >= TOPE_ALTA\) break;/g) ?? []).length !== 2 || !/await insertarFilas\(c, x\.negocio, /.test(ag) || !/'alta\.catalogo', 'business'/.test(ag)
       || (ag.match(/ no\("/g) ?? []).length !== 3 || /return no\(/.test(ag)) falla(G, AC, 0, "altaCatalogo: con tope, por insertarFilas, auditado y sus «no» lanzan (deshacen la publicación)");
@@ -3295,7 +3301,17 @@ const guardianes = {
       falla(G, M, 0, "catalogo_encendido no lee catalog_on de la categoría de la subcategoría del artículo (o de su plantilla) por llave primaria, en la tabla (no en la vista: una subcategoría apagada dejaría salir lo suyo a $0)");
     if (!linea("SERVICIO_VIVO").includes(" and ${CON_PRECIO_CATALOGO(i)}")) falla(G, VP, 0, "SERVICIO_VIVO deja salir un servicio sin precio (falta CON_PRECIO_CATALOGO)");
     // Platos y productos de plantilla a $0 (cambio 2): la regla del disparador de la 0519, escrita tal cual (sin otro nivel de llamada: sql9u).
-    for (const k of ["PLATO_VIVO", "PRODUCTO_MERCADO_VIVO"]) if (!linea(k).endsWith(" and not (${i}.template_id is not null and ${i}.price_cents <= 0)`;")) falla(G, VP, 0, `${k} deja salir un plato o producto de plantilla sin precio`);
+    // Arreglo de CA-5 (0522) · También lo propio del alta: con subcategoría y sin plantilla.
+    for (const k of ["PLATO_VIVO", "PRODUCTO_MERCADO_VIVO"]) if (!linea(k).endsWith(" and not ((${i}.template_id is not null or ${i}.subcategory_id is not null) and ${i}.price_cents <= 0)`;")) falla(G, VP, 0, `${k} deja salir un plato o producto de plantilla o de subcategoría sin precio`);
+    // El disparador (la última definición en las migraciones) no deja vender a $0 lo de plantilla NI lo de subcategoría, y corre si cambia cualquiera de las dos.
+    let trg = "";
+    for (const x of readdirSync("packages/db/migrations").filter((y) => y.endsWith(".sql")).sort()) for (const mm of readFileSync(`packages/db/migrations/${x}`, "utf8").matchAll(/create trigger items_plantilla_sin_precio [\s\S]*?;/g)) trg = mm[0].replace(/\s+/g, " ");
+    if (trg !== "create trigger items_plantilla_sin_precio before insert or update of status, sell, price_cents, template_id, subcategory_id, module, removed_at on items for each row when ((new.template_id is not null or new.subcategory_id is not null) and new.module in ('menu', 'shop')) execute function items_plantilla_sin_precio();"
+      || !/if new\.removed_at is null and new\.status = 'live' and new\.sell and new\.price_cents <= 0 then\s+raise exception '[^']*' using errcode = 'check_violation';/.test(ultimaFn("items_plantilla_sin_precio")))
+      falla(G, "packages/db/migrations", 0, "items_plantilla_sin_precio deja vender a $0 un plato o producto de plantilla o de subcategoría (lo propio del alta)");
+    // Duplicar un plato o producto del alta sin precio: la copia conserva su subcategoría (si no, sale a $0).
+    const MN = "apps/web/app/panel/acciones-menu.ts", dup = existsSync(MN) ? cuerpoFn(sinComent(MN), "platoDuplicar") : "";
+    if (!/restricted, sort, subcategory_id\)\n\s+select .* restricted, sort \+ 1, subcategory_id\n/.test(dup)) falla(G, MN, 0, "platoDuplicar pierde la subcategoría: la copia de un plato del alta sin precio sale a $0");
     // Los conteos y la fuerza del perfil: por catalog_on de la categoría del negocio (no «NEG-AUTO») y solo lo que se ve.
     const sc = vp.slice(vp.indexOf("export const SERVICIOS_CONTADOS"));
     if (!/\$\{SERVICIO_VIVO\("ic"\)\}/.test(sc) || !sc.includes("case when coalesce((select ct.catalog_on from categories ct where ct.id = ${b}.category_id), false) and exists")) falla(G, VP, 0, "SERVICIOS_CONTADOS cuenta servicios que no se ven (debe usar SERVICIO_VIVO, por catalog_on de la categoría)");

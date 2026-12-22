@@ -7,7 +7,8 @@ const ENT = require('../lib/entorno.cjs'); // 9a · rutas del repo, salida y sec
 const fs = require('fs'), { execSync } = require('child_process');
 const R = ENT.RAIZ;
 const AD = 'apps/web/app/panel/acciones-direccion.ts', AA = 'apps/web/lib/onb/alta-auto.ts', AC = 'apps/web/lib/onb/alta-catalogo.ts', AG = 'apps/web/app/panel/acciones-sugeridos.ts', PA = 'apps/web/app/(app)/publica/acciones.ts', AO = 'apps/web/app/panel/acciones-oficios.ts', AS = 'apps/web/app/panel/acciones-servicios.ts',
-  VP = 'apps/web/lib/visible-publico.ts', OF = 'apps/web/lib/oficios.ts', M = 'packages/db/migrations/0521_precio_en_toda_categoria.sql', PT = 'apps/web/lib/punto.ts';
+  VP = 'apps/web/lib/visible-publico.ts', OF = 'apps/web/lib/oficios.ts', M = 'packages/db/migrations/0521_precio_en_toda_categoria.sql', PT = 'apps/web/lib/punto.ts',
+  M22 = 'packages/db/migrations/0522_propio_sin_precio.sql', MN = 'apps/web/app/panel/acciones-menu.ts';
 const A = 'altaConServicios', D = 'servicioSinPrecioOculto', P = 'puntoBaseNuncaExacto';
 // [guardián, archivo, texto, defecto, ¿debe caer? (por defecto sí)]
 const casos = [
@@ -41,8 +42,20 @@ const casos = [
   [D, AA, '  await insertarFilas(c, x.negocio, filas, ', '  await c.query("select 1", []); void (c, x.negocio, filas, '], // Auto crea sus filas por otro camino
   [D, OF, ': k === "diag" ? c || Number(x.alt) > 0 : c;', ': true;'], // «tener precio» sin precio
   [D, VP, "'svc' and ${CON_PRECIO_CATALOGO(i)} and ", "'svc' and "], // svc · la ficha y Buscar muestran un servicio a $0
-  [D, VP, "'live' and not (${i}.template_id is not null and ${i}.price_cents <= 0)`;\n/* 9t · Mercados", "'live'`;\n/* 9t · Mercados"], // menu · un plato de plantilla a $0 sale
-  [D, VP, "'live' and not (${i}.template_id is not null and ${i}.price_cents <= 0)`;\nexport const ARTICULO_TIENDA_VIVO", "'live' and not (${i}.template_id is not null and ${i}.price_cents < 0)`;\nexport const ARTICULO_TIENDA_VIVO"], // shop · un producto de plantilla a $0 sale en Mercados
+  [D, VP, "'live' and not ((${i}.template_id is not null or ${i}.subcategory_id is not null) and ${i}.price_cents <= 0)`;\n/* 9t · Mercados", "'live'`;\n/* 9t · Mercados"], // menu · un plato de plantilla a $0 sale
+  [D, VP, "'live' and not ((${i}.template_id is not null or ${i}.subcategory_id is not null) and ${i}.price_cents <= 0)`;\nexport const ARTICULO_TIENDA_VIVO", "'live' and not ((${i}.template_id is not null or ${i}.subcategory_id is not null) and ${i}.price_cents < 0)`;\nexport const ARTICULO_TIENDA_VIVO"], // shop · un producto de plantilla a $0 sale en Mercados
+  // Arreglo de CA-5 (hallazgos 1 y 2: lo propio del alta, sin plantilla) · un caso por motor
+  [D, VP, "'live' and not ((${i}.template_id is not null or ${i}.subcategory_id is not null) and ${i}.price_cents <= 0)`;\n/* 9t · Mercados", "'live' and not (${i}.template_id is not null and ${i}.price_cents <= 0)`;\n/* 9t · Mercados"], // menu · un plato propio del alta a $0 sale
+  [D, VP, "'live' and not ((${i}.template_id is not null or ${i}.subcategory_id is not null) and ${i}.price_cents <= 0)`;\nexport const ARTICULO_TIENDA_VIVO", "'live' and not (${i}.template_id is not null and ${i}.price_cents <= 0)`;\nexport const ARTICULO_TIENDA_VIVO"], // shop · un producto propio del alta a $0 sale
+  [A, AC, 'filas.push({ sub: sub0!, tpl: null, mod: modC!,', 'filas.push({ sub: null as unknown as string, tpl: null, mod: modC!,'], // menu/shop/svc · lo propio del alta sin subcategoría: ninguna regla lo oculta a $0
+  [D, M22, "  for each row when ((new.template_id is not null or new.subcategory_id is not null) and new.module in ('menu', 'shop'))", "  for each row when (new.template_id is not null and new.module in ('menu', 'shop'))"], // menu/shop · la base deja vender a $0 lo propio del alta
+  [D, M22, 'price_cents, template_id, subcategory_id, module, removed_at on items', 'price_cents, template_id, module, removed_at on items'], // la base no mira cuando cambia la subcategoría
+  [D, M22, "    raise exception 'Este producto no tiene precio: no se vende hasta que tenga precio.' using errcode = 'check_violation';\n", '    null;\n'], // la base ya no rechaza nada
+  [D, MN, 'restricted, sort, subcategory_id)', 'restricted, sort)'], // duplicar un plato del alta: la copia sale a $0
+  // Arreglo de CA-5 (hallazgo 3) · una forma que solo puede ser gratis (nunca tendría precio) no se sugiere ni se crea
+  [A, AC, '  if (!ver || !formaCobrable(cat, k, a0)) return null;', '  if (!ver) return null;'], // svc · el alta la crea y queda oculta para siempre
+  [A, AC, '.rows.filter((t) => t.mod !== "svc" || formaCobrable(cat, t.k, t.a));', '.rows;'], // svc · Publica y el panel la sugieren
+  [A, AC, 'return v.ok && v.k === k && v.cents > 0; });', 'return v.ok && v.k === k; });'], // svc · «gratis» (a $0) cuenta como forma con precio
   [D, VP, "and catalogo_encendido(${i}.subcategory_id, ${i}.template_id), false)`;", "and ${i}.subcategory_id like 'NEG-AUTO-%', false)`;"], // svc · otra vez solo Auto
   [D, M, "           where s.id = coalesce(sub, (select t.subcategory_id from service_templates t where t.id = tpl)));", "           where s.id = sub);"], // svc · uno con plantilla y sin subcategoría sale a $0
   [D, M, "  return (select c.catalog_on from subcategories s join categories c", "  return (select c.catalog_on from subcategorias_vivas s join categories c"], // la vista: una subcategoría apagada deja salir lo suyo a $0
