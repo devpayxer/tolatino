@@ -324,3 +324,10 @@ No son servicios del catálogo sino funciones de la app que ya están construida
 
 - Los 487 servicios salen de la clasificación en tres grupos que aprobó el fundador. Opus agrupó los 199 renglones en estos 20 temas y Sonnet lo repasó: comprobó que cada renglón está en un solo tema y quitó afirmaciones que daban leyes por verificadas sin estarlo.
 - El detalle renglón por renglón, con la razón de cada uno, está en `carga/tres-grupos.md`.
+
+## Añadidos después del paquete (22 dic)
+
+- **Bares y vida nocturna:** 8 servicios de Fiestas (bartender y barra móvil con el licor que pone el cliente) entran en el tema 5, con la misma pregunta: ¿puede un bartender contratado servir el licor que pone el cliente en un evento privado, y qué seguro necesita?
+- **Belleza: qué puede hacer cada licencia:** 11 servicios más entran en el tema 3. Tintes de cejas y pestañas, henna y microdermoabrasión: ¿los puede hacer cualquier salón o piden una licencia o supervisión en algunos estados? Masaje prenatal y postoperatorio: ¿basta la licencia de masaje con el visto bueno del médico del cliente, o hace falta algo más? No está verificado.
+
+Con esto el paquete cubre 506 servicios apagados.

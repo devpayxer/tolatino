@@ -360,3 +360,12 @@ Que faltan en `license_kinds` (propuestas, sin nombre de estado):
 - `proveedor_curso_notario`: 2 renglón(es), p. ej. Cursos y Educación: Curso para notarios nuevos
 - `proveedor_prelicencia_seguros`: 2 renglón(es), p. ej. Cursos y Educación: Seguros de vida y salud: prelicencia
 - `supervisor_examen_manejo_alimentos`: 1 renglón(es), p. ej. Cursos y Educación: Examen ServSafe Manager supervisado
+
+## Cambios después de la aprobación (22 dic)
+
+Se aplicó la misma regla aprobada (en la duda, el grupo más estricto) a servicios que se habían quedado sin grupo:
+
+- **Fiestas, 8 servicios a ABOGADO:** bartender y barra móvil con el licor que pone el cliente (NEG-FIESTA-25 y 27: Bartender · 4 horas, Bartender por hora, Ayudante de barra por hora, Hora extra, Barra móvil · 4 horas, Barra móvil con bartender · 4 horas, Ayudante de barra por hora, Hora extra). Es el mismo caso que el bartender y el ayudante por hora de Comida.
+- **Belleza, 11 servicios a ABOGADO** (los decidió el carril Servicios; mismo motivo y textos que su `packages/db/catalogo/belleza.json`): tintes de cejas y pestañas y henna (NEG-BELL-18 lifting con tinte, tinte de pestañas, laminado de cejas con tinte, tinte de cejas; 19 tinte de cejas, henna de cejas; 20 tinte de cejas), microdermoabrasión (23 y 24), masaje prenatal (25) y masaje postoperatorio (28). Es una duda, no una ley verificada.
+
+Con esto el grupo ABOGADO queda en **506** servicios (487 + 8 + 11); PERMISO y NORMAL no cambian.
