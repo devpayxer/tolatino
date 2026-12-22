@@ -9,7 +9,7 @@ _Actualizado: 22 dic 2026 (ver «Ahora»). Antes: 11 dic 2026 (noche). Antes: 6 
   **S-2** (Profesionales, 509 sugeridos, 0602) en la rama, **sin subir**. Hechos: carga, «Desde $X por página», íconos por familia, `pro-catalogo` (tipos pasan; guardianes y pruebas, sin repetir).
   Turno: después de la porción P de Auto, P-2b, el control de subcategoría (Auto, 0570) y «lo vivo» 1 de Productos. Entonces: (1) juntar main: choca con Auto en `panel/Servicios.tsx`, `catalogo-sub-comun`,
   `categoria-vista`, `citas-pro`, `pro-comun`, `pro-publico`, `generar.mjs` y `reparto.json`; (2) 0603 a mano: `subcategory_controls` (`on conflict (subcategory_id) do nothing`) con «abogado» en PRO-02, 14, 15 y 31 a 37
-  (motivo ES/EN sin nombrar estados) y «permiso» en PRO-54 (corredor de carga, FMCSA; confirmar con Auto la clave de `license_need`), y prueba de que quien ya estaba conserva y vende lo suyo; los seis de Belleza
+  (motivo ES/EN sin nombrar estados) y «permiso» en PRO-54 (`license_need = 'autoridad_corredor_fmcsa'`; la clase la crea Auto en la 0570), y prueba de que quien ya estaba conserva y vende lo suyo; los seis de Belleza
   los carga Auto; (3) edad por servicio de Belleza en `edadMinima` (la mayor de las tres), con las marcas en espera; (4) editor y ficha en pantalla, ayuda, revisión de dos miradas, base limpia, turno.
   **S-3** (Doctores): «abogado» en SALUD-38, 40 y 57; la 53 no trae sugeridos; ahí se decide la nota libre y los datos de salud.
 - **22 dic, mañana (léelo primero al abrir sesión):** **contrato de formas de cobro** (0525-0527; `apps/web/lib/cobro/`, receta en `docs/mapas/catalogo-por-subcategoria.md` §8, guardián `formaConMotor`) y **Hogar cargada y APAGADA** (0528-0531;
