@@ -71,7 +71,7 @@ const NOMBRE = { [FICHA]: 'Hojalatería y Pintura El Chino', [TA]: 'Taller Herma
     './vista-equipo': { soloLectura: () => false }, './catalogo-sub': cargar('apps/web/lib/catalogo-sub.ts', { './attrs-plantilla': cargar('apps/web/lib/attrs-plantilla.ts'), './db': DB, './catalogo-auto-comun': cargar('apps/web/lib/catalogo-auto-comun.ts') }),
     './oficios-texto': cargar('apps/web/lib/oficios-texto.ts'), './solicitudes-comun': cargar('apps/web/lib/solicitudes-comun.ts'),
     './fotos-privadas': cargar('apps/web/lib/fotos-privadas.ts', { './db': {}, './medios': {}, './fotos-variantes': {} }),
-    './lugar-auto': { lugarCita: async () => null, lugarDe: async () => ({ ok: false, msg: { es: '-', en: '-' } }), lugarMio: async () => null, entradaLugar: () => null },
+    './lugar-auto': { lugarCita: async () => null, lugarDe: async () => ({ ok: false, msg: { es: '-', en: '-' } }), lugarMio: async () => null, entradaLugar: () => null, direccionCita: async () => null, millasCasa: () => 'null::float8' },
     './punto': { ZONA_GRADOS: 0.005 }, './avisos': AV,
   });
   const png = path.join(os.tmpdir(), `c2a-cot-${process.pid}.png`);

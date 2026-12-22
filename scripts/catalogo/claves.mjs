@@ -15,7 +15,7 @@ const SUG = {
     fuera: {
       lee: { seccion: true, alias: true, marcas: true, marcas_porcion_c: true, forma: true, forma_lista: true, aviso: B, preguntas_en_espera: true,
         grupos: { lee: { k: true, es: true, en: true, op: B }, ignora: { op_en: "manda el inglés del grupo (fuera.grupos), ya repasado", k_original: "de qué grupo de la lista salió" } } },
-      ignora: { key_de_la_lista: INTERNO, key_original: INTERNO, preguntas_original: "la pregunta antes de corregirse", normas: INTERNO, extra: LUEGO, marcas_en_espera: LUEGO,
+      ignora: { key_de_la_lista: INTERNO, key_original: INTERNO, forma_de_la_lista: "la forma de cobrar que traía la lista; la que se carga, ya de las de su categoría, es kind", preguntas_original: "la pregunta antes de corregirse", normas: INTERNO, extra: LUEGO, marcas_en_espera: LUEGO,
         preguntas_de_salud: "datos de salud: no se piden en un sugerido", alcohol: "Fiestas lo trae apagado, de abogado" },
     },
   },

@@ -200,9 +200,11 @@ const FAM_ICONO: Record<string, Record<string, string>> = {
 };
 /* S-1b · Las de Belleza, con los íconos que ya tenían «Qué buscas» y «Tipo de lugar» (C-019, el mismo estilo). */
 const BELL_ICONO: Record<string, string> = { barberia: "bc-corte", cabello: "bc-peinado", rostro: "bc-cejas", unas: "bc-unas", piel: "bc-piel", masaje: "bc-masajes", regulado: "bc-tatuajes", bienestar: "bc-bien", domicilio: "bc-lugar-dom" };
+/* S-2 · Las de Profesionales, con los íconos que ya usaban sus subcategorías principales. */
+const PRO_ICONO: Record<string, string> = { inmig: "passport", legal: "document", docs: "diploma", impuestos: "calculator", finanzas: "shield", creativo: "pencil", tecno: "laptop", empresa: "parcel", obra: "hammer", ceremonia: "candle" };
 /* El ícono de cada familia por categoría. Una categoría con catálogo cargado las trae todas (prueba cat-familias-icono): ninguna sale con el de reserva. */
 export const ICONO_FAMILIA: Record<string, (f: string) => string | undefined> = { "NEG-AUTO": (f) => `ac-${f}`, "NEG-HOGAR": (f) => HOG_ICONO[f], "NEG-BELL": (f) => BELL_ICONO[f],
-  ...Object.fromEntries(Object.keys(FAM_ICONO).map((c) => [c, (f: string) => FAM_ICONO[c]?.[f]])) };
+  ...Object.fromEntries(Object.keys(FAM_ICONO).map((c) => [c, (f: string) => FAM_ICONO[c]?.[f]])), "NEG-PRO": (f) => PRO_ICONO[f] };
 const AUTO_TOP = ["Mecánico general", "Diagnóstico y escáner", "Frenos", "Cambio de aceite", "Llantas y rines", "Inspección estatal y emisiones", "Mecánico a domicilio", "Transmisión"];
 function auto(): Cfg {
   const base = catorce("NEG-AUTO", { boton: { es: "Cotizar", en: "Get a quote" }, top: AUTO_TOP, quick: ["walkin", "sameday", "open"] });

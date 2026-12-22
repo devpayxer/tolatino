@@ -4,7 +4,8 @@
 -- Solo inserta lo que falta («on conflict … do nothing»): lo que el Super Admin cambió o apagó se queda como está.
 -- Entra APAGADA: no toca categories.catalog_on; la enciende el fundador en Super Admin › Catálogo. 21 sugeridos entran apagados con su motivo (7 piden permiso, 2 los revisa un abogado, 17 llevan motivo de espera).
 -- 7 piden edad (age_min): la base no deja encender la categoría mientras nadie la exija (0535).
--- 10 subcategorías enteras con control (subcategory_controls, 0570): NEG-FOOD-01 (licencia_alimentos_casa), NEG-FOOD-02 (licencia_alimentos_casa), NEG-FOOD-03 (alimentos), NEG-FOOD-08 (alimentos), NEG-FOOD-04 (alimentos), NEG-FOOD-05 (alimentos), NEG-FOOD-06 (licencia_alimentos_movil), NEG-FOOD-07 (licencia_venta_ambulante), NEG-FOOD-43 (licencia_alimentos_casa), NEG-FOOD-44 (licencia_alimentos_casa).
+-- 10 subcategorías enteras llevan control (subcategory_controls, 0570): NEG-FOOD-01 (licencia_alimentos_casa), NEG-FOOD-02 (licencia_alimentos_casa), NEG-FOOD-03 (alimentos), NEG-FOOD-08 (alimentos), NEG-FOOD-04 (alimentos), NEG-FOOD-05 (alimentos), NEG-FOOD-06 (licencia_alimentos_movil), NEG-FOOD-07 (licencia_venta_ambulante), NEG-FOOD-43 (licencia_alimentos_casa), NEG-FOOD-44 (licencia_alimentos_casa). Actúa desde que la
+--   categoría se enciende por primera vez: lo publicado ANTES sigue (control_grace_until nulo = sin plazo); lo que se publique después no sale sin ese permiso verificado o, en abogado, no sale.
 -- Productos (0571): 0 con EBT, 0 de tabaco, 98 con la clase de impuesto en duda (no se venden hasta decidirla).
 -- compatible: solo inserta filas. La app anterior enseña en el panel los sugeridos y en la ficha las especialidades de una categoría apagada (no mira catalog_on):
 --   solo mientras el servidor cambia de versión.

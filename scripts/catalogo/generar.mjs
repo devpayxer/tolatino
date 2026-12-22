@@ -217,8 +217,9 @@ for (const s of CARGADA_ANTES.has(cat) ? [] : d.subcategorias ?? []) {
     if (!PERMISOS.includes(clase)) { mal(w, `la clase de permiso «${clase ?? p?.license_kind}» no tiene nombre en PERMISO_ETIQ (${PERMISOS.join(", ")})`); continue; }
   }
   if (EN_EL_PERFIL.has(cat)) { if (g === "permiso") SUB_PERMISO.set(s.id, clase); else mal(w, "el perfil no admite «abogado»: va en subcategory_controls"); continue; }
-  const motivo = { es: String(s.control.porque ?? ""), en: EN.motivos?.[s.control.porque] ?? "" };
-  if (!(bi(motivo, 5, 400) && motivo.en.length >= 5)) mal(w, `falta el motivo (control.porque, 5–400) o su inglés en scripts/catalogo/en/${rubro}.json (motivos)`);
+  let motivo = { es: String(s.control.porque ?? ""), en: EN.motivos?.[s.control.porque] ?? "" };
+  if (g === "permiso" && cat === "NEG-PRO") motivo = null; // servida así (0602): en permiso, sin motivo. Una lista nueva no entra aquí: lo trae
+  else if (!(bi(motivo, 5, 400) && motivo.en.length >= 5)) mal(w, `falta el motivo (control.porque, 5–400) o su inglés en scripts/catalogo/en/${rubro}.json (motivos)`);
   SUB_CONTROL.set(s.id, { control: g, clase, motivo });
 }
 if (!/^NEG-[A-Z]+$/.test(cat)) mal("categoria", `«${cat}» no es NEG-<CAT>`);
@@ -339,7 +340,8 @@ ${conExtra ? `-- Entra APAGADA: no toca categories.catalog_on; la enciende el fu
 -- ${enEspera} preguntas de la lista quedan en espera, sin cargar (fuera.preguntas_en_espera en el JSON: el guardián plantillaSinDireccion las lee como un lugar exacto).` : ""}
 ${SUB_PERMISO.size ? `-- ${SUB_PERMISO.size} subcategorías enteras piden permiso (subcategory_profiles.control, 0533): ${[...SUB_PERMISO].map(([k, v]) => `${k} (${v})`).join(", ")}. Actúa desde que la
 --   categoría se enciende por primera vez: lo publicado ANTES sigue (control_grace_until nulo = sin plazo); lo que se publique después no sale sin ese permiso verificado.
-` : ""}${SUB_CONTROL.size ? `-- ${SUB_CONTROL.size} subcategorías enteras con control (subcategory_controls, 0570): ${[...SUB_CONTROL].map(([k, v]) => `${k} (${v.clase ?? v.control})`).join(", ")}.
+` : ""}${SUB_CONTROL.size ? `-- ${SUB_CONTROL.size} subcategorías enteras llevan control (subcategory_controls, 0570): ${[...SUB_CONTROL].map(([k, v]) => `${k} (${v.clase ?? v.control})`).join(", ")}. Actúa desde que la
+--   categoría se enciende por primera vez: lo publicado ANTES sigue (control_grace_until nulo = sin plazo); lo que se publique después no sale sin ese permiso verificado o, en abogado, no sale.
 ` : ""}${conProd ? `-- Productos (0571): ${[...PROD.values()].filter((p) => p.ebt).length} con EBT, ${[...PROD.values()].filter((p) => p.restringido === "tabaco").length} de tabaco, ${[...PROD.values()].filter((p) => p.duda).length} con la clase de impuesto en duda (no se venden hasta decidirla).
 ` : ""}-- compatible: solo inserta filas. La app anterior enseña en el panel los sugeridos y en la ficha las especialidades de una categoría apagada (no mira catalog_on):
 --   solo mientras el servidor cambia de versión.
@@ -358,7 +360,7 @@ ${conPerfil.map((s) => `  (${lit(s.id)}, ${lit(s.familia)}, ${lit(s.cta)}, ${arr
 on conflict (subcategory_id) do nothing;
 ${SUB_CONTROL.size ? `
 insert into subcategory_controls (subcategory_id, control, license_need, reason) values
-${[...SUB_CONTROL].map(([k, v]) => `  (${lit(k)}, ${lit(v.control)}, ${litN(v.clase)}, ${js(v.motivo)})`).join(",\n")}
+${[...SUB_CONTROL].map(([k, v]) => `  (${lit(k)}, ${lit(v.control)}, ${litN(v.clase)}, ${jsN(v.motivo)})`).join(",\n")}
 on conflict (subcategory_id) do nothing;
 ` : ""}${svcs.length ? `
 insert into service_templates (subcategory_id, key, sort, name, descr, svc_kind, duration_min, attrs, questions, coordina${COLX}) values

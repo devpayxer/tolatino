@@ -3,7 +3,8 @@
 -- lo nuevo va en otra versión del JSON).
 -- Solo inserta lo que falta («on conflict … do nothing»): lo que el Super Admin cambió o apagó se queda como está.
 -- Entra APAGADA: no toca categories.catalog_on; la enciende el fundador en Super Admin › Catálogo. 31 sugeridos entran apagados con su motivo (1 piden permiso, 30 los revisa un abogado, 14 llevan motivo de espera).
--- 3 subcategorías enteras con control (subcategory_controls, 0570): NEG-TIENDA-18 (abogado), NEG-TIENDA-19 (abogado), NEG-TIENDA-44 (abogado).
+-- 3 subcategorías enteras llevan control (subcategory_controls, 0570): NEG-TIENDA-18 (abogado), NEG-TIENDA-19 (abogado), NEG-TIENDA-44 (abogado). Actúa desde que la
+--   categoría se enciende por primera vez: lo publicado ANTES sigue (control_grace_until nulo = sin plazo); lo que se publique después no sale sin ese permiso verificado o, en abogado, no sale.
 -- Productos (0571): 0 con EBT, 0 de tabaco, 131 con la clase de impuesto en duda (no se venden hasta decidirla).
 -- compatible: solo inserta filas. La app anterior enseña en el panel los sugeridos y en la ficha las especialidades de una categoría apagada (no mira catalog_on):
 --   solo mientras el servidor cambia de versión.

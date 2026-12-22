@@ -4,7 +4,8 @@
 -- Solo inserta lo que falta («on conflict … do nothing»): lo que el Super Admin cambió o apagó se queda como está.
 -- Entra APAGADA: no toca categories.catalog_on; la enciende el fundador en Super Admin › Catálogo. 37 sugeridos entran apagados con su motivo (1 piden permiso, 36 los revisa un abogado).
 -- 53 piden edad (age_min): la base no deja encender la categoría mientras nadie la exija (0535).
--- 5 subcategorías enteras con control (subcategory_controls, 0570): NEG-MERC-21 (licor), NEG-MERC-22 (licor), NEG-MERC-23 (abogado), NEG-MERC-24 (abogado), NEG-MERC-29 (abogado).
+-- 5 subcategorías enteras llevan control (subcategory_controls, 0570): NEG-MERC-21 (licor), NEG-MERC-22 (licor), NEG-MERC-23 (abogado), NEG-MERC-24 (abogado), NEG-MERC-29 (abogado). Actúa desde que la
+--   categoría se enciende por primera vez: lo publicado ANTES sigue (control_grace_until nulo = sin plazo); lo que se publique después no sale sin ese permiso verificado o, en abogado, no sale.
 -- Productos (0571): 259 con EBT, 25 de tabaco, 33 con la clase de impuesto en duda (no se venden hasta decidirla).
 -- compatible: solo inserta filas. La app anterior enseña en el panel los sugeridos y en la ficha las especialidades de una categoría apagada (no mira catalog_on):
 --   solo mientras el servidor cambia de versión.
