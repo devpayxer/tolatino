@@ -24,7 +24,7 @@ export const llaveLinea = (l: { item: string; v?: string }) => `${l.item}:${l.v 
 export const claveCarrito = (negocio: string) => `tl-apartado-${negocio}`;
 export function leerCarrito(negocio: string): Carrito { try { const x = JSON.parse(localStorage.getItem(claveCarrito(negocio)) ?? "[]"); return Array.isArray(x) ? x.filter((l) => typeof l?.item === "string" && Number.isInteger(l?.qty) && (l.v === undefined || typeof l.v === "string")).slice(0, 10) : []; } catch { return []; } }
 export function guardarCarrito(negocio: string, c: Carrito) { try { if (c.length) localStorage.setItem(claveCarrito(negocio), JSON.stringify(c)); else localStorage.removeItem(claveCarrito(negocio)); } catch { /* sin almacenamiento: el carrito vive en la pantalla */ } }
-type Mia = { abiertos: { numero: string; st: string; n: number; tot: number }[]; goma: { modelo: string; size: string } | null };
+type Mia = { abiertos: { numero: string; st: string; n: number; tot: number }[]; goma: { modelo: string; size: string } | null; pagoLinea?: boolean };
 
 /* Una línea del carrito sigue valiendo si el artículo sigue a la venta y, si tiene tallas, la talla existe. */
 export const lineaValida = (V: ArticuloVenta[], l: { item: string; v?: string }) => { const a = V.find((x) => x.id === l.item); return !!a && (a.tallas.length ? a.tallas.some((t) => t.id === l.v) : !l.v); };
@@ -55,7 +55,9 @@ export function TiendaTab({ L, V, negocio, es, mia, auto, tienda = false, horas,
   const directo = (x: ArticuloVenta) => !x.tallas.length && x.k !== "plan" && x.quedan > 0;
   const mas = (x: ArticuloVenta) => { const q = enCarro(x); if (directo(x) && q < Math.min(3, x.quedan)) agregar(x, q + 1); else abrir(x); };
   const menos = (x: ArticuloVenta) => { const q = enCarro(x); if (directo(x) && q > 1) agregar(x, q - 1); else { const c2 = carro.filter((l) => l.item !== x.id); setCarro(c2); guardarCarrito(negocio, c2); } };
-  const nota = tienda ? E2(`El precio que ves es el que pagas en la caja. Apartar no cobra nada: te lo guardan ${H} horas y pagas en la caja lo mismo que ves aquí.`, `The price you see is the price you pay at the register. Holding costs nothing: they keep it ${H} hours and you pay at the register the same as you see here.`)
+  // P-1 · La tienda también cobra en línea lo que se recoge: se dice que se puede elegir (cuándo pagas se elige en Tu apartado).
+  const enLinea = !!tienda && !!mia.pagoLinea;
+  const nota = enLinea ? E2(`Puedes pagar al recoger, en la tienda, o ahora con tarjeta, sin cargo extra. Te lo guardan ${H} horas; si no pasas, no se cobra nada.`, `Pay at pickup, in store, or now by card, with no extra fee. They keep it ${H} hours; if you do not come, nothing is charged.`) : tienda ? E2(`El precio que ves es el que pagas en la caja. Apartar no cobra nada: te lo guardan ${H} horas y pagas en la caja lo mismo que ves aquí.`, `The price you see is the price you pay at the register. Holding costs nothing: they keep it ${H} hours and you pay at the register the same as you see here.`)
     : L.length ? E2(`Apartas en la app y pagas al recoger en el local; te lo guardan ${H} horas. Herramienta: pagas el día y dejas un depósito que se devuelve al traerla.`, `Hold it in the app and pay at pickup; kept for ${H} hours. Tools: pay the day and leave a deposit, returned when you bring it back.`)
     : gomas ? E2(`Precio por goma instalada: montaje, balanceo, válvula y desecho de la vieja. Apartas en la app y pagas al recogerla; te la guardan ${H} horas.`, `Price per installed tire: mounting, balancing, valve and old tire disposal. Hold it in the app and pay at pickup; kept for ${H} hours.`)
       : auto ? E2(`Apartas en la app y pagas al recogerlo en el taller. Te lo guardan ${H} horas.`, `Hold it in the app and pay at pickup. Kept for ${H} hours.`)
@@ -132,14 +134,14 @@ export function TiendaTab({ L, V, negocio, es, mia, auto, tienda = false, horas,
       )}
       {c && nC > 0 ? (
         <div data-screen-label="Tienda · ver lo que apartas" className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-paper/95 px-4 pb-[calc(16px+env(safe-area-inset-bottom))] pt-3 backdrop-blur-[14px] lg:hidden">
-          <OrderBar label={`${E2("Ver lo que apartas", "View your hold")} · ${nC} ${nC === 1 ? E2("artículo", "item") : E2("artículos", "items")}`} sub={`${E2("TE LO GUARDAN ", "KEPT FOR ")}${H} H · ${E2("PAGAS AL RECOGER", "PAY AT PICKUP")}`}
+          <OrderBar label={`${E2("Ver lo que apartas", "View your hold")} · ${nC} ${nC === 1 ? E2("artículo", "item") : E2("artículos", "items")}`} sub={`${E2("TE LO GUARDAN ", "KEPT FOR ")}${H} H · ${enLinea ? E2("TÚ ELIGES CUÁNDO PAGAS", "YOU CHOOSE WHEN TO PAY") : E2("PAGAS AL RECOGER", "PAY AT PICKUP")}`}
             total={dinero(totC)} onClick={() => router.push(`/n/${negocio}/apartar`)} />
         </div>) : null}
       {nC > 0 && (
         <div data-screen-label="Tienda · tu apartado" className={`${c ? "hidden lg:flex" : "flex"} fixed inset-x-0 bottom-0 z-30 items-center gap-3 border-t border-line bg-paper/95 px-5 pb-[22px] pt-[13px] backdrop-blur-[14px] lg:static lg:mt-2 lg:max-w-[460px] lg:rounded-[18px] lg:border lg:bg-white lg:p-4`}>
           <div className="min-w-0 flex-1">
-            <div className="font-display text-[18px] font-extrabold leading-none tracking-[-0.02em]">{`${dinero(totC)}${E2(" en la caja", " at the register")}`}</div>
-            <div className="mt-1.5 truncate font-mono text-[9.5px] font-semibold tracking-[0.08em] text-ink/60">{`${E2("TU APARTADO · ", "YOUR HOLD · ")}${nC} ${nC === 1 ? E2("ARTÍCULO", "ITEM") : E2("ARTÍCULOS", "ITEMS")} · ${E2("HOY NO SE COBRA NADA", "NOTHING TODAY")}`}</div>
+            <div className="font-display text-[18px] font-extrabold leading-none tracking-[-0.02em]">{enLinea ? dinero(totC) : `${dinero(totC)}${E2(" en la caja", " at the register")}`}</div>
+            <div className="mt-1.5 truncate font-mono text-[9.5px] font-semibold tracking-[0.08em] text-ink/60">{`${E2("TU APARTADO · ", "YOUR HOLD · ")}${nC} ${nC === 1 ? E2("ARTÍCULO", "ITEM") : E2("ARTÍCULOS", "ITEMS")} · ${enLinea ? E2("TÚ ELIGES CUÁNDO PAGAS", "YOU CHOOSE WHEN TO PAY") : E2("HOY NO SE COBRA NADA", "NOTHING TODAY")}`}</div>
           </div>
           <Button icon="bag" onClick={() => router.push(`/n/${negocio}/apartar`)}>{E2("Ver apartado", "View hold")}</Button>
         </div>
@@ -168,7 +170,7 @@ export function TiendaTab({ L, V, negocio, es, mia, auto, tienda = false, horas,
                   <div className="mt-5 grid"><OptionGroup title={E2("¿Cuántos?", "How many?")} meta={E2("ELIGE 1", "CHOOSE 1")} required done reqLabel={E2("Elige: ", "Choose: ")} doneLabel={E2("Listo", "Done")}
                     options={q.map((n, i) => ({ label: String(n), price: dinero(hoja.precio * n), selected: i === Math.min(qi, q.length - 1) }))} onToggle={(i: number) => setQi(i)} /></div>
                   <div className="mt-[18px] grid"><DepositNote>{cu ? E2(`Plan: hoy se retiene el abono de ${dinero(cu.abono)} (${plan!.pct} %) y el resto en ${plan!.n} pagos de ${dinero(cu.pagos[0]!)}, uno cada ${plan!.cada} días, sin intereses. Te lo entregan al terminar de pagar.`, `Layaway: the ${dinero(cu.abono)} down payment (${plan!.pct}%) is held today and the rest in ${plan!.n} payments of ${dinero(cu.pagos[0]!)}, one every ${plan!.cada} days, no interest. You get it when fully paid.`)
-                    : `${E2(`Apartar no cobra nada. Te lo guardan ${H} horas y pagas ${dinero(hoja.precio * qv)} en la caja.`, `Holding costs nothing. They keep it ${H} hours and you pay ${dinero(hoja.precio * qv)} at the register.`)} ${E2("El precio que ves es el que pagas en la caja.", "The price you see is the price you pay at the register.")}`}</DepositNote></div>
+                    : enLinea ? E2(`Te lo guardan ${H} horas. Pagas ${dinero(hoja.precio * qv)} al recoger, o ahora con tarjeta (se suma el impuesto de cada artículo y lo ves antes de pagar).`, `They keep it ${H} hours. Pay ${dinero(hoja.precio * qv)} at pickup, or now by card (each item's tax is added and you see it before paying).`) : `${E2(`Apartar no cobra nada. Te lo guardan ${H} horas y pagas ${dinero(hoja.precio * qv)} en la caja.`, `Holding costs nothing. They keep it ${H} hours and you pay ${dinero(hoja.precio * qv)} at the register.`)} ${E2("El precio que ves es el que pagas en la caja.", "The price you see is the price you pay at the register.")}`}</DepositNote></div>
                   {otros && <div className="mt-2.5 text-pretty text-[12px] font-semibold leading-[1.45] text-pro-ink">{E2("Lo que va en plan se aparta solo: se quita lo demás de tu apartado.", "Layaway items are held on their own: the rest leaves your hold.")}</div>}
                 </div>
               </div>

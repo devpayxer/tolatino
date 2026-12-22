@@ -23,7 +23,10 @@ momento, queda en el historial y cambia lo que dicen tu página y Buscar.
   (7, 14 o 30 días) y el cargo si no termina (0–10 %). Todo sale por escrito antes de que el cliente acepte.
 - **Cambios con el recibo** (0 = no acepta cambios) y si **aceptas efectivo** (la tarjeta siempre se acepta).
 - **Tallas:** cuántas quedan de cada talla (−/+ 1). **Una talla en 0 no se puede apartar.**
-- Reglas que no se apagan: el precio de la app es el de la caja; hoy no se cobra el apartado.
+- **Cobrar en línea lo que recogen:** el cliente puede pagar con tarjeta al apartar (se retiene; se cobra al entregar, con su código de 4 cifras o su
+  identificación; si la tarjeta no pasa, se paga en la caja; el impuesto va aparte y la comisión solo sobre los artículos). Pide pagos con tarjeta
+  encendidos y que la función esté en tu ciudad. Apagarlo no toca lo ya retenido.
+- Reglas que no se apagan: el precio de la app es el de la caja; apartar para pagar en la caja no cobra nada.
 
 ## Qué pasa en cada caso
 - Lo que un cliente ya pidió o apartó **guarda su copia**: cambiar la herramienta no cambia su pedido.
@@ -54,6 +57,9 @@ what your page and Search say.
   or 30 days) and the fee if they do not finish (0–10 %). Everything is put in writing before the customer accepts.
 - **Exchanges with the receipt** (0 = no exchanges) and whether you **accept cash** (card is always accepted).
 - **Sizes:** how many are left of each size (−/+ 1). **A size at 0 cannot be put on hold.**
+- **Charge pickup orders online:** customers can pay by card when holding (held, then charged at handover with their 4-digit code or ID; if the card does
+  not go through, they pay at the register; tax is shown separately and commission applies to items only). Needs card payments on and the feature in your
+  city. Turning it off does not affect money already held.
 - Rules that cannot be turned off: the app's price is the register's price; today the hold is not charged.
 
 ### What happens in each case

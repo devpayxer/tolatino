@@ -78,6 +78,8 @@ function tienda(c: Ctx, S: HerrTienda, head: Bloque): (Bloque | null)[] {
     pasoSrv({ t: E2("Cambios con el recibo", "Returns with receipt"), s: E2("0 = no acepta cambios. Sale en tu página.", "0 = no returns. Shows on your page."),
       n: S.dev, fmt: (n) => n ? E2(`${n} días`, `${n} days`) : E2("No", "No"), sig: (n, d) => d < 0 ? Math.max(0, n - 7) : Math.min(90, n + 7), save: (n) => save({ dev: n }) }),
     { type: "rows", k: E2("PAGO", "PAYMENT"), items: [{ icon: "dollar", t: E2("Aceptas efectivo", "You take cash"), s: E2("La tarjeta siempre se acepta.", "Cards are always accepted."), tgOn: S.cash, onTg: () => save({ cash: !S.cash }) }] },
+    // P-1 · Pagar en línea lo que se recoge: se retiene al apartar y se cobra al entregar. Si algo falta, se dice qué.
+    { type: "rows", k: E2("PAGO EN LÍNEA", "ONLINE PAYMENT"), items: [{ icon: "card", t: E2("Cobrar en línea lo que recogen", "Charge pickup orders online"), s: S.payPickupFalta === "ciudad" ? E2("Todavía no está en tu ciudad.", "Not in your city yet.") : S.payPickupFalta === "tarjeta" ? E2("Primero enciende los pagos con tarjeta en Cobros.", "Turn on card payments in Payments first.") : E2("El cliente puede pagar al apartar. Se cobra cuando lo entregas, con su código.", "Customers can pay when holding. Charged when you hand it over, with their code."), tgOn: S.payPickup, onTg: () => save({ payPickup: !S.payPickup }) }] },
     // Envío por correo (MD DeliverySettings «solo Tienda»): se paga con tarjeta; sin tarjeta, solo se recoge en la tienda.
     { type: "rows", k: E2("ENVÍO POR CORREO", "SHIPPING BY MAIL"), items: [{ icon: "truck", t: E2("Envías por correo", "You ship by mail"), s: E2("El cliente lo paga con tarjeta al apartar. Sin tarjeta, lo recoge en la tienda.", "The customer pays it by card when holding. Without a card, they pick it up in store."), tgOn: S.ship, onTg: () => save({ ship: !S.ship }) }] });
   if (S.ship) out.push(
@@ -92,6 +94,6 @@ function tienda(c: Ctx, S: HerrTienda, head: Bloque): (Bloque | null)[] {
   }
   if (!S.inv.length) out.push({ type: "note", tone: "info", t: E2("Cuando un producto tenga tallas en Productos, sale aquí para decir cuántas quedan.", "When a product has sizes under Products, it shows here to say how many are left.") });
   out.push({ type: "rows", k: E2("REGLAS · NO SE APAGAN", "RULES · ALWAYS ON"), cols: cols2, items: [lock(E2("El precio de la app es el de la caja", "The app price is the register price"), E2("Sin cargos que aparezcan al pagar.", "No fees showing up at checkout.")),
-    lock(E2("Hoy no se cobra el apartado", "Holding is free today"), E2("Pagas al recoger, en la caja.", "You pay at pickup, at the register."))] });
+    S.payPickup && S.payPickupPuede ? lock(E2("Pagado en línea se cobra al entregar", "Paid online is charged at handover"), E2("Pide su código de 4 cifras. En la caja, como siempre.", "Ask for the 4-digit code. At the register, as usual.")) : lock(E2("Hoy no se cobra el apartado", "Holding is free today"), E2("Pagas al recoger, en la caja.", "You pay at pickup, at the register."))] });
   return out;
 }
