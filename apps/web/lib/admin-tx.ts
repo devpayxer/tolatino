@@ -25,7 +25,7 @@ export function leerFiltrosTx(sp: Record<string, string | undefined>): FiltrosTx
 export const EST_TX = `case when o.status in ('pending', 'change_proposed') then 'pend'
   when o.status = 'confirmed' and (o.kind <> 'order' or coalesce(o.stage, '') not in ('delivered', 'picked_up')) then 'curso'
   when o.status = 'done' or o.stage in ('delivered', 'picked_up') then 'done' when o.status = 'cancelled' then 'cx' else 'no' end`;
-export type FilaTx = { num: string; k: "order" | "table" | "appointment" | "plan" | "rental" | "hold" | "market_order" | "party" | "trip" | "night" | "enrollment" | "visit" | "tickets" | "private_event"; svc: string | null; dep: number; biz: string; bname: string; uid: string; suya?: boolean; suyoNeg?: boolean; quien: string; at: string; total: number; p: number | null; mode: string | null; st: EstTx; detalle: string | null;
+export type FilaTx = { /* 0536 · el negocio marcó el servicio «Gratis» */ gratis: boolean; num: string; k: "order" | "table" | "appointment" | "plan" | "rental" | "hold" | "market_order" | "party" | "trip" | "night" | "enrollment" | "visit" | "tickets" | "private_event"; svc: string | null; dep: number; biz: string; bname: string; uid: string; suya?: boolean; suyoNeg?: boolean; quien: string; at: string; total: number; p: number | null; mode: string | null; st: EstTx; detalle: string | null;
   pago: string | null; devuelto: number; comision: number; tarjeta: string | null; pid: string | null; disputa: string | null;
   servicio: number; // BO · cargo de servicio + pedido pequeño del cliente (congelado al pedir; de To'Latino; no es comisión del negocio)
   alc: boolean; alcId: string | null; // 9al-7 · lleva alcohol y el resultado de la última revisión de identificación (nunca la foto ni la fecha de nacimiento)
@@ -109,7 +109,7 @@ export async function listaTx(s: Staff, f: FiltrosTx) {
               case when o.kind = 'appointment' and b.category_id = 'NEG-AUTO' then (select x.name->>'en' from subcategories x where x.id = ${SUB_TX}) end as "subEn",
               case when o.discount_cents > 0 then jsonb_build_object('code', (select bp.coupon_code from business_posts bp where bp.id = o.coupon_post_id), 'c', o.discount_cents) end as cup,
               case when o.details->>'rubro' = 'salud' then null else o.details->'svc'->>'es' end as svc, coalesce(o.deposit_cents, 0) as dep,
-              o.details->>'rubro' as rub, case when o.details->>'rubro' = 'salud' and coalesce(o.details->'seguro'->>'kind', 'none') <> 'none' then (o.details->'seguro'->>'acepta')::boolean end as "segOk",
+              coalesce(o.details->>'gratis' = 'true', false) as gratis, o.details->>'rubro' as rub, case when o.details->>'rubro' = 'salud' and coalesce(o.details->'seguro'->>'kind', 'none') <> 'none' then (o.details->'seguro'->>'acepta')::boolean end as "segOk",
               case when o.details->>'rubro' = 'pro' then (select t.total_cents from written_totals t where t.operation_id = o.id order by t.version desc limit 1) end as "proTot",
               case when o.details->>'rubro' = 'pro' then o.status_detail end as "proPaso",
               case when o.kind = 'market_order' then coalesce((o.details->>'est_cents')::int, o.total_cents) end as "mEst", case when o.kind = 'market_order' then py.held_cents end as "mRet",

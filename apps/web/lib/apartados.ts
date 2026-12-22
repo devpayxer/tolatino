@@ -8,7 +8,7 @@ import { qAcceso, txAcceso, type Acceso } from "./acceso-db";
 import { populares, ventasSqlDe, type Ventas30 } from "./menu-ventas";
 import { impuestoDe, usd as money } from "./dinero-comun";
 import { PUNTO_PUBLICO } from "./punto";
-import { ARTICULO_TIENDA_VIVO } from "./visible-publico";
+import { ARTICULO_TIENDA_VIVO, CONTROL_OK } from "./visible-publico";
 import type { ReglaItem } from "./encargos-comun";
 
 /* Apartar productos (Fase 4 · bloque 4f-3). Diseño: TLApartar.hold → el apartado de Tiendas (neg-tienda-flow.js:
@@ -55,7 +55,7 @@ export type ArticuloVenta = { id: string; n: Bi; d: Bi; precio: number; was: num
 export async function tiendaPopulares(negocio: string, V: ArticuloVenta[]): Promise<string[]> {
   const [R, F] = await Promise.all([
     db().query<{ id: string; pedidos: number; uds: number; cents: number }>(ventasSqlDe("hold"), [negocio]),
-    db().query<{ id: string }>(`select id::text from items where business_id = $1 and module = 'shop' and featured and removed_at is null and status = 'live' order by items.sort, items.id`, [negocio]),
+    db().query<{ id: string }>(`select id::text from items where business_id = $1 and module = 'shop' and featured and removed_at is null and status = 'live' and ${CONTROL_OK("items")} order by items.sort, items.id`, [negocio]),
   ]);
   const ventas: Ventas30 = Object.fromEntries(R.rows.map((r) => [r.id, { pedidos: r.pedidos, uds: r.uds, cents: r.cents }]));
   const vende = (id: string) => V.some((x) => x.id === id && x.quedan > 0 && x.k !== "plan");
@@ -226,7 +226,7 @@ export async function apartar(userId: string, f: ApartarIn, entorno: string, ip:
     // Los artículos bloqueados en orden: dos personas a la vez por las últimas unidades → una se las lleva.
     const I = (await c.query<{ id: string; n: Bi; p: number; mode: string; left: number; k: string | null }>(
       `select id::text, name as n, coalesce(oferta_precio(id, $3::uuid), price_cents) as p, stock_mode as mode, stock_left as left, shop_kind as k from items
-        where business_id = $1 and id = any($2::bigint[]) and module = 'shop' and removed_at is null and sell and not in_store_only and age_min = 0 and not ${esAlcoholSql("items")} and status = 'live' order by items.id for update`, [f.negocio, [...new Set(L.map((l) => l.item))], userId])).rows;
+        where business_id = $1 and id = any($2::bigint[]) and module = 'shop' and ${CONTROL_OK("items")} and removed_at is null and sell and not in_store_only and age_min = 0 and not ${esAlcoholSql("items")} and status = 'live' order by items.id for update`, [f.negocio, [...new Set(L.map((l) => l.item))], userId])).rows;
     if (I.length !== new Set(L.map((l) => l.item)).size) return no("Algo de tu apartado ya no está en la tienda. Revísalo.", "Something in your hold is no longer in the store. Check it.");
     // P-2 · Lo que se hace por encargo lo dice la base, no la pantalla: nunca se aparta para hoy ni por este camino (con el artículo ya bloqueado).
     const porEncargo = (await c.query<{ id: string }>(`select item_id::text as id from item_encargo where enabled and item_id = any($1::bigint[]) order by item_id limit 1`, [I.map((x) => x.id)])).rows[0];

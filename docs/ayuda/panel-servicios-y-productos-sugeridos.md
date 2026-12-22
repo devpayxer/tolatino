@@ -35,7 +35,7 @@ Audiencia: negocio. Tema: panel._
 - **Duplicas algo que todavía no tiene precio.** La copia tampoco sale hasta que le pones precio.
 - **Servicios que se cotizan** siguen las reglas de tu categoría al ponerles el precio.
 - **Servicios que solo pueden ser gratis** (por ejemplo, una consulta gratis) no vienen en la lista sugerida: para que algo salga en tu
-  página necesita un precio. Si lo das gratis, agrégalo desde tu panel como un servicio tuyo.
+  página necesita un precio. Si lo das gratis, agrégalo desde tu panel como un servicio tuyo y enciende **Gratis**.
 
 ## FAQ
 - **¿Por qué no me sugieren el precio?** Porque cada negocio cobra distinto; así lo hacen también Fresha, Square y Angi.
@@ -74,7 +74,7 @@ Audiencia: negocio. Tema: panel._
 - **You duplicate something that has no price yet.** The copy does not show either until you set its price.
 - **Quoted services** follow your category's rules when you set their price.
 - **Services that can only be free** (for example, a free visit) are not in the suggested list: to show on your page an item needs a
-  price. If you offer it for free, add it from your dashboard as your own service.
+  price. If you offer it for free, add it from your dashboard as your own service and turn on **Free**.
 
 ### FAQ
 - **Why don't you suggest a price?** Because every business charges differently; Fresha, Square and Angi do the same.

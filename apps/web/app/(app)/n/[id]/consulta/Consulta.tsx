@@ -5,6 +5,8 @@
    teléfono un paso a la vez; en escritorio todo en una página con la columna. El servidor decide horas, seguro y precio. */
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
+import { refrescar } from "@/lib/nativo/senal";
+import { esGratis } from "@/lib/total-servicio";
 import { useEffect, useRef, useState, type ComponentType } from "react";
 import type { HorasSalud } from "@/lib/citas-salud";
 import { compat, nombreSeguro, precioSalud, type SeguroRef } from "@/lib/salud-compat";
@@ -61,11 +63,12 @@ export function Consulta({ sa, svcId, con0, seg0, notaDias, es, yo }: { sa: Salu
     if (!listo || ocupado || hSel == null || !segSel) return;
     if (!yo) return entrar();
     setOcupado(true); setError(null);
-    const r = await pedirConsulta(sa.negocio.id, { svc: s.id, con, i, m: hSel, seg: segSel, para, why, nota, interp, sms, clave: clave.current })
+    const r = await pedirConsulta(sa.negocio.id, { svc: s.id, vistoGratis: esGratis(s), con, i, m: hSel, seg: segSel, para, why, nota, interp, sms, clave: clave.current })
       .catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
     if (r.ok) { router.push(`/cita/${r.numero}`); return; }
     if ("entrar" in r && r.entrar) return entrar();
     setError(es ? r.msg.es : r.msg.en); setOcupado(false);
+    if ("precio" in r && r.precio) refrescar(router);
     if ("hora" in r && r.hora) { setH(null); setPaso(1); void horasDeConsulta(sa.negocio.id, s.id, con, i).then(setHoras); }
   };
   const sigue = () => { if (!okPaso) return; if (paso === 2) return void enviar(); setPaso(paso + 1); window.scrollTo({ top: 0 }); };
@@ -83,7 +86,7 @@ export function Consulta({ sa, svcId, con0, seg0, notaDias, es, yo }: { sa: Salu
       <div><div className="flex items-center justify-between gap-2"><span className={K}>{E2("TU SEGURO", "YOUR INSURANCE")}</span><span className="font-mono text-[9px] font-bold tracking-[0.1em] text-pro-ink">{E2("OBLIGATORIO", "REQUIRED")}</span></div>
         <div role="radiogroup" aria-label={E2("Tu seguro", "Your insurance")} className="mt-2.5 flex flex-col gap-2">
           {sa.segs.map((x) => radio(segSel === x.id, nombreSeguro(x, sa.cat, es), [x.last4 ? `••• ${x.last4}` : "", PARA.find((z) => z[0] === x.para)?.[es ? 1 : 2] ?? ""].filter(Boolean).join(" · ").toUpperCase(), E2("EN TU CUENTA", "IN YOUR ACCOUNT"), () => setSegSel(x.id), x.id))}
-          {radio(segSel === "none", E2("No tengo seguro", "No insurance"), sa.h.sin ? E2(`CONSULTA SIN SEGURO ${`${usd(sa.h.cash)}`}`, `UNINSURED VISIT ${usd(sa.h.cash)}`) : "", "", () => setSegSel("none"), "none")}
+          {radio(segSel === "none", E2("No tengo seguro", "No insurance"), sa.h.sin && s.gratis ? E2("GRATIS", "FREE") : sa.h.sin ? E2(`CONSULTA SIN SEGURO ${`${usd(sa.h.cash)}`}`, `UNINSURED VISIT ${usd(sa.h.cash)}`) : "", "", () => setSegSel("none"), "none")}
         </div>
         <div className="mt-2.5 flex">{yo ? <Button variant="secondary" size="md" icon="plus" onClick={() => v.setSegHoja(true)}>{sa.segs.length ? E2("Agregar otro seguro", "Add another insurance") : E2("Agrega tu seguro", "Add your insurance")}</Button>
           : <Button variant="secondary" size="md" icon="users" onClick={entrar}>{E2("Entra para usar tu seguro", "Sign in to use your insurance")}</Button>}</div>
@@ -142,7 +145,7 @@ export function Consulta({ sa, svcId, con0, seg0, notaDias, es, yo }: { sa: Salu
       {P.s && <div className="text-right font-mono text-[9.5px] font-semibold tracking-[0.06em] text-ink/60">{P.s}</div>}
       {cp && !cp.ok && <div className="rounded-[12px] bg-pro/[.14] px-3 py-2.5 text-[12px] font-semibold leading-[1.5] text-pro-ink">{cp.t}{E2(". Puedes pedir la cita igual y pagar el precio sin seguro.", ". You can still request and pay the uninsured price.")}</div>}
       <div className="border-t border-ink/[.07] pt-3"><div className={K}>{E2("CÓMO SE PAGA", "HOW YOU PAY")}</div>
-        <div className="mt-2 flex justify-between gap-3 text-[13px] font-bold"><span>{E2("Hoy, al enviar", "Today, when you send")}</span><span>$0</span></div>
+        <div className="mt-2 flex justify-between gap-3 text-[13px] font-bold"><span>{E2("Hoy, al enviar", "Today, when you send")}</span><span>{s.gratis ? E2("Nada", "Nothing") : "$0"}</span></div>
         <div className="text-[11.5px] font-medium text-ink/60">{E2("No se cobra nada al pedir la cita.", "Nothing is charged when you request.")}</div>
         <div className="mt-2 flex justify-between gap-3 text-[13px] font-bold"><span>{E2("En la consulta", "At the visit")}</span><span>{P.l}</span></div>
         <div className="text-[11.5px] font-medium text-ink/60">{E2("Lo que te toque según tu seguro.", "Whatever applies with your insurance.")}</div></div>
@@ -183,7 +186,7 @@ export function Consulta({ sa, svcId, con0, seg0, notaDias, es, yo }: { sa: Salu
         </div>
         <div data-screen-label="Booking · barra" className="fixed inset-x-0 bottom-0 z-30 border-t border-ink/[.08] bg-paper/[.96] px-4 pb-5 pt-3 backdrop-blur-[14px]">
           <div className="flex items-center gap-3.5">
-            <div className="flex-none pl-1"><div className="font-mono text-[9px] font-semibold tracking-[0.12em] text-ink/60">{E2("HOY PAGAS", "TODAY YOU PAY")}</div><div className="mt-1 font-display text-[19px] font-extrabold leading-none tracking-[-0.02em]">$0</div></div>
+            <div className="flex-none pl-1"><div className="font-mono text-[9px] font-semibold tracking-[0.12em] text-ink/60">{E2("HOY PAGAS", "TODAY YOU PAY")}</div><div className="mt-1 font-display text-[19px] font-extrabold leading-none tracking-[-0.02em]">{s.gratis ? E2("Gratis", "Free") : "$0"}</div></div>
             <div className="flex min-w-0 flex-1"><Button block disabled={!okPaso || ocupado} onClick={sigue}>{paso === 2 ? (ocupado ? E2("Enviando…", "Sending…") : enviarL) : E2("Continuar", "Continue")}</Button></div>
           </div>
           {!okPaso && falta && <div className="mt-[9px] text-center font-mono text-[9.5px] font-semibold tracking-[0.1em] text-pro-ink">{falta.toUpperCase()}</div>}
@@ -204,7 +207,7 @@ export function Consulta({ sa, svcId, con0, seg0, notaDias, es, yo }: { sa: Salu
             <div className="flex flex-col gap-3 rounded-[22px] border border-ink/10 bg-white px-5 py-[18px] shadow-[var(--shadow-float)]">
               {!listo && <div className="text-center text-[12px] font-bold text-pro-ink">{falta}</div>}
               <div className="flex items-center gap-3.5">
-                <div className="flex-none pl-0.5"><div className="font-mono text-[9px] font-semibold tracking-[0.12em] text-ink/60">{E2("HOY PAGAS", "TODAY YOU PAY")}</div><div className="mt-1 font-display text-[21px] font-extrabold leading-none tracking-[-0.02em]">$0</div></div>
+                <div className="flex-none pl-0.5"><div className="font-mono text-[9px] font-semibold tracking-[0.12em] text-ink/60">{E2("HOY PAGAS", "TODAY YOU PAY")}</div><div className="mt-1 font-display text-[21px] font-extrabold leading-none tracking-[-0.02em]">{s.gratis ? E2("Gratis", "Free") : "$0"}</div></div>
                 <div className="flex min-w-0 flex-1"><Button variant="primary" block disabled={!listo || ocupado} onClick={() => void enviar()}>{ocupado ? E2("Enviando…", "Sending…") : enviarL}</Button></div>
               </div>
               {errorBox}

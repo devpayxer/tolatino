@@ -4,12 +4,23 @@
    mostrar algo, Buscar deja de encontrarlo en el mismo cambio. Guardián buscarPlatosComoLaFicha: las fichas leen de aquí (sin copia del filtro) y
    Buscar también. Solo texto SQL (sin valores): `i` es el alias de items, `s` el de item_sections, `m` el de business_members. */
 
+/* CA-7a, P1 y P3 (docs/diseno/plan/ca7a.md; decisión DH: permiso, abogado, normal) · EL control de un artículo del catálogo. La regla está en la base
+   (articulo_permitido, 0533) y se lee en vivo de la plantilla y de la subcategoría: un cambio de control vale en la siguiente consulta y, al vencer un permiso, lo suyo se
+   oculta solo (permiso_vigente, 0532, compara la fecha cada vez). Cortocircuito: solo se llama con lo que puede tener control (plantilla o subcategoría en una de las dos
+   listas, que la base lee una vez por consulta con plantillas_con_control y subcategorias_en_permiso; o sin subcategoría en un negocio con todas las suyas en permiso, negocios_en_permiso, 0537); lo normal no la llama. Lo llevan las
+   definiciones de abajo (PLATO_VIVO, PRODUCTO_MERCADO_VIVO y ARTICULO_TIENDA_VIVO, con el texto escrito tal cual: el extractor de sql9u no llega un nivel más en
+   lib/platos-guardados.ts) y cada lector que no pasa por ellas (guardián controlEnTodoLector: el texto es idéntico). Lo ya confirmado sigue: ninguna lista de citas u órdenes lo lee. */
+export const CONTROL_OK = (i: string) =>
+  `(((${i}.template_id is null or ${i}.template_id <> all ((select plantillas_con_control())::bigint[])) and case when ${i}.subcategory_id is not null then ${i}.subcategory_id <> all ((select subcategorias_en_permiso())::text[]) else (select subcategorias_en_permiso()) = '{}' or ${i}.business_id <> all ((select negocios_en_permiso())::text[]) end) or articulo_permitido(${i}.business_id, ${i}.template_id, ${i}.subcategory_id, ${i}.created_at))`;
+/* La novedad u oferta ligada a un artículo que su control no deja salir tampoco sale (la que no lleva artículo, sí). `p` es el alias de business_posts. */
+export const NOVEDAD_CONTROL_OK = (p: string) => `(${p}.item_id is null or novedad_permitida(${p}.item_id))`;
+
 /* Menú (Comida): el plato que no se quitó y que To'Latino no ocultó. CA-2a (cambio 2) · Uno que salió de una plantilla (template_id) y sigue sin precio
    no sale, en ninguna categoría: la regla del disparador items_plantilla_sin_precio (0519), que además impide venderlo. Arreglo de CA-5 (0522) · Lo
    mismo con lo propio del alta (subcategory_id sin plantilla: lo que el dueño escribe a mano al publicar); el panel no pone subcategoría a lo suyo. Escrita aquí y en
    PRODUCTO_MERCADO_VIVO tal cual (sin llamar a otra función: el extractor de sql9u no llega a desplegar las consultas de lib/platos-guardados.ts con un
    nivel más; guardián servicioSinPrecioOculto). */
-export const PLATO_VIVO = (i: string) => `${i}.module = 'menu' and ${i}.removed_at is null and ${i}.status = 'live' and not ((${i}.template_id is not null or ${i}.subcategory_id is not null) and ${i}.price_cents <= 0)`;
+export const PLATO_VIVO = (i: string) => `${i}.module = 'menu' and (((${i}.template_id is null or ${i}.template_id <> all ((select plantillas_con_control())::bigint[])) and case when ${i}.subcategory_id is not null then ${i}.subcategory_id <> all ((select subcategorias_en_permiso())::text[]) else (select subcategorias_en_permiso()) = '{}' or ${i}.business_id <> all ((select negocios_en_permiso())::text[]) end) or articulo_permitido(${i}.business_id, ${i}.template_id, ${i}.subcategory_id, ${i}.created_at)) and ${i}.removed_at is null and ${i}.status = 'live' and not ((${i}.template_id is not null or ${i}.subcategory_id is not null) and ${i}.price_cents <= 0)`;
 /* 9t · Mercados (lib/merc-publico.ts mercPublico): el producto que no se quitó y que To'Latino no ocultó (lo de 21+ o solo en la tienda también sale,
    con «Cómo llegar»). Tiendas, y la tienda de Auto, Hogar y Transporte (lib/apartados.ts tiendaVenta): lo que se vende en la app (sin 21+ ni solo en la
    tienda, ni alcohol: EL predicado de 9al-5,
@@ -17,15 +28,15 @@ export const PLATO_VIVO = (i: string) => `${i}.module = 'menu' and ${i}.removed_
    lib/platos-guardados.ts (consultasSinComprobar); el guardián alcoholVentaDecidida exige que sea idéntico). Las fichas y los platos guardados (lib/platos-guardados.ts) leen esto mismo.
    CA-2a · En Mercados, un producto de plantilla sin precio no sale (la regla de PLATO_VIVO). ARTICULO_TIENDA_VIVO no lo repite: exige sell y status
    'live', y la base (0519, items_plantilla_sin_precio) rechaza un producto de plantilla vivo, a la venta y a $0. */
-export const PRODUCTO_MERCADO_VIVO = (i: string) => `${i}.module = 'shop' and ${i}.removed_at is null and ${i}.status = 'live' and not ((${i}.template_id is not null or ${i}.subcategory_id is not null) and ${i}.price_cents <= 0)`;
-export const ARTICULO_TIENDA_VIVO = (i: string) => `${i}.module = 'shop' and ${i}.removed_at is null and ${i}.sell and not ${i}.in_store_only and ${i}.age_min = 0 and not coalesce(${i}.age_min > 0 or ${i}.alcohol_class is not null or ${i}.restricted = 'alcohol', false) and ${i}.status = 'live'`;
+export const PRODUCTO_MERCADO_VIVO = (i: string) => `${i}.module = 'shop' and (((${i}.template_id is null or ${i}.template_id <> all ((select plantillas_con_control())::bigint[])) and case when ${i}.subcategory_id is not null then ${i}.subcategory_id <> all ((select subcategorias_en_permiso())::text[]) else (select subcategorias_en_permiso()) = '{}' or ${i}.business_id <> all ((select negocios_en_permiso())::text[]) end) or articulo_permitido(${i}.business_id, ${i}.template_id, ${i}.subcategory_id, ${i}.created_at)) and ${i}.removed_at is null and ${i}.status = 'live' and not ((${i}.template_id is not null or ${i}.subcategory_id is not null) and ${i}.price_cents <= 0)`;
+export const ARTICULO_TIENDA_VIVO = (i: string) => `${i}.module = 'shop' and (((${i}.template_id is null or ${i}.template_id <> all ((select plantillas_con_control())::bigint[])) and case when ${i}.subcategory_id is not null then ${i}.subcategory_id <> all ((select subcategorias_en_permiso())::text[]) else (select subcategorias_en_permiso()) = '{}' or ${i}.business_id <> all ((select negocios_en_permiso())::text[]) end) or articulo_permitido(${i}.business_id, ${i}.template_id, ${i}.subcategory_id, ${i}.created_at)) and ${i}.removed_at is null and ${i}.sell and not ${i}.in_store_only and ${i}.age_min = 0 and not coalesce(${i}.age_min > 0 or ${i}.alcohol_class is not null or ${i}.restricted = 'alcohol', false) and ${i}.status = 'live'`;
 /* La sección del menú que se ve en la página («Se ve en tu página»). */
 export const SECCION_MENU_VISIBLE = (s: string) => `${s}.module = 'menu' and ${s}.removed_at is null and ${s}.visible`;
 
 /* Servicios de Auto y Hogar, Doctores y Profesionales: se vende en línea, no lo ocultó To'Latino y no es un extra. E-1 (cambio 2), CA-2a: un servicio ligado
    a una subcategoría o plantilla y sin precio (lib/oficios.ts tienePrecio: $0, salvo el diagnóstico con su precio aparte) nunca sale, aunque algo lo hubiera
    dejado a la venta o la categoría se haya apagado. */
-export const SERVICIO_VIVO = (i: string) => `${i}.module = 'svc' and ${CON_PRECIO_CATALOGO(i)} and ${i}.removed_at is null and ${i}.sell and ${i}.status = 'live' and not ${i}.is_extra`;
+export const SERVICIO_VIVO = (i: string) => `${i}.module = 'svc' and ${CON_PRECIO_CATALOGO(i)} and ${CONTROL_OK(i)} and ${i}.removed_at is null and ${i}.sell and ${i}.status = 'live' and not ${i}.is_extra`;
 /* CA-2a (cambio 1 de la revisión de docs/diseno/plan/catalogo-abierto.md; antes AUTO_CON_PRECIO, solo NEG-AUTO) · «Sin precio no se vende»: un servicio
    ligado a una subcategoría o a una plantilla no sale a $0 (salvo el diagnóstico con su precio aparte). 22 dic (hallazgo E) · Ya NO depende de que la
    categoría tenga la experiencia encendida (catalog_on): esas dos columnas solo las pone el catálogo, así que apagar una categoría (Auto incluida) no deja
@@ -49,7 +60,7 @@ export const SERVICIOS_CONTADOS = (b: string) =>
 
 /* Servicios de Belleza (citas): lo que se reserva con alguien (rentas, ventas y autos tienen su propio módulo). Los extras se listan aparte. S-1 · Lo del
    catálogo sin precio no sale ni se reserva, servicio o extra: la ficha, Buscar, la lista de la categoría y la reserva leen esto. */
-export const SERVICIO_BELLEZA = (i: string) => `${i}.module = 'svc' and ${CON_PRECIO_CATALOGO(i)} and ${i}.removed_at is null and ${i}.sell and ${i}.status <> 'hidden' and coalesce(${i}.svc_kind, '') not in ('renta', 'venta', 'auto')`;
+export const SERVICIO_BELLEZA = (i: string) => `${i}.module = 'svc' and ${CON_PRECIO_CATALOGO(i)} and ${CONTROL_OK(i)} and ${i}.removed_at is null and ${i}.sell and ${i}.status <> 'hidden' and coalesce(${i}.svc_kind, '') not in ('renta', 'venta', 'auto')`;
 
 /* Quien recibe citas y sale en la página (lib/citas.ts gente(): activo, en la página, sin ocultar por To'Latino, que recibe citas). */
 export const PERSONA_RECIBE = (m: string) => `${m}.status = 'active' and ${m}.show_on_page and ${m}.hidden_by_admin is null and ${m}.takes_bookings`;

@@ -7,6 +7,7 @@ import { EMER_AUTO } from "./solicitudes";
 import { rotulosEsp } from "./esp-etiquetas";
 import { AUTO } from "./cobro/auto";
 import { HOGAR } from "./cobro/hogar";
+import { CONTROL_OK } from "./visible-publico";
 
 /* Servicios de Auto y Hogar (Fase 4 · 4a). Diseño: dash2-asv.js (Servicios de Auto, una sola lista para panel, ficha,
    Booking y Super Admin), neg-hogar-listing.js / neg-hogar-book.js (Hogar), dash2-cat.js blocksB (Tu herramienta).
@@ -37,12 +38,14 @@ export type Oficio = {
 };
 export type Herramienta = { rate: number; warrM: number | null; warrMi: number | null; cut: number | null; zone: number | null; h24: boolean; eta: number; bays: number | null };
 export type PolOficio = { auto: boolean; resp: number; dep: number; cxh: number; pick: boolean; exp: number; kinds: string[]; bigOver: number | null; big: number | null; min: number | null };
+/* Un sugerido de Auto u Hogar: sus datos son los de su motor (Attrs), sin los que solo lleva una plantilla de otra categoría (lib/attrs-plantilla.ts). */
+export type SugOficio = Omit<Plantilla, "a"> & { a: Attrs };
 export type OfiPanel = {
   rubro: Rubro; secciones: { id: string; name: Bi; sort: number }[]; servicios: Oficio[]; tool: Herramienta; pol: PolOficio; on: boolean;
   off: { svc: string | null; citas: string | null }; model: string;
   rentas: { id: string; n: Bi; p: number; dep: number; on: boolean; quedan: number }[];
   /* Especialidades del negocio (en el orden de businesses.subcategory_ids), sus perfiles y sus servicios sugeridos encendidos. Solo hay algo si alguna subcategoría tiene perfil. */
-  espec: { id: string; name: Bi }[]; perfiles: Record<string, Perfil>; sug: Plantilla[];
+  espec: { id: string; name: Bi }[]; perfiles: Record<string, Perfil>; sug: SugOficio[];
   /* «Datos de tu especialidad»: lo que el negocio guardó en category_attrs.esp (interruptores true/false y listas cerradas). */
   esp: Record<string, unknown>;
   /* Nombre de toda subcategoría a la que está ligado algún servicio del negocio (aunque ya no sea una de sus especialidades vivas): la pantalla nunca muestra el id. */
@@ -92,8 +95,8 @@ export async function oficiosPanel(negocio: string, cat: string): Promise<OfiPan
   // Catálogo por subcategoría: solo las especialidades vivas cuentan. Una consulta de perfiles y, solo si alguna tiene perfil, una de plantillas (sin N+1). Sin perfil, nada cambia.
   // CA-7a (H2) · Solo de una categoría encendida: cargada y apagada, el panel no enseña nada nuevo.
   const perfiles = await perfilesEncendidosDe(cat, V.map((v) => v.id));
-  let espec: { id: string; name: Bi }[] = [], sug: Plantilla[] = [];
-  if (perfiles.size) { sug = await plantillasDe([...perfiles.keys()]); espec = V; }
+  let espec: { id: string; name: Bi }[] = [], sug: SugOficio[] = [];
+  if (perfiles.size) { sug = (await plantillasDe([...perfiles.keys()])) as SugOficio[]; espec = V; }
   const subNombres = SN;
   // CA-2a, hallazgo E · «Pon el precio» en todo servicio del catálogo (la misma regla que CON_PRECIO_CATALOGO), esté o no encendida la categoría. `con` no sale a la pantalla.
   const servicios = I.rows.map(({ con, ...s }) => (con && !tienePrecio(cat, s.k, s.cents, s.dur, s.a, s.gratis) ? { ...s, sinPrecio: true } : s));
@@ -264,7 +267,7 @@ const DERIVADAS = ["walkin", "cita", "domicilio", "diagfree", "presfree", "hora"
 export async function recalcularFiltros(c: PoolClient, negocio: string) {
   const r = (await c.query(
     `select b.category_id as cat, b.filter_values as fv, coalesce(b.category_attrs->'esp', '{}'::jsonb) as esp, b.modules_on as mods, coalesce(t.h24, false) as h24, coalesce(t.warranty_months, 0) as warr, coalesce(p.deposit_cents, 0) as dep,
-            coalesce((select jsonb_agg(jsonb_build_object('k', i.svc_kind, 'c', i.price_cents, 'a', i.svc_attrs)) from items i where i.business_id = b.id and i.module = 'svc' and i.removed_at is null and i.sell and i.status = 'live'), '[]') as svc
+            coalesce((select jsonb_agg(jsonb_build_object('k', i.svc_kind, 'c', i.price_cents, 'a', i.svc_attrs)) from items i where i.business_id = b.id and i.module = 'svc' and i.removed_at is null and i.sell and i.status = 'live' and ${CONTROL_OK("i")}), '[]') as svc
        from businesses b left join trade_settings t on t.business_id = b.id left join booking_policies p on p.business_id = b.id where b.id = $1`, [negocio])).rows[0] as
     { cat: string; fv: string[]; esp: Record<string, unknown>; mods: string[]; h24: boolean; warr: number; dep: number; svc: { k: string; c: number; a: Attrs }[] } | undefined;
   if (!r || !rubroDe(r.cat)) return;

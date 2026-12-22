@@ -126,7 +126,7 @@ export function NocheEstado({ x, es }: { x: NocheVista; es: boolean }) {
             <div className="px-[15px] py-0.5">
               <div className="flex justify-between gap-3 py-[11px]"><span className="text-[12.5px] font-semibold">{E2("Depósito", "Deposit")}{x.pago.l4 ? <span className="ml-1.5 font-mono text-[9.5px] text-ink/60">{`${(x.pago.marca ?? "").toUpperCase()} ·· ${x.pago.l4}`}</span> : null}</span>
                 <span className="text-[12.5px] font-bold">{dep ? `${usdN(dep)}${depEstado ? ` · ${depEstado}` : ""}` : E2("Sin depósito", "No deposit")}</span></div>
-              <div className="flex justify-between gap-3 border-t border-ink/[.06] py-[11px]"><span className="text-[12.5px] font-semibold">{E2("Mínimo", "Minimum")}</span><span className="text-right text-[12.5px] font-bold">{`${x.puerta[es ? "es" : "en"]} · ${E2("es consumo, no un cargo aparte", "it is spend, not an extra fee")}`}</span></div>
+              <div className="flex justify-between gap-3 border-t border-ink/[.06] py-[11px]"><span className="text-[12.5px] font-semibold">{x.gratis ? E2("La mesa", "The table") : E2("Mínimo", "Minimum")}</span><span className="text-right text-[12.5px] font-bold">{x.gratis ? x.puerta[es ? "es" : "en"] : `${x.puerta[es ? "es" : "en"]} · ${E2("es consumo, no un cargo aparte", "it is spend, not an extra fee")}`}</span></div>
             </div>
           </div>)}
         <div className="flex flex-col gap-2.5">

@@ -1,5 +1,5 @@
 import "server-only";
-import { CON_PRECIO_CATALOGO } from "./visible-publico";
+import { CONTROL_OK, CON_PRECIO_CATALOGO } from "./visible-publico";
 import { cfgSql, valores } from "./config";
 import type { Pool, PoolClient } from "pg";
 import { cobrarOperacion, comision, devolucionesDe, devolverAlCancelar, registrarRetencion, soltarRetencion, soltarSuelta, type Retenida } from "./cobros";
@@ -14,6 +14,7 @@ import { kindFeDe } from "./fe-comun";
 import { FRANJAS, taparNumeros } from "./visitas-inm-comun";
 import { pasarela } from "./pagos/pasarela";
 import { bancoPide } from "./pagos/verificacion";
+import { precioCambio } from "./total-servicio";
 
 /* Inscribirse en un curso, programa o membresía (Fase 4 · 4ee · fase4-edu-ninos-deporte.md §3 y §4ee · neg-edu-flow.js).
    - Una inscripción es una operación `enrollment` (I-4101…). Lo que importa se COPIA al enviar (precio, matrícula, plan, certificado,
@@ -59,15 +60,15 @@ async function contexto(c: Q, negocio: string): Promise<(Ctx & { rubro: RubroIns
   const kf = rubro === "fe" ? kindFeDe(x.tipo, x.ovFe) : null;
   return { ...x, rubro, kn, neutro: kn === "terapia" || kn === "familia" || kf === "consejo" || kf === "oracion", reply: rubro === "fe" ? x.feReply : x.reply };
 }
-type Svc = { id: string; k: KindInsc; name: Bi; cents: number; mat: number; plan: number; g1: boolean; lvl: boolean; team: boolean; sem: number | null; horas: number | null;
+type Svc = { id: string; k: KindInsc; name: Bi; cents: number; gratis: boolean; mat: number; plan: number; g1: boolean; lvl: boolean; team: boolean; sem: number | null; horas: number | null;
   cert: Bi | null; certBy: Bi | null; oficial: boolean; no: Bi[]; inc: Bi[]; foto: string | null; fe: string | null; dur: boolean };
-const SVC_SQL = `select i.id::text, i.svc_kind as k, i.name, i.price_cents as cents, coalesce(i.deposit_cents, 0) as mat, coalesce((i.svc_attrs->>'plan_n')::int, 0) as plan,
+const SVC_SQL = `select i.id::text, i.svc_kind as k, i.name, i.price_cents as cents, i.is_free as gratis, case when i.is_free then 0 else coalesce(i.deposit_cents, 0) end as mat, coalesce((i.svc_attrs->>'plan_n')::int, 0) as plan,
             coalesce((i.svc_attrs->>'g1')::boolean, false) as g1, coalesce((i.svc_attrs->>'lvl')::boolean, false) as lvl, coalesce((i.svc_attrs->>'team')::boolean, false) as team,
             (i.svc_attrs->>'sem')::int as sem, (i.svc_attrs->>'horas')::int as horas, i.svc_attrs->'cert' as cert, i.svc_attrs->'certBy' as "certBy",
             coalesce((i.svc_attrs->>'oficial')::boolean, false) as oficial, coalesce(i.svc_attrs->'no', '[]'::jsonb) as no, coalesce(i.svc_attrs->'inc', '[]'::jsonb) as inc, i.photos[1] as foto,
             i.svc_attrs->>'fe' as fe, (i.svc_attrs ? 'dur') as dur
        from items i where i.business_id = $1 and i.id = $2::bigint and i.module = 'svc' and i.removed_at is null and i.sell and i.status = 'live' and not i.is_extra
-        and i.svc_kind = any($3::text[]) and ${CON_PRECIO_CATALOGO("i")}`;
+        and i.svc_kind = any($3::text[]) and ${CONTROL_OK("i")} and ${CON_PRECIO_CATALOGO("i")}`;
 async function servicio(c: Q, negocio: string, id: string): Promise<Svc | null> {
   return (await c.query<Svc>(SVC_SQL, [negocio, id, KINDS_INSC])).rows[0] ?? null;
 }
@@ -165,9 +166,9 @@ export async function bookingInsc(negocio: string, svcId: string, userId: string
 }
 
 /* ── Inscribirme ── */
-export type InscIn = { svc: string; grupo?: string | null; banda?: string | null; para: Para; tutor?: boolean; nino?: unknown; nivel?: string | null; equipo?: string | null; nota?: string;
+export type InscIn = { vistoGratis?: boolean; svc: string; grupo?: string | null; banda?: string | null; para: Para; tutor?: boolean; nino?: unknown; nivel?: string | null; equipo?: string | null; nota?: string;
   plan?: boolean; sms?: boolean; pm?: string | null; clave: string; fecha?: string | null; franja?: string | null };
-type Res = { ok: true; numero: string } | { ok: false; msg: Bi; tarjeta?: true; grupo?: true; espera?: true; verificar?: import("./pagos/pasarela").Verificar };
+type Res = { ok: true; numero: string } | { ok: false; msg: Bi; precio?: true; tarjeta?: true; grupo?: true; espera?: true; verificar?: import("./pagos/pasarela").Verificar };
 const inicioTs = (ymd: string, min: number | null, tz: string) => ({ sql: `(($1::date + make_interval(mins => $2::int)) at time zone $3)`, args: [ymd, min ?? 480, tz] });
 export async function inscribirme(userId: string, negocio: string, f: InscIn, entorno: string, ip: string | null): Promise<Res> {
   if (!UUID.test(String(f?.clave)) || !ID.test(String(f?.svc))) return no("Revisa tu solicitud y vuelve a intentarlo.", "Check your request and try again.");
@@ -192,6 +193,8 @@ export async function inscribirme(userId: string, negocio: string, f: InscIn, en
     const x = await contexto(c, negocio);
     const s = x ? await servicio(c, negocio, String(f.svc)) : null;
     if (!x || !s || (x.rubro === "fe" && !pideFe(s, x.neutro || NEUTRO_FE.test(`${s.name.es} ${s.name.en}`)))) { await c.query("rollback"); return no("Eso no se pide en línea.", "That is not requested online."); }
+    const cambio = precioCambio(f.vistoGratis, s);
+    if (cambio) { await c.query("rollback"); return no(cambio.es, cambio.en, { precio: true }); }
     if (x.off.svc) { await c.query("rollback"); return no(`${x.name} no recibe inscripciones en línea por ahora: llama al lugar.`, `${x.name} is not taking online enrollments right now: call the place.`); }
     // Iglesias con Free recibe solicitudes, hasta 10 al mes (§6 #6); Educación, Niños y Deporte siguen con Pro.
     if (x.plan !== "pro" && x.rubro !== "fe") { await c.query("rollback"); return no(`Aquí no te inscribes por la app: llama o escribe a ${x.name}.`, `You do not enroll in the app here: call or message ${x.name}.`); }
@@ -265,7 +268,7 @@ export async function inscribirme(userId: string, negocio: string, f: InscIn, en
     // Lo que importa se COPIA al enviar.
     const neutro = x.neutro || (x.rubro === "fe" && NEUTRO_FE.test(`${s.name.es} ${s.name.en}`));
     const fLabel = modoFecha && franja ? { es: `${fechaCorta(String(f.fecha), true)} · ${franja[1]}`, en: `${fechaCorta(String(f.fecha), false)} · ${franja[2]}` } : null;
-    const det = { rubro: x.rubro, k: s.k, item_id: s.id, svc: s.name, group_id: g?.id ?? null, band_id: b?.id ?? null, group: fLabel ?? (g ? g.label : b ? b.label : null), starts_on: modoFecha ? String(f.fecha) : g?.inicio ?? null, ends_on: g?.fin ?? null,
+    const det = { ...(s.gratis ? { gratis: true } : {}), rubro: x.rubro, k: s.k, item_id: s.id, svc: s.name, group_id: g?.id ?? null, band_id: b?.id ?? null, group: fLabel ?? (g ? g.label : b ? b.label : null), starts_on: modoFecha ? String(f.fecha) : g?.inicio ?? null, ends_on: g?.fin ?? null,
       fecha: modoFecha || undefined, franja: franja ? franja[0] : undefined,
       start_min: franja ? franja[3] : g?.min ?? null, dows: g?.dows ?? [], for: para, guardian_ok: para === "hijo", level: nivel, team_name: equipo || null, price_cents: s.cents, mat_cents: s.k === "curso" ? s.mat : 0,
       mat_app: mat, plan_n: planN, cert: s.cert, cert_by: s.certBy, oficial: s.oficial, no: s.no, contract_m: x.rubro === "dep" && s.k === "mes" ? x.contrato : 0,
@@ -781,6 +784,7 @@ export async function vencerInsc(f: { negocio?: string; userId?: string; numero?
 
 /* ── Vistas ── */
 export type InscVista = {
+  gratis: boolean; // 0536 · el negocio marcó el servicio «Gratis»
   // 9v · Las devoluciones que no están hechas: en camino o que no salieron (cobros › devolucionesDe).
   devolucion: { camino: number; fallida: number };
   numero: string; estado: string; detalle: string | null; rubro: RubroInsc; k: KindInsc; svc: Bi; grupo: Bi | null; inicio: string | null; fin: string | null; cuando: Bi;
@@ -813,7 +817,7 @@ async function vista(o: Op, cliente: boolean): Promise<InscVista> {
   return {
     numero: o.num, estado: o.status, detalle: o.detail, rubro: o.det.rubro as RubroInsc, k, svc: o.det.svc as Bi, grupo: (o.det.group as Bi) ?? null, inicio: (o.det.starts_on as string) ?? null,
     fin: (o.det.ends_on as string) ?? null, cuando: { es: cuandoInsc(o.det, true).replace(/^ · /, ""), en: cuandoInsc(o.det, false).replace(/^ · /, "") },
-    para: o.det.for as Para, nivel: (o.det.level as Nivel) ?? null, equipo: (o.det.team_name as string) ?? null, precio: Number(o.det.price_cents ?? 0), mat: o.mat,
+    para: o.det.for as Para, nivel: (o.det.level as Nivel) ?? null, equipo: (o.det.team_name as string) ?? null, precio: Number(o.det.price_cents ?? 0), gratis: o.det.gratis === true, mat: o.mat,
     matLocal: o.mat ? 0 : Number(o.det.mat_cents ?? 0), pago: o.pay, monto: o.amount ?? o.mat, devuelto: o.refunded ?? 0,
     devolucion: await devolucionesDe(o.id),
     plan: t ? { cal: t.schedule, pagadas, texto: t.text } : null, cert: (o.det.cert as Bi) ?? null, oficial: !!o.det.oficial, certDado: !!o.det.cert_given,

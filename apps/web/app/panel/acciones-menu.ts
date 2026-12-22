@@ -201,13 +201,14 @@ export async function platoMover(negocio: string, itemId: string, dir: number): 
 
 /* ── Duplicar / quitar un plato ── */
 /* Arreglo de CA-5 · La copia conserva la subcategoría: la copia de un plato o producto del alta, sin precio todavía, sigue oculta y sin vender
-   (PLATO_VIVO, PRODUCTO_MERCADO_VIVO y el disparador de la 0522); sin ella salía a $0 en la página. */
+   (PLATO_VIVO, PRODUCTO_MERCADO_VIVO y el disparador de la 0522); sin ella salía a $0 en la página.
+   CA-7a, P2 · Y su plantilla, su edad, «solo en la tienda» y su alcohol: copiar no le quita el control a nada. */
 export async function platoDuplicar(negocio: string, itemId: string): Promise<Res & { id?: string }> {
   if (!ID.test(itemId)) return no("Ese plato no existe.", "That item doesn’t exist.");
   return hacer(negocio, async (c, a) => {
     const r = (await c.query<{ id: string }>(
-      `insert into items (business_id, module, section_id, name, descr, price_cents, unit, tax_pct, photos, sell, channels, stock_mode, stock_left, stock_par, stock_day, max_qty, tags, extra_min, avail, av, group_ids, restricted, sort, subcategory_id)
-       select business_id, module, section_id, jsonb_set(name, '{es}', to_jsonb(left(name->>'es' || ' (copia)', 60))), descr, price_cents, unit, tax_pct, photos, sell, channels, stock_mode, stock_left, stock_par, stock_day, max_qty, tags, extra_min, avail, av, group_ids, restricted, sort + 1, subcategory_id
+      `insert into items (business_id, module, section_id, name, descr, price_cents, unit, tax_pct, photos, sell, channels, stock_mode, stock_left, stock_par, stock_day, max_qty, tags, extra_min, avail, av, group_ids, template_id, age_min, in_store_only, alcohol_class, alcohol_ml, restricted, sort, subcategory_id)
+       select business_id, module, section_id, jsonb_set(name, '{es}', to_jsonb(left(name->>'es' || ' (copia)', 60))), descr, price_cents, unit, tax_pct, photos, sell, channels, stock_mode, stock_left, stock_par, stock_day, max_qty, tags, extra_min, avail, av, group_ids, template_id, age_min, in_store_only, alcohol_class, alcohol_ml, restricted, sort + 1, subcategory_id
          from items where id = $2::bigint and business_id = $1 and removed_at is null returning id::text`, [a.negocio.id, itemId])).rows[0];
     if (!r) return no("Ese plato ya no está en tu menú.", "That item is no longer on your menu.");
     await auditar(c, a, "menu.plato.duplicar", null, { de: itemId, nuevo: r.id });

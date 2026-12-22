@@ -299,10 +299,11 @@ export async function caso(s: Staff, id: string) {
     return { ...base, negocio, reclamo: cl ? { ...cl, quien_tel: telefonoBonito(cl.quien_tel), suya: await esSuPersona(db(), s.id, cl.quien_id, cl.dueno_id) } : null };
   }
   if (q.queue === "lic") {
-    const l = (await db().query<{ id: string; status: string; title: string; can: string; number: string | null; label: string; checked: string | null; url: string; site: string; next: string | null }>(
-      `select l.id::text, l.status, coalesce(nullif(l.title, '{}'::jsonb), k.title)->>'es' as title, k.can->>'es' as can, l.number, k.number_label as label,
+    const l = (await db().query<{ id: string; status: string; title: string; can: string; number: string | null; label: string; checked: string | null; url: string; site: string; next: string | null; vence: string | null; estado: string; permiso: string[]; kind: string }>(
+      `select l.id::text, l.status, l.kind, l.expires_on::text as vence, coalesce(l.state, ci.state) as estado,
+              array(select distinct r.license_class from license_rules r where r.kind = l.kind order by 1) as permiso, coalesce(nullif(l.title, '{}'::jsonb), k.title)->>'es' as title, k.can->>'es' as can, l.number, k.number_label as label,
               l.checked_at as checked, k.registry_url as url, k.registry_site as site, l.next_review::text as next
-         from licenses l join license_kinds k on k.key = l.kind where l.id = $1::bigint`, [q.subject_id])).rows[0];
+         from licenses l join license_kinds k on k.key = l.kind join cities ci on ci.id = l.city_id where l.id = $1::bigint`, [q.subject_id])).rows[0];
     // 9al-7 · Una licencia de LICOR se verifica con dos personas contra el registro del PLCB (app/admin/ColasAlcohol.tsx): su detalle propio.
     const alcLic = l ? await (await import("./admin-alcohol")).licAlcDeLicencia(s, l.id) : null;
     return { ...base, negocio, licencia: l ?? null, alcLic, puedeLicAlc: s.puede("colas", "aprobar") && colasVisibles(s).includes("lic") && !suyoN && !suyoP && !pk.desconocido };

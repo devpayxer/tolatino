@@ -1,5 +1,5 @@
 import "server-only";
-import { CON_PRECIO_CATALOGO } from "./visible-publico";
+import { CONTROL_OK, CON_PRECIO_CATALOGO } from "./visible-publico";
 import { diasEspeciales, rangosDia } from "./dias-especiales";
 import { cfgSql, valor } from "./config";
 import { randomInt } from "node:crypto";
@@ -10,10 +10,11 @@ import { contar, dineroAlCancelar, dineroAlCancelarCliente, dineroAlNegocio, pid
 import { db, tx } from "./db";
 import { hayAcceso, ponerAcceso, qAcceso, txAcceso, type Acceso } from "./acceso-db";
 import { herramientaNoche, NOCHE_SQL } from "./noche";
-import { diaNoche, hNoche, usdN, type Bi } from "./noche-comun";
+import { diaNoche, hNoche, mesaGratisL, usdN, type Bi } from "./noche-comun";
 import { pasarela } from "./pagos/pasarela";
 import { bancoPide } from "./pagos/verificacion";
 import { dosIdiomas } from "@/lib/dos-idiomas";
+import { precioCambio } from "./total-servicio";
 
 /* La lista de la noche y la mesa / VIP (Fase 4 · 4nc · fase4-noche.md §3 y §4nc · neg-noche-flow.js).
    - Una lista o una mesa es una operación `night` (N-7101…). La noche es la fecha de la tarde en que abre (corte 6 AM).
@@ -36,14 +37,14 @@ const no = (es: string, en: string, extra?: Record<string, true>) => ({ ok: fals
 /* 9n-3 · `base` = noche_corte_min de Configuración (360 = 6 PM de fábrica): el corte nunca cae a menos de 2 h antes de la llegada. Con 360 es el de siempre. */
 export const corteMin = (llegada: number, base: number) => Math.max(0, Math.min(base, llegada - 120));
 
-type Svc = { id: string; k: "lista" | "mesa" | "vip"; name: Bi; desc: Bi; cents: number; pax: number; tables: number; dep: number; hr: boolean; until: number | null; inc: Bi[]; foto: string | null; dows: number[] };
+type Svc = { id: string; k: "lista" | "mesa" | "vip"; name: Bi; desc: Bi; cents: number; gratis: boolean; pax: number; tables: number; dep: number; hr: boolean; until: number | null; inc: Bi[]; foto: string | null; dows: number[] };
 async function servicio(c: Q, negocio: string, id: string): Promise<Svc | null> {
   return (await c.query<Svc>(
     `select i.id::text, i.svc_kind as k, i.name, coalesce(i.descr, '{"es":"","en":""}'::jsonb) as desc, i.price_cents as cents, coalesce((i.svc_attrs->>'pax')::int, 10) as pax,
-            greatest(1, coalesce((i.svc_attrs->>'tables')::int, 1)) as tables, coalesce(i.deposit_cents, 0) as dep, coalesce((i.svc_attrs->>'hr')::boolean, false) as hr,
+            greatest(1, coalesce((i.svc_attrs->>'tables')::int, 1)) as tables, case when i.is_free then 0 else coalesce(i.deposit_cents, 0) end as dep, i.is_free as gratis, coalesce((i.svc_attrs->>'hr')::boolean, false) as hr,
             (i.svc_attrs->>'until')::int as until, coalesce(i.svc_attrs->'inc', '[]'::jsonb) as inc, i.photos[1] as foto,
             coalesce((select array_agg(x::int) from jsonb_array_elements_text(coalesce(i.svc_attrs->'dows', '[]'::jsonb)) x), '{}') as dows
-       from items i where i.id = $2::bigint and i.business_id = $1 and i.module = 'svc' and i.removed_at is null and i.sell and i.status = 'live' and i.svc_kind in ('lista', 'mesa', 'vip') and ${CON_PRECIO_CATALOGO("i")}`, [negocio, id])).rows[0] ?? null;
+       from items i where i.id = $2::bigint and i.business_id = $1 and i.module = 'svc' and i.removed_at is null and i.sell and i.status = 'live' and i.svc_kind in ('lista', 'mesa', 'vip') and ${CONTROL_OK("i")} and ${CON_PRECIO_CATALOGO("i")}`, [negocio, id])).rows[0] ?? null;
 }
 
 /* El local y sus 7 noches: si abre, a qué hora abre y cierra (minutos desde las 12 PM), el cover de esa noche y los minutos de ahora. */
@@ -116,8 +117,8 @@ export async function bookingNoche(negocio: string, svcId: string, userId: strin
 }
 
 /* ── Anotarse en la lista / pedir la mesa ── */
-export type NocheIn = { svc: string; noche: string; llega: number; pax: number; ocasion?: string | null; nota?: string; sms?: boolean; pm?: string | null; clave: string };
-type Res = { ok: true; numero: string } | { ok: false; msg: Bi; tarjeta?: true; hora?: true; verificar?: import("./pagos/pasarela").Verificar };
+export type NocheIn = { vistoGratis?: boolean; svc: string; noche: string; llega: number; pax: number; ocasion?: string | null; nota?: string; sms?: boolean; pm?: string | null; clave: string };
+type Res = { ok: true; numero: string } | { ok: false; msg: Bi; precio?: true; tarjeta?: true; hora?: true; verificar?: import("./pagos/pasarela").Verificar };
 export async function reservarNoche(userId: string, negocio: string, f: NocheIn, entorno: string): Promise<Res> {
   if (!UUID.test(String(f?.clave)) || !ID.test(String(f?.svc)) || !YMD.test(String(f?.noche))) return no("Revisa tu solicitud y vuelve a intentarlo.", "Check your request and try again.");
   const nota = String(f.nota ?? "").replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").trim().slice(0, 200);
@@ -135,6 +136,8 @@ export async function reservarNoche(userId: string, negocio: string, f: NocheIn,
     const x = await contexto(c, negocio);
     const s = x ? await servicio(c, negocio, String(f.svc)) : null;
     if (!x || !s) { await c.query("rollback"); return no("Eso no se pide en línea.", "That is not requested online."); }
+    const cambio = precioCambio(f.vistoGratis, s);
+    if (cambio) { await c.query("rollback"); return no(cambio.es, cambio.en, { precio: true }); }
     if (!(x.mods ?? []).includes("rsv") || x.off.rsv || x.off.svc) { await c.query("rollback"); return no(`${x.name} no toma listas ni mesas en línea por ahora: llama al local.`, `${x.name} is not taking lists or tables online right now: call the venue.`); }
     const lista = s.k === "lista";
     if (!(pax >= 1 && pax <= Math.min(s.pax, lista ? 20 : 50))) { await c.query("rollback"); return no(`Hasta ${Math.min(s.pax, lista ? 20 : 50)} personas.`, `Up to ${Math.min(s.pax, lista ? 20 : 50)} people.`); }
@@ -175,7 +178,7 @@ export async function reservarNoche(userId: string, negocio: string, f: NocheIn,
     let code = "";
     for (let k = 0; k < 50 && (!code || usados.has(code)); k++) code = String(randomInt(1000, 10000));
     // Lo de la puerta se COPIA al enviar: si el local cambia la herramienta después, lo enviado no cambia.
-    const det = { k: s.k, item: s.id, svc: s.name, night: f.noche, arrive: llega, occ: ocasion, door_cents: lista ? s.cents : null, list_until: lista ? h.listaHasta : null,
+    const det = { ...(s.gratis ? { gratis: true } : {}), k: s.k, item: s.id, svc: s.name, night: f.noche, arrive: llega, occ: ocasion, door_cents: lista ? s.cents : null, list_until: lista ? h.listaHasta : null,
       cover_cents: N.cover, after: N.after, min_cents: lista || s.hr ? null : s.cents, hr: s.hr, edad: h.edad, hold: x.hold, sms: f.sms !== false, cut: lista ? null : corteMin(llega, await valor("noche_corte_min")), inc: s.inc };
     const op = (await c.query<{ id: string }>(
       `insert into operations (number, kind, city_id, business_id, user_id, status, scheduled_at, duration_min, buffer_min, customer_note, details, party_size, night_date, door_code,
@@ -247,6 +250,7 @@ export function puertaTexto(det: Record<string, unknown>, es: boolean): string {
     const p = Number(det.door_cents ?? 0), u = det.list_until == null ? null : Number(det.list_until);
     return `${p ? E2(`${usdN(p)} por persona`, `${usdN(p)} per person`) : E2("Gratis", "Free")}${u != null ? E2(` antes de las ${hNoche(u)}`, ` before ${hNoche(u)}`) : ""}`;
   }
+  if (det.gratis === true) return mesaGratisL(Number(det.cover_cents ?? 0), (det.after as { min: number; cents: number } | null) ?? null, det.arrive == null ? null : Number(det.arrive), es);
   return det.min_cents ? E2(`Mínimo ${usdN(Number(det.min_cents))} en consumo`, `${usdN(Number(det.min_cents))} minimum spend`) : E2("Sin mínimo", "No minimum");
 }
 export async function avisarNocheNueva(numero: string) {
@@ -539,7 +543,7 @@ export type NocheVista = {
   numero: string; status: string; detalle: string | null; k: "lista" | "mesa" | "vip"; negocio: { id: string; nombre: string; telefono: string | null; direccion: string | null; alConfirmar: boolean; foto: string | null };
   svc: Bi; night: string; hoy: boolean; dow: number; llega: number; pax: number; occ: string | null; nota: string | null; code: string | null; puerta: { es: string; en: string };
   edad: number; hold: number; resp: number | null; corteBase: number; cut: number | null; nowN: number; dep: number; pago: { st: string | null; monto: number; devuelto: number; marca: string | null; l4: string | null };
-  alt: { m: number } | null; motivoNeg: string | null; perdio: boolean; inN: number | null; cover: number; resena: boolean;
+  alt: { m: number } | null; motivoNeg: string | null; perdio: boolean; inN: number | null; cover: number; gratis: boolean; resena: boolean;
   linea: { at: string; kind: string; note: Bi | null }[];
 };
 export async function nocheVista(userId: string, numero: string): Promise<NocheVista | null> {
@@ -564,7 +568,7 @@ export async function nocheVista(userId: string, numero: string): Promise<NocheV
     // El código solo mientras la reserva está viva (y nunca antes de que el local confirme la mesa).
     code: o.status === "confirmed" ? o.code : null, puerta: { es: puertaTexto(d, true), en: puertaTexto(d, false) }, edad: Number(d.edad ?? 21), hold: Number(d.hold ?? await valor("noche_mesa_guardada_min")), resp: o.resp, corteBase: await valor("noche_corte_min"),
     cut: d.cut == null ? null : Number(d.cut), nowN: o.nowN, dep: o.dep, pago: { st: o.pst, monto: o.amt ?? o.dep, devuelto: o.dev ?? 0, marca: o.marca, l4: o.l4 }, alt, motivoNeg: (d.motivoNeg as string) ?? null,
-    perdio: !!d.perdio, inN: d.in_n == null ? null : Number(d.in_n), cover: Number(d.cover_cents ?? 0), resena, linea: L,
+    perdio: !!d.perdio, inN: d.in_n == null ? null : Number(d.in_n), cover: Number(d.cover_cents ?? 0), gratis: d.gratis === true, resena, linea: L,
     devolucion: await devolucionesDe(o.id),
   };
 }

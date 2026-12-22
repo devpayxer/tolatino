@@ -3,6 +3,7 @@ import { db } from "./db";
 import { centroSQL, type Punto } from "./punto";
 import { TIPO_HOY, type Historia, type PaginaHoy } from "./hoy-comun";
 import { avisarMuchos } from "./avisos";
+import { NOVEDAD_CONTROL_OK } from "./visible-publico";
 
 /* Hoy en el barrio (APP-COM-HOY, público; fase5-comunidad.md §4 5e). Sale de Novedades: una tarjeta por negocio con sus hasta 3
    avisos de menos de 24 h. La regla de qué entra vive en la base (post_en_hoy: en vivo, Pro, Novedades encendido, sin pausa, no
@@ -31,6 +32,7 @@ export async function hoyEnElBarrio(ciudad: string, cat: string | null, cursor: 
           and p.id = any(array(select p2.id from business_posts p2 join businesses b2 on b2.id = p2.business_id join business_stats_cache s2 on s2.business_id = b2.id
                                 where p2.city_id = $1 and p2.status = 'live' and p2.hidden_at is null and p2.hoy_off_at is null and p2.publish_at > now() - interval '24 hours'
                                   and s2.plan = 'pro' and 'nov' = any(b2.modules_on)))
+          and ${NOVEDAD_CONTROL_OK("p")}
           and post_en_hoy(p) and ($2::text is null or b.category_id = $2::text)),
      x as (select * from v where rn <= 3)
      select x.business_id as id, b.name as nombre,
@@ -74,7 +76,7 @@ export async function hoyOSemana(ciudad: string, punto: Punto | null, limite = 1
               max(p.publish_at) over (partition by p.business_id) as ult
          from business_posts p
         where p.city_id = $1 and p.audience = 'all' and p.hoy_off_at is null and p.publish_at > now() - interval '7 days'
-          and post_en_vivo(p)),
+          and post_en_vivo(p) and ${NOVEDAD_CONTROL_OK("p")}),
      x as (select * from v where rn <= 3)
      select x.business_id as id, b.name as nombre,
             coalesce(b.logo_url, (select m.url from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible' order by m.sort limit 1)) as logo,
@@ -113,7 +115,7 @@ export async function historiasDeNegocios(ids: string[]): Promise<Map<string, Hi
          from business_posts p
          join business_stats_cache s on s.business_id = p.business_id and s.plan = 'pro'
         where p.business_id = any($1::text[]) and p.status = 'live' and p.hidden_at is null and p.hoy_off_at is null
-          and p.publish_at > now() - interval '24 hours' and post_en_hoy(p)),
+          and p.publish_at > now() - interval '24 hours' and post_en_hoy(p) and ${NOVEDAD_CONTROL_OK("p")}),
      x as (select * from v where rn <= 3)
      select x.business_id as id, b.name as nombre,
             coalesce(b.logo_url, (select m.url from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible' order by m.sort limit 1)) as logo,
@@ -147,7 +149,7 @@ export async function avisarHoyGuardados(): Promise<number> {
   const L = (await db().query<{ id: string; negocio: string; nombre: string; titulo: string }>(
     `update business_posts p set hoy_avisado_at = now()
        from (select q.id from business_posts q where q.status = 'live' and q.hidden_at is null and q.hoy_off_at is null and q.hoy_avisado_at is null
-               and q.publish_at > now() - interval '24 hours' and q.publish_at <= now() and post_en_hoy(q)
+               and q.publish_at > now() - interval '24 hours' and q.publish_at <= now() and post_en_hoy(q) and ${NOVEDAD_CONTROL_OK("q")}
              order by q.publish_at limit 20 for update skip locked) s, businesses b
       where p.id = s.id and b.id = p.business_id
       returning p.id::text, p.business_id as negocio, b.name as nombre, p.title as titulo`)).rows;

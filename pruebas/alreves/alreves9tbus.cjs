@@ -50,7 +50,7 @@ const casos = [
   ['negocioPorLoQueVende', BP, 'o.ids.slice(0, 20), soloNombre(tsq(E.grupos, true, o.vivo)),', 'o.ids.slice(0, 20), tsq(E.grupos, true, o.vivo),'],
   ['negocioPorLoQueVende', BP, "      where i.removed_at is null and i.module in ('menu', 'svc') and ${REGLA}\n      order by i.business_id", "      where i.removed_at is null and i.module in ('menu', 'svc')\n      order by i.business_id"],
   ['buscarPlatosComoLaFicha', BP, "              where al.alias_doc @@ to_tsquery('simple', ${q}) and i.search_doc @@ to_tsquery('simple', ${q}) is not true and ${REGLA})", "              where al.alias_doc @@ to_tsquery('simple', ${q}) and i.search_doc @@ to_tsquery('simple', ${q}) is not true)"], // CA-7a · un alias trae lo que la ficha no muestra
-  ['negocioPorLoQueVende', BP, 'case when i.module = \'menu\' then coalesce(oferta_precio(i.id, $4::uuid), i.price_cents) end as cents', 'i.price_cents as cents'],
+  ['negocioPorLoQueVende', BP, 'case when i.module = \'menu\' then coalesce(oferta_precio(i.id, $4::uuid), i.price_cents) when i.is_free then 0 end as cents', 'i.price_cents as cents'],
   ['negocioPorLoQueVende', BP, '[o.punto.ciudad, o.ids.slice(0, 20),', '["hzl", o.ids,'],
   ['negocioPorLoQueVende', PG, 'porQue(E, { punto: loc, ids: r.items.map((x) => x.id)', 'porQue(E, { punto: loc, ids: [...r.items.map((x) => x.id), ...PL.items.map((x) => x.biz)]'],
   ['negocioPorLoQueVende', API, 'porQue(E, { punto: loc, ids: r.items.map((b) => b.id)', 'porQue(E, { punto: { ...loc, ciudad: req.nextUrl.searchParams.get("ciudad") ?? loc.ciudad }, ids: r.items.map((b) => b.id)'],

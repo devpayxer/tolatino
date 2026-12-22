@@ -7,6 +7,7 @@ import { comision, soltarSuelta, type ContextoSuelta, type Suelta } from "./cobr
 import { esCobroRenta, pasarela } from "./pagos/pasarela";
 import { usd as money } from "./dinero-comun";
 import { esSuPersona } from "./su-persona";
+import { CONTROL_OK } from "./visible-publico";
 
 /* Renta de herramienta (Fase 4 · bloque 4f-2). Diseño: neg-hogar-plan.js (rentForm / rentStatus) y la pestaña Tienda de la
    ficha (neg-hogar-book.js › V.shop).
@@ -56,7 +57,7 @@ export async function tiendaPublica(negocio: string): Promise<ArticuloRenta[]> {
     `select i.id::text, i.name as n, i.descr as d, i.price_cents as precio, i.deposit_cents as dep, i.photos[1] as foto, greatest(i.stock_left, 0) as quedan,
             case when b.category_id = 'NEG-TRANS' then jsonb_build_object('mpd', (i.svc_attrs->>'mpd')::int, 'mi', (i.svc_attrs->>'mi')::int) end as veh
        from items i join businesses b on b.id = i.business_id
-      where i.business_id = $1 and i.module = 'renta' and i.removed_at is null and i.sell and i.status = 'live' and b.status = 'active' and 'renta' = any(b.modules_on) and not (b.modules_off ? 'renta')
+      where i.business_id = $1 and i.module = 'renta' and i.removed_at is null and i.sell and i.status = 'live' and ${CONTROL_OK("i")} and b.status = 'active' and 'renta' = any(b.modules_on) and not (b.modules_off ? 'renta')
       order by i.sort, i.id limit 60`, [negocio])).rows.map((x) => ({ ...x, d: { es: x.d?.es ?? "", en: x.d?.en ?? "" } }));
 }
 
@@ -120,7 +121,7 @@ export async function apartarRenta(userId: string, f: RentaIn, entorno: string):
     const it = (await c.query<{ n: Bi; p: number; dep: number; left: number; mode: string; city: string; tz: string; bname: string }>(
       `select i.name as n, i.price_cents as p, i.deposit_cents as dep, i.stock_left as left, i.stock_mode as mode, b.city_id as city, ci.timezone as tz, b.name as bname
          from items i join businesses b on b.id = i.business_id join cities ci on ci.id = b.city_id
-        where i.id = $1::bigint and i.business_id = $2 and i.module = 'renta' and i.removed_at is null and i.sell and i.status = 'live' for update of i`, [f.item, f.negocio])).rows[0];
+        where i.id = $1::bigint and i.business_id = $2 and i.module = 'renta' and i.removed_at is null and i.sell and i.status = 'live' and ${CONTROL_OK("i")} for update of i`, [f.item, f.negocio])).rows[0];
     if (!it) return no("Ese artículo ya no se renta.", "That item is no longer for rent.");
     if (it.mode === "qty" && it.left < 1) return no("Ya no quedan para rentar. Mira otro día o llama al negocio.", "None left to rent. Try another day or call the business.");
     if ((await c.query(`select 1 from rentals where user_id = $1 and item_id = $2::bigint and status in ('held', 'out')`, [userId, f.item])).rowCount) return no("Ya tienes esta herramienta apartada o rentada.", "You already have this tool on hold or rented.");

@@ -10,6 +10,11 @@ belleza). Versión: 22 dic 2026. Audiencia: negocio. Tema: panel._
   varía» y hasta 3 grupos de **opciones** que cambian precio y tiempo («Largo del pelo: Corto · Largo +$5 +10 min»).
   Los **Extras** (lavado, diseño…) se añaden a cualquier servicio. Se ordenan con Subir/Bajar, se ocultan de la página
   sin perderlos o se quitan (nada se borra).
+- **Gratis:** si no cobras un servicio, enciende **Gratis** en su editor. Tu página, la reserva y la cita dicen «Gratis» y se reserva sin depósito, aunque tus
+  reglas lo pidan. Está en todas las categorías con reserva: belleza, consultorios, profesionales, fiestas, transporte, noche, clases, niños, deporte e
+  iglesias (no en productos ni platos, ni en lo que se cobra por hora de trabajo, por unidad o se cotiza). Solo lo enciendes tú: ni el alta ni la lista
+  sugerida lo ponen. No es lo mismo que un donativo ni que «se cotiza».
+  En belleza, si el cliente le suma a un servicio gratis **Extras** que cobran, tu depósito puede pedirse, y nunca pasa de lo que suman esos extras.
 - **Cómo trabaja tu negocio:** con **empleados** (precio del local), **a comisión** (precio del local, tú pones el %) o
   **rentan silla** (cada silla pone su precio y su agenda; tú cobras la renta). Si rentan silla, el editor pide el
   precio de cada silla; vacío = esa silla no lo hace.
@@ -27,6 +32,11 @@ belleza). Versión: 22 dic 2026. Audiencia: negocio. Tema: panel._
 |---|---|
 | Servicio sin nombre, sin precio o sin categoría | No se guarda: «Escribe el nombre del servicio» / «Ponle precio» / «Elige la categoría». |
 | Opciones | Máximo 3 grupos de 2 a 5 opciones; un grupo sin nombre o con menos de 2 opciones no se guarda. Duración entre 5 min y 8 h. |
+| Una opción que resta todo el precio, o bajas el precio hasta que la opción (o el precio de una silla) lo deja en $0 | No se guarda y te dice cuál: «Con «Corto» el servicio queda en $0 o menos. Sube el precio o baja lo que resta esa opción.» |
+| Un servicio **Gratis** con «desde», opciones o extras que cobran, o precio por persona | No se guarda: quítalos o ponle precio. |
+| Le pones precio a un servicio **Gratis** | Manda el precio y la marca se apaga. |
+| Le pones precio mientras un cliente lo está reservando gratis | No entra con el precio nuevo sin que lo vea: le sale «El precio de este servicio cambió. Revísalo antes de reservar.» y la pantalla ya enseña el precio. |
+| Una mesa **Gratis** en un local que cobra cover | La reserva dice que la mesa es gratis y el cover, aparte. |
 | Silla rentada sin precio en un servicio | Esa silla no lo ofrece; el cliente no la ve para ese servicio. |
 | Un servicio que agregaste de los sugeridos, sin precio | No sale en tu página ni se reserva hasta que le pones precio. Tampoco vale $0 en el precio de una persona ni una opción que lo deje en $0. En los servicios que creas tú, ninguna opción puede bajar el precio de $0. Un extra de los sugeridos, igual. |
 | Tatuajes y perforaciones (cuando To'Latino enciende la lista de Belleza) | El cliente confirma que tiene 18 años o más antes de reservar, también si la perforación va como extra. No se aceptan citas para niños. En la cita ves «Edad: confirmó 18 años o más»; pide identificación al llegar. |
@@ -41,6 +51,7 @@ belleza). Versión: 22 dic 2026. Audiencia: negocio. Tema: panel._
 ## Preguntas frecuentes
 **¿El cliente ve el tiempo entre citas?** No. Solo ve la duración del servicio con las opciones que elija.
 **¿Quién decide el depósito si rento sillas?** Cada silla. Las reglas del negocio valen para quien no tenga las suyas.
+**¿Basta con dejar el precio en $0?** No: enciende **Gratis**. Así sabemos que no fue un olvido.
 **¿Puedo tener servicios y menú a la vez?** Lo que vendes se adapta a la categoría: belleza usa Servicios.
 
 ## English
@@ -50,6 +61,11 @@ belleza). Versión: 22 dic 2026. Audiencia: negocio. Tema: panel._
   appointments** (cleanup: the schedule leaves it free, the client does not see it), price, «from · varies» and up to 3 groups of **options** that change
   price and time («Hair length: Short · Long +$5 +10 min»). The **Extras** (wash, design…) are added to any service. They are ordered with Move up/Move down,
   hidden from the page without losing them, or removed (nothing is deleted).
+- **Free:** if you do not charge for a service, turn on **Free** in its editor. Your page, the booking and the appointment say “Free” and it is booked with no
+  deposit, even if your rules ask for one. It is available in every category with booking: beauty, clinics, professionals, parties, transport, nightlife,
+  classes, kids, sports and churches (not on products or dishes, nor on what is charged by the hour of work, per unit or quoted). Only you turn it on:
+  neither sign-up nor the suggested list does. It is not the same as a donation or “quoted”.
+  In beauty, if the client adds priced **Extras** to a free service, your deposit may be requested, and it never exceeds what those extras add up to.
 - **How your business works:** with **employees** (the business's price), **on commission** (the business's price, you set the %) or **chair rental** (each
   chair sets its own price and schedule; you collect the rent). If chairs are rented, the editor asks for each chair's price; empty = that chair does not do it.
 - **Appointments (rules):** confirm instantly or review each request, how long you take to reply (15 min, 30 min, 1 h, 3 h), deposit ($0, $5, $10, $20, $50),
@@ -64,6 +80,11 @@ belleza). Versión: 22 dic 2026. Audiencia: negocio. Tema: panel._
 |---|---|
 | Service without a name, price or category | It is not saved: «Type the service name» / «Set a price» / «Pick the category». |
 | Options | Maximum 3 groups of 2 to 5 options; a group without a name or with fewer than 2 options is not saved. Duration between 5 min and 8 h. |
+| An option that takes off the whole price, or you lower the price until the option (or a chair's price) leaves it at $0 | It is not saved and tells you which one: raise the price or lower what that option takes off. |
+| A **Free** service with “from”, options or extras that charge, or a price per person | It is not saved: remove them or set a price. |
+| You set a price on a **Free** service | The price wins and the mark turns off. |
+| You set a price while a client is booking it for free | It does not go through at the new price unseen: they get “The price of this service changed. Check it before booking.” and the screen already shows the price. |
+| A **Free** table at a venue that charges cover | The booking says the table is free and the cover is separate. |
 | Rented chair without a price on a service | That chair does not offer it; the client does not see the chair for that service. |
 | A service you added from the suggestions, without a price | It does not show on your page and can't be booked until you set its price. A $0 price for one person, or an option that brings it to $0, is not accepted either. On services you create yourself, no option can bring the price below $0. Same for a suggested extra. |
 | Tattoos and piercings (once To'Latino turns on the Beauty list) | The client confirms they are 18 or older before booking, also when the piercing is an extra. Bookings for children are not accepted. The booking shows «Age: confirmed 18 or older»; ask for ID on arrival. |
@@ -76,4 +97,5 @@ belleza). Versión: 22 dic 2026. Audiencia: negocio. Tema: panel._
 ### FAQ
 **Does the client see the time between appointments?** No. They only see the service's duration with the options they choose.
 **Who decides the deposit if I rent chairs?** Each chair. The business's rules apply to anyone who does not have their own.
+**Is leaving the price at $0 enough?** No: turn on **Free**. That way we know it was not an oversight.
 **Can I have services and a menu at the same time?** What you sell adapts to the category: beauty uses Services.

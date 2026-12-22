@@ -161,6 +161,8 @@ async function enLaBase() {
       const PR = await nuevo('Propio', 2000, false), EX = await nuevo('Extra propio', 1500, true);
       await q(`update items set svc_opts = $2::jsonb where id = $1`, [PR, op(-5000)]);
       r = await cita(PR, { i: 5, opts: { 0: 0 }, adds: [EX] }); ok(!r.ok, 'un servicio propio que con sus opciones baja de $0 no se reserva, tampoco con un extra');
+      await q(`update items set svc_opts = $2::jsonb where id = $1`, [PR, op(-2000)]);
+      r = await cita(PR, { i: 5, opts: { 0: 0 } }); ok(!r.ok, 'ni el que con su opción queda justo en $0: a $0 solo lo que el negocio marcó «Gratis» o lo que ya era $0');
       r = await cita(PR, { i: 5, opts: { 0: 1 }, adds: [EX] }); ok(r.ok && (await v1(`select total_cents as t from operations where number = $1`, [r.numero])).t === 3500, 'con la opción que no resta, el total es el servicio más el extra: $35');
       await q(`update items set svc_opts = $2::jsonb where id = $1`, [PR, op(-500)]);
       r = await cita(PR, { i: 5, opts: { 0: 0 }, adds: [EX] }); ok(r.ok && (await v1(`select total_cents as t from operations where number = $1`, [r.numero])).t === 3000, 'la que resta $5 los resta: $30');

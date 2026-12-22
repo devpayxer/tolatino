@@ -4,5 +4,6 @@ export const DEPORTE = {
   cat: "NEG-DEPORTE",
   motor: "apps/web/lib/servicios.ts#limpiarInsc",
   kinds: ["curso", "mes", "semana", "clase", "hora"],
+  pide: { curso: ["sem", "dep"] },
   etiquetas: {},
 } as const satisfies CobroCat;

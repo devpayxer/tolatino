@@ -19,7 +19,7 @@ const casos = [
   [T, S, 'const lo = await lugarDe(c, userId, eo, f.negocio);', 'const lo = await lugarDe(c, userId, eo, f.negocio, { zipCentro: true });'], // el origen por el centro del código postal
   [T, LA, 'o?.zipCentro && negocio === undefined) {', 'o?.zipCentro) {'], // el centro del código postal también con negocio
   [T, S, 'and ($5::float8 is null or (b.geo is not null and b.geo_publico is not null', 'and ($5::float8 is null or true or (b.geo is not null and b.geo_publico is not null'], // candidato que no cubre el origen
-  [T, S, '{ origen: origen ? { lat: origen.lat, lng: origen.lng } : null, clases: clasesFlota(flota) }', '{ origen: null, clases: clasesFlota(flota) }'], // pedir sin mirar el origen
+  [T, S, '{ origen: origen ? { lat: origen.lat, lng: origen.lng, texto: origen.texto } : null, clases: clasesFlota(flota) }', '{ origen: null, clases: clasesFlota(flota) }'], // pedir sin mirar el origen
   [T, S, '{ origen, clases: clasesFlota(flotaDe(s.flota)) }', '{ clases: clasesFlota(flotaDe(s.flota)) }'], // mandar otra vez sin el origen
   [T, LA, 'case when x.ok then st_y(x.dest_geom::geometry) end as dlat', 'st_y(x.dest_geom::geometry) as dlat'], // el punto del destino sin la cita confirmada
   [T, LA, "(sr.status in ('sent', 'answered') and t.status in ('sent', 'rng', 'see')) or exists", "(t.status is not null) or exists"], // un destino cerrado ve la zona del destino

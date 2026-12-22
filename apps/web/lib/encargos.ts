@@ -9,6 +9,7 @@ import type { DevCancelar } from "./devolucion-cancelar";
 import { diasEspeciales, rangosDia, type Semana } from "./dias-especiales";
 import { horaTexto, esFecha, horasDeRecogida, leerCampos, masDias, type CampoEncargo, type CampoLimpio } from "./encargos-comun";
 import { uuidONulo } from "./llave-sql";
+import { CONTROL_OK } from "./visible-publico";
 import { soloLectura } from "./vista-equipo";
 
 /* P-2 (decisión DB; plan docs/diseno/plan/productos-p2.md, «Los cambios de la revisión») · El motor de los encargos con fecha. No depende de la
@@ -49,7 +50,7 @@ export async function reglasCarrito(c: Q, negocio: string, lineas: LineaEncargo[
   if (!ids.length || ids.some((x) => !ID.test(x))) return no("Revisa tu pedido.", "Check your order.");
   const F = (await c.query<{ id: string; nombre: Bi; lead: number | null; pack: number | null; min: number | null; campos: CampoEncargo[] | null; alcohol: boolean; vende: boolean; av: Av | null; vuelve: string | null }>(
     `select i.id::text, i.name as nombre, case when e.item_id is not null then greatest(e.lead_days, ${cfgSql("encargo_anticipacion_min")}) end::int as lead, e.pack::int as pack, e.min_packs::int as min, e.campos, ${esAlcoholSql("i")} as alcohol,
-            (i.sell and not i.in_store_only and i.status = 'live' and i.removed_at is null and 'pick' = any(i.channels) and coalesce(s.visible and s.removed_at is null, true)) as vende,
+            (i.sell and ${CONTROL_OK("i")} and not i.in_store_only and i.status = 'live' and i.removed_at is null and 'pick' = any(i.channels) and coalesce(s.visible and s.removed_at is null, true)) as vende,
             case when i.avail = 'own' then i.av when i.avail = 'cat' and s.avail = 'own' then s.av end as av,
             case when not i.sold_out then null when i.sold_out_until = 'manual' or i.sold_out_at is null then 'nunca'
                  else ((i.sold_out_at at time zone ci.timezone)::date + case when i.sold_out_until = 'hoy' then 1

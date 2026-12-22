@@ -23,6 +23,19 @@ const REGLAS: readonly (readonly [RegExp, (m: RegExpExecArray) => Par])[] = [
   // 0527 · charge_kinds_del_catalogo: una forma de cobro que no existe (o que no es del catálogo) en un perfil o un sugerido.
   [/^La forma de cobro «(.+)» no existe en el catálogo\.$/, (m) =>
     [`La forma de cobro «${m[1]}» no existe en el catálogo: elige otra.`, `The way to charge “${m[1]}” doesn’t exist in the catalog: pick another one.`]],
+  // 0535 · las marcas (service_templates_marcas) y la edad que nadie exige todavía (catalogo_edad_en_espera).
+  [/^La marca «(.+)» no existe en el catálogo\.$/, (m) => [`La marca «${m[1]}» no existe en el catálogo.`, `The mark “${m[1]}” doesn’t exist in the catalog.`]],
+  [/^La categoría \S+ tiene (\d+) sugeridos con edad mínima y nadie la exige todavía: no se enciende\.$/, (m) =>
+    [`No se puede encender: ${m[1]} de sus sugeridos piden edad mínima y la app todavía no la exige.`, `It can’t be turned on: ${m[1]} of its suggestions need a minimum age and the app doesn’t enforce it yet.`]],
+  [/^Un sugerido con edad mínima no se enciende en una categoría encendida/, () =>
+    ["No se puede encender: pide edad mínima y la app todavía no la exige.", "It can’t be turned on: it needs a minimum age and the app doesn’t enforce it yet."]],
+  // 0537 · subcategory_merges_control: fusionar o separar no quita el permiso de lo que se mueve.
+  [/^Fusionar quitaría el permiso: «(.+)» lo pide y «(.+)» no pide el mismo\.$/, (m) =>
+    [`No se fusiona: «${m[1]}» pide un permiso y «${m[2]}» no pide el mismo, así que lo suyo saldría sin comprobarlo. Pon primero el mismo permiso en «${m[2]}».`, `They can’t be merged: “${m[1]}” needs a permit and “${m[2]}” doesn’t need the same one, so its items would show unchecked. First set the same permit on “${m[2]}”.`]],
+  [/^Fusionar daría más plazo: «(.+)» pide el permiso desde antes o con menos plazo que «(.+)»\.$/, (m) =>
+    [`No se fusiona: «${m[1]}» pide el permiso desde antes o con menos plazo que «${m[2]}». Fusiona «${m[2]}» en «${m[1]}», o iguala el plazo.`, `They can’t be merged: “${m[1]}” has needed the permit for longer, or with a shorter deadline, than “${m[2]}”. Merge “${m[2]}” into “${m[1]}” instead, or match the deadline.`]],
+  [/^Separar quitaría el permiso: «(.+)» lo pide desde que se fusionaron y «(.+)» no pide el mismo\.$/, (m) =>
+    [`No se separa: a «${m[1]}» se le puso un permiso después de fusionarlas y «${m[2]}» no pide el mismo. Pon primero el mismo permiso en «${m[2]}».`, `They can’t be split: “${m[1]}” was given a permit after they were merged and “${m[2]}” doesn’t need the same one. First set the same permit on “${m[2]}”.`]],
   // 0520 · subcategories_tipo_ok: el tipo de la subcategoría tiene que ser uno encendido de su categoría.
   [/^subcategoría \S+: \S+ tiene tipos de negocio, el tipo no puede quedar vacío$/, () =>
     ["Esta categoría tiene tipos de negocio: la subcategoría necesita el suyo.", "This category has business types: the subcategory needs one."]],

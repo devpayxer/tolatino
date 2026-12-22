@@ -11,6 +11,8 @@ import { admiteLlanta, admitePq, admitePz, clasesFlota, esModoAuto, flotaDe, for
 import { entradaLugar, lugarCita, lugarDe, lugarMio, zonaNegocio, type EntradaLugar, type Lugar, type LugarVista } from "./lugar-auto";
 import { ZONA_GRADOS } from "./punto";
 import { DESTINO_VIVO } from "./fotos-privadas";
+import { CONTROL_OK } from "./visible-publico";
+import { atiendeEnDestino, ESTADO_DIR, ESTADO_TEXTO, SIN_PERMISO_AHI } from "./estado-cliente";
 
 /* Solicitudes de servicio (Fase 4 · bloque 4e). Un solo motor para tres cosas del diseño:
    - pre: pre-estimado con fotos (neg-auto-pre.js / neg-hogar-pre.js): un negocio responde con un RANGO (rng), «hay que
@@ -104,7 +106,7 @@ export async function pedirPre(userId: string, f: PreIn): Promise<Res<{ numero: 
     if (ya) return { ok: true, numero: ya.number };
     const s = (await c.query<{ id: string; k: string; name: Bi; cat: string; city: string; bstatus: string; pausa: boolean; w: string | null }>(
       `select i.id::text, coalesce(i.svc_kind, 'fijo') as k, i.name, i.svc_attrs->>'w' as w, b.category_id as cat, b.city_id as city, b.status as bstatus, coalesce(b.modules_off, '{}'::jsonb) ? 'cot' as pausa from items i join businesses b on b.id = i.business_id
-        where i.id = $1::bigint and i.business_id = $2 and i.module = 'svc' and i.removed_at is null and i.sell and i.status = 'live'`, [f.svc, f.negocio])).rows[0];
+        where i.id = $1::bigint and i.business_id = $2 and i.module = 'svc' and i.removed_at is null and i.sell and i.status = 'live' and ${CONTROL_OK("i")}`, [f.svc, f.negocio])).rows[0];
     if (!s || s.bstatus !== "active") return no("Ese servicio ya no está.", "That service is no longer available.");
     // 9n · Cotizaciones en pausa (Negocios 360° o el Catálogo por ciudad): el servidor no recibe la solicitud aunque la pantalla vieja siga abierta.
     if (s.pausa) return no(PAUSA_COT.es, PAUSA_COT.en);
@@ -131,6 +133,9 @@ export async function pedirPre(userId: string, f: PreIn): Promise<Res<{ numero: 
       if (!l.ok) return l;
       lugar = l.lugar;
     }
+    // CA-7a (P4) · Va a la dirección del cliente: lo que pide permiso lo pide también en su estado.
+    const destino = u.casa ? { casa: u.casa.id } : lugar ? { texto: lugar.texto } : null;
+    if (destino && !(await atiendeEnDestino(c, s.id, destino))) return no(SIN_PERMISO_AHI.es, SIN_PERMISO_AHI.en);
     // Uno abierto por servicio: si ya lo pediste y está esperando, se abre ese.
     const abierto = (await c.query<{ number: string }>(
       `select r.number from service_requests r join request_targets t on t.request_id = r.id where r.user_id = $1 and r.mode = 'pre' and r.status = 'sent' and t.item_id = $2::bigint`, [userId, s.id])).rows[0];
@@ -272,9 +277,9 @@ export async function solicitudCliente(userId: string, numero: string, que: "can
   if (!NUM.test(numero)) return no("Esa solicitud no existe.", "That request does not exist.");
   await vencerSolicitudes({ userId });
   const r = await tx(async (c): Promise<Res & { biz?: string[]; mode?: string; svc?: { es: string; en: string }; cl?: string; mi?: Record<string, string> }> => {
-    const s = (await c.query<{ id: string; st: string; mode: string; svc: string; svc_en: string; cl: string | null; rubro: string; ek: string; lat: number | null; lng: number | null; ciudad: string;
+    const s = (await c.query<{ id: string; st: string; mode: string; svc: string; svc_en: string; cl: string | null; rubro: string; ek: string; lat: number | null; lng: number | null; lugar: string | null; ciudad: string;
       origen: string | null; pieza: string | null; z: number | null; neg: string | null; ll: boolean; flota: unknown; tr_paso: boolean | null }>(`select r.id::text, r.status as st, r.mode, coalesce(r.form#>>'{svc,es}', '') as svc, coalesce(nullif(r.form#>>'{svc,en}', ''), r.form#>>'{svc,es}', '') as svc_en, nullif(u.first_name, '') as cl,
-      r.rubro, coalesce(r.form->>'ek', '') as ek, st_y(r.address_geom::geometry) as lat, st_x(r.address_geom::geometry) as lng, r.city_id as ciudad,
+      r.rubro, coalesce(r.form->>'ek', '') as ek, st_y(r.address_geom::geometry) as lat, st_x(r.address_geom::geometry) as lng, r.address_text as lugar, r.city_id as ciudad,
       case when r.form->>'origen' ~ '^[0-9]{1,18}$' then r.form->>'origen' end as origen, r.form->>'pieza' as pieza,
       case when r.form->>'z' ~ '^[0-2]$' then (r.form->>'z')::int end as z, r.mode = 'pz' and r.form ? 'medida' as ll, r.form->'flota' as flota,
       case when r.form#>>'{tr,fecha}' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' then (r.form#>>'{tr,fecha}')::date < (select (now() at time zone ci.timezone)::date from cities ci where ci.id = r.city_id) end as tr_paso,
@@ -331,7 +336,7 @@ export async function solicitudCliente(userId: string, numero: string, que: "can
       if (cuenta.abiertas >= T.sol_pq_abiertas) return (pz ? topePzAbiertas : topePqAbiertas)(T.sol_pq_abiertas);
       if (cuenta.hoy >= T.sol_pq_dia) return (pz ? topePzDia : topePqDia)(T.sol_pq_dia);
       // C-2b · Los mismos candidatos que al pedir: un traslado, desde su origen (el de la solicitud); una flota, con sus clases (cambio 12).
-      const origen = modo === "tr" ? (s.lat != null && s.lng != null ? { lat: Number(s.lat), lng: Number(s.lng) } : null) : undefined;
+      const origen = modo === "tr" ? (s.lat != null && s.lng != null ? { lat: Number(s.lat), lng: Number(s.lng), texto: s.lugar ?? "" } : null) : undefined;
       if (origen === null) return SIN_TALLER;
       // Un traslado: su fecha no pasó (hora de la ciudad, como al pedir) y el origen sigue dentro de la zona del negocio de la ficha (la regla de lugarDe).
       if (modo === "tr" && s.tr_paso !== false) return TR_FECHA_PASO;
@@ -419,7 +424,7 @@ export async function solicitudVista(userId: string, numero: string): Promise<So
               'quien', (select display_name from business_members m where m.business_id = b.id and m.kind = 'owner' and m.status = 'active' limit 1)) as negocio,
             t.item_id::text as item, t.status as st, t.reply, to_char(t.answered_at at time zone 'America/New_York', 'FMHH12:MI AM') as at, i.svc_kind as k, i.name as svc,
             (select jsonb_build_object('id', d.id::text, 'name', d.name, 'cents', d.price_cents, 'cred', coalesce((d.svc_attrs->>'cred')::boolean, false)) from items d
-              where d.business_id = b.id and d.module = 'svc' and d.removed_at is null and d.sell and d.status = 'live' and d.svc_kind in ('diag', 'visita') order by d.price_cents limit 1) as diag,
+              where d.business_id = b.id and d.module = 'svc' and d.removed_at is null and d.sell and d.status = 'live' and d.svc_kind in ('diag', 'visita') and ${CONTROL_OK("d")} order by d.price_cents limit 1) as diag,
             coalesce((select response_min from booking_policies where business_id = b.id), 30) as resp, i.price_cents as precio,
             case when i.svc_attrs ? 'days' then array[(i.svc_attrs->'days'->>0)::int, (i.svc_attrs->'days'->>1)::int] end as dias,
             (select emergency_eta_min from trade_settings where business_id = b.id) as eta, coalesce((i.svc_attrs->>'sur')::int, 0) as recargo,
@@ -434,7 +439,7 @@ export async function solicitudVista(userId: string, numero: string): Promise<So
   const otros = s.mode !== "pz" && D.every((d) => ["no", "expired"].includes(d.st)) ? (await db().query<{ id: string; nombre: string; foto: string | null; meta: string }>(
     `select b.id, b.name as nombre, b.logo_url as foto, coalesce(case when b.works_from_home then null else b.address end, '') as meta from businesses b left join business_stats_cache st on st.business_id = b.id
       where b.category_id = $1 and b.city_id = $2 and b.status = 'active' and not (b.id = any($3::text[]))
-        and exists (select 1 from items i where i.business_id = b.id and i.module = 'svc' and i.removed_at is null and i.sell and i.svc_kind = any($4::text[]))
+        and exists (select 1 from items i where i.business_id = b.id and i.module = 'svc' and i.removed_at is null and i.sell and i.svc_kind = any($4::text[]) and ${CONTROL_OK("i")})
       order by (coalesce(st.plan, 'free') = 'pro') desc, b.name limit 3`, [s.cat, s.city, D.map((d) => d.negocio.id), PRE_K[s.rubro]])).rows : [];
   const P = await valores("sol_pre_h", "sol_pq_h", "sol_em_min", "sol_pz_h");
   // pz · Se puede apartar con una respuesta «ten» o «con» cuyo precio vale todavía, con la solicitud abierta (la misma regla que apartarPieza).
@@ -592,7 +597,7 @@ async function origenPq(c: Q, negocio: string, svc: string): Promise<OrigenPq | 
     `select i.id::text, i.name, b.city_id as city, b.category_id as cat, coalesce(i.svc_kind, 'fijo') as k, sp.cta, b.status as bstatus,
             coalesce(b.modules_off, '{}'::jsonb) ? 'cot' as pausa, coalesce(i.svc_attrs->'pm' = 'true'::jsonb, false) as pm, sp.ask->>'pq' as pq
        from items i join businesses b on b.id = i.business_id left join subcategory_profiles sp on sp.subcategory_id = i.subcategory_id
-      where i.id = $1::bigint and i.business_id = $2 and i.module = 'svc' and i.removed_at is null and i.sell and i.status = 'live'`, [svc, negocio])).rows[0] ?? null;
+      where i.id = $1::bigint and i.business_id = $2 and i.module = 'svc' and i.removed_at is null and i.sell and i.status = 'live' and ${CONTROL_OK("i")}`, [svc, negocio])).rows[0] ?? null;
 }
 /* CA-2b · Los filtros NEG-AUTO / NEG-HOGAR de este archivo son del motor de solicitudes de oficios (cotizar, pieza, urgencia), que solo usan Auto y Hogar:
    se quedan así a propósito. Encender la experiencia por subcategoría en otra categoría no le abre estos flujos (llegan con su mandato, plan
@@ -603,14 +608,15 @@ const rubroDe = (cat: string) => (cat === "NEG-AUTO" ? "auto" : cat === "NEG-HOG
    el de la ficha primero; los que no llegan a la casa salen marcados y no se pueden elegir. */
 async function candHogar(userId: string | null, negocio: string, svc: string): Promise<CandPq[]> {
   return (await db().query<CandPq>(
-    `with o as (select b.subcategory_ids as subs, b.city_id from businesses b join items i on i.business_id = b.id where b.id = $1 and i.id = $2::bigint and i.svc_kind = 'pres' and b.category_id = 'NEG-HOGAR'),
-          casa as (select a.geo from user_homes h join user_addresses a on a.id = h.address_id where h.user_id = $3::uuid and h.removed_at is null and a.removed_at is null order by h.is_default desc, h.created_at desc limit 1)
+    `with o as (select b.subcategory_ids as subs, b.city_id from businesses b join items i on i.business_id = b.id where b.id = $1 and i.id = $2::bigint and i.svc_kind = 'pres' and b.category_id = 'NEG-HOGAR' and ${CONTROL_OK("i")}),
+          casa as (select a.geo, ${ESTADO_DIR("a")} as estado from user_homes h join user_addresses a on a.id = h.address_id where h.user_id = $3::uuid and h.removed_at is null and a.removed_at is null order by h.is_default desc, h.created_at desc limit 1)
      select b.id, b.name as nombre, b.logo_url as foto, p.id::text as item, p.price_cents as visita,
             coalesce((select a.geo is null or b.geo_publico is null or ST_DWithin(a.geo, b.geo_publico, coalesce(b.service_radius_mi, 20) * 1609.344) from casa a), true) as ok,
             (select round((ST_Distance(a.geo, b.geo_publico) / 1609.344)::numeric, 1)::float from casa a where a.geo is not null and b.geo_publico is not null) as millas,
             case when p.svc_attrs ? 'days' then array[(p.svc_attrs->'days'->>0)::int, (p.svc_attrs->'days'->>1)::int] end as dias
        from o, businesses b left join business_stats_cache st on st.business_id = b.id
-       join lateral (select i.id, i.price_cents, i.svc_attrs from items i where i.business_id = b.id and i.module = 'svc' and i.svc_kind = 'pres' and i.removed_at is null and i.sell and i.status = 'live'
+       join lateral (select i.id, i.price_cents, i.svc_attrs from items i where i.business_id = b.id and i.module = 'svc' and i.svc_kind = 'pres' and i.removed_at is null and i.sell and i.status = 'live' and ${CONTROL_OK("i")}
+                         and not exists (select 1 from casa a where not articulo_en_estado(i.id, a.estado))
                       order by (i.id = $2::bigint) desc, i.sort, i.id limit 1) p on true
       where b.category_id = 'NEG-HOGAR' and b.status = 'active' and b.city_id = o.city_id and not (coalesce(b.modules_off, '{}'::jsonb) ? 'cot') and (b.id = $1 or (coalesce(st.plan, 'free') = 'pro' and b.subcategory_ids && o.subs))
       order by (b.id = $1) desc, ok desc, b.name limit 12`, [negocio, svc, userId])).rows;
@@ -638,11 +644,11 @@ const CAND_SERVICIO = { pq: "i.svc_kind = 'cotiza' and i.subcategory_id = o.sub"
    zona del negocio, la misma regla que zonaNegocio; sin punto público, no es candidato y el Super Admin lo ve en su ficha: «sin ubicación»); las millas
    y el orden salen desde ese punto. o.clases (flota): el negocio atiende TODAS esas clases (category_attrs.veh; sin la lista, atiende todas). */
 async function candAuto(c: Q, userId: string | null, negocio: string, svc: string, modo: "pq" | "pz" | "llanta" = "pq", z: number | null = null,
-  o: { origen?: { lat: number; lng: number } | null; clases?: string[] } = {}): Promise<CandPq[]> {
+  o: { origen?: { lat: number; lng: number; texto: string } | null; clases?: string[] } = {}): Promise<CandPq[]> {
   const og = o.origen ?? null;
   return (await c.query<CandPq>(
     `with o as (select i.subcategory_id as sub, b.city_id, coalesce(sp.ask->>'veh', 'no') as veh from businesses b join items i on i.business_id = b.id join subcategory_profiles sp on sp.subcategory_id = i.subcategory_id
-                 where b.id = $1 and i.id = $2::bigint and b.category_id = 'NEG-AUTO' and ${CAND_ORIGEN[modo]}),
+                 where b.id = $1 and i.id = $2::bigint and b.category_id = 'NEG-AUTO' and ${CAND_ORIGEN[modo]} and ${CONTROL_OK("i")}),
           v0 as (select case when size = 'v' then 's' else size end as cls, make from user_vehicles where user_id = $3::uuid and removed_at is null order by is_default desc, created_at desc limit 1),
           v as (select cls, make from v0 union all select case when $4::int = 0 then 'c' else 's' end, 'otra' where $4::int is not null and not exists (select 1 from v0)),
           lg as (${lugarGuardado("$3")})
@@ -652,7 +658,7 @@ async function candAuto(c: Q, userId: string | null, negocio: string, svc: strin
             case when p.svc_attrs ? 'days' then array[(p.svc_attrs->'days'->>0)::int, (p.svc_attrs->'days'->>1)::int] end as dias
        from o, businesses b left join business_stats_cache st on st.business_id = b.id
        join lateral (select i.id, i.price_cents, i.svc_attrs from items i where i.business_id = b.id and i.module = 'svc' and i.removed_at is null and i.sell and i.status = 'live'
-                      and ${CAND_SERVICIO[modo]} order by (i.id = $2::bigint) desc, i.sort, i.id limit 1) p on true
+                      and ${CAND_SERVICIO[modo]} and ${CONTROL_OK("i")} and ($8::text is null or articulo_en_estado(i.id, ${ESTADO_TEXTO("$8")})) order by (i.id = $2::bigint) desc, i.sort, i.id limit 1) p on true
       where b.category_id = 'NEG-AUTO' and b.status = 'active' and b.city_id = o.city_id and not (coalesce(b.modules_off, '{}'::jsonb) ? 'cot') and (b.id = $1 or coalesce(st.plan, 'free') = 'pro')
         and (select count(*) from request_targets t join service_requests r on r.id = t.request_id
               where t.business_id = b.id and t.notified_at > now() - interval '1 day' and r.mode in ${MODOS_AUTO_SQL}) < ${cfgSql("sol_pq_max_neg")}
@@ -661,7 +667,7 @@ async function candAuto(c: Q, userId: string | null, negocio: string, svc: strin
         and (cardinality($7::text[]) = 0 or jsonb_typeof(b.category_attrs->'veh') is distinct from 'array' or b.category_attrs->'veh' ?& $7::text[])
         and (o.veh = 'no' or not exists (select 1 from v where (jsonb_typeof(b.category_attrs->'veh') = 'array' and not (b.category_attrs->'veh' ? v.cls))
                                                          or (jsonb_typeof(b.category_attrs->'mk') = 'array' and v.make <> 'otra' and not (b.category_attrs->'mk' ? v.make))))
-      order by (b.id = $1) desc, millas nulls last, b.name, b.id limit 12`, [negocio, svc, userId, z, og?.lat ?? null, og?.lng ?? null, o.clases ?? []])).rows;
+      order by (b.id = $1) desc, millas nulls last, b.name, b.id limit 12`, [negocio, svc, userId, z, og?.lat ?? null, og?.lng ?? null, o.clases ?? [], og?.texto ?? null])).rows;
 }
 
 /* Los candidatos de un servicio: Hogar como siempre; Auto solo con el interruptor global encendido (sol_pq_auto) y un servicio que admitePq.
@@ -673,13 +679,13 @@ export async function candidatosPq(userId: string | null, negocio: string, svc: 
   const o = await origenPq(db(), negocio, svc);
   if (o && rubroDe(o.cat) === "auto") {
     if (!admitePq("auto", o.k, o) || o.pausa || o.bstatus !== "active" || (await valor("sol_pq_auto")) !== 1) return [];
-    let origen: { lat: number; lng: number } | undefined;
+    let origen: { lat: number; lng: number; texto: string } | undefined;
     if (o.pq === "traslado") {
       const e = entradaLugar(extra.origen);
       if (!e || !userId) return [];
       const l = await lugarDe(db(), userId, e, negocio);
       if (!l.ok) return [];
-      origen = { lat: l.lugar.lat, lng: l.lugar.lng };
+      origen = { lat: l.lugar.lat, lng: l.lugar.lng, texto: l.lugar.texto };
     }
     const fl = o.pq === "flota" ? flotaDe(extra.flota) : null;
     if (o.pq === "flota" && !fl) return [];
@@ -898,7 +904,7 @@ async function pedirPqAuto(userId: string, f: PqIn): Promise<Res<{ numero: strin
     const u = await suyo(c, userId, f.negocio, "auto", A?.ask.veh ?? "req", flota ? null : z);
     if (!u.ok) return u;
     // Los elegidos, contra los candidatos de este momento (dentro de la transacción: tope del día, pausa, plan, vehículo, la zona del origen y las clases).
-    const C = await candAuto(c, userId, f.negocio, s.id, "pq", u.veh || flota ? null : z, { origen: origen ? { lat: origen.lat, lng: origen.lng } : null, clases: clasesFlota(flota) });
+    const C = await candAuto(c, userId, f.negocio, s.id, "pq", u.veh || flota ? null : z, { origen: origen ? { lat: origen.lat, lng: origen.lng, texto: origen.texto } : null, clases: clasesFlota(flota) });
     const elegidos = sel.map((id) => C.find((x) => x.id === id));
     if (elegidos.some((x) => !x)) return SIN_TALLER;
     numero = `Q-${(await c.query<{ n: string }>(`select nextval('service_request_seq')::text as n`)).rows[0]!.n}`;
@@ -1109,7 +1115,7 @@ async function candEm(c: Q, userId: string, ek: string, punto?: PuntoEm | null):
               coalesce(t.emergency_eta_min, 60) as eta, round((ST_Distance(p.g, b.geo_publico) / 1609.344)::numeric, 1)::float as millas
          from p, businesses b join trade_settings t on t.business_id = b.id left join business_stats_cache st on st.business_id = b.id
          join lateral (select i.id, i.price_cents, i.svc_attrs from items i
-                        where i.business_id = b.id and i.module = 'svc' and i.svc_kind = 'grua' and i.removed_at is null and i.sell and i.status = 'live' and i.price_cents > 0
+                        where i.business_id = b.id and i.module = 'svc' and i.svc_kind = 'grua' and i.removed_at is null and i.sell and i.status = 'live' and i.price_cents > 0 and ${CONTROL_OK("i")}
                           and case when exists (select 1 from jsonb_array_elements_text(case when jsonb_typeof(i.svc_attrs->'sym') = 'array' then i.svc_attrs->'sym' else '[]'::jsonb end) s where s like 'u:%')
                                    then i.svc_attrs->'sym' ? $3 else b.subcategory_ids && $4::text[] end
                         order by (coalesce(i.svc_attrs->'sym', '[]'::jsonb) ? $3) desc, i.price_cents limit 1) i on true
@@ -1119,11 +1125,12 @@ async function candEm(c: Q, userId: string, ek: string, punto?: PuntoEm | null):
   }
   const e = EMER[ek]!;
   return (await c.query<CandEm>(
-    `with casa as (select a.geo, a.city_id from user_homes h join user_addresses a on a.id = h.address_id where h.user_id = $1 and h.removed_at is null and a.removed_at is null order by h.is_default desc, h.created_at desc limit 1)
+    `with casa as (select a.geo, a.city_id, ${ESTADO_DIR("a")} as estado from user_homes h join user_addresses a on a.id = h.address_id where h.user_id = $1 and h.removed_at is null and a.removed_at is null order by h.is_default desc, h.created_at desc limit 1)
      select b.id, b.name as nombre, b.logo_url as foto, b.phone as telefono, i.id::text as item, i.price_cents as salida, coalesce((i.svc_attrs->>'sur')::int, 0) as recargo, coalesce(t.emergency_eta_min, 60) as eta,
             (select round((ST_Distance(a.geo, b.geo_publico) / 1609.344)::numeric, 1)::float from casa a where a.geo is not null and b.geo_publico is not null) as millas
        from businesses b join trade_settings t on t.business_id = b.id left join business_stats_cache st on st.business_id = b.id
-       join lateral (select i.id, i.price_cents, i.svc_attrs from items i where i.business_id = b.id and i.module = 'svc' and i.svc_kind = 'emer' and i.removed_at is null and i.sell and i.status = 'live'
+       join lateral (select i.id, i.price_cents, i.svc_attrs from items i where i.business_id = b.id and i.module = 'svc' and i.svc_kind = 'emer' and i.removed_at is null and i.sell and i.status = 'live' and ${CONTROL_OK("i")}
+                       and not exists (select 1 from casa a where not articulo_en_estado(i.id, a.estado))
                        and (not (i.svc_attrs ? 'sym') or i.svc_attrs->'sym' ? $2) order by i.price_cents limit 1) i on true
       where b.category_id = 'NEG-HOGAR' and b.status = 'active' and t.h24 and coalesce(st.plan, 'free') = 'pro' and b.subcategory_ids && $3::text[]
         and exists (select 1 from casa a where a.geo is null or b.geo_publico is null or ST_DWithin(a.geo, b.geo_publico, coalesce(b.service_radius_mi, 20) * 1609.344))

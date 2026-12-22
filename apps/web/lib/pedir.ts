@@ -1,6 +1,6 @@
 import { diasEspeciales, horasDelDia } from "./dias-especiales";
 import { VENTAS_SQL, populares, type Ventas30 } from "./menu-ventas";
-import { PLATO_VIVO, SECCION_MENU_VISIBLE } from "./visible-publico";
+import { CONTROL_OK, PLATO_VIVO, SECCION_MENU_VISIBLE } from "./visible-publico";
 import { platosGuardadosDe } from "./platos-guardados";
 import { PUNTO_PUBLICO } from "./punto";
 import "server-only";
@@ -293,7 +293,7 @@ async function ponerEncargos(b: Base, F: Awaited<ReturnType<typeof filas>>, m: R
   const L = (await db().query<ReglaItem & { id: string; nunca: boolean }>(
     `select e.item_id::text as id, greatest(e.lead_days, ${cfgSql("encargo_anticipacion_min")})::int as lead, e.pack::int as pack, e.min_packs::int as min, e.campos,
             (i.sold_out and (i.sold_out_until = 'manual' or i.sold_out_at is null)) as nunca
-       from item_encargo e join items i on i.id = e.item_id where e.business_id = $1 and e.enabled`, [b.id])).rows;
+       from item_encargo e join items i on i.id = e.item_id where e.business_id = $1 and e.enabled and ${CONTROL_OK("i")}`, [b.id])).rows;
   if (!L.length) return { on: false, efectivo: false };
   const n = await negocioEncargo(db(), b.id), on = !!n?.on && !sinEncargos(b, tope) && (b.pay_card || n.efectivo);
   for (const { id, nunca, ...r } of L) {
