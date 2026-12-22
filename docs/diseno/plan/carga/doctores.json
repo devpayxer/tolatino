@@ -5669,25 +5669,6 @@
      }
     },
     {
-     "key": "pedido_de_lentes_de_contacto",
-     "es": "Pedido de lentes de contacto",
-     "en": "Contact lens order",
-     "desc": {
-      "es": "Pedido de lentes de contacto con tu receta vigente, para recoger en el local.",
-      "en": "Contact lens order with your current prescription, for pickup at the shop."
-     },
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Lentes",
-      "marcas": [
-       "orden"
-      ],
-      "alias": "pupilentes, lentes de contacto, pedido"
-     }
-    },
-    {
      "key": "foto_de_la_retina",
      "es": "Foto de la retina",
      "en": "Retina photo",
@@ -5774,6 +5755,27 @@
        "alias": "espejuelos, gafas, anteojos, lentes"
       }
      }
+    ],
+    "productos_sin_panel": [
+     {
+      "key": "pedido_de_lentes_de_contacto",
+      "es": "Pedido de lentes de contacto",
+      "en": "Contact lens order",
+      "desc": {
+       "es": "Pedido de lentes de contacto con tu receta vigente, para recoger en el local.",
+       "en": "Contact lens order with your current prescription, for pickup at the shop."
+      },
+      "module": "shop",
+      "unit": "u",
+      "shop_kind": "unid",
+      "fuera": {
+       "seccion": "Lentes",
+       "marcas": [
+        "orden"
+       ],
+       "alias": "pupilentes, lentes de contacto, pedido"
+      }
+     }
     ]
    }
   },
@@ -5793,25 +5795,6 @@
     "en": "Optician"
    },
    "servicios": [
-    {
-     "key": "pedido_de_lentes_de_contacto",
-     "es": "Pedido de lentes de contacto",
-     "en": "Contact lens order",
-     "desc": {
-      "es": "Pedido de lentes de contacto con tu receta vigente, para recoger en el local.",
-      "en": "Contact lens order with your current prescription, for pickup at the shop."
-     },
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Lentes",
-      "marcas": [
-       "orden"
-      ],
-      "alias": "pupilentes, lentes de contacto, pedido"
-     }
-    },
     {
      "key": "reparacion_de_lentes_el_mismo_dia",
      "es": "Reparación de lentes, el mismo día",
@@ -6110,6 +6093,27 @@
        "alias": "transitions, fotocromáticos, se oscurecen"
       }
      }
+    ],
+    "productos_sin_panel": [
+     {
+      "key": "pedido_de_lentes_de_contacto",
+      "es": "Pedido de lentes de contacto",
+      "en": "Contact lens order",
+      "desc": {
+       "es": "Pedido de lentes de contacto con tu receta vigente, para recoger en el local.",
+       "en": "Contact lens order with your current prescription, for pickup at the shop."
+      },
+      "module": "shop",
+      "unit": "u",
+      "shop_kind": "unid",
+      "fuera": {
+       "seccion": "Lentes",
+       "marcas": [
+        "orden"
+       ],
+       "alias": "pupilentes, lentes de contacto, pedido"
+      }
+     }
     ]
    }
   },
@@ -6217,22 +6221,6 @@
        "licencia"
       ],
       "alias": "cera, oído tapado, limpieza de oídos"
-     }
-    },
-    {
-     "key": "baterias_para_aparato_auditivo",
-     "es": "Baterías para aparato auditivo",
-     "en": "Hearing aid batteries",
-     "desc": {
-      "es": "Baterías para tu aparato según tu modelo, para recoger en el local.",
-      "en": "Batteries for your hearing aid based on your model, for pickup at the office."
-     },
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Aparatos",
-      "alias": "pilas, baterías, audífono"
      }
     }
    ],
@@ -6379,6 +6367,24 @@
      {
       "ambito": "US",
       "regla": "Medicare: no se promete cobertura de Medicare ni del seguro."
+     }
+    ],
+    "productos_sin_panel": [
+     {
+      "key": "baterias_para_aparato_auditivo",
+      "es": "Baterías para aparato auditivo",
+      "en": "Hearing aid batteries",
+      "desc": {
+       "es": "Baterías para tu aparato según tu modelo, para recoger en el local.",
+       "en": "Batteries for your hearing aid based on your model, for pickup at the office."
+      },
+      "module": "shop",
+      "unit": "u",
+      "shop_kind": "unid",
+      "fuera": {
+       "seccion": "Aparatos",
+       "alias": "pilas, baterías, audífono"
+      }
      }
     ]
    }
@@ -13689,89 +13695,6 @@
    },
    "servicios": [
     {
-     "key": "nebulizador",
-     "es": "Nebulizador",
-     "en": "Nebulizer",
-     "desc": {
-      "es": "Nebulizador para usar en casa, con la receta de tu médico y la explicación de cómo armarlo.",
-      "en": "Nebulizer for home use, with your doctor's prescription and a walkthrough of how to set it up."
-     },
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Venta",
-      "marcas": [
-       "orden"
-      ],
-      "alias": "nebulizadora, máquina para el asma, terapia respiratoria"
-     }
-    },
-    {
-     "key": "muletas_y_bastones",
-     "es": "Muletas y bastones",
-     "en": "Crutches and canes",
-     "desc": {
-      "es": "Muletas o bastón del tamaño que necesitas, ajustados a tu altura en el local.",
-      "en": "Crutches or a cane in the size you need, adjusted to your height in the store."
-     },
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Venta",
-      "alias": "muletas, bastón, cane"
-     }
-    },
-    {
-     "key": "soportes_ortopedicos",
-     "es": "Soportes ortopédicos",
-     "en": "Orthopedic braces",
-     "desc": {
-      "es": "Soporte para rodilla, muñeca, espalda u otra zona, de la talla que necesitas.",
-      "en": "Brace for the knee, wrist, back or another area, in the size you need."
-     },
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Venta",
-      "alias": "rodillera, faja, muñequera, tobillera, soporte"
-     }
-    },
-    {
-     "key": "medias_de_compresion",
-     "es": "Medias de compresión",
-     "en": "Compression stockings",
-     "desc": {
-      "es": "Medias de compresión de la talla que necesitas, medidas en el local.",
-      "en": "Compression stockings in the size you need, measured in the store."
-     },
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Venta",
-      "alias": "medias para várices, medias elásticas"
-     }
-    },
-    {
-     "key": "silla_de_bano_y_barras_de_apoyo",
-     "es": "Silla de baño y barras de apoyo",
-     "en": "Shower chair and grab bars",
-     "desc": {
-      "es": "Silla para la ducha o barras de apoyo para que el baño de tu casa sea más seguro.",
-      "en": "Shower chair or grab bars to make the bathroom at your home safer."
-     },
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Venta",
-      "alias": "silla de ducha, barra de baño, asiento de baño"
-     }
-    },
-    {
      "key": "entrega_e_instalacion_en_casa",
      "es": "Entrega e instalación en casa",
      "en": "Home delivery and setup",
@@ -13966,6 +13889,91 @@
      {
       "ambito": "US",
       "regla": "Medicare: no se promete cobertura de Medicare ni del seguro."
+     }
+    ],
+    "productos_sin_panel": [
+     {
+      "key": "nebulizador",
+      "es": "Nebulizador",
+      "en": "Nebulizer",
+      "desc": {
+       "es": "Nebulizador para usar en casa, con la receta de tu médico y la explicación de cómo armarlo.",
+       "en": "Nebulizer for home use, with your doctor's prescription and a walkthrough of how to set it up."
+      },
+      "module": "shop",
+      "unit": "u",
+      "shop_kind": "unid",
+      "fuera": {
+       "seccion": "Venta",
+       "marcas": [
+        "orden"
+       ],
+       "alias": "nebulizadora, máquina para el asma, terapia respiratoria"
+      }
+     },
+     {
+      "key": "muletas_y_bastones",
+      "es": "Muletas y bastones",
+      "en": "Crutches and canes",
+      "desc": {
+       "es": "Muletas o bastón del tamaño que necesitas, ajustados a tu altura en el local.",
+       "en": "Crutches or a cane in the size you need, adjusted to your height in the store."
+      },
+      "module": "shop",
+      "unit": "u",
+      "shop_kind": "unid",
+      "fuera": {
+       "seccion": "Venta",
+       "alias": "muletas, bastón, cane"
+      }
+     },
+     {
+      "key": "soportes_ortopedicos",
+      "es": "Soportes ortopédicos",
+      "en": "Orthopedic braces",
+      "desc": {
+       "es": "Soporte para rodilla, muñeca, espalda u otra zona, de la talla que necesitas.",
+       "en": "Brace for the knee, wrist, back or another area, in the size you need."
+      },
+      "module": "shop",
+      "unit": "u",
+      "shop_kind": "unid",
+      "fuera": {
+       "seccion": "Venta",
+       "alias": "rodillera, faja, muñequera, tobillera, soporte"
+      }
+     },
+     {
+      "key": "medias_de_compresion",
+      "es": "Medias de compresión",
+      "en": "Compression stockings",
+      "desc": {
+       "es": "Medias de compresión de la talla que necesitas, medidas en el local.",
+       "en": "Compression stockings in the size you need, measured in the store."
+      },
+      "module": "shop",
+      "unit": "u",
+      "shop_kind": "unid",
+      "fuera": {
+       "seccion": "Venta",
+       "alias": "medias para várices, medias elásticas"
+      }
+     },
+     {
+      "key": "silla_de_bano_y_barras_de_apoyo",
+      "es": "Silla de baño y barras de apoyo",
+      "en": "Shower chair and grab bars",
+      "desc": {
+       "es": "Silla para la ducha o barras de apoyo para que el baño de tu casa sea más seguro.",
+       "en": "Shower chair or grab bars to make the bathroom at your home safer."
+      },
+      "module": "shop",
+      "unit": "u",
+      "shop_kind": "unid",
+      "fuera": {
+       "seccion": "Venta",
+       "alias": "silla de ducha, barra de baño, asiento de baño"
+      }
      }
     ]
    }
@@ -17795,6 +17803,7 @@
    "visita": "Visita a domicilio",
    "mes": "Por mes",
    "unid": "Por unidad"
-  }
+  },
+  "productos_sin_panel": "Producto en una categoría que hoy no vende productos (el validador servido solo admite menú en Comida y productos en Mercados y Tiendas). Se conservan completos en fuera.productos_sin_panel de su subcategoría; el carril Servicios decide."
  }
 }

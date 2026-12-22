@@ -11500,248 +11500,7 @@
    "kinds": [],
    "ask": {},
    "biz_fields": [],
-   "servicios": [
-    {
-     "key": "multivitaminico_para_adultos",
-     "es": "Multivitamínico para adultos",
-     "en": "Adult multivitamin",
-     "desc": {
-      "es": "Multivitamínico diario en tabletas o cápsulas, en distintas presentaciones.",
-      "en": "Daily multivitamin in tablets or capsules, in several sizes."
-     },
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Vitaminas y minerales"
-     }
-    },
-    {
-     "key": "vitamina_c",
-     "es": "Vitamina C",
-     "en": "Vitamin C",
-     "desc": {
-      "es": "Vitamina C en tabletas, cápsulas o gomitas, en distintas presentaciones.",
-      "en": "Vitamin C in tablets, capsules or gummies, in several sizes."
-     },
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Vitaminas y minerales"
-     }
-    },
-    {
-     "key": "vitamina_d3",
-     "es": "Vitamina D3",
-     "en": "Vitamin D3",
-     "desc": {
-      "es": "Vitamina D3 en cápsulas o gotas, en distintas presentaciones.",
-      "en": "Vitamin D3 in capsules or drops, in several sizes."
-     },
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Vitaminas y minerales"
-     }
-    },
-    {
-     "key": "vitamina_b12",
-     "es": "Vitamina B12",
-     "en": "Vitamin B12",
-     "desc": {
-      "es": "Vitamina B12 en tabletas, cápsulas o gotas, en distintas presentaciones.",
-      "en": "Vitamin B12 in tablets, capsules or drops, in several sizes."
-     },
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Vitaminas y minerales"
-     }
-    },
-    {
-     "key": "complejo_b",
-     "es": "Complejo B",
-     "en": "B complex",
-     "desc": {
-      "es": "Complejo de vitaminas B en tabletas o cápsulas, en distintas presentaciones.",
-      "en": "B vitamin complex in tablets or capsules, in several sizes."
-     },
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Vitaminas y minerales"
-     }
-    },
-    {
-     "key": "magnesio",
-     "es": "Magnesio",
-     "en": "Magnesium",
-     "desc": {
-      "es": "Magnesio en tabletas, cápsulas o polvo, en distintas presentaciones.",
-      "en": "Magnesium in tablets, capsules or powder, in several sizes."
-     },
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Vitaminas y minerales"
-     }
-    },
-    {
-     "key": "zinc",
-     "es": "Zinc",
-     "en": "Zinc",
-     "desc": {
-      "es": "Zinc en tabletas, cápsulas o pastillas, en distintas presentaciones.",
-      "en": "Zinc in tablets, capsules or lozenges, in several sizes."
-     },
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Vitaminas y minerales"
-     }
-    },
-    {
-     "key": "calcio_con_vitamina_d",
-     "es": "Calcio con vitamina D",
-     "en": "Calcium with vitamin D",
-     "desc": {
-      "es": "Calcio con vitamina D en tabletas o gomitas, en distintas presentaciones.",
-      "en": "Calcium with vitamin D in tablets or gummies, in several sizes."
-     },
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Vitaminas y minerales"
-     }
-    },
-    {
-     "key": "hierro",
-     "es": "Hierro",
-     "en": "Iron",
-     "desc": {
-      "es": "Hierro en tabletas o cápsulas, en distintas presentaciones.",
-      "en": "Iron in tablets or capsules, in several sizes."
-     },
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Vitaminas y minerales"
-     }
-    },
-    {
-     "key": "vitaminas_en_gomitas_para_ninos",
-     "es": "Vitaminas en gomitas para niños",
-     "en": "Kids gummy vitamins",
-     "desc": {
-      "es": "Vitaminas masticables en forma de gomita hechas para niños, en distintas presentaciones.",
-      "en": "Chewable gummy vitamins made for kids, in several sizes."
-     },
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Vitaminas y minerales"
-     }
-    },
-    {
-     "key": "omega_3",
-     "es": "Omega 3",
-     "en": "Omega 3",
-     "desc": {
-      "es": "Aceite de pescado Omega 3 en cápsulas blandas, en distintas presentaciones.",
-      "en": "Omega 3 fish oil in softgel capsules, in several sizes."
-     },
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Suplementos"
-     }
-    },
-    {
-     "key": "aceite_de_higado_de_bacalao",
-     "es": "Aceite de hígado de bacalao",
-     "en": "Cod liver oil",
-     "desc": {
-      "es": "Aceite de hígado de bacalao en líquido o cápsulas blandas, en distintas presentaciones.",
-      "en": "Cod liver oil in liquid or softgel capsules, in several sizes."
-     },
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Suplementos"
-     }
-    },
-    {
-     "key": "colageno_en_polvo",
-     "es": "Colágeno en polvo",
-     "en": "Collagen powder",
-     "desc": {
-      "es": "Colágeno en polvo para mezclar con bebidas, en distintas presentaciones.",
-      "en": "Collagen powder to mix into drinks, in several sizes."
-     },
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Suplementos"
-     }
-    },
-    {
-     "key": "biotina",
-     "es": "Biotina",
-     "en": "Biotin",
-     "desc": {
-      "es": "Biotina en tabletas, cápsulas o gomitas, en distintas presentaciones.",
-      "en": "Biotin in tablets, capsules or gummies, in several sizes."
-     },
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Suplementos"
-     }
-    },
-    {
-     "key": "probioticos",
-     "es": "Probióticos",
-     "en": "Probiotics",
-     "desc": {
-      "es": "Probióticos en cápsulas o gomitas, en distintas presentaciones.",
-      "en": "Probiotics in capsules or gummies, in several sizes."
-     },
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Suplementos"
-     }
-    },
-    {
-     "key": "proteina_en_polvo",
-     "es": "Proteína en polvo",
-     "en": "Protein powder",
-     "desc": {
-      "es": "Proteína en polvo para batidos, en distintos sabores y presentaciones.",
-      "en": "Protein powder for shakes, in several flavors and sizes."
-     },
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Nutrición deportiva"
-     }
-    }
-   ],
+   "servicios": [],
    "fuera": {
     "boton": "apartar",
     "boton2": "llegar",
@@ -11769,6 +11528,248 @@
     "sensible": "Productos por tipo, sin marcas ni uso para una enfermedad; nada de medicinas con receta, CBD, kratom, esteroides ni productos para bajar de peso con promesa.",
     "dudas": [
      "¿Incluimos melatonina? La dejé fuera por prudencia."
+    ],
+    "productos_sin_panel": [
+     {
+      "key": "multivitaminico_para_adultos",
+      "es": "Multivitamínico para adultos",
+      "en": "Adult multivitamin",
+      "desc": {
+       "es": "Multivitamínico diario en tabletas o cápsulas, en distintas presentaciones.",
+       "en": "Daily multivitamin in tablets or capsules, in several sizes."
+      },
+      "module": "shop",
+      "unit": "u",
+      "shop_kind": "unid",
+      "fuera": {
+       "seccion": "Vitaminas y minerales"
+      }
+     },
+     {
+      "key": "vitamina_c",
+      "es": "Vitamina C",
+      "en": "Vitamin C",
+      "desc": {
+       "es": "Vitamina C en tabletas, cápsulas o gomitas, en distintas presentaciones.",
+       "en": "Vitamin C in tablets, capsules or gummies, in several sizes."
+      },
+      "module": "shop",
+      "unit": "u",
+      "shop_kind": "unid",
+      "fuera": {
+       "seccion": "Vitaminas y minerales"
+      }
+     },
+     {
+      "key": "vitamina_d3",
+      "es": "Vitamina D3",
+      "en": "Vitamin D3",
+      "desc": {
+       "es": "Vitamina D3 en cápsulas o gotas, en distintas presentaciones.",
+       "en": "Vitamin D3 in capsules or drops, in several sizes."
+      },
+      "module": "shop",
+      "unit": "u",
+      "shop_kind": "unid",
+      "fuera": {
+       "seccion": "Vitaminas y minerales"
+      }
+     },
+     {
+      "key": "vitamina_b12",
+      "es": "Vitamina B12",
+      "en": "Vitamin B12",
+      "desc": {
+       "es": "Vitamina B12 en tabletas, cápsulas o gotas, en distintas presentaciones.",
+       "en": "Vitamin B12 in tablets, capsules or drops, in several sizes."
+      },
+      "module": "shop",
+      "unit": "u",
+      "shop_kind": "unid",
+      "fuera": {
+       "seccion": "Vitaminas y minerales"
+      }
+     },
+     {
+      "key": "complejo_b",
+      "es": "Complejo B",
+      "en": "B complex",
+      "desc": {
+       "es": "Complejo de vitaminas B en tabletas o cápsulas, en distintas presentaciones.",
+       "en": "B vitamin complex in tablets or capsules, in several sizes."
+      },
+      "module": "shop",
+      "unit": "u",
+      "shop_kind": "unid",
+      "fuera": {
+       "seccion": "Vitaminas y minerales"
+      }
+     },
+     {
+      "key": "magnesio",
+      "es": "Magnesio",
+      "en": "Magnesium",
+      "desc": {
+       "es": "Magnesio en tabletas, cápsulas o polvo, en distintas presentaciones.",
+       "en": "Magnesium in tablets, capsules or powder, in several sizes."
+      },
+      "module": "shop",
+      "unit": "u",
+      "shop_kind": "unid",
+      "fuera": {
+       "seccion": "Vitaminas y minerales"
+      }
+     },
+     {
+      "key": "zinc",
+      "es": "Zinc",
+      "en": "Zinc",
+      "desc": {
+       "es": "Zinc en tabletas, cápsulas o pastillas, en distintas presentaciones.",
+       "en": "Zinc in tablets, capsules or lozenges, in several sizes."
+      },
+      "module": "shop",
+      "unit": "u",
+      "shop_kind": "unid",
+      "fuera": {
+       "seccion": "Vitaminas y minerales"
+      }
+     },
+     {
+      "key": "calcio_con_vitamina_d",
+      "es": "Calcio con vitamina D",
+      "en": "Calcium with vitamin D",
+      "desc": {
+       "es": "Calcio con vitamina D en tabletas o gomitas, en distintas presentaciones.",
+       "en": "Calcium with vitamin D in tablets or gummies, in several sizes."
+      },
+      "module": "shop",
+      "unit": "u",
+      "shop_kind": "unid",
+      "fuera": {
+       "seccion": "Vitaminas y minerales"
+      }
+     },
+     {
+      "key": "hierro",
+      "es": "Hierro",
+      "en": "Iron",
+      "desc": {
+       "es": "Hierro en tabletas o cápsulas, en distintas presentaciones.",
+       "en": "Iron in tablets or capsules, in several sizes."
+      },
+      "module": "shop",
+      "unit": "u",
+      "shop_kind": "unid",
+      "fuera": {
+       "seccion": "Vitaminas y minerales"
+      }
+     },
+     {
+      "key": "vitaminas_en_gomitas_para_ninos",
+      "es": "Vitaminas en gomitas para niños",
+      "en": "Kids gummy vitamins",
+      "desc": {
+       "es": "Vitaminas masticables en forma de gomita hechas para niños, en distintas presentaciones.",
+       "en": "Chewable gummy vitamins made for kids, in several sizes."
+      },
+      "module": "shop",
+      "unit": "u",
+      "shop_kind": "unid",
+      "fuera": {
+       "seccion": "Vitaminas y minerales"
+      }
+     },
+     {
+      "key": "omega_3",
+      "es": "Omega 3",
+      "en": "Omega 3",
+      "desc": {
+       "es": "Aceite de pescado Omega 3 en cápsulas blandas, en distintas presentaciones.",
+       "en": "Omega 3 fish oil in softgel capsules, in several sizes."
+      },
+      "module": "shop",
+      "unit": "u",
+      "shop_kind": "unid",
+      "fuera": {
+       "seccion": "Suplementos"
+      }
+     },
+     {
+      "key": "aceite_de_higado_de_bacalao",
+      "es": "Aceite de hígado de bacalao",
+      "en": "Cod liver oil",
+      "desc": {
+       "es": "Aceite de hígado de bacalao en líquido o cápsulas blandas, en distintas presentaciones.",
+       "en": "Cod liver oil in liquid or softgel capsules, in several sizes."
+      },
+      "module": "shop",
+      "unit": "u",
+      "shop_kind": "unid",
+      "fuera": {
+       "seccion": "Suplementos"
+      }
+     },
+     {
+      "key": "colageno_en_polvo",
+      "es": "Colágeno en polvo",
+      "en": "Collagen powder",
+      "desc": {
+       "es": "Colágeno en polvo para mezclar con bebidas, en distintas presentaciones.",
+       "en": "Collagen powder to mix into drinks, in several sizes."
+      },
+      "module": "shop",
+      "unit": "u",
+      "shop_kind": "unid",
+      "fuera": {
+       "seccion": "Suplementos"
+      }
+     },
+     {
+      "key": "biotina",
+      "es": "Biotina",
+      "en": "Biotin",
+      "desc": {
+       "es": "Biotina en tabletas, cápsulas o gomitas, en distintas presentaciones.",
+       "en": "Biotin in tablets, capsules or gummies, in several sizes."
+      },
+      "module": "shop",
+      "unit": "u",
+      "shop_kind": "unid",
+      "fuera": {
+       "seccion": "Suplementos"
+      }
+     },
+     {
+      "key": "probioticos",
+      "es": "Probióticos",
+      "en": "Probiotics",
+      "desc": {
+       "es": "Probióticos en cápsulas o gomitas, en distintas presentaciones.",
+       "en": "Probiotics in capsules or gummies, in several sizes."
+      },
+      "module": "shop",
+      "unit": "u",
+      "shop_kind": "unid",
+      "fuera": {
+       "seccion": "Suplementos"
+      }
+     },
+     {
+      "key": "proteina_en_polvo",
+      "es": "Proteína en polvo",
+      "en": "Protein powder",
+      "desc": {
+       "es": "Proteína en polvo para batidos, en distintos sabores y presentaciones.",
+       "en": "Protein powder for shakes, in several flavors and sizes."
+      },
+      "module": "shop",
+      "unit": "u",
+      "shop_kind": "unid",
+      "fuera": {
+       "seccion": "Nutrición deportiva"
+      }
+     }
     ]
    }
   },
@@ -11780,249 +11781,7 @@
    "kinds": [],
    "ask": {},
    "biz_fields": [],
-   "servicios": [
-    {
-     "key": "manzanilla",
-     "es": "Manzanilla",
-     "en": "Chamomile",
-     "desc": {
-      "es": "Flores secas de manzanilla en bolsa, para preparar en infusión.",
-      "en": "Dried chamomile flowers in a bag, for brewing as tea."
-     },
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Hierbas y tés"
-     }
-    },
-    {
-     "key": "jengibre",
-     "es": "Jengibre",
-     "en": "Ginger",
-     "desc": {
-      "es": "Jengibre en raíz fresca o en polvo, para cocinar o preparar en infusión.",
-      "en": "Ginger as fresh root or powder, for cooking or brewing as tea."
-     },
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Hierbas y tés"
-     }
-    },
-    {
-     "key": "hierbabuena",
-     "es": "Hierbabuena",
-     "en": "Spearmint",
-     "desc": {
-      "es": "Hojas secas de hierbabuena en bolsa, para infusión y cocina.",
-      "en": "Dried spearmint leaves in a bag, for tea and cooking."
-     },
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Hierbas y tés"
-     }
-    },
-    {
-     "key": "tilo",
-     "es": "Tilo",
-     "en": "Linden tea",
-     "desc": {
-      "es": "Flores secas de tilo en bolsa, para preparar en infusión.",
-      "en": "Dried linden flowers in a bag, for brewing as tea."
-     },
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Hierbas y tés"
-     }
-    },
-    {
-     "key": "flor_de_jamaica",
-     "es": "Flor de jamaica",
-     "en": "Hibiscus flowers",
-     "desc": {
-      "es": "Flores secas de jamaica para preparar agua o té.",
-      "en": "Dried hibiscus flowers for making agua fresca or tea."
-     },
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Hierbas y tés"
-     }
-    },
-    {
-     "key": "te_verde",
-     "es": "Té verde",
-     "en": "Green tea",
-     "desc": {
-      "es": "Té verde en hojas o en bolsitas, en distintas presentaciones.",
-      "en": "Green tea as loose leaf or tea bags, in several sizes."
-     },
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Hierbas y tés"
-     }
-    },
-    {
-     "key": "canela_en_rama",
-     "es": "Canela en rama",
-     "en": "Cinnamon sticks",
-     "desc": {
-      "es": "Canela en rama para infusiones, postres y cocina.",
-      "en": "Cinnamon sticks for teas, desserts and cooking."
-     },
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Hierbas y tés"
-     }
-    },
-    {
-     "key": "curcuma_en_polvo",
-     "es": "Cúrcuma en polvo",
-     "en": "Turmeric powder",
-     "desc": {
-      "es": "Cúrcuma molida para cocinar o mezclar con bebidas.",
-      "en": "Ground turmeric for cooking or mixing into drinks."
-     },
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Semillas y polvos"
-     }
-    },
-    {
-     "key": "moringa_en_polvo",
-     "es": "Moringa en polvo",
-     "en": "Moringa powder",
-     "desc": {
-      "es": "Hoja de moringa molida para mezclar con batidos o bebidas.",
-      "en": "Ground moringa leaf to mix into smoothies or drinks."
-     },
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Semillas y polvos"
-     }
-    },
-    {
-     "key": "linaza",
-     "es": "Linaza",
-     "en": "Flaxseed",
-     "desc": {
-      "es": "Semillas de linaza enteras o molidas, en distintas presentaciones.",
-      "en": "Whole or ground flaxseeds, in several sizes."
-     },
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Semillas y polvos"
-     }
-    },
-    {
-     "key": "chia",
-     "es": "Chía",
-     "en": "Chia seeds",
-     "desc": {
-      "es": "Semillas de chía para bebidas, avena y postres.",
-      "en": "Chia seeds for drinks, oatmeal and desserts."
-     },
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Semillas y polvos"
-     }
-    },
-    {
-     "key": "miel_de_abeja",
-     "es": "Miel de abeja",
-     "en": "Honey",
-     "desc": {
-      "es": "Miel de abeja en frasco, en distintas presentaciones.",
-      "en": "Bottled honey, in several sizes."
-     },
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Aceites y miel"
-     }
-    },
-    {
-     "key": "propoleo",
-     "es": "Propóleo",
-     "en": "Propolis",
-     "desc": {
-      "es": "Propóleo en gotas o spray, en distintas presentaciones.",
-      "en": "Propolis in drops or spray, in several sizes."
-     },
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Aceites y miel"
-     }
-    },
-    {
-     "key": "aceite_de_coco",
-     "es": "Aceite de coco",
-     "en": "Coconut oil",
-     "desc": {
-      "es": "Aceite de coco para cocinar o para el cuidado del cabello y la piel.",
-      "en": "Coconut oil for cooking or for hair and skin care."
-     },
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Aceites y miel"
-     }
-    },
-    {
-     "key": "aceite_de_ricino",
-     "es": "Aceite de ricino",
-     "en": "Castor oil",
-     "desc": {
-      "es": "Aceite de ricino en botella, para uso cosmético en cabello y piel.",
-      "en": "Castor oil in a bottle, for cosmetic use on hair and skin."
-     },
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Aceites y miel",
-      "alias": "Aceite de castor"
-     }
-    },
-    {
-     "key": "sabila",
-     "es": "Sábila",
-     "en": "Aloe vera",
-     "desc": {
-      "es": "Hojas de sábila o gel de aloe vera en frasco, en distintas presentaciones.",
-      "en": "Aloe vera leaves or bottled aloe gel, in several sizes."
-     },
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Aceites y miel"
-     }
-    }
-   ],
+   "servicios": [],
    "fuera": {
     "boton": "apartar",
     "boton2": "llegar",
@@ -12050,6 +11809,249 @@
     "sensible": "Productos por tipo, sin marcas ni decir para qué enfermedad sirven; nada de medicinas con receta, CBD, kratom ni productos para bajar de peso con promesa.",
     "dudas": [
      "¿Las botánicas que venden velas o artículos religiosos entran en este catálogo? Solo puse hierbas, semillas, aceites y miel."
+    ],
+    "productos_sin_panel": [
+     {
+      "key": "manzanilla",
+      "es": "Manzanilla",
+      "en": "Chamomile",
+      "desc": {
+       "es": "Flores secas de manzanilla en bolsa, para preparar en infusión.",
+       "en": "Dried chamomile flowers in a bag, for brewing as tea."
+      },
+      "module": "shop",
+      "unit": "u",
+      "shop_kind": "unid",
+      "fuera": {
+       "seccion": "Hierbas y tés"
+      }
+     },
+     {
+      "key": "jengibre",
+      "es": "Jengibre",
+      "en": "Ginger",
+      "desc": {
+       "es": "Jengibre en raíz fresca o en polvo, para cocinar o preparar en infusión.",
+       "en": "Ginger as fresh root or powder, for cooking or brewing as tea."
+      },
+      "module": "shop",
+      "unit": "u",
+      "shop_kind": "unid",
+      "fuera": {
+       "seccion": "Hierbas y tés"
+      }
+     },
+     {
+      "key": "hierbabuena",
+      "es": "Hierbabuena",
+      "en": "Spearmint",
+      "desc": {
+       "es": "Hojas secas de hierbabuena en bolsa, para infusión y cocina.",
+       "en": "Dried spearmint leaves in a bag, for tea and cooking."
+      },
+      "module": "shop",
+      "unit": "u",
+      "shop_kind": "unid",
+      "fuera": {
+       "seccion": "Hierbas y tés"
+      }
+     },
+     {
+      "key": "tilo",
+      "es": "Tilo",
+      "en": "Linden tea",
+      "desc": {
+       "es": "Flores secas de tilo en bolsa, para preparar en infusión.",
+       "en": "Dried linden flowers in a bag, for brewing as tea."
+      },
+      "module": "shop",
+      "unit": "u",
+      "shop_kind": "unid",
+      "fuera": {
+       "seccion": "Hierbas y tés"
+      }
+     },
+     {
+      "key": "flor_de_jamaica",
+      "es": "Flor de jamaica",
+      "en": "Hibiscus flowers",
+      "desc": {
+       "es": "Flores secas de jamaica para preparar agua o té.",
+       "en": "Dried hibiscus flowers for making agua fresca or tea."
+      },
+      "module": "shop",
+      "unit": "u",
+      "shop_kind": "unid",
+      "fuera": {
+       "seccion": "Hierbas y tés"
+      }
+     },
+     {
+      "key": "te_verde",
+      "es": "Té verde",
+      "en": "Green tea",
+      "desc": {
+       "es": "Té verde en hojas o en bolsitas, en distintas presentaciones.",
+       "en": "Green tea as loose leaf or tea bags, in several sizes."
+      },
+      "module": "shop",
+      "unit": "u",
+      "shop_kind": "unid",
+      "fuera": {
+       "seccion": "Hierbas y tés"
+      }
+     },
+     {
+      "key": "canela_en_rama",
+      "es": "Canela en rama",
+      "en": "Cinnamon sticks",
+      "desc": {
+       "es": "Canela en rama para infusiones, postres y cocina.",
+       "en": "Cinnamon sticks for teas, desserts and cooking."
+      },
+      "module": "shop",
+      "unit": "u",
+      "shop_kind": "unid",
+      "fuera": {
+       "seccion": "Hierbas y tés"
+      }
+     },
+     {
+      "key": "curcuma_en_polvo",
+      "es": "Cúrcuma en polvo",
+      "en": "Turmeric powder",
+      "desc": {
+       "es": "Cúrcuma molida para cocinar o mezclar con bebidas.",
+       "en": "Ground turmeric for cooking or mixing into drinks."
+      },
+      "module": "shop",
+      "unit": "u",
+      "shop_kind": "unid",
+      "fuera": {
+       "seccion": "Semillas y polvos"
+      }
+     },
+     {
+      "key": "moringa_en_polvo",
+      "es": "Moringa en polvo",
+      "en": "Moringa powder",
+      "desc": {
+       "es": "Hoja de moringa molida para mezclar con batidos o bebidas.",
+       "en": "Ground moringa leaf to mix into smoothies or drinks."
+      },
+      "module": "shop",
+      "unit": "u",
+      "shop_kind": "unid",
+      "fuera": {
+       "seccion": "Semillas y polvos"
+      }
+     },
+     {
+      "key": "linaza",
+      "es": "Linaza",
+      "en": "Flaxseed",
+      "desc": {
+       "es": "Semillas de linaza enteras o molidas, en distintas presentaciones.",
+       "en": "Whole or ground flaxseeds, in several sizes."
+      },
+      "module": "shop",
+      "unit": "u",
+      "shop_kind": "unid",
+      "fuera": {
+       "seccion": "Semillas y polvos"
+      }
+     },
+     {
+      "key": "chia",
+      "es": "Chía",
+      "en": "Chia seeds",
+      "desc": {
+       "es": "Semillas de chía para bebidas, avena y postres.",
+       "en": "Chia seeds for drinks, oatmeal and desserts."
+      },
+      "module": "shop",
+      "unit": "u",
+      "shop_kind": "unid",
+      "fuera": {
+       "seccion": "Semillas y polvos"
+      }
+     },
+     {
+      "key": "miel_de_abeja",
+      "es": "Miel de abeja",
+      "en": "Honey",
+      "desc": {
+       "es": "Miel de abeja en frasco, en distintas presentaciones.",
+       "en": "Bottled honey, in several sizes."
+      },
+      "module": "shop",
+      "unit": "u",
+      "shop_kind": "unid",
+      "fuera": {
+       "seccion": "Aceites y miel"
+      }
+     },
+     {
+      "key": "propoleo",
+      "es": "Propóleo",
+      "en": "Propolis",
+      "desc": {
+       "es": "Propóleo en gotas o spray, en distintas presentaciones.",
+       "en": "Propolis in drops or spray, in several sizes."
+      },
+      "module": "shop",
+      "unit": "u",
+      "shop_kind": "unid",
+      "fuera": {
+       "seccion": "Aceites y miel"
+      }
+     },
+     {
+      "key": "aceite_de_coco",
+      "es": "Aceite de coco",
+      "en": "Coconut oil",
+      "desc": {
+       "es": "Aceite de coco para cocinar o para el cuidado del cabello y la piel.",
+       "en": "Coconut oil for cooking or for hair and skin care."
+      },
+      "module": "shop",
+      "unit": "u",
+      "shop_kind": "unid",
+      "fuera": {
+       "seccion": "Aceites y miel"
+      }
+     },
+     {
+      "key": "aceite_de_ricino",
+      "es": "Aceite de ricino",
+      "en": "Castor oil",
+      "desc": {
+       "es": "Aceite de ricino en botella, para uso cosmético en cabello y piel.",
+       "en": "Castor oil in a bottle, for cosmetic use on hair and skin."
+      },
+      "module": "shop",
+      "unit": "u",
+      "shop_kind": "unid",
+      "fuera": {
+       "seccion": "Aceites y miel",
+       "alias": "Aceite de castor"
+      }
+     },
+     {
+      "key": "sabila",
+      "es": "Sábila",
+      "en": "Aloe vera",
+      "desc": {
+       "es": "Hojas de sábila o gel de aloe vera en frasco, en distintas presentaciones.",
+       "en": "Aloe vera leaves or bottled aloe gel, in several sizes."
+      },
+      "module": "shop",
+      "unit": "u",
+      "shop_kind": "unid",
+      "fuera": {
+       "seccion": "Aceites y miel"
+      }
+     }
     ]
    }
   },
@@ -12061,248 +12063,7 @@
    "kinds": [],
    "ask": {},
    "biz_fields": [],
-   "servicios": [
-    {
-     "key": "champu",
-     "es": "Champú",
-     "en": "Shampoo",
-     "desc": {
-      "es": "Champú para cabello normal, seco, graso o teñido, en distintas presentaciones.",
-      "en": "Shampoo for normal, dry, oily or colored hair, in several sizes."
-     },
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Cuidado del cabello"
-     }
-    },
-    {
-     "key": "acondicionador",
-     "es": "Acondicionador",
-     "en": "Conditioner",
-     "desc": {
-      "es": "Acondicionador para suavizar y desenredar el cabello, en distintas presentaciones.",
-      "en": "Conditioner to soften and detangle hair, in several sizes."
-     },
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Cuidado del cabello"
-     }
-    },
-    {
-     "key": "mascarilla_capilar",
-     "es": "Mascarilla capilar",
-     "en": "Hair mask",
-     "desc": {
-      "es": "Mascarilla de tratamiento para cabello seco o maltratado, en distintas presentaciones.",
-      "en": "Treatment mask for dry or damaged hair, in several sizes."
-     },
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Cuidado del cabello"
-     }
-    },
-    {
-     "key": "crema_para_peinar",
-     "es": "Crema para peinar",
-     "en": "Styling cream",
-     "desc": {
-      "es": "Crema para definir rizos y controlar el frizz, en distintas presentaciones.",
-      "en": "Cream to define curls and control frizz, in several sizes."
-     },
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Cuidado del cabello"
-     }
-    },
-    {
-     "key": "gel_y_fijador",
-     "es": "Gel y fijador",
-     "en": "Gel and hairspray",
-     "desc": {
-      "es": "Gel, mousse o fijador para sostener el peinado, en distintas presentaciones.",
-      "en": "Gel, mousse or hairspray to hold a style, in several sizes."
-     },
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Cuidado del cabello"
-     }
-    },
-    {
-     "key": "aceite_para_el_cabello",
-     "es": "Aceite para el cabello",
-     "en": "Hair oil",
-     "desc": {
-      "es": "Aceite capilar para brillo y suavidad, en distintas presentaciones.",
-      "en": "Hair oil for shine and softness, in several sizes."
-     },
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Cuidado del cabello"
-     }
-    },
-    {
-     "key": "tinte_para_el_cabello",
-     "es": "Tinte para el cabello",
-     "en": "Hair dye",
-     "desc": {
-      "es": "Tinte en crema o líquido, en distintos tonos y presentaciones.",
-      "en": "Cream or liquid hair color, in several shades and sizes."
-     },
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Cuidado del cabello"
-     }
-    },
-    {
-     "key": "cabello_sintetico_para_trenzas",
-     "es": "Cabello sintético para trenzas",
-     "en": "Synthetic braiding hair",
-     "desc": {
-      "es": "Cabello sintético para trenzas y box braids, en distintos colores y largos.",
-      "en": "Synthetic hair for braids and box braids, in several colors and lengths."
-     },
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Trenzas y extensiones"
-     }
-    },
-    {
-     "key": "extensiones_de_cabello_humano",
-     "es": "Extensiones de cabello humano",
-     "en": "Human hair extensions",
-     "desc": {
-      "es": "Paquetes de cabello humano en distintas texturas, colores y largos.",
-      "en": "Bundles of human hair in several textures, colors and lengths."
-     },
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Trenzas y extensiones"
-     }
-    },
-    {
-     "key": "pelucas",
-     "es": "Pelucas",
-     "en": "Wigs",
-     "desc": {
-      "es": "Pelucas sintéticas y de cabello humano, en distintos estilos y largos.",
-      "en": "Synthetic and human hair wigs, in several styles and lengths."
-     },
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Trenzas y extensiones"
-     }
-    },
-    {
-     "key": "pestanas_postizas",
-     "es": "Pestañas postizas",
-     "en": "False lashes",
-     "desc": {
-      "es": "Pestañas postizas en tira o individuales y su pegamento, en distintos estilos.",
-      "en": "Strip or individual false lashes and lash glue, in several styles."
-     },
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Uñas y pestañas"
-     }
-    },
-    {
-     "key": "esmalte_de_unas",
-     "es": "Esmalte de uñas",
-     "en": "Nail polish",
-     "desc": {
-      "es": "Esmaltes en distintos colores y acabados.",
-      "en": "Nail polish in several colors and finishes."
-     },
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Uñas y pestañas"
-     }
-    },
-    {
-     "key": "unas_postizas",
-     "es": "Uñas postizas",
-     "en": "Press-on nails",
-     "desc": {
-      "es": "Juegos de uñas postizas en distintos largos y formas.",
-      "en": "Sets of press-on nails in several lengths and shapes."
-     },
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Uñas y pestañas"
-     }
-    },
-    {
-     "key": "peines_y_cepillos",
-     "es": "Peines y cepillos",
-     "en": "Combs and brushes",
-     "desc": {
-      "es": "Peines, cepillos y picos para desenredar y peinar, en distintos tipos.",
-      "en": "Combs, brushes and picks to detangle and style, in several types."
-     },
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Accesorios"
-     }
-    },
-    {
-     "key": "rolos_y_ganchos",
-     "es": "Rolos y ganchos",
-     "en": "Rollers and clips",
-     "desc": {
-      "es": "Rolos de distintos tamaños, ganchos y pinzas para marcar y sostener el peinado.",
-      "en": "Rollers in several sizes, clips and pins to set and hold a hairstyle."
-     },
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Accesorios"
-     }
-    },
-    {
-     "key": "gorros_y_panuelos_de_saten",
-     "es": "Gorros y pañuelos de satén",
-     "en": "Satin bonnets and scarves",
-     "desc": {
-      "es": "Gorros y pañuelos de satén para dormir o proteger el peinado.",
-      "en": "Satin bonnets and scarves for sleeping or protecting a hairstyle."
-     },
-     "module": "shop",
-     "unit": "u",
-     "shop_kind": "unid",
-     "fuera": {
-      "seccion": "Accesorios"
-     }
-    }
-   ],
+   "servicios": [],
    "fuera": {
     "boton": "apartar",
     "boton2": "llegar",
@@ -12333,6 +12094,248 @@
     "nota_perfil": "Apartar y pasar a recoger: productos por tipo, sin marcas, como en un beauty supply.",
     "dudas": [
      "39: ¿Se incluyen herramientas eléctricas (secadoras, planchas, máquinas de cortar) o solo productos? Las dejé fuera."
+    ],
+    "productos_sin_panel": [
+     {
+      "key": "champu",
+      "es": "Champú",
+      "en": "Shampoo",
+      "desc": {
+       "es": "Champú para cabello normal, seco, graso o teñido, en distintas presentaciones.",
+       "en": "Shampoo for normal, dry, oily or colored hair, in several sizes."
+      },
+      "module": "shop",
+      "unit": "u",
+      "shop_kind": "unid",
+      "fuera": {
+       "seccion": "Cuidado del cabello"
+      }
+     },
+     {
+      "key": "acondicionador",
+      "es": "Acondicionador",
+      "en": "Conditioner",
+      "desc": {
+       "es": "Acondicionador para suavizar y desenredar el cabello, en distintas presentaciones.",
+       "en": "Conditioner to soften and detangle hair, in several sizes."
+      },
+      "module": "shop",
+      "unit": "u",
+      "shop_kind": "unid",
+      "fuera": {
+       "seccion": "Cuidado del cabello"
+      }
+     },
+     {
+      "key": "mascarilla_capilar",
+      "es": "Mascarilla capilar",
+      "en": "Hair mask",
+      "desc": {
+       "es": "Mascarilla de tratamiento para cabello seco o maltratado, en distintas presentaciones.",
+       "en": "Treatment mask for dry or damaged hair, in several sizes."
+      },
+      "module": "shop",
+      "unit": "u",
+      "shop_kind": "unid",
+      "fuera": {
+       "seccion": "Cuidado del cabello"
+      }
+     },
+     {
+      "key": "crema_para_peinar",
+      "es": "Crema para peinar",
+      "en": "Styling cream",
+      "desc": {
+       "es": "Crema para definir rizos y controlar el frizz, en distintas presentaciones.",
+       "en": "Cream to define curls and control frizz, in several sizes."
+      },
+      "module": "shop",
+      "unit": "u",
+      "shop_kind": "unid",
+      "fuera": {
+       "seccion": "Cuidado del cabello"
+      }
+     },
+     {
+      "key": "gel_y_fijador",
+      "es": "Gel y fijador",
+      "en": "Gel and hairspray",
+      "desc": {
+       "es": "Gel, mousse o fijador para sostener el peinado, en distintas presentaciones.",
+       "en": "Gel, mousse or hairspray to hold a style, in several sizes."
+      },
+      "module": "shop",
+      "unit": "u",
+      "shop_kind": "unid",
+      "fuera": {
+       "seccion": "Cuidado del cabello"
+      }
+     },
+     {
+      "key": "aceite_para_el_cabello",
+      "es": "Aceite para el cabello",
+      "en": "Hair oil",
+      "desc": {
+       "es": "Aceite capilar para brillo y suavidad, en distintas presentaciones.",
+       "en": "Hair oil for shine and softness, in several sizes."
+      },
+      "module": "shop",
+      "unit": "u",
+      "shop_kind": "unid",
+      "fuera": {
+       "seccion": "Cuidado del cabello"
+      }
+     },
+     {
+      "key": "tinte_para_el_cabello",
+      "es": "Tinte para el cabello",
+      "en": "Hair dye",
+      "desc": {
+       "es": "Tinte en crema o líquido, en distintos tonos y presentaciones.",
+       "en": "Cream or liquid hair color, in several shades and sizes."
+      },
+      "module": "shop",
+      "unit": "u",
+      "shop_kind": "unid",
+      "fuera": {
+       "seccion": "Cuidado del cabello"
+      }
+     },
+     {
+      "key": "cabello_sintetico_para_trenzas",
+      "es": "Cabello sintético para trenzas",
+      "en": "Synthetic braiding hair",
+      "desc": {
+       "es": "Cabello sintético para trenzas y box braids, en distintos colores y largos.",
+       "en": "Synthetic hair for braids and box braids, in several colors and lengths."
+      },
+      "module": "shop",
+      "unit": "u",
+      "shop_kind": "unid",
+      "fuera": {
+       "seccion": "Trenzas y extensiones"
+      }
+     },
+     {
+      "key": "extensiones_de_cabello_humano",
+      "es": "Extensiones de cabello humano",
+      "en": "Human hair extensions",
+      "desc": {
+       "es": "Paquetes de cabello humano en distintas texturas, colores y largos.",
+       "en": "Bundles of human hair in several textures, colors and lengths."
+      },
+      "module": "shop",
+      "unit": "u",
+      "shop_kind": "unid",
+      "fuera": {
+       "seccion": "Trenzas y extensiones"
+      }
+     },
+     {
+      "key": "pelucas",
+      "es": "Pelucas",
+      "en": "Wigs",
+      "desc": {
+       "es": "Pelucas sintéticas y de cabello humano, en distintos estilos y largos.",
+       "en": "Synthetic and human hair wigs, in several styles and lengths."
+      },
+      "module": "shop",
+      "unit": "u",
+      "shop_kind": "unid",
+      "fuera": {
+       "seccion": "Trenzas y extensiones"
+      }
+     },
+     {
+      "key": "pestanas_postizas",
+      "es": "Pestañas postizas",
+      "en": "False lashes",
+      "desc": {
+       "es": "Pestañas postizas en tira o individuales y su pegamento, en distintos estilos.",
+       "en": "Strip or individual false lashes and lash glue, in several styles."
+      },
+      "module": "shop",
+      "unit": "u",
+      "shop_kind": "unid",
+      "fuera": {
+       "seccion": "Uñas y pestañas"
+      }
+     },
+     {
+      "key": "esmalte_de_unas",
+      "es": "Esmalte de uñas",
+      "en": "Nail polish",
+      "desc": {
+       "es": "Esmaltes en distintos colores y acabados.",
+       "en": "Nail polish in several colors and finishes."
+      },
+      "module": "shop",
+      "unit": "u",
+      "shop_kind": "unid",
+      "fuera": {
+       "seccion": "Uñas y pestañas"
+      }
+     },
+     {
+      "key": "unas_postizas",
+      "es": "Uñas postizas",
+      "en": "Press-on nails",
+      "desc": {
+       "es": "Juegos de uñas postizas en distintos largos y formas.",
+       "en": "Sets of press-on nails in several lengths and shapes."
+      },
+      "module": "shop",
+      "unit": "u",
+      "shop_kind": "unid",
+      "fuera": {
+       "seccion": "Uñas y pestañas"
+      }
+     },
+     {
+      "key": "peines_y_cepillos",
+      "es": "Peines y cepillos",
+      "en": "Combs and brushes",
+      "desc": {
+       "es": "Peines, cepillos y picos para desenredar y peinar, en distintos tipos.",
+       "en": "Combs, brushes and picks to detangle and style, in several types."
+      },
+      "module": "shop",
+      "unit": "u",
+      "shop_kind": "unid",
+      "fuera": {
+       "seccion": "Accesorios"
+      }
+     },
+     {
+      "key": "rolos_y_ganchos",
+      "es": "Rolos y ganchos",
+      "en": "Rollers and clips",
+      "desc": {
+       "es": "Rolos de distintos tamaños, ganchos y pinzas para marcar y sostener el peinado.",
+       "en": "Rollers in several sizes, clips and pins to set and hold a hairstyle."
+      },
+      "module": "shop",
+      "unit": "u",
+      "shop_kind": "unid",
+      "fuera": {
+       "seccion": "Accesorios"
+      }
+     },
+     {
+      "key": "gorros_y_panuelos_de_saten",
+      "es": "Gorros y pañuelos de satén",
+      "en": "Satin bonnets and scarves",
+      "desc": {
+       "es": "Gorros y pañuelos de satén para dormir o proteger el peinado.",
+       "en": "Satin bonnets and scarves for sleeping or protecting a hairstyle."
+      },
+      "module": "shop",
+      "unit": "u",
+      "shop_kind": "unid",
+      "fuera": {
+       "seccion": "Accesorios"
+      }
+     }
     ]
    }
   }
@@ -14512,6 +14515,7 @@
    "cotiza": "Se cotiza",
    "cons": "Consulta",
    "unid": "Producto"
-  }
+  },
+  "productos_sin_panel": "Producto en una categoría que hoy no vende productos (el validador servido solo admite menú en Comida y productos en Mercados y Tiendas). Se conservan completos en fuera.productos_sin_panel de su subcategoría; el carril Servicios decide."
  }
 }

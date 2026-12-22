@@ -5,6 +5,32 @@
 
 > Para quien amplía la base del catálogo (`scripts/catalogo/generar.mjs` y `apps/web/lib/catalogo-kinds.ts`, rama `claude/keen-mccarthy-tnz3yq`, 339ace8). Medido por script sobre los datos de las listas, sin redactar nada. Nada se recortó ni se inventó: en los archivos convertidos, lo que no cabe va en el campo `fuera` de cada sugerido, de cada subcategoría y del archivo.
 
+## Estado con la base servida (22 dic, c842e04 en main, pruebas y sandbox)
+
+Las 16 pasan `generar.mjs --fuente … --sql` del validador servido (0 errores). Ese validador solo admite platos (menú) en Comida y productos en Mercados y Tiendas, así que los **56 productos de Belleza (48) y Doctores (8)** pasaron a `fuera.productos_sin_panel` de su subcategoría, completos: **producto en una categoría que hoy no vende productos**; decide el carril Servicios.
+
+| Categoría | Entran | de ellos con permiso | de ellos normales | No caben: sin forma de cobro | No caben: producto sin panel | Abogado (apagados) | Total |
+|---|---|---|---|---|---|---|---|
+| Comida y Bebidas | 809 | 117 | 0 | 0 | 0 | 2 | 811 |
+| Mercados y Bodegas | 361 | 28 | 4 | 0 | 0 | 36 | 397 |
+| Tiendas | 655 | 1 | 16 | 0 | 0 | 30 | 685 |
+| Servicios del Hogar | 586 | 7 | 3 | 0 | 0 | 0 | 586 |
+| Fiestas y Celebraciones | 539 | 31 | 5 | 0 | 0 | 1 | 540 |
+| Transporte | 169 | 0 | 0 | 69 | 0 | 14 | 252 |
+| Vida Nocturna | 157 | 0 | 0 | 9 | 0 | 41 | 207 |
+| Venta de Autos | 0 | 0 | 0 | 223 | 0 | 86 | 309 |
+| Bienes Raíces | 0 | 0 | 0 | 283 | 0 | 32 | 315 |
+| Belleza y Salud | 0 | 0 | 0 | 374 | 48 | 59 | 481 |
+| Doctores y Medicina | 415 | 21 | 0 | 106 | 8 | 53 | 582 |
+| Servicios Profesionales | 237 | 9 | 0 | 180 | 0 | 92 | 509 |
+| Cursos y Educación | 350 | 15 | 0 | 60 | 0 | 3 | 413 |
+| Niños | 170 | 9 | 0 | 122 | 0 | 7 | 299 |
+| Vida Activa y Deporte | 221 | 0 | 0 | 163 | 0 | 27 | 411 |
+| Iglesias y Religión | 356 | 0 | 1 | 0 | 0 | 4 | 360 |
+| **Total** | **5025** | **238** | **29** | **1589** | **56** | **487** | **7157** |
+
+De los 292 con permiso y los 30 normales de `tres-grupos.md`, los que no aparecen aquí como «entran» están entre los que no caben (su forma de cobro aún no existe en la base); llevan su `control` igual y lo conservan cuando entren.
+
 ## Las tres aprobadas, ya convertidas
 
 | Lista | Archivo | Subcategorías | Sugeridos | Validación |
