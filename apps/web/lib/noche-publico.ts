@@ -9,7 +9,7 @@ import { POR_FECHA, type Bi, type EstaNoche, type FilaNoche, type KindNoche, typ
    «Esta noche» (noche_settings) y de los servicios; la fila con su hora real (nunca «hace 4 min» inventado). La Entrada sigue al cover
    y la Lista a la hora de la lista; la noche especial (k evento) sale solo si su evento de To'Latino está en vivo (listable) y abre la
    ficha del evento (6b). El servidor decide. */
-export type SvcNoche = { id: string; sec: string | null; name: Bi; desc: Bi; cents: number; k: string; until: number | null; pax: number | null; tables: number | null; hr: boolean;
+export type SvcNoche = { id: string; sec: string | null; name: Bi; desc: Bi; cents: number; gratis: boolean; k: string; until: number | null; pax: number | null; tables: number | null; hr: boolean;
   dep: number; dows: number[]; inc: Bi[]; foto: string | null; ev: string | null;
   // 9n-4 · La noche especial con boleto: el precio real del boleto más barato a la venta y la fecha de la próxima noche (del evento, no del servicio).
   evDesde: number | null; evDia: string | null };
@@ -39,7 +39,7 @@ export async function nochePublica(negocio: string): Promise<NochePublica | null
   if (!h) return null;
   const S = await db().query<{ id: string; name: Bi }>(`select id::text, name from item_sections where business_id = $1 and module = 'svc' and removed_at is null order by sort, item_sections.id`, [negocio]);
   const I = (b.off ?? {}).svc ? { rows: [] as SvcNoche[] } : await db().query<SvcNoche>(
-    `select i.id::text, i.section_id::text as sec, i.name, coalesce(i.descr, '{"es":"","en":""}'::jsonb) as desc, i.price_cents as cents, i.svc_kind as k,
+    `select i.id::text, i.section_id::text as sec, i.name, coalesce(i.descr, '{"es":"","en":""}'::jsonb) as desc, i.price_cents as cents, i.is_free as gratis, i.svc_kind as k,
             (i.svc_attrs->>'until')::int as until, (i.svc_attrs->>'pax')::int as pax, (i.svc_attrs->>'tables')::int as tables, coalesce((i.svc_attrs->>'hr')::boolean, false) as hr,
             coalesce(i.deposit_cents, 0) as dep, coalesce((select array_agg(x::int order by x::int) from jsonb_array_elements_text(coalesce(i.svc_attrs->'dows', '[]'::jsonb)) x), '{}') as dows,
             coalesce(i.svc_attrs->'inc', '[]'::jsonb) as inc, i.photos[1] as foto,

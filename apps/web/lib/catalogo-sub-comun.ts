@@ -30,8 +30,8 @@ export const ASK_ETIQ: Record<"veh" | "vin" | "fotos" | "ubic" | "sintomas" | "s
   veh: { es: "Vehículo", en: "Vehicle" }, vin: { es: "Placa o VIN", en: "Plate or VIN" }, fotos: { es: "Fotos", en: "Photos" }, ubic: { es: "Ubicación", en: "Location" },
   sintomas: { es: "Síntomas", en: "Symptoms" }, seguro: { es: "Seguro", en: "Insurance" }, pq: { es: "Forma de cotizar", en: "Quote form" },
 };
-/* CA-7a, porción H (0528) · El control de un sugerido: 'normal', 'permiso' (pide una licencia) o 'abogado' (lo revisa un abogado). Lo que no es normal está apagado
-   y la base no deja encenderlo hasta que exista el motor de permisos (porción P). */
+/* CA-7a, porción H (0528) · El control de un sugerido: 'normal', 'permiso' (pide una licencia) o 'abogado' (lo revisa un abogado). Lo de permiso se
+   enciende solo si su clase tiene una regla (license_rules) y sale solo del negocio que lo tiene vigente; lo de abogado, solo con cat:encender (0533). */
 export type Control = "normal" | "permiso" | "abogado";
 /* La clase de permiso que pide un sugerido (service_templates.license_need), en claro. El generador del catálogo no acepta una clase sin nombre aquí. */
 export const PERMISO_ETIQ: Record<string, Bi2> = {
@@ -40,18 +40,14 @@ export const PERMISO_ETIQ: Record<string, Bi2> = {
   certificacion_epa_608: { es: "Certificación EPA 608 (refrigerante)", en: "EPA 608 certification (refrigerant)" },
   permiso_arte_corporal: { es: "Permiso de tatuaje o maquillaje permanente", en: "Tattoo or permanent makeup permit" },
   licencia_instalador_sistemas_seguridad: { es: "Licencia de instalador de sistemas de seguridad", en: "Security system installer license" },
+  licor: { es: "Licencia de licor", en: "Liquor license" },
+  inspeccion_inflables: { es: "Inspección de inflables", en: "Inflatable inspection" },
+  alimentos: { es: "Licencia de alimentos", en: "Food license" },
+  licencia_transporte_pasajeros: { es: "Permiso de transporte de pasajeros", en: "Passenger transportation permit" },
+  certificado_dron_faa: { es: "Certificado de piloto de dron FAA", en: "FAA remote pilot certificate" },
 };
-/* Marcas informativas de un sugerido (service_templates.marks): la misma lista cerrada del check service_templates_marks_ok (0528). */
-export const MARCA_ETIQ: Record<string, Bi2> = {
-  licencia: { es: "Licencia del oficio", en: "Trade license" },
-  hic: { es: "Registro de contratista", en: "Contractor registration" },
-  plomo: { es: "Pintura con plomo", en: "Lead paint" },
-  pesticida: { es: "Usa pesticidas", en: "Uses pesticides" },
-  permiso: { es: "Permiso municipal", en: "City permit" },
-  gas: { es: "Gas o combustión", en: "Gas or combustion" },
-  en_local: { es: "En el local", en: "At the shop" },
-  temporada: { es: "De temporada", en: "Seasonal" },
-};
+/* Marcas informativas de un sugerido (service_templates.marks), en claro: cada categoría trae las suyas (lib/marcas/<categoría>.ts) y son las de catalog_marks (0535). */
+export { MARCA_ETIQ } from "./marcas/indice";
 /* El botón del negocio patrocinado de la categoría con la MISMA regla que la ficha (n/[id]/Oficios.tsx accionDe): pedir y llamar llaman; piezas llama salvo que el negocio
    tenga tienda; sin citas en línea (o sin teléfono para llamar) queda el botón de siempre (null). Nunca «Pedir ahora»: ese flujo llega con otro mandato. */
 export function ctaPatrocinado(cta: string, o: { cita: boolean; tienda: boolean; tel: boolean }): "reservar" | "cotizar" | "llamar" | "piezas" | null {

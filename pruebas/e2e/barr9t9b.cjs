@@ -236,7 +236,9 @@ const ok = (x, m) => { if (x) { n++; console.log('  ✓', m); } else { malas++; 
       const borradas = [];
       const AY = cargar('apps/web/lib/ayuda-cita.ts', { './config': { cfgSql: cfg, valor: async () => 0 }, './plazo-txt': { horasTxt: () => '' }, './colas': { COLA_AYUDA_SQL: "'sop'" },
         './db': base, './cobros': {}, './ayuda': {}, './ayuda-estafa': {}, './dinero-comun': {}, './medios': { mediosListos: () => true }, './avisos': AVISOS, './noche-vigilar': {},
-        './fotos-privadas': { borrarConVariantes: async (u) => { if (u === rotaUrl) throw new Error('almacenamiento 503 (prueba)'); borradas.push(u); } } });
+        // La llave del almacén la saca la función de verdad (P-2b): aquí se repite, y todas son «privado/a/…», que es su propia llave.
+        './fotos-privadas': { DE_URL_PRIVADA: /^\/api\/medios\/privada\/([0-9a-f-]{36})$/, llaveDeUrl: (u) => (/^privado\/[a-z]\/[0-9a-f-]{36}\.jpg$/.test(u) ? u : null),
+          borrarConVariantes: async (u) => { if (u === rotaUrl) throw new Error('almacenamiento 503 (prueba)'); borradas.push(u); } } });
       const h = (await q1(`insert into help_requests (number, operation_id, business_id, city_id, user_id, reason, status, resolved_at)
           select 'H-' || (800000 + floor(random() * 99999))::int, o.id, o.business_id, o.city_id, o.user_id, 'otro', 'resolved', now() - interval '400 days'
             from operations o where o.user_id is not null and not exists (select 1 from help_requests h where h.operation_id = o.id) and not exists (select 1 from rentals r where r.operation_id = o.id) order by o.id desc limit 1 returning id::text`)).id;

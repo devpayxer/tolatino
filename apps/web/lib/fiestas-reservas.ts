@@ -1,5 +1,6 @@
 import "server-only";
-import { CON_PRECIO_CATALOGO } from "./visible-publico";
+import { CONTROL_OK, CON_PRECIO_CATALOGO } from "./visible-publico";
+import { atiendeEnDestino, SIN_PERMISO_AHI } from "./estado-cliente";
 import type { PoolClient } from "pg";
 import { contexto, type Ctx } from "./citas";
 import { cobrarOperacion, comision, devolucionesDe, devolverAlCancelar, registrarRetencion, soltarRetencion, soltarSuelta, SWEEP, type Retenida } from "./cobros";
@@ -28,6 +29,7 @@ export const HORAS_F = [600, 660, 720, 780, 840, 900, 960, 1020, 1080, 1140, 120
 export const HORAS_V = [600, 660, 780, 840, 900, 960]; // visita al salón 10 AM – 4 PM
 import { usd as money } from "./dinero-comun";
 import { uuidONulo } from "./llave-sql";
+import { precioCambio } from "./total-servicio";
 const no = (es: string, en: string, extra?: Record<string, true>) => ({ ok: false as const, msg: { es, en } as Bi, ...extra });
 
 /* Lo que se cobra por lo elegido (el servidor; la pantalla muestra lo mismo con la misma función). */
@@ -44,10 +46,10 @@ type Svc = SvcFiesta & { dur: number };
 async function servicio(c: PoolClient | ReturnType<typeof db>, negocio: string, id: string): Promise<Svc | null> {
   if (!ID.test(id)) return null;
   return (await c.query<Svc>(
-    `select i.id::text, i.section_id::text as sec, i.name, coalesce(i.descr, '{"es":"","en":""}'::jsonb) as desc, i.price_cents as cents, coalesce(i.svc_kind, 'fijo') as k,
+    `select i.id::text, i.section_id::text as sec, i.name, coalesce(i.descr, '{"es":"","en":""}'::jsonb) as desc, i.price_cents as cents, i.is_free as gratis, coalesce(i.svc_kind, 'fijo') as k,
             (i.svc_attrs->>'h')::float8 as h, (i.svc_attrs->>'cap')::int as cap, coalesce((i.svc_attrs->>'mont')::boolean, false) as mont,
             coalesce(i.svc_attrs->'inc', '[]'::jsonb) as inc, i.svc_attrs->'u' as u, (i.svc_attrs->>'per')::int as per, (i.svc_attrs->>'min')::int as min, i.photos[1] as foto, coalesce(i.duration_min, 120) as dur
-       from items i where i.id = $1::bigint and i.business_id = $2 and i.module = 'svc' and i.removed_at is null and i.sell and i.status = 'live' and not i.is_extra and ${CON_PRECIO_CATALOGO("i")}`, [id, negocio])).rows[0] ?? null;
+       from items i where i.id = $1::bigint and i.business_id = $2 and i.module = 'svc' and i.removed_at is null and i.sell and i.status = 'live' and not i.is_extra and ${CONTROL_OK("i")} and ${CON_PRECIO_CATALOGO("i")}`, [id, negocio])).rows[0] ?? null;
 }
 type Ajustes = { dep: number; guests: number | null; perDay: number; ahead: number; cancel: number };
 async function ajustes(c: PoolClient | ReturnType<typeof db>, negocio: string): Promise<Ajustes> {
@@ -101,11 +103,11 @@ export async function bookingFiesta(negocio: string, svcId: string, userId: stri
 }
 
 /* ── Enviar la solicitud ── */
-export type FiestaIn = {
+export type FiestaIn = { vistoGratis?: boolean;
   svc: string; day: string; m: number; e?: string; g?: number | null; qty?: number | null; horas?: number | null;
   donde?: { k: "local" | "casa" | "salon"; id?: string } | null; nota?: string; sms?: boolean; pm?: string | null; clave: string;
 };
-type Res = { ok: true; numero: string } | { ok: false; msg: Bi; tarjeta?: true; fecha?: true; verificar?: import("./pagos/pasarela").Verificar };
+type Res = { ok: true; numero: string } | { ok: false; msg: Bi; precio?: true; tarjeta?: true; fecha?: true; verificar?: import("./pagos/pasarela").Verificar };
 export async function pedirFecha(userId: string, negocio: string, f: FiestaIn, entorno: string, ip: string | null): Promise<Res> {
   if (!UUID.test(String(f?.clave)) || !ID.test(String(f?.svc)) || !YMD.test(String(f?.day))) return no("Revisa tu solicitud y vuelve a intentarlo.", "Check your request and try again.");
   const nota = String(f.nota ?? "").replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").trim().slice(0, 300);
@@ -122,6 +124,8 @@ export async function pedirFecha(userId: string, negocio: string, f: FiestaIn, e
     const x = await contexto(c, negocio, ["NEG-FIESTA"]);
     const s = x ? await servicio(c, negocio, String(f.svc)) : null;
     if (!x || !s) { await c.query("rollback"); return no("Ese servicio no se pide en línea.", "That service is not requested online."); }
+    const cambio = precioCambio(f.vistoGratis, s);
+    if (cambio) { await c.query("rollback"); return no(cambio.es, cambio.en, { precio: true }); }
     if (!x.mods.includes("citas") || x.off.citas || x.off.svc) { await c.query("rollback"); return no(`${x.name} no toma fechas en línea por ahora: llama al negocio.`, `${x.name} is not taking dates online right now: call the business.`); }
     // 9n · «Total por escrito» (servicio que se cotiza) es de Cotizaciones: en pausa el servidor no la recibe (modules_off.cot).
     if (s.k === "cotiza" && x.off.cot) { await c.query("rollback"); return no(PAUSA_COT.es, PAUSA_COT.en); }
@@ -160,6 +164,8 @@ export async function pedirFecha(userId: string, negocio: string, f: FiestaIn, e
              from businesses v, businesses b where v.id = $1 and v.status = 'active' and v.category_id = 'NEG-FIESTA' and b.id = $3`, [d.id, zone, negocio])).rows[0];
       if (!r) { await c.query("rollback"); return no("Esa dirección ya no está. Elige otra.", "That address is gone. Pick another."); }
       if (!r.ok) { await c.query("rollback"); return no(`Queda fuera de la zona de ${x.name} (hasta ${zone} millas).`, `It is outside ${x.name}'s area (up to ${zone} miles).`); }
+      // CA-7a (P4) · La fiesta es donde diga el cliente: lo que pide permiso lo pide también en ese estado.
+      if (!(await atiendeEnDestino(c, s.id, d.k === "casa" ? { dir: d.id } : { negocio: d.id }))) { await c.query("rollback"); return no(SIN_PERMISO_AHI.es, SIN_PERMISO_AHI.en); }
       donde = { k: d.k, id: d.id, t: r.t, mi: r.mi };
     }
     const pend = (await c.query<{ n: number }>(`select count(*)::int as n from operations where user_id = $1 and kind = 'party' and status in ('pending', 'change_proposed')`, [userId])).rows[0]?.n ?? 0;
@@ -180,7 +186,7 @@ export async function pedirFecha(userId: string, negocio: string, f: FiestaIn, e
     }
     // El paquete se copia al enviar: si el negocio cambia el precio o lo que incluye después, lo pedido no cambia.
     const det = {
-      svc: s.name, svcId: s.id, k: s.k, qty: calc.qty, horas: calc.horas, unit: s.cents, u: s.u, inc: s.inc, h: s.h, cap: s.cap, mont: s.mont, visit: vis,
+      ...(s.gratis ? { gratis: true } : {}), svc: s.name, svcId: s.id, k: s.k, qty: calc.qty, horas: calc.horas, unit: s.cents, u: s.u, inc: s.inc, h: s.h, cap: s.cap, mont: s.mont, visit: vis,
       e: vis ? null : e, g: vis ? null : g, donde, sms: f.sms !== false, terms: { v: 1, cancel: aj.cancel, dep, ip: ip ? ip.slice(0, 64) : null },
     };
     const op = (await c.query<{ id: string }>(

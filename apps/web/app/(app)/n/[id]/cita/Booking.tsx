@@ -6,6 +6,8 @@
 import { vibrar } from "@/lib/nativo/haptica";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
+import { refrescar } from "@/lib/nativo/senal";
+import { esGratis } from "@/lib/total-servicio";
 import { useEffect, useMemo, useRef, useState, type ComponentType } from "react";
 import type { CitasPublica, HorasCita } from "@/lib/citas";
 import { subirFoto } from "@/lib/subir-foto";
@@ -15,7 +17,8 @@ import { useVerificacion } from "../../../pago/Verificacion";
 import { avisameEstado, avisameHora, horasDeCita, pedirCita, proximasHoras } from "../acciones-cita";
 import { PreguntasServicio } from "../Oficios";
 import type { AskServicio } from "@/lib/catalogo-sub";
-import { aprC, aprL, diaS, dinero, durL, horaL, precio } from "../Servicios";
+import type { EjemploNota } from "@/lib/nota-ejemplo";
+import { aprC, aprL, diaS, dinero as dineroB, durL, horaL, precio } from "../Servicios";
 import { uuid } from "@/lib/uuid";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { fotoFondo } from "@tolatino/ui";
@@ -40,9 +43,9 @@ const radio = (on: boolean) => (on ? "border-[1.5px] border-ink" : "border borde
 const anillo = (on: boolean) => (on ? "border-[6px] border-ink" : "border-[1.5px] border-ink/25");
 
 type Pago = { modo: ModoTarjeta; pk: string | null; tarjetas: Tarjeta[] } | null;
-export function Booking({ cp, svcId, inicial, es, pago, yo, cambiar, pide, edadMin }: {
+export function Booking({ cp, svcId, inicial, es, pago, yo, cambiar, pide, edadMin, ejemplo }: {
   cp: CitasPublica; svcId: string; inicial: { opts: Record<string, number>; adds: string[]; con: string; i?: number; h?: number }; es: boolean; pago: Pago; yo: { nombre: string; tel: string | null } | null; // C-005 · i/h: día y hora ya elegidos en la ficha nueva
-  pide: AskServicio | null; edadMin: number; // S-1 · fotos y preguntas de la subcategoría del servicio (null = como siempre) y edad mínima (0 = cualquiera)
+  ejemplo: EjemploNota; pide: AskServicio | null; edadMin: number; // S-1 · fotos y preguntas de la subcategoría del servicio (null = como siempre) y edad mínima (0 = cualquiera)
   cambiar?: { numero: string; st: "pend" | "ok"; dep: number; i: number; m: number } | null; // «Cambiar» desde Tu cita: el depósito pasa a la nueva hora
 }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
@@ -102,6 +105,8 @@ export function Booking({ cp, svcId, inicial, es, pago, yo, cambiar, pide, edadM
   const own = con !== "any" ? con : asig;
   const quien = own ? cp.gente.find((p) => p.id === own) ?? null : null;
   const P = precio(s, cp.extras, { opts: inicial.opts, adds: inicial.adds }, own);
+  // CZ (0536) · Lo marcado «Gratis» se dice «Gratis», nunca «$0».
+  const dinero = (c: number) => (s.gratis && !c ? E2("Gratis", "Free") : dineroB(c));
   const dep = Math.min(quien?.dep ?? (silla ? 0 : Math.max(0, ...cp.gente.map((p) => p.dep))), P.cents);
   const auto = quien ? quien.auto : cp.pol.auto;
   const resp = quien ? quien.resp : cp.pol.resp;
@@ -139,7 +144,7 @@ export function Booking({ cp, svcId, inicial, es, pago, yo, cambiar, pide, edadM
     ...(kidOK ? [["kid", E2("Para un niño o niña", "For a child"), E2("Hasta 12 años · tú lo acompañas", "Up to 12 · you come along")]] : [])] as ["me" | "other" | "kid", string, string][]);
   const nombreOk = para === "me" || (nombre.trim().length > 1 && (para === "other" || !!edad)), fotoReq = pide?.ask.fotos === "req", fotoOk = !fotoReq || fotos.length > 0;
   const whoOk = nombreOk && (!edadMin || mayor) && fotoOk;
-  const notePh = para === "kid" ? E2("Ej.: es su primer corte y le dan miedo las máquinas", "E.g.: first haircut, scared of clippers") : E2("Ej.: fade bajo, dejar largo arriba, sin diseño", "E.g.: low fade, keep length on top, no design");
+  const notePh = nm(para === "kid" ? ejemplo.k : ejemplo.a);
   const notaPara = (stfN ?? (silla && quien ? quien.corto : cp.negocio.nombre)).toUpperCase();
   const subir = async (file: File | undefined) => {
     if (!file || fotos.length >= 3) return;
@@ -169,8 +174,8 @@ export function Booking({ cp, svcId, inicial, es, pago, yo, cambiar, pide, edadM
     screenLabel: "Booking · pago", priceLabel: E2("PRECIO", "PRICE"), lines: lineas, totalLabel: E2("Total del servicio", "Service total"), total: din(P.cents), howLabel: E2("CÓMO SE PAGA", "HOW YOU PAY"),
     bar: dep > 0 ? { a: dep, b: Math.max(rest, 1) } : null,
     rows: [carry ? { label: E2("Ya pagado", "Already paid"), sub: E2(`Depósito de tu cita actual. Pasa a la nueva cuando ${who1} confirme; no se cobra otra vez.`, `Deposit from your current booking. It moves to the new one once ${who1} confirms; you are not charged again.`), value: dinero(carry), dot: "var(--tl-open)", color: "var(--tl-open-text)" } : dep ? { label: auto ? E2("Hoy, al confirmar", "Today, on confirmation") : E2("Hoy, al enviar", "Today, when you send"), sub: E2("Depósito. Se descuenta del total.", "Deposit. Taken off the total."), value: dinero(dep), dot: "var(--tl-ink)", color: "var(--tl-ink)" }
-      : { label: E2("Hoy", "Today"), sub: E2("No pide depósito. No se cobra nada ahora.", "No deposit. Nothing is charged now."), value: "$0", dot: "rgba(11,14,18,.18)", color: "rgba(11,14,18,.6)" },
-      { label: `${hSel != null ? cap(diaLargo(cp.hoy, i, es)) : E2("El día de tu cita", "On the day")}, ${restW}`, sub: silla && quien ? E2(`Efectivo o tarjeta, a ${quien.corto}. No al local.`, `Cash or card, to ${quien.corto}. Not to the shop.`) : E2("Efectivo o tarjeta.", "Cash or card."), value: din(rest), dot: dep ? "rgba(11,14,18,.18)" : "var(--tl-ink)", color: "var(--tl-ink)" }],
+      : { label: E2("Hoy", "Today"), sub: E2("No pide depósito. No se cobra nada ahora.", "No deposit. Nothing is charged now."), value: dinero(0), dot: "rgba(11,14,18,.18)", color: "rgba(11,14,18,.6)" },
+      { label: `${hSel != null ? cap(diaLargo(cp.hoy, i, es)) : E2("El día de tu cita", "On the day")}, ${restW}`, sub: s.gratis && !rest ? E2("Es gratis: no pagas nada.", "It is free: you pay nothing.") : silla && quien ? E2(`Efectivo o tarjeta, a ${quien.corto}. No al local.`, `Cash or card, to ${quien.corto}. Not to the shop.`) : E2("Efectivo o tarjeta.", "Cash or card."), value: din(rest), dot: dep ? "rgba(11,14,18,.18)" : "var(--tl-ink)", color: "var(--tl-ink)" }],
     card: necesitaTarjeta ? { screenLabel: "Booking · método de pago", kind: (yo && tarjeta ? "brand" : "none") as "brand" | "none", brand: tarjeta ? marcaB(tarjeta.marca) : "", label: yo && tarjeta ? tarjetaL(tarjeta) : !yo ? E2("Tu tarjeta", "Your card") : tarjetas.length === 0 ? E2("Agregar tarjeta", "Add a card") : E2("Elegir tarjeta", "Choose a card"),
       sub: !yo ? E2("Entra para elegir tu tarjeta", "Sign in to choose your card") : declinada && tarjeta?.pm === declinada ? E2("Tu banco la rechazó. Cambia de tarjeta.", "Your bank declined it. Change card.") : auto ? (tarjeta ? E2("El depósito se cobra al confirmar", "Deposit charged on confirmation") : E2("Crédito o débito. El depósito se cobra al confirmar.", "Credit or debit. Deposit charged on confirmation.")) : (tarjeta ? E2("El depósito se retiene al enviar", "Deposit held when you send") : E2("Crédito o débito. El depósito se retiene al enviar.", "Credit or debit. Deposit held when you send.")),
       change: yo && tarjeta ? E2("Cambiar", "Change") : yo && tarjetas.length === 0 ? E2("Agregar", "Add") : E2("Elegir", "Choose"), onClick: () => (yo ? setHoja(true) : entrar()) } : null,
@@ -192,11 +197,11 @@ export function Booking({ cp, svcId, inicial, es, pago, yo, cambiar, pide, edadM
     ["users", E2(`Tolerancia: ${cp.pol.tol} min. Más tarde, ${silla && quien ? quien.corto : "el negocio"} puede darte otra hora.`, `Grace period: ${cp.pol.tol} min. Later than that, you may get another time.`)],
     auto ? ["check", E2(`${who1} confirma al instante.`, `${who1} confirms instantly.`)] : ["bell", E2(`${who1} tiene ${cp.pol.exp} h para contestar. Suele tardar ${resp >= 60 ? `${Math.round(resp / 60)} h` : `${resp} min`}.`, `${who1} has ${cp.pol.exp} h to reply. Usually ${resp >= 60 ? `${Math.round(resp / 60)} h` : `${resp} min`}.`)]]
     .filter(Boolean) as [string, string][];
-  const listo = hSel != null && whoOk && (!necesitaTarjeta || !!tarjeta);
+  const listo = (P.ok || !!cambiar) && hSel != null && whoOk && (!necesitaTarjeta || !!tarjeta);
   const falta = hSel == null ? E2("Elige día y hora", "Choose day and time") : !nombreOk ? (para === "kid" && nombre.trim().length > 1 ? E2("Elige la edad", "Choose the age") : E2("Falta el nombre", "Name missing")) : edadMin && !mayor ? E2(`Confirma los ${edadMin} años`, `Confirm age ${edadMin}+`) : !fotoOk ? E2("Agrega una foto de referencia", "Add a reference photo") : necesitaTarjeta && !tarjeta ? E2("Elige la tarjeta para el depósito", "Choose the card for the deposit") : "";
   const enviarL = cambiar ? (auto || cambiar.st === "pend" ? E2("Cambiar a esta hora", "Move to this time") : E2("Pedir el cambio", "Request the change")) : auto ? E2("Confirmar cita", "Confirm booking") : E2("Enviar solicitud", "Send request");
   const payK = dep ? (auto ? E2("HOY PAGAS", "TODAY YOU PAY") : E2("HOY SE RETIENE", "HELD TODAY")) : "TOTAL", payV = dep ? dinero(dep - carry) : din(P.cents);
-  const payNote = cambiar && carry ? `${E2("NADA NUEVO HOY · RESTO ", "NOTHING NEW TODAY · REST ")}${din(rest)} · ${restW}`.toUpperCase() : dep ? `${E2("RESTO ", "REST ")}${din(rest)} · ${restW}`.toUpperCase() : `${E2("NO SE COBRA NADA AHORA · PAGAS ", "NOTHING CHARGED NOW · PAY ")}${restW}`.toUpperCase();
+  const payNote = cambiar && carry ? `${E2("NADA NUEVO HOY · RESTO ", "NOTHING NEW TODAY · REST ")}${din(rest)} · ${restW}`.toUpperCase() : dep ? `${E2("RESTO ", "REST ")}${din(rest)} · ${restW}`.toUpperCase() : s.gratis && !P.cents ? E2("NO SE COBRA NADA", "NOTHING CHARGED") : `${E2("NO SE COBRA NADA AHORA · PAGAS ", "NOTHING CHARGED NOW · PAY ")}${restW}`.toUpperCase();
 
   function entrar() { router.push(`/entrar?volver=${encodeURIComponent(location.pathname + location.search)}`); }
   const volver = () => router.push(cambiar ? `/cita/${cambiar.numero}` : `/n/${cp.negocio.id}?tab=svc`);
@@ -205,7 +210,7 @@ export function Booking({ cp, svcId, inicial, es, pago, yo, cambiar, pide, edadM
     if (!yo) return entrar();
     setOcupado(true); setError(null);
     const r = await pedirCita(cp.negocio.id, {
-      svc: s.id, opts: inicial.opts, adds: inicial.adds, con, i, m: hSel, para, nombre, edad: edad ?? undefined, nota, sms, pm: necesitaTarjeta ? tarjeta?.pm ?? null : null, clave: clave.current, fotos: fotos.map((f) => f.id), cambiar: cambiar?.numero ?? null,
+      svc: s.id, vistoGratis: esGratis(s), opts: inicial.opts, adds: inicial.adds, con, i, m: hSel, para, nombre, edad: edad ?? undefined, nota, sms, pm: necesitaTarjeta ? tarjeta?.pm ?? null : null, clave: clave.current, fotos: fotos.map((f) => f.id), cambiar: cambiar?.numero ?? null,
       ...(pide ? { resp: resps.slice(0, pide.preguntas.length) } : {}), ...(edadMin ? { mayor } : {}),
     }).catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
     if (r.ok) { vibrar("hecho"); router.push(`/cita/${r.numero}${"cambio" in r && r.cambio ? "?cambio=1" : ""}`); return; }
@@ -213,13 +218,14 @@ export function Booking({ cp, svcId, inicial, es, pago, yo, cambiar, pide, edadM
     // 9n-4 · 3-D Secure: el banco pide confirmar → la hoja, y al confirmar se vuelve a enviar lo MISMO (la misma clave: nada se cobra dos veces).
     if (V.pide(r, () => { void enviar(); })) { setOcupado(false); return; }
     setError(es ? r.msg.es : r.msg.en); setOcupado(false);
+    if ("precio" in r && r.precio) refrescar(router);
     if ("tarjeta" in r && r.tarjeta && tarjeta) { setDeclinada(tarjeta.pm); clave.current = uuid(); }
     if ("hora" in r && r.hora) { setH(null); setPaso(0); void horasDeCita(cp.negocio.id, q, cambiar?.numero).then(setHoras); }
   };
   // Solo falta la tarjeta (con sesión): el botón no se apaga, abre la hoja para agregarla o elegirla.
   const soloTarjeta = !!yo && !!pago && !!(necesitaTarjeta) && !tarjeta && hSel != null && whoOk;
   const sinGuardadas = tarjetas.length === 0, tarjetaL2 = sinGuardadas ? E2("Agregar tarjeta", "Add card") : E2("Elegir tarjeta", "Choose card");
-  const okPaso = paso === 0 ? hSel != null : paso === 1 ? whoOk : listo;
+  const okPaso = paso === 0 ? (P.ok || !!cambiar) && hSel != null : paso === 1 ? whoOk : listo;
   const sigue = () => { if (!okPaso) return; if (paso === 2) return void enviar(); setPaso(paso + 1); window.scrollTo({ top: 0 }); };
   const T = [E2("Día y hora", "Day and time"), E2("Detalles", "Details"), E2("Revisa y envía", "Review and send")];
 

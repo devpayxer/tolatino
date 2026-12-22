@@ -550,4 +550,38 @@ begin
   end;
 end $auto$;
 
+-- 22 dic · Hogar encendida en el SANDBOX. El fundador pidió encenderla por él («puedes encender hogar por mi?»). Producción no lee este archivo: ahí la
+-- enciende una persona en Super Admin > Catálogo. Hace lo mismo que catExperiencia (acciones-catalogo.ts): la misma exigencia y su renglón de auditoría.
+-- UNA sola vez: si Hogar ya se encendió o se apagó alguna vez (hay renglón), no se toca, para no deshacer lo que decida una persona en el Super Admin.
+do $hogar$
+declare
+  fams int;
+  perfiles int;
+  era boolean;
+begin
+  if legal_entorno() <> 'pruebas' then
+    raise exception 'candado: esta base no dice que es el sandbox (legal_entorno() <> pruebas)';
+  end if;
+  select catalog_on into era from categories where id = 'NEG-HOGAR' for update;
+  if era is distinct from false or exists (select 1 from audit_entries where target_kind = 'category' and target_id = 'NEG-HOGAR'
+       and action in ('catalogo.cat.experiencia_encender', 'catalogo.cat.experiencia_apagar')) then
+    return;
+  end if;
+  select count(*) into fams from catalog_families where category_id = 'NEG-HOGAR' and status = 'on';
+  select count(*) into perfiles from subcategories s join subcategory_profiles p on p.subcategory_id = s.id
+    join catalog_families f on f.category_id = s.category_id and f.key = p.family and f.status = 'on'
+   where s.category_id = 'NEG-HOGAR' and s.status = 'on';
+  if fams = 0 or perfiles = 0 then
+    return;   -- el catálogo de Hogar (0530) todavía no está: la próxima vuelta
+  end if;
+  update categories set catalog_on = true where id = 'NEG-HOGAR';
+  insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, before, after, reason)
+  select 'system', null, 'catalogo.cat.experiencia_encender', 'category', 'NEG-HOGAR',
+         jsonb_build_object('categoria', c.name->>'es', 'experiencia', 'apagada'),
+         jsonb_build_object('experiencia', 'encendida', 'familias', fams, 'perfiles', perfiles,
+           'negocios', (select count(*) from businesses b where b.category_id = c.id and b.status = 'active') || ' negocios'),
+         'Encendida en el sandbox a pedido del fundador (22 dic)'
+    from categories c where c.id = 'NEG-HOGAR';
+end $hogar$;
+
 commit;
