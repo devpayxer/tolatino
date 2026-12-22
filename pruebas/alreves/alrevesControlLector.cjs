@@ -12,6 +12,8 @@ const casos = [
   [L + 'citas-salud.ts', C, '', 'la cita de salud se reserva sin permiso', SIN],
   [L + 'visitas.ts', C, '', 'la visita se reserva sin permiso', SIN],
   [L + 'solicitudes.ts', 'and ${CAND_SERVICIO[modo]}' + C, 'and ${CAND_SERVICIO[modo]}', 'un candidato de Auto sin permiso', SIN],
+  [L + 'encargos.ts', '(i.sell and ${CONTROL_OK("i")} and', '(i.sell and', 'un encargo por el carrito de algo que pide permiso', SIN],
+  [L + 'apartados-encargo.ts', ' and ${CONTROL_OK("items")}', '', 'un encargo de la tienda de algo que pide permiso', SIN],
   [L + 'compa/contexto-negocio.ts', C, '', 'El Compa habla de lo que no sale', SIN],
   [VP, "${CON_PRECIO_CATALOGO(i)} and ${CONTROL_OK(i)}", "${CON_PRECIO_CATALOGO(i)}", 'SERVICIO_VIVO sin control', 'SERVICIO_VIVO deja salir'],
   [VP, "PLATO_VIVO = (i: string) => `${i}.module = 'menu' and (((${i}.template_id is null or", "PLATO_VIVO = (i: string) => `${i}.module = 'menu' and (((${i}.template_id is not null or", 'un plato con otra copia de la regla', 'PLATO_VIVO deja salir'],

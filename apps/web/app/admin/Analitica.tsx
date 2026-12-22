@@ -494,6 +494,13 @@ export function Analitica({ d }: { d: DatosAnalitica }) {
           : <PanelBloques bloques={[{ type: "empty", icon: "card", t: E2("Todavía no hay cobros en el período", "No charges in the period yet"), s: E2("Cuando se cobre un pedido, una cita o boletos, sale aquí.", "When an order, booking or tickets are charged, it shows here.") }]} />}
         <PanelBloques bloques={[{ type: "rows", k: E2("POR TIPO DE OPERACIÓN", "BY TRANSACTION TYPE"), items: D.tipos.length ? D.tipos.map((x) => ({ key: x.tipo, icon: "card", t: nom(x.tipo), r: usd(x.bruto),
             s: E2(`${x.operaciones} cobradas · comisión ${usd(x.comision)} · devuelto ${usd(x.devuelto)}`, `${x.operaciones} paid · commission ${usd(x.comision)} · refunded ${usd(x.devuelto)}`) })) : [{ key: "0", icon: "card", t: E2("Sin cobros en el período", "No charges in the period") }] },
+          // P-2 · Encargos con fecha: van dentro de «Pedido» arriba; aquí salen aparte.
+          ...(D.encargos.n ? [{ type: "group", k: E2("ENCARGOS CON FECHA · YA CONTADOS EN PEDIDOS Y APARTADOS", "SPECIAL ORDERS BY DATE · ALREADY IN ORDERS AND HOLDS") } as Bloque, kpis([
+            { k: E2("ENCARGOS ENVIADOS", "SPECIAL ORDERS SENT"), v: String(D.encargos.n), s: E2(`${D.encargos.aceptados} aceptados · ${D.encargos.entregados} entregados`, `${D.encargos.aceptados} accepted · ${D.encargos.entregados} handed over`), onClick: () => router.push("/admin/transacciones?tab=enc") },
+            { k: E2("MONTO ACEPTADO", "ACCEPTED AMOUNT"), v: usd(D.encargos.bruto) },
+            { k: E2("NO SE DIERON", "DIDN’T HAPPEN"), v: String(D.encargos.nodados), s: E2("cancelados, rechazados o sin respuesta", "cancelled, declined or unanswered") },
+            { k: E2("ANTICIPACIÓN PROMEDIO", "AVERAGE NOTICE"), v: E2(`${D.encargos.anticipacion} días`, `${D.encargos.anticipacion} days`) },
+          ])] : []),
           { type: "group", k: "PRO" }, kpis([
             { k: "MRR", v: usd(D.foto.mrr), s: E2(`${D.foto.pagando} Pro pagando`, `${D.foto.pagando} paying Pro`), dark: true, onClick: () => router.push("/admin/planes") },
             { k: E2("CONVERSIÓN A PRO", "PRO CONVERSION"), v: pct(D.pro.primeros, D.pro.terminadas), s: E2(`${D.pro.primeros} de ${D.pro.terminadas} pruebas que terminaron`, `${D.pro.primeros} of ${D.pro.terminadas} trials that ended`) },

@@ -55,13 +55,13 @@ import { ENTORNO } from "@/lib/entorno";
    solo aquí), con el aviso arriba y cada sección que abre en la auditoría. Las acciones siguen con accesoPanel: lo que se intente guardar, el
    servidor lo rechaza. Nada de lo que se lee aquí marca, cobra ni abre lo privado (lib/vista-equipo.ts). */
 const SUBS = new Set(["hor", "fotos", "about", "equipo", "ver", "lic", "resenas", "nov", "cup", "dir"]);   // 9m · «dir»: Dirección y mapa
-const DET = /^(stf:(new|[0-9a-f-]{36})|(item|mcat|mgrp):(new|\d{1,18})|ped:\d{1,12}|rsv:R-\d{1,10}|rev:\d{1,18}|nov:(new|(edit|dup):\d{1,18}|\d{1,18})|cup:(new|edit:\d{1,18})|vac:(new|(edit|dup):\d{1,18}|\d{1,18})|vap:\d{1,18}|msg:\d{1,18}|svc:(new|new:extra|\d{1,18})|svm|of:(new|new:\d{1,18}|sug:\d{1,18}|\d{1,18})|cita:C-\d{1,10}|noche:N-\d{1,10}|insc:I-\d{1,10}|vis:D-\d{1,10}|grp:(new|list):\d{1,18}|fe:hor:new|inm:(new|\d{1,18})|auto:(new|\d{1,18})|sol:[PQEZ]-\d{1,10}|renta:T-\d{1,10}|art:(new|\d{1,18})|apt:A-\d{1,10}|merc:M-\d{1,10}|fiesta:F-\d{1,10}|evp:(aj|EP-\d{1,10})|env:E-\d{1,12}|envsr|rep:\d{1,18}|viaje:V-\d{1,10}|salida:\d{1,18}|evt:(new(:[a-z]{2,12})?|(edit|pat):\d{1,18}|\d{1,18}(@\d{1,18})?)|door:\d{1,18}@\d{1,18}(\.(reglas|vivo|historial|mesas|cierre))?)$/;
+const DET = /^(stf:(new|[0-9a-f-]{36})|(item|mcat|mgrp):(new|\d{1,18})|ped:\d{1,12}|enc:\d{1,18}|rsv:R-\d{1,10}|rev:\d{1,18}|nov:(new|(edit|dup):\d{1,18}|\d{1,18})|cup:(new|edit:\d{1,18})|vac:(new|(edit|dup):\d{1,18}|\d{1,18})|vap:\d{1,18}|msg:\d{1,18}|svc:(new|new:extra|\d{1,18})|svm|of:(new|new:\d{1,18}|sug:\d{1,18}|\d{1,18})|cita:C-\d{1,10}|noche:N-\d{1,10}|insc:I-\d{1,10}|vis:D-\d{1,10}|grp:(new|list):\d{1,18}|fe:hor:new|inm:(new|\d{1,18})|auto:(new|\d{1,18})|sol:[PQEZ]-\d{1,10}|renta:T-\d{1,10}|art:(new|\d{1,18})|apt:A-\d{1,10}|merc:M-\d{1,10}|fiesta:F-\d{1,10}|evp:(aj|EP-\d{1,10})|env:E-\d{1,12}|envsr|rep:\d{1,18}|viaje:V-\d{1,10}|salida:\d{1,18}|evt:(new(:[a-z]{2,12})?|(edit|pat):\d{1,18}|\d{1,18}(@\d{1,18})?)|door:\d{1,18}@\d{1,18}(\.(reglas|vivo|historial|mesas|cierre))?)$/;
 const FILTROS = new Set(["all", "pend", "cur", "done", "no"]);
 /* PERM · Cada detalle (?det=) es de UNA parte del panel: sin ella no se abre ni se lee nada para él, venga de la sección que venga (guardián
    panelPartesSinFuga: cada prefijo de DET está aquí). «evp:aj» (los ajustes del evento privado) es de Lo que vendes; «evp:EP-…», de Hoy y pedidos. */
 const DET_PARTE: Record<string, string> = {
   stf: "page", rev: "page", nov: "page", cup: "page",
-  item: "cat", mcat: "cat", mgrp: "cat", svc: "cat", svm: "cat", grp: "cat", fe: "cat", inm: "cat", auto: "cat", of: "cat", art: "cat", vac: "cat", vap: "cat", "evp:aj": "cat",
+  item: "cat", enc: "cat", mcat: "cat", mgrp: "cat", svc: "cat", svm: "cat", grp: "cat", fe: "cat", inm: "cat", auto: "cat", of: "cat", art: "cat", vac: "cat", vap: "cat", "evp:aj": "cat",
   ped: "ord", rsv: "ord", cita: "ord", noche: "ord", insc: "ord", vis: "ord", sol: "ord", renta: "ord", apt: "ord", merc: "ord", fiesta: "ord", viaje: "ord", salida: "ord", evp: "ord",
   msg: "msg", rep: "dlv", env: "dlv", envsr: "dlv", evt: "evt", door: "evt",
 };
@@ -72,6 +72,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   let ruta: Ruta;
   if (r.length === 0) ruta = { sec: "pag", sub: null, det: null };
   else if (r.length === 1 && r[0] === "hoy") ruta = { sec: "hoy", sub: null, det: null };
+  else if (r.length === 1 && r[0] === "encargos") ruta = { sec: "hoy", sub: "encargos", det: null }; // P-2 · la agenda (Hoy y pedidos)
   else if (r.length === 1 && r[0] === "clientes") ruta = { sec: "cli", sub: null, det: null };
   else if (r.length === 1 && r[0] === "mensajes") ruta = { sec: "msg", sub: null, det: null };
   else if (r.length === 2 && r[0] === "pagina" && SUBS.has(r[1]!)) ruta = { sec: "pag", sub: r[1]!, det: null };
@@ -85,7 +86,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   else if (r.length === 1 && r[0] === "cobros") ruta = { sec: "pay", sub: null, det: null };
   else if (r.length === 2 && r[0] === "cobros" && r[1] === "plan") ruta = { sec: "pay", sub: "plan", det: null };
   else if (r.length === 2 && r[0] === "cobros" && r[1] === "patrocinio") ruta = { sec: "pay", sub: "patrocinio", det: null };   // C-002
-  else if (r.length === 2 && r[0] === "vendes" && (r[1] === "menu" || r[1] === "pedidos" || r[1] === "reservaciones" || r[1] === "jobs" || r[1] === "servicios" || r[1] === "citas" || r[1] === "sillas" || r[1] === "herramienta" || r[1] === "productos" || r[1] === "inscripciones" || r[1] === "propiedades" || r[1] === "inventario" || r[1] === "visitas" || r[1] === "actividad")) ruta = { sec: "mod", sub: r[1], det: null };
+  else if (r.length === 2 && r[0] === "vendes" && (r[1] === "menu" || r[1] === "pedidos" || r[1] === "reservaciones" || r[1] === "jobs" || r[1] === "servicios" || r[1] === "citas" || r[1] === "sillas" || r[1] === "herramienta" || r[1] === "productos" || r[1] === "inscripciones" || r[1] === "propiedades" || r[1] === "inventario" || r[1] === "visitas" || r[1] === "encargos" || r[1] === "actividad")) ruta = { sec: "mod", sub: r[1], det: null };
   else notFound();
   if (typeof sp.det === "string" && DET.test(sp.det)) ruta.det = sp.det;
   const dueno = await accesoPanel(id, ruta.sec === "hoy" || ruta.sec === "cli" ? "ord" : ruta.sec === "msg" ? "msg" : ruta.sec === "mod" ? "cat" : ruta.sec === "dlv" || ruta.sec === "env" ? "dlv" : ruta.sec === "pay" ? "pay" : ruta.sec === "evt" ? "evt" : ruta.sec === "mas" || ruta.sec === "cpa" ? undefined : "page");
@@ -149,6 +150,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   // Pedidos (Comida): lo que pide cada sección, y el detalle solo con acceso a «Hoy y pedidos».
   const food = d.cat === "NEG-FOOD", ord = acc.partes.includes("all") || acc.partes.includes("ord");
   if ((ruta.det?.startsWith("ped:") || ruta.det?.startsWith("rsv:")) && !(food && ord)) ruta.det = null;
+  if (ruta.det?.startsWith("enc:") && !(food && ruta.sec === "mod")) ruta.det = null;
+  if (ruta.sub === "encargos" && !food) redirect(`/panel/${d.id}${ruta.sec === "hoy" ? "/hoy" : "/vendes"}`);
   const f = (FILTROS.has(sp.f ?? "") ? sp.f : "all") as FiltroPed, q = typeof sp.q === "string" ? sp.q.slice(0, 40) : "";
   const ped: PedPanel | undefined = food ? {
     // PERM · Lo que trae pedidosHoy (nombres, montos) es de «Hoy y pedidos»: Lo que vendes › Pedidos (que pide «cat») solo lo recibe con «ord».
@@ -162,6 +165,15 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     cx: ruta.sec === "hoy" && ord ? await avisoCancelaciones(d.id) : undefined, // BZ · el aviso de la tasa de cancelaciones (solo con «Hoy y pedidos»)
   } : undefined;
   // Reservaciones (Comida): las vivas para Hoy y el módulo, la lista de Clientes (?t=rsv), el detalle y los ajustes.
+  // P-2 · Encargos (Comida): la entrada desde Hoy y Lo que vendes, la agenda (con «Hoy y pedidos»), lo que se puede marcar en el detalle y la
+  // configuración (con «Lo que vendes»). Lo personalizado lo recorta el servidor para el equipo (lib/encargos.ts, vista de solo lectura).
+  const enc = food && (ruta.sec === "hoy" || ruta.sec === "mod" || ped?.det?.encargo) ? await (async () => {
+    const E = await import("@/lib/encargos-panel"), cat = puedeParte(acc.partes, "cat");
+    const aj = await E.ajustesEncargo(d.id);
+    const agenda = ord && ruta.sub === "encargos" && ruta.sec === "hoy" ? await E.agendaEncargos(d.id) : undefined;
+    const ev = ped?.det?.encargo ? (await E.agendaEncargos(d.id, ped.det.encargo.fecha)).dias.flatMap((x) => x.encargos).find((x) => x.numero === ped.det!.numero) ?? null : null;
+    return { on: aj.on, pend: ord ? agenda?.pendientes ?? await E.encargosPendientes(d.id) : 0, futuros: ord ? ped?.hoy?.nEncFuturos ?? 0 : 0, agenda, det: ev, aj: cat && ruta.sec === "mod" ? aj : undefined };
+  })() : undefined;
   const tRsv = ruta.sec === "cli" && sp.t === "rsv";
   const rsv: RsvPanel | undefined = food ? {
     vivas: ord && (ruta.sec === "hoy" || (ruta.sec === "mod" && ruta.sub === "reservaciones")) ? (await mesasPanel(d.id, lang)).filas : undefined,
@@ -447,5 +459,5 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const alcSec = (await import("@/lib/admin-alcohol-comun")).vendeAlcohol(d.cat) && ((ruta.sec === "dlv" && puedeParte(acc.partes, "dlv")) || (ruta.det?.startsWith("item:") && puedeParte(acc.partes, "cat"))
     || ((ruta.det?.startsWith("ped:") || ruta.det?.startsWith("merc:")) && puedeParte(acc.partes, "ord")) || (ruta.sec === "pay" && !ruta.sub && cobraPanel));
   const alc = alcSec ? await (await import("@/lib/panel-alcohol")).alcoholPanel(d.id, { cobros: ruta.sec === "pay", pedido: ruta.det?.startsWith("ped:") || ruta.det?.startsWith("merc:") ? { numero: ruta.det.slice(ruta.det.indexOf(":") + 1), usuario: acc.yo.id } : null, entrega: ruta.sec === "dlv" }) : null;
-  return <>{faltan.length ? <HojaTerminos es={lang === "es"} faltan={faltan} /> : null}<Panel act={act} alc={alc} cpa={cpa} cpaAuto={cpaAuto} d={d} lang={lang} ruta={ruta} modoPruebas={ENTORNO !== "produccion"} compraPro={await (await import("@/lib/tiendas/reglas")).compraDigitalAqui()} menu={menu} ped={ped} rsv={rsv} res={res} nov={nov} cup={cup} jobs={jobs} cob={cob} reps={reps} plan={plan} pat={pat} patRes={patRes} msj={msj} svc={svcVis} citas={citas} ofi={ofi} ret={ret} mped={mped} fies={fies} via={via} noc={noc} ins={ins} vis={vis} evt={evt} evp={evp} arts={arts} env={env} /></>;
+  return <>{faltan.length ? <HojaTerminos es={lang === "es"} faltan={faltan} /> : null}<Panel act={act} alc={alc} cpa={cpa} cpaAuto={cpaAuto} d={d} lang={lang} ruta={ruta} modoPruebas={ENTORNO !== "produccion"} compraPro={await (await import("@/lib/tiendas/reglas")).compraDigitalAqui()} menu={menu} ped={ped} enc={enc} rsv={rsv} res={res} nov={nov} cup={cup} jobs={jobs} cob={cob} reps={reps} plan={plan} pat={pat} patRes={patRes} msj={msj} svc={svcVis} citas={citas} ofi={ofi} ret={ret} mped={mped} fies={fies} via={via} noc={noc} ins={ins} vis={vis} evt={evt} evp={evp} arts={arts} env={env} /></>;
 }

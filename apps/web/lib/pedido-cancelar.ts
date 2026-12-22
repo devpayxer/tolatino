@@ -35,14 +35,14 @@ const ETAPAS = ["accepted", "preparing", "ready"];
 const CANCELANDO: Bi = { es: "Ya se está cancelando este pedido. Espera un momento.", en: "This order is already being cancelled. Wait a moment." };
 
 type Op = { id: string; status: string; stage: string | null; mode: string; ciudad: string; uid: string; negocio: string; drv: string | null; drvUid: string | null;
-  recogido: boolean; drive: boolean; pagoApp: boolean; cx: boolean };
+  recogido: boolean; drive: boolean; pagoApp: boolean; cx: boolean; encargo: boolean };
 async function leerPedidoCx(negocio: string, numero: string): Promise<Op | null> {
   return (await qAcceso<Op>({ negocio },
     `select o.id::text, o.status, o.stage, coalesce(o.mode, 'pickup') as mode, o.city_id as ciudad, o.user_id::text as uid, b.name as negocio, o.driver_id::text as drv,
             (select d.user_id::text from delivery_drivers d where d.id = o.driver_id) as "drvUid",
             exists (select 1 from delivery_codes k where k.operation_id = o.id and k.recogido_at is not null) as recogido,
             exists (select 1 from drive_deliveries d where d.operation_id = o.id and d.status not in ('delivered', 'returned', 'cancelled', 'quote_rejected')) as drive,
-            o.pay_mode = 'app' as "pagoApp",
+            o.pay_mode = 'app' as "pagoApp", exists (select 1 from operation_encargos e where e.operation_id = o.id) as encargo,
             exists (select 1 from order_business_cancellations x where x.operation_id = o.id) as cx
        from operations o join businesses b on b.id = o.business_id
       where o.business_id = $1 and o.number = $2 and o.kind = 'order'`, [negocio, numero])).rows[0] ?? null;
@@ -100,10 +100,13 @@ async function devolverTodo(o: Op, actorId: string, motivo: string): Promise<Dev
   if (pend) await ejecutarDevolucionPago(pend.id, { nadieMira: true });
   const k = await devDeLaLlave(y.pid, llave);
   if (k) return k;
+  // P-2 · Un encargo con el cobro pendiente: si al soltar resulta que ya se había cobrado, se devuelve todo ahí mismo (el motor, con la llave ccx-<op>).
+  if (o.encargo && y.st === "held") return (await import("./encargos")).devolverEncargo(o.id, actorId);
   return devolverAlCancelar({ id: o.id, pay: y.st, pid: y.pid, amount: y.amt, refunded: y.ref }, { actorId, motivo, idem: `pcx-${o.id}`, por: "business" });
 }
 async function avisar(o: Op, numero: string, m: Bi, d: DevCancelar) {
   const A = await import("./avisos"), din = dineroAlCancelar(d);
+  if (o.encargo && (await (await import("./encargos-ciclo")).avisarEncargoCanceladoNegocio(o.id, m, d))) return; // P-2 · con la fecha del encargo
   await A.avisar(o.uid, "ord_cx_neg", { negocio: o.negocio, num: numero, motivo: m, dinero: { es: ` ${din.es}`, en: ` ${din.en}` } },
     { href: `/pedido/${numero}`, ref: ["order", numero], unaVez: `ord_cx_neg:${o.id}` }).catch(() => undefined);
   if (o.drvUid) await A.avisar(o.drvUid, "drv_ord_cx", { negocio: o.negocio, num: numero }, { href: "/repartidor", ref: ["order", numero], unaVez: `drv_ord_cx:${o.id}` }).catch(() => undefined);

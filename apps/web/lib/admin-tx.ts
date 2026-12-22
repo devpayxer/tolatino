@@ -8,7 +8,7 @@ import { cantidadMedidaDe, type Unidad } from "./oficios-texto";
 /* ADM-TX · Transacciones (Super Admin.dc.html secTx / txRow): pedidos, reservaciones y citas (3e: el depósito con
    tarjeta y la comisión de citas sobre el depósito) de los últimos 90 días de tus ciudades. Hoy todo se paga en el local o al recibir: no hay retenido, cobro con tarjeta, devoluciones ni comisión
    (llegan con Stripe, bloque 2d). Estados: pendiente · en curso · terminado · cancelado · no se dio (no lo aceptaron / sin respuesta). */
-export type TabTx = "all" | "auto" | "ped" | "merc" | "rsv" | "cita" | "sal" | "pro" | "plan" | "renta" | "apt" | "fiesta" | "viaje" | "noche" | "insc" | "vis" | "bol" | "evp" | "alc";
+export type TabTx = "all" | "auto" | "ped" | "merc" | "rsv" | "cita" | "sal" | "pro" | "plan" | "renta" | "apt" | "fiesta" | "viaje" | "noche" | "insc" | "vis" | "bol" | "evp" | "alc" | "enc";
 export type EstTx = "pend" | "curso" | "done" | "cx" | "no";
 /* E-2 · Auto: las citas de los negocios de Auto, filtrables por subcategoría (la de su servicio: details.svcId → item_subcategoria, 0512; «sin» = sin
    subcategoría). El filtro va dentro del corte de 90 días y ciudades, sin unir operation_lines. */
@@ -17,7 +17,7 @@ const SUB_TX = `coalesce(case when o.details->>'svcId' ~ '^\\d{1,18}$' then item
 export const POR_PAGINA_TX = 20;
 const ESTS = new Set<EstTx>(["pend", "curso", "done", "cx", "no"]);
 export function leerFiltrosTx(sp: Record<string, string | undefined>): FiltrosTx {
-  const tab = (["all", "auto", "ped", "merc", "rsv", "cita", "sal", "pro", "plan", "renta", "apt", "fiesta", "viaje", "noche", "insc", "vis", "bol", "evp", "alc"].includes(sp.tab ?? "") ? sp.tab : "all") as TabTx;
+  const tab = (["all", "auto", "ped", "merc", "rsv", "cita", "sal", "pro", "plan", "renta", "apt", "fiesta", "viaje", "noche", "insc", "vis", "bol", "evp", "alc", "enc"].includes(sp.tab ?? "") ? sp.tab : "all") as TabTx;
   const st = String(sp.st ?? "").split(",").filter((x): x is EstTx => ESTS.has(x as EstTx));
   const sub = tab === "auto" && (/^NEG-AUTO-\d{2,3}$/.test(String(sp.sub ?? "")) || sp.sub === "sin") ? sp.sub! : null;
   return { tab, q: String(sp.q ?? "").trim().slice(0, 60), st, pag: Math.max(1, Math.min(500, Number(sp.pag) || 1)), sub };
@@ -65,6 +65,7 @@ export type FilaTx = { /* 0536 · el negocio marcó el servicio «Gratis» */ gr
   // intención) y la del cobro del mes de un plan del Hogar, «plan:».
   // 29 nov (LAUNCH 9q, 0249) · El plan que espera la cuenta de cobro del negocio: «plan:sin_cuenta» (manda sobre la última verificación).
   banco: string | null;
+  enc: string | null; // P-2 · la fecha de un encargo (AAAA-MM-DD); null = un pedido de siempre
   subEs: string | null; subEn: string | null; // E-2 · la subcategoría de una cita de Auto (la de su servicio)
 };
 function donde(s: Staff, f: FiltrosTx) {
@@ -76,6 +77,7 @@ function donde(s: Staff, f: FiltrosTx) {
     w.push("o.kind = 'appointment' and b.category_id = 'NEG-AUTO'");
     if (f.sub) { v.push(f.sub); w.push(`${SUB_TX} = $${v.length}`); }
   } else if (f.tab === "alc") w.push("o.alcohol"); // 9al-7 · Pedidos con alcohol (cualquier tipo), con la revisión de identificación
+  else if (f.tab === "enc") w.push("exists (select 1 from operation_encargos e where e.operation_id = o.id)"); // P-2 · Encargos con fecha
   else if (f.tab !== "all") w.push(`o.kind = '${({ ped: "order", merc: "market_order", cita: "appointment", rsv: "table", plan: "plan", renta: "rental", apt: "hold", fiesta: "party", viaje: "trip", noche: "night", insc: "enrollment", vis: "visit", bol: "tickets", evp: "private_event" } as const)[f.tab]}'`);
   if (f.st.length) { v.push(f.st); w.push(`(${EST_TX}) = any($${v.length}::text[])`); }
   if (f.q) { v.push(`%${f.q.replace(/[%_\\]/g, (m) => `\\${m}`)}%`); w.push(`(o.number ilike $${v.length} or b.name ilike $${v.length} or o.business_id ilike $${v.length} or u.phone ilike $${v.length} or coalesce(u.first_name, '') || ' ' || coalesce(u.last_name, '') ilike $${v.length})`); }
@@ -95,6 +97,7 @@ export async function listaTx(s: Staff, f: FiltrosTx) {
               py.status as pago, coalesce(py.refunded_cents, 0) as devuelto, coalesce(py.fee_cents, 0) - coalesce(py.service_cents, 0) as comision, o.service_fee_cents + o.small_order_fee_cents as servicio, case when py.card_last4 is null then null else upper(py.card_brand) || ' ·· ' || py.card_last4 end as tarjeta,
               py.id::text as pid, (select d.status from disputes d where d.payment_id = py.id order by d.id desc limit 1) as disputa,
               case when o.kind = 'market_order' then (select dd.display_name from delivery_drivers dd where dd.id = o.driver_id) end as rep,
+              (select e.fecha::text from operation_encargos e where e.operation_id = o.id) as enc,
               case when o.kind = 'table' then (select w.status from reservation_waitlist w where w.operation_id = o.id order by w.id desc limit 1) end as esp,
               case when o.kind = 'rental' then (select case when pa.base_idem like '%-cobro' then coalesce((select q.detail->>'que' from offsession_charges q where q.idem_key = left(pa.base_idem, -6) and q.detail->>'que' in ('dia', 'tarde')), 'cobro') || ':' else '' end
                   || case when pa.status = 'pendiente' and pa.expires_at <= now() then 'vencida' else pa.status end from payment_actions pa
@@ -128,7 +131,7 @@ export async function listaTx(s: Staff, f: FiltrosTx) {
               case when o.kind = 'private_event' then jsonb_build_object('dia', to_char(o.scheduled_at at time zone 'America/New_York', 'YYYY-MM-DD HH24:MI'), 'pax', o.party_size,
                 'v', (select max(q.version) from private_event_quotes q join private_event_acceptances a on a.quote_id = q.id where q.operation_id = o.id), 'n', (select count(*)::int from private_event_quotes q where q.operation_id = o.id),
                 'cierre', coalesce(o.cancel_reason, o.status_detail), 'perdio', ${QUEDO}, 'det', o.status_detail) end as ep,
-              case when o.kind = 'hold' then jsonb_build_object('linea', (o.details->>'como' = 'pagado' and o.pay_mode = 'app') is true, 'caja', (o.details->>'como' = 'pagado' and o.pay_mode = 'local') is true, 'imp', coalesce(o.tax_cents, 0)) end as apt,
+              case when o.kind = 'hold' then jsonb_build_object('linea', (o.details->>'como' in ('pagado', 'encargo') and o.pay_mode = 'app') is true, 'caja', (o.details->>'como' = 'pagado' and o.pay_mode = 'local') is true, 'imp', coalesce(o.tax_cents, 0)) end as apt,
               (select jsonb_build_object('st', lp.status, 'total', lp.total_cents, 'pagado', (select coalesce(sum(lpp.amount_cents), 0) from layaway_payments lpp where lpp.plan_id = lp.id and lpp.status in ('paid', 'waived'))) from layaway_plans lp where lp.operation_id = o.id) as lay,
               (select count(distinct l.estimate_id)::int from estimate_lines l where l.operation_id = o.id and not l.is_extra) as "estV",
               (select coalesce(sum(coalesce(l.final_cents, l.line_total_cents)), 0)::int from estimate_lines l where l.operation_id = o.id and l.decision = 'ok') as "estAp",

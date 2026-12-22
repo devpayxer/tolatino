@@ -39,7 +39,7 @@ const casos = [
   [PG, 'const dropE: DropPref["drop"] = conAlcohol ? "mano" : drop;', 'const dropE: DropPref["drop"] = drop;', 'con alcohol se puede dejar en la puerta', 'nunca «dejar en la puerta»'],
   [PG, 'entrega: { drop: dropE,', 'entrega: { drop,', 'se manda la preferencia sin forzar «en la mano»', 'nunca «dejar en la puerta»'],
   [PG, '.filter(([k]) => !conAlcohol || k === "mano")', '.filter(() => true)', 'se ofrece «dejar en la puerta» con alcohol', 'nunca «dejar en la puerta»'],
-  [PG, '(pago && conAlcohol ? [["card", "card", E2("Tarjeta", "Card")]] as const', '(pago && false ? [["card", "card", E2("Tarjeta", "Card")]] as const', 'con alcohol se ofrece efectivo', 'con alcohol solo se ofrece tarjeta'],
+  [PG, ': pago && conAlcohol ? [["card", "card", E2("Tarjeta", "Card")]] as const', ': pago && false ? [["card", "card", E2("Tarjeta", "Card")]] as const', 'con alcohol se ofrece efectivo', 'con alcohol solo se ofrece tarjeta'],
   [PG, 'if (conAlcohol && pago && payK === "cash") setPayK("card");', 'if (false) setPayK("card");', 'el efectivo elegido antes se queda', 'con alcohol solo se ofrece tarjeta'],
   [PM, 'conAlcohol && local ? E2("Pagar el alcohol con tarjeta"', 'false ? E2("Pagar el alcohol con tarjeta"', 'el mercado deja pagar el alcohol en la tienda', 'con alcohol solo se paga con tarjeta'],
   [PG, 'RechazoAlcohol', 'AvisoRechazo', 'el pago sin el rechazo con su texto', 'Pagar.tsx — (pantallas) falta el paso de edad o el rechazo', true],

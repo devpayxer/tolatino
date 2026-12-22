@@ -40,6 +40,11 @@ const casos = [
   [G, A, 'if (s.e !== "cobrada") await pasarACaja(', 'await pasarACaja('],
   [G, A, "and kind = 'full' order by id desc limit 1 for update`, [op]", "and kind = 'full' order by id desc limit 1`, [op]"],
   [G, A, "and (status = 'done' and stage = 'picked_up' or status = 'confirmed' and $2 = 'released') and pay_mode = 'app' and details->>'como' = 'pagado'\n        returning", 'returning'],
+  // El candado del cobro, antes que el de la operación (el interbloqueo del 22 dic), al entregar un apartado y un encargo.
+  [G, A, "await c.query(`select 1 from payments where operation_id = $1::bigint and kind = 'full' order by id for update`, [x.op]);", ""],
+  [G, 'apps/web/lib/apartados-encargo.ts', "await c.query(`select 1 from payments where operation_id = $1::bigint and kind = 'full' order by id for update`, [x.op]);", ""],
+  [G, 'apps/web/lib/encargos.ts', 'await tomarCobro(c, numero);', ''],
+  [G, 'apps/web/lib/encargos.ts', 'await tomarCobro(c, x.numero);', ''],
   // Lo retenido ya soltado se entrega como pagado; el barrido se cruza con el mostrador o reabre lo que ya se llevaron; el barrido central no lo busca.
   [G, A, 'if (!pg || pg.st === "released") { suelta = true;', 'if (!pg) { suelta = true;'],
   [G, A, 'if (q.r === "ya") await pasarACaja(', 'if (false) await pasarACaja('],
@@ -64,7 +69,8 @@ const casos = [
   [G, M, 'create function tasa_articulo(', 'create or replace function tasa_articulo('],
   [G, M, "if t is null then raise exception 'tasa_articulo: sin tasa de impuesto para el artículo % en la ciudad %', p_item, p_city using hint = 'sin_tasa'; end if;", 'if t is null then t := 6; end if;'],
   // La base y el panel.
-  [G, M, "elsif new.kind = 'hold' and new.details->>'como' = 'pagado' and new.pay_mode = 'app' and new.status = 'confirmed' then", "elsif new.kind = 'gift' then"],
+  // La última versión del disparador está en la 0549 (P-2, encargos de Tiendas).
+  [G, 'packages/db/migrations/0549_encargos_tiendas_codigo.sql', "elsif new.kind = 'hold' and new.details->>'como' = 'pagado' and new.pay_mode = 'app' and new.status = 'confirmed' then", "elsif new.kind = 'gift' then"],
   [G, M, "legal_entorno() = 'pruebas', true, 'P-1", "true, true, 'P-1"],
   [G, RT, 'if (p.payPickup && h.payPickupFalta === "tarjeta") return no(', 'if (false) return no('],
 ];
