@@ -245,7 +245,12 @@ export function limpiarSP(rubro: RubroSP, k0: unknown, cents: number, a0: unknow
       if (x.gov) return { ok: false, es: "Un servicio por porcentaje no lleva tarifa del gobierno.", en: "A percentage service has no government fee." };
       a.unit = (["cheque", "fianza", "carga", "caso"] as const).find((u) => u === x.unit) ?? "caso";
     }
-    if (k === "cotiza" && cents < 0) cents = 0;
+    if (k === "cotiza") {
+      if (cents < 0) cents = 0;
+      // S-2 · «Desde $X por página»: la unidad es un rótulo del «desde» (el total sigue yendo por escrito); sin precio no se guarda.
+      const u = x.u as Bi | undefined, ue = t(u?.es, 20);
+      if (ue.length >= 2 && cents > 0) a.u = { es: ue, en: t(u?.en, 20) || ue };
+    }
   }
   return { ok: true, k, a, cents };
 }
