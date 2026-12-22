@@ -13,19 +13,20 @@
 ## Reglas (cada una es una prueba)
 | # | Regla |
 |---|---|
-| 1 | Una subcategoría entera en «abogado» se carga con su control: nadie la agrega, y lo suyo no sale ni se pide. Sirve también para las 5 de Belleza y las 25 de las otras listas; la 35 de Belleza lleva permiso. Lo ya publicado sigue como en P3 |
-| 2 | El generador falla ante cualquier clave que no conozca: nada se pierde en silencio |
-| 3 | Un sugerido con 21+ nace con 21+ y «solo en la tienda», y el dueño no los baja. Tabaco: siempre 21+, solo en la tienda, sin apartar ni encargar en línea |
-| 4 | Un sugerido de alcohol no se agrega por el alta ni por la lista: se crea en el editor de alcohol, con sus mililitros y la licencia vigente. Pedirlo en línea sigue como hoy |
+| 1 | Una subcategoría entera en «abogado»: nadie la agrega, y lo ligado a ella o a sus sugeridos no sale ni se pide. El control vive en una **tabla propia** (`subcategory_controls`), no en el perfil: 22, 31, 33, 35, 36 y 40 de Belleza y las 6 de estas listas no tienen perfil. Lo publicado antes sigue como en P3 (`control_at` también para abogado). Fusionar o separar no lo quita. Lo escrito a mano solo se frena si todas las subcategorías del negocio están controladas, igual que hoy; por palabras llega con P9 |
+| 2 | El generador falla ante cualquier clave que no conozca: nada se pierde en silencio. Las migraciones ya servidas se siguen reproduciendo al byte |
+| 3 | Un sugerido con 21+ nace con 21+ y «solo en la tienda». La base no deja bajarlos por debajo de su plantilla, y un campo que no llega (pestaña o app antigua) conserva lo guardado. Tabaco: siempre 21+, solo en la tienda, sin apartar ni encargar en línea |
+| 4 | Un sugerido de alcohol no se agrega por el alta ni por la lista: lo crea una acción nueva del editor de alcohol, con una clase, sus mililitros y la licencia vigente, y conserva su plantilla. Las barras de evento (varias clases, sin mililitros) quedan apagadas con su motivo. Pedirlo en línea sigue como hoy |
 | 5 | EBT solo donde la base lo permite (sin edad, sin alcohol). La marca informa; no se cobra con EBT |
 | 6 | Alérgenos y marcas de la lista llegan al artículo; la ficha dice «Puede contener», en ES y EN |
-| 7 | La unidad se conserva al editar, y la dicen ficha, carrito, recibo y panel. Por libra en Comida: cantidad entera, sin pesaje |
+| 7 | La unidad se conserva al editar; duplicar copia todo (`shop_kind`, EBT, talla, clase, marcas, unidad), y la dicen ficha, carrito, recibo y panel. Por libra en Comida: cantidad entera, sin pesaje |
 | 8 | Las opciones de la lista NO se copian solas (una talla grande saldría al precio de la chica): el editor las ofrece con un toque y el dueño pone el precio de cada una. Las tallas sí se copian (no cambian el precio); el nombre de talla pasa de 8 a 16 letras |
-| 9 | Formas de la lista: bandeja, caja y «desde» entran como producto normal; medida y cita ya son `serv` (se ven, no se piden en línea); «cotiza» (15 de Comida) entra apagada con su motivo; ropa por libra (2) pasa a `serv` |
-| 10 | Impuesto. Sin clase: como hoy. Exento: 0. Con clase: regla vigente de la ciudad, si no la del estado, si no `sin_tasa`. Nunca una tasa supuesta |
-| 11 | La clase efectiva es la del artículo o, si no tiene, la de su plantilla. Un artículo de plantilla de `menu` o `shop` sin clase efectiva (262 en duda) no se puede vender; al decidirla en el Super Admin, se puede |
-| 12 | Un artículo sin tasa no tumba la carta: se ve sin botón de compra y el panel dice por qué. Al enviar, mensaje claro, nunca un error |
+| 9 | Formas de la lista: bandeja, caja y «desde» entran como producto normal; medida y cita ya son `serv` (se ven, no se piden en línea); «cotiza» (15 de Comida) entra apagada con su motivo en una columna propia que además impide encenderla (`control` sigue normal y su check no admite motivo); ropa por libra (2) pasa a `serv` con unidad `u` y «por libra» en el nombre |
+| 10 | Impuesto. Sin clase: como hoy. Exento: 0. Con clase: regla vigente de la ciudad, si no la del estado, si no `sin_tasa`. De plantilla `menu` o `shop` sin clase efectiva: `sin_tasa`. Nunca una tasa supuesta |
+| 11 | La clase efectiva es la del artículo o, si no tiene, la de su plantilla. En los 262 en duda la clase queda nula y la propuesta va aparte (`tax_class_guess`); no se pueden vender; al decidirla en el Super Admin, se puede |
+| 12 | Un artículo sin tasa no tumba la carta: se ve sin botón de compra y el panel dice por qué. Una tasa nula nunca cuenta como 0: cada camino lo rechaza con mensaje claro (pedir, mercado, sustituto, apartado en línea y en caja, encargo) |
 | 13 | Tres decimales de punta a punta: con 8.875 %, enseñado = cobrado = recibo, en comida, mercado, apartado, encargo y devolución. Cuenta en enteros, sin cambiar dónde se redondea hoy |
+| 13b | Mercado compara lo visto con lo que va a cobrar, como ya hacen comida, apartados y encargos (la app antigua, sin el campo, sigue) |
 | 14 | A lo ya publicado no se le pone clase: la elige el dueño en su panel. Cambiar una regla no toca lo ya cobrado |
 | 15 | El Super Admin ve y programa las reglas (estado o ciudad, clase, tasa, desde cuándo), con motivo, permiso y auditoría; la tabla solo inserta |
 | 16 | Cargar dos veces no duplica; apagadas, nada cambia para clientes ni negocios (prueba «sin cambios» por categoría) |
@@ -34,8 +35,8 @@
 ## Piezas
 | Pieza | Qué | Archivos | Modelo |
 |---|---|---|---|
-| **C-0** | 0570: control «abogado» en subcategoría (con el control de las 5 de Belleza y el permiso de la 35), columnas de plantilla (`ebt`, `in_store_only`, `alcohol_class`, `tax_class`, duda) y `items.tax_class`; tabaco = 21 + tienda; talla de 16. Generador (reglas 1, 2, 9), 6 clases de permiso, listas y su inglés | migración, `generar.mjs`, `marcas/*`, `catalogo-sub-comun.ts`, guardián | Opus |
-| **C-b** | 0572: `tax_rules` por clase con reglas de estado para las ciudades de hoy, `tasa_articulo` (misma firma) y su versión que no lanza, 3 decimales en la línea; una sola cuenta entera; `sin_tasa` atendido | migración, `dinero-comun.ts`, `pedir.ts`, `mercado.ts`, `apartados.ts`, `alcohol-entrega.ts`, cuentas de pantalla | Opus |
+| **C-0** | 0570: `subcategory_controls` y todo lo que hoy lee el control del perfil (vista, disparador, `control_empieza`, fusión de la 0537), con las 5 de Belleza en abogado y la 35 en permiso, columnas de plantilla (`ebt`, `in_store_only`, `alcohol_class`, `tax_class`, duda) y `items.tax_class`; tabaco = 21 + tienda; talla de 16. Generador (reglas 1, 2, 9), 6 clases de permiso, listas y su inglés | migración, `generar.mjs`, `marcas/*`, `catalogo-sub-comun.ts`, guardián | Opus |
+| **C-b** | 0572: tabla nueva `tax_class_rules` (no toca `tax_rules`) con reglas de estado para las ciudades de hoy, `tasa_articulo` (misma firma) y su versión que no lanza, la regla guarda `numeric(6,3)` y la línea pasa a `numeric` sin precisión con un check de 3 decimales (sin reescribir la tabla); una sola cuenta entera; `sin_tasa` atendido | migración, `dinero-comun.ts`, `pedir.ts`, `mercado.ts`, `apartados.ts`, `alcohol-entrega.ts`, cuentas de pantalla | Opus |
 | **C-a** | Copia a la fila (3 a 6, 8), unidad (7), alcohol desde sugerido (4), selector de clase en el editor | `alta-catalogo.ts`, `acciones-menu.ts`, `Menu.tsx`, `MenuCliente.tsx`, `acciones-alcohol.ts`, `AlcoholPanel.tsx` | Opus |
 | **C-c** | Carga apagada de las tres (0576-0578), 0579 edad lista, Super Admin de reglas de impuesto (15), pruebas, ayuda ES/EN | contenido, `admin-impuestos.ts`, `docs/ayuda` | Sonnet; la pantalla de reglas, Opus |
 
@@ -46,4 +47,6 @@ La parte de C-0 que controla subcategorías enteras de «abogado» **bloquea enc
 Las reglas 8, 9, 11 y 12. Envío de Tiendas a otro estado: sigue sin cobrar impuesto, como hoy (ya anotado para el contador). Las tasas por clase de los estados de lanzamiento se siembran con su fuente oficial y las confirma un contador antes de abrir.
 
 ## No entra
-Cobrar con EBT, pesar platos, cotizar comida (espera su forma), renta de equipos de Tiendas (abogado), pedir tabaco en línea.
+Cobrar con EBT, pesar platos, cotizar comida (espera su forma), renta de equipos de Tiendas (abogado), pedir tabaco en línea, y el **evento privado** de Comida: cobra su menú con la tasa de `tax_rules` y sigue igual (anotado en LAUNCH).
+
+**Revisado antes de construir (22 dic, otro modelo, dos miradas):** 12 hallazgos, los 12 incorporados arriba. El contenido usa a mano 0576-0578 (el generador daría el siguiente libre).
