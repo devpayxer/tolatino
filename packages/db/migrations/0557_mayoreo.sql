@@ -269,6 +269,21 @@ create or replace function cargos_de_lo_recibido(p_regla bigint, p_vio_servicio 
     from (select r.service_bp as bp, r.service_min_cents as mn, r.service_max_cents as mx, r.small_under_cents as bajo, r.small_fee_cents as peq from margin_rules r where r.id = p_regla
           union all select f.servicio_bp, f.servicio_min, f.servicio_max, f.pequeno_bajo, f.pequeno_cargo from margen_vigente(null) f where p_regla is null) v
          cross join lateral margen_cargos(v.bp, v.mn, v.mx, v.bajo, v.peq, p_recibido, true) k $$;
+-- Leen operations.mayoreo, que se crea al final (la tabla grande va lo último): la base no las revisa al crearlas, sí al usarlas.
+set local check_function_bodies = off;
+-- Los cargos que se deben ahora: EL punto donde se dicen (mayoreo_cuenta y la vista del pedido los toman de aquí). operations guarda los que la persona vio al pedir; aquí,
+-- sobre las cajas del pedido (las que quedaron si aceptó menos). Lo que faltó después de cobrar (q_falta) no los mueve.
+create or replace function mayoreo_cargos(p_op bigint, out servicio integer, out pequeno integer) language sql stable as $$
+  select k.servicio, k.pequeno from operations o
+         cross join lateral (select coalesce(sum(l.unit_price_cents * l.qty), 0)::int as sub from operation_lines l where l.operation_id = o.id and l.status = 'ok') z
+         cross join lateral cargos_de_lo_recibido(o.margin_rule_id, o.service_fee_cents, o.small_order_fee_cents, z.sub) k where o.id = p_op and o.mayoreo $$;
+create or replace function mayoreo_cuenta(p_op bigint, out sub integer, out tax integer, out envio integer, out cargos integer, out total integer) language sql stable as $$
+  select z.sub, z.tax, case when z.sub > 0 then z.envio else 0 end, case when z.sub > 0 then z.cargos else 0 end, case when z.sub > 0 then z.sub + z.tax + z.envio + z.cargos else 0 end
+    from (select coalesce(sum(l.unit_price_cents * (l.qty - m.q_falta)), 0)::int as sub, coalesce(sum(round(l.unit_price_cents * (l.qty - m.q_falta) * l.tax_pct / 100)), 0)::int as tax,
+                 max(o.delivery_cents)::int as envio, max(g.servicio + g.pequeno)::int as cargos
+            from operations o cross join lateral mayoreo_cargos(o.id) g join operation_lines l on l.operation_id = o.id and l.status = 'ok' join operation_line_mayoreo m on m.line_id = l.id where o.id = p_op and o.mayoreo) z $$;
+create or replace function mayoreo_debe(p_op bigint) returns integer language sql stable as $$ select total from mayoreo_cuenta(p_op) $$;
+set local check_function_bodies = on;
 
 -- ── Nunca a repartidores ni a DoorDash ──
 create or replace function mayoreo_sin_reparto() returns trigger language plpgsql as $$
@@ -420,19 +435,6 @@ alter table operations add column if not exists mayoreo boolean not null default
 alter table operations add column if not exists mayoreo_bp integer;
 alter table operations drop constraint if exists operations_mayoreo_forma;
 alter table operations add constraint operations_mayoreo_forma check ((mayoreo and kind = 'market_order' and mayoreo_bp is not null and mayoreo_bp between 0 and 3000 and not alcohol and driver_id is null) or (not mayoreo and mayoreo_bp is null)) not valid;
--- Aquí, y no arriba: leen operations.mayoreo, que se crea en las líneas de antes (la base revisa las funciones en SQL al crearlas).
--- Los cargos que se deben ahora: EL punto donde se dicen (mayoreo_cuenta y la vista del pedido los toman de aquí). operations guarda los que la persona vio al pedir; aquí,
--- sobre las cajas del pedido (las que quedaron si aceptó menos). Lo que faltó después de cobrar (q_falta) no los mueve.
-create or replace function mayoreo_cargos(p_op bigint, out servicio integer, out pequeno integer) language sql stable as $$
-  select k.servicio, k.pequeno from operations o
-         cross join lateral (select coalesce(sum(l.unit_price_cents * l.qty), 0)::int as sub from operation_lines l where l.operation_id = o.id and l.status = 'ok') z
-         cross join lateral cargos_de_lo_recibido(o.margin_rule_id, o.service_fee_cents, o.small_order_fee_cents, z.sub) k where o.id = p_op and o.mayoreo $$;
-create or replace function mayoreo_cuenta(p_op bigint, out sub integer, out tax integer, out envio integer, out cargos integer, out total integer) language sql stable as $$
-  select z.sub, z.tax, case when z.sub > 0 then z.envio else 0 end, case when z.sub > 0 then z.cargos else 0 end, case when z.sub > 0 then z.sub + z.tax + z.envio + z.cargos else 0 end
-    from (select coalesce(sum(l.unit_price_cents * (l.qty - m.q_falta)), 0)::int as sub, coalesce(sum(round(l.unit_price_cents * (l.qty - m.q_falta) * l.tax_pct / 100)), 0)::int as tax,
-                 max(o.delivery_cents)::int as envio, max(g.servicio + g.pequeno)::int as cargos
-            from operations o cross join lateral mayoreo_cargos(o.id) g join operation_lines l on l.operation_id = o.id and l.status = 'ok' join operation_line_mayoreo m on m.line_id = l.id where o.id = p_op and o.mayoreo) z $$;
-create or replace function mayoreo_debe(p_op bigint) returns integer language sql stable as $$ select total from mayoreo_cuenta(p_op) $$;
 
 select tolatino_privilegios();
 commit;
