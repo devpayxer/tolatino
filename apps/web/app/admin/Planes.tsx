@@ -3,13 +3,15 @@
    (Free y Pro), Suscripciones (filtros por estado; extender prueba, cortesía, quitar cortesía, reintentar cobro) y
    Comisiones (vigentes y programadas con 30 días) e Ingresos (comisiones y Pro de 8 semanas, por categoría, CSV). */
 import { refrescar } from "@/lib/nativo/senal";
-import type { ReglaImpuesto } from "@/lib/admin-impuestos";
+import type { AmbitoClase, ReglaImpuesto } from "@/lib/admin-impuestos";
+import { NOMBRE_CLASE } from "@/lib/impuesto-clases";
+import { estadoNombre } from "@/lib/estados";
 import * as UI from "@tolatino/ui";
 import { PanelBloques, type PanelBloqueT as Bloque } from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useState, type ComponentType } from "react";
 import type { DatosPlanes, Ingresos, TabPlan } from "@/lib/admin-planes";
-import { comisionProgramar, impuestoProgramar, ingresosCsv, planCortesia, planExtender, planQuitarCortesia, planReintentar } from "./acciones-planes";
+import { comisionProgramar, impuestoClaseProgramar, impuestoProgramar, ingresosCsv, planCortesia, planExtender, planQuitarCortesia, planReintentar } from "./acciones-planes";
 import { alertaDecidir, alertaNota, alertaPreguntar, conciliacionNota, conciliarOtraVez } from "./acciones-conciliacion";
 import { devolverOtraVezTx, devueltaPorFueraTx } from "./acciones-tx";
 import type { DiaConc, FilaDif } from "@/lib/conciliacion";
@@ -39,9 +41,10 @@ const EST = (E2: EF): Record<string, [string, string, string]> => ({ trial: [E2(
 const KIND = (E2: EF): Record<string, string> => ({ ped: E2("Pedidos de comida", "Food orders"), merc: E2("Pedidos del mercado", "Market orders"), cita: E2("Citas y solicitudes", "Appointments and requests"), bol: E2("Boletos", "Tickets"), apt: E2("Apartados y layaway", "Holds and layaway"), rsv: E2("Reservaciones de mesa", "Table reservations"), plan: E2("Planes del hogar", "Home plans"), renta: E2("Rentas", "Rentals"), fiesta: E2("Depósitos de fiestas", "Party deposits"), viaje: E2("Viajes, envíos y mudanzas", "Trips, shipping and moving") });
 const fecha = (iso: string | null, en = false) => (iso ? new Intl.DateTimeFormat(en ? "en-US" : "es-US", { timeZone: "America/New_York", weekday: "short", day: "numeric", month: "short" }).format(new Date(iso)).replace(/\./g, "") : "—");
 
-export function Planes({ d, ing, imp = null, conc = null, mar = null, tab, est, editar, aprobar, exportar, dinero = false }: { d: DatosPlanes; ing?: Ingresos | null; imp?: ReglaImpuesto[] | null; conc?: Conc; mar?: VistaMargenes | null; tab: TabPlan; est: string | null; editar: boolean; aprobar: boolean; exportar?: boolean; dinero?: boolean }) {
+export function Planes({ d, ing, imp = null, clases = null, todas = false, conc = null, mar = null, tab, est, editar, aprobar, exportar, dinero = false }: { d: DatosPlanes; ing?: Ingresos | null; imp?: ReglaImpuesto[] | null; clases?: AmbitoClase[] | null; todas?: boolean; conc?: Conc; mar?: VistaMargenes | null; tab: TabPlan; est: string | null; editar: boolean; aprobar: boolean; exportar?: boolean; dinero?: boolean }) {
   const router = useRouter(), w = useAncho(), desk = w >= 1024, { E2 } = useE2();
   const en = E2("", "x") === "x", loc = en ? "en-US" : "es-US", KD = KIND_DIF(E2), PD = PROB_DIF(E2), ED = EST_DIA(E2), AL = ALERTA(E2), CO = CONSULTA(E2), ES = EST(E2), KI = KIND(E2);
+  const [ambito, setAmbito] = useState<string | null>(null); // C-b1 · Impuestos: el estado o la ciudad que se mira
   const [conf, setConf] = useState<Confirmar | null>(null), [toast, setToast] = useToast();
   const hecho = (r: ResAdm) => { setToast(r.mensaje ?? E2("Listo. Quedó en la auditoría.", "Done. It’s in the audit log.")); setConf(null); refrescar(router); };
   const ir = (t: string, e?: string) => router.push(t === "res" && !e ? "/admin/planes" : `/admin/planes?tab=${t}${e ? `&est=${e}` : ""}`);
@@ -191,6 +194,29 @@ export function Planes({ d, ing, imp = null, conc = null, mar = null, tab, est, 
           plantillas: [E2("Cambió la ley del estado.", "State law changed."), E2("Indicación del contador.", "Accountant’s instruction."), E2("Impuesto local de la ciudad.", "City local tax.")],
           nota: "interna", hacer: (m, e, v) => impuestoProgramar(x.ciudadId, x.cat, e ?? "", v, m) }) }] : undefined };
     }) } : { type: "empty", icon: "dollar", t: E2("Sin reglas de impuesto", "No tax rules"), s: E2("Las de tus ciudades salen aquí.", "Your cities’ rules show here.") });
+    // C-b1 (0572) · Por clase de artículo (Comida, Mercados y Tiendas): se elige el estado o la ciudad y salen sus clases, con la vigente, las programadas y lo que falta.
+    const lista = clases ?? [], el = lista.find((x) => x.k === ambito) ?? lista[0];
+    if (el) {
+      const est = (x: AmbitoClase) => E2(estadoNombre(x.estado).es, estadoNombre(x.estado).en), lugar = el.ciudad ?? est(el), t3 = (n: number) => `${n} %`;
+      const clase = (k: keyof typeof NOMBRE_CLASE) => E2(NOMBRE_CLASE[k].es, NOMBRE_CLASE[k].en), puede = aprobar && (todas || el.tipo === "ciudad");
+      B.push({ type: "note", tone: "info", icon: "info", t: E2("Por clase de artículo (Comida, Mercados y Tiendas): la regla de la ciudad manda; si no hay, la de su estado. La de la ciudad es el total de ese lugar, estado más local. Lo ya cobrado no cambia.", "By item class (Food, Groceries and Shops): the city’s rule comes first; if there is none, its state’s. The city’s rate is the total for that place, state plus local. What was already charged doesn’t change.") });
+      const faltan = lista.filter((x) => x.tipo === "estado").flatMap((x) => x.clases.filter((c) => c.sinTasa.length).map((c) => `${est(x)} · ${clase(c.clase)} (${c.sinTasa.length > 3 ? E2(`${c.sinTasa.length} ciudades`, `${c.sinTasa.length} cities`) : c.sinTasa.join(", ")})`));
+      if (faltan.length) B.push({ type: "note", tone: "warn", icon: "alert", t: E2(`Falta la tasa de: ${faltan.join("; ")}. Lo que lleve esa clase no se vende ahí hasta tenerla.`, `Missing the rate for: ${faltan.join("; ")}. Items in that class don’t sell there until it’s set.`) });
+      B.push({ type: "chips", k: E2("ESTADO O CIUDAD", "STATE OR CITY"), items: lista.map((x) => ({ l: x.ciudad ?? E2(`${est(x)} · todo el estado`, `${est(x)} · whole state`), v: x.k === el.k ? "selected" : "filter", onClick: () => setAmbito(x.k) })) });
+      B.push({ type: "rows", items: el.clases.flatMap((c) => [
+        { key: `${el.k}:${c.clase}`, icon: "dollar", t: `${lugar} · ${clase(c.clase)}`, chev: false, tone: c.sinTasa.length ? "warn" : "action",
+          s: c.vigente ? `${c.vigente.motivo}${c.vigente.fuente && !c.vigente.motivo.includes(c.vigente.fuente) ? ` · ${c.vigente.fuente}` : ""}` : el.tipo === "ciudad" && c.delEstado !== null ? E2(`Sin regla propia: usa la de ${est(el)}.`, `No rule of its own: uses ${est(el)}’s.`) : el.tipo === "ciudad" ? E2("Sin regla propia ni del estado.", "No rule of its own or from the state.") : E2("El estado no tiene regla para esta clase.", "The state has no rule for this class."),
+          r: c.vigente ? t3(c.vigente.tasa) : el.tipo === "ciudad" && c.delEstado !== null ? t3(c.delEstado) : undefined, tag: c.sinTasa.length ? E2("FALTA", "MISSING") : null,
+          acts: puede ? [{ l: c.vigente ? E2("Programar cambio", "Schedule change") : E2("Poner tasa", "Set rate"), v: "secondary", onClick: () => setConf({ titulo: `${E2("Nueva tasa", "New rate")} · ${lugar} · ${clase(c.clase)}`, cta: E2("Programar", "Schedule"),
+            sub: `${c.vigente ? E2(`Ahora: ${t3(c.vigente.tasa)}.`, `Now: ${t3(c.vigente.tasa)}.`) : E2("Ahora: sin regla propia.", "Now: no rule of its own.")} ${E2("Lo ya cobrado no cambia. Si pegas en el motivo la dirección web de la fuente oficial, queda con la regla.", "What was already charged doesn’t change. If you paste the official source’s web address in the reason, it stays with the rule.")}`,
+            elegir: { label: E2("DESDE CUÁNDO", "FROM WHEN"), items: [{ k: "ahora", l: E2("Desde ahora", "From now") }, { k: "mes", l: E2("Desde el 1.º del mes que viene", "From the 1st of next month") }, { k: "enero", l: E2("Desde el 1.º de enero", "From January 1") }] },
+            valor: { k: E2("TASA EN % (0 A 20, HASTA 3 DECIMALES)", "RATE IN % (0 TO 20, UP TO 3 DECIMALS)"), ini: c.vigente ? String(c.vigente.tasa) : "", max: 6 },
+            plantillas: [E2("Cambió la ley del estado.", "State law changed."), E2("Indicación del contador.", "Accountant’s instruction."), E2("Impuesto local de la ciudad.", "City local tax.")],
+            nota: "interna", hacer: (m, e, v) => impuestoClaseProgramar(el.k, c.clase, e ?? "", v, m) }) }] : undefined },
+        ...c.programadas.map((p) => ({ key: p.id, icon: "dollar", t: `${lugar} · ${clase(c.clase)}`, s: `${E2("Programada desde el", "Scheduled from")} ${fecha(p.desde, en)} · ${p.motivo}`, r: t3(p.tasa), tag: E2("PROGRAMADA", "SCHEDULED"), tone: "action", chev: false })),
+      ]) });
+      if (aprobar && !todas && el.tipo === "estado") B.push({ type: "note", tone: "info", icon: "lock", t: E2("La regla de un estado vale para todas sus ciudades: la pone alguien con todas las ciudades.", "A state rule covers all of its cities: someone with every city sets it.") });
+    }
   }
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
