@@ -28,7 +28,7 @@ async function sinCambios(cfg) {
   const cuenta = () => v1(`select (select count(*)::int from catalog_families where category_id = $1) as f, (select count(*)::int from subcategory_profiles where subcategory_id like $1 || '-%') as p,
       (select count(*)::int from service_templates where subcategory_id like $1 || '-%') as t, (select count(*)::int from service_templates where subcategory_id like $1 || '-%' and status = 'off' and control = 'permiso') as permiso,
       (select count(*)::int from service_templates where subcategory_id like $1 || '-%' and status = 'off' and control = 'abogado') as abogado,
-      (select count(*)::int from subcategory_profiles where subcategory_id like $1 || '-%' and control = 'permiso') as subs, (select catalog_on from categories where id = $1) as on`, [CAT]);
+      (select count(*)::int from subcategory_controls where subcategory_id like $1 || '-%' and control = 'permiso') as subs, (select catalog_on from categories where id = $1) as on`, [CAT]);
   const X = lectores(C), F = () => foto(X, CAT, buscar, porNegocio);
   const SUMA = (x) => ['f', 'p', 't', 'permiso', 'abogado', 'subs'].every((k) => x[k] === cfg.cifras[k]);
   try {
@@ -54,6 +54,8 @@ async function sinCambios(cfg) {
     parte('2 · Cargada y apagada: nada cambia');
     const sql = execFileSync(process.execPath, [path.join(RAIZ, 'scripts/catalogo/generar.mjs'), '--fuente', `packages/db/catalogo/${lista}.json`, '--sql'], { cwd: RAIZ, encoding: 'utf8', maxBuffer: 16 << 20 }).replace(/^(begin|commit);$/gm, '');
     ok(!/catalog_on\s*=/.test(sql.replace(/--.*$/gm, '')), 'el SQL de la carga no toca catalog_on');
+    // 0570 · El control de una subcategoría vive en subcategory_controls y esta recarga no lo toca. Una lista que todavía lo traiga en el perfil se carga como antes de la 0570.
+    if (/insert into subcategory_profiles \([^)]*\bcontrol\b/.test(sql)) await C.query(`alter table subcategory_profiles disable trigger subcategory_profiles_control`);
     await C.query(sql);
     const c1 = await cuenta();
     ok(SUMA(c1) && c1.on === false, `cargada (${JSON.stringify(c1)})`);

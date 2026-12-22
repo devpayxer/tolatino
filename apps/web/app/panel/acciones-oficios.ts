@@ -8,7 +8,7 @@ import { mismoOrigen } from "@/lib/cuenta";
 import { tx } from "@/lib/db";
 import { fotosDeCatalogoOk } from "@/lib/fotos-catalogo";
 import { espAplicar, herramientaAplicar, limpiarOficio, recalcularFiltros, rubroDe, tienePrecio, wPorPerfil, type Attrs, type HerramientaIn } from "@/lib/oficios";
-import { perfilesDe, perfilesEncendidosDe } from "@/lib/catalogo-sub";
+import { perfilesDe, perfilesEncendidosDe, sinAbogado } from "@/lib/catalogo-sub";
 import { puedeGratis } from "@/lib/oficios-texto";
 import { GRATIS_NO_COBRA, gratisCobra, peorCombinacion, sinCobros } from "@/lib/total-servicio";
 import type { OpcionSvc } from "@/lib/servicios";
@@ -88,6 +88,9 @@ export async function oficioGuardar(negocio: string, itemId: string, p: OficioFo
       // Y que siga encendida en el catálogo (se lee «for share»: nadie la apaga ni la fusiona mientras se guarda).
       if (!(await c.query(`select 1 from subcategorias_vivas where id = $1 for share`, [sub])).rowCount) return no("Esa especialidad ya no está disponible.", "That specialty is no longer available.");
     }
+    // C-0a · Una especialidad que revisa un abogado no recibe nada nuevo, ni sus sugeridos (lo que ya estaba publicado ahí se sigue editando).
+    if (sub !== null && (sub !== antes?.sub || tpl !== (antes?.tpl ?? null)) && !(await sinAbogado([sub], c)).length)
+      return no("Esa especialidad está en revisión: por ahora no se agregan servicios ahí.", "That specialty is under review: services can’t be added there for now.");
     if (tpl !== null && sub === null && !antes?.tpl) tpl = null;
     // La forma de cobrar sale de las de la subcategoría, solo al crear o al cambiarla y solo si la subcategoría tiene perfil (Hogar y lo ya creado siguen igual).
     if (sub !== null && (itemId === "new" || antes?.k !== v.v.k)) {

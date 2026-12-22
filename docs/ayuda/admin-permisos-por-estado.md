@@ -10,7 +10,7 @@ Cambiar algo pide **cat/encender** (hoy, el rol Admin), un motivo, y queda en la
 ## Cómo se usa
 - **Agregar una regla:** en la clase, **Agregar regla**; elige el estado (o «Federal», que vale en todo estado sin reglas propias) y la licencia que lo cumple. Escribe la norma o el enlace oficial. Vale desde ese momento.
 - **Apagar o encender una regla:** con el interruptor de su fila. Una regla no se borra.
-- **Control de la subcategoría entera:** en su ficha, **Permiso de la subcategoría**: normal o pide permiso (cuál). Con «pide permiso» puedes poner un **plazo**: hasta ese día siguen saliendo los servicios que ya estaban publicados; lo nuevo pide el permiso desde hoy. Si la categoría está **apagada**, el control queda puesto y empieza a pedirse al encenderla.
+- **Control de la subcategoría entera:** en su ficha, **Control de la subcategoría**: normal, pide permiso (cuál) o **lo revisa un abogado** (con su motivo en español y en inglés). Se pone tenga o no su experiencia creada. Con «pide permiso» puedes poner un **plazo**: hasta ese día siguen saliendo los servicios que ya estaban publicados; lo nuevo pide el permiso desde hoy. Si la categoría está **apagada**, el control queda puesto y empieza a pedirse al encenderla.
 - **Verificar una licencia (Colas › Licencias):** **Verificada**, si el registro no da fecha; **Verificada con vencimiento**, si la da: cópiala. **No aparece** pide qué ve el negocio (no aparece, el número no coincide, está a otro nombre, es de otro estado) y una nota que solo ve el equipo.
 
 ## Qué pasa en cada caso
@@ -25,6 +25,9 @@ Cambiar algo pide **cat/encender** (hoy, el rol Admin), un motivo, y queda en la
 | Intentas verificar una con la fecha pasada | No deja: usa «Verificada con vencimiento» con la fecha nueva. |
 | Enciendes una categoría con subcategorías en permiso | La hoja dice cuántas empiezan a pedirlo y cuántas no tienen regla en ningún estado (ahí nadie podrá vender algo nuevo). Lo ya publicado sigue; lo que se cree desde entonces pide el permiso. |
 | La apagas y la vuelves a encender | Mientras está apagada, el control no se pide. Al volver, cuenta desde la **primera** vez: lo publicado sin permiso entre medias no queda dado por bueno. |
+| Una subcategoría dice **Lo revisa un abogado** | Nadie la agrega, ni sus sugeridos: ni un negocio nuevo, ni desde el panel, ni el equipo. Lo que se cree ahí no sale ni se reserva, tenga la licencia que tenga el negocio. Lo publicado antes sigue saliendo y reservándose (hasta su plazo, si le pones uno), y una cita o un encargo ya hecho sigue su curso. |
+| Quitas el control de una subcategoría | Hace falta **cat/encender** y un motivo; queda en la auditoría con el control que tenía. Vuelve a ofrecerse, también lo que no salía. |
+| Fusionas o separas una subcategoría que revisa un abogado | No le quita el control: la otra tiene que estar igual, desde la misma fecha o antes y sin más plazo. Si no, no se cambia nada y la pantalla dice qué hacer. |
 | Fusionas una subcategoría que pide permiso en otra | Solo se puede si la otra pide **el mismo** permiso, desde la misma fecha o antes y sin más plazo. Si no, no se cambia nada y la pantalla dice qué hacer. |
 | Separas dos que se fusionaron | Si a la que recibió a la otra se le puso un permiso después, primero ponle el mismo a la que vuelve. |
 | Una oferta o novedad lleva un servicio que hoy no sale por su permiso | No sale, y tampoco se avisa a quienes siguen al negocio. |
@@ -46,7 +49,7 @@ Changing anything needs **cat/encender** (today, the Admin role) and a reason, a
 ### How to use it
 - **Add a rule:** in the class, **Add rule**; pick the state (or “Federal”, which applies in every state without its own rules) and the license that meets it. Write the rule or the official link. It applies right away.
 - **Turn a rule off or on:** with the switch in its row. A rule is never deleted.
-- **Control of a whole subcategory:** on its page, **Subcategory permit**: normal or needs a permit (which one). With “needs a permit” you can set a **deadline**: until that day the services already published keep showing; new ones need the permit from today. If the category is **off**, the control stays set and starts being required when you turn it on.
+- **Control of a whole subcategory:** on its page, **Subcategory control**: normal, needs a permit (which one) or **under legal review** (with its reason in Spanish and English). It can be set whether or not its experience exists. With “needs a permit” you can set a **deadline**: until that day the services already published keep showing; new ones need the permit from today. If the category is **off**, the control stays set and starts being required when you turn it on.
 - **Verify a license (Queues › Licenses):** **Verified**, if the registry gives no date; **Verified with expiration**, if it does: copy it. **Not found** asks what the business sees (not in the registry, number doesn’t match, under another name, from another state) and a note only the team sees.
 
 ### What happens in each case
@@ -61,6 +64,9 @@ Changing anything needs **cat/encender** (today, the Admin role) and a reason, a
 | You try to verify one whose date has passed | It won’t let you: use “Verified with expiration” with the new date. |
 | You turn on a category with subcategories that need a permit | The sheet says how many start requiring it and how many have no rule in any state (nobody will be able to sell anything new there). What is already listed stays; what is created from then on needs the permit. |
 | You turn it off and on again | While it is off, the control is not required. Once back on, it counts from the **first** time: what was listed without a permit in between is not accepted. |
+| A subcategory says **Under legal review** | Nobody can add it or its suggestions: not a new business, not from the panel, not the team. What is created there doesn’t show and can’t be booked, whatever license the business has. What was listed before keeps showing and being booked (until its deadline, if you set one), and a booking or special order already made goes on as usual. |
+| You remove a subcategory’s control | It needs **cat/encender** and a reason; the audit log keeps the control it had. It is offered again, including what wasn’t showing. |
+| You merge or split a subcategory under legal review | Its control isn’t removed: the other one must have the same, from the same date or earlier and with no longer deadline. Otherwise nothing changes and the screen says what to do. |
 | You merge a subcategory that needs a permit into another one | Only if the other one needs **the same** permit, from the same date or earlier and with no longer deadline. Otherwise nothing changes and the screen says what to do. |
 | You split two that were merged | If the one that received the other was given a permit afterwards, first set the same one on the one that comes back. |
 | An offer or update carries a service that doesn’t show today because of its permit | It doesn’t show, and the business’s followers aren’t notified either. |

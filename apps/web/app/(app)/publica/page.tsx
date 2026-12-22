@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { yo } from "@/lib/cuenta";
+import { SIN_ABOGADO } from "@/lib/catalogo-sub";
 import { db } from "@/lib/db";
 import { ENTORNO } from "@/lib/entorno";
 import { idioma } from "@/lib/idioma";
@@ -28,7 +29,7 @@ export default async function Page() {
   // 9n · Las subcategorías vivas del Catálogo (lo que el servidor guarda al publicar): Publica las ofrece en vez de la lista fija del diseño.
   const subs: Record<string, [string, string][]> = {};
   for (const x of (await db().query<{ cat: string; es: string; en: string }>(
-    `select category_id as cat, name->>'es' as es, coalesce(nullif(name->>'en', ''), name->>'es') as en from subcategorias_vivas order by category_id, sort`)).rows) (subs[x.cat] ??= []).push([x.es, x.en]);
+    `select category_id as cat, name->>'es' as es, coalesce(nullif(name->>'en', ''), name->>'es') as en from subcategorias_vivas v where ${SIN_ABOGADO("v.id")} order by category_id, sort`)).rows) (subs[x.cat] ??= []).push([x.es, x.en]);
   // 9n · Lo que el Catálogo decide para Publica: las categorías apagadas en esta ciudad, la plantilla de horario y los ejemplos de cada
   // categoría, y los límites del plan (Configuración).
   const [cats, lim] = await Promise.all([

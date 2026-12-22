@@ -7,12 +7,15 @@
 //   (3) la base decide: permiso_vigente (0532) compara la fecha en cada consulta y no da por buena una clase sin regla; el disparador items_origen_fijo (0534) no deja quitar
 //       ni cambiar la plantilla ni la subcategoría; oficioGuardar lo rechaza con su mensaje y la copia de un plato conserva lo que le da su control;
 //       ni la de un estado por la de otro; lo que va a la dirección del cliente pregunta también por el estado de esa dirección (A_DOMICILIO, P4);
-//   (4) cambiar el control o encender lo de abogado pide cat:encender, motivo y auditoría.
+//   (4) cambiar el control o encender lo de abogado pide cat:encender, motivo y auditoría;
+//   (5) C-0a · el control de una subcategoría entera vive SOLO en subcategory_controls (0570): permiso o abogado. Se decide con la vista subcategorias_controladas; abogado no lo cumple
+//       ninguna licencia, fusionar o separar no lo quita, y nadie agrega esa subcategoría ni sus sugeridos (SIN_ABOGADO en el alta, el panel y el equipo). Una cita ya reservada
+//       cambia de hora aunque su control la oculte (ESTA_EN_LA_CITA), y nada más pasa por ahí.
 // Al revés: pruebas/alreves/alrevesControlLector.cjs. Pruebas: control-permisos-base y control-permisos.
 const G = "controlEnTodoLector";
 export const NOMBRE = G;
 const DM = "packages/db/migrations", VP = "apps/web/lib/visible-publico.ts", LIB = "apps/web/lib", AO = "apps/web/app/panel/acciones-oficios.ts", AM = "apps/web/app/panel/acciones-menu.ts",
-  AS = "apps/web/app/admin/acciones-catalogo-sub.ts";
+  AS = "apps/web/app/admin/acciones-catalogo-sub.ts", C0 = "0570_control_de_subcategoria.sql";
 const u = (t) => t.replace(/\s+/g, " ");
 const PRED = /\$\{(CONTROL_OK|PLATO_VIVO|PRODUCTO_MERCADO_VIVO|ARTICULO_TIENDA_VIVO|SERVICIO_VIVO|SERVICIO_BELLEZA|REGLA|EN_SU_PAGINA)\b/g;
 const PANEL = "herramienta o pantalla del dueño", EQUIPO = "pantalla del equipo", OP = "de algo ya pedido o confirmado";
@@ -65,8 +68,9 @@ export function controlEnTodoLector({ readFileSync, readdirSync, existsSync, fal
   // Fusionar o separar en bloque no quita el permiso: lo rechaza la base en el registro que las dos funciones escriben.
   const fc = u(ultimaFn("subcategory_merges_control"));
   if (!fc.includes("if a.ctl <> 'normal' and a.ctl <> b.ctl then raise exception") || !fc.includes("elsif a.ctl <> 'normal' and (b.desde > a.desde or b.gracia > a.gracia) then raise exception") || !fc.includes("new.into_control := b.ctl;")
-    || !fc.includes("and b.ctl <> 'normal' and b.ctl <> old.into_control and a.ctl <> b.ctl then raise exception") || (fc.match(/p\.control <> 'normal' where s\.id = new\.(from|into)_id/g) ?? []).length !== 2)
-    falla(G, `${DM}/0537_licencias_que_se_ven.sql`, 0, "fusionar o separar una subcategoría puede quitar el permiso de lo que mueve");
+    || !fc.includes("and b.ctl <> 'normal' and b.ctl <> old.into_control and a.ctl <> b.ctl then raise exception") || (fc.match(/from subcategories s left join subcategory_controls k on k\.subcategory_id = s\.id where s\.id = new\.(from|into)_id;/g) ?? []).length !== 2
+    || (fc.match(/case k\.control when 'permiso' then 'permiso:' \|\| k\.license_need when 'abogado' then 'abogado' else 'normal' end as ctl/g) ?? []).length !== 2)
+    falla(G, `${DM}/${C0}`, 0, "fusionar o separar una subcategoría puede quitar el permiso de lo que mueve");
   // Las tres primeras lo escriben tal cual (el extractor de sql9u no llega un nivel más en lib/platos-guardados.ts): idéntico a CONTROL_OK.
   const texto = (def("CONTROL_OK").match(/`([\s\S]*)`;/) ?? ["", "¿?"])[1];
   for (const [n, t] of [["PLATO_VIVO", texto], ["PRODUCTO_MERCADO_VIVO", texto], ["ARTICULO_TIENDA_VIVO", texto], ["SERVICIO_VIVO", "${CONTROL_OK(i)}"], ["SERVICIO_BELLEZA", "${CONTROL_OK(i)}"]])
@@ -97,19 +101,21 @@ export function controlEnTodoLector({ readFileSync, readdirSync, existsSync, fal
   const pv = u(ultimaFn("permiso_vigente")), ap = u(ultimaFn("articulo_permitido")), of = u(ultimaFn("items_origen_fijo"));
   if (!["l.member_id is null and l.status = 'valid'", "unnest(array[c.state, coalesce(p_state, c.state)])", "(r.scope = 'US' or coalesce(l.state, lc.state) = s.state)", "then s.state else 'US' end", "(l.expires_on is null or l.expires_on >= fecha_en_ciudad(b.city_id, p_at))", "r.license_class = p_class and r.status = 'on'", "and not exists ( select 1 from unnest", "where not exists ( select 1 from license_rules r", "l.id = alcohol_licencia_vigente(b.id, p_at)"].every((x) => pv.includes(x)))
     falla(G, `${DM}/0532_licencias_por_estado.sql`, 0, "permiso_vigente ya no exige la licencia del negocio, verificada, de cada estado (el suyo y el del cliente), sin vencer y con una regla para su clase");
-  if (!ap.includes("case t.control when 'permiso' then not permiso_vigente(p_business, t.license_need, now(), p_state) when 'abogado' then t.status = 'off' else false end") || !ap.includes("and not permiso_vigente(p_business, p.license_need, now(), p_state)") || !ap.includes("and not (p_state is null and coalesce(p_created < p.control_at, false)"))
-    falla(G, `${DM}/0533_control_por_subcategoria.sql`, 0, "articulo_permitido ya no decide por el control de la plantilla y de la subcategoría");
+  if (!ap.includes("case t.control when 'permiso' then not permiso_vigente(p_business, t.license_need, now(), p_state) when 'abogado' then t.status = 'off' else false end") || !ap.includes("and (p.control = 'abogado' or not permiso_vigente(p_business, p.license_need, now(), p_state))") || !ap.includes("and not (p_state is null and coalesce(p_created < p.control_at, false)"))
+    falla(G, `${DM}/${C0}`, 0, "articulo_permitido ya no decide por el control de la plantilla y de la subcategoría");
   // P3 · El control de una subcategoría actúa con su categoría encendida: UNA definición (la vista) y su fecha la pone la base una sola vez.
-  let vista = "", pone = "", empieza = "";
+  let vista = "", piden = "", pone = "", empieza = "";
   for (const f of readdirSync(DM).filter((x) => /^\d{4}_.*\.sql$/.test(x)).sort()) {
-    const t = u(readFileSync(`${DM}/${f}`, "utf8").replace(/--[^\n]*/g, "")), v = t.match(/create (?:or replace )?view subcategorias_piden_permiso as (.*?);/); if (v) vista = v[1];
-    for (const m of t.matchAll(/(drop trigger (?:if exists )?|create trigger )(categories_control_empieza|subcategories_control_empieza|subcategory_profiles_control) ([^;]*);/g)) { const s = m[1].startsWith("create") ? m[3] : ""; if (m[2] === "categories_control_empieza") empieza = s; else if (m[2] === "subcategory_profiles_control") pone = s; }
+    const t = u(readFileSync(`${DM}/${f}`, "utf8").replace(/--[^\n]*/g, "")); for (const v of t.matchAll(/create (?:or replace )?view subcategorias_(controladas|piden_permiso) as (.*?);/g)) if (v[1] === "controladas") vista = v[2]; else piden = v[2];
+    for (const m of t.matchAll(/(drop trigger (?:if exists )?|create trigger )(categories_control_empieza|subcategories_control_empieza|subcategory_controls_fecha) ([^;]*);/g)) { const s = m[1].startsWith("create") ? m[3] : ""; if (m[2] === "categories_control_empieza") empieza = s; else if (m[2] === "subcategory_controls_fecha") pone = s; }
   }
-  if (!vista.endsWith("where p.control = 'permiso' and c.catalog_on")) falla(G, `${DM}/0533_control_por_subcategoria.sql`, 0, "subcategorias_piden_permiso ya no es «en permiso y con su categoría encendida»");
-  for (const n of ["subcategorias_en_permiso", "articulo_permitido", "negocio_en_permiso"]) { const t = u(ultimaFn(n)); if (/subcategory_profiles/.test(t) || !/subcategorias_(piden|en)_permiso/.test(t)) falla(G, `${DM}/0533_control_por_subcategoria.sql`, 0, `${n} decide con otra definición: la única es subcategorias_piden_permiso`); }
-  if (!u(ultimaFn("subcategory_profiles_control")).includes("coalesce(case when tg_op = 'UPDATE' and old.control = 'permiso' then old.control_at end, (select now() from subcategories s join categories c on c.id = s.category_id where s.id = new.subcategory_id and c.catalog_on))")
-    || (u(ultimaFn("control_empieza")).match(/p\.control_at is null/g) ?? []).length !== 2 || !pone.includes("control_at") || !/when \(new\.catalog_on and not old\.catalog_on\)/.test(empieza))
-    falla(G, `${DM}/0533_control_por_subcategoria.sql`, 0, "desde cuándo pide permiso una subcategoría: al empezar a actuar, una sola vez y puesto por la base (apagar y encender no exime)");
+  if (!vista.endsWith("from subcategory_controls k join subcategories s on s.id = k.subcategory_id join categories c on c.id = s.category_id where c.catalog_on")) falla(G, `${DM}/${C0}`, 0, "subcategorias_controladas ya no es «con control y con su categoría encendida»");
+  if (!piden.endsWith("from subcategorias_controladas k where k.control = 'permiso'")) falla(G, `${DM}/${C0}`, 0, "subcategorias_piden_permiso ya no es «en permiso y con su categoría encendida»");
+  if (!u(ultimaFn("subcategorias_en_permiso")).includes("select array_agg(k.subcategory_id) from subcategorias_controladas k)")) falla(G, `${DM}/${C0}`, 0, "subcategorias_en_permiso ya no trae todas las que tienen control (permiso y abogado)");
+  for (const n of ["subcategorias_en_permiso", "articulo_permitido", "negocio_en_permiso"]) { const t = u(ultimaFn(n)); if (/subcategory_(profiles|controls)/.test(t) || !/subcategorias_(controladas|en_permiso)/.test(t)) falla(G, `${DM}/${C0}`, 0, `${n} decide con otra definición: la única es subcategorias_controladas`); }
+  if (!u(ultimaFn("subcategory_controls_fecha")).includes("new.control_at := coalesce(case when tg_op = 'UPDATE' then old.control_at end, (select now() from subcategories s join categories c on c.id = s.category_id where s.id = new.subcategory_id and c.catalog_on))")
+    || (u(ultimaFn("control_empieza")).match(/update subcategory_controls k set control_at = now\(\)[^;]*k\.control_at is null;/g) ?? []).length !== 2 || !pone.startsWith("before insert or update on subcategory_controls for each row") || !/when \(new\.catalog_on and not old\.catalog_on\)/.test(empieza))
+    falla(G, `${DM}/${C0}`, 0, "desde cuándo pide permiso una subcategoría: al empezar a actuar, una sola vez y puesto por la base (apagar y encender no exime)");
   if (!of.includes("current_setting('tolatino.catalogo_mueve', true) = 'on'") || !of.includes("raise exception")) falla(G, `${DM}/0534_nadie_se_quita_el_control.sql`, 0, "items_origen_fijo deja quitar la plantilla o la subcategoría de un artículo");
   // P4 · Lo que va a la dirección del cliente pregunta también por SU estado, sacado de la dirección en el servidor.
   const ee = u(ultimaFn("articulo_en_estado"));
@@ -144,10 +150,40 @@ export function controlEnTodoLector({ readFileSync, readdirSync, existsSync, fal
   // Quién enseña o cambia el control en crudo (también apagado): la ficha del Catálogo, Permisos por estado y su acción. Los demás, por la vista.
   const CRUDO = ["apps/web/lib/admin-catalogo.ts", "apps/web/lib/admin-permisos.ts", PERM];
   const todos = []; (function rec(d) { for (const e of readdirSync(d, { withFileTypes: true })) { const f = `${d}/${e.name}`; if (e.isDirectory()) rec(f); else if (/\.tsx?$/.test(f)) todos.push(f); } })("apps/web/app");
-  for (const f of [...todos, ...archivos]) if (!CRUDO.includes(f) && /\bfrom subcategory_profiles\b/.test(sinComent(f)) && /(\b(p|q)\.control\b|\bcontrol, license_need|p\.license_need)/.test(sinComent(f))) falla(G, f, 0, "lee el control de una subcategoría en crudo: usa subcategorias_piden_permiso");
+  for (const f of [...todos, ...archivos]) if (!CRUDO.includes(f) && /\bsubcategory_controls\b/.test(sinComent(f))) falla(G, f, 0, "lee el control de una subcategoría en crudo: usa subcategorias_controladas (o subcategorias_piden_permiso para las licencias)");
+  // Su sitio de antes (subcategory_profiles, 0533) ya no se lee en ninguna parte.
+  for (const f of [...todos, ...archivos]) for (const s of plantillas(sinComent(f))) { const al = [...s.matchAll(/\bsubcategory_profiles (?:as )?(\w+)/g)].map((m) => m[1]);
+    if (al.some((a) => new RegExp(`\\b${a}\\.(control|license_need|control_at|control_grace_until)\\b`).test(s)) || /\b(control|license_need|control_at|control_grace_until)\b[^`]* from subcategory_profiles where/.test(s) || /update subcategory_profiles set[^`]*\b(control|license_need|control_at|control_grace_until) = /.test(s)) falla(G, f, 0, "lee o escribe el control en subcategory_profiles: desde la 0570 vive en subcategory_controls"); }
+  if (!u(ultimaFn("subcategory_profiles_control")).includes("(new.control, new.license_need, new.control_at, new.control_grace_until) is distinct from (old.control, old.license_need, old.control_at, old.control_grace_until)) then raise exception")) falla(G, `${DM}/${C0}`, 0, "las columnas viejas del control vuelven a escribirse: habría dos sitios");
   for (const f of [...todos, ...archivos]) if (f !== PERM && /(insert into|update|delete from) license_rules\b/i.test(sinComent(f))) falla(G, f, 0, "solo app/admin/acciones-permisos.ts escribe las reglas por estado");
   if (!pc.includes('(control === "abogado" && x.control !== "abogado") || !regla ? "off" : x.status')) falla(G, AS, 0, "un sugerido que pasa a abogado se queda encendido");
   if ((as.match(/set[^`]*\bcontrol = /g) ?? []).length !== 1) falla(G, AS, 0, "el control de un sugerido se cambia en un solo sitio: plantillaControl");
+  // (5) Lo que revisa un abogado no lo agrega nadie: cada puerta por la que un negocio recibe una subcategoría o un sugerido.
+  const PUERTAS = [
+    [`${LIB}/catalogo-sub.ts`, "SIN_ABOGADO = (id: string) => `not exists (select 1 from subcategorias_controladas sk where sk.subcategory_id = ${id} and sk.control = 'abogado')`", 1, "la regla"],
+    [`${LIB}/catalogo-sub.ts`, 'from unnest($1::text[]) u(id) where ${SIN_ABOGADO("u.id")}', 1, "la lista sin las de abogado"],
+    [`${LIB}/onb/alta-catalogo.ts`, 'and ${SIN_ABOGADO("v.id")}', 1, "los sugeridos del alta y del panel"], [`${LIB}/onb/alta-catalogo.ts`, 'and ${SIN_ABOGADO("s.id")}', 1, "las subcategorías del alta"],
+    ["apps/web/app/(app)/publica/page.tsx", 'from subcategorias_vivas v where ${SIN_ABOGADO("v.id")}', 1, "las opciones de Publica"], ["apps/web/app/(app)/publica/acciones.ts", 'from subcategorias_vivas v where category_id = $1 and ${SIN_ABOGADO("v.id")}', 1, "lo que Publica guarda"],
+    [`${LIB}/oficios.ts`, "plantillasDe(await sinAbogado([...perfiles.keys()]))", 1, "los sugeridos de Auto y Hogar"],
+    [AO, "if (sub !== null && (sub !== antes?.sub || tpl !== (antes?.tpl ?? null)) && !(await sinAbogado([sub], c)).length) return no(", 1, "guardar un servicio en el panel"],
+    [`${LIB}/admin-especialidades.ts`, 'and not (${SIN_ABOGADO("s.id")})', 1, "la especialidad que pone el equipo"], [`${LIB}/admin-especialidades.ts`, "s.status = 'on' and ${SIN_ABOGADO(\"s.id\")}) or s.id = any($3::text[])", 1, "las opciones del equipo"],
+    ["apps/web/app/admin/acciones-negocios.ts", "validarEspecialidades(c, x.cat, subs, x.subs)", 1, "lo que el negocio ya tenía"],
+  ];
+  for (const [f, x, veces, que] of PUERTAS) if (u(sinComent(f)).split(x).length - 1 !== veces) falla(G, f, 0, `una subcategoría que revisa un abogado se puede agregar: ${que}`);
+  for (const f of [...todos, ...archivos]) if (!/\/(catalogo-sub|admin-catalogo|oficios)\.ts$/.test(f) && /\bplantillasDe\(/.test(sinComent(f))) falla(G, f, 0, "una subcategoría que revisa un abogado se puede agregar: plantillasDe se lee por plantillasCat o con sinAbogado");
+  // Solo la puerta de (4) escribe o quita el control, y el de abogado lleva su motivo en los dos idiomas.
+  const sc = ap4.slice(ap4.indexOf("export async function subControl("));
+  if (!sc.includes("if (razon && (razon.es.length < 5 || razon.en.length < 5)) return") || (sc.match(/delete from subcategory_controls/g) ?? []).length !== 1 || (sc.match(/insert into subcategory_controls/g) ?? []).length !== 1 || !sc.includes('action: "catalogo.sub.control"'))
+    falla(G, PERM, 0, "el control de una subcategoría se pone y se quita en subControl, con su motivo ES/EN y su auditoría");
+  for (const f of [...todos, ...archivos]) if (f !== PERM && /(insert into|update|delete from) subcategory_controls\b/i.test(sinComent(f))) falla(G, f, 0, "solo subControl (app/admin/acciones-permisos.ts) escribe el control de una subcategoría");
+  // Lo ya reservado cambia de hora; reservar de nuevo pasa siempre por el control.
+  const ci = u(sinComent(`${LIB}/citas.ts`));
+  if (!def("ESTA_EN_LA_CITA").includes("`(${op}::bigint is not null and ") || !u(vp).includes("and exists (select 1 from operations oc where oc.id = ${op}::bigint and oc.business_id = ${i}.business_id and (oc.details->>'svcId' = ${i}.id::text or exists (select 1 from operation_lines ol where ol.operation_id = oc.id and ol.item_id = ${i}.id))))`")
+    || (ci.match(/\$\{ESTA_EN_LA_CITA\(/g) ?? []).length !== 1 || !ci.includes('(${SERVICIO_BELLEZA("i")} or ${ESTA_EN_LA_CITA("i", "$2")})') || !ci.includes("servicios(c, x, G, sinOp ?? null)")
+    || [...todos, ...archivos].some((f) => f !== VP && f !== `${LIB}/citas.ts` && /ESTA_EN_LA_CITA/.test(sinComent(f))))
+    falla(G, `${LIB}/citas.ts`, 0, "ESTA_EN_LA_CITA solo deja mover de hora lo que ya está en esa cita: reservar pasa por SERVICIO_BELLEZA");
+  // Qué licencias se ofrecen a una categoría lo dice license_kind_categories: una que solo cumple un permiso no sale a quien no la necesita.
+  for (const f of [...todos, ...archivos]) for (const s of plantillas(sinComent(f))) if (/\blicense_kinds\b/.test(s) && !/\bfrom licenses l join license_kinds\b/.test(s) && /\bk\.category_id\b|from license_kinds where category_id/.test(s)) falla(G, f, 0, "ofrece licencias por license_kinds.category_id: usa license_kind_categories");
 }
 /* Motores que llevan el servicio a la dirección del cliente → cuántas veces preguntan por su estado. */
 const A_DOMICILIO = { "visitas.ts": 1, "solicitudes.ts": 4, "fiestas-reservas.ts": 1, "viajes.ts": 1 };
