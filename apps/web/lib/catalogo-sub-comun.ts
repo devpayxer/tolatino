@@ -40,6 +40,9 @@ export const PERMISO_ETIQ: Record<string, Bi2> = {
   certificacion_epa_608: { es: "Certificación EPA 608 (refrigerante)", en: "EPA 608 certification (refrigerant)" },
   permiso_arte_corporal: { es: "Permiso de tatuaje o maquillaje permanente", en: "Tattoo or permanent makeup permit" },
   licencia_instalador_sistemas_seguridad: { es: "Licencia de instalador de sistemas de seguridad", en: "Security system installer license" },
+  ea: { es: "Agente registrado, CPA o abogado ante el IRS", en: "Enrolled agent, CPA or attorney before the IRS" },
+  caa: { es: "Agente certificador de ITIN del IRS (CAA)", en: "IRS certifying acceptance agent (CAA)" },
+  autoridad_corredor_fmcsa: { es: "Autoridad de corredor de carga (FMCSA)", en: "Freight broker authority (FMCSA)" },
 };
 /* Marcas informativas de un sugerido (service_templates.marks): la misma lista cerrada del check service_templates_marks_ok (0528). */
 export const MARCA_ETIQ: Record<string, Bi2> = {
