@@ -11,6 +11,8 @@ const ENL = JSON.parse(readFileSync(RAIZ + "infra/pruebas/semilla/enlaces.json",
 const q = (s) => (s == null ? "null" : `'${String(s).replace(/'/g, "''")}'`);
 const j = (o) => `${q(JSON.stringify(o))}::jsonb`;
 const arr = (a) => `array[${(a || []).map(q).join(",")}]::text[]`;
+/* 22 dic · Auto: una espera en minutos o una fila que nadie mide no sale; queda «Sin cita». */
+for (const b of N) { const e = b.category_id === "NEG-AUTO" && b.category_attrs?.tarjeta?.eta; if (e && / · (espera ~?\d|fila de \d)/.test(e.es)) b.category_attrs.tarjeta.eta = { es: e.es.split(" · ")[0], en: e.en.split(" · ")[0] }; }
 let sql = `-- GENERADO por scripts/semilla/generar-sql.mjs — semilla SOLO del sandbox (decisión I). No editar a mano.
 begin;
 `;
