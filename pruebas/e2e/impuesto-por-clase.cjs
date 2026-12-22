@@ -139,10 +139,10 @@ const pantalla = async () => {
     await abrir();
     const sinRopa = Number(sql(`select count(*) from tax_class_rules where state = '${est}' and tax_class = 'general'`)) === 0;
     ok(await dice('Por clase de artículo') && await dice(`${eNom} · Productos en general`), 'salen las clases del estado, con el nombre del estado sacado de sus ciudades');
-    if (sinRopa) ok(await dice(new RegExp(`Falta la tasa de: .*${eNom} · Productos en general`)), 'y el aviso de las clases sin tasa donde hay ciudades');
+    if (sinRopa) ok(await dice(new RegExp(`Falta la tasa por clase de artículo\\. .*${eNom}: [^.]*Productos en general`)), 'y el aviso de las clases sin tasa donde hay ciudades');
     await cap('impuestos-escritorio');
 
-    await btn(n1).first().click();
+    await btn(n1).last().click();
     await llenar(`${n1} · Productos en general`, '8.8755', 'Desde ahora', `Tasa de prueba ${TAG}`); await mandar();
     ok(await dice('con tres decimales como mucho') && reglas() === 0, 'cuatro decimales: no entra y lo dice');
     await p.getByLabel(/TASA EN %/).first().fill('8.875');
@@ -159,7 +159,7 @@ const pantalla = async () => {
     ok(sql(`select state || '|' || to_char(effective_from at time zone (select timezone from cities where id = '${c1}'), 'MM-DD HH24:MI') || '|' || (effective_from > now()) from tax_class_rules where created_by = '${U}' order by id desc limit 1`) === `${est}|01-01 00:00|true`, 'desde la medianoche del 1.º de enero de ese lugar');
     await abrir();
     ok(await espera(async () => (await fila(`${eNom} · Ropa y calzado`).filter({ hasText: 'PROGRAMADA' }).count()) === 1), 'y la lista la enseña PROGRAMADA');
-    await btn(n1).first().click();
+    await btn(n1).last().click();
     ok(await espera(async () => /8\.875 %/.test(await fila(`${n1} · Productos en general`).first().innerText())), 'la ciudad enseña su 8.875 %');
     ok(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'sin desbordar a lo ancho en el teléfono');
     await cap('impuestos-telefono');
@@ -167,7 +167,7 @@ const pantalla = async () => {
     // El servidor decide: la hoja se abre con permiso y, al mandarla, la persona ya no lo tiene (o su rol es de otra ciudad).
     const n = reglas();
     for (const [que, r, c, donde, dicho] of [['con un rol sin permiso', 'lectura', '{}', 'ciudad', 'Tu rol no cambia impuestos'], ['la ciudad, con un rol de otra', 'admin', `{${otra}}`, 'ciudad', 'Esa ciudad no es de tu rol'], ['la del estado, con un rol de una ciudad', 'admin', `{${c1}}`, 'estado', 'vale para todas sus ciudades']]) {
-      rol('admin'); await abrir(); if (donde === 'ciudad') await btn(n1).first().click();
+      rol('admin'); await abrir(); if (donde === 'ciudad') await btn(n1).last().click();
       await llenar(`${donde === 'ciudad' ? n1 : eNom} · Comida para la casa`, '1', 'Desde ahora', `Tasa de prueba ${TAG}`);
       rol(r, c); await mandar();
       ok(await dice(dicho) && reglas() === n, `${que}: el servidor lo rechaza y nada entra`);
