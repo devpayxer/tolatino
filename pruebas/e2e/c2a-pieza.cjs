@@ -63,7 +63,7 @@ const UUID = () => require('crypto').randomUUID();
   const AP = cargar('apps/web/lib/apartados.ts', {
     './config': CFG, './db': B, './dias-especiales': cargar('apps/web/lib/dias-especiales.ts'), './alcohol-comun': cargar('apps/web/lib/alcohol-comun.ts'),
     './acceso-db': { qAcceso: (_a, t, p) => q(t, p), txAcceso: (_a, f) => tx(f) }, './menu-ventas': { populares: () => [], ventasSqlDe: () => 'select 1' },
-    './punto': cargar('apps/web/lib/punto.ts'), './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './avisos': AV, './layaway': LAY,
+    './punto': cargar('apps/web/lib/punto.ts'), './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './avisos': AV, './layaway': LAY, './encargos-comun': cargar('apps/web/lib/encargos-comun.ts', { './nota-linea': cargar('apps/web/lib/nota-linea.ts', { './resenas-filtro': cargar('apps/web/lib/resenas-filtro.ts'), './texto-datos': cargar('apps/web/lib/texto-datos.ts') }) }), './apartados-encargo': { encargoDe: async () => null }, // P-2 · aquí no hay encargos
   });
   const pon = (k, v) => q(`insert into platform_config (key, value) values ($1, to_jsonb($2::int)) on conflict (key) do update set value = excluded.value`, [k, v]);
   const quita = (k) => q(`delete from platform_config where key = $1`, [k]);

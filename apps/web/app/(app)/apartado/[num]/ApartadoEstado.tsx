@@ -1,9 +1,12 @@
 "use client";
 /* APP-NEG-TIENDA-ESTADO (diseño neg-tienda-flow.js › citaVals, sobre la vista del estado de la cita): enviado · te lo
    guardan · falta algo · no lo tienen (P-1: pagado en línea con su código, cobrado, o pasó a caja) · venció · recogido · cancelado; los pasos, tu apartado (cada artículo y cómo) y
-   Cómo llegar · Cancelar · Quitarlo · Buscar otra tienda; al recogerlo, «¿Cómo te fue?» con reseña verificada. */
+   Cómo llegar · Cancelar · Quitarlo · Buscar otra tienda; al recogerlo, «¿Cómo te fue?» con reseña verificada.
+   P-2 · Un encargo con fecha (x.encargo; con él, pagado y caja son false) dice sus estados con su fecha, lo personalizado y qué vuelve al cancelar. Se mira
+   ANTES que «se paga en la caja». */
 import { refrescar } from "@/lib/nativo/senal";
-import { notaAlSoltar } from "@/lib/devolucion-cancelar";
+import { dineroAlCancelar, notaAlSoltar } from "@/lib/devolucion-cancelar";
+import { fotoFondo } from "@tolatino/ui";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useState, type ComponentType } from "react";
@@ -31,7 +34,11 @@ export function ApartadoEstado({ x, es, pago = null }: { x: ApartadoCliente; es:
     setOcupado(false); setConfirmar(false);
     // 9v (sexta tanda) · Cancelar con la retención que la pasarela no soltó todavía (retenida): se dice, nunca como si se hubiera soltado.
     // 26 nov (LAUNCH (2)) · Y la que Stripe ya había cobrado: la acción devuelve soltada y la nota es la del aviso (devolucion-cancelar › notaAlSoltar).
-    if (r.ok) { setFlash("soltada" in r && r.soltada ? notaAlSoltar(r.soltada, "cliente", E2) : ok); setTimeout(() => setFlash(null), 3200); refrescar(router); } else setError(es ? r.msg.es : r.msg.en);
+    if (r.ok) {
+      // P-2 · Un encargo cancelado dice lo que de verdad pasó con el dinero (soltado, devuelto o en camino).
+      const dv = "devolucion" in r && r.devolucion ? dineroAlCancelar(r.devolucion) : null;
+      if (dv) setFlash(`${E2("Listo: encargo cancelado.", "Done: special order cancelled.")} ${es ? dv.es : dv.en}`); else setFlash("soltada" in r && r.soltada ? notaAlSoltar(r.soltada, "cliente", E2) : ok); setTimeout(() => setFlash(null), dv ? 8000 : 3200); refrescar(router);
+    } else setError(es ? r.msg.es : r.msg.en);
   };
   // 9v (sexta tanda) · Lo retenido (el envío o el abono) como está en la base (x.pago): «Se liberó» solo si de verdad se soltó; si sigue retenido, cobrado o
   // devuelto, se dice eso.
@@ -63,8 +70,8 @@ export function ApartadoEstado({ x, es, pago = null }: { x: ApartadoCliente; es:
   const suelto = () => soltado(E2("Se liberó lo retenido en tu tarjeta. No se cobró nada.", "The hold on your card was released. Nothing was charged."));
   if (x.pagado) {
     const t = dinero(x.tot);
-    H.pending = [H.pending[0], H.pending[1], H.pending[2], E2("PAGADO EN LÍNEA · ENVIADO", "PAID ONLINE · SENT"), H.pending[4], E2(`Confirman que lo tienen antes de tu hora. Se retuvieron ${t} en tu tarjeta; se cobra cuando te lo entregan.`, `They confirm stock before your time. ${t} is held on your card; you are charged when they hand it over.`)];
-    H.confirmed = [H.confirmed[0], H.confirmed[1], H.confirmed[2], E2("PAGADO EN LÍNEA · TE LO GUARDAN", "PAID ONLINE · HELD FOR YOU"), H.confirmed[4], E2(`${t} retenidos en tu tarjeta. Se cobran cuando te lo entregan.`, `${t} held on your card. Charged when they hand it over.`)];
+    H.pending = [H.pending[0], H.pending[1], H.pending[2], E2("PAGO EN LÍNEA · ENVIADO", "ONLINE PAYMENT · SENT"), H.pending[4], E2(`Confirman que lo tienen antes de tu hora. Se retuvieron ${t} en tu tarjeta; se cobra cuando te lo entregan.`, `They confirm stock before your time. ${t} is held on your card; you are charged when they hand it over.`)];
+    H.confirmed = [H.confirmed[0], H.confirmed[1], H.confirmed[2], E2("PAGO EN LÍNEA · TE LO GUARDAN", "ONLINE PAYMENT · HELD FOR YOU"), H.confirmed[4], E2(`${t} retenidos en tu tarjeta. Se cobran cuando te lo entregan.`, `${t} held on your card. Charged when they hand it over.`)];
     H.done = [H.done[0], H.done[1], H.done[2], H.done[3], H.done[4], x.cobrado != null ? E2(`Pagaste ${dinero(x.cobrado)} en línea.`, `You paid ${dinero(x.cobrado)} online.`) : E2(`El cobro de ${t} en tu tarjeta está en camino.`, `The ${t} charge to your card is on its way.`)];
     H.declined = [H.declined[0], H.declined[1], H.declined[2], H.declined[3], H.declined[4], suelto()];
     H.expired = [H.expired[0], H.expired[1], H.expired[2], H.expired[3], H.expired[4], suelto()];
@@ -109,15 +116,36 @@ export function ApartadoEstado({ x, es, pago = null }: { x: ApartadoCliente; es:
   }
   // Cualquier otro cierre (vencido sin respuesta, cancelado) con algo en la tarjeta que no se soltó: lo que de verdad pasó, no «No se cobró nada» a secas.
   if (pg && pg.st !== "released" && (x.st === "declined" || x.st === "expired" || x.st === "cancelled") && !(P && P.st === "cancelled")) { const z = H[x.st]; H[x.st] = [z[0], z[1], z[2], z[3], z[4], soltado("")]; }
+  // P-2 · Encargo: su estado, con su fecha. Lo que pasó con el dinero sale de los cobros (pg y cobro), nunca supuesto.
+  const e = x.encargo, para = e ? (es ? e.para.es : e.para.en) : "", tt = (b: { es: string; en: string } | null) => (b ? (es ? b.es : b.en) : "");
+  if (e) {
+    const t = dinero(x.tot);
+    const vuelta = () => pg && ["captured", "partially_refunded", "refunded"].includes(pg.st) && pg.devuelto < pg.monto
+      ? E2(`Se cobraron ${dinero(pg.monto)}; la devolución a tu tarjeta va en camino.`, `${dinero(pg.monto)} was charged; the refund to your card is on its way.`)
+      : soltado(E2("Se liberó lo retenido en tu tarjeta. No se cobró nada.", "The hold on your card was released. No charge was made."));
+    H.pending = ["clock", "bg-action/10", "var(--tl-action)", E2("ENCARGO ENVIADO · PAGO RETENIDO", "ORDER SENT · PAYMENT HELD"), `${E2("Esperando a ", "Waiting for ")}${x.bname}`, E2(`Para el ${e.para.es}. La tienda contesta antes del ${e.responde?.es ?? ""}. Se retuvieron ${t}; se cobra todo cuando confirma.`, `For ${e.para.en}. The store answers before ${e.responde?.en ?? ""}. ${t} is held; you are charged in full when it confirms.`)];
+    H.confirmed = e.cobro === "pendiente" ? ["warning", "bg-pro/20", "var(--tl-pro-ink)", E2("CONFIRMADO · COBRO PENDIENTE", "CONFIRMED · CHARGE PENDING"), E2(`Para el ${e.para.es}`, `For ${e.para.en}`), E2(`Tu tarjeta todavía no contesta por los ${t}. Lo seguimos intentando; la tienda no lo entrega hasta que pase.`, `Your card has not answered for ${t} yet. We keep trying; the store does not hand it over until it goes through.`)]
+      : x.etapa === "ready" ? ["bag", "bg-signal/[.18]", "var(--tl-open-text)", E2("LISTO PARA RECOGER", "READY FOR PICKUP"), E2(`Para el ${e.para.es}`, `For ${e.para.en}`), E2("Tu encargo está listo. Ya está pagado: al recogerlo no pagas nada.", "Your order is ready. It is already paid: nothing to pay at pickup.")]
+        : e.futuro ? ["check", "bg-signal/[.18]", "var(--tl-open-text)", E2("CONFIRMADO Y COBRADO", "CONFIRMED AND CHARGED"), E2(`Para el ${e.para.es}`, `For ${e.para.en}`), E2(`Se cobraron ${t}. La tienda empieza a prepararlo el ${e.empieza.es}.`, `${t} was charged. The store starts preparing it on ${e.empieza.en}.`)]
+          : ["clock", "bg-action/10", "var(--tl-action)", E2("PREPARANDO", "BEING PREPARED"), E2(`Para el ${e.para.es}`, `For ${e.para.en}`), E2(`La tienda lo está preparando. Ya se cobraron ${t}.`, `The store is preparing it. ${t} was already charged.`)];
+    H.done = ["check", "bg-signal/[.18]", "var(--tl-open-text)", E2("RECOGIDO", "PICKED UP"), E2("Gracias por usar To'Latino", "Thanks for using To'Latino"), E2(`Pagaste ${dinero(x.cobrado ?? x.tot)} en línea.`, `You paid ${dinero(x.cobrado ?? x.tot)} online.`)];
+    H.declined = ["warning", "bg-danger/10", "var(--tl-danger)", E2("NO PUDIERON", "DECLINED"), E2("La tienda no puede hacer tu encargo", "The store cannot make your order"), vuelta()];
+    H.expired = ["clock", "bg-ink/[.06]", "rgba(11,14,18,.6)", E2("VENCIÓ", "EXPIRED"), E2("No respondieron a tiempo", "They did not reply in time"), vuelta()];
+    H.cancelled = e.sinCobro ? ["warning", "bg-danger/10", "var(--tl-danger)", E2("TARJETA RECHAZADA", "CARD DECLINED"), E2("El encargo no quedó en pie", "The order did not go through"), E2("La tarjeta no se dejó cobrar cuando la tienda confirmó. No se cobró nada: hazlo otra vez con otra tarjeta.", "The card could not be charged when the store confirmed. Nothing was charged: place it again with another card.")]
+      : ["close", "bg-ink/[.06]", "rgba(11,14,18,.6)", E2("CANCELADO", "CANCELLED"), x.cxBy === "business" ? E2("La tienda canceló tu encargo", "The store cancelled your order") : x.cxBy === "user" ? E2("Cancelaste el encargo", "You cancelled the order") : E2("El encargo se canceló", "The order was cancelled"), vuelta()];
+  }
   const h = H[x.st];
   const pos = ({ pending: 0, change_proposed: 0, confirmed: 1, done: 2 } as Record<string, number>)[x.st];
   const enLinea = x.pagado || (x.ship && x.imp > 0);
   const pos2 = x.ship ? ({ pending: 0, change_proposed: 0, confirmed: camino ? 2 : 1, done: 3 } as Record<string, number>)[x.st] : pos;
-  const pasos = x.ship ? [[E2("Pedido", "Ordered"), hora(x.enviado)], [E2("Lo tienen", "In stock"), hora(x.guardado)], [E2("En camino", "On its way"), hora(x.salio)], [E2("Entregado", "Delivered"), hora(x.recogido)]]
+  // Un encargo: Enviado · Confirmado · Listo · Recogido (sin horas: su fecha va en el estado, con el reloj de la tienda).
+  const pasos = e ? [[E2("Enviado", "Sent"), ""], [E2("Confirmado", "Confirmed"), ""], [E2("Listo", "Ready"), ""], [E2("Recogido", "Picked up"), ""]] : x.ship ? [[E2("Pedido", "Ordered"), hora(x.enviado)], [E2("Lo tienen", "In stock"), hora(x.guardado)], [E2("En camino", "On its way"), hora(x.salio)], [E2("Entregado", "Delivered"), hora(x.recogido)]]
     : [[E2("Enviado", "Sent"), hora(x.enviado)], [E2("Guardado", "Held"), hora(x.guardado)], [E2("Recogido", "Picked up"), hora(x.recogido)]];
-  const steps = pos2 == null ? [] : pasos.map(([label, time], i) => ({ label, time, state: i < pos2 || x.st === "done" ? "done" : i === pos2 ? "current" : "next" }));
+  const posE = e ? ({ pending: 0, change_proposed: 0, confirmed: x.etapa === "ready" ? 2 : 1, done: 3 } as Record<string, number>)[x.st] : pos2;
+  const steps = posE == null ? [] : pasos.map(([label, time], i) => ({ label, time, state: i < posE || x.st === "done" ? "done" : i === posE ? "current" : "next" }));
   const llegar = () => abrirComoLlegar({ dir: x.dir || x.bname });
-  const acts: [string, string, () => void, boolean?][] = P && vivo ? [["card", E2(`Pagar ${dinero(P.siguiente?.monto ?? 0)}`, `Pay ${dinero(P.siguiente?.monto ?? 0)}`), () => void pagar(), true], ["close", E2("Cancelar el plan", "Cancel the plan"), () => setConfirmar(true)]]
+  const acts: [string, string, () => void, boolean?][] = e && (x.st === "pending" || x.st === "confirmed") ? [["pin", E2("Cómo llegar", "Directions"), llegar], ...(e.cancela.puede ? [["close", E2("Cancelar", "Cancel"), () => setConfirmar(true)] as [string, string, () => void]] : [])]
+    : P && vivo ? [["card", E2(`Pagar ${dinero(P.siguiente?.monto ?? 0)}`, `Pay ${dinero(P.siguiente?.monto ?? 0)}`), () => void pagar(), true], ["close", E2("Cancelar el plan", "Cancel the plan"), () => setConfirmar(true)]]
     : P && P.st === "paid" && x.st === "confirmed" ? [["pin", E2("Cómo llegar", "Directions"), llegar, true]]
     : x.st === "change_proposed" && otra ? [["check", E2(`Sí, la talla ${otra.label}`, `Yes, size ${otra.label}`), () => void hacer("otraTalla", E2(`Listo: te guardan la talla ${otra.label}`, `Done: they hold size ${otra.label}`)), true], ["close", E2("Quitarlo", "Remove it"), () => void hacer("quitar", E2("Listo: te guardan lo demás", "Done: they keep the rest"))], ["close", E2("Cancelar el apartado", "Cancel the hold"), () => setConfirmar(true)]]
     : x.st === "change_proposed" ? [["check", E2("Quitarlo y seguir", "Remove it and continue"), () => void hacer("quitar", E2("Listo: te guardan lo demás", "Done: they keep the rest")), true], ["close", E2("Cancelar el apartado", "Cancel the hold"), () => setConfirmar(true)]]
@@ -126,16 +154,26 @@ export function ApartadoEstado({ x, es, pago = null }: { x: ApartadoCliente; es:
     : x.st === "pending" || x.st === "confirmed" ? [["pin", E2("Cómo llegar", "Directions"), llegar], ["close", E2("Cancelar", "Cancel"), () => setConfirmar(true)]]
       : x.st === "done" ? [] : [["search", E2("Volver a la tienda", "Back to the store"), () => router.push(`/n/${x.biz}?tab=shop`)]];
   const vivas = x.lineas.filter((l) => l.st !== "removed");
-  const rows: [string, string, boolean][] = [...vivas.map((l): [string, string, boolean] => [`${nm(l.n)}${l.talla ? ` · ${l.talla}` : ""}${l.qty > 1 ? ` × ${l.qty}` : ""}`.toUpperCase(), l.st === "out" ? (l.otra ? `${E2("Te ofrecen la ", "Offered: ")}${l.otra.label}` : E2("No había", "Out")) : dinero(l.total), l.st === "out"]),
+  let rows: [string, string, boolean][] = [...vivas.map((l): [string, string, boolean] => [`${nm(l.n)}${l.talla ? ` · ${l.talla}` : ""}${l.qty > 1 ? ` × ${l.qty}` : ""}`.toUpperCase(), l.st === "out" ? (l.otra ? `${E2("Te ofrecen la ", "Offered: ")}${l.otra.label}` : E2("No había", "Out")) : dinero(l.total), l.st === "out"]),
     ...(x.ship ? [[E2("CÓMO", "HOW"), E2("Envío a tu casa", "Ship to your home"), false], [E2("A DÓNDE", "WHERE TO"), x.to ?? "—", false], [E2("ENVÍO", "SHIPPING"), x.envio ? dinero(x.envio) : E2("Gratis", "Free"), false], ...(x.tarjeta ? [[E2("TARJETA", "CARD"), x.tarjeta, false]] : [])] as [string, string, boolean][] : []),
     ...(x.imp > 0 ? [[E2("IMPUESTO", "TAX"), dinero(x.imp), false] as [string, string, boolean]] : []), ...(x.pagado || x.caja ? [[E2("PAGO", "PAYMENT"), x.pagado ? E2("En línea, con tarjeta", "Online, by card") : E2("En la caja", "At the register"), false] as [string, string, boolean], ...(x.pagado && x.tarjeta ? [[E2("TARJETA", "CARD"), x.tarjeta, false] as [string, string, boolean]] : [])] : []), ...(x.ship ? [] : [[E2("CÓMO", "HOW"), P ? E2("Plan de pagos · lo recoges al terminar", "Layaway · pick up when paid") : E2("Recoger en tienda", "Pick up in store"), false] as [string, string, boolean]]), ...(!x.ship && !P && (x.st === "pending" || x.st === "confirmed" || x.st === "change_proposed") ? [[E2("CUÁNDO PASAS", "WHEN YOU COME"), fH(new Date(new Date(x.hasta).getTime() - HH * 3600000).toISOString()), false] as [string, string, boolean]] : []),
     ...(x.nota ? [[E2("TU NOTA", "YOUR NOTE"), `«${x.nota}»`, false] as [string, string, boolean]] : [])];
+  if (e) {
+    // P-2 · Lo del apartado de siempre (en la caja, 3 días) no va: un encargo se dice con su fecha, su pago en línea y hasta cuándo se cancela.
+    rows = [...vivas.map((l): [string, string, boolean] => [`${nm(l.n)}${l.talla ? ` · ${l.talla}` : ""}${l.qty > 1 ? ` × ${l.qty}` : ""}`.toUpperCase(), dinero(l.total), false]),
+      [E2("CÓMO", "HOW"), E2("Por encargo · recoger en tienda", "Made to order · store pickup"), false], [E2("PARA CUÁNDO", "FOR WHEN"), para, false],
+      ...(x.st === "pending" || x.st === "confirmed" ? [[E2("CANCELAS GRATIS HASTA", "FREE CANCELLATION UNTIL"), tt(e.cancela.hasta), false] as [string, string, boolean]] : []),
+      ...(x.imp > 0 ? [[E2("IMPUESTO", "TAX"), dinero(x.imp), false] as [string, string, boolean]] : []),
+      [E2("PAGO", "PAYMENT"), E2("En línea, con tarjeta", "Online, by card"), false], ...(x.tarjeta ? [[E2("TARJETA", "CARD"), x.tarjeta, false] as [string, string, boolean]] : []),
+      ...(x.nota ? [[E2("TU NOTA", "YOUR NOTE"), `«${x.nota}»`, false] as [string, string, boolean]] : [])];
+  }
+  const totalE = !e ? "" : x.cobrado != null ? E2("COBRADO", "CHARGED") : ["declined", "expired", "cancelled"].includes(x.st) ? E2("TOTAL · NO SE COBRÓ", "TOTAL · NOT CHARGED") : x.st === "pending" ? E2("TOTAL · SE COBRA AL CONFIRMAR", "TOTAL · CHARGED ON CONFIRMATION") : E2("TOTAL · COBRO PENDIENTE", "TOTAL · CHARGE PENDING");
   return (
     <div data-screen-label="APP-NEG-TIENDA-ESTADO" className="min-h-[100dvh] bg-paper pb-10">
       <div className="sticky top-[57px] z-20 flex items-center gap-3 border-b border-ink/[.07] bg-white px-4 py-3 lg:top-0">
         <button type="button" aria-label={E2("Volver a la tienda", "Back to the store")} onClick={() => router.push(`/n/${x.biz}?tab=shop`)} className="grid h-[38px] w-[38px] flex-none place-items-center rounded-[13px] bg-ink/5"><Icon name="close" size={15} strokeWidth={2.4} /></button>
-        <div className="min-w-0 flex-1"><div className="truncate font-display text-[17px] font-extrabold leading-none tracking-[-0.03em]">{E2("Tu apartado", "Your hold")}</div>
-          <div className="mt-[5px] truncate font-mono text-[9.5px] font-semibold tracking-[0.06em] text-ink/60">{`${E2("APARTADO #", "HOLD #")}${x.numero} · ${x.bname}`.toUpperCase()}</div></div>
+        <div className="min-w-0 flex-1"><div className="truncate font-display text-[17px] font-extrabold leading-none tracking-[-0.03em]">{e ? E2("Tu encargo", "Your special order") : E2("Tu apartado", "Your hold")}</div>
+          <div className="mt-[5px] truncate font-mono text-[9.5px] font-semibold tracking-[0.06em] text-ink/60">{`${e ? E2("ENCARGO #", "ORDER #") : E2("APARTADO #", "HOLD #")}${x.numero} · ${x.bname}`.toUpperCase()}</div></div>
       </div>
       <div className="mx-auto flex max-w-[560px] flex-col gap-3 px-4 pt-4">
         {flash && <div role="status" className="flex items-center gap-[9px] rounded-[14px] bg-signal/[.16] px-3.5 py-[11px]"><Icon name="check" size={15} color="var(--tl-open-text)" strokeWidth={2.4} /><span className="text-[12.5px] font-bold text-open-text">{flash}</span></div>}
@@ -151,11 +189,11 @@ export function ApartadoEstado({ x, es, pago = null }: { x: ApartadoCliente; es:
             <Icon name="shield" size={18} color="var(--tl-ink)" /><p className="m-0 text-pretty text-[13px] font-semibold leading-[1.55] text-ink/75">{E2("Tu código ya no sirve: se escribió mal varias veces. Muestra tu identificación en la tienda desde la hora que elegiste.", "Your code no longer works: it was typed wrong several times. Show your ID in the store from the time you chose.")}</p>
           </div>
         )}
-        {x.codigo && (
+        {x.codigo && !(e && e.cobro === "pendiente") && (
           <div data-screen-label="Apartado · código" className="rounded-[20px] bg-ink px-[18px] py-5 text-center text-white">
             <div className="font-mono text-[9.5px] font-bold tracking-[0.14em] text-white/70">{E2("TU CÓDIGO DE RECOGIDA", "YOUR PICKUP CODE")}</div>
             <div className="mt-2 font-display text-[52px] font-extrabold leading-none tracking-[0.18em]">{x.codigo}</div>
-            <p className="m-0 mt-3 text-pretty text-[12.5px] font-medium leading-[1.55] text-white/80">{E2("Dilo en la tienda al recogerlo; en ese momento se cobra. No lo mandes por mensaje. Sin el código, muestra tu identificación desde la hora que elegiste.", "Say it in the store when you pick it up; that is when you are charged. Do not send it in a message. Without the code, show your ID from the time you chose.")}</p>
+            <p className="m-0 mt-3 text-pretty text-[12.5px] font-medium leading-[1.55] text-white/80">{e ? E2("Dilo en la tienda el día de tu encargo; ya está pagado, no se cobra otra vez. No lo mandes por mensaje. Sin el código, muestra tu identificación desde la hora que elegiste.", "Say it in the store on the day of your order; it is already paid and you are not charged again. Do not send it in a message. Without the code, show your ID from the time you chose.") : E2("Dilo en la tienda al recogerlo; en ese momento se cobra. No lo mandes por mensaje. Sin el código, muestra tu identificación desde la hora que elegiste.", "Say it in the store when you pick it up; that is when you are charged. Do not send it in a message. Without the code, show your ID from the time you chose.")}</p>
           </div>
         )}
         {steps.length > 0 && !(P && P.st !== "pending") && <div className="grid"><OrderTracker steps={steps} /></div>}
@@ -170,6 +208,18 @@ export function ApartadoEstado({ x, es, pago = null }: { x: ApartadoCliente; es:
             <details className="border-t border-ink/[.06] px-[15px] py-3"><summary className="cursor-pointer text-[12.5px] font-bold text-action">{E2("El acuerdo que aceptaste", "The agreement you accepted")}</summary><p className="m-0 mt-2 text-pretty text-[12.5px] leading-[1.6] text-ink/70">{es ? P.terminos.es : P.terminos.en}</p><div className="mt-1.5 font-mono text-[9px] font-semibold text-ink/60">{`${E2("ACEPTADO", "ACCEPTED")} ${fD(P.aceptado)} · ${P.version.toUpperCase()}`}</div></details>
           </div>
         )}
+        {e && x.st === "confirmed" && !e.cancela.puede && <div data-screen-label="Encargo · ya no se cancela" className="rounded-[14px] bg-white px-3.5 py-3 text-pretty text-[12.5px] font-semibold leading-[1.5] text-ink/70">{E2("Ya empezó la preparación: solo lo puede cancelar la tienda, y te devuelve lo cobrado.", "Preparation has started: only the store can cancel it, and you get back what was charged.")}</div>}
+        {e && e.personal.length > 0 && (
+          <div data-screen-label="Encargo · lo que pediste" className="rounded-[18px] border border-ink/[.07] bg-white p-4">
+            <div className="font-mono text-[10px] font-bold tracking-[0.2em] text-ink/60">{E2("LO QUE PEDISTE", "WHAT YOU ASKED FOR")}</div>
+            {e.personal.map((p) => { const linea = x.lineas.find((l) => l.id === p.linea); return (
+              <div key={`${p.linea}:${p.campo}`} className="mt-2.5">
+                <div className="text-[11.5px] font-medium text-ink/60">{`${linea ? `${nm(linea.n)} · ` : ""}${nm(p.etiqueta)}`}</div>
+                {p.texto && <div data-personalizado className="mt-0.5 break-words text-[13.5px] font-bold leading-[1.45]">{`«${p.texto}»`}</div>}
+                {p.foto && <div role="img" aria-label={nm(p.etiqueta)} className="mt-1.5 h-[200px] w-full rounded-[14px] bg-photo-bg bg-contain bg-center bg-no-repeat" style={{ backgroundImage: fotoFondo(p.foto, 640) }} />}
+              </div>); })}
+          </div>
+        )}
         {x.st === "done" && <div className="grid"><Button variant="secondary" icon="help" onClick={() => router.push(`/apartado/${x.numero}/ayuda`)}>{E2("Ayuda con la compra", "Purchase help")}</Button></div>}
         {x.st === "done" && (
           <div className="rounded-[18px] border border-ink/[.07] bg-white p-4 text-center">
@@ -179,12 +229,12 @@ export function ApartadoEstado({ x, es, pago = null }: { x: ApartadoCliente; es:
           </div>
         )}
         <div className="overflow-hidden rounded-[18px] border border-ink/[.07] bg-white">
-          <div className="border-b border-ink/[.07] px-[15px] py-3 font-mono text-[10px] font-bold tracking-[0.2em] text-ink/60">{E2("TU APARTADO", "YOUR HOLD")}</div>
+          <div className="border-b border-ink/[.07] px-[15px] py-3 font-mono text-[10px] font-bold tracking-[0.2em] text-ink/60">{e ? E2("TU ENCARGO", "YOUR SPECIAL ORDER") : E2("TU APARTADO", "YOUR HOLD")}</div>
           <div className="px-[15px] py-0.5">{rows.map(([k, v, out], n) => (
             <div key={`${k}${n}`} className={`flex justify-between gap-3.5 py-[11px] ${n ? "border-t border-ink/[.06]" : ""}`}><span className={`flex-none pt-0.5 font-mono text-[9px] font-bold tracking-[0.14em] ${out ? "text-danger line-through" : "text-ink/60"}`}>{k}</span><span className={`text-pretty text-right text-[13px] font-semibold leading-[1.45] ${out ? "text-danger" : ""}`}>{v}</span></div>))}
-            <div className="flex justify-between gap-3.5 border-t border-ink/[.06] py-[11px]"><span className="font-mono text-[9px] font-bold tracking-[0.14em] text-ink/60">{P ? E2("TOTAL DEL PLAN", "PLAN TOTAL") : (x.ship || x.pagado) && x.cobrado == null && ["declined", "expired", "cancelled"].includes(x.st) ? E2("TOTAL · NO SE COBRÓ", "TOTAL · NOT CHARGED") : x.ship ? (x.cobrado != null ? E2("COBRADO", "CHARGED") : E2("TOTAL · SE COBRA AL ENVIARLO", "TOTAL · CHARGED WHEN IT SHIPS")) : x.pagado ? (x.cobrado != null ? E2("COBRADO", "CHARGED") : E2("TOTAL · SE COBRA AL ENTREGARLO", "TOTAL · CHARGED AT PICKUP")) : E2("EN LA CAJA", "AT THE REGISTER")}</span><span className="font-display text-[15px] font-extrabold">{dinero(P ? P.total : x.cobrado ?? x.tot)}</span></div></div>
+            <div className="flex justify-between gap-3.5 border-t border-ink/[.06] py-[11px]"><span className="font-mono text-[9px] font-bold tracking-[0.14em] text-ink/60">{e ? totalE : P ? E2("TOTAL DEL PLAN", "PLAN TOTAL") : (x.ship || x.pagado) && x.cobrado == null && ["declined", "expired", "cancelled"].includes(x.st) ? E2("TOTAL · NO SE COBRÓ", "TOTAL · NOT CHARGED") : x.ship ? (x.cobrado != null ? E2("COBRADO", "CHARGED") : E2("TOTAL · SE COBRA AL ENVIARLO", "TOTAL · CHARGED WHEN IT SHIPS")) : x.pagado ? (x.cobrado != null ? E2("COBRADO", "CHARGED") : E2("TOTAL · SE COBRA AL ENTREGARLO", "TOTAL · CHARGED AT PICKUP")) : E2("EN LA CAJA", "AT THE REGISTER")}</span><span className="font-display text-[15px] font-extrabold">{dinero(P ? P.total : x.cobrado ?? x.tot)}</span></div></div>
         </div>
-        <div className="flex items-start gap-2 rounded-[14px] bg-white px-3.5 py-3"><span className="grid flex-none pt-0.5"><Icon name="dollar" size={14} color="var(--tl-open-text)" /></span><span className="text-pretty text-[12px] font-semibold leading-[1.45] text-ink/70">{enLinea ? E2("El total que viste al pagar, sin cargo extra.", "The total you saw when paying, no extra fee.") : LINE}</span></div>
+        <div className="flex items-start gap-2 rounded-[14px] bg-white px-3.5 py-3"><span className="grid flex-none pt-0.5"><Icon name="dollar" size={14} color="var(--tl-open-text)" /></span><span className="text-pretty text-[12px] font-semibold leading-[1.45] text-ink/70">{enLinea || e ? E2("El total que viste al pagar, sin cargo extra.", "The total you saw when paying, no extra fee.") : LINE}</span></div>
         {acts.length > 0 && <div className="grid grid-cols-2 gap-2">{acts.map(([icon, l, on, prim]) => <div key={l} className="grid"><Button variant={prim ? "primary" : "secondary"} size="md" icon={icon} disabled={ocupado} onClick={on}>{l}</Button></div>)}
           <div className="grid"><Button variant="secondary" size="md" icon="bubble" onClick={() => router.push(`/cuenta/mensajes/${x.biz}`)}>{E2("Mensaje", "Message")}</Button></div></div>}
       </div>
@@ -195,11 +245,11 @@ export function ApartadoEstado({ x, es, pago = null }: { x: ApartadoCliente; es:
       {confirmar && (
         <div className="fixed inset-0 z-[60]">
           <div onClick={() => setConfirmar(false)} className="absolute inset-0 bg-ink/50" />
-          <div role="dialog" aria-modal="true" aria-label={E2("¿Cancelar el apartado?", "Cancel the hold?")} className="absolute inset-x-0 bottom-0 rounded-t-[26px] bg-white px-5 pb-7 pt-6 lg:inset-auto lg:left-1/2 lg:top-1/2 lg:w-[440px] lg:-translate-x-1/2 lg:-translate-y-1/2 lg:rounded-[26px]">
-            <div className="font-display text-[20px] font-extrabold tracking-[-0.03em]">{E2("¿Cancelar el apartado?", "Cancel the hold?")}</div>
-            <p className="m-0 mt-2 text-pretty text-[13px] leading-[1.55] text-ink/65">{P && vivo ? E2(`Te devuelven lo abonado menos ${P.cargo} %: ${dinero(P.siCancela.app)} a tu tarjeta${P.siCancela.tienda ? ` y ${dinero(P.siCancela.tienda)} en la tienda` : ""}. El cargo es ${dinero(P.siCancela.cargo)}.`, `You get back what you paid minus ${P.cargo}%: ${dinero(P.siCancela.app)} to your card${P.siCancela.tienda ? ` and ${dinero(P.siCancela.tienda)} at the store` : ""}. The fee is ${dinero(P.siCancela.cargo)}.`) : x.ship || x.pagado ? E2("La tienda lo sabe y se libera lo retenido en tu tarjeta. No se cobra nada.", "The store is told and the hold on your card is released. Nothing is charged.") : E2("Vuelve al estante y la tienda lo sabe. No se cobra nada.", "It goes back on the shelf and the store is told. Nothing is charged.")}</p>
+          <div role="dialog" aria-modal="true" aria-label={e ? E2("¿Cancelar el encargo?", "Cancel the special order?") : E2("¿Cancelar el apartado?", "Cancel the hold?")} className="absolute inset-x-0 bottom-0 rounded-t-[26px] bg-white px-5 pb-7 pt-6 lg:inset-auto lg:left-1/2 lg:top-1/2 lg:w-[440px] lg:-translate-x-1/2 lg:-translate-y-1/2 lg:rounded-[26px]">
+            <div className="font-display text-[20px] font-extrabold tracking-[-0.03em]">{e ? E2("¿Cancelar el encargo?", "Cancel the special order?") : E2("¿Cancelar el apartado?", "Cancel the hold?")}</div>
+            <p className="m-0 mt-2 text-pretty text-[13px] leading-[1.55] text-ink/65">{e ? (x.cobrado != null ? E2(`Vuelve todo: los ${dinero(x.cobrado)} cobrados se devuelven a tu tarjeta.`, `Everything comes back: the ${dinero(x.cobrado)} charged is refunded to your card.`) : E2(`Vuelve todo: los ${dinero(x.tot)} retenidos se sueltan de tu tarjeta. No se cobra nada.`, `Everything comes back: the ${dinero(x.tot)} hold comes off your card. Nothing is charged.`)) : P && vivo ? E2(`Te devuelven lo abonado menos ${P.cargo} %: ${dinero(P.siCancela.app)} a tu tarjeta${P.siCancela.tienda ? ` y ${dinero(P.siCancela.tienda)} en la tienda` : ""}. El cargo es ${dinero(P.siCancela.cargo)}.`, `You get back what you paid minus ${P.cargo}%: ${dinero(P.siCancela.app)} to your card${P.siCancela.tienda ? ` and ${dinero(P.siCancela.tienda)} at the store` : ""}. The fee is ${dinero(P.siCancela.cargo)}.`) : x.ship || x.pagado ? E2("La tienda lo sabe y se libera lo retenido en tu tarjeta. No se cobra nada.", "The store is told and the hold on your card is released. Nothing is charged.") : E2("Vuelve al estante y la tienda lo sabe. No se cobra nada.", "It goes back on the shelf and the store is told. Nothing is charged.")}</p>
             <div className="mt-5 flex flex-col gap-2">
-              <div className="grid"><Button variant="danger" disabled={ocupado} onClick={() => void hacer("cancelar", E2("Listo: apartado cancelado", "Done: hold cancelled"))}>{E2("Sí, cancelar", "Yes, cancel")}</Button></div>
+              <div className="grid"><Button variant="danger" disabled={ocupado} onClick={() => void hacer("cancelar", e ? E2("Listo: encargo cancelado", "Done: special order cancelled") : E2("Listo: apartado cancelado", "Done: hold cancelled"))}>{E2("Sí, cancelar", "Yes, cancel")}</Button></div>
               <div className="grid"><Button variant="secondary" onClick={() => setConfirmar(false)}>{E2("No, lo quiero", "No, keep it")}</Button></div>
             </div>
           </div>

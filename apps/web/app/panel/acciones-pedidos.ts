@@ -33,7 +33,7 @@ async function auditar(c: PoolClient, a: Acceso, action: string, before: unknown
 }
 
 /* Aceptar · Rechazar · Listo para recoger · Entregado. */
-export async function pedidoPaso(id: string, numero: string, paso: Paso): Promise<Res & { soltada?: SoltadaVista }> {
+export async function pedidoPaso(id: string, numero: string, paso: Paso): Promise<Res & { soltada?: SoltadaVista; cobro?: "cobrado" | "pendiente" | "efectivo" }> {
   const a = await entrar(id, "ord");
   if (!a) return SIN_ACCESO;
   if (!PASOS.has(paso)) return no("Esa acción no existe.", "That action does not exist.");
@@ -47,6 +47,8 @@ export async function pedidoPaso(id: string, numero: string, paso: Paso): Promis
   if (paso in AV) await avisarPedido(String(numero), AV[paso as keyof typeof AV]);
   // 9v (sexta tanda) · retenida: la pasarela no soltó todavía la retención de «Rechazar» (cobros › soltarRetencion): el panel no dice «se liberó».
   // 26 nov (LAUNCH (2)) · soltada: también la que Stripe ya había cobrado (devolucion-cancelar › vistaSoltada); el panel la dice con notaAlSoltar.
+  // P-2 · cobro: solo al aceptar un encargo (cobrado, pendiente porque el banco no contestó, o en efectivo al recoger).
+  if (r.cobro) return { ok: true, cobro: r.cobro };
   const r2 = (r.soltada ? { ok: true, soltada: r.soltada } : { ok: true }) satisfies Res & { soltada?: SoltadaVista };
   return r2;
 }
@@ -190,9 +192,11 @@ export async function pedidoDevolver(id: string, numero: string, centavos: numbe
   if (!mo.ok) return no(mo.msg.es, mo.msg.en);
   const m = mo.m, cents = centavosEnteros(centavos);
   if (cents === null) return no(MONTO_MAL.es, MONTO_MAL.en);
-  const p = (await qAcceso<{ id: string }>({ negocio: a.negocio.id },
-    `select p.id::text from payments p join operations o on o.id = p.operation_id where o.business_id = $1 and o.number = $2 and o.kind = 'order' and p.kind = 'full'`, [a.negocio.id, String(numero)])).rows[0];
+  const p = (await qAcceso<{ id: string; vivo: boolean; queda: number }>({ negocio: a.negocio.id },
+    `select p.id::text, encargo_vivo(o.id) as vivo, (p.amount_cents - p.refunded_cents)::int as queda from payments p join operations o on o.id = p.operation_id where o.business_id = $1 and o.number = $2 and o.kind = 'order' and p.kind = 'full'`, [a.negocio.id, String(numero)])).rows[0];
   if (!p) return no("Este pedido no se pagó con tarjeta.", "This order was not paid by card.");
+  // P-2 · Devolver todo un encargo que sigue en pie es cancelarlo: por ahí se devuelve completo, se avisa con su fecha y se libera su lugar.
+  if (p.vivo && cents >= p.queda) return no("Este encargo sigue en pie. Para devolver todo, cancélalo.", "This special order is still on. To refund everything, cancel it.");
   const { devolverPago } = await import("@/lib/cobros");
   // La devolución va a Stripe; lo devuelto y esta auditoría entran juntos en la transacción que lo anota.
   const r = await devolverPago({ paymentId: p.id, centavos: cents, por: "business", actorId: a.yo.id, motivo: m, idem: `neg-${clave}` },

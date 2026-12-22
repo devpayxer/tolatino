@@ -16,8 +16,9 @@ _Actualizado: 22 dic 2026 (ver «Ahora»). Antes: 11 dic 2026 (noche). Antes: 6 
   categoría; (4) mandato propio **«Reglas por estado»** (DG): barrido de lo que nombra PA en código y textos, y un guardián que impida añadir más. Incluye los cinco interruptores de DI (bloquean abrir). Carriles: esta
   rama 0519-0539; Productos 0540-0569. Subidas de una en una, avisando a las demás sesiones.
 - **22 dic · carril Productos (rama `claude/carril-comercio`, en paralelo con Auto):** flujos propios de Comida, Mercados y Tiendas, P-1 a P-5, sin parar entre mandatos (CX).
-  **P-1** (pagar en línea para recoger; corte, punto y nota por línea) servido (81b34062; REVISION «22 dic · Productos P-1»; migraciones 0540-0542). **En construcción P-2** (encargos
-  con anticipación, decisión DB; plan `docs/diseno/plan/productos-p2.md`, migraciones 0543-0554), luego P-3 mayoreo, P-4 camión y comida semanal, P-5 pedido a la medida.
+  **P-1** (pagar en línea para recoger; corte, punto y nota por línea) servido (81b34062; REVISION «22 dic · Productos P-1»; migraciones 0540-0542). **P-2** (encargos con
+  fecha en Comida y Tiendas, para recoger; DB; REVISION «22 dic · Productos P-2»; migraciones 0543-0545, 0549-0551) sube. **Sigue P-2b** (entrega de encargos de Comida con el equipo
+  propio; plan `docs/diseno/plan/productos-p2b.md`, 0552-0556), luego P-3 mayoreo, P-4 camión y comida semanal, P-5 pedido a la medida.
 - **21 dic, noche (léelo primero al abrir sesión):** **mandato E de Auto (cierre de las tres puntas: alta del taller por subcategoría, Super Admin
   por subcategoría, panel y ficha, una prueba por familia, ayuda)** servido (sandbox 5f1736ff, 420 migraciones; REVISION «21 dic · Mandato E de Auto»; migraciones
   0509, 0512-0518; plan `docs/diseno/plan/auto-e.md`; lo que queda en LAUNCH «mandato E»). Con eso Auto queda completo. **En curso (CX):** (3) abrir la base del catálogo a cualquier categoría (`docs/mapas/catalogo-por-subcategoria.md`); (4) catálogo de las 16 categorías (tres a la

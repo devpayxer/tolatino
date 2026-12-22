@@ -1,0 +1,129 @@
+// Prueba al revés del guardián encargoConFecha (22 dic, Productos P-2: los encargos con fecha).
+// Se inyecta el defecto, el guardián debe fallar con SU mensaje ([encargoConFecha]); se restaura.
+const ENT = require('../lib/entorno.cjs'); // rutas del repo, salida y secretos de la corrida (nunca en el repo)
+const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
+const R = ENT.RAIZ, G = 'encargoConFecha';
+const E = 'apps/web/lib/encargos.ts', F = 'apps/web/lib/fotos-privadas.ts', B = 'apps/web/lib/barrido.ts', U = 'apps/web/lib/datos/purgar.ts', M = 'packages/db/migrations/0543_encargos_con_fecha.sql', MD = 'packages/db/mapa-de-datos.json';
+const PD = 'apps/web/lib/pedir.ts', PS = 'apps/web/lib/pedidos.ts', CI = 'apps/web/lib/encargos-ciclo.ts', CN = 'apps/web/lib/pedido-cancelar.ts', AP = 'apps/web/app/panel/acciones-pedidos.ts', AE = 'apps/web/app/panel/acciones-encargos.ts', M4 = 'packages/db/migrations/0544_encargos_avisos.sql';
+const PA = 'apps/web/app/panel/acciones-apartados.ts', MV = 'packages/db/migrations/0551_encargo_vivo_con_fecha.sql';
+const TA = 'apps/web/lib/apartados.ts', TE = 'apps/web/lib/apartados-encargo.ts', TP = 'apps/web/lib/encargos-panel.ts', M9 = 'packages/db/migrations/0549_encargos_tiendas_codigo.sql';
+const casos = [
+  // El cobro y los plazos: un anticipo; cambiar lo guardado; contestar más tarde de lo que dura la retención.
+  [G, M, 'check (cobro_pct = 100)', 'check (cobro_pct between 1 and 100)'],
+  [G, M, 'new.modo, new.cobro_pct) is distinct from', 'new.modo) is distinct from'],
+  [G, E, 'Math.min(24, x.responderH)', 'x.responderH'],
+  [G, E, 'least(now() + make_interval(hours => $5::int), p.prep) as resp', 'now() + make_interval(hours => $5::int) as resp'],
+  // Cancelar: sin candado, el de otro, sin mirar el plazo, fuera de la transacción, otra llave, sin releer; el barrido repite, toca otros pedidos o no corre.
+  [G, E, 'where e.operation_id = o.id) for update of o`', 'where e.operation_id = o.id)`'],
+  [G, E, 'o.user_id = $2::uuid and exists (select 1 from operation_encargos e where e.operation_id = o.id) for update', '$2::uuid is not null and exists (select 1 from operation_encargos e where e.operation_id = o.id) for update'],
+  [G, E, 'if (!p?.puede) return', 'if (!p) return'],
+  [G, E, 'clock_timestamp() < e.cancel_until', 'true'],
+  [G, E, 'if (pg && pg.falta > 0) await anotarDevolucionPago(c,', 'if (false) await anotarDevolucionPago(c,'],
+  [G, E, 'centavos: pg.falta,', 'centavos: Math.round(pg.falta / 2),'],
+  [G, E, 'const llave = `ccx-${opId}`;', 'const llave = `ccx-${opId}-${Date.now()}`;'],
+  [G, E, 'y = (await leer())!;', 'return { e: "liberada", monto: s.monto };'],
+  [G, E, "in ('ccx-' || o.id, 'pcx-' || o.id)", "in ('ccx-' || o.id)"],
+  [G, E, "\n        and not exists (select 1 from disputes d where d.payment_id = p.id and d.status in ('needs_response', 'under_review', 'lost', 'accepted'))", ''],
+  [G, B, '(await import("./encargos")).barrerEncargosSinDevolver()', '0'],
+  // El cupo: contar sin candado (motor y base), un candado que se suelta antes, no mirar lleno ni la hora.
+  [G, E, 'await c.query(`select encargo_candado($1, $2::date)`, [x.negocio, x.fecha]);', ''],
+  [G, M, 'perform encargo_candado(new.business_id, new.fecha);', ''],
+  [G, M, 'pg_advisory_xact_lock(', 'pg_try_advisory_lock('],
+  [G, E, 'if (d?.lleno) return no(', 'if (false) return no('],
+  [G, E, 'if (!d || !d.horas.includes(x.hora)) return no(', 'if (!d) return no('],
+  // Quién ve el texto y la foto: el equipo por la base, por el panel o por la ruta; otro negocio; la foto para siempre; la foto de otra persona.
+  [G, M, "using (coalesce((select acceso_texto()) like 'sistema:%', false)", 'using (coalesce((select acceso_ve_todo()), false)'],
+  [G, M, 'alter table operation_line_encargo force row level security;', ''],
+  [G, E, 'if (neg && soloLectura()) return [];', ''],
+  [G, E, 'then o.business_id = $2 else', 'then true else'],
+  [G, E, 'select not $3::boolean or encargo_foto_negocio(o.id) as ve', 'select true or $3::boolean as ve'],
+  [G, MV, "<= now() - interval '30 days'", "<= now() - interval '3000 days'"],
+  // Revisión de P-2: cancelar lo cobrado sin «Cobros»; un encargo sin cerrar vivo para siempre (la foto y la cuenta borrada); la foto de daño de una renta.
+  [G, PA, 'if ((a.que === "cancelarEncargo" || a.que === "cancelarPlan") &&', 'if (a.que === "cancelarPlan" &&'],
+  [G, MV, "and e.fecha >= (now() - interval '30 days')::date", ''],
+  [G, MV, "then e.fecha < (now() - interval '30 days')::date", 'then false'],
+  [G, E, 'and not exists (select 1 from rentals r where r.damage_photo = media.id)', ''],
+  [G, F, 'case when encargo_foto_negocio(o.id) then o.business_id end', 'o.business_id'],
+  [G, F, 'case when not exists (select 1 from operation_encargos e where e.operation_id = o.id) then o.id end', 'o.id'],
+  [G, E, "uploaded_by = $2::uuid and owner_kind = 'user' and private and status = 'visible' and purged_at is null and url", "$2::uuid is not null and owner_kind = 'user' and private and status = 'visible' and purged_at is null and url"],
+  [G, M, "and m.status = 'visible' and m.uploaded_by = o.user_id)", "and m.status = 'visible')"],
+  // La cuenta borrada: se vacía lo que el negocio está haciendo, o no se vacía nunca. Alcohol por encargo.
+  [G, M, "if current_setting('tl.purga', true) = 'si' and encargo_vivo(old.operation_id) then return null; end if;", ''],
+  [G, U, "\n        and not (x.owner_kind = 'line' and exists (select 1 from operation_line_encargo_fotos_vivas(x.id)))", ''],
+  [G, MD, '"set": { "texto": "null", "media_id": "null" }', '"set": { "media_id": "null" }'],
+  [G, M, 'if alc then raise exception', 'if false then raise exception'],
+  [G, E, 'if (x.alcohol) return no(', 'if (false) return no('],
+  // Pieza 2 (Comida) · Entra «para hoy»; sin reservar antes de retener; efectivo apagado; se acepta solo; toca el inventario.
+  [G, PD, 'const deEncargo = !!p.encargo || !!(await', 'const deEncargo = !!p.encargo && !!(await'],
+  [G, PD, 'await reservarEncargo(c,', 'await reservarDespues(c,'],
+  [G, PD, 'if (E) await guardarEncargo(c,', 'if (E) await guardarLuego(c,'],
+  [G, PD, 'if (!conTarjeta && !E.efectivo)', 'if (false)'],
+  [G, PD, 'const auto = !E && ', 'const auto = '],
+  [G, PD, 'if (!E) for (const [id, q] of cuenta)', 'for (const [id, q] of cuenta)'],
+  // A la cocina hoy; «Listo» o «Entregado» antes de su día; aceptado sin cobro; cancelar por el camino de siempre; inventario de más; copiar sin personalizar.
+  [G, PS, '${o.enc ? "accepted" : "preparing"}', 'preparing'],
+  [G, PS, 'if (o.enc && paso === "listo" && !o.enc.listo) return', 'if (false) return'],
+  [G, PS, 'if (o.enc && paso === "entregado" && !o.enc.dia) return', 'if (false) return'],
+  [G, PS, 'if (e === "rechazada") return { ok: false', 'if (false) return { ok: false'],
+  [G, PS, '.cancelarEncargoCliente(userId, numero', '.otraCancelacion(userId, numero'],
+  [G, PS, 'if ((await c.query(`select 1 from operation_encargos where operation_id = $1::bigint`, [opId])).rowCount) return;', ''],
+  [G, PS, 'and not ${POR_ENCARGO} order by l.id`', 'order by l.id`'],
+  // El cobro: deshacer sin respuesta clara o ya cobrado; dos veces a la cocina; el barrido apagado; lo personal en un aviso.
+  [G, CI, 'if (r && !r.ok && TARJETA_NO.has(r.codigo))', 'if (r && !r.ok)'],
+  [G, CI, 'const r = enPie ? await cobrarOperacion(opId) : null;', 'const r = await cobrarOperacion(opId);'],
+  [G, CI, '"card_declined", "insufficient_funds"', '"apagado", "card_declined", "insufficient_funds"'],
+  [G, PS, 'if (o.enc && paso === "entregado" && await', 'if (false && await'],
+  [G, CI, 'if (p?.st !== "held") return false;', ''],
+  [G, CI, "and o.stage = 'accepted'", ''],
+  [G, M4, 'hizo el encargo #{num}', 'hizo el encargo #{num} ({texto})'],
+  [G, B, '(await import("./encargos-ciclo")).barrerEncargos()', '0'],
+  // El negocio: cancela sin mirar si resultó cobrado; devuelve todo uno vivo; guarda sin permiso o con más datos de la cuenta.
+  [G, CN, 'if (o.encargo && y.st === "held") return', 'if (false) return'],
+  [G, AP, 'if (p.vivo && cents >= p.queda) return no(', 'if (false) return no('],
+  [G, AE, 'accesoPanel(id, "cat")', 'accesoPanel(id, "ord")'],
+  [G, AE, 'if (C.length > CAMPOS_MAX) return no(', 'if (false) return no('],
+  // Pieza 4 (Tiendas) · Entra por el camino de siempre; retiene antes de reservar o sin mirar la clave; no suelta; otro total; alcohol; toca existencias.
+  [G, TA, 'if (porEncargo) {', 'if (false) {'],
+  [G, TA, 'if (f?.encargo) return', 'if (false) return'],
+  [G, TE, "await c.query(`select pg_advisory_xact_lock(hashtextextended('encargar:' || $1::text, 0))`, [userId]);", ''],
+  [G, TE, 'await reservarEncargo(c,', 'await reservarDespues(c,'],
+  [G, TE, 'if (!r.ok && retenido) await cob.soltarSuelta(', 'if (false) await cob.otra('],
+  [G, TE, 'if (f.visto !== cta.total) return no(', 'if (false) return no('],
+  [G, TE, ' and age_min = 0 and not ${esAlcoholSql("items")}', ''],
+  // Contesta sin candado; aceptado sin cobro; entregado otro día, sin cobrar, sin código, sin tope de intentos o con identificación antes de su hora.
+  [G, TE, '${ES_ENCARGO} for update of o`', '${ES_ENCARGO}`'],
+  [G, TE, 'if (e === "rechazada") return no(', 'if (false) return no('],
+  [G, TE, 'if (!o.dia) return no(', 'if (false) return no('],
+  [G, TE, 'if (pg?.st === "held") return no(', 'if (false) return no('],
+  [G, TE, 'if (codigo !== k.cliente)', 'if (false)'],
+  [G, TE, 'if (!k || k.n >= max) return', 'if (!k) return'],
+  [G, TE, 'if (!o.hora) return no(', 'if (false) return no('],
+  // La tienda cancela el de otra o con otra llave; los barridos lo vencen, lo cobran o lo dejan con el dinero; sin código; entregar sin cobrar en la agenda.
+  [G, E, 'o.number = $1 and o.business_id = $2 and exists (select 1 from operation_encargos e where e.operation_id = o.id) for update of o', 'o.number = $1 and $2::text is not null and exists (select 1 from operation_encargos e where e.operation_id = o.id) for update of o'],
+  [G, E, 'motivo: `El negocio canceló el encargo: ${x.motivo}`.slice(0, 200), idem: `ccx-${id}`', 'motivo: "x", idem: `ncx-${id}`'],
+  [G, TA, "o.stage <> 'on_the_way' and not exists (select 1 from operation_encargos e where e.operation_id = o.id)", "o.stage <> 'on_the_way'"],
+  [G, TA, 'if (x.enc) { await (await import("./apartados-encargo")).soltarSinRespuesta(x.op); return; }', ''],
+  [G, TA, "p.status = 'held' and not exists (select 1 from operation_encargos e where e.operation_id = o.id)", "p.status = 'held'"],
+  [G, TA, 'if (x.enc) { await (await import("./encargos")).devolverEncargo(x.op, null); return; }', ''],
+  [G, TA, 'if (x.encargo) return (await import("./apartados-encargo")).encargoNegocio(', 'if (false) return (await import("./apartados-encargo")).encargoNegocio('],
+  [G, M9, "new.details->>'como' = 'encargo' and new.pay_mode = 'app' and new.status = 'confirmed'", "new.details->>'como' = 'encargo' and new.pay_mode = 'app'"],
+  [G, TP, ' && !(x.apt && x.pst === "held")', ''],
+];
+let bien = 0, total = 0;
+const correr = (g) => {
+  try { execSync(`node guardianes/run.mjs --solo ${g}`, { cwd: R, stdio: 'pipe' }); return [false, '']; }
+  catch (e) { const l = String(e.stderr).split('\n').find((x) => x.trim().startsWith(`[${g}]`)) ?? ''; return [!!l, l]; }
+};
+const informe = (g, que, [falla, out]) => { total++; console.log(`  ${falla ? '✓' : '✗'} ${g} al revés (${que})${out ? ' → ' + out.trim().slice(0, 170) : ''}`); if (falla) bien++; };
+for (const [g, f, a, b] of casos) {
+  const ruta = path.join(R, f);
+  if (!fs.existsSync(ruta)) { total++; console.log(`  ✗ ${g}: no existe ${f}`); continue; }
+  const orig = fs.readFileSync(ruta, 'utf8');
+  if (!orig.includes(a)) { total++; console.log(`  ✗ ${g}: no encontré el texto a cambiar en ${f}: ${a.slice(0, 70)}`); continue; }
+  fs.writeFileSync(ruta, orig.replace(a, () => b));
+  let r; try { r = correr(g); } finally { fs.writeFileSync(ruta, orig); }
+  informe(g, `${f.split('/').pop()}: ${a.trim().slice(0, 50)}`, r);
+}
+let limpio = require('../lib/alreves-fin.cjs')(R, { mostrar: true });
+console.log(`\n${bien}/${total} defectos cazados · guardianes limpios después: ${limpio ? 'sí' : 'NO'}`);
+if (bien !== total || !limpio) process.exit(1);
