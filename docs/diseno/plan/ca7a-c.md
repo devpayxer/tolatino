@@ -40,7 +40,7 @@
 | **C-a** | Copia a la fila (3 a 6, 8), unidad (7), alcohol desde sugerido (4), selector de clase en el editor | `alta-catalogo.ts`, `acciones-menu.ts`, `Menu.tsx`, `MenuCliente.tsx`, `acciones-alcohol.ts`, `AlcoholPanel.tsx` | Opus |
 | **C-c** | Carga apagada de las tres (0576-0578), 0579 edad lista, Super Admin de reglas de impuesto (15), pruebas, ayuda ES/EN | contenido, `admin-impuestos.ts`, `docs/ayuda` | Sonnet; la pantalla de reglas, Opus |
 
-**Orden:** C-0 → C-b (cuando P-2b de Productos esté en `main`: los dos tocan `pedir.ts` y `mercado.ts`) y C-a (no comparten archivos; `acciones-menu.ts` es solo de C-a) → C-c. Revisión de dos miradas al final, UNA subida.
+**Orden:** C-0 → C-a (cuando P-2b de Productos esté en `main`) → C-b (en serie detrás de P-3 de Productos, acordado el 22 dic: comparten `pedir.ts`, `mercado.ts` y `encargos*`; incluye la cuenta de `mayoreo.ts` y `mayoreo-factura.ts`) → C-c. La 0572 y la pantalla de reglas del Super Admin se adelantan sin servirse. Revisión de dos miradas al final, UNA subida.
 La parte de C-0 que controla subcategorías enteras de «abogado» **bloquea encender Belleza**. **Costo:** 1,5 a 2 días; entre 8 y 12 % de los tokens de la semana.
 
 ## Decidido por Claude, lo más seguro y reversible (el fundador puede cambiarlo)
