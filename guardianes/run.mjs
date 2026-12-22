@@ -3267,8 +3267,9 @@ const guardianes = {
     for (const f of [AA, AC, PA, AO, AG]) if (!existsSync(f)) return falla(G, f, 0, "falta una pieza del alta del catálogo");
     // CA-5 · Las piezas comunes (lib/onb/alta-catalogo.ts) las usan Auto y toda categoría con catalog_on: filas reales, solo plantillas de la base, encendidas.
     const ac = sinComent(AC), insF = cuerpoFn(ac, "insertarFilas"), pl = cuerpoFn(ac, "plantillasCat"), pd = cuerpoFn(ac, "pedidasDe"), dn = cuerpoFn(ac, "dondeOficio"), mo = cuerpoFn(ac, "motorSvc"),
-      ag = cuerpoFn(ac, "altaCatalogo"), con = cuerpoFn(ac, "catalogoOn"), sg = cuerpoFn(ac, "agregarSugerido"), vm = cuerpoFn(ac, "verMotor"), fc = cuerpoFn(ac, "formaCobrable");
-    if (!/insert into items \(business_id, module, section_id, name, descr, price_cents, duration_min, price_from, svc_kind, svc_attrs, unit, shop_kind, sell, sort, subcategory_id, template_id, is_extra\)/.test(insF)
+      pf = cuerpoFn(ac, "ponerFilas"), ag = cuerpoFn(ac, "altaCatalogo"), con = cuerpoFn(ac, "catalogoOn"), sg = cuerpoFn(ac, "agregarSugerido"), vm = cuerpoFn(ac, "verMotor"), fc = cuerpoFn(ac, "formaCobrable");
+    if (!/insert into items \(business_id, module, section_id, name, descr, price_cents, duration_min, price_from, svc_kind, svc_attrs, unit, shop_kind, sell, sort, subcategory_id, template_id, is_extra,\s+age_min, in_store_only, restricted, ebt, tags, size_label, alcohol_class, alcohol_ml, alcohol_abv\)/.test(pf)
+      || (ac.match(/insert into items\b/g) ?? []).length !== 1 || !/return ponerFilas\(c, negocio, filas\.map\(/.test(insF) // 22 dic (C-a) · un solo insert de lo sugerido
       || !/insert into item_sections \(business_id, module, name, sort\)/.test(insF)) falla(G, AC, 0, "insertarFilas no crea filas de items con su sección, su subcategoría y su plantilla");
     if (!/where t\.status = 'on'/.test(pl) || !/join subcategorias_vivas v on v\.category_id = \$1/.test(pl)) falla(G, AC, 0, "plantillasCat: solo plantillas encendidas de subcategorías vivas de SU categoría (el Super Admin las controla)");
     if (!/filter\(\(i\) => ID\.test\(i\) && porId\.has\(i\)\)/.test(pd)) falla(G, AC, 0, "pedidasDe toma ids de plantilla que no salen de la base (la pantalla no manda)");
@@ -3287,7 +3288,8 @@ const guardianes = {
     if (!/ for share/.test(con) || !/await catalogoOn\(c, x\.cat, true\)/.test(ag) || !/await catalogoOn\(c, b\.cat, true\)/.test(sg)) falla(G, AC, 0, "el alta y el panel leen catalog_on con «for share» dentro de su transacción");
     if ((ag.match(/if \(filas\.length >= TOPE_ALTA\) break;/g) ?? []).length !== 2 || !/await insertarFilas\(c, x\.negocio, /.test(ag) || !/'alta\.catalogo', 'business'/.test(ag)
       || (ag.match(/ no\("/g) ?? []).length !== 3 || /return no\(/.test(ag)) falla(G, AC, 0, "altaCatalogo: con tope, por insertarFilas, auditado y sus «no» lanzan (deshacen la publicación)");
-    if (!/pg_advisory_xact_lock\(hashtext\('sugerido:'/.test(sg) || !/from items where business_id = \$1 and template_id = \$2::bigint and removed_at is null/.test(sg) || !/x\.id === String\(tpl\) && x\.mod === mod/.test(sg))
+    if (!/pg_advisory_xact_lock\(hashtext\('sugerido:'/.test(sg) || !/from items where business_id = \$1 and template_id = \$2::bigint and removed_at is null/.test(sg) || !/x\.id === String\(tpl\) && x\.mod === mod/.test(sg)
+      || !/if \(ya\) return \{ ok: true, nuevo: false, id: ya\.id \};/.test(sg) || !/s0 \? await ponerFilas\(c, negocio, \[\{ \.\.\.f, sec: s0\.id \}\]\) : await insertarFilas\(/.test(sg))
       falla(G, AC, 0, "agregarSugerido: idempotente (candado y «ya lo ofrece») y solo una plantilla de la base de sus subcategorías y del módulo pedido");
     if (!/await accesoPanel\(negocio, "cat"\)/.test(readFileSync(AG, "utf8")) || !/'sugerido\.agregar'/.test(readFileSync(AG, "utf8"))) falla(G, AG, 0, "sugeridoAgregar: pide acceso a «Lo que vendes» y deja auditoría");
     const aa = sinComent(AA), alta = cuerpoFn(aa, "altaAuto");
@@ -3327,8 +3329,8 @@ const guardianes = {
     for (const f of [AA, OF, VP, AO, AS, M]) if (!existsSync(f)) return falla(G, f, 0, "falta una pieza de «sin precio no se vende»");
     // CA-5 · El alta (Auto y toda categoría con catalog_on) y «Agregar» un sugerido del panel crean servicio, plato y producto a $0 y sin vender, sin excepción por módulo.
     const AC = "apps/web/lib/onb/alta-catalogo.ts", acx = existsSync(AC) ? sinComent(AC) : "";
-    if (!/select \$1, r\.mod, r\.sec::bigint, r\.name, r\.descr, 0, r\.dur, coalesce\(r\.k in \('desde', 'cotiza'\), false\), r\.k, case when r\.mod = 'svc' then r\.a else '\{\}'::jsonb end,\s+coalesce\(r\.unit, 'u'\), r\.sk, false,/.test(cuerpoFn(acx, "insertarFilas"))
-      || !/values \(\$1, \$2, \$3::bigint, \$4::jsonb, \$5::jsonb, 0, \$6, coalesce\(\$7 in \('desde', 'cotiza'\), false\), \$7, case when \$2 = 'svc' then \$8::jsonb else '\{\}'::jsonb end,\s+coalesce\(\$9, 'u'\), \$10, false,/.test(cuerpoFn(acx, "agregarSugerido"))
+    if (!/select \$1, r\.mod, r\.sec::bigint, r\.name, r\.descr, 0, r\.dur, coalesce\(r\.k in \('desde', 'cotiza'\), false\), r\.k, case when r\.mod = 'svc' then r\.a else '\{\}'::jsonb end,\s+coalesce\(r\.unit, 'u'\), r\.sk, false,/.test(cuerpoFn(acx, "ponerFilas"))
+      || (acx.match(/insert into items\b/g) ?? []).length !== 1 // 22 dic (C-a) · «Agregar» usa el mismo insert: uno propio podría dejarlo a la venta
       || !/await insertarFilas\(c, x\.negocio, filas, /.test(cuerpoFn(sinComent(AA), "altaAuto"))) falla(G, AC, 0, "el alta crea el servicio, plato o producto con precio o a la venta (debe ser price_cents = 0 y sell = false, en todo módulo)");
     // 22 dic (hallazgo F) · Con la categoría: en toda, precio = price_cents > 0 (o el diagnóstico con alt), la regla de la base; rng, sz y duración, solo en Auto.
     const tp = cuerpoFn(sinComent(OF), "tienePrecio").replace(/\s+/g, " ");

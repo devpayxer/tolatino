@@ -177,6 +177,7 @@
    "rev1",
    "sqlsq2-autos",
    "sqlsq2-puerta",
+   "sugerido-de-producto",
    "taller-progreso-ui",
    "veh-mios-ui"
   ],
@@ -1037,6 +1038,7 @@
   "sqlsq2-puerta": 4,
   "sqlsq2-repartidor": 4,
   "sub-formatos": 16,
+  "sugerido-de-producto": 60,
   "taller-progreso-ui": 60,
   "taller-progreso": 60,
   "tarAK": 63,

@@ -239,7 +239,7 @@ export type EntregaPed = {
   cerca: { zip: string; mi: number | null } | null; // P-2b · un encargo sin aceptar (o que ya no va): solo el código postal y las millas; to, drop y el teléfono vienen vacíos
 };
 export type DetallePed = Fila & {
-  lineas: { id: string; q: number; name: Bi; opts: Bi[]; nota: string | null; cents: number }[]; nota: string | null; listo: string; sub: number; tax: number;
+  lineas: { id: string; q: number; name: Bi; opts: Bi[]; nota: string | null; cents: number; unidad: string | null /* por qué se cobró (0574) */ }[]; nota: string | null; listo: string; sub: number; tax: number;
   envio: number; propina: number; entrega: EntregaPed | null; telCliente: string | null;
   servicio: number; // BO · cargo de servicio + pedido pequeño que pagó el cliente: es de To'Latino, no del negocio (no llega en el pago del martes)
   cupon: { code: string; cents: number } | null; // 9n-21 · el cupón para seguidores que usó el cliente (lo pone el negocio)
@@ -290,8 +290,8 @@ export async function pedidoNegocio(negocio: string, numero: string): Promise<De
   const o = r.rows[0];
   if (!o) return null;
   const [ls, ev] = await Promise.all([
-    db().query<{ id: string; q: number; name: Bi; options: { o: Bi }[]; instructions: string | null; total: number }>(
-      `select id::text, qty as q, name, options, instructions, line_total_cents as total from operation_lines where operation_id = $1 order by operation_lines.id`, [o.id]),
+    db().query<{ id: string; q: number; name: Bi; options: { o: Bi }[]; instructions: string | null; total: number; unit: string | null }>(
+      `select id::text, qty as q, name, options, instructions, unit, line_total_cents as total from operation_lines where operation_id = $1 order by operation_lines.id`, [o.id]),
     db().query<{ kind: string; actor: string; at: string; quien: string | null; note: Bi | null }>(
       `select e.kind, e.actor, to_char(e.at at time zone c.timezone, 'HH24:MI') as at, e.note,
               case when e.actor in ('member', 'business') then (select coalesce(nullif(u.first_name, ''), 'Alguien') from users u where u.id = uuid_o_nulo(e.actor_id)) end as quien
@@ -333,7 +333,7 @@ export async function pedidoNegocio(negocio: string, numero: string): Promise<De
     entrega: o.mode === "delivery" ? { cerca: recorta && o.details?.to?.zip ? { zip: o.details.to.zip, mi: o.details.to.mi ?? null } : null, to: o.details?.to?.street && !recorta ? o.details.to : null, // al borrar la cuenta, la calle sale de details.to: sin calle, sin dirección
       drop: recorta ? null : o.details?.drop ?? null, ext: o.details?.ext ?? null, seguimiento: o.details?.tracking ?? null,
       llega: o.details?.eta ? `${hora(o.details.eta.d1)}–${hora(o.details.eta.d2)}` : null } : null,
-    lineas: ls.rows.map((l) => ({ id: l.id, q: l.q, name: l.name, opts: (Array.isArray(l.options) ? l.options : []).map((x) => x.o), nota: l.instructions, cents: l.total })),
+    lineas: ls.rows.map((l) => ({ id: l.id, q: l.q, name: l.name, opts: (Array.isArray(l.options) ? l.options : []).map((x) => x.o), nota: l.instructions, cents: l.total, unidad: l.unit })),
     tl: ev.rows.map((e) => ({ t: (T[e.kind] ?? (() => e.note ?? { es: e.kind, en: e.kind }))(e.quien), at: hora(hm2m(e.at)) })),
     pago, repartidor: o.rid && o.rnombre ? { id: o.rid, nombre: o.rnombre } : null, equipo: o.equipo, rep9n,
     cxNeg: o.status === "cancelled" && o.cancelled_by === "business" && o.details?.cxNeg ? { m: String(o.details.cxNeg.m), t: o.details.cxNeg.t ?? null, ...(esNoEntrega(o.details.cxNeg.m) ? await dineroNoEntrega(o.id) : { dinero: await dineroCxNeg(o.id) }) } : null,

@@ -15,14 +15,14 @@ const A = 'altaConServicios', D = 'servicioSinPrecioOculto', P = 'puntoBaseNunca
 // [guardián, archivo, texto, defecto, ¿debe caer? (por defecto sí)]
 const casos = [
   // altaConServicios
-  [A, AC, 'sort, subcategory_id, template_id, is_extra)\n     select', 'sort)\n     select'], // filas sin subcategoría ni plantilla
+  [A, AC, 'sort, subcategory_id, template_id, is_extra,\n', 'sort,\n'], // filas sin subcategoría ni plantilla
   [A, AC, "where t.status = 'on' and", 'where'], // también las plantillas apagadas por el Super Admin
   [A, AC, '.filter((i) => ID.test(i) && porId.has(i))', '.filter((i) => ID.test(i))'], // confía en los ids de la pantalla
   // CA-5 · el alta común (toda categoría con catalog_on) y «Agregar» del panel
   [A, AC, 'join subcategorias_vivas v on v.category_id = $1 and', 'join subcategorias_vivas v on'], // plantillas de otra categoría
   [A, AC, '  if (!p || !p.kinds.includes(k) || !kindsDe(cat).includes(k)) return null;', '  if (!p) return null;'], // svc · una forma que el perfil o el motor no admiten
   [A, AC, "  if (!(await catalogoOn(c, x.cat, true))) no(", "  if (!(await catalogoOn(c, x.cat))) no("], // sin «for share»: alguien la apaga a la vez
-  [A, AC, "  if ((await c.query(`select 1 from items where business_id = $1 and template_id = $2::bigint and removed_at is null`, [negocio, tpl])).rowCount) return { ok: true, nuevo: false };\n", ''], // doble toque, dos filas
+  [A, AC, '  if (ya) return { ok: true, nuevo: false, id: ya.id };\n', ''], // doble toque, dos filas
   [A, AC, '.find((x) => x.id === String(tpl) && x.mod === mod)', '.find((x) => x.id === String(tpl))'], // una plantilla de otro módulo
   [A, AG, 'await accesoPanel(negocio, "cat")', 'await accesoPanel(negocio, "ver")'], // sin permiso de «Lo que vendes»
   [A, PA, '  if (catOn) creados = await altaCatalogo(c, {', '  if (false) creados = await altaCatalogo(c, {'], // la categoría encendida vuelve a no crear filas
@@ -40,7 +40,7 @@ const casos = [
   [D, AC, 'r.descr, 0, r.dur,', "r.descr, case when r.mod = 'menu' then 100 else 0 end, r.dur,"], // menu · el alta inventa un precio al plato
   [D, AC, "coalesce(r.unit, 'u'), r.sk, false,", "coalesce(r.unit, 'u'), r.sk, r.mod = 'shop',"], // shop · el alta deja el producto a la venta
   [D, AC, "coalesce(r.unit, 'u'), r.sk, false,", "coalesce(r.unit, 'u'), r.sk, true,"], // el alta lo deja a la venta (todo módulo)
-  [D, AC, "coalesce($9, 'u'), $10, false,", "coalesce($9, 'u'), $10, true,"], // «Agregar» del panel lo deja a la venta
+  [D, AC, '  const ids = s0 ? await ponerFilas(', '  await c.query(`insert into items (business_id, module, sell) values ($1, $2, true)`, [negocio, mod]);\n  const ids = s0 ? await ponerFilas('], // «Agregar» del panel lo deja a la venta
   [D, AA, '  await insertarFilas(c, x.negocio, filas, ', '  await c.query("select 1", []); void (c, x.negocio, filas, '], // Auto crea sus filas por otro camino
   [D, OF, 'precio = Number(cents) > 0 || gratis === true || (k === "diag" && Number(x.alt) > 0);', 'precio = true;'], // «tener precio» sin precio
   [D, OF, '  if (cat !== "NEG-AUTO") return precio;\n', ''], // F · Transporte y Fiestas: «cotiza» con su precio nunca podría salir (le pide el rango de Auto)
@@ -103,7 +103,7 @@ const casos = [
   [D, AO, 'gratis = marca && v.v.cents === 0 && puedeGratis(rub, v.v.k);', 'gratis = v.v.cents === 0 && puedeGratis(rub, v.v.k);'], // un $0 a secas queda «Gratis» sin que el dueño lo marque
   [D, AO, 'gratis = marca && v.v.cents === 0 && puedeGratis(rub, v.v.k);', 'gratis = marca;'], // cualquier forma, y con precio
   [D, VP, ' and not ${i}.is_free)`;', ' and not (coalesce(${i}.svc_kind, \'\') = \'pres\'))`;'], // un presupuesto a $0 sale sin la marca
-  [D, AC, 'unit, shop_kind, sell, sort, subcategory_id, template_id, is_extra)\n     select $1, r.mod', 'unit, shop_kind, sell, is_free, sort, subcategory_id, template_id, is_extra)\n     select $1, r.mod'], // el alta la marca sola
+  [D, AC, 'unit, shop_kind, sell, sort, subcategory_id, template_id, is_extra,\n', 'unit, shop_kind, sell, is_free, sort, subcategory_id, template_id, is_extra,\n'], // el alta la marca sola
   [D, M24, ' and not i.is_free))', ' and i.svc_kind <> \'pres\'))'], // la fuerza cuenta un presupuesto a $0 sin la marca
   [D, M36, 'if new.price_cents > 0 or new.module', 'if new.price_cents < 0 or new.module'], // con precio sigue «Gratis»: bajarlo a $0 lo publica sin que el dueño lo diga
   [D, M36, "'$[*].o[*].p ? (@ != 0)'", "'$[*].o[*].p ? (@ > 999999)'"], // una opción con precio deja «Gratis» puesto: la página dice gratis y cobra la opción
