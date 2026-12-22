@@ -38,7 +38,7 @@ const casos = [
   [NUEVA, mig('alter table service_templates drop constraint service_templates_ebt;'), 'EBT en cualquier producto', 'la base ya no hace cumplir service_templates_ebt'],
   [NUEVA, mig('alter table items drop constraint if exists items_tabaco_en_tienda;'), 'un artículo de tabaco que se pide en línea', 'la base ya no hace cumplir items_tabaco_en_tienda'],
   [M71, por("hold_reason is null or (status = 'off' and ", "hold_reason is null or ("), 'lo que está en espera se enciende', 'la base ya no hace cumplir service_templates_en_espera'],
-  [NUEVA, mig('alter table items disable trigger items_de_su_plantilla;'), 'la fila baja la edad de su plantilla', 'falta el disparador items_de_su_plantilla'],
+  [NUEVA, mig('drop trigger if exists items_de_su_plantilla on items;'), 'la fila baja la edad de su plantilla', 'falta el disparador items_de_su_plantilla'],
   [M71, por('new.age_min := greatest(new.age_min, t.age_min);', 'new.age_min := coalesce(new.age_min, t.age_min);'), 'el disparador deja de subir la edad', 'items_de_su_plantilla() ya no comprueba lo suyo'],
   [L('reglas'), por('tienda: tabaco || clases', 'tienda: clases'), 'el tabaco de la lista no queda en la tienda', 'columnasDeReglas(tabaco) ya no da'],
   [GEN, por('  if (c.mala) mal(q, ', '  if (false) mal(q, '), 'el generador carga una regla que no conoce', 'el generador ya no lleva las reglas de un producto'],

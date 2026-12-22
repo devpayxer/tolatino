@@ -143,7 +143,7 @@ function producto(s, t, q, x) {
   }
   if (t.shop_kind === "serv") p.tienda = true;
   if (p.ebt && !(cat === "NEG-MERC" && ["peso", "unid"].includes(t.shop_kind))) mal(q, "EBT solo va en productos de Mercados, por libra o por unidad");
-  const k = ["cotiza", "renta"].includes(forma) ? forma : p.restringido === "alcohol" && !p.alcohol ? "barra" : null;
+  const k = forma === "cotiza" || forma === "renta" ? forma : p.restringido === "alcohol" && !p.alcohol ? "barra" : null;
   if (k) { p.espera = ESPERA[k]; x.status = "off"; }
   return p;
 }

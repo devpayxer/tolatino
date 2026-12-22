@@ -22311,7 +22311,7 @@
    "renta": "Se renta",
    "lb": "Por libra"
   },
-  "clase_impuesto": "Clase de impuesto del artículo (no la tasa: la tasa la pone cada estado): ropa, comida_preparada, comida_casa, bebida_azucarada, general o exento. Clasificó Sonnet y repasó Opus (22 dic); lo dudoso lleva clase_impuesto_duda."
+  "clase_impuesto": "Clase de impuesto del artículo (no la tasa: la tasa la pone cada estado): ropa, comida_preparada, comida_casa, bebida_azucarada, general o exento. Clasificada y repasada el 22 dic; lo dudoso lleva clase_impuesto_duda."
  },
  "apagado_abogado": {
   "que_es": "Grupo ABOGADO (decisión del fundador del 22 dic, «Usa los tres grupos»): apagado hasta que un abogado lo revise. Los grupos PERMISO y NORMAL se cargan con su «control»; ver carga/tres-grupos.md.",
