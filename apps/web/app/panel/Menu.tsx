@@ -385,7 +385,7 @@ function platoDet(c: Ctx, iid: string): Sec {
   }
   if (!shop && it0?.edad && !c.alc?.articulos[iid]) out.push({ type: "note", tone: "info", icon: "shield", t: E2("Es de 21+: sale con su precio, pero solo se compra en tu local con identificación. No se pide en la app.", "It is 21+: it shows with its price, but is only bought at your place with ID. It is not ordered in the app.") });
   // 9al-7 · Alcohol: clase, contenido y grado de un artículo ya guardado (AlcoholPanel.tsx; se guarda aparte, con licencia vigente).
-  out.push(...alcoholArticulo(c, iid));
+  if (d.rest !== "tabaco") out.push(...alcoholArticulo(c, iid)); // el tabaco no se clasifica como alcohol (la base tampoco lo deja)
   if (!more) out.push({ type: "rows", items: [{ icon: "more", t: E2("Más ajustes", "More settings"), s: E2("En inglés, opciones, inventario, delivery o pickup, alergias y lo que DoorDash no lleva. Puedes hacerlo después.", "English, options, stock, delivery or pickup, allergens and what DoorDash does not carry. You can do it later."), onClick: () => c.setUi({ mMore: true }) }] });
   if (more) {
     const free = M.groups.filter((g) => !d.grp.includes(g.id));
@@ -410,11 +410,12 @@ function platoDet(c: Ctx, iid: string): Sec {
     const lim = d.maxQ > 0;
     out.push({ type: "chips", k: E2("MÁXIMO POR PEDIDO", "MAX PER ORDER"), items: [{ l: E2("Sin tope", "No limit"), v: lim ? "filter" : "selected", onClick: () => setF({ maxQ: 0 }) }, { l: E2("Con tope", "Set a limit"), v: lim ? "selected" : "filter", onClick: () => { if (!lim) setF({ maxQ: 3 }); } }] });
     if (lim) out.push({ type: "step", t: E2("Hasta", "Up to"), s: E2("Un cliente no puede pedir más de esta cantidad en un mismo pedido.", "A client cannot order more than this in one order."), v: E2(`${d.maxQ} por pedido`, `${d.maxQ} per order`), onM: () => setF({ maxQ: Math.max(1, d.maxQ - 1) }), onP: () => setF({ maxQ: Math.min(99, d.maxQ + 1) }) });
-    out.push({ type: "group", k: E2("DÓNDE SE PIDE", "WHERE IT IS ORDERED") }, { type: "rows", items: [{ icon: "bag", t: E2("Se pide en línea", "Ordered online"), s: E2("Apagado = solo catálogo: se ve con su precio, no se pide.", "Off = catalog only: shows with its price, cannot be ordered."), tgOn: d.sell, onTg: () => setF({ sell: !d.sell }) }] });
-    if (d.sell) { const tgc = (k: string) => setF({ ch: d.ch.includes(k) ? d.ch.filter((x) => x !== k) : [...d.ch, k] });
+    out.push({ type: "group", k: E2("DÓNDE SE PIDE", "WHERE IT IS ORDERED") });
+    if (d.rest !== "tabaco") out.push({ type: "rows", items: [{ icon: "bag", t: E2("Se pide en línea", "Ordered online"), s: E2("Apagado = solo catálogo: se ve con su precio, no se pide.", "Off = catalog only: shows with its price, cannot be ordered."), tgOn: d.sell, onTg: () => setF({ sell: !d.sell }) }] });
+    if (d.sell && d.rest !== "tabaco") { const tgc = (k: string) => setF({ ch: d.ch.includes(k) ? d.ch.filter((x) => x !== k) : [...d.ch, k] });
       out.push({ type: "rows", items: [{ icon: "truck", t: "Delivery", s: d.ch.includes("dlv") ? E2("Se lo llevan a casa.", "Brought to their home.") : E2("En tu menú sale «Solo pickup».", "Your menu says “Pickup only”."), tgOn: d.ch.includes("dlv"), onTg: () => tgc("dlv") },
         { icon: "store", t: "Pickup", s: d.ch.includes("pick") ? E2("Lo recogen en tu local.", "Picked up at your place.") : E2("En tu menú sale «Solo delivery».", "Your menu says “Delivery only”."), tgOn: d.ch.includes("pick"), onTg: () => tgc("pick") }] }); }
-    if (d.sell && !d.ch.length) out.push({ type: "note", tone: "warn", t: E2("Con los dos apagados no se puede pedir. Enciende al menos uno o apaga «Se pide en línea».", "With both off it cannot be ordered. Turn one on or turn off “Ordered online”.") });
+    if (d.sell && d.rest !== "tabaco" && !d.ch.length) out.push({ type: "note", tone: "warn", t: E2("Con los dos apagados no se puede pedir. Enciende al menos uno o apaga «Se pide en línea».", "With both off it cannot be ordered. Turn one on or turn off “Ordered online”.") });
     // 9dd-4 (plan doordash-drive.md §5) · Lo que DoorDash no lleva: la clase la revisa el servidor (acciones-menu.ts) y la base (0424); un pedido con este
     // artículo nunca va con DoorDash (driveSePuede). La marca de 21+ de los productos ya cuenta sola.
     if (T?.restr !== "tabaco") out.push({ type: "chips", k: E2("¿DOORDASH LO PUEDE LLEVAR?", "CAN DOORDASH CARRY IT?"), help: d.rest ? E2("NO VA CON DOORDASH", "NOT BY DOORDASH") : E2("SÍ, NO ES NADA DE ESTO", "YES, IT IS NONE OF THESE"),

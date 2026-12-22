@@ -266,7 +266,7 @@ export async function agregarSugerido(c: Q, negocio: string, mod: Modulo, tpl: s
   const b = (await c.query<{ cat: string; op: string | null; city: string }>(`select category_id as cat, operation as op, city_id as city from businesses where id = $1`, [negocio])).rows[0];
   if (!b || b.cat === "NEG-AUTO" || b.cat === "NEG-HOGAR" || !(await catalogoOn(c, b.cat, true))) return nada;
   await c.query(`select pg_advisory_xact_lock(hashtext('sugerido:' || $1::text || ':' || $2::text))`, [negocio, tpl]);
-  const ya = (await c.query<{ id: string }>(`select id::text from items where business_id = $1 and template_id = $2::bigint and removed_at is null order by items.id limit 1`, [negocio, tpl])).rows[0];
+  const ya = (await c.query<{ id: string }>(`select i.id::text from items i join service_templates t on t.id = i.template_id where i.business_id = $1 and i.template_id = $2::bigint and i.removed_at is null and (t.alcohol_class is not null) = $3::boolean order by i.id limit 1`, [negocio, tpl, alcohol !== null])).rows[0];
   if (ya) return { ok: true, nuevo: false, id: ya.id };
   const vivas = (await c.query<{ id: string; es: string; en: string }>(
     `select s.id, s.name->>'es' as es, coalesce(nullif(s.name->>'en', ''), s.name->>'es') as en from businesses b cross join lateral unnest(b.subcategory_ids) u(id)
