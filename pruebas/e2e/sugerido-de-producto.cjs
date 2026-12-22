@@ -129,7 +129,7 @@ const CATS = ['NEG-FOOD', 'NEG-MERC', 'NEG-TIENDA'], SUB = { F: 'NEG-FOOD-09', M
     const talla = (tallas) => g(TI, I.ropa.id, { price: '15', shop: { k: 'talla', ebt: false, edad: 0, tienda: false, label: 'Talla', tallas } });
     await q(`update item_variants set stock_left = 4 where item_id = $1::bigint and label = 'XL'`, [I.ropa.id]);
     const t1 = await talla(['Recién nacido', '0-3 meses', 'xl', 'XL', 'Dieciséis letra!']), R1 = await fila(I.ropa.id);
-    ok(t1.ok && js(R1.tallas) === js(['Recién nacido:0', '0-3 meses:0', 'xl:4', 'Dieciséis letra!:0']), 'la talla admite 16 letras, queda como el dueño la escribe y conserva lo que queda', { t1, t: R1.tallas });
+    ok(t1.ok && js(R1.tallas) === js(['Recién nacido:0', '0-3 meses:0', 'XL:4', 'Dieciséis letra!:0']), 'la talla admite 16 letras, las de letras van en mayúscula, lo demás como lo escribe el dueño, y conserva lo que queda', { t1, t: R1.tallas });
     ok(etiqueta(R1.size_label), 'y su nombre en inglés sigue siendo «Size»', R1.size_label);
     const clase = [await g(M, I.queso.id, { clase: 'comida' }), await g(M, I.queso.id, { clase: 'comida_casa' })];
     ok(!clase[0].ok && clase[1].ok && (await fila(I.queso.id)).tax_class === 'comida_casa' && (await fila(I.pan.id)).tax_class === null, 'la clase de impuesto, de la lista y solo la que elige el dueño', clase);

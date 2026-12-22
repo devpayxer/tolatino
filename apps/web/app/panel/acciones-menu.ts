@@ -13,6 +13,7 @@ import { editorDe } from "@/lib/modulos-editor";
 import { AGOTADO_SQL, QUEDAN_SQL } from "@/lib/menu";
 import { catalogoOn } from "@/lib/onb/alta-catalogo";
 import { esClaseImpuesto } from "@/lib/clases-impuesto";
+import { comoTalla } from "@/lib/unidad-venta";
 
 type Bi = { es: string; en: string };
 const no = (es: string, en: string): Res => ({ ok: false, mensaje: { es, en } });
@@ -133,7 +134,7 @@ export async function platoGuardar(negocio: string, itemId: string, entra: Plato
       if (k !== prevK && !(merc ? SK_MERC : SK_TIENDA).includes(k)) return no("Elige cómo se vende.", "Pick how it is sold.");
       // Las tallas van con «Con tallas», y se quedan en lo que ya las tenía sin cambiar cómo se vende (un sugerido con plan de pagos o por unidad que viene en tallas).
       const lleva = k === "talla" || (k === prevK && prev!.tallas.length > 0), vistas = new Set<string>();
-      const tallas = lleva ? (Array.isArray(S?.tallas) ? S.tallas : []).map((x) => txt(x, 16)).filter((x) => x.length >= 1 && !vistas.has(x.toLowerCase()) && !!vistas.add(x.toLowerCase())) : [];
+      const tallas = lleva ? (Array.isArray(S?.tallas) ? S.tallas : []).map((x) => comoTalla(txt(x, 16))).filter((x) => x.length >= 1 && !vistas.has(x.toLowerCase()) && !!vistas.add(x.toLowerCase())) : [];
       if (k === "talla" && !tallas.length) return no("Escribe las tallas (ej. S, M, L).", "Write the sizes (e.g. S, M, L).");
       if (tallas.length > 20) return no("Hasta 20 tallas.", "Up to 20 sizes.");
       const lab = txt(S?.label, 12) || "Talla";

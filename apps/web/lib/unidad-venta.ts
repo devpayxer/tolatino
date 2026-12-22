@@ -13,3 +13,7 @@ export function nombreUnidad(E2: E, u: string | null | undefined): string {
 /* Los alérgenos entre las marcas de un artículo (items.tags): lo que la ficha pone en «Puede contener». Las demás (picante, vegetariano, sin gluten) dicen cómo es. */
 export const ALERGENOS = ["mar", "lac", "hue", "nuez"] as const;
 export const esAlergeno = (t: string) => (ALERGENOS as readonly string[]).includes(t);
+
+/* Una talla como se escribe en una etiqueta: las de letras y las de número con letra van en mayúscula («s» → «S», «2xl» → «2XL», «7w» → «7W»); lo demás («0-3 meses»,
+   «Única») se queda como lo escribió el dueño. */
+export const comoTalla = (x: string): string => (/^(\d{0,2}x{0,4}[sml]|\d{0,2}x{1,4}|\d{1,3}[a-z])$/i.test(x) ? x.toUpperCase() : x);

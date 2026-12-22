@@ -5,7 +5,7 @@
    Compa (Fase 7); las cifras de los últimos 30 días, con los pedidos. */
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import { alcoholArticulo, alcoholSugeridos } from "./AlcoholPanel";
-import { nombreUnidad, porUnidad } from "@/lib/unidad-venta";
+import { comoTalla, nombreUnidad, porUnidad } from "@/lib/unidad-venta";
 import { CLASES_IMPUESTO, CLASE_IMPUESTO_NOMBRE } from "@/lib/clases-impuesto";
 import type { MenuPanel, MGrp, MItem, MSec, Av } from "@/lib/menu";
 import { POPULAR_MIN } from "@/lib/menu-ventas";
@@ -28,7 +28,7 @@ const MAGO: Record<string, Bi> = { hoy: ["Vuelve mañana", "Back tomorrow"], vie
 const MDAY = (es: unknown): string[] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [E2("Dom", "Sun"), E2("Lun", "Mon"), E2("Mar", "Tue"), E2("Mié", "Wed"), E2("Jue", "Thu"), E2("Vie", "Fri"), E2("Sáb", "Sat")]; };
 import { usd as __usd_fp } from "@/lib/dinero-comun";
 export const fp = __usd_fp;
-const enTallas = (v: string) => v.split(",").map((x) => x.trim().slice(0, 16)).filter(Boolean).slice(0, 20); // lo escrito en «Tallas», separado por coma
+const enTallas = (v: string) => v.split(",").map((x) => comoTalla(x.trim().slice(0, 16))).filter(Boolean).slice(0, 20); // lo escrito en «Tallas», separado por coma
 const norm = (t: string) => String(t || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
 const tl = (m: number) => { m = ((m % 1440) + 1440) % 1440; const h = Math.floor(m / 60), mm = m % 60; return (h % 12 || 12) + (mm ? ":" + String(mm).padStart(2, "0") : "") + (h < 12 ? " AM" : " PM"); };
 const fmtH = (x: number) => tl(Math.round(x * 60));
