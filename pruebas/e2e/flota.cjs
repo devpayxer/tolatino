@@ -46,7 +46,7 @@ const UUID = () => require('crypto').randomUUID();
   const COB = { comision: async () => 0, cobrarOperacion: async () => undefined, registrarRetencion: async () => undefined, soltarSuelta: async () => undefined, devolucionesDe: async () => ({ camino: 0, fallida: 0 }) };
   const VER = { bancoPide: () => ({ ok: false, msg: { es: '-', en: '-' } }) };
   const OT = cargar('apps/web/lib/oficios-texto.ts'), SC = cargar('apps/web/lib/solicitudes-comun.ts'), comunSub = cargar('apps/web/lib/catalogo-auto-comun.ts');
-  const CS = cargar('apps/web/lib/catalogo-sub.ts', { './db': B, './catalogo-auto-comun': comunSub });
+  const CS = cargar('apps/web/lib/catalogo-sub.ts', { './attrs-plantilla': cargar('apps/web/lib/attrs-plantilla.ts'), './db': B, './catalogo-auto-comun': comunSub });
   const DIR = cargar('apps/web/lib/direcciones.ts', { './db': B });
   const LA = cargar('apps/web/lib/lugar-auto.ts', { './direcciones': DIR, './punto': { ZONA_GRADOS: 0.005 }, './vista-equipo': { soloLectura: () => SOLO } });
   const S = cargar('apps/web/lib/solicitudes.ts', {

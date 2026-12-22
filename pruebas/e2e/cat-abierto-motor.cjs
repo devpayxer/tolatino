@@ -14,7 +14,7 @@
 // Uso: PRUEBAS_DB_CONT=tlprueba-db-1 node pruebas/e2e/cat-abierto-motor.cjs
 const path = require('path'), fs = require('fs'), { execFileSync } = require('child_process');
 const ENT = require('../lib/entorno.cjs');
-const { cargar } = require('../lib/ts-servidor.cjs');
+const { cargar, cargarApp } = require('../lib/ts-servidor.cjs');
 const { Client } = require(path.join(__dirname, '..', '..', 'apps/web/node_modules/pg'));
 const R = ENT.RAIZ;
 
@@ -32,8 +32,8 @@ const parte = (m) => console.log(`\n${m}`);
   const B = { db: () => ({ query: q }), tx: (f) => conSp(() => f(C)) };
   const auditados = [];
   let yo = null;
-  const AUTO = cargar('apps/web/lib/catalogo-auto-comun.ts'), COMUN = cargar('apps/web/lib/catalogo-sub-comun.ts');
-  const CS = cargar('apps/web/lib/catalogo-sub.ts', { './db': B, './catalogo-auto-comun': AUTO });
+  const AUTO = cargar('apps/web/lib/catalogo-auto-comun.ts'), COMUN = cargar('apps/web/lib/catalogo-sub-comun.ts', { './marcas/indice': cargarApp('apps/web/lib/marcas/indice.ts') });
+  const CS = cargar('apps/web/lib/catalogo-sub.ts', { './attrs-plantilla': cargar('apps/web/lib/attrs-plantilla.ts'), './db': B, './catalogo-auto-comun': AUTO });
   const OF = cargar('apps/web/lib/oficios.ts', { './db': B, './catalogo-sub': CS, './catalogo-auto-comun': AUTO, './solicitudes': {}, './esp-etiquetas': {} });
   const INS = cargar('apps/web/lib/inscripciones-comun.ts');
   const SV = cargar('apps/web/lib/servicios.ts', { './db': B, './inscripciones-comun': INS, './salud-pro': {} });

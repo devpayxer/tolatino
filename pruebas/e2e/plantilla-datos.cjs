@@ -8,7 +8,7 @@
 //      fila real con sus datos, a $0, sin vender y sin marcar «Gratis».
 //   4. La misma sin UN dato de los que su motor exige: el generador la rechaza y, metida a mano en la base, ni se sugiere ni se agrega.
 //   5. Las marcas: solo las de catalog_marks, que la app no escribe ni nadie borra; la lista con 18+, 21+ o edad21 llena age_min y una regla (tabaco, alcohol…) se rechaza.
-//      Mientras nadie exija la edad, un sugerido encendido con edad y una categoría encendida no conviven (la base, por los dos lados, y el Super Admin lo dice).
+//      Mientras el motor de su categoría no exija la edad (catalog_age_ready), un sugerido encendido con edad y una categoría encendida no conviven (la base, por los dos lados, y el Super Admin lo dice).
 //   6. El Super Admin no guarda un dato que no vale; Auto y Hogar siguen iguales.
 // Uso: PRUEBAS_DB_CONT=tlprueba-db-1 node pruebas/e2e/plantilla-datos.cjs
 const path = require('path'), fs = require('fs'), { spawnSync } = require('child_process'), { isDeepStrictEqual } = require('util');
@@ -142,6 +142,11 @@ const CASOS = [
     await q(`update service_templates set status = 'off' where id = $1`, [E.id]);
     ok((await prende()) === 'pasó' && (await cod(`update service_templates set status = 'on' where id = $1`, [E.id])).startsWith('23514') && (await cod(`update service_templates set age_min = 18 where key = 'zz_equipo'`)).startsWith('23514')
       && (await cod(`update service_templates set age_min = 16 where id = $1`, [E.id])).startsWith('23514'), 'apagado, sí; y ya encendida, ni se enciende el sugerido ni se le pone edad a uno encendido');
+    ok((await v1(`select (select count(*) from catalog_age_ready)::int = 0 and not has_table_privilege('tolatino_app', 'catalog_age_ready', 'insert') and not has_table_privilege('tolatino_app', 'catalog_age_ready', 'delete') as b`)).b, 'la lista de categorías cuyo motor exige la edad nace vacía y la app no la escribe');
+    await q(`insert into catalog_age_ready (category_id) values ('NEG-NOCHE')`);
+    ok((await cod(`update service_templates set status = 'on' where id = $1`, [E.id])).startsWith('23514'), 'que otra categoría la exija no abre esta');
+    await q(`insert into catalog_age_ready (category_id) values ('NEG-DEPORTE')`);
+    ok((await cod(`update service_templates set status = 'on' where id = $1`, [E.id])) === 'pasó' && (await cod(`update categories set catalog_on = false where id = 'NEG-DEPORTE'`)) === 'pasó' && (await prende()) === 'pasó', 'con la suya en la lista, sí: el sugerido y la categoría se encienden');
 
     parte('6 · Super Admin, Auto y Hogar');
     const vp = (k, a) => CS.validarPlantilla({ kinds: [k], modulos: ['svc'] }, { key: 'zz_x', name: { es: 'Prueba', en: 'Test' }, k, a });

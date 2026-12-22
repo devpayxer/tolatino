@@ -202,7 +202,8 @@ Super Admin (`validarPlantilla`), el alta y el generador; la base la repite en d
 3. Si la lista usa una palabra que en otra categoría quiere decir otra cosa (`privado`, `entrega`, `menores`, `certificado`), la marca lleva otra clave y la palabra va en `palabras`: la lista no se toca.
 - **Una marca informa; no obliga.** Lo que la app tiene que hacer cumplir no es una marca (`lib/marcas/reglas.ts`): alcohol, tabaco, EBT y «solo en la tienda» los rechaza el generador hasta la porción C; `solo_contacto`
   (Deporte) y `privado` (Salud: reseña sin perfil público), hasta decidir quién los hace cumplir.
-- **La edad** (`18+`, `21+`, `edad21`) la pasa el generador a `service_templates.age_min` (0, 18 o 21). La fila del negocio todavía no la hereda ni nadie la exige: por eso la base no deja juntos un sugerido encendido con edad y una
-  categoría encendida (`catalogo_edad_en_espera`). Cargarla apagada sí se puede. Lo quita la pieza que herede la edad y la exija.
+- **La edad** (`18+`, `21+`, `edad21`) la pasa el generador a `service_templates.age_min` (0, 18 o 21). Quien la exige es la única puerta de edad, `edadMinima(negocio, items)` (carril Servicios), que sumará esta
+  columna: no se construye otra ni se copia a la fila. Mientras el motor de una categoría no la exija, la base no deja juntos un sugerido encendido con edad y esa categoría encendida (`catalogo_edad_en_espera`);
+  cargarla apagada sí se puede. Cuando la exija, su carril suma `insert into catalog_age_ready (category_id) values ('NEG-…') on conflict do nothing;` y su prueba en `EXIGEN` (guardián `marcasDelCatalogo`).
 
 **Noche** no suma formas sin el fundador (F5): `alcoholNoSeVende` y `alcoholFinal` fijan las seis de `lib/cobro/noche.ts`.

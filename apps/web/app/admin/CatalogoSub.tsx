@@ -185,7 +185,7 @@ export function SubFicha({ d, puede, ed, setEd, setConf, setToast, desk, volver 
           { type: "kv", cols: desk ? 2 : 1, items: [
             { k: E2("QUÉ ES", "WHAT IT IS"), v: L(t.desc) || "—" }, { k: E2("SECCIÓN", "SECTION"), v: t.seccion ? L(t.seccion) : "—" },
             { k: E2("CÓMO SE COBRA", "HOW IT IS CHARGED"), v: t.mod === "svc" ? kn(t.k) : MODL(E2)[t.mod] }, { k: E2("DURACIÓN", "DURATION"), v: t.dur ? `${t.dur} min` : "—" },
-            { k: E2("LO BUSCAN COMO", "PEOPLE SEARCH IT AS"), v: t.alias.join(" · ") || "—" }, { k: E2("MARCAS", "MARKS"), v: t.marcas.map((m) => marcaL(m, en)).join(" · ") || "—" }, ...(t.edad ? [{ k: E2("EDAD MÍNIMA", "MINIMUM AGE"), v: E2(`${t.edad} años · todavía no se exige: la categoría no se enciende`, `${t.edad} · not enforced yet: the category can’t be turned on`) }] : [])] },
+            { k: E2("LO BUSCAN COMO", "PEOPLE SEARCH IT AS"), v: t.alias.join(" · ") || "—" }, { k: E2("MARCAS", "MARKS"), v: t.marcas.map((m) => marcaL(m, en)).join(" · ") || "—" }, ...(t.edad ? [{ k: E2("EDAD MÍNIMA", "MINIMUM AGE"), v: E2(`${t.edad} años`, `${t.edad} years`) }] : [])] },
           ...(t.aviso ? [{ type: "note", tone: "info", icon: "warning", t: `${E2("Aviso para el cliente", "Notice for the customer")}: ${L(t.aviso)}` } as Bloque] : []),
           ...(t.preguntas.length ? [{ type: "group", k: E2("PREGUNTAS AL CLIENTE", "QUESTIONS FOR THE CUSTOMER") } as Bloque, { type: "rows", items: t.preguntas.map((x, i) => ({ key: `q${i}`, icon: "edit", t: L(x), s: en ? x.es : x.en, chev: false })) } as Bloque] : []),
           ...(t.opts.length ? [{ type: "group", k: E2("OPCIONES DE LA LISTA", "OPTIONS IN THE LIST") } as Bloque,

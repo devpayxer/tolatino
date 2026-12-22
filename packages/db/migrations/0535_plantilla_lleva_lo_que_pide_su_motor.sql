@@ -171,9 +171,15 @@ create trigger service_templates_marcas before insert or update of marks on serv
 alter table service_templates drop constraint if exists service_templates_marks_ok;
 
 -- ── La edad de un sugerido ───────────────────────────────────────────────────────────────────────────────────────────────────────────
--- age_min guarda la edad que pide (18 o 21; 0 = ninguna). La fila del negocio todavía NO la hereda ni nadie la exige: mientras sea así, un sugerido encendido con edad y una
--- categoría encendida no pueden estar juntos. Se comprueba por los dos lados (encender la categoría; cargar, encender o ponerle edad al sugerido) con la categoría bloqueada.
--- Lo quita la pieza que herede la edad y la exija; nadie antes.
+-- age_min guarda la edad que pide (18 o 21; 0 = ninguna). Quien la exige es el motor de cada categoría, y hoy ninguno lo hace: mientras el suyo no la exija, un sugerido
+-- encendido con edad y la categoría encendida no pueden estar juntos. Se comprueba por los dos lados (encender la categoría; cargar, encender o ponerle edad al sugerido)
+-- con la categoría bloqueada. catalog_age_ready es la lista de las categorías cuyo motor YA la exige: nace VACÍA y cada carril agrega la suya, en su migración y con su
+-- prueba (guardián marcasDelCatalogo), sin rehacer esta función. La app no la escribe.
+create table if not exists catalog_age_ready (
+  category_id text primary key references categories(id),
+  created_at  timestamptz not null default now()
+);
+revoke insert, update, delete on catalog_age_ready from tolatino_app;
 alter table service_templates add column if not exists age_min smallint not null default 0;
 do $$ begin
   if not exists (select 1 from pg_constraint where conrelid = 'service_templates'::regclass and conname = 'service_templates_age_min_ok') then
@@ -182,17 +188,18 @@ do $$ begin
   end if;
 end $$;
 create or replace function catalogo_edad_en_espera() returns trigger language plpgsql as $$
-declare n int; enc boolean;
+declare n int; enc boolean; cat text;
 begin
   if tg_table_name = 'categories' then
+    if exists (select 1 from catalog_age_ready r where r.category_id = new.id) then return new; end if;
     select count(*) into n from service_templates t join subcategories s on s.id = t.subcategory_id where s.category_id = new.id and t.status = 'on' and t.age_min > 0;
     if n > 0 then
       raise exception 'La categoría % tiene % sugeridos con edad mínima y nadie la exige todavía: no se enciende.', new.id, n using errcode = 'check_violation';
     end if;
     return new;
   end if;
-  select c.catalog_on into enc from categories c join subcategories s on s.category_id = c.id where s.id = new.subcategory_id for share of c;
-  if enc then
+  select c.catalog_on, c.id into enc, cat from categories c join subcategories s on s.category_id = c.id where s.id = new.subcategory_id for share of c;
+  if enc and not exists (select 1 from catalog_age_ready r where r.category_id = cat) then
     raise exception 'Un sugerido con edad mínima no se enciende en una categoría encendida: nadie la exige todavía.' using errcode = 'check_violation';
   end if;
   return new;

@@ -27,6 +27,9 @@ const casos = [
   [NUEVA, mig(`alter table service_templates add constraint zz_marcas check (marks <@ array['pica']::text[]) not valid;`), 'el check con la lista a mano', 'la lista de marcas vuelve a escribirse en un check'],
   [NUEVA, mig('drop trigger catalog_marks_fija on catalog_marks;'), 'una marca que se puede borrar', 'falta el disparador catalog_marks_fija'],
   // (5)
+  [NUEVA, mig(`insert into catalog_age_ready (category_id) values ('NEG-NOCHE') on conflict do nothing;`), 'una categoría que dice exigir la edad sin su prueba', 'NEG-NOCHE entra en catalog_age_ready sin la prueba'],
+  [NUEVA, mig('insert into catalog_age_ready (category_id) select id from categories;'), 'todas las categorías de golpe', 'catalog_age_ready solo suma categorías'],
+  [M, por('revoke insert, update, delete on catalog_age_ready from tolatino_app;', ''), 'la app dice quién exige la edad', 'la app puede escribir catalog_age_ready'],
   [NUEVA, mig('drop trigger if exists categories_edad_en_espera on categories;'), 'encender una categoría con edad que nadie exige', 'falta el disparador categories_edad_en_espera'],
   [M, por('new.age_min > 0 and new.status', 'new.age_min > 18 and new.status'), 'un sugerido de 18 en una categoría encendida', 'falta el disparador service_templates_edad_en_espera'],
   [M, por("t.status = 'on' and t.age_min > 0;", "t.status = 'on' and t.age_min > 21;"), 'la cuenta de sugeridos con edad deja de contar', 'catalogo_edad_en_espera() ya no comprueba lo suyo'],
