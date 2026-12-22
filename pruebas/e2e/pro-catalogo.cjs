@@ -68,13 +68,17 @@ async function enLaBase() {
 
     const AS = cargarApp('apps/web/app/panel/acciones-servicios.ts', { 'next/cache': { revalidatePath() {} }, 'apps/web/lib/db.ts': DB, 'apps/web/lib/panel.ts': { accesoPanel: async () => ({ negocio: { id: NEG, city_id: ciudad }, yo: { id: dueno }, partes: ['all'] }) },
       'apps/web/lib/cuenta.ts': { mismoOrigen: async () => true, yo: async () => ({ id: dueno }) }, 'apps/web/lib/idioma.ts': { idioma: async () => 'es' } });
-    const guarda = (x, k, price, a = {}) => AS.servicioGuardar(NEG, x.id, { name: 'Servicio procat', en: 'Procat service', desc: '', descEn: '', sec: x.sec, newSec: '', price, desde: false, dur: 30, buf: 0, foto: null, visible: true, extra: false, hacen: {}, opts: [], k, a });
+    const guarda = (x, k, price, a = {}, o = {}) => AS.servicioGuardar(NEG, x.id, { name: 'Servicio procat', en: 'Procat service', desc: '', descEn: '', sec: x.sec, newSec: '', price, desde: false, dur: 30, buf: 0, foto: null, visible: true, extra: false, hacen: {}, opts: [], k, a, ...o });
     const fila = (x) => v1(`select price_cents as c, svc_kind as k, svc_attrs as a, template_id is not null as t from items where id = $1`, [x.id]);
     r = await guarda(it(tU), 'cotiza', 0); ok(!r.ok, 'un «se cotiza» del catálogo sin su «desde» no se publica');
     r = await guarda(it(tU), 'cotiza', 25, { u: { es: 'página', en: 'page' }, gov: 5000, cred: true }); let f = await fila(it(tU));
     ok(r.ok && f.c === 2500 && f.k === 'cotiza' && f.a.u.en === 'page' && !f.a.gov && !f.a.cred && f.t, 'con $25 queda «se cotiza» por página; la tarifa del gobierno y el descuento no entran en esa forma');
     r = await guarda(it(tF), 'fijo', 300, { gov: 5000 }); f = await fila(it(tF)); ok(r.ok && f.c === 30000 && f.a.gov === 5000, 'el honorario fijo guarda aparte la tarifa del gobierno');
     r = await guarda(it(tC), 'cons', 50, { cred: true }); f = await fila(it(tC)); ok(r.ok && f.a.cred === true, 'la consulta de $50 se descuenta si lo contrata');
+    // CZ (0536) · Una consulta gratis: solo si la oficina la marca «Gratis».
+    await conSp(async () => { let g = await guarda(it(tC), 'cons', 0, {}); ok(!g.ok, 'una consulta del catálogo a $0 sin marcarla «Gratis» no se publica');
+      g = await guarda(it(tC), 'cons', 0, {}, { gratis: true }); const z = (await PP.proPublico(NEG)).servicios.find((x) => x.id === it(tC).id); ok(g.ok && z && PC.precioPro(z, true).l === 'Gratis', 'marcada «Gratis», sale y lo dice');
+      g = await pide(it(tC).id); ok(g.ok, 'y se reserva'); throw new Error('deshacer'); }).catch((e) => { if (e.message !== 'deshacer') throw e; });
     const s = (await PP.proPublico(NEG)).servicios, u = s.find((x) => x.id === it(tU).id);
     ok(s.length === 3 && PC.precioPro(u, true).l === 'Desde $25 por página' && PC.precioPro(u, false).l === 'From $25 per page', 'la ficha dice «Desde $25 por página» / «From $25 per page»');
 
@@ -89,4 +93,46 @@ async function enLaBase() {
   } finally { await C.query('rollback').catch(() => {}); await C.end(); }
 }
 
-enLaBase().then(() => console.log(`\n${n} comprobaciones: el catálogo de Profesionales`)).catch((e) => { console.error(e); process.exit(1); });
+const TEL = { viewport: { width: 393, height: 852 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }, ESC = { viewport: { width: 1280, height: 900 }, deviceScaleFactor: 1 };
+const foto = async (p, nombre, ancla) => { if (ancla) await p.getByText(ancla).locator('visible=true').first().evaluate((x) => { x.scrollIntoView({ block: 'center' }); }); await p.waitForTimeout(450); await p.screenshot({ path: path.join(CAP, `${nombre}.png`) }); };
+const cabe = async (p, d) => ok(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), `${d}: nada se sale del ancho`);
+
+(async () => {
+  console.log('\n1 · En la base y en el servidor'); await enLaBase();
+  if (process.env.SOLO_BASE) return console.log(`\n${n} comprobaciones (solo la base)`);
+  ok(sql(`select catalog_on from categories where id = '${CAT}'`) === 'f', 'Profesionales está apagada');
+  const tel = telLibre(), k = tel.slice(-4), ID = `procat-${k}`, br = await chromium.launch(), err = [];
+  const nueva = async (o, lang) => { const c = await br.newContext(o); if (lang) await c.addCookies([{ name: 'tl_lang', value: lang, url: B }]); const p = await c.newPage(); p.on('pageerror', (e) => err.push(e.message)); return p; };
+  try {
+    const p = await nueva(TEL); await entrarComo(p, tel, { nombre: 'Rosa', apellido: 'Prueba' });
+    const [sub, key] = sql(`select subcategory_id || '|' || key from service_templates where subcategory_id like 'NEG-PRO-%' and status = 'on' and svc_kind = 'cotiza' and attrs->'u'->>'es' = 'página' order by id limit 1`).split('|');
+    sql(NEGOCIO(ID, sql(`select id from users where phone = '+1${tel}'`), `{${sub}}`, `Oficina Procat ${k}`));
+    sql(`insert into item_sections (business_id, module, name, sort) values ('${ID}', 'svc', '{"es":"Servicios","en":"Services"}', 0);
+         insert into items (business_id, module, section_id, name, price_cents, duration_min, svc_kind, svc_attrs, sell, subcategory_id, template_id)
+           select '${ID}', 'svc', (select id from item_sections where business_id = '${ID}'), t.name, 0, 30, t.svc_kind, t.attrs, false, t.subcategory_id, t.id from service_templates t where t.subcategory_id = '${sub}' and t.key = '${key}'`);
+    const svc = sql(`select id from items where business_id = '${ID}'`), nom = JSON.parse(sql(`select name::text from items where id = ${svc}`));
+    console.log('\n2 · Encendida solo en la prueba: el editor');
+    sql(`update categories set catalog_on = true where id = '${CAT}'`);
+    await p.goto(`${B}/panel/${ID}/vendes/servicios`); ok(await contiene(p, 'SUGERIDOS PARA TU NEGOCIO') && (await texto(p)).includes(nom.es), 'el panel enseña su servicio sin precio y los sugeridos de su especialidad'); await cabe(p, 'tel'); await foto(p, 'panel-tel-1-lista');
+    for (const [d, o, lang] of [['tel', TEL], ['esc', ESC], ['esc-en', ESC, 'en']]) {
+      const x = d === 'tel' ? p : await nueva(o, lang); if (x !== p) await entrarComo(x, tel);
+      await x.goto(`${B}/panel/${ID}/vendes/servicios?det=svc:${svc}`); ok(await contiene(x, lang ? 'PER… · OPTIONAL' : 'POR CADA… · OPCIONAL') && (await texto(x)).includes(lang ? 'FROM · THE LOWEST PRICE' : 'DESDE · EL PRECIO MÁS BAJO'), `${d}: el editor pide el «desde» y por cada qué`);
+      if (d === 'tel') { const campo = x.locator('label, div').filter({ hasText: /^DESDE · EL PRECIO MÁS BAJO/ }).locator('input:visible').last(); await campo.fill('25'); ok(await contiene(x, 'Sale «Desde $25 por página».'), 'y dice cómo va a salir'); }
+      await cabe(x, d); await foto(x, `panel-${d}-2-editor`, lang ? 'PER… · OPTIONAL' : 'POR CADA… · OPCIONAL');
+      if (d === 'tel') { await x.getByRole('button', { name: 'Guardar', exact: true }).locator('visible=true').first().click(); ok(await espera(() => sql(`select price_cents || '/' || (svc_attrs->'u'->>'es') from items where id = ${svc}`) === '2500/página'), 'se guarda: $25 por página'); sql(`update items set sell = true, status = 'live' where id = ${svc}`); }
+      if (x !== p) await x.context().close();
+    }
+    console.log('\n3 · La ficha');
+    for (const [d, o, lang] of [['tel', TEL], ['esc', ESC], ['esc-en', ESC, 'en']]) {
+      const x = await nueva(o, lang); await x.goto(`${B}/n/${ID}?tab=svc`); const f = lang ? 'From $25 per page' : 'Desde $25 por página';
+      ok(await contiene(x, f), `${d}: la ficha dice «${f}»`); await cabe(x, d); await foto(x, `ficha-${d}`, f);
+      await x.goto(`${B}/c/profesionales`); if (await espera(async () => (await x.locator('[data-tl="FilaIconos"]:visible a').count()) > 0, 8000)) { const I = await x.locator('[data-tl="FilaIconos"]:visible').first().locator('a').evaluateAll((E) => E.map((e) => e.querySelector('svg')?.innerHTML ?? '')); ok(I.every(Boolean) && new Set(I).size === I.length, `${d}: ${I.length} familias, cada una con su ícono`); await foto(x, `categoria-${d}`); } else ok(false, `${d}: la categoría no enseña sus familias (${x.url()})`);
+      await x.context().close();
+    }
+    ok(!err.length, `sin errores en la pantalla${err.length ? `: ${err[0].slice(0, 200)}` : ''}`);
+  } finally {
+    sql(`update categories set catalog_on = false where id = '${CAT}'; update businesses set status = 'hidden' where id = '${ID}'`);
+    await br.close();
+  }
+  console.log(`\n${n} comprobaciones: el catálogo de Profesionales`);
+})().catch((e) => { console.error(e); process.exit(1); });

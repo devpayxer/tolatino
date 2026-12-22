@@ -196,15 +196,17 @@ export async function askServicio(negocio: string, svc: string, c: Q = db()): Pr
 const TEL_R = /(\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}/;
 /* S-1 · La edad mínima de quien recibe el servicio (0600: subcategory_profiles.min_age; 0 = cualquiera): la mayor entre el servicio y sus extras. Con su
    subcategoría, la de ella; sin subcategoría (lo que el dueño escribió en el panel), la menor de las del negocio (un estudio que solo tatúa la pide en todo, una
-   barbería que además tatúa no), salvo que su nombre diga que es un tatuaje o una perforación: entonces la mayor. Categoría apagada: 0. */
+   barbería que además tatúa no), salvo que su nombre diga que es un tatuaje o una perforación: entonces la mayor.
+   S-2 · También la del sugerido del que salió (0535: service_templates.age_min; microblading, 18): manda la mayor. Categoría apagada: 0. */
 export async function edadMinima(negocio: string, svcs: string[], c: Q = db()): Promise<number> {
   const ids = svcs.map(String).filter((x) => /^\d{1,18}$/.test(x));
   if (!ids.length) return 0;
   return (await c.query<{ n: number }>(
-    `select coalesce(max(case when i.subcategory_id is not null then (select sp.min_age from subcategory_profiles sp where sp.subcategory_id = i.subcategory_id)
+    `select coalesce(max(greatest(t.age_min, case when i.subcategory_id is not null then (select sp.min_age from subcategory_profiles sp where sp.subcategory_id = i.subcategory_id)
                               else (select case when i.name::text ~* '(tatua|tattoo|piercing|perforaci)' then max(sp.min_age) else min(sp.min_age) end
-                                      from subcategory_profiles sp where sp.subcategory_id = any(n.subcategory_ids)) end), 0)::int as n
+                                      from subcategory_profiles sp where sp.subcategory_id = any(n.subcategory_ids)) end)), 0)::int as n
        from items i join businesses n on n.id = i.business_id join categories k on k.id = n.category_id and k.catalog_on
+            left join service_templates t on t.id = i.template_id
       where i.id = any($1::bigint[]) and i.business_id = $2`, [ids, negocio])).rows[0]?.n ?? 0;
 }
 /* S-1b · El ejemplo de la nota sale de la especialidad del servicio; sin subcategoría, de las del negocio (lib/nota-ejemplo.ts). No depende de catalog_on: solo es un texto. */

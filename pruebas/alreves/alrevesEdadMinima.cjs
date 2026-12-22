@@ -5,6 +5,7 @@ const fs = require('fs'), path = require('path'), { execSync } = require('child_
 const R = ENT.RAIZ, G = 'edadMinimaServidor', CS = 'apps/web/lib/catalogo-sub.ts', CT = 'apps/web/lib/citas.ts', M = 'packages/db/migrations/0600_belleza_formas_y_edad.sql', J = 'packages/db/catalogo/belleza.json';
 // [archivo, texto (una vez), defecto, mensaje que tiene que salir]
 const casos = [
+  [CS, 'greatest(t.age_min, case when', 'greatest(0, case when', 'no lee la edad del perfil'], // S-2 · la edad del sugerido no cuenta
   [CS, 'then max(sp.min_age) else min(sp.min_age) end', 'then min(sp.min_age) else min(sp.min_age) end', 'no lee la edad del perfil'],
   [CS, 'join businesses n on n.id = i.business_id join categories k on k.id = n.category_id and k.catalog_on\n      where i.id = any($1::bigint[])', 'join businesses n on n.id = i.business_id\n      where i.id = any($1::bigint[])', 'con la categoría apagada'],
   [CT, 'edadMinima(negocio, [P.s.id, ...calc.al.map((a) => a.id)], c)', 'edadMinima(negocio, [P.s.id], c)', 'del servicio y de sus extras'], // una perforación como extra de un corte de niño
