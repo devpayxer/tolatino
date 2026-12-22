@@ -1,7 +1,7 @@
 # Emergencia 24/7 · 24/7 emergency
 
 _Pantallas: la hoja del servicio de emergencia (en negocios de Hogar con 24 h) › «Pedir ayuda ahora», `/emergencia`, el estado `/pre/{E-…}`, Panel ›
-Hoy (arriba, en rojo) y el detalle de la emergencia. Versión: 6 nov 2026. Audiencia: vecino. Tema: citas._
+Hoy (arriba, en rojo) y el detalle de la emergencia. Versión: 22 dic 2026. Audiencia: vecino. Tema: citas._
 
 ## Qué hace
 > **Si huele a gas, hay chispas o humo, sal de la casa y llama al 911.** Esta línea sale siempre en la emergencia.
@@ -16,7 +16,7 @@ Hoy (arriba, en rojo) y el detalle de la emergencia. Versión: 6 nov 2026. Audie
 
 ### Para el negocio
 - La emergencia sale **arriba en Hoy, en rojo**, con cuántos minutos quedan, y te llega por SMS. «Ver y aceptar» muestra qué
-  pasa, la casa, las millas, tu salida, cómo entrar y las fotos. **«Aceptar · salgo ahora»** la toma si nadie la tomó antes.
+  pasa, las millas, tu salida y las fotos. **«Aceptar · salgo ahora»** la toma si nadie la tomó antes, y entonces ves la dirección y cómo entrar.
 - Si otro negocio aceptó primero, verás «Ya la tomó otro negocio».
 - Para recibir emergencias: plan Pro y «Emergencias 24 h» encendido en Tu herramienta, con un servicio de emergencia.
 
@@ -50,7 +50,7 @@ Hoy (arriba, en rojo) y el detalle de la emergencia. Versión: 6 nov 2026. Audie
 
 #### For the business
 - The emergency shows **at the top of Today, in red**, with how many minutes are left, and it reaches you by SMS. «View and accept» shows what is
-  happening, the home, the miles, your call-out price, how to get in and the photos. **«Accept · leaving now»** takes it if nobody took it first.
+  happening, the miles, your call-out price and the photos. **«Accept · leaving now»** takes it if nobody took it first, and then you see the address and how to get in.
 - If another business accepted first, you will see «Another business took it».
 - To receive emergencies: Pro plan and «24 h emergencies» turned on in Your tool, with an emergency service.
 

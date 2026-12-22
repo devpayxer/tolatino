@@ -134,7 +134,7 @@ en el momento. Se marca solo cuando está hecho de verdad.
 - [ ] **→ 9s** · **Impuesto de Auto y Hogar (validar con contador):** el diseño dice «6 % de PA solo en piezas o materiales». En PA la
       mano de obra de reparación de vehículos suele ser gravable y en mejoras a inmuebles el contratista paga el impuesto
       de los materiales. Antes de producción: confirmar la regla y dejarla en datos por ciudad y categoría (bloque 4d).
-- [ ] **→ 9s** · **Ley HIC de PA (contratistas del hogar):** el fundador había decidido no mostrarla; desde DR (22 dic) el contrato de obra con sus días para cancelar se construye en H-4b y queda apagado hasta el abogado; el servidor topará el depósito de
+- [ ] **→ 9s** · **Ley HIC de PA (contratistas del hogar):** el fundador decidió no mostrarla; el servidor topará el depósito de
       trabajos de Hogar de más de $1,000 a un tercio (bloque 4b/4d). Confirmar con abogado antes de abrir.
 
 
