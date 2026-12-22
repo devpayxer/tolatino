@@ -1,0 +1,40 @@
+{
+ "que_es": "El inglés de lo que la lista aprobada trae solo en español (motivos de lo apagado y opciones de los grupos), como hogar.json. generar.mjs falla si falta uno.",
+ "motivos": {
+  "La duda se resuelve con el permiso de tatuaje o maquillaje permanente que el negocio puede tener y mostrar; sigue solo 18+.": "It is resolved with the tattoo or permanent makeup permit the business can hold and show; still 18+ only.",
+  "Se resuelve con el permiso de tatuaje o maquillaje permanente del negocio; la vía de menores con tutor no se abre: queda solo 18+.": "It is resolved with the business's tattoo or permanent makeup permit; minors with a guardian are not allowed: 18+ only.",
+  "Es el mismo trabajo con pigmento que el microblading; pide el mismo permiso de tatuaje o maquillaje permanente.": "It is the same pigment work as microblading; it needs the same tattoo or permanent makeup permit.",
+  "Es pigmento con máquina en la piel; se resuelve con el permiso de tatuaje o maquillaje permanente que el negocio muestra.": "It is machine-applied pigment in the skin; it is resolved with the tattoo or permanent makeup permit the business shows.",
+  "Si un peeling entra en lo que una esteticista puede hacer o pide supervisión médica cambia por estado; es salud y la licencia sola no lo resuelve.": "Whether a peel is within what an esthetician may do or needs medical supervision varies by state; it is a health matter and the license alone does not settle it.",
+  "En algunos estados el dermaplaning (hoja sobre el rostro) queda fuera de lo que cubre la licencia de esteticista; hay que interpretar la ley.": "In some states dermaplaning (a blade on the face) is outside what an esthetician license covers; the law has to be interpreted.",
+  "Si un equipo de este tipo lo puede operar cualquier esteticista o solo con supervisión cambia por estado; en la duda de salud, abogado.": "Whether any esthetician may operate this kind of device or only under supervision varies by state; when in doubt on health, a lawyer reviews it.",
+  "Es peeling sobre piel con brotes (acné), cerca de tratar una condición de la piel; en salud, en la duda, abogado. No es claro que baste la licencia.": "It is a peel on skin with breakouts (acne), close to treating a skin condition; when in doubt on health, a lawyer reviews it. It is not clear the license is enough.",
+  "Los equipos de compresión pueden ser aparatos médicos y quién puede operarlos cambia por estado; es salud y hay que interpretar la ley.": "Compression equipment can be a medical device and who may operate it varies by state; it is a health matter and the law has to be interpreted.",
+  "Igual que en la 28: equipo que puede ser aparato médico, con reglas distintas por estado sobre quién lo opera.": "As with lymphatic drainage: equipment that can be a medical device, with rules on who operates it that vary by state.",
+  "Quién puede operar equipos de ultrasonido corporal y si hace falta supervisión médica cambia por estado; no hay una licencia única que lo resuelva.": "Who may operate body ultrasound equipment and whether medical supervision is needed varies by state; no single license settles it.",
+  "La radiofrecuencia en el cuerpo en varios estados exige supervisión médica; hay que interpretar la ley y es salud.": "Body radiofrequency requires medical supervision in several states; the law has to be interpreted and it is a health matter.",
+  "Quién puede operar equipos de vacío corporal no lo resuelve una licencia clara; cambia por estado y es salud.": "No clear license settles who may operate body vacuum equipment; it varies by state and it is a health matter.",
+  "Perforar a bebés y menores con tutor es tema de menores con reglas distintas por estado; en la duda, abogado.": "Piercing babies and minors with a guardian involves minors, with rules that vary by state; when in doubt, a lawyer reviews it.",
+  "El maquillaje permanente es pigmento en la piel y se resuelve con el permiso de tatuaje o maquillaje permanente que el negocio muestra; queda solo 18+.": "Permanent makeup is pigment in the skin and is resolved with the tattoo or permanent makeup permit the business shows; 18+ only.",
+  "Quién puede usar láser (esteticista, técnico con supervisión médica o solo clínica) cambia por estado y puede ser práctica médica; es salud y hay que interpretar la ley.": "Who may use a laser (esthetician, technician under medical supervision or clinic only) varies by state and it can be medical practice; it is a health matter and the law has to be interpreted.",
+  "Blanquear dientes fuera de un consultorio puede ser práctica dental no autorizada; es salud y hay que interpretar la ley.": "Whitening teeth outside a dental office can be unauthorized dental practice; it is a health matter and the law has to be interpreted.",
+  "El láser para borrar tatuajes puede exigir supervisión médica según el estado; es salud y hay que interpretar la ley.": "Laser tattoo removal may require medical supervision depending on the state; it is a health matter and the law has to be interpreted.",
+  "Los títulos de dietista y nutricionista están protegidos en muchos estados; si un coach puede ofrecer esto y cómo nombrarlo es interpretar la ley y es salud.": "The titles dietitian and nutritionist are protected in many states; whether a coach may offer this and what to call it means interpreting the law, and it is a health matter.",
+  "En varios estados la cosmetología fuera de un salón con licencia solo se permite en casos puntuales; no basta mostrar una licencia, hay que interpretar la ley.": "In several states cosmetology outside a licensed salon is only allowed in specific cases; showing a license is not enough, the law has to be interpreted."
+ },
+ "opciones": {
+  "Corto": "Short",
+  "Mediano": "Medium",
+  "Largo": "Long",
+  "Extra largo": "Extra long",
+  "Pequeñas": "Small",
+  "Medianas": "Medium",
+  "Grandes": "Large",
+  "30 min": "30 min",
+  "60 min": "60 min",
+  "90 min": "90 min",
+  "Hasta 2 pulgadas": "Up to 2 inches",
+  "3 a 5 pulgadas": "3 to 5 inches",
+  "Media manga o más": "Half sleeve or more"
+ }
+}

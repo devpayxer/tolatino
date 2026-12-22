@@ -1,0 +1,6 @@
+{
+  "fijo": {"va":{"cents":2500,"a":{}},"cero":"no"},
+  "desde": {"va":{"cents":8000,"a":{}},"cero":"no"},
+  "extra": {"va":{"cents":500,"a":{}},"cero":"no"},
+  "cons": {"va":{"cents":3000,"a":{}},"cero":"no"}
+}

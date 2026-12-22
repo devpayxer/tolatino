@@ -1,6 +1,7 @@
 import "server-only";
 import { diasEspeciales } from "./dias-especiales";
 import { SERVICIO_BELLEZA } from "./visible-publico";
+import { askServicio, edadMinima, respuestasDe } from "./catalogo-sub";
 import { estadoEstimado, type EstadoEstimado } from "./estimados";
 import type { PoolClient } from "pg";
 import { db } from "./db";
@@ -118,17 +119,18 @@ export async function gente(c: Q, x: Ctx): Promise<Persona[]> {
 
 async function servicios(c: Q, x: Ctx, G: Persona[]) {
   const S = await c.query<{ id: string; name: Bi }>(`select id::text, name from item_sections where business_id = $1 and module = 'svc' and removed_at is null order by sort, item_sections.id`, [x.id]);
-  const I = await c.query<Omit<ServicioPub, "hacen">>(
+  const I = await c.query<Omit<ServicioPub, "hacen"> & { cat: boolean }>(
       `select i.id::text, i.section_id::text as sec, i.name, coalesce(i.descr, '{"es":"","en":""}'::jsonb) as desc, i.price_cents as cents, coalesce(i.duration_min, 30) as dur,
-              i.price_from as desde, i.svc_opts as opts, i.is_extra as extra, i.photos[1] as foto
+              i.price_from as desde, i.svc_opts as opts, i.is_extra as extra, i.photos[1] as foto, (i.subcategory_id is not null or i.template_id is not null) as cat
          from items i where i.business_id = $1 and ${SERVICIO_BELLEZA("i")} order by i.is_extra, i.sort, i.id`, [x.id]);
   const H = await c.query<{ item: string; member: string; cents: number | null }>(
       `select s.item_id::text as item, s.member_id::text as member, s.price_cents as cents from staff_services s join items i on i.id = s.item_id where i.business_id = $1`, [x.id]);
   const ok = G.filter((p) => p.recibe);
-  const L: ServicioPub[] = I.rows.map((s) => {
-    const rows = H.rows.filter((h) => h.item === s.id);
+  const L: ServicioPub[] = I.rows.map(({ cat, ...s }) => {
+    // S-1 · En lo del catálogo, una persona con su precio en $0 no lo hace: sin precio no se reserva (la misma regla que el servicio).
+    const rows = H.rows.filter((h) => h.item === s.id), precio = (h: { cents: number }) => !cat || h.cents > 0;
     // Sin nadie marcado: lo hace cualquiera que recibe citas, al precio del local.
-    const hacen = rows.length ? rows.filter((h) => ok.some((p) => p.id === h.member)).map((h) => ({ id: h.member, cents: h.cents ?? s.cents })) : ok.map((p) => ({ id: p.id, cents: s.cents }));
+    const hacen = rows.length ? rows.filter((h) => ok.some((p) => p.id === h.member)).map((h) => ({ id: h.member, cents: h.cents ?? s.cents })).filter(precio) : ok.map((p) => ({ id: p.id, cents: s.cents }));
     return { ...s, opts: Array.isArray(s.opts) ? s.opts : [], hacen };
   });
   return { secciones: S.rows, servicios: L.filter((s) => !s.extra && s.hacen.length), extras: L.filter((s) => s.extra) };
@@ -306,6 +308,7 @@ export async function proximas(negocio: string, dur = 40): Promise<Record<string
 /* ── Enviar la solicitud (o la cita, si confirma al instante) ── */
 export type CitaIn = Pedido & {
   m: number; para: "me" | "other" | "kid"; nombre?: string; edad?: string; nota?: string; sms?: boolean; pm?: string | null; clave: string; fotos?: string[]; cambiar?: string | null;
+  resp?: string[]; mayor?: boolean; // S-1 · las respuestas a las preguntas del servicio, por posición, y «tiene la edad que pide el servicio»
 };
 type ResCita = { ok: true; numero: string; st: "pend" | "ok"; cambio?: "pend" } | { ok: false; msg: Bi; tarjeta?: true; hora?: true; entrar?: true; verificar?: import("./pagos/pasarela").Verificar };
 const no = (es: string, en: string, x: { tarjeta?: true; hora?: true } = {}): ResCita => ({ ok: false, msg: { es, en }, ...x });
@@ -369,6 +372,12 @@ export async function enviarCita(userId: string, negocio: string, f: CitaIn, ent
       await c.query("commit");
       return { ok: true, numero: cam.number, st: "ok", cambio: "pend" };
     }
+    // S-1 · Lo que pide el perfil de la subcategoría, leído del servicio (nunca de la pantalla) y ANTES de retener la tarjeta: edad mínima, foto y respuestas.
+    const edadMin = await edadMinima(negocio, P.s.id, c), A = await askServicio(negocio, P.s.id, c), R = respuestasDe(f.resp, A?.preguntas ?? []);
+    if (edadMin && para === "kid") { await c.query("rollback"); return no(`Este servicio es solo para mayores de ${edadMin} años.`, `This service is only for people ${edadMin} or older.`); }
+    if (edadMin && f.mayor !== true) { await c.query("rollback"); return no(`Confirma que la persona tiene ${edadMin} años o más.`, `Confirm the person is ${edadMin} or older.`); }
+    if (!R.ok) { await c.query("rollback"); return { ok: false, msg: R.msg }; }
+    if (A?.ask.fotos === "req" && !fotos.length) { await c.query("rollback"); return no("Agrega al menos una foto.", "Add at least one photo."); }
     const pend = (await c.query<{ n: number }>(`select count(*)::int as n from operations where user_id = $1 and kind = 'appointment' and status = 'pending'`, [userId])).rows[0]?.n ?? 0;
     if (pend >= 3) { await c.query("rollback"); return no("Tienes 3 solicitudes de cita esperando respuesta. Espera a que te contesten.", "You have 3 booking requests waiting for a reply. Wait for an answer."); }
     const dep = Math.min(quien.dep, calc.cents), auto = quien.auto, ymd = fecha(P.x.hoy, i);
@@ -387,16 +396,16 @@ export async function enviarCita(userId: string, negocio: string, f: CitaIn, ent
     }
     const det = {
       svc: P.s.name, svcId: P.s.id, opts: calc.ol, adds: calc.al.map((a) => ({ id: a.id, name: a.name, cents: a.cents })), para, nombre: para === "me" ? null : nombre, edad: para === "kid" ? edad : null,
-      sms: f.sms !== false, cualquiera: f.con === "any", base: calc.base, sel: opts,
+      sms: f.sms !== false, cualquiera: f.con === "any", base: calc.base, sel: opts, ...(edadMin ? { mayor: edadMin } : {}),
     };
     const op = (await c.query<{ id: string }>(
       `insert into operations (number, kind, city_id, business_id, user_id, member_id, status, scheduled_at, duration_min, buffer_min, customer_note, details,
-                               subtotal_cents, total_cents, deposit_cents, pay_mode, respond_by, confirmed_at, answered_at, free_quota_month, client_key, is_test)
+                               subtotal_cents, total_cents, deposit_cents, pay_mode, respond_by, confirmed_at, answered_at, free_quota_month, client_key, is_test, customer_answers)
        values ($1, 'appointment', $2, $3, $4, $5, $6, ($7::date + make_interval(mins => $8::int)) at time zone $9, $10, $11, nullif($12, ''), $13::jsonb,
                $14, $14, $15, $16, case when $6 = 'pending' then least(now() + make_interval(hours => $17::int), ($7::date + make_interval(mins => $8::int)) at time zone $9) end,
-               case when $6 = 'confirmed' then now() end, case when $6 = 'confirmed' then now() end, $18, $19, $20) returning id::text`,
+               case when $6 = 'confirmed' then now() end, case when $6 = 'confirmed' then now() end, $18, $19, $20, $21::jsonb) returning id::text`,
       [numero, P.x.city, P.x.id, userId, quien.id, auto ? "confirmed" : "pending", ymd, m, P.x.tz, calc.dur, P.buf, nota, JSON.stringify(det),
-        calc.cents, dep, dep > 0 ? "app" : "local", P.x.pol.exp, P.x.plan === "pro" ? null : P.x.mes, f.clave, entorno !== "produccion"])).rows[0]!.id;
+        calc.cents, dep, dep > 0 ? "app" : "local", P.x.pol.exp, P.x.plan === "pro" ? null : P.x.mes, f.clave, entorno !== "produccion", R.v ? JSON.stringify(R.v) : null])).rows[0]!.id;
     await c.query(`insert into operation_lines (operation_id, item_id, name, qty, unit_price_cents, line_total_cents, tax_pct, options) values ($1, $2, $3::jsonb, 1, $4, $4, 0, $5::jsonb)`,
       [op, P.s.id, JSON.stringify(P.s.name), calc.base + calc.ol.reduce((n, o) => n + o.p, 0), JSON.stringify(calc.ol.map((o) => ({ g: o.g, o: o.o, cents: o.p })))]);
     for (const a of calc.al) await c.query(`insert into operation_lines (operation_id, item_id, name, qty, unit_price_cents, line_total_cents, tax_pct, options) values ($1, $2, $3::jsonb, 1, $4, $4, 0, '[]'::jsonb)`, [op, a.id, JSON.stringify(a.name), a.cents]);

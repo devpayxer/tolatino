@@ -4,6 +4,7 @@ import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
 import { citasPublica, citaVista } from "@/lib/citas";
 import { misTarjetas, modoDeNegocio } from "@/lib/cobros";
+import { askServicio, edadMinima } from "@/lib/catalogo-sub";
 import { Booking } from "./Booking";
 import { llave } from "@/lib/llaves-proveedores";
 
@@ -32,8 +33,10 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   if (!con) redirect(`/n/${id}?tab=svc`);
   const modo = await modoDeNegocio(id); // 9 dic (modo por cuenta) · el de la cuenta del negocio
   const pago = u && modo !== "apagado" ? { modo, pk: await llave("STRIPE_PUBLISHABLE_KEY"), tarjetas: await misTarjetas(u.id, modo) } : modo !== "apagado" ? { modo, pk: await llave("STRIPE_PUBLISHABLE_KEY"), tarjetas: [] } : null;
+  // S-1 · Lo que pide el perfil de la subcategoría de este servicio, sus preguntas y la edad mínima; al cambiar de hora no se vuelve a preguntar.
+  const [pide, edadMin] = cambiar ? [null, 0] : await Promise.all([askServicio(id, s.id), edadMinima(id, s.id)]);
   return (
-    <Booking cp={cp} svcId={s.id} inicial={{ opts, adds, con, ...(cambiar ? {} : diaHora(sp.i, sp.h)) }} es={lang === "es"} pago={pago}
+    <Booking cp={cp} svcId={s.id} pide={pide} edadMin={edadMin} inicial={{ opts, adds, con, ...(cambiar ? {} : diaHora(sp.i, sp.h)) }} es={lang === "es"} pago={pago}
       yo={u?.first_name ? { nombre: [u.first_name, u.last_name].filter(Boolean).join(" "), tel: u.phone } : null}
       cambiar={cambiar ? { numero: cambiar.numero, st: cambiar.st as "pend" | "ok", dep: cambiar.dep, i: cambiar.i, m: cambiar.m } : null} />
   );

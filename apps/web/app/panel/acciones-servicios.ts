@@ -1,5 +1,5 @@
 "use server";
-import { limpiarFe, limpiarFiesta, limpiarInsc, limpiarNoche, limpiarSP, limpiarTrans, rubroSvc, type AttrsSP } from "@/lib/servicios";
+import { limpiarBell, limpiarFe, limpiarFiesta, limpiarInsc, limpiarNoche, limpiarSP, limpiarTrans, rubroSvc, type AttrsSP } from "@/lib/servicios";
 import { recalcularFiltrosNoche } from "@/lib/noche";
 import { recalcularFiltrosEdu } from "@/lib/edu";
 import { recalcularFiltrosFiesta } from "@/lib/fiestas";
@@ -67,6 +67,14 @@ export async function servicioGuardar(negocio: string, itemId: string, p: Servic
       // Noche: la entrada sigue al cover de «Esta noche» (no tiene precio propio).
       if (rub === "noche" && k === "cover") cents2 = (await c.query<{ c: number }>(`select coalesce((select cover_cents from noche_settings where business_id = $1), 0) as c`, [a.negocio.id])).rows[0]!.c;
     } else if (cents < 0 || (!extra && cents === 0 && !Object.values(p?.hacen ?? {}).some((v) => (v ?? 0) > 0))) return no("Ponle precio.", "Set a price.");
+    // Belleza (S-1) · La forma sale de lo que el dueño ve en el editor: extra, «Desde · varía» o precio fijo; una consulta sigue siendo consulta. Un extra propio
+    // a $0 se queda sin forma, como hasta hoy (uno del catálogo no se muestra a $0: abajo).
+    if (cat === "NEG-BELL" && cents > 0) {
+      const antes = ID.test(itemId) ? (await c.query<{ k: string | null }>(`select svc_kind as k from items where id = $2 and business_id = $1`, [a.negocio.id, itemId])).rows[0]?.k : null;
+      const v = limpiarBell(extra ? "extra" : p?.desde ? "desde" : antes === "cons" ? "cons" : "fijo", cents, {});
+      if (!v.ok) return no(v.es, v.en);
+      k = v.k; attrs = v.a;
+    }
     const dur = ent(p?.dur, 5, 480, 30), buf = extra ? 0 : [0, 5, 10, 15].includes(Number(p?.buf)) ? Number(p.buf) : 0;
     // Revisión E (dinero), CA-2a · Un servicio con subcategoría o plantilla (el alta lo crea sin precio) no queda a la venta sin precio por este camino
     // genérico tampoco: la misma regla que oficioGuardar, servicioVisible y CON_PRECIO_CATALOGO (lib/oficios.ts tienePrecio), esté o no encendida la categoría.
@@ -76,6 +84,8 @@ export async function servicioGuardar(negocio: string, itemId: string, p: Servic
         `select coalesce(i.svc_kind, 'fijo') as k, i.duration_min as dur, i.svc_attrs as a from items i
           where i.id = $2 and i.business_id = $1 and i.module = 'svc' and (i.subcategory_id is not null or i.template_id is not null) for update of i`, [a.negocio.id, itemId])).rows[0];
       if (x && !tienePrecio(cat, k ?? x.k, cents2, dur, k ? (attrs as Attrs) : x.a)) return no("Ponle tu precio para que salga en tu página.", "Set your price so it shows on your page.");
+      // S-1 · Tampoco a $0 por el precio propio de una persona o silla.
+      if (x && Object.values(p?.hacen ?? {}).some((v) => v != null && v !== -1 && !(Number(v) > 0))) return no("Cada persona que lo hace lleva su precio.", "Each person who does it needs a price.");
     }
     const foto = typeof p?.foto === "string" && /^(https?:\/\/|\/)[^\s"']{1,500}$/.test(p.foto) ? p.foto : null;
     // F3 · Una foto nueva: de media, visible, no privada (lib/fotos-catalogo.ts; el mismo criterio que los demás destinos públicos).

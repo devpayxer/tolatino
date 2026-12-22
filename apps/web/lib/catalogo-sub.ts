@@ -191,6 +191,16 @@ export async function askServicio(negocio: string, svc: string, c: Q = db()): Pr
 /* Las respuestas que manda el cliente, por posición (una por pregunta, vacía = sin responder): recortadas a 200, sin teléfonos (el mismo filtro
    que la nota) y con la pregunta de la plantilla copiada aquí. Las posiciones de más se ignoran. null = ninguna respuesta. */
 const TEL_R = /(\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}/;
+/* S-1 · La edad mínima de quien recibe el servicio (0600: subcategory_profiles.min_age; 0 = cualquiera). Con su subcategoría, la de ella; sin subcategoría (lo que
+   el dueño escribió en el panel), la menor de las del negocio: un estudio que solo tatúa la pide en todo, una barbería que además tatúa no. Categoría apagada: 0. */
+export async function edadMinima(negocio: string, svc: string, c: Q = db()): Promise<number> {
+  if (!/^\d{1,18}$/.test(String(svc))) return 0;
+  return (await c.query<{ n: number }>(
+    `select coalesce(case when i.subcategory_id is not null then (select sp.min_age from subcategory_profiles sp where sp.subcategory_id = i.subcategory_id)
+                          else (select min(sp.min_age) from subcategory_profiles sp where sp.subcategory_id = any(n.subcategory_ids)) end, 0)::int as n
+       from items i join businesses n on n.id = i.business_id join categories k on k.id = n.category_id and k.catalog_on
+      where i.id = $1::bigint and i.business_id = $2`, [svc, negocio])).rows[0]?.n ?? 0;
+}
 export function respuestasDe(raw: unknown, preguntas: readonly Bi[]): { ok: true; v: Respuesta[] | null } | { ok: false; msg: Bi } {
   const L = Array.isArray(raw) ? raw : [], out: Respuesta[] = [];
   for (const [i, q] of preguntas.slice(0, 3).entries()) {
