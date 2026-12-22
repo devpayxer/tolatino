@@ -70,13 +70,13 @@ export async function barrerLicencias() {
    marca de entregado de avisar() (notif_once «lic:<licencia>:<vence>:<umbral>:<cuenta>») es la que hace que cada aviso salga una vez y que lo que no quedó se reintente. Que sus
    servicios dejen de salir NO depende de aquí (permiso_vigente compara la fecha en cada consulta). El licor no entra: tiene el suyo (barrerLicenciasAlcohol). */
 export async function barrerLicenciasFecha(): Promise<{ avisados: number }> {
-  const L = (await db().query<{ lic: string; dueno: string; nombre: string; titulo: Bi; vence: string; marca: string }>(
+  const L = (await db().query<{ lic: string; negocio: string; dueno: string; nombre: string; titulo: Bi; vence: string; marca: string }>(
     `with c as (
        select l.id, l.business_id, b.name, coalesce(nullif(l.title, '{}'::jsonb), k.title) as titulo, l.expires_on, l.expires_on - fecha_en_ciudad(l.city_id, now()) as quedan
          from licenses l join license_kinds k on k.key = l.kind and not k.alcohol join businesses b on b.id = l.business_id and b.status = 'active'
         where l.status = 'valid' and l.expires_on between (now() at time zone 'America/New_York')::date - 8 and (now() at time zone 'America/New_York')::date + 31
      ), e as (select c.*, case when quedan < 0 then 'vencida' when quedan <= 1 then '1' when quedan <= 7 then '7' else '30' end as marca from c where quedan between -7 and 30)
-     select e.id::text as lic, m.user_id::text as dueno, e.name as nombre, e.titulo, e.expires_on::text as vence, e.marca
+     select e.id::text as lic, e.business_id as negocio, m.user_id::text as dueno, e.name as nombre, e.titulo, e.expires_on::text as vence, e.marca
        from e join business_members m on m.business_id = e.business_id and m.status = 'active' and m.kind = 'owner' and m.user_id is not null
       where not exists (select 1 from notif_once n where n.key = 'lic:' || e.id || ':' || e.expires_on || ':' || e.marca || ':' || m.user_id)
       order by e.id, m.user_id limit 300`)).rows;
@@ -84,7 +84,7 @@ export async function barrerLicenciasFecha(): Promise<{ avisados: number }> {
   const B = new (await import("./barrido-uno")).Fallos("licenciasFecha");
   let avisados = 0;
   await B.cada(L, (a) => `licencia ${a.lic} a ${a.dueno}`, async (a) => {
-    const quedo = await avisar(a.dueno, `biz_licencia_${a.marca}`, { negocio: a.nombre, licencia: a.titulo, fecha: fechaLarga(a.vence) }, { unaVez: `lic:${a.lic}:${a.vence}:${a.marca}`, ref: ["license", a.lic] });
+    const quedo = await avisar(a.dueno, `biz_licencia_${a.marca}`, { negocio: a.nombre, licencia: a.titulo, fecha: fechaLarga(a.vence) }, { unaVez: `lic:${a.lic}:${a.vence}:${a.marca}`, ref: ["license", a.lic], href: `/panel/${a.negocio}/pagina/lic` });
     if (quedo === false) throw new Error("el aviso no quedó (se reintenta en la siguiente corrida)");
     avisados++;
   });

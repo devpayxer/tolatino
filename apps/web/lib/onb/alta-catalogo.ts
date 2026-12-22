@@ -6,6 +6,7 @@ import { kindsDe, type Modulo } from "@/lib/catalogo-kinds";
 import { editorDe } from "@/lib/modulos-editor";
 import { tienePrecio, wPorPerfil, type Attrs } from "@/lib/oficios";
 import { limpiarFe, limpiarFiesta, limpiarInsc, limpiarNoche, limpiarSP, limpiarTrans, rubroSvc } from "@/lib/servicios";
+import { permisoNombre, permisosDe } from "@/lib/permisos-negocio";
 import { POR_SUB, TOPE_ALTA, type AutoAlta, type Sigue } from "./alta-auto-comun";
 
 /* CA-5 (plan docs/diseno/plan/catalogo-abierto.md, pieza CA-5 y cambios 1, 2, 16 y 18 de su revisión) · El alta del catálogo COMÚN: lo que hacía
@@ -27,14 +28,15 @@ export async function catalogoOn(c: Q, cat: string, compartir = false): Promise<
   return (await c.query<{ on: boolean }>(`select catalog_on as on from categories where id = $1${compartir ? " for share" : ""}`, [cat])).rows[0]?.on === true;
 }
 
-export type TplCat = { id: string; sub: string; name: Bi; desc: Bi | null; mod: Modulo; k: string; dur: number | null; a: Attrs; unit: string | null; sk: string | null; sort: number };
+export type TplCat = { id: string; sub: string; name: Bi; desc: Bi | null; mod: Modulo; k: string; dur: number | null; a: Attrs; unit: string | null; sk: string | null; sort: number; permiso: string | null /* CA-7a · la clase de permiso que pide (la suya o la de su subcategoría entera) */ };
 /* Plantillas ENCENDIDAS de subcategorías vivas de la categoría (o de una fusionada en una viva: cuentan como de la viva), en el orden del Catálogo.
    Sin las que nunca tendrían precio, así que ni se sugieren ni se crean (alta y panel): una forma de cobrar que solo puede ser gratis (formaCobrable) y un
    plato o producto que el panel de la categoría no sabe editar (editorDe, lib/modulos-editor.ts; hallazgo G, 22 dic). */
 export async function plantillasCat(cat: string, subIds: string[] | null, c: Q): Promise<TplCat[]> {
   return (await c.query<TplCat>(
     `select t.id::text, v.id as sub, t.name, t.descr as desc, t.module as mod, coalesce(t.svc_kind, '') as k, t.duration_min as dur, coalesce(t.attrs, '{}'::jsonb) as a,
-            t.unit, t.shop_kind as sk, t.sort
+            t.unit, t.shop_kind as sk, t.sort,
+            case when t.control = 'permiso' then t.license_need else (select p.license_need from subcategory_profiles p where p.subcategory_id = v.id and p.control = 'permiso') end as permiso
        from service_templates t
        join subcategorias_vivas v on v.category_id = $1 and (v.id = t.subcategory_id
             or exists (select 1 from subcategory_merges m where m.from_id = t.subcategory_id and m.into_id = v.id and m.undone_at is null))
@@ -50,7 +52,7 @@ export async function datosAltaCat(cat: string): Promise<AutoAlta | null> {
     `select s.id, s.name->>'es' as es, coalesce(nullif(s.name->>'en', ''), s.name->>'es') as en, p.family as familia, p.biz_fields as biz, p.ask->>'ubic' as ubic
        from subcategorias_vivas s join subcategory_profiles p on p.subcategory_id = s.id where s.category_id = $1 order by s.sort, s.id`, [cat]);
   const T = await plantillasCat(cat, null, c);
-  return { cat, subs: S.rows, tpl: T.map((t) => ({ id: t.id, sub: t.sub, n: [t.name.es, t.name.en || t.name.es], k: t.k, dur: t.dur, mod: t.mod, u: t.unit })) };
+  return { cat, subs: S.rows, tpl: T.map((t) => ({ id: t.id, sub: t.sub, n: [t.name.es, t.name.en || t.name.es], k: t.k, dur: t.dur, mod: t.mod, u: t.unit, ...(t.permiso ? { permiso: [permisoNombre(t.permiso).es, permisoNombre(t.permiso).en] as [string, string] } : {}) })) };
 }
 
 /* Los ids que se crean: SOLO de las plantillas leídas de la base (los demás se ignoran); sin lista, los primeros POR_SUB de cada subcategoría. El tope
@@ -58,7 +60,7 @@ export async function datosAltaCat(cat: string): Promise<AutoAlta | null> {
 export function pedidasDe(T: readonly TplCat[], subs: readonly string[], tpls: unknown): string[] {
   const porId = new Set(T.map((t) => t.id));
   return (Array.isArray(tpls) ? [...new Set(tpls.map(String))].filter((i) => ID.test(i) && porId.has(i))
-    : subs.flatMap((s) => T.filter((t) => t.sub === s).slice(0, POR_SUB).map((t) => t.id)));
+    : subs.flatMap((s) => T.filter((t) => t.sub === s).filter((t) => !t.permiso).slice(0, POR_SUB).map((t) => t.id))); // CA-7a · lo que pide permiso no sale marcado de fábrica
 }
 
 /* Auto y Hogar (oficios): dónde se hace según el perfil (wPorPerfil); la grúa se llama. La misma regla del alta de Auto. */
@@ -174,6 +176,14 @@ export async function altaCatalogo(c: PoolClient, x: EntradaCat): Promise<number
   await c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, after) values ('user', $1, 'alta.catalogo', 'business', $2, $3, $4::jsonb)`,
     [x.actor, x.negocio, x.ciudad, JSON.stringify({ via: "publica", categoria: x.cat, filas: Math.min(filas.length, TOPE_ALTA), sugeridos: filas.filter((f) => f.tpl).length, subcategorias: conPerfil.map((v) => v.id), sin_precio: true, ...(sueltos.length ? { propios_en_json: sueltos.length } : {}) })]);
   return Math.min(filas.length, TOPE_ALTA) + sueltos.length;
+}
+
+/* CA-7a (P5) · «Lo que sigue» para lo que marcó y pide permiso: se creó sin vender; se le dice qué falta y dónde. Vacío si nada lo pide. */
+export async function siguePermiso(negocio: string, c: Q = db()): Promise<Sigue[]> {
+  const L = (await permisosDe(negocio, c)).permisos.filter((p) => p.para.length);
+  if (!L.length) return [];
+  const f = L.filter((p) => p.estado !== "verificada");
+  return [{ k: "permiso", ok: !f.length, n: f.length, href: `/panel/${negocio}/pagina/lic`, ...(f[0] ? { que: [f[0].t.es, f[0].t.en] as [string, string] } : {}) }];
 }
 
 /* «Lo que sigue» de una categoría que no es Auto: poner el precio a lo que creó el alta (Auto tiene el suyo por familia: loQueSigue). No mira si la

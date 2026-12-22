@@ -261,6 +261,10 @@ export async function subExperiencia(id: string) {
   if (!s) return null;
   const rubro = rubroDe(s.cat), [perfiles, plantillas, hist, familias, det] = await Promise.all([perfilesDe([id]), plantillasDe([id], false), historial(["subcategory"], id), familiasDe(s.cat, false),
     db().query<DetallePlantilla & { id: string }>(`select id::text, control, control_reason as motivo, license_need as permiso, section as seccion, opts, alias, marks as marcas, notice as aviso from service_templates where subcategory_id = $1`, [id])]);
+  // CA-7a (P3) · El control de la subcategoría entera, con su plazo para lo ya publicado; y las clases que hoy se pueden comprobar (con alguna regla encendida).
+  const [ctl, cla] = await Promise.all([
+    db().query<{ control: "normal" | "permiso"; permiso: string | null; desde: string | null; gracia: string | null }>(`select control, license_need as permiso, control_at as desde, to_char(control_grace_until at time zone 'America/New_York', 'YYYY-MM-DD') as gracia from subcategory_profiles where subcategory_id = $1`, [id]),
+    db().query<{ k: string }>(`select distinct license_class as k from license_rules where status = 'on'`)]);
   const detalle = new Map(det.rows.map(({ id: t, ...x }) => [t, x]));
   const ids = plantillas.map((t) => t.id);
   const usos = new Map((ids.length ? (await db().query<{ id: string; n: number }>(
@@ -269,5 +273,5 @@ export async function subExperiencia(id: string) {
   const etq = s.cat === "NEG-AUTO" ? await rotulosEsp() : undefined; // Revisión E · el rótulo vigente de las etiquetas de Auto, una lectura
   // CA-4 · Qué clase de sugerido acepta la categoría (servicio, plato, producto; lib/catalogo-kinds.ts) y si su perfil cobra al menos de una forma.
   const { main, mods, ...sub } = s, modulos = modulosDe(s.cat, main, Array.isArray(mods) ? mods.map(String) : []);
-  return { ...sub, modulos, kindsMin: kindsMinDe(s.cat), rubro, kinds: [...kindsDe(s.cat)], askOk: [...askDe(s.cat)], bizOk: [...bizDe(s.cat)], familias, perfil, plantillas: plantillas.map((t) => ({ ...t, ...(detalle.get(t.id) ?? SIN_DETALLE), usos: usos.get(t.id) ?? 0 })) as PlantillaAdmin[], historial: hist, etq };
+  return { ...sub, control: ctl.rows[0] ?? null, clasesConRegla: cla.rows.map((x) => x.k), modulos, kindsMin: kindsMinDe(s.cat), rubro, kinds: [...kindsDe(s.cat)], askOk: [...askDe(s.cat)], bizOk: [...bizDe(s.cat)], familias, perfil, plantillas: plantillas.map((t) => ({ ...t, ...(detalle.get(t.id) ?? SIN_DETALLE), usos: usos.get(t.id) ?? 0 })) as PlantillaAdmin[], historial: hist, etq };
 }

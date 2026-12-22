@@ -15,6 +15,8 @@ import { ConfirmarMotivo, Toast, useAncho, useToast, type Confirmar, type NotaPa
 import { useAhora } from "@/lib/ahora";
 import { useE2 } from "./idioma-admin";
 import { CatalogoAlcohol } from "./CatalogoAlcohol";
+import { CatalogoPermisos } from "./CatalogoPermisos";
+import type { PermisosAdmin } from "@/lib/admin-permisos";
 import { controlTag, permisoL, SubFicha, type Edicion, type SubExp } from "./CatalogoSub";
 import type { AlcCatalogo } from "@/lib/admin-alcohol";
 import { VERBO_ALC } from "@/lib/admin-alcohol-comun";
@@ -52,6 +54,7 @@ export type DatosCatalogo = {
   etq?: { filas: { clave: string; es: string; en: string; porDefecto: { es: string; en: string }; cambiada: boolean }[]; historial: Hist };
   dealer?: { tope: number; nota: string | null; dealers: number; enTope: number; carros: number; historial: Hist; admin: boolean };
   alc?: AlcCatalogo & { historial: Hist };
+  perm?: PermisosAdmin & { historial: Hist }; // CA-7a · Permisos por estado (license_rules)
   vj?: { filas: { id: string; phrase: string; lang: "es" | "en"; active: boolean; base: boolean; quien: string | null }[]; frenadas: number; historial: Hist; admin: boolean };
 };
 type EF = (es: string, en: string) => string;
@@ -114,7 +117,7 @@ export function Catalogo({ d }: { d: DatosCatalogo }) {
     </div>);
 
   /* A2 · Experiencia y servicios de una subcategoría. */
-  if (d.sub) return (<><SubFicha d={d.sub} puede={d.puede} ed={ed} setEd={setEd} setConf={setConf} setToast={setToast} desk={desk} volver={() => { setEd(null); if (sp.get("c")) ir({ s: null }); else router.push(`${path}?c=${d.sub!.cat}`); }} /><Toast t={toast} desk={desk} /></>);
+  if (d.sub) return (<><SubFicha d={d.sub} puede={d.puede} encender={d.encender === true} ed={ed} setEd={setEd} setConf={setConf} setToast={setToast} desk={desk} volver={() => { setEd(null); if (sp.get("c")) ir({ s: null }); else router.push(`${path}?c=${d.sub!.cat}`); }} /><Toast t={toast} desk={desk} /></>);
 
   /* Detalle de una categoría. */
   if (d.cat) {
@@ -309,7 +312,7 @@ export function Catalogo({ d }: { d: DatosCatalogo }) {
       </div>);
   }
 
-  const tabs: Bloque = { type: "tabs", items: ([["cats", E2("Categorías", "Categories"), String(d.cats?.length ?? 17)], ["syn", E2("Sinónimos", "Synonyms")], ["nosup", E2("Búsquedas sin oferta", "Searches with no listings")], ["filt", E2("Familias de filtros", "Filter families")], ["mod", E2("Módulos y Free/Pro", "Modules and Free/Pro")], ["seg", E2("Seguros", "Insurance")], ["vj", E2("Vivienda justa", "Fair housing")], ["dealer", E2("Cargo del dealer", "Dealer fee")], ["etq", E2("Etiquetas de Auto", "Auto tags")], ["alc", E2("Alcohol", "Alcohol")]] as [string, string, string?][])
+  const tabs: Bloque = { type: "tabs", items: ([["cats", E2("Categorías", "Categories"), String(d.cats?.length ?? 17)], ["syn", E2("Sinónimos", "Synonyms")], ["nosup", E2("Búsquedas sin oferta", "Searches with no listings")], ["filt", E2("Familias de filtros", "Filter families")], ["mod", E2("Módulos y Free/Pro", "Modules and Free/Pro")], ["seg", E2("Seguros", "Insurance")], ["vj", E2("Vivienda justa", "Fair housing")], ["dealer", E2("Cargo del dealer", "Dealer fee")], ["etq", E2("Etiquetas de Auto", "Auto tags")], ["alc", E2("Alcohol", "Alcohol")], ["perm", E2("Permisos por estado", "Permits by state")]] as [string, string, string?][])
     .map(([k, l, n]) => ({ l, n, on: d.tab === k, onClick: () => router.push(k === "cats" ? path : `${path}?tab=${k}`, { scroll: false }) })) };
   let cuerpo: ReactNode = null;
   if (d.tab === "cats" && d.cats) {
@@ -416,6 +419,8 @@ export function Catalogo({ d }: { d: DatosCatalogo }) {
   } else if (d.tab === "alc" && d.alc) {
     // 9al-7 · Catálogo › Alcohol: reglas por tipo de licencia y direcciones sin alcohol, cada cambio con paso doble (CatalogoAlcohol.tsx).
     cuerpo = <CatalogoAlcohol d={d.alc} puede={d.puede} desk={desk} setConf={setConf} run={run} historial={historial(d.alc.historial)} />;
+  } else if (d.tab === "perm" && d.perm) {
+    cuerpo = <CatalogoPermisos d={d.perm} desk={desk} setConf={setConf} setToast={setToast} historial={historial(d.perm.historial)} />;
   } else if (d.tab === "mod" && d.mods) {
     // 9n · Cada módulo abre su detalle (activo por ciudad); la matriz dice qué ve Free y qué ve Pro con las cifras de los límites del plan,
     // que un Admin cambia aquí mismo (son valores de Configuración: lib/config.ts).

@@ -6,7 +6,7 @@
    (garantía del taller visible): el dueño marca lo que hace y pone su precio después, en su panel; nada sale a la venta sin precio. */
 export type SubAlta = { id: string; es: string; en: string; familia: string; biz: string[]; ubic: "req" | "opt" | "no" | null };
 /* CA-5 · mod: servicio, plato o producto (u: su unidad); cat: la categoría de estos datos (el alta común sirve a toda categoría con catalog_on). */
-export type SugAlta = { id: string; sub: string; n: [string, string]; k: string; dur: number | null; mod?: "svc" | "menu" | "shop"; u?: string | null };
+export type SugAlta = { id: string; sub: string; n: [string, string]; k: string; dur: number | null; mod?: "svc" | "menu" | "shop"; u?: string | null; permiso?: [string, string] /* CA-7a · el permiso que pide */ };
 export type AutoAlta = { cat?: string; subs: SubAlta[]; tpl: SugAlta[] };
 
 /* Tope de servicios que crea el alta (cambio 22: hay hasta 14 plantillas por subcategoría y 5 subcategorías) y cuántos salen marcados por especialidad. */
@@ -38,7 +38,7 @@ export function sugeridosDe(a: AutoAlta | null, nombres: readonly string[]): Sug
 export function marcadas(a: AutoAlta | null, nombres: readonly string[], tpls: unknown): string[] {
   const L = sugeridosDe(a, nombres), ids = new Set(L.map((t) => t.id));
   const pedidas = Array.isArray(tpls) ? [...new Set(tpls.map(String))].filter((x) => ids.has(x))
-    : subsElegidas(a, nombres).flatMap((e) => L.filter((t) => t.sub === e.id).slice(0, POR_SUB).map((t) => t.id));
+    : subsElegidas(a, nombres).flatMap((e) => L.filter((t) => t.sub === e.id && !t.permiso).slice(0, POR_SUB).map((t) => t.id));
   return pedidas.slice(0, TOPE_ALTA);
 }
 /* Lo que el perfil de sus especialidades pide (unión de biz_fields) y la familia de cada una. */
@@ -47,8 +47,9 @@ export const familias = (s: readonly SubAlta[]) => new Set(s.map((x) => x.famili
 
 /* «Lo que sigue» de un taller recién publicado, por familia (cambio 10): lo calcula el servidor (lib/onb/alta-auto.ts loQueSigue) y la pantalla
    solo lo pinta. Cada paso dice si ya está y a qué parte del panel lleva. */
-export type Sigue = { k: "precio" | "h24" | "pro" | "punto" | "grua" | "cotiza" | "medida"; ok: boolean; n?: number; href: string };
+export type Sigue = { que?: [string, string]; k: "permiso" | "precio" | "h24" | "pro" | "punto" | "grua" | "cotiza" | "medida"; ok: boolean; n?: number; href: string };
 export const SIGUE_T: Record<Sigue["k"], { t: [string, string]; s: [string, string] }> = {
+  permiso: { t: ["Manda tu permiso a verificar", "Send your permit for verification"], s: ["Hasta que esté verificado, lo que lo pide no sale en tu página ni se vende.", "Until it is verified, what needs it does not show on your page or get sold."] },
   precio: { t: ["Pon el precio a tus servicios", "Set the price of your services"], s: ["Sin precio no salen en tu página ni se reservan.", "Without a price they do not show on your page or get booked."] },
   h24: { t: ["Atiende las 24 horas", "Be open 24 hours"], s: ["Las urgencias llegan a quien atiende las 24 horas.", "Emergencies go to shops open 24 hours."] },
   pro: { t: ["Sigue con Pro", "Stay on Pro"], s: ["Las urgencias llegan a los talleres Pro.", "Emergencies go to Pro shops."] },
