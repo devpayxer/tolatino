@@ -146,7 +146,7 @@ despacho) y las preguntas nuevas al cliente fuera de las de hoy (`ask`): el voca
 - **Lo que ya entrega Catálogo para CA-7a** (rama `claude/sweet-hamilton-691dvp`, c6b8dcd, `docs/diseno/plan/carga/`): 5,081 de 7,157 sugeridos listos para cargar; 487 en
   «abogado» (no se cargan), 292 en «permiso» y 30 «normal» con aviso; el resto espera su forma de cobro. Cada uno trae `control` (grupo, porqué, permiso, reglas por
   `ambito` US o `estado`). Faltan **31 clases de licencia** en `license_kinds` (`carga/tres-grupos.md`), y las que existen son casi todas `pa_*`: pasan a clase general + regla
-  por estado. `fmc_oti` ya existe: no crear otra. Las claves internas que nombran PA no se muestran nunca. Los 48 productos de Belleza esperan su editor.
+  por estado. `fmc_oti` ya existe: no crear otra. Las claves internas que nombran PA no se muestran nunca. Los 48 productos de Belleza y los 8 de Doctores (NEG-SALUD-15, 16, 50 y 51) esperan su editor.
 - **Lo escrito a mano y lo ya servido (por resolver en el plan de CA-7a):** quitar un sugerido no impide que el negocio escriba ese servicio. (1) Subcategoría entera en
   «abogado» o «permiso»: se cumple en el servidor en el alta, el panel, la ficha, Buscar y la reserva. (2) Servicio suelto escrito a mano: cola de revisión por
   palabras, como en vivienda justa; el plan dice su límite (una lista de palabras no lo caza todo) y así se le cuenta al fundador. (3) Lo que YA está servido y cae en
