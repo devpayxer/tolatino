@@ -3591,7 +3591,9 @@
    "nombre": "Accidentes y lesiones",
    "familia": "legal",
    "cta": "reservar",
-   "kinds": [],
+   "kinds": [
+    "pct"
+   ],
    "ask": {},
    "biz_fields": [],
    "equipo": {
@@ -3871,7 +3873,8 @@
    "familia": "legal",
    "cta": "reservar",
    "kinds": [
-    "fijo"
+    "fijo",
+    "pct"
    ],
    "ask": {},
    "biz_fields": [],
@@ -5065,7 +5068,8 @@
         }
        ],
        "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
-       "license_kind": "ea"
+       "license_kind": "ea",
+       "license_kind_propuesta": "ea"
       },
       "razon": "La regla federal es clara: ante el IRS solo representan un enrolled agent, un CPA o un abogado; el PTIN solo no basta. Se resuelve mostrando una de esas credenciales verificada.",
       "tipo_permiso": "credencial para representar ante el IRS: enrolled agent (federal), o CPA o abogado con licencia del estado; también sirven las claves cpa y abogado",
@@ -5913,7 +5917,8 @@
         }
        ],
        "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
-       "license_kind": "caa"
+       "license_kind": "caa",
+       "license_kind_propuesta": "caa"
       },
       "razon": "Revisar y dar por buenos los documentos del ITIN es la función del agente certificador del IRS; con CAA verificado no hace falta interpretar nada.",
       "tipo_permiso": "agente certificador de ITIN del IRS (CAA) vigente",
@@ -5964,7 +5969,8 @@
         }
        ],
        "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
-       "license_kind": "caa"
+       "license_kind": "caa",
+       "license_kind_propuesta": "caa"
       },
       "razon": "Pedir CAA verificado, como en el resto del ITIN, cierra la duda sin interpretar la ley y protege a quien mandaría documentos originales.",
       "tipo_permiso": "agente certificador de ITIN del IRS (CAA) vigente",
@@ -8026,7 +8032,8 @@
    "familia": "finanzas",
    "cta": "cotizar",
    "kinds": [
-    "cotiza"
+    "cotiza",
+    "free"
    ],
    "ask": {},
    "biz_fields": [],
@@ -12730,7 +12737,8 @@
    "cta": "reservar",
    "kinds": [
     "cons",
-    "cotiza"
+    "cotiza",
+    "hora"
    ],
    "ask": {},
    "biz_fields": [],

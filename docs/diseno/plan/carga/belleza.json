@@ -6339,7 +6339,9 @@
    "nombre": "Lifting de pestañas",
    "familia": "rostro",
    "cta": "reservar",
-   "kinds": [],
+   "kinds": [
+    "fijo"
+   ],
    "ask": {},
    "biz_fields": [],
    "equipo": {
@@ -6610,7 +6612,9 @@
    "nombre": "Cejas y microblading",
    "familia": "rostro",
    "cta": "reservar",
-   "kinds": [],
+   "kinds": [
+    "fijo"
+   ],
    "ask": {
     "fotos": "opt"
    },
@@ -7064,7 +7068,9 @@
    "nombre": "Hilo",
    "familia": "rostro",
    "cta": "reservar",
-   "kinds": [],
+   "kinds": [
+    "fijo"
+   ],
    "ask": {
     "fotos": "opt"
    },
@@ -7653,7 +7659,9 @@
    "nombre": "Faciales y estética",
    "familia": "piel",
    "cta": "reservar",
-   "kinds": [],
+   "kinds": [
+    "fijo"
+   ],
    "ask": {},
    "biz_fields": [],
    "equipo": {
@@ -8031,7 +8039,9 @@
    "nombre": "Tratamiento de acné y piel",
    "familia": "piel",
    "cta": "reservar",
-   "kinds": [],
+   "kinds": [
+    "fijo"
+   ],
    "ask": {
     "fotos": "opt"
    },
@@ -8400,7 +8410,9 @@
    "nombre": "Masajes",
    "familia": "masaje",
    "cta": "reservar",
-   "kinds": [],
+   "kinds": [
+    "fijo"
+   ],
    "ask": {},
    "biz_fields": [],
    "equipo": {
@@ -9388,7 +9400,9 @@
    "nombre": "Drenaje linfático y post-operatorio",
    "familia": "masaje",
    "cta": "reservar",
-   "kinds": [],
+   "kinds": [
+    "fijo"
+   ],
    "ask": {},
    "biz_fields": [],
    "equipo": {
@@ -10058,7 +10072,10 @@
    "nombre": "Moldeamiento corporal",
    "familia": "masaje",
    "cta": "reservar",
-   "kinds": [],
+   "kinds": [
+    "fijo",
+    "pack"
+   ],
    "ask": {},
    "biz_fields": [],
    "equipo": {
@@ -10874,7 +10891,9 @@
    "nombre": "Perforaciones",
    "familia": "regulado",
    "cta": "reservar",
-   "kinds": [],
+   "kinds": [
+    "desde"
+   ],
    "ask": {},
    "biz_fields": [],
    "equipo": {

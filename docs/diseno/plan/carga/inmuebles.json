@@ -4650,7 +4650,9 @@
    "nombre": "Renta con opción a compra",
    "familia": "renta",
    "cta": "llamar",
-   "kinds": [],
+   "kinds": [
+    "cons"
+   ],
    "ask": {},
    "biz_fields": [],
    "equipo": {
@@ -6613,7 +6615,9 @@
    "nombre": "Administración de propiedades",
    "familia": "propietario",
    "cta": "reservar",
-   "kinds": [],
+   "kinds": [
+    "cons"
+   ],
    "ask": {},
    "biz_fields": [],
    "equipo": {
@@ -6894,7 +6898,9 @@
    "nombre": "Servicios para propietarios",
    "familia": "propietario",
    "cta": "reservar",
-   "kinds": [],
+   "kinds": [
+    "cons"
+   ],
    "ask": {},
    "biz_fields": [],
    "equipo": {

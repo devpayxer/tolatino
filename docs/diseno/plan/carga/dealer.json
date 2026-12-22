@@ -50,7 +50,11 @@
    "nombre": "Agencia de autos nuevos",
    "familia": "lote",
    "cta": "llamar",
-   "kinds": [],
+   "kinds": [
+    "gratis",
+    "cons",
+    "cotiza"
+   ],
    "ask": {},
    "biz_fields": [],
    "equipo": {
@@ -403,7 +407,10 @@
    "nombre": "Lote de autos usados",
    "familia": "lote",
    "cta": "llamar",
-   "kinds": [],
+   "kinds": [
+    "gratis",
+    "cotiza"
+   ],
    "ask": {},
    "biz_fields": [],
    "equipo": {
@@ -705,7 +712,9 @@
    "nombre": "Lote independiente",
    "familia": "lote",
    "cta": "llamar",
-   "kinds": [],
+   "kinds": [
+    "gratis"
+   ],
    "ask": {},
    "biz_fields": [],
    "equipo": {
@@ -971,7 +980,10 @@
    "nombre": "Certificados usados",
    "familia": "lote",
    "cta": "llamar",
-   "kinds": [],
+   "kinds": [
+    "gratis",
+    "cotiza"
+   ],
    "ask": {},
    "biz_fields": [],
    "equipo": {
@@ -1274,7 +1286,10 @@
    "nombre": "Autos de lujo",
    "familia": "lote",
    "cta": "llamar",
-   "kinds": [],
+   "kinds": [
+    "gratis",
+    "cotiza"
+   ],
    "ask": {},
    "biz_fields": [],
    "equipo": {
@@ -1604,7 +1619,10 @@
    "nombre": "Camionetas y pickups",
    "familia": "lote",
    "cta": "llamar",
-   "kinds": [],
+   "kinds": [
+    "gratis",
+    "cotiza"
+   ],
    "ask": {},
    "biz_fields": [],
    "equipo": {
@@ -1916,7 +1934,10 @@
    "nombre": "SUVs",
    "familia": "lote",
    "cta": "llamar",
-   "kinds": [],
+   "kinds": [
+    "gratis",
+    "cotiza"
+   ],
    "ask": {},
    "biz_fields": [],
    "equipo": {
@@ -2198,7 +2219,10 @@
    "nombre": "Vans y minivans",
    "familia": "lote",
    "cta": "llamar",
-   "kinds": [],
+   "kinds": [
+    "gratis",
+    "cotiza"
+   ],
    "ask": {},
    "biz_fields": [],
    "equipo": {
@@ -3104,7 +3128,9 @@
    "nombre": "Vehículos de trabajo",
    "familia": "trabajo",
    "cta": "llamar",
-   "kinds": [],
+   "kinds": [
+    "cons"
+   ],
    "ask": {
     "ubic": "opt"
    },
@@ -3374,7 +3400,9 @@
    "nombre": "Venta a flotas",
    "familia": "trabajo",
    "cta": "llamar",
-   "kinds": [],
+   "kinds": [
+    "cons"
+   ],
    "ask": {
     "ubic": "opt"
    },
@@ -3640,7 +3668,9 @@
    "nombre": "Camiones de caja",
    "familia": "trabajo",
    "cta": "llamar",
-   "kinds": [],
+   "kinds": [
+    "cons"
+   ],
    "ask": {
     "ubic": "opt"
    },
@@ -3921,7 +3951,10 @@
    "nombre": "Tráileres",
    "familia": "trabajo",
    "cta": "llamar",
-   "kinds": [],
+   "kinds": [
+    "cons",
+    "cotiza"
+   ],
    "ask": {
     "ubic": "opt"
    },
@@ -4196,7 +4229,9 @@
    "nombre": "Remolques",
    "familia": "trabajo",
    "cta": "llamar",
-   "kinds": [],
+   "kinds": [
+    "cons"
+   ],
    "ask": {
     "ubic": "opt"
    },
@@ -4465,7 +4500,9 @@
    "nombre": "Motocicletas",
    "familia": "recreo",
    "cta": "llamar",
-   "kinds": [],
+   "kinds": [
+    "cons"
+   ],
    "ask": {
     "ubic": "opt"
    },
@@ -4732,7 +4769,9 @@
    "nombre": "Cuatrimotos",
    "familia": "recreo",
    "cta": "llamar",
-   "kinds": [],
+   "kinds": [
+    "cons"
+   ],
    "ask": {
     "ubic": "opt"
    },
@@ -4955,7 +4994,9 @@
    "nombre": "Scooters",
    "familia": "recreo",
    "cta": "llamar",
-   "kinds": [],
+   "kinds": [
+    "cons"
+   ],
    "ask": {
     "ubic": "opt"
    },
@@ -5196,7 +5237,9 @@
    "nombre": "Botes y motos acuáticas",
    "familia": "recreo",
    "cta": "llamar",
-   "kinds": [],
+   "kinds": [
+    "cons"
+   ],
    "ask": {
     "ubic": "opt"
    },
@@ -5451,7 +5494,9 @@
    "nombre": "Casas rodantes",
    "familia": "recreo",
    "cta": "llamar",
-   "kinds": [],
+   "kinds": [
+    "cons"
+   ],
    "ask": {
     "ubic": "opt"
    },
@@ -5707,7 +5752,9 @@
    "nombre": "Carritos de golf",
    "familia": "recreo",
    "cta": "llamar",
-   "kinds": [],
+   "kinds": [
+    "cons"
+   ],
    "ask": {
     "ubic": "opt"
    },
@@ -6347,7 +6394,9 @@
    "nombre": "Broker y buscador de autos",
    "familia": "compra",
    "cta": "cotizar",
-   "kinds": [],
+   "kinds": [
+    "cotiza"
+   ],
    "ask": {
     "ubic": "opt"
    },
@@ -7383,7 +7432,10 @@
    "nombre": "Seguro y GAP",
    "familia": "papeles",
    "cta": "reservar",
-   "kinds": [],
+   "kinds": [
+    "cotiza",
+    "cons"
+   ],
    "ask": {},
    "biz_fields": [],
    "equipo": {
@@ -7686,7 +7738,9 @@
    "nombre": "Placas, título y registro",
    "familia": "papeles",
    "cta": "reservar",
-   "kinds": [],
+   "kinds": [
+    "fijo"
+   ],
    "ask": {},
    "biz_fields": [],
    "equipo": {

@@ -44,7 +44,8 @@
     "mesa",
     "cover",
     "lista",
-    "vip"
+    "vip",
+    "fecha"
    ],
    "ask": {},
    "biz_fields": [],
@@ -314,7 +315,8 @@
    "kinds": [
     "mesa",
     "vip",
-    "evento"
+    "evento",
+    "fecha"
    ],
    "ask": {},
    "biz_fields": [],
@@ -579,7 +581,8 @@
     "mesa",
     "cover",
     "lista",
-    "vip"
+    "vip",
+    "fecha"
    ],
    "ask": {},
    "biz_fields": [],
@@ -843,7 +846,8 @@
    "cta": "llamar",
    "kinds": [
     "mesa",
-    "evento"
+    "evento",
+    "fecha"
    ],
    "ask": {},
    "biz_fields": [],
@@ -1118,7 +1122,8 @@
    "kinds": [
     "mesa",
     "vip",
-    "evento"
+    "evento",
+    "fecha"
    ],
    "ask": {},
    "biz_fields": [],
@@ -1387,7 +1392,8 @@
    "kinds": [
     "mesa",
     "vip",
-    "evento"
+    "evento",
+    "fecha"
    ],
    "ask": {},
    "biz_fields": [],
@@ -1642,7 +1648,8 @@
     "mesa",
     "vip",
     "cover",
-    "lista"
+    "lista",
+    "fecha"
    ],
    "ask": {},
    "biz_fields": [],

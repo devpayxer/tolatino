@@ -1357,6 +1357,12 @@
      "fuera": {
       "seccion": "Extras",
       "extra": true
+     },
+     "attrs": {
+      "u": {
+       "es": "pieza",
+       "en": "piece"
+      }
      }
     }
    ],
@@ -1490,7 +1496,8 @@
         }
        ],
        "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
-       "license_kind": "pa_inflables"
+       "license_kind": "pa_inflables",
+       "license_kind_propuesta": "inspeccion_inflables"
       },
       "razon": "El paquete incluye un inflable: pide el mismo registro de atracciones verificado que Brincolines (18).",
       "tipo_permiso": "registro e inspección de inflables y atracciones del estado",
@@ -1747,6 +1754,12 @@
      "fuera": {
       "seccion": "Extras",
       "extra": true
+     },
+     "attrs": {
+      "u": {
+       "es": "pieza",
+       "en": "piece"
+      }
      }
     }
    ],
@@ -2160,6 +2173,12 @@
      "fuera": {
       "seccion": "Chambelanes",
       "alias": "chambelanes, damas y chambelanes"
+     },
+     "attrs": {
+      "u": {
+       "es": "chambelán",
+       "en": "escort"
+      }
      }
     },
     {
@@ -2887,6 +2906,12 @@
      ],
      "fuera": {
       "seccion": "Coordinación"
+     },
+     "attrs": {
+      "u": {
+       "es": "pieza",
+       "en": "piece"
+      }
      }
     },
     {
@@ -3411,6 +3436,12 @@
        "entrega"
       ],
       "alias": "mesa y sillas, mesa redonda, renta de mesas"
+     },
+     "attrs": {
+      "u": {
+       "es": "juego",
+       "en": "set"
+      }
      }
     },
     {
@@ -3588,6 +3619,12 @@
        "entrega"
       ],
       "alias": "mesa y sillas, mesa redonda, renta de mesas"
+     },
+     "attrs": {
+      "u": {
+       "es": "juego",
+       "en": "set"
+      }
      }
     },
     {
@@ -3649,6 +3686,12 @@
        "entrega"
       ],
       "alias": "manteles, mantel de mesa, tablecloth"
+     },
+     "attrs": {
+      "u": {
+       "es": "mesa",
+       "en": "table"
+      }
      }
     },
     {
@@ -3673,6 +3716,12 @@
        "entrega"
       ],
       "alias": "mesa de coctel, high top, mesa alta"
+     },
+     "attrs": {
+      "u": {
+       "es": "mesa",
+       "en": "table"
+      }
      }
     },
     {
@@ -3697,6 +3746,12 @@
        "entrega"
       ],
       "alias": "charola para buffet, calentador de comida, chafer"
+     },
+     "attrs": {
+      "u": {
+       "es": "charola",
+       "en": "chafing dish"
+      }
      }
     },
     {
@@ -3716,6 +3771,12 @@
        "entrega"
       ],
       "alias": "garrafon de bebidas, dispensador de agua fresca"
+     },
+     "attrs": {
+      "u": {
+       "es": "dispensador",
+       "en": "dispenser"
+      }
      }
     },
     {
@@ -3920,6 +3981,12 @@
        "entrega"
       ],
       "alias": "mesa y sillas, mesa redonda, renta de mesas"
+     },
+     "attrs": {
+      "u": {
+       "es": "juego",
+       "en": "set"
+      }
      }
     },
     {
@@ -3944,6 +4011,12 @@
        "entrega"
       ],
       "alias": "mesa redonda, mesa de 5 pies"
+     },
+     "attrs": {
+      "u": {
+       "es": "mesa",
+       "en": "table"
+      }
      }
     },
     {
@@ -3968,6 +4041,12 @@
        "entrega"
       ],
       "alias": "mesa larga, mesa de buffet"
+     },
+     "attrs": {
+      "u": {
+       "es": "mesa",
+       "en": "table"
+      }
      }
     },
     {
@@ -3992,6 +4071,12 @@
        "entrega"
       ],
       "alias": "mesa de coctel, high top, mesa alta"
+     },
+     "attrs": {
+      "u": {
+       "es": "mesa",
+       "en": "table"
+      }
      }
     },
     {
@@ -4016,6 +4101,12 @@
        "entrega"
       ],
       "alias": "mesita de niños, mesa infantil"
+     },
+     "attrs": {
+      "u": {
+       "es": "juego",
+       "en": "set"
+      }
      }
     },
     {
@@ -4040,6 +4131,12 @@
        "entrega"
       ],
       "alias": "sillas blancas, silla de plastico, folding chairs"
+     },
+     "attrs": {
+      "u": {
+       "es": "silla",
+       "en": "chair"
+      }
      }
     },
     {
@@ -4064,6 +4161,12 @@
        "entrega"
       ],
       "alias": "silla chiavari, silla elegante"
+     },
+     "attrs": {
+      "u": {
+       "es": "silla",
+       "en": "chair"
+      }
      }
     },
     {
@@ -4132,6 +4235,12 @@
        "entrega"
       ],
       "alias": "fundas de silla, chair covers, moños"
+     },
+     "attrs": {
+      "u": {
+       "es": "cubresilla",
+       "en": "chair cover"
+      }
      }
     }
    ],
@@ -4489,6 +4598,12 @@
        "entrega"
       ],
       "alias": "manteles, mantel de mesa, tablecloth"
+     },
+     "attrs": {
+      "u": {
+       "es": "mesa",
+       "en": "table"
+      }
      }
     },
     {
@@ -4515,6 +4630,12 @@
        "entrega"
       ],
       "alias": "fundas de silla, chair covers, moños"
+     },
+     "attrs": {
+      "u": {
+       "es": "cubresilla",
+       "en": "chair cover"
+      }
      }
     },
     {
@@ -4541,6 +4662,12 @@
        "entrega"
       ],
       "alias": "camino de tela, runner"
+     },
+     "attrs": {
+      "u": {
+       "es": "camino",
+       "en": "runner"
+      }
      }
     },
     {
@@ -4567,6 +4694,12 @@
        "entrega"
       ],
       "alias": "servilletas, napkins"
+     },
+     "attrs": {
+      "u": {
+       "es": "servilleta",
+       "en": "napkin"
+      }
      }
     },
     {
@@ -4593,6 +4726,12 @@
        "entrega"
       ],
       "alias": "faldon de mesa, table skirting"
+     },
+     "attrs": {
+      "u": {
+       "es": "falda",
+       "en": "table skirt"
+      }
      }
     },
     {
@@ -4624,6 +4763,12 @@
        "entrega"
       ],
       "alias": "mantel brillante, mantel de sequin"
+     },
+     "attrs": {
+      "u": {
+       "es": "mantel",
+       "en": "tablecloth"
+      }
      }
     },
     {
@@ -4644,6 +4789,12 @@
        "montaje"
       ],
       "alias": "poner los manteles, vestir las mesas"
+     },
+     "attrs": {
+      "u": {
+       "es": "mesa",
+       "en": "table"
+      }
      }
     },
     {
@@ -5021,6 +5172,12 @@
        "entrega"
       ],
       "alias": "baño portatil, porta potty, letrina"
+     },
+     "attrs": {
+      "u": {
+       "es": "baño",
+       "en": "restroom"
+      }
      }
     },
     {
@@ -5056,6 +5213,12 @@
        "entrega"
       ],
       "alias": "baño con lavamanos, porta potty con lavamanos"
+     },
+     "attrs": {
+      "u": {
+       "es": "baño",
+       "en": "restroom"
+      }
      }
     },
     {
@@ -5091,6 +5254,12 @@
        "entrega"
       ],
       "alias": "baño de lujo, baño para bodas, baño elegante"
+     },
+     "attrs": {
+      "u": {
+       "es": "baño",
+       "en": "restroom"
+      }
      }
     },
     {
@@ -5126,6 +5295,12 @@
        "entrega"
       ],
       "alias": "baño ADA, baño para discapacitados"
+     },
+     "attrs": {
+      "u": {
+       "es": "baño",
+       "en": "restroom"
+      }
      }
     },
     {
@@ -5216,6 +5391,12 @@
        "entrega"
       ],
       "alias": "lavamanos portatil, lavabo de evento"
+     },
+     "attrs": {
+      "u": {
+       "es": "estación",
+       "en": "station"
+      }
      }
     },
     {
@@ -5837,6 +6018,12 @@
       "marcas": [
        "montaje"
       ]
+     },
+     "attrs": {
+      "u": {
+       "es": "centro",
+       "en": "centerpiece"
+      }
      }
     },
     {
@@ -5862,6 +6049,12 @@
       "marcas": [
        "montaje"
       ]
+     },
+     "attrs": {
+      "u": {
+       "es": "camino",
+       "en": "runner"
+      }
      }
     },
     {
@@ -5892,6 +6085,12 @@
       "marcas": [
        "montaje"
       ]
+     },
+     "attrs": {
+      "u": {
+       "es": "cubresilla",
+       "en": "chair cover"
+      }
      }
     },
     {
@@ -6083,6 +6282,12 @@
       "marcas": [
        "montaje"
       ]
+     },
+     "attrs": {
+      "u": {
+       "es": "columna",
+       "en": "column"
+      }
      }
     },
     {
@@ -6124,6 +6329,12 @@
       "marcas": [
        "entrega"
       ]
+     },
+     "attrs": {
+      "u": {
+       "es": "globo",
+       "en": "balloon"
+      }
      }
     },
     {
@@ -6170,6 +6381,12 @@
       "marcas": [
        "entrega"
       ]
+     },
+     "attrs": {
+      "u": {
+       "es": "centro",
+       "en": "centerpiece"
+      }
      }
     },
     {
@@ -6523,6 +6740,12 @@
       "marcas": [
        "entrega"
       ]
+     },
+     "attrs": {
+      "u": {
+       "es": "pieza",
+       "en": "piece"
+      }
      }
     },
     {
@@ -6957,6 +7180,12 @@
       "marcas": [
        "licencia"
       ]
+     },
+     "attrs": {
+      "u": {
+       "es": "docena",
+       "en": "dozen"
+      }
      }
     },
     {
@@ -6982,6 +7211,12 @@
       "marcas": [
        "licencia"
       ]
+     },
+     "attrs": {
+      "u": {
+       "es": "docena",
+       "en": "dozen"
+      }
      }
     },
     {
@@ -7007,6 +7242,12 @@
       "marcas": [
        "licencia"
       ]
+     },
+     "attrs": {
+      "u": {
+       "es": "bolsita",
+       "en": "bag"
+      }
      }
     },
     {
@@ -7038,6 +7279,12 @@
        "licencia",
        "entrega"
       ]
+     },
+     "attrs": {
+      "u": {
+       "es": "frasco",
+       "en": "jar"
+      }
      }
     },
     {
@@ -7269,6 +7516,12 @@
       "marcas": [
        "licencia"
       ]
+     },
+     "attrs": {
+      "u": {
+       "es": "persona",
+       "en": "person"
+      }
      }
     },
     {
@@ -7471,6 +7724,12 @@
        "entrega"
       ],
       "alias": "corsage y boutonniere"
+     },
+     "attrs": {
+      "u": {
+       "es": "pieza",
+       "en": "piece"
+      }
      }
     },
     {
@@ -7494,6 +7753,12 @@
       "marcas": [
        "entrega"
       ]
+     },
+     "attrs": {
+      "u": {
+       "es": "ramo",
+       "en": "bouquet"
+      }
      }
     },
     {
@@ -7542,6 +7807,12 @@
       "marcas": [
        "entrega"
       ]
+     },
+     "attrs": {
+      "u": {
+       "es": "centro",
+       "en": "centerpiece"
+      }
      }
     },
     {
@@ -7878,6 +8149,12 @@
      "preguntas": [],
      "fuera": {
       "seccion": "Papelería del evento"
+     },
+     "attrs": {
+      "u": {
+       "es": "etiqueta",
+       "en": "label"
+      }
      }
     },
     {
@@ -7893,6 +8170,12 @@
      "preguntas": [],
      "fuera": {
       "seccion": "Papelería del evento"
+     },
+     "attrs": {
+      "u": {
+       "es": "tarjeta",
+       "en": "card"
+      }
      }
     },
     {
@@ -8008,6 +8291,12 @@
       "marcas": [
        "entrega"
       ]
+     },
+     "attrs": {
+      "u": {
+       "es": "globo",
+       "en": "balloon"
+      }
      }
     },
     {
@@ -8070,6 +8359,12 @@
      "fuera": {
       "seccion": "Globos",
       "alias": "globos"
+     },
+     "attrs": {
+      "u": {
+       "es": "bolsa",
+       "en": "bag"
+      }
      }
     },
     {
@@ -8723,7 +9018,8 @@
         }
        ],
        "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
-       "license_kind": "pa_inflables"
+       "license_kind": "pa_inflables",
+       "license_kind_propuesta": "inspeccion_inflables"
       },
       "razon": "Es una atracción mecánica que los estados registran e inspeccionan como los inflables; con ese registro verificado y operador del negocio se puede ofrecer.",
       "tipo_permiso": "registro e inspección de atracciones mecánicas e inflables del estado",
@@ -8786,7 +9082,8 @@
         }
        ],
        "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
-       "license_kind": "pa_inflables"
+       "license_kind": "pa_inflables",
+       "license_kind_propuesta": "inspeccion_inflables"
       },
       "razon": "Es un inflable igual que un brincolín: basta el registro de atracciones del estado verificado.",
       "tipo_permiso": "registro e inspección de inflables y atracciones del estado",
@@ -8829,7 +9126,8 @@
         }
        ],
        "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
-       "license_kind": "pa_inflables"
+       "license_kind": "pa_inflables",
+       "license_kind_propuesta": "inspeccion_inflables"
       },
       "razon": "Está entre atracción y renta simple; algunos estados lo registran como atracción, así que va al más estricto: solo con el registro de atracciones verificado.",
       "tipo_permiso": "registro e inspección de atracciones e inflables del estado",
@@ -8903,7 +9201,8 @@
         }
        ],
        "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
-       "license_kind": "alimentos"
+       "license_kind": "alimentos",
+       "license_kind_propuesta": "alimentos"
       },
       "razon": "La persona sirve a los invitados lo que sale de las máquinas, y servir comida en un evento se resuelve con licencia de alimentos verificada.",
       "tipo_permiso": "licencia de alimentos del estado o del condado",
@@ -9169,6 +9468,12 @@
       "marcas": [
        "licencia"
       ]
+     },
+     "attrs": {
+      "u": {
+       "es": "docena",
+       "en": "dozen"
+      }
      }
     },
     {
@@ -9213,6 +9518,12 @@
       "marcas": [
        "licencia"
       ]
+     },
+     "attrs": {
+      "u": {
+       "es": "docena",
+       "en": "dozen"
+      }
      }
     },
     {
@@ -9354,6 +9665,12 @@
        "montaje"
       ],
       "alias": "tacos para fiesta"
+     },
+     "attrs": {
+      "u": {
+       "es": "persona",
+       "en": "person"
+      }
      }
     },
     {
@@ -9409,6 +9726,12 @@
        "licencia",
        "montaje"
       ]
+     },
+     "attrs": {
+      "u": {
+       "es": "persona",
+       "en": "person"
+      }
      }
     },
     {
@@ -9428,6 +9751,12 @@
        "licencia",
        "montaje"
       ]
+     },
+     "attrs": {
+      "u": {
+       "es": "persona",
+       "en": "person"
+      }
      }
     },
     {
@@ -9607,7 +9936,8 @@
    "cta": "reservar",
    "kinds": [
     "pack",
-    "cotiza"
+    "cotiza",
+    "hora"
    ],
    "ask": {},
    "biz_fields": [],
@@ -9779,8 +10109,9 @@
       "fuera": {
        "seccion": "Bartender",
        "marcas": [
-        "alcohol"
-       ]
+        "21+"
+       ],
+       "alcohol": true
       },
       "control": {
        "grupo": "abogado",
@@ -9802,8 +10133,9 @@
       "fuera": {
        "seccion": "Bartender",
        "marcas": [
-        "alcohol"
-       ]
+        "21+"
+       ],
+       "alcohol": true
       },
       "control": {
        "grupo": "abogado",
@@ -9825,8 +10157,9 @@
       "fuera": {
        "seccion": "Bartender",
        "marcas": [
-        "alcohol"
-       ]
+        "21+"
+       ],
+       "alcohol": true
       },
       "control": {
        "grupo": "abogado",
@@ -9849,9 +10182,10 @@
        "seccion": "Extras",
        "extra": true,
        "marcas": [
-        "alcohol"
+        "21+"
        ],
-       "alias": "hora adicional, tiempo extra"
+       "alias": "hora adicional, tiempo extra",
+       "alcohol": true
       },
       "control": {
        "grupo": "abogado",
@@ -10103,7 +10437,8 @@
    "cta": "reservar",
    "kinds": [
     "pack",
-    "cotiza"
+    "cotiza",
+    "hora"
    ],
    "ask": {
     "ubic": "req"
@@ -10267,10 +10602,11 @@
       "fuera": {
        "seccion": "Barras móviles",
        "marcas": [
-        "alcohol",
         "entrega",
-        "montaje"
-       ]
+        "montaje",
+        "21+"
+       ],
+       "alcohol": true
       },
       "control": {
        "grupo": "abogado",
@@ -10297,10 +10633,11 @@
       "fuera": {
        "seccion": "Barras móviles",
        "marcas": [
-        "alcohol",
         "entrega",
-        "montaje"
-       ]
+        "montaje",
+        "21+"
+       ],
+       "alcohol": true
       },
       "control": {
        "grupo": "abogado",
@@ -10323,8 +10660,9 @@
        "seccion": "Extras",
        "extra": true,
        "marcas": [
-        "alcohol"
-       ]
+        "21+"
+       ],
+       "alcohol": true
       },
       "control": {
        "grupo": "abogado",
@@ -10347,9 +10685,10 @@
        "seccion": "Extras",
        "extra": true,
        "marcas": [
-        "alcohol"
+        "21+"
        ],
-       "alias": "hora adicional, tiempo extra"
+       "alias": "hora adicional, tiempo extra",
+       "alcohol": true
       },
       "control": {
        "grupo": "abogado",
@@ -10657,7 +10996,8 @@
     "fijo",
     "unid",
     "visita",
-    "hora"
+    "hora",
+    "cotiza"
    ],
    "ask": {
     "ubic": "opt",
@@ -10792,6 +11132,12 @@
        "adulto",
        "montaje"
       ]
+     },
+     "attrs": {
+      "u": {
+       "es": "cañón",
+       "en": "cannon"
+      }
      }
     },
     {
@@ -11063,6 +11409,12 @@
        "montaje"
       ],
       "alias": "uplighting"
+     },
+     "attrs": {
+      "u": {
+       "es": "luz",
+       "en": "light"
+      }
      }
     },
     {
@@ -11170,6 +11522,12 @@
      "fuera": {
       "seccion": "Extras",
       "extra": true
+     },
+     "attrs": {
+      "u": {
+       "es": "micrófono",
+       "en": "microphone"
+      }
      }
     }
    ],
@@ -11445,6 +11803,12 @@
      "fuera": {
       "seccion": "Extras",
       "extra": true
+     },
+     "attrs": {
+      "u": {
+       "es": "micrófono",
+       "en": "microphone"
+      }
      }
     }
    ],
@@ -11723,6 +12087,12 @@
       "marcas": [
        "entrega"
       ]
+     },
+     "attrs": {
+      "u": {
+       "es": "micrófono",
+       "en": "microphone"
+      }
      }
     },
     {
@@ -11739,6 +12109,12 @@
      "fuera": {
       "seccion": "Extras",
       "extra": true
+     },
+     "attrs": {
+      "u": {
+       "es": "bocina",
+       "en": "speaker"
+      }
      }
     }
    ],
@@ -11979,6 +12355,12 @@
      "preguntas": [],
      "fuera": {
       "seccion": "Por evento"
+     },
+     "attrs": {
+      "u": {
+       "es": "canción",
+       "en": "song"
+      }
      }
     },
     {
@@ -12046,6 +12428,12 @@
      "fuera": {
       "seccion": "Extras",
       "extra": true
+     },
+     "attrs": {
+      "u": {
+       "es": "músico",
+       "en": "musician"
+      }
      }
     }
    ],
@@ -12307,6 +12695,12 @@
      "fuera": {
       "seccion": "Extras",
       "extra": true
+     },
+     "attrs": {
+      "u": {
+       "es": "músico",
+       "en": "musician"
+      }
      }
     }
    ],
@@ -12494,6 +12888,12 @@
      "preguntas": [],
      "fuera": {
       "seccion": "Paquetes"
+     },
+     "attrs": {
+      "u": {
+       "es": "canción",
+       "en": "song"
+      }
      }
     },
     {
@@ -12966,6 +13366,12 @@
      "preguntas": [],
      "fuera": {
       "seccion": "Paquetes"
+     },
+     "attrs": {
+      "u": {
+       "es": "canción",
+       "en": "song"
+      }
      }
     },
     {
@@ -13229,6 +13635,12 @@
      "fuera": {
       "seccion": "Extras",
       "extra": true
+     },
+     "attrs": {
+      "u": {
+       "es": "micrófono",
+       "en": "microphone"
+      }
      }
     },
     {
@@ -13439,6 +13851,12 @@
      "fuera": {
       "seccion": "Extras",
       "extra": true
+     },
+     "attrs": {
+      "u": {
+       "es": "niño",
+       "en": "child"
+      }
      }
     },
     {
@@ -13829,6 +14247,12 @@
      "preguntas": [],
      "fuera": {
       "seccion": "Por niño"
+     },
+     "attrs": {
+      "u": {
+       "es": "niño",
+       "en": "child"
+      }
      }
     },
     {
@@ -13844,6 +14268,12 @@
      "preguntas": [],
      "fuera": {
       "seccion": "Por niño"
+     },
+     "attrs": {
+      "u": {
+       "es": "niño",
+       "en": "child"
+      }
      }
     },
     {
@@ -14338,6 +14768,12 @@
       "seccion": "Extras",
       "extra": true,
       "alias": "zancos"
+     },
+     "attrs": {
+      "u": {
+       "es": "zanquero",
+       "en": "stilt walker"
+      }
      }
     }
    ],
@@ -14575,6 +15011,12 @@
      "fuera": {
       "seccion": "Extras",
       "extra": true
+     },
+     "attrs": {
+      "u": {
+       "es": "niño",
+       "en": "child"
+      }
      }
     }
    ],
@@ -15908,77 +16350,312 @@
    "horas": {
     "es": "Tiempo",
     "en": "Length",
-    "op": "2 horas / 2 hours; 3 horas / 3 hours; 4 horas / 4 hours; 5 horas / 5 hours; 6 horas / 6 hours"
+    "op": [
+     {
+      "es": "2 horas",
+      "en": "2 hours"
+     },
+     {
+      "es": "3 horas",
+      "en": "3 hours"
+     },
+     {
+      "es": "4 horas",
+      "en": "4 hours"
+     },
+     {
+      "es": "5 horas",
+      "en": "5 hours"
+     },
+     {
+      "es": "6 horas",
+      "en": "6 hours"
+     }
+    ]
    },
    "invitados": {
     "es": "Invitados",
     "en": "Guests",
-    "op": "Hasta 50 / Up to 50; Hasta 100 / Up to 100; Hasta 150 / Up to 150; Hasta 200 / Up to 200; Más de 200 / Over 200"
+    "op": [
+     {
+      "es": "Hasta 50",
+      "en": "Up to 50"
+     },
+     {
+      "es": "Hasta 100",
+      "en": "Up to 100"
+     },
+     {
+      "es": "Hasta 150",
+      "en": "Up to 150"
+     },
+     {
+      "es": "Hasta 200",
+      "en": "Up to 200"
+     },
+     {
+      "es": "Más de 200",
+      "en": "Over 200"
+     }
+    ]
    },
    "dia": {
     "es": "Día",
     "en": "Day",
-    "op": "Viernes / Friday; Sábado / Saturday; Domingo / Sunday; Entre semana / Weekday"
+    "op": [
+     {
+      "es": "Viernes",
+      "en": "Friday"
+     },
+     {
+      "es": "Sábado",
+      "en": "Saturday"
+     },
+     {
+      "es": "Domingo",
+      "en": "Sunday"
+     },
+     {
+      "es": "Entre semana",
+      "en": "Weekday"
+     }
+    ]
    },
    "silla": {
     "es": "Tipo de silla",
     "en": "Chair type",
-    "op": "Plegable / Folding; Plegable acolchada / Padded folding; Tiffany / Tiffany"
+    "op": [
+     {
+      "es": "Plegable",
+      "en": "Folding"
+     },
+     {
+      "es": "Plegable acolchada",
+      "en": "Padded folding"
+     },
+     {
+      "es": "Tiffany",
+      "en": "Tiffany"
+     }
+    ]
    },
    "mantel": {
     "es": "Forma del mantel",
     "en": "Tablecloth shape",
-    "op": "Redondo / Round; Rectangular / Rectangular"
+    "op": [
+     {
+      "es": "Redondo",
+      "en": "Round"
+     },
+     {
+      "es": "Rectangular",
+      "en": "Rectangular"
+     }
+    ]
    },
    "color": {
     "es": "Color",
     "en": "Color",
-    "op": "Blanco / White; Dorado / Gold; Plateado / Silver; Rosado / Pink; Azul / Blue"
+    "op": [
+     {
+      "es": "Blanco",
+      "en": "White"
+     },
+     {
+      "es": "Dorado",
+      "en": "Gold"
+     },
+     {
+      "es": "Plateado",
+      "en": "Silver"
+     },
+     {
+      "es": "Rosado",
+      "en": "Pink"
+     },
+     {
+      "es": "Azul",
+      "en": "Blue"
+     }
+    ]
    },
    "tamano": {
     "es": "Tamaño",
     "en": "Size",
-    "op": "Pequeño / Small; Mediano / Medium; Grande / Large"
+    "op": [
+     {
+      "es": "Pequeño",
+      "en": "Small"
+     },
+     {
+      "es": "Mediano",
+      "en": "Medium"
+     },
+     {
+      "es": "Grande",
+      "en": "Large"
+     }
+    ]
    },
    "carpa": {
     "es": "Tamaño de carpa",
     "en": "Tent size",
-    "op": "10 × 10 / 10 × 10; 20 × 20 / 20 × 20; 20 × 30 / 20 × 30; 20 × 40 / 20 × 40"
+    "op": [
+     {
+      "es": "10 × 10",
+      "en": "10 × 10"
+     },
+     {
+      "es": "20 × 20",
+      "en": "20 × 20"
+     },
+     {
+      "es": "20 × 30",
+      "en": "20 × 30"
+     },
+     {
+      "es": "20 × 40",
+      "en": "20 × 40"
+     }
+    ]
    },
    "agua": {
     "es": "Uso",
     "en": "Use",
-    "op": "Seco / Dry; Con agua / Wet"
+    "op": [
+     {
+      "es": "Seco",
+      "en": "Dry"
+     },
+     {
+      "es": "Con agua",
+      "en": "Wet"
+     }
+    ]
    },
    "musicos": {
     "es": "Músicos",
     "en": "Musicians",
-    "op": "5 músicos / 5 musicians; 7 músicos / 7 musicians; 9 músicos / 9 musicians; 12 músicos / 12 musicians"
+    "op": [
+     {
+      "es": "5 músicos",
+      "en": "5 musicians"
+     },
+     {
+      "es": "7 músicos",
+      "en": "7 musicians"
+     },
+     {
+      "es": "9 músicos",
+      "en": "9 musicians"
+     },
+     {
+      "es": "12 músicos",
+      "en": "12 musicians"
+     }
+    ]
    },
    "pisos": {
     "es": "Pisos",
     "en": "Tiers",
-    "op": "1 piso / 1 tier; 2 pisos / 2 tiers; 3 pisos / 3 tiers; 4 pisos / 4 tiers"
+    "op": [
+     {
+      "es": "1 piso",
+      "en": "1 tier"
+     },
+     {
+      "es": "2 pisos",
+      "en": "2 tiers"
+     },
+     {
+      "es": "3 pisos",
+      "en": "3 tiers"
+     },
+     {
+      "es": "4 pisos",
+      "en": "4 tiers"
+     }
+    ]
    },
    "carne": {
     "es": "Carne",
     "en": "Meat",
-    "op": "Asada / Asada; Pastor / Pastor; Pollo / Chicken; Chorizo / Chorizo"
+    "op": [
+     {
+      "es": "Asada",
+      "en": "Asada"
+     },
+     {
+      "es": "Pastor",
+      "en": "Pastor"
+     },
+     {
+      "es": "Pollo",
+      "en": "Chicken"
+     },
+     {
+      "es": "Chorizo",
+      "en": "Chorizo"
+     }
+    ]
    },
    "formato": {
     "es": "Entrega",
     "en": "Delivery",
-    "op": "Digital / Digital; Impreso / Printed; Digital e impreso / Digital and printed"
+    "op": [
+     {
+      "es": "Digital",
+      "en": "Digital"
+     },
+     {
+      "es": "Impreso",
+      "en": "Printed"
+     },
+     {
+      "es": "Digital e impreso",
+      "en": "Digital and printed"
+     }
+    ]
    },
    "vehiculo": {
     "es": "Vehículo",
     "en": "Vehicle",
-    "op": "Limosina / Limo; SUV limosina / SUV limo; Party bus / Party bus; Carro clásico / Classic car"
+    "op": [
+     {
+      "es": "Limosina",
+      "en": "Limo"
+     },
+     {
+      "es": "SUV limosina",
+      "en": "SUV limo"
+     },
+     {
+      "es": "Party bus",
+      "en": "Party bus"
+     },
+     {
+      "es": "Carro clásico",
+      "en": "Classic car"
+     }
+    ]
    },
    "potencia": {
     "es": "Potencia",
     "en": "Power",
-    "op": "5 kW / 5 kW; 10 kW / 10 kW; 20 kW / 20 kW"
+    "op": [
+     {
+      "es": "5 kW",
+      "en": "5 kW"
+     },
+     {
+      "es": "10 kW",
+      "en": "10 kW"
+     },
+     {
+      "es": "20 kW",
+      "en": "20 kW"
+     }
+    ]
    },
    "parejas": {
     "es": "Tamaño de la corte",

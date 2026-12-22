@@ -9935,7 +9935,8 @@
         }
        ],
        "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
-       "license_kind": "pa_plcb_food"
+       "license_kind": "pa_plcb_food",
+       "license_kind_propuesta": "pa_plcb_food"
       },
       "razon": "La copa de vino sale solo si el restaurante tiene su licencia de licor verificada y se confirma 21+.",
       "tipo_permiso": "licencia de licor del estado",
@@ -11855,7 +11856,8 @@
         }
        ],
        "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
-       "license_kind": "pa_plcb_food"
+       "license_kind": "pa_plcb_food",
+       "license_kind_propuesta": "pa_plcb_food"
       },
       "razon": "La sangría lleva vino; sale solo con la licencia de licor del restaurante verificada y confirmación 21+.",
       "tipo_permiso": "licencia de licor del estado",

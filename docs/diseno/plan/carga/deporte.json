@@ -3500,7 +3500,8 @@
    "cta": "reservar",
    "kinds": [
     "clase",
-    "curso"
+    "curso",
+    "mes"
    ],
    "ask": {},
    "biz_fields": [],
@@ -3910,7 +3911,8 @@
    "cta": "reservar",
    "kinds": [
     "clase",
-    "curso"
+    "curso",
+    "mes"
    ],
    "ask": {},
    "biz_fields": [],
@@ -4346,7 +4348,8 @@
    "cta": "reservar",
    "kinds": [
     "clase",
-    "curso"
+    "curso",
+    "mes"
    ],
    "ask": {},
    "biz_fields": [],
@@ -4799,7 +4802,8 @@
    "cta": "reservar",
    "kinds": [
     "clase",
-    "curso"
+    "curso",
+    "mes"
    ],
    "ask": {},
    "biz_fields": [],
@@ -5177,7 +5181,8 @@
    "cta": "reservar",
    "kinds": [
     "clase",
-    "curso"
+    "curso",
+    "mes"
    ],
    "ask": {},
    "biz_fields": [],
@@ -5603,7 +5608,8 @@
    "cta": "reservar",
    "kinds": [
     "clase",
-    "curso"
+    "curso",
+    "mes"
    ],
    "ask": {},
    "biz_fields": [],
@@ -10529,7 +10535,8 @@
    "kinds": [
     "clase",
     "curso",
-    "semana"
+    "semana",
+    "mes"
    ],
    "ask": {},
    "biz_fields": [],
@@ -10857,7 +10864,8 @@
    "kinds": [
     "clase",
     "hora",
-    "curso"
+    "curso",
+    "mes"
    ],
    "ask": {},
    "biz_fields": [],

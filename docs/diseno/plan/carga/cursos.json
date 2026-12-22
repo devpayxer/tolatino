@@ -3214,7 +3214,8 @@
    "cta": "reservar",
    "kinds": [
     "curso",
-    "hora"
+    "hora",
+    "cons"
    ],
    "ask": {},
    "biz_fields": [],

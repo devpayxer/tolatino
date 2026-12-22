@@ -263,6 +263,9 @@
       "marcas": [
        "menores"
       ]
+     },
+     "attrs": {
+      "sem": 30
      }
     },
     {
@@ -290,6 +293,9 @@
       "marcas": [
        "menores"
       ]
+     },
+     "attrs": {
+      "sem": 32
      }
     },
     {
@@ -317,6 +323,9 @@
       "marcas": [
        "menores"
       ]
+     },
+     "attrs": {
+      "sem": 32
      }
     },
     {
@@ -387,6 +396,9 @@
      "fuera": {
       "seccion": "Preparación y catequesis",
       "alias": "pláticas prematrimoniales"
+     },
+     "attrs": {
+      "sem": 6
      }
     },
     {
@@ -427,6 +439,9 @@
      "fuera": {
       "seccion": "Preparación y catequesis",
       "alias": "RICA"
+     },
+     "attrs": {
+      "sem": 30
      }
     }
    ],
@@ -1056,6 +1071,9 @@
      "preguntas": [],
      "fuera": {
       "seccion": "Grupos y escuelas"
+     },
+     "attrs": {
+      "sem": 8
      }
     }
    ],
@@ -1692,6 +1710,9 @@
        "menores"
       ],
       "alias": "VBS"
+     },
+     "attrs": {
+      "sem": 1
      }
     }
    ],
@@ -1974,6 +1995,9 @@
      "preguntas": [],
      "fuera": {
       "seccion": "Grupos y escuelas"
+     },
+     "attrs": {
+      "sem": 4
      }
     }
    ],
@@ -2625,6 +2649,9 @@
      "preguntas": [],
      "fuera": {
       "seccion": "Grupos y escuelas"
+     },
+     "attrs": {
+      "sem": 4
      }
     }
    ],
@@ -2974,6 +3001,9 @@
      "fuera": {
       "seccion": "Clases y ordenanzas",
       "alias": "EnglishConnect"
+     },
+     "attrs": {
+      "sem": 12
      }
     },
     {
@@ -2997,6 +3027,9 @@
        }
       ],
       "alias": "FamilySearch"
+     },
+     "attrs": {
+      "sem": 4
      }
     },
     {
@@ -3427,6 +3460,9 @@
         "en": "Language"
        }
       ]
+     },
+     "attrs": {
+      "sem": 12
      }
     },
     {
@@ -3450,6 +3486,9 @@
       "marcas": [
        "menores"
       ]
+     },
+     "attrs": {
+      "sem": 36
      }
     },
     {
@@ -3666,6 +3705,9 @@
         "en": "Language"
        }
       ]
+     },
+     "attrs": {
+      "sem": 10
      }
     },
     {
@@ -3689,6 +3731,9 @@
       "marcas": [
        "menores"
       ]
+     },
+     "attrs": {
+      "sem": 36
      }
     },
     {
@@ -3712,6 +3757,9 @@
       "marcas": [
        "menores"
       ]
+     },
+     "attrs": {
+      "sem": 32
      }
     },
     {
@@ -3819,7 +3867,8 @@
         "es": "Tamaño",
         "en": "Size"
        }
-      ]
+      ],
+      "forma": "tot"
      }
     },
     {
@@ -3841,7 +3890,8 @@
         "es": "Tamaño",
         "en": "Size"
        }
-      ]
+      ],
+      "forma": "tot"
      }
     },
     {
@@ -3863,7 +3913,8 @@
         "es": "Tamaño",
         "en": "Size"
        }
-      ]
+      ],
+      "forma": "tot"
      }
     },
     {
@@ -3885,7 +3936,8 @@
         "es": "Tamaño",
         "en": "Size"
        }
-      ]
+      ],
+      "forma": "tot"
      }
     },
     {
@@ -3907,7 +3959,8 @@
         "es": "Tamaño",
         "en": "Size"
        }
-      ]
+      ],
+      "forma": "tot"
      }
     },
     {
@@ -3929,7 +3982,8 @@
         "es": "Color del rosario",
         "en": "Rosary color"
        }
-      ]
+      ],
+      "forma": "tot"
      }
     },
     {
@@ -3951,7 +4005,8 @@
         "es": "Metal",
         "en": "Metal"
        }
-      ]
+      ],
+      "forma": "tot"
      }
     },
     {
@@ -3966,7 +4021,8 @@
      "dur": null,
      "preguntas": [],
      "fuera": {
-      "seccion": "Rosarios y medallas"
+      "seccion": "Rosarios y medallas",
+      "forma": "tot"
      }
     },
     {
@@ -3989,7 +4045,8 @@
         "en": "Candle color"
        }
       ],
-      "alias": "vela"
+      "alias": "vela",
+      "forma": "tot"
      }
     },
     {
@@ -4004,7 +4061,8 @@
      "dur": null,
      "preguntas": [],
      "fuera": {
-      "seccion": "Velas e incienso"
+      "seccion": "Velas e incienso",
+      "forma": "tot"
      }
     },
     {
@@ -4019,7 +4077,8 @@
      "dur": null,
      "preguntas": [],
      "fuera": {
-      "seccion": "Biblias y libros"
+      "seccion": "Biblias y libros",
+      "forma": "tot"
      }
     },
     {
@@ -4035,7 +4094,8 @@
      "preguntas": [],
      "fuera": {
       "seccion": "Biblias y libros",
-      "alias": "devocionario"
+      "alias": "devocionario",
+      "forma": "tot"
      }
     },
     {
@@ -4062,7 +4122,8 @@
         "es": "Talla",
         "en": "Size"
        }
-      ]
+      ],
+      "forma": "tot"
      }
     },
     {
@@ -4090,7 +4151,8 @@
         "en": "Baby size"
        }
       ],
-      "alias": "ropón"
+      "alias": "ropón",
+      "forma": "tot"
      }
     }
    ],
@@ -4170,7 +4232,8 @@
         "en": "Candle color"
        }
       ],
-      "alias": "velón"
+      "alias": "velón",
+      "forma": "tot"
      }
     },
     {
@@ -4193,7 +4256,8 @@
         "en": "Candle color"
        }
       ],
-      "alias": "vela"
+      "alias": "vela",
+      "forma": "tot"
      }
     },
     {
@@ -4208,7 +4272,8 @@
      "dur": null,
      "preguntas": [],
      "fuera": {
-      "seccion": "Velas y aceites"
+      "seccion": "Velas y aceites",
+      "forma": "tot"
      }
     },
     {
@@ -4223,7 +4288,8 @@
      "dur": null,
      "preguntas": [],
      "fuera": {
-      "seccion": "Velas y aceites"
+      "seccion": "Velas y aceites",
+      "forma": "tot"
      }
     },
     {
@@ -4238,7 +4304,8 @@
      "dur": null,
      "preguntas": [],
      "fuera": {
-      "seccion": "Velas y aceites"
+      "seccion": "Velas y aceites",
+      "forma": "tot"
      }
     },
     {
@@ -4253,7 +4320,8 @@
      "dur": null,
      "preguntas": [],
      "fuera": {
-      "seccion": "Velas y aceites"
+      "seccion": "Velas y aceites",
+      "forma": "tot"
      }
     },
     {
@@ -4268,7 +4336,8 @@
      "dur": null,
      "preguntas": [],
      "fuera": {
-      "seccion": "Velas y aceites"
+      "seccion": "Velas y aceites",
+      "forma": "tot"
      }
     },
     {
@@ -4290,7 +4359,8 @@
         "es": "Tamaño",
         "en": "Size"
        }
-      ]
+      ],
+      "forma": "tot"
      }
     },
     {
@@ -4312,7 +4382,8 @@
         "es": "Color del rosario",
         "en": "Rosary color"
        }
-      ]
+      ],
+      "forma": "tot"
      }
     },
     {
@@ -4333,7 +4404,8 @@
         "ambito": "US",
         "regla": "FTC/FDA: sin afirmaciones de salud o efecto en la hierba."
        }
-      ]
+      ],
+      "forma": "tot"
      },
      "control": {
       "grupo": "normal",
@@ -4462,6 +4534,9 @@
         "en": "Language"
        }
       ]
+     },
+     "attrs": {
+      "sem": 4
      }
     },
     {
@@ -4484,6 +4559,9 @@
         "en": "Language"
        }
       ]
+     },
+     "attrs": {
+      "sem": 12
      }
     },
     {
@@ -4504,6 +4582,9 @@
      ],
      "fuera": {
       "seccion": "Formación"
+     },
+     "attrs": {
+      "sem": 12
      }
     },
     {
@@ -4792,6 +4873,9 @@
       "marcas": [
        "menores"
       ]
+     },
+     "attrs": {
+      "sem": 8
      }
     },
     {
@@ -5428,6 +5512,9 @@
       "marcas": [
        "menores"
       ]
+     },
+     "attrs": {
+      "sem": 10
      }
     },
     {
@@ -5453,6 +5540,9 @@
       "marcas": [
        "menores"
       ]
+     },
+     "attrs": {
+      "sem": 10
      }
     },
     {
@@ -5478,6 +5568,9 @@
       "marcas": [
        "menores"
       ]
+     },
+     "attrs": {
+      "sem": 10
      }
     },
     {
@@ -5688,6 +5781,9 @@
         "en": "Language"
        }
       ]
+     },
+     "attrs": {
+      "sem": 8
      }
     },
     {
@@ -5710,6 +5806,9 @@
         "en": "Language"
        }
       ]
+     },
+     "attrs": {
+      "sem": 12
      }
     },
     {
@@ -5725,6 +5824,9 @@
      "preguntas": [],
      "fuera": {
       "seccion": "Cursos"
+     },
+     "attrs": {
+      "sem": 6
      }
     }
    ],
@@ -5882,6 +5984,9 @@
        "menores"
       ],
       "alias": "VBS"
+     },
+     "attrs": {
+      "sem": 1
      }
     },
     {
@@ -5946,6 +6051,9 @@
      "preguntas": [],
      "fuera": {
       "seccion": "Para padres y maestros"
+     },
+     "attrs": {
+      "sem": 2
      }
     }
    ],
@@ -6033,6 +6141,9 @@
        "menores"
       ],
       "alias": "catecismo"
+     },
+     "attrs": {
+      "sem": 30
      }
     },
     {
@@ -6051,6 +6162,9 @@
       "marcas": [
        "menores"
       ]
+     },
+     "attrs": {
+      "sem": 32
      }
     },
     {
@@ -6069,6 +6183,9 @@
       "marcas": [
        "menores"
       ]
+     },
+     "attrs": {
+      "sem": 32
      }
     },
     {
@@ -6092,6 +6209,9 @@
        }
       ],
       "alias": "RICA"
+     },
+     "attrs": {
+      "sem": 30
      }
     },
     {
@@ -6120,6 +6240,9 @@
        }
       ],
       "alias": "pláticas prematrimoniales"
+     },
+     "attrs": {
+      "sem": 6
      }
     },
     {
@@ -6155,6 +6278,9 @@
      "preguntas": [],
      "fuera": {
       "seccion": "Adultos y parejas"
+     },
+     "attrs": {
+      "sem": 20
      }
     },
     {
@@ -6488,6 +6614,9 @@
       "marcas": [
        "menores"
       ]
+     },
+     "attrs": {
+      "sem": 32
      }
     },
     {
@@ -6506,6 +6635,9 @@
       "marcas": [
        "menores"
       ]
+     },
+     "attrs": {
+      "sem": 32
      }
     },
     {
@@ -6857,6 +6989,9 @@
        }
       ],
       "alias": "pláticas prematrimoniales"
+     },
+     "attrs": {
+      "sem": 6
      }
     },
     {
@@ -7540,6 +7675,9 @@
        "no_terapia"
       ],
       "alias": "12 pasos"
+     },
+     "attrs": {
+      "sem": 12
      }
     },
     {
@@ -10476,6 +10614,9 @@
       "marcas": [
        "no_legal"
       ]
+     },
+     "attrs": {
+      "sem": 10
      }
     },
     {
@@ -10496,6 +10637,9 @@
      ],
      "fuera": {
       "seccion": "Charlas y clases"
+     },
+     "attrs": {
+      "sem": 12
      }
     },
     {
@@ -11021,42 +11165,154 @@
    "idioma": {
     "es": "Idioma",
     "en": "Language",
-    "op": "Español, Inglés, Bilingüe"
+    "op": [
+     {
+      "es": "Español",
+      "en": "Spanish"
+     },
+     {
+      "es": "Inglés",
+      "en": "English"
+     },
+     {
+      "es": "Bilingüe",
+      "en": "Bilingual"
+     }
+    ]
    },
    "edad_grupo": {
     "es": "Edad",
     "en": "Age group",
-    "op": "Niños, Adolescentes, Adultos"
+    "op": [
+     {
+      "es": "Niños",
+      "en": "Children"
+     },
+     {
+      "es": "Adolescentes",
+      "en": "Teens"
+     },
+     {
+      "es": "Adultos",
+      "en": "Adults"
+     }
+    ]
    },
    "quien_viene": {
     "es": "Quiénes vienen",
     "en": "Who is coming",
-    "op": "Solo tú, En pareja, En familia"
+    "op": [
+     {
+      "es": "Solo tú",
+      "en": "Just you"
+     },
+     {
+      "es": "En pareja",
+      "en": "As a couple"
+     },
+     {
+      "es": "En familia",
+      "en": "As a family"
+     }
+    ]
    },
    "lugar": {
     "es": "Dónde",
     "en": "Where",
-    "op": "En la iglesia, En tu casa, En el hospital, Por teléfono o en línea"
+    "op": [
+     {
+      "es": "En la iglesia",
+      "en": "At the church"
+     },
+     {
+      "es": "En tu casa",
+      "en": "At your home"
+     },
+     {
+      "es": "En el hospital",
+      "en": "At the hospital"
+     },
+     {
+      "es": "Por teléfono o en línea",
+      "en": "By phone or online"
+     }
+    ]
    },
    "ceremonia": {
     "es": "Ceremonia",
     "en": "Ceremony",
-    "op": "Con misa, Sin misa"
+    "op": [
+     {
+      "es": "Con misa",
+      "en": "With Mass"
+     },
+     {
+      "es": "Sin misa",
+      "en": "Without Mass"
+     }
+    ]
    },
    "velorio": {
     "es": "Velorio",
     "en": "Viewing",
-    "op": "Sin velorio, Un día, Dos días"
+    "op": [
+     {
+      "es": "Sin velorio",
+      "en": "No viewing"
+     },
+     {
+      "es": "Un día",
+      "en": "One day"
+     },
+     {
+      "es": "Dos días",
+      "en": "Two days"
+     }
+    ]
    },
    "destino": {
     "es": "Destino",
     "en": "Destination",
-    "op": "República Dominicana, Puerto Rico, México, Centroamérica, Sudamérica"
+    "op": [
+     {
+      "es": "República Dominicana",
+      "en": "Dominican Republic"
+     },
+     {
+      "es": "Puerto Rico",
+      "en": "Puerto Rico"
+     },
+     {
+      "es": "México",
+      "en": "Mexico"
+     },
+     {
+      "es": "Centroamérica",
+      "en": "Central America"
+     },
+     {
+      "es": "Sudamérica",
+      "en": "South America"
+     }
+    ]
    },
    "turno": {
     "es": "Turno",
     "en": "Shift",
-    "op": "Mañana, Tarde, Noche"
+    "op": [
+     {
+      "es": "Mañana",
+      "en": "Morning"
+     },
+     {
+      "es": "Tarde",
+      "en": "Afternoon"
+     },
+     {
+      "es": "Noche",
+      "en": "Evening"
+     }
+    ]
    },
    "lugar_visita": {
     "es": "Dónde es la visita",

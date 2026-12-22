@@ -7211,7 +7211,9 @@
    "nombre": "Renta de artículos de bebé",
    "familia": "servicios",
    "cta": "pedir",
-   "kinds": [],
+   "kinds": [
+    "fecha"
+   ],
    "ask": {
     "ubic": "opt"
    },
@@ -8073,7 +8075,8 @@
    "familia": "terapia",
    "cta": "reservar",
    "kinds": [
-    "clase"
+    "clase",
+    "cons"
    ],
    "ask": {},
    "biz_fields": [],
@@ -8562,7 +8565,8 @@
    "familia": "familia",
    "cta": "reservar",
    "kinds": [
-    "clase"
+    "clase",
+    "cons"
    ],
    "ask": {
     "ubic": "opt"
@@ -9311,7 +9315,10 @@
    "nombre": "Recursos de acogida y adopción",
    "familia": "familia",
    "cta": "reservar",
-   "kinds": [],
+   "kinds": [
+    "curso",
+    "cons"
+   ],
    "ask": {},
    "biz_fields": [],
    "equipo": {
