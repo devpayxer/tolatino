@@ -44,7 +44,10 @@ export async function oficioGuardar(negocio: string, itemId: string, p: OficioFo
   const r = await hacer(negocio, async (c, a, cat) => {
     const name = txt(p?.name, 50), en = txt(p?.en, 50), desc = txt(p?.desc, 140), descEn = txt(p?.descEn, 140);
     if (name.length < 2) return no("Escribe el nombre del servicio.", "Type the service name.");
-    const v = limpiarOficio(rubroDe(cat)!, { k: p?.k, cents: p?.cents, dur: p?.dur, a: p?.a });
+    // CA-2b · El motor de oficios es de Auto y Hogar (hacer() ya rechaza las demás); sin «!»: otra categoría con la experiencia encendida no truena aquí.
+    const rub = rubroDe(cat);
+    if (!rub) return no("Esto es para talleres y servicios del hogar.", "This is for auto shops and home services.");
+    const v = limpiarOficio(rub, { k: p?.k, cents: p?.cents, dur: p?.dur, a: p?.a });
     if (!v.ok) return no(v.es, v.en);
     // De qué subcategoría y plantilla sale: la subcategoría es del negocio y la plantilla, de esa subcategoría (y encendida si es nueva).
     const SUBID = /^NEG-[A-Z]+-\d{2,3}$/;

@@ -2,7 +2,7 @@
    (las 10 de lib/catalogo-sub.ts) y, con una familia, sus subcategorías; «Sin subcategoría» para lo que no la tiene. Solo bloques del sistema (chips). */
 import type { PanelBloqueT as Bloque } from "@tolatino/ui";
 import type { SubAuto } from "@/lib/admin-urgencias";
-import { FAMILIA_PUB } from "@/lib/catalogo-sub-comun";
+import { FAMILIA_PUB } from "@/lib/catalogo-auto-comun";
 
 type EF = (es: string, en: string) => string;
 export function filtroSubAuto(o: { subs: SubAuto[]; fam: string | null; sub: string | null; E2: EF; en: boolean; sinSub?: boolean; ir: (p: { fam: string | null; sub: string | null }) => void }): Bloque[] {

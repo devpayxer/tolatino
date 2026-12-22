@@ -1,7 +1,7 @@
 import "server-only";
 import type { PoolClient } from "pg";
 import { db, tx } from "./db";
-import { MARCAS } from "./catalogo-sub-comun";
+import { MARCAS } from "./catalogo-auto-comun";
 import { limpiarVin, vinValido } from "./autos-comun";
 
 /* 21 dic · Auto, mandato D (D-1 Base; docs/diseno/plan/auto-d.md y sus 24 cambios) · Los vehículos de la persona, su millaje, sus servicios propios y

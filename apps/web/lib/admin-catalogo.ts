@@ -5,8 +5,9 @@ import { catalogoConfig, cfgSql } from "./config";
 import { db } from "./db";
 import { qAcceso } from "./acceso-db";
 import { slugCat } from "./directorio";
-import { perfilesDe, plantillasDe, type Perfil, type Plantilla } from "./catalogo-sub";
-import { KINDS, rubroDe } from "./oficios";
+import { familiasDe, perfilesDe, plantillasDe, type Perfil, type Plantilla } from "./catalogo-sub";
+import { askDe, bizDe, kindsDe } from "./catalogo-kinds";
+import { rubroDe } from "./oficios";
 
 /* ADM-CAT · Catálogo (Super Admin.dc.html secCat / catDetail / filtDetail): las 17 categorías con sus subcategorías,
    los sinónimos de Buscar, lo que se busca sin oferta, los filtros de cada categoría y los módulos. Todo sale de la
@@ -210,19 +211,20 @@ export async function cargoDealer() {
 
 
 /* A2 · Catálogo › una subcategoría › «Experiencia y servicios»: su perfil (cómo se comporta) y sus plantillas de servicios, encendidas y apagadas, cada una con
-   cuántos servicios de negocios la usan (una sola consulta agregada). `kinds` = las formas de cobrar que permite el rubro de su categoría (lib/oficios.ts). */
+   cuántos servicios de negocios la usan (una sola consulta agregada). `kinds` = las formas de cobrar que acepta su categoría (lib/catalogo-kinds.ts, la única
+   lista); CA-2b · `catalogOn` (categories.catalog_on), sus familias (catalog_families, en orden) y lo que la categoría acepta en ask y biz_fields. */
 export type PlantillaAdmin = Plantilla & { usos: number };
 export async function subExperiencia(id: string) {
   if (!/^NEG-[A-Z]+-\d{2,3}$/.test(id)) return null;
-  const s = (await db().query<{ id: string; cat: string; catEs: string; catEn: string; es: string; en: string; status: string }>(
-    `select s.id, s.category_id as cat, k.name->>'es' as "catEs", k.name->>'en' as "catEn", s.name->>'es' as es, coalesce(s.name->>'en', s.name->>'es') as en, s.status
+  const s = (await db().query<{ id: string; cat: string; catEs: string; catEn: string; es: string; en: string; status: string; catalogOn: boolean }>(
+    `select s.id, s.category_id as cat, k.name->>'es' as "catEs", k.name->>'en' as "catEn", s.name->>'es' as es, coalesce(s.name->>'en', s.name->>'es') as en, s.status, k.catalog_on as "catalogOn"
        from subcategories s join categories k on k.id = s.category_id where s.id = $1`, [id])).rows[0];
   if (!s) return null;
-  const rubro = rubroDe(s.cat), [perfiles, plantillas, hist] = await Promise.all([perfilesDe([id]), plantillasDe([id], false), historial(["subcategory"], id)]);
+  const rubro = rubroDe(s.cat), [perfiles, plantillas, hist, familias] = await Promise.all([perfilesDe([id]), plantillasDe([id], false), historial(["subcategory"], id), familiasDe(s.cat, false)]);
   const ids = plantillas.map((t) => t.id);
   const usos = new Map((ids.length ? (await db().query<{ id: string; n: number }>(
     `select template_id::text as id, count(distinct business_id)::int as n from items where template_id = any($1::bigint[]) and removed_at is null group by template_id`, [ids])).rows : []).map((x) => [x.id, x.n]));
   const perfil: Perfil | null = perfiles.get(id) ?? null;
   const etq = s.cat === "NEG-AUTO" ? await rotulosEsp() : undefined; // Revisión E · el rótulo vigente de las etiquetas de Auto, una lectura
-  return { ...s, rubro, kinds: rubro ? KINDS[rubro] : [], perfil, plantillas: plantillas.map((t) => ({ ...t, usos: usos.get(t.id) ?? 0 })) as PlantillaAdmin[], historial: hist, etq };
+  return { ...s, rubro, kinds: [...kindsDe(s.cat)], askOk: [...askDe(s.cat)], bizOk: [...bizDe(s.cat)], familias, perfil, plantillas: plantillas.map((t) => ({ ...t, usos: usos.get(t.id) ?? 0 })) as PlantillaAdmin[], historial: hist, etq };
 }

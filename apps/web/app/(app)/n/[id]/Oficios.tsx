@@ -13,7 +13,8 @@ import { admiteLlanta, admitePq, admitePz } from "@/lib/solicitudes-comun";
 import { casaElegir, casaGuardar, vehiculoElegir, vehiculoGuardar } from "./acciones-oficio";
 import { abrirComoLlegar } from "@/lib/como-llegar";
 import { dosIdiomas } from "@/lib/dos-idiomas";
-import { ctaEtiqueta, espPublica } from "@/lib/catalogo-sub-comun";
+import { ctaEtiqueta } from "@/lib/catalogo-sub-comun";
+import { espPublica } from "@/lib/catalogo-auto-comun";
 import { fotoFondo } from "@tolatino/ui";
 
 type N = "Icon" | "Button" | "Chip" | "OptionGroup" | "AddOnRow" | "DepositNote" | "ReservationCard";
