@@ -1,6 +1,6 @@
-# Productos · Mandato P-2: encargos con anticipación y personalización (BORRADOR del 22 dic; DB)
+# Productos · Mandato P-2: encargos con anticipación y personalización (plan del 22 dic; DB)
 
-> Borrador: pasa por la revisión de otro modelo antes de construirse, y arranca cuando P-1 esté cerrado. Migraciones **0545-0554**.
+> **Revisado antes de construir por otro modelo (22 dic): 15 cambios, 7 bloqueaban.** Donde choque con el texto de abajo, manda «Los cambios de la revisión». Migraciones **0543-0554**.
 > **Comparado (BU):**
 > - **Publix** (pasteles en línea): 24 horas de anticipación, mensaje de hasta 50 letras, se cancela hasta 24 h antes, el pago se cobra al enviar.
 > - **Square Online** (pedidos con anticipación): días mínimos, hasta cuántos días adelante, tope de pedidos por ventana.
@@ -43,6 +43,30 @@
 ## Todo EE. UU.
 Lo que cambia por estado (impuesto, comida hecha en casa, alcohol en postres) va como dato por estado; un estado sin regla cargada deja lo regulado
 apagado. Vale también para P-3 (mayoreo, mercado de agricultores), P-4 (camión, suscripción) y P-5.
+
+## Los cambios de la revisión (mandan)
+1. **Plazo de respuesta:** `respond_by = min(24 h, prep_from)`. La primera fecha ofrecida es anticipación + el plazo de respuesta, así el negocio nunca contesta con la preparación encima.
+2. **Tiendas no reusa `como: 'pagado'`** (6 días de retención, plazo de respuesta y captura son otros): `como: 'encargo'`, con sus ramas de aceptar, cobrar, devolver y reparar.
+3. **Cancelar un encargo ya aceptado** (cliente, dentro del plazo): función propia con candado, devolución anotada en la misma transacción, llave `ccx-<op>`; si al soltar resulta
+   «cobrada», se devuelve todo. El barrido busca encargos cancelados y cobrados sin devolver.
+4. **Etapas y fecha:** aceptar deja `stage = 'accepted'`; pasa a `preparing` en `prep_from` (barrido). Los futuros no salen «En cocina»; toda etiqueta, aviso y pantalla lleva la fecha;
+   «Listo» desde `prep_from` y «Entregado» desde el día, decididos por el servidor.
+5. **Existencias:** un encargo no descuenta el inventario de hoy ni lo devuelve al cancelar o vencer.
+6. **Paquetes:** la cantidad son paquetes («docena»), con precio por paquete y mínimo en paquetes. No hay regla de múltiplo.
+7. **Cuenta borrada con un encargo vivo:** el texto y la foto esperan a que termine (como la 0493); después se borran.
+8. **Captura rechazada al aceptar:** un «no» definitivo no deja el encargo aceptado: se dice al negocio y al cliente, y vuelve a pedirse otra tarjeta. Sin respuesta: «cobro pendiente».
+9. **Dinero cobrado antes de entregar:** tope de 30 días de fábrica (techo 60, Configuración); el Super Admin ve «cobrado por entregar» y los encargos vivos de un negocio que se suspende.
+10. **Disponibilidad por el día elegido** (agotado, horario, días especiales, 24 horas). «Cerrar por hoy», la pausa y el último pedido no bloquean un encargo.
+11. **Solo para recoger** en P-2. La entrega de encargos queda para después (LAUNCH) y se dice en el cierre.
+12. **Piñatas y florerías de Fiestas** (NEG-FIESTA) no tienen productos con pedido: quedan fuera de P-2 y se dicen en el cierre; las de Tiendas entran.
+13. **Foto:** el permiso de línea existe (`fotos-privadas.ts:137`); falta cortar el acceso del negocio 30 días después de terminar y comprobar que la foto es de quien la sube.
+14. Los pendientes de encargo se cuentan aparte de los del día; nunca se aceptan solos; sin alcohol; «Volver a pedir» exige personalizar otra vez; recibo al cobrar; disputa con la fecha prometida.
+15. **Recortes:** la parte que se cobra al aceptar es un dato fijo en 100 (check), sin pantalla; campos de texto y foto, máximo 2 por producto; Analítica solo separa encargos; efectivo apagado de fábrica.
+
+**Datos:** `operations.kind` sigue igual ('order' y 'hold'). Tablas nuevas con RLS: `item_encargo`, `encargo_settings`, `operation_encargos` (fecha, prep_from, cancel_until, cobro_pct),
+`operation_line_encargo` (campo, texto, media_id). Flag por ciudad `productos.encargos`. **Vuelta atrás:** la app anterior enseñaría «En cocina» un encargo futuro: antes, apagar el flag y dejar terminar los vivos.
+
+**Piezas (en serie salvo que se diga):** 1 base y motor `lib/encargos.ts` (Opus) → 2 Comida, servidor (Opus) → 3 pantallas de Comida, panel y equipo (Sonnet) a la vez que 4 Tiendas, servidor (Opus) → 5 pantallas de Tiendas (Sonnet).
 
 ## No entra
 Cotizar un pastel sin precio (P-5); DoorDash para encargos; anticipo parcial (decisión DB: se cobra todo al aceptar);
