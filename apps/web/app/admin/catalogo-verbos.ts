@@ -7,6 +7,7 @@ export const VERBO_SUB = (E2: EF): Record<string, string> => ({
   "catalogo.sub.fusionar": E2("fusionó la subcategoría", "merged the subcategory"), "catalogo.sub.separar": E2("separó la subcategoría", "split the subcategory"),
   "catalogo.sub.perfil": E2("cambió la experiencia de la subcategoría", "changed the subcategory experience"), "catalogo.sub.perfil_crear": E2("creó la experiencia de la subcategoría", "created the subcategory experience"),
   "catalogo.sub.plantilla_agregar": E2("agregó un servicio sugerido", "added a suggested service"), "catalogo.sub.plantilla_editar": E2("editó un servicio sugerido", "edited a suggested service"),
+  "catalogo.sub.plantilla_control": E2("cambió el control de un servicio sugerido", "changed a suggested service’s control"),
   "catalogo.sub.plantilla_apagar": E2("apagó un servicio sugerido", "turned off a suggested service"), "catalogo.sub.plantilla_encender": E2("encendió un servicio sugerido", "turned on a suggested service"),
   "catalogo.sub.plantilla_orden": E2("cambió el orden de un servicio", "changed a service’s order"),
   // CA-4 · La experiencia de la categoría, sus familias y sus tipos de negocio.

@@ -1,0 +1,114 @@
+// 22 dic (CA-7a, porción P; docs/diseno/plan/ca7a.md, P1, P2 y P6; decisión DH; permisos) · Guardián controlEnTodoLector: lo que pide permiso o revisa un abogado no sale por ningún sitio.
+//   (1) EL control es uno: CONTROL_OK (lib/visible-publico.ts) llama a articulo_permitido (0533) y va dentro de las cinco definiciones de «lo que se ve»; una novedad ligada
+//       a un artículo lleva NOVEDAD_CONTROL_OK (con ella, toda consulta que use post_en_hoy o post_en_vivo para enseñar);
+//   (2) toda consulta de apps/web/lib que lee `items` lleva el control, una vez por lectura. Las que no lo llevan están CONTADAS en SIN_CONTROL con su motivo (el panel del
+//       dueño, el equipo, o algo ya pedido o confirmado): una lectura nueva sin el predicado sube la cuenta y cae. app/panel y app/admin no se miran: solo los abren el
+//       negocio y el equipo, que ven todo;
+//   (3) la base decide: permiso_vigente (0532) compara la fecha en cada consulta y no da por buena una clase sin regla; el disparador items_origen_fijo (0534) no deja quitar
+//       ni cambiar la plantilla ni la subcategoría; oficioGuardar lo rechaza con su mensaje y la copia de un plato conserva lo que le da su control;
+//   (4) cambiar el control o encender lo de abogado pide cat:encender, motivo y auditoría.
+// Al revés: pruebas/alreves/alrevesControlLector.cjs. Pruebas: control-permisos-base y control-permisos.
+const G = "controlEnTodoLector";
+export const NOMBRE = G;
+const DM = "packages/db/migrations", VP = "apps/web/lib/visible-publico.ts", LIB = "apps/web/lib", AO = "apps/web/app/panel/acciones-oficios.ts", AM = "apps/web/app/panel/acciones-menu.ts",
+  AS = "apps/web/app/admin/acciones-catalogo-sub.ts";
+const u = (t) => t.replace(/\s+/g, " ");
+const PRED = /\$\{(CONTROL_OK|PLATO_VIVO|PRODUCTO_MERCADO_VIVO|ARTICULO_TIENDA_VIVO|SERVICIO_VIVO|SERVICIO_BELLEZA|REGLA|EN_SU_PAGINA)\b/g;
+const PANEL = "herramienta o pantalla del dueño", EQUIPO = "pantalla del equipo", OP = "de algo ya pedido o confirmado";
+// archivo → [lecturas de items sin el control, por qué]
+export const SIN_CONTROL = {
+  "admin-alcohol.ts": [1, EQUIPO], "admin-analitica.ts": [4, EQUIPO], "admin-catalogo.ts": [1, EQUIPO], "admin-colas.ts": [4, EQUIPO], "admin-especialidades.ts": [1, EQUIPO], "admin-negocios.ts": [1, EQUIPO],
+  "alcohol-entrega.ts": [3, OP], "alcohol-venta.ts": [1, "clasifica lo que ya pasó por pedir o por el mercado"], "apartados.ts": [3, `la tasa de lo que ya se eligió, y dos ${OP}`],
+  "autos.ts": [6, PANEL], "ayuda-estafa.ts": [4, `${EQUIPO}: la pausa por estafa`], "buscar-platos.ts": [2, "los candidatos por texto de porQue: la consulta los filtra después con REGLA"],
+  "catalogo-sub.ts": [1, "lo que se le pregunta al cliente; reservar pasa por su motor"], "chofer.ts": [2, OP], "citas-flujo.ts": [1, OP], "citas-pro.ts": [1, "los datos de la consulta; enviarCitaPro reserva por citas-salud, que lo mira"],
+  "citas.ts": [2, "precios por persona y el margen de un servicio ya filtrado"], "crecimiento/campanas.ts": [1, `${EQUIPO}: cuántos artículos tiene`], "datos/exportar.ts": [1, "la copia de los datos del dueño"],
+  "deporte.ts": [1, PANEL], "edu.ts": [4, PANEL], "estimados.ts": [1, OP], "fe.ts": [1, PANEL], "fiestas.ts": [1, PANEL], "fotos-catalogo.ts": [1, PANEL],
+  "hoy.ts": [3, "la foto del artículo de una novedad ya filtrada con NOVEDAD_CONTROL_OK"], "inmuebles.ts": [9, PANEL], "inscripciones.ts": [2, PANEL], "menu.ts": [1, PANEL], "mercado.ts": [2, OP],
+  "noche-reservas.ts": [1, OP], "noche.ts": [1, PANEL], "novedades.ts": [2, "el artículo de una novedad ya filtrada con NOVEDAD_CONTROL_OK, y la lista del dueño"], "oficios.ts": [3, PANEL],
+  "onb/alta-auto.ts": [1, PANEL], "onb/alta-catalogo.ts": [5, PANEL], "panel-alcohol.ts": [1, PANEL], "panel.ts": [1, PANEL], "pedir.ts": [1, OP], "planes.ts": [3, `el plan que opcionesPlan acaba de validar, y dos ${OP}`],
+  "platos-guardados.ts": [1, "qué tiene guardado la persona; si sale hoy lo dice EN_SU_PAGINA"], "recordatorios-veh.ts": [2, `el recordatorio ${OP}; abrir el servicio pasa por su ficha`], "rentas.ts": [2, `${PANEL}, y lo ya apartado`],
+  "resenas.ts": [3, "nombres de lo que un cliente ya compró o recomendó"], "retail.ts": [2, PANEL], "salud-pro.ts": [3, PANEL], "servicios.ts": [2, PANEL],
+  "solicitudes.ts": [6, `${OP}, y el nombre del servicio que candidatosPq acaba de validar`], "transporte.ts": [3, `salidas del chofer con asientos ya reservados y ${PANEL}`], "viajes.ts": [1, OP],
+  "visible-publico.ts": [2, "SERVICIOS_CONTADOS: si el negocio tiene filas; las que cuenta pasan por SERVICIO_VIVO"], "vivienda-cola.ts": [2, EQUIPO],
+};
+/* Los textos entre comillas invertidas de un archivo, cada uno sin los de dentro (que salen aparte). */
+function plantillas(t) {
+  const L = [];
+  const lee = (i) => {
+    let j = i + 1, own = "";
+    while (j < t.length) {
+      if (t[j] === "\\") { own += t.slice(j, j + 2); j += 2; continue; }
+      if (t[j] === "`") { L.push(own); return j + 1; }
+      if (t[j] === "$" && t[j + 1] === "{") {
+        const k0 = j; let d = 1; j += 2; let txt = t.slice(k0, j);
+        while (j < t.length && d) { if (t[j] === "`") { j = lee(j); continue; } if (t[j] === "{") d++; else if (t[j] === "}") d--; txt += t[j]; j++; }
+        own += txt; continue;
+      }
+      own += t[j]; j++;
+    }
+    return j;
+  };
+  for (let i = 0; i < t.length;) i = t[i] === "`" ? lee(i) : i + 1;
+  return L;
+}
+
+export function controlEnTodoLector({ readFileSync, readdirSync, existsSync, falla, sinComent, ultimaFn }) {
+  for (const f of [VP, AO, AM, AS]) if (!existsSync(f)) return falla(G, f, 0, "falta una pieza del control");
+  // (1)
+  const vp = sinComent(VP), def = (n) => (vp.match(new RegExp(`export const ${n} = [^\\n]*(?:\\n[^\\n]*)?`)) ?? [""])[0];
+  if (!/or articulo_permitido\(\$\{i\}\.business_id, \$\{i\}\.template_id, \$\{i\}\.subcategory_id, \$\{i\}\.created_at\)\)`;/.test(def("CONTROL_OK"))
+    || !def("CONTROL_OK").includes("<> all ((select plantillas_con_control())::bigint[])") || !def("CONTROL_OK").includes("<> all ((select subcategorias_en_permiso())::text[])"))
+    falla(G, VP, 0, "CONTROL_OK ya no manda a articulo_permitido todo lo que tiene control");
+  // Las tres primeras lo escriben tal cual (el extractor de sql9u no llega un nivel más en lib/platos-guardados.ts): idéntico a CONTROL_OK.
+  const texto = (def("CONTROL_OK").match(/`([\s\S]*)`;/) ?? ["", "¿?"])[1];
+  for (const [n, t] of [["PLATO_VIVO", texto], ["PRODUCTO_MERCADO_VIVO", texto], ["ARTICULO_TIENDA_VIVO", texto], ["SERVICIO_VIVO", "${CONTROL_OK(i)}"], ["SERVICIO_BELLEZA", "${CONTROL_OK(i)}"]])
+    if (!def(n).split("\n")[0].includes(` and ${t} and `)) falla(G, VP, 0, `${n} deja salir lo que su control no permite`);
+  if (!def("NOVEDAD_CONTROL_OK").includes("or novedad_permitida(${p}.item_id))") || !u(ultimaFn("novedad_permitida")).includes("and not articulo_permitido(i.business_id, i.template_id, i.subcategory_id, i.created_at)")) falla(G, VP, 0, "una oferta ligada a un artículo con control sale igual");
+  // (2)
+  const archivos = []; (function rec(d) { for (const f of readdirSync(d)) { const p = `${d}/${f}`; if (!/\./.test(f)) rec(p); else if (/\.tsx?$/.test(f)) archivos.push(p); } })(LIB);
+  const vistos = new Set();
+  for (const p of archivos.sort()) {
+    const t = sinComent(p), k = p.slice(LIB.length + 1);
+    if (/\bitems\b/.test(t)) {
+      let n = 0;
+      for (const s of plantillas(t)) n += Math.max(0, (s.match(/\b(from|join)\s+items\b/g) ?? []).length - (s.match(PRED) ?? []).length);
+      const [tope, porque] = SIN_CONTROL[k] ?? [0, ""]; if (n) vistos.add(k);
+      if (n > tope) falla(G, p, 0, `${n} lectura(s) de items sin el control (${tope} permitida(s)${porque ? `: ${porque}` : ""}): la nueva lleva CONTROL_OK o una definición que lo incluya; si no la ve el público, se cuenta en SIN_CONTROL con su motivo`);
+      else if (n < tope) falla(G, p, 0, `SIN_CONTROL cuenta ${tope} lecturas sin el control y hay ${n}: baja la cuenta`);
+      if (/\b(from|join) items\b/.test(t.replace(/`(?:\\.|[^`\\])*`/g, "")) && /["'][^"'\n]*\b(from|join) items\b/.test(t.replace(/`(?:\\.|[^`\\])*`/g, ""))) falla(G, p, 0, "una consulta de items escrita entre comillas normales: el guardián solo lee plantillas de texto");
+    }
+    if (!/^(admin-|visible-publico)/.test(k)) for (const s of plantillas(t)) if (/\bpost_en_(hoy|vivo)\((p|\$\{p\})\)/.test(s) && !s.includes("${NOVEDAD_CONTROL_OK(") && !(NOV_SIN[k] ?? []).some((x) => s.includes(x)))
+      falla(G, p, 0, "una consulta enseña novedades sin NOVEDAD_CONTROL_OK: saldría la oferta de un artículo que su control no deja salir");
+  }
+  for (const k of Object.keys(SIN_CONTROL)) if (!vistos.has(k)) falla(G, `${LIB}/${k}`, 0, "está en SIN_CONTROL y ya no lee items sin el control: quítalo de la lista");
+  // (3)
+  const pv = u(ultimaFn("permiso_vigente")), ap = u(ultimaFn("articulo_permitido")), of = u(ultimaFn("items_origen_fijo"));
+  if (!["l.member_id is null and l.status = 'valid'", "lc.state = c.state", "(l.expires_on is null or l.expires_on >= fecha_en_ciudad(b.city_id, p_at))", "r.license_class = p_class and r.status = 'on'", "l.id = alcohol_licencia_vigente(b.id, p_at)"].every((x) => pv.includes(x)))
+    falla(G, `${DM}/0532_licencias_por_estado.sql`, 0, "permiso_vigente ya no exige la licencia del negocio, verificada, del estado, sin vencer y con una regla para su clase");
+  if (!ap.includes("case t.control when 'permiso' then not permiso_vigente(p_business, t.license_need) when 'abogado' then t.status = 'off' else false end") || !ap.includes("and not permiso_vigente(p_business, p.license_need)"))
+    falla(G, `${DM}/0533_control_por_subcategoria.sql`, 0, "articulo_permitido ya no decide por el control de la plantilla y de la subcategoría");
+  if (!of.includes("current_setting('tolatino.catalogo_mueve', true) = 'on'") || !of.includes("raise exception")) falla(G, `${DM}/0534_nadie_se_quita_el_control.sql`, 0, "items_origen_fijo deja quitar la plantilla o la subcategoría de un artículo");
+  const DISP = { items_origen_fijo: "un artículo puede quitarse su control", licenses_vencimiento: "la fecha de una licencia entra sin que el equipo la verifique" }, puesto = {};
+  for (const f of readdirSync(DM).filter((x) => /^\d{4}_.*\.sql$/.test(x)).sort()) {
+    const t = u(readFileSync(`${DM}/${f}`, "utf8").replace(/--[^\n]*/g, ""));
+    for (const m of t.matchAll(/(drop trigger (?:if exists )?|create trigger |disable trigger )(items_origen_fijo|licenses_vencimiento)\b/g)) puesto[m[2]] = m[1].startsWith("create");
+    if (!/^0534_/.test(f) && /tolatino\.catalogo_mueve/.test(t)) falla(G, `${DM}/${f}`, 0, "solo Fusionar y Separar (0534) mueven un artículo de subcategoría");
+  }
+  for (const [d, q] of Object.entries(DISP)) if (!puesto[d]) falla(G, DM, 0, `falta el disparador ${d}: ${q}`);
+  const ao = u(sinComent(AO)), iP = ao.indexOf("if ((antes?.sub && sub !== antes.sub) || (antes?.tpl && tpl !== antes.tpl)) return no("), iS = ao.indexOf("if (p?.subcategory_id == null) sub = t.sub;");
+  if (iP < 0 || iS < 0 || iP < iS) falla(G, AO, 0, "oficioGuardar deja quitar o cambiar el sugerido o la especialidad de un servicio");
+  const am = u(sinComent(AM)), dup = am.slice(am.indexOf("export async function platoDuplicar("), am.indexOf("returning id::text", am.indexOf("export async function platoDuplicar(")));
+  for (const x of ["template_id", "subcategory_id", "age_min", "in_store_only", "alcohol_class", "alcohol_ml", "restricted"]) if (dup.split(new RegExp(`\\b${x}\\b`)).length !== 3) falla(G, AM, 0, `la copia de un plato pierde ${x}: se quita su control al duplicar`);
+  // (4)
+  const as = u(sinComent(AS)), pe = as.slice(as.indexOf("export async function plantillaEstado("), as.indexOf("export async function plantillaControl(")), pc = as.slice(as.indexOf("export async function plantillaControl("), as.indexOf("export async function plantillaMover("));
+  if (!pe.includes('if (encender && x.control === "abogado" && !s.puede("cat", "encender")) return SIN_ENCENDER(E2);')) falla(G, AS, 0, "encender lo que revisa un abogado ya no pide cat:encender");
+  const iE = pc.indexOf('if (!s.puede("cat", "encender")) return SIN_ENCENDER(E2);'), iU = pc.indexOf("update service_templates set control = $2");
+  if (iE < 0 || iU < iE || !pc.includes("if (!m) return no(") || !pc.includes('action: "catalogo.sub.plantilla_control"') || !pc.includes("reason: m }")) falla(G, AS, 0, "cambiar el control de un sugerido pide cat:encender, motivo y auditoría");
+  if (!pc.includes('(control === "abogado" && x.control !== "abogado") || !regla ? "off" : x.status')) falla(G, AS, 0, "un sugerido que pasa a abogado se queda encendido");
+  if ((as.match(/set[^`]*\bcontrol = /g) ?? []).length !== 1) falla(G, AS, 0, "el control de un sugerido se cambia en un solo sitio: plantillaControl");
+}
+/* Novedades: lo que es del dueño o de quien ya la vio (no enseña el artículo). Un trozo exacto de la consulta. */
+const NOV_SIN = {
+  "traduccion.ts": ["from post_comments"], "hoy.ts": ["q.publish_at <= now()", "where p.business_id = $1 and p.status = 'live'"],
+  "novedades.ts": ["insert into post_views", "case when post_en_hoy(p) then greatest("],
+};

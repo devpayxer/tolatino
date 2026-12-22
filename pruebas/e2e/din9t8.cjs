@@ -85,7 +85,7 @@ Object.assign(PA, cargar('apps/web/lib/patrocinio.ts', { './config': { valores: 
   './dinero-alertas': alertas, './avisos': avisos, './consulta-pasarela': K, './patrocinio-evento': PE }));
 Object.assign(PE, cargar('apps/web/lib/patrocinio-evento.ts', { './config': { valores: valoresPat }, './db': D, './pagos/pasarela': { pasarela: P }, './patrocinio': PA, './avisos': avisos, './cobro-fuera': CF,
   './cobros': cobros, './evt-publico': {} }));
-Object.assign(RE, cargar('apps/web/lib/rentas.ts', { './dias-especiales': { diasEspeciales: async () => [], rangosDia: () => [] }, './db': D, './cobros': cobros, './pagos/pasarela': { pasarela: P },
+Object.assign(RE, cargar('apps/web/lib/rentas.ts', { './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './dias-especiales': { diasEspeciales: async () => [], rangosDia: () => [] }, './db': D, './cobros': cobros, './pagos/pasarela': { pasarela: P },
   './cobro-fuera': CF, './avisos': avisos, './renovar-retencion': {}, './consulta-pasarela': K }));
 
 const db = D.db();

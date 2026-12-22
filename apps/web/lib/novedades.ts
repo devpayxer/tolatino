@@ -4,6 +4,7 @@ import { esAlcoholSql } from "./alcohol-comun";
 import { db, tx, txAuditada, type AlGuardar } from "./db";
 import { detectarIdioma } from "./traductor";
 import { quedanEnHoy } from "./hoy";
+import { CONTROL_OK, NOVEDAD_CONTROL_OK } from "./visible-publico";
 
 /* Novedades (prototipo novVals / panel sub 'nov' / det 'nov:'; modelo «BusinessPost»). Solo Pro. En vivo, programada y
    terminada se derivan de las fechas; «oculta» = la ocultó To'Latino. La oferta se cobra de verdad: el menú y el pedido
@@ -70,7 +71,7 @@ export async function novedadesFicha(negocio: string, userId: string | null) {
                    'usado', coalesce($2::uuid is not null and exists (select 1 from follower_coupon_uses u where u.post_id = p.id and u.user_id = $2::uuid and u.status = 'usado'), false)) end as cup,
             case when p.link_kind = 'job' then (select json_build_object('href', '/n/' || p.business_id || '/empleo/' || j.id, 't', j.title) from job_postings j where j.id = p.job_id and j.business_id = p.business_id and vacante_en_vivo(j)) end as vac
        from business_posts p left join items i on i.id = p.item_id and i.removed_at is null and i.status = 'live'
-      where p.business_id = $1 and post_en_vivo(p)
+      where p.business_id = $1 and post_en_vivo(p) and ${NOVEDAD_CONTROL_OK("p")}
         and (p.audience = 'all' or exists (select 1 from follows f where f.follower_user_id = $2::uuid and f.target_kind = 'business' and f.target_id = p.business_id and f.ended_at is null))
       order by p.pinned desc, p.publish_at desc limit 50`, [negocio, userId]);
   const ids = r.rows.map((x) => x.id), enHoy = ids.length ? await quedanEnHoy(negocio) : new Map<string, number>();
@@ -103,7 +104,7 @@ const no = (es: string, en: string): Res => ({ ok: false, msg: { es, en } });
 async function visible(c: PoolClient, id: string, userId: string) {
   if (!/^\d{1,18}$/.test(id)) return null;
   return (await c.query<{ id: string; kind: Tipo; poll: string[] | null; business_id: string }>(
-    `select p.id::text, p.kind, p.poll, p.business_id from business_posts p where p.id = $1::bigint and post_en_vivo(p)
+    `select p.id::text, p.kind, p.poll, p.business_id from business_posts p where p.id = $1::bigint and post_en_vivo(p) and ${NOVEDAD_CONTROL_OK("p")}
         and (p.audience = 'all' or exists (select 1 from follows f where f.follower_user_id = $2 and f.target_kind = 'business' and f.target_id = p.business_id and f.ended_at is null)) for share`, [id, userId])).rows[0] ?? null;
 }
 const NO_ESTA = () => no("Esta publicación ya no está.", "This post is no longer available.");
@@ -304,7 +305,7 @@ export async function guardarNovedad(negocio: string, p: NovIn, actorId: string,
       // tampoco lo deja: business_posts_oferta_item, 0178).
       // 9al-5 · Ni alcohol (EL predicado, esAlcoholSql), tampoco en el menú: el cupón de la tienda no descuenta alcohol y la oferta tampoco.
       item = /^\d{1,18}$/.test(String(p.item ?? "")) ? (await c.query<{ id: string; cents: number }>(
-        `select id::text, price_cents as cents from items where id = $1::bigint and business_id = $2 and not ${esAlcoholSql("items")} and removed_at is null and (module = 'menu' or (module = 'shop' and age_min = 0))`, [p.item, negocio])).rows[0] ?? null : null;
+        `select id::text, price_cents as cents from items where id = $1::bigint and ${CONTROL_OK("items")} and business_id = $2 and not ${esAlcoholSql("items")} and removed_at is null and (module = 'menu' or (module = 'shop' and age_min = 0))`, [p.item, negocio])).rows[0] ?? null : null;
       if (!item) return { ok: false as const, msg: { es: "Elige qué está en oferta.", en: "Pick what is on sale." } };
     }
     // 6b · «Ver evento»: un evento de este negocio que no esté cancelado, no aprobado ni terminado.
@@ -461,7 +462,7 @@ export async function itemsNovedad(negocio: string) {
   return (await db().query<ItemNov>(
     `select i.id::text, i.name->>'es' as name, i.price_cents as cents, i.photos[1] as ph, i.sell and not (i.module = 'shop' and i.in_store_only) as sell,
             i.module = 'shop' as shop, coalesce(i.module = 'shop' and i.shop_kind = 'peso', false) as peso from items i
-      where i.business_id = $1 and not ${esAlcoholSql("i")} and (i.module = 'menu' or (i.module = 'shop' and i.age_min = 0)) and i.removed_at is null and i.status = 'live'
+      where i.business_id = $1 and not ${esAlcoholSql("i")} and (i.module = 'menu' or (i.module = 'shop' and i.age_min = 0)) and i.removed_at is null and i.status = 'live' and ${CONTROL_OK("i")}
       order by i.featured desc, i.module, i.sort, i.id limit 200`, [negocio])).rows;
 }
 
