@@ -45,6 +45,12 @@ export const PERMISO_ETIQ: Record<string, Bi2> = {
   alimentos: { es: "Licencia de alimentos", en: "Food license" },
   licencia_transporte_pasajeros: { es: "Permiso de transporte de pasajeros", en: "Passenger transportation permit" },
   certificado_dron_faa: { es: "Certificado de piloto de dron FAA", en: "FAA remote pilot certificate" },
+  licencia_alimentos_casa: { es: "Licencia de alimentos caseros", en: "Cottage food license" },
+  licencia_alimentos_movil: { es: "Licencia de alimentos móvil", en: "Mobile food license" },
+  licencia_venta_ambulante: { es: "Permiso de venta ambulante", en: "Street vending permit" },
+  licencia_licor_eventos: { es: "Licencia de licor para eventos", en: "Event liquor license" },
+  licencia_cerveza_barril: { es: "Licencia para vender barriles de cerveza", en: "Beer keg sales license" },
+  licencia_comerciante_segunda_mano: { es: "Licencia de comerciante de segunda mano", en: "Secondhand dealer license" },
 };
 /* Marcas informativas de un sugerido (service_templates.marks), en claro: cada categoría trae las suyas (lib/marcas/<categoría>.ts) y son las de catalog_marks (0535). */
 export { MARCA_ETIQ } from "./marcas/indice";
