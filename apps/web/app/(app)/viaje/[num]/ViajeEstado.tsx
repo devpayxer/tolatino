@@ -76,7 +76,7 @@ export function ViajeEstado({ x, es, pago }: { x: ViajeVista; es: boolean; pago:
     expired: ["clock", "bg-ink/[.06]", "rgba(11,14,18,.6)", E2("SIN RESPUESTA", "NO REPLY"), E2("No contestaron a tiempo", "No reply in time"), devT || E2("No se cobró nada.", "Nothing was charged.")],
     cancelled: ["close", "bg-ink/[.06]", "rgba(11,14,18,.6)", E2("CANCELADO", "CANCELLED"), x.motivoNeg ? E2(`${B} canceló la salida`, `${B} cancelled the departure`) : E2("Cancelaste el viaje", "You cancelled the trip"),
       x.motivoNeg ? `«${x.motivoNeg}». ${devT || (cobrado ? E2("La devolución todavía no sale: escríbenos en Soporte y lo resolvemos.", "The refund has not gone out yet: write to us in Support and we will sort it out.") : E2("No se cobró nada.", "Nothing was charged."))}` : x.cobroMitad ? (x.cobroMitad < Math.floor(x.tot / 2) ? E2(`Se cobró lo que quedaba: ${dinero(x.cobroMitad)}. ${devT}`, `What was left was charged: ${dinero(x.cobroMitad)}. ${devT}`) : E2(`Se cobró la mitad: ${dinero(x.cobroMitad)}. ${devT}`, `Half was charged: ${dinero(x.cobroMitad)}. ${devT}`)) : devT || E2("No se cobró nada.", "Nothing was charged.")],
-    done: ["check", "bg-signal/[.18]", "var(--tl-open-text)", E2("LLEGASTE", "YOU ARRIVED"), cuando, E2(`Pagaste ${dinero(x.tot)}.`, `You paid ${dinero(x.tot)}.`)],
+    done: ["check", "bg-signal/[.18]", "var(--tl-open-text)", E2("LLEGASTE", "YOU ARRIVED"), cuando, (!x.tot && x.k !== "cotiza" ? E2("Fue gratis: no pagaste nada.", "It was free: you paid nothing.") : E2(`Pagaste ${dinero(x.tot)}.`, `You paid ${dinero(x.tot)}.`))],
   };
   const cajaK = x.k === "caja", cotK = x.k === "cotiza", P = x.precio;
   const venceL = P ? new Date(P.vence).toLocaleString(es ? "es-US" : "en-US", { timeZone: "America/New_York", weekday: "short", hour: "numeric", minute: "2-digit" }) : "";
@@ -91,7 +91,7 @@ export function ViajeEstado({ x, es, pago }: { x: ViajeVista; es: boolean; pago:
     if (x.status === "confirmed") H.confirmed = x.detalle === "camino" ? ["truck", "bg-signal/[.18]", "var(--tl-open-text)", E2("CAJA EN CAMINO", "BOX ON THE WAY"), E2("Salió del almacén", "Left the warehouse"), x.rastreo ? E2(`Rastreo: ${x.rastreo}.`, `Tracking: ${x.rastreo}.`) : ""]
       : x.detalle === "recogida" ? ["bag", "bg-signal/[.18]", "var(--tl-open-text)", E2("CAJA RECOGIDA", "BOX PICKED UP"), E2("Ya la tienen", "They have it"), E2("Te avisamos cuando salga del almacén, con el rastreo.", "We let you know when it leaves the warehouse, with tracking.")]
       : ["check", "bg-signal/[.18]", "var(--tl-open-text)", E2("CONFIRMADO", "CONFIRMED"), `${E2("Recogida: ", "Pickup: ")}${cuando}`, st === "captured" ? E2(`Cobrado ${dinero(x.tot)} · precio cerrado.`, `${dinero(x.tot)} charged · fixed price.`) : ""];
-    H.done = ["check", "bg-signal/[.18]", "var(--tl-open-text)", E2("ENTREGADA", "DELIVERED"), E2("Tu caja llegó", "Your box arrived"), E2(`Pagaste ${dinero(x.tot)}.`, `You paid ${dinero(x.tot)}.`)];
+    H.done = ["check", "bg-signal/[.18]", "var(--tl-open-text)", E2("ENTREGADA", "DELIVERED"), E2("Tu caja llegó", "Your box arrived"), (!x.tot && x.k !== "cotiza" ? E2("Fue gratis: no pagaste nada.", "It was free: you paid nothing.") : E2(`Pagaste ${dinero(x.tot)}.`, `You paid ${dinero(x.tot)}.`))];
   }
   const h = H[x.status] ?? H.pending!;
   const ev = (k: string) => x.linea.find((z) => z.kind === k)?.at;
@@ -156,7 +156,7 @@ export function ViajeEstado({ x, es, pago }: { x: ViajeVista; es: boolean; pago:
         <div data-screen-label="Viaje · tu dinero" className="overflow-hidden rounded-[18px] border border-ink/[.07] bg-white">
           <div className="border-b border-ink/[.07] px-[15px] py-3"><span className="font-mono text-[10px] font-bold tracking-[0.2em] text-ink/60">{E2("TU DINERO", "YOUR MONEY")}</span></div>
           <div className="px-[15px] py-0.5">
-            <div className="flex justify-between gap-3 py-[11px]"><span className="text-[12.5px] font-semibold">{E2("Precio cerrado", "Fixed price")}{x.pago.l4 ? <span className="ml-1.5 font-mono text-[9.5px] text-ink/60">{`${(x.pago.marca ?? "").toUpperCase()} ·· ${x.pago.l4}`}</span> : null}</span><span className="text-[12.5px] font-bold">{`${dinero(x.tot)} · ${estDinero}`}</span></div>
+            <div className="flex justify-between gap-3 py-[11px]"><span className="text-[12.5px] font-semibold">{E2("Precio cerrado", "Fixed price")}{x.pago.l4 ? <span className="ml-1.5 font-mono text-[9.5px] text-ink/60">{`${(x.pago.marca ?? "").toUpperCase()} ·· ${x.pago.l4}`}</span> : null}</span><span className="text-[12.5px] font-bold">{!x.tot && x.k !== "cotiza" ? E2("Gratis", "Free") : `${dinero(x.tot)} · ${estDinero}`}</span></div>
             {(cotK ? !!P?.inc : x.inc.length > 0) && <div className="border-t border-ink/[.06] py-[11px] text-[12px] font-medium leading-[1.5] text-ink/65">{E2("Incluye: ", "Includes: ")}{cotK ? P!.inc : x.inc.map((z) => nm(z)).join(" · ")}. {E2("Nada se agrega al llegar.", "Nothing is added on arrival.")}</div>}
           </div>
         </div>

@@ -19,8 +19,8 @@ import { PRECIO_PRO, dinero } from "@/lib/plan";
 import { subirFoto } from "@/lib/subir-foto";
 import { estado } from "@/lib/tarjeta";
 import { sinRed, refrescar } from "@/lib/nativo/senal";
-import { aboutGuardar, avisoNegocio, cerrarPorHoy, especialAgregar, especialQuitar, feriadoMarcar, fotoQuitar, fotosAgregar, fotosOrden, horarioGuardar, licenciaAgregar, licenciaNumero, licenciaQuitar, logoPoner, noHago, selloCancelar, selloPedir, videoQuitar, type Res } from "./acciones";
-import { LIC_LEGAL, NO_HAGO } from "@/lib/no-hago";
+import { aboutGuardar, avisoNegocio, cerrarPorHoy, especialAgregar, especialQuitar, feriadoMarcar, fotoQuitar, fotosAgregar, fotosOrden, horarioGuardar, logoPoner, selloCancelar, selloPedir, videoQuitar, type Res } from "./acciones";
+import { licencias, notaSinPermiso, resumenLicencias } from "./Licencias";
 import { equipoBloques, equipoDetalle } from "./Equipo";
 import { menuBloques, menuDetalle, vendesBloques } from "./Menu";
 import { agendaBloques, confBloques, filaEncargos, productoEncargo, type EncPanel } from "./Encargos";
@@ -106,11 +106,10 @@ export const PARTS: { k: string; icon: string; l: Bi; s: Bi }[] = [
   { k: "equipo", icon: "users", l: ["Equipo", "Team"], s: ["Las personas que salen en tu página.", "The people who show on your page."] },
   { k: "dir", icon: "pin", l: ["Dirección y mapa", "Address and map"], s: ["Dónde te encuentran: la dirección y el pin en la puerta.", "Where people find you: the address and the pin at the door."] },
   { k: "ver", icon: "shield", l: ["Verificación y sello", "Verification and badge"], s: ["Teléfono, correo y el sello Verificado.", "Phone, email and the Verified badge."] },
-  { k: "lic", icon: "law", l: ["Tus licencias", "Your licenses"], s: ["Lo que puedes hacer por ley y lo que no haces.", "What you may do by law and what you do not do."] },
+  { k: "lic", icon: "law", l: ["Tus licencias", "Your licenses"], s: ["Los permisos que piden tus servicios y cómo está cada uno.", "The permits your services need and the status of each."] },
 ];
 const HECHOS = new Set(PARTS.map((p) => p.k));
-/* «Tus licencias» solo existe para Trámites y profesionales, Iglesias (4ia: funeraria, DOJ, 501(c)(3)), Bienes Raíces (4ib: corredor,
-   NMLS, avaluador, inspector) y Venta de Autos (4ic: dealer, vendedor, venta a plazos, NMLS). */
+/* «Tus licencias» sale en toda categoría que tenga alguna que pedir (lib/panel.ts; CA-7a). */
 const partesDe = (d: DatosPanel) => PARTS.filter((p) => p.k !== "lic" || !!d.lic);
 const MES = (es: unknown): string[] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [E2("ene", "Jan"), E2("feb", "Feb"), E2("mar", "Mar"), E2("abr", "Apr"), E2("may", "May"), E2("jun", "Jun"), E2("jul", "Jul"), E2("ago", "Aug"), E2("sep", "Sep"), E2("oct", "Oct"), E2("nov", "Nov"), E2("dic", "Dec")]; };
 const DIA_L = (es: unknown): string[] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [E2("DOMINGO", "SUNDAY"), E2("LUNES", "MONDAY"), E2("MARTES", "TUESDAY"), E2("MIÉRCOLES", "WEDNESDAY"), E2("JUEVES", "THURSDAY"), E2("VIERNES", "FRIDAY"), E2("SÁBADO", "SATURDAY")]; };
@@ -449,7 +448,14 @@ function Cerrar({ onClick }: { onClick: () => void }): ReactNode {
 }
 
 /* ─────────────────────────── Secciones ─────────────────────────── */
+/* CA-7a · En Lo que vendes, arriba de sus servicios, platos o productos: cuántos no salen porque falta un permiso. */
 function secciones(c: Ctx): Sec {
+  const S = seccionesDe(c), n = c.ruta.sec === "mod" && ["servicios", "menu", "productos"].includes(c.ruta.sub ?? "") ? notaSinPermiso(c) : null;
+  if (!n) return S;
+  const i = S.blocks.reduce((a, b, k) => (b && k <= a + 1 && (b.type === "head" || b.type === "tabs") ? k : a), -1);
+  return { ...S, blocks: [...S.blocks.slice(0, i + 1), n, ...S.blocks.slice(i + 1)] };
+}
+function seccionesDe(c: Ctx): Sec {
   if (c.ruta.sub === "puestos" && c.pst) return puestosBloques(c);
   if (c.ruta.sec === "hoy") return c.ruta.sub === "encargos" && c.enc ? agendaBloques(c) : { blocks: hoy(c), ed: null };
   if (c.ruta.sec === "mod" && c.ruta.sub === "encargos" && c.enc) return confBloques(c);
@@ -575,7 +581,7 @@ function resumen(c: Ctx, k: string) {
   if (k === "nov") { const n = d.novedades; return !d.pro ? E2("Con Pro", "With Pro") : n.vivas ? E2(`${n.vivas} en vivo${n.prog ? ` · ${n.prog} programadas` : ""}`, `${n.vivas} live${n.prog ? ` · ${n.prog} scheduled` : ""}`) : n.prog ? E2(`${n.prog} programadas`, `${n.prog} scheduled`) : E2("Sin publicar", "Nothing posted"); }
   if (k === "cup") { const n = d.cupones; return !d.pro ? E2("Con Pro", "With Pro") : n.vivos || n.pend ? E2(`${n.vivos} en la Comunidad${n.pend ? ` · ${n.pend} por aprobar` : ""}`, `${n.vivos} live${n.pend ? ` · ${n.pend} pending` : ""}`) : E2("Sin cupones", "No coupons"); }
   if (k === "resenas") { const r = d.resenas; return r.n ? `★ ${r.avg?.toFixed(1)} · ${r.n}${d.pro && r.norep ? E2(` · ${r.norep} sin responder`, ` · ${r.norep} unanswered`) : ""}` : E2("Aún sin reseñas", "No reviews yet"); }
-  if (k === "lic") { const f = d.lic?.filas ?? [], ok = f.filter((x) => x.status === "valid").length, rev = f.filter((x) => x.status === "review").length; return f.length ? `${ok} ${ok === 1 ? E2("licencia verificada", "verified license") : E2("licencias verificadas", "verified licenses")}${rev ? E2(` · ${rev} en revisión`, ` · ${rev} in review`) : ""}` : E2("Sin licencias", "No licenses"); }
+  if (k === "lic") return resumenLicencias(c);
   const ok = d.equipo.filter((p) => p.st === "ok").length, inv = d.equipo.filter((p) => p.st === "inv").length;
   return `${ok} ${E2("en tu página", "on your page")}${inv ? (inv === 1 ? E2(" · 1 invitación", " · 1 invite") : E2(` · ${inv} invitaciones`, ` · ${inv} invites`)) : ""}`;
 }
@@ -923,33 +929,6 @@ function verificacion(c: Ctx): (Bloque | null)[] {
     acts,
   }] });
   return out;
-}
-
-/* Tus licencias (Panel v2 · Lo que vendes › Tu herramienta, dash2-cat.js DC:332-364): cada licencia con su estado, su
-   número (lo pide el verificador; un número nuevo vuelve a revisión), agregar del catálogo y «lo que no haces». */
-function licencias(c: Ctx): Sec {
-  const { d, E2 } = c, L = d.lic!, out: (Bloque | null)[] = [], vivas = L.filas;
-  const F = c.form<{ nums: Record<string, string> }>(`lic:${d.id}`, { nums: Object.fromEntries(vivas.map((x) => [x.id, x.number ?? ""])) });
-  out.push({ type: "rows", k: E2("TUS LICENCIAS", "YOUR LICENSES"), items: vivas.map((x) => {
-    const st = x.status === "valid" ? { s: E2("Verificada por To’Latino · sale en tu página", "Verified by To’Latino · shows on your page"), tag: E2("VERIFICADA", "VERIFIED"), tone: "signal", ibg: "rgba(0,229,196,.14)", ifg: "var(--tl-open-text)" }
-      : x.status === "review" ? { s: E2("En revisión · To’Latino la verifica en 72 h", "In review · To’Latino verifies it within 72 h"), tag: E2("EN REVISIÓN", "IN REVIEW"), tone: "action", ibg: "rgba(255,176,32,.14)", ifg: "var(--tl-pro-ink)" }
-      : { s: E2("No se pudo verificar · revisa el número", "Could not be verified · check the number"), tag: E2("NO VERIFICADA", "NOT VERIFIED"), tone: "danger", ibg: "rgba(192,57,43,.08)", ifg: "var(--tl-danger)" };
-    return { key: x.id, icon: "law", ibg: st.ibg, ifg: st.ifg, t: c.es ? x.title.es : x.title.en || x.title.es, s: st.s, tag: st.tag, tone: st.tone,
-      acts: vivas.length > 1 ? [{ l: E2("Quitar", "Remove"), v: "secondary", off: c.pending, onClick: () => c.run(() => licenciaQuitar(d.id, x.id), E2("Licencia quitada.", "License removed.")) }] : undefined };
-  }) });
-  for (const x of vivas) out.push({ type: "field", k: `${E2("NÚMERO", "NUMBER")} · ${(c.es ? x.title.es : x.title.en || x.title.es).toUpperCase()}`, val: F.d.nums[x.id] ?? "", max: 40, pre: x.label, ph: E2("Como sale en tu licencia", "As it appears on your license"), onChange: (v) => F.set({ nums: { ...F.d.nums, [x.id]: v.replace(/[^A-Za-z0-9 #./-]/g, "") } }), help: E2("Con el número, el equipo la busca en el registro oficial.", "With the number, the team looks it up in the official registry.") });
-  const tengo = new Set(vivas.map((x) => x.kind)), libres = L.catalogo.filter((k) => !tengo.has(k.key));
-  if (libres.length) out.push({ type: "chips", k: E2("AGREGAR UNA LICENCIA", "ADD A LICENSE"), help: E2("se verifica antes de salir", "verified before it shows"), items: libres.map((k) => ({ l: k.l, v: "filter", onClick: () => c.run(() => licenciaAgregar(d.id, k.key), E2("Enviada. To’Latino la verifica en 72 h.", "Sent. To’Latino verifies it within 72 h.")) })) });
-  if (vivas.some((x) => LIC_LEGAL.includes(x.kind))) out.push({ type: "chips", k: E2("LO QUE NO HACES · SALE EN TU PÁGINA", "WHAT YOU DO NOT DO · SHOWN ON YOUR PAGE"), items: NO_HAGO(E2).map((x, i) => ({ l: x[2], v: L.cant === (c.es ? x[0] : x[1]) ? "selected" : "filter", onClick: () => c.run(() => noHago(d.id, i), E2("Guardado · ya se ve en tu página", "Saved · it shows on your page now")) })) });
-  // Iglesias (4ia): los sellos de funeraria, representante acreditado del DOJ y 501(c)(3) no bloquean nada; el 501(c)(3) es opcional.
-  out.push(d.cat === "NEG-FE" ? { type: "note", tone: "ink", icon: "law", t: E2("Los sellos salen solo cuando To’Latino los revisa en el registro público. El 501(c)(3) es opcional: no tenerlo nunca sale en tu página.", "Badges show only after To’Latino checks the public registry. The 501(c)(3) is optional: not having it never shows on your page.") }
-    // Bienes Raíces (4ib): el sello sale solo con la licencia verificada; el número que se ve es el de la licencia (nunca un texto tuyo).
-    // Venta de Autos (4ic): dealer, vendedor, venta a plazos y NMLS; el sello sale solo con la licencia verificada en el registro público.
-    : d.cat === "NEG-DEALER" ? { type: "note", tone: "ink", icon: "law", t: E2("El sello «Dealer con licencia de PA» sale solo cuando To’Latino revisa tu licencia en el registro público. Si vendes a plazos, agrega la licencia de venta a plazos. Nadie garantiza la aprobación de un préstamo.", "The «PA licensed dealer» badge shows only after To’Latino checks your license in the public registry. If you sell on installments, add the installment seller license. No one guarantees loan approval.") }
-    : d.cat === "NEG-INMUEBLE" ? { type: "note", tone: "ink", icon: "law", t: E2("El sello «Agente con licencia de PA» o «NMLS» sale solo cuando To’Latino revisa tu licencia en el registro público. Nadie garantiza la aprobación de un préstamo.", "The «PA licensed agent» or «NMLS» badge shows only after To’Latino checks your license in the public registry. No one guarantees loan approval.") }
-    : { type: "note", tone: "ink", icon: "law", t: E2("Nadie te garantiza un resultado. En EE. UU. un notario no es abogado: tu página lo dice.", "No one can guarantee a result. In the U.S. a notary is not a lawyer: your page says so.") });
-  return { blocks: out, ed: { F, l: E2("Guardar", "Save"), valid: true, toast: E2("Enviado. To’Latino lo revisa en 72 h.", "Sent. To’Latino checks it within 72 h."),
-    apply: async (z: { nums: Record<string, string> }) => { for (const x of vivas) { const v = (z.nums[x.id] ?? "").trim(); if (v && v !== (x.number ?? "")) { const r = await licenciaNumero(d.id, x.id, v); if (!r.ok) return r; } } return { ok: true } as Res; } } };
 }
 
 /* Más (Panel v2 · DASH-MAS, teléfono): Lo que vendes, Entrega, Eventos y Cobros y plan. «También»: ver mi página como cliente, la

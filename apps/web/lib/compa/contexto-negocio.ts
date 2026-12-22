@@ -5,6 +5,7 @@ import type { Lang } from "./modelo";
 import { tapar } from "./tapar";
 import { usd } from "../dinero-comun";
 import { dosIdiomas } from "@/lib/dos-idiomas";
+import { CONTROL_OK } from "../visible-publico";
 
 /* 7f · Lo que El Compa sabe de un NEGOCIO para contestar a sus clientes (fase7-compa.md §3 «Qué datos ve · Respuesta automática»; prototipo
    datos/compa.js data()). Recibe SOLO el id del negocio y lee lo que su PÁGINA PÚBLICA ya muestra, de los temas que el dueño encendió:
@@ -65,7 +66,7 @@ export async function contextoNegocio(negocio: string, lang: Lang, temas: Tema[]
     T.has("menu") ? db().query<{ n: Bi; cents: number | null; desde: boolean; ago: boolean; gratis: boolean }>(
       `select i.name as n, i.price_cents as cents, coalesce(i.price_from, false) as desde, i.is_free as gratis, ${AGOTADO_SQL("i", "c.timezone")} as ago
          from items i join businesses b on b.id = i.business_id join cities c on c.id = b.city_id left join item_sections s on s.id = i.section_id
-        where i.business_id = $1 and i.removed_at is null and i.status <> 'hidden' and i.module in ('menu', 'shop', 'svc')
+        where i.business_id = $1 and i.removed_at is null and i.status <> 'hidden' and i.module in ('menu', 'shop', 'svc') and ${CONTROL_OK("i")}
           and (s.id is null or (s.visible and s.removed_at is null)) and (i.module <> 'svc' or i.sell) and not coalesce(i.is_extra, false)
         order by i.module, i.sort, i.id limit 30`, [negocio]) : null,
     T.has("faq") ? db().query<{ q: string; a: string }>(`select coalesce(question->>$2, question->>'es') as q, coalesce(answer->>$2, answer->>'es') as a from faqs where business_id = $1 order by sort, id limit 12`, [negocio, lang]) : null,

@@ -19,6 +19,7 @@ import { reglaVistaVale } from "./margenes-calculo";
 import { cargosDe, type ReglaCargos } from "./margenes-calculo";
 import { congelarDrive, reglaDriveDe } from "./drive-dinero";
 import { cargoDrive, claveDrive, pedidoParaDrive, reglaDriveVistaVale } from "./drive-dinero-calculo";
+import { CONTROL_OK } from "./visible-publico";
 
 /* Pedido del mercado (4p · fase4-mercados-tiendas.md §3 y §4p; prototipo neg-merc-flow.js). Reglas del servidor:
    - Al enviar con tarjeta se RETIENE el estimado + 10 % de lo que va por peso + el envío. Pagar en el mercado (EBT, efectivo): $0
@@ -107,7 +108,7 @@ export async function opcionesMercado(negocio: string, userId: string | null): P
     `select i.id::text, i.name, coalesce(oferta_precio(i.id, $3::uuid), i.price_cents) as cents, coalesce(i.shop_kind, 'unid') as k, tasa_articulo(i.id, (select nb.city_id from businesses nb where nb.id = i.business_id))::float as tax, i.photos[1] as foto, i.age_min as edad,
             (i.sell and not i.in_store_only and ${alcoholOkSql("i")} and i.status = 'live' and not ${AGOTADO_SQL("i", "$2")}) as puede,
             ${GRUPOS_MERC_SQL("i")} as g, exists (select 1 from item_mayoreo im where im.item_id = i.id and im.enabled) as caja
-       from items i ${VENTA_NEGOCIO_SQL("$1")} where i.business_id = $1 and i.module = 'shop' and i.removed_at is null order by i.sort, i.id limit 200`, [negocio, b.tz, userId])).rows;
+       from items i ${VENTA_NEGOCIO_SQL("$1")} where i.business_id = $1 and i.module = 'shop' and i.removed_at is null and ${CONTROL_OK("i")} order by i.sort, i.id limit 200`, [negocio, b.tz, userId])).rows;
   const T = await tarjetaDe(negocio);
   const d = userId ? await dirEntrega(c, userId, negocio, b.zone_mi, null) : null;
   return {
@@ -175,7 +176,7 @@ export async function crearPedidoMercado(userId: string, p: MercIn, entorno: str
       `select i.id::text, i.name, coalesce(oferta_precio(i.id, $4::uuid), i.price_cents) as cents, coalesce(i.shop_kind, 'unid') as k, tasa_articulo(i.id, (select nb.city_id from businesses nb where nb.id = i.business_id))::float as tax, i.stock_mode as stk, ${QUEDAN_SQL("i", "$3")} as left,
               (i.sell and not i.in_store_only and ${alcoholOkSql("i")} and i.status = 'live' and not ${AGOTADO_SQL("i", "$3")}) as puede,
               ${GRUPOS_MERC_SQL("i")} as g, exists (select 1 from item_mayoreo im where im.item_id = i.id and im.enabled) as caja
-         from items i ${VENTA_NEGOCIO_SQL("$1")} where i.business_id = $1 and i.module = 'shop' and i.removed_at is null and i.id = any($2::bigint[]) for update of i`, [b.id, ids, b.tz, userId])).rows;
+         from items i ${VENTA_NEGOCIO_SQL("$1")} where i.business_id = $1 and i.module = 'shop' and i.removed_at is null and ${CONTROL_OK("i")} and i.id = any($2::bigint[]) for update of i`, [b.id, ids, b.tz, userId])).rows;
     const L: { it: (typeof I)[number]; q: number; peso: boolean; unit: number; tot: number; ops: ElegidaMerc[]; nota: string | null }[] = [];
     const cuenta = new Map<string, number>(); // P-1 · lo pedido de cada artículo con existencias, sumando todas sus líneas
     for (const [n, l] of lineas.entries()) {
@@ -802,7 +803,7 @@ export async function noHay(negocio: string, numero: string, linea: string, sust
     if (sustituto) {
       const s = (await c.query<{ name: Bi; cents: number; tax: number; k: string }>(
         `select name, coalesce(oferta_precio(id, $3::uuid), price_cents) as cents, tasa_articulo(items.id, (select nb.city_id from businesses nb where nb.id = items.business_id))::float as tax, coalesce(shop_kind, 'unid') as k from items ${VENTA_NEGOCIO_SQL("$2")}
-          where id = $1::bigint and business_id = $2 and module = 'shop' and removed_at is null and status = 'live' and sell and not in_store_only and not exists (select 1 from item_mayoreo im where im.item_id = items.id and im.enabled)
+          where id = $1::bigint and business_id = $2 and module = 'shop' and removed_at is null and status = 'live' and sell and not in_store_only and not exists (select 1 from item_mayoreo im where im.item_id = items.id and im.enabled) and ${CONTROL_OK("items")}
             and (not ${esAlcoholSql("items")} or (exists (select 1 from operations x where x.id = $4::bigint and x.alcohol) and ${alcoholOkSql("items")}))`, [sustituto, negocio, o.uid, o.id])).rows[0];
       // 9al-5 · De 21+ solo un alcohol que la base deja vender y en un pedido que ya lleva alcohol (el cliente lo acepta y, al aceptarlo, el pedido entero
       // vuelve a pasar por LA decisión: decidirSustituto). Nunca alcohol en un pedido sin alcohol (su cobro no salió a nombre del negocio).

@@ -51,18 +51,18 @@ const UUID = () => require('crypto').randomUUID();
   const LUGAR = { lugarDe: async () => ({ ok: false, msg: { es: '-', en: '-' } }), lugarMio: async () => null, lugarCita: async () => null, entradaLugar: () => null };
   const OT = cargar('apps/web/lib/oficios-texto.ts');
   const comunSub = cargar('apps/web/lib/catalogo-auto-comun.ts');
-  const CIT = cargar('apps/web/lib/citas.ts', { './catalogo-sub': cargar('apps/web/lib/catalogo-sub.ts', { './db': B, './catalogo-auto-comun': cargar('apps/web/lib/catalogo-auto-comun.ts') }),
+  const CIT = cargar('apps/web/lib/citas.ts', { './total-servicio': cargar('apps/web/lib/total-servicio.ts'), './catalogo-sub': cargar('apps/web/lib/catalogo-sub.ts', { './attrs-plantilla': cargar('apps/web/lib/attrs-plantilla.ts'), './db': B, './catalogo-auto-comun': cargar('apps/web/lib/catalogo-auto-comun.ts') }),
     './dias-especiales': cargar('apps/web/lib/dias-especiales.ts'), './visible-publico': cargar('apps/web/lib/visible-publico.ts'),
     './estimados': { estadoEstimado: async () => null }, './db': B, './acceso-db': { qAcceso: (_a, t, p) => q(t, p), txAcceso: (_a, f) => f(C) },
     './config': CFG, './lugar-auto': LUGAR, './pagos/pasarela': PAS, './pagos/verificacion': VER, './cobros': COB, './oficios-texto': OT,
   });
-  const OP = cargar('apps/web/lib/oficios-publico.ts', { './esp-etiquetas': { etiquetasDeNegocio: async () => [] },
+  const OP = cargar('apps/web/lib/oficios-publico.ts', { './total-servicio': cargar('apps/web/lib/total-servicio.ts'), './esp-etiquetas': { etiquetasDeNegocio: async () => [] },
     './db': B, './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './modulo-pausa': cargar('apps/web/lib/modulo-pausa.ts'),
     './catalogo-auto-comun': comunSub, './autos-comun': cargar('apps/web/lib/autos-comun.ts'), './vehiculos': cargar('apps/web/lib/vehiculos.ts', { './db': B, './catalogo-auto-comun': comunSub, './autos-comun': cargar('apps/web/lib/autos-comun.ts') }), './solicitudes': { EMER_AUTO: {} }, './config': CFG,
   });
-  const V = cargar('apps/web/lib/visitas.ts', { './visible-publico': cargar('apps/web/lib/visible-publico.ts'),
+  const V = cargar('apps/web/lib/visitas.ts', { './total-servicio': cargar('apps/web/lib/total-servicio.ts'), './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './estado-cliente': cargar('apps/web/lib/estado-cliente.ts'),
     './solicitudes': { ligarCita: async () => undefined, usarPre: async () => null }, './db': B, './cobros': COB, './citas': CIT, './oficios-publico': OP,
-    './pagos/pasarela': PAS, './pagos/verificacion': VER, './catalogo-sub': cargar('apps/web/lib/catalogo-sub.ts', { './db': B, './catalogo-auto-comun': comunSub }),
+    './pagos/pasarela': PAS, './pagos/verificacion': VER, './catalogo-sub': cargar('apps/web/lib/catalogo-sub.ts', { './attrs-plantilla': cargar('apps/web/lib/attrs-plantilla.ts'), './db': B, './catalogo-auto-comun': comunSub }),
     './lugar-auto': LUGAR, './oficios-texto': OT,
   });
   const NEG = 'llantera-el-cibao';

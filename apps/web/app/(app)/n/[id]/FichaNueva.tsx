@@ -786,7 +786,7 @@ function HojaCita({ v, bk, setBk, cfg, es }: { v: Svc; bk: Bk; setBk: (b: Bk | n
   const { H, cargando, s, listo } = useHoras(v, bk, bk.step === 2);
   const own = bk.who && bk.who !== "any" ? bk.who : null;
   const P = s ? precio(s, v.cp.extras, { opts: bk.opts, adds: [] }, own) : null;
-  const falta1 = !s ? E2("Elige un servicio", "Choose a service") : v.silla && !bk.who ? E2("Elige con quién", "Choose who") : !listo ? E2("Elige las opciones", "Choose the options") : "";
+  const falta1 = !s ? E2("Elige un servicio", "Choose a service") : v.silla && !bk.who ? E2("Elige con quién", "Choose who") : !listo ? E2("Elige las opciones", "Choose the options") : P && !P.ok ? E2("Elige otra opción", "Choose another option") : "";
   const conExtras = v.cp.extras.length > 0;
   const seguir = () => {
     if (bk.step === 1) {
@@ -837,7 +837,7 @@ function TarjetaCita({ v, cfg, es, dsk, setDsk, pulso, staffBook, grupos, onVer 
       <div className="mt-2 text-[13px] font-medium leading-[1.55] text-ink/60">{v.nota}</div>
     </div>
   );
-  const falta = !s ? E2("Elige un servicio", "Choose a service") : v.silla && !dsk.who ? E2("Elige con quién", "Choose who") : !listo ? E2("Elige las opciones", "Choose the options") : dsk.h == null ? E2("Elige una hora", "Choose a time") : "";
+  const falta = !s ? E2("Elige un servicio", "Choose a service") : v.silla && !dsk.who ? E2("Elige con quién", "Choose who") : !listo ? E2("Elige las opciones", "Choose the options") : P && !P.ok ? E2("Elige otra opción", "Choose another option") : dsk.h == null ? E2("Elige una hora", "Choose a time") : "";
   const conExtras = v.cp.extras.length > 0;
   const enviar = () => {
     if (!s) return;

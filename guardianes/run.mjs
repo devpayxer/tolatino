@@ -3168,6 +3168,25 @@ const guardianes = {
     if (!/return no\("Ponle tu precio\.", "Set your price\."\)/.test(ao)) falla(G, AO, 0, "un servicio sugerido se guarda sin precio");
     if (!/from subcategorias_vivas where id = \$1 for share/.test(ao)) falla(G, AO, 0, "un servicio se liga a una especialidad apagada");
     if (!/^import "server-only";/.test(readFileSync(L, "utf8"))) falla(G, L, 0, "la lectura del catálogo por subcategoría es solo de servidor");
+    // CA-7a (P-0, 0535) · UNA lista de datos de una plantilla (lib/attrs-plantilla.ts): la del tipo, el Super Admin, el generador y la base. La de la base es la
+    // última que escribió el check entero más lo que cada migración posterior le suma («nuevas»); la prueba plantilla-datos compara con la base de verdad.
+    const AT = "apps/web/lib/attrs-plantilla.ts", lista = (x) => [...String(x ?? "").matchAll(/["']([a-z0-9_]+)["']/g)].map((z) => z[1]);
+    if (!existsSync(AT)) falla(G, AT, 0, "falta la lista de datos que puede llevar una plantilla");
+    else {
+      const at = sinComent(AT), suya = lista(/export const CLAVES_ATTRS = \[([^\]]*)\]/.exec(at)?.[1]);
+      let base = [], enM = M;
+      for (const f of readdirSync("packages/db/migrations").filter((x) => x.endsWith(".sql")).sort()) {
+        const s = readFileSync(`packages/db/migrations/${f}`, "utf8").replace(/--[^\n]*/g, "");
+        if (!s.includes("service_templates")) continue;
+        for (const z of s.matchAll(/\(attrs - array\[([^\]]*)\]\)|\bnuevas text\[\] := array\[([^\]]*)\];(?=[\s\S]*?add constraint service_templates_attrs_check)/g)) { base = z[1] ? lista(z[1]) : [...base, ...lista(z[2])]; enM = `packages/db/migrations/${f}`; }
+      }
+      if (!suya.length || JSON.stringify(suya) !== JSON.stringify(base)) falla(G, suya.length ? enM : AT, 0, `los datos que admite la base en una plantilla no son los de attrs-plantilla.ts (de más o de menos: ${[...suya.filter((k) => !base.includes(k)), ...base.filter((k) => !suya.includes(k))].join(", ") || "el orden"})`);
+      if (!/export const CLAVES_COMPLETAS: Exclude<keyof AttrsPlantilla, \(typeof CLAVES_ATTRS\)\[number\]> extends never \? true : never = true;/.test(at) || !/\] as const satisfies readonly \(keyof AttrsPlantilla\)\[\];/.test(at)) falla(G, AT, 0, "el tipo AttrsPlantilla ya no está atado a su lista de claves");
+      if (!/const mA = malAttrs\(k, s\);/.test(cuerpoFn(l, "validarPlantilla")) || (cuerpoFn(l, "validarPlantilla").match(/if \(mA/g) ?? []).length !== 2) falla(G, L, 0, "validarPlantilla no valida los datos de la plantilla con malAttrs (attrs-plantilla.ts)");
+      const ge = readFileSync(GEN, "utf8");
+      if (!/= cargarPuro\(RAIZ, "apps\/web\/lib\/attrs-plantilla\.ts"\);/.test(ge) || !/const mA = malAttrs\(String\(t\.kind\), a\);\n\s+if \(mA\) mal\(/.test(ge)) falla(G, GEN, 0, "el generador no valida attrs con malAttrs (attrs-plantilla.ts)");
+      if (!/const faltan = \(R\.pide\?\.\[t\.kind\] \?\? \[\]\)\.filter\(\(k\) => a\[k\] === undefined\);\n\s+if \(faltan\.length\) mal\(/.test(ge)) falla(G, GEN, 0, "el generador carga una plantilla sin lo que su motor exige: nunca se sugeriría");
+    }
     for (const j of readdirSync("packages/db/catalogo").filter((x) => x.endsWith(".json"))) {
       const r = lanzar(process.execPath, [GEN, j.replace(/\.json$/, ""), "--revisar"], { encoding: "utf8" });
       if (r.status !== 0) falla(G, `packages/db/catalogo/${j}`, 0, `la migración de contenido no es la que sale del JSON: ${String(r.stderr || r.stdout).trim().split("\n").pop().slice(0, 160)}`);
@@ -3241,12 +3260,15 @@ const guardianes = {
     if (!/where t\.status = 'on'/.test(pl) || !/join subcategorias_vivas v on v\.category_id = \$1/.test(pl)) falla(G, AC, 0, "plantillasCat: solo plantillas encendidas de subcategorías vivas de SU categoría (el Super Admin las controla)");
     if (!/filter\(\(i\) => ID\.test\(i\) && porId\.has\(i\)\)/.test(pd)) falla(G, AC, 0, "pedidasDe toma ids de plantilla que no salen de la base (la pantalla no manda)");
     if (!/wPorPerfil\(ubic, a\)\.ok/.test(dn)) falla(G, AC, 0, "dondeOficio no aplica dónde se hace (wPorPerfil)");
-    if (!/if \(!p \|\| !p\.kinds\.includes\(k\) \|\| !kindsDe\(cat\)\.includes\(k\)\) return null;/.test(mo) || !/const ver = verMotor\(cat, k, a0\);/.test(mo) || !/limpiarSP\(rub, k, cents, a0\)/.test(vm) || !/limpiarFiesta\(k, cents, a0\)/.test(vm))
+    if (!/if \(!p \|\| !p\.kinds\.includes\(k\) \|\| !kindsDe\(cat\)\.includes\(k\)\) return null;/.test(mo) || !/const ver = verMotor\(cat, k, a0, forma\);/.test(mo) || !/limpiarSP\(rub, k, cents, a0\)/.test(vm) || !/limpiarFiesta\(k, cents, a0\)/.test(vm))
       falla(G, AC, 0, "motorSvc no pasa el servicio por la forma de cobrar del perfil y el validador del motor de su categoría");
     // Arreglo de CA-5 (hallazgo 3) · Una forma que el motor solo admite gratis nunca tendría precio (tienePrecio exige > 0): ni se sugiere ni se crea.
-    if (!/if \(!ver \|\| !formaCobrable\(cat, k, a0\)\) return null;/.test(mo) || !/return \[1000, 10000\]\.some\(\(cents\) => \{ const v = ver\(cents\); return v\.ok && v\.k === k && v\.cents > 0; \}\);/.test(fc)
-      || !/\.rows\.filter\(\(t\) => \(t\.mod === "svc" \? formaCobrable\(cat, t\.k, t\.a\) : t\.mod === editorDe\(cat\)\)\);/.test(pl))
+    if (!/if \(!ver \|\| !formaCobrable\(cat, k, a0, forma\)\) return null;/.test(mo) || !/return MUESTRA\.some\(\(cents\) => \{ const v = ver\(cents\); return v\.ok && v\.k === k && v\.cents > 0; \}\);/.test(fc) || !/\nconst MUESTRA = \[1000, 10000, 100000\];\n/.test(ac)
+      || !/\.rows\.filter\(\(t\) => \(t\.mod === "svc" \? formaCobrable\(cat, t\.k, t\.a, t\.forma\) : t\.mod === editorDe\(cat\)\)\);/.test(pl))
       falla(G, AC, 0, "el alta o el panel sugieren o crean un servicio cuya forma solo puede ser gratis: quedaría oculto para siempre («Pon el precio» no se puede cumplir)");
+    // CA-7a (P-0, P8) · Iglesias: la forma sale de la plantilla (service_templates.form) y casa con cómo se guarda; sin ella no se adivina. Solo lo gratis pasa sin precio.
+    if (!/if \(!rub \|\| \(rub === "fe" && \(FE\.formas as Record<string, string>\)\[forma \?\? ""\] !== k\)\) return null;/.test(vm) || !/limpiarFe\(forma, cents, a0, forma === "tot"\)/.test(vm) || !/t\.form as forma/.test(pl)
+      || (fc.match(/return (?:true|ver\()/g) ?? []).length !== 3 || !/if \(rubroSvc\(cat\) === "fe" && forma === "gratis"\) return ver\(0\)\.ok;/.test(fc)) falla(G, AC, 0, "una plantilla de Iglesias entra sin su forma (o con otra), o algo más que lo gratis de Iglesias pasa sin poder llevar precio");
     // Arreglo de CA-5 (hallazgos 1 y 2) · Lo propio del alta (sin plantilla) va con su subcategoría: es lo que lo deja oculto y sin vender a $0 en todo módulo.
     if (!/filas\.push\(\{ sub: sub0!, tpl: null, mod: modC!,/.test(ag)) falla(G, AC, 0, "altaCatalogo crea lo propio sin su subcategoría: un plato o producto a $0 saldría en la página");
     if (!/ for share/.test(con) || !/await catalogoOn\(c, x\.cat, true\)/.test(ag) || !/await catalogoOn\(c, b\.cat, true\)/.test(sg)) falla(G, AC, 0, "el alta y el panel leen catalog_on con «for share» dentro de su transacción");
@@ -3314,7 +3336,9 @@ const guardianes = {
     // S-1 (22 dic) · Belleza tiene su propio filtro (ficha, Buscar, lista y reserva): la misma regla, y en la reserva tampoco vale el $0 de una persona o silla.
     if (!linea("SERVICIO_BELLEZA").includes(" and ${CON_PRECIO_CATALOGO(i)}")) falla(G, VP, 0, "SERVICIO_BELLEZA deja salir y reservar un servicio o extra de Belleza sin precio (falta CON_PRECIO_CATALOGO)");
     const CT = "apps/web/lib/citas.ts", svB = existsSync(CT) ? cuerpoFn(sinComent(CT), "servicios") : "";
-    if (!/\$\{SERVICIO_BELLEZA\("i"\)\}/.test(svB) || !/precio = \(h: \{ cents: number \}\) => !s\.cat \|\| h\.cents > 0;/.test(svB) || !/cents: h\.cents \?\? s\.cents \}\)\)\.filter\(precio\)/.test(svB) || !/if \(s\.cat && cents <= 0\) return null;/.test(cuerpoFn(sinComent(CT), "calcular")))
+    if (!/\$\{SERVICIO_BELLEZA\("i"\)\}/.test(svB) || !/precio = \(h: \{ cents: number \}\) => !s\.cat \|\| h\.cents > 0 \|\| \(h\.cents === 0 && s\.gratis\);/.test(svB) || !/cents: h\.cents \?\? s\.cents \}\)\)\.filter\(precio\)/.test(svB) || !/if \(!soloHora\) \{\s+if \(cents < 0\) return null;\s+if \(!cents && \(base > 0 \|\| \(s\.cat && !s\.gratis\)\)\) return null;/.test(cuerpoFn(sinComent(CT), "calcular")) || /Math\.max\(0/.test(cuerpoFn(sinComent(CT), "calcular"))
+      || !/if \(!calc\) \{ await c\.query\("rollback"\); return no\(/.test(cuerpoFn(sinComent(CT), "enviarCita"))
+      || !/calcular\(s, extras, q, elegido\?\.id \?\? null, !!sinOp\)/.test(sinComent(CT)) || !/quien\.id, !!cam\)/.test(sinComent(CT)))
       falla(G, CT, 0, "la reserva de Belleza deja pasar a $0 un servicio del catálogo por el precio de una persona o silla, o por una opción que resta (servicios(): SERVICIO_BELLEZA y el filtro «precio»; calcular(): s.cat)");
     // Platos y productos de plantilla a $0 (cambio 2): la regla del disparador de la 0519, escrita tal cual (sin otro nivel de llamada: sql9u).
     // Arreglo de CA-5 (0522) · También lo propio del alta: con subcategoría y sin plantilla.
@@ -3341,14 +3365,67 @@ const guardianes = {
     const og = cuerpoFn(sinComent(AO), "oficioGuardar");
     if (!/if \(sub !== null && p\?\.visible !== false && !tienePrecio\(cat, v\.v\.k, v\.v\.cents, v\.v\.dur, v\.v\.a, gratis\)\)\n\s+return no\(/.test(og))
       falla(G, AO, 0, "oficioGuardar guarda visible sin precio un servicio ligado a una subcategoría");
-    // CZ (0531) · «Gratis» es un dato que marca el dueño: solo oficioGuardar lo escribe, de lo que él manda (p.gratis) o de lo que ya tenía, en las formas que lo admiten
-    // (puedeGratis) y a $0; el alta, las plantillas y lo demás no lo ponen. Un precio lo apaga en la base y un servicio gratis no retiene depósito.
-    if (!og.includes("const marca = p?.gratis === undefined ? antes?.gratis === true : p.gratis === true, gratis = marca && sub !== null && v.v.cents === 0 && puedeGratis(rub, v.v.k);"))
+    // CZ (0531, 0536) · «Gratis» es un dato que marca el dueño: solo oficioGuardar (Auto y Hogar) y servicioGuardar (los demás motores) lo escriben, de lo que él manda (p.gratis)
+    // o de lo que ya tenía, en las formas que lo admiten (puedeGratis) y a $0; el alta, las plantillas y lo demás no lo ponen. Un precio lo apaga en la base y un servicio gratis no retiene depósito.
+    if (!og.includes("const marca = p?.gratis === undefined ? antes?.gratis === true : p.gratis === true, gratis = marca && v.v.cents === 0 && puedeGratis(rub, v.v.k);"))
       falla(G, AO, 0, "oficioGuardar marca «Gratis» sin que el dueño lo diga (un $0 a secas, o una forma que no lo admite)");
-    for (const f of codigo.filter((x) => x.startsWith("apps/web/") && /\.tsx?$/.test(x) && x !== AO)) if (/\bis_free\s*=|insert into items\s*\([^)]*\bis_free\b|"is_free"/.test(sinComent(f))) falla(G, f, 0, "solo oficioGuardar escribe items.is_free: «Gratis» lo marca el negocio, no el alta ni una plantilla");
-    if (!readFileSync(M24, "utf8").replace(/\s+/g, " ").includes("before insert or update of is_free, price_cents, module, is_extra, svc_kind, svc_opts, svc_attrs on items for each row when (new.is_free and (new.price_cents > 0 or new.module <> 'svc' or new.is_extra or coalesce(new.svc_kind, '') not in ('visita', 'pres') or coalesce(jsonb_path_exists(new.svc_opts, '$[*].o[*].p ? (@ > 0)'), false) or coalesce(jsonb_path_exists(new.svc_attrs, '$.x[*].p ? (@ > 0)'), false))) execute function items_gratis_sin_precio();")
-      || !/begin\s+new\.is_free := false;\s+return new;\s+end/.test(ultimaFn("items_gratis_sin_precio"))) falla(G, M24, 0, "un precio mayor que $0 no apaga la marca «Gratis» en la misma escritura");
-    if (!/\{\n\s*if \(s\.gratis\) return 0;/.test(cuerpoFn(sinComent("apps/web/lib/oficios-publico.ts"), "depositoDe"))) falla(G, "apps/web/lib/oficios-publico.ts", 0, "un servicio «Gratis» retiene depósito");
+    const M36 = "packages/db/migrations/0536_gratis_en_todos_los_motores.sql", sgG = cuerpoFn(sinComent(AS), "servicioGuardar");
+    if (!sgG.includes('puedeG = !extra && puedeGratis(rub ?? "gen", kG);') || !sgG.includes("const gratis = (p?.gratis === undefined ? antesG : p.gratis === true) && puedeG && cents === 0;")
+      || !sgG.includes("if (gratis && (p?.desde || gratisCobra(p?.a, p?.opts, Object.values(p?.hacen ?? {})))) return no(") || (sinComent(AS).match(/\bis_free\s*=/g) ?? []).length !== (sgG.match(/\bis_free\s*=/g) ?? []).length)
+      falla(G, AS, 0, "servicioGuardar marca «Gratis» sin que el dueño lo diga, en una forma que no lo admite o con algo que cobra");
+    for (const f of codigo.filter((x) => x.startsWith("apps/web/") && /\.tsx?$/.test(x) && x !== AO && x !== AS)) if (/\bis_free\s*=|insert into items\s*\([^)]*\bis_free\b|"is_free"/.test(sinComent(f))) falla(G, f, 0, "solo oficioGuardar y servicioGuardar escriben items.is_free: «Gratis» lo marca el negocio, no el alta ni una plantilla");
+    const m36 = existsSync(M36) ? readFileSync(M36, "utf8").replace(/\s+/g, " ") : "", gq = ultimaFn("items_gratis_sin_precio").replace(/\s+/g, " ");
+    if (!m36.includes("create trigger items_gratis_sin_precio before insert or update of is_free, price_cents, price_from, deposit_cents, module, is_extra, svc_kind, svc_opts, svc_attrs on items for each row when (new.is_free) execute function items_gratis_sin_precio();")
+      || !m36.includes("create trigger staff_gratis_sin_precio after insert or update of price_cents on staff_services for each row when (new.price_cents > 0) execute function staff_gratis_sin_precio();")
+      || !gq.includes("if new.price_cents > 0 or new.module <> 'svc' or new.is_extra or not coalesce(gratis_admite((select b.category_id from businesses b where b.id = new.business_id), coalesce(new.svc_kind, '')), false) or coalesce(jsonb_path_exists(new.svc_opts, '$[*].o[*].p ? (@ != 0)'), false) or coalesce(jsonb_path_exists(new.svc_attrs, '$.x[*].p ? (@ > 0)'), false) or")
+      || !["$.sz[*]", "$.child", "$.gov", "$.alt", "$.dep"].every((x) => gq.includes(`jsonb_path_exists(new.svc_attrs, '${x} ? (@ > 0)')`)) || !/then new\.is_free := false; else new\.price_from := false; new\.deposit_cents := 0; end if; return new; end/.test(gq)) falla(G, M36, 0, "un precio mayor que $0 no apaga la marca «Gratis» en la misma escritura, o lo gratis guarda «desde» o depósito");
+    // Las formas que admiten «Gratis»: GRATIS_K (panel y servidor) y gratis_admite (la base) dicen lo mismo, motor por motor.
+    const CATG = { auto: "NEG-AUTO", hogar: "NEG-HOGAR", salud: "NEG-SALUD", pro: "NEG-PRO", fiesta: "NEG-FIESTA", trans: "NEG-TRANS", noche: "NEG-NOCHE", edu: "NEG-EDU", ninos: "NEG-NINOS", dep: "NEG-DEPORTE", fe: "NEG-FE", bell: "NEG-BELL" }, OT = "apps/web/lib/oficios-texto.ts";
+    const gk = /export const GRATIS_K: Record<string, string\[\]> = \{([\s\S]*?)\};/.exec(sinComent(OT))?.[1] ?? "", ga = ultimaFn("gratis_admite"), nK = [...gk.matchAll(/(\w+): \[([^\]]*)\]/g)];
+    if (nK.length !== Object.keys(CATG).length + 1 || !/gen: \[""\]/.test(gk) || !/else k = '' end/.test(ga) || (ga.match(/when '/g) ?? []).length !== nK.length - 1
+      || nK.some(([, m, l]) => m !== "gen" && !ga.includes(`when '${CATG[m]}' then k in (${l.replace(/"/g, "'")})`))) falla(G, OT, 0, "GRATIS_K y gratis_admite (0536) no dicen las mismas formas: el panel marcaría lo que la base apaga, o al revés");
+    // P (0536) · La regla única del total de un servicio (lib/total-servicio.ts): ningún cálculo recorta un total a $0. La usan el motor, la ficha, el Booking y el panel.
+    const TS = "apps/web/lib/total-servicio.ts", ts = existsSync(TS) ? sinComent(TS) : "", FI = "apps/web/app/(app)/n/[id]", VS = "apps/web/lib/visitas.ts";
+    if (!/if \(t > 0\) return t;\s+return t === 0 && base === 0 && cambios\.every\(\(p\) => p >= 0\) \? 0 : null;/.test(cuerpoFn(ts, "totalSinRecorte")) || !/if \(L\.every\(\(b\) => totalSinRecorte\(b, minimas\.map\(\(o\) => o\.p\)\) !== null\)\) return null;/.test(cuerpoFn(ts, "peorCombinacion")))
+      falla(G, TS, 0, "la regla única del total deja pasar un total que las opciones bajan a $0 o menos");
+    const cv = cuerpoFn(sinComent(VS), "calcularVisita");
+    if (!/const unit = totalSinRecorte\(cents, cambios\);\s+if \(unit === null\) return null;/.test(cv) || !/if \(total === null\) return null;\s+return \{ cents: total,/.test(cv)) falla(G, VS, 0, "calcularVisita da un total que no pasó por la regla única (lib/total-servicio.ts)");
+    for (const f of ["Oficios.tsx", "visita/Visita.tsx", "Servicios.tsx"]) if (!/const conOp = totalSinRecorte\(/.test(sinComent(`${FI}/${f}`))) falla(G, `${FI}/${f}`, 0, "la pantalla calcula el total sin la regla única: diría un precio que el servidor rechaza");
+    const RECORTA = /Math\.max\(0,\s*(?:cents|c|unit|total|tot|base|precio|price|s\.cents)\b(?!\s*-\s*dep\b)/; // lo que queda por pagar después del depósito sí se recorta: el total ya vale
+    for (const f of ["visitas", "viajes", "noche-reservas", "fiestas-reservas", "inscripciones", "citas-pro", "citas-salud", "servicios", "oficios", "oficios-texto", "oficios-publico"].map((x) => `apps/web/lib/${x}.ts`).concat(["citas"].map((x) => `apps/web/lib/${x}.ts`), codigo.filter((x) => x.startsWith(`${FI}/`)))) {
+      // `calcular` de lib/citas.ts (Belleza) se arregla en su propio encargo: cuando use la regla, esta excepción se quita.
+      const t = sinComent(f), mirar = f.endsWith("lib/citas.ts") ? t.replace(cuerpoFn(t, "calcular"), "") : t;
+      if (RECORTA.test(mirar)) falla(G, f, 0, "recorta a $0 el total de un servicio: lo que las opciones dejan en $0 o menos se rechaza (totalSinRecorte, lib/total-servicio.ts)");
+    }
+    // Al guardar: la peor combinación (también al bajar el precio de uno que ya tiene opciones), y Auto y Hogar solo por su propio camino.
+    if (!/const mal = peorCombinacion\(v\.v\.a\.sz \?\? \[v\.v\.cents\], antes\?\.opts\);\s+if \(mal\) return no\(/.test(og)) falla(G, AO, 0, "oficioGuardar deja un servicio cuya peor combinación queda en $0 o menos");
+    if (!/const mal = peorCombinacion\(sillas\.length \? sillas : \[cents2\], opts\);\s+if \(mal\) return no\(/.test(sgG)) falla(G, AS, 0, "servicioGuardar deja un servicio cuya peor combinación queda en $0 o menos");
+    if (!/if \(rubroDe\(cat\)\) return no\(/.test(sgG)) falla(G, AS, 0, "servicioGuardar escribe servicios de Auto u Hogar sin las reglas de su motor (oficioGuardar)");
+    for (const [f, t] of [["noche-reservas", "case when i.is_free then 0 else coalesce(i.deposit_cents, 0) end as dep"], ["inscripciones", "case when i.is_free then 0 else coalesce(i.deposit_cents, 0) end as mat"]]) if (!sinComent(`apps/web/lib/${f}.ts`).includes(t)) falla(G, `apps/web/lib/${f}.ts`, 0, "un servicio «Gratis» retiene depósito");
+    if (!/\{\n\s*if \(s\.gratis\) return 0;/.test(cuerpoFn(ts, "depositoDe"))) falla(G, TS, 0, "un servicio «Gratis» retiene depósito");
+    // DG (0536) · El tope del depósito por estado es un dato (deposit_rules): una sola cuenta para lo que se ve y lo que se retiene, y ningún tope escrito en el código.
+    const OPB = "apps/web/lib/oficios-publico.ts", op = sinComent(OPB), dd = cuerpoFn(ts, "depositoDe"), td = cuerpoFn(ts, "topesDe");
+    if (!/if \(!reglas\.length\) return \[\];/.test(td) || !td.includes("reglas.find((r) => r.on && !!e && r.scope === e)") || !td.includes('if (L.some((r) => !r)) return "cero";') || !td.includes("const estados = casa?.estado ? [negocio, casa.estado] : [negocio];"))
+      falla(G, TS, 0, "un estado sin regla (o con la suya apagada, o sin saberse) deja el depósito sin tope en vez de en $0");
+    if (!dd.includes('if (topes === "cero" || topes === "zip") return 0;') || !dd.includes("return topes.reduce((d, r) => (precio > r.over ? Math.min(d, Math.floor((precio * r.num) / r.den)) : d), dep);")) falla(G, TS, 0, "el depósito no pasa por el tope más estricto de los estados que tocan");
+    if (!/const topes = await topesDeposito\(c, negocio, casa\?\.id \?\? null\);\s+if \([^\n]*\n\s+const dep = quien\.cuenta && !warr \? depositoDe\(pol, s, calc\.cents, topes\) : 0;/.test(sinComent(VS))) falla(G, VS, 0, "lo que se retiene no pasa por el tope del estado del negocio y el de la casa del cliente");
+    if (!op.includes("return topesDe(R, e?.neg, casa ? { estado: e?.casa } : null);") || !op.includes("topes: topesDe(R, eNeg, { estado: eCasa })") || !op.includes("r.status = 'on' as on")) falla(G, OPB, 0, "los topes del depósito no miran los dos estados, o no miran si la regla está encendida");
+    if (!sinComent(`${FI}/Oficios.tsx`).includes("depositoDe(op.pol, s, precio, casa?.topes ?? op.topes)") || !sinComent(`${FI}/visita/Visita.tsx`).includes("const dep = warr ? 0 : depositoVer(op, s, total, auto ? null : v.casa);")) falla(G, `${FI}/visita/Visita.tsx`, 0, "la pantalla dice un depósito que no es el que retiene el servidor (depositoDe con los topes del servidor)");
+    // 22 dic (revisión de P) · Un código postal de ningún estado no reserva a $0: se pide corregirlo antes de retener, en el servidor y al elegir la casa; y el estado sale también del prefijo (USPS).
+    if (!td.includes('return casa && !casa.estado ? "zip" :') || !/=> topes === "zip" && depositoDe\(pol, s, precio, \[\]\) > 0;/.test(ts) || !sinComent(VS).includes('if (quien.cuenta && !warr && faltaZip(pol, s, calc.cents, topes)) { await c.query("rollback"); return no(REVISA_ZIP.es, REVISA_ZIP.en); }')
+      || !["zipM = !auto && !warr ? zipMalo(op, s, total, v.casa, es) : null,", ": zipM || compatCasa("].every((x) => sinComent(`${FI}/visita/Visita.tsx`).includes(x)) || !/estado_de_zip3\(p_zip\)\)$/.test(ultimaFn("estado_de_zip").replace(/\s+/g, " ").replace(/ ?\$\$;?$/, "").trim()) || !op.includes("`coalesce(a.state, estado_de_zip(a.zip))`"))
+      falla(G, VS, 0, "una casa con un código postal que no es de ningún estado reserva sin el depósito del negocio en vez de pedir que lo corrija");
+    // 22 dic (revisión de P) · Lo marcado «Gratis» se guarda: los validadores de mesas y cursos exigen depósito y pagos, que van en 0 (no ausentes).
+    if (!sgG.includes("aV = gratis ? { ...sinCobros(p?.a), dep: 0, plan_n: 0 } : p?.a;")) falla(G, AS, 0, "servicioGuardar no deja marcar «Gratis» una mesa o un curso (faltan depósito y pagos en 0)");
+    // 22 dic (revisión de P) · Lo que el cliente vio «Gratis» no se reserva con el precio nuevo sin avisar: cada pantalla manda vistoGratis y cada motor lo compara con lo que acaba de leer.
+    if (!/=> \(visto === true && !esGratis\(s\) \? PRECIO_CAMBIO : null\);/.test(ts)) falla(G, TS, 0, "precioCambio no compara lo que vio el cliente con el servicio de ahora");
+    for (const [m, p] of [["citas", "cita/Booking"], ["visitas", "visita/Visita"], ["viajes", "viaje/ViajeBooking"], ["fiestas-reservas", "fiesta/Booking"], ["noche-reservas", "noche/Reservar"], ["inscripciones", "inscribirme/Inscribirme"], ["citas-salud", "consulta/Consulta"], ["citas-pro", "tramite/Tramite"]]) {
+      if (!/const cambio = precioCambio\(f\.vistoGratis, (?:P\.)?s\);\s+if \(cambio\) \{ await c\.query\("rollback"\); return no\(cambio\.es, cambio\.en, \{ precio: true \}\); \}/.test(sinComent(`apps/web/lib/${m}.ts`))) falla(G, `apps/web/lib/${m}.ts`, 0, "este motor reserva con precio lo que el cliente vio «Gratis», sin avisarle");
+      const t = sinComent(`${FI}/${p}.tsx`);
+      if (!/vistoGratis: (?:!warr && )?esGratis\(s\),/.test(t) || !t.includes('if ("precio" in r && r.precio) refrescar(router);')) falla(G, `${FI}/${p}.tsx`, 0, "la pantalla no dice que el cliente vio «Gratis», o no se refresca cuando el precio cambió");
+    }
+    for (const f of [VS, OPB, TS, `${FI}/Oficios.tsx`, `${FI}/visita/Visita.tsx`]) if (/\/\s*3\b(?!\.)|\b100_?000\b|0\.33|\bdep\s*=\s*Math\.min\(\s*dep\b/.test(sinComent(f))) falla(G, f, 0, "un tope del depósito escrito en el código: va en deposit_rules, por estado");
+    if (!m36.includes("('PA', 'NEG-HOGAR', 100000, 1, 3)") || !m36.includes("revoke insert, update, delete on deposit_rules from tolatino_app;") || !m36.includes("check (category_id in ('NEG-HOGAR'))")) falla(G, M36, 0, "deposit_rules sin la regla de PA, abierta a la app o para una categoría cuyo motor no la lee");
     const sv = cuerpoFn(sinComent(AS), "servicioVisible"), i = sv.search(/if \(x && !tienePrecio\(x\.cat, x\.k, x\.cents, x\.dur, x\.a, x\.gratis\)\) return no\(/), j = sv.indexOf("update items set sell = $3");
     if (i < 0 || j < 0 || i > j || !/if \(visible\) \{/.test(sv)) falla(G, AS, 0, "servicioVisible muestra un servicio sin precio («Mostrar» lo dejaría reservable a $0)");
     const DONDE = "and i.module = 'svc' and (i.subcategory_id is not null or i.template_id is not null) for update of i`";
@@ -3360,7 +3437,7 @@ const guardianes = {
     const ev = cuerpoFn(vi, "enviarVisita");
     if (!/const P = await preparar\(c, negocio, q, !!f\.pre \|\| !!f\.warr\);/.test(ev) || !/if \(f\.pre && !pre\) \{ await c\.query\("rollback"\);/.test(ev) || !/if \(f\.warr && !warr\) \{ await c\.query\("rollback"\);/.test(ev)) falla(G, VI, 0, "la reserva sin precio propio entra sin confirmar el pre-estimado o la garantía");
     const sg = cuerpoFn(sinComent(AS), "servicioGuardar");
-    if (!sg.includes(DONDE) || !/if \(itemId !== "new" && p\?\.visible !== false && ID\.test\(itemId\)\) \{/.test(sg) || !/if \(x && !tienePrecio\(cat, k \?\? x\.k, cents2, dur, k \? \(attrs as Attrs\) : x\.a\)\) return no\(/.test(sg) || /NEG-AUTO/.test(sg))
+    if (!sg.includes(DONDE) || !/if \(itemId !== "new" && p\?\.visible !== false && ID\.test\(itemId\)\) \{/.test(sg) || !/if \(x && !tienePrecio\(cat, k \?\? x\.k, cents2, dur, k \? \(attrs as Attrs\) : x\.a, gratis\)\) return no\(/.test(sg) || /NEG-AUTO/.test(sg))
       falla(G, AS, 0, "servicioGuardar deja a la venta sin precio un servicio con subcategoría o plantilla");
     // El panel marca «Pon el precio» en todo servicio con subcategoría o plantilla (no por rubro auto ni por catalog_on).
     if (!/\(i\.subcategory_id is not null or i\.template_id is not null\) as con/.test(cuerpoFn(sinComent(OF), "oficiosPanel")) || !/\(\{ con, \.\.\.s \}\) => \(con && !tienePrecio\(cat, s\.k, s\.cents, s\.dur, s\.a, s\.gratis\) \? \{ \.\.\.s, sinPrecio: true \} : s\)/.test(sinComent(OF)))
@@ -3798,9 +3875,9 @@ const guardianes = {
     // (2) El origen dentro de la zona de cada candidato, al pedir y al mandar otra vez.
     const ca = una(cuerpoFn(sol, "candAuto"));
     if (!ca.includes("and ($5::float8 is null or (b.geo is not null and b.geo_publico is not null and ST_DWithin(st_setsrid(st_point($6::float8, $5::float8), 4326)::geography, b.geo_publico, coalesce(b.service_radius_mi, 20) * 1609.344)))")
-        || !ca.includes("[negocio, svc, userId, z, og?.lat ?? null, og?.lng ?? null, o.clases ?? []]"))
+        || !ca.includes("[negocio, svc, userId, z, og?.lat ?? null, og?.lng ?? null, o.clases ?? [], og?.texto ?? null]"))
       falla(G, S, 0, "candAuto: con origen, solo es candidato quien lo cubre (punto público del negocio y su radio)");
-    if (!pa.includes('const C = await candAuto(c, userId, f.negocio, s.id, "pq", u.veh || flota ? null : z, { origen: origen ? { lat: origen.lat, lng: origen.lng } : null, clases: clasesFlota(flota) });'))
+    if (!pa.includes('const C = await candAuto(c, userId, f.negocio, s.id, "pq", u.veh || flota ? null : z, { origen: origen ? { lat: origen.lat, lng: origen.lng, texto: origen.texto } : null, clases: clasesFlota(flota) });'))
       falla(G, S, 0, "pedir un traslado valida los elegidos contra los candidatos que cubren el origen");
     if (!cuerpoFn(sol, "solicitudCliente").includes('{ origen, clases: clasesFlota(flotaDe(s.flota)) }')) falla(G, S, 0, "mandar otra vez un traslado (o una flota) usa los mismos candidatos que al pedir");
     // Revisión de C-2b (21 dic): la lista y el envío, con la misma regla del origen (lugarDe con el negocio de la ficha); mandar otra vez, con la zona de
@@ -4164,8 +4241,8 @@ const guardianes = {
       ['return typeof n === "number" && Number.isInteger(n) && n >= 1 && n <= (u ? TOPE_UNIDAD[u] : 1);', "la cantidad vale solo si es un número entero dentro del tope de su unidad, y 1 si el servicio no tiene unidad"],
       ['return { n: u && typeof d.n === "number" && Number.isInteger(d.n) && d.n >= 1 && d.n <= TOPE_UNIDAD[u] ? d.n : 1, u };', "leer la cantidad de una cita: dentro de su tope, y 1 si falta o no vale"]])
       if (!ot.includes(t)) falla(G, OT, 0, que);
-    const i0 = v.indexOf("export function calcularVisita("), i1 = v.indexOf("if (!cantidadValida(s, n)) return null;", i0), i2 = v.indexOf("return { cents: Math.max(0, unit * n + ext), unit, n, u, dur: Math.max(15, Math.min(600, dur)), ol, al };", i0);
-    if (i0 < 0 || i1 < i0 || i2 < i1 || n("return { cents:", v.slice(i0, i2 + 20)) !== 1)
+    const i0 = v.indexOf("export function calcularVisita("), i1 = v.indexOf("if (!cantidadValida(s, n)) return null;", i0), i2 = v.indexOf("const total = totalSinRecorte(unit * n, al.map((x) => x.cents)); if (total === null) return null; return { cents: total, unit, n, u, dur: Math.max(15, Math.min(600, dur)), ol, al };", i0);
+    if (i0 < 0 || i1 < i0 || i2 < i1 || n("return { cents:", v.slice(i0, v.indexOf("return { cents: total,", i2) + 20)) !== 1)
       falla(G, V, 0, "calcularVisita valida la cantidad ADENTRO (si no vale, no calcula) y cobra (precio + opciones) × cantidad con los extras una sola vez; la duración no se multiplica");
     if (n("calcularVisita(", v) !== 3) falla(G, V, 0, "calcularVisita se llama desde dos sitios (mostrar y enviar): un tercero es otra cuenta del mismo dinero");
     for (const f of codigo.filter((x) => /^apps\/web\/(lib|app)\/.+\.tsx?$/.test(x) && x !== V)) if (/\bcalcularVisita\(/.test(sinComent(f))) falla(G, f, 0, "el total de una cita lo calcula lib/visitas.ts (mostrar y enviar): aquí no se vuelve a calcular");
@@ -4187,7 +4264,7 @@ const guardianes = {
         || !v.includes("const pre = f.pre ? await usarPre(c, userId, String(f.pre), negocio, s.id) : null; if (f.pre && !pre) { await c.query(\"rollback\");"))
       falla(G, V, 0, "un servicio pm no entra por enviarVisita sin pre: preparar lo rechaza («Pregunta el precio primero») salvo con un pre-estimado o presupuesto que usarPre confirma del mismo servicio");
     if (!v.includes('if (warr && calc.n !== 1) { await c.query("rollback"); return no(')) falla(G, V, 0, "la visita sin cargo por garantía es de una sola unidad");
-    if (!v.includes("depositoDe(pol, s, calc.cents)") || /depositoDe\(pol, s, calc\.unit/.test(v)) falla(G, V, 0, "el depósito va sobre el total de la cita, no sobre una unidad");
+    if (!v.includes("depositoDe(pol, s, calc.cents, topes)") || /depositoDe\(pol, s, calc\.unit/.test(v)) falla(G, V, 0, "el depósito va sobre el total de la cita, no sobre una unidad");
     if (!v.includes("values ($1, $2, $3::jsonb, $6::int, $4::int, $4::int * $6::int, 0, $5::jsonb)`, [op, s.id, JSON.stringify(s.name), warr ? 0 : calc.unit,") || !/\), calc\.n\]\);/.test(v))
       falla(G, V, 0, "la línea de la cita lleva la cantidad, el precio unitario y su total (unidad × cantidad)");
     if (!v.includes("...(calc.u ? { n: calc.n, u: calc.u } : {}),")) falla(G, V, 0, "la cita guarda la cantidad y su unidad (solo si el servicio tiene unidad)");
@@ -10832,8 +10909,8 @@ const guardianes = {
         "Planes del hogar: el mismo atajo (el 1 de enero que viene)"],
       ["apps/web/app/admin/acciones-negocios.ts", /^\s*next_review = case when \$2 = 'valid' then \(now\(\) \+ interval '3 months'\)::date else next_review end where id = \$1::bigint`, \[licId, accion, m, s\.id\]\);$/,
         "Licencias: la próxima revisión, a 3 meses de HOY (no de un fin anterior ni es dinero)"],
-      ["apps/web/app/admin/acciones-colas.ts", /^\s*next_review = case when \$2 = 'valid' then \(now\(\) \+ interval '3 months'\)::date else next_review end$/,
-        "Licencias (cola de revisión): la misma próxima revisión a 3 meses de hoy"],
+      ["apps/web/app/admin/acciones-colas.ts", /^\s*next_review = case when \$2 = 'valid' then least\(\(now\(\) \+ interval '3 months'\)::date, coalesce\(\$6::date, expires_on\)\) else next_review end$/,
+        "Licencias (cola de revisión): la misma próxima revisión a 3 meses de hoy, o el día que vence si es antes"],
     ];
     const MES = /\binterval\s*'\s*\d+\s*(?:mons?|months?|years?|y)\b|make_interval\(\s*(?:years|months)\s*=>|'\s*\d+\s*(?:mons?|months?|years?)\s*'::interval/i;
     for (const f of codigo) {
@@ -13474,7 +13551,8 @@ const guardianes = {
       [/const quitadas = !pag \?/, "las fotos que quitó To’Latino se consultan solo con «Tu página»"],
       [/const avOff = !todo \?/, "los avisos del negocio (Más › Lo que te avisamos) solo para el dueño"],
       [/!todo \? null : db\(\)\.query<\{ n: number \}>\(`select count\(\*\)::int as n from support_cases/, "los casos de Soporte del negocio solo para el dueño"],
-      [/pag && \(b\.cat === "NEG-PRO"[^\n]*\? licenciasDe\(id\)/, "las licencias se consultan solo con «Tu página»"],
+      [/\n    pag \? licenciasDe\(id\) : Promise\.resolve\(\[\]\),/, "las licencias se consultan solo con «Tu página»"],
+      [/\n    pag \|\| cat \? permisosDe\(id\) : Promise\.resolve\(SIN_PERMISOS\),/, "qué permisos le faltan se consulta solo con «Tu página» o Lo que vendes"],
       [/const licEq = pag && /, "las licencias del equipo se consultan solo con «Tu página»"],
       [/const tope = !\(ord \|\| cat \|\| pay\) \?/, "el uso del plan Free solo con Hoy, Lo que vendes o Cobros"],
       [/ver: pag \? \{ phone: telefonoBonito/, "el teléfono y el correo del dueño (ver) viajan solo con «Tu página»"],
@@ -13482,7 +13560,7 @@ const guardianes = {
       [/trial: pag && tr && tr\.on/, "la prueba Pro (con sus cifras) viaja solo con «Tu página»"],
       [/about: pag \? b\.about : null, amen: pag \? b\.amen : \[\]/, "Quiénes somos viaja solo con «Tu página»"],
       [/duerme: pag \|\| pay \? seDuerme/, "«Se duerme» solo con «Tu página» o Cobros"],
-      [/lic: !pag \? null :/, "las licencias viajan solo con «Tu página»"],
+      [/lic: !pag \|\| [^\n]*\? null : \{ filas: lic\./, "las licencias viajan solo con «Tu página»"],
     ];
     for (const [re, msg] of gated) if (!re.test(dp)) falla(G, PN, lineaDe(pn, i0), `datosPanel: ${msg}`);
     // Lista PERMITIDA: toda tabla que datosPanel lee («from» o «join») es neutra (lo que el marco del panel necesita para cualquier miembro: el
@@ -15965,7 +16043,7 @@ const guardianes = {
     if (!existsSync(V)) return;
     const v = sinComent(V), g = cuerpoFn(v, "garantiaPara");
     if (!/h\.user_id = \$2 and h\.business_id = \$3 and o\.details->>'svcId' = \$4 and h\.wants = 'reponer' and h\.decision = 'ok'/.test(g) || !/h\.warranty_op_id is null/.test(g)) falla(G, V, 0, "la garantía es de quien pidió la ayuda, del mismo negocio y servicio, aceptada por el negocio y sin usar");
-    if (!/let dep = quien\.cuenta && !warr \?/.test(v)) falla(G, V, 0, "la visita de garantía no lleva depósito ni retención");
+    if (!/const dep = quien\.cuenta && !warr \? depositoDe\(/.test(v)) falla(G, V, 0, "la visita de garantía no lleva depósito ni retención");
     if (!/warr \? 0 : calc\.cents, dep, warr \? "none"/.test(v)) falla(G, V, 0, "la visita de garantía va en $0");
     // C-2b · La garantía es de una sola unidad, y deja entrar un servicio de «precio según la medida» sin pre SOLO porque garantiaPara la confirma antes que nada.
     if (!/if \(warr && calc\.n !== 1\) \{ await c\.query\("rollback"\); return no\(/.test(v)) falla(G, V, 0, "la visita de garantía es de una sola unidad (n = 1)");
@@ -21023,7 +21101,8 @@ const guardianes = {
     const SIN_NEGOCIO = [
       [AN, ["exportarNegocios"], "exporta la lista (lectura con motivo y auditoría): no cambia ningún negocio"],
       [ACG, ["etiquetaGuardar"], "el rótulo ES/EN de una etiqueta de Auto de toda la plataforma (esp_etiquetas, 0516): no recibe ni cambia un negocio"],
-      ["apps/web/app/admin/acciones-catalogo-sub.ts", ["perfilGuardar", "plantillaAgregar", "plantillaEditar", "plantillaEstado", "plantillaMover"], "el catálogo por subcategoría (perfil y servicios sugeridos de toda la plataforma, 0484): no recibe ni cambia un negocio"],
+      ["apps/web/app/admin/acciones-permisos.ts", ["reglaAgregar", "reglaEstado", "subControl"], "CA-7a: las reglas de permisos de un estado entero y el control de una subcategoría entera (de toda la plataforma): no reciben ni cambian un negocio"],
+      ["apps/web/app/admin/acciones-catalogo-sub.ts", ["perfilGuardar", "plantillaAgregar", "plantillaEditar", "plantillaEstado", "plantillaControl", "plantillaMover"], "el catálogo por subcategoría (perfil y servicios sugeridos de toda la plataforma, 0484): no recibe ni cambia un negocio"],
       [PL, ["comisionProgramar", "impuestoProgramar", "ingresosCsv", "margenGuardar", "margenAnular", "margenSimular"], "reglas de toda la ciudad (comisiones, impuestos y Márgenes, con su simulador) o un CSV: no son de un negocio"],
       [ACP, ["compaInterruptor", "compaTope", "compaSimular", "compaMarcar", "compaDesmarcar", "compaNoSupo"], "interruptores y topes de toda la plataforma, el simulador del sandbox y las marcas de calidad de una respuesta (no cambian un negocio); pausar, levantar, la conversación y los números pasan por la regla"],
       [AGM, ["gamRenombrar", "gamCondicion", "gamRegla", "gamTope", "gamExcluir", "gamCerrarMes", "usrAjustarPuntos", "usrPisoRango", "gamMonedaRegla", "usrAjustarMonedas"], "reglas de puntos y rangos o lo de una persona (su persona: equipoNoActuaSobreSuPersona)"],
@@ -24319,7 +24398,7 @@ const guardianes = {
     const pq = cuerpoFn(b, "porQue");
     if (!pq) falla(G, BP, 0, "falta porQue");
     for (const [x, msg] of [["${REGLA}", "la razón con algo que la ficha no muestra"], ["nb.city_id = $1 and nb.status = 'active'", "la razón de otra ciudad o de un negocio inactivo"],
-      ["case when i.module = 'menu' then coalesce(oferta_precio(i.id, $4::uuid), i.price_cents) end as cents", "el precio de la razón no es el de la ficha (oferta en vivo; un servicio sin número)"],
+      ["case when i.module = 'menu' then coalesce(oferta_precio(i.id, $4::uuid), i.price_cents) when i.is_free then 0 end as cents", "el precio de la razón no es el de la ficha (oferta en vivo; un servicio sin número)"],
       ["[o.punto.ciudad, o.ids.slice(0, 20),", "la razón no lee la ciudad que se ve (o lee una lista sin tope)"], ["soloNombre(tsq(E.grupos, true, o.vivo))", "la razón encaja por la descripción y no por el nombre de lo que vende"]])
       if (!pq.includes(x)) falla(G, BP, 0, `porQue: ${msg}`);
     for (const f of ["apps/web/app/(app)/buscar/page.tsx", "apps/web/app/api/buscar/route.ts"]) if (existsSync(f) && !/porQue\(E, \{ punto: loc, ids: r\.items\.map\(\((b|x)\) => \1\.id\)/.test(sinComent(f))) falla(G, f, 0, "porQue() sin la ubicación de la persona o con otros negocios que los de la lista");

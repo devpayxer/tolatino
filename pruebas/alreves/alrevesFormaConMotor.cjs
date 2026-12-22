@@ -52,6 +52,13 @@ const correr = () => { try { execSync(`node guardianes/run.mjs --solo ${G}`, { c
     [MU('salud'), muestra(MU('salud'), (M) => { delete M[conRegla('salud', 'si')].por; }), 'una forma a $0 sin decir por qué', `«${conRegla('salud', 'si')}» puede guardarse a $0`],
     [SV, alEntrar('limpiarFiesta', `if (k0 === "unid" && cents > 0) ${OK()}`), 'el motor deja de exigir los datos de la forma', '«unid»: limpiarFiesta acepta una muestra que tiene que rechazar'],
     [SV, alEntrar('limpiarSP', `if (k0 === "${conRegla('salud', 'siempre')}") ${OK(undefined, '777')}`), 'el motor guarda con precio lo que es gratis', `«${conRegla('salud', 'siempre')}»: limpiarSP guarda 777`],
+    // (3) `pide`: exactamente lo que el validador exige a un sugerido (P-0, 0535)
+    [C('noche'), por('mesa: ["pax", "dep"]', 'mesa: ["pax"]'), 'un sugerido sin un dato que su motor exige', 'pide.mesa dice «pax» y limpiarNoche exige «dep, pax»'],
+    [C('trans'), por(/^  pide: .*\n/m, ''), 'nadie dice qué pide el motor', 'pide.asiento dice «nada» y limpiarTrans exige'],
+    [C('deporte'), por('curso: ["sem", "dep"]', 'curso: ["sem", "dep", "team"]'), 'pedir un dato que el motor no exige', 'pide.curso dice «sem, dep, team» y limpiarInsc exige'],
+    [SV, por('const sem = n(x.sem, 1, 104), hrs', 'const sem = n(x.sem, 1, 104) ?? 1, hrs'), 'el motor deja de exigir las semanas', 'pide.curso dice'],
+    [C('fiesta'), por('unid: ["u"]', 'unid: ["unidad"]'), 'un dato que la base no deja llevar a una plantilla', 'pide.unid: una forma de esta categoría con datos de attrs-plantilla.ts'],
+    [C('fe'), por(', tot: "fijo"', ''), 'una forma de Iglesias que nadie sabe pedir', 'formas: cada palabra que recibe el motor'],
     // (4) nada más
     [SV, alEntrar('limpiarInsc', `if (rub === "ninos" && k0 === "${ajena('ninos')}") ${OK()}`), 'el motor acepta una forma que su categoría no declara', 'limpiarInsc acepta en NEG-NINOS formas que no están'],
     [SV, alEntrar('limpiarInsc', `if (rub === "dep" && k0 === "${ajena('deporte')}") ${OK()}`), 'una forma de otro motor en Deporte', 'limpiarInsc acepta en NEG-DEPORTE formas que no están'],

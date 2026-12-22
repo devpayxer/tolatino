@@ -49,6 +49,7 @@ const img = (i: MItem): Partial<Fila> => (i.photos[0] ? { img: `url("${i.photos[
 const avDef = (c: Ctx): Av => { const h = c.d.horas.find((z) => z.on), f = h ? Math.round(h.a * 60) : 660, t = h ? Math.round((h.two ? h.b2 : h.b) * 60) : 1260; return { f, t: t > f ? t : f + 60, d: [0, 1, 2, 3, 4, 5, 6] }; };
 const usos = (M: MenuPanel, gid: string) => M.items.filter((i) => i.grp.includes(gid));
 import { ponPrecioNota, ponPrecioTag, sugeridosCatBloques } from "./SugeridosCat";
+import { faltaPermiso } from "./Licencias";
 const N = (c: Ctx) => c.menu!;
 /* La pestaña Menú de la ficha (con carrito) está desde el bloque 2b: el módulo dice «EN TU PÁGINA». */
 const MENU_EN_FICHA = true;
@@ -143,6 +144,8 @@ function mRow(c: Ctx, M: MenuPanel, i: MItem): Fila {
   const tag = i.hidden ? E2("OCULTO POR TO’LATINO", "HIDDEN BY TO’LATINO") : i.ago ? E2("AGOTADO", "SOLD OUT") : !i.sell ? E2("SOLO CATÁLOGO", "CATALOG ONLY") : isLow ? E2(`QUEDAN ${i.left}`, `${i.left} LEFT`) : null;
   const pp = i.hidden ? null : ponPrecioTag(c, M.sug, i.id); // CA-5 · de una plantilla y sin precio: no sale hasta tenerlo
   const o: Fila = { key: i.id, ...img(i), imgW: "56px", t: i.name.es, s: i.desc.es || E2("Sin descripción", "No description"), m: meta || undefined, mFg: i.ago ? "var(--tl-danger)" : undefined, r: `${fp(i.cents)}${i.shop?.k === "peso" ? "/lb" : ""}`, tag, tone: i.hidden || i.ago ? "danger" : isLow ? "ink" : "neutral", dim: (i.ago || i.hidden) && !sel };
+  const fp0 = i.hidden || sel ? null : faltaPermiso(c, i.id); // CA-7a · sin su permiso no sale: lo dice y lleva a Tus licencias
+  if (fp0) return { ...o, ...fp0, ...(pp ? { r: undefined } : {}), onClick: () => c.det(`item:${i.id}`) };
   if (pp) Object.assign(o, pp, { r: undefined }); // sin precio no se enseña «$0» ni el interruptor de agotado: no hay nada que agotar todavía
   if (sel) { const tgl = () => c.setUi({ msel: on ? sel.filter((x) => x !== i.id) : [...sel, i.id] }); return { ...o, sel: { on, onClick: tgl }, onClick: tgl, chev: false, ...(on ? { bd: "1.5px solid var(--tl-ink)" } : {}) }; }
   if (pp) return { ...o, onClick: () => c.det(`item:${i.id}`) };

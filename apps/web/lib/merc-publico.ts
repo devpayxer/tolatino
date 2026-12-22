@@ -4,7 +4,7 @@ import { AGOTADO_SQL } from "./menu";
 import { herramientaRetail } from "./retail";
 import type { HerrMerc } from "./retail-comun";
 import { populares, ventasSqlDe, type Ventas30 } from "./menu-ventas";
-import { PRODUCTO_MERCADO_VIVO } from "./visible-publico";
+import { CONTROL_OK, PRODUCTO_MERCADO_VIVO } from "./visible-publico";
 import { platosGuardadosDe } from "./platos-guardados";
 import { GRUPOS_MERC_SQL, gruposMerc, opcVieja, sinOpciones, type GrupoMerc } from "./merc-opciones";
 import { alcoholOkSql, esAlcoholSql, VENTA_NEGOCIO_SQL } from "./alcohol-venta";
@@ -51,7 +51,7 @@ export async function mercPublico(negocio: string, userId: string | null = null)
          from items i ${VENTA_NEGOCIO_SQL("$1")} cross join lateral (select ${alcoholOkSql("i")} as ok offset 0) ao
         where i.business_id = $1 and ${PRODUCTO_MERCADO_VIVO("i")} order by i.sort, i.id limit 200`, [negocio, b.tz, userId]),
     db().query<{ id: string; pedidos: number; uds: number; cents: number }>(ventasSqlDe("market_order"), [negocio]),
-    db().query<{ id: string }>(`select id::text from items where business_id = $1 and module = 'shop' and featured and removed_at is null and status = 'live' order by items.sort, items.id`, [negocio]),
+    db().query<{ id: string }>(`select id::text from items where business_id = $1 and module = 'shop' and featured and removed_at is null and status = 'live' and ${CONTROL_OK("items")} order by items.sort, items.id`, [negocio]),
     platosGuardadosDe(userId, negocio), // 9t · lo que la persona guardó de este mercado (el corazón de la hoja; una consulta)
   ]);
   const prods = I.rows.map(({ g, base, ...x }) => { const grp = gruposMerc(g), k = (["peso", "unid", "plato"].includes(x.k) ? x.k : "unid") as ProdMerc["k"];
@@ -59,6 +59,7 @@ export async function mercPublico(negocio: string, userId: string | null = null)
   const ord = b.pro && (h.pk || h.env) && (b.mods ?? []).includes("pedidos") && !(b.off ?? {}).pedidos;
   const ventas: Ventas30 = Object.fromEntries(V.rows.map((r) => [r.id, { pedidos: r.pedidos, uds: r.uds, cents: r.cents }]));
   const vende = (id: string) => prods.some((p) => p.id === id && !p.ago && !p.tienda);
-  return { negocio: { id: b.id, nombre: b.name, direccion: b.address, alConfirmar: b.alConfirmar, telefono: b.phone, foto: b.foto }, pro: b.pro, ord, secciones: S.rows, prods, h, edad21: prods.some((p) => p.edad === 21),
+  // CA-7a, P1 · La lista de la herramienta es del dueño (sin el control): a la página pública van solo las opciones.
+  return { negocio: { id: b.id, nombre: b.name, direccion: b.address, alConfirmar: b.alConfirmar, telefono: b.phone, foto: b.foto }, pro: b.pro, ord, secciones: S.rows, prods, h: { ...h, prods: [] }, edad21: prods.some((p) => p.edad === 21),
     pop: populares(ventas, F.rows.map((r) => r.id).filter(vende), vende), guardados: G };
 }

@@ -10,6 +10,7 @@ import { kindAutosDe, lineaAutos, type Bhph, type Pago, type Puerta, type Titulo
 import { kindInmDe, lineaInm, soloZona, type KindProp } from "./inmuebles-comun";
 import { usdI } from "./inscripciones-comun";
 import { NUM_P, QUE, TEL, cuandoVis, horaVis, slotDe, taparNumeros, type Bi, type HoraVis, type QueVis, type RubroVis, type TradeIn } from "./visitas-inm-comun";
+import { CONTROL_OK } from "./visible-publico";
 
 /* Pedir visita, prueba de manejo, cita, precalificación u oferta (Fase 4 · 4ie · fase4-iglesias-inmuebles-autos.md §2 «0094», §3 y §4ie).
    (lib/visitas.ts ya es el Booking de Auto y Hogar: esto es otra cosa.)
@@ -67,7 +68,7 @@ async function itemDe(c: Q, x: Ctx & { rubro: RubroVis }, itemId: string): Promi
       `select i.id::text, i.name, i.photos[1] as foto, pl.kind, i.svc_kind as deal, pl.rent_cents as rent, pl.price_cents as price, pl.deposit_cents as dep, pl.app_fee_cents as fee, pl.fees,
               pl.move_in_cents as "moveIn", pl.est_payment_cents as cuota, pl.est_down_pct::float as pct, pl.papers, pl.ssn_required as pide, pl.zip, not pl.addr_public as zona, pl.beds, pl.baths::float as baths
          from property_listings pl join items i on i.id = pl.item_id
-        where pl.item_id = $2::bigint and pl.business_id = $1 and i.removed_at is null and i.status = 'live' and pl.status in ('available', 'pending')`, [x.id, itemId])).rows[0];
+        where pl.item_id = $2::bigint and pl.business_id = $1 and i.removed_at is null and i.status = 'live' and pl.status in ('available', 'pending') and ${CONTROL_OK("i")}`, [x.id, itemId])).rows[0];
     if (p) {
       const cuartos = [p.beds != null ? (p.beds === 0 ? ["Estudio", "Studio"] : [`${p.beds} ${p.beds === 1 ? "recámara" : "recámaras"}`, `${p.beds} bed`]) : null, p.baths != null ? [`${String(p.baths).replace(".5", "½")} ${p.baths === 1 ? "baño" : "baños"}`, `${String(p.baths).replace(".5", "½")} bath`] : null].filter((z): z is string[] => !!z);
       return { id: p.id, que: "visita", name: p.name, foto: p.foto, kind: p.kind, sub: { es: cuartos.map((z) => z[0]).join(" · "), en: cuartos.map((z) => z[1]).join(" · ") },
@@ -80,7 +81,7 @@ async function itemDe(c: Q, x: Ctx & { rubro: RubroVis }, itemId: string): Promi
       `select i.id::text, i.name, i.photos[1] as foto, v.year, v.make, v.model, v.miles, v.title, v.price_cents as price, v.tax_bp as "taxBp", v.tax_cents as tax, v.tags_cents as tags, v.doc_fee_cents as fee, v.otd_cents as otd,
               v.est_down_cents as ed, v.est_apr_bp as ea, v.est_months as em, v.est_payment_cents as ep, v.est_total_cents as et, v.bhph_down_cents as bd, v.bhph_week_cents as bw, v.bhph_weeks as bk, v.bhph_total_cents as bt, v.bhph_apr_bp as ba
          from vehicle_listings v join items i on i.id = v.item_id
-        where v.item_id = $2::bigint and v.business_id = $1 and i.removed_at is null and i.status = 'live' and v.status in ('lot', 'pending')`, [x.id, itemId])).rows[0];
+        where v.item_id = $2::bigint and v.business_id = $1 and i.removed_at is null and i.status = 'live' and v.status in ('lot', 'pending') and ${CONTROL_OK("i")}`, [x.id, itemId])).rows[0];
     if (v) {
       const mi = v.miles != null ? v.miles.toLocaleString("en-US") : null;
       return { id: v.id, que: "prueba", name: v.name, foto: v.foto, kind: null,
@@ -94,7 +95,7 @@ async function itemDe(c: Q, x: Ctx & { rubro: RubroVis }, itemId: string): Promi
   // Un servicio: precalificación, oferta en efectivo o cita (btnOf). Los que tienen precio (cotización) se piden llamando.
   const s = (await c.query<{ id: string; name: Bi; foto: string | null; cents: number }>(
     `select i.id::text, i.name, i.photos[1] as foto, i.price_cents as cents from items i
-      where i.business_id = $1 and i.id = $2::bigint and i.module = 'svc' and i.removed_at is null and i.sell and i.status = 'live' and not i.is_extra
+      where i.business_id = $1 and i.id = $2::bigint and i.module = 'svc' and i.removed_at is null and i.sell and i.status = 'live' and not i.is_extra and ${CONTROL_OK("i")}
         and coalesce(i.svc_kind, '') not in ('renta', 'venta', 'auto')`, [x.id, itemId])).rows[0];
   if (!s) return null;
   const que = queServicio(x, s.cents);

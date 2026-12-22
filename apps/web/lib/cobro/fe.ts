@@ -4,5 +4,7 @@ export const FE = {
   cat: "NEG-FE",
   motor: "apps/web/lib/servicios.ts#limpiarFe",
   kinds: ["clase", "fijo", "curso"],
+  pide: { curso: ["sem"] },
+  formas: { gratis: "clase", don: "clase", tot: "fijo", curso: "curso" },
   etiquetas: {},
 } as const satisfies CobroCat;

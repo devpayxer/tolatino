@@ -12,6 +12,7 @@ import { diaTexto, momentoTexto } from "./encargos-comun";
 import { notaLinea } from "./nota-linea";
 import { leerMotivoCxNeg, motivoCxNegTexto } from "./pedido-cancelar-comun";
 import type { FechasEncargo } from "./pedir";
+import { CONTROL_OK } from "./visible-publico";
 
 /* P-2, pieza 4 (DB; plan docs/diseno/plan/productos-p2.md) · Los encargos con fecha de Tiendas: un apartado (A-…) con details.como = 'encargo'. No es el
    «pagado en línea» de P-1 (como 'pagado': retenido hasta que lo recogen, 6 días como mucho). Aquí:
@@ -75,7 +76,7 @@ export async function encargar(userId: string, f: ApartarIn, entorno: string): P
       const plan = res.plan, ids = [...new Set(L.map((l) => l.item))];
       const I = new Map((await c.query<{ id: string; n: Bi; p: number }>(
         `select id::text, name as n, coalesce(oferta_precio(id, $3::uuid), price_cents) as p from items
-          where business_id = $1 and id = any($2::bigint[]) and module = 'shop' and removed_at is null and sell and not in_store_only and age_min = 0 and not ${esAlcoholSql("items")} and status = 'live' and shop_kind is distinct from 'plan'`,
+          where business_id = $1 and id = any($2::bigint[]) and module = 'shop' and removed_at is null and sell and not in_store_only and age_min = 0 and not ${esAlcoholSql("items")} and status = 'live' and shop_kind is distinct from 'plan' and ${CONTROL_OK("items")}`,
         [f.negocio, ids, userId])).rows.map((x) => [x.id, x]));
       const falta = ids.find((x) => !I.has(x));
       if (falta) return { ...no("Algo de tu encargo ya no está en la tienda. Revísalo.", "Something in your special order is no longer in the store. Check it."), encargo: { item: falta } };

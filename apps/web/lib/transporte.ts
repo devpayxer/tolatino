@@ -4,6 +4,7 @@ import { TIPO_SQL } from "./tipo-negocio";
 import { db } from "./db";
 import { tipoDe } from "./tipo-negocio-comun";
 import { KINDS_TRANS, type HerrTrans, type KindTrans, type SalidaHoy } from "./transporte-comun";
+import { CONTROL_OK } from "./visible-publico";
 
 /* Transporte (Fase 4 · bloque 4w). Plan: docs/diseno/plan/fase4-fiestas-transporte.md §2 y §4w. Diseño: neg-trans.js,
    neg-trans-listing.js, neg-trans-kind.js (kind por subcategoría), dash2-cat.js TOOLS['NEG-TRANS'].
@@ -33,7 +34,7 @@ export async function salidasDe(negocio: string, dia: string | null = null, c: Q
     `insert into trip_runs (business_id, city_id, item_id, run_at, seats_total)
      select i.business_id, $2, i.id, ($3::date + make_interval(hours => h)) at time zone $4, least(56, greatest(1, coalesce((i.svc_attrs->>'pax')::int, 14)))
        from items i cross join lateral jsonb_array_elements_text(coalesce(i.svc_attrs->'sal', '[]'::jsonb)) as s(hs) cross join lateral (select hs::int as h) z
-      where i.business_id = $1 and i.module = 'svc' and i.svc_kind = 'asiento' and i.removed_at is null and i.sell and i.status = 'live'
+      where i.business_id = $1 and i.module = 'svc' and i.svc_kind = 'asiento' and i.removed_at is null and i.sell and i.status = 'live' and ${CONTROL_OK("i")}
      on conflict (item_id, run_at) do nothing`, [negocio, b.city, d, b.tz]);
   return (await c.query<SalidaHoy>(
     `select r.id::text as run, r.item_id::text as item, i.name as svc, (extract(hour from r.run_at at time zone $3) * 60 + extract(minute from r.run_at at time zone $3))::int as m,

@@ -1,5 +1,6 @@
 import "server-only";
-import { CON_PRECIO_CATALOGO } from "./visible-publico";
+import { CONTROL_OK, CON_PRECIO_CATALOGO } from "./visible-publico";
+import { atiendeEnDestino, SIN_PERMISO_AHI } from "./estado-cliente";
 import type { PoolClient } from "pg";
 import { contexto } from "./citas";
 import { alertarCapturaTarde, capturaSinRespuesta, cobrarOperacion, comision, devolucionesDe, devolverAlCancelar, reclamarAvisoCobro, registrarRetencion, soltarRetencion, soltarSuelta, type Retenida } from "./cobros";
@@ -15,6 +16,7 @@ import { bancoPide } from "./pagos/verificacion";
 import { kindTrans, salidasDe } from "./transporte";
 import { LIC_TRANS, type Bi, type SvcTrans } from "./transporte-comun";
 import { enteroONulo } from "./llave-sql";
+import { precioCambio } from "./total-servicio";
 
 /* Reservar un viaje (Fase 4 · 4y-1 · fase4-fiestas-transporte.md §3 y §4y · neg-trans-flow.js).
    - Un viaje es una operación `trip` (V-9101…). El TOTAL cerrado (asientos × precio + niños × precio de niño + maletas extra, o el
@@ -42,11 +44,11 @@ const horaL = (m: number) => `${Math.floor(m / 60) % 12 || 12}:${String(m % 60).
 type Q = PoolClient | ReturnType<typeof db>;
 
 /* Lo que se cobra (el servidor; la pantalla muestra lo mismo con la misma regla). */
-export function calcularViaje(s: Pick<SvcTrans, "k" | "cents" | "child">, q: { adults?: number; kids?: number; bagsExtra?: number; boxes?: number }, extraBag: number | null) {
+export function calcularViaje(s: Pick<SvcTrans, "k" | "cents" | "child" | "gratis">, q: { adults?: number; kids?: number; bagsExtra?: number; boxes?: number }, extraBag: number | null) {
   if (s.k === "caja") { const boxes = Math.max(1, Math.min(4, Math.round(Number(q.boxes) || 1))); return { seats: 0, adults: 1, kids: 0, bags: 0, boxes, tot: boxes * s.cents }; }
   if (s.k === "cotiza") return { seats: 0, adults: 1, kids: 0, bags: 0, boxes: 0, tot: 0 }; // el precio cerrado llega después, con las fotos
   if (s.k === "asiento") {
-    const adults = Math.max(0, Math.round(Number(q.adults) || 0)), kids = Math.max(0, Math.round(Number(q.kids) || 0)), bags = extraBag == null ? 0 : Math.max(0, Math.min(6, Math.round(Number(q.bagsExtra) || 0)));
+    const adults = Math.max(0, Math.round(Number(q.adults) || 0)), kids = Math.max(0, Math.round(Number(q.kids) || 0)), bags = extraBag == null || s.gratis ? 0 : Math.max(0, Math.min(6, Math.round(Number(q.bagsExtra) || 0)));
     return { seats: adults + kids, adults, kids, bags, boxes: 0, tot: adults * s.cents + kids * (s.child ?? s.cents) + bags * (extraBag ?? 0) };
   }
   return { seats: 0, adults: Math.max(1, Math.round(Number(q.adults) || 1)), kids: 0, bags: 0, boxes: 0, tot: s.cents };
@@ -56,11 +58,11 @@ type SvcV = SvcTrans & { dur: number };
 async function servicio(c: Q, negocio: string, id: string): Promise<SvcV | null> {
   if (!ID.test(id)) return null;
   return (await c.query<SvcV>(
-    `select i.id::text, i.section_id::text as sec, i.name, coalesce(i.descr, '{"es":"","en":""}'::jsonb) as desc, i.price_cents as cents, i.svc_kind as k,
+    `select i.id::text, i.section_id::text as sec, i.name, coalesce(i.descr, '{"es":"","en":""}'::jsonb) as desc, i.price_cents as cents, i.svc_kind as k, i.is_free as gratis,
             coalesce((select array_agg(x::int order by x::int) from jsonb_array_elements_text(coalesce(i.svc_attrs->'sal', '[]'::jsonb)) x), '{}') as sal,
             (i.svc_attrs->>'pax')::int as pax, (i.svc_attrs->>'child')::int as child, i.svc_attrs->'to' as "to", i.svc_attrs->'from' as "from", (i.svc_attrs->>'dmin')::int as dmin,
             (i.svc_attrs->>'wait')::int as wait, coalesce(i.svc_attrs->'inc', '[]'::jsonb) as inc, i.photos[1] as foto, null::jsonb as prox, coalesce((i.svc_attrs->>'dmin')::int, 60) as dur
-       from items i where i.id = $1::bigint and i.business_id = $2 and i.module = 'svc' and i.removed_at is null and i.sell and i.status = 'live' and i.svc_kind in ('asiento', 'priv', 'caja', 'cotiza') and ${CON_PRECIO_CATALOGO("i")}`, [id, negocio])).rows[0] ?? null;
+       from items i where i.id = $1::bigint and i.business_id = $2 and i.module = 'svc' and i.removed_at is null and i.sell and i.status = 'live' and i.svc_kind in ('asiento', 'priv', 'caja', 'cotiza') and ${CONTROL_OK("i")} and ${CON_PRECIO_CATALOGO("i")}`, [id, negocio])).rows[0] ?? null;
 }
 async function licOk(c: Q, negocio: string) {
   const k = await kindTrans(negocio, c), req = LIC_TRANS[k?.kind ?? "taxi"] ?? [];
@@ -120,7 +122,7 @@ async function soltarAsientos(c: PoolClient, op: string) {
 
 /* ── Reservar ── */
 export type Destino = { nombre: string; tel: string; prov: string; dir: string; ref?: string };
-export type ViajeIn = { svc: string; day: string; m: number; run?: string | null; adults: number; kids?: number; childSeat?: boolean; bagsExtra?: number;
+export type ViajeIn = { vistoGratis?: boolean; svc: string; day: string; m: number; run?: string | null; adults: number; kids?: number; childSeat?: boolean; bagsExtra?: number;
   pickup?: string | null; nota?: string; sms?: boolean; pm?: string | null; clave: string;
   boxes?: number; dest?: Destino | null; prohibido?: boolean; drop?: string; fotos?: string[] };
 /* El destinatario de una caja: se revisa aquí y se guarda cifrado. */
@@ -131,7 +133,7 @@ export function destinoValido(d: Destino | null | undefined): Destino | null {
   if (x.nombre.length < 3 || x.prov.length < 2 || x.dir.length < 6 || !/^\+?[\d\s().-]{7,24}$/.test(x.tel) || (x.tel.match(/\d/g) ?? []).length < 7) return null;
   return x;
 }
-type Res = { ok: true; numero: string } | { ok: false; msg: Bi; tarjeta?: true; salida?: true; verificar?: import("./pagos/pasarela").Verificar };
+type Res = { ok: true; numero: string } | { ok: false; msg: Bi; precio?: true; tarjeta?: true; salida?: true; verificar?: import("./pagos/pasarela").Verificar };
 export async function reservarViaje(userId: string, negocio: string, f: ViajeIn, entorno: string): Promise<Res> {
   if (!UUID.test(String(f?.clave)) || !ID.test(String(f?.svc)) || !/^\d{4}-\d{2}-\d{2}$/.test(String(f?.day))) return no("Revisa tu reserva y vuelve a intentarlo.", "Check your booking and try again.");
   const nota = String(f.nota ?? "").replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").trim().slice(0, 200);
@@ -144,6 +146,8 @@ export async function reservarViaje(userId: string, negocio: string, f: ViajeIn,
     if (ya) { await c.query("rollback"); return { ok: true, numero: ya.number }; }
     const x = await contexto(c, negocio, ["NEG-TRANS"]), s = x ? await servicio(c, negocio, String(f.svc)) : null;
     if (!x || !s) { await c.query("rollback"); return no("Ese servicio no se reserva en línea.", "That service is not booked online."); }
+    const cambio = precioCambio(f.vistoGratis, s);
+    if (cambio) { await c.query("rollback"); return no(cambio.es, cambio.en, { precio: true }); }
     if (x.plan !== "pro" || !x.mods.includes("citas") || x.off.citas || x.off.svc) { await c.query("rollback"); return no(`${x.name} no toma reservas en línea por ahora: llama al negocio.`, `${x.name} is not taking online bookings right now: call the business.`); }
     // 9n · «Pedir precio» (mudanza) es de Cotizaciones: en pausa el servidor no la recibe (modules_off.cot).
     if (s.k === "cotiza" && x.off.cot) { await c.query("rollback"); return no(PAUSA_COT.es, PAUSA_COT.en); }
@@ -182,6 +186,8 @@ export async function reservarViaje(userId: string, negocio: string, f: ViajeIn,
            from user_addresses a, businesses b where a.id = $1::uuid and a.user_id = $2 and a.removed_at is null and b.id = $3`, [f.pickup, userId, negocio])).rows[0];
       if (!p) { await c.query("rollback"); return no("Esa dirección ya no está.", "That address is gone."); }
       if (!p.ok) { await c.query("rollback"); return no(`Esa dirección queda fuera de la zona de ${x.name}.`, `That address is outside ${x.name}'s area.`); }
+      // CA-7a (P4) · Lo recogen en su dirección: lo que pide permiso lo pide también en ese estado.
+      if (!(await atiendeEnDestino(c, s.id, { dir: String(f.pickup) }))) { await c.query("rollback"); return no(SIN_PERMISO_AHI.es, SIN_PERMISO_AHI.en); }
       pickup = { id: String(f.pickup), t: p.t };
     }
     const pend = (await c.query<{ n: number }>(`select count(*)::int as n from operations where user_id = $1 and kind = 'trip' and status in ('pending', 'change_proposed')`, [userId])).rows[0]!.n;
@@ -199,7 +205,7 @@ export async function reservarViaje(userId: string, negocio: string, f: ViajeIn,
       retenido = { pi: ret.pi, que: { es: `Viaje ${numero} (se retuvo el total y no se guardó)`, en: `Trip ${numero} (total held and not saved)` }, monto: tot, persona: userId, negocio: x.id, ciudad: x.city };
       if (ret.estado === "accion") { await c.query("rollback"); const r0 = retenido; retenido = null; return bancoPide(ret, r0); }
     }
-    const det = { svc: s.name, svcId: s.id, k: s.k, unit: s.cents, child: s.child, adults: calc.adults, kids: calc.kids, childSeat: !!f.childSeat && aj.nino, bagsIncl: aj.bags, bagsExtra: calc.bags, extraBag: aj.extra,
+    const det = { ...(s.gratis ? { gratis: true } : {}), svc: s.name, svcId: s.id, k: s.k, unit: s.cents, child: s.child, adults: calc.adults, kids: calc.kids, childSeat: !!f.childSeat && aj.nino, bagsIncl: aj.bags, bagsExtra: calc.bags, extraBag: aj.extra,
       inc: s.inc, from: s.from, to: s.to, run, pickup, sms: f.sms !== false, terms: { cancelH: 24, feePct: 50 },
       ...(s.k === "caja" ? { boxes: calc.boxes, prov: dest!.prov } : {}), ...(s.k === "cotiza" ? { quote: true, drop, fotos: fotos.length } : {}) };
     const op = (await c.query<{ id: string }>(
