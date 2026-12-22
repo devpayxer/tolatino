@@ -3286,12 +3286,29 @@ const guardianes = {
     for (const f of [MIG, TN, TC, AN]) if (!existsSync(f)) return falla(G, f, 0, "falta una pieza del tipo de negocio en la base");
     const CLAVES = new Set([...readFileSync(MIG, "utf8").matchAll(/\('NEG-[A-Z]+', '([a-z0-9_]+)', \d+, '/g)].map((m) => m[1]));
     if (CLAVES.size < 50) return falla(G, MIG, 0, `no encontré los tipos de las 9 categorías en la 0520 (${CLAVES.size})`);
-    const esNombre = (x) => /[A-ZÁÉÍÓÚÑ\s]/.test(x) || /[áéíóúñ]/.test(x);
+    // Un nombre (mayúscula, espacio o acento), no un id de categoría o subcategoría (NEG-TIENDA, NEG-PRO-04: esos no se renombran).
+    const esNombre = (x) => !/^[A-Z]{2,}(-[A-Z0-9]+)+$/.test(x) && (/[A-ZÁÉÍÓÚÑ\s]/.test(x) || /[áéíóúñ]/.test(x));
+    /* Revisión de CA-3 (22 dic) · La CLASE «tipo por nombre», no la forma de los 9 mapas de antes: comillas dobles, simples o invertidas; pares
+       ["Nombre", "clave"], propiedades "Nombre": "clave" o Nombre: "clave" (2 o más bastan); objetos { nombre: "Karaoke", tipo: "karaoke" } (en
+       cualquier orden); y una decisión por nombre que da un tipo: includes("Karaoke") ? "karaoke", === "Karaoke" ? / && / return "karaoke",
+       case "Karaoke": [return | x =] "karaoke" (una basta). Una lista [clave, etiqueta] (como KINDS_LOCAL) no es un mapa nombre → tipo. */
+    const Q = `["'\`]`, NOM = `${Q}([^"'\`\n]{2,80})${Q}`, CLA = `${Q}([a-z0-9_]{2,40})${Q}`;
+    const RE_PAR = new RegExp(`\\[\\s*${NOM}\\s*,\\s*${CLA}\\s*\\]`, "g"), RE_PROP = new RegExp(`${NOM}\\s*:\\s*${CLA}`, "g");
+    const RE_PROP_ID = new RegExp(`(?<![\\w.$])([A-ZÁÉÍÓÚÑ][\\wáéíóúñ]{1,40})\\s*:\\s*${CLA}`, "g");
+    // Nombre de la subcategoría frente a su tipo (no key/label: { key: "karaoke", label: "Karaoke" } es una lista de etiquetas, como KINDS_LOCAL).
+    const PN = "(?:nombre|name|sub|subcat|subcategoria|subcategory|n)", PT = "(?:tipo|kind|type|business_type|t)";
+    const RE_OBJ = new RegExp(`\\b${PN}\\s*:\\s*${NOM}\\s*,\\s*${PT}\\s*:\\s*${CLA}`, "g"), RE_OBJ2 = new RegExp(`\\b${PT}\\s*:\\s*${CLA}\\s*,\\s*${PN}\\s*:\\s*${NOM}`, "g");
+    const RE_SI = new RegExp(`(?:includes\\(\\s*${NOM}\\s*\\)|[!=]==?\\s*${NOM})\\s*\\)*\\s*(?:\\?|&&|\\|\\||(?:\\{\\s*)?return\\b|(?:\\{\\s*)?[\\w.]+\\s*=(?!=))\\s*${CLA}`, "g");
+    const RE_CASE = new RegExp(`\\bcase\\s+${NOM}\\s*:\\s*(?:\\{\\s*)?(?:return\\s+|[\\w.]+\\s*=\\s*)?${CLA}`, "g");
+    const nk = (m) => m.slice(1).filter((x) => x !== undefined);
     for (const f of codigo.filter((x) => /^apps\/web\/(lib|app)\/.+\.tsx?$/.test(x))) {
       const t = sinComent(f);
-      const pares = [...t.matchAll(/\[\s*"([^"\n]{2,80})"\s*,\s*"([a-z0-9_]{2,40})"\s*\]/g), ...t.matchAll(/"([^"\n]{2,80})"\s*:\s*"([a-z0-9_]{2,40})"/g)]
-        .filter((m) => esNombre(m[1]) && CLAVES.has(m[2]));
-      if (pares.length >= 3) falla(G, f, t.slice(0, pares[0].index).split("\n").length, `un mapa nombre de subcategoría → tipo de negocio (${pares.slice(0, 3).map((m) => `${m[1]} → ${m[2]}`).join(", ")}): el tipo sale de la base (subcategories.business_type, TIPO_SQL), no del nombre`);
+      const pares = [...t.matchAll(RE_PAR), ...t.matchAll(RE_PROP), ...t.matchAll(RE_PROP_ID), ...t.matchAll(RE_OBJ)].map((m) => ({ index: m.index, n: nk(m)[0], k: nk(m)[1] }))
+        .concat([...t.matchAll(RE_OBJ2)].map((m) => ({ index: m.index, n: nk(m)[1], k: nk(m)[0] })))
+        .filter((m) => esNombre(m.n) && CLAVES.has(m.k)).sort((a, b) => a.index - b.index);
+      if (pares.length >= 2) falla(G, f, t.slice(0, pares[0].index).split("\n").length, `un mapa nombre de subcategoría → tipo de negocio (${pares.slice(0, 3).map((m) => `${m.n} → ${m.k}`).join(", ")}): el tipo sale de la base (subcategories.business_type, TIPO_SQL), no del nombre`);
+      const decide = [...t.matchAll(RE_SI), ...t.matchAll(RE_CASE)].map((m) => ({ index: m.index, n: nk(m)[0], k: nk(m)[1] })).filter((m) => esNombre(m.n) && CLAVES.has(m.k));
+      if (decide.length) falla(G, f, t.slice(0, decide[0].index).split("\n").length, `el tipo de negocio decidido por el nombre de la subcategoría («${decide[0].n}» → ${decide[0].k}): sale de la base (TIPO_SQL), no del nombre`);
       const rangos = [...t.matchAll(/\[\s*\d+\s*,\s*\d+\s*,\s*"([a-z0-9_]{2,40})"\s*\]/g)].filter((m) => CLAVES.has(m[1]));
       if (rangos.length >= 3) falla(G, f, t.slice(0, rangos[0].index).split("\n").length, "un mapa de rangos de id de subcategoría → tipo de negocio: el tipo sale de la base");
       if (/NEG-PRO-\(\\d/.test(t)) falla(G, f, 0, "el tipo de Profesionales deducido del id de la subcategoría (NEG-PRO-NN): sale de la base");

@@ -7,6 +7,10 @@
 //   3. El tipo forzado (kind_override de la tabla de su categoría) gana en las 8 que lo guardan.
 //   4. La acción del Super Admin tipoForzado (app/admin/acciones-negocios.ts): valida contra los tipos encendidos de la categoría REAL, pide motivo,
 //      audita antes y después, avisa al dueño, rechaza Profesionales (sin columna) y no deja al equipo actuar sobre su propio negocio.
+//   5. (revisión de CA-3, 22 dic) Profesionales, como los otros 8, cuenta solo sus subcategorías vivas (antes de CA-3 leía los ids tal cual): con
+//      su primera apagada toma el de la siguiente viva y con todas apagadas el de fábrica, igual en herramientaSP y en la ficha 360.
+//   6. (revisión de CA-3, 22 dic) Un forzado cuyo tipo se apagó después en catalog_business_types: los lectores lo siguen aplicando y la ficha 360
+//      lo muestra forzado (marcado «apagado») y deja volver a «por subcategoría».
 // Uso: PRUEBAS_DB_CONT=… node pruebas/e2e/cat-tipos-lectores.cjs
 const path = require('path');
 const ENT = require('../lib/entorno.cjs');
@@ -152,6 +156,43 @@ const RUBRO = { 'NEG-EDU': 'edu', 'NEG-DEPORTE': 'dep', 'NEG-NINOS': 'ninos' };
     quien = { id: ajeno, cities: [], puede: (m, a) => !(m === 'neg' && a === 'editar') };
     const sinPermiso = await ADM.tipoForzado(noche.id, 'karaoke', 'Prueba: sin permiso');
     ok(!sinPermiso.ok, 'sin neg:editar se rechaza');
+
+    parte('5 · Profesionales, como los otros 8: solo sus subcategorías vivas');
+    const TN = L('tipo-negocio');
+    const proN = N['NEG-PRO'].find((x) => x.subs.length > 1 && x.tipo !== 'law') ?? N['NEG-PRO'].find((x) => x.tipo !== 'law');
+    if (!proN) ok(false, 'NEG-PRO: sin un negocio de tipo distinto del de fábrica');
+    else {
+      const r1 = await aparte(async () => { await q(`update subcategories set status = 'off' where id = $1`, [proN.subs[0]]);
+        return [(await SP.herramientaSP(proN.id, 'pro', C))?.kind, (await TN.tipoDelNegocio(proN.id, C))?.deSubs,
+          (await v1(`select coalesce((select s.business_type from unnest($1::text[]) with ordinality u(id, o) join subcategorias_vivas s on s.id = u.id
+                      where s.category_id = 'NEG-PRO' order by s.business_type_rank, u.o limit 1), 'law') as t`, [proN.subs])).t]; });
+      ok(r1[0] === r1[2] && r1[1] === r1[2], `${proN.id}: su primera subcategoría (${proN.subs[0]}) apagada toma el de la siguiente viva, ${r1[2]} (herramientaSP ${r1[0]}, ficha ${r1[1]}; antes ${proN.tipo})`);
+      const r2 = await aparte(async () => { await q(`update subcategories set status = 'off' where id = any($1)`, [proN.subs]);
+        return [(await SP.herramientaSP(proN.id, 'pro', C))?.kind, (await TN.tipoDelNegocio(proN.id, C))?.deSubs]; });
+      ok(r2[0] === 'law' && r2[1] === 'law', `todas apagadas: el de fábrica, law (herramientaSP ${r2[0]}, ficha ${r2[1]}; antes ${proN.tipo})`);
+    }
+    const nocheOn = N['NEG-NOCHE'].find((x) => !x.ov && x.tipo !== 'bar' && x.subs.length === 1);
+    if (nocheOn) {
+      const r3 = await aparte(async () => { await q(`update subcategories set status = 'off' where id = any($1)`, [nocheOn.subs]); return (await NO.kindNoche(nocheOn.id, C)).kind; });
+      ok(r3 === 'bar', `igual que Noche: ${nocheOn.id} con su subcategoría apagada cae al de fábrica (${r3})`);
+    }
+
+    parte('6 · Un forzado cuyo tipo se apagó: los lectores lo aplican y la ficha 360 lo muestra y lo deja quitar');
+    quien = { id: ajeno, cities: [], puede: () => true };
+    await aparte(async () => {
+      const f1 = await ADM.tipoForzado(noche.id, 'karaoke', 'Prueba: forzado que luego se apaga');
+      await q(`update catalog_business_types set status = 'off' where category_id = 'NEG-NOCHE' and key = 'karaoke'`);
+      const t1 = await TN.tipoDelNegocio(noche.id, C), k1 = (await NO.kindNoche(noche.id, C)).kind;
+      const chip = t1?.opciones.find((o) => o.key === 'karaoke');
+      ok(f1.ok && k1 === 'karaoke' && t1?.forzado === 'karaoke' && t1?.tipo === 'karaoke' && chip?.apagado === true,
+        `forzado a karaoke y karaoke apagado: el lector da ${k1}; la ficha, forzado ${t1?.forzado} y el chip ${chip ? `«apagado» ${chip.apagado}` : 'no sale'}`);
+      const otrosApagados = (t1?.opciones ?? []).filter((o) => o.apagado && o.key !== 'karaoke');
+      ok(!otrosApagados.length, `solo el forzado apagado sale en la lista (${otrosApagados.map((o) => o.key).join(', ') || 'ninguno más'})`);
+      const quita = await ADM.tipoForzado(noche.id, null, 'Prueba: vuelve a sus subcategorías');
+      const t2 = await TN.tipoDelNegocio(noche.id, C);
+      ok(quita.ok && t2?.forzado === null && t2?.tipo === noche.tipo && !t2?.opciones.some((o) => o.key === 'karaoke'),
+        `«Por subcategoría» lo quita (${quita.mensaje}): vuelve a ${t2?.tipo} y el tipo apagado sale de la lista`);
+    });
   } catch (e) {
     fallas++; console.log(`  ✗ ${e.stack || e.message}`);
   } finally {

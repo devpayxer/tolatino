@@ -6,7 +6,7 @@ import { herramientaDeporte } from "./deporte";
 import { esLiga, esMembresia, type KindDep } from "./deporte-comun";
 import { herramientaNinos } from "./ninos";
 import { esCuidado, type KindNinos, type LicNinos } from "./ninos-comun";
-import { rubroInsc, type Bi, type KindInsc, type RubroInsc } from "./inscripciones-comun";
+import { KINDS_EDU, rubroInsc, type Bi, type KindInsc, type RubroInsc } from "./inscripciones-comun";
 import { CURSO_INSC, SERVICIO_VIVO } from "./visible-publico";
 
 /* La ficha de Educación, Niños y Deporte (4ed · fase4-edu-ninos-deporte.md §4ed · neg-edu-listing.js priceFor L60–65, metaOf L94–99,
@@ -25,8 +25,6 @@ export type InscPublica = {
   dep: { memb: boolean; liga: boolean; contrato: number; salir: number; inscripcion: number; guarderia: boolean; hasta: string | null; sueltos: boolean } | null;
   booking: boolean; // inscribirse en la app (4ee): solo Pro
 };
-// Tipos de Educación (neg-edu-kind.js KS L10–16) que cambian la pregunta de arriba. CA-3: el tipo sale de la base (subcategories.business_type).
-const KINDS_EDU = ["curso", "tutor", "coach", "arte"] as const;
 
 export async function inscPublica(negocio: string): Promise<InscPublica | null> {
   const b = (await db().query<{ id: string; name: string; phone: string | null; foto: string | null; off: Record<string, unknown> | null; fv: string[]; cat: string; mods: string[]; subs: string[]; tipo: string | null; ov: string | null; hoy: string;

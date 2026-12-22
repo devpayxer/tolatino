@@ -7,7 +7,8 @@ import { tipoDe } from "./tipo-negocio-comun";
 export type Bi = { es: string; en: string };
 export type ProKind = "inm" | "doc" | "tax" | "injury" | "penal" | "fam" | "law" | "fin" | "seg" | "repair" | "print" | "money" | "biz" | "digital" | "ofic" | "build" | "svc";
 export const KINDS_PRO: ProKind[] = ["inm", "doc", "tax", "injury", "penal", "fam", "law", "fin", "seg", "repair", "print", "money", "biz", "digital", "ofic", "build", "svc"];
-/* CA-3 · El tipo sale de la base (subcategories.business_type, tipo_negocio en lib/tipo-negocio.ts); aquí solo se valida. */
+/* CA-3 · El tipo sale de la base (subcategories.business_type, tipo_negocio en lib/tipo-negocio.ts); aquí solo se valida. Como las otras 8
+   categorías, solo cuentan sus subcategorías vivas (antes, los ids tal cual): ver la nota de TIPO_SQL. */
 export const proKind = (tipo: string | null | undefined): ProKind => tipoDe(KINDS_PRO, tipo, null, "law");
 export const PRO_LEGAL: ProKind[] = ["inm", "doc", "tax", "injury", "penal", "fam", "law", "fin"];
 /* Valores de partida por tipo (neg-pro-kind.js DEF); los demás tipos: 2 días, sin garantía, presupuesto antes. */

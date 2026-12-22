@@ -24,6 +24,8 @@ En 9 categorías (Profesionales, Vida Nocturna, Bienes Raíces, Iglesias, Educac
 | No escribes motivo | No se guarda: «Escribe el motivo.» |
 | El negocio es tuyo o de tu equipo | No se guarda: lo hace otra persona del equipo. |
 | Profesionales | Se ve el tipo, pero todavía no se puede forzar: sale solo de sus especialidades. |
+| Se apaga o se fusiona una subcategoría del negocio | Su tipo pasa al de la siguiente subcategoría viva del negocio, o al de fábrica de la categoría si no le queda ninguna (igual en las 9, Profesionales incluida). |
+| Se apaga en el Catálogo un tipo que un negocio tiene forzado | El negocio lo conserva. En su ficha sale marcado «apagado» y «Por subcategoría» lo quita. |
 | El negocio ya tiene ese tipo | No cambia nada: «Ya tiene ese tipo.» |
 
 ## Preguntas frecuentes
@@ -56,6 +58,8 @@ In 9 categories (Professionals, Nightlife, Real Estate, Churches, Education, Tra
 | You write no reason | It is not saved: "Write the reason." |
 | The business is yours or your team's | It is not saved: another team member does it. |
 | Professionals | The type shows, but it cannot be forced yet: it comes only from its specialties. |
+| A subcategory of the business is turned off or merged | Its type moves to that of the business's next live subcategory, or to the category default if none is left (the same in all 9, Professionals included). |
+| A type a business has forced is turned off in the Catalog | The business keeps it. Its file shows it marked "turned off" and "By subcategory" removes it. |
 | The business already has that type | Nothing changes: "It already has that type." |
 
 ### FAQ

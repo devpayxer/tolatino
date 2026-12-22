@@ -4533,6 +4533,7 @@
   {"id":"ADM-N360.e2-080722da8f99","es":"Apagar El Compa aquí","en":"Turn off El Compa here","max_len":40,"locked":false,"n":3,"donde":["app/admin/Colas.tsx","app/admin/N360.tsx"]},
   {"id":"ADM-N360.e2-08132faba06b","es":"Cambian sus módulos en la página, sus filtros y «lo que importa» en reseñas; el dueño vuelve a elegir sus subcategorías. Entra a Cambios sensibles; otra persona lo aprueba.","en":"Its page modules, filters and “what matters” in reviews change; the owner picks subcategories again. It goes to Sensitive changes; someone else approves it.","max_len":260,"locked":false,"n":1,"donde":["app/admin/N360.tsx"]},
   {"id":"ADM-N360.e2-08186c7e749e","es":"ocultó","en":"hid","max_len":40,"locked":false,"n":1,"donde":["app/admin/N360.tsx"]},
+  {"id":"ADM-N360.e2-0837c396aaa2","es":" · apagado","en":" · turned off","max_len":40,"locked":false,"n":1,"donde":["app/admin/N360.tsx"]},
   {"id":"ADM-N360.e2-08798cb4df81","es":"Revisaste la declaración bajo la excepción de la ley (62 o más).","en":"You reviewed the declaration under the legal exemption (62 or older).","max_len":110,"locked":false,"n":1,"donde":["app/admin/N360.tsx"]},
   {"id":"ADM-N360.e2-092d392507be","es":"Bar deportivo","en":"Sports bar","max_len":40,"locked":false,"n":1,"donde":["app/admin/N360.tsx"]},
   {"id":"ADM-N360.e2-096c7a4a4699","es":"Banda y cantina","en":"Banda and cantina","max_len":40,"locked":false,"n":1,"donde":["app/admin/N360.tsx"]},
