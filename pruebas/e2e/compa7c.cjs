@@ -200,6 +200,9 @@ const gastado = () => +sql(`select coalesce(spent_microusd, 0) from compa_spend_
   ok(r.ok && sql(`select priority || '|' || topic from support_cases where number = '${r.persona?.caso}'`) === 'alta|seguridad', 'seguridad → caso con prioridad alta');
   r = await turno(pm, 'es una emergencia, llamen una ambulancia');
   ok(r.ok && r.texto === 'Si es una emergencia, llama al 911 ahora.' && r.tipo === 'emergencia', 'emergencia → «llama al 911»');
+  // Peligro en la casa: su línea propia; preguntar por un trabajo de lo mismo no lo es (la lista de frases, aquí y no contra el modelo).
+  r = await turno(pm, 'huele a gas en mi cocina');
+  ok(r.ok && r.texto === 'Aléjate de ahí y llama al 911 ahora, desde un lugar seguro.' && r.tipo === 'emergencia', 'huele a gas → «aléjate y llama al 911»', r);
   r = await turno(pm, 'quiero cambiar mi teléfono');
   ok(r.ok && r.texto === 'Te abro Mi cuenta para eso. Tú confirmas cada cambio.' && r.accion?.tipo === 'open_screen', 'cuenta → «Te abro Mi cuenta…» (abrir pantalla)');
   c4 = await compa(pm, { op: 'confirmar', accion: r.accion.id });

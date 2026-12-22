@@ -45,7 +45,8 @@ export function Pedido({ p, es, ayuda, ruta = false, llamarRep = false, chatRep 
   // 9dd-7 · Si lo lleva DoorDash: la misma tarjeta de «app externa» (enlace + línea de tiempo), solo con el texto «DoorDash» (sin su logo ni colores; decisión BS).
   const dl = p.delivery, DD = dl ? drive : null, falloDD = DD?.fase === "fallo";
   const ENT = DD && p.entrega ? { ...p.entrega, ext: "DoorDash", seguimiento: DD.seguimiento, llega: DD.llega ?? p.entrega.llega } : p.entrega;
-  const nombres = p.encargo ? (es ? ["Encargo enviado", "Aceptado", "Preparando", "Listo para recoger", "Recogido"] : ["Order sent", "Accepted", "Preparing", "Ready for pickup", "Picked up"]) : dl ? (es ? ["Pedido enviado", "Preparando", "En camino", "Entregado"] : ["Order sent", "Preparing", "On the way", "Delivered"])
+  const E_LLEVA = !!p.encargo?.entrega; // P-2b · encargo con entrega: las etapas de un envío, con su franja
+  const nombres = E_LLEVA ? (es ? ["Encargo enviado", "Preparando", "En camino", "Entregado"] : ["Order sent", "Preparing", "On the way", "Delivered"]) : p.encargo ? (es ? ["Encargo enviado", "Aceptado", "Preparando", "Listo para recoger", "Recogido"] : ["Order sent", "Accepted", "Preparing", "Ready for pickup", "Picked up"]) : dl ? (es ? ["Pedido enviado", "Preparando", "En camino", "Entregado"] : ["Order sent", "Preparing", "On the way", "Delivered"])
     : es ? ["Pedido enviado", "Aceptado", "En la cocina", "Listo para recoger", "Recogido"] : ["Order sent", "Accepted", "In the kitchen", "Ready for pickup", "Picked up"];
   const stage = dl && (p.stage === "accepted" || p.stage === "ready") ? "preparing" : p.stage ?? "sent";
   const st = Math.max(0, (dl ? ETAPAS_D : ETAPAS).indexOf(stage)), last = nombres.length - 1;
@@ -54,7 +55,7 @@ export function Pedido({ p, es, ayuda, ruta = false, llamarRep = false, chatRep 
   // La hora real de cada etapa (línea de tiempo); la última muestra a qué hora está listo mientras no llega.
   const T = p.tiempos, horaDe = dl ? [T.sent ?? p.enviado ?? "", T.accepted ?? "", T.on_the_way ?? "", T.delivered ?? ""] : [T.sent ?? p.enviado ?? "", T.accepted ?? "", T.accepted ?? "", T.ready ?? "", T.picked_up ?? ""];
   // P-2 · En un encargo las etapas pasan en días distintos: no se ponen horas sueltas; «Listo» dice para cuándo es.
-  const steps = nombres.map((label, i) => ({ label, time: p.encargo ? (i === 3 ? p.encargo.para : "") : i <= st || fin ? horaDe[i]! : i === last ? (dl ? ENT?.llega ?? "" : p.programado ?? p.listo ?? "") : "", state: i < st || fin ? "done" : i === st ? "current" : "next" }));
+  const steps = nombres.map((label, i) => ({ label, time: p.encargo ? (i === 3 ? (E_LLEVA ? p.encargo.franja ?? "" : p.encargo.para) : "") : i <= st || fin ? horaDe[i]! : i === last ? (dl ? ENT?.llega ?? "" : p.programado ?? p.listo ?? "") : "", state: i < st || fin ? "done" : i === st ? "current" : "next" }));
   const HD = [
     [E2("Pedido enviado", "Order sent"), (p.respondeHasta ? E2(`${p.negocio.nombre} lo confirma antes de las ${p.respondeHasta}.`, `${p.negocio.nombre} confirms it before ${p.respondeHasta}.`) : E2(`${p.negocio.nombre} lo confirma en unos minutos.`, `${p.negocio.nombre} will confirm it in a few minutes.`))],
     [E2("Preparando tu pedido", "Preparing your order"), (p.listo ? E2(`${p.negocio.nombre} lo aceptó. Sale hacia tu casa a las ${p.listo}.`, `${p.negocio.nombre} accepted it. Leaves for your place at ${p.listo}.`) : E2(`${p.negocio.nombre} lo aceptó y lo está preparando.`, `${p.negocio.nombre} accepted it and is preparing it.`))],
@@ -85,13 +86,20 @@ export function Pedido({ p, es, ayuda, ruta = false, llamarRep = false, chatRep 
     [E2("Listo para recoger", "Ready for pickup"), `${E2(`Para el ${E.para}. Pasa por `, `For ${E.para}. Go to `)}${p.negocio.direccion ?? p.negocio.nombre}. ${p.pickupNote || E2("Di tu número de pedido.", "Give your order number.")}`],
     [E2("Recogido", "Picked up"), E2(`Era para el ${E.para}. Buen provecho.`, `It was for ${E.para}. Enjoy.`)],
   ] as const : null;
+  // P-2b · Con entrega: «Va en camino», «Entregado» y, si la franja pasó sin salir, se dice y se ofrece la salida.
+  const HED = E && E.entrega && HE ? [
+    HE[0],
+    E.futuro ? HE[1] : p.stage === "ready" ? [E2("Tu encargo está listo", "Your special order is ready"), E2(`Sale para que llegue el ${E.para}.`, `It leaves to arrive ${E.para}.`)] as const : HE[2],
+    [E2("Va en camino", "On the way"), `${p.repartidor ? E2(`Te lo lleva ${p.repartidor.nombre}. `, `${p.repartidor.nombre} is bringing it. `) : ""}${E2(`Llega ${E.para}. Se entrega en la mano.`, `Arrives ${E.para}. It is handed to you.`)}`],
+    [E2("Entregado", "Delivered"), E2(`Era para el ${E.para}. Buen provecho.`, `It was for ${E.para}. Enjoy.`)],
+  ] as const : HE;
   const paraEl = E ? E2(`Era para el ${E.para}. `, `It was for ${E.para}. `) : "";
   const V0 = cerrado && E
     ? { eyebrow: E.sinCobro ? E2("TARJETA RECHAZADA", "CARD DECLINED") : p.sinRespuesta || p.status === "expired" ? E2("VENCIDO", "EXPIRED") : p.status === "declined" ? E2("NO PUDO", "COULD NOT") : E2("CANCELADO", "CANCELLED"),
-        title: E.sinCobro ? E2("No se pudo cobrar tu tarjeta", "Your card could not be charged") : p.sinRespuesta || p.status === "expired" ? E2("No contestaron a tiempo", "They did not reply in time") : p.status === "declined" ? E2("No pudieron tomar tu encargo", "They could not take your special order") : E2("Encargo cancelado", "Special order cancelled"),
+        title: E.sinCobro ? E2("No se pudo cobrar tu tarjeta", "Your card could not be charged") : p.sinRespuesta || p.status === "expired" ? E2("No contestaron a tiempo", "They did not reply in time") : p.status === "declined" ? E2("No pudieron tomar tu encargo", "They could not take your special order") : p.noEntregado ? E2("Tu encargo no se entregó", "Your special order was not delivered") : E2("Encargo cancelado", "Special order cancelled"),
         cxAt: "",
         sub: E.sinCobro ? `${paraEl}${sinCobro} ${E2("El encargo no quedó en pie: hazlo otra vez con otra tarjeta.", "The special order did not go through: place it again with another card.")}`
-          : `${paraEl}${p.status === "declined" ? E2(`${p.negocio.nombre} no pudo aceptarlo. `, `${p.negocio.nombre} could not accept it. `) : p.cxNeg ? E2(`${p.negocio.nombre} lo canceló: ${p.cxNeg}. `, `${p.negocio.nombre} cancelled it: ${p.cxNeg}. `) : p.status === "cancelled" && p.canceladoPor === "user" ? E2("Lo cancelaste. ", "You cancelled it. ") : ""}${sinCobro}`,
+          : `${paraEl}${p.status === "declined" ? E2(`${p.negocio.nombre} no pudo aceptarlo. `, `${p.negocio.nombre} could not accept it. `) : p.noEntregado ? `${p.cxNeg}. ` : p.cxNeg ? E2(`${p.negocio.nombre} lo canceló: ${p.cxNeg}. `, `${p.negocio.nombre} cancelled it: ${p.cxNeg}. `) : p.status === "cancelled" && p.canceladoPor === "user" ? E2("Lo cancelaste. ", "You cancelled it. ") : ""}${sinCobro}${p.noEntregado === "enc_nadie" ? E2(" El envío y la propina no se devuelven: el viaje se hizo.", " The delivery fee and the tip are not refunded: the trip was made.") : ""}`,
         hero: "bg-ink/5", ic: "close", fg: "var(--tl-ink)" }
     : cerrado
     ? { eyebrow: p.sinRespuesta || p.status === "expired" ? E2("SIN RESPUESTA", "NO REPLY") : p.status === "declined" ? E2("NO PUDO", "COULD NOT") : E2("CANCELADO", "CANCELLED"),
@@ -99,16 +107,18 @@ export function Pedido({ p, es, ayuda, ruta = false, llamarRep = false, chatRep 
         cxAt: p.tiempos.cancelled ?? "",
         sub: `${p.sinRespuesta || p.status === "expired" ? E2(`${p.negocio.nombre} no aceptó tu pedido a tiempo. `, `${p.negocio.nombre} did not accept your order in time. `) : p.status === "declined" ? E2(`${p.negocio.nombre} no pudo aceptarlo. `, `${p.negocio.nombre} could not accept it. `) : p.cxNeg ? E2(`${p.negocio.nombre} canceló tu pedido: ${p.cxNeg}. `, `${p.negocio.nombre} cancelled your order: ${p.cxNeg}. `) : ""}${sinCobro}`,
         hero: "bg-ink/5", ic: "close", fg: "var(--tl-ink)" }
-    : { eyebrow: E ? (st === 0 ? E2("ENCARGO ENVIADO", "SPECIAL ORDER SENT") : fin ? E2("LISTO", "DONE") : E2("POR ENCARGO", "MADE TO ORDER")) : st === 0 ? E2("GRACIAS POR TU PEDIDO", "THANKS FOR YOUR ORDER") : fin ? E2("LISTO", "DONE") : E2("EN CURSO", "IN PROGRESS"), title: (HE ?? H)[st]![0], sub: (HE ?? H)[st]![1],
+    : { eyebrow: E ? (st === 0 ? E2("ENCARGO ENVIADO", "SPECIAL ORDER SENT") : fin ? E2("LISTO", "DONE") : E2("POR ENCARGO", "MADE TO ORDER")) : st === 0 ? E2("GRACIAS POR TU PEDIDO", "THANKS FOR YOUR ORDER") : fin ? E2("LISTO", "DONE") : E2("EN CURSO", "IN PROGRESS"), title: (HED ?? H)[st]![0], sub: (HED ?? H)[st]![1],
         hero: st === 0 ? "bg-signal/[.16]" : "bg-ink/5", ic: fin || st === 0 ? "check" : st === 3 ? "bag" : "clock", fg: st === 0 || fin ? "var(--tl-open-text)" : "var(--tl-ink)", cxAt: "" };
   // 9dd-7 · «DoorDash no pudo entregarlo»: lo que pasa, sin culpar a nadie antes de revisarlo (plan §4.8). El pedido sigue abierto hasta que el equipo lo cierre.
   const noEntregado = alcoholSinEntregar(alc); // 9al-8 · el alcohol no se entregó (vuelve o volvió a la tienda): nunca «Entregado»
-  const V = falloDD ? { ...V0, eyebrow: E2("NO SE ENTREGÓ", "NOT DELIVERED"), title: E2("DoorDash no pudo entregarlo", "DoorDash could not deliver it"), cxAt: "",
+  const V1 = E?.noSalio && !cerrado ? { ...V0, eyebrow: E2("PASÓ LA FRANJA", "THE WINDOW PASSED"), title: E2("Todavía no ha salido", "It has not left yet"), hero: "bg-signal/[.16]", ic: "clock", fg: "var(--tl-ink)",
+    sub: E2(`Era para el ${E.para}. Escribe o llama a ${p.negocio.nombre}. Si no llega, dilo en la ayuda con «No me llegó».`, `It was due ${E.para}. Message or call ${p.negocio.nombre}. If it does not arrive, say so in help with “It never arrived”.`) } : V0;
+  const V = falloDD ? { ...V1, eyebrow: E2("NO SE ENTREGÓ", "NOT DELIVERED"), title: E2("DoorDash no pudo entregarlo", "DoorDash could not deliver it"), cxAt: "",
     sub: E2("Tu pedido no llegó a ti. To’Latino lo está revisando: si el problema no fue tuyo, te devolvemos lo que corresponda. Si necesitas algo ya, escribe al negocio.",
       "Your order did not reach you. To’Latino is reviewing it: if the problem was not yours, we refund what applies. If you need something now, message the business."),
     hero: "bg-signal/[.16]", ic: "close", fg: "var(--tl-ink)" }
-    : noEntregado && alc && !cerrado ? { ...V0, eyebrow: alc.fase === "vuelta" ? E2("EN PROCESO", "IN PROGRESS") : E2("DEVUELTO", "RETURNED"), title: resumenAlcohol(alc, es)!.t, sub: resumenAlcohol(alc, es)!.s, cxAt: "", hero: "bg-signal/[.16]", ic: "close", fg: "var(--tl-ink)" } : V0;
-  const etaK = E ? E2("PARA EL", "FOR") : falloDD || noEntregado ? "" : cerrado ? (p.status === "cancelled" ? E2("CANCELADO A LAS", "CANCELLED AT") : "") : fin ? (dl ? E2("ENTREGADO", "DELIVERED") : E2("RECOGIDO", "PICKED UP")) : dl ? E2("LLEGA", "ARRIVES") : E2("LISTO A LAS", "READY AT");
+    : noEntregado && alc && !cerrado ? { ...V1, eyebrow: alc.fase === "vuelta" ? E2("EN PROCESO", "IN PROGRESS") : E2("DEVUELTO", "RETURNED"), title: resumenAlcohol(alc, es)!.t, sub: resumenAlcohol(alc, es)!.s, cxAt: "", hero: "bg-signal/[.16]", ic: "close", fg: "var(--tl-ink)" } : V1;
+  const etaK = E ? (p.noEntregado ? E2("ERA PARA", "WAS FOR") : E.entrega ? E2("LLEGA", "ARRIVES") : E2("PARA EL", "FOR")) : falloDD || noEntregado ? "" : cerrado ? (p.status === "cancelled" ? E2("CANCELADO A LAS", "CANCELLED AT") : "") : fin ? (dl ? E2("ENTREGADO", "DELIVERED") : E2("RECOGIDO", "PICKED UP")) : dl ? E2("LLEGA", "ARRIVES") : E2("LISTO A LAS", "READY AT");
   const eta = E ? E.para : (falloDD || noEntregado ? "" : cerrado ? V.cxAt : fin ? (dl ? p.tiempos.delivered : p.tiempos.picked_up) ?? p.listo : dl ? ENT?.llega ?? p.listo : p.programado ?? p.listo) ?? "";
   const g = p.pago, tj = g?.tarjeta ? ` · ${g.tarjeta.toUpperCase()}` : "";
   // P-2 · Aceptado con la tarjeta todavía retenida = cobro pendiente.
@@ -145,6 +155,7 @@ export function Pedido({ p, es, ayuda, ruta = false, llamarRep = false, chatRep 
       <div className="mt-2 text-[13.5px] font-bold">{ENT?.to ? `${ENT.to.street}${ENT.to.apt ? `, ${ENT.to.apt}` : ""}` : "—"}</div>
       {ENT?.drop && <div className="mt-1 text-[12px] font-medium leading-[1.45] text-ink/60">{ENT.drop.drop === "puerta" ? E2("Dejar en la puerta", "Leave at door") : E2("En la mano", "Hand it to me")}{ENT.drop.note ? ` · “${ENT.drop.note}”` : ""}</div>}
       {p.nota && <div className="mt-1 text-pretty text-[12px] font-medium leading-[1.45] text-ink/60">“{p.nota}”</div>}
+      {E?.entrega && !cerrado && !fin && <div data-franja className="mt-2 text-pretty text-[12px] font-bold leading-[1.45]">{E2(`Llega ${E.para}. Se entrega en la mano.`, `Arrives ${E.para}. It is handed to you.`)}</div>}
       {/* 9n · El código para recibir (se lo dices al repartidor), lo que te escribió y la foto de la entrega. */}
       {p.rep9n?.codigo && p.repartidor && <div data-codigo-cliente className="mt-3 rounded-[14px] bg-paper px-3.5 py-3">
         <div className={K}>{E2("TU CÓDIGO PARA RECIBIR", "YOUR CODE TO RECEIVE")}</div>

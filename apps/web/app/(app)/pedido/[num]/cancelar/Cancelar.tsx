@@ -26,9 +26,11 @@ export function Cancelar({ p, es }: { p: PedidoVista; es: boolean }) {
   const E = p.encargo;
   const libre = E ? E.cancela.puede && ["pending", "confirmed"].includes(p.status) && !p.sinRespuesta : p.status === "pending" && !p.sinRespuesta;
   const g = p.pago;
-  const devuelve = !E ? "" : g?.estado === "held" ? E2(`Se libera lo retenido en tu tarjeta (${g.monto}). No se te cobra nada.`, `The hold on your card (${g.monto}) is released. You are not charged.`)
+  const conE = E?.entrega ? E2(" Incluye el envío y la propina.", " Delivery fee and tip included.") : ""; // P-2b · lo que vuelve
+  const devuelve0 = !E ? "" : g?.estado === "held" ? E2(`Se libera lo retenido en tu tarjeta (${g.monto}). No se te cobra nada.`, `The hold on your card (${g.monto}) is released. You are not charged.`)
     : g && ["captured", "partially_refunded"].includes(g.estado) ? E2(`Te devolvemos ${g.monto} completos a tu tarjeta.`, `We refund the full ${g.monto} to your card.`)
     : E2("No has pagado nada: no se te cobra.", "You haven’t paid anything: you are not charged.");
+  const devuelve = devuelve0 && g ? devuelve0 + conE : devuelve0;
   const volver = () => router.push(`/pedido/${p.numero}`);
   const MOT: [string, string, string][] = [["error", "Pedí algo equivocado", "I ordered the wrong thing"], ["tarda", "Tarda mucho", "It takes too long"], ["ya", "Ya no lo necesito", "I don't need it anymore"], ["otra", "Otro motivo", "Other reason"]];
   const box = libre ? null : E && ["pending", "confirmed"].includes(p.status) && !p.sinRespuesta ? { t: E2("La preparación ya empezó.", "Preparation has started."), s: E2(`Para cancelarlo, habla con ${p.negocio.nombre}.`, `To cancel, talk to ${p.negocio.nombre}.`) } : {
@@ -79,13 +81,15 @@ export function Cancelar({ p, es }: { p: PedidoVista; es: boolean }) {
             <div className={caja}>
               <div className="flex flex-col gap-[9px] text-[12.5px] font-medium text-ink/60">
                 <div className="flex justify-between gap-3"><span className="min-w-0">Subtotal</span><span className="flex-none font-mono text-ink">{p.sub}</span></div>
+                {E?.entrega && p.envio && <div className="flex justify-between gap-3"><span className="min-w-0">{E2("Envío", "Delivery")}</span><span className="flex-none font-mono text-ink">{p.envio}</span></div>}
+                {E?.entrega && p.propina && <div className="flex justify-between gap-3"><span className="min-w-0">{E2("Propina", "Tip")}</span><span className="flex-none font-mono text-ink">{p.propina}</span></div>}
                 <div className="flex justify-between gap-3"><span className="min-w-0">{p.taxL}</span><span className="flex-none font-mono text-ink">{p.tax}</span></div>
                 {/* P-2 · Lo que se devuelve incluye los cargos: van en la cuenta para que sume. */}
                 {E && p.servicio && <div className="flex justify-between gap-3"><span className="min-w-0">{p.servicioL}</span><span className="flex-none font-mono text-ink">{p.servicio}</span></div>}
                 {E && p.pequeno && <div className="flex justify-between gap-3"><span className="min-w-0">{p.pequenoL}</span><span className="flex-none font-mono text-ink">{p.pequeno}</span></div>}
               </div>
               <div className="mt-3 flex items-baseline justify-between gap-3 border-t border-line pt-3">
-                <span className="font-mono text-[9.5px] font-bold tracking-[0.14em] text-ink/60">{E && g && ["captured", "partially_refunded"].includes(g.estado) ? E2("TE DEVOLVEMOS", "WE REFUND") : E2("NO PAGAS NADA", "YOU PAY NOTHING")}</span>
+                <span className="font-mono text-[9.5px] font-bold tracking-[0.14em] text-ink/60">{E && g && ["captured", "partially_refunded"].includes(g.estado) ? E2("TE DEVOLVEMOS", "WE REFUND") : g?.estado === "held" ? E2("SE LIBERA", "RELEASED") : E2("NO PAGAS NADA", "YOU PAY NOTHING")}</span>
                 <span className="font-display text-[20px] font-extrabold leading-none tracking-[-0.02em]">{p.total}</span>
               </div>
             </div>

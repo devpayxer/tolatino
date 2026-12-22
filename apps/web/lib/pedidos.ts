@@ -1,4 +1,5 @@
 import "server-only";
+import { esNoEntrega } from "./encargo-no-entregado-comun";
 import type { PoolClient } from "pg";
 import { cobrarOperacion, pagoDe, repararPagos, soltarRetencion, type PagoVista } from "./cobros";
 import { db, tx, txAuditada, type AlGuardar } from "./db";
@@ -6,7 +7,7 @@ import { qAcceso } from "./acceso-db";
 import { vistaSoltada } from "./devolucion-cancelar";
 import type { Lang } from "./idioma";
 import { hora } from "./pedir";
-import { diaTexto, horaPared, momentoTexto } from "./encargos-comun";
+import { franjaTexto, diaTexto, horaPared, momentoTexto } from "./encargos-comun";
 
 /* El ciclo de vida del pedido de Comida (Fase 2 · bloque 2c): el negocio acepta o rechaza en 10 minutos, lo marca listo
    y entregado; el cliente cancela gratis mientras no lo acepten. Sin tareas programadas: el pedido que nadie contestó
@@ -67,7 +68,7 @@ export type Est = "pend" | "ok" | "ready" | "out" | "done" | "no" | "exp" | "cx"
 export const enCurso = (s: Est) => s === "ok" || s === "ready" || s === "out";
 /* P-2 · Un encargo con fecha: el día y la hora para los que es (reloj del negocio), hasta cuándo se contesta y si su preparación todavía no empieza (futuro:
    no va «En cocina» ni cuenta entre los del día). null = un pedido de siempre. */
-export type EncargoFila = { fecha: string; dia: Bi; hora: string; responde: Bi | null; futuro: boolean };
+export type EncargoFila = { entrega: boolean; /* P-2b · lo lleva el negocio: `hora` es su franja */ fecha: string; dia: Bi; hora: string; responde: Bi | null; futuro: boolean };
 export type Fila = { encargo: EncargoFila | null; numero: string; who: string; modo: string; count: number; amt: number; st: Est; s: Bi; programado: string | null; responde: string | null; viaDrive?: boolean /* 9dd-6 · lo lleva (o llevó) DoorDash: la etiqueta de la lista */ };
 type FilaDb = {
   number: string; first_name: string | null; last_name: string | null; mode: string | null; n: number; total_cents: number; status: string; stage: string | null;
@@ -78,13 +79,13 @@ const estado = (x: { status: string; stage: string | null }): Est =>
   x.status === "pending" ? "pend" : x.status === "confirmed" ? (x.stage === "ready" ? "ready" : x.stage === "on_the_way" ? "out" : "ok") : x.status === "done" ? "done"
     : x.status === "declined" ? "no" : x.status === "expired" ? "exp" : "cx";
 const quien = (a: string | null, b: string | null) => [a, b ? `${b[0]}.` : ""].filter(Boolean).join(" ") || "—";
-const encargoDe = (x: FilaDb, st: Est): EncargoFila | null => (x.enc ? { fecha: x.enc.f, dia: diaTexto(x.enc.f), hora: x.programado ? horaPared(x.programado) : "", responde: st === "pend" && x.enc.r ? momentoTexto(x.enc.r) : null, futuro: st === "pend" || (st === "ok" && x.stage === "accepted") } : null);
+const encargoDe = (x: FilaDb, st: Est): EncargoFila | null => (x.enc ? { entrega: x.mode === "delivery", fecha: x.enc.f, dia: diaTexto(x.enc.f), hora: x.programado ? (x.mode === "delivery" ? franjaTexto(x.programado) : horaPared(x.programado)) : "", responde: st === "pend" && x.enc.r ? momentoTexto(x.enc.r) : null, futuro: st === "pend" || (st === "ok" && x.stage === "accepted") } : null);
 function sub(x: FilaDb, st: Est): Bi {
   const n = x.n, art = { es: `${n} ${n === 1 ? "artículo" : "artículos"}`, en: `${n} ${n === 1 ? "item" : "items"}` };
   const e = encargoDe(x, st);
   if (e && (st === "pend" || st === "ok" || st === "ready")) {
     const p = { es: `para el ${e.dia.es}, ${e.hora}`, en: `for ${e.dia.en}, ${e.hora}` };
-    return st === "pend" ? { es: `Encargo ${p.es} · ${art.es}`, en: `Special order ${p.en} · ${art.en}` } : st === "ready" ? { es: `Listo para recoger · ${p.es}`, en: `Ready for pickup · ${p.en}` }
+    return st === "pend" ? { es: `Encargo ${p.es} · ${art.es}`, en: `Special order ${p.en} · ${art.en}` } : st === "ready" ? x.mode === "delivery" ? { es: `Listo para llevar · ${p.es}`, en: `Ready to deliver · ${p.en}` } : { es: `Listo para recoger · ${p.es}`, en: `Ready for pickup · ${p.en}` }
       : e.futuro ? { es: `Encargo aceptado · ${p.es}`, en: `Special order accepted · ${p.en}` } : { es: `En cocina · ${p.es}`, en: `Cooking · ${p.en}` };
   }
   const hace = x.mins < 1 ? { es: "ahora", en: "now" } : x.mins < 60 ? { es: `hace ${x.mins} min`, en: `${x.mins} min ago` } : { es: `a las ${hora(hm2m(x.sent))}`, en: `at ${hora(hm2m(x.sent))}` };
@@ -235,6 +236,7 @@ export async function pedidosLista(negocio: string, f: FiltroPed, q: string, ant
 export type EntregaPed = {
   to: { label: string; street: string; apt: string | null; zip: string; mi: number | null } | null; drop: { drop: string; at: string[]; note: string } | null;
   ext: string | null; seguimiento: string | null; llega: string | null;
+  cerca: { zip: string; mi: number | null } | null; // P-2b · un encargo sin aceptar (o que ya no va): solo el código postal y las millas; to, drop y el teléfono vienen vacíos
 };
 export type DetallePed = Fila & {
   lineas: { id: string; q: number; name: Bi; opts: Bi[]; nota: string | null; cents: number }[]; nota: string | null; listo: string; sub: number; tax: number;
@@ -247,7 +249,9 @@ export type DetallePed = Fila & {
   repartidor: { id: string; nombre: string } | null; equipo: boolean; // delivery con «Mi equipo»: quién lo lleva
   // BX · el negocio lo canceló ya aceptado: el motivo (lib/pedido-cancelar-comun.ts) y lo que DE VERDAD pasó con el dinero (leído de la base, no lo decidido):
   // efectivo · hecha (devuelto) · en_camino (devolución pendiente) · fallida · liberada (retención soltada) · retenida (sin soltar todavía).
-  cxNeg: { m: string; t: string | null; dinero: "efectivo" | "hecha" | "en_camino" | "fallida" | "liberada" | "retenida" } | null;
+  cxNeg: { m: string; t: string | null; dinero: "efectivo" | "hecha" | "en_camino" | "fallida" | "liberada" | "retenida"; monto?: number } | null; // monto: solo en un encargo que no se entregó (P-2b)
+  noEntrega: import("./encargo-no-entregado").VistaNoEntrega | null; // P-2b · un encargo en camino: cuánto vuelve si no se pudo entregar
+  sinQuien: "apagada" | "sin_repartidor" | null; // P-2b · un encargo con entrega por aceptar y hoy nadie que lo lleve
   personal: Array<import("./encargos").Personalizado>; // P-2 · lo que pidió el cliente en un encargo (texto y foto), por línea (lineas[].id)
   resena: import("./resena-pedir").EstadoPedir | null; // 9n-2 · «Pedir reseña» (solo en un pedido entregado)
   // 9n · El código de recogida (solo el negocio lo ve), la prueba de la entrega, la oferta abierta y los mensajes del repartidor al cliente.
@@ -267,6 +271,11 @@ async function dineroCxNeg(opId: string): Promise<"efectivo" | "hecha" | "en_cam
   // R3 · «En camino» solo con una devolución pendiente de verdad. Cobro capturado sin devolución, cobro fallido o cualquier otro caso: lo revisa el equipo.
   if (p.pend) return "en_camino";
   return "fallida";
+}
+/* P-2b · Un encargo que no se entregó: su devolución puede ser de una parte (el envío y la propina se quedan). Lo que dice sale de su llave. */
+async function dineroNoEntrega(opId: string): Promise<{ dinero: "hecha" | "en_camino" | "fallida"; monto: number }> {
+  const d = await (await import("./encargo-no-entregado")).comoQuedo(opId);
+  return { dinero: d.e === "fallida" || d.e === "en_camino" ? d.e : "hecha", monto: d.monto };
 }
 export async function pedidoNegocio(negocio: string, numero: string): Promise<DetallePed | null> {
   if (!/^\d{1,12}$/.test(numero)) return null;
@@ -289,6 +298,8 @@ export async function pedidoNegocio(negocio: string, numero: string): Promise<De
          from operation_events e join operations o on o.id = e.operation_id join cities c on c.id = o.city_id
         where e.operation_id = $1 order by e.at, e.id`, [o.id]),
   ]);
+  // P-2b · La dirección de un encargo, completa solo mientras el negocio lo tiene aceptado (o ya lo entregó).
+  const recorta = !!o.enc && o.mode === "delivery" && o.status !== "confirmed" && o.status !== "done";
   const pago = await pagoDe(o.id, { negocio });
   const rep9n = o.mode === "delivery" ? await (async () => {
     const k = (await qAcceso<{ recogida: string | null; recogido: boolean; pide_rec: boolean; pide_prueba: boolean; prueba: string[] | null; foto: string | null; mensajes: number }>({ negocio }, 
@@ -305,11 +316,12 @@ export async function pedidoNegocio(negocio: string, numero: string): Promise<De
     sent: () => ({ es: "Llegó por To’Latino", en: "Came in through To’Latino" }),
     accepted: (q) => (q ? { es: `Aceptado por ${q}`, en: `Accepted by ${q}` } : { es: "Aceptado al instante", en: "Accepted instantly" }),
     declined: (q) => ({ es: `Rechazado${q ? ` por ${q}` : ""}`, en: `Declined${q ? ` by ${q}` : ""}` }),
-    ready: (q) => ({ es: `Listo para recoger${q ? ` · ${q}` : ""}`, en: `Ready for pickup${q ? ` · ${q}` : ""}` }),
+    ready: (q) => (o.mode === "delivery" ? { es: `Listo para llevar${q ? ` · ${q}` : ""}`, en: `Ready to deliver${q ? ` · ${q}` : ""}` } : { es: `Listo para recoger${q ? ` · ${q}` : ""}`, en: `Ready for pickup${q ? ` · ${q}` : ""}` }),
     on_the_way: (q) => ({ es: `Salió en camino${q ? ` · ${q}` : ""}`, en: `Out for delivery${q ? ` · ${q}` : ""}` }),
     delivered: (q) => (pago ? { es: `Entregado${q ? ` · ${q}` : ""}`, en: `Delivered${q ? ` · ${q}` : ""}` } : { es: `Entregado · cobrado en efectivo${q ? ` · ${q}` : ""}`, en: `Delivered · paid in cash${q ? ` · ${q}` : ""}` }),
     tracking: (q) => ({ es: `Enlace de seguimiento${q ? ` · ${q}` : ""}`, en: `Tracking link${q ? ` · ${q}` : ""}` }),
     driver_unassigned: (q) => ({ es: `Sin repartidor${q ? ` · ${q}` : ""}`, en: `Driver removed${q ? ` · ${q}` : ""}` }),
+    not_delivered: (q) => ({ es: `No se pudo entregar${q ? ` · ${q}` : ""}`, en: `Could not deliver${q ? ` · ${q}` : ""}` }),
     picked_up: (q) => (pago ? { es: `Entregado${q ? ` · ${q}` : ""}`, en: `Delivered${q ? ` · ${q}` : ""}` } : { es: `Entregado · pagó en el local${q ? ` · ${q}` : ""}`, en: `Delivered · paid at the store${q ? ` · ${q}` : ""}` }),
     expired: () => (o.enc ? SIN_CONTESTAR : { es: "Nadie contestó en 10 minutos", en: "No reply in 10 minutes" }),
     cancelled: (q) => (q ? { es: `Cancelado por ${q}`, en: `Cancelled by ${q}` } : { es: "Lo canceló el cliente", en: "Cancelled by the client" }),
@@ -317,14 +329,16 @@ export async function pedidoNegocio(negocio: string, numero: string): Promise<De
   return {
     ...fila(o), nota: o.customer_note, listo: (o.programado ?? o.listo) ? hora(hm2m((o.programado ?? o.listo)!)) : "—", sub: o.subtotal_cents, tax: o.tax_cents, envio: o.delivery_cents, propina: o.tip_cents, servicio: o.service_fee_cents + o.small_order_fee_cents, cupon: o.discount_cents > 0 ? { code: o.cupon ?? "", cents: o.discount_cents } : null,
     // El teléfono del cliente solo en delivery (para avisar al llegar).
-    telCliente: o.mode === "delivery" ? o.phone : null,
-    entrega: o.mode === "delivery" ? { to: o.details?.to?.street ? o.details.to : null, // al borrar la cuenta, la calle sale de details.to: sin calle, sin dirección
-      drop: o.details?.drop ?? null, ext: o.details?.ext ?? null, seguimiento: o.details?.tracking ?? null,
+    telCliente: o.mode === "delivery" && !recorta ? o.phone : null,
+    entrega: o.mode === "delivery" ? { cerca: recorta && o.details?.to?.zip ? { zip: o.details.to.zip, mi: o.details.to.mi ?? null } : null, to: o.details?.to?.street && !recorta ? o.details.to : null, // al borrar la cuenta, la calle sale de details.to: sin calle, sin dirección
+      drop: recorta ? null : o.details?.drop ?? null, ext: o.details?.ext ?? null, seguimiento: o.details?.tracking ?? null,
       llega: o.details?.eta ? `${hora(o.details.eta.d1)}–${hora(o.details.eta.d2)}` : null } : null,
     lineas: ls.rows.map((l) => ({ id: l.id, q: l.q, name: l.name, opts: (Array.isArray(l.options) ? l.options : []).map((x) => x.o), nota: l.instructions, cents: l.total })),
     tl: ev.rows.map((e) => ({ t: (T[e.kind] ?? (() => e.note ?? { es: e.kind, en: e.kind }))(e.quien), at: hora(hm2m(e.at)) })),
     pago, repartidor: o.rid && o.rnombre ? { id: o.rid, nombre: o.rnombre } : null, equipo: o.equipo, rep9n,
-    cxNeg: o.status === "cancelled" && o.cancelled_by === "business" && o.details?.cxNeg ? { m: String(o.details.cxNeg.m), t: o.details.cxNeg.t ?? null, dinero: await dineroCxNeg(o.id) } : null,
+    cxNeg: o.status === "cancelled" && o.cancelled_by === "business" && o.details?.cxNeg ? { m: String(o.details.cxNeg.m), t: o.details.cxNeg.t ?? null, ...(esNoEntrega(o.details.cxNeg.m) ? await dineroNoEntrega(o.id) : { dinero: await dineroCxNeg(o.id) }) } : null,
+    noEntrega: o.enc && o.mode === "delivery" && o.status === "confirmed" && o.stage === "on_the_way" ? await (await import("./encargo-no-entregado")).vistaNoEntrega(o.id, negocio) : null,
+    sinQuien: o.enc && o.mode === "delivery" && o.status === "pending" ? await (await import("./encargo-no-entregado")).sinQuienLoLleve(negocio) : null,
     ...(o.mode === "delivery" ? await (async () => { const P = await import("./drive-panel"); return { drive: await P.driveDePedido(negocio, numero), driveAntes: o.status === "pending" ? await P.driveAntesDeAceptar(negocio, numero) : null, driveNo: await P.drivePorQueNo(negocio, numero) }; })() : { drive: null, driveAntes: null, driveNo: null }),
     personal: o.enc ? await (await import("./encargos")).leerPersonalizado(o.id, { negocio }) : [],
     resena: o.status === "done" ? await (await import("./resena-pedir")).estadoPedirResena(negocio, numero) : null,
@@ -345,7 +359,7 @@ export async function cambiarPaso(negocio: string, numero: string, paso: Paso, a
   if (!/^\d{1,12}$/.test(numero) || !DESDE[paso]) return { ok: false, msg: { es: "Ese pedido no existe.", en: "That order does not exist." } };
   await vencer({ negocio, numero });
   // P-2 · Un encargo con el cobro pendiente se cobra antes de entregarlo; si no se deja, no se entrega (abajo, con el candado).
-  if (paso === "entregado") await (await import("./encargos-ciclo")).cobrarAntesDeEntregar(negocio, numero);
+  if (paso === "entregado" || paso === "encamino") await (await import("./encargos-ciclo")).cobrarAntesDeEntregar(negocio, numero);
   return txAuditada(alGuardar, async (c) => {
     const o = (await c.query<{ id: string; status: string; stage: string | null; vivo: boolean; mode: string; alcohol: boolean; enc: { listo: boolean; dia: boolean } | null }>(
       `select id::text, status, stage, (status <> 'pending' or respond_by > clock_timestamp()) as vivo, coalesce(mode, 'pickup') as mode, alcohol,
@@ -353,7 +367,7 @@ export async function cambiarPaso(negocio: string, numero: string, paso: Paso, a
                  from operation_encargos e join cities c on c.id = e.city_id where e.operation_id = operations.id) as enc from operations where business_id = $1 and number = $2 and kind = 'order' for update`, [negocio, numero])).rows[0];
     if (!o) return { ok: false, msg: { es: "Ese pedido no existe.", en: "That order does not exist." } };
     const d = DESDE[paso];
-    if (!d.status.includes(o.status) || (d.stage && !d.stage.includes(o.stage)) || (d.mode && d.mode !== o.mode) || !o.vivo) {
+    if (!d.status.includes(o.status) || (d.stage && !d.stage.includes(o.stage)) || (d.mode && d.mode !== o.mode && !(o.enc && paso === "listo")) || !o.vivo) {
       const ya = o.status === "cancelled" ? { es: "El cliente ya lo canceló.", en: "The client already cancelled it." }
         : o.status === "expired" && o.enc ? { es: "No se contestó a tiempo: el encargo se liberó.", en: "It was not answered in time: the special order was released." }
         : o.status === "expired" ? { es: "Pasaron los 10 minutos: el pedido se liberó.", en: "The 10 minutes passed: the order was released." }
@@ -364,6 +378,8 @@ export async function cambiarPaso(negocio: string, numero: string, paso: Paso, a
     if (o.enc && paso === "listo" && !o.enc.listo) return { ok: false, msg: { es: "Es un encargo para otro día: su preparación todavía no empieza.", en: "This special order is for another day: its preparation has not started." } };
     if (o.enc && paso === "entregado" && !o.enc.dia) return { ok: false, msg: { es: "Es un encargo para otro día: se entrega en su fecha.", en: "This special order is for another day: hand it over on its date." } };
     if (o.enc && paso === "entregado" && await (await import("./encargos-ciclo")).sigueSinCobrar(c, o.id)) return { ok: false, msg: { es: "El cobro de la tarjeta sigue pendiente: todavía no lo entregues. Prueba de nuevo en un momento o escríbenos.", en: "The card charge is still pending: do not hand it over yet. Try again in a moment or contact us." } };
+    // P-2b · Un encargo con entrega sale y se entrega en su día, «Listo» y cobrado: lo mismo que contesta la base al repartidor (encargo-salida).
+    if (o.enc && o.mode === "delivery" && (paso === "encamino" || paso === "entregado")) { const m = await (await import("./encargo-salida")).motivoSalida(c, o.id); if (m) return { ok: false, msg: m }; }
     // 9al-6 · «Lo recogió» / «Entregado» de un pedido con alcohol: con la identificación revisada «ok» (en el mostrador, con el pedido listo; a domicilio, la
     // del repartidor asignado, en la puerta), en esta misma transacción (alcohol_entrega_motivo). El disparador operations_alcohol_entregado lo repite.
     if (paso === "entregado" && o.alcohol) {
@@ -379,11 +395,11 @@ export async function cambiarPaso(negocio: string, numero: string, paso: Paso, a
       entregado: o.mode === "delivery" ? `status = 'done', stage = 'delivered', done_at = now()` : `status = 'done', stage = 'picked_up', done_at = now()`,
     }[paso];
     // 9n · Un delivery con repartidor de un negocio que pide prueba: el negocio lo puede cerrar él mismo (se queda sin batería, lo entregó en
-    // el local…) y la prueba queda con SU nombre («negocio»); la base exige una prueba (trigger operations_prueba).
+    // el local…) y la prueba queda con SU nombre («negocio»); la base exige una prueba (trigger operations_prueba). P-2b · Un encargo con entrega la lleva siempre.
     if (paso === "entregado" && o.mode === "delivery")
       await c.query(`insert into delivery_proofs (operation_id, city_id, kind, actor_id)
-                     select o.id, o.city_id, 'negocio', $2 from operations o join delivery_settings s on s.business_id = o.business_id
-                      where o.id = $1::bigint and o.driver_id is not null and s.proof and not exists (select 1 from delivery_proofs p where p.operation_id = o.id)
+                     select o.id, o.city_id, 'negocio', $2 from operations o left join delivery_settings s on s.business_id = o.business_id
+                      where o.id = $1::bigint and (o.driver_id is not null and s.proof or exists (select 1 from operation_encargos e where e.operation_id = o.id)) and not exists (select 1 from delivery_proofs p where p.operation_id = o.id)
                      on conflict (operation_id, kind) do nothing`, [o.id, actorId]);
     await c.query(`update operations set ${set}, updated_at = now() where id = $1`, [o.id]);
     if (paso === "rechazar") await devolver(c, o.id);

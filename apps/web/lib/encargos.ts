@@ -1,4 +1,5 @@
 import "server-only";
+import { NO_ENTREGA_SQL } from "./encargo-no-entregado-comun";
 import type { PoolClient } from "pg";
 import { hayAcceso, ponerAcceso, qAcceso } from "./acceso-db";
 import { esAlcoholSql } from "./alcohol-comun";
@@ -7,13 +8,14 @@ import { cfgSql } from "./config";
 import { db, tx, type AlGuardar } from "./db";
 import type { DevCancelar } from "./devolucion-cancelar";
 import { diasEspeciales, rangosDia, type Semana } from "./dias-especiales";
-import { horaTexto, esFecha, horasDeRecogida, leerCampos, masDias, type CampoEncargo, type CampoLimpio } from "./encargos-comun";
+import { FRANJA_MIN, horaTexto, esFecha, horasDeEntrega, horasDeRecogida, leerCampos, masDias, type CampoEncargo, type CampoLimpio } from "./encargos-comun";
 import { uuidONulo } from "./llave-sql";
 import { CONTROL_OK } from "./visible-publico";
 import { soloLectura } from "./vista-equipo";
 
 /* P-2 (decisión DB; plan docs/diseno/plan/productos-p2.md, «Los cambios de la revisión») · El motor de los encargos con fecha. No depende de la
-   categoría: recibe un negocio y sus líneas, y trabaja sobre la operación que cree quien llama. Hoy solo para recoger: 'delivery' se rechaza (P-2b).
+   categoría: recibe un negocio y sus líneas, y trabaja sobre la operación que cree quien llama. Con entrega (P-2b) solo si quien llama trae cómo entrega el
+   negocio (EntregaPlan: hoy, Comida); Tiendas no la trae y sigue solo para recoger.
    El servidor decide todo:
    - las reglas del carrito: manda la anticipación más larga; el mínimo se cuenta en paquetes; mezclado con algo de hoy, todo va para la fecha;
    - las fechas: el reloj del negocio (cities.timezone), su horario y días especiales de ESE día, anticipación + plazo para contestar, tope de días y cupo.
@@ -34,8 +36,11 @@ const GRACIA_MIN = 30;
 export type LineaEncargo = { item: string; q: number; campos?: unknown };
 type Av = { d: number[]; f: number; t: number };
 type Articulo = { id: string; nombre: Bi; encargo: boolean; lead: number; pack: number; min: number; campos: CampoEncargo[]; av: Av | null; vuelve: string | null };
+/* P-2b · Cómo entrega el negocio: los minutos de viaje y los de antes de cerrar en que sale el último delivery. */
+export type ModoEncargo = "pickup" | "delivery";
+export type EntregaPlan = { viaje: number; margen: number };
 export type NegocioEncargo = { id: string; ciudad: string; tz: string; hoy: string; on: boolean; cupo: number | null; diasMax: number; responderH: number; efectivo: boolean };
-export type Carrito = { ok: true; hay: false } | { ok: true; hay: true; lead: number; negocio: NegocioEncargo; articulos: Map<string, Articulo> } | No;
+export type Carrito = { ok: true; hay: false } | { ok: true; hay: true; lead: number; negocio: NegocioEncargo; articulos: Map<string, Articulo>; entrega: EntregaPlan | null } | No;
 
 export async function negocioEncargo(c: Q, negocio: string): Promise<NegocioEncargo | null> {
   return (await c.query<NegocioEncargo>(
@@ -45,19 +50,19 @@ export async function negocioEncargo(c: Q, negocio: string): Promise<NegocioEnca
 }
 
 /* Las reglas del carrito. hay: false = nada es por encargo (el pedido de siempre). */
-export async function reglasCarrito(c: Q, negocio: string, lineas: LineaEncargo[]): Promise<Carrito> {
+export async function reglasCarrito(c: Q, negocio: string, lineas: LineaEncargo[], entrega: EntregaPlan | null = null): Promise<Carrito> {
   const ids = [...new Set(lineas.map((l) => String(l?.item ?? "")))];
   if (!ids.length || ids.some((x) => !ID.test(x))) return no("Revisa tu pedido.", "Check your order.");
-  const F = (await c.query<{ id: string; nombre: Bi; lead: number | null; pack: number | null; min: number | null; campos: CampoEncargo[] | null; alcohol: boolean; vende: boolean; av: Av | null; vuelve: string | null }>(
+  const F = (await c.query<{ id: string; nombre: Bi; lead: number | null; pack: number | null; min: number | null; campos: CampoEncargo[] | null; alcohol: boolean; vende: boolean; canal: boolean; av: Av | null; vuelve: string | null }>(
     `select i.id::text, i.name as nombre, case when e.item_id is not null then greatest(e.lead_days, ${cfgSql("encargo_anticipacion_min")}) end::int as lead, e.pack::int as pack, e.min_packs::int as min, e.campos, ${esAlcoholSql("i")} as alcohol,
-            (i.sell and ${CONTROL_OK("i")} and not i.in_store_only and i.status = 'live' and i.removed_at is null and 'pick' = any(i.channels) and coalesce(s.visible and s.removed_at is null, true)) as vende,
+            (i.sell and ${CONTROL_OK("i")} and not i.in_store_only and i.status = 'live' and i.removed_at is null and coalesce(s.visible and s.removed_at is null, true)) as vende, $3::text = any(i.channels) as canal,
             case when i.avail = 'own' then i.av when i.avail = 'cat' and s.avail = 'own' then s.av end as av,
             case when not i.sold_out then null when i.sold_out_until = 'manual' or i.sold_out_at is null then 'nunca'
                  else ((i.sold_out_at at time zone ci.timezone)::date + case when i.sold_out_until = 'hoy' then 1
                         else coalesce(nullif((12 - extract(dow from i.sold_out_at at time zone ci.timezone)::int) % 7, 0), 7) end)::text end as vuelve
        from items i join businesses b on b.id = i.business_id join cities ci on ci.id = b.city_id
        left join item_encargo e on e.item_id = i.id and e.enabled left join item_sections s on s.id = i.section_id
-      where i.business_id = $1 and i.id = any($2::bigint[])`, [negocio, ids])).rows;
+      where i.business_id = $1 and i.id = any($2::bigint[])`, [negocio, ids, entrega ? "dlv" : "pick"])).rows;
   const de = new Map(F.map((x) => [x.id, x]));
   if (!F.some((x) => x.lead != null)) return { ok: true, hay: false };
   const n = await negocioEncargo(c, negocio);
@@ -65,8 +70,9 @@ export async function reglasCarrito(c: Q, negocio: string, lineas: LineaEncargo[
   const articulos = new Map<string, Articulo>(), cuantos = new Map<string, number>();
   for (const l of lineas) {
     const x = de.get(String(l.item));
-    if (!x || !x.vende) return no("Un producto de tu pedido ya no está. Revisa tu pedido.", "A product in your order is no longer available. Check your order.", { item: String(l.item) });
+    if (!x || !x.vende || (!x.canal && !entrega)) return no("Un producto de tu pedido ya no está. Revisa tu pedido.", "A product in your order is no longer available. Check your order.", { item: String(l.item) });
     const nom = { es: x.nombre.es, en: x.nombre.en || x.nombre.es };
+    if (!x.canal) return no(`«${x.nombre.es}» es solo para recoger. Elige recoger o quítalo.`, `“${x.nombre.en || x.nombre.es}” is pickup only. Choose pickup or remove it.`, { item: x.id, modo: true });
     if (x.alcohol) return no(`«${nom.es}» no va en un encargo. Pídelo aparte.`, `“${nom.en}” cannot go in a special order. Order it separately.`, { item: x.id });
     if (x.vuelve === "nunca") return no(`«${nom.es}» está agotado. Quítalo de tu pedido.`, `“${nom.en}” is sold out. Remove it from your order.`, { item: x.id });
     if (!Number.isInteger(l.q) || l.q < 1 || l.q > 20) return no(`Revisa la cantidad de «${nom.es}».`, `Check the quantity of “${nom.en}”.`, { item: x.id });
@@ -78,27 +84,29 @@ export async function reglasCarrito(c: Q, negocio: string, lineas: LineaEncargo[
     const p = a.pack > 1;
     return no(`«${a.nombre.es}» se encarga desde ${a.min} ${p ? `paquetes de ${a.pack}` : "unidades"}.`, `“${a.nombre.en}” starts at ${a.min} ${p ? `packs of ${a.pack}` : "units"}.`, { item: a.id });
   }
-  return { ok: true, hay: true, lead: Math.max(...[...articulos.values()].map((a) => a.lead)), negocio: n, articulos };
+  return { ok: true, hay: true, lead: Math.max(...[...articulos.values()].map((a) => a.lead)), negocio: n, articulos, entrega };
 }
 
 /* Un día que el negocio podría hacerlo. horas vacío con lleno = ya no tiene cupo. quedan: null = sin tope. */
 export type DiaEncargo = { fecha: string; horas: string[]; quedan: number | null; lleno: boolean };
 export type Fechas = { ok: true; lead: number; diasMax: number; dias: DiaEncargo[] } | No;
-export async function fechasPosibles(c: Q, negocio: string, lineas: LineaEncargo[]): Promise<Fechas> {
-  const r = await reglasCarrito(c, negocio, lineas);
+export async function fechasPosibles(c: Q, negocio: string, lineas: LineaEncargo[], entrega: EntregaPlan | null = null): Promise<Fechas> {
+  const r = await reglasCarrito(c, negocio, lineas, entrega);
   if (!r.ok) return r;
   if (!r.hay) return no("Nada de tu pedido es por encargo.", "Nothing in your order is made to order.");
   return { ok: true, lead: r.lead, diasMax: r.negocio.diasMax, dias: await dias(c, r, null, 0) };
 }
 async function dias(c: Q, r: Extract<Carrito, { hay: true }>, solo: string | null, gracia: number): Promise<DiaEncargo[]> {
-  const n = r.negocio, H = (await c.query<Semana[number]>(`select weekday, open, ranges from business_hours where business_id = $1 and module = ''`, [n.id])).rows;
+  const n = r.negocio, ent = r.entrega, H = (await c.query<Semana[number]>(`select weekday, open, ranges from business_hours where business_id = $1 and module = ''`, [n.id])).rows;
   const E = await diasEspeciales(c as Parameters<typeof diasEspeciales>[0], n.id, masDias(n.hoy, -1), n.diasMax + 2), D: string[] = [], M: number[] = [];
   for (let i = 0; i <= n.diasMax; i++) {
     const f = masDias(n.hoy, i);
     if (solo && f !== solo) continue;
     if ([...r.articulos.values()].some((a) => a.vuelve && a.vuelve > f)) continue;
     const dow = new Date(`${f}T12:00:00Z`).getUTCDay(), avs = [...r.articulos.values()].flatMap((a) => (a.av && Array.isArray(a.av.d) ? [a.av] : []));
-    for (const m of horasDeRecogida(rangosDia(H, E, f), rangosDia(H, E, masDias(f, -1)))) if (avs.every((v) => v.d.includes(dow) && m >= v.f && m < v.t)) { D.push(f); M.push(m); }
+    const hoyR = rangosDia(H, E, f), ayerR = rangosDia(H, E, masDias(f, -1));
+    // Con entrega, el horario propio de un producto se mira cuando sale (la franja menos el viaje).
+    for (const m of ent ? horasDeEntrega(hoyR, ayerR, ent.viaje, ent.margen) : horasDeRecogida(hoyR, ayerR)) if (avs.every((v) => v.d.includes(dow) && m - (ent?.viaje ?? 0) >= v.f && m < v.t)) { D.push(f); M.push(m); }
   }
   if (!D.length) return [];
   // El reloj lo pone la base, con la zona de la ciudad del negocio: la hora que ese día no existe (cambio de hora) no sale; la preparación empieza a la misma
@@ -106,7 +114,8 @@ async function dias(c: Q, r: Extract<Carrito, { hay: true }>, solo: string | nul
   const V = (await c.query<{ d: string; m: number }>(
     `select x.d::text as d, x.m from unnest($1::date[], $2::int[]) x(d, m), lateral (select x.d + make_interval(mins => x.m) as loc) l
       where (l.loc at time zone $3) at time zone $3 = l.loc and (l.loc - make_interval(days => $4::int)) at time zone $3 >= now() + make_interval(mins => $5::int)
-      order by x.d, x.m`, [D, M, n.tz, r.lead, n.responderH * 60 - gracia])).rows;
+        and ($6::int = 0 or ((l.loc + make_interval(mins => $6::int)) at time zone $3) at time zone $3 = l.loc + make_interval(mins => $6::int))
+      order by x.d, x.m`, [D, M, n.tz, r.lead, n.responderH * 60 - gracia, ent ? FRANJA_MIN : 0])).rows;
   const por = new Map<string, string[]>();
   for (const v of V) (por.get(v.d) ?? por.set(v.d, []).get(v.d)!).push(horaTexto(v.m));
   const usados = n.cupo == null ? new Map<string, number>() : new Map((await c.query<{ d: string; n: number }>(
@@ -118,25 +127,26 @@ async function dias(c: Q, r: Extract<Carrito, { hay: true }>, solo: string | nul
 }
 
 /* Los momentos de un encargo, en ISO (los calcula la base): para cuándo es; desde cuándo se prepara (la misma hora de pared, `lead` días antes); hasta cuándo
-   se cancela solo (lo mismo); y hasta cuándo contesta el negocio: 24 h, o antes si la preparación empieza antes. */
-export type Plazos = { para: string; prepFrom: string; cancelUntil: string; respondBy: string };
-export async function plazos(c: Q, x: { tz: string; fecha: string; hora: string; lead: number; responderH: number }): Promise<Plazos> {
+   se cancela solo (lo mismo); y hasta cuándo contesta el negocio: 24 h, o antes si la preparación empieza antes. listo (P-2b): cuándo tiene que estar hecho; con
+   entrega, el viaje antes de que empiece la franja (el viaje no suma días de anticipación). */
+export type Plazos = { para: string; listo: string; prepFrom: string; cancelUntil: string; respondBy: string };
+export async function plazos(c: Q, x: { tz: string; fecha: string; hora: string; lead: number; responderH: number; viaje?: number }): Promise<Plazos> {
   const [h = 0, m = 0] = x.hora.split(":").map(Number);
   const r = (await c.query<{ para: Date; prep: Date; resp: Date }>(
     `select l.loc at time zone $2 as para, p.prep, least(now() + make_interval(hours => $5::int), p.prep) as resp
        from (select $1::date + make_interval(mins => $3::int) as loc) l, lateral (select (l.loc - make_interval(days => $4::int)) at time zone $2 as prep) p`,
     [x.fecha, x.tz, h * 60 + m, x.lead, Math.min(24, x.responderH)])).rows[0]!;
-  return { para: r.para.toISOString(), prepFrom: r.prep.toISOString(), cancelUntil: r.prep.toISOString(), respondBy: r.resp.toISOString() };
+  return { para: r.para.toISOString(), listo: new Date(r.para.getTime() - (x.viaje ?? 0) * 60_000).toISOString(), prepFrom: r.prep.toISOString(), cancelUntil: r.prep.toISOString(), respondBy: r.resp.toISOString() };
 }
 
 /* ── Reservar y guardar ──
    En la transacción que crea el pedido: reservarEncargo ANTES de retener la tarjeta (toma el candado del día y lo decide todo) y guardarEncargo después de
    insertar la operación y sus líneas. El candado dura hasta el commit: entre los dos nadie se lleva el lugar. */
-export type ModoEncargo = "pickup" | "delivery";
-export type PlanEncargo = Plazos & { negocio: string; modo: "pickup"; fecha: string; hora: string; lead: number; efectivo: boolean; campos: CampoLimpio[][] };
-export async function reservarEncargo(c: PoolClient, x: { negocio: string; userId: string; lineas: LineaEncargo[]; fecha: unknown; hora: unknown; modo?: ModoEncargo }): Promise<{ ok: true; plan: PlanEncargo } | No> {
-  if ((x.modo ?? "pickup") !== "pickup") return no("Por ahora los encargos son solo para recoger. Elige recoger en el negocio.", "Special orders are pickup only for now. Choose pickup at the business.", { modo: true });
-  const r = await reglasCarrito(c, x.negocio, x.lineas);
+export type PlanEncargo = Plazos & { negocio: string; modo: ModoEncargo; fecha: string; hora: string; lead: number; efectivo: boolean; campos: CampoLimpio[][] };
+export async function reservarEncargo(c: PoolClient, x: { negocio: string; userId: string; lineas: LineaEncargo[]; fecha: unknown; hora: unknown; modo?: ModoEncargo; entrega?: EntregaPlan | null }): Promise<{ ok: true; plan: PlanEncargo } | No> {
+  const modo = x.modo ?? "pickup", ent = modo === "delivery" ? x.entrega ?? null : null;
+  if (modo !== "pickup" && !ent) return no("Este encargo es solo para recoger. Elige recoger en el negocio.", "This special order is pickup only. Choose pickup at the business.", { modo: true });
+  const r = await reglasCarrito(c, x.negocio, x.lineas, ent);
   if (!r.ok) return r;
   if (!r.hay) return no("Nada de tu pedido es por encargo.", "Nothing in your order is made to order.");
   if (typeof x.fecha !== "string" || !esFecha(x.fecha) || typeof x.hora !== "string" || !HM.test(x.hora)) return no("Elige el día y la hora.", "Pick the day and time.", { fecha: true });
@@ -158,8 +168,8 @@ export async function reservarEncargo(c: PoolClient, x: { negocio: string; userI
   const d = (await dias(c, r, x.fecha, GRACIA_MIN))[0];
   if (d?.lleno) return no("Ese día ya no tiene cupo. Elige otro.", "That day is full. Pick another.", { fecha: true });
   if (!d || !d.horas.includes(x.hora)) return no("Ese día o esa hora ya no se puede. Elige otra.", "That day or time is no longer available. Pick another.", { fecha: true });
-  const p = await plazos(c, { tz: r.negocio.tz, fecha: x.fecha, hora: x.hora, lead: r.lead, responderH: r.negocio.responderH });
-  return { ok: true, plan: { ...p, negocio: x.negocio, modo: "pickup", fecha: x.fecha, hora: x.hora, lead: r.lead, efectivo: r.negocio.efectivo, campos } };
+  const p = await plazos(c, { tz: r.negocio.tz, fecha: x.fecha, hora: x.hora, lead: r.lead, responderH: r.negocio.responderH, viaje: ent?.viaje ?? 0 });
+  return { ok: true, plan: { ...p, negocio: x.negocio, modo, fecha: x.fecha, hora: x.hora, lead: r.lead, efectivo: r.negocio.efectivo, campos } };
 }
 /* lineas: los ids de operation_lines, en el mismo orden que las líneas que se reservaron. */
 export async function guardarEncargo(c: PoolClient, x: { opId: string; userId: string; plan: PlanEncargo; lineas: string[] }): Promise<void> {
@@ -184,7 +194,8 @@ export function errorEncargo(e: unknown): Bi | null {
   return h === "encargo_lleno" ? { es: "Ese día ya no tiene cupo. Elige otro.", en: "That day is full. Pick another." }
     : h === "encargo_alcohol" ? { es: "El alcohol no va en un encargo.", en: "Alcohol cannot go in a special order." }
     : h === "encargo_foto" ? { es: "Sube la foto otra vez.", en: "Upload the photo again." }
-    : h === "encargo_forma" ? { es: "Un encargo es solo para recoger.", en: "Special orders are pickup only." } : null;
+    : h === "encargo_forma" ? { es: "Un encargo así no se puede guardar. Elige otra vez cómo lo recibes.", en: "This special order cannot be saved like this. Choose again how you get it." }
+    : h === "encargo_entrega" ? { es: "La entrega de un encargo va con tarjeta, a tu dirección y en la mano. Revisa cómo lo recibes.", en: "Special order delivery is paid by card, to your address and handed to you. Check how you get it." } : null;
 }
 
 /* ── Lo personalizado ── Lo leen quien encargó y ese negocio, nadie más: la RLS lo cierra y el equipo mirando el panel (solo lectura) no recibe nada. El
@@ -318,7 +329,8 @@ export async function devolverEncargo(opId: string, actorId: string | null): Pro
 }
 
 /* El barrido (lib/barrido.ts, cada minuto): un encargo que ya no va (cancelado, rechazado o vencido) y quedó cobrado sin su devolución: la captura iba en
-   camino cuando se canceló. Solo encargos; una vez (la llave ccx-<op>; la del negocio, pcx-<op>, también cuenta). Con una disputa abierta no se toca. */
+   camino cuando se canceló. Solo encargos; una vez (la llave ccx-<op>; la del negocio, pcx-<op>, también cuenta). Con una disputa abierta no se toca.
+   P-2b · Uno que salió y no se entregó tampoco: lo que se queda (envío y propina) es a propósito (encargo-no-entregado). */
 export async function barrerEncargosSinDevolver(): Promise<number> {
   const L = (await qAcceso<{ op: string }>({ sistema: "encargos" },
     `select o.id::text as op from operation_encargos e join operations o on o.id = e.operation_id
@@ -326,6 +338,7 @@ export async function barrerEncargosSinDevolver(): Promise<number> {
       where e.fecha > (now() - interval '60 days')::date and o.status in ('cancelled', 'declined', 'expired') and o.updated_at < now() - interval '2 minutes'
         and not exists (select 1 from refunds r where r.payment_id = p.id and (r.status = 'pending' or split_part(r.idem_key, '~fallida-', 1) in ('ccx-' || o.id, 'pcx-' || o.id)))
         and not exists (select 1 from disputes d where d.payment_id = p.id and d.status in ('needs_response', 'under_review', 'lost', 'accepted'))
+        and coalesce(o.cancel_reason, '') not in ${NO_ENTREGA_SQL}
       order by o.updated_at, o.id limit 50`)).rows;
   let n = 0;
   const B = new (await import("./barrido-uno")).Fallos("encargosSinDevolver");

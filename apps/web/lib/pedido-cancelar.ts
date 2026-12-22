@@ -106,8 +106,8 @@ async function devolverTodo(o: Op, actorId: string, motivo: string): Promise<Dev
 }
 async function avisar(o: Op, numero: string, m: Bi, d: DevCancelar) {
   const A = await import("./avisos"), din = dineroAlCancelar(d);
-  if (o.encargo && (await (await import("./encargos-ciclo")).avisarEncargoCanceladoNegocio(o.id, m, d))) return; // P-2 · con la fecha del encargo
-  await A.avisar(o.uid, "ord_cx_neg", { negocio: o.negocio, num: numero, motivo: m, dinero: { es: ` ${din.es}`, en: ` ${din.en}` } },
+  const enc = o.encargo && (await (await import("./encargos-ciclo")).avisarEncargoCanceladoNegocio(o.id, m, d)); // P-2 · con la fecha del encargo
+  if (!enc) await A.avisar(o.uid, "ord_cx_neg", { negocio: o.negocio, num: numero, motivo: m, dinero: { es: ` ${din.es}`, en: ` ${din.en}` } },
     { href: `/pedido/${numero}`, ref: ["order", numero], unaVez: `ord_cx_neg:${o.id}` }).catch(() => undefined);
   if (o.drvUid) await A.avisar(o.drvUid, "drv_ord_cx", { negocio: o.negocio, num: numero }, { href: "/repartidor", ref: ["order", numero], unaVez: `drv_ord_cx:${o.id}` }).catch(() => undefined);
 }
