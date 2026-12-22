@@ -3,9 +3,32 @@
 > NEG-MERC-17 Mayorista y NEG-MERC-18 Mercado de agricultores. Migraciones **0557-0560**. Va después de P-2b. Es sensible (dinero, permisos, datos
 > personales, migraciones): otro modelo revisa este plan antes de construir. Lo legal que falta por confirmar queda apagado, no supuesto.
 
-> **Recorte al orquestar (manda sobre lo de abajo):** la pieza 5 (reventa exenta) **no se construye en P-3**: nacería apagada en todos los estados hasta la
-> respuesta del contador, y sería código de dinero sin uso. Va a LAUNCH con las decisiones 13-15 y las filas 13-15 de la tabla como su plan. Lo que sí queda es la
-> decisión 13: se cobra el impuesto a todos y la factura lo separa. Costo sin ella: 3,5 días, unos 20 % de los tokens de la semana. Migraciones 0557-0558.
+## Los cambios de la revisión (mandan sobre lo de abajo)
+**Fuera de P-3:** la compra exenta para reventa (a LAUNCH, 9b, con su diseño en la historia de este archivo): se cobra el impuesto a todos y la factura lo separa. También la caja que se pesa,
+cambiar la fecha de un pedido aceptado (se cancela y se pide otra vez), cheque y transferencia, y pagar en efectivo al recibir en casa.
+
+### Mayoreo
+- **M1. Se cobra al aceptar**, como los encargos (DB): se retiene al enviar, el mayorista contesta en 4 h, y al aceptar se cobra todo. No hay retenciones de días que puedan caducar. Se reusa el motor
+  de encargos (`lib/encargos-ciclo.ts`: cobro, tarjeta rechazada, reintento, barrido) ampliándolo a `market_order`; no se escribe otro ciclo de cobro.
+- **M2. «Tengo menos» solo al contestar:** el mayorista baja cantidades y el cliente ve el nuevo total y decide; sin su OK, vence y se suelta. El precio del escalón visto se conserva. Las cajas que no
+  hay no vuelven al inventario; si después se cancela, vuelve solo lo que quedó en el pedido. La base impide que suban cantidad o total. Tras aceptar, lo que falte es devolución parcial.
+- **M3. Cancelar un aceptado:** el cliente, gratis hasta 24 h antes de la franja (o hasta que empiece a armarse); el negocio, siempre, con devolución completa. Una sola llave por pedido, inventario de vuelta.
+- **M4. Comisión:** columna propia congelada en la operación al crearla, leída por retener, cobrar, devolver y los reportes. No depende de `fee_rules` cuando la ciudad tiene regla de márgenes.
+- **M5. Marca en la base:** `operations.mayoreo` (falso de fábrica). Un disparador rechaza: líneas de un artículo con `item_mayoreo` en un pedido sin la marca; alcohol o tabaco en uno con ella; y cualquier
+  repartidor, oferta o DoorDash en uno con ella. Así, con la app anterior o con el interruptor apagado, la caja no se vende como artículo suelto: simplemente no se puede pedir.
+- **M6. Entrega:** la lleva el mayorista por su cuenta («Salió», «Entregado», a mano). No entra en asignar, ofertas, automático ni despacho, tampoco con los repartidores de su equipo.
+- **M7. Pago:** con tarjeta (hasta el tope, medido sobre lo que se retiene), o al recoger en el local, en efectivo o tarjeta de su caja. Con entrega, solo tarjeta. Lo pagado en el local nunca sale como cobrado por To'Latino.
+- **M8. Inventario:** en mayoreo solo existencias fijas; «cantidad por día» no se ofrece. Panel y avisos dicen siempre el día, no solo la hora.
+- **M9. Datos:** `compradores` y `operation_comprador` llevan su regla en `mapa-de-datos.json` (borrar, exportar, fusionar). Al borrar la cuenta se va el perfil; la factura conserva solo lo que ya conserva un pedido.
+
+### Mercado de agricultores
+- **A1. Tablas propias, no `market_order` ni `items`:** `puestos`, `puesto_productos`, `puesto_apartados` y `puesto_apartado_lineas`. Un apartado de $0 no toca pedidos, cobros, recompensas de promotores, reseñas verificadas,
+  cupos, franjas, analítica de ventas, ofertas ni «lo más pedido», y la app anterior ni lo ve. Sale en Mis pedidos como su propia sección.
+- **A2. Estados:** pendiente, aceptado, recogido, no recogido, cancelado (cliente, puesto o mercado, con motivo), vencido. El cliente cancela hasta el corte. Tope de 3 pendientes por persona, propio.
+- **A3. Vendedor:** invitación atada a su teléfono, como la del repartidor (`lib/repartidor.ts:43`): un uso, 7 días. El reenvío a otro teléfono no entra. RLS por puesto; permiso de foto solo para su puesto. Si borra la cuenta, pierde
+  el acceso y el puesto queda en manos del mercado.
+- **A4. Contestar:** el puesto acepta, dice que no hay o cancela con un motivo de lista. No hay chat con el puesto; el mensaje va al mercado, con el canal que ya existe.
+- **A5. «Unas 3 lb»** es texto del producto (peso aproximado), sin cálculo ni promesa de precio final.
 
 ## Con quién se comparó (BU)
 Fuentes leídas por el buscador el 22 dic, no página por página; lo que no se pudo comprobar se dice.
@@ -45,20 +68,12 @@ Fuentes leídas por el buscador el 22 dic, no página por página; lo que no se 
    Ninguna retención pasa de 6 días.
 7. **Cobro:** el de Mercados. Se retiene al enviar y se cobra lo real al terminar. **Tope con tarjeta** por pedido, $5,000 de fábrica (Configuración): por encima, se paga al recibir. «Al recoger
    o recibir» admite efectivo, cheque o transferencia, los que marque el mayorista; To'Latino no los cobra ni los da por cobrados. Es el único caso de Mercados con entrega sin tarjeta.
-8. **Caja que se pesa** (pollo, carne): «Caja de unas 40 lb · $1.90/lb · unos $76». El servidor convierte cajas a libras y usa el pesaje con foto que ya existe.
+8. (Fuera: la caja que se pesa.)
 9. **«Tengo menos»:** el mayorista baja la cantidad de una línea aceptada; el cliente conserva el precio del escalón que vio. Quitar y sustituir siguen igual.
 10. **Entrega** con el equipo del mayorista, en su zona y dentro de su estado. Nunca se ofrece a repartidores ni a DoorDash: una paleta no cabe en un carro. Recoger, siempre que la dé.
 11. **Factura** por pedido: número, vendedor, comprador (nombre, dirección, su número de orden), cajas, unidades, precio, impuesto por línea, forma de pago y lo devuelto. Pantalla y PDF con
     `lib/pdf-simple.ts`. Los datos se copian al pedir: cambiar el perfil no cambia una factura. No lleva número fiscal del comprador.
 12. **Comisión propia** (`mayor`), congelada en el pedido. Nace igual a la de Mercados: nada cambia hasta que el fundador decida (pregunta 1).
-
-### Compra exenta para reventa
-13. **Hoy:** todo comprador paga el impuesto del artículo, y la factura lo separa. No se promete devolución ni se dice cómo reclamarla.
-14. **Se construye y queda apagado en los 50 estados y DC.** `reventa_estados` dice, por estado: encendido, qué dato pide, cada cuánto se renueva y si lo guarda el vendedor, To'Latino o los dos. Lo
-    llena el Super Admin con la respuesta del contador y su fuente. Sin fila, o apagado = se cobra el impuesto. Aceptar un formato de varios estados tampoco se supone: la propia
-    [Multistate Tax Commission](https://mtc.gov/resources/faq-uniform-sales-and-use-tax-certificate/) dice que no garantiza que un estado lo acepte.
-15. **Con el estado encendido:** el comprador sube la foto de su certificado (privada), número, estado y vencimiento; el mayorista lo aprueba para su negocio; al pedir marca qué líneas son **para
-    revender**. Solo esas van a 0. Lo que compra para usar (bandejas, limpieza) paga. Rige el estado donde se recibe la mercancía.
 
 ### Mercado de agricultores
 16. **El puesto es parte del mercado, no un negocio.** Tabla corta `puestos`: mercado, nombre, número o lugar, qué vende, foto, días que viene, formas de pago. Sus productos son `items` del mercado
@@ -84,14 +99,13 @@ Fuentes leídas por el buscador el 22 dic, no página por página; lo que no se 
 | Cierra por lluvia | Cerrar el día no cancela solo: el panel lista los pedidos y el mayorista propone otra fecha dentro del plazo o cancela con devolución | Decisión 22 |
 | Devolución | La ayuda del pedido con foto; parcial o total, con su impuesto; sale en la factura | Directo con el puesto: la app no cobró |
 | Por peso | Decisión 8 | «unas 3 lb · se pesa y se paga allá», sin foto ni retención |
-| Certificado vence con el pedido vivo | Vale el que regía al enviar | No aplica |
 | Se apaga el interruptor | Lo vivo termina; solo deja de ofrecerse | Igual |
 
 ## Tres extremos
 - **Página:** ficha del mayorista (caja, unidad, escalones, mínimo, quién compra) y del mercado (decisión 19); pedido, estado y factura; Mis datos de negocio en la cuenta.
 - **Panel:** Tu herramienta › «Vendo al por mayor» (mínimo, quién compra, formas de pago) y «Caja y escalones» por producto; pedidos con el comprador. Mercado: Puestos, invitar, cerrar el día.
 - **Super Admin:** interruptores por ciudad `mercados.mayoreo` y `mercados.puestos` (encendidos en pruebas, apagados en una base de producción); tope, plazos y corte en Configuración; comisión en Planes;
-  Reventa por estado con fuente y quién la cargó; Transacciones filtra mayoreo y puestos; ocultar un puesto o un producto con motivo; Analítica los separa del pedido normal.
+  Transacciones filtra mayoreo y puestos; ocultar un puesto o un producto con motivo; Analítica los separa del pedido normal.
 - **Ayuda ES/EN:** `comprar-al-por-mayor.md`, `vender-al-por-mayor.md`, `mercado-de-agricultores.md`, `mi-puesto.md`, `admin-mayoreo-y-puestos.md`; se ponen al día `ficha-mercado.md` y `ebt-y-edad.md`.
 
 ## Lista de comprobaciones (cada fila es una prueba)
@@ -102,22 +116,19 @@ Fuentes leídas por el buscador el 22 dic, no página por página; lo que no se 
 | 3 | La base rechaza escalones desordenados, que suban de precio, o más de 4 | dinero |
 | 4 | Cantidad entera de 1 a 99 y desde el mínimo de cajas; en un negocio sin mayoreo siguen las cantidades de hoy | dinero |
 | 5 | Mínimo del pedido en recoger y en entrega, sin contar impuesto ni envío | dinero |
-| 6 | «Tengo menos» baja cantidad, impuesto y comisión; conserva el escalón; nunca sube el total; las cajas vuelven una vez | dinero |
-| 7 | Caja por peso: libras = cajas × peso; se cobra lo pesado; más de lo retenido pide OK | dinero |
+| 6 | «Tengo menos» baja cantidad, impuesto y comisión; conserva el escalón; nunca sube el total; lo que no hay no vuelve al inventario | dinero |
+| 7 | Comprador, factura y «aceptado» contra «cancelar» o «vencer»: un solo final, un solo cobro, una sola devolución | dinero |
 | 8 | Sobre el tope no hay tarjeta aunque la pida el teléfono; la retención más larga es ≤ 6 días | dinero |
 | 9 | Pago al recibir: sin comisión, sin cargo de servicio, y nunca aparece como cobrado por To'Latino | dinero |
 | 10 | Comisión `mayor` congelada: cambiarla después no toca un pedido hecho ni el resto de Mercados | dinero |
 | 11 | Dos a la vez por las últimas cajas: entra uno. Aceptar contra vencer o cancelar: un solo final | carrera |
 | 12 | Devolución parcial: artículo e impuesto de esa línea, una sola vez, y la factura lo dice | dinero |
-| 13 | Exento solo si: estado encendido, certificado aprobado por ese mayorista, vigente, del estado de recepción y línea marcada; si falta una, paga | dinero |
-| 14 | Dos estados con reglas distintas dan totales distintos; un estado sin fila cobra; ningún texto ni código nombra un estado | dinero |
-| 15 | Certificado: lo ven el comprador, el mayorista a quien se lo dio y el equipo con permiso; no otro mayorista. Verlo desde el equipo queda en la auditoría | datos |
 | 16 | Datos del comprador: solo él y el mayorista del pedido; al borrar la cuenta se borra el perfil; lo que exija guardar una factura, según la regla de retención que ya existe | datos |
 | 17 | «Solo negocios» se comprueba en el servidor; sin perfil no hay pedido | permiso |
 | 18 | Mayoreo nunca aparece en ofertas a repartidores ni en DoorDash; dirección en otro estado: solo recoger | permiso |
 | 19 | El vendedor solo lee y cambia su puesto: ni otro puesto, ni el panel, ni los pedidos del mercado | permiso |
 | 20 | Invitación: un uso, con vencimiento; quitar al vendedor corta su acceso al momento | permiso |
-| 21 | Un producto de puesto no entra en un pedido normal ni en un cobro con tarjeta; un apartado de puesto nunca crea una fila en `payments` | dinero |
+| 21 | Un apartado de puesto nunca crea filas en `operations` ni en `payments`, ni cuenta en recompensas, reseñas verificadas o ventas | dinero |
 | 22 | Tope por producto y día con candado; dos a la vez por lo último, entra uno | carrera |
 | 23 | Fecha: solo el próximo día de mercado, en temporada y antes del corte, con el reloj del mercado (medianoche, cambio de hora) | regla |
 | 24 | Cerrar el día cancela y avisa una sola vez, por el botón o por el barrido | carrera |
@@ -126,7 +137,7 @@ Fuentes leídas por el buscador el 22 dic, no página por página; lo que no se 
 | 27 | Alcohol y tabaco: ni en mayoreo ni en puestos | regla |
 | 28 | La vista de solo lectura del equipo no cambia nada; los carritos y pedidos de antes siguen valiendo | permiso |
 
-Guardianes nuevos, con su «al revés», en `guardianes/fragmentos/productos-p3.mjs`: `mayoreoPrecioDeLaBase` (1-5), `reventaPorEstado` (13-14), `certificadoPrivado` (15), `puestoSoloSuyo` (19), `puestoSinCobro` (21).
+Guardianes nuevos, con su «al revés», en `guardianes/fragmentos/productos-p3.mjs`: `mayoreoPrecioDeLaBase` (1-5), `puestoSoloSuyo` (19), `puestoSinCobro` (21).
 
 ## Piezas
 | Pieza | Modelo | Archivos |
@@ -135,10 +146,8 @@ Guardianes nuevos, con su «al revés», en `guardianes/fragmentos/productos-p3.
 | **2. Mayoreo, pantallas** | Sonnet | `n/[id]/Mercado.tsx`, `n/[id]/mercado/PedidoMercado.tsx`, `mercado/[num]/` y su factura, `panel/Retail.tsx`, `panel/MercadoPanel.tsx`, `panel/Mayoreo.tsx`, admin, ayuda |
 | **3. Puestos, servidor** | Opus | `0558_puestos.sql` (`puestos`, `puesto_items`, `operation_puesto`, invitación, RLS, interruptor, avisos); `lib/puestos-comun.ts`, `lib/puestos.ts`; vista en `lib/mercado.ts`; `lib/barrido.ts` |
 | **4. Puestos, pantallas** | Sonnet | `n/[id]/Puestos.tsx` y su entrada en la ficha, `puesto/[id]/`, `panel/Puestos.tsx`, admin, ayuda |
-| **5. Reventa por estado** | Opus | `0559_reventa_estados.sql` (`reventa_estados`, `certificados_reventa`); `lib/reventa.ts`; una rama en `lib/mayoreo.ts`; permiso de foto en `lib/fotos-privadas.ts`; sus tres pantallas, Sonnet |
 
-- **Orden:** 1 → 3 → 5 en serie (comparten `lib/mercado.ts` o `lib/mayoreo.ts`). La 2 corre junto a la 3, y la 4 junto a la 5, sin compartir archivos. **0560** queda para la revisión.
-- Tablas nuevas con `city_id`, RLS y nada que se borre (estados). Todo es compatible hacia atrás. **Vuelta atrás:** apagar los interruptores y dejar terminar lo vivo.
+- **Orden:** 1 → 3 en serie; la 2 corre junto a la 3, sin compartir archivos, y la 4 al final. Migraciones 0557 (mayoreo) y 0558 (puestos); 0559-0560 quedan para la revisión.
 - Pantallas compuestas con lo que hay en `packages/ui`. Escalones, puesto y factura van primero en captura (teléfono y computadora); si falta una pieza del sistema, se pregunta.
 - **Cierre:** una ronda de dos miradas (permisos y datos; dinero y carreras), la verificación completa una vez, UNA subida y hasta 5 capturas.
 
@@ -148,8 +157,7 @@ Guardianes nuevos, con su «al revés», en `guardianes/fragmentos/productos-p3.
 - Perfil de NEG-MERC-17 y 18 en `lib/catalogo-*` y `tipo-negocio*`: botón Ordenar y Apartar, y «por caja, saco o bulto». `panel.ts`: enlace a Mi puesto para quien también tiene negocio.
 
 ## Costo
-4 días y unos 25 % de los tokens de la semana, estimado por tamaño frente a P-2 (3 días, 20 %), no medido: mayoreo 2, puestos 1.5, reventa 0.5. Si hay que recortar, la pieza 5 sale entera.
-
+3,5 días y unos 20 % de los tokens de la semana, estimado por tamaño frente a P-2, no medido: mayoreo 2, puestos 1,5.
 ## No entra
 - **Crédito a 30 o 60 días, débito bancario (ACH), precio por cliente, listas de compra repetida:** son otro producto de dinero; a LAUNCH.
 - **Cobrar en línea en el puesto:** el dinero sería de cada agricultor, y cada uno necesitaría su cuenta de cobro. Quien la quiera abre su página de Mercados.
