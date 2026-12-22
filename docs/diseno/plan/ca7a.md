@@ -76,6 +76,8 @@ Seis categorías no esperan formas de cobro. Tres no llevan alcohol, EBT ni impu
 - P10. Fiestas, resuelto por Catálogo (c78adb4): los 8 de bartender y barra con el licor del cliente van en «abogado». **Las 45 visitas de Fiestas** (`kind` visita) hoy quedan a $0 a la fuerza (`servicios.ts:203`) y `formaCobrable` las descarta: entran con P7, como sugeridos que el negocio marca «Gratis».
 
 ### Porción C · Comida, Mercados y Tiendas
+> **El detalle, las reglas y las piezas mandan en `ca7a-c.md` (22 dic).**
+
 - C1. Alcohol: la base exige clase, mililitros, `restricted` y 21 juntos; heredar solo clase y edad haría fallar el alta entera. El sugerido de alcohol se crea en el editor de alcohol, donde el dueño pone los ml. Tabaco: 21 y solo en la tienda. EBT, tienda y edad van en sus columnas, no en marcas.
 - C2. Opciones de platos y productos: `option_groups` e `item_variants`, no `svc_opts` (hay grupos de hasta 9 tallas).
 - C3. **Impuesto:** la redefinición de `tasa_articulo` va DESPUÉS de la 0540 (número acordado con Productos), porque en una base nueva corren por orden. Regla exacta: sin clase, `items.tax_pct` como hoy (nada se rompe); con clase, la regla de la ciudad o el estado, y sin regla se rechaza. Un producto de plantilla
