@@ -247,9 +247,9 @@ export function limpiarSP(rubro: RubroSP, k0: unknown, cents: number, a0: unknow
     }
     if (k === "cotiza") {
       if (cents < 0) cents = 0;
-      // S-2 · «Desde $X por página»: la unidad es un rótulo del «desde» (el total sigue yendo por escrito); sin precio no se guarda.
+      // S-2 · «Desde $X por página»: la unidad es un rótulo del «desde» (el total sigue yendo por escrito); sin precio se guarda (el alta) y no se enseña.
       const u = x.u as Bi | undefined, ue = t(u?.es, 20);
-      if (ue.length >= 2 && cents > 0) a.u = { es: ue, en: t(u?.en, 20) || ue };
+      if (ue.length >= 2) a.u = { es: ue, en: t(u?.en, 20) || ue };
     }
   }
   return { ok: true, k, a, cents };

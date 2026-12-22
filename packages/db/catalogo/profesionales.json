@@ -930,7 +930,7 @@
      "atiende_espanol",
      "sin_cita",
      "fin_de_semana",
-     "notary_pa",
+     "notario_comisionado",
      "traductor_ata",
      "entrega_mismo_dia"
     ],
@@ -1337,7 +1337,7 @@
     },
     "datos_negocio": [
      "atiende_espanol",
-     "notary_pa",
+     "notario_comisionado",
      "entrega_mismo_dia",
      "presupuesto_escrito",
      "traductor_ata"
@@ -14490,7 +14490,7 @@
      "situacion": "opt"
     },
     "datos_negocio": [
-     "arquitecto_pa",
+     "arquitecto_con_licencia",
      "atiende_espanol",
      "presupuesto_escrito",
      "a_domicilio",
@@ -15907,6 +15907,189 @@
        "porque": "Inmigración: toda la ayuda con papeles de USCIS por quien no es abogado ni acreditado del DOJ es práctica no autorizada; la regla general de la subcategoría va a abogado.",
        "razon": "Inmigración: toda la ayuda con papeles de USCIS por quien no es abogado ni acreditado del DOJ es práctica no autorizada; la regla general de la subcategoría va a abogado."
       }
+     },
+     {
+      "key": "llenado_del_formulario_i_90_con_tus_dato",
+      "es": "Llenado del formulario I-90 con tus datos",
+      "en": "Filling out Form I-90 with your details",
+      "desc": {
+       "es": "Llenado del formulario I-90 con los datos que tú dictas; el formulario es gratis en uscis.gov, la tarifa va aparte y no es asesoría legal.",
+       "en": "Filling out Form I-90 with the details you give; the form is free at uscis.gov, the fee is separate, and this is not legal advice."
+      },
+      "kind": "fijo",
+      "dur": 45,
+      "preguntas": [],
+      "fuera": {
+       "seccion": "Formularios",
+       "alias": "renovar residencia",
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "En Pensilvania, quien no es abogado ni acreditado por el DOJ no puede llenar formularios de USCIS sin incurrir en práctica no autorizada del derecho."
+        },
+        {
+         "ambito": "US",
+         "regla": "Los trámites de inmigración ante USCIS (Servicio de Ciudadanía e Inmigración de EE. UU.) son federales y valen en todos los estados."
+        },
+        {
+         "ambito": "US",
+         "regla": "El Departamento de Justicia de EE. UU. (DOJ) acredita a quien puede representar ante USCIS sin ser abogado."
+        }
+       ],
+       "marcas_en_espera": [
+        "no_legal",
+        "gobierno",
+        "documentos"
+       ]
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "Inmigración: saber si quien no es abogado ni acreditado puede llenar formularios de USCIS es interpretar la ley (práctica no autorizada y fraude de notario).",
+       "razon": "Inmigración: saber si quien no es abogado ni acreditado puede llenar formularios de USCIS es interpretar la ley (práctica no autorizada y fraude de notario)."
+      }
+     },
+     {
+      "key": "llenado_del_formulario_n_400_con_tus_dat",
+      "es": "Llenado del formulario N-400 con tus datos",
+      "en": "Filling out Form N-400 with your details",
+      "desc": {
+       "es": "Llenado del formulario N-400 con los datos que tú dictas; el formulario es gratis en uscis.gov, la tarifa va aparte y no es asesoría legal.",
+       "en": "Filling out Form N-400 with the details you give; the form is free at uscis.gov, the fee is separate, and this is not legal advice."
+      },
+      "kind": "fijo",
+      "dur": 45,
+      "preguntas": [],
+      "fuera": {
+       "seccion": "Formularios",
+       "alias": "ciudadanía",
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "En Pensilvania, quien no es abogado ni acreditado por el DOJ no puede llenar formularios de USCIS sin incurrir en práctica no autorizada del derecho."
+        },
+        {
+         "ambito": "US",
+         "regla": "Los trámites de inmigración ante USCIS (Servicio de Ciudadanía e Inmigración de EE. UU.) son federales y valen en todos los estados."
+        },
+        {
+         "ambito": "US",
+         "regla": "El Departamento de Justicia de EE. UU. (DOJ) acredita a quien puede representar ante USCIS sin ser abogado."
+        }
+       ],
+       "marcas_en_espera": [
+        "no_legal",
+        "gobierno",
+        "documentos"
+       ]
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "Inmigración: llenar el N-400 sin ser abogado ni acreditado puede cruzar a práctica no autorizada; lo decide un abogado.",
+       "razon": "Inmigración: llenar el N-400 sin ser abogado ni acreditado puede cruzar a práctica no autorizada; lo decide un abogado."
+      }
+     },
+     {
+      "key": "llenado_del_formulario_i_765_con_tus_dat",
+      "es": "Llenado del formulario I-765 con tus datos",
+      "en": "Filling out Form I-765 with your details",
+      "desc": {
+       "es": "Llenado del formulario I-765 con los datos que tú dictas; el formulario es gratis en uscis.gov, la tarifa va aparte y no es asesoría legal.",
+       "en": "Filling out Form I-765 with the details you give; the form is free at uscis.gov, the fee is separate, and this is not legal advice."
+      },
+      "kind": "fijo",
+      "dur": 45,
+      "preguntas": [],
+      "fuera": {
+       "seccion": "Formularios",
+       "alias": "permiso de trabajo",
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "En Pensilvania, quien no es abogado ni acreditado por el DOJ no puede llenar formularios de USCIS sin incurrir en práctica no autorizada del derecho."
+        },
+        {
+         "ambito": "US",
+         "regla": "Los trámites de inmigración ante USCIS (Servicio de Ciudadanía e Inmigración de EE. UU.) son federales y valen en todos los estados."
+        },
+        {
+         "ambito": "US",
+         "regla": "El Departamento de Justicia de EE. UU. (DOJ) acredita a quien puede representar ante USCIS sin ser abogado."
+        }
+       ],
+       "marcas_en_espera": [
+        "no_legal",
+        "gobierno",
+        "documentos"
+       ]
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "Inmigración: llenar el I-765 sin ser abogado ni acreditado puede cruzar a práctica no autorizada; lo decide un abogado.",
+       "razon": "Inmigración: llenar el I-765 sin ser abogado ni acreditado puede cruzar a práctica no autorizada; lo decide un abogado."
+      }
+     },
+     {
+      "key": "llenado_del_formulario_i_130_con_tus_dat",
+      "es": "Llenado del formulario I-130 con tus datos",
+      "en": "Filling out Form I-130 with your details",
+      "desc": {
+       "es": "Llenado del formulario I-130 con los datos que tú dictas; el formulario es gratis en uscis.gov, la tarifa va aparte y no es asesoría legal.",
+       "en": "Filling out Form I-130 with the details you give; the form is free at uscis.gov, the fee is separate, and this is not legal advice."
+      },
+      "kind": "fijo",
+      "dur": 45,
+      "preguntas": [],
+      "fuera": {
+       "seccion": "Formularios",
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "En Pensilvania, quien no es abogado ni acreditado por el DOJ no puede llenar formularios de USCIS sin incurrir en práctica no autorizada del derecho."
+        },
+        {
+         "ambito": "US",
+         "regla": "Los trámites de inmigración ante USCIS (Servicio de Ciudadanía e Inmigración de EE. UU.) son federales y valen en todos los estados."
+        },
+        {
+         "ambito": "US",
+         "regla": "El Departamento de Justicia de EE. UU. (DOJ) acredita a quien puede representar ante USCIS sin ser abogado."
+        }
+       ],
+       "marcas_en_espera": [
+        "no_legal",
+        "gobierno",
+        "documentos"
+       ]
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "Inmigración: llenar el I-130 sin ser abogado ni acreditado puede cruzar a práctica no autorizada; lo decide un abogado.",
+       "razon": "Inmigración: llenar el I-130 sin ser abogado ni acreditado puede cruzar a práctica no autorizada; lo decide un abogado."
+      }
+     },
+     {
+      "key": "repaso_de_papeles_antes_de_enviar",
+      "es": "Repaso de papeles antes de enviar",
+      "en": "Paperwork check before mailing",
+      "desc": {
+       "es": "Repaso de que tus copias estén completas, legibles y firmadas antes de enviarlas, sin opinión legal sobre tu caso.",
+       "en": "Check that your copies are complete, legible and signed before you mail them, with no legal opinion on your case."
+      },
+      "kind": "fijo",
+      "dur": 20,
+      "preguntas": [],
+      "fuera": {
+       "seccion": "Documentos y fotos",
+       "marcas_en_espera": [
+        "no_legal",
+        "documentos"
+       ]
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "Repasar un paquete de inmigración es casi dar consejo legal; en inmigración, en la duda, abogado.",
+       "razon": "Repasar un paquete de inmigración es casi dar consejo legal; en inmigración, en la duda, abogado."
+      }
      }
     ],
     "fuera": {
@@ -15943,191 +16126,6 @@
      "sensible": "Quien no es abogado ni representante acreditado por el DOJ no da consejo ni representa ante USCIS: solo llena formularios con lo que tú dictas, fotos, copias y acompañamiento, con aviso de que no es asesoría legal. Los nombres dicen Llenado del formulario, nunca Renovación, Ciudadanía ni Asilo a secas.",
      "dudas": [
       "¿Un negocio con representante acreditado del DOJ lleva una lista aparte con trámites de representación?"
-     ],
-     "apagado_abogado": [
-      {
-       "key": "llenado_del_formulario_i_90_con_tus_dato",
-       "es": "Llenado del formulario I-90 con tus datos",
-       "en": "Filling out Form I-90 with your details",
-       "desc": {
-        "es": "Llenado del formulario I-90 con los datos que tú dictas; el formulario es gratis en uscis.gov, la tarifa va aparte y no es asesoría legal.",
-        "en": "Filling out Form I-90 with the details you give; the form is free at uscis.gov, the fee is separate, and this is not legal advice."
-       },
-       "kind": "fijo",
-       "dur": 45,
-       "preguntas": [],
-       "fuera": {
-        "seccion": "Formularios",
-        "alias": "renovar residencia",
-        "normas": [
-         {
-          "estado": "PA",
-          "regla": "En Pensilvania, quien no es abogado ni acreditado por el DOJ no puede llenar formularios de USCIS sin incurrir en práctica no autorizada del derecho."
-         },
-         {
-          "ambito": "US",
-          "regla": "Los trámites de inmigración ante USCIS (Servicio de Ciudadanía e Inmigración de EE. UU.) son federales y valen en todos los estados."
-         },
-         {
-          "ambito": "US",
-          "regla": "El Departamento de Justicia de EE. UU. (DOJ) acredita a quien puede representar ante USCIS sin ser abogado."
-         }
-        ],
-        "marcas_en_espera": [
-         "no_legal",
-         "gobierno",
-         "documentos"
-        ]
-       },
-       "control": {
-        "grupo": "abogado",
-        "porque": "Inmigración: saber si quien no es abogado ni acreditado puede llenar formularios de USCIS es interpretar la ley (práctica no autorizada y fraude de notario).",
-        "razon": "Inmigración: saber si quien no es abogado ni acreditado puede llenar formularios de USCIS es interpretar la ley (práctica no autorizada y fraude de notario)."
-       }
-      },
-      {
-       "key": "llenado_del_formulario_n_400_con_tus_dat",
-       "es": "Llenado del formulario N-400 con tus datos",
-       "en": "Filling out Form N-400 with your details",
-       "desc": {
-        "es": "Llenado del formulario N-400 con los datos que tú dictas; el formulario es gratis en uscis.gov, la tarifa va aparte y no es asesoría legal.",
-        "en": "Filling out Form N-400 with the details you give; the form is free at uscis.gov, the fee is separate, and this is not legal advice."
-       },
-       "kind": "fijo",
-       "dur": 45,
-       "preguntas": [],
-       "fuera": {
-        "seccion": "Formularios",
-        "alias": "ciudadanía",
-        "normas": [
-         {
-          "estado": "PA",
-          "regla": "En Pensilvania, quien no es abogado ni acreditado por el DOJ no puede llenar formularios de USCIS sin incurrir en práctica no autorizada del derecho."
-         },
-         {
-          "ambito": "US",
-          "regla": "Los trámites de inmigración ante USCIS (Servicio de Ciudadanía e Inmigración de EE. UU.) son federales y valen en todos los estados."
-         },
-         {
-          "ambito": "US",
-          "regla": "El Departamento de Justicia de EE. UU. (DOJ) acredita a quien puede representar ante USCIS sin ser abogado."
-         }
-        ],
-        "marcas_en_espera": [
-         "no_legal",
-         "gobierno",
-         "documentos"
-        ]
-       },
-       "control": {
-        "grupo": "abogado",
-        "porque": "Inmigración: llenar el N-400 sin ser abogado ni acreditado puede cruzar a práctica no autorizada; lo decide un abogado.",
-        "razon": "Inmigración: llenar el N-400 sin ser abogado ni acreditado puede cruzar a práctica no autorizada; lo decide un abogado."
-       }
-      },
-      {
-       "key": "llenado_del_formulario_i_765_con_tus_dat",
-       "es": "Llenado del formulario I-765 con tus datos",
-       "en": "Filling out Form I-765 with your details",
-       "desc": {
-        "es": "Llenado del formulario I-765 con los datos que tú dictas; el formulario es gratis en uscis.gov, la tarifa va aparte y no es asesoría legal.",
-        "en": "Filling out Form I-765 with the details you give; the form is free at uscis.gov, the fee is separate, and this is not legal advice."
-       },
-       "kind": "fijo",
-       "dur": 45,
-       "preguntas": [],
-       "fuera": {
-        "seccion": "Formularios",
-        "alias": "permiso de trabajo",
-        "normas": [
-         {
-          "estado": "PA",
-          "regla": "En Pensilvania, quien no es abogado ni acreditado por el DOJ no puede llenar formularios de USCIS sin incurrir en práctica no autorizada del derecho."
-         },
-         {
-          "ambito": "US",
-          "regla": "Los trámites de inmigración ante USCIS (Servicio de Ciudadanía e Inmigración de EE. UU.) son federales y valen en todos los estados."
-         },
-         {
-          "ambito": "US",
-          "regla": "El Departamento de Justicia de EE. UU. (DOJ) acredita a quien puede representar ante USCIS sin ser abogado."
-         }
-        ],
-        "marcas_en_espera": [
-         "no_legal",
-         "gobierno",
-         "documentos"
-        ]
-       },
-       "control": {
-        "grupo": "abogado",
-        "porque": "Inmigración: llenar el I-765 sin ser abogado ni acreditado puede cruzar a práctica no autorizada; lo decide un abogado.",
-        "razon": "Inmigración: llenar el I-765 sin ser abogado ni acreditado puede cruzar a práctica no autorizada; lo decide un abogado."
-       }
-      },
-      {
-       "key": "llenado_del_formulario_i_130_con_tus_dat",
-       "es": "Llenado del formulario I-130 con tus datos",
-       "en": "Filling out Form I-130 with your details",
-       "desc": {
-        "es": "Llenado del formulario I-130 con los datos que tú dictas; el formulario es gratis en uscis.gov, la tarifa va aparte y no es asesoría legal.",
-        "en": "Filling out Form I-130 with the details you give; the form is free at uscis.gov, the fee is separate, and this is not legal advice."
-       },
-       "kind": "fijo",
-       "dur": 45,
-       "preguntas": [],
-       "fuera": {
-        "seccion": "Formularios",
-        "normas": [
-         {
-          "estado": "PA",
-          "regla": "En Pensilvania, quien no es abogado ni acreditado por el DOJ no puede llenar formularios de USCIS sin incurrir en práctica no autorizada del derecho."
-         },
-         {
-          "ambito": "US",
-          "regla": "Los trámites de inmigración ante USCIS (Servicio de Ciudadanía e Inmigración de EE. UU.) son federales y valen en todos los estados."
-         },
-         {
-          "ambito": "US",
-          "regla": "El Departamento de Justicia de EE. UU. (DOJ) acredita a quien puede representar ante USCIS sin ser abogado."
-         }
-        ],
-        "marcas_en_espera": [
-         "no_legal",
-         "gobierno",
-         "documentos"
-        ]
-       },
-       "control": {
-        "grupo": "abogado",
-        "porque": "Inmigración: llenar el I-130 sin ser abogado ni acreditado puede cruzar a práctica no autorizada; lo decide un abogado.",
-        "razon": "Inmigración: llenar el I-130 sin ser abogado ni acreditado puede cruzar a práctica no autorizada; lo decide un abogado."
-       }
-      },
-      {
-       "key": "repaso_de_papeles_antes_de_enviar",
-       "es": "Repaso de papeles antes de enviar",
-       "en": "Paperwork check before mailing",
-       "desc": {
-        "es": "Repaso de que tus copias estén completas, legibles y firmadas antes de enviarlas, sin opinión legal sobre tu caso.",
-        "en": "Check that your copies are complete, legible and signed before you mail them, with no legal opinion on your case."
-       },
-       "kind": "fijo",
-       "dur": 20,
-       "preguntas": [],
-       "fuera": {
-        "seccion": "Documentos y fotos",
-        "marcas_en_espera": [
-         "no_legal",
-         "documentos"
-        ]
-       },
-       "control": {
-        "grupo": "abogado",
-        "porque": "Repasar un paquete de inmigración es casi dar consejo legal; en inmigración, en la duda, abogado.",
-        "razon": "Repasar un paquete de inmigración es casi dar consejo legal; en inmigración, en la duda, abogado."
-       }
-      }
      ],
      "normas": [
       {
@@ -16553,7 +16551,7 @@
       "personas": "opt"
      },
      "datos_negocio": [
-      "notary_pa",
+      "notario_comisionado",
       "atiende_espanol",
       "sin_cita",
       "a_domicilio",
