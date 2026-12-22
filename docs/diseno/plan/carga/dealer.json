@@ -8235,7 +8235,7 @@
       }
      },
      {
-      "key": "diagnostico_con_escaner",
+      "key": "escaner_diagnostico",
       "es": "Diagnóstico con escáner",
       "en": "Scanner diagnostic",
       "desc": {
@@ -8252,7 +8252,8 @@
       ],
       "fuera": {
        "seccion": "Inspecciones y diagnóstico",
-       "forma": "diag"
+       "forma": "diag",
+       "key_original": "diagnostico_con_escaner"
       }
      },
      {
@@ -8360,7 +8361,7 @@
       }
      },
      {
-      "key": "diagnostico_de_aire_acondicionado",
+      "key": "aire_acondicionado_diagnostico",
       "es": "Diagnóstico de aire acondicionado",
       "en": "A/C diagnosis",
       "desc": {
@@ -8377,7 +8378,8 @@
       ],
       "fuera": {
        "seccion": "Inspecciones y diagnóstico",
-       "forma": "diag"
+       "forma": "diag",
+       "key_original": "diagnostico_de_aire_acondicionado"
       }
      },
      {

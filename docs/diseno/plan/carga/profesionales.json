@@ -11255,7 +11255,7 @@
       }
      },
      {
-      "key": "diagnostico_del_equipo",
+      "key": "equipo_diagnostico",
       "es": "Diagnóstico del equipo",
       "en": "Device diagnosis",
       "desc": {
@@ -11279,7 +11279,8 @@
          "es": "Computadora",
          "en": "Computer"
         }
-       ]
+       ],
+       "key_original": "diagnostico_del_equipo"
       }
      },
      {
@@ -11400,7 +11401,7 @@
     "sensible": "Nunca se pide el PIN ni la contraseña de la computadora en la app; los datos del cliente se respetan y se cuida su privacidad.",
     "servicios_sin_forma": [
      {
-      "key": "diagnostico_de_computadora",
+      "key": "computadora_diagnostico",
       "es": "Diagnóstico de computadora",
       "en": "Computer diagnosis",
       "desc": {
@@ -11424,7 +11425,8 @@
          "es": "Computadora",
          "en": "Computer"
         }
-       ]
+       ],
+       "key_original": "diagnostico_de_computadora"
       }
      },
      {
@@ -11836,7 +11838,7 @@
       }
      },
      {
-      "key": "diagnostico_de_celular",
+      "key": "celular_diagnostico",
       "es": "Diagnóstico de celular",
       "en": "Phone diagnosis",
       "desc": {
@@ -11860,7 +11862,8 @@
          "es": "Equipo",
          "en": "Device"
         }
-       ]
+       ],
+       "key_original": "diagnostico_de_celular"
       }
      },
      {
