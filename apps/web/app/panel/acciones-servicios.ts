@@ -126,10 +126,10 @@ export async function servicioVisible(negocio: string, itemId: string, visible: 
     // E-1 (cambio 2), CA-2a · Un servicio ligado a una subcategoría (o plantilla) del catálogo y sin precio (lib/oficios.ts tienePrecio) no se
     // muestra: primero el precio. La misma regla que CON_PRECIO_CATALOGO (lib/visible-publico.ts).
     if (visible) {
-      const x = (await c.query<{ cat: string; k: string; cents: number; dur: number | null; a: Attrs }>(
-        `select b.category_id as cat, coalesce(i.svc_kind, 'fijo') as k, i.price_cents as cents, i.duration_min as dur, i.svc_attrs as a from items i join businesses b on b.id = i.business_id
+      const x = (await c.query<{ cat: string; k: string; cents: number; dur: number | null; a: Attrs; gratis: boolean }>(
+        `select b.category_id as cat, coalesce(i.svc_kind, 'fijo') as k, i.price_cents as cents, i.duration_min as dur, i.svc_attrs as a, i.is_free as gratis from items i join businesses b on b.id = i.business_id
           where i.id = $2 and i.business_id = $1 and i.module = 'svc' and (i.subcategory_id is not null or i.template_id is not null) for update of i`, [a.negocio.id, itemId])).rows[0];
-      if (x && !tienePrecio(x.cat, x.k, x.cents, x.dur, x.a)) return no("Ponle tu precio para que salga en tu página.", "Set your price so it shows on your page.");
+      if (x && !tienePrecio(x.cat, x.k, x.cents, x.dur, x.a, x.gratis)) return no("Ponle tu precio para que salga en tu página.", "Set your price so it shows on your page.");
     }
     await c.query(`update items set sell = $3, updated_at = now() where id = $2 and business_id = $1 and module = 'svc' and coalesce(svc_kind, '') not in ('renta', 'venta', 'auto')`, [a.negocio.id, itemId, !!visible]);
     await auditar(c, a, visible ? "servicio.mostrar" : "servicio.ocultar", null, { servicio: itemId });

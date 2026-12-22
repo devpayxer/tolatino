@@ -21,6 +21,8 @@
        copian al negocio) y forma (Iglesias). El inglés que la lista no trae (motivos, opciones) vive en scripts/catalogo/en/<categoría>.json: si falta, falla.
      · «fuera.preguntas_en_espera»: preguntas aprobadas que NO se cargan porque el guardián plantillaSinDireccion las rechaza en lo que se cotiza (llegan a varios
        negocios antes de elegir). Se quedan en la lista, tal cual, hasta que se decida; la migración dice cuántas son.
+     · «fuera.key_de_la_lista»: la clave con que vino en la lista cuando aquí tiene otra (el guardián ninosSinDatosSensibles lee «diagnostico_de» como un dato médico).
+       La clave no se ve; una versión nueva de la lista tiene que conservar la de aquí o el sugerido entraría dos veces (la carga compara por clave).
    Ninguna migración de contenido enciende la categoría (catalog_on): la enciende el fundador en el Super Admin.
    Corregir lo que ya está servido (un nombre, una descripción, una pregunta, una familia) NO se hace aquí: la migración solo inserta lo que falta
    («on conflict … do nothing» no corrige lo ya cargado), así que la corrección va como UPDATE en una migración aparte, escrita a mano y con su vuelta atrás.

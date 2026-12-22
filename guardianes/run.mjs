@@ -3296,15 +3296,15 @@ const guardianes = {
       || !/await insertarFilas\(c, x\.negocio, filas, /.test(cuerpoFn(sinComent(AA), "altaAuto"))) falla(G, AC, 0, "el alta crea el servicio, plato o producto con precio o a la venta (debe ser price_cents = 0 y sell = false, en todo módulo)");
     // 22 dic (hallazgo F) · Con la categoría: en toda, precio = price_cents > 0 (o el diagnóstico con alt), la regla de la base; rng, sz y duración, solo en Auto.
     const tp = cuerpoFn(sinComent(OF), "tienePrecio").replace(/\s+/g, " ");
-    if (!/precio = Number\(cents\) > 0 \|\| \(k === "diag" && Number\(x\.alt\) > 0\); if \(cat !== "NEG-AUTO"\) return precio;/.test(tp)
+    if (!/precio = Number\(cents\) > 0 \|\| gratis === true \|\| \(k === "diag" && Number\(x\.alt\) > 0\); if \(cat !== "NEG-AUTO"\) return precio;/.test(tp)
       || !/if \(k === "cotiza" && !\(Array\.isArray\(x\.rng\) && x\.rng\[0\] > 0 && x\.rng\[1\] >= x\.rng\[0\]\)\) return false; if \(k === "lav" && !\(Array\.isArray\(x\.sz\) && x\.sz\.length === 3 && x\.sz\.every\(\(v\) => Number\(v\) > 0\)\)\) return false;/.test(tp)
-      || !/return precio && \(k === "grua" \|\| Array\.isArray\(x\.days\) \|\| Number\(dur\) > 0\);/.test(tp)) falla(G, OF, 0, "tienePrecio no es la regla: precio mayor que $0 (o el diagnóstico con alt) en toda categoría, y en Auto además rango, tamaños y duración");
+      || !/return precio && \(k === "grua" \|\| Array\.isArray\(x\.days\) \|\| Number\(dur\) > 0\);/.test(tp)) falla(G, OF, 0, "tienePrecio no es la regla: precio mayor que $0 (o el diagnóstico con alt, o la marca «Gratis» del negocio) en toda categoría, y en Auto además rango, tamaños y duración");
     const vp = readFileSync(VP, "utf8"), linea = (k) => { const i = vp.indexOf(`export const ${k} = `); return i < 0 ? "" : vp.slice(i, vp.indexOf("\n", i)); };
     // La regla, una sola vez: precio primero; todo servicio con subcategoría o plantilla. 22 dic (hallazgo E) · No mira si la categoría está encendida:
     // apagarla dejaba salir y reservar a $0 lo que el alta creó sin precio.
     const m = /export const CON_PRECIO_CATALOGO = \(i: string\) =>\n\s+`([^`]*)`;/.exec(vp), CP = m ? m[1] : "";
-    if (CP !== "not (${i}.price_cents <= 0 and (${i}.subcategory_id is not null or ${i}.template_id is not null) and not (coalesce(${i}.svc_kind, '') = 'diag' and coalesce((${i}.svc_attrs->>'alt')::int, 0) > 0))")
-      falla(G, VP, 0, "CON_PRECIO_CATALOGO no es «sin precio no sale»: a $0 (salvo el diagnóstico con su precio aparte), todo servicio con subcategoría o plantilla, esté o no encendida su categoría");
+    if (CP !== "not (${i}.price_cents <= 0 and (${i}.subcategory_id is not null or ${i}.template_id is not null) and not (coalesce(${i}.svc_kind, '') = 'diag' and coalesce((${i}.svc_attrs->>'alt')::int, 0) > 0) and not ${i}.is_free)")
+      falla(G, VP, 0, "CON_PRECIO_CATALOGO no es «sin precio no sale»: a $0 (salvo el diagnóstico con su precio aparte y lo que el negocio marcó «Gratis», is_free), todo servicio con subcategoría o plantilla, esté o no encendida su categoría");
     for (const f of [VP, OF, AO, AS, "apps/web/lib/visitas.ts"]) if (/catalogo_encendido|catalog_on/.test(sinComent(f))) falla(G, f, 0, "«sin precio no se vende» depende de que la categoría esté encendida (catalog_on): apagarla dejaría salir y reservar a $0");
     const ce = ultimaFn("catalogo_encendido").replace(/\s+/g, " ").trim();
     if (ce !== "begin return (select c.catalog_on from subcategories s join categories c on c.id = s.category_id where s.id = coalesce(sub, (select t.subcategory_id from service_templates t where t.id = tpl))); end")
@@ -3327,15 +3327,23 @@ const guardianes = {
     const FILAS = (i, b) => `case when exists (select 1 from items ${i} where ${i}.business_id = ${b}.id and ${i}.module = 'svc' and (${i}.subcategory_id is not null or ${i}.template_id is not null)) or (exists (select 1 from items ${i} where ${i}.business_id = ${b}.id and ${i}.module = 'svc') and exists (select 1 from categories k where k.id = ${b}.category_id and k.counts_loose_rows)) then`;
     const sc = vp.slice(vp.indexOf("export const SERVICIOS_CONTADOS"));
     if (!/\$\{SERVICIO_VIVO\("ic"\)\}/.test(sc) || !sc.replace(/\s+/g, " ").includes(FILAS("ic", "${b}"))) falla(G, VP, 0, "SERVICIOS_CONTADOS cuenta servicios que no se ven o depende de catalog_on (debe usar SERVICIO_VIVO, por las filas del catálogo)");
-    const M24 = "packages/db/migrations/0529_conteo_filas_sin_ligar.sql", pf = ultimaFn("perfil_fuerza"), cpSql = CP.replace(/\$\{i\}/g, "i");
+    const M24 = "packages/db/migrations/0531_gratis_lo_marca_el_negocio.sql", pf = ultimaFn("perfil_fuerza"), cpSql = CP.replace(/\$\{i\}/g, "i");
     if (!existsSync(M24) || !readFileSync(M24, "utf8").includes("create or replace function perfil_fuerza(") || !pf.includes(" and not i.is_extra\n") || !pf.replace(/\s+/g, " ").includes(" and " + cpSql + ")")
         || !pf.replace(/\s+/g, " ").includes(FILAS("i", "b")) || /NEG-AUTO|catalog_on|catalogo_encendido/.test(pf))
       falla(G, M24, 0, "perfil_fuerza cuenta servicios sin precio (debe ser la regla de SERVICIOS_CONTADOS y el texto de CON_PRECIO_CATALOGO con `i`)");
     // El panel: oficioGuardar, servicioGuardar y servicioVisible rechazan dejarlo visible sin precio en toda categoría, encendida o no (no solo NEG-AUTO).
     const og = cuerpoFn(sinComent(AO), "oficioGuardar");
-    if (!/if \(sub !== null && p\?\.visible !== false && !tienePrecio\(cat, v\.v\.k, v\.v\.cents, v\.v\.dur, v\.v\.a\)\)\n\s+return no\(/.test(og))
+    if (!/if \(sub !== null && p\?\.visible !== false && !tienePrecio\(cat, v\.v\.k, v\.v\.cents, v\.v\.dur, v\.v\.a, gratis\)\)\n\s+return no\(/.test(og))
       falla(G, AO, 0, "oficioGuardar guarda visible sin precio un servicio ligado a una subcategoría");
-    const sv = cuerpoFn(sinComent(AS), "servicioVisible"), i = sv.search(/if \(x && !tienePrecio\(x\.cat, x\.k, x\.cents, x\.dur, x\.a\)\) return no\(/), j = sv.indexOf("update items set sell = $3");
+    // CZ (0531) · «Gratis» es un dato que marca el dueño: solo oficioGuardar lo escribe, de lo que él manda (p.gratis) o de lo que ya tenía, en las formas que lo admiten
+    // (puedeGratis) y a $0; el alta, las plantillas y lo demás no lo ponen. Un precio lo apaga en la base y un servicio gratis no retiene depósito.
+    if (!og.includes("const marca = p?.gratis === undefined ? antes?.gratis === true : p.gratis === true, gratis = marca && sub !== null && v.v.cents === 0 && puedeGratis(rub, v.v.k);"))
+      falla(G, AO, 0, "oficioGuardar marca «Gratis» sin que el dueño lo diga (un $0 a secas, o una forma que no lo admite)");
+    for (const f of codigo.filter((x) => x.startsWith("apps/web/") && /\.tsx?$/.test(x) && x !== AO)) if (/\bis_free\s*=|insert into items\s*\([^)]*\bis_free\b|"is_free"/.test(sinComent(f))) falla(G, f, 0, "solo oficioGuardar escribe items.is_free: «Gratis» lo marca el negocio, no el alta ni una plantilla");
+    if (!readFileSync(M24, "utf8").replace(/\s+/g, " ").includes("before insert or update of is_free, price_cents, module on items for each row when (new.is_free and (new.price_cents > 0 or new.module <> 'svc')) execute function items_gratis_sin_precio();")
+      || !/begin\s+new\.is_free := false;\s+return new;\s+end/.test(ultimaFn("items_gratis_sin_precio"))) falla(G, M24, 0, "un precio mayor que $0 no apaga la marca «Gratis» en la misma escritura");
+    if (!/\{\n\s*if \(s\.gratis\) return 0;/.test(cuerpoFn(sinComent("apps/web/lib/oficios-publico.ts"), "depositoDe"))) falla(G, "apps/web/lib/oficios-publico.ts", 0, "un servicio «Gratis» retiene depósito");
+    const sv = cuerpoFn(sinComent(AS), "servicioVisible"), i = sv.search(/if \(x && !tienePrecio\(x\.cat, x\.k, x\.cents, x\.dur, x\.a, x\.gratis\)\) return no\(/), j = sv.indexOf("update items set sell = $3");
     if (i < 0 || j < 0 || i > j || !/if \(visible\) \{/.test(sv)) falla(G, AS, 0, "servicioVisible muestra un servicio sin precio («Mostrar» lo dejaría reservable a $0)");
     const DONDE = "and i.module = 'svc' and (i.subcategory_id is not null or i.template_id is not null) for update of i`";
     if (!sv.includes(DONDE) || /NEG-AUTO/.test(sv)) falla(G, AS, 0, "servicioVisible solo mira Auto o no ve el servicio con plantilla (todo el que tiene subcategoría o plantilla)");
@@ -3349,7 +3357,7 @@ const guardianes = {
     if (!sg.includes(DONDE) || !/if \(itemId !== "new" && p\?\.visible !== false && ID\.test\(itemId\)\) \{/.test(sg) || !/if \(x && !tienePrecio\(cat, k \?\? x\.k, cents2, dur, k \? \(attrs as Attrs\) : x\.a\)\) return no\(/.test(sg) || /NEG-AUTO/.test(sg))
       falla(G, AS, 0, "servicioGuardar deja a la venta sin precio un servicio con subcategoría o plantilla");
     // El panel marca «Pon el precio» en todo servicio con subcategoría o plantilla (no por rubro auto ni por catalog_on).
-    if (!/\(i\.subcategory_id is not null or i\.template_id is not null\) as con/.test(cuerpoFn(sinComent(OF), "oficiosPanel")) || !/\(\{ con, \.\.\.s \}\) => \(con && !tienePrecio\(cat, s\.k, s\.cents, s\.dur, s\.a\) \? \{ \.\.\.s, sinPrecio: true \} : s\)/.test(sinComent(OF)))
+    if (!/\(i\.subcategory_id is not null or i\.template_id is not null\) as con/.test(cuerpoFn(sinComent(OF), "oficiosPanel")) || !/\(\{ con, \.\.\.s \}\) => \(con && !tienePrecio\(cat, s\.k, s\.cents, s\.dur, s\.a, s\.gratis\) \? \{ \.\.\.s, sinPrecio: true \} : s\)/.test(sinComent(OF)))
       falla(G, OF, 0, "el panel no marca «Pon el precio» en todo servicio del catálogo");
     // 22 dic (hallazgo H) · El mismo cinturón en cada motor que reserva un servicio: lo que la ficha ya no muestra a $0 tampoco se reserva.
     for (const [f, fn] of [["citas-salud", "servicio"], ["fiestas-reservas", "servicio"], ["viajes", "servicio"], ["noche-reservas", "servicio"], ["inscripciones", ""]]) {

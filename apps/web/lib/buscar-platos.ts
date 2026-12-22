@@ -57,7 +57,9 @@ export const soloNombre = (q: string) => q.replace(/([a-z0-9]+)(:\*)?/g, (_m, w:
 /* CA-7a, porción H (H5) · Los alias de los servicios sugeridos («abonar césped» encuentra «Fertilización de césped»): los de la plantilla de la que salió el
    servicio (service_templates.alias_doc, 0528, con su GIN), nunca copiados a la fila. Van SIEMPRE en su propia rama, unida por items.template_id (items_template_idx):
    un «or» junto a items.search_doc dejaría sin usar items_search_gin. Las mismas puertas y la misma REGLA que la rama del nombre, y solo con la experiencia de la
-   categoría encendida (catalog_on): apagada, Buscar es el de antes. Guardián catalogoApagadoInvisible; prueba hogar-catalogo. */
+   categoría encendida (catalog_on): apagada, Buscar es el de antes. Medido el 22 dic con 120,000 servicios (hallazgo de la revisión): dos cosas que esta rama rompía en la
+   del nombre y no se quitan · (1) `n` se lee dos veces, así que va «not materialized»: si no, se arma la ciudad entera antes de buscar; (2) en porQue() cada rama dice
+   «removed_at is null» (y el módulo): los índices de items son parciales y sin eso se lee la tabla entera. Prueba hogar-catalogo (planes de las tres consultas). Guardián catalogoApagadoInvisible; prueba hogar-catalogo. */
 /* 9t-2 · Los negocios de la ciudad que se ve que tienen a la vista algo que encaja con `q` (el parámetro de la tsquery ya armada): con el
    índice (items_search_gin) y la misma REGLA. negocios() (lib/buscar.ts) lo suma a su documento: un negocio encaja por su nombre, su
    categoría… o por lo que vende. `$1` es la ciudad que se ve (la de negocios()). */
@@ -85,9 +87,9 @@ export async function porQue(E: Entendido, o: { punto: Punto; ids: string[]; use
   const r = await db().query<Razon & { biz: string }>(
     `select distinct on (i.business_id) i.business_id as biz, i.name, i.unit,
             case when i.module = 'menu' then coalesce(oferta_precio(i.id, $4::uuid), i.price_cents) end as cents
-       from (select x.id, x.search_doc as doc from items x where x.business_id = any($2::text[]) and x.search_doc @@ to_tsquery('simple', $3)
+       from (select x.id, x.search_doc as doc from items x where x.business_id = any($2::text[]) and x.removed_at is null and x.module in ('menu', 'svc') and x.search_doc @@ to_tsquery('simple', $3)
              union all
-             select x.id, al.alias_doc from service_templates al join items x on x.template_id = al.id and x.business_id = any($2::text[])
+             select x.id, al.alias_doc from service_templates al join items x on x.template_id = al.id and x.removed_at is null and x.business_id = any($2::text[])
                join businesses ab on ab.id = x.business_id join categories ak on ak.id = ab.category_id and ak.catalog_on
               where al.alias_doc @@ to_tsquery('simple', $3) and x.search_doc @@ to_tsquery('simple', $3) is not true) h
        join items i on i.id = h.id
@@ -116,7 +118,7 @@ export async function platos(E: Entendido, o: OpcionesPlatos): Promise<Platos> {
   const r = await db().query<Plato & { score: number; total: string; cats: Record<string, number> | null; bfoto: string | null }>(
     // nosemgrep: tolatino-sql-con-texto-interpolado — CTE(punto) revisado; REGLA y DESDE fijos; cat, filtro, q, pre y u entran por add() como $n; el orden es una de dos cadenas fijas y el límite un entero acotado
     `${CTE(o.punto)},
-     n as (select b.id, b.name, b.category_id as cat, s.plan = 'pro' as pro, b.modules_on as mods, b.modules_off as off, b.service_radius_mi as zona,
+     n as not materialized (select b.id, b.name, b.category_id as cat, s.plan = 'pro' as pro, b.modules_on as mods, b.modules_off as off, b.service_radius_mi as zona,
                   case when b.geo_publico is null then null else round((st_distance(b.geo_publico, c.center) / 1609.34)::numeric, 1)::float end as mi,
                   negocio_abierto(b.id, t.t) as open ${DESDE}${catNeg} and b.category_id = any(${add([...CATS_PLATOS])}::text[])),
      hit as (select i.id::text as id, n.id as biz, n.name as bname, n.cat, n.pro, i.module = 'menu' as plato, i.name, coalesce(i.descr, '{}'::jsonb) as desc,

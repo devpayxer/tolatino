@@ -56,6 +56,8 @@ Seis categorías no esperan formas de cobro. Tres no llevan alcohol, EBT ni impu
   editó el Super Admin (`updated_by`).
 - H4. Lo que SÍ cambia al encender Hogar, y se prueba: el botón de la tarjeta en la lista, los chips de familia, los sugeridos del panel, el alta (deja de usar los precios de `datos.ts`). Lo que NO cambia: servicios, precios, citas, urgencias y cotizaciones de los negocios que
   ya están. Prueba con todos los de Hogar de la semilla, antes y después.
+- H6 (revisión, 22 dic). **«Gratis» de Hogar se adelanta de P7** (0531, `items.is_free`): sin él, encender Hogar dejaba sin publicar 247 de sus 586 sugeridos (visitas y presupuestos). Solo visita y presupuesto de Hogar ligados al catálogo; lo marca el dueño, nunca un $0 (CZ).
+  Comparado: Thumbtack y Angi (el profesional declara «presupuesto gratis» y sale como etiqueta y filtro). P7 lo extiende a las demás categorías y motores sobre esta misma columna.
 - H5. Alias en Buscar: rama aparte (UNION) con índice GIN sobre la plantilla e índice por `template_id`; nunca un OR que anule el índice de hoy. Medido con EXPLAIN.
 
 ### Porción P · Permisos, Gratis, lo escrito a mano, Fiestas e Iglesias

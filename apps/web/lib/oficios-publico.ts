@@ -17,6 +17,8 @@ export type Rubro = "auto" | "hogar";
 export type OficioPub = { id: string; sec: string | null; name: Bi; desc: Bi; k: string; cents: number; dur: number | null; a: Attrs; opts: { t: Bi; o: { n: Bi; p: number; m: number }[] }[]; foto: string | null;
   /* Mandato B · de qué subcategoría y servicio sugerido sale (null en los propios y en Hogar) y el botón del perfil de SU subcategoría (undefined sin subcategoría o sin perfil: la pantalla sigue con la lógica de hoy). */
   sub: string | null; tpl: string | null; cta?: Cta;
+  /* CZ (0531) · Marcado «Gratis» por el negocio (items.is_free): se reserva sin depósito. */
+  gratis?: boolean;
   /* Lo que pide el perfil de SU subcategoría, ya resuelto con los mismos valores de fábrica que aplica el servidor al reservar (lib/visitas.ts y
      lib/solicitudes.ts): vehículo «req», placa y VIN «no», fotos «opt», síntomas sí, seguro no. undefined = sin perfil (la hoja sigue como hoy). */
   ask?: AskPub;
@@ -63,7 +65,7 @@ export async function oficiosPublico(negocio: string, userId: string | null): Pr
     db().query<{ id: string; name: Bi }>(`select id::text, name from item_sections where business_id = $1 and module = 'svc' and removed_at is null order by sort, item_sections.id`, [negocio]),
     db().query<Omit<OficioPub, "cta" | "ask"> & { cta: Cta | null; perfil: boolean; ask: Ask | null }>(
       `select i.id::text, i.section_id::text as sec, i.name, coalesce(i.descr, '{"es":"","en":""}'::jsonb) as desc, coalesce(i.svc_kind, 'fijo') as k, i.price_cents as cents, i.duration_min as dur,
-              i.svc_attrs as a, i.svc_opts as opts, i.photos[1] as foto, i.subcategory_id as sub, i.template_id::text as tpl, sp.cta, sp.subcategory_id is not null as perfil, sp.ask
+              i.svc_attrs as a, i.svc_opts as opts, i.photos[1] as foto, i.subcategory_id as sub, i.template_id::text as tpl, i.is_free as gratis, sp.cta, sp.subcategory_id is not null as perfil, sp.ask
          from items i left join subcategory_profiles sp on sp.subcategory_id = i.subcategory_id where i.business_id = $1 and ${SERVICIO_VIVO("i")} order by i.sort, i.id`, [negocio]),
     db().query<OficiosPublico["tool"]>(`select labor_rate_cents as rate, warranty_months as "warrM", warranty_miles as "warrMi", same_day_cutoff_h as cut, h24, emergency_eta_min as eta, null::int as zone from trade_settings where business_id = $1`, [negocio]),
     db().query<PolPub>(`select auto_approve as auto, response_min as resp, deposit_cents as dep, cancel_free_h as cxh, expires_h as exp, deposit_kinds as kinds, deposit_big_over_cents as "bigOver", deposit_big_cents as big, deposit_min_price_cents as min from booking_policies where business_id = $1`, [negocio]),
@@ -106,7 +108,8 @@ export async function oficiosPublico(negocio: string, userId: string | null): Pr
 
 /* El depósito de un servicio (diseño depOf): solo si el negocio pide; por forma de cobrar (vacío = todas); un monto más alto
    desde el precio de «trabajo grande»; nunca en «sin cita», grúa, «desde» ni «se cotiza» más que el precio. */
-export function depositoDe(pol: PolPub, s: Pick<OficioPub, "k" | "a">, precio: number) {
+export function depositoDe(pol: PolPub, s: Pick<OficioPub, "k" | "a" | "gratis">, precio: number) {
+  if (s.gratis) return 0; // CZ · «Gratis» no retiene nada
   if (!pol.dep || s.a?.walk || s.k === "grua" || s.k === "emer" || s.k === "plan") return 0;
   if (pol.kinds?.length && !pol.kinds.includes(s.k)) return 0;
   if (pol.min && precio < pol.min) return 0;

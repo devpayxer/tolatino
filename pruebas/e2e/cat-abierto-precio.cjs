@@ -174,6 +174,33 @@ const PONLE = 'Ponle tu precio para que salga en tu página.';
     r = await OFI.oficioGuardar(H, 'new', of({ subcategory_id: null }));
     ok(r && r.ok === true, `sin subcategoría (servicio propio) a $0, visible, como hoy (${msg(r)})`);
 
+    parte('4b · «Gratis» lo marca el negocio (decisión CZ, 0531)');
+    const of0 = of, fil = async (id) => v1(`select is_free as g, sell, price_cents as c, svc_attrs as a from items where id = $1::bigint`, [id]), et = async () => (await v1(`select filter_values as f from businesses where id = $1`, [H])).f.includes('presfree');
+    await q(`delete from items where business_id = $1`, [H]);
+    for (const k of ['pres', 'visita']) {
+      const sk = (await v1(`select subcategory_id as id from subcategory_profiles where subcategory_id like 'NEG-HOGAR-%' and kinds @> array[$1] order by 1 limit 1`, [k])).id, of = (o) => of0({ subcategory_id: sk, ...o });
+      await q(`update businesses set subcategory_ids = array[$2] where id = $1`, [H, sk]);
+      r = await OFI.oficioGuardar(H, 'new', of({ k, gratis: false }));
+      ok(r.ok === false && msg(r) === PONLE, `${k} a $0 sin la marca: no sale (${msg(r)})`);
+      r = await OFI.oficioGuardar(H, 'new', of({ k, gratis: true, a: { cred: true, free: true } }));
+      const x = r.ok ? await fil(r.id) : {};
+      ok(r.ok && x.g && x.sell && x.c === 0 && !x.a.cred && !x.a.free && await sale(VP.SERVICIO_VIVO, r.id) && await et(), `${k} marcado «Gratis»: sale, sin «se descuenta», y el negocio entra al filtro «Presupuesto gratis»`);
+      const id = r.id;
+      r = await OFI.oficioGuardar(H, id, of({ k })); ok(r.ok && (await fil(id)).g, 'editar sin decir nada conserva la marca');
+      r = await SV.servicioVisible(H, id, false); const r2 = await SV.servicioVisible(H, id, true); ok(r.ok && r2.ok && await sale(VP.SERVICIO_VIVO, id), '«Ocultar» y «Mostrar» no la pierden');
+      r = await OFI.oficioGuardar(H, id, of({ k, gratis: false })); ok(r.ok === false && msg(r) === PONLE, 'quitarla sin poner precio se rechaza');
+      r = await OFI.oficioGuardar(H, id, of({ k, gratis: true, cents: 5000 })); ok(r.ok && !(await fil(id)).g && await sale(VP.SERVICIO_VIVO, id), 'con precio, el precio manda y la marca se apaga');
+      r = await OFI.oficioGuardar(H, id, of({ k, gratis: true })); await q(`update items set price_cents = 4500 where id = $1::bigint`, [id]); await q(`update items set price_cents = 0 where id = $1::bigint`, [id]);
+      ok(r.ok && !(await fil(id)).g && !(await sale(VP.SERVICIO_VIVO, id)), 'la base: un precio la apaga y volver a $0 no la devuelve');
+      await q(`delete from items where id = $1::bigint`, [id]);
+    }
+    await q(`update businesses set subcategory_ids = array[$2] where id = $1`, [H, hs]);
+    r = await OFI.oficioGuardar(H, 'new', of({ k: 'emer', cents: 5000, gratis: true })); ok(r.ok === false && /no puede ser gratis/.test(msg(r)), `una emergencia no se marca gratis (${msg(r)})`);
+    r = await OFI.oficioGuardar(H, 'new', of({ gratis: true, a: { x: [{ n: { es: 'Llave', en: '' }, p: 4500, m: 0 }] } })); ok(r.ok === false && /extras/.test(msg(r)), `ni lleva extras con precio (${msg(r)})`);
+    r = await OFI.oficioGuardar(H, 'new', of({ subcategory_id: null, gratis: true })); ok(r.ok && !(await fil(r.id)).g, 'un servicio propio sin subcategoría sigue como antes: a $0 sale y no lleva marca');
+    { const { depositoDe } = cargarApp('apps/web/lib/oficios-publico.ts', stubs), pol = { dep: 5000, kinds: [], min: null, big: null, bigOver: null };
+      ok(depositoDe(pol, { k: 'pres', a: {}, gratis: true }, 0) === 0 && depositoDe(pol, { k: 'pres', a: {} }, 0) === 5000, 'lo gratis no retiene depósito; lo demás, como hoy'); }
+
     parte('5 · La tabla, no la vista');
     await q(`update items set price_cents = 0 where id = $1::bigint`, [s1]);
     await q(`update subcategories set status = 'off' where id = $1`, [SUB]);
@@ -182,10 +209,10 @@ const PONLE = 'Ponle tu precio para que salga en tu página.';
     parte('6 · tienePrecio es la regla de la base, en cada motor y cada forma de cobrar (hallazgo F)');
     const KS = cargarApp('apps/web/lib/catalogo-kinds.ts', stubs), OF = cargarApp('apps/web/lib/oficios.ts', stubs);
     const ATT = [{}, { alt: 3000 }, { alt: 0 }, { rng: [5000, 9000] }, { sz: [2000, 3000, 4000] }], casos = [];
-    for (const cat of [...Object.keys(KS.KINDS_CAT), 'NEG-BELL', 'NEG-TIENDA']) for (const k of new Set([...KS.kindsDe(cat), 'fijo', 'diag', 'cotiza', 'lav'])) for (const cents of [0, 5000]) for (const a of ATT) for (const dur of [null, 30])
-      casos.push({ n: casos.length, cat, k, cents, a, dur, ts: OF.tienePrecio(cat, k, cents, dur, a) });
-    const base = new Map((await q(`select i.n, (${VP.CON_PRECIO_CATALOGO('i')}) as v from (select x.n, x.cents as price_cents, 'S'::text as subcategory_id, null::bigint as template_id, x.k as svc_kind, x.a as svc_attrs
-        from jsonb_to_recordset($1::jsonb) as x(n int, k text, cents int, a jsonb)) i`, [JSON.stringify(casos)])).rows.map((x) => [x.n, x.v]));
+    for (const cat of [...Object.keys(KS.KINDS_CAT), 'NEG-BELL', 'NEG-TIENDA']) for (const k of new Set([...KS.kindsDe(cat), 'fijo', 'diag', 'cotiza', 'lav'])) for (const cents of [0, 5000]) for (const a of ATT) for (const dur of [null, 30]) for (const g of [false, true])
+      casos.push({ n: casos.length, cat, k, cents, a, dur, g, ts: OF.tienePrecio(cat, k, cents, dur, a, g) });
+    const base = new Map((await q(`select i.n, (${VP.CON_PRECIO_CATALOGO('i')}) as v from (select x.n, x.cents as price_cents, 'S'::text as subcategory_id, null::bigint as template_id, x.k as svc_kind, x.a as svc_attrs, x.g as is_free
+        from jsonb_to_recordset($1::jsonb) as x(n int, k text, cents int, a jsonb, g boolean)) i`, [JSON.stringify(casos)])).rows.map((x) => [x.n, x.v]));
     const otras = casos.filter((x) => x.cat !== 'NEG-AUTO'), autoC = casos.filter((x) => x.cat === 'NEG-AUTO');
     const dif = otras.filter((x) => x.ts !== base.get(x.n));
     ok(otras.length > 500 && !dif.length, `fuera de Auto, el código y la base dicen lo mismo en ${otras.length} combinaciones${dif.length ? ` (no: ${JSON.stringify(dif.slice(0, 3))})` : ''}`);
@@ -194,7 +221,7 @@ const PONLE = 'Ponle tu precio para que salga en tu página.';
     // Lo que el validador de Auto deja guardar con precio (limpiarOficio) tiene precio en los dos lados.
     const forma = { fijo: { cents: 4500 }, desde: { cents: 4500 }, goma: { cents: 4500 }, insp: { cents: 4500 }, diag: { cents: 0, a: { alt: 3000 } }, cotiza: { cents: 0, a: { rng: [5000, 9000] } }, lav: { cents: 0, a: { sz: [2000, 3000, 4000] } }, grua: { cents: 9000 } };
     const guard = OF.KINDS.auto.map((k) => { const v = OF.limpiarOficio('auto', { k, dur: 30, ...forma[k] }); return { k, ok: v.ok, ts: v.ok && OF.tienePrecio('NEG-AUTO', v.v.k, v.v.cents, v.v.dur, v.v.a), v: v.ok ? v.v : null }; });
-    const enBase = []; for (const g of guard.filter((z) => z.v)) enBase.push((await v1(`select (${VP.CON_PRECIO_CATALOGO('i')}) as v from (select $1::int as price_cents, 'S'::text as subcategory_id, null::bigint as template_id, $2::text as svc_kind, $3::jsonb as svc_attrs) i`, [g.v.cents, g.v.k, JSON.stringify(g.v.a)])).v);
+    const enBase = []; for (const g of guard.filter((z) => z.v)) enBase.push((await v1(`select (${VP.CON_PRECIO_CATALOGO('i')}) as v from (select $1::int as price_cents, 'S'::text as subcategory_id, null::bigint as template_id, $2::text as svc_kind, $3::jsonb as svc_attrs, false as is_free) i`, [g.v.cents, g.v.k, JSON.stringify(g.v.a)])).v);
     ok(guard.length > 5 && guard.every((g) => g.ok && g.ts) && enBase.every(Boolean), `cada forma de Auto con su precio pasa en los dos lados (${guard.map((g) => g.k).join(', ')})`);
     for (const cat of ['NEG-TRANS', 'NEG-FIESTA']) ok(OF.tienePrecio(cat, 'cotiza', 12000, 30, {}) === true && OF.tienePrecio(cat, 'cotiza', 0, 30, {}) === false, `${cat}: «cotiza» con su «desde» tiene precio sin rango; a $0, no`);
     ok(OF.tienePrecio('NEG-AUTO', 'cotiza', 12000, 30, {}) === false && OF.tienePrecio('NEG-AUTO', 'lav', 12000, 30, {}) === false, 'Auto: «cotiza» sin rango y «lavado» sin tamaños siguen sin tener precio');

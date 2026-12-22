@@ -32,6 +32,8 @@ export type Oficio = {
   sub: string | null; tpl: string | null;
   /* E-1, CA-2a · Ligado a una subcategoría o plantilla del catálogo y sin precio (tienePrecio): no se muestra hasta que el dueño lo pone («Pon el precio»). */
   sinPrecio?: boolean;
+  /* CZ (0531) · El negocio lo marcó «Gratis»: a $0 sí sale y se reserva. */
+  gratis?: boolean;
 };
 export type Herramienta = { rate: number; warrM: number | null; warrMi: number | null; cut: number | null; zone: number | null; h24: boolean; eta: number; bays: number | null };
 export type PolOficio = { auto: boolean; resp: number; dep: number; cxh: number; pick: boolean; exp: number; kinds: string[]; bigOver: number | null; big: number | null; min: number | null };
@@ -68,7 +70,7 @@ export async function oficiosPanel(negocio: string, cat: string): Promise<OfiPan
     db().query<Oficio & { con?: boolean }>(
       `select i.id::text, i.section_id::text as sec, i.name, coalesce(i.descr, '{"es":"","en":""}'::jsonb) as desc, coalesce(i.svc_kind, 'fijo') as k, i.price_cents as cents, i.duration_min as dur,
               i.svc_attrs as a, i.svc_opts as opts, i.photos[1] as foto, not i.sell as oculto, case when i.status = 'hidden' then coalesce(i.hidden_reason, '') end as adm, i.sort, i.subcategory_id as sub, i.template_id::text as tpl,
-              (i.subcategory_id is not null or i.template_id is not null) as con
+              (i.subcategory_id is not null or i.template_id is not null) as con, i.is_free as gratis
          from items i where i.business_id = $1 and i.module = 'svc' and i.removed_at is null and not i.is_extra order by i.sort, i.id`, [negocio]),
     db().query<Herramienta>(`select labor_rate_cents as rate, warranty_months as "warrM", warranty_miles as "warrMi", same_day_cutoff_h as cut, h24, emergency_eta_min as eta, bays from trade_settings where business_id = $1`, [negocio]),
     db().query<PolOficio>(
@@ -94,7 +96,7 @@ export async function oficiosPanel(negocio: string, cat: string): Promise<OfiPan
   if (perfiles.size) { sug = await plantillasDe([...perfiles.keys()]); espec = V; }
   const subNombres = SN;
   // CA-2a, hallazgo E · «Pon el precio» en todo servicio del catálogo (la misma regla que CON_PRECIO_CATALOGO), esté o no encendida la categoría. `con` no sale a la pantalla.
-  const servicios = I.rows.map(({ con, ...s }) => (con && !tienePrecio(cat, s.k, s.cents, s.dur, s.a) ? { ...s, sinPrecio: true } : s));
+  const servicios = I.rows.map(({ con, ...s }) => (con && !tienePrecio(cat, s.k, s.cents, s.dur, s.a, s.gratis) ? { ...s, sinPrecio: true } : s));
   return {
     etq: rubro === "auto" ? await rotulosEsp() : {},
     rubro, secciones: S.rows, servicios, model: x.model, esp: x.esp ?? {}, rentas: R.rows, espec, perfiles: Object.fromEntries(perfiles), sug, subNombres, urgAuto: rubro === "auto" ? Object.entries(EMER_AUTO).map(([k, t]) => ({ k, es: t[0], en: t[1] })) : [],
@@ -182,12 +184,13 @@ export function limpiarOficio(rubro: Rubro, p: { k?: unknown; cents?: unknown; d
 /* E-1 (cambio 2 de docs/diseno/plan/auto-e.md) · «Tener precio», la única función del código (22 dic, hallazgo F: con la categoría). Un servicio ligado a una
    subcategoría o plantilla que no lo tiene (el alta lo crea así: price_cents = 0 y sell = false) no se muestra ni se vende hasta que el dueño pone el
    precio: lo hacen cumplir oficioGuardar, servicioGuardar y servicioVisible (acciones-servicios.ts) y, en la base, CON_PRECIO_CATALOGO (lib/visible-publico.ts).
-   · Toda categoría: price_cents > 0, o el diagnóstico con su precio aparte (alt). Exactamente la regla de la base.
+   · Toda categoría: price_cents > 0, el diagnóstico con su precio aparte (alt), o lo que el negocio marcó «Gratis» (CZ: `gratis` es items.is_free, nunca un
+     $0 a secas). Exactamente la regla de la base.
    · Auto, además, lo que exige limpiarOficio: el rango en «cotiza» (rng), los tres tamaños en «lavado» (sz) y la duración. Solo en Auto: en Transporte y
      Fiestas «cotiza» guarda su «desde» en price_cents, sin rango, y pedírselo lo dejaba sin poder salir nunca.
    Prueba: cat-abierto-precio, parte 6 (cada motor, cada forma, contra la base). */
-export function tienePrecio(cat: string, k: string, cents: number, dur: number | null, a: Attrs | null | undefined): boolean {
-  const x = a ?? {}, precio = Number(cents) > 0 || (k === "diag" && Number(x.alt) > 0);
+export function tienePrecio(cat: string, k: string, cents: number, dur: number | null, a: Attrs | null | undefined, gratis = false): boolean {
+  const x = a ?? {}, precio = Number(cents) > 0 || gratis === true || (k === "diag" && Number(x.alt) > 0);
   if (cat !== "NEG-AUTO") return precio;
   if (k === "cotiza" && !(Array.isArray(x.rng) && x.rng[0] > 0 && x.rng[1] >= x.rng[0])) return false;
   if (k === "lav" && !(Array.isArray(x.sz) && x.sz.length === 3 && x.sz.every((v) => Number(v) > 0))) return false;

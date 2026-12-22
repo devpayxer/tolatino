@@ -1,7 +1,7 @@
 # Servicios de un taller o del hogar · Auto and home services
 
 _Pantallas: Panel › Lo que vendes › **Servicios**, **Taller y estimados** (Auto) o **Visitas, planes y renta** (Hogar) y **Citas**; Super Admin ›
-Negocios › Lo que vende. Versión: 20 dic 2026. Audiencia: negocio. Tema: panel._
+Negocios › Lo que vende. Versión: 22 dic 2026. Audiencia: negocio. Tema: panel._
 
 ## Qué hace
 - **Servicios:** cada servicio dice **cómo se cobra**, y eso es lo que el cliente ve:
@@ -12,6 +12,8 @@ Negocios › Lo que vende. Versión: 20 dic 2026. Audiencia: negocio. Tema: pane
   - Hogar: visita y diagnóstico (se descuenta o es gratis con el arreglo) · precio cerrado · por hora (con mínimo) · por
     medida (pie², cuarto o salida, con mínimo) · presupuesto en tu casa · emergencia 24/7 (con el recargo incluido) · plan
     (cada mes o por temporada).
+  - Hogar, **Gratis:** en una **visita** o un **presupuesto en tu casa** de una de tus especialidades puedes encender **Gratis**. Tu página dice «Gratis», se
+    reserva sin depósito y entras en el filtro «Presupuesto gratis». Dejar el precio en $0 no basta: sin precio y sin esa marca, el servicio no sale.
   - Además: cuánto dura (en minutos u horas, o en días), cómo lo deja el cliente (Auto: espera, lo deja, a domicilio,
     solo sin cita), qué incluye y qué no, extras que se suman al reservar, foto, sección y si sale en la página.
   - «Así lo ve el cliente» muestra el precio y el detalle tal como saldrán en la ficha.
@@ -32,6 +34,9 @@ Negocios › Lo que vende. Versión: 20 dic 2026. Audiencia: negocio. Tema: pane
 | «Se cotiza» sin rango, o el «hasta» menor que el «desde» | No deja guardar: «Pon el rango: desde y hasta.» |
 | Lavado sin el precio de algún tamaño | No deja guardar. |
 | Diagnóstico gratis sin decir cuánto cuesta si no lo arreglan | No deja guardar. |
+| Hogar: dejas una visita o un presupuesto de tu especialidad sin precio y sin marcar **Gratis** | No deja guardarlo a la vista: «Para guardar falta: el precio, o marca «Gratis»». Oculto sí se guarda. |
+| Hogar: le pones precio a un servicio marcado **Gratis** | Manda el precio y la marca se apaga. |
+| Hogar: un servicio **Gratis** con extras con precio | No deja guardar: «Un servicio gratis no lleva extras ni opciones con precio.» |
 | Apagas un servicio | No sale ni se reserva; queda guardado. |
 | Quitas un servicio | Ya no sale; las citas que ya lo pidieron lo conservan. |
 | To'Latino oculta un servicio o pausa Servicios | El panel lo dice con el motivo. |
@@ -39,6 +44,7 @@ Negocios › Lo que vende. Versión: 20 dic 2026. Audiencia: negocio. Tema: pane
 | Alguien del equipo sin acceso a «Lo que vendes» | No puede cambiar nada. |
 
 ## Preguntas frecuentes
+**¿Cómo pongo un presupuesto gratis?** En Servicios, abre el presupuesto o la visita, enciende **Gratis** y guarda. Aplica cuando el servicio es de una de tus especialidades del catálogo; en los demás, el precio en 0 ya sale como «Gratis».
 **¿Cambiar mi tarifa cambia los estimados que ya mandé?** No: cada estimado guarda la tarifa del día en que se mandó.
 **¿Puedo cambiar las opciones que el cliente elige (tipo de aceite, eje)?** Por ahora, escríbenos y lo hacemos.
 **¿Ya me pueden reservar en línea?** Sí: con plan Pro y tus horas puestas, tu página abre el Booking de Auto y Hogar
@@ -53,6 +59,8 @@ Negocios › Lo que vende. Versión: 20 dic 2026. Audiencia: negocio. Tema: pane
   - A **per tire** service (or per sensor or per axle) is charged per unit: the customer picks the quantity when booking and the total is price × quantity.
   - Home: visit and diagnosis (deducted or free with the repair) · fixed price · hourly (with a minimum) · by measure (sq ft, room or outlet, with
     a minimum) · estimate at your home · 24/7 emergency (with the surcharge included) · plan (every month or by season).
+  - Home, **Free:** on a **visit** or an **estimate at your home** from one of your specialties you can turn on **Free**. Your page says “Free”, it is booked with
+    no deposit and you show in the “Free estimate” filter. Leaving the price at $0 isn’t enough: with no price and without that mark, the service doesn’t show.
   - Also: how long it takes (in minutes or hours, or in days), how the customer leaves it (Auto: waits, drops off, at home, walk-in only), what is
     included and what isn't, extras that are added when booking, photo, section and whether it shows on the page.
   - «How the customer sees it» shows the price and the detail the way they will appear on the page.
@@ -72,6 +80,9 @@ Negocios › Lo que vende. Versión: 20 dic 2026. Audiencia: negocio. Tema: pane
 | «Quoted» with no range, or the «to» lower than the «from» | It doesn't let you save: «Set the range: from and to.» |
 | Wash without the price for one of the sizes | It doesn't let you save. |
 | Free diagnosis without saying how much it costs if they don't fix it | It doesn't let you save. |
+| Home: you leave a visit or estimate from your specialty with no price and without marking **Free** | It can’t be saved as visible: “To save, add: the price, or mark “Free””. Hidden, it can be saved. |
+| Home: you set a price on a service marked **Free** | The price wins and the mark turns off. |
+| Home: a **Free** service with priced extras | It doesn’t let you save: “A free service can’t have priced extras or options.” |
 | You turn a service off | It doesn't show or get booked; it stays saved. |
 | You remove a service | It no longer shows; appointments that already requested it keep it. |
 | To'Latino hides a service or pauses Services | The dashboard says so with the reason. |
@@ -79,6 +90,7 @@ Negocios › Lo que vende. Versión: 20 dic 2026. Audiencia: negocio. Tema: pane
 | A team member without access to «What you sell» | They can't change anything. |
 
 ### FAQ
+**How do I offer a free estimate?** In Services, open the estimate or visit, turn on **Free** and save. It applies when the service is from one of your catalog specialties; on the others, a price of 0 already shows as “Free”.
 **Does changing my rate change the estimates I already sent?** No: each estimate keeps the rate of the day it was sent.
 **Can I change the options the customer chooses (type of oil, axle)?** For now, write to us and we'll do it.
 **Can people already book me online?** Yes: with the Pro plan and your hours set, your page opens Booking for Auto and Home (see

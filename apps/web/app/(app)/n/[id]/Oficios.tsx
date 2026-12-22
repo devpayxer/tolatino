@@ -71,6 +71,7 @@ export function compatCasa(op: OficiosPublico, c: Casa | null, es: boolean) {
 /* El depósito que verá el cliente (diseño depOf; el servidor decide el de verdad). */
 export function depositoVer(op: OficiosPublico, s: OficioPub, precio: number) {
   const pol = op.pol;
+  if (s.gratis) return 0;
   if (!pol.dep || s.a?.walk || ["grua", "emer", "plan"].includes(s.k)) return 0;
   if (pol.kinds?.length && !pol.kinds.includes(s.k)) return 0;
   if (pol.min && precio < pol.min) return 0;

@@ -45,6 +45,11 @@ export function detalleL(r: "auto" | "hogar", s: S, es: boolean) {
 export const PRE_K: Record<string, string[]> = { auto: ["desde", "cotiza"], hogar: ["visita", "hora", "area"] };
 export const puedePre = (rubro: string | null | undefined, k: string): boolean => !!rubro && (PRE_K[rubro] ?? []).includes(k);
 
+/* 22 dic (decisión CZ, 0531) · Qué formas puede marcar «Gratis» el negocio (items.is_free): en Hogar, la visita y el presupuesto en tu casa. Es un dato que pone
+   él, nunca un precio en $0. Una sola regla para el panel (Oficios.tsx) y el servidor (oficioGuardar). Las demás categorías, con la porción P de CA-7a. */
+export const GRATIS_K: Record<string, string[]> = { hogar: ["visita", "pres"] };
+export const puedeGratis = (rubro: string | null | undefined, k: string): boolean => !!rubro && (GRATIS_K[rubro] ?? []).includes(k);
+
 /* Cierre de Auto (decisión CT) · La cantidad de un servicio que se cobra por unidad: por goma (svc_kind 'goma' sin otra unidad, o per 'goma'), por
    sensor o por eje (per, solo en fijo, desde y goma, como lo guarda lib/oficios.ts). Una sola regla para la pantalla y el servidor (lib/visitas.ts
    calcularVisita). Sin unidad, la cantidad es 1. Comparado: Discount Tire y Costco Tire (se elige cuántas, precio por llanta instalada). */

@@ -9,7 +9,7 @@
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
 const { chromium } = require('playwright');
-const { cargarApp } = require('../lib/ts-servidor.cjs');
+const { cargar, cargarApp } = require('../lib/ts-servidor.cjs');
 const { Client } = require(path.join(__dirname, '..', '..', 'apps/web/node_modules/pg'));
 const B = ENT.B, CAT = 'NEG-HOGAR', ADM = '5705550199', DUENO = '5705550222', NEG = 'plomeria-rodriguez';
 const CAP = process.env.PRUEBAS_CAPTURAS || path.join(ENT.RAIZ, 'docs', 'capturas', 'hogar'); fs.mkdirSync(CAP, { recursive: true });
@@ -78,13 +78,26 @@ async function enLaBase() {
     const mio = await v1(`select svc_opts as opts, template_id::text as tpl, subcategory_id as sub, sell from items where business_id = $1 and template_id = $2`, [NEG, fuga.id]);
     ok(r.ok && mio.tpl === fuga.id && JSON.stringify(mio.opts) === '[]', 'encendida: el sugerido se agrega con su precio; las opciones de la lista NO se copian');
 
+    // «Presupuesto en tu casa» de la lista (204 sugeridos «pres» y 43 «visita»): con la marca «Gratis» del dueño se publica y se reserva; a $0 sin ella, no (decisión CZ; las
+    // reglas, una a una, en cat-abierto-precio 4b).
+    const VP = cargar('apps/web/lib/visible-publico.ts'), pres = (await v1(`select id::text, name from service_templates where subcategory_id = 'NEG-HOGAR-02' and svc_kind = 'pres' and status = 'on' order by sort limit 1`));
+    const gr = (o) => AO.oficioGuardar(NEG, 'new', forma({ name: pres.name.es, en: '', k: 'pres', cents: 0, template_id: pres.id, ...o }));
+    r = await gr({}); ok(!r.ok && /Ponle tu precio/.test(r.mensaje.es), `un presupuesto sugerido a $0, sin decir nada, no sale (${r.mensaje?.es})`);
+    r = await gr({ gratis: true });
+    ok(r.ok && (await v1(`select (${VP.SERVICIO_VIVO('i')}) as v from items i where i.id = $1`, [r.id])).v && (await v1(`select filter_values @> array['presfree'] as v from businesses where id = $1`, [NEG])).v, 'marcado «Gratis», sale en la ficha y el negocio entra en «Presupuesto gratis»');
+    const VI = cargarApp('apps/web/lib/visitas.ts', { 'apps/web/lib/db.ts': DB }), horas = () => conSp(() => VI.horasVisita(NEG, { svc: r.id, opts: {}, adds: [], z: null, w: null, n: 1 }, 1, null)), h1 = await horas();
+    await q(`update items set is_free = false where id = $1`, [r.id]);
+    ok(h1 && (await horas()) === null, 'y se reserva (da horas); sin la marca, el mismo servicio a $0 no da ninguna');
+    await q(`update items set is_free = true where id = $1`, [r.id]);
+    ok((await v1(`select count(*)::int as n from service_templates where svc_kind in ('pres', 'visita') and subcategory_id like 'NEG-HOGAR-%'`)).n === 247, 'los 247 sugeridos de visita y presupuesto pueden marcarse');
+
     // El alta: todo sin precio y sin vender, sin opciones y sin lo apagado aunque se pida.
     const otro = (await v1(`select id from businesses where category_id = $1 and status = 'active' and id <> $2 order by id limit 1`, [CAT, NEG])).id;
     await q(`update businesses set subcategory_ids = array['NEG-HOGAR-53', 'NEG-HOGAR-02'] where id = $1`, [otro]);
     const AC = cargarApp('apps/web/lib/onb/alta-catalogo.ts', { 'apps/web/lib/db.ts': DB });
     const nAlta = await conSp(() => AC.altaCatalogo(C, { cat: CAT, negocio: otro, ciudad: neg.ciudad, actor: yo, op: 'casa', tpls: [cam.id, T.get('NEG-HOGAR-53/configuracion_de_camaras_en_tu_celular').id, fuga.id], cust: [] }));
-    const filas = (await q(`select i.price_cents as cents, i.sell, i.svc_opts as opts, t.status, t.key from items i join service_templates t on t.id = i.template_id where i.business_id = $1`, [otro])).rows;
-    ok(nAlta === 2 && filas.length === 2 && filas.every((f) => f.cents === 0 && !f.sell && JSON.stringify(f.opts) === '[]' && f.status === 'on'), `el alta crea 2 filas sin precio, sin vender y sin opciones; el que pide permiso no se crea (${filas.map((f) => f.key)})`);
+    const filas = (await q(`select i.price_cents as cents, i.sell, i.is_free as gratis, i.svc_opts as opts, t.status, t.key from items i join service_templates t on t.id = i.template_id where i.business_id = $1`, [otro])).rows;
+    ok(nAlta === 2 && filas.length === 2 && filas.every((f) => f.cents === 0 && !f.sell && !f.gratis && JSON.stringify(f.opts) === '[]' && f.status === 'on'), `el alta crea 2 filas sin precio, sin vender y sin opciones; el que pide permiso no se crea (${filas.map((f) => f.key)})`);
 
     // H5 · Alias en Buscar: la plantilla, no la fila. «quitar aislamiento» no está en el nombre «Retiro de aislamiento viejo».
     const ais = T.get('NEG-HOGAR-27/retiro_de_aislamiento_viejo'), c = await v1(`select st_y(center::geometry) as lat, st_x(center::geometry) as lng from cities where id = $1`, [neg.ciudad]);
@@ -103,11 +116,17 @@ async function enLaBase() {
     e = await busca('quitar aislamiento');
     ok(e.s === 0 && !e.n && !e.z, 'apagada la categoría, los alias no cuentan');
     await enciende(true);
-    // Medido: la rama del alias entra por sus índices y la del nombre sigue usando el suyo.
-    await C.query('set local enable_seqscan = off');
-    const plan = (await q(`explain ${BP.NEGOCIOS_POR_PLATO('$2')}`, [neg.ciudad, 'quitar:*A & aislamiento:*A'])).rows.map((x) => x['QUERY PLAN']).join('\n');
-    await C.query('set local enable_seqscan = on');
-    ok(/service_templates_alias_gin/.test(plan) && /items_template_idx/.test(plan) && /items_search_gin/.test(plan), 'EXPLAIN: el alias entra por service_templates_alias_gin e items_template_idx, y el nombre sigue por items_search_gin');
+    // H5 · Las TRES consultas (negocios, platos y la razón de la fila), con el SQL que de verdad manda la app: la rama del alias entra por sus índices y la del nombre
+    // sigue usando los suyos. En una base chica el planificador prefiere leer la tabla: sin esa opción se ve si el índice se PUEDE usar (con `n` materializado, o sin
+    // «removed_at is null» en porQue(), no se puede). Medido aparte con 120,000 servicios y sin forzar nada: buscar-platos.ts.
+    const capt = [], BPc = cargarApp('apps/web/lib/buscar-platos.ts', { 'apps/web/lib/db.ts': { db: () => ({ query: async (t, p) => { capt.push([t, p]); return q(t, p); } }) } }), E5 = await BU.entender('quitar aislamiento');
+    await BPc.platos(E5, { punto }); await BPc.porQue(E5, { punto, ids: [NEG] });
+    ok(capt.length >= 2, 'el SQL de platos() y de porQue(), capturado');
+    const plan = async (t, p) => { await C.query('set local enable_seqscan = off'); const r = (await q(`explain ${t}`, p)).rows.map((x) => x['QUERY PLAN']).join('\n'); await C.query('set local enable_seqscan = on'); return r; };
+    for (const [n, t, p] of [['negocios()', BP.NEGOCIOS_POR_PLATO('$2'), [neg.ciudad, 'quitar:*A & aislamiento:*A']], ['platos()', ...capt.find(([t]) => /hit as \(/.test(t))], ['porQue()', ...capt.find(([t]) => /distinct on/.test(t))]]) {
+      const x = await plan(t, p);
+      ok(/service_templates_alias_gin/.test(x) && /items_template_idx/.test(x) && (n === 'porQue()' ? /items_search_gin|Bitmap Index Scan on items_biz_idx|items_biz_idx on items x\b/ : /items_search_gin/).test(x) && !/items_pkey on items x\b/.test(x) && !/Seq Scan on (items|service_templates)\b/.test(x), `EXPLAIN de ${n}: el alias entra por service_templates_alias_gin e items_template_idx, el nombre por su índice, y nadie lee la tabla entera`);
+    }
   } finally { await C.query('rollback').catch(() => {}); await C.end(); }
 }
 
@@ -135,6 +154,7 @@ async function hastaD1(p, tel, subs, nombre) {
 (async () => {
   console.log('\n1 · En la base y en el servidor'); await enLaBase();
   const ON0 = sql(`select catalog_on from categories where id = '${CAT}'`);
+  const FV0 = sql(`select filter_values from businesses where id = '${NEG}'`);
   ok(ON0 === 'f', 'Hogar está apagada');
   const { telLibre } = require('../lib/negocio-nuevo.cjs');
   const br = await chromium.launch(), err = []; 
@@ -182,6 +202,24 @@ async function hastaD1(p, tel, subs, nombre) {
       await p.goto(B + `/panel/${NEG}/vendes/servicios`); ok(await contiene(p, 'SUGERIDOS PARA TU NEGOCIO') && await contiene(p, 'Reparación de fuga'), `${d}: el panel sugiere los de sus especialidades`);
       await cabe(p, `panel ${d}`); await foto(p, `on-${d}-1-panel-sugeridos`, 'SUGERIDOS PARA TU NEGOCIO');
     }
+    // «Gratis» (decisión CZ) · Un presupuesto sugerido no se guarda a la vista sin precio; con la marca del dueño, sale en su página con esa palabra.
+    const PRES = 'Cambio de tubería de agua', tPres = sql(`select id from service_templates where subcategory_id = 'NEG-HOGAR-02' and name->>'es' = '${PRES}'`);
+    for (const [d, o] of [['esc', ESC], ['tel', TEL]]) { // el teléfono, de último: es el que lo guarda
+      const p = d === 'tel' ? due : await nueva(o); if (d === 'esc') await entrar(p, DUENO);
+      const v = (l) => l.filter({ visible: true }).first();
+      await p.goto(B + `/panel/${NEG}/vendes/servicios`); await contiene(p, 'SUGERIDOS PARA TU NEGOCIO'); await v(p.getByText(/^Plomería · \d+$/)).click();
+      await v(p.getByText(/^Ver los \d+ sugeridos$/)).click(); await v(p.getByText(PRES, { exact: true })).click();
+      ok(await contiene(p, 'Para guardar falta: el precio, o marca «Gratis».') && !(await texto(p)).includes('0 = GRATIS'), `${d}: a $0 dice que falta el precio o marcar «Gratis»`);
+      await v(p.locator('[role="switch"][aria-label="Gratis"]')).click();
+      ok(await contiene(p, 'Tu página dice «Gratis» y se reserva sin depósito.') && !(await texto(p)).includes('Para guardar falta') && !(await texto(p)).includes('LA VISITA PARA MEDIR'), `${d}: marcado, ya se puede guardar y no pide precio`);
+      await cabe(p, `gratis ${d}`); await v(p.getByText('Tu página dice «Gratis» y se reserva sin depósito.')).evaluate((x) => x.scrollIntoView({ block: 'center' })); await p.waitForTimeout(300); await p.screenshot({ path: path.join(CAP, `on-${d}-4-gratis.png`) });
+      if (d === 'esc') { await p.context().close(); continue; }
+      await v(p.getByRole('button', { name: 'Agregar', exact: true }).last()).click();
+      ok(await espera(() => sql(`select is_free and sell and price_cents = 0 from items where business_id = '${NEG}' and template_id = ${tPres} and removed_at is null`) === 't'), 'guardado con la marca, a la vista');
+      await cli.goto(B + `/n/${NEG}?tab=svc`); ok(await contiene(cli, PRES), 'la ficha lo enseña');
+      ok(/Cambio de tubería de agua.{0,220}Gratis/.test(await texto(cli)), 'con la palabra «Gratis»');
+      await cli.getByText(PRES).filter({ visible: true }).first().evaluate((x) => x.scrollIntoView({ block: 'center' })); await cli.waitForTimeout(450); await cli.screenshot({ path: path.join(CAP, 'on-tel-5-ficha-gratis.png') });
+    }
     await cli.goto(B + '/c/hogar'); ok((await contieneN(cli, 'electricidad y clima')), 'la categoría enseña los chips de familia');
     const tc = (await texto(cli)).replace(/\u00ad/g, '');
     ok((tc.match(/QUÉ NECESITAS/g) ?? []).length <= 1 && !tc.includes('Electricista Calefacción'), 'reemplazan la fila de 12 que Hogar ya traía: no salen las dos');
@@ -200,6 +238,7 @@ async function hastaD1(p, tel, subs, nombre) {
     console.log('hogar-catalogo: OK');
   } finally {
     await br.close().catch(() => {});
+    sql(`delete from items where business_id = '${NEG}' and is_free; update businesses set filter_values = '${FV0}' where id = '${NEG}'`);
     sql(`update categories set catalog_on = ${ON0 === 't'} where id = '${CAT}'`);
   }
 })().catch((e) => { console.error(e); process.exit(1); });

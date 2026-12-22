@@ -30,15 +30,16 @@ export const SERVICIO_VIVO = (i: string) => `${i}.module = 'svc' and ${CON_PRECI
    ligado a una subcategoría o a una plantilla no sale a $0 (salvo el diagnóstico con su precio aparte). 22 dic (hallazgo E) · Ya NO depende de que la
    categoría tenga la experiencia encendida (catalog_on): esas dos columnas solo las pone el catálogo, así que apagar una categoría (Auto incluida) no deja
    salir ni reservar a $0 lo que nació sin precio. Es la regla de PLATO_VIVO, PRODUCTO_MERCADO_VIVO y el disparador de la 0522. Solo lee la fila: ninguna
-   consulta más. La repiten tal cual perfil_fuerza (0524, con `i`) y, en el código, tienePrecio (lib/oficios.ts); guardián servicioSinPrecioOculto. La leen
+   consulta más. La otra excepción (decisión CZ, 0531): lo que el negocio marcó «Gratis» (items.is_free); $0 sin la marca sigue sin salir. La marca solo la
+   escribe oficioGuardar, de lo que el dueño toca. La repiten tal cual perfil_fuerza (0531, con `i`) y, en el código, tienePrecio (lib/oficios.ts); guardián servicioSinPrecioOculto. La leen
    las fichas y Buscar (SERVICIO_VIVO) y cada motor al reservar (visitas, citas-salud, fiestas-reservas, viajes, noche-reservas, inscripciones). */
 export const CON_PRECIO_CATALOGO = (i: string) =>
-  `not (${i}.price_cents <= 0 and (${i}.subcategory_id is not null or ${i}.template_id is not null) and not (coalesce(${i}.svc_kind, '') = 'diag' and coalesce((${i}.svc_attrs->>'alt')::int, 0) > 0))`;
+  `not (${i}.price_cents <= 0 and (${i}.subcategory_id is not null or ${i}.template_id is not null) and not (coalesce(${i}.svc_kind, '') = 'diag' and coalesce((${i}.svc_attrs->>'alt')::int, 0) > 0) and not ${i}.is_free)`;
 /* E-1 (cambios 5 y 18), CA-2a · Cuántos servicios tiene un negocio para el panel, el Super Admin, Publica y la fuerza del perfil. Con filas de servicio del
    catálogo (ligadas a una subcategoría o plantilla, quitadas o no), o con filas de servicio en una categoría que cuenta también las filas sin ligar
    (categories.counts_loose_rows, 0529: hoy solo Auto, cuyos talleres de antes las tienen; que una categoría tenga su catálogo cargado no cambia su cuenta): los que se ven en su página (con precio). Todo lo demás, y los negocios viejos que solo tienen el JSON: el JSON
    category_attrs.items, como antes. No mira catalog_on (hallazgo E): apagar la categoría no cambia la cuenta. `b` es el alias de businesses. La función SQL
-   perfil_fuerza (0529) repite esta regla. */
+   perfil_fuerza (0531) repite esta regla. */
 export const SERVICIOS_CONTADOS = (b: string) =>
   `(case when exists (select 1 from items ic where ic.business_id = ${b}.id and ic.module = 'svc' and (ic.subcategory_id is not null or ic.template_id is not null))
            or (exists (select 1 from items ic where ic.business_id = ${b}.id and ic.module = 'svc')

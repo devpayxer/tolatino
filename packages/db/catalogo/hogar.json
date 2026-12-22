@@ -3028,6 +3028,7 @@
       }
      ],
      "fuera": {
+      "key_de_la_lista": "diagnostico_de_electrodomestico",
       "seccion": "Diagnóstico",
       "grupos": [
        {
