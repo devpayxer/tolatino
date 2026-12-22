@@ -2,7 +2,7 @@ import { VE_LA_CASA } from "./lugar-pedido";
 import "server-only";
 import { diasEspeciales, rangosDia } from "./dias-especiales";
 import type { PoolClient } from "pg";
-import { comisionDeRegla, registrarRetencion, retenerPedido, soltarRetencion, soltarSuelta, SWEEP, tarjetaDe, vendedorDeOperacion, type Retenida } from "./cobros";
+import { anotarDevolucionPago, comisionDeRegla, ejecutarDevolucionPago, registrarRetencion, retenerPedido, soltarRetencion, soltarSuelta, SWEEP, tarjetaDe, vendedorDeOperacion, type Retenida } from "./cobros";
 import { alcoholOkSql, datoPublico, decidirAlcohol, decisionDeOperacion, edadAlPedir, errorAlcohol, esAlcoholSql, VENTA_NEGOCIO_SQL } from "./alcohol-venta";
 import type { MotivoAlcohol } from "./alcohol-comun";
 import { sinSoltarCliente, soltadaO, vistaSoltada, type Soltada, type SoltadaVista } from "./devolucion-cancelar";
@@ -355,11 +355,14 @@ async function totales(c: Q, opId: string): Promise<Totales> {
 /* Seguridad · S-02 · quien: quién pide (los cobros tienen RLS: sin declarar se leería «nada retenido» y no se cobraría). El cliente que aprueba el peso, el
    negocio que da el paso o repara; sin nadie con acceso a los cobros (el repartidor, DoorDash), el sistema. */
 export async function liquidarMercado(opId: string, quien: Acceso = { sistema: "liquidar-mercado" }): Promise<{ cobrado: number; liberado: number }> {
-  const P = (await qAcceso<{ id: string; pi: string; held: number; num: string; kind: string; uid: string; biz: string; city: string }>(quien,
-    `select p.id::text, p.stripe_payment_intent as pi, p.held_cents as held, o.number as num, p.kind, p.user_id::text as uid, p.business_id as biz, p.city_id as city from payments p join operations o on o.id = p.operation_id
-      where p.operation_id = $1::bigint and p.kind in ('full', 'extra') and p.status = 'held' order by p.kind = 'full' desc, p.id`, [opId])).rows;
-  if (!P.length) return { cobrado: 0, liberado: 0 };
-  const t = await txAcceso(quien, (c) => totales(c, opId)), retenido = P.reduce((n, p) => n + p.held, 0);
+  // A-1 · Solo cobra si el pedido, leído bajo candado, todavía se cobra (SE_COBRA). La pasarela va fuera de la transacción: si alguien lo cancela justo
+  // después, lo cobrado se devuelve entero (al final y, si el proceso muere, repararMercado).
+  const ini = await txAcceso(quien, async (c) => {
+    const { o, P: T } = await tomarCobros(c, opId), P = [...T.filter((p) => p.kind === "full"), ...T.filter((p) => p.kind !== "full")].filter((p) => p.st === "held");
+    return o && P.length && SE_COBRA(o) ? { num: o.num, P, t: await totales(c, opId) } : null;
+  });
+  if (!ini) return { cobrado: 0, liberado: 0 };
+  const { P, t, num } = ini;
   // Lo ya cobrado de esta orden (un reintento después de una captura a medias) cuenta: nunca se cobra dos veces lo mismo.
   let resto = Math.max(0, Math.min(t.real, t.ret) - t.cobrado);
   // BO · La comisión con la regla que el pedido congeló (comisionDeRegla) + el cargo de servicio y el pequeño del cliente (enteros a To'Latino).
@@ -375,7 +378,7 @@ export async function liquidarMercado(opId: string, quien: Acceso = { sistema: "
       // 26 nov (LAUNCH «el dinero dice lo que pasó» (1)) · Por cobros › soltarSuelta con su fila: la que Stripe ya había cobrado queda 'captured' con lo que
       // capturó (cuenta como cobrado: el aviso dice lo que de verdad se cobró) y el equipo de dinero tiene su alerta; la que no se suelta la sigue soltando
       // repararMercado, ya no en silencio: al tope (SUELTA_INTENTOS) alerta, y la alerta se cierra sola cuando se suelta. Guardián liberarSoloPorLaRegla.
-      const r = await soltarSuelta(p.pi, { que: { es: `Pedido del mercado ${p.num} (al liquidar no quedaba nada que cobrar de esta retención)`, en: `Market order ${p.num} (nothing was left to charge from this hold at settlement)` },
+      const r = await soltarSuelta(p.pi, { que: { es: `Pedido del mercado ${num} (al liquidar no quedaba nada que cobrar de esta retención)`, en: `Market order ${num} (nothing was left to charge from this hold at settlement)` },
         monto: p.held, persona: p.uid, negocio: p.biz, ciudad: p.city, pago: p.id, luego: "sigue" });
       if (r.e === "cobrada") { cobrado += r.cobrado; liberado += Math.max(0, p.held - r.cobrado); continue; }
       if (r.e !== "liberada") { falla = true; continue; }
@@ -402,17 +405,85 @@ export async function liquidarMercado(opId: string, quien: Acceso = { sistema: "
     svcResto = Math.max(0, svcResto - (an ? an.svc : svc));
     resto = Math.max(0, resto - (an ? an.amt : monto));
   }
-  if (falla || (!cobrado && !liberado)) return { cobrado, liberado };
-  const num = P[0]!.num;
+  if (!cobrado && (falla || !liberado)) return { cobrado, liberado };
   const hecho = await txAcceso(quien, async (c) => {
-    if ((await c.query(`select 1 from payments where operation_id = $1::bigint and kind in ('full', 'extra') and status = 'held'`, [opId])).rowCount) return false;
+    const { o, P: T } = await tomarCobros(c, opId);
+    if (o && !SE_COBRA(o)) { // lo cancelaron mientras la pasarela cobraba: queda dicho lo que se cobró y se devuelve entero
+      if (cobrado) await ev(c, opId, "payment_captured", "system", null, { es: `Se cobraron ${money(cobrado)} mientras el pedido se cancelaba: se devuelven`, en: `${money(cobrado)} charged while the order was being cancelled: it is refunded` });
+      return "cancelado" as const;
+    }
+    if (falla || T.some((p) => p.st === "held")) return false;
     await c.query(`update operations set pay_status = case when $2::boolean then 'captured' else 'released' end, details = details || jsonb_build_object('settled_at', now()) where id = $1::bigint`, [opId, cobrado > 0 || t.cobrado > 0]);
     if (cobrado) await ev(c, opId, "payment_captured", "system", null, { es: `Se cobraron ${money(cobrado)}${liberado ? ` y se liberaron ${money(liberado)}` : ""}`, en: `${money(cobrado)} charged${liberado ? ` and ${money(liberado)} released` : ""}` });
     else await ev(c, opId, "payment_released", "system", null, { es: `Se liberaron ${money(liberado)}`, en: `${money(liberado)} released` });
     return true;
   });
+  if (hecho === "cancelado") { await devolverCancelado(opId); return { cobrado: 0, liberado }; }
   if (hecho && cobrado) await avisar(num, "merc_cobrado", { monto: money(cobrado), libre: liberado ? { es: ` · se liberan ${money(liberado)}`, en: ` · ${money(liberado)} released` } : "" });
   return { cobrado, liberado };
+}
+
+/* ── A-1 · Un pedido del mercado que se cancela no cuesta nada, gane quien gane la carrera ── */
+/* Lo que se cobra: aceptado, terminado o cerrado porque nadie abrió. Lo demás se suelta (soltarMercado) y, si ya se cobró, se devuelve. */
+const NADIE = "enc_nadie";
+const SE_COBRA = (o: { status: string; motivo: string | null }) => ["confirmed", "done"].includes(o.status) || (o.status === "cancelled" && o.motivo === NADIE);
+/* El orden de candados del proyecto: primero los cobros (por id), después el pedido; y el estado se lee con los dos tomados. */
+async function tomarCobros(c: PoolClient, opId: string) {
+  const P = (await c.query<{ id: string; st: string; kind: string; pi: string; held: number; amt: number; ref: number; uid: string; biz: string; city: string }>(
+    `select id::text, status as st, kind, stripe_payment_intent as pi, coalesce(held_cents, amount_cents) as held, amount_cents as amt, refunded_cents as ref, user_id::text as uid, business_id as biz, city_id as city
+       from payments where operation_id = $1::bigint and kind in ('full', 'extra') order by payments.id for update`, [opId])).rows;
+  const o = (await c.query<{ num: string; status: string; motivo: string | null }>(`select number as num, status, cancel_reason as motivo from operations where id = $1::bigint and kind = 'market_order' for update`, [opId])).rows[0];
+  return { o, P };
+}
+/* Suelta TODAS las retenciones vivas del pedido: la del OK por más («extra», por soltarSuelta con su fila) y la primera («full», por soltarRetencion).
+   Dice lo que quedó en la base: si una no se pudo soltar, nunca «liberada» (retenido > 0; el barrido la vuelve a soltar), y «cobrada» si la pasarela ya
+   la había cobrado. Lo llama quien ya cerró el pedido. */
+export type SoltadaMerc = Soltada & { liberado: number; retenido: number; cobrado: number };
+export async function soltarMercado(opId: string, motivo: Bi = SWEEP): Promise<SoltadaMerc> {
+  const quien: Acceso = { sistema: "soltar-mercado" };
+  const H = (await qAcceso<{ id: string; kind: string; pi: string; held: number; num: string; uid: string; biz: string; city: string }>(quien,
+    `select p.id::text, p.kind, p.stripe_payment_intent as pi, coalesce(p.held_cents, p.amount_cents) as held, o.number as num, p.user_id::text as uid, p.business_id as biz, p.city_id as city
+       from payments p join operations o on o.id = p.operation_id where p.operation_id = $1::bigint and o.kind = 'market_order' and p.kind in ('full', 'extra') and p.status = 'held' order by p.id`, [opId])).rows;
+  if (!H.length) return { e: "nada", monto: 0, liberado: 0, retenido: 0, cobrado: 0 };
+  for (const p of H.filter((x) => x.kind === "extra")) {
+    const r = await soltarSuelta(p.pi, { que: { es: `Pedido del mercado ${p.num} (${motivo.es}; lo de más retenido con su OK)`, en: `Market order ${p.num} (${motivo.en}; the extra held with their OK)` },
+      monto: p.held, persona: p.uid, negocio: p.biz, ciudad: p.city, pago: p.id, luego: "sigue" });
+    if (r.e !== "liberada") continue;
+    const u = await qAcceso(quien, `update payments set status = 'released', released_at = now(), updated_at = now() where id = $1::bigint and status = 'held'`, [p.id]);
+    if (u.rowCount) await ev(db(), opId, "payment_released", "system", null, { es: `Se liberaron ${money(p.held)} retenidos con su OK`, en: `${money(p.held)} held with their OK was released` });
+  }
+  const s = H.some((x) => x.kind === "full") ? await soltarRetencion(opId, motivo) : null;
+  // Lo que pasó se lee de la base (otro pudo cobrar o soltar mientras tanto), y el pedido lo dice igual: nunca 'released' con una retención viva.
+  const f = (await qAcceso<{ libre: number; sigue: number; cob: number }>(quien,
+    `select coalesce(sum(case when status = 'released' then coalesce(held_cents, amount_cents) when status = 'held' then 0 else coalesce(held_cents, amount_cents) - amount_cents end), 0)::int as libre,
+            coalesce(sum(coalesce(held_cents, amount_cents)) filter (where status = 'held'), 0)::int as sigue,
+            coalesce(sum(amount_cents) filter (where status in ('captured', 'partially_refunded', 'refunded')), 0)::int as cob from payments where id = any($1::bigint[])`, [H.map((x) => x.id)])).rows[0]!;
+  await qAcceso(quien, `update operations o set pay_status = case when exists (select 1 from payments p where p.operation_id = o.id and p.status = 'held') then 'held' when exists (select 1 from payments p where p.operation_id = o.id and p.status = 'captured') then 'captured' else 'released' end
+    where o.id = $1::bigint and o.pay_status in ('held', 'released') and not exists (select 1 from payments p where p.operation_id = o.id and p.status in ('partially_refunded', 'refunded'))`, [opId]);
+  return { ...(s?.regla ? { regla: s.regla } : {}), e: f.cob > 0 ? "cobrada" : f.sigue > 0 ? "retenida" : "liberada", monto: f.cob || f.sigue, liberado: f.libre, retenido: f.sigue, cobrado: f.cob };
+}
+/* La pasarela cobró y el pedido quedó cancelado: vuelve todo lo que queda cobrado, una vez por cobro (llave mcx-<pedido>-p<cobro>). Se anota con los
+   candados tomados y se manda después del commit; si el proceso muere en medio, la termina barrerDevolucionesPago. La que ya se pidió con su llave (también
+   la que falló: tiene su alerta) no se repite, y con una disputa abierta no se devuelve aparte. Nunca pasa de lo cobrado (anotarDevolucionPago). */
+const llaveCancelado = (opId: string, pago: string) => `mcx-${opId}-p${pago}`;
+const DISPUTA_VIVA = `('needs_response', 'under_review', 'lost', 'accepted')`;
+async function devolverCancelado(opId: string): Promise<void> {
+  const ids = await tx(async (c) => {
+    await ponerAcceso(c, { sistema: "mercado-cancelado" });
+    const { o, P } = await tomarCobros(c, opId), nuevas: string[] = [];
+    if (o?.status !== "cancelled" || SE_COBRA(o)) return nuevas;
+    for (const p of P.filter((x) => ["captured", "partially_refunded"].includes(x.st))) {
+      const r = (await c.query<{ pend: number; ya: boolean; disputa: boolean }>(
+        `select coalesce(sum(r.amount_cents) filter (where r.status = 'pending'), 0)::int as pend, coalesce(bool_or(split_part(r.idem_key, '~fallida-', 1) = $2), false) as ya,
+                exists (select 1 from disputes d where d.payment_id = $1::bigint and d.status in ${DISPUTA_VIVA}) as disputa from refunds r where r.payment_id = $1::bigint`, [p.id, llaveCancelado(opId, p.id)])).rows[0]!;
+      const falta = p.amt - p.ref - r.pend;
+      if (r.ya || r.disputa || falta <= 0) continue;
+      const a = await anotarDevolucionPago(c, { paymentId: p.id, centavos: falta, por: "policy", actorId: null, motivo: "El pedido se canceló y la tarjeta ya se había cobrado", idem: llaveCancelado(opId, p.id), nadieMira: true });
+      if (a.ok && a.estado === "pending") nuevas.push(a.id); // si no, hay otra en camino para este cobro: la próxima pasada
+    }
+    return nuevas;
+  });
+  for (const id of ids) await ejecutarDevolucionPago(id, { nadieMira: true });
 }
 
 async function ev(c: Q, opId: string, kind: string, actor: "user" | "member" | "system", actorId: string | null, note: Bi) {
@@ -580,11 +651,24 @@ export async function aprobarPeso(userId: string, numero: string): Promise<ResM 
     const r = await retenerMas(userId, o.id, numero, t0.mas);
     if (!r.ok) return r;
   }
-  await db().query(`update operations set details = details || jsonb_build_object('approved_at', now()) where id = $1::bigint`, [o.id]);
+  // A-1 · El estado se exige en la misma sentencia: si lo cancelaron o lo cerraron mientras tanto, no se cobra (y lo que se acabó de retener se suelta).
+  const u = await db().query(`update operations set details = details || jsonb_build_object('approved_at', now()) where id = $1::bigint and status = 'confirmed' and not (details ? 'approved_at')`, [o.id]);
+  if (!u.rowCount) return noAprobado(numero, userId);
   await ev(db(), o.id, "approved", "user", userId, t0.mas > 0 ? { es: `Dijo que está bien (con ${money(t0.mas)} más)`, en: `Approved (with ${money(t0.mas)} more)` } : { es: "Dijo que está bien", en: "Approved" });
   const t = await liquidarMercado(o.id, { usuario: userId });
   if (t.cobrado) await avisar(numero, "biz_merc_ok", { monto: money(t.cobrado) });
   return { ok: true, ...t };
+}
+async function noAprobado(numero: string, userId: string): Promise<ResM> {
+  const o = await opDe(db(), numero, { userId });
+  if (o?.status === "confirmed" && o.det.approved_at) return { ok: true }; // el doble toque: el otro ya lo aprobó
+  if (o?.status !== "cancelled" || o.det.approved_at) return no("Este pedido ya cambió. Actualiza la pantalla.", "This order already changed. Refresh the screen.");
+  const m = (await db().query<{ motivo: string | null }>(`select cancel_reason as motivo from operations where id = $1::bigint`, [o.id])).rows[0];
+  if (m?.motivo === NADIE) return no("Este pedido ya se cerró. Actualiza la pantalla.", "This order is already closed. Refresh the screen.");
+  const s = await soltarMercado(o.id, { es: "El pedido se canceló antes de aprobar el peso", en: "The order was cancelled before the weight was approved" });
+  if (s.cobrado) await devolverCancelado(o.id);
+  const d = dineroMerc(s) as Bi;
+  return no(`Este pedido se canceló.${d.es}`, `This order was cancelled.${d.en}`);
 }
 /* 9n-4 · Retener lo que falta (el OK por más) en la tarjeta del primer cobro. Idempotente por pedido, monto y tarjeta (la misma llave al volver de la hoja). */
 async function retenerMas(userId: string, opId: string, numero: string, mas: number): Promise<ResM> {
@@ -833,17 +917,26 @@ export async function noHay(negocio: string, numero: string, linea: string, sust
   return r;
 }
 
-/* Lo que quedó a medias (la pasarela falló): retenido de un pedido que no se dio → liberar; terminado sin cobrar → liquidar. */
+/* Lo que quedó a medias (la pasarela falló): retenido de un pedido que no se dio → liberar (todo: soltarMercado); terminado sin cobrar, o cerrado porque
+   nadie abrió → liquidar. A-1 · Y cancelado pero cobrado (la pasarela ganó la carrera) → devolver todo, una vez (devolverCancelado). */
 export async function repararMercado(negocio: string) {
-  const L = (await qAcceso<{ op: string; st: string }>({ negocio },
-    `select p.operation_id::text as op, o.status as st from payments p join operations o on o.id = p.operation_id
+  const L = (await qAcceso<{ op: string; st: string; motivo: string | null }>({ negocio },
+    `select p.operation_id::text as op, o.status as st, o.cancel_reason as motivo from payments p join operations o on o.id = p.operation_id
       where p.business_id = $1 and p.status = 'held' and o.kind = 'market_order' and o.status in ('declined', 'expired', 'cancelled', 'done') order by p.held_at nulls first, p.id limit 20`, [negocio])).rows;
+  const C = (await qAcceso<{ op: string; st: string; motivo: string | null }>({ negocio },
+    `select o.id::text as op, o.status as st, o.cancel_reason as motivo from operations o
+      where o.business_id = $1 and o.kind = 'market_order' and o.status = 'cancelled' and o.cancel_reason is distinct from '${NADIE}' and o.updated_at > now() - interval '60 days'
+        and exists (select 1 from payments p where p.operation_id = o.id and p.kind in ('full', 'extra') and p.status in ('captured', 'partially_refunded') and p.amount_cents > p.refunded_cents
+                      and not exists (select 1 from refunds r where r.payment_id = p.id and (r.status = 'pending' or split_part(r.idem_key, '~fallida-', 1) = 'mcx-' || o.id || '-p' || p.id))
+                      and not exists (select 1 from disputes d where d.payment_id = p.id and d.status in ${DISPUTA_VIVA}))
+      order by o.updated_at, o.id limit 20`, [negocio])).rows;
+  const T = [...L, ...C].filter((x, i, a) => a.findIndex((y) => y.op === x.op) === i);
   // 9t9 · Lo más viejo primero (antes sin orden) y cada pedido por su cuenta (lib/barrido-uno.ts): uno que falla no deja a los demás sin cobrar o liberar.
-  await (await import("./barrido-uno")).cadaUno(`mercado.reparar ${negocio}`, L, (x) => `op ${x.op}`, async (x) => {
-    if (x.st === "done") await liquidarMercado(x.op, { negocio });
-
-    // Sigue retenida: la alerta hold_stuck ya la tiene el equipo (soltarRetencion) y el próximo barrido la vuelve a soltar.
-    else if ((await soltarRetencion(x.op, SWEEP)).e === "retenida") return;
+  await (await import("./barrido-uno")).cadaUno(`mercado.reparar ${negocio}`, T, (x) => `op ${x.op}`, async (x) => {
+    if (SE_COBRA({ status: x.st, motivo: x.motivo })) { await liquidarMercado(x.op, { negocio }); return; }
+    // La que sigue retenida la vuelve a soltar el próximo barrido (su alerta: soltarRetencion o, la de más, al tope de soltarSuelta).
+    const s = await soltarMercado(x.op);
+    if (x.st === "cancelled" && (s.cobrado > 0 || C.some((y) => y.op === x.op))) await devolverCancelado(x.op);
   });
 }
 

@@ -16160,7 +16160,14 @@ const guardianes = {
     {
       const DMA = "packages/db/migrations", PLT = "apps/web/app/admin/Planes.tsx", migs = readdirSync(DMA).filter((y) => /^\d{4}_.*\.sql$/.test(y)).sort().map((y) => `${DMA}/${y}`);
       const conCheck = migs.filter((f) => /add constraint money_alerts_kind_check/.test(readFileSync(f, "utf8"))), MK = conCheck.at(-1) ?? M;
-      const enBase = [...(/add constraint money_alerts_kind_check\s+check \(kind in \(([^)]*)\)\)/.exec(readFileSync(MK, "utf8"))?.[1] ?? "").matchAll(/'([a-z_]+)'/g)].map((x) => x[1]).sort();
+      // A-1 (0561) · Después de la última lista entera, una migración puede ampliarla desde su definición viva (sin reescribirla): declara cada tipo nuevo con
+      // «tipo_nuevo constant text := '…'», y ese tipo cuenta como de la base. La que la toque de otra forma, roja.
+      const amplian = migs.filter((f) => f > MK && /money_alerts_kind_check/.test(readFileSync(f, "utf8").replace(/--.*$/gm, ""))).map((f) => {
+        const s = readFileSync(f, "utf8").replace(/--.*$/gm, ""), n = [...s.matchAll(/tipo_nuevo constant text := '([a-z_]+)';/g)].map((x) => x[1]);
+        if (!n.length || !/pg_get_constraintdef\(/.test(s) || !/raise exception/.test(s)) falla(G, f, 0, "toca los tipos de money_alerts sin la lista entera ni la forma que la amplía desde su definición viva (tipo_nuevo + pg_get_constraintdef, con su raise si no la reconoce)");
+        return n;
+      }).flat();
+      const enBase = [...[...(/add constraint money_alerts_kind_check\s+check \(kind in \(([^)]*)\)\)/.exec(readFileSync(MK, "utf8"))?.[1] ?? "").matchAll(/'([a-z_]+)'/g)].map((x) => x[1]), ...amplian].sort();
       const enTipo = [...(/export type TipoAlerta = ([^;]*);/.exec(a)?.[1] ?? "").matchAll(/"([a-z_]+)"/g)].map((x) => x[1]).sort();
       if (!enBase.length || enBase.join() !== enTipo.join()) falla(G, A, 0, `TipoAlerta (${enTipo.join(", ")}) no son los tipos que deja la base (${MK}: ${enBase.join(", ")}): una alerta de un tipo que la app no nombra, o uno que la base no deja anotar`);
       const pl = existsSync(PLT) ? sinComent(PLT) : "";
