@@ -2,7 +2,7 @@ import "server-only";
 import { cfgSql } from "./config";
 import { db } from "./db";
 import { leerPersonalizadoVarios, negocioEncargo, type Personalizado } from "./encargos";
-import { diaTexto, horaPared, momentoTexto, type ReglaItem } from "./encargos-comun";
+import { diaTexto, FRANJA_MIN, franjaTexto, horaPared, momentoTexto, type ReglaItem } from "./encargos-comun";
 import { usd } from "./dinero-comun";
 
 /* P-2 (DB; plan docs/diseno/plan/productos-p2.md) · Lo que el panel del negocio lee de sus encargos (pedidos y apartados con fecha): la agenda por fecha, los pendientes (aparte de
@@ -11,9 +11,12 @@ import { usd } from "./dinero-comun";
 type Bi = { es: string; en: string };
 export type EncargoAgenda = {
   clase: "ped" | "apt"; // ped: un pedido (?det=ped:<número>) · apt: un apartado (?det=apt:<número>)
-  numero: string; quien: string; estado: "pend" | "futuro" | "cocina" | "listo" | "entregado"; fecha: string; hora: string; responde: Bi | null; empieza: Bi;
+  numero: string; quien: string; estado: "pend" | "futuro" | "cocina" | "listo" | "camino" | "entregado"; fecha: string; hora: string;
+  // P-2b · modo: lo recogen o lo lleva el negocio; franja («10:00 AM–11:00 AM»), cerca (código postal y millas; la calle va en su detalle, ya aceptado), sale: a qué
+  // hora tiene que salir, repartidor: quién lo lleva, y noSalio: la franja pasó y no ha salido. En uno para recoger: null y false.
+  modo: "pickup" | "delivery"; franja: string | null; cerca: { zip: string; mi: number | null } | null; sale: string | null; repartidor: string | null; noSalio: boolean; puedeSalir: boolean; responde: Bi | null; empieza: Bi;
   total: string; pago: "app" | "efectivo"; cobroPendiente: boolean;
-  puedeListo: boolean; puedeEntregar: boolean; // lo mismo que decide el servidor al marcar (pedidos › cambiarPaso): la pantalla apaga el botón
+  puedeListo: boolean; puedeEntregar: boolean; // puedeSalir: «En camino» (P-2b); lo mismo que decide el servidor al marcar (pedidos › cambiarPaso): la pantalla apaga el botón
   lineas: { id: string; q: number; name: Bi; opts: Bi[]; nota: string | null; personal: Personalizado[] }[]; nota: string | null;
 };
 export type DiaAgenda = { fecha: string; dia: Bi; hoy: boolean; cuantos: number; cupo: number | null; encargos: EncargoAgenda[] };
@@ -25,11 +28,13 @@ export async function agendaEncargos(negocio: string, fecha: string | null = nul
   if (!n) return { on: false, hoy: "", dias: [], pendientes: 0, mas: false };
   const f = fecha && /^\d{4}-\d{2}-\d{2}$/.test(fecha) ? fecha : null, TOPE = 200;
   const { qAcceso } = await import("./acceso-db");
-  const R = (await qAcceso<{ id: string; apt: boolean; numero: string; quien: string; status: string; stage: string | null; fecha: string; hora: string; responde: string | null; empieza: string; total: number; pay: string; pst: string | null; listo: boolean; dia: boolean; nota: string | null }>({ negocio },
+  const R = (await qAcceso<{ id: string; apt: boolean; numero: string; quien: string; status: string; stage: string | null; fecha: string; hora: string; responde: string | null; empieza: string; total: number; pay: string; pst: string | null; listo: boolean; dia: boolean; nota: string | null; dlv: boolean; zip: string | null; mi: number | null; sale: string; rep: string | null; tarde: boolean }>({ negocio },
     `select o.id::text, o.kind = 'hold' as apt, o.number as numero, coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || left(coalesce(u.last_name, ''), 1)), ''), '') as quien, o.status, o.stage, e.fecha::text as fecha,
             to_char(o.scheduled_at at time zone c.timezone, 'HH24:MI') as hora, to_char(o.respond_by at time zone c.timezone, 'YYYY-MM-DD HH24:MI') as responde, to_char(e.prep_from at time zone c.timezone, 'YYYY-MM-DD HH24:MI') as empieza,
             o.total_cents as total, o.pay_mode as pay, (select p.status from payments p where p.operation_id = o.id and p.kind = 'full' order by p.id desc limit 1) as pst,
-            now() >= e.prep_from as listo, (now() at time zone c.timezone)::date >= e.fecha as dia, o.customer_note as nota
+            now() >= e.prep_from as listo, (now() at time zone c.timezone)::date >= e.fecha as dia, o.customer_note as nota,
+            e.modo = 'delivery' as dlv, o.details->'to'->>'zip' as zip, (o.details->'to'->>'mi')::float as mi, to_char(o.ready_at at time zone c.timezone, 'HH24:MI') as sale,
+            (select d.display_name from delivery_drivers d where d.id = o.driver_id and d.business_id = o.business_id) as rep, o.scheduled_at + interval '${FRANJA_MIN} minutes' <= now() as tarde
        from operation_encargos e join operations o on o.id = e.operation_id join users u on u.id = o.user_id join cities c on c.id = o.city_id
       where e.business_id = $1 and (o.status = 'pending' and o.respond_by > now() or o.status = 'confirmed' or $2::date is not null and o.status = 'done')
         and ($2::date is null or e.fecha = $2::date) order by e.fecha, o.scheduled_at, o.id limit ${TOPE + 1}`, [negocio, f])).rows;
@@ -46,9 +51,11 @@ export async function agendaEncargos(negocio: string, fecha: string | null = nul
     const d = dias.get(x.fecha) ?? dias.set(x.fecha, { fecha: x.fecha, dia: diaTexto(x.fecha), hoy: x.fecha === n.hoy, cuantos: usados.get(x.fecha) ?? 0, cupo: n.cupo, encargos: [] }).get(x.fecha)!;
     const p = per.get(x.id) ?? [], vivo = x.status === "confirmed";
     d.encargos.push({
-      clase: x.apt ? "apt" : "ped", numero: x.numero, quien: x.quien, estado: x.status === "pending" ? "pend" : x.status === "done" ? "entregado" : x.stage === "accepted" ? "futuro" : x.stage === "ready" ? "listo" : "cocina",
+      clase: x.apt ? "apt" : "ped", numero: x.numero, quien: x.quien, estado: x.status === "pending" ? "pend" : x.status === "done" ? "entregado" : x.stage === "accepted" ? "futuro" : x.stage === "ready" ? "listo" : x.stage === "on_the_way" ? "camino" : "cocina",
+      modo: x.dlv ? "delivery" : "pickup", franja: x.dlv ? franjaTexto(x.hora) : null, cerca: x.dlv && x.zip ? { zip: x.zip, mi: x.mi } : null, sale: x.dlv ? horaPared(x.sale) : null, repartidor: x.dlv ? x.rep : null,
+      noSalio: x.dlv && vivo && x.tarde && x.stage !== "on_the_way", puedeSalir: x.dlv && vivo && x.dia && x.stage === "ready" && x.pst !== "held",
       fecha: x.fecha, hora: horaPared(x.hora), responde: x.status === "pending" && x.responde ? momentoTexto(x.responde) : null, empieza: momentoTexto(x.empieza), total: usd(x.total),
-      pago: x.pay === "app" ? "app" : "efectivo", cobroPendiente: vivo && x.pst === "held", puedeListo: vivo && x.listo && x.stage !== "ready", puedeEntregar: vivo && x.dia && !(x.apt && x.pst === "held"), nota: x.nota,
+      pago: x.pay === "app" ? "app" : "efectivo", cobroPendiente: vivo && x.pst === "held", puedeListo: vivo && x.listo && x.stage !== "ready" && x.stage !== "on_the_way", puedeEntregar: vivo && x.dia && !(x.apt && x.pst === "held") && !(x.dlv && (x.pst === "held" || (x.stage !== "ready" && x.stage !== "on_the_way"))), nota: x.nota,
       lineas: ls.rows.filter((l) => l.op === x.id).map((l) => ({ id: l.id, q: l.q, name: l.name, opts: [...(l.options ?? []).map((o) => o.o), ...(l.talla ? [{ es: l.talla, en: l.talla }] : [])], nota: l.nota, personal: p.filter((y) => y.linea === l.id) })),
     });
   }

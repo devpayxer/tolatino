@@ -9,6 +9,8 @@
 //     'accepted' y cobra: un «no» de la tarjeta lo deshace. «Listo» y «Entregado», desde su día. Toda cancelación de quien encargó pasa por el motor.
 //   - Pieza 4 (Tiendas): un encargo no es un apartado de 3 días. Lo que va por encargo no entra por el camino de siempre; se reserva, se retiene y se guarda en
 //     una transacción; los barridos de los apartados no lo vencen, no lo cobran y no tocan las existencias; entregarlo pide código o identificación y no cobra.
+//   - P-2b (entrega, Comida): con el equipo del negocio, tarjeta y en la mano; nadie lo toma, sale ni se entrega sin su día, «Listo» y el cobro (panel, repartidor
+//     y base); la dirección, al aceptarlo; código o foto siempre; no se repone para hoy.
 //   - Con la cuenta borrada, lo personalizado espera a que el encargo termine y después se vacía. El alcohol nunca es por encargo.
 // Lo carga cargarFragmentos (guardianes/run.mjs). Al revés: pruebas/alreves/alrevesEncargoConFecha.cjs.
 const G = "encargoConFecha";
@@ -119,4 +121,31 @@ export function encargoConFecha({ readFileSync, existsSync, falla, sinComent, ul
   for (const n of ["apartadoCliente", "apartadoNegocio"]) if (!/if \(x\.encargo\) return \(await import\("\.\/apartados-encargo"\)\)\./.test(de(ta, n))) no(TA, `${n}: un encargo sigue su propio camino`);
   if (!/new\.details->>'como' = 'encargo' and new\.pay_mode = 'app' and new\.status = 'confirmed'/.test(ultimaFn("operations_codigos"))) no("packages/db/migrations", "operations_codigos: el código de un encargo de Tiendas nace al confirmarse");
   if (!/puedeEntregar: vivo && x\.dia && !\(x\.apt && x\.pst === "held"\)/.test(sinComent(TP))) no(TP, "agendaEncargos: no se ofrece entregar uno sin cobrar");
+
+  // (8) P-2b · La entrega (Comida): qué se ofrece, con qué se paga, cuándo sale, quién ve la dirección y qué exige la base.
+  const L2 = "apps/web/lib/", RC = L2 + "reparto-comun.ts", RP = L2 + "repartidor.ts", RO = L2 + "repartidor-ofertas.ts", RA = L2 + "repartidor-auto.ts", RT = L2 + "ruta.ts", ES = L2 + "encargo-salida.ts", AY = L2 + "ayuda.ts", RS = L2 + "resenas.ts", MS = "packages/db/migrations/0552_encargos_entrega.sql";
+  for (const f2 of [RC, RP, RO, RA, RT, ES, AY, RS, MS]) if (!existsSync(f2)) return falla(G, f2, 0, "falta un archivo de la entrega de los encargos");
+  const pt = sinComent(PD), se = de(pt, "sinEntregaEncargo"), rp = sinComent(RP), ro = sinComent(RO), ay = sinComent(AY), cuantas = (t2, x) => t2.split(x).length - 1;
+  if (!/if \(modo !== "pickup" && !ent\) return no\(/.test(r) || !/modo: "pickup"/.test(te)) no(E, "reservarEncargo: con entrega solo si quien llama trae cómo entrega el negocio (Tiendas, solo para recoger)");
+  if (!/if \(!x\.canal\) return no\(/.test(fn("reglasCarrito"))) no(E, "reglasCarrito: un producto que no se entrega no entra en un encargo con entrega");
+  if (!/b\.who !== "team" \|\| !b\.pay_card/.test(se) || !/drive_mode, 'off'\) <> 'always'/.test(se) || !/d\.kind = 'fixed' and d\.status = 'active'/.test(se) || !/modo === "delivery" \? await sinEntregaEncargo\(c, b\) : null/.test(pd)) no(PD, "la entrega de encargos: solo con el equipo del negocio, con tarjeta y con un repartidor activo; crearPedido lo mira otra vez");
+  if (!antes(pd, 'if (!conTarjeta && modo === "delivery") { await c.query("rollback")', "await retenerPedido(") || !/      if \(modo === "delivery" && p\.entrega && typeof p\.entrega === "object" && p\.entrega\.drop === "puerta"\) \{ await c\.query\("rollback"\)/.test(pd)) no(PD, "crearPedido: la entrega de un encargo va con tarjeta y en la mano");
+  if (!/let R0 = E \? null : await reglaDriveDe\(/.test(pd)) no(PD, "crearPedido: un encargo no lleva la regla de DoorDash");
+  const dia = sinComent(RC).match(/export const encargoEnSuDiaSql = [\s\S]*?;\n/)?.[0] ?? "";
+  if (!/not exists \(select 1 from operation_encargos ee/.test(dia) || !/in \('ready', 'on_the_way'\) and \(clock_timestamp\(\) at time zone ec\.timezone\)::date >= ee\.fecha/.test(dia)) no(RC, "encargoEnSuDiaSql: un encargo sale solo «Listo» y desde su día, con el reloj del negocio");
+  for (const [f2, t2, n] of [[RP, rp, 3], [RO, ro, 3], [RA, sinComent(RA), 1], [RT, sinComent(RT), 1]]) if (cuantas(t2, "${encargoEnSuDiaSql(") < n) no(f2, `la regla del día de un encargo (encargoEnSuDiaSql) va en todo lo que lo ofrece, asigna, cuenta o enseña al repartidor (${n} aquí)`);
+  if (cuantas(ro, ".noSaleAun(c, ") !== 2 || cuantas(ro, "if (sale) return { ok: false, msg: sale };") !== 2 || cuantas(rp, ".noSaleAun(c, ") !== 1 || !/if \(sale\) return \{ ok: false, msg: sale \} as const;/.test(rp)) no(RO, "ofrecer, tomar y asignar un encargo miran su día, «Listo» y el cobro");
+  const pr2 = de(rp, "pasoRepartidor");
+  if (!antes(pr2, 'if (o.enc && paso !== "llegue") {', "update operations set") || !antes(pr2, "if (o.enc && !probada) return", "status = 'done'")) no(RP, "pasoRepartidor: un encargo pasa las mismas puertas que en el panel antes de escribir nada, y se entrega con código o foto");
+  if (!/if \(o\.enc && o\.mode === "delivery" && \(paso === "encamino" \|\| paso === "entregado"\)\) \{ const m = await/.test(cp) || !/\(paso === "entregado" \|\| paso === "encamino"\) await/.test(cp)) no(PS, "cambiarPaso: un encargo con entrega sale y se entrega en su día, «Listo» y cobrado");
+  if (!/const recorta = !!o\.enc && o\.mode === "delivery" && o\.status !== "confirmed" && o\.status !== "done";/.test(ps) || !/!recorta \? o\.phone : null/.test(ps) || !/o\.details\?\.to\?\.street && !recorta \?/.test(ps) || !/drop: recorta \? null :/.test(ps)) no(PS, "pedidoNegocio: la dirección, el teléfono y la nota de un encargo se ven al aceptarlo");
+  if (/'street'|'apt'|o\.phone|customer_phone/.test(de(sinComent(TP), "agendaEncargos"))) no(TP, "agendaEncargos: código postal y millas, nunca la calle ni el teléfono");
+  const ms = ultimaFn("encargo_motivo_salida"), op = ultimaFn("operations_encargo_entrega"), fe2 = ultimaFn("operation_encargos_entrega");
+  if (!/::date < e\.fecha then 'dia'/.test(ms) || !/not in \('ready', 'on_the_way'\) then 'listo'/.test(ms) || !/p\.status in \('captured', 'partially_refunded'\)/.test(ms) || !/p\.status = 'held'\) then 'cobro'/.test(ms)) no(MS, "encargo_motivo_salida: su día, «Listo» y el cobro hecho");
+  if (!/if m is not null then raise exception/.test(op) || !/new\.status = 'done' and not exists \(select 1 from delivery_proofs/.test(op)) no(MS, "la base no deja salir ni entregar un encargo sin su día, «Listo», el cobro y una prueba");
+  if (!/o\.pay_mode = 'app'/.test(fe2) || !/'street', ''\) <> ''/.test(fe2) || !/'drop', ''\) = 'mano'/.test(fe2)) no(MS, "un encargo con entrega se guarda con tarjeta, dirección y en la mano");
+  if (!/current_setting\('tl\.purga', true\) = 'si' and encargo_vivo\(old\.id\) then return null/.test(ultimaFn("operations_encargo_purga"))) no(MS, "con la cuenta borrada, la dirección de un encargo vivo espera a que termine");
+  if (!/if \(wants === "reponer" && o\.encargo\) return no\(/.test(ay) || !/if \(h\.enc\) return no\(/.test(de(ay, "reponerEn"))) no(AY, "un encargo no se repone con un pedido para hoy: ni quien compra, ni el negocio, ni el equipo");
+  if (!/o\.nollego && reason === "nollego"/.test(ay) || !/ee\.modo = 'delivery' and o\.status = 'confirmed'/.test(ay)) no(AY, "un encargo con entrega cuya franja pasó: solo «No me llegó»");
+  if (!/from operation_encargos ee where ee\.operation_id = o\.id\) then o\.scheduled_at \+ interval/.test(sinComent(RS))) no(RS, "la reseña de un encargo se mide contra su franja, en su día");
 }

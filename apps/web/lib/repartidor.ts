@@ -5,7 +5,7 @@ import type { PoolClient } from "pg";
 import { cobrarOperacion } from "./cobros";
 import { cfgSql, valor } from "./config";
 import { db, tx, txAuditada, type AlGuardar } from "./db";
-import { KIND_REPARTO, NUM_REPARTO, repartoSql } from "./reparto-comun";
+import { encargoEnSuDiaSql, KIND_REPARTO, NUM_REPARTO, repartoSql } from "./reparto-comun";
 import type { ResultadoId } from "./alcohol-id";
 import { empezar as empezarRuta, type RutaToken } from "./ruta";
 
@@ -34,7 +34,7 @@ export async function repartidoresDe(negocio: string): Promise<RepPanel[]> {
             case when d.status = 'invited' then to_char(d.invite_expires_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') end as vence,
             (select count(*)::int from operations o join cities c on c.id = o.city_id where o.driver_id = d.id and o.kind in ${KIND_REPARTO} and o.status = 'done' and (o.done_at at time zone c.timezone)::date = (now() at time zone c.timezone)::date) as entregas,
             (select coalesce(sum(o.cash_collected_cents), 0)::int from operations o join cities c on c.id = o.city_id where o.driver_id = d.id and o.kind in ${KIND_REPARTO} and (o.cash_collected_at at time zone c.timezone)::date = (now() at time zone c.timezone)::date) as efectivo,
-            (select count(*)::int from operations o where o.driver_id = d.id and o.kind in ${KIND_REPARTO} and o.status = 'confirmed') as activos
+            (select count(*)::int from operations o where o.driver_id = d.id and o.kind in ${KIND_REPARTO} and o.status = 'confirmed' and ${encargoEnSuDiaSql("o")}) as activos
        from delivery_drivers d where d.business_id = $1 and d.status in ('invited', 'active') order by d.status = 'active' desc, d.display_name`, [negocio]);
   return r.rows.map((x) => ({ id: x.id, nombre: x.nombre, tel: x.tel, vehiculo: x.vehiculo, estado: x.estado, enLinea: x.online, codigo: x.estado === "invited" ? x.codigo : null, vence: x.vence,
     hoy: { entregas: x.entregas, efectivo: x.efectivo, activos: x.activos } }));
@@ -86,9 +86,9 @@ export async function asignarRepartidor(negocio: string, numero: string, driverI
     // despacho_aceptar y aceptarOferta (si no, «Asignar» y el toque de «Aceptar» de esa persona se podrían trabar). Guardián unViajeALaVez.
     const quien = driverId === null ? null : (await c.query<{ uid: string | null }>(`select user_id::text as uid from delivery_drivers where id = $1::bigint and business_id = $2`, [driverId, negocio])).rows[0]?.uid ?? null;
     if (quien) await c.query(`select pg_advisory_xact_lock(hashtextextended('despacho:' || $1::uuid::text, 0))`, [quien]);
-    const o = (await c.query<{ id: string; status: string; mode: string; who: string; stage: string | null; calle: string | null; negocio: string; kind: string; detail: string | null; drv: string | null; alcohol: boolean }>(
+    const o = (await c.query<{ id: string; status: string; mode: string; who: string; stage: string | null; calle: string | null; negocio: string; kind: string; detail: string | null; drv: string | null; alcohol: boolean; futuro: boolean; enc: boolean }>(
       `select o.id::text, o.status, coalesce(o.mode, 'pickup') as mode, coalesce(d.who, 'team') as who, o.stage, o.details->'to'->>'street' as calle, b.name as negocio,
-              o.kind, o.status_detail as detail, o.driver_id::text as drv, o.alcohol
+              o.kind, o.status_detail as detail, o.driver_id::text as drv, o.alcohol, not (${encargoEnSuDiaSql("o")}) as futuro, exists (select 1 from operation_encargos ee where ee.operation_id = o.id) as enc
          from operations o join businesses b on b.id = o.business_id left join delivery_settings d on d.business_id = o.business_id
         where o.business_id = $1 and o.number = $2 and o.kind in ${KIND_REPARTO} for update of o`, [negocio, numero])).rows[0];
     if (!o) return no("Ese pedido no existe.", "That order does not exist.");
@@ -97,6 +97,9 @@ export async function asignarRepartidor(negocio: string, numero: string, driverI
     // 9dd-3 · Un solo reparto: el pedido que va por DoorDash no se asigna al equipo (la base también lo impide: operations_un_solo_reparto).
     if (driverId !== null && (await (await import("./drive-despacho")).driveVivo(c, o.id))) return no("Este pedido ya lo lleva DoorDash.", "DoorDash is already delivering this order.");
     if (driverId !== null && o.kind === "market_order" && o.detail !== "listo") return no("El pedido del mercado se asigna cuando está listo: pesado y con el OK del cliente si hacía falta.", "A market order is assigned once it is ready: weighed and with the customer's OK if needed.");
+    // P-2b · Un encargo se asigna en su día, «Listo» y cobrado (quitar al repartidor se puede siempre).
+    const sale = driverId !== null && o.enc ? await (await import("./encargo-salida")).noSaleAun(c, o.id, o.futuro) : null;
+    if (sale) return { ok: false, msg: sale } as const;
     if (driverId === null) {
       await c.query(`update operations set driver_id = null, updated_at = now() where id = $1::bigint`, [o.id]);
       await c.query(`insert into operation_events (operation_id, kind, actor, actor_id) values ($1::bigint, 'driver_unassigned', 'member', $2)`, [o.id, actorId]);
@@ -180,7 +183,7 @@ export async function misEntregas(userId: string, numero?: string): Promise<Entr
   type FilaEntrega = { number: string; bid: string; bname: string; baddr: string | null; btel: string | null; first_name: string | null; last_name: string | null; det: Record<string, any>;
     total_cents: number; tip_cents: number; pay_mode: string; stage: string | null; status: string; listo: string | null; at: string; llegue: boolean; empezo: boolean; lineas: { q: number; name: Bi; lb: number | string | null }[];
     mercado: boolean; franja: string | null; pide_rec: boolean; recogido: boolean; pide_prueba: boolean; agotado: boolean; mensajes: number; foto: boolean; del_cliente: { kind: string; body: string | null }[];
-    alcohol: boolean; rev_ok: boolean; vuelta: boolean; pide_ubic: boolean };
+    alcohol: boolean; rev_ok: boolean; vuelta: boolean; pide_ubic: boolean; enc: boolean };
   const r = await qAcceso<FilaEntrega>({ usuario: userId },
     `select o.number, b.id as bid, b.name as bname, b.address as baddr, b.phone as btel, u.first_name, u.last_name, o.details as det, o.total_cents, o.tip_cents, o.pay_mode, o.stage, o.status,
             coalesce(ds.pickup_code, false) as pide_rec, dc.recogido_at is not null as recogido, (coalesce(ds.proof, false) or o.kind = 'market_order') as pide_prueba,
@@ -192,14 +195,14 @@ export async function misEntregas(userId: string, numero?: string): Promise<Entr
             to_char(o.ready_at at time zone c.timezone, 'HH24:MI') as listo, to_char(coalesce(o.done_at, o.confirmed_at, o.sent_at) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at,
             exists (select 1 from operation_events e where e.operation_id = o.id and e.kind = 'driver_arrived') as llegue,
             exists (select 1 from operation_events e where e.operation_id = o.id and e.kind = 'driver_started') as empezo,
-            o.alcohol, o.alcohol and alcohol_revision_ok(o.id, d.user_id) is not null as rev_ok, ubicacion_con_senales(o.id, d.user_id) as pide_ubic,
+            o.alcohol, o.alcohol and alcohol_revision_ok(o.id, d.user_id) is not null as rev_ok, ubicacion_con_senales(o.id, d.user_id) as pide_ubic, exists (select 1 from operation_encargos ee where ee.operation_id = o.id) as enc,
             o.alcohol and exists (select 1 from operation_events e where e.operation_id = o.id and e.kind = 'alc_vuelta') as vuelta,
             coalesce((select json_agg(json_build_object('q', l.qty, 'name', l.name, 'lb', coalesce(l.weight_final, l.weight_est)) order by l.id) from operation_lines l
                        where l.operation_id = o.id and (o.kind = 'order' or l.status = 'ok')), '[]') as lineas
        from operations o join delivery_drivers d on d.id = o.driver_id join businesses b on b.id = o.business_id join users u on u.id = o.user_id join cities c on c.id = o.city_id
             left join delivery_settings ds on ds.business_id = o.business_id left join delivery_codes dc on dc.operation_id = o.id
       where d.user_id = $1 and ${ESTADO_SQL} and ($2::text is null or o.number = $2)
-        and (o.status = 'confirmed' or (o.status = 'done' and (o.done_at at time zone c.timezone)::date = (now() at time zone c.timezone)::date))
+        and (o.status = 'confirmed' and ${encargoEnSuDiaSql("o")} or (o.status = 'done' and (o.done_at at time zone c.timezone)::date = (now() at time zone c.timezone)::date))
       order by (o.status = 'confirmed') desc, o.ready_at nulls last, o.id desc limit 50`, [userId, numero ?? null]);
   const h = (v: string | null) => { if (!v) return null; const [a = 0, m = 0] = v.split(":").map(Number); return `${a % 12 || 12}:${String(m).padStart(2, "0")} ${a < 12 ? "AM" : "PM"}`; };
   return r.rows.map((x) => {
@@ -211,7 +214,7 @@ export async function misEntregas(userId: string, numero?: string): Promise<Entr
       lineas: x.lineas.map((l) => ({ q: l.q, name: l.name, lb: l.lb == null ? null : Number(l.lb) })), total: x.total_cents, propina: x.tip_cents, efectivo: x.pay_mode === "entrega" ? x.total_cents : null, pagado: x.pay_mode === "app",
       stage: x.stage ?? "accepted", status: x.status, listo: h(x.listo), llega: win ?? (eta ? `${h(`${Math.floor(eta.d1 / 60)}:${eta.d1 % 60}`)}–${h(`${Math.floor(eta.d2 / 60)}:${eta.d2 % 60}`)}` : null),
       llegue: x.llegue, at: x.at, empezo: x.empezo,
-      pideRecogida: x.pide_rec, recogido: x.recogido, pidePrueba: x.pide_prueba || x.pide_ubic, pruebaUbicacion: x.pide_ubic, codigoAgotado: x.agotado, mensajes: x.mensajes, foto: x.foto,
+      pideRecogida: x.pide_rec, recogido: x.recogido, pidePrueba: x.pide_prueba || x.pide_ubic, pruebaUbicacion: x.pide_ubic, ...(x.enc ? { pidePrueba: true } : {}), /* P-2b · un encargo, siempre */ codigoAgotado: x.agotado, mensajes: x.mensajes, foto: x.foto,
       delCliente: x.del_cliente, alcohol: x.alcohol, revisionOk: x.rev_ok, vuelta: x.vuelta,
     };
   });
@@ -228,22 +231,24 @@ export type PasoRep = "empezar" | "recogi" | "llegue" | "entregado";
    (/api/repartidor/foto, id del media). El servidor la compara; nunca le manda los códigos al teléfono. */
 export type PruebaRep = { codigo?: string; foto?: string };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-export async function pasoRepartidor(userId: string, numero: string, paso: PasoRep, efectivo?: number, prueba: PruebaRep = {}): Promise<ResR & { aviso?: { tpl: string; numero: string }; op?: string; ruta?: RutaToken | null }> {
+export async function pasoRepartidor(userId: string, numero: string, paso: PasoRep, efectivo?: number, prueba: PruebaRep = {}, yaCobro = false): Promise<ResR & { aviso?: { tpl: string; numero: string }; op?: string; ruta?: RutaToken | null }> {
   if (!NUM_REPARTO.test(numero) || !["empezar", "recogi", "llegue", "entregado"].includes(paso)) return no("Ese pedido no existe.", "That order does not exist.");
   const codigo = String(prueba.codigo ?? "").replace(/\D/g, "").slice(0, 4), foto = UUID.test(String(prueba.foto ?? "")) ? String(prueba.foto) : null;
   const maxIntentos = await valor("entrega_codigo_intentos");
   let incidente: string | null = null;
   const r = await tx(async (c: PoolClient) => {
-    const o = (await c.query<{ id: string; status: string; stage: string | null; pay: string; total: number; did: string; city: string; negocio: string; pide_rec: boolean; pide_prueba: boolean; merc: boolean; detail: string | null; alcohol: boolean; senales: boolean }>(
+    const o = (await c.query<{ id: string; status: string; stage: string | null; pay: string; total: number; did: string; city: string; negocio: string; pide_rec: boolean; pide_prueba: boolean; merc: boolean; detail: string | null; alcohol: boolean; senales: boolean; enc: boolean }>(
       `select o.id::text, o.status, o.stage, o.pay_mode as pay, o.total_cents as total, d.id::text as did, o.city_id as city, o.business_id as negocio,
               coalesce(ds.pickup_code, false) as pide_rec, (coalesce(ds.proof, false) or o.kind = 'market_order') as pide_prueba, o.kind = 'market_order' as merc, o.status_detail as detail, o.alcohol,
-              ubicacion_con_senales(o.id, d.user_id) as senales
+              ubicacion_con_senales(o.id, d.user_id) as senales, exists (select 1 from operation_encargos ee where ee.operation_id = o.id) as enc
          from operations o join delivery_drivers d on d.id = o.driver_id left join delivery_settings ds on ds.business_id = o.business_id
         where o.number = $2 and d.user_id = $1 and d.status = 'active' and ${ESTADO_SQL} for update of o`, [userId, numero])).rows[0];
     if (!o) return no("Este pedido ya no es tuyo. Pregúntale al negocio.", "This order is no longer yours. Ask the business.");
     const ya = ((paso === "recogi" || paso === "empezar") && o.stage === "on_the_way") || (paso === "entregado" && o.status === "done");
     if (ya) return { ok: true } as const; // sin señal: el mismo paso que llega dos veces no hace nada
     if (o.status !== "confirmed") return no("Este pedido ya no está activo.", "This order is no longer active.");
+    // P-2b · Un encargo: las mismas puertas que el panel (su día, «Listo» y cobrado), antes de escribir nada. La base las repite (0552).
+    if (o.enc && paso !== "llegue") { const m = await (await import("./encargo-salida")).motivoSalida(c, o.id); if (m) return { ok: false, msg: m, encargo: true } as const; }
     // 9al-6 · El alcohol sale de la tienda solo con quien puede llevarlo HOY (su constancia RAMP vence sola a mitad de turno: lo que ya salió se termina).
     if (o.alcohol && (paso === "empezar" || paso === "recogi") && !(await c.query<{ x: boolean }>(`select repartidor_puede_alcohol($1::uuid, $2) as x`, [userId, o.negocio])).rows[0]?.x)
       return no("Este pedido lleva alcohol y tu constancia RAMP no está vigente. Pídele al negocio que lo pase a otro repartidor.", "This order has alcohol and your RAMP certificate is not current. Ask the business to give it to another driver.");
@@ -313,12 +318,18 @@ export async function pasoRepartidor(userId: string, numero: string, paso: PasoR
     // Seguridad · S-10 · Con señales de ubicación de esta entrega (lib/ubicacion-senales.ts), la prueba es obligatoria aunque el negocio no la pida; la base
     // lo vuelve a exigir (operations_prueba, 0463).
     if (o.senales && !probada) return no("Para cerrar esta entrega, toma la foto de la entrega o escribe el código que te dice el cliente.", "To close this delivery, take the delivery photo or type the code the customer gives you.");
+    if (o.enc && !probada) return { ok: false, msg: { es: "Un encargo se entrega en la mano: escribe el código que te dice el cliente o toma la foto de la entrega.", en: "A special order is handed over in person: type the code the customer gives you or take the delivery photo." } } as const;
     if (o.pide_prueba && !probada) return no("El negocio pide prueba: toma la foto de la entrega o escribe el código que te dice el cliente.", "The business asks for proof: take the delivery photo or type the code the customer gives you.");
     await c.query(`update operations set status = 'done', stage = 'delivered', status_detail = case when kind = 'market_order' then 'done' else status_detail end, done_at = now(), cash_collected_cents = case when pay_mode = 'entrega' then total_cents end,
                           cash_collected_at = case when pay_mode = 'entrega' then now() end, updated_at = now() where id = $1::bigint`, [o.id]);
     await ev("delivered", o.pay === "entrega" ? { es: `Entregado · cobró ${money(o.total)} en efectivo`, en: `Delivered · collected ${money(o.total)} cash` } : { es: "Entregado por el repartidor", en: "Delivered by the driver" });
     return { ok: true, op: o.id, merc: o.merc } as const;
   });
+  // P-2b · Un encargo que no pasó por el cobro pendiente: se intenta cobrar una vez y se prueba de nuevo (lo demás no hace ninguna consulta de más).
+  if (!r.ok && "encargo" in r && !yaCobro && (paso === "recogi" || paso === "entregado")) {
+    await (await import("./encargo-salida")).cobrarAntesDeSalir({ repartidor: userId }, numero);
+    return pasoRepartidor(userId, numero, paso, efectivo, prueba, true);
+  }
   if (incidente) await (await import("./repartidor-admin")).incidenciaACola(incidente).catch(() => undefined);
   // 9n · El envío del mercado se cobra AQUÍ: lo real (nunca más de lo retenido) y se libera el resto. Idempotente (solo los cobros retenidos): si el
   // cliente ya tocó «Está bien, cobrar», no cobra otra vez. Si la pasarela falla, repararMercado lo reintenta.
