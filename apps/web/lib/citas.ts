@@ -42,6 +42,7 @@ const POL: Politica = { auto: false, resp: 30, dep: 0, cxh: 2, tol: 15, pick: tr
 export type OpcionPub = { t: Bi; o: { n: Bi; p: number; m: number }[] };
 export type ServicioPub = {
   id: string; sec: string | null; name: Bi; desc: Bi; cents: number; dur: number; desde: boolean; opts: OpcionPub[]; extra: boolean; foto: string | null;
+  cat?: boolean; // S-1 · del catálogo: sin precio no se reserva (tampoco si sus opciones lo dejan en $0)
   hacen: { id: string; cents: number }[]; // quién lo hace y a qué precio (con sillas rentadas, el de cada silla)
 };
 export type PersonaPub = {
@@ -119,16 +120,16 @@ export async function gente(c: Q, x: Ctx): Promise<Persona[]> {
 
 async function servicios(c: Q, x: Ctx, G: Persona[]) {
   const S = await c.query<{ id: string; name: Bi }>(`select id::text, name from item_sections where business_id = $1 and module = 'svc' and removed_at is null order by sort, item_sections.id`, [x.id]);
-  const I = await c.query<Omit<ServicioPub, "hacen"> & { cat: boolean }>(
+  const I = await c.query<Omit<ServicioPub, "hacen">>(
       `select i.id::text, i.section_id::text as sec, i.name, coalesce(i.descr, '{"es":"","en":""}'::jsonb) as desc, i.price_cents as cents, coalesce(i.duration_min, 30) as dur,
               i.price_from as desde, i.svc_opts as opts, i.is_extra as extra, i.photos[1] as foto, (i.subcategory_id is not null or i.template_id is not null) as cat
          from items i where i.business_id = $1 and ${SERVICIO_BELLEZA("i")} order by i.is_extra, i.sort, i.id`, [x.id]);
   const H = await c.query<{ item: string; member: string; cents: number | null }>(
       `select s.item_id::text as item, s.member_id::text as member, s.price_cents as cents from staff_services s join items i on i.id = s.item_id where i.business_id = $1`, [x.id]);
   const ok = G.filter((p) => p.recibe);
-  const L: ServicioPub[] = I.rows.map(({ cat, ...s }) => {
+  const L: ServicioPub[] = I.rows.map((s) => {
     // S-1 · En lo del catálogo, una persona con su precio en $0 no lo hace: sin precio no se reserva (la misma regla que el servicio).
-    const rows = H.rows.filter((h) => h.item === s.id), precio = (h: { cents: number }) => !cat || h.cents > 0;
+    const rows = H.rows.filter((h) => h.item === s.id), precio = (h: { cents: number }) => !s.cat || h.cents > 0;
     // Sin nadie marcado: lo hace cualquiera que recibe citas, al precio del local.
     const hacen = rows.length ? rows.filter((h) => ok.some((p) => p.id === h.member)).map((h) => ({ id: h.member, cents: h.cents ?? s.cents })).filter(precio) : ok.map((p) => ({ id: p.id, cents: s.cents }));
     return { ...s, opts: Array.isArray(s.opts) ? s.opts : [], hacen };
@@ -188,6 +189,7 @@ export function calcular(s: ServicioPub, extras: ServicioPub[], e: Eleccion, per
     if (!o) return null; // cada grupo es obligatorio: «Elige 1»
     cents += o.p; dur += o.m; ol.push({ g: g.t, o: o.n, p: o.p });
   }
+  if (s.cat && cents <= 0) return null; // S-1 · una opción que resta no deja en $0 un servicio del catálogo
   const al: { id: string; name: Bi; cents: number; dur: number }[] = [];
   for (const id of [...new Set(e.adds)]) {
     const a = extras.find((z) => z.id === id);
@@ -373,7 +375,7 @@ export async function enviarCita(userId: string, negocio: string, f: CitaIn, ent
       return { ok: true, numero: cam.number, st: "ok", cambio: "pend" };
     }
     // S-1 · Lo que pide el perfil de la subcategoría, leído del servicio (nunca de la pantalla) y ANTES de retener la tarjeta: edad mínima, foto y respuestas.
-    const edadMin = await edadMinima(negocio, P.s.id, c), A = await askServicio(negocio, P.s.id, c), R = respuestasDe(f.resp, A?.preguntas ?? []);
+    const edadMin = await edadMinima(negocio, [P.s.id, ...calc.al.map((a) => a.id)], c), A = await askServicio(negocio, P.s.id, c), R = respuestasDe(f.resp, A?.preguntas ?? []);
     if (edadMin && para === "kid") { await c.query("rollback"); return no(`Este servicio es solo para mayores de ${edadMin} años.`, `This service is only for people ${edadMin} or older.`); }
     if (edadMin && f.mayor !== true) { await c.query("rollback"); return no(`Confirma que la persona tiene ${edadMin} años o más.`, `Confirm the person is ${edadMin} or older.`); }
     if (!R.ok) { await c.query("rollback"); return { ok: false, msg: R.msg }; }

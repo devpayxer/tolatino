@@ -34,7 +34,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const modo = await modoDeNegocio(id); // 9 dic (modo por cuenta) · el de la cuenta del negocio
   const pago = u && modo !== "apagado" ? { modo, pk: await llave("STRIPE_PUBLISHABLE_KEY"), tarjetas: await misTarjetas(u.id, modo) } : modo !== "apagado" ? { modo, pk: await llave("STRIPE_PUBLISHABLE_KEY"), tarjetas: [] } : null;
   // S-1 · Lo que pide el perfil de la subcategoría de este servicio, sus preguntas y la edad mínima; al cambiar de hora no se vuelve a preguntar.
-  const [pide, edadMin] = cambiar ? [null, 0] : await Promise.all([askServicio(id, s.id), edadMinima(id, s.id)]);
+  const [pide, edadMin] = cambiar ? [null, 0] : await Promise.all([askServicio(id, s.id), edadMinima(id, [s.id, ...adds])]);
   return (
     <Booking cp={cp} svcId={s.id} pide={pide} edadMin={edadMin} inicial={{ opts, adds, con, ...(cambiar ? {} : diaHora(sp.i, sp.h)) }} es={lang === "es"} pago={pago}
       yo={u?.first_name ? { nombre: [u.first_name, u.last_name].filter(Boolean).join(" "), tel: u.phone } : null}

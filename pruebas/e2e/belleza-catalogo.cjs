@@ -128,6 +128,24 @@ async function enLaBase() {
     r = await cita(tt, { neg: TAT, mayor: true, resp: ['En el brazo', 'de más', 'de más'] }); o = r.ok ? await op(r.numero) : null;
     ok(r.ok && ret.length === m0 + 1 && o.details.mayor === 18 && JSON.stringify(o.a).includes('En el brazo') && !JSON.stringify(o.a).includes('de más'), 'con la edad y su respuesta se reserva: quedan la edad confirmada y solo la respuesta a su pregunta');
 
+    // El negocio ve lo que contestó (función real del panel).
+    const CP = cargarApp('apps/web/lib/citas-panel.ts', { 'apps/web/lib/db.ts': DB, 'apps/web/lib/acceso-db.ts': { qAcceso: (_a, t, p) => q(t, p), txAcceso: (_a, f) => f(C) }, 'apps/web/lib/pagos/pasarela.ts': PAS });
+    const dp = await CP.citaPanel(TAT, r.numero); ok(dp?.of?.mayor === 18 && dp.of.respuestas.length === 1 && dp.of.respuestas[0].a === 'En el brazo', 'el negocio ve en la cita la respuesta y la edad confirmada');
+    // La edad cuenta también por un extra: una perforación añadida a un corte de niño (ronda de revisión).
+    await q(`update businesses set subcategory_ids = '{NEG-BELL-01,NEG-BELL-34}' where id = $1`, [NEG]);
+    const nuevo = async (sub, key, x, c) => (await v1(`insert into items (business_id, module, name, price_cents, duration_min, sell, status, svc_kind, is_extra, subcategory_id, template_id) select $1, 'svc', name, $4, 30, true, 'live', svc_kind, $5, subcategory_id, id from service_templates where subcategory_id = $2 and key = $3 returning id::text`, [NEG, sub, key, c, x])).id;
+    const CN = await nuevo('NEG-BELL-01', 'corte_de_nino', false, 1500), PE = await nuevo('NEG-BELL-34', 'perforacion_adicional_en_la_misma_cita', true, 3000), nino = { para: 'kid', nombre: 'Leo', edad: '8–12' }; hora = 540;
+    const m1 = ret.length; r = await cita(CN, { i: 3, ...nino, adds: [PE] }); ok(!r.ok && /mayores de 18/.test(r.msg.es) && ret.length === m1, 'una perforación como extra de un corte de niño se rechaza');
+    r = await cita(CN, { i: 3, ...nino }); ok(r.ok, 'el corte de niño solo se reserva igual');
+    const suelto = (n) => v1(`insert into items (business_id, module, name, price_cents, duration_min, sell, status) values ($1, 'svc', jsonb_build_object('es', $2::text, 'en', $2::text), 9000, 30, true, 'live') returning id::text`, [NEG, n]).then((x) => x.id);
+    r = await cita(await suelto('Tatuaje a mano'), { i: 3, ...nino }); ok(!r.ok && /mayores de 18/.test(r.msg.es), 'un «Tatuaje» escrito a mano también pide 18');
+    // Una opción que resta no deja en $0 lo del catálogo: ni al guardarla ni al reservar.
+    const resta = [{ t: 'Largo', tEn: 'Length', o: [{ n: 'Corto', nEn: 'Short', p: -20, m: 0 }, { n: 'Largo', nEn: 'Long', p: 0, m: 0 }] }];
+    r = await guarda(CN, { name: 'Corte de niño', price: 15, opts: resta }); ok(!r.ok, `el panel no guarda una opción que lo deja en $0 (${r.mensaje?.es ?? r.msg?.es})`);
+    r = await guarda(CN, { name: 'Corte de niño', price: 15, visible: false, hacen: { [yo]: 0 } }); ok(!r.ok, 'ni el precio de una persona a $0, aunque se guarde oculto');
+    await q(`update items set svc_opts = '[{"t":{"es":"L","en":"L"},"o":[{"n":{"es":"a","en":"a"},"p":-2000,"m":0},{"n":{"es":"b","en":"b"},"p":0,"m":0}]}]' where id = $1`, [CN]);
+    r = await cita(CN, { i: 4, opts: { 0: 0 } }); ok(!r.ok, 'y puesta a mano en la base, no se reserva a $0'); r = await cita(CN, { i: 4, opts: { 0: 1 } }); ok(r.ok, 'la opción que no resta, sí');
+
     // Apagada: ni edad, ni preguntas, y lo que ya tenía precio sigue saliendo.
     await enciende(false);
     r = await cita(tt, { neg: TAT }); ok(r.ok, 'con la categoría apagada, el mismo servicio se reserva como siempre, sin pedir nada nuevo');

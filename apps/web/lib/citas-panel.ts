@@ -79,6 +79,7 @@ export type CitaPanel = FilaCita & {
     /* B3 · las respuestas a las preguntas del servicio (con la pregunta copiada al reservar), «va por seguro» (null = no se preguntó) y la placa y el VIN
        de la COPIA guardada al reservar (solo si el perfil los pide): el negocio los ve mientras la cita está abierta y hasta PV_DIAS después de cerrarse.
        En la vista del equipo (solo lectura) ni placa, ni VIN, ni respuestas libres. */
+    mayor: number | null; // S-1 · la edad mínima que el cliente confirmó al reservar (Belleza)
     respuestas: Array<import("./catalogo-sub").Respuesta>; seguro: boolean | null; placa: string | null; vin: string | null;
     /* Auto C1 · A domicilio (el mecánico va a donde está el carro) y el lugar por lib/lugar-auto.ts lugarCita: exacto solo con la cita confirmada y fuera
        de la vista de solo lectura; si no, la zona aproximada y las millas. */
@@ -152,7 +153,7 @@ export async function citaPanel(negocio: string, numero: string): Promise<CitaPa
         motivo: !soloLectura() ? p?.reason ?? null : null, nota: !soloLectura() ? descifrar(p?.note_enc) : null, interp: !!p?.interp, tele: !!z.tele, precio: z.precio ?? { es: "", en: "" },
         segH: await valor("sp_seguro_guardar_h") }; // 9n-5 · cuánto se guarda la hora con «No aceptamos su seguro» (Configuración)
     })() : null,
-    of: d.veh || d.casa || d.rubro === "auto" ? { veh: d.veh?.t ?? null, mi: d.veh?.mi ?? null, casa: d.casa?.dir ?? null, inq: d.casa?.tenure === "inq", w: d.w ?? null, win: d.win ?? null, luces: d.luces ?? [], area: d.area ?? null, acceso: d.acceso ?? null, accesoNota: d.accesoNota ?? null, piezas: !!d.piezas,
+    of: d.veh || d.casa || d.rubro === "auto" || r.resp?.length || (r.det as { mayor?: unknown }).mayor ? { mayor: Number((r.det as { mayor?: unknown }).mayor) || null, veh: d.veh?.t ?? null, mi: d.veh?.mi ?? null, casa: d.casa?.dir ?? null, inq: d.casa?.tenure === "inq", w: d.w ?? null, win: d.win ?? null, luces: d.luces ?? [], area: d.area ?? null, acceso: d.acceso ?? null, accesoNota: d.accesoNota ?? null, piezas: !!d.piezas,
       respuestas: r.resp ?? [], seguro: typeof (r.det as { seguro?: unknown }).seguro === "boolean" ? (r.det as { seguro: boolean }).seguro : null, placa: r.placa, vin: r.vin,
       dom: d.dom === true, lugar: d.dom === true ? await lugarCita(db(), { negocio, opId: r.id }) : null, emer: !!(r.det as { emer?: unknown }).emer } : null,
   };

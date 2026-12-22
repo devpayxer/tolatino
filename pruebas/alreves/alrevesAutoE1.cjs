@@ -14,7 +14,7 @@ const A = 'altaConServicios', D = 'servicioSinPrecioOculto', P = 'puntoBaseNunca
 // [guardián, archivo, texto, defecto, ¿debe caer? (por defecto sí)]
 const casos = [
   // altaConServicios
-  [A, AC, 'sort, subcategory_id, template_id)\n     select', 'sort)\n     select'], // filas sin subcategoría ni plantilla
+  [A, AC, 'sort, subcategory_id, template_id, is_extra)\n     select', 'sort)\n     select'], // filas sin subcategoría ni plantilla
   [A, AC, "where t.status = 'on' and", 'where'], // también las plantillas apagadas por el Super Admin
   [A, AC, '.filter((i) => ID.test(i) && porId.has(i))', '.filter((i) => ID.test(i))'], // confía en los ids de la pantalla
   // CA-5 · el alta común (toda categoría con catalog_on) y «Agregar» del panel
@@ -47,7 +47,8 @@ const casos = [
   // S-1 · Belleza tiene su filtro (ficha, Buscar, lista y reserva), y el precio de cada persona o silla cuenta igual
   [D, VP, "SERVICIO_BELLEZA = (i: string) => `${i}.module = 'svc' and ${CON_PRECIO_CATALOGO(i)} and ", "SERVICIO_BELLEZA = (i: string) => `${i}.module = 'svc' and "],
   [D, 'apps/web/lib/citas.ts', 'cents: h.cents ?? s.cents })).filter(precio)', 'cents: h.cents ?? s.cents }))'],
-  [D, 'apps/web/lib/citas.ts', '=> !cat || h.cents > 0;', '=> !cat || h.cents >= 0;'],
+  [D, 'apps/web/lib/citas.ts', '=> !s.cat || h.cents > 0;', '=> !s.cat || h.cents >= 0;'],
+  [D, 'apps/web/lib/citas.ts', 'if (s.cat && cents <= 0) return null;', ''], // una opción que resta lo deja en $0
   [D, VP, "'live' and not ((${i}.template_id is not null or ${i}.subcategory_id is not null) and ${i}.price_cents <= 0)`;\n/* 9t · Mercados", "'live'`;\n/* 9t · Mercados"], // menu · un plato de plantilla a $0 sale
   [D, VP, "'live' and not ((${i}.template_id is not null or ${i}.subcategory_id is not null) and ${i}.price_cents <= 0)`;\nexport const ARTICULO_TIENDA_VIVO", "'live' and not ((${i}.template_id is not null or ${i}.subcategory_id is not null) and ${i}.price_cents < 0)`;\nexport const ARTICULO_TIENDA_VIVO"], // shop · un producto de plantilla a $0 sale en Mercados
   // Arreglo de CA-5 (hallazgos 1 y 2: lo propio del alta, sin plantilla) · un caso por motor
@@ -88,7 +89,7 @@ const casos = [
   [D, AO, 'gratis = marca && sub !== null && v.v.cents === 0 && puedeGratis(rub, v.v.k);', 'gratis = sub !== null && v.v.cents === 0 && puedeGratis(rub, v.v.k);'], // un $0 a secas queda «Gratis» sin que el dueño lo marque
   [D, AO, 'gratis = marca && sub !== null && v.v.cents === 0 && puedeGratis(rub, v.v.k);', 'gratis = marca && sub !== null;'], // cualquier forma, y con precio
   [D, VP, ' and not ${i}.is_free)`;', ' and not (coalesce(${i}.svc_kind, \'\') = \'pres\'))`;'], // un presupuesto a $0 sale sin la marca
-  [D, AC, 'unit, shop_kind, sell, sort, subcategory_id, template_id)\n     select $1, r.mod', 'unit, shop_kind, sell, is_free, sort, subcategory_id, template_id)\n     select $1, r.mod'], // el alta la marca sola
+  [D, AC, 'unit, shop_kind, sell, sort, subcategory_id, template_id, is_extra)\n     select $1, r.mod', 'unit, shop_kind, sell, is_free, sort, subcategory_id, template_id, is_extra)\n     select $1, r.mod'], // el alta la marca sola
   [D, M24, ' and not i.is_free))', ' and i.svc_kind <> \'pres\'))'], // la fuerza cuenta un presupuesto a $0 sin la marca
   [D, M24, 'when (new.is_free and (new.price_cents > 0 or', 'when (new.is_free and (new.price_cents < 0 or'], // con precio sigue «Gratis»: bajarlo a $0 lo publica sin que el dueño lo diga
   [D, M24, " or new.is_extra or coalesce(new.svc_kind, '') not in ('visita', 'pres')\n    or coalesce(jsonb_path_exists(new.svc_opts, '$[*].o[*].p ? (@ > 0)'), false)", ''], // una opción con precio deja «Gratis» puesto: la página dice gratis y cobra la opción

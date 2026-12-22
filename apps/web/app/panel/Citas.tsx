@@ -130,6 +130,7 @@ export function citaDetalle(c: Ctx): Sec {
       // B3 · placa y VIN del vehículo de la cita, «va por seguro» y las respuestas a las preguntas del servicio (lo que el cliente puso al reservar).
       ...(o.placa ? [it(E2("PLACA", "PLATE"), o.placa)] : []), ...(o.vin ? [it("VIN", o.vin)] : []),
       ...(o.seguro != null ? [it(E2("VA POR SEGURO", "INSURANCE CLAIM"), o.seguro ? E2("Sí", "Yes") : E2("No", "No"))] : []),
+      ...(o.mayor ? [it(E2("EDAD", "AGE"), E2(`Confirmó ${o.mayor} años o más`, `Confirmed ${o.mayor} or older`))] : []),
       ...o.respuestas.map((x) => it(es ? x.q.es : x.q.en || x.q.es, x.a)),
       ...(o.luces.length ? [it(E2("LUCES ENCENDIDAS", "LIGHTS ON"), o.luces.map((k) => (L[k] ?? [k, k])[es ? 0 : 1]).join(" · "))] : []),
       ...(o.casa ? [it(E2("CASA", "HOME"), `${o.casa}${o.inq ? E2(" · inquilino con permiso del landlord", " · renter with landlord’s permission") : ""}`), it(E2("FRANJA", "WINDOW"), `${hora(x.m)} – ${hora(o.win ?? x.m + 120)}`)] : []),

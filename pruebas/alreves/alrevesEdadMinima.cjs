@@ -5,9 +5,10 @@ const fs = require('fs'), path = require('path'), { execSync } = require('child_
 const R = ENT.RAIZ, G = 'edadMinimaServidor', CS = 'apps/web/lib/catalogo-sub.ts', CT = 'apps/web/lib/citas.ts', M = 'packages/db/migrations/0600_belleza_formas_y_edad.sql', J = 'packages/db/catalogo/belleza.json';
 // [archivo, texto (una vez), defecto, mensaje que tiene que salir]
 const casos = [
-  [CS, 'else (select min(sp.min_age)', 'else (select max(sp.min_age)', 'no lee la edad del perfil'],
-  [CS, 'join businesses n on n.id = i.business_id join categories k on k.id = n.category_id and k.catalog_on\n      where i.id = $1::bigint', 'join businesses n on n.id = i.business_id\n      where i.id = $1::bigint', 'con la categoría apagada'],
-  [CT, 'edadMin = await edadMinima(negocio, P.s.id, c)', 'edadMin = f.mayor === undefined ? 0 : await edadMinima(negocio, P.s.id, c)', 'no lee la edad mínima del servicio'],
+  [CS, 'then max(sp.min_age) else min(sp.min_age) end', 'then min(sp.min_age) else min(sp.min_age) end', 'no lee la edad del perfil'],
+  [CS, 'join businesses n on n.id = i.business_id join categories k on k.id = n.category_id and k.catalog_on\n      where i.id = any($1::bigint[])', 'join businesses n on n.id = i.business_id\n      where i.id = any($1::bigint[])', 'con la categoría apagada'],
+  [CT, 'edadMinima(negocio, [P.s.id, ...calc.al.map((a) => a.id)], c)', 'edadMinima(negocio, [P.s.id], c)', 'del servicio y de sus extras'], // una perforación como extra de un corte de niño
+  ['apps/web/lib/citas-panel.ts', ' || r.resp?.length', '', 'el negocio no ve en la cita'],
   [CT, 'if (edadMin && para === "kid")', 'if (false && para === "kid")', 'la cita de un niño'],
   [CT, 'if (edadMin && f.mayor !== true)', 'if (edadMin && f.mayor === false)', 'no exige confirmar la edad'],
   [CT, 'if (!R.ok) { await c.query("rollback"); return { ok: false, msg: R.msg }; }', '', 'no revisa las respuestas'],
