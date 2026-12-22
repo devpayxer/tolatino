@@ -7,8 +7,9 @@ import type { PoolClient } from "pg";
 import { mismoOrigen } from "@/lib/cuenta";
 import { tx } from "@/lib/db";
 import { fotosDeCatalogoOk } from "@/lib/fotos-catalogo";
-import { espAplicar, herramientaAplicar, limpiarOficio, recalcularFiltros, rubroDe, tienePrecio, wPorPerfil, type Attrs, type HerramientaIn } from "@/lib/oficios";
+import { espAplicar, especialidadesVivas, herramientaAplicar, limpiarOficio, recalcularFiltros, rubroDe, tienePrecio, wPorPerfil, type Attrs, type HerramientaIn } from "@/lib/oficios";
 import { perfilesDe, perfilesEncendidosDe, sinAbogado } from "@/lib/catalogo-sub";
+import { ETIQUETAS_EDITABLES } from "@/lib/esp-etiquetas-comun";
 import { puedeGratis } from "@/lib/oficios-texto";
 import { GRATIS_NO_COBRA, gratisCobra, peorCombinacion, sinCobros } from "@/lib/total-servicio";
 import type { OpcionSvc } from "@/lib/servicios";
@@ -164,6 +165,33 @@ export async function especialidadGuardar(negocio: string, esp: Record<string, u
     if (!r.ok) return no(r.es, r.en);
     const claro = (v: unknown) => (v === undefined || v === null ? "—" : Array.isArray(v) ? v.join(", ") || "—" : v === true ? "sí" : v === false ? "no" : String(v));
     await auditar(c, a, "especialidad.datos", Object.fromEntries(Object.keys(r.out).map((k) => [k, claro(r.antes[k])])), Object.fromEntries(Object.entries(r.out).map(([k, v]) => [k, claro(v)])));
+    return null;
+  });
+}
+
+/* Marcas y tipos de vehículo: cada toque manda SOLO lo que se tocó. La lista se arma aquí, con el candado del negocio, para que dos toques seguidos
+   (o dos teléfonos) no se pisen; la regla de qué se acepta sigue siendo la de espAplicar. */
+export async function especialidadTocar(negocio: string, clave: "marcas" | "tipos_veh", valor: string, poner: boolean): Promise<Res> {
+  return hacer(negocio, async (c, a) => {
+    if ((clave !== "marcas" && clave !== "tipos_veh") || typeof valor !== "string" || typeof poner !== "boolean") return no("No hay nada que guardar.", "Nothing to save.");
+    const e = (await c.query<{ l: unknown }>(`select category_attrs->'esp'->$2::text as l from businesses where id = $1 for update`, [a.negocio.id, clave])).rows[0]?.l;
+    const antes = Array.isArray(e) ? e.map(String) : [], lista = poner ? [...new Set([...antes, valor])] : antes.filter((x) => x !== valor);
+    const r = await espAplicar(c, a.negocio.id, { [clave]: lista });
+    if (!r.ok) return no(r.es, r.en);
+    await auditar(c, a, "especialidad.datos", { [clave]: antes.join(", ") || "—" }, { [clave]: (r.out[clave] as string[]).join(", ") || "—" });
+    return null;
+  });
+}
+
+/* ASE, inspector y seguros: lo que el negocio DECLARA (category_attrs.declarado). Nunca toca filter_values: la etiqueta verificada la pone To’Latino. */
+export async function especialidadDeclarar(negocio: string, clave: string, si: boolean): Promise<Res> {
+  return hacer(negocio, async (c, a) => {
+    if (!(ETIQUETAS_EDITABLES as readonly string[]).includes(clave) || typeof si !== "boolean") return no("Ese dato no se guarda aquí.", "That field is not saved here.");
+    const subs = (await especialidadesVivas(a.negocio.id, c)).map((x) => x.id);
+    if (![...(await perfilesDe(subs, c)).values()].some((x) => x.biz.includes(clave))) return no("Tu especialidad no pide ese dato.", "Your specialty does not ask for that field.");
+    const antes = (await c.query<{ v: boolean | null }>(`select (category_attrs->'declarado'->>$2::text)::boolean as v from businesses where id = $1 for update`, [a.negocio.id, clave])).rows[0]?.v === true;
+    await c.query(`update businesses set category_attrs = jsonb_set(coalesce(category_attrs, '{}'::jsonb), '{declarado}', coalesce(category_attrs->'declarado', '{}'::jsonb) || jsonb_build_object($2::text, $3::boolean), true), updated_at = now() where id = $1`, [a.negocio.id, clave, si]);
+    await auditar(c, a, "especialidad.declarado", { [clave]: antes ? "sí" : "no" }, { [clave]: si ? "sí" : "no" });
     return null;
   });
 }

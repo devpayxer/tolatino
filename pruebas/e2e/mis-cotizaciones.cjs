@@ -101,7 +101,7 @@ const accion = async (p, id, args) => {
                  category_attrs = jsonb_set(jsonb_set(coalesce(category_attrs, '{}'::jsonb), '{veh}', '["c","s"]'::jsonb), '{mk}', '["honda","toyota"]'::jsonb) where id = $1`, [b]);
       await q(`insert into business_stats_cache (business_id, plan) values ($1, $2) on conflict (business_id) do update set plan = excluded.plan`, [b, b === NEG ? 'pro' : 'free']);
     }
-    const nuevo = async (b, sub, nombre) => { const id = (await v1(`insert into items (business_id, module, name, price_cents, svc_kind, subcategory_id, sell, status) values ($1, 'svc', $2::jsonb, 0, 'cotiza', $3, true, 'live') returning id::text as id`, [b, JSON.stringify({ es: nombre, en: nombre + ' EN' }), sub])).id; items.push(id); return id; };
+    const nuevo = async (b, sub, nombre) => { const id = (await v1(`insert into items (business_id, module, name, price_cents, svc_kind, subcategory_id, sell, status) values ($1, 'svc', $2::jsonb, 5000, 'cotiza', $3, true, 'live') returning id::text as id`, [b, JSON.stringify({ es: nombre, en: nombre + ' EN' }), sub])).id; items.push(id); return id; };
     const svCot = await nuevo(FICHA, 'NEG-AUTO-17', 'Cotizar un golpe MC'), svPz = await nuevo(YONKE, 'NEG-AUTO-37', 'Piezas usadas MC'), svPre = await nuevo(NEG, 'NEG-AUTO-17', 'Pre-estimado MC');
     await nuevo(NEG, 'NEG-AUTO-37', 'Piezas del taller MC');
     const actor = (await v1(`select m.user_id::text as id from business_members m where m.business_id = $1 order by m.user_id limit 1`, [NEG])).id;

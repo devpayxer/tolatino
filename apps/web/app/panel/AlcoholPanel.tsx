@@ -14,7 +14,8 @@ import { CLASES_ALCOHOL, CLASE_ALCOHOL_NOMBRE, ESTADO_LICENCIA_ALCOHOL, EVENTO_L
 import { fechaTecleada, RESULTADO_ID_CORTO, TIPO_ID_NOMBRE } from "@/lib/admin-alcohol-comun";
 import { usd } from "@/lib/dinero-comun";
 import { vigenciaDeRevision } from "@/lib/alcohol-pantallas";
-import { alcArticulo, alcLicEnviar, alcLicRenovar, alcRampRetirar, alcRevisar, alcVolvio } from "./acciones-alcohol";
+import { alcArticulo, alcLicEnviar, alcLicRenovar, alcRampRetirar, alcRevisar, alcSugerido, alcVolvio } from "./acciones-alcohol";
+import type { SugPanel } from "@/lib/onb/alta-catalogo";
 import type { Ctx } from "./Panel";
 
 type Tr = [number, number] | null;
@@ -130,6 +131,15 @@ function rampBloques(c: Ctx): Bloque[] {
   return out;
 }
 
+/* Lo que trae: mililitros por unidad, unidades del paquete y grado (los mismos campos al clasificar un artículo y al agregar una bebida sugerida). */
+function medida(c: Ctx, v: { mlUnidad: string; unidades: string; abv: string }, set: (p: Partial<{ mlUnidad: string; unidades: string; abv: string }>) => void, ml: number): Bloque[] {
+  const { E2 } = c;
+  return [
+    { type: "field", k: E2("CONTENIDO DE CADA UNIDAD", "CONTENT OF EACH UNIT"), val: v.mlUnidad, onChange: (x) => set({ mlUnidad: x.replace(/\D/g, "").slice(0, 5) }), im: "numeric", suf: "ml", max: 5, help: Number(v.mlUnidad) ? `${mlAOz(Number(v.mlUnidad))} oz` : undefined },
+    { type: "field", k: E2("UNIDADES EN EL PAQUETE", "UNITS IN THE PACK"), val: v.unidades, onChange: (x) => set({ unidades: x.replace(/\D/g, "").slice(0, 2) }), im: "numeric", max: 2, help: ml >= 30 ? E2(`En total ${ml} ml por cada uno que se vende`, `In total ${ml} ml per one sold`) : undefined },
+    { type: "field", k: E2("GRADO ALCOHÓLICO · OPCIONAL", "ALCOHOL BY VOLUME · OPTIONAL"), val: v.abv, onChange: (x) => set({ abv: x.replace(/[^0-9.]/g, "").slice(0, 4) }), im: "decimal", suf: "% ALC", max: 4 }];
+}
+
 /* ── Lo que vendes › un artículo › Alcohol ── */
 type ArtF = { clase: string; mlUnidad: string; unidades: string; abv: string };
 export function alcoholArticulo(c: Ctx, iid: string): (Bloque | null)[] {
@@ -147,12 +157,34 @@ export function alcoholArticulo(c: Ctx, iid: string): (Bloque | null)[] {
   const F = c.form<ArtF>(`alc:art:${iid}`, { clase: cur?.clase ?? "", mlUnidad: cur ? String(cur.ml) : "", unidades: "1", abv: cur?.abv != null ? String(cur.abv) : "" }), v = F.d;
   const ml = Number(v.mlUnidad) * Number(v.unidades || "1"), ok = !!v.clase && Number(v.mlUnidad) >= 30 && Number(v.unidades || "1") >= 1;
   out.push({ type: "chips", k: E2("CLASE", "CLASS"), help: E2("DEFINE QUÉ LÍMITE Y QUÉ HORAS LE TOCAN", "SETS ITS LIMIT AND HOURS"), items: CLASES_ALCOHOL.map((k) => ({ l: bi(c, CLASE_ALCOHOL_NOMBRE[k]), v: v.clase === k ? "selected" : "filter", onClick: () => F.set({ clase: k }) })) },
-    { type: "field", k: E2("CONTENIDO DE CADA UNIDAD", "CONTENT OF EACH UNIT"), val: v.mlUnidad, onChange: (x) => F.set({ mlUnidad: x.replace(/\D/g, "").slice(0, 5) }), im: "numeric", suf: "ml", max: 5, help: Number(v.mlUnidad) ? `${mlAOz(Number(v.mlUnidad))} oz` : undefined },
-    { type: "field", k: E2("UNIDADES EN EL PAQUETE", "UNITS IN THE PACK"), val: v.unidades, onChange: (x) => F.set({ unidades: x.replace(/\D/g, "").slice(0, 2) }), im: "numeric", max: 2, help: ml >= 30 ? E2(`En total ${ml} ml por cada uno que se vende`, `In total ${ml} ml per one sold`) : undefined },
-    { type: "field", k: E2("GRADO ALCOHÓLICO · OPCIONAL", "ALCOHOL BY VOLUME · OPTIONAL"), val: v.abv, onChange: (x) => F.set({ abv: x.replace(/[^0-9.]/g, "").slice(0, 4) }), im: "decimal", suf: "% ALC", max: 4 },
+    ...medida(c, v, F.set, ml),
     { type: "note", tone: "info", icon: "shield", t: E2("Se muestra «21+» en este artículo y se pide la identificación de quien recibe. No entra en EBT. Mientras la venta por la app siga apagada, se compra en tu tienda.", "This item shows “21+” and the recipient’s ID is checked. It is never EBT. While app sales stay off, it is bought in your store.") },
     { type: "acts", items: [{ l: E2("Guardar alcohol", "Save alcohol"), v: "primary", icon: "check", off: c.pending || !ok, onClick: () => c.run(() => alcArticulo(c.d.id, iid, v), E2("Guardado. Este artículo es 21+.", "Saved. This item is 21+.")) },
       ...(cur ? [{ l: E2("Quitar el alcohol", "Remove alcohol"), v: "secondary", off: c.pending, onClick: () => c.run(() => alcArticulo(c.d.id, iid, null), E2("Ya no está marcado como alcohol. Sigue siendo 21+ y solo en la tienda.", "No longer marked as alcohol. It stays 21+ and in store only.")) }] : [])] });
+  return out;
+}
+
+/* CA-7a, porción C (regla 4) · Las bebidas sugeridas van aparte de la lista: piden licencia vigente y su medida. La clase la dice el sugerido. Al crearla se abre para
+   ponerle precio. Sin sugeridos de alcohol (o con la categoría apagada) no sale nada. */
+type SugF = { mlUnidad: string; unidades: string; abv: string };
+export function alcoholSugeridos(c: Ctx, S: SugPanel | null | undefined): Bloque[] {
+  const A = c.alc, L = S?.alc ?? [];
+  if (!A || !S || !L.length) return [];
+  const { E2, ui } = c, vende = !!A.lic && vendeConEstado(A.lic.estado) && !A.pausa, P = L.filter((t) => !S.tiene.includes(t.id));
+  const out: Bloque[] = [{ type: "group", k: E2("BEBIDAS CON ALCOHOL SUGERIDAS", "SUGGESTED ALCOHOLIC DRINKS") }];
+  if (!vende) return [...out, { type: "note", tone: "info", icon: "lock", t: E2(`Hay ${L.length} para tu negocio. Para agregarlas necesitas tu licencia de licor verificada y vigente.`, `There are ${L.length} for your business. To add them you need your liquor license verified and current.`), cta: E2("Ir a Entrega", "Go to Delivery"), onCta: () => c.go("dlv") }];
+  if (!P.length) return [...out, { type: "note", tone: "ok", icon: "check", t: E2("Ya ofreces todas las bebidas sugeridas.", "You already offer every suggested drink.") }];
+  const abre = P.find((t) => t.id === ui.alcSug), todas = !!ui.alcSugTodas, ver = todas ? P : P.filter((t, i) => i < 5 || t === abre);
+  const clase = (t: (typeof P)[number]) => { const n = CLASE_ALCOHOL_NOMBRE[t.clase as ClaseAlcohol]; return n ? bi(c, n) : ""; };
+  out.push({ type: "rows", items: ver.map((t): Fila => ({ key: `sga${t.id}`, imgIni: (t.name.es || "?").slice(0, 1).toUpperCase(), imgW: "44px", t: bi(c, t.name), s: `${clase(t)} · 21+`, chev: false,
+    tag: abre === t ? E2("ELEGIDA", "PICKED") : E2("AGREGAR", "ADD"), tone: "action", ...(abre === t ? { bd: "1.5px solid var(--tl-ink)" } : {}), onClick: () => c.setUi({ alcSug: abre === t ? null : t.id }) })) });
+  if (P.length > 5) out.push({ type: "acts", items: [{ l: todas ? E2("Ver menos", "Show less") : E2(`Ver las ${P.length} bebidas`, `See all ${P.length} drinks`), v: "secondary", onClick: () => c.setUi({ alcSugTodas: !todas }) }] });
+  if (!abre) return out;
+  const F = c.form<SugF>(`alc:sug:${abre.id}`, { mlUnidad: "", unidades: "1", abv: "" }), v = F.d, ml = Number(v.mlUnidad) * Number(v.unidades || "1"), ok = Number(v.mlUnidad) >= 30 && Number(v.unidades || "1") >= 1;
+  out.push({ type: "group", k: `${bi(c, abre.name)} · ${clase(abre)}`.toUpperCase() }, ...medida(c, v, F.set, ml),
+    { type: "note", tone: "info", icon: "shield", t: E2("Entra como 21+, solo en la tienda y sin EBT. Después le pones tu precio.", "It is added as 21+, in store only and not EBT. Then you set your price.") },
+    { type: "acts", items: [{ l: E2("Agregar bebida", "Add drink"), v: "primary", icon: "plus", off: c.pending || !ok,
+      onClick: () => c.run(() => alcSugerido(c.d.id, abre.id, v), E2(`«${abre.name.es}» agregada: ponle tu precio.`, `“${abre.name.en}” added: set your price.`), (r) => { c.setUi({ alcSug: null }); if (r.id) c.det(`item:${r.id}`); }) }] });
   return out;
 }
 

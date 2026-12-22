@@ -9,6 +9,8 @@ import { errorDeEntrega, rampDeNegocio, retirarRamp, volvioALaTienda } from "@/l
 import { usd } from "@/lib/dinero-comun";
 import { CLASES_ALCOHOL, CLASE_ALCOHOL_NOMBRE, CLAVE_LICENCIA_ALCOHOL, type ClaseAlcohol } from "@/lib/alcohol-comun";
 import { fechaIso, vendeAlcohol } from "@/lib/admin-alcohol-comun";
+import { agregarSugerido } from "@/lib/onb/alta-catalogo";
+import { editorDe } from "@/lib/modulos-editor";
 import type { Res } from "./acciones";
 
 /* 9al-7 (plan docs/diseno/plan/alcohol.md §7.1) · El alcohol desde el panel del negocio: enviar y renovar la licencia de licor (Tu página › Licencias, parte
@@ -54,6 +56,17 @@ export async function alcLicRenovar(id: string, venceTxt: string): Promise<Res> 
    Se clasifica solo con la licencia vigente; queda 21+, «alcohol» y sin EBT (items_alcohol_forma). Mientras la venta por la app siga apagada, se compra en la
    tienda (in_store_only): lo que se pide en línea lo decide alcohol_puede_vender (9al-5). null = deja de ser alcohol clasificado (vuelve a 21+ en la tienda). */
 export type ArtAlcIn = { clase: string; mlUnidad: string; unidades: string; abv: string } | null;
+/* Lo que trae: mililitros por unidad, unidades del paquete y grado. La misma regla al clasificar un artículo y al crear uno sugerido. */
+function leerMedida(x: { mlUnidad: string; unidades: string; abv: string }): { ok: true; ml: number; abv: number | null } | { ok: false; res: Res } {
+  const mal = (es: string, en: string) => ({ ok: false as const, res: no(es, en) });
+  const mlU = Number(x.mlUnidad), uds = Number(x.unidades || "1"), abv = String(x.abv ?? "").trim() === "" ? null : Number(String(x.abv).replace(",", "."));
+  if (!Number.isInteger(mlU) || mlU < 30 || mlU > 5000) return mal("Escribe lo que trae cada unidad en ml (de 30 a 5,000).", "Enter what each unit holds in ml (30 to 5,000).");
+  if (!Number.isInteger(uds) || uds < 1 || uds > 48) return mal("Las unidades del paquete van de 1 a 48.", "Units in the pack go from 1 to 48.");
+  if (mlU * uds > 60000) return mal("Ese paquete pasa de 60 litros: revisa los números.", "That pack is over 60 liters: check the numbers.");
+  if (abv !== null && !(Number.isFinite(abv) && abv >= 0.5 && abv <= 80)) return mal("El grado alcohólico va de 0.5 a 80 %.", "Alcohol by volume goes from 0.5 to 80%.");
+  return { ok: true, ml: mlU * uds, abv: abv === null ? null : Math.round(abv * 10) / 10 };
+}
+const SIN_LICENCIA = no("Para marcar alcohol necesitas tu licencia de licor verificada y vigente (Entrega › Alcohol).", "To mark alcohol you need your liquor license verified and current (Delivery › Alcohol).");
 export async function alcArticulo(id: string, item: string, x: ArtAlcIn): Promise<Res> {
   const a = await entrar(id, "cat");
   if (!a) return SIN_ACCESO;
@@ -62,19 +75,17 @@ export async function alcArticulo(id: string, item: string, x: ArtAlcIn): Promis
   if (typeof item !== "string" || !/^\d{1,18}$/.test(item)) return no("Ese artículo ya no está.", "That item is gone.");
   let v: { clase: ClaseAlcohol; ml: number; abv: number | null } | null = null;
   if (x) {
-    const clase = String(x.clase) as ClaseAlcohol, mlU = Number(x.mlUnidad), uds = Number(x.unidades || "1"), abv = String(x.abv ?? "").trim() === "" ? null : Number(String(x.abv).replace(",", "."));
+    const clase = String(x.clase) as ClaseAlcohol;
     if (!(CLASES_ALCOHOL as readonly string[]).includes(clase)) return no("Elige la clase: cerveza, vino, licor o bebida lista para tomar.", "Choose the class: beer, wine, liquor or ready-to-drink.");
-    if (!Number.isInteger(mlU) || mlU < 30 || mlU > 5000) return no("Escribe lo que trae cada unidad en ml (de 30 a 5,000).", "Enter what each unit holds in ml (30 to 5,000).");
-    if (!Number.isInteger(uds) || uds < 1 || uds > 48) return no("Las unidades del paquete van de 1 a 48.", "Units in the pack go from 1 to 48.");
-    if (mlU * uds > 60000) return no("Ese paquete pasa de 60 litros: revisa los números.", "That pack is over 60 liters: check the numbers.");
-    if (abv !== null && !(Number.isFinite(abv) && abv >= 0.5 && abv <= 80)) return no("El grado alcohólico va de 0.5 a 80 %.", "Alcohol by volume goes from 0.5 to 80%.");
-    v = { clase, ml: mlU * uds, abv: abv === null ? null : Math.round(abv * 10) / 10 };
+    const m = leerMedida(x);
+    if (!m.ok) return m.res;
+    v = { clase, ml: m.ml, abv: m.abv };
   }
   return tx(async (c) => {
     const it = (await c.query<{ nombre: string; clase: ClaseAlcohol | null; ml: number | null }>(
       `select name->>'es' as nombre, alcohol_class as clase, alcohol_ml as ml from items where id = $1::bigint and business_id = $2 and removed_at is null for update`, [item, a.negocio.id])).rows[0];
     if (!it) return no("Ese artículo ya no está.", "That item is gone.");
-    if (v && !(await licenciaAlcoholVigente(c, a.negocio.id))) return no("Para marcar alcohol necesitas tu licencia de licor verificada y vigente (Entrega › Alcohol).", "To mark alcohol you need your liquor license verified and current (Delivery › Alcohol).");
+    if (v && !(await licenciaAlcoholVigente(c, a.negocio.id))) return SIN_LICENCIA;
     if (v) await c.query(
       `update items set alcohol_class = $3, alcohol_ml = $4, alcohol_abv = $5, restricted = 'alcohol', age_min = 21, ebt = false, in_store_only = true, updated_at = now()
         where id = $1::bigint and business_id = $2`, [item, a.negocio.id, v.clase, v.ml, v.abv]);
@@ -84,6 +95,27 @@ export async function alcArticulo(id: string, item: string, x: ArtAlcIn): Promis
     const L = (k: ClaseAlcohol | null, ml: number | null) => (k ? `${CLASE_ALCOHOL_NOMBRE[k].es} · ${ml} ml` : "sin alcohol");
     await auditar(c, a, "panel.alcohol_articulo", { articulo: it.nombre, alcohol: L(it.clase, it.ml) }, { articulo: it.nombre, alcohol: v ? L(v.clase, v.ml) : "sin alcohol", ref: { item } });
     return { ok: true } as Res;
+  });
+}
+
+/* CA-7a, porción C (C-a; ca7a-c.md, regla 4) · Una bebida sugerida: el alta y «Agregar sugerido» no crean alcohol; se crea aquí, con la licencia vigente, la ÚNICA clase
+   que dice su plantilla (la pantalla no la manda) y los mililitros que escribe el dueño. Nace a $0 y sin vender, 21+, solo en la tienda, sin EBT y con su template_id.
+   Comparado (regla 4 del proyecto): Instacart y Uber Eats (el artículo de alcohol lleva su clase y su medida antes de salir). */
+export async function alcSugerido(id: string, tpl: string, x: { mlUnidad: string; unidades: string; abv: string }): Promise<Res & { id?: string }> {
+  const a = await entrar(id, "cat");
+  if (!a) return SIN_ACCESO;
+  if (a.soloVer) return SIN_ACCESO;
+  if (!conAlcohol(a.negocio.category_id)) return no("Tu categoría no vende alcohol por la app.", "Your category does not sell alcohol through the app.");
+  const mod = editorDe(a.negocio.category_id);
+  if (!mod || !x || typeof x !== "object") return no("Ese sugerido ya no está.", "That suggestion is gone.");
+  const m = leerMedida(x);
+  if (!m.ok) return m.res;
+  return tx(async (c) => {
+    if (!(await licenciaAlcoholVigente(c, a.negocio.id))) return SIN_LICENCIA;
+    const r = await agregarSugerido(c, a.negocio.id, mod, String(tpl ?? ""), { ml: m.ml, abv: m.abv });
+    if (!r.ok) return no(r.es, r.en);
+    if (r.nuevo) await auditar(c, a, "panel.alcohol_sugerido", null, { plantilla: String(tpl), alcohol: `${m.ml} ml`, sin_precio: true, ref: { item: r.id } });
+    return { ok: true, id: r.id } as Res & { id: string };
   });
 }
 
