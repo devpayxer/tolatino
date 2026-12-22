@@ -128,3 +128,13 @@ despacho) y las preguntas nuevas al cliente fuera de las de hoy (`ask`): el voca
   8. **«Gratis» explícito (decisión CZ):** el negocio marca el servicio como gratis y sale con esa palabra; $0 o vacío sin la marca sigue sin salir ni reservarse. Toca
      `CON_PRECIO_CATALOGO`, `catalogo_encendido()`, `perfil_fuerza`, `tienePrecio`, el editor del panel y la ficha. El guardián `servicioSinPrecioOculto` no se
      afloja: exige la marca (caso al revés: $0 sin marca, y marca puesta por el alta o por una plantilla sin que el negocio la elija).
+
+### CA-7, partida en dos (22 dic, con los conteos de Catálogo: 1,539 de 7,157 sugeridos sin forma de cobro)
+- **CA-7a · Marcas y reglas (va primero; sin esto no se carga nada):** edad y alcohol, alérgenos, EBT, «Gratis» explícito (CZ), sugerido apagado (lo de abogado), unidad de
+  los platos, opciones y secciones; **licencia por estado** (hoy hay unas 15 claves `pa_…`) y **clase de impuesto del artículo** (ropa, comida preparada, comida para la
+  casa, general…) con la tasa de la ciudad o el estado (DG): hoy `acciones-menu.ts:79` solo guarda 0 o 6, el editor lo ofrece así (`Menu.tsx:343`) y `Oficios.tsx:268`
+  dice «6 % de PA». Un solo lugar calcula la tasa: `tasa_articulo(p_item bigint, p_city text) returns numeric` (en %, `stable`). Productos crea la mínima en la
+  0540 si no existe; CA-7a la redefine con la misma firma. Lo ya cobrado guarda su tasa y no cambia. Dinero: revisión de dos miradas.
+- **CA-7b · Formas de cobro que faltan:** Belleza (361), Bienes Raíces (283), Venta de Autos (219), Profesionales (180), Deporte (163), Niños (114), Doctores (76), Transporte
+  (73), Cursos (60) y Noche (10). Solo donde un motor las cobra de verdad.
+- **Se enciende por categoría**, cuando la suya esté completa; no se espera a las 16.
