@@ -18,7 +18,7 @@ elif [ "${CI:-}" = true ]; then echo "  ✗ sin nginx ni docker: en el CI esta p
 else echo "  · sin nginx ni docker aquí: el respaldo de nginx no se probó (en el CI sí)"; exit 0; fi
 
 T=$(mktemp -d); chmod 755 "$T"
-PA=$((20000 + RANDOM % 20000)); PN=$((PA + 1))
+. pruebas/infra/puertos-libres.sh; read -r PA PN < <(puertos_libres 2)
 ID=0f0e0d0c-0b0a-4908-8706-050403020100; OTRA=1f0e0d0c-0b0a-4908-8706-050403020199
 mkdir -p "$T/almacen/n" "$T/almacen/privado/o" "$T/t"
 printf 'JPEG-MAESTRA-%s' "$ID" > "$T/almacen/n/$ID.jpg"
