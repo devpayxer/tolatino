@@ -489,12 +489,19 @@ export async function cerrarDevueltosSinRespuesta(): Promise<number> {
 /* Las fotos privadas de una ayuda (las de /api/ayuda/foto: Salud, Pro, Niños, Iglesias, Bienes Raíces y Autos, privado/a/) se borran a los días de
    Configuración (sp_fotos_ayuda_dias, 90 por defecto) de cerrarse la ayuda (status 'resolved' con resolved_at): el archivo sale del almacenamiento
    y la fila queda como borrada (status 'removed', purged_at, url 'privado/borrada': nada se borra de la base), con su renglón en la auditoría
-   (system, ayuda.fotos.purga) en la misma transacción. Una ayuda abierta, respondida o escalada no se toca; tampoco las fotos de destino «privado»
-   de /api/medios (F3), que no prometen ese plazo. Sin almacén no hace nada (no marca borrado lo que sigue ahí). Lo corre el barrido (fotosAyudaPurga),
+   (system, ayuda.fotos.purga) en la misma transacción. Una ayuda abierta, respondida o escalada no se toca. P-2b · También la foto de lo que llegó mal en un
+   encargo (destino «privado», /api/medios/privada/<id>), unida a su ayuda; una de ese destino que use otra cosa no se toca. Sin almacén no hace nada (no marca borrado lo que sigue ahí). Lo corre el barrido (fotosAyudaPurga),
    de a 50; un error del almacén deja esa foto para la próxima vuelta. Guardián fotosPrivadasConPermiso; prueba fotosf3privadas. */
+const fotoAyudaEnUso = async (id: string, url: string): Promise<boolean> => (await qAcceso<{ x: boolean }>({ sistema: "ayuda-fotos" },
+  `select exists (select 1 from rentals r where r.damage_photo = $1::uuid) or exists (select 1 from operation_line_encargo l where l.media_id = $1::uuid)
+       or exists (select 1 from media o where o.url = $2 and o.id <> $1::uuid and o.purged_at is null) as x`, [id, url])).rows[0]?.x !== false;
+// P-2b · Solo la ayuda de un encargo une una foto de ese destino con este plazo; las de otras categorías (AyudaCita › subirFoto privado) no lo prometen y no se tocan.
+// Mientras el banco tiene abierta una disputa de ese pedido, su foto se queda (decisión DE, 6): sale en la vuelta siguiente a que se cierre.
+const AYUDA_DE_ENCARGO = `exists (select 1 from operation_encargos ec join operations oc on oc.id = ec.operation_id where ec.operation_id = h.operation_id and oc.kind = 'order')
+          and not exists (select 1 from disputes d where d.operation_id = h.operation_id and d.status in ('needs_response', 'under_review'))`;
 export async function purgarFotosAyuda(): Promise<number> {
   const { mediosListos } = await import("./medios");
-  const { borrarConVariantes } = await import("./fotos-privadas");
+  const F = await import("./fotos-privadas"), { borrarConVariantes } = F;
   if (!mediosListos()) return 0;
   // 27 nov (9t9, los barridos que no son de dinero) · La ayuda cerrada hace más tiempo primero, por tandas de 50 sin repetir en la corrida lo ya visto, y
   // cada foto por su cuenta (lib/barrido-uno.ts): una que el almacén no deja borrar ya no se salta en silencio (antes try/catch → continue, y con 50 así
@@ -503,9 +510,15 @@ export async function purgarFotosAyuda(): Promise<number> {
   let n = 0;
   await U.porTandas(B, 50, async (vistos) => (await db().query<{ id: string; url: string; w: number | null; var_widths: number[] | null; hnum: string; city: string }>(
     `select m.id::text, m.url, m.w, m.var_widths, h.number as hnum, h.city_id as city from media m join help_requests h on m.owner_kind = 'help' and m.owner_id ~ '^[0-9]{1,18}$' and h.id = m.owner_id::bigint
-      where m.private and m.status = 'visible' and m.purged_at is null and m.url like 'privado/a/%'
+      where m.private and m.status = 'visible' and m.purged_at is null and (m.url like 'privado/a/%' or (m.url = '/api/medios/privada/' || m.id::text and ${AYUDA_DE_ENCARGO}))
         and h.status = 'resolved' and h.resolved_at < now() - make_interval(days => ${cfgSql("sp_fotos_ayuda_dias")}) and not (m.id = any($1::uuid[]))
       order by h.resolved_at, m.id limit 50`, [vistos])).rows, (m) => m.id, async (m) => {
+    // P-2b · La foto de un encargo lleva su ruta con permiso: su llave es la del almacén (llaveDeUrl), con el ancho real si la fila no lo sabe (como datos/purgar).
+    // Si otra cosa la usa (una renta, lo personalizado de un encargo u otra fila viva), no se toca.
+    const llave = F.llaveDeUrl(m.url);
+    if (!llave || (await fotoAyudaEnUso(m.id, m.url))) return;
+    m.w ??= F.DE_URL_PRIVADA.test(m.url) ? await (await import("./fotos-variantes")).anchoDeMaestra(llave) : null;
+    m.url = llave;
     // F3b · Con la maestra salen sus variantes (privado/a/<id>.w<ancho>.webp).
     await borrarConVariantes(m.url, m.w, m.var_widths);
     await tx(async (c) => {

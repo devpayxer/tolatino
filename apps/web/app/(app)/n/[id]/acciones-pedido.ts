@@ -28,12 +28,13 @@ export async function enviarPedido(p: PedidoIn): Promise<PedidoOut> {
 }
 
 /* P-2 · Las fechas y horas posibles de un carrito con algo por encargo, con su plazo para cancelar (lead días antes, a la misma hora). Sin cuenta también:
-   no dice nada de nadie. Al enviar se decide otra vez, con el cupo bajo candado. */
-export async function fechasDelEncargo(negocio: string, lineas: { item: string; q: number }[]): Promise<FechasEncargo> {
+   no dice nada de nadie. x (P-2b): recoger o entrega y, con sesión, a qué dirección SUYA (la zona se dice al elegirla). Al enviar se decide otra vez, con el cupo bajo candado. */
+export async function fechasDelEncargo(negocio: string, lineas: { item: string; q: number }[], x?: { modo?: "pickup" | "delivery"; direccion?: string }): Promise<FechasEncargo> {
   if (!(await mismoOrigen())) return { ok: false, msg: { es: "Recarga la página.", en: "Reload the page." } };
   const L = Array.isArray(lineas) ? lineas.slice(0, 41) : [];
   if (!L.length || L.length > 40) return { ok: false, msg: { es: "Revisa tu pedido.", en: "Check your order." } };
-  return fechasEncargo(String(negocio ?? ""), L.map((l) => ({ item: String(l?.item ?? ""), q: Number(l?.q) })));
+  return fechasEncargo(String(negocio ?? ""), L.map((l) => ({ item: String(l?.item ?? ""), q: Number(l?.q) })),
+    { modo: x?.modo === "delivery" || x?.modo === "pickup" ? x.modo : undefined, direccion: typeof x?.direccion === "string" ? x.direccion : null, userId: x ? (await yo())?.id ?? null : null });
 }
 
 /* 9n-21 · «Aplicar» un cupón para seguidores en el pago: el servidor revisa (sin apartar nada); el pedido lo vuelve a revisar con el candado puesto. */

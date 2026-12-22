@@ -87,7 +87,7 @@ const PED = cargarApp('apps/web/lib/pedidos.ts', { 'apps/web/lib/db.ts': D, 'app
     ok(/solo para recoger/i.test(await dice(m)) && /Todo tu pedido sale completo/.test(await dice(m)), 'solo recoger y todo junto para esa fecha');
     await dia(m, 0).click(); await clic(hora(m, '2:00 PM'));
     const c = m.locator('[data-encargo-condiciones]'), ct = (await c.innerText()).replace(/\s+/g, ' ');
-    ok(/Total con impuesto \$\d/.test(ct) && /Se cobra Cuando el negocio acepta/.test(ct) && /contesta antes del \S+,? \d+ .*?\d:\d\d [AP]M/.test(ct) && /gratis hasta el .*?2:00 PM/.test(ct), `antes de pagar: ${ct.slice(0, 260)}`);
+    ok(/Total \$\d/.test(ct) && /Se cobra Cuando el negocio acepta/.test(ct) && /contesta antes del \S+,? \d+ .*?\d:\d\d [AP]M/.test(ct) && /gratis hasta el .*?2:00 PM/.test(ct), `antes de pagar: ${ct.slice(0, 260)}`);
     await m.locator('[data-para-cuando]').scrollIntoViewIfNeeded(); await foto(m, 'elegir-dia-m');
     await c.scrollIntoViewIfNeeded(); await foto(m, 'revisar-m'); await foto(m, 'revisar-completo-m', true);
     // La tarjeta que el banco rechaza: no queda nada.
