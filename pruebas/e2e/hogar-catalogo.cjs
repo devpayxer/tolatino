@@ -234,8 +234,11 @@ async function hastaD1(p, tel, subs, nombre) {
       await cli.getByText(PRES).filter({ visible: true }).first().evaluate((x) => x.scrollIntoView({ block: 'center' })); await cli.waitForTimeout(450); await cli.screenshot({ path: path.join(CAP, 'on-tel-5-ficha-gratis.png') });
       // Reservarlo de punta a punta con un negocio que SÍ retiene depósito: la pantalla dice «Gratis» (nunca «$0» ni «Desde»), no pide tarjeta y la cita queda en $0.
       const POL = sql(`select coalesce(deposit_cents, 0) from booking_policies where business_id = '${NEG}'`); sql(`update booking_policies set deposit_cents = 2500 where business_id = '${NEG}'`);
-      const ANA = sql(`select id from users where phone = '+1${CLIENTA}'`), CASA = sql(`select count(*) from user_homes where user_id = ${ANA} and removed_at is null`);
-      if (CASA === '0') sql(`insert into user_homes (user_id, address_id, kind, tenure, is_default) select ${ANA}, id, 'casa', 'dueno', true from user_addresses where user_id = ${ANA} and removed_at is null order by id limit 1`);
+      // La casa de la clienta, como la prepara pq4e: la misma dirección, dentro de la zona del negocio.
+      const ANA = `(select id from users where phone = '+1${CLIENTA}')`, OAK = `user_id = ${ANA} and street = '112 W Oak St' and removed_at is null`;
+      sql(`insert into user_addresses (user_id, label, street, zip, geo, geo_quality, city_id, is_default) select ${ANA}, 'casa', '112 W Oak St', '18201', ST_SetSRID(ST_MakePoint(-75.9775, 40.9584), 4326)::geography, 'numero', 'hzl', false where not exists (select 1 from user_addresses where ${OAK})`);
+      sql(`insert into user_homes (user_id, address_id, kind, tenure, is_default) select ${ANA}, id, 'casa', 'dueno', false from user_addresses where ${OAK} and not exists (select 1 from user_homes h where h.user_id = ${ANA} and h.address_id = user_addresses.id and h.removed_at is null) limit 1`);
+      sql(`update user_homes set tenure = 'dueno', is_default = false where user_id = ${ANA} and removed_at is null; update user_homes set is_default = true where user_id = ${ANA} and removed_at is null and address_id = (select id from user_addresses where ${OAK} limit 1)`);
       const cl = await nueva(TEL); await entrar(cl, CLIENTA); const idP = sql(`select id from items where business_id = '${NEG}' and template_id = ${tPres} and removed_at is null`), antesOp = sql(`select coalesce(max(id), 0) from operations`);
       try {
         await cl.goto(B + `/n/${NEG}/visita?s=${idP}`); const bh = cl.locator('[data-screen-label="APP-NEG-HOGAR-BOOKING · móvil"]'), barra = cl.locator('[data-screen-label="Booking · barra"]'); await barra.waitFor();
@@ -247,6 +250,7 @@ async function hastaD1(p, tel, subs, nombre) {
         await barra.getByRole('button', { name: /Enviar solicitud|Confirmar/ }).click(); await cl.waitForURL(/\/cita\/C-\d+/);
         const num = cl.url().split('/cita/')[1].split('?')[0];
         ok(sql(`select total_cents || '|' || deposit_cents || '|' || pay_mode || '|' || (select count(*) from payments where operation_id = o.id) from operations o where number = '${num}'`) === '0|0|local|0', `la cita ${num} queda en $0, sin depósito y sin ningún cobro, aunque el negocio retiene $25`);
+        ok(await contiene(cl, 'La visita es gratis') && /TOTAL Gratis/.test(await texto(cl)) && !/\$0(?!\d)/.test(await texto(cl)), 'la cita dice «Gratis», nunca «$0»');
         await cl.waitForTimeout(500); await cl.screenshot({ path: path.join(CAP, 'on-tel-8-cita-gratis.png'), fullPage: true });
       } finally { sql(`update booking_policies set deposit_cents = ${POL || 0} where business_id = '${NEG}'; update operations set status = 'cancelled' where id > ${antesOp} and business_id = '${NEG}' and status in ('pending', 'confirmed')`); await cl.context().close(); }
     }
@@ -268,7 +272,7 @@ async function hastaD1(p, tel, subs, nombre) {
     console.log('hogar-catalogo: OK');
   } finally {
     await br.close().catch(() => {});
-    sql(`delete from items where business_id = '${NEG}' and is_free; update businesses set filter_values = '${FV0}' where id = '${NEG}'`);
+    /* con una cita encima no se borra: se retira */ sql(`update items set removed_at = now(), sell = false where business_id = '${NEG}' and is_free and removed_at is null; update businesses set filter_values = '${FV0}' where id = '${NEG}'`);
     sql(`update categories set catalog_on = ${ON0 === 't'} where id = '${CAT}'`);
   }
 })().catch((e) => { console.error(e); process.exit(1); });
