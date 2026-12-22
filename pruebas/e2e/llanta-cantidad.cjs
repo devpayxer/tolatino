@@ -60,7 +60,7 @@ const UUID = () => require('crypto').randomUUID();
     './db': B, './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './modulo-pausa': cargar('apps/web/lib/modulo-pausa.ts'),
     './catalogo-auto-comun': comunSub, './autos-comun': cargar('apps/web/lib/autos-comun.ts'), './vehiculos': cargar('apps/web/lib/vehiculos.ts', { './db': B, './catalogo-auto-comun': comunSub, './autos-comun': cargar('apps/web/lib/autos-comun.ts') }), './solicitudes': { EMER_AUTO: {} }, './config': CFG,
   });
-  const V = cargar('apps/web/lib/visitas.ts', { './visible-publico': cargar('apps/web/lib/visible-publico.ts'),
+  const V = cargar('apps/web/lib/visitas.ts', { './total-servicio': cargar('apps/web/lib/total-servicio.ts'), './visible-publico': cargar('apps/web/lib/visible-publico.ts'),
     './solicitudes': { ligarCita: async () => undefined, usarPre: async () => null }, './db': B, './cobros': COB, './citas': CIT, './oficios-publico': OP,
     './pagos/pasarela': PAS, './pagos/verificacion': VER, './catalogo-sub': cargar('apps/web/lib/catalogo-sub.ts', { './db': B, './catalogo-auto-comun': comunSub }),
     './lugar-auto': LUGAR, './oficios-texto': OT,

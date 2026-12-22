@@ -60,8 +60,8 @@ export function calcularVisita(s: OficioPub, q: PedidoVisita, tam: string | null
   return { cents: total, unit, n, u, dur: Math.max(15, Math.min(600, dur)), ol, al };
 }
 
-/* Ya eligió todo (opciones y tamaño) y aun así no hay total: el precio del servicio está mal puesto, no le falta nada a quien reserva. */
-const sinTotal = (s: OficioPub, q: PedidoVisita, tam: string | null) => cantidadValida(s, q.n) && (s.opts ?? []).every((g, gi) => !!g.o[q.opts[String(gi)] ?? -1]) && (!s.a?.sz || !!tam || q.z != null) && calcularVisita(s, q, tam) === null;
+/* Se mira cuando calcularVisita no dio total: ya eligió todo (opciones, tamaño y extras), así que el precio del servicio está mal puesto, no le falta nada a quien reserva. */
+const sinTotal = (s: OficioPub, q: PedidoVisita, tam: string | null) => cantidadValida(s, q.n) && (s.opts ?? []).every((g, gi) => !!g.o[q.opts[String(gi)] ?? -1]) && (!s.a?.sz || !!tam || q.z != null) && q.adds.every((i) => !!s.a?.x?.[i]);
 const SIN_TOTAL = ["Con esas opciones este servicio no tiene un precio válido. Elige otra o pregúntale al negocio.", "With those options this service has no valid price. Pick another one or ask the business."] as const;
 
 /* Auto C1 · A domicilio: Hogar siempre, y Auto cuando el SERVICIO se hace donde está el carro (svc_attrs.w = 'dom'). Una sola regla para la franja

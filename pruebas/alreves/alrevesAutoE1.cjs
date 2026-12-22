@@ -9,6 +9,7 @@ const R = ENT.RAIZ;
 const AD = 'apps/web/app/panel/acciones-direccion.ts', AA = 'apps/web/lib/onb/alta-auto.ts', AC = 'apps/web/lib/onb/alta-catalogo.ts', AG = 'apps/web/app/panel/acciones-sugeridos.ts', PA = 'apps/web/app/(app)/publica/acciones.ts', AO = 'apps/web/app/panel/acciones-oficios.ts', AS = 'apps/web/app/panel/acciones-servicios.ts',
   VP = 'apps/web/lib/visible-publico.ts', OF = 'apps/web/lib/oficios.ts', M = 'packages/db/migrations/0521_precio_en_toda_categoria.sql', PT = 'apps/web/lib/punto.ts',
   M22 = 'packages/db/migrations/0522_propio_sin_precio.sql', MN = 'apps/web/app/panel/acciones-menu.ts';
+const M36 = 'packages/db/migrations/0536_gratis_en_todos_los_motores.sql';
 const M24 = 'packages/db/migrations/0531_gratis_lo_marca_el_negocio.sql', PGN = 'apps/web/app/panel/[id]/[[...r]]/page.tsx', E = 'moduloConEditor';
 const A = 'altaConServicios', D = 'servicioSinPrecioOculto', P = 'puntoBaseNuncaExacto';
 // [guardián, archivo, texto, defecto, ¿debe caer? (por defecto sí)]
@@ -75,19 +76,34 @@ const casos = [
   [D, 'apps/web/lib/visible-publico.ts', "exists (select 1 from categories k where k.id = ${b}.category_id and k.counts_loose_rows)", "exists (select 1 from catalog_families cf where cf.category_id = ${b}.category_id)"], // y en el panel
   [D, 'apps/web/lib/visitas.ts', ' and not i.is_extra and (${conPre ? "true" : CON_PRECIO_CATALOGO("i")})`, [id, negocio]', ' and not i.is_extra`, [id, negocio]'], // la reserva toma un servicio a $0
   [D, 'apps/web/lib/visitas.ts', 'if (f.pre && !pre) { await c.query("rollback");', 'if (false) { await c.query("rollback");'], // la reserva sin precio entra con un pre-estimado que no vale
-  [D, AS, '      if (x && !tienePrecio(cat, k ?? x.k, cents2, dur, k ? (attrs as Attrs) : x.a)) return no(', '      if (false) return no('], // servicioGuardar lo deja a la venta a $0
+  [D, AS, '      if (x && !tienePrecio(cat, k ?? x.k, cents2, dur, k ? (attrs as Attrs) : x.a, gratis)) return no(', '      if (false) return no('], // servicioGuardar lo deja a la venta a $0
   [D, AS, "(i.subcategory_id is not null or i.template_id is not null) for update of i`, [a.negocio.id, itemId])).rows[0];\n      if (x && !tienePrecio(x.cat,", "i.subcategory_id is not null for update of i`, [a.negocio.id, itemId])).rows[0];\n      if (x && !tienePrecio(x.cat,"], // servicioVisible no ve el que solo tiene plantilla
   [D, AS, "    if (itemId !== \"new\" && p?.visible !== false && ID.test(itemId)) {", "    if (cat === \"NEG-AUTO\" && itemId !== \"new\" && p?.visible !== false && ID.test(itemId)) {"], // servicioGuardar, otra vez solo Auto
   [D, AO, "    if (sub !== null && p?.visible !== false && !tienePrecio(cat, v.v.k, v.v.cents, v.v.dur, v.v.a, gratis))\n", "    if (cat === \"NEG-AUTO\" && sub !== null && p?.visible !== false && !tienePrecio(cat, v.v.k, v.v.cents, v.v.dur, v.v.a, gratis))\n"], // oficioGuardar, otra vez solo Auto
   [D, OF, "(con && !tienePrecio(cat, s.k, s.cents, s.dur, s.a, s.gratis) ?", "(rubro === \"auto\" && s.sub && !tienePrecio(cat, s.k, s.cents, s.dur, s.a, s.gratis) ?"], // «Pon el precio» solo en Auto
   // 22 dic · CZ (0531): «Gratis» lo marca el negocio, nunca un $0 a secas
-  [D, AO, 'gratis = marca && sub !== null && v.v.cents === 0 && puedeGratis(rub, v.v.k);', 'gratis = sub !== null && v.v.cents === 0 && puedeGratis(rub, v.v.k);'], // un $0 a secas queda «Gratis» sin que el dueño lo marque
-  [D, AO, 'gratis = marca && sub !== null && v.v.cents === 0 && puedeGratis(rub, v.v.k);', 'gratis = marca && sub !== null;'], // cualquier forma, y con precio
+  [D, AO, 'gratis = marca && v.v.cents === 0 && puedeGratis(rub, v.v.k);', 'gratis = v.v.cents === 0 && puedeGratis(rub, v.v.k);'], // un $0 a secas queda «Gratis» sin que el dueño lo marque
+  [D, AO, 'gratis = marca && v.v.cents === 0 && puedeGratis(rub, v.v.k);', 'gratis = marca;'], // cualquier forma, y con precio
   [D, VP, ' and not ${i}.is_free)`;', ' and not (coalesce(${i}.svc_kind, \'\') = \'pres\'))`;'], // un presupuesto a $0 sale sin la marca
   [D, AC, 'unit, shop_kind, sell, sort, subcategory_id, template_id)\n     select $1, r.mod', 'unit, shop_kind, sell, is_free, sort, subcategory_id, template_id)\n     select $1, r.mod'], // el alta la marca sola
   [D, M24, ' and not i.is_free))', ' and i.svc_kind <> \'pres\'))'], // la fuerza cuenta un presupuesto a $0 sin la marca
-  [D, M24, 'when (new.is_free and (new.price_cents > 0 or', 'when (new.is_free and (new.price_cents < 0 or'], // con precio sigue «Gratis»: bajarlo a $0 lo publica sin que el dueño lo diga
-  [D, M24, " or new.is_extra or coalesce(new.svc_kind, '') not in ('visita', 'pres')\n    or coalesce(jsonb_path_exists(new.svc_opts, '$[*].o[*].p ? (@ > 0)'), false)", ''], // una opción con precio deja «Gratis» puesto: la página dice gratis y cobra la opción
+  [D, M36, 'if new.price_cents > 0 or new.module', 'if new.price_cents < 0 or new.module'], // con precio sigue «Gratis»: bajarlo a $0 lo publica sin que el dueño lo diga
+  [D, M36, "'$[*].o[*].p ? (@ != 0)'", "'$[*].o[*].p ? (@ > 999999)'"], // una opción con precio deja «Gratis» puesto: la página dice gratis y cobra la opción
+  [D, M36, "    new.deposit_cents := 0;\n", ''], // lo gratis guarda depósito
+  [D, M36, "when (new.price_cents > 0) execute function staff_gratis_sin_precio", "when (new.price_cents < 0) execute function staff_gratis_sin_precio"], // el precio de una persona no la apaga
+  // P (0536) · «Gratis» en todos los motores y la regla única del total
+  [D, 'apps/web/lib/oficios-texto.ts', 'noche: ["lista", "mesa"]', 'noche: ["lista", "mesa", "vip"]'], // el panel marca lo que la base apaga
+  [D, AS, '(p?.gratis === undefined ? antesG : p.gratis === true) && puedeG && cents === 0;', 'puedeG && cents === 0;'], // un $0 a secas queda «Gratis»
+  [D, AS, '    if (rubroDe(cat)) return no(', '    if (false) return no('], // el camino genérico escribe en Auto y Hogar
+  [D, AS, '      if (mal) return no(mal.es, mal.en);', ''], // se guarda un servicio que una opción deja en $0
+  [D, AO, '    if (mal) return no(mal.es, mal.en);', ''], // y al bajar el precio de uno con opciones
+  [D, 'apps/web/lib/total-servicio.ts', 'cambios.every((p) => p >= 0) ? 0 : null;', 'cambios.every((p) => p >= 0) ? 0 : 0;'], // la regla vuelve a recortar
+  [D, 'apps/web/lib/visitas.ts', '  if (unit === null) return null;\n', ''], // el motor sigue sin total
+  [D, 'apps/web/lib/viajes.ts', 'bags: 0, boxes: 0, tot: s.cents };', 'bags: 0, boxes: 0, tot: Math.max(0, s.cents) };'], // otro motor recorta un total
+  [D, 'apps/web/lib/fiestas-reservas.ts', '  return { qty, horas, tot, dur, vis };', '  return { qty, horas, tot: Math.max(0, tot), dur, vis };'],
+  [D, 'apps/web/app/(app)/n/[id]/Oficios.tsx', 'const conOp = totalSinRecorte(base, cambios)', 'const conOp = Math.max(0, base)'], // la ficha dice «Gratis» de un total que no vale
+  [D, 'apps/web/lib/noche-reservas.ts', 'case when i.is_free then 0 else coalesce(i.deposit_cents, 0) end as dep', 'coalesce(i.deposit_cents, 0) as dep'], // una mesa gratis retiene
+  [D, 'apps/web/lib/inscripciones.ts', 'case when i.is_free then 0 else coalesce(i.deposit_cents, 0) end as mat', 'coalesce(i.deposit_cents, 0) as mat'], // un curso gratis retiene
   [D, 'apps/web/lib/oficios-publico.ts', '  if (s.gratis) return 0;', '  if (false) return 0;'], // «Gratis» retiene depósito
   // 22 dic · A y B: el lote del panel
   [D, MN, 'updated_at = now() where ${w} and not ${SIN_PRECIO}`', 'updated_at = now() where ${w}`'], // A · «+$1» pone a $1.00 un plato que el dueño dejó sin precio
