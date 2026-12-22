@@ -42,7 +42,7 @@ belleza). Versión: 22 dic 2026. Audiencia: negocio. Tema: panel._
 | Tatuajes y perforaciones (cuando To'Latino enciende la lista de Belleza) | El cliente confirma que tiene 18 años o más antes de reservar, también si la perforación va como extra. No se aceptan citas para niños. En la cita ves «Edad: confirmó 18 años o más»; pide identificación al llegar. |
 | El servicio lleva preguntas (por ejemplo, el largo del cabello) | Las contesta el cliente al reservar y las ves en el detalle de la cita. |
 | Alergias, embarazo o medicinas (lista de Belleza) | To'Latino no lo pregunta ni lo guarda. Antes de reservar, el cliente lee un aviso para que lo hable contigo: pregúntaselo tú al llegar. |
-| El servicio tiene precio «desde» | El cliente ve «Desde $80» al reservar y en su cita, y tú en el detalle. Si pides depósito, por la app se cobra solo el depósito; el resto, con el precio final, se paga en tu local. Dile el precio final antes de empezar; al tocar **Terminada · cobrar** lo pones y marcas cómo te pagó. |
+| El servicio tiene precio «desde» | El cliente ve «Desde $80» al reservar y en su cita, y tú en el detalle. Si pides depósito, por la app se cobra solo el depósito; el resto, con el precio final, se paga en tu local. Dile el precio final antes de empezar. |
 | Cambias de «rentan silla» a «empleados» | Los precios por silla se guardan pero no se usan; todos cobran el precio del local. |
 | Ocultas un servicio | Deja de salir en tu página; no se borra y lo vuelves a mostrar cuando quieras. |
 | To'Latino pausa Citas | Tu página dice «llama o pasa por el local»; las citas ya pedidas siguen. Ves el motivo arriba en el panel. |
@@ -89,7 +89,6 @@ belleza). Versión: 22 dic 2026. Audiencia: negocio. Tema: panel._
 | A service you added from the suggestions, without a price | It does not show on your page and can't be booked until you set its price. A $0 price for one person, or an option that brings it to $0, is not accepted either. On services you create yourself, no option can bring the price below $0. Same for a suggested extra. |
 | Tattoos and piercings (once To'Latino turns on the Beauty list) | The client confirms they are 18 or older before booking, also when the piercing is an extra. Bookings for children are not accepted. The booking shows «Age: confirmed 18 or older»; ask for ID on arrival. |
 | The service has questions (for example, allergies) | The client answers them when booking and you see them in the booking's detail. |
-| The service has a «from» price | The client sees «From $80» when booking and on their booking, and you see it in the detail. If you ask for a deposit, only the deposit is charged in the app; the rest is paid at your place. Tell them the final price before you start; when you tap **Done · charge** you enter it and mark how they paid. |
 | You switch from «chair rental» to «employees» | The per-chair prices are saved but not used; everyone charges the business's price. |
 | You hide a service | It stops showing on your page; it is not deleted and you show it again whenever you want. |
 | To'Latino pauses Appointments | Your page says «call or stop by»; the appointments already requested continue. You see the reason at the top of the panel. |

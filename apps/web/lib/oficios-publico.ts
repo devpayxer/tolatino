@@ -7,7 +7,6 @@ import { ESP_GUARDA, MARCAS } from "./catalogo-auto-comun";
 import { agregar, elegir, mios, type Vehiculo, type VehiculoIn } from "./vehiculos";
 import type { Ask, Cta, Pide } from "./catalogo-sub";
 import type { Attrs, Bi } from "./oficios";
-import { TARIFA_FABRICA } from "./oficios-texto";
 import { EMER_AUTO } from "./solicitudes";
 import { valor } from "./config";
 import { topesDe, type ReglaDeposito, type Topes } from "./total-servicio";
@@ -100,7 +99,7 @@ export async function oficiosPublico(negocio: string, userId: string | null): Pr
   return {
     rubro, negocio: { id: b.id, nombre: b.name, direccion: b.address, alConfirmar: b.alConfirmar, telefono: b.phone, foto: b.foto }, secciones: S.rows, servicios: I.rows.map(({ cta, perfil, ask, ...s }) => ({ ...s, opts: Array.isArray(s.opts) ? s.opts : [], ...(cta ? { cta } : {}), ...(perfil ? { ask: askPub(ask) } : {}), ...(s.k === "grua" ? { desp: despacha(s) } : {}) })),
     pol: P.rows[0] ?? { auto: false, resp: 30, dep: 0, cxh: 2, exp: 2, kinds: [], bigOver: null, big: null, min: null }, topes: await topesDeposito(db(), negocio, null), can: offC === null, off: offC, cotOff: enPausa(off, "cot"), solOff: { pq: (await valor("sol_pq_auto")) !== 1, pz: (await valor("sol_pz")) !== 1 },
-    tool: { ...(T.rows[0] ?? { rate: TARIFA_FABRICA, warrM: null, warrMi: null, cut: null, h24: false, eta: 60 }), zone: b.zone },
+    tool: { ...(T.rows[0] ?? { rate: 9500, warrM: null, warrMi: null, cut: null, h24: false, eta: 60 }), zone: b.zone },
     compat: { veh: Array.isArray(at.veh) ? (at.veh as string[]) : null, mk: Array.isArray(at.mk) ? (at.mk as string[]) : null, tenure },
     vehiculos: userId && rubro === "auto" ? await misVehiculos(userId) : [], casas: userId && rubro === "hogar" ? await misCasas(userId, negocio) : [],
     dirs: userId && rubro === "hogar" ? (await db().query<{ id: string; t: string }>(`select id::text, concat_ws(', ', street || coalesce(' ' || nullif(apt, ''), ''), zip) as t from user_addresses where user_id = $1 and removed_at is null order by is_default desc, created_at limit 20`, [userId])).rows : [], hoy: b.hoy,

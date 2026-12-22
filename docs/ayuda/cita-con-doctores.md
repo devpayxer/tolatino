@@ -27,7 +27,7 @@ _Pantallas: la página de un consultorio › un servicio › «Elegir hora» (Bo
 | El consultorio solo atiende a sus pacientes | Solo puedes pedir si ya tuviste una cita ahí. |
 | Cambiar la hora | Cancela gratis y pide otra: el consultorio revisa tu seguro de nuevo. |
 | El consultorio no acepta tu seguro | Tu hora sigue guardada **2 horas**. Eliges: **Seguir sin seguro · $85** (queda confirmada), **Cambiar de seguro** o **Buscar otro consultorio** (cancelan gratis). Si no eliges, la hora se libera sola. |
-| Confirmada | «Llega 15 minutos antes con tu tarjeta del seguro y una identificación.» Por video: escríbele al consultorio en Mensajes para acordar el enlace; la app todavía no lo manda sola. |
+| Confirmada | «Llega 15 minutos antes con tu tarjeta del seguro y una identificación.» Por video: el enlace llega a tus Avisos. |
 
 ## Para el consultorio (Panel › Hoy › la cita)
 - Ves el seguro (con los últimos 4), para quién es, lo que paga en la consulta, el motivo, si pidió intérprete y la **nota
@@ -62,7 +62,7 @@ _Pantallas: la página de un consultorio › un servicio › «Elegir hora» (Bo
 | The clinic only sees its own patients | You can only request if you already had an appointment there. |
 | Changing the time | Cancel for free and request another: the clinic checks your insurance again. |
 | The clinic does not accept your insurance | Your time stays held for **2 hours**. You choose: **Continue without insurance · $85** (it is confirmed), **Change insurance** or **Find another clinic** (they cancel for free). If you do not choose, the time is released automatically. |
-| Confirmed | «Arrive 15 minutes early with your insurance card and an ID.» By video: message the office to agree on the link; the app does not send it by itself yet. |
+| Confirmed | «Arrive 15 minutes early with your insurance card and an ID.» By video: the link arrives in your Notifications. |
 
 ### For the clinic (Dashboard › Today › the appointment)
 - You see the insurance (with the last 4 digits), who it is for, what they pay at the visit, the reason, whether they asked for an interpreter

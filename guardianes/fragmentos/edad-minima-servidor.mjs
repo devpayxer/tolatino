@@ -17,7 +17,7 @@ const u = (t) => t.replace(/\s+/g, " ");
 export function edadMinimaServidor({ readFileSync, readdirSync, existsSync, falla, sinComent }) {
   for (const f of [CS, CT, M0, J]) if (!existsSync(f)) return falla(G, f, 0, "falta una pieza de la edad mínima");
   const cs = u(sinComent(CS)), i0 = cs.indexOf("export async function edadMinima("), em = i0 < 0 ? "" : cs.slice(i0, cs.indexOf("export function respuestasDe(", i0));
-  if (!em.includes("coalesce(max(greatest(t.age_min, case when i.subcategory_id is not null then (select sp.min_age from subcategory_profiles sp where sp.subcategory_id = i.subcategory_id) else (select case when i.name::text ~* '(tatua|tattoo|piercing|perforaci)' then max(sp.min_age) else min(sp.min_age) end from subcategory_profiles sp where sp.subcategory_id = any(n.subcategory_ids)) end)"))
+  if (!em.includes("coalesce(max(case when i.subcategory_id is not null then (select sp.min_age from subcategory_profiles sp where sp.subcategory_id = i.subcategory_id) else (select case when i.name::text ~* '(tatua|tattoo|piercing|perforaci)' then max(sp.min_age) else min(sp.min_age) end from subcategory_profiles sp where sp.subcategory_id = any(n.subcategory_ids)) end)"))
     falla(G, CS, 0, "edadMinima no lee la edad del perfil del servicio de cada servicio y extra (o, sin subcategoría, la de las del negocio)");
   if (!em.includes("join categories k on k.id = n.category_id and k.catalog_on")) falla(G, CS, 0, "edadMinima pide edad con la categoría apagada: una categoría cargada no cambia nada hasta encenderse");
   const ct = u(sinComent(CT)), e = ct.slice(ct.indexOf("export async function enviarCita(")), ret = e.indexOf("pasarela.retener(");

@@ -47,7 +47,7 @@ const espera = async (f, v) => { let x; for (let i = 0; i < 40; i++) { x = f(); 
   await d.screenshot({ path: OUT + 'l3-panel-consulta-d.png', fullPage: true });
   await clic(detalle(d).getByRole('button', { name: 'Confirmar' }));
   ok(await espera(() => sql(`select status from operations where id = ${op}`), 'confirmed') === 'confirmed', 'confirmada');
-  await m.goto(B + `/cita/${num}`); await verV(m.getByText(/Escríbele a la oficina en Mensajes para acordar el enlace o la llamada/)); ok(true, 'cita confirmada por video: el enlace o la llamada se acuerda por Mensajes');
+  await m.goto(B + `/cita/${num}`); await verV(m.getByText(/El enlace o la llamada te llegan a tus Avisos/)); ok(true, 'cita confirmada por video: «el enlace o la llamada te llegan a tus Avisos»');
   ok(sql(`select count(*) from payments where operation_id = ${op}`) === '0', 'nada se cobró en la app');
   ok(err.length === 0, 'sin errores en el navegador' + (err.length ? ': ' + err.join(' | ') : ''));
   await b.close(); console.log('OK pro4l ' + num);

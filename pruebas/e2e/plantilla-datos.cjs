@@ -58,7 +58,7 @@ const CASOS = [
     ok(d0 === await def(), 'la 0535 otra vez, dos veces: nada cambia');
     await conSp(async () => {
       await C.query(`alter table service_templates drop constraint service_templates_attrs_check, drop constraint service_templates_attrs_valores`);
-      await C.query(`alter table service_templates add constraint service_templates_attrs_check check (jsonb_typeof(attrs) = 'object' and (attrs - array['rng', 'pm', 'w', 'u', 'cred', 'zz_ajena']) = '{}'::jsonb and (not (attrs ? 'pm') or attrs->'pm' = 'true'::jsonb)) not valid`); // not valid: las listas ya cargadas (Iglesias) llevan «sem»; la 0535 las revisa al final
+      await C.query(`alter table service_templates add constraint service_templates_attrs_check check (jsonb_typeof(attrs) = 'object' and (attrs - array['rng', 'pm', 'w', 'u', 'zz_ajena']) = '{}'::jsonb and (not (attrs ? 'pm') or attrs->'pm' = 'true'::jsonb)) not valid`); // not valid: las listas ya cargadas (Iglesias) llevan «sem»; la 0535 las revisa al final
       await C.query(m35);
       const l = await clavesBase();
       ok(l.includes('zz_ajena') && l.includes('sem') && l.includes('team') && /'pm'::text\) = 'true'/.test(await def()), 'parte de la regla vigente: conserva lo que otra migración sumó y su regla de pm');
@@ -144,7 +144,7 @@ const CASOS = [
     await q(`update service_templates set status = 'off' where id = $1`, [E.id]);
     ok((await prende()) === 'pasó' && (await cod(`update service_templates set status = 'on' where id = $1`, [E.id])).startsWith('23514') && (await cod(`update service_templates set age_min = 18 where key = 'zz_equipo'`)).startsWith('23514')
       && (await cod(`update service_templates set age_min = 16 where id = $1`, [E.id])).startsWith('23514'), 'apagado, sí; y ya encendida, ni se enciende el sugerido ni se le pone edad a uno encendido');
-    ok((await v1(`select (select string_agg(category_id, ',') from catalog_age_ready) = 'NEG-BELL' and not has_table_privilege('tolatino_app', 'catalog_age_ready', 'insert') and not has_table_privilege('tolatino_app', 'catalog_age_ready', 'delete') as b`)).b, 'la lista de categorías cuyo motor exige la edad trae solo Belleza (0603) y la app no la escribe');
+    ok((await v1(`select (select count(*) from catalog_age_ready)::int = 0 and not has_table_privilege('tolatino_app', 'catalog_age_ready', 'insert') and not has_table_privilege('tolatino_app', 'catalog_age_ready', 'delete') as b`)).b, 'la lista de categorías cuyo motor exige la edad nace vacía y la app no la escribe');
     await q(`insert into catalog_age_ready (category_id) values ('NEG-NOCHE')`);
     ok((await cod(`update service_templates set status = 'on' where id = $1`, [E.id])).startsWith('23514'), 'que otra categoría la exija no abre esta');
     await q(`insert into catalog_age_ready (category_id) values ('NEG-DEPORTE')`);

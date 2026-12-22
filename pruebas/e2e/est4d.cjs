@@ -84,8 +84,8 @@ const foto = async (p, boton) => { const fc = p.waitForEvent('filechooser'); awa
   const final = Number(sql(`select sum(coalesce(final_cents, line_total_cents)) from estimate_lines l join operations o on o.id = l.operation_id where o.number = '${A}' and decision = 'ok'`));
   const pagar = '$' + ((final) / 100).toFixed(2).replace(/\.00$/, '');
   await m.screenshot({ path: OUT + 'h4-cliente-al-recogerlo-m.png', fullPage: true });
-  ok(!!(await vis(m.getByRole('button', { name: 'Ya lo recogí', exact: true }))) && !!(await vis(m.getByText(`Los ${pagar} se los pagas a`, { exact: false }))), `al recogerlo paga ${pagar} (lo aprobado, el diagnóstico se descuenta, menos los $10)`);
-  await clic(m.getByRole('button', { name: 'Ya lo recogí', exact: true }));
+  ok(!!(await vis(m.getByRole('button', { name: `Ya lo recogí · pagar ${pagar}` }))), `al recogerlo paga ${pagar} (lo aprobado, el diagnóstico se descuenta, menos los $10)`);
+  await clic(m.getByRole('button', { name: /Ya lo recogí · pagar/ }));
   ok(await espera(() => det(A), 'done|done') === 'done|done', 'recogido → terminada');
   ok(/se paga en el local/.test(sql(`select note->>'es' from operation_events e join operations o on o.id = e.operation_id where o.number = '${A}' and e.kind = 'settled'`)), 'liquidado: se paga en el local');
   // ── Plomería (con tarjeta): visita → precio completo escrito a mano → aprueba con tarjeta → algo más (sí) → lo final → todo bien ──
@@ -137,7 +137,7 @@ const foto = async (p, boton) => { const fc = p.waitForEvent('filechooser'); awa
   await h.goto(B + `/panel/${H}/hoy?det=cita:${C}`); await clic(ht.getByRole('button', { name: 'Terminé' }));
   ok(await espera(() => det(C), 'confirmed|ready') === 'confirmed|ready', 'terminó');
   await m.goto(B + `/cita/${C}`); await m.getByText('Al terminar').first().waitFor();
-  await clic(m.getByRole('button', { name: /Todo bien · se cobran/ }));
+  await clic(m.getByRole('button', { name: /Todo bien · pagar/ }));
   ok(await espera(() => det(C), 'done|done') === 'done|done', 'todo bien → terminada');
   const fin = linea - 1500 + xt;
   const cap = await espera(() => sql(`select coalesce(sum(amount_cents), 0) from payments p join operations o on o.id = p.operation_id where o.number = '${C}' and p.status = 'captured'`), String(fin));
