@@ -231,3 +231,14 @@ no existe en `charge_kinds`, una migración propia («la siguiente libre») con 
 - **Cada categoría termina con su propio mandato de cierre**, como el E de Auto: alta, página, panel, Super Admin, Mi cuenta, ayuda, una prueba por
   familia, comparación con dos apps grandes y capturas. Cargar la lista no cierra la categoría.
 - **Sin mandato todavía:** (1) Doctores: sala de video para consultas; (2) Profesionales: tarifa y tipo de cambio de remesas (con licencia y abogado).
+
+## Relevo (22 dic · decisión del fundador transmitida por la coordinadora: dos categorías a la vez, cada una cerrada con su OK)
+Orden: Comida y Hogar; después Mercados y Belleza; luego Tiendas y Profesionales. Este carril no abre nada después de S-2.
+**S-6, S-7 y S-8 tocan también a Hogar:** si Hogar las necesita, las construye la sesión de Auto y Hogar con el diseño de este plan; el carril Servicios las reutiliza, no las rehace.
+
+| | Belleza | Profesionales |
+|---|---|---|
+| **Hecho** | Lista (396: 320 normales, 13 permiso, 63 abogado; 0600-0601), motor de citas, edad y preguntas por servicio, íconos y una fila (S-1, S-1b servidas). Edad por sugerido y marcas (0603, va en S-2). APAGADA | Lista (509: 408 normales, 9 permiso, 92 abogado; 0602), «Desde $X por página», «Gratis» solo con su marca, íconos y una fila, próxima hora desde la agenda (`lib/proxima-hora.ts`), textos del video. Va en S-2. APAGADA |
+| **Falta para cerrarla** | Controles de subcategoría (6, los carga Auto en la 0570); quitar 9 esperas fijas de la semilla; nota libre y datos de salud antes de abrir; mandato de cierre (alta, página, panel, Super Admin, Mi cuenta, ayuda, una prueba por familia, dos apps, capturas) | Controles (10 abogado, 1 permiso; 0604); remesas (tarifa y cambio, con licencia y abogado); enlace de video; revisión de abogado de Despacho de camiones; mandato de cierre completo |
+| **Comprobado** | `belleza-catalogo` (base, panel, ficha y reserva; teléfono, computadora, inglés), `belleza-sin-cambios`, «al revés» de edad y marcas | `pro-catalogo` (base, editor, ficha, categoría; teléfono, computadora, inglés), `gratis-motores`, `cat-familias-icono` |
+| **Sin comprobar** | El alta y el Super Admin en pantalla con la categoría encendida; cada familia por separado; cuántos negocios reales hay en subcategorías controladas (en el sandbox no se puede contar desde aquí) | Lo mismo, y la reserva entera en pantalla de cada forma de cobro (en la base sí se probó) |

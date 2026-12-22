@@ -32,6 +32,8 @@ _Pantallas: la página de un negocio de Profesionales › Servicios y Resumen. V
 - Cuando acepta: **Terminó el trámite**.
 - **Lo que vendes › Servicios:** en «Se cotiza» puedes poner desde cuánto y por cada qué (página, hora, copia…). En un servicio tuyo es
   opcional: vacío, la página dice «Se cotiza». Un servicio de los sugeridos no sale en tu página hasta que le pones precio, también en «Se cotiza».
+**Consulta por video o teléfono:** el cliente te escribe en Mensajes y ahí acuerdan el enlace o la llamada; la app todavía no los manda sola.
+
 **La próxima hora libre en tu tarjeta** («Consulta hoy · 4 PM») sale de tu agenda y se actualiza sola. Si no hay una hora libre en los
 próximos 14 días, o no recibes citas en línea, no sale.
 
@@ -64,5 +66,7 @@ próximos 14 días, o no recibes citas en línea, no sale.
 and the consultation credit; a new version replaces the old one. When accepted: **Case finished**.
 **What you sell › Services:** on a «Quoted» service you can set a starting price and what it is per (page, hour, copy…). On a service you
 created it is optional: left empty, the page says «Quoted». A suggested service does not show on your page until you set a price, also when it is «Quoted».
+**Video or phone consultation:** the client messages you and you agree there on the link or the call; the app does not send them by itself yet.
+
 **The next open time on your card** («Consult today · 4 PM») comes from your calendar and updates by itself. If there is no open time in the
 next 14 days, or you do not take online appointments, it does not show.
