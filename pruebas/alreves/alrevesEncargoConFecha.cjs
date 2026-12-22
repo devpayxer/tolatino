@@ -179,7 +179,10 @@ const casos = [
   [G, E, "        and coalesce(o.cancel_reason, '') not in ${NO_ENTREGA_SQL}\n", ''],
   [G, AP2, 'if (a.kind !== "owner" && !a.partes.includes("all") && !a.partes.includes("pay")) return no("Cerrar', 'if (false) return no("Cerrar'],
   // La foto de la ayuda a su plazo.
-  [G, AC2, " or m.url = '/api/medios/privada/' || m.id::text)", ')'],
+  [G, AC2, " or (m.url = '/api/medios/privada/' || m.id::text and ${AYUDA_DE_ENCARGO})", ''],
+  [G, AC2, "'/api/medios/privada/' || m.id::text and ${AYUDA_DE_ENCARGO})", "'/api/medios/privada/' || m.id::text)"],
+  [G, AC2, "d.status in ('needs_response', 'under_review')", "d.status in ('needs_response')"],
+  [G, AC2, "ec.operation_id = h.operation_id and oc.kind = 'order'", 'ec.operation_id = h.operation_id'],
   [G, AC2, 'if (!llave || (await fotoAyudaEnUso(m.id, m.url))) return;', 'if (!llave) return;'],
   [G, AC2, 'where l.media_id = $1::uuid', 'where false and $1::uuid is null'],
 ];
