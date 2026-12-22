@@ -54,7 +54,7 @@ const ok = (x, m) => { if (x) { n++; console.log('  ✓', m); } else { malas++; 
   const F = cargar('apps/web/lib/fotos-privadas.ts', { './db': base, './medios': medios, './fotos-variantes': V });
   const CAT = cargar('apps/web/lib/fotos-catalogo.ts', {});
   const AY = cargar('apps/web/lib/ayuda-cita.ts', { './config': { cfgSql: (k) => `cfg_int('${k}')`, valor: async () => 0 }, './plazo-txt': { horasTxt: () => '' }, './colas': { COLA_AYUDA_SQL: "'sop'" },
-    './db': base, './cobros': {}, './ayuda': {}, './ayuda-estafa': {}, './medios': medios, './fotos-privadas': F });
+    './db': base, './cobros': {}, './ayuda': {}, './ayuda-estafa': {}, './medios': medios, './fotos-privadas': F, './fotos-variantes': V });
   const REV = cargar('apps/web/lib/fotos-revision.ts', { './db': base, './medios': medios, './fotos-privadas': F, './fotos-variantes': V, './avisos': {}, './fotos-decision': {},
     './fotos-segunda-opinion': {}, './moderacion': {}, './moderacion-img': {},
     './fotos-revision-copia': cargar('apps/web/lib/fotos-revision-copia.ts', { './db': base, './medios': medios, './fotos-privadas': F, './fotos-variantes': V }) });
@@ -196,7 +196,10 @@ const ok = (x, m) => { if (x) { n++; console.log('  ✓', m); } else { malas++; 
     const hVieja = await ayuda('resolved', 120), hReciente = await ayuda('resolved', 10), hAbierta = await ayuda('answered', 0);
     const fa = async (hid, url) => { const id = randomUUID(); await foto({ id, kind: 'help', owner: hid, url: url(id), privada: true, sinC2: false }); G.set(url(id), Buffer.from('x')); return id; };
     const enA = (id) => `privado/a/${id}.jpg`;
-    const P1 = await fa(hVieja, enA), P2 = await fa(hReciente, enA), P3 = await fa(hAbierta, enA), P4 = await fa(hVieja, (id) => F.urlPrivada(id));
+    const P1 = await fa(hVieja, enA), P2 = await fa(hReciente, enA), P3 = await fa(hAbierta, enA), P4 = await fa(hVieja, (id) => F.urlPrivada(id)), P5 = await fa(hVieja, (id) => F.urlPrivada(id));
+    // P-2b · P4: la foto de un encargo que llegó mal (ruta con permiso, su archivo en privado/o/). P5: igual, pero otra foto viva apunta a la misma dirección.
+    for (const id of [P4, P5]) { G.delete(F.urlPrivada(id)); G.set(F.llaveDeUrl(F.urlPrivada(id)), JPG); }
+    await foto({ id: randomUUID(), kind: 'help', owner: hAbierta, url: F.urlPrivada(P5), privada: true, sinC2: false });
     // F3b · La de la ayuda vieja con sus variantes (como las sube /api/ayuda/foto): la purga se las lleva con ella.
     G.set(enA(P1), JPG);
     ok(await F.guardarVariantesEn(enA(P1), JPG) === 'ok' && G.has(`privado/a/${P1}.w640.webp`), 'F3b: la foto privada de la ayuda tiene sus variantes al lado (privado/a/<id>.w<ancho>.webp)');
@@ -210,7 +213,8 @@ const ok = (x, m) => { if (x) { n++; console.log('  ✓', m); } else { malas++; 
     ok(![320, 640, 900].some((w) => G.has(`privado/a/${P1}.w${w}.webp`)), 'F3b: purgarFotosAyuda se lleva también sus variantes');
     ok(await st(P2) === `visible:false:${enA(P2)}` && G.has(enA(P2)), 'purgarFotosAyuda no toca una ayuda cerrada hace poco');
     ok(await st(P3) === `visible:false:${enA(P3)}`, 'ni una ayuda que no está cerrada');
-    ok(await st(P4) === `visible:false:${F.urlPrivada(P4)}`, 'ni una foto de destino «privado» de /api/medios (no promete ese plazo)');
+    ok(await st(P4) === 'removed:true:privado/borrada' && !G.has(F.llaveDeUrl(F.urlPrivada(P4))), 'P-2b: la foto con ruta de permiso que solo es de esa ayuda sale en el mismo plazo, con su archivo');
+    ok(await st(P5) === `visible:false:${F.urlPrivada(P5)}` && G.has(F.llaveDeUrl(F.urlPrivada(P5))), 'P-2b: si otra cosa viva usa esa misma foto, no se toca');
 
     // ── 5. El tope por hora ──
     const R4 = { c4: { nuevaDias: 7, nuevaHora: 10 } };
