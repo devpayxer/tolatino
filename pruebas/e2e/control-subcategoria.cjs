@@ -37,6 +37,9 @@ const RAZON = { es: 'Lo revisa un abogado (prueba).', en: 'A lawyer reviews it (
     const enciende = (cat, v = true) => q(`update categories set catalog_on = $2 where id = $1`, [cat, v]), control = async (s) => v1(`select control, license_need as need, reason, control_at as at from subcategory_controls where subcategory_id = $1`, [s]);
     const abogado = (s) => AD.subControl(s, { control: 'abogado', razon: RAZON }, 'Prueba'), normal = (s) => AD.subControl(s, { control: 'normal' }, 'Prueba');
     console.log('1 · Belleza, como nace');
+    // Otra prueba pudo encender Belleza antes (queda la fecha): se apaga y sus filas se vuelven a poner, tal cual, sin fecha; la pone la base si toca.
+    await enciende('NEG-BELL', false); const bell = (await q(`select subcategory_id as s, control as c, license_need as l, reason as r from subcategory_controls where subcategory_id like 'NEG-BELL-%'`)).rows;
+    await q(`delete from subcategory_controls where subcategory_id like 'NEG-BELL-%'`); for (const x of bell) await q(`insert into subcategory_controls (subcategory_id, control, license_need, reason) values ($1, $2, $3, $4::jsonb)`, [x.s, x.c, x.l, x.r && JSON.stringify(x.r)]);
     const B = (await q(`select k.*, exists (select 1 from subcategory_profiles p where p.subcategory_id = k.subcategory_id) as perfil from subcategory_controls k where subcategory_id like 'NEG-BELL-%' order by 1`)).rows, AB = B.filter((x) => x.control === 'abogado');
     ok(AB.map((x) => x.subcategory_id.slice(-2)).join() === '22,31,33,36,40' && B.length === 6 && B.find((x) => x.subcategory_id === 'NEG-BELL-35').license_need === 'permiso_arte_corporal', '22, 31, 33, 36 y 40 las revisa un abogado; la 35 pide su permiso');
     const ESTADOS = (await q(`select distinct name as n from (values ('Pennsylvania'), ('Pensilvania'), ('New York'), ('Nueva York'), ('New Jersey'), ('Nueva Jersey'), ('Florida'), ('Texas'), ('California')) v(name)`)).rows.map((x) => x.n);
@@ -102,6 +105,14 @@ const RAZON = { es: 'Lo revisa un abogado (prueba).', en: 'A lawyer reviews it (
       await enciende('NEG-BELL', false); ok(await suelto([X, S]) && await pasa(`now() + interval '1 minute'`), 'con la categoría apagada, nada cambia');
     });
 
+    await deshecho(async () => {
+      const S = 'NEG-BELL-22', vence = async () => (await v1(`select control_grace_until::text as g from subcategory_controls where subcategory_id = $1`, [S])).g, gracia = await v1(`select to_char((now() at time zone 'America/New_York')::date - 3, 'MM/DD/YYYY') as v, to_char((now() at time zone 'America/New_York')::date - 4, 'MM/DD/YYYY') as x`);
+      await q(`update subcategory_controls set control_grace_until = (((now() at time zone 'America/New_York')::date - 2)::timestamp at time zone 'America/New_York') - interval '1 second' where subcategory_id = $1`, [S]); const g0 = await vence();
+      let r = await AD.subControl(S, { control: 'abogado', gracia: gracia.v, razon: { es: 'Motivo corregido', en: 'Corrected reason' } }, 'Prueba'); ok(r.ok && (await control(S)).reason.es === 'Motivo corregido' && await vence() === g0, 'con el plazo vencido se corrige el motivo y el plazo no se mueve', r);
+      r = await AD.subControl(S, { control: 'permiso', need: 'permiso_arte_corporal', gracia: gracia.v }, 'Prueba'); ok(r.ok && (await control(S)).control === 'permiso' && await vence() === g0, 'y también la clase', r);
+      r = await AD.subControl(S, { control: 'permiso', need: 'permiso_arte_corporal', gracia: gracia.x }, 'Prueba'); ok(!r.ok && /de hoy a dos años/.test(r.mensaje) && await vence() === g0, 'otra fecha pasada sigue sin entrar', r);
+    });
+
     console.log('4 · Fusionar y separar');
     await deshecho(async () => {
       const [A, D] = (await q(`select s.id from subcategories s join subcategory_profiles p on p.subcategory_id = s.id where s.category_id = 'NEG-HOGAR' and s.status = 'on' order by s.sort, s.id limit 2`)).rows.map((x) => x.id);
@@ -142,6 +153,38 @@ const RAZON = { es: 'Lo revisa un abogado (prueba).', en: 'A lawyer reviews it (
       const p = await cita(NUEVO, { cambiar: c2.numero, i: 6, m: 720 }), ac = await F.citaCambio(NEG, c2.numero, 'aceptar', yo); ok(p.ok && p.cambio === 'pend' && ac.ok && (await op(c2.numero)).t !== x.t, 'confirmada, la clienta pide otra hora y el negocio la acepta', [p, ac]);
       ok((await F.citaPaso(NEG, c2.numero, 'llego', yo)).ok && (await F.citaPaso(NEG, c2.numero, 'terminada', yo)).ok && (await op(c2.numero)).status === 'done', 'llega y termina');
       r = await F.citaCliente(cliente, c3.numero, 'cancelar'); x = await op(c3.numero); ok(r.ok && x.status === 'cancelled' && x.pago === 'released', 'y otra se cancela y suelta su depósito', [r, x]);
+    });
+
+    console.log('5b · Una solicitud ya hecha, en los demás motores: el negocio propone otra hora, salida o grupo');
+    const motor = async (que, NEG, it, { pide, otras, propone }) => deshecho(async () => {
+      const b = await v1(`select b.category_id as cat, b.subcategory_ids[1] as sub from businesses b where b.id = $1`, [NEG]); await enciende(b.cat);
+      await q(`update users set phone_verified_at = coalesce(phone_verified_at, now()), status = 'active' where id = $1`, [cliente]); await q(`update booking_policies set auto_approve = false where business_id = $1`, [NEG]);
+      await q(`update items set subcategory_id = $2, created_at = now() - interval '20 days' where id = $1`, [it, b.sub]);
+      const a = await pide(0); ok(a.ok && (await v1(`select status from operations where number = $1`, [a.numero])).status === 'pending', `${que}: pedida antes del control`, a);
+      const antes = await otras(a.numero); await q(`update items set created_at = now() + interval '1 minute' where id = $1`, [it]); const c = await abogado(b.sub), x = await pide(1); ok(c.ok && !x.ok && /no se (pide|reserva)|no se puede pedir/.test(x.msg.es), `${que}: con el control ya no se pide de nuevo (${x.msg?.es})`, [c, x]);
+      const L2 = await otras(a.numero); ok(L2.length > 0 && L2.length === antes.length, `${que}: el panel ofrece las mismas opciones que antes del control (${L2.length})`, [antes.length, L2.length]);
+      const z = await propone(a.numero, L2[0]); ok(z.ok && (await v1(`select status from operations where number = $1`, [a.numero])).status === 'change_proposed', `${que}: y la propuesta sale`, z);
+    });
+    const N = L('noche-reservas'), I = L('inscripciones'), V = L('visitas-inm'), T = L('viajes'), itDe = async (neg, k) => (await v1(`select id::text from items where business_id = $1 and svc_kind = $2 and removed_at is null and sell and status = 'live' order by items.id limit 1`, [neg, k])).id;
+    { const NEG = 'la-terraza-night', it = await itDe(NEG, 'mesa'); let n;
+      await motor('Noche', NEG, it, { pide: async (i) => { n = n ?? (await N.bookingNoche(NEG, it, null)).noches.find((z) => z.slots.length > 2 && (z.cupo ?? 1) > 0); return N.reservarNoche(cliente, NEG, { svc: it, noche: n.fecha, llega: n.slots[i], pax: 2, pm: 'pm_sim_visa_4242', clave: randomUUID() }, 'pruebas'); },
+        otras: async (num) => (await N.nochePanel(NEG, num)).slots, propone: (num, m) => N.responderMesa(NEG, num, 'otra', yo, m) }); }
+    { const NEG = 'ingles-para-todos', it = await itDe(NEG, 'mes'), g = (await q(`select id::text from class_groups where item_id = $1 and status = 'open' order by class_groups.id`, [it])).rows.map((x) => x.id);
+      await motor('Inscripciones', NEG, it, { pide: (i) => I.inscribirme(cliente, NEG, { svc: it, grupo: g[i], para: 'yo', clave: randomUUID() }, 'pruebas', null), otras: async (num) => (await I.inscDetalle(NEG, num, yo)).otros, propone: (num, o) => I.responderInsc(NEG, num, 'otro', yo, o.id) }); }
+    for (const [que, NEG, k] of [['Visita a una propiedad', 'rentas-hazleton-latino', 'renta'], ['Prueba de manejo', 'autos-el-cibao', 'auto']]) { const it = await itDe(NEG, k), prop = k === 'renta'; let h;
+      await q(`insert into class_groups (business_id, city_id, item_id, label, starts_on, start_min, seats_total, purpose) select $1, 'hzl', $2::bigint, '{"es":"Hora de prueba","en":"Test time"}', (now() at time zone 'America/New_York')::date + d, 617, 3, $3 from generate_series(3, 6) d`, [NEG, prop ? it : null, prop ? 'visita' : 'prueba']);
+      await motor(que, NEG, it, { pide: async (i) => { h = h ?? (await V.bookingVisita(NEG, it, null)).horas.filter((z) => z.libres == null || z.libres > 0); return V.pedirVisita(i ? yo : cliente, NEG, { item: it, hora: h[i].id, licencia: true, clave: randomUUID() }, 'pruebas'); },
+        otras: async (num) => (await V.visDetalle(NEG, num, yo)).otras, propone: (num, o) => V.responderVisita(NEG, num, 'otra', yo, o.id) }); }
+    { const NEG = 'van-express-nyc', it = await itDe(NEG, 'asiento'), S = L('transporte'), dia = async (i) => (await v1(`select ((now() at time zone 'America/New_York')::date + $1::int)::text as d`, [i])).d;
+      const quedan = async () => (await v1(`select count(*)::int as n from trip_runs where item_id = $1 and run_at > now() + interval '2 days'`, [it])).n, limpia = () => q(`delete from trip_runs r where r.item_id = $1 and r.run_at > now() + interval '2 days' and not exists (select 1 from operations o where o.details->>'run' = r.id::text)`, [it]);
+      await q(`update trip_runs set seats_outside = 0, status = 'scheduled' where item_id = $1 and run_at > now()`, [it]);
+      await motor('Viaje por asiento', NEG, it, { pide: async (i) => { const ymd = await dia(1), r = (await S.salidasDe(NEG, ymd)).find((z) => z.item === it && z.quedan > 2) ?? { run: null, m: 480 }; return T.reservarViaje(cliente, NEG, { svc: it, day: ymd, m: r.m, run: r.run, adults: 1, pm: 'pm_sim_visa_4242', clave: randomUUID() }, 'pruebas'); },
+        otras: async (num) => { await limpia(); const n0 = await quedan(), L0 = (await T.viajePanel(NEG, num)).otras; if (n0 === 0) ok(await quedan() > 0, 'Viaje por asiento: las salidas de los próximos días se crean para poder ofrecerlas'); return L0; }, propone: (num, o) => T.responderViaje(NEG, num, 'otra', yo, { run: o.run }) }); }
+    // La operación de otro negocio, o una que no lleva ese artículo, no abre nada.
+    await deshecho(async () => {
+      const VP = L('visible-publico'), it = await itDe('la-terraza-night', 'mesa'), otro = await itDe('la-terraza-night', 'vip'), suyo = async (i, o) => (await v1(`select ${VP.DE_LA_OPERACION('i', '$2')} as v from items i where i.id = $1`, [i, o])).v;
+      const nueva = async (neg, d) => (await v1(`insert into operations (business_id, city_id, user_id, kind, pay_mode, client_key, status, number, details) select $1, 'hzl', $2, 'night', 'none', gen_random_uuid(), 'pending', 'A-99' || floor(random() * 90000 + 10000)::int, $3::jsonb returning id::text`, [neg, cliente, JSON.stringify(d)])).id;
+      const a = await nueva('la-terraza-night', { item: it }), b = await nueva('van-express-nyc', { item: it }); ok(await suyo(it, a) && !(await suyo(otro, a)) && !(await suyo(it, b)) && !(await suyo(it, null)), 'solo el artículo de ESA operación y de ESE negocio');
     });
 
     console.log('6 · Un encargo');

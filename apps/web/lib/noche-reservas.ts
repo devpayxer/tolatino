@@ -1,5 +1,5 @@
 import "server-only";
-import { CONTROL_OK, CON_PRECIO_CATALOGO } from "./visible-publico";
+import { CONTROL_OK, CON_PRECIO_CATALOGO, DE_LA_OPERACION } from "./visible-publico";
 import { diasEspeciales, rangosDia } from "./dias-especiales";
 import { cfgSql, valor } from "./config";
 import { randomInt } from "node:crypto";
@@ -38,13 +38,14 @@ const no = (es: string, en: string, extra?: Record<string, true>) => ({ ok: fals
 export const corteMin = (llegada: number, base: number) => Math.max(0, Math.min(base, llegada - 120));
 
 type Svc = { id: string; k: "lista" | "mesa" | "vip"; name: Bi; desc: Bi; cents: number; gratis: boolean; pax: number; tables: number; dep: number; hr: boolean; until: number | null; inc: Bi[]; foto: string | null; dows: number[] };
-async function servicio(c: Q, negocio: string, id: string): Promise<Svc | null> {
+/* C-0a · `op`: la solicitud ya hecha a la que el negocio le propone un cambio; su artículo se lee aunque hoy su control no lo deje salir (DE_LA_OPERACION). */
+async function servicio(c: Q, negocio: string, id: string, op: string | null = null): Promise<Svc | null> {
   return (await c.query<Svc>(
     `select i.id::text, i.svc_kind as k, i.name, coalesce(i.descr, '{"es":"","en":""}'::jsonb) as desc, i.price_cents as cents, coalesce((i.svc_attrs->>'pax')::int, 10) as pax,
             greatest(1, coalesce((i.svc_attrs->>'tables')::int, 1)) as tables, case when i.is_free then 0 else coalesce(i.deposit_cents, 0) end as dep, i.is_free as gratis, coalesce((i.svc_attrs->>'hr')::boolean, false) as hr,
             (i.svc_attrs->>'until')::int as until, coalesce(i.svc_attrs->'inc', '[]'::jsonb) as inc, i.photos[1] as foto,
             coalesce((select array_agg(x::int) from jsonb_array_elements_text(coalesce(i.svc_attrs->'dows', '[]'::jsonb)) x), '{}') as dows
-       from items i where i.id = $2::bigint and i.business_id = $1 and i.module = 'svc' and i.removed_at is null and i.sell and i.status = 'live' and i.svc_kind in ('lista', 'mesa', 'vip') and ${CONTROL_OK("i")} and ${CON_PRECIO_CATALOGO("i")}`, [negocio, id])).rows[0] ?? null;
+       from items i where i.id = $2::bigint and i.business_id = $1 and i.module = 'svc' and i.removed_at is null and i.sell and i.status = 'live' and i.svc_kind in ('lista', 'mesa', 'vip') and (${CONTROL_OK("i")} or ${DE_LA_OPERACION("i", "$3")}) and ${CON_PRECIO_CATALOGO("i")}`, [negocio, id, op])).rows[0] ?? null;
 }
 
 /* El local y sus 7 noches: si abre, a qué hora abre y cierra (minutos desde las 12 PM), el cover de esa noche y los minutos de ahora. */
@@ -292,7 +293,7 @@ export async function responderMesa(negocio: string, numero: string, paso: PasoM
     }
     if (paso === "confirmar" && o.dep > 0 && o.pay !== "held") return no("El depósito de esta solicitud ya no está retenido. Usa «No hay mesa»: el cliente puede pedirla otra vez.", "This request's deposit is no longer held. Use “No table”: the client can request again.");
     if (paso === "otra") {
-      const x = (await contexto(c, negocio))!, s = await servicio(c, negocio, String(o.det.item));
+      const x = (await contexto(c, negocio))!, s = await servicio(c, negocio, String(o.det.item), o.id);
       const N = s ? (await noches(c, x, s)).find((n) => n.fecha === o.night) : null;
       const m = Math.floor(Number(alt));
       if (!N || !N.slots.includes(m)) return no("Elige la otra hora.", "Pick the other time.");
@@ -606,7 +607,7 @@ export async function nochePanel(negocio: string, numero: string): Promise<Noche
   if (!o) return null;
   if (!f) f = { numero, st: o.status, detalle: o.detail, who: o.cliente ?? "Cliente", k: String(o.det.k), svc: o.det.svc as Bi, night: o.night, llega: Number(o.det.arrive), pax: o.pax, occ: (o.det.occ as string) ?? null,
     nota: null, dep: o.dep, pay: o.pay, code: null, inN: o.det.in_n == null ? null : Number(o.det.in_n), llego: !!o.det.llego, resp: null, cupo: null, nowN: o.nowN, hold: Number(o.det.hold ?? await valor("noche_mesa_guardada_min")), esHoy: o.night === o.hoy };
-  const x = (await contexto(db(), negocio))!, s = await servicio(db(), negocio, String(o.det.item));
+  const x = (await contexto(db(), negocio))!, s = await servicio(db(), negocio, String(o.det.item), o.id);
   const slots = s && f.st === "pending" ? ((await noches(db(), x, s)).find((n) => n.fecha === o.night)?.slots ?? []).filter((m) => m !== f!.llega) : [];
   const L = (await db().query<{ at: string; kind: string; note: Bi | null }>(`select at::text, kind, note from operation_events where operation_id = $1::bigint order by operation_events.at, id`, [o.id])).rows;
   return { ...f, slots, puerta: { es: puertaTexto(o.det, true), en: puertaTexto(o.det, false) }, edad: Number(o.det.edad ?? 21), motivoNeg: (o.det.motivoNeg as string) ?? null, linea: L };

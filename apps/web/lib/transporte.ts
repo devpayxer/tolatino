@@ -4,7 +4,7 @@ import { TIPO_SQL } from "./tipo-negocio";
 import { db } from "./db";
 import { tipoDe } from "./tipo-negocio-comun";
 import { KINDS_TRANS, type HerrTrans, type KindTrans, type SalidaHoy } from "./transporte-comun";
-import { CONTROL_OK } from "./visible-publico";
+import { CONTROL_OK, DE_LA_OPERACION } from "./visible-publico";
 
 /* Transporte (Fase 4 · bloque 4w). Plan: docs/diseno/plan/fase4-fiestas-transporte.md §2 y §4w. Diseño: neg-trans.js,
    neg-trans-listing.js, neg-trans-kind.js (kind por subcategoría), dash2-cat.js TOOLS['NEG-TRANS'].
@@ -24,8 +24,9 @@ export async function kindTrans(negocio: string, c: Q = db()): Promise<{ kind: K
   return { kind, forzado: !!r.ov && kind === r.ov };
 }
 
-/* Las salidas de un día de los servicios por asiento (se crean si faltan; nunca se borran). */
-export async function salidasDe(negocio: string, dia: string | null = null, c: Q = db()): Promise<SalidaHoy[]> {
+/* Las salidas de un día de los servicios por asiento (se crean si faltan; nunca se borran). C-0a · `op`: el viaje ya pedido al que se le propone otra salida; las de
+   su ruta se crean aunque hoy su control no la deje salir (la página solo enseña lo que pasa por SERVICIO_VIVO). */
+export async function salidasDe(negocio: string, dia: string | null = null, c: Q = db(), op: string | null = null): Promise<SalidaHoy[]> {
   const b = (await c.query<{ city: string; tz: string; hoy: string }>(
     `select b.city_id as city, ci.timezone as tz, (now() at time zone ci.timezone)::date::text as hoy from businesses b join cities ci on ci.id = b.city_id where b.id = $1`, [negocio])).rows[0];
   if (!b) return [];
@@ -34,8 +35,8 @@ export async function salidasDe(negocio: string, dia: string | null = null, c: Q
     `insert into trip_runs (business_id, city_id, item_id, run_at, seats_total)
      select i.business_id, $2, i.id, ($3::date + make_interval(hours => h)) at time zone $4, least(56, greatest(1, coalesce((i.svc_attrs->>'pax')::int, 14)))
        from items i cross join lateral jsonb_array_elements_text(coalesce(i.svc_attrs->'sal', '[]'::jsonb)) as s(hs) cross join lateral (select hs::int as h) z
-      where i.business_id = $1 and i.module = 'svc' and i.svc_kind = 'asiento' and i.removed_at is null and i.sell and i.status = 'live' and ${CONTROL_OK("i")}
-     on conflict (item_id, run_at) do nothing`, [negocio, b.city, d, b.tz]);
+      where i.business_id = $1 and i.module = 'svc' and i.svc_kind = 'asiento' and i.removed_at is null and i.sell and i.status = 'live' and (${CONTROL_OK("i")} or ${DE_LA_OPERACION("i", "$5")})
+     on conflict (item_id, run_at) do nothing`, [negocio, b.city, d, b.tz, op]);
   return (await c.query<SalidaHoy>(
     `select r.id::text as run, r.item_id::text as item, i.name as svc, (extract(hour from r.run_at at time zone $3) * 60 + extract(minute from r.run_at at time zone $3))::int as m,
             r.seats_total as total, r.seats_outside as fuera, r.seats_booked as reservados, greatest(0, r.seats_total - r.seats_outside - r.seats_booked) as quedan, r.status = 'cancelled' as cancelada, r.run_at > now() as futura

@@ -83,7 +83,7 @@ export async function subControl(sub: string, d: { control: string; need?: strin
     const x = (await c.query<{ es: string }>(`select name->>'es' as es from subcategories where id = $1 and category_id = $2 for update`, [sub, de.cat])).rows[0];
     if (!x) return E2("Esa subcategoría no existe.", "That subcategory does not exist.");
     const p = (await c.query<{ control: string; need: string | null; gracia: string | null; razon: { es?: string; en?: string } | null }>(`select control, license_need as need, reason as razon, (control_grace_until at time zone 'America/New_York')::date::text as gracia from subcategory_controls where subcategory_id = $1 for update`, [sub])).rows[0] ?? { control: "normal", need: null, gracia: null, razon: null };
-    if (gIso) {
+    if (gIso && gIso !== p.gracia) { // el plazo que ya tenía, aunque esté vencido, no estorba para corregir el motivo o la clase
       const f = (await c.query<{ ok: boolean }>(`select $1::date between (now() at time zone 'America/New_York')::date and (now() at time zone 'America/New_York')::date + 730 as ok`, [gIso])).rows[0]?.ok;
       if (f !== true) return E2("El plazo va de hoy a dos años.", "The deadline must be between today and two years from now.");
     }

@@ -178,14 +178,27 @@ export function controlEnTodoLector({ readFileSync, readdirSync, existsSync, fal
   for (const f of [...todos, ...archivos]) if (f !== PERM && /(insert into|update|delete from) subcategory_controls\b/i.test(sinComent(f))) falla(G, f, 0, "solo subControl (app/admin/acciones-permisos.ts) escribe el control de una subcategoría");
   // Lo ya reservado cambia de hora; reservar de nuevo pasa siempre por el control.
   const ci = u(sinComent(`${LIB}/citas.ts`));
-  if (!def("ESTA_EN_LA_CITA").includes("`(${op}::bigint is not null and ") || !u(vp).includes("and exists (select 1 from operations oc where oc.id = ${op}::bigint and oc.business_id = ${i}.business_id and (oc.details->>'svcId' = ${i}.id::text or exists (select 1 from operation_lines ol where ol.operation_id = oc.id and ol.item_id = ${i}.id))))`")
-    || (ci.match(/\$\{ESTA_EN_LA_CITA\(/g) ?? []).length !== 1 || !ci.includes('(${SERVICIO_BELLEZA("i")} or ${ESTA_EN_LA_CITA("i", "$2")})') || !ci.includes("servicios(c, x, G, sinOp ?? null)")
+  if (!def("DE_LA_OPERACION").includes("`(${op}::bigint is not null and exists (select 1 from operations oc where oc.id = ${op}::bigint and oc.business_id = ${i}.business_id and (${i}.id::text in (oc.details->>'svcId', oc.details->>'item', oc.details->>'item_id') or exists (select 1 from operation_lines ol where ol.operation_id = oc.id and ol.item_id = ${i}.id))))`;")
+    || !def("ESTA_EN_LA_CITA").includes("`(${DE_LA_OPERACION(i, op)} and ")) falla(G, VP, 0, "DE_LA_OPERACION solo vale para el artículo de ESA operación de ESE negocio");
+  // Las demás propuestas de cambio: [archivo, cuántas lecturas la llevan, los dos (o uno) sitios que pasan la operación, cuántos lectores hay]. Ninguna más.
+  for (const [k, n, pasan] of DE_LA_OP) {
+    const t = u(sinComent(`${LIB}/${k}`)), usa = (t.match(/\$\{DE_LA_OPERACION\(/g) ?? []).length;
+    if (usa !== n || (t.match(/\(\$\{CONTROL_OK\("i"\)\} or \$\{DE_LA_OPERACION\("i", "\$\d"\)\}\)/g) ?? []).length !== n) falla(G, `${LIB}/${k}`, 0, "lo de una operación ya hecha se lee como (CONTROL_OK or DE_LA_OPERACION), y solo donde se propone un cambio");
+    for (const x of pasan) if (!t.includes(x)) falla(G, `${LIB}/${k}`, 0, `el negocio no puede proponer otra hora, salida o grupo de una solicitud ya hecha cuando su artículo tiene control: falta «${x}»`);
+  }
+  if ([["noche-reservas.ts", 2], ["inscripciones.ts", 2], ["visitas-inm.ts", 2], ["viajes.ts", 1]].some(([k, n]) => (u(sinComent(`${LIB}/${k}`)).match(/\b(?:servicio|itemDe|salidasDe)\([^;]*?, o\.id\)/g) ?? []).length !== n)) falla(G, `${LIB}/noche-reservas.ts`, 0, "pedir de nuevo no lleva una operación: solo las propuestas de cambio pasan o.id");
+  for (const f of [...todos, ...archivos]) if (f !== VP && !DE_LA_OP.some(([k]) => f === `${LIB}/${k}`) && /DE_LA_OPERACION/.test(sinComent(f))) falla(G, f, 0, "DE_LA_OPERACION se salta el control: solo en los motores contados en DE_LA_OP");
+  if ((ci.match(/\$\{ESTA_EN_LA_CITA\(/g) ?? []).length !== 1 || !ci.includes('(${SERVICIO_BELLEZA("i")} or ${ESTA_EN_LA_CITA("i", "$2")})') || !ci.includes("servicios(c, x, G, sinOp ?? null)")
     || [...todos, ...archivos].some((f) => f !== VP && f !== `${LIB}/citas.ts` && /ESTA_EN_LA_CITA/.test(sinComent(f))))
     falla(G, `${LIB}/citas.ts`, 0, "ESTA_EN_LA_CITA solo deja mover de hora lo que ya está en esa cita: reservar pasa por SERVICIO_BELLEZA");
   // Qué licencias se ofrecen a una categoría lo dice license_kind_categories: una que solo cumple un permiso no sale a quien no la necesita.
   for (const f of [...todos, ...archivos]) for (const s of plantillas(sinComent(f))) if (/\blicense_kinds\b/.test(s) && !/\bfrom licenses l join license_kinds\b/.test(s) && /\bk\.category_id\b|from license_kinds where category_id/.test(s)) falla(G, f, 0, "ofrece licencias por license_kinds.category_id: usa license_kind_categories");
 }
 /* Motores que llevan el servicio a la dirección del cliente → cuántas veces preguntan por su estado. */
+// Los motores que, al proponer un cambio de una operación ya hecha, vuelven a leer su artículo.
+const DE_LA_OP = [["noche-reservas.ts", 1, ["await servicio(c, negocio, String(o.det.item), o.id)", "await servicio(db(), negocio, String(o.det.item), o.id)"]],
+  ["inscripciones.ts", 1, ["await servicio(c, negocio, String(o.det.item_id), o.id)", "await servicio(db(), negocio, String(o.det.item_id), o.id)"]],
+  ["visitas-inm.ts", 3, ["await itemDe(c, x, String(o.det.item_id), o.id)", "await itemDe(db(), x, String(o.det.item_id), o.id)"]], ["transporte.ts", 1, []], ["viajes.ts", 0, ["await salidasDe(negocio, ymd, db(), o.id)"]]];
 const A_DOMICILIO = { "visitas.ts": 1, "solicitudes.ts": 4, "fiestas-reservas.ts": 1, "viajes.ts": 1 };
 /* Novedades: lo que es del dueño o de quien ya la vio (no enseña el artículo). Un trozo exacto de la consulta. */
 const NOV_SIN = {
