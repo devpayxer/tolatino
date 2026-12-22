@@ -2,6 +2,7 @@
 // por UNA función, cerrarCita (apps/web/lib/cita-cierre.ts). El fallo real: cuatro cierres ponían «done» y dejaban el total de la reserva; el estimado aprobado no estaba en él.
 //   (1) nadie pasa una operación a 'done' fuera de los archivos de abajo (cada uno, otra clase de operación);  (2) en citas-flujo, solo «no llegó» y «no había nadie» ('noshow');
 //   (3) cerrarCita escribe el total y el impuesto de cita_total_final en el mismo update que cierra, y solo si sigue confirmada;  (4) «entregado», «recibí» y «terminada» la usan;
+//   (7) el total nunca es menos que el depósito cobrado, y las funciones que leen payments como su dueño solo las llama la app;
 //   (5) Auto y Hogar no se cierran con los pasos de Belleza;  (6) cómo se pagó en persona lo escribe solo marcarPagoLocal, una vez, y no crea pagos.
 // Lo carga cargarFragmentos. Al revés: pruebas/alreves/alrevesCitaCierraConTotal.cjs. Lo que pasa de verdad: pruebas/e2e/cita-total-final.cjs.
 const G = "citaCierraConTotal";
@@ -41,5 +42,8 @@ export function citaCierraConTotal({ readFileSync, existsSync, falla, sinComent,
   if (corte < 0 || llego < 0 || corte > llego) falla(G, F, 0, "«llegó», «no llegó» y «terminada» de Belleza se rechazan en Auto y Hogar");
   if (!/\(o\.local_paid is null or \(o\.local_paid = 'unpaid' and \$2 <> 'unpaid'\)\) and cita_en_persona\(o\.id\) > 0 for update of o`/.test(ma) || ma.indexOf("for update of o") > ma.indexOf("set local_paid")) falla(G, C, 0, "marcarPagoLocal: se anota una vez; de «todavía no» se pasa a pagado, y solo si queda algo por pagar en persona");
   if (/into payments|update payments|comision\(/.test(c)) falla(G, C, 0, "cómo se pagó en persona es un dato: no crea pagos ni comisión");
+  const mg = u(readFileSync(M, "utf8"));
+  if (!/select greatest\(coalesce\(e\.base_cents, o\.subtotal_cents\).* \+ l\.fin, cita_deposito\(o\.id\)\)::integer/.test(mg) || !/final = Math\.max\(piso, r\.base - credito \+/.test(sinComent(`${L}estimados.ts`))) falla(G, M, 0, "el total final nunca es menos que el depósito cobrado, y las dos cuentas (cita_total_final y dineroDe) ponen el mismo piso");
+  for (const f of ["cita_deposito", "cita_en_persona"]) if (!mg.includes(`revoke execute on function ${f}(bigint) from public; grant execute on function ${f}(bigint) to tolatino_app;`)) falla(G, M, 0, `${f} lee payments como su dueño: solo la app la puede llamar`);
   if (!/x\.status = 'done' and x\.status_detail = 'done' and x\.details->>'rubro' in \('auto', 'hogar'\)/.test(u(readFileSync(M, "utf8")))) falla(G, M, 0, "la corrección solo toca citas de Auto y Hogar terminadas de verdad");
 }

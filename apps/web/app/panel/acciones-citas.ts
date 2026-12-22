@@ -37,7 +37,11 @@ export async function citaResponder(id: string, numero: string, paso: PasoCita, 
   const cierra = paso === "entregado" || paso === "terminada", fin = cierra && cierre && typeof cierre === "object" ? cierre : null;
   if (fin?.pago != null && !esComoPago(fin.pago)) return no("Elige cómo te pagó.", "Choose how they paid.");
   const ci: Cierre | null = fin ? { pago: fin.pago ?? null, final: fin.final == null ? null : Number(fin.final) } : null;
-  const r = await citaPaso(a.negocio.id, String(numero ?? ""), paso, a.yo.id, (c) => auditar(c, a, `cita.${paso}`, { cita: numero, estado: PASO_L[paso], ...(ci?.pago ? { pago: comoPagoL(true)[ci.pago] } : {}), ...(ci?.final != null ? { final_cents: ci.final } : {}) }), mi, ci);
+  const r = await citaPaso(a.negocio.id, String(numero ?? ""), paso, a.yo.id, async (c) => {
+    // La auditoría dice lo que quedó escrito, no lo que mandó la pantalla (un precio que no aplica o un pago sin nada por pagar no se guardan).
+    const q = cierra ? (await c.query<{ total: number; como: ComoPago | null }>(`select total_cents as total, local_paid as como from operations where business_id = $1 and number = $2 and kind = 'appointment'`, [a.negocio.id, String(numero)])).rows[0] : null;
+    await auditar(c, a, `cita.${paso}`, { cita: numero, estado: PASO_L[paso], ...(q ? { total_cents: q.total, ...(q.como ? { pago: comoPagoL(true)[q.como] } : {}) } : {}) });
+  }, mi, ci);
   if (!r.ok) return { ok: false, mensaje: r.msg };
   return { ok: true };
 }

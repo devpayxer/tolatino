@@ -502,7 +502,7 @@ export type CitaVista = {
   gratis: boolean; // 0536 · el negocio marcó el servicio «Gratis»
   numero: string; st: "pend" | "ok" | "alt" | "no" | "exp" | "cx" | "done"; negocio: { id: string; nombre: string; direccion: string | null; alConfirmar: boolean; telefono: string | null; foto: string | null };
   model: CitasPublica["model"]; con: { nombre: string; corto: string; silla: number | null; foto: string | null } | null; silla: Bi;
-  svc: Bi; opts: { g: Bi; o: Bi; p: number }[]; adds: { name: Bi; cents: number }[]; ymd: string; i: number; m: number; dur: number; total: number; desde: boolean; dep: number;
+  svc: Bi; opts: { g: Bi; o: Bi; p: number }[]; adds: { name: Bi; cents: number }[]; ymd: string; i: number; m: number; dur: number; total: number; desde: boolean; precioPuesto: boolean; /* 22 dic (D4) · Belleza: reservó con «desde» y el negocio puso el precio final al cerrar */ dep: number;
   para: "me" | "other" | "kid"; nombre: string | null; edad: string | null; nota: string | null; fotos: string[]; auto: boolean; resp: number; exp: number;
   enviada: number; contestada: number | null; tarjeta: string | null; pago: string | null; cxPor: string | null;
   // 9v (sexta tanda) · El depósito como está en la base: cuánto se cobró (o retuvo), cuánto se devolvió y lo que de la devolución no está hecho (en camino o
@@ -571,7 +571,7 @@ export async function citaVista(userId: string, numero: string): Promise<CitaVis
     numero: r.numero, st: ST[r.status] ?? "pend", negocio: { id: r.biz, nombre: r.nombre, direccion: r.direccion, alConfirmar: r.alConfirmar, telefono: r.telefono, foto: r.foto }, model: r.model,
     con: r.con ? { nombre: r.con, corto: r.con.split(" ")[0] ?? r.con, silla: r.silla, foto: r.cfoto } : null, silla: barberia ? { es: "Silla", en: "Chair" } : { es: "Estación", en: "Station" },
     svc: d.svc ?? { es: "", en: "" }, opts: d.opts ?? [], adds: d.adds ?? [], ymd: r.ymd, i: Math.round((Date.parse(r.ymd) - Date.parse(r.hoy)) / 864e5), m: hm2m(r.hm), dur: r.dur,
-    total: r.total, gratis: (d as { gratis?: boolean }).gratis === true, desde: d.desde === true, dep: r.dep, para: d.para ?? "me", nombre: d.nombre ?? null, edad: d.edad ?? null, nota: r.nota, fotos: r.fotos ?? [], auto: r.auto, resp: r.resp, exp: r.exp,
+    total: r.total, gratis: (d as { gratis?: boolean }).gratis === true, desde: d.desde === true, precioPuesto: d.desde === false && !(r.det as { rubro?: string }).rubro, dep: r.dep, para: d.para ?? "me", nombre: d.nombre ?? null, edad: d.edad ?? null, nota: r.nota, fotos: r.fotos ?? [], auto: r.auto, resp: r.resp, exp: r.exp,
     enviada: hm2m(r.enviada), contestada: r.contestada ? hm2m(r.contestada) : null, tarjeta: r.brand && r.l4 ? `${BR[r.brand] ?? r.brand} ·· ${r.l4}` : null, pago: r.pago, cxPor: r.cx,
     cobro: r.cobro ?? r.dep, devuelto: r.devuelto ?? 0, devolucion: r.pago ? await devolucionesDe(r.oid) : { camino: 0, fallida: 0 },
     svcId: d.svcId ?? null, optIdx: Object.entries(d.sel ?? {}).map(([g, k]) => `${g}-${k}`).join(","), addIds: (d.adds ?? []).map((a) => a.id).filter((x): x is string => !!x), mid: r.mid,

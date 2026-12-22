@@ -102,7 +102,9 @@ async function dineroDe(c: Q, o: Op, r: { base: number; credit: number }, L: Lin
        from payments where operation_id = $1::bigint order by created_at, id`, [o.id])).rows;
   const ap = L.filter((l) => l.dec === "ok"), regulares = ap.filter((l) => !l.extra);
   const credito = regulares.length ? r.credit : 0;
-  const aprobado = ap.reduce((n, l) => n + l.tot, 0), final = r.base - credito + ap.reduce((n, l) => n + (l.final ?? l.tot), 0);
+  // Nunca menos que el depósito cobrado: el mismo piso que cita_total_final (0582).
+  const piso = Number((await c.query<{ n: number | null }>(`select cita_deposito($1::bigint) as n`, [o.id])).rows[0]?.n ?? 0);
+  const aprobado = ap.reduce((n, l) => n + l.tot, 0), final = Math.max(piso, r.base - credito + ap.reduce((n, l) => n + (l.final ?? l.tot), 0));
   const dep = P.filter((p) => p.kind === "deposit" && ["captured", "partially_refunded"].includes(p.st)).reduce((n, p) => n + p.amount - p.refunded, 0);
   const vivos = P.filter((p) => ["estimate", "extra"].includes(p.kind));
   const retenido = vivos.filter((p) => p.st === "held").reduce((n, p) => n + (p.held ?? p.amount), 0);

@@ -7,7 +7,7 @@ import { esComoPago, type ComoPago } from "./pago-local";
 
 /* 22 dic (Citas · dinero, D4 y D5 de docs/diseno/plan/citas-dinero-salidas.md) · El cierre de una cita y cómo se pagó.
    - cerrarCita es la ÚNICA que pasa una cita de Auto, Hogar o Belleza a terminada, y en el mismo update deja su total final. Auto y Hogar: la cuenta de cita_total_final (0582, la
-     misma del estimado). Belleza: lo reservado o, si reservó con «desde», el precio final que pone el negocio. Con el total final ya no se dice «Desde». Cerrar dos veces no hace nada.
+     misma del estimado, nunca menos que el depósito cobrado). Lo devuelto del depósito hasta ese momento queda en details.depDev. Belleza: lo reservado o, si reservó con «desde», el precio final que pone el negocio. Con el total final ya no se dice «Desde». Cerrar dos veces no hace nada.
      Profesionales cierra con su total escrito (lib/total-escrito.ts). «No había nadie» y «No llegó» no guardan total. Guardián citaCierraConTotal.
    - marcarPagoLocal anota cómo dijo el negocio que le pagaron lo que no se cobró en la app. Una vez; de «todavía no» se pasa a pagado, también una vez. No crea pagos ni comisión.
    Las dos van dentro de la transacción de quien llama, con la cita bloqueada y el acceso declarado. */
@@ -20,11 +20,13 @@ export const FINAL_MAX = 2_000_000;
 
 export async function cerrarCita(c: PoolClient, opId: string, final: number | null = null): Promise<boolean> {
   const r = await c.query(
-    `with x as (select o.id, coalesce(o.details->>'rubro', '') in ('auto', 'hogar') as oficio, coalesce(o.details->>'rubro', '') = '' and o.details->>'desde' = 'true' and $2::int is not null as puso
+    `with x as (select o.id, coalesce(o.details->>'rubro', '') in ('auto', 'hogar') as oficio, coalesce(o.details->>'rubro', '') = '' and o.details->>'desde' = 'true' and $2::int is not null as puso,
+                         (select sum(p.refunded_cents)::int from payments p where p.operation_id = o.id and p.kind = 'deposit') as dev
                   from operations o where o.id = $1::bigint)
      update operations o set status = 'done', status_detail = 'done', done_at = now(), updated_at = now(),
             (total_cents, tax_cents) = (case when x.oficio then t.total when x.puso then $2::int else o.total_cents end, case when x.oficio then t.tax else o.tax_cents end),
             details = case when (x.oficio or x.puso) and o.details->>'desde' = 'true' then jsonb_set(o.details, '{desde}', 'false'::jsonb) else o.details end
+                      || case when x.dev > 0 then jsonb_build_object('depDev', x.dev) else '{}'::jsonb end
        from x cross join lateral cita_total_final(x.id) t where o.id = x.id and o.kind = 'appointment' and o.status = 'confirmed'`, [opId, final]);
   return r.rowCount === 1;
 }

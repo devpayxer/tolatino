@@ -19,9 +19,10 @@ Rutas desde `apps/web/`. Dos subidas propias, detrás de la 0570: **(A) dinero**
 ## Subida A · dinero
 1. **Tarifa (D1), lo primero.** Una sola función la lee; si falta la fila, la crea con la de fábrica, la que el panel ya enseña. El alta la crea en Auto y Hogar, y la 0579 la pone a quien le falte. Un estimado
    con horas y tarifa 0 se rechaza.
-2. **Descuento (D2).** El diagnóstico y la visita se descuentan **siempre** si el cliente aprueba un trabajo, también en servicios ya creados; se quita el interruptor. Lo que el cliente ya reservó conserva
-   lo que se le dijo al reservar.
+2. **Descuento (D2).** El diagnóstico y la visita se descuentan **siempre** si el cliente aprueba un trabajo, también en servicios ya creados; se quita el interruptor. Lo ya reservado conserva
+   su forma de cobro, y un estimado ya mandado, su descuento.
 3. **Total final (D4).** Al cerrar, `total_cents` queda en lo final y `tax_cents` con el impuesto de lo aprobado, prorrateado por línea si lo final bajó. `subtotal_cents` no se toca: es la base del estimado.
+   El total nunca es menos que el depósito cobrado (el que se queda el negocio).
    Molde: `lib/total-escrito.ts:129`. Al cerrar se quita «Desde» en `Estado.tsx`, `Citas.tsx`, `compa/contexto-vecino.ts:45` y `soporte.ts:87`, y el recibo de una disputa (`disputas.ts:229`) lleva las líneas
    aprobadas. «Vendido hoy» y la analítica de dinero no leen citas: no cambian.
 4. **Un solo cierre.** Una cita de Auto u Hogar solo se cierra por «entregado» o «recibí»; «terminada», «llegó» y «no llegó» de Belleza (`citas-flujo.ts:347-358`) se rechazan ahí. «No había nadie» no guarda total.

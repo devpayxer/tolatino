@@ -22,6 +22,9 @@ const casos = [
   [C, "(o.local_paid is null or (o.local_paid = 'unpaid' and $2 <> 'unpaid'))", 'true', 'marcarPagoLocal: se anota una vez'],
   [C, 'const n = NOTA[como], m = usd(u.rows[0].falta);', 'const n = NOTA[como], m = usd(u.rows[0].falta); await c.query(`update payments set status = \'captured\' where operation_id = $1::bigint`, [opId]);', 'no crea pagos ni comisión'],
   [F, 'set late_notice_at = now(), details = details ||', "set late_notice_at = now(), local_paid = 'cash', details = details ||", 'solo lo anota marcarPagoLocal'],
+  ['packages/db/migrations/0582_cita_total_final.sql', '+ l.fin, cita_deposito(o.id))::integer', '+ l.fin, 0)::integer', 'nunca es menos que el depósito cobrado'],
+  ['packages/db/migrations/0582_cita_total_final.sql', 'revoke execute on function cita_deposito(bigint) from public;', '', 'solo la app la puede llamar'],
+  ['apps/web/lib/estimados.ts', 'final = Math.max(piso, r.base', 'final = Math.max(0, r.base', 'ponen el mismo piso'],
   ['packages/db/migrations/0582_cita_total_final.sql', "x.status = 'done' and x.status_detail = 'done' and x.details", "x.status = 'done' and x.details", 'la corrección solo toca citas'],
 ];
 let bien = 0;

@@ -111,6 +111,18 @@ const fotoDe = (uid) => sql(`insert into media (owner_kind, owner_id, url, uploa
     const a4 = cita(A.id, 'auto', fijo, 10000, { k: 'fijo' }); await paso(A, a4, 'listo'); bien(await paso(A, a4, 'entregado'), 'entregado');
     ok(plata(a4) === '10000|0|10000', 'sin estimado: lo reservado');
 
+    // El depósito que se queda es el piso: nunca «total $0» con un depósito cobrado. Y la auditoría dice lo que quedó.
+    const auditado = (num) => sql(`select after::text from audit_entries where action in ('cita.entregado', 'cita.terminada') and after->>'cita' = '${num}' order by id desc limit 1`);
+    const cot = servicio(A.id, 'cotiza', 0), a6 = cita(A.id, 'auto', cot, 0, { k: 'cotiza', dep: 2000 }); bien(await accion(A.p, MANDAR, [A.id, a6, [L()]]), 'mandar'); bien(await accion(c, DECIDIR, [a6, [], null]), 'nada'); await paso(A, a6, 'listo'); bien(await paso(A, a6, 'entregado', { pago: 'cash' }), 'entregado');
+    ok(plata(a6) === '2000|0|0' && sql(`select cita_en_persona(id) from operations where number = '${a6}'`) === '0' && op(a6, 'local_paid is null') === 't' && pagos(a6) === '1|2000|0', 'nada aprobado y depósito de $20: el total es el depósito que se quedó, y no falta pagar nada');
+    ok(/"total_cents": ?2000/.test(auditado(a6)) && !/pago/.test(auditado(a6)), 'la auditoría no dice «Efectivo»: no había nada por pagar en persona');
+    const a7 = cita(A.id, 'auto', cot, 0, { k: 'cotiza', dep: 5000 }); bien(await accion(A.p, MANDAR, [A.id, a7, [L({ piezas: [{ n: 'Tapón', cents: 3000 }], horas: 0 })]]), 'mandar'); bien(await accion(c, DECIDIR, [a7, [linea(a7)], null]), 'aprobar'); await paso(A, a7, 'listo'); bien(await paso(A, a7, 'entregado'), 'entregado');
+    ok(plata(a7) === '5000|180|0', 'aprobado ($31.80) menor que el depósito ($50): el total es el depósito');
+    // Una devolución hecha en Stripe antes de cerrar sube payments.refunded_cents y no deja fila en refunds; la de después del cierre no sube lo que falta.
+    const a8 = cita(A.id, 'auto', fijo, 10000, { k: 'fijo', dep: 5000 }), dev8 = (n) => sql(`update payments set refunded_cents = ${n}, status = '${n >= 5000 ? 'refunded' : 'partially_refunded'}' where kind = 'deposit' and operation_id = (select id from operations where number = '${a8}')`), falta8 = () => sql(`select cita_en_persona(id) from operations where number = '${a8}'`);
+    dev8(2000); await paso(A, a8, 'listo'); bien(await paso(A, a8, 'entregado'), 'entregado'); const f8 = falta8(); dev8(5000);
+    ok(f8 === '7000' && falta8() === '7000' && plata(a8) === '10000|0|10000', 'depósito de $50 con $20 devueltos antes: faltan $70, y una devolución de después no lo cambia');
+
     console.log('3 · Un solo cierre');
     const h2 = cita(H.id, 'hogar', vis, 8900, { k: 'visita', paso: 'road' }), a5 = cita(A.id, 'auto', dia, 8900, { k: 'diag' });
     for (const [n, num] of [[H, h2], [A, a5]]) for (const p of ['llego', 'nollego', 'terminada']) { const s = op(num, `status || status_detail`), r = await paso(n, num, p); if (r?.ok !== false || !/se cierra cuando la entregas/.test(r.mensaje?.es) || op(num, `status || status_detail`) !== s) throw new Error(`${p}: ${JSON.stringify(r)}`); }
@@ -128,7 +140,7 @@ const fotoDe = (uid) => sql(`insert into media (owner_kind, owner_id, url, uploa
     ok(await D.getByText('¿CÓMO TE PAGÓ?').count() === 0, 'los dos botones dicen que se cobran $203.75, y no se pregunta cómo pagó');
     const dos = await Promise.all([paso(H, h3, 'entregado', { pago: 'cash' }), accion(c, CLIENTE, [h3, 'recibi'])]);
     ok(dos.filter((x) => x?.ok).length === 1 && eventos(h3, 'done') === '1' && eventos(h3, 'settled') === '1', 'dos cierres a la vez: uno cierra');
-    ok(plata(h3) === '20375|750|8900' && pagos(h3).startsWith('2|20375|') && op(h3, 'local_paid is null') === 't', 'se cobró una vez y el total es lo cobrado; no se anota nada en persona');
+    ok(plata(h3) === '20375|750|8900' && pagos(h3).startsWith('2|20375|') && op(h3, 'local_paid is null') === 't' && !/Efectivo/.test(auditado(h3)), 'se cobró una vez y el total es lo cobrado; no se anota nada en persona');
     // La reparación en segundo plano: la captura había fallado (la retención sigue viva con su monto) y el panel la reintenta.
     const cobrado = pagos(h3);
     sql(`update payments set status = 'held', captured_at = null, amount_cents = held_cents where kind = 'estimate' and operation_id = (select id from operations where number = '${h3}')`);
@@ -146,9 +158,9 @@ const fotoDe = (uid) => sql(`insert into media (owner_kind, owner_id, url, uploa
     await visto(Z.p.getByText('Otra forma', { exact: true })).click(); await foto(Z.p, pf, 'panel-belleza-computadora');
     await visto(Z.p.getByRole('button', { name: 'Terminada · cobrar' })).click(); await visto(Z.p.getByText('CÓMO TE PAGÓ', { exact: true })).waitFor({ timeout: 20000 });
     ok(plata(b1) === '5500|0|4000' && op(b1, `(details->>'desde') || '|' || local_paid`) === 'false|other' && pagos(b1) === '1|1000|0', '«Terminada · cobrar» con «desde»: total $55, los $45 de otra forma, y el depósito igual');
-    await c.goto(B + `/cita/${b1}`); const rb = visto(c.getByText(/según Barbería El Primo/i)); await rb.waitFor({ timeout: 20000 }); ok(/\$45/.test(await texto(c)) && !/Desde \$/.test(await texto(c)), 'la clienta lo ve en su cita, sin «Desde»'); await foto(c, rb, 'cliente-belleza-telefono'); await foto(Z.p, visto(Z.p.getByText('CÓMO TE PAGÓ', { exact: true })), 'panel-belleza-cerrada-computadora');
+    await c.goto(B + `/cita/${b1}`); const rb = visto(c.getByText(/según Barbería El Primo/i)); await rb.waitFor({ timeout: 20000 }); ok(/\$45/.test(await texto(c)) && !/Desde \$/.test(await texto(c)) && /puso el precio final: \$55/.test(await texto(c)), 'la clienta lo ve en su cita, sin «Desde», y dice que el precio final lo puso el negocio'); await foto(c, rb, 'cliente-belleza-telefono'); await foto(Z.p, visto(Z.p.getByText('CÓMO TE PAGÓ', { exact: true })), 'panel-belleza-cerrada-computadora');
     const b2 = cita(BAR, '', null, 3000, { paso: 'live' }); bien(await paso(Z, b2, 'terminada', { final: 9900, pago: 'cash' }), 'terminada');
-    ok(plata(b2) === '3000|0|3000' && op(b2, 'local_paid') === 'cash', 'con precio fijo, el total es el reservado aunque manden otro');
+    ok(plata(b2) === '3000|0|3000' && op(b2, 'local_paid') === 'cash' && /"total_cents": ?3000/.test(auditado(b2)) && /Efectivo/.test(auditado(b2)) && !/9900/.test(auditado(b2)), 'con precio fijo, el total es el reservado aunque manden otro');
 
     console.log('6 · Cómo se pagó');
     r = await accion(c, PAGO, [A.id, a1, 'cash']); ok(r?.ok === false && op(a1, 'local_paid is null') === 't', 'la clienta no lo puede marcar');
