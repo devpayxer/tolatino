@@ -16,9 +16,9 @@
 | Niños | `catalogo-ninos.md` | 35 | 8 | 299 | pendiente |
 | Vida Activa y Deporte | `catalogo-deporte.md` | 43 | 9 | 411 | pendiente |
 | Servicios del Hogar | `catalogo-hogar.md` | 58 | 10 | 586 | aprobada (22 dic) |
-| Fiestas y Celebraciones | `catalogo-fiestas.md` | 56 | 10 | 540 | pendiente |
-| Transporte | `catalogo-transporte.md` | 30 | 9 | 252 | pendiente |
-| Vida Nocturna | `catalogo-noche.md` | 25 | 6 | 207 | pendiente |
+| Fiestas y Celebraciones | `catalogo-fiestas.md` | 56 | 10 | 540 | aprobada (22 dic) |
+| Transporte | `catalogo-transporte.md` | 30 | 9 | 252 | aprobada (22 dic) |
+| Vida Nocturna | `catalogo-noche.md` | 25 | 6 | 207 | aprobada (22 dic) |
 | Iglesias y Religión | `catalogo-iglesias.md` | 43 | 9 | 360 | pendiente |
 | **Total** | | **724** | | **7157** | |
 
