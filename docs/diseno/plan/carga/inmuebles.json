@@ -345,6 +345,16 @@
        ]
       }
      }
+    ],
+    "normas": [
+     {
+      "ambito": "US",
+      "regla": "Ley federal de Vivienda Justa (Fair Housing Act): sin preferencias por característica protegida."
+     },
+     {
+      "estado": "PA",
+      "regla": "Todo agente necesita licencia de bienes raíces de Pensilvania; pendiente decidir si se exige licencia_corredor para entrar a 01 a 04."
+     }
     ]
    }
   },
@@ -629,6 +639,12 @@
        ]
       }
      }
+    ],
+    "normas": [
+     {
+      "ambito": "US",
+      "regla": "Ley federal de Vivienda Justa (Fair Housing Act): sin preferencias por característica protegida."
+     }
     ]
    }
   },
@@ -880,6 +896,12 @@
        "forma": "cons"
       }
      }
+    ],
+    "normas": [
+     {
+      "ambito": "US",
+      "regla": "Ley federal de Vivienda Justa (Fair Housing Act): sin preferencias por característica protegida."
+     }
     ]
    }
   },
@@ -1129,6 +1151,12 @@
        ]
       }
      }
+    ],
+    "normas": [
+     {
+      "ambito": "US",
+      "regla": "Ley federal de Vivienda Justa (Fair Housing Act): sin preferencias por característica protegida."
+     }
     ]
    }
   },
@@ -1358,6 +1386,12 @@
         "licencia"
        ]
       }
+     }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "En Pensilvania buscar y mostrar casas para otro también exige licencia de corredor; pendiente decidir en qué servicios se marca."
      }
     ]
    }
@@ -2197,8 +2231,8 @@
       "es": "Orientación sobre uso de la tierra",
       "en": "Land use guidance",
       "desc": {
-       "es": "Explicación general de los usos permitidos de la tierra y del programa Clean and Green de PA.",
-       "en": "General explanation of permitted land uses and the PA Clean and Green program."
+       "es": "Explicación general de los usos permitidos de la tierra y de los programas estatales que reducen el impuesto a la tierra agrícola o forestal.",
+       "en": "General explanation of permitted land uses and state programs that lower property taxes on farm and forest land."
       },
       "kind": "cons",
       "dur": 30,
@@ -2213,6 +2247,18 @@
        "forma": "cons",
        "marcas": [
         "informacion"
+       ],
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "Clean and Green (Pensilvania): programa estatal de tasación preferencial de tierra agrícola, forestal y abierta.",
+         "texto_original": {
+          "desc": {
+           "es": "Explicación general de los usos permitidos de la tierra y del programa Clean and Green de PA.",
+           "en": "General explanation of permitted land uses and the PA Clean and Green program."
+          }
+         }
+        }
        ]
       }
      },
@@ -2433,6 +2479,12 @@
         "licencia"
        ]
       }
+     }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Pregunta qué licencia pide Pensilvania para vender casas móviles (corredor, o dealer cuando no están fijas al terreno)."
      }
     ]
    }
@@ -3385,6 +3437,12 @@
        "forma": "gratis"
       }
      }
+    ],
+    "normas": [
+     {
+      "ambito": "US",
+      "regla": "Ley federal de Vivienda Justa (Fair Housing Act): sin preferencias por característica protegida."
+     }
     ]
    }
   },
@@ -3599,7 +3657,13 @@
       "fuera": {
        "seccion": "Búsqueda",
        "forma": "gratis",
-       "alias": "voucher, vale de vivienda"
+       "alias": "voucher, vale de vivienda",
+       "normas": [
+        {
+         "ambito": "US",
+         "regla": "Section 8: programa federal de vales de vivienda (HUD) administrado por las autoridades de vivienda."
+        }
+       ]
       }
      },
      {
@@ -3618,6 +3682,12 @@
        "forma": "cons",
        "marcas": [
         "informacion"
+       ],
+       "normas": [
+        {
+         "ambito": "US",
+         "regla": "Section 8: programa federal de vales de vivienda (HUD) administrado por las autoridades de vivienda."
+        }
        ]
       }
      },
@@ -3637,6 +3707,12 @@
        "forma": "fijo",
        "marcas": [
         "informacion"
+       ],
+       "normas": [
+        {
+         "ambito": "US",
+         "regla": "Section 8: programa federal de vales de vivienda (HUD) administrado por las autoridades de vivienda."
+        }
        ]
       }
      },
@@ -3653,7 +3729,13 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Programa Section 8",
-       "forma": "insp"
+       "forma": "insp",
+       "normas": [
+        {
+         "ambito": "US",
+         "regla": "Section 8: programa federal de vales de vivienda (HUD) administrado por las autoridades de vivienda."
+        }
+       ]
       }
      },
      {
@@ -3737,6 +3819,12 @@
        "forma": "cons",
        "marcas": [
         "informacion"
+       ],
+       "normas": [
+        {
+         "ambito": "US",
+         "regla": "Exención federal de la ley de vivienda justa para comunidades de adultos mayores (62 años o más)."
+        }
        ]
       }
      },
@@ -3798,6 +3886,16 @@
         "informacion"
        ]
       }
+     }
+    ],
+    "normas": [
+     {
+      "ambito": "US",
+      "regla": "Exención federal de la ley de vivienda justa para comunidades 62 años o más."
+     },
+     {
+      "estado": "PA",
+      "regla": "En Pensilvania la vivienda asistida o con cuidados es un hogar de cuidado personal con licencia, no una renta; se dejó fuera."
      }
     ]
    }
@@ -3945,11 +4043,11 @@
      },
      {
       "key": "orientacion_sobre_programas_de_phfa",
-      "es": "Orientación sobre programas de PHFA",
-      "en": "PHFA programs guidance",
+      "es": "Orientación sobre programas estatales de vivienda",
+      "en": "State housing program guidance",
       "desc": {
-       "es": "Información sobre los programas de PHFA para compradores, como Keystone Home Loan y Keystone Advantage Assistance Loan.",
-       "en": "Information on PHFA buyer programs, such as the Keystone Home Loan and the Keystone Advantage Assistance Loan."
+       "es": "Información sobre los programas estatales de vivienda para compradores, como préstamos para quien compra su primera casa y ayuda para el pago inicial.",
+       "en": "Information on state housing program options for buyers, such as first-time buyer loans and down payment assistance."
       },
       "kind": "cons",
       "dur": 30,
@@ -3959,6 +4057,20 @@
        "forma": "cons",
        "marcas": [
         "informacion"
+       ],
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "PHFA (agencia de financiamiento de vivienda de Pensilvania): programas Keystone Home Loan y Keystone Advantage Assistance Loan para compradores.",
+         "texto_original": {
+          "es": "Orientación sobre programas de PHFA",
+          "en": "PHFA programs guidance",
+          "desc": {
+           "es": "Información sobre los programas de PHFA para compradores, como Keystone Home Loan y Keystone Advantage Assistance Loan.",
+           "en": "Information on PHFA buyer programs, such as the Keystone Home Loan and the Keystone Advantage Assistance Loan."
+          }
+         }
+        }
        ]
       }
      },
@@ -3997,6 +4109,12 @@
        "forma": "gratis",
        "marcas": [
         "informacion"
+       ],
+       "normas": [
+        {
+         "ambito": "US",
+         "regla": "Consejero de vivienda certificado por HUD (Departamento de Vivienda y Desarrollo Urbano, federal)."
+        }
        ]
       }
      },
@@ -4018,6 +4136,16 @@
         "informacion"
        ]
       }
+     }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Programas de PHFA (agencia de vivienda de Pensilvania) solo como información: sin tasas ni promesa de elegibilidad."
+     },
+     {
+      "ambito": "US",
+      "regla": "HUD (Departamento de Vivienda y Desarrollo Urbano, federal): agencias y consejeros certificados."
      }
     ]
    }
@@ -4093,6 +4221,12 @@
        "forma": "gratis",
        "marcas": [
         "licencia"
+       ],
+       "normas": [
+        {
+         "ambito": "US",
+         "regla": "ITIN: número de identificación fiscal que emite el IRS (federal)."
+        }
        ]
       }
      },
@@ -4179,6 +4313,12 @@
        "forma": "cons",
        "marcas": [
         "licencia"
+       ],
+       "normas": [
+        {
+         "ambito": "US",
+         "regla": "ITIN: número de identificación fiscal que emite el IRS (federal)."
+        }
        ]
       }
      },
@@ -4248,6 +4388,16 @@
         "informacion"
        ]
       }
+     }
+    ],
+    "normas": [
+     {
+      "ambito": "US",
+      "regla": "ITIN: número de identificación fiscal del IRS (federal); no se pide en el formulario."
+     },
+     {
+      "ambito": "US",
+      "regla": "NMLS: registro federal de originadores de préstamos hipotecarios (ley SAFE); originar o precalificar lo requiere."
      }
     ]
    }
@@ -4401,6 +4551,20 @@
        "forma": "cons",
        "marcas": [
         "informacion"
+       ],
+       "normas": [
+        {
+         "ambito": "US",
+         "regla": "Préstamos asegurados por la FHA (Administración Federal de Vivienda)."
+        },
+        {
+         "ambito": "US",
+         "regla": "Préstamos garantizados por el Departamento de Asuntos de Veteranos (VA, federal)."
+        },
+        {
+         "ambito": "US",
+         "regla": "Préstamos de vivienda rural del USDA (Departamento de Agricultura, federal)."
+        }
        ]
       }
      },
@@ -4470,6 +4634,12 @@
         "informacion"
        ]
       }
+     }
+    ],
+    "normas": [
+     {
+      "ambito": "US",
+      "regla": "NMLS: registro federal de originadores de préstamos hipotecarios (ley SAFE); originar o precalificar lo requiere."
      }
     ]
    }
@@ -4558,11 +4728,11 @@
      },
      {
       "key": "orientacion_sobre_programas_de_phfa",
-      "es": "Orientación sobre programas de PHFA",
-      "en": "PHFA programs guidance",
+      "es": "Orientación sobre programas estatales de vivienda",
+      "en": "State housing program guidance",
       "desc": {
-       "es": "Información sobre los programas de PHFA para compradores, como Keystone Home Loan y Keystone Advantage Assistance Loan.",
-       "en": "Information on PHFA buyer programs, such as the Keystone Home Loan and the Keystone Advantage Assistance Loan."
+       "es": "Información sobre los programas estatales de vivienda para compradores, como préstamos para quien compra su primera casa y ayuda para el pago inicial.",
+       "en": "Information on state housing program options for buyers, such as first-time buyer loans and down payment assistance."
       },
       "kind": "cons",
       "dur": 30,
@@ -4572,6 +4742,20 @@
        "forma": "cons",
        "marcas": [
         "informacion"
+       ],
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "PHFA (agencia de financiamiento de vivienda de Pensilvania): programas Keystone Home Loan y Keystone Advantage Assistance Loan para compradores.",
+         "texto_original": {
+          "es": "Orientación sobre programas de PHFA",
+          "en": "PHFA programs guidance",
+          "desc": {
+           "es": "Información sobre los programas de PHFA para compradores, como Keystone Home Loan y Keystone Advantage Assistance Loan.",
+           "en": "Information on PHFA buyer programs, such as the Keystone Home Loan and the Keystone Advantage Assistance Loan."
+          }
+         }
+        }
        ]
       }
      },
@@ -4615,6 +4799,12 @@
        "forma": "gratis",
        "marcas": [
         "informacion"
+       ],
+       "normas": [
+        {
+         "ambito": "US",
+         "regla": "Consejero de vivienda certificado por HUD (Departamento de Vivienda y Desarrollo Urbano, federal)."
+        }
        ]
       }
      },
@@ -4660,6 +4850,12 @@
         "informacion"
        ]
       }
+     }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Programas de PHFA y locales de Pensilvania solo como información: sin cifras ni tasas ni promesa de elegibilidad."
      }
     ]
    }
@@ -5031,6 +5227,16 @@
        "extra": true
       }
      }
+    ],
+    "normas": [
+     {
+      "ambito": "US",
+      "regla": "Avalúos y préstamos FHA (Administración Federal de Vivienda)."
+     },
+     {
+      "ambito": "US",
+      "regla": "Avalúos y préstamos VA (Departamento de Asuntos de Veteranos, federal)."
+     }
     ]
    }
   },
@@ -5351,6 +5557,12 @@
        "extra": true
       }
      }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Certificaciones del inspector en Pensilvania: radón del DEP y plomo de PA, además de ASHI e InterNACHI."
+     }
     ]
    }
   },
@@ -5606,6 +5818,12 @@
        "forma": "desde",
        "extra": true
       }
+     }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "En Pensilvania un notary public que no es abogado no puede anunciarse como notario ni notario público."
      }
     ]
    }
@@ -5871,6 +6089,20 @@
       "revisar": "Igual que en 29: si el administrador que prepara el contrato de renta para el dueño ejerce práctica legal en PA.",
       "fuente": "(duda de NEG-INMUEBLE-29, mismo servicio preparado para otro) «Redactarlo para otro puede ser práctica legal.»"
      }
+    ],
+    "normas": [
+     {
+      "ambito": "US",
+      "regla": "Ley federal de Vivienda Justa (Fair Housing Act): sin preferencias por característica protegida."
+     },
+     {
+      "estado": "PA",
+      "regla": "Pregunta si administrar propiedades de otros en Pensilvania requiere licencia de corredor o basta con la del negocio."
+     },
+     {
+      "estado": "PA",
+      "regla": "Si el administrador que prepara el contrato de renta para el dueño ejerce práctica legal en Pensilvania."
+     }
     ]
    }
   },
@@ -6132,6 +6364,16 @@
       "revisar": "Si preparar el contrato de renta para otro (el propietario cliente) es práctica legal en PA o basta con un formulario estándar.",
       "fuente": "¿Quién prepara el contrato de renta bilingüe: un formulario estándar o un abogado? Redactarlo para otro puede ser práctica legal."
      }
+    ],
+    "normas": [
+     {
+      "ambito": "US",
+      "regla": "Ley federal de Vivienda Justa (Fair Housing Act): sin preferencias por característica protegida."
+     },
+     {
+      "estado": "PA",
+      "regla": "Si preparar el contrato de renta para otro es práctica legal en Pensilvania o basta con un formulario estándar."
+     }
     ]
    }
   },
@@ -6231,6 +6473,12 @@
        "forma": "gratis",
        "marcas": [
         "informacion"
+       ],
+       "normas": [
+        {
+         "ambito": "US",
+         "regla": "Consejero de vivienda certificado por HUD (Departamento de Vivienda y Desarrollo Urbano, federal)."
+        }
        ]
       }
      },
@@ -6536,6 +6784,12 @@
        "seccion": "Mantenimiento y juntas",
        "forma": "desde"
       }
+     }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Pregunta si en Pensilvania se necesita licencia para administrar HOA o basta con registrar el negocio."
      }
     ]
    }
@@ -8447,6 +8701,12 @@
        "forma": "mes"
       }
      }
+    ],
+    "normas": [
+     {
+      "ambito": "US",
+      "regla": "RESPA (ley federal de procedimientos de liquidación de bienes raíces): sin pago por referido a prestamistas o agentes de título."
+     }
     ]
    }
   }
@@ -8508,8 +8768,8 @@
        "es": "Orientación sobre tus derechos",
        "en": "Know your rights as a tenant",
        "desc": {
-        "es": "Información general sobre los derechos y deberes de quien renta en Pensilvania, sin sustituir a un abogado.",
-        "en": "General information on tenant rights and duties in Pennsylvania, not a substitute for an attorney."
+        "es": "Información general sobre los derechos y deberes de quien renta en tu estado, sin sustituir a un abogado.",
+        "en": "General information on tenant rights and duties in your state, not a substitute for an attorney."
        },
        "kind": "gratis",
        "dur": 30,
@@ -8528,6 +8788,18 @@
         "forma": "gratis",
         "marcas": [
          "informacion"
+        ],
+        "normas": [
+         {
+          "estado": "PA",
+          "regla": "Derechos y deberes del inquilino según la ley de Pensilvania.",
+          "texto_original": {
+           "desc": {
+            "es": "Información general sobre los derechos y deberes de quien renta en Pensilvania, sin sustituir a un abogado.",
+            "en": "General information on tenant rights and duties in Pennsylvania, not a substitute for an attorney."
+           }
+          }
+         }
         ]
        }
       },
@@ -8639,6 +8911,12 @@
         "forma": "fijo",
         "marcas": [
          "informacion"
+        ],
+        "normas": [
+         {
+          "ambito": "US",
+          "regla": "Section 8: programa federal de vales de vivienda (HUD) administrado por las autoridades de vivienda."
+         }
         ]
        }
       },
@@ -8689,6 +8967,28 @@
          "informacion"
         ]
        }
+      }
+     ],
+     "normas": [
+      {
+       "ambito": "US",
+       "regla": "HUD (Departamento de Vivienda y Desarrollo Urbano, federal): agencias y consejeros certificados."
+      },
+      {
+       "estado": "PA",
+       "regla": "Programas de renta de emergencia vigentes en Pensilvania: pendiente confirmar si siguen abiertos."
+      },
+      {
+       "estado": "PA",
+       "regla": "Ayuda al inquilino sin práctica legal no autorizada en Pensilvania."
+      },
+      {
+       "ambito": "US",
+       "regla": "Section 8: programa federal de vales de vivienda (HUD)."
+      },
+      {
+       "estado": "PA",
+       "regla": "Revisión por abogado de Pensilvania antes de abrir la ayuda al inquilino, el desalojo y la ejecución hipotecaria."
       }
      ]
     },
@@ -8754,8 +9054,8 @@
        "es": "Orientación sobre desalojo",
        "en": "Eviction information",
        "desc": {
-        "es": "Información general sobre las etapas de un desalojo en Pensilvania y qué documentos conviene reunir, sin sustituir a un abogado.",
-        "en": "General information on the stages of an eviction in Pennsylvania and which documents to gather, not a substitute for an attorney."
+        "es": "Información general sobre las etapas de un desalojo en tu estado y qué documentos conviene reunir, sin sustituir a un abogado.",
+        "en": "General information on the stages of an eviction in your state and which documents to gather, not a substitute for an attorney."
        },
        "kind": "gratis",
        "dur": 30,
@@ -8774,6 +9074,18 @@
         "forma": "gratis",
         "marcas": [
          "informacion"
+        ],
+        "normas": [
+         {
+          "estado": "PA",
+          "regla": "Etapas del proceso de desalojo según la ley y los juzgados de Pensilvania.",
+          "texto_original": {
+           "desc": {
+            "es": "Información general sobre las etapas de un desalojo en Pensilvania y qué documentos conviene reunir, sin sustituir a un abogado.",
+            "en": "General information on the stages of an eviction in Pennsylvania and which documents to gather, not a substitute for an attorney."
+           }
+          }
+         }
         ]
        }
       },
@@ -8913,8 +9225,24 @@
         "forma": "gratis",
         "marcas": [
          "informacion"
+        ],
+        "normas": [
+         {
+          "ambito": "US",
+          "regla": "Consejero de vivienda certificado por HUD (Departamento de Vivienda y Desarrollo Urbano, federal)."
+         }
         ]
        }
+      }
+     ],
+     "normas": [
+      {
+       "ambito": "US",
+       "regla": "HUD (Departamento de Vivienda y Desarrollo Urbano, federal): agencias y consejeros certificados."
+      },
+      {
+       "estado": "PA",
+       "regla": "Límites de la ayuda con desalojo en Pensilvania, en especial llenar formularios del juzgado y acompañar a la audiencia."
       }
      ]
     },
@@ -9129,6 +9457,20 @@
         ]
        }
       }
+     ],
+     "normas": [
+      {
+       "estado": "PA",
+       "regla": "Ceder el contrato de compra a otro (wholesaling) pediría licencia en Pensilvania desde 2025; por verificar."
+      },
+      {
+       "estado": "PA",
+       "regla": "Si ceder el contrato a otro comprador (wholesaling) exige licencia en Pensilvania desde 2025."
+      },
+      {
+       "estado": "PA",
+       "regla": "Wholesaling: licencia en Pensilvania desde 2025, por verificar."
+      }
      ]
     },
     "revisar": "Si ceder el contrato a otro comprador (wholesaling) exige licencia en PA desde 2025 y cómo distinguir a esos negocios antes de admitirlos.",
@@ -9188,8 +9530,8 @@
        "es": "Orientación sobre ejecución hipotecaria",
        "en": "Foreclosure orientation",
        "desc": {
-        "es": "Explicación general de las etapas de una ejecución hipotecaria en Pensilvania; no es asesoría legal.",
-        "en": "General explanation of the stages of a foreclosure in Pennsylvania; this is not legal advice."
+        "es": "Explicación general de las etapas de una ejecución hipotecaria en tu estado; no es asesoría legal.",
+        "en": "General explanation of the stages of a foreclosure in your state; this is not legal advice."
        },
        "kind": "gratis",
        "dur": 45,
@@ -9204,6 +9546,18 @@
         "forma": "gratis",
         "marcas": [
          "informacion"
+        ],
+        "normas": [
+         {
+          "estado": "PA",
+          "regla": "Etapas de la ejecución hipotecaria según la ley de Pensilvania.",
+          "texto_original": {
+           "desc": {
+            "es": "Explicación general de las etapas de una ejecución hipotecaria en Pensilvania; no es asesoría legal.",
+            "en": "General explanation of the stages of a foreclosure in Pennsylvania; this is not legal advice."
+           }
+          }
+         }
         ]
        }
       },
@@ -9223,6 +9577,12 @@
         "forma": "gratis",
         "marcas": [
          "informacion"
+        ],
+        "normas": [
+         {
+          "ambito": "US",
+          "regla": "Consejero de vivienda certificado por HUD (Departamento de Vivienda y Desarrollo Urbano, federal)."
+         }
         ]
        }
       },
@@ -9344,6 +9704,24 @@
          "informacion"
         ]
        }
+      }
+     ],
+     "normas": [
+      {
+       "ambito": "US",
+       "regla": "HUD (Departamento de Vivienda y Desarrollo Urbano, federal): agencias y consejeros certificados."
+      },
+      {
+       "ambito": "US",
+       "regla": "Regla federal MARS (servicios de ayuda con hipotecas): prohíbe cobrar por adelantado la ayuda para evitar la ejecución."
+      },
+      {
+       "estado": "PA",
+       "regla": "Límites de la ayuda no legal con ejecución hipotecaria y venta corta según la ley de Pensilvania."
+      },
+      {
+       "estado": "PA",
+       "regla": "Revisión por abogado de Pensilvania de la ayuda con ejecución hipotecaria."
       }
      ]
     },

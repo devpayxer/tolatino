@@ -237,6 +237,24 @@
        "forma": "gratis",
        "marcas": [
         "licencia"
+       ],
+       "normas": [
+        {
+         "ambito": "US",
+         "regla": "Ley de Veracidad en los Préstamos (TILA) y Reglamento Z: divulgación de los costos del crédito y de la venta a plazos al consumidor."
+        },
+        {
+         "ambito": "US",
+         "regla": "Ley de Igualdad de Oportunidad de Crédito (ECOA): no discriminar por origen nacional, estatus migratorio u otra clase protegida al evaluar crédito."
+        },
+        {
+         "ambito": "US",
+         "regla": "Regla CARS de la FTC sobre prácticas de venta y financiamiento de autos en agencias; su vigencia está por confirmar con abogado."
+        },
+        {
+         "estado": "PA",
+         "regla": "Pensilvania exige licencia de venta a plazos de vehículos para el financiamiento propio del lote y regula el crédito y la venta a plazos."
+        }
        ]
       },
       "revisar": "Solicitud de crédito por el dealer: TILA/Reg Z, ECOA, regla CARS y licencia de venta a plazos de PA.",
@@ -260,7 +278,25 @@
       ],
       "fuera": {
        "seccion": "Financiamiento",
-       "forma": "gratis"
+       "forma": "gratis",
+       "normas": [
+        {
+         "ambito": "US",
+         "regla": "Ley de Igualdad de Oportunidad de Crédito (ECOA): no discriminar por origen nacional, estatus migratorio u otra clase protegida al evaluar crédito."
+        },
+        {
+         "ambito": "US",
+         "regla": "Regla CARS de la FTC sobre prácticas de venta y financiamiento de autos en agencias; su vigencia está por confirmar con abogado."
+        },
+        {
+         "ambito": "US",
+         "regla": "Ley federal de Arrendamiento al Consumidor y Reglamento M: divulgación de los términos de un arrendamiento de auto."
+        },
+        {
+         "ambito": "US",
+         "regla": "Ley de Veracidad en los Préstamos (TILA) y Reglamento Z: divulgación de los costos del crédito y de la venta a plazos al consumidor."
+        }
+       ]
       },
       "revisar": "Cotización de arrendamiento al consumidor: Consumer Leasing Act/Reg M, ECOA y regla CARS.",
       "fuente": "Financiamiento (04, 05, 06, 07, 33 y donde aparezca): todo «sujeto a aprobación»... TILA/Reg Z, ECOA y regla CARS por revisar con abogado."
@@ -283,7 +319,21 @@
       ],
       "fuera": {
        "seccion": "Financiamiento",
-       "forma": "cons"
+       "forma": "cons",
+       "normas": [
+        {
+         "ambito": "US",
+         "regla": "Ley de Veracidad en los Préstamos (TILA) y Reglamento Z: divulgación de los costos del crédito y de la venta a plazos al consumidor."
+        },
+        {
+         "ambito": "US",
+         "regla": "Regla CARS de la FTC sobre prácticas de venta y financiamiento de autos en agencias; su vigencia está por confirmar con abogado."
+        },
+        {
+         "ambito": "US",
+         "regla": "Ley de Igualdad de Oportunidad de Crédito (ECOA): no discriminar por origen nacional, estatus migratorio u otra clase protegida al evaluar crédito."
+        }
+       ]
       },
       "revisar": "Si la orientación de presupuesto y pagos dentro de la sección Financiamiento cae bajo las reglas de publicidad de crédito (TILA, regla CARS).",
       "fuente": "Financiamiento (04, 05, 06, 07, 33 y donde aparezca): todo «sujeto a aprobación»... TILA/Reg Z, ECOA y regla CARS por revisar con abogado."
@@ -316,10 +366,22 @@
        ],
        "marcas": [
         "opcional"
+       ],
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "Pensilvania define quién puede vender, cotizar, cancelar y transferir contratos de servicio de vehículo (garantía extendida) y con qué licencia; por verificar."
+        }
        ]
       },
       "revisar": "Quién puede vender contratos de servicio de vehículo en PA y con qué licencia; que no se condicione a la venta.",
       "fuente": "quién puede vender contratos de servicio en PA está por verificar."
+     }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Pensilvania exige licencia de venta a plazos de vehículos para el financiamiento propio del lote y regula el crédito y la venta a plazos."
      }
     ]
    }
@@ -549,6 +611,24 @@
        "forma": "gratis",
        "marcas": [
         "licencia"
+       ],
+       "normas": [
+        {
+         "ambito": "US",
+         "regla": "Ley de Veracidad en los Préstamos (TILA) y Reglamento Z: divulgación de los costos del crédito y de la venta a plazos al consumidor."
+        },
+        {
+         "ambito": "US",
+         "regla": "Ley de Igualdad de Oportunidad de Crédito (ECOA): no discriminar por origen nacional, estatus migratorio u otra clase protegida al evaluar crédito."
+        },
+        {
+         "ambito": "US",
+         "regla": "Regla CARS de la FTC sobre prácticas de venta y financiamiento de autos en agencias; su vigencia está por confirmar con abogado."
+        },
+        {
+         "estado": "PA",
+         "regla": "Pensilvania exige licencia de venta a plazos de vehículos para el financiamiento propio del lote y regula el crédito y la venta a plazos."
+        }
        ]
       },
       "revisar": "Solicitud de crédito por el dealer: TILA/Reg Z, ECOA, regla CARS y licencia de venta a plazos de PA.",
@@ -582,10 +662,22 @@
        ],
        "marcas": [
         "opcional"
+       ],
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "Pensilvania define quién puede vender, cotizar, cancelar y transferir contratos de servicio de vehículo (garantía extendida) y con qué licencia; por verificar."
+        }
        ]
       },
       "revisar": "Quién puede vender contratos de servicio de vehículo en PA y con qué licencia; que no se condicione a la venta.",
       "fuente": "quién puede vender contratos de servicio en PA está por verificar."
+     }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Pensilvania exige licencia de venta a plazos de vehículos para el financiamiento propio del lote y regula el crédito y la venta a plazos."
      }
     ]
    }
@@ -821,10 +913,34 @@
        "forma": "gratis",
        "marcas": [
         "licencia"
+       ],
+       "normas": [
+        {
+         "ambito": "US",
+         "regla": "Ley de Veracidad en los Préstamos (TILA) y Reglamento Z: divulgación de los costos del crédito y de la venta a plazos al consumidor."
+        },
+        {
+         "ambito": "US",
+         "regla": "Ley de Igualdad de Oportunidad de Crédito (ECOA): no discriminar por origen nacional, estatus migratorio u otra clase protegida al evaluar crédito."
+        },
+        {
+         "ambito": "US",
+         "regla": "Regla CARS de la FTC sobre prácticas de venta y financiamiento de autos en agencias; su vigencia está por confirmar con abogado."
+        },
+        {
+         "estado": "PA",
+         "regla": "Pensilvania exige licencia de venta a plazos de vehículos para el financiamiento propio del lote y regula el crédito y la venta a plazos."
+        }
        ]
       },
       "revisar": "Solicitud de crédito por el dealer: TILA/Reg Z, ECOA, regla CARS y licencia de venta a plazos de PA.",
       "fuente": "Financiamiento (04, 05, 06, 07, 33 y donde aparezca): todo «sujeto a aprobación»... TILA/Reg Z, ECOA y regla CARS por revisar con abogado."
+     }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Pensilvania exige licencia de venta a plazos de vehículos para el financiamiento propio del lote y regula el crédito y la venta a plazos."
      }
     ]
    }
@@ -1025,6 +1141,24 @@
        "forma": "gratis",
        "marcas": [
         "licencia"
+       ],
+       "normas": [
+        {
+         "ambito": "US",
+         "regla": "Ley de Veracidad en los Préstamos (TILA) y Reglamento Z: divulgación de los costos del crédito y de la venta a plazos al consumidor."
+        },
+        {
+         "ambito": "US",
+         "regla": "Ley de Igualdad de Oportunidad de Crédito (ECOA): no discriminar por origen nacional, estatus migratorio u otra clase protegida al evaluar crédito."
+        },
+        {
+         "ambito": "US",
+         "regla": "Regla CARS de la FTC sobre prácticas de venta y financiamiento de autos en agencias; su vigencia está por confirmar con abogado."
+        },
+        {
+         "estado": "PA",
+         "regla": "Pensilvania exige licencia de venta a plazos de vehículos para el financiamiento propio del lote y regula el crédito y la venta a plazos."
+        }
        ]
       },
       "revisar": "Solicitud de crédito por el dealer: TILA/Reg Z, ECOA, regla CARS y licencia de venta a plazos de PA.",
@@ -1058,6 +1192,12 @@
        ],
        "marcas": [
         "opcional"
+       ],
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "Pensilvania define quién puede vender, cotizar, cancelar y transferir contratos de servicio de vehículo (garantía extendida) y con qué licencia; por verificar."
+        }
        ]
       },
       "revisar": "Quién puede vender contratos de servicio de vehículo en PA y con qué licencia; que no se condicione a la venta.",
@@ -1079,10 +1219,22 @@
        "forma": "cotiza",
        "marcas": [
         "opcional"
+       ],
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "En Pensilvania el GAP puede ser un seguro (con licencia) o una renuncia de deuda del prestamista, con reglas propias de cancelación y reembolso; por verificar."
+        }
        ]
       },
       "revisar": "Si el GAP en PA es seguro que pide licencia o renuncia de deuda del prestamista; reglas de cancelación y reembolso.",
       "fuente": "¿El GAP va con marca licencia, o se vende como renuncia de deuda del prestamista sin licencia de seguros?"
+     }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Pensilvania exige licencia de venta a plazos de vehículos para el financiamiento propio del lote y regula el crédito y la venta a plazos."
      }
     ]
    }
@@ -1296,6 +1448,24 @@
        "forma": "gratis",
        "marcas": [
         "licencia"
+       ],
+       "normas": [
+        {
+         "ambito": "US",
+         "regla": "Ley de Veracidad en los Préstamos (TILA) y Reglamento Z: divulgación de los costos del crédito y de la venta a plazos al consumidor."
+        },
+        {
+         "ambito": "US",
+         "regla": "Ley de Igualdad de Oportunidad de Crédito (ECOA): no discriminar por origen nacional, estatus migratorio u otra clase protegida al evaluar crédito."
+        },
+        {
+         "ambito": "US",
+         "regla": "Regla CARS de la FTC sobre prácticas de venta y financiamiento de autos en agencias; su vigencia está por confirmar con abogado."
+        },
+        {
+         "estado": "PA",
+         "regla": "Pensilvania exige licencia de venta a plazos de vehículos para el financiamiento propio del lote y regula el crédito y la venta a plazos."
+        }
        ]
       },
       "revisar": "Solicitud de crédito por el dealer: TILA/Reg Z, ECOA, regla CARS y licencia de venta a plazos de PA.",
@@ -1319,7 +1489,25 @@
       ],
       "fuera": {
        "seccion": "Financiamiento",
-       "forma": "gratis"
+       "forma": "gratis",
+       "normas": [
+        {
+         "ambito": "US",
+         "regla": "Ley de Igualdad de Oportunidad de Crédito (ECOA): no discriminar por origen nacional, estatus migratorio u otra clase protegida al evaluar crédito."
+        },
+        {
+         "ambito": "US",
+         "regla": "Regla CARS de la FTC sobre prácticas de venta y financiamiento de autos en agencias; su vigencia está por confirmar con abogado."
+        },
+        {
+         "ambito": "US",
+         "regla": "Ley federal de Arrendamiento al Consumidor y Reglamento M: divulgación de los términos de un arrendamiento de auto."
+        },
+        {
+         "ambito": "US",
+         "regla": "Ley de Veracidad en los Préstamos (TILA) y Reglamento Z: divulgación de los costos del crédito y de la venta a plazos al consumidor."
+        }
+       ]
       },
       "revisar": "Cotización de arrendamiento al consumidor: Consumer Leasing Act/Reg M, ECOA y regla CARS.",
       "fuente": "Financiamiento (04, 05, 06, 07, 33 y donde aparezca): todo «sujeto a aprobación»... TILA/Reg Z, ECOA y regla CARS por revisar con abogado."
@@ -1352,10 +1540,22 @@
        ],
        "marcas": [
         "opcional"
+       ],
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "Pensilvania define quién puede vender, cotizar, cancelar y transferir contratos de servicio de vehículo (garantía extendida) y con qué licencia; por verificar."
+        }
        ]
       },
       "revisar": "Quién puede vender contratos de servicio de vehículo en PA y con qué licencia; que no se condicione a la venta.",
       "fuente": "quién puede vender contratos de servicio en PA está por verificar."
+     }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Pensilvania exige licencia de venta a plazos de vehículos para el financiamiento propio del lote y regula el crédito y la venta a plazos."
      }
     ]
    }
@@ -1595,6 +1795,24 @@
        "forma": "gratis",
        "marcas": [
         "licencia"
+       ],
+       "normas": [
+        {
+         "ambito": "US",
+         "regla": "Ley de Veracidad en los Préstamos (TILA) y Reglamento Z: divulgación de los costos del crédito y de la venta a plazos al consumidor."
+        },
+        {
+         "ambito": "US",
+         "regla": "Ley de Igualdad de Oportunidad de Crédito (ECOA): no discriminar por origen nacional, estatus migratorio u otra clase protegida al evaluar crédito."
+        },
+        {
+         "ambito": "US",
+         "regla": "Regla CARS de la FTC sobre prácticas de venta y financiamiento de autos en agencias; su vigencia está por confirmar con abogado."
+        },
+        {
+         "estado": "PA",
+         "regla": "Pensilvania exige licencia de venta a plazos de vehículos para el financiamiento propio del lote y regula el crédito y la venta a plazos."
+        }
        ]
       },
       "revisar": "Solicitud de crédito por el dealer: TILA/Reg Z, ECOA, regla CARS y licencia de venta a plazos de PA.",
@@ -1628,10 +1846,22 @@
        ],
        "marcas": [
         "opcional"
+       ],
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "Pensilvania define quién puede vender, cotizar, cancelar y transferir contratos de servicio de vehículo (garantía extendida) y con qué licencia; por verificar."
+        }
        ]
       },
       "revisar": "Quién puede vender contratos de servicio de vehículo en PA y con qué licencia; que no se condicione a la venta.",
       "fuente": "quién puede vender contratos de servicio en PA está por verificar."
+     }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Pensilvania exige licencia de venta a plazos de vehículos para el financiamiento propio del lote y regula el crédito y la venta a plazos."
      }
     ]
    }
@@ -1841,6 +2071,24 @@
        "forma": "gratis",
        "marcas": [
         "licencia"
+       ],
+       "normas": [
+        {
+         "ambito": "US",
+         "regla": "Ley de Veracidad en los Préstamos (TILA) y Reglamento Z: divulgación de los costos del crédito y de la venta a plazos al consumidor."
+        },
+        {
+         "ambito": "US",
+         "regla": "Ley de Igualdad de Oportunidad de Crédito (ECOA): no discriminar por origen nacional, estatus migratorio u otra clase protegida al evaluar crédito."
+        },
+        {
+         "ambito": "US",
+         "regla": "Regla CARS de la FTC sobre prácticas de venta y financiamiento de autos en agencias; su vigencia está por confirmar con abogado."
+        },
+        {
+         "estado": "PA",
+         "regla": "Pensilvania exige licencia de venta a plazos de vehículos para el financiamiento propio del lote y regula el crédito y la venta a plazos."
+        }
        ]
       },
       "revisar": "Solicitud de crédito por el dealer: TILA/Reg Z, ECOA, regla CARS y licencia de venta a plazos de PA.",
@@ -1874,10 +2122,22 @@
        ],
        "marcas": [
         "opcional"
+       ],
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "Pensilvania define quién puede vender, cotizar, cancelar y transferir contratos de servicio de vehículo (garantía extendida) y con qué licencia; por verificar."
+        }
        ]
       },
       "revisar": "Quién puede vender contratos de servicio de vehículo en PA y con qué licencia; que no se condicione a la venta.",
       "fuente": "quién puede vender contratos de servicio en PA está por verificar."
+     }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Pensilvania exige licencia de venta a plazos de vehículos para el financiamiento propio del lote y regula el crédito y la venta a plazos."
      }
     ]
    }
@@ -2086,6 +2346,24 @@
        "forma": "gratis",
        "marcas": [
         "licencia"
+       ],
+       "normas": [
+        {
+         "ambito": "US",
+         "regla": "Ley de Veracidad en los Préstamos (TILA) y Reglamento Z: divulgación de los costos del crédito y de la venta a plazos al consumidor."
+        },
+        {
+         "ambito": "US",
+         "regla": "Ley de Igualdad de Oportunidad de Crédito (ECOA): no discriminar por origen nacional, estatus migratorio u otra clase protegida al evaluar crédito."
+        },
+        {
+         "ambito": "US",
+         "regla": "Regla CARS de la FTC sobre prácticas de venta y financiamiento de autos en agencias; su vigencia está por confirmar con abogado."
+        },
+        {
+         "estado": "PA",
+         "regla": "Pensilvania exige licencia de venta a plazos de vehículos para el financiamiento propio del lote y regula el crédito y la venta a plazos."
+        }
        ]
       },
       "revisar": "Solicitud de crédito por el dealer: TILA/Reg Z, ECOA, regla CARS y licencia de venta a plazos de PA.",
@@ -2119,10 +2397,22 @@
        ],
        "marcas": [
         "opcional"
+       ],
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "Pensilvania define quién puede vender, cotizar, cancelar y transferir contratos de servicio de vehículo (garantía extendida) y con qué licencia; por verificar."
+        }
        ]
       },
       "revisar": "Quién puede vender contratos de servicio de vehículo en PA y con qué licencia; que no se condicione a la venta.",
       "fuente": "quién puede vender contratos de servicio en PA está por verificar."
+     }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Pensilvania exige licencia de venta a plazos de vehículos para el financiamiento propio del lote y regula el crédito y la venta a plazos."
      }
     ]
    }
@@ -2301,18 +2591,34 @@
      },
      {
       "key": "inspeccion_de_seguridad_de_pa",
-      "es": "Inspección de seguridad de PA",
-      "en": "PA safety inspection",
+      "es": "Inspección de seguridad del estado",
+      "en": "State safety inspection",
       "desc": {
-       "es": "Inspección de seguridad del estado de Pensilvania en el taller del dealer, con revisión de frenos, luces, llantas y dirección.",
-       "en": "Pennsylvania state safety inspection at the dealer shop, covering brakes, lights, tires and steering."
+       "es": "Inspección de seguridad del estado en el taller del dealer, con revisión de frenos, luces, llantas y dirección.",
+       "en": "State safety inspection at the dealer shop, covering brakes, lights, tires and steering."
       },
       "kind": "insp",
       "dur": 60,
       "preguntas": [],
       "fuera": {
        "seccion": "Revisión y entrega",
-       "forma": "insp"
+       "forma": "insp",
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "Pensilvania exige una inspección anual de seguridad vehicular, hecha en una estación oficial de inspección autorizada por el estado.",
+         "texto_original": {
+          "es": {
+           "nombre": "Inspección de seguridad de PA",
+           "desc": "Inspección de seguridad del estado de Pensilvania en el taller del dealer, con revisión de frenos, luces, llantas y dirección."
+          },
+          "en": {
+           "nombre": "PA safety inspection",
+           "desc": "Pennsylvania state safety inspection at the dealer shop, covering brakes, lights, tires and steering."
+          }
+         }
+        }
+       ]
       }
      },
      {
@@ -2356,7 +2662,21 @@
       ],
       "fuera": {
        "seccion": "Elegir y comprar",
-       "forma": "cons"
+       "forma": "cons",
+       "normas": [
+        {
+         "ambito": "US",
+         "regla": "Ley de Veracidad en los Préstamos (TILA) y Reglamento Z: divulgación de los costos del crédito y de la venta a plazos al consumidor."
+        },
+        {
+         "ambito": "US",
+         "regla": "Ley de Igualdad de Oportunidad de Crédito (ECOA): no discriminar por origen nacional, estatus migratorio u otra clase protegida al evaluar crédito."
+        },
+        {
+         "ambito": "US",
+         "regla": "Regla CARS de la FTC sobre prácticas de venta y financiamiento de autos en agencias; su vigencia está por confirmar con abogado."
+        }
+       ]
       },
       "revisar": "Plan de pagos estimado para vehículo de trabajo: TILA/Reg Z (si es de consumo), ECOA y regla CARS.",
       "fuente": "Financiamiento (04, 05, 06, 07, 33 y donde aparezca): todo «sujeto a aprobación»... TILA/Reg Z, ECOA y regla CARS por revisar con abogado."
@@ -2530,18 +2850,34 @@
      },
      {
       "key": "inspeccion_de_seguridad_de_pa",
-      "es": "Inspección de seguridad de PA",
-      "en": "PA safety inspection",
+      "es": "Inspección de seguridad del estado",
+      "en": "State safety inspection",
       "desc": {
-       "es": "Inspección de seguridad del estado de Pensilvania en el taller del dealer, con revisión de frenos, luces, llantas y dirección.",
-       "en": "Pennsylvania state safety inspection at the dealer shop, covering brakes, lights, tires and steering."
+       "es": "Inspección de seguridad del estado en el taller del dealer, con revisión de frenos, luces, llantas y dirección.",
+       "en": "State safety inspection at the dealer shop, covering brakes, lights, tires and steering."
       },
       "kind": "insp",
       "dur": 60,
       "preguntas": [],
       "fuera": {
        "seccion": "Revisión y entrega",
-       "forma": "insp"
+       "forma": "insp",
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "Pensilvania exige una inspección anual de seguridad vehicular, hecha en una estación oficial de inspección autorizada por el estado.",
+         "texto_original": {
+          "es": {
+           "nombre": "Inspección de seguridad de PA",
+           "desc": "Inspección de seguridad del estado de Pensilvania en el taller del dealer, con revisión de frenos, luces, llantas y dirección."
+          },
+          "en": {
+           "nombre": "PA safety inspection",
+           "desc": "Pennsylvania state safety inspection at the dealer shop, covering brakes, lights, tires and steering."
+          }
+         }
+        }
+       ]
       }
      },
      {
@@ -2585,7 +2921,25 @@
       ],
       "fuera": {
        "seccion": "Elegir y comprar",
-       "forma": "cons"
+       "forma": "cons",
+       "normas": [
+        {
+         "ambito": "US",
+         "regla": "Ley de Igualdad de Oportunidad de Crédito (ECOA): no discriminar por origen nacional, estatus migratorio u otra clase protegida al evaluar crédito."
+        },
+        {
+         "estado": "PA",
+         "regla": "Pensilvania exige licencia de venta a plazos de vehículos para el financiamiento propio del lote y regula el crédito y la venta a plazos."
+        },
+        {
+         "ambito": "US",
+         "regla": "Ley de Veracidad en los Préstamos (TILA) y Reglamento Z: divulgación de los costos del crédito y de la venta a plazos al consumidor."
+        },
+        {
+         "ambito": "US",
+         "regla": "Regla CARS de la FTC sobre prácticas de venta y financiamiento de autos en agencias; su vigencia está por confirmar con abogado."
+        }
+       ]
       },
       "revisar": "Financiamiento comercial de flota: ECOA y qué reglas de crédito y de venta a plazos de PA aplican a empresas.",
       "fuente": "Financiamiento (04, 05, 06, 07, 33 y donde aparezca): todo «sujeto a aprobación»... TILA/Reg Z, ECOA y regla CARS por revisar con abogado."
@@ -2714,7 +3068,13 @@
       ],
       "fuera": {
        "seccion": "Elegir y comprar",
-       "forma": "cons"
+       "forma": "cons",
+       "normas": [
+        {
+         "ambito": "US",
+         "regla": "Licencia de conducir comercial (CDL): norma federal de la FMCSA según el peso bruto del vehículo; aquí solo se da como información."
+        }
+       ]
       }
      },
      {
@@ -2735,18 +3095,34 @@
      },
      {
       "key": "inspeccion_de_seguridad_de_pa",
-      "es": "Inspección de seguridad de PA",
-      "en": "PA safety inspection",
+      "es": "Inspección de seguridad del estado",
+      "en": "State safety inspection",
       "desc": {
-       "es": "Inspección de seguridad del estado de Pensilvania en el taller del dealer, con revisión de frenos, luces, llantas y dirección.",
-       "en": "Pennsylvania state safety inspection at the dealer shop, covering brakes, lights, tires and steering."
+       "es": "Inspección de seguridad del estado en el taller del dealer, con revisión de frenos, luces, llantas y dirección.",
+       "en": "State safety inspection at the dealer shop, covering brakes, lights, tires and steering."
       },
       "kind": "insp",
       "dur": 90,
       "preguntas": [],
       "fuera": {
        "seccion": "Revisión y entrega",
-       "forma": "insp"
+       "forma": "insp",
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "Pensilvania exige una inspección anual de seguridad vehicular, hecha en una estación oficial de inspección autorizada por el estado.",
+         "texto_original": {
+          "es": {
+           "nombre": "Inspección de seguridad de PA",
+           "desc": "Inspección de seguridad del estado de Pensilvania en el taller del dealer, con revisión de frenos, luces, llantas y dirección."
+          },
+          "en": {
+           "nombre": "PA safety inspection",
+           "desc": "Pennsylvania state safety inspection at the dealer shop, covering brakes, lights, tires and steering."
+          }
+         }
+        }
+       ]
       }
      },
      {
@@ -2821,10 +3197,30 @@
       ],
       "fuera": {
        "seccion": "Elegir y comprar",
-       "forma": "cons"
+       "forma": "cons",
+       "normas": [
+        {
+         "ambito": "US",
+         "regla": "Ley de Veracidad en los Préstamos (TILA) y Reglamento Z: divulgación de los costos del crédito y de la venta a plazos al consumidor."
+        },
+        {
+         "ambito": "US",
+         "regla": "Ley de Igualdad de Oportunidad de Crédito (ECOA): no discriminar por origen nacional, estatus migratorio u otra clase protegida al evaluar crédito."
+        },
+        {
+         "ambito": "US",
+         "regla": "Regla CARS de la FTC sobre prácticas de venta y financiamiento de autos en agencias; su vigencia está por confirmar con abogado."
+        }
+       ]
       },
       "revisar": "Plan de pagos estimado: TILA/Reg Z (si es de consumo), ECOA y regla CARS.",
       "fuente": "Financiamiento (04, 05, 06, 07, 33 y donde aparezca): todo «sujeto a aprobación»... TILA/Reg Z, ECOA y regla CARS por revisar con abogado."
+     }
+    ],
+    "normas": [
+     {
+      "ambito": "US",
+      "regla": "Licencia de conducir comercial (CDL): norma federal de la FMCSA según el peso bruto del vehículo; aquí solo se da como información."
      }
     ]
    }
@@ -3033,7 +3429,25 @@
       ],
       "fuera": {
        "seccion": "Elegir y comprar",
-       "forma": "cons"
+       "forma": "cons",
+       "normas": [
+        {
+         "ambito": "US",
+         "regla": "Ley de Igualdad de Oportunidad de Crédito (ECOA): no discriminar por origen nacional, estatus migratorio u otra clase protegida al evaluar crédito."
+        },
+        {
+         "estado": "PA",
+         "regla": "Pensilvania exige licencia de venta a plazos de vehículos para el financiamiento propio del lote y regula el crédito y la venta a plazos."
+        },
+        {
+         "ambito": "US",
+         "regla": "Ley de Veracidad en los Préstamos (TILA) y Reglamento Z: divulgación de los costos del crédito y de la venta a plazos al consumidor."
+        },
+        {
+         "ambito": "US",
+         "regla": "Regla CARS de la FTC sobre prácticas de venta y financiamiento de autos en agencias; su vigencia está por confirmar con abogado."
+        }
+       ]
       },
       "revisar": "Plan de pagos estimado para tractocamión: ECOA y reglas de crédito comercial y de venta a plazos de PA.",
       "fuente": "Financiamiento (04, 05, 06, 07, 33 y donde aparezca): todo «sujeto a aprobación»... TILA/Reg Z, ECOA y regla CARS por revisar con abogado."
@@ -3066,6 +3480,12 @@
        ],
        "marcas": [
         "opcional"
+       ],
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "Pensilvania define quién puede vender, cotizar, cancelar y transferir contratos de servicio de vehículo (garantía extendida) y con qué licencia; por verificar."
+        }
        ]
       },
       "revisar": "Quién puede vender contratos de servicio de vehículo en PA y con qué licencia; que no se condicione a la venta.",
@@ -3308,10 +3728,34 @@
       ],
       "fuera": {
        "seccion": "Elegir y comprar",
-       "forma": "cons"
+       "forma": "cons",
+       "normas": [
+        {
+         "ambito": "US",
+         "regla": "Ley de Veracidad en los Préstamos (TILA) y Reglamento Z: divulgación de los costos del crédito y de la venta a plazos al consumidor."
+        },
+        {
+         "ambito": "US",
+         "regla": "Ley de Igualdad de Oportunidad de Crédito (ECOA): no discriminar por origen nacional, estatus migratorio u otra clase protegida al evaluar crédito."
+        },
+        {
+         "estado": "PA",
+         "regla": "Pensilvania exige licencia de venta a plazos de vehículos para el financiamiento propio del lote y regula el crédito y la venta a plazos."
+        },
+        {
+         "ambito": "US",
+         "regla": "Regla CARS de la FTC sobre prácticas de venta y financiamiento de autos en agencias; su vigencia está por confirmar con abogado."
+        }
+       ]
       },
       "revisar": "Plan de pagos estimado: TILA/Reg Z, ECOA y regla de venta a plazos de PA.",
       "fuente": "Financiamiento (04, 05, 06, 07, 33 y donde aparezca): todo «sujeto a aprobación»... TILA/Reg Z, ECOA y regla CARS por revisar con abogado."
+     }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "En Pensilvania algunos remolques livianos no llevan título; define si se deja Verificación de VIN y título."
      }
     ]
    }
@@ -3452,18 +3896,34 @@
      },
      {
       "key": "inspeccion_de_seguridad_de_pa",
-      "es": "Inspección de seguridad de PA",
-      "en": "PA safety inspection",
+      "es": "Inspección de seguridad del estado",
+      "en": "State safety inspection",
       "desc": {
-       "es": "Inspección de seguridad del estado de Pensilvania en el taller del dealer, con revisión de frenos, luces, llantas y dirección.",
-       "en": "Pennsylvania state safety inspection at the dealer shop, covering brakes, lights, tires and steering."
+       "es": "Inspección de seguridad del estado en el taller del dealer, con revisión de frenos, luces, llantas y dirección.",
+       "en": "State safety inspection at the dealer shop, covering brakes, lights, tires and steering."
       },
       "kind": "insp",
       "dur": 45,
       "preguntas": [],
       "fuera": {
        "seccion": "Revisión y entrega",
-       "forma": "insp"
+       "forma": "insp",
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "Pensilvania exige una inspección anual de seguridad vehicular, hecha en una estación oficial de inspección autorizada por el estado.",
+         "texto_original": {
+          "es": {
+           "nombre": "Inspección de seguridad de PA",
+           "desc": "Inspección de seguridad del estado de Pensilvania en el taller del dealer, con revisión de frenos, luces, llantas y dirección."
+          },
+          "en": {
+           "nombre": "PA safety inspection",
+           "desc": "Pennsylvania state safety inspection at the dealer shop, covering brakes, lights, tires and steering."
+          }
+         }
+        }
+       ]
       }
      },
      {
@@ -3538,7 +3998,25 @@
       ],
       "fuera": {
        "seccion": "Elegir y comprar",
-       "forma": "cons"
+       "forma": "cons",
+       "normas": [
+        {
+         "ambito": "US",
+         "regla": "Ley de Veracidad en los Préstamos (TILA) y Reglamento Z: divulgación de los costos del crédito y de la venta a plazos al consumidor."
+        },
+        {
+         "ambito": "US",
+         "regla": "Ley de Igualdad de Oportunidad de Crédito (ECOA): no discriminar por origen nacional, estatus migratorio u otra clase protegida al evaluar crédito."
+        },
+        {
+         "estado": "PA",
+         "regla": "Pensilvania exige licencia de venta a plazos de vehículos para el financiamiento propio del lote y regula el crédito y la venta a plazos."
+        },
+        {
+         "ambito": "US",
+         "regla": "Regla CARS de la FTC sobre prácticas de venta y financiamiento de autos en agencias; su vigencia está por confirmar con abogado."
+        }
+       ]
       },
       "revisar": "Plan de pagos estimado: TILA/Reg Z, ECOA y regla de venta a plazos de PA.",
       "fuente": "Financiamiento (04, 05, 06, 07, 33 y donde aparezca): todo «sujeto a aprobación»... TILA/Reg Z, ECOA y regla CARS por revisar con abogado."
@@ -3740,7 +4218,25 @@
       ],
       "fuera": {
        "seccion": "Elegir y comprar",
-       "forma": "cons"
+       "forma": "cons",
+       "normas": [
+        {
+         "ambito": "US",
+         "regla": "Ley de Veracidad en los Préstamos (TILA) y Reglamento Z: divulgación de los costos del crédito y de la venta a plazos al consumidor."
+        },
+        {
+         "ambito": "US",
+         "regla": "Ley de Igualdad de Oportunidad de Crédito (ECOA): no discriminar por origen nacional, estatus migratorio u otra clase protegida al evaluar crédito."
+        },
+        {
+         "estado": "PA",
+         "regla": "Pensilvania exige licencia de venta a plazos de vehículos para el financiamiento propio del lote y regula el crédito y la venta a plazos."
+        },
+        {
+         "ambito": "US",
+         "regla": "Regla CARS de la FTC sobre prácticas de venta y financiamiento de autos en agencias; su vigencia está por confirmar con abogado."
+        }
+       ]
       },
       "revisar": "Plan de pagos estimado: TILA/Reg Z, ECOA y regla de venta a plazos de PA.",
       "fuente": "Financiamiento (04, 05, 06, 07, 33 y donde aparezca): todo «sujeto a aprobación»... TILA/Reg Z, ECOA y regla CARS por revisar con abogado."
@@ -3960,7 +4456,25 @@
       ],
       "fuera": {
        "seccion": "Elegir y comprar",
-       "forma": "cons"
+       "forma": "cons",
+       "normas": [
+        {
+         "ambito": "US",
+         "regla": "Ley de Veracidad en los Préstamos (TILA) y Reglamento Z: divulgación de los costos del crédito y de la venta a plazos al consumidor."
+        },
+        {
+         "ambito": "US",
+         "regla": "Ley de Igualdad de Oportunidad de Crédito (ECOA): no discriminar por origen nacional, estatus migratorio u otra clase protegida al evaluar crédito."
+        },
+        {
+         "estado": "PA",
+         "regla": "Pensilvania exige licencia de venta a plazos de vehículos para el financiamiento propio del lote y regula el crédito y la venta a plazos."
+        },
+        {
+         "ambito": "US",
+         "regla": "Regla CARS de la FTC sobre prácticas de venta y financiamiento de autos en agencias; su vigencia está por confirmar con abogado."
+        }
+       ]
       },
       "revisar": "Plan de pagos estimado: TILA/Reg Z, ECOA y regla de venta a plazos de PA.",
       "fuente": "Financiamiento (04, 05, 06, 07, 33 y donde aparezca): todo «sujeto a aprobación»... TILA/Reg Z, ECOA y regla CARS por revisar con abogado."
@@ -4194,7 +4708,25 @@
       ],
       "fuera": {
        "seccion": "Elegir y comprar",
-       "forma": "cons"
+       "forma": "cons",
+       "normas": [
+        {
+         "ambito": "US",
+         "regla": "Ley de Veracidad en los Préstamos (TILA) y Reglamento Z: divulgación de los costos del crédito y de la venta a plazos al consumidor."
+        },
+        {
+         "ambito": "US",
+         "regla": "Ley de Igualdad de Oportunidad de Crédito (ECOA): no discriminar por origen nacional, estatus migratorio u otra clase protegida al evaluar crédito."
+        },
+        {
+         "estado": "PA",
+         "regla": "Pensilvania exige licencia de venta a plazos de vehículos para el financiamiento propio del lote y regula el crédito y la venta a plazos."
+        },
+        {
+         "ambito": "US",
+         "regla": "Regla CARS de la FTC sobre prácticas de venta y financiamiento de autos en agencias; su vigencia está por confirmar con abogado."
+        }
+       ]
       },
       "revisar": "Plan de pagos estimado: TILA/Reg Z, ECOA y regla de venta a plazos de PA.",
       "fuente": "Financiamiento (04, 05, 06, 07, 33 y donde aparezca): todo «sujeto a aprobación»... TILA/Reg Z, ECOA y regla CARS por revisar con abogado."
@@ -4429,7 +4961,25 @@
       ],
       "fuera": {
        "seccion": "Elegir y comprar",
-       "forma": "cons"
+       "forma": "cons",
+       "normas": [
+        {
+         "ambito": "US",
+         "regla": "Ley de Veracidad en los Préstamos (TILA) y Reglamento Z: divulgación de los costos del crédito y de la venta a plazos al consumidor."
+        },
+        {
+         "ambito": "US",
+         "regla": "Ley de Igualdad de Oportunidad de Crédito (ECOA): no discriminar por origen nacional, estatus migratorio u otra clase protegida al evaluar crédito."
+        },
+        {
+         "estado": "PA",
+         "regla": "Pensilvania exige licencia de venta a plazos de vehículos para el financiamiento propio del lote y regula el crédito y la venta a plazos."
+        },
+        {
+         "ambito": "US",
+         "regla": "Regla CARS de la FTC sobre prácticas de venta y financiamiento de autos en agencias; su vigencia está por confirmar con abogado."
+        }
+       ]
       },
       "revisar": "Plan de pagos estimado: TILA/Reg Z, ECOA y regla de venta a plazos de PA.",
       "fuente": "Financiamiento (04, 05, 06, 07, 33 y donde aparezca): todo «sujeto a aprobación»... TILA/Reg Z, ECOA y regla CARS por revisar con abogado."
@@ -4652,7 +5202,25 @@
       ],
       "fuera": {
        "seccion": "Elegir y comprar",
-       "forma": "cons"
+       "forma": "cons",
+       "normas": [
+        {
+         "ambito": "US",
+         "regla": "Ley de Veracidad en los Préstamos (TILA) y Reglamento Z: divulgación de los costos del crédito y de la venta a plazos al consumidor."
+        },
+        {
+         "ambito": "US",
+         "regla": "Ley de Igualdad de Oportunidad de Crédito (ECOA): no discriminar por origen nacional, estatus migratorio u otra clase protegida al evaluar crédito."
+        },
+        {
+         "estado": "PA",
+         "regla": "Pensilvania exige licencia de venta a plazos de vehículos para el financiamiento propio del lote y regula el crédito y la venta a plazos."
+        },
+        {
+         "ambito": "US",
+         "regla": "Regla CARS de la FTC sobre prácticas de venta y financiamiento de autos en agencias; su vigencia está por confirmar con abogado."
+        }
+       ]
       },
       "revisar": "Plan de pagos estimado: TILA/Reg Z, ECOA y regla de venta a plazos de PA.",
       "fuente": "Financiamiento (04, 05, 06, 07, 33 y donde aparezca): todo «sujeto a aprobación»... TILA/Reg Z, ECOA y regla CARS por revisar con abogado."
@@ -5015,24 +5583,38 @@
       "es": "Orientación sobre título reconstruido",
       "en": "Reconstructed title guidance",
       "desc": {
-       "es": "Cita de orientación sobre qué es un título salvage o reconstruido y qué pasos pide PA para registrar el carro.",
-       "en": "Guidance appointment on what a salvage or reconstructed title means and the steps PA requires to register the car."
+       "es": "Cita de orientación sobre qué es un título salvage o reconstruido y qué pasos pide el estado para registrar el carro.",
+       "en": "Guidance appointment on what a salvage or reconstructed title means and the steps your state requires to register the car."
       },
       "kind": "cons",
       "dur": 30,
       "preguntas": [],
       "fuera": {
        "seccion": "Título reconstruido",
-       "forma": "cons"
+       "forma": "cons",
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "Pensilvania fija los pasos para registrar un carro con título salvage o reconstruido (reparación, inspección reforzada y título reconstruido).",
+         "texto_original": {
+          "es": {
+           "desc": "Cita de orientación sobre qué es un título salvage o reconstruido y qué pasos pide PA para registrar el carro."
+          },
+          "en": {
+           "desc": "Guidance appointment on what a salvage or reconstructed title means and the steps PA requires to register the car."
+          }
+         }
+        }
+       ]
       }
      },
      {
       "key": "inspeccion_reforzada_de_pa",
-      "es": "Inspección reforzada de PA",
-      "en": "PA enhanced vehicle safety inspection",
+      "es": "Inspección reforzada del estado",
+      "en": "State enhanced vehicle safety inspection",
       "desc": {
-       "es": "Inspección reforzada de seguridad que PA pide a un carro salvage reparado antes de darle título reconstruido.",
-       "en": "Enhanced safety inspection PA requires on a repaired salvage car before it can get a reconstructed title."
+       "es": "Inspección reforzada de seguridad que el estado pide a un carro salvage reparado antes de darle título reconstruido.",
+       "en": "Enhanced safety inspection the state requires on a repaired salvage car before it can get a reconstructed title."
       },
       "kind": "insp",
       "dur": 120,
@@ -5042,6 +5624,22 @@
        "forma": "insp",
        "marcas": [
         "licencia"
+       ],
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "Pensilvania pide una inspección reforzada de seguridad a un carro salvage reparado antes de darle título reconstruido y poder registrarlo.",
+         "texto_original": {
+          "es": {
+           "nombre": "Inspección reforzada de PA",
+           "desc": "Inspección reforzada de seguridad que PA pide a un carro salvage reparado antes de darle título reconstruido."
+          },
+          "en": {
+           "nombre": "PA enhanced vehicle safety inspection",
+           "desc": "Enhanced safety inspection PA requires on a repaired salvage car before it can get a reconstructed title."
+          }
+         }
+        }
        ]
       }
      },
@@ -5068,6 +5666,12 @@
         "domicilio"
        ]
       }
+     }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Pensilvania no permite manejar ni registrar un carro salvage hasta pasar la inspección reforzada de PA y tener título reconstruido."
      }
     ]
    }
@@ -5258,6 +5862,12 @@
         "domicilio"
        ]
       }
+     }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Pensilvania no permite manejar ni registrar un carro salvage hasta pasar la inspección reforzada de PA y tener título reconstruido."
      }
     ]
    }
@@ -5687,10 +6297,22 @@
       ],
       "fuera": {
        "seccion": "Búsqueda y compra",
-       "forma": "cotiza"
+       "forma": "cotiza",
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "Pensilvania define si hace falta licencia de dealer (o de subasta) para pujar y comprar por encargo de un cliente; por verificar."
+        }
+       ]
       },
       "revisar": "Si en PA hace falta licencia de dealer (o de subasta) para pujar y comprar por encargo de un cliente.",
       "fuente": "¿En PA hace falta licencia de dealer para comprar en subasta por encargo del cliente?"
+     }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Pensilvania define si hace falta licencia de dealer (o de subasta) para pujar y comprar por encargo de un cliente; por verificar."
      }
     ]
    }
@@ -5833,8 +6455,8 @@
       "es": "Transferencia de título",
       "en": "Title transfer",
       "desc": {
-       "es": "Trámite del cambio de dueño en el título del carro ante PennDOT, con revisión de firmas y papeles antes de presentarlo.",
-       "en": "Change of owner on the car title with PennDOT, with a check of signatures and papers before filing."
+       "es": "Trámite del cambio de dueño en el título del carro ante la oficina estatal de vehículos, con revisión de firmas y papeles antes de presentarlo.",
+       "en": "Change of owner on the car title with the state motor vehicle office, with a check of signatures and papers before filing."
       },
       "kind": "desde",
       "dur": 30,
@@ -5844,6 +6466,20 @@
        "forma": "desde",
        "marcas": [
         "licencia"
+       ],
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "Los trámites de título, registro y placas se hacen ante PennDOT (transporte de Pensilvania) y los con nombre de PennDOT solo los ofrece un messenger autorizado por PennDOT.",
+         "texto_original": {
+          "es": {
+           "desc": "Trámite del cambio de dueño en el título del carro ante PennDOT, con revisión de firmas y papeles antes de presentarlo."
+          },
+          "en": {
+           "desc": "Change of owner on the car title with PennDOT, with a check of signatures and papers before filing."
+          }
+         }
+        }
        ]
       }
      },
@@ -5878,6 +6514,12 @@
        "seccion": "Preparar el carro",
        "forma": "desde"
       }
+     }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Los trámites de título, registro y placas se hacen ante PennDOT (transporte de Pensilvania) y los con nombre de PennDOT solo los ofrece un messenger autorizado por PennDOT. No se afirman plazos ni tarifas de PennDOT."
      }
     ]
    }
@@ -6242,6 +6884,12 @@
        ]
       }
      }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "En Pensilvania comprar carros sin título suele traer problemas de registro; se dejó fuera."
+     }
     ]
    }
   },
@@ -6421,8 +7069,8 @@
       "es": "Transferencia de título",
       "en": "Title transfer",
       "desc": {
-       "es": "Trámite del cambio de dueño en el título del carro ante PennDOT, con revisión de firmas y papeles antes de presentarlo.",
-       "en": "Change of owner on the car title with PennDOT, with a check of signatures and papers before filing."
+       "es": "Trámite del cambio de dueño en el título del carro ante la oficina estatal de vehículos, con revisión de firmas y papeles antes de presentarlo.",
+       "en": "Change of owner on the car title with the state motor vehicle office, with a check of signatures and papers before filing."
       },
       "kind": "desde",
       "dur": 30,
@@ -6437,6 +7085,20 @@
        "forma": "desde",
        "marcas": [
         "licencia"
+       ],
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "Los trámites de título, registro y placas se hacen ante PennDOT (transporte de Pensilvania) y los con nombre de PennDOT solo los ofrece un messenger autorizado por PennDOT.",
+         "texto_original": {
+          "es": {
+           "desc": "Trámite del cambio de dueño en el título del carro ante PennDOT, con revisión de firmas y papeles antes de presentarlo."
+          },
+          "en": {
+           "desc": "Change of owner on the car title with PennDOT, with a check of signatures and papers before filing."
+          }
+         }
+        }
        ]
       }
      }
@@ -6527,8 +7189,8 @@
       "es": "Seguro para tu primer carro",
       "en": "Insurance for your first car",
       "desc": {
-       "es": "Orientación para armar la primera póliza de seguro de auto: qué cubre cada parte y cuál es la cobertura mínima en PA.",
-       "en": "Guidance on a first auto insurance policy: what each part covers and the minimum coverage in PA."
+       "es": "Orientación para armar la primera póliza de seguro de auto: qué cubre cada parte y cuál es la cobertura mínima en tu estado.",
+       "en": "Guidance on a first auto insurance policy: what each part covers and the minimum coverage in your state."
       },
       "kind": "cons",
       "dur": 30,
@@ -6544,6 +7206,20 @@
        "marcas": [
         "opcional",
         "licencia"
+       ],
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "Pensilvania fija la cobertura mínima obligatoria de seguro de auto; el servicio solo orienta sobre ese mínimo.",
+         "texto_original": {
+          "es": {
+           "desc": "Orientación para armar la primera póliza de seguro de auto: qué cubre cada parte y cuál es la cobertura mínima en PA."
+          },
+          "en": {
+           "desc": "Guidance on a first auto insurance policy: what each part covers and the minimum coverage in PA."
+          }
+         }
+        }
        ]
       }
      },
@@ -6670,6 +7346,12 @@
        "forma": "cotiza",
        "marcas": [
         "opcional"
+       ],
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "En Pensilvania el GAP puede ser un seguro (con licencia) o una renuncia de deuda del prestamista, con reglas propias de cancelación y reembolso; por verificar."
+        }
        ]
       },
       "revisar": "Si el GAP en PA es seguro que pide licencia o renuncia de deuda del prestamista sin licencia.",
@@ -6696,10 +7378,26 @@
        "forma": "cons",
        "marcas": [
         "opcional"
+       ],
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "En Pensilvania el GAP puede ser un seguro (con licencia) o una renuncia de deuda del prestamista, con reglas propias de cancelación y reembolso; por verificar."
+        }
        ]
       },
       "revisar": "Reglas de cancelación y reembolso del GAP en PA según sea seguro o renuncia de deuda.",
       "fuente": "¿El GAP va con marca licencia, o se vende como renuncia de deuda del prestamista sin licencia de seguros?"
+     }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Pensilvania exige licencia de seguros para ofrecer seguros; sin promesas de aprobación ni de pago de reclamos."
+     },
+     {
+      "ambito": "US",
+      "regla": "ITIN: número de identificación personal del contribuyente emitido por el IRS; la app nunca pide ni envía el número."
      }
     ]
    }
@@ -6733,8 +7431,8 @@
     ],
     "secciones": [
      {
-      "es": "Trámites de PennDOT",
-      "en": "PennDOT paperwork"
+      "es": "Trámites de título y registro",
+      "en": "Title and registration paperwork"
      },
      {
       "es": "Orientación",
@@ -6754,8 +7452,8 @@
       "es": "Transferencia de título",
       "en": "Title transfer",
       "desc": {
-       "es": "Trámite del cambio de dueño en el título del carro ante PennDOT, con revisión de firmas y papeles antes de presentarlo.",
-       "en": "Change of owner on the car title with PennDOT, with a check of signatures and papers before filing."
+       "es": "Trámite del cambio de dueño en el título del carro ante la oficina estatal de vehículos, con revisión de firmas y papeles antes de presentarlo.",
+       "en": "Change of owner on the car title with the state motor vehicle office, with a check of signatures and papers before filing."
       },
       "kind": "desde",
       "dur": 30,
@@ -6770,10 +7468,26 @@
        }
       ],
       "fuera": {
-       "seccion": "Trámites de PennDOT",
+       "seccion": "Trámites de título y registro",
        "forma": "desde",
        "marcas": [
         "licencia"
+       ],
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "Los trámites de título, registro y placas se hacen ante PennDOT (transporte de Pensilvania) y los con nombre de PennDOT solo los ofrece un messenger autorizado por PennDOT.",
+         "texto_original": {
+          "es": {
+           "desc": "Trámite del cambio de dueño en el título del carro ante PennDOT, con revisión de firmas y papeles antes de presentarlo.",
+           "seccion": "Trámites de PennDOT"
+          },
+          "en": {
+           "desc": "Change of owner on the car title with PennDOT, with a check of signatures and papers before filing.",
+           "seccion": "PennDOT paperwork"
+          }
+         }
+        }
        ]
       }
      },
@@ -6782,8 +7496,8 @@
       "es": "Registro y placas nuevas",
       "en": "New registration and plates",
       "desc": {
-       "es": "Trámite de registro y placas para un carro recién comprado, con revisión de los papeles que pide PennDOT.",
-       "en": "Registration and plate paperwork for a newly bought car, with a check of the papers PennDOT asks for."
+       "es": "Trámite de registro y placas para un carro recién comprado, con revisión de los papeles que pide el estado.",
+       "en": "Registration and plate paperwork for a newly bought car, with a check of the papers the state asks for."
       },
       "kind": "desde",
       "dur": 30,
@@ -6794,7 +7508,7 @@
        }
       ],
       "fuera": {
-       "seccion": "Trámites de PennDOT",
+       "seccion": "Trámites de título y registro",
        "forma": "desde",
        "grupos": [
         {
@@ -6805,6 +7519,22 @@
        ],
        "marcas": [
         "licencia"
+       ],
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "Los trámites de título, registro y placas se hacen ante PennDOT (transporte de Pensilvania) y los con nombre de PennDOT solo los ofrece un messenger autorizado por PennDOT.",
+         "texto_original": {
+          "es": {
+           "desc": "Trámite de registro y placas para un carro recién comprado, con revisión de los papeles que pide PennDOT.",
+           "seccion": "Trámites de PennDOT"
+          },
+          "en": {
+           "desc": "Registration and plate paperwork for a newly bought car, with a check of the papers PennDOT asks for.",
+           "seccion": "PennDOT paperwork"
+          }
+         }
+        }
        ]
       }
      },
@@ -6825,10 +7555,24 @@
        }
       ],
       "fuera": {
-       "seccion": "Trámites de PennDOT",
+       "seccion": "Trámites de título y registro",
        "forma": "desde",
        "marcas": [
         "licencia"
+       ],
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "Los trámites de título, registro y placas se hacen ante PennDOT (transporte de Pensilvania) y los con nombre de PennDOT solo los ofrece un messenger autorizado por PennDOT.",
+         "texto_original": {
+          "es": {
+           "seccion": "Trámites de PennDOT"
+          },
+          "en": {
+           "seccion": "PennDOT paperwork"
+          }
+         }
+        }
        ]
       }
      },
@@ -6837,8 +7581,8 @@
       "es": "Renovación de registro",
       "en": "Registration renewal",
       "desc": {
-       "es": "Trámite para renovar el registro del carro ante PennDOT, vencido o por vencer.",
-       "en": "Paperwork to renew the car registration with PennDOT, expired or about to expire."
+       "es": "Trámite para renovar el registro del carro ante el estado, vencido o por vencer.",
+       "en": "Paperwork to renew the car registration with the state, expired or about to expire."
       },
       "kind": "desde",
       "dur": 20,
@@ -6849,7 +7593,7 @@
        }
       ],
       "fuera": {
-       "seccion": "Trámites de PennDOT",
+       "seccion": "Trámites de título y registro",
        "forma": "desde",
        "grupos": [
         {
@@ -6860,6 +7604,22 @@
        ],
        "marcas": [
         "licencia"
+       ],
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "Los trámites de título, registro y placas se hacen ante PennDOT (transporte de Pensilvania) y los con nombre de PennDOT solo los ofrece un messenger autorizado por PennDOT.",
+         "texto_original": {
+          "es": {
+           "desc": "Trámite para renovar el registro del carro ante PennDOT, vencido o por vencer.",
+           "seccion": "Trámites de PennDOT"
+          },
+          "en": {
+           "desc": "Paperwork to renew the car registration with PennDOT, expired or about to expire.",
+           "seccion": "PennDOT paperwork"
+          }
+         }
+        }
        ]
       }
      },
@@ -6868,8 +7628,8 @@
       "es": "Registro de un carro de otro estado",
       "en": "Out-of-state title and registration",
       "desc": {
-       "es": "Trámite de título y registro en PA para un carro que viene con título de otro estado, con revisión de los papeles.",
-       "en": "PA title and registration paperwork for a car with an out-of-state title, with a check of the papers."
+       "es": "Trámite de título y registro en tu estado para un carro que viene con título de otro estado, con revisión de los papeles.",
+       "en": "Title and registration paperwork in your state for a car with an out-of-state title, with a check of the papers."
       },
       "kind": "desde",
       "dur": 45,
@@ -6880,7 +7640,7 @@
        }
       ],
       "fuera": {
-       "seccion": "Trámites de PennDOT",
+       "seccion": "Trámites de título y registro",
        "forma": "desde",
        "grupos": [
         {
@@ -6891,6 +7651,22 @@
        ],
        "marcas": [
         "licencia"
+       ],
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "Los trámites de título, registro y placas se hacen ante PennDOT (transporte de Pensilvania) y los con nombre de PennDOT solo los ofrece un messenger autorizado por PennDOT.",
+         "texto_original": {
+          "es": {
+           "desc": "Trámite de título y registro en PA para un carro que viene con título de otro estado, con revisión de los papeles.",
+           "seccion": "Trámites de PennDOT"
+          },
+          "en": {
+           "desc": "PA title and registration paperwork for a car with an out-of-state title, with a check of the papers.",
+           "seccion": "PennDOT paperwork"
+          }
+         }
+        }
        ]
       }
      },
@@ -6911,10 +7687,24 @@
        }
       ],
       "fuera": {
-       "seccion": "Trámites de PennDOT",
+       "seccion": "Trámites de título y registro",
        "forma": "desde",
        "marcas": [
         "licencia"
+       ],
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "Los trámites de título, registro y placas se hacen ante PennDOT (transporte de Pensilvania) y los con nombre de PennDOT solo los ofrece un messenger autorizado por PennDOT.",
+         "texto_original": {
+          "es": {
+           "seccion": "Trámites de PennDOT"
+          },
+          "en": {
+           "seccion": "PennDOT paperwork"
+          }
+         }
+        }
        ]
       }
      },
@@ -6935,10 +7725,24 @@
        }
       ],
       "fuera": {
-       "seccion": "Trámites de PennDOT",
+       "seccion": "Trámites de título y registro",
        "forma": "desde",
        "marcas": [
         "licencia"
+       ],
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "Los trámites de título, registro y placas se hacen ante PennDOT (transporte de Pensilvania) y los con nombre de PennDOT solo los ofrece un messenger autorizado por PennDOT.",
+         "texto_original": {
+          "es": {
+           "seccion": "Trámites de PennDOT"
+          },
+          "en": {
+           "seccion": "PennDOT paperwork"
+          }
+         }
+        }
        ]
       }
      },
@@ -6947,8 +7751,8 @@
       "es": "Revisión de papeles antes del trámite",
       "en": "Paperwork check before filing",
       "desc": {
-       "es": "Revisión gratis de los papeles del carro para saber si falta una firma o un documento antes de ir a PennDOT.",
-       "en": "Free check of the car papers to see if a signature or document is missing before going to PennDOT."
+       "es": "Revisión gratis de los papeles del carro para saber si falta una firma o un documento antes de ir a la oficina estatal de vehículos.",
+       "en": "Free check of the car papers to see if a signature or document is missing before going to the state motor vehicle office."
       },
       "kind": "gratis",
       "dur": 20,
@@ -6960,7 +7764,21 @@
       ],
       "fuera": {
        "seccion": "Orientación",
-       "forma": "gratis"
+       "forma": "gratis",
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "Los trámites de título, registro y placas se hacen ante PennDOT (transporte de Pensilvania) y los con nombre de PennDOT solo los ofrece un messenger autorizado por PennDOT.",
+         "texto_original": {
+          "es": {
+           "desc": "Revisión gratis de los papeles del carro para saber si falta una firma o un documento antes de ir a PennDOT."
+          },
+          "en": {
+           "desc": "Free check of the car papers to see if a signature or document is missing before going to PennDOT."
+          }
+         }
+        }
+       ]
       }
      }
     ],
@@ -6983,10 +7801,38 @@
       ],
       "fuera": {
        "seccion": "Orientación",
-       "forma": "fijo"
+       "forma": "fijo",
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "Pensilvania pide una verificación de VIN en ciertos trámites; por verificar si la puede hacer el dealer o solo un verificador autorizado."
+        }
+       ]
       },
       "revisar": "Si un dealer puede hacer la verificación de VIN que pide PA o solo un verificador autorizado, y cómo nombrar el servicio.",
       "fuente": "¿El dealer puede hacer la verificación de VIN que pide PA, o solo la hace un verificador autorizado?"
+     }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Los trámites de título, registro y placas se hacen ante PennDOT (transporte de Pensilvania) y los con nombre de PennDOT solo los ofrece un messenger autorizado por PennDOT.",
+      "texto_original": {
+       "es": {
+        "seccion": "Trámites de PennDOT"
+       },
+       "en": {
+        "seccion": "PennDOT paperwork"
+       }
+      }
+     },
+     {
+      "estado": "PA",
+      "regla": "Los trámites de título, registro y placas se hacen ante PennDOT (transporte de Pensilvania) y los con nombre de PennDOT solo los ofrece un messenger autorizado por PennDOT. No se afirman plazos ni tarifas de PennDOT."
+     },
+     {
+      "estado": "PA",
+      "regla": "Pensilvania pide una verificación de VIN en ciertos trámites; por verificar si la puede hacer el dealer o solo un verificador autorizado."
      }
     ]
    }
@@ -7064,11 +7910,11 @@
      },
      {
       "key": "inspeccion_de_seguridad_de_pa",
-      "es": "Inspección de seguridad de PA",
-      "en": "PA safety inspection",
+      "es": "Inspección de seguridad del estado",
+      "en": "State safety inspection",
       "desc": {
-       "es": "Inspección de seguridad del estado de Pensilvania en el taller del dealer, con revisión de frenos, luces, llantas y dirección.",
-       "en": "Pennsylvania state safety inspection at the dealer shop, covering brakes, lights, tires and steering."
+       "es": "Inspección de seguridad del estado en el taller del dealer, con revisión de frenos, luces, llantas y dirección.",
+       "en": "State safety inspection at the dealer shop, covering brakes, lights, tires and steering."
       },
       "kind": "insp",
       "dur": 45,
@@ -7080,7 +7926,23 @@
       ],
       "fuera": {
        "seccion": "Inspecciones y diagnóstico",
-       "forma": "insp"
+       "forma": "insp",
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "Pensilvania exige una inspección anual de seguridad vehicular, hecha en una estación oficial de inspección autorizada por el estado.",
+         "texto_original": {
+          "es": {
+           "nombre": "Inspección de seguridad de PA",
+           "desc": "Inspección de seguridad del estado de Pensilvania en el taller del dealer, con revisión de frenos, luces, llantas y dirección."
+          },
+          "en": {
+           "nombre": "PA safety inspection",
+           "desc": "Pennsylvania state safety inspection at the dealer shop, covering brakes, lights, tires and steering."
+          }
+         }
+        }
+       ]
       }
      },
      {
@@ -7332,6 +8194,12 @@
        "seccion": "Mantenimiento",
        "forma": "fijo"
       }
+     }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Pensilvania hace las inspecciones de seguridad y de emisiones solo en estaciones oficiales autorizadas; por verificar si el taller lo es."
      }
     ]
    }
@@ -7585,6 +8453,12 @@
          "es": "Tipo de vehículo",
          "en": "Vehicle type"
         }
+       ],
+       "normas": [
+        {
+         "ambito": "US",
+         "regla": "Comisión Marítima Federal (FMC): licencia federal para intermediarios de envío marítimo (OTI/NVOCC)."
+        }
        ]
       },
       "revisar": "Si quien arregla el envío marítimo necesita licencia federal de la FMC como intermediario (OTI/NVOCC).",
@@ -7614,6 +8488,12 @@
          "k": "tipo_veh",
          "es": "Tipo de vehículo",
          "en": "Vehicle type"
+        }
+       ],
+       "normas": [
+        {
+         "ambito": "US",
+         "regla": "Comisión Marítima Federal (FMC): licencia federal para intermediarios de envío marítimo (OTI/NVOCC)."
         }
        ]
       },
@@ -7645,6 +8525,12 @@
          "es": "Tipo de vehículo",
          "en": "Vehicle type"
         }
+       ],
+       "normas": [
+        {
+         "ambito": "US",
+         "regla": "Comisión Marítima Federal (FMC): licencia federal para intermediarios de envío marítimo (OTI/NVOCC)."
+        }
        ]
       },
       "revisar": "Si quien arregla el envío marítimo necesita licencia federal de la FMC como intermediario (OTI/NVOCC).",
@@ -7668,7 +8554,13 @@
       ],
       "fuera": {
        "seccion": "Antes del envío",
-       "forma": "cotiza"
+       "forma": "cotiza",
+       "normas": [
+        {
+         "ambito": "US",
+         "regla": "Comisión Marítima Federal (FMC): licencia federal para intermediarios de envío marítimo (OTI/NVOCC)."
+        }
+       ]
       },
       "revisar": "Si preparar documentos de exportación es actuar como transitario que pide licencia de la FMC (OTI).",
       "fuente": "¿Se exige al negocio licencia de intermediario marítimo de la FMC (OTI) y se marca licencia en los envíos?"
@@ -7779,6 +8671,12 @@
        "seccion": "Antes del envío",
        "forma": "cons"
       }
+     }
+    ],
+    "normas": [
+     {
+      "ambito": "US",
+      "regla": "Comisión Marítima Federal (FMC): licencia federal para intermediarios de envío marítimo (OTI/NVOCC)."
      }
     ]
    }
@@ -8003,6 +8901,28 @@
          "licencia"
         ]
        }
+      }
+     ],
+     "normas": [
+      {
+       "ambito": "US",
+       "regla": "Ley de Veracidad en los Préstamos (TILA) y Reglamento Z: divulgación de los costos del crédito y de la venta a plazos al consumidor."
+      },
+      {
+       "ambito": "US",
+       "regla": "Ley de Igualdad de Oportunidad de Crédito (ECOA): no discriminar por origen nacional, estatus migratorio u otra clase protegida al evaluar crédito."
+      },
+      {
+       "ambito": "US",
+       "regla": "Regla CARS de la FTC sobre prácticas de venta y financiamiento de autos en agencias; su vigencia está por confirmar con abogado."
+      },
+      {
+       "ambito": "US",
+       "regla": "ITIN: número de identificación personal del contribuyente emitido por el IRS; la app nunca pide ni envía el número."
+      },
+      {
+       "estado": "PA",
+       "regla": "Pensilvania exige licencia de venta a plazos de vehículos para el financiamiento propio del lote y regula el crédito y la venta a plazos."
       }
      ]
     },
@@ -8242,6 +9162,28 @@
         ]
        }
       }
+     ],
+     "normas": [
+      {
+       "ambito": "US",
+       "regla": "Ley de Veracidad en los Préstamos (TILA) y Reglamento Z: divulgación de los costos del crédito y de la venta a plazos al consumidor."
+      },
+      {
+       "ambito": "US",
+       "regla": "Ley de Igualdad de Oportunidad de Crédito (ECOA): no discriminar por origen nacional, estatus migratorio u otra clase protegida al evaluar crédito."
+      },
+      {
+       "ambito": "US",
+       "regla": "Regla CARS de la FTC sobre prácticas de venta y financiamiento de autos en agencias; su vigencia está por confirmar con abogado."
+      },
+      {
+       "ambito": "US",
+       "regla": "ITIN: número de identificación personal del contribuyente emitido por el IRS; la app nunca pide ni envía el número."
+      },
+      {
+       "estado": "PA",
+       "regla": "Pensilvania exige licencia de venta a plazos de vehículos para el financiamiento propio del lote y regula el crédito y la venta a plazos."
+      }
      ]
     },
     "revisar": "Venta a plazos «sin crédito»: TILA/Reg Z, ECOA, regla CARS y si el nombre de la subcategoría es publicidad engañosa de aprobación.",
@@ -8322,6 +9264,12 @@
         "forma": "gratis",
         "marcas": [
          "licencia"
+        ],
+        "normas": [
+         {
+          "ambito": "US",
+          "regla": "ITIN: número de identificación personal del contribuyente emitido por el IRS; la app nunca pide ni envía el número."
+         }
         ]
        }
       },
@@ -8338,7 +9286,13 @@
        "preguntas": [],
        "fuera": {
         "seccion": "Primer paso",
-        "forma": "gratis"
+        "forma": "gratis",
+        "normas": [
+         {
+          "ambito": "US",
+          "regla": "ITIN: número de identificación personal del contribuyente emitido por el IRS; la app nunca pide ni envía el número."
+         }
+        ]
        }
       },
       {
@@ -8471,8 +9425,36 @@
         "forma": "cons",
         "marcas": [
          "licencia"
+        ],
+        "normas": [
+         {
+          "ambito": "US",
+          "regla": "ITIN: número de identificación personal del contribuyente emitido por el IRS; la app nunca pide ni envía el número."
+         }
         ]
        }
+      }
+     ],
+     "normas": [
+      {
+       "ambito": "US",
+       "regla": "ITIN: número de identificación personal del contribuyente emitido por el IRS; la app nunca pide ni envía el número."
+      },
+      {
+       "ambito": "US",
+       "regla": "Ley de Veracidad en los Préstamos (TILA) y Reglamento Z: divulgación de los costos del crédito y de la venta a plazos al consumidor."
+      },
+      {
+       "ambito": "US",
+       "regla": "Ley de Igualdad de Oportunidad de Crédito (ECOA): no discriminar por origen nacional, estatus migratorio u otra clase protegida al evaluar crédito."
+      },
+      {
+       "ambito": "US",
+       "regla": "Regla CARS de la FTC sobre prácticas de venta y financiamiento de autos en agencias; su vigencia está por confirmar con abogado."
+      },
+      {
+       "estado": "PA",
+       "regla": "Pensilvania exige licencia de venta a plazos de vehículos para el financiamiento propio del lote y regula el crédito y la venta a plazos."
       }
      ]
     },
@@ -8697,6 +9679,28 @@
          "licencia"
         ]
        }
+      }
+     ],
+     "normas": [
+      {
+       "ambito": "US",
+       "regla": "ITIN: número de identificación personal del contribuyente emitido por el IRS; la app nunca pide ni envía el número."
+      },
+      {
+       "ambito": "US",
+       "regla": "Ley de Veracidad en los Préstamos (TILA) y Reglamento Z: divulgación de los costos del crédito y de la venta a plazos al consumidor."
+      },
+      {
+       "ambito": "US",
+       "regla": "Ley de Igualdad de Oportunidad de Crédito (ECOA): no discriminar por origen nacional, estatus migratorio u otra clase protegida al evaluar crédito."
+      },
+      {
+       "ambito": "US",
+       "regla": "Regla CARS de la FTC sobre prácticas de venta y financiamiento de autos en agencias; su vigencia está por confirmar con abogado."
+      },
+      {
+       "estado": "PA",
+       "regla": "Pensilvania exige licencia de venta a plazos de vehículos para el financiamiento propio del lote y regula el crédito y la venta a plazos."
       }
      ]
     },
@@ -8930,6 +9934,28 @@
          "opcional"
         ]
        }
+      }
+     ],
+     "normas": [
+      {
+       "ambito": "US",
+       "regla": "ITIN: número de identificación personal del contribuyente emitido por el IRS; la app nunca pide ni envía el número."
+      },
+      {
+       "ambito": "US",
+       "regla": "Ley de Veracidad en los Préstamos (TILA) y Reglamento Z: divulgación de los costos del crédito y de la venta a plazos al consumidor."
+      },
+      {
+       "ambito": "US",
+       "regla": "Ley de Igualdad de Oportunidad de Crédito (ECOA): no discriminar por origen nacional, estatus migratorio u otra clase protegida al evaluar crédito."
+      },
+      {
+       "ambito": "US",
+       "regla": "Regla CARS de la FTC sobre prácticas de venta y financiamiento de autos en agencias; su vigencia está por confirmar con abogado."
+      },
+      {
+       "estado": "PA",
+       "regla": "Pensilvania exige licencia de venta a plazos de vehículos para el financiamiento propio del lote y regula el crédito y la venta a plazos."
       }
      ]
     },
@@ -9175,6 +10201,12 @@
          "opcional"
         ]
        }
+      }
+     ],
+     "normas": [
+      {
+       "estado": "PA",
+       "regla": "Pensilvania define quién puede vender, cotizar, cancelar y transferir contratos de servicio de vehículo (garantía extendida) y con qué licencia; por verificar."
       }
      ]
     },

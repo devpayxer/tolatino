@@ -410,8 +410,8 @@
       "dur": 20,
       "preguntas": [
        {
-        "es": "¿Vas a estar en Pensilvania durante la consulta?",
-        "en": "Will you be in Pennsylvania during the visit?"
+        "es": "¿En qué estado vas a estar durante la consulta?",
+        "en": "Which state will you be in during the visit?"
        },
        {
         "es": "¿Tienes un teléfono o computadora con cámara?",
@@ -423,10 +423,34 @@
        "marcas": [
         "licencia"
        ],
-       "alias": "telemedicina, cita por video, videollamada"
+       "alias": "telemedicina, cita por video, videollamada",
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "Telesalud: el profesional necesita licencia de PA (o del acuerdo entre estados) para atender a quien está en PA. Por eso la consulta preguntaba si el paciente estaba en PA.",
+         "texto_original": {
+          "es": "¿Vas a estar en Pensilvania durante la consulta?",
+          "en": "Will you be in Pennsylvania during the visit?"
+         }
+        }
+       ]
       },
       "revisar": "Licencia de PA o compacto interestatal del profesional y conformidad HIPAA del video.",
       "fuente": "Consulta por video: el profesional necesita licencia de PA [...] la conformidad con HIPAA está por revisar con un abogado (LAUNCH-CHECKLIST)."
+     }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Telesalud: el profesional necesita licencia de PA (o del acuerdo entre estados) para atender a quien está en PA."
+     },
+     {
+      "ambito": "US",
+      "regla": "HIPAA: el enlace del video es del consultorio y la conformidad con HIPAA está por revisar con un abogado (LAUNCH-CHECKLIST)."
+     },
+     {
+      "ambito": "US",
+      "regla": "USCIS: el examen médico de inmigración (formulario I-693) solo lo hacen médicos autorizados por USCIS."
      }
     ]
    }
@@ -1025,7 +1049,20 @@
      ],
      "fuera": {
       "seccion": "Apoyo",
-      "alias": "Medicaid, ACCESS, inscripción, tarjeta ACCESS, CHIP"
+      "alias": "Medicaid, inscripción, tarjeta de seguro, CHIP",
+      "normas": [
+       {
+        "estado": "PA",
+        "regla": "En PA, la tarjeta del programa de beneficios y de Medicaid se conoce como ACCESS; esas palabras de búsqueda eran del estado.",
+        "texto_original": {
+         "alias": "Medicaid, ACCESS, inscripción, tarjeta ACCESS, CHIP"
+        }
+       },
+       {
+        "ambito": "US",
+        "regla": "Medicaid y CHIP: programas públicos de seguro de salud (federales, administrados por cada estado); la inscripción varía según el estado."
+       }
+      ]
      }
     }
    ],
@@ -1081,8 +1118,8 @@
       "dur": 20,
       "preguntas": [
        {
-        "es": "¿Vas a estar en Pensilvania durante la consulta?",
-        "en": "Will you be in Pennsylvania during the visit?"
+        "es": "¿En qué estado vas a estar durante la consulta?",
+        "en": "Which state will you be in during the visit?"
        },
        {
         "es": "¿Tienes un teléfono o computadora con cámara?",
@@ -1094,10 +1131,34 @@
        "marcas": [
         "licencia"
        ],
-       "alias": "telemedicina, cita por video, videollamada"
+       "alias": "telemedicina, cita por video, videollamada",
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "Telesalud: el profesional necesita licencia de PA (o del acuerdo entre estados) para atender a quien está en PA. Por eso la consulta preguntaba si el paciente estaba en PA.",
+         "texto_original": {
+          "es": "¿Vas a estar en Pensilvania durante la consulta?",
+          "en": "Will you be in Pennsylvania during the visit?"
+         }
+        }
+       ]
       },
       "revisar": "Licencia de PA o compacto interestatal del profesional y conformidad HIPAA del video.",
       "fuente": "Consulta por video: el profesional necesita licencia de PA [...] la conformidad con HIPAA está por revisar con un abogado (LAUNCH-CHECKLIST)."
+     }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Telesalud: el profesional necesita licencia de PA (o del acuerdo entre estados) para atender a quien está en PA."
+     },
+     {
+      "ambito": "US",
+      "regla": "HIPAA: el enlace del video es del consultorio y la conformidad con HIPAA está por revisar con un abogado (LAUNCH-CHECKLIST)."
+     },
+     {
+      "ambito": "US",
+      "regla": "988: línea nacional de crisis; la ficha dice que en crisis se llama o escribe al 988."
      }
     ]
    }
@@ -1433,8 +1494,8 @@
       "dur": 20,
       "preguntas": [
        {
-        "es": "¿Vas a estar en Pensilvania durante la consulta?",
-        "en": "Will you be in Pennsylvania during the visit?"
+        "es": "¿En qué estado vas a estar durante la consulta?",
+        "en": "Which state will you be in during the visit?"
        },
        {
         "es": "¿Tienes un teléfono o computadora con cámara?",
@@ -1447,10 +1508,30 @@
         "licencia",
         "tutor"
        ],
-       "alias": "telemedicina, cita por video, videollamada"
+       "alias": "telemedicina, cita por video, videollamada",
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "Telesalud: el profesional necesita licencia de PA (o del acuerdo entre estados) para atender a quien está en PA. Por eso la consulta preguntaba si el paciente estaba en PA.",
+         "texto_original": {
+          "es": "¿Vas a estar en Pensilvania durante la consulta?",
+          "en": "Will you be in Pennsylvania during the visit?"
+         }
+        }
+       ]
       },
       "revisar": "Licencia de PA del profesional, HIPAA del video y consulta de menores por video con tutor.",
       "fuente": "Consulta por video: el profesional necesita licencia de PA [...] la conformidad con HIPAA está por revisar con un abogado (LAUNCH-CHECKLIST)."
+     }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Telesalud: el profesional necesita licencia de PA (o del acuerdo entre estados) para atender a quien está en PA."
+     },
+     {
+      "ambito": "US",
+      "regla": "HIPAA: el enlace del video es del consultorio y la conformidad con HIPAA está por revisar con un abogado (LAUNCH-CHECKLIST)."
      }
     ]
    }
@@ -1789,6 +1870,16 @@
       "revisar": "Licencia de PA o compacto interestatal del profesional y conformidad HIPAA del video.",
       "fuente": "Consulta por video: el profesional necesita licencia de PA [...] la conformidad con HIPAA está por revisar con un abogado (LAUNCH-CHECKLIST)."
      }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Telesalud: el profesional necesita licencia de PA (o del acuerdo entre estados) para atender a quien está en PA."
+     },
+     {
+      "ambito": "US",
+      "regla": "HIPAA: el enlace del video es del consultorio y la conformidad con HIPAA está por revisar con un abogado (LAUNCH-CHECKLIST)."
+     }
     ]
    }
   },
@@ -2045,6 +2136,16 @@
       },
       "revisar": "Licencia de PA o compacto interestatal del profesional y conformidad HIPAA del video.",
       "fuente": "Consulta por video: el profesional necesita licencia de PA [...] la conformidad con HIPAA está por revisar con un abogado (LAUNCH-CHECKLIST)."
+     }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Telesalud: el profesional necesita licencia de PA (o del acuerdo entre estados) para atender a quien está en PA."
+     },
+     {
+      "ambito": "US",
+      "regla": "HIPAA: el enlace del video es del consultorio y la conformidad con HIPAA está por revisar con un abogado (LAUNCH-CHECKLIST)."
      }
     ]
    }
@@ -2574,6 +2675,16 @@
         "consulta_previa"
        ]
       }
+     }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Telesalud: el profesional necesita licencia de PA (o del acuerdo entre estados) para atender a quien está en PA."
+     },
+     {
+      "ambito": "US",
+      "regla": "HIPAA: el enlace del video es del consultorio y la conformidad con HIPAA está por revisar con un abogado (LAUNCH-CHECKLIST)."
      }
     ]
    }
@@ -3859,6 +3970,12 @@
        "alias": "anestesia, dormir, sedación"
       }
      }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Sedación y cirugía dental solo con la licencia y el permiso de anestesia de la junta dental de PA."
+     }
     ]
    }
   },
@@ -4642,15 +4759,15 @@
      "es": "Examen de la vista con formulario para la licencia",
      "en": "Eye exam with driver's license form",
      "desc": {
-      "es": "Examen de la vista y llenado del formulario de la vista que te pide PennDOT para tu licencia de manejo.",
-      "en": "Eye exam and completion of the vision form PennDOT asks for your driver's license."
+      "es": "Examen de la vista y llenado del formulario de la vista que te pide el estado para tu licencia de manejo.",
+      "en": "Eye exam and completion of the vision form your state asks for your driver's license."
      },
      "kind": "proc",
      "dur": 30,
      "preguntas": [
       {
-       "es": "¿Traes el formulario de PennDOT?",
-       "en": "Are you bringing the PennDOT form?"
+       "es": "¿Traes el formulario de la vista del estado?",
+       "en": "Are you bringing the state vision form?"
       },
       {
        "es": "¿Traes tus lentes actuales?",
@@ -4659,7 +4776,22 @@
      ],
      "fuera": {
       "seccion": "Exámenes",
-      "alias": "licencia, PennDOT, formulario de la vista"
+      "alias": "licencia, formulario de la vista, licencia de manejo",
+      "normas": [
+       {
+        "estado": "PA",
+        "regla": "PennDOT (transporte del estado) pide un formulario de examen de la vista para la licencia de manejo.",
+        "texto_original": {
+         "es": "Examen de la vista y llenado del formulario de la vista que te pide PennDOT para tu licencia de manejo.",
+         "en": "Eye exam and completion of the vision form PennDOT asks for your driver's license.",
+         "pregunta": {
+          "es": "¿Traes el formulario de PennDOT?",
+          "en": "Are you bringing the PennDOT form?"
+         },
+         "alias": "licencia, PennDOT, formulario de la vista"
+        }
+       }
+      ]
      }
     },
     {
@@ -5398,8 +5530,8 @@
       "dur": 20,
       "preguntas": [
        {
-        "es": "¿Vas a estar en Pensilvania durante la consulta?",
-        "en": "Will you be in Pennsylvania during the visit?"
+        "es": "¿En qué estado vas a estar durante la consulta?",
+        "en": "Which state will you be in during the visit?"
        },
        {
         "es": "¿Tienes un teléfono o computadora con cámara?",
@@ -5411,10 +5543,30 @@
        "marcas": [
         "licencia"
        ],
-       "alias": "telemedicina, cita por video, videollamada"
+       "alias": "telemedicina, cita por video, videollamada",
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "Telesalud: el profesional necesita licencia de PA (o del acuerdo entre estados) para atender a quien está en PA. Por eso la consulta preguntaba si el paciente estaba en PA.",
+         "texto_original": {
+          "es": "¿Vas a estar en Pensilvania durante la consulta?",
+          "en": "Will you be in Pennsylvania during the visit?"
+         }
+        }
+       ]
       },
       "revisar": "Licencia de PA o compacto interestatal del profesional y conformidad HIPAA del video.",
       "fuente": "Consulta por video: el profesional necesita licencia de PA [...] la conformidad con HIPAA está por revisar con un abogado (LAUNCH-CHECKLIST)."
+     }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Telesalud: el profesional necesita licencia de PA (o del acuerdo entre estados) para atender a quien está en PA."
+     },
+     {
+      "ambito": "US",
+      "regla": "HIPAA: el enlace del video es del consultorio y la conformidad con HIPAA está por revisar con un abogado (LAUNCH-CHECKLIST)."
      }
     ]
    }
@@ -5654,8 +5806,8 @@
       "dur": 20,
       "preguntas": [
        {
-        "es": "¿Vas a estar en Pensilvania durante la consulta?",
-        "en": "Will you be in Pennsylvania during the visit?"
+        "es": "¿En qué estado vas a estar durante la consulta?",
+        "en": "Which state will you be in during the visit?"
        },
        {
         "es": "¿Tienes un teléfono o computadora con cámara?",
@@ -5667,10 +5819,30 @@
        "marcas": [
         "licencia"
        ],
-       "alias": "telemedicina, cita por video, videollamada"
+       "alias": "telemedicina, cita por video, videollamada",
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "Telesalud: el profesional necesita licencia de PA (o del acuerdo entre estados) para atender a quien está en PA. Por eso la consulta preguntaba si el paciente estaba en PA.",
+         "texto_original": {
+          "es": "¿Vas a estar en Pensilvania durante la consulta?",
+          "en": "Will you be in Pennsylvania during the visit?"
+         }
+        }
+       ]
       },
       "revisar": "Licencia de PA o compacto interestatal del profesional y conformidad HIPAA del video.",
       "fuente": "Consulta por video: el profesional necesita licencia de PA [...] la conformidad con HIPAA está por revisar con un abogado (LAUNCH-CHECKLIST)."
+     }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Telesalud: el profesional necesita licencia de PA (o del acuerdo entre estados) para atender a quien está en PA."
+     },
+     {
+      "ambito": "US",
+      "regla": "HIPAA: el enlace del video es del consultorio y la conformidad con HIPAA está por revisar con un abogado (LAUNCH-CHECKLIST)."
      }
     ]
    }
@@ -5867,8 +6039,8 @@
       "dur": 20,
       "preguntas": [
        {
-        "es": "¿Vas a estar en Pensilvania durante la consulta?",
-        "en": "Will you be in Pennsylvania during the visit?"
+        "es": "¿En qué estado vas a estar durante la consulta?",
+        "en": "Which state will you be in during the visit?"
        },
        {
         "es": "¿Tienes un teléfono o computadora con cámara?",
@@ -5880,10 +6052,30 @@
        "marcas": [
         "licencia"
        ],
-       "alias": "telemedicina, cita por video, videollamada"
+       "alias": "telemedicina, cita por video, videollamada",
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "Telesalud: el profesional necesita licencia de PA (o del acuerdo entre estados) para atender a quien está en PA. Por eso la consulta preguntaba si el paciente estaba en PA.",
+         "texto_original": {
+          "es": "¿Vas a estar en Pensilvania durante la consulta?",
+          "en": "Will you be in Pennsylvania during the visit?"
+         }
+        }
+       ]
       },
       "revisar": "Licencia de PA o compacto interestatal del profesional y conformidad HIPAA del video.",
       "fuente": "Consulta por video: el profesional necesita licencia de PA [...] la conformidad con HIPAA está por revisar con un abogado (LAUNCH-CHECKLIST)."
+     }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Telesalud: el profesional necesita licencia de PA (o del acuerdo entre estados) para atender a quien está en PA."
+     },
+     {
+      "ambito": "US",
+      "regla": "HIPAA: el enlace del video es del consultorio y la conformidad con HIPAA está por revisar con un abogado (LAUNCH-CHECKLIST)."
      }
     ]
    }
@@ -6128,8 +6320,8 @@
       "dur": 20,
       "preguntas": [
        {
-        "es": "¿Vas a estar en Pensilvania durante la consulta?",
-        "en": "Will you be in Pennsylvania during the visit?"
+        "es": "¿En qué estado vas a estar durante la consulta?",
+        "en": "Which state will you be in during the visit?"
        },
        {
         "es": "¿Tienes un teléfono o computadora con cámara?",
@@ -6141,10 +6333,30 @@
        "marcas": [
         "licencia"
        ],
-       "alias": "telemedicina, cita por video, videollamada"
+       "alias": "telemedicina, cita por video, videollamada",
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "Telesalud: el profesional necesita licencia de PA (o del acuerdo entre estados) para atender a quien está en PA. Por eso la consulta preguntaba si el paciente estaba en PA.",
+         "texto_original": {
+          "es": "¿Vas a estar en Pensilvania durante la consulta?",
+          "en": "Will you be in Pennsylvania during the visit?"
+         }
+        }
+       ]
       },
       "revisar": "Licencia de PA o compacto interestatal del profesional y conformidad HIPAA del video.",
       "fuente": "Consulta por video: el profesional necesita licencia de PA [...] la conformidad con HIPAA está por revisar con un abogado (LAUNCH-CHECKLIST)."
+     }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Telesalud: el profesional necesita licencia de PA (o del acuerdo entre estados) para atender a quien está en PA."
+     },
+     {
+      "ambito": "US",
+      "regla": "HIPAA: el enlace del video es del consultorio y la conformidad con HIPAA está por revisar con un abogado (LAUNCH-CHECKLIST)."
      }
     ]
    }
@@ -6397,8 +6609,8 @@
       "dur": 20,
       "preguntas": [
        {
-        "es": "¿Vas a estar en Pensilvania durante la consulta?",
-        "en": "Will you be in Pennsylvania during the visit?"
+        "es": "¿En qué estado vas a estar durante la consulta?",
+        "en": "Which state will you be in during the visit?"
        },
        {
         "es": "¿Tienes un teléfono o computadora con cámara?",
@@ -6410,10 +6622,30 @@
        "marcas": [
         "licencia"
        ],
-       "alias": "telemedicina, cita por video, videollamada"
+       "alias": "telemedicina, cita por video, videollamada",
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "Telesalud: el profesional necesita licencia de PA (o del acuerdo entre estados) para atender a quien está en PA. Por eso la consulta preguntaba si el paciente estaba en PA.",
+         "texto_original": {
+          "es": "¿Vas a estar en Pensilvania durante la consulta?",
+          "en": "Will you be in Pennsylvania during the visit?"
+         }
+        }
+       ]
       },
       "revisar": "Licencia de PA o compacto interestatal del profesional y conformidad HIPAA del video.",
       "fuente": "Consulta por video: el profesional necesita licencia de PA [...] la conformidad con HIPAA está por revisar con un abogado (LAUNCH-CHECKLIST)."
+     }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Telesalud: el profesional necesita licencia de PA (o del acuerdo entre estados) para atender a quien está en PA."
+     },
+     {
+      "ambito": "US",
+      "regla": "HIPAA: el enlace del video es del consultorio y la conformidad con HIPAA está por revisar con un abogado (LAUNCH-CHECKLIST)."
      }
     ]
    }
@@ -6657,8 +6889,8 @@
       "dur": 20,
       "preguntas": [
        {
-        "es": "¿Vas a estar en Pensilvania durante la consulta?",
-        "en": "Will you be in Pennsylvania during the visit?"
+        "es": "¿En qué estado vas a estar durante la consulta?",
+        "en": "Which state will you be in during the visit?"
        },
        {
         "es": "¿Tienes un teléfono o computadora con cámara?",
@@ -6670,10 +6902,30 @@
        "marcas": [
         "licencia"
        ],
-       "alias": "telemedicina, cita por video, videollamada"
+       "alias": "telemedicina, cita por video, videollamada",
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "Telesalud: el profesional necesita licencia de PA (o del acuerdo entre estados) para atender a quien está en PA. Por eso la consulta preguntaba si el paciente estaba en PA.",
+         "texto_original": {
+          "es": "¿Vas a estar en Pensilvania durante la consulta?",
+          "en": "Will you be in Pennsylvania during the visit?"
+         }
+        }
+       ]
       },
       "revisar": "Licencia de PA o compacto interestatal del profesional y conformidad HIPAA del video.",
       "fuente": "Consulta por video: el profesional necesita licencia de PA [...] la conformidad con HIPAA está por revisar con un abogado (LAUNCH-CHECKLIST)."
+     }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Telesalud: el profesional necesita licencia de PA (o del acuerdo entre estados) para atender a quien está en PA."
+     },
+     {
+      "ambito": "US",
+      "regla": "HIPAA: el enlace del video es del consultorio y la conformidad con HIPAA está por revisar con un abogado (LAUNCH-CHECKLIST)."
      }
     ]
    }
@@ -6928,8 +7180,8 @@
       "dur": 20,
       "preguntas": [
        {
-        "es": "¿Vas a estar en Pensilvania durante la consulta?",
-        "en": "Will you be in Pennsylvania during the visit?"
+        "es": "¿En qué estado vas a estar durante la consulta?",
+        "en": "Which state will you be in during the visit?"
        },
        {
         "es": "¿Tienes un teléfono o computadora con cámara?",
@@ -6941,10 +7193,30 @@
        "marcas": [
         "licencia"
        ],
-       "alias": "telemedicina, cita por video, videollamada"
+       "alias": "telemedicina, cita por video, videollamada",
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "Telesalud: el profesional necesita licencia de PA (o del acuerdo entre estados) para atender a quien está en PA. Por eso la consulta preguntaba si el paciente estaba en PA.",
+         "texto_original": {
+          "es": "¿Vas a estar en Pensilvania durante la consulta?",
+          "en": "Will you be in Pennsylvania during the visit?"
+         }
+        }
+       ]
       },
       "revisar": "Licencia de PA o compacto interestatal del profesional y conformidad HIPAA del video.",
       "fuente": "Consulta por video: el profesional necesita licencia de PA [...] la conformidad con HIPAA está por revisar con un abogado (LAUNCH-CHECKLIST)."
+     }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Telesalud: el profesional necesita licencia de PA (o del acuerdo entre estados) para atender a quien está en PA."
+     },
+     {
+      "ambito": "US",
+      "regla": "HIPAA: el enlace del video es del consultorio y la conformidad con HIPAA está por revisar con un abogado (LAUNCH-CHECKLIST)."
      }
     ]
    }
@@ -7163,8 +7435,8 @@
       "dur": 20,
       "preguntas": [
        {
-        "es": "¿Vas a estar en Pensilvania durante la consulta?",
-        "en": "Will you be in Pennsylvania during the visit?"
+        "es": "¿En qué estado vas a estar durante la consulta?",
+        "en": "Which state will you be in during the visit?"
        },
        {
         "es": "¿Tienes un teléfono o computadora con cámara?",
@@ -7176,10 +7448,30 @@
        "marcas": [
         "licencia"
        ],
-       "alias": "telemedicina, cita por video, videollamada"
+       "alias": "telemedicina, cita por video, videollamada",
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "Telesalud: el profesional necesita licencia de PA (o del acuerdo entre estados) para atender a quien está en PA. Por eso la consulta preguntaba si el paciente estaba en PA.",
+         "texto_original": {
+          "es": "¿Vas a estar en Pensilvania durante la consulta?",
+          "en": "Will you be in Pennsylvania during the visit?"
+         }
+        }
+       ]
       },
       "revisar": "Licencia de PA o compacto interestatal del profesional y conformidad HIPAA del video.",
       "fuente": "Consulta por video: el profesional necesita licencia de PA [...] la conformidad con HIPAA está por revisar con un abogado (LAUNCH-CHECKLIST)."
+     }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Telesalud: el profesional necesita licencia de PA (o del acuerdo entre estados) para atender a quien está en PA."
+     },
+     {
+      "ambito": "US",
+      "regla": "HIPAA: el enlace del video es del consultorio y la conformidad con HIPAA está por revisar con un abogado (LAUNCH-CHECKLIST)."
      }
     ]
    }
@@ -7444,8 +7736,8 @@
       "dur": 20,
       "preguntas": [
        {
-        "es": "¿Vas a estar en Pensilvania durante la consulta?",
-        "en": "Will you be in Pennsylvania during the visit?"
+        "es": "¿En qué estado vas a estar durante la consulta?",
+        "en": "Which state will you be in during the visit?"
        },
        {
         "es": "¿Tienes un teléfono o computadora con cámara?",
@@ -7457,10 +7749,30 @@
        "marcas": [
         "licencia"
        ],
-       "alias": "telemedicina, cita por video, videollamada"
+       "alias": "telemedicina, cita por video, videollamada",
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "Telesalud: el profesional necesita licencia de PA (o del acuerdo entre estados) para atender a quien está en PA. Por eso la consulta preguntaba si el paciente estaba en PA.",
+         "texto_original": {
+          "es": "¿Vas a estar en Pensilvania durante la consulta?",
+          "en": "Will you be in Pennsylvania during the visit?"
+         }
+        }
+       ]
       },
       "revisar": "Licencia de PA o compacto interestatal del profesional y conformidad HIPAA del video.",
       "fuente": "Consulta por video: el profesional necesita licencia de PA [...] la conformidad con HIPAA está por revisar con un abogado (LAUNCH-CHECKLIST)."
+     }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Telesalud: el profesional necesita licencia de PA (o del acuerdo entre estados) para atender a quien está en PA."
+     },
+     {
+      "ambito": "US",
+      "regla": "HIPAA: el enlace del video es del consultorio y la conformidad con HIPAA está por revisar con un abogado (LAUNCH-CHECKLIST)."
      }
     ]
    }
@@ -8821,8 +9133,8 @@
       "dur": 20,
       "preguntas": [
        {
-        "es": "¿Vas a estar en Pensilvania durante la consulta?",
-        "en": "Will you be in Pennsylvania during the visit?"
+        "es": "¿En qué estado vas a estar durante la consulta?",
+        "en": "Which state will you be in during the visit?"
        },
        {
         "es": "¿Tienes un teléfono o computadora con cámara?",
@@ -8834,10 +9146,30 @@
        "marcas": [
         "licencia"
        ],
-       "alias": "telemedicina, cita por video, videollamada"
+       "alias": "telemedicina, cita por video, videollamada",
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "Telesalud: el profesional necesita licencia de PA (o del acuerdo entre estados) para atender a quien está en PA. Por eso la consulta preguntaba si el paciente estaba en PA.",
+         "texto_original": {
+          "es": "¿Vas a estar en Pensilvania durante la consulta?",
+          "en": "Will you be in Pennsylvania during the visit?"
+         }
+        }
+       ]
       },
       "revisar": "Licencia de PA o compacto interestatal del profesional y conformidad HIPAA del video.",
       "fuente": "Consulta por video: el profesional necesita licencia de PA [...] la conformidad con HIPAA está por revisar con un abogado (LAUNCH-CHECKLIST)."
+     }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Telesalud: el profesional necesita licencia de PA (o del acuerdo entre estados) para atender a quien está en PA."
+     },
+     {
+      "ambito": "US",
+      "regla": "HIPAA: el enlace del video es del consultorio y la conformidad con HIPAA está por revisar con un abogado (LAUNCH-CHECKLIST)."
      }
     ]
    }
@@ -9075,8 +9407,8 @@
       "dur": 20,
       "preguntas": [
        {
-        "es": "¿Vas a estar en Pensilvania durante la consulta?",
-        "en": "Will you be in Pennsylvania during the visit?"
+        "es": "¿En qué estado vas a estar durante la consulta?",
+        "en": "Which state will you be in during the visit?"
        },
        {
         "es": "¿Tienes un teléfono o computadora con cámara?",
@@ -9088,10 +9420,30 @@
        "marcas": [
         "licencia"
        ],
-       "alias": "telemedicina, cita por video, videollamada"
+       "alias": "telemedicina, cita por video, videollamada",
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "Telesalud: el profesional necesita licencia de PA (o del acuerdo entre estados) para atender a quien está en PA. Por eso la consulta preguntaba si el paciente estaba en PA.",
+         "texto_original": {
+          "es": "¿Vas a estar en Pensilvania durante la consulta?",
+          "en": "Will you be in Pennsylvania during the visit?"
+         }
+        }
+       ]
       },
       "revisar": "Licencia de PA o compacto interestatal del profesional y conformidad HIPAA del video.",
       "fuente": "Consulta por video: el profesional necesita licencia de PA [...] la conformidad con HIPAA está por revisar con un abogado (LAUNCH-CHECKLIST)."
+     }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Telesalud: el profesional necesita licencia de PA (o del acuerdo entre estados) para atender a quien está en PA."
+     },
+     {
+      "ambito": "US",
+      "regla": "HIPAA: el enlace del video es del consultorio y la conformidad con HIPAA está por revisar con un abogado (LAUNCH-CHECKLIST)."
      }
     ]
    }
@@ -9329,8 +9681,8 @@
       "dur": 20,
       "preguntas": [
        {
-        "es": "¿Vas a estar en Pensilvania durante la consulta?",
-        "en": "Will you be in Pennsylvania during the visit?"
+        "es": "¿En qué estado vas a estar durante la consulta?",
+        "en": "Which state will you be in during the visit?"
        },
        {
         "es": "¿Tienes un teléfono o computadora con cámara?",
@@ -9342,10 +9694,30 @@
        "marcas": [
         "licencia"
        ],
-       "alias": "telemedicina, cita por video, videollamada"
+       "alias": "telemedicina, cita por video, videollamada",
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "Telesalud: el profesional necesita licencia de PA (o del acuerdo entre estados) para atender a quien está en PA. Por eso la consulta preguntaba si el paciente estaba en PA.",
+         "texto_original": {
+          "es": "¿Vas a estar en Pensilvania durante la consulta?",
+          "en": "Will you be in Pennsylvania during the visit?"
+         }
+        }
+       ]
       },
       "revisar": "Licencia de PA o compacto interestatal del profesional y conformidad HIPAA del video.",
       "fuente": "Consulta por video: el profesional necesita licencia de PA [...] la conformidad con HIPAA está por revisar con un abogado (LAUNCH-CHECKLIST)."
+     }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Telesalud: el profesional necesita licencia de PA (o del acuerdo entre estados) para atender a quien está en PA."
+     },
+     {
+      "ambito": "US",
+      "regla": "HIPAA: el enlace del video es del consultorio y la conformidad con HIPAA está por revisar con un abogado (LAUNCH-CHECKLIST)."
      }
     ]
    }
@@ -9823,6 +10195,20 @@
       },
       "revisar": "Licencia de PA del terapeuta para atender por video y conformidad HIPAA.",
       "fuente": "la sesión por video exige licencia de PA y la HIPAA está por revisar"
+     }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Terapia por video: el terapeuta necesita licencia de PA para atender por video."
+     },
+     {
+      "ambito": "US",
+      "regla": "HIPAA: la conformidad con HIPAA de la sesión por video está por revisar."
+     },
+     {
+      "estado": "PA",
+      "regla": "Terapia física: en PA se puede empezar sin orden del médico por un tiempo limitado."
      }
     ]
    }
@@ -10307,6 +10693,16 @@
       "revisar": "Licencia de PA del terapeuta para atender por video y conformidad HIPAA.",
       "fuente": "la sesión por video exige licencia de PA y la HIPAA está por revisar"
      }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Terapia por video: el terapeuta necesita licencia de PA para atender por video."
+     },
+     {
+      "ambito": "US",
+      "regla": "HIPAA: la conformidad con HIPAA de la sesión por video está por revisar."
+     }
     ]
    }
   },
@@ -10606,6 +11002,20 @@
       "revisar": "Licencia de PA o compacto interestatal del terapeuta y conformidad HIPAA del video.",
       "fuente": "Consulta por video: el profesional necesita licencia de PA [...] la conformidad con HIPAA está por revisar con un abogado (LAUNCH-CHECKLIST)."
      }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Telesalud: el profesional necesita licencia de PA (o del acuerdo entre estados) para atender a quien está en PA."
+     },
+     {
+      "ambito": "US",
+      "regla": "HIPAA: el enlace del video es del consultorio y la conformidad con HIPAA está por revisar con un abogado (LAUNCH-CHECKLIST)."
+     },
+     {
+      "ambito": "US",
+      "regla": "988: línea nacional de crisis; la ficha dice que en crisis se llama o escribe al 988."
+     }
     ]
    }
   },
@@ -10828,6 +11238,20 @@
         "privado"
        ]
       }
+     }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Telesalud: el profesional necesita licencia de PA (o del acuerdo entre estados) para atender a quien está en PA."
+     },
+     {
+      "ambito": "US",
+      "regla": "HIPAA: el enlace del video es del consultorio y la conformidad con HIPAA está por revisar con un abogado (LAUNCH-CHECKLIST)."
+     },
+     {
+      "ambito": "US",
+      "regla": "988: línea nacional de crisis; la ficha dice que en crisis se llama o escribe al 988."
      }
     ]
    }
@@ -11053,8 +11477,8 @@
       "dur": 20,
       "preguntas": [
        {
-        "es": "¿Vas a estar en Pensilvania durante la consulta?",
-        "en": "Will you be in Pennsylvania during the visit?"
+        "es": "¿En qué estado vas a estar durante la consulta?",
+        "en": "Which state will you be in during the visit?"
        },
        {
         "es": "¿Tienes un teléfono o computadora con cámara?",
@@ -11066,10 +11490,30 @@
        "marcas": [
         "licencia"
        ],
-       "alias": "telemedicina, cita por video, videollamada"
+       "alias": "telemedicina, cita por video, videollamada",
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "Telesalud: el profesional necesita licencia de PA (o del acuerdo entre estados) para atender a quien está en PA. Por eso la consulta preguntaba si el paciente estaba en PA.",
+         "texto_original": {
+          "es": "¿Vas a estar en Pensilvania durante la consulta?",
+          "en": "Will you be in Pennsylvania during the visit?"
+         }
+        }
+       ]
       },
       "revisar": "Licencia de PA o compacto interestatal del profesional y conformidad HIPAA del video.",
       "fuente": "Consulta por video: el profesional necesita licencia de PA [...] la conformidad con HIPAA está por revisar con un abogado (LAUNCH-CHECKLIST)."
+     }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Telesalud: el profesional necesita licencia de PA (o del acuerdo entre estados) para atender a quien está en PA."
+     },
+     {
+      "ambito": "US",
+      "regla": "HIPAA: el enlace del video es del consultorio y la conformidad con HIPAA está por revisar con un abogado (LAUNCH-CHECKLIST)."
      }
     ]
    }
@@ -11909,7 +12353,13 @@
      }
     ],
     "nota_perfil": "Lugar de vacunas: se llega sin cita o se reserva; lo preventivo va como gratis con tu seguro, según tu plan; la edad mínima la escribe cada negocio.",
-    "sensible": "Vacunas en farmacia: ninguna edad mínima fija en las descripciones (la regla de PA está en conflicto); la cobertura no se verifica en la app."
+    "sensible": "Vacunas en farmacia: ninguna edad mínima fija en las descripciones (la regla de PA está en conflicto); la cobertura no se verifica en la app.",
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Vacunas en farmacia: la edad mínima que permite PA está en conflicto, por eso no se fija ninguna edad en las descripciones."
+     }
+    ]
    }
   },
   {
@@ -12246,6 +12696,12 @@
       },
       "revisar": "Si la ley de PA permite al laboratorio anunciar y hacer la prueba sin orden médica.",
       "fuente": "la prueba sin orden depende de lo que PA permita"
+     }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Pruebas de laboratorio sin orden médica: depende de lo que PA permita."
      }
     ]
    }
@@ -13270,6 +13726,12 @@
        "alias": "arreglar silla, arreglo de equipo"
       }
      }
+    ],
+    "normas": [
+     {
+      "ambito": "US",
+      "regla": "Medicare: no se promete cobertura de Medicare ni del seguro."
+     }
     ]
    }
   },
@@ -13534,6 +13996,12 @@
        "alias": "tapones, ruido, nadar, dormir"
       }
      }
+    ],
+    "normas": [
+     {
+      "ambito": "US",
+      "regla": "Medicare: no se promete cobertura de Medicare ni del seguro."
+     }
     ]
    }
   },
@@ -13776,8 +14244,8 @@
       "dur": 20,
       "preguntas": [
        {
-        "es": "¿Vas a estar en Pensilvania durante la consulta?",
-        "en": "Will you be in Pennsylvania during the visit?"
+        "es": "¿En qué estado vas a estar durante la consulta?",
+        "en": "Which state will you be in during the visit?"
        },
        {
         "es": "¿Tienes un teléfono o computadora con cámara?",
@@ -13789,10 +14257,30 @@
        "marcas": [
         "licencia"
        ],
-       "alias": "telemedicina, cita por video, videollamada"
+       "alias": "telemedicina, cita por video, videollamada",
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "Telesalud: el profesional necesita licencia de PA (o del acuerdo entre estados) para atender a quien está en PA. Por eso la consulta preguntaba si el paciente estaba en PA.",
+         "texto_original": {
+          "es": "¿Vas a estar en Pensilvania durante la consulta?",
+          "en": "Will you be in Pennsylvania during the visit?"
+         }
+        }
+       ]
       },
       "revisar": "Licencia de PA o compacto interestatal del profesional y conformidad HIPAA del video.",
       "fuente": "Consulta por video: el profesional necesita licencia de PA [...] la conformidad con HIPAA está por revisar con un abogado (LAUNCH-CHECKLIST)."
+     }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Telesalud: el profesional necesita licencia de PA (o del acuerdo entre estados) para atender a quien está en PA."
+     },
+     {
+      "ambito": "US",
+      "regla": "HIPAA: el enlace del video es del consultorio y la conformidad con HIPAA está por revisar con un abogado (LAUNCH-CHECKLIST)."
      }
     ]
    }
@@ -13840,7 +14328,17 @@
        "licencia",
        "preparacion"
       ],
-      "alias": "CDL, examen de camionero, físico DOT, tarjeta médica"
+      "alias": "CDL, examen de camionero, físico DOT, tarjeta médica",
+      "normas": [
+       {
+        "ambito": "US",
+        "regla": "FMCSA y USDOT: el examen físico DOT de conductores comerciales lo hace un examinador del registro nacional de FMCSA."
+       },
+       {
+        "ambito": "US",
+        "regla": "CDL: la licencia de conducir comercial exige el examen médico DOT vigente (regla federal)."
+       }
+      ]
      }
     },
     {
@@ -14062,7 +14560,13 @@
      }
     ],
     "nota_perfil": "Se reserva la hora y también se recibe sin cita, por eso Reservar es el botón principal y Cómo llegar el segundo; la renovación es el mismo examen DOT.",
-    "sensible": "Examen DOT: lo hace un examinador del registro nacional de FMCSA (marca licencia); nunca se pide el número de CDL en la app; la lesión en el trabajo no pide datos del caso en la app, solo si es de compensación."
+    "sensible": "Examen DOT: lo hace un examinador del registro nacional de FMCSA (marca licencia); nunca se pide el número de CDL en la app; la lesión en el trabajo no pide datos del caso en la app, solo si es de compensación.",
+    "normas": [
+     {
+      "ambito": "US",
+      "regla": "FMCSA: el examen DOT lo hace un examinador del registro nacional de FMCSA; nunca se pide el número de CDL en la app."
+     }
+    ]
    }
   },
   {
@@ -14539,8 +15043,8 @@
       "dur": 20,
       "preguntas": [
        {
-        "es": "¿Vas a estar en Pensilvania durante la consulta?",
-        "en": "Will you be in Pennsylvania during the visit?"
+        "es": "¿En qué estado vas a estar durante la consulta?",
+        "en": "Which state will you be in during the visit?"
        },
        {
         "es": "¿Tienes un lugar privado y buena señal para la videollamada?",
@@ -14553,7 +15057,17 @@
         "privado",
         "licencia"
        ],
-       "alias": "telemedicina, cita por video, videollamada"
+       "alias": "telemedicina, cita por video, videollamada",
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "Telesalud: el profesional necesita licencia de PA (o del acuerdo entre estados) para atender a quien está en PA. Por eso la consulta preguntaba si el paciente estaba en PA.",
+         "texto_original": {
+          "es": "¿Vas a estar en Pensilvania durante la consulta?",
+          "en": "Will you be in Pennsylvania during the visit?"
+         }
+        }
+       ]
       }
      },
      {
@@ -14668,6 +15182,20 @@
      "sensible": "Psiquiatría: reseña sin perfil público y aviso neutro; la ficha dice que en crisis se llama o escribe al 988; confidencialidad de tratamiento por revisar; recetas sin medicinas controladas. Consulta por video: el profesional necesita licencia de PA (o del acuerdo entre estados) para atender a quien está en PA; el enlace del video es del consultorio y la conformidad con HIPAA está por revisar con un abogado (LAUNCH-CHECKLIST).",
      "dudas": [
       "Renovación de recetas: ¿se queda, sin nombrar medicinas y sin controladas?"
+     ],
+     "normas": [
+      {
+       "estado": "PA",
+       "regla": "Telesalud: el profesional necesita licencia de PA (o del acuerdo entre estados) para atender a quien está en PA."
+      },
+      {
+       "ambito": "US",
+       "regla": "HIPAA: el enlace del video es del consultorio y la conformidad con HIPAA está por revisar con un abogado (LAUNCH-CHECKLIST)."
+      },
+      {
+       "ambito": "US",
+       "regla": "988: línea nacional de crisis; la ficha dice que en crisis se llama o escribe al 988."
+      }
      ]
     },
     "revisar": "Ley de PA de confidencialidad del tratamiento de salud mental, recetas sin controladas y consulta por video (licencia y HIPAA).",
@@ -14795,8 +15323,8 @@
       "es": "Consejería por video",
       "en": "Counseling by video",
       "desc": {
-       "es": "Sesión de consejería por video desde donde estés en Pensilvania.",
-       "en": "Counseling session by video from wherever you are in Pennsylvania."
+       "es": "Sesión de consejería por video desde donde estés, dentro del estado donde el profesional tiene licencia.",
+       "en": "Counseling session by video from wherever you are, within the state where the provider is licensed."
       },
       "kind": "tele",
       "dur": 50,
@@ -14818,6 +15346,16 @@
        "marcas": [
         "privado",
         "licencia"
+       ],
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "Telesalud: el profesional necesita licencia de PA (o del acuerdo entre estados) para atender a quien está en PA.",
+         "texto_original": {
+          "es": "Sesión de consejería por video desde donde estés en Pensilvania.",
+          "en": "Counseling session by video from wherever you are in Pennsylvania."
+         }
+        }
        ]
       }
      },
@@ -14937,6 +15475,24 @@
         ],
         "alias": "programa de recuperación"
        }
+      }
+     ],
+     "normas": [
+      {
+       "estado": "PA",
+       "regla": "Telesalud: el profesional necesita licencia de PA (o del acuerdo entre estados) para atender a quien está en PA."
+      },
+      {
+       "ambito": "US",
+       "regla": "HIPAA: el enlace del video es del consultorio y la conformidad con HIPAA está por revisar con un abogado (LAUNCH-CHECKLIST)."
+      },
+      {
+       "ambito": "US",
+       "regla": "988: línea nacional de crisis; la ficha dice que en crisis se llama o escribe al 988."
+      },
+      {
+       "ambito": "US",
+       "regla": "42 CFR Part 2: confidencialidad federal del tratamiento de adicciones, por revisar."
       }
      ]
     },
@@ -15146,8 +15702,8 @@
       "dur": 20,
       "preguntas": [
        {
-        "es": "¿Vas a estar en Pensilvania durante la consulta?",
-        "en": "Will you be in Pennsylvania during the visit?"
+        "es": "¿En qué estado vas a estar durante la consulta?",
+        "en": "Which state will you be in during the visit?"
        },
        {
         "es": "¿Tienes un teléfono o computadora con cámara?",
@@ -15159,7 +15715,17 @@
        "marcas": [
         "licencia"
        ],
-       "alias": "telemedicina, cita por video, videollamada"
+       "alias": "telemedicina, cita por video, videollamada",
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "Telesalud: el profesional necesita licencia de PA (o del acuerdo entre estados) para atender a quien está en PA. Por eso la consulta preguntaba si el paciente estaba en PA.",
+         "texto_original": {
+          "es": "¿Vas a estar en Pensilvania durante la consulta?",
+          "en": "Will you be in Pennsylvania during the visit?"
+         }
+        }
+       ]
       }
      }
     ],
@@ -15197,6 +15763,20 @@
      "sensible": "Sin promesas de libras, medidas, detox ni resultados. En PA el título de dietista está protegido: por revisar si se exige que el negocio lo declare. Consulta por video: el profesional necesita licencia de PA (o del acuerdo entre estados) para atender a quien está en PA; el enlace del video es del consultorio y la conformidad con HIPAA está por revisar con un abogado (LAUNCH-CHECKLIST).",
      "dudas": [
       "En PA el título de dietista-nutricionista con licencia (LDN) está protegido: ¿se exige al negocio o se admiten coaches de alimentación?"
+     ],
+     "normas": [
+      {
+       "estado": "PA",
+       "regla": "Telesalud: el profesional necesita licencia de PA (o del acuerdo entre estados) para atender a quien está en PA."
+      },
+      {
+       "ambito": "US",
+       "regla": "HIPAA: el enlace del video es del consultorio y la conformidad con HIPAA está por revisar con un abogado (LAUNCH-CHECKLIST)."
+      },
+      {
+       "estado": "PA",
+       "regla": "En PA el título de dietista-nutricionista con licencia (LDN) está protegido; por revisar si se exige al negocio declararlo."
+      }
      ]
     },
     "revisar": "Si la ley de PA que protege el título de dietista (LDN) obliga a exigir licencia o declararla; incluye su consulta por video y HIPAA.",
@@ -15472,6 +16052,12 @@
          "domicilio"
         ]
        }
+      }
+     ],
+     "normas": [
+      {
+       "estado": "PA",
+       "regla": "La agencia necesita licencia del Departamento de Salud de PA; por verificar el tipo."
       }
      ]
     },
@@ -15757,6 +16343,12 @@
         ]
        }
       }
+     ],
+     "normas": [
+      {
+       "estado": "PA",
+       "regla": "La agencia necesita licencia del Departamento de Salud de PA; por verificar el tipo."
+      }
      ]
     },
     "revisar": "Qué licencia del Departamento de Salud de PA debe tener la agencia de enfermería a domicilio y cómo se verifica.",
@@ -15995,6 +16587,12 @@
         ]
        }
       }
+     ],
+     "normas": [
+      {
+       "estado": "PA",
+       "regla": "La agencia necesita licencia del Departamento de Salud de PA; por verificar el tipo."
+      }
      ]
     },
     "revisar": "Qué licencia de PA debe tener la agencia de cuidado de mayores (y el centro de día) y cómo se verifica.",
@@ -16191,6 +16789,16 @@
          "domicilio"
         ]
        }
+      }
+     ],
+     "normas": [
+      {
+       "ambito": "US",
+       "regla": "Medicare: no se promete cobertura de Medicare ni del seguro."
+      },
+      {
+       "estado": "PA",
+       "regla": "La agencia necesita licencia del Departamento de Salud de PA; por verificar el tipo."
       }
      ]
     },
@@ -16457,8 +17065,8 @@
       "dur": 20,
       "preguntas": [
        {
-        "es": "¿Vas a estar en Pensilvania durante la consulta?",
-        "en": "Will you be in Pennsylvania during the visit?"
+        "es": "¿En qué estado vas a estar durante la consulta?",
+        "en": "Which state will you be in during the visit?"
        },
        {
         "es": "¿Tienes un teléfono o computadora con cámara?",
@@ -16470,7 +17078,17 @@
        "marcas": [
         "licencia"
        ],
-       "alias": "telemedicina, cita por video, videollamada"
+       "alias": "telemedicina, cita por video, videollamada",
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "Telesalud: el profesional necesita licencia de PA (o del acuerdo entre estados) para atender a quien está en PA. Por eso la consulta preguntaba si el paciente estaba en PA.",
+         "texto_original": {
+          "es": "¿Vas a estar en Pensilvania durante la consulta?",
+          "en": "Will you be in Pennsylvania during the visit?"
+         }
+        }
+       ]
       }
      },
      {
@@ -16485,14 +17103,24 @@
       "dur": 20,
       "preguntas": [
        {
-        "es": "¿Vas a estar en Pensilvania durante la consulta?",
-        "en": "Will you be in Pennsylvania during the visit?"
+        "es": "¿En qué estado vas a estar durante la consulta?",
+        "en": "Which state will you be in during the visit?"
        }
       ],
       "fuera": {
        "seccion": "Consultas por video",
        "marcas": [
         "licencia"
+       ],
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "Telesalud: el profesional necesita licencia de PA (o del acuerdo entre estados) para atender a quien está en PA. Por eso la consulta preguntaba si el paciente estaba en PA.",
+         "texto_original": {
+          "es": "¿Vas a estar en Pensilvania durante la consulta?",
+          "en": "Will you be in Pennsylvania during the visit?"
+         }
+        }
        ]
       }
      },
@@ -16676,7 +17304,21 @@
       }
      ],
      "nota_perfil": "Todo es por video; el botón Reservar cita abre la hoja que dice Elegir hora del video.",
-     "sensible": "Todo `tele`: el profesional necesita licencia de PA (o del acuerdo entre estados) para atender a quien está en PA; la renovación de recetas no incluye medicinas controladas; el enlace del video es del consultorio y la conformidad con HIPAA está por revisar con un abogado (LAUNCH-CHECKLIST). Sesión por video de salud mental: en crisis, llama o escribe al 988."
+     "sensible": "Todo `tele`: el profesional necesita licencia de PA (o del acuerdo entre estados) para atender a quien está en PA; la renovación de recetas no incluye medicinas controladas; el enlace del video es del consultorio y la conformidad con HIPAA está por revisar con un abogado (LAUNCH-CHECKLIST). Sesión por video de salud mental: en crisis, llama o escribe al 988.",
+     "normas": [
+      {
+       "estado": "PA",
+       "regla": "Telesalud: el profesional necesita licencia de PA (o del acuerdo entre estados) para atender a quien está en PA."
+      },
+      {
+       "ambito": "US",
+       "regla": "HIPAA: el enlace del video es del consultorio y la conformidad con HIPAA está por revisar con un abogado (LAUNCH-CHECKLIST)."
+      },
+      {
+       "ambito": "US",
+       "regla": "988: línea nacional de crisis; la ficha dice que en crisis se llama o escribe al 988."
+      }
+     ]
     },
     "revisar": "Toda la telemedicina: licencia de PA o del acuerdo entre estados, recetas por video sin controladas, HIPAA y acuerdos con proveedores del video.",
     "fuente": "Todo `tele`: el profesional necesita licencia de PA (o del acuerdo entre estados) [...] la conformidad con HIPAA está por revisar con un abogado (LAUNCH-CHECKLIST)."

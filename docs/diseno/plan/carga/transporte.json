@@ -326,6 +326,12 @@
        ]
       }
      }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Llevar pasajeros de pago dentro de Pensilvania pide el certificado de la PUC (Comisión de Servicios Públicos del estado), el CPC."
+     }
     ]
    }
   },
@@ -641,6 +647,16 @@
        ]
       }
      }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Llevar pasajeros de pago dentro de Pensilvania pide el certificado de la PUC (Comisión de Servicios Públicos del estado), el CPC."
+     },
+     {
+      "ambito": "US",
+      "regla": "Al cruzar de estado (y por el tipo de carga) se exigen el número USDOT y la autoridad MC de la FMCSA, visibles en la ficha."
+     }
     ]
    }
   },
@@ -934,6 +950,16 @@
     "sensible": "El servicio lo ofrece solo quien tiene la autoridad que pide: CPC de la PUC; el negocio no se presenta como asegurado por To'Latino y las licencias están pendientes con el abogado (A-42). Al salir de Pensilvania exige USDOT y MC visibles en la ficha.",
     "dudas": [
      "¿03 y 05 repiten las mismas rutas a Nueva York y Nueva Jersey, o las separamos por tipo de negocio?"
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Llevar pasajeros de pago dentro de Pensilvania pide el certificado de la PUC (Comisión de Servicios Públicos del estado), el CPC."
+     },
+     {
+      "ambito": "US",
+      "regla": "Al cruzar de estado (y por el tipo de carga) se exigen el número USDOT y la autoridad MC de la FMCSA, visibles en la ficha."
+     }
     ]
    }
   },
@@ -1225,7 +1251,17 @@
      }
     ],
     "nota_perfil": "Rutas dentro de Pensilvania con asiento en salida fija; la van completa se pide a precio cerrado.",
-    "sensible": "El servicio lo ofrece solo quien tiene la autoridad que pide: CPC de la PUC; el negocio no se presenta como asegurado por To'Latino y las licencias están pendientes con el abogado (A-42)."
+    "sensible": "El servicio lo ofrece solo quien tiene la autoridad que pide: CPC de la PUC; el negocio no se presenta como asegurado por To'Latino y las licencias están pendientes con el abogado (A-42).",
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Llevar pasajeros de pago dentro de Pensilvania pide el certificado de la PUC (Comisión de Servicios Públicos del estado), el CPC."
+     },
+     {
+      "estado": "PA",
+      "regla": "Rutas con asiento en salida fija dentro de Pensilvania; la van completa se pide a precio cerrado."
+     }
+    ]
    }
   },
   {
@@ -1542,7 +1578,21 @@
      }
     ],
     "nota_perfil": "Rutas que salen de Pensilvania con asiento en salida fija; la van completa se pide a precio cerrado.",
-    "sensible": "El servicio lo ofrece solo quien tiene la autoridad que pide: CPC de la PUC; el negocio no se presenta como asegurado por To'Latino y las licencias están pendientes con el abogado (A-42). Al salir de Pensilvania exige USDOT y MC visibles en la ficha."
+    "sensible": "El servicio lo ofrece solo quien tiene la autoridad que pide: CPC de la PUC; el negocio no se presenta como asegurado por To'Latino y las licencias están pendientes con el abogado (A-42). Al salir de Pensilvania exige USDOT y MC visibles en la ficha.",
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Llevar pasajeros de pago dentro de Pensilvania pide el certificado de la PUC (Comisión de Servicios Públicos del estado), el CPC."
+     },
+     {
+      "ambito": "US",
+      "regla": "Al cruzar de estado (y por el tipo de carga) se exigen el número USDOT y la autoridad MC de la FMCSA, visibles en la ficha."
+     },
+     {
+      "estado": "PA",
+      "regla": "Rutas que salen de Pensilvania con asiento en salida fija; la van completa se pide a precio cerrado."
+     }
+    ]
    }
   },
   {
@@ -1747,6 +1797,12 @@
         "licencia"
        ]
       }
+     }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Llevar pasajeros de pago dentro de Pensilvania pide el certificado de la PUC (Comisión de Servicios Públicos del estado), el CPC."
      }
     ]
    }
@@ -1957,6 +2013,16 @@
         "licencia"
        ]
       }
+     }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Llevar pasajeros de pago dentro de Pensilvania pide el certificado de la PUC (Comisión de Servicios Públicos del estado), el CPC."
+     },
+     {
+      "ambito": "US",
+      "regla": "MSPA (ley federal de protección de trabajadores agrícolas migrantes y de temporada): reglas del transporte de trabajadores agrícolas, sin confirmar."
      }
     ]
    }
@@ -2195,6 +2261,16 @@
        ]
       }
      }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Choferes que llevan menores: antecedentes de la Policía Estatal y de abuso infantil (la exigencia concreta es del estado)."
+     },
+     {
+      "ambito": "US",
+      "regla": "El chofer de transporte escolar necesita CDL con endoso escolar (licencia comercial federal)."
+     }
     ]
    }
   },
@@ -2240,6 +2316,12 @@
       ],
       "marcas": [
        "licencia"
+      ],
+      "normas": [
+       {
+        "ambito": "US",
+        "regla": "Medicaid (programa federal y estatal de salud): el viaje no es ambulancia ni emergencia ni transporte pagado por Medicaid."
+       }
       ]
      }
     },
@@ -2270,6 +2352,12 @@
       ],
       "marcas": [
        "licencia"
+      ],
+      "normas": [
+       {
+        "ambito": "US",
+        "regla": "Medicaid (programa federal y estatal de salud): el viaje no es ambulancia ni emergencia ni transporte pagado por Medicaid."
+       }
       ]
      }
     },
@@ -2293,6 +2381,12 @@
       "seccion": "Citas médicas",
       "marcas": [
        "licencia"
+      ],
+      "normas": [
+       {
+        "ambito": "US",
+        "regla": "Medicaid (programa federal y estatal de salud): el viaje no es ambulancia ni emergencia ni transporte pagado por Medicaid."
+       }
       ]
      }
     },
@@ -2324,6 +2418,12 @@
       "marcas": [
        "licencia",
        "accesible"
+      ],
+      "normas": [
+       {
+        "ambito": "US",
+        "regla": "Medicaid (programa federal y estatal de salud): el viaje no es ambulancia ni emergencia ni transporte pagado por Medicaid."
+       }
       ]
      }
     },
@@ -2347,6 +2447,12 @@
       "seccion": "Citas médicas",
       "marcas": [
        "licencia"
+      ],
+      "normas": [
+       {
+        "ambito": "US",
+        "regla": "Medicaid (programa federal y estatal de salud): el viaje no es ambulancia ni emergencia ni transporte pagado por Medicaid."
+       }
       ]
      }
     },
@@ -2365,6 +2471,12 @@
       "seccion": "Acompañamiento",
       "marcas": [
        "licencia"
+      ],
+      "normas": [
+       {
+        "ambito": "US",
+        "regla": "Medicaid (programa federal y estatal de salud): el viaje no es ambulancia ni emergencia ni transporte pagado por Medicaid."
+       }
       ]
      }
     },
@@ -2383,6 +2495,12 @@
       "seccion": "Acompañamiento",
       "marcas": [
        "licencia"
+      ],
+      "normas": [
+       {
+        "ambito": "US",
+        "regla": "Medicaid (programa federal y estatal de salud): el viaje no es ambulancia ni emergencia ni transporte pagado por Medicaid."
+       }
       ]
      }
     }
@@ -2442,6 +2560,12 @@
        "forma": "semana",
        "marcas": [
         "licencia"
+       ],
+       "normas": [
+        {
+         "ambito": "US",
+         "regla": "Medicaid (programa federal y estatal de salud): el viaje no es ambulancia ni emergencia ni transporte pagado por Medicaid."
+        }
        ]
       }
      },
@@ -2464,6 +2588,16 @@
         "licencia"
        ]
       }
+     }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "El paratransit de la PUC (Comisión de Servicios Públicos de Pensilvania) no incluye viajes a aeropuertos."
+     },
+     {
+      "ambito": "US",
+      "regla": "Medicaid (programa federal y estatal de salud): el viaje no es ambulancia ni emergencia ni transporte pagado por Medicaid."
      }
     ]
    }
@@ -2662,6 +2796,12 @@
        "forma": "fijo",
        "extra": true
       }
+     }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Duda abierta: si el conductor designado necesita licencia de la PUC; hoy va sin marca de licencia."
      }
     ]
    }
@@ -2892,6 +3032,16 @@
         "licencia"
        ]
       }
+     }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Llevar pasajeros de pago dentro de Pensilvania pide el certificado de la PUC (Comisión de Servicios Públicos del estado), el CPC."
+     },
+     {
+      "ambito": "US",
+      "regla": "Al cruzar de estado (y por el tipo de carga) se exigen el número USDOT y la autoridad MC de la FMCSA, visibles en la ficha."
      }
     ]
    }
@@ -3166,6 +3316,16 @@
        ]
       }
      }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Llevar pasajeros de pago dentro de Pensilvania pide el certificado de la PUC (Comisión de Servicios Públicos del estado), el CPC."
+     },
+     {
+      "ambito": "US",
+      "regla": "Al cruzar de estado (y por el tipo de carga) se exigen el número USDOT y la autoridad MC de la FMCSA, visibles en la ficha."
+     }
     ]
    }
   },
@@ -3296,8 +3456,8 @@
      "es": "Paquete a otra ciudad (1 caja)",
      "en": "Package to another city (1 box)",
      "desc": {
-      "es": "Traslado de una caja de tu casa o negocio a otra ciudad de Pensilvania.",
-      "en": "Transport of one box from your home or business to another city in Pennsylvania."
+      "es": "Traslado de una caja de tu casa o negocio a otra ciudad de tu mismo estado.",
+      "en": "Transport of one box from your home or business to another city in your same state."
      },
      "kind": "caja",
      "dur": null,
@@ -3314,6 +3474,18 @@
         "k": "peso",
         "es": "Tamaño del paquete",
         "en": "Package size"
+       }
+      ],
+      "normas": [
+       {
+        "estado": "PA",
+        "regla": "El texto aprobado lo limitaba a otra ciudad de Pensilvania: traslado de una caja dentro del mismo estado, sin cruzar a otro (a otro estado hay un servicio aparte).",
+        "texto_original": {
+         "desc": {
+          "es": "Traslado de una caja de tu casa o negocio a otra ciudad de Pensilvania.",
+          "en": "Transport of one box from your home or business to another city in Pennsylvania."
+         }
+        }
        }
       ]
      }
@@ -3442,6 +3614,12 @@
        "forma": "unid",
        "extra": true
       }
+     }
+    ],
+    "normas": [
+     {
+      "ambito": "US",
+      "regla": "Al cruzar de estado (y por el tipo de carga) se exigen el número USDOT y la autoridad MC de la FMCSA, visibles en la ficha."
      }
     ]
    }
@@ -4547,6 +4725,12 @@
        "extra": true
       }
      }
+    ],
+    "normas": [
+     {
+      "ambito": "US",
+      "regla": "El envío marítimo de cajas lo hace un OTI (operador de transporte no naviero) con licencia de la FMC (Comisión Marítima Federal), o una agencia que trabaja con uno."
+     }
     ]
    }
   },
@@ -4896,6 +5080,20 @@
        ]
       }
      }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Carga o mudanza dentro de Pensilvania: pide la autorización de la PUC (Comisión de Servicios Públicos del estado)."
+     },
+     {
+      "ambito": "US",
+      "regla": "Al cruzar de estado (y por el tipo de carga) se exigen el número USDOT y la autoridad MC de la FMCSA, visibles en la ficha."
+     },
+     {
+      "ambito": "US",
+      "regla": "Regla de la FMCSA sobre estimados no vinculantes: al entregar no puede cobrarse más de una décima parte sobre lo estimado."
+     }
     ]
    }
   },
@@ -5160,6 +5358,20 @@
        ]
       }
      }
+    ],
+    "normas": [
+     {
+      "ambito": "US",
+      "regla": "Al cruzar de estado (y por el tipo de carga) se exigen el número USDOT y la autoridad MC de la FMCSA, visibles en la ficha."
+     },
+     {
+      "ambito": "US",
+      "regla": "Regla de la FMCSA sobre estimados no vinculantes: al entregar no puede cobrarse más de una décima parte sobre lo estimado."
+     },
+     {
+      "ambito": "US",
+      "regla": "Según el peso del vehículo se exige CDL (licencia de conducir comercial, norma federal de la FMCSA)."
+     }
     ]
    }
   },
@@ -5402,6 +5614,24 @@
         "licencia"
        ]
       }
+     }
+    ],
+    "normas": [
+     {
+      "ambito": "US",
+      "regla": "Al cruzar de estado (y por el tipo de carga) se exigen el número USDOT y la autoridad MC de la FMCSA, visibles en la ficha."
+     },
+     {
+      "ambito": "US",
+      "regla": "Regla de la FMCSA sobre estimados no vinculantes: al entregar no puede cobrarse más de una décima parte sobre lo estimado."
+     },
+     {
+      "ambito": "US",
+      "regla": "Según el peso del vehículo se exige CDL (licencia de conducir comercial, norma federal de la FMCSA)."
+     },
+     {
+      "ambito": "US",
+      "regla": "Credencial TWIC (federal) para entrar al puerto."
      }
     ]
    }
@@ -5658,6 +5888,24 @@
        ]
       }
      }
+    ],
+    "normas": [
+     {
+      "ambito": "US",
+      "regla": "Al cruzar de estado (y por el tipo de carga) se exigen el número USDOT y la autoridad MC de la FMCSA, visibles en la ficha."
+     },
+     {
+      "ambito": "US",
+      "regla": "Regla de la FMCSA sobre estimados no vinculantes: al entregar no puede cobrarse más de una décima parte sobre lo estimado."
+     },
+     {
+      "ambito": "US",
+      "regla": "Según el peso del vehículo se exige CDL (licencia de conducir comercial, norma federal de la FMCSA)."
+     },
+     {
+      "estado": "PA",
+      "regla": "Duda abierta: la carga sobredimensionada pide permiso de PennDOT (Departamento de Transporte de Pensilvania); no se sabe si se sugiere o queda para cada negocio."
+     }
     ]
    }
   },
@@ -5680,11 +5928,11 @@
    "servicios": [
     {
      "key": "carro_en_plataforma_dentro_de_pa",
-     "es": "Carro en plataforma (dentro de PA)",
-     "en": "Car on a flatbed (within PA)",
+     "es": "Carro en plataforma (dentro del estado)",
+     "en": "Car on a flatbed (within the state)",
      "desc": {
-      "es": "Traslado de un carro en plataforma dentro de Pensilvania, sin manejarlo ni sumarle millas.",
-      "en": "Flatbed transport of a car within Pennsylvania, without driving it or adding miles to it."
+      "es": "Traslado de un carro en plataforma dentro de tu estado, sin manejarlo ni sumarle millas.",
+      "en": "Flatbed transport of a car within your state, without driving it or adding miles to it."
      },
      "kind": "cotiza",
      "dur": null,
@@ -5705,6 +5953,20 @@
       ],
       "marcas": [
        "licencia"
+      ],
+      "normas": [
+       {
+        "estado": "PA",
+        "regla": "El texto aprobado lo limitaba a Pensilvania: traslado de un carro en plataforma dentro del mismo estado, sin cruzar a otro (a otro estado hay un servicio aparte).",
+        "texto_original": {
+         "es": "Carro en plataforma (dentro de PA)",
+         "en": "Car on a flatbed (within PA)",
+         "desc": {
+          "es": "Traslado de un carro en plataforma dentro de Pensilvania, sin manejarlo ni sumarle millas.",
+          "en": "Flatbed transport of a car within Pennsylvania, without driving it or adding miles to it."
+         }
+        }
+       }
       ]
      }
     },
@@ -5972,6 +6234,20 @@
     "dudas": [
      "¿Un negocio que solo coordina con otro transportista (bróker) puede activar estos servicios?",
      "¿Se suman Envío RoRo y Envío en contenedor compartido (Venta de Autos) para mandar carros a República Dominicana?"
+    ],
+    "normas": [
+     {
+      "ambito": "US",
+      "regla": "Al cruzar de estado (y por el tipo de carga) se exigen el número USDOT y la autoridad MC de la FMCSA, visibles en la ficha."
+     },
+     {
+      "ambito": "US",
+      "regla": "Regla de la FMCSA sobre estimados no vinculantes: al entregar no puede cobrarse más de una décima parte sobre lo estimado."
+     },
+     {
+      "ambito": "US",
+      "regla": "Según el peso del vehículo se exige CDL (licencia de conducir comercial, norma federal de la FMCSA)."
+     }
     ]
    }
   },
@@ -6468,8 +6744,8 @@
      "es": "Mudanza fuera de Hazleton",
      "en": "Move outside Hazleton",
      "desc": {
-      "es": "Mudanza de tu casa o apartamento hacia otra ciudad dentro de Pensilvania, con estimado por escrito.",
-      "en": "Move of your home or apartment to another city within Pennsylvania, with a written estimate."
+      "es": "Mudanza de tu casa o apartamento hacia otra ciudad dentro de tu estado, con estimado por escrito.",
+      "en": "Move of your home or apartment to another city within your state, with a written estimate."
      },
      "kind": "cotiza",
      "dur": null,
@@ -6494,6 +6770,18 @@
       ],
       "marcas": [
        "licencia"
+      ],
+      "normas": [
+       {
+        "estado": "PA",
+        "regla": "El texto aprobado lo limitaba a Pensilvania: mudanza hacia otra ciudad del mismo estado; dentro de Pensilvania pide la autorización de la PUC (Comisión de Servicios Públicos).",
+        "texto_original": {
+         "desc": {
+          "es": "Mudanza de tu casa o apartamento hacia otra ciudad dentro de Pensilvania, con estimado por escrito.",
+          "en": "Move of your home or apartment to another city within Pennsylvania, with a written estimate."
+         }
+        }
+       }
       ]
      }
     },
@@ -6684,6 +6972,20 @@
        "forma": "fijo",
        "extra": true
       }
+     }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Carga o mudanza dentro de Pensilvania: pide la autorización de la PUC (Comisión de Servicios Públicos del estado)."
+     },
+     {
+      "ambito": "US",
+      "regla": "Al cruzar de estado (y por el tipo de carga) se exigen el número USDOT y la autoridad MC de la FMCSA, visibles en la ficha."
+     },
+     {
+      "ambito": "US",
+      "regla": "Regla de la FMCSA sobre estimados no vinculantes: al entregar no puede cobrarse más de una décima parte sobre lo estimado."
      }
     ]
    }
@@ -7915,6 +8217,20 @@
         "licencia"
        ]
       }
+     }
+    ],
+    "normas": [
+     {
+      "ambito": "US",
+      "regla": "Al cruzar de estado (y por el tipo de carga) se exigen el número USDOT y la autoridad MC de la FMCSA, visibles en la ficha."
+     },
+     {
+      "ambito": "US",
+      "regla": "Regla de la FMCSA sobre estimados no vinculantes: al entregar no puede cobrarse más de una décima parte sobre lo estimado."
+     },
+     {
+      "ambito": "US",
+      "regla": "Según el peso del vehículo se exige CDL (licencia de conducir comercial, norma federal de la FMCSA)."
      }
     ]
    }

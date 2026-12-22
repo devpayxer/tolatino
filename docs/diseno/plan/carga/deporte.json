@@ -222,6 +222,12 @@
        "seccion": "Membresías",
        "marcas": [
         "contrato"
+       ],
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "Health Club Act de PA: los contratos de membresía de más de 3 meses dan derecho a cancelar sin costo en 3 días hábiles y piden registro y fianza del club; el texto final lo valida un abogado."
+        }
        ]
       },
       "revisar": "Texto del contrato y del aviso de cancelación sin costo en 3 días hábiles, registro y fianza del club según la Health Club Act de PA.",
@@ -249,6 +255,12 @@
        ],
        "marcas": [
         "contrato"
+       ],
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "Health Club Act de PA: los contratos de membresía de más de 3 meses dan derecho a cancelar sin costo en 3 días hábiles y piden registro y fianza del club; el texto final lo valida un abogado."
+        }
        ]
       },
       "revisar": "Si se vende con contrato de más de 3 meses: aviso de cancelación en 3 días hábiles, registro y fianza (Health Club Act de PA).",
@@ -340,6 +352,12 @@
        "seccion": "Clases y entrenamiento",
        "forma": "free"
       }
+     }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Health Club Act de PA: los contratos de membresía de más de 3 meses dan derecho a cancelar sin costo en 3 días hábiles y piden registro y fianza del club; el texto final lo valida un abogado."
      }
     ]
    }
@@ -462,6 +480,12 @@
        "seccion": "Membresías",
        "marcas": [
         "contrato"
+       ],
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "Health Club Act de PA: los contratos de membresía de más de 3 meses dan derecho a cancelar sin costo en 3 días hábiles y piden registro y fianza del club; el texto final lo valida un abogado."
+        }
        ]
       },
       "revisar": "Texto del contrato y del aviso de cancelación sin costo en 3 días hábiles, registro y fianza del club (Health Club Act de PA).",
@@ -489,6 +513,12 @@
        ],
        "marcas": [
         "contrato"
+       ],
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "Health Club Act de PA: los contratos de membresía de más de 3 meses dan derecho a cancelar sin costo en 3 días hábiles y piden registro y fianza del club; el texto final lo valida un abogado."
+        }
        ]
       },
       "revisar": "Si se vende con contrato de más de 3 meses: aviso de 3 días hábiles, registro y fianza (Health Club Act de PA).",
@@ -548,6 +578,12 @@
        "seccion": "Orientación",
        "forma": "free"
       }
+     }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Health Club Act de PA: los contratos de membresía de más de 3 meses dan derecho a cancelar sin costo en 3 días hábiles y piden registro y fianza del club; el texto final lo valida un abogado."
      }
     ]
    }
@@ -881,6 +917,12 @@
        "extra": true
       }
      }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Act 153 de 2014 y Act 15 de 2015 de PA: el negocio declara los antecedentes del personal y voluntarios que tratan con menores; la app no los verifica."
+     }
     ]
    }
   },
@@ -1185,6 +1227,12 @@
         }
        ]
       }
+     }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Health Club Act de PA: los contratos de membresía de más de 3 meses dan derecho a cancelar sin costo en 3 días hábiles y piden registro y fianza del club; el texto final lo valida un abogado."
      }
     ]
    }
@@ -1523,6 +1571,12 @@
        ]
       }
      }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Health Club Act de PA: los contratos de membresía de más de 3 meses dan derecho a cancelar sin costo en 3 días hábiles y piden registro y fianza del club; el texto final lo valida un abogado."
+     }
     ]
    }
   },
@@ -1768,6 +1822,12 @@
         }
        ]
       }
+     }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Health Club Act de PA: los contratos de membresía de más de 3 meses dan derecho a cancelar sin costo en 3 días hábiles y piden registro y fianza del club; el texto final lo valida un abogado."
      }
     ]
    }
@@ -2026,10 +2086,22 @@
        "seccion": "Membresías",
        "marcas": [
         "contrato"
+       ],
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "Health Club Act de PA: los contratos de membresía de más de 3 meses dan derecho a cancelar sin costo en 3 días hábiles y piden registro y fianza del club; el texto final lo valida un abogado."
+        }
        ]
       },
       "revisar": "Texto del contrato y del aviso de cancelación sin costo en 3 días hábiles, registro y fianza del club (Health Club Act de PA).",
       "fuente": "Membresía anual lleva contrato y el costo de salirse se dice siempre, aun si es 0 (Health Club Act de PA, texto lo valida un abogado)."
+     }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Health Club Act de PA: los contratos de membresía de más de 3 meses dan derecho a cancelar sin costo en 3 días hábiles y piden registro y fianza del club; el texto final lo valida un abogado."
      }
     ]
    }
@@ -2197,6 +2269,12 @@
        "seccion": "Membresías",
        "marcas": [
         "contrato"
+       ],
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "Health Club Act de PA: los contratos de membresía de más de 3 meses dan derecho a cancelar sin costo en 3 días hábiles y piden registro y fianza del club; el texto final lo valida un abogado."
+        }
        ]
       },
       "revisar": "Lleva la marca contrato: si el contrato pasa de 3 meses, aviso de 3 días hábiles, registro y fianza (Health Club Act de PA).",
@@ -2217,6 +2295,12 @@
        "seccion": "Membresías",
        "marcas": [
         "contrato"
+       ],
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "Health Club Act de PA: los contratos de membresía de más de 3 meses dan derecho a cancelar sin costo en 3 días hábiles y piden registro y fianza del club; el texto final lo valida un abogado."
+        }
        ]
       },
       "revisar": "Texto del contrato y del aviso de cancelación sin costo en 3 días hábiles, registro y fianza del club (Health Club Act de PA).",
@@ -2280,6 +2364,12 @@
        "seccion": "Entrenamiento",
        "forma": "pack"
       }
+     }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Health Club Act de PA: los contratos de membresía de más de 3 meses dan derecho a cancelar sin costo en 3 días hábiles y piden registro y fianza del club; el texto final lo valida un abogado."
      }
     ]
    }
@@ -2493,6 +2583,12 @@
        ],
        "marcas": [
         "contrato"
+       ],
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "Health Club Act de PA: los contratos de membresía de más de 3 meses dan derecho a cancelar sin costo en 3 días hábiles y piden registro y fianza del club; el texto final lo valida un abogado."
+        }
        ]
       },
       "revisar": "Lleva la marca contrato: si el contrato pasa de 3 meses, aviso de 3 días hábiles, registro y fianza (Health Club Act de PA).",
@@ -2522,6 +2618,12 @@
         "menores",
         "contrato",
         "renuncia"
+       ],
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "Health Club Act de PA: los contratos de membresía de más de 3 meses dan derecho a cancelar sin costo en 3 días hábiles y piden registro y fianza del club; el texto final lo valida un abogado."
+        }
        ]
       },
       "revisar": "Contrato firmado por el tutor de más de 3 meses: aviso de 3 días hábiles, registro y fianza (Health Club Act de PA).",
@@ -2549,6 +2651,12 @@
        ],
        "marcas": [
         "contrato"
+       ],
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "Health Club Act de PA: los contratos de membresía de más de 3 meses dan derecho a cancelar sin costo en 3 días hábiles y piden registro y fianza del club; el texto final lo valida un abogado."
+        }
        ]
       },
       "revisar": "Si se vende con contrato de más de 3 meses: aviso de 3 días hábiles, registro y fianza (Health Club Act de PA).",
@@ -2653,6 +2761,16 @@
         "equipo_incluido"
        ]
       }
+     }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Act 153 de 2014 y Act 15 de 2015 de PA: el negocio declara los antecedentes del personal y voluntarios que tratan con menores; la app no los verifica."
+     },
+     {
+      "estado": "PA",
+      "regla": "Health Club Act de PA: los contratos de membresía de más de 3 meses dan derecho a cancelar sin costo en 3 días hábiles y piden registro y fianza del club; el texto final lo valida un abogado."
      }
     ]
    }
@@ -2906,6 +3024,12 @@
        "marcas": [
         "contrato",
         "renuncia"
+       ],
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "Health Club Act de PA: los contratos de membresía de más de 3 meses dan derecho a cancelar sin costo en 3 días hábiles y piden registro y fianza del club; el texto final lo valida un abogado."
+        }
        ]
       },
       "revisar": "Lleva la marca contrato: si el contrato pasa de 3 meses, aviso de 3 días hábiles, registro y fianza (Health Club Act de PA).",
@@ -2935,6 +3059,12 @@
         "menores",
         "contrato",
         "renuncia"
+       ],
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "Health Club Act de PA: los contratos de membresía de más de 3 meses dan derecho a cancelar sin costo en 3 días hábiles y piden registro y fianza del club; el texto final lo valida un abogado."
+        }
        ]
       },
       "revisar": "Contrato firmado por el tutor de más de 3 meses: aviso de 3 días hábiles, registro y fianza (Health Club Act de PA).",
@@ -2963,6 +3093,12 @@
        "marcas": [
         "contrato",
         "renuncia"
+       ],
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "Health Club Act de PA: los contratos de membresía de más de 3 meses dan derecho a cancelar sin costo en 3 días hábiles y piden registro y fianza del club; el texto final lo valida un abogado."
+        }
        ]
       },
       "revisar": "Si se vende con contrato de más de 3 meses: aviso de 3 días hábiles, registro y fianza (Health Club Act de PA).",
@@ -3056,6 +3192,12 @@
         "renuncia"
        ]
       }
+     }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Health Club Act de PA: los contratos de membresía de más de 3 meses dan derecho a cancelar sin costo en 3 días hábiles y piden registro y fianza del club; el texto final lo valida un abogado."
      }
     ]
    }
@@ -3235,6 +3377,12 @@
         "menores",
         "contrato",
         "renuncia"
+       ],
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "Health Club Act de PA: los contratos de membresía de más de 3 meses dan derecho a cancelar sin costo en 3 días hábiles y piden registro y fianza del club; el texto final lo valida un abogado."
+        }
        ]
       },
       "revisar": "Lleva la marca contrato: si el contrato pasa de 3 meses, aviso de 3 días hábiles, registro y fianza (Health Club Act de PA).",
@@ -3269,6 +3417,12 @@
         "menores",
         "contrato",
         "renuncia"
+       ],
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "Health Club Act de PA: los contratos de membresía de más de 3 meses dan derecho a cancelar sin costo en 3 días hábiles y piden registro y fianza del club; el texto final lo valida un abogado."
+        }
        ]
       },
       "revisar": "Lleva la marca contrato: si el contrato pasa de 3 meses, aviso de 3 días hábiles, registro y fianza (Health Club Act de PA).",
@@ -3297,6 +3451,12 @@
        "marcas": [
         "contrato",
         "renuncia"
+       ],
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "Health Club Act de PA: los contratos de membresía de más de 3 meses dan derecho a cancelar sin costo en 3 días hábiles y piden registro y fianza del club; el texto final lo valida un abogado."
+        }
        ]
       },
       "revisar": "Si se vende con contrato de más de 3 meses: aviso de 3 días hábiles, registro y fianza (Health Club Act de PA).",
@@ -3326,6 +3486,12 @@
         "menores",
         "contrato",
         "renuncia"
+       ],
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "Health Club Act de PA: los contratos de membresía de más de 3 meses dan derecho a cancelar sin costo en 3 días hábiles y piden registro y fianza del club; el texto final lo valida un abogado."
+        }
        ]
       },
       "revisar": "Lleva la marca contrato (firma el tutor): si pasa de 3 meses, aviso de 3 días hábiles, registro y fianza (Health Club Act de PA).",
@@ -3463,6 +3629,16 @@
         "renuncia"
        ]
       }
+     }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Act 153 de 2014 y Act 15 de 2015 de PA: el negocio declara los antecedentes del personal y voluntarios que tratan con menores; la app no los verifica."
+     },
+     {
+      "estado": "PA",
+      "regla": "Health Club Act de PA: los contratos de membresía de más de 3 meses dan derecho a cancelar sin costo en 3 días hábiles y piden registro y fianza del club; el texto final lo valida un abogado."
      }
     ]
    }
@@ -3663,6 +3839,12 @@
        "marcas": [
         "contrato",
         "renuncia"
+       ],
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "Health Club Act de PA: los contratos de membresía de más de 3 meses dan derecho a cancelar sin costo en 3 días hábiles y piden registro y fianza del club; el texto final lo valida un abogado."
+        }
        ]
       },
       "revisar": "Lleva la marca contrato: si el contrato pasa de 3 meses, aviso de 3 días hábiles, registro y fianza (Health Club Act de PA).",
@@ -3692,6 +3874,12 @@
         "menores",
         "contrato",
         "renuncia"
+       ],
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "Health Club Act de PA: los contratos de membresía de más de 3 meses dan derecho a cancelar sin costo en 3 días hábiles y piden registro y fianza del club; el texto final lo valida un abogado."
+        }
        ]
       },
       "revisar": "Contrato firmado por el tutor de más de 3 meses: aviso de 3 días hábiles, registro y fianza (Health Club Act de PA).",
@@ -3817,6 +4005,12 @@
         "renuncia"
        ]
       }
+     }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Health Club Act de PA: los contratos de membresía de más de 3 meses dan derecho a cancelar sin costo en 3 días hábiles y piden registro y fianza del club; el texto final lo valida un abogado."
      }
     ]
    }
@@ -4118,6 +4312,12 @@
        "extra": true
       }
      }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Health Club Act de PA: los contratos de membresía de más de 3 meses dan derecho a cancelar sin costo en 3 días hábiles y piden registro y fianza del club; el texto final lo valida un abogado."
+     }
     ]
    }
   },
@@ -4410,6 +4610,12 @@
        ]
       }
      }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Health Club Act de PA: los contratos de membresía de más de 3 meses dan derecho a cancelar sin costo en 3 días hábiles y piden registro y fianza del club; el texto final lo valida un abogado."
+     }
     ]
    }
   },
@@ -4687,6 +4893,12 @@
        "forma": "pack"
       }
      }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Health Club Act de PA: los contratos de membresía de más de 3 meses dan derecho a cancelar sin costo en 3 días hábiles y piden registro y fianza del club; el texto final lo valida un abogado."
+     }
     ]
    }
   },
@@ -4891,6 +5103,12 @@
        "seccion": "Talleres",
        "forma": "cotiza"
       }
+     }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Licencia de dietista-nutricionista de PA (LDN): campo dietista_licencia_pa para que el negocio declare si la tiene, sin que la app lo verifique."
      }
     ]
    }
@@ -5169,6 +5387,12 @@
        "seccion": "Juego abierto y entradas",
        "forma": "evento"
       }
+     }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Act 153 de 2014 y Act 15 de 2015 de PA: el negocio declara los antecedentes del personal y voluntarios que tratan con menores; la app no los verifica."
      }
     ]
    }
@@ -5761,6 +5985,12 @@
        "extra": true
       }
      }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Act 153 de 2014 y Act 15 de 2015 de PA: el negocio declara los antecedentes del personal y voluntarios que tratan con menores; la app no los verifica."
+     }
     ]
    }
   },
@@ -6015,6 +6245,12 @@
        "seccion": "Juego abierto y entradas",
        "forma": "evento"
       }
+     }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Act 153 de 2014 y Act 15 de 2015 de PA: el negocio declara los antecedentes del personal y voluntarios que tratan con menores; la app no los verifica."
      }
     ]
    }
@@ -6573,6 +6809,12 @@
        "forma": "evento"
       }
      }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Act 153 de 2014 y Act 15 de 2015 de PA: el negocio declara los antecedentes del personal y voluntarios que tratan con menores; la app no los verifica."
+     }
     ]
    }
   },
@@ -6835,6 +7077,12 @@
         "menores"
        ]
       }
+     }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Act 153 de 2014 y Act 15 de 2015 de PA: el negocio declara los antecedentes del personal y voluntarios que tratan con menores; la app no los verifica."
      }
     ]
    }
@@ -7109,6 +7357,12 @@
        "forma": "unid",
        "extra": true
       }
+     }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Act 153 de 2014 y Act 15 de 2015 de PA: el negocio declara los antecedentes del personal y voluntarios que tratan con menores; la app no los verifica."
      }
     ]
    }
@@ -7398,6 +7652,12 @@
        "extra": true
       }
      }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Act 153 de 2014 y Act 15 de 2015 de PA: el negocio declara los antecedentes del personal y voluntarios que tratan con menores; la app no los verifica."
+     }
     ]
    }
   },
@@ -7681,6 +7941,12 @@
        "extra": true
       }
      }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Act 153 de 2014 y Act 15 de 2015 de PA: el negocio declara los antecedentes del personal y voluntarios que tratan con menores; la app no los verifica."
+     }
     ]
    }
   },
@@ -7925,6 +8191,12 @@
        "seccion": "Entradas y membresías",
        "marcas": [
         "contrato"
+       ],
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "Health Club Act de PA: los contratos de membresía de más de 3 meses dan derecho a cancelar sin costo en 3 días hábiles y piden registro y fianza del club; el texto final lo valida un abogado."
+        }
        ]
       },
       "revisar": "Lleva la marca contrato: si el contrato pasa de 3 meses, aviso de 3 días hábiles, registro y fianza (Health Club Act de PA).",
@@ -7952,6 +8224,12 @@
        ],
        "marcas": [
         "contrato"
+       ],
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "Health Club Act de PA: los contratos de membresía de más de 3 meses dan derecho a cancelar sin costo en 3 días hábiles y piden registro y fianza del club; el texto final lo valida un abogado."
+        }
        ]
       },
       "revisar": "Si se vende con contrato de más de 3 meses: aviso de 3 días hábiles, registro y fianza (Health Club Act de PA).",
@@ -7981,6 +8259,12 @@
         "menores",
         "contrato",
         "certificado"
+       ],
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "Health Club Act de PA: los contratos de membresía de más de 3 meses dan derecho a cancelar sin costo en 3 días hábiles y piden registro y fianza del club; el texto final lo valida un abogado."
+        }
        ]
       },
       "revisar": "Contrato firmado por el tutor de más de 3 meses: aviso de 3 días hábiles, registro y fianza (Health Club Act de PA).",
@@ -8069,6 +8353,16 @@
         "menores"
        ]
       }
+     }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Act 153 de 2014 y Act 15 de 2015 de PA: el negocio declara los antecedentes del personal y voluntarios que tratan con menores; la app no los verifica."
+     },
+     {
+      "estado": "PA",
+      "regla": "Health Club Act de PA: los contratos de membresía de más de 3 meses dan derecho a cancelar sin costo en 3 días hábiles y piden registro y fianza del club; el texto final lo valida un abogado."
      }
     ]
    }
@@ -8288,6 +8582,12 @@
        "seccion": "Carreras",
        "forma": "evento"
       }
+     }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Act 153 de 2014 y Act 15 de 2015 de PA: el negocio declara los antecedentes del personal y voluntarios que tratan con menores; la app no los verifica."
      }
     ]
    }
@@ -8822,8 +9122,8 @@
      "es": "Salida de pesca en alta mar",
      "en": "Deep sea fishing trip",
      "desc": {
-      "es": "Viaje de un día en barco de pesca en el mar, saliendo de la costa de Nueva Jersey o la más cercana.",
-      "en": "Day trip on a fishing party boat at sea, leaving from the New Jersey shore or the closest coast."
+      "es": "Viaje de un día en barco de pesca en el mar, saliendo de la costa más cercana.",
+      "en": "Day trip on a fishing party boat at sea, leaving from the closest coast."
      },
      "kind": "clase",
      "dur": null,
@@ -8832,6 +9132,16 @@
       "seccion": "Salidas",
       "marcas": [
        "renuncia"
+      ],
+      "normas": [
+       {
+        "estado": "PA",
+        "regla": "La lista original ubicaba la salida de pesca en alta mar en la costa de Nueva Jersey, porque se organiza mucho desde PA.",
+        "texto_original": {
+         "es": "Viaje de un día en barco de pesca en el mar, saliendo de la costa de Nueva Jersey o la más cercana.",
+         "en": "Day trip on a fishing party boat at sea, leaving from the New Jersey shore or the closest coast."
+        }
+       }
       ]
      }
     },
@@ -8999,6 +9309,12 @@
         "renuncia"
        ]
       }
+     }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "La lista original ubicaba la salida de pesca en alta mar en la costa de Nueva Jersey, porque se organiza mucho desde PA."
      }
     ]
    }
@@ -9444,6 +9760,12 @@
        "extra": true
       }
      }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Act 153 de 2014 y Act 15 de 2015 de PA: el negocio declara los antecedentes del personal y voluntarios que tratan con menores; la app no los verifica."
+     }
     ]
    }
   },
@@ -9679,6 +10001,12 @@
         "equipo_incluido"
        ]
       }
+     }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Act 153 de 2014 y Act 15 de 2015 de PA: el negocio declara los antecedentes del personal y voluntarios que tratan con menores; la app no los verifica."
      }
     ]
    }
@@ -9962,6 +10290,12 @@
        "forma": "unid",
        "extra": true
       }
+     }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Act 153 de 2014 y Act 15 de 2015 de PA: el negocio declara los antecedentes del personal y voluntarios que tratan con menores; la app no los verifica."
      }
     ]
    }
@@ -10255,6 +10589,12 @@
        "extra": true
       }
      }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Act 153 de 2014 y Act 15 de 2015 de PA: el negocio declara los antecedentes del personal y voluntarios que tratan con menores; la app no los verifica."
+     }
     ]
    }
   },
@@ -10458,6 +10798,12 @@
        "marcas": [
         "renuncia",
         "contrato"
+       ],
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "Health Club Act de PA: los contratos de membresía de más de 3 meses dan derecho a cancelar sin costo en 3 días hábiles y piden registro y fianza del club; el texto final lo valida un abogado."
+        }
        ]
       },
       "revisar": "Lleva la marca contrato: si el contrato pasa de 3 meses, aviso de 3 días hábiles, registro y fianza (Health Club Act de PA).",
@@ -10563,6 +10909,16 @@
        "forma": "unid",
        "extra": true
       }
+     }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Act 153 de 2014 y Act 15 de 2015 de PA: el negocio declara los antecedentes del personal y voluntarios que tratan con menores; la app no los verifica."
+     },
+     {
+      "estado": "PA",
+      "regla": "Health Club Act de PA: los contratos de membresía de más de 3 meses dan derecho a cancelar sin costo en 3 días hábiles y piden registro y fianza del club; el texto final lo valida un abogado."
      }
     ]
    }
@@ -10858,6 +11214,12 @@
        ]
       }
      }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Act 153 de 2014 y Act 15 de 2015 de PA: el negocio declara los antecedentes del personal y voluntarios que tratan con menores; la app no los verifica."
+     }
     ]
    }
   },
@@ -11094,6 +11456,16 @@
        ]
       }
      }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Act 153 de 2014 y Act 15 de 2015 de PA: el negocio declara los antecedentes del personal y voluntarios que tratan con menores; la app no los verifica."
+     },
+     {
+      "estado": "PA",
+      "regla": "Duda abierta: no se sabe si la entrada al coleadero se hace en PA."
+     }
     ]
    }
   },
@@ -11294,6 +11666,12 @@
        "seccion": "Entradas y membresías",
        "marcas": [
         "contrato"
+       ],
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "Health Club Act de PA: los contratos de membresía de más de 3 meses dan derecho a cancelar sin costo en 3 días hábiles y piden registro y fianza del club; el texto final lo valida un abogado."
+        }
        ]
       },
       "revisar": "Lleva la marca contrato: si el contrato pasa de 3 meses, aviso de 3 días hábiles, registro y fianza (Health Club Act de PA).",
@@ -11321,6 +11699,12 @@
        ],
        "marcas": [
         "contrato"
+       ],
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "Health Club Act de PA: los contratos de membresía de más de 3 meses dan derecho a cancelar sin costo en 3 días hábiles y piden registro y fianza del club; el texto final lo valida un abogado."
+        }
        ]
       },
       "revisar": "Si se vende con contrato de más de 3 meses: aviso de 3 días hábiles, registro y fianza (Health Club Act de PA).",
@@ -11348,6 +11732,12 @@
        ],
        "marcas": [
         "menores"
+       ],
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "En PA, el programa después de la escuela suele pedir certificación estatal de cuidado infantil; se revisa qué debe declarar el negocio."
+        }
        ]
       },
       "revisar": "Si en PA este programa exige la certificación estatal de cuidado infantil y qué debe declarar el negocio antes de ofrecerlo.",
@@ -11413,6 +11803,20 @@
         }
        ]
       }
+     }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Act 153 de 2014 y Act 15 de 2015 de PA: el negocio declara los antecedentes del personal y voluntarios que tratan con menores; la app no los verifica."
+     },
+     {
+      "estado": "PA",
+      "regla": "En PA, el programa después de la escuela suele pedir certificación estatal de cuidado infantil; se revisa qué debe declarar el negocio."
+     },
+     {
+      "estado": "PA",
+      "regla": "Health Club Act de PA: los contratos de membresía de más de 3 meses dan derecho a cancelar sin costo en 3 días hábiles y piden registro y fianza del club; el texto final lo valida un abogado."
      }
     ]
    }
@@ -11720,6 +12124,12 @@
        ]
       }
      }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Act 153 de 2014 y Act 15 de 2015 de PA: el negocio declara los antecedentes del personal y voluntarios que tratan con menores; la app no los verifica."
+     }
     ]
    }
   },
@@ -11947,6 +12357,12 @@
        "marcas": [
         "menores",
         "contrato"
+       ],
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "Health Club Act de PA: los contratos de membresía de más de 3 meses dan derecho a cancelar sin costo en 3 días hábiles y piden registro y fianza del club; el texto final lo valida un abogado."
+        }
        ]
       },
       "revisar": "Contrato del tutor de 3 meses o más: aviso de 3 días hábiles, registro y fianza (Health Club Act de PA) y si la academia cae en esa ley.",
@@ -12087,6 +12503,16 @@
         "menores"
        ]
       }
+     }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Act 153 de 2014 y Act 15 de 2015 de PA: el negocio declara los antecedentes del personal y voluntarios que tratan con menores; la app no los verifica."
+     },
+     {
+      "estado": "PA",
+      "regla": "Health Club Act de PA: los contratos de membresía de más de 3 meses dan derecho a cancelar sin costo en 3 días hábiles y piden registro y fianza del club; el texto final lo valida un abogado."
      }
     ]
    }
@@ -12382,6 +12808,12 @@
        "forma": "cotiza",
        "extra": true
       }
+     }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Act 153 de 2014 y Act 15 de 2015 de PA: el negocio declara los antecedentes del personal y voluntarios que tratan con menores; la app no los verifica."
      }
     ]
    }

@@ -5383,7 +5383,13 @@
      }
     ],
     "nota_perfil": "Clases por edad con menores: se ven en horarios y se inscribe cada niño; sin fotos y sin pedir nombre ni escuela del niño.",
-    "sensible": "Datos de menores: sin fotos de menores, edad solo en años, nada de nombre ni escuela del niño en las preguntas. Las autorizaciones que PA pide a voluntarios con niños se entregan en persona, nunca en la app. Nada se cobra en la app."
+    "sensible": "Datos de menores: sin fotos de menores, edad solo en años, nada de nombre ni escuela del niño en las preguntas. Las autorizaciones que PA pide a voluntarios con niños se entregan en persona, nunca en la app. Nada se cobra en la app.",
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Exige autorizaciones a los voluntarios que trabajan con niños; se entregan en persona, nunca en la app."
+     }
+    ]
    }
   },
   {
@@ -7495,10 +7501,30 @@
        "forma": "tot",
        "marcas": [
         "licencia"
+       ],
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "Las ventas funerarias por adelantado (pre-need) están reguladas: fideicomiso, contrato y licencia antes de mostrarlas; por revisar con abogado."
+        }
        ]
       },
       "revisar": "Reglas de PA para ventas funerarias por adelantado (pre-need): fideicomiso, contrato y licencia exigidos antes de mostrarlo.",
       "fuente": "Plan por adelantado: ventas por adelantado reguladas en PA, por revisar. / ¿Se muestra el plan funerario por adelantado antes de que un abogado revise las reglas de PA?"
+     }
+    ],
+    "normas": [
+     {
+      "ambito": "US",
+      "regla": "Regla de funerales de la FTC: precio total por escrito y Lista General de Precios, con fecha, antes de decidir; todo complemento es opcional."
+     },
+     {
+      "estado": "PA",
+      "regla": "Todo servicio de director funerario exige licencia de la Junta de Directores de Funerarias de PA."
+     },
+     {
+      "estado": "PA",
+      "regla": "Las ventas funerarias por adelantado (pre-need) están reguladas: fideicomiso, contrato y licencia antes de mostrarlas; por revisar con abogado."
      }
     ]
    }
@@ -7931,7 +7957,17 @@
      }
     ],
     "nota_perfil": "Pedir información con llamada: la cita para planear es gratis y lo demás lleva precio total por escrito; ataúd, urna, flores y embalsamamiento son opcionales.",
-    "sensible": "Funerario: el precio total va por escrito y la Lista General de Precios, con fecha, se entrega antes de decidir (regla de funerales de la FTC). La familia elige solo lo que quiere: todo complemento lleva opcional, el embalsamamiento no se presenta como obligatorio y se acepta un ataúd o una urna comprados en otro lado. Todo servicio de director funerario lleva licencia de la Junta de Directores de Funerarias de PA. Nunca se pregunta la causa de la muerte. Nada se cobra en la app. Textos SIN VERIFICAR con abogado (LAUNCH-CHECKLIST, fase 9s)."
+    "sensible": "Funerario: el precio total va por escrito y la Lista General de Precios, con fecha, se entrega antes de decidir (regla de funerales de la FTC). La familia elige solo lo que quiere: todo complemento lleva opcional, el embalsamamiento no se presenta como obligatorio y se acepta un ataúd o una urna comprados en otro lado. Todo servicio de director funerario lleva licencia de la Junta de Directores de Funerarias de PA. Nunca se pregunta la causa de la muerte. Nada se cobra en la app. Textos SIN VERIFICAR con abogado (LAUNCH-CHECKLIST, fase 9s).",
+    "normas": [
+     {
+      "ambito": "US",
+      "regla": "Regla de funerales de la FTC: precio total por escrito y Lista General de Precios, con fecha, antes de decidir; todo complemento es opcional."
+     },
+     {
+      "estado": "PA",
+      "regla": "Todo servicio de director funerario exige licencia de la Junta de Directores de Funerarias de PA."
+     }
+    ]
    }
   },
   {
@@ -8170,10 +8206,30 @@
        "forma": "tot",
        "marcas": [
         "licencia"
+       ],
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "Las ventas de cremación por adelantado (pre-need) están reguladas: fideicomiso, contrato y licencia antes de mostrarlas; por revisar con abogado."
+        }
        ]
       },
       "revisar": "Reglas de PA para ventas de cremación por adelantado (pre-need): fideicomiso, contrato y licencia exigidos antes de mostrarlo.",
       "fuente": "¿Se muestran el plan funerario y el de cremación por adelantado antes de que un abogado revise las reglas de ventas por adelantado de PA?"
+     }
+    ],
+    "normas": [
+     {
+      "ambito": "US",
+      "regla": "Regla de funerales de la FTC: precio total por escrito y Lista General de Precios, con fecha, antes de decidir; todo complemento es opcional."
+     },
+     {
+      "estado": "PA",
+      "regla": "Todo servicio de director funerario exige licencia de la Junta de Directores de Funerarias de PA."
+     },
+     {
+      "estado": "PA",
+      "regla": "Las ventas de cremación por adelantado (pre-need) están reguladas: fideicomiso, contrato y licencia antes de mostrarlas; por revisar con abogado."
      }
     ]
    }
@@ -8397,7 +8453,17 @@
      }
     ],
     "nota_perfil": "Pedir información con llamada: el destino es lo primero que se necesita y los días de llegada son un ajuste del negocio, no una promesa del servicio.",
-    "sensible": "Funerario: el precio total va por escrito y la Lista General de Precios, con fecha, se entrega antes de decidir (regla de funerales de la FTC). La familia elige solo lo que quiere: todo complemento lleva opcional, el embalsamamiento no se presenta como obligatorio y se acepta un ataúd o una urna comprados en otro lado. Todo servicio de director funerario lleva licencia de la Junta de Directores de Funerarias de PA. Nunca se pregunta la causa de la muerte. Nada se cobra en la app. Textos SIN VERIFICAR con abogado (LAUNCH-CHECKLIST, fase 9s). Repatriación: no se prometen días de llegada (son un ajuste del negocio) ni se presentan trámites del consulado como seguros."
+    "sensible": "Funerario: el precio total va por escrito y la Lista General de Precios, con fecha, se entrega antes de decidir (regla de funerales de la FTC). La familia elige solo lo que quiere: todo complemento lleva opcional, el embalsamamiento no se presenta como obligatorio y se acepta un ataúd o una urna comprados en otro lado. Todo servicio de director funerario lleva licencia de la Junta de Directores de Funerarias de PA. Nunca se pregunta la causa de la muerte. Nada se cobra en la app. Textos SIN VERIFICAR con abogado (LAUNCH-CHECKLIST, fase 9s). Repatriación: no se prometen días de llegada (son un ajuste del negocio) ni se presentan trámites del consulado como seguros.",
+    "normas": [
+     {
+      "ambito": "US",
+      "regla": "Regla de funerales de la FTC: precio total por escrito y Lista General de Precios, con fecha, antes de decidir; todo complemento es opcional."
+     },
+     {
+      "estado": "PA",
+      "regla": "Todo servicio de director funerario exige licencia de la Junta de Directores de Funerarias de PA."
+     }
+    ]
    }
   },
   {
@@ -8631,7 +8697,17 @@
      }
     ],
     "nota_perfil": "Pedir información con llamada: el novenario y la misa de aniversario se acuerdan con la familia y la parroquia, con precio total por escrito.",
-    "sensible": "Funerario: el precio total va por escrito y la Lista General de Precios, con fecha, se entrega antes de decidir (regla de funerales de la FTC). La familia elige solo lo que quiere: todo complemento lleva opcional, el embalsamamiento no se presenta como obligatorio y se acepta un ataúd o una urna comprados en otro lado. Todo servicio de director funerario lleva licencia de la Junta de Directores de Funerarias de PA. Nunca se pregunta la causa de la muerte. Nada se cobra en la app. Textos SIN VERIFICAR con abogado (LAUNCH-CHECKLIST, fase 9s)."
+    "sensible": "Funerario: el precio total va por escrito y la Lista General de Precios, con fecha, se entrega antes de decidir (regla de funerales de la FTC). La familia elige solo lo que quiere: todo complemento lleva opcional, el embalsamamiento no se presenta como obligatorio y se acepta un ataúd o una urna comprados en otro lado. Todo servicio de director funerario lleva licencia de la Junta de Directores de Funerarias de PA. Nunca se pregunta la causa de la muerte. Nada se cobra en la app. Textos SIN VERIFICAR con abogado (LAUNCH-CHECKLIST, fase 9s).",
+    "normas": [
+     {
+      "ambito": "US",
+      "regla": "Regla de funerales de la FTC: precio total por escrito y Lista General de Precios, con fecha, antes de decidir; todo complemento es opcional."
+     },
+     {
+      "estado": "PA",
+      "regla": "Todo servicio de director funerario exige licencia de la Junta de Directores de Funerarias de PA."
+     }
+    ]
    }
   },
   {
@@ -9244,6 +9320,12 @@
       "marcas": [
        "no_legal",
        "fecha"
+      ],
+      "normas": [
+       {
+        "ambito": "US",
+        "regla": "Programas federales de alimentos SNAP y WIC; la orientación no es consejo legal."
+       }
       ]
      }
     }
@@ -9284,6 +9366,12 @@
     "sensible": "Gratis siempre y sin papeles: el turno no pide documentos ni ingresos ni si recibes otra ayuda. Si un programa con alimentos federales pide declarar ingresos, se dice en la descripción del negocio, nunca en la app. Nada se cobra.",
     "dudas": [
      "¿Hay comedor de comida caliente en iglesias de la zona, o se quita Comida caliente del comedor?"
+    ],
+    "normas": [
+     {
+      "ambito": "US",
+      "regla": "Programas federales de alimentos (SNAP, WIC): orientación para llenar la solicitud, que no es consejo legal; quien reciba alimentos federales puede tener que declarar ingresos, y eso se dice solo en la descripción del negocio."
+     }
     ]
    }
   },
@@ -9727,6 +9815,12 @@
       "forma": "gratis",
       "marcas": [
        "no_legal"
+      ],
+      "normas": [
+       {
+        "ambito": "US",
+        "regla": "DOJ: organizaciones reconocidas y representantes acreditados (EOIR) para ayuda migratoria; la lista no es consejo legal."
+       }
       ]
      }
     },
@@ -9884,10 +9978,22 @@
        "marcas": [
         "licencia",
         "fecha"
+       ],
+       "normas": [
+        {
+         "ambito": "US",
+         "regla": "DOJ: la ayuda con formularios solo la da una representante acreditada (EOIR) en una organización reconocida."
+        }
        ]
       },
       "revisar": "Que solo un representante acreditado por el DOJ (EOIR) en organización reconocida pueda ofrecerlo y cómo se verifica ese registro; riesgo de práctica no autorizada del derecho migratorio.",
       "fuente": "La ayuda con formularios solo la da una representante acreditada del DOJ en una organización reconocida. (LAUNCH 4ia: verificar con abogado fe_doj)"
+     }
+    ],
+    "normas": [
+     {
+      "ambito": "US",
+      "regla": "Solo una representante acreditada por el DOJ (EOIR), en una organización reconocida, puede ayudar con formularios migratorios; sin ella sería práctica no autorizada del derecho migratorio."
      }
     ]
    }
@@ -10871,10 +10977,22 @@
       "dur": null,
       "preguntas": [],
       "fuera": {
-       "seccion": "Hierbas"
+       "seccion": "Hierbas",
+       "normas": [
+        {
+         "ambito": "US",
+         "regla": "FTC/FDA: sin afirmaciones de salud o efecto en la hierba."
+        }
+       ]
       },
       "revisar": "Redacción de la hierba sin afirmaciones de salud o efecto (FTC/FDA) antes de abrir.",
       "fuente": "la redacción de las hierbas se revisa antes de abrir."
+     }
+    ],
+    "normas": [
+     {
+      "ambito": "US",
+      "regla": "FTC/FDA: la redacción de las hierbas no puede afirmar salud ni efecto; se revisa antes de abrir."
      }
     ]
    }

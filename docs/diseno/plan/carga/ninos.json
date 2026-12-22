@@ -366,6 +366,12 @@
        ]
       }
      }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Keystone STARS es el sistema de calificación de calidad de cuidado infantil de Pensilvania (campo sensible)."
+     }
     ]
    }
   },
@@ -893,7 +899,13 @@
      }
     ],
     "nota_perfil": "Se pide cupo: el preescolar se inscribe por mes y por grupo de edad; la jornada y los días van como opciones.",
-    "sensible": "Menores: todo programa lleva marca licencia con el dato real de la ficha; ninguna descripción habla de licencia, certificado ni STARS."
+    "sensible": "Menores: todo programa lleva marca licencia con el dato real de la ficha; ninguna descripción habla de licencia, certificado ni STARS.",
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Keystone STARS es el sistema de calificación de calidad de cuidado infantil de Pensilvania (campo sensible)."
+     }
+    ]
    }
   },
   {
@@ -1084,6 +1096,12 @@
        ]
       }
      }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Keystone STARS es el sistema de calificación de calidad de cuidado infantil de Pensilvania (campo sensible)."
+     }
     ]
    }
   },
@@ -1104,11 +1122,11 @@
    "servicios": [
     {
      "key": "tiempo_completo_acepta_ccis",
-     "es": "Tiempo completo · acepta CCIS",
-     "en": "Full time · accepts CCIS",
+     "es": "Tiempo completo · acepta subsidio",
+     "en": "Full time · accepts subsidy",
      "desc": {
-      "es": "Cuidado de lunes a viernes durante el día completo en un programa que acepta Child Care Works, antes CCIS.",
-      "en": "Weekday full-day care at a program that accepts Child Care Works, formerly CCIS."
+      "es": "Cuidado de lunes a viernes durante el día completo en un programa que acepta el subsidio estatal de cuidado infantil.",
+      "en": "Weekday full-day care at a program that accepts the state child care subsidy."
      },
      "kind": "semana",
      "dur": null,
@@ -1125,16 +1143,32 @@
       "marcas": [
        "licencia",
        "subsidio"
+      ],
+      "normas": [
+       {
+        "estado": "PA",
+        "regla": "Child Care Works (antes CCIS) es el programa de Pensilvania que ayuda a pagar el cuidado infantil a familias elegibles; el programa debe estar inscrito para aceptarlo.",
+        "texto_original": {
+         "es": {
+          "nombre": "Tiempo completo · acepta CCIS",
+          "desc": "Cuidado de lunes a viernes durante el día completo en un programa que acepta Child Care Works, antes CCIS."
+         },
+         "en": {
+          "nombre": "Full time · accepts CCIS",
+          "desc": "Weekday full-day care at a program that accepts Child Care Works, formerly CCIS."
+         }
+        }
+       }
       ]
      }
     },
     {
      "key": "medio_tiempo_acepta_ccis",
-     "es": "Medio tiempo · acepta CCIS",
-     "en": "Part time · accepts CCIS",
+     "es": "Medio tiempo · acepta subsidio",
+     "en": "Part time · accepts subsidy",
      "desc": {
-      "es": "Cuidado por media jornada, en la mañana o en la tarde, en un programa que acepta Child Care Works, antes CCIS.",
-      "en": "Half-day morning or afternoon care at a program that accepts Child Care Works, formerly CCIS."
+      "es": "Cuidado por media jornada, en la mañana o en la tarde, en un programa que acepta el subsidio estatal de cuidado infantil.",
+      "en": "Half-day morning or afternoon care at a program that accepts the state child care subsidy."
      },
      "kind": "semana",
      "dur": null,
@@ -1151,16 +1185,32 @@
       "marcas": [
        "licencia",
        "subsidio"
+      ],
+      "normas": [
+       {
+        "estado": "PA",
+        "regla": "Child Care Works (antes CCIS) es el programa de Pensilvania que ayuda a pagar el cuidado infantil a familias elegibles; el programa debe estar inscrito para aceptarlo.",
+        "texto_original": {
+         "es": {
+          "nombre": "Medio tiempo · acepta CCIS",
+          "desc": "Cuidado por media jornada, en la mañana o en la tarde, en un programa que acepta Child Care Works, antes CCIS."
+         },
+         "en": {
+          "nombre": "Part time · accepts CCIS",
+          "desc": "Half-day morning or afternoon care at a program that accepts Child Care Works, formerly CCIS."
+         }
+        }
+       }
       ]
      }
     },
     {
      "key": "despues_de_la_escuela_acepta_ccis",
-     "es": "Después de la escuela · acepta CCIS",
-     "en": "After school · accepts CCIS",
+     "es": "Después de la escuela · acepta subsidio",
+     "en": "After school · accepts subsidy",
      "desc": {
-      "es": "Cuidado después de la escuela en un programa que acepta Child Care Works, antes CCIS.",
-      "en": "After-school care at a program that accepts Child Care Works, formerly CCIS."
+      "es": "Cuidado después de la escuela en un programa que acepta el subsidio estatal de cuidado infantil.",
+      "en": "After-school care at a program that accepts the state child care subsidy."
      },
      "kind": "semana",
      "dur": null,
@@ -1177,6 +1227,22 @@
       "marcas": [
        "licencia",
        "subsidio"
+      ],
+      "normas": [
+       {
+        "estado": "PA",
+        "regla": "Child Care Works (antes CCIS) es el programa de Pensilvania que ayuda a pagar el cuidado infantil a familias elegibles; el programa debe estar inscrito para aceptarlo.",
+        "texto_original": {
+         "es": {
+          "nombre": "Después de la escuela · acepta CCIS",
+          "desc": "Cuidado después de la escuela en un programa que acepta Child Care Works, antes CCIS."
+         },
+         "en": {
+          "nombre": "After school · accepts CCIS",
+          "desc": "After-school care at a program that accepts Child Care Works, formerly CCIS."
+         }
+        }
+       }
       ]
      }
     }
@@ -1235,6 +1301,12 @@
        "forma": "free",
        "marcas": [
         "licencia"
+       ],
+       "normas": [
+        {
+         "ambito": "US",
+         "regla": "Head Start es un programa federal (HHS) gratuito de educación temprana para niños de 3 a 5 años que cumplen los requisitos."
+        }
        ]
       }
      },
@@ -1254,13 +1326,19 @@
        "forma": "free",
        "marcas": [
         "licencia"
+       ],
+       "normas": [
+        {
+         "ambito": "US",
+         "regla": "Early Head Start es un programa federal (HHS) gratuito de educación temprana para bebés y niños hasta 3 años que cumplen los requisitos."
+        }
        ]
       }
      },
      {
       "key": "pa_pre_k_counts_3_y_4_anos",
-      "es": "PA Pre-K Counts · 3 y 4 años",
-      "en": "PA Pre-K Counts · ages 3 and 4",
+      "es": "Pre-K estatal · 3 y 4 años",
+      "en": "State Pre-K · ages 3 and 4",
       "desc": {
        "es": "Programa de Pre-K del estado sin costo para niños de 3 y 4 años que cumplen los requisitos del programa.",
        "en": "State Pre-K program at no cost for children ages 3 and 4 who meet the program requirements."
@@ -1273,16 +1351,30 @@
        "forma": "free",
        "marcas": [
         "licencia"
+       ],
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "PA Pre-K Counts es el programa de Pre-K sin costo de Pensilvania para niños de 3 y 4 años que cumplen los requisitos.",
+         "texto_original": {
+          "es": {
+           "nombre": "PA Pre-K Counts · 3 y 4 años"
+          },
+          "en": {
+           "nombre": "PA Pre-K Counts · ages 3 and 4"
+          }
+         }
+        }
        ]
       }
      },
      {
       "key": "cuidado_en_dias_sin_escuela_acepta_ccis",
-      "es": "Cuidado en días sin escuela · acepta CCIS",
-      "en": "School-closure day care · accepts CCIS",
+      "es": "Cuidado en días sin escuela · acepta subsidio",
+      "en": "School-closure day care · accepts subsidy",
       "desc": {
-       "es": "Cuidado de todo el día cuando no hay clases en un programa que acepta Child Care Works, antes CCIS.",
-       "en": "Full-day care when there is no school at a program that accepts Child Care Works, formerly CCIS."
+       "es": "Cuidado de todo el día cuando no hay clases en un programa que acepta el subsidio estatal de cuidado infantil.",
+       "en": "Full-day care when there is no school at a program that accepts the state child care subsidy."
       },
       "kind": "fecha",
       "dur": null,
@@ -1293,8 +1385,34 @@
        "marcas": [
         "licencia",
         "subsidio"
+       ],
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "Child Care Works (antes CCIS) es el programa de Pensilvania que ayuda a pagar el cuidado infantil a familias elegibles; el programa debe estar inscrito para aceptarlo.",
+         "texto_original": {
+          "es": {
+           "nombre": "Cuidado en días sin escuela · acepta CCIS",
+           "desc": "Cuidado de todo el día cuando no hay clases en un programa que acepta Child Care Works, antes CCIS."
+          },
+          "en": {
+           "nombre": "School-closure day care · accepts CCIS",
+           "desc": "Full-day care when there is no school at a program that accepts Child Care Works, formerly CCIS."
+          }
+         }
+        }
        ]
       }
+     }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Child Care Works es el subsidio de cuidado infantil de Pensilvania y PA Pre-K Counts es su Pre-K sin costo; se mencionan en nota_perfil y como datos del programa."
+     },
+     {
+      "ambito": "US",
+      "regla": "Head Start es un programa federal (HHS) gratuito para quien cumple los requisitos (campos sensible y nota_perfil)."
      }
     ]
    }
@@ -2461,8 +2579,8 @@
     },
     {
      "key": "preparacion_para_las_pruebas_pssa",
-     "es": "Preparación para las pruebas PSSA",
-     "en": "PSSA test prep",
+     "es": "Preparación para las pruebas estatales",
+     "en": "State test prep",
      "desc": {
       "es": "Repaso de lectura, escritura y matemáticas con ejercicios parecidos a las pruebas estatales.",
       "en": "Review of reading, writing and math with exercises similar to the state tests."
@@ -2471,7 +2589,21 @@
      "dur": 60,
      "preguntas": [],
      "fuera": {
-      "seccion": "Exámenes"
+      "seccion": "Exámenes",
+      "normas": [
+       {
+        "estado": "PA",
+        "regla": "PSSA es el examen estatal de lectura, matemáticas y ciencias de Pensilvania; en otros estados la prueba tiene otro nombre.",
+        "texto_original": {
+         "es": {
+          "nombre": "Preparación para las pruebas PSSA"
+         },
+         "en": {
+          "nombre": "PSSA test prep"
+         }
+        }
+       }
+      ]
      }
     },
     {
@@ -6850,6 +6982,12 @@
        ]
       }
      }
+    ],
+    "normas": [
+     {
+      "ambito": "US",
+      "regla": "Medicaid es un seguro de salud con fondos federales (CMS), administrado por cada estado; es dato del negocio, nunca pregunta (nota_perfil)."
+     }
     ]
    }
   },
@@ -7077,6 +7215,16 @@
       },
       "revisar": "Si acompañar a la familia a reuniones escolares (por ejemplo, de educación especial) es asesoría o representación que el negocio no puede ofrecer.",
       "fuente": "¿El acompañamiento a reuniones escolares se deja, o se considera asesoría que el negocio no debe ofrecer?"
+     }
+    ],
+    "normas": [
+     {
+      "ambito": "US",
+      "regla": "Medicaid es un seguro de salud con fondos federales (CMS), administrado por cada estado; solo como dato del negocio (sensible y nota_perfil)."
+     },
+     {
+      "estado": "PA",
+      "regla": "El DHS de Pensilvania (Departamento de Servicios Humanos) otorga la licencia de cuidado infantil; la duda pregunta por cuidado de respiro sin esa licencia (dudas)."
      }
     ]
    }
@@ -8203,6 +8351,12 @@
        ],
        "marcas": [
         "informacion"
+       ],
+       "normas": [
+        {
+         "ambito": "US",
+         "regla": "WIC es un programa federal (USDA) de nutrición, administrado por cada estado."
+        }
        ]
       }
      },
@@ -8234,16 +8388,22 @@
        ],
        "marcas": [
         "informacion"
+       ],
+       "normas": [
+        {
+         "ambito": "US",
+         "regla": "SNAP es un programa federal (USDA) de ayuda para comprar alimentos, y Medicaid es un programa de seguro de salud con fondos federales (CMS), ambos administrados por cada estado."
+        }
        ]
       }
      },
      {
       "key": "ayuda_con_child_care_works",
-      "es": "Ayuda con Child Care Works",
-      "en": "Child Care Works help",
+      "es": "Ayuda con el subsidio de cuidado infantil",
+      "en": "Child care subsidy help",
       "desc": {
-       "es": "Cita para ayudarte con los formularios de Child Care Works, la ayuda para pagar el cuidado infantil, con lo que tú dictas.",
-       "en": "Appointment to help with Child Care Works forms, the child care payment assistance program, using what you dictate."
+       "es": "Cita para ayudarte con los formularios del subsidio estatal para pagar el cuidado infantil, con lo que tú dictas.",
+       "en": "Appointment to help with the state child care payment assistance forms, using what you dictate."
       },
       "kind": "cons",
       "dur": 45,
@@ -8265,6 +8425,22 @@
        ],
        "marcas": [
         "informacion"
+       ],
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "Child Care Works (antes CCIS) es el programa de Pensilvania que ayuda a pagar el cuidado infantil a familias elegibles; el programa debe estar inscrito para aceptarlo.",
+         "texto_original": {
+          "es": {
+           "nombre": "Ayuda con Child Care Works",
+           "desc": "Cita para ayudarte con los formularios de Child Care Works, la ayuda para pagar el cuidado infantil, con lo que tú dictas."
+          },
+          "en": {
+           "nombre": "Child Care Works help",
+           "desc": "Appointment to help with Child Care Works forms, the child care payment assistance program, using what you dictate."
+          }
+         }
+        }
        ]
       }
      },
@@ -8547,8 +8723,8 @@
      },
      {
       "key": "charla_como_funciona_la_escuela_en_penns",
-      "es": "Charla: cómo funciona la escuela en Pennsylvania",
-      "en": "Talk: how school works in Pennsylvania",
+      "es": "Charla: cómo funciona la escuela en tu estado",
+      "en": "Talk: how school works in your state",
       "desc": {
        "es": "Charla para familias sobre grados, calendario, comunicación con la escuela y cómo acompañar a tus hijos.",
        "en": "Talk for families on grades, calendar, communicating with the school and how to support your children."
@@ -8573,6 +8749,20 @@
        ],
        "marcas": [
         "informacion"
+       ],
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "La charla explica el sistema escolar de Pensilvania; en otro estado se adapta a sus grados, calendario y reglas.",
+         "texto_original": {
+          "es": {
+           "nombre": "Charla: cómo funciona la escuela en Pennsylvania"
+          },
+          "en": {
+           "nombre": "Talk: how school works in Pennsylvania"
+          }
+         }
+        }
        ]
       }
      }
@@ -8628,8 +8818,8 @@
       "es": "Charla informativa sobre acogida y adopción",
       "en": "Foster care and adoption information talk",
       "desc": {
-       "es": "Charla abierta sobre cómo funciona la acogida y la adopción en Pennsylvania, con tiempo para preguntas.",
-       "en": "Open talk on how foster care and adoption work in Pennsylvania, with time for questions."
+       "es": "Charla abierta sobre cómo funciona la acogida y la adopción en tu estado, con tiempo para preguntas.",
+       "en": "Open talk on how foster care and adoption work in your state, with time for questions."
       },
       "kind": "free",
       "dur": 60,
@@ -8651,6 +8841,20 @@
        ],
        "marcas": [
         "informacion"
+       ],
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "La charla explica el proceso de acogida y adopción de Pensilvania; el proceso y la agencia cambian por estado.",
+         "texto_original": {
+          "es": {
+           "desc": "Charla abierta sobre cómo funciona la acogida y la adopción en Pennsylvania, con tiempo para preguntas."
+          },
+          "en": {
+           "desc": "Open talk on how foster care and adoption work in Pennsylvania, with time for questions."
+          }
+         }
+        }
        ]
       }
      },
@@ -9235,6 +9439,12 @@
         "seccion": "Por día",
         "forma": "fecha"
        }
+      }
+     ],
+     "normas": [
+      {
+       "estado": "PA",
+       "regla": "El DHS de Pensilvania (Departamento de Servicios Humanos) otorga la licencia de cuidado infantil; la duda pregunta si los programas después de la escuela llevan esa marca (dudas)."
       }
      ]
     },

@@ -836,6 +836,12 @@
     "nota_perfil": "El supermercado latino vende al peso y por unidad con carnicería, frutas y despensa; se ordena y se llega a la tienda.",
     "dudas": [
      "¿El supermercado latino con licencia PLCB puede activar cerveza y vino dentro de su catálogo, o eso va siempre en su subcategoría aparte?"
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "La cerveza y el vino solo se venden con licencia de la Pennsylvania Liquor Control Board (PLCB); la duda es si el supermercado con esa licencia los activa en su catálogo."
+     }
     ]
    }
   },
@@ -5605,6 +5611,12 @@
     "nota_perfil": "La tienda de conveniencia vende lo de paso y de urgencia; se ordena para recoger o se llega.",
     "dudas": [
      "¿Conveniencia puede ofrecer cerveza por tipo (21+, solo para recoger) con licencia PLCB, o queda solo en Cerveza y vino?"
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "La cerveza para llevar exige licencia de la Pennsylvania Liquor Control Board (PLCB); la duda es si Conveniencia la ofrece por tipo (21+, solo recoger)."
+     }
     ]
    }
   },
@@ -6309,6 +6321,20 @@
     "sensible": "Alcohol: licencia PLCB verificada, 21+ al ordenar y al entregar, solo recoger o repartidor propio. Revisión por tipo de licencia antes de abrir.",
     "dudas": [
      "En Pensilvania el licor fuerte (ron, whisky, tequila, vodka) lo vende el estado y lo dejé fuera. ¿Se omite siempre o se agrega una sección de licor para quien tenga licencia que lo permita?"
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Botón de ordenar solo con licencia PLCB verificada (Pennsylvania Liquor Control Board) y 21+, recoger o repartidor propio; se sugiere solo lo que esa licencia permite vender."
+     },
+     {
+      "estado": "PA",
+      "regla": "Alcohol: licencia PLCB verificada, 21+ al ordenar y al entregar, solo recoger o repartidor propio; revisión por tipo de licencia."
+     },
+     {
+      "estado": "PA",
+      "regla": "El licor fuerte (ron, whisky, tequila, vodka) lo vende el propio estado en Pensilvania; por eso quedó fuera de la lista."
+     }
     ]
    }
   },
@@ -6813,6 +6839,16 @@
     "sensible": "Alcohol: licencia PLCB verificada, 21+ al ordenar y al entregar, solo recoger o repartidor propio. Los límites de venta de cerveza y vino cambian según el tipo de licencia: por revisar.",
     "dudas": [
      "El barril de cerveza normalmente solo lo vende un distribuidor con licencia de distribuidor. ¿Se deja como encargo en la app o se quita?"
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Botón de ordenar solo con licencia PLCB verificada (Pennsylvania Liquor Control Board) y 21+."
+     },
+     {
+      "estado": "PA",
+      "regla": "Alcohol: licencia PLCB verificada, 21+ al ordenar y al entregar, solo recoger o repartidor propio; los límites de venta de cerveza y vino cambian según el tipo de licencia."
+     }
     ]
    }
   },
@@ -7339,6 +7375,12 @@
     "dudas": [
      "Los vapes desechables son lo que más se pide, pero solo son legales los que tienen autorización federal. ¿Se agregan solo esos o se omiten?",
      "¿Se permite nombrar sabores generales como tabaco o menta en los líquidos?"
+    ],
+    "normas": [
+     {
+      "ambito": "US",
+      "regla": "Los vapes solo son legales con autorización federal de productos (FDA); aplica también a los sabores."
+     }
     ]
    }
   },
@@ -8444,6 +8486,16 @@
     "sensible": "Dinero: transmisión de dinero con licencia estatal de Pensilvania y verificación de identidad en la tienda; sin tasas ni nombrar agente. Por revisar antes de abrir.",
     "dudas": [
      "¿Se le pide al negocio su licencia de Pensilvania para envío de dinero y cambio de cheques antes de mostrar estos servicios?"
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Transmisión de dinero con licencia estatal de Pensilvania y verificación de identidad en la tienda."
+     },
+     {
+      "estado": "PA",
+      "regla": "Se le pediría al negocio su licencia de Pensilvania para envío de dinero y cambio de cheques antes de mostrar estos servicios."
+     }
     ]
    }
   },

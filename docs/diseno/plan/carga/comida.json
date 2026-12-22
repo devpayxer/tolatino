@@ -340,7 +340,14 @@
      }
     ],
     "nota_perfil": "La cocina casera vende platos del día que se piden para recoger o entrega, y por encargo cuando el plato necesita días (pasteles, tamales, bandejas).",
-    "sensible": "Cocina casera: requiere permiso de alimentos de Pensilvania, por revisar antes de abrir."
+    "sensible": "Cocina casera: requiere permiso de alimentos de Pensilvania, por revisar antes de abrir.",
+    "normas": [
+     {
+      "estado": "PA",
+      "campo": "sensible",
+      "regla": "Permiso de alimentos del estado (PA) requerido para cocinar o vender comida; por revisar antes de abrir."
+     }
+    ]
    }
   },
   {
@@ -624,7 +631,14 @@
      }
     ],
     "nota_perfil": "Cocina que abre solo sábado y domingo: platos largos de fin de semana, por plato o por libra, y muchos con encargo anticipado.",
-    "sensible": "Cocina casera: requiere permiso de alimentos de Pensilvania, por revisar antes de abrir."
+    "sensible": "Cocina casera: requiere permiso de alimentos de Pensilvania, por revisar antes de abrir.",
+    "normas": [
+     {
+      "estado": "PA",
+      "campo": "sensible",
+      "regla": "Permiso de alimentos del estado (PA) requerido para cocinar o vender comida; por revisar antes de abrir."
+     }
+    ]
    }
   },
   {
@@ -853,6 +867,13 @@
     "sensible": "Cocina casera: requiere permiso de alimentos de Pensilvania, por revisar antes de abrir.",
     "dudas": [
      "¿Se permite un plan bajo en carbohidratos (solo el nombre, sin promesas de salud) o se deja fuera?"
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "campo": "sensible",
+      "regla": "Permiso de alimentos del estado (PA) requerido para cocinar o vender comida; por revisar antes de abrir."
+     }
     ]
    }
   },
@@ -1080,7 +1101,14 @@
      }
     ],
     "nota_perfil": "El chef va a la casa del cliente, por eso el botón es cotizar: fecha, invitados, lugar y alergias fijan el precio. Lista de servicios, no de platos, porque el menú se acuerda con el cliente.",
-    "sensible": "Cocina en casa del cliente: permiso de alimentos de Pensilvania y seguro por revisar; alergias siempre se piden."
+    "sensible": "Cocina en casa del cliente: permiso de alimentos de Pensilvania y seguro por revisar; alergias siempre se piden.",
+    "normas": [
+     {
+      "estado": "PA",
+      "campo": "sensible",
+      "regla": "Permiso de alimentos del estado (PA) requerido para cocinar o vender comida; por revisar antes de abrir."
+     }
+    ]
    }
   },
   {
@@ -1438,6 +1466,13 @@
     "sensible": "Permiso de alimentos de Pensilvania por revisar; alergias y manejo de comida para grupos.",
     "dudas": [
      "Catering: ¿las bandejas usan porciones fijas (para 10, 20, 30, 50) o cada negocio pone sus tamaños?"
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "campo": "sensible",
+      "regla": "Permiso de alimentos del estado (PA) requerido para cocinar o vender comida; por revisar antes de abrir."
+     }
     ]
    }
   },
@@ -1628,7 +1663,14 @@
      }
     ],
     "nota_perfil": "Modalidad, no una cocina: cada camión vende lo suyo, por eso la lista es corta y genérica. El botón principal es la ubicación del día; ordenar solo para recoger.",
-    "sensible": "Permiso de alimentos móvil de Pensilvania y permisos de ubicación por ciudad, por revisar."
+    "sensible": "Permiso de alimentos móvil de Pensilvania y permisos de ubicación por ciudad, por revisar.",
+    "normas": [
+     {
+      "estado": "PA",
+      "campo": "sensible",
+      "regla": "Permiso de alimentos móvil del estado (PA) y permisos de ubicación por ciudad para vender en unidad móvil."
+     }
+    ]
    }
   },
   {
@@ -2037,6 +2079,13 @@
     "sensible": "Cocina sin local abierto al público: requiere permiso de alimentos de Pensilvania, por revisar antes de abrir.",
     "dudas": [
      "¿La cocina solo para entrega puede ofrecer también recoger en un punto, sin atención al público?"
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "campo": "sensible",
+      "regla": "Permiso de alimentos del estado (PA) requerido para cocinar o vender comida; por revisar antes de abrir."
+     }
     ]
    }
   },
@@ -4690,6 +4739,13 @@
     "nota_perfil": "Restaurante de mesa: se ordena para recoger o entrega y se puede reservar mesa.",
     "dudas": [
      "¿Se sugieren pisco sour y cerveza peruana como 21+ para el restaurante peruano que tenga licencia PLCB verificada?"
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "campo": "dudas/0",
+      "regla": "La licencia de bebidas alcohólicas del estado (en PA la emite la PLCB) debe estar verificada para ofrecer alcohol, y solo con 21+."
+     }
     ]
    }
   },
@@ -7164,7 +7220,14 @@
      }
     ],
     "nota_perfil": "Restaurante de mesa: se ordena para recoger o entrega y se reserva mesa; platos a precio fijo. Parrilla y milanesas son lo que más se pide.",
-    "sensible": "Alcohol: la copa de vino solo sale si el negocio tiene licencia PLCB verificada, y con 21+; por revisar."
+    "sensible": "Alcohol: la copa de vino solo sale si el negocio tiene licencia PLCB verificada, y con 21+; por revisar.",
+    "normas": [
+     {
+      "estado": "PA",
+      "campo": "sensible",
+      "regla": "La licencia de bebidas alcohólicas del estado (en PA la emite la PLCB) debe estar verificada para ofrecer alcohol, y solo con 21+."
+     }
+    ]
    }
   },
   {
@@ -8978,6 +9041,13 @@
     "sensible": "Alcohol: la sangría lleva vino y solo sale si el negocio tiene licencia PLCB verificada, y con 21+; por revisar.",
     "dudas": [
      "Española ya no sale en el mosaico desde el 17 dic: ¿se mantiene esta lista para el negocio que la elija?"
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "campo": "sensible",
+      "regla": "La licencia de bebidas alcohólicas del estado (en PA la emite la PLCB) debe estar verificada para ofrecer alcohol, y solo con 21+."
+     }
     ]
    }
   },
@@ -12463,6 +12533,13 @@
     "nota_perfil": "Restaurante de mesa donde también se pide para llevar; cada plato lleva su acompañante y la marca de mariscos para alérgenos.",
     "dudas": [
      "¿Estos restaurantes venden cerveza con la comida? Si sí, se suma por tipo con 21+ y licencia PLCB."
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "campo": "dudas/0",
+      "regla": "La licencia de bebidas alcohólicas del estado (en PA la emite la PLCB) debe estar verificada para ofrecer alcohol, y solo con 21+."
+     }
     ]
    }
   },
@@ -16023,6 +16100,18 @@
     "sensible": "Repostería que a menudo se hace en casa: permiso de alimentos de Pensilvania por revisar antes de abrir.",
     "dudas": [
      "¿Un repostero que hornea en su casa debe mostrar el permiso de alimentos de Pensilvania antes de poder recibir encargos?"
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "campo": "sensible",
+      "regla": "Permiso de alimentos del estado (PA) requerido para cocinar o vender comida; por revisar antes de abrir."
+     },
+     {
+      "estado": "PA",
+      "campo": "dudas/0",
+      "regla": "Permiso de alimentos del estado (PA) requerido para cocinar o vender comida; por revisar antes de abrir."
+     }
     ]
    }
   },
@@ -16619,7 +16708,14 @@
      }
     ],
     "nota_perfil": "Es trabajo a la medida: el cliente manda fecha, foto de referencia y texto; el precio es desde y se confirma al ver el diseño.",
-    "sensible": "Repostería que a menudo se hace en casa: permiso de alimentos de Pensilvania por revisar antes de abrir."
+    "sensible": "Repostería que a menudo se hace en casa: permiso de alimentos de Pensilvania por revisar antes de abrir.",
+    "normas": [
+     {
+      "estado": "PA",
+      "campo": "sensible",
+      "regla": "Permiso de alimentos del estado (PA) requerido para cocinar o vender comida; por revisar antes de abrir."
+     }
+    ]
    }
   },
   {
@@ -19634,7 +19730,19 @@
      }
     ],
     "nota_perfil": "Es un servicio: se cotiza por evento. El bartender por hora sirve el licor que pone el cliente; lo que incluye alcohol va marcado 21+ y solo sale con licencia PLCB verificada.",
-    "sensible": "Alcohol: lo marcado 21+ solo aparece con licencia PLCB verificada; servicio en eventos privados, nunca a menores. Seguro y permisos por revisar."
+    "sensible": "Alcohol: lo marcado 21+ solo aparece con licencia PLCB verificada; servicio en eventos privados, nunca a menores. Seguro y permisos por revisar.",
+    "normas": [
+     {
+      "estado": "PA",
+      "campo": "sensible",
+      "regla": "La licencia de bebidas alcohólicas del estado (en PA la emite la PLCB) debe estar verificada para ofrecer alcohol, y solo con 21+."
+     },
+     {
+      "estado": "PA",
+      "campo": "nota_perfil",
+      "regla": "La licencia de bebidas alcohólicas del estado (en PA la emite la PLCB) debe estar verificada para ofrecer alcohol, y solo con 21+."
+     }
+    ]
    }
   },
   {

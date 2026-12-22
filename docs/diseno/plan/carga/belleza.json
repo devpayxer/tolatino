@@ -2786,6 +2786,13 @@
        "extra": true
       }
      }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "¿Confirmamos que en PA trenzar pide licencia de trenzado natural y la mostramos como dato (licencia_trenzado)?",
+      "campo": "dudas"
+     }
     ]
    }
   },
@@ -5020,6 +5027,13 @@
        "extra": true
       }
      }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "¿En PA hace falta licencia de cosmetología o de estética para cobrar por maquillaje? Los datos de licencia quedaron como opcionales.",
+      "campo": "dudas"
+     }
     ]
    }
   },
@@ -6310,6 +6324,13 @@
        "extra": true
       }
      }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "¿En PA las extensiones de pestañas requieren licencia de cosmetología o estética? No puse la marca licencia hasta confirmarlo.",
+      "campo": "dudas"
+     }
     ]
    }
   },
@@ -6552,6 +6573,13 @@
        "extra": true
       }
      }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "¿Lifting y laminado de cejas requieren licencia en PA o los puede hacer una técnica sin licencia de estética? Sin confirmar, no puse la marca licencia.",
+      "campo": "dudas"
+     }
     ]
    }
   },
@@ -6766,6 +6794,18 @@
        "forma": "cons",
        "marcas": [
         "18+"
+       ],
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "Quién puede hacer microblading en PA y con qué licencia, y si cuenta como tatuaje cosmético.",
+         "campo": "revisar"
+        },
+        {
+         "estado": "PA",
+         "regla": "¿Microblading y cejas en polvo: quién puede hacerlos en PA y con qué licencia? Por verificar antes de abrir.",
+         "campo": "fuente"
+        }
        ]
       },
       "revisar": "Quién puede hacer microblading en PA y con qué licencia, y si cuenta como tatuaje cosmético.",
@@ -6800,7 +6840,19 @@
         "licencia",
         "consulta_previa"
        ],
-       "alias": "microblading de cejas"
+       "alias": "microblading de cejas",
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "Quién puede hacer microblading en PA, con qué licencia o permiso, y si un menor con tutor puede recibirlo.",
+         "campo": "revisar"
+        },
+        {
+         "estado": "PA",
+         "regla": "¿Microblading y cejas en polvo: quién puede hacerlos en PA y con qué licencia? Por verificar antes de abrir.",
+         "campo": "fuente"
+        }
+       ]
       },
       "revisar": "Quién puede hacer microblading en PA, con qué licencia o permiso, y si un menor con tutor puede recibirlo.",
       "fuente": "¿Microblading y cejas en polvo: quién puede hacerlos en PA y con qué licencia? Por verificar antes de abrir."
@@ -6832,6 +6884,18 @@
         "deposito",
         "18+",
         "licencia"
+       ],
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "La misma licencia o permiso del microblading en PA.",
+         "campo": "revisar"
+        },
+        {
+         "estado": "PA",
+         "regla": "Quién puede hacer microblading y cejas en polvo en PA está por verificar",
+         "campo": "fuente"
+        }
        ]
       },
       "revisar": "La misma licencia o permiso del microblading en PA.",
@@ -6866,10 +6930,39 @@
         "licencia",
         "consulta_previa"
        ],
-       "alias": "powder brows; ombre brows"
+       "alias": "powder brows; ombre brows",
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "Quién puede hacer cejas en polvo (pigmento con máquina) en PA y con qué licencia o permiso.",
+         "campo": "revisar"
+        },
+        {
+         "estado": "PA",
+         "regla": "¿Microblading y cejas en polvo: quién puede hacerlos en PA y con qué licencia? Por verificar antes de abrir.",
+         "campo": "fuente"
+        }
+       ]
       },
       "revisar": "Quién puede hacer cejas en polvo (pigmento con máquina) en PA y con qué licencia o permiso.",
       "fuente": "¿Microblading y cejas en polvo: quién puede hacerlos en PA y con qué licencia? Por verificar antes de abrir."
+     }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Quién puede hacer microblading y cejas en polvo en PA está por verificar; solo mayores de 18 y la pregunta cerrada de contraindicaciones es opcional.",
+      "campo": "sensible"
+     },
+     {
+      "estado": "PA",
+      "regla": "¿Microblading y cejas en polvo: quién puede hacerlos en PA y con qué licencia? Por verificar antes de abrir.",
+      "campo": "dudas"
+     },
+     {
+      "estado": "PA",
+      "regla": "¿Los menores de 18 con tutor pueden recibir microblading en PA, o se pone 18+ sin excepción?",
+      "campo": "dudas"
      }
     ]
    }
@@ -7722,6 +7815,18 @@
        "marcas": [
         "licencia",
         "consulta_previa"
+       ],
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "Si en PA un esteticista con licencia puede hacer peeling o hace falta supervisión médica.",
+         "campo": "revisar"
+        },
+        {
+         "estado": "PA",
+         "regla": "quién puede hacer peeling y dermaplaning en PA está por verificar.",
+         "campo": "fuente"
+        }
        ]
       },
       "revisar": "Si en PA un esteticista con licencia puede hacer peeling o hace falta supervisión médica.",
@@ -7748,6 +7853,18 @@
        "forma": "fijo",
        "marcas": [
         "licencia"
+       ],
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "Si en PA el dermaplaning (hoja sobre el rostro) lo puede hacer un esteticista con licencia o necesita supervisión.",
+         "campo": "revisar"
+        },
+        {
+         "estado": "PA",
+         "regla": "quién puede hacer peeling y dermaplaning en PA está por verificar.",
+         "campo": "fuente"
+        }
        ]
       },
       "revisar": "Si en PA el dermaplaning (hoja sobre el rostro) lo puede hacer un esteticista con licencia o necesita supervisión.",
@@ -7774,10 +7891,24 @@
        "forma": "fijo",
        "marcas": [
         "licencia"
+       ],
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "Si en PA la hidrodermoabrasión con equipo la puede hacer cualquier esteticista con licencia o solo con supervisión.",
+         "campo": "revisar"
+        }
        ]
       },
       "revisar": "Si en PA la hidrodermoabrasión con equipo la puede hacer cualquier esteticista con licencia o solo con supervisión.",
       "fuente": "¿Peeling, dermaplaning e hidrodermoabrasión se dejan para cualquier esteticista con licencia o solo con supervisión?"
+     }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Cuidado cosmético de la piel, no tratamiento médico; quién puede hacer peeling y dermaplaning en PA está por verificar.",
+      "campo": "sensible"
      }
     ]
    }
@@ -8123,6 +8254,18 @@
        "marcas": [
         "licencia",
         "consulta_previa"
+       ],
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "Mismo alcance del peeling en PA (esteticista con licencia o con supervisión), aquí sobre piel con brotes.",
+         "campo": "revisar"
+        },
+        {
+         "estado": "PA",
+         "regla": "quién puede hacer peeling y dermaplaning en PA está por verificar. (Sensible de NEG-BELL-23)",
+         "campo": "fuente"
+        }
        ]
       },
       "revisar": "Mismo alcance del peeling en PA (esteticista con licencia o con supervisión), aquí sobre piel con brotes.",
@@ -8483,6 +8626,13 @@
        "extra": true
       }
      }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "El masaje no es tratamiento médico; el prenatal solo con visto bueno del médico; en PA el masaje requiere licencia de terapeuta de masaje.",
+      "campo": "sensible"
+     }
     ]
    }
   },
@@ -8798,6 +8948,13 @@
        "extra": true
       }
      }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "El masaje no es tratamiento médico; en PA requiere licencia de terapeuta de masaje.",
+      "campo": "sensible"
+     }
     ]
    }
   },
@@ -9087,6 +9244,13 @@
        "forma": "extra",
        "extra": true
       }
+     }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "El masaje no es tratamiento médico ni rehabilitación; en PA requiere licencia de terapeuta de masaje.",
+      "campo": "sensible"
      }
     ]
    }
@@ -9382,10 +9546,29 @@
        "forma": "fijo",
        "marcas": [
         "licencia"
+       ],
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "Quién puede operar equipos de presoterapia en PA y si hace falta supervisión.",
+         "campo": "revisar"
+        },
+        {
+         "estado": "PA",
+         "regla": "¿Se dejan en 30 los equipos de moldeamiento (...) y la presoterapia de 28, o se quitan hasta confirmar quién puede operarlos en PA?",
+         "campo": "fuente"
+        }
        ]
       },
       "revisar": "Quién puede operar equipos de presoterapia en PA y si hace falta supervisión.",
       "fuente": "¿Se dejan en 30 los equipos de moldeamiento (...) y la presoterapia de 28, o se quitan hasta confirmar quién puede operarlos en PA?"
+     }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "No es tratamiento médico; el masaje postoperatorio solo con visto bueno del médico; sin promesas de resultados ni de recuperación; en PA requiere licencia de terapeuta de masaje.",
+      "campo": "sensible"
      }
     ]
    }
@@ -9724,6 +9907,13 @@
        ]
       }
      }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "El sauna y las envolturas no son tratamiento médico ni sirven para bajar de peso; sin promesas de salud; la parte de masaje exige licencia de terapeuta de masaje en PA.",
+      "campo": "sensible"
+     }
     ]
    }
   },
@@ -9937,6 +10127,18 @@
        "forma": "fijo",
        "marcas": [
         "licencia"
+       ],
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "Quién puede operar equipos de presoterapia en PA.",
+         "campo": "revisar"
+        },
+        {
+         "estado": "PA",
+         "regla": "Solo uso cosmético; sin promesas de medidas (...); quién puede operar los equipos en PA está por verificar.",
+         "campo": "fuente"
+        }
        ]
       },
       "revisar": "Quién puede operar equipos de presoterapia en PA.",
@@ -9971,6 +10173,18 @@
        "marcas": [
         "licencia",
         "consulta_previa"
+       ],
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "Quién puede operar equipos de ultrasonido corporal en PA y con qué licencia o supervisión.",
+         "campo": "revisar"
+        },
+        {
+         "estado": "PA",
+         "regla": "¿Cavitación, radiofrecuencia y vacumterapia se dejan o se quitan hasta verificar quién puede operar esos equipos en PA?",
+         "campo": "fuente"
+        }
        ]
       },
       "revisar": "Quién puede operar equipos de ultrasonido corporal en PA y con qué licencia o supervisión.",
@@ -10005,6 +10219,18 @@
        "marcas": [
         "licencia",
         "consulta_previa"
+       ],
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "Quién puede operar equipos de radiofrecuencia corporal en PA y con qué licencia o supervisión.",
+         "campo": "revisar"
+        },
+        {
+         "estado": "PA",
+         "regla": "¿Cavitación, radiofrecuencia y vacumterapia se dejan o se quitan hasta verificar quién puede operar esos equipos en PA?",
+         "campo": "fuente"
+        }
        ]
       },
       "revisar": "Quién puede operar equipos de radiofrecuencia corporal en PA y con qué licencia o supervisión.",
@@ -10039,7 +10265,19 @@
        "marcas": [
         "licencia"
        ],
-       "alias": "vacuoterapia"
+       "alias": "vacuoterapia",
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "Quién puede operar equipos de vacío corporal en PA y con qué licencia.",
+         "campo": "revisar"
+        },
+        {
+         "estado": "PA",
+         "regla": "¿Cavitación, radiofrecuencia y vacumterapia se dejan o se quitan hasta verificar quién puede operar esos equipos en PA?",
+         "campo": "fuente"
+        }
+       ]
       },
       "revisar": "Quién puede operar equipos de vacío corporal en PA y con qué licencia.",
       "fuente": "¿Cavitación, radiofrecuencia y vacumterapia se dejan o se quitan hasta verificar quién puede operar esos equipos en PA?"
@@ -10078,10 +10316,29 @@
        "marcas": [
         "licencia",
         "consulta_previa"
+       ],
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "quién puede operar los equipos en PA está por verificar.",
+         "campo": "fuente"
+        }
        ]
       },
       "revisar": "Mismo alcance de los equipos: el paquete puede incluir cavitación, radiofrecuencia o vacumterapia.",
       "fuente": "quién puede operar los equipos en PA está por verificar."
+     }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Solo uso cosmético; sin promesas de medidas, de bajar de peso ni de resultados; quién puede operar los equipos en PA está por verificar.",
+      "campo": "sensible"
+     },
+     {
+      "estado": "PA",
+      "regla": "¿Cavitación, radiofrecuencia y vacumterapia se dejan o se quitan hasta verificar quién puede operar esos equipos en PA?",
+      "campo": "dudas"
      }
     ]
    }
@@ -10433,6 +10690,23 @@
        "extra": true
       }
      }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "En PA tatuar a un menor de 18 sin el consentimiento y la presencia del tutor es delito; la app pide confirmar 18 años. Permiso del negocio por verificar.",
+      "campo": "sensible"
+     },
+     {
+      "estado": "PA",
+      "regla": "¿Qué permiso exige PA a un estudio de tatuajes? Dejé permiso_tatuaje como dato por confirmar.",
+      "campo": "dudas"
+     },
+     {
+      "estado": "PA",
+      "regla": "¿Aceptamos menores con consentimiento y tutor presente, como permite PA, o todo queda solo 18+?",
+      "campo": "dudas"
+     }
     ]
    }
   },
@@ -10514,6 +10788,13 @@
        ],
        "marcas": [
         "18+"
+       ],
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "Si en PA se puede perforar el lóbulo a bebés y menores con el tutor presente.",
+         "campo": "revisar"
+        }
        ]
       },
       "revisar": "Si en PA se puede perforar el lóbulo a bebés y menores con el tutor presente.",
@@ -10725,6 +11006,23 @@
        "forma": "extra",
        "extra": true
       }
+     }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "La regla de perforación a menores en PA está por verificar; todo queda como 18+ y la app pide confirmar 18 años o tutor presente donde la ley lo permita.",
+      "campo": "sensible"
+     },
+     {
+      "estado": "PA",
+      "regla": "¿En PA se permite perforar a menores solo en el lóbulo y con el tutor presente? Dejé todo en 18+ hasta confirmarlo.",
+      "campo": "dudas"
+     },
+     {
+      "estado": "PA",
+      "regla": "¿Qué permiso exige PA para perforar? Dejé permiso_perforacion como dato por confirmar.",
+      "campo": "dudas"
      }
     ]
    }
@@ -11947,6 +12245,23 @@
         ]
        }
       }
+     ],
+     "normas": [
+      {
+       "estado": "PA",
+       "regla": "Quién puede operar láser de depilación en PA (esteticista, técnico con supervisión médica o clínica) está por verificar; sin promesas de resultados.",
+       "campo": "sensible"
+      },
+      {
+       "estado": "PA",
+       "regla": "Quién puede operar láser de depilación en PA: esteticista, técnico con supervisión médica o solo clínica.",
+       "campo": "revisar"
+      },
+      {
+       "estado": "PA",
+       "regla": "Quién puede operar láser de depilación en PA (esteticista, técnico con supervisión médica o clínica) está por verificar; sin promesas de resultados.",
+       "campo": "fuente"
+      }
      ]
     },
     "revisar": "Quién puede operar láser de depilación en PA: esteticista, técnico con supervisión médica o solo clínica.",
@@ -12155,6 +12470,28 @@
         "forma": "extra",
         "extra": true
        }
+      }
+     ],
+     "normas": [
+      {
+       "estado": "PA",
+       "regla": "Quién puede hacer blanqueamiento dental en PA está por verificar (puede ser práctica dental; fuera de un consultorio lo usual es que el cliente se aplique el gel); todo se describe como cosmético y sin consejo dental.",
+       "campo": "sensible"
+      },
+      {
+       "estado": "PA",
+       "regla": "¿Dejamos el blanqueamiento dental solo para negocios que declaren supervisión o licencia, ya que en PA puede ser práctica dental?",
+       "campo": "dudas"
+      },
+      {
+       "estado": "PA",
+       "regla": "Si el blanqueamiento dental fuera de un consultorio es práctica dental en PA y quién puede hacerlo.",
+       "campo": "revisar"
+      },
+      {
+       "estado": "PA",
+       "regla": "Quién puede hacer blanqueamiento dental en PA está por verificar (puede ser práctica dental; fuera de un consultorio lo usual es que el cliente se aplique el gel)",
+       "campo": "fuente"
       }
      ]
     },
@@ -12406,6 +12743,23 @@
         "forma": "extra",
         "extra": true
        }
+      }
+     ],
+     "normas": [
+      {
+       "estado": "PA",
+       "regla": "Quién puede operar láser de borrado en PA está por verificar (puede exigir supervisión médica); sin promesas de borrado total ni de número de sesiones.",
+       "campo": "sensible"
+      },
+      {
+       "estado": "PA",
+       "regla": "Quién puede operar láser de borrado de tatuajes en PA y si exige supervisión médica.",
+       "campo": "revisar"
+      },
+      {
+       "estado": "PA",
+       "regla": "Quién puede operar láser de borrado en PA está por verificar (puede exigir supervisión médica)",
+       "campo": "fuente"
       }
      ]
     },
@@ -12728,6 +13082,28 @@
         ]
        }
       }
+     ],
+     "normas": [
+      {
+       "estado": "PA",
+       "regla": "Quién puede hacer maquillaje permanente en PA está por verificar (puede contar como tatuaje cosmético); la pregunta de contraindicaciones es cerrada y opcional.",
+       "campo": "sensible"
+      },
+      {
+       "estado": "PA",
+       "regla": "¿El maquillaje permanente en PA exige permiso de tatuaje, licencia de estética o ambos? Dejé los dos como datos.",
+       "campo": "dudas"
+      },
+      {
+       "estado": "PA",
+       "regla": "Si el maquillaje permanente en PA cuenta como tatuaje cosmético y exige permiso de tatuaje, licencia de estética o ambos.",
+       "campo": "revisar"
+      },
+      {
+       "estado": "PA",
+       "regla": "Quién puede hacer maquillaje permanente en PA está por verificar (puede contar como tatuaje cosmético)",
+       "campo": "fuente"
+      }
      ]
     },
     "revisar": "Si el maquillaje permanente en PA cuenta como tatuaje cosmético y exige permiso de tatuaje, licencia de estética o ambos.",
@@ -12894,6 +13270,28 @@
         "seccion": "Consultas",
         "forma": "cons"
        }
+      }
+     ],
+     "normas": [
+      {
+       "estado": "PA",
+       "regla": "Sin promesas de bajar de peso ni de tratar condiciones; la primera consulta dice que quien tiene una condición debe ver a su médico. El título de nutricionista en PA está por verificar.",
+       "campo": "sensible"
+      },
+      {
+       "estado": "PA",
+       "regla": "En PA el título de dietista o nutricionista está protegido: ¿pedimos que el negocio lo declare o admitimos coaches de alimentación?",
+       "campo": "dudas"
+      },
+      {
+       "estado": "PA",
+       "regla": "Título protegido de dietista o nutricionista en PA: si un coach de alimentación puede ofrecer estas consultas y cómo se nombran.",
+       "campo": "revisar"
+      },
+      {
+       "estado": "PA",
+       "regla": "El título de nutricionista en PA está por verificar. / en PA el título de dietista está protegido.",
+       "campo": "fuente"
       }
      ]
     },
@@ -13346,6 +13744,28 @@
          "domicilio"
         ]
        }
+      }
+     ],
+     "normas": [
+      {
+       "estado": "PA",
+       "regla": "Quién puede dar servicios de belleza a domicilio en PA está por verificar (licencia de cosmetología móvil); el masaje solo con licencia de masaje.",
+       "campo": "sensible"
+      },
+      {
+       "estado": "PA",
+       "regla": "En PA ¿hace falta una licencia especial para dar servicios de belleza a domicilio? Dejé licencia_cosmetologia como dato.",
+       "campo": "dudas"
+      },
+      {
+       "estado": "PA",
+       "regla": "Si PA exige licencia de cosmetología móvil o permiso especial para dar servicios de belleza a domicilio.",
+       "campo": "revisar"
+      },
+      {
+       "estado": "PA",
+       "regla": "Quién puede dar servicios de belleza a domicilio en PA está por verificar (licencia de cosmetología móvil)",
+       "campo": "fuente"
       }
      ]
     },

@@ -143,7 +143,13 @@
        "gobierno",
        "documentos"
       ],
-      "alias": "ciudadanía americana, naturalización"
+      "alias": "ciudadanía americana, naturalización",
+      "normas": [
+       {
+        "ambito": "US",
+        "regla": "Los trámites de inmigración ante USCIS (Servicio de Ciudadanía e Inmigración de EE. UU.) son federales y valen en todos los estados."
+       }
+      ]
      }
     },
     {
@@ -176,7 +182,13 @@
        "gobierno",
        "documentos"
       ],
-      "alias": "renovar residencia, tarjeta verde"
+      "alias": "renovar residencia, tarjeta verde",
+      "normas": [
+       {
+        "ambito": "US",
+        "regla": "Los trámites de inmigración ante USCIS (Servicio de Ciudadanía e Inmigración de EE. UU.) son federales y valen en todos los estados."
+       }
+      ]
      }
     },
     {
@@ -204,7 +216,13 @@
        "gobierno",
        "documentos"
       ],
-      "alias": "pedir a un familiar"
+      "alias": "pedir a un familiar",
+      "normas": [
+       {
+        "ambito": "US",
+        "regla": "Los trámites de inmigración ante USCIS (Servicio de Ciudadanía e Inmigración de EE. UU.) son federales y valen en todos los estados."
+       }
+      ]
      }
     },
     {
@@ -232,7 +250,13 @@
        "gobierno",
        "documentos"
       ],
-      "alias": "permiso de trabajo, EAD"
+      "alias": "permiso de trabajo, EAD",
+      "normas": [
+       {
+        "ambito": "US",
+        "regla": "Los trámites de inmigración ante USCIS (Servicio de Ciudadanía e Inmigración de EE. UU.) son federales y valen en todos los estados."
+       }
+      ]
      }
     },
     {
@@ -260,7 +284,13 @@
        "gobierno",
        "documentos"
       ],
-      "alias": "residencia por matrimonio"
+      "alias": "residencia por matrimonio",
+      "normas": [
+       {
+        "ambito": "US",
+        "regla": "Los trámites de inmigración ante USCIS (Servicio de Ciudadanía e Inmigración de EE. UU.) son federales y valen en todos los estados."
+       }
+      ]
      }
     },
     {
@@ -285,6 +315,12 @@
        "licencia",
        "gobierno",
        "documentos"
+      ],
+      "normas": [
+       {
+        "ambito": "US",
+        "regla": "Los trámites de inmigración ante USCIS (Servicio de Ciudadanía e Inmigración de EE. UU.) son federales y valen en todos los estados."
+       }
       ]
      }
     },
@@ -306,7 +342,13 @@
        "gobierno",
        "documentos"
       ],
-      "alias": "perdón, waiver"
+      "alias": "perdón, waiver",
+      "normas": [
+       {
+        "ambito": "US",
+        "regla": "Los trámites de inmigración ante USCIS (Servicio de Ciudadanía e Inmigración de EE. UU.) son federales y valen en todos los estados."
+       }
+      ]
      }
     },
     {
@@ -330,6 +372,12 @@
       "marcas": [
        "licencia",
        "documentos"
+      ],
+      "normas": [
+       {
+        "ambito": "US",
+        "regla": "Los trámites de inmigración ante USCIS (Servicio de Ciudadanía e Inmigración de EE. UU.) son federales y valen en todos los estados."
+       }
       ]
      }
     },
@@ -442,8 +490,20 @@
        "marcas": [
         "licencia",
         "documentos"
+       ],
+       "normas": [
+        {
+         "ambito": "US",
+         "regla": "Los trámites de inmigración ante USCIS (Servicio de Ciudadanía e Inmigración de EE. UU.) son federales y valen en todos los estados."
+        }
        ]
       }
+     }
+    ],
+    "normas": [
+     {
+      "ambito": "US",
+      "regla": "Los trámites de inmigración ante USCIS (Servicio de Ciudadanía e Inmigración de EE. UU.) son federales y valen en todos los estados."
      }
     ]
    }
@@ -544,7 +604,13 @@
       "marcas": [
        "no_legal"
       ],
-      "alias": "fotos de pasaporte"
+      "alias": "fotos de pasaporte",
+      "normas": [
+       {
+        "ambito": "US",
+        "regla": "Los trámites de inmigración ante USCIS (Servicio de Ciudadanía e Inmigración de EE. UU.) son federales y valen en todos los estados."
+       }
+      ]
      }
     },
     {
@@ -552,8 +618,8 @@
      "es": "Notarización de firma",
      "en": "Signature notarization",
      "desc": {
-      "es": "Notarización de tu firma ante un notary public con comisión en Pensilvania; llevas tu identificación con foto vigente.",
-      "en": "Notarization of your signature before a commissioned Pennsylvania notary public; bring valid photo ID."
+      "es": "Notarización de tu firma ante un notary public con comisión vigente en tu estado; llevas tu identificación con foto vigente.",
+      "en": "Notarization of your signature before a notary public commissioned in your state; bring valid photo ID."
      },
      "kind": "walk",
      "dur": null,
@@ -571,6 +637,20 @@
        "licencia",
        "no_legal",
        "documentos"
+      ],
+      "normas": [
+       {
+        "estado": "PA",
+        "regla": "La notarización exige un notary public con comisión vigente de Pensilvania.",
+        "texto_original": {
+         "es": {
+          "desc": "Notarización de tu firma ante un notary public con comisión en Pensilvania; llevas tu identificación con foto vigente."
+         },
+         "en": {
+          "desc": "Notarization of your signature before a commissioned Pennsylvania notary public; bring valid photo ID."
+         }
+        }
+       }
       ]
      }
     }
@@ -761,11 +841,11 @@
      },
      {
       "key": "apostilla_del_estado_de_pa",
-      "es": "Apostilla del estado de PA",
-      "en": "Pennsylvania apostille",
+      "es": "Apostilla del estado",
+      "en": "State apostille",
       "desc": {
-       "es": "Gestión de la apostilla del Departamento de Estado de Pensilvania para usar tus documentos en otro país; la tarifa va aparte.",
-       "en": "Handling the Pennsylvania Department of State apostille for documents to be used in another country; the government fee is separate."
+       "es": "Gestión de la apostilla de la oficina estatal que la emite para usar tus documentos en otro país; la tarifa va aparte.",
+       "en": "Handling the apostille from the state office that issues it for documents to be used in another country; the government fee is separate."
       },
       "kind": "desde",
       "dur": null,
@@ -790,7 +870,23 @@
         "gobierno",
         "documentos"
        ],
-       "alias": "apostillar"
+       "alias": "apostillar",
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "La apostilla de documentos de Pensilvania la emite el Departamento de Estado de Pensilvania.",
+         "texto_original": {
+          "es": {
+           "nombre": "Apostilla del estado de PA",
+           "desc": "Gestión de la apostilla del Departamento de Estado de Pensilvania para usar tus documentos en otro país; la tarifa va aparte."
+          },
+          "en": {
+           "nombre": "Pennsylvania apostille",
+           "desc": "Handling the Pennsylvania Department of State apostille for documents to be used in another country; the government fee is separate."
+          }
+         }
+        }
+       ]
       }
      },
      {
@@ -824,6 +920,12 @@
         "documentos"
        ]
       }
+     }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "La notarización exige comisión vigente de Pensilvania."
      }
     ]
    }
@@ -1138,8 +1240,8 @@
      "dur": null,
      "preguntas": [
       {
-       "es": "¿La otra parte vive en Pensilvania?",
-       "en": "Does the other parent live in Pennsylvania?"
+       "es": "¿En qué estado vive la otra parte?",
+       "en": "In which state does the other parent live?"
       }
      ],
      "fuera": {
@@ -1155,7 +1257,21 @@
        "licencia",
        "documentos"
       ],
-      "alias": "manutención, child support"
+      "alias": "manutención, child support",
+      "normas": [
+       {
+        "estado": "PA",
+        "regla": "Las cortes de Pensilvania solo deciden la pensión si tienen competencia sobre la otra parte, por eso se preguntaba si vive en Pensilvania.",
+        "texto_original": {
+         "es": {
+          "pregunta1": "¿La otra parte vive en Pensilvania?"
+         },
+         "en": {
+          "pregunta1": "Does the other parent live in Pennsylvania?"
+         }
+        }
+       }
+      ]
      }
     },
     {
@@ -1170,8 +1286,8 @@
      "dur": null,
      "preguntas": [
       {
-       "es": "¿Los hijos viven en Pensilvania desde hace 6 meses o más?",
-       "en": "Have the children lived in Pennsylvania for 6 months or more?"
+       "es": "¿Los hijos viven en tu estado desde hace 6 meses o más?",
+       "en": "Have the children lived in your state for 6 months or more?"
       }
      ],
      "fuera": {
@@ -1187,7 +1303,21 @@
        "licencia",
        "documentos"
       ],
-      "alias": "custody, visitas de los hijos"
+      "alias": "custody, visitas de los hijos",
+      "normas": [
+       {
+        "estado": "PA",
+        "regla": "Las cortes de Pensilvania deciden la custodia cuando los hijos viven en el estado desde hace 6 meses o más, o cuando la otra parte vive allí.",
+        "texto_original": {
+         "es": {
+          "pregunta1": "¿Los hijos viven en Pensilvania desde hace 6 meses o más?"
+         },
+         "en": {
+          "pregunta1": "Have the children lived in Pennsylvania for 6 months or more?"
+         }
+        }
+       }
+      ]
      }
     },
     {
@@ -1264,8 +1394,8 @@
      "es": "Orden de protección",
      "en": "Protection order",
      "desc": {
-      "es": "Solicitud o defensa de una orden de protección (PFA) y representación en la audiencia ante el juez.",
-      "en": "Filing for or defending a protection from abuse order (PFA) and representation at the hearing."
+      "es": "Solicitud o defensa de una orden de protección y representación en la audiencia ante el juez.",
+      "en": "Filing for or defending a protection order and representation at the hearing."
      },
      "kind": "cotiza",
      "dur": null,
@@ -1282,7 +1412,21 @@
        "remoto",
        "documentos"
       ],
-      "alias": "PFA, restraining order"
+      "alias": "PFA, restraining order",
+      "normas": [
+       {
+        "estado": "PA",
+        "regla": "En Pensilvania la orden de protección contra el abuso se llama PFA (Protection From Abuse).",
+        "texto_original": {
+         "es": {
+          "desc": "Solicitud o defensa de una orden de protección (PFA) y representación en la audiencia ante el juez."
+         },
+         "en": {
+          "desc": "Filing for or defending a protection from abuse order (PFA) and representation at the hearing."
+         }
+        }
+       }
+      ]
      }
     },
     {
@@ -1507,8 +1651,8 @@
      "dur": null,
      "preguntas": [
       {
-       "es": "¿Los hijos viven en Pensilvania desde hace 6 meses o más?",
-       "en": "Have the children lived in Pennsylvania for 6 months or more?"
+       "es": "¿Los hijos viven en tu estado desde hace 6 meses o más?",
+       "en": "Have the children lived in your state for 6 months or more?"
       }
      ],
      "fuera": {
@@ -1524,7 +1668,21 @@
        "licencia",
        "documentos"
       ],
-      "alias": "custody, visitas de los hijos"
+      "alias": "custody, visitas de los hijos",
+      "normas": [
+       {
+        "estado": "PA",
+        "regla": "Las cortes de Pensilvania deciden la custodia cuando los hijos viven en el estado desde hace 6 meses o más, o cuando la otra parte vive allí.",
+        "texto_original": {
+         "es": {
+          "pregunta1": "¿Los hijos viven en Pensilvania desde hace 6 meses o más?"
+         },
+         "en": {
+          "pregunta1": "Have the children lived in Pennsylvania for 6 months or more?"
+         }
+        }
+       }
+      ]
      }
     },
     {
@@ -1539,8 +1697,8 @@
      "dur": null,
      "preguntas": [
       {
-       "es": "¿La otra parte vive en Pensilvania?",
-       "en": "Does the other parent live in Pennsylvania?"
+       "es": "¿En qué estado vive la otra parte?",
+       "en": "In which state does the other parent live?"
       }
      ],
      "fuera": {
@@ -1556,7 +1714,21 @@
        "licencia",
        "documentos"
       ],
-      "alias": "manutención, child support"
+      "alias": "manutención, child support",
+      "normas": [
+       {
+        "estado": "PA",
+        "regla": "Las cortes de Pensilvania solo deciden la pensión si tienen competencia sobre la otra parte, por eso se preguntaba si vive en Pensilvania.",
+        "texto_original": {
+         "es": {
+          "pregunta1": "¿La otra parte vive en Pensilvania?"
+         },
+         "en": {
+          "pregunta1": "Does the other parent live in Pennsylvania?"
+         }
+        }
+       }
+      ]
      }
     },
     {
@@ -1695,8 +1867,8 @@
      "dur": null,
      "preguntas": [
       {
-       "es": "¿El caso está en Pensilvania o en otro estado?",
-       "en": "Is the case in Pennsylvania or another state?"
+       "es": "¿En qué estado está el caso?",
+       "en": "In which state is the case?"
       }
      ],
      "fuera": {
@@ -1705,7 +1877,21 @@
        "licencia",
        "documentos"
       ],
-      "alias": "delito menor"
+      "alias": "delito menor",
+      "normas": [
+       {
+        "estado": "PA",
+        "regla": "El servicio se pensó para casos en cortes de Pensilvania; otros estados tienen cortes y reglas distintas.",
+        "texto_original": {
+         "es": {
+          "pregunta1": "¿El caso está en Pensilvania o en otro estado?"
+         },
+         "en": {
+          "pregunta1": "Is the case in Pennsylvania or another state?"
+         }
+        }
+       }
+      ]
      }
     },
     {
@@ -1720,8 +1906,8 @@
      "dur": null,
      "preguntas": [
       {
-       "es": "¿El caso está en Pensilvania o en otro estado?",
-       "en": "Is the case in Pennsylvania or another state?"
+       "es": "¿En qué estado está el caso?",
+       "en": "In which state is the case?"
       }
      ],
      "fuera": {
@@ -1730,16 +1916,30 @@
        "licencia",
        "documentos"
       ],
-      "alias": "delito grave, felony"
+      "alias": "delito grave, felony",
+      "normas": [
+       {
+        "estado": "PA",
+        "regla": "El servicio se pensó para casos en cortes de Pensilvania; otros estados tienen cortes y reglas distintas.",
+        "texto_original": {
+         "es": {
+          "pregunta1": "¿El caso está en Pensilvania o en otro estado?"
+         },
+         "en": {
+          "pregunta1": "Is the case in Pennsylvania or another state?"
+         }
+        }
+       }
+      ]
      }
     },
     {
      "key": "programa_ard",
-     "es": "Programa ARD",
-     "en": "ARD program",
+     "es": "Programa de desvío",
+     "en": "Diversion program",
      "desc": {
-      "es": "Solicitud de ingreso al programa de rehabilitación acelerada (ARD) de Pensilvania y seguimiento.",
-      "en": "Application to the Pennsylvania Accelerated Rehabilitative Disposition (ARD) program and follow-up."
+      "es": "Solicitud de ingreso a un programa estatal de desvío o rehabilitación en lugar de juicio, y seguimiento.",
+      "en": "Application to a state diversion or rehabilitation program instead of trial, and follow-up."
      },
      "kind": "cotiza",
      "dur": null,
@@ -1749,7 +1949,23 @@
       "marcas": [
        "licencia"
       ],
-      "alias": "ARD, rehabilitación acelerada"
+      "alias": "ARD, rehabilitación acelerada",
+      "normas": [
+       {
+        "estado": "PA",
+        "regla": "ARD (Accelerated Rehabilitative Disposition) es el programa de desvío penal de las cortes de Pensilvania.",
+        "texto_original": {
+         "es": {
+          "nombre": "Programa ARD",
+          "desc": "Solicitud de ingreso al programa de rehabilitación acelerada (ARD) de Pensilvania y seguimiento."
+         },
+         "en": {
+          "nombre": "ARD program",
+          "desc": "Application to the Pennsylvania Accelerated Rehabilitative Disposition (ARD) program and follow-up."
+         }
+        }
+       }
+      ]
      }
     },
     {
@@ -1987,8 +2203,8 @@
      "es": "Restablecimiento de licencia",
      "en": "License reinstatement",
      "desc": {
-      "es": "Trámite ante PennDOT para pedir que te devuelvan la licencia una vez cumplidos los requisitos.",
-      "en": "Procedure before PennDOT to ask for your license back once requirements are met."
+      "es": "Trámite ante la agencia estatal de licencias de manejo para pedir que te devuelvan la licencia una vez cumplidos los requisitos.",
+      "en": "Procedure before the state driver licensing agency to ask for your license back once requirements are met."
      },
      "kind": "fijo",
      "dur": null,
@@ -2000,7 +2216,21 @@
        "gobierno",
        "documentos"
       ],
-      "alias": "recuperar la licencia"
+      "alias": "recuperar la licencia",
+      "normas": [
+       {
+        "estado": "PA",
+        "regla": "En Pensilvania la licencia de manejar la suspende y la restablece PennDOT (Departamento de Transporte de Pensilvania).",
+        "texto_original": {
+         "es": {
+          "desc": "Trámite ante PennDOT para pedir que te devuelvan la licencia una vez cumplidos los requisitos."
+         },
+         "en": {
+          "desc": "Procedure before PennDOT to ask for your license back once requirements are met."
+         }
+        }
+       }
+      ]
      }
     },
     {
@@ -2008,15 +2238,15 @@
      "es": "Licencia ocupacional limitada",
      "en": "Occupational limited license",
      "desc": {
-      "es": "Petición a PennDOT para manejar al trabajo o a la escuela durante una suspensión; la tarifa del gobierno va aparte.",
-      "en": "Petition to PennDOT to drive to work or school during a suspension; the government fee is separate."
+      "es": "Petición a la agencia estatal de licencias de manejo para manejar al trabajo o a la escuela durante una suspensión; la tarifa del gobierno va aparte.",
+      "en": "Petition to the state driver licensing agency to drive to work or school during a suspension; the government fee is separate."
      },
      "kind": "fijo",
      "dur": null,
      "preguntas": [
       {
-       "es": "¿Qué fecha tiene la carta de suspensión de PennDOT?",
-       "en": "What date is on the PennDOT suspension letter?"
+       "es": "¿Qué fecha tiene la carta de suspensión de la licencia?",
+       "en": "What date is on the license suspension letter?"
       }
      ],
      "fuera": {
@@ -2026,7 +2256,23 @@
        "gobierno",
        "documentos"
       ],
-      "alias": "OLL, licencia para ir al trabajo"
+      "alias": "OLL, licencia para ir al trabajo",
+      "normas": [
+       {
+        "estado": "PA",
+        "regla": "En Pensilvania PennDOT puede dar una licencia limitada para manejar al trabajo o a la escuela durante una suspensión.",
+        "texto_original": {
+         "es": {
+          "desc": "Petición a PennDOT para manejar al trabajo o a la escuela durante una suspensión; la tarifa del gobierno va aparte.",
+          "pregunta1": "¿Qué fecha tiene la carta de suspensión de PennDOT?"
+         },
+         "en": {
+          "desc": "Petition to PennDOT to drive to work or school during a suspension; the government fee is separate.",
+          "pregunta1": "What date is on the PennDOT suspension letter?"
+         }
+        }
+       }
+      ]
      }
     },
     {
@@ -2034,15 +2280,15 @@
      "es": "Apelación de suspensión de licencia",
      "en": "License suspension appeal",
      "desc": {
-      "es": "Apelación ante la corte del condado cuando PennDOT te suspende la licencia; el plazo para apelar es corto.",
-      "en": "Appeal to the county court when PennDOT suspends your license; the deadline to appeal is short."
+      "es": "Apelación ante la corte cuando el estado te suspende la licencia de manejar; el plazo para apelar es corto.",
+      "en": "Appeal to the court when the state suspends your driver license; the deadline to appeal is short."
      },
      "kind": "cotiza",
      "dur": null,
      "preguntas": [
       {
-       "es": "¿Qué fecha tiene la carta de PennDOT?",
-       "en": "What date is on the PennDOT letter?"
+       "es": "¿Qué fecha tiene la carta del estado?",
+       "en": "What date is on the state's letter?"
       }
      ],
      "fuera": {
@@ -2051,7 +2297,24 @@
        "licencia",
        "documentos"
       ],
-      "alias": "apelar suspensión de PennDOT"
+      "alias": "apelar suspensión de licencia",
+      "normas": [
+       {
+        "estado": "PA",
+        "regla": "En Pensilvania la suspensión de PennDOT se apela ante la corte del condado y el plazo es corto.",
+        "texto_original": {
+         "es": {
+          "desc": "Apelación ante la corte del condado cuando PennDOT te suspende la licencia; el plazo para apelar es corto.",
+          "pregunta1": "¿Qué fecha tiene la carta de PennDOT?"
+         },
+         "en": {
+          "desc": "Appeal to the county court when PennDOT suspends your license; the deadline to appeal is short.",
+          "pregunta1": "What date is on the PennDOT letter?"
+         }
+        },
+        "alias_original": "apelar suspensión de PennDOT"
+       }
+      ]
      }
     },
     {
@@ -2130,8 +2393,8 @@
       "dur": 15,
       "preguntas": [
        {
-        "es": "¿La multa es de Pensilvania o de otro estado?",
-        "en": "Is the ticket from Pennsylvania or another state?"
+        "es": "¿De qué estado es la multa?",
+        "en": "Which state is the ticket from?"
        }
       ],
       "fuera": {
@@ -2141,7 +2404,21 @@
         "licencia",
         "remoto"
        ],
-       "alias": "revisar multa"
+       "alias": "revisar multa",
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "La revisión se pensó para multas de tránsito de Pensilvania; otros estados tienen reglas y plazos distintos.",
+         "texto_original": {
+          "es": {
+           "pregunta1": "¿La multa es de Pensilvania o de otro estado?"
+          },
+          "en": {
+           "pregunta1": "Is the ticket from Pennsylvania or another state?"
+          }
+         }
+        }
+       ]
       }
      },
      {
@@ -3272,8 +3549,8 @@
      "dur": 45,
      "preguntas": [
       {
-       "es": "¿El testamento que tienes se hizo en Pensilvania?",
-       "en": "Was your current will made in Pennsylvania?"
+       "es": "¿En qué estado se hizo el testamento que tienes?",
+       "en": "In which state was your current will made?"
       }
      ],
      "fuera": {
@@ -3289,7 +3566,21 @@
        "licencia",
        "documentos"
       ],
-      "alias": "cambiar testamento"
+      "alias": "cambiar testamento",
+      "normas": [
+       {
+        "estado": "PA",
+        "regla": "La actualización se pensó para testamentos hechos bajo las reglas de Pensilvania; otros estados exigen requisitos distintos.",
+        "texto_original": {
+         "es": {
+          "pregunta1": "¿El testamento que tienes se hizo en Pensilvania?"
+         },
+         "en": {
+          "pregunta1": "Was your current will made in Pennsylvania?"
+         }
+        }
+       }
+      ]
      }
     },
     {
@@ -3351,8 +3642,8 @@
      "es": "Sucesión de un familiar fallecido",
      "en": "Estate of a deceased relative",
      "desc": {
-      "es": "Trámite ante el registro de testamentos para administrar y repartir los bienes de quien falleció.",
-      "en": "Procedure before the register of wills to administer and distribute a deceased person's property."
+      "es": "Trámite ante el tribunal de sucesiones (probate) para administrar y repartir los bienes de quien falleció.",
+      "en": "Procedure before the probate court to administer and distribute a deceased person's property."
      },
      "kind": "cotiza",
      "dur": null,
@@ -3369,7 +3660,21 @@
        "gobierno",
        "documentos"
       ],
-      "alias": "probate, herencia"
+      "alias": "probate, herencia",
+      "normas": [
+       {
+        "estado": "PA",
+        "regla": "En Pensilvania la sucesión se tramita ante el Register of Wills (registro de testamentos) del condado.",
+        "texto_original": {
+         "es": {
+          "desc": "Trámite ante el registro de testamentos para administrar y repartir los bienes de quien falleció."
+         },
+         "en": {
+          "desc": "Procedure before the register of wills to administer and distribute a deceased person's property."
+         }
+        }
+       }
+      ]
      }
     },
     {
@@ -3482,8 +3787,8 @@
      "es": "Notarización de firma",
      "en": "Signature notarization",
      "desc": {
-      "es": "Notarización de tu firma ante un notary public con comisión en Pensilvania; llevas tu identificación con foto vigente.",
-      "en": "Notarization of your signature before a commissioned Pennsylvania notary public; bring valid photo ID."
+      "es": "Notarización de tu firma ante un notary public con comisión vigente en tu estado; llevas tu identificación con foto vigente.",
+      "en": "Notarization of your signature before a notary public commissioned in your state; bring valid photo ID."
      },
      "kind": "walk",
      "dur": null,
@@ -3501,6 +3806,20 @@
        "licencia",
        "no_legal",
        "documentos"
+      ],
+      "normas": [
+       {
+        "estado": "PA",
+        "regla": "La notarización exige un notary public con comisión vigente de Pensilvania.",
+        "texto_original": {
+         "es": {
+          "desc": "Notarización de tu firma ante un notary public con comisión en Pensilvania; llevas tu identificación con foto vigente."
+         },
+         "en": {
+          "desc": "Notarization of your signature before a commissioned Pennsylvania notary public; bring valid photo ID."
+         }
+        }
+       }
       ]
      }
     }
@@ -3535,11 +3854,11 @@
     "servicios_sin_forma": [
      {
       "key": "apostilla_del_estado_de_pa",
-      "es": "Apostilla del estado de PA",
-      "en": "Pennsylvania apostille",
+      "es": "Apostilla del estado",
+      "en": "State apostille",
       "desc": {
-       "es": "Gestión de la apostilla del Departamento de Estado de Pensilvania para usar tus documentos en otro país; la tarifa va aparte.",
-       "en": "Handling the Pennsylvania Department of State apostille for documents to be used in another country; the government fee is separate."
+       "es": "Gestión de la apostilla de la oficina estatal que la emite para usar tus documentos en otro país; la tarifa va aparte.",
+       "en": "Handling the apostille from the state office that issues it for documents to be used in another country; the government fee is separate."
       },
       "kind": "desde",
       "dur": null,
@@ -3564,7 +3883,23 @@
         "documentos",
         "no_legal"
        ],
-       "alias": "apostillar"
+       "alias": "apostillar",
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "La apostilla de documentos de Pensilvania la emite el Departamento de Estado de Pensilvania.",
+         "texto_original": {
+          "es": {
+           "nombre": "Apostilla del estado de PA",
+           "desc": "Gestión de la apostilla del Departamento de Estado de Pensilvania para usar tus documentos en otro país; la tarifa va aparte."
+          },
+          "en": {
+           "nombre": "Pennsylvania apostille",
+           "desc": "Handling the Pennsylvania Department of State apostille for documents to be used in another country; the government fee is separate."
+          }
+         }
+        }
+       ]
       }
      },
      {
@@ -3572,8 +3907,8 @@
       "es": "Apostilla de acta de nacimiento o matrimonio",
       "en": "Birth or marriage certificate apostille",
       "desc": {
-       "es": "Gestión de la apostilla de un acta de Pensilvania para usarla fuera de Estados Unidos; la tarifa del gobierno va aparte.",
-       "en": "Handling the apostille for a Pennsylvania birth or marriage record for use outside the United States; the government fee is separate."
+       "es": "Gestión de la apostilla de un acta de nacimiento o matrimonio de tu estado para usarla fuera de Estados Unidos; la tarifa del gobierno va aparte.",
+       "en": "Handling the apostille for a birth or marriage record from your state for use outside the United States; the government fee is separate."
       },
       "kind": "desde",
       "dur": null,
@@ -3597,6 +3932,20 @@
         "gobierno",
         "documentos",
         "no_legal"
+       ],
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "La apostilla de actas de nacimiento o matrimonio de Pensilvania la emite el Departamento de Estado de Pensilvania.",
+         "texto_original": {
+          "es": {
+           "desc": "Gestión de la apostilla de un acta de Pensilvania para usarla fuera de Estados Unidos; la tarifa del gobierno va aparte."
+          },
+          "en": {
+           "desc": "Handling the apostille for a Pennsylvania birth or marriage record for use outside the United States; the government fee is separate."
+          }
+         }
+        }
        ]
       }
      },
@@ -3638,8 +3987,8 @@
       "es": "Apostilla de antecedentes penales",
       "en": "Police record check apostille",
       "desc": {
-       "es": "Gestión de la apostilla del reporte de antecedentes de la Policía Estatal de Pensilvania; la tarifa del gobierno va aparte.",
-       "en": "Handling the apostille for a Pennsylvania State Police record check; the government fee is separate."
+       "es": "Gestión de la apostilla del reporte de antecedentes de la policía estatal; la tarifa del gobierno va aparte.",
+       "en": "Handling the apostille for a state police record check; the government fee is separate."
       },
       "kind": "desde",
       "dur": null,
@@ -3658,6 +4007,20 @@
         "gobierno",
         "documentos",
         "no_legal"
+       ],
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "El reporte de antecedentes estatal lo emite la Policía Estatal de Pensilvania y su apostilla va por el Departamento de Estado de Pensilvania.",
+         "texto_original": {
+          "es": {
+           "desc": "Gestión de la apostilla del reporte de antecedentes de la Policía Estatal de Pensilvania; la tarifa del gobierno va aparte."
+          },
+          "en": {
+           "desc": "Handling the apostille for a Pennsylvania State Police record check; the government fee is separate."
+          }
+         }
+        }
        ]
       }
      },
@@ -3724,6 +4087,12 @@
         "gobierno",
         "documentos",
         "no_legal"
+       ],
+       "normas": [
+        {
+         "ambito": "US",
+         "regla": "El reporte de antecedentes del FBI y su apostilla son trámites federales."
+        }
        ]
       }
      },
@@ -4843,10 +5212,34 @@
         "licencia",
         "documentos"
        ],
-       "alias": "auditoría"
+       "alias": "auditoría",
+       "normas": [
+        {
+         "ambito": "US",
+         "regla": "El PTIN es el número que el IRS exige a quien prepara declaraciones pagadas."
+        },
+        {
+         "ambito": "US",
+         "regla": "Los impuestos federales y la representación ante el IRS son federales."
+        }
+       ]
       },
       "revisar": "Qué credencial federal permite representar ante el IRS (CPA, enrolled agent, abogado) y si basta el PTIN.",
       "fuente": "¿La representación ante el IRS se publica solo con CPA, enrolled agent o abogado verificado, y no con PTIN solo?"
+     }
+    ],
+    "normas": [
+     {
+      "ambito": "US",
+      "regla": "El ITIN es un número de identificación de contribuyente que emite el IRS."
+     },
+     {
+      "ambito": "US",
+      "regla": "El PTIN es el número que el IRS exige a quien prepara declaraciones pagadas."
+     },
+     {
+      "ambito": "US",
+      "regla": "Los impuestos federales y la representación ante el IRS son federales."
      }
     ]
    }
@@ -5111,7 +5504,13 @@
         "documentos",
         "no_legal"
        ],
-       "alias": "taxes con itin"
+       "alias": "taxes con itin",
+       "normas": [
+        {
+         "ambito": "US",
+         "regla": "El ITIN es un número de identificación de contribuyente que emite el IRS."
+        }
+       ]
       }
      },
      {
@@ -5229,7 +5628,13 @@
         "licencia",
         "documentos"
        ],
-       "alias": "carta del IRS"
+       "alias": "carta del IRS",
+       "normas": [
+        {
+         "ambito": "US",
+         "regla": "Los impuestos federales y la representación ante el IRS son federales."
+        }
+       ]
       }
      },
      {
@@ -5237,15 +5642,15 @@
       "es": "Declaración de otro estado o de Puerto Rico",
       "en": "Out-of-state or Puerto Rico return",
       "desc": {
-       "es": "Declaración adicional de otro estado o planilla de Puerto Rico cuando trabajaste o viviste fuera de Pensilvania en el año.",
-       "en": "Additional return for another state or Puerto Rico when you worked or lived outside Pennsylvania during the year."
+       "es": "Declaración adicional de otro estado o planilla de Puerto Rico cuando trabajaste o viviste fuera de tu estado de residencia en el año.",
+       "en": "Additional return for another state or Puerto Rico when you worked or lived outside your home state during the year."
       },
       "kind": "desde",
       "dur": 30,
       "preguntas": [
        {
-        "es": "¿Dónde trabajaste o viviste fuera de Pensilvania?",
-        "en": "Where did you work or live outside Pennsylvania?"
+        "es": "¿Dónde trabajaste o viviste fuera de tu estado?",
+        "en": "Where did you work or live outside your state?"
        }
       ],
       "fuera": {
@@ -5256,16 +5661,32 @@
         "licencia",
         "documentos"
        ],
-       "alias": "taxes de otro estado, planilla de Hacienda"
+       "alias": "taxes de otro estado, planilla de Hacienda",
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "Quien reside en Pensilvania presenta la declaración de PA y, además, la de cada otro estado donde trabajó.",
+         "texto_original": {
+          "es": {
+           "desc": "Declaración adicional de otro estado o planilla de Puerto Rico cuando trabajaste o viviste fuera de Pensilvania en el año.",
+           "pregunta1": "¿Dónde trabajaste o viviste fuera de Pensilvania?"
+          },
+          "en": {
+           "desc": "Additional return for another state or Puerto Rico when you worked or lived outside Pennsylvania during the year.",
+           "pregunta1": "Where did you work or live outside Pennsylvania?"
+          }
+         }
+        }
+       ]
       }
      },
      {
       "key": "declaracion_local_de_pensilvania_eit",
-      "es": "Declaración local de Pensilvania (EIT)",
-      "en": "Pennsylvania local earned income tax (EIT)",
+      "es": "Declaración local de impuesto sobre ingresos",
+      "en": "Local earned income tax return",
       "desc": {
-       "es": "Declaración del impuesto local sobre ingresos de tu municipio en Pensilvania, junto con tu declaración.",
-       "en": "Return for your Pennsylvania municipality local earned income tax, filed along with your tax return."
+       "es": "Declaración del impuesto local sobre ingresos de tu municipio, junto con tu declaración.",
+       "en": "Return for your municipality's local earned income tax, filed along with your tax return."
       },
       "kind": "desde",
       "dur": 20,
@@ -5278,8 +5699,38 @@
         "licencia",
         "documentos"
        ],
-       "alias": "impuesto local"
+       "alias": "impuesto local",
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "Pensilvania cobra un impuesto local sobre ingresos (EIT) por municipio, aparte del impuesto estatal.",
+         "texto_original": {
+          "es": {
+           "nombre": "Declaración local de Pensilvania (EIT)",
+           "desc": "Declaración del impuesto local sobre ingresos de tu municipio en Pensilvania, junto con tu declaración."
+          },
+          "en": {
+           "nombre": "Pennsylvania local earned income tax (EIT)",
+           "desc": "Return for your Pennsylvania municipality local earned income tax, filed along with your tax return."
+          }
+         }
+        }
+       ]
       }
+     }
+    ],
+    "normas": [
+     {
+      "ambito": "US",
+      "regla": "El ITIN es un número de identificación de contribuyente que emite el IRS."
+     },
+     {
+      "ambito": "US",
+      "regla": "El PTIN es el número que el IRS exige a quien prepara declaraciones pagadas."
+     },
+     {
+      "ambito": "US",
+      "regla": "Los impuestos federales y la representación ante el IRS son federales."
      }
     ]
    }
@@ -5323,7 +5774,13 @@
        "documentos",
        "no_legal"
       ],
-      "alias": "itin nuevo"
+      "alias": "itin nuevo",
+      "normas": [
+       {
+        "ambito": "US",
+        "regla": "El ITIN es un número de identificación de contribuyente que emite el IRS."
+       }
+      ]
      }
     },
     {
@@ -5356,7 +5813,17 @@
        "documentos",
        "no_legal"
       ],
-      "alias": "itin vencido"
+      "alias": "itin vencido",
+      "normas": [
+       {
+        "ambito": "US",
+        "regla": "El ITIN es un número de identificación de contribuyente que emite el IRS."
+       },
+       {
+        "ambito": "US",
+        "regla": "Los impuestos federales y la representación ante el IRS son federales."
+       }
+      ]
      }
     },
     {
@@ -5382,7 +5849,13 @@
        "credito",
        "no_legal"
       ],
-      "alias": "itin informacion"
+      "alias": "itin informacion",
+      "normas": [
+       {
+        "ambito": "US",
+        "regla": "El ITIN es un número de identificación de contribuyente que emite el IRS."
+       }
+      ]
      }
     }
    ],
@@ -5450,7 +5923,13 @@
         "documentos",
         "no_legal"
        ],
-       "alias": "itin familia"
+       "alias": "itin familia",
+       "normas": [
+        {
+         "ambito": "US",
+         "regla": "El ITIN es un número de identificación de contribuyente que emite el IRS."
+        }
+       ]
       }
      },
      {
@@ -5484,7 +5963,13 @@
         "documentos",
         "no_legal"
        ],
-       "alias": "taxes con itin"
+       "alias": "taxes con itin",
+       "normas": [
+        {
+         "ambito": "US",
+         "regla": "El ITIN es un número de identificación de contribuyente que emite el IRS."
+        }
+       ]
       }
      }
     ],
@@ -5506,7 +5991,17 @@
         "documentos",
         "no_legal"
        ],
-       "alias": "papeles itin"
+       "alias": "papeles itin",
+       "normas": [
+        {
+         "ambito": "US",
+         "regla": "El ITIN es un número de identificación de contribuyente que emite el IRS."
+        },
+        {
+         "ambito": "US",
+         "regla": "Los agentes certificadores (CAA) del IRS verifican documentos para el ITIN."
+        }
+       ]
       },
       "revisar": "Si quien no es agente certificador (CAA) puede ofrecer la revisión de documentos del ITIN.",
       "fuente": "¿Se publica el paquete del W-7 por correo en negocios sin agente certificador (CAA), o el ITIN solo con CAA verificado?"
@@ -5528,10 +6023,38 @@
         "documentos",
         "no_legal"
        ],
-       "alias": "itin por correo"
+       "alias": "itin por correo",
+       "normas": [
+        {
+         "ambito": "US",
+         "regla": "El ITIN es un número de identificación de contribuyente que emite el IRS."
+        },
+        {
+         "ambito": "US",
+         "regla": "Los agentes certificadores (CAA) del IRS verifican documentos para el ITIN."
+        },
+        {
+         "ambito": "US",
+         "regla": "Los impuestos federales y la representación ante el IRS son federales."
+        }
+       ]
       },
       "revisar": "Si quien no es agente certificador (CAA) puede preparar y cobrar el paquete W-7 por correo.",
       "fuente": "¿Se publica el paquete del W-7 por correo en negocios sin agente certificador (CAA), o el ITIN solo con CAA verificado?"
+     }
+    ],
+    "normas": [
+     {
+      "ambito": "US",
+      "regla": "El ITIN es un número de identificación de contribuyente que emite el IRS."
+     },
+     {
+      "ambito": "US",
+      "regla": "Los agentes certificadores (CAA) del IRS verifican documentos para el ITIN."
+     },
+     {
+      "ambito": "US",
+      "regla": "Los impuestos federales y la representación ante el IRS son federales."
      }
     ]
    }
@@ -5781,8 +6304,8 @@
       "es": "Declaración de impuesto de ventas",
       "en": "Sales tax return",
       "desc": {
-       "es": "Preparación y presentación de tu declaración de impuesto de ventas de Pensilvania cuando tu negocio vende productos.",
-       "en": "Preparation and filing of your Pennsylvania sales tax return when your business sells taxable goods."
+       "es": "Preparación y presentación de tu declaración de impuesto de ventas del estado cuando tu negocio vende productos.",
+       "en": "Preparation and filing of your state sales tax return when your business sells taxable goods."
       },
       "kind": "desde",
       "dur": 45,
@@ -5798,7 +6321,21 @@
        "marcas": [
         "documentos"
        ],
-       "alias": "sales tax"
+       "alias": "sales tax",
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "En Pensilvania el impuesto de ventas se declara ante el Departamento de Ingresos de Pensilvania.",
+         "texto_original": {
+          "es": {
+           "desc": "Preparación y presentación de tu declaración de impuesto de ventas de Pensilvania cuando tu negocio vende productos."
+          },
+          "en": {
+           "desc": "Preparation and filing of your Pennsylvania sales tax return when your business sells taxable goods."
+          }
+         }
+        }
+       ]
       }
      }
     ]
@@ -6051,8 +6588,8 @@
    "servicios": [
     {
      "key": "formacion_de_llc_en_pensilvania",
-     "es": "Formación de LLC en Pensilvania",
-     "en": "LLC formation in Pennsylvania",
+     "es": "Formación de LLC en tu estado",
+     "en": "LLC formation in your state",
      "desc": {
       "es": "Llenado y presentación del registro de tu LLC ante el estado; la tarifa del gobierno va aparte.",
       "en": "Filling out and filing your LLC registration with the state; the government fee is separate."
@@ -6084,7 +6621,21 @@
        "no_legal",
        "documentos"
       ],
-      "alias": "formación de LLC"
+      "alias": "formación de LLC",
+      "normas": [
+       {
+        "estado": "PA",
+        "regla": "En Pensilvania la LLC se registra ante el Departamento de Estado de Pensilvania.",
+        "texto_original": {
+         "es": {
+          "nombre": "Formación de LLC en Pensilvania"
+         },
+         "en": {
+          "nombre": "LLC formation in Pennsylvania"
+         }
+        }
+       }
+      ]
      }
     },
     {
@@ -6109,7 +6660,17 @@
        "no_legal",
        "documentos"
       ],
-      "alias": "ein"
+      "alias": "ein",
+      "normas": [
+       {
+        "ambito": "US",
+        "regla": "El EIN es el número de empleador que emite el IRS."
+       },
+       {
+        "ambito": "US",
+        "regla": "Los impuestos federales y la representación ante el IRS son federales."
+       }
+      ]
      }
     },
     {
@@ -6143,8 +6704,8 @@
      "es": "Informe anual de la LLC",
      "en": "LLC annual report",
      "desc": {
-      "es": "Presentación del informe anual de tu LLC ante el estado de Pensilvania; la tarifa del gobierno va aparte.",
-      "en": "Filing of your LLC annual report with the Pennsylvania Department of State; the government fee is separate."
+      "es": "Presentación del informe anual de tu LLC ante el estado; la tarifa del gobierno va aparte.",
+      "en": "Filing of your LLC annual report with the state; the government fee is separate."
      },
      "kind": "fijo",
      "dur": 20,
@@ -6156,7 +6717,21 @@
        "no_legal",
        "documentos"
       ],
-      "alias": "annual report"
+      "alias": "annual report",
+      "normas": [
+       {
+        "estado": "PA",
+        "regla": "En Pensilvania el informe anual de la LLC se presenta ante el Departamento de Estado de Pensilvania.",
+        "texto_original": {
+         "es": {
+          "desc": "Presentación del informe anual de tu LLC ante el estado de Pensilvania; la tarifa del gobierno va aparte."
+         },
+         "en": {
+          "desc": "Filing of your LLC annual report with the Pennsylvania Department of State; the government fee is separate."
+         }
+        }
+       }
+      ]
      }
     },
     {
@@ -6164,8 +6739,8 @@
      "es": "Agente registrado por un año",
      "en": "Registered agent for one year",
      "desc": {
-      "es": "Servicio de agente registrado de tu empresa en Pensilvania por un año, con aviso de lo que llegue.",
-      "en": "Registered agent service for your Pennsylvania company for one year, with notice of anything received."
+      "es": "Servicio de agente registrado de tu empresa en tu estado por un año, con aviso de lo que llegue.",
+      "en": "Registered agent service for your company in your state for one year, with notice of anything received."
      },
      "kind": "fijo",
      "dur": null,
@@ -6175,7 +6750,21 @@
       "marcas": [
        "no_legal"
       ],
-      "alias": "registered agent"
+      "alias": "registered agent",
+      "normas": [
+       {
+        "estado": "PA",
+        "regla": "En Pensilvania la LLC debe tener una oficina registrada (registered office) en el estado.",
+        "texto_original": {
+         "es": {
+          "desc": "Servicio de agente registrado de tu empresa en Pensilvania por un año, con aviso de lo que llegue."
+         },
+         "en": {
+          "desc": "Registered agent service for your Pennsylvania company for one year, with notice of anything received."
+         }
+        }
+       }
+      ]
      }
     },
     {
@@ -6230,8 +6819,8 @@
      "es": "Consulta para abrir tu negocio",
      "en": "Consultation to start your business",
      "desc": {
-      "es": "Reunión para ver tu idea, los pasos para abrir y qué registros hacen falta en Pensilvania.",
-      "en": "Meeting to review your idea, the steps to open and which registrations are needed in Pennsylvania."
+      "es": "Reunión para ver tu idea, los pasos para abrir y qué registros hacen falta en tu estado.",
+      "en": "Meeting to review your idea, the steps to open and which registrations are needed in your state."
      },
      "kind": "cons",
      "dur": 30,
@@ -6248,7 +6837,21 @@
        "credito",
        "no_legal"
       ],
-      "alias": "empezar negocio"
+      "alias": "empezar negocio",
+      "normas": [
+       {
+        "estado": "PA",
+        "regla": "En Pensilvania los registros del negocio pasan por el Departamento de Estado y el Departamento de Ingresos de Pensilvania.",
+        "texto_original": {
+         "es": {
+          "desc": "Reunión para ver tu idea, los pasos para abrir y qué registros hacen falta en Pensilvania."
+         },
+         "en": {
+          "desc": "Meeting to review your idea, the steps to open and which registrations are needed in Pennsylvania."
+         }
+        }
+       }
+      ]
      }
     }
    ],
@@ -6335,8 +6938,8 @@
     },
     {
      "key": "licencia_de_impuesto_de_ventas_de_pensil",
-     "es": "Licencia de impuesto de ventas de Pensilvania",
-     "en": "Pennsylvania sales tax license",
+     "es": "Licencia estatal de impuesto de ventas",
+     "en": "State sales tax license",
      "desc": {
       "es": "Solicitud de tu licencia estatal para cobrar impuesto de ventas a tus clientes, con los datos de tu negocio.",
       "en": "Application for your state license to collect sales tax from your customers, with your business details."
@@ -6355,7 +6958,21 @@
        "no_legal",
        "documentos"
       ],
-      "alias": "sales tax license"
+      "alias": "sales tax license",
+      "normas": [
+       {
+        "estado": "PA",
+        "regla": "En Pensilvania la licencia de impuesto de ventas la emite el Departamento de Ingresos de Pensilvania.",
+        "texto_original": {
+         "es": {
+          "nombre": "Licencia de impuesto de ventas de Pensilvania"
+         },
+         "en": {
+          "nombre": "Pennsylvania sales tax license"
+         }
+        }
+       }
+      ]
      }
     },
     {
@@ -6883,8 +7500,8 @@
      "es": "Seguro para tu primer carro",
      "en": "Insurance for your first car",
      "desc": {
-      "es": "Orientación para armar la primera póliza de seguro de auto: qué cubre cada parte y cuál es la cobertura mínima en PA.",
-      "en": "Guidance to set up your first auto insurance policy: what each part covers and the minimum coverage in PA."
+      "es": "Orientación para armar la primera póliza de seguro de auto: qué cubre cada parte y cuál es la cobertura mínima de tu estado.",
+      "en": "Guidance to set up your first auto insurance policy: what each part covers and the minimum coverage in your state."
      },
      "kind": "cons",
      "dur": 30,
@@ -6898,6 +7515,20 @@
       "seccion": "Cotizaciones",
       "marcas": [
        "licencia"
+      ],
+      "normas": [
+       {
+        "estado": "PA",
+        "regla": "Pensilvania exige una cobertura mínima de seguro de auto, que se explicaba en este servicio.",
+        "texto_original": {
+         "es": {
+          "desc": "Orientación para armar la primera póliza de seguro de auto: qué cubre cada parte y cuál es la cobertura mínima en PA."
+         },
+         "en": {
+          "desc": "Guidance to set up your first auto insurance policy: what each part covers and the minimum coverage in PA."
+         }
+        }
+       }
       ]
      }
     },
@@ -7075,6 +7706,12 @@
         "remoto"
        ]
       }
+     }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Pensilvania no pide el SR-22; otros estados sí."
      }
     ]
    }
@@ -7481,8 +8118,8 @@
       "es": "Plan de salud del mercado (ACA)",
       "en": "Marketplace health plan (ACA)",
       "desc": {
-       "es": "Orientación para comparar los planes de Pennie, el mercado de salud de Pensilvania, e inscribirte en el periodo que toca.",
-       "en": "Guidance to compare plans on Pennie, the Pennsylvania health marketplace, and enroll in the right period."
+       "es": "Orientación para comparar los planes del mercado de salud de tu estado e inscribirte en el periodo que toca.",
+       "en": "Guidance to compare plans on your state health marketplace and enroll in the right period."
       },
       "kind": "free",
       "dur": 45,
@@ -7507,7 +8144,25 @@
         "remoto",
         "documentos"
        ],
-       "alias": "Obamacare, Pennie"
+       "alias": "Obamacare, Pennie",
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "Pennie es el mercado de salud (ACA) de Pensilvania.",
+         "texto_original": {
+          "es": {
+           "desc": "Orientación para comparar los planes de Pennie, el mercado de salud de Pensilvania, e inscribirte en el periodo que toca."
+          },
+          "en": {
+           "desc": "Guidance to compare plans on Pennie, the Pennsylvania health marketplace, and enroll in the right period."
+          }
+         }
+        },
+        {
+         "ambito": "US",
+         "regla": "La ley federal ACA (Affordable Care Act) regula los planes de salud del mercado."
+        }
+       ]
       },
       "revisar": "Si el agente necesita registro del mercado ACA (CMS) además de la licencia de seguros.",
       "fuente": "¿Se exige al agente la certificación anual de Medicare y el registro del mercado ACA, además de la licencia?"
@@ -7534,6 +8189,12 @@
        "marcas": [
         "licencia",
         "remoto"
+       ],
+       "normas": [
+        {
+         "ambito": "US",
+         "regla": "Medicare es el seguro de salud federal."
+        }
        ]
       },
       "revisar": "Si el agente necesita la certificación anual de Medicare además de la licencia de seguros.",
@@ -7569,10 +8230,30 @@
         "licencia",
         "remoto",
         "documentos"
+       ],
+       "normas": [
+        {
+         "ambito": "US",
+         "regla": "La ley federal ACA (Affordable Care Act) regula los planes de salud del mercado."
+        },
+        {
+         "ambito": "US",
+         "regla": "Medicare es el seguro de salud federal."
+        }
        ]
       },
       "revisar": "Qué certificación federal (Medicare o mercado ACA) exige inscribir en periodo especial.",
       "fuente": "¿Se exige al agente la certificación anual de Medicare y el registro del mercado ACA, además de la licencia?"
+     }
+    ],
+    "normas": [
+     {
+      "ambito": "US",
+      "regla": "La ley federal ACA (Affordable Care Act) regula los planes de salud del mercado."
+     },
+     {
+      "ambito": "US",
+      "regla": "Medicare es el seguro de salud federal."
      }
     ]
    }
@@ -9550,6 +10231,12 @@
        ],
        "alias": "cotizacion gratis"
       }
+     }
+    ],
+    "normas": [
+     {
+      "ambito": "US",
+      "regla": "La FTC prohíbe las reseñas falsas o compradas."
      }
     ]
    }
@@ -11940,6 +12627,12 @@
        ]
       }
      }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "En Pensilvania el guardia armado necesita la certificación Act 235, además de la licencia de seguridad vigente del estado."
+     }
     ]
    }
   },
@@ -12136,6 +12829,12 @@
        "seccion": "Investigaciones",
        "marcas": [
         "licencia"
+       ],
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "En Pensilvania localizar personas exige licencia de investigador del estado y tiene límites legales."
+        }
        ]
       },
       "revisar": "Límites legales de localizar personas (acoso, víctimas protegidas, estatus migratorio) y la licencia de PA.",
@@ -12168,10 +12867,22 @@
        ],
        "marcas": [
         "licencia"
+       ],
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "En Pensilvania la vigilancia privada exige licencia de investigador del estado y un fin legal declarado."
+        }
        ]
       },
       "revisar": "Límites legales de la vigilancia privada en PA y el fin legal declarado.",
       "fuente": "¿Dejamos vigilancia y localización de personas en el catálogo o fuera por su riesgo?"
+     }
+    ],
+    "normas": [
+     {
+      "ambito": "US",
+      "regla": "La ley federal FCRA regula los reportes de crédito y los reportes de investigación."
      }
     ]
    }
@@ -12428,6 +13139,12 @@
       "marcas": [
        "remoto",
        "credito"
+      ],
+      "normas": [
+       {
+        "ambito": "US",
+        "regla": "El registro de transportistas (USDOT, MC, UCR, IFTA, IRP) sigue normas federales de FMCSA y USDOT."
+       }
       ]
      }
     },
@@ -12453,6 +13170,12 @@
       ],
       "marcas": [
        "documentos"
+      ],
+      "normas": [
+       {
+        "ambito": "US",
+        "regla": "El registro de transportistas (USDOT, MC, UCR, IFTA, IRP) sigue normas federales de FMCSA y USDOT."
+       }
       ]
      }
     },
@@ -12478,6 +13201,12 @@
       ],
       "marcas": [
        "gobierno"
+      ],
+      "normas": [
+       {
+        "ambito": "US",
+        "regla": "El registro de transportistas (USDOT, MC, UCR, IFTA, IRP) sigue normas federales de FMCSA y USDOT."
+       }
       ]
      }
     },
@@ -12503,6 +13232,12 @@
       ],
       "marcas": [
        "documentos"
+      ],
+      "normas": [
+       {
+        "ambito": "US",
+        "regla": "El registro de transportistas (USDOT, MC, UCR, IFTA, IRP) sigue normas federales de FMCSA y USDOT."
+       }
       ]
      }
     },
@@ -12529,6 +13264,12 @@
         "k": "camiones",
         "es": "Camiones",
         "en": "Trucks"
+       }
+      ],
+      "normas": [
+       {
+        "ambito": "US",
+        "regla": "El registro de transportistas (USDOT, MC, UCR, IFTA, IRP) sigue normas federales de FMCSA y USDOT."
        }
       ]
      }
@@ -12612,6 +13353,12 @@
        "marcas": [
         "gobierno",
         "documentos"
+       ],
+       "normas": [
+        {
+         "ambito": "US",
+         "regla": "El registro de transportistas (USDOT, MC, UCR, IFTA, IRP) sigue normas federales de FMCSA y USDOT."
+        }
        ]
       }
      },
@@ -12639,6 +13386,12 @@
        "marcas": [
         "gobierno",
         "documentos"
+       ],
+       "normas": [
+        {
+         "ambito": "US",
+         "regla": "El registro de transportistas (USDOT, MC, UCR, IFTA, IRP) sigue normas federales de FMCSA y USDOT."
+        }
        ]
       }
      },
@@ -12666,8 +13419,20 @@
        "marcas": [
         "gobierno",
         "documentos"
+       ],
+       "normas": [
+        {
+         "ambito": "US",
+         "regla": "El registro de transportistas (USDOT, MC, UCR, IFTA, IRP) sigue normas federales de FMCSA y USDOT."
+        }
        ]
       }
+     }
+    ],
+    "normas": [
+     {
+      "ambito": "US",
+      "regla": "El PTIN es el número que el IRS exige a quien prepara declaraciones pagadas."
      }
     ]
    }
@@ -13037,6 +13802,12 @@
         "licencia"
        ]
       }
+     }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "En Pensilvania los planos sellados exigen un arquitecto con licencia de Pensilvania."
      }
     ]
    }
@@ -13632,6 +14403,12 @@
        "forma": "free"
       }
      }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "En Pensilvania los planos y certificados sellados exigen un topógrafo con licencia de Pensilvania."
+     }
     ]
    }
   },
@@ -14225,6 +15002,12 @@
        ]
       }
      }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "En Pensilvania algunos condados no aceptan la ordenación por internet para oficiar bodas."
+     }
     ]
    }
   }
@@ -14275,7 +15058,13 @@
        "marcas": [
         "no_legal"
        ],
-       "alias": "fotos de pasaporte"
+       "alias": "fotos de pasaporte",
+       "normas": [
+        {
+         "ambito": "US",
+         "regla": "Los trámites de inmigración ante USCIS (Servicio de Ciudadanía e Inmigración de EE. UU.) son federales y valen en todos los estados."
+        }
+       ]
       }
      },
      {
@@ -14299,7 +15088,13 @@
        "marcas": [
         "no_legal"
        ],
-       "alias": "huellas biométricas"
+       "alias": "huellas biométricas",
+       "normas": [
+        {
+         "ambito": "US",
+         "regla": "Los trámites de inmigración ante USCIS (Servicio de Ciudadanía e Inmigración de EE. UU.) son federales y valen en todos los estados."
+        }
+       ]
       }
      }
     ],
@@ -14357,7 +15152,21 @@
          "gobierno",
          "documentos"
         ],
-        "alias": "renovar residencia"
+        "alias": "renovar residencia",
+        "normas": [
+         {
+          "estado": "PA",
+          "regla": "En Pensilvania, quien no es abogado ni acreditado por el DOJ no puede llenar formularios de USCIS sin incurrir en práctica no autorizada del derecho."
+         },
+         {
+          "ambito": "US",
+          "regla": "Los trámites de inmigración ante USCIS (Servicio de Ciudadanía e Inmigración de EE. UU.) son federales y valen en todos los estados."
+         },
+         {
+          "ambito": "US",
+          "regla": "El Departamento de Justicia de EE. UU. (DOJ) acredita a quien puede representar ante USCIS sin ser abogado."
+         }
+        ]
        },
        "revisar": "Si quien no es abogado ni acreditado DOJ puede llenar formularios de USCIS en PA sin incurrir en práctica no autorizada del derecho.",
        "fuente": "Quien no es abogado ni representante acreditado por el DOJ no da consejo ni representa ante USCIS: solo llena formularios con lo que tú dictas"
@@ -14380,7 +15189,21 @@
          "gobierno",
          "documentos"
         ],
-        "alias": "ciudadanía"
+        "alias": "ciudadanía",
+        "normas": [
+         {
+          "estado": "PA",
+          "regla": "En Pensilvania, quien no es abogado ni acreditado por el DOJ no puede llenar formularios de USCIS sin incurrir en práctica no autorizada del derecho."
+         },
+         {
+          "ambito": "US",
+          "regla": "Los trámites de inmigración ante USCIS (Servicio de Ciudadanía e Inmigración de EE. UU.) son federales y valen en todos los estados."
+         },
+         {
+          "ambito": "US",
+          "regla": "El Departamento de Justicia de EE. UU. (DOJ) acredita a quien puede representar ante USCIS sin ser abogado."
+         }
+        ]
        },
        "revisar": "Si quien no es abogado ni acreditado DOJ puede llenar el N-400 en PA sin práctica no autorizada del derecho.",
        "fuente": "Quien no es abogado ni representante acreditado por el DOJ no da consejo ni representa ante USCIS: solo llena formularios con lo que tú dictas"
@@ -14403,7 +15226,21 @@
          "gobierno",
          "documentos"
         ],
-        "alias": "permiso de trabajo"
+        "alias": "permiso de trabajo",
+        "normas": [
+         {
+          "estado": "PA",
+          "regla": "En Pensilvania, quien no es abogado ni acreditado por el DOJ no puede llenar formularios de USCIS sin incurrir en práctica no autorizada del derecho."
+         },
+         {
+          "ambito": "US",
+          "regla": "Los trámites de inmigración ante USCIS (Servicio de Ciudadanía e Inmigración de EE. UU.) son federales y valen en todos los estados."
+         },
+         {
+          "ambito": "US",
+          "regla": "El Departamento de Justicia de EE. UU. (DOJ) acredita a quien puede representar ante USCIS sin ser abogado."
+         }
+        ]
        },
        "revisar": "Si quien no es abogado ni acreditado DOJ puede llenar el I-765 en PA sin práctica no autorizada del derecho.",
        "fuente": "Quien no es abogado ni representante acreditado por el DOJ no da consejo ni representa ante USCIS: solo llena formularios con lo que tú dictas"
@@ -14425,6 +15262,20 @@
          "no_legal",
          "gobierno",
          "documentos"
+        ],
+        "normas": [
+         {
+          "estado": "PA",
+          "regla": "En Pensilvania, quien no es abogado ni acreditado por el DOJ no puede llenar formularios de USCIS sin incurrir en práctica no autorizada del derecho."
+         },
+         {
+          "ambito": "US",
+          "regla": "Los trámites de inmigración ante USCIS (Servicio de Ciudadanía e Inmigración de EE. UU.) son federales y valen en todos los estados."
+         },
+         {
+          "ambito": "US",
+          "regla": "El Departamento de Justicia de EE. UU. (DOJ) acredita a quien puede representar ante USCIS sin ser abogado."
+         }
         ]
        },
        "revisar": "Si quien no es abogado ni acreditado DOJ puede llenar el I-130 en PA sin práctica no autorizada del derecho.",
@@ -14503,6 +15354,16 @@
          "no_legal"
         ]
        }
+      }
+     ],
+     "normas": [
+      {
+       "ambito": "US",
+       "regla": "Los trámites de inmigración ante USCIS (Servicio de Ciudadanía e Inmigración de EE. UU.) son federales y valen en todos los estados."
+      },
+      {
+       "ambito": "US",
+       "regla": "El Departamento de Justicia de EE. UU. (DOJ) acredita a quien puede representar ante USCIS sin ser abogado."
       }
      ]
     },
@@ -14668,6 +15529,20 @@
         "alias": "cuánto cuesta una fianza"
        }
       }
+     ],
+     "normas": [
+      {
+       "estado": "PA",
+       "regla": "La oferta de fianza federal se evalúa por ciudad de Pensilvania (Hazleton y Allentown)."
+      },
+      {
+       "estado": "PA",
+       "regla": "En Pensilvania la fianza exige licencia de fianzas del estado."
+      },
+      {
+       "estado": "PA",
+       "regla": "En Pensilvania hay licencias estatales de aviso de notario, cambio de cheques, préstamos, reparación de crédito y fianzas aún sin confirmar."
+      }
      ]
     },
     "revisar": "La licencia de fianzas exigida en PA, si se publica la fianza federal y cómo tratar la fianza de inmigración.",
@@ -14696,8 +15571,8 @@
       "es": "Notarización de firma",
       "en": "Signature notarization",
       "desc": {
-       "es": "Notarización de tu firma ante un notary public con comisión en Pensilvania; llevas tu identificación con foto vigente.",
-       "en": "Notarization of your signature before a commissioned Pennsylvania notary public; bring valid photo ID."
+       "es": "Notarización de tu firma ante un notary public con comisión vigente en tu estado; llevas tu identificación con foto vigente.",
+       "en": "Notarization of your signature before a notary public commissioned in your state; bring valid photo ID."
       },
       "kind": "walk",
       "dur": null,
@@ -14715,6 +15590,20 @@
         "licencia",
         "no_legal",
         "documentos"
+       ],
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "La notarización exige un notary public con comisión vigente de Pensilvania.",
+         "texto_original": {
+          "es": {
+           "desc": "Notarización de tu firma ante un notary public con comisión en Pensilvania; llevas tu identificación con foto vigente."
+          },
+          "en": {
+           "desc": "Notarization of your signature before a commissioned Pennsylvania notary public; bring valid photo ID."
+          }
+         }
+        }
        ]
       }
      },
@@ -14793,8 +15682,8 @@
       "es": "Notarización de traspaso de vehículo",
       "en": "Vehicle transfer notarization",
       "desc": {
-       "es": "Notarización de las firmas en el título y los papeles de traspaso de un vehículo ante PennDOT.",
-       "en": "Notarization of the signatures on a vehicle title and transfer papers for PennDOT."
+       "es": "Notarización de las firmas en el título y los papeles de traspaso de un vehículo para presentarlos ante la agencia estatal de licencias.",
+       "en": "Notarization of the signatures on a vehicle title and transfer papers for the state motor vehicle agency."
       },
       "kind": "walk",
       "dur": null,
@@ -14806,7 +15695,21 @@
         "no_legal",
         "documentos"
        ],
-       "alias": "título del carro"
+       "alias": "título del carro",
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "En Pensilvania los traspasos de vehículos se presentan ante PennDOT (Departamento de Transporte de Pensilvania).",
+         "texto_original": {
+          "es": {
+           "desc": "Notarización de las firmas en el título y los papeles de traspaso de un vehículo ante PennDOT."
+          },
+          "en": {
+           "desc": "Notarization of the signatures on a vehicle title and transfer papers for PennDOT."
+          }
+         }
+        }
+       ]
       }
      },
      {
@@ -14999,6 +15902,16 @@
          "domicilio"
         ]
        }
+      }
+     ],
+     "normas": [
+      {
+       "estado": "PA",
+       "regla": "En Pensilvania quien no es abogado no puede anunciarse como notario ni notario público, ni dar consejo legal o de inmigración, ni redactar documentos legales."
+      },
+      {
+       "estado": "PA",
+       "regla": "En Pensilvania el nombre Notario público choca con la ley para quien no es abogado, y el aviso de notario tiene texto exigido."
       }
      ]
     },
@@ -15233,6 +16146,12 @@
         ]
        }
       }
+     ],
+     "normas": [
+      {
+       "estado": "PA",
+       "regla": "En Pensilvania publicar remesas exige licencia de transmisor de dinero del estado, además de la federal."
+      }
      ]
     },
     "revisar": "Qué licencia de transmisor de dinero (PA y federal) o de agente se exige antes de publicar remesas.",
@@ -15387,7 +16306,17 @@
       }
      ],
      "nota_perfil": "Cómo llegar, porque todo se hace en el mostrador; cada tipo de cheque lleva su porcentaje por escrito, que nunca se cobra en la app.",
-     "sensible": "Licencia de cambio de cheques antes de publicar; sin tarifas en el catálogo y sin pedir cuentas de banco ni el monto del cheque."
+     "sensible": "Licencia de cambio de cheques antes de publicar; sin tarifas en el catálogo y sin pedir cuentas de banco ni el monto del cheque.",
+     "normas": [
+      {
+       "estado": "PA",
+       "regla": "En Pensilvania el cambio de cheques exige licencia del estado."
+      },
+      {
+       "estado": "PA",
+       "regla": "En Pensilvania hay licencias estatales de aviso de notario, cambio de cheques, préstamos, reparación de crédito y fianzas aún sin confirmar."
+      }
+     ]
     },
     "revisar": "Qué licencia de cambio de cheques exige PA antes de publicar.",
     "fuente": "Sin confirmar: texto exacto del aviso de notario, licencias de cambio de cheques, préstamos, reparación de crédito y fianzas en PA."
@@ -15576,6 +16505,12 @@
      "sensible": "Cobrar facturas para otros se hace con licencia de transmisor; sin tarifas en el catálogo y sin pedir números de cuenta ni de tarjeta en la app.",
      "dudas": [
       "¿Se deja el pago de cuentas del municipio, que no todas las oficinas aceptan por terceros?"
+     ],
+     "normas": [
+      {
+       "estado": "PA",
+       "regla": "En Pensilvania cobrar facturas para otros puede exigir licencia de transmisor de dinero del estado."
+      }
      ]
     },
     "revisar": "Si cobrar facturas para otros exige licencia de transmisor de dinero en PA y cuál.",
@@ -15787,6 +16722,12 @@
         ]
        }
       }
+     ],
+     "normas": [
+      {
+       "ambito": "US",
+       "regla": "La SEC (Comisión de Valores de EE. UU.) regula a los asesores de inversión."
+      }
      ]
     },
     "revisar": "Qué registro de asesor o corredor (SEC, estado, Series 65 o 7) se exige para retiro, IRA, 529 e inversiones.",
@@ -15912,7 +16853,13 @@
        "preguntas": [],
        "fuera": {
         "seccion": "Disputas y protección",
-        "forma": "desde"
+        "forma": "desde",
+        "normas": [
+         {
+          "ambito": "US",
+          "regla": "La ley federal CROA regula la reparación de crédito: contrato escrito, 3 días para cancelar y sin cobro adelantado."
+         }
+        ]
        }
       },
       {
@@ -15965,6 +16912,16 @@
          "remoto"
         ]
        }
+      }
+     ],
+     "normas": [
+      {
+       "estado": "PA",
+       "regla": "Pensilvania exige registro del estado para la reparación de crédito."
+      },
+      {
+       "ambito": "US",
+       "regla": "La ley federal CROA regula la reparación de crédito: contrato escrito, 3 días para cancelar y sin cobro adelantado."
       }
      ]
     },
@@ -16173,6 +17130,12 @@
         "forma": "free",
         "marcas": [
          "licencia"
+        ],
+        "normas": [
+         {
+          "ambito": "US",
+          "regla": "El ITIN es un número de identificación de contribuyente que emite el IRS."
+         }
         ]
        }
       },
@@ -16191,6 +17154,20 @@
         "seccion": "Preparación",
         "forma": "free"
        }
+      }
+     ],
+     "normas": [
+      {
+       "estado": "PA",
+       "regla": "En Pensilvania prestar exige licencia del estado (préstamos al consumidor), además de NMLS."
+      },
+      {
+       "ambito": "US",
+       "regla": "El ITIN es un número de identificación de contribuyente que emite el IRS."
+      },
+      {
+       "ambito": "US",
+       "regla": "El registro NMLS es el sistema federal de licencias de préstamos hipotecarios."
       }
      ]
     },
@@ -16276,7 +17253,13 @@
        "marcas": [
         "licencia"
        ],
-       "alias": "refi"
+       "alias": "refi",
+       "normas": [
+        {
+         "ambito": "US",
+         "regla": "Los préstamos FHA, VA y USDA son programas federales."
+        }
+       ]
       }
      },
      {
@@ -16291,7 +17274,13 @@
       "dur": 45,
       "preguntas": [],
       "fuera": {
-       "seccion": "Opciones de préstamo"
+       "seccion": "Opciones de préstamo",
+       "normas": [
+        {
+         "ambito": "US",
+         "regla": "Los préstamos FHA, VA y USDA son programas federales."
+        }
+       ]
       }
      },
      {
@@ -16397,6 +17386,12 @@
         "forma": "free",
         "marcas": [
          "licencia"
+        ],
+        "normas": [
+         {
+          "ambito": "US",
+          "regla": "El ITIN es un número de identificación de contribuyente que emite el IRS."
+         }
         ]
        }
       },
@@ -16447,6 +17442,16 @@
          "licencia"
         ]
        }
+      }
+     ],
+     "normas": [
+      {
+       "estado": "PA",
+       "regla": "En Pensilvania localizar personas exige licencia de investigador del estado y tiene límites legales."
+      },
+      {
+       "ambito": "US",
+       "regla": "El registro NMLS es el sistema federal de licencias de préstamos hipotecarios."
       }
      ]
     },
@@ -16637,6 +17642,12 @@
      "sensible": "Quien consigue cargas para otro puede necesitar autoridad de corredor (FMCSA); se revisa antes de publicar.",
      "dudas": [
       "¿Pedimos autoridad de broker (FMCSA) a todo despachador antes de publicar?"
+     ],
+     "normas": [
+      {
+       "ambito": "US",
+       "regla": "El registro de transportistas (USDOT, MC, UCR, IFTA, IRP) sigue normas federales de FMCSA y USDOT."
+      }
      ]
     },
     "revisar": "Si el despachador de camiones necesita autoridad de broker de la FMCSA antes de publicar.",
@@ -16966,8 +17977,8 @@
     "en": "Coverage type",
     "op": [
      {
-      "es": "Mínima de Pensilvania",
-      "en": "Pennsylvania minimum"
+      "es": "Mínima del estado",
+      "en": "State minimum"
      },
      {
       "es": "Completa",
@@ -17453,6 +18464,16 @@
    "desde": "Desde (desde; nuevo para Pro; reparación, imprenta, apostilla, acta)",
    "unid": "Por unidad (unid; nuevo para Pro; por página, documento o pieza)",
    "diag": "Diagnóstico (diag; nuevo para Pro; solo 46, 47, 48)"
-  }
+  },
+  "normas": [
+   {
+    "estado": "PA",
+    "regla": "La primera opción del grupo cobertura_auto era la cobertura mínima de seguro de auto de Pensilvania.",
+    "texto_original": {
+     "es": "Mínima de Pensilvania",
+     "en": "Pennsylvania minimum"
+    }
+   }
+  ]
  }
 }

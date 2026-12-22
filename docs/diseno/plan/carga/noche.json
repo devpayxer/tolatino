@@ -1081,6 +1081,12 @@
     "sensible": "Toda mesa y sección lleva consumo_minimo: el depósito solo aparta y el mínimo, si lo hay, es antes de impuesto y propina y se paga en el local; sin tragos, botellas, cubetas ni promociones de bebida; la edad del local se confirma con una casilla, sin fecha de nacimiento ni foto de ID. Mesa VIP con botella: licencia y edad21, el depósito no compra botellas y, si cuenta contra el mínimo, decide el abogado antes de abrir (BQ, CA). Mesa con hookah: solo 21+, la hookah se pide y se paga en el local (excepción de la ley de aire limpio de PA sin confirmar).",
     "dudas": [
      "¿Mesa con hookah sale en todo lounge o solo si el local marca hookah en sus datos?"
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "La ley estatal de aire limpio puede tener una excepción para mesas con hookah; sin confirmar con el abogado."
+     }
     ]
    }
   },
@@ -3155,6 +3161,16 @@
        ]
       }
      }
+    ],
+    "normas": [
+     {
+      "ambito": "US",
+      "regla": "Edad mínima federal de 21 años para comprar productos de tabaco (Tobacco 21)."
+     },
+     {
+      "estado": "PA",
+      "regla": "La excepción de la ley estatal de aire limpio para salones de hookah está sin confirmar."
+     }
     ]
    }
   },
@@ -5033,7 +5049,13 @@
      }
     ],
     "nota_perfil": "Cada noche temática (retro, disfraces, de los 2000) es un evento aparte; aquí solo van las plantillas de entrada, lista, mesa y boleto.",
-    "sensible": "Toda mesa y sección lleva consumo_minimo: el depósito solo aparta y el mínimo, si lo hay, es antes de impuesto y propina y se paga en el local; sin tragos, botellas, cubetas ni promociones de bebida; la edad del local se confirma con una casilla, sin fecha de nacimiento ni foto de ID. Noche de damas y toda noche temática: sin precio, lista ni entrada distinta por género y sin descuento de bebida (ley de derechos civiles de PA sin confirmar)."
+    "sensible": "Toda mesa y sección lleva consumo_minimo: el depósito solo aparta y el mínimo, si lo hay, es antes de impuesto y propina y se paga en el local; sin tragos, botellas, cubetas ni promociones de bebida; la edad del local se confirma con una casilla, sin fecha de nacimiento ni foto de ID. Noche de damas y toda noche temática: sin precio, lista ni entrada distinta por género y sin descuento de bebida (ley de derechos civiles de PA sin confirmar).",
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "La ley estatal de derechos civiles puede prohibir precio, lista o entrada distintos por género y descuentos de bebida por género (noche de damas); sin confirmar."
+     }
+    ]
    }
   },
   {
@@ -5232,6 +5254,12 @@
     "sensible": "Todo servicio lleva sin_alcohol: en PA no se vende alcohol después de las 2:00 y los clientes salen a las 2:30; nada de trae tu botella ni de guardar licor entre 2 y 8 AM. Toda mesa y sección lleva consumo_minimo: el depósito solo aparta y el mínimo, si lo hay, es antes de impuesto y propina y se paga en el local; sin tragos, botellas, cubetas ni promociones de bebida; la edad del local se confirma con una casilla, sin fecha de nacimiento ni foto de ID.",
     "dudas": [
      "¿Dejamos la Mesa VIP de madrugada con mínimo, si en after-hours solo hay bebida sin alcohol y comida?"
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "No se vende alcohol después de las 2:00 y los clientes salen a las 2:30; por eso todo servicio lleva sin_alcohol y no se guarda licor entre 2 y 8 AM."
+     }
     ]
    }
   },

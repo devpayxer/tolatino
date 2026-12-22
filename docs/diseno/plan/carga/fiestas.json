@@ -5707,6 +5707,12 @@
     "dudas": [
      "¿Dejamos el encargado del inflable por hora como extra o lo quitamos?",
      "¿Se piden en la zona los brincolines con alberca de pelotas?"
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Registro de inflables de Pensilvania declarado en el perfil del negocio para ofrecer inflables."
+     }
     ]
    }
   },
@@ -6000,6 +6006,12 @@
     "dudas": [
      "¿Las máquinas de algodón, palomitas y raspados deben pedir el registro de PA? Hoy lo piden, como dice la regla de máquinas.",
      "¿Dejamos el toro mecánico? Lo puse con registro de PA, operador del negocio y adulto presente."
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Registro de Pensilvania declarado en el perfil para inflables, máquinas y toro mecánico (sensible y dudas: «registro de PA»)."
+     }
     ]
    }
   },
@@ -7691,6 +7703,12 @@
     "sensible": "Alcohol: solo servicio de bartender, montaje y hielo; el licor lo pone el anfitrión o lo cubre una licencia de PLCB declarada; solo se sirve a mayores de 21 y la reserva pide marcar que el anfitrión y quienes beben tienen 21 o más; nada de venta de alcohol, barra libre ni eventos con boletos.",
     "dudas": [
      "¿Mostramos el bartender a negocios sin licencia PLCB cuando el licor lo pone el anfitrión?"
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Licencia de la PLCB (Pennsylvania Liquor Control Board) declarada cuando el licor no lo pone el anfitrión; solo servicio de bartender."
+     }
     ]
    }
   },
@@ -8162,6 +8180,12 @@
     "dudas": [
      "¿La barra de micheladas con la cerveza del anfitrión entra aquí? La quité porque en Comida 52 es una barra con alcohol.",
      "¿La barra móvil se renta sola o siempre va con bartender?"
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Licencia de la PLCB (Pennsylvania Liquor Control Board) declarada cuando el licor no lo pone el anfitrión; solo servicio de barra."
+     }
     ]
    }
   },
@@ -13784,6 +13808,12 @@
     "sensible": "Dron: marca licencia y el dato faa_107 (certificado de piloto); solo al aire libre; el piloto no vuela sobre propiedad ajena sin permiso ni graba a menores sin permiso del adulto responsable.",
     "dudas": [
      "¿El seguro de responsabilidad del dron es requisito para publicar el servicio, o basta con declararlo?"
+    ],
+    "normas": [
+     {
+      "ambito": "US",
+      "regla": "FAA, 14 CFR Parte 107: certificado de piloto remoto (faa_107) declarado para ofrecer servicio de dron."
+     }
     ]
    }
   },
@@ -14512,6 +14542,12 @@
     "sensible": "Transporte: certificado de la PUC de Pensilvania declarado en el perfil; ninguna descripción habla de alcohol a bordo ni de seguridad certificada; la ruta se pide sin datos de licencia ni de identificación.",
     "dudas": [
      "¿Dejamos el carro clásico? No sé si en tu ciudad se pide."
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Certificado de la PUC (Pennsylvania Public Utility Commission) de Pensilvania declarado en el perfil para transporte de pasajeros."
+     }
     ]
    }
   },
@@ -16154,6 +16190,16 @@
    "fijo": "Precio fijo (fijo): una pieza o un trabajo definido; carpa, letrero, álbum, entrega y montaje",
    "cotiza": "A tu medida (cotiza): precio desde y total por escrito; bodas, producciones, pirotecnia, menú a tu medida",
    "visita": "Primera cita o visita gratis de 30 min (visita): una por subcategoría"
-  }
+  },
+  "normas": [
+   {
+    "estado": "PA",
+    "regla": "Alcohol: licencia de la PLCB (Pennsylvania Liquor Control Board) declarada cuando el licor no lo pone el anfitrión (marcas.alcohol)."
+   },
+   {
+    "estado": "PA",
+    "regla": "Marca «licencia»: registro de inflables de PA y certificado de la PUC de Pensilvania para transporte (marcas.licencia)."
+   }
+  ]
  }
 }

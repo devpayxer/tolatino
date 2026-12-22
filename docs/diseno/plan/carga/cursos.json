@@ -1199,6 +1199,12 @@
        "forma": "free"
       }
      }
+    ],
+    "normas": [
+     {
+      "ambito": "US",
+      "regla": "N-400: formulario federal de naturalización de USCIS; el negocio prepara para la prueba y la entrevista pero no lo llena ni lo revisa."
+     }
     ]
    }
   },
@@ -1493,6 +1499,12 @@
        "seccion": "Práctica y tutoría",
        "forma": "free"
       }
+     }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "HiSET: otro examen de equivalencia de secundaria que acepta Pensilvania (duda abierta sobre agregarlo)."
      }
     ]
    }
@@ -1982,18 +1994,18 @@
     },
     {
      "key": "repaso_para_el_keystone_de_algebra_i",
-     "es": "Repaso para el Keystone de Álgebra I",
-     "en": "Keystone Algebra I review",
+     "es": "Repaso para el examen estatal de Álgebra I",
+     "en": "State Algebra I exam review",
      "desc": {
-      "es": "Repaso del contenido del examen Keystone de Álgebra I con ejercicios de práctica.",
-      "en": "Review of the Keystone Algebra I exam content with practice exercises."
+      "es": "Repaso del contenido del examen estatal de Álgebra I con ejercicios de práctica.",
+      "en": "Review of the state Algebra I exam content with practice exercises."
      },
      "kind": "hora",
      "dur": 60,
      "preguntas": [
       {
-       "es": "¿Cuándo es tu examen Keystone?",
-       "en": "When is your Keystone exam?"
+       "es": "¿Cuándo es tu examen estatal?",
+       "en": "When is your state exam?"
       }
      ],
      "fuera": {
@@ -2013,6 +2025,26 @@
       "marcas": [
        "menores",
        "en_linea"
+      ],
+      "normas": [
+       {
+        "estado": "PA",
+        "regla": "Keystone Exams: examen de fin de curso de Pensilvania para Álgebra I, que se aplica en las escuelas públicas del estado.",
+        "texto_original": {
+         "es": "Repaso para el Keystone de Álgebra I",
+         "en": "Keystone Algebra I review",
+         "desc": {
+          "es": "Repaso del contenido del examen Keystone de Álgebra I con ejercicios de práctica.",
+          "en": "Review of the Keystone Algebra I exam content with practice exercises."
+         },
+         "preguntas": [
+          {
+           "es": "¿Cuándo es tu examen Keystone?",
+           "en": "When is your Keystone exam?"
+          }
+         ]
+        }
+       }
       ]
      }
     }
@@ -2394,18 +2426,18 @@
     },
     {
      "key": "repaso_para_el_keystone_de_literatura",
-     "es": "Repaso para el Keystone de Literatura",
-     "en": "Keystone Literature review",
+     "es": "Repaso para el examen estatal de Literatura",
+     "en": "State Literature exam review",
      "desc": {
-      "es": "Repaso de textos y tipos de pregunta del examen Keystone de Literatura con práctica.",
-      "en": "Review of texts and question types on the Keystone Literature exam, with practice."
+      "es": "Repaso de textos y tipos de pregunta del examen estatal de Literatura con práctica.",
+      "en": "Review of texts and question types on the state Literature exam, with practice."
      },
      "kind": "hora",
      "dur": 60,
      "preguntas": [
       {
-       "es": "¿Cuándo es tu examen Keystone?",
-       "en": "When is your Keystone exam?"
+       "es": "¿Cuándo es tu examen estatal?",
+       "en": "When is your state exam?"
       }
      ],
      "fuera": {
@@ -2425,6 +2457,26 @@
       "marcas": [
        "menores",
        "en_linea"
+      ],
+      "normas": [
+       {
+        "estado": "PA",
+        "regla": "Keystone Exams: examen de fin de curso de Pensilvania para Literatura, que se aplica en las escuelas públicas del estado.",
+        "texto_original": {
+         "es": "Repaso para el Keystone de Literatura",
+         "en": "Keystone Literature review",
+         "desc": {
+          "es": "Repaso de textos y tipos de pregunta del examen Keystone de Literatura con práctica.",
+          "en": "Review of texts and question types on the Keystone Literature exam, with practice."
+         },
+         "preguntas": [
+          {
+           "es": "¿Cuándo es tu examen Keystone?",
+           "en": "When is your Keystone exam?"
+          }
+         ]
+        }
+       }
       ]
      }
     }
@@ -3186,6 +3238,12 @@
       "seccion": "FAFSA y ayuda financiera",
       "marcas": [
        "menores"
+      ],
+      "normas": [
+       {
+        "ambito": "US",
+        "regla": "FAFSA: solicitud federal de ayuda para estudiantes (Departamento de Educación de EE. UU.); es gratis y el FSA ID lo escribe solo el estudiante."
+       }
       ]
      }
     },
@@ -3317,7 +3375,13 @@
         "menores",
         "en_linea"
        ],
-       "alias": "ayuda financiera, financial aid, revisión de la FAFSA"
+       "alias": "ayuda financiera, financial aid, revisión de la FAFSA",
+       "normas": [
+        {
+         "ambito": "US",
+         "regla": "FAFSA: solicitud federal de ayuda para estudiantes (Departamento de Educación de EE. UU.); es gratis y el FSA ID lo escribe solo el estudiante."
+        }
+       ]
       },
       "revisar": "Si un negocio puede cobrar por ayudar a llenar la FAFSA y qué avisos exige la ley federal.",
       "fuente": "¿Se permite cobrar por la ayuda para llenar la FAFSA o solo se aceptan negocios que la den gratis?"
@@ -3346,6 +3410,12 @@
        "marcas": [
         "menores",
         "en_linea"
+       ],
+       "normas": [
+        {
+         "ambito": "US",
+         "regla": "FAFSA: solicitud federal de ayuda para estudiantes (Departamento de Educación de EE. UU.); es gratis y el FSA ID lo escribe solo el estudiante."
+        }
        ]
       },
       "revisar": "Si un negocio puede cobrar por corregir una FAFSA y qué avisos exige la ley federal.",
@@ -3435,6 +3505,12 @@
         "en_linea"
        ]
       }
+     }
+    ],
+    "normas": [
+     {
+      "ambito": "US",
+      "regla": "FAFSA y FSA ID: ayuda federal para estudiantes; es gratis y el FSA ID nunca se pide en la app."
      }
     ]
    }
@@ -3890,6 +3966,12 @@
         "en_linea"
        ]
       }
+     }
+    ],
+    "normas": [
+     {
+      "ambito": "US",
+      "regla": "HUD: la agencia aprobada por HUD da el certificado de educación para compradores que piden los programas de vivienda."
      }
     ]
    }
@@ -5028,11 +5110,11 @@
     },
     {
      "key": "como_abrir_tu_negocio_en_pensilvania",
-     "es": "Cómo abrir tu negocio en Pensilvania",
-     "en": "How to open your business in Pennsylvania",
+     "es": "Cómo abrir tu negocio en tu estado",
+     "en": "How to open your business in your state",
      "desc": {
-      "es": "Curso con los pasos generales para abrir un negocio en Pensilvania, como orientación y no asesoría legal.",
-      "en": "Course on the general steps to open a business in Pennsylvania, as guidance and not legal advice."
+      "es": "Curso con los pasos generales para abrir un negocio en tu estado, como orientación y no asesoría legal.",
+      "en": "Course on the general steps to open a business in your state, as guidance and not legal advice."
      },
      "kind": "curso",
      "dur": null,
@@ -5047,6 +5129,20 @@
       "marcas": [
        "constancia",
        "plan_pagos"
+      ],
+      "normas": [
+       {
+        "estado": "PA",
+        "regla": "Curso sobre los pasos para abrir un negocio en Pensilvania; los registros y permisos son los del estado de PA.",
+        "texto_original": {
+         "es": "Cómo abrir tu negocio en Pensilvania",
+         "en": "How to open your business in Pennsylvania",
+         "desc": {
+          "es": "Curso con los pasos generales para abrir un negocio en Pensilvania, como orientación y no asesoría legal.",
+          "en": "Course on the general steps to open a business in Pennsylvania, as guidance and not legal advice."
+         }
+        }
+       }
       ]
      }
     },
@@ -5722,8 +5818,8 @@
      "es": "CDL Clase A, preparación completa",
      "en": "CDL Class A training",
      "desc": {
-      "es": "Programa de teoría y práctica en camión para la CDL Clase A; el examen y la licencia los da PennDOT y se pagan aparte.",
-      "en": "Classroom and behind-the-wheel program for the Class A CDL; PennDOT gives the test and license, paid separately."
+      "es": "Programa de teoría y práctica en camión para la CDL Clase A; el examen y la licencia los da el estado y se pagan aparte.",
+      "en": "Classroom and behind-the-wheel program for the Class A CDL; the state gives the test and license, paid separately."
      },
      "kind": "curso",
      "dur": null,
@@ -5751,6 +5847,22 @@
        "examen_aparte",
        "plan_pagos",
        "principiantes"
+      ],
+      "normas": [
+       {
+        "estado": "PA",
+        "regla": "PennDOT (Departamento de Transporte de Pensilvania) da el examen y la licencia CDL; se pagan aparte.",
+        "texto_original": {
+         "desc": {
+          "es": "Programa de teoría y práctica en camión para la CDL Clase A; el examen y la licencia los da PennDOT y se pagan aparte.",
+          "en": "Classroom and behind-the-wheel program for the Class A CDL; PennDOT gives the test and license, paid separately."
+         }
+        }
+       },
+       {
+        "ambito": "US",
+        "regla": "CDL: licencia de conducir comercial; el estándar y la capacitación de choferes (ELDT) los fija la FMCSA a nivel federal; la tarjeta médica DOT es federal."
+       }
       ]
      }
     },
@@ -5784,6 +5896,12 @@
        "examen_aparte",
        "plan_pagos",
        "principiantes"
+      ],
+      "normas": [
+       {
+        "ambito": "US",
+        "regla": "CDL: licencia de conducir comercial; el estándar y la capacitación de choferes (ELDT) los fija la FMCSA a nivel federal; la tarjeta médica DOT es federal."
+       }
       ]
      }
     },
@@ -5816,6 +5934,12 @@
        "examen_aparte",
        "constancia",
        "principiantes"
+      ],
+      "normas": [
+       {
+        "ambito": "US",
+        "regla": "CDL: licencia de conducir comercial; el estándar y la capacitación de choferes (ELDT) los fija la FMCSA a nivel federal; la tarjeta médica DOT es federal."
+       }
       ]
      }
     },
@@ -5847,6 +5971,12 @@
       "marcas": [
        "examen_aparte",
        "constancia"
+      ],
+      "normas": [
+       {
+        "ambito": "US",
+        "regla": "CDL: licencia de conducir comercial; el estándar y la capacitación de choferes (ELDT) los fija la FMCSA a nivel federal; la tarjeta médica DOT es federal."
+       }
       ]
      }
     },
@@ -5873,6 +6003,12 @@
       "marcas": [
        "oficial",
        "examen_aparte"
+      ],
+      "normas": [
+       {
+        "ambito": "US",
+        "regla": "CDL: licencia de conducir comercial; el estándar y la capacitación de choferes (ELDT) los fija la FMCSA a nivel federal; la tarjeta médica DOT es federal."
+       }
       ]
      }
     },
@@ -5958,8 +6094,8 @@
      "es": "Camión de la escuela para el examen",
      "en": "School truck for the road test",
      "desc": {
-      "es": "Uso del camión de la escuela el día de tu examen de habilidades, con instructor; la tarifa de PennDOT va aparte.",
-      "en": "Use of the school truck on the day of your skills test, with an instructor; the PennDOT fee is separate."
+      "es": "Uso del camión de la escuela el día de tu examen de habilidades, con instructor; la tarifa del estado va aparte.",
+      "en": "Use of the school truck on the day of your skills test, with an instructor; the state fee is separate."
      },
      "kind": "clase",
      "dur": 180,
@@ -5976,6 +6112,18 @@
       ],
       "marcas": [
        "examen_aparte"
+      ],
+      "normas": [
+       {
+        "estado": "PA",
+        "regla": "PennDOT (Departamento de Transporte de Pensilvania) cobra la tarifa del examen de habilidades CDL, que va aparte.",
+        "texto_original": {
+         "desc": {
+          "es": "Uso del camión de la escuela el día de tu examen de habilidades, con instructor; la tarifa de PennDOT va aparte.",
+          "en": "Use of the school truck on the day of your skills test, with an instructor; the PennDOT fee is separate."
+         }
+        }
+       }
       ]
      }
     }
@@ -6042,8 +6190,24 @@
       ],
       "fuera": {
        "seccion": "Orientación",
-       "forma": "cons"
+       "forma": "cons",
+       "normas": [
+        {
+         "ambito": "US",
+         "regla": "CDL: licencia de conducir comercial; el estándar y la capacitación de choferes (ELDT) los fija la FMCSA a nivel federal; la tarjeta médica DOT es federal."
+        }
+       ]
       }
+     }
+    ],
+    "normas": [
+     {
+      "ambito": "US",
+      "regla": "FMCSA: registro federal de escuelas de capacitación (Training Provider Registry) y capacitación ELDT para la CDL."
+     },
+     {
+      "estado": "PA",
+      "regla": "PDE: licencia del Departamento de Educación de Pensilvania para la escuela que usa camión."
      }
     ]
    }
@@ -6070,8 +6234,8 @@
      "es": "Preparación para el examen de manejo",
      "en": "Road test preparation",
      "desc": {
-      "es": "Práctica de las maniobras y rutas que se evalúan en el examen de manejo de PennDOT.",
-      "en": "Practice of the maneuvers and routes evaluated in the PennDOT road test."
+      "es": "Práctica de las maniobras y rutas que se evalúan en el examen de manejo del estado.",
+      "en": "Practice of the maneuvers and routes evaluated in the state road test."
      },
      "kind": "hora",
      "dur": 60,
@@ -6093,6 +6257,18 @@
       "marcas": [
        "menores",
        "examen_aparte"
+      ],
+      "normas": [
+       {
+        "estado": "PA",
+        "regla": "El examen de manejo lo aplica PennDOT (Departamento de Transporte de Pensilvania); las maniobras y rutas evaluadas son las suyas.",
+        "texto_original": {
+         "desc": {
+          "es": "Práctica de las maniobras y rutas que se evalúan en el examen de manejo de PennDOT.",
+          "en": "Practice of the maneuvers and routes evaluated in the PennDOT road test."
+         }
+        }
+       }
       ]
      }
     },
@@ -6131,8 +6307,8 @@
      "es": "Estacionamiento y maniobras",
      "en": "Parking and maneuvers",
      "desc": {
-      "es": "Clase de estacionamiento en paralelo, retroceso y giros como en el examen de PennDOT.",
-      "en": "Class on parallel parking, backing up and turns as in the PennDOT road test."
+      "es": "Clase de estacionamiento en paralelo, retroceso y giros como en el examen de manejo del estado.",
+      "en": "Class on parallel parking, backing up and turns as in the state road test."
      },
      "kind": "hora",
      "dur": 60,
@@ -6149,6 +6325,18 @@
       "marcas": [
        "menores",
        "examen_aparte"
+      ],
+      "normas": [
+       {
+        "estado": "PA",
+        "regla": "El examen de manejo lo aplica PennDOT (Departamento de Transporte de Pensilvania); su formato incluye estacionamiento en paralelo, retroceso y giros.",
+        "texto_original": {
+         "desc": {
+          "es": "Clase de estacionamiento en paralelo, retroceso y giros como en el examen de PennDOT.",
+          "en": "Class on parallel parking, backing up and turns as in the PennDOT road test."
+         }
+        }
+       }
       ]
      }
     },
@@ -6157,8 +6345,8 @@
      "es": "Preparación para el examen del permiso",
      "en": "Learner's permit test prep",
      "desc": {
-      "es": "Repaso de las reglas de tránsito y las señales para el examen escrito del permiso; la tarifa de PennDOT va aparte.",
-      "en": "Review of traffic rules and signs for the written permit test; the PennDOT fee is separate."
+      "es": "Repaso de las reglas de tránsito y las señales para el examen escrito del permiso; la tarifa del estado va aparte.",
+      "en": "Review of traffic rules and signs for the written permit test; the state fee is separate."
      },
      "kind": "clase",
      "dur": 90,
@@ -6169,6 +6357,18 @@
        "examen_aparte",
        "menores",
        "principiantes"
+      ],
+      "normas": [
+       {
+        "estado": "PA",
+        "regla": "PennDOT (Departamento de Transporte de Pensilvania) aplica el examen escrito del permiso y cobra su tarifa, que va aparte.",
+        "texto_original": {
+         "desc": {
+          "es": "Repaso de las reglas de tránsito y las señales para el examen escrito del permiso; la tarifa de PennDOT va aparte.",
+          "en": "Review of traffic rules and signs for the written permit test; the PennDOT fee is separate."
+         }
+        }
+       }
       ]
      }
     },
@@ -6267,8 +6467,8 @@
      "es": "Carro de la escuela para el examen",
      "en": "School car for the road test",
      "desc": {
-      "es": "Uso del carro de la escuela el día de tu examen de manejo, con instructor; la tarifa de PennDOT va aparte.",
-      "en": "Use of the school car on the day of your road test, with an instructor; the PennDOT fee is separate."
+      "es": "Uso del carro de la escuela el día de tu examen de manejo, con instructor; la tarifa del estado va aparte.",
+      "en": "Use of the school car on the day of your road test, with an instructor; the state fee is separate."
      },
      "kind": "clase",
      "dur": 90,
@@ -6279,6 +6479,18 @@
       "marcas": [
        "menores",
        "examen_aparte"
+      ],
+      "normas": [
+       {
+        "estado": "PA",
+        "regla": "PennDOT (Departamento de Transporte de Pensilvania) cobra la tarifa del examen de manejo, que va aparte.",
+        "texto_original": {
+         "desc": {
+          "es": "Uso del carro de la escuela el día de tu examen de manejo, con instructor; la tarifa de PennDOT va aparte.",
+          "en": "Use of the school car on the day of your road test, with an instructor; the PennDOT fee is separate."
+         }
+        }
+       }
       ]
      }
     }
@@ -7244,6 +7456,12 @@
         "examen_aparte",
         "plan_pagos",
         "principiantes"
+       ],
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "Horas que exige hoy la junta de Cosmetología de PA para la licencia limitada de técnico de uñas y qué escuela puede darlas."
+        }
        ]
       },
       "revisar": "Horas que exige hoy la junta de Cosmetología de PA para la licencia limitada de técnico de uñas y qué escuela puede darlas.",
@@ -7269,6 +7487,12 @@
         "principiantes"
        ]
       }
+     }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "La técnica de uñas tiene licencia limitada de la junta de Cosmetología de PA, con horas en escuela aprobada (horas por confirmar)."
      }
     ]
    }
@@ -7477,6 +7701,16 @@
     "sensible": "No se promete licencia. En PA la estética tiene su propia licencia limitada de la junta de Cosmetología, con horas en escuela aprobada (horas por confirmar). Un curso corto no la reemplaza ni da horas válidas. Sin marca oficial.",
     "dudas": [
      "¿Se agrega un curso de microblading? Se dejó fuera hasta confirmar cómo lo regula PA."
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "La estética tiene licencia limitada propia de la junta de Cosmetología de PA, con horas en escuela aprobada (horas por confirmar)."
+     },
+     {
+      "estado": "PA",
+      "regla": "Microblading: se dejó fuera hasta confirmar cómo lo regula PA."
+     }
     ]
    }
   },
@@ -8062,6 +8296,12 @@
        "oficial",
        "examen_aparte",
        "plan_pagos"
+      ],
+      "normas": [
+       {
+        "ambito": "US",
+        "regla": "EPA 608: certificación federal de la EPA para el manejo de refrigerantes; el examen se paga aparte."
+       }
       ]
      }
     },
@@ -8087,6 +8327,12 @@
       ],
       "marcas": [
        "examen_aparte"
+      ],
+      "normas": [
+       {
+        "ambito": "US",
+        "regla": "EPA 608: certificación federal de la EPA para el manejo de refrigerantes; el examen se paga aparte."
+       }
       ]
      }
     },
@@ -8118,6 +8364,12 @@
       "marcas": [
        "oficial",
        "examen_aparte"
+      ],
+      "normas": [
+       {
+        "ambito": "US",
+        "regla": "EPA 608: certificación federal de la EPA para el manejo de refrigerantes; el examen se paga aparte."
+       }
       ]
      }
     },
@@ -8252,8 +8504,20 @@
       ],
       "fuera": {
        "seccion": "Orientación",
-       "forma": "cons"
+       "forma": "cons",
+       "normas": [
+        {
+         "ambito": "US",
+         "regla": "EPA 608: certificación federal de la EPA para el manejo de refrigerantes; el examen se paga aparte."
+        }
+       ]
       }
+     }
+    ],
+    "normas": [
+     {
+      "ambito": "US",
+      "regla": "EPA 608: certificación federal de la EPA para refrigerantes; la da la entidad certificadora y el examen se paga aparte."
      }
     ]
    }
@@ -8483,6 +8747,12 @@
        "forma": "cons"
       }
      }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "La licencia de electricista o plomero es municipal en PA; el curso no la da."
+     }
     ]
    }
   },
@@ -8629,6 +8899,12 @@
        "marcas": [
         "oficial",
         "principiantes"
+       ],
+       "normas": [
+        {
+         "ambito": "US",
+         "regla": "OSHA Outreach: tarjeta de 10 o 30 horas del Departamento de Trabajo federal; solo con instructor autorizado."
+        }
        ]
       },
       "revisar": "Reglas federales de OSHA Outreach: quién puede emitir la tarjeta del Departamento de Trabajo y cómo se anuncia sin instructor autorizado.",
@@ -8655,6 +8931,12 @@
        "marcas": [
         "oficial",
         "plan_pagos"
+       ],
+       "normas": [
+        {
+         "ambito": "US",
+         "regla": "OSHA Outreach: tarjeta de 10 o 30 horas del Departamento de Trabajo federal; solo con instructor autorizado."
+        }
        ]
       },
       "revisar": "Reglas federales de OSHA Outreach: quién puede emitir la tarjeta y cómo se anuncia sin instructor autorizado.",
@@ -8676,6 +8958,12 @@
        "marcas": [
         "oficial",
         "principiantes"
+       ],
+       "normas": [
+        {
+         "ambito": "US",
+         "regla": "OSHA Outreach: tarjeta de 10 o 30 horas del Departamento de Trabajo federal; solo con instructor autorizado."
+        }
        ]
       },
       "revisar": "Reglas federales de OSHA Outreach: quién puede emitir la tarjeta y cómo se anuncia sin instructor autorizado.",
@@ -8697,10 +8985,22 @@
        "marcas": [
         "oficial",
         "plan_pagos"
+       ],
+       "normas": [
+        {
+         "ambito": "US",
+         "regla": "OSHA Outreach: tarjeta de 10 o 30 horas del Departamento de Trabajo federal; solo con instructor autorizado."
+        }
        ]
       },
       "revisar": "Reglas federales de OSHA Outreach: quién puede emitir la tarjeta y cómo se anuncia sin instructor autorizado.",
       "fuente": "Tarjeta del Departamento de Trabajo solo si el instructor es autorizado de OSHA Outreach. / Por confirmar ... OSHA Outreach"
+     }
+    ],
+    "normas": [
+     {
+      "ambito": "US",
+      "regla": "OSHA Outreach: tarjeta del Departamento de Trabajo federal solo con instructor autorizado."
      }
     ]
    }
@@ -8815,6 +9115,12 @@
         "oficial",
         "examen_aparte",
         "plan_pagos"
+       ],
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "Certificación de manejo de alimentos que exige PA, uso de la marca ServSafe y requisitos de instructor y supervisor registrados."
+        }
        ]
       },
       "revisar": "Certificación de manejo de alimentos que exige PA, uso de la marca ServSafe y requisitos de instructor y supervisor registrados.",
@@ -8842,6 +9148,12 @@
         "oficial",
         "principiantes",
         "examen_aparte"
+       ],
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "Uso de la marca ServSafe y qué certificado de manejo de alimentos acepta PA sin instructor autorizado."
+        }
        ]
       },
       "revisar": "Uso de la marca ServSafe y qué certificado de manejo de alimentos acepta PA sin instructor autorizado.",
@@ -8868,6 +9180,12 @@
        "marcas": [
         "oficial",
         "examen_aparte"
+       ],
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "Quién puede supervisar el examen ServSafe Manager y qué certificado de gerente de alimentos reconoce PA."
+        }
        ]
       },
       "revisar": "Quién puede supervisar el examen ServSafe Manager y qué certificado de gerente de alimentos reconoce PA.",
@@ -8890,6 +9208,12 @@
        "seccion": "Orientación",
        "forma": "free"
       }
+     }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Curso RAMP de alcohol de Pensilvania: pide trainer aprobado por la PLCB (duda abierta sobre incluirlo)."
      }
     ]
    }
@@ -9341,8 +9665,8 @@
       "dur": null,
       "preguntas": [
        {
-        "es": "¿Te ayuda a pagarlo tu empleador o PA CareerLink?",
-        "en": "Is your employer or PA CareerLink helping you pay for it?"
+        "es": "¿Te ayuda a pagarlo tu empleador o un programa de empleo de tu estado?",
+        "en": "Is your employer or a state workforce program helping you pay for it?"
        }
       ],
       "fuera": {
@@ -9351,6 +9675,24 @@
         "oficial",
         "plan_pagos",
         "examen_aparte"
+       ],
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "PA CareerLink: red de centros de empleo y capacitación del estado de Pensilvania que puede ayudar a pagar el curso.",
+         "texto_original": {
+          "preguntas": [
+           {
+            "es": "¿Te ayuda a pagarlo tu empleador o PA CareerLink?",
+            "en": "Is your employer or PA CareerLink helping you pay for it?"
+           }
+          ]
+         }
+        },
+        {
+         "estado": "PA",
+         "regla": "Aprobación estatal de PA para programas de CNA y qué puede anunciar una escuela sin ella."
+        }
        ]
       },
       "revisar": "Aprobación estatal de PA para programas de CNA y qué puede anunciar una escuela sin ella.",
@@ -9368,8 +9710,8 @@
       "dur": null,
       "preguntas": [
        {
-        "es": "¿Te ayuda a pagarlo tu empleador o PA CareerLink?",
-        "en": "Is your employer or PA CareerLink helping you pay for it?"
+        "es": "¿Te ayuda a pagarlo tu empleador o un programa de empleo de tu estado?",
+        "en": "Is your employer or a state workforce program helping you pay for it?"
        }
       ],
       "fuera": {
@@ -9377,6 +9719,24 @@
        "marcas": [
         "constancia",
         "plan_pagos"
+       ],
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "PA CareerLink: red de centros de empleo y capacitación del estado de Pensilvania que puede ayudar a pagar el curso.",
+         "texto_original": {
+          "preguntas": [
+           {
+            "es": "¿Te ayuda a pagarlo tu empleador o PA CareerLink?",
+            "en": "Is your employer or PA CareerLink helping you pay for it?"
+           }
+          ]
+         }
+        },
+        {
+         "estado": "PA",
+         "regla": "Requisitos federales y de PA de horas y supervisión para la formación de asistente de salud en el hogar."
+        }
        ]
       },
       "revisar": "Requisitos federales y de PA de horas y supervisión para la formación de asistente de salud en el hogar.",
@@ -9430,8 +9790,8 @@
      "dur": null,
      "preguntas": [
       {
-       "es": "¿Te ayuda a pagarlo tu empleador o PA CareerLink?",
-       "en": "Is your employer or PA CareerLink helping you pay for it?"
+       "es": "¿Te ayuda a pagarlo tu empleador o un programa de empleo de tu estado?",
+       "en": "Is your employer or a state workforce program helping you pay for it?"
       }
      ],
      "fuera": {
@@ -9440,6 +9800,20 @@
        "constancia",
        "plan_pagos",
        "examen_aparte"
+      ],
+      "normas": [
+       {
+        "estado": "PA",
+        "regla": "PA CareerLink: red de centros de empleo y capacitación del estado de Pensilvania que puede ayudar a pagar el curso.",
+        "texto_original": {
+         "preguntas": [
+          {
+           "es": "¿Te ayuda a pagarlo tu empleador o PA CareerLink?",
+           "en": "Is your employer or PA CareerLink helping you pay for it?"
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -9786,6 +10160,12 @@
         "examen_aparte",
         "plan_pagos",
         "en_linea"
+       ],
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "Requisitos de PA (Comisión de Bienes Raíces) para el curso previo a la licencia de corredor y quién puede darlo."
+        }
        ]
       },
       "revisar": "Requisitos de PA (Comisión de Bienes Raíces) para el curso previo a la licencia de corredor y quién puede darlo.",
@@ -9808,6 +10188,12 @@
        "seccion": "Orientación",
        "forma": "cons"
       }
+     }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Comisión de Bienes Raíces de PA: oficial solo con proveedor aprobado y licencia verificada; examen y licencia los da el estado."
      }
     ]
    }
@@ -9974,6 +10360,12 @@
         "examen_aparte",
         "plan_pagos",
         "en_linea"
+       ],
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "Horas y proveedor aprobado que exige el Departamento de Seguros de PA para la prelicencia de vida y salud."
+        }
        ]
       },
       "revisar": "Horas y proveedor aprobado que exige el Departamento de Seguros de PA para la prelicencia de vida y salud.",
@@ -9997,6 +10389,12 @@
         "examen_aparte",
         "plan_pagos",
         "en_linea"
+       ],
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "Horas y proveedor aprobado que exige el Departamento de Seguros de PA para la prelicencia de propiedad y accidentes."
+        }
        ]
       },
       "revisar": "Horas y proveedor aprobado que exige el Departamento de Seguros de PA para la prelicencia de propiedad y accidentes.",
@@ -10019,6 +10417,12 @@
        "seccion": "Orientación",
        "forma": "cons"
       }
+     }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Departamento de Seguros de PA: oficial solo con proveedor aprobado y licencia verificada; examen y licencia los da el estado."
      }
     ]
    }
@@ -10174,6 +10578,12 @@
         "oficial",
         "examen_aparte",
         "en_linea"
+       ],
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "Curso que exige la ley de notarios de PA antes de la comisión y requisitos del proveedor aprobado por el Departamento de Estado."
+        }
        ]
       },
       "revisar": "Curso que exige la ley de notarios de PA antes de la comisión y requisitos del proveedor aprobado por el Departamento de Estado.",
@@ -10195,6 +10605,12 @@
        "marcas": [
         "oficial",
         "en_linea"
+       ],
+       "normas": [
+        {
+         "estado": "PA",
+         "regla": "Curso de renovación que exige la ley de PA y requisitos del proveedor aprobado por el Departamento de Estado."
+        }
        ]
       },
       "revisar": "Curso de renovación que exige la ley de PA y requisitos del proveedor aprobado por el Departamento de Estado.",
@@ -10217,6 +10633,12 @@
        "seccion": "Orientación",
        "forma": "cons"
       }
+     }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Notario en Pensilvania no es abogado; oficial solo con proveedor aprobado del Departamento de Estado de PA; examen y comisión los da el estado."
      }
     ]
    }
@@ -10272,6 +10694,12 @@
       "marcas": [
        "oficial",
        "en_linea"
+      ],
+      "normas": [
+       {
+        "ambito": "US",
+        "regla": "IRS: programa AFSP, PTIN y reglas federales para preparadores de impuestos."
+       }
       ]
      }
     },
@@ -10344,6 +10772,12 @@
       "seccion": "Cursos",
       "marcas": [
        "constancia"
+      ],
+      "normas": [
+       {
+        "ambito": "US",
+        "regla": "IRS: programa AFSP, PTIN y reglas federales para preparadores de impuestos."
+       }
       ]
      }
     },
@@ -10362,6 +10796,12 @@
       "seccion": "Negocio",
       "marcas": [
        "constancia"
+      ],
+      "normas": [
+       {
+        "ambito": "US",
+        "regla": "IRS: programa AFSP, PTIN y reglas federales para preparadores de impuestos."
+       }
       ]
      }
     }
@@ -10416,8 +10856,20 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Orientación",
-       "forma": "cons"
+       "forma": "cons",
+       "normas": [
+        {
+         "ambito": "US",
+         "regla": "IRS: programa AFSP, PTIN y reglas federales para preparadores de impuestos."
+        }
+       ]
       }
+     }
+    ],
+    "normas": [
+     {
+      "ambito": "US",
+      "regla": "IRS: curso de proveedor aprobado por el IRS solo con esa marca verificada; el PTIN lo da el IRS."
      }
     ]
    }
@@ -11394,6 +11846,12 @@
         "menores"
        ]
       }
+     }
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Duda de cobertura local: si se enseña bomba y plena en Allentown y Reading (PA); si no, se quita."
      }
     ]
    }

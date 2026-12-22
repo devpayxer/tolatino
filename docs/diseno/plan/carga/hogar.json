@@ -477,7 +477,13 @@
      }
     ],
     "nota_perfil": "Se reserva en franja de 2 h para arreglos conocidos, con visita para lo que no se sabe, plan mensual y una urgencia con precio de salida.",
-    "sensible": "Mejora del hogar lleva marca hic; lo que raspa o corta pintura vieja lleva plomo y pide el año de la casa; grifo y lámpara llevan licencia de oficio."
+    "sensible": "Mejora del hogar lleva marca hic; lo que raspa o corta pintura vieja lleva plomo y pide el año de la casa; grifo y lámpara llevan licencia de oficio.",
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Mejora del hogar: registro de contratista (marca hic) del Fiscal General de PA; contrato escrito y tope de depósito los aplica el servidor."
+     }
+    ]
    }
   },
   {
@@ -2070,6 +2076,12 @@
       "seccion": "Visitas y reparaciones",
       "marcas": [
        "licencia"
+      ],
+      "normas": [
+       {
+        "ambito": "US",
+        "regla": "Manejar refrigerante exige certificación EPA 608 (Clean Air Act, sección 608)."
+       }
       ]
      }
     },
@@ -2292,7 +2304,13 @@
      }
     ],
     "nota_perfil": "Mantenimiento por temporada y un plan anual; cambio de equipo se cotiza en casa y el refrigerante exige EPA 608.",
-    "sensible": "Refrigerante solo con certificado EPA 608 y calefacción de gas con licencia; el olor a gas lleva al 911 y a la compañía de gas."
+    "sensible": "Refrigerante solo con certificado EPA 608 y calefacción de gas con licencia; el olor a gas lleva al 911 y a la compañía de gas.",
+    "normas": [
+     {
+      "ambito": "US",
+      "regla": "Manejar refrigerante exige certificación EPA 608 (federal)."
+     }
+    ]
    }
   },
   {
@@ -2956,6 +2974,12 @@
     "sensible": "Estufa, secadora de gas y refrigerante llevan licencia y aviso de gas; refrigerante solo con certificado EPA 608; ninguna descripción da pasos para arreglar algo uno mismo.",
     "dudas": [
      "Reparación de lavadora, secadora y refrigerador: ¿van como precio fijo de mano de obra o solo se cotizan después del diagnóstico?"
+    ],
+    "normas": [
+     {
+      "ambito": "US",
+      "regla": "Manejar refrigerante exige certificación EPA 608 (federal)."
+     }
     ]
    }
   },
@@ -3258,6 +3282,12 @@
     "sensible": "Mejora del hogar lleva marca hic; lo que corta o lija pintura vieja lleva plomo y pide el año de la casa.",
     "dudas": [
      "Gabinetes a medida: ¿se queda en Carpintería o va solo en Remodelación de cocina?"
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Mejora del hogar: registro de contratista (marca hic) del Fiscal General de PA; contrato escrito y tope de depósito los aplica el servidor."
+     }
     ]
    }
   },
@@ -3560,7 +3590,13 @@
      }
     ],
     "nota_perfil": "Todo se cotiza porque depende de las medidas y del material; la visita sirve para medir y se puede descontar si haces el trabajo.",
-    "sensible": "Mejora del hogar: lleva marca hic. Retirar gabinetes viejos puede raspar pintura vieja: marca plomo y año de la casa obligatorio."
+    "sensible": "Mejora del hogar: lleva marca hic. Retirar gabinetes viejos puede raspar pintura vieja: marca plomo y año de la casa obligatorio.",
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Mejora del hogar: registro de contratista (marca hic) del Fiscal General de PA; contrato escrito y tope de depósito los aplica el servidor."
+     }
+    ]
    }
   },
   {
@@ -3834,6 +3870,12 @@
     "sensible": "Mejora del hogar: marca hic. Pisos viejos de casas antiguas pueden tener materiales que piden análisis; por eso se pregunta el año de la casa.",
     "dudas": [
      "¿Retiro de piso viejo lleva un aviso de asbesto en losetas de casas antiguas, o basta con preguntar el año de la casa?"
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Mejora del hogar: registro de contratista (marca hic) del Fiscal General de PA; contrato escrito y tope de depósito los aplica el servidor."
+     }
     ]
    }
   },
@@ -4118,7 +4160,13 @@
      }
     ],
     "nota_perfil": "Se cotiza por pie cuadrado o por trabajo después de medir; el piso lo trae el negocio o lo compras tú.",
-    "sensible": "Mejora del hogar: marca hic. Lijar pisos o quitar zócalos pintados en casas viejas toca plomo: marca plomo y año de la casa obligatorio."
+    "sensible": "Mejora del hogar: marca hic. Lijar pisos o quitar zócalos pintados en casas viejas toca plomo: marca plomo y año de la casa obligatorio.",
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Mejora del hogar: registro de contratista (marca hic) del Fiscal General de PA; contrato escrito y tope de depósito los aplica el servidor."
+     }
+    ]
    }
   },
   {
@@ -4400,7 +4448,13 @@
      }
     ],
     "nota_perfil": "Reservar porque la limpieza se pide por cuarto o pieza; la instalación de alfombra se cotiza en casa con marca hic, porque el nombre de la subcategoría la incluye y Pisos no la tiene.",
-    "sensible": "Personas en tu casa: antecedentes y fianza se muestran como declarados por el negocio, nunca como verificados por To'Latino. La instalación lleva marca hic (registro de contratista). Agua en la alfombra: si el agua llega a enchufes o cables, la app muestra el 911."
+    "sensible": "Personas en tu casa: antecedentes y fianza se muestran como declarados por el negocio, nunca como verificados por To'Latino. La instalación lleva marca hic (registro de contratista). Agua en la alfombra: si el agua llega a enchufes o cables, la app muestra el 911.",
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Mejora del hogar: registro de contratista (marca hic) del Fiscal General de PA; contrato escrito y tope de depósito los aplica el servidor."
+     }
+    ]
    }
   },
   {
@@ -4712,7 +4766,13 @@
      }
     ],
     "nota_perfil": "Reserva el cuarto o la hora; la casa completa se cotiza con visita porque cambia con el tamaño y el estado de las paredes.",
-    "sensible": "Mejora del hogar: marca hic. Pintar y lijar pintura vieja toca plomo: marca plomo y año de la casa obligatorio; nada dice sin riesgo de plomo."
+    "sensible": "Mejora del hogar: marca hic. Pintar y lijar pintura vieja toca plomo: marca plomo y año de la casa obligatorio; nada dice sin riesgo de plomo.",
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Mejora del hogar: registro de contratista (marca hic) del Fiscal General de PA; contrato escrito y tope de depósito los aplica el servidor."
+     }
+    ]
    }
   },
   {
@@ -5013,7 +5073,13 @@
      }
     ],
     "nota_perfil": "Todo se cotiza en tu casa porque depende de la altura, el material de la pared y cuánto hay que raspar.",
-    "sensible": "Mejora del hogar: marca hic. Raspar y lijar pintura vieja toca plomo: marca plomo y año de la casa obligatorio; nada dice sin riesgo de plomo."
+    "sensible": "Mejora del hogar: marca hic. Raspar y lijar pintura vieja toca plomo: marca plomo y año de la casa obligatorio; nada dice sin riesgo de plomo.",
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Mejora del hogar: registro de contratista (marca hic) del Fiscal General de PA; contrato escrito y tope de depósito los aplica el servidor."
+     }
+    ]
    }
   },
   {
@@ -5321,6 +5387,12 @@
     "sensible": "Mejora del hogar: marca hic. Lijar y cortar paredes viejas toca plomo: marca plomo y año de la casa obligatorio; nada dice sin riesgo de plomo.",
     "dudas": [
      "¿Retiro de textura de techo (popcorn) se agrega con aviso de asbesto o se deja fuera?"
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Mejora del hogar: registro de contratista (marca hic) del Fiscal General de PA; contrato escrito y tope de depósito los aplica el servidor."
+     }
     ]
    }
   },
@@ -5665,7 +5737,13 @@
      }
     ],
     "nota_perfil": "Cotizar porque casi todo el trabajo de albañilería se mide en el sitio; el sellado por pie cuadrado y la visita se agendan. Sin urgencia en esta subcategoría.",
-    "sensible": "Obra y mejoras del hogar: marca hic; muros de contención y aceras suelen pedir permiso municipal y los trabajos grandes son presupuesto, sin promesas de plazo."
+    "sensible": "Obra y mejoras del hogar: marca hic; muros de contención y aceras suelen pedir permiso municipal y los trabajos grandes son presupuesto, sin promesas de plazo.",
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Mejora del hogar: registro de contratista (marca hic) del Fiscal General de PA; contrato escrito y tope de depósito los aplica el servidor."
+     }
+    ]
    }
   },
   {
@@ -5933,7 +6011,13 @@
      }
     ],
     "nota_perfil": "Todo se cotiza después de ver la obra; tocar vigas o paredes de carga se hace con plano o ingeniero y permiso, y hay una urgencia 24/7.",
-    "sensible": "Mejora del hogar: hic; paredes de carga, vigas y estructura piden permiso. Ninguna descripción insinúa quitar una pared sin ingeniero o permiso. La urgencia dice que salgas de la casa si el piso o la pared ceden."
+    "sensible": "Mejora del hogar: hic; paredes de carga, vigas y estructura piden permiso. Ninguna descripción insinúa quitar una pared sin ingeniero o permiso. La urgencia dice que salgas de la casa si el piso o la pared ceden.",
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Mejora del hogar: registro de contratista (marca hic) del Fiscal General de PA; contrato escrito y tope de depósito los aplica el servidor."
+     }
+    ]
    }
   },
   {
@@ -6245,7 +6329,13 @@
      }
     ],
     "nota_perfil": "Todo se cotiza con visita porque cada casa y cada obra es distinta; el depósito lo limita el servidor.",
-    "sensible": "Mejora del hogar: hic, permiso y plomo. Sin promesas de plazo ni de sin permiso; mover paredes pide ingeniero y permiso."
+    "sensible": "Mejora del hogar: hic, permiso y plomo. Sin promesas de plazo ni de sin permiso; mover paredes pide ingeniero y permiso.",
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Mejora del hogar: registro de contratista (marca hic) del Fiscal General de PA; contrato escrito y tope de depósito los aplica el servidor."
+     }
+    ]
    }
   },
   {
@@ -6526,7 +6616,13 @@
      }
     ],
     "nota_perfil": "Se cotiza la cocina completa o por partes después de medir; plomería y electricidad van con profesionales con licencia.",
-    "sensible": "Mejora del hogar: hic, permiso y plomo. Cocinas nuevas y cambios de distribución piden permiso; los trabajos sueltos de plomería y electricidad llevan marca licencia."
+    "sensible": "Mejora del hogar: hic, permiso y plomo. Cocinas nuevas y cambios de distribución piden permiso; los trabajos sueltos de plomería y electricidad llevan marca licencia.",
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Mejora del hogar: registro de contratista (marca hic) del Fiscal General de PA; contrato escrito y tope de depósito los aplica el servidor."
+     }
+    ]
    }
   },
   {
@@ -6842,6 +6938,12 @@
     "sensible": "Mejora del hogar: hic, permiso y plomo. Baños nuevos y cambio de bañera por ducha piden permiso; los trabajos sueltos de plomería y electricidad llevan marca licencia.",
     "dudas": [
      "¿Un contratista sin licencia de plomería puede ofrecer el baño completo si subcontrata al plomero?"
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Mejora del hogar: registro de contratista (marca hic) del Fiscal General de PA; contrato escrito y tope de depósito los aplica el servidor."
+     }
     ]
    }
   },
@@ -7138,7 +7240,13 @@
      }
     ],
     "nota_perfil": "Todo se cotiza con visita porque depende de la altura, la humedad y las salidas que ya existen en el sótano.",
-    "sensible": "Mejora del hogar: hic, permiso y plomo. Cuartos, baños y ventanas de salida piden permiso; los circuitos llevan marca licencia; sin promesas de sótano seco."
+    "sensible": "Mejora del hogar: hic, permiso y plomo. Cuartos, baños y ventanas de salida piden permiso; los circuitos llevan marca licencia; sin promesas de sótano seco.",
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Mejora del hogar: registro de contratista (marca hic) del Fiscal General de PA; contrato escrito y tope de depósito los aplica el servidor."
+     }
+    ]
    }
   },
   {
@@ -8452,7 +8560,13 @@
      }
     ],
     "nota_perfil": "Cotizar porque cada casa tiene medidas distintas; el precio por unidad sale como fijo y la urgencia por vidrio roto o puerta forzada es la única emer.",
-    "sensible": "Mejora del hogar y plomo: cortar marcos pintados en casas de antes de 1978 pide firma EPA RRP; en la urgencia, si hay un robo en curso, la app muestra el 911. Tormentas y seguros: ninguna frase dice te lo paga el seguro, gestionamos tu reclamo ni sin deducible."
+    "sensible": "Mejora del hogar y plomo: cortar marcos pintados en casas de antes de 1978 pide firma EPA RRP; en la urgencia, si hay un robo en curso, la app muestra el 911. Tormentas y seguros: ninguna frase dice te lo paga el seguro, gestionamos tu reclamo ni sin deducible.",
+    "normas": [
+     {
+      "ambito": "US",
+      "regla": "Casas anteriores a 1978: trabajos que alteran pintura con plomo exigen certificación EPA RRP (federal)."
+     }
+    ]
    }
   },
   {
@@ -9379,6 +9493,12 @@
     "sensible": "Gas, combustión y monóxido: los servicios del tiro llevan marca de gas; ninguna descripción suaviza humo ni olor a gas, eso es 911 y la compañía de gas.",
     "dudas": [
      "¿Agregamos retiro de nidos y animales de la chimenea, que en PA puede pedir permiso de fauna silvestre?"
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Retirar nidos y animales de la chimenea puede pedir permiso de fauna silvestre en PA (pendiente de decidir, ver dudas)."
+     }
     ]
    }
   },
@@ -9738,7 +9858,13 @@
      }
     ],
     "nota_perfil": "Cotizar porque cada pieza de herrería se hace a la medida; la soldadura por hora se reserva para arreglos sueltos. Sin urgencia en esta subcategoría.",
-    "sensible": "Obra y mejoras del hogar: marca hic; barandales y escaleras pueden pedir permiso y deben cumplir el código; las rejas en ventanas de cuartos abren desde adentro para no tapar la salida."
+    "sensible": "Obra y mejoras del hogar: marca hic; barandales y escaleras pueden pedir permiso y deben cumplir el código; las rejas en ventanas de cuartos abren desde adentro para no tapar la salida.",
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Mejora del hogar: registro de contratista (marca hic) del Fiscal General de PA; contrato escrito y tope de depósito los aplica el servidor."
+     }
+    ]
    }
   },
   {
@@ -10101,7 +10227,13 @@
      }
     ],
     "nota_perfil": "Cotizar porque cada cerca depende de las medidas del terreno; la reparación de un tramo es de precio cerrado. Sin urgencia en esta subcategoría.",
-    "sensible": "Obra y mejoras del hogar: marca hic; las cercas suelen pedir permiso municipal o aprobación de la HOA y respetar los límites del terreno, el negocio no decide linderos; pintar una cerca vieja lleva marca plomo."
+    "sensible": "Obra y mejoras del hogar: marca hic; las cercas suelen pedir permiso municipal o aprobación de la HOA y respetar los límites del terreno, el negocio no decide linderos; pintar una cerca vieja lleva marca plomo.",
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Mejora del hogar: registro de contratista (marca hic) del Fiscal General de PA; contrato escrito y tope de depósito los aplica el servidor."
+     }
+    ]
    }
   },
   {
@@ -10464,7 +10596,13 @@
      }
     ],
     "nota_perfil": "Cotizar porque terrazas, porches y patios se miden y se diseñan en el sitio; solo el tinte y sellado de terraza se cobra por área. Sin urgencia en esta subcategoría.",
-    "sensible": "Obra y mejoras del hogar: marca hic; terrazas, barandales, pérgolas y porches suelen pedir permiso municipal, sin promesas de plazo ni de aprobación; lijar o cortar madera pintada vieja lleva marca plomo."
+    "sensible": "Obra y mejoras del hogar: marca hic; terrazas, barandales, pérgolas y porches suelen pedir permiso municipal, sin promesas de plazo ni de aprobación; lijar o cortar madera pintada vieja lleva marca plomo.",
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Mejora del hogar: registro de contratista (marca hic) del Fiscal General de PA; contrato escrito y tope de depósito los aplica el servidor."
+     }
+    ]
    }
   },
   {
@@ -10786,6 +10924,12 @@
     "sensible": "Obra y mejoras del hogar: marca hic; entradas y accesos a la calle suelen pedir permiso municipal; sin promesas de plazo ni de secado.",
     "dudas": [
      "¿Las entradas de asfalto (blacktop) y su sellado van en esta subcategoría o en otra?"
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Mejora del hogar: registro de contratista (marca hic) del Fiscal General de PA; contrato escrito y tope de depósito los aplica el servidor."
+     }
     ]
    }
   },
@@ -11123,7 +11267,13 @@
      }
     ],
     "nota_perfil": "Cotizar porque cada jardín es distinto; las limpiezas y el mulch se reservan con precio cerrado y la visita se agenda. Sin urgencia en esta subcategoría.",
-    "sensible": "Césped nuevo y obra de paisajismo llevan marca hic: la ley de PA de mejoras del hogar incluye jardinería y siembra de césped."
+    "sensible": "Césped nuevo y obra de paisajismo llevan marca hic: la ley de PA de mejoras del hogar incluye jardinería y siembra de césped.",
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "La ley de PA de mejoras del hogar incluye jardinería y siembra de césped, por eso lleva marca hic."
+     }
+    ]
    }
   },
   {
@@ -11407,6 +11557,12 @@
     "sensible": "Fertilización: se pregunta por niños y mascotas y no se promete que sea segura; el fertilizante pagado pide certificación en PA (ver dudas).",
     "dudas": [
      "¿Dejamos Fertilización de césped? En PA quien aplica fertilizante por paga necesita certificación del Departamento de Agricultura, y el herbicida, licencia de pesticidas."
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Quien aplica fertilizante por paga necesita certificación del Departamento de Agricultura de PA y el herbicida, licencia de pesticidas (ver dudas)."
+     }
     ]
    }
   },
@@ -12302,6 +12458,12 @@
     "sensible": "Un sistema de riego nuevo lleva marca hic; su conexión al agua de la casa lleva válvula antirretorno.",
     "dudas": [
      "¿El sistema de riego nuevo, que se conecta al agua de la casa con válvula antirretorno (backflow), pide plomero con licencia?"
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Mejora del hogar: registro de contratista (marca hic) del Fiscal General de PA; contrato escrito y tope de depósito los aplica el servidor."
+     }
     ]
    }
   },
@@ -12695,6 +12857,16 @@
     "sensible": "Piscinas: pregunta por niños y mascotas en casa; el armado lleva marca hic y la piscina con su cerca puede pedir permiso; sin promesas de seguridad ni de calidad del agua.",
     "dudas": [
      "¿El tratamiento con alguicida pide licencia de pesticidas en PA para quien da mantenimiento de piscinas?"
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "El tratamiento con alguicida podría pedir licencia de pesticidas en PA para quien da mantenimiento de piscinas (pendiente, ver dudas)."
+     },
+     {
+      "estado": "PA",
+      "regla": "Mejora del hogar: registro de contratista (marca hic) del Fiscal General de PA; contrato escrito y tope de depósito los aplica el servidor."
+     }
     ]
    }
   },
@@ -13064,7 +13236,13 @@
      }
     ],
     "nota_perfil": "Reservar para lo que tiene tarifa por visita; chinches, roedores y termitas se cotizan porque dependen de la infestación. Sin urgencia: no está en la lista de urgencias. Niños y mascotas se preguntan una vez con pide.mascotas req.",
-    "sensible": "Todo tratamiento lleva marca pesticida (aplicador certificado de PA). Ninguna descripción dice orgánico, sin químicos, seguro para niños y mascotas ni para siempre. En apartamentos de renta solo se pregunta la tenencia, nunca datos del landlord."
+    "sensible": "Todo tratamiento lleva marca pesticida (aplicador certificado de PA). Ninguna descripción dice orgánico, sin químicos, seguro para niños y mascotas ni para siempre. En apartamentos de renta solo se pregunta la tenencia, nunca datos del landlord.",
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Todo tratamiento de plagas exige aplicador de pesticidas certificado de PA (marca pesticida)."
+     }
+    ]
    }
   },
   {
@@ -14763,6 +14941,12 @@
     "sensible": "Retiro: pintura, químicos, llantas y electrónicos se preguntan antes y el negocio dice a dónde van (reciclaje de PA); refrigeradores y aires con refrigerante van a reciclaje autorizado. Antecedentes y fianza se muestran como declarados.",
     "dudas": [
      "¿Dejamos el retiro de refrigeradores y aires con refrigerante, o se quita hasta verificar a dónde los lleva el negocio?"
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Pintura, químicos, llantas y electrónicos deben ir al reciclaje que exige PA."
+     }
     ]
    }
   },
@@ -14791,8 +14975,8 @@
      "es": "Mudanza de casa o apartamento",
      "en": "Home or apartment move",
      "desc": {
-      "es": "Carga, transporte y descarga de los muebles y cajas de tu casa o apartamento dentro de PA.",
-      "en": "Loading, transport and unloading of the furniture and boxes from your home or apartment within PA."
+      "es": "Carga, transporte y descarga de los muebles y cajas de tu casa o apartamento dentro del mismo estado.",
+      "en": "Loading, transport and unloading of the furniture and boxes from your home or apartment within the same state."
      },
      "kind": "pres",
      "dur": null,
@@ -14809,6 +14993,16 @@
         "k": "distancia_mudanza",
         "es": "Distancia de la mudanza",
         "en": "Move distance"
+       }
+      ],
+      "normas": [
+       {
+        "estado": "PA",
+        "regla": "La mudanza de hogar dentro del estado exige certificado de la comisión estatal de servicios públicos (en PA, la PUC).",
+        "texto_original": {
+         "es": "Carga, transporte y descarga de los muebles y cajas de tu casa o apartamento dentro de PA.",
+         "en": "Loading, transport and unloading of the furniture and boxes from your home or apartment within PA."
+        }
        }
       ]
      }
@@ -15038,6 +15232,16 @@
     "sensible": "Dentro de PA la mudanza de hogar pide certificado de la PUC; fuera de PA, USDOT (larga distancia lleva marca licencia). Sin precio cerrado en lo que se cotiza; nunca se retienen muebles por pagos extra. Antecedentes y fianza se muestran como declarados.",
     "dudas": [
      "¿Agregamos almacenamiento temporal para las mudanzas que tienen bodega propia?"
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Dentro de PA la mudanza de hogar pide certificado de la PUC."
+     },
+     {
+      "ambito": "US",
+      "regla": "Mudanzas fuera de PA (entre estados): registro USDOT; larga distancia lleva marca licencia."
+     }
     ]
    }
   },
@@ -16143,7 +16347,13 @@
      }
     ],
     "nota_perfil": "Se reserva en franja de 2 h por tipo de arreglo y lleva una urgencia 24/7 con precio de salida para la puerta atorada.",
-    "sensible": "Los resortes y cables están bajo tensión: ninguna descripción invita al cliente a hacerlo por su cuenta; la puerta nueva y los paneles son mejora del hogar y llevan marca hic."
+    "sensible": "Los resortes y cables están bajo tensión: ninguna descripción invita al cliente a hacerlo por su cuenta; la puerta nueva y los paneles son mejora del hogar y llevan marca hic.",
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Mejora del hogar: registro de contratista (marca hic) del Fiscal General de PA; contrato escrito y tope de depósito los aplica el servidor."
+     }
+    ]
    }
   },
   {
@@ -16779,6 +16989,12 @@
     "dudas": [
      "¿La instalación de cámaras y alarmas lleva marca hic (registro de contratista)? Se puso en las instalaciones fijas.",
      "¿Quieres una nota visible de que grabar audio exige consentimiento en PA, o solo en la ayuda?"
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Grabar audio exige el consentimiento de todos en PA; cámaras apuntando solo a tu propiedad (por revisar con abogado)."
+     }
     ]
    }
   },
@@ -18286,6 +18502,12 @@
     "sensible": "Mejora del hogar lleva marca hic; detectores, tomacorrientes y fugas llevan licencia de oficio; lo que lija pintura vieja lleva plomo; ninguna descripción promete que la casa pase la inspección.",
     "dudas": [
      "¿Esta subcategoría cubre también las inspecciones de la ciudad para rentar o vender, no solo la del comprador?"
+    ],
+    "normas": [
+     {
+      "estado": "PA",
+      "regla": "Mejora del hogar: registro de contratista (marca hic) del Fiscal General de PA; contrato escrito y tope de depósito los aplica el servidor."
+     }
     ]
    }
   }
@@ -19204,8 +19426,8 @@
       "en": "Same city"
      },
      {
-      "es": "Otra ciudad de PA",
-      "en": "Another PA city"
+      "es": "Otra ciudad del estado",
+      "en": "Another city in the state"
      }
     ]
    },
@@ -19358,6 +19580,17 @@
    "pres": "Presupuesto en tu casa, con rango opcional; abre Pedir a hasta 3 (base: pres)",
    "emer": "Urgencia 24/7 con precio de salida y recargo; una por subcategoría, solo en 01-07, 13, 18, 23, 26, 28, 36, 37, 51, 52, 57 (base: emer)",
    "plan": "Cada mes o por temporada, se cancela cuando quieras (base: plan)"
-  }
+  },
+  "normas": [
+   {
+    "estado": "PA",
+    "regla": "Opción de distancia de mudanza dentro del estado: en PA aplica la regla de la PUC para mudanzas de hogar.",
+    "texto_original": {
+     "es": "Otra ciudad de PA",
+     "en": "Another PA city"
+    },
+    "campo": "fuera.grupos.distancia_mudanza.op[1]"
+   }
+  ]
  }
 }
