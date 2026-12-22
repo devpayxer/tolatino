@@ -144,7 +144,7 @@ en el momento. Se marca solo cuando está hecho de verdad.
 - [ ] **→ 9s** · Validar con el contador: impuesto de PA solo sobre piezas/materiales en reparaciones de carro y de casa (tax_rules).
 
 ## Fase 4 · 4f (planes)
-- [ ] **→ 9b** · **Planes semanales, quincenales, varios días por semana, por temporada y por nevada:** vuelven de «después de abrir» (DA-04) por la decisión DR; los hace el mandato H-5 de `hogar-completa.md`.
+- [x] **→ después de abrir (DA-04)** · Planes semanales, quincenales, por temporada y por nevada: hoy se piden llamando; decidir si entran en la app. — _9a (11 nov): planes semanales, quincenales, por temporada y por nevada: se piden llamando; entran si el fundador los pide con datos reales. En `docs/DESPUES-DE-ABRIR.md`._
 
 ## Fase 4 · 4f-2 (renta de herramienta)
 
