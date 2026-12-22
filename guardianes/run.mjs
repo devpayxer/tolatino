@@ -30257,7 +30257,7 @@ const guardianes = {
     { const DC = "apps/web/lib/devolucion-cancelar.ts", dc = existsSync(DC) ? sinComent(DC) : "";
       if (!/export const vistaSoltada = [^\n]*\n\s*s && \(s\.e === "retenida" \|\| s\.e === "cobrada"\) \? \{ e: s\.e, monto:/.test(dc) || !/const t = soltadaO\(s, \{ es: "", en: "" \}, para\) as Bi;/.test(cuerpoFn(dc, "notaAlSoltar")))
         falla(G, DC, 0, "vistaSoltada / notaAlSoltar: la pantalla dice «retenida» y «cobrada» con el MISMO texto del aviso (soltadaO), y nada si se soltó");
-      for (const [f, n] of [["apps/web/lib/noche-reservas.ts", 3], ["apps/web/lib/fiestas-reservas.ts", 3], ["apps/web/lib/inscripciones.ts", 3], ["apps/web/lib/viajes.ts", 2], ["apps/web/lib/citas-flujo.ts", 2], ["apps/web/lib/mercado.ts", 1], ["apps/web/lib/pedidos.ts", 2], ["apps/web/lib/apartados.ts", 1]]) {
+      for (const [f, n] of [["apps/web/lib/noche-reservas.ts", 3], ["apps/web/lib/fiestas-reservas.ts", 3], ["apps/web/lib/inscripciones.ts", 3], ["apps/web/lib/viajes.ts", 2], ["apps/web/lib/citas-flujo.ts", 2], ["apps/web/lib/mercado.ts", 1], ["apps/web/lib/pedidos.ts", 3], ["apps/web/lib/apartados.ts", 1]]) {
         const k = ((existsSync(f) ? sinComent(f) : "").match(/vistaSoltada\(/g) ?? []).length;
         if (k < n) falla(G, f, 0, `esperaba ${n} respuestas de quien suelta por vistaSoltada (hallé ${k}): la pantalla no sabría que la retención no se soltó o ya estaba cobrada`);
       }
