@@ -272,7 +272,7 @@ async function hastaD1(p, tel, subs, nombre) {
     console.log('hogar-catalogo: OK');
   } finally {
     await br.close().catch(() => {});
-    /* con una cita encima no se borra: se retira */ sql(`update items set removed_at = now(), sell = false where business_id = '${NEG}' and is_free and removed_at is null; update businesses set filter_values = '${FV0}' where id = '${NEG}'`);
+    /* con una cita encima no se borra: se retira y se desliga del catálogo (hogar-sin-cambios parte de una base sin sugeridos usados) */ sql(`update items set removed_at = now(), sell = false, is_free = false, template_id = null, subcategory_id = null where business_id = '${NEG}' and is_free and removed_at is null; update businesses set filter_values = '${FV0}' where id = '${NEG}'`);
     sql(`update categories set catalog_on = ${ON0 === 't'} where id = '${CAT}'`);
   }
 })().catch((e) => { console.error(e); process.exit(1); });
