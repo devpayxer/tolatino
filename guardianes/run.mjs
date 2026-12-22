@@ -4199,8 +4199,8 @@ const guardianes = {
       ['return typeof n === "number" && Number.isInteger(n) && n >= 1 && n <= (u ? TOPE_UNIDAD[u] : 1);', "la cantidad vale solo si es un número entero dentro del tope de su unidad, y 1 si el servicio no tiene unidad"],
       ['return { n: u && typeof d.n === "number" && Number.isInteger(d.n) && d.n >= 1 && d.n <= TOPE_UNIDAD[u] ? d.n : 1, u };', "leer la cantidad de una cita: dentro de su tope, y 1 si falta o no vale"]])
       if (!ot.includes(t)) falla(G, OT, 0, que);
-    const i0 = v.indexOf("export function calcularVisita("), i1 = v.indexOf("if (!cantidadValida(s, n)) return null;", i0), i2 = v.indexOf("const total = totalSinRecorte(unit * n, al.map((x) => x.cents));\n  if (total === null) return null;\n  return { cents: total, unit, n, u, dur: Math.max(15, Math.min(600, dur)), ol, al };", i0);
-    if (i0 < 0 || i1 < i0 || i2 < i1 || n("return { cents:", v.slice(i0, i2 + 20)) !== 1)
+    const i0 = v.indexOf("export function calcularVisita("), i1 = v.indexOf("if (!cantidadValida(s, n)) return null;", i0), i2 = v.indexOf("const total = totalSinRecorte(unit * n, al.map((x) => x.cents)); if (total === null) return null; return { cents: total, unit, n, u, dur: Math.max(15, Math.min(600, dur)), ol, al };", i0);
+    if (i0 < 0 || i1 < i0 || i2 < i1 || n("return { cents:", v.slice(i0, v.indexOf("return { cents: total,", i2) + 20)) !== 1)
       falla(G, V, 0, "calcularVisita valida la cantidad ADENTRO (si no vale, no calcula) y cobra (precio + opciones) × cantidad con los extras una sola vez; la duración no se multiplica");
     if (n("calcularVisita(", v) !== 3) falla(G, V, 0, "calcularVisita se llama desde dos sitios (mostrar y enviar): un tercero es otra cuenta del mismo dinero");
     for (const f of codigo.filter((x) => /^apps\/web\/(lib|app)\/.+\.tsx?$/.test(x) && x !== V)) if (/\bcalcularVisita\(/.test(sinComent(f))) falla(G, f, 0, "el total de una cita lo calcula lib/visitas.ts (mostrar y enviar): aquí no se vuelve a calcular");
@@ -16000,7 +16000,7 @@ const guardianes = {
     if (!existsSync(V)) return;
     const v = sinComent(V), g = cuerpoFn(v, "garantiaPara");
     if (!/h\.user_id = \$2 and h\.business_id = \$3 and o\.details->>'svcId' = \$4 and h\.wants = 'reponer' and h\.decision = 'ok'/.test(g) || !/h\.warranty_op_id is null/.test(g)) falla(G, V, 0, "la garantía es de quien pidió la ayuda, del mismo negocio y servicio, aceptada por el negocio y sin usar");
-    if (!/let dep = quien\.cuenta && !warr \?/.test(v)) falla(G, V, 0, "la visita de garantía no lleva depósito ni retención");
+    if (!/const dep = quien\.cuenta && !warr \? depositoDe\(/.test(v)) falla(G, V, 0, "la visita de garantía no lleva depósito ni retención");
     if (!/warr \? 0 : calc\.cents, dep, warr \? "none"/.test(v)) falla(G, V, 0, "la visita de garantía va en $0");
     // C-2b · La garantía es de una sola unidad, y deja entrar un servicio de «precio según la medida» sin pre SOLO porque garantiaPara la confirma antes que nada.
     if (!/if \(warr && calc\.n !== 1\) \{ await c\.query\("rollback"\); return no\(/.test(v)) falla(G, V, 0, "la visita de garantía es de una sola unidad (n = 1)");

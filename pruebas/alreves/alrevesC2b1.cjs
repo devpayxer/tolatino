@@ -20,7 +20,7 @@ const casos = [
   [L, V, 'dur: Math.max(15, Math.min(600, dur)), ol, al };', 'dur: Math.max(15, Math.min(600, dur * n)), ol, al };'], // la duración por la cantidad
   [L, V, 'n: cantidadEntrada(f.n) };', 'n: f.n === undefined ? 1 : f.n };'], // C-2b: la cantidad cruda (sin Number ni Math.trunc) llega a calcularVisita
   [L, V, 'if (warr && calc.n !== 1) {', 'if (false) {'], // garantía por varias unidades
-  [L, V, 'depositoDe(pol, s, calc.cents)', 'depositoDe(pol, s, calc.unit)'], // el depósito sobre una unidad
+  [L, V, 'depositoDe(pol, s, calc.cents,', 'depositoDe(pol, s, calc.unit,'], // el depósito sobre una unidad
   [L, V, '$6::int, $4::int, $4::int * $6::int, 0, $5::jsonb)', '1, $4::int, $4::int, 0, $5::jsonb)'], // la línea de la cita con cantidad 1
   [L, V, 'warr ? 0 : calc.unit, JSON.stringify(calc.ol.map(', 'warr ? 0 : calc.cents, JSON.stringify(calc.ol.map('], // el total como precio unitario
   [L, V, '...(calc.u ? { n: calc.n, u: calc.u } : {}),', ''], // la cita pierde la cantidad

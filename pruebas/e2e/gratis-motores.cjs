@@ -85,7 +85,7 @@ await q(`update business_members set chair_deposit_cents = null where business_i
 
     console.log('\n1 · Una reserva «Gratis» por motor, en un negocio que retiene');
     for (const x of M) {
-      const it = (await v1(`select id::text from items where business_id = $1 and module = 'svc' and removed_at is null and not is_extra order by coalesce(svc_kind = $2, false) desc, id limit 1`, [x.neg, x.k])).id;
+      const it = (await v1(`select id::text from items where business_id = $1 and module = 'svc' and removed_at is null and not is_extra order by coalesce(svc_kind = $2, false) desc, items.id limit 1`, [x.neg, x.k])).id;
       await q(`update items set svc_kind = $2, svc_attrs = $3::jsonb, svc_opts = '[]', price_cents = 6000, price_from = false, deposit_cents = 3000, duration_min = 60, sell = true where id = $1`, [it, x.k, x.a ?? '{}']);
       if (x.m === 'belleza') { await q(`update staff_services set price_cents = null where item_id = $1`, [it]); await q(`insert into staff_services (member_id, item_id) values ($1, $2) on conflict do nothing`, [con, it]); }
       if (x.retiene) { const r = await reserva[x.m](it); ok(pideTarjeta(r), `${x.m}: con precio, el negocio retiene y sin tarjeta no se reserva (${r.msg?.es ?? 'se reservó'})`); }
@@ -115,7 +115,7 @@ await q(`update business_members set chair_deposit_cents = null where business_i
 
     const panel = (b) => ({ 'next/cache': { revalidatePath() {} }, 'apps/web/lib/panel.ts': { accesoPanel: async () => ({ negocio: { id: b.id, city_id: b.c }, yo: { id: yo }, partes: ['all'] }) }, 'apps/web/lib/cuenta.ts': { mismoOrigen: async () => true, yo: async () => ({ id: yo }) }, 'apps/web/lib/idioma.ts': { idioma: async () => 'es' } });
     const acc = async (f, idn) => cargarApp(`apps/web/app/panel/${f}.ts`, { ...DB, ...panel({ id: idn, c: (await v1(`select city_id as c from businesses where id = $1`, [idn])).c }) });
-    const sec = async (b) => (await v1(`select id::text from item_sections where business_id = $1 and module = 'svc' and removed_at is null order by id limit 1`, [b])).id;
+    const sec = async (b) => (await v1(`select id::text from item_sections where business_id = $1 and module = 'svc' and removed_at is null order by item_sections.id limit 1`, [b])).id;
     const AO = await acc('acciones-oficios', neg), sA = await sec(neg);
     const ofi = (o) => ({ name: 'Diagnóstico', en: 'Diagnostic', desc: '', descEn: '', sec: sA, newSec: '', k: 'fijo', cents: 3000, dur: 60, a: {}, foto: null, visible: true, ...o });
     r = await AO.oficioGuardar(neg, it, ofi({}));
@@ -130,7 +130,7 @@ await q(`update business_members set chair_deposit_cents = null where business_i
     r = await AS.servicioGuardar(bel, 'new', svc({ opts: gop(-30) }));
     ok(!r.ok && /\$0 o menos/.test(r.mensaje.es ?? r.mensaje), `Belleza: crear con esa opción, no (${r.mensaje?.es ?? r.mensaje})`);
     r = await AS.servicioGuardar(bel, 'new', svc({ opts: gop(-10) })); ok(r.ok, 'con una que deja precio, sí');
-    const nuevo = r.id ?? (await v1(`select id::text from items where business_id = $1 order by id desc limit 1`, [bel])).id;
+    const nuevo = r.id ?? (await v1(`select id::text from items where business_id = $1 order by items.id desc limit 1`, [bel])).id;
     ok(!(await AS.servicioGuardar(bel, nuevo, svc({ opts: gop(-10), price: 10 }))).ok, 'y bajarle el precio hasta $0, no');
 
     console.log('\n3 · La marca');
@@ -177,7 +177,7 @@ async function enElNavegador() {
   const br = await chromium.launch(), cols = 'svc_kind, svc_attrs, svc_opts, price_cents, price_from, deposit_cents, duration_min, sell, is_free', guardados = [];
   try {
     for (const x of [...M, EDITOR_OFICIO]) {
-      x.p = sql(`select id from items where business_id = '${x.neg}' and module = 'svc' and removed_at is null and not is_extra order by coalesce(svc_kind = '${x.k ?? ''}', false) desc, id limit 1`);
+      x.p = sql(`select id from items where business_id = '${x.neg}' and module = 'svc' and removed_at is null and not is_extra order by coalesce(svc_kind = '${x.k ?? ''}', false) desc, items.id limit 1`);
       guardados.push([x.p, sql(`select row_to_json(t) from (select ${cols} from items where id = ${x.p}) t`), sql(`select coalesce(json_agg(json_build_object('m', member_id, 'p', price_cents)), '[]') from staff_services where item_id = ${x.p}`)]);
       sql(`update staff_services set price_cents = null where item_id = ${x.p};${x.m === 'belleza' ? ` insert into staff_services (member_id, item_id) values ('${silla()}', ${x.p}) on conflict do nothing;` : ''} update items set svc_kind = ${x.k ? `'${x.k}'` : 'null'}, svc_attrs = '${x.a ?? '{}'}', svc_opts = '[]', price_cents = 0, is_free = true, duration_min = 60, sell = true where id = ${x.p}`);
     }
