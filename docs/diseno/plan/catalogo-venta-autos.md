@@ -1068,7 +1068,7 @@ Dudas para el fundador:
 2. ¿Se renombra Sin crédito (05) a Poco o ningún crédito, para que el nombre no suene a aprobación segura?
 3. ¿En carros salvage sin título reconstruido (25 y subastas) se apaga el botón Prueba de manejo?
 4. ¿El GAP lleva la marca licencia de seguros, o se trata como un complemento del prestamista sin licencia?
-5. ¿Los trámites de PennDOT (36, 29 y 32) solo se activan si el negocio marca messenger_penndot, y se quita Cambio de dirección?
+5. ¿Los trámites de PennDOT (36, 29 y 32) solo se activan si el negocio marca gestor_vehicular, y se quita Cambio de dirección?
 6. ¿Se exige licencia de la FMC (intermediario marítimo) a quien ofrece exportación y envío (39), y se marca licencia en esos servicios?
 7. ¿La subasta (26) y el mayorista (27) atienden al público o solo a dealers con licencia? Cambia Registro de comprador.
 8. ¿En compre aquí pague aquí (04) se agrega un servicio que explique el GPS o el bloqueo de arranque que algunos lotes instalan?

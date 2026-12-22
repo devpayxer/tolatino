@@ -78,7 +78,7 @@
      "prueba_domicilio",
      "entrega_domicilio",
      "garantia_propia",
-     "licencia_pa_dealer",
+     "licencia_dealer",
      "taller_propio"
     ],
     "secciones": [
@@ -436,8 +436,8 @@
      "prueba_domicilio",
      "entrega_domicilio",
      "reporte_historial",
-     "licencia_pa_dealer",
-     "inspeccion_pa"
+     "licencia_dealer",
+     "estacion_inspeccion_estatal"
     ],
     "secciones": [
      {
@@ -738,8 +738,8 @@
      "financia",
      "trade_in",
      "reporte_historial",
-     "licencia_pa_dealer",
-     "inspeccion_pa",
+     "licencia_dealer",
+     "estacion_inspeccion_estatal",
      "entrega_domicilio",
      "acepta_itin"
     ],
@@ -1011,7 +1011,7 @@
      "trade_in",
      "entrega_domicilio",
      "prueba_domicilio",
-     "licencia_pa_dealer"
+     "licencia_dealer"
     ],
     "secciones": [
      {
@@ -1318,7 +1318,7 @@
      "entrega_domicilio",
      "garantia_propia",
      "reporte_historial",
-     "licencia_pa_dealer"
+     "licencia_dealer"
     ],
     "secciones": [
      {
@@ -1652,7 +1652,7 @@
      "prueba_domicilio",
      "entrega_domicilio",
      "garantia_propia",
-     "licencia_pa_dealer",
+     "licencia_dealer",
      "taller_propio"
     ],
     "secciones": [
@@ -1969,7 +1969,7 @@
      "garantia_propia",
      "reporte_historial",
      "acepta_itin",
-     "licencia_pa_dealer"
+     "licencia_dealer"
     ],
     "secciones": [
      {
@@ -2254,7 +2254,7 @@
      "entrega_domicilio",
      "garantia_propia",
      "reporte_historial",
-     "licencia_pa_dealer"
+     "licencia_dealer"
     ],
     "secciones": [
      {
@@ -2533,7 +2533,7 @@
     "datos_negocio": [
      "trade_in",
      "reporte_historial",
-     "licencia_pa_dealer",
+     "licencia_dealer",
      "entrega_domicilio",
      "taller_propio"
     ],
@@ -2731,9 +2731,9 @@
      "fecha": "opt"
     },
     "datos_negocio": [
-     "licencia_pa_dealer",
+     "licencia_dealer",
      "reporte_historial",
-     "inspeccion_pa",
+     "estacion_inspeccion_estatal",
      "taller_propio",
      "entrega_domicilio"
     ],
@@ -2985,7 +2985,7 @@
      "zona_millas",
      "financia",
      "trade_in",
-     "licencia_pa_dealer"
+     "licencia_dealer"
     ],
     "secciones": [
      {
@@ -3164,8 +3164,8 @@
      "prueba_domicilio",
      "entrega_domicilio",
      "reporte_historial",
-     "inspeccion_pa",
-     "licencia_pa_dealer",
+     "estacion_inspeccion_estatal",
+     "licencia_dealer",
      "acepta_itin"
     ],
     "secciones": [
@@ -3436,8 +3436,8 @@
      "trade_in",
      "entrega_domicilio",
      "reporte_historial",
-     "inspeccion_pa",
-     "licencia_pa_dealer",
+     "estacion_inspeccion_estatal",
+     "licencia_dealer",
      "zona_millas"
     ],
     "secciones": [
@@ -3705,8 +3705,8 @@
      "trade_in",
      "entrega_domicilio",
      "reporte_historial",
-     "inspeccion_pa",
-     "licencia_pa_dealer",
+     "estacion_inspeccion_estatal",
+     "licencia_dealer",
      "acepta_itin"
     ],
     "secciones": [
@@ -3991,7 +3991,7 @@
      "entrega_domicilio",
      "reporte_historial",
      "garantia_propia",
-     "licencia_pa_dealer",
+     "licencia_dealer",
      "acepta_itin",
      "taller_propio"
     ],
@@ -4267,7 +4267,7 @@
      "trade_in",
      "entrega_domicilio",
      "reporte_historial",
-     "licencia_pa_dealer",
+     "licencia_dealer",
      "taller_propio"
     ],
     "secciones": [
@@ -4540,10 +4540,10 @@
      "trade_in",
      "entrega_domicilio",
      "reporte_historial",
-     "inspeccion_pa",
+     "estacion_inspeccion_estatal",
      "taller_propio",
      "acepta_itin",
-     "licencia_pa_dealer"
+     "licencia_dealer"
     ],
     "secciones": [
      {
@@ -4809,7 +4809,7 @@
      "trade_in",
      "entrega_domicilio",
      "taller_propio",
-     "licencia_pa_dealer",
+     "licencia_dealer",
      "garantia_propia"
     ],
     "secciones": [
@@ -5035,7 +5035,7 @@
      "trade_in",
      "entrega_domicilio",
      "taller_propio",
-     "licencia_pa_dealer"
+     "licencia_dealer"
     ],
     "secciones": [
      {
@@ -5279,7 +5279,7 @@
      "trade_in",
      "entrega_domicilio",
      "taller_propio",
-     "licencia_pa_dealer",
+     "licencia_dealer",
      "garantia_propia",
      "reporte_historial"
     ],
@@ -5538,7 +5538,7 @@
      "entrega_domicilio",
      "reporte_historial",
      "taller_propio",
-     "licencia_pa_dealer",
+     "licencia_dealer",
      "garantia_propia"
     ],
     "secciones": [
@@ -5797,7 +5797,7 @@
      "entrega_domicilio",
      "taller_propio",
      "garantia_propia",
-     "licencia_pa_dealer"
+     "licencia_dealer"
     ],
     "secciones": [
      {
@@ -6033,7 +6033,7 @@
      "fecha": "opt"
     },
     "datos_negocio": [
-     "licencia_pa_dealer",
+     "licencia_dealer",
      "reporte_historial",
      "envio_internacional",
      "zona_millas"
@@ -6229,7 +6229,7 @@
      "fecha": "opt"
     },
     "datos_negocio": [
-     "licencia_pa_dealer",
+     "licencia_dealer",
      "reporte_historial",
      "trade_in",
      "envio_internacional",
@@ -6432,7 +6432,7 @@
      "presupuesto": "opt"
     },
     "datos_negocio": [
-     "licencia_pa_dealer",
+     "licencia_dealer",
      "reporte_historial",
      "entrega_domicilio",
      "zona_millas"
@@ -6683,8 +6683,8 @@
      "fecha": "opt"
     },
     "datos_negocio": [
-     "licencia_pa_dealer",
-     "messenger_penndot",
+     "licencia_dealer",
+     "gestor_vehicular",
      "reporte_historial",
      "taller_propio",
      "zona_millas"
@@ -6892,7 +6892,7 @@
     "datos_negocio": [
      "trade_in",
      "reporte_historial",
-     "licencia_pa_dealer",
+     "licencia_dealer",
      "financia",
      "zona_millas"
     ],
@@ -7052,7 +7052,7 @@
      "vin": "opt"
     },
     "datos_negocio": [
-     "licencia_pa_dealer",
+     "licencia_dealer",
      "reporte_historial",
      "zona_millas"
     ],
@@ -7259,7 +7259,7 @@
      "fecha": "opt"
     },
     "datos_negocio": [
-     "messenger_penndot",
+     "gestor_vehicular",
      "reporte_historial",
      "zona_millas"
     ],
@@ -7777,9 +7777,9 @@
      "fecha": "opt"
     },
     "datos_negocio": [
-     "messenger_penndot",
-     "licencia_pa_dealer",
-     "inspeccion_pa",
+     "gestor_vehicular",
+     "licencia_dealer",
+     "estacion_inspeccion_estatal",
      "reporte_historial"
     ],
     "secciones": [
@@ -8216,7 +8216,7 @@
     },
     "datos_negocio": [
      "taller_propio",
-     "inspeccion_pa",
+     "estacion_inspeccion_estatal",
      "garantia_propia",
      "espera_sala",
      "transporte_cortesia"
@@ -8949,7 +8949,7 @@
      "datos_negocio": [
       "financia",
       "licencia_venta_plazos",
-      "licencia_pa_dealer",
+      "licencia_dealer",
       "reporta_credito",
       "trade_in",
       "garantia_propia"
@@ -9199,7 +9199,7 @@
      "datos_negocio": [
       "financia",
       "licencia_venta_plazos",
-      "licencia_pa_dealer",
+      "licencia_dealer",
       "reporta_credito",
       "trade_in",
       "acepta_itin"
@@ -9997,7 +9997,7 @@
       "trade_in",
       "licencia_venta_plazos",
       "nmls",
-      "licencia_pa_dealer"
+      "licencia_dealer"
      ],
      "secciones": [
       {
@@ -10253,7 +10253,7 @@
      "datos_negocio": [
       "garantia_propia",
       "taller_propio",
-      "inspeccion_pa",
+      "estacion_inspeccion_estatal",
       "reporte_historial"
      ],
      "secciones": [
@@ -10829,6 +10829,11 @@
    "cons": "Consulta",
    "insp": "Inspección",
    "diag": "Diagnóstico"
+  },
+  "datos_negocio_renombrados": {
+   "licencia_pa_dealer": "licencia_dealer",
+   "inspeccion_pa": "estacion_inspeccion_estatal",
+   "messenger_penndot": "gestor_vehicular"
   }
  }
 }

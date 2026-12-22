@@ -18,6 +18,42 @@ Nombre visible genérico; la marca queda solo como alias de búsqueda. Los produ
 | Transporte | NEG-TRANS-18 | Recoger y llevar una compra (descripción): «en una tienda o en Marketplace» / «at a store or on Marketplace» | «en una tienda o a un vendedor particular» / «at a store or from a private seller» | Marketplace queda como alias |
 | Noche | NEG-NOCHE-21 | Todo sin alcohol porque en PA no se vende después de las 2:00 | Sin alcohol después de la hora de cierre de cada estado; sin regla cargada, sin alcohol | la regla de PA queda en fuera.normas |
 
+### Claves de datos del negocio (22 dic, tercera pasada)
+
+Cada clave se buscó antes en el código y en `packages/db/migrations` (main, la rama de Auto y la del carril Servicios). Las que no aparecen se renombran aquí, con el estado como dato que pone el negocio; las que aparecen se quedan y van al carril dueño. Las de `license_kinds` (licencias concretas de un estado) se quedan.
+
+| Antes | Después | Qué es (ES / EN) | Veces |
+|---|---|---|---|
+| `autorizaciones_pa` | `antecedentes_menores` | Verificación de antecedentes para trabajar con menores / Background checks to work with children | 11 |
+| `licencia_pa_funeraria` | `licencia_director_funerario` | Licencia de director funerario / Funeral director license | 5 |
+| `licencia_pde` | `licencia_escuela_estatal` | Licencia estatal de escuela / State school license | 3 |
+| `licencia_manejo_pde` | `licencia_escuela_manejo` | Licencia de escuela de manejo / Driving school license | 1 |
+| `dietista_licencia_pa` | `dietista_con_licencia` | Dietista con licencia / Licensed dietitian | 1 |
+| `licencia_dhs` | `licencia_cuidado_infantil` | Licencia estatal de cuidado infantil / State child care license | 7 |
+| `keystone_stars` | `calificacion_estatal_calidad` | Calificación estatal de calidad / State quality rating | 4 |
+| `acepta_ccw` | `acepta_subsidio_cuidado` | Acepta subsidio de cuidado infantil / Accepts child care subsidy | 6 |
+| `antecedentes_pa` | `antecedentes_personal` | Antecedentes del personal revisados / Staff background checks | 6 |
+| `notary_pa` | `notario_comisionado` | Comisión de notario vigente / Current notary commission | 3 |
+| `arquitecto_pa` | `arquitecto_con_licencia` | Arquitecto con licencia / Licensed architect | 1 |
+| `licencia_agencia_pa` | `licencia_agencia` | Licencia de agencia del estado / State agency license | 4 |
+| `acepta_matp` | `acepta_transporte_medicaid` | Acepta transporte médico pagado por Medicaid / Accepts Medicaid-paid medical rides | 1 |
+| `licencia_pa_dealer` | `licencia_dealer` | Licencia de dealer / Dealer license | 32 |
+| `inspeccion_pa` | `estacion_inspeccion_estatal` | Estación oficial de inspección / Official inspection station | 10 |
+| `messenger_penndot` | `gestor_vehicular` | Gestoría autorizada de títulos y placas / Authorized title and tag service | 3 |
+
+`antecedentes_personal` ya existe con ese mismo sentido en Hogar: Niños la reusa. `inspeccion_pa` pasa a `estacion_inspeccion_estatal` y no a `inspeccion_estatal`, que ya es la clave de un servicio de Auto.
+
+Se quedan (aparecen en el código o en la base; van al carril dueño):
+
+| Clave | Dónde aparece | Veces en las listas | Propuesta para el dueño |
+|---|---|---|---|
+| `registro_hic_pa` | `packages/db/catalogo/hogar.json` (la copia cargada de Hogar) | 34 | `registro_contratista`, cambiando las dos copias a la vez |
+| `puc_mudanzas` | `packages/db/catalogo/hogar.json` | 1 | `permiso_mudanzas` |
+| `pa_puc` | `apps/web/lib/transporte-comun.ts`, migración 0074 (license_kinds) | 13 | se queda: es una licencia de ese estado |
+| `act_menores` | `apps/web/lib/transporte-comun.ts`, migración 0074 | 1 | `antecedentes_menores`, en el código |
+| `pa_inflables` | migración 0070 (license_kinds), semilla de demos | 3 | se queda: es una licencia de ese estado |
+| `puc` | migración 0074 (license_kinds) | 1 | se queda: es una licencia de ese estado |
+
 ## Lo que queda: 1,313 menciones (198 se ven, 1,115 internas)
 
 ### Se ven (198): casi todas son claves de datos del negocio

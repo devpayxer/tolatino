@@ -230,7 +230,7 @@ _Botón Pedir cita porque la asesoría se agenda con hora; llamar como segundo. 
 | 8 | Charla de nutrición para tu equipo | Team nutrition talk | Charla de alimentación para entrenar, para tu equipo, club o liga, con fecha y lugar a convenir. | Se cotiza (fiesta, evento privado, torneo a la medida) | ¿Cuántas personas hay en tu equipo o club? |
 
 Dudas para el fundador:
-- ¿Se añade dietista_licencia_pa para que el negocio declare si es dietista-nutricionista con licencia de PA (LDN), sin que la app lo verifique?
+- ¿Se añade dietista_con_licencia para que el negocio declare si es dietista-nutricionista con licencia de PA (LDN), sin que la app lo verifique?
 
 ### NEG-DEPORTE-41 · Entrenadores y árbitros / Coaches & referees
 

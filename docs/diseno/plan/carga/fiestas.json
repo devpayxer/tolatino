@@ -1777,7 +1777,7 @@
      "espacio": "opt"
     },
     "datos_negocio": [
-     "autorizaciones_pa",
+     "antecedentes_menores",
      "pa_inflables",
      "seguro",
      "anticipacion_dias",
@@ -2359,7 +2359,7 @@
      "canciones": "opt"
     },
     "datos_negocio": [
-     "autorizaciones_pa",
+     "antecedentes_menores",
      "ensayos",
      "habla_espanol",
      "anticipacion_dias",
@@ -8814,7 +8814,7 @@
      "generador_propio",
      "zona_millas",
      "eventos_por_dia",
-     "autorizaciones_pa"
+     "antecedentes_menores"
     ],
     "secciones": [
      {
@@ -9228,7 +9228,7 @@
      "generador_propio",
      "zona_millas",
      "eventos_por_dia",
-     "autorizaciones_pa",
+     "antecedentes_menores",
      "trae_equipo"
     ],
     "secciones": [
@@ -13671,7 +13671,7 @@
      "lugar": "req"
     },
     "datos_negocio": [
-     "autorizaciones_pa",
+     "antecedentes_menores",
      "seguro",
      "bilingue",
      "habla_espanol",
@@ -13889,7 +13889,7 @@
      "espacio": "opt"
     },
     "datos_negocio": [
-     "autorizaciones_pa",
+     "antecedentes_menores",
      "seguro",
      "zona_millas",
      "eventos_por_dia",
@@ -14105,7 +14105,7 @@
      "edades": "req"
     },
     "datos_negocio": [
-     "autorizaciones_pa",
+     "antecedentes_menores",
      "seguro",
      "zona_millas",
      "eventos_por_dia",
@@ -14320,7 +14320,7 @@
      "edades": "req"
     },
     "datos_negocio": [
-     "autorizaciones_pa",
+     "antecedentes_menores",
      "seguro",
      "zona_millas",
      "eventos_por_dia",
@@ -14553,7 +14553,7 @@
      "espacio": "opt"
     },
     "datos_negocio": [
-     "autorizaciones_pa",
+     "antecedentes_menores",
      "seguro",
      "zona_millas",
      "eventos_por_dia",
@@ -14790,7 +14790,7 @@
      "espacio": "opt"
     },
     "datos_negocio": [
-     "autorizaciones_pa",
+     "antecedentes_menores",
      "seguro",
      "bilingue",
      "habla_espanol",
@@ -15033,7 +15033,7 @@
      "espacio": "opt"
     },
     "datos_negocio": [
-     "autorizaciones_pa",
+     "antecedentes_menores",
      "seguro",
      "zona_millas",
      "eventos_por_dia",
@@ -17110,6 +17110,9 @@
     "regla": "Marca «licencia»: registro de inflables de PA y certificado de la PUC de Pensilvania para transporte (marcas.licencia)."
    }
   ],
-  "licencia_licor": "Dato del negocio «licencia_licor» (antes licencia_plcb, que nombraba la agencia de licor de un solo estado): la licencia de licor del negocio, con el estado que la emite como dato. Regla DG: todo Estados Unidos."
+  "licencia_licor": "Dato del negocio «licencia_licor» (antes licencia_plcb, que nombraba la agencia de licor de un solo estado): la licencia de licor del negocio, con el estado que la emite como dato. Regla DG: todo Estados Unidos.",
+  "datos_negocio_renombrados": {
+   "autorizaciones_pa": "antecedentes_menores"
+  }
  }
 }

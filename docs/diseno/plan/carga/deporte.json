@@ -1552,7 +1552,7 @@
     "datos_negocio": [
      "clases_espanol",
      "instructor_certificado",
-     "dietista_licencia_pa",
+     "dietista_con_licencia",
      "estacionamiento",
      "acceso_silla_ruedas"
     ],
@@ -13626,6 +13626,9 @@
    "cotiza": "Se cotiza (fiesta, evento privado, torneo a la medida)",
    "unid": "Renta por unidad o día",
    "evento": "Entrada a un evento con fecha (se publica en Eventos)"
+  },
+  "datos_negocio_renombrados": {
+   "dietista_licencia_pa": "dietista_con_licencia"
   }
  }
 }

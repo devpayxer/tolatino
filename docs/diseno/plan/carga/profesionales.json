@@ -668,7 +668,7 @@
      "atiende_espanol",
      "sin_cita",
      "fin_de_semana",
-     "notary_pa",
+     "notario_comisionado",
      "traductor_ata",
      "entrega_mismo_dia"
     ],
@@ -997,7 +997,7 @@
     },
     "datos_negocio": [
      "atiende_espanol",
-     "notary_pa",
+     "notario_comisionado",
      "entrega_mismo_dia",
      "presupuesto_escrito",
      "traductor_ata"
@@ -14008,7 +14008,7 @@
      "situacion": "opt"
     },
     "datos_negocio": [
-     "arquitecto_pa",
+     "arquitecto_con_licencia",
      "atiende_espanol",
      "presupuesto_escrito",
      "a_domicilio",
@@ -16019,7 +16019,7 @@
       "personas": "opt"
      },
      "datos_negocio": [
-      "notary_pa",
+      "notario_comisionado",
       "atiende_espanol",
       "sin_cita",
       "a_domicilio",
@@ -19139,6 +19139,10 @@
      "en": "Pennsylvania minimum"
     }
    }
-  ]
+  ],
+  "datos_negocio_renombrados": {
+   "notary_pa": "notario_comisionado",
+   "arquitecto_pa": "arquitecto_con_licencia"
+  }
  }
 }

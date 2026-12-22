@@ -15554,7 +15554,7 @@
      "idioma": "opt"
     },
     "datos_negocio": [
-     "licencia_agencia_pa",
+     "licencia_agencia",
      "acepta_medicaid",
      "habla_espanol",
      "zona_millas",
@@ -15832,7 +15832,7 @@
      "horas_semana": "opt"
     },
     "datos_negocio": [
-     "licencia_agencia_pa",
+     "licencia_agencia",
      "acepta_medicare",
      "acepta_medicaid",
      "acepta_seguros",
@@ -16188,7 +16188,7 @@
      "idioma": "opt"
     },
     "datos_negocio": [
-     "licencia_agencia_pa",
+     "licencia_agencia",
      "acepta_medicaid",
      "habla_espanol",
      "zona_millas",
@@ -16454,7 +16454,7 @@
      "idioma": "opt"
     },
     "datos_negocio": [
-     "licencia_agencia_pa",
+     "licencia_agencia",
      "acepta_medicare",
      "acepta_medicaid",
      "acepta_seguros",
@@ -16772,7 +16772,7 @@
      "movilidad": "req"
     },
     "datos_negocio": [
-     "acepta_matp",
+     "acepta_transporte_medicaid",
      "acepta_medicaid",
      "zona_millas",
      "acceso_silla",
@@ -18258,6 +18258,10 @@
    "mes": "Por mes",
    "unid": "Por unidad"
   },
-  "productos_sin_panel": "Producto en una categoría que hoy no vende productos (el validador servido solo admite menú en Comida y productos en Mercados y Tiendas). Se conservan completos en fuera.productos_sin_panel de su subcategoría; el carril Servicios decide."
+  "productos_sin_panel": "Producto en una categoría que hoy no vende productos (el validador servido solo admite menú en Comida y productos en Mercados y Tiendas). Se conservan completos en fuera.productos_sin_panel de su subcategoría; el carril Servicios decide.",
+  "datos_negocio_renombrados": {
+   "licencia_agencia_pa": "licencia_agencia",
+   "acepta_matp": "acepta_transporte_medicaid"
+  }
  }
 }

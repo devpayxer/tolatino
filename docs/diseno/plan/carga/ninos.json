@@ -287,10 +287,10 @@
      "escuela": "opt"
     },
     "datos_negocio": [
-     "licencia_dhs",
+     "licencia_cuidado_infantil",
      "tipo_licencia",
-     "keystone_stars",
-     "acepta_ccw",
+     "calificacion_estatal_calidad",
+     "acepta_subsidio_cuidado",
      "cupos_por_edad",
      "comidas",
      "horario_extendido",
@@ -589,10 +589,10 @@
      "escuela": "opt"
     },
     "datos_negocio": [
-     "licencia_dhs",
+     "licencia_cuidado_infantil",
      "tipo_licencia",
      "cuida_en_casa",
-     "acepta_ccw",
+     "acepta_subsidio_cuidado",
      "cupos_por_edad",
      "comidas",
      "horario_extendido",
@@ -875,9 +875,9 @@
      "nota": "opt"
     },
     "datos_negocio": [
-     "licencia_dhs",
-     "keystone_stars",
-     "acepta_ccw",
+     "licencia_cuidado_infantil",
+     "calificacion_estatal_calidad",
+     "acepta_subsidio_cuidado",
      "cupos_por_edad",
      "lista_espera",
      "control_esfinteres",
@@ -1047,9 +1047,9 @@
      "nota": "opt"
     },
     "datos_negocio": [
-     "licencia_dhs",
-     "keystone_stars",
-     "acepta_ccw",
+     "licencia_cuidado_infantil",
+     "calificacion_estatal_calidad",
+     "acepta_subsidio_cuidado",
      "cupos_por_edad",
      "lista_espera",
      "comidas",
@@ -1259,10 +1259,10 @@
      "escuela": "opt"
     },
     "datos_negocio": [
-     "licencia_dhs",
-     "acepta_ccw",
+     "licencia_cuidado_infantil",
+     "acepta_subsidio_cuidado",
      "head_start",
-     "keystone_stars",
+     "calificacion_estatal_calidad",
      "cupos_por_edad",
      "lista_espera",
      "comidas",
@@ -1514,7 +1514,7 @@
      "nota": "opt"
     },
     "datos_negocio": [
-     "licencia_dhs",
+     "licencia_cuidado_infantil",
      "tipo_licencia",
      "noche",
      "fin_de_semana",
@@ -1822,7 +1822,7 @@
      "zona_servicio",
      "atiende_en_espanol",
      "bilingue",
-     "antecedentes_pa",
+     "antecedentes_personal",
      "rcp_primeros_auxilios",
      "edades",
      "noche"
@@ -2055,7 +2055,7 @@
      "zona_servicio",
      "atiende_en_espanol",
      "bilingue",
-     "antecedentes_pa",
+     "antecedentes_personal",
      "rcp_primeros_auxilios",
      "edades",
      "noche"
@@ -2307,14 +2307,14 @@
      "nota": "opt"
     },
     "datos_negocio": [
-     "licencia_dhs",
-     "acepta_ccw",
+     "licencia_cuidado_infantil",
+     "acepta_subsidio_cuidado",
      "transporte",
      "comidas",
      "cupos_por_edad",
      "lista_espera",
      "atiende_en_espanol",
-     "antecedentes_pa"
+     "antecedentes_personal"
     ],
     "secciones": [
      {
@@ -2687,7 +2687,7 @@
      "transporte",
      "horario_extendido",
      "rcp_primeros_auxilios",
-     "antecedentes_pa",
+     "antecedentes_personal",
      "bilingue"
     ],
     "secciones": [
@@ -2870,7 +2870,7 @@
      "transporte",
      "horario_extendido",
      "rcp_primeros_auxilios",
-     "antecedentes_pa",
+     "antecedentes_personal",
      "bilingue"
     ],
     "secciones": [
@@ -3142,7 +3142,7 @@
      "a_domicilio",
      "zona_servicio",
      "primera_clase_gratis",
-     "antecedentes_pa"
+     "antecedentes_personal"
     ],
     "secciones": [
      {
@@ -10084,6 +10084,12 @@
    "cons": "Consulta o evaluación",
    "pack": "Paquete",
    "fecha": "Por día o por fechas"
+  },
+  "datos_negocio_renombrados": {
+   "licencia_dhs": "licencia_cuidado_infantil",
+   "keystone_stars": "calificacion_estatal_calidad",
+   "acepta_ccw": "acepta_subsidio_cuidado",
+   "antecedentes_pa": "antecedentes_personal"
   }
  }
 }

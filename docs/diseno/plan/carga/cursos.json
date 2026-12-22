@@ -7262,7 +7262,7 @@
     },
     "datos_negocio": [
      "fmcsa_tpr",
-     "licencia_pde",
+     "licencia_escuela_estatal",
      "presencial",
      "clases_en_espanol",
      "bilingue",
@@ -7640,7 +7640,7 @@
      "nivel": "opt"
     },
     "datos_negocio": [
-     "licencia_manejo_pde",
+     "licencia_escuela_manejo",
      "presencial",
      "clases_en_espanol",
      "bilingue",
@@ -9849,7 +9849,7 @@
      "presencial",
      "clases_en_espanol",
      "bilingue",
-     "licencia_pde",
+     "licencia_escuela_estatal",
      "lista_etpl",
      "plan_pagos",
      "noche_y_sabado",
@@ -10182,7 +10182,7 @@
      "hibrido",
      "clases_en_espanol",
      "bilingue",
-     "licencia_pde",
+     "licencia_escuela_estatal",
      "lista_etpl",
      "plan_pagos",
      "equipo_incluido"
@@ -15361,6 +15361,10 @@
    "pack": "Paquete de N sesiones uno a uno (base: pack; la base aún no lo acepta en svc_kind)",
    "cons": "Cita de orientación o evaluación de nivel (base: cons; la base aún no lo acepta)",
    "free": "Sin costo: sesión informativa, clase de prueba (base: free; la base aún no lo acepta)"
+  },
+  "datos_negocio_renombrados": {
+   "licencia_pde": "licencia_escuela_estatal",
+   "licencia_manejo_pde": "licencia_escuela_manejo"
   }
  }
 }
