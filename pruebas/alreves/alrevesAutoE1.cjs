@@ -9,7 +9,7 @@ const R = ENT.RAIZ;
 const AD = 'apps/web/app/panel/acciones-direccion.ts', AA = 'apps/web/lib/onb/alta-auto.ts', AC = 'apps/web/lib/onb/alta-catalogo.ts', AG = 'apps/web/app/panel/acciones-sugeridos.ts', PA = 'apps/web/app/(app)/publica/acciones.ts', AO = 'apps/web/app/panel/acciones-oficios.ts', AS = 'apps/web/app/panel/acciones-servicios.ts',
   VP = 'apps/web/lib/visible-publico.ts', OF = 'apps/web/lib/oficios.ts', M = 'packages/db/migrations/0521_precio_en_toda_categoria.sql', PT = 'apps/web/lib/punto.ts',
   M22 = 'packages/db/migrations/0522_propio_sin_precio.sql', MN = 'apps/web/app/panel/acciones-menu.ts';
-const M24 = 'packages/db/migrations/0524_precio_sin_mirar_encendido.sql', PGN = 'apps/web/app/panel/[id]/[[...r]]/page.tsx', E = 'moduloConEditor';
+const M24 = 'packages/db/migrations/0531_gratis_lo_marca_el_negocio.sql', PGN = 'apps/web/app/panel/[id]/[[...r]]/page.tsx', E = 'moduloConEditor';
 const A = 'altaConServicios', D = 'servicioSinPrecioOculto', P = 'puntoBaseNuncaExacto';
 // [guardián, archivo, texto, defecto, ¿debe caer? (por defecto sí)]
 const casos = [
@@ -41,7 +41,7 @@ const casos = [
   [D, AC, "coalesce(r.unit, 'u'), r.sk, false,", "coalesce(r.unit, 'u'), r.sk, true,"], // el alta lo deja a la venta (todo módulo)
   [D, AC, "coalesce($9, 'u'), $10, false,", "coalesce($9, 'u'), $10, true,"], // «Agregar» del panel lo deja a la venta
   [D, AA, '  await insertarFilas(c, x.negocio, filas, ', '  await c.query("select 1", []); void (c, x.negocio, filas, '], // Auto crea sus filas por otro camino
-  [D, OF, 'precio = Number(cents) > 0 || (k === "diag" && Number(x.alt) > 0);', 'precio = true;'], // «tener precio» sin precio
+  [D, OF, 'precio = Number(cents) > 0 || gratis === true || (k === "diag" && Number(x.alt) > 0);', 'precio = true;'], // «tener precio» sin precio
   [D, OF, '  if (cat !== "NEG-AUTO") return precio;\n', ''], // F · Transporte y Fiestas: «cotiza» con su precio nunca podría salir (le pide el rango de Auto)
   [D, VP, "'svc' and ${CON_PRECIO_CATALOGO(i)} and ", "'svc' and "], // svc · la ficha y Buscar muestran un servicio a $0
   [D, VP, "'live' and not ((${i}.template_id is not null or ${i}.subcategory_id is not null) and ${i}.price_cents <= 0)`;\n/* 9t · Mercados", "'live'`;\n/* 9t · Mercados"], // menu · un plato de plantilla a $0 sale
@@ -65,19 +65,30 @@ const casos = [
   [D, VP, "(case when exists (select 1 from items ic", "(case when ${b}.category_id = 'NEG-AUTO' and exists (select 1 from items ic"], // los conteos, otra vez solo Auto
   [D, VP, "(case when exists (select 1 from items ic", "(case when (select ct.catalog_on from categories ct where ct.id = ${b}.category_id) and exists (select 1 from items ic"], // E · los conteos cambian al apagar la categoría
   [A, AA, '  if (!filas.length) no(', '  if (!filas.length) return no('], // un «no» que devuelve en vez de lanzar (confirma media alta)
-  [D, AO, ' && p?.visible !== false && !tienePrecio(cat, v.v.k, v.v.cents, v.v.dur, v.v.a))\n', ' && false)\n'], // editar lo deja visible sin precio
-  [D, AS, '      if (x && !tienePrecio(x.cat, x.k, x.cents, x.dur, x.a)) return no(', '      if (false) return no('], // «Mostrar» lo deja reservable a $0
+  [D, AO, ' && p?.visible !== false && !tienePrecio(cat, v.v.k, v.v.cents, v.v.dur, v.v.a, gratis))\n', ' && false)\n'], // editar lo deja visible sin precio
+  [D, AS, '      if (x && !tienePrecio(x.cat, x.k, x.cents, x.dur, x.a, x.gratis)) return no(', '      if (false) return no('], // «Mostrar» lo deja reservable a $0
   [D, M24, "and not (i.price_cents <= 0 and", "and not (i.price_cents < 0 and"], // la fuerza cuenta lo que no se ve
   [D, M24, "price_cents <= 0 and (i.subcategory_id is not null or i.template_id is not null) and", "price_cents <= 0 and i.subcategory_id like 'NEG-AUTO-%' and"], // la fuerza, otra vez con Auto escrito
   [D, M24, "case when (case when exists (select 1 from items i", "case when (case when b.category_id = 'NEG-AUTO' and exists (select 1 from items i"], // la fuerza solo cuenta filas en Auto
   [D, M24, "case when (case when exists (select 1 from items i", "case when (case when (select ct.catalog_on from categories ct where ct.id = b.category_id) and exists (select 1 from items i"], // E · la fuerza cambia al apagar la categoría
+  [D, M24, "exists (select 1 from categories k where k.id = b.category_id and k.counts_loose_rows)", "exists (select 1 from catalog_families cf where cf.category_id = b.category_id)"], // CA-7a · cargar el catálogo de una categoría cambia la cuenta de sus negocios
+  [D, 'apps/web/lib/visible-publico.ts', "exists (select 1 from categories k where k.id = ${b}.category_id and k.counts_loose_rows)", "exists (select 1 from catalog_families cf where cf.category_id = ${b}.category_id)"], // y en el panel
   [D, 'apps/web/lib/visitas.ts', ' and not i.is_extra and (${conPre ? "true" : CON_PRECIO_CATALOGO("i")})`, [id, negocio]', ' and not i.is_extra`, [id, negocio]'], // la reserva toma un servicio a $0
   [D, 'apps/web/lib/visitas.ts', 'if (f.pre && !pre) { await c.query("rollback");', 'if (false) { await c.query("rollback");'], // la reserva sin precio entra con un pre-estimado que no vale
   [D, AS, '      if (x && !tienePrecio(cat, k ?? x.k, cents2, dur, k ? (attrs as Attrs) : x.a)) return no(', '      if (false) return no('], // servicioGuardar lo deja a la venta a $0
   [D, AS, "(i.subcategory_id is not null or i.template_id is not null) for update of i`, [a.negocio.id, itemId])).rows[0];\n      if (x && !tienePrecio(x.cat,", "i.subcategory_id is not null for update of i`, [a.negocio.id, itemId])).rows[0];\n      if (x && !tienePrecio(x.cat,"], // servicioVisible no ve el que solo tiene plantilla
   [D, AS, "    if (itemId !== \"new\" && p?.visible !== false && ID.test(itemId)) {", "    if (cat === \"NEG-AUTO\" && itemId !== \"new\" && p?.visible !== false && ID.test(itemId)) {"], // servicioGuardar, otra vez solo Auto
-  [D, AO, "    if (sub !== null && p?.visible !== false && !tienePrecio(cat, v.v.k, v.v.cents, v.v.dur, v.v.a))\n", "    if (cat === \"NEG-AUTO\" && sub !== null && p?.visible !== false && !tienePrecio(cat, v.v.k, v.v.cents, v.v.dur, v.v.a))\n"], // oficioGuardar, otra vez solo Auto
-  [D, OF, "(con && !tienePrecio(cat, s.k, s.cents, s.dur, s.a) ?", "(rubro === \"auto\" && s.sub && !tienePrecio(cat, s.k, s.cents, s.dur, s.a) ?"], // «Pon el precio» solo en Auto
+  [D, AO, "    if (sub !== null && p?.visible !== false && !tienePrecio(cat, v.v.k, v.v.cents, v.v.dur, v.v.a, gratis))\n", "    if (cat === \"NEG-AUTO\" && sub !== null && p?.visible !== false && !tienePrecio(cat, v.v.k, v.v.cents, v.v.dur, v.v.a, gratis))\n"], // oficioGuardar, otra vez solo Auto
+  [D, OF, "(con && !tienePrecio(cat, s.k, s.cents, s.dur, s.a, s.gratis) ?", "(rubro === \"auto\" && s.sub && !tienePrecio(cat, s.k, s.cents, s.dur, s.a, s.gratis) ?"], // «Pon el precio» solo en Auto
+  // 22 dic · CZ (0531): «Gratis» lo marca el negocio, nunca un $0 a secas
+  [D, AO, 'gratis = marca && sub !== null && v.v.cents === 0 && puedeGratis(rub, v.v.k);', 'gratis = sub !== null && v.v.cents === 0 && puedeGratis(rub, v.v.k);'], // un $0 a secas queda «Gratis» sin que el dueño lo marque
+  [D, AO, 'gratis = marca && sub !== null && v.v.cents === 0 && puedeGratis(rub, v.v.k);', 'gratis = marca && sub !== null;'], // cualquier forma, y con precio
+  [D, VP, ' and not ${i}.is_free)`;', ' and not (coalesce(${i}.svc_kind, \'\') = \'pres\'))`;'], // un presupuesto a $0 sale sin la marca
+  [D, AC, 'unit, shop_kind, sell, sort, subcategory_id, template_id)\n     select $1, r.mod', 'unit, shop_kind, sell, is_free, sort, subcategory_id, template_id)\n     select $1, r.mod'], // el alta la marca sola
+  [D, M24, ' and not i.is_free))', ' and i.svc_kind <> \'pres\'))'], // la fuerza cuenta un presupuesto a $0 sin la marca
+  [D, M24, 'when (new.is_free and (new.price_cents > 0 or', 'when (new.is_free and (new.price_cents < 0 or'], // con precio sigue «Gratis»: bajarlo a $0 lo publica sin que el dueño lo diga
+  [D, M24, " or new.is_extra or coalesce(new.svc_kind, '') not in ('visita', 'pres')\n    or coalesce(jsonb_path_exists(new.svc_opts, '$[*].o[*].p ? (@ > 0)'), false)", ''], // una opción con precio deja «Gratis» puesto: la página dice gratis y cobra la opción
+  [D, 'apps/web/lib/oficios-publico.ts', '  if (s.gratis) return 0;', '  if (false) return 0;'], // «Gratis» retiene depósito
   // 22 dic · A y B: el lote del panel
   [D, MN, 'updated_at = now() where ${w} and not ${SIN_PRECIO}`', 'updated_at = now() where ${w}`'], // A · «+$1» pone a $1.00 un plato que el dueño dejó sin precio
   [D, MN, "channels = '{dlv,pick}', updated_at = now() where ${w} and not ${CATALOGO_SIN_PRECIO}`", "channels = '{dlv,pick}', updated_at = now() where ${w}`"], // B · un producto a $0 tumba el lote entero

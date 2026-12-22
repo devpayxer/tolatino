@@ -179,13 +179,13 @@ export async function altaCatalogo(c: PoolClient, x: EntradaCat): Promise<number
 /* «Lo que sigue» de una categoría que no es Auto: poner el precio a lo que creó el alta (Auto tiene el suyo por familia: loQueSigue). No mira si la
    categoría sigue encendida (lo creado a $0 no sale hasta tener precio: CON_PRECIO_CATALOGO) y solo manda a una pantalla que lo sabe editar (editorDe). */
 export async function sigueCatalogo(negocio: string, c: Q = db()): Promise<Sigue[]> {
-  const I = (await c.query<{ cat: string; mod: Modulo; k: string; cents: number; dur: number | null; a: Attrs }>(
-    `select b.category_id as cat, i.module as mod, coalesce(i.svc_kind, 'fijo') as k, i.price_cents as cents, i.duration_min as dur, coalesce(i.svc_attrs, '{}'::jsonb) as a
+  const I = (await c.query<{ cat: string; mod: Modulo; k: string; cents: number; dur: number | null; a: Attrs; gratis: boolean }>(
+    `select b.category_id as cat, i.module as mod, coalesce(i.svc_kind, 'fijo') as k, i.price_cents as cents, i.duration_min as dur, coalesce(i.svc_attrs, '{}'::jsonb) as a, i.is_free as gratis
        from items i join businesses b on b.id = i.business_id
       where i.business_id = $1 and i.removed_at is null and not i.is_extra and (i.template_id is not null or i.subcategory_id is not null) and i.module in ('svc', 'menu', 'shop')`, [negocio])).rows
     .filter((i) => i.mod === "svc" || i.mod === editorDe(i.cat));
   if (!I.length) return [];
-  const sin = I.filter((i) => (i.mod === "svc" ? !tienePrecio(i.cat, i.k, i.cents, i.dur, i.a) : i.cents <= 0));
+  const sin = I.filter((i) => (i.mod === "svc" ? !tienePrecio(i.cat, i.k, i.cents, i.dur, i.a, i.gratis) : i.cents <= 0));
   const mod = (sin[0] ?? I[0])!.mod, base = `/panel/${negocio}/vendes`;
   return [{ k: "precio", ok: sin.length === 0, n: sin.length, href: mod === "svc" ? `${base}/servicios` : mod === "menu" ? `${base}/menu` : `${base}/productos` }];
 }

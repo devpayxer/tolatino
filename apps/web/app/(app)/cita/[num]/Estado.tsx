@@ -156,11 +156,13 @@ export function Estado({ c, yo, es, cambio, pago = null }: { c: CitaVista; yo: s
   const optL = c.opts.map((o) => nm(o.o)).join(" · "), addL = c.adds.map((a) => nm(a.name)).join(" · ");
   const paraL = c.para === "me" ? yo : `${c.nombre ?? E2("Otra persona", "Someone else")}${c.para === "kid" && c.edad ? ` · ${c.edad}${E2(" años", " yrs")}` : ""}`;
   const cantL = cantidadTexto(c.cant, es);
+  // CZ (22 dic) · La visita o el presupuesto que el negocio marcó «Gratis» se dice así, no «$0»; con un estimado o extras, el dinero es el del estimado.
+  const libre = c.rubro === "hogar" && c.total === 0 && !c.dep && !(c.est && (c.est.estimado || c.est.extras.length));
   const rows = [[E2("SERVICIO", "SERVICE"), `${nm(c.svc)}${cantL ? ` · ${cantL}` : ""}${optL ? ` · ${optL}` : ""}`], ...(addL ? [["EXTRAS", addL]] : []), [E2("CUÁNDO", "WHEN"), `${cap(diaL)} · ${horaL(c.m)} – ${horaL(c.m + c.dur)}`],
     [E2("CON", "WITH"), withL], ...(c.veh ? [[E2("VEHÍCULO", "VEHICLE"), c.veh]] : []),
     // B3 · placa y VIN de tu vehículo, «va por seguro» y tus respuestas a las preguntas del servicio.
     ...(c.placa ? [[E2("PLACA", "PLATE"), c.placa]] : []), ...(c.vin ? [["VIN", c.vin]] : []), ...(c.seguro != null ? [[E2("VA POR SEGURO", "INSURANCE CLAIM"), c.seguro ? E2("Sí", "Yes") : E2("No", "No")]] : []),
-    ...c.respuestas.map((x) => [nm(x.q), x.a]), [E2("DÓNDE", "WHERE"), c.casa ?? (c.lugar ? `${c.lugar.texto}${c.lugar.ref ? ` · ${c.lugar.ref}` : ""}` : null) ?? c.negocio.direccion ?? (c.negocio.alConfirmar ? E2("La dirección se ve al confirmar", "The address shows once confirmed") : c.negocio.nombre)], ...(c.rubro ? [] : [[E2("PARA", "FOR"), paraL]]), ...(c.nota ? [[E2("NOTA", "NOTE"), c.nota]] : []), ["TOTAL", dinero(c.est && (c.est.estimado || c.est.extras.length) ? c.est.dinero.final : c.total)]];
+    ...c.respuestas.map((x) => [nm(x.q), x.a]), [E2("DÓNDE", "WHERE"), c.casa ?? (c.lugar ? `${c.lugar.texto}${c.lugar.ref ? ` · ${c.lugar.ref}` : ""}` : null) ?? c.negocio.direccion ?? (c.negocio.alConfirmar ? E2("La dirección se ve al confirmar", "The address shows once confirmed") : c.negocio.nombre)], ...(c.rubro ? [] : [[E2("PARA", "FOR"), paraL]]), ...(c.nota ? [[E2("NOTA", "NOTE"), c.nota]] : []), ["TOTAL", libre ? E2("Gratis", "Free") : dinero(c.est && (c.est.estimado || c.est.extras.length) ? c.est.dinero.final : c.total)]];
   if (prof) {
     const MO: Record<string, string> = { oficina: E2("En la oficina", "At the office"), video: E2("Por video", "By video"), telefono: E2("Por teléfono", "By phone") };
     rows.splice(0, rows.length, [E2("SERVICIO", "SERVICE"), nm(c.svc)], [E2("CUÁNDO", "WHEN"), `${cap(diaL)} · ${horaL(c.m)} – ${horaL(c.m + c.dur)}`], [E2("CÓMO", "HOW"), MO[prof.modo] ?? ""],
@@ -200,6 +202,7 @@ export function Estado({ c, yo, es, cambio, pago = null }: { c: CitaVista; yo: s
   }
   if (!dead && prof) plata.push(["store", E2("En la oficina", "At the office"), c.total ? dinero(c.total) : "$0", "var(--tl-ink)", c.paso === "hired" ? E2("Honorario − crédito + extras que aceptaste. Lo del gobierno, aparte, a la agencia. Nada se cobra en la app.", "Fee − credit + extras you accepted. The government fee goes separately to the agency. Nothing is charged in the app.") : E2("Antes de contratar te dan el total por escrito. Nada se cobró en la app.", "Before hiring you get the total in writing. Nothing was charged in the app.")]);
   else if (!dead && sal) plata.push(["store", E2("En la consulta", "At the visit"), nm(sal.precio).split(" · ")[0] ?? "", "var(--tl-ink)", E2("Copago o precio sin seguro. Nada se cobró en la app.", "Copay or uninsured price. Nothing was charged in the app.")]);
+  else if (!dead && libre) plata.push(["check", E2("La visita es gratis", "The visit is free"), E2("Gratis", "Free"), "var(--tl-open-text)", E2("No pagas nada por la visita.", "You pay nothing for the visit.")]);
   else if (!dead) plata.push(["store", `${cap(diaL)}, ${restW}`, dinero(c.dep ? rest : c.total), "var(--tl-ink)", silla && c.con ? E2(`Efectivo o tarjeta, a ${c.con.corto}. No al local.`, `Cash or card, to ${c.con.corto}. Not to the shop.`) : E2("Efectivo o tarjeta.", "Cash or card.")]);
   const foto = silla && c.con?.foto ? c.con.foto : c.negocio.foto;
   const llamar = () => { if (c.negocio.telefono) location.href = `tel:${c.negocio.telefono}`; };

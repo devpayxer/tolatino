@@ -44,6 +44,14 @@ export async function perfilesDe(subIds: readonly string[], c: Q = db()): Promis
   return out;
 }
 
+/* CA-7a, porción H (H2) · Los perfiles que un negocio puede notar: solo con la experiencia de SU categoría encendida (categories.catalog_on). Cargada y apagada,
+   vacío: el panel no enseña sugeridos ni especialidades, no se liga nada a un sugerido y todo sigue como antes. El Super Admin lee perfilesDe, que los trae todos:
+   ahí la categoría apagada se ve entera. Guardián catalogoApagadoInvisible. */
+export async function perfilesEncendidosDe(cat: string, subIds: readonly string[], c: Q = db()): Promise<Map<string, Perfil>> {
+  if (!subs(subIds).length || (await c.query<{ on: boolean }>(`select catalog_on as on from categories where id = $1`, [cat])).rows[0]?.on !== true) return new Map();
+  return perfilesDe(subIds, c);
+}
+
 /* Las familias de una categoría en su orden, en una consulta (llave primaria category_id, key). soloEncendidas: las que un perfil puede usar. */
 export async function familiasDe(cat: string, soloEncendidas = true, c: Q = db()): Promise<FamiliaCat[]> {
   if (!/^NEG-[A-Z]+$/.test(String(cat))) return [];
@@ -171,7 +179,8 @@ export async function askServicio(negocio: string, svc: string, c: Q = db()): Pr
   if (!/^\d{1,18}$/.test(String(svc))) return null;
   const r = (await c.query<{ ask: Ask | null; preguntas: unknown }>(
     `select sp.ask, coalesce(case when t.subcategory_id = i.subcategory_id then t.questions end, '[]'::jsonb) as preguntas
-       from items i join subcategory_profiles sp on sp.subcategory_id = i.subcategory_id left join service_templates t on t.id = i.template_id
+       from items i join businesses n on n.id = i.business_id join categories k on k.id = n.category_id and k.catalog_on -- H2: cargada y apagada, no pide nada nuevo
+            join subcategory_profiles sp on sp.subcategory_id = i.subcategory_id left join service_templates t on t.id = i.template_id
       where i.id = $1::bigint and i.business_id = $2`, [svc, negocio])).rows[0];
   if (!r) return null;
   const preguntas = (Array.isArray(r.preguntas) ? r.preguntas : []).slice(0, 3)

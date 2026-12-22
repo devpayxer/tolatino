@@ -12,7 +12,7 @@ import { perfilGuardar, plantillaAgregar, plantillaEditar, plantillaEstado, plan
 import type { Familia, Cta, Pide, Perfil } from "@/lib/catalogo-sub";
 import type { PlantillaAdmin } from "@/lib/admin-catalogo";
 import type { FilaAutoSub } from "@/lib/admin-analitica";
-import { ASK_ETIQ, DONDE_ETIQ, KIND_ETIQ } from "@/lib/catalogo-sub-comun";
+import { ASK_ETIQ, DONDE_ETIQ, KIND_ETIQ, MARCA_ETIQ, PERMISO_ETIQ, type Control } from "@/lib/catalogo-sub-comun";
 import { PQ_ETIQ, ESP, TIPO_ETIQ } from "@/lib/catalogo-auto-comun";
 import { VERBO_SUB } from "./catalogo-verbos";
 
@@ -35,7 +35,7 @@ export type DraftPerfil = { familia: Familia; cta: Cta; kinds: string[]; veh: Pi
 export type DraftPl = { id: string | null; nameEs: string; nameEn: string; descEs: string; descEn: string; k: string; dur: string; w: string; coordina: boolean; q: [string, string][]; a: Record<string, unknown>;
   mod: Mod; unit: string; sk: string }; // CA-4 · plato o producto: su unidad y, en la tienda, su clase (los checks de items, 0022 y 0064)
 type Mod = "svc" | "menu" | "shop";
-export type Edicion = { t: "perfil"; f: DraftPerfil } | { t: "pl"; f: DraftPl } | null;
+export type Edicion = { t: "perfil"; f: DraftPerfil } | { t: "pl"; f: DraftPl } | { t: "ver"; id: string } | null; // CA-7a · «ver»: un sugerido entero, solo lectura
 
 const FAM = (E2: EF): Record<string, string> => ({ taller: E2("Taller con cita y estimado", "Shop with appointment and estimate"), rapido: E2("Servicio rápido de precio fijo", "Quick fixed-price service"), domicilio: E2("A domicilio", "At the customer’s place"), cotiza: E2("Cotización con fotos", "Quote with photos"), cristales: E2("Cristales", "Glass"), estetica: E2("Estética y lavado", "Detailing and wash"), llantas: E2("Llantas y rines", "Tires and wheels"), urgencia: E2("Urgencias en carretera", "Roadside emergencies"), piezas: E2("Repuestos y yonke", "Parts and salvage"), flota: E2("Flotas y traslado", "Fleets and transport") });
 const CTA = (E2: EF): Record<string, string> => ({ reservar: E2("Reservar", "Book"), cotizar: E2("Pedir cotización", "Request a quote"), pedir: E2("Pedir ahora", "Order now"), llamar: E2("Llamar", "Call"), piezas: E2("Buscar la pieza", "Find the part") });
@@ -51,6 +51,10 @@ const ASK: ("veh" | "vin" | "fotos" | "ubic")[] = ["veh", "vin", "fotos", "ubic"
 const askL = (k: keyof typeof ASK_ETIQ, en: boolean) => (en ? ASK_ETIQ[k].en : ASK_ETIQ[k].es);
 const claveL = (k: string, en: boolean, etq?: Record<string, { es: string; en: string }>) => { const x = etq?.[k] ?? ESP[k]; return x ? (en ? x.en || x.es : x.es) : k; };
 const claveTipo = (k: string, en: boolean) => (ESP[k] ? (en ? TIPO_ETIQ[ESP[k]!.tipo].en : TIPO_ETIQ[ESP[k]!.tipo].es) : "");
+/* CA-7a, porción H · El control de un sugerido, en claro: lo que pide permiso o lo revisa un abogado está apagado y no se enciende todavía (0528). */
+export const controlTag = (c: Control, E2: EF) => (c === "permiso" ? E2("PIDE PERMISO", "NEEDS A PERMIT") : c === "abogado" ? E2("LO REVISA UN ABOGADO", "UNDER LEGAL REVIEW") : E2("APAGADO", "OFF"));
+export const permisoL = (k: string, en: boolean) => { const x = PERMISO_ETIQ[k]; return x ? (en ? x.en : x.es) : k; };
+const marcaL = (k: string, en: boolean) => { const x = MARCA_ETIQ[k]; return x ? (en ? x.en : x.es) : k; };
 const val = (x: unknown) => (x && typeof x === "object" ? Object.values(x as Record<string, unknown>).filter((v) => typeof v === "string" || typeof v === "number").join(" · ") : String(x ?? "—"));
 const hace = (iso: string, ahora: number, E2: EF) => { const h = (ahora - new Date(iso).getTime()) / 3_600_000; return h < 1 ? E2("hace un momento", "just now") : h < 24 ? E2(`hace ${Math.floor(h)} h`, `${Math.floor(h)} h ago`) : E2(`hace ${Math.floor(h / 24)} d`, `${Math.floor(h / 24)} d ago`); };
 
@@ -81,6 +85,8 @@ export function SubFicha({ d, puede, ed, setEd, setConf, setToast, desk, volver 
   const cabeza: Bloque = { type: "head", eye: E2("EXPERIENCIA Y SERVICIOS", "EXPERIENCE AND SERVICES"), t: nombre, s: `${d.id} · ${catN}`, onBack: volver, h1: desk ? 26 : 22 };
   const chip = (l: string, on: boolean, onClick: () => void) => ({ l, v: on ? "selected" : "filter", onClick: puede ? onClick : sinPermiso });
   const salir = () => setEd(null);
+  const sigueApagado = (c: Control) => c === "permiso" ? E2("Sigue apagado hasta que To’Latino pueda comprobar ese permiso.", "It stays off until To’Latino can check that permit.") : E2("Sigue apagado hasta que lo revise un abogado.", "It stays off until a lawyer reviews it.");
+  const nControl = d.plantillas.filter((t) => t.control !== "normal").length, edita = puede && d.catalogOn; // apagada la categoría, se revisa; se edita al encenderla (el servidor lo exige)
 
   /* ── Formulario del perfil ── */
   if (ed?.t === "perfil") {
@@ -169,8 +175,27 @@ export function SubFicha({ d, puede, ed, setEd, setConf, setToast, desk, volver 
       </div>);
   }
 
+  /* ── Un sugerido entero, solo lectura (CA-7a): lo que aprobó el fundador, para revisarlo antes de encender la categoría ── */
+  if (ed?.t === "ver") {
+    const t = d.plantillas.find((x) => x.id === ed.id), L = (x: Bi) => (en ? x.en || x.es : x.es);
+    if (t) return (
+      <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 820 }}>
+        <PanelBloques bloques={[{ ...cabeza, onBack: salir, eye: E2("SERVICIO SUGERIDO", "SUGGESTED SERVICE"), t: L(t.name), s: `${nombre} · ${en ? t.name.es : t.name.en || t.name.es}` },
+          ...(t.control !== "normal" ? [{ type: "note", tone: "warn", icon: "lock", t: `${controlTag(t.control, E2)}${t.permiso ? ` · ${permisoL(t.permiso, en)}` : ""}. ${t.motivo ? L(t.motivo) : ""} ${sigueApagado(t.control)}` } as Bloque] : []),
+          { type: "kv", cols: desk ? 2 : 1, items: [
+            { k: E2("QUÉ ES", "WHAT IT IS"), v: L(t.desc) || "—" }, { k: E2("SECCIÓN", "SECTION"), v: t.seccion ? L(t.seccion) : "—" },
+            { k: E2("CÓMO SE COBRA", "HOW IT IS CHARGED"), v: t.mod === "svc" ? kn(t.k) : MODL(E2)[t.mod] }, { k: E2("DURACIÓN", "DURATION"), v: t.dur ? `${t.dur} min` : "—" },
+            { k: E2("LO BUSCAN COMO", "PEOPLE SEARCH IT AS"), v: t.alias.join(" · ") || "—" }, { k: E2("MARCAS", "MARKS"), v: t.marcas.map((m) => marcaL(m, en)).join(" · ") || "—" }] },
+          ...(t.aviso ? [{ type: "note", tone: "info", icon: "warning", t: `${E2("Aviso para el cliente", "Notice for the customer")}: ${L(t.aviso)}` } as Bloque] : []),
+          ...(t.preguntas.length ? [{ type: "group", k: E2("PREGUNTAS AL CLIENTE", "QUESTIONS FOR THE CUSTOMER") } as Bloque, { type: "rows", items: t.preguntas.map((x, i) => ({ key: `q${i}`, icon: "edit", t: L(x), s: en ? x.es : x.en, chev: false })) } as Bloque] : []),
+          ...(t.opts.length ? [{ type: "group", k: E2("OPCIONES DE LA LISTA", "OPTIONS IN THE LIST") } as Bloque,
+            { type: "note", tone: "info", icon: "grid", t: E2("Guardadas para cuando el negocio pueda ponerle precio a cada opción. Hoy no se copian a su servicio.", "Saved for when the business can price each option. Today they aren’t copied to its service.") } as Bloque,
+            { type: "rows", items: t.opts.map((g, i) => ({ key: `o${i}`, icon: "filter", t: L(g.t), s: g.o.map((o) => L(o.n)).join(" · "), chev: false })) } as Bloque] : [])]} />
+      </div>);
+  }
+
   /* ── La ficha ── */
-  const apagar = (t: PlantillaAdmin) => (!puede ? sinPermiso : t.on
+  const apagar = (t: PlantillaAdmin) => (!puede ? sinPermiso : !t.on && !conExp ? () => setToast(E2("Enciende primero la experiencia de la categoría.", "Turn on the category’s experience first.")) : t.on
     ? () => setConf({ titulo: E2(`¿Apagar «${t.name.es}»?`, `Turn off “${en ? t.name.en || t.name.es : t.name.es}”?`), cta: E2("Apagar", "Turn off"), peligro: t.usos > 0,
         sub: t.usos ? E2(`${nNeg(t.usos)} lo usan: lo que ya crearon se queda; deja de sugerirse a los demás.`, `${nNeg(t.usos)} use it: what they already created stays; it stops being suggested to others.`) : E2("Nadie lo usa hoy. Deja de sugerirse.", "No one uses it today. It stops being suggested."), nota: "interna", hacer: (m) => plantillaEstado(t.id, false, m) })
     : () => setConf({ titulo: E2(`¿Por qué vuelve «${t.name.es}»?`, `Why is “${en ? t.name.en || t.name.es : t.name.es}” coming back?`), cta: E2("Encender", "Turn on"), nota: "interna", hacer: (m) => plantillaEstado(t.id, true, m) }));
@@ -184,26 +209,30 @@ export function SubFicha({ d, puede, ed, setEd, setConf, setToast, desk, volver 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 1120 }}>
       {d.cat === "NEG-AUTO" ? <PanelBloques bloques={actividadBloques(d, E2)} /> : null}
-      <PanelBloques bloques={[cabeza, { type: "group", k: E2("CÓMO SE COMPORTA", "HOW IT BEHAVES"), first: true },
-        ...(perfilKv ? [perfilKv, ...(puede ? [{ type: "acts", items: [{ l: E2("Editar cómo se comporta", "Edit how it behaves"), v: "action", icon: "edit", onClick: () => setEd({ t: "perfil", f: draftPerfil(p, kindsOk) }) }] } as Bloque] : [])]
+      <PanelBloques bloques={[cabeza,
+        ...(p && !conExp ? [{ type: "note", tone: "info", icon: "lock", t: E2("La experiencia de esta categoría está apagada: ningún negocio ni cliente ve nada de esto. Revísala aquí; se edita cuando un Admin encienda la categoría.", "This category’s experience is off: no business or customer sees any of this. Review it here; it can be edited once an Admin turns the category on.") } as Bloque] : []),
+        { type: "group", k: E2("CÓMO SE COMPORTA", "HOW IT BEHAVES"), first: true },
+        ...(perfilKv ? [perfilKv, ...(edita ? [{ type: "acts", items: [{ l: E2("Editar cómo se comporta", "Edit how it behaves"), v: "action", icon: "edit", onClick: () => setEd({ t: "perfil", f: draftPerfil(p, kindsOk) }) }] } as Bloque] : [])]
           : [{ type: "empty", icon: "grid", t: E2("Sin experiencia propia: se comporta como la categoría", "No experience of its own: it behaves like the category"),
               s: !conExp ? E2("Esta categoría todavía no tiene experiencia por subcategoría.", "This category does not have experience by subcategory yet.") : fam0 ? E2("Puedes crearla: elige su familia, su botón y cómo se cobra.", "You can create it: pick its family, its button and how it is charged.") : E2("Esta categoría todavía no tiene familias de experiencia.", "This category has no experience families yet."),
               ...(puede && crear ? { cta: E2("Crear experiencia", "Create experience"), onCta: crear } : {}) } as Bloque])]} />
       {p ? <>
         <PanelBloques bloques={[{ type: "group", k: `${d.modulos.includes("svc") ? E2("SERVICIOS SUGERIDOS", "SUGGESTED SERVICES") : E2("PRODUCTOS SUGERIDOS", "SUGGESTED PRODUCTS")} · ${d.plantillas.filter((t) => t.on).length}/${d.plantillas.length}` },
           { type: "note", tone: "info", icon: "grid", t: E2("Sin precio: cada negocio pone el suyo. Apagar un servicio solo deja de sugerirlo; lo que los negocios ya crearon se queda.", "No price: each business sets its own. Turning a service off only stops suggesting it; what businesses already created stays.") },
-          ...(puede ? [{ type: "acts", items: [
+          ...(nControl ? [{ type: "note", tone: "warn", icon: "lock", t: nControl === 1 ? E2("1 está apagado porque pide un permiso o lo revisa un abogado: abajo dice por qué.", "1 is off because it needs a permit or is under legal review: the reason is below.") : E2(`${nControl} están apagados porque piden un permiso o los revisa un abogado: abajo dice por qué.`, `${nControl} are off because they need a permit or are under legal review: the reason is below.`) } as Bloque] : []),
+          ...(edita ? [{ type: "acts", items: [
             ...(d.modulos.includes("svc") && p.kinds.length ? [{ l: E2("Agregar servicio", "Add service"), v: "action", icon: "plus", onClick: () => setEd({ t: "pl", f: draftPl(null, p.kinds) }) }] : []),
             ...(d.modulos.includes("menu") ? [{ l: E2("Agregar plato", "Add dish"), v: d.modulos.includes("svc") && p.kinds.length ? "secondary" : "action", icon: "plus", onClick: () => setEd({ t: "pl", f: draftPl(null, [], "menu") }) }] : []),
             ...(d.modulos.includes("shop") ? [{ l: E2("Agregar producto", "Add product"), v: (d.modulos.includes("svc") && p.kinds.length) || d.modulos.includes("menu") ? "secondary" : "action", icon: "plus", onClick: () => setEd({ t: "pl", f: draftPl(null, [], "shop") }) }] : [])] } as Bloque] : [])]} />
-        {d.plantillas.length ? <PanelBloques bloques={[{ type: "rows", cols: desk ? "repeat(auto-fill,minmax(420px,1fr))" : undefined, items: d.plantillas.map((t, i) => ({
-          key: t.id, icon: "grid", t: en ? t.name.en || t.name.es : t.name.es, dim: !t.on, tgOn: t.on, onTg: apagar(t), chev: false,
-          s: [t.mod === "svc" ? kn(t.k) : `${MODL(E2)[t.mod]} · ${UNIDAD(E2).find(([u]) => u === t.unit)?.[1] ?? t.unit ?? ""}${t.sk ? ` · ${CLASE(E2).find(([k]) => k === t.sk)?.[1] ?? t.sk}` : ""}`, t.dur ? `${t.dur} min` : "", t.a.w ? dondeL[t.a.w] ?? "" : "", t.preguntas.length ? `${t.preguntas.length} ${t.preguntas.length === 1 ? E2("pregunta", "question") : E2("preguntas", "questions")}` : "",
-            t.name.en && t.name.en !== t.name.es ? (en ? t.name.es : t.name.en) : "", t.usos ? nUsan(t.usos) : E2("sin negocios", "no businesses")].filter(Boolean).join(" · "),
-          tag: t.on ? null : E2("APAGADO", "OFF"), tone: "danger",
-          acts: puede ? [{ l: E2("Editar", "Edit"), icon: "edit", onClick: () => setEd({ t: "pl", f: draftPl(t, p.kinds) }) },
-            ...(i > 0 ? [{ l: E2("Subir", "Up"), onClick: mover(t, -1) }] : []), ...(i < d.plantillas.length - 1 ? [{ l: E2("Bajar", "Down"), icon: "chevronDown", onClick: mover(t, 1) }] : [])] : undefined,
-        })) }]} /> : <PanelBloques bloques={[{ type: "empty", icon: "grid", t: E2("Sin servicios sugeridos", "No suggested services"), s: E2("Agrega el primero.", "Add the first one.") }]} />}
+        {d.plantillas.length ? <PanelBloques bloques={[{ type: "rows", cols: desk ? "repeat(auto-fill,minmax(420px,1fr))" : undefined, items: d.plantillas.map((t, i) => { const fijo = t.control !== "normal", det = [t.seccion ? (en ? t.seccion.en || t.seccion.es : t.seccion.es) : "", t.mod === "svc" ? kn(t.k) : `${MODL(E2)[t.mod]} · ${UNIDAD(E2).find(([u]) => u === t.unit)?.[1] ?? t.unit ?? ""}${t.sk ? ` · ${CLASE(E2).find(([k]) => k === t.sk)?.[1] ?? t.sk}` : ""}`, t.dur ? `${t.dur} min` : "", t.a.w ? dondeL[t.a.w] ?? "" : "", t.preguntas.length ? `${t.preguntas.length} ${t.preguntas.length === 1 ? E2("pregunta", "question") : E2("preguntas", "questions")}` : "",
+            t.name.en && t.name.en !== t.name.es ? (en ? t.name.es : t.name.en) : "", t.usos ? nUsan(t.usos) : E2("sin negocios", "no businesses")].filter(Boolean).join(" · "); return {
+          // Lo que pide permiso o abogado no lleva interruptor (no se puede encender todavía) y dice su motivo en la fila.
+          key: t.id, icon: fijo ? "lock" : "grid", t: en ? t.name.en || t.name.es : t.name.es, dim: !fijo && !t.on, chev: false, ...(fijo ? {} : { tgOn: t.on, onTg: apagar(t) }),
+          s: fijo ? `${t.permiso ? `${permisoL(t.permiso, en)}. ` : ""}${t.motivo ? (en ? t.motivo.en || t.motivo.es : t.motivo.es) : ""}` : det, m: fijo ? (desk ? det : `${controlTag(t.control, E2)} · ${det}`) : undefined, mFg: fijo && !desk ? "var(--tl-ink)" : undefined,
+          tag: t.on || (fijo && !desk) ? null : controlTag(t.control, E2), tone: t.control === "normal" ? "danger" : "ink",
+          acts: [{ l: E2("Ver", "View"), icon: "search", onClick: () => setEd({ t: "ver", id: t.id }) }, ...(!edita ? [] : [{ l: E2("Editar", "Edit"), icon: "edit", onClick: () => setEd({ t: "pl", f: draftPl(t, p.kinds) }) },
+            ...(i > 0 ? [{ l: E2("Subir", "Up"), onClick: mover(t, -1) }] : []), ...(i < d.plantillas.length - 1 ? [{ l: E2("Bajar", "Down"), icon: "chevronDown", onClick: mover(t, 1) }] : [])])],
+        }; }) }]} /> : <PanelBloques bloques={[{ type: "empty", icon: "grid", t: E2("Sin servicios sugeridos", "No suggested services"), s: E2("Agrega el primero.", "Add the first one.") }]} />}
       </> : null}
       <PanelBloques bloques={[{ type: "group", k: E2("HISTORIAL RECIENTE", "RECENT HISTORY") }]} />
       {d.historial.length

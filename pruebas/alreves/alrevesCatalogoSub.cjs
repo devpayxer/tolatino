@@ -34,6 +34,7 @@ const casos = [
   [G, L, 'export const CTAS = ', 'export const FAMILIAS = ["taller"] as const;\nexport const CTAS = '], // otra vez la lista fija de familias de Auto
   [G, LC, 'export const KIND_ETIQ', 'export const CATEGORIAS_CON_EXPERIENCIA: readonly string[] = ["NEG-AUTO"];\nexport const KIND_ETIQ'], // vuelve la lista cerrada a Auto
   [G, LK, 'import "server-only";', ''], // lo que acepta cada categoría en el navegador
+  [G, LK, 'KINDS_CAT[cat] ?? []', 'KINDS_CAT[cat] ?? KINDS_FE'], // una categoría sin formas acepta las de otra (contrato de formas de cobro)
   [G, L, 'import "server-only";', ''], // el catálogo en el navegador
   [G, J, '"key": "cambio_de_aceite_convencional"', '"key": "cambio_de_aceite_normal"'], // el JSON ya no es la migración
   // 22 dic · C y D: el tipo de negocios publicados solo cambia con cat:encender y sus derivados se rehacen

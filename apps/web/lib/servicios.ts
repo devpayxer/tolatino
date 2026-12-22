@@ -1,9 +1,14 @@
 import "server-only";
 import { db } from "./db";
-import { KINDS_INSC, PLANES, type KindInsc } from "./inscripciones-comun";
+import { KINDS_INSC_RUB, PLANES } from "./inscripciones-comun";
 import { herramientaSP } from "./salud-pro";
 import type { HerrSP } from "./salud-pro-comun";
 import { qAcceso } from "./acceso-db";
+import { FIESTA } from "./cobro/fiesta";
+import { NOCHE } from "./cobro/noche";
+import { PRO } from "./cobro/pro";
+import { SALUD } from "./cobro/salud";
+import { TRANS } from "./cobro/trans";
 
 /* Servicios y reglas de citas (Fase 3 · 3a). Los servicios son `items` con module 'svc' (como el menú): categoría en
    item_sections, duración, tiempo entre citas (el cliente no lo ve), «desde · varía», opciones que cambian precio y
@@ -19,7 +24,8 @@ export type OpcionSvc = { t: Bi; o: { n: Bi; p: number; m: number }[] };
    se cotiza. rem = por video o teléfono. no = «IMPORTANTE» / lo que no hacen (hasta 2 líneas). Se valida AQUÍ. */
 export type RubroSP = "salud" | "pro";
 export const rubroSP = (cat: string): RubroSP | null => (cat === "NEG-SALUD" ? "salud" : cat === "NEG-PRO" ? "pro" : null);
-export const KINDS_SP: Record<RubroSP, string[]> = { salud: ["cons", "tele", "walk", "free", "proc"], pro: ["cons", "fijo", "hora", "pct", "walk", "cotiza"] };
+/* Las formas de cobro de cada motor viven en lib/cobro/<categoría>.ts (guardián formaConMotor); una nueva trae su regla de precio al validador de abajo. */
+export const KINDS_SP: Record<RubroSP, readonly string[]> = { salud: SALUD.kinds, pro: PRO.kinds };
 export type AttrsSP = { esc?: boolean; gov?: number; cred?: boolean; rem?: boolean; hrs?: string; mes?: boolean; unit?: "cheque" | "fianza" | "carga" | "caso"; no?: Bi[];
   // Fiestas (4t · neg-fiesta-listing.js): horas del paquete, lo que incluye, invitados, montaje incluido, unidad e invitados por
   // unidad, mínimo (horas o unidades).
@@ -76,7 +82,7 @@ export function limpiarFe(forma0: unknown, cents: number, a0: unknown, funeraria
    items.deposit_cents (la copia a.dep). El servidor valida; lo que no cuadra no se guarda. */
 export function limpiarInsc(k0: unknown, cents: number, a0: unknown, rub: "edu" | "ninos" | "dep" = "edu"): { ok: true; k: string; a: AttrsSP; cents: number } | { ok: false; es: string; en: string } {
   const k = String(k0 ?? ""), x = (a0 && typeof a0 === "object" ? a0 : {}) as Record<string, unknown>, a: AttrsSP = {};
-  if (!KINDS_INSC.includes(k as KindInsc)) return { ok: false, es: "Elige cómo lo cobras.", en: "Pick how you charge for it." };
+  if (!KINDS_INSC_RUB[rub].includes(k)) return { ok: false, es: "Elige cómo lo cobras.", en: "Pick how you charge for it." };
   const t = (v: unknown, n: number) => (typeof v === "string" ? v.replace(/[\u0000-\u001F\u007F]/g, "").replace(/\s+/g, " ").trim().slice(0, n) : "");
   const n = (v: unknown, lo: number, hi: number) => { const z = Math.round(Number(v)); return Number.isFinite(z) && z >= lo && z <= hi ? z : null; };
   const bi = (v: unknown, m: number): Bi | null => { const es = t((v as Bi)?.es, m); return es.length >= 2 ? { es, en: t((v as Bi)?.en, m) || es } : null; };
@@ -113,7 +119,7 @@ export function limpiarInsc(k0: unknown, cents: number, a0: unknown, rub: "edu" 
    consumo, depósito ≤ mínimo, o por hora), el VIP (lo mismo + lo que incluye), la noche especial (boleto: se vende en Eventos, no
    sale hasta que abra) y por fecha (DJ, promotor, salón: «desde»). La app no vende tragos, botellas ni hookah: aquí no hay
    forma de cobrar un trago (guardián alcoholNoSeVende). El servidor valida; un precio que no cuadra no se guarda. */
-export const KINDS_NOCHE = ["cover", "lista", "mesa", "vip", "evento", "fecha"];
+export const KINDS_NOCHE: readonly string[] = NOCHE.kinds;
 export function limpiarNoche(k0: unknown, cents: number, a0: unknown): { ok: true; k: string; a: AttrsSP; cents: number } | { ok: false; es: string; en: string } {
   const k = String(k0 ?? ""), x = (a0 && typeof a0 === "object" ? a0 : {}) as Record<string, unknown>, a: AttrsSP = {};
   if (!KINDS_NOCHE.includes(k)) return { ok: false, es: "Elige qué es.", en: "Pick what it is." };
@@ -149,7 +155,7 @@ export function limpiarNoche(k0: unknown, cents: number, a0: unknown): { ok: tru
 }
 /* Transporte (4w · neg-trans-listing.js k): por asiento con salidas fijas, vehículo completo, caja o envío, precio cerrado con
    fotos. El servidor valida: un asiento sin salidas o sin asientos no se guarda. */
-export const KINDS_TRANS = ["asiento", "priv", "caja", "cotiza"];
+export const KINDS_TRANS: readonly string[] = TRANS.kinds;
 export function limpiarTrans(k0: unknown, cents: number, a0: unknown): { ok: true; k: string; a: AttrsSP; cents: number } | { ok: false; es: string; en: string } {
   const k = String(k0 ?? ""), x = (a0 && typeof a0 === "object" ? a0 : {}) as Record<string, unknown>, a: AttrsSP = {};
   if (!KINDS_TRANS.includes(k)) return { ok: false, es: "Elige cómo lo vendes.", en: "Pick how you sell it." };
@@ -179,7 +185,7 @@ export function limpiarTrans(k0: unknown, cents: number, a0: unknown): { ok: tru
   }
   return { ok: true, k, a, cents };
 }
-export const KINDS_FIESTA = ["pack", "hora", "unid", "fijo", "visita", "cotiza"];
+export const KINDS_FIESTA: readonly string[] = FIESTA.kinds;
 export function limpiarFiesta(k0: unknown, cents: number, a0: unknown): { ok: true; k: string; a: AttrsSP; cents: number } | { ok: false; es: string; en: string } {
   const k = String(k0 ?? ""), x = (a0 && typeof a0 === "object" ? a0 : {}) as Record<string, unknown>, a: AttrsSP = {};
   if (!KINDS_FIESTA.includes(k)) return { ok: false, es: "Elige cómo lo cobras.", en: "Pick how you charge." };

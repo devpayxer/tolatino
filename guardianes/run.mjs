@@ -21,6 +21,7 @@ import { problemas as problemasPrivacidad, salidas as salidasPrivacidad, xcpriva
 // 9d · El mapa de datos: el guardián revisa lo mismo que se aplica (las filas de data_map, la semilla y los problemas del mapa).
 import { filas as filasMapa, leer as leerMapa, problemas as problemasMapa, semilla as semillaMapa, SEMILLA as SEMILLA_MAPA } from "../scripts/datos/mapa.mjs";
 // 9e · Las páginas legales: el guardián lee docs/legal/ con el MISMO código que el indexador (forma, pares ES/EN, sha256).
+import { cargarCobro } from "../scripts/catalogo/cobro.mjs";
 import { paginasLegales } from "../scripts/legal/indexar.mjs";
 // 14 dic (VELOCIDAD paso 3) · Los guardianes de los .mjs de guardianes/fragmentos ya no se importan a mano: los carga cargarFragmentos (después del objeto
 // de guardianes) y los pone donde está el método lugarDeLosFragmentos.
@@ -2054,12 +2055,15 @@ const guardianes = {
   /* 4na. La app no vende tragos, botellas ni hookah, ni cobra el cover (Mercados 0064, fase4-noche §3): Noche solo tiene estas
      formas de servicio, y el alta no le ofrece Menú, Tienda ni Pedidos. */
   alcoholNoSeVende() {
-    const S = "apps/web/lib/servicios.ts", O = "apps/web/lib/onb/datos.ts";
-    if (existsSync(S)) {
-      const m = /export const KINDS_NOCHE = \[([^\]]*)\]/.exec(readFileSync(S, "utf8"));
-      const k = m ? [...m[1].matchAll(/"(\w+)"/g)].map((x) => x[1]).sort().join(",") : "";
-      if (k !== "cover,evento,fecha,lista,mesa,vip") falla("alcoholNoSeVende", S, 0, `Noche vende solo entrada, lista, mesa, VIP, noche especial y por fecha (hay: ${k || "nada"})`);
-    }
+    // 22 dic (contrato de formas de cobro) · La lista de Noche vive en lib/cobro/noche.ts (una sola línea «kinds») y limpiarNoche valida contra ELLA. Los seis
+    // valores son los mismos; se endurece: si falta el archivo, la línea o el enlace con el validador, falla (antes, sin el archivo no miraba nada).
+    const S = "apps/web/lib/cobro/noche.ts", SV = "apps/web/lib/servicios.ts", O = "apps/web/lib/onb/datos.ts";
+    const ms = existsSync(S) ? [...sinComent(S).matchAll(/\bkinds\b\s*:?\s*(\[[^\]]*\])?/g)] : [];
+    const k = ms.length === 1 && ms[0][1] ? ms[0][1].replace(/["\s[\]]/g, "").split(",").sort().join(",") : "";
+    if (k !== "cover,evento,fecha,lista,mesa,vip") falla("alcoholNoSeVende", S, 0, `Noche vende solo entrada, lista, mesa, VIP, noche especial y por fecha (hay: ${k || "nada"})`);
+    const sv = existsSync(SV) ? sinComent(SV) : "";
+    if (!/\nexport const KINDS_NOCHE: readonly string\[\] = NOCHE\.kinds;\n/.test(sv) || !/\nimport \{ NOCHE \} from "\.\/cobro\/noche";\n/.test(sv) || !/\n  if \(!KINDS_NOCHE\.includes\(k\)\) return \{ ok: false,/.test(sv))
+      falla("alcoholNoSeVende", SV, 0, "limpiarNoche valida contra la lista de lib/cobro/noche.ts (KINDS_NOCHE = NOCHE.kinds), sin otra al lado");
     if (existsSync(O)) {
       const m = /'NEG-NOCHE': \[([^\]]*)\]/.exec(readFileSync(O, "utf8"));
       if (m && /'(menu|shop|pedidos)'/.test(m[1])) falla("alcoholNoSeVende", O, 0, "el alta de Noche no ofrece Menú, Tienda ni Pedidos (la app no vende tragos)");
@@ -3109,7 +3113,7 @@ const guardianes = {
      21 dic (CA-2b, plan «catalogo-abierto» cambios 7, 11 y 15) · Lo mismo para TODA categoría, sin nombrar ninguna: (6) cada acción abre la subcategoría con
      abrir(), que lee categories.catalog_on «for share» DENTRO de la transacción y bloquea en el orden único (categoría → familias → subcategoría); perfil,
      agregar y editar no siguen con la experiencia apagada; (7) el perfil se valida contra las familias ENCENDIDAS de su categoría y contra lo que ella
-     acepta (formas de cobrar, ask, biz_fields: lib/catalogo-kinds.ts, server-only, la única lista), y la plantilla contra el perfil y las clases de su
+     acepta (formas de cobrar, ask, biz_fields: lib/catalogo-kinds.ts, server-only; las formas, de lib/cobro/<categoría>.ts), y la plantilla contra el perfil y las clases de su
      categoría; (8) lo común (catalogo-sub.ts, catalogo-sub-comun.ts) no tiene nada de una categoría: sin lista fija de familias, sin
      CATEGORIAS_CON_EXPERIENCIA en ningún lado. Que ningún perfil use una familia apagada o ajena lo mira la base (disparador de 0519) y la prueba
      pruebas/e2e/cat-abierto-motor.cjs (el guardián no tiene base). */
@@ -3147,6 +3151,8 @@ const guardianes = {
     if (/NEG-[A-Z]+/.test(as)) falla(G, AS, 0, "las acciones del catálogo no nombran categorías: lo que acepta cada una vive en lib/catalogo-kinds.ts y en la base");
     const lk = readFileSync(LK, "utf8"), l = sinComent(L), lc = sinComent(LC);
     if (!/^import "server-only";/.test(lk)) falla(G, LK, 0, "lo que acepta cada categoría se lee solo en el servidor");
+    // 22 dic (contrato de formas de cobro) · Las formas salen de lib/cobro/<categoría>.ts, el archivo que lee también el validador del motor (guardián formaConMotor).
+    if (!/\nexport const kindsDe = \(cat: string\): readonly string\[\] => KINDS_CAT\[cat\] \?\? \[\];\n/.test(sinComent(LK)) || !/\nimport \{ COBROS \} from "\.\/cobro\/indice";\n/.test(sinComent(LK))) falla(G, LK, 0, "kindsDe da las formas de lib/cobro/indice.ts (COBROS) y nada a una categoría que no está");
     const vp = cuerpoFn(l, "validarPerfil");
     if (!/!r\.familias\.includes\(familia\)/.test(vp) || !/!r\.kinds\.includes\(k\)/.test(vp) || !/!r\.biz\.includes\(x\)/.test(vp) || !/r\.ask\.includes\(k\)/.test(vp)) falla(G, L, 0, "validarPerfil debe validar familia, formas de cobrar, ask y biz_fields contra las reglas de la categoría");
     if (!/!r\.modulos\.includes\(mod\)/.test(cuerpoFn(l, "validarPlantilla"))) falla(G, L, 0, "validarPlantilla debe aceptar solo las clases de plantilla (servicio, plato, producto) de su categoría");
@@ -3291,15 +3297,15 @@ const guardianes = {
       || !/await insertarFilas\(c, x\.negocio, filas, /.test(cuerpoFn(sinComent(AA), "altaAuto"))) falla(G, AC, 0, "el alta crea el servicio, plato o producto con precio o a la venta (debe ser price_cents = 0 y sell = false, en todo módulo)");
     // 22 dic (hallazgo F) · Con la categoría: en toda, precio = price_cents > 0 (o el diagnóstico con alt), la regla de la base; rng, sz y duración, solo en Auto.
     const tp = cuerpoFn(sinComent(OF), "tienePrecio").replace(/\s+/g, " ");
-    if (!/precio = Number\(cents\) > 0 \|\| \(k === "diag" && Number\(x\.alt\) > 0\); if \(cat !== "NEG-AUTO"\) return precio;/.test(tp)
+    if (!/precio = Number\(cents\) > 0 \|\| gratis === true \|\| \(k === "diag" && Number\(x\.alt\) > 0\); if \(cat !== "NEG-AUTO"\) return precio;/.test(tp)
       || !/if \(k === "cotiza" && !\(Array\.isArray\(x\.rng\) && x\.rng\[0\] > 0 && x\.rng\[1\] >= x\.rng\[0\]\)\) return false; if \(k === "lav" && !\(Array\.isArray\(x\.sz\) && x\.sz\.length === 3 && x\.sz\.every\(\(v\) => Number\(v\) > 0\)\)\) return false;/.test(tp)
-      || !/return precio && \(k === "grua" \|\| Array\.isArray\(x\.days\) \|\| Number\(dur\) > 0\);/.test(tp)) falla(G, OF, 0, "tienePrecio no es la regla: precio mayor que $0 (o el diagnóstico con alt) en toda categoría, y en Auto además rango, tamaños y duración");
+      || !/return precio && \(k === "grua" \|\| Array\.isArray\(x\.days\) \|\| Number\(dur\) > 0\);/.test(tp)) falla(G, OF, 0, "tienePrecio no es la regla: precio mayor que $0 (o el diagnóstico con alt, o la marca «Gratis» del negocio) en toda categoría, y en Auto además rango, tamaños y duración");
     const vp = readFileSync(VP, "utf8"), linea = (k) => { const i = vp.indexOf(`export const ${k} = `); return i < 0 ? "" : vp.slice(i, vp.indexOf("\n", i)); };
     // La regla, una sola vez: precio primero; todo servicio con subcategoría o plantilla. 22 dic (hallazgo E) · No mira si la categoría está encendida:
     // apagarla dejaba salir y reservar a $0 lo que el alta creó sin precio.
     const m = /export const CON_PRECIO_CATALOGO = \(i: string\) =>\n\s+`([^`]*)`;/.exec(vp), CP = m ? m[1] : "";
-    if (CP !== "not (${i}.price_cents <= 0 and (${i}.subcategory_id is not null or ${i}.template_id is not null) and not (coalesce(${i}.svc_kind, '') = 'diag' and coalesce((${i}.svc_attrs->>'alt')::int, 0) > 0))")
-      falla(G, VP, 0, "CON_PRECIO_CATALOGO no es «sin precio no sale»: a $0 (salvo el diagnóstico con su precio aparte), todo servicio con subcategoría o plantilla, esté o no encendida su categoría");
+    if (CP !== "not (${i}.price_cents <= 0 and (${i}.subcategory_id is not null or ${i}.template_id is not null) and not (coalesce(${i}.svc_kind, '') = 'diag' and coalesce((${i}.svc_attrs->>'alt')::int, 0) > 0) and not ${i}.is_free)")
+      falla(G, VP, 0, "CON_PRECIO_CATALOGO no es «sin precio no sale»: a $0 (salvo el diagnóstico con su precio aparte y lo que el negocio marcó «Gratis», is_free), todo servicio con subcategoría o plantilla, esté o no encendida su categoría");
     for (const f of [VP, OF, AO, AS, "apps/web/lib/visitas.ts"]) if (/catalogo_encendido|catalog_on/.test(sinComent(f))) falla(G, f, 0, "«sin precio no se vende» depende de que la categoría esté encendida (catalog_on): apagarla dejaría salir y reservar a $0");
     const ce = ultimaFn("catalogo_encendido").replace(/\s+/g, " ").trim();
     if (ce !== "begin return (select c.catalog_on from subcategories s join categories c on c.id = s.category_id where s.id = coalesce(sub, (select t.subcategory_id from service_templates t where t.id = tpl))); end")
@@ -3317,19 +3323,28 @@ const guardianes = {
     // Duplicar un plato o producto del alta sin precio: la copia conserva su subcategoría (si no, sale a $0).
     const MN = "apps/web/app/panel/acciones-menu.ts", dup = existsSync(MN) ? cuerpoFn(sinComent(MN), "platoDuplicar") : "";
     if (!/restricted, sort, subcategory_id\)\n\s+select .* restricted, sort \+ 1, subcategory_id\n/.test(dup)) falla(G, MN, 0, "platoDuplicar pierde la subcategoría: la copia de un plato del alta sin precio sale a $0");
-    // Los conteos y la fuerza del perfil: por las filas del catálogo del negocio (o una categoría con familias cargadas), nunca por catalog_on ni «NEG-AUTO», y solo lo que se ve.
-    const FILAS = (i, b) => `case when exists (select 1 from items ${i} where ${i}.business_id = ${b}.id and ${i}.module = 'svc' and (${i}.subcategory_id is not null or ${i}.template_id is not null)) or (exists (select 1 from items ${i} where ${i}.business_id = ${b}.id and ${i}.module = 'svc') and exists (select 1 from catalog_families cf where cf.category_id = ${b}.category_id)) then`;
+    // Los conteos y la fuerza del perfil: por las filas del catálogo del negocio (o una categoría que cuenta las filas sin ligar: categories.counts_loose_rows, 0529), nunca por catalog_on ni
+    // «NEG-AUTO» ni por tener familias cargadas (cargar el catálogo de Hogar apagado cambiaba la cuenta de sus 36 negocios), y solo lo que se ve.
+    const FILAS = (i, b) => `case when exists (select 1 from items ${i} where ${i}.business_id = ${b}.id and ${i}.module = 'svc' and (${i}.subcategory_id is not null or ${i}.template_id is not null)) or (exists (select 1 from items ${i} where ${i}.business_id = ${b}.id and ${i}.module = 'svc') and exists (select 1 from categories k where k.id = ${b}.category_id and k.counts_loose_rows)) then`;
     const sc = vp.slice(vp.indexOf("export const SERVICIOS_CONTADOS"));
     if (!/\$\{SERVICIO_VIVO\("ic"\)\}/.test(sc) || !sc.replace(/\s+/g, " ").includes(FILAS("ic", "${b}"))) falla(G, VP, 0, "SERVICIOS_CONTADOS cuenta servicios que no se ven o depende de catalog_on (debe usar SERVICIO_VIVO, por las filas del catálogo)");
-    const M24 = "packages/db/migrations/0524_precio_sin_mirar_encendido.sql", pf = ultimaFn("perfil_fuerza"), cpSql = CP.replace(/\$\{i\}/g, "i");
+    const M24 = "packages/db/migrations/0531_gratis_lo_marca_el_negocio.sql", pf = ultimaFn("perfil_fuerza"), cpSql = CP.replace(/\$\{i\}/g, "i");
     if (!existsSync(M24) || !readFileSync(M24, "utf8").includes("create or replace function perfil_fuerza(") || !pf.includes(" and not i.is_extra\n") || !pf.replace(/\s+/g, " ").includes(" and " + cpSql + ")")
         || !pf.replace(/\s+/g, " ").includes(FILAS("i", "b")) || /NEG-AUTO|catalog_on|catalogo_encendido/.test(pf))
       falla(G, M24, 0, "perfil_fuerza cuenta servicios sin precio (debe ser la regla de SERVICIOS_CONTADOS y el texto de CON_PRECIO_CATALOGO con `i`)");
     // El panel: oficioGuardar, servicioGuardar y servicioVisible rechazan dejarlo visible sin precio en toda categoría, encendida o no (no solo NEG-AUTO).
     const og = cuerpoFn(sinComent(AO), "oficioGuardar");
-    if (!/if \(sub !== null && p\?\.visible !== false && !tienePrecio\(cat, v\.v\.k, v\.v\.cents, v\.v\.dur, v\.v\.a\)\)\n\s+return no\(/.test(og))
+    if (!/if \(sub !== null && p\?\.visible !== false && !tienePrecio\(cat, v\.v\.k, v\.v\.cents, v\.v\.dur, v\.v\.a, gratis\)\)\n\s+return no\(/.test(og))
       falla(G, AO, 0, "oficioGuardar guarda visible sin precio un servicio ligado a una subcategoría");
-    const sv = cuerpoFn(sinComent(AS), "servicioVisible"), i = sv.search(/if \(x && !tienePrecio\(x\.cat, x\.k, x\.cents, x\.dur, x\.a\)\) return no\(/), j = sv.indexOf("update items set sell = $3");
+    // CZ (0531) · «Gratis» es un dato que marca el dueño: solo oficioGuardar lo escribe, de lo que él manda (p.gratis) o de lo que ya tenía, en las formas que lo admiten
+    // (puedeGratis) y a $0; el alta, las plantillas y lo demás no lo ponen. Un precio lo apaga en la base y un servicio gratis no retiene depósito.
+    if (!og.includes("const marca = p?.gratis === undefined ? antes?.gratis === true : p.gratis === true, gratis = marca && sub !== null && v.v.cents === 0 && puedeGratis(rub, v.v.k);"))
+      falla(G, AO, 0, "oficioGuardar marca «Gratis» sin que el dueño lo diga (un $0 a secas, o una forma que no lo admite)");
+    for (const f of codigo.filter((x) => x.startsWith("apps/web/") && /\.tsx?$/.test(x) && x !== AO)) if (/\bis_free\s*=|insert into items\s*\([^)]*\bis_free\b|"is_free"/.test(sinComent(f))) falla(G, f, 0, "solo oficioGuardar escribe items.is_free: «Gratis» lo marca el negocio, no el alta ni una plantilla");
+    if (!readFileSync(M24, "utf8").replace(/\s+/g, " ").includes("before insert or update of is_free, price_cents, module, is_extra, svc_kind, svc_opts, svc_attrs on items for each row when (new.is_free and (new.price_cents > 0 or new.module <> 'svc' or new.is_extra or coalesce(new.svc_kind, '') not in ('visita', 'pres') or coalesce(jsonb_path_exists(new.svc_opts, '$[*].o[*].p ? (@ > 0)'), false) or coalesce(jsonb_path_exists(new.svc_attrs, '$.x[*].p ? (@ > 0)'), false))) execute function items_gratis_sin_precio();")
+      || !/begin\s+new\.is_free := false;\s+return new;\s+end/.test(ultimaFn("items_gratis_sin_precio"))) falla(G, M24, 0, "un precio mayor que $0 no apaga la marca «Gratis» en la misma escritura");
+    if (!/\{\n\s*if \(s\.gratis\) return 0;/.test(cuerpoFn(sinComent("apps/web/lib/oficios-publico.ts"), "depositoDe"))) falla(G, "apps/web/lib/oficios-publico.ts", 0, "un servicio «Gratis» retiene depósito");
+    const sv = cuerpoFn(sinComent(AS), "servicioVisible"), i = sv.search(/if \(x && !tienePrecio\(x\.cat, x\.k, x\.cents, x\.dur, x\.a, x\.gratis\)\) return no\(/), j = sv.indexOf("update items set sell = $3");
     if (i < 0 || j < 0 || i > j || !/if \(visible\) \{/.test(sv)) falla(G, AS, 0, "servicioVisible muestra un servicio sin precio («Mostrar» lo dejaría reservable a $0)");
     const DONDE = "and i.module = 'svc' and (i.subcategory_id is not null or i.template_id is not null) for update of i`";
     if (!sv.includes(DONDE) || /NEG-AUTO/.test(sv)) falla(G, AS, 0, "servicioVisible solo mira Auto o no ve el servicio con plantilla (todo el que tiene subcategoría o plantilla)");
@@ -3343,7 +3358,7 @@ const guardianes = {
     if (!sg.includes(DONDE) || !/if \(itemId !== "new" && p\?\.visible !== false && ID\.test\(itemId\)\) \{/.test(sg) || !/if \(x && !tienePrecio\(cat, k \?\? x\.k, cents2, dur, k \? \(attrs as Attrs\) : x\.a\)\) return no\(/.test(sg) || /NEG-AUTO/.test(sg))
       falla(G, AS, 0, "servicioGuardar deja a la venta sin precio un servicio con subcategoría o plantilla");
     // El panel marca «Pon el precio» en todo servicio con subcategoría o plantilla (no por rubro auto ni por catalog_on).
-    if (!/\(i\.subcategory_id is not null or i\.template_id is not null\) as con/.test(cuerpoFn(sinComent(OF), "oficiosPanel")) || !/\(\{ con, \.\.\.s \}\) => \(con && !tienePrecio\(cat, s\.k, s\.cents, s\.dur, s\.a\) \? \{ \.\.\.s, sinPrecio: true \} : s\)/.test(sinComent(OF)))
+    if (!/\(i\.subcategory_id is not null or i\.template_id is not null\) as con/.test(cuerpoFn(sinComent(OF), "oficiosPanel")) || !/\(\{ con, \.\.\.s \}\) => \(con && !tienePrecio\(cat, s\.k, s\.cents, s\.dur, s\.a, s\.gratis\) \? \{ \.\.\.s, sinPrecio: true \} : s\)/.test(sinComent(OF)))
       falla(G, OF, 0, "el panel no marca «Pon el precio» en todo servicio del catálogo");
     // 22 dic (hallazgo H) · El mismo cinturón en cada motor que reserva un servicio: lo que la ficha ya no muestra a $0 tampoco se reserva.
     for (const [f, fn] of [["citas-salud", "servicio"], ["fiestas-reservas", "servicio"], ["viajes", "servicio"], ["noche-reservas", "servicio"], ["inscripciones", ""]]) {
@@ -10499,7 +10514,7 @@ const guardianes = {
      Solo mira los dobles escritos en el sitio (objeto literal sin «...»). Al revés (alreves9a): quitar un doble de barr9t9b. */
   dobleDeCadaImport() {
     const G = "dobleDeCadaImport";
-    const AUTO = /(^|\/)(barrido-uno|periodo-pro|origen-pruebas|dinero-comun|llave-sql|su-persona|dos-idiomas|idioma|llaves-proveedores|borde|formato-imagen|entorno|acceso-db|margenes-calculo|drive-dinero-calculo|drive-dinero|drive-clases|destino-eeuu)$/; // destino-eeuu (S-11): la carga ts-servidor.cjs (pura, sin importaciones) · drive-clases (9dd-4): la carga ts-servidor.cjs (pura, sin importaciones) · margenes-calculo y drive-dinero-calculo: las carga ts-servidor.cjs (puras, sin importaciones); drive-dinero: su doble «Drive apagado» (9dd-2)
+    const AUTO = /(^|\/)(barrido-uno|periodo-pro|origen-pruebas|dinero-comun|llave-sql|su-persona|dos-idiomas|idioma|llaves-proveedores|borde|formato-imagen|entorno|acceso-db|margenes-calculo|drive-dinero-calculo|drive-dinero|drive-clases|destino-eeuu|cobro\/[a-z]+)$/; // cobro/<categoría> (22 dic, contrato de formas de cobro): los carga ts-servidor.cjs, datos puros · destino-eeuu (S-11): la carga ts-servidor.cjs (pura, sin importaciones) · drive-clases (9dd-4): la carga ts-servidor.cjs (pura, sin importaciones) · margenes-calculo y drive-dinero-calculo: las carga ts-servidor.cjs (puras, sin importaciones); drive-dinero: su doble «Drive apagado» (9dd-2)
     const archivos = [], andar = (d) => { for (const f of readdirSync(d)) { const p = `${d}/${f}`; if (f === "node_modules") continue; if (statSync(p).isDirectory()) andar(p); else if (f.endsWith(".cjs")) archivos.push(p); } };
     andar("pruebas");
     let vistos = 0;
@@ -24232,6 +24247,9 @@ const guardianes = {
     for (const [x, msg] of [["${DESDE}", "los negocios no son los de Buscar (DESDE)"], ["i.removed_at is null and i.module in ('menu', 'svc')", "Buscar mira lo quitado o lo que no es Menú ni Servicios"],
       ["i.search_doc @@ to_tsquery('simple',", "Buscar no usa el índice (items.search_doc)"], ["coalesce(oferta_precio(i.id,", "el precio no es el de la ficha (oferta_precio)"], ["${REGLA}", "platos() sin la regla de la ficha"]])
       if (!pl.includes(x)) falla(G, BP, 0, msg);
+    // 22 dic (CA-7a, H5) · Las dos ramas de platos() (el nombre y el alias), cada una con la regla de la ficha, el precio de su ficha y sin lo quitado.
+    { const rs = pl.slice(pl.indexOf("hit as ("), pl.indexOf("select x.*, count(*) over ()")).split("union all");
+      if (rs.length !== 2 || !rs.every((r) => ["${REGLA}", "coalesce(oferta_precio(i.id,", "i.removed_at is null and i.module in ('menu', 'svc')"].every((x) => r.includes(x))) || !/join n on n\.id = i\.business_id/.test(rs[1])) falla(G, BP, 0, "platos(): cada rama (el nombre y el alias) lleva la regla de la ficha, su precio y los negocios de Buscar"); }
     const cats = /CATS_PLATOS = \[([^\]]*)\]/.exec(b)?.[1] ?? "";
     for (const c of cats.match(/NEG-[A-Z]+/g) ?? []) if (!new RegExp(`'${c}'`).test(b.slice(b.indexOf("const REGLA")))) falla(G, BP, 0, `${c} está en CATS_PLATOS sin su regla`);
     // El servidor decide: la página y las sugerencias llaman a platos() con la ubicación de la persona (nunca con una ciudad del navegador).
@@ -24243,7 +24261,11 @@ const guardianes = {
     // (CURSO_INSC, SERVICIO_NOCHE con la Lista encendida y la noche especial con su evento en vivo), su ficha la lee y su puerta (la pausa de
     // Servicios) sigue donde Buscar la copió.
     const defN = (k) => { const i = vp.indexOf(`export const ${k} = `); return i < 0 ? "" : vp.slice(i, vp.indexOf("`;", i) + 2); };
-    if (!defN("CURSO_INSC").includes("${i}.svc_kind in ('curso', 'mes', 'semana', 'clase', 'hora')")) falla(G, VP, 0, "CURSO_INSC sin los tipos de Educación, Niños y Deporte: la ficha y Buscar enseñarían otra cosa");
+    // 22 dic (contrato de formas) · Los tipos son los de lib/cobro (edu, ninos y deporte), ni uno menos ni uno más: sumar una forma ahí pide sumarla aquí.
+    let deInsc = [];
+    try { const P = cargarCobro(rutaAbs(".")).porArchivo; deInsc = [...new Set(["edu", "ninos", "deporte"].flatMap((n) => P[n].kinds))].sort(); } catch { /* no cargan: lo dice formaConMotor, y aquí no hay lista que cumplir */ }
+    const enInsc = /^export const CURSO_INSC = \(i: string\) => `\$\{i\}\.svc_kind in \(('\w+'(?:, '\w+')*)\)`;$/.exec(defN("CURSO_INSC"))?.[1].replace(/'/g, "").split(", ").sort() ?? [];
+    if (!deInsc.length || enInsc.join() !== deInsc.join()) falla(G, VP, 0, "CURSO_INSC sin los tipos de Educación, Niños y Deporte: la ficha y Buscar enseñarían otra cosa");
     const sn = defN("SERVICIO_NOCHE");
     for (const [p, msg] of [["${i}.svc_kind in ('cover', 'lista', 'mesa', 'vip', 'fecha', 'evento')", "sin los tipos de Noche"], ["ns.list_on", "la Lista sale aunque esa noche no haya lista"],
       ["d.listable and d.ends_at > now()", "la noche especial sale sin su evento en vivo"], ["e.business_id = ${i}.business_id", "la noche especial con el evento de otro negocio"]])
@@ -24283,6 +24305,9 @@ const guardianes = {
     for (const [x, msg] of [["${REGLA}", "sin la regla de la ficha (entraría lo que la ficha no muestra)"], ["nb.city_id = $1 and nb.status = 'active'", "negocios de otra ciudad o inactivos"],
       ["i.search_doc @@ to_tsquery('simple', ${q})", "sin el índice (items.search_doc)"], ["i.removed_at is null and i.module in ('menu', 'svc')", "mira lo quitado o fuera del índice parcial"]])
       if (!npp.includes(x)) falla(G, BP, 0, `NEGOCIOS_POR_PLATO ${msg}`);
+    // 22 dic (CA-7a, H5) · La rama de los alias (service_templates.alias_doc) lleva las mismas puertas que la del nombre: la regla, la ciudad y lo no quitado, una vez en cada rama.
+    const ramas = npp.split(/\n\s*union\n/);
+    if (ramas.length !== 2 || !ramas.every((r) => ["${REGLA}", "nb.city_id = $1 and nb.status = 'active'", "i.removed_at is null and i.module in ('menu', 'svc')"].every((x) => r.includes(x))) || !/al\.alias_doc @@ to_tsquery\('simple', \$\{q\}\)/.test(ramas[1])) falla(G, BP, 0, "NEGOCIOS_POR_PLATO: cada rama (el nombre y el alias) lleva la regla de la ficha, la ciudad que se ve y lo no quitado");
     if (!/const qn = conTexto \? add\(soloNombre\(tsq\(E\.grupos, y, o\.vivo\)\)\) : null;/.test(u)) falla(G, BU, 0, "negocios(): por lo que vende cuenta el nombre de lo que vende (soloNombre), no su descripción");
     if (!/pp as \(\$\{NEGOCIOS_POR_PLATO\(qn\)\}\)/.test(u) || !/\(b\.search_doc @@ to_tsquery\('simple', \$\{q\}\) or b\.id in \(select id from pp\)\)/.test(u)) falla(G, BU, 0, "negocios() no encaja por lo que vende con NEGOCIOS_POR_PLATO (o lo hace con otra regla)");
     if (!/const params: unknown\[\] = \[o\.punto\.ciudad\];/.test(u)) falla(G, BU, 0, "negocios(): $1 no es la ciudad que se ve");
@@ -39540,7 +39565,7 @@ function noticiasComunReal(G, C) {
    nombre, o con un nombre que ya tiene un método de este objeto u otro fragmento, para TODOS los guardianes (código 2, con el motivo), con o sin
    --solo; y un guardián de ORDEN_FRAGMENTOS sin su fragmento, también (un guardián no se quita borrando su archivo). Van donde está el método lugarDeLosFragmentos:
    primero los de ORDEN_FRAGMENTOS en ese orden (el de siempre), después los nuevos por nombre de archivo. Al revés: pruebas/alreves/alrevesFragmentos.cjs. */
-const ORDEN_FRAGMENTOS = Object.freeze(["alcoholDinero", "alcoholVentaDecidida", "alcoholSoloConLicencia", "alcoholLleva", "alcoholPantallas", "alcoholPanelYAdmin", "alcoholFinal", "alcoholRamp", "pruebasFirmes", "huecosEnPrivado", "baseSeCuidaSola", "ubicacionConSenales", "vigiaPorOidc", "simbolizarAparte", "comunidadEnVivo"]);
+const ORDEN_FRAGMENTOS = Object.freeze(["alcoholDinero", "alcoholVentaDecidida", "alcoholSoloConLicencia", "alcoholLleva", "alcoholPantallas", "alcoholPanelYAdmin", "alcoholFinal", "alcoholRamp", "pruebasFirmes", "huecosEnPrivado", "baseSeCuidaSola", "ubicacionConSenales", "vigiaPorOidc", "simbolizarAparte", "comunidadEnVivo", "formaConMotor"]);
 const DEPENDENCIAS_DE_FRAGMENTO = () => ({ readFileSync, readdirSync, existsSync, falla, ultimaFn, sinComent, codigo, archivos });
 async function cargarFragmentos() {
   const dir = new URL("./fragmentos/", import.meta.url), problemas = [], cargados = new Map();

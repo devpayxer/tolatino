@@ -3,14 +3,12 @@
    Panel muestran estas mismas etiquetas. Nada de aquí es de una categoría: lo de vehículo (marcas, tipos, datos de taller, filtros, familias de
    Auto) vive en catalogo-auto-comun.ts; qué acepta cada categoría (formas de cobrar, claves de «ask» y de biz_fields), en catalogo-kinds.ts; si una
    categoría tiene la experiencia encendida, en categories.catalog_on (0519); sus familias, en catalog_families. */
+import { COBROS } from "./cobro/indice";
 export type Bi2 = { es: string; en: string };
 
-/* Formas de cobrar (svc_kind) en claro: el Super Admin las muestra y la auditoría las guarda así («Precio fijo», no «fijo»). */
-export const KIND_ETIQ: Record<string, Bi2> = {
-  fijo: { es: "Precio fijo", en: "Fixed price" }, desde: { es: "Desde", en: "Starting at" }, cotiza: { es: "Cotización", en: "Quote" }, diag: { es: "Diagnóstico", en: "Diagnosis" },
-  lav: { es: "Lavado", en: "Wash" }, goma: { es: "Por llanta", en: "Per tire" }, insp: { es: "Inspección", en: "Inspection" }, grua: { es: "Grúa", en: "Tow" }, visita: { es: "Visita", en: "Visit" },
-  hora: { es: "Por hora", en: "Hourly" }, area: { es: "Por área", en: "By area" }, pres: { es: "Presupuesto", en: "Estimate" }, emer: { es: "Emergencia", en: "Emergency" }, plan: { es: "Plan", en: "Plan" },
-};
+/* Formas de cobrar (svc_kind) en claro: el Super Admin las muestra y la auditoría las guarda así («Precio fijo», no «fijo»). El nombre lo trae el archivo de
+   la categoría que trae la forma (lib/cobro/<categoría>.ts, etiquetas) y es el de charge_kinds.name (0525; guardián formaConMotor). */
+export const KIND_ETIQ: Readonly<Record<string, Bi2>> = Object.assign({}, ...COBROS.map((c) => c.etiquetas));
 export const kindEtiqueta = (k: string, en = false) => { const x = KIND_ETIQ[k]; return x ? (en ? x.en : x.es) : k; };
 
 /* Dónde se hace un servicio sugerido (attrs.w), en claro. */
@@ -31,6 +29,27 @@ export const ctaEtiqueta = (c: string, en = false) => { const x = (CTA_ETIQ as R
 export const ASK_ETIQ: Record<"veh" | "vin" | "fotos" | "ubic" | "sintomas" | "seguro" | "pq", Bi2> = {
   veh: { es: "Vehículo", en: "Vehicle" }, vin: { es: "Placa o VIN", en: "Plate or VIN" }, fotos: { es: "Fotos", en: "Photos" }, ubic: { es: "Ubicación", en: "Location" },
   sintomas: { es: "Síntomas", en: "Symptoms" }, seguro: { es: "Seguro", en: "Insurance" }, pq: { es: "Forma de cotizar", en: "Quote form" },
+};
+/* CA-7a, porción H (0528) · El control de un sugerido: 'normal', 'permiso' (pide una licencia) o 'abogado' (lo revisa un abogado). Lo que no es normal está apagado
+   y la base no deja encenderlo hasta que exista el motor de permisos (porción P). */
+export type Control = "normal" | "permiso" | "abogado";
+/* La clase de permiso que pide un sugerido (service_templates.license_need), en claro. El generador del catálogo no acepta una clase sin nombre aquí. */
+export const PERMISO_ETIQ: Record<string, Bi2> = {
+  certificacion_aplicador_fertilizante: { es: "Certificación de aplicador de fertilizante", en: "Fertilizer applicator certification" },
+  licencia_aplicador_pesticidas: { es: "Licencia de aplicador de pesticidas", en: "Pesticide applicator license" },
+  certificacion_epa_608: { es: "Certificación EPA 608 (refrigerante)", en: "EPA 608 certification (refrigerant)" },
+  licencia_instalador_sistemas_seguridad: { es: "Licencia de instalador de sistemas de seguridad", en: "Security system installer license" },
+};
+/* Marcas informativas de un sugerido (service_templates.marks): la misma lista cerrada del check service_templates_marks_ok (0528). */
+export const MARCA_ETIQ: Record<string, Bi2> = {
+  licencia: { es: "Licencia del oficio", en: "Trade license" },
+  hic: { es: "Registro de contratista", en: "Contractor registration" },
+  plomo: { es: "Pintura con plomo", en: "Lead paint" },
+  pesticida: { es: "Usa pesticidas", en: "Uses pesticides" },
+  permiso: { es: "Permiso municipal", en: "City permit" },
+  gas: { es: "Gas o combustión", en: "Gas or combustion" },
+  en_local: { es: "En el local", en: "At the shop" },
+  temporada: { es: "De temporada", en: "Seasonal" },
 };
 /* El botón del negocio patrocinado de la categoría con la MISMA regla que la ficha (n/[id]/Oficios.tsx accionDe): pedir y llamar llaman; piezas llama salvo que el negocio
    tenga tienda; sin citas en línea (o sin teléfono para llamar) queda el botón de siempre (null). Nunca «Pedir ahora»: ese flujo llega con otro mandato. */
