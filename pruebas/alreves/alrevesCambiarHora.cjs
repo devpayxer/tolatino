@@ -1,0 +1,27 @@
+// Prueba al revés de cambiarHoraSuPagina (22 dic; guardianes/fragmentos/cambiar-hora-su-pagina.mjs): un defecto por regla; el guardián tiene que fallar con SU mensaje;
+// se restaura y al final todo queda limpio. Solo textos (sin base). Lo que pasa de verdad: pruebas/e2e/visita-cambiar.cjs.
+const ENT = require('../lib/entorno.cjs');
+const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
+const R = ENT.RAIZ, G = 'cambiarHoraSuPagina', P = 'apps/web/lib/cambio-cita.ts', V = 'apps/web/lib/visitas-cambio.ts', E = 'apps/web/app/(app)/cita/[num]/Estado.tsx';
+// [archivo, texto (una vez), defecto, mensaje que tiene que salir]
+const casos = [
+  [E, '["edit", E2("Cambiar", "Change"), () => router.push(paginaCambiar(c.negocio.id, c.numero, c.rubro))]', '["edit", E2("Cambiar", "Change"), () => router.push(`/n/${c.negocio.id}/cita?cambiar=${c.numero}`)]', 'arma a mano'], // el fallo real
+  [P, '${rubro ? "visita" : "cita"}?cambiar=', '${rubro ? "cita" : "cita"}?cambiar=', 'no manda Auto y Hogar'],
+  [V, "await c.query(`select pg_advisory_xact_lock(hashtext('cita:' || $1))`, [negocio]);", '', 'sin tomar antes el candado'],
+  [V, 'await suya(c, userId, negocio, numero, true)', 'await suya(c, userId, negocio, numero, false)', 'sin tomar antes el candado'],
+  [V, 'and o.user_id = $2 and o.business_id = $3', 'and $2 <> $3', 'sea de quien la cambia'],
+  [V, 'late_notice_at = null, details', 'late_notice_at = null, total_cents = 0, details', 'toca el dinero'],
+];
+let bien = 0;
+for (const [f, a, b, msg] of casos) {
+  const ruta = path.join(R, f), orig = fs.readFileSync(ruta, 'utf8'), n = orig.split(a).length - 1;
+  if (n !== 1) { console.log(`  ✗ el lugar a cambiar aparece ${n} veces en ${f}: ${a.slice(0, 60)}`); continue; }
+  fs.writeFileSync(ruta, orig.replace(a, () => b));
+  let l = [];
+  try { execSync(`node guardianes/run.mjs --solo ${G}`, { cwd: R, stdio: 'pipe' }); } catch (e) { l = String(e.stderr).split('\n').filter((x) => x.includes(`[${G}]`)); } finally { fs.writeFileSync(ruta, orig); }
+  const suya = l.some((x) => x.includes(msg)); if (suya) bien++;
+  console.log(`  ${suya ? '✓' : '✗'} ${msg}${suya ? '' : ` → ${l[0] ? 'otro mensaje: ' + l[0].trim().slice(0, 200) : 'el guardián no falló'}`}`);
+}
+const limpio = require('../lib/alreves-fin.cjs')(R);
+console.log(`${bien}/${casos.length} defectos cazados · guardianes limpios después: ${limpio ? 'sí' : 'NO'}`);
+process.exit(bien === casos.length && limpio ? 0 : 1);

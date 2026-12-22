@@ -89,7 +89,16 @@ async function preparar(c: Q, negocio: string, q: PedidoVisita, conPre: boolean)
   return { x, s, rubro, G, occ: await ocupadas(c, x) };
 }
 /* Hogar: franjas de 2 h que empiezan en hora par (8–10, 10–12…), como el diseño (nextWin). */
-const franjas = (L: Hueco[]) => L.filter((h) => h.m % 120 === 0);
+export const franjas = (L: Hueco[]) => L.filter((h) => h.m % 120 === 0);
+/* Los 14 días, las horas del día elegido y, si no le queda ninguna, el siguiente día con una libre. La misma cuenta al reservar y al cambiar de hora (lib/visitas-cambio.ts). */
+export function armarDias(hoy: string, L: (k: number) => Hueco[], i0: number): Pick<HorasVisita, "dias" | "sl" | "sig"> {
+  const i = Math.max(0, Math.min(DIAS_V - 1, Math.floor(i0) || 0));
+  const dias = Array.from({ length: DIAS_V }, (_, k) => { const ymd = fecha(hoy, k); return { i: k, ymd, dow: new Date(`${ymd}T12:00:00Z`).getUTCDay(), num: String(Number(ymd.slice(8))), off: !L(k).some((h) => h.free) }; });
+  const sl = L(i).map((h) => ({ ...h, who: undefined }));
+  let sig: HorasVisita["sig"] = null;
+  if (!sl.some((h) => h.free)) for (let k = i + 1; k < DIAS_V && !sig; k++) { const h = L(k).find((z) => z.free); if (h) sig = { i: k, m: h.m }; }
+  return { dias, sl, sig };
+}
 
 export type HorasVisita = { dias: { i: number; ymd: string; dow: number; num: string; off: boolean }[]; sl: Hueco[]; sig: { i: number; m: number } | null; dur: number; cents: number | null; rubro: "auto" | "hogar";
   dom: boolean }; // Auto C1 · franjas de 2 h (a domicilio: Hogar o Auto donde está el carro)
@@ -108,12 +117,7 @@ export async function horasVisita(negocio: string, q0: PedidoVisita, i0: number,
   if (!calc && sinTotal(P.s, q, tam)) return null;
   const dur = ocupa(P.rubro, P.s, calc?.dur ?? 60, q.w, tr && P.rubro === "auto");
   const dom = aDomicilio(P.rubro, P.s) || (tr && P.rubro === "auto"), L = (k: number) => { const h = huecos(P.x, P.G, k, dur, 0, P.occ); return dom ? franjas(h) : h; };
-  const i = Math.max(0, Math.min(DIAS_V - 1, Math.floor(i0) || 0));
-  const dias = Array.from({ length: DIAS_V }, (_, k) => { const ymd = fecha(P.x.hoy, k); return { i: k, ymd, dow: new Date(`${ymd}T12:00:00Z`).getUTCDay(), num: String(Number(ymd.slice(8))), off: !L(k).some((h) => h.free) }; });
-  const sl = L(i).map((h) => ({ ...h, who: undefined }));
-  let sig: HorasVisita["sig"] = null;
-  if (!sl.some((h) => h.free)) for (let k = i + 1; k < DIAS_V && !sig; k++) { const h = L(k).find((z) => z.free); if (h) sig = { i: k, m: h.m }; }
-  return { dias, sl, sig, dur: calc?.dur ?? dur, cents: calc?.cents ?? null, rubro: P.rubro, dom };
+  return { ...armarDias(P.x.hoy, L, i0), dur: calc?.dur ?? dur, cents: calc?.cents ?? null, rubro: P.rubro, dom };
 }
 
 /* ── Enviar ── */
@@ -320,7 +324,7 @@ async function garantiaPara(c: Q, userId: string, negocio: string, num: string, 
       where h.number = $1 and h.user_id = $2 and h.business_id = $3 and o.details->>'svcId' = $4 and h.wants = 'reponer' and h.decision = 'ok'
         and h.status in ('answered', 'resolved') and h.warranty_op_id is null and o.details->>'rubro' in ('auto', 'hogar') for update of h`, [num, userId, negocio, svc])).rows[0] ?? null;
 }
-async function puedeVisita(c: Q, x: Ctx): Promise<"pausa" | "tope" | "apagado" | null> {
+export async function puedeVisita(c: Q, x: Ctx): Promise<"pausa" | "tope" | "apagado" | null> {
   if (!x.mods.includes("citas")) return "apagado";
   if (x.off.citas || x.off.svc) return "pausa";
   if (x.plan === "pro") return null;

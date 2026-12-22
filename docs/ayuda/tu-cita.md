@@ -1,7 +1,7 @@
 # Tu cita y Panel › Citas · Your booking and Panel › Bookings
 
 _Pantallas: **Tu cita** (`/cita/C-xxxx`), Mi cuenta › **Citas y reservas**; Panel › **Hoy** (esperan tu respuesta y la agenda de hoy), el **detalle de
-la cita** y **Clientes** (todas las citas con filtros). Versión: 25 nov 2026. Audiencia: vecino. Tema: citas._
+la cita** y **Clientes** (todas las citas con filtros). Versión: 22 dic 2026. Audiencia: vecino. Tema: citas._
 
 ## Qué hace
 - **El negocio (o la silla) responde:** **Confirmar** (si hubo depósito, se cobra), **Otra hora** (el sistema propone la
@@ -26,6 +26,10 @@ la cita** y **Clientes** (todas las citas con filtros). Versión: 25 nov 2026. A
 | Cancelas una cita confirmada con tiempo (≥ las horas que pone el negocio) | Se devuelve completo (3 a 5 días hábiles). |
 | Cancelas tarde o no llegas | Se queda con el negocio (o con la silla). |
 | Cambias la hora | Pasa a la nueva; si el negocio no acepta el cambio, sigues con tu cita actual. |
+| Cambias la hora de una cita de Auto o de Hogar | Igual: eliges solo el día y la hora (o la franja de llegada de 2 horas, si van a donde estás). El precio, el depósito, el vehículo o la casa y lo que ya dijiste no se tocan. |
+| La cita ya empezó (va en camino, el taller recibió el carro o están trabajando) | Ya no se cambia desde la app: llama o escribe al negocio. Si habías pedido un cambio sin respuesta, se cierra. |
+| Es una urgencia, una visita de tu plan, un traslado entre dos lugares o una cita de flota | No cambia de hora desde la app. Tu cita dice por qué y qué hacer. |
+| Quien tiene tu cita ya no recibe citas en línea | La página lo dice y te ofrece **Llamar** o **Mensaje**. |
 | «Otra hora» sin horas libres en 14 días | El panel pide usar «No puedo». |
 | Antes de confirmar «Cancelar» o «No, gracias» | La hoja dice lo que se va a pedir, no lo que ya pasó: «Pedimos que se suelte la retención de $X» (si solo estaba retenido) o «Pedimos la devolución de $X» (lo que queda del depósito cobrado). |
 | Después | Tu cita dice lo que de verdad pasó: retención soltada, devuelto, devolución en camino, devolución que no salió (escríbenos en Soporte) o retención que la tarjeta no soltó todavía (la seguimos soltando sola). |
@@ -35,6 +39,8 @@ la cita** y **Clientes** (todas las citas con filtros). Versión: 25 nov 2026. A
 ## Preguntas frecuentes
 **¿Se puede confirmar sola una cita?** Solo si el negocio (o la silla) activó «confirmar al instante». Si no, hasta que
 responda el cliente ve «Solicitud enviada».
+**¿Puedo pedir otro cambio mientras espero la respuesta?** No: hay una sola petición a la vez. Tu hora de antes sigue guardada hasta que el negocio
+conteste; si no contesta a tiempo, te quedas con ella.
 **¿Quién ve mi teléfono?** El negocio lo ve cuando la cita está confirmada.
 **¿Se borra algo?** No: cada paso queda en el historial de la cita y en la auditoría del negocio.
 **¿Por qué la hoja de cancelar dice «Pedimos…» y no «Te devolvemos»?** Porque la devolución la hace el banco de tu tarjeta y puede tardar o no salir.
@@ -65,6 +71,10 @@ Lo que pasó de verdad lo ves en Tu cita y en Avisos.
 | You cancel a confirmed appointment in good time (≥ the hours the business sets) | It is refunded in full (3 to 5 business days). |
 | You cancel late or do not show | It stays with the business (or the chair). |
 | You change the time | It moves to the new one; if the business does not accept the change, you keep your current appointment. |
+| You change the time of an Auto or Home booking | The same: you pick only the day and the time (or the 2-hour arrival window, if they come to you). The price, the deposit, the vehicle or home and what you already told them stay as they are. |
+| The booking already started (on the way, the shop received the car, or they are working) | It can no longer be changed in the app: call or message the business. If you had asked for a change with no reply yet, it closes. |
+| It is an emergency, a visit from your plan, a tow between two places or a fleet booking | It does not change time in the app. Your booking says why and what to do. |
+| The person who has your booking no longer takes online bookings | The page says so and offers **Call** or **Message**. |
 | «Another time» with no free times in 14 days | The dashboard asks to use «I can't». |
 | Before you confirm «Cancel» or «No, thanks» | The sheet says what will be requested, not what already happened: «We ask for the $X hold to come off your card» (if it was only held) or «We request a refund of $X» (what is left of the charged deposit). |
 | Afterwards | Your appointment says what really happened: hold released, refunded, refund on its way, refund that did not go through (write to us in Support) or a hold the card has not released yet (we keep releasing it automatically). |
@@ -74,6 +84,8 @@ Lo que pasó de verdad lo ves en Tu cita y en Avisos.
 ### FAQ
 **Can an appointment confirm itself?** Only if the business (or the chair) turned on «confirm instantly». If not, until it responds the
 customer sees «Request sent».
+**Can I ask for another change while I wait for the reply?** No: one request at a time. Your earlier time stays yours until the business replies; if
+it does not reply in time, you keep it.
 **Who sees my phone?** The business sees it when the appointment is confirmed.
 **Is anything deleted?** No: every step stays in the appointment's history and in the business's audit trail.
 **Why does the cancel sheet say «We request…» and not «We refund»?** Because the refund is made by your card's bank and it can take time or not go
