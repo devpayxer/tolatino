@@ -99,7 +99,7 @@ const accion = async (p, id, args) => {
       p = await nueva(); await entrar(p, ADM);
       await p.goto(`${B}/admin/catalogo?tab=etq`, { timeout: 180000, waitUntil: 'networkidle' });
       const ta = await texto(p);
-      ok(/Certificación ASE/.test(ta) && /Inspector autorizado de PA/.test(ta) && /Trabaja con seguros/.test(ta), `${V.k}: Catálogo › Etiquetas de Auto muestra las tres etiquetas`);
+      ok(/Certificación ASE/.test(ta) && /Inspector autorizado por el estado/.test(ta) && /Trabaja con seguros/.test(ta), `${V.k}: Catálogo › Etiquetas de Auto muestra las tres etiquetas`);
       await foto(p, 'catalogo-etiquetas', V); await p.context().close();
     }
     // 7 · Etiquetas de Auto: el rótulo que escribe el Super Admin se ve donde se pinta (una lectura por petición), no el texto fijo
