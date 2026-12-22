@@ -1,20 +1,14 @@
 /* Deporte (Fase 4 · 4ec · fase4-edu-ninos-deporte.md §2, §4ec y §5). Tipos y textos que también usa el navegador (sin consultas).
-   Tipos por subcategoría (neg-deporte-kind.js KS L10–15): membresía (gym · trainer · box · clase · alberca) → «Membresías y contrato»;
+   Tipos (neg-deporte-kind.js; desde CA-3 salen de la base): membresía (gym · trainer · box · clase · alberca) → «Membresías y contrato»;
    liga y cancha → «Liga e inscripciones»; lo demás (visita, club, tiro, nutri) va por contacto. To'Latino no cobra la membresía ni la
    penalidad del contrato: las dice antes de firmar (§6 #4 y #5). */
 import type { Bi, HerrEdu } from "./inscripciones-comun";
+import { tipoDe } from "./tipo-negocio-comun";
 
 export type KindDep = "gym" | "trainer" | "box" | "clase" | "alberca" | "liga" | "cancha" | "visita" | "club" | "tiro" | "nutri";
-export const KS_DEP: [string, KindDep][] = [["Gimnasio", "gym"], ["Gimnasio 24 horas", "gym"], ["CrossFit", "gym"], ["Levantamiento de pesas", "gym"], ["Entrenador personal", "trainer"],
-  ["Gimnasio de boxeo", "box"], ["MMA y jiu-jitsu", "box"], ["MMA & jiu-jitsu", "box"], ["Karate y taekwondo", "box"], ["Karate & taekwondo", "box"], ["Lucha", "box"],
-  ["Zumba y baile fitness", "clase"], ["Clases grupales", "clase"], ["Spinning", "clase"], ["Yoga", "clase"], ["Pilates", "clase"], ["Estiramiento y movilidad", "clase"],
-  ["Liga de fútbol", "liga"], ["Fútbol rápido", "liga"], ["Liga de básquetbol", "liga"], ["Voleibol", "liga"], ["Liga de béisbol y softbol", "liga"], ["Flag football", "liga"], ["Renta de canchas", "cancha"],
-  ["Boliche", "visita"], ["Golf", "visita"], ["Tenis y pickleball", "visita"], ["Go-karts", "visita"], ["Patinaje sobre hielo", "visita"], ["Parque de patinetas", "visita"], ["Paintball y airsoft", "visita"],
-  ["Paintball & airsoft", "visita"], ["Escalada", "visita"], ["Club de corredores", "club"], ["Club ciclista", "club"], ["Senderismo y aire libre", "club"], ["Pesca", "tiro"], ["Cacería y campo de tiro", "tiro"],
-  ["Alberca y clases", "alberca"], ["Nutrición deportiva", "nutri"],
-  // Subcategorías del catálogo que el prototipo no trae (§6 #20).
-  ["Equitación", "visita"], ["Charreada y rodeo", "visita"], ["Centro recreativo", "visita"], ["Entrenadores y árbitros", "trainer"], ["Academia deportiva juvenil", "clase"], ["Organizador de torneos", "liga"]];
-export const kindDepDe = (subs: string[], override?: string | null): KindDep => (override && KS_DEP.some((k) => k[1] === override) ? (override as KindDep) : KS_DEP.find((x) => subs.includes(x[0]))?.[1] ?? "gym");
+export const KINDS_DEP: KindDep[] = ["gym", "trainer", "box", "clase", "alberca", "liga", "cancha", "visita", "club", "tiro", "nutri"];
+/* CA-3 · El tipo forzado gana; si no, el de sus subcategorías (subcategories.business_type, lo lee el servidor); si no, gym. */
+export const kindDepDe = (tipo: string | null | undefined, override?: string | null): KindDep => tipoDe(KINDS_DEP, tipo, override, "gym");
 export const esMembresia = (k: KindDep) => k === "gym" || k === "trainer" || k === "box" || k === "clase" || k === "alberca";
 export const esLiga = (k: KindDep) => k === "liga" || k === "cancha";
 export const LINEA_DEP: Bi = { es: "La cuota es la que ves: sin cargos escondidos, y si hay contrato, se dice.", en: "The fee is what you see: no hidden charges, and if there is a contract, we say so." };

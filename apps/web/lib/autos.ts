@@ -1,5 +1,6 @@
 import "server-only";
 import type { Pool, PoolClient } from "pg";
+import { TIPO_SQL } from "./tipo-negocio";
 import { db, tx } from "./db";
 import { fotosDeCatalogoOk } from "./fotos-catalogo";
 import { cfgSql } from "./config";
@@ -60,7 +61,7 @@ export function totalBhph(otd: number, enganche: number, semana: number, meses: 
 }
 
 /* ── Lo de cada negocio: la herramienta (o lo de base), el tope y el impuesto de su ciudad ── */
-type FilaB = { subs: string[]; fv: string[]; ca: Record<string, any> | null; city: string; hay: boolean; ov: string | null; fee: number | null; tags: number | null; fin: boolean | null; itin: boolean | null;
+type FilaB = { subs: string[]; tipo: string | null; fv: string[]; ca: Record<string, any> | null; city: string; hay: boolean; ov: string | null; fee: number | null; tags: number | null; fin: boolean | null; itin: boolean | null;
   nc: boolean | null; idown: number | null; apr: number | null; term: number | null; trade: boolean | null; casa: boolean | null; rep: boolean | null; gar: number | null;
   bd: number | null; bw: number | null; bm: number | null; lot: number | null; pro: boolean; tope: number; tax: number | null; lic: string | null; v30: number;
   tp: { dow: number; min: number; on: boolean }[] | null; tc: number | null; th: number };
@@ -69,7 +70,7 @@ type FilaC = Omit<CarroAuto, "puerta" | "est" | "bhph"> & { price: number; taxBp
 
 export async function herramientaAutos(negocio: string, c: Q = db()): Promise<HerrAutos | null> {
   const b = (await c.query<FilaB>(
-    `select coalesce((select array_agg(sc.name->>'es' order by array_position(b.subcategory_ids, sc.id)) from subcategorias_vivas sc where sc.id = any(b.subcategory_ids)), '{}') as subs,
+    `select ${TIPO_SQL()} as tipo, coalesce((select array_agg(sc.name->>'es' order by array_position(b.subcategory_ids, sc.id)) from subcategorias_vivas sc where sc.id = any(b.subcategory_ids)), '{}') as subs,
             b.filter_values as fv, b.category_attrs as ca, b.city_id as city, s.business_id is not null as hay, s.kind_override as ov, s.doc_fee_cents as fee, s.tags_cents as tags, s.fin, s.itin,
             s.no_credit as nc, s.itin_down_cents as idown, s.apr_bp as apr, s.term_m as term, s.trade, s.home_test as casa, s.reports_credit as rep, s.warranty_default as gar,
             s.bhph_down_cents as bd, s.bhph_week_cents as bw, s.bhph_months as bm, s.lot_total as lot,
@@ -93,7 +94,7 @@ export async function herramientaAutos(negocio: string, c: Q = db()): Promise<He
   const fv = b.fv ?? [], onb = (b.ca?.onb ?? {}) as { tool?: Record<string, unknown>; own?: Record<string, unknown> };
   const itin = b.itin ?? (fv.includes("itin") || onb.tool?.itin === true), garOnb = Number(onb.tool?.gar ?? 0);
   return {
-    kind: kindAutosDe(b.subs, b.ov), forzado: !!b.ov, subs: b.subs, pro: b.pro, tope: b.tope, taxBp: b.tax, lic: b.lic, vendidos30: b.v30,
+    kind: kindAutosDe(b.tipo, b.ov), forzado: !!b.ov, subs: b.subs, pro: b.pro, tope: b.tope, taxBp: b.tax, lic: b.lic, vendidos30: b.v30,
     carros: C.rows.map((x) => ({
       id: x.id, name: x.name, desc: x.desc, fotos: x.fotos, vin: x.vin, year: x.year, make: x.make, model: x.model, trim: x.trim, body: x.body, miles: x.miles, hours: x.hours, trans: x.trans, fuel: x.fuel,
       drive: x.drive, title: x.title, history: x.history, historySrc: x.historySrc, inspeccion: x.inspeccion, warranty: x.warranty, wMonths: x.wMonths, wMiles: x.wMiles, street: x.street, cdl: x.cdl,

@@ -1,34 +1,30 @@
 import "server-only";
 import { cfgSql } from "./config";
 import type { Pool, PoolClient } from "pg";
+import { TIPO_SQL } from "./tipo-negocio";
 import { db } from "./db";
-import { etaNoche, filaTexto, hNoche, LISTA_HORAS, MUSICA, POR_FECHA, type Bi, type EstaNoche, type FilaNoche, type HerrNoche, type KindNoche, type NocheDia, type NocheIn } from "./noche-comun";
+import { tipoDe } from "./tipo-negocio-comun";
+import { etaNoche, filaTexto, hNoche, KINDS_LOCAL, LISTA_HORAS, MUSICA, POR_FECHA, type Bi, type EstaNoche, type FilaNoche, type HerrNoche, type KindNoche, type NocheDia, type NocheIn } from "./noche-comun";
 export type { NocheIn } from "./noche-comun";
 
 /* Noche (Fase 4 · bloque 4na). Plan: docs/diseno/plan/fase4-noche.md §2, §4na y §5. Diseño: neg-noche.js (nt), neg-noche-kind.js
-   (KS), dash2-cat.js blocksC L387–396 (Tu herramienta «Esta noche»), apply L283–286 (lo que sale en la tarjeta y en Buscar).
+   (el tipo sale de la base desde CA-3: lib/tipo-negocio.ts), dash2-cat.js blocksC L387–396 (Tu herramienta «Esta noche»), apply L283–286 (lo que sale en la tarjeta y en Buscar).
    - «La noche» es la fecha de la tarde en que abre: lo que pasa antes de las 6 AM es de la noche anterior (nocheDe).
    - Cada toque de la herramienta se guarda en noche_settings Y deja su fila en night_posts (solo inserción) en la misma
      transacción: la Ayuda mira el cover que el local publicó esa noche a esa hora (guardián coverConHistoria).
    - La tarjeta (attrs.nt, attrs.tarjeta.eta/fee) y los filtros de Buscar se derivan de aquí; nunca se editan a mano. El barrido
      los recalcula cuando cambia la noche o la fila deja de ser «ahora» (60 min; guardián filaNoFalsa). */
 type Q = Pool | PoolClient;
-const KS: [string, KindNoche][] = [["DJ de discoteca", "dj"], ["Promotor de eventos nocturnos", "promo"], ["Local para fiestas privadas", "salon"], ["Comedia y espectáculos", "show"], ["Sala de conciertos", "show"],
-  ["Karaoke", "karaoke"], ["Billar", "billar"], ["Bar de juegos", "billar"], ["Cervecería", "cerve"], ["Bar deportivo", "sport"], ["Noche urbana", "urbano"], ["After-hours", "urbano"],
-  ["Noche de banda y norteño", "banda"], ["Cantina", "banda"], ["Club de salsa y bachata", "salsa"], ["Local de música en vivo", "salsa"], ["Discoteca", "club"], ["Lounge", "lounge"],
-  ["Salón de hookah", "lounge"], ["Coctelería", "lounge"], ["Bar de vinos", "lounge"], ["Terraza", "lounge"], ["Bar", "bar"]];
 /* La fecha de la noche de un instante en la zona de la ciudad (corte a las 6 AM). En SQL: */
 export const NOCHE_SQL = (ts: string, tz: string) => `((${ts} at time zone ${tz}) - interval '6 hours')::date`;
 
 export async function kindNoche(negocio: string, c: Q = db()): Promise<{ kind: KindNoche; forzado: boolean } | null> {
-  const r = (await c.query<{ cat: string; ov: KindNoche | null; subs: string[] }>(
-    `select b.category_id as cat, s.kind_override as ov,
-            coalesce((select array_agg(sc.name->>'es' order by array_position(b.subcategory_ids, sc.id)) from subcategorias_vivas sc where sc.id = any(b.subcategory_ids)), '{}') as subs
+  const r = (await c.query<{ cat: string; ov: KindNoche | null; tipo: string | null }>(
+    `select b.category_id as cat, s.kind_override as ov, ${TIPO_SQL()} as tipo
        from businesses b left join noche_settings s on s.business_id = b.id where b.id = $1`, [negocio])).rows[0];
   if (!r || r.cat !== "NEG-NOCHE") return null;
-  if (r.ov) return { kind: r.ov, forzado: true };
-  for (const n of r.subs) { const m = KS.find((x) => x[0] === n); if (m) return { kind: m[1], forzado: false }; }
-  return { kind: "bar", forzado: false };
+  const K = KINDS_LOCAL.map((k) => k[0]), kind = tipoDe(K, r.tipo, r.ov, "bar");
+  return { kind, forzado: !!r.ov && kind === r.ov };
 }
 
 /* «08:00»/«02:00» → minutos desde las 12 PM de esa noche (cierre después de medianoche = +1440). */

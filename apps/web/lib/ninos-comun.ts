@@ -1,19 +1,15 @@
 /* Niños (Fase 4 · 4eb · fase4-edu-ninos-deporte.md §2, §3 y §4eb). Tipos y textos que también usa el navegador (sin consultas).
-   Tipos por subcategoría (neg-ninos-kind.js KS L9–16): cuidado (guardería y cuidado en casa: cupos por edad y licencia del DHS) y
+   Tipos (neg-ninos-kind.js; desde CA-3 salen de la base): cuidado (guardería y cuidado en casa: cupos por edad y licencia del DHS) y
    lo demás (after school, campamentos, clases, terapias, juego, fiestas, familia, servicios) sobre el motor de Educación. Niñera y
    nana (sin local) quedan solo con contacto (§6 #10). */
 import type { Bi, HerrEdu } from "./inscripciones-comun";
+import { tipoDe } from "./tipo-negocio-comun";
 
 export type KindNinos = "guard" | "casa" | "ninera" | "after" | "camp" | "clase" | "terapia" | "juego" | "fiesta" | "familia" | "svc";
-export const KS_NINOS: [string, KindNinos][] = [["Guardería", "guard"], ["Preescolar", "guard"], ["Programa Pre-K", "guard"], ["Programas subsidiados", "guard"], ["Cuidado infantil en casa", "casa"],
-  ["Cuidado de noche y fin de semana", "casa"], ["Niñera por horas", "ninera"], ["Nana de tiempo completo", "ninera"], ["Cuidado después de la escuela", "after"], ["Tutoría para niños", "after"],
-  ["Programas bilingües", "after"], ["Campamento de verano", "camp"], ["Campamento de invierno y primavera", "camp"], ["Terapias infantiles", "terapia"], ["Apoyo a necesidades especiales", "terapia"],
-  ["Área de juegos techada", "juego"], ["Parque de trampolines", "juego"], ["Entretenimiento de fiestas infantiles", "fiesta"], ["Apoyo de lactancia y recién nacido", "familia"], ["Clases para padres", "familia"],
-  ["Ayuda con WIC y asistencia familiar", "familia"], ["Ayuda con inscripción escolar", "familia"], ["Recursos de acogida y adopción", "familia"], ["Cortes de cabello para niños", "svc"],
-  ["Fotografía infantil", "svc"], ["Renta de artículos de bebé", "svc"]];
 export const KINDS_NINOS: [KindNinos, string][] = [["guard", "Guardería"], ["casa", "Cuidado en casa"], ["ninera", "Niñera o nana"], ["after", "Después de la escuela"], ["camp", "Campamento"], ["clase", "Clases y deporte"],
   ["terapia", "Terapias"], ["juego", "Lugar de juegos"], ["fiesta", "Fiestas infantiles"], ["familia", "Familia y recién nacido"], ["svc", "Servicios para niños"]];
-export const kindNinosDe = (subs: string[], override?: string | null): KindNinos => (override && KINDS_NINOS.some((k) => k[0] === override) ? (override as KindNinos) : KS_NINOS.find((x) => subs.includes(x[0]))?.[1] ?? "clase");
+/* CA-3 · El tipo forzado gana; si no, el de sus subcategorías (subcategories.business_type, lo lee el servidor); si no, clase. */
+export const kindNinosDe = (tipo: string | null | undefined, override?: string | null): KindNinos => tipoDe(KINDS_NINOS.map((k) => k[0]), tipo, override, "clase");
 /* Los grados que se pueden poner en vez de la edad (lib/ninos-privado.ts los valida en el servidor). */
 export const GRADOS = ["Pre-K", "K", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"];
 export const esCuidado = (k: KindNinos) => k === "guard" || k === "casa";

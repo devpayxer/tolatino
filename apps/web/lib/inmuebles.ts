@@ -1,5 +1,6 @@
 import "server-only";
 import type { Pool, PoolClient } from "pg";
+import { TIPO_SQL } from "./tipo-negocio";
 import { db } from "./db";
 import { fotosDeCatalogoOk } from "./fotos-catalogo";
 import type { Bi } from "./inscripciones-comun";
@@ -58,13 +59,13 @@ async function recalcularMontos(c: Q, item: string) {
   await c.query(`update items set price_cents = coalesce($2, $3, price_cents), updated_at = now() where id = $1`, [item, x.rent, x.price]);
 }
 
-type FilaB = { subs: string[]; fv: string[]; ca: Record<string, any> | null; hay: boolean; ov: string | null; itin: boolean | null; s8: boolean | null; pets: boolean | null; down: number | null;
+type FilaB = { subs: string[]; tipo: string | null; fv: string[]; ca: Record<string, any> | null; hay: boolean; ov: string | null; itin: boolean | null; s8: boolean | null; pets: boolean | null; down: number | null;
   pre: number | null; soft: boolean | null; com: boolean | null; libre: string | null; util: boolean | null; mueb: boolean | null; hoy: string; pro: boolean; nmls: string | null; gratis: number; fechas: string[] };
 type FilaP = Omit<PropInm, "visitas" | "fees"> & { fees: { label: Bi; cents: number }[] | null; vp: VisitaPat[] | null };
 
 export async function herramientaInm(negocio: string, c: Q = db()): Promise<HerrInm | null> {
   const b = (await c.query<FilaB>(
-    `select coalesce((select array_agg(sc.name->>'es' order by array_position(b.subcategory_ids, sc.id)) from subcategorias_vivas sc where sc.id = any(b.subcategory_ids)), '{}') as subs,
+    `select ${TIPO_SQL()} as tipo, coalesce((select array_agg(sc.name->>'es' order by array_position(b.subcategory_ids, sc.id)) from subcategorias_vivas sc where sc.id = any(b.subcategory_ids)), '{}') as subs,
             b.filter_values as fv, b.category_attrs as ca, s.business_id is not null as hay, s.kind_override as ov, s.itin, s.s8, s.pets, s.min_down_pct::float as down, s.prequal_days as pre,
             s.soft_pull as soft, s.buyer_no_commission as com, s.free_from::text as libre, s.util, s.furnished as mueb, ${HOY_SQL}::text as hoy,
             coalesce((select plan = 'pro' from business_stats_cache x where x.business_id = b.id), false) as pro,
@@ -85,7 +86,7 @@ export async function herramientaInm(negocio: string, c: Q = db()): Promise<Herr
        from property_listings pl join items i on i.id = pl.item_id where pl.business_id = $1 and i.removed_at is null order by i.sort, i.id`, [negocio]);
   const fv = b.fv ?? [], onb = (b.ca?.onb ?? {}) as { tool?: Record<string, unknown>; own?: { acc?: string[] } }, acc = onb.own?.acc ?? [];
   return {
-    kind: kindInmDe(b.subs, b.ov), forzado: !!b.ov, subs: b.subs, pro: b.pro, hoy: b.hoy, fechas: b.fechas,
+    kind: kindInmDe(b.tipo, b.ov), forzado: !!b.ov, subs: b.subs, pro: b.pro, hoy: b.hoy, fechas: b.fechas,
     props: P.rows.map((p) => ({ ...p, fees: p.fees ?? [], visitas: Array.isArray(p.vp) ? p.vp : [], vp: undefined } as unknown as PropInm)),
     // Sin fila todavía: lo que dice hoy la página o lo que se dijo en Publica tu negocio (como state() L190–191).
     itin: b.itin ?? (fv.includes("itin") || onb.tool?.itin === true), s8: b.s8 ?? (fv.includes("s8") || acc.includes("s8")), pets: b.pets ?? (fv.includes("mascotas") || onb.tool?.pets === true),

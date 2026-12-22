@@ -3273,6 +3273,54 @@ const guardianes = {
     if (!/works_from_home = works_from_home or \$5::boolean,/.test(dg) || !/\[negocio, address, u\.lng, u\.lat, b\.casa\]/.test(dg)) falla(G, AD, 0, "«Dirección y mapa» no deja «desde casa» al taller a domicilio (su punto saldría exacto)");
   },
 
+  /* 21 dic (catálogo abierto, CA-3 · docs/diseno/plan/catalogo-abierto.md punto 3 y revisión 4, 8, 9 y 13) · tipoNoPorNombre: el tipo de negocio de
+     las 9 categorías que lo tienen (Profesionales, Noche, Bienes Raíces, Iglesias, Educación, Transporte, Venta de Autos, Deporte y Niños) sale de
+     la base (subcategories.business_type, 0520; tipo_negocio en lib/tipo-negocio.ts con el forzado delante), nunca del NOMBRE de la subcategoría:
+     renombrar una en el Super Admin cambiaba su flujo sin aviso. (1) Ningún archivo de apps/web/lib o app tiene un mapa nombre → tipo (3 o más pares
+     ["Nombre", "clave"] o "Nombre": "clave" con una clave de tipo de esas categorías), ni el de Profesionales por rango de id ([1, 2, "inm"] o
+     /NEG-PRO-(\d…/). (2) Los lectores leen el tipo en su consulta (TIPO_SQL) y el forzado gana (tipoDe). (3) El tipo forzado del Super Admin es
+     tipoForzado: valida contra catalog_business_types encendidos de la categoría real, con motivo, auditoría y aviso al dueño. Al revés:
+     alrevesTipoNoPorNombre. */
+  tipoNoPorNombre() {
+    const G = "tipoNoPorNombre", MIG = "packages/db/migrations/0520_tipos_de_negocio.sql", TN = "apps/web/lib/tipo-negocio.ts", TC = "apps/web/lib/tipo-negocio-comun.ts", AN = "apps/web/app/admin/acciones-negocios.ts";
+    for (const f of [MIG, TN, TC, AN]) if (!existsSync(f)) return falla(G, f, 0, "falta una pieza del tipo de negocio en la base");
+    const CLAVES = new Set([...readFileSync(MIG, "utf8").matchAll(/\('NEG-[A-Z]+', '([a-z0-9_]+)', \d+, '/g)].map((m) => m[1]));
+    if (CLAVES.size < 50) return falla(G, MIG, 0, `no encontré los tipos de las 9 categorías en la 0520 (${CLAVES.size})`);
+    const esNombre = (x) => /[A-ZÁÉÍÓÚÑ\s]/.test(x) || /[áéíóúñ]/.test(x);
+    for (const f of codigo.filter((x) => /^apps\/web\/(lib|app)\/.+\.tsx?$/.test(x))) {
+      const t = sinComent(f);
+      const pares = [...t.matchAll(/\[\s*"([^"\n]{2,80})"\s*,\s*"([a-z0-9_]{2,40})"\s*\]/g), ...t.matchAll(/"([^"\n]{2,80})"\s*:\s*"([a-z0-9_]{2,40})"/g)]
+        .filter((m) => esNombre(m[1]) && CLAVES.has(m[2]));
+      if (pares.length >= 3) falla(G, f, t.slice(0, pares[0].index).split("\n").length, `un mapa nombre de subcategoría → tipo de negocio (${pares.slice(0, 3).map((m) => `${m[1]} → ${m[2]}`).join(", ")}): el tipo sale de la base (subcategories.business_type, TIPO_SQL), no del nombre`);
+      const rangos = [...t.matchAll(/\[\s*\d+\s*,\s*\d+\s*,\s*"([a-z0-9_]{2,40})"\s*\]/g)].filter((m) => CLAVES.has(m[1]));
+      if (rangos.length >= 3) falla(G, f, t.slice(0, rangos[0].index).split("\n").length, "un mapa de rangos de id de subcategoría → tipo de negocio: el tipo sale de la base");
+      if (/NEG-PRO-\(\\d/.test(t)) falla(G, f, 0, "el tipo de Profesionales deducido del id de la subcategoría (NEG-PRO-NN): sale de la base");
+    }
+    // (2) Los lectores: el tipo en la misma consulta (TIPO_SQL) y la decisión con tipoDe (el forzado delante).
+    const tn = sinComent(TN), tc = sinComent(TC);
+    if (!/export const TIPO_SQL = \(b = "b"\) => `tipo_negocio\(\$\{b\}\.category_id, \$\{b\}\.subcategory_ids\)`;/.test(tn)) falla(G, TN, 0, "TIPO_SQL no es tipo_negocio(categoría, subcategorías) del negocio");
+    if (!/if \(forzado && \(validos as readonly string\[\]\)\.includes\(forzado\)\) return forzado as K;\s*if \(tipo && \(validos as readonly string\[\]\)\.includes\(tipo\)\) return tipo as K;\s*return defecto;/.test(tc)) falla(G, TC, 0, "tipoDe: el forzado (si es de ese motor) gana, luego el de la base, luego el de fábrica");
+    const LECT = { "apps/web/lib/salud-pro.ts": /proKind\(b\.tipo\)/, "apps/web/lib/noche.ts": /tipoDe\(K, r\.tipo, r\.ov, "bar"\)/, "apps/web/lib/inmuebles.ts": /kindInmDe\(b\.tipo, b\.ov\)/,
+      "apps/web/lib/inmuebles-publico.ts": /kindInmDe\(b\.tipo, b\.ov\)/, "apps/web/lib/fe.ts": /kindFeDe\(b\.tipo, b\.ov\)/, "apps/web/lib/inscripciones-publico.ts": /tipoDe\(KINDS_EDU, b\.tipo, b\.ov, "curso"\)/,
+      "apps/web/lib/transporte.ts": /tipoDe\(KINDS_TRANS, r\.tipo, r\.ov, "taxi"\)/, "apps/web/lib/autos.ts": /kindAutosDe\(b\.tipo, b\.ov\)/, "apps/web/lib/autos-publico.ts": /kindAutosDe\(b\.tipo, b\.ov\)/,
+      "apps/web/lib/deporte.ts": /kindDepDe\(b\.tipo, b\.ov\)/, "apps/web/lib/ninos.ts": /kindNinosDe\(b\.tipo, b\.ov\)/, "apps/web/lib/inscripciones.ts": /kindNinosDe\(x\.tipo, x\.ov\)[\s\S]*kindFeDe\(x\.tipo, x\.ovFe\)/,
+      "apps/web/lib/visitas-inm.ts": /kindInmDe\(x\.tipo, x\.ovInm\)[\s\S]*kindAutosDe\(x\.tipo, x\.ovAutos\)/ };
+    for (const [f, re] of Object.entries(LECT)) {
+      if (!existsSync(f)) { falla(G, f, 0, "falta un lector del tipo de negocio"); continue; }
+      const t = sinComent(f);
+      if (!/\$\{TIPO_SQL\(\)\} as tipo\b/.test(t)) falla(G, f, 0, "el lector no trae el tipo de la base en su consulta (${TIPO_SQL()} as tipo)");
+      if (!re.test(t)) falla(G, f, 0, "el lector no decide con el tipo de la base y su forzado");
+    }
+    // (3) El tipo forzado del Super Admin.
+    const tf = cuerpoFn(sinComent(AN), "tipoForzado");
+    if (!tf) return falla(G, AN, 0, "falta tipoForzado (el tipo forzado de las categorías con tipos)");
+    if (!/return hacer\(id, "editar", motivo,|const r = await hacer\(id, "editar", motivo,/.test(tf)) falla(G, AN, 0, "tipoForzado no pasa por hacer (neg:editar, motivo, ciudad y su propio negocio)");
+    if (!/from catalog_business_types where category_id = \$1 and key = \$2 and status = 'on' for share`, \[x\.cat, kind\]/.test(tf)) falla(G, AN, 0, "tipoForzado no valida contra los tipos encendidos de la categoría REAL del negocio");
+    if (!/before: \{ categoria: x\.cat, tipo: ov \?\?/.test(tf) || !/after: \{ categoria: x\.cat, tipo: kind \?\?/.test(tf)) falla(G, AN, 0, "tipoForzado no audita antes y después");
+    if (!/avisarNegocio\(String\(id\), "biz_msg_equipo",/.test(tf) || !/ajustó el tipo de tu negocio/.test(tf)) falla(G, AN, 0, "tipoForzado no avisa al dueño («To'Latino ajustó el tipo de tu negocio»)");
+    if (/export async function tipoNoche\b/.test(sinComent(AN))) falla(G, AN, 0, "tipoNoche volvió: el tipo forzado es uno solo para las 9 categorías (tipoForzado)");
+  },
+
   /* 21 dic (0503, mandato D de Auto, D-1) · vehiculoSoloSuyo: el carro de la persona (user_vehicles, vehicle_odometer, vehicle_services,
      vehicle_reminders) es dato personal SIN RLS (cambio 1 de la revisión): el aislamiento es el código. (1) Solo lib/vehiculos.ts nombra las tablas
      nuevas en el código (y los caminos del mapa de datos, lib/datos/, que no las nombran); user_vehicles solo la leen además los lectores que ya
@@ -20739,7 +20787,7 @@ const guardianes = {
     // motivo. POR SITIO (archivo + función); una nueva sin clasificar cae y una que ya no existe, también.
     const CAMINOS = {
       [AN]: Object.fromEntries(["mensajeAlDueno", "invitarReclamar", "cambiarEstado", "restaurar", "cierreTemporal", "reabrir", "sello", "editarCampo", "especialidadesCambiar", "foto", "staffPagina", "nota", "licencia", "platoOcultar",
-        "resenaOcultar", "novedadOcultar", "vacanteOcultar", "comentarioOcultar", "tipoNoche", "precioCorregir", "quienCorregir", "moduloPausar", "propiedadOcultar", "mayoresRevisar", "carroOcultar", "puntoCorregir", "pedirFusion", "noEsDuplicado",
+        "resenaOcultar", "novedadOcultar", "vacanteOcultar", "comentarioOcultar", "tipoForzado", "precioCorregir", "quienCorregir", "moduloPausar", "propiedadOcultar", "mayoresRevisar", "carroOcultar", "puntoCorregir", "pedirFusion", "noEsDuplicado",
         "pedirCategoria", "pedirTransferencia", "accesoPanelEquipo"].map((x) => [x, ["hacer"]])),
       [PL]: Object.fromEntries(["planExtender", "planCortesia", "planQuitarCortesia", "planReintentar", "planAnular"].map((x) => [x, ["hacer"]])),
       [AD]: { pagosPausar: [] }, [A + "acciones-cotizaciones.ts"]: { cotizacionCerrar: [] }, [ACP]: { compaAutoNegocio: [], compaPausarEn: ["pausarEn"], compaLevantar: ["levantarPausa"], compaHilo: ["apagarEnHilo"], compaNumero: ["agregarNumero"], compaNumeroRetirar: ["retirarNumero"] },

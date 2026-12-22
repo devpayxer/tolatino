@@ -1,5 +1,7 @@
 import "server-only";
 import { db } from "./db";
+import { TIPO_SQL } from "./tipo-negocio";
+import { tipoDe } from "./tipo-negocio-comun";
 import { herramientaDeporte } from "./deporte";
 import { esLiga, esMembresia, type KindDep } from "./deporte-comun";
 import { herramientaNinos } from "./ninos";
@@ -23,17 +25,16 @@ export type InscPublica = {
   dep: { memb: boolean; liga: boolean; contrato: number; salir: number; inscripcion: number; guarderia: boolean; hasta: string | null; sueltos: boolean } | null;
   booking: boolean; // inscribirse en la app (4ee): solo Pro
 };
-// Tipos de Educación (neg-edu-kind.js KS L10–16) que cambian la pregunta de arriba.
-const KS_EDU: [string, string][] = [["Tutoría de matemáticas", "tutor"], ["Tutoría de lectura y escritura", "tutor"], ["Ayuda con tareas", "tutor"], ["Oratoria", "coach"], ["Coaching personal y de carrera", "coach"],
-  ["Clases de música", "arte"], ["Clases de salsa y bachata", "arte"], ["Danza folclórica", "arte"], ["Clases de arte", "arte"], ["Clases de cocina", "arte"], ["Clases de costura", "arte"], ["Curso de fotografía", "arte"]];
+// Tipos de Educación (neg-edu-kind.js KS L10–16) que cambian la pregunta de arriba. CA-3: el tipo sale de la base (subcategories.business_type).
+const KINDS_EDU = ["curso", "tutor", "coach", "arte"] as const;
 
 export async function inscPublica(negocio: string): Promise<InscPublica | null> {
-  const b = (await db().query<{ id: string; name: string; phone: string | null; foto: string | null; off: Record<string, unknown> | null; fv: string[]; cat: string; mods: string[]; subs: string[]; hoy: string;
+  const b = (await db().query<{ id: string; name: string; phone: string | null; foto: string | null; off: Record<string, unknown> | null; fv: string[]; cat: string; mods: string[]; subs: string[]; tipo: string | null; ov: string | null; hoy: string;
     p: boolean | null; l: boolean | null; h: boolean | null; esp: boolean | null; plan: string }>(
     `select b.id, b.name, b.phone, (select m.url from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible' order by m.sort limit 1) as foto,
             b.modules_off as off, b.filter_values as fv, b.category_id as cat, b.modules_on as mods, (now() at time zone ci.timezone)::date::text as hoy,
-            coalesce((select array_agg(sc.name->>'es') from subcategorias_vivas sc where sc.id = any(b.subcategory_ids)), '{}') as subs,
-            s.how_presencial as p, s.how_linea as l, s.how_hibrido as h, s.esp, coalesce((select st.plan from business_stats_cache st where st.business_id = b.id), 'free') as plan
+            ${TIPO_SQL()} as tipo, coalesce((select array_agg(sc.name->>'es') from subcategorias_vivas sc where sc.id = any(b.subcategory_ids)), '{}') as subs,
+            s.kind_override as ov, s.how_presencial as p, s.how_linea as l, s.how_hibrido as h, s.esp, coalesce((select st.plan from business_stats_cache st where st.business_id = b.id), 'free') as plan
        from businesses b join cities ci on ci.id = b.city_id left join insc_settings s on s.business_id = b.id where b.id = $1 and b.status = 'active'`, [negocio])).rows[0];
   const rubro = b ? rubroInsc(b.cat) : null;
   if (!b || !rubro) return null;
@@ -54,7 +55,7 @@ export async function inscPublica(negocio: string): Promise<InscPublica | null> 
   const cursos: CursoPub[] = I.map((x) => ({ ...x, grupos: G.filter((g) => g.item === x.id).map(({ item: _i, ...g }) => g) }));
   const usados = new Set(cursos.map((x) => x.sec));
   let tipo = "", ninos: InscPublica["ninos"] = null, dep: InscPublica["dep"] = null;
-  if (rubro === "edu") tipo = KS_EDU.find((k) => b.subs.includes(k[0]))?.[1] ?? "curso";
+  if (rubro === "edu") tipo = tipoDe(KINDS_EDU, b.tipo, b.ov, "curso");
   if (rubro === "ninos") {
     const h = (await herramientaNinos(negocio))!;
     tipo = h.kind as KindNinos;
