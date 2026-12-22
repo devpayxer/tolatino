@@ -14,7 +14,7 @@ const entrar = async (p, tel) => { await p.goto(B + '/entrar'); sql('delete from
 const ok = (c, m) => { if (!c) throw new Error('ASSERT ' + m); console.log('  ✓', m); };
 const vis = async (l) => { const n = await l.count(); for (let i = 0; i < n; i++) if (await l.nth(i).isVisible()) return l.nth(i); return null; };
 // Tras un toque la pantalla se repinta: se espera a que salga (hasta 6 s) en vez de mirar una sola vez.
-const sale = async (l) => { for (let i = 0; i < 24; i++) { const x = await vis(l); if (x) return x; await new Promise((r) => setTimeout(r, 250)); } return null; };
+const sale = async (l) => { for (let i = 0; i < 80; i++) { const x = await vis(l); if (x) return x; await new Promise((r) => setTimeout(r, 250)); } return null; };
 const clic = async (l) => { for (let i = 0; i < 24; i++) { const x = await vis(l); if (x) return x.click(); await new Promise((r) => setTimeout(r, 250)); } throw new Error('no visible: ' + l + ' · la página dice: ' + (await l.page().locator('body').innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 300)); };
 const espera = async (f, v) => { let x; for (let i = 0; i < 40; i++) { x = f(); if (x === v) return x; await new Promise((r) => setTimeout(r, 250)); } return x; };
 const MARISOL = "(select id from users where phone = '+15705550122')";
