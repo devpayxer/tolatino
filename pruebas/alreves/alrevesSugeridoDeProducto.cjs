@@ -15,7 +15,7 @@ const casos = [
   [AL, 'if (!(await licenciaAlcoholVigente(c, a.negocio.id))) return SIN_LICENCIA;\n    const r = await agregarSugerido', 'const r = await agregarSugerido', 'sin mirar la licencia vigente'],
   ['apps/web/app/panel/acciones-sugeridos.ts', 'mod, String(tpl ?? ""))', 'mod, String(tpl ?? ""), { ml: 750, abv: null })', 'puede crear alcohol'],
   [AM, 'const p = prev ? completar(entra, prev) : entra;', 'const p = entra;', 'un campo que no llega borra lo guardado'],
-  [AM, 'const rest = prev?.t_restr === "tabaco" ? "tabaco" : ', 'const rest = ', 'quitarle la marca de tabaco'],
+  [AM, 'undefined : prev?.t_restr === "tabaco" ? "tabaco" : ', 'undefined : ', 'quitarle la marca de tabaco'],
   [AM, 'let edad = tabaco ? 21 : ', 'let edad = ', 'un tabaco se guarda sin 21+'],
   [AM, 'edad = tabaco || Number(S?.edad)', 'edad = Number(S?.edad)', 'un producto de tabaco se guarda sin 21+'],
   [AM, 'edad = Math.max(edad, prev?.t_edad ?? 0);', '', 'baja la edad o la tienda'],

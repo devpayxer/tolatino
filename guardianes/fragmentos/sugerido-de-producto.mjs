@@ -18,7 +18,7 @@ export function sugeridoDeProducto({ readFileSync, existsSync, falla, sinComent 
   const ac = lee(AC), al = lee(AL), as = lee(AS), am = lee(AM);
   // (1)
   debe(AC, ac, "t.hold_reason is null and (case when $3::boolean then t.alcohol_class is not null else t.alcohol_class is null and t.restricted is distinct from 'alcohol' end)", "plantillasCat sugiere alcohol o algo que está en espera");
-  if (ac.split("insert into items ").length !== 2) falla(G, AC, 0, "lo sugerido se inserta en más de un sitio (o en ninguno): cada uno puede olvidar la edad");
+  if (ac.split("insert into items").length !== 2) falla(G, AC, 0, "lo sugerido se inserta en más de un sitio (o en ninguno): cada uno puede olvidar la edad");
   debe(AC, ac, "is_extra, age_min, in_store_only, restricted, ebt, tags, size_label, alcohol_class, alcohol_ml, alcohol_abv)", "el insert de lo sugerido no copia la edad, la tienda, la restricción y EBT");
   debe(AC, ac, "coalesce(r.edad, 0), coalesce(r.tienda, false), r.restr, coalesce(r.ebt, false),", "el insert de lo sugerido no escribe la edad, la tienda, la restricción y EBT de su plantilla");
   debe(AC, ac, "coalesce(r.unit, 'u'), r.sk, false,", "lo sugerido nace a la venta o sin su unidad");
@@ -34,7 +34,7 @@ export function sugeridoDeProducto({ readFileSync, existsSync, falla, sinComent 
   if (!/agregarSugerido\(c, a\.negocio\.id, mod, String\(tpl \?\? ""\)\)/.test(as)) falla(G, AS, 0, "«Agregar sugerido» puede crear alcohol");
   // (3)
   debe(AM, am, "const p = prev ? completar(entra, prev) : entra;", "un campo que no llega borra lo guardado del plato");
-  debe(AM, am, 'const rest = prev?.t_restr === "tabaco" ? "tabaco" :', "el editor puede quitarle la marca de tabaco a un sugerido de tabaco");
+  debe(AM, am, 'const restLlega = p?.rest === undefined ? undefined : prev?.t_restr === "tabaco" ? "tabaco" :', "el editor puede quitarle la marca de tabaco a un sugerido de tabaco");
   debe(AM, am, "let edad = tabaco ? 21 :", "un tabaco se guarda sin 21+");
   debe(AM, am, "edad = tabaco || Number(S?.edad) === 21 ? 21 : 0;", "un producto de tabaco se guarda sin 21+");
   debe(AM, am, "edad = Math.max(edad, prev?.t_edad ?? 0); tienda = tienda || (prev?.t_tienda ?? false) || edad > 0; ebt = ebt && edad === 0;", "el editor baja la edad o la tienda que fija su sugerido");

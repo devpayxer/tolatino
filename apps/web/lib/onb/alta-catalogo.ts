@@ -49,7 +49,7 @@ export type TplCat = { id: string; sub: string; name: Bi; desc: Bi | null; mod: 
    Porción C, regla 4 · Lo que lleva alcohol no sale de aquí (ni el alta ni la lista lo agregan): se pide aparte (alcohol = true) y solo lo crea el editor de alcohol
    (app/panel/acciones-alcohol.ts alcSugerido), con una clase. Lo que está en espera (hold_reason) no se agrega por ningún lado. */
 export async function plantillasCat(cat: string, subIds: string[] | null, c: Q, alcohol = false): Promise<TplCat[]> {
-  return (await c.query<Omit<TplCat, "reglas"> & Omit<ReglasTpl, "tags" | "tallas" | "label"> & { marks: string[]; opts: unknown }>(
+  const T = (await c.query<Omit<TplCat, "reglas"> & Omit<ReglasTpl, "tags" | "tallas" | "label"> & { marks: string[]; opts: unknown }>(
     `select t.id::text, v.id as sub, t.name, t.descr as desc, t.module as mod, coalesce(t.svc_kind, '') as k, t.form as forma, t.duration_min as dur, coalesce(t.attrs, '{}'::jsonb) as a,
             t.unit, t.shop_kind as sk, t.sort, t.alcohol_class as alc, t.age_min as edad, t.in_store_only as tienda, t.restricted as restr, t.ebt, t.marks, t.opts,
             case when t.control = 'permiso' then t.license_need else (select p.license_need from subcategorias_piden_permiso p where p.subcategory_id = v.id) end as permiso
@@ -57,8 +57,8 @@ export async function plantillasCat(cat: string, subIds: string[] | null, c: Q, 
        join subcategorias_vivas v on v.category_id = $1 and (v.id = t.subcategory_id
             or exists (select 1 from subcategory_merges m where m.from_id = t.subcategory_id and m.into_id = v.id and m.undone_at is null))
       where t.status = 'on' and t.hold_reason is null and (case when $3::boolean then t.alcohol_class is not null else t.alcohol_class is null and t.restricted is distinct from 'alcohol' end) and ($2::text[] is null or v.id = any($2::text[])) and ${SIN_ABOGADO("v.id")}
-      order by v.sort, v.id, t.sort, t.id`, [cat, subIds, alcohol])).rows.filter((t) => (t.mod === "svc" ? formaCobrable(cat, t.k, t.a, t.forma) : t.mod === editorDe(cat)))
-    .map(({ edad, tienda, restr, ebt, marks, opts, ...t }) => ({ ...t, reglas: { edad, tienda, restr, ebt, tags: (marks ?? []).filter((m) => ALERGENOS_ITEM.includes(m)), ...tallasDeTpl(opts) } }));
+      order by v.sort, v.id, t.sort, t.id`, [cat, subIds, alcohol])).rows.filter((t) => (t.mod === "svc" ? formaCobrable(cat, t.k, t.a, t.forma) : t.mod === editorDe(cat)));
+  return T.map(({ edad, tienda, restr, ebt, marks, opts, ...t }) => ({ ...t, reglas: { edad, tienda, restr, ebt, tags: (marks ?? []).filter((m) => ALERGENOS_ITEM.includes(m)), ...tallasDeTpl(opts) } }));
 }
 
 /* Lo que la pantalla de Publica necesita (subcategorías con perfil y sus sugeridos, sin precio). null = la categoría no tiene el catálogo encendido. */
@@ -266,7 +266,8 @@ export async function agregarSugerido(c: Q, negocio: string, mod: Modulo, tpl: s
   const b = (await c.query<{ cat: string; op: string | null; city: string }>(`select category_id as cat, operation as op, city_id as city from businesses where id = $1`, [negocio])).rows[0];
   if (!b || b.cat === "NEG-AUTO" || b.cat === "NEG-HOGAR" || !(await catalogoOn(c, b.cat, true))) return nada;
   await c.query(`select pg_advisory_xact_lock(hashtext('sugerido:' || $1::text || ':' || $2::text))`, [negocio, tpl]);
-  const ya = (await c.query<{ id: string }>(`select i.id::text from items i join service_templates t on t.id = i.template_id where i.business_id = $1 and i.template_id = $2::bigint and i.removed_at is null and (t.alcohol_class is not null) = $3::boolean order by i.id limit 1`, [negocio, tpl, alcohol !== null])).rows[0];
+  const ya = (await c.query<{ id: string }>(`select id::text from items where business_id = $1 and template_id = $2::bigint and removed_at is null
+      and exists (select 1 from service_templates t where t.id = items.template_id and (t.alcohol_class is not null) = $3::boolean) order by items.id limit 1`, [negocio, tpl, alcohol !== null])).rows[0];
   if (ya) return { ok: true, nuevo: false, id: ya.id };
   const vivas = (await c.query<{ id: string; es: string; en: string }>(
     `select s.id, s.name->>'es' as es, coalesce(nullif(s.name->>'en', ''), s.name->>'es') as en from businesses b cross join lateral unnest(b.subcategory_ids) u(id)

@@ -66,7 +66,7 @@ const CATS = ['NEG-FOOD', 'NEG-MERC', 'NEG-TIENDA'], SUB = { F: 'NEG-FOOD-01', M
       await q(`insert into stripe_accounts (business_id, stripe_account_id, status, charges_enabled, payouts_enabled, simulated) values ($1, 'acct_sim_' || $1, 'enabled', true, true, true)`, [id]);
       await q(`insert into delivery_settings (business_id, pickup, pay_card, auto_accept) values ($1, true, true, true) on conflict (business_id) do update set pickup = true, pay_card = true, auto_accept = true`, [id]);
       await q(`insert into menu_settings (business_id, last_min) values ($1, 15) on conflict (business_id) do update set last_min = 15`, [id]);
-      for (let d = 0; d < 7; d++) await q(`insert into business_hours (business_id, module, weekday, open, ranges) values ($1, '', $2, true, '[["00:00","23:59"]]')`, [id, d]);
+      for (let d = 0; d < 7; d++) await q(`insert into business_hours (business_id, module, weekday, open, ranges) values ($1, '', $2, true, '[["00:00","00:00"]]')`, [id, d]);
       return id;
     };
     const F = await negocio('NEG-FOOD', SUB.F, 'Comida caed', '{menu,pedidos}'), M = await negocio('NEG-MERC', SUB.M, 'Mercado caed', '{pedidos}'), TI = await negocio('NEG-TIENDA', SUB.T, 'Tienda caed', '{shop}');
@@ -216,13 +216,13 @@ const CATS = ['NEG-FOOD', 'NEG-MERC', 'NEG-TIENDA'], SUB = { F: 'NEG-FOOD-01', M
     // Limpieza: las categorías como estaban, y ni plantillas ni perfiles de esta corrida. Lo de los tres negocios queda sin plantilla y fuera de la venta.
     try {
       for (const c of antes.on) await A.query(`update categories set catalog_on = $2 where id = $1`, [c.id, c.catalog_on]);
-      await A.query('begin'); await A.query(`set local session_replication_role = replica`);
+      await A.query('rollback'); await A.query(`set session_replication_role = replica`); // sin nada a medias; la conexión se cierra al final
       await A.query(`update items set template_id = null, subcategory_id = null, tax_class = null, sell = false, removed_at = coalesce(removed_at, now()) where business_id = any($1::text[])`, [hecho.neg]);
       await A.query(`delete from service_templates where key like 'zz\\_%' || $1`, [`\\_${RUN}`]);
       await A.query(`delete from subcategory_profiles where subcategory_id = any($1) and family = $2`, [hecho.perf, `zz_${RUN}`]);
       await A.query(`delete from catalog_families where key = $1`, [`zz_${RUN}`]);
       await A.query(`delete from catalog_age_ready where category_id = any($1)`, [hecho.edad]);
-      await A.query('commit');
+      await A.query(`set session_replication_role = origin`);
       await P.cerrarSesiones();
       const queda = await q1(`select (select count(*) from service_templates where key like 'zz\\_%' || $1)::int + (select count(*) from catalog_families where key = $2)::int + (select count(*) from categories where id = any($3) and catalog_on)::int as n`, [`\\_${RUN}`, `zz_${RUN}`, CATS]);
       ok(queda.n === antes.on.filter((c) => c.catalog_on).length, 'todo queda como estaba');

@@ -112,7 +112,9 @@ export async function platoGuardar(negocio: string, itemId: string, entra: Plato
     // Solo null explícito quita la marca de lo que DoorDash no lleva; otra cosa que no sea una clase no se acepta. Sin llegar, la guardada (completar).
     if (p?.rest !== undefined && p.rest !== null && !esClaseRestringida(p.rest)) return no("Vuelve a elegir si DoorDash lo puede llevar.", "Choose again whether DoorDash can carry it.");
     // Regla 3 · El tabaco de un sugerido lo es siempre; un alcohol sin clasificar, mientras no diga otra cosa.
-    const rest = prev?.t_restr === "tabaco" ? "tabaco" : (p?.rest as string | null | undefined) ?? prev?.t_restr ?? null, tabaco = rest === "tabaco";
+    const restLlega = p?.rest === undefined ? undefined : prev?.t_restr === "tabaco" ? "tabaco" : (p.rest as string | null) ?? prev?.t_restr ?? null;
+    const rest = restLlega === undefined ? (prev?.restricted ?? null) : restLlega;
+    const tabaco = rest === "tabaco";
     // La clase de impuesto (regla 14): solo la que el dueño elige, donde el catálogo está encendido o en algo que salió de un sugerido. A lo ya publicado nadie se la pone.
     const clase = p?.clase ?? null;
     if (clase !== null && !esClaseImpuesto(clase)) return no("Vuelve a elegir qué es para el impuesto.", "Choose again what it is for tax.");
@@ -258,8 +260,8 @@ export async function platoDuplicar(negocio: string, itemId: string): Promise<Re
   if (!ID.test(itemId)) return no("Ese plato no existe.", "That item doesn’t exist.");
   return hacer(negocio, async (c, a) => {
     const r = (await c.query<{ id: string }>(
-      `insert into items (business_id, module, section_id, name, descr, price_cents, unit, tax_pct, photos, sell, channels, stock_mode, stock_left, stock_par, stock_day, max_qty, tags, extra_min, avail, av, group_ids, template_id, age_min, in_store_only, alcohol_class, alcohol_ml, restricted, sort, subcategory_id, shop_kind, ebt, size_label, tax_class, attrs, alcohol_abv)
-       select business_id, module, section_id, jsonb_set(name, '{es}', to_jsonb(left(name->>'es' || ' (copia)', 60))), descr, price_cents, unit, tax_pct, photos, sell, channels, stock_mode, stock_left, stock_par, stock_day, max_qty, tags, extra_min, avail, av, group_ids, template_id, age_min, in_store_only, alcohol_class, alcohol_ml, restricted, sort + 1, subcategory_id, shop_kind, ebt, size_label, tax_class, attrs, alcohol_abv
+      `insert into items (business_id, module, section_id, name, descr, price_cents, unit, tax_pct, photos, sell, channels, stock_mode, stock_left, stock_par, stock_day, max_qty, tags, extra_min, avail, av, group_ids, template_id, age_min, in_store_only, alcohol_class, alcohol_ml, shop_kind, ebt, size_label, tax_class, attrs, alcohol_abv, restricted, sort, subcategory_id)
+       select business_id, module, section_id, jsonb_set(name, '{es}', to_jsonb(left(name->>'es' || ' (copia)', 60))), descr, price_cents, unit, tax_pct, photos, sell, channels, stock_mode, stock_left, stock_par, stock_day, max_qty, tags, extra_min, avail, av, group_ids, template_id, age_min, in_store_only, alcohol_class, alcohol_ml, shop_kind, ebt, size_label, tax_class, attrs, alcohol_abv, restricted, sort + 1, subcategory_id
          from items where id = $2::bigint and business_id = $1 and removed_at is null returning id::text`, [a.negocio.id, itemId])).rows[0];
     if (!r) return no("Ese plato ya no está en tu menú.", "That item is no longer on your menu.");
     await c.query(`insert into item_variants (item_id, business_id, label, sort, stock_left, updated_by) select $1::bigint, business_id, label, sort, 0, $3 from item_variants where item_id = $2::bigint and business_id = $4 and removed_at is null`, [r.id, itemId, a.yo.id, a.negocio.id]);
@@ -382,13 +384,13 @@ export async function grupoGuardar(negocio: string, grpId: string, p: { es: stri
   if (!opts.length) return no("Agrega al menos una opción con nombre.", "Add at least one named option.");
   const max = Math.max(1, Math.min(Math.round(Number(p?.max) || 1), opts.length));
   const use = [...new Set((Array.isArray(p?.use) ? p.use : []).filter((x) => ID.test(String(x))))];
-  // Porción C, regla 8 · Un grupo que viene de las opciones de un sugerido: el precio de CADA opción lo escribe el dueño (0 si no cuesta más). Uno en blanco no se
-  // guarda como gratis: una talla grande saldría al precio de la chica.
-  const sug = nuevo && p?.sug ? p.sug : null;
-  if (sug && (!ID.test(String(sug.item)) || !Number.isInteger(sug.g) || sug.g < 0 || sug.g > 9)) return no("Esas opciones ya no están.", "Those options are gone.");
-  if (sug && p.o.some((o) => txt(o?.es, 40) && !/\d/.test(String(o?.p ?? "")))) return no("Pon el precio de cada opción. Si no cuesta más, escribe 0.", "Set the price of each option. If it costs nothing extra, type 0.");
   return hacer(negocio, async (c, a) => {
     const b = a.negocio.id;
+    // Porción C, regla 8 · Un grupo que viene de las opciones de un sugerido: el precio de CADA opción lo escribe el dueño (0 si no cuesta más). Uno en blanco no se
+    // guarda como gratis: una talla grande saldría al precio de la chica.
+    const sug = nuevo && p?.sug ? p.sug : null;
+    if (sug && (!ID.test(String(sug.item)) || !Number.isInteger(sug.g) || sug.g < 0 || sug.g > 9)) return no("Esas opciones ya no están.", "Those options are gone.");
+    if (sug && p.o.some((o) => txt(o?.es, 40) && !/\d/.test(String(o?.p ?? "")))) return no("Pon el precio de cada opción. Si no cuesta más, escribe 0.", "Set the price of each option. If it costs nothing extra, type 0.");
     if (sug && !(await c.query(`select 1 from items i join service_templates t on t.id = i.template_id and t.module <> 'svc' where i.id = $1::bigint and i.business_id = $2 and i.removed_at is null and t.opts->($3::int) is not null
       and not coalesce((t.opts->($3::int)->>'talla')::boolean, false)`, [sug.item, b, sug.g])).rowCount) return no("Esas opciones ya no están.", "Those options are gone.");
     let id = grpId;
