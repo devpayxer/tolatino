@@ -49,6 +49,9 @@ async function enLaBase() {
     ok(await cod(`update service_templates set status = 'on' where id = $1`, [por('permiso')[0].id]) === 'service_templates_control_apagado' && await cod(`update service_templates set status = 'on' where id = $1`, [por('abogado')[0].id]) === 'service_templates_control_apagado', 'ni uno con permiso ni uno de abogado se enciende con SQL');
     ok(await cod(`update subcategory_profiles set min_age = 12 where subcategory_id = 'NEG-BELL-32'`) === 'subcategory_profiles_min_age_ok', 'la edad mínima solo es 0, 18 o 21');
     ok((await q(`select subcategory_id from subcategory_profiles where min_age > 0 order by 1`)).rows.map((x) => x.subcategory_id).join() === 'NEG-BELL-32,NEG-BELL-34', 'tatuajes y perforaciones piden 18; nada más');
+    // S-2 (0603) · La edad por servicio y las marcas de la lista, en su columna.
+    { const W = LISTA.subcategorias.flatMap((s) => s.servicios.map((t) => ({ k: `${s.id}/${t.key}`, m: t.fuera?.marcas_en_espera ?? [] }))), M = new Map((await q(`select subcategory_id || '/' || key as k, age_min as e, marks as m from service_templates where subcategory_id like 'NEG-BELL-%'`)).rows.map((x) => [x.k, x]));
+      ok(W.every(({ k, m }) => M.get(k).e === (m.includes('18+') ? 18 : 0) && m.filter((x) => x !== '18+').every((x) => M.get(k).m.includes(x))), `${W.filter((x) => x.m.includes('18+')).length} sugeridos con 18 en su columna y las marcas de la lista puestas`); }
 
     // Nada de salud en las preguntas (quedaría guardado en la cita): un aviso fijo ES/EN que no se guarda.
     const SAL = /alerg|embaraz|amamant|cirug|m[eé]dic|irritad|sensible|retinol|[aá]cidos|lentes de contacto|carillas|alimentos|allerg|pregnan|surgery/i, av = (await q(`select notice from service_templates where subcategory_id like 'NEG-BELL-%' and notice is not null`)).rows;
@@ -121,6 +124,15 @@ async function enLaBase() {
     await q(`update items set price_cents = 8000, sell = true, status = 'live', duration_min = 60 where business_id = $1`, [TAT]);
     await q(`insert into booking_policies (business_id, deposit_cents, auto_approve) values ($1, 2000, true) on conflict (business_id) do update set deposit_cents = 2000, auto_approve = true`, [TAT]);
     const tt = (await v1(`select id::text from items where business_id = $1`, [TAT])).id, m0 = ret.length; hora = 540;
+    // S-2 · La edad del sugerido (0603) cuenta aunque su subcategoría no la pida: manda la mayor.
+    await conSp(async () => {
+      const CJ = 'bellcat-cej', E = (await v1(`select id::text, subcategory_id as s from service_templates where subcategory_id = 'NEG-BELL-19' and age_min = 18 order by service_templates.id limit 1`));
+      await q(NEGOCIO(CJ, dueno, '{NEG-BELL-19}', 'Cejas Bellcat'));
+      const x = (await v1(`insert into items (business_id, module, name, price_cents, duration_min, svc_kind, sell, status, subcategory_id, template_id) values ($1, 'svc', '{"es":"Cejas","en":"Brows"}', 9000, 60, 'fijo', true, 'live', $2, $3) returning id::text`, [CJ, E.s, E.id])).id;
+      const CSX = cargarApp('apps/web/lib/catalogo-sub.ts', { 'apps/web/lib/db.ts': DB }), ed = () => CSX.edadMinima(CJ, [x], C);
+      ok(await ed() === 18, 'un sugerido con 18 en una subcategoría sin edad: la reserva pide 18');
+      await q(`update items set template_id = null where id = $1`, [x]); ok(await ed() === 0, 'sin ese sugerido, no pide edad');
+    });
     r = await cita(tt, { neg: TAT, resp: ['En el brazo'] }); ok(!r.ok && /18 años/.test(r.msg.es) && ret.length === m0, `sin confirmar la edad no se reserva ni se toca la tarjeta (${r.msg?.es})`);
     r = await cita(tt, { neg: TAT, mayor: 'true', resp: ['En el brazo'] }); ok(!r.ok && ret.length === m0, 'un «mayor» que no es verdadero no vale');
     r = await cita(tt, { neg: TAT, mayor: true, para: 'kid', nombre: 'Leo', edad: '8–12', resp: ['Brazo'] }); ok(!r.ok && /mayores de 18/.test(r.msg.es) && ret.length === m0, `la cita de un niño se rechaza (${r.msg?.es})`);
@@ -187,6 +199,8 @@ const cabe = async (p, d) => ok(await p.evaluate(() => document.documentElement.
   console.log('\n1 · En la base y en el servidor'); await enLaBase();
   if (process.env.SOLO_BASE) return console.log(`\n${n} comprobaciones (solo la base)`);
   ok(sql(`select catalog_on from categories where id = '${CAT}'`) === 'f', 'Belleza está apagada');
+  { const F = fs.readFileSync(path.join(ENT.RAIZ, 'infra/pruebas/semilla/0001_negocios.sql'), 'utf8').split('\n').filter((l) => l.startsWith('values (') && l.includes("'NEG-BELL'"));
+    ok(F.length > 20 && !F.some((l) => /espera ~?\d/.test(l)), 'la semilla de Belleza no trae ninguna espera en minutos que nadie mide'); }
   const tel = telLibre(), k = tel.slice(-4), ID = `bellcat-${k}`, NOMBRE = `Tinta Bellcat ${k}`;
   const br = await chromium.launch(), err = [];
   const nueva = async (o, lang) => { const c = await br.newContext(o); if (lang) await c.addCookies([{ name: 'tl_lang', value: lang, url: B }]); const p = await c.newPage(); p.on('pageerror', (e) => err.push(e.message)); return p; };
