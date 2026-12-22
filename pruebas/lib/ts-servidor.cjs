@@ -83,6 +83,10 @@ function cargar(rel, stubs = {}) {
     if (/(^|\/)acceso-db$/.test(m)) return require('./acceso-doble.cjs')(stubs['./db'] ?? stubs['../db'] ?? stubs['@/lib/db'] ?? null);
     // 22 dic (CA-3) · Cómo se elige el tipo de un negocio (lib/tipo-negocio-comun.ts) no tiene importaciones: se carga la real, sin stub.
     if (/(^|\/)tipo-negocio-comun$/.test(m)) return cargar('apps/web/lib/tipo-negocio-comun.ts');
+    // 22 dic (contrato de formas de cobro) · lib/cobro/<categoría>.ts son datos puros (solo un tipo): se cargan los reales, sin stub. Un doble dejaría a la prueba
+    // con otra lista de formas que el servidor. Desde fuera («./cobro/auto», «@/lib/cobro/indice») y entre ellos («./auto» dentro de lib/cobro).
+    { const x = /(?:^|\/)cobro\/([a-z]+)$/.exec(m) ?? (/^apps\/web\/lib\/cobro\//.test(rel) ? /^\.\/([a-z]+)$/.exec(m) : null);
+      if (x) return cargar(`apps/web/lib/cobro/${x[1]}.ts`); }
     if (m.startsWith('.')) throw new Error(`${rel} importa ${m}: pásalo en stubs`);
     return require(require.resolve(m, { paths: [WEB] }));
   };

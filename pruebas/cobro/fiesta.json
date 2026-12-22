@@ -1,0 +1,8 @@
+{
+  "pack": {"va":{"cents":5000,"dur":30,"a":{"h":4}},"cero":"no"},
+  "hora": {"va":{"cents":5000,"dur":30,"a":{}},"cero":"no"},
+  "unid": {"va":{"cents":5000,"dur":30,"a":{"u":{"es":"mantel","en":"linen"}}},"cero":"no","mal":[{"cents":5000,"a":{}}]},
+  "fijo": {"va":{"cents":5000,"dur":30,"a":{}},"cero":"no"},
+  "visita": {"va":{"cents":5000,"a":{}},"cero":"siempre","por":"la visita para cotizar no se cobra"},
+  "cotiza": {"va":{"cents":5000,"dur":30,"a":{}},"cero":"si","por":"se cotiza: el «desde» es opcional"}
+}

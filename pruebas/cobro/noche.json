@@ -1,0 +1,8 @@
+{
+  "cover": {"va":{"cents":5000,"a":{}},"cero":"siempre","por":"el precio lo pone «Esta noche» y se paga en la puerta"},
+  "lista": {"va":{"cents":5000,"dur":30,"a":{"until":600}},"cero":"si","por":"anotarse en la lista puede ser gratis","mal":[{"cents":5100,"a":{"until":600}},{"cents":5000,"a":{}}]},
+  "mesa": {"va":{"cents":5000,"dur":30,"a":{"pax":4,"dep":0}},"cero":"si","por":"una mesa puede no tener mínimo de consumo","mal":[{"cents":0,"a":{"pax":4,"dep":0,"hr":true}},{"cents":5000,"a":{"pax":4,"dep":6000}}]},
+  "vip": {"va":{"cents":5000,"dur":30,"a":{"pax":4,"dep":0}},"cero":"no"},
+  "evento": {"va":{"cents":5000,"dur":30,"a":{}},"cero":"no"},
+  "fecha": {"va":{"cents":5000,"dur":30,"a":{}},"cero":"si","por":"por fecha se conversa: el «desde» es opcional"}
+}

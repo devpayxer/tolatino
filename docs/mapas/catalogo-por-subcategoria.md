@@ -1,5 +1,7 @@
 # Mapa · Catálogo por subcategoría
 
+**¿Vienes a agregar una forma de cobro? Ve a la §8.**
+
 Mapa del 20 dic (commit 458a61bf), al día con la 0519 (catálogo abierto, CA-1a, 21 dic). Si el código cambió, manda el código: actualiza este mapa en el mismo commit.
 
 ## 1. Tablas (base local, `pg_constraint`)
@@ -20,7 +22,7 @@ Checks vigentes (consulta `pg_get_constraintdef`):
 |---|---|---|
 | `family` | sin check desde la 0519: disparador `subcategory_profiles_familia` (insert / update of family, subcategory_id) exige una fila de `catalog_families` encendida de la categoría de la subcategoría; toma la familia `for share` y después la subcategoría `for share` | No (las familias son datos por categoría) |
 | `cta` | reservar, cotizar, pedir, llamar, piezas | No (genéricos; «piezas» es de Auto) |
-| `kinds` / `svc_kind` | lista de 35 formas (fijo, desde, cotiza, diag, lav, goma, insp, grua, visita, hora, area, pres, emer, plan, cons, tele, walk, free, proc, pct, pack, unid, asiento, priv, caja, cover, lista, mesa, vip, evento, fecha, curso, mes, semana, clase); `kinds` admite vacío desde la 0519 (`subcategory_profiles_kinds_ok`: perfil solo de productos); `svc_kind` nulo solo si `module` no es `svc` | No: ya incluye las de otros rubros |
+| `kinds` / `svc_kind` | **desde la 0525–0527, sin check:** filas de `charge_kinds` (§8): llave foránea en `items` y `service_templates`; disparador `charge_kinds_del_catalogo` en `service_templates` y `subcategory_profiles` (existe y `en_catalogo`; 23514). Hoy, 35 formas (fijo, desde, cotiza, diag, lav, goma, insp, grua, visita, hora, area, pres, emer, plan, cons, tele, walk, free, proc, pct, pack, unid, asiento, priv, caja, cover, lista, mesa, vip, evento, fecha, curso, mes, semana, clase); más renta, venta y auto, que solo entran en `items` (`en_catalogo = false`); `kinds` admite vacío (perfil solo de productos) y nunca un NULL; `svc_kind` nulo solo si `module` no es `svc` | No: ya incluye las de otros rubros |
 | `service_templates.module` / `unit` / `shop_kind` (0519) | `module` svc, menu, shop (por defecto svc); `unit` los de `items.unit` (0022: u, lb, hora, dia, semana, mes, persona); `shop_kind` los de `items.shop_kind` (0064: peso, unid, plato, talla, plan, serv). Checks `service_templates_module_ok`, `_unit_ok`, `_shop_kind_ok`, `_kind_modulo` (`svc_kind` no nulo ⇔ `module = 'svc'`), `_producto` (unit y shop_kind nulos en svc; shop_kind solo en shop; peso ⇔ lb) | No |
 | `ask` | solo claves veh, vin, fotos, ubic (req/opt/no), sintomas, seguro (booleanos) | Sí en las claves (vocabulario de vehículo) |
 | `biz_fields` | ≤ 20, cada clave `^[a-z0-9_]{2,40}$` (la lista de claves vive en el servidor, ESP) | No en la base |
@@ -47,7 +49,7 @@ Orden de bloqueos (cambio 7 de la revisión): categoría → familia → subcate
 
 ## 2. Fuente y guardián
 - Fuente: `packages/db/catalogo/<categoría>.json` (hoy solo `auto.json`). Forma: `{categoria:"NEG-X", version, familias?:[{key, es, en}], subcategorias:[{id, nombre, familia, cta, kinds[], ask{}, biz_fields[], equipo{es,en}, servicios:[{key, es, en, desc{es,en}, kind, dur, attrs{}, preguntas[{es,en}], coordina?} | {key, es, en, desc, module:"menu"|"shop", unit, shop_kind?}]}]}`.
-- Generador (CA-2b): `scripts/catalogo/generar.mjs [nombre] [--revisar]` o `--fuente <ruta.json> --sql` (solo SQL a la salida, sin migración: lo usan las pruebas). Lo que acepta cada categoría lo lee de `lib/catalogo-kinds.ts` (`KINDS_CAT`, siguiendo cada entrada a la lista de su motor; `askDe`, `bizDe`, `kindsMinDe`); módulos y subcategorías, de `packages/db/seeds/catalogo.sql`; familias válidas = las del JSON + las ya cargadas por migraciones (Auto: 0519). Numera con `siguienteMigracion` de `scripts/estado.mjs` (salta las reservadas). `auto.json` genera la 0502 al byte (comprobado por `cat-abierto-motor`).
+- Generador (CA-2b): `scripts/catalogo/generar.mjs [nombre] [--revisar]` o `--fuente <ruta.json> --sql` (solo SQL a la salida, sin migración: lo usan las pruebas). Lo que acepta cada categoría: las formas, cargando `lib/cobro/*.ts` (`scripts/catalogo/cobro.mjs`, sin regex); lo demás, de `lib/catalogo-kinds.ts` (`askDe`, `bizDe`, `kindsMinDe`); módulos y subcategorías, de `packages/db/seeds/catalogo.sql`; familias válidas = las del JSON + las ya cargadas por migraciones (Auto: 0519). Numera con `siguienteMigracion` de `scripts/estado.mjs` (salta las reservadas). `auto.json` genera la 0502 al byte (comprobado por `cat-abierto-motor`).
 - **`on conflict do nothing` no corrige lo ya cargado** (familias, perfiles, plantillas): un nombre o una regla cambiados en el JSON no llegan a una base que ya tiene la fila; la corrección va en una migración aparte, escrita a mano, con su vuelta atrás.
 - Guardián `catalogoPorSubcategoria` (`guardianes/run.mjs:3109`; CA-2b: no nombra categorías; `abrir()` lee `catalog_on` y las familias `for share` en el orden categoría → familias → subcategoría; perfil/agregar/editar no siguen con la experiencia apagada; `validarPerfil` contra familias, kinds, ask y biz de la categoría; `validarPlantilla` contra módulos; lo común sin nada de Auto; `CATEGORIAS_CON_EXPERIENCIA` prohibida) fija además: sin precio en la plantilla; `status` on/off sin borrar; `hacer()` exige permiso `cat/editar` y transacción; cada acción de `acciones-catalogo-sub.ts` audita y pide motivo; `validarPerfil(KINDS[rubro]…)` y `validarPlantilla(p.kinds…)` en el servidor; `acciones-oficios.ts` liga solo a subcategorías del negocio, formas de cobrar del perfil, plantilla encendida y precio; `CATEGORIAS_CON_EXPERIENCIA` presente en `perfilGuardar` y `plantillaAgregar`; `server-only` en `catalogo-sub.ts`; y corre `generar.mjs <rubro> --revisar` por cada JSON de `packages/db/catalogo/`.
 - Guardián hermano `reservaPorServicio` (`run.mjs:3152`): ask/preguntas/placa/VIN de la reserva.
@@ -67,7 +69,7 @@ Orden de bloqueos (cambio 7 de la revisión): categoría → familia → subcate
 | `askServicio(negocio, svc)`:124 | `{ask, preguntas}` leídos de `items`→`subcategory_profiles`/`service_templates`; null sin perfil |
 | `pidePlacaVin`:120, `respuestasDe`:139, `RESPUESTAS_MAX_BYTES`:123, `vehiculoTexto`:7 | reserva: placa/VIN, respuestas (≤ 3, sin teléfonos), texto de vehículo (**Auto**) |
 
-CA-2b: `apps/web/lib/catalogo-kinds.ts` (`server-only`): `KINDS_CAT` (Auto/Hogar: `KINDS` de oficios.ts; Salud/Pro: `KINDS_SP`; Fiestas, Transporte, Noche: `KINDS_FIESTA/TRANS/NOCHE`; Edu/Niños/Deporte: `KINDS_INSC`; Iglesias: `KINDS_FE` = lo que devuelve `limpiarFe`), `kindsDe`, `askDe` (fuera de Auto: fotos, ubic), `bizDe` (fuera de Auto: ninguno), `kindsMinDe`, `reglasDe`, `modulosDe(cat, main_module, allowed_modules)`.
+CA-2b: `apps/web/lib/catalogo-kinds.ts` (`server-only`): `KINDS_CAT` (sale de `lib/cobro/indice.ts`, 22 dic; §8), `kindsDe`, `askDe` (fuera de Auto: fotos, ubic), `bizDe` (fuera de Auto: ninguno), `kindsMinDe`, `reglasDe`, `modulosDe(cat, main_module, allowed_modules)`.
 CA-2b: lo de la tabla de abajo marcado como vehículo (MARCAS, TIPOS_VEH, vehiculoTexto, ESP…, FAMILIA_PUB, VEH_COMPAT, ESP_FILTRO, VEH_FILTRO, PQ_ETIQ) vive ahora en `apps/web/lib/catalogo-auto-comun.ts` (mismos nombres); `CATEGORIAS_CON_EXPERIENCIA` ya no existe (`categories.catalog_on`). En `catalogo-sub-comun.ts` quedan KIND_ETIQ, DONDE_ETIQ, CTA_ETIQ, ASK_ETIQ (rótulos de todas las claves de 0484) y ctaPatrocinado.
 
 `apps/web/lib/catalogo-sub-comun.ts` (antes de CA-2b, 105 líneas, cliente y servidor):
@@ -126,3 +128,27 @@ Otros comparados por texto: `fe-comun.ts:59`, `fe-publico.ts:66,135`, `fe.ts:40`
 8. Base: claves de `ask` (0484:34). (El check `family` de 0484:26 salió en la 0519: ahora son filas de `catalog_families`.)
 9. Fuente: `scripts/catalogo/generar.mjs:23` (rubro por defecto `auto`) y `:32-34` (lee `KINDS.<rubro>`); solo existe `packages/db/catalogo/auto.json`.
 10. Guardián `run.mjs:3110` (rutas fijas, `KINDS[rubro]`, `CATEGORIAS_CON_EXPERIENCIA`).
+
+## 8. Cómo agrega un carril una forma de cobro (contrato del 22 dic, 0525–0527)
+Una forma (`svc_kind`) se declara en UN sitio: `apps/web/lib/cobro/<categoría>.ts` (auto, hogar, bell, salud, pro, fiesta, trans, noche, edu, ninos, deporte, fe, dealer, inmueble), con
+`kinds` (las claves), `motor` (`ruta#función` del validador que la guarda) y `etiquetas` (el nombre ES/EN de las que TRAE; una que ya nombra otro archivo no se repite). De ahí leen
+`catalogo-kinds.ts`, las constantes de los validadores (`KINDS`, `KINDS_SP`, `KINDS_FIESTA`, `KINDS_TRANS`, `KINDS_NOCHE`, `KINDS_INSC_RUB`, `KINDS_FE`), `KIND_ETIQ` y el generador. En la
+base, la lista es la tabla `charge_kinds` (solo por migraciones; una clave no se borra ni cambia).
+
+Los pasos, en orden:
+1. **Base:** en una migración del rango del carril, con número MENOR que la de su contenido (si no, la llave rechaza las plantillas):
+   `insert into charge_kinds (key, name) values ('silla', '{"es": "Por silla", "en": "Per chair"}') on conflict (key) do nothing;` Nunca se rehace un check. La clave: `^[a-z][a-z0-9_]{1,19}$`.
+   Si dos carriles quieren la misma clave con otro sentido, usan claves distintas: el nombre es uno para toda la app.
+2. **Declararla:** `lib/cobro/<categoría>.ts`: la clave en `kinds` y su nombre en `etiquetas` (el mismo del insert). Belleza, Venta de Autos y Bienes Raíces: además su `motor` (firma
+   `(k, cents, a)` y resultado `{ ok, k, a, cents }`, y el guardián lo prueba sin tocarlo). Renta, venta y auto existen con `en_catalogo = false`: para ofrecerlas, `update charge_kinds set en_catalogo = true where key = '…';`.
+3. **Su regla de precio** en el validador del motor (`limpiarSP`, `limpiarFiesta`…). Ojo: `limpiarSP` y `limpiarInsc` aceptan con reglas genéricas cualquier clave de su lista.
+4. **Su muestra** en `pruebas/cobro/<categoría>.json`: `va` (una que se guarda), `cero` (qué pasa a $0: `no`, `si`, `siempre` o `aparte`; salvo `no`, con `por`), `mal` (las que se rechazan) y,
+   si el motor recibe otra palabra o guarda otro precio, `entrada` y `da`.
+5. **Panel y alta:** el editor (`app/panel/Servicios.tsx` u `Oficios.tsx`; `acciones-servicios.ts`), sus `attrs` (tipo `AttrsSP`/`Attrs` y el check `service_templates_attrs_check`, vigente en la 0498, si la plantilla los lleva) y `lib/onb/alta-catalogo.ts`
+   (`verMotor`, `formaCobrable`: solo si el motor es nuevo). Declararla no la pone en el panel.
+6. **Que se vea y no salga a $0:** `lib/visible-publico.ts` (`CON_PRECIO_CATALOGO` y el filtro de su categoría), `tienePrecio` (`lib/oficios.ts`), la ficha, `KIND_L` de `app/admin/N360.tsx`, y `items_price_cents_check` si pasa de $100,000.
+7. **Prueba** de la forma de punta a punta en su carril. Guardianes: `formaConMotor` (pasos 1 a 4; al revés `alrevesFormaConMotor`) y `catalogoPorSubcategoria`; base y cargador, `cobro-contrato`.
+
+**Lo que el contrato NO separa** (lo tocan varios carriles: en serie y con dueño, o se pisan): `lib/servicios.ts` (los validadores y `AttrsSP`; Servicios y Horarios a la vez), `panel/Servicios.tsx`, `acciones-servicios.ts`,
+`onb/alta-catalogo.ts`, `visible-publico.ts`, `guardianes/run.mjs` y los checks que se rehacen enteros (`items_price_cents_check`, el de `attrs` de `service_templates`: el último borra lo del otro). Cada carril, su rango de migraciones.
+**Noche** no suma formas sin el fundador (F5): `alcoholNoSeVende` y `alcoholFinal` fijan las seis de `lib/cobro/noche.ts`.

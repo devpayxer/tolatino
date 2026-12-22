@@ -5,6 +5,8 @@ import { perfilesDe, plantillasDe, type Perfil, type Plantilla } from "./catalog
 import { ESP, ESP_FILTRO, ESP_GUARDA, MARCAS_TALLER, TIPOS_VEH_IDS, VEH_COMPAT, VEH_FILTRO } from "./catalogo-auto-comun";
 import { EMER_AUTO } from "./solicitudes";
 import { rotulosEsp } from "./esp-etiquetas";
+import { AUTO } from "./cobro/auto";
+import { HOGAR } from "./cobro/hogar";
 
 /* Servicios de Auto y Hogar (Fase 4 · 4a). Diseño: dash2-asv.js (Servicios de Auto, una sola lista para panel, ficha,
    Booking y Super Admin), neg-hogar-listing.js / neg-hogar-book.js (Hogar), dash2-cat.js blocksB (Tu herramienta).
@@ -12,10 +14,8 @@ import { rotulosEsp } from "./esp-etiquetas";
    svc_attrs, que se validan AQUÍ (el cliente solo muestra). Plan: docs/diseno/plan/fase4-hogar-auto.md §2 y §4a. */
 export type Bi = { es: string; en: string };
 export type Rubro = "auto" | "hogar";
-export const KINDS: Record<Rubro, string[]> = {
-  auto: ["fijo", "desde", "cotiza", "diag", "lav", "goma", "insp", "grua"],
-  hogar: ["visita", "fijo", "hora", "area", "pres", "emer", "plan"],
-};
+/* Las formas de cobro viven en lib/cobro/auto.ts y hogar.ts (guardián formaConMotor); una nueva trae aquí su regla de precio, en limpiarOficio. */
+export const KINDS: Record<Rubro, readonly string[]> = { auto: AUTO.kinds, hogar: HOGAR.kinds };
 export type Extra = { n: Bi; p: number; m: number };
 export type Attrs = {
   rng?: [number, number]; sz?: [number, number, number]; days?: [number, number]; w?: "espera" | "deja" | "ambos" | "dom" | "call"; walk?: boolean;

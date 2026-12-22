@@ -4,10 +4,17 @@
    clase · hora. Solo la matrícula de un curso pasa por la app (4ee); lo demás se paga en el lugar. El vocabulario cambia por
    rubro (VOC, neg-edu-flow.js L13–19) para que Iglesias, Bienes Raíces y Venta de Autos lo reusen después. */
 import { usd } from "./dinero-comun";
+import { DEPORTE } from "./cobro/deporte";
+import { EDU } from "./cobro/edu";
+import { NINOS } from "./cobro/ninos";
 export type Bi = { es: string; en: string };
 export type RubroInsc = "edu" | "ninos" | "dep" | "fe";
-export type KindInsc = "curso" | "mes" | "semana" | "clase" | "hora";
-export const KINDS_INSC: KindInsc[] = ["curso", "mes", "semana", "clase", "hora"];
+/* Las formas viven en lib/cobro/edu.ts, ninos.ts y deporte.ts (guardián formaConMotor): cada rubro la suya. limpiarInsc valida contra la de SU rubro
+   (KINDS_INSC_RUB): una forma nueva de Niños no la aceptan Educación ni Deporte. KINDS_INSC es la unión, y KindInsc su tipo: una forma nueva obliga a
+   decir cómo se llama en FORMA. */
+export type KindInsc = (typeof EDU.kinds | typeof NINOS.kinds | typeof DEPORTE.kinds)[number];
+export const KINDS_INSC_RUB: Record<"edu" | "ninos" | "dep", readonly string[]> = { edu: EDU.kinds, ninos: NINOS.kinds, dep: DEPORTE.kinds };
+export const KINDS_INSC: readonly KindInsc[] = [...new Set<KindInsc>([...EDU.kinds, ...NINOS.kinds, ...DEPORTE.kinds])];
 // Tipos de Educación (neg-edu-kind.js KS L10–16) que cambian la pregunta de arriba. CA-3: el tipo sale de la base (subcategories.business_type).
 export const KINDS_EDU = ["curso", "tutor", "coach", "arte"] as const;
 /* 4ie · Iglesias usa el mismo motor (Pedir fecha, catecismo, consejería) con rubro 'fe': nada se cobra (guardián sinDineroEnVisitas). */

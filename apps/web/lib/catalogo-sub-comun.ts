@@ -3,14 +3,12 @@
    Panel muestran estas mismas etiquetas. Nada de aquí es de una categoría: lo de vehículo (marcas, tipos, datos de taller, filtros, familias de
    Auto) vive en catalogo-auto-comun.ts; qué acepta cada categoría (formas de cobrar, claves de «ask» y de biz_fields), en catalogo-kinds.ts; si una
    categoría tiene la experiencia encendida, en categories.catalog_on (0519); sus familias, en catalog_families. */
+import { COBROS } from "./cobro/indice";
 export type Bi2 = { es: string; en: string };
 
-/* Formas de cobrar (svc_kind) en claro: el Super Admin las muestra y la auditoría las guarda así («Precio fijo», no «fijo»). */
-export const KIND_ETIQ: Record<string, Bi2> = {
-  fijo: { es: "Precio fijo", en: "Fixed price" }, desde: { es: "Desde", en: "Starting at" }, cotiza: { es: "Cotización", en: "Quote" }, diag: { es: "Diagnóstico", en: "Diagnosis" },
-  lav: { es: "Lavado", en: "Wash" }, goma: { es: "Por llanta", en: "Per tire" }, insp: { es: "Inspección", en: "Inspection" }, grua: { es: "Grúa", en: "Tow" }, visita: { es: "Visita", en: "Visit" },
-  hora: { es: "Por hora", en: "Hourly" }, area: { es: "Por área", en: "By area" }, pres: { es: "Presupuesto", en: "Estimate" }, emer: { es: "Emergencia", en: "Emergency" }, plan: { es: "Plan", en: "Plan" },
-};
+/* Formas de cobrar (svc_kind) en claro: el Super Admin las muestra y la auditoría las guarda así («Precio fijo», no «fijo»). El nombre lo trae el archivo de
+   la categoría que trae la forma (lib/cobro/<categoría>.ts, etiquetas) y es el de charge_kinds.name (0525; guardián formaConMotor). */
+export const KIND_ETIQ: Readonly<Record<string, Bi2>> = Object.assign({}, ...COBROS.map((c) => c.etiquetas));
 export const kindEtiqueta = (k: string, en = false) => { const x = KIND_ETIQ[k]; return x ? (en ? x.en : x.es) : k; };
 
 /* Dónde se hace un servicio sugerido (attrs.w), en claro. */

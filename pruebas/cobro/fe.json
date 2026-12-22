@@ -1,0 +1,5 @@
+{
+  "clase": {"entrada":"don","va":{"cents":5000,"dur":30,"a":{}},"cero":"no"},
+  "fijo": {"entrada":"tot","va":{"cents":100000,"a":{},"fun":true},"cero":"no","mal":[{"cents":100000,"a":{}},{"cents":40000,"a":{},"fun":true}]},
+  "curso": {"entrada":"curso","va":{"cents":5000,"dur":30,"a":{"sem":20}},"cero":"si","por":"el catecismo puede ser gratis","mal":[{"cents":5000,"a":{}}]}
+}
