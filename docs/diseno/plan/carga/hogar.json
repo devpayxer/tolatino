@@ -15315,7 +15315,7 @@
      }
     },
     {
-     "key": "limpieza_entre_huespedes",
+     "key": "limpieza_de_airbnb_o_renta_corta",
      "es": "Limpieza entre huéspedes",
      "en": "Cleaning between guests",
      "desc": {
@@ -15340,7 +15340,6 @@
        }
       ],
       "antes": {
-       "key": "limpieza_de_airbnb_o_renta_corta",
        "es": "Limpieza de Airbnb o renta corta",
        "en": "Airbnb or short-term rental cleaning"
       },

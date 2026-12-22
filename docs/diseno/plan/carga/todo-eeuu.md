@@ -9,7 +9,7 @@ Regla DG del fundador: «esto es un proyecto para todo estados unidos, no solo p
 
 ### Nombres de marca o empresa y reglas de un estado (22 dic, segunda pasada)
 
-Nombre visible genérico; la marca queda solo como alias de búsqueda. Los productos reales (Inca Kola, salsa Búfalo, leche Nido) se quedan: nombran lo que la gente busca. «Marketplace» del seguro médico es el mercado oficial (ACA) y se queda descrito.
+Nombre visible genérico; la marca queda solo como alias de búsqueda. En una lista ya cargada (Hogar, Auto, Fiestas, Iglesias) la clave del sugerido no cambia nunca, solo el nombre y los alias: cambiarla lo duplicaría al recargar. Los productos reales (Inca Kola, salsa Búfalo, leche Nido) se quedan: nombran lo que la gente busca. «Marketplace» del seguro médico es el mercado oficial (ACA) y se queda descrito.
 
 | Lista | Sub | Antes (ES / EN) | Después (ES / EN) | Nota |
 |---|---|---|---|---|
