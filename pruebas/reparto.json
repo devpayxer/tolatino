@@ -211,6 +211,7 @@
    "em-auto",
    "llanta-medida-ui",
    "pedforma",
+   "prd3-mayoreo-ui",
    "sqlsq2-repartidor",
    "vid001"
   ],
@@ -974,6 +975,7 @@
   "prd2-panel-ui": 60,
   "prd2-tiendas-ui": 60,
   "prd2-tiendas": 60,
+  "prd3-mayoreo-ui": 60,
   "prd3-mayoreo": 60,
   "pre-auto-dom": 60,
   "publica": 19,

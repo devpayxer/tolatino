@@ -28,6 +28,7 @@ export type MercPublico = {
   pro: boolean; ord: boolean; secciones: { id: string; name: Bi }[]; prods: ProdMerc[]; h: HerrMerc; edad21: boolean;
   /* C-008 · «Lo más pedido»: los que el mercado fija y los más pedidos en 30 días (pedidos terminados), como en el menú de Comida. */
   pop: string[];
+  may?: import("./mayoreo").CatalogoMayoreo | null; // P-3 · lo que este negocio vende al por mayor (lo pone la página)
   guardados: string[]; // 9t · los productos de este mercado que la persona guardó (lib/platos-guardados.ts)
 };
 

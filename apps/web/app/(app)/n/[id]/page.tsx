@@ -17,6 +17,7 @@ import { tiendaPublica } from "@/lib/rentas";
 import { horasApartado, pagoRecogerDe, tiendaMia, tiendaPopulares, tiendaVenta } from "@/lib/apartados";
 import { reglaPlan } from "@/lib/layaway";
 import { mercPublico } from "@/lib/merc-publico";
+import { catalogoMayoreo } from "@/lib/mayoreo";
 import { platosGuardadosDe } from "@/lib/platos-guardados";
 import { fiestaPublico } from "@/lib/fiestas-publico";
 import { transPublico } from "@/lib/trans-publico";
@@ -107,7 +108,12 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     // Profesionales (4k): el total (honorario + gobierno), la licencia y lo que no puede.
     f.cat === "NEG-PRO" ? proPublico(f.id) : Promise.resolve(null),
     // Mercados (4o): productos por libra, corte o punto, y si toma pedidos.
-    f.cat === "NEG-MERC" ? mercPublico(f.id, u?.id ?? null) : Promise.resolve(null),
+    f.cat === "NEG-MERC" ? Promise.all([mercPublico(f.id, u?.id ?? null), catalogoMayoreo(f.id, u?.id ?? null)]).then(([mp, may]) => {
+      // P-3 · Lo que va por caja sale en «Al por mayor», no en la lista de siempre.
+      if (!mp || !may) return mp;
+      const caja = new Set(may.productos.map((x) => x.id));
+      return { ...mp, may, prods: mp.prods.filter((p) => !caja.has(p.id)), pop: mp.pop.filter((x) => !caja.has(x)) };
+    }) : Promise.resolve(null),
     // Fiestas (4u): servicios con su forma de cobrar, el calendario real y «Tu fecha».
     f.cat === "NEG-FIESTA" ? fiestaPublico(f.id, u?.id ?? null) : Promise.resolve(null),
     // Transporte (4x): precio cerrado, la próxima salida con asientos y la licencia.

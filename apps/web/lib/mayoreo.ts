@@ -100,7 +100,7 @@ const leerCajas = async (c: Q, negocio: string, tz: string, userId: string | nul
      from items i join item_mayoreo m on m.item_id = i.id and m.enabled
     where i.business_id = $1 and i.module = 'shop' and i.removed_at is null and ($4::bigint[] is null or i.id = any($4::bigint[])) order by i.sort, i.id limit 300${ids ? " for update of i" : ""}`, [negocio, tz, userId, ids])).rows;
 
-export type CajaVista = { id: string; nombre: Bi; foto: string | null; cents: number; oferta: number | null; escalones: Escalon[]; porUnidad: number; empaque: string; trae: number; unidad: Bi; sueltas: boolean; min: number; tax: number;
+export type CajaVista = { id: string; nombre: Bi; foto: string | null; cents: number; oferta: number | null; was: number | null /* el precio de siempre, solo cuando la oferta en vivo lo baja */; escalones: Escalon[]; porUnidad: number; empaque: string; trae: number; unidad: Bi; sueltas: boolean; min: number; tax: number;
   quedan: number | null; puede: boolean; grupos: GrupoMerc[] };
 export type CatalogoMayoreo = { negocio: { id: string; nombre: string; dir: string }; minimo: number; minimoEntrega: number; soloNegocios: boolean; tieneComprador: boolean; tope: number; productos: CajaVista[]; dias: DiaMayoreo[];
   formas: { tarjeta: boolean; efectivo: boolean; tarjetaLocal: boolean }; recoger: boolean; entrega: { on: boolean; fee: number; gratis: number; motivo: Bi | null; dir: { id: string; label: string; street: string } | null }; cargos: ReglaCargos; responderH: number; cancelarH: number };
@@ -115,7 +115,7 @@ export async function catalogoMayoreo(negocio: string, userId: string | null): P
   return {
     negocio: { id: b.id, nombre: b.name, dir: b.casa ? "" : b.address ?? "" }, minimo: r.minimo, minimoEntrega: Math.max(r.minimo, b.min_order_cents), soloNegocios: r.soloNegocios, tieneComprador: !!comp && (!r.soloNegocios || !!comp.giro), tope: r.tope,
     productos: L.map((x) => { const grupos = gruposMerc(x.g), p = precioCaja(x.lista, x.escalones, x.min, x.oferta).cents;
-      return { id: x.id, nombre: x.name, foto: x.foto, cents: x.lista, oferta: x.oferta != null && x.oferta < x.lista ? x.oferta : null, escalones: x.escalones, porUnidad: porUnidad(p, x.trae), empaque: x.empaque, trae: x.trae, unidad: x.unidad, sueltas: x.sueltas, min: x.min, tax: x.tax,
+      return { id: x.id, nombre: x.name, foto: x.foto, cents: x.lista, oferta: x.oferta != null && x.oferta < x.lista ? x.oferta : null, was: x.oferta != null && x.oferta < x.lista ? x.lista : null, escalones: x.escalones, porUnidad: porUnidad(p, x.trae), empaque: x.empaque, trae: x.trae, unidad: x.unidad, sueltas: x.sueltas, min: x.min, tax: x.tax,
         quedan: x.stk === "none" ? null : x.left, puede: x.puede && !sinOpciones(grupos) && (x.stk === "none" || x.left >= x.min), grupos }; }),
     dias: await dias(c, r, b), formas: { tarjeta: r.app && T.on, efectivo: r.efectivo, tarjetaLocal: r.tarjetaLocal }, recoger: b.pickup,
     entrega: { on: b.delivery && r.app && T.on, fee: b.fee_cents, gratis: b.free_over_cents, motivo: E && !E.ok ? E.msg : null, dir: E?.ok ? { id: E.dir.id, label: E.dir.label, street: E.dir.street } : null },

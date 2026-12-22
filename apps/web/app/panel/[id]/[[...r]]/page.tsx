@@ -276,10 +276,17 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const mercOk = d.cat === "NEG-MERC" && (acc.partes.includes("all") || acc.partes.includes("ord"));
   if (ruta.det?.startsWith("merc:") && !mercOk) ruta.det = null;
   const mercDlv = d.cat === "NEG-MERC" && ruta.sec === "dlv"; // 9n · Entrega del mercado (la sección ya pidió la parte «dlv»)
-  const mped = mercOk || mercDlv ? await (async () => {
-    const M = await import("@/lib/mercado");
+  // P-3 · Al por mayor: los ajustes y «Vender por caja» viven en Tu herramienta (parte «Lo que vendes»); los pedidos, en Hoy.
+  const mayHerr = d.cat === "NEG-MERC" && ruta.sec === "mod" && catOk;
+  const mped = mercOk || mercDlv || mayHerr ? await (async () => {
+    const M = await import("@/lib/mercado"), W = await import("@/lib/mayoreo");
+    const reglas = mayHerr ? await W.reglasMayoreo(db(), d.id) : null;
+    const detMay = ruta.det?.startsWith("merc:") && mercOk ? await W.vistaMayoreo(ruta.det.slice(5), { negocio: d.id, equipo: !!acc.soloVer }) : null;
+    const tz = detMay ? (await db().query<{ tz: string }>(`select timezone as tz from cities where id = $1`, [d.city])).rows[0]?.tz : undefined;
+    const may = { tz, hoy: ruta.sec === "hoy" && mercOk ? await W.mayoreoPanel(d.id) : undefined, det: detMay, ...(reglas?.esMayorista ? { aj: reglas, prods: await W.productosMayoreo(d.id) } : {}) };
     if (ruta.sec === "hoy" && mercOk) await (await import("@/lib/cobros")).repararPagos(d.id).catch(() => undefined);
     return {
+      may,
       hoy: ruta.sec === "hoy" && mercOk ? await M.mercadoHoy(d.id) : undefined,
       det: ruta.det?.startsWith("merc:") && mercOk ? await M.vistaMercado(ruta.det.slice(5), { negocio: d.id, equipo: !!acc.soloVer }) : undefined,
       prods: ruta.det?.startsWith("merc:") && mercOk ? (await M.opcionesMercado(d.id, null))?.prods.filter((p) => p.puede).map((p) => ({ id: p.id, name: p.name, cents: p.cents, k: p.k })) : undefined,
