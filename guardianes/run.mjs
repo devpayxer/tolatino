@@ -2054,12 +2054,15 @@ const guardianes = {
   /* 4na. La app no vende tragos, botellas ni hookah, ni cobra el cover (Mercados 0064, fase4-noche §3): Noche solo tiene estas
      formas de servicio, y el alta no le ofrece Menú, Tienda ni Pedidos. */
   alcoholNoSeVende() {
-    const S = "apps/web/lib/servicios.ts", O = "apps/web/lib/onb/datos.ts";
-    if (existsSync(S)) {
-      const m = /export const KINDS_NOCHE = \[([^\]]*)\]/.exec(readFileSync(S, "utf8"));
-      const k = m ? [...m[1].matchAll(/"(\w+)"/g)].map((x) => x[1]).sort().join(",") : "";
-      if (k !== "cover,evento,fecha,lista,mesa,vip") falla("alcoholNoSeVende", S, 0, `Noche vende solo entrada, lista, mesa, VIP, noche especial y por fecha (hay: ${k || "nada"})`);
-    }
+    // 22 dic (contrato de formas de cobro) · La lista de Noche vive en lib/cobro/noche.ts (una sola línea «kinds») y limpiarNoche valida contra ELLA. Los seis
+    // valores son los mismos; se endurece: si falta el archivo, la línea o el enlace con el validador, falla (antes, sin el archivo no miraba nada).
+    const S = "apps/web/lib/cobro/noche.ts", SV = "apps/web/lib/servicios.ts", O = "apps/web/lib/onb/datos.ts";
+    const ms = existsSync(S) ? [...sinComent(S).matchAll(/\bkinds\b\s*:?\s*(\[[^\]]*\])?/g)] : [];
+    const k = ms.length === 1 && ms[0][1] ? ms[0][1].replace(/["\s[\]]/g, "").split(",").sort().join(",") : "";
+    if (k !== "cover,evento,fecha,lista,mesa,vip") falla("alcoholNoSeVende", S, 0, `Noche vende solo entrada, lista, mesa, VIP, noche especial y por fecha (hay: ${k || "nada"})`);
+    const sv = existsSync(SV) ? sinComent(SV) : "";
+    if (!/\nexport const KINDS_NOCHE: readonly string\[\] = NOCHE\.kinds;\n/.test(sv) || !/\nimport \{ NOCHE \} from "\.\/cobro\/noche";\n/.test(sv) || !/\n  if \(!KINDS_NOCHE\.includes\(k\)\) return \{ ok: false,/.test(sv))
+      falla("alcoholNoSeVende", SV, 0, "limpiarNoche valida contra la lista de lib/cobro/noche.ts (KINDS_NOCHE = NOCHE.kinds), sin otra al lado");
     if (existsSync(O)) {
       const m = /'NEG-NOCHE': \[([^\]]*)\]/.exec(readFileSync(O, "utf8"));
       if (m && /'(menu|shop|pedidos)'/.test(m[1])) falla("alcoholNoSeVende", O, 0, "el alta de Noche no ofrece Menú, Tienda ni Pedidos (la app no vende tragos)");
@@ -3109,7 +3112,7 @@ const guardianes = {
      21 dic (CA-2b, plan «catalogo-abierto» cambios 7, 11 y 15) · Lo mismo para TODA categoría, sin nombrar ninguna: (6) cada acción abre la subcategoría con
      abrir(), que lee categories.catalog_on «for share» DENTRO de la transacción y bloquea en el orden único (categoría → familias → subcategoría); perfil,
      agregar y editar no siguen con la experiencia apagada; (7) el perfil se valida contra las familias ENCENDIDAS de su categoría y contra lo que ella
-     acepta (formas de cobrar, ask, biz_fields: lib/catalogo-kinds.ts, server-only, la única lista), y la plantilla contra el perfil y las clases de su
+     acepta (formas de cobrar, ask, biz_fields: lib/catalogo-kinds.ts, server-only; las formas, de lib/cobro/<categoría>.ts), y la plantilla contra el perfil y las clases de su
      categoría; (8) lo común (catalogo-sub.ts, catalogo-sub-comun.ts) no tiene nada de una categoría: sin lista fija de familias, sin
      CATEGORIAS_CON_EXPERIENCIA en ningún lado. Que ningún perfil use una familia apagada o ajena lo mira la base (disparador de 0519) y la prueba
      pruebas/e2e/cat-abierto-motor.cjs (el guardián no tiene base). */
@@ -3147,6 +3150,8 @@ const guardianes = {
     if (/NEG-[A-Z]+/.test(as)) falla(G, AS, 0, "las acciones del catálogo no nombran categorías: lo que acepta cada una vive en lib/catalogo-kinds.ts y en la base");
     const lk = readFileSync(LK, "utf8"), l = sinComent(L), lc = sinComent(LC);
     if (!/^import "server-only";/.test(lk)) falla(G, LK, 0, "lo que acepta cada categoría se lee solo en el servidor");
+    // 22 dic (contrato de formas de cobro) · Las formas salen de lib/cobro/<categoría>.ts, el archivo que lee también el validador del motor (guardián formaConMotor).
+    if (!/\nexport const kindsDe = \(cat: string\): readonly string\[\] => KINDS_CAT\[cat\] \?\? \[\];\n/.test(sinComent(LK)) || !/\nimport \{ COBROS \} from "\.\/cobro\/indice";\n/.test(sinComent(LK))) falla(G, LK, 0, "kindsDe da las formas de lib/cobro/indice.ts (COBROS) y nada a una categoría que no está");
     const vp = cuerpoFn(l, "validarPerfil");
     if (!/!r\.familias\.includes\(familia\)/.test(vp) || !/!r\.kinds\.includes\(k\)/.test(vp) || !/!r\.biz\.includes\(x\)/.test(vp) || !/r\.ask\.includes\(k\)/.test(vp)) falla(G, L, 0, "validarPerfil debe validar familia, formas de cobrar, ask y biz_fields contra las reglas de la categoría");
     if (!/!r\.modulos\.includes\(mod\)/.test(cuerpoFn(l, "validarPlantilla"))) falla(G, L, 0, "validarPlantilla debe aceptar solo las clases de plantilla (servicio, plato, producto) de su categoría");
@@ -10499,7 +10504,7 @@ const guardianes = {
      Solo mira los dobles escritos en el sitio (objeto literal sin «...»). Al revés (alreves9a): quitar un doble de barr9t9b. */
   dobleDeCadaImport() {
     const G = "dobleDeCadaImport";
-    const AUTO = /(^|\/)(barrido-uno|periodo-pro|origen-pruebas|dinero-comun|llave-sql|su-persona|dos-idiomas|idioma|llaves-proveedores|borde|formato-imagen|entorno|acceso-db|margenes-calculo|drive-dinero-calculo|drive-dinero|drive-clases|destino-eeuu)$/; // destino-eeuu (S-11): la carga ts-servidor.cjs (pura, sin importaciones) · drive-clases (9dd-4): la carga ts-servidor.cjs (pura, sin importaciones) · margenes-calculo y drive-dinero-calculo: las carga ts-servidor.cjs (puras, sin importaciones); drive-dinero: su doble «Drive apagado» (9dd-2)
+    const AUTO = /(^|\/)(barrido-uno|periodo-pro|origen-pruebas|dinero-comun|llave-sql|su-persona|dos-idiomas|idioma|llaves-proveedores|borde|formato-imagen|entorno|acceso-db|margenes-calculo|drive-dinero-calculo|drive-dinero|drive-clases|destino-eeuu|cobro\/[a-z]+)$/; // cobro/<categoría> (22 dic, contrato de formas de cobro): los carga ts-servidor.cjs, datos puros · destino-eeuu (S-11): la carga ts-servidor.cjs (pura, sin importaciones) · drive-clases (9dd-4): la carga ts-servidor.cjs (pura, sin importaciones) · margenes-calculo y drive-dinero-calculo: las carga ts-servidor.cjs (puras, sin importaciones); drive-dinero: su doble «Drive apagado» (9dd-2)
     const archivos = [], andar = (d) => { for (const f of readdirSync(d)) { const p = `${d}/${f}`; if (f === "node_modules") continue; if (statSync(p).isDirectory()) andar(p); else if (f.endsWith(".cjs")) archivos.push(p); } };
     andar("pruebas");
     let vistos = 0;
@@ -39538,7 +39543,7 @@ function noticiasComunReal(G, C) {
    nombre, o con un nombre que ya tiene un método de este objeto u otro fragmento, para TODOS los guardianes (código 2, con el motivo), con o sin
    --solo; y un guardián de ORDEN_FRAGMENTOS sin su fragmento, también (un guardián no se quita borrando su archivo). Van donde está el método lugarDeLosFragmentos:
    primero los de ORDEN_FRAGMENTOS en ese orden (el de siempre), después los nuevos por nombre de archivo. Al revés: pruebas/alreves/alrevesFragmentos.cjs. */
-const ORDEN_FRAGMENTOS = Object.freeze(["alcoholDinero", "alcoholVentaDecidida", "alcoholSoloConLicencia", "alcoholLleva", "alcoholPantallas", "alcoholPanelYAdmin", "alcoholFinal", "alcoholRamp", "pruebasFirmes", "huecosEnPrivado", "baseSeCuidaSola", "ubicacionConSenales", "vigiaPorOidc", "simbolizarAparte", "comunidadEnVivo"]);
+const ORDEN_FRAGMENTOS = Object.freeze(["alcoholDinero", "alcoholVentaDecidida", "alcoholSoloConLicencia", "alcoholLleva", "alcoholPantallas", "alcoholPanelYAdmin", "alcoholFinal", "alcoholRamp", "pruebasFirmes", "huecosEnPrivado", "baseSeCuidaSola", "ubicacionConSenales", "vigiaPorOidc", "simbolizarAparte", "comunidadEnVivo", "formaConMotor"]);
 const DEPENDENCIAS_DE_FRAGMENTO = () => ({ readFileSync, readdirSync, existsSync, falla, ultimaFn, sinComent, codigo, archivos });
 async function cargarFragmentos() {
   const dir = new URL("./fragmentos/", import.meta.url), problemas = [], cargados = new Map();

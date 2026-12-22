@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /* 18 dic · Catálogo por subcategoría: de packages/db/catalogo/<categoría>.json sale la migración de contenido (familias, perfiles y sugeridos).
    CA-2b (21 dic, plan «catalogo-abierto») · Sirve a CUALQUIER categoría: el archivo dice su «categoria» (NEG-<CAT>) y lo que acepta sale de
-   apps/web/lib/catalogo-kinds.ts (la única lista: formas de cobrar por categoría, claves de ask y de biz_fields). Determinista y sin red. Valida antes
+   apps/web/lib/cobro/<categoría>.ts (formas de cobrar) y apps/web/lib/catalogo-kinds.ts (claves de ask y de biz_fields). Determinista y sin red. Valida antes
    de escribir (falla con el detalle):
      · familias (opcional): [{key ^[a-z0-9_]{2,40}$, es 2–40, en ≤ 40}] → catalog_families (0519). Las familias válidas de un perfil son las del JSON
        más las que ya cargó una migración para esa categoría (Auto: las 10 de 0519);
@@ -25,6 +25,7 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { siguienteMigracion } from "../estado.mjs";
+import { cargarCobro } from "./cobro.mjs";
 
 const RAIZ = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const DM = join(RAIZ, "packages/db/migrations");
@@ -41,34 +42,19 @@ const PQ = ["flota", "traslado"]; // ask.pq: la misma regla que subcategory_prof
 const UNIDADES = ["u", "lb", "hora", "dia", "semana", "mes", "persona"], SHOP_KINDS = ["peso", "unid", "plato", "talla", "plan", "serv"]; // items (0022, 0064)
 const leer = (r) => readFileSync(join(RAIZ, r), "utf8");
 
-// ── Lo que acepta cada categoría: apps/web/lib/catalogo-kinds.ts, siguiendo cada entrada a la lista del validador de su motor ──────────
-const ARCH = ["apps/web/lib/catalogo-kinds.ts", "apps/web/lib/servicios.ts", "apps/web/lib/inscripciones-comun.ts", "apps/web/lib/oficios.ts"].map((r) => [r, leer(r)]);
-const lista = (txt) => [...txt.matchAll(/"([a-z_]+)"/g)].map((m) => m[1]);
-function resolver(expr) {
-  const [nom, campo] = expr.trim().split(".");
-  for (const [r, t] of ARCH) {
-    const m = new RegExp(`export const ${nom}\\b[^=]*= ([\\[{])`).exec(t);
-    if (!m) continue;
-    const ini = m.index + m[0].length - 1, cierra = m[1] === "[" ? "]" : "}";
-    let fin = ini, prof = 0;
-    for (; fin < t.length; fin++) { if (t[fin] === m[1]) prof++; else if (t[fin] === cierra && --prof === 0) break; }
-    const cuerpo = t.slice(ini + 1, fin);
-    if (!campo) return lista(cuerpo);
-    const c = new RegExp(`\\b${campo}: \\[([^\\]]*)\\]`).exec(cuerpo);
-    if (c) return lista(c[1]);
-    throw new Error(`no encuentro ${expr} en ${r}`);
-  }
-  throw new Error(`no encuentro ${nom} (catalogo-kinds.ts la nombra) en ${ARCH.map((a) => a[0]).join(", ")}`);
+// ── Lo que acepta cada categoría: las formas de cobro, cargadas de apps/web/lib/cobro/<categoría>.ts (cobro.mjs); ask y biz_fields, de catalogo-kinds.ts ──
+const KINDS_CAT = Object.fromEntries(cargarCobro(RAIZ).COBROS.map((c) => [c.cat, c.kinds]));
+const ck = leer("apps/web/lib/catalogo-kinds.ts");
+function resolver(nom) { // una lista de catalogo-kinds.ts (ASK_AUTO, ASK_COMUN)
+  const m = new RegExp(`export const ${nom} = \\[([^\\]]*)\\]`).exec(ck);
+  if (!m) throw new Error(`no encuentro ${nom} en apps/web/lib/catalogo-kinds.ts`);
+  return [...m[1].matchAll(/"([a-z_]+)"/g)].map((x) => x[1]);
 }
-const ck = ARCH[0][1];
-const kindsCatTxt = /export const KINDS_CAT[^=]*= \{([\s\S]*?)\n\};/.exec(ck)?.[1];
-if (!kindsCatTxt) throw new Error("no encuentro KINDS_CAT en apps/web/lib/catalogo-kinds.ts");
-const KINDS_CAT = Object.fromEntries([...kindsCatTxt.matchAll(/"(NEG-[A-Z]+)": ([A-Za-z_.]+)/g)].map((m) => [m[1], resolver(m[2])]));
 const ternario = (fn) => { const m = new RegExp(`export const ${fn} = \\(cat: string\\)[^=]*=> \\(?cat === "(NEG-[A-Z]+)" \\? ([^:]+) : ([^;)]+)\\)?;`).exec(ck); if (!m) throw new Error(`no encuentro ${fn} en catalogo-kinds.ts`); return { cat: m[1], si: m[2].trim(), no: m[3].trim() }; };
 const ASK_CAT = ternario("askDe"), BIZ_CAT = ternario("bizDe"), MIN_CAT = ternario("kindsMinDe");
 
 // Las claves de attrs salen de oficios.ts (lo que limpiarOficio acepta); las de biz_fields de Auto, de ESP (catalogo-auto-comun.ts).
-const of = ARCH[3][1];
+const of = leer("apps/web/lib/oficios.ts");
 const attrsTxt = /export type Attrs = \{([\s\S]*?)\n\};/.exec(of)?.[1];
 if (!attrsTxt) throw new Error("no encuentro el tipo Attrs en apps/web/lib/oficios.ts");
 const ATTRS = [...attrsTxt.matchAll(/([a-z]+)\?:/g)].map((m) => m[1]);

@@ -1,0 +1,10 @@
+{
+  "fijo": {"va":{"cents":5000,"dur":30,"a":{}},"cero":"si","por":"limpiarOficio deja el precio fijo de Auto en $0; sin precio no sale (tienePrecio, CON_PRECIO_CATALOGO)"},
+  "desde": {"va":{"cents":5000,"dur":30,"a":{}},"cero":"no"},
+  "cotiza": {"va":{"cents":0,"dur":30,"a":{"rng":[5000,9000]}},"da":5000,"cero":"aparte","por":"el precio es el «desde» de su rango","mal":[{"cents":5000,"dur":30,"a":{}},{"cents":5000,"dur":30,"a":{"rng":[9000,5000]}}]},
+  "diag": {"va":{"cents":5000,"dur":30,"a":{}},"cero":"no","mal":[{"cents":0,"dur":30,"a":{"alt":0}}]},
+  "lav": {"va":{"cents":0,"dur":30,"a":{"sz":[2000,3000,4000]}},"da":2000,"cero":"aparte","por":"el precio es el del tamaño más chico","mal":[{"cents":5000,"dur":30,"a":{"sz":[2000,3000,0]}}]},
+  "goma": {"va":{"cents":5000,"dur":30,"a":{}},"cero":"si","por":"como el fijo: sin precio no sale (tienePrecio)"},
+  "insp": {"va":{"cents":5000,"dur":30,"a":{}},"cero":"si","por":"como el fijo: sin precio no sale (tienePrecio)"},
+  "grua": {"va":{"cents":5000,"dur":30,"a":{}},"cero":"si","por":"como el fijo: sin precio no sale (tienePrecio)"}
+}
