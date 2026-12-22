@@ -8,7 +8,7 @@ import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type ComponentType } from "react";
-import { etiquetaGrupo, fechaCorta, FORMA, LINEA_EDU, usdI, VOC } from "@/lib/inscripciones-comun";
+import { etiquetaGrupo, fechaCorta, FORMA, LINEA_EDU, usdI as usdB, VOC } from "@/lib/inscripciones-comun";
 import { DONATIVO, LINEA_FE } from "@/lib/fe-comun";
 import { AVISO_NOTA, FRANJAS, diaVis, type Franja } from "@/lib/visitas-inm-comun";
 import { contratoTexto } from "@/lib/deporte-comun";
@@ -33,6 +33,8 @@ export function Inscribirme({ b, es, pago, yo, grupo0, banda0 }: { b: BookingIns
   const E2 = (a: string, z: string) => dosIdiomas(es, a, z);
   const router = useRouter();
   const s = b.svc, nm = (x: { es: string; en: string } | null | undefined) => (x ? (es ? x.es : x.en || x.es) : ""), V = VOC[b.rubro];
+  // CZ (0536) · Lo marcado «Gratis» se dice «Gratis», nunca «$0».
+  const usdI = (c: number) => (s.gratis && !c ? E2("Gratis", "Free") : usdB(c));
   const usaBanda = b.bandas.length > 0;
   const libreG = (g: BookingInsc["grupos"][number]) => g.libres > 0 || g.mia;
   const [paso, setPaso] = useState(0), [para, setPara] = useState<Para>(b.para[0]!), [tutor, setTutor] = useState(false);
@@ -92,7 +94,7 @@ export function Inscribirme({ b, es, pago, yo, grupo0, banda0 }: { b: BookingIns
   };
   const sigue = () => { if (!okPaso) return; if (paso === 2) return void enviar(); setPaso(paso + 1); window.scrollTo({ top: 0 }); };
   const TT = [E2("Para quién", "Who it is for"), b.fecha ? E2("Fecha", "Date") : usaBanda ? E2("Edad y cupo", "Age and opening") : b.necesitaGrupo ? E2(`Elige el ${V.grupo.es}`, `Pick the ${V.grupo.en}`) : E2("Cuándo empiezas", "When you start"), E2("Revisa y envía", "Review and send")];
-  const precioL = fe ? (s.cents ? `${E2("Donativo sugerido", "Suggested donation")} ${usdI(s.cents)}` : E2("Gratis", "Free")) : `${usdI(s.cents)} ${nm(FORMA[s.k].por)}`;
+  const precioL = fe ? (s.cents ? `${E2("Donativo sugerido", "Suggested donation")} ${usdI(s.cents)}` : E2("Gratis", "Free")) : s.gratis ? E2("Gratis", "Free") : `${usdI(s.cents)} ${nm(FORMA[s.k].por)}`;
 
   // ── Bloques ──
   const lineaNota = <div className="flex items-start gap-2.5 rounded-[14px] bg-action/[.07] px-3.5 py-3"><span className="grid flex-none pt-px"><Icon name="check" size={16} color="var(--tl-action)" /></span><span className="text-pretty text-[12.5px] font-bold leading-[1.45] text-action-hover">{linea}</span></div>;
@@ -163,7 +165,7 @@ export function Inscribirme({ b, es, pago, yo, grupo0, banda0 }: { b: BookingIns
         <div className="text-[12px] font-medium leading-[1.5] text-ink/60">{E2("La oficina te confirma el día y la hora, o te propone otra fecha.", "The office confirms the day and time, or proposes another date.")}</div>
       </> : usaBanda ? <>
         <div className={K}>{E2("EDAD · CUPOS", "AGE · OPENINGS")}</div>
-        <div role="radiogroup" aria-label={E2("Edad", "Age")} className="flex flex-col gap-2">{b.bandas.map((x) => opcion(x.id, banda === x.id, x.libres > 0 || x.mia, nm(x.label), s.k === "semana" ? `${usdI(s.cents)} ${nm(FORMA.semana.por)}` : precioL, libresL(x.libres, x.mia), () => setBanda(x.id)))}</div>
+        <div role="radiogroup" aria-label={E2("Edad", "Age")} className="flex flex-col gap-2">{b.bandas.map((x) => opcion(x.id, banda === x.id, x.libres > 0 || x.mia, nm(x.label), s.k === "semana" && !s.gratis ? `${usdI(s.cents)} ${nm(FORMA.semana.por)}` : precioL, libresL(x.libres, x.mia), () => setBanda(x.id)))}</div>
       </> : b.necesitaGrupo ? <>
         <div className={K}>{E2("GRUPOS · EMPIEZA", "GROUPS · STARTS")}</div>
         {b.grupos.length ? <div role="radiogroup" aria-label={E2("Grupo", "Group")} className="flex flex-col gap-2">{b.grupos.map((g) => opcion(g.id, grupo === g.id, libreG(g), nm(g.label) || etiquetaGrupo(g.dows, g.min, es),
@@ -193,7 +195,7 @@ export function Inscribirme({ b, es, pago, yo, grupo0, banda0 }: { b: BookingIns
       <div className="px-[15px] py-0.5">{filas.map(([k, v2], n) => <div key={k} className={`flex justify-between gap-3.5 py-[11px] ${n ? "border-t border-ink/[.06]" : ""}`}><span className="flex-none pt-0.5 font-mono text-[9px] font-bold tracking-[0.14em] text-ink/60">{k}</span><span className="text-right text-[12.5px] font-bold leading-[1.45]">{v2}</span></div>)}</div>
     </div>
   );
-  const enLugar = fe ? (s.cents ? nm(DONATIVO) : E2("Es gratis.", "It is free.")) : curso ? (b.matLocal ? E2(`Matrícula de ${usdI(b.matLocal)} y el resto (${usdI(resto)}) en la escuela.`, `${usdI(b.matLocal)} fee and the rest (${usdI(resto)}) at the school.`) : resto > 0 ? (plan ? E2(`El resto (${usdI(resto)}) en ${b.plan} pagos sin intereses, en la escuela.`, `The rest (${usdI(resto)}) in ${b.plan} interest-free payments, at the school.`) : E2(`El resto (${usdI(resto)}) en la escuela el primer día.`, `The rest (${usdI(resto)}) at the school on day one.`)) : E2("Nada más.", "Nothing else."))
+  const enLugar = s.gratis ? E2("Es gratis.", "It is free.") : fe ? (s.cents ? nm(DONATIVO) : E2("Es gratis.", "It is free.")) : curso ? (b.matLocal ? E2(`Matrícula de ${usdI(b.matLocal)} y el resto (${usdI(resto)}) en la escuela.`, `${usdI(b.matLocal)} fee and the rest (${usdI(resto)}) at the school.`) : resto > 0 ? (plan ? E2(`El resto (${usdI(resto)}) en ${b.plan} pagos sin intereses, en la escuela.`, `The rest (${usdI(resto)}) in ${b.plan} interest-free payments, at the school.`) : E2(`El resto (${usdI(resto)}) en la escuela el primer día.`, `The rest (${usdI(resto)}) at the school on day one.`)) : E2("Nada más.", "Nothing else."))
     : s.cents ? E2(`${precioL}, en el lugar.`, `${precioL}, at the place.`) : E2("Gratis si calificas; el lugar te dice.", "Free if you qualify; the place tells you.");
   const pay = {
     screenLabel: "Inscripción · pago", priceLabel: E2("PRECIO", "PRICE"), lines: [{ label: nm(s.name), value: s.cents ? precioL : E2("Gratis", "Free") }],

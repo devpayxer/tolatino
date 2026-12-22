@@ -9,6 +9,7 @@ import type { Ask, Cta, Pide } from "./catalogo-sub";
 import type { Attrs, Bi } from "./oficios";
 import { EMER_AUTO } from "./solicitudes";
 import { valor } from "./config";
+import { topesDe, type ReglaDeposito, type Topes } from "./total-servicio";
 
 /* La ficha de un taller (Auto) o un servicio del hogar (Hogar) para el cliente (Fase 4 · 4b). Diseño: neg-auto-book.js
    (TLAutoBook: svcs, sheetVals, compat, depOf, Mi vehículo) y neg-hogar-book.js (TLHogarBook: Mi casa, zona, inquilino).
@@ -29,12 +30,12 @@ export type OficioPub = { id: string; sec: string | null; name: Bi; desc: Bi; k:
 export type AskPub = { veh: Pide; vin: Pide; fotos: Pide; ubic: Pide | null; sintomas: boolean; seguro: boolean };
 const askPub = (a: Ask | null): AskPub => ({ veh: a?.veh ?? "req", vin: a?.vin ?? "no", fotos: a?.fotos ?? "opt", ubic: a?.ubic ?? null, sintomas: a?.sintomas !== false, seguro: a?.seguro === true });
 export type { Vehiculo };
-export type Casa = { id: string; dir: string; label: string | null; kind: string; tenure: string; beds: number | null; baths: number | null; sqft: number | null; year: string | null; pets: string | null;
+export type Casa = { /* DG · los topes del depósito con esta casa y este negocio */ topes: Topes; id: string; dir: string; label: string | null; kind: string; tenure: string; beds: number | null; baths: number | null; sqft: number | null; year: string | null; pets: string | null;
   heat: string | null; heatAge: string | null; wh: string | null; whAge: string | null; access: string | null; def: boolean; millas: number | null; enZona: boolean };
 export type PolPub = { auto: boolean; resp: number; dep: number; cxh: number; exp: number; kinds: string[]; bigOver: number | null; big: number | null; min: number | null };
 export type OficiosPublico = {
   rubro: Rubro; negocio: { id: string; nombre: string; direccion: string | null; alConfirmar: boolean; telefono: string | null; foto: string | null };
-  secciones: { id: string; name: Bi }[]; servicios: OficioPub[]; pol: PolPub; can: boolean; off: "pausa" | "tope" | "apagado" | null;
+  secciones: { id: string; name: Bi }[]; servicios: OficioPub[]; pol: PolPub; topes: Topes; can: boolean; off: "pausa" | "tope" | "apagado" | null;
   /* 9n · Cotizaciones en pausa (modules_off.cot): sin «Pedir pre-estimado» ni «Pedir a hasta 3». */
   cotOff: boolean;
   /* C-2a · Los interruptores globales de Auto (sol_pq_auto: «Pedir a hasta 3»; sol_pz: «Preguntar por una pieza»): true = apagado, la ficha no ofrece la entrada. */
@@ -97,7 +98,7 @@ export async function oficiosPublico(negocio: string, userId: string | null): Pr
   const tenure = rubro === "hogar" && (fv.includes("dueno") || fv.includes("land") || fv.includes("inq")) ? ["inq", "dueno", "land"].filter((x) => fv.includes(x)) : null;
   return {
     rubro, negocio: { id: b.id, nombre: b.name, direccion: b.address, alConfirmar: b.alConfirmar, telefono: b.phone, foto: b.foto }, secciones: S.rows, servicios: I.rows.map(({ cta, perfil, ask, ...s }) => ({ ...s, opts: Array.isArray(s.opts) ? s.opts : [], ...(cta ? { cta } : {}), ...(perfil ? { ask: askPub(ask) } : {}), ...(s.k === "grua" ? { desp: despacha(s) } : {}) })),
-    pol: P.rows[0] ?? { auto: false, resp: 30, dep: 0, cxh: 2, exp: 2, kinds: [], bigOver: null, big: null, min: null }, can: offC === null, off: offC, cotOff: enPausa(off, "cot"), solOff: { pq: (await valor("sol_pq_auto")) !== 1, pz: (await valor("sol_pz")) !== 1 },
+    pol: P.rows[0] ?? { auto: false, resp: 30, dep: 0, cxh: 2, exp: 2, kinds: [], bigOver: null, big: null, min: null }, topes: await topesDeposito(db(), negocio, null), can: offC === null, off: offC, cotOff: enPausa(off, "cot"), solOff: { pq: (await valor("sol_pq_auto")) !== 1, pz: (await valor("sol_pz")) !== 1 },
     tool: { ...(T.rows[0] ?? { rate: 9500, warrM: null, warrMi: null, cut: null, h24: false, eta: 60 }), zone: b.zone },
     compat: { veh: Array.isArray(at.veh) ? (at.veh as string[]) : null, mk: Array.isArray(at.mk) ? (at.mk as string[]) : null, tenure },
     vehiculos: userId && rubro === "auto" ? await misVehiculos(userId) : [], casas: userId && rubro === "hogar" ? await misCasas(userId, negocio) : [],
@@ -107,15 +108,18 @@ export async function oficiosPublico(negocio: string, userId: string | null): Pr
   };
 }
 
-/* El depósito de un servicio (diseño depOf): solo si el negocio pide; por forma de cobrar (vacío = todas); un monto más alto
-   desde el precio de «trabajo grande»; nunca en «sin cita», grúa, «desde» ni «se cotiza» más que el precio. */
-export function depositoDe(pol: PolPub, s: Pick<OficioPub, "k" | "a" | "gratis">, precio: number) {
-  if (s.gratis) return 0; // CZ · «Gratis» no retiene nada
-  if (!pol.dep || s.a?.walk || s.k === "grua" || s.k === "emer" || s.k === "plan") return 0;
-  if (pol.kinds?.length && !pol.kinds.includes(s.k)) return 0;
-  if (pol.min && precio < pol.min) return 0;
-  const amt = pol.big && pol.bigOver && precio >= pol.bigOver ? pol.big : pol.dep;
-  return precio > 0 && !["desde", "cotiza", "pres"].includes(s.k) ? Math.min(amt, precio) : amt;
+/* Decisión DG (0536) · Los topes del depósito que tocan a una visita: el estado del negocio y, si va a la casa del cliente, también el de esa casa (el servidor lo saca
+   de su dirección guardada: el estado que se puso al ubicarla, el de su código postal o el de su ciudad). La cuenta es depositoDe (lib/total-servicio.ts). */
+type Lee = { query: (t: string, p?: unknown[]) => Promise<{ rows: unknown[] }> };
+const ESTADO_DIR = `coalesce(a.state, estado_de_zip(a.zip), (select ec.state from cities ec where ec.id = a.city_id))`;
+const reglasDeposito = async (c: Lee, negocio: string) => (await c.query(`select r.scope, r.over_cents as over, r.max_num as num, r.max_den as den, r.status = 'on' as on
+   from deposit_rules r join businesses b on b.category_id = r.category_id where b.id = $1`, [negocio])).rows as ReglaDeposito[];
+export async function topesDeposito(c: Lee, negocio: string, casa: string | null): Promise<Topes> {
+  const R = await reglasDeposito(c, negocio);
+  if (!R.length) return [];
+  const e = (await c.query(`select ci.state as neg, (select ${ESTADO_DIR} from user_homes h join user_addresses a on a.id = h.address_id where h.id = $2::uuid) as casa
+     from businesses b join cities ci on ci.id = b.city_id where b.id = $1`, [negocio, casa])).rows[0] as { neg: string | null; casa: string | null } | undefined;
+  return topesDe(R, casa ? [e?.neg, e?.casa] : [e?.neg]);
 }
 
 /* ── Mi vehículo ── (21 dic, mandato D · D-1: la validación y la escritura viven en lib/vehiculos.ts; aquí, los nombres de antes) */
@@ -136,13 +140,14 @@ type Res = { ok: true; id: string } | { ok: false; msg: Bi };
 
 /* ── Mi casa (sobre una de Mis direcciones; la zona del negocio se mide en el servidor) ── */
 export async function misCasas(userId: string, negocio: string | null): Promise<Casa[]> {
-  return (await db().query<Casa>(
-    `select h.id::text, concat_ws(', ', a.street || coalesce(' ' || nullif(a.apt, ''), ''), a.zip) as dir, a.label, h.kind, h.tenure, h.beds, h.baths::float as baths, h.sqft, h.year_band as year, h.pets, h.heat, h.heat_age as "heatAge",
+  const [r, R] = await Promise.all([db().query<Casa & { eNeg: string | null; eCasa: string | null }>(
+    `select ci.state as "eNeg", ${ESTADO_DIR} as "eCasa", h.id::text, concat_ws(', ', a.street || coalesce(' ' || nullif(a.apt, ''), ''), a.zip) as dir, a.label, h.kind, h.tenure, h.beds, h.baths::float as baths, h.sqft, h.year_band as year, h.pets, h.heat, h.heat_age as "heatAge",
             h.water_heater as wh, h.wh_age as "whAge", h.access_note as access, h.is_default as def,
             case when b.geo_publico is not null and a.geo is not null then round((ST_Distance(a.geo, b.geo_publico) / 1609.344)::numeric, 1)::float end as millas,
             coalesce(b.id is null or a.geo is null or b.geo_publico is null or ST_DWithin(a.geo, b.geo_publico, coalesce(b.service_radius_mi, 20) * 1609.344), true) as "enZona"
-       from user_homes h join user_addresses a on a.id = h.address_id left join businesses b on b.id = $2
-      where h.user_id = $1 and h.removed_at is null and a.removed_at is null order by h.is_default desc, h.created_at desc limit 10`, [userId, negocio])).rows;
+       from user_homes h join user_addresses a on a.id = h.address_id left join businesses b on b.id = $2 left join cities ci on ci.id = b.city_id
+      where h.user_id = $1 and h.removed_at is null and a.removed_at is null order by h.is_default desc, h.created_at desc limit 10`, [userId, negocio]), negocio ? reglasDeposito(db(), negocio) : []]);
+  return r.rows.map(({ eNeg, eCasa, ...x }) => ({ ...x, topes: topesDe(R, [eNeg, eCasa]) }));
 }
 export type CasaIn = { address: string; kind: string; tenure: string; beds?: number | null; baths?: number | null; sqft?: number | null; year?: string | null; pets?: string | null; heat?: string | null; heatAge?: string | null; wh?: string | null; whAge?: string | null; access?: string | null };
 export async function guardarCasa(userId: string, p: CasaIn): Promise<Res> {

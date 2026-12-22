@@ -197,9 +197,10 @@ const PONLE = 'Ponle tu precio para que salga en tu página.';
     await q(`update businesses set subcategory_ids = array[$2] where id = $1`, [H, hs]);
     r = await OFI.oficioGuardar(H, 'new', of({ k: 'emer', cents: 5000, gratis: true })); ok(r.ok === false && /no puede ser gratis/.test(msg(r)), `una emergencia no se marca gratis (${msg(r)})`);
     r = await OFI.oficioGuardar(H, 'new', of({ gratis: true, a: { x: [{ n: { es: 'Llave', en: '' }, p: 4500, m: 0 }] } })); ok(r.ok === false && /extras/.test(msg(r)), `ni lleva extras con precio (${msg(r)})`);
-    r = await OFI.oficioGuardar(H, 'new', of({ subcategory_id: null, gratis: true })); ok(r.ok && !(await fil(r.id)).g, 'un servicio propio sin subcategoría sigue como antes: a $0 sale y no lleva marca');
-    { const { depositoDe } = cargarApp('apps/web/lib/oficios-publico.ts', stubs), pol = { dep: 5000, kinds: [], min: null, big: null, bigOver: null };
-      ok(depositoDe(pol, { k: 'pres', a: {}, gratis: true }, 0) === 0 && depositoDe(pol, { k: 'pres', a: {} }, 0) === 5000, 'lo gratis no retiene depósito; lo demás, como hoy'); }
+    r = await OFI.oficioGuardar(H, 'new', of({ subcategory_id: null })); ok(r.ok && !(await fil(r.id)).g, 'un servicio propio sin subcategoría sigue como antes: a $0 sale y no lleva marca');
+    r = await OFI.oficioGuardar(H, 'new', of({ subcategory_id: null, gratis: true })); ok(r.ok && (await fil(r.id)).g, 'y si su dueño lo marca «Gratis», la lleva (0536)');
+    { const { depositoDe } = cargarApp('apps/web/lib/total-servicio.ts', stubs), pol = { dep: 5000, kinds: [], min: null, big: null, bigOver: null };
+      ok(depositoDe(pol, { k: 'pres', a: {}, gratis: true }, 0, []) === 0 && depositoDe(pol, { k: 'pres', a: {} }, 0, []) === 5000, 'lo gratis no retiene depósito; lo demás, como hoy'); }
 
     parte('5 · La tabla, no la vista');
     await q(`update items set price_cents = 0 where id = $1::bigint`, [s1]);

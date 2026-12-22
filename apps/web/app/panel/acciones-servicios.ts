@@ -16,7 +16,9 @@ import { fotosDeCatalogoOk } from "@/lib/fotos-catalogo";
 import { accesoPanel, type Acceso } from "@/lib/panel";
 import type { Res } from "./acciones";
 import { usd } from "@/lib/dinero-comun";
-import { tienePrecio, type Attrs } from "@/lib/oficios";
+import { rubroDe, tienePrecio, type Attrs } from "@/lib/oficios";
+import { puedeGratis } from "@/lib/oficios-texto";
+import { GRATIS_NO_COBRA, gratisCobra, peorCombinacion, sinCobros } from "@/lib/total-servicio";
 
 const no = (es: string, en: string): Res => ({ ok: false, mensaje: { es, en } });
 const SIN_ACCESO = no("No tienes acceso a esta parte del panel.", "You don’t have access to this part of the dashboard.");
@@ -44,7 +46,9 @@ async function auditar(c: PoolClient, a: Acceso, action: string, before: unknown
 /* ── Servicio: crear o guardar ── */
 export type ServicioIn = {
   name: string; en: string; desc: string; descEn: string; sec: string; newSec: string; price: number; desde: boolean; dur: number; buf: number;
-  foto: string | null; visible: boolean; extra: boolean; hacen: Record<string, number | null>; k?: string; a?: AttrsSP; opts: { t: string; tEn: string; o: { n: string; nEn: string; p: number; m: number }[] }[];
+  foto: string | null; visible: boolean; extra: boolean; hacen: Record<string, number | null>; k?: string; a?: AttrsSP;
+  /* 0536 · El dueño lo marcó «Gratis». Sin el campo, al editar se conserva. */
+  gratis?: boolean; opts: { t: string; tEn: string; o: { n: string; nEn: string; p: number; m: number }[] }[];
 };
 export async function servicioGuardar(negocio: string, itemId: string, p: ServicioIn): Promise<Res & { id?: string }> {
   let nuevoId: string | undefined;
@@ -54,19 +58,29 @@ export async function servicioGuardar(negocio: string, itemId: string, p: Servic
     const cents = ent(Number(p?.price) * 100, 0, 1_000_000, -1);
     // Doctores y Profesionales: la forma de cobrar decide si el precio puede ser $0 (gratis con tu seguro, consulta gratis…).
     const cat = (await c.query<{ cat: string }>(`select category_id as cat from businesses where id = $1`, [a.negocio.id])).rows[0]?.cat ?? "", rub = extra ? null : rubroSvc(cat);
+    // Los servicios de Auto y Hogar tienen su propio motor y sus propias reglas (oficioGuardar): por este camino no se escriben.
+    if (rubroDe(cat)) return no("Este servicio se edita en Servicios de tu taller o de tu oficio.", "Edit this service in your shop or trade Services.");
     let k: string | null = null, attrs: AttrsSP | null = null, cents2 = cents;
+    // CZ (0536) · «Gratis» es lo que el dueño marca, nunca un $0: solo en las formas que lo admiten y sin nada que cobre. Un precio mayor que $0 lo apaga.
+    const antesG = itemId !== "new" && ID.test(itemId) ? (await c.query<{ g: boolean }>(`select is_free as g from items where id = $2 and business_id = $1 and module = 'svc' for update`, [a.negocio.id, itemId])).rows[0]?.g === true : false;
+    const kG = rub === "fe" ? (p?.k === "curso" ? "curso" : p?.k === "gratis" ? "clase" : "don") : rub ? String(p?.k ?? "") : "", puedeG = !extra && puedeGratis(rub ?? "gen", kG);
+    if (p?.gratis === true && !puedeG) return no("Esa forma de cobrar no puede ser gratis.", "That way to charge can’t be free.");
+    const gratis = (p?.gratis === undefined ? antesG : p.gratis === true) && puedeG && cents === 0;
+    if (gratis && (p?.desde || gratisCobra(p?.a, p?.opts, Object.values(p?.hacen ?? {})))) return no(GRATIS_NO_COBRA.es, GRATIS_NO_COBRA.en);
     if (rub) {
       // Iglesias (4ia): el precio total es solo de las funerarias (el tipo sale de las subcategorías, como la herramienta) y llega a
       // $30,000, por encima del tope general; limpiarFe revisa el número sin redondearlo al tope.
       const fun = rub === "fe" ? (await (await import("@/lib/fe")).herramientaFe(a.negocio.id, c))?.kind === "fun" : false;
-      const v = rub === "fe" ? limpiarFe(p?.k, Math.round(Number(p?.price) * 100), p?.a, fun) : rub === "fiesta" ? limpiarFiesta(p?.k, cents, p?.a) : rub === "trans" ? limpiarTrans(p?.k, cents, p?.a) : rub === "noche" ? limpiarNoche(p?.k, cents, p?.a) : rub === "edu" || rub === "ninos" || rub === "dep" ? limpiarInsc(p?.k, cents, p?.a, rub) : limpiarSP(rub, p?.k, rub === "pro" && p?.k === "pct" ? Math.round(Number(p?.price) * 100) : cents, p?.a);
+      // Un servicio gratis se revisa como los demás (salidas, asientos, semanas…) con un precio de paso de $1 que nunca se guarda: queda en $0.
+      const cV = gratis ? 100 : cents, aV = gratis ? sinCobros(p?.a) : p?.a;
+      const v = rub === "fe" ? limpiarFe(p?.k, Math.round(Number(p?.price) * 100), p?.a, fun) : rub === "fiesta" ? limpiarFiesta(p?.k, cV, aV) : rub === "trans" ? limpiarTrans(p?.k, cV, aV) : rub === "noche" ? limpiarNoche(p?.k, cV, aV) : rub === "edu" || rub === "ninos" || rub === "dep" ? limpiarInsc(p?.k, cV, aV, rub) : limpiarSP(rub, p?.k, rub === "pro" && p?.k === "pct" ? Math.round(Number(p?.price) * 100) : cV, aV);
       if (!v.ok) return no(v.es, v.en);
-      k = v.k; attrs = v.a; cents2 = v.cents;
+      k = v.k; attrs = v.a; cents2 = gratis ? 0 : v.cents;
       // 6b · Noche especial: el evento tiene que ser de este negocio.
       if (rub === "noche" && k === "evento" && attrs.event_id && !(await c.query(`select 1 from events where id = $1::bigint and business_id = $2`, [attrs.event_id, a.negocio.id])).rowCount) return no("Ese evento no es de tu negocio.", "That event is not from your business.");
       // Noche: la entrada sigue al cover de «Esta noche» (no tiene precio propio).
       if (rub === "noche" && k === "cover") cents2 = (await c.query<{ c: number }>(`select coalesce((select cover_cents from noche_settings where business_id = $1), 0) as c`, [a.negocio.id])).rows[0]!.c;
-    } else if (cents < 0 || (!extra && cents === 0 && !Object.values(p?.hacen ?? {}).some((v) => (v ?? 0) > 0))) return no("Ponle precio.", "Set a price.");
+    } else if (cents < 0 || (!extra && !gratis && cents === 0 && !Object.values(p?.hacen ?? {}).some((v) => (v ?? 0) > 0))) return no("Ponle precio.", "Set a price.");
     const dur = ent(p?.dur, 5, 480, 30), buf = extra ? 0 : [0, 5, 10, 15].includes(Number(p?.buf)) ? Number(p.buf) : 0;
     // Revisión E (dinero), CA-2a · Un servicio con subcategoría o plantilla (el alta lo crea sin precio) no queda a la venta sin precio por este camino
     // genérico tampoco: la misma regla que oficioGuardar, servicioVisible y CON_PRECIO_CATALOGO (lib/oficios.ts tienePrecio), esté o no encendida la categoría.
@@ -75,7 +89,7 @@ export async function servicioGuardar(negocio: string, itemId: string, p: Servic
       const x = (await c.query<{ k: string; dur: number | null; a: Attrs }>(
         `select coalesce(i.svc_kind, 'fijo') as k, i.duration_min as dur, i.svc_attrs as a from items i
           where i.id = $2 and i.business_id = $1 and i.module = 'svc' and (i.subcategory_id is not null or i.template_id is not null) for update of i`, [a.negocio.id, itemId])).rows[0];
-      if (x && !tienePrecio(cat, k ?? x.k, cents2, dur, k ? (attrs as Attrs) : x.a)) return no("Ponle tu precio para que salga en tu página.", "Set your price so it shows on your page.");
+      if (x && !tienePrecio(cat, k ?? x.k, cents2, dur, k ? (attrs as Attrs) : x.a, gratis)) return no("Ponle tu precio para que salga en tu página.", "Set your price so it shows on your page.");
     }
     const foto = typeof p?.foto === "string" && /^(https?:\/\/|\/)[^\s"']{1,500}$/.test(p.foto) ? p.foto : null;
     // F3 · Una foto nueva: de media, visible, no privada (lib/fotos-catalogo.ts; el mismo criterio que los demás destinos públicos).
@@ -85,6 +99,12 @@ export async function servicioGuardar(negocio: string, itemId: string, p: Servic
       t: { es: txt(g?.t, 30), en: txt(g?.tEn, 30) },
       o: (Array.isArray(g?.o) ? g.o : []).slice(0, 5).map((o) => ({ n: { es: txt(o?.n, 30), en: txt(o?.nEn, 30) }, p: ent(Number(o?.p) * 100, -20000, 50000, 0), m: ent(o?.m, -120, 240, 0) })).filter((o) => o.n.es),
     })).filter((g) => g.t.es && g.o.length >= 2);
+    // La peor combinación (el precio más barato, también el de cada silla, con la opción más barata de cada grupo) nunca queda en $0 o menos.
+    if (!extra && k !== "pct") {
+      const sillas = Object.values(p?.hacen ?? {}).filter((v) => v !== -1).map((v) => (v == null ? cents2 : ent(Number(v) * 100, 0, 1_000_000, 0)));
+      const mal = peorCombinacion(sillas.length ? sillas : [cents2], opts);
+      if (mal) return no(mal.es, mal.en);
+    }
     // La categoría: una que ya existe, una nueva o «Extras».
     let sec: string | null = ID.test(String(p?.sec ?? "")) ? String(p.sec) : null;
     if (sec && !(await c.query(`select 1 from item_sections where id = $1 and business_id = $2 and module = 'svc' and removed_at is null`, [sec, a.negocio.id])).rowCount) sec = null;
@@ -92,18 +112,18 @@ export async function servicioGuardar(negocio: string, itemId: string, p: Servic
     if (!sec && nueva) sec = (await c.query<{ id: string }>(`insert into item_sections (business_id, module, name, sort) values ($1, 'svc', $2::jsonb, (select coalesce(max(sort), -1) + 1 from item_sections where business_id = $1 and module = 'svc')) returning id::text`,
       [a.negocio.id, JSON.stringify({ es: nueva, en: nueva })])).rows[0]!.id;
     if (!sec) return no("Elige la categoría.", "Pick the category.");
-    const vals = [a.negocio.id, sec, JSON.stringify({ es: name, en }), JSON.stringify({ es: desc, en: descEn }), cents2, dur, buf, !!p?.desde && !extra, JSON.stringify(opts), extra, foto ? [foto] : [], p?.visible !== false, k, JSON.stringify(attrs ?? {})];
+    const vals = [a.negocio.id, sec, JSON.stringify({ es: name, en }), JSON.stringify({ es: desc, en: descEn }), cents2, dur, buf, !!p?.desde && !extra, JSON.stringify(opts), extra, foto ? [foto] : [], p?.visible !== false, k, JSON.stringify(attrs ?? {}), gratis];
     let id = itemId;
     if (itemId === "new") {
       id = (await c.query<{ id: string }>(
-        `insert into items (business_id, module, section_id, name, descr, price_cents, duration_min, buffer_min, price_from, svc_opts, is_extra, photos, sell, svc_kind, svc_attrs, sort)
-         values ($1, 'svc', $2, $3::jsonb, $4::jsonb, $5, $6, $7, $8, $9::jsonb, $10, $11, $12, $13, $14::jsonb, (select coalesce(max(sort), -1) + 1 from items where business_id = $1 and module = 'svc')) returning id::text`, vals)).rows[0]!.id;
+        `insert into items (business_id, module, section_id, name, descr, price_cents, duration_min, buffer_min, price_from, svc_opts, is_extra, photos, sell, svc_kind, svc_attrs, is_free, sort)
+         values ($1, 'svc', $2, $3::jsonb, $4::jsonb, $5, $6, $7, $8, $9::jsonb, $10, $11, $12, $13, $14::jsonb, $15, (select coalesce(max(sort), -1) + 1 from items where business_id = $1 and module = 'svc')) returning id::text`, vals)).rows[0]!.id;
       nuevoId = id;
     } else {
       if (!ID.test(itemId)) return no("Ese servicio no existe.", "That service does not exist.");
       const u = await c.query(`update items set section_id = $2, name = $3::jsonb, descr = $4::jsonb, price_cents = $5, duration_min = $6, buffer_min = $7, price_from = $8, svc_opts = $9::jsonb, is_extra = $10, photos = $11, sell = $12,
-                               svc_kind = coalesce($13, svc_kind), svc_attrs = case when $13::text is null then svc_attrs else $14::jsonb end, updated_at = now()
-                               where id = $15 and business_id = $1 and module = 'svc' and removed_at is null and coalesce(svc_kind, '') not in ('renta', 'venta', 'auto')`, [...vals, itemId]); // una propiedad (4ib) se edita en Propiedades
+                               svc_kind = coalesce($13, svc_kind), svc_attrs = case when $13::text is null then svc_attrs else $14::jsonb end, is_free = $15, updated_at = now()
+                               where id = $16 and business_id = $1 and module = 'svc' and removed_at is null and coalesce(svc_kind, '') not in ('renta', 'venta', 'auto')`, [...vals, itemId]); // una propiedad (4ib) se edita en Propiedades
       if (!u.rowCount) return no("Ese servicio ya no está.", "That service is gone.");
     }
     // Noche: el depósito de la mesa o del VIP (lo que se retiene al pedirla en 4nc). Lo demás, sin depósito.
@@ -115,7 +135,7 @@ export async function servicioGuardar(negocio: string, itemId: string, p: Servic
     const hacen = Object.entries(p?.hacen ?? {}).filter(([k, v]) => UUID.test(k) && gente.includes(k) && v !== undefined);
     await c.query(`delete from staff_services where item_id = $1`, [id]); // tabla de relación (no historial): se reescribe entera
     for (const [k, v] of hacen) if (v !== -1) await c.query(`insert into staff_services (member_id, item_id, price_cents) values ($1, $2, $3)`, [k, id, v == null ? null : ent(Number(v) * 100, 0, 1_000_000, 0)]);
-    await auditar(c, a, itemId === "new" ? "servicio.crear" : "servicio.editar", null, { servicio: name, precio: usd(cents), dura: `${dur} min` });
+    await auditar(c, a, itemId === "new" ? "servicio.crear" : "servicio.editar", null, { servicio: name, precio: usd(cents2), ...(gratis ? { gratis: true } : {}), dura: `${dur} min` });
     return null;
   });
   return { ...r, id: nuevoId };

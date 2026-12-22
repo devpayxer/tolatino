@@ -67,7 +67,8 @@ export function resumenEdu(h: HerrEdu, es: boolean) {
   return [es ? `${h.abiertos} grupos abiertos` : `${h.abiertos} open groups`, es ? `${h.libres} cupos libres` : `${h.libres} seats left`, ...how, plan ? (es ? "con plan de pagos" : "with payment plan") : ""].filter(Boolean).join(" · ");
 }
 /* «$80 al mes» · «$3,900 el curso». */
-export const precioInsc = (cents: number, k: KindInsc, es: boolean) => `${usdI(cents)} ${es ? FORMA[k].por.es : FORMA[k].por.en}`;
+/* Un $0 (lo marcado «Gratis», o la guardería sin costo si calificas) nunca se escribe «$0». */
+export const precioInsc = (cents: number, k: KindInsc, es: boolean) => !cents ? (es ? "Gratis" : "Free") : `${usdI(cents)} ${es ? FORMA[k].por.es : FORMA[k].por.en}`;
 /* El plan de pagos sin intereses: «12 pagos de $517». */
 export function planTexto(cents: number, mat: number, n: number, es: boolean) {
   if (!n) return es ? "El resto el primer día" : "The rest on day one";

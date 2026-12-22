@@ -4,6 +4,7 @@
    (cómo se cobra, «Guárdame las piezas viejas», depósito). Hogar: 1 Tu casa (¿dónde es?, qué pasa, fotos) → 2 Franja de
    llegada de 2 h + ¿vas a estar en casa? → 3 Revisa y envía (permiso del landlord si alquilas). En el teléfono un paso a la
    vez; en escritorio, todo en una página con la columna de pago. Las horas y el precio los decide el servidor. */
+import { totalSinRecorte } from "@/lib/total-servicio";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useRef, useState, type ComponentType } from "react";
@@ -73,26 +74,29 @@ export function Visita({ op, svcId, inicial, es, pago, yo, pre = null, warr = nu
 
   // Precio y tiempo de lo elegido (la vista; el servidor recalcula al enviar).
   const szI = a.sz ? (tam ? (tam === "c" ? 0 : tam === "v" ? 2 : 1) : zSel) : null;
-  let total = a.sz && szI != null ? a.sz[szI]! : s.cents, dur = s.dur ?? 60;
+  let dur = s.dur ?? 60;
+  const cambios: number[] = [];
   const ol = s.opts.map((g, gi) => ({ g, o: g.o[inicial.opts[String(gi)] ?? -1] })).filter((x) => x.o);
-  ol.forEach((x) => { total += x.o!.p; dur += x.o!.m; });
+  ol.forEach((x) => { cambios.push(x.o!.p); dur += x.o!.m; });
+  // La misma regla que el servidor (lib/total-servicio.ts): sin un total válido no se puede enviar.
+  const conOp = totalSinRecorte(a.sz && szI != null ? a.sz[szI]! : s.cents, cambios), sinTotal = conOp === null;
+  let total = conOp ?? 0;
   const al = inicial.adds.map((k) => a.x?.[k]).filter(Boolean) as NonNullable<typeof a.x>;
   al.forEach((x) => { total += x.p; dur += x.m; });
   // 9n-4 · La visita de garantía (?warr=H-…): $0, sin depósito ni tarjeta (el servidor vuelve a mirar que la garantía es suya y sigue libre).
   // Con unidad, el total es el que devuelve el servidor para esa cantidad (la cuenta de aquí solo cubre el instante antes de que llegue).
   if (uni) total = H && !cargando && H.cents != null ? H.cents : (total - al.reduce((m, x) => m + x.p, 0)) * cant + al.reduce((m, x) => m + x.p, 0);
   if (warr) total = 0;
-  let dep = warr ? 0 : depositoVer(op, s, total);
-  if (!auto && total > 100000) dep = Math.min(dep, Math.floor(total / 3));
+  const dep = warr ? 0 : depositoVer(op, s, total, auto ? null : v.casa);
   const cp = auto ? (vehM === "no" ? null : compatVeh(op, v.veh, es)) : compatCasa(op, v.casa, es), dato = auto ? vehU : v.casa;
   const inq = !auto && v.casa?.tenure === "inq", desdeK = ["desde", "cotiza", "pres", "diag", "visita", "hora", "area"].includes(s.k);
   // B3 · Con perfil de subcategoría (solo Auto) el paso pide lo que el perfil dice; sin perfil, como siempre. El servidor vuelve a validar.
   const fotosM = P ? P.ask.fotos ?? (desdeK ? "opt" : "no") : desdeK ? "opt" : "no", sinto = P ? !!P.ask.sintomas : true;
-  const okVeh = vehM === "no" || (vehM === "opt" && !dato) || (!!dato && !!cp?.ok), okTam = !a.sz || szI != null, okFoto = fotosM !== "req" || fotos.length > 0, zonaOk = !!lugar && zona?.k === claveLugar(lugar) && zona.e === "ok", okLugar = !dom || !!pre?.lugar || zonaOk, ok0 = okVeh && okTam && okFoto && okLugar;
+  const okVeh = vehM === "no" || (vehM === "opt" && !dato) || (!!dato && !!cp?.ok), okTam = !a.sz || szI != null, okFoto = fotosM !== "req" || fotos.length > 0, zonaOk = !!lugar && zona?.k === claveLugar(lugar) && zona.e === "ok", okLugar = !dom || !!pre?.lugar || zonaOk, ok0 = !sinTotal && okVeh && okTam && okFoto && okLugar;
   const pideVin = !!P && !!P.ask.vin && P.ask.vin !== "no", verPlaca = !!P && P.ask.vin !== "no" && !!(vehU?.placa || vehU?.vin);
   // CZ · Lo que sale gratis se dice «Gratis»: nunca «$0», ni «Desde $0» (22 dic, revisión de Hogar).
-  const gratis = s.k !== "cotiza" && total === 0, totalV = s.k === "cotiza" ? E2("Se cotiza", "Quoted") : gratis ? E2("Gratis", "Free") : dinero(total);
-  const precioL = s.k === "cotiza" ? E2("Se cotiza", "Quoted") : `${["desde", "pres"].includes(s.k) && !gratis ? E2("Desde ", "From ") : ""}${s.k === "hora" && !gratis ? `${dinero(total)}/h` : total ? dinero(total) : E2("Gratis", "Free")}`;
+  const gratis = s.k !== "cotiza" && !sinTotal && total === 0, totalV = sinTotal ? E2("No disponible", "Not available") : s.k === "cotiza" ? E2("Se cotiza", "Quoted") : gratis ? E2("Gratis", "Free") : dinero(total);
+  const precioL = sinTotal ? E2("No disponible", "Not available") : s.k === "cotiza" ? E2("Se cotiza", "Quoted") : `${["desde", "pres"].includes(s.k) && !gratis ? E2("Desde ", "From ") : ""}${s.k === "hora" && !gratis ? `${dinero(total)}/h` : total ? dinero(total) : E2("Gratis", "Free")}`;
   const ymd = H?.dias[i]?.ymd ?? op.hoy, dowN = new Date(`${ymd}T12:00:00Z`).getUTCDay(), diaL = `${DL(es)[dowN]} ${Number(ymd.slice(8))}`;
   const dias = (H?.dias ?? []).map((d) => ({ id: `d${d.i}`, dow: d.i === 0 ? E2("HOY", "TODAY") : DOW(es)[d.dow], num: d.num, off: d.off }));
   const hora = auto && !dom; // a domicilio la cita es una franja de 2 h (como Hogar), no una hora
@@ -259,7 +263,7 @@ export function Visita({ op, svcId, inicial, es, pago, yo, pre = null, warr = nu
   const como: [string, string][] = auto ? [[E2("Hoy", "Today"), dep ? E2(`Depósito de ${dinero(dep)}; se descuenta del total.`, `${dinero(dep)} deposit; taken off the total.`) : E2("No se cobra nada.", "Nothing is charged.")],
     [E2("Antes de tocar el carro", "Before touching the car"), desdeK ? E2("Te llega el estimado línea por línea; apruebas solo lo que quieras.", "The estimate reaches you line by line; you approve only what you want.") : E2("El precio es el publicado.", "The price is the posted one.")],
     [dom ? E2("Al terminar", "When done") : E2("Al recogerlo", "At pickup"), E2("Se cobra lo final (nunca más de lo aprobado).", "The final amount is charged (never more than approved).")]]
-    : [[E2("Hoy", "Today"), dep ? E2(`Depósito de ${dinero(dep)}; se descuenta del total.`, `${dinero(dep)} deposit; taken off the total.`) : E2("$0. No se cobra nada.", "$0. Nothing is charged.")],
+    : [[E2("Hoy", "Today"), dep ? E2(`Depósito de ${dinero(dep)}; se descuenta del total.`, `${dinero(dep)} deposit; taken off the total.`) : gratis ? E2("No se cobra nada.", "Nothing is charged.") : E2("$0. No se cobra nada.", "$0. Nothing is charged.")],
       [E2("Al llegar", "On arrival"), desdeK ? E2("Revisa o mide y te manda el precio completo; tú decides.", "They check or measure and send the full price; you decide.") : E2("El precio cerrado, el publicado.", "The fixed price, as posted.")],
       [E2("Al terminar", "When done"), E2("Revisas el trabajo y se cobra lo final.", "You check the work and the final amount is charged.")]];
   const resumen = (
@@ -273,7 +277,7 @@ export function Visita({ op, svcId, inicial, es, pago, yo, pre = null, warr = nu
     screenLabel: "Booking · pago", priceLabel: E2("PRECIO", "PRICE"), lines: [{ label: nm(s.name), sub: ol.map((x) => `${nm(x.g.t)}: ${nm(x.o!.n).toLowerCase()}`).join(" · ") || undefined, value: precioL }, ...al.map((x) => ({ label: nm(x.n), value: dinero(x.p) }))],
     totalLabel: desdeK && !gratis ? E2("Desde", "From") : E2("Total del servicio", "Service total"), total: totalV, howLabel: E2("CÓMO SE COBRA", "HOW YOU PAY"),
     bar: dep > 0 && rest > 0 ? { a: dep, b: rest } : null,
-    rows: como.map(([label, sub], k) => ({ label, sub, value: k === 0 ? dinero(dep) : k === 2 && !desdeK ? dinero(rest) : "—", dot: k === 0 && dep ? "var(--tl-ink)" : "rgba(11,14,18,.18)", color: "var(--tl-ink)" })),
+    rows: como.map(([label, sub], k) => ({ label, sub, value: gratis && k !== 1 ? E2("Gratis", "Free") : k === 0 ? dinero(dep) : k === 2 && !desdeK ? dinero(rest) : "—", dot: k === 0 && dep ? "var(--tl-ink)" : "rgba(11,14,18,.18)", color: "var(--tl-ink)" })),
     card: necesitaTarjeta ? { screenLabel: "Booking · método de pago", kind: (yo && tarjeta ? "brand" : "none") as "brand" | "none", brand: tarjeta ? marcaB(tarjeta.marca) : "", label: yo && tarjeta ? tarjetaL(tarjeta) : !yo ? E2("Tu tarjeta", "Your card") : sinGuardadas ? E2("Agregar tarjeta", "Add a card") : E2("Elegir tarjeta", "Choose a card"),
       sub: !yo ? E2("Entra para elegir tu tarjeta", "Sign in to choose your card") : declinada && tarjeta?.pm === declinada ? E2("Tu banco la rechazó. Cambia de tarjeta.", "Your bank declined it. Change card.") : op.pol.auto ? (tarjeta ? E2("El depósito se cobra al confirmar", "Deposit charged on confirmation") : E2("Crédito o débito. El depósito se cobra al confirmar.", "Credit or debit. Deposit charged on confirmation.")) : (tarjeta ? E2("El depósito se retiene al enviar", "Deposit held when you send") : E2("Crédito o débito. El depósito se retiene al enviar.", "Credit or debit. Deposit held when you send.")),
       change: yo && tarjeta ? E2("Cambiar", "Change") : yo && sinGuardadas ? E2("Agregar", "Add") : E2("Elegir", "Choose"), onClick: () => (yo ? setHoja(true) : entrar()) } : null,
@@ -302,7 +306,7 @@ export function Visita({ op, svcId, inicial, es, pago, yo, pre = null, warr = nu
   const errorBox = error ? <div role="alert" data-pieza="error-envio" className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div> : null;
   const tarjetaL2 = sinGuardadas ? E2("Agregar tarjeta", "Add card") : E2("Elegir tarjeta", "Choose card");
   const enviarL = op.pol.auto ? E2("Confirmar cita", "Confirm booking") : E2("Enviar solicitud", "Send request");
-  const payK = dep ? (op.pol.auto ? E2("HOY PAGAS", "TODAY YOU PAY") : E2("HOY SE RETIENE", "HELD TODAY")) : E2("HOY", "TODAY"), payV = dinero(dep);
+  const payK = dep ? (op.pol.auto ? E2("HOY PAGAS", "TODAY YOU PAY") : E2("HOY SE RETIENE", "HELD TODAY")) : E2("HOY", "TODAY"), payV = !dep && gratis ? E2("Gratis", "Free") : dinero(dep);
   const label = auto ? "APP-NEG-AUTO-BOOKING" : "APP-NEG-HOGAR-BOOKING";
 
   return (

@@ -304,7 +304,7 @@ const casos = [
   // garantiaSinCargo: la garantía sin que el negocio la aceptara
   ['garantiaSinCargo', VI, "and h.wants = 'reponer' and h.decision = 'ok'", "and h.wants = 'reponer'"],
   // … la visita de garantía con depósito
-  ['garantiaSinCargo', VI, 'let dep = quien.cuenta && !warr ?', 'let dep = quien.cuenta ?'],
+  ['garantiaSinCargo', VI, 'const dep = quien.cuenta && !warr ?', 'const dep = quien.cuenta ?'],
   // … la visita de garantía con su precio
   ['garantiaSinCargo', VI, 'warr ? 0 : calc.cents, dep, warr ? "none"', 'calc.cents, dep, warr ? "none"'],
   // … la base deja dos garantías por solicitud

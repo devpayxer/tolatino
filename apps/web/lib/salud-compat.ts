@@ -7,7 +7,7 @@ export type Bi = { es: string; en: string };
 export type SeguroRef = { kind: "medicaid" | "medicare" | "chip" | "priv" | "none"; insurer: string | null; plan: string | null };
 export type CatSeguro = { key: string; kind: "pub" | "priv"; name: Bi; plans: { key: string; name: Bi }[] };
 export type Clinica = { ins: string[]; sin: boolean; cash: number; escala: boolean };
-export type SvcSalud = { k: string; cents: number; esc: boolean };
+export type SvcSalud = { k: string; cents: number; esc: boolean; gratis?: boolean };
 
 export function nombreSeguro(x: SeguroRef, cat: CatSeguro[], es: boolean): string {
   if (x.kind === "none") return es ? "Sin seguro" : "No insurance";
@@ -32,7 +32,7 @@ export function compat(c: Clinica, x: SeguroRef | null, cat: CatSeguro[], es: bo
 /* El precio de un servicio con el seguro de la persona (o sin él). */
 export function precioSalud(it: SvcSalud, c: Clinica, x: SeguroRef | null, es: boolean): { l: string; s: string; cubierta?: boolean } {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
-  if (it.k === "walk" && !it.cents) return { l: E2("Gratis", "Free"), s: "" };
+  if (it.gratis || (it.k === "walk" && !it.cents)) return { l: E2("Gratis", "Free"), s: "" };
   const acc = !!x && aceptan(c, x), pub = !!x && (x.kind === "medicaid" || x.kind === "chip");
   if (acc) return it.k === "free" || pub ? { l: usd(0), s: E2("CON TU SEGURO", "WITH YOUR INSURANCE"), cubierta: true } : { l: E2("Copago", "Copay"), s: E2("SEGÚN TU PLAN", "PER YOUR PLAN") };
   if (it.esc) return { l: `${E2("Desde ", "From ")}${usd(it.cents)}`, s: E2("SEGÚN TUS INGRESOS", "INCOME-BASED") };

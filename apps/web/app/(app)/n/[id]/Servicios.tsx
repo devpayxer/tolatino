@@ -16,6 +16,7 @@ type N = "Icon" | "Button" | "Tag" | "OptionGroup" | "AddOnRow" | "StaffPicker" 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { Icon, Button, Tag, OptionGroup, AddOnRow, StaffPicker, DepositNote, ReservationCard } = UI as unknown as Record<N, ComponentType<any>>;
 
+import { totalSinRecorte } from "@/lib/total-servicio";
 import { usd as __usd_dinero } from "@/lib/dinero-comun";
 export const dinero = __usd_dinero;
 export const durL = (m: number) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ""}`);
@@ -37,9 +38,13 @@ type Hoja = { svc: string; opts: Record<string, number>; adds: string[]; con: st
 export function precio(s: ServicioPub, extras: ServicioPub[], h: Pick<Hoja, "opts" | "adds">, persona: string | null) {
   const base = persona ? s.hacen.find((x) => x.id === persona)?.cents : null;
   let cents = base ?? s.cents, dur = s.dur;
-  s.opts.forEach((g, gi) => { const o = g.o[h.opts[String(gi)] ?? -1]; if (o) { cents += o.p; dur += o.m; } });
+  const cambios: number[] = [];
+  s.opts.forEach((g, gi) => { const o = g.o[h.opts[String(gi)] ?? -1]; if (o) { cambios.push(o.p); dur += o.m; } });
+  // Ningún total se recorta a $0 (lib/total-servicio.ts): si las opciones restan el precio entero o más, no hay total y no se puede pedir.
+  const conOp = totalSinRecorte(cents, cambios);
+  cents = conOp ?? 0;
   for (const id of h.adds) { const a = extras.find((z) => z.id === id); if (a) { cents += persona ? a.hacen.find((x) => x.id === persona)?.cents ?? a.cents : a.cents; dur += a.dur; } }
-  return { cents: Math.max(0, cents), dur: Math.max(5, dur), ok: base != null || !persona };
+  return { cents, dur: Math.max(5, dur), ok: conOp !== null && (base != null || !persona) };
 }
 export function citaUrl(negocio: string, h: Hoja) {
   const q = new URLSearchParams({ s: h.svc });
@@ -71,6 +76,7 @@ export function useSvc(cp: CitasPublica | null, es: boolean, sillaFija: string |
   const lista = cp.servicios.filter((s) => !persona || s.hacen.some((h) => h.id === persona.id));
   const item = (s: ServicioPub) => {
     const meta = [durL(s.dur).toUpperCase()];
+    if (s.gratis) return { id: s.id, name: nm(s.name), foto: s.foto, meta: meta.join(" · "), price: E2("Gratis", "Free") };
     let p: string;
     if (persona) p = dinero(s.hacen.find((h) => h.id === persona.id)?.cents ?? s.cents);
     else if (silla) {
@@ -253,20 +259,20 @@ export function SvcHoja({ v }: { v: Svc }) {
   }));
   const pros = v.silla ? cand.map((p) => {
     const pp = precio(s, cp.extras, q, p.id), nx = v.prx(p.id);
-    return { p, on: q.con === p.id, price: dinero(pp.cents), dep: p.dep ? `${E2("DEPÓSITO ", "DEPOSIT ")}${dinero(p.dep)}` : E2("SIN DEPÓSITO", "NO DEPOSIT"),
+    return { p, on: q.con === p.id, price: s.gratis && !pp.cents ? E2("Gratis", "Free") : dinero(pp.cents), dep: p.dep && !(s.gratis && !pp.cents) ? `${E2("DEPÓSITO ", "DEPOSIT ")}${dinero(p.dep)}` : E2("SIN DEPÓSITO", "NO DEPOSIT"),
       seat: p.silla ? `${v.w.silla} ${p.silla}`.toUpperCase() : "", meta: nx ? `${E2("PRÓX ", "NEXT ")}${v.nxL(nx)}`.toUpperCase() : "" };
   }) : [];
   const people = !v.silla && cp.pol.pick && cand.length > 1 ? cand.map((p) => { const nx = v.prx(p.id); return { id: p.id, name: p.corto, image: p.foto ?? undefined, next: nx ? (nx.i === 0 ? horaL(nx.m) : diaS(cp.hoy, nx.i, es)).toUpperCase() : "", soon: nx?.i === 0 }; }) : [];
   const pend = groups.find((g) => !g.done), needWho = v.silla && !q.con;
   const quien = own ? cp.gente.find((p) => p.id === own) ?? null : !v.silla ? cand[0] ?? null : null;
-  const dep = quien?.dep ?? 0;
+  const dep = s.gratis && !P.cents ? 0 : quien?.dep ?? 0;
   const depT = dep ? (quien?.auto ? E2(`Depósito de ${dinero(dep)}: se cobra al confirmar y se descuenta del total.`, `${dinero(dep)} deposit: charged on confirmation and taken off the total.`)
     : E2(`Depósito de ${dinero(dep)}: se retiene al enviar, se cobra cuando confirman y se descuenta del total. Si ${v.silla ? quien!.corto : cp.negocio.nombre} no confirma, se libera completo.`, `${dinero(dep)} deposit: held when you send, charged once confirmed and taken off the total. If ${v.silla ? quien!.corto : cp.negocio.nombre} does not confirm, it is fully released.`)) : "";
   const rango = (() => { const ps = cand.map((p) => precio(s, cp.extras, q, p.id).cents); const lo = Math.min(...ps), hi = Math.max(...ps); return lo === hi ? dinero(lo) : `${dinero(lo)}–${dinero(hi)}`; })();
-  const total = v.silla && !own ? rango : dinero(P.cents);
+  const total = !P.ok ? E2("No disponible", "Not available") : s.gratis && !P.cents ? E2("Gratis", "Free") : v.silla && !own ? rango : dinero(P.cents);
   const stfName = !v.silla && q.con && q.con !== "any" ? cp.gente.find((p) => p.id === q.con)?.corto : null;
-  const cta = pend ? `${E2("Elige: ", "Choose: ")}${pend.title.toLowerCase()}` : needWho ? E2("Elige con quién", "Choose who") : E2("Elegir día y hora", "Choose day and time");
-  const go = () => { if (pend || needWho) return; router.push(citaUrl(cp.negocio.id, { ...q, con: v.silla ? q.con : q.con ?? "any" })); };
+  const cta = pend ? `${E2("Elige: ", "Choose: ")}${pend.title.toLowerCase()}` : !P.ok ? E2("Elige otra opción", "Choose another option") : needWho ? E2("Elige con quién", "Choose who") : E2("Elegir día y hora", "Choose day and time");
+  const go = () => { if (pend || needWho || !P.ok) return; router.push(citaUrl(cp.negocio.id, { ...q, con: v.silla ? q.con : q.con ?? "any" })); };
   const lbl = { req: E2("OBLIGATORIO", "REQUIRED"), ready: E2("LISTO", "DONE") };
   const meta = `${durL(P.dur)}${v.silla && !own ? E2(` · varía por ${v.w.uno}`, ` · varies by ${v.w.uno}`) : ""}`.toUpperCase();
   const cuerpo = (

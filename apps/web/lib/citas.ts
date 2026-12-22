@@ -40,7 +40,7 @@ const POL: Politica = { auto: false, resp: 30, dep: 0, cxh: 2, tol: 15, pick: tr
 
 export type OpcionPub = { t: Bi; o: { n: Bi; p: number; m: number }[] };
 export type ServicioPub = {
-  id: string; sec: string | null; name: Bi; desc: Bi; cents: number; dur: number; desde: boolean; opts: OpcionPub[]; extra: boolean; foto: string | null;
+  id: string; sec: string | null; name: Bi; desc: Bi; cents: number; dur: number; desde: boolean; opts: OpcionPub[]; extra: boolean; gratis: boolean; foto: string | null;
   hacen: { id: string; cents: number }[]; // quién lo hace y a qué precio (con sillas rentadas, el de cada silla)
 };
 export type PersonaPub = {
@@ -120,7 +120,7 @@ async function servicios(c: Q, x: Ctx, G: Persona[]) {
   const S = await c.query<{ id: string; name: Bi }>(`select id::text, name from item_sections where business_id = $1 and module = 'svc' and removed_at is null order by sort, item_sections.id`, [x.id]);
   const I = await c.query<Omit<ServicioPub, "hacen">>(
       `select i.id::text, i.section_id::text as sec, i.name, coalesce(i.descr, '{"es":"","en":""}'::jsonb) as desc, i.price_cents as cents, coalesce(i.duration_min, 30) as dur,
-              i.price_from as desde, i.svc_opts as opts, i.is_extra as extra, i.photos[1] as foto
+              i.price_from as desde, i.svc_opts as opts, i.is_extra as extra, i.is_free as gratis, i.photos[1] as foto
          from items i where i.business_id = $1 and ${SERVICIO_BELLEZA("i")} order by i.is_extra, i.sort, i.id`, [x.id]);
   const H = await c.query<{ item: string; member: string; cents: number | null }>(
       `select s.item_id::text as item, s.member_id::text as member, s.price_cents as cents from staff_services s join items i on i.id = s.item_id where i.business_id = $1`, [x.id]);
@@ -387,7 +387,7 @@ export async function enviarCita(userId: string, negocio: string, f: CitaIn, ent
     }
     const det = {
       svc: P.s.name, svcId: P.s.id, opts: calc.ol, adds: calc.al.map((a) => ({ id: a.id, name: a.name, cents: a.cents })), para, nombre: para === "me" ? null : nombre, edad: para === "kid" ? edad : null,
-      sms: f.sms !== false, cualquiera: f.con === "any", base: calc.base, sel: opts,
+      sms: f.sms !== false, cualquiera: f.con === "any", base: calc.base, sel: opts, ...(P.s.gratis && !calc.cents ? { gratis: true } : {}),
     };
     const op = (await c.query<{ id: string }>(
       `insert into operations (number, kind, city_id, business_id, user_id, member_id, status, scheduled_at, duration_min, buffer_min, customer_note, details,
@@ -479,6 +479,7 @@ export async function progresoCita(userId: string, numero: string): Promise<Prog
 }
 
 export type CitaVista = {
+  gratis: boolean; // 0536 · el negocio marcó el servicio «Gratis»
   numero: string; st: "pend" | "ok" | "alt" | "no" | "exp" | "cx" | "done"; negocio: { id: string; nombre: string; direccion: string | null; alConfirmar: boolean; telefono: string | null; foto: string | null };
   model: CitasPublica["model"]; con: { nombre: string; corto: string; silla: number | null; foto: string | null } | null; silla: Bi;
   svc: Bi; opts: { g: Bi; o: Bi; p: number }[]; adds: { name: Bi; cents: number }[]; ymd: string; i: number; m: number; dur: number; total: number; dep: number;
@@ -548,7 +549,7 @@ export async function citaVista(userId: string, numero: string): Promise<CitaVis
     numero: r.numero, st: ST[r.status] ?? "pend", negocio: { id: r.biz, nombre: r.nombre, direccion: r.direccion, alConfirmar: r.alConfirmar, telefono: r.telefono, foto: r.foto }, model: r.model,
     con: r.con ? { nombre: r.con, corto: r.con.split(" ")[0] ?? r.con, silla: r.silla, foto: r.cfoto } : null, silla: barberia ? { es: "Silla", en: "Chair" } : { es: "Estación", en: "Station" },
     svc: d.svc ?? { es: "", en: "" }, opts: d.opts ?? [], adds: d.adds ?? [], ymd: r.ymd, i: Math.round((Date.parse(r.ymd) - Date.parse(r.hoy)) / 864e5), m: hm2m(r.hm), dur: r.dur,
-    total: r.total, dep: r.dep, para: d.para ?? "me", nombre: d.nombre ?? null, edad: d.edad ?? null, nota: r.nota, fotos: r.fotos ?? [], auto: r.auto, resp: r.resp, exp: r.exp,
+    total: r.total, gratis: (d as { gratis?: boolean }).gratis === true, dep: r.dep, para: d.para ?? "me", nombre: d.nombre ?? null, edad: d.edad ?? null, nota: r.nota, fotos: r.fotos ?? [], auto: r.auto, resp: r.resp, exp: r.exp,
     enviada: hm2m(r.enviada), contestada: r.contestada ? hm2m(r.contestada) : null, tarjeta: r.brand && r.l4 ? `${BR[r.brand] ?? r.brand} ·· ${r.l4}` : null, pago: r.pago, cxPor: r.cx,
     cobro: r.cobro ?? r.dep, devuelto: r.devuelto ?? 0, devolucion: r.pago ? await devolucionesDe(r.oid) : { camino: 0, fallida: 0 },
     svcId: d.svcId ?? null, optIdx: Object.entries(d.sel ?? {}).map(([g, k]) => `${g}-${k}`).join(","), addIds: (d.adds ?? []).map((a) => a.id).filter((x): x is string => !!x), mid: r.mid,

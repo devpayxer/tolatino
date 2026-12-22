@@ -86,7 +86,7 @@ export async function porQue(E: Entendido, o: { punto: Punto; ids: string[]; use
   if (!E.grupos.length || !o.ids.length) return new Map();
   const r = await db().query<Razon & { biz: string }>(
     `select distinct on (i.business_id) i.business_id as biz, i.name, i.unit,
-            case when i.module = 'menu' then coalesce(oferta_precio(i.id, $4::uuid), i.price_cents) end as cents
+            case when i.module = 'menu' then coalesce(oferta_precio(i.id, $4::uuid), i.price_cents) when i.is_free then 0 end as cents
        from (select x.id, x.search_doc as doc from items x where x.business_id = any($2::text[]) and x.removed_at is null and x.module in ('menu', 'svc') and x.search_doc @@ to_tsquery('simple', $3)
              union all
              select x.id, al.alias_doc from service_templates al join items x on x.template_id = al.id and x.removed_at is null and x.business_id = any($2::text[])
@@ -123,7 +123,7 @@ export async function platos(E: Entendido, o: OpcionesPlatos): Promise<Platos> {
                   negocio_abierto(b.id, t.t) as open ${DESDE}${catNeg} and b.category_id = any(${add([...CATS_PLATOS])}::text[])),
      hit as (select i.id::text as id, n.id as biz, n.name as bname, n.cat, n.pro, i.module = 'menu' as plato, i.name, coalesce(i.descr, '{}'::jsonb) as desc,
                     case when sec.id is null then null else sec.name end as sec, i.photos[1] as foto, n.mi, n.open, n.zona,
-                    case when i.module = 'menu' then coalesce(oferta_precio(i.id, ${u}::uuid), i.price_cents) end as cents, i.unit,
+                    case when i.module = 'menu' then coalesce(oferta_precio(i.id, ${u}::uuid), i.price_cents) when i.is_free then 0 end as cents, i.unit,
                     ts_rank('{0.1, 0.2, 0.4, 1.0}', i.search_doc, to_tsquery('simple', ${q})) * 100
                       + (case when lower(unaccent(i.name->>'es')) like ${pre} or lower(unaccent(coalesce(i.name->>'en', ''))) like ${pre} then 3 else 0 end)
                       + (case when n.open then 0.5 else 0 end) as score
@@ -133,7 +133,7 @@ export async function platos(E: Entendido, o: OpcionesPlatos): Promise<Platos> {
              union all
              select i.id::text as id, n.id as biz, n.name as bname, n.cat, n.pro, i.module = 'menu' as plato, i.name, coalesce(i.descr, '{}'::jsonb) as desc,
                     case when sec.id is null then null else sec.name end as sec, i.photos[1] as foto, n.mi, n.open, n.zona,
-                    case when i.module = 'menu' then coalesce(oferta_precio(i.id, ${u}::uuid), i.price_cents) end as cents, i.unit,
+                    case when i.module = 'menu' then coalesce(oferta_precio(i.id, ${u}::uuid), i.price_cents) when i.is_free then 0 end as cents, i.unit,
                     ts_rank('{0.1, 0.2, 0.4, 1.0}', al.alias_doc, to_tsquery('simple', ${q})) * 100 + (case when n.open then 0.5 else 0 end) as score
                from service_templates al join items i on i.template_id = al.id and i.removed_at is null and i.module in ('menu', 'svc')
                join n on n.id = i.business_id join categories ak on ak.id = n.cat and ak.catalog_on
