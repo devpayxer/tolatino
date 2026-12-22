@@ -125,3 +125,6 @@ despacho) y las preguntas nuevas al cliente fuera de las de hoy (`ask`): el voca
   7. **Sugerido apagado:** la base ya lo admite (`service_templates.status = 'off'`); falta que el generador lo lea del JSON. Lo pide la condición del fundador al aprobar
      las 9 listas que faltaban (22 dic, «Apruebo las 9», dicho en la sesión que organiza el trabajo): **lo que necesita abogado no se carga encendido**
      (`carga/necesita-abogado.md`). Guardián: lo de ese archivo entra apagado, y encenderlo en el Super Admin pide motivo.
+  8. **«Gratis» explícito (decisión CZ):** el negocio marca el servicio como gratis y sale con esa palabra; $0 o vacío sin la marca sigue sin salir ni reservarse. Toca
+     `CON_PRECIO_CATALOGO`, `catalogo_encendido()`, `perfil_fuerza`, `tienePrecio`, el editor del panel y la ficha. El guardián `servicioSinPrecioOculto` no se
+     afloja: exige la marca (caso al revés: $0 sin marca, y marca puesta por el alta o por una plantilla sin que el negocio la elija).
