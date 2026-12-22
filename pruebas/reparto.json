@@ -333,6 +333,7 @@
    "fic007",
    "llanta-cantidad-ui",
    "of-auto-esp",
+   "prd2-tiendas-ui",
    "seg10",
    "veh-recordatorios",
    "vi-auto-dom-ui"
@@ -958,6 +959,7 @@
   "prd2-comida": 60,
   "prd2-motor": 60,
   "prd2-panel-ui": 60,
+  "prd2-tiendas-ui": 60,
   "prd2-tiendas": 60,
   "pre-auto-dom": 60,
   "publica": 19,

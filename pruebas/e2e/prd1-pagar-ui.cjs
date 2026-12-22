@@ -69,10 +69,10 @@ const MARISOL = "(select id from users where phone = '+15705550122')";
     await clic(pg.getByRole('button', { name: 'Apartar', exact: true })); await m.waitForURL(/\/apartado\/A-\d+/);
     const A = m.url().split('/apartado/')[1];
     ok(O(A, "o.pay_mode || '|' || o.tax_cents || '|' || o.total_cents") === 'app|198|5498' && PAY(A) === 'held|5498|5498', `${A}: retenido $54.98, sin cobrar`);
-    ok(await espera(m.getByText('PAGADO EN LÍNEA · ENVIADO')), 'cliente: enviado, pagado en línea');
+    ok(await espera(m.getByText('PAGO EN LÍNEA · ENVIADO')), 'cliente: enviado, pago en línea');
 
     // ── 3. La tienda confirma; el código ──
-    await det(h, A); ok(await espera(h.getByText(/pagado en línea/)), 'panel: pagado en línea');
+    await det(h, A); ok(await espera(h.getByText(/pago retenido/)), 'panel: pago retenido');
     await clic(h.getByRole('button', { name: 'Lo tengo · guárdalo' }));
     ok(await espera(h.getByText(/Intentos que quedan: 5/)), 'panel: pide el código, 5 intentos');
     const K = sql(`select dc.cliente from delivery_codes dc join operations o on o.id = dc.operation_id where o.number = '${A}'`);
@@ -80,7 +80,7 @@ const MARISOL = "(select id from users where phone = '+15705550122')";
     ok((await caja.innerText()).includes(K), 'cliente: su código de 4 cifras');
     await foto(m, 'estado-codigo-m');
     await md.goto(B + `/apartado/${A}`); await md.locator('[data-screen-label="Apartado · código"]').waitFor(); await foto(md, 'estado-codigo-d');
-    await m.goto(B + '/cuenta/pedidos'); ok(await espera(m.getByText('PAGADO EN LÍNEA')), 'mis pedidos: pagado en línea'); await foto(m, 'pedidos-m');
+    await m.goto(B + '/cuenta/pedidos'); ok(await espera(m.getByText('PAGO EN LÍNEA', { exact: true })), 'mis pedidos: pago en línea, sin decir «pagado»'); await foto(m, 'pedidos-m');
     sql(`update operations set scheduled_at = now() - interval '1 minute' where number = '${A}'`);
     await det(hm, A); await hm.getByText(/Intentos que quedan/).first().waitFor(); await foto(hm, 'panel-m');
     await det(h, A); ok(await espera(h.getByRole('button', { name: 'Revisé su identificación' })), 'desde la hora elegida: identificación'); await foto(h, 'panel-d');
@@ -110,7 +110,7 @@ const MARISOL = "(select id from users where phone = '+15705550122')";
 
     const N2 = await otra(); await guarda(N2);
     await m.context().addCookies([{ name: 'tl_lang', value: 'en', url: B }]); await m.goto(B + `/apartado/${N2}`);
-    ok(await espera(m.getByText('YOUR PICKUP CODE')) && await espera(m.getByText('PAID ONLINE · HELD FOR YOU')), 'en inglés: su código'); await foto(m, 'estado-codigo-en-m');
+    ok(await espera(m.getByText('YOUR PICKUP CODE')) && await espera(m.getByText('ONLINE PAYMENT · HELD FOR YOU')), 'en inglés: su código'); await foto(m, 'estado-codigo-en-m');
     await m.context().addCookies([{ name: 'tl_lang', value: 'es', url: B }]);
     sql(`update delivery_codes set intentos = 5 where operation_id = (select id from operations where number = '${N2}')`); sql(`update operations set scheduled_at = now() - interval '1 minute' where number = '${N2}'`);
     await m.goto(B + `/apartado/${N2}`); ok(await espera(m.getByText(/Tu código ya no sirve/)) && !(await m.locator('[data-screen-label="Apartado · código"]').count()), 'cliente: con los intentos agotados no ve el código, sino que lleve su identificación');
@@ -120,7 +120,7 @@ const MARISOL = "(select id from users where phone = '+15705550122')";
 
     const N3 = await otra(); sql(`update operations set status = 'cancelled' where number = '${N3}'`);
     await m.goto(B + `/apartado/${N3}`); ok(await espera(m.getByText('TOTAL · NO SE COBRÓ')), 'cancelado: el total dice que no se cobró');
-    await det(h, N3); ok(await espera(h.getByText(/\$54\.98 no se cobró/)) && !(await h.getByText(/Pagado en línea/).count()), 'panel: cancelado, no dice pagado en línea');
+    await det(h, N3); ok(await espera(h.getByText(/\$54\.98 no se cobró/)) && !(await h.getByText(/Pagado en línea|Pago retenido/).count()), 'panel: cancelado, no dice pagado ni retenido');
 
     // ── 4. Envío con un artículo gravado: el impuesto antes de pagar ──
     await carro(m, [GRAVADO]);

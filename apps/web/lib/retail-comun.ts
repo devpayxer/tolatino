@@ -25,7 +25,7 @@ export function resumenRetail(h: HerrRetail, es: boolean): string {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   if (h.rubro === "merc") {
     const a = h.prods.filter((p) => p.ago).length;
-    return [h.pk ? "Pickup" : "", h.env ? `${E2("envío ", "delivery ")}${h.fee ? usd(h.fee) : E2("gratis", "free")}${h.min ? `${E2(" · mínimo ", " · min ")}${usd(h.min)}` : ""}` : "", h.ebt ? "EBT" : "", h.cash ? E2("efectivo", "cash") : ""]
+    return [h.pk ? E2("Recoger", "Pickup") : "", h.env ? `${E2("envío ", "delivery ")}${h.fee ? usd(h.fee) : E2("gratis", "free")}${h.min ? `${E2(" · mínimo ", " · min ")}${usd(h.min)}` : ""}` : "", h.ebt ? "EBT" : "", h.cash ? E2("efectivo", "cash") : ""]
       .filter(Boolean).join(" · ") + (a ? E2(` · ${a} agotados hoy`, ` · ${a} sold out today`) : "");
   }
   const z = h.inv.reduce((n, it) => n + it.tallas.filter((t) => t.stock === 0).length, 0);
