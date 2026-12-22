@@ -62,6 +62,8 @@ async function enLaBase() {
     await q(`insert into booking_policies (business_id, deposit_cents) select x, 2000 from unnest($1::text[]) x on conflict (business_id) do update set deposit_cents = 2000, deposit_kinds = '{}', deposit_min_price_cents = null, deposit_big_cents = null, deposit_big_over_cents = null, auto_approve = false`, [['barberia-el-primo', 'taller-hermanos-pena', 'hermanos-diaz-multiservicios']]);
 await q(`update business_members set chair_deposit_cents = null where business_id = 'barberia-el-primo'`);
     await q(`insert into fiesta_settings (business_id, deposit_cents) values ('salon-imperial', 20000) on conflict (business_id) do update set deposit_cents = 20000`);
+    // El curso, con cupo aunque otra prueba haya llenado sus grupos.
+    await q(`update class_groups g set seats_total = g.seats_total + 20 from items i where i.id = g.item_id and i.business_id = 'ingles-para-todos'`);
     const hoy = (await v1(`select (now() at time zone 'America/New_York')::date::text as d`)).d, mas = (d) => new Date(Date.parse(hoy + 'T12:00:00Z') + d * 864e5).toISOString().slice(0, 10);
 
     // La barbería renta sillas: se reserva con una persona. La de la prueba, su dueño (cobra con la cuenta del local).
@@ -75,12 +77,12 @@ await q(`update business_members set chair_deposit_cents = null where business_i
       belleza: (s, x = {}) => intenta(D, HORAS, (i, m) => CI.enviarCita(yo, 'barberia-el-primo', { svc: s, opts: {}, adds: [], con, i, m, para: 'me', clave: id(), ...x }, E)),
       auto: (s, x = {}) => intenta(D, HORAS, (i, m) => VI.enviarVisita(yo, 'taller-hermanos-pena', { svc: s, opts: {}, adds: [], z: null, w: null, n: 1, i, m, clave: id(), ...x }, E)),
       hogar: (s, x = {}) => intenta(D, HORAS, (i, m) => VI.enviarVisita(yo, 'hermanos-diaz-multiservicios', { svc: s, opts: {}, adds: [], z: null, w: null, n: 1, i, m, acceso: 'casa', clave: id(), ...x }, E)),
-      salud: (s) => intenta(D, HORAS, (i, m) => SA.enviarCitaSalud(yo, 'centro-medico-quisqueya', { svc: s, con: 'any', i, m, seg: 'none', para: 'yo', clave: id() }, E)),
-      profesionales: (s) => intenta(D, HORAS, (i, m) => PR.enviarCitaPro(yo, 'bufete-almonte', { svc: s, con: 'any', i, m, modo: 'oficina', clave: id() }, E)),
-      fiestas: (s) => intenta(D.map((z) => z + 20), [600, 720, 840, 1080], (i, m) => FI.pedirFecha(yo, 'salon-imperial', { svc: s, day: mas(i), m, e: 'quince', g: 40, clave: id() }, E, null)),
-      transporte: (s) => intenta(D.slice(0, 5), HORAS, (i, m) => VJ.reservarViaje(yo, 'van-express-nyc', { svc: s, day: mas(i), m, adults: 2, kids: 0, bagsExtra: 0, pickup: dir, clave: id() }, E)),
-      noche: (s) => intenta(D.slice(0, 6), [540, 570, 600, 630] /* minutos desde el mediodía */, (i, m) => NO.reservarNoche(yo, 'la-terraza-night', { svc: s, noche: mas(i), llega: m, pax: 2, clave: id() }, E)),
-      educacion: async (s) => IN.inscribirme(yo, 'ingles-para-todos', { svc: s, grupo: (await v1(`select id::text from class_groups where item_id = $1::bigint and status = 'open' limit 1`, [s]))?.id, para: 'yo', clave: id() }, E, null),
+      salud: (s, x = {}) => intenta(D, HORAS, (i, m) => SA.enviarCitaSalud(yo, 'centro-medico-quisqueya', { svc: s, con: 'any', i, m, seg: 'none', para: 'yo', clave: id(), ...x }, E)),
+      profesionales: (s, x = {}) => intenta(D, HORAS, (i, m) => PR.enviarCitaPro(yo, 'bufete-almonte', { svc: s, con: 'any', i, m, modo: 'oficina', clave: id(), ...x }, E)),
+      fiestas: (s, x = {}) => intenta(D.map((z) => z + 20), [600, 720, 840, 1080], (i, m) => FI.pedirFecha(yo, 'salon-imperial', { svc: s, day: mas(i), m, e: 'quince', g: 40, clave: id(), ...x }, E, null)),
+      transporte: (s, x = {}) => intenta(D.slice(0, 5), HORAS, (i, m) => VJ.reservarViaje(yo, 'van-express-nyc', { svc: s, day: mas(i), m, adults: 2, kids: 0, bagsExtra: 0, pickup: dir, clave: id(), ...x }, E)),
+      noche: (s, x = {}) => intenta(D.slice(0, 6), [540, 570, 600, 630] /* minutos desde el mediodía */, (i, m) => NO.reservarNoche(yo, 'la-terraza-night', { svc: s, noche: mas(i), llega: m, pax: 2, clave: id(), ...x }, E)),
+      educacion: async (s, x = {}) => IN.inscribirme(yo, 'ingles-para-todos', { svc: s, grupo: (await v1(`select id::text from class_groups where item_id = $1::bigint and status = 'open' limit 1`, [s]))?.id, para: 'yo', clave: id(), ...x }, E, null),
     };
 
     console.log('\n1 · Una reserva «Gratis» por motor, en un negocio que retiene');
@@ -97,6 +99,16 @@ await q(`update business_members set chair_deposit_cents = null where business_i
       const o = await v1(`select total_cents as tot, coalesce(deposit_cents, 0) as dep, details->>'gratis' as g, (select count(*)::int from payments p where p.operation_id = o.id) as pagos from operations o where number = $1`, [r.numero]);
       ok(o.tot === 0 && Number(o.dep) === 0 && o.pagos === 0 && o.g === 'true', `${x.m}: total $0, sin depósito y sin cobro, y la reserva lleva la marca (${JSON.stringify(o)})`);
       x.it = it;
+      // El cliente vio «Gratis» y el dueño puso precio mientras tanto: no entra con el precio nuevo sin avisar, retenga o no el motor. Sin el campo (app anterior), como siempre.
+      await q(`update operations set status = 'cancelled' where number = $1`, [r.numero]);
+      const g2 = await reserva[x.m](it, { vistoGratis: true }); ok(g2.ok, `${x.m}: lo vio gratis y sigue gratis: se reserva (${g2.numero ?? g2.msg?.es})`);
+      await q(`update operations set status = 'cancelled' where number = $1`, [g2.numero]);
+      await q(`update items set price_cents = 6000, deposit_cents = 3000, is_free = false where id = $1`, [it]);
+      const c1 = await reserva[x.m](it, { vistoGratis: true }), c0 = await reserva[x.m](it);
+      ok(!c1.ok && c1.precio === true && c1.msg.es === 'El precio de este servicio cambió. Revísalo antes de reservar.' && c1.msg.en === 'The price of this service changed. Check it before booking.', `${x.m}: ahora tiene precio: se rechaza y lo dice (${c1.msg?.es ?? 'se reservó'})`);
+      ok(x.retiene ? pideTarjeta(c0) : c0.ok, `${x.m}: sin decir lo que vio, como hasta hoy (${c0.numero ?? c0.msg?.es})`);
+      if (c0.ok) await q(`update operations set status = 'cancelled' where number = $1`, [c0.numero]);
+      await q(`update items set price_cents = 0, is_free = true where id = $1`, [it]);
       await q(`update operations set status = 'cancelled' where number = $1`, [r.numero]); // cada motor deja 3 solicitudes sin contestar por persona
     }
 
@@ -154,6 +166,21 @@ await q(`update business_members set chair_deposit_cents = null where business_i
       const des = await v1(`select svc_opts::text as o, price_cents as c from items where id = $1`, [M.find((x) => x.neg === b).it]);
       ok(!r.ok && JSON.stringify(antes) === JSON.stringify(des), `${b}: el editor de otros negocios no escribe en Auto ni Hogar (${r.mensaje?.es ?? r.mensaje})`);
     }
+    // Cada forma de GRATIS_K, guardada por el camino del panel (nunca por la base): crear, y volver a guardar con la marca puesta.
+    const { GRATIS_K } = L('oficios-texto'), FORMA = { mesa: { pax: 6, tables: 4, dep: 0 }, lista: { until: 600 }, asiento: { sal: [8], pax: 14, to: { es: 'Nueva York', en: 'New York' } }, priv: { pax: 4 }, curso: { sem: 8, horas: 40, dep: 0, plan_n: 0 } };
+    const NEGK = { gen: bel, auto: 'taller-hermanos-pena', hogar: 'hermanos-diaz-multiservicios', salud: 'centro-medico-quisqueya', pro: 'bufete-almonte', fiesta: 'salon-imperial', trans: 'van-express-nyc', noche: 'la-terraza-night', edu: 'ingles-para-todos', ninos: 'guarderia-mis-angelitos', dep: 'power-gym-hzl', fe: 'parroquia-san-gabriel' };
+    ok(Object.keys(GRATIS_K).sort().join() === Object.keys(NEGK).sort().join(), 'la prueba cubre todos los motores de GRATIS_K');
+    const malas = []; let formas = 0;
+    for (const [mot, ks] of Object.entries(GRATIS_K)) for (const k of ks) {
+      const b = NEGK[mot], ofic = mot === 'auto' || mot === 'hogar', X = await acc(ofic ? 'acciones-oficios' : 'acciones-servicios', b), s = await sec(b), a = FORMA[k] ?? {}, kP = mot === 'fe' && k === 'clase' ? 'gratis' : k;
+      const guarda = (idn, extra) => (ofic ? X.oficioGuardar(b, idn, ofi({ sec: s, k, cents: 0, a, ...extra })) : X.servicioGuardar(b, idn, svc({ sec: s, price: 0, ...(mot === 'gen' ? {} : { k: kP, a }), ...extra })));
+      const r1 = await guarda('new', { gratis: true }), idn = r1.id ?? (r1.ok ? (await v1(`select id::text from items where business_id = $1 order by items.id desc limit 1`, [b])).id : null);
+      const f1 = idn && (await v1(`select is_free as g, price_cents as c, svc_kind as k, deposit_cents as d, svc_attrs ?| array['dep', 'plan_n'] as cobra from items where id = $1`, [idn])), r2 = idn && (await guarda(idn, { gratis: true })), f2 = idn && (await v1(`select is_free as g from items where id = $1`, [idn]));
+      formas++; if (!(r1.ok && f1.g && f1.c === 0 && !f1.d && !f1.cobra && (f1.k ?? '') === k && r2.ok && f2.g)) malas.push(`${mot}/${k || '-'}: ${r1.mensaje?.es ?? r2?.mensaje?.es ?? JSON.stringify(f1)}`);
+    }
+    ok(!malas.length, `las ${formas} formas que admiten «Gratis» se guardan marcadas desde el panel${malas.length ? ': ' + malas.join(' · ') : ''}`);
+    const NC = L('noche-comun');
+    ok(NC.mesaGratisL(2000, { min: 660, cents: 3000 }, 600, true) === 'La mesa es gratis; el cover es aparte: $20 por persona' && /\$30/.test(NC.mesaGratisL(2000, { min: 660, cents: 3000 }, 660, false)) && NC.mesaGratisL(0, null, 600, true) === 'La mesa es gratis; sin cover', 'Noche: la mesa gratis dice el cover aparte, el de la hora que llegan');
     // Lo que lo cuenta: Buscar y El Compa.
     await q(`delete from staff_services where item_id = $1`, [nuevo]);
     await q(`update items set name = '{"es":"Zorzalino gratis","en":"Zorzalino free"}', price_cents = 0, is_free = true, sell = true, sort = -100 where id = $1`, [nuevo]);
@@ -169,6 +196,41 @@ const TEL = { viewport: { width: 393, height: 852 }, deviceScaleFactor: 2, isMob
 const texto = async (p) => (await p.innerText('body')).replace(/\s+/g, ' ');
 const api = (p, u, b) => p.evaluate(async ([u, b]) => (await fetch(u, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) })).json(), [u, b]);
 const entrar = async (p, tel) => { await p.goto(B + '/entrar'); sql(`delete from otp_codes where phone = '+1${tel}'`); const a = await api(p, '/api/cuenta/codigo', { telefono: tel }); await api(p, '/api/cuenta/verificar', { telefono: tel, codigo: a.codigoPrueba }); };
+
+/* La reserva de una visita de Hogar, con la casa de la clienta: el código postal de ningún estado (se dice al elegir la casa y no deja seguir) y el precio que cambió mientras reservaba. */
+async function avisosEnPantalla(ok) {
+  console.log('\n5 · Los avisos al reservar');
+  const NEG = 'hermanos-diaz-multiservicios', cols = 'svc_kind, svc_attrs, svc_opts, price_cents, price_from, deposit_cents, duration_min, sell, is_free', esc = (t) => t.replace(/'/g, "''");
+  const it = sql(`select id from items where business_id = '${NEG}' and module = 'svc' and removed_at is null and not is_extra order by items.id limit 1`), antes = sql(`select row_to_json(t) from (select ${cols} from items where id = ${it}) t`), dep = sql(`select coalesce(deposit_cents, 0) from booking_policies where business_id = '${NEG}'`), conCuenta = sql(`select count(*) from stripe_accounts where business_id = '${NEG}'`) !== '0';
+  const dir = sql(`insert into user_addresses (user_id, street, zip) select id, '9 Prueba St', '00000' from users where phone = '+1${CLIENTA}' returning id`).split('\n')[0], casa = sql(`insert into user_homes (user_id, address_id, tenure, is_default) select id, '${dir}', 'dueno', true from users where phone = '+1${CLIENTA}' returning id`).split('\n')[0], br = await chromium.launch();
+  try {
+    if (!conCuenta) sql(`insert into stripe_accounts (business_id, stripe_account_id, status, charges_enabled, simulated) values ('${NEG}', 'acct_sim_${NEG}', 'enabled', true, true)`);
+    for (const [d, op] of [['telefono', TEL], ['escritorio', ESC]]) {
+      const cx = await br.newContext({ ...op, locale: 'es-US' }), p = await cx.newPage(); await entrar(p, CLIENTA);
+      const u = `${B}/n/${NEG}/visita?s=${it}`, boton = (n) => p.getByRole('button', { name: n }).locator('visible=true').first();
+      sql(`update user_addresses set zip = '00000' where id = '${dir}'; update booking_policies set deposit_cents = 5000 where business_id = '${NEG}'; update items set svc_kind = 'visita', svc_attrs = '{}', svc_opts = '[]', price_cents = 6000, is_free = false, duration_min = 60, sell = true where id = ${it}`);
+      await p.goto(u, { waitUntil: 'networkidle' });
+      ok(await espera(async () => (await texto(p)).includes('Revisa el código postal de tu dirección.')), `${d}: con esa casa, la reserva pide revisar el código postal`);
+      const cont = d === 'telefono' ? boton('Continuar') : boton(/Continuar|Enviar solicitud|Confirmar cita/);
+      ok(await cont.isDisabled(), `${d}: y no deja seguir`);
+      await p.screenshot({ path: path.join(CAP, `zip-sin-estado-${d}.png`) });
+      sql(`update user_addresses set zip = '18201' where id = '${dir}'; update items set price_cents = 0, is_free = true where id = ${it}`);
+      await p.goto(u, { waitUntil: 'networkidle' });
+      if (d === 'telefono') await cont.click();
+      const franja = p.locator('[role="radio"]:not([aria-disabled="true"])').filter({ hasText: /\d (AM|PM)–\d+ (AM|PM)/ }).locator('visible=true').first();
+      await franja.waitFor(); await franja.click(); if (d === 'telefono') await cont.click();
+      sql(`update items set price_cents = 6000, is_free = false where id = ${it}`);
+      await boton(/Enviar solicitud|Confirmar cita/).click();
+      ok(await espera(async () => { const t = await texto(p); return t.includes('El precio de este servicio cambió. Revísalo antes de reservar.') && t.includes('$60'); }), `${d}: el precio cambió mientras reservaba: lo dice y la pantalla ya enseña los $60`);
+      ok(!/\/cita\/C-/.test(p.url()), `${d}: y no se reservó`);
+      await p.getByText('El precio de este servicio cambió.').locator('visible=true').first().evaluate((e) => e.scrollIntoView({ block: 'center' })).catch(() => {}); await p.waitForTimeout(400);
+      await p.screenshot({ path: path.join(CAP, `precio-cambio-${d}.png`) }); await cx.close();
+    }
+  } finally {
+    await br.close();
+    sql(`delete from user_homes where id = '${casa}'; delete from user_addresses where id = '${dir}'; update booking_policies set deposit_cents = ${dep || 0} where business_id = '${NEG}'; ${conCuenta ? '' : `delete from stripe_accounts where business_id = '${NEG}';`} update items i set (${cols}) = (select ${cols} from json_populate_record(null::items, '${esc(antes)}')) where id = ${it}`);
+  }
+}
 
 async function enElNavegador() {
   // Se miran todos los motores y al final se dicen todos los que fallan (una captura por cada uno, también de los malos).
@@ -209,6 +271,7 @@ async function enElNavegador() {
     for (const [idn, j, s] of guardados) { const e = (t) => t.replace(/'/g, "''"); sql(`update items i set (${cols}) = (select ${cols} from json_populate_record(null::items, '${e(j)}')) where id = ${idn}; update staff_services s set price_cents = z.p from json_to_recordset('${e(s)}') z(m uuid, p int) where s.item_id = ${idn} and s.member_id = z.m; delete from staff_services s where s.item_id = ${idn} and not exists (select 1 from json_to_recordset('${e(s)}') z(m uuid) where z.m = s.member_id)`); }
     await br.close();
   }
+  await avisosEnPantalla(ok);
   if (mal.length) throw new Error(`ASSERT ${mal.length} en pantalla: ${mal.join(' · ')}`);
   ok(guardados.every(([idn, j]) => sql(`select row_to_json(t) from (select ${cols} from items where id = ${idn}) t`) === j), 'los servicios quedaron como estaban');
 }

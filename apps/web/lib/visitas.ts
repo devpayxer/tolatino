@@ -9,7 +9,7 @@ import { pasarela } from "./pagos/pasarela";
 import { bancoPide } from "./pagos/verificacion";
 import { askServicio, pidePlacaVin, respuestasDe, vehiculoTexto } from "./catalogo-sub";
 import { lugarDe, type EntradaLugar, type Lugar } from "./lugar-auto";
-import { depositoDe, totalSinRecorte } from "./total-servicio";
+import { depositoDe, faltaZip, precioCambio, REVISA_ZIP, totalSinRecorte } from "./total-servicio";
 import { cantidadEntrada, cantidadValida, normalizarMedida, unidadDe } from "./oficios-texto";
 
 /* El Booking de un taller (Auto) o un servicio del hogar (Hogar) — Fase 4 · 4b. Diseño: neg-auto-flow.js (TLAutoFlow,
@@ -116,7 +116,7 @@ export async function horasVisita(negocio: string, q0: PedidoVisita, i0: number,
 }
 
 /* ── Enviar ── */
-export type VisitaIn = PedidoVisita & {
+export type VisitaIn = PedidoVisita & { vistoGratis?: boolean;
   i: number; m: number; nota?: string; sms?: boolean; pm?: string | null; clave: string; fotos?: string[];
   luces?: string[]; area?: string | null; acceso?: "casa" | "llave" | null; accesoNota?: string; landlord?: boolean; piezas?: boolean;
   pre?: string | null; // 4e: reservar con un pre-estimado o un presupuesto (P-/Q-)
@@ -126,8 +126,8 @@ export type VisitaIn = PedidoVisita & {
   // Auto C1 · Servicio a domicilio: dónde está el carro (una dirección guardada suya o una nueva). El servidor la resuelve y mira la zona del negocio.
   lugar?: EntradaLugar | null;
 };
-type Res = { ok: true; numero: string; st: "pend" | "ok" } | { ok: false; msg: Bi; tarjeta?: true; hora?: true; verificar?: import("./pagos/pasarela").Verificar };
-const no = (es: string, en: string, extra?: { tarjeta?: true; hora?: true }): Res => ({ ok: false, msg: { es, en }, ...extra });
+type Res = { ok: true; numero: string; st: "pend" | "ok" } | { ok: false; msg: Bi; tarjeta?: true; hora?: true; precio?: true; verificar?: import("./pagos/pasarela").Verificar };
+const no = (es: string, en: string, extra?: { tarjeta?: true; hora?: true; precio?: true }): Res => ({ ok: false, msg: { es, en }, ...extra });
 const LUCES = ["ce", "bat", "temp", "abs", "oil", "tpms"]; // diseño LIGHTS
 const AREAS = ["cocina", "bano", "sotano", "cuarto", "sala", "afuera", "toda"]; // diseño AREAS
 
@@ -158,6 +158,8 @@ export async function enviarVisita(userId: string, negocio: string, f: VisitaIn,
     if (P === PM) { await c.query("rollback"); return no("Pregunta el precio primero: depende de la medida de tus llantas.", "Ask for the price first: it depends on your tire size."); }
     if (!P) { await c.query("rollback"); return no("Ese servicio no se reserva en línea.", "That service is not booked online."); }
     const { x, s, rubro } = P;
+    const cambio = precioCambio(f.vistoGratis, s);
+    if (cambio) { await c.query("rollback"); return no(cambio.es, cambio.en, { precio: true }); }
     // C-2b · Con un traslado (pre de modo «tr»), la cita va a recoger el carro: franja de 2 h y los dos lugares SOLO de la solicitud (cambio 9).
     const trPre = rubro === "auto" && (await esTraslado(c, userId, f.pre));
     const dom = (rubro === "auto" && s.a?.w === "dom") || trPre;
@@ -218,7 +220,9 @@ export async function enviarVisita(userId: string, negocio: string, f: VisitaIn,
     if (pend >= 3) { await c.query("rollback"); return no("Tienes 3 solicitudes esperando respuesta. Espera a que te contesten.", "You have 3 requests waiting for a reply. Wait for an answer."); }
     const pol = await politica(c, negocio);
     // DG · El tope del depósito en el estado del negocio y en el de la casa (deposit_rules): la misma cuenta que vio el cliente.
-    const dep = quien.cuenta && !warr ? depositoDe(pol, s, calc.cents, await topesDeposito(c, negocio, casa?.id ?? null)) : 0;
+    const topes = await topesDeposito(c, negocio, casa?.id ?? null);
+    if (quien.cuenta && !warr && faltaZip(pol, s, calc.cents, topes)) { await c.query("rollback"); return no(REVISA_ZIP.es, REVISA_ZIP.en); }
+    const dep = quien.cuenta && !warr ? depositoDe(pol, s, calc.cents, topes) : 0;
     const auto = pol.auto, ymd = fecha(x.hoy, i);
     const numero = `C-${(await c.query<{ n: string }>(`select nextval('operations_appt_seq')::text as n`)).rows[0]!.n}`;
     // Lo que puede rechazar la cita va ANTES de retener la tarjeta (B3): respuestas, fotos obligatorias y el pre-estimado. Si una foto desaparece entre

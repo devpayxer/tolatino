@@ -37,6 +37,7 @@ Negocios › Lo que vende. Versión: 22 dic 2026. Audiencia: negocio. Tema: pane
 | Hogar: dejas una visita o un presupuesto de tu especialidad sin precio y sin marcar **Gratis** | No deja guardarlo a la vista: «Para guardar falta: el precio, o marca «Gratis»». Oculto sí se guarda. |
 | Hogar: tu depósito es más alto que lo que permite tu estado o el de la casa del cliente | Se retiene solo hasta el máximo; en Pensilvania, un tercio del total en trabajos de más de $1,000. El cliente ve ese mismo monto antes de reservar. |
 | Hogar: tu estado o el de la casa del cliente todavía no tiene su regla en To'Latino | La cita se reserva sin depósito. |
+| Hogar: pides depósito y el código postal de la casa del cliente no es de ningún estado | No se reserva ni se retiene nada: al elegir esa casa le sale «Revisa el código postal de tu dirección.» |
 | Le pones precio a un servicio marcado **Gratis** | Manda el precio y la marca se apaga. |
 | Un servicio **Gratis** con algo que cobra | No deja guardar: «Un servicio gratis no lleva opciones, extras, depósito ni precios por persona. Quítalos o ponle precio.» |
 | Una opción que resta todo el precio, o bajas el precio hasta que la opción lo deja en $0 | No deja guardar y nombra la opción: sube el precio o baja lo que resta. |
@@ -86,6 +87,7 @@ Negocios › Lo que vende. Versión: 22 dic 2026. Audiencia: negocio. Tema: pane
 | Home: you leave a visit or estimate from your specialty with no price and without marking **Free** | It can’t be saved as visible: “To save, add: the price, or mark “Free””. Hidden, it can be saved. |
 | Home: your deposit is higher than your state, or the client's home state, allows | Only up to the maximum is held; in Pennsylvania, one third of the total on jobs over $1,000. The client sees that same amount before booking. |
 | Home: your state, or the client's home state, does not have its rule in To'Latino yet | The appointment is booked with no deposit. |
+| Home: you ask for a deposit and the ZIP code of the client's home belongs to no state | Nothing is booked or held: when they pick that home they get “Check the ZIP code of your address.” |
 | You set a price on a service marked **Free** | The price wins and the mark turns off. |
 | A **Free** service with something that charges | It doesn’t let you save: “A free service can’t have priced options, extras, a deposit or per-person prices. Remove them or set a price.” |
 | An option that takes off the whole price, or you lower the price until the option leaves it at $0 | It doesn’t let you save and names the option: raise the price or lower what it takes off. |

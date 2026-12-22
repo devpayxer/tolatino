@@ -6,6 +6,7 @@ import { db } from "./db";
 import { ponerAcceso } from "./acceso-db";
 import { aceptan, nombreSeguro, precioSalud, type CatSeguro, type Clinica, type SeguroRef } from "./salud-compat";
 import { herramientaSP } from "./salud-pro";
+import { precioCambio } from "./total-servicio";
 
 /* El Booking de Doctores (Fase 4 · 4j · neg-salud-flow.js APP-NEG-SALUD-BOOKING: 1 Tu seguro + para quién + motivo → 2 Día y
    hora → 3 Revisa y envía). Usa el motor de citas (agenda de cada persona, candado por negocio). Lo propio:
@@ -61,9 +62,9 @@ export async function horasSalud(negocio: string, svc: string, con: string, i0: 
   return { dias, sl, sig, dur };
 }
 
-export type CitaSaludIn = { svc: string; con: string; i: number; m: number; seg: string; para: string; why?: string | null; nota?: string; interp?: boolean; sms?: boolean; clave: string };
-type Res = { ok: true; numero: string; st: "pend" | "ok" } | { ok: false; msg: Bi; hora?: true };
-const no = (es: string, en: string, extra?: { hora?: true }): Res => ({ ok: false, msg: { es, en }, ...extra });
+export type CitaSaludIn = { vistoGratis?: boolean; svc: string; con: string; i: number; m: number; seg: string; para: string; why?: string | null; nota?: string; interp?: boolean; sms?: boolean; clave: string };
+type Res = { ok: true; numero: string; st: "pend" | "ok" } | { ok: false; msg: Bi; precio?: true; hora?: true };
+const no = (es: string, en: string, extra?: { hora?: true; precio?: true }): Res => ({ ok: false, msg: { es, en }, ...extra });
 
 export async function enviarCitaSalud(userId: string, negocio: string, f: CitaSaludIn, entorno: string): Promise<Res> {
   if (!UUID.test(String(f?.clave)) || !ID.test(String(f?.svc)) || !(f?.con === "any" || UUID.test(String(f?.con)))) return no("Revisa tu cita y vuelve a intentarlo.", "Check your visit and try again.");
@@ -85,6 +86,8 @@ export async function enviarCitaSalud(userId: string, negocio: string, f: CitaSa
     const P = await preparar(c, negocio, f.svc, f.con);
     if (!P) { await c.query("rollback"); return no("Ese servicio no se reserva en línea.", "That service is not booked online."); }
     const { x, s } = P;
+    const cambio = precioCambio(f.vistoGratis, s);
+    if (cambio) { await c.query("rollback"); return no(cambio.es, cambio.en, { precio: true }); }
     if (!x.mods.includes("citas") || x.off.citas || x.off.svc) { await c.query("rollback"); return no(`${x.name} no toma citas en línea por ahora: llama al consultorio.`, `${x.name} is not taking online visits right now: call the clinic.`); }
     if (x.plan !== "pro") {
       const r = (await c.query<{ cap: number; usados: number }>(`select cfg_int('free_ops_cap') as cap, (select count(*)::int from operations where business_id = $1 and kind <> 'table' and free_quota_month = $2) as usados`, [x.id, x.mes])).rows[0];

@@ -28,6 +28,7 @@ export const HORAS_F = [600, 660, 720, 780, 840, 900, 960, 1020, 1080, 1140, 120
 export const HORAS_V = [600, 660, 780, 840, 900, 960]; // visita al salón 10 AM – 4 PM
 import { usd as money } from "./dinero-comun";
 import { uuidONulo } from "./llave-sql";
+import { precioCambio } from "./total-servicio";
 const no = (es: string, en: string, extra?: Record<string, true>) => ({ ok: false as const, msg: { es, en } as Bi, ...extra });
 
 /* Lo que se cobra por lo elegido (el servidor; la pantalla muestra lo mismo con la misma función). */
@@ -101,11 +102,11 @@ export async function bookingFiesta(negocio: string, svcId: string, userId: stri
 }
 
 /* ── Enviar la solicitud ── */
-export type FiestaIn = {
+export type FiestaIn = { vistoGratis?: boolean;
   svc: string; day: string; m: number; e?: string; g?: number | null; qty?: number | null; horas?: number | null;
   donde?: { k: "local" | "casa" | "salon"; id?: string } | null; nota?: string; sms?: boolean; pm?: string | null; clave: string;
 };
-type Res = { ok: true; numero: string } | { ok: false; msg: Bi; tarjeta?: true; fecha?: true; verificar?: import("./pagos/pasarela").Verificar };
+type Res = { ok: true; numero: string } | { ok: false; msg: Bi; precio?: true; tarjeta?: true; fecha?: true; verificar?: import("./pagos/pasarela").Verificar };
 export async function pedirFecha(userId: string, negocio: string, f: FiestaIn, entorno: string, ip: string | null): Promise<Res> {
   if (!UUID.test(String(f?.clave)) || !ID.test(String(f?.svc)) || !YMD.test(String(f?.day))) return no("Revisa tu solicitud y vuelve a intentarlo.", "Check your request and try again.");
   const nota = String(f.nota ?? "").replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").trim().slice(0, 300);
@@ -122,6 +123,8 @@ export async function pedirFecha(userId: string, negocio: string, f: FiestaIn, e
     const x = await contexto(c, negocio, ["NEG-FIESTA"]);
     const s = x ? await servicio(c, negocio, String(f.svc)) : null;
     if (!x || !s) { await c.query("rollback"); return no("Ese servicio no se pide en línea.", "That service is not requested online."); }
+    const cambio = precioCambio(f.vistoGratis, s);
+    if (cambio) { await c.query("rollback"); return no(cambio.es, cambio.en, { precio: true }); }
     if (!x.mods.includes("citas") || x.off.citas || x.off.svc) { await c.query("rollback"); return no(`${x.name} no toma fechas en línea por ahora: llama al negocio.`, `${x.name} is not taking dates online right now: call the business.`); }
     // 9n · «Total por escrito» (servicio que se cotiza) es de Cotizaciones: en pausa el servidor no la recibe (modules_off.cot).
     if (s.k === "cotiza" && x.off.cot) { await c.query("rollback"); return no(PAUSA_COT.es, PAUSA_COT.en); }

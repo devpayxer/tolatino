@@ -14,6 +14,7 @@ import { kindFeDe } from "./fe-comun";
 import { FRANJAS, taparNumeros } from "./visitas-inm-comun";
 import { pasarela } from "./pagos/pasarela";
 import { bancoPide } from "./pagos/verificacion";
+import { precioCambio } from "./total-servicio";
 
 /* Inscribirse en un curso, programa o membresía (Fase 4 · 4ee · fase4-edu-ninos-deporte.md §3 y §4ee · neg-edu-flow.js).
    - Una inscripción es una operación `enrollment` (I-4101…). Lo que importa se COPIA al enviar (precio, matrícula, plan, certificado,
@@ -165,9 +166,9 @@ export async function bookingInsc(negocio: string, svcId: string, userId: string
 }
 
 /* ── Inscribirme ── */
-export type InscIn = { svc: string; grupo?: string | null; banda?: string | null; para: Para; tutor?: boolean; nino?: unknown; nivel?: string | null; equipo?: string | null; nota?: string;
+export type InscIn = { vistoGratis?: boolean; svc: string; grupo?: string | null; banda?: string | null; para: Para; tutor?: boolean; nino?: unknown; nivel?: string | null; equipo?: string | null; nota?: string;
   plan?: boolean; sms?: boolean; pm?: string | null; clave: string; fecha?: string | null; franja?: string | null };
-type Res = { ok: true; numero: string } | { ok: false; msg: Bi; tarjeta?: true; grupo?: true; espera?: true; verificar?: import("./pagos/pasarela").Verificar };
+type Res = { ok: true; numero: string } | { ok: false; msg: Bi; precio?: true; tarjeta?: true; grupo?: true; espera?: true; verificar?: import("./pagos/pasarela").Verificar };
 const inicioTs = (ymd: string, min: number | null, tz: string) => ({ sql: `(($1::date + make_interval(mins => $2::int)) at time zone $3)`, args: [ymd, min ?? 480, tz] });
 export async function inscribirme(userId: string, negocio: string, f: InscIn, entorno: string, ip: string | null): Promise<Res> {
   if (!UUID.test(String(f?.clave)) || !ID.test(String(f?.svc))) return no("Revisa tu solicitud y vuelve a intentarlo.", "Check your request and try again.");
@@ -192,6 +193,8 @@ export async function inscribirme(userId: string, negocio: string, f: InscIn, en
     const x = await contexto(c, negocio);
     const s = x ? await servicio(c, negocio, String(f.svc)) : null;
     if (!x || !s || (x.rubro === "fe" && !pideFe(s, x.neutro || NEUTRO_FE.test(`${s.name.es} ${s.name.en}`)))) { await c.query("rollback"); return no("Eso no se pide en línea.", "That is not requested online."); }
+    const cambio = precioCambio(f.vistoGratis, s);
+    if (cambio) { await c.query("rollback"); return no(cambio.es, cambio.en, { precio: true }); }
     if (x.off.svc) { await c.query("rollback"); return no(`${x.name} no recibe inscripciones en línea por ahora: llama al lugar.`, `${x.name} is not taking online enrollments right now: call the place.`); }
     // Iglesias con Free recibe solicitudes, hasta 10 al mes (§6 #6); Educación, Niños y Deporte siguen con Pro.
     if (x.plan !== "pro" && x.rubro !== "fe") { await c.query("rollback"); return no(`Aquí no te inscribes por la app: llama o escribe a ${x.name}.`, `You do not enroll in the app here: call or message ${x.name}.`); }

@@ -88,6 +88,12 @@ export const KINDS_LOCAL: [KindNoche, string][] = [["club", "Discoteca"], ["sals
   ["karaoke", "Karaoke"], ["billar", "Billar"], ["cerve", "Cervecería"], ["lounge", "Lounge"], ["show", "Espectáculos"], ["dj", "DJ (por fecha)"], ["promo", "Promotor (por fecha)"], ["salon", "Salón (por fecha)"]];
 
 /* ── Ficha de Noche (4nb · neg-noche.js line L77–78, neg-noche-listing.js priceFor L108–113) ── */
+/* Una mesa «Gratis» no paga por apartarla, pero la entrada es otra cosa: si el local cobra cover esa noche, se dice aparte (con el que toca a la hora que llegan). */
+export const coverAl = (cover: number, after: { min: number; cents: number } | null, llega: number | null): number => (after && llega != null && llega >= after.min ? after.cents : cover);
+export function mesaGratisL(cover: number, after: { min: number; cents: number } | null, llega: number | null, es: boolean): string {
+  const c = coverAl(cover, after, llega);
+  return c > 0 ? (es ? `La mesa es gratis; el cover es aparte: ${usdN(c)} por persona` : `The table is free; the cover is separate: ${usdN(c)} per person`) : es ? "La mesa es gratis; sin cover" : "The table is free; no cover";
+}
 export const LINEA_NOCHE: Bi = { es: "El cover que ves es el que pagas en la puerta.", en: "The cover you see is the one you pay at the door." };
 export function precioNoche(s: { k: string; cents: number; gratis?: boolean; until: number | null; pax: number | null; hr: boolean; evDesde?: number | null; evDia?: string | null }, es: boolean): { l: string; s: string } {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);

@@ -71,8 +71,9 @@ export async function servicioGuardar(negocio: string, itemId: string, p: Servic
       // Iglesias (4ia): el precio total es solo de las funerarias (el tipo sale de las subcategorías, como la herramienta) y llega a
       // $30,000, por encima del tope general; limpiarFe revisa el número sin redondearlo al tope.
       const fun = rub === "fe" ? (await (await import("@/lib/fe")).herramientaFe(a.negocio.id, c))?.kind === "fun" : false;
-      // Un servicio gratis se revisa como los demás (salidas, asientos, semanas…) con un precio de paso de $1 que nunca se guarda: queda en $0.
-      const cV = gratis ? 100 : cents, aV = gratis ? sinCobros(p?.a) : p?.a;
+      // Un servicio gratis se revisa como los demás (salidas, asientos, semanas…) con un precio de paso de $1 que nunca se guarda: queda en $0. El depósito,
+      // la matrícula y los pagos van en 0 (no ausentes): mesas y cursos exigen que vengan.
+      const cV = gratis ? 100 : cents, aV = gratis ? { ...sinCobros(p?.a), dep: 0, plan_n: 0 } : p?.a;
       const v = rub === "fe" ? limpiarFe(p?.k, Math.round(Number(p?.price) * 100), p?.a, fun) : rub === "fiesta" ? limpiarFiesta(p?.k, cV, aV) : rub === "trans" ? limpiarTrans(p?.k, cV, aV) : rub === "noche" ? limpiarNoche(p?.k, cV, aV) : rub === "edu" || rub === "ninos" || rub === "dep" ? limpiarInsc(p?.k, cV, aV, rub) : limpiarSP(rub, p?.k, rub === "pro" && p?.k === "pct" ? Math.round(Number(p?.price) * 100) : cV, aV);
       if (!v.ok) return no(v.es, v.en);
       k = v.k; attrs = v.a; cents2 = gratis ? 0 : v.cents;

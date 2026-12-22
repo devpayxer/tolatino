@@ -3,7 +3,7 @@
    (TLAutoBook / TLHogarBook: Servicios, hoja del servicio con Tu vehículo o Tu casa y su compatibilidad, opciones, ¿esperas o
    lo dejas?, extras, depósito; hojas «Tu vehículo» (vhs) y «Tu casa» (hcs)). La misma pestaña y la misma hoja que Belleza
    (Ficha · servicios / Servicio · opciones), compuestas con el sistema de diseño. El servidor recalcula todo al enviar. */
-import { depositoDe, totalSinRecorte } from "@/lib/total-servicio";
+import { depositoDe, faltaZip, REVISA_ZIP, totalSinRecorte } from "@/lib/total-servicio";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useState, type ComponentType, type MouseEvent } from "react";
@@ -72,6 +72,8 @@ export function compatCasa(op: OficiosPublico, c: Casa | null, es: boolean) {
 /* El depósito que verá el cliente (diseño depOf; el servidor decide el de verdad). */
 /* La misma cuenta que retiene el servidor (depositoDe); con la casa elegida, también el tope de su estado. */
 export const depositoVer = (op: OficiosPublico, s: OficioPub, precio: number, casa?: Casa | null) => depositoDe(op.pol, s, precio, casa?.topes ?? op.topes);
+/* La casa elegida tiene un código postal de ningún estado y este servicio pide depósito: el mismo aviso que da el servidor, donde se elige la casa. */
+export const zipMalo = (op: OficiosPublico, s: OficioPub, precio: number, casa: Casa | null, es: boolean) => (casa && casa.enZona && faltaZip(op.pol, s, precio, casa.topes) ? { ok: false, warn: false, t: es ? REVISA_ZIP.es : REVISA_ZIP.en } : null);
 
 type Hoja = { svc: string; opts: Record<string, number>; adds: number[]; sz: number | null; wm: string | null };
 /* La acción de un servicio según el botón de SU subcategoría (cta). null = la reserva de siempre: la grúa, «sin cita», el negocio que no toma citas, la emergencia y los planes mandan por encima,
@@ -266,8 +268,8 @@ export function OfHoja({ v }: { v: Of }) {
   q.adds.forEach((i) => { const x = extras[i]; if (x) { total += x.p; dur += x.m; } });
   const precioOk = !a.sz || szIdx != null;
   const totalL = sinTotal ? E2("No disponible", "Not available") : s.k === "cotiza" ? E2("Se cotiza", "Quoted") : precioOk ? `${["desde", "pres"].includes(s.k) && total > 0 ? E2("Desde ", "From ") : ""}${s.gratis && !total ? E2("Gratis", "Free") : s.k === "hora" ? `${dinero(total)}/h` : s.k === "plan" ? precioL({ ...s, cents: total }, es) : total ? dinero(total) : E2("Gratis", "Free")}` : `${E2("Desde ", "From ")}${dinero(a.sz![0]!)}`;
-  const dep = depositoVer(op, s, total, auto ? null : v.casa);
-  const pend = groups.find((g) => !g.done), bad = !!cpU && !cpU.ok, sinDato = auto ? vehM === "req" && !v.veh : !v.casa;
+  const dep = depositoVer(op, s, total, auto ? null : v.casa), zipM = auto ? null : zipMalo(op, s, total, v.casa, es);
+  const pend = groups.find((g) => !g.done), bad = (!!cpU && !cpU.ok) || !!zipM, sinDato = auto ? vehM === "req" && !v.veh : !v.casa;
   // Lo que no tiene Booking en este bloque: la grúa y «solo sin cita» se llaman o se visitan; emergencia, presupuesto a
   // varios y planes llegan con sus bloques (4e y 4f): por ahora se llama al negocio.
   // 4e: la emergencia se pide a todos los 24/7 que llegan a tu casa (/emergencia); la grúa y los planes, todavía llamando.
@@ -310,7 +312,7 @@ export function OfHoja({ v }: { v: Of }) {
             {(a.inc ?? []).map((z) => <div key={z.es} className="flex items-start gap-2 text-[12.5px] font-medium leading-[1.45] text-ink/75"><span className="grid flex-none pt-0.5"><Icon name="check" size={13} color="var(--tl-open)" strokeWidth={2.2} /></span>{v.nm(z)}</div>)}
             {(a.no ?? []).map((z) => <div key={z.es} className="flex items-start gap-2 text-[12.5px] font-medium leading-[1.45] text-ink/60"><span className="grid flex-none pt-0.5"><Icon name="info" size={13} color="rgba(11,14,18,.6)" /></span>{v.nm(z)}</div>)}
           </div>) : null}
-        {!llamar && !desp && !pm && !a.walk && !(auto && vehM === "no") && <div className="mt-5"><Bloque v={v} sz={!!a.sz} /></div>}
+        {!llamar && !desp && !pm && !a.walk && !(auto && vehM === "no") && <div className="mt-5"><Bloque v={zipM ? { ...v, cp: zipM } : v} sz={!!a.sz} /></div>}
         {pm && (
           <div data-screen-label="Servicio · el precio depende de la medida" className="mt-5 rounded-2xl bg-paper p-3.5">
             <div className="flex items-start gap-[11px]">

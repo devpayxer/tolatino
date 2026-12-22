@@ -14,6 +14,7 @@ belleza). Versión: 6 nov 2026. Audiencia: negocio. Tema: panel._
   reglas lo pidan. Está en todas las categorías con reserva: belleza, consultorios, profesionales, fiestas, transporte, noche, clases, niños, deporte e
   iglesias (no en productos ni platos, ni en lo que se cobra por hora de trabajo, por unidad o se cotiza). Solo lo enciendes tú: ni el alta ni la lista
   sugerida lo ponen. No es lo mismo que un donativo ni que «se cotiza».
+  En belleza, si el cliente le suma a un servicio gratis **Extras** que cobran, tu depósito puede pedirse, y nunca pasa de lo que suman esos extras.
 - **Cómo trabaja tu negocio:** con **empleados** (precio del local), **a comisión** (precio del local, tú pones el %) o
   **rentan silla** (cada silla pone su precio y su agenda; tú cobras la renta). Si rentan silla, el editor pide el
   precio de cada silla; vacío = esa silla no lo hace.
@@ -34,6 +35,8 @@ belleza). Versión: 6 nov 2026. Audiencia: negocio. Tema: panel._
 | Una opción que resta todo el precio, o bajas el precio hasta que la opción (o el precio de una silla) lo deja en $0 | No se guarda y te dice cuál: «Con «Corto» el servicio queda en $0 o menos. Sube el precio o baja lo que resta esa opción.» |
 | Un servicio **Gratis** con «desde», opciones o extras que cobran, o precio por persona | No se guarda: quítalos o ponle precio. |
 | Le pones precio a un servicio **Gratis** | Manda el precio y la marca se apaga. |
+| Le pones precio mientras un cliente lo está reservando gratis | No entra con el precio nuevo sin que lo vea: le sale «El precio de este servicio cambió. Revísalo antes de reservar.» y la pantalla ya enseña el precio. |
+| Una mesa **Gratis** en un local que cobra cover | La reserva dice que la mesa es gratis y el cover, aparte. |
 | Silla rentada sin precio en un servicio | Esa silla no lo ofrece; el cliente no la ve para ese servicio. |
 | Cambias de «rentan silla» a «empleados» | Los precios por silla se guardan pero no se usan; todos cobran el precio del local. |
 | Ocultas un servicio | Deja de salir en tu página; no se borra y lo vuelves a mostrar cuando quieras. |
@@ -57,6 +60,7 @@ belleza). Versión: 6 nov 2026. Audiencia: negocio. Tema: panel._
   deposit, even if your rules ask for one. It is available in every category with booking: beauty, clinics, professionals, parties, transport, nightlife,
   classes, kids, sports and churches (not on products or dishes, nor on what is charged by the hour of work, per unit or quoted). Only you turn it on:
   neither sign-up nor the suggested list does. It is not the same as a donation or “quoted”.
+  In beauty, if the client adds priced **Extras** to a free service, your deposit may be requested, and it never exceeds what those extras add up to.
 - **How your business works:** with **employees** (the business's price), **on commission** (the business's price, you set the %) or **chair rental** (each
   chair sets its own price and schedule; you collect the rent). If chairs are rented, the editor asks for each chair's price; empty = that chair does not do it.
 - **Appointments (rules):** confirm instantly or review each request, how long you take to reply (15 min, 30 min, 1 h, 3 h), deposit ($0, $5, $10, $20, $50),
@@ -74,6 +78,8 @@ belleza). Versión: 6 nov 2026. Audiencia: negocio. Tema: panel._
 | An option that takes off the whole price, or you lower the price until the option (or a chair's price) leaves it at $0 | It is not saved and tells you which one: raise the price or lower what that option takes off. |
 | A **Free** service with “from”, options or extras that charge, or a price per person | It is not saved: remove them or set a price. |
 | You set a price on a **Free** service | The price wins and the mark turns off. |
+| You set a price while a client is booking it for free | It does not go through at the new price unseen: they get “The price of this service changed. Check it before booking.” and the screen already shows the price. |
+| A **Free** table at a venue that charges cover | The booking says the table is free and the cover is separate. |
 | Rented chair without a price on a service | That chair does not offer it; the client does not see the chair for that service. |
 | You switch from «chair rental» to «employees» | The per-chair prices are saved but not used; everyone charges the business's price. |
 | You hide a service | It stops showing on your page; it is not deleted and you show it again whenever you want. |

@@ -4,6 +4,8 @@
    cobrar; nadie te garantiza un resultado). Nada se cobra en la app. El servidor decide horas y precio. */
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
+import { refrescar } from "@/lib/nativo/senal";
+import { esGratis } from "@/lib/total-servicio";
 import { useEffect, useRef, useState, type ComponentType } from "react";
 import type { HorasSalud } from "@/lib/citas-salud";
 import { precioPro, usd } from "@/lib/pro-comun";
@@ -50,11 +52,12 @@ export function Tramite({ pp, svcId, con0, notaDias, es, yo }: { pp: ProPublico;
     if (!listo || ocupado || hSel == null) return;
     if (!yo) return entrar();
     setOcupado(true); setError(null);
-    const r = await pedirTramite(pp.negocio.id, { svc: s.id, con, i, m: hSel, modo, sit, nota, sms, clave: clave.current })
+    const r = await pedirTramite(pp.negocio.id, { svc: s.id, vistoGratis: esGratis(s), con, i, m: hSel, modo, sit, nota, sms, clave: clave.current })
       .catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
     if (r.ok) { router.push(`/cita/${r.numero}`); return; }
     if ("entrar" in r && r.entrar) return entrar();
     setError(es ? r.msg.es : r.msg.en); setOcupado(false);
+    if ("precio" in r && r.precio) refrescar(router);
     if ("hora" in r && r.hora) { setH(null); setPaso(1); void horasDeTramite(pp.negocio.id, s.id, con, i, remoto).then(setHoras); }
   };
   const sigue = () => { if (!okPaso) return; if (paso === 2) return void enviar(); setPaso(paso + 1); window.scrollTo({ top: 0 }); };

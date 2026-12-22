@@ -15,6 +15,7 @@ import { bancoPide } from "./pagos/verificacion";
 import { kindTrans, salidasDe } from "./transporte";
 import { LIC_TRANS, type Bi, type SvcTrans } from "./transporte-comun";
 import { enteroONulo } from "./llave-sql";
+import { precioCambio } from "./total-servicio";
 
 /* Reservar un viaje (Fase 4 · 4y-1 · fase4-fiestas-transporte.md §3 y §4y · neg-trans-flow.js).
    - Un viaje es una operación `trip` (V-9101…). El TOTAL cerrado (asientos × precio + niños × precio de niño + maletas extra, o el
@@ -120,7 +121,7 @@ async function soltarAsientos(c: PoolClient, op: string) {
 
 /* ── Reservar ── */
 export type Destino = { nombre: string; tel: string; prov: string; dir: string; ref?: string };
-export type ViajeIn = { svc: string; day: string; m: number; run?: string | null; adults: number; kids?: number; childSeat?: boolean; bagsExtra?: number;
+export type ViajeIn = { vistoGratis?: boolean; svc: string; day: string; m: number; run?: string | null; adults: number; kids?: number; childSeat?: boolean; bagsExtra?: number;
   pickup?: string | null; nota?: string; sms?: boolean; pm?: string | null; clave: string;
   boxes?: number; dest?: Destino | null; prohibido?: boolean; drop?: string; fotos?: string[] };
 /* El destinatario de una caja: se revisa aquí y se guarda cifrado. */
@@ -131,7 +132,7 @@ export function destinoValido(d: Destino | null | undefined): Destino | null {
   if (x.nombre.length < 3 || x.prov.length < 2 || x.dir.length < 6 || !/^\+?[\d\s().-]{7,24}$/.test(x.tel) || (x.tel.match(/\d/g) ?? []).length < 7) return null;
   return x;
 }
-type Res = { ok: true; numero: string } | { ok: false; msg: Bi; tarjeta?: true; salida?: true; verificar?: import("./pagos/pasarela").Verificar };
+type Res = { ok: true; numero: string } | { ok: false; msg: Bi; precio?: true; tarjeta?: true; salida?: true; verificar?: import("./pagos/pasarela").Verificar };
 export async function reservarViaje(userId: string, negocio: string, f: ViajeIn, entorno: string): Promise<Res> {
   if (!UUID.test(String(f?.clave)) || !ID.test(String(f?.svc)) || !/^\d{4}-\d{2}-\d{2}$/.test(String(f?.day))) return no("Revisa tu reserva y vuelve a intentarlo.", "Check your booking and try again.");
   const nota = String(f.nota ?? "").replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").trim().slice(0, 200);
@@ -144,6 +145,8 @@ export async function reservarViaje(userId: string, negocio: string, f: ViajeIn,
     if (ya) { await c.query("rollback"); return { ok: true, numero: ya.number }; }
     const x = await contexto(c, negocio, ["NEG-TRANS"]), s = x ? await servicio(c, negocio, String(f.svc)) : null;
     if (!x || !s) { await c.query("rollback"); return no("Ese servicio no se reserva en línea.", "That service is not booked online."); }
+    const cambio = precioCambio(f.vistoGratis, s);
+    if (cambio) { await c.query("rollback"); return no(cambio.es, cambio.en, { precio: true }); }
     if (x.plan !== "pro" || !x.mods.includes("citas") || x.off.citas || x.off.svc) { await c.query("rollback"); return no(`${x.name} no toma reservas en línea por ahora: llama al negocio.`, `${x.name} is not taking online bookings right now: call the business.`); }
     // 9n · «Pedir precio» (mudanza) es de Cotizaciones: en pausa el servidor no la recibe (modules_off.cot).
     if (s.k === "cotiza" && x.off.cot) { await c.query("rollback"); return no(PAUSA_COT.es, PAUSA_COT.en); }

@@ -10,7 +10,7 @@
 --   solo marca visita y presupuesto de Hogar, que siguen valiendo igual; no lee ni escribe nada nuevo.
 -- Vuelta atrás: items_gratis_sin_precio y su disparador con el cuerpo de la 0531; drop trigger staff_gratis_sin_precio on staff_services y drop de las dos funciones
 --   nuevas. Lo marcado en otras categorías se apaga con: update items set is_free = false where is_free y su forma no es visita ni pres. Nada se borra.
---   deposit_rules y estado_de_zip pueden quedarse: la app anterior no las lee.
+--   deposit_rules, estado_de_zip y estado_de_zip3 pueden quedarse: la app anterior no las lee.
 begin;
 set local lock_timeout = '5s';
 set local statement_timeout = '1min';
@@ -85,9 +85,29 @@ insert into deposit_rules (scope, category_id, over_cents, max_num, max_den) val
 -- La app la lee; cambia por migración.
 revoke insert, update, delete on deposit_rules from tolatino_app;
 
--- El estado de un código postal: el mapa de códigos (geo_zips) y, si no está cargado, el de la ciudad que lo cubre. Nulo = no se sabe. Igual que en la 0532 (licencias por estado).
+-- El estado por los 3 primeros números del código postal: los prefijos que reparte el USPS a los 50 estados y a DC (fijos; por eso no son una tabla). Los territorios, los
+-- militares y los prefijos sin usar quedan nulos. Tres códigos no siguen su prefijo: Fishers Island (NY, dentro
+-- del 063 de CT), Alta (WY, dentro del 834 de ID) y Samoa Americana (territorio, dentro del 967 de HI).
+create or replace function estado_de_zip3(p_zip text) returns text language sql immutable parallel safe as $$
+  select case when p_zip is null or p_zip !~ '^[0-9]{5}$' or p_zip = '96799' then null when p_zip = '06390' then 'NY' when p_zip = '83414' then 'WY' else (select v.st from (values
+    ('AL', 350, 352), ('AL', 354, 369), ('AK', 995, 999), ('AZ', 850, 853), ('AZ', 855, 857), ('AZ', 859, 860), ('AZ', 863, 865), ('AR', 716, 729),
+    ('CA', 900, 908), ('CA', 910, 928), ('CA', 930, 961), ('CO', 800, 816), ('CT', 60, 69), ('DE', 197, 199), ('DC', 200, 200), ('DC', 202, 205),
+    ('DC', 569, 569), ('FL', 320, 339), ('FL', 341, 342), ('FL', 344, 344), ('FL', 346, 347), ('FL', 349, 349), ('GA', 300, 319), ('GA', 398, 399),
+    ('HI', 967, 968), ('ID', 832, 838), ('IL', 600, 620), ('IL', 622, 629), ('IN', 460, 479), ('IA', 500, 516), ('IA', 520, 528), ('KS', 660, 662),
+    ('KS', 664, 679), ('KY', 400, 418), ('KY', 420, 427), ('LA', 700, 701), ('LA', 703, 708), ('LA', 710, 714), ('ME', 39, 49), ('MD', 206, 212),
+    ('MD', 214, 219), ('MA', 10, 27), ('MA', 55, 55), ('MI', 480, 499), ('MN', 550, 551), ('MN', 553, 567), ('MS', 386, 397), ('MO', 630, 631),
+    ('MO', 633, 641), ('MO', 644, 658), ('MT', 590, 599), ('NE', 680, 681), ('NE', 683, 693), ('NV', 889, 891), ('NV', 893, 895), ('NV', 897, 898),
+    ('NH', 30, 38), ('NJ', 70, 89), ('NM', 870, 871), ('NM', 873, 875), ('NM', 877, 884), ('NY', 5, 5), ('NY', 100, 149), ('NC', 270, 289),
+    ('ND', 580, 588), ('OH', 430, 459), ('OK', 730, 731), ('OK', 734, 741), ('OK', 743, 749), ('OR', 970, 979), ('PA', 150, 196), ('RI', 28, 29),
+    ('SC', 290, 299), ('SD', 570, 577), ('TN', 370, 385), ('TX', 733, 733), ('TX', 750, 770), ('TX', 772, 799), ('TX', 885, 885), ('UT', 840, 847),
+    ('VT', 50, 54), ('VT', 56, 59), ('VA', 201, 201), ('VA', 220, 246), ('WA', 980, 986), ('WA', 988, 994), ('WV', 247, 268), ('WI', 530, 532),
+    ('WI', 534, 535), ('WI', 537, 549), ('WY', 820, 831)
+  ) v(st, a, b) where left(p_zip, 3)::int between v.a and v.b) end
+$$;
+-- El estado de un código postal: el mapa de códigos (geo_zips); si no está cargado, el de la ciudad que lo cubre; y si ninguna, el de su prefijo. Nulo = no es de ningún estado.
+-- Agrega el prefijo a la de la 0532 (licencias por estado); esta corre después y es la que queda.
 create or replace function estado_de_zip(p_zip text) returns text language sql stable as $$
-  select coalesce((select g.state from geo_zips g where g.zip = p_zip limit 1), (select c.state from cities c where p_zip = any (c.zips) order by c.id limit 1))
+  select coalesce((select g.state from geo_zips g where g.zip = p_zip limit 1), (select c.state from cities c where p_zip = any (c.zips) order by c.id limit 1), estado_de_zip3(p_zip))
 $$;
 
 -- Tabla y funciones nuevas: los privilegios mínimos de la app al día (guardián rolesMinimoPrivilegio).

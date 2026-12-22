@@ -107,10 +107,18 @@ const casos = [
   // DG (0536) · el tope del depósito, por estado
   [D, 'apps/web/lib/visitas.ts', "    const auto = pol.auto, ymd = fecha(x.hoy, i);", "    const auto = pol.auto, ymd = fecha(x.hoy, i), tope = Math.floor(calc.cents / 3);"], // vuelve un tope escrito en el motor
   [D, 'apps/web/app/(app)/n/[id]/visita/Visita.tsx', '  const dep = warr ? 0 : depositoVer(op, s, total, auto ? null : v.casa);', '  let dep = warr ? 0 : depositoVer(op, s, total, auto ? null : v.casa); if (!auto && total > 100000) dep = Math.min(dep, total);'], // y en la pantalla
-  [D, 'apps/web/lib/total-servicio.ts', 'L.some((r) => !r) ? "cero"', 'L.every((r) => !r) ? []'], // un estado sin regla queda sin tope
+  [D, 'apps/web/lib/total-servicio.ts', 'if (L.some((r) => !r)) return "cero";', 'if (L.some((r) => !r)) return [];'], // un estado sin regla queda sin tope
   [D, 'apps/web/lib/total-servicio.ts', 'r.on && !!e && r.scope === e', 'r.scope === e'], // una regla apagada sigue contando
-  [D, 'apps/web/lib/oficios-publico.ts', 'casa ? [e?.neg, e?.casa] : [e?.neg]', '[e?.neg]'], // el estado de la casa del cliente no cuenta
+  [D, 'apps/web/lib/oficios-publico.ts', 'e?.neg, casa ? { estado: e?.casa } : null', 'e?.neg'], // el estado de la casa del cliente no cuenta
   [D, 'apps/web/lib/visitas.ts', 'await topesDeposito(c, negocio, casa?.id ?? null)', '[]'], // se retiene sin mirar la regla
+  // 22 dic · la revisión de P: el código postal de ningún estado, «Gratis» en mesas y cursos, y el precio que cambió
+  [D, 'apps/web/lib/visitas.ts', 'if (quien.cuenta && !warr && faltaZip(', 'if (false && faltaZip('], // un código postal inventado reserva sin depósito
+  [D, 'apps/web/app/(app)/n/[id]/visita/Visita.tsx', '(!warr && zipMalo(op, s, total, v.casa, es)) || ', ''], // la pantalla no lo dice al elegir la casa
+  [D, M36, ' order by c.id limit 1), estado_de_zip3(p_zip))', ' order by c.id limit 1))'], // un vecino fuera de las ciudades de la app, sin estado
+  [D, AS, '{ ...sinCobros(p?.a), dep: 0, plan_n: 0 }', 'sinCobros(p?.a)'], // una mesa o un curso «Gratis» no se guarda
+  [D, 'apps/web/lib/total-servicio.ts', '(visto === true && !esGratis(s) ?', '(false ?'], // nadie avisa del precio nuevo
+  [D, 'apps/web/lib/noche-reservas.ts', 'precioCambio(f.vistoGratis, s)', 'null as { es: string; en: string } | null'], // un motor no lo mira
+  [D, 'apps/web/app/(app)/n/[id]/fiesta/Booking.tsx', 'vistoGratis: esGratis(s), ', ''], // una pantalla no lo manda
   [D, M36, 'revoke insert, update, delete on deposit_rules from tolatino_app;', ''], // la app puede cambiar la regla
   [D, 'apps/web/lib/total-servicio.ts', '  if (s.gratis) return 0;', '  if (false) return 0;'], // «Gratis» retiene depósito
   // 22 dic · A y B: el lote del panel

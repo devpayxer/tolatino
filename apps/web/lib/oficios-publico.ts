@@ -109,9 +109,9 @@ export async function oficiosPublico(negocio: string, userId: string | null): Pr
 }
 
 /* Decisión DG (0536) · Los topes del depósito que tocan a una visita: el estado del negocio y, si va a la casa del cliente, también el de esa casa (el servidor lo saca
-   de su dirección guardada: el estado que se puso al ubicarla, el de su código postal o el de su ciudad). La cuenta es depositoDe (lib/total-servicio.ts). */
+   de su dirección guardada: el estado que se puso al ubicarla, o el de su código postal). La cuenta es depositoDe (lib/total-servicio.ts). */
 type Lee = { query: (t: string, p?: unknown[]) => Promise<{ rows: unknown[] }> };
-const ESTADO_DIR = `coalesce(a.state, estado_de_zip(a.zip), (select ec.state from cities ec where ec.id = a.city_id))`;
+const ESTADO_DIR = `coalesce(a.state, estado_de_zip(a.zip))`;
 const reglasDeposito = async (c: Lee, negocio: string) => (await c.query(`select r.scope, r.over_cents as over, r.max_num as num, r.max_den as den, r.status = 'on' as on
    from deposit_rules r join businesses b on b.category_id = r.category_id where b.id = $1`, [negocio])).rows as ReglaDeposito[];
 export async function topesDeposito(c: Lee, negocio: string, casa: string | null): Promise<Topes> {
@@ -119,7 +119,7 @@ export async function topesDeposito(c: Lee, negocio: string, casa: string | null
   if (!R.length) return [];
   const e = (await c.query(`select ci.state as neg, (select ${ESTADO_DIR} from user_homes h join user_addresses a on a.id = h.address_id where h.id = $2::uuid) as casa
      from businesses b join cities ci on ci.id = b.city_id where b.id = $1`, [negocio, casa])).rows[0] as { neg: string | null; casa: string | null } | undefined;
-  return topesDe(R, casa ? [e?.neg, e?.casa] : [e?.neg]);
+  return topesDe(R, e?.neg, casa ? { estado: e?.casa } : null);
 }
 
 /* ── Mi vehículo ── (21 dic, mandato D · D-1: la validación y la escritura viven en lib/vehiculos.ts; aquí, los nombres de antes) */
@@ -147,7 +147,7 @@ export async function misCasas(userId: string, negocio: string | null): Promise<
             coalesce(b.id is null or a.geo is null or b.geo_publico is null or ST_DWithin(a.geo, b.geo_publico, coalesce(b.service_radius_mi, 20) * 1609.344), true) as "enZona"
        from user_homes h join user_addresses a on a.id = h.address_id left join businesses b on b.id = $2 left join cities ci on ci.id = b.city_id
       where h.user_id = $1 and h.removed_at is null and a.removed_at is null order by h.is_default desc, h.created_at desc limit 10`, [userId, negocio]), negocio ? reglasDeposito(db(), negocio) : []]);
-  return r.rows.map(({ eNeg, eCasa, ...x }) => ({ ...x, topes: topesDe(R, [eNeg, eCasa]) }));
+  return r.rows.map(({ eNeg, eCasa, ...x }) => ({ ...x, topes: topesDe(R, eNeg, { estado: eCasa }) }));
 }
 export type CasaIn = { address: string; kind: string; tenure: string; beds?: number | null; baths?: number | null; sqft?: number | null; year?: string | null; pets?: string | null; heat?: string | null; heatAge?: string | null; wh?: string | null; whAge?: string | null; access?: string | null };
 export async function guardarCasa(userId: string, p: CasaIn): Promise<Res> {

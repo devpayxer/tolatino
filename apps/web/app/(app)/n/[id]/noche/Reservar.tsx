@@ -7,8 +7,9 @@
 import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
+import { esGratis } from "@/lib/total-servicio";
 import { useRef, useState, type ComponentType } from "react";
-import { coverTexto, diaNoche, hNoche, LINEA_NOCHE, precioNoche, usdN as usdB } from "@/lib/noche-comun";
+import { coverAl, coverTexto, diaNoche, hNoche, LINEA_NOCHE, mesaGratisL, precioNoche, usdN as usdB } from "@/lib/noche-comun";
 import type { BookingNoche } from "@/lib/noche-reservas";
 import { MetodoPago, marcaB, tarjetaL, type ModoTarjeta, type Tarjeta } from "../../../pago/MetodoPago";
 import { ResumenPago, SalidasDeposito } from "../../../pago/ResumenPago";
@@ -46,7 +47,7 @@ export function ReservarNoche({ b, es, pago, yo, pax0 }: { b: BookingNoche; es: 
   // Lo de la puerta (la vista; el servidor lo copia al enviar).
   const despues = N ? (N.after && b.listaHasta != null && N.after.min <= b.listaHasta ? N.after.cents : N.cover) : 0;
   const puerta = lista ? `${s.cents ? E2(`${usdN(s.cents)} por persona`, `${usdN(s.cents)} per person`) : E2("Gratis", "Free")}${b.listaHasta != null ? E2(` antes de las ${hNoche(b.listaHasta)}`, ` before ${hNoche(b.listaHasta)}`) : ""}${N ? E2(`; después, ${despues ? `cover ${usdN(despues)}` : "sin cover"}`, `; after that, ${despues ? `${usdN(despues)} cover` : "no cover"}`) : ""}`
-    : s.gratis ? E2("Gratis", "Free") : s.hr ? `${usdN(s.cents)}${E2("/hora", "/hr")}` : s.cents ? E2(`Mínimo ${usdN(s.cents)} en consumo`, `${usdN(s.cents)} minimum spend`) : E2("Sin mínimo", "No minimum");
+    : s.gratis ? mesaGratisL(N?.cover ?? 0, N?.after ?? null, llega, es) : s.hr ? `${usdN(s.cents)}${E2("/hora", "/hr")}` : s.cents ? E2(`Mínimo ${usdN(s.cents)} en consumo`, `${usdN(s.cents)} minimum spend`) : E2("Sin mínimo", "No minimum");
   const ok0 = pax >= 1 && pax <= maxP;
   const ok1 = !!N && elegible(N) && llega != null && N.slots.includes(llega);
   const listo = ok0 && ok1 && (!dep || !!tarjeta);
@@ -62,13 +63,14 @@ export function ReservarNoche({ b, es, pago, yo, pax0 }: { b: BookingNoche; es: 
     if (!listo || ocupado || llega == null) return;
     if (!yo) return entrar();
     setOcupado(true); setError(null);
-    const r = await reservarNocheAccion(b.negocio.id, { svc: s.id, noche, llega, pax, ocasion: occ || null, nota, sms, pm: dep ? tarjeta?.pm ?? null : null, clave: clave.current })
+    const r = await reservarNocheAccion(b.negocio.id, { svc: s.id, vistoGratis: esGratis(s), noche, llega, pax, ocasion: occ || null, nota, sms, pm: dep ? tarjeta?.pm ?? null : null, clave: clave.current })
       .catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
     if (r.ok) { router.push(`/noche/${r.numero}`); return; }
     if ("entrar" in r && r.entrar) return entrar();
     // 9n-4 · 3-D Secure: el banco pide confirmar → la hoja, y al confirmar se vuelve a enviar lo MISMO (la misma clave: nada se cobra dos veces).
     if (V.pide(r, () => { void enviar(); })) { setOcupado(false); return; }
     setError(es ? r.msg.es : r.msg.en); setOcupado(false);
+    if ("precio" in r && r.precio) refrescar(router);
     if ("tarjeta" in r && r.tarjeta && tarjeta) { setDeclinada(tarjeta.pm); clave.current = uuid(); }
     if ("hora" in r && r.hora) { setLlega(null); setPaso(1); refrescar(router); }
   };
@@ -143,7 +145,7 @@ export function ReservarNoche({ b, es, pago, yo, pax0 }: { b: BookingNoche; es: 
     screenLabel: "Reserva · pago", priceLabel: E2("PRECIO", "PRICE"), lines: [{ label: nm(s.name), value: lista || s.gratis ? E2("Gratis", "Free") : dep ? E2(`Depósito ${usdN(dep)}`, `${usdN(dep)} deposit`) : E2("Sin depósito", "No deposit") }],
     totalLabel: E2("HOY PAGAS", "TODAY YOU PAY"), total: usdN(dep), howLabel: E2("CÓMO SE PAGA", "HOW YOU PAY"), bar: null,
     rows: [[lista ? E2("Anotarte", "Joining") : E2("Hoy, al enviar · depósito", "Today, on sending · deposit"), lista ? E2("Anotarte no cobra nada.", "Joining costs nothing.") : dep ? E2("Se retiene en tu tarjeta y se cobra cuando confirmen; se descuenta de tu cuenta. Si no confirman, se libera completo.", "Held on your card and charged when they confirm; it comes off your bill. If they do not confirm, it is fully released.") : E2("No pide depósito ni tarjeta.", "No deposit or card needed."), dep],
-      [E2("En el local", "At the venue"), lista ? puerta : s.gratis ? E2("La mesa es gratis: no se cobra nada por apartarla.", "The table is free: nothing is charged to hold it.") : E2(`${puerta}. El mínimo es consumo, no un cargo aparte.`, `${puerta}. The minimum is spend, not an extra fee.`), null]]
+      [E2("En el local", "At the venue"), lista ? puerta : s.gratis ? `${puerta}.` : E2(`${puerta}. El mínimo es consumo, no un cargo aparte.`, `${puerta}. The minimum is spend, not an extra fee.`), null]]
       .map(([label, sub, v], k) => ({ label, sub, value: v == null ? E2("En el local", "At the venue") : usdN(Number(v)), dot: k === 0 && dep ? "var(--tl-ink)" : "rgba(11,14,18,.18)", color: "var(--tl-ink)" })),
     card: dep > 0 ? { screenLabel: "Reserva · método de pago", kind: (yo && tarjeta ? "brand" : "none") as "brand" | "none", brand: tarjeta ? marcaB(tarjeta.marca) : "", label: yo && tarjeta ? tarjetaL(tarjeta) : !yo ? E2("Tu tarjeta", "Your card") : tarjetas.length === 0 ? E2("Agregar tarjeta", "Add a card") : E2("Elegir tarjeta", "Choose a card"),
       sub: !yo ? E2("Entra para elegir tu tarjeta", "Sign in to choose your card") : declinada && tarjeta?.pm === declinada ? E2("Tu banco la rechazó. Cambia de tarjeta.", "Your bank declined it. Change card.") : tarjeta ? E2("Tarjeta del depósito. Se retiene al enviar", "Deposit card. Held when you send") : E2("Crédito o débito. Tarjeta del depósito. Se retiene al enviar.", "Credit or debit. Deposit card. Held when you send."),
@@ -175,7 +177,8 @@ export function ReservarNoche({ b, es, pago, yo, pax0 }: { b: BookingNoche; es: 
   );
   const errorBox = error ? <div role="alert" className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div> : null;
   const enviarL = lista ? E2("Anotarme", "Join the list") : E2("Enviar solicitud", "Send request");
-  const payK = E2("HOY PAGAS", "TODAY YOU PAY"), barSub = `${E2("EN LA PUERTA: ", "AT THE DOOR: ")}${puerta}`.toUpperCase();
+  const payK = E2("HOY PAGAS", "TODAY YOU PAY"), cvM = N ? coverAl(N.cover, N.after, llega) : 0,
+    barSub = (!lista && s.gratis ? (cvM ? E2(`Cover aparte: ${usdN(cvM)}`, `Cover separate: ${usdN(cvM)}`) : E2("Sin cover", "No cover")) : `${E2("EN LA PUERTA: ", "AT THE DOOR: ")}${puerta}`).toUpperCase();
 
   return (
     <div className="min-h-[100dvh] bg-paper">
