@@ -70,6 +70,8 @@ export function apartadoPagado({ readFileSync, readdirSync, existsSync, falla, u
   const ta = fn("tasasDe");
   if (!/tasa_articulo\(i\.id, coalesce\(\(select a\.city_id from user_addresses a where a\.id = \$3::uuid and a\.user_id = \$4::uuid and a\.removed_at is null\), b\.city_id\)\)/.test(ta)) no(A, "tasasDe: la tasa es la de la ciudad de destino (la dirección de esa persona) y, si no, la del negocio");
   if (!/coalesce\(\(x\.details->>'imp'\)::boolean, false\) then coalesce\(sum\(round\(l\.line_total_cents \* l\.tax_pct \/ 100\)\), 0\)/.test(a)) no(A, "recalcular: el impuesto sale de la tasa guardada en la línea y solo si el apartado nació con impuesto (details.imp)");
+  if (!/a\.city_id is null and a\.state <> bc\.state\) then 0/.test(ta)) no(A, "tasasDe: a otro estado (sin regla cargada) no se cobra el impuesto del estado del negocio");
+  for (const x of ["apps/web/lib/mercado.ts", "apps/web/lib/pedir.ts"]) if (/(?<!l\.)\btax_pct::/.test(sinComent(x)) || !/tasa_articulo\(i\.id, /.test(sinComent(x))) no(x, "el impuesto de un producto sale de tasa_articulo (su ciudad), no de items.tax_pct");
   const m = readFileSync(M, "utf8").replace(/--[^\n]*/g, "");
   if (/create or replace function tasa_articulo/.test(m) || !/if to_regprocedure\('tasa_articulo\(bigint, text\)'\) is null then/.test(m)) no(M, "tasa_articulo se crea aquí solo si no existe (otra migración la define con más detalle)");
   if (migs.some((t) => { const c = /function tasa_articulo\([\s\S]*?\$(q?)\$([\s\S]*?)\$\1\$/.exec(t); return c && !/raise exception/.test(c[2]); })) no(DM, "tasa_articulo: sin tasa da error, nunca null ni un valor supuesto");

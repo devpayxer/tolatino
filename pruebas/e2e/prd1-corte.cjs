@@ -158,6 +158,31 @@ const pago = (op) => q1(`select status as st, held_cents::int as held, amount_ce
     ok(rd.ok && await quedan(DIA) === 7, `la cuenta del día que ya pasó vuelve a 10 y baja a 7 (${await quedan(DIA)})`);
     await cerrar();
 
+    console.log('El inventario vuelve y la tasa sale de la ciudad');
+    const pone = (id, n) => db.query(`update items set stock_left = $2, stock_day = case when stock_mode = 'day' then (now() at time zone 'America/New_York' - interval '6 hours')::date else stock_day end where id = $1::bigint`, [id, n]);
+    await pone(AGU, 9); await pone(DIA, 9); await db.query(`update items set stock_mode = 'qty', stock_left = 9 where id = $1::bigint`, [POLLO]);
+    const todo = () => pedir(U, [agu(2), agu(1, 1), { item: DIA, q: 3 }, { item: POLLO, q: 2 }]);
+    const tres = async () => `${await quedan(AGU)}/${await quedan(DIA)}/${await quedan(POLLO)}`;
+    let ri = await todo();
+    ok(ri.ok && await tres() === '6/6/9', `descuenta 3 y 3; lo que va por peso no (${ri.msg?.es ?? await tres()})`);
+    const dos = await Promise.all([MER.cancelarMercado(U, ri.numero), MER.cancelarMercado(U, ri.numero)]);
+    ok(dos.filter((x) => x.ok).length === 1 && await tres() === '9/9/9', `cancelar dos veces a la vez: vuelve una sola vez (${await tres()})`);
+    ri = await todo(); const rz = await MER.pasoMercado(B, ri.numero, 'rechazar', U);
+    ok(rz.ok && await tres() === '9/9/9', `el mercado lo rechaza: vuelve (${await tres()})`);
+    ri = await todo(); await db.query(`update operations set respond_by = now() - interval '1 minute' where number = $1`, [ri.numero]);
+    await Promise.all([MER.vencerMercado({ numero: ri.numero }), MER.vencerMercado({ negocio: B })]);
+    ok((await q1(`select status from operations where number = $1`, [ri.numero])).status === 'expired' && await tres() === '9/9/9', `vence: vuelve una sola vez (${await tres()})`);
+    ri = await todo(); await db.query(`update operations set sent_at = sent_at - interval '2 days' where number = $1`, [ri.numero]); await MER.cancelarMercado(U, ri.numero);
+    ok(await tres() === '9/6/9', `la cuenta de otro día no vuelve a la de hoy (${await tres()})`);
+    const t0 = (await q1(`select tax_rate::text as t from cities where id = 'hzl'`)).t;
+    try {
+      await db.query(`update items set tax_pct = 6 where id = $1::bigint`, [DIA]); await db.query(`update cities set tax_rate = 0.08 where id = 'hzl'`);
+      ri = await pedir(U, [{ item: DIA, q: 6 }, agu(1)]);
+      const oi = await q1(`select o.tax_cents::int as t, (select l.tax_pct::float from operation_lines l where l.operation_id = o.id and l.item_id = $2::bigint) as p, (select l.tax_pct::float from operation_lines l where l.operation_id = o.id and l.item_id = $3::bigint) as x from operations o where o.number = $1`, [ri.numero, DIA, AGU]);
+      ok(ri.ok && oi.t === 48 && oi.p === 8 && oi.x === 0, `$6.00 al 8 % de la ciudad = 48 centavos; lo exento, 0 (${JSON.stringify(oi)})`);
+    } finally { await db.query(`update cities set tax_rate = $1::numeric where id = 'hzl'`, [t0]); await db.query(`update items set tax_pct = 0 where id = $1::bigint`, [DIA]); }
+    await db.query(`update items set stock_mode = 'none' where id = $1::bigint`, [POLLO]); await cerrar();
+
     console.log('13 · La nota');
     ok(!NOTA.notaLinea('x'.repeat(201)).ok && NOTA.notaLinea('ñ'.repeat(200)).ok && NOTA.notaLinea(' \n ').nota === null, 'hasta 200; vacía = sin nota');
     const antes13 = await pedidos();

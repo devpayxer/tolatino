@@ -141,13 +141,15 @@ const cuentaDe = (L: { p: number; qty: number; tax: number }[], envio: EnvioTien
   return { sub, imp, envio: fee, total: sub + imp + fee };
 };
 /* P-1 · La tasa de cada artículo (tasa_articulo de la base) en la ciudad que toca: al recoger, la del negocio; por envío, la del DESTINO si la dirección cae en una de
-   nuestras ciudades (user_addresses.city_id, de su código postal) y, si no, la del negocio. La base da error si no hay tasa (nunca un valor supuesto): aquí es
+   nuestras ciudades (user_addresses.city_id, de su código postal); si no, la del negocio cuando es su mismo estado. A otro estado (sin regla cargada) sale sin
+   impuesto, como siempre salió: nunca se cobra el de un estado ajeno. La base da error si no hay tasa (nunca un valor supuesto): aquí es
    SinTasa, y no se paga en línea. */
 class SinTasa extends Error {}
 const NO_TASA = no("No se puede pagar en línea ahora. Prueba más tarde o elige pagar en la tienda.", "Online payment is not available right now. Try later or choose to pay in store.");
 async function tasasDe(c: PoolClient | ReturnType<typeof db>, negocio: string, items: string[], dir: { userId: string; id: string } | null): Promise<Map<string, number>> {
   try {
-    const R = (await c.query<{ id: string; t: number }>(`select i.id::text, tasa_articulo(i.id, coalesce((select a.city_id from user_addresses a where a.id = $3::uuid and a.user_id = $4::uuid and a.removed_at is null), b.city_id))::float as t
+    const R = (await c.query<{ id: string; t: number }>(`select i.id::text, case when exists (select 1 from user_addresses a join cities bc on bc.id = b.city_id where a.id = $3::uuid and a.user_id = $4::uuid and a.city_id is null and a.state <> bc.state) then 0
+              else tasa_articulo(i.id, coalesce((select a.city_id from user_addresses a where a.id = $3::uuid and a.user_id = $4::uuid and a.removed_at is null), b.city_id)) end::float as t
        from items i join businesses b on b.id = i.business_id where i.business_id = $1 and i.id = any($2::bigint[])`, [negocio, [...new Set(items)], dir?.id ?? null, dir?.userId ?? null])).rows;
     return new Map(R.map((x) => [x.id, x.t]));
   } catch (e) {

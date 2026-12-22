@@ -229,12 +229,13 @@ const hex = (n) => crypto.randomBytes(n).toString('hex');
     // ── El envío: el impuesto del destino ──
     console.log('Envío · la tasa del destino');
     await cerrar(); await db.query(`update delivery_settings set ship = true, ship_fee_cents = 699, ship_free_over_cents = 0 where business_id = $1`, [T]); await db.query(`update cities set tax_rate = 0.08 where id = 'rdg'`);
-    const dir = async (zip, city) => (await q1(`insert into user_addresses (user_id, label, street, zip, city_id) values ($1, 'casa', '10 Main St', $2, $3) returning id::text`, [C.id, zip, city])).id;
-    const HZL = await dir('18201', 'hzl'), RDG = await dir('19601', 'rdg'), FUERA = await dir('10001', null);
+    const dir = async (zip, city, st = 'PA') => (await q1(`insert into user_addresses (user_id, label, street, zip, city_id, state) values ($1, 'casa', '10 Main St', $2, $3, $4) returning id::text`, [C.id, zip, city, st])).id;
+    const HZL = await dir('18201', 'hzl'), RDG = await dir('19601', 'rdg'), FUERA = await dir('17101', null), OTRO = await dir('10001', null, 'NY');
     const ve = async (d) => ver(MIX, 'envio', d), v1 = await ve(HZL), v2 = await ve(RDG), v3 = await ve(FUERA);
     ok(v1.imp === imp && v1.envio === 699 && v1.total === 5333 + imp + 699, 'a la ciudad del negocio: su tasa; el envío sin impuesto', v1);
     ok(v2.imp === Math.round(3333 * 0.08) && v2.total === 5333 + v2.imp + 699, 'a otra de nuestras ciudades: la tasa del destino', v2);
-    ok(v3.imp === imp, 'fuera de nuestras ciudades: la del negocio', v3);
+    ok(v3.imp === imp, 'fuera de nuestras ciudades, en su estado: la del negocio', v3);
+    const v4 = await ve(OTRO); ok(v4.imp === 0 && v4.total === 5333 + 699, 'a otro estado: sin impuesto (no hay regla cargada)', v4);
     r = await pedir(MIX, { envio: { pm: C.pm, dir: RDG }, visto: v1.total }); ok(!r.ok && /Cambió el total/.test(r.msg.es), 'cambió la dirección sin ver el total nuevo: no se retiene', r);
     r = await pedir(MIX, { envio: { pm: C.pm, dir: RDG } }); ok(!r.ok, 'una pantalla de antes (sin total visto) no retiene un impuesto que no enseñó', r);
     r = await pedir(MIX, { envio: { pm: C.pm, dir: RDG }, visto: v2.total }); o = r.ok ? await op(r.numero) : null;

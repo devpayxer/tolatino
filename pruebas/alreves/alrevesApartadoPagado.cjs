@@ -50,6 +50,9 @@ const casos = [
   [G, A, 'tasa_articulo(i.id, coalesce(', 'coalesce(i.tax_pct, coalesce('],
   [G, A, "a.id = $3::uuid and a.user_id = $4::uuid and a.removed_at is null), b.city_id)", "a.id = $3::uuid and a.removed_at is null and $4::uuid is null), b.city_id)"],
   [G, A, "case when coalesce((x.details->>'imp')::boolean, false) then", 'case when true then'],
+  [G, A, 'a.city_id is null and a.state <> bc.state) then 0', 'a.city_id is null and false) then 0'],
+  [G, 'apps/web/lib/mercado.ts', 'tasa_articulo(i.id, (select nb.city_id from businesses nb where nb.id = i.business_id))::float as tax', 'i.tax_pct::float as tax'],
+  [G, 'apps/web/lib/pedir.ts', 'tasa_articulo(i.id, (select nb.city_id from businesses nb where nb.id = i.business_id))::float as tax', 'i.tax_pct::float as tax'],
   [G, M, 'create function tasa_articulo(', 'create or replace function tasa_articulo('],
   [G, M, "if t is null then raise exception 'tasa_articulo: sin tasa de impuesto para el artículo % en la ciudad %', p_item, p_city using hint = 'sin_tasa'; end if;", 'if t is null then t := 6; end if;'],
   // La base y el panel.

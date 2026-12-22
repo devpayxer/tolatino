@@ -103,7 +103,7 @@ export async function opcionesMercado(negocio: string, userId: string | null): P
   if (!b || b.cat !== "NEG-MERC" || !(b.mods ?? []).includes("pedidos") || (b.off ?? {}).menu || (b.off ?? {}).pedidos) return null;
   const r = (await c.query<{ sub_default: OpcionesMerc["sub"]; slot_cap: number; ebt: boolean }>(`select sub_default, slot_cap, ebt from retail_settings where business_id = $1`, [negocio])).rows[0];
   const P = (await c.query<{ id: string; name: Bi; cents: number; k: string; tax: number; foto: string | null; puede: boolean; edad: number; g: unknown }>(
-    `select i.id::text, i.name, coalesce(oferta_precio(i.id, $3::uuid), i.price_cents) as cents, coalesce(i.shop_kind, 'unid') as k, i.tax_pct::float as tax, i.photos[1] as foto, i.age_min as edad,
+    `select i.id::text, i.name, coalesce(oferta_precio(i.id, $3::uuid), i.price_cents) as cents, coalesce(i.shop_kind, 'unid') as k, tasa_articulo(i.id, (select nb.city_id from businesses nb where nb.id = i.business_id))::float as tax, i.photos[1] as foto, i.age_min as edad,
             (i.sell and not i.in_store_only and ${alcoholOkSql("i")} and i.status = 'live' and not ${AGOTADO_SQL("i", "$2")}) as puede,
             ${GRUPOS_MERC_SQL("i")} as g
        from items i ${VENTA_NEGOCIO_SQL("$1")} where i.business_id = $1 and i.module = 'shop' and i.removed_at is null order by i.sort, i.id limit 200`, [negocio, b.tz, userId])).rows;
@@ -171,7 +171,7 @@ export async function crearPedidoMercado(userId: string, p: MercIn, entorno: str
     // Productos: precio, impuesto y si se puede pedir los decide el servidor (lo que vino del teléfono solo dice cuál y cuánto).
     const ids = [...new Set(lineas.map((l) => String(l?.item ?? "")).filter((x) => ID.test(x)))];
     const I = (await c.query<{ id: string; name: Bi; cents: number; k: string; tax: number; puede: boolean; g: unknown; stk: string; left: number }>(
-      `select i.id::text, i.name, coalesce(oferta_precio(i.id, $4::uuid), i.price_cents) as cents, coalesce(i.shop_kind, 'unid') as k, i.tax_pct::float as tax, i.stock_mode as stk, ${QUEDAN_SQL("i", "$3")} as left,
+      `select i.id::text, i.name, coalesce(oferta_precio(i.id, $4::uuid), i.price_cents) as cents, coalesce(i.shop_kind, 'unid') as k, tasa_articulo(i.id, (select nb.city_id from businesses nb where nb.id = i.business_id))::float as tax, i.stock_mode as stk, ${QUEDAN_SQL("i", "$3")} as left,
               (i.sell and not i.in_store_only and ${alcoholOkSql("i")} and i.status = 'live' and not ${AGOTADO_SQL("i", "$3")}) as puede,
               ${GRUPOS_MERC_SQL("i")} as g
          from items i ${VENTA_NEGOCIO_SQL("$1")} where i.business_id = $1 and i.module = 'shop' and i.removed_at is null and i.id = any($2::bigint[]) for update of i`, [b.id, ids, b.tz, userId])).rows;
@@ -412,11 +412,21 @@ async function ev(c: Q, opId: string, kind: string, actor: "user" | "member" | "
   await c.query(`insert into operation_events (operation_id, kind, actor, actor_id, note) values ($1::bigint, $2, $3, $4, $5::jsonb)`, [opId, kind, actor, actorId, JSON.stringify(note)]);
 }
 
+/* P-1 · Lo que un pedido cancelado, rechazado o vencido había descontado vuelve al inventario, en la misma transacción que cambia su estado (como pedidos.ts ›
+   devolver): las existencias siempre; la cuenta del día, solo si es el mismo día. Lo que va por peso no se descuenta, así que no vuelve. `ops` = la consulta que
+   da los pedidos. */
+const INVENTARIO_VUELVE_SQL = (ops: string) => `update items i set stock_left = least(9999, i.stock_left + z.q), updated_at = now()
+  from (select l.item_id, ci.timezone as tz, o.sent_at, sum(l.qty)::int as q from operation_lines l join operations o on o.id = l.operation_id join cities ci on ci.id = o.city_id
+         where l.operation_id in (${ops}) and o.kind = 'market_order' and l.item_id is not null and l.weight_est is null and l.sub_of is null and l.status = 'ok' group by 1, 2, 3) z
+ where i.id = z.item_id and (i.stock_mode = 'qty' or (i.stock_mode = 'day' and i.stock_day = (z.sent_at at time zone z.tz - interval '6 hours')::date))`;
+
 /* ── Vencer: 10 min para aceptar; 10 min para contestar una sustitución (se quita y no se cobra) ── */
 export async function vencerMercado(f: { negocio?: string; numero?: string }) {
   const w = f.negocio ? "o.business_id = $1" : f.numero ? "o.number = $1" : "true", v = f.negocio ? [f.negocio] : f.numero ? [f.numero] : [];
   const exp = (await db().query<{ id: string; number: string }>(
-    `update operations o set status = 'expired', updated_at = now() where o.kind = 'market_order' and o.status = 'pending' and o.respond_by <= now() and ${w} returning o.id::text, o.number`, v)).rows;
+    `with e as (update operations o set status = 'expired', updated_at = now() where o.kind = 'market_order' and o.status = 'pending' and o.respond_by <= now() and ${w} returning o.id, o.number),
+          inv as (${INVENTARIO_VUELVE_SQL("select e.id from e")})
+     select e.id::text, e.number from e`, v)).rows;
   // 9v (quinta tanda) · {dinero} de merc_exp (0222): lo que de verdad pasó con la retención (la que no se soltó alerta hold_stuck al equipo).
   for (const x of exp) {
     await ev(db(), x.id, "expired", "system", null, { es: "No aceptaron en 10 minutos", en: "Not accepted within 10 minutes" });
@@ -625,6 +635,7 @@ export async function cancelarMercado(userId: string, numero: string): Promise<R
     const x = await opDe(c, numero, { userId }, true);
     if (!x || x.status !== "pending") return null;
     await c.query(`update operations set status = 'cancelled', cancelled_by = 'user', cancelled_at = now(), updated_at = now() where id = $1::bigint`, [x.id]);
+    await c.query(INVENTARIO_VUELVE_SQL("select $1::bigint"), [x.id]);
     await ev(c, x.id, "cancelled", "user", userId, { es: "Lo canceló el cliente antes de que lo aceptaran", en: "Cancelled by the customer before acceptance" });
     return x;
   });
@@ -673,6 +684,7 @@ export async function pasoMercado(negocio: string, numero: string, paso: PasoMer
         despues = () => avisar(numero, "merc_ok", {});
       } else {
         await c.query(`update operations set status = 'declined', answered_at = now(), updated_at = now() where id = $1::bigint`, [o.id]);
+        await c.query(INVENTARIO_VUELVE_SQL("select $1::bigint"), [o.id]);
         await ev(c, o.id, "declined", "member", actorId, { es: "El mercado no puede hoy", en: "The market cannot today" });
         despues = async () => { const s = await soltarRetencion(o.id, { es: "El mercado no puede (rechazó el pedido)", en: "The market cannot (declined the order)" }); soltada = vistaSoltada(s); await avisar(numero, "merc_no", { dinero: dineroMerc(s) }); };
       }
@@ -786,7 +798,7 @@ export async function noHay(negocio: string, numero: string, linea: string, sust
     await c.query(`update operation_lines set status = 'out', weight_final = null, weigh_photo_id = null where id = $1::bigint`, [linea]);
     if (sustituto) {
       const s = (await c.query<{ name: Bi; cents: number; tax: number; k: string }>(
-        `select name, coalesce(oferta_precio(id, $3::uuid), price_cents) as cents, tax_pct::float as tax, coalesce(shop_kind, 'unid') as k from items ${VENTA_NEGOCIO_SQL("$2")}
+        `select name, coalesce(oferta_precio(id, $3::uuid), price_cents) as cents, tasa_articulo(items.id, (select nb.city_id from businesses nb where nb.id = items.business_id))::float as tax, coalesce(shop_kind, 'unid') as k from items ${VENTA_NEGOCIO_SQL("$2")}
           where id = $1::bigint and business_id = $2 and module = 'shop' and removed_at is null and status = 'live' and sell and not in_store_only
             and (not ${esAlcoholSql("items")} or (exists (select 1 from operations x where x.id = $4::bigint and x.alcohol) and ${alcoholOkSql("items")}))`, [sustituto, negocio, o.uid, o.id])).rows[0];
       // 9al-5 · De 21+ solo un alcohol que la base deja vender y en un pedido que ya lleva alcohol (el cliente lo acepta y, al aceptarlo, el pedido entero
