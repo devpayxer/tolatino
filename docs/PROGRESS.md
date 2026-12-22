@@ -6,12 +6,13 @@ _Actualizado: 22 dic 2026 (ver «Ahora»). Antes: 11 dic 2026 (noche). Antes: 6 
 - **22 dic · carril Servicios (rama `claude/carril-servicios`; plan `docs/diseno/plan/carril-servicios.md`; migraciones 0600-0629, letras DK a DP):** **S-1** (Belleza cargada
   y APAGADA, con su motor de citas; 0600-0601) **SERVIDA** (36e57fcb; dirigida 51031061820). No pregunta por la salud de nadie: aviso fijo ES/EN. Lo que falta para encenderla, en LAUNCH.
   **S-1b** (íconos por familia, una sola fila, ejemplo de la nota, precio con opciones) **SERVIDA** (2a98e73d; dirigida 51054471452).
-  **S-2** (Profesionales, 509 sugeridos, 0602) en la rama, **sin subir**. Hechos: carga, «Desde $X por página», íconos por familia, `pro-catalogo` (tipos pasan; guardianes y pruebas, sin repetir).
-  Turno: después de la porción P de Auto, P-2b, el control de subcategoría (Auto, 0570) y «lo vivo» 1 de Productos. Entonces: (1) juntar main: choca con Auto en `panel/Servicios.tsx`, `catalogo-sub-comun`,
-  `categoria-vista`, `citas-pro`, `pro-comun`, `pro-publico`, `generar.mjs` y `reparto.json`; (2) 0603 a mano: `subcategory_controls` (`on conflict (subcategory_id) do nothing`) con «abogado» en PRO-02, 14, 15 y 31 a 37
-  (motivo ES/EN sin nombrar estados) y «permiso» en PRO-54 (`license_need = 'autoridad_corredor_fmcsa'`; la clase la crea Auto en la 0570), y prueba de que quien ya estaba conserva y vende lo suyo; los seis de Belleza
-  los carga Auto; (3) edad por servicio de Belleza en `edadMinima` (la mayor de las tres), con las marcas en espera; (4) editor y ficha en pantalla, ayuda, revisión de dos miradas, base limpia, turno.
-  **S-3** (Doctores): «abogado» en SALUD-38, 40 y 57; la 53 no trae sugeridos; ahí se decide la nota libre y los datos de salud.
+  **S-2** (Profesionales, 509 sugeridos, 0602; edad por servicio y marcas de Belleza, 0603) en la rama, juntada con main 5d9dc22, **sin subir**. Hechos y probados aquí: carga, «Desde $X por página»,
+  «Gratis» solo con su marca, editor y ficha en pantalla (`pro-catalogo`), una sola fila de íconos, la próxima hora de la tarjeta sale de la agenda (`lib/proxima-hora.ts`, barrido) y la semilla sin fechas fijas.
+  **Espera la 0570 de Auto** (`subcategory_controls`): hasta juntarla, `catalogoPorSubcategoria` sale rojo por los 10 controles «abogado» (el único rojo de los guardianes). Al juntarla: (1) regenerar la 0602
+  (`generar.mjs profesionales`) y reaplicarla aquí; (2) 0604 a mano (`on conflict (subcategory_id) do nothing`): «abogado» en PRO-02, 14, 15 y 31 a 37 (motivo ES/EN sin nombrar estados) y «permiso» en PRO-54
+  (`autoridad_corredor_fmcsa`; quitar la clave repetida de `catalogo-sub-comun.ts`), con prueba de que quien ya estaba conserva y vende lo suyo; (3) `reparto-alreves` y `mapa_datos`; (4) revisión de dos miradas,
+  base limpia, decisión DM, REVISION, turno. Productos unirá `./partes-vivas` en `citas.ts`, `citas-pro.ts`, `citas-flujo.ts` y `planes.ts`.
+  **S-3** (Doctores): «abogado» en SALUD-38, 40 y 57; la 53 no trae sugeridos; ahí se decide la nota libre y los datos de salud, y `CATS_PROXIMA` suma Salud (23 tarjetas de la semilla con hora fija).
 - **22 dic, mañana (léelo primero al abrir sesión):** **contrato de formas de cobro** (0525-0527; `apps/web/lib/cobro/`, receta en `docs/mapas/catalogo-por-subcategoria.md` §8, guardián `formaConMotor`) y **Hogar cargada y APAGADA**, servidas en 1b7128fa con 436 migraciones (0528-0531;
   porción H de `docs/diseno/plan/ca7a.md`; REVISION «22 dic · Hogar cargada»). **Sigue:** OK del fundador para encender Hogar (se enciende en el Super Admin, no con migración); porción P (permisos por estado, Gratis en lo demás, Fiestas e Iglesias) y porción C
   (Comida, Mercados, Tiendas: edad, alérgenos, impuesto por clase en 0570-0579). Los carriles Servicios, Horarios e Inventario siguen la receta §8.
