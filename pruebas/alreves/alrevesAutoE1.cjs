@@ -55,8 +55,10 @@ const casos = [
   [D, M22, "    raise exception 'Este producto no tiene precio: no se vende hasta que tenga precio.' using errcode = 'check_violation';\n", '    null;\n'], // la base ya no rechaza nada
   [D, MN, 'restricted, sort, subcategory_id)', 'restricted, sort)'], // duplicar un plato del alta: la copia sale a $0
   // Arreglo de CA-5 (hallazgo 3) · una forma que solo puede ser gratis (nunca tendría precio) no se sugiere ni se crea
-  [A, AC, '  if (!ver || !formaCobrable(cat, k, a0)) return null;', '  if (!ver) return null;'], // svc · el alta la crea y queda oculta para siempre
-  [A, AC, '.rows.filter((t) => (t.mod === "svc" ? formaCobrable(cat, t.k, t.a) : t.mod === editorDe(cat)));', '.rows;'], // svc · Publica y el panel la sugieren
+  [A, AC, '  if (!ver || !formaCobrable(cat, k, a0, forma)) return null;', '  if (!ver) return null;'], // svc · el alta la crea y queda oculta para siempre
+  [A, AC, '.rows.filter((t) => (t.mod === "svc" ? formaCobrable(cat, t.k, t.a, t.forma) : t.mod === editorDe(cat)));', '.rows;'], // svc · Publica y el panel la sugieren
+  [A, AC, '  if (rubroSvc(cat) === "fe" && forma === "gratis") return ver(0).ok;', '  if (rubroSvc(cat) === "fe" && forma === "gratis") return ver(0).ok;\n  if (ver(0).ok) return true;'], // P-0 · todo lo que el motor admite a $0 se sugiere, no solo lo gratis de Iglesias
+  [A, AC, '!rub || (rub === "fe" && (FE.formas as Record<string, string>)[forma ?? ""] !== k)', '!rub'], // P-0 · una plantilla de Iglesias con la forma de otra
   [A, AC, 'return v.ok && v.k === k && v.cents > 0; });', 'return v.ok && v.k === k; });'], // svc · «gratis» (a $0) cuenta como forma con precio
   [D, VP, "price_cents <= 0 and (${i}.subcategory_id is not null or ${i}.template_id is not null) and not (coalesce(", "price_cents <= 0 and ${i}.subcategory_id like 'NEG-AUTO-%' and not (coalesce("], // svc · otra vez solo Auto
   [D, VP, "price_cents <= 0 and (${i}.subcategory_id is not null or ${i}.template_id is not null) and not (coalesce(", "price_cents <= 0 and coalesce(catalogo_encendido(${i}.subcategory_id, ${i}.template_id), false) and not (coalesce("], // E · apagar la categoría deja salir y reservar a $0

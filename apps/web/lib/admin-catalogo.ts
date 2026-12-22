@@ -249,9 +249,9 @@ export async function cargoDealer() {
    lista); CA-2b · `catalogOn` (categories.catalog_on), sus familias (catalog_families, en orden) y lo que la categoría acepta en ask y biz_fields. */
 /* CA-7a, porción H (0528) · Lo demás que trae la lista, solo para el equipo: el control con su motivo y la clase de permiso, la sección, las opciones (se guardan; el
    negocio todavía no las recibe), los alias de Buscar, las marcas y el aviso. No va en plantillasDe: esa la lee también el panel del negocio. */
-export type DetallePlantilla = { control: Control; motivo: Bi | null; permiso: string | null; seccion: Bi | null; opts: { t: Bi; o: { n: Bi }[] }[]; alias: string[]; marcas: string[]; aviso: Bi | null };
+export type DetallePlantilla = { control: Control; motivo: Bi | null; permiso: string | null; seccion: Bi | null; opts: { t: Bi; o: { n: Bi }[] }[]; alias: string[]; marcas: string[]; edad: number; aviso: Bi | null };
 export type PlantillaAdmin = Plantilla & DetallePlantilla & { usos: number };
-const SIN_DETALLE: DetallePlantilla = { control: "normal", motivo: null, permiso: null, seccion: null, opts: [], alias: [], marcas: [], aviso: null };
+const SIN_DETALLE: DetallePlantilla = { control: "normal", motivo: null, permiso: null, seccion: null, opts: [], alias: [], marcas: [], edad: 0, aviso: null };
 export async function subExperiencia(id: string) {
   if (!/^NEG-[A-Z]+-\d{2,3}$/.test(id)) return null;
   const s = (await db().query<{ id: string; cat: string; catEs: string; catEn: string; es: string; en: string; status: string; catalogOn: boolean; main: string; mods: unknown }>(
@@ -260,7 +260,7 @@ export async function subExperiencia(id: string) {
        from subcategories s join categories k on k.id = s.category_id where s.id = $1`, [id])).rows[0];
   if (!s) return null;
   const rubro = rubroDe(s.cat), [perfiles, plantillas, hist, familias, det] = await Promise.all([perfilesDe([id]), plantillasDe([id], false), historial(["subcategory"], id), familiasDe(s.cat, false),
-    db().query<DetallePlantilla & { id: string }>(`select id::text, control, control_reason as motivo, license_need as permiso, section as seccion, opts, alias, marks as marcas, notice as aviso from service_templates where subcategory_id = $1`, [id])]);
+    db().query<DetallePlantilla & { id: string }>(`select id::text, control, control_reason as motivo, license_need as permiso, section as seccion, opts, alias, marks as marcas, age_min as edad, notice as aviso from service_templates where subcategory_id = $1`, [id])]);
   const detalle = new Map(det.rows.map(({ id: t, ...x }) => [t, x]));
   const ids = plantillas.map((t) => t.id);
   const usos = new Map((ids.length ? (await db().query<{ id: string; n: number }>(

@@ -208,6 +208,7 @@
    "control-permisos-base",
    "em-auto",
    "llanta-medida-ui",
+   "plantilla-datos",
    "sqlsq2-repartidor",
    "vid001"
   ],
@@ -954,6 +955,7 @@
   "pat003": 41,
   "pednull": 4,
   "perm-panel-miembro": 24,
+  "plantilla-datos": 60,
   "plantillas-sin-direccion": 60,
   "prd1-corte-ui": 60,
   "prd1-corte": 60,

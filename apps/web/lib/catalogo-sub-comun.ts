@@ -41,17 +41,8 @@ export const PERMISO_ETIQ: Record<string, Bi2> = {
   licencia_instalador_sistemas_seguridad: { es: "Licencia de instalador de sistemas de seguridad", en: "Security system installer license" },
   licor: { es: "Licencia de licor", en: "Liquor license" },
 };
-/* Marcas informativas de un sugerido (service_templates.marks): la misma lista cerrada del check service_templates_marks_ok (0528). */
-export const MARCA_ETIQ: Record<string, Bi2> = {
-  licencia: { es: "Licencia del oficio", en: "Trade license" },
-  hic: { es: "Registro de contratista", en: "Contractor registration" },
-  plomo: { es: "Pintura con plomo", en: "Lead paint" },
-  pesticida: { es: "Usa pesticidas", en: "Uses pesticides" },
-  permiso: { es: "Permiso municipal", en: "City permit" },
-  gas: { es: "Gas o combustión", en: "Gas or combustion" },
-  en_local: { es: "En el local", en: "At the shop" },
-  temporada: { es: "De temporada", en: "Seasonal" },
-};
+/* Marcas informativas de un sugerido (service_templates.marks), en claro: cada categoría trae las suyas (lib/marcas/<categoría>.ts) y son las de catalog_marks (0535). */
+export { MARCA_ETIQ } from "./marcas/indice";
 /* El botón del negocio patrocinado de la categoría con la MISMA regla que la ficha (n/[id]/Oficios.tsx accionDe): pedir y llamar llaman; piezas llama salvo que el negocio
    tenga tienda; sin citas en línea (o sin teléfono para llamar) queda el botón de siempre (null). Nunca «Pedir ahora»: ese flujo llega con otro mandato. */
 export function ctaPatrocinado(cta: string, o: { cita: boolean; tienda: boolean; tel: boolean }): "reservar" | "cotizar" | "llamar" | "piezas" | null {

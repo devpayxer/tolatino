@@ -38,12 +38,14 @@ export type Oficio = {
 };
 export type Herramienta = { rate: number; warrM: number | null; warrMi: number | null; cut: number | null; zone: number | null; h24: boolean; eta: number; bays: number | null };
 export type PolOficio = { auto: boolean; resp: number; dep: number; cxh: number; pick: boolean; exp: number; kinds: string[]; bigOver: number | null; big: number | null; min: number | null };
+/* Un sugerido de Auto u Hogar: sus datos son los de su motor (Attrs), sin los que solo lleva una plantilla de otra categoría (lib/attrs-plantilla.ts). */
+export type SugOficio = Omit<Plantilla, "a"> & { a: Attrs };
 export type OfiPanel = {
   rubro: Rubro; secciones: { id: string; name: Bi; sort: number }[]; servicios: Oficio[]; tool: Herramienta; pol: PolOficio; on: boolean;
   off: { svc: string | null; citas: string | null }; model: string;
   rentas: { id: string; n: Bi; p: number; dep: number; on: boolean; quedan: number }[];
   /* Especialidades del negocio (en el orden de businesses.subcategory_ids), sus perfiles y sus servicios sugeridos encendidos. Solo hay algo si alguna subcategoría tiene perfil. */
-  espec: { id: string; name: Bi }[]; perfiles: Record<string, Perfil>; sug: Plantilla[];
+  espec: { id: string; name: Bi }[]; perfiles: Record<string, Perfil>; sug: SugOficio[];
   /* «Datos de tu especialidad»: lo que el negocio guardó en category_attrs.esp (interruptores true/false y listas cerradas). */
   esp: Record<string, unknown>;
   /* Nombre de toda subcategoría a la que está ligado algún servicio del negocio (aunque ya no sea una de sus especialidades vivas): la pantalla nunca muestra el id. */
@@ -93,8 +95,8 @@ export async function oficiosPanel(negocio: string, cat: string): Promise<OfiPan
   // Catálogo por subcategoría: solo las especialidades vivas cuentan. Una consulta de perfiles y, solo si alguna tiene perfil, una de plantillas (sin N+1). Sin perfil, nada cambia.
   // CA-7a (H2) · Solo de una categoría encendida: cargada y apagada, el panel no enseña nada nuevo.
   const perfiles = await perfilesEncendidosDe(cat, V.map((v) => v.id));
-  let espec: { id: string; name: Bi }[] = [], sug: Plantilla[] = [];
-  if (perfiles.size) { sug = await plantillasDe([...perfiles.keys()]); espec = V; }
+  let espec: { id: string; name: Bi }[] = [], sug: SugOficio[] = [];
+  if (perfiles.size) { sug = (await plantillasDe([...perfiles.keys()])) as SugOficio[]; espec = V; }
   const subNombres = SN;
   // CA-2a, hallazgo E · «Pon el precio» en todo servicio del catálogo (la misma regla que CON_PRECIO_CATALOGO), esté o no encendida la categoría. `con` no sale a la pantalla.
   const servicios = I.rows.map(({ con, ...s }) => (con && !tienePrecio(cat, s.k, s.cents, s.dur, s.a, s.gratis) ? { ...s, sinPrecio: true } : s));

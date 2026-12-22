@@ -23,6 +23,12 @@ const REGLAS: readonly (readonly [RegExp, (m: RegExpExecArray) => Par])[] = [
   // 0527 · charge_kinds_del_catalogo: una forma de cobro que no existe (o que no es del catálogo) en un perfil o un sugerido.
   [/^La forma de cobro «(.+)» no existe en el catálogo\.$/, (m) =>
     [`La forma de cobro «${m[1]}» no existe en el catálogo: elige otra.`, `The way to charge “${m[1]}” doesn’t exist in the catalog: pick another one.`]],
+  // 0535 · las marcas (service_templates_marcas) y la edad que nadie exige todavía (catalogo_edad_en_espera).
+  [/^La marca «(.+)» no existe en el catálogo\.$/, (m) => [`La marca «${m[1]}» no existe en el catálogo.`, `The mark “${m[1]}” doesn’t exist in the catalog.`]],
+  [/^La categoría \S+ tiene (\d+) sugeridos con edad mínima y nadie la exige todavía: no se enciende\.$/, (m) =>
+    [`No se puede encender: ${m[1]} de sus sugeridos piden edad mínima y la app todavía no la exige.`, `It can’t be turned on: ${m[1]} of its suggestions need a minimum age and the app doesn’t enforce it yet.`]],
+  [/^Un sugerido con edad mínima no se enciende en una categoría encendida/, () =>
+    ["No se puede encender: pide edad mínima y la app todavía no la exige.", "It can’t be turned on: it needs a minimum age and the app doesn’t enforce it yet."]],
   // 0520 · subcategories_tipo_ok: el tipo de la subcategoría tiene que ser uno encendido de su categoría.
   [/^subcategoría \S+: \S+ tiene tipos de negocio, el tipo no puede quedar vacío$/, () =>
     ["Esta categoría tiene tipos de negocio: la subcategoría necesita el suyo.", "This category has business types: the subcategory needs one."]],
