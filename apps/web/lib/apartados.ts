@@ -758,6 +758,8 @@ async function entregarPagado(x: FilaApt, negocio: string, a: { codigo?: string 
   const codigo = String(a.codigo ?? "").replace(/\D/g, "").slice(0, 8), porId = a.identificacion === true, max = await valor("entrega_codigo_intentos"), av = await import("./avisos");
   let suelta = false;
   const r = await txAcceso({ negocio }, async (c): Promise<ResNegocioApt> => {
+    // Primero el cobro y después la operación, como el resto de lo que mueve dinero (cobros.ts, pasarACaja): dos toques a la vez se esperan en vez de bloquearse entre sí.
+    await c.query(`select 1 from payments where operation_id = $1::bigint and kind = 'full' order by id for update`, [x.op]);
     const o = (await c.query<{ st: string; ya: boolean }>(`select status as st, scheduled_at <= now() as ya from operations where id = $1::bigint and business_id = $2 and kind = 'hold' and mode = 'pickup' and pay_mode = 'app' and details->>'como' = 'pagado' for update`, [x.op, negocio])).rows[0];
     if (!o || o.st !== "confirmed") return no("Este apartado no está guardado.", "This hold is not being kept.");
     // Lo retenido ya se soltó (venció o lo canceló el banco): no se entrega como pagado; pasa a la caja (abajo).
