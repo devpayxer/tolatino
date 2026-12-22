@@ -44,6 +44,10 @@ const casos = [
   [D, OF, 'precio = Number(cents) > 0 || gratis === true || (k === "diag" && Number(x.alt) > 0);', 'precio = true;'], // «tener precio» sin precio
   [D, OF, '  if (cat !== "NEG-AUTO") return precio;\n', ''], // F · Transporte y Fiestas: «cotiza» con su precio nunca podría salir (le pide el rango de Auto)
   [D, VP, "'svc' and ${CON_PRECIO_CATALOGO(i)} and ", "'svc' and "], // svc · la ficha y Buscar muestran un servicio a $0
+  // S-1 · Belleza tiene su filtro (ficha, Buscar, lista y reserva), y el precio de cada persona o silla cuenta igual
+  [D, VP, "SERVICIO_BELLEZA = (i: string) => `${i}.module = 'svc' and ${CON_PRECIO_CATALOGO(i)} and ", "SERVICIO_BELLEZA = (i: string) => `${i}.module = 'svc' and "],
+  [D, 'apps/web/lib/citas.ts', 'cents: h.cents ?? s.cents })).filter(precio)', 'cents: h.cents ?? s.cents }))'],
+  [D, 'apps/web/lib/citas.ts', '=> !cat || h.cents > 0;', '=> !cat || h.cents >= 0;'],
   [D, VP, "'live' and not ((${i}.template_id is not null or ${i}.subcategory_id is not null) and ${i}.price_cents <= 0)`;\n/* 9t · Mercados", "'live'`;\n/* 9t · Mercados"], // menu · un plato de plantilla a $0 sale
   [D, VP, "'live' and not ((${i}.template_id is not null or ${i}.subcategory_id is not null) and ${i}.price_cents <= 0)`;\nexport const ARTICULO_TIENDA_VIVO", "'live' and not ((${i}.template_id is not null or ${i}.subcategory_id is not null) and ${i}.price_cents < 0)`;\nexport const ARTICULO_TIENDA_VIVO"], // shop · un producto de plantilla a $0 sale en Mercados
   // Arreglo de CA-5 (hallazgos 1 y 2: lo propio del alta, sin plantilla) · un caso por motor

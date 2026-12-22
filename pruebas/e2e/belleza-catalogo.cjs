@@ -1,0 +1,183 @@
+// 22 dic (S-1, carril Servicios; plan docs/diseno/plan/carril-servicios.md) · Belleza en el catálogo por subcategoría, con su motor de citas (fijo, desde, extra, consulta).
+//   1. En una transacción que se deshace, con el SERVIDOR real (pruebas/lib/ts-servidor.cjs): la base dice lo de la lista; lo que pide permiso no se enciende; el alta
+//      crea sin precio y sin «gratis»; a $0 nada sale en la ficha ni se reserva (ni con la petición directa, ni por el precio de una persona); el panel guarda la forma;
+//      el depósito es min(depósito, total del servidor) y la comisión nunca lo pasa; un extra solo no se reserva; 18+ y preguntas antes de retener la tarjeta; con
+//      la categoría apagada no cambia nada.
+//   2. En la pantalla, encendida solo en la prueba: el dueño ve sus sugeridos (con EXTRA), y la clienta confirma los 18 y contesta para reservar un tatuaje.
+// Capturas en docs/capturas/belleza/ (PRUEBAS_CAPTURAS cambia el destino). Al terminar, Belleza queda como estaba (apagada).
+// Uso: PRUEBAS_DB_CONT=… node pruebas/e2e/belleza-catalogo.cjs (con el servidor de pruebas/servir/servir.sh)
+const ENT = require('../lib/entorno.cjs');
+const fs = require('fs'), path = require('path'), crypto = require('crypto'), { execSync } = require('child_process');
+const { chromium } = require('playwright');
+const { cargarApp } = require('../lib/ts-servidor.cjs');
+const { entrarComo, telLibre } = require('../lib/negocio-nuevo.cjs');
+const { Client } = require(path.join(__dirname, '..', '..', 'apps/web/node_modules/pg'));
+const B = ENT.B, CAT = 'NEG-BELL';
+const CAP = process.env.PRUEBAS_CAPTURAS || path.join(ENT.RAIZ, 'docs', 'capturas', 'belleza'); fs.mkdirSync(CAP, { recursive: true });
+const sql = (q) => execSync(`docker exec -i ${ENT.DB} psql -U tolatino -d tolatino -qAt -v ON_ERROR_STOP=1`, { input: q, stdio: ['pipe', 'pipe', 'pipe'] }).toString().trim();
+let n = 0; const ok = (x, m) => { if (!x) throw new Error('ASSERT ' + m); n++; console.log('  ✓', m); };
+const espera = async (f, ms = 15000) => { const t = Date.now(); while (Date.now() - t < ms) { try { if (await f()) return true; } catch { /* sigue */ } await new Promise((r) => setTimeout(r, 250)); } return false; };
+const texto = async (p) => (await p.innerText('body')).replace(/\s+/g, ' ');
+const contiene = (p, t, ms) => espera(async () => (await texto(p)).includes(t), ms);
+const LISTA = JSON.parse(fs.readFileSync(path.join(ENT.RAIZ, 'packages/db/catalogo/belleza.json'), 'utf8'));
+// Un negocio de Belleza abierto todos los días de 8 a 20, con una persona que recibe citas.
+const NEGOCIO = (id, dueno, subs, nombre) => `
+  insert into businesses (id, city_id, category_id, subcategory_ids, name, status, origin, operation, address, geo, phone, filter_values, modules_on, category_attrs, is_demo, owner_user_id, svc_model)
+    select '${id}', city_id, category_id, '${subs}', '${nombre}', 'active', 'self', 'local', address, geo, null, '{}', array['svc','citas','staff'], '{}'::jsonb, false, '${dueno}', 'emp' from businesses where id = 'barberia-el-primo';
+  insert into business_stats_cache (business_id, plan, rating_avg, review_count) values ('${id}', 'pro', 0, 0) on conflict (business_id) do nothing;
+  insert into business_hours (business_id, module, weekday, open, ranges) select '${id}', '', d, true, '[["08:00","20:00"]]'::jsonb from generate_series(0, 6) d;
+  insert into business_members (business_id, user_id, kind, display_name, status, show_on_page, takes_bookings, panel_access, sort, same_as_business_hours)
+    values ('${id}', '${dueno}', 'owner', 'Rosa Prueba', 'active', true, true, '{all}', 0, true);`;
+
+async function enLaBase() {
+  const C = new Client({ connectionString: ENT.DBURL }); await C.connect();
+  let k = 0;
+  const conSp = async (f) => { const s = `bc_${++k}`; await C.query(`savepoint ${s}`); try { const r = await f(); await C.query(`release savepoint ${s}`); return r; } catch (e) { await C.query(`rollback to savepoint ${s}`); throw e; } };
+  const q = (t, p) => conSp(() => C.query(t, p)), v1 = async (t, p) => (await q(t, p)).rows[0], cod = async (t, p) => { try { await q(t, p); return 'pasó'; } catch (e) { return e.constraint || e.code; } };
+  // enviarCita abre su propia transacción: aquí es un punto de guardado de la que se deshace al final.
+  const conectar = async () => { const s = `cx_${++k}`; return { release() {}, query: (t, p) => (/^begin$/i.test(t) ? C.query(`savepoint ${s}`) : /^commit$/i.test(t) ? C.query(`release savepoint ${s}`) : /^rollback$/i.test(t) ? C.query(`rollback to savepoint ${s}`) : C.query(t, p)) }; };
+  const DB = { db: () => ({ query: q, connect: conectar }), tx: (f) => conSp(() => f(C)) };
+  try {
+    await C.query('begin');
+    const enciende = (v) => q(`update categories set catalog_on = $2 where id = $1`, [CAT, v]);
+    // La base dice lo mismo que la lista.
+    const T = new Map((await q(`select id::text, subcategory_id || '/' || key as k, svc_kind, status, control, control_reason as motivo, license_need as permiso, questions from service_templates where subcategory_id like 'NEG-BELL-%'`)).rows.map((x) => [x.k, x]));
+    const L = LISTA.subcategorias.flatMap((s) => s.servicios.map((t) => ({ s, t }))), mal = L.filter(({ s, t }) => { const x = T.get(`${s.id}/${t.key}`), g = t.control?.grupo ?? 'normal'; return x && (x.control !== g || x.status !== (g === 'normal' ? 'on' : 'off') || (g !== 'normal' && !(x.motivo?.es && x.motivo.en))); });
+    const por = (g) => [...T.values()].filter((x) => x.control === g);
+    ok(T.size === 396 && !mal.length && por('normal').length === 331 && por('permiso').length === 13 && por('abogado').length === 52, `396 sugeridos: 331 normales, 13 con permiso y 52 de abogado, como la lista${mal.length ? ` (no: ${mal.length})` : ''}`);
+    ok([...por('permiso'), ...por('abogado')].every((x) => x.status === 'off') && por('normal').every((x) => ['fijo', 'desde', 'extra', 'cons'].includes(x.svc_kind)), 'los 65 regulados nacen apagados y los normales usan solo las cuatro formas que cobra el motor');
+    ok(await cod(`update service_templates set status = 'on' where id = $1`, [por('permiso')[0].id]) === 'service_templates_control_apagado' && await cod(`update service_templates set status = 'on' where id = $1`, [por('abogado')[0].id]) === 'service_templates_control_apagado', 'ni uno con permiso ni uno de abogado se enciende con SQL');
+    ok(await cod(`update subcategory_profiles set min_age = 12 where subcategory_id = 'NEG-BELL-32'`) === 'subcategory_profiles_min_age_ok', 'la edad mínima solo es 0, 18 o 21');
+    ok((await q(`select subcategory_id from subcategory_profiles where min_age > 0 order by 1`)).rows.map((x) => x.subcategory_id).join() === 'NEG-BELL-32,NEG-BELL-34', 'tatuajes y perforaciones piden 18; nada más');
+
+    // El alta (función real): sin precio, sin vender, sin «gratis»; el extra nace extra; lo apagado no se crea aunque se pida.
+    const us = (await q(`select id::text from users order by created_at, id limit 2`)).rows.map((x) => x.id), [dueno, cliente] = us, NEG = 'bellcat-tx';
+    await q(NEGOCIO(NEG, dueno, '{NEG-BELL-01,NEG-BELL-06}', 'Salón Bellcat'));
+    const ciudad = (await v1(`select city_id as c from businesses where id = $1`, [NEG])).c;
+    const AC = cargarApp('apps/web/lib/onb/alta-catalogo.ts', { 'apps/web/lib/db.ts': DB }), VP = cargarApp('apps/web/lib/visible-publico.ts');
+    const id = (s) => T.get(s).id, FADE = id('NEG-BELL-01/fade'), RAIZ = id('NEG-BELL-06/tinte_de_raiz'), CEJ = id('NEG-BELL-01/cejas_con_navaja');
+    const off = por('permiso').concat(por('abogado')).map((x) => x.id);
+    let e = null; try { await conSp(() => AC.altaCatalogo(C, { cat: CAT, negocio: NEG, ciudad, actor: dueno, op: 'local', tpls: [FADE], cust: [] })); } catch (x) { e = x; }
+    ok(e, 'con la categoría apagada, el alta por catálogo se niega');
+    await enciende(true);
+    await conSp(() => AC.altaCatalogo(C, { cat: CAT, negocio: NEG, ciudad, actor: dueno, op: 'local', tpls: [FADE, RAIZ, CEJ, ...off.slice(0, 20)], cust: [] }));
+    const F = (await q(`select i.id::text, t.key, i.price_cents as c, i.sell, i.is_free as g, i.is_extra as x, i.svc_kind as k, i.price_from as d from items i join service_templates t on t.id = i.template_id where i.business_id = $1 order by t.key`, [NEG])).rows, it = (key) => F.find((x) => x.key === key);
+    ok(F.length === 3 && F.every((x) => x.c === 0 && !x.sell && !x.g), `el alta crea 3 filas sin precio, sin vender y sin «gratis»; nada de lo apagado (${F.map((x) => x.key)})`);
+    ok(it('cejas_con_navaja').x && it('cejas_con_navaja').k === 'extra' && !it('fade').x && it('fade').k === 'fijo' && it('tinte_de_raiz').k === 'desde' && it('tinte_de_raiz').d, 'el extra nace extra, el Fade «fijo» y el tinte «desde»');
+
+    // El motor de citas (función real), con una pasarela de mentira que anota lo que se le pide.
+    const ret = [], PAS = { pasarela: { cuentaUsable: () => 'acct_prueba', cliente: async () => null, retener: async (x) => { ret.push(x); return { ok: true, pi: `pi_prueba_${crypto.randomUUID()}`, estado: 'ok' }; } } };
+    const CO = cargarApp('apps/web/lib/cobros.ts', { 'apps/web/lib/db.ts': DB });
+    const CI = cargarApp('apps/web/lib/citas.ts', { 'apps/web/lib/db.ts': DB, 'apps/web/lib/pagos/pasarela.ts': PAS, 'apps/web/lib/cobros.ts': { ...CO, registrarRetencion: async () => undefined, cobrarOperacion: async () => undefined, soltarSuelta: async () => undefined } });
+    const yo = (await v1(`select id::text from business_members where business_id = $1`, [NEG])).id;
+    const pub = async (neg = NEG) => { const c = await CI.citasPublica(neg, null); return c ? { s: c.servicios.map((x) => x.id), x: c.extras.map((x) => x.id) } : { s: [], x: [] }; };
+    let hora = 540;
+    const cita = async (svc, o = {}) => { const r = await CI.enviarCita(cliente, o.neg ?? NEG, { svc, opts: {}, adds: [], con: 'any', i: 2, m: hora, para: 'me', clave: crypto.randomUUID(), pm: 'pm_prueba_1', ...o }, 'local'); if (r.ok) { hora += 60; await q(`update operations set status = 'confirmed' where number = $1`, [r.numero]); } return r; };
+    // A $0 aunque alguien ponga «se vende» a mano: no sale ni se reserva.
+    await q(`update items set sell = true, status = 'live' where business_id = $1`, [NEG]);
+    ok(!(await pub()).s.length && !(await v1(`select bool_or(${VP.SERVICIO_BELLEZA('i')}) as v from items i where i.business_id = $1`, [NEG])).v, 'a $0, con «se vende» puesto a mano, nada sale en la ficha');
+    let r = await cita(it('fade').id);
+    ok(!r.ok && /ya no está disponible/.test(r.msg.es) && !ret.length, `y la petición directa no lo reserva (${r.msg?.es})`);
+
+    // El panel (acción real) guarda la forma y no acepta $0 en lo del catálogo.
+    const AS = cargarApp('apps/web/app/panel/acciones-servicios.ts', { 'next/cache': { revalidatePath() {} }, 'apps/web/lib/db.ts': DB, 'apps/web/lib/panel.ts': { accesoPanel: async () => ({ negocio: { id: NEG, city_id: ciudad }, yo: { id: dueno }, partes: ['all'] }) },
+      'apps/web/lib/cuenta.ts': { mismoOrigen: async () => true, yo: async () => ({ id: dueno }) }, 'apps/web/lib/idioma.ts': { idioma: async () => 'es' } });
+    const sec = (await v1(`select section_id::text as s from items where id = $1`, [it('fade').id])).s;
+    const guarda = (i, o = {}) => AS.servicioGuardar(NEG, i, { name: 'Fade', en: 'Fade', desc: '', descEn: '', sec, newSec: '', price: 25, desde: false, dur: 40, buf: 0, foto: null, visible: true, extra: false, hacen: {}, opts: [], ...o });
+    r = await guarda(it('fade').id, { price: 0 }); ok(!r.ok, `el panel no guarda a $0 (${r.mensaje?.es ?? r.msg?.es})`);
+    r = await guarda(it('fade').id, { hacen: { [yo]: 0 } }); ok(!r.ok, `ni con el precio de una persona a $0 (${r.mensaje?.es ?? r.msg?.es})`);
+    const forma = async (i) => (await v1(`select svc_kind as k, price_from as d, is_extra as x, price_cents as c, template_id is not null as t from items where id = $1`, [i]));
+    r = await guarda(it('fade').id); let f = await forma(it('fade').id); ok(r.ok && f.k === 'fijo' && f.c === 2500 && f.t, 'con su precio queda «fijo» y sigue ligado a su sugerido');
+    r = await guarda(it('tinte_de_raiz').id, { name: 'Tinte de raíz', price: 60, desde: true, dur: 90 }); f = await forma(it('tinte_de_raiz').id); ok(r.ok && f.k === 'desde' && f.d, '«Desde · varía» queda «desde»');
+    r = await guarda(it('cejas_con_navaja').id, { name: 'Cejas con navaja', price: 5, extra: true, dur: 5 }); f = await forma(it('cejas_con_navaja').id); ok(r.ok && f.k === 'extra' && f.x && f.c === 500, 'el extra queda extra');
+    const v = await pub(); ok(v.s.length === 2 && v.x.join() === it('cejas_con_navaja').id, 'con precio, los dos servicios salen y el extra va aparte');
+
+    // Dinero: el total lo cuenta el servidor, el depósito nunca pasa del total ni la comisión del depósito.
+    await q(`insert into booking_policies (business_id, deposit_cents, auto_approve) values ($1, 1000, true) on conflict (business_id) do update set deposit_cents = 1000, auto_approve = true`, [NEG]);
+    r = await cita(it('fade').id, { adds: [it('cejas_con_navaja').id], cents: 1, total: 1, dep: 1 });
+    const op = (num) => v1(`select total_cents as t, deposit_cents as d, customer_answers as a, details from operations where number = $1`, [num]);
+    let o = await op(r.numero); ok(r.ok && o.t === 3000 && o.d === 1000 && ret.at(-1).centavos === 1000 && ret.at(-1).comision <= 1000, `Fade $25 + cejas $5 = $30; se retienen $10 aunque la petición diga otra cosa (comisión ${ret.at(-1).comision} centavos)`);
+    await q(`update booking_policies set deposit_cents = 50000 where business_id = $1`, [NEG]);
+    r = await cita(it('fade').id); o = await op(r.numero); ok(r.ok && o.d === 2500 && ret.at(-1).centavos === 2500 && ret.at(-1).comision <= 2500, 'con un depósito de $500 sobre un servicio de $25 se retienen $25');
+    r = await cita(it('cejas_con_navaja').id); ok(!r.ok, `un extra solo no se reserva (${r.msg?.es})`);
+    r = await cita(it('fade').id, { adds: [it('tinte_de_raiz').id] }); ok(!r.ok, 'ni un servicio colado como extra');
+    await q(`update items set price_cents = 0 where id = $1`, [it('cejas_con_navaja').id]);
+    r = await cita(it('fade').id, { adds: [it('cejas_con_navaja').id] }); ok(!r.ok && !(await pub()).x.length, 'un extra del catálogo sin precio no sale ni se suma gratis');
+    // El precio de la persona a $0, puesto en la base.
+    await q(`insert into staff_services (item_id, member_id, price_cents) values ($1, $2, 0) on conflict (member_id, item_id) do update set price_cents = 0`, [it('fade').id, yo]);
+    const antes = ret.length; r = await cita(it('fade').id); ok(!r.ok && ret.length === antes && !(await pub()).s.includes(it('fade').id), 'con la única persona a $0, el servicio no sale ni se reserva a $0');
+    // Un servicio propio, sin subcategoría ni sugerido, sigue como hoy: puede tener una persona a $0.
+    await q(`update items set template_id = null, subcategory_id = null where id = $1`, [it('fade').id]); ok((await pub()).s.includes(it('fade').id), 'uno propio (sin catálogo) sigue igual que antes');
+
+    // 18+, preguntas y foto: leídos del servicio, antes de retener la tarjeta.
+    const TAT = 'bellcat-tat'; await q(`update businesses set status = 'active' where id = $1`, [NEG]);
+    await q(NEGOCIO(TAT, dueno, '{NEG-BELL-32}', 'Tinta Bellcat'));
+    await conSp(() => AC.altaCatalogo(C, { cat: CAT, negocio: TAT, ciudad, actor: dueno, op: 'local', tpls: [id('NEG-BELL-32/tatuaje_pequeno')], cust: [] }));
+    await q(`update items set price_cents = 8000, sell = true, status = 'live', duration_min = 60 where business_id = $1`, [TAT]);
+    await q(`insert into booking_policies (business_id, deposit_cents, auto_approve) values ($1, 2000, true) on conflict (business_id) do update set deposit_cents = 2000, auto_approve = true`, [TAT]);
+    const tt = (await v1(`select id::text from items where business_id = $1`, [TAT])).id, m0 = ret.length; hora = 540;
+    r = await cita(tt, { neg: TAT, resp: ['En el brazo'] }); ok(!r.ok && /18 años/.test(r.msg.es) && ret.length === m0, `sin confirmar la edad no se reserva ni se toca la tarjeta (${r.msg?.es})`);
+    r = await cita(tt, { neg: TAT, mayor: 'true', resp: ['En el brazo'] }); ok(!r.ok && ret.length === m0, 'un «mayor» que no es verdadero no vale');
+    r = await cita(tt, { neg: TAT, mayor: true, para: 'kid', nombre: 'Leo', edad: '8–12', resp: ['Brazo'] }); ok(!r.ok && /mayores de 18/.test(r.msg.es) && ret.length === m0, `la cita de un niño se rechaza (${r.msg?.es})`);
+    r = await cita(tt, { neg: TAT, mayor: true, resp: ['Llámame al 570-555-0100'] }); ok(!r.ok && ret.length === m0, `un teléfono en la respuesta se rechaza (${r.msg?.es})`);
+    await conSp(async () => {
+      await C.query(`update subcategory_profiles set ask = ask || '{"fotos":"req"}' where subcategory_id = 'NEG-BELL-32'`);
+      const x = await cita(tt, { neg: TAT, mayor: true, resp: ['En el brazo'] }); ok(!x.ok && /foto/.test(x.msg.es) && ret.length === m0, `si el perfil exige foto, sin ella no se reserva (${x.msg?.es})`);
+      await C.query(`update subcategory_profiles set ask = ask || '{"fotos":"opt"}' where subcategory_id = 'NEG-BELL-32'`);
+    });
+    r = await cita(tt, { neg: TAT, mayor: true, resp: ['En el brazo', 'de más', 'de más'] }); o = r.ok ? await op(r.numero) : null;
+    ok(r.ok && ret.length === m0 + 1 && o.details.mayor === 18 && JSON.stringify(o.a).includes('En el brazo') && !JSON.stringify(o.a).includes('de más'), 'con la edad y su respuesta se reserva: quedan la edad confirmada y solo la respuesta a su pregunta');
+
+    // Apagada: ni edad, ni preguntas, y lo que ya tenía precio sigue saliendo.
+    await enciende(false);
+    r = await cita(tt, { neg: TAT }); ok(r.ok, 'con la categoría apagada, el mismo servicio se reserva como siempre, sin pedir nada nuevo');
+    ok((await pub('barberia-el-primo')).s.length > 0, 'y la barbería de la semilla enseña sus servicios igual');
+  } finally { await C.query('rollback').catch(() => {}); await C.end(); }
+}
+
+const TEL = { viewport: { width: 393, height: 852 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }, ESC = { viewport: { width: 1280, height: 900 }, deviceScaleFactor: 1 };
+const foto = async (p, nombre, ancla) => { if (ancla) await p.getByText(ancla).first().evaluate((x) => { x.scrollIntoView({ block: 'center' }); }); await p.waitForTimeout(450); await p.screenshot({ path: path.join(CAP, `${nombre}.png`) }); };
+const cabe = async (p, d) => ok(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), `${d}: nada se sale del ancho`);
+
+(async () => {
+  console.log('\n1 · En la base y en el servidor'); await enLaBase();
+  if (process.env.SOLO_BASE) return console.log(`\n${n} comprobaciones (solo la base)`);
+  ok(sql(`select catalog_on from categories where id = '${CAT}'`) === 'f', 'Belleza está apagada');
+  const tel = telLibre(), k = tel.slice(-4), ID = `bellcat-${k}`, NOMBRE = `Tinta Bellcat ${k}`;
+  const br = await chromium.launch(), err = [];
+  const nueva = async (o, lang) => { const c = await br.newContext(o); if (lang) await c.addCookies([{ name: 'tl_lang', value: lang, url: B }]); const p = await c.newPage(); p.on('pageerror', (e) => err.push(e.message)); return p; };
+  try {
+    const p = await nueva(TEL); await entrarComo(p, tel, { nombre: 'Rosa', apellido: 'Prueba' });
+    const u = sql(`select id from users where phone = '+1${tel}'`); sql(NEGOCIO(ID, u, '{NEG-BELL-32,NEG-BELL-01}', NOMBRE));
+    sql(`insert into item_sections (business_id, module, name, sort) values ('${ID}', 'svc', '{"es":"Tatuajes","en":"Tattoos"}', 0);
+         insert into items (business_id, module, section_id, name, price_cents, duration_min, price_from, svc_kind, sell, subcategory_id, template_id)
+           select '${ID}', 'svc', (select id from item_sections where business_id = '${ID}'), t.name, 8000, 60, true, 'desde', true, t.subcategory_id, t.id from service_templates t where t.subcategory_id = 'NEG-BELL-32' and t.key = 'tatuaje_pequeno';
+         insert into booking_policies (business_id, auto_approve) values ('${ID}', false) on conflict (business_id) do nothing`);
+    const svc = sql(`select id from items where business_id = '${ID}'`);
+    console.log('\n2 · Apagada: el panel y la reserva, como siempre');
+    await p.goto(`${B}/panel/${ID}/vendes/servicios`); ok(await contiene(p, 'Tatuaje pequeño') && !(await texto(p)).includes('SUGERIDOS PARA TU NEGOCIO'), 'el dueño ve su servicio y ningún sugerido');
+    await p.goto(`${B}/n/${ID}/cita?s=${svc}`); ok(!(await texto(p)).includes('18 años'), 'y la reserva no habla de edad');
+    console.log('\n3 · Encendida solo en la prueba');
+    sql(`update categories set catalog_on = true where id = '${CAT}'`);
+    for (const [d, o] of [['tel', TEL], ['esc', ESC]]) {
+      const x = d === 'tel' ? p : await nueva(o); if (x !== p) await entrarComo(x, tel);
+      await x.goto(`${B}/panel/${ID}/vendes/servicios`); ok(await contiene(x, 'SUGERIDOS PARA TU NEGOCIO'), `${d}: el panel enseña los sugeridos de sus especialidades`);
+      await cabe(x, d); await foto(x, `panel-${d}-1-sugeridos`, 'SUGERIDOS PARA TU NEGOCIO');
+      if (x !== p) await x.context().close();
+    }
+    for (const [d, o, lang] of [['tel', TEL], ['esc', ESC], ['tel-en', TEL, 'en']]) {
+      const c = await nueva(o, lang), t2 = telLibre(); await entrarComo(c, t2, { nombre: 'Lucía', apellido: 'Prueba' });
+      await c.goto(`${B}/n/${ID}/cita?s=${svc}`);
+      ok(await contiene(c, lang ? 'I am 18 or older' : 'Tengo 18 años o más'), `${d}: la reserva pide confirmar los 18`);
+      const caja = c.getByRole('checkbox', { name: /18/ }).first(); ok(await caja.getAttribute('aria-checked') === 'false', `${d}: sin marcar de entrada`);
+      ok(!/Para un niño|For a child/i.test(await texto(c)), `${d}: no ofrece «para un niño»`);
+      await cabe(c, d); await foto(c, `reserva-${d}-1-edad`, /18/); await caja.click(); ok(await espera(async () => (await caja.getAttribute('aria-checked')) === 'true'), `${d}: se marca`);
+      await foto(c, `reserva-${d}-2-marcada`, /18/); await c.context().close();
+    }
+    ok(!err.length, `sin errores en la pantalla${err.length ? `: ${err[0].slice(0, 200)}` : ''}`);
+  } finally {
+    sql(`update categories set catalog_on = false where id = '${CAT}'; update businesses set status = 'hidden' where id = '${ID}'`);
+    await br.close();
+  }
+  console.log(`\n${n} comprobaciones: el catálogo de Belleza`);
+})().catch((e) => { console.error(e); process.exit(1); });
