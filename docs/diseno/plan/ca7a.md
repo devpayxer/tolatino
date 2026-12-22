@@ -77,7 +77,8 @@ Seis categorías no esperan formas de cobro. Tres no llevan alcohol, EBT ni impu
 - C1. Alcohol: la base exige clase, mililitros, `restricted` y 21 juntos; heredar solo clase y edad haría fallar el alta entera. El sugerido de alcohol se crea en el editor de alcohol, donde el dueño pone los ml. Tabaco: 21 y solo en la tienda. EBT, tienda y edad van en sus columnas, no en marcas.
 - C2. Opciones de platos y productos: `option_groups` e `item_variants`, no `svc_opts` (hay grupos de hasta 9 tallas).
 - C3. **Impuesto:** la redefinición de `tasa_articulo` va DESPUÉS de la 0540 (número acordado con Productos), porque en una base nueva corren por orden. Regla exacta: sin clase, `items.tax_pct` como hoy (nada se rompe); con clase, la regla de la ciudad o el estado, y sin regla se rechaza. Un producto de plantilla
-  sin clase no se vende (hoy tomaría 6 %). Las listas todavía no traen la clase: la añade Catálogo. La tasa se guarda con tres decimales (hay ciudades con 8.875 %). Se siembran las ciudades de lanzamiento en la misma migración.
+  sin clase no se vende (hoy tomaría 6 %). Las listas todavía no traen la clase: la añade Catálogo. La tasa se guarda con tres decimales (hay ciudades con 8.875 %). Se siembran las ciudades de lanzamiento en la misma migración. **Acordado con Productos (22 dic):** su 0540 crea `tasa_articulo` solo si no existe y redondea a dos decimales; esta la redefine en el rango **0570-0579** (reservado), con la MISMA firma y el error con hint
+  `sin_tasa` (lo leen pedir, mercado y apartados), y en la misma migración que amplía `operation_lines.tax_pct`: si la función da tres decimales y la columna guarda dos, el total cobrado no sería el enseñado. Prueba: enseñado = cobrado = recibo, con 8.875 %.
 
 ## Lista de comprobaciones (cada regla es una prueba)
 | # | Regla |
