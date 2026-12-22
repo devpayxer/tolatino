@@ -142,8 +142,9 @@ function mRow(c: Ctx, M: MenuPanel, i: MItem): Fila {
   const tag = i.hidden ? E2("OCULTO POR TO’LATINO", "HIDDEN BY TO’LATINO") : i.ago ? E2("AGOTADO", "SOLD OUT") : !i.sell ? E2("SOLO CATÁLOGO", "CATALOG ONLY") : isLow ? E2(`QUEDAN ${i.left}`, `${i.left} LEFT`) : null;
   const pp = i.hidden ? null : ponPrecioTag(c, M.sug, i.id); // CA-5 · de una plantilla y sin precio: no sale hasta tenerlo
   const o: Fila = { key: i.id, ...img(i), imgW: "56px", t: i.name.es, s: i.desc.es || E2("Sin descripción", "No description"), m: meta || undefined, mFg: i.ago ? "var(--tl-danger)" : undefined, r: `${fp(i.cents)}${i.shop?.k === "peso" ? "/lb" : ""}`, tag, tone: i.hidden || i.ago ? "danger" : isLow ? "ink" : "neutral", dim: (i.ago || i.hidden) && !sel };
-  if (pp) Object.assign(o, pp);
+  if (pp) Object.assign(o, pp, { r: undefined }); // sin precio no se enseña «$0» ni el interruptor de agotado: no hay nada que agotar todavía
   if (sel) { const tgl = () => c.setUi({ msel: on ? sel.filter((x) => x !== i.id) : [...sel, i.id] }); return { ...o, sel: { on, onClick: tgl }, onClick: tgl, chev: false, ...(on ? { bd: "1.5px solid var(--tl-ink)" } : {}) }; }
+  if (pp) return { ...o, onClick: () => c.det(`item:${i.id}`) };
   const ask = ui.mAsk === i.id;
   return { ...o, tgOn: !i.ago, onTg: () => (i.ago ? c.run(() => platoAgotar(c.d.id, i.id, false, "hoy"), E2(`«${i.name.es}» se puede pedir otra vez.`, `“${i.name.es}” can be ordered again.`)) : c.setUi({ mAsk: ask ? null : i.id })),
     onClick: () => c.det(`item:${i.id}`),
