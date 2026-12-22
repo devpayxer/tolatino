@@ -1,0 +1,37 @@
+{
+ "categoria": "NEG-MERC",
+ "version": 1,
+ "familias": [
+  { "key": "carniceria", "es": "Carnicería", "en": "Butcher" },
+  { "key": "bodega", "es": "Bodega", "en": "Corner store" }
+ ],
+ "subcategorias": [
+  {
+   "id": "NEG-MERC-04",
+   "nombre": "Carnicería",
+   "familia": "carniceria",
+   "cta": "pedir",
+   "kinds": [],
+   "ask": {},
+   "biz_fields": [],
+   "servicios": [
+    { "key": "bistec_de_res", "es": "Bistec de res", "en": "Beef steak", "module": "shop", "unit": "lb", "shop_kind": "peso" },
+    { "key": "chuleta_de_cerdo", "es": "Chuleta de cerdo", "en": "Pork chop", "module": "shop", "unit": "lb", "shop_kind": "peso" },
+    { "key": "chorizo_casero", "es": "Chorizo casero", "en": "Homemade chorizo", "module": "shop", "unit": "u", "shop_kind": "unid" },
+    { "key": "pollo_entero", "es": "Pollo entero", "en": "Whole chicken", "module": "shop", "unit": "u", "shop_kind": "unid" }
+   ]
+  },
+  {
+   "id": "NEG-MERC-01",
+   "nombre": "Bodega de la esquina",
+   "familia": "bodega",
+   "cta": "pedir",
+   "kinds": [],
+   "ask": {},
+   "biz_fields": [],
+   "servicios": [
+    { "key": "cafe_molido", "es": "Café molido", "en": "Ground coffee", "module": "shop", "unit": "u", "shop_kind": "unid" }
+   ]
+  }
+ ]
+}

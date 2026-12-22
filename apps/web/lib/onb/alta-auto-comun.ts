@@ -5,8 +5,9 @@
    Comparado (regla 4): Thumbtack Pro y Angi (el alta es por servicio, con el precio por tipo de trabajo que pone el profesional) y RepairPal
    (garantía del taller visible): el dueño marca lo que hace y pone su precio después, en su panel; nada sale a la venta sin precio. */
 export type SubAlta = { id: string; es: string; en: string; familia: string; biz: string[]; ubic: "req" | "opt" | "no" | null };
-export type SugAlta = { id: string; sub: string; n: [string, string]; k: string; dur: number | null };
-export type AutoAlta = { subs: SubAlta[]; tpl: SugAlta[] };
+/* CA-5 · mod: servicio, plato o producto (u: su unidad); cat: la categoría de estos datos (el alta común sirve a toda categoría con catalog_on). */
+export type SugAlta = { id: string; sub: string; n: [string, string]; k: string; dur: number | null; mod?: "svc" | "menu" | "shop"; u?: string | null };
+export type AutoAlta = { cat?: string; subs: SubAlta[]; tpl: SugAlta[] };
 
 /* Tope de servicios que crea el alta (cambio 22: hay hasta 14 plantillas por subcategoría y 5 subcategorías) y cuántos salen marcados por especialidad. */
 export const TOPE_ALTA = 24;

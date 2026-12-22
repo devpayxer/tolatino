@@ -6,7 +6,8 @@
 //      Un plato o producto de plantilla a $0 no sale en ninguna categoría (la regla del disparador de la 0519, que los predicados repiten).
 //   2. Con catalog_on encendido: el servicio a $0 (por subcategoría o solo por plantilla) no sale ni cuenta (SERVICIOS_CONTADOS, perfil_fuerza);
 //      el diagnóstico con su precio aparte y el servicio propio sin subcategoría sí; servicioVisible y servicioGuardar lo rechazan; con precio sale y cuenta.
-//   3. Plato y producto de plantilla: a $0 no salen (PLATO_VIVO, PRODUCTO_MERCADO_VIVO); con precio, sí.
+//   3. Plato y producto de plantilla: a $0 no salen (PLATO_VIVO, PRODUCTO_MERCADO_VIVO); con precio, sí. Arreglo de CA-5 (0522): lo propio del alta
+//      (subcategoría, sin plantilla) tampoco sale a $0, la base no deja venderlo y su copia (platoDuplicar) sigue oculta.
 //   4. oficioGuardar (Hogar): con catalog_on apagado guarda visible un servicio a $0 (como hoy); encendido lo rechaza; oculto sí lo guarda.
 //   5. catalogo_encendido lee la tabla, no la vista: con la subcategoría apagada, el servicio a $0 sigue sin salir.
 // Uso: PRUEBAS_DB_CONT=tlprueba-db-1 node pruebas/e2e/cat-abierto-precio.cjs
@@ -50,7 +51,7 @@ const PONLE = 'Ponle tu precio para que salga en tu página.';
   const nextHeaders = { cookies: async () => ({ get: (n) => (jar[n] ? { value: jar[n] } : undefined), set: (n, v) => { jar[n] = v; }, delete: (n) => { delete jar[n]; } }), headers: async () => cabeceras };
   const av = cargarApp('apps/web/lib/avisos.ts', { 'apps/web/lib/db.ts': B, 'apps/web/lib/app-nativa-comun.ts': { leerRotulo: () => null }, 'apps/web/lib/sms.ts': { enviarSms: async () => null }, 'apps/web/lib/entorno.ts': { MODO_SMS: 'pruebas' } });
   const stubs = { 'next/headers': nextHeaders, 'apps/web/lib/db.ts': B, 'apps/web/lib/avisos.ts': av, 'apps/web/lib/app-nativa-comun.ts': { leerRotulo: () => null } };
-  const SV = cargarApp('apps/web/app/panel/acciones-servicios.ts', stubs), OFI = cargarApp('apps/web/app/panel/acciones-oficios.ts', stubs);
+  const SV = cargarApp('apps/web/app/panel/acciones-servicios.ts', stubs), OFI = cargarApp('apps/web/app/panel/acciones-oficios.ts', stubs), MENU = cargarApp('apps/web/app/panel/acciones-menu.ts', stubs);
   const VP = cargar('apps/web/lib/visible-publico.ts');
   const sale = async (pred, id) => (await v1(`select (${pred('i')}) as v from items i where i.id = $1::bigint`, [id])).v;
   const contados = async (b) => (await v1(`select ${VP.SERVICIOS_CONTADOS('b')} as n from businesses b where b.id = $1`, [b])).n;
@@ -84,6 +85,8 @@ const PONLE = 'Ponle tu precio para que salga en tu página.';
     const s1 = await item('svc', { sub: SUB, tpl: tSvc }), s2 = await item('svc', { tpl: tSvc }), s3 = await item('svc', { sub: SUB, k: 'diag', a: { alt: 3000 } }), s4 = await item('svc', {});
     const m1 = await item('menu', { tpl: tMenu, sell: false }), p1 = await item('shop', { tpl: tShop, sell: false, unit: 'u', sk: 'unid' });
     const m0 = await item('menu', { sell: true }); // un plato propio a $0 (sin plantilla): como antes
+    // Lo propio del alta (escrito a mano al publicar): con su subcategoría, sin plantilla, a $0 y sin vender (lib/onb/alta-catalogo.ts altaCatalogo).
+    const m2 = await item('menu', { sub: SUB, sell: false }), p2 = await item('shop', { sub: SUB, sell: false, unit: 'u', sk: 'unid' });
 
     parte('1 · catalog_on apagado: como hoy');
     ok(!(await v1(`select catalog_on from categories where id = $1`, [CAT])).catalog_on, 'la categoría de prueba nace con catalog_on apagado');
@@ -129,6 +132,17 @@ const PONLE = 'Ponle tu precio para que salga en tu página.';
     ok(await sale(VP.PRODUCTO_MERCADO_VIVO, p1) === false, 'el producto de plantilla a $0 no sale (PRODUCTO_MERCADO_VIVO)');
     await q(`update items set price_cents = 1299, sell = true where id = any($1::bigint[])`, [[m1, p1]]);
     ok(await sale(VP.PLATO_VIVO, m1) === true && await sale(VP.PRODUCTO_MERCADO_VIVO, p1) === true, 'con precio, los dos salen');
+    ok(await sale(VP.PLATO_VIVO, m2) === false && await sale(VP.PRODUCTO_MERCADO_VIVO, p2) === false, 'menu y shop · lo propio del alta (subcategoría, sin plantilla) a $0 no sale');
+    for (const [x, m] of [[m2, 'el plato'], [p2, 'el producto']]) {
+      let cod = null; try { await q(`update items set sell = true where id = $1::bigint`, [x]); } catch (e) { cod = e.code; }
+      ok(cod === '23514', `la base no deja vender a $0 ${m} propio del alta (0522: ${cod})`);
+    }
+    let cod2 = null; try { await q(`update items set subcategory_id = $2 where id = $1::bigint`, [m0, SUB]); } catch (e) { cod2 = e.code; }
+    ok(cod2 === '23514', `ponerle subcategoría a un plato a $0 y a la venta también lo rechaza (el disparador mira subcategory_id: ${cod2})`);
+    const dup = await MENU.platoDuplicar(N, m2);
+    ok(dup && dup.ok === true && dup.id && await sale(VP.PLATO_VIVO, dup.id) === false, `duplicar un plato propio del alta sin precio: la copia sigue oculta (${msg(dup)})`);
+    await q(`update items set price_cents = 850, sell = true where id = any($1::bigint[])`, [[m2, p2]]);
+    ok(await sale(VP.PLATO_VIVO, m2) === true && await sale(VP.PRODUCTO_MERCADO_VIVO, p2) === true, 'con precio, lo propio también sale');
 
     parte('4 · oficioGuardar (Hogar)');
     const hs = (await v1(`select id from subcategorias_vivas where category_id = 'NEG-HOGAR' order by id limit 1`)).id;
