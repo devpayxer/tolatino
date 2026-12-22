@@ -27,6 +27,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/, Y
 const TEL = /(\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}/;
 import { usd as money } from "./dinero-comun";
 import { ENTORNO } from "./entorno";
+import { CONTROL_OK } from "./visible-publico";
 
 /* ── Fechas (en días locales del negocio; las horas van aparte en minutos) ── */
 const d2s = (d: Date) => d.toISOString().slice(0, 10);
@@ -64,7 +65,7 @@ export async function opcionesPlan(negocio: string, svc: string): Promise<Opcion
   if (!/^\d{1,18}$/.test(svc)) return null;
   const it = (await db().query<{ cents: number; a: { fr?: string; vis?: number[] } | null; city: string }>(
     `select i.price_cents as cents, i.svc_attrs as a, b.city_id as city from items i join businesses b on b.id = i.business_id
-      where i.id = $1::bigint and i.business_id = $2 and i.svc_kind = 'plan' and i.removed_at is null and i.sell and i.status = 'live' and b.status = 'active'`, [svc, negocio])).rows[0];
+      where i.id = $1::bigint and i.business_id = $2 and i.svc_kind = 'plan' and i.removed_at is null and i.sell and i.status = 'live' and ${CONTROL_OK("i")} and b.status = 'active'`, [svc, negocio])).rows[0];
   if (!it || !["mes", undefined].includes(it.a?.fr)) return null;
   const hoy = await hoyDe(db(), it.city);
   const H = (await db().query<{ weekday: number; open: boolean; ranges: [string, string][] }>(`select weekday, open, ranges from business_hours where business_id = $1 and module = ''`, [negocio])).rows;

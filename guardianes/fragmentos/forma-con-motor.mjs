@@ -5,6 +5,7 @@
 //   (3) su motor la acepta: se carga el validador REAL y se le pasa la muestra de pruebas/cobro/<categoría>.json. La muestra dice además qué hace la forma con
 //       $0 (la regla de dinero): «no» (el motor lo rechaza), «si» (puede valer $0), «siempre» (nunca lleva precio) o «aparte» (el precio sale de sus
 //       datos); las tres últimas, con su porqué. Así una forma nueva que cae en una regla genérica del validador no se cuela sin que alguien lo diga;
+//       Y `pide` (los datos que tiene que traer un sugerido, 0535) es EXACTAMENTE lo que ese validador exige: se le quita a la muestra un dato cada vez;
 //   (4) el motor rechaza toda forma de charge_kinds que no está en el archivo de SU categoría;
 //   (5) ninguna lista de formas vuelve a escribirse fuera, se llame como se llame: se leen los literales de TODO el código de apps/web y scripts/catalogo
 //       (literales(), abajo) y cada lista de formas es un fallo salvo las de LEGITIMAS, que dicen por qué; la que repite la lista entera de una categoría
@@ -13,7 +14,7 @@
 // Al revés: pruebas/alreves/alrevesFormaConMotor.cjs (un caso por regla).
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
-import { cargarCobro, DIR_COBRO } from "../../scripts/catalogo/cobro.mjs";
+import { cargarCobro, cargarPuro, DIR_COBRO } from "../../scripts/catalogo/cobro.mjs";
 const G = "formaConMotor";
 export const NOMBRE = G;
 const DM = "packages/db/migrations", INDICE = `${DIR_COBRO}/indice.ts`, CK = "apps/web/lib/catalogo-kinds.ts", M3 = "0527_formas_de_cobro_sin_checks.sql";
@@ -64,7 +65,6 @@ const LEGITIMAS = [
     "apps/web/app/admin/N360.tsx": ["#KIND_L"] }],
   ["qué ve el público de Inscripciones y de Noche, con su condición propia (la lista encendida, el evento en vivo): sumar una forma la enseña, y eso se decide aquí", {
     "apps/web/lib/visible-publico.ts": ["#CURSO_INSC=edu+ninos+deporte", "#SERVICIO_NOCHE=noche"] }],
-  ["la traducción de la forma guardada en Iglesias a la palabra que recibe limpiarFe", { "apps/web/lib/onb/alta-catalogo.ts": ["#FE_FORMA=fe"] }],
   ["las formas que se reservan en Viajes: calcularViaje cobra como vehículo completo una que no conoce, así que una nueva no se reserva hasta escribir ahí su cuenta", {
     "apps/web/lib/viajes.ts": ["sql:asiento priv caja cotiza=trans"] }],
   ["cómo se comportan algunas formas de Inscripciones y de Transporte (cuáles terminan solas, cuáles siguen cada mes, cuáles son un viaje): un subconjunto", {
@@ -172,6 +172,13 @@ export function formaConMotor({ readFileSync, readdirSync, existsSync, falla, si
   }
   for (const c of arch) for (const k of c.kinds) if (!nombra[k]) falla(G, c.f, 0, `la forma «${k}» no tiene etiqueta ES/EN: el Super Admin mostraría la clave`);
 
+  let ATR = [];
+  try { ATR = cargarPuro(resolve("."), "apps/web/lib/attrs-plantilla.ts").CLAVES_ATTRS; } catch (e) { falla(G, "apps/web/lib/attrs-plantilla.ts", 0, `no carga: ${String(e?.message ?? e).split("\n")[0]}`); }
+  for (const c of arch) {
+    for (const [k, l] of Object.entries(c.pide ?? {})) if (!c.kinds.includes(k) || !l.length || l.some((x) => !ATR.includes(x))) falla(G, c.f, 0, `pide.${k}: una forma de esta categoría con datos de attrs-plantilla.ts (los que la base deja llevar a una plantilla)`);
+    if (c.formas && !igual([...new Set(Object.values(c.formas))].sort(), [...c.kinds].sort())) falla(G, c.f, 0, "formas: cada palabra que recibe el motor dice en qué forma se guarda, y están todas las de kinds");
+  }
+
   // (3) y (4) · el validador real de cada motor, con la base de mentira (aquí no se consulta nada).
   const L = createRequire(import.meta.url)("../../pruebas/lib/ts-servidor.cjs"), mods = new Map();
   const db = { db: () => { throw new Error("un validador no consulta la base"); }, tx: () => { throw new Error("un validador no consulta la base"); } };
@@ -195,6 +202,8 @@ export function formaConMotor({ readFileSync, readdirSync, existsSync, falla, si
       if (m.cero !== real) falla(G, MU, 0, `«${k}» sin regla de dinero clara: a $0 el motor hace «${real}» y la muestra dice «${m.cero}»`);
       if (m.cero !== "no" && !(String(m.por ?? "").trim().length > 9)) falla(G, MU, 0, `«${k}» puede guardarse a $0 y la muestra no dice por qué (por)`);
       if (m.cero === "aparte" && !m.mal?.length) falla(G, MU, 0, `«${k}» saca el precio de sus datos: la muestra trae al menos una sin ellos que el motor rechaza (mal)`);
+      const exige = fn === "limpiarOficio" ? [] : Object.keys(m.va.a ?? {}).filter((x) => { const { [x]: _, ...a } = m.va.a; return !pasar(en, { ...m.va, a }).ok; }), pide = c.pide?.[k] ?? [];
+      if (!igual([...pide].sort(), exige.sort())) falla(G, c.f, 0, `pide.${k} dice «${pide.join(", ") || "nada"}» y ${fn} exige «${exige.join(", ") || "nada"}»: un sugerido se cargaría sin poder sugerirse nunca (o se rechazaría de más)`);
       for (const x of m.mal ?? []) if (pasar(en, x).ok) falla(G, MU, 0, `«${k}»: ${fn} acepta una muestra que tiene que rechazar (${JSON.stringify(x)})`);
     }
     const deMas = Object.keys(K).filter((k) => !c.kinds.includes(k) && Object.values(M).some((m) => m?.va && pasar(k, m.va).ok));

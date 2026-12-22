@@ -3168,6 +3168,25 @@ const guardianes = {
     if (!/return no\("Ponle tu precio\.", "Set your price\."\)/.test(ao)) falla(G, AO, 0, "un servicio sugerido se guarda sin precio");
     if (!/from subcategorias_vivas where id = \$1 for share/.test(ao)) falla(G, AO, 0, "un servicio se liga a una especialidad apagada");
     if (!/^import "server-only";/.test(readFileSync(L, "utf8"))) falla(G, L, 0, "la lectura del catálogo por subcategoría es solo de servidor");
+    // CA-7a (P-0, 0535) · UNA lista de datos de una plantilla (lib/attrs-plantilla.ts): la del tipo, el Super Admin, el generador y la base. La de la base es la
+    // última que escribió el check entero más lo que cada migración posterior le suma («nuevas»); la prueba plantilla-datos compara con la base de verdad.
+    const AT = "apps/web/lib/attrs-plantilla.ts", lista = (x) => [...String(x ?? "").matchAll(/["']([a-z0-9_]+)["']/g)].map((z) => z[1]);
+    if (!existsSync(AT)) falla(G, AT, 0, "falta la lista de datos que puede llevar una plantilla");
+    else {
+      const at = sinComent(AT), suya = lista(/export const CLAVES_ATTRS = \[([^\]]*)\]/.exec(at)?.[1]);
+      let base = [], enM = M;
+      for (const f of readdirSync("packages/db/migrations").filter((x) => x.endsWith(".sql")).sort()) {
+        const s = readFileSync(`packages/db/migrations/${f}`, "utf8").replace(/--[^\n]*/g, "");
+        if (!s.includes("service_templates")) continue;
+        for (const z of s.matchAll(/\(attrs - array\[([^\]]*)\]\)|\bnuevas text\[\] := array\[([^\]]*)\];(?=[\s\S]*?add constraint service_templates_attrs_check)/g)) { base = z[1] ? lista(z[1]) : [...base, ...lista(z[2])]; enM = `packages/db/migrations/${f}`; }
+      }
+      if (!suya.length || JSON.stringify(suya) !== JSON.stringify(base)) falla(G, suya.length ? enM : AT, 0, `los datos que admite la base en una plantilla no son los de attrs-plantilla.ts (de más o de menos: ${[...suya.filter((k) => !base.includes(k)), ...base.filter((k) => !suya.includes(k))].join(", ") || "el orden"})`);
+      if (!/export const CLAVES_COMPLETAS: Exclude<keyof AttrsPlantilla, \(typeof CLAVES_ATTRS\)\[number\]> extends never \? true : never = true;/.test(at) || !/\] as const satisfies readonly \(keyof AttrsPlantilla\)\[\];/.test(at)) falla(G, AT, 0, "el tipo AttrsPlantilla ya no está atado a su lista de claves");
+      if (!/const mA = malAttrs\(k, s\);/.test(cuerpoFn(l, "validarPlantilla")) || (cuerpoFn(l, "validarPlantilla").match(/if \(mA/g) ?? []).length !== 2) falla(G, L, 0, "validarPlantilla no valida los datos de la plantilla con malAttrs (attrs-plantilla.ts)");
+      const ge = readFileSync(GEN, "utf8");
+      if (!/= cargarPuro\(RAIZ, "apps\/web\/lib\/attrs-plantilla\.ts"\);/.test(ge) || !/const mA = malAttrs\(String\(t\.kind\), a\);\n\s+if \(mA\) mal\(/.test(ge)) falla(G, GEN, 0, "el generador no valida attrs con malAttrs (attrs-plantilla.ts)");
+      if (!/const faltan = \(R\.pide\?\.\[t\.kind\] \?\? \[\]\)\.filter\(\(k\) => a\[k\] === undefined\);\n\s+if \(faltan\.length\) mal\(/.test(ge)) falla(G, GEN, 0, "el generador carga una plantilla sin lo que su motor exige: nunca se sugeriría");
+    }
     for (const j of readdirSync("packages/db/catalogo").filter((x) => x.endsWith(".json"))) {
       const r = lanzar(process.execPath, [GEN, j.replace(/\.json$/, ""), "--revisar"], { encoding: "utf8" });
       if (r.status !== 0) falla(G, `packages/db/catalogo/${j}`, 0, `la migración de contenido no es la que sale del JSON: ${String(r.stderr || r.stdout).trim().split("\n").pop().slice(0, 160)}`);
@@ -3236,17 +3255,20 @@ const guardianes = {
     // CA-5 · Las piezas comunes (lib/onb/alta-catalogo.ts) las usan Auto y toda categoría con catalog_on: filas reales, solo plantillas de la base, encendidas.
     const ac = sinComent(AC), insF = cuerpoFn(ac, "insertarFilas"), pl = cuerpoFn(ac, "plantillasCat"), pd = cuerpoFn(ac, "pedidasDe"), dn = cuerpoFn(ac, "dondeOficio"), mo = cuerpoFn(ac, "motorSvc"),
       ag = cuerpoFn(ac, "altaCatalogo"), con = cuerpoFn(ac, "catalogoOn"), sg = cuerpoFn(ac, "agregarSugerido"), vm = cuerpoFn(ac, "verMotor"), fc = cuerpoFn(ac, "formaCobrable");
-    if (!/insert into items \(business_id, module, section_id, name, descr, price_cents, duration_min, price_from, svc_kind, svc_attrs, unit, shop_kind, sell, sort, subcategory_id, template_id\)/.test(insF)
+    if (!/insert into items \(business_id, module, section_id, name, descr, price_cents, duration_min, price_from, svc_kind, svc_attrs, unit, shop_kind, sell, sort, subcategory_id, template_id, is_extra\)/.test(insF)
       || !/insert into item_sections \(business_id, module, name, sort\)/.test(insF)) falla(G, AC, 0, "insertarFilas no crea filas de items con su sección, su subcategoría y su plantilla");
     if (!/where t\.status = 'on'/.test(pl) || !/join subcategorias_vivas v on v\.category_id = \$1/.test(pl)) falla(G, AC, 0, "plantillasCat: solo plantillas encendidas de subcategorías vivas de SU categoría (el Super Admin las controla)");
     if (!/filter\(\(i\) => ID\.test\(i\) && porId\.has\(i\)\)/.test(pd)) falla(G, AC, 0, "pedidasDe toma ids de plantilla que no salen de la base (la pantalla no manda)");
     if (!/wPorPerfil\(ubic, a\)\.ok/.test(dn)) falla(G, AC, 0, "dondeOficio no aplica dónde se hace (wPorPerfil)");
-    if (!/if \(!p \|\| !p\.kinds\.includes\(k\) \|\| !kindsDe\(cat\)\.includes\(k\)\) return null;/.test(mo) || !/const ver = verMotor\(cat, k, a0\);/.test(mo) || !/limpiarSP\(rub, k, cents, a0\)/.test(vm) || !/limpiarFiesta\(k, cents, a0\)/.test(vm))
+    if (!/if \(!p \|\| !p\.kinds\.includes\(k\) \|\| !kindsDe\(cat\)\.includes\(k\)\) return null;/.test(mo) || !/const ver = verMotor\(cat, k, a0, forma\);/.test(mo) || !/limpiarSP\(rub, k, cents, a0\)/.test(vm) || !/limpiarFiesta\(k, cents, a0\)/.test(vm))
       falla(G, AC, 0, "motorSvc no pasa el servicio por la forma de cobrar del perfil y el validador del motor de su categoría");
     // Arreglo de CA-5 (hallazgo 3) · Una forma que el motor solo admite gratis nunca tendría precio (tienePrecio exige > 0): ni se sugiere ni se crea.
-    if (!/if \(!ver \|\| !formaCobrable\(cat, k, a0\)\) return null;/.test(mo) || !/return \[1000, 10000\]\.some\(\(cents\) => \{ const v = ver\(cents\); return v\.ok && v\.k === k && v\.cents > 0; \}\);/.test(fc)
-      || !/\.rows\.filter\(\(t\) => \(t\.mod === "svc" \? formaCobrable\(cat, t\.k, t\.a\) : t\.mod === editorDe\(cat\)\)\);/.test(pl))
+    if (!/if \(!ver \|\| !formaCobrable\(cat, k, a0, forma\)\) return null;/.test(mo) || !/return MUESTRA\.some\(\(cents\) => \{ const v = ver\(cents\); return v\.ok && v\.k === k && v\.cents > 0; \}\);/.test(fc) || !/\nconst MUESTRA = \[1000, 10000, 100000\];\n/.test(ac)
+      || !/\.rows\.filter\(\(t\) => \(t\.mod === "svc" \? formaCobrable\(cat, t\.k, t\.a, t\.forma\) : t\.mod === editorDe\(cat\)\)\);/.test(pl))
       falla(G, AC, 0, "el alta o el panel sugieren o crean un servicio cuya forma solo puede ser gratis: quedaría oculto para siempre («Pon el precio» no se puede cumplir)");
+    // CA-7a (P-0, P8) · Iglesias: la forma sale de la plantilla (service_templates.form) y casa con cómo se guarda; sin ella no se adivina. Solo lo gratis pasa sin precio.
+    if (!/if \(!rub \|\| \(rub === "fe" && \(FE\.formas as Record<string, string>\)\[forma \?\? ""\] !== k\)\) return null;/.test(vm) || !/limpiarFe\(forma, cents, a0, forma === "tot"\)/.test(vm) || !/t\.form as forma/.test(pl)
+      || (fc.match(/return (?:true|ver\()/g) ?? []).length !== 3 || !/if \(rubroSvc\(cat\) === "fe" && forma === "gratis"\) return ver\(0\)\.ok;/.test(fc)) falla(G, AC, 0, "una plantilla de Iglesias entra sin su forma (o con otra), o algo más que lo gratis de Iglesias pasa sin poder llevar precio");
     // Arreglo de CA-5 (hallazgos 1 y 2) · Lo propio del alta (sin plantilla) va con su subcategoría: es lo que lo deja oculto y sin vender a $0 en todo módulo.
     if (!/filas\.push\(\{ sub: sub0!, tpl: null, mod: modC!,/.test(ag)) falla(G, AC, 0, "altaCatalogo crea lo propio sin su subcategoría: un plato o producto a $0 saldría en la página");
     if (!/ for share/.test(con) || !/await catalogoOn\(c, x\.cat, true\)/.test(ag) || !/await catalogoOn\(c, b\.cat, true\)/.test(sg)) falla(G, AC, 0, "el alta y el panel leen catalog_on con «for share» dentro de su transacción");
@@ -3311,6 +3333,11 @@ const guardianes = {
     if (ce !== "begin return (select c.catalog_on from subcategories s join categories c on c.id = s.category_id where s.id = coalesce(sub, (select t.subcategory_id from service_templates t where t.id = tpl))); end")
       falla(G, M, 0, "catalogo_encendido no lee catalog_on de la categoría de la subcategoría del artículo (o de su plantilla) por llave primaria, en la tabla (no en la vista: una subcategoría apagada dejaría salir lo suyo a $0)");
     if (!linea("SERVICIO_VIVO").includes(" and ${CON_PRECIO_CATALOGO(i)}")) falla(G, VP, 0, "SERVICIO_VIVO deja salir un servicio sin precio (falta CON_PRECIO_CATALOGO)");
+    // S-1 (22 dic) · Belleza tiene su propio filtro (ficha, Buscar, lista y reserva): la misma regla, y en la reserva tampoco vale el $0 de una persona o silla.
+    if (!linea("SERVICIO_BELLEZA").includes(" and ${CON_PRECIO_CATALOGO(i)}")) falla(G, VP, 0, "SERVICIO_BELLEZA deja salir y reservar un servicio o extra de Belleza sin precio (falta CON_PRECIO_CATALOGO)");
+    const CT = "apps/web/lib/citas.ts", svB = existsSync(CT) ? cuerpoFn(sinComent(CT), "servicios") : "";
+    if (!/\$\{SERVICIO_BELLEZA\("i"\)\}/.test(svB) || !/precio = \(h: \{ cents: number \}\) => !s\.cat \|\| h\.cents > 0 \|\| \(h\.cents === 0 && s\.gratis\);/.test(svB) || !/cents: h\.cents \?\? s\.cents \}\)\)\.filter\(precio\)/.test(svB) || !/if \(s\.cat && \(cents < 0 \|\| \(!cents && !s\.gratis\)\)\) return null;/.test(cuerpoFn(sinComent(CT), "calcular")))
+      falla(G, CT, 0, "la reserva de Belleza deja pasar a $0 un servicio del catálogo por el precio de una persona o silla, o por una opción que resta (servicios(): SERVICIO_BELLEZA y el filtro «precio»; calcular(): s.cat)");
     // Platos y productos de plantilla a $0 (cambio 2): la regla del disparador de la 0519, escrita tal cual (sin otro nivel de llamada: sql9u).
     // Arreglo de CA-5 (0522) · También lo propio del alta: con subcategoría y sin plantilla.
     for (const k of ["PLATO_VIVO", "PRODUCTO_MERCADO_VIVO"]) if (!linea(k).endsWith(" and not ((${i}.template_id is not null or ${i}.subcategory_id is not null) and ${i}.price_cents <= 0)`;")) falla(G, VP, 0, `${k} deja salir un plato o producto de plantilla o de subcategoría sin precio`);
@@ -21071,7 +21098,7 @@ const guardianes = {
     const SIN_NEGOCIO = [
       [AN, ["exportarNegocios"], "exporta la lista (lectura con motivo y auditoría): no cambia ningún negocio"],
       [ACG, ["etiquetaGuardar"], "el rótulo ES/EN de una etiqueta de Auto de toda la plataforma (esp_etiquetas, 0516): no recibe ni cambia un negocio"],
-      ["apps/web/app/admin/acciones-catalogo-sub.ts", ["perfilGuardar", "plantillaAgregar", "plantillaEditar", "plantillaEstado", "plantillaMover"], "el catálogo por subcategoría (perfil y servicios sugeridos de toda la plataforma, 0484): no recibe ni cambia un negocio"],
+      ["apps/web/app/admin/acciones-catalogo-sub.ts", ["perfilGuardar", "plantillaAgregar", "plantillaEditar", "plantillaEstado", "plantillaControl", "plantillaMover"], "el catálogo por subcategoría (perfil y servicios sugeridos de toda la plataforma, 0484): no recibe ni cambia un negocio"],
       [PL, ["comisionProgramar", "impuestoProgramar", "ingresosCsv", "margenGuardar", "margenAnular", "margenSimular"], "reglas de toda la ciudad (comisiones, impuestos y Márgenes, con su simulador) o un CSV: no son de un negocio"],
       [ACP, ["compaInterruptor", "compaTope", "compaSimular", "compaMarcar", "compaDesmarcar", "compaNoSupo"], "interruptores y topes de toda la plataforma, el simulador del sandbox y las marcas de calidad de una respuesta (no cambian un negocio); pausar, levantar, la conversación y los números pasan por la regla"],
       [AGM, ["gamRenombrar", "gamCondicion", "gamRegla", "gamTope", "gamExcluir", "gamCerrarMes", "usrAjustarPuntos", "usrPisoRango", "gamMonedaRegla", "usrAjustarMonedas"], "reglas de puntos y rangos o lo de una persona (su persona: equipoNoActuaSobreSuPersona)"],

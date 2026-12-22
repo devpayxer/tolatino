@@ -5,15 +5,20 @@ const fs = require('fs'), path = require('path'), { execSync } = require('child_
 const R = ENT.RAIZ, G = 'catalogoApagadoInvisible';
 const M = 'packages/db/migrations/0528_plantillas_control.sql', NUEVA = 'packages/db/migrations/9999_alreves_apagado.sql', OF = 'apps/web/lib/oficios.ts', OP = 'apps/web/lib/oficios-publico.ts', CS = 'apps/web/lib/catalogo-sub.ts',
   AO = 'apps/web/app/panel/acciones-oficios.ts', AS = 'apps/web/app/admin/acciones-catalogo-sub.ts', BP = 'apps/web/lib/buscar-platos.ts';
-const TX = (s) => `begin;\n${s}\ncommit;\n`, ENC = 'una migración enciende la experiencia', CHK = 'quita el check que mantiene apagado';
+const TX = (s) => `begin;\n${s}\ncommit;\n`, ENC = 'una migración enciende la experiencia', CHK = 'quita el check que mantiene apagado', MP = 'packages/db/migrations/0533_control_por_subcategoria.sql', DIS = 'falta el disparador service_templates_encender';
 // [archivo, texto a cambiar (una vez) o null, por qué, qué defecto, mensaje que tiene que salir]
 const casos = [
   [NUEVA, null, TX("update categories set catalog_on = true where id = 'NEG-HOGAR';"), 'una migración enciende Hogar', ENC],
   [NUEVA, null, TX('alter table categories alter column catalog_on set default true;'), 'las categorías nacen encendidas', ENC],
   [NUEVA, null, TX('update categories set catalog_on = not catalog_on;'), 'una migración les da la vuelta', ENC],
-  [NUEVA, null, TX('alter table service_templates drop constraint service_templates_control_apagado;'), 'quitar el check del control', CHK],
+  [NUEVA, null, TX('alter table service_templates drop constraint service_templates_control_motivo;'), 'quitar un check del control', CHK],
+  [NUEVA, null, TX('drop trigger service_templates_encender on service_templates;'), 'quitar el disparador del control', DIS],
+  [NUEVA, null, TX('drop function service_templates_encender() cascade;'), 'quitar la función del disparador del control', DIS],
+  [MP, "create trigger service_templates_encender before insert or update of status,", "create trigger service_templates_encender before insert or update of", 'quitar el check de la 0528 sin el disparador entero', CHK],
+  [MP, "where r.license_class = new.license_need and r.status = 'on')) or", "where r.license_class = new.license_need)) or", 'encender con una regla apagada', DIS],
   [M, "$c$control = 'normal' or status = 'off'$c$", "$c$control in ('normal', 'permiso') or status = 'off'$c$", 'lo que pide permiso se puede encender', 'falta service_templates_control_apagado'],
-  [AS, 'if (encender && x.control !== "normal") return ', 'if (encender && x.control === "abogado") return ', 'el Super Admin enciende lo que pide permiso', 'plantillaEstado enciende un sugerido'],
+  [AS, 'if (encender && x.control === "permiso" && !(', 'if (encender && x.control === "permiso" && false && !(', 'el Super Admin enciende lo que pide permiso sin regla', 'plantillaEstado enciende un sugerido'],
+  [AS, 'if (encender && x.control === "abogado" && !s.puede("cat", "encender")) return', 'if (encender && x.control === "abogado" && !s.puede("cat", "editar")) return', 'lo de abogado lo enciende quien solo edita', 'plantillaEstado enciende un sugerido'],
   [CS, '.rows[0]?.on !== true) return new Map();', '.rows[0]?.on === undefined) return new Map();', 'los perfiles de una categoría apagada', 'perfilesEncendidosDe da perfiles'],
   [OF, 'const perfiles = await perfilesEncendidosDe(cat, V.map((v) => v.id));', 'const perfiles = await perfilesDe(V.map((v) => v.id));', 'el panel sugiere con la categoría apagada', 'el panel enseña los sugeridos'],
   [OP, 'on p.subcategory_id = s.id and k.catalog_on where', 'on p.subcategory_id = s.id where', 'la ficha enseña las especialidades', 'la ficha enseña las especialidades'],

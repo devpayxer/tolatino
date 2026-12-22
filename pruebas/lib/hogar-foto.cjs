@@ -1,23 +1,29 @@
-// 22 dic (CA-7a, porción H) · La «foto» de una categoría de oficios (Hogar) como la ven los clientes y los negocios: TODO lo que devuelve el servidor real para
+// 22 dic (CA-7a, porción H; P: `porNegocio` para las que no usan oficios) · La «foto» de una categoría como la ven los clientes y los negocios: TODO lo que devuelve el servidor real para
 // cada uno de sus negocios. La usan pruebas/e2e/hogar-sin-cambios.cjs (antes y después de cargar el catálogo, apagado y encendido) y, con `ref`, quien quiera
 // comparar con el código de otro commit. Se lee con el cliente que se le pasa (una transacción que se deshace): now() es el mismo en las dos fotos.
 const { cargarApp } = require('./ts-servidor.cjs');
 
 function lectores(cliente, o = {}) {
-  const q = (t, p) => cliente.query(t, p), B = { db: () => ({ query: q }), tx: (f) => f(cliente) }, st = { 'apps/web/lib/db.ts': B };
+  const q = (t, p) => cliente.query(t, p), B = { db: () => ({ query: q }), tx: (f) => f(cliente), qAcceso: (_c, t, p) => q(t, p) }, st = { 'apps/web/lib/db.ts': B };
   const L = (n) => cargarApp(`apps/web/lib/${n}.ts`, st, o);
-  return { q, OP: L('oficios-publico'), OF: L('oficios'), CAT: L('categoria'), VI: L('categoria-vista'), BU: L('buscar'), BP: L('buscar-platos'), AC: L('onb/alta-catalogo'), CS: L('catalogo-sub'), VP: L('visible-publico') };
+  return { q, L, OP: L('oficios-publico'), OF: L('oficios'), CAT: L('categoria'), VI: L('categoria-vista'), BU: L('buscar'), BP: L('buscar-platos'), AC: L('onb/alta-catalogo'), CS: L('catalogo-sub'), VP: L('visible-publico') };
 }
 const plano = (x) => JSON.parse(JSON.stringify(x, (_k, v) => (v instanceof Map ? Object.fromEntries(v) : v instanceof Set ? [...v] : v)) ?? 'null');
 
-async function foto(X, cat, buscar) {
+/* Lo que ve un cliente en la ficha y el dueño en su panel, según el motor de la categoría. Este es el de oficios (Hogar). */
+async function deOficios(X, id, cat) {
+  const ficha = plano(await X.OP.oficiosPublico(id, null));
+  const cuenta = (await X.q(`select ${X.VP.SERVICIOS_CONTADOS('b')} as n, perfil_fuerza(b.id) as f from businesses b where b.id = $1`, [id])).rows[0];
+  return { ficha, panel: { ...plano(await X.OF.oficiosPanel(id, cat)), cuenta: cuenta.n, fuerza: cuenta.f } };
+}
+
+async function foto(X, cat, buscar, porNegocio = deOficios) {
   const N = (await X.q(`select id, city_id from businesses where category_id = $1 order by id`, [cat])).rows, ciudad = N[0].city_id;
   const c = (await X.q(`select st_y(center::geometry) as lat, st_x(center::geometry) as lng from cities where id = $1`, [ciudad])).rows[0];
   const punto = { ciudad, lat: Number(c.lat), lng: Number(c.lng), rad: 60 }, out = { ficha: {}, panel: {}, servicios: {}, ask: {}, lista: {}, vista: {}, buscar: {}, alta: null };
   for (const { id } of N) {
-    out.ficha[id] = plano(await X.OP.oficiosPublico(id, null));
-    const cuenta = (await X.q(`select ${X.VP.SERVICIOS_CONTADOS('b')} as n, perfil_fuerza(b.id) as f from businesses b where b.id = $1`, [id])).rows[0];
-    out.panel[id] = { ...plano(await X.OF.oficiosPanel(id, cat)), cuenta: cuenta.n, fuerza: cuenta.f };
+    const v = await porNegocio(X, id, cat);
+    out.ficha[id] = v.ficha; out.panel[id] = v.panel;
     // Lo que no cambia ni al encender: sus servicios con su precio, sus citas y sus reglas, y lo que se pregunta al reservar cada uno.
     out.servicios[id] = plano((await X.q(`select (select jsonb_agg(to_jsonb(i) - 'updated_at' order by i.id) from items i where i.business_id = $1) as items,
         (select to_jsonb(p) from booking_policies p where p.business_id = $1) as reglas, (select jsonb_agg(jsonb_build_object('id', o.id, 'status', o.status, 'todo', to_jsonb(o) - 'updated_at') order by o.id) from operations o where o.business_id = $1) as citas,
@@ -43,4 +49,4 @@ function difiere(a, b, en = '', L = []) {
   if (a && b && typeof a === 'object' && typeof b === 'object') { for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) difiere(a[k], b[k], en ? `${en}.${k}` : k, L); return L; }
   L.push(en); return L;
 }
-module.exports = { lectores, foto, difiere };
+module.exports = { lectores, foto, difiere, plano };

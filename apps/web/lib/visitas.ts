@@ -1,7 +1,7 @@
 import "server-only";
 import { ligarCita, usarPre } from "./solicitudes";
 import { db } from "./db";
-import { CON_PRECIO_CATALOGO } from "./visible-publico";
+import { CONTROL_OK, CON_PRECIO_CATALOGO } from "./visible-publico";
 import { comision, cobrarOperacion, registrarRetencion, soltarSuelta, type Retenida } from "./cobros";
 import { contexto, fecha, gente, horaL, huecos, ocupadas, type Ctx, type Hueco, type Persona, type Q } from "./citas";
 import { topesDeposito, type OficioPub, type PolPub } from "./oficios-publico";
@@ -31,7 +31,7 @@ async function servicio(c: Q, negocio: string, id: string, conPre = false) {
     `select i.id::text, i.section_id::text as sec, i.name, coalesce(i.descr, '{"es":"","en":""}'::jsonb) as desc, coalesce(i.svc_kind, 'fijo') as k, i.price_cents as cents, i.duration_min as dur,
             i.svc_attrs as a, i.svc_opts as opts, i.photos[1] as foto, i.is_free as gratis, b.category_id as cat
        from items i join businesses b on b.id = i.business_id
-      where i.id = $1::bigint and i.business_id = $2 and i.module = 'svc' and i.removed_at is null and i.sell and i.status = 'live' and not i.is_extra and (${conPre ? "true" : CON_PRECIO_CATALOGO("i")})`, [id, negocio])).rows[0] ?? null;
+      where i.id = $1::bigint and i.business_id = $2 and ${CONTROL_OK("i")} and i.module = 'svc' and i.removed_at is null and i.sell and i.status = 'live' and not i.is_extra and (${conPre ? "true" : CON_PRECIO_CATALOGO("i")})`, [id, negocio])).rows[0] ?? null;
 }
 async function politica(c: Q, negocio: string): Promise<PolPub> {
   return (await c.query<PolPub>(`select auto_approve as auto, response_min as resp, deposit_cents as dep, cancel_free_h as cxh, expires_h as exp, deposit_kinds as kinds, deposit_big_over_cents as "bigOver", deposit_big_cents as big, deposit_min_price_cents as min from booking_policies where business_id = $1`, [negocio])).rows[0]

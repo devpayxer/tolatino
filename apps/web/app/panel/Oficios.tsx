@@ -6,8 +6,7 @@
 import { pasoSrv } from "@tolatino/ui";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import { subirFoto } from "@/lib/subir-foto";
-import type { Attrs, Bi, OfiPanel, Oficio, Rubro } from "@/lib/oficios";
-import type { Plantilla } from "@/lib/catalogo-sub";
+import type { Attrs, Bi, OfiPanel, Oficio, Rubro, SugOficio } from "@/lib/oficios";
 import { cuandoL, detalleL, precioL, puedeGratis } from "@/lib/oficios-texto";
 import { ESP, MARCAS_TALLER, TIPOS_VEH, TIPOS_VEH_IDS } from "@/lib/catalogo-auto-comun";
 import { citasOficioGuardar, especialidadGuardar, herramientaGuardar, oficioGuardar, type CitasOficioIn, type OficioForm } from "./acciones-oficios";
@@ -119,7 +118,7 @@ function sugeridosBloques(c: Ctx): Bloque[] {
   out.push({ type: "note", tone: "info", icon: "wrench", t: E2("Marca lo que haces y pon tu precio. El precio es solo tuyo: no te sugerimos ninguno.", "Pick what you do and set your price. The price is yours alone: we never suggest one.") });
   const L = X.sug.filter((t) => t.sub === sel.id), P = L.filter((t) => !tiene(t)), Y = L.filter(tiene), todos = !!ui.ofSugTodos, cab = 5;
   const kl = (k: string) => formas(c, X.rubro).find((f) => f[0] === k)?.[1] ?? k;
-  const fila = (t: Plantilla, ya: boolean): Fila => ({ key: `sug${t.id}`, imgIni: (t.name.es || "?").slice(0, 1).toUpperCase(), imgW: "44px", t: es ? t.name.es : t.name.en || t.name.es, s: [kl(t.k), cuandoL({ dur: t.dur, a: t.a }, es)].filter(Boolean).join(" · "),
+  const fila = (t: SugOficio, ya: boolean): Fila => ({ key: `sug${t.id}`, imgIni: (t.name.es || "?").slice(0, 1).toUpperCase(), imgW: "44px", t: es ? t.name.es : t.name.en || t.name.es, s: [kl(t.k), cuandoL({ dur: t.dur, a: t.a }, es)].filter(Boolean).join(" · "),
     ...(ya ? { tag: E2("YA LO OFRECES", "YOU ALREADY OFFER IT"), tone: "ok", dim: true, chev: false } : { tag: E2("AGREGAR", "ADD"), tone: "action", chev: true, onClick: () => c.det(`of:sug:${t.id}`) }) });
   if (!P.length) out.push({ type: "note", tone: "ok", icon: "check", t: E2("Ya ofreces todos los sugeridos de esta especialidad.", "You already offer every suggestion for this specialty.") });
   const ver = todos ? P : P.slice(0, cab);
@@ -164,8 +163,8 @@ export function oficioDetalle(c: Ctx, id: string): Sec {
   const nueva = !X.secciones.some((s) => s.id === d.sec);
   out.push({ type: "group", k: E2("SECCIÓN", "SECTION") }, { type: "chips", items: [...X.secciones.map((s) => ({ l: s.name.es, v: d.sec === s.id ? "selected" : "filter", onClick: () => setF({ sec: s.id, newSec: "" }) })), { l: `+ ${E2("Nueva", "New")}`, v: nueva ? "selected" : "filter", onClick: () => setF({ sec: "", newSec: d.newSec }) }] });
   if (nueva) out.push(fld(E2("NUEVA SECCIÓN", "NEW SECTION"), d.newSec, (v) => setF({ newSec: v }), 30, auto ? E2("Ej. Suspensión, Eléctrico", "e.g. Suspension, Electrical") : E2("Ej. Plomería, Calentadores", "e.g. Plumbing, Water heaters")));
-  // De qué especialidad es (solo un servicio propio; el sugerido ya trae la suya) y, si la especialidad tiene perfil, solo sus formas de cobrar.
-  if (!d.tpl && X.espec.length > 1) out.push({ type: "group", k: E2("DE QUÉ ESPECIALIDAD ES", "WHICH SPECIALTY IT IS") }, { type: "chips", items: X.espec.map((e) => ({ l: es ? e.name.es : e.name.en || e.name.es, v: d.sub === e.id ? "selected" : "filter",
+  // De qué especialidad es (solo un servicio propio que no la tiene: la guardada no se cambia, CA-7a P2; el sugerido ya trae la suya) y, si la especialidad tiene perfil, solo sus formas de cobrar.
+  if (!d.tpl && !s0?.sub && X.espec.length > 1) out.push({ type: "group", k: E2("DE QUÉ ESPECIALIDAD ES", "WHICH SPECIALTY IT IS") }, { type: "chips", items: X.espec.map((e) => ({ l: es ? e.name.es : e.name.en || e.name.es, v: d.sub === e.id ? "selected" : "filter",
     onClick: () => { const pf = perf(e.id); setF({ sub: e.id, ...(pf && !pf.kinds.includes(d.k) ? { k: pf.kinds[0]! } : {}) }); } })) });
   // Cómo lo cobras (en Auto, el lavado y la grúa solo si el negocio ya los hace, como el diseño).
   const pf = d.sub ? perf(d.sub) : undefined;

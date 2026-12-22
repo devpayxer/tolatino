@@ -4,6 +4,7 @@ export const NOCHE = {
   cat: "NEG-NOCHE",
   motor: "apps/web/lib/servicios.ts#limpiarNoche",
   kinds: ["cover", "lista", "mesa", "vip", "evento", "fecha"],
+  pide: { lista: ["until"], mesa: ["pax", "dep"], vip: ["pax", "dep"] },
   etiquetas: {
     cover: { es: "Entrada", en: "Entry" },
     lista: { es: "Lista", en: "List" },

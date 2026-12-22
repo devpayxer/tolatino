@@ -188,6 +188,11 @@ function conNecesidad(cfg: Cfg, icono: (f: string) => string | undefined = () =>
 }
 /* Las familias de Hogar con los íconos que ya tenía su fila (C-020). Una familia sin el suyo sale con el de siempre. */
 const HOG_ICONO: Record<string, string> = { oficios: "hc-plom", arreglos: "hc-handy", obra: "hc-remo", acabados: "hc-pint", exterior: "hc-techo", jardin: "hc-jard", plagas: "hc-plaga", limpieza: "hc-limp", mudanza: "hc-mud", tecnologia: "hc-electro" };
+/* 22 dic · Fiestas e Iglesias: los dibujos que ya tiene el paquete, uno distinto por familia; provisionales, como los de Auto. */
+const FAM_ICONO: Record<string, Record<string, string>> = {
+  "NEG-FIESTA": { planea: "bunting", lugar: "disco", renta: "armchair", deco: "vase", juegos: "carousel", comida: "cake", musica: "notes", anima: "mic", foto: "phone", corte: "dress" },
+  "NEG-FE": { misa: "candle", culto: "book", grupo: "chat", sacr: "dress", consejo: "heart", fun: "vase", oracion: "cross", ayuda: "crate", tienda: "store" },
+};
 const AUTO_TOP = ["Mecánico general", "Diagnóstico y escáner", "Frenos", "Cambio de aceite", "Llantas y rines", "Inspección estatal y emisiones", "Mecánico a domicilio", "Transmisión"];
 function auto(): Cfg {
   const base = catorce("NEG-AUTO", { boton: { es: "Cotizar", en: "Get a quote" }, top: AUTO_TOP, quick: ["walkin", "sameday", "open"] });
@@ -199,7 +204,7 @@ function auto(): Cfg {
 }
 
 export const CFGS: Record<string, Cfg> = { "NEG-BELL": conNecesidad(BELLEZA), "NEG-HOGAR": conNecesidad(HOGAR, (f) => HOG_ICONO[f]), "NEG-AUTO": auto(),
-  ...Object.fromEntries(Object.keys(CATORCE).map((k) => [k, conNecesidad(catorce(k))])) };
+  ...Object.fromEntries(Object.keys(CATORCE).map((k) => [k, conNecesidad(catorce(k), (f) => FAM_ICONO[k]?.[f])])) };
 export const tieneVista = (cat: string) => cat === "NEG-FOOD" || cat in CFGS;
 
 /* ── Contexto: filter_options activos (en el idioma pedido) y las subcategorías vivas por nombre ── */

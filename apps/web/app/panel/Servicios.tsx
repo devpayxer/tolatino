@@ -92,7 +92,7 @@ export function serviciosBloques(c: Ctx): Sec {
     return { blocks: out, ed: null };
   }
   const L = v === "ext" ? ex : svc;
-  if (v === "svc") out.push(ponPrecioNota(c, X.sug, "svc"));
+  out.push(ponPrecioNota(c, X.sug, "svc"));
   if (!L.length) { out.push({ type: "empty", icon: "scissors", t: v === "ext" ? E2("Sin extras", "No extras") : E2("Aún no tienes servicios", "No services yet"), s: v === "ext" ? E2("Lo que se suma a un servicio: diseño, cejas, toalla caliente…", "What adds to a service: design, brows, hot towel…") : E2("Con nombre, precio y duración ya se puede reservar.", "Name, price and length are enough to book."), cta: E2("Agregar", "Add"), onCta: () => c.det(v === "ext" ? "svc:new:extra" : "svc:new") }); if (v === "svc") out.push(...sugeridosCatBloques(c, X.sug, "svc")); return { blocks: out, ed: null }; }
   const grupos = v === "ext" ? [{ id: "x", name: { es: E2("EXTRAS · SE SUMAN AL TIEMPO", "EXTRAS · ADD TO THE TIME"), en: "" } }] : X.secciones.filter((s) => L.some((x) => x.sec === s.id));
   for (const g of grupos) {
@@ -107,7 +107,7 @@ function fila(c: Ctx, X: SvcPanel, s: Servicio, j: number, n: number): Fila {
   const { E2 } = c, chair = X.model === "chair", cs = s.hacen.map((h) => h.cents ?? s.cents), lo = cs.length ? Math.min(...cs) : s.cents, hi = cs.length ? Math.max(...cs) : s.cents;
   if (X.rubro === "noche" && s.k && !s.extra) return filaNoche(c, s, j, n);
   if (X.rubro === "fe" && s.k && !s.extra) return filaFe(c, s, j, n);
-  const precio = s.gratis ? E2("Gratis", "Free") : s.k === "pct" ? `${s.cents / 100} %` : s.k === "free" ? E2("Gratis con seguro", "Free with insurance") : s.k === "cotiza" ? E2("Se cotiza", "Quoted") : s.k === "cons" && !s.cents ? E2("Gratis", "Free")
+  const precio = s.gratis ? E2("Gratis", "Free") : s.k === "pct" ? `${s.cents / 100} %` : s.k === "free" ? E2("Gratis con seguro", "Free with insurance") : s.k === "cotiza" ? E2("Se cotiza", "Quoted") : X.rubro && s.k === "cons" && !s.cents ? E2("Gratis", "Free")
     : s.k === "fijo" && s.a?.gov ? `${fp(s.cents + s.a.gov)}${E2(" total", " total")}` : s.k === "hora" ? `${fp(s.cents)}/h` : s.extra ? `+${fp(s.cents)}` : chair && cs.length && lo !== hi ? `${fp(lo)}–${fp(hi)}` : `${s.desde ? E2("desde ", "from ") : ""}${fp(chair && cs.length ? lo : s.cents)}`;
   return {
     key: s.id, img: s.foto ? `url("${s.foto}")` : undefined, imgIni: s.foto ? undefined : s.name.es.slice(0, 1), imgW: "52px", t: s.name.es, s: s.desc.es || undefined,
