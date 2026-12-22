@@ -88,6 +88,19 @@ async function enLaBase() {
     r = await pide(it(tC).id, { nota: 'Es sobre mi contrato', resp: ['dato del caso'] }); o = r.ok ? await op(r.numero) : null;
     ok(r.ok && o.t === 5000 && o.details.cred === true && !o.a && !JSON.stringify(o.details).includes('contrato'), 'la consulta de $50 se paga en la oficina; ni la nota ni respuestas del caso quedan en claro');
 
+    // «Consulta hoy · 4 PM» sale de la agenda: la misma hora que da el motor al reservar; sin hora libre, no sale; la que escribió el negocio no se toca.
+    const PH = cargarApp('apps/web/lib/proxima-hora.ts', { 'apps/web/lib/db.ts': DB, 'apps/web/lib/acceso-db.ts': ADB }), HS = cargarApp('apps/web/lib/citas-salud.ts', { 'apps/web/lib/db.ts': DB, 'apps/web/lib/acceso-db.ts': ADB });
+    const T0 = async () => (await v1(`select category_attrs->'tarjeta'->'eta' as e, category_attrs->'prox' as p from businesses where id = $1`, [NEG])), primera = async () => { const h = await HS.horasSalud(NEG, it(tC).id, 'any', 0, 'NEG-PRO'), g = h.sl.find((z) => z.free); return g ? { i: 0, m: g.m } : h.sig; };
+    ok(await PH.barrerProximaHora() >= 1, 'el barrido calcula la próxima hora'); let pr = await primera(), t0 = await T0(), ph = await PH.proximaHora(NEG);
+    ok(pr && ph.i === pr.i && ph.m === pr.m && t0.e.es === PH.etiquetaProxima(ph.ymd, ph.i, ph.m, true).es && /^Consulta /.test(t0.e.es) && /^Consult /.test(t0.e.en), `la tarjeta dice la hora que da el motor («${t0.e?.es}» / «${t0.e?.en}»)`);
+    r = await CP.enviarCitaPro(cliente, NEG, { svc: it(tC).id, con: 'any', i: pr.i, m: pr.m, modo: 'oficina', sit: 'primera', nota: '', clave: crypto.randomUUID() }, 'local'); ok(r.ok, 'esa hora se puede reservar de verdad');
+    await PH.recalcularProxima(NEG); const t1 = await T0(); ok(t1.e.es !== t0.e.es, `reservada, la etiqueta pasa a la siguiente («${t1.e.es}»)`);
+    await q(`update businesses set temp_closed_until = now() + interval '30 days' where id = $1`, [NEG]); await PH.recalcularProxima(NEG); let t2 = await T0(); ok(!t2.e && t2.p, 'cerrada un mes, la etiqueta no sale');
+    await q(`update businesses set temp_closed_until = null, category_attrs = (category_attrs - 'prox') || '{"tarjeta":{"eta":{"es":"Sin cita","en":"Walk in"}}}' where id = $1`, [NEG]); await PH.recalcularProxima(NEG); await PH.barrerProximaHora(); t2 = await T0(); ok(t2.e.es === 'Sin cita' && !t2.p, 'la etiqueta que puso el negocio no se toca');
+    ok(PH.etiquetaProxima('2026-10-05', 9, 660, true).es === 'Consulta lun 5 oct · 11 AM' && PH.etiquetaProxima('2026-10-05', 9, 660, false).en === 'Appointment Mon Oct 5 · 11 AM' && PH.etiquetaProxima('2026-10-05', 1, 630, true).en === 'Consult tomorrow · 10:30 AM', 'mañana, por su día o con su fecha, en los dos idiomas');
+    const SEM = fs.readFileSync(path.join(ENT.RAIZ, 'infra/pruebas/semilla/0001_negocios.sql'), 'utf8').split('\n').filter((l) => l.startsWith('values (') && l.includes("'NEG-PRO'"));
+    ok(SEM.length > 20 && !SEM.some((l) => /"eta":\{"es":"[^"]*(\d (AM|PM)|mañana|martes|lunes|esta semana)/.test(l)), 'la semilla de Profesionales no trae ningún día ni hora escritos a mano');
+
     await enciende(false);
     ok((await PP.proPublico(NEG)).servicios.length === 3, 'con la categoría apagada, lo que ya tiene precio sigue saliendo');
   } finally { await C.query('rollback').catch(() => {}); await C.end(); }
@@ -126,7 +139,7 @@ const cabe = async (p, d) => ok(await p.evaluate(() => document.documentElement.
     for (const [d, o, lang] of [['tel', TEL], ['esc', ESC], ['esc-en', ESC, 'en']]) {
       const x = await nueva(o, lang); await x.goto(`${B}/n/${ID}?tab=svc`); const f = lang ? 'From $25 per page' : 'Desde $25 por página';
       ok(await contiene(x, f), `${d}: la ficha dice «${f}»`); await cabe(x, d); await foto(x, `ficha-${d}`, f);
-      await x.goto(`${B}/c/profesionales`); if (await espera(async () => (await x.locator('[data-tl="FilaIconos"]:visible a').count()) > 0, 8000)) { const I = await x.locator('[data-tl="FilaIconos"]:visible').first().locator('a').evaluateAll((E) => E.map((e) => e.querySelector('svg')?.innerHTML ?? '')); ok(I.every(Boolean) && new Set(I).size === I.length, `${d}: ${I.length} familias, cada una con su ícono`); await foto(x, `categoria-${d}`); } else ok(false, `${d}: la categoría no enseña sus familias (${x.url()})`);
+      await x.goto(`${B}/c/profesionales`); if (await espera(async () => (await x.locator('[data-tl="FilaIconos"]:visible a').count()) > 0, 8000)) { const I = await x.locator('[data-tl="FilaIconos"]:visible').first().locator('a').evaluateAll((E) => E.map((e) => e.querySelector('svg')?.innerHTML ?? '')); ok(I.every(Boolean) && new Set(I).size === I.length, `${d}: ${I.length} familias, cada una con su ícono`); ok(!(await texto(x)).toUpperCase().includes(lang ? 'WHAT DO YOU NEED TYPE OF BUSINESS' : 'QUÉ NECESITAS TIPO DE NEGOCIO'), `${d}: una sola fila de íconos`); await foto(x, `categoria-${d}`); } else ok(false, `${d}: la categoría no enseña sus familias (${x.url()})`);
       await x.context().close();
     }
     ok(!err.length, `sin errores en la pantalla${err.length ? `: ${err[0].slice(0, 200)}` : ''}`);

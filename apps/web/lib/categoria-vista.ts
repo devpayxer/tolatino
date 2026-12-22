@@ -181,7 +181,7 @@ const necesidad = (c: Ctx, icono: (f: string) => string | undefined): Grupo => (
 const pestanaNecesidad = (c: Ctx) => ({ id: "need", titulo: c.L("Qué necesitas", "What do you need"), grupo: "need" });
 /* Una categoría que no es Auto gana la fila solo con la experiencia encendida y alguna familia con negocios; apagada, queda exactamente como antes. */
 /* CA-7a, porción H (H4) · La que ya traía su propia fila «Qué necesitas» (Hogar, C-020: mismo id y mismo parámetro) la cambia por la de familias: nunca las dos. */
-/* S-1b · «sustituye»: las filas que la de familias reemplaza en la pantalla (en Belleza, «Qué buscas» y «Tipo de lugar», que ya es filtro de la columna). Sus grupos
+/* S-1b · «sustituye»: las filas que la de familias reemplaza en la pantalla (en Belleza, «Qué buscas» y «Tipo de lugar», que ya es filtro de la columna; en Profesionales, «Tipo de negocio», igual). Sus grupos
    siguen: un enlace guardado con ?serv= o ?lugar= filtra igual y se ve como chip. */
 function conNecesidad(cfg: Cfg, icono: (f: string) => string | undefined = () => undefined, sustituye: string[] = []): Cfg {
   const hay = (c: Ctx) => necesidad(c, icono).opciones.length > 0, sinVieja = <X extends { id: string }>(L: X[]) => L.filter((x) => x.id !== "need");
@@ -213,7 +213,7 @@ function auto(): Cfg {
 }
 
 export const CFGS: Record<string, Cfg> = { "NEG-BELL": conNecesidad(BELLEZA, ICONO_FAMILIA["NEG-BELL"], ["serv", "lugar"]), "NEG-HOGAR": conNecesidad(HOGAR, ICONO_FAMILIA["NEG-HOGAR"]), "NEG-AUTO": auto(),
-  ...Object.fromEntries(Object.keys(CATORCE).map((k) => [k, conNecesidad(catorce(k), ICONO_FAMILIA[k])])) };
+  ...Object.fromEntries(Object.keys(CATORCE).map((k) => [k, conNecesidad(catorce(k), ICONO_FAMILIA[k], k === "NEG-PRO" ? ["tipo"] : [])])) };
 export const tieneVista = (cat: string) => cat === "NEG-FOOD" || cat in CFGS;
 
 /* ── Contexto: filter_options activos (en el idioma pedido) y las subcategorías vivas por nombre ── */
