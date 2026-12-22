@@ -76,7 +76,7 @@ const espera = async (f, ms = 15000) => { const t0 = Date.now(); for (;;) { cons
   const RR = {}, RE = {}, ES = {};
   Object.assign(RE, cargar('apps/web/lib/rentas.ts', { './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': D }), './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './dias-especiales': { diasEspeciales: async () => [], rangosDia: () => [] }, './db': D, './cobros': cobros, './pagos/pasarela': PX, './cobro-fuera': CFs,
     './avisos': avisos, './renovar-retencion': RR, './consulta-pasarela': K, './dinero-alertas': alertasM }));
-  Object.assign(ES, cargar('apps/web/lib/estimados.ts', { './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': D }), './db': D, './cobros': cobros, './pagos/pasarela': PX, './pagos/verificacion': VER, './vista-equipo': { soloLectura: () => false }, './avisos': avisos,
+  Object.assign(ES, cargar('apps/web/lib/estimados.ts', { './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': D }), './tarifa': cargar('apps/web/lib/tarifa.ts', { './oficios-texto': cargar('apps/web/lib/oficios-texto.ts') }), './oficios-texto': cargar('apps/web/lib/oficios-texto.ts'), './db': D, './cobros': cobros, './pagos/pasarela': PX, './pagos/verificacion': VER, './vista-equipo': { soloLectura: () => false }, './avisos': avisos,
     './renovar-retencion': RR, './consulta-pasarela': K, './dinero-alertas': alertasM, './devolucion-cancelar': DC }));
   Object.assign(RR, cargar('apps/web/lib/renovar-retencion.ts', { './db': D, './cobros': cobros, './pagos/pasarela': PX, './cobro-fuera': CFs, './consulta-pasarela': K, './dinero-alertas': alertasM,
     './rentas': RE, './estimados': ES }));

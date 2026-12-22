@@ -18,6 +18,7 @@ import { kindTrans, salidasDe } from "./transporte";
 import { LIC_TRANS, type Bi, type SvcTrans } from "./transporte-comun";
 import { enteroONulo } from "./llave-sql";
 import { precioCambio } from "./total-servicio";
+import { direccionCita } from "./lugar-auto";
 
 /* Reservar un viaje (Fase 4 · 4y-1 · fase4-fiestas-transporte.md §3 y §4y · neg-trans-flow.js).
    - Un viaje es una operación `trip` (V-9101…). El TOTAL cerrado (asientos × precio + niños × precio de niño + maletas extra, o el
@@ -666,7 +667,8 @@ export async function viajesHoy(negocio: string): Promise<{ esperan: FilaViaje[]
     privados: L.filter((x) => x.st === "confirmed" && !x.run),
     choferes: R.length ? (await db().query<{ id: string; nombre: string }>(`select id::text, display_name as nombre from delivery_drivers where business_id = $1 and status = 'active' order by display_name`, [negocio])).rows : [] };
 }
-export type ViajePanelV = FilaViaje & { pickup: string | null; nota: string | null; pay: string | null; alt: { ymd: string; m: number } | null; otras: { run: string; ymd: string; m: number; quedan: number }[]; eventos: { at: number; kind: string; note: Bi | null }[];
+export type ViajePanelV = FilaViaje & { pickup: string | null; espera: boolean; millas: number | null; prov: string | null; // espera: la dirección se ve al confirmar
+  nota: string | null; pay: string | null; alt: { ymd: string; m: number } | null; otras: { run: string; ymd: string; m: number; quedan: number }[]; eventos: { at: number; kind: string; note: Bi | null }[];
   boxes: number; dest: Destino | null; rastreo: string | null; fotos: string[]; drop: string | null; precio: Precio | null;
   destDias: number }; // 9n-5 · a los cuántos días se borra el destinatario (con las notas cifradas: Configuración · sp_notas_purga_dias)
 export async function viajePanel(negocio: string, numero: string): Promise<ViajePanelV | null> {
@@ -675,6 +677,10 @@ export async function viajePanel(negocio: string, numero: string): Promise<Viaje
   const o = await leerViajeComo({ negocio }, "o.business_id = $1 and o.number = $2", [negocio, numero]);
   if (!o) return null;
   const d = o.det;
+  // Lo que va con la dirección de la persona (dónde recoger, a dónde va la mudanza y el destinatario de la caja), por la misma regla (lib/lugar-auto.ts
+  // direccionCita): completo solo con el viaje confirmado; antes, las millas de la zona y la calle de destino sin número; después, nada.
+  const lugar = await direccionCita(db(), { negocio, opId: o.id }), exacto = !!lugar?.exacto, espera = !!lugar && !exacto, drop = (d.drop as string | undefined) ?? null;
+  const dropZona = espera && drop ? (await db().query<{ z: string | null }>(`select nullif(calle_sin_numero($1), '') as z`, [drop])).rows[0]?.z ?? null : null;
   const [E, P, N] = await Promise.all([
     db().query<{ at: number; kind: string; note: Bi | null }>(`select (extract(epoch from at) * 1000)::float8 as at, kind, note from operation_events where operation_id = $1::bigint order by id`, [o.id]),
     db().query<{ ymd: string; m: number }>(`select proposed->>'ymd' as ymd, (proposed->>'m')::int as m from change_proposals where operation_id = $1::bigint and side = 'business' and status = 'open' order by id desc limit 1`, [o.id]),
@@ -695,9 +701,9 @@ export async function viajePanel(negocio: string, numero: string): Promise<Viaje
     otras = cand.sort((a, z) => Math.abs(a.t - t0) - Math.abs(z.t - t0)).slice(0, 6).sort((a, z) => a.t - z.t).map(({ t: _t, ...r }) => r);
   }
   return { numero, st: o.status, who: o.cliente ?? "Cliente", svc: d.svc as Bi, k: String(d.k), ymd: o.ymd, m: o.m, adults: Number(d.adults ?? 1), kids: Number(d.kids ?? 0), childSeat: !!d.childSeat, bagsExtra: Number(d.bagsExtra ?? 0),
-    tot: o.tot, resp: N.rows[0]?.resp ?? null, detalle: o.detail, run: (d.run as string | null) ?? null, abordo: null, pickup: (d.pickup as { t: string } | null)?.t ?? null, nota: N.rows[0]?.nota ?? null, pay: o.pay,
+    tot: o.tot, resp: N.rows[0]?.resp ?? null, detalle: o.detail, run: (d.run as string | null) ?? null, abordo: null, pickup: lugar?.exacto ? lugar.dir : null, espera, millas: lugar?.millas ?? null, nota: N.rows[0]?.nota ?? null, pay: o.pay,
     alt: P.rows[0] ?? null, otras, eventos: E.rows,
-    boxes: Number(d.boxes ?? 0), dest: d.k === "caja" ? await destinatarioDe(o.id, { negocio }) : null, rastreo: ((d.tracking as { code?: string } | undefined)?.code) ?? null,
-    fotos: d.k === "cotiza" ? await fotosDe(o.id) : [], drop: (d.drop as string | undefined) ?? null, precio: d.k === "cotiza" ? await precioDe(o.id) : null,
+    boxes: Number(d.boxes ?? 0), dest: d.k === "caja" && exacto ? await destinatarioDe(o.id, { negocio }) : null, prov: d.k === "caja" && espera ? String(d.prov ?? "") || null : null, rastreo: ((d.tracking as { code?: string } | undefined)?.code) ?? null,
+    fotos: d.k === "cotiza" ? await fotosDe(o.id) : [], drop: exacto ? drop : dropZona, precio: d.k === "cotiza" ? await precioDe(o.id) : null,
     destDias: await valor("sp_notas_purga_dias") };
 }

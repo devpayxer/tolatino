@@ -11,6 +11,7 @@ import { citaAccion, totalDecidir } from "./acciones";
 import type { CitaVista } from "@/lib/citas";
 import { horasTxt } from "@/lib/plazo-txt";
 import { EstimadoCliente, type PagoEst } from "./EstimadoCliente";
+import { reciboLocal } from "@/lib/pago-local";
 import { abrirComoLlegar } from "@/lib/como-llegar";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { cantidadTexto } from "@/lib/oficios-texto";
@@ -70,7 +71,7 @@ export function Estado({ c, yo, es, cambio, pago = null }: { c: CitaVista; yo: s
   // 25 nov (restos de la clase) · Lo que se va a INTENTAR con el depósito si cancelas o no te sirve la otra hora, dicho como un intento y según lo que está en
   // la base (retenido: se pide soltarlo; cobrado: se pide la devolución de lo que queda); nunca «Te devolvemos» antes de actuar. Lo que de verdad pasó lo dice
   // «dev» después (cobros › devolverAlCancelar / soltarRetencion). Guardián devueltoSoloSiSalio (13).
-  const cobrado = c.pago === "captured" || c.pago === "partially_refunded";
+  const cobrado = c.pago === "captured" || c.pago === "partially_refunded", alCerrar = c.est?.dinero.cierre ?? { tarjeta: 0, local: 0 };
   const pideCx = !c.dep ? "" : c.pago === "held" ? E2(`Pedimos que se suelte la retención de ${dinero(c.cobro)} de tu tarjeta; aquí ves cuando se suelte.`, `We ask for the ${dinero(c.cobro)} hold to come off your card; you see here when it does.`)
     : cobrado && queda > 0 ? E2(`Pedimos la devolución de ${dinero(queda)} a tu tarjeta; aquí ves cuando salga.`, `We request a refund of ${dinero(queda)} to your card; you see here when it goes through.`) : "";
   // «No, gracias» y la otra hora que vence solo sueltan la retención (citas-flujo › soltarRetencion): con la otra hora no se promete ninguna devolución.
@@ -100,7 +101,7 @@ export function Estado({ c, yo, es, cambio, pago = null }: { c: CitaVista; yo: s
         auto ? E2("Nada se hace ni se cobra sin tu OK.", "Nothing is done or charged without your OK.") : E2("Precio completo antes de empezar. Si algo cambia, te pregunta primero.", "Full price before starting. If something changes, they ask you first."), autoDom ? E2("DONDE ESTÁ TU CARRO", "WHERE YOUR CAR IS") : auto ? E2("EN EL TALLER", "AT THE SHOP") : E2("EN TU CASA", "AT YOUR HOME"), "bg-action/10", "var(--tl-action)"],
       work: ["wrench", "bg-action/10", "var(--tl-action)", auto ? E2(`Arreglando tu ${carro}`, `Working on your ${carro}`) : E2(`${c.negocio.nombre} está trabajando`, `${c.negocio.nombre} is working`), E2("Te avisamos cuando esté listo.", "We let you know when it is ready."), E2("TRABAJANDO", "IN PROGRESS"), "bg-action/10", "var(--tl-action)"],
       ready: ["check", "bg-signal/[.18]", "var(--tl-open-text)", auto ? (c.w === "dom" ? E2("Tu carro está listo", "Your car is ready") : E2("Listo para recoger", "Ready for pickup")) : E2("Revisa el trabajo antes de pagar", "Check the work before paying"),
-        `${autoDom ? E2(`${c.negocio.nombre} terminó el servicio donde estaba tu ${carro}. Revisa el trabajo y confírmalo.`, `${c.negocio.nombre} finished the service where your ${carro} was. Check the work and confirm it.`) : auto ? E2(`Pasa por tu ${carro} a ${c.negocio.nombre}.`, `Pick up your ${carro} at ${c.negocio.nombre}.`) : E2("Si todo quedó bien, confírmalo.", "If everything is fine, confirm it.")}${c.total - c.dep > 0 ? E2(` Pagas ${dinero(c.total - c.dep)} ${auto && !autoDom ? "al recogerlo" : "al terminar"}${c.dep ? ` (el depósito de ${dinero(c.dep)} ya está pagado)` : ""}.`, ` You pay ${dinero(c.total - c.dep)} ${auto && !autoDom ? "at pickup" : "when done"}${c.dep ? ` (the ${dinero(c.dep)} deposit is already paid)` : ""}.`) : ""}`,
+        `${autoDom ? E2(`${c.negocio.nombre} terminó el servicio donde estaba tu ${carro}. Revisa el trabajo y confírmalo.`, `${c.negocio.nombre} finished the service where your ${carro} was. Check the work and confirm it.`) : auto ? E2(`Pasa por tu ${carro} a ${c.negocio.nombre}.`, `Pick up your ${carro} at ${c.negocio.nombre}.`) : E2("Si todo quedó bien, confírmalo.", "If everything is fine, confirm it.")}${alCerrar.tarjeta > 0 ? E2(` Al confirmarlo se cobran ${dinero(alCerrar.tarjeta)} a tu tarjeta.`, ` Confirming charges ${dinero(alCerrar.tarjeta)} to your card.`) : ""}${alCerrar.local > 0 ? E2(` Le pagas ${dinero(alCerrar.local)} al negocio ${auto && !autoDom ? "al recogerlo" : "al terminar"}${c.dep && cobrado ? ` (el depósito de ${dinero(c.dep)} ya está pagado)` : ""}.`, ` You pay the business ${dinero(alCerrar.local)} ${auto && !autoDom ? "at pickup" : "when done"}${c.dep && cobrado ? ` (the ${dinero(c.dep)} deposit is already paid)` : ""}.`) : ""}`,
         auto ? E2("LISTO", "READY") : E2("TERMINADO", "DONE"), "bg-signal/20", "var(--tl-open-text)"],
     };
     // 4d: el estimado (o el precio completo) espera tu OK; «algo más» paró el trabajo hasta que decidas.
@@ -173,7 +174,7 @@ export function Estado({ c, yo, es, cambio, pago = null }: { c: CitaVista; yo: s
     rows.splice(0, rows.length, [E2("SERVICIO", "SERVICE"), nm(c.svc)], [E2("CUÁNDO", "WHEN"), `${cap(diaL)} · ${horaL(c.m)} – ${horaL(c.m + c.dur)}`], [E2("CON", "WITH"), c.con?.nombre ?? E2("El primero libre", "First available")],
       [E2("SEGURO", "INSURANCE"), nm(sal.seguro)], [E2("PACIENTE", "PATIENT"), PA[sal.para] ?? ""], [E2("DÓNDE", "WHERE"), sal.tele ? E2("Por video", "By video") : c.negocio.direccion ?? (c.negocio.alConfirmar ? E2("La dirección se ve al confirmar", "The address shows once confirmed") : c.negocio.nombre)], [E2("EN LA CONSULTA", "AT THE VISIT"), nm(sal.precio)]);
   }
-  const rest = c.total - c.dep, tarjeta = c.tarjeta ?? E2("tu tarjeta", "your card");
+  const rest = Math.max(0, c.total - c.dep), tarjeta = c.tarjeta ?? E2("tu tarjeta", "your card");
   const restW = silla && c.con ? E2(`en la silla de ${c.con.corto}`, `at ${c.con.corto}'s chair`) : aDom ? E2("al terminar la visita", "when the visit is done") : E2("en el local", "at the shop");
   const plata: [string, string, string, string, string][] = [];
   if (c.dep) {
@@ -203,6 +204,8 @@ export function Estado({ c, yo, es, cambio, pago = null }: { c: CitaVista; yo: s
   if (!dead && prof) plata.push(["store", E2("En la oficina", "At the office"), c.total ? dinero(c.total) : "$0", "var(--tl-ink)", c.paso === "hired" ? E2("Honorario − crédito + extras que aceptaste. Lo del gobierno, aparte, a la agencia. Nada se cobra en la app.", "Fee − credit + extras you accepted. The government fee goes separately to the agency. Nothing is charged in the app.") : E2("Antes de contratar te dan el total por escrito. Nada se cobró en la app.", "Before hiring you get the total in writing. Nothing was charged in the app.")]);
   else if (!dead && sal) plata.push(["store", E2("En la consulta", "At the visit"), nm(sal.precio).split(" · ")[0] ?? "", "var(--tl-ink)", E2("Copago o precio sin seguro. Nada se cobró en la app.", "Copay or uninsured price. Nothing was charged in the app.")]);
   else if (!dead && libre) plata.push(["check", E2("La visita es gratis", "The visit is free"), E2("Gratis", "Free"), "var(--tl-open-text)", E2("No pagas nada por la visita.", "You pay nothing for the visit.")]);
+  // 22 dic (D5) · Cerrada: lo que se le paga al negocio, con lo que el negocio dijo; nunca «pagado» sin que alguien lo diga.
+  else if (done && !c.noshow && c.enPersona) { if (c.enPersona.falta > 0) { const z = reciboLocal(es, c.enPersona.como, c.negocio.nombre); plata.push([z.pagado ? "check" : "store", z.k, dinero(c.enPersona.falta), z.pagado ? "var(--tl-open-text)" : "var(--tl-ink)", c.precioPuesto ? `${z.s} ${E2(`${c.negocio.nombre} puso el precio final: ${dinero(c.total)}.`, `${c.negocio.nombre} set the final price: ${dinero(c.total)}.`)}` : z.s]); } }
   else if (!dead) plata.push(["store", `${cap(diaL)}, ${restW}`, `${c.desde ? E2("Desde ", "From ") : ""}${dinero(c.dep ? rest : c.total)}`, "var(--tl-ink)", silla && c.con ? E2(`Efectivo o tarjeta, a ${c.con.corto}. No al local.`, `Cash or card, to ${c.con.corto}. Not to the shop.`) : c.desde ? E2("Efectivo o tarjeta. El negocio te confirma el precio final.", "Cash or card. The business confirms the final price.") : E2("Efectivo o tarjeta.", "Cash or card.")]);
   const foto = silla && c.con?.foto ? c.con.foto : c.negocio.foto;
   const llamar = () => { if (c.negocio.telefono) location.href = `tel:${c.negocio.telefono}`; };

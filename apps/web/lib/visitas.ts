@@ -268,7 +268,7 @@ export async function enviarVisita(userId: string, negocio: string, f: VisitaIn,
       ...(rubro === "auto" ? { w: dom ? "dom" : q.w ?? s.a?.w ?? "espera", luces, piezas: !!f.piezas } : {}),
       ...(dom ? { dom: true } : {}),
       ...(A?.ask.seguro && typeof f.seguro === "boolean" ? { seguro: f.seguro } : {}),
-      ...(casa ? { casa: { id: casa.id, dir: casa.dir, tenure: casa.tenure }, win: m + 120, area, acceso: f.acceso === "llave" ? "llave" : "casa", accesoNota: String(f.accesoNota ?? casa.access ?? "").slice(0, 120) || null, landlord: casa.tenure === "inq" ? true : null, piezas: !!f.piezas } : {}),
+      ...(casa ? { casa: { id: casa.id, dir: casa.dir, tenure: casa.tenure }, win: m + 120, area, acceso: f.acceso === "llave" ? "llave" : "casa", accesoNota: f.acceso === "llave" ? String(f.accesoNota ?? casa.access ?? "").slice(0, 120) || null : null, /* si va a estar, no se copia cómo entrar */ landlord: casa.tenure === "inq" ? true : null, piezas: !!f.piezas } : {}),
     };
     const op = (await c.query<{ id: string }>(
       `insert into operations (number, kind, city_id, business_id, user_id, member_id, status, scheduled_at, duration_min, buffer_min, customer_note, details,
