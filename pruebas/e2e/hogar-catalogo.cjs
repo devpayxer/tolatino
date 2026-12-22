@@ -46,8 +46,8 @@ async function enLaBase() {
         || (t.control?.aviso?.es ?? null) !== (x.notice?.es ?? null)) mal.push(`${s.id}/${t.key}`);
     }
     ok(T.size === 586 && !mal.length, `los 586 sugeridos llevan su control, motivo, permiso, sección, opciones, alias, marcas y aviso${mal.length ? ` (no: ${mal.slice(0, 4)})` : ''}`);
-    const espera6 = LISTA.subcategorias.flatMap((s) => s.servicios).flatMap((x) => x.fuera?.preguntas_en_espera ?? []), dentro = JSON.stringify((await q(`select questions from service_templates where subcategory_id like 'NEG-HOGAR-%'`)).rows);
-    ok(espera6.length === 6 && !espera6.some((x) => dentro.includes(x.es)), 'las 6 preguntas en espera (parecen pedir un lugar exacto en lo que se cotiza) no se cargan');
+    const hechas = LISTA.subcategorias.flatMap((s) => s.servicios).flatMap((x) => x.preguntas ?? []), enBase = Number((await q(`select coalesce(sum(jsonb_array_length(questions)), 0) as n from service_templates where subcategory_id like 'NEG-HOGAR-%'`)).rows[0].n);
+    ok(hechas.length > 0 && enBase === hechas.length && !LISTA.subcategorias.flatMap((s) => s.servicios).some((x) => x.fuera?.preguntas_en_espera?.length), `se cargan todas las preguntas de la lista (${enBase} de ${hechas.length}), sin ninguna en espera`);
     const op = [...T.values()].flatMap((x) => x.opts);
     ok(op.length === 266 && op.every((g) => g.t.es && g.t.en && g.o.length >= 2 && g.o.every((o) => o.n.es && o.n.en && o.p === 0 && o.m === 0)), `los ${op.length} grupos de opciones, con la forma de items.svc_opts, en los dos idiomas y sin precio`);
 

@@ -21,6 +21,7 @@ import { problemas as problemasPrivacidad, salidas as salidasPrivacidad, xcpriva
 // 9d · El mapa de datos: el guardián revisa lo mismo que se aplica (las filas de data_map, la semilla y los problemas del mapa).
 import { filas as filasMapa, leer as leerMapa, problemas as problemasMapa, semilla as semillaMapa, SEMILLA as SEMILLA_MAPA } from "../scripts/datos/mapa.mjs";
 // 9e · Las páginas legales: el guardián lee docs/legal/ con el MISMO código que el indexador (forma, pares ES/EN, sha256).
+import { cargarCobro } from "../scripts/catalogo/cobro.mjs";
 import { paginasLegales } from "../scripts/legal/indexar.mjs";
 // 14 dic (VELOCIDAD paso 3) · Los guardianes de los .mjs de guardianes/fragmentos ya no se importan a mano: los carga cargarFragmentos (después del objeto
 // de guardianes) y los pone donde está el método lugarDeLosFragmentos.
@@ -24260,7 +24261,11 @@ const guardianes = {
     // (CURSO_INSC, SERVICIO_NOCHE con la Lista encendida y la noche especial con su evento en vivo), su ficha la lee y su puerta (la pausa de
     // Servicios) sigue donde Buscar la copió.
     const defN = (k) => { const i = vp.indexOf(`export const ${k} = `); return i < 0 ? "" : vp.slice(i, vp.indexOf("`;", i) + 2); };
-    if (!defN("CURSO_INSC").includes("${i}.svc_kind in ('curso', 'mes', 'semana', 'clase', 'hora')")) falla(G, VP, 0, "CURSO_INSC sin los tipos de Educación, Niños y Deporte: la ficha y Buscar enseñarían otra cosa");
+    // 22 dic (contrato de formas) · Los tipos son los de lib/cobro (edu, ninos y deporte), ni uno menos ni uno más: sumar una forma ahí pide sumarla aquí.
+    let deInsc = [];
+    try { const P = cargarCobro(rutaAbs(".")).porArchivo; deInsc = [...new Set(["edu", "ninos", "deporte"].flatMap((n) => P[n].kinds))].sort(); } catch { /* no cargan: lo dice formaConMotor, y aquí no hay lista que cumplir */ }
+    const enInsc = /^export const CURSO_INSC = \(i: string\) => `\$\{i\}\.svc_kind in \(('\w+'(?:, '\w+')*)\)`;$/.exec(defN("CURSO_INSC"))?.[1].replace(/'/g, "").split(", ").sort() ?? [];
+    if (!deInsc.length || enInsc.join() !== deInsc.join()) falla(G, VP, 0, "CURSO_INSC sin los tipos de Educación, Niños y Deporte: la ficha y Buscar enseñarían otra cosa");
     const sn = defN("SERVICIO_NOCHE");
     for (const [p, msg] of [["${i}.svc_kind in ('cover', 'lista', 'mesa', 'vip', 'fecha', 'evento')", "sin los tipos de Noche"], ["ns.list_on", "la Lista sale aunque esa noche no haya lista"],
       ["d.listable and d.ends_at > now()", "la noche especial sale sin su evento en vivo"], ["e.business_id = ${i}.business_id", "la noche especial con el evento de otro negocio"]])
