@@ -4,7 +4,7 @@ const ENT = require('../lib/entorno.cjs'); // rutas del repo, salida y secretos 
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
 const R = ENT.RAIZ, G = 'parteQueSeVa';
 const M = 'packages/db/migrations/0555_partes_vivas.sql', M6 = 'packages/db/migrations/0556_lo_vivo_con_tope.sql', L = 'apps/web/lib/';
-const PV = L + 'partes-vivas.ts', LA = L + 'layaway.ts', ES = L + 'estimados.ts', SU = L + 'suscripcion.ts', PA = L + 'patrocinio.ts', ME = L + 'mercado.ts', PU = L + 'datos/purgar.ts';
+const PV = L + 'partes-vivas.ts', LA = L + 'layaway.ts', ES = L + 'estimados.ts', SU = L + 'suscripcion.ts', PA = L + 'patrocinio.ts', PE = L + 'patrocinio-evento.ts', ME = L + 'mercado.ts', PU = L + 'datos/purgar.ts';
 const casos = [
   // El disparador: fuera, sin mirar lo ya aceptado, otra excepción, una excepción sin datos, el interruptor encendido.
   [G, M, 'create trigger operations_partes before insert on operations', 'create trigger operations_partes before insert on operation_lines'],
@@ -26,17 +26,26 @@ const casos = [
   // Un cobro nuevo que no pregunta; uno de lo aceptado que sí; responder sí sin saber.
   [G, LA, 'await puedeCobrarNuevo({ negocio: x.biz, persona: userId }, c)', '{ ok: true } as { ok: true } | { ok: false; parte: "negocio" }'],
   [G, ME, 'await puedeCobrarNuevo({ negocio: p.biz, persona: userId }, c)', '{ ok: true } as { ok: true } | { ok: false; parte: "negocio" }'],
-  [G, SU, 'await puedeCobrarNuevo({ negocio: s.business_id, persona: s.payer_user_id, pro: true })', '{ ok: true } as { ok: true } | { ok: false; parte: "negocio" }'],
+  [G, SU, 'await puedeCobrarNuevo({ negocio: s.business_id, persona: s.payer_user_id })', '{ ok: true } as { ok: true } | { ok: false; parte: "negocio" }'],
   [G, SU, 'if (fuera === "negocio") return aFree(', 'if (false) return aFree('],
-  [G, PA, 'negocio_recibe(b.id) and persona_recibe(s.payer_user_id) as b_on', "b.status = 'active' as b_on"],
+  [G, PA, "b.status = 'active' and not negocio_se_fue(b.id) and persona_recibe(s.payer_user_id) as b_on", "b.status = 'active' as b_on"],
+  [G, PE, 'not negocio_se_fue(s.business_id) and persona_recibe(s.payer_user_id) as b_on', 'not negocio_se_fue(s.business_id) as b_on'],
+  [G, PE, 'const e = s.b_on ? await eventoPat(c, s.event_id, s.business_id) : null;', 'const e = await eventoPat(c, s.event_id, s.business_id);'],
+  [G, PE, 'await puedeEmpezarNuevo({ negocio, persona: quien })', '{ ok: true } as { ok: true } | { ok: false; parte: "negocio" }'],
+  [G, PA, 'await puedeEmpezarNuevo({ negocio, persona: quien })', '{ ok: true } as { ok: true } | { ok: false; parte: "negocio" }'],
+  // Lo que ya está en curso mirando si el negocio recibe (una página oculta dejaría de cobrar), y lo que empieza mirando solo si se fue.
+  [G, PV, 'select not negocio_se_fue($1::text) as n', 'select negocio_recibe($1::text) as n'],
+  [G, PV, 'select negocio_recibe($1::text) as n', 'select not negocio_se_fue($1::text) as n'],
+  [G, LA, 'select not negocio_se_fue(o.business_id) from operations o', 'select negocio_recibe(o.business_id) from operations o'],
+  [G, LA, "in ('active', 'late') and negocio_se_fue(o.business_id)", "in ('active', 'late') and not negocio_recibe(o.business_id)"],
   [G, ES, 'if (sel.length) { const pn = await puedeCobrarNuevo(', 'if (false) { const pn = await puedeCobrarNuevo('],
   [G, L + 'reparto-envios.ts', 'await puedeCobrarNuevo({ negocio: quien.negocio }, c)', '{ ok: true } as { ok: true } | { ok: false; parte: "negocio" }'],
   [G, L + 'cobro-fuera.ts', 'export async function anotarCobro(', 'const puedeCobrarNuevo = 1;\nexport async function anotarCobro('],
   [G, PV, 'if (r?.n !== true) return', 'if (r?.n === false) return'],
   [G, PV, 'pause_reason = $2, updated_at', 'updated_at'],
   // El plan de pagos: un cargo, un atraso o una devolución en disputa.
-  [G, LA, 'const cargo = p.recibe ? Math.round((pagado * p.cargo) / 100) : 0', 'const cargo = Math.round((pagado * p.cargo) / 100)'],
-  [G, LA, "and negocio_recibe(o.business_id) and lpp.seq", 'and lpp.seq'],
+  [G, LA, 'const cargo = p.sigue ? Math.round((pagado * p.cargo) / 100) : 0', 'const cargo = Math.round((pagado * p.cargo) / 100)'],
+  [G, LA, "and not negocio_se_fue(o.business_id) and lpp.seq", 'and lpp.seq'],
   [G, LA, 'if (x.disputa) continue;', ''],
   // Los textos.
   [G, PV, 'es: "Ese cliente ya no está disponible. No se le cobró nada."', 'es: "Ese cliente está borrando su cuenta."'],

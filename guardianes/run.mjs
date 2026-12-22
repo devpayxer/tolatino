@@ -10533,8 +10533,7 @@ const guardianes = {
         if (obj.includes("...") || !existsSync(m[1])) continue;
         vistos++;
         const claves = new Set([...obj.matchAll(/['"](\.{1,2}\/[^'"]+)['"]\s*:/g)].map((x) => x[1]));
-        const faltan = [...readFileSync(m[1], "utf8").matchAll(/^import\s+(?!type\b)[^;]*?from\s+["'](\.{1,2}\/[^"']+)["']/gm)].map((x) => x[1]).filter((x) => !AUTO.test(x) && !claves.has(x)
-          && !(/(^|\/)partes-vivas$/.test(x) && (claves.has("./db") || claves.has("../db")))); // 22 dic (DE) · ts-servidor carga la real con la base de la prueba: sin base, sigue siendo un fallo
+        const faltan = [...readFileSync(m[1], "utf8").matchAll(/^import\s+(?!type\b)[^;]*?from\s+["'](\.{1,2}\/[^"']+)["']/gm)].map((x) => x[1]).filter((x) => !AUTO.test(x) && !claves.has(x));
         if (faltan.length) falla(G, a, t.slice(0, m.index).split("\n").length, `carga ${m[1]} sin doble para ${faltan.join(", ")}: la prueba se caería al cargar (pásalos en stubs)`);
       }
     }

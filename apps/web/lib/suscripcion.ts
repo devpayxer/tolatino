@@ -149,7 +149,7 @@ async function cobrarPeriodo(s: Fila, desde: number, enSesion = false, alGuardar
   if (!s.card_pm || !s.payer_user_id) return { ok: false, msg: { es: "Falta la tarjeta.", en: "The card is missing." } };
   if (await soltarVerificaciones(s.business_id)) return { ok: true };
   // Decisión DE · Un período más es dinero nuevo. Un cobro que ya salió hacia Stripe (en camino) se termina igual, con su llave.
-  const pn = await puedeCobrarNuevo({ negocio: s.business_id, persona: s.payer_user_id, pro: true });
+  const pn = await puedeCobrarNuevo({ negocio: s.business_id, persona: s.payer_user_id });
   if (!pn.ok && !(await db().query(`select 1 from subscription_charges where business_id = $1 and status = 'pending' limit 1`, [s.business_id])).rowCount)
     return { ok: false, msg: textoParte(pn.parte, pn.parte === "negocio" ? "negocio" : "cliente"), fuera: pn.parte };
   return terminarCobro(s, await anotarCobro(s, desde, alGuardar), enSesion);
@@ -465,7 +465,7 @@ export async function procesar(negocio?: string) {
   }));
   B.fin();
 }
-/* Decisión DE · Si el negocio ya no recibe, el Pro no se renueva: pasa a Free (nada se borra). Si se va solo quien paga y queda otro dueño, cuenta como un cobro
+/* Decisión DE · Si el negocio se fue, el Pro no se renueva: pasa a Free (nada se borra). Si se va solo quien paga y queda otro dueño, cuenta como un cobro
    que no pasó: el dueño recibe el aviso y pone otra tarjeta. */
 async function fallo(s: Fila, verificar = false, fuera?: import("./partes-vivas").Parte) {
   if (fuera === "negocio") return aFree(s.business_id, "no_recibe", s.status);
@@ -491,7 +491,7 @@ export async function seguirConPro(negocio: string, userId: string, pm: string, 
   const s = (await db().query<Fila>(`select * from subscriptions where business_id = $1`, [negocio])).rows[0];
   // Decisión DE · Lo que cobraría hoy (volver a Pro, o la tarjeta nueva de un cobro fallido) se dice antes de cambiar nada.
   if (!s || s.status === "past_due" || s.status === "ended") {
-    const pn = await puedeCobrarNuevo({ negocio, persona: userId, pro: true });
+    const pn = await puedeCobrarNuevo({ negocio, persona: userId });
     if (!pn.ok) return { ok: false, msg: textoParte(pn.parte, pn.parte === "negocio" ? "negocio" : "cliente") };
   }
   if (s?.status === "trial") {
@@ -612,7 +612,7 @@ export async function quitarCortesia(negocio: string, actor: string, motivo: str
    llave idempotente y su candado por negocio); lo que el banco diga queda en subscription_events. */
 export async function reintentarCobro(negocio: string, actor: string, alGuardar?: AlGuardar): Promise<ResS> {
   // Antes de la decisión (fuera de su transacción): «un intento de ahora» es uno creado desde aquí (auditoriaDelAdminConElCambio pide procesar justo después de la decisión).
-  const pn = await puedeCobrarNuevo({ negocio, pro: true }); // Decisión DE
+  const pn = await puedeCobrarNuevo({ negocio }); // Decisión DE
   if (!pn.ok) return no("Este negocio no está recibiendo nada nuevo: su Pro no se cobra.", "This business is not taking anything new: its Pro is not charged.");
   const desde = (await db().query<{ t: Date }>(`select now() as t`)).rows[0]?.t ?? new Date();
   const pedido = await tx(async (c) => {

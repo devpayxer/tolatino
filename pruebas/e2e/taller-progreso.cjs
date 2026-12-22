@@ -45,7 +45,7 @@ const parte = (m) => console.log(`\n${m}`);
   const OT = cargar('apps/web/lib/oficios-texto.ts');
   const comunSub = cargar('apps/web/lib/catalogo-auto-comun.ts');
   const VH = cargar('apps/web/lib/vehiculos.ts', { './db': B, './catalogo-auto-comun': comunSub, './autos-comun': cargar('apps/web/lib/autos-comun.ts') });
-  const EST = cargar('apps/web/lib/estimados.ts', { './db': B, './acceso-db': ACC, './cobros': COB, './pagos/pasarela': PAS, './pagos/verificacion': VER, './vista-equipo': { soloLectura: () => false }, './avisos': AV,
+  const EST = cargar('apps/web/lib/estimados.ts', { './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': B }), './db': B, './acceso-db': ACC, './cobros': COB, './pagos/pasarela': PAS, './pagos/verificacion': VER, './vista-equipo': { soloLectura: () => false }, './avisos': AV,
     './dinero-alertas': { alertarOtroMontoPago: async () => undefined } });
   const CIT = cargar('apps/web/lib/citas.ts', { './catalogo-sub': cargar('apps/web/lib/catalogo-sub.ts', { './db': B, './catalogo-auto-comun': cargar('apps/web/lib/catalogo-auto-comun.ts') }),
     './dias-especiales': cargar('apps/web/lib/dias-especiales.ts'), './visible-publico': cargar('apps/web/lib/visible-publico.ts'),

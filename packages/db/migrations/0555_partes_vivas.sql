@@ -23,7 +23,7 @@ create or replace function persona_recibe(p_user uuid) returns boolean language 
 
 -- Perdió a su dueño por un borrado: tenía uno (activo hoy, o quitado desde que pidió el borrado) y ninguno sigue.
 -- Un negocio que se fue: el equipo lo suspendió o lo cerró, o perdió a su único dueño por un borrado. Una página en borrador, oculta o cerrada por un tiempo no
--- se fue: no recibe nada nuevo (negocio_recibe), pero lo que el dueño paga por ella (su Pro) sigue.
+-- se fue: no recibe nada nuevo (negocio_recibe), pero lo que ya está en curso sigue cobrando (cuotas, planes, estimados, su Pro, su patrocinio).
 create or replace function negocio_se_fue(p_negocio text) returns boolean language sql stable security definer set search_path = public, pg_temp as $$
   select exists (
     select 1 from businesses b where b.id = p_negocio

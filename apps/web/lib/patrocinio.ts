@@ -38,7 +38,7 @@ export type ResPat = { ok: true; id?: string; estado?: "activo" | "reservado"; m
 const no = (es: string, en: string): ResPat => ({ ok: false, msg: { es, en } });
 import { usd as __usd_money } from "./dinero-comun";
 import { qAcceso } from "./acceso-db";
-import { puedeCobrarNuevo, textoParte } from "./partes-vivas";
+import { puedeEmpezarNuevo, textoParte } from "./partes-vivas";
 export const money = __usd_money;
 const FECHA = /^\d{4}-\d{2}-\d{2}$/;
 export const CLAVE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -624,7 +624,7 @@ export async function comprarPatrocinio(negocio: string, quien: string, x: Compr
   if (!card) return no("Elige una tarjeta guardada.", "Choose a saved card.");
   const n = await negocioPat(null, negocio);
   if (!n || n.status !== "active") return no("Tu página tiene que estar publicada para patrocinar.", "Your page has to be live to sponsor.");
-  const pn = await puedeCobrarNuevo({ negocio, persona: quien }); // Decisión DE
+  const pn = await puedeEmpezarNuevo({ negocio, persona: quien }); // Decisión DE · comprar es algo nuevo
   if (!pn.ok) return { ok: false, msg: textoParte(pn.parte, pn.parte === "negocio" ? "negocio" : "cliente") };
   if (!n.ciudad_on) return no("Tu ciudad todavía no abre: el patrocinio se compra cuando abra.", "Your city is not open yet: sponsorships can be bought once it opens.");
   const P = await preciosNegocio();
@@ -954,7 +954,7 @@ async function vencerUno(id: string): Promise<Vencido | null> {
   return tx(async (c) => {
     const s = (await c.query<{ id: string; business_id: string; category_id: string; city_id: string; duration: "week" | "month"; auto_renew: boolean; card_pm: string | null; payer_user_id: string; tz: string; fin: string; b_on: boolean }>(
       `select s.id::text, s.business_id, s.category_id, s.city_id, s.duration, s.auto_renew, s.card_pm, s.payer_user_id, ci.timezone as tz,
-              ((s.ends_at at time zone ci.timezone)::date)::text as fin, negocio_recibe(b.id) and persona_recibe(s.payer_user_id) as b_on
+              ((s.ends_at at time zone ci.timezone)::date)::text as fin, b.status = 'active' and not negocio_se_fue(b.id) and persona_recibe(s.payer_user_id) as b_on
          from sponsorships s join cities ci on ci.id = s.city_id join businesses b on b.id = s.business_id where s.id = $1::bigint and s.status = 'activo' and s.ends_at <= now() for update of s`, [id])).rows[0];
     if (!s) return null;
     const terminar = async (motivo: Bi | null) => {

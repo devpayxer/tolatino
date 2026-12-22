@@ -3,9 +3,12 @@ import type { PoolClient } from "pg";
 import { db } from "./db";
 
 /* 22 dic (decisión DE, «lo vivo») · Qué pasa con lo que está en curso cuando una de las partes se va. LA regla vive en la base (0555: negocio_recibe,
-   persona_recibe y el disparador operations_partes); aquí se pregunta y se traduce. Tres reglas para quien la use:
-   - Lo nuevo (pedir, aceptar, cobrar un período o una cuota más) pasa por aquí. Terminar lo ya aceptado (capturar lo retenido, el atraso y el daño de una
-     renta, renovar una retención, cancelar, devolver) NO: siempre se puede.
+   persona_recibe y el disparador operations_partes); aquí se pregunta y se traduce. Reglas para quien la use:
+   - Dos preguntas. Lo que empieza (pedir, aceptar, comprar un patrocinio) exige un negocio que RECIBE (negocio_recibe: publicado y con dueño): el disparador
+     y puedeEmpezarNuevo. Lo que ya está en curso y vuelve a cobrar (una cuota, un mes de plan, un arreglo de un estimado, el Pro, una renovación) solo se
+     frena si el negocio SE FUE (negocio_se_fue: suspendido, cerrado del todo, fusionado o sin dueño) o si se fue la persona: puedeCobrarNuevo. Una página
+     oculta, en borrador o cerrada por un tiempo sigue cobrando lo suyo.
+   - Terminar lo ya aceptado (capturar lo retenido, el atraso y el daño de una renta, renovar una retención, cancelar, devolver) no pregunta: siempre se puede.
    - Al negocio nunca se le dice por qué su cliente ya no está; al cliente, tampoco por qué el negocio no recibe. Los textos son neutros.
    - Un error de la base se traduce con textoParteFuera: si no es de las partes, da null y se lanza como siempre. Guardián parteQueSeVa. */
 export type Bi = { es: string; en: string };
@@ -32,19 +35,26 @@ export function textoParteFuera(e: unknown, para: "cliente" | "negocio"): Bi | n
   return p && textoParte(p, para);
 }
 
-/* ¿Se le puede cobrar algo NUEVO a esta persona a favor de este negocio? (una cuota, un mes de plan, una línea más, una renovación). Sin negocio o sin
-   persona, esa mitad no se mira. */
-// `pro`: el Pro es lo que el dueño paga por su página; solo se detiene si el negocio se fue (suspendido, cerrado o sin dueño), no por estar en borrador o cerrado un tiempo.
-export async function puedeCobrarNuevo(x: { negocio?: string | null; persona?: string | null; pro?: true }, q: Q | null = null): Promise<{ ok: true } | { ok: false; parte: Parte }> {
-  const r = (await (q ?? db()).query<{ n: boolean; p: boolean }>(`select case when $3::boolean then not negocio_se_fue($1::text) else negocio_recibe($1::text) end as n, $2::uuid is null or persona_recibe($2::uuid) as p`, [x.negocio ?? null, x.persona ?? null, x.pro === true])).rows[0];
+type Partes = { negocio?: string | null; persona?: string | null };
+type Puede = { ok: true } | { ok: false; parte: Parte };
+const segun = (r: { n: boolean; p: boolean } | undefined): Puede => {
   if (r?.n !== true) return { ok: false, parte: "negocio" };
   return r.p === true ? { ok: true } : { ok: false, parte: "persona" };
+};
+/* ¿Se le puede cobrar algo más a esta persona a favor de este negocio, sobre lo que ya está en curso? (una cuota, un mes de plan, una línea más, el Pro, una
+   renovación). Sin negocio o sin persona, esa mitad no se mira. */
+export async function puedeCobrarNuevo(x: Partes, q: Q | null = null): Promise<Puede> {
+  return segun((await (q ?? db()).query<{ n: boolean; p: boolean }>(`select not negocio_se_fue($1::text) as n, $2::uuid is null or persona_recibe($2::uuid) as p`, [x.negocio ?? null, x.persona ?? null])).rows[0]);
+}
+/* ¿Se puede EMPEZAR algo con este negocio que no nace en operations (ahí lo exige el disparador)? Comprar un patrocinio, mandar un pre-estimado. */
+export async function puedeEmpezarNuevo(x: Partes, q: Q | null = null): Promise<Puede> {
+  return segun((await (q ?? db()).query<{ n: boolean; p: boolean }>(`select negocio_recibe($1::text) as n, $2::uuid is null or persona_recibe($2::uuid) as p`, [x.negocio ?? null, x.persona ?? null])).rows[0]);
 }
 
 /* ── El plan mensual del Hogar ──
    Lo primero que mira el barrido de cada plan (lib/planes.ts › unPlan). null = sigue como siempre. Si no, el plan no cobra: queda en pausa con su razón
    (plan_subscriptions.pause_reason) y `visita` es la que ya estaba pagada y todavía se da (se crea su cita; nada más). Un plan en pausa por el negocio sigue
-   solo cuando el negocio vuelve a recibir: su próxima visita y su cobro empiezan de nuevo desde hoy (`sigue`), sin cobrar lo que estuvo parado. En pausa
+   solo cuando el negocio vuelve (ya no se_fue): su próxima visita y su cobro empiezan de nuevo desde hoy (`sigue`), sin cobrar lo que estuvo parado. En pausa
    por la cuenta, espera a que la persona toque «Reanudar». Un cobro que ya salió hacia la pasarela se termina aparte (terminarCobroPlan), no aquí. */
 export type FrenoPlan = { parte: Parte; visita: string | null } | { sigue: true };
 export async function frenarPlan(subId: string, q: Q | null = null): Promise<FrenoPlan | null> {

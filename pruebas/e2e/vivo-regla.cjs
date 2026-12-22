@@ -2,7 +2,7 @@
 // pedidos, layaway, suscripcion, patrocinio, reparto-envios, puerta, purgar) contra la base de pruebas y la pasarela simulada, sin servidor. Comprobaciones del plan:
 //  1. Nacer se niega en los 17 tipos; Mandao sin negocio pasa; las excepciones, solo con los datos que las prueban.  2. Aceptar por primera vez se niega.
 //  4. Lo aceptado avanza, cambia de hora, se entrega y se cancela.  5. La puerta de una fecha con entradas abre; no nace otra orden.
-//  6. Cuota, estimado, plan del Hogar, Pro y patrocinio no cobran; cancelar un plan de pagos devuelve todo, salvo con disputa abierta.  11. Lo mismo con la persona en borrado.
+//  6. En curso solo se frena si el negocio se fue: oculto, borrador o cerrado por un tiempo sigue cobrando. Cuota, estimado, plan del Hogar, Pro y patrocinio (de negocio y de evento) no cobran; cancelar un plan de pagos devuelve todo, salvo con disputa abierta.  11. Lo mismo con la persona en borrado.
 //  12. Día 30: sale todo menos lo vivo; al terminar, el resto; cada tipo con su tope; al tope total sale igual y avisa.  13. Tras la purga el plan no cobra.
 //  15. Dueño único que se va; con otro dueño, sigue.  16. Suspender y aceptar a la vez, 20 veces.  Apagado el interruptor, aceptar es como siempre.
 // Datos propios (corre dos veces seguidas); deja el interruptor como estaba. Uso: node pruebas/e2e/vivo-regla.cjs
@@ -44,7 +44,7 @@ const TIPOS = ['order', 'market_order', 'hold', 'appointment', 'quote', 'party',
 (async () => {
   const antes = (await q1(`select enabled from feature_flags where key = 'operaciones.partes_vivas'`)).enabled;
   try {
-    const PV = lib('partes-vivas'), PED = lib('pedidos'), LAY = lib('layaway'), SUB = lib('suscripcion'), PAT = lib('patrocinio'), REP = lib('reparto-envios'), PTA = lib('puerta');
+    const PV = lib('partes-vivas'), PED = lib('pedidos'), LAY = lib('layaway'), SUB = lib('suscripcion'), PAT = lib('patrocinio'), PEV = lib('patrocinio-evento'), REP = lib('reparto-envios'), PTA = lib('puerta');
     const DU = await persona('Dueña'), CL = await persona('Clienta'), B = await negocio([DU]);
 
     console.log('0 · Apagado, como siempre');
@@ -107,6 +107,25 @@ const TIPOS = ['order', 'market_order', 'hold', 'appointment', 'quote', 'party',
     await db.query(`insert into stripe_accounts (business_id, stripe_account_id, charges_enabled) values ($1, $2, true)`, [B, `acct_sim_${RUN}`]);
     await db.query(`insert into delivery_settings (business_id, pay_card) values ($1, true) on conflict (business_id) do update set pay_card = true`, [B]);
     ok((await LAY.planDe(plan.id, { usuario: CL })).siCancela.cargo === 200, 'con la tienda abierta, cancelar cuesta su 10 %');
+    // Una página oculta, en borrador o cerrada por un tiempo no se fue: lo que ya está en curso sigue cobrando; lo que empieza, no.
+    const pmDe = async (u) => require('../lib/negocio-nuevo.cjs').tarjeta((await q1(`select right(phone, 10) as t from users where id = $1`, [u])).t);
+    const pmC = await pmDe(CL), puede = async (b) => [(await PV.puedeCobrarNuevo({ negocio: b, persona: CL })).ok, (await PV.puedeEmpezarNuevo({ negocio: b, persona: CL })).ok];
+    ok(String(await puede(B)) === 'true,true' && String(await puede(null)) === 'true,true', 'publicado, o sin negocio: cobra lo que está en curso y empieza lo nuevo');
+    for (const st of ['temp_closed', 'hidden', 'draft', 'suspended', 'closed', 'merged']) {
+      const bx = await negocio([DU]), sigue = ['temp_closed', 'hidden', 'draft'].includes(st);
+      await db.query(`insert into stripe_accounts (business_id, stripe_account_id, charges_enabled) values ($1, $2, true)`, [bx, `acct_sim_${RUN}_${st}`]);
+      await db.query(`insert into delivery_settings (business_id, pay_card) values ($1, true) on conflict (business_id) do update set pay_card = true`, [bx]);
+      const o = await op({ kind: 'hold', b: bx, u: CL, st: 'confirmed', numero: `A-${String(Date.now()).slice(-7)}${++no % 10}` });
+      const l = (await q1(`insert into layaway_plans (operation_id, city_id, total_cents, down_pct, down_cents, n_payments, every_days, cancel_pct, terms, accepted_version, status, next_due_at) values ($1::bigint, 'hzl', 10000, 20, 2000, 2, 14, 10, '{"es":"x","en":"x"}', 'v', 'active', now() - interval '1 hour') returning id::text`, [o.id])).id;
+      await db.query(`insert into layaway_payments (plan_id, seq, due_at, amount_cents, status, paid_at, paid_where) values ($1::bigint, 0, now() - interval '14 days', 2000, 'waived', now(), 'store'), ($1::bigint, 1, now() - interval '1 hour', 4000, 'due', null, null), ($1::bigint, 2, now() + interval '14 days', 4000, 'due', null, null)`, [l]);
+      await estado(bx, st);
+      ok(String(await puede(bx)) === `${sigue},false`, `${st}: lo que está en curso ${sigue ? 'sigue cobrando' : 'no cobra'}; nada nuevo empieza`);
+      const cargo = (await LAY.planDe(o.id, { usuario: CL })).siCancela.cargo; await LAY.barrerPlanes({ numero: o.number });
+      const p1 = await q1(`select status as s, due_at < now() as vencida from layaway_payments where plan_id = $1::bigint and seq = 1`, [l]);
+      ok(sigue ? cargo === 200 && p1.s === 'late' && p1.vencida : cargo === 0 && p1.s === 'due' && !p1.vencida, `${st}: ${sigue ? 'cancelar cuesta lo suyo y el calendario corre' : 'cancelar no cuesta y el calendario espera'} (${cargo}, ${p1.s})`);
+      const cu1 = await LAY.pagarCuota(CL, o.number, pmC), pagos = (await q1(`select count(*)::int as n from payments where operation_id = $1::bigint and status = 'captured'`, [o.id])).n;
+      ok(sigue ? cu1.ok && pagos === 1 : !cu1.ok && pagos === 0, `${st}: la cuota ${sigue ? 'se cobra' : 'no se cobra'} ${cu1.ok ? '' : cu1.msg.es.slice(0, 50)}`);
+    }
     await estado(B, 'suspended');
     const cu = await LAY.pagarCuota(CL, plan.number, 'pm_card_visa');
     ok(cu.ok === false && /no está recibiendo nada nuevo/.test(cu.msg.es) && !(await q1(`select 1 as x from payments where operation_id = $1::bigint`, [plan.id])), `la cuota no se cobra: «${cu.msg?.es?.slice(0, 60)}»`);
@@ -137,6 +156,25 @@ const TIPOS = ['order', 'market_order', 'hold', 'appointment', 'quote', 'party',
     ok((await q1(`select status from sponsorships where id = $1::bigint`, [sp])).status === 'terminado' && !(await q1(`select 1 as x from offsession_charges where kind = 'patrocinio_negocio' and ref_id = $1`, [sp])), 'el patrocinio que paga quien se va termina sin renovarse');
     s = await pro(B3, PG); ok(s.status === 'past_due' && s.f === 1 && s.n === 0, 'su Pro queda por pagar para que el otro dueño ponga su tarjeta');
 
+    // El de un evento: la misma regla. El evento sigue publicado; lo que falta es una de las partes.
+    const patEvento = async (b, u, pm) => { const k = await db.connect(); try {
+      await k.query('begin'); await k.query('set local session_replication_role = replica');
+      const e = (await k.query(`insert into events (slug, city_id, business_id, format, title, start_date, start_min, end_min, entry, status, approved_at) values ($1, 'hzl', $2, 'noche', '{"es":"Prueba vivo","en":"Test vivo"}'::jsonb, current_date + 30, 1200, 1320, 'free', 'live', now()) returning id::text`, [`vivo-${RUN}-${++no}`, b])).rows[0].id;
+      await k.query(`insert into event_dates (event_id, city_id, starts_at, ends_at, doors_at, local_date, listable, status) values ($1::bigint, 'hzl', now() + interval '30 days', now() + interval '30 days 2 hours', now() + interval '30 days', current_date + 30, true, 'scheduled')`, [e]);
+      const id = (await k.query(`insert into event_sponsorships (event_id, business_id, city_id, starts_at, ends_at, duration, status, price_cents, payer_user_id, card_pm, auto_renew) values ($1::bigint, $2, 'hzl', now() - interval '7 days 1 minute', now() - interval '1 minute', 'week', 'activo', 2000, $3, $4, true) returning id::text`, [e, b, u, pm])).rows[0].id;
+      await k.query('commit'); return { e, id }; } catch (x) { await k.query('rollback'); throw x; } finally { k.release(); } };
+    const trasRenovar = async (x) => { await PEV.renovacionConsultadaEvt(x.id); return q1(`select status as s, (select count(*)::int from offsession_charges where kind = 'patrocinio_evento' and ref_id = $1) as cobros, (select count(*)::int from event_sponsorships n where n.renewed_from = $1::bigint) as nuevos from event_sponsorships where id = $1::bigint`, [x.id]); };
+    const PE1 = await persona('PagaEvt'), DS = await persona('SolaEvt'), PE2 = await persona('OtraPagaEvt'), pm1 = await pmDe(PE1), pm2 = await pmDe(PE2);
+    const BE = await negocio([DU]), BS = await negocio([DS]), V1 = await patEvento(BE, PE2, pm2), V2 = await patEvento(BE, PE1, pm1), V3 = await patEvento(BS, PE2, pm2);
+    await borrar(PE1); await borrar(DS);
+    let ve = await trasRenovar(V1); ok(ve.s === 'terminado' && ve.cobros === 1 && ve.nuevos === 1, `evento: con las dos partes el patrocinio se renueva (${JSON.stringify(ve)})`);
+    ve = await trasRenovar(V2); ok(ve.s === 'terminado' && !ve.cobros && !ve.nuevos, 'evento: si se va quien paga, termina sin cobrar');
+    ve = await trasRenovar(V3); ok(ve.s === 'terminado' && !ve.cobros && !ve.nuevos, 'evento: si el negocio se queda sin dueño, termina sin cobrar');
+    const compra = { dur: 'week', desde: 'hoy', renovar: false }, libro = async (b) => (await q1(`select count(*)::int as n from sponsorship_payments where business_id = $1`, [b])).n;
+    const c1 = await PEV.comprarPatrocinioEvento(BS, V3.e, PE2, { ...compra, pm: pm2, clave: crypto.randomUUID() }), c3 = await PEV.comprarPatrocinioEvento(BE, V2.e, PE1, { ...compra, pm: pm1, clave: crypto.randomUUID() });
+    ok(!c1.ok && /no está recibiendo/.test(c1.msg.es) && !c3.ok && /borrar tu cuenta/.test(c3.msg.es) && (await libro(BS)) === 0, `comprar uno nuevo tampoco: «${c1.msg?.es?.slice(0, 45)}» y «${c3.msg?.es?.slice(0, 30)}»`);
+    await db.query(`update event_sponsorships set status = 'terminado', end_kind = 'admin', end_reason = 'Prueba vivo', ended_at = now(), auto_renew = false where business_id = any($1) and status in ('activo', 'reservado')`, [[BE, BS]]);
+
     console.log('6 y 13 · El plan mensual del Hogar');
     const it = (await q1(`insert into items (business_id, module, name, price_cents, svc_kind) values ($1, 'servicios', '{"es":"Plan","en":"Plan"}', 5000, 'plan') returning id::text`, [B2]).catch(async () => q1(`select id::text from items limit 1`))).id;
     const hogar = async (u, ok1, dv, dc) => { const o = await op({ kind: 'plan', b: B2, u, st: 'confirmed', numero: `PL-${Date.now() % 1e8}${++no}`, det: { casa: { dir: 'Calle 1' }, svc: { es: 'Plan', en: 'Plan' } } });
@@ -144,6 +182,8 @@ const TIPOS = ['order', 'market_order', 'hold', 'appointment', 'quote', 'party',
         values ($1::bigint, $2, $3, 'hzl', $4::bigint, 5000, 1, 1, 600, 1, current_date, current_date + $5::int, current_date + $6::int, 'pm_card_visa', $7, 'Perro') returning id::text`, [o.id, B2, u, it, dv, dc, ok1])).id }; };
     const H1 = await hogar(CL, 1, 5, 20), H2 = await hogar(CL, 1, 20, 20);
     ok((await PV.frenarPlan(H1.sub)) === null, 'con las dos partes, el plan sigue');
+    const siguen = []; for (const st of ['temp_closed', 'hidden', 'draft']) { await estado(B2, st); if ((await PV.frenarPlan(H1.sub)) !== null) siguen.push(st); }
+    ok(!siguen.length && (await q1(`select status as s from plan_subscriptions where id = $1::bigint`, [H1.sub])).s === 'active', `oculto, en borrador o cerrado por un tiempo, el plan sigue ${siguen}`);
     await estado(B2, 'suspended');
     const f1 = await PV.frenarPlan(H1.sub), f2 = await PV.frenarPlan(H2.sub), ps = (x) => q1(`select status, pause_reason as r, paused_until as p, account_wait_at as w from plan_subscriptions where id = $1::bigint`, [x]);
     ok(f1.parte === 'negocio' && !!f1.visita && f2.visita === null, 'suspendido: no cobra; dice la visita ya pagada y ninguna sin pagar');
