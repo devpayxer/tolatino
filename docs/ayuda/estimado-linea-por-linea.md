@@ -12,8 +12,8 @@ negocio revisa y te manda el **estimado** (en Hogar se llama **precio completo**
   pronto** y **puede esperar**. Lo necesario viene marcado; tú marcas o desmarcas lo que quieras.
 - **Apruebas línea por línea.** Si el negocio cobra con tarjeta en la app, se **retiene** en tu tarjeta solo lo que
   apruebas; si no, pagas en el negocio al terminar.
-- **El diagnóstico o la visita se descuenta** si el negocio lo dice y apruebas algún arreglo. Si no apruebas nada, pagas
-  solo el diagnóstico o la visita.
+- **El diagnóstico o la visita se descuenta siempre** que apruebas algún arreglo del estimado. Los extras que sumaste al
+  reservar no se descuentan. Si no apruebas nada, pagas lo que reservaste.
 - **Algo más:** si mientras trabajan encuentran otra cosa, **paran** y te preguntan con foto y precio. Si dices que no, no
   se hace ni se cobra. Si dices que sí, se retiene aparte.
 - **Lo final nunca sube:** si una pieza sale más barata, el negocio baja el precio de esa línea y se libera la diferencia.
@@ -25,7 +25,9 @@ negocio revisa y te manda el **estimado** (en Hogar se llama **precio completo**
   **plantilla** (frenos, motor, plomería, panel…) o **agrega una línea** a mano: qué tan urgente, qué es, por qué, la pieza
   y su precio, las horas de mano de obra y la foto. **Lo necesario ahora va con foto** (el cliente la ve).
 - El total que ves mientras armas es para mirar; los montos los calcula To'Latino al mandarlo (mano de obra = horas × tu
-  tarifa de Tu herramienta; impuesto de PA solo sobre piezas o materiales).
+  tarifa de Tu herramienta; impuesto solo sobre piezas o materiales, con la tasa de tu ciudad).
+- Si nunca tocaste tu tarifa, vale la de fábrica: **$95 la hora**, la misma que ves en Tu herramienta.
+- **El diagnóstico o la visita se descuenta siempre** que el cliente aprueba un arreglo del estimado; no se apaga.
 - Mientras el cliente no responde puedes **mandar una versión nueva** (las fotos se conservan). Cuando ya respondió, lo
   nuevo va como **Encontré algo más**.
 - **Lo final:** antes de entregar puedes bajar el precio de una línea aprobada; nunca subirlo.
@@ -36,6 +38,7 @@ negocio revisa y te manda el **estimado** (en Hogar se llama **precio completo**
 |---|---|
 | El cliente aprueba unas líneas y otras no | Solo se hacen y se cobran las aprobadas. |
 | El cliente no aprueba nada | La cita pasa a «Listo para recoger»; paga solo el diagnóstico o la visita. |
+| Un estimado viejo quedó sin tarifa por hora | «Algo más» no acepta horas ahí: el negocio pone la mano de obra con su precio. |
 | El banco rechaza la tarjeta al aprobar | No se aprueba nada; el cliente elige otra tarjeta y vuelve a aprobar. |
 | El negocio no cobra con tarjeta en la app | No se retiene nada; el total se paga en el negocio. El panel dice cuánto cobrar. |
 | La pieza salió más barata | El negocio baja lo final; se cobra menos y se libera la diferencia. |
@@ -51,8 +54,8 @@ negocio revisa y te manda el **estimado** (en Hogar se llama **precio completo**
 **¿Qué es «retenido»?** El banco aparta ese dinero en tu tarjeta sin cobrarlo. Al final se cobra solo lo aprobado y el
 resto se libera (puede tardar unos días en verse según tu banco).
 
-**¿Por qué el impuesto es solo sobre las piezas?** En Pennsylvania, la mano de obra de reparación no paga impuesto de
-ventas; las piezas y los materiales sí (6 %).
+**¿Por qué el impuesto es solo sobre las piezas?** Porque la mano de obra de reparación no lo lleva y las piezas y
+los materiales sí. La tasa es la de la ciudad del negocio y sale en cada línea.
 
 ## English
 
@@ -65,8 +68,8 @@ At a shop (diagnosis, «from», quoted) or in a home service (visit, estimate, h
   checked; you check or uncheck whatever you want.
 - **You approve line by line.** If the business charges by card in the app, only what you approve is **held** on your card; otherwise you pay at
   the business when it is done.
-- **The diagnosis or visit is deducted** if the business says so and you approve some repair. If you approve nothing, you pay only for the
-  diagnosis or the visit.
+- **The diagnosis or visit is always deducted** when you approve some repair on the estimate. Extras you added when booking are not deducted. If
+  you approve nothing, you pay what you booked.
 - **Something else:** if they find something else while working, they **stop** and ask you with a photo and a price. If you say no, it is not
   done or charged. If you say yes, it is held separately.
 - **The final amount never goes up:** if a part turns out cheaper, the business lowers that line's price and the difference is released.
@@ -78,7 +81,9 @@ At a shop (diagnosis, «from», quoted) or in a home service (visit, estimate, h
   engine, plumbing, panel…) or **add a line** by hand: how urgent, what it is, why, the part and its price, the labor hours and the photo.
   **What is needed now goes with a photo** (the customer sees it).
 - The total you see while building is for reference; the amounts are calculated by To'Latino when it is sent (labor = hours × your rate from Your
-  tool; PA tax only on parts or materials).
+  tool; tax only on parts or materials, at your city's rate).
+- If you never changed your rate, the default applies: **$95 an hour**, the same one you see in Your tool.
+- **The diagnosis or visit is always deducted** when the customer approves a repair on the estimate; it can't be turned off.
 - While the customer hasn't replied you can **send a new version** (photos are kept). Once they have replied, what is new goes as **Found
   something else**.
 - **The final amount:** before handing over you can lower the price of an approved line; never raise it.
@@ -89,6 +94,7 @@ At a shop (diagnosis, «from», quoted) or in a home service (visit, estimate, h
 |---|---|
 | The customer approves some lines and not others | Only the approved ones are done and charged. |
 | The customer approves nothing | The booking goes to «Ready for pickup»; they pay only the diagnosis or the visit. |
+| An old estimate was left with no hourly rate | «Something else» doesn't take hours there: the business enters the labor with its price. |
 | The bank declines the card when approving | Nothing is approved; the customer chooses another card and approves again. |
 | The business doesn't charge by card in the app | Nothing is held; the total is paid at the business. The dashboard says how much to charge. |
 | The part turned out cheaper | The business lowers the final amount; less is charged and the difference is released. |
@@ -104,4 +110,5 @@ At a shop (diagnosis, «from», quoted) or in a home service (visit, estimate, h
 **What is «held»?** The bank sets that money aside on your card without charging it. At the end only what was approved is charged and the rest is
 released (it may take a few days to show depending on your bank).
 
-**Why is the tax only on the parts?** In Pennsylvania, repair labor pays no sales tax; parts and materials do (6 %).
+**Why is the tax only on the parts?** Because repair labor doesn't carry it and parts and materials do. The rate is the one for the business's
+city and it shows on each line.

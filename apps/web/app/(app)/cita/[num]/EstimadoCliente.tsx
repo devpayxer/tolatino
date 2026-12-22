@@ -57,7 +57,7 @@ export function EstimadoCliente({ c, es, pago, aviso }: { c: CitaVista; es: bool
         <div className="mt-[7px] font-mono text-[9.5px] font-semibold leading-[1.6] tracking-[0.03em] text-ink/60">
           {l.parts.length > 0 && <div>{l.parts.map((p) => `${nm(p.n)} ${dinero(p.cents)}`).join(" · ")}</div>}
           <div>{l.hrs ? `${E2("Mano de obra ", "Labor ")}${l.hrs} h × ${dinero(est?.rate ?? 0)} = ${dinero(l.lab)}` : E2("Mano de obra incluida", "Labor included")}</div>
-          {l.tax > 0 && <div>{auto ? E2("Impuesto de PA sobre piezas ", "PA sales tax on parts ") : E2("Impuesto de PA sobre materiales ", "PA sales tax on materials ")}{dinero(l.tax)}</div>}
+          {l.tax > 0 && <div>{E2("Impuesto ", "Tax ")}{dinero(l.tax)}</div>}
           {l.dec && !toca && <div className={l.dec === "ok" ? "text-open-text" : ""}>{l.dec === "ok" ? E2("APROBADA", "APPROVED") : E2("NO APROBADA", "NOT APPROVED")}</div>}
         </div>
       </div>

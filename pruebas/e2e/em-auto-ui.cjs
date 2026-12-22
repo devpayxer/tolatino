@@ -2,7 +2,7 @@
 // y escritorio (1440). El servidor decide todo (lib/solicitudes.ts, lib/lugar-auto.ts); aquí se mira lo que la persona ve y lo que queda en la base:
 //   1. Sin lugar el botón está deshabilitado y dice qué falta; la línea del 911 de Auto está arriba.
 //   2. Con un lugar dentro de zona y «Remolque»: cuántos pueden ir y el rango de salida, aparece el destino; con «Ponchadura» no aparece.
-//   3. Un lugar lejos de todos: «Nadie 24/7 llega a donde estás. Llama directo.» y el botón sigue deshabilitado.
+//   3. Un lugar lejos de todos: «Ningún negocio 24/7 llega ahora a donde estás.» y el botón sigue deshabilitado.
 //   4. Se pide por la pantalla y llega a /pre/E-… con el lugar, el destino, el vehículo y el 911 de Auto; el lugar queda en sus columnas.
 //   5. /emergencia (Hogar) sigue igual (título, «Tu casa», su 911). La ficha de una grúa con despacho dice «Pedir ahora».
 // Base recién sembrada con infra/pruebas/semilla/0069_urgencias_auto.sql. Restaura todo: las solicitudes quedan canceladas y con la fecha corrida (no gastan el tope).
@@ -77,7 +77,7 @@ const LAT = 40.95613, LNG = -75.97987, CALLE = '200 N Wyoming St', REF = 'Frente
       console.log('3 · Lugar lejos de todos');
       ok(await elige(LEJ), 'elige la dirección lejana');
       await p.waitForFunction(() => /Nadie 24\/7 llega a donde estás/.test(document.body.innerText), null, { timeout: 30000 }).catch(() => {});
-      ok(await p.locator('[data-pieza="sin-alcance"]').isVisible(), '«Nadie 24/7 llega a donde estás. Llama directo.»');
+      ok(await p.locator('[data-pieza="sin-alcance"]').isVisible(), '«Ningún negocio 24/7 llega ahora a donde estás.»');
       ok(await boton.last().isDisabled(), 'el botón queda deshabilitado');
       await cap('nadie-llega');
 
