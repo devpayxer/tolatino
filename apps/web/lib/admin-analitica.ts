@@ -545,7 +545,15 @@ export async function dinero(s: Alcance, dias: number) {
               max(x.dia) filter (where x.corrio)::text as ultimo
          from generate_series((now() at time zone 'UTC')::date - $1::int, (now() at time zone 'UTC')::date - 1, interval '1 day') g, conciliacion_del_dia(g::date) x`, [Math.min(dias, 90)]),
   ]);
-  return { tipos: tipos.rows, antes: antes.rows[0]!, semanas: semanas.rows, pro: pro.rows[0]!, foto: foto.rows[0]!, estados: estados.rows, concil: concil ? concil.rows[0]! : null };
+  // P-2 · Los encargos, aparte (ya van dentro de «Pedidos» arriba): los enviados en el período, en UNA consulta. Va por la conexión de la app con su acceso
+  // declarado: operation_encargos tiene RLS y la réplica de Analítica no la lee.
+  const enc = (await txAcceso(quienAnalisis(s), (c) => c.query<{ n: number; aceptados: number; entregados: number; nodados: number; bruto: number; anticipacion: number }>(
+    `select count(*)::int as n, count(*) filter (where o.status in ('confirmed', 'done'))::int as aceptados, count(*) filter (where o.status = 'done')::int as entregados,
+            count(*) filter (where o.status in ('cancelled', 'declined', 'expired'))::int as nodados, coalesce(sum(o.total_cents) filter (where o.status in ('confirmed', 'done')), 0)::float8 as bruto,
+            coalesce(round(avg(e.fecha - (o.sent_at at time zone c.timezone)::date)), 0)::int as anticipacion
+       from operation_encargos e join operations o on o.id = e.operation_id join cities c on c.id = o.city_id
+      where o.kind = 'order' and o.sent_at > now() - make_interval(days => $2) and ${scope("o.city_id")}`, [s.cities, dias]))).rows[0]!;
+  return { encargos: enc, tipos: tipos.rows, antes: antes.rows[0]!, semanas: semanas.rows, pro: pro.rows[0]!, foto: foto.rows[0]!, estados: estados.rows, concil: concil ? concil.rows[0]! : null };
 }
 
 /* Retención por cohorte semanal (metricas_retencion): las últimas 12 semanas; de los que ya tienen la edad, cuántos volvieron el día 1, 7 y 30. */
