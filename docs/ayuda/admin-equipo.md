@@ -18,6 +18,8 @@ Admin (todo) · Ciudad manager · Verificador · Moderador de contenido · Sopor
 - **Quitar a alguien:** Sistema › Quitar del equipo → motivo. Pierde el acceso al instante; su cuenta de vecino sigue.
 - **Cambiar un permiso:** Sistema › Permisos → elige el rol → toca la casilla → motivo. (El Admin no puede perder
   Sistema, para no quedarse sin poder deshacerlo.)
+- **Encender el catálogo (cat/encender):** encender o apagar la experiencia por subcategoría de una categoría y cambiar el tipo de negocio de una
+  subcategoría. Es más fuerte que editar el catálogo y solo lo tiene el rol Admin; no sale como casilla en la matriz de Permisos.
 - **Cerrar sesiones de un usuario:** Usuarios → la persona → Cerrar sesión o Bloquear dispositivo → motivo.
 
 ## Qué pasa en cada caso
@@ -53,6 +55,8 @@ Admin (everything) · City manager · Verifier · Content moderator · Support �
 - **Remove someone:** System › Remove from team → reason. They lose access at once; their neighbor account stays.
 - **Change a permission:** System › Permissions → pick the role → tap the box → reason. (The Admin cannot lose System, so it
   can always be undone.)
+- **Turn the catalog on (cat/encender):** turning a category’s experience by subcategory on or off and changing a subcategory’s business type.
+  It is stronger than editing the catalog and only the Admin role has it; it is not a box in the Permissions matrix.
 - **Close a user's sessions:** Users → the person → Sign out or Block device → reason.
 
 ### What happens in each case

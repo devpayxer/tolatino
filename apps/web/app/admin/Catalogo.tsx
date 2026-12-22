@@ -7,6 +7,8 @@ import * as UI from "@tolatino/ui";
 import { PanelBloques, type PanelBloqueT as Bloque } from "@tolatino/ui";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState, useTransition, type ComponentType, type ReactNode } from "react";
+import { catExperiencia, famAgregar, famEstado, famMover, famNombre, subTipo, tipoEstado, tipoMover, tipoNombre } from "./acciones-catalogo";
+import type { FamiliaAdmin, TipoAdmin } from "@/lib/admin-catalogo";
 import { catCiudad, catEjemplo, catHorario, filtroActivo, filtrosTodos, fraseActiva, fraseAgregar, limiteCambiar, modCiudad, seguroVisible, sinActivo, sinAgregar, subAgregar, subEstado, subFusionar, subMover, subNombre, subSeparar, topeCargoDealer, etiquetaGuardar } from "./acciones-catalogo";
 import type { ResAdm } from "./acciones-colas";
 import { ConfirmarMotivo, Toast, useAncho, useToast, type Confirmar, type NotaPara } from "./Colas";
@@ -28,10 +30,13 @@ type Ciudad = { id: string; name: string; status: string; negocios: number; on: 
 type Limite = { key: string; mods: string[]; label: Bi; help: Bi | null; unidad: Bi; min: number; max: number; def: number; v: number };
 export type DatosCatalogo = {
   tab: string; puede: boolean;
+  encender?: boolean; // CA-4 · cat:encender (0523, solo Admin): encender la experiencia de una categoría y cambiar el tipo de una subcategoría
   sub?: SubExp; // A2 · la ficha «Experiencia y servicios» de una subcategoría (?s=)
   cats?: { id: string; es: string; icon: string; op_kind: string | null; line: string | null; subs: number; off: number; negocios: number; pro: number; filtros: number; filtros_off: number }[];
   cat?: { id: string; es: string; en: string; icon: string; op_kind: string | null; line: { es: string; en: string } | null; title: string | null; capitulos: number; slug: string;
-    subs: { id: string; es: string; en: string; status: string; n: number; equipo: boolean; reason: string | null; into_id: string | null; into_es: string | null; plantillas: number; perfil: boolean }[];
+    subs: { id: string; es: string; en: string; status: string; n: number; equipo: boolean; reason: string | null; into_id: string | null; into_es: string | null; plantillas: number; perfil: boolean; tipo: string | null }[];
+    // CA-4 · La experiencia por subcategoría (catalog_on), sus familias, sus tipos de negocio y cuántos perfiles usan una familia encendida.
+    catalogOn: boolean; familias: FamiliaAdmin[]; tipos: TipoAdmin[]; perfiles: number;
     negocios: { id: string; name: string; plan: string; verified: boolean; cover: string | null }[]; rapidos: string[]; historial: Hist;
     // 9n · activa por ciudad, «Publica tu negocio» (plantilla de horario y ejemplos) y las categorías a donde se puede mover una subcategoría
     ciudades: Ciudad[]; onb: { horario?: DiaP[] | null; ph_nombre?: Bi; ph_item?: Bi }; otras: { id: string; es: string; en: string }[] };
@@ -114,8 +119,13 @@ export function Catalogo({ d }: { d: DatosCatalogo }) {
     const c = d.cat, cN = en ? c.en || c.es : c.es, vivas = c.subs.filter((s) => s.status === "on"), quitadas = c.subs.filter((s) => s.status === "off"), fusionadas = c.subs.filter((s) => s.status === "merged");
     const sN = (s: { es: string; en: string }) => (en ? s.en || s.es : s.es);
     // 9n · Editar, mover y fusionar: cada una dice a cuántos negocios afecta y pide motivo (la auditoría lo guarda en la misma transacción).
+    // CA-4 · Familias y tipos: nombre en el idioma de quien mira; los tipos encendidos son los que se pueden elegir.
+    const bN = (x: { name: Bi }) => (en ? x.name.en || x.name.es : x.name.es), tiposOn = c.tipos.filter((t) => t.on), tipoN = (k: string | null) => { const t = c.tipos.find((x) => x.key === k); return t ? bN(t) : null; };
     const accionesSub = (s: (typeof vivas)[number]) => [
       { l: E2("Experiencia y servicios", "Experience and services"), icon: "grid", onClick: () => ir({ s: s.id }) },
+      ...(d.encender && tiposOn.length ? [{ l: E2("Tipo de negocio", "Business type"), icon: "filter", onClick: () => setConf({ titulo: E2(`Tipo de negocio de «${s.es}»`, `Business type of “${sN(s)}”`),
+        sub: E2(`Afecta a ${s.n} ${s.n === 1 ? "negocio" : "negocios"}: los que no tienen el tipo forzado cambian de flujo al momento (lo que piden, cómo se reserva). La auditoría guarda cuántos cambian.`, `Affects ${nNeg(s.n)}: those without a forced type change flow right away (what they ask, how booking works). The audit log keeps how many change.`),
+        peligro: s.n > 0, cta: E2("Cambiar el tipo", "Change the type"), elegir: { label: E2("TIPO DE NEGOCIO", "BUSINESS TYPE"), items: tiposOn.map((t) => ({ k: t.key, l: bN(t) })), ini: s.tipo ?? undefined }, nota: "interna", hacer: (m, e) => subTipo(s.id, e ?? "", m) }) }] : []),
       { l: E2("Editar", "Edit"), icon: "edit", onClick: () => setConf({ titulo: E2(`Nombre de «${s.es}»`, `Name of “${sN(s)}”`), sub: E2(`Afecta a ${s.n} ${s.n === 1 ? "negocio" : "negocios"}: la etiqueta cambia de nombre en su página, en Buscar y en Publica tu negocio. Español y, después de «/», inglés.`, `Affects ${nNeg(s.n)}: the tag gets the new name on their page, in Search and in List your business. Spanish and, after “/”, English.`),
         cta: E2("Guardar", "Save"), valor: { k: E2("NOMBRE · ES / EN", "NAME · ES / EN"), ini: `${s.es} / ${s.en || s.es}`, max: 130 }, nota: "interna", hacer: (m, _e, v) => subNombre(s.id, v, m) }) },
       { l: E2("Mover", "Move"), icon: "right", onClick: () => setConf({ titulo: E2(`Mover «${s.es}»`, `Move “${sN(s)}”`), sub: E2(`Afecta a ${s.n} ${s.n === 1 ? "negocio" : "negocios"}: conservan la etiqueta y su categoría; la subcategoría sale en la que elijas. Su código (${s.id}) no cambia.`, `Affects ${nNeg(s.n)}: they keep the tag and their category; the subcategory shows in the one you pick. Its code (${s.id}) doesn’t change.`),
@@ -134,6 +144,58 @@ export function Catalogo({ d }: { d: DatosCatalogo }) {
       return { key: k, icon: "edit", t: E2(t.es, t.en), s: v ? `${v.es} · ${v.en}` : "—", acts: d.puede ? [{ l: E2("Cambiar", "Change"), icon: "edit", onClick: () => setConf({ titulo: E2(t.es, t.en), sub: E2(sub.es, sub.en), cta: E2("Guardar", "Save"),
         valor: { k: E2("EJEMPLO · ES / EN", "EXAMPLE · ES / EN"), ini: v ? `${v.es} / ${v.en}` : "", max: 110 }, nota: "interna", hacer: (m, _e, val) => catEjemplo(c.id, k, val, m) }) }] : undefined };
     };
+    /* CA-4 · Experiencia por subcategoría (catalog_on), familias y tipos de negocio. Encender pide cat:encender, una familia encendida y un perfil (el
+       servidor lo vuelve a comprobar con la categoría bloqueada); apagar no borra nada. Comparado con Fresha y Vagaro (menú de servicios por tipo de
+       negocio), Square (artículos sugeridos con su unidad) y Yelp (atributos por categoría que edita el equipo). */
+    const famOn = c.familias.filter((f) => f.on).length, sinEnc = () => setToast(E2("Tu rol no enciende el catálogo ni cambia el tipo de negocio: lo hace un Admin.", "Your role can’t turn the catalog on or change the business type: an Admin does it."));
+    const nPerf = (n: number) => `${n} ${n === 1 ? E2("perfil", "profile") : E2("perfiles", "profiles")}`, nSub = (n: number) => `${n} ${n === 1 ? E2("subcategoría", "subcategory") : E2("subcategorías", "subcategories")}`;
+    const negCat = c.ciudades.reduce((n, x) => n + x.negocios, 0);
+    const nombreConf = (titulo: string, sub: string, ini: Bi, max: number, fn: (m: string, v: string) => Promise<ResAdm>): Confirmar => ({ titulo, sub, cta: E2("Guardar", "Save"),
+      valor: { k: E2("NOMBRE · ES / EN", "NAME · ES / EN"), ini: `${ini.es} / ${ini.en || ini.es}`, max: 2 * max + 3 }, nota: "interna", hacer: (m, _e, v) => fn(m, v) });
+    const ordenActs = (i: number, n: number, nombre: string, mover: (dir: 1 | -1, m: string) => Promise<ResAdm>) => [
+      ...(i > 0 ? [{ l: E2("Subir", "Up"), onClick: () => setConf({ titulo: E2(`Subir «${nombre}»`, `Move “${nombre}” up`), cta: E2("Cambiar el orden", "Change the order"), nota: "interna", hacer: (m) => mover(-1, m) }) }] : []),
+      ...(i < n - 1 ? [{ l: E2("Bajar", "Down"), icon: "chevronDown", onClick: () => setConf({ titulo: E2(`Bajar «${nombre}»`, `Move “${nombre}” down`), cta: E2("Cambiar el orden", "Change the order"), nota: "interna", hacer: (m) => mover(1, m) }) }] : [])];
+    const expBloques: Bloque[] = [
+      { type: "group", k: E2("EXPERIENCIA POR SUBCATEGORÍA", "EXPERIENCE BY SUBCATEGORY") },
+      { type: "rows", items: [{ key: "exp", icon: "grid", t: E2("Experiencia por subcategoría", "Experience by subcategory"),
+        s: `${c.catalogOn ? E2("Encendida", "On") : E2("Apagada", "Off")} · ${famOn} ${famOn === 1 ? E2("familia encendida", "family on") : E2("familias encendidas", "families on")} · ${nPerf(c.perfiles)}${!c.catalogOn && (!famOn || !c.perfiles) ? E2(" · para encenderla hace falta una familia y un perfil", " · turning it on needs a family and a profile") : ""}`,
+        tag: c.catalogOn ? null : E2("APAGADA", "OFF"), tone: "danger", tgOn: c.catalogOn,
+        onTg: !d.encender ? sinEnc : c.catalogOn
+          ? () => setConf({ titulo: E2(`Apagar la experiencia por subcategoría de ${c.es}`, `Turn off the experience by subcategory for ${cN}`), peligro: negCat > 0, cta: E2("Apagar", "Turn off"), 
+            sub: E2(`Afecta a ${nNeg(negCat)}: la página y el panel vuelven a lo de antes. Nada se borra: perfiles, servicios sugeridos y lo que cada negocio creó se quedan.`, `Affects ${nNeg(negCat)}: the page and the panel go back to how they were. Nothing is deleted: profiles, suggested services and what each business created stay.`),
+            nota: "interna", hacer: (m) => catExperiencia(c.id, false, m) })
+          : () => setConf({ titulo: E2(`Encender la experiencia por subcategoría de ${c.es}`, `Turn on the experience by subcategory for ${cN}`), cta: E2("Encender", "Turn on"), 
+            sub: E2(`Afecta a ${nNeg(negCat)}: cada subcategoría con perfil usa su botón, sus formas de cobrar y sus sugeridos, y sin precio no se vende. Hace falta al menos una familia encendida y un perfil.`, `Affects ${nNeg(negCat)}: each subcategory with a profile uses its button, its ways to charge and its suggestions, and nothing sells without a price. It needs at least one family on and one profile.`),
+            nota: "interna", hacer: (m) => catExperiencia(c.id, true, m) }) }] },
+      { type: "group", k: `${E2("FAMILIAS", "FAMILIES")} · ${famOn}/${c.familias.length}` },
+      { type: "note", tone: "info", icon: "grid", t: E2("Cada perfil elige una familia encendida de su categoría. Una familia que usa algún perfil no se apaga; nada se borra.", "Each profile picks a family that is on in its category. A family a profile uses can’t be turned off; nothing is deleted.") },
+      ...(d.puede ? [{ type: "acts", items: [{ l: E2("Agregar familia", "Add family"), v: "action", icon: "plus", onClick: () => setConf({ titulo: E2(`Nueva familia en ${c.es}`, `New family in ${cN}`), cta: E2("Agregar", "Add"), 
+        sub: E2("Entra al final. Su clave sale del nombre en español y no cambia al renombrar. Español y, después de «/», inglés.", "It goes at the end. Its key comes from the Spanish name and doesn’t change when renamed. Spanish and, after “/”, English."),
+        valor: { k: E2("NOMBRE · ES / EN", "NAME · ES / EN"), ini: "", max: 83 }, nota: "interna", hacer: (m, _e, v) => famAgregar(c.id, v, m) }) }] } as Bloque] : []),
+      c.familias.length ? { type: "rows", cols: desk ? "repeat(auto-fill,minmax(340px,1fr))" : undefined, items: c.familias.map((f, i) => ({
+        key: f.key, icon: "grid", t: bN(f), s: `${f.key} · ${nPerf(f.perfiles)}${f.name.en !== f.name.es ? ` · ${en ? f.name.es : f.name.en}` : ""}`, dim: !f.on, tag: f.on ? null : E2("APAGADA", "OFF"), tone: "danger", tgOn: f.on, chev: false,
+        onTg: !d.puede ? sinPermiso : f.on
+          ? () => setConf({ titulo: E2(`¿Apagar la familia «${f.name.es}»?`, `Turn off the “${bN(f)}” family?`), cta: E2("Apagar", "Turn off"), 
+            sub: f.perfiles ? E2(`La usan ${nPerf(f.perfiles)}: no se puede apagar hasta cambiarlos de familia.`, `${nPerf(f.perfiles)} use it: it can’t be turned off until they move to another family.`) : E2("Nadie la usa. Deja de poder elegirse.", "No one uses it. It can no longer be picked."), nota: "interna", hacer: (m) => famEstado(c.id, f.key, false, m) })
+          : () => setConf({ titulo: E2(`¿Por qué vuelve la familia «${f.name.es}»?`, `Why is the “${bN(f)}” family coming back?`), cta: E2("Encender", "Turn on"), nota: "interna", hacer: (m) => famEstado(c.id, f.key, true, m) }),
+        acts: d.puede ? [{ l: E2("Renombrar", "Rename"), icon: "edit", onClick: () => setConf(nombreConf(E2(`Nombre de la familia «${f.name.es}»`, `Name of the “${bN(f)}” family`), E2(`Lo ven el equipo y el negocio. La clave (${f.key}) no cambia.`, `The team and the business see it. The key (${f.key}) doesn’t change.`), f.name, 40, (m, v) => famNombre(c.id, f.key, v, m))) },
+          ...ordenActs(i, c.familias.length, bN(f), (dir, m) => famMover(c.id, f.key, dir, m))] : undefined,
+      })) } : { type: "empty", icon: "grid", t: E2("Sin familias", "No families"), s: E2("Agrega la primera para poder crear perfiles.", "Add the first one to be able to create profiles.") },
+      ...(c.tipos.length ? [
+        { type: "group", k: `${E2("TIPOS DE NEGOCIO", "BUSINESS TYPES")} · ${tiposOn.length}/${c.tipos.length}` } as Bloque,
+        { type: "note", tone: "info", icon: "filter", t: E2("El tipo decide el flujo de cada negocio (lo que pide, cómo se reserva). Se renombran, se ordenan y se apagan; las claves no cambian. El tipo de cada subcategoría lo cambia un Admin desde la lista de arriba.", "The type decides each business’s flow (what it asks, how booking works). They can be renamed, reordered and turned off; keys don’t change. An Admin changes each subcategory’s type from the list above.") } as Bloque,
+        { type: "rows", cols: desk ? "repeat(auto-fill,minmax(340px,1fr))" : undefined, items: c.tipos.map((t, i) => ({
+          key: t.key, icon: "filter", t: bN(t), s: `${t.key} · ${nSub(t.subs)}${t.forzados ? ` · ${t.forzados} ${t.forzados === 1 ? E2("negocio forzado", "forced business") : E2("negocios forzados", "forced businesses")}` : ""}${t.defecto ? E2(" · por defecto", " · default") : ""}`,
+          dim: !t.on, tag: t.on ? null : E2("APAGADO", "OFF"), tone: "danger", tgOn: t.on, chev: false,
+          onTg: !d.puede ? sinPermiso : t.on
+            ? () => setConf({ titulo: E2(`¿Apagar el tipo «${t.name.es}»?`, `Turn off the “${bN(t)}” type?`), cta: E2("Apagar", "Turn off"), 
+              sub: t.defecto ? E2("Es el tipo por defecto: no se apaga.", "It is the default type: it can’t be turned off.") : t.subs || t.forzados ? E2(`Lo tienen ${nSub(t.subs)} y ${nNeg(t.forzados)} con el tipo forzado: no se puede apagar hasta cambiarlos.`, `${nSub(t.subs)} and ${nNeg(t.forzados)} with a forced type have it: it can’t be turned off until they change.`) : E2("Nadie lo tiene. Deja de poder elegirse.", "No one has it. It can no longer be picked."),
+              nota: "interna", hacer: (m) => tipoEstado(c.id, t.key, false, m) })
+            : () => setConf({ titulo: E2(`¿Por qué vuelve el tipo «${t.name.es}»?`, `Why is the “${bN(t)}” type coming back?`), cta: E2("Encender", "Turn on"), nota: "interna", hacer: (m) => tipoEstado(c.id, t.key, true, m) }),
+          acts: d.puede ? [{ l: E2("Renombrar", "Rename"), icon: "edit", onClick: () => setConf(nombreConf(E2(`Nombre del tipo «${t.name.es}»`, `Name of the “${bN(t)}” type`), E2(`Lo ven el equipo y el negocio. La clave (${t.key}) y el flujo no cambian.`, `The team and the business see it. The key (${t.key}) and the flow don’t change.`), t.name, 60, (m, v) => tipoNombre(c.id, t.key, v, m))) },
+            ...ordenActs(i, c.tipos.length, bN(t), (dir, m) => tipoMover(c.id, t.key, dir, m))] : undefined,
+        })) } as Bloque] : []),
+    ];
     return (
       <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 1120 }}>
         <span role="link" onClick={() => ir({ c: null })} {...tec(() => ir({ c: null }))} style={{ display: "flex", alignItems: "center", gap: 6, font: "700 13px Manrope,sans-serif", color: "var(--tl-action)", cursor: "pointer" }}><A.Icon name="chevronLeft" size={15} color="var(--tl-action)" />{E2("Catálogo", "Catalog")}</span>
@@ -143,11 +205,13 @@ export function Catalogo({ d }: { d: DatosCatalogo }) {
           { type: "kv", cols: desk ? 4 : 2, items: [{ k: E2("TRANSACCIÓN", "TRANSACTION"), v: tx[c.op_kind ?? ""] ?? "—" }, { k: E2("TESIS", "THESIS"), v: c.title ?? "—" }, { k: E2("FILTROS RÁPIDOS", "QUICK FILTERS"), v: c.rapidos.join(" · ") || "—" }, { k: E2("CAPÍTULOS", "CHAPTERS"), v: String(c.capitulos) }] },
           d.puede ? { type: "acts", items: [{ l: E2("Agregar subcategoría", "Add subcategory"), v: "action", icon: "plus", off: pend, onClick: () => setConf({
             titulo: E2(`Nueva subcategoría en ${c.es}`, `New subcategory in ${cN}`), sub: E2("Entra al final del listado y a Buscar. Escribe el nombre en español y, después de «/», en inglés.", "It goes at the end of the list and into Search. Write the name in Spanish and, after “/”, in English."), cta: E2("Agregar", "Add"),
-            valor: { k: E2("NOMBRE · ES / EN", "NAME · ES / EN"), ini: "", max: 120 }, nota: "interna", hacer: (m, _e, v) => subAgregar(c.id, v, m) }) }] } : null,
+            valor: { k: E2("NOMBRE · ES / EN", "NAME · ES / EN"), ini: "", max: 120 },
+            ...(tiposOn.length ? { elegir: { label: E2("TIPO DE NEGOCIO", "BUSINESS TYPE"), items: tiposOn.map((t) => ({ k: t.key, l: bN(t) })), ini: tiposOn.find((t) => t.defecto)?.key } } : {}),
+            nota: "interna", hacer: (m, e, v) => subAgregar(c.id, v, m, e) }) }] } : null,
           { type: "group", k: `${E2("SUBCATEGORÍAS", "SUBCATEGORIES")} · ${vivas.length}` },
         ].filter(Boolean) as Bloque[]} />
         <PanelBloques bloques={[{ type: "rows", cols: desk ? "repeat(auto-fill,minmax(340px,1fr))" : undefined, items: vivas.map((s) => ({
-          key: s.id, icon: "grid", t: sN(s), s: `${s.n} ${s.n === 1 ? E2("negocio", "business") : E2("negocios", "businesses")}${s.en !== s.es ? ` · ${en ? s.es : s.en}` : ""}${s.equipo ? E2(" · agregada por el equipo", " · added by the team") : ""}${s.id.startsWith(`${c.id}-`) ? "" : ` · ${s.id}`}${s.perfil ? ` · ${s.plantillas} ${s.plantillas === 1 ? E2("servicio sugerido", "suggested service") : E2("servicios sugeridos", "suggested services")}` : ""}`,
+          key: s.id, icon: "grid", t: sN(s), s: `${s.n} ${s.n === 1 ? E2("negocio", "business") : E2("negocios", "businesses")}${s.en !== s.es ? ` · ${en ? s.es : s.en}` : ""}${s.equipo ? E2(" · agregada por el equipo", " · added by the team") : ""}${s.id.startsWith(`${c.id}-`) ? "" : ` · ${s.id}`}${tipoN(s.tipo) ? ` · ${tipoN(s.tipo)}` : ""}${s.perfil ? ` · ${s.plantillas} ${s.plantillas === 1 ? E2("servicio sugerido", "suggested service") : E2("servicios sugeridos", "suggested services")}` : ""}`,
           m: s.n === 0 ? E2("SIN OFERTA", "NO LISTINGS") : undefined, mFg: "var(--tl-pro-ink)",
           acts: d.puede ? accionesSub(s) : accionesSub(s).slice(0, 1),
         })) }]} />
@@ -159,6 +223,7 @@ export function Catalogo({ d }: { d: DatosCatalogo }) {
           key: s.id, icon: "filter", t: sN(s), s: `${E2("Fusionada en", "Merged into")} «${s.into_es ?? "—"}» · ${s.n} ${s.n === 1 ? E2("negocio pasó", "business moved") : E2("negocios pasaron", "businesses moved")}${s.reason ? ` · ${s.reason}` : ""}`, dim: true,
           acts: d.puede ? [{ l: E2("Separar", "Split"), v: "action", icon: "check", onClick: () => setConf({ titulo: E2(`¿Separar «${s.es}»?`, `Split “${sN(s)}”?`), sub: E2(`Vuelve a los ${s.n} ${s.n === 1 ? "negocio" : "negocios"} que la tenían y sus sinónimos vuelven como estaban.`, `It goes back to the ${nNeg(s.n)} that had it and its synonyms go back as they were.`), cta: E2("Separar", "Split"), nota: "interna", hacer: (m) => subSeparar(s.id, m) }) }] : undefined,
         })) }]} /> : null}
+        <PanelBloques bloques={expBloques} />
         <PanelBloques bloques={[{ type: "group", k: E2("ACTIVA POR CIUDAD", "ON BY CITY") }, { type: "rows", cols: desk ? "repeat(auto-fill,minmax(340px,1fr))" : undefined, items: c.ciudades.map((x) =>
           filaCiudad(x, { es: c.es, en: cN }, nNeg(x.negocios), { es: "dejan de salir en la página de la categoría, en Negocios y en Buscar, y nadie publica uno nuevo de esta categoría ahí. Sus fichas se conservan.", en: "they stop showing on the category page, in Businesses and in Search, and no one can list a new one of this category there. Their listings are kept." },
             (encender, m) => catCiudad(c.id, x.id, encender, m))) }]} />
