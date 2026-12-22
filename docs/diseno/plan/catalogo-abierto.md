@@ -122,3 +122,6 @@ despacho) y las preguntas nuevas al cliente fuera de las de hoy (`ask`): el voca
      Solo con el motor que las cobra; si no lo hay, el sugerido espera.
   5. Unidad de los platos: `acciones-menu.ts` guarda siempre «u»; «por libra» y «por persona» se pierden al editar y el cliente no lo ve (35 platos).
   6. Opciones que elige el cliente, secciones, sinónimos para Buscar, botones propios y lo que se le pide al cliente.
+  7. **Sugerido apagado:** la base ya lo admite (`service_templates.status = 'off'`); falta que el generador lo lea del JSON. Lo pide la condición del fundador al aprobar
+     las 9 listas que faltaban (22 dic, «Apruebo las 9», dicho en la sesión que organiza el trabajo): **lo que necesita abogado no se carga encendido**
+     (`carga/necesita-abogado.md`). Guardián: lo de ese archivo entra apagado, y encenderlo en el Super Admin pide motivo.
