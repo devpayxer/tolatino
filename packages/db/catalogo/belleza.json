@@ -5763,26 +5763,6 @@
      }
     },
     {
-     "key": "lifting_con_tinte",
-     "es": "Lifting con tinte",
-     "en": "Lash lift with tint",
-     "desc": {
-      "es": "Curvado de las pestañas naturales con tinte oscuro para dar más color y definición.",
-      "en": "Curl on natural lashes with dark tint for added color and definition."
-     },
-     "kind": "fijo",
-     "dur": 75,
-     "preguntas": [
-      {
-       "es": "¿Tienes alergia a tintes o pegamentos?",
-       "en": "Are you allergic to dyes or glues?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Lifting de pestañas"
-     }
-    },
-    {
      "key": "lifting_con_keratina",
      "es": "Lifting con keratina",
      "en": "Keratin lash lift",
@@ -5803,26 +5783,6 @@
      }
     },
     {
-     "key": "tinte_de_pestanas",
-     "es": "Tinte de pestañas",
-     "en": "Lash tint",
-     "desc": {
-      "es": "Tinte en las pestañas naturales para darles color más oscuro sin usar máscara.",
-      "en": "Tint applied to natural lashes for a darker color without mascara."
-     },
-     "kind": "fijo",
-     "dur": 20,
-     "preguntas": [
-      {
-       "es": "¿Tienes alergia a tintes?",
-       "en": "Are you allergic to dyes?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Cejas y tinte"
-     }
-    },
-    {
      "key": "laminado_de_cejas",
      "es": "Laminado de cejas",
      "en": "Brow lamination",
@@ -5836,26 +5796,6 @@
       {
        "es": "¿Te has depilado o hecho algo en las cejas hace poco?",
        "en": "Have you waxed or treated your brows recently?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Cejas y tinte"
-     }
-    },
-    {
-     "key": "laminado_de_cejas_con_tinte",
-     "es": "Laminado de cejas con tinte",
-     "en": "Brow lamination with tint",
-     "desc": {
-      "es": "Laminado de cejas con tinte para dar más color y definición a la forma.",
-      "en": "Brow lamination with tint for extra color and definition."
-     },
-     "kind": "fijo",
-     "dur": 60,
-     "preguntas": [
-      {
-       "es": "¿Tienes alergia a tintes?",
-       "en": "Are you allergic to dyes?"
       }
      ],
      "fuera": {
@@ -5880,26 +5820,6 @@
      ],
      "fuera": {
       "seccion": "Combos"
-     }
-    },
-    {
-     "key": "tinte_de_cejas",
-     "es": "Tinte de cejas",
-     "en": "Brow tint",
-     "desc": {
-      "es": "Tinte en las cejas para darles más color y definición, con duración de varias semanas.",
-      "en": "Tint applied to the brows for added color and definition lasting several weeks."
-     },
-     "kind": "fijo",
-     "dur": 20,
-     "preguntas": [
-      {
-       "es": "¿Tienes alergia a tintes?",
-       "en": "Are you allergic to dyes?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Cejas y tinte"
      }
     },
     {
@@ -5958,6 +5878,108 @@
       "estado": "PA",
       "regla": "¿Lifting y laminado de cejas requieren licencia en PA o los puede hacer una técnica sin licencia de estética? Sin confirmar, no puse la marca licencia.",
       "campo": "dudas"
+     }
+    ],
+    "apagado_abogado": [
+     {
+      "key": "lifting_con_tinte",
+      "es": "Lifting con tinte",
+      "en": "Lash lift with tint",
+      "desc": {
+       "es": "Curvado de las pestañas naturales con tinte oscuro para dar más color y definición.",
+       "en": "Curl on natural lashes with dark tint for added color and definition."
+      },
+      "kind": "fijo",
+      "dur": 75,
+      "preguntas": [
+       {
+        "es": "¿Tienes alergia a tintes o pegamentos?",
+        "en": "Are you allergic to dyes or glues?"
+       }
+      ],
+      "fuera": {
+       "seccion": "Lifting de pestañas"
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "Es una duda, no una ley verificada: algunos estados podrían limitar los tintes en cejas y pestañas o pedir una licencia. Va al grupo más estricto hasta que un abogado lo revise.",
+       "razon": "Es una duda, no una ley verificada: algunos estados podrían limitar los tintes en cejas y pestañas o pedir una licencia. Va al grupo más estricto hasta que un abogado lo revise."
+      }
+     },
+     {
+      "key": "tinte_de_pestanas",
+      "es": "Tinte de pestañas",
+      "en": "Lash tint",
+      "desc": {
+       "es": "Tinte en las pestañas naturales para darles color más oscuro sin usar máscara.",
+       "en": "Tint applied to natural lashes for a darker color without mascara."
+      },
+      "kind": "fijo",
+      "dur": 20,
+      "preguntas": [
+       {
+        "es": "¿Tienes alergia a tintes?",
+        "en": "Are you allergic to dyes?"
+       }
+      ],
+      "fuera": {
+       "seccion": "Cejas y tinte"
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "Es una duda, no una ley verificada: algunos estados podrían limitar los tintes en cejas y pestañas o pedir una licencia. Va al grupo más estricto hasta que un abogado lo revise.",
+       "razon": "Es una duda, no una ley verificada: algunos estados podrían limitar los tintes en cejas y pestañas o pedir una licencia. Va al grupo más estricto hasta que un abogado lo revise."
+      }
+     },
+     {
+      "key": "laminado_de_cejas_con_tinte",
+      "es": "Laminado de cejas con tinte",
+      "en": "Brow lamination with tint",
+      "desc": {
+       "es": "Laminado de cejas con tinte para dar más color y definición a la forma.",
+       "en": "Brow lamination with tint for extra color and definition."
+      },
+      "kind": "fijo",
+      "dur": 60,
+      "preguntas": [
+       {
+        "es": "¿Tienes alergia a tintes?",
+        "en": "Are you allergic to dyes?"
+       }
+      ],
+      "fuera": {
+       "seccion": "Cejas y tinte"
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "Es una duda, no una ley verificada: algunos estados podrían limitar los tintes en cejas y pestañas o pedir una licencia. Va al grupo más estricto hasta que un abogado lo revise.",
+       "razon": "Es una duda, no una ley verificada: algunos estados podrían limitar los tintes en cejas y pestañas o pedir una licencia. Va al grupo más estricto hasta que un abogado lo revise."
+      }
+     },
+     {
+      "key": "tinte_de_cejas",
+      "es": "Tinte de cejas",
+      "en": "Brow tint",
+      "desc": {
+       "es": "Tinte en las cejas para darles más color y definición, con duración de varias semanas.",
+       "en": "Tint applied to the brows for added color and definition lasting several weeks."
+      },
+      "kind": "fijo",
+      "dur": 20,
+      "preguntas": [
+       {
+        "es": "¿Tienes alergia a tintes?",
+        "en": "Are you allergic to dyes?"
+       }
+      ],
+      "fuera": {
+       "seccion": "Cejas y tinte"
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "Es una duda, no una ley verificada: algunos estados podrían limitar los tintes en cejas y pestañas o pedir una licencia. Va al grupo más estricto hasta que un abogado lo revise.",
+       "razon": "Es una duda, no una ley verificada: algunos estados podrían limitar los tintes en cejas y pestañas o pedir una licencia. Va al grupo más estricto hasta que un abogado lo revise."
+      }
      }
     ]
    }
@@ -6048,46 +6070,6 @@
      "preguntas": [],
      "fuera": {
       "seccion": "Diseño y depilación"
-     }
-    },
-    {
-     "key": "tinte_de_cejas",
-     "es": "Tinte de cejas",
-     "en": "Brow tint",
-     "desc": {
-      "es": "Tinte en las cejas para darles más color y definición, con duración de varias semanas.",
-      "en": "Tint applied to the brows for added color and definition lasting several weeks."
-     },
-     "kind": "fijo",
-     "dur": 20,
-     "preguntas": [
-      {
-       "es": "¿Tienes alergia a tintes?",
-       "en": "Are you allergic to dyes?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Color y laminado"
-     }
-    },
-    {
-     "key": "henna_de_cejas",
-     "es": "Henna de cejas",
-     "en": "Henna brows",
-     "desc": {
-      "es": "Henna aplicada sobre la ceja y la piel para un color más lleno y un efecto sombreado.",
-      "en": "Henna applied over the brow and skin for fuller color and a shaded effect."
-     },
-     "kind": "fijo",
-     "dur": 40,
-     "preguntas": [
-      {
-       "es": "¿Tienes alergia a la henna o a tintes?",
-       "en": "Are you allergic to henna or dyes?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Color y laminado"
      }
     },
     {
@@ -6398,6 +6380,58 @@
       "regla": "¿Los menores de 18 con tutor pueden recibir microblading en PA, o se pone 18+ sin excepción?",
       "campo": "dudas"
      }
+    ],
+    "apagado_abogado": [
+     {
+      "key": "tinte_de_cejas",
+      "es": "Tinte de cejas",
+      "en": "Brow tint",
+      "desc": {
+       "es": "Tinte en las cejas para darles más color y definición, con duración de varias semanas.",
+       "en": "Tint applied to the brows for added color and definition lasting several weeks."
+      },
+      "kind": "fijo",
+      "dur": 20,
+      "preguntas": [
+       {
+        "es": "¿Tienes alergia a tintes?",
+        "en": "Are you allergic to dyes?"
+       }
+      ],
+      "fuera": {
+       "seccion": "Color y laminado"
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "Es una duda, no una ley verificada: algunos estados podrían limitar los tintes en cejas y pestañas o pedir una licencia. Va al grupo más estricto hasta que un abogado lo revise.",
+       "razon": "Es una duda, no una ley verificada: algunos estados podrían limitar los tintes en cejas y pestañas o pedir una licencia. Va al grupo más estricto hasta que un abogado lo revise."
+      }
+     },
+     {
+      "key": "henna_de_cejas",
+      "es": "Henna de cejas",
+      "en": "Henna brows",
+      "desc": {
+       "es": "Henna aplicada sobre la ceja y la piel para un color más lleno y un efecto sombreado.",
+       "en": "Henna applied over the brow and skin for fuller color and a shaded effect."
+      },
+      "kind": "fijo",
+      "dur": 40,
+      "preguntas": [
+       {
+        "es": "¿Tienes alergia a la henna o a tintes?",
+        "en": "Are you allergic to henna or dyes?"
+       }
+      ],
+      "fuera": {
+       "seccion": "Color y laminado"
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "Es una duda, no una ley verificada: algunos estados podrían limitar los tintes en cejas y pestañas o pedir una licencia. Va al grupo más estricto hasta que un abogado lo revise.",
+       "razon": "Es una duda, no una ley verificada: algunos estados podrían limitar los tintes en cejas y pestañas o pedir una licencia. Va al grupo más estricto hasta que un abogado lo revise."
+      }
+     }
     ]
    }
   },
@@ -6558,26 +6592,6 @@
      "fuera": {
       "seccion": "Cejas"
      }
-    },
-    {
-     "key": "tinte_de_cejas",
-     "es": "Tinte de cejas",
-     "en": "Brow tint",
-     "desc": {
-      "es": "Tinte en las cejas para darles más color y definición, con duración de varias semanas.",
-      "en": "Tint applied to the brows for added color and definition lasting several weeks."
-     },
-     "kind": "fijo",
-     "dur": 20,
-     "preguntas": [
-      {
-       "es": "¿Tienes alergia a tintes?",
-       "en": "Are you allergic to dyes?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Cejas"
-     }
     }
    ],
    "fuera": {
@@ -6602,7 +6616,34 @@
       "en": "Combos"
      }
     ],
-    "nota_perfil": "Reservar cita o llegar sin cita; todo es precio fijo y duración corta, con combos por zona."
+    "nota_perfil": "Reservar cita o llegar sin cita; todo es precio fijo y duración corta, con combos por zona.",
+    "apagado_abogado": [
+     {
+      "key": "tinte_de_cejas",
+      "es": "Tinte de cejas",
+      "en": "Brow tint",
+      "desc": {
+       "es": "Tinte en las cejas para darles más color y definición, con duración de varias semanas.",
+       "en": "Tint applied to the brows for added color and definition lasting several weeks."
+      },
+      "kind": "fijo",
+      "dur": 20,
+      "preguntas": [
+       {
+        "es": "¿Tienes alergia a tintes?",
+        "en": "Are you allergic to dyes?"
+       }
+      ],
+      "fuera": {
+       "seccion": "Cejas"
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "Es una duda, no una ley verificada: algunos estados podrían limitar los tintes en cejas y pestañas o pedir una licencia. Va al grupo más estricto hasta que un abogado lo revise.",
+       "razon": "Es una duda, no una ley verificada: algunos estados podrían limitar los tintes en cejas y pestañas o pedir una licencia. Va al grupo más estricto hasta que un abogado lo revise."
+      }
+     }
+    ]
    }
   },
   {
@@ -7081,33 +7122,6 @@
      }
     },
     {
-     "key": "microdermoabrasion",
-     "es": "Microdermoabrasión",
-     "en": "Microdermabrasion",
-     "desc": {
-      "es": "Exfoliación del rostro con equipo de cristales o punta de diamante para una piel más lisa a la vista.",
-      "en": "Face exfoliation with a crystal or diamond-tip device for smoother-looking skin."
-     },
-     "kind": "fijo",
-     "dur": 45,
-     "preguntas": [
-      {
-       "es": "¿Estás embarazada o tienes la piel muy irritada hoy?",
-       "en": "Are you pregnant or is your skin very irritated today?"
-      },
-      {
-       "es": "¿Usas retinol o ácidos o tuviste mucho sol en la última semana?",
-       "en": "Do you use retinol or acids, or had a lot of sun in the past week?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Con equipo",
-      "marcas": [
-       "licencia"
-      ]
-     }
-    },
-    {
      "key": "facial_con_luz_led",
      "es": "Facial con luz LED",
      "en": "LED light facial",
@@ -7314,6 +7328,38 @@
        "porque": "Si un equipo de este tipo lo puede operar cualquier esteticista o solo con supervisión cambia por estado; en la duda de salud, abogado.",
        "razon": "Si un equipo de este tipo lo puede operar cualquier esteticista o solo con supervisión cambia por estado; en la duda de salud, abogado."
       }
+     },
+     {
+      "key": "microdermoabrasion",
+      "es": "Microdermoabrasión",
+      "en": "Microdermabrasion",
+      "desc": {
+       "es": "Exfoliación del rostro con equipo de cristales o punta de diamante para una piel más lisa a la vista.",
+       "en": "Face exfoliation with a crystal or diamond-tip device for smoother-looking skin."
+      },
+      "kind": "fijo",
+      "dur": 45,
+      "preguntas": [
+       {
+        "es": "¿Estás embarazada o tienes la piel muy irritada hoy?",
+        "en": "Are you pregnant or is your skin very irritated today?"
+       },
+       {
+        "es": "¿Usas retinol o ácidos o tuviste mucho sol en la última semana?",
+        "en": "Do you use retinol or acids, or had a lot of sun in the past week?"
+       }
+      ],
+      "fuera": {
+       "seccion": "Con equipo",
+       "marcas": [
+        "licencia"
+       ]
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "Es una duda, no una ley verificada: si puede hacerla una esteticista o pide supervisión médica podría cambiar por estado. Va al grupo más estricto hasta que un abogado lo revise.",
+       "razon": "Es una duda, no una ley verificada: si puede hacerla una esteticista o pide supervisión médica podría cambiar por estado. Va al grupo más estricto hasta que un abogado lo revise."
+      }
      }
     ],
     "normas": [
@@ -7442,33 +7488,6 @@
      ],
      "fuera": {
       "seccion": "Tratamientos"
-     }
-    },
-    {
-     "key": "microdermoabrasion",
-     "es": "Microdermoabrasión",
-     "en": "Microdermabrasion",
-     "desc": {
-      "es": "Exfoliación del rostro con equipo de cristales o punta de diamante para una piel más lisa a la vista.",
-      "en": "Face exfoliation with a crystal or diamond-tip device for smoother-looking skin."
-     },
-     "kind": "fijo",
-     "dur": 45,
-     "preguntas": [
-      {
-       "es": "¿Estás embarazada o tienes la piel muy irritada hoy?",
-       "en": "Are you pregnant or is your skin very irritated today?"
-      },
-      {
-       "es": "¿Usas retinol o ácidos o tuviste mucho sol en la última semana?",
-       "en": "Do you use retinol or acids, or had a lot of sun in the past week?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Tratamientos",
-      "marcas": [
-       "licencia"
-      ]
      }
     },
     {
@@ -7647,6 +7666,38 @@
        "grupo": "abogado",
        "porque": "Es peeling sobre piel con brotes (acné), cerca de tratar una condición de la piel; en salud, en la duda, abogado. No es claro que baste la licencia.",
        "razon": "Es peeling sobre piel con brotes (acné), cerca de tratar una condición de la piel; en salud, en la duda, abogado. No es claro que baste la licencia."
+      }
+     },
+     {
+      "key": "microdermoabrasion",
+      "es": "Microdermoabrasión",
+      "en": "Microdermabrasion",
+      "desc": {
+       "es": "Exfoliación del rostro con equipo de cristales o punta de diamante para una piel más lisa a la vista.",
+       "en": "Face exfoliation with a crystal or diamond-tip device for smoother-looking skin."
+      },
+      "kind": "fijo",
+      "dur": 45,
+      "preguntas": [
+       {
+        "es": "¿Estás embarazada o tienes la piel muy irritada hoy?",
+        "en": "Are you pregnant or is your skin very irritated today?"
+       },
+       {
+        "es": "¿Usas retinol o ácidos o tuviste mucho sol en la última semana?",
+        "en": "Do you use retinol or acids, or had a lot of sun in the past week?"
+       }
+      ],
+      "fuera": {
+       "seccion": "Tratamientos",
+       "marcas": [
+        "licencia"
+       ]
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "Es una duda, no una ley verificada: si puede hacerla una esteticista o pide supervisión médica podría cambiar por estado. Va al grupo más estricto hasta que un abogado lo revise.",
+       "razon": "Es una duda, no una ley verificada: si puede hacerla una esteticista o pide supervisión médica podría cambiar por estado. Va al grupo más estricto hasta que un abogado lo revise."
       }
      }
     ],
@@ -7845,39 +7896,6 @@
      }
     },
     {
-     "key": "masaje_prenatal",
-     "es": "Masaje prenatal",
-     "en": "Prenatal massage",
-     "desc": {
-      "es": "Masaje adaptado al embarazo, solo con el visto bueno de tu médico; no es tratamiento médico.",
-      "en": "Massage adapted to pregnancy, only with your doctor's approval; not a medical treatment."
-     },
-     "kind": "fijo",
-     "dur": 60,
-     "preguntas": [
-      {
-       "es": "¿Ya tienes el visto bueno de tu médico para el masaje?",
-       "en": "Do you already have your doctor's approval for massage?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Masajes",
-      "grupos": [
-       {
-        "k": "tiempo",
-        "es": "Duración",
-        "en": "Length"
-       }
-      ],
-      "marcas": [
-       "licencia"
-      ],
-      "marcas_en_espera": [
-       "consulta_previa"
-      ]
-     }
-    },
-    {
      "key": "masaje_de_espalda_y_hombros",
      "es": "Masaje de espalda y hombros",
      "en": "Back and shoulder massage",
@@ -8030,6 +8048,46 @@
       "estado": "PA",
       "regla": "El masaje no es tratamiento médico; el prenatal solo con visto bueno del médico; en PA el masaje requiere licencia de terapeuta de masaje.",
       "campo": "sensible"
+     }
+    ],
+    "apagado_abogado": [
+     {
+      "key": "masaje_prenatal",
+      "es": "Masaje prenatal",
+      "en": "Prenatal massage",
+      "desc": {
+       "es": "Masaje adaptado al embarazo, solo con el visto bueno de tu médico; no es tratamiento médico.",
+       "en": "Massage adapted to pregnancy, only with your doctor's approval; not a medical treatment."
+      },
+      "kind": "fijo",
+      "dur": 60,
+      "preguntas": [
+       {
+        "es": "¿Ya tienes el visto bueno de tu médico para el masaje?",
+        "en": "Do you already have your doctor's approval for massage?"
+       }
+      ],
+      "fuera": {
+       "seccion": "Masajes",
+       "grupos": [
+        {
+         "k": "tiempo",
+         "es": "Duración",
+         "en": "Length"
+        }
+       ],
+       "marcas": [
+        "licencia"
+       ],
+       "marcas_en_espera": [
+        "consulta_previa"
+       ]
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "Es una duda, no una ley verificada: toca un embarazo y podría pedir formación o autorización médica. Va al grupo más estricto hasta que un abogado lo revise.",
+       "razon": "Es una duda, no una ley verificada: toca un embarazo y podría pedir formación o autorización médica. Va al grupo más estricto hasta que un abogado lo revise."
+      }
      }
     ]
    }
@@ -8771,39 +8829,6 @@
        "licencia"
       ]
      }
-    },
-    {
-     "key": "masaje_postoperatorio",
-     "es": "Masaje postoperatorio",
-     "en": "Post-op massage",
-     "desc": {
-      "es": "Masaje suave después de una cirugía estética, solo con el visto bueno de tu médico; no es tratamiento médico.",
-      "en": "Gentle massage after cosmetic surgery, only with your doctor's approval; not a medical treatment."
-     },
-     "kind": "fijo",
-     "dur": 60,
-     "preguntas": [
-      {
-       "es": "¿Ya tienes el visto bueno de tu médico para el masaje?",
-       "en": "Do you already have your doctor's approval for massage?"
-      }
-     ],
-     "fuera": {
-      "seccion": "Postoperatorio",
-      "grupos": [
-       {
-        "k": "tiempo",
-        "es": "Duración",
-        "en": "Length"
-       }
-      ],
-      "marcas": [
-       "licencia"
-      ],
-      "marcas_en_espera": [
-       "consulta_previa"
-      ]
-     }
     }
    ],
    "fuera": {
@@ -8876,6 +8901,44 @@
        "grupo": "abogado",
        "porque": "Los equipos de compresión pueden ser aparatos médicos y quién puede operarlos cambia por estado; es salud y hay que interpretar la ley.",
        "razon": "Los equipos de compresión pueden ser aparatos médicos y quién puede operarlos cambia por estado; es salud y hay que interpretar la ley."
+      }
+     },
+     {
+      "key": "masaje_postoperatorio",
+      "es": "Masaje postoperatorio",
+      "en": "Post-op massage",
+      "desc": {
+       "es": "Masaje suave después de una cirugía estética, solo con el visto bueno de tu médico; no es tratamiento médico.",
+       "en": "Gentle massage after cosmetic surgery, only with your doctor's approval; not a medical treatment."
+      },
+      "kind": "fijo",
+      "dur": 60,
+      "preguntas": [
+       {
+        "es": "¿Ya tienes el visto bueno de tu médico para el masaje?",
+        "en": "Do you already have your doctor's approval for massage?"
+       }
+      ],
+      "fuera": {
+       "seccion": "Postoperatorio",
+       "grupos": [
+        {
+         "k": "tiempo",
+         "es": "Duración",
+         "en": "Length"
+        }
+       ],
+       "marcas": [
+        "licencia"
+       ],
+       "marcas_en_espera": [
+        "consulta_previa"
+       ]
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "Es una duda, no una ley verificada: es sobre una cirugía reciente y podría contar como atención de salud. Va al grupo más estricto hasta que un abogado lo revise.",
+       "razon": "Es una duda, no una ley verificada: es sobre una cirugía reciente y podría contar como atención de salud. Va al grupo más estricto hasta que un abogado lo revise."
       }
      }
     ],

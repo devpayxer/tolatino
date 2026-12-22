@@ -18,7 +18,7 @@ que ya publicaron).
 ## Revisar una categoría cargada y apagada
 La lista de una categoría se carga **apagada**: ningún negocio ni cliente ve nada nuevo, y el equipo la revisa entera aquí antes de encenderla. Hoy está así
 **Hogar**: 10 familias, 58 subcategorías con su experiencia y 586 servicios sugeridos; y **Belleza**: 9 familias, 33 subcategorías y 396 servicios sugeridos
-(65 apagados: 13 piden permiso y 52 los revisa un abogado).
+(76 apagados: 13 piden permiso y 63 los revisa un abogado).
 1. En Catálogo abre la categoría. La nota **Cargada y apagada** lo dice; debajo están sus **Familias** y, en **Sugeridos apagados**, los que no se pueden encender
    todavía, cada uno con el permiso que pide y el motivo.
 2. En la lista de subcategorías, cada una dice cuántos servicios sugeridos tiene, cuántos apagados y su familia. Abre **Experiencia y servicios** para ver cómo se
@@ -68,7 +68,7 @@ of businesses already listed).
 ### Review a category that is loaded and off
 A category’s list is loaded **off**: no business or customer sees anything new, and the team reviews all of it here before turning it on. **Home** is like
 this today: 10 families, 58 subcategories with their experience and 586 suggested services; so is **Beauty**: 9 families, 33 subcategories and 396 suggested
-services (65 off: 13 need a permit and 52 are under legal review).
+services (76 off: 13 need a permit and 63 are under legal review).
 1. In Catalog open the category. The **Loaded and off** note says so; below it are its **Families** and, under **Suggestions that are off**, the ones that can’t be
    turned on yet, each with the permit it needs and the reason.
 2. In the subcategory list, each one says how many suggested services it has, how many are off and its family. Open **Experience and services** to see how it
