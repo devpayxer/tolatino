@@ -323,14 +323,17 @@ export async function devueltoPorDoorDash(opId: string): Promise<boolean> {
 /* ── Totales (siempre de la base) ── */
 /* 9n-4 · mas: lo que el peso real pasa lo retenido (sin el OK del cliente no se cobra ni se marca listo); extra: lo que se retuvo con ese OK. */
 export type Totales = { est: number; real: number; sub: number; tax: number; envio: number; ret: number;
-  /* BO · El cargo de servicio y el de pedido pequeño congelados al pedir (solo con tarjeta). Se cobran solo si se vendió algo (sub real > 0). */
+  /* BO, DF · El cargo de servicio y el de pedido pequeño (solo con tarjeta) sobre lo que de verdad se recibe: el menor entre el que vio al pedir y la misma cuenta
+     con la regla de ese pedido (la base: cargos_de_lo_recibido, 0557). Nunca suben. Ya cobrado: los que se cobraron (payments.service_cents). */
   servicio: number; pequeno: number; regla: string | null; cobrado: number; liberado: number; tarjeta: string | null; pendiente: boolean; extra: number; mas: number;
   /* 9v (sexta tanda) · Lo que sigue retenido en la tarjeta y lo devuelto de lo cobrado (la pantalla de un pedido que no se dio dice lo que pasó). */
   retenido: number; devuelto: number };
 async function totales(c: Q, opId: string): Promise<Totales> {
-  const r = (await c.query<{ svc: number; peq: number; regla: string | null; est: number; sub: number; tax: number; envio: number; ret: number; xtra: number; cob: number; lib: number; tarjeta: string | null; pend: boolean; sigue: number; dev: number }>(
-    `select coalesce((o.details->>'est_cents')::int, o.total_cents) as est, coalesce(sum(l.final_cents), 0)::int as sub, coalesce(sum(round(l.final_cents * l.tax_pct / 100)), 0)::int as tax,
-            coalesce(o.delivery_cents, 0) as envio, o.service_fee_cents as svc, o.small_order_fee_cents as peq, o.margin_rule_id::text as regla,
+  const r = (await c.query<{ svc: number; peq: number; vioSvc: number; vioPeq: number; anotado: number; regla: string | null; est: number; sub: number; tax: number; envio: number; ret: number; xtra: number; cob: number; lib: number; tarjeta: string | null; pend: boolean; sigue: number; dev: number }>(
+    `select z.*, k.servicio as svc, k.pequeno as peq from (
+     select coalesce((o.details->>'est_cents')::int, o.total_cents) as est, coalesce(sum(l.final_cents), 0)::int as sub, coalesce(sum(round(l.final_cents * l.tax_pct / 100)), 0)::int as tax,
+            coalesce(o.delivery_cents, 0) as envio, o.service_fee_cents as "vioSvc", o.small_order_fee_cents as "vioPeq", o.margin_rule_id::text as regla,
+            (select coalesce(sum(y.service_cents), 0)::int from payments y where y.operation_id = o.id and y.kind in ('full', 'extra') and y.status in ('captured', 'partially_refunded', 'refunded')) as anotado,
             (select coalesce(sum(p.held_cents), 0)::int from payments p where p.operation_id = o.id and p.kind in ('full', 'extra')) as ret,
             (select coalesce(sum(p.held_cents), 0)::int from payments p where p.operation_id = o.id and p.kind = 'extra') as xtra,
             (select coalesce(sum(p.amount_cents), 0)::int from payments p where p.operation_id = o.id and p.kind in ('full', 'extra') and p.status in ('captured', 'partially_refunded', 'refunded')) as cob,
@@ -339,10 +342,12 @@ async function totales(c: Q, opId: string): Promise<Totales> {
             exists (select 1 from payments p where p.operation_id = o.id and p.kind in ('full', 'extra') and p.status = 'held') as pend,
             (select coalesce(sum(p.held_cents), 0)::int from payments p where p.operation_id = o.id and p.kind in ('full', 'extra') and p.status = 'held') as sigue,
             (select coalesce(sum(p.refunded_cents), 0)::int from payments p where p.operation_id = o.id and p.kind in ('full', 'extra')) as dev
-       from operations o left join operation_lines l on l.operation_id = o.id where o.id = $1::bigint group by o.id`, [opId])).rows[0]!;
-  const servicio = r.sub > 0 ? r.svc : 0, pequeno = r.sub > 0 ? r.peq : 0;
-  const real = r.sub + r.tax + r.envio + servicio + pequeno;
-  return { est: r.est, real, sub: r.sub, tax: r.tax, envio: r.envio, servicio, pequeno, regla: r.regla, ret: r.ret, cobrado: r.cob, liberado: r.lib, tarjeta: r.tarjeta, pendiente: r.pend, extra: r.xtra, mas: r.ret > 0 ? Math.max(0, real - r.ret) : 0, retenido: r.sigue, devuelto: r.dev };
+       from operations o left join operation_lines l on l.operation_id = o.id where o.id = $1::bigint group by o.id) z cross join lateral cargos_de_lo_recibido(z.regla::bigint, z."vioSvc", z."vioPeq", z.sub) k`, [opId])).rows[0]!;
+  // Ya cobrado, la cuenta no se vuelve a hacer: los cargos son los que se anotaron con el cobro. Sin nada recibido no se cobra nada: tampoco el envío.
+  const cerrado = r.cob > 0 && !r.pend, igual = !cerrado || r.anotado === r.svc + r.peq;
+  const servicio = igual ? r.svc : Math.min(r.vioSvc, r.anotado), pequeno = igual ? r.peq : Math.min(r.vioPeq, r.anotado - servicio), envio = r.sub > 0 || cerrado ? r.envio : 0;
+  const real = r.sub + r.tax + envio + servicio + pequeno;
+  return { est: r.est, real, sub: r.sub, tax: r.tax, envio, servicio, pequeno, regla: r.regla, ret: r.ret, cobrado: r.cob, liberado: r.lib, tarjeta: r.tarjeta, pendiente: r.pend, extra: r.xtra, mas: r.ret > 0 ? Math.max(0, real - r.ret) : 0, retenido: r.sigue, devuelto: r.dev };
 }
 
 /* ── Cobrar lo real y liberar el resto (idempotente; repararMercado reintenta si la pasarela falla) ──
@@ -358,9 +363,12 @@ export async function liquidarMercado(opId: string, quien: Acceso = { sistema: "
   const t = await txAcceso(quien, (c) => totales(c, opId)), retenido = P.reduce((n, p) => n + p.held, 0);
   // Lo ya cobrado de esta orden (un reintento después de una captura a medias) cuenta: nunca se cobra dos veces lo mismo.
   let resto = Math.max(0, Math.min(t.real, t.ret) - t.cobrado);
-  // BO · La comisión con la regla que el pedido congeló (comisionDeRegla) + el cargo de servicio y el pequeño del cliente (enteros a To'Latino).
-  const cargos = t.servicio + t.pequeno;
-  const feeTot = Math.min(await comisionDeRegla(db(), "merc", Math.min(t.sub, resto), t.regla) + cargos, resto);
+  // BO, DF · La comisión con la regla que el pedido congeló (comisionDeRegla) + los cargos del cliente sobre lo que recibe (totales; enteros a To'Latino).
+  // Con una de las dos retenciones ya cobrada (un reintento), la comisión y los cargos que ya quedaron anotados en ella cuentan: el pedido lleva los suyos una vez.
+  const ya = t.cobrado > 0 ? (await qAcceso<{ fee: number; svc: number }>(quien, `select coalesce(sum(fee_cents), 0)::int as fee, coalesce(sum(service_cents), 0)::int as svc from payments where operation_id = $1::bigint and kind in ('full', 'extra') and status in ('captured', 'partially_refunded', 'refunded')`, [opId])).rows[0]! : { fee: 0, svc: 0 };
+  const cargos = Math.max(0, t.servicio + t.pequeno - ya.svc);
+  let feeTot = Math.min(await comisionDeRegla(db(), "merc", Math.min(t.sub, resto), t.regla) + cargos, resto);
+  if (t.cobrado > 0) feeTot = Math.min(Math.max(0, await comisionDeRegla(db(), "merc", Math.min(t.sub, resto + t.cobrado), t.regla) - (ya.fee - ya.svc)) + cargos, resto);
   // M4 · La parte del application_fee que es del cliente (cargos) se reparte entre las retenciones en la misma proporción que el fee: así la fila «extra»
   // también anota su parte (service_cents) y el panel no la cuenta como comisión del negocio.
   const svcTot = Math.min(cargos, feeTot);

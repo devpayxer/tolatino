@@ -16,7 +16,7 @@ Un negocio de la categoría Mayoristas vende por caja, saco, bulto, cubeta o pal
 | Caso | Qué pasa |
 |---|---|
 | Aceptas | Se cobra la tarjeta (si paga en el local, no se cobra en la app). |
-| Tengo menos | Solo antes de aceptar y una vez. El cliente decide; sin su OK, vence. |
+| Tengo menos | Solo antes de aceptar y una vez. El cliente decide; sin su OK, vence. El cargo de servicio que él paga a To'Latino baja con las cajas (6 cajas de $17 llevan $4.99; con 2, $2.72); tu comisión se calcula sobre lo que queda. |
 | Faltó algo después de aceptar | Una vez por producto; se devuelve esa caja con su impuesto. Lo hace el dueño o quien lleva los pagos. |
 | Cancelas uno aceptado | Con motivo; se le devuelve todo. Dueño o pagos. |
 | No contestas a tiempo | El pedido vence. |
@@ -46,7 +46,8 @@ Wholesaler businesses sell by the case with quantity prices and a minimum order.
 3. Orders show under **Today › Wholesale**: **Accept**, **I have fewer** or **I can't**, then the packing and delivery steps.
 
 ### What happens in each case
-Accepting charges the card. «I have fewer» works once, before accepting. Missing cases and cancellations refund the customer and are done by the owner or
+Accepting charges the card. «I have fewer» works once, before accepting: the service fee the customer pays To'Latino goes down with the cases (6 cases at $17 carry $4.99; with 2, $2.72) and your
+commission is calculated on what is left. Missing cases and cancellations refund the customer and are done by the owner or
 whoever handles payments. You deliver with your own team; alcohol and tobacco cannot be sold wholesale.
 
 ### The fee

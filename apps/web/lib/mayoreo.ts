@@ -1,8 +1,9 @@
 import "server-only";
 import type { PoolClient } from "pg";
 import { ponerAcceso, qAcceso } from "./acceso-db";
-import { anotarDevolucionPago, devDeLaLlave, ejecutarDevolucionPago, registrarRetencion, retenerPedido, soltarSuelta, tarjetaDe, type Retenida } from "./cobros";
+import { anotarDevolucionPago, bajarLoRetenido, devDeLaLlave, ejecutarDevolucionPago, registrarRetencion, retenerPedido, soltarSuelta, tarjetaDe, type Retenida } from "./cobros";
 import { cfgSql } from "./config";
+import { CONTROL_OK } from "./visible-publico";
 import { db, tx, type AlGuardar } from "./db";
 import { dineroAlCancelar, type DevCancelar } from "./devolucion-cancelar";
 import { diasEspeciales, rangosDia, type Semana } from "./dias-especiales";
@@ -26,6 +27,7 @@ import { base, dirEntrega, topeFree } from "./pedir";
    - Precio, escalón, oferta, impuesto, mínimo, envío, cargos y comisión salen de la base. Lo que la persona vio (el precio de cada línea y el total) solo se
      compara: si no coincide, no se pide ni se retiene.
    - Candados: primero el cobro (payments), después la operación, siempre (tomar()).
+   - DF · Con menos cajas el cargo de servicio baja con ellas (cargos_de_lo_recibido, 0557) y nunca sube; lo que falta después de cobrar no lo mueve.
    - operations.total_cents es lo que se pidió y no cambia; con menos cajas, lo que se cobra es details.est_cents (solo baja) y payments.amount_cents.
    - Lo lleva el mayorista: nunca un repartidor ni DoorDash (la base lo rechaza). Guardián mayoreoPrecioDeLaBase. */
 type Bi = { es: string; en: string };
@@ -112,7 +114,7 @@ const leerCajas = async (c: Q, negocio: string, tz: string, userId: string | nul
           (i.sell and not i.in_store_only and i.status = 'live' and i.stock_mode <> 'day' and i.age_min = 0 and i.alcohol_class is null and i.restricted is null and not ${AGOTADO_SQL("i", "$2")}) as puede,
           ${GRUPOS_MERC_SQL("i")} as g, m.empaque, m.trae::float as trae, m.unidad, m.sueltas, m.min_cajas as min, m.escalones
      from items i join item_mayoreo m on m.item_id = i.id and m.enabled
-    where i.business_id = $1 and i.module = 'shop' and i.removed_at is null and ($4::bigint[] is null or i.id = any($4::bigint[])) order by i.sort, i.id limit 300${ids ? " for update of i" : ""}`, [negocio, tz, userId, ids])).rows;
+    where i.business_id = $1 and i.module = 'shop' and i.removed_at is null and ${CONTROL_OK("i")} and ($4::bigint[] is null or i.id = any($4::bigint[])) order by i.sort, i.id limit 300${ids ? " for update of i" : ""}`, [negocio, tz, userId, ids])).rows;
 
 export type CajaVista = { id: string; nombre: Bi; foto: string | null; cents: number; oferta: number | null; was: number | null /* el precio de siempre, solo cuando la oferta en vivo lo baja */; escalones: Escalon[]; porUnidad: number; empaque: string; trae: number; unidad: Bi; sueltas: boolean; min: number; tax: number;
   quedan: number | null; puede: boolean; grupos: GrupoMerc[] };
@@ -310,7 +312,7 @@ const ev = (c: Q, op: string, kind: string, actor: "user" | "member" | "system",
   c.query(`insert into operation_events (operation_id, kind, actor, actor_id, note) values ($1::bigint, $2, $3, $4::uuid, $5::jsonb)`, [op, kind, actor, quien, JSON.stringify(note)]);
 
 /* ── El candado: primero el cobro, después la operación. Lo que se mira, con la hora de después de esperar ── */
-type Op = { id: string; numero: string; status: string; stage: string | null; detalle: string | null; modo: string; pago: string; uid: string; biz: string; aTiempo: boolean; enSuDia: boolean; envio: number; cargos: number; servicio: number; bp: number; est: number; hecho: Date | null };
+type Op = { id: string; numero: string; status: string; stage: string | null; detalle: string | null; modo: string; pago: string; uid: string; biz: string; aTiempo: boolean; enSuDia: boolean; envio: number; bp: number; est: number; hecho: Date | null };
 async function tomar(c: PoolClient, numero: string, f: { negocio: string } | { userId: string } | { sistema: true }): Promise<Op | null> {
   await ponerAcceso(c, { sistema: "mayoreo" });
   const id = NUM.test(numero) ? (await c.query<{ id: string }>(`select id::text from operations where number = $1 and mayoreo and ($2::text is null or business_id = $2) and ($3::uuid is null or user_id = $3::uuid)`,
@@ -320,7 +322,7 @@ async function tomar(c: PoolClient, numero: string, f: { negocio: string } | { u
   await c.query(`select 1 from operations where id = $1::bigint for update`, [id]);
   return (await c.query<Op>(
     `select o.id::text, o.number as numero, o.status, o.stage, o.status_detail as detalle, o.mode as modo, o.pay_mode as pago, o.user_id::text as uid, o.business_id as biz, o.respond_by > clock_timestamp() as "aTiempo",
-            (clock_timestamp() at time zone ci.timezone)::date >= e.fecha as "enSuDia", o.delivery_cents as envio, o.service_fee_cents + o.small_order_fee_cents as cargos, o.service_fee_cents as servicio, o.mayoreo_bp as bp,
+            (clock_timestamp() at time zone ci.timezone)::date >= e.fecha as "enSuDia", o.delivery_cents as envio, o.mayoreo_bp as bp,
             coalesce((o.details->>'est_cents')::int, o.total_cents) as est, o.done_at as hecho
        from operations o join operation_encargos e on e.operation_id = o.id join cities ci on ci.id = o.city_id where o.id = $1::bigint`, [id])).rows[0] ?? null;
 }
@@ -328,8 +330,12 @@ type LineaDb = { id: string; nombre: Bi; q: number; unit: number; tax: number; s
 const lineasDe = async (c: Q, op: string) => (await c.query<LineaDb>(
   `select l.id::text, l.name as nombre, l.qty as q, l.unit_price_cents as unit, l.tax_pct::float as tax, l.status as st, m.q_pedida as pedida, m.q_propuesta as propuesta, m.q_falta as falta, m.empaque
      from operation_lines l join operation_line_mayoreo m on m.line_id = l.id where l.operation_id = $1::bigint order by l.id`, [op])).rows;
-/* El total con otras cantidades: las cajas y su impuesto; el envío y los cargos, los que ya vio. */
-const totalCon = (o: Pick<Op, "envio" | "cargos">, L: LineaDb[], q: (l: LineaDb) => number) => { const s = sumar(L.map((l) => ({ q: q(l), unit: l.unit, tax: l.tax }))); return { sub: s.sub, total: s.sub + s.tax + o.envio + o.cargos }; };
+/* El total con otras cantidades: las cajas y su impuesto, el envío que ya vio y los cargos sobre lo que recibe (la base: cargos_de_lo_recibido). */
+const totalCon = async (c: Q, o: Pick<Op, "id" | "envio">, L: LineaDb[], q: (l: LineaDb) => number) => {
+  const s = sumar(L.map((l) => ({ q: q(l), unit: l.unit, tax: l.tax })));
+  const cargos = (await c.query<{ n: number }>(`select k.servicio + k.pequeno as n from operations o cross join lateral cargos_de_lo_recibido(o.margin_rule_id, o.service_fee_cents, o.small_order_fee_cents, $2::int) k where o.id = $1::bigint`, [o.id, s.sub])).rows[0]!.n;
+  return { sub: s.sub, cargos, total: s.sub + s.tax + o.envio + cargos };
+};
 
 /* ── El mayorista ── */
 export type PasoMayoreo = "aceptar" | "rechazar" | "armar" | "listo" | "salio" | "entregado";
@@ -391,7 +397,7 @@ export async function proponerMenos(negocio: string, numero: string, hay: { line
     for (const l of L) if (typeof q(l) !== "number" || !Number.isInteger(q(l)) || q(l) < 0 || q(l) > l.pedida) return no(`De «${l.nombre.es}» pidieron ${l.pedida}: pon cuántas tienes, de 0 a ${l.pedida}.`, `They ordered ${l.pedida} of “${l.nombre.en}”: enter how many you have, 0 to ${l.pedida}.`);
     if (L.every((l) => q(l) === l.pedida)) return no("Baja la cantidad de lo que no tienes, o acepta el pedido.", "Lower the quantity of what you do not have, or accept the order.");
     if (L.every((l) => q(l) === 0)) return no("Si no tienes nada de lo que pidió, contesta que no puedes.", "If you have none of it, answer that you cannot.");
-    const t = totalCon(o, L, q).total;
+    const t = (await totalCon(c, o, L, q)).total;
     for (const l of L) await c.query(`update operation_line_mayoreo set q_propuesta = $2 where line_id = $1::bigint`, [l.id, q(l)]);
     await c.query(`update operations set status_detail = 'menos', answered_at = now(), respond_by = least(now() + make_interval(hours => ${cfgSql("mayoreo_responder_h")}::int), scheduled_at - interval '1 hour'),
       details = details || jsonb_build_object('menos_cents', $2::int), updated_at = now() where id = $1::bigint`, [o.id, t]);
@@ -421,14 +427,13 @@ export async function decidirMenos(userId: string, numero: string, si: boolean, 
     const o = await tomar(c, numero, { userId });
     if (!o) return NO_ES;
     if (o.status !== "pending" || !o.aTiempo || o.detalle !== "menos") return CAMBIO;
-    const L = await lineasDe(c, o.id), t = totalCon(o, L, (l) => l.propuesta ?? l.pedida);
+    const L = await lineasDe(c, o.id), t = await totalCon(c, o, L, (l) => l.propuesta ?? l.pedida);
     if (visto !== t.total) return no("El total cambió. Revísalo y contesta otra vez.", "The total changed. Check it and answer again.");
     for (const l of L) {
       if (l.propuesta === 0) await c.query(`update operation_lines set status = 'out' where id = $1::bigint`, [l.id]);
       else if (l.propuesta != null && l.propuesta < l.q) await c.query(`update operation_lines set qty = $2, line_total_cents = unit_price_cents * $2 where id = $1::bigint`, [l.id, l.propuesta]);
     }
-    const fee = Math.min(comisionMayor(t.sub, o.bp) + o.cargos, t.total);
-    await c.query(`update payments set amount_cents = $2, fee_cents = $3, updated_at = now() where operation_id = $1::bigint and kind = 'full' and status = 'held'`, [o.id, t.total, fee]);
+    await bajarLoRetenido(c, o.id, t.total, comisionMayor(t.sub, o.bp) + t.cargos, t.cargos);
     await c.query(`update operations set status = 'confirmed', stage = 'accepted', status_detail = null, confirmed_at = now(), details = details || jsonb_build_object('est_cents', $2::int), updated_at = now() where id = $1::bigint`, [o.id, t.total]);
     await ev(c, o.id, "fewer_accepted", "user", userId, { es: `Aceptó con menos cajas · ${usd(t.total)}`, en: `Accepted with fewer cases · ${usd(t.total)}` });
     return { ok: true, id: o.id };

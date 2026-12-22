@@ -43,6 +43,7 @@ Fuentes leídas por el buscador el 22 dic, no página por página; lo que no se 
 | **WhatsGood** ([ejemplo de un mercado](https://patch.com/new-york/parkslope/park-slope-farmers-market-now-taking-orders)) | Se pide antes de un corte y se recoge el día de mercado; cada vendedor arma lo suyo | Corte, día de mercado, recoger por puesto | Pagar por adelantado (fuentes de 2020-21; hoy sin confirmar) |
 | **Farmish** ([cómo funciona](https://getfarmish.com/local-food-guide)) | Conecta con la granja; recogida y pago, directo con quien vende | Se paga en el puesto | Contacto suelto sin apartado |
 | **GrubMarket** ([software](https://www.grubmarket.com/hello/software/index.html)) | Mayoreo con varias unidades de medida y precios por cliente | Un producto con más de una unidad: la caja y lo que trae | Precio por cliente (LAUNCH) |
+| **Instacart y DoorDash** (el cargo de servicio; tomado de la decisión DF, no se leyó su página) | El cargo se recalcula sobre el total final del pedido | El cargo sobre lo que de verdad se recibe, con la regla del pedido | Que pueda subir: aquí nunca pasa del que la persona vio |
 
 ## Hoy
 - El pedido de Mercados vende por libra, unidad o plato y solo cantidades fijas: `lib/mercado.ts:57`, comprobadas en `:186`; la pantalla repite la lista (`n/[id]/Mercado.tsx:27`).
@@ -117,6 +118,7 @@ Fuentes leídas por el buscador el 22 dic, no página por página; lo que no se 
 | 4 | Cantidad entera de 1 a 99 y desde el mínimo de cajas; en un negocio sin mayoreo siguen las cantidades de hoy | dinero |
 | 5 | Mínimo del pedido en recoger y en entrega, sin contar impuesto ni envío | dinero |
 | 6 | «Tengo menos» baja cantidad, impuesto y comisión; conserva el escalón; nunca sube el total; lo que no hay no vuelve al inventario | dinero |
+| 6b | DF · El cargo de servicio es el menor entre el que vio y la cuenta sobre lo que recibe (regla del pedido, mínimo y tope); nunca sube; el de pedido pequeño no aparece; si falta todo, nada; lo que falta después de cobrar no lo mueve | dinero |
 | 7 | Comprador, factura y «aceptado» contra «cancelar» o «vencer»: un solo final, un solo cobro, una sola devolución | dinero |
 | 8 | Sobre el tope no hay tarjeta aunque la pida el teléfono; la retención más larga es ≤ 6 días | dinero |
 | 9 | Pago al recibir: sin comisión, sin cargo de servicio, y nunca aparece como cobrado por To'Latino | dinero |

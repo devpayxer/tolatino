@@ -167,14 +167,14 @@ const pago = async (id) => q1(`select status as st, amount_cents as monto, held_
     const v1 = await M.vistaMayoreo(A1, { negocio: B }), [l1, l2] = v1.lineas;
     ok(!(await M.proponerMenos(B, A1, [{ linea: l1.id, q: 9 }], DUENA)).ok && !(await M.proponerMenos(B, A1, [{ linea: l1.id, q: 0 }, { linea: l2.id, q: 0 }], DUENA)).ok && !(await M.proponerMenos(OTRO, A1, [{ linea: l1.id, q: 1 }], DUENA)).ok, 'más de lo pedido, nada de nada u otro negocio: no');
     r = await M.proponerMenos(B, A1, [{ linea: l1.id, q: 0 }, { linea: l2.id, q: 4 }], DUENA);
-    const k2 = cuenta([cola(4, 1600)]), nuevo = k2.sub + k2.tax + k1.serv + k1.peq;
+    const k2 = cuenta([cola(4, 1600)]), nuevo = k2.sub + k2.tax + Math.min(k1.serv, k2.serv) + Math.min(k1.peq, k2.peq); // DF · nunca más de lo que vio
     ok(r.ok && r.total === nuevo && (await op(A1)).status === 'pending' && ultimo('may_menos', A1)?.monto === `$${(nuevo / 100).toFixed(2)}`, `quedan 4 cajas de 10 y conservan los $16.00 que vio: ${(nuevo / 100).toFixed(2)}`);
     ok(!(await M.pasoMayoreo(B, A1, 'aceptar', DUENA)).ok && !(await M.proponerMenos(B, A1, [{ linea: l2.id, q: 3 }], DUENA)).ok, 'mientras el cliente decide, ni acepta ni cambia otra vez');
     ok(!(await M.decidirMenos(U, A1, true, nuevo - 1)).ok && !(await M.decidirMenos(U2, A1, true, nuevo)).ok, 'solo quien lo pidió, y con el total que vio');
     r = await M.decidirMenos(U, A1, true, nuevo);
     const o1 = await op(A1), p1 = await pago(a1.id);
     ok(r.ok && r.cobro === 'cobrado' && p1.monto === nuevo && p1.ret === k1.total && o1.status === 'confirmed' && o1.est === nuevo && o1.total === k1.total, 'dice que sí: se cobra solo el nuevo total, de lo que ya estaba retenido');
-    ok(p1.fee === C.comisionMayor(k2.sub, bp) + k1.serv + k1.peq && P.cobros.at(-1).fee === p1.fee, 'y la comisión baja con él');
+    ok(p1.fee === C.comisionMayor(k2.sub, bp) + p1.serv && p1.serv === Math.min(k1.serv, k2.serv) + Math.min(k1.peq, k2.peq) && P.cobros.at(-1).fee === p1.fee, 'y la comisión baja con él');
     ok((await quedan(COLA)) === antes - 10, 'las cajas que no hay no vuelven al inventario');
     ok((await no(q(`update operation_lines set qty = 9, line_total_cents = 14400 where id = $1::bigint`, [l2.id]))) && (await no(q(`update operations set details = details || '{"est_cents": 99999}' where id = $1::bigint`, [a1.id]), 'mayoreo_sube')), 'la base no deja subir la cantidad ni el total');
     r = await pedir([cola(8)]); const A2 = r.numero;
@@ -200,6 +200,25 @@ const pago = async (id) => q1(`select status as st, amount_cents as monto, held_
     const qa = await quedan(COLA); r = await M.cancelarMayoreoNegocio(B, A1, 'sin_existencias', DUENA);
     ok(r.ok && (await pago(a1.id)).dev === nuevo && P.devueltas.filter((x) => x.llave.startsWith(`ccx-${a1.id}`)).length === 1 && (await quedan(COLA)) === qa + 3, 'si después cancela, vuelve el resto del dinero una vez y al inventario solo las 3 que había');
     ok((await M.cancelarMayoreoNegocio(B, A1, 'otro', DUENA)).ok && (await pago(a1.id)).dev === nuevo, 'un segundo toque no devuelve otra vez');
+
+    console.log('DF · El cargo de servicio baja con las cajas, y nunca sube');
+    const PANC = await item('Pan en caja prd3', { cents: 500 }); await caja(PANC); cat.productos.push((await M.catalogoMayoreo(B, U)).productos.find((p) => p.id === PANC));
+    const TXA = cargarApp('apps/web/lib/admin-tx.ts', S), enTx = async (n) => (await TXA.listaTx({ id: DUENA, cities: [], ciudadesRol: [], puede: () => true }, { tab: 'may', st: [], q: n, pag: 1 })).filas[0];
+    // Pide n1 colas y n2 panes; hay h1 y h2. El cargo es el menor entre el que vio y el de lo que queda; todo cuadra.
+    for (const [que, n1, n2, h1, h2, serv, local] of [['baja en proporción', 6, 0, 2, 0, 272], ['falta un producto entero', 5, 1, 0, 1, 99], ['cae en el mínimo y no aparece el pedido pequeño', 0, 20, 0, 2, 99], ['sigue en el tope', 9, 0, 8, 0, 499], ['en el local no hay cargo', 6, 0, 2, 0, 0, 'efectivo']]) {
+      const ls = [...(n1 ? [cola(n1)] : []), ...(n2 ? [{ item: PANC, q: n2, visto: 500 }] : [])], ks = cuenta(ls, { local }), pp = await pedir(ls, { local }); if (!pp.ok) throw new Error(`${que}: ${JSON.stringify(pp)}`); const id = (await op(pp.numero)).id, v0 = await M.vistaMayoreo(pp.numero, { userId: U });
+      const hay = v0.lineas.map((z) => ({ linea: z.id, q: z.precio === 500 ? h2 : h1 })), rm = await M.proponerMenos(B, pp.numero, hay, DUENA), vm = await M.vistaMayoreo(pp.numero, { userId: U }), tx0 = await enTx(pp.numero);
+      const queda = h1 * (n1 ? cola(n1).visto : 0) + h2 * 500, tax = v0.lineas.reduce((a, z) => a + C.impuestoDe(hay.find((h) => h.linea === z.id).q * z.precio, z.tax), 0), total = queda + tax + serv;
+      const rd = await M.decidirMenos(U, pp.numero, true, total), v2 = await M.vistaMayoreo(pp.numero, { negocio: B }), f2 = await M.facturaMayoreo(pp.numero, { userId: U }), g = await pago(id), tx2 = await enTx(pp.numero), bpo = (await op(pp.numero)).bp, cob = P.cobros.at(-1);
+      ok(rm.ok && rm.total === total && vm.totalMenos === total && vm.servicio === ks.serv && tx0.servicio === ks.serv && rd.ok && v2.servicio === serv && v2.pequeno === 0 && v2.total === total && f2.cargos === serv && f2.total === total && tx2.servicio === serv && (await q1(`select mayoreo_debe($1::bigint) as n`, [id])).n === total && (await op(pp.numero)).est === total
+        && (local ? !g : g.monto === total && g.serv === serv && g.fee === C.comisionMayor(queda, bpo) + serv && cob.n === total && cob.fee === g.fee && g.monto - g.fee === queda + tax - C.comisionMayor(queda, bpo)), `${que}: vio ${(ks.serv / 100).toFixed(2)}, quedan ${(queda / 100).toFixed(2)} en cajas y el cargo es ${(serv / 100).toFixed(2)} (cobro, panel, factura y Transacciones)`);
+      if (que.startsWith('baja')) { // Lo que falta después de cobrar no mueve el cargo.
+        const lf = v2.lineas.find((z) => z.cajas > 0); await M.faltoMayoreo(B, pp.numero, lf.id, 1, DUENA); const v3 = await M.vistaMayoreo(pp.numero, { userId: U }), g3 = await pago(id);
+        ok(v3.servicio === serv && v3.total === total - C.devolucionDeFalta({ q: 2, unit: lf.precio, tax: lf.tax }, 1) && g3.serv === serv && g3.fee === g.fee, 'faltó una caja después de cobrar: vuelve la caja con su impuesto y el cargo queda como se cobró');
+      }
+      await M.cancelarMayoreoNegocio(B, pp.numero, 'otro', DUENA);
+    }
+    await q(`update item_mayoreo set enabled = false where item_id = $1::bigint`, [PANC]);
 
     console.log('M3 · Cancelar lo aceptado');
     r = await pedir([cola(10)]); const A4 = r.numero, a4 = await op(A4);

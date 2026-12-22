@@ -60,6 +60,20 @@ const casos = [
   [G, PL, "    await c.query(`select pg_advisory_xact_lock(hashtext('pedido:' || $1))`, [id]);\n", ''],
   [RL, S, "create policy acceso on compradores to tolatino_app\n  using (coalesce((select acceso_texto()) like 'sistema:%', false)", 'create policy acceso on compradores to tolatino_app\n  using ((select acceso_ve_todo())'],
   [RL, S, 'alter table operation_comprador force row level security;\n', ''],
+  // DF · El cargo de servicio baja con lo que de verdad se recibe y nunca sube.
+  [G, S, 'least(p_vio_servicio, k.servicio)', 'k.servicio'],
+  [G, S, 'least(p_vio_pequeno, k.pequeno)', 'k.pequeno'],
+  [G, S, 'from margin_rules r where r.id = p_regla', 'from margin_rules r where r.id = (select max(m.id) from margin_rules m)'],
+  [G, S, 'v.bajo, v.peq, p_recibido, true) k', 'v.bajo, v.peq, p_recibido, false) k'],
+  [G, S, 'cargos_de_lo_recibido(o.margin_rule_id, o.service_fee_cents, o.small_order_fee_cents, z.sub) k', 'cargos_de_lo_recibido(o.margin_rule_id, o.service_fee_cents, o.small_order_fee_cents, o.subtotal_cents) k'],
+  [G, L + 'mercado.ts', 'z."vioPeq", z.sub) k', 'z."vioPeq", z.est) k'],
+  [G, L + 'mercado.ts', 'igual = !cerrado || r.anotado === r.svc + r.peq', 'igual = true'],
+  [G, L + 'mercado.ts', 'envio = r.sub > 0 || cerrado ? r.envio : 0', 'envio = r.envio'],
+  [G, L + 'mercado.ts', 't.servicio + t.pequeno - ya.svc)', 't.servicio + t.pequeno)'],
+  [G, M, 'cargos_de_lo_recibido(o.margin_rule_id, o.service_fee_cents, o.small_order_fee_cents, $2::int) k', '(select o.service_fee_cents as servicio, o.small_order_fee_cents as pequeno where $2::int > 0) k'],
+  [G, M, 'comisionMayor(t.sub, o.bp) + t.cargos, t.cargos);', 'comisionMayor(t.sub, o.bp) + t.cargos, 0);'],
+  [G, L + 'cobros.ts', 'service_cents = least($4::int, $3::int, $2::int), updated_at', 'service_cents = $4::int, updated_at'],
+  [G, L + 'admin-tx.ts', '(select x.cargos from mayoreo_cuenta(o.id) x)', 'o.service_fee_cents'],
 ];
 let bien = 0, total = 0;
 const correr = (g) => {

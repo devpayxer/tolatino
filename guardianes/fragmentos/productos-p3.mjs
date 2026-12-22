@@ -40,7 +40,8 @@ export function mayoreoPrecioDeLaBase({ readFileSync, existsSync, falla, sinCome
   const de = fn(m, "decidirMenos"), fa = fn(m, "faltoMayoreo");
   pide(M, de, "await tomar(c, numero, { userId })", "menos cajas: contesta quien lo pidió");
   pide(M, de, "if (visto !== t.total) return", "menos cajas: con el total que vio");
-  pide(M, de, "set amount_cents = $2, fee_cents = $3", "menos cajas: baja lo que se cobra y la comisión");
+  pide(M, de, "await bajarLoRetenido(c, o.id, t.total,", "menos cajas: baja lo que se cobra y la comisión");
+  pide(CO, fn(sinComent(CO), "bajarLoRetenido"), "set amount_cents = $2, fee_cents = least($3::int, $2::int)", "menos cajas: baja lo que se cobra y la comisión");
   pide(M, fa, "const llave = `mfal-${lineaId}`;", "lo que faltó: una llave por línea");
   pide(M, fa, "if (l.falta) return", "lo que faltó: una sola vez");
   if (!antes(fa, "await anotarDevolucionPago(c,", "set q_falta = $2")) no(M, "lo que faltó y su devolución, en la misma transacción");
@@ -101,4 +102,18 @@ export function mayoreoPrecioDeLaBase({ readFileSync, existsSync, falla, sinCome
   const ap = sinComent(AP);
   for (const n of ["mayoreoFalto", "mayoreoCancelar"]) pide(AP, fn(ap, n), "if (!conDinero(a)) return SIN_DINERO;", `${n} devuelve dinero: dueño o pagos`);
   pide(AP, ap, "(await mismoOrigen()) && typeof id === \"string\" ? accesoPanel(id, parte) : null", "el panel: mismo sitio y miembro con esa parte");
+  // DF · El cargo de servicio baja con lo que de verdad se recibe y nunca sube: una sola cuenta, la de la base, para el mercado de siempre y el de mayoreo.
+  const mer = sinComent(ME), co = sinComent(CO), tx = sinComent(L + "admin-tx.ts");
+  for (const [x, t] of [["select least(p_vio_servicio, k.servicio), least(p_vio_pequeno, k.pequeno)", "el cargo nunca pasa del que la persona vio al pedir"], ["from margin_rules r where r.id = p_regla\n          union all select", "la regla es la que ese pedido congeló, leída por su número"],
+    ["from margen_vigente(null) f where p_regla is null) v", "sin regla de la ciudad, la de fábrica"], ["cross join lateral margen_cargos(v.bp, v.mn, v.mx, v.bajo, v.peq, p_recibido, true) k $$", "la cuenta es la de siempre (margen_cargos), con su mínimo y su tope"],
+    ["coalesce(sum(l.unit_price_cents * l.qty), 0)::int as sub from operation_lines l where l.operation_id = o.id and l.status = 'ok') z\n         cross join lateral cargos_de_lo_recibido(o.margin_rule_id, o.service_fee_cents, o.small_order_fee_cents, z.sub) k", "mayoreo: sobre las cajas que quedaron; lo que faltó después de cobrar no los mueve"]]) pide(S, s, x, `DF, la base: ${t}`);
+  const tots = fn(mer, "totales"), li = fn(mer, "liquidarMercado");
+  pide(ME, tots, 'cross join lateral cargos_de_lo_recibido(z.regla::bigint, z."vioSvc", z."vioPeq", z.sub) k', "DF · el mercado cobra los cargos sobre lo que recibe, con la regla del pedido");
+  pide(ME, tots, "cerrado = r.cob > 0 && !r.pend, igual = !cerrado || r.anotado === r.svc + r.peq", "DF · en lo ya cobrado los cargos son los que se cobraron");
+  pide(ME, tots, "envio = r.sub > 0 || cerrado ? r.envio : 0", "DF · si falta todo no se cobra nada, tampoco el envío");
+  pide(ME, li, "const cargos = Math.max(0, t.servicio + t.pequeno - ya.svc);", "DF · con dos retenciones los cargos del pedido van una sola vez");
+  pide(M, sinComent(M), "cargos_de_lo_recibido(o.margin_rule_id, o.service_fee_cents, o.small_order_fee_cents, $2::int) k where o.id = $1::bigint`, [o.id, s.sub])", "DF · «Tengo menos» calcula los cargos sobre lo que queda");
+  pide(M, fn(sinComent(M), "decidirMenos"), "await bajarLoRetenido(c, o.id, t.total, comisionMayor(t.sub, o.bp) + t.cargos, t.cargos);", "DF · con menos cajas bajan juntos el cobro, la comisión y la parte del cargo");
+  pide(CO, fn(co, "bajarLoRetenido"), "amount_cents = $2, fee_cents = least($3::int, $2::int), service_cents = least($4::int, $3::int, $2::int)", "DF · la parte del cargo nunca pasa del application_fee ni del cobro");
+  pide(L + "admin-tx.ts", tx, "case when o.mayoreo then (select x.cargos from mayoreo_cuenta(o.id) x) else coalesce((select sum(p4.service_cents)::int from payments p4 where o.kind = 'market_order'", "DF · Transacciones dice el cargo que de verdad se cobró");
 }

@@ -113,6 +113,11 @@ async function vendedorDelNegocio(c: Q, negocio: string): Promise<string | null>
 export async function vendedorDeOperacion(c: Q, opId: string): Promise<string | null> {
   return (await c.query<{ obo: string | null }>(`select stripe_on_behalf_of as obo from payments where operation_id = $1::bigint order by id limit 1`, [opId])).rows[0]?.obo ?? null;
 }
+/* DF · La persona aceptó menos antes del cobro: lo que se va a cobrar, la comisión y la parte del cargo de servicio bajan juntos en lo retenido. */
+export async function bajarLoRetenido(c: Q, opId: string, total: number, comision: number, servicio: number): Promise<void> {
+  await c.query(`update payments set amount_cents = $2, fee_cents = least($3::int, $2::int), service_cents = least($4::int, $3::int, $2::int), updated_at = now()
+    where operation_id = $1::bigint and kind = 'full' and status = 'held'`, [opId, total, comision, servicio]);
+}
 export async function registrarRetencion(c: Q, x: { opId: string; userId: string; negocio: string; city: string | null; total: number; comision: number; r: Extract<Retencion, { ok: true }>; pm?: string; kind?: "full" | "deposit" | "extra"; servicio?: number }) {
   // Seguridad · S-02 (0471) · El cobro y la tarjeta son de quien paga (RLS): ANTES de anotarlo, si la transacción aún no declara a nadie, declara a esa
   // persona (nunca cambia otra). Después del insert no servía: sin declaración, la base no deja escribir el cobro.

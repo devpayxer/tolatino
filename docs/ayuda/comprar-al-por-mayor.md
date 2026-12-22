@@ -22,9 +22,9 @@ Con más cajas puede bajar el precio («desde 5 cajas, $17»). Puede haber un m�
 | Con entrega | Solo con tarjeta, dentro de la zona del mayorista y en su mismo estado. |
 | El precio cambió antes de enviar | No se envía: se dice qué cambió y ves el total nuevo. |
 | El mayorista no contesta a tiempo | El pedido vence y la retención se suelta. |
-| **El negocio tiene menos** | Ves cuántas cajas hay y el nuevo total. **Lo quiero así** o **No, gracias**. Sin respuesta, vence y no se cobra. Cada caja conserva el precio que viste. |
+| **El negocio tiene menos** | Ves cuántas cajas hay y el nuevo total. **Lo quiero así** o **No, gracias**. Sin respuesta, vence y no se cobra. Cada caja conserva el precio que viste, y el cargo de servicio baja si lo que recibes es menos (nunca sube). Ejemplo: 6 cajas de $17 ($102) llevan $4.99 de cargo; si aceptas 2 ($34), el cargo queda en $2.72. |
 | Cancelas | Gratis mientras no contesten; ya aceptado, hasta 24 h antes de tu hora o hasta que empiece a armarse. |
-| Faltó una caja después de aceptar | Se te devuelve esa caja con su impuesto; la factura lo dice. |
+| Faltó una caja después de aceptar | Se te devuelve esa caja con su impuesto; la factura lo dice. El cargo de servicio queda como se cobró. |
 | Impuesto | Se cobra a todos y la factura lo separa. No hay compra exenta para reventa. |
 
 ## Preguntas
@@ -49,6 +49,7 @@ lower the price. There may be a minimum number of cases per item and a minimum o
 ### What happens in each case
 - Card: the total is **held** when you send and charged when the wholesaler accepts. At the store (cash or card): pickup only.
 - If a price changed, nothing is sent and you are told what changed.
-- **The business has fewer**: you see the new total and accept or decline; with no answer it expires and nothing is charged.
+- **The business has fewer**: you see the new total and accept or decline; with no answer it expires and nothing is charged. The service fee goes down if you get less
+  (it never goes up). Example: 6 cases at $17 ($102) carry a $4.99 fee; if you accept 2 ($34), the fee is $2.72.
 - Cancel free while unanswered; once accepted, up to 24 h before your time or until packing starts.
-- A case missing after acceptance is refunded with its tax. Tax is charged to everyone.
+- A case missing after acceptance is refunded with its tax; the service fee stays as charged. Tax is charged to everyone.
