@@ -6,7 +6,8 @@ _Pantallas: la página de un negocio de Profesionales › Servicios y Resumen. V
 - **El precio dice el total.** Un trámite de honorario fijo muestra el total y, aparte, el honorario y lo que se paga al
   gobierno: «$815 · HONORARIO $350 + GOBIERNO $465». En la hoja del servicio, **EL TOTAL** lo desglosa.
 - Consulta: «$75 · SE DESCUENTA SI LO CONTRATAS» o «Gratis». Por hora: «$200/hora · ESTIMADO 8–15 H». Por porcentaje:
-  «33 % · SOLO SI GANAS · SI NO, $0». «Se cotiza»: el total por escrito en la consulta.
+  «33 % · SOLO SI GANAS · SI NO, $0». «Se cotiza»: el total por escrito en la consulta. Si la oficina puso un precio de partida, lo ves
+  como «Desde $25 por página»: es el más bajo, no el total.
 - **Abogados, inmigración, notarios, impuestos y finanzas:** «Nadie te garantiza un resultado», la licencia verificada y lo que
   no puede hacer. En «¿Con quién?» cada persona sale con su licencia.
 - **Los demás** (reparación, imprenta, seguros, digital…): cuándo está listo, la garantía y «Nada se cobra sin tu OK».
@@ -29,6 +30,8 @@ _Pantallas: la página de un negocio de Profesionales › Servicios y Resumen. V
 - **Pasó la consulta** → **Mandar el total por escrito** (honorario, gobierno, horas estimadas, un extra opcional). El servidor
   calcula el total y el crédito de la consulta. Una versión nueva reemplaza a la anterior.
 - Cuando acepta: **Terminó el trámite**.
+- **Lo que vendes › Servicios:** en «Se cotiza» puedes poner desde cuánto y por cada qué (página, hora, copia…). En un servicio tuyo es
+  opcional: vacío, la página dice «Se cotiza». Un servicio de los sugeridos no sale en tu página hasta que le pones precio, también en «Se cotiza».
 
 ## English
 
@@ -36,7 +39,8 @@ _Pantallas: la página de un negocio de Profesionales › Servicios y Resumen. V
 - **The price shows the total.** A flat-fee case shows the total and, separately, the fee and what is paid to the government:
   «$815 · FEE $350 + GOVERNMENT $465». On the service sheet, **THE TOTAL** breaks it down.
 - Consultation: «$75 · CREDITED IF YOU HIRE» or «Free». Hourly: «$200/hour · ESTIMATE 8–15 H». Percentage: «33 % · ONLY IF YOU WIN · OTHERWISE
-  $0». «Quoted»: the total in writing at the consultation.
+  $0». «Quoted»: the total in writing at the consultation. If the office set a starting price, you see it as «From $25 per page»: it is the
+  lowest price, not the total.
 - **Lawyers, immigration, notaries, taxes and finance:** «Nobody can guarantee a result», the verified license and what they cannot do. In
   «With whom?» each person shows their license.
 - **Other professionals** (repairs, printing, insurance, digital…): when it is ready, the warranty and «Nothing is charged without your OK».
@@ -56,3 +60,5 @@ _Pantallas: la página de un negocio de Profesionales › Servicios y Resumen. V
 ### For the office (Dashboard › Today › the consultation)
 **Consultation done** → **Send the total in writing** (fee, government, estimated hours, an optional extra). The server calculates the total
 and the consultation credit; a new version replaces the old one. When accepted: **Case finished**.
+**What you sell › Services:** on a «Quoted» service you can set a starting price and what it is per (page, hour, copy…). On a service you
+created it is optional: left empty, the page says «Quoted». A suggested service does not show on your page until you set a price, also when it is «Quoted».
