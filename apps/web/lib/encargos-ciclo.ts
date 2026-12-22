@@ -7,26 +7,28 @@ import { usd } from "./dinero-comun";
 import { cancelarEncargo, devolverEncargo } from "./encargos";
 import { diaTexto, horaPared, momentoTexto } from "./encargos-comun";
 
-/* P-2 (DB; plan docs/diseno/plan/productos-p2.md) · La vida de un encargo de Comida después de enviarse (kind 'order'): cobrar al aceptar, cancelar, el paso
+/* P-2 (DB; plan docs/diseno/plan/productos-p2.md) · La vida de un encargo después de enviarse, sea un pedido o un apartado (lo dice la operación, no la categoría): cobrar al aceptar, cancelar, el paso
    a «En cocina» en su día, el recordatorio al negocio y TODOS sus avisos. Las reglas (fechas, cupo, plazos, devolución) son del motor, lib/encargos.ts.
    - Aceptar deja stage 'accepted' (pedidos › cambiarPaso) y cobra el total. Un «no» claro de la tarjeta lo deshace: no hay encargo aceptado sin cobro. Sin
      respuesta de la pasarela queda «cobro pendiente» y el barrido insiste.
    - Los avisos llevan la fecha y lo que de verdad pasó con el dinero; nunca el texto ni la foto. Guardián encargoConFecha. */
 type Bi = { es: string; en: string };
-type D = { id: string; numero: string; uid: string; cliente: string; biz: string; negocio: string; status: string; fecha: string; hora: string; responde: string | null; total: number };
+type D = { id: string; numero: string; uid: string; cliente: string; biz: string; negocio: string; status: string; fecha: string; hora: string; responde: string | null; total: number; apartado: boolean; sms: boolean };
 const DATO = `select o.id::text, o.number as numero, o.user_id::text as uid, coalesce(nullif(u.first_name, ''), '') as cliente, o.business_id as biz, b.name as negocio, o.status,
-          e.fecha::text as fecha, to_char(o.scheduled_at at time zone c.timezone, 'HH24:MI') as hora, to_char(o.respond_by at time zone c.timezone, 'YYYY-MM-DD HH24:MI') as responde, o.total_cents as total
+          e.fecha::text as fecha, to_char(o.scheduled_at at time zone c.timezone, 'HH24:MI') as hora, to_char(o.respond_by at time zone c.timezone, 'YYYY-MM-DD HH24:MI') as responde, o.total_cents as total, o.kind = 'hold' as apartado, coalesce((o.details->>'sms')::boolean, true) as sms
      from operations o join operation_encargos e on e.operation_id = o.id join users u on u.id = o.user_id join businesses b on b.id = o.business_id join cities c on c.id = o.city_id
-    where o.kind = 'order'`;
+    where true`;
 const porId = async (id: string): Promise<D | null> => (await db().query<D>(`${DATO} and o.id = $1::bigint`, [id])).rows[0] ?? null;
 const porNumero = async (n: string): Promise<D | null> => (await db().query<D>(`${DATO} and o.number = $1`, [n])).rows[0] ?? null;
 const conEspacio = (x: Bi): Bi => ({ es: ` ${x.es}`, en: ` ${x.en}` });
 const base = (d: D) => ({ negocio: d.negocio, num: d.numero, dia: diaTexto(d.fecha), hora: horaPared(d.hora) });
+/* A dónde lleva el aviso: la página del pedido (1051) o la del apartado (A-12). */
+const sitio = (d: D) => ({ cliente: `/${d.apartado ? "apartado" : "pedido"}/${d.numero}`, panel: `/panel/${d.biz}/hoy?det=${d.apartado ? "apt" : "ped"}:${d.numero}`, ref: [d.apartado ? "apartado" : "order", d.numero] as [string, string] });
 async function alCliente(d: D, tpl: string, x: Record<string, string | Bi> = {}) {
-  return (await import("./avisos")).avisar(d.uid, tpl, { ...base(d), ...x }, { href: `/pedido/${d.numero}`, ref: ["order", d.numero], unaVez: `${tpl}:${d.id}` });
+  return (await import("./avisos")).avisar(d.uid, tpl, { ...base(d), ...x }, { href: sitio(d).cliente, ref: sitio(d).ref, sinSms: !d.sms, unaVez: `${tpl}:${d.id}` });
 }
 async function alNegocio(d: D, tpl: string, x: Record<string, string | Bi> = {}) {
-  return (await import("./avisos")).avisarNegocio(d.biz, tpl, { ...base(d), ...x }, { href: `/panel/${d.biz}/hoy?det=ped:${d.numero}`, ref: ["order", d.numero], unaVez: `${tpl}:${d.id}` });
+  return (await import("./avisos")).avisarNegocio(d.biz, tpl, { ...base(d), ...x }, { href: sitio(d).panel, ref: sitio(d).ref, unaVez: `${tpl}:${d.id}` });
 }
 
 /* Entró un encargo: el negocio lo sabe, con su fecha y hasta cuándo contesta. */
@@ -46,6 +48,11 @@ export async function avisarPasoEncargo(numero: string, tpl: "ord_ok" | "ord_no"
 export async function avisarEncargoVencido(opId: string): Promise<void> {
   const d = await porId(opId);
   if (d) await alCliente(d, "enc_exp", { dinero: dineroAlCancelar(await devolverEncargo(opId, null)) });
+}
+/* Se entregó en el mostrador (lib/apartados-encargo.ts): cómo se comprobó quién lo recogió. Ya estaba cobrado. */
+export async function avisarEncargoRecogido(opId: string, como: Bi): Promise<void> {
+  const d = await porId(opId);
+  if (d) await alCliente(d, "enc_recogido", { como });
 }
 /* Lo canceló el negocio (lib/pedido-cancelar.ts). false = no es un encargo. */
 export async function avisarEncargoCanceladoNegocio(opId: string, motivo: Bi, dev: DevCancelar): Promise<boolean> {
@@ -108,7 +115,8 @@ export async function terminarAceptar(opId: string): Promise<CobroEncargo> {
     : { es: "Pagas en efectivo al recoger.", en: "You pay cash at pickup." }) });
   if (e === "cobrado" && (await una(`enc_cobrado:${opId}`))) {
     if (antes) await alCliente(d, "enc_cobro", { monto: usd(d.total) });
-    await (await import("./correo/recibos")).reciboPedido(opId);
+    const R = await import("./correo/recibos");
+    await (d.apartado ? R.reciboEncargoApartado(opId) : R.reciboPedido(opId));
   }
   return e;
 }
@@ -119,9 +127,9 @@ export async function prepararEncargos(): Promise<number> {
   return tx(async (c) => {
     const L = (await c.query<{ id: string }>(
       `with v as (select o.id from operation_encargos e join operations o on o.id = e.operation_id
-                   where e.prep_from <= now() and e.prep_from > now() - interval '90 days' and o.kind = 'order' and o.status = 'confirmed' and o.stage = 'accepted'
+                   where e.prep_from <= now() and e.prep_from > now() - interval '90 days' and o.status = 'confirmed' and o.stage = 'accepted'
                    order by e.prep_from, o.id limit 200 for update of o skip locked)
-       update operations o set stage = 'preparing', updated_at = now() from v where o.id = v.id and o.kind = 'order' returning o.id::text`)).rows;
+       update operations o set stage = 'preparing', updated_at = now() from v where o.id = v.id and o.kind in ('order', 'hold') returning o.id::text`)).rows;
     for (const x of L) await c.query(`insert into operation_events (operation_id, kind, actor, note) values ($1::bigint, 'preparing', 'system', $2::jsonb)`,
       [x.id, JSON.stringify({ es: "Empezó la preparación", en: "Preparation started" })]);
     return L.length;
@@ -131,7 +139,7 @@ export async function prepararEncargos(): Promise<number> {
 async function recordarEncargos(): Promise<void> {
   const L = (await db().query<{ id: string }>(
     `select o.id::text from operation_encargos e join operations o on o.id = e.operation_id join cities c on c.id = o.city_id
-      where e.prep_from > now() - interval '1 day' and e.prep_from < now() + interval '1 day' and o.kind = 'order' and o.status = 'confirmed' and o.stage in ('accepted', 'preparing')
+      where e.prep_from > now() - interval '1 day' and e.prep_from < now() + interval '1 day' and o.status = 'confirmed' and o.stage in ('accepted', 'preparing')
         and (e.prep_from at time zone c.timezone)::date = (now() at time zone c.timezone)::date
         and (extract(hour from now() at time zone c.timezone) >= 8 or e.prep_from <= now())
         and (o.confirmed_at at time zone c.timezone)::date < (e.prep_from at time zone c.timezone)::date
@@ -149,7 +157,7 @@ async function terminarPendientes(): Promise<void> {
   const L = (await qAcceso<{ id: string }>({ sistema: "encargos" },
     `select o.id::text from operation_encargos e join operations o on o.id = e.operation_id
        left join lateral (select p.status as st from payments p where p.operation_id = o.id and p.kind = 'full' order by p.id desc limit 1) p on true
-      where e.fecha > (now() - interval '30 days')::date and o.kind = 'order' and o.confirmed_at < now() - interval '1 minute'
+      where e.fecha > (now() - interval '30 days')::date and o.confirmed_at < now() - interval '1 minute'
         and (o.status = 'confirmed' and (p.st = 'held' and o.stage in ('accepted', 'preparing')
                or p.st = 'captured' and not exists (select 1 from notif_once n where n.key = 'enc_cobrado:' || o.id)
                or o.confirmed_at > now() - interval '3 days' and not exists (select 1 from notif_once n where n.key = 'enc_ok:' || o.id || ':' || o.user_id))
