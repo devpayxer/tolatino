@@ -1,5 +1,5 @@
 import "server-only";
-import { CONTROL_OK, CON_PRECIO_CATALOGO } from "./visible-publico";
+import { CONTROL_OK, CON_PRECIO_CATALOGO, DE_LA_OPERACION } from "./visible-publico";
 import { cfgSql, valores } from "./config";
 import type { Pool, PoolClient } from "pg";
 import { cobrarOperacion, comision, devolucionesDe, devolverAlCancelar, registrarRetencion, soltarRetencion, soltarSuelta, type Retenida } from "./cobros";
@@ -68,9 +68,10 @@ const SVC_SQL = `select i.id::text, i.svc_kind as k, i.name, i.price_cents as ce
             coalesce((i.svc_attrs->>'oficial')::boolean, false) as oficial, coalesce(i.svc_attrs->'no', '[]'::jsonb) as no, coalesce(i.svc_attrs->'inc', '[]'::jsonb) as inc, i.photos[1] as foto,
             i.svc_attrs->>'fe' as fe, (i.svc_attrs ? 'dur') as dur
        from items i where i.business_id = $1 and i.id = $2::bigint and i.module = 'svc' and i.removed_at is null and i.sell and i.status = 'live' and not i.is_extra
-        and i.svc_kind = any($3::text[]) and ${CONTROL_OK("i")} and ${CON_PRECIO_CATALOGO("i")}`;
-async function servicio(c: Q, negocio: string, id: string): Promise<Svc | null> {
-  return (await c.query<Svc>(SVC_SQL, [negocio, id, KINDS_INSC])).rows[0] ?? null;
+        and i.svc_kind = any($3::text[]) and (${CONTROL_OK("i")} or ${DE_LA_OPERACION("i", "$4")}) and ${CON_PRECIO_CATALOGO("i")}`;
+/* C-0a · `op`: la solicitud ya hecha a la que el negocio le propone un cambio; su artículo se lee aunque hoy su control no lo deje salir (DE_LA_OPERACION). */
+async function servicio(c: Q, negocio: string, id: string, op: string | null = null): Promise<Svc | null> {
+  return (await c.query<Svc>(SVC_SQL, [negocio, id, KINDS_INSC, op])).rows[0] ?? null;
 }
 /* Los grupos del servicio que todavía se pueden pedir, con sus cupos libres (menos las ofertas vivas de la lista de espera). */
 export type GrupoB = { id: string; label: Bi; inicio: string; fin: string | null; dows: number[]; min: number | null; libres: number; empezo: boolean; mia: boolean };
@@ -429,7 +430,7 @@ export async function responderInsc(negocio: string, numero: string, paso: PasoI
     if (paso === "otro") {
       if (!ID.test(String(alt))) return no("Elige el otro grupo.", "Pick the other group.");
       if (String(alt) === String(o.det.group_id ?? "")) return no("Ese es el mismo grupo que pidieron.", "That is the same group they asked for.");
-      const x = (await contexto(c, negocio))!, s = await servicio(c, negocio, String(o.det.item_id));
+      const x = (await contexto(c, negocio))!, s = await servicio(c, negocio, String(o.det.item_id), o.id);
       const g = s ? (await grupos(c, x, s, null)).find((y) => y.id === String(alt)) : null;
       if (!g || g.libres < 1) return no("Ese grupo no tiene cupo.", "That group has no openings.");
       if (o.det.for === "yo" && (await c.query(`select 1 from operations where user_id = $1::uuid and kind = 'enrollment' and status = any($2::text[]) and details->>'for' = 'yo' and details->>'group_id' = $3 and id <> $4::bigint`, [o.uid, VIVAS, g.id, o.id])).rowCount)
@@ -886,7 +887,7 @@ export async function inscDetalle(negocio: string, numero: string, actorId: stri
   const historial = (await db().query<{ at: string; kind: string; note: Bi | null }>(`select at::text, kind, note from operation_events where operation_id = $1::bigint order by operation_events.at, id`, [o.id])).rows;
   let otros: InscDetalle["otros"] = [];
   if (o.status === "pending" && o.det.group_id) {
-    const x = (await contexto(db(), negocio))!, s = await servicio(db(), negocio, String(o.det.item_id));
+    const x = (await contexto(db(), negocio))!, s = await servicio(db(), negocio, String(o.det.item_id), o.id);
     otros = s ? (await grupos(db(), x, s, null)).filter((g) => g.id !== String(o.det.group_id) && g.libres > 0 && !g.empezo).map((g) => ({ id: g.id, label: g.label, inicio: g.inicio, libres: g.libres })) : [];
   }
   return { ...v, cliente: o.cliente ?? "Cliente", nota, ninoPanel, historial, otros, fechas: o.status === "pending" && o.det.fecha ? fechasFe(o.hoy).slice(0, 21) : [], notaPrivada };

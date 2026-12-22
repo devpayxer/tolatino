@@ -51,6 +51,7 @@ export const PERMISO_ETIQ: Record<string, Bi2> = {
   licencia_licor_eventos: { es: "Licencia de licor para eventos", en: "Event liquor license" },
   licencia_cerveza_barril: { es: "Licencia para vender barriles de cerveza", en: "Beer keg sales license" },
   licencia_comerciante_segunda_mano: { es: "Licencia de comerciante de segunda mano", en: "Secondhand dealer license" },
+  autoridad_corredor_fmcsa: { es: "Autoridad de corredor de carga (FMCSA)", en: "Freight broker authority (FMCSA)" },
 };
 /* Marcas informativas de un sugerido (service_templates.marks), en claro: cada categoría trae las suyas (lib/marcas/<categoría>.ts) y son las de catalog_marks (0535). */
 export { MARCA_ETIQ } from "./marcas/indice";

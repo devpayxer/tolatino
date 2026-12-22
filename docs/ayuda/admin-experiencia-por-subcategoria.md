@@ -29,6 +29,10 @@ En **Fiestas** además hay 3 subcategorías enteras en permiso: Brincolines e in
 dron FAA) y Limosina y party bus (permiso de transporte de pasajeros). Empieza a pedirse **al encender la categoría**: lo que un
 negocio ya tenía publicado ahí sigue; lo que publique después no sale sin ese permiso verificado. Las 45 **visitas** de Fiestas solo se venden cuando el
 negocio las marca «Gratis» o les pone precio.
+
+En **Belleza** hay 5 subcategorías enteras que revisa un abogado (la 22, 31, 33, 36 y 40 de la lista) y una que pide permiso entera (la 35, maquillaje permanente). Las cinco se quedan apagadas aunque se encienda la categoría,
+cada una con su motivo.
+
 1. En Catálogo abre la categoría. La nota **Cargada y apagada** lo dice; debajo están sus **Familias** y, en **Sugeridos apagados**, los que no se pueden encender
    todavía, cada uno con el permiso que pide y el motivo.
 2. En la lista de subcategorías, cada una dice cuántos servicios sugeridos tiene, cuántos apagados y su familia. Abre **Experiencia y servicios** para ver cómo se
@@ -47,6 +51,7 @@ negocio las marca «Gratis» o les pone precio.
 | La categoría está cargada y apagada | Todo sigue igual para sus negocios y clientes: ficha, lista, Buscar, panel y «Publica tu negocio». Solo el equipo la ve. |
 | La enciendes | Cambian el botón de la tarjeta en la lista, los chips de familia, las especialidades de la ficha, los sugeridos del panel, «Publica tu negocio» (deja su lista con precios de ejemplo) y Buscar encuentra por sus otros nombres lo que un negocio agregue de los sugeridos. **No cambian** los servicios que ya tiene cada negocio, sus precios, sus citas, sus urgencias ni sus cotizaciones. |
 | La categoría tiene **subcategorías que piden permiso** | Salen en su lista, con qué permiso piden y en qué estados se puede comprobar. Con la categoría apagada no se pide a nadie; empieza al encenderla, y la hoja avisa de cuántas quedan sin regla en ningún estado. |
+| La categoría tiene **subcategorías que revisa un abogado** | Salen en la misma lista (**SUBCATEGORÍAS CON CONTROL**) con su motivo. Al encender la categoría se quedan fuera: ningún negocio las agrega, ni sus sugeridos, y lo nuevo no sale ni se reserva. Lo publicado antes sigue. |
 | Un sugerido dice **Pide permiso** | Se enciende solo si su permiso tiene una regla de algún estado (Catálogo › Permisos por estado, `admin-permisos-por-estado`). Encendido, solo lo ofrece quien tiene el permiso verificado y vigente. |
 | Un sugerido dice **Lo revisa un abogado** | Está apagado hasta que se revise. |
 | Un negocio publica algo en una subcategoría que pide permiso entera (Fiestas) | No sale en su página, en la lista ni en Buscar, y no se reserva, hasta que tenga ese permiso verificado. Lo publicado antes sigue (sin plazo mientras el fundador no ponga uno). |
@@ -93,6 +98,10 @@ In **Parties**, 3 whole subcategories also need a permit: Bounce house & inflata
 certificate) and Limo & party bus (passenger transportation permit). It starts applying **when the category is turned on**: what a
 business had already published there stays; what it publishes later does not show without that verified permit. The 45 Parties **visits** only sell once
 the business marks them “Free” or sets a price.
+
+In **Beauty**, 5 whole subcategories are under legal review (22, 31, 33, 36 and 40 on the list) and one needs a permit as a whole (35, permanent makeup). Those five stay off even when the category is on, each
+with its reason.
+
 1. In Catalog open the category. The **Loaded and off** note says so; below it are its **Families** and, under **Suggestions that are off**, the ones that can’t be
    turned on yet, each with the permit it needs and the reason.
 2. In the subcategory list, each one says how many suggested services it has, how many are off and its family. Open **Experience and services** to see how it
@@ -111,6 +120,7 @@ the business marks them “Free” or sets a price.
 | The category is loaded and off | Everything stays the same for its businesses and customers: listing, category list, Search, panel and “List your business”. Only the team sees it. |
 | You turn it on | These change: the card’s button in the list, the family chips, the specialties on the listing, the panel’s suggestions, “List your business” (it drops its list with sample prices), and Search finds by its other names whatever a business adds from the suggestions. These **don’t change**: the services each business already has, their prices, appointments, emergencies and quotes. |
 | The category has **subcategories that need a permit** | They are listed with the permit they need and the states where it can be checked. While the category is off nobody is asked; it starts when you turn it on, and the sheet warns how many have no rule in any state. |
+| The category has **subcategories under legal review** | They are in the same list (**SUBCATEGORIES WITH A CONTROL**) with their reason. When you turn the category on they stay out: no business can add them or their suggestions, and anything new doesn’t show and can’t be booked. What was listed before stays. |
 | A suggestion says **Needs a permit** | It turns on only if its permit has a rule for some state (Catalog › Permits by state, `admin-permisos-por-estado`). Once on, only those with the permit verified and current can offer it. |
 | A suggestion says **Under legal review** | It is off until it is reviewed. |
 | A business publishes something in a subcategory that needs a permit as a whole (Parties) | It does not show on its page, in the list or in Search, and can’t be booked, until that permit is verified. What was published before stays (no deadline until the founder sets one). |

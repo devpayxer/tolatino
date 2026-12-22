@@ -1,6 +1,6 @@
 import "server-only";
 import { diasEspeciales } from "./dias-especiales";
-import { SERVICIO_BELLEZA } from "./visible-publico";
+import { ESTA_EN_LA_CITA, SERVICIO_BELLEZA } from "./visible-publico";
 import { askServicio, edadMinima, respuestasDe } from "./catalogo-sub";
 import { estadoEstimado, type EstadoEstimado } from "./estimados";
 import type { PoolClient } from "pg";
@@ -119,12 +119,13 @@ export async function gente(c: Q, x: Ctx): Promise<Persona[]> {
   });
 }
 
-async function servicios(c: Q, x: Ctx, G: Persona[]) {
+/* C-0a · `op`: la cita propia que se está cambiando de hora. Lo que ya se reservó en ella se sigue pudiendo mover aunque después se le haya puesto un control (ESTA_EN_LA_CITA). */
+async function servicios(c: Q, x: Ctx, G: Persona[], op: string | null = null) {
   const S = await c.query<{ id: string; name: Bi }>(`select id::text, name from item_sections where business_id = $1 and module = 'svc' and removed_at is null order by sort, item_sections.id`, [x.id]);
   const I = await c.query<Omit<ServicioPub, "hacen">>(
       `select i.id::text, i.section_id::text as sec, i.name, coalesce(i.descr, '{"es":"","en":""}'::jsonb) as desc, i.price_cents as cents, coalesce(i.duration_min, 30) as dur,
               i.price_from as desde, i.svc_opts as opts, i.is_extra as extra, i.is_free as gratis, i.photos[1] as foto, (i.subcategory_id is not null or i.template_id is not null) as cat
-         from items i where i.business_id = $1 and ${SERVICIO_BELLEZA("i")} order by i.is_extra, i.sort, i.id`, [x.id]);
+         from items i where i.business_id = $1 and (${SERVICIO_BELLEZA("i")} or ${ESTA_EN_LA_CITA("i", "$2")}) order by i.is_extra, i.sort, i.id`, [x.id, op]);
   const H = await c.query<{ item: string; member: string; cents: number | null }>(
       `select s.item_id::text as item, s.member_id::text as member, s.price_cents as cents from staff_services s join items i on i.id = s.item_id where i.business_id = $1`, [x.id]);
   const ok = G.filter((p) => p.recibe);
@@ -149,11 +150,12 @@ async function puede(c: Q, x: Ctx): Promise<CitasPublica["off"]> {
   return r && r.usados >= r.cap ? "tope" : null;
 }
 
-export async function citasPublica(negocio: string, userId: string | null): Promise<CitasPublica | null> {
+/* `op`: la cita propia que se cambia de hora (su pantalla); en la ficha y al reservar, nula. */
+export async function citasPublica(negocio: string, userId: string | null, op: string | null = null): Promise<CitasPublica | null> {
   const pool = db(), x = await contexto(pool, negocio, ["NEG-BELL"]); // el pool (sin transacción): se puede en paralelo
   if (!x || !(x.mods.includes("svc") || x.mods.includes("citas"))) return null;
   const G = await gente(pool, x);
-  const [{ secciones, servicios: S, extras }, off, mia] = await Promise.all([servicios(pool, x, G), puede(pool, x), userId ? miaCita(pool, x, userId) : Promise.resolve(null)]);
+  const [{ secciones, servicios: S, extras }, off, mia] = await Promise.all([servicios(pool, x, G, op), puede(pool, x), userId ? miaCita(pool, x, userId) : Promise.resolve(null)]);
   if (!S.length) return null;
   const usados = new Set(S.flatMap((s) => s.hacen.map((h) => h.id)));
   return {
@@ -266,7 +268,7 @@ export async function preparar(c: Q, negocio: string, q: Pedido, sinOp?: string 
   const x = await contexto(c, negocio, ["NEG-BELL"]);
   if (!x) return null;
   const G = await gente(c, x);
-  const { servicios: S, extras } = await servicios(c, x, G);
+  const { servicios: S, extras } = await servicios(c, x, G, sinOp ?? null);
   const s = S.find((v) => v.id === q.svc);
   if (!s) return null;
   const hacen = G.filter((p) => p.recibe && s.hacen.some((h) => h.id === p.id));

@@ -38,6 +38,13 @@ const REGLAS: readonly (readonly [RegExp, (m: RegExpExecArray) => Par])[] = [
     [`No se fusiona: «${m[1]}» pide el permiso desde antes o con menos plazo que «${m[2]}». Fusiona «${m[2]}» en «${m[1]}», o iguala el plazo.`, `They can’t be merged: “${m[1]}” has needed the permit for longer, or with a shorter deadline, than “${m[2]}”. Merge “${m[2]}” into “${m[1]}” instead, or match the deadline.`]],
   [/^Separar quitaría el permiso: «(.+)» lo pide desde que se fusionaron y «(.+)» no pide el mismo\.$/, (m) =>
     [`No se separa: a «${m[1]}» se le puso un permiso después de fusionarlas y «${m[2]}» no pide el mismo. Pon primero el mismo permiso en «${m[2]}».`, `They can’t be split: “${m[1]}” was given a permit after they were merged and “${m[2]}” doesn’t need the same one. First set the same permit on “${m[2]}”.`]],
+  // 0570 · lo mismo para la que revisa un abogado.
+  [/^Fusionar quitaría el control: «(.+)» la revisa un abogado y «(.+)» no\.$/, (m) =>
+    [`No se fusiona: «${m[1]}» la revisa un abogado y «${m[2]}» no, así que lo suyo saldría sin revisar. Pon primero el mismo control en «${m[2]}».`, `They can’t be merged: “${m[1]}” is under legal review and “${m[2]}” isn’t, so its items would show unreviewed. First set the same control on “${m[2]}”.`]],
+  [/^Fusionar daría más plazo: «(.+)» la revisa un abogado desde antes o con menos plazo que «(.+)»\.$/, (m) =>
+    [`No se fusiona: «${m[1]}» la revisa un abogado desde antes o con menos plazo que «${m[2]}». Fusiona «${m[2]}» en «${m[1]}», o iguala el plazo.`, `They can’t be merged: “${m[1]}” has been under legal review for longer, or with a shorter deadline, than “${m[2]}”. Merge “${m[2]}” into “${m[1]}” instead, or match the deadline.`]],
+  [/^Separar quitaría el control: «(.+)» la revisa un abogado desde que se fusionaron y «(.+)» no\.$/, (m) =>
+    [`No se separa: «${m[1]}» quedó en revisión de un abogado después de fusionarlas y «${m[2]}» no lo está. Pon primero el mismo control en «${m[2]}».`, `They can’t be split: “${m[1]}” went under legal review after they were merged and “${m[2]}” isn’t. First set the same control on “${m[2]}”.`]],
   // 0520 · subcategories_tipo_ok: el tipo de la subcategoría tiene que ser uno encendido de su categoría.
   [/^subcategoría \S+: \S+ tiene tipos de negocio, el tipo no puede quedar vacío$/, () =>
     ["Esta categoría tiene tipos de negocio: la subcategoría necesita el suyo.", "This category has business types: the subcategory needs one."]],

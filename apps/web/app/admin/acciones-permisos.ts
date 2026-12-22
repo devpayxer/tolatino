@@ -1,6 +1,6 @@
 "use server";
 /* CA-7a, porción P (P3 y P6; decisiones DG y DH) · Lo que decide qué se comprueba: las reglas por estado (license_rules) y el control de una subcategoría entera
-   (subcategory_profiles.control). Solo quien enciende categorías (cat:encender), con motivo y auditoría en la misma transacción; el servidor comprueba que la clase, el estado y la
+   (subcategory_controls, 0570). Solo quien enciende categorías (cat:encender), con motivo y auditoría en la misma transacción; el servidor comprueba que la clase, el estado y la
    licencia existan y casen. Nada se borra: una regla se apaga (y apagada en un estado, allí nadie lo ofrece). El licor no se toca aquí: tiene su motor y su paso de dos personas. */
 import { revalidatePath } from "next/cache";
 import type { PoolClient } from "pg";
@@ -62,34 +62,38 @@ export async function reglaEstado(clase: string, scope: string, kind: string, en
   }, (E2) => encender === true ? E2("Encendida: vale desde ahora.", "On: it applies from now on.") : E2("Apagada: en ese estado ya no cuenta.", "Off: it no longer counts in that state."));
 }
 
-/* El control de una subcategoría entera (P3): normal o permiso, con su plazo de gracia. Lo que ya estaba publicado sigue saliendo hasta el plazo (sin fecha, sin límite);
+/* El control de una subcategoría entera (P3; C-0a): normal, permiso (con su clase) o abogado (con su motivo ES/EN: nadie la agrega y lo nuevo no sale), con su plazo de gracia. Tenga
+   perfil o no. Volver a normal borra su fila (lo que tenía queda en la auditoría). Lo que ya estaba publicado sigue saliendo hasta el plazo (sin fecha, sin límite);
    lo que se cree después sí pide el permiso. `gracia` es MM/DD/AAAA (hasta el final de ese día) o vacío. El plazo se puede cambiar después sin mover desde cuándo se pide. */
-export async function subControl(sub: string, d: { control: string; need?: string | null; gracia?: string | null }, motivo: string): Promise<ResAdm> {
+export async function subControl(sub: string, d: { control: string; need?: string | null; gracia?: string | null; razon?: { es?: string; en?: string } | null }, motivo: string): Promise<ResAdm> {
   return hacer(motivo, async (c, s, E2, m) => {
     if (typeof sub !== "string" || !/^NEG-[A-Z]+-\d{2,3}$/.test(sub)) return E2("Esa subcategoría no existe.", "That subcategory does not exist.");
-    const control = (["normal", "permiso"] as const).find((x) => x === d?.control);
+    const control = (["normal", "permiso", "abogado"] as const).find((x) => x === d?.control);
     if (!control) return E2("Ese control no existe.", "That control does not exist.");
     const need = control === "permiso" ? String(d.need ?? "") : null;
     if (need !== null && !claseOk(need)) return E2("Elige qué permiso pide.", "Choose which permit it needs.");
-    const gTxt = control === "permiso" ? limpio(d.gracia, 10) : "", gIso = gTxt ? fechaIso(gTxt) : null;
+    const razon = control === "abogado" ? { es: limpio(d.razon?.es, 300), en: limpio(d.razon?.en, 300) } : null;
+    if (razon && (razon.es.length < 5 || razon.en.length < 5)) return E2("Escribe por qué, en español y en inglés.", "Write why, in Spanish and in English.");
+    const gTxt = control !== "normal" ? limpio(d.gracia, 10) : "", gIso = gTxt ? fechaIso(gTxt) : null;
     if (gTxt && !diaReal(gIso)) return E2("Escribe el plazo como MM/DD/AAAA, o déjalo vacío.", "Type the deadline as MM/DD/YYYY, or leave it empty.");
-    // Orden único de bloqueos del catálogo: categoría → subcategoría → perfil.
+    // Orden único de bloqueos del catálogo: categoría → subcategoría → control.
     const de = (await c.query<{ cat: string }>(`select category_id as cat from subcategories where id = $1`, [sub])).rows[0];
     if (!de) return E2("Esa subcategoría no existe.", "That subcategory does not exist.");
     await c.query(`select 1 from categories where id = $1 for share`, [de.cat]);
     const x = (await c.query<{ es: string }>(`select name->>'es' as es from subcategories where id = $1 and category_id = $2 for update`, [sub, de.cat])).rows[0];
     if (!x) return E2("Esa subcategoría no existe.", "That subcategory does not exist.");
-    const p = (await c.query<{ control: string; need: string | null; gracia: string | null }>(`select control, license_need as need, (control_grace_until at time zone 'America/New_York')::date::text as gracia from subcategory_profiles where subcategory_id = $1 for update`, [sub])).rows[0];
-    if (!p) return E2("Primero crea la experiencia de esta subcategoría.", "First create this subcategory’s experience.");
-    if (gIso) {
+    const p = (await c.query<{ control: string; need: string | null; gracia: string | null; razon: { es?: string; en?: string } | null }>(`select control, license_need as need, reason as razon, (control_grace_until at time zone 'America/New_York')::date::text as gracia from subcategory_controls where subcategory_id = $1 for update`, [sub])).rows[0] ?? { control: "normal", need: null, gracia: null, razon: null };
+    if (gIso && gIso !== p.gracia) { // el plazo que ya tenía, aunque esté vencido, no estorba para corregir el motivo o la clase
       const f = (await c.query<{ ok: boolean }>(`select $1::date between (now() at time zone 'America/New_York')::date and (now() at time zone 'America/New_York')::date + 730 as ok`, [gIso])).rows[0]?.ok;
       if (f !== true) return E2("El plazo va de hoy a dos años.", "The deadline must be between today and two years from now.");
     }
-    if (p.control === control && p.need === need && (p.gracia ?? null) === gIso) return E2("Ya tiene ese control.", "It already has that control.");
+    if (p.control === control && p.need === need && (p.gracia ?? null) === gIso && (control !== "abogado" || (p.razon?.es === razon?.es && p.razon?.en === razon?.en))) return E2("Ya tiene ese control.", "It already has that control.");
     const n = (await c.query<{ n: number }>(`select count(distinct business_id)::int as n from items where subcategory_id = $1 and removed_at is null`, [sub])).rows[0]!.n;
-    await c.query(`update subcategory_profiles set control = $2, license_need = $3, control_grace_until = ($4::date + 1)::timestamp at time zone 'America/New_York' - interval '1 second', updated_at = now(), updated_by = $5 where subcategory_id = $1`, [sub, control, need, gIso, s.id]);
-    const txt = (k: string, q: string | null) => (k === "permiso" ? `permiso: ${PERMISO_ETIQ[q ?? ""]?.es ?? q}` : "normal"), g = (k: string, q: string | null) => (k === "permiso" ? { gracia: q ?? "sin límite para lo ya publicado" } : {});
-    await auditar(c, { actor: s.id, action: "catalogo.sub.control", targetKind: "subcategory", targetId: sub, before: { subcategoría: x.es, control: txt(p.control, p.need), ...g(p.control, p.gracia) }, after: { control: txt(control, need), ...g(control, gIso), negocios: n }, reason: m });
+    if (control === "normal") await c.query(`delete from subcategory_controls where subcategory_id = $1`, [sub]);
+    else await c.query(`insert into subcategory_controls (subcategory_id, control, license_need, reason, control_grace_until) values ($1, $2, $3, $5::jsonb, ($4::date + 1)::timestamp at time zone 'America/New_York' - interval '1 second')
+      on conflict (subcategory_id) do update set control = excluded.control, license_need = excluded.license_need, reason = excluded.reason, control_grace_until = excluded.control_grace_until`, [sub, control, need, gIso, razon ? JSON.stringify(razon) : null]);
+    const txt = (k: string, q: string | null) => (k === "permiso" ? `permiso: ${PERMISO_ETIQ[q ?? ""]?.es ?? q}` : k), g = (k: string, q: string | null) => (k !== "normal" ? { gracia: q ?? "sin límite para lo ya publicado" } : {});
+    await auditar(c, { actor: s.id, action: "catalogo.sub.control", targetKind: "subcategory", targetId: sub, before: { subcategoría: x.es, control: txt(p.control, p.need), ...g(p.control, p.gracia), ...(p.control === "abogado" ? { porque: p.razon?.es ?? "—" } : {}) }, after: { control: txt(control, need), ...g(control, gIso), ...(razon ? { porque: razon.es } : {}), negocios: n }, reason: m });
     return null;
   }, (E2) => E2("Control cambiado. Vale en cuanto su categoría está encendida.", "Control changed. It applies whenever its category is on."));
 }

@@ -1,14 +1,16 @@
 import "server-only";
 import type { Pool, PoolClient } from "pg";
 import { db } from "./db";
-import type { DiaFiesta, HerrFiesta } from "./fiestas-comun";
+import { sumarDias, type DiaFiesta, type HerrFiesta } from "./fiestas-comun";
+import { fechaCorta, type Bi } from "./inscripciones-comun";
 
 /* Fiestas (Fase 4 · bloque 4t). Plan: docs/diseno/plan/fase4-fiestas-transporte.md §2 y §4t. Diseño: neg-fiesta.js
    (busy, dep, cap, zone), dash2-cat.js TOOLS['NEG-FIESTA'] «Calendario y depósito».
    - Una fecha está OCUPADA si el negocio la marcó o si sus reservas confirmadas de ese día ya llenan los eventos por día.
      Se deriva siempre; nadie la escribe a mano. Un día con una reserva confirmada no se puede «liberar».
-   - Los filtros de Buscar («Libre este sábado», paquete, montaje…) salen de aquí y de los servicios; se recalculan al guardar
-     y cada vez que alguien mira la página de la categoría (las fechas cambian solas a medianoche de la ciudad). */
+   - Los filtros de Buscar («Libre este sábado», paquete, montaje…) y la línea de fecha de la tarjeta (attrs.tarjeta.eta) salen de
+     aquí y de los servicios; nunca se editan a mano. Se recalculan al guardar, al confirmar o cancelar una fecha, al mirar la
+     categoría y en el barrido cuando cambia el día en la ciudad. */
 type Q = Pool | PoolClient;
 const SEMANAS = 9;
 
@@ -34,6 +36,19 @@ export async function herramientaFiesta(negocio: string, c: Q = db()): Promise<H
     dias: await diasOcupados(negocio, b.hoy, hasta, c), cambiado: !!s };
 }
 
+/* LA regla de «libre ese día»: la usan el filtro «Libre este sábado» y la línea de la tarjeta. */
+export const libreElDia = (dias: DiaFiesta[], d: string) => !dias.some((x) => x.day === d && x.ocupada);
+
+/* La línea de fecha de la tarjeta: este sábado si está libre; si no, el próximo libre dentro de lo que aparta en la app; si no hay, nada. */
+function etaSabado(dias: DiaFiesta[], sab: string, hasta: string): Bi | null {
+  for (let d = sab; d <= hasta; d = sumarDias(d, 7)) {
+    if (!libreElDia(dias, d)) continue;
+    return d === sab ? { es: "Libre este sábado", en: "Free this Saturday" }
+      : { es: `Próximo sábado libre: ${fechaCorta(d, true)}`, en: `Next free Saturday: ${fechaCorta(d, false)}` };
+  }
+  return null;
+}
+
 /* Marcar o liberar un día (Tu herramienta). No libera un día con reserva confirmada. */
 export async function marcarDia(c: PoolClient, negocio: string, dia: string, ocupada: boolean, actor: string): Promise<{ ok: true } | { ok: false; es: string; en: string }> {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(dia)) return { ok: false, es: "Esa fecha no es válida.", en: "That date is not valid." };
@@ -56,16 +71,17 @@ export async function marcarDia(c: PoolClient, negocio: string, dia: string, ocu
    salen del horario, la subcategoría o el catálogo y se conservan. */
 const DER = ["d:sab", "d:dom", "d:sab2", "paquete", "montaje", "traslado", "visita", "hora", "deposit"];
 export async function recalcularFiltrosFiesta(c: Q, negocio: string) {
-  const b = (await c.query<{ cat: string; fv: string[]; zone: number | null; sab: string; dom: string; sab2: string }>(
-    `select b.category_id as cat, b.filter_values as fv, b.service_radius_mi as zone,
+  const b = (await c.query<{ cat: string; fv: string[]; zone: number | null; hoy: string; sab: string; dom: string; sab2: string }>(
+    `select b.category_id as cat, b.filter_values as fv, b.service_radius_mi as zone, h.hoy::text as hoy,
             (h.hoy + ((6 - extract(dow from h.hoy)::int + 7) % 7))::text as sab, (h.hoy + ((7 - extract(dow from h.hoy)::int) % 7))::text as dom,
             (h.hoy + ((6 - extract(dow from h.hoy)::int + 7) % 7) + 7)::text as sab2
        from businesses b join cities ci on ci.id = b.city_id cross join lateral (select (now() at time zone ci.timezone)::date as hoy) h where b.id = $1`, [negocio])).rows[0];
   if (!b || b.cat !== "NEG-FIESTA") return;
-  const s = (await c.query<{ dep: number }>(`select deposit_cents as dep from fiesta_settings where business_id = $1`, [negocio])).rows[0];
+  const s = (await c.query<{ dep: number; ahead: number }>(`select deposit_cents as dep, book_ahead_days as ahead from fiesta_settings where business_id = $1`, [negocio])).rows[0];
   const S = (await c.query<{ k: string; mont: boolean }>(
     `select svc_kind as k, coalesce((svc_attrs->>'mont')::boolean, false) as mont from items where business_id = $1 and module = 'svc' and removed_at is null and sell and status = 'live'`, [negocio])).rows;
-  const D = await diasOcupados(negocio, b.sab < b.dom ? b.sab : b.dom, b.sab2, c), libre = (d: string) => !D.some((x) => x.day === d && x.ocupada);
+  const hasta = sumarDias(b.hoy, s?.ahead ?? 180);
+  const D = await diasOcupados(negocio, b.hoy, hasta, c), libre = (d: string) => libreElDia(D, d);
   const F = new Set<string>();
   if (libre(b.sab)) F.add("d:sab");
   if (libre(b.dom)) F.add("d:dom");
@@ -77,11 +93,28 @@ export async function recalcularFiltrosFiesta(c: Q, negocio: string) {
   if (S.some((x) => x.k === "hora")) F.add("hora");
   if ((s?.dep ?? 0) > 0) F.add("deposit");
   const fv = [...(b.fv ?? []).filter((x) => !DER.includes(x)), ...F];
-  await c.query(`update businesses set filter_values = $2, updated_at = now() where id = $1 and filter_values is distinct from $2`, [negocio, fv]);
+  // Sin calendario (ni ajustes ni fechas) o tienda que no aparta fechas: no se sabe, la tarjeta no dice ninguna.
+  const soloTienda = fv.includes("walk") && !fv.includes("cita") && !fv.includes("visita");
+  const eta = (s || D.length) && !soloTienda ? etaSabado(D, b.sab, hasta) : null;
+  await c.query(
+    `update businesses set filter_values = $2,
+            category_attrs = coalesce(category_attrs, '{}'::jsonb)
+              || jsonb_build_object('tarjeta', (coalesce(category_attrs->'tarjeta', '{}'::jsonb) - 'eta') || $3::jsonb, 'fiesta_dia', $4::text), updated_at = now()
+      where id = $1 and (filter_values is distinct from $2 or category_attrs->>'fiesta_dia' is distinct from $4 or category_attrs->'tarjeta'->'eta' is distinct from $3::jsonb->'eta')`,
+    [negocio, fv, JSON.stringify(eta ? { eta } : {}), b.hoy]);
 }
 /* Las fechas cambian solas a medianoche: al mirar la categoría (o el barrido) se recalculan las de una ciudad. Barato:
    solo negocios de Fiestas de esa ciudad. */
 export async function refrescarFiestasCiudad(city: string) {
   const L = (await db().query<{ id: string }>(`select id from businesses where city_id = $1 and category_id = 'NEG-FIESTA' and status = 'active' limit 300`, [city])).rows;
   for (const x of L) await recalcularFiltrosFiesta(db(), x.id);
+}
+/* El barrido (cada minuto): rehace la tarjeta y los filtros de los que cambiaron de día (aunque nadie abra la categoría). */
+export async function barrerDiaFiestas(): Promise<number> {
+  const L = (await db().query<{ id: string }>(
+    `select b.id from businesses b join cities ci on ci.id = b.city_id
+      where b.category_id = 'NEG-FIESTA' and b.status = 'active' and b.category_attrs->>'fiesta_dia' is distinct from (now() at time zone ci.timezone)::date::text
+      order by b.category_attrs->>'fiesta_dia' nulls first, b.id limit 500`)).rows;
+  for (const x of L) await recalcularFiltrosFiesta(db(), x.id);
+  return L.length;
 }

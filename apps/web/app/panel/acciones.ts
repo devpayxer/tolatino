@@ -346,7 +346,7 @@ export async function licenciaAgregar(id: string, kind: string, miembro?: string
       `insert into licenses (business_id, city_id, kind, title, can, cannot, issuer, registry_url, status, source, sort, member_id, number, state)
        select $1, $2, k.key, k.title, k.can, coalesce(k.cannot, '[]'::jsonb), k.issuer->>'es', k.registry_url, 'review', 'panel',
               (select coalesce(max(sort), 0) + 1 from licenses where business_id = $1), $5::uuid, nullif($6, ''), $7
-         from license_kinds k where k.key = $3 and not k.alcohol and ($5::uuid is null or k.category_id = $4)
+         from license_kinds k where k.key = $3 and not k.alcohol and ($5::uuid is null or exists (select 1 from license_kind_categories kc where kc.kind = k.key and kc.category_id = $4))
        on conflict do nothing returning id::text`, [a.negocio.id, a.negocio.city_id, kind, a.negocio.category_id, mid, num, adm.estado])).rows[0];
     if (!ins) return "ya";
     await c.query(`insert into queue_items (queue, subject_kind, subject_id, business_id, city_id) values ('lic', 'license', $1, $2, $3)`, [ins.id, a.negocio.id, a.negocio.city_id]);
@@ -414,10 +414,10 @@ export async function licenciaQuitar(id: string, licId: string): Promise<Res> {
   if (!a) return SIN_ACCESO;
   if (!/^\d{1,18}$/.test(String(licId))) return no("Esa licencia no existe.", "That license doesn’t exist.");
   const r = await tx(async (c) => {
-    const deP = (await c.query<{ m: string | null; cat: boolean }>(`select member_id::text as m, exists (select 1 from license_kinds k where k.key = licenses.kind and k.category_id = $3) as cat from licenses where id = $1::bigint and business_id = $2`, [licId, a.negocio.id, a.negocio.category_id])).rows[0];
+    const deP = (await c.query<{ m: string | null; cat: boolean }>(`select member_id::text as m, exists (select 1 from license_kind_categories kc where kc.kind = licenses.kind and kc.category_id = $3) as cat from licenses where id = $1::bigint and business_id = $2`, [licId, a.negocio.id, a.negocio.category_id])).rows[0];
     if (!deP) return "no";
     // CA-7a · La que piden unos servicios (de otra categoría o ninguna) sí se puede quitar aunque sea la única: esos servicios dejan de salir.
-    const vivas = (await c.query<{ n: number }>(`select count(*)::int as n from licenses where business_id = $1 and member_id is null and status <> 'withdrawn' and exists (select 1 from license_kinds k where k.key = licenses.kind and k.category_id = $2)`, [a.negocio.id, a.negocio.category_id])).rows[0]!.n;
+    const vivas = (await c.query<{ n: number }>(`select count(*)::int as n from licenses where business_id = $1 and member_id is null and status <> 'withdrawn' and exists (select 1 from license_kind_categories kc where kc.kind = licenses.kind and kc.category_id = $2)`, [a.negocio.id, a.negocio.category_id])).rows[0]!.n;
     if (deP.m === null && deP.cat && vivas <= 1) return "una";
     const u = await c.query(`update licenses set status = 'withdrawn', updated_at = now() where id = $1::bigint and business_id = $2 and status <> 'withdrawn'`, [licId, a.negocio.id]);
     if (!u.rowCount) return "no";

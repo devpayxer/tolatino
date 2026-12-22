@@ -10609,25 +10609,25 @@ const guardianes = {
      Solo mira los dobles escritos en el sitio (objeto literal sin «...»). Al revés (alreves9a): quitar un doble de barr9t9b. */
   dobleDeCadaImport() {
     const G = "dobleDeCadaImport";
-    const AUTO = /(^|\/)(barrido-uno|periodo-pro|origen-pruebas|dinero-comun|llave-sql|su-persona|dos-idiomas|idioma|llaves-proveedores|borde|formato-imagen|entorno|acceso-db|margenes-calculo|drive-dinero-calculo|drive-dinero|drive-clases|destino-eeuu|cobro\/[a-z]+)$/; // cobro/<categoría> (22 dic, contrato de formas de cobro): los carga ts-servidor.cjs, datos puros · destino-eeuu (S-11): la carga ts-servidor.cjs (pura, sin importaciones) · drive-clases (9dd-4): la carga ts-servidor.cjs (pura, sin importaciones) · margenes-calculo y drive-dinero-calculo: las carga ts-servidor.cjs (puras, sin importaciones); drive-dinero: su doble «Drive apagado» (9dd-2)
+    const AUTO = /(^|\/)(barrido-uno|periodo-pro|origen-pruebas|dinero-comun|llave-sql|su-persona|dos-idiomas|idioma|llaves-proveedores|borde|formato-imagen|entorno|acceso-db|margenes-calculo|drive-dinero-calculo|drive-dinero|drive-clases|destino-eeuu|cuerpo-con-tope|cobro\/[a-z]+)$/; // cobro/<categoría> (22 dic, contrato de formas de cobro): los carga ts-servidor.cjs, datos puros · destino-eeuu (S-11): la carga ts-servidor.cjs (pura, sin importaciones) · drive-clases (9dd-4): la carga ts-servidor.cjs (pura, sin importaciones) · margenes-calculo y drive-dinero-calculo: las carga ts-servidor.cjs (puras, sin importaciones); drive-dinero: su doble «Drive apagado» (9dd-2)
     const archivos = [], andar = (d) => { for (const f of readdirSync(d)) { const p = `${d}/${f}`; if (f === "node_modules") continue; if (statSync(p).isDirectory()) andar(p); else if (f.endsWith(".cjs")) archivos.push(p); } };
     andar("pruebas");
     let vistos = 0;
     for (const a of archivos) {
       const t = readFileSync(a, "utf8");
-      for (const m of t.matchAll(/cargar\('(apps\/web\/lib\/[^']+\.ts)',\s*\{/g)) {
+      for (const m of t.matchAll(/cargar\('(apps\/web\/[^']+\.tsx?)',\s*\{/g)) { // 22 dic: también lo de app/ y lo importado con @/ (webhook9t y otras tres se caían al cargar)
         if (t[m.index - 1] === '"') continue; // dentro de un texto (los casos de un al revés)
         const i = m.index + m[0].length - 1; let d = 0, j = i;
         for (; j < t.length; j++) { if (t[j] === "{") d++; else if (t[j] === "}" && --d === 0) break; }
         const obj = t.slice(i, j + 1);
         if (obj.includes("...") || !existsSync(m[1])) continue;
         vistos++;
-        const claves = new Set([...obj.matchAll(/['"](\.{1,2}\/[^'"]+)['"]\s*:/g)].map((x) => x[1]));
-        const faltan = [...readFileSync(m[1], "utf8").matchAll(/^import\s+(?!type\b)[^;]*?from\s+["'](\.{1,2}\/[^"']+)["']/gm)].map((x) => x[1]).filter((x) => !AUTO.test(x) && !claves.has(x));
+        const claves = new Set([...obj.matchAll(/['"]((?:\.{1,2}|@)\/[^'"]+)['"]\s*:/g)].map((x) => x[1]));
+        const faltan = [...readFileSync(m[1], "utf8").matchAll(/^import\s+(?!type\b)([^;]*?)\s*from\s+["']((?:\.{1,2}|@)\/[^"']+)["']/gm)].filter((x) => !/^\{\s*(type\s+\w+\s*,?\s*)+\}$/.test(x[1])).map((x) => x[2]).filter((x) => !AUTO.test(x) && !claves.has(x));
         if (faltan.length) falla(G, a, t.slice(0, m.index).split("\n").length, `carga ${m[1]} sin doble para ${faltan.join(", ")}: la prueba se caería al cargar (pásalos en stubs)`);
       }
     }
-    if (vistos < 100) falla(G, "pruebas/", 0, `solo ${vistos} cargas con dobles: ¿cambió la forma de llamar a cargar?`);
+    if (vistos < 700) falla(G, "pruebas/", 0, `solo ${vistos} cargas con dobles: ¿cambió la forma de llamar a cargar?`);
   },
 
   /* 8i · Las cuentas de revisión, acotadas (fase8-apps.md §6 #24): es una entrada SIN SMS. El código fijo se lee del entorno SOLO por uno de los

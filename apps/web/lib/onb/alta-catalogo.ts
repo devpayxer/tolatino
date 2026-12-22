@@ -1,7 +1,7 @@
 import "server-only";
 import type { PoolClient } from "pg";
 import { db } from "@/lib/db";
-import { perfilesDe, type Perfil } from "@/lib/catalogo-sub";
+import { perfilesDe, SIN_ABOGADO, type Perfil } from "@/lib/catalogo-sub";
 import { kindsDe, type Modulo } from "@/lib/catalogo-kinds";
 import type { AttrsPlantilla } from "@/lib/attrs-plantilla";
 import { FE } from "@/lib/cobro/fe";
@@ -42,7 +42,7 @@ export async function plantillasCat(cat: string, subIds: string[] | null, c: Q):
        from service_templates t
        join subcategorias_vivas v on v.category_id = $1 and (v.id = t.subcategory_id
             or exists (select 1 from subcategory_merges m where m.from_id = t.subcategory_id and m.into_id = v.id and m.undone_at is null))
-      where t.status = 'on' and ($2::text[] is null or v.id = any($2::text[]))
+      where t.status = 'on' and ($2::text[] is null or v.id = any($2::text[])) and ${SIN_ABOGADO("v.id")}
       order by v.sort, v.id, t.sort, t.id`, [cat, subIds])).rows.filter((t) => (t.mod === "svc" ? formaCobrable(cat, t.k, t.a, t.forma) : t.mod === editorDe(cat)));
 }
 
@@ -52,7 +52,7 @@ export async function datosAltaCat(cat: string): Promise<AutoAlta | null> {
   if (cat !== "NEG-AUTO" && !(await catalogoOn(c, cat))) return null;
   const S = await c.query<AutoAlta["subs"][number]>(
     `select s.id, s.name->>'es' as es, coalesce(nullif(s.name->>'en', ''), s.name->>'es') as en, p.family as familia, p.biz_fields as biz, p.ask->>'ubic' as ubic
-       from subcategorias_vivas s join subcategory_profiles p on p.subcategory_id = s.id where s.category_id = $1 order by s.sort, s.id`, [cat]);
+       from subcategorias_vivas s join subcategory_profiles p on p.subcategory_id = s.id where s.category_id = $1 and ${SIN_ABOGADO("s.id")} order by s.sort, s.id`, [cat]);
   const T = await plantillasCat(cat, null, c);
   return { cat, subs: S.rows, tpl: T.map((t) => ({ id: t.id, sub: t.sub, n: [t.name.es, t.name.en || t.name.es], k: t.k, dur: t.dur, mod: t.mod, u: t.unit, ...(t.permiso ? { permiso: [permisoNombre(t.permiso).es, permisoNombre(t.permiso).en] as [string, string] } : {}) })) };
 }

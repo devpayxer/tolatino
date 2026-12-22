@@ -19,6 +19,9 @@ for (const c of cats) {
   ok(!faltan.length, `${c}: sus ${K.length} familias tienen ícono en el paquete${faltan.length ? ` · faltan: ${faltan.join(', ')}` : ''}`);
   ok(new Set(I).size === I.length, `${c}: ninguno se repite`);
 }
+// Decisión DM · el nombre corto de «deco» en Fiestas (0573), y «papelería» suma las invitaciones sin quitar la librería.
+ok(sql(`select name->>'es' || '|' || (name->>'en') from catalog_families where category_id = 'NEG-FIESTA' and key = 'deco'`) === 'Decoración, flores y más|Decor, flowers & more', 'Fiestas: «Decoración, flores y más», en los dos idiomas');
+ok(sql(`select count(*) from synonyms where active and target_kind = 'query' and (term, target) in (('papeleria', 'invitacion'), ('stationery', 'invitation'))`) === '2', '«papelería» y «stationery» encuentran también las invitaciones');
 const S = sql(`select id from subcategories where category_id = 'NEG-BELL' order by id`).split('\n'), malo = /alerg|embaraz|pregnan|medic|enferm|dolor|pain|piel|skin|lesi|injur|cirug|surg/i;
 ok(S.every((s) => { const e = notaEjemplo([s]); return [e.a, e.k].every((b) => b.es && b.en && b.es !== b.en && !malo.test(b.es + b.en)); }), `${S.length} especialidades: ejemplo en ES y EN, ninguno de salud`);
 ok(notaEjemplo(['NEG-BELL-01']).a.es !== notaEjemplo(['NEG-BELL-17']).a.es && notaEjemplo(['NEG-BELL-01', 'NEG-BELL-17']) === notaEjemplo([]), 'cambia con la especialidad; con varias distintas, el general');

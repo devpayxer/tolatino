@@ -16,6 +16,18 @@ const espera = async (f, ms = 15000) => { const t = Date.now(); while (Date.now(
 const texto = async (p) => (await p.innerText('body')).replace(/\u00ad/g, '').replace(/\s+/g, ' ');
 const contiene = (p, t, ms) => espera(async () => (await texto(p)).includes(t), ms);
 
+/* Una sola fila de pestañas, «Qué necesitas»; el tipo de negocio queda en los filtros y un enlace guardado con ?tipo= filtra y sale como chip. */
+async function unaSolaFila(p, d, ok) {
+  // Con una sola fila no hay barra de pestañas (Armazon): la de iconos es «Qué necesitas».
+  const una = async () => (await p.getByRole('tablist', { name: 'Cómo explorar' }).filter({ visible: true }).count()) === 0 && (await p.locator('nav[data-tl="FilaIconos"][aria-label="Qué necesitas"]').filter({ visible: true }).count()) === 1;
+  ok(await espera(una), `${d}: una sola fila, «Qué necesitas», sin pestañas`);
+  if (d === 'tel') await p.getByRole('button', { name: /^Filtros/ }).filter({ visible: true }).first().click();
+  const opcion = p.locator('a[href*="tipo="]').filter({ visible: true }).first();
+  ok(await espera(async () => (await p.getByText(/^tipo de negocio$/i).filter({ visible: true }).count()) > 0 && (await opcion.count()) > 0), `${d}: «Tipo de negocio» está en los filtros`);
+  const href = await opcion.getAttribute('href'), id = new URL(href, B).searchParams.get('tipo');
+  await p.goto(B + new URL(href, B).pathname + `?tipo=${id}&tab=tipo`);
+  ok(await espera(una) && await espera(async () => (await p.locator('[aria-label^="Quitar"]').filter({ visible: true }).count()) > 0), `${d}: el enlace guardado con ?tipo= filtra y se ve como chip`);
+}
 async function pantallas(cfg) {
   const ok = (c, m) => { if (!c) throw new Error('ASSERT ' + m); cfg.escribe(m); };
   const LISTA = JSON.parse(fs.readFileSync(path.join(ENT.RAIZ, `packages/db/catalogo/${cfg.lista}.json`), 'utf8'));
@@ -57,7 +69,8 @@ async function pantallas(cfg) {
     for (const [d, o] of [['tel', TEL], ['esc', ESC]]) {
       const c = await nueva(o); await c.goto(B + `/c/${cfg.slug}`);
       ok(await contiene(c, cfg.familia), `${d}: la categoría enseña las familias`);
-      await cabe(c, `categoría ${d}`); await foto(c, `on-${d}-1-categoria`); await c.context().close();
+      await cabe(c, `categoría ${d}`); await foto(c, `on-${d}-1-categoria`);
+      await unaSolaFila(c, d, ok); await c.context().close();
       const p = await nueva(o); await entrar(p, cfg.dueno);
       await p.goto(B + `/panel/${cfg.negocio}/vendes/servicios`); ok(await contiene(p, 'SUGERIDOS PARA TU NEGOCIO'), `${d}: el panel sugiere`);
       ok(await contiene(p, cfg.sugerido), `${d}: con «${cfg.sugerido}»`);

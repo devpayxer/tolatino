@@ -26,6 +26,6 @@ sinCambios({
     const n = (await C.query(`insert into items (business_id, module, section_id, name, price_cents, svc_kind, duration_min, sell, created_at) select business_id, module, section_id, name, price_cents, svc_kind, duration_min, sell, now() + interval '1 second' from items where id = $1 returning id`, [viejos[0].id])).rows[0].id;
     ok(await vive([n]) === 0, 'lo publicado DESPUÉS en una subcategoría en permiso no sale sin el permiso verificado (vale aun con la categoría apagada)');
     await C.query('rollback to savepoint nuevo');
-    for (const s of SUBS) ok((await C.query(`select 1 from subcategory_profiles where subcategory_id = $1 and control = 'permiso' and control_grace_until is null and not exists (select 1 from license_rules r where r.license_class = license_need)`, [s])).rowCount === 1, `${s}: en permiso, sin plazo y sin regla (nadie la cumple todavía)`);
+    for (const s of SUBS) ok((await C.query(`select 1 from subcategory_controls where subcategory_id = $1 and control = 'permiso' and control_grace_until is null and not exists (select 1 from license_rules r where r.license_class = license_need)`, [s])).rowCount === 1, `${s}: en permiso, sin plazo y sin regla (nadie la cumple todavía)`);
   },
 });
