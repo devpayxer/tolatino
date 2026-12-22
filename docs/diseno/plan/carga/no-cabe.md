@@ -1,3 +1,26 @@
+# Estado con el generador de CA-7a (22 dic, rama claude/keen-mccarthy-tnz3yq, e6a9e06)
+
+Se completaron los datos que pide cada forma de cobro (attrs), el inglés de opciones, motivos y permisos (`en/<categoría>.json`, para `scripts/catalogo/en/`) y los grupos de opciones en pares es/en. Propuso Sonnet y repasó Opus. No cambia qué sugeridos hay ni su grupo.
+
+| Lista | Con el generador de CA-7a | Qué falta |
+|---|---|---|
+| Fiestas, Iglesias, Noche, Transporte, Cursos, Deporte, Niños, Profesionales, Doctores, Hogar | pasa (salida 0) | los 34 nombres de permiso en PERMISO_ETIQ |
+| Comida, Mercados, Tiendas | pasa con un arreglo de una línea en el generador | el generador trata un producto (sin kind) como si tuviera forma de Iglesias |
+| Belleza, Venta de Autos, Bienes Raíces | no | su categoría aún no tiene formas de cobro en esa rama; las carga el carril Servicios |
+
+Lo que se movió para que el generador lo acepte, sin perder el dato:
+- Marcas que el generador deja para la porción C (alcohol por clase, EBT, tienda, tabaco, privado, solo contacto): van en `fuera.marcas_porcion_c`; el alcohol y el tabaco quedan con 21+.
+- La forma original de la lista (`fuera.forma`) pasa a `fuera.forma_lista` fuera de Iglesias.
+- 11 servicios con abogado cuya forma es de otra categoría (FAFSA en Cursos, renta por fecha en Niños, 3 de Profesionales) pasan a `fuera.servicios_sin_forma` con su control: no entran en la carga.
+- Lo apagado de una subcategoría entera lleva el control de la subcategoría en cada servicio.
+- Las claves de permiso con nombre de un estado se cambiaron: pa_inflables pasa a inspeccion_inflables y pa_plcb_food a licor; la clave original queda en license_kind.
+- Transporte: los 13 grupos de opciones vuelven a tener todas sus opciones (al pasar la lista a tabla solo había quedado la primera).
+- Motivos que sonaban a nota interna (decían «el fundador», «igual que en la 28»…) se reescribieron sobrios; el original queda en `porque_interno`.
+
+Pendiente, choca con la regla de todo Estados Unidos (no se tocó porque cambia nombres aprobados):
+- Transporte: 111 menciones de una zona en nombres y claves de servicios (Hazleton, Allentown, Nueva York, aeropuertos).
+- Noche: `licencia_plcb` (la agencia de licor de PA) en datos del negocio, 20 veces.
+
 # Lo que las listas tienen y el formato de carga todavía no admite (22 dic 2026)
 
 

@@ -59,7 +59,8 @@
         "en": "Ripeness"
        }
       ],
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "ebt"
       ]
      },
@@ -75,8 +76,10 @@
      "fuera": {
       "seccion": "Lácteos y fiambres",
       "marcas": [
-       "ebt",
        "frio"
+      ],
+      "marcas_porcion_c": [
+       "ebt"
       ]
      },
      "clase_impuesto": "comida_casa"
@@ -90,7 +93,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Abarrotes",
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "ebt"
       ]
      },
@@ -106,8 +110,10 @@
      "fuera": {
       "seccion": "Lácteos y fiambres",
       "marcas": [
-       "ebt",
        "frio"
+      ],
+      "marcas_porcion_c": [
+       "ebt"
       ]
      },
      "clase_impuesto": "comida_casa"
@@ -123,7 +129,7 @@
       "seccion": "Abarrotes",
       "grupos": [
        {
-        "k": "presentacion",
+        "k": "presentacion__01_arroz_blanco",
         "es": "Presentación",
         "en": "Pack",
         "op": [
@@ -135,10 +141,12 @@
          "1 lb",
          "5 lb",
          "10 lb"
-        ]
+        ],
+        "k_original": "presentacion"
        }
       ],
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "ebt"
       ]
      },
@@ -155,7 +163,7 @@
       "seccion": "Abarrotes",
       "grupos": [
        {
-        "k": "presentacion",
+        "k": "presentacion__01_habichuelas_rojas",
         "es": "Presentación",
         "en": "Pack",
         "op": [
@@ -165,13 +173,15 @@
         "op_en": [
          "Can",
          "1 lb bag"
-        ]
+        ],
+        "k_original": "presentacion"
        }
       ],
-      "marcas": [
+      "marcas": [],
+      "alias": "frijoles rojos",
+      "marcas_porcion_c": [
        "ebt"
-      ],
-      "alias": "frijoles rojos"
+      ]
      },
      "clase_impuesto": "comida_casa"
     },
@@ -184,7 +194,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Abarrotes",
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "ebt"
       ]
      },
@@ -207,8 +218,10 @@
        }
       ],
       "marcas": [
-       "ebt",
        "frio"
+      ],
+      "marcas_porcion_c": [
+       "ebt"
       ]
      },
      "clase_impuesto": "comida_casa"
@@ -230,10 +243,12 @@
        }
       ],
       "marcas": [
-       "ebt",
        "frio"
       ],
-      "alias": "queso para freír"
+      "alias": "queso para freír",
+      "marcas_porcion_c": [
+       "ebt"
+      ]
      },
      "clase_impuesto": "comida_casa"
     },
@@ -254,8 +269,10 @@
        }
       ],
       "marcas": [
-       "ebt",
        "frio"
+      ],
+      "marcas_porcion_c": [
+       "ebt"
       ]
      },
      "clase_impuesto": "comida_casa"
@@ -269,7 +286,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Bebidas",
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "ebt"
       ]
      },
@@ -284,7 +302,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Bebidas",
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "ebt"
       ]
      },
@@ -299,7 +318,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Abarrotes",
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "ebt"
       ]
      },
@@ -314,7 +334,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Abarrotes",
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "ebt"
       ]
      },
@@ -329,7 +350,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Abarrotes",
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "ebt"
       ]
      },
@@ -344,7 +366,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Abarrotes",
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "ebt"
       ]
      },
@@ -460,8 +483,10 @@
        }
       ],
       "marcas": [
-       "ebt",
        "frio"
+      ],
+      "marcas_porcion_c": [
+       "ebt"
       ]
      },
      "clase_impuesto": "comida_casa"
@@ -477,7 +502,7 @@
       "seccion": "Despensa",
       "grupos": [
        {
-        "k": "presentacion",
+        "k": "presentacion__02_arroz_blanco",
         "es": "Presentación",
         "en": "Pack",
         "op": [
@@ -489,10 +514,12 @@
          "5 lb",
          "10 lb",
          "20 lb"
-        ]
+        ],
+        "k_original": "presentacion"
        }
       ],
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "ebt"
       ]
      },
@@ -514,7 +541,8 @@
         "en": "Ripeness"
        }
       ],
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "ebt"
       ]
      },
@@ -542,10 +570,12 @@
        }
       ],
       "marcas": [
-       "ebt",
        "frio"
       ],
-      "alias": "bistec de palomilla, bistec de lomo"
+      "alias": "bistec de palomilla, bistec de lomo",
+      "marcas_porcion_c": [
+       "ebt"
+      ]
      },
      "clase_impuesto": "comida_casa"
     },
@@ -560,7 +590,7 @@
       "seccion": "Despensa",
       "grupos": [
        {
-        "k": "presentacion",
+        "k": "presentacion__02_habichuelas_rojas",
         "es": "Presentación",
         "en": "Pack",
         "op": [
@@ -570,13 +600,15 @@
         "op_en": [
          "Can",
          "1 lb bag"
-        ]
+        ],
+        "k_original": "presentacion"
        }
       ],
-      "marcas": [
+      "marcas": [],
+      "alias": "frijoles rojos",
+      "marcas_porcion_c": [
        "ebt"
-      ],
-      "alias": "frijoles rojos"
+      ]
      },
      "clase_impuesto": "comida_casa"
     },
@@ -589,10 +621,11 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Despensa",
-      "marcas": [
+      "marcas": [],
+      "alias": "harina de maíz precocida",
+      "marcas_porcion_c": [
        "ebt"
-      ],
-      "alias": "harina de maíz precocida"
+      ]
      },
      "clase_impuesto": "comida_casa"
     },
@@ -605,10 +638,11 @@
      "shop_kind": "peso",
      "fuera": {
       "seccion": "Frutas y verduras",
-      "marcas": [
+      "marcas": [],
+      "alias": "mandioca",
+      "marcas_porcion_c": [
        "ebt"
-      ],
-      "alias": "mandioca"
+      ]
      },
      "clase_impuesto": "comida_casa"
     },
@@ -634,10 +668,12 @@
        }
       ],
       "marcas": [
-       "ebt",
        "frio"
       ],
-      "alias": "pernil"
+      "alias": "pernil",
+      "marcas_porcion_c": [
+       "ebt"
+      ]
      },
      "clase_impuesto": "comida_casa"
     },
@@ -650,7 +686,8 @@
      "shop_kind": "peso",
      "fuera": {
       "seccion": "Frutas y verduras",
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "ebt"
       ]
      },
@@ -672,7 +709,8 @@
         "en": "Ready for"
        }
       ],
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "ebt"
       ]
      },
@@ -695,10 +733,12 @@
        }
       ],
       "marcas": [
-       "ebt",
        "frio"
       ],
-      "alias": "queso para freír"
+      "alias": "queso para freír",
+      "marcas_porcion_c": [
+       "ebt"
+      ]
      },
      "clase_impuesto": "comida_casa"
     },
@@ -712,8 +752,10 @@
      "fuera": {
       "seccion": "Lácteos y fiambres",
       "marcas": [
-       "ebt",
        "frio"
+      ],
+      "marcas_porcion_c": [
+       "ebt"
       ]
      },
      "clase_impuesto": "comida_casa"
@@ -727,7 +769,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Despensa",
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "ebt"
       ]
      },
@@ -750,10 +793,12 @@
        }
       ],
       "marcas": [
-       "ebt",
        "frio"
       ],
-      "alias": "pargo rojo"
+      "alias": "pargo rojo",
+      "marcas_porcion_c": [
+       "ebt"
+      ]
      },
      "clase_impuesto": "comida_casa"
     },
@@ -774,8 +819,10 @@
        }
       ],
       "marcas": [
-       "ebt",
        "frio"
+      ],
+      "marcas_porcion_c": [
+       "ebt"
       ]
      },
      "clase_impuesto": "comida_casa"
@@ -790,8 +837,10 @@
      "fuera": {
       "seccion": "Carnicería",
       "marcas": [
-       "ebt",
        "frio"
+      ],
+      "marcas_porcion_c": [
+       "ebt"
       ]
      },
      "clase_impuesto": "comida_casa"
@@ -805,7 +854,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Comida lista y pan",
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "ebt"
       ]
      },
@@ -905,7 +955,7 @@
       "seccion": "Arroz y granos",
       "grupos": [
        {
-        "k": "presentacion",
+        "k": "presentacion__03_arroz_blanco",
         "es": "Presentación",
         "en": "Pack",
         "op": [
@@ -917,10 +967,12 @@
          "5 lb",
          "10 lb",
          "20 lb"
-        ]
+        ],
+        "k_original": "presentacion"
        }
       ],
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "ebt"
       ]
      },
@@ -937,7 +989,7 @@
       "seccion": "Arroz y granos",
       "grupos": [
        {
-        "k": "presentacion",
+        "k": "presentacion__03_habichuelas_rojas",
         "es": "Presentación",
         "en": "Pack",
         "op": [
@@ -947,13 +999,15 @@
         "op_en": [
          "Can",
          "1 lb bag"
-        ]
+        ],
+        "k_original": "presentacion"
        }
       ],
-      "marcas": [
+      "marcas": [],
+      "alias": "frijoles rojos",
+      "marcas_porcion_c": [
        "ebt"
-      ],
-      "alias": "frijoles rojos"
+      ]
      },
      "clase_impuesto": "comida_casa"
     },
@@ -968,7 +1022,7 @@
       "seccion": "Aceites y harinas",
       "grupos": [
        {
-        "k": "presentacion",
+        "k": "presentacion__03_aceite_de_cocina",
         "es": "Presentación",
         "en": "Pack",
         "op": [
@@ -978,10 +1032,12 @@
         "op_en": [
          "Bottle",
          "Gallon"
-        ]
+        ],
+        "k_original": "presentacion"
        }
       ],
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "ebt"
       ]
      },
@@ -996,10 +1052,11 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Aceites y harinas",
-      "marcas": [
+      "marcas": [],
+      "alias": "harina de maíz precocida",
+      "marcas_porcion_c": [
        "ebt"
-      ],
-      "alias": "harina de maíz precocida"
+      ]
      },
      "clase_impuesto": "comida_casa"
     },
@@ -1012,7 +1069,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Pastas y enlatados",
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "ebt"
       ]
      },
@@ -1029,7 +1087,7 @@
       "seccion": "Arroz y granos",
       "grupos": [
        {
-        "k": "presentacion",
+        "k": "presentacion__03_habichuelas_negras",
         "es": "Presentación",
         "en": "Pack",
         "op": [
@@ -1039,13 +1097,15 @@
         "op_en": [
          "Can",
          "1 lb bag"
-        ]
+        ],
+        "k_original": "presentacion"
        }
       ],
-      "marcas": [
+      "marcas": [],
+      "alias": "frijoles negros",
+      "marcas_porcion_c": [
        "ebt"
-      ],
-      "alias": "frijoles negros"
+      ]
      },
      "clase_impuesto": "comida_casa"
     },
@@ -1058,10 +1118,11 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Pastas y enlatados",
-      "marcas": [
+      "marcas": [],
+      "alias": "guandules",
+      "marcas_porcion_c": [
        "ebt"
-      ],
-      "alias": "guandules"
+      ]
      },
      "clase_impuesto": "comida_casa"
     },
@@ -1074,7 +1135,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Sazones y salsas",
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "ebt"
       ]
      },
@@ -1089,7 +1151,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Sazones y salsas",
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "ebt"
       ]
      },
@@ -1104,7 +1167,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Sazones y salsas",
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "ebt"
       ]
      },
@@ -1121,7 +1185,7 @@
       "seccion": "Café y azúcar",
       "grupos": [
        {
-        "k": "presentacion",
+        "k": "presentacion__03_azucar",
         "es": "Presentación",
         "en": "Pack",
         "op": [
@@ -1131,10 +1195,12 @@
         "op_en": [
          "4 lb",
          "10 lb"
-        ]
+        ],
+        "k_original": "presentacion"
        }
       ],
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "ebt"
       ]
      },
@@ -1149,7 +1215,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Café y azúcar",
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "ebt"
       ]
      },
@@ -1166,7 +1233,7 @@
       "seccion": "Aceites y harinas",
       "grupos": [
        {
-        "k": "presentacion",
+        "k": "presentacion__03_maseca",
         "es": "Presentación",
         "en": "Pack",
         "op": [
@@ -1178,13 +1245,15 @@
          "2 lb",
          "4.4 lb",
          "10 lb"
-        ]
+        ],
+        "k_original": "presentacion"
        }
       ],
-      "marcas": [
+      "marcas": [],
+      "alias": "harina para tortillas",
+      "marcas_porcion_c": [
        "ebt"
-      ],
-      "alias": "harina para tortillas"
+      ]
      },
      "clase_impuesto": "comida_casa"
     },
@@ -1197,7 +1266,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Pastas y enlatados",
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "ebt"
       ]
      },
@@ -1270,7 +1340,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Bebidas",
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "ebt"
       ]
      },
@@ -1285,7 +1356,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Bebidas",
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "ebt"
       ]
      },
@@ -1312,7 +1384,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Botanas y dulces",
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "ebt"
       ]
      },
@@ -1353,8 +1426,10 @@
      "fuera": {
       "seccion": "Básicos",
       "marcas": [
-       "ebt",
        "frio"
+      ],
+      "marcas_porcion_c": [
+       "ebt"
       ]
      },
      "clase_impuesto": "comida_casa"
@@ -1369,8 +1444,10 @@
      "fuera": {
       "seccion": "Básicos",
       "marcas": [
-       "ebt",
        "frio"
+      ],
+      "marcas_porcion_c": [
+       "ebt"
       ]
      },
      "clase_impuesto": "comida_casa"
@@ -1384,7 +1461,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Básicos",
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "ebt"
       ]
      },
@@ -1399,7 +1477,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Botanas y dulces",
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "ebt"
       ]
      },
@@ -1415,7 +1494,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Botanas y dulces",
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "ebt"
       ]
      },
@@ -1432,8 +1512,10 @@
      "fuera": {
       "seccion": "Básicos",
       "marcas": [
-       "ebt",
        "frio"
+      ],
+      "marcas_porcion_c": [
+       "ebt"
       ]
      },
      "clase_impuesto": "comida_casa",
@@ -1765,7 +1847,8 @@
         "en": "Ripeness"
        }
       ],
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "ebt"
       ]
      },
@@ -1782,7 +1865,7 @@
       "seccion": "Básicos",
       "grupos": [
        {
-        "k": "presentacion",
+        "k": "presentacion__30_arroz_blanco",
         "es": "Presentación",
         "en": "Pack",
         "op": [
@@ -1792,10 +1875,12 @@
         "op_en": [
          "5 lb",
          "10 lb"
-        ]
+        ],
+        "k_original": "presentacion"
        }
       ],
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "ebt"
       ]
      },
@@ -1812,7 +1897,7 @@
       "seccion": "Básicos",
       "grupos": [
        {
-        "k": "presentacion",
+        "k": "presentacion__30_habichuelas_rojas",
         "es": "Presentación",
         "en": "Pack",
         "op": [
@@ -1822,13 +1907,15 @@
         "op_en": [
          "Can",
          "1 lb bag"
-        ]
+        ],
+        "k_original": "presentacion"
        }
       ],
-      "marcas": [
+      "marcas": [],
+      "alias": "frijoles rojos",
+      "marcas_porcion_c": [
        "ebt"
-      ],
-      "alias": "frijoles rojos"
+      ]
      },
      "clase_impuesto": "comida_casa"
     },
@@ -1842,8 +1929,10 @@
      "fuera": {
       "seccion": "Básicos",
       "marcas": [
-       "ebt",
        "frio"
+      ],
+      "marcas_porcion_c": [
+       "ebt"
       ]
      },
      "clase_impuesto": "comida_casa"
@@ -1858,8 +1947,10 @@
      "fuera": {
       "seccion": "Carnes",
       "marcas": [
-       "ebt",
        "frio"
+      ],
+      "marcas_porcion_c": [
+       "ebt"
       ]
      },
      "clase_impuesto": "comida_casa"
@@ -1873,10 +1964,11 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Básicos",
-      "marcas": [
+      "marcas": [],
+      "alias": "garrafón",
+      "marcas_porcion_c": [
        "ebt"
-      ],
-      "alias": "garrafón"
+      ]
      },
      "clase_impuesto": "comida_casa"
     }
@@ -1947,8 +2039,10 @@
        }
       ],
       "marcas": [
-       "ebt",
        "frio"
+      ],
+      "marcas_porcion_c": [
+       "ebt"
       ]
      },
      "clase_impuesto": "comida_casa"
@@ -1975,10 +2069,12 @@
        }
       ],
       "marcas": [
-       "ebt",
        "frio"
       ],
-      "alias": "pernil"
+      "alias": "pernil",
+      "marcas_porcion_c": [
+       "ebt"
+      ]
      },
      "clase_impuesto": "comida_casa"
     },
@@ -2004,10 +2100,12 @@
        }
       ],
       "marcas": [
-       "ebt",
        "frio"
       ],
-      "alias": "bistec de palomilla, bistec de lomo"
+      "alias": "bistec de palomilla, bistec de lomo",
+      "marcas_porcion_c": [
+       "ebt"
+      ]
      },
      "clase_impuesto": "comida_casa"
     },
@@ -2028,10 +2126,12 @@
        }
       ],
       "marcas": [
-       "ebt",
        "frio"
       ],
-      "alias": "carne de cerdo para fritar"
+      "alias": "carne de cerdo para fritar",
+      "marcas_porcion_c": [
+       "ebt"
+      ]
      },
      "clase_impuesto": "comida_casa"
     },
@@ -2057,8 +2157,10 @@
        }
       ],
       "marcas": [
-       "ebt",
        "frio"
+      ],
+      "marcas_porcion_c": [
+       "ebt"
       ]
      },
      "clase_impuesto": "comida_casa"
@@ -2085,10 +2187,12 @@
        }
       ],
       "marcas": [
-       "ebt",
        "frio"
       ],
-      "alias": "costillitas"
+      "alias": "costillitas",
+      "marcas_porcion_c": [
+       "ebt"
+      ]
      },
      "clase_impuesto": "comida_casa"
     },
@@ -2102,8 +2206,10 @@
      "fuera": {
       "seccion": "Res",
       "marcas": [
-       "ebt",
        "frio"
+      ],
+      "marcas_porcion_c": [
+       "ebt"
       ]
      },
      "clase_impuesto": "comida_casa"
@@ -2130,8 +2236,10 @@
        }
       ],
       "marcas": [
-       "ebt",
        "frio"
+      ],
+      "marcas_porcion_c": [
+       "ebt"
       ]
      },
      "clase_impuesto": "comida_casa"
@@ -2153,8 +2261,10 @@
        }
       ],
       "marcas": [
-       "ebt",
        "frio"
+      ],
+      "marcas_porcion_c": [
+       "ebt"
       ]
      },
      "clase_impuesto": "comida_casa"
@@ -2176,10 +2286,12 @@
        }
       ],
       "marcas": [
-       "ebt",
        "frio"
       ],
-      "alias": "pancita, tripa"
+      "alias": "pancita, tripa",
+      "marcas_porcion_c": [
+       "ebt"
+      ]
      },
      "clase_impuesto": "comida_casa"
     },
@@ -2193,8 +2305,10 @@
      "fuera": {
       "seccion": "Embutidos",
       "marcas": [
-       "ebt",
        "frio"
+      ],
+      "marcas_porcion_c": [
+       "ebt"
       ]
      },
      "clase_impuesto": "comida_casa"
@@ -2221,10 +2335,12 @@
        }
       ],
       "marcas": [
-       "ebt",
        "frio"
       ],
-      "alias": "arrachera, diezmillo, falda"
+      "alias": "arrachera, diezmillo, falda",
+      "marcas_porcion_c": [
+       "ebt"
+      ]
      },
      "clase_impuesto": "comida_casa"
     },
@@ -2245,10 +2361,12 @@
        }
       ],
       "marcas": [
-       "ebt",
        "frio"
       ],
-      "alias": "cola de res"
+      "alias": "cola de res",
+      "marcas_porcion_c": [
+       "ebt"
+      ]
      },
      "clase_impuesto": "comida_casa"
     },
@@ -2269,10 +2387,12 @@
        }
       ],
       "marcas": [
-       "ebt",
        "frio"
       ],
-      "alias": "cabrito"
+      "alias": "cabrito",
+      "marcas_porcion_c": [
+       "ebt"
+      ]
      },
      "clase_impuesto": "comida_casa"
     }
@@ -2354,10 +2474,12 @@
        }
       ],
       "marcas": [
-       "ebt",
        "frio"
       ],
-      "alias": "pargo rojo"
+      "alias": "pargo rojo",
+      "marcas_porcion_c": [
+       "ebt"
+      ]
      },
      "clase_impuesto": "comida_casa"
     },
@@ -2371,8 +2493,10 @@
      "fuera": {
       "seccion": "Mariscos",
       "marcas": [
-       "ebt",
        "frio"
+      ],
+      "marcas_porcion_c": [
+       "ebt"
       ]
      },
      "clase_impuesto": "comida_casa"
@@ -2394,8 +2518,10 @@
        }
       ],
       "marcas": [
-       "ebt",
        "frio"
+      ],
+      "marcas_porcion_c": [
+       "ebt"
       ]
      },
      "clase_impuesto": "comida_casa"
@@ -2409,10 +2535,11 @@
      "shop_kind": "peso",
      "fuera": {
       "seccion": "Salados y ahumados",
-      "marcas": [
+      "marcas": [],
+      "alias": "bacalao seco",
+      "marcas_porcion_c": [
        "ebt"
-      ],
-      "alias": "bacalao seco"
+      ]
      },
      "clase_impuesto": "comida_casa"
     },
@@ -2433,8 +2560,10 @@
        }
       ],
       "marcas": [
-       "ebt",
        "frio"
+      ],
+      "marcas_porcion_c": [
+       "ebt"
       ]
      },
      "clase_impuesto": "comida_casa"
@@ -2456,10 +2585,12 @@
        }
       ],
       "marcas": [
-       "ebt",
        "frio"
       ],
-      "alias": "carite"
+      "alias": "carite",
+      "marcas_porcion_c": [
+       "ebt"
+      ]
      },
      "clase_impuesto": "comida_casa"
     },
@@ -2473,8 +2604,10 @@
      "fuera": {
       "seccion": "Pescado",
       "marcas": [
-       "ebt",
        "frio"
+      ],
+      "marcas_porcion_c": [
+       "ebt"
       ]
      },
      "clase_impuesto": "comida_casa"
@@ -2496,8 +2629,10 @@
        }
       ],
       "marcas": [
-       "ebt",
        "frio"
+      ],
+      "marcas_porcion_c": [
+       "ebt"
       ]
      },
      "clase_impuesto": "comida_casa"
@@ -2512,8 +2647,10 @@
      "fuera": {
       "seccion": "Mariscos",
       "marcas": [
-       "ebt",
        "frio"
+      ],
+      "marcas_porcion_c": [
+       "ebt"
       ]
      },
      "clase_impuesto": "comida_casa"
@@ -2528,8 +2665,10 @@
      "fuera": {
       "seccion": "Mariscos",
       "marcas": [
-       "ebt",
        "frio"
+      ],
+      "marcas_porcion_c": [
+       "ebt"
       ]
      },
      "clase_impuesto": "comida_casa"
@@ -2551,8 +2690,10 @@
        }
       ],
       "marcas": [
-       "ebt",
        "frio"
+      ],
+      "marcas_porcion_c": [
+       "ebt"
       ]
      },
      "clase_impuesto": "comida_casa"
@@ -2567,8 +2708,10 @@
      "fuera": {
       "seccion": "Mariscos",
       "marcas": [
-       "ebt",
        "frio"
+      ],
+      "marcas_porcion_c": [
+       "ebt"
       ]
      },
      "clase_impuesto": "comida_casa"
@@ -2582,7 +2725,8 @@
      "shop_kind": "peso",
      "fuera": {
       "seccion": "Salados y ahumados",
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "ebt"
       ]
      },
@@ -2653,7 +2797,8 @@
         "en": "Ripeness"
        }
       ],
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "ebt"
       ]
      },
@@ -2675,7 +2820,8 @@
         "en": "Ready for"
        }
       ],
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "ebt"
       ]
      },
@@ -2690,10 +2836,11 @@
      "shop_kind": "peso",
      "fuera": {
       "seccion": "Víveres",
-      "marcas": [
+      "marcas": [],
+      "alias": "mandioca",
+      "marcas_porcion_c": [
        "ebt"
-      ],
-      "alias": "mandioca"
+      ]
      },
      "clase_impuesto": "comida_casa"
     },
@@ -2706,10 +2853,11 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Víveres",
-      "marcas": [
+      "marcas": [],
+      "alias": "plátano amarillo",
+      "marcas_porcion_c": [
        "ebt"
-      ],
-      "alias": "plátano amarillo"
+      ]
      },
      "clase_impuesto": "comida_casa"
     },
@@ -2722,7 +2870,8 @@
      "shop_kind": "peso",
      "fuera": {
       "seccion": "Verduras y ajíes",
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "ebt"
       ]
      },
@@ -2744,7 +2893,8 @@
         "en": "Ripeness"
        }
       ],
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "ebt"
       ]
      },
@@ -2759,10 +2909,11 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Frutas",
-      "marcas": [
+      "marcas": [],
+      "alias": "limones",
+      "marcas_porcion_c": [
        "ebt"
-      ],
-      "alias": "limones"
+      ]
      },
      "clase_impuesto": "comida_casa"
     },
@@ -2775,7 +2926,8 @@
      "shop_kind": "peso",
      "fuera": {
       "seccion": "Verduras y ajíes",
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "ebt"
       ]
      },
@@ -2790,7 +2942,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Hierbas",
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "ebt"
       ]
      },
@@ -2805,10 +2958,11 @@
      "shop_kind": "peso",
      "fuera": {
       "seccion": "Víveres",
-      "marcas": [
+      "marcas": [],
+      "alias": "malanga",
+      "marcas_porcion_c": [
        "ebt"
-      ],
-      "alias": "malanga"
+      ]
      },
      "clase_impuesto": "comida_casa"
     },
@@ -2821,10 +2975,11 @@
      "shop_kind": "peso",
      "fuera": {
       "seccion": "Víveres",
-      "marcas": [
+      "marcas": [],
+      "alias": "calabaza",
+      "marcas_porcion_c": [
        "ebt"
-      ],
-      "alias": "calabaza"
+      ]
      },
      "clase_impuesto": "comida_casa"
     },
@@ -2837,7 +2992,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Verduras y ajíes",
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "ebt"
       ]
      },
@@ -2852,10 +3008,11 @@
      "shop_kind": "peso",
      "fuera": {
       "seccion": "Frutas",
-      "marcas": [
+      "marcas": [],
+      "alias": "maracuyá, parcha",
+      "marcas_porcion_c": [
        "ebt"
-      ],
-      "alias": "maracuyá, parcha"
+      ]
      },
      "clase_impuesto": "comida_casa"
     },
@@ -2868,10 +3025,11 @@
      "shop_kind": "peso",
      "fuera": {
       "seccion": "Víveres",
-      "marcas": [
+      "marcas": [],
+      "alias": "boniato, camote",
+      "marcas_porcion_c": [
        "ebt"
-      ],
-      "alias": "boniato, camote"
+      ]
      },
      "clase_impuesto": "comida_casa"
     }
@@ -2940,7 +3098,8 @@
      "shop_kind": "peso",
      "fuera": {
       "seccion": "Tortillas",
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "ebt"
       ]
      },
@@ -2956,8 +3115,10 @@
      "fuera": {
       "seccion": "Masa",
       "marcas": [
-       "ebt",
        "frio"
+      ],
+      "marcas_porcion_c": [
+       "ebt"
       ]
      },
      "clase_impuesto": "comida_casa"
@@ -2971,7 +3132,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Tortillas",
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "ebt"
       ]
      },
@@ -2987,10 +3149,12 @@
      "fuera": {
       "seccion": "Masa",
       "marcas": [
-       "ebt",
        "frio"
       ],
-      "alias": "masa preparada"
+      "alias": "masa preparada",
+      "marcas_porcion_c": [
+       "ebt"
+      ]
      },
      "clase_impuesto": "comida_casa"
     },
@@ -3003,7 +3167,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Antojitos y salsas",
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "ebt"
       ]
      },
@@ -3018,7 +3183,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Antojitos y salsas",
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "ebt"
       ]
      },
@@ -3035,7 +3201,7 @@
       "seccion": "Antojitos y salsas",
       "grupos": [
        {
-        "k": "sabor",
+        "k": "sabor__07_tamales_3",
         "es": "Sabor",
         "en": "Flavor",
         "op": [
@@ -3049,7 +3215,8 @@
          "Pork with red salsa",
          "Poblano strips with cheese",
          "Sweet"
-        ]
+        ],
+        "k_original": "sabor"
        }
       ]
      },
@@ -3064,10 +3231,11 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Antojitos y salsas",
-      "marcas": [
+      "marcas": [],
+      "alias": "hojas para tamal",
+      "marcas_porcion_c": [
        "ebt"
-      ],
-      "alias": "hojas para tamal"
+      ]
      },
      "clase_impuesto": "comida_casa"
     },
@@ -3081,8 +3249,10 @@
      "fuera": {
       "seccion": "Antojitos y salsas",
       "marcas": [
-       "ebt",
        "frio"
+      ],
+      "marcas_porcion_c": [
+       "ebt"
       ]
      },
      "clase_impuesto": "comida_casa"
@@ -3097,8 +3267,10 @@
      "fuera": {
       "seccion": "Antojitos y salsas",
       "marcas": [
-       "ebt",
        "frio"
+      ],
+      "marcas_porcion_c": [
+       "ebt"
       ]
      },
      "clase_impuesto": "comida_casa"
@@ -3265,8 +3437,10 @@
        }
       ],
       "marcas": [
-       "ebt",
        "frio"
+      ],
+      "marcas_porcion_c": [
+       "ebt"
       ]
      },
      "clase_impuesto": "comida_casa"
@@ -3288,8 +3462,10 @@
        }
       ],
       "marcas": [
-       "ebt",
        "frio"
+      ],
+      "marcas_porcion_c": [
+       "ebt"
       ]
      },
      "clase_impuesto": "comida_casa"
@@ -3391,10 +3567,12 @@
        }
       ],
       "marcas": [
-       "ebt",
        "frio"
       ],
-      "alias": "queso para freír"
+      "alias": "queso para freír",
+      "marcas_porcion_c": [
+       "ebt"
+      ]
      },
      "clase_impuesto": "comida_casa"
     },
@@ -3408,8 +3586,10 @@
      "fuera": {
       "seccion": "Quesos",
       "marcas": [
-       "ebt",
        "frio"
+      ],
+      "marcas_porcion_c": [
+       "ebt"
       ]
      },
      "clase_impuesto": "comida_casa"
@@ -3424,8 +3604,10 @@
      "fuera": {
       "seccion": "Quesos",
       "marcas": [
-       "ebt",
        "frio"
+      ],
+      "marcas_porcion_c": [
+       "ebt"
       ]
      },
      "clase_impuesto": "comida_casa"
@@ -3447,8 +3629,10 @@
        }
       ],
       "marcas": [
-       "ebt",
        "frio"
+      ],
+      "marcas_porcion_c": [
+       "ebt"
       ]
      },
      "clase_impuesto": "comida_casa"
@@ -3463,8 +3647,10 @@
      "fuera": {
       "seccion": "Quesos",
       "marcas": [
-       "ebt",
        "frio"
+      ],
+      "marcas_porcion_c": [
+       "ebt"
       ]
      },
      "clase_impuesto": "comida_casa"
@@ -3479,10 +3665,12 @@
      "fuera": {
       "seccion": "Quesos",
       "marcas": [
-       "ebt",
        "frio"
       ],
-      "alias": "quesillo de Oaxaca"
+      "alias": "quesillo de Oaxaca",
+      "marcas_porcion_c": [
+       "ebt"
+      ]
      },
      "clase_impuesto": "comida_casa"
     },
@@ -3503,8 +3691,10 @@
        }
       ],
       "marcas": [
-       "ebt",
        "frio"
+      ],
+      "marcas_porcion_c": [
+       "ebt"
       ]
      },
      "clase_impuesto": "comida_casa"
@@ -3526,8 +3716,10 @@
        }
       ],
       "marcas": [
-       "ebt",
        "frio"
+      ],
+      "marcas_porcion_c": [
+       "ebt"
       ]
      },
      "clase_impuesto": "comida_casa"
@@ -3542,8 +3734,10 @@
      "fuera": {
       "seccion": "Quesos",
       "marcas": [
-       "ebt",
        "frio"
+      ],
+      "marcas_porcion_c": [
+       "ebt"
       ]
      },
      "clase_impuesto": "comida_casa"
@@ -3557,7 +3751,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Cremas y lácteos",
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "ebt"
       ]
      },
@@ -3572,7 +3767,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Cremas y lácteos",
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "ebt"
       ]
      },
@@ -3588,8 +3784,10 @@
      "fuera": {
       "seccion": "Cremas y lácteos",
       "marcas": [
-       "ebt",
        "frio"
+      ],
+      "marcas_porcion_c": [
+       "ebt"
       ]
      },
      "clase_impuesto": "comida_casa"
@@ -3603,10 +3801,11 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Cremas y lácteos",
-      "marcas": [
+      "marcas": [],
+      "alias": "leche Nido",
+      "marcas_porcion_c": [
        "ebt"
-      ],
-      "alias": "leche Nido"
+      ]
      },
      "clase_impuesto": "comida_casa"
     }
@@ -3663,7 +3862,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Panes",
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "ebt"
       ]
      },
@@ -3678,7 +3878,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Panes",
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "ebt"
       ]
      },
@@ -3693,7 +3894,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Panes",
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "ebt"
       ]
      },
@@ -3708,7 +3910,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Pastelitos y pan dulce",
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "ebt"
       ]
      },
@@ -3724,7 +3927,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Pastelitos y pan dulce",
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "ebt"
       ]
      },
@@ -3739,7 +3943,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Pastelitos y pan dulce",
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "ebt"
       ]
      },
@@ -3755,7 +3960,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Pastelitos y pan dulce",
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "ebt"
       ]
      },
@@ -3771,7 +3977,8 @@
      "shop_kind": "peso",
      "fuera": {
       "seccion": "Bizcochos y postres",
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "ebt"
       ]
      },
@@ -3787,7 +3994,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Pastelitos y pan dulce",
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "ebt"
       ]
      },
@@ -3803,7 +4011,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Panes",
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "ebt"
       ]
      },
@@ -3844,7 +4053,7 @@
       "seccion": "Bizcochos y postres",
       "grupos": [
        {
-        "k": "sabor",
+        "k": "sabor__28_bizcocho_entero",
         "es": "Sabor",
         "en": "Flavor",
         "op": [
@@ -3858,7 +4067,8 @@
          "Chocolate",
          "Coconut",
          "Pineapple"
-        ]
+        ],
+        "k_original": "sabor"
        },
        {
         "k": "tam",
@@ -3932,7 +4142,7 @@
       "seccion": "Víveres y frutas",
       "grupos": [
        {
-        "k": "sabor",
+        "k": "sabor__09_pulpa_de_fruta_congelada",
         "es": "Sabor",
         "en": "Flavor",
         "op": [
@@ -3946,14 +4156,17 @@
          "Soursop",
          "Mango",
          "Tamarind"
-        ]
+        ],
+        "k_original": "sabor"
        }
       ],
       "marcas": [
-       "ebt",
        "frio"
       ],
-      "alias": "pulpa de frutas"
+      "alias": "pulpa de frutas",
+      "marcas_porcion_c": [
+       "ebt"
+      ]
      },
      "clase_impuesto": "comida_casa"
     },
@@ -3967,10 +4180,12 @@
      "fuera": {
       "seccion": "Antojitos y masas",
       "marcas": [
-       "ebt",
        "frio"
       ],
-      "alias": "empanadillas congeladas"
+      "alias": "empanadillas congeladas",
+      "marcas_porcion_c": [
+       "ebt"
+      ]
      },
      "clase_impuesto": "comida_casa"
     },
@@ -3984,10 +4199,12 @@
      "fuera": {
       "seccion": "Antojitos y masas",
       "marcas": [
-       "ebt",
        "frio"
       ],
-      "alias": "pasteles puertorriqueños"
+      "alias": "pasteles puertorriqueños",
+      "marcas_porcion_c": [
+       "ebt"
+      ]
      },
      "clase_impuesto": "comida_casa"
     },
@@ -4002,7 +4219,7 @@
       "seccion": "Víveres y frutas",
       "grupos": [
        {
-        "k": "presentacion",
+        "k": "presentacion__09_yuca_congelada",
         "es": "Presentación",
         "en": "Pack",
         "op": [
@@ -4012,14 +4229,17 @@
         "op_en": [
          "2 lb",
          "5 lb"
-        ]
+        ],
+        "k_original": "presentacion"
        }
       ],
       "marcas": [
-       "ebt",
        "frio"
       ],
-      "alias": "yuca pelada"
+      "alias": "yuca pelada",
+      "marcas_porcion_c": [
+       "ebt"
+      ]
      },
      "clase_impuesto": "comida_casa"
     },
@@ -4033,10 +4253,12 @@
      "fuera": {
       "seccion": "Antojitos y masas",
       "marcas": [
-       "ebt",
        "frio"
       ],
-      "alias": "plátano verde frito congelado"
+      "alias": "plátano verde frito congelado",
+      "marcas_porcion_c": [
+       "ebt"
+      ]
      },
      "clase_impuesto": "comida_casa"
     },
@@ -4050,10 +4272,12 @@
      "fuera": {
       "seccion": "Antojitos y masas",
       "marcas": [
-       "ebt",
        "frio"
       ],
-      "alias": "plátano maduro frito congelado"
+      "alias": "plátano maduro frito congelado",
+      "marcas_porcion_c": [
+       "ebt"
+      ]
      },
      "clase_impuesto": "comida_casa"
     },
@@ -4068,7 +4292,7 @@
       "seccion": "Mariscos y pescado",
       "grupos": [
        {
-        "k": "presentacion",
+        "k": "presentacion__09_camaron_congelado",
         "es": "Presentación",
         "en": "Pack",
         "op": [
@@ -4078,7 +4302,8 @@
         "op_en": [
          "1 lb",
          "2 lb"
-        ]
+        ],
+        "k_original": "presentacion"
        },
        {
         "k": "tam",
@@ -4087,8 +4312,10 @@
        }
       ],
       "marcas": [
-       "ebt",
        "frio"
+      ],
+      "marcas_porcion_c": [
+       "ebt"
       ]
      },
      "clase_impuesto": "comida_casa"
@@ -4103,8 +4330,10 @@
      "fuera": {
       "seccion": "Mariscos y pescado",
       "marcas": [
-       "ebt",
        "frio"
+      ],
+      "marcas_porcion_c": [
+       "ebt"
       ]
      },
      "clase_impuesto": "comida_casa"
@@ -4119,8 +4348,10 @@
      "fuera": {
       "seccion": "Mariscos y pescado",
       "marcas": [
-       "ebt",
        "frio"
+      ],
+      "marcas_porcion_c": [
+       "ebt"
       ]
      },
      "clase_impuesto": "comida_casa"
@@ -4136,7 +4367,7 @@
       "seccion": "Carnes y pollo",
       "grupos": [
        {
-        "k": "presentacion",
+        "k": "presentacion__09_pollo_en_piezas_congelado",
         "es": "Presentación",
         "en": "Pack",
         "op": [
@@ -4146,12 +4377,15 @@
         "op_en": [
          "5 lb",
          "10 lb"
-        ]
+        ],
+        "k_original": "presentacion"
        }
       ],
       "marcas": [
-       "ebt",
        "frio"
+      ],
+      "marcas_porcion_c": [
+       "ebt"
       ]
      },
      "clase_impuesto": "comida_casa"
@@ -4166,8 +4400,10 @@
      "fuera": {
       "seccion": "Antojitos y masas",
       "marcas": [
-       "ebt",
        "frio"
+      ],
+      "marcas_porcion_c": [
+       "ebt"
       ]
      },
      "clase_impuesto": "comida_casa"
@@ -4182,10 +4418,12 @@
      "fuera": {
       "seccion": "Antojitos y masas",
       "marcas": [
-       "ebt",
        "frio"
       ],
-      "alias": "discos para empanadas"
+      "alias": "discos para empanadas",
+      "marcas_porcion_c": [
+       "ebt"
+      ]
      },
      "clase_impuesto": "comida_casa"
     },
@@ -4199,10 +4437,12 @@
      "fuera": {
       "seccion": "Víveres y frutas",
       "marcas": [
-       "ebt",
        "frio"
       ],
-      "alias": "hojas de guineo"
+      "alias": "hojas de guineo",
+      "marcas_porcion_c": [
+       "ebt"
+      ]
      },
      "clase_impuesto": "comida_casa"
     },
@@ -4217,7 +4457,7 @@
       "seccion": "Postres y helados",
       "grupos": [
        {
-        "k": "sabor",
+        "k": "sabor__09_paletas_de_fruta_congeladas",
         "es": "Sabor",
         "en": "Flavor",
         "op": [
@@ -4231,14 +4471,17 @@
          "Strawberry",
          "Lime",
          "Coconut"
-        ]
+        ],
+        "k_original": "sabor"
        }
       ],
       "marcas": [
-       "ebt",
        "frio"
       ],
-      "alias": "paletas mexicanas"
+      "alias": "paletas mexicanas",
+      "marcas_porcion_c": [
+       "ebt"
+      ]
      },
      "clase_impuesto": "comida_casa",
      "clase_impuesto_duda": "Si se venden sueltas para comer al momento podrían ser comida_preparada o dulce gravado."
@@ -4307,7 +4550,7 @@
       "seccion": "Granos y legumbres",
       "grupos": [
        {
-        "k": "presentacion",
+        "k": "presentacion__11_arroz_blanco",
         "es": "Presentación",
         "en": "Pack",
         "op": [
@@ -4319,10 +4562,12 @@
          "5 lb",
          "10 lb",
          "20 lb"
-        ]
+        ],
+        "k_original": "presentacion"
        }
       ],
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "ebt"
       ]
      },
@@ -4337,10 +4582,11 @@
      "shop_kind": "peso",
      "fuera": {
       "seccion": "Granos y legumbres",
-      "marcas": [
+      "marcas": [],
+      "alias": "frijoles rojos",
+      "marcas_porcion_c": [
        "ebt"
-      ],
-      "alias": "frijoles rojos"
+      ]
      },
      "clase_impuesto": "comida_casa"
     },
@@ -4353,10 +4599,11 @@
      "shop_kind": "peso",
      "fuera": {
       "seccion": "Granos y legumbres",
-      "marcas": [
+      "marcas": [],
+      "alias": "frijoles negros",
+      "marcas_porcion_c": [
        "ebt"
-      ],
-      "alias": "frijoles negros"
+      ]
      },
      "clase_impuesto": "comida_casa"
     },
@@ -4369,7 +4616,8 @@
      "shop_kind": "peso",
      "fuera": {
       "seccion": "Granos y legumbres",
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "ebt"
       ]
      },
@@ -4384,10 +4632,11 @@
      "shop_kind": "peso",
      "fuera": {
       "seccion": "Granos y legumbres",
-      "marcas": [
+      "marcas": [],
+      "alias": "guandules",
+      "marcas_porcion_c": [
        "ebt"
-      ],
-      "alias": "guandules"
+      ]
      },
      "clase_impuesto": "comida_casa"
     },
@@ -4400,7 +4649,8 @@
      "shop_kind": "peso",
      "fuera": {
       "seccion": "Granos y legumbres",
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "ebt"
       ]
      },
@@ -4415,10 +4665,11 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Especias y sazones",
-      "marcas": [
+      "marcas": [],
+      "alias": "sazonador completo",
+      "marcas_porcion_c": [
        "ebt"
-      ],
-      "alias": "sazonador completo"
+      ]
      },
      "clase_impuesto": "comida_casa"
     },
@@ -4431,7 +4682,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Especias y sazones",
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "ebt"
       ]
      },
@@ -4446,7 +4698,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Especias y sazones",
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "ebt"
       ]
      },
@@ -4461,7 +4714,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Especias y sazones",
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "ebt"
       ]
      },
@@ -4476,10 +4730,11 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Especias y sazones",
-      "marcas": [
+      "marcas": [],
+      "alias": "bija",
+      "marcas_porcion_c": [
        "ebt"
-      ],
-      "alias": "bija"
+      ]
      },
      "clase_impuesto": "comida_casa"
     },
@@ -4492,10 +4747,11 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Harinas y chiles",
-      "marcas": [
+      "marcas": [],
+      "alias": "harina de maíz precocida",
+      "marcas_porcion_c": [
        "ebt"
-      ],
-      "alias": "harina de maíz precocida"
+      ]
      },
      "clase_impuesto": "comida_casa"
     },
@@ -4508,7 +4764,8 @@
      "shop_kind": "peso",
      "fuera": {
       "seccion": "Harinas y chiles",
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "ebt"
       ]
      },
@@ -4523,10 +4780,11 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Especias y sazones",
-      "marcas": [
+      "marcas": [],
+      "alias": "canela",
+      "marcas_porcion_c": [
        "ebt"
-      ],
-      "alias": "canela"
+      ]
      },
      "clase_impuesto": "comida_casa"
     }
@@ -4585,7 +4843,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Masa y tortillas",
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "ebt"
       ]
      },
@@ -4600,7 +4859,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Masa y tortillas",
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "ebt"
       ]
      },
@@ -4617,7 +4877,7 @@
       "seccion": "Masa y tortillas",
       "grupos": [
        {
-        "k": "presentacion",
+        "k": "presentacion__12_maseca",
         "es": "Presentación",
         "en": "Pack",
         "op": [
@@ -4629,13 +4889,15 @@
          "2 lb",
          "4.4 lb",
          "10 lb"
-        ]
+        ],
+        "k_original": "presentacion"
        }
       ],
-      "marcas": [
+      "marcas": [],
+      "alias": "harina para tortillas",
+      "marcas_porcion_c": [
        "ebt"
-      ],
-      "alias": "harina para tortillas"
+      ]
      },
      "clase_impuesto": "comida_casa"
     },
@@ -4648,10 +4910,11 @@
      "shop_kind": "peso",
      "fuera": {
       "seccion": "Chiles y verduras",
-      "marcas": [
+      "marcas": [],
+      "alias": "tomate verde",
+      "marcas_porcion_c": [
        "ebt"
-      ],
-      "alias": "tomate verde"
+      ]
      },
      "clase_impuesto": "comida_casa"
     },
@@ -4664,10 +4927,11 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Masa y tortillas",
-      "marcas": [
+      "marcas": [],
+      "alias": "hojas para tamal",
+      "marcas_porcion_c": [
        "ebt"
-      ],
-      "alias": "hojas para tamal"
+      ]
      },
      "clase_impuesto": "comida_casa"
     },
@@ -4680,7 +4944,8 @@
      "shop_kind": "peso",
      "fuera": {
       "seccion": "Despensa",
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "ebt"
       ]
      },
@@ -4695,7 +4960,8 @@
      "shop_kind": "peso",
      "fuera": {
       "seccion": "Chiles y verduras",
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "ebt"
       ]
      },
@@ -4710,7 +4976,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Chiles y verduras",
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "ebt"
       ]
      },
@@ -4725,7 +4992,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Despensa",
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "ebt"
       ]
      },
@@ -4741,8 +5009,10 @@
      "fuera": {
       "seccion": "Lácteos y carnes frías",
       "marcas": [
-       "ebt",
        "frio"
+      ],
+      "marcas_porcion_c": [
+       "ebt"
       ]
      },
      "clase_impuesto": "comida_casa"
@@ -4757,10 +5027,12 @@
      "fuera": {
       "seccion": "Lácteos y carnes frías",
       "marcas": [
-       "ebt",
        "frio"
       ],
-      "alias": "quesillo de Oaxaca"
+      "alias": "quesillo de Oaxaca",
+      "marcas_porcion_c": [
+       "ebt"
+      ]
      },
      "clase_impuesto": "comida_casa"
     },
@@ -4774,8 +5046,10 @@
      "fuera": {
       "seccion": "Lácteos y carnes frías",
       "marcas": [
-       "ebt",
        "frio"
+      ],
+      "marcas_porcion_c": [
+       "ebt"
       ]
      },
      "clase_impuesto": "comida_casa"
@@ -4790,8 +5064,10 @@
      "fuera": {
       "seccion": "Lácteos y carnes frías",
       "marcas": [
-       "ebt",
        "frio"
+      ],
+      "marcas_porcion_c": [
+       "ebt"
       ]
      },
      "clase_impuesto": "comida_casa"
@@ -4807,7 +5083,7 @@
       "seccion": "Bebidas",
       "grupos": [
        {
-        "k": "sabor",
+        "k": "sabor__12_refresco_mexicano_de_sabores",
         "es": "Sabor",
         "en": "Flavor",
         "op": [
@@ -4823,13 +5099,15 @@
          "Pineapple",
          "Lime",
          "Strawberry"
-        ]
+        ],
+        "k_original": "sabor"
        }
       ],
-      "marcas": [
+      "marcas": [],
+      "alias": "jarritos",
+      "marcas_porcion_c": [
        "ebt"
-      ],
-      "alias": "jarritos"
+      ]
      },
      "clase_impuesto": "bebida_azucarada"
     }
@@ -4904,7 +5182,8 @@
         "en": "Ripeness"
        }
       ],
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "ebt"
       ]
      },
@@ -4919,10 +5198,11 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Víveres",
-      "marcas": [
+      "marcas": [],
+      "alias": "plátano amarillo",
+      "marcas_porcion_c": [
        "ebt"
-      ],
-      "alias": "plátano amarillo"
+      ]
      },
      "clase_impuesto": "comida_casa"
     },
@@ -4935,10 +5215,11 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Víveres",
-      "marcas": [
+      "marcas": [],
+      "alias": "guineo verde",
+      "marcas_porcion_c": [
        "ebt"
-      ],
-      "alias": "guineo verde"
+      ]
      },
      "clase_impuesto": "comida_casa"
     },
@@ -4951,10 +5232,11 @@
      "shop_kind": "peso",
      "fuera": {
       "seccion": "Víveres",
-      "marcas": [
+      "marcas": [],
+      "alias": "mandioca",
+      "marcas_porcion_c": [
        "ebt"
-      ],
-      "alias": "mandioca"
+      ]
      },
      "clase_impuesto": "comida_casa"
     },
@@ -4967,10 +5249,11 @@
      "shop_kind": "peso",
      "fuera": {
       "seccion": "Víveres",
-      "marcas": [
+      "marcas": [],
+      "alias": "malanga",
+      "marcas_porcion_c": [
        "ebt"
-      ],
-      "alias": "malanga"
+      ]
      },
      "clase_impuesto": "comida_casa"
     },
@@ -4983,7 +5266,8 @@
      "shop_kind": "peso",
      "fuera": {
       "seccion": "Víveres",
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "ebt"
       ]
      },
@@ -4998,10 +5282,11 @@
      "shop_kind": "peso",
      "fuera": {
       "seccion": "Verduras",
-      "marcas": [
+      "marcas": [],
+      "alias": "calabaza",
+      "marcas_porcion_c": [
        "ebt"
-      ],
-      "alias": "calabaza"
+      ]
      },
      "clase_impuesto": "comida_casa"
     },
@@ -5014,7 +5299,8 @@
      "shop_kind": "peso",
      "fuera": {
       "seccion": "Verduras",
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "ebt"
       ]
      },
@@ -5029,10 +5315,11 @@
      "shop_kind": "peso",
      "fuera": {
       "seccion": "Despensa y lácteos",
-      "marcas": [
+      "marcas": [],
+      "alias": "frijoles rojos",
+      "marcas_porcion_c": [
        "ebt"
-      ],
-      "alias": "frijoles rojos"
+      ]
      },
      "clase_impuesto": "comida_casa"
     },
@@ -5053,8 +5340,10 @@
        }
       ],
       "marcas": [
-       "ebt",
        "frio"
+      ],
+      "marcas_porcion_c": [
+       "ebt"
       ]
      },
      "clase_impuesto": "comida_casa"
@@ -5076,10 +5365,12 @@
        }
       ],
       "marcas": [
-       "ebt",
        "frio"
       ],
-      "alias": "queso para freír"
+      "alias": "queso para freír",
+      "marcas_porcion_c": [
+       "ebt"
+      ]
      },
      "clase_impuesto": "comida_casa"
     },
@@ -5092,7 +5383,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Bebidas y condimentos",
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "ebt"
       ]
      },
@@ -5107,7 +5399,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Bebidas y condimentos",
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "ebt"
       ]
      },
@@ -5122,7 +5415,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Despensa y lácteos",
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "ebt"
       ]
      },
@@ -5188,7 +5482,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Masa y granos",
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "ebt"
       ]
      },
@@ -5205,7 +5500,7 @@
       "seccion": "Masa y granos",
       "grupos": [
        {
-        "k": "presentacion",
+        "k": "presentacion__14_maseca",
         "es": "Presentación",
         "en": "Pack",
         "op": [
@@ -5217,13 +5512,15 @@
          "2 lb",
          "4.4 lb",
          "10 lb"
-        ]
+        ],
+        "k_original": "presentacion"
        }
       ],
-      "marcas": [
+      "marcas": [],
+      "alias": "harina para tortillas",
+      "marcas_porcion_c": [
        "ebt"
-      ],
-      "alias": "harina para tortillas"
+      ]
      },
      "clase_impuesto": "comida_casa"
     },
@@ -5236,10 +5533,11 @@
      "shop_kind": "peso",
      "fuera": {
       "seccion": "Masa y granos",
-      "marcas": [
+      "marcas": [],
+      "alias": "frijol rojo salvadoreño",
+      "marcas_porcion_c": [
        "ebt"
-      ],
-      "alias": "frijol rojo salvadoreño"
+      ]
      },
      "clase_impuesto": "comida_casa"
     },
@@ -5253,10 +5551,12 @@
      "fuera": {
       "seccion": "Salsas y condimentos",
       "marcas": [
-       "ebt",
        "frio"
       ],
-      "alias": "flor de loroco"
+      "alias": "flor de loroco",
+      "marcas_porcion_c": [
+       "ebt"
+      ]
      },
      "clase_impuesto": "comida_casa"
     },
@@ -5277,8 +5577,10 @@
        }
       ],
       "marcas": [
-       "ebt",
        "frio"
+      ],
+      "marcas_porcion_c": [
+       "ebt"
       ]
      },
      "clase_impuesto": "comida_casa"
@@ -5293,8 +5595,10 @@
      "fuera": {
       "seccion": "Quesos y cremas",
       "marcas": [
-       "ebt",
        "frio"
+      ],
+      "marcas_porcion_c": [
+       "ebt"
       ]
      },
      "clase_impuesto": "comida_casa"
@@ -5309,8 +5613,10 @@
      "fuera": {
       "seccion": "Quesos y cremas",
       "marcas": [
-       "ebt",
        "frio"
+      ],
+      "marcas_porcion_c": [
+       "ebt"
       ]
      },
      "clase_impuesto": "comida_casa"
@@ -5325,10 +5631,12 @@
      "fuera": {
       "seccion": "Quesos y cremas",
       "marcas": [
-       "ebt",
        "frio"
       ],
-      "alias": "crema salvadoreña"
+      "alias": "crema salvadoreña",
+      "marcas_porcion_c": [
+       "ebt"
+      ]
      },
      "clase_impuesto": "comida_casa"
     },
@@ -5342,10 +5650,12 @@
      "fuera": {
       "seccion": "Salsas y condimentos",
       "marcas": [
-       "ebt",
        "frio"
       ],
-      "alias": "repollo curtido"
+      "alias": "repollo curtido",
+      "marcas_porcion_c": [
+       "ebt"
+      ]
      },
      "clase_impuesto": "comida_casa"
     },
@@ -5358,10 +5668,11 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Salsas y condimentos",
-      "marcas": [
+      "marcas": [],
+      "alias": "pasta de achiote",
+      "marcas_porcion_c": [
        "ebt"
-      ],
-      "alias": "pasta de achiote"
+      ]
      },
      "clase_impuesto": "comida_casa"
     },
@@ -5381,7 +5692,8 @@
         "en": "Ripeness"
        }
       ],
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "ebt"
       ]
      },
@@ -5396,10 +5708,11 @@
      "shop_kind": "peso",
      "fuera": {
       "seccion": "Víveres, café y bebidas",
-      "marcas": [
+      "marcas": [],
+      "alias": "mandioca",
+      "marcas_porcion_c": [
        "ebt"
-      ],
-      "alias": "mandioca"
+      ]
      },
      "clase_impuesto": "comida_casa"
     },
@@ -5412,10 +5725,11 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Víveres, café y bebidas",
-      "marcas": [
+      "marcas": [],
+      "alias": "horchata salvadoreña",
+      "marcas_porcion_c": [
        "ebt"
-      ],
-      "alias": "horchata salvadoreña"
+      ]
      },
      "clase_impuesto": "comida_casa"
     },
@@ -5428,7 +5742,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Víveres, café y bebidas",
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "ebt"
       ]
      },
@@ -5494,10 +5809,11 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Harinas y masas",
-      "marcas": [
+      "marcas": [],
+      "alias": "harina de maíz precocida",
+      "marcas_porcion_c": [
        "ebt"
-      ],
-      "alias": "harina de maíz precocida"
+      ]
      },
      "clase_impuesto": "comida_casa"
     },
@@ -5511,8 +5827,10 @@
      "fuera": {
       "seccion": "Harinas y masas",
       "marcas": [
-       "ebt",
        "frio"
+      ],
+      "marcas_porcion_c": [
+       "ebt"
       ]
      },
      "clase_impuesto": "comida_casa"
@@ -5527,8 +5845,10 @@
      "fuera": {
       "seccion": "Harinas y masas",
       "marcas": [
-       "ebt",
        "frio"
+      ],
+      "marcas_porcion_c": [
+       "ebt"
       ]
      },
      "clase_impuesto": "comida_casa"
@@ -5542,10 +5862,11 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Ajíes y salsas",
-      "marcas": [
+      "marcas": [],
+      "alias": "ají amarillo",
+      "marcas_porcion_c": [
        "ebt"
-      ],
-      "alias": "ají amarillo"
+      ]
      },
      "clase_impuesto": "comida_casa"
     },
@@ -5558,7 +5879,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Ajíes y salsas",
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "ebt"
       ]
      },
@@ -5574,8 +5896,10 @@
      "fuera": {
       "seccion": "Pulpas y bebidas",
       "marcas": [
-       "ebt",
        "frio"
+      ],
+      "marcas_porcion_c": [
+       "ebt"
       ]
      },
      "clase_impuesto": "comida_casa"
@@ -5591,7 +5915,7 @@
       "seccion": "Pulpas y bebidas",
       "grupos": [
        {
-        "k": "presentacion",
+        "k": "presentacion__15_yerba_mate",
         "es": "Presentación",
         "en": "Pack",
         "op": [
@@ -5601,13 +5925,15 @@
         "op_en": [
          "500 g",
          "1 kg"
-        ]
+        ],
+        "k_original": "presentacion"
        }
       ],
-      "marcas": [
+      "marcas": [],
+      "alias": "mate",
+      "marcas_porcion_c": [
        "ebt"
-      ],
-      "alias": "mate"
+      ]
      },
      "clase_impuesto": "comida_casa"
     },
@@ -5621,10 +5947,12 @@
      "fuera": {
       "seccion": "Víveres, granos y dulces",
       "marcas": [
-       "ebt",
        "frio"
       ],
-      "alias": "maíz peruano"
+      "alias": "maíz peruano",
+      "marcas_porcion_c": [
+       "ebt"
+      ]
      },
      "clase_impuesto": "comida_casa"
     },
@@ -5637,10 +5965,11 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Pulpas y bebidas",
-      "marcas": [
+      "marcas": [],
+      "alias": "maíz para chicha",
+      "marcas_porcion_c": [
        "ebt"
-      ],
-      "alias": "maíz para chicha"
+      ]
      },
      "clase_impuesto": "comida_casa"
     },
@@ -5654,8 +5983,10 @@
      "fuera": {
       "seccion": "Víveres, granos y dulces",
       "marcas": [
-       "ebt",
        "frio"
+      ],
+      "marcas_porcion_c": [
+       "ebt"
       ]
      },
      "clase_impuesto": "comida_casa"
@@ -5669,10 +6000,11 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Pulpas y bebidas",
-      "marcas": [
+      "marcas": [],
+      "alias": "chocolate en pastilla",
+      "marcas_porcion_c": [
        "ebt"
-      ],
-      "alias": "chocolate en pastilla"
+      ]
      },
      "clase_impuesto": "comida_casa"
     },
@@ -5685,10 +6017,11 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Víveres, granos y dulces",
-      "marcas": [
+      "marcas": [],
+      "alias": "raspadura",
+      "marcas_porcion_c": [
        "ebt"
-      ],
-      "alias": "raspadura"
+      ]
      },
      "clase_impuesto": "comida_casa"
     },
@@ -5701,10 +6034,11 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Víveres, granos y dulces",
-      "marcas": [
+      "marcas": [],
+      "alias": "dulce de leche",
+      "marcas_porcion_c": [
        "ebt"
-      ],
-      "alias": "dulce de leche"
+      ]
      },
      "clase_impuesto": "comida_casa"
     },
@@ -5717,10 +6051,11 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Víveres, granos y dulces",
-      "marcas": [
+      "marcas": [],
+      "alias": "bocadillo veleño",
+      "marcas_porcion_c": [
        "ebt"
-      ],
-      "alias": "bocadillo veleño"
+      ]
      },
      "clase_impuesto": "comida_casa",
      "clase_impuesto_duda": "Dulce de fruta en barra: algunos estados podrían gravarlo como dulce."
@@ -5791,7 +6126,8 @@
         "en": "Ripeness"
        }
       ],
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "ebt"
       ]
      },
@@ -5806,10 +6142,11 @@
      "shop_kind": "peso",
      "fuera": {
       "seccion": "Víveres y frutas",
-      "marcas": [
+      "marcas": [],
+      "alias": "malanga",
+      "marcas_porcion_c": [
        "ebt"
-      ],
-      "alias": "malanga"
+      ]
      },
      "clase_impuesto": "comida_casa"
     },
@@ -5822,10 +6159,11 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Víveres y frutas",
-      "marcas": [
+      "marcas": [],
+      "alias": "pana",
+      "marcas_porcion_c": [
        "ebt"
-      ],
-      "alias": "pana"
+      ]
      },
      "clase_impuesto": "comida_casa"
     },
@@ -5838,10 +6176,11 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Despensa y sazones",
-      "marcas": [
+      "marcas": [],
+      "alias": "guandules",
+      "marcas_porcion_c": [
        "ebt"
-      ],
-      "alias": "guandules"
+      ]
      },
      "clase_impuesto": "comida_casa"
     },
@@ -5855,10 +6194,12 @@
      "fuera": {
       "seccion": "Despensa y sazones",
       "marcas": [
-       "ebt",
        "frio"
       ],
-      "alias": "sofrito casero"
+      "alias": "sofrito casero",
+      "marcas_porcion_c": [
+       "ebt"
+      ]
      },
      "clase_impuesto": "comida_casa"
     },
@@ -5872,8 +6213,10 @@
      "fuera": {
       "seccion": "Despensa y sazones",
       "marcas": [
-       "ebt",
        "frio"
+      ],
+      "marcas_porcion_c": [
+       "ebt"
       ]
      },
      "clase_impuesto": "comida_casa"
@@ -5887,7 +6230,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Despensa y sazones",
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "ebt"
       ]
      },
@@ -5902,10 +6246,11 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Despensa y sazones",
-      "marcas": [
+      "marcas": [],
+      "alias": "sazonador completo",
+      "marcas_porcion_c": [
        "ebt"
-      ],
-      "alias": "sazonador completo"
+      ]
      },
      "clase_impuesto": "comida_casa"
     },
@@ -5918,10 +6263,11 @@
      "shop_kind": "peso",
      "fuera": {
       "seccion": "Despensa y sazones",
-      "marcas": [
+      "marcas": [],
+      "alias": "bacalao seco",
+      "marcas_porcion_c": [
        "ebt"
-      ],
-      "alias": "bacalao seco"
+      ]
      },
      "clase_impuesto": "comida_casa"
     },
@@ -5934,10 +6280,11 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Dulces, bebidas y enlatados",
-      "marcas": [
+      "marcas": [],
+      "alias": "dulce de guayaba",
+      "marcas_porcion_c": [
        "ebt"
-      ],
-      "alias": "dulce de guayaba"
+      ]
      },
      "clase_impuesto": "comida_casa",
      "clase_impuesto_duda": "Dulce de fruta en barra: algunos estados podrían gravarlo como dulce."
@@ -5951,7 +6298,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Dulces, bebidas y enlatados",
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "ebt"
       ]
      },
@@ -5966,7 +6314,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Dulces, bebidas y enlatados",
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "ebt"
       ]
      },
@@ -5981,7 +6330,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Dulces, bebidas y enlatados",
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "ebt"
       ]
      },
@@ -5996,10 +6346,11 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Dulces, bebidas y enlatados",
-      "marcas": [
+      "marcas": [],
+      "alias": "salchichas viena",
+      "marcas_porcion_c": [
        "ebt"
-      ],
-      "alias": "salchichas viena"
+      ]
      },
      "clase_impuesto": "comida_casa"
     }
@@ -6062,8 +6413,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Víveres y granos",
-      "forma": "caja",
-      "alias": "bulto de arroz"
+      "alias": "bulto de arroz",
+      "forma_lista": "caja"
      },
      "clase_impuesto": "comida_casa"
     },
@@ -6076,7 +6427,7 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Frescos",
-      "forma": "caja"
+      "forma_lista": "caja"
      },
      "clase_impuesto": "comida_casa"
     },
@@ -6089,8 +6440,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Víveres y granos",
-      "forma": "caja",
-      "alias": "caja de frijoles"
+      "alias": "caja de frijoles",
+      "forma_lista": "caja"
      },
      "clase_impuesto": "comida_casa"
     },
@@ -6103,10 +6454,9 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Víveres y granos",
-      "forma": "caja",
       "grupos": [
        {
-        "k": "presentacion",
+        "k": "presentacion__17_aceite_vegetal_por_caja",
         "es": "Presentación",
         "en": "Pack",
         "op": [
@@ -6116,9 +6466,11 @@
         "op_en": [
          "Case of 6 gallons",
          "35 lb jug"
-        ]
+        ],
+        "k_original": "presentacion"
        }
-      ]
+      ],
+      "forma_lista": "caja"
      },
      "clase_impuesto": "comida_casa"
     },
@@ -6131,7 +6483,7 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Víveres y granos",
-      "forma": "caja"
+      "forma_lista": "caja"
      },
      "clase_impuesto": "comida_casa"
     },
@@ -6144,7 +6496,7 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Frescos",
-      "forma": "caja"
+      "forma_lista": "caja"
      },
      "clase_impuesto": "comida_casa"
     },
@@ -6157,7 +6509,7 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Frescos",
-      "forma": "caja"
+      "forma_lista": "caja"
      },
      "clase_impuesto": "comida_casa"
     },
@@ -6170,7 +6522,7 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Frescos",
-      "forma": "caja"
+      "forma_lista": "caja"
      },
      "clase_impuesto": "comida_casa"
     },
@@ -6183,7 +6535,7 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Frescos",
-      "forma": "caja"
+      "forma_lista": "caja"
      },
      "clase_impuesto": "comida_casa"
     },
@@ -6196,7 +6548,7 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Frescos",
-      "forma": "caja"
+      "forma_lista": "caja"
      },
      "clase_impuesto": "comida_casa"
     },
@@ -6209,10 +6561,10 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Congelados",
-      "forma": "caja",
       "marcas": [
        "frio"
-      ]
+      ],
+      "forma_lista": "caja"
      },
      "clase_impuesto": "comida_casa"
     },
@@ -6225,7 +6577,7 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Bebidas",
-      "forma": "caja"
+      "forma_lista": "caja"
      },
      "clase_impuesto": "bebida_azucarada"
     },
@@ -6238,7 +6590,7 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Bebidas",
-      "forma": "caja"
+      "forma_lista": "caja"
      },
      "clase_impuesto": "bebida_azucarada"
     },
@@ -6251,8 +6603,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Desechables",
-      "forma": "caja",
-      "alias": "charolas de aluminio"
+      "alias": "charolas de aluminio",
+      "forma_lista": "caja"
      },
      "clase_impuesto": "general"
     }
@@ -6319,10 +6671,11 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Verduras",
-      "marcas": [
+      "marcas": [],
+      "alias": "mazorca, maíz dulce",
+      "marcas_porcion_c": [
        "ebt"
-      ],
-      "alias": "mazorca, maíz dulce"
+      ]
      },
      "clase_impuesto": "comida_casa"
     },
@@ -6335,7 +6688,8 @@
      "shop_kind": "peso",
      "fuera": {
       "seccion": "Verduras",
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "ebt"
       ]
      },
@@ -6350,10 +6704,11 @@
      "shop_kind": "peso",
      "fuera": {
       "seccion": "Verduras",
-      "marcas": [
+      "marcas": [],
+      "alias": "ajíes",
+      "marcas_porcion_c": [
        "ebt"
-      ],
-      "alias": "ajíes"
+      ]
      },
      "clase_impuesto": "comida_casa"
     },
@@ -6366,10 +6721,11 @@
      "shop_kind": "peso",
      "fuera": {
       "seccion": "Verduras",
-      "marcas": [
+      "marcas": [],
+      "alias": "ajíes picantes",
+      "marcas_porcion_c": [
        "ebt"
-      ],
-      "alias": "ajíes picantes"
+      ]
      },
      "clase_impuesto": "comida_casa"
     },
@@ -6382,7 +6738,8 @@
      "shop_kind": "peso",
      "fuera": {
       "seccion": "Verduras",
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "ebt"
       ]
      },
@@ -6397,7 +6754,8 @@
      "shop_kind": "peso",
      "fuera": {
       "seccion": "Verduras",
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "ebt"
       ]
      },
@@ -6412,7 +6770,8 @@
      "shop_kind": "peso",
      "fuera": {
       "seccion": "Verduras",
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "ebt"
       ]
      },
@@ -6427,7 +6786,8 @@
      "shop_kind": "peso",
      "fuera": {
       "seccion": "Verduras",
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "ebt"
       ]
      },
@@ -6442,7 +6802,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Hierbas",
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "ebt"
       ]
      },
@@ -6457,7 +6818,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Frutas",
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "ebt"
       ]
      },
@@ -6472,7 +6834,8 @@
      "shop_kind": "peso",
      "fuera": {
       "seccion": "Frutas",
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "ebt"
       ]
      },
@@ -6487,10 +6850,11 @@
      "shop_kind": "peso",
      "fuera": {
       "seccion": "Frutas",
-      "marcas": [
+      "marcas": [],
+      "alias": "melocotones",
+      "marcas_porcion_c": [
        "ebt"
-      ],
-      "alias": "melocotones"
+      ]
      },
      "clase_impuesto": "comida_casa"
     },
@@ -6504,8 +6868,10 @@
      "fuera": {
       "seccion": "Granja",
       "marcas": [
-       "ebt",
        "frio"
+      ],
+      "marcas_porcion_c": [
+       "ebt"
       ]
      },
      "clase_impuesto": "comida_casa"
@@ -6519,7 +6885,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Granja",
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "ebt"
       ]
      },
@@ -6575,7 +6942,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Hielo",
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "ebt"
       ]
      },
@@ -6591,7 +6959,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Hielo",
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "ebt"
       ]
      },
@@ -6607,10 +6976,11 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Agua",
-      "marcas": [
+      "marcas": [],
+      "alias": "garrafón",
+      "marcas_porcion_c": [
        "ebt"
-      ],
-      "alias": "garrafón"
+      ]
      },
      "clase_impuesto": "comida_casa"
     },
@@ -6623,10 +6993,11 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Agua",
-      "marcas": [
+      "marcas": [],
+      "alias": "recarga de garrafón",
+      "marcas_porcion_c": [
        "ebt"
-      ],
-      "alias": "recarga de garrafón"
+      ]
      },
      "clase_impuesto": "comida_casa"
     },
@@ -6653,10 +7024,11 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Agua",
-      "marcas": [
+      "marcas": [],
+      "alias": "caja de agua",
+      "marcas_porcion_c": [
        "ebt"
-      ],
-      "alias": "caja de agua"
+      ]
      },
      "clase_impuesto": "comida_casa"
     },
@@ -6669,7 +7041,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Agua",
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "ebt"
       ]
      },
@@ -6684,7 +7057,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Agua",
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "ebt"
       ]
      },
@@ -6699,7 +7073,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Hielo",
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "ebt"
       ]
      },
@@ -6715,7 +7090,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Hielo",
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "ebt"
       ]
      },
@@ -6731,7 +7107,8 @@
      "shop_kind": "unid",
      "fuera": {
       "seccion": "Hielo",
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "ebt"
       ]
      },
@@ -6786,7 +7163,7 @@
       "seccion": "Perros",
       "grupos": [
        {
-        "k": "presentacion",
+        "k": "presentacion__27_comida_seca_para_perro_adulto",
         "es": "Presentación",
         "en": "Pack",
         "op": [
@@ -6800,7 +7177,8 @@
          "15 lb",
          "30 lb",
          "40 lb"
-        ]
+        ],
+        "k_original": "presentacion"
        }
       ]
      },
@@ -6817,7 +7195,7 @@
       "seccion": "Gatos",
       "grupos": [
        {
-        "k": "presentacion",
+        "k": "presentacion__27_comida_seca_para_gato",
         "es": "Presentación",
         "en": "Pack",
         "op": [
@@ -6829,7 +7207,8 @@
          "3 lb",
          "7 lb",
          "16 lb"
-        ]
+        ],
+        "k_original": "presentacion"
        }
       ]
      },
@@ -6846,7 +7225,7 @@
       "seccion": "Perros",
       "grupos": [
        {
-        "k": "presentacion",
+        "k": "presentacion__27_comida_seca_para_cachorro",
         "es": "Presentación",
         "en": "Pack",
         "op": [
@@ -6858,7 +7237,8 @@
          "5 lb",
          "15 lb",
          "30 lb"
-        ]
+        ],
+        "k_original": "presentacion"
        }
       ]
      },
@@ -6923,7 +7303,7 @@
       "seccion": "Gatos",
       "grupos": [
        {
-        "k": "presentacion",
+        "k": "presentacion__27_arena_para_gatos",
         "es": "Presentación",
         "en": "Pack",
         "op": [
@@ -6933,7 +7313,8 @@
         "op_en": [
          "10 lb",
          "20 lb"
-        ]
+        ],
+        "k_original": "presentacion"
        }
       ]
      },
@@ -6950,7 +7331,7 @@
       "seccion": "Gatos",
       "grupos": [
        {
-        "k": "presentacion",
+        "k": "presentacion__27_comida_seca_para_gatito",
         "es": "Presentación",
         "en": "Pack",
         "op": [
@@ -6960,7 +7341,8 @@
         "op_en": [
          "3 lb",
          "7 lb"
-        ]
+        ],
+        "k_original": "presentacion"
        }
       ]
      },
@@ -6989,7 +7371,7 @@
       "seccion": "Otras mascotas",
       "grupos": [
        {
-        "k": "presentacion",
+        "k": "presentacion__27_semillas_para_pajaros",
         "es": "Presentación",
         "en": "Pack",
         "op": [
@@ -6999,7 +7381,8 @@
         "op_en": [
          "2 lb",
          "5 lb"
-        ]
+        ],
+        "k_original": "presentacion"
        }
       ],
       "alias": "alpiste"
@@ -7155,12 +7538,13 @@
      },
      "control": {
       "grupo": "normal",
-      "porque": "Hierba común de cocina y té; basta con nombrar el producto sin prometer nada de salud (el fundador la dio como ejemplo de normal).",
+      "porque": "Hierba común de cocina y té; se puede vender sin permiso especial, nombrándola sin prometer nada de salud.",
       "aviso": {
        "es": "Se vende como hierba seca. El negocio no da consejos de salud; si tienes dudas, consulta a tu médico.",
        "en": "Sold as a dried herb. The business does not give health advice; if you have questions, ask your doctor."
       },
-      "razon": "Hierba común de cocina y té; basta con nombrar el producto sin prometer nada de salud (el fundador la dio como ejemplo de normal)."
+      "razon": "Hierba común de cocina y té; basta con nombrar el producto sin prometer nada de salud (el fundador la dio como ejemplo de normal).",
+      "porque_interno": "Hierba común de cocina y té; basta con nombrar el producto sin prometer nada de salud (el fundador la dio como ejemplo de normal)."
      },
      "clase_impuesto": "comida_casa",
      "clase_impuesto_duda": "Hierba para té en botánica: si se vende como remedio o para baños sería general."
@@ -7302,8 +7686,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "La ruda es tóxica (sobre todo en el embarazo); si hace falta aviso y cómo redactarlo es un tema de salud que hay que interpretar, y en salud la duda va a abogado.",
-       "razon": "La ruda es tóxica (sobre todo en el embarazo); si hace falta aviso y cómo redactarlo es un tema de salud que hay que interpretar, y en salud la duda va a abogado."
+       "porque": "La ruda es tóxica, sobre todo en el embarazo. Si necesita aviso y cómo redactarlo es un tema de salud que debe revisar un abogado; queda apagada hasta entonces.",
+       "razon": "La ruda es tóxica (sobre todo en el embarazo); si hace falta aviso y cómo redactarlo es un tema de salud que hay que interpretar, y en salud la duda va a abogado.",
+       "porque_interno": "La ruda es tóxica (sobre todo en el embarazo); si hace falta aviso y cómo redactarlo es un tema de salud que hay que interpretar, y en salud la duda va a abogado."
       },
       "clase_impuesto": "general",
       "clase_impuesto_duda": "Si se vende como hierba para té podría ser comida_casa."
@@ -7320,8 +7705,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Es tóxico si se ingiere y mucha gente lo toma en té; decir si se puede ofrecer y cómo redactar el aviso de uso es un tema de salud que hay que interpretar, y en salud la duda va a abogado.",
-       "razon": "Es tóxico si se ingiere y mucha gente lo toma en té; decir si se puede ofrecer y cómo redactar el aviso de uso es un tema de salud que hay que interpretar, y en salud la duda va a abogado."
+       "porque": "El eucalipto es tóxico si se ingiere y mucha gente lo toma en té. Si se puede ofrecer y cómo redactar el aviso de uso es un tema de salud que debe revisar un abogado; queda apagado hasta entonces.",
+       "razon": "Es tóxico si se ingiere y mucha gente lo toma en té; decir si se puede ofrecer y cómo redactar el aviso de uso es un tema de salud que hay que interpretar, y en salud la duda va a abogado.",
+       "porque_interno": "Es tóxico si se ingiere y mucha gente lo toma en té; decir si se puede ofrecer y cómo redactar el aviso de uso es un tema de salud que hay que interpretar, y en salud la duda va a abogado."
       },
       "clase_impuesto": "general",
       "clase_impuesto_duda": "Si se vende como hierba para té podría ser comida_casa."
@@ -7353,7 +7739,7 @@
       "seccion": "Cerveza",
       "grupos": [
        {
-        "k": "presentacion",
+        "k": "presentacion__21_cerveza_dominicana",
         "es": "Presentación",
         "en": "Pack",
         "op": [
@@ -7369,11 +7755,14 @@
          "6 pack",
          "12 pack",
          "Case of 24"
-        ]
+        ],
+        "k_original": "presentacion"
        }
       ],
       "marcas": [
-       "21+",
+       "21+"
+      ],
+      "marcas_porcion_c": [
        "alcohol:cerveza"
       ]
      },
@@ -7390,7 +7779,7 @@
       "seccion": "Cerveza",
       "grupos": [
        {
-        "k": "presentacion",
+        "k": "presentacion__21_cerveza_mexicana",
         "es": "Presentación",
         "en": "Pack",
         "op": [
@@ -7404,11 +7793,14 @@
          "6 pack",
          "12 pack",
          "Case of 24"
-        ]
+        ],
+        "k_original": "presentacion"
        }
       ],
       "marcas": [
-       "21+",
+       "21+"
+      ],
+      "marcas_porcion_c": [
        "alcohol:cerveza"
       ]
      },
@@ -7425,7 +7817,7 @@
       "seccion": "Cerveza",
       "grupos": [
        {
-        "k": "presentacion",
+        "k": "presentacion__21_cerveza_americana",
         "es": "Presentación",
         "en": "Pack",
         "op": [
@@ -7439,11 +7831,14 @@
          "6 pack",
          "12 pack",
          "Case of 24"
-        ]
+        ],
+        "k_original": "presentacion"
        }
       ],
       "marcas": [
-       "21+",
+       "21+"
+      ],
+      "marcas_porcion_c": [
        "alcohol:cerveza"
       ]
      },
@@ -7460,7 +7855,7 @@
       "seccion": "Cerveza",
       "grupos": [
        {
-        "k": "presentacion",
+        "k": "presentacion__21_cerveza_importada",
         "es": "Presentación",
         "en": "Pack",
         "op": [
@@ -7474,11 +7869,14 @@
          "6 pack",
          "12 pack",
          "Case of 24"
-        ]
+        ],
+        "k_original": "presentacion"
        }
       ],
       "marcas": [
-       "21+",
+       "21+"
+      ],
+      "marcas_porcion_c": [
        "alcohol:cerveza"
       ]
      },
@@ -7495,7 +7893,7 @@
       "seccion": "Vino",
       "grupos": [
        {
-        "k": "presentacion",
+        "k": "presentacion__21_vino_tinto",
         "es": "Presentación",
         "en": "Pack",
         "op": [
@@ -7505,11 +7903,14 @@
         "op_en": [
          "750 ml",
          "1.5 L"
-        ]
+        ],
+        "k_original": "presentacion"
        }
       ],
       "marcas": [
-       "21+",
+       "21+"
+      ],
+      "marcas_porcion_c": [
        "alcohol:vino"
       ]
      },
@@ -7526,7 +7927,7 @@
       "seccion": "Vino",
       "grupos": [
        {
-        "k": "presentacion",
+        "k": "presentacion__21_vino_blanco",
         "es": "Presentación",
         "en": "Pack",
         "op": [
@@ -7536,11 +7937,14 @@
         "op_en": [
          "750 ml",
          "1.5 L"
-        ]
+        ],
+        "k_original": "presentacion"
        }
       ],
       "marcas": [
-       "21+",
+       "21+"
+      ],
+      "marcas_porcion_c": [
        "alcohol:vino"
       ]
      },
@@ -7557,7 +7961,7 @@
       "seccion": "Vino",
       "grupos": [
        {
-        "k": "presentacion",
+        "k": "presentacion__21_vino_rosado",
         "es": "Presentación",
         "en": "Pack",
         "op": [
@@ -7567,11 +7971,14 @@
         "op_en": [
          "750 ml",
          "1.5 L"
-        ]
+        ],
+        "k_original": "presentacion"
        }
       ],
       "marcas": [
-       "21+",
+       "21+"
+      ],
+      "marcas_porcion_c": [
        "alcohol:vino"
       ]
      },
@@ -7588,7 +7995,7 @@
       "seccion": "Vino",
       "grupos": [
        {
-        "k": "presentacion",
+        "k": "presentacion__21_vino_espumoso",
         "es": "Presentación",
         "en": "Pack",
         "op": [
@@ -7598,14 +8005,17 @@
         "op_en": [
          "750 ml",
          "1.5 L"
-        ]
+        ],
+        "k_original": "presentacion"
        }
       ],
       "marcas": [
-       "21+",
-       "alcohol:vino"
+       "21+"
       ],
-      "alias": "champán"
+      "alias": "champán",
+      "marcas_porcion_c": [
+       "alcohol:vino"
+      ]
      },
      "clase_impuesto": "general"
     },
@@ -7620,7 +8030,7 @@
       "seccion": "Vino",
       "grupos": [
        {
-        "k": "presentacion",
+        "k": "presentacion__21_sangria_embotellada",
         "es": "Presentación",
         "en": "Pack",
         "op": [
@@ -7630,11 +8040,14 @@
         "op_en": [
          "750 ml",
          "1.5 L"
-        ]
+        ],
+        "k_original": "presentacion"
        }
       ],
       "marcas": [
-       "21+",
+       "21+"
+      ],
+      "marcas_porcion_c": [
        "alcohol:vino"
       ]
      },
@@ -7651,7 +8064,7 @@
       "seccion": "Vino",
       "grupos": [
        {
-        "k": "presentacion",
+        "k": "presentacion__21_vino_dulce",
         "es": "Presentación",
         "en": "Pack",
         "op": [
@@ -7661,11 +8074,14 @@
         "op_en": [
          "750 ml",
          "1.5 L"
-        ]
+        ],
+        "k_original": "presentacion"
        }
       ],
       "marcas": [
-       "21+",
+       "21+"
+      ],
+      "marcas_porcion_c": [
        "alcohol:vino"
       ]
      },
@@ -7682,7 +8098,7 @@
       "seccion": "Listos para tomar",
       "grupos": [
        {
-        "k": "presentacion",
+        "k": "presentacion__21_seltzer_con_alcohol",
         "es": "Presentación",
         "en": "Pack",
         "op": [
@@ -7694,14 +8110,17 @@
          "Can",
          "4 pack",
          "12 pack"
-        ]
+        ],
+        "k_original": "presentacion"
        }
       ],
       "marcas": [
-       "21+",
-       "alcohol:rtd"
+       "21+"
       ],
-      "alias": "hard seltzer"
+      "alias": "hard seltzer",
+      "marcas_porcion_c": [
+       "alcohol:rtd"
+      ]
      },
      "clase_impuesto": "general"
     },
@@ -7716,7 +8135,7 @@
       "seccion": "Listos para tomar",
       "grupos": [
        {
-        "k": "presentacion",
+        "k": "presentacion__21_michelada_en_lata",
         "es": "Presentación",
         "en": "Pack",
         "op": [
@@ -7728,11 +8147,14 @@
          "Can",
          "4 pack",
          "12 pack"
-        ]
+        ],
+        "k_original": "presentacion"
        }
       ],
       "marcas": [
-       "21+",
+       "21+"
+      ],
+      "marcas_porcion_c": [
        "alcohol:cerveza"
       ]
      },
@@ -7749,7 +8171,7 @@
       "seccion": "Listos para tomar",
       "grupos": [
        {
-        "k": "presentacion",
+        "k": "presentacion__21_margarita_lista_para_tomar",
         "es": "Presentación",
         "en": "Pack",
         "op": [
@@ -7761,11 +8183,14 @@
          "Can",
          "4 pack",
          "12 pack"
-        ]
+        ],
+        "k_original": "presentacion"
        }
       ],
       "marcas": [
-       "21+",
+       "21+"
+      ],
+      "marcas_porcion_c": [
        "alcohol:rtd"
       ]
      },
@@ -7782,7 +8207,7 @@
       "seccion": "Listos para tomar",
       "grupos": [
        {
-        "k": "presentacion",
+        "k": "presentacion__21_pina_colada_lista_para_tomar",
         "es": "Presentación",
         "en": "Pack",
         "op": [
@@ -7794,11 +8219,14 @@
          "Can",
          "4 pack",
          "12 pack"
-        ]
+        ],
+        "k_original": "presentacion"
        }
       ],
       "marcas": [
-       "21+",
+       "21+"
+      ],
+      "marcas_porcion_c": [
        "alcohol:rtd"
       ]
      },
@@ -7895,7 +8323,7 @@
       "seccion": "Cerveza",
       "grupos": [
        {
-        "k": "presentacion",
+        "k": "presentacion__22_cerveza_dominicana",
         "es": "Presentación",
         "en": "Pack",
         "op": [
@@ -7911,11 +8339,14 @@
          "6 pack",
          "12 pack",
          "Case of 24"
-        ]
+        ],
+        "k_original": "presentacion"
        }
       ],
       "marcas": [
-       "21+",
+       "21+"
+      ],
+      "marcas_porcion_c": [
        "alcohol:cerveza"
       ]
      },
@@ -7932,7 +8363,7 @@
       "seccion": "Cerveza",
       "grupos": [
        {
-        "k": "presentacion",
+        "k": "presentacion__22_cerveza_mexicana",
         "es": "Presentación",
         "en": "Pack",
         "op": [
@@ -7946,11 +8377,14 @@
          "6 pack",
          "12 pack",
          "Case of 24"
-        ]
+        ],
+        "k_original": "presentacion"
        }
       ],
       "marcas": [
-       "21+",
+       "21+"
+      ],
+      "marcas_porcion_c": [
        "alcohol:cerveza"
       ]
      },
@@ -7967,7 +8401,7 @@
       "seccion": "Cerveza",
       "grupos": [
        {
-        "k": "presentacion",
+        "k": "presentacion__22_cerveza_americana",
         "es": "Presentación",
         "en": "Pack",
         "op": [
@@ -7981,11 +8415,14 @@
          "6 pack",
          "12 pack",
          "Case of 24"
-        ]
+        ],
+        "k_original": "presentacion"
        }
       ],
       "marcas": [
-       "21+",
+       "21+"
+      ],
+      "marcas_porcion_c": [
        "alcohol:cerveza"
       ]
      },
@@ -8002,7 +8439,7 @@
       "seccion": "Cerveza",
       "grupos": [
        {
-        "k": "presentacion",
+        "k": "presentacion__22_cerveza_importada",
         "es": "Presentación",
         "en": "Pack",
         "op": [
@@ -8016,11 +8453,14 @@
          "6 pack",
          "12 pack",
          "Case of 24"
-        ]
+        ],
+        "k_original": "presentacion"
        }
       ],
       "marcas": [
-       "21+",
+       "21+"
+      ],
+      "marcas_porcion_c": [
        "alcohol:cerveza"
       ]
      },
@@ -8037,7 +8477,7 @@
       "seccion": "Cerveza",
       "grupos": [
        {
-        "k": "presentacion",
+        "k": "presentacion__22_cerveza_artesanal",
         "es": "Presentación",
         "en": "Pack",
         "op": [
@@ -8051,11 +8491,14 @@
          "6 pack",
          "12 pack",
          "Case of 24"
-        ]
+        ],
+        "k_original": "presentacion"
        }
       ],
       "marcas": [
-       "21+",
+       "21+"
+      ],
+      "marcas_porcion_c": [
        "alcohol:cerveza"
       ]
      },
@@ -8072,7 +8515,7 @@
       "seccion": "Cerveza",
       "grupos": [
        {
-        "k": "presentacion",
+        "k": "presentacion__22_cerveza_oscura",
         "es": "Presentación",
         "en": "Pack",
         "op": [
@@ -8086,14 +8529,17 @@
          "6 pack",
          "12 pack",
          "Case of 24"
-        ]
+        ],
+        "k_original": "presentacion"
        }
       ],
       "marcas": [
-       "21+",
-       "alcohol:cerveza"
+       "21+"
       ],
-      "alias": "cerveza negra"
+      "alias": "cerveza negra",
+      "marcas_porcion_c": [
+       "alcohol:cerveza"
+      ]
      },
      "clase_impuesto": "general"
     },
@@ -8108,7 +8554,7 @@
       "seccion": "Cerveza",
       "grupos": [
        {
-        "k": "presentacion",
+        "k": "presentacion__22_barril_de_cerveza",
         "es": "Presentación",
         "en": "Pack",
         "op": [
@@ -8118,13 +8564,16 @@
         "op_en": [
          "Half barrel",
          "Quarter barrel"
-        ]
+        ],
+        "k_original": "presentacion"
        }
       ],
       "marcas": [
        "21+",
-       "alcohol:cerveza",
        "encargo"
+      ],
+      "marcas_porcion_c": [
+       "alcohol:cerveza"
       ]
      },
      "control": {
@@ -8157,7 +8606,7 @@
       "seccion": "Vino",
       "grupos": [
        {
-        "k": "presentacion",
+        "k": "presentacion__22_vino_tinto",
         "es": "Presentación",
         "en": "Pack",
         "op": [
@@ -8167,11 +8616,14 @@
         "op_en": [
          "750 ml",
          "1.5 L"
-        ]
+        ],
+        "k_original": "presentacion"
        }
       ],
       "marcas": [
-       "21+",
+       "21+"
+      ],
+      "marcas_porcion_c": [
        "alcohol:vino"
       ]
      },
@@ -8188,7 +8640,7 @@
       "seccion": "Vino",
       "grupos": [
        {
-        "k": "presentacion",
+        "k": "presentacion__22_vino_blanco",
         "es": "Presentación",
         "en": "Pack",
         "op": [
@@ -8198,11 +8650,14 @@
         "op_en": [
          "750 ml",
          "1.5 L"
-        ]
+        ],
+        "k_original": "presentacion"
        }
       ],
       "marcas": [
-       "21+",
+       "21+"
+      ],
+      "marcas_porcion_c": [
        "alcohol:vino"
       ]
      },
@@ -8219,7 +8674,7 @@
       "seccion": "Vino",
       "grupos": [
        {
-        "k": "presentacion",
+        "k": "presentacion__22_vino_rosado",
         "es": "Presentación",
         "en": "Pack",
         "op": [
@@ -8229,11 +8684,14 @@
         "op_en": [
          "750 ml",
          "1.5 L"
-        ]
+        ],
+        "k_original": "presentacion"
        }
       ],
       "marcas": [
-       "21+",
+       "21+"
+      ],
+      "marcas_porcion_c": [
        "alcohol:vino"
       ]
      },
@@ -8250,7 +8708,7 @@
       "seccion": "Vino",
       "grupos": [
        {
-        "k": "presentacion",
+        "k": "presentacion__22_vino_espumoso",
         "es": "Presentación",
         "en": "Pack",
         "op": [
@@ -8260,14 +8718,17 @@
         "op_en": [
          "750 ml",
          "1.5 L"
-        ]
+        ],
+        "k_original": "presentacion"
        }
       ],
       "marcas": [
-       "21+",
-       "alcohol:vino"
+       "21+"
       ],
-      "alias": "champán"
+      "alias": "champán",
+      "marcas_porcion_c": [
+       "alcohol:vino"
+      ]
      },
      "clase_impuesto": "general"
     },
@@ -8282,7 +8743,7 @@
       "seccion": "Vino",
       "grupos": [
        {
-        "k": "presentacion",
+        "k": "presentacion__22_sangria_embotellada",
         "es": "Presentación",
         "en": "Pack",
         "op": [
@@ -8292,11 +8753,14 @@
         "op_en": [
          "750 ml",
          "1.5 L"
-        ]
+        ],
+        "k_original": "presentacion"
        }
       ],
       "marcas": [
-       "21+",
+       "21+"
+      ],
+      "marcas_porcion_c": [
        "alcohol:vino"
       ]
      },
@@ -8313,7 +8777,7 @@
       "seccion": "Listos para tomar",
       "grupos": [
        {
-        "k": "presentacion",
+        "k": "presentacion__22_seltzer_con_alcohol",
         "es": "Presentación",
         "en": "Pack",
         "op": [
@@ -8325,14 +8789,17 @@
          "Can",
          "4 pack",
          "12 pack"
-        ]
+        ],
+        "k_original": "presentacion"
        }
       ],
       "marcas": [
-       "21+",
-       "alcohol:rtd"
+       "21+"
       ],
-      "alias": "hard seltzer"
+      "alias": "hard seltzer",
+      "marcas_porcion_c": [
+       "alcohol:rtd"
+      ]
      },
      "clase_impuesto": "general"
     },
@@ -8347,7 +8814,7 @@
       "seccion": "Listos para tomar",
       "grupos": [
        {
-        "k": "presentacion",
+        "k": "presentacion__22_michelada_en_lata",
         "es": "Presentación",
         "en": "Pack",
         "op": [
@@ -8359,11 +8826,14 @@
          "Can",
          "4 pack",
          "12 pack"
-        ]
+        ],
+        "k_original": "presentacion"
        }
       ],
       "marcas": [
-       "21+",
+       "21+"
+      ],
+      "marcas_porcion_c": [
        "alcohol:cerveza"
       ]
      },
@@ -8440,49 +8910,169 @@
    "corte": {
     "es": "Corte",
     "en": "Cut",
-    "op": "Entero, En trozos, Para guisar, Molido, En bistec, En filete, Picado para sancocho",
+    "op": [
+     {
+      "es": "Entero",
+      "en": "Whole"
+     },
+     {
+      "es": "En trozos",
+      "en": "Cut into pieces"
+     },
+     {
+      "es": "Para guisar",
+      "en": "For stewing"
+     },
+     {
+      "es": "Molido",
+      "en": "Ground"
+     },
+     {
+      "es": "En bistec",
+      "en": "Steaks"
+     },
+     {
+      "es": "En filete",
+      "en": "Fillets"
+     },
+     {
+      "es": "Picado para sancocho",
+      "en": "Cut for sancocho"
+     }
+    ],
     "ob": true
    },
    "grosor": {
     "es": "Grosor",
     "en": "Thickness",
-    "op": "Fino, Mediano, Grueso",
+    "op": [
+     {
+      "es": "Fino",
+      "en": "Thin"
+     },
+     {
+      "es": "Mediano",
+      "en": "Medium"
+     },
+     {
+      "es": "Grueso",
+      "en": "Thick"
+     }
+    ],
     "ob": false
    },
    "limpio": {
     "es": "Limpieza del pescado",
     "en": "Fish cleaning",
-    "op": "Entero, Limpio y escamado, En filete, En ruedas, Sin cabeza",
+    "op": [
+     {
+      "es": "Entero",
+      "en": "Whole"
+     },
+     {
+      "es": "Limpio y escamado",
+      "en": "Cleaned and scaled"
+     },
+     {
+      "es": "En filete",
+      "en": "Fillets"
+     },
+     {
+      "es": "En ruedas",
+      "en": "Steaks"
+     },
+     {
+      "es": "Sin cabeza",
+      "en": "Head removed"
+     }
+    ],
     "ob": true
    },
    "punto": {
     "es": "Punto",
     "en": "Ripeness",
-    "op": "Verde, Pintón, Maduro",
+    "op": [
+     {
+      "es": "Verde",
+      "en": "Green"
+     },
+     {
+      "es": "Pintón",
+      "en": "Half-ripe"
+     },
+     {
+      "es": "Maduro",
+      "en": "Ripe"
+     }
+    ],
     "ob": false
    },
    "para": {
     "es": "Para cuándo",
     "en": "Ready for",
-    "op": "Para hoy, Para 2 o 3 días",
+    "op": [
+     {
+      "es": "Para hoy",
+      "en": "Today"
+     },
+     {
+      "es": "Para 2 o 3 días",
+      "en": "In 2 or 3 days"
+     }
+    ],
     "ob": false
    },
    "rebanado": {
     "es": "Rebanado",
     "en": "Sliced",
-    "op": "En lonjas finas, En lonjas gruesas, En un pedazo",
+    "op": [
+     {
+      "es": "En lonjas finas",
+      "en": "Thin slices"
+     },
+     {
+      "es": "En lonjas gruesas",
+      "en": "Thick slices"
+     },
+     {
+      "es": "En un pedazo",
+      "en": "In one piece"
+     }
+    ],
     "ob": false
    },
    "adobo": {
     "es": "Adobado",
     "en": "Seasoned",
-    "op": "Sin adobar, Adobado de la casa",
+    "op": [
+     {
+      "es": "Sin adobar",
+      "en": "Unseasoned"
+     },
+     {
+      "es": "Adobado de la casa",
+      "en": "House-seasoned"
+     }
+    ],
     "ob": false
    },
    "tam": {
     "es": "Tamaño",
     "en": "Size",
-    "op": "Pequeño, Mediano, Grande",
+    "op": [
+     {
+      "es": "Pequeño",
+      "en": "Small"
+     },
+     {
+      "es": "Mediano",
+      "en": "Medium"
+     },
+     {
+      "es": "Grande",
+      "en": "Large"
+     }
+    ],
     "ob": false
    },
    "presentacion": {
@@ -8527,6 +9117,1144 @@
       "en": "Purple"
      }
     ]
+   },
+   "presentacion__01_arroz_blanco": {
+    "es": "Presentación",
+    "en": "Pack",
+    "op": [
+     {
+      "es": "1 lb",
+      "en": "1 lb"
+     },
+     {
+      "es": "5 lb",
+      "en": "5 lb"
+     },
+     {
+      "es": "10 lb",
+      "en": "10 lb"
+     }
+    ],
+    "de": "presentacion"
+   },
+   "presentacion__01_habichuelas_rojas": {
+    "es": "Presentación",
+    "en": "Pack",
+    "op": [
+     {
+      "es": "Lata",
+      "en": "Can"
+     },
+     {
+      "es": "Bolsa de 1 lb",
+      "en": "1 lb bag"
+     }
+    ],
+    "de": "presentacion"
+   },
+   "presentacion__02_arroz_blanco": {
+    "es": "Presentación",
+    "en": "Pack",
+    "op": [
+     {
+      "es": "5 lb",
+      "en": "5 lb"
+     },
+     {
+      "es": "10 lb",
+      "en": "10 lb"
+     },
+     {
+      "es": "20 lb",
+      "en": "20 lb"
+     }
+    ],
+    "de": "presentacion"
+   },
+   "presentacion__02_habichuelas_rojas": {
+    "es": "Presentación",
+    "en": "Pack",
+    "op": [
+     {
+      "es": "Lata",
+      "en": "Can"
+     },
+     {
+      "es": "Bolsa de 1 lb",
+      "en": "1 lb bag"
+     }
+    ],
+    "de": "presentacion"
+   },
+   "presentacion__03_arroz_blanco": {
+    "es": "Presentación",
+    "en": "Pack",
+    "op": [
+     {
+      "es": "5 lb",
+      "en": "5 lb"
+     },
+     {
+      "es": "10 lb",
+      "en": "10 lb"
+     },
+     {
+      "es": "20 lb",
+      "en": "20 lb"
+     }
+    ],
+    "de": "presentacion"
+   },
+   "presentacion__03_habichuelas_rojas": {
+    "es": "Presentación",
+    "en": "Pack",
+    "op": [
+     {
+      "es": "Lata",
+      "en": "Can"
+     },
+     {
+      "es": "Bolsa de 1 lb",
+      "en": "1 lb bag"
+     }
+    ],
+    "de": "presentacion"
+   },
+   "presentacion__03_aceite_de_cocina": {
+    "es": "Presentación",
+    "en": "Pack",
+    "op": [
+     {
+      "es": "Botella",
+      "en": "Bottle"
+     },
+     {
+      "es": "Galón",
+      "en": "Gallon"
+     }
+    ],
+    "de": "presentacion"
+   },
+   "presentacion__03_habichuelas_negras": {
+    "es": "Presentación",
+    "en": "Pack",
+    "op": [
+     {
+      "es": "Lata",
+      "en": "Can"
+     },
+     {
+      "es": "Bolsa de 1 lb",
+      "en": "1 lb bag"
+     }
+    ],
+    "de": "presentacion"
+   },
+   "presentacion__03_azucar": {
+    "es": "Presentación",
+    "en": "Pack",
+    "op": [
+     {
+      "es": "4 lb",
+      "en": "4 lb"
+     },
+     {
+      "es": "10 lb",
+      "en": "10 lb"
+     }
+    ],
+    "de": "presentacion"
+   },
+   "presentacion__03_maseca": {
+    "es": "Presentación",
+    "en": "Pack",
+    "op": [
+     {
+      "es": "2 lb",
+      "en": "2 lb"
+     },
+     {
+      "es": "4.4 lb",
+      "en": "4.4 lb"
+     },
+     {
+      "es": "10 lb",
+      "en": "10 lb"
+     }
+    ],
+    "de": "presentacion"
+   },
+   "presentacion__30_arroz_blanco": {
+    "es": "Presentación",
+    "en": "Pack",
+    "op": [
+     {
+      "es": "5 lb",
+      "en": "5 lb"
+     },
+     {
+      "es": "10 lb",
+      "en": "10 lb"
+     }
+    ],
+    "de": "presentacion"
+   },
+   "presentacion__30_habichuelas_rojas": {
+    "es": "Presentación",
+    "en": "Pack",
+    "op": [
+     {
+      "es": "Lata",
+      "en": "Can"
+     },
+     {
+      "es": "Bolsa de 1 lb",
+      "en": "1 lb bag"
+     }
+    ],
+    "de": "presentacion"
+   },
+   "sabor__07_tamales_3": {
+    "es": "Sabor",
+    "en": "Flavor",
+    "op": [
+     {
+      "es": "Pollo con salsa verde",
+      "en": "Chicken in green salsa"
+     },
+     {
+      "es": "Puerco con salsa roja",
+      "en": "Pork in red salsa"
+     },
+     {
+      "es": "Rajas con queso",
+      "en": "Poblano pepper and cheese"
+     },
+     {
+      "es": "Dulce",
+      "en": "Sweet"
+     }
+    ],
+    "de": "sabor"
+   },
+   "sabor__28_bizcocho_entero": {
+    "es": "Sabor",
+    "en": "Flavor",
+    "op": [
+     {
+      "es": "Vainilla",
+      "en": "Vanilla"
+     },
+     {
+      "es": "Chocolate",
+      "en": "Chocolate"
+     },
+     {
+      "es": "Coco",
+      "en": "Coconut"
+     },
+     {
+      "es": "Piña",
+      "en": "Pineapple"
+     }
+    ],
+    "de": "sabor"
+   },
+   "sabor__09_pulpa_de_fruta_congelada": {
+    "es": "Sabor",
+    "en": "Flavor",
+    "op": [
+     {
+      "es": "Chinola",
+      "en": "Passion fruit"
+     },
+     {
+      "es": "Guanábana",
+      "en": "Soursop"
+     },
+     {
+      "es": "Mango",
+      "en": "Mango"
+     },
+     {
+      "es": "Tamarindo",
+      "en": "Tamarind"
+     }
+    ],
+    "de": "sabor"
+   },
+   "presentacion__09_yuca_congelada": {
+    "es": "Presentación",
+    "en": "Pack",
+    "op": [
+     {
+      "es": "2 lb",
+      "en": "2 lb"
+     },
+     {
+      "es": "5 lb",
+      "en": "5 lb"
+     }
+    ],
+    "de": "presentacion"
+   },
+   "presentacion__09_camaron_congelado": {
+    "es": "Presentación",
+    "en": "Pack",
+    "op": [
+     {
+      "es": "1 lb",
+      "en": "1 lb"
+     },
+     {
+      "es": "2 lb",
+      "en": "2 lb"
+     }
+    ],
+    "de": "presentacion"
+   },
+   "presentacion__09_pollo_en_piezas_congelado": {
+    "es": "Presentación",
+    "en": "Pack",
+    "op": [
+     {
+      "es": "5 lb",
+      "en": "5 lb"
+     },
+     {
+      "es": "10 lb",
+      "en": "10 lb"
+     }
+    ],
+    "de": "presentacion"
+   },
+   "sabor__09_paletas_de_fruta_congeladas": {
+    "es": "Sabor",
+    "en": "Flavor",
+    "op": [
+     {
+      "es": "Mango",
+      "en": "Mango"
+     },
+     {
+      "es": "Fresa",
+      "en": "Strawberry"
+     },
+     {
+      "es": "Limón",
+      "en": "Lime"
+     },
+     {
+      "es": "Coco",
+      "en": "Coconut"
+     }
+    ],
+    "de": "sabor"
+   },
+   "presentacion__11_arroz_blanco": {
+    "es": "Presentación",
+    "en": "Pack",
+    "op": [
+     {
+      "es": "5 lb",
+      "en": "5 lb"
+     },
+     {
+      "es": "10 lb",
+      "en": "10 lb"
+     },
+     {
+      "es": "20 lb",
+      "en": "20 lb"
+     }
+    ],
+    "de": "presentacion"
+   },
+   "presentacion__12_maseca": {
+    "es": "Presentación",
+    "en": "Pack",
+    "op": [
+     {
+      "es": "2 lb",
+      "en": "2 lb"
+     },
+     {
+      "es": "4.4 lb",
+      "en": "4.4 lb"
+     },
+     {
+      "es": "10 lb",
+      "en": "10 lb"
+     }
+    ],
+    "de": "presentacion"
+   },
+   "sabor__12_refresco_mexicano_de_sabores": {
+    "es": "Sabor",
+    "en": "Flavor",
+    "op": [
+     {
+      "es": "Tamarindo",
+      "en": "Tamarind"
+     },
+     {
+      "es": "Mandarina",
+      "en": "Mandarin"
+     },
+     {
+      "es": "Piña",
+      "en": "Pineapple"
+     },
+     {
+      "es": "Limón",
+      "en": "Lime"
+     },
+     {
+      "es": "Fresa",
+      "en": "Strawberry"
+     }
+    ],
+    "de": "sabor"
+   },
+   "presentacion__14_maseca": {
+    "es": "Presentación",
+    "en": "Pack",
+    "op": [
+     {
+      "es": "2 lb",
+      "en": "2 lb"
+     },
+     {
+      "es": "4.4 lb",
+      "en": "4.4 lb"
+     },
+     {
+      "es": "10 lb",
+      "en": "10 lb"
+     }
+    ],
+    "de": "presentacion"
+   },
+   "presentacion__15_yerba_mate": {
+    "es": "Presentación",
+    "en": "Pack",
+    "op": [
+     {
+      "es": "500 g",
+      "en": "500 g"
+     },
+     {
+      "es": "1 kg",
+      "en": "1 kg"
+     }
+    ],
+    "de": "presentacion"
+   },
+   "presentacion__17_aceite_vegetal_por_caja": {
+    "es": "Presentación",
+    "en": "Pack",
+    "op": [
+     {
+      "es": "Caja de 6 galones",
+      "en": "Case of 6 gallons"
+     },
+     {
+      "es": "Cubeta de 35 lb",
+      "en": "35 lb pail"
+     }
+    ],
+    "de": "presentacion"
+   },
+   "presentacion__27_comida_seca_para_perro_adulto": {
+    "es": "Presentación",
+    "en": "Pack",
+    "op": [
+     {
+      "es": "5 lb",
+      "en": "5 lb"
+     },
+     {
+      "es": "15 lb",
+      "en": "15 lb"
+     },
+     {
+      "es": "30 lb",
+      "en": "30 lb"
+     },
+     {
+      "es": "40 lb",
+      "en": "40 lb"
+     }
+    ],
+    "de": "presentacion"
+   },
+   "presentacion__27_comida_seca_para_gato": {
+    "es": "Presentación",
+    "en": "Pack",
+    "op": [
+     {
+      "es": "3 lb",
+      "en": "3 lb"
+     },
+     {
+      "es": "7 lb",
+      "en": "7 lb"
+     },
+     {
+      "es": "16 lb",
+      "en": "16 lb"
+     }
+    ],
+    "de": "presentacion"
+   },
+   "presentacion__27_comida_seca_para_cachorro": {
+    "es": "Presentación",
+    "en": "Pack",
+    "op": [
+     {
+      "es": "5 lb",
+      "en": "5 lb"
+     },
+     {
+      "es": "15 lb",
+      "en": "15 lb"
+     },
+     {
+      "es": "30 lb",
+      "en": "30 lb"
+     }
+    ],
+    "de": "presentacion"
+   },
+   "presentacion__27_arena_para_gatos": {
+    "es": "Presentación",
+    "en": "Pack",
+    "op": [
+     {
+      "es": "10 lb",
+      "en": "10 lb"
+     },
+     {
+      "es": "20 lb",
+      "en": "20 lb"
+     }
+    ],
+    "de": "presentacion"
+   },
+   "presentacion__27_comida_seca_para_gatito": {
+    "es": "Presentación",
+    "en": "Pack",
+    "op": [
+     {
+      "es": "3 lb",
+      "en": "3 lb"
+     },
+     {
+      "es": "7 lb",
+      "en": "7 lb"
+     }
+    ],
+    "de": "presentacion"
+   },
+   "presentacion__27_semillas_para_pajaros": {
+    "es": "Presentación",
+    "en": "Pack",
+    "op": [
+     {
+      "es": "2 lb",
+      "en": "2 lb"
+     },
+     {
+      "es": "5 lb",
+      "en": "5 lb"
+     }
+    ],
+    "de": "presentacion"
+   },
+   "presentacion__21_cerveza_dominicana": {
+    "es": "Presentación",
+    "en": "Pack",
+    "op": [
+     {
+      "es": "Unidad",
+      "en": "Single"
+     },
+     {
+      "es": "Botella grande",
+      "en": "Large bottle"
+     },
+     {
+      "es": "6 unidades",
+      "en": "6-pack"
+     },
+     {
+      "es": "12 unidades",
+      "en": "12-pack"
+     },
+     {
+      "es": "Caja de 24",
+      "en": "Case of 24"
+     }
+    ],
+    "de": "presentacion"
+   },
+   "presentacion__21_cerveza_mexicana": {
+    "es": "Presentación",
+    "en": "Pack",
+    "op": [
+     {
+      "es": "Unidad",
+      "en": "Single"
+     },
+     {
+      "es": "6 unidades",
+      "en": "6-pack"
+     },
+     {
+      "es": "12 unidades",
+      "en": "12-pack"
+     },
+     {
+      "es": "Caja de 24",
+      "en": "Case of 24"
+     }
+    ],
+    "de": "presentacion"
+   },
+   "presentacion__21_cerveza_americana": {
+    "es": "Presentación",
+    "en": "Pack",
+    "op": [
+     {
+      "es": "Unidad",
+      "en": "Single"
+     },
+     {
+      "es": "6 unidades",
+      "en": "6-pack"
+     },
+     {
+      "es": "12 unidades",
+      "en": "12-pack"
+     },
+     {
+      "es": "Caja de 24",
+      "en": "Case of 24"
+     }
+    ],
+    "de": "presentacion"
+   },
+   "presentacion__21_cerveza_importada": {
+    "es": "Presentación",
+    "en": "Pack",
+    "op": [
+     {
+      "es": "Unidad",
+      "en": "Single"
+     },
+     {
+      "es": "6 unidades",
+      "en": "6-pack"
+     },
+     {
+      "es": "12 unidades",
+      "en": "12-pack"
+     },
+     {
+      "es": "Caja de 24",
+      "en": "Case of 24"
+     }
+    ],
+    "de": "presentacion"
+   },
+   "presentacion__21_vino_tinto": {
+    "es": "Presentación",
+    "en": "Pack",
+    "op": [
+     {
+      "es": "750 ml",
+      "en": "750 ml"
+     },
+     {
+      "es": "1.5 L",
+      "en": "1.5 L"
+     }
+    ],
+    "de": "presentacion"
+   },
+   "presentacion__21_vino_blanco": {
+    "es": "Presentación",
+    "en": "Pack",
+    "op": [
+     {
+      "es": "750 ml",
+      "en": "750 ml"
+     },
+     {
+      "es": "1.5 L",
+      "en": "1.5 L"
+     }
+    ],
+    "de": "presentacion"
+   },
+   "presentacion__21_vino_rosado": {
+    "es": "Presentación",
+    "en": "Pack",
+    "op": [
+     {
+      "es": "750 ml",
+      "en": "750 ml"
+     },
+     {
+      "es": "1.5 L",
+      "en": "1.5 L"
+     }
+    ],
+    "de": "presentacion"
+   },
+   "presentacion__21_vino_espumoso": {
+    "es": "Presentación",
+    "en": "Pack",
+    "op": [
+     {
+      "es": "750 ml",
+      "en": "750 ml"
+     },
+     {
+      "es": "1.5 L",
+      "en": "1.5 L"
+     }
+    ],
+    "de": "presentacion"
+   },
+   "presentacion__21_sangria_embotellada": {
+    "es": "Presentación",
+    "en": "Pack",
+    "op": [
+     {
+      "es": "750 ml",
+      "en": "750 ml"
+     },
+     {
+      "es": "1.5 L",
+      "en": "1.5 L"
+     }
+    ],
+    "de": "presentacion"
+   },
+   "presentacion__21_vino_dulce": {
+    "es": "Presentación",
+    "en": "Pack",
+    "op": [
+     {
+      "es": "750 ml",
+      "en": "750 ml"
+     },
+     {
+      "es": "1.5 L",
+      "en": "1.5 L"
+     }
+    ],
+    "de": "presentacion"
+   },
+   "presentacion__21_seltzer_con_alcohol": {
+    "es": "Presentación",
+    "en": "Pack",
+    "op": [
+     {
+      "es": "Lata",
+      "en": "Can"
+     },
+     {
+      "es": "Paquete de 4",
+      "en": "4-pack"
+     },
+     {
+      "es": "Paquete de 12",
+      "en": "12-pack"
+     }
+    ],
+    "de": "presentacion"
+   },
+   "presentacion__21_michelada_en_lata": {
+    "es": "Presentación",
+    "en": "Pack",
+    "op": [
+     {
+      "es": "Lata",
+      "en": "Can"
+     },
+     {
+      "es": "Paquete de 4",
+      "en": "4-pack"
+     },
+     {
+      "es": "Paquete de 12",
+      "en": "12-pack"
+     }
+    ],
+    "de": "presentacion"
+   },
+   "presentacion__21_margarita_lista_para_tomar": {
+    "es": "Presentación",
+    "en": "Pack",
+    "op": [
+     {
+      "es": "Lata",
+      "en": "Can"
+     },
+     {
+      "es": "Paquete de 4",
+      "en": "4-pack"
+     },
+     {
+      "es": "Paquete de 12",
+      "en": "12-pack"
+     }
+    ],
+    "de": "presentacion"
+   },
+   "presentacion__21_pina_colada_lista_para_tomar": {
+    "es": "Presentación",
+    "en": "Pack",
+    "op": [
+     {
+      "es": "Lata",
+      "en": "Can"
+     },
+     {
+      "es": "Paquete de 4",
+      "en": "4-pack"
+     },
+     {
+      "es": "Paquete de 12",
+      "en": "12-pack"
+     }
+    ],
+    "de": "presentacion"
+   },
+   "presentacion__22_cerveza_dominicana": {
+    "es": "Presentación",
+    "en": "Pack",
+    "op": [
+     {
+      "es": "Unidad",
+      "en": "Single"
+     },
+     {
+      "es": "Botella grande",
+      "en": "Large bottle"
+     },
+     {
+      "es": "6 unidades",
+      "en": "6-pack"
+     },
+     {
+      "es": "12 unidades",
+      "en": "12-pack"
+     },
+     {
+      "es": "Caja de 24",
+      "en": "Case of 24"
+     }
+    ],
+    "de": "presentacion"
+   },
+   "presentacion__22_cerveza_mexicana": {
+    "es": "Presentación",
+    "en": "Pack",
+    "op": [
+     {
+      "es": "Unidad",
+      "en": "Single"
+     },
+     {
+      "es": "6 unidades",
+      "en": "6-pack"
+     },
+     {
+      "es": "12 unidades",
+      "en": "12-pack"
+     },
+     {
+      "es": "Caja de 24",
+      "en": "Case of 24"
+     }
+    ],
+    "de": "presentacion"
+   },
+   "presentacion__22_cerveza_americana": {
+    "es": "Presentación",
+    "en": "Pack",
+    "op": [
+     {
+      "es": "Unidad",
+      "en": "Single"
+     },
+     {
+      "es": "6 unidades",
+      "en": "6-pack"
+     },
+     {
+      "es": "12 unidades",
+      "en": "12-pack"
+     },
+     {
+      "es": "Caja de 24",
+      "en": "Case of 24"
+     }
+    ],
+    "de": "presentacion"
+   },
+   "presentacion__22_cerveza_importada": {
+    "es": "Presentación",
+    "en": "Pack",
+    "op": [
+     {
+      "es": "Unidad",
+      "en": "Single"
+     },
+     {
+      "es": "6 unidades",
+      "en": "6-pack"
+     },
+     {
+      "es": "12 unidades",
+      "en": "12-pack"
+     },
+     {
+      "es": "Caja de 24",
+      "en": "Case of 24"
+     }
+    ],
+    "de": "presentacion"
+   },
+   "presentacion__22_cerveza_artesanal": {
+    "es": "Presentación",
+    "en": "Pack",
+    "op": [
+     {
+      "es": "Unidad",
+      "en": "Single"
+     },
+     {
+      "es": "6 unidades",
+      "en": "6-pack"
+     },
+     {
+      "es": "12 unidades",
+      "en": "12-pack"
+     },
+     {
+      "es": "Caja de 24",
+      "en": "Case of 24"
+     }
+    ],
+    "de": "presentacion"
+   },
+   "presentacion__22_cerveza_oscura": {
+    "es": "Presentación",
+    "en": "Pack",
+    "op": [
+     {
+      "es": "Unidad",
+      "en": "Single"
+     },
+     {
+      "es": "6 unidades",
+      "en": "6-pack"
+     },
+     {
+      "es": "12 unidades",
+      "en": "12-pack"
+     },
+     {
+      "es": "Caja de 24",
+      "en": "Case of 24"
+     }
+    ],
+    "de": "presentacion"
+   },
+   "presentacion__22_barril_de_cerveza": {
+    "es": "Presentación",
+    "en": "Pack",
+    "op": [
+     {
+      "es": "Medio barril",
+      "en": "Half barrel"
+     },
+     {
+      "es": "Cuarto de barril",
+      "en": "Quarter barrel"
+     }
+    ],
+    "de": "presentacion"
+   },
+   "presentacion__22_vino_tinto": {
+    "es": "Presentación",
+    "en": "Pack",
+    "op": [
+     {
+      "es": "750 ml",
+      "en": "750 ml"
+     },
+     {
+      "es": "1.5 L",
+      "en": "1.5 L"
+     }
+    ],
+    "de": "presentacion"
+   },
+   "presentacion__22_vino_blanco": {
+    "es": "Presentación",
+    "en": "Pack",
+    "op": [
+     {
+      "es": "750 ml",
+      "en": "750 ml"
+     },
+     {
+      "es": "1.5 L",
+      "en": "1.5 L"
+     }
+    ],
+    "de": "presentacion"
+   },
+   "presentacion__22_vino_rosado": {
+    "es": "Presentación",
+    "en": "Pack",
+    "op": [
+     {
+      "es": "750 ml",
+      "en": "750 ml"
+     },
+     {
+      "es": "1.5 L",
+      "en": "1.5 L"
+     }
+    ],
+    "de": "presentacion"
+   },
+   "presentacion__22_vino_espumoso": {
+    "es": "Presentación",
+    "en": "Pack",
+    "op": [
+     {
+      "es": "750 ml",
+      "en": "750 ml"
+     },
+     {
+      "es": "1.5 L",
+      "en": "1.5 L"
+     }
+    ],
+    "de": "presentacion"
+   },
+   "presentacion__22_sangria_embotellada": {
+    "es": "Presentación",
+    "en": "Pack",
+    "op": [
+     {
+      "es": "750 ml",
+      "en": "750 ml"
+     },
+     {
+      "es": "1.5 L",
+      "en": "1.5 L"
+     }
+    ],
+    "de": "presentacion"
+   },
+   "presentacion__22_seltzer_con_alcohol": {
+    "es": "Presentación",
+    "en": "Pack",
+    "op": [
+     {
+      "es": "Lata",
+      "en": "Can"
+     },
+     {
+      "es": "Paquete de 4",
+      "en": "4-pack"
+     },
+     {
+      "es": "Paquete de 12",
+      "en": "12-pack"
+     }
+    ],
+    "de": "presentacion"
+   },
+   "presentacion__22_michelada_en_lata": {
+    "es": "Presentación",
+    "en": "Pack",
+    "op": [
+     {
+      "es": "Lata",
+      "en": "Can"
+     },
+     {
+      "es": "Paquete de 4",
+      "en": "4-pack"
+     },
+     {
+      "es": "Paquete de 12",
+      "en": "12-pack"
+     }
+    ],
+    "de": "presentacion"
+   },
+   "presentacion__24_liquido_para_vape": {
+    "es": "Presentación",
+    "en": "Pack",
+    "op": [
+     {
+      "es": "30 ml",
+      "en": "30 ml"
+     },
+     {
+      "es": "60 ml",
+      "en": "60 ml"
+     },
+     {
+      "es": "100 ml",
+      "en": "100 ml"
+     }
+    ],
+    "de": "presentacion"
+   },
+   "presentacion__24_liquido_de_sales_de_nicotina": {
+    "es": "Presentación",
+    "en": "Pack",
+    "op": [
+     {
+      "es": "15 ml",
+      "en": "15 ml"
+     },
+     {
+      "es": "30 ml",
+      "en": "30 ml"
+     }
+    ],
+    "de": "presentacion"
+   },
+   "presentacion__24_liquido_para_vape_sin_nicotina": {
+    "es": "Presentación",
+    "en": "Pack",
+    "op": [
+     {
+      "es": "30 ml",
+      "en": "30 ml"
+     },
+     {
+      "es": "60 ml",
+      "en": "60 ml"
+     },
+     {
+      "es": "100 ml",
+      "en": "100 ml"
+     }
+    ],
+    "de": "presentacion"
    }
   },
   "marcas": {
@@ -8572,13 +10300,21 @@
       "fuera": {
        "seccion": "Cigarros",
        "marcas": [
-        "21+",
+        "21+"
+       ],
+       "alias": "cajetilla de cigarrillos",
+       "marcas_porcion_c": [
         "tabaco",
         "tienda"
-       ],
-       "alias": "cajetilla de cigarrillos"
+       ]
       },
-      "clase_impuesto": "general"
+      "clase_impuesto": "general",
+      "control": {
+       "grupo": "abogado",
+       "porque": "Tabaco y narguile: mostrarlos y anunciarlos en una app tiene reglas federales y estatales de publicidad y de sabores que hay que interpretar. Queda apagado hasta que un abogado lo revise.",
+       "razon": "Tabaco y narguile: mostrarlos y anunciarlos en una app tiene reglas federales y estatales de publicidad y de sabores que hay que interpretar; el fundador lo puso en abogado.",
+       "porque_interno": "Tabaco y narguile: mostrarlos y anunciarlos en una app tiene reglas federales y estatales de publicidad y de sabores que hay que interpretar; el fundador lo puso en abogado."
+      }
      },
      {
       "key": "carton_de_cigarros",
@@ -8590,13 +10326,21 @@
       "fuera": {
        "seccion": "Cigarros",
        "marcas": [
-        "21+",
+        "21+"
+       ],
+       "alias": "cartón de cigarrillos",
+       "marcas_porcion_c": [
         "tabaco",
         "tienda"
-       ],
-       "alias": "cartón de cigarrillos"
+       ]
       },
-      "clase_impuesto": "general"
+      "clase_impuesto": "general",
+      "control": {
+       "grupo": "abogado",
+       "porque": "Tabaco y narguile: mostrarlos y anunciarlos en una app tiene reglas federales y estatales de publicidad y de sabores que hay que interpretar. Queda apagado hasta que un abogado lo revise.",
+       "razon": "Tabaco y narguile: mostrarlos y anunciarlos en una app tiene reglas federales y estatales de publicidad y de sabores que hay que interpretar; el fundador lo puso en abogado.",
+       "porque_interno": "Tabaco y narguile: mostrarlos y anunciarlos en una app tiene reglas federales y estatales de publicidad y de sabores que hay que interpretar; el fundador lo puso en abogado."
+      }
      },
      {
       "key": "puros",
@@ -8608,13 +10352,21 @@
       "fuera": {
        "seccion": "Puros",
        "marcas": [
-        "21+",
+        "21+"
+       ],
+       "alias": "tabacos",
+       "marcas_porcion_c": [
         "tabaco",
         "tienda"
-       ],
-       "alias": "tabacos"
+       ]
       },
-      "clase_impuesto": "general"
+      "clase_impuesto": "general",
+      "control": {
+       "grupo": "abogado",
+       "porque": "Tabaco y narguile: mostrarlos y anunciarlos en una app tiene reglas federales y estatales de publicidad y de sabores que hay que interpretar. Queda apagado hasta que un abogado lo revise.",
+       "razon": "Tabaco y narguile: mostrarlos y anunciarlos en una app tiene reglas federales y estatales de publicidad y de sabores que hay que interpretar; el fundador lo puso en abogado.",
+       "porque_interno": "Tabaco y narguile: mostrarlos y anunciarlos en una app tiene reglas federales y estatales de publicidad y de sabores que hay que interpretar; el fundador lo puso en abogado."
+      }
      },
      {
       "key": "caja_de_puros",
@@ -8626,12 +10378,20 @@
       "fuera": {
        "seccion": "Puros",
        "marcas": [
-        "21+",
+        "21+"
+       ],
+       "marcas_porcion_c": [
         "tabaco",
         "tienda"
        ]
       },
-      "clase_impuesto": "general"
+      "clase_impuesto": "general",
+      "control": {
+       "grupo": "abogado",
+       "porque": "Tabaco y narguile: mostrarlos y anunciarlos en una app tiene reglas federales y estatales de publicidad y de sabores que hay que interpretar. Queda apagado hasta que un abogado lo revise.",
+       "razon": "Tabaco y narguile: mostrarlos y anunciarlos en una app tiene reglas federales y estatales de publicidad y de sabores que hay que interpretar; el fundador lo puso en abogado.",
+       "porque_interno": "Tabaco y narguile: mostrarlos y anunciarlos en una app tiene reglas federales y estatales de publicidad y de sabores que hay que interpretar; el fundador lo puso en abogado."
+      }
      },
      {
       "key": "puritos",
@@ -8643,13 +10403,21 @@
       "fuera": {
        "seccion": "Puros",
        "marcas": [
-        "21+",
+        "21+"
+       ],
+       "alias": "cigarillos",
+       "marcas_porcion_c": [
         "tabaco",
         "tienda"
-       ],
-       "alias": "cigarillos"
+       ]
       },
-      "clase_impuesto": "general"
+      "clase_impuesto": "general",
+      "control": {
+       "grupo": "abogado",
+       "porque": "Tabaco y narguile: mostrarlos y anunciarlos en una app tiene reglas federales y estatales de publicidad y de sabores que hay que interpretar. Queda apagado hasta que un abogado lo revise.",
+       "razon": "Tabaco y narguile: mostrarlos y anunciarlos en una app tiene reglas federales y estatales de publicidad y de sabores que hay que interpretar; el fundador lo puso en abogado.",
+       "porque_interno": "Tabaco y narguile: mostrarlos y anunciarlos en una app tiene reglas federales y estatales de publicidad y de sabores que hay que interpretar; el fundador lo puso en abogado."
+      }
      },
      {
       "key": "tabaco_para_armar",
@@ -8661,12 +10429,20 @@
       "fuera": {
        "seccion": "Tabaco suelto",
        "marcas": [
-        "21+",
+        "21+"
+       ],
+       "marcas_porcion_c": [
         "tabaco",
         "tienda"
        ]
       },
-      "clase_impuesto": "general"
+      "clase_impuesto": "general",
+      "control": {
+       "grupo": "abogado",
+       "porque": "Tabaco y narguile: mostrarlos y anunciarlos en una app tiene reglas federales y estatales de publicidad y de sabores que hay que interpretar. Queda apagado hasta que un abogado lo revise.",
+       "razon": "Tabaco y narguile: mostrarlos y anunciarlos en una app tiene reglas federales y estatales de publicidad y de sabores que hay que interpretar; el fundador lo puso en abogado.",
+       "porque_interno": "Tabaco y narguile: mostrarlos y anunciarlos en una app tiene reglas federales y estatales de publicidad y de sabores que hay que interpretar; el fundador lo puso en abogado."
+      }
      },
      {
       "key": "tabaco_de_pipa",
@@ -8678,12 +10454,20 @@
       "fuera": {
        "seccion": "Tabaco suelto",
        "marcas": [
-        "21+",
+        "21+"
+       ],
+       "marcas_porcion_c": [
         "tabaco",
         "tienda"
        ]
       },
-      "clase_impuesto": "general"
+      "clase_impuesto": "general",
+      "control": {
+       "grupo": "abogado",
+       "porque": "Tabaco y narguile: mostrarlos y anunciarlos en una app tiene reglas federales y estatales de publicidad y de sabores que hay que interpretar. Queda apagado hasta que un abogado lo revise.",
+       "razon": "Tabaco y narguile: mostrarlos y anunciarlos en una app tiene reglas federales y estatales de publicidad y de sabores que hay que interpretar; el fundador lo puso en abogado.",
+       "porque_interno": "Tabaco y narguile: mostrarlos y anunciarlos en una app tiene reglas federales y estatales de publicidad y de sabores que hay que interpretar; el fundador lo puso en abogado."
+      }
      },
      {
       "key": "papel_para_armar",
@@ -8695,12 +10479,20 @@
       "fuera": {
        "seccion": "Accesorios",
        "marcas": [
-        "21+",
+        "21+"
+       ],
+       "marcas_porcion_c": [
         "tabaco",
         "tienda"
        ]
       },
-      "clase_impuesto": "general"
+      "clase_impuesto": "general",
+      "control": {
+       "grupo": "abogado",
+       "porque": "Tabaco y narguile: mostrarlos y anunciarlos en una app tiene reglas federales y estatales de publicidad y de sabores que hay que interpretar. Queda apagado hasta que un abogado lo revise.",
+       "razon": "Tabaco y narguile: mostrarlos y anunciarlos en una app tiene reglas federales y estatales de publicidad y de sabores que hay que interpretar; el fundador lo puso en abogado.",
+       "porque_interno": "Tabaco y narguile: mostrarlos y anunciarlos en una app tiene reglas federales y estatales de publicidad y de sabores que hay que interpretar; el fundador lo puso en abogado."
+      }
      },
      {
       "key": "tubos_para_cigarros",
@@ -8712,12 +10504,20 @@
       "fuera": {
        "seccion": "Accesorios",
        "marcas": [
-        "21+",
+        "21+"
+       ],
+       "marcas_porcion_c": [
         "tabaco",
         "tienda"
        ]
       },
-      "clase_impuesto": "general"
+      "clase_impuesto": "general",
+      "control": {
+       "grupo": "abogado",
+       "porque": "Tabaco y narguile: mostrarlos y anunciarlos en una app tiene reglas federales y estatales de publicidad y de sabores que hay que interpretar. Queda apagado hasta que un abogado lo revise.",
+       "razon": "Tabaco y narguile: mostrarlos y anunciarlos en una app tiene reglas federales y estatales de publicidad y de sabores que hay que interpretar; el fundador lo puso en abogado.",
+       "porque_interno": "Tabaco y narguile: mostrarlos y anunciarlos en una app tiene reglas federales y estatales de publicidad y de sabores que hay que interpretar; el fundador lo puso en abogado."
+      }
      },
      {
       "key": "encendedores",
@@ -8729,13 +10529,21 @@
       "fuera": {
        "seccion": "Accesorios",
        "marcas": [
-        "21+",
+        "21+"
+       ],
+       "alias": "lighter",
+       "marcas_porcion_c": [
         "tabaco",
         "tienda"
-       ],
-       "alias": "lighter"
+       ]
       },
-      "clase_impuesto": "general"
+      "clase_impuesto": "general",
+      "control": {
+       "grupo": "abogado",
+       "porque": "Tabaco y narguile: mostrarlos y anunciarlos en una app tiene reglas federales y estatales de publicidad y de sabores que hay que interpretar. Queda apagado hasta que un abogado lo revise.",
+       "razon": "Tabaco y narguile: mostrarlos y anunciarlos en una app tiene reglas federales y estatales de publicidad y de sabores que hay que interpretar; el fundador lo puso en abogado.",
+       "porque_interno": "Tabaco y narguile: mostrarlos y anunciarlos en una app tiene reglas federales y estatales de publicidad y de sabores que hay que interpretar; el fundador lo puso en abogado."
+      }
      },
      {
       "key": "cortapuros",
@@ -8747,12 +10555,20 @@
       "fuera": {
        "seccion": "Accesorios",
        "marcas": [
-        "21+",
+        "21+"
+       ],
+       "marcas_porcion_c": [
         "tabaco",
         "tienda"
        ]
       },
-      "clase_impuesto": "general"
+      "clase_impuesto": "general",
+      "control": {
+       "grupo": "abogado",
+       "porque": "Tabaco y narguile: mostrarlos y anunciarlos en una app tiene reglas federales y estatales de publicidad y de sabores que hay que interpretar. Queda apagado hasta que un abogado lo revise.",
+       "razon": "Tabaco y narguile: mostrarlos y anunciarlos en una app tiene reglas federales y estatales de publicidad y de sabores que hay que interpretar; el fundador lo puso en abogado.",
+       "porque_interno": "Tabaco y narguile: mostrarlos y anunciarlos en una app tiene reglas federales y estatales de publicidad y de sabores que hay que interpretar; el fundador lo puso en abogado."
+      }
      },
      {
       "key": "pipa_para_tabaco",
@@ -8764,12 +10580,20 @@
       "fuera": {
        "seccion": "Accesorios",
        "marcas": [
-        "21+",
+        "21+"
+       ],
+       "marcas_porcion_c": [
         "tabaco",
         "tienda"
        ]
       },
-      "clase_impuesto": "general"
+      "clase_impuesto": "general",
+      "control": {
+       "grupo": "abogado",
+       "porque": "Tabaco y narguile: mostrarlos y anunciarlos en una app tiene reglas federales y estatales de publicidad y de sabores que hay que interpretar. Queda apagado hasta que un abogado lo revise.",
+       "razon": "Tabaco y narguile: mostrarlos y anunciarlos en una app tiene reglas federales y estatales de publicidad y de sabores que hay que interpretar; el fundador lo puso en abogado.",
+       "porque_interno": "Tabaco y narguile: mostrarlos y anunciarlos en una app tiene reglas federales y estatales de publicidad y de sabores que hay que interpretar; el fundador lo puso en abogado."
+      }
      },
      {
       "key": "narguile",
@@ -8781,13 +10605,21 @@
       "fuera": {
        "seccion": "Accesorios",
        "marcas": [
-        "21+",
+        "21+"
+       ],
+       "alias": "hookah",
+       "marcas_porcion_c": [
         "tabaco",
         "tienda"
-       ],
-       "alias": "hookah"
+       ]
       },
-      "clase_impuesto": "general"
+      "clase_impuesto": "general",
+      "control": {
+       "grupo": "abogado",
+       "porque": "Tabaco y narguile: mostrarlos y anunciarlos en una app tiene reglas federales y estatales de publicidad y de sabores que hay que interpretar. Queda apagado hasta que un abogado lo revise.",
+       "razon": "Tabaco y narguile: mostrarlos y anunciarlos en una app tiene reglas federales y estatales de publicidad y de sabores que hay que interpretar; el fundador lo puso en abogado.",
+       "porque_interno": "Tabaco y narguile: mostrarlos y anunciarlos en una app tiene reglas federales y estatales de publicidad y de sabores que hay que interpretar; el fundador lo puso en abogado."
+      }
      },
      {
       "key": "carbon_para_narguile",
@@ -8799,12 +10631,20 @@
       "fuera": {
        "seccion": "Accesorios",
        "marcas": [
-        "21+",
+        "21+"
+       ],
+       "marcas_porcion_c": [
         "tabaco",
         "tienda"
        ]
       },
-      "clase_impuesto": "general"
+      "clase_impuesto": "general",
+      "control": {
+       "grupo": "abogado",
+       "porque": "Tabaco y narguile: mostrarlos y anunciarlos en una app tiene reglas federales y estatales de publicidad y de sabores que hay que interpretar. Queda apagado hasta que un abogado lo revise.",
+       "razon": "Tabaco y narguile: mostrarlos y anunciarlos en una app tiene reglas federales y estatales de publicidad y de sabores que hay que interpretar; el fundador lo puso en abogado.",
+       "porque_interno": "Tabaco y narguile: mostrarlos y anunciarlos en una app tiene reglas federales y estatales de publicidad y de sabores que hay que interpretar; el fundador lo puso en abogado."
+      }
      }
     ],
     "fuera": {
@@ -8841,8 +10681,9 @@
     },
     "control": {
      "grupo": "abogado",
-     "porque": "Tabaco y narguile: mostrarlos y anunciarlos en una app tiene reglas federales y estatales de publicidad y de sabores que hay que interpretar; el fundador lo puso en abogado.",
-     "razon": "Tabaco y narguile: mostrarlos y anunciarlos en una app tiene reglas federales y estatales de publicidad y de sabores que hay que interpretar; el fundador lo puso en abogado."
+     "porque": "Tabaco y narguile: mostrarlos y anunciarlos en una app tiene reglas federales y estatales de publicidad y de sabores que hay que interpretar. Queda apagado hasta que un abogado lo revise.",
+     "razon": "Tabaco y narguile: mostrarlos y anunciarlos en una app tiene reglas federales y estatales de publicidad y de sabores que hay que interpretar; el fundador lo puso en abogado.",
+     "porque_interno": "Tabaco y narguile: mostrarlos y anunciarlos en una app tiene reglas federales y estatales de publicidad y de sabores que hay que interpretar; el fundador lo puso en abogado."
     }
    },
    {
@@ -8868,12 +10709,20 @@
       "fuera": {
        "seccion": "Equipos",
        "marcas": [
-        "21+",
+        "21+"
+       ],
+       "marcas_porcion_c": [
         "tabaco",
         "tienda"
        ]
       },
-      "clase_impuesto": "general"
+      "clase_impuesto": "general",
+      "control": {
+       "grupo": "abogado",
+       "porque": "Vape: qué productos tienen autorización federal, qué sabores se pueden nombrar y cómo anunciarlos exige interpretar la ley. Queda apagado hasta que un abogado lo revise.",
+       "razon": "Vape: qué productos tienen autorización federal, qué sabores se pueden nombrar y cómo anunciarlo exige interpretar la ley; el fundador lo puso en abogado.",
+       "porque_interno": "Vape: qué productos tienen autorización federal, qué sabores se pueden nombrar y cómo anunciarlo exige interpretar la ley; el fundador lo puso en abogado."
+      }
      },
      {
       "key": "kit_de_inicio",
@@ -8885,12 +10734,20 @@
       "fuera": {
        "seccion": "Equipos",
        "marcas": [
-        "21+",
+        "21+"
+       ],
+       "marcas_porcion_c": [
         "tabaco",
         "tienda"
        ]
       },
-      "clase_impuesto": "general"
+      "clase_impuesto": "general",
+      "control": {
+       "grupo": "abogado",
+       "porque": "Vape: qué productos tienen autorización federal, qué sabores se pueden nombrar y cómo anunciarlos exige interpretar la ley. Queda apagado hasta que un abogado lo revise.",
+       "razon": "Vape: qué productos tienen autorización federal, qué sabores se pueden nombrar y cómo anunciarlo exige interpretar la ley; el fundador lo puso en abogado.",
+       "porque_interno": "Vape: qué productos tienen autorización federal, qué sabores se pueden nombrar y cómo anunciarlo exige interpretar la ley; el fundador lo puso en abogado."
+      }
      },
      {
       "key": "cartuchos_de_repuesto",
@@ -8902,13 +10759,21 @@
       "fuera": {
        "seccion": "Repuestos",
        "marcas": [
-        "21+",
+        "21+"
+       ],
+       "alias": "pods",
+       "marcas_porcion_c": [
         "tabaco",
         "tienda"
-       ],
-       "alias": "pods"
+       ]
       },
-      "clase_impuesto": "general"
+      "clase_impuesto": "general",
+      "control": {
+       "grupo": "abogado",
+       "porque": "Vape: qué productos tienen autorización federal, qué sabores se pueden nombrar y cómo anunciarlos exige interpretar la ley. Queda apagado hasta que un abogado lo revise.",
+       "razon": "Vape: qué productos tienen autorización federal, qué sabores se pueden nombrar y cómo anunciarlo exige interpretar la ley; el fundador lo puso en abogado.",
+       "porque_interno": "Vape: qué productos tienen autorización federal, qué sabores se pueden nombrar y cómo anunciarlo exige interpretar la ley; el fundador lo puso en abogado."
+      }
      },
      {
       "key": "liquido_para_vape",
@@ -8921,7 +10786,7 @@
        "seccion": "Líquidos",
        "grupos": [
         {
-         "k": "presentacion",
+         "k": "presentacion__24_liquido_para_vape",
          "es": "Presentación",
          "en": "Pack",
          "op": [
@@ -8933,16 +10798,25 @@
           "30 ml",
           "60 ml",
           "100 ml"
-         ]
+         ],
+         "k_original": "presentacion"
         }
        ],
        "marcas": [
-        "21+",
+        "21+"
+       ],
+       "marcas_porcion_c": [
         "tabaco",
         "tienda"
        ]
       },
-      "clase_impuesto": "general"
+      "clase_impuesto": "general",
+      "control": {
+       "grupo": "abogado",
+       "porque": "Vape: qué productos tienen autorización federal, qué sabores se pueden nombrar y cómo anunciarlos exige interpretar la ley. Queda apagado hasta que un abogado lo revise.",
+       "razon": "Vape: qué productos tienen autorización federal, qué sabores se pueden nombrar y cómo anunciarlo exige interpretar la ley; el fundador lo puso en abogado.",
+       "porque_interno": "Vape: qué productos tienen autorización federal, qué sabores se pueden nombrar y cómo anunciarlo exige interpretar la ley; el fundador lo puso en abogado."
+      }
      },
      {
       "key": "liquido_de_sales_de_nicotina",
@@ -8955,7 +10829,7 @@
        "seccion": "Líquidos",
        "grupos": [
         {
-         "k": "presentacion",
+         "k": "presentacion__24_liquido_de_sales_de_nicotina",
          "es": "Presentación",
          "en": "Pack",
          "op": [
@@ -8965,16 +10839,25 @@
          "op_en": [
           "15 ml",
           "30 ml"
-         ]
+         ],
+         "k_original": "presentacion"
         }
        ],
        "marcas": [
-        "21+",
+        "21+"
+       ],
+       "marcas_porcion_c": [
         "tabaco",
         "tienda"
        ]
       },
-      "clase_impuesto": "general"
+      "clase_impuesto": "general",
+      "control": {
+       "grupo": "abogado",
+       "porque": "Vape: qué productos tienen autorización federal, qué sabores se pueden nombrar y cómo anunciarlos exige interpretar la ley. Queda apagado hasta que un abogado lo revise.",
+       "razon": "Vape: qué productos tienen autorización federal, qué sabores se pueden nombrar y cómo anunciarlo exige interpretar la ley; el fundador lo puso en abogado.",
+       "porque_interno": "Vape: qué productos tienen autorización federal, qué sabores se pueden nombrar y cómo anunciarlo exige interpretar la ley; el fundador lo puso en abogado."
+      }
      },
      {
       "key": "liquido_para_vape_sin_nicotina",
@@ -8987,7 +10870,7 @@
        "seccion": "Líquidos",
        "grupos": [
         {
-         "k": "presentacion",
+         "k": "presentacion__24_liquido_para_vape_sin_nicotina",
          "es": "Presentación",
          "en": "Pack",
          "op": [
@@ -8999,16 +10882,25 @@
           "30 ml",
           "60 ml",
           "100 ml"
-         ]
+         ],
+         "k_original": "presentacion"
         }
        ],
        "marcas": [
-        "21+",
+        "21+"
+       ],
+       "marcas_porcion_c": [
         "tabaco",
         "tienda"
        ]
       },
-      "clase_impuesto": "general"
+      "clase_impuesto": "general",
+      "control": {
+       "grupo": "abogado",
+       "porque": "Vape: qué productos tienen autorización federal, qué sabores se pueden nombrar y cómo anunciarlos exige interpretar la ley. Queda apagado hasta que un abogado lo revise.",
+       "razon": "Vape: qué productos tienen autorización federal, qué sabores se pueden nombrar y cómo anunciarlo exige interpretar la ley; el fundador lo puso en abogado.",
+       "porque_interno": "Vape: qué productos tienen autorización federal, qué sabores se pueden nombrar y cómo anunciarlo exige interpretar la ley; el fundador lo puso en abogado."
+      }
      },
      {
       "key": "resistencias_de_repuesto",
@@ -9020,13 +10912,21 @@
       "fuera": {
        "seccion": "Repuestos",
        "marcas": [
-        "21+",
+        "21+"
+       ],
+       "alias": "coils",
+       "marcas_porcion_c": [
         "tabaco",
         "tienda"
-       ],
-       "alias": "coils"
+       ]
       },
-      "clase_impuesto": "general"
+      "clase_impuesto": "general",
+      "control": {
+       "grupo": "abogado",
+       "porque": "Vape: qué productos tienen autorización federal, qué sabores se pueden nombrar y cómo anunciarlos exige interpretar la ley. Queda apagado hasta que un abogado lo revise.",
+       "razon": "Vape: qué productos tienen autorización federal, qué sabores se pueden nombrar y cómo anunciarlo exige interpretar la ley; el fundador lo puso en abogado.",
+       "porque_interno": "Vape: qué productos tienen autorización federal, qué sabores se pueden nombrar y cómo anunciarlo exige interpretar la ley; el fundador lo puso en abogado."
+      }
      },
      {
       "key": "baterias_recargables",
@@ -9038,12 +10938,20 @@
       "fuera": {
        "seccion": "Accesorios",
        "marcas": [
-        "21+",
+        "21+"
+       ],
+       "marcas_porcion_c": [
         "tabaco",
         "tienda"
        ]
       },
-      "clase_impuesto": "general"
+      "clase_impuesto": "general",
+      "control": {
+       "grupo": "abogado",
+       "porque": "Vape: qué productos tienen autorización federal, qué sabores se pueden nombrar y cómo anunciarlos exige interpretar la ley. Queda apagado hasta que un abogado lo revise.",
+       "razon": "Vape: qué productos tienen autorización federal, qué sabores se pueden nombrar y cómo anunciarlo exige interpretar la ley; el fundador lo puso en abogado.",
+       "porque_interno": "Vape: qué productos tienen autorización federal, qué sabores se pueden nombrar y cómo anunciarlo exige interpretar la ley; el fundador lo puso en abogado."
+      }
      },
      {
       "key": "cargador_para_vape",
@@ -9055,12 +10963,20 @@
       "fuera": {
        "seccion": "Accesorios",
        "marcas": [
-        "21+",
+        "21+"
+       ],
+       "marcas_porcion_c": [
         "tabaco",
         "tienda"
        ]
       },
-      "clase_impuesto": "general"
+      "clase_impuesto": "general",
+      "control": {
+       "grupo": "abogado",
+       "porque": "Vape: qué productos tienen autorización federal, qué sabores se pueden nombrar y cómo anunciarlos exige interpretar la ley. Queda apagado hasta que un abogado lo revise.",
+       "razon": "Vape: qué productos tienen autorización federal, qué sabores se pueden nombrar y cómo anunciarlo exige interpretar la ley; el fundador lo puso en abogado.",
+       "porque_interno": "Vape: qué productos tienen autorización federal, qué sabores se pueden nombrar y cómo anunciarlo exige interpretar la ley; el fundador lo puso en abogado."
+      }
      },
      {
       "key": "tanque_de_repuesto",
@@ -9072,12 +10988,20 @@
       "fuera": {
        "seccion": "Repuestos",
        "marcas": [
-        "21+",
+        "21+"
+       ],
+       "marcas_porcion_c": [
         "tabaco",
         "tienda"
        ]
       },
-      "clase_impuesto": "general"
+      "clase_impuesto": "general",
+      "control": {
+       "grupo": "abogado",
+       "porque": "Vape: qué productos tienen autorización federal, qué sabores se pueden nombrar y cómo anunciarlos exige interpretar la ley. Queda apagado hasta que un abogado lo revise.",
+       "razon": "Vape: qué productos tienen autorización federal, qué sabores se pueden nombrar y cómo anunciarlo exige interpretar la ley; el fundador lo puso en abogado.",
+       "porque_interno": "Vape: qué productos tienen autorización federal, qué sabores se pueden nombrar y cómo anunciarlo exige interpretar la ley; el fundador lo puso en abogado."
+      }
      },
      {
       "key": "estuche_para_vape",
@@ -9089,12 +11013,20 @@
       "fuera": {
        "seccion": "Accesorios",
        "marcas": [
-        "21+",
+        "21+"
+       ],
+       "marcas_porcion_c": [
         "tabaco",
         "tienda"
        ]
       },
-      "clase_impuesto": "general"
+      "clase_impuesto": "general",
+      "control": {
+       "grupo": "abogado",
+       "porque": "Vape: qué productos tienen autorización federal, qué sabores se pueden nombrar y cómo anunciarlos exige interpretar la ley. Queda apagado hasta que un abogado lo revise.",
+       "razon": "Vape: qué productos tienen autorización federal, qué sabores se pueden nombrar y cómo anunciarlo exige interpretar la ley; el fundador lo puso en abogado.",
+       "porque_interno": "Vape: qué productos tienen autorización federal, qué sabores se pueden nombrar y cómo anunciarlo exige interpretar la ley; el fundador lo puso en abogado."
+      }
      }
     ],
     "fuera": {
@@ -9137,8 +11069,9 @@
     },
     "control": {
      "grupo": "abogado",
-     "porque": "Vape: qué productos tienen autorización federal, qué sabores se pueden nombrar y cómo anunciarlo exige interpretar la ley; el fundador lo puso en abogado.",
-     "razon": "Vape: qué productos tienen autorización federal, qué sabores se pueden nombrar y cómo anunciarlo exige interpretar la ley; el fundador lo puso en abogado."
+     "porque": "Vape: qué productos tienen autorización federal, qué sabores se pueden nombrar y cómo anunciarlos exige interpretar la ley. Queda apagado hasta que un abogado lo revise.",
+     "razon": "Vape: qué productos tienen autorización federal, qué sabores se pueden nombrar y cómo anunciarlo exige interpretar la ley; el fundador lo puso en abogado.",
+     "porque_interno": "Vape: qué productos tienen autorización federal, qué sabores se pueden nombrar y cómo anunciarlo exige interpretar la ley; el fundador lo puso en abogado."
     }
    },
    {
@@ -9163,13 +11096,20 @@
       "shop_kind": "serv",
       "fuera": {
        "seccion": "Envíos",
-       "marcas": [
+       "marcas": [],
+       "alias": "remesas",
+       "marcas_porcion_c": [
         "tienda"
-       ],
-       "alias": "remesas"
+       ]
       },
       "clase_impuesto": "general",
-      "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
+      "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto",
+      "control": {
+       "grupo": "abogado",
+       "porque": "Envío de dinero y cambio de cheques manejan dinero ajeno y sus reglas cambian por estado (licencia de transmisor, agente, identificación). Queda apagado hasta que un abogado lo revise.",
+       "razon": "Envío de dinero y cambio de cheques manejan dinero ajeno y cambian por estado (licencia de transmisor, agente, identidad); el fundador puso envío de dinero en abogado.",
+       "porque_interno": "Envío de dinero y cambio de cheques manejan dinero ajeno y cambian por estado (licencia de transmisor, agente, identidad); el fundador puso envío de dinero en abogado."
+      }
      },
      {
       "key": "cobro_de_envios",
@@ -9180,13 +11120,20 @@
       "shop_kind": "serv",
       "fuera": {
        "seccion": "Envíos",
-       "marcas": [
+       "marcas": [],
+       "alias": "cobrar remesas",
+       "marcas_porcion_c": [
         "tienda"
-       ],
-       "alias": "cobrar remesas"
+       ]
       },
       "clase_impuesto": "general",
-      "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
+      "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto",
+      "control": {
+       "grupo": "abogado",
+       "porque": "Envío de dinero y cambio de cheques manejan dinero ajeno y sus reglas cambian por estado (licencia de transmisor, agente, identificación). Queda apagado hasta que un abogado lo revise.",
+       "razon": "Envío de dinero y cambio de cheques manejan dinero ajeno y cambian por estado (licencia de transmisor, agente, identidad); el fundador puso envío de dinero en abogado.",
+       "porque_interno": "Envío de dinero y cambio de cheques manejan dinero ajeno y cambian por estado (licencia de transmisor, agente, identidad); el fundador puso envío de dinero en abogado."
+      }
      },
      {
       "key": "recargas_de_telefono",
@@ -9197,13 +11144,20 @@
       "shop_kind": "serv",
       "fuera": {
        "seccion": "Recargas y tarjetas",
-       "marcas": [
+       "marcas": [],
+       "alias": "minutos",
+       "marcas_porcion_c": [
         "tienda"
-       ],
-       "alias": "minutos"
+       ]
       },
       "clase_impuesto": "general",
-      "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
+      "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto",
+      "control": {
+       "grupo": "abogado",
+       "porque": "Envío de dinero y cambio de cheques manejan dinero ajeno y sus reglas cambian por estado (licencia de transmisor, agente, identificación). Queda apagado hasta que un abogado lo revise.",
+       "razon": "Envío de dinero y cambio de cheques manejan dinero ajeno y cambian por estado (licencia de transmisor, agente, identidad); el fundador puso envío de dinero en abogado.",
+       "porque_interno": "Envío de dinero y cambio de cheques manejan dinero ajeno y cambian por estado (licencia de transmisor, agente, identidad); el fundador puso envío de dinero en abogado."
+      }
      },
      {
       "key": "recargas_internacionales",
@@ -9214,12 +11168,19 @@
       "shop_kind": "serv",
       "fuera": {
        "seccion": "Recargas y tarjetas",
-       "marcas": [
+       "marcas": [],
+       "marcas_porcion_c": [
         "tienda"
        ]
       },
       "clase_impuesto": "general",
-      "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
+      "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto",
+      "control": {
+       "grupo": "abogado",
+       "porque": "Envío de dinero y cambio de cheques manejan dinero ajeno y sus reglas cambian por estado (licencia de transmisor, agente, identificación). Queda apagado hasta que un abogado lo revise.",
+       "razon": "Envío de dinero y cambio de cheques manejan dinero ajeno y cambian por estado (licencia de transmisor, agente, identidad); el fundador puso envío de dinero en abogado.",
+       "porque_interno": "Envío de dinero y cambio de cheques manejan dinero ajeno y cambian por estado (licencia de transmisor, agente, identidad); el fundador puso envío de dinero en abogado."
+      }
      },
      {
       "key": "pago_de_facturas",
@@ -9230,13 +11191,20 @@
       "shop_kind": "serv",
       "fuera": {
        "seccion": "Pagos",
-       "marcas": [
+       "marcas": [],
+       "alias": "pago de luz, gas y teléfono",
+       "marcas_porcion_c": [
         "tienda"
-       ],
-       "alias": "pago de luz, gas y teléfono"
+       ]
       },
       "clase_impuesto": "general",
-      "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
+      "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto",
+      "control": {
+       "grupo": "abogado",
+       "porque": "Envío de dinero y cambio de cheques manejan dinero ajeno y sus reglas cambian por estado (licencia de transmisor, agente, identificación). Queda apagado hasta que un abogado lo revise.",
+       "razon": "Envío de dinero y cambio de cheques manejan dinero ajeno y cambian por estado (licencia de transmisor, agente, identidad); el fundador puso envío de dinero en abogado.",
+       "porque_interno": "Envío de dinero y cambio de cheques manejan dinero ajeno y cambian por estado (licencia de transmisor, agente, identidad); el fundador puso envío de dinero en abogado."
+      }
      },
      {
       "key": "money_orders",
@@ -9247,13 +11215,20 @@
       "shop_kind": "serv",
       "fuera": {
        "seccion": "Cheques y giros",
-       "marcas": [
+       "marcas": [],
+       "alias": "giros",
+       "marcas_porcion_c": [
         "tienda"
-       ],
-       "alias": "giros"
+       ]
       },
       "clase_impuesto": "general",
-      "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
+      "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto",
+      "control": {
+       "grupo": "abogado",
+       "porque": "Envío de dinero y cambio de cheques manejan dinero ajeno y sus reglas cambian por estado (licencia de transmisor, agente, identificación). Queda apagado hasta que un abogado lo revise.",
+       "razon": "Envío de dinero y cambio de cheques manejan dinero ajeno y cambian por estado (licencia de transmisor, agente, identidad); el fundador puso envío de dinero en abogado.",
+       "porque_interno": "Envío de dinero y cambio de cheques manejan dinero ajeno y cambian por estado (licencia de transmisor, agente, identidad); el fundador puso envío de dinero en abogado."
+      }
      },
      {
       "key": "tarjetas_prepago",
@@ -9264,12 +11239,19 @@
       "shop_kind": "serv",
       "fuera": {
        "seccion": "Recargas y tarjetas",
-       "marcas": [
+       "marcas": [],
+       "marcas_porcion_c": [
         "tienda"
        ]
       },
       "clase_impuesto": "general",
-      "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
+      "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto",
+      "control": {
+       "grupo": "abogado",
+       "porque": "Envío de dinero y cambio de cheques manejan dinero ajeno y sus reglas cambian por estado (licencia de transmisor, agente, identificación). Queda apagado hasta que un abogado lo revise.",
+       "razon": "Envío de dinero y cambio de cheques manejan dinero ajeno y cambian por estado (licencia de transmisor, agente, identidad); el fundador puso envío de dinero en abogado.",
+       "porque_interno": "Envío de dinero y cambio de cheques manejan dinero ajeno y cambian por estado (licencia de transmisor, agente, identidad); el fundador puso envío de dinero en abogado."
+      }
      },
      {
       "key": "cambio_de_cheques",
@@ -9280,12 +11262,19 @@
       "shop_kind": "serv",
       "fuera": {
        "seccion": "Cheques y giros",
-       "marcas": [
+       "marcas": [],
+       "marcas_porcion_c": [
         "tienda"
        ]
       },
       "clase_impuesto": "general",
-      "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
+      "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto",
+      "control": {
+       "grupo": "abogado",
+       "porque": "Envío de dinero y cambio de cheques manejan dinero ajeno y sus reglas cambian por estado (licencia de transmisor, agente, identificación). Queda apagado hasta que un abogado lo revise.",
+       "razon": "Envío de dinero y cambio de cheques manejan dinero ajeno y cambian por estado (licencia de transmisor, agente, identidad); el fundador puso envío de dinero en abogado.",
+       "porque_interno": "Envío de dinero y cambio de cheques manejan dinero ajeno y cambian por estado (licencia de transmisor, agente, identidad); el fundador puso envío de dinero en abogado."
+      }
      },
      {
       "key": "tarjetas_de_llamadas",
@@ -9296,12 +11285,19 @@
       "shop_kind": "serv",
       "fuera": {
        "seccion": "Recargas y tarjetas",
-       "marcas": [
+       "marcas": [],
+       "marcas_porcion_c": [
         "tienda"
        ]
       },
       "clase_impuesto": "general",
-      "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
+      "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto",
+      "control": {
+       "grupo": "abogado",
+       "porque": "Envío de dinero y cambio de cheques manejan dinero ajeno y sus reglas cambian por estado (licencia de transmisor, agente, identificación). Queda apagado hasta que un abogado lo revise.",
+       "razon": "Envío de dinero y cambio de cheques manejan dinero ajeno y cambian por estado (licencia de transmisor, agente, identidad); el fundador puso envío de dinero en abogado.",
+       "porque_interno": "Envío de dinero y cambio de cheques manejan dinero ajeno y cambian por estado (licencia de transmisor, agente, identidad); el fundador puso envío de dinero en abogado."
+      }
      }
     ],
     "fuera": {
@@ -9350,8 +11346,9 @@
     },
     "control": {
      "grupo": "abogado",
-     "porque": "Envío de dinero y cambio de cheques manejan dinero ajeno y cambian por estado (licencia de transmisor, agente, identidad); el fundador puso envío de dinero en abogado.",
-     "razon": "Envío de dinero y cambio de cheques manejan dinero ajeno y cambian por estado (licencia de transmisor, agente, identidad); el fundador puso envío de dinero en abogado."
+     "porque": "Envío de dinero y cambio de cheques manejan dinero ajeno y sus reglas cambian por estado (licencia de transmisor, agente, identificación). Queda apagado hasta que un abogado lo revise.",
+     "razon": "Envío de dinero y cambio de cheques manejan dinero ajeno y cambian por estado (licencia de transmisor, agente, identidad); el fundador puso envío de dinero en abogado.",
+     "porque_interno": "Envío de dinero y cambio de cheques manejan dinero ajeno y cambian por estado (licencia de transmisor, agente, identidad); el fundador puso envío de dinero en abogado."
     }
    }
   ]

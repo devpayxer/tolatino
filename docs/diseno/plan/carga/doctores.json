@@ -438,8 +438,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "La licencia del médico se puede mostrar, pero la conformidad HIPAA del video necesita un abogado. Es salud y no está claro.",
-       "razon": "La licencia del médico se puede mostrar, pero la conformidad HIPAA del video necesita un abogado. Es salud y no está claro."
+       "porque": "La consulta por video queda apagada hasta que la revise un abogado: tu licencia se puede mostrar, pero falta confirmar cómo cumplir HIPAA en la videollamada.",
+       "razon": "La licencia del médico se puede mostrar, pero la conformidad HIPAA del video necesita un abogado. Es salud y no está claro.",
+       "porque_interno": "La licencia del médico se puede mostrar, pero la conformidad HIPAA del video necesita un abogado. Es salud y no está claro."
       }
      }
     ],
@@ -932,10 +933,11 @@
      "preguntas": [],
      "fuera": {
       "seccion": "Familia y niños",
-      "marcas": [
+      "marcas": [],
+      "alias": "ginecólogo, papanicolaou",
+      "marcas_porcion_c": [
        "privado"
-      ],
-      "alias": "ginecólogo, papanicolaou"
+      ]
      }
     },
     {
@@ -951,10 +953,11 @@
      "preguntas": [],
      "fuera": {
       "seccion": "Familia y niños",
-      "marcas": [
+      "marcas": [],
+      "alias": "anticonceptivos, planificación",
+      "marcas_porcion_c": [
        "privado"
-      ],
-      "alias": "anticonceptivos, planificación"
+      ]
      }
     },
     {
@@ -1011,10 +1014,11 @@
      "preguntas": [],
      "fuera": {
       "seccion": "Chequeos y vacunas",
-      "marcas": [
+      "marcas": [],
+      "alias": "ITS, VIH, ETS",
+      "marcas_porcion_c": [
        "privado"
-      ],
-      "alias": "ITS, VIH, ETS"
+      ]
      }
     },
     {
@@ -1030,10 +1034,11 @@
      "preguntas": [],
      "fuera": {
       "seccion": "Apoyo",
-      "marcas": [
+      "marcas": [],
+      "alias": "terapia, ansiedad",
+      "marcas_porcion_c": [
        "privado"
-      ],
-      "alias": "terapia, ansiedad"
+      ]
      }
     },
     {
@@ -1150,8 +1155,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Clínica comunitaria por video: falta revisar HIPAA y la licencia según el estado del paciente. Es salud y en la duda va a abogado.",
-       "razon": "Clínica comunitaria por video: falta revisar HIPAA y la licencia según el estado del paciente. Es salud y en la duda va a abogado."
+       "porque": "La consulta por video queda apagada hasta que la revise un abogado: falta confirmar cómo cumplir HIPAA y qué licencia se necesita según el estado donde está el paciente.",
+       "razon": "Clínica comunitaria por video: falta revisar HIPAA y la licencia según el estado del paciente. Es salud y en la duda va a abogado.",
+       "porque_interno": "Clínica comunitaria por video: falta revisar HIPAA y la licencia según el estado del paciente. Es salud y en la duda va a abogado."
       }
      }
     ],
@@ -1531,8 +1537,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Consulta de menores por video, con tutor y HIPAA: junta salud y menores, así que va a abogado.",
-       "razon": "Consulta de menores por video, con tutor y HIPAA: junta salud y menores, así que va a abogado."
+       "porque": "La consulta por video para menores queda apagada hasta que la revise un abogado: junta la presencia del padre, madre o tutor con las reglas de HIPAA para el video.",
+       "razon": "Consulta de menores por video, con tutor y HIPAA: junta salud y menores, así que va a abogado.",
+       "porque_interno": "Consulta de menores por video, con tutor y HIPAA: junta salud y menores, así que va a abogado."
       }
      }
     ],
@@ -1868,10 +1875,11 @@
      ],
      "fuera": {
       "seccion": "Chequeos",
-      "marcas": [
+      "marcas": [],
+      "alias": "chequeo de la mujer",
+      "marcas_porcion_c": [
        "privado"
-      ],
-      "alias": "chequeo de la mujer"
+      ]
      }
     },
     {
@@ -1896,10 +1904,11 @@
      ],
      "fuera": {
       "seccion": "Chequeos",
-      "marcas": [
+      "marcas": [],
+      "alias": "ginecólogo",
+      "marcas_porcion_c": [
        "privado"
-      ],
-      "alias": "ginecólogo"
+      ]
      }
     },
     {
@@ -1915,10 +1924,11 @@
      "preguntas": [],
      "fuera": {
       "seccion": "Chequeos",
-      "marcas": [
+      "marcas": [],
+      "alias": "Pap",
+      "marcas_porcion_c": [
        "privado"
-      ],
-      "alias": "Pap"
+      ]
      }
     },
     {
@@ -1943,10 +1953,11 @@
      ],
      "fuera": {
       "seccion": "Embarazo",
-      "marcas": [
+      "marcas": [],
+      "alias": "primera cita del embarazo",
+      "marcas_porcion_c": [
        "privado"
-      ],
-      "alias": "primera cita del embarazo"
+      ]
      }
     },
     {
@@ -1967,10 +1978,11 @@
      ],
      "fuera": {
       "seccion": "Embarazo",
-      "marcas": [
+      "marcas": [],
+      "alias": "control del embarazo",
+      "marcas_porcion_c": [
        "privado"
-      ],
-      "alias": "control del embarazo"
+      ]
      }
     },
     {
@@ -1992,12 +2004,14 @@
      "fuera": {
       "seccion": "Pruebas",
       "marcas": [
-       "privado",
        "orden",
        "preparacion",
        "licencia"
       ],
-      "alias": "sonograma pélvico"
+      "alias": "sonograma pélvico",
+      "marcas_porcion_c": [
+       "privado"
+      ]
      }
     },
     {
@@ -2013,7 +2027,8 @@
      "preguntas": [],
      "fuera": {
       "seccion": "Pruebas",
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "privado"
       ]
      }
@@ -2031,10 +2046,11 @@
      "preguntas": [],
      "fuera": {
       "seccion": "Pruebas",
-      "marcas": [
+      "marcas": [],
+      "alias": "pruebas de ITS",
+      "marcas_porcion_c": [
        "privado"
-      ],
-      "alias": "pruebas de ITS"
+      ]
      }
     },
     {
@@ -2055,10 +2071,11 @@
      ],
      "fuera": {
       "seccion": "Otras consultas",
-      "marcas": [
+      "marcas": [],
+      "alias": "anticonceptivos, planificación",
+      "marcas_porcion_c": [
        "privado"
-      ],
-      "alias": "anticonceptivos, planificación"
+      ]
      }
     },
     {
@@ -2074,10 +2091,11 @@
      "preguntas": [],
      "fuera": {
       "seccion": "Otras consultas",
-      "marcas": [
+      "marcas": [],
+      "alias": "cuarentena",
+      "marcas_porcion_c": [
        "privado"
-      ],
-      "alias": "cuarentena"
+      ]
      }
     },
     {
@@ -2093,10 +2111,11 @@
      "preguntas": [],
      "fuera": {
       "seccion": "Otras consultas",
-      "marcas": [
+      "marcas": [],
+      "alias": "cambio de vida",
+      "marcas_porcion_c": [
        "privado"
-      ],
-      "alias": "cambio de vida"
+      ]
      }
     }
    ],
@@ -2160,8 +2179,10 @@
       "fuera": {
        "seccion": "Otras consultas",
        "marcas": [
-        "privado",
         "licencia"
+       ],
+       "marcas_porcion_c": [
+        "privado"
        ]
       },
       "control": {
@@ -2222,10 +2243,11 @@
      ],
      "fuera": {
       "seccion": "Visitas",
-      "marcas": [
+      "marcas": [],
+      "alias": "primera cita del embarazo",
+      "marcas_porcion_c": [
        "privado"
-      ],
-      "alias": "primera cita del embarazo"
+      ]
      }
     },
     {
@@ -2246,10 +2268,11 @@
      ],
      "fuera": {
       "seccion": "Visitas",
-      "marcas": [
+      "marcas": [],
+      "alias": "cita del embarazo",
+      "marcas_porcion_c": [
        "privado"
-      ],
-      "alias": "cita del embarazo"
+      ]
      }
     },
     {
@@ -2265,10 +2288,11 @@
      "preguntas": [],
      "fuera": {
       "seccion": "Visitas",
-      "marcas": [
+      "marcas": [],
+      "alias": "cuarentena",
+      "marcas_porcion_c": [
        "privado"
-      ],
-      "alias": "cuarentena"
+      ]
      }
     },
     {
@@ -2285,11 +2309,13 @@
      "fuera": {
       "seccion": "Pruebas",
       "marcas": [
-       "privado",
        "preparacion",
        "licencia"
       ],
-      "alias": "sonograma"
+      "alias": "sonograma",
+      "marcas_porcion_c": [
+       "privado"
+      ]
      }
     },
     {
@@ -2305,10 +2331,11 @@
      "preguntas": [],
      "fuera": {
       "seccion": "Pruebas",
-      "marcas": [
+      "marcas": [],
+      "alias": "laboratorio del embarazo",
+      "marcas_porcion_c": [
        "privado"
-      ],
-      "alias": "laboratorio del embarazo"
+      ]
      }
     },
     {
@@ -2325,10 +2352,12 @@
      "fuera": {
       "seccion": "Pruebas",
       "marcas": [
-       "privado",
        "preparacion"
       ],
-      "alias": "prueba de azúcar del embarazo"
+      "alias": "prueba de azúcar del embarazo",
+      "marcas_porcion_c": [
+       "privado"
+      ]
      }
     },
     {
@@ -2344,7 +2373,8 @@
      "preguntas": [],
      "fuera": {
       "seccion": "Pruebas",
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "privado"
       ]
      }
@@ -2369,7 +2399,8 @@
         "en": "Class type"
        }
       ],
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "privado"
       ]
      }
@@ -2431,14 +2462,17 @@
       "fuera": {
        "seccion": "Visitas",
        "marcas": [
-        "privado",
         "licencia"
+       ],
+       "marcas_porcion_c": [
+        "privado"
        ]
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Atención prenatal por video: falta revisar HIPAA y la licencia según el estado del paciente. Es salud y en la duda va a abogado.",
-       "razon": "Atención prenatal por video: falta revisar HIPAA y la licencia según el estado del paciente. Es salud y en la duda va a abogado."
+       "porque": "La atención prenatal por video queda apagada hasta que la revise un abogado: falta confirmar cómo cumplir HIPAA y qué licencia se necesita según el estado donde está la paciente.",
+       "razon": "Atención prenatal por video: falta revisar HIPAA y la licencia según el estado del paciente. Es salud y en la duda va a abogado.",
+       "porque_interno": "Atención prenatal por video: falta revisar HIPAA y la licencia según el estado del paciente. Es salud y en la duda va a abogado."
       }
      }
     ],
@@ -2495,10 +2529,12 @@
      "fuera": {
       "seccion": "Partera",
       "marcas": [
-       "privado",
        "licencia"
       ],
-      "alias": "comadrona"
+      "alias": "comadrona",
+      "marcas_porcion_c": [
+       "privado"
+      ]
      }
     },
     {
@@ -2520,8 +2556,10 @@
      "fuera": {
       "seccion": "Partera",
       "marcas": [
-       "privado",
        "licencia"
+      ],
+      "marcas_porcion_c": [
+       "privado"
       ]
      }
     },
@@ -2545,10 +2583,11 @@
         "en": "Length"
        }
       ],
-      "marcas": [
+      "marcas": [],
+      "alias": "doula",
+      "marcas_porcion_c": [
        "privado"
-      ],
-      "alias": "doula"
+      ]
      }
     },
     {
@@ -2564,7 +2603,8 @@
      "preguntas": [],
      "fuera": {
       "seccion": "Doula",
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "privado"
       ]
      }
@@ -2589,7 +2629,8 @@
         "en": "Class type"
        }
       ],
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "privado"
       ]
      }
@@ -2607,10 +2648,11 @@
      "preguntas": [],
      "fuera": {
       "seccion": "Después del parto",
-      "marcas": [
+      "marcas": [],
+      "alias": "dar pecho",
+      "marcas_porcion_c": [
        "privado"
-      ],
-      "alias": "dar pecho"
+      ]
      }
     }
    ],
@@ -2668,11 +2710,12 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Doula",
-       "forma": "cotiza",
-       "marcas": [
+       "marcas": [],
+       "alias": "doula de parto",
+       "marcas_porcion_c": [
         "privado"
        ],
-       "alias": "doula de parto"
+       "forma_lista": "cotiza"
       }
      },
      {
@@ -2688,12 +2731,14 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Después del parto",
-       "forma": "visita",
        "marcas": [
-        "privado",
         "domicilio",
         "licencia"
-       ]
+       ],
+       "marcas_porcion_c": [
+        "privado"
+       ],
+       "forma_lista": "visita"
       }
      },
      {
@@ -2709,7 +2754,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Después del parto",
-       "forma": "visita",
        "grupos": [
         {
          "k": "turno_doula",
@@ -2718,10 +2762,13 @@
         }
        ],
        "marcas": [
-        "privado",
         "domicilio"
        ],
-       "alias": "doula posparto"
+       "alias": "doula posparto",
+       "marcas_porcion_c": [
+        "privado"
+       ],
+       "forma_lista": "visita"
       }
      }
     ]
@@ -2766,10 +2813,11 @@
      ],
      "fuera": {
       "seccion": "Consultas",
-      "marcas": [
+      "marcas": [],
+      "alias": "consulta para tener un bebé",
+      "marcas_porcion_c": [
        "privado"
-      ],
-      "alias": "consulta para tener un bebé"
+      ]
      }
     },
     {
@@ -2785,7 +2833,8 @@
      "preguntas": [],
      "fuera": {
       "seccion": "Consultas",
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "privado"
       ]
      }
@@ -2804,10 +2853,12 @@
      "fuera": {
       "seccion": "Pruebas",
       "marcas": [
-       "privado",
        "preparacion"
       ],
-      "alias": "laboratorio de hormonas"
+      "alias": "laboratorio de hormonas",
+      "marcas_porcion_c": [
+       "privado"
+      ]
      }
     },
     {
@@ -2824,11 +2875,13 @@
      "fuera": {
       "seccion": "Pruebas",
       "marcas": [
-       "privado",
        "preparacion",
        "licencia"
       ],
-      "alias": "sonograma"
+      "alias": "sonograma",
+      "marcas_porcion_c": [
+       "privado"
+      ]
      }
     },
     {
@@ -2845,10 +2898,12 @@
      "fuera": {
       "seccion": "Pruebas",
       "marcas": [
-       "privado",
        "preparacion"
       ],
-      "alias": "espermograma"
+      "alias": "espermograma",
+      "marcas_porcion_c": [
+       "privado"
+      ]
      }
     }
    ],
@@ -2908,14 +2963,17 @@
       "fuera": {
        "seccion": "Consultas",
        "marcas": [
-        "privado",
         "licencia"
+       ],
+       "marcas_porcion_c": [
+        "privado"
        ]
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Fertilidad por video: son datos de salud delicados y falta revisar HIPAA; va a abogado.",
-       "razon": "Fertilidad por video: son datos de salud delicados y falta revisar HIPAA; va a abogado."
+       "porque": "La consulta de fertilidad por video queda apagada hasta que la revise un abogado: son datos de salud delicados y falta confirmar cómo cumplir HIPAA.",
+       "razon": "Fertilidad por video: son datos de salud delicados y falta revisar HIPAA; va a abogado.",
+       "porque_interno": "Fertilidad por video: son datos de salud delicados y falta revisar HIPAA; va a abogado."
       }
      }
     ],
@@ -2933,13 +2991,15 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Tratamientos",
-       "forma": "cotiza",
        "marcas": [
-        "privado",
         "licencia",
         "consulta_previa"
        ],
-       "alias": "inseminación"
+       "alias": "inseminación",
+       "marcas_porcion_c": [
+        "privado"
+       ],
+       "forma_lista": "cotiza"
       }
      },
      {
@@ -2955,13 +3015,15 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Tratamientos",
-       "forma": "cotiza",
        "marcas": [
-        "privado",
         "licencia",
         "consulta_previa"
        ],
-       "alias": "FIV"
+       "alias": "FIV",
+       "marcas_porcion_c": [
+        "privado"
+       ],
+       "forma_lista": "cotiza"
       }
      },
      {
@@ -2977,11 +3039,13 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Tratamientos",
-       "forma": "cotiza",
        "marcas": [
-        "privado",
         "consulta_previa"
-       ]
+       ],
+       "marcas_porcion_c": [
+        "privado"
+       ],
+       "forma_lista": "cotiza"
       }
      }
     ],
@@ -3032,10 +3096,11 @@
      ],
      "fuera": {
       "seccion": "Consultas",
-      "marcas": [
+      "marcas": [],
+      "alias": "anticonceptivos, planificación",
+      "marcas_porcion_c": [
        "privado"
-      ],
-      "alias": "anticonceptivos, planificación"
+      ]
      }
     },
     {
@@ -3051,10 +3116,11 @@
      "preguntas": [],
      "fuera": {
       "seccion": "Consultas",
-      "marcas": [
+      "marcas": [],
+      "alias": "orientación",
+      "marcas_porcion_c": [
        "privado"
-      ],
-      "alias": "orientación"
+      ]
      }
     },
     {
@@ -3071,11 +3137,13 @@
      "fuera": {
       "seccion": "Métodos",
       "marcas": [
-       "privado",
        "licencia",
        "consulta_previa"
       ],
-      "alias": "T de cobre"
+      "alias": "T de cobre",
+      "marcas_porcion_c": [
+       "privado"
+      ]
      }
     },
     {
@@ -3092,11 +3160,13 @@
      "fuera": {
       "seccion": "Métodos",
       "marcas": [
-       "privado",
        "licencia",
        "consulta_previa"
       ],
-      "alias": "implante del brazo"
+      "alias": "implante del brazo",
+      "marcas_porcion_c": [
+       "privado"
+      ]
      }
     },
     {
@@ -3113,10 +3183,12 @@
      "fuera": {
       "seccion": "Métodos",
       "marcas": [
-       "privado",
        "licencia"
       ],
-      "alias": "inyección de planificar"
+      "alias": "inyección de planificar",
+      "marcas_porcion_c": [
+       "privado"
+      ]
      }
     },
     {
@@ -3133,8 +3205,10 @@
      "fuera": {
       "seccion": "Métodos",
       "marcas": [
-       "privado",
        "licencia"
+      ],
+      "marcas_porcion_c": [
+       "privado"
       ]
      }
     },
@@ -3151,7 +3225,8 @@
      "preguntas": [],
      "fuera": {
       "seccion": "Pruebas",
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "privado"
       ]
      }
@@ -3169,10 +3244,11 @@
      "preguntas": [],
      "fuera": {
       "seccion": "Pruebas",
-      "marcas": [
+      "marcas": [],
+      "alias": "pruebas de ITS",
+      "marcas_porcion_c": [
        "privado"
-      ],
-      "alias": "pruebas de ITS"
+      ]
      }
     },
     {
@@ -3188,10 +3264,11 @@
      "preguntas": [],
      "fuera": {
       "seccion": "Pruebas",
-      "marcas": [
+      "marcas": [],
+      "alias": "Pap",
+      "marcas_porcion_c": [
        "privado"
-      ],
-      "alias": "Pap"
+      ]
      }
     }
    ],
@@ -3274,10 +3351,11 @@
      ],
      "fuera": {
       "seccion": "Sesiones",
-      "marcas": [
+      "marcas": [],
+      "alias": "primera cita",
+      "marcas_porcion_c": [
        "privado"
-      ],
-      "alias": "primera cita"
+      ]
      }
     },
     {
@@ -3305,10 +3383,11 @@
         "en": "Length"
        }
       ],
-      "marcas": [
+      "marcas": [],
+      "alias": "terapia",
+      "marcas_porcion_c": [
        "privado"
-      ],
-      "alias": "terapia"
+      ]
      }
     },
     {
@@ -3325,10 +3404,12 @@
      "fuera": {
       "seccion": "Sesiones",
       "marcas": [
-       "privado",
        "tutor"
       ],
-      "alias": "terapia para niños"
+      "alias": "terapia para niños",
+      "marcas_porcion_c": [
+       "privado"
+      ]
      }
     },
     {
@@ -3356,10 +3437,11 @@
         "en": "Length"
        }
       ],
-      "marcas": [
+      "marcas": [],
+      "alias": "nervios",
+      "marcas_porcion_c": [
        "privado"
-      ],
-      "alias": "nervios"
+      ]
      }
     },
     {
@@ -3382,10 +3464,11 @@
         "en": "Length"
        }
       ],
-      "marcas": [
+      "marcas": [],
+      "alias": "depresión",
+      "marcas_porcion_c": [
        "privado"
-      ],
-      "alias": "depresión"
+      ]
      }
     },
     {
@@ -3408,10 +3491,11 @@
         "en": "Length"
        }
       ],
-      "marcas": [
+      "marcas": [],
+      "alias": "pérdida de un ser querido",
+      "marcas_porcion_c": [
        "privado"
-      ],
-      "alias": "pérdida de un ser querido"
+      ]
      }
     },
     {
@@ -3427,7 +3511,8 @@
      "preguntas": [],
      "fuera": {
       "seccion": "Grupos",
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "privado"
       ]
      }
@@ -3451,11 +3536,13 @@
      "fuera": {
       "seccion": "Evaluaciones",
       "marcas": [
-       "privado",
        "licencia",
        "consulta_previa"
       ],
-      "alias": "pruebas psicológicas"
+      "alias": "pruebas psicológicas",
+      "marcas_porcion_c": [
+       "privado"
+      ]
      }
     }
    ],
@@ -3524,10 +3611,12 @@
         }
        ],
        "marcas": [
-        "privado",
         "licencia"
        ],
-       "alias": "terapia en línea"
+       "alias": "terapia en línea",
+       "marcas_porcion_c": [
+        "privado"
+       ]
       },
       "control": {
        "grupo": "abogado",
@@ -3591,10 +3680,11 @@
      ],
      "fuera": {
       "seccion": "Sesiones",
-      "marcas": [
+      "marcas": [],
+      "alias": "primera cita",
+      "marcas_porcion_c": [
        "privado"
-      ],
-      "alias": "primera cita"
+      ]
      }
     },
     {
@@ -3615,10 +3705,11 @@
      ],
      "fuera": {
       "seccion": "Sesiones",
-      "marcas": [
+      "marcas": [],
+      "alias": "terapia de pareja",
+      "marcas_porcion_c": [
        "privado"
-      ],
-      "alias": "terapia de pareja"
+      ]
      }
     },
     {
@@ -3639,10 +3730,11 @@
      ],
      "fuera": {
       "seccion": "Sesiones",
-      "marcas": [
+      "marcas": [],
+      "alias": "terapia de familia",
+      "marcas_porcion_c": [
        "privado"
-      ],
-      "alias": "terapia de familia"
+      ]
      }
     },
     {
@@ -3659,8 +3751,10 @@
      "fuera": {
       "seccion": "Con hijos",
       "marcas": [
-       "privado",
        "tutor"
+      ],
+      "marcas_porcion_c": [
+       "privado"
       ]
      }
     },
@@ -3677,10 +3771,11 @@
      "preguntas": [],
      "fuera": {
       "seccion": "Grupos",
-      "marcas": [
+      "marcas": [],
+      "alias": "escuela para padres",
+      "marcas_porcion_c": [
        "privado"
-      ],
-      "alias": "escuela para padres"
+      ]
      }
     }
    ],
@@ -3738,14 +3833,17 @@
       "fuera": {
        "seccion": "Sesiones",
        "marcas": [
-        "privado",
         "licencia"
+       ],
+       "marcas_porcion_c": [
+        "privado"
        ]
       },
       "control": {
        "grupo": "abogado",
-       "porque": "La terapia de pareja o familia por video puede incluir menores y toca HIPAA; va a abogado.",
-       "razon": "La terapia de pareja o familia por video puede incluir menores y toca HIPAA; va a abogado."
+       "porque": "La terapia de pareja o familia por video queda apagada hasta que la revise un abogado: puede incluir menores y debe cumplir HIPAA.",
+       "razon": "La terapia de pareja o familia por video puede incluir menores y toca HIPAA; va a abogado.",
+       "porque_interno": "La terapia de pareja o familia por video puede incluir menores y toca HIPAA; va a abogado."
       }
      }
     ],
@@ -3763,7 +3861,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Sesiones",
-       "forma": "pack",
        "grupos": [
         {
          "k": "sesiones",
@@ -3771,9 +3868,11 @@
          "en": "Sessions"
         }
        ],
-       "marcas": [
+       "marcas": [],
+       "marcas_porcion_c": [
         "privado"
-       ]
+       ],
+       "forma_lista": "pack"
       }
      }
     ],
@@ -4030,7 +4129,6 @@
       ],
       "fuera": {
        "seccion": "Tratamientos",
-       "forma": "desde",
        "grupos": [
         {
          "k": "piezas",
@@ -4038,7 +4136,8 @@
          "en": "Teeth"
         }
        ],
-       "alias": "calza, relleno, resina, obturación"
+       "alias": "calza, relleno, resina, obturación",
+       "forma_lista": "desde"
       }
      },
      {
@@ -4063,11 +4162,11 @@
       ],
       "fuera": {
        "seccion": "Tratamientos",
-       "forma": "desde",
        "marcas": [
         "licencia"
        ],
-       "alias": "sacar muela, sacar diente, extracción"
+       "alias": "sacar muela, sacar diente, extracción",
+       "forma_lista": "desde"
       }
      },
      {
@@ -4088,12 +4187,12 @@
       ],
       "fuera": {
        "seccion": "Tratamientos",
-       "forma": "desde",
        "marcas": [
         "consulta_previa",
         "licencia"
        ],
-       "alias": "endodoncia, canal, matar el nervio, conducto"
+       "alias": "endodoncia, canal, matar el nervio, conducto",
+       "forma_lista": "desde"
       }
      },
      {
@@ -4114,11 +4213,11 @@
       ],
       "fuera": {
        "seccion": "Tratamientos",
-       "forma": "desde",
        "marcas": [
         "consulta_previa"
        ],
-       "alias": "funda, corona dental, capucha"
+       "alias": "funda, corona dental, capucha",
+       "forma_lista": "desde"
       }
      },
      {
@@ -4139,7 +4238,6 @@
       ],
       "fuera": {
        "seccion": "Tratamientos",
-       "forma": "desde",
        "grupos": [
         {
          "k": "arcada",
@@ -4150,7 +4248,8 @@
        "marcas": [
         "consulta_previa"
        ],
-       "alias": "raspado, encías, periodontal"
+       "alias": "raspado, encías, periodontal",
+       "forma_lista": "desde"
       }
      },
      {
@@ -4166,7 +4265,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Tratamientos",
-       "forma": "desde",
        "grupos": [
         {
          "k": "arcada",
@@ -4174,7 +4272,8 @@
          "en": "Arch"
         }
        ],
-       "alias": "guarda, férula, rechinar los dientes"
+       "alias": "guarda, férula, rechinar los dientes",
+       "forma_lista": "desde"
       }
      },
      {
@@ -4195,11 +4294,11 @@
       ],
       "fuera": {
        "seccion": "Estética",
-       "forma": "desde",
        "marcas": [
         "consulta_previa"
        ],
-       "alias": "blanqueamiento dental, dientes blancos"
+       "alias": "blanqueamiento dental, dientes blancos",
+       "forma_lista": "desde"
       }
      },
      {
@@ -4215,7 +4314,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Estética",
-       "forma": "desde",
        "grupos": [
         {
          "k": "piezas",
@@ -4226,7 +4324,8 @@
        "marcas": [
         "consulta_previa"
        ],
-       "alias": "carillas, fundas, diseño de sonrisa"
+       "alias": "carillas, fundas, diseño de sonrisa",
+       "forma_lista": "desde"
       }
      }
     ]
@@ -4423,7 +4522,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Tratamientos",
-       "forma": "cotiza",
        "grupos": [
         {
          "k": "tipo_bracket",
@@ -4434,7 +4532,8 @@
        "marcas": [
         "consulta_previa"
        ],
-       "alias": "frenos, braces, brackets, ortodoncia"
+       "alias": "frenos, braces, brackets, ortodoncia",
+       "forma_lista": "cotiza"
       }
      },
      {
@@ -4450,12 +4549,12 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Tratamientos",
-       "forma": "cotiza",
        "marcas": [
         "tutor",
         "consulta_previa"
        ],
-       "alias": "expansor, paladar, tratamiento temprano"
+       "alias": "expansor, paladar, tratamiento temprano",
+       "forma_lista": "cotiza"
       }
      },
      {
@@ -4471,11 +4570,11 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Tratamientos",
-       "forma": "cotiza",
        "marcas": [
         "consulta_previa"
        ],
-       "alias": "invisalign, alineadores, sin brackets"
+       "alias": "invisalign, alineadores, sin brackets",
+       "forma_lista": "cotiza"
       }
      },
      {
@@ -4491,7 +4590,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Retención",
-       "forma": "desde",
        "grupos": [
         {
          "k": "arcada",
@@ -4499,7 +4597,8 @@
          "en": "Arch"
         }
        ],
-       "alias": "retenedor, retainer"
+       "alias": "retenedor, retainer",
+       "forma_lista": "desde"
       }
      }
     ]
@@ -4654,7 +4753,6 @@
       ],
       "fuera": {
        "seccion": "Extracciones",
-       "forma": "desde",
        "grupos": [
         {
          "k": "piezas",
@@ -4667,7 +4765,8 @@
         "consulta_previa",
         "preparacion"
        ],
-       "alias": "muelas del juicio, cordales, sacar muelas"
+       "alias": "muelas del juicio, cordales, sacar muelas",
+       "forma_lista": "desde"
       }
      },
      {
@@ -4692,11 +4791,11 @@
       ],
       "fuera": {
        "seccion": "Extracciones",
-       "forma": "desde",
        "marcas": [
         "licencia"
        ],
-       "alias": "sacar muela, sacar diente, extracción"
+       "alias": "sacar muela, sacar diente, extracción",
+       "forma_lista": "desde"
       }
      },
      {
@@ -4721,12 +4820,12 @@
       ],
       "fuera": {
        "seccion": "Extracciones",
-       "forma": "desde",
        "marcas": [
         "licencia",
         "consulta_previa"
        ],
-       "alias": "muela enterrada, muela rota, cirugía"
+       "alias": "muela enterrada, muela rota, cirugía",
+       "forma_lista": "desde"
       }
      },
      {
@@ -4747,12 +4846,12 @@
       ],
       "fuera": {
        "seccion": "Implantes e injertos",
-       "forma": "cotiza",
        "marcas": [
         "licencia",
         "consulta_previa"
        ],
-       "alias": "implante, tornillo dental"
+       "alias": "implante, tornillo dental",
+       "forma_lista": "cotiza"
       }
      },
      {
@@ -4773,12 +4872,12 @@
       ],
       "fuera": {
        "seccion": "Implantes e injertos",
-       "forma": "cotiza",
        "marcas": [
         "licencia",
         "consulta_previa"
        ],
-       "alias": "injerto, hueso, regeneración"
+       "alias": "injerto, hueso, regeneración",
+       "forma_lista": "cotiza"
       }
      },
      {
@@ -4799,13 +4898,13 @@
       ],
       "fuera": {
        "seccion": "Otros procedimientos",
-       "forma": "desde",
        "marcas": [
         "licencia",
         "consulta_previa",
         "tutor"
        ],
-       "alias": "frenillo, frenectomía, lengua pegada"
+       "alias": "frenillo, frenectomía, lengua pegada",
+       "forma_lista": "desde"
       }
      },
      {
@@ -4826,14 +4925,14 @@
       ],
       "fuera": {
        "seccion": "Extras",
-       "forma": "desde",
        "extra": true,
        "marcas": [
         "licencia",
         "consulta_previa",
         "preparacion"
        ],
-       "alias": "anestesia, dormir, sedación"
+       "alias": "anestesia, dormir, sedación",
+       "forma_lista": "desde"
       }
      }
     ],
@@ -4988,7 +5087,6 @@
       ],
       "fuera": {
        "seccion": "Dentaduras",
-       "forma": "cotiza",
        "grupos": [
         {
          "k": "arcada",
@@ -4999,7 +5097,8 @@
        "marcas": [
         "consulta_previa"
        ],
-       "alias": "plato, plancha, dentadura postiza, dientes postizos"
+       "alias": "plato, plancha, dentadura postiza, dientes postizos",
+       "forma_lista": "cotiza"
       }
      },
      {
@@ -5020,7 +5119,6 @@
       ],
       "fuera": {
        "seccion": "Dentaduras",
-       "forma": "cotiza",
        "grupos": [
         {
          "k": "arcada",
@@ -5031,7 +5129,8 @@
        "marcas": [
         "consulta_previa"
        ],
-       "alias": "placa parcial, plancha parcial, dientes postizos"
+       "alias": "placa parcial, plancha parcial, dientes postizos",
+       "forma_lista": "cotiza"
       }
      },
      {
@@ -5052,7 +5151,6 @@
       ],
       "fuera": {
        "seccion": "Arreglos",
-       "forma": "desde",
        "grupos": [
         {
          "k": "arcada",
@@ -5060,7 +5158,8 @@
          "en": "Arch"
         }
        ],
-       "alias": "rebase, reajuste, rebasado"
+       "alias": "rebase, reajuste, rebasado",
+       "forma_lista": "desde"
       }
      },
      {
@@ -5081,12 +5180,12 @@
       ],
       "fuera": {
        "seccion": "Implantes y puentes",
-       "forma": "cotiza",
        "marcas": [
         "licencia",
         "consulta_previa"
        ],
-       "alias": "implante, diente nuevo, corona sobre implante"
+       "alias": "implante, diente nuevo, corona sobre implante",
+       "forma_lista": "cotiza"
       }
      },
      {
@@ -5107,11 +5206,11 @@
       ],
       "fuera": {
        "seccion": "Implantes y puentes",
-       "forma": "cotiza",
        "marcas": [
         "consulta_previa"
        ],
-       "alias": "puente, diente faltante"
+       "alias": "puente, diente faltante",
+       "forma_lista": "cotiza"
       }
      },
      {
@@ -5132,12 +5231,12 @@
       ],
       "fuera": {
        "seccion": "Implantes y puentes",
-       "forma": "cotiza",
        "marcas": [
         "licencia",
         "consulta_previa"
        ],
-       "alias": "implante, tornillo dental"
+       "alias": "implante, tornillo dental",
+       "forma_lista": "cotiza"
       }
      },
      {
@@ -5158,7 +5257,6 @@
       ],
       "fuera": {
        "seccion": "Implantes y puentes",
-       "forma": "cotiza",
        "grupos": [
         {
          "k": "arcada",
@@ -5170,7 +5268,8 @@
         "licencia",
         "consulta_previa"
        ],
-       "alias": "dentadura fija, dentadura de presión, implantes"
+       "alias": "dentadura fija, dentadura de presión, implantes",
+       "forma_lista": "cotiza"
       }
      }
     ]
@@ -5390,7 +5489,6 @@
       ],
       "fuera": {
        "seccion": "Tratamientos",
-       "forma": "desde",
        "grupos": [
         {
          "k": "piezas",
@@ -5401,7 +5499,8 @@
        "marcas": [
         "tutor"
        ],
-       "alias": "calza, relleno, caries"
+       "alias": "calza, relleno, caries",
+       "forma_lista": "desde"
       }
      },
      {
@@ -5417,7 +5516,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Tratamientos",
-       "forma": "desde",
        "grupos": [
         {
          "k": "piezas",
@@ -5429,7 +5527,8 @@
         "tutor",
         "licencia"
        ],
-       "alias": "sacar diente, diente flojo"
+       "alias": "sacar diente, diente flojo",
+       "forma_lista": "desde"
       }
      },
      {
@@ -5445,12 +5544,12 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Tratamientos",
-       "forma": "desde",
        "marcas": [
         "tutor",
         "consulta_previa"
        ],
-       "alias": "corona infantil, corona de acero, funda"
+       "alias": "corona infantil, corona de acero, funda",
+       "forma_lista": "desde"
       }
      },
      {
@@ -5466,12 +5565,12 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Tratamientos",
-       "forma": "desde",
        "marcas": [
         "tutor",
         "consulta_previa"
        ],
-       "alias": "mantenedor, espacio"
+       "alias": "mantenedor, espacio",
+       "forma_lista": "desde"
       }
      }
     ]
@@ -5752,7 +5851,6 @@
       ],
       "fuera": {
        "seccion": "Lentes",
-       "forma": "desde",
        "grupos": [
         {
          "k": "lente",
@@ -5760,7 +5858,8 @@
          "en": "Lens type"
         }
        ],
-       "alias": "espejuelos, gafas, anteojos, lentes"
+       "alias": "espejuelos, gafas, anteojos, lentes",
+       "forma_lista": "desde"
       }
      }
     ],
@@ -5945,7 +6044,6 @@
       ],
       "fuera": {
        "seccion": "Lentes",
-       "forma": "desde",
        "grupos": [
         {
          "k": "lente",
@@ -5953,7 +6051,8 @@
          "en": "Lens type"
         }
        ],
-       "alias": "espejuelos, gafas, anteojos, lentes"
+       "alias": "espejuelos, gafas, anteojos, lentes",
+       "forma_lista": "desde"
       }
      },
      {
@@ -5978,7 +6077,6 @@
       ],
       "fuera": {
        "seccion": "Lentes",
-       "forma": "desde",
        "grupos": [
         {
          "k": "lente",
@@ -5986,7 +6084,8 @@
          "en": "Lens type"
         }
        ],
-       "alias": "espejuelos, cambiar los cristales, mica, micas"
+       "alias": "espejuelos, cambiar los cristales, mica, micas",
+       "forma_lista": "desde"
       }
      },
      {
@@ -6007,8 +6106,8 @@
       ],
       "fuera": {
        "seccion": "Lentes",
-       "forma": "desde",
-       "alias": "espejuelos, sin línea, multifocal, progresivos"
+       "alias": "espejuelos, sin línea, multifocal, progresivos",
+       "forma_lista": "desde"
       }
      },
      {
@@ -6029,7 +6128,6 @@
       ],
       "fuera": {
        "seccion": "Lentes",
-       "forma": "desde",
        "grupos": [
         {
          "k": "lente",
@@ -6040,7 +6138,8 @@
        "marcas": [
         "tutor"
        ],
-       "alias": "espejuelos, niños, escuela, espejuelos de niño"
+       "alias": "espejuelos, niños, escuela, espejuelos de niño",
+       "forma_lista": "desde"
       }
      },
      {
@@ -6061,8 +6160,8 @@
       ],
       "fuera": {
        "seccion": "Lentes",
-       "forma": "desde",
-       "alias": "espejuelos, gafas de sol, lentes oscuros, sol"
+       "alias": "espejuelos, gafas de sol, lentes oscuros, sol",
+       "forma_lista": "desde"
       }
      },
      {
@@ -6078,9 +6177,9 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "desde",
        "extra": true,
-       "alias": "antirreflejo, capa, reflejos"
+       "alias": "antirreflejo, capa, reflejos",
+       "forma_lista": "desde"
       }
      },
      {
@@ -6096,9 +6195,9 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "desde",
        "extra": true,
-       "alias": "transitions, fotocromáticos, se oscurecen"
+       "alias": "transitions, fotocromáticos, se oscurecen",
+       "forma_lista": "desde"
       }
      }
     ],
@@ -6286,7 +6385,6 @@
       ],
       "fuera": {
        "seccion": "Aparatos",
-       "forma": "cotiza",
        "grupos": [
         {
          "k": "oido",
@@ -6297,7 +6395,8 @@
        "marcas": [
         "consulta_previa"
        ],
-       "alias": "audífono, aparato para oír, no oigo bien"
+       "alias": "audífono, aparato para oír, no oigo bien",
+       "forma_lista": "cotiza"
       }
      },
      {
@@ -6318,8 +6417,8 @@
       ],
       "fuera": {
        "seccion": "Control",
-       "forma": "desde",
-       "alias": "arreglar audífono, no suena, silbido"
+       "alias": "arreglar audífono, no suena, silbido",
+       "forma_lista": "desde"
       }
      },
      {
@@ -6335,7 +6434,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Aparatos",
-       "forma": "desde",
        "grupos": [
         {
          "k": "oido",
@@ -6343,7 +6441,8 @@
          "en": "Ear"
         }
        ],
-       "alias": "molde, impresión, audífono"
+       "alias": "molde, impresión, audífono",
+       "forma_lista": "desde"
       }
      },
      {
@@ -6359,7 +6458,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Aparatos",
-       "forma": "desde",
        "grupos": [
         {
          "k": "oido",
@@ -6367,7 +6465,8 @@
          "en": "Ear"
         }
        ],
-       "alias": "tapones, ruido, nadar, dormir"
+       "alias": "tapones, ruido, nadar, dormir",
+       "forma_lista": "desde"
       }
      }
     ],
@@ -6634,8 +6733,8 @@
       ],
       "fuera": {
        "seccion": "Procedimientos",
-       "forma": "desde",
-       "alias": "verrugas, mezquinos"
+       "alias": "verrugas, mezquinos",
+       "forma_lista": "desde"
       }
      },
      {
@@ -6651,12 +6750,12 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Procedimientos",
-       "forma": "desde",
        "marcas": [
         "licencia",
         "consulta_previa"
        ],
-       "alias": "quitar lunar, quiste, bolita en la piel"
+       "alias": "quitar lunar, quiste, bolita en la piel",
+       "forma_lista": "desde"
       }
      }
     ],
@@ -6700,8 +6799,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "La consulta por video de especialista depende de que un abogado revise HIPAA; en salud, en la duda va a abogado.",
-       "razon": "La consulta por video de especialista depende de que un abogado revise HIPAA; en salud, en la duda va a abogado."
+       "porque": "La consulta por video queda apagada hasta que un abogado revise cómo cumplir HIPAA en la videollamada.",
+       "razon": "La consulta por video de especialista depende de que un abogado revise HIPAA; en salud, en la duda va a abogado.",
+       "porque_interno": "La consulta por video de especialista depende de que un abogado revise HIPAA; en salud, en la duda va a abogado."
       }
      }
     ],
@@ -6980,8 +7080,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "La consulta por video de especialista depende de que un abogado revise HIPAA; en salud, en la duda va a abogado.",
-       "razon": "La consulta por video de especialista depende de que un abogado revise HIPAA; en salud, en la duda va a abogado."
+       "porque": "La consulta por video queda apagada hasta que un abogado revise cómo cumplir HIPAA en la videollamada.",
+       "razon": "La consulta por video de especialista depende de que un abogado revise HIPAA; en salud, en la duda va a abogado.",
+       "porque_interno": "La consulta por video de especialista depende de que un abogado revise HIPAA; en salud, en la duda va a abogado."
       }
      }
     ],
@@ -7217,8 +7318,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "La consulta por video de especialista depende de que un abogado revise HIPAA; en salud, en la duda va a abogado.",
-       "razon": "La consulta por video de especialista depende de que un abogado revise HIPAA; en salud, en la duda va a abogado."
+       "porque": "La consulta por video queda apagada hasta que un abogado revise cómo cumplir HIPAA en la videollamada.",
+       "razon": "La consulta por video de especialista depende de que un abogado revise HIPAA; en salud, en la duda va a abogado.",
+       "porque_interno": "La consulta por video de especialista depende de que un abogado revise HIPAA; en salud, en la duda va a abogado."
       }
      }
     ],
@@ -7502,8 +7604,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "La consulta por video de especialista depende de que un abogado revise HIPAA; en salud, en la duda va a abogado.",
-       "razon": "La consulta por video de especialista depende de que un abogado revise HIPAA; en salud, en la duda va a abogado."
+       "porque": "La consulta por video queda apagada hasta que un abogado revise cómo cumplir HIPAA en la videollamada.",
+       "razon": "La consulta por video de especialista depende de que un abogado revise HIPAA; en salud, en la duda va a abogado.",
+       "porque_interno": "La consulta por video de especialista depende de que un abogado revise HIPAA; en salud, en la duda va a abogado."
       }
      }
     ],
@@ -7795,8 +7898,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "La consulta por video de especialista depende de que un abogado revise HIPAA; en salud, en la duda va a abogado.",
-       "razon": "La consulta por video de especialista depende de que un abogado revise HIPAA; en salud, en la duda va a abogado."
+       "porque": "La consulta por video queda apagada hasta que un abogado revise cómo cumplir HIPAA en la videollamada.",
+       "razon": "La consulta por video de especialista depende de que un abogado revise HIPAA; en salud, en la duda va a abogado.",
+       "porque_interno": "La consulta por video de especialista depende de que un abogado revise HIPAA; en salud, en la duda va a abogado."
       }
      }
     ],
@@ -8079,8 +8183,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "La consulta por video de especialista depende de que un abogado revise HIPAA; en salud, en la duda va a abogado.",
-       "razon": "La consulta por video de especialista depende de que un abogado revise HIPAA; en salud, en la duda va a abogado."
+       "porque": "La consulta por video queda apagada hasta que un abogado revise cómo cumplir HIPAA en la videollamada.",
+       "razon": "La consulta por video de especialista depende de que un abogado revise HIPAA; en salud, en la duda va a abogado.",
+       "porque_interno": "La consulta por video de especialista depende de que un abogado revise HIPAA; en salud, en la duda va a abogado."
       }
      }
     ],
@@ -8228,10 +8333,12 @@
      "fuera": {
       "seccion": "Consultas",
       "marcas": [
-       "privado",
        "18+"
       ],
-      "alias": "disfunción eréctil, impotencia, fertilidad masculina"
+      "alias": "disfunción eréctil, impotencia, fertilidad masculina",
+      "marcas_porcion_c": [
+       "privado"
+      ]
      }
     },
     {
@@ -8323,14 +8430,16 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Procedimientos",
-       "forma": "desde",
        "marcas": [
-        "privado",
         "18+",
         "licencia",
         "consulta_previa"
        ],
-       "alias": "operación para no tener más hijos"
+       "alias": "operación para no tener más hijos",
+       "marcas_porcion_c": [
+        "privado"
+       ],
+       "forma_lista": "desde"
       }
      }
     ],
@@ -8374,8 +8483,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "La consulta por video de especialista depende de que un abogado revise HIPAA; en salud, en la duda va a abogado.",
-       "razon": "La consulta por video de especialista depende de que un abogado revise HIPAA; en salud, en la duda va a abogado."
+       "porque": "La consulta por video queda apagada hasta que un abogado revise cómo cumplir HIPAA en la videollamada.",
+       "razon": "La consulta por video de especialista depende de que un abogado revise HIPAA; en salud, en la duda va a abogado.",
+       "porque_interno": "La consulta por video de especialista depende de que un abogado revise HIPAA; en salud, en la duda va a abogado."
       }
      }
     ],
@@ -8633,8 +8743,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "La consulta por video de especialista depende de que un abogado revise HIPAA; en salud, en la duda va a abogado.",
-       "razon": "La consulta por video de especialista depende de que un abogado revise HIPAA; en salud, en la duda va a abogado."
+       "porque": "La consulta por video queda apagada hasta que un abogado revise cómo cumplir HIPAA en la videollamada.",
+       "razon": "La consulta por video de especialista depende de que un abogado revise HIPAA; en salud, en la duda va a abogado.",
+       "porque_interno": "La consulta por video de especialista depende de que un abogado revise HIPAA; en salud, en la duda va a abogado."
       }
      }
     ],
@@ -8938,8 +9049,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "La consulta por video de especialista depende de que un abogado revise HIPAA; en salud, en la duda va a abogado.",
-       "razon": "La consulta por video de especialista depende de que un abogado revise HIPAA; en salud, en la duda va a abogado."
+       "porque": "La consulta por video queda apagada hasta que un abogado revise cómo cumplir HIPAA en la videollamada.",
+       "razon": "La consulta por video de especialista depende de que un abogado revise HIPAA; en salud, en la duda va a abogado.",
+       "porque_interno": "La consulta por video de especialista depende de que un abogado revise HIPAA; en salud, en la duda va a abogado."
       }
      }
     ],
@@ -9822,8 +9934,8 @@
       ],
       "fuera": {
        "seccion": "Plantillas",
-       "forma": "desde",
-       "alias": "plantillas, soportes, ortesis, zapatos ortopédicos, arco"
+       "alias": "plantillas, soportes, ortesis, zapatos ortopédicos, arco",
+       "forma_lista": "desde"
       }
      }
     ]
@@ -10339,8 +10451,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "La consulta por video de especialista depende de que un abogado revise HIPAA; en salud, en la duda va a abogado.",
-       "razon": "La consulta por video de especialista depende de que un abogado revise HIPAA; en salud, en la duda va a abogado."
+       "porque": "La consulta por video queda apagada hasta que un abogado revise cómo cumplir HIPAA en la videollamada.",
+       "razon": "La consulta por video de especialista depende de que un abogado revise HIPAA; en salud, en la duda va a abogado.",
+       "porque_interno": "La consulta por video de especialista depende de que un abogado revise HIPAA; en salud, en la duda va a abogado."
       }
      }
     ],
@@ -10567,13 +10680,13 @@
       ],
       "fuera": {
        "seccion": "Durante tu tratamiento",
-       "forma": "cotiza",
        "marcas": [
         "licencia",
         "orden",
         "consulta_previa"
        ],
-       "alias": "quimioterapia, quimio, suero, tratamiento por la vena"
+       "alias": "quimioterapia, quimio, suero, tratamiento por la vena",
+       "forma_lista": "cotiza"
       }
      }
     ],
@@ -10617,8 +10730,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Oncología por video: son datos de salud delicados y falta revisar HIPAA; va a abogado.",
-       "razon": "Oncología por video: son datos de salud delicados y falta revisar HIPAA; va a abogado."
+       "porque": "La consulta de oncología por video queda apagada hasta que la revise un abogado: son datos de salud delicados y falta confirmar cómo cumplir HIPAA.",
+       "razon": "Oncología por video: son datos de salud delicados y falta revisar HIPAA; va a abogado.",
+       "porque_interno": "Oncología por video: son datos de salud delicados y falta revisar HIPAA; va a abogado."
       }
      }
     ],
@@ -11179,8 +11293,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "La consulta por video de especialista depende de que un abogado revise HIPAA; en salud, en la duda va a abogado.",
-       "razon": "La consulta por video de especialista depende de que un abogado revise HIPAA; en salud, en la duda va a abogado."
+       "porque": "La consulta por video queda apagada hasta que un abogado revise cómo cumplir HIPAA en la videollamada.",
+       "razon": "La consulta por video de especialista depende de que un abogado revise HIPAA; en salud, en la duda va a abogado.",
+       "porque_interno": "La consulta por video de especialista depende de que un abogado revise HIPAA; en salud, en la duda va a abogado."
       }
      }
     ],
@@ -11477,15 +11592,16 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "La consulta de nutrición por video sigue apagada como las demás consultas por video: HIPAA y licencia según el estado del paciente necesitan un abogado.",
-       "razon": "La consulta de nutrición por video sigue apagada como las demás consultas por video: HIPAA y licencia según el estado del paciente necesitan un abogado."
+       "porque": "La consulta de nutrición por video queda apagada hasta que la revise un abogado: falta confirmar cómo cumplir HIPAA y qué licencia se necesita según el estado donde está el paciente.",
+       "razon": "La consulta de nutrición por video sigue apagada como las demás consultas por video: HIPAA y licencia según el estado del paciente necesitan un abogado.",
+       "porque_interno": "La consulta de nutrición por video sigue apagada como las demás consultas por video: HIPAA y licencia según el estado del paciente necesitan un abogado."
       }
      }
     ]
    },
    "control": {
     "grupo": "permiso",
-    "porque": "La duda se resuelve pidiendo la licencia de dietista verificada para su estado, sin aceptar coaches.",
+    "porque": "La nutrición se muestra solo con tu licencia de dietista o nutricionista del estado, verificada; un certificado de coach no alcanza.",
     "permiso": {
      "tipo": "licencia de dietista-nutricionista del estado (LDN o la que dé cada estado)",
      "reglas": [
@@ -11498,7 +11614,8 @@
     },
     "razon": "La duda se resuelve pidiendo la licencia de dietista verificada para su estado, sin aceptar coaches.",
     "tipo_permiso": "licencia de dietista-nutricionista del estado (LDN o la que dé cada estado)",
-    "ambito": "PA"
+    "ambito": "PA",
+    "porque_interno": "La duda se resuelve pidiendo la licencia de dietista verificada para su estado, sin aceptar coaches."
    }
   },
   {
@@ -11702,11 +11819,11 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Programas y control",
-       "forma": "pack",
        "marcas": [
         "consulta_previa"
        ],
-       "alias": "programa, plan de 3 meses, programa de pérdida de peso"
+       "alias": "programa, plan de 3 meses, programa de pérdida de peso",
+       "forma_lista": "pack"
       }
      }
     ],
@@ -12029,13 +12146,13 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Inyectables",
-       "forma": "desde",
        "marcas": [
         "18+",
         "licencia",
         "consulta_previa"
        ],
-       "alias": "relleno, pómulos, surcos, filler"
+       "alias": "relleno, pómulos, surcos, filler",
+       "forma_lista": "desde"
       }
      },
      {
@@ -12051,13 +12168,13 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Inyectables",
-       "forma": "desde",
        "marcas": [
         "18+",
         "licencia",
         "consulta_previa"
        ],
-       "alias": "labios, filler de labios, aumento de labios"
+       "alias": "labios, filler de labios, aumento de labios",
+       "forma_lista": "desde"
       }
      }
     ]
@@ -12257,14 +12374,14 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Sueros intravenosos",
-       "forma": "visita",
        "marcas": [
         "18+",
         "licencia",
         "consulta_previa",
         "domicilio"
        ],
-       "alias": "suero a domicilio, IV en casa, mobile IV"
+       "alias": "suero a domicilio, IV en casa, mobile IV",
+       "forma_lista": "visita"
       }
      },
      {
@@ -12280,13 +12397,13 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Sueros intravenosos",
-       "forma": "pack",
        "marcas": [
         "18+",
         "licencia",
         "consulta_previa"
        ],
-       "alias": "paquete de sueros, plan de sueros"
+       "alias": "paquete de sueros, plan de sueros",
+       "forma_lista": "pack"
       }
      }
     ]
@@ -12927,10 +13044,11 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Pruebas privadas",
-       "marcas": [
+       "marcas": [],
+       "alias": "ITS, ETS, enfermedades de transmisión sexual, VIH, sífilis, STD",
+       "marcas_porcion_c": [
         "privado"
-       ],
-       "alias": "ITS, ETS, enfermedades de transmisión sexual, VIH, sífilis, STD"
+       ]
       },
       "control": {
        "grupo": "abogado",
@@ -12951,15 +13069,17 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Pruebas privadas",
-       "marcas": [
+       "marcas": [],
+       "alias": "embarazo, prueba de embarazo en sangre",
+       "marcas_porcion_c": [
         "privado"
-       ],
-       "alias": "embarazo, prueba de embarazo en sangre"
+       ]
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Hacerla sin orden médica y atender a menores depende de la ley de cada estado; va a abogado.",
-       "razon": "Hacerla sin orden médica y atender a menores depende de la ley de cada estado; va a abogado."
+       "porque": "La prueba de embarazo queda apagada hasta que la revise un abogado: hacerla sin orden médica y atender a menores depende de la ley de cada estado.",
+       "razon": "Hacerla sin orden médica y atender a menores depende de la ley de cada estado; va a abogado.",
+       "porque_interno": "Hacerla sin orden médica y atender a menores depende de la ley de cada estado; va a abogado."
       }
      }
     ],
@@ -13605,11 +13725,11 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Preparaciones",
-       "forma": "cotiza",
        "marcas": [
         "orden"
        ],
-       "alias": "fórmula magistral, medicina a la medida, compounding"
+       "alias": "fórmula magistral, medicina a la medida, compounding",
+       "forma_lista": "cotiza"
       }
      },
      {
@@ -13625,11 +13745,11 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Preparaciones",
-       "forma": "cotiza",
        "marcas": [
         "orden"
        ],
-       "alias": "líquido, crema, jarabe, en vez de pastilla"
+       "alias": "líquido, crema, jarabe, en vez de pastilla",
+       "forma_lista": "cotiza"
       }
      },
      {
@@ -13645,11 +13765,11 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Preparaciones",
-       "forma": "cotiza",
        "marcas": [
         "orden"
        ],
-       "alias": "sin colorantes, sin gluten, sin lactosa, alergia a ingredientes"
+       "alias": "sin colorantes, sin gluten, sin lactosa, alergia a ingredientes",
+       "forma_lista": "cotiza"
       }
      },
      {
@@ -13665,12 +13785,12 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Preparaciones",
-       "forma": "cotiza",
        "marcas": [
         "orden",
         "tutor"
        ],
-       "alias": "sabor, jarabe para niños, medicina para el niño"
+       "alias": "sabor, jarabe para niños, medicina para el niño",
+       "forma_lista": "cotiza"
       }
      },
      {
@@ -13691,11 +13811,11 @@
       ],
       "fuera": {
        "seccion": "Preparaciones",
-       "forma": "cotiza",
        "marcas": [
         "orden"
        ],
-       "alias": "medicina para perro, medicina para gato, mascotas"
+       "alias": "medicina para perro, medicina para gato, mascotas",
+       "forma_lista": "cotiza"
       }
      }
     ]
@@ -13796,7 +13916,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Alquiler",
-       "forma": "mes",
        "grupos": [
         {
          "k": "alquiler",
@@ -13804,7 +13923,8 @@
          "en": "Term"
         }
        ],
-       "alias": "silla de rueda, wheelchair, silla de transporte"
+       "alias": "silla de rueda, wheelchair, silla de transporte",
+       "forma_lista": "mes"
       }
      },
      {
@@ -13820,7 +13940,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Alquiler",
-       "forma": "mes",
        "grupos": [
         {
          "k": "alquiler",
@@ -13828,7 +13947,8 @@
          "en": "Term"
         }
        ],
-       "alias": "caminador, walker"
+       "alias": "caminador, walker",
+       "forma_lista": "mes"
       }
      },
      {
@@ -13844,11 +13964,11 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Alquiler",
-       "forma": "mes",
        "marcas": [
         "orden"
        ],
-       "alias": "cama de enfermo, cama ajustable, cama para la casa"
+       "alias": "cama de enfermo, cama ajustable, cama para la casa",
+       "forma_lista": "mes"
       }
      },
      {
@@ -13864,11 +13984,11 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Alquiler",
-       "forma": "mes",
        "marcas": [
         "orden"
        ],
-       "alias": "oxígeno, tanque de oxígeno, máquina de oxígeno"
+       "alias": "oxígeno, tanque de oxígeno, máquina de oxígeno",
+       "forma_lista": "mes"
       }
      },
      {
@@ -13884,11 +14004,11 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Alquiler",
-       "forma": "mes",
        "marcas": [
         "orden"
        ],
-       "alias": "máquina para dormir, apnea del sueño, cpap"
+       "alias": "máquina para dormir, apnea del sueño, cpap",
+       "forma_lista": "mes"
       }
      },
      {
@@ -13904,8 +14024,8 @@
       "preguntas": [],
       "fuera": {
        "seccion": "A la medida y reparación",
-       "forma": "cotiza",
-       "alias": "arreglar silla, arreglo de equipo"
+       "alias": "arreglar silla, arreglo de equipo",
+       "forma_lista": "cotiza"
       }
      }
     ],
@@ -14339,7 +14459,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Procedimientos",
-       "forma": "desde",
        "grupos": [
         {
          "k": "especie",
@@ -14356,7 +14475,8 @@
         "consulta_previa",
         "preparacion"
        ],
-       "alias": "castrar, capar, operar a la perra, operar al gato, spay, neuter"
+       "alias": "castrar, capar, operar a la perra, operar al gato, spay, neuter",
+       "forma_lista": "desde"
       }
      },
      {
@@ -14372,7 +14492,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Procedimientos",
-       "forma": "desde",
        "grupos": [
         {
          "k": "especie",
@@ -14389,7 +14508,8 @@
         "consulta_previa",
         "preparacion"
        ],
-       "alias": "limpieza de dientes, sarro, dental"
+       "alias": "limpieza de dientes, sarro, dental",
+       "forma_lista": "desde"
       }
      }
     ]
@@ -14604,8 +14724,8 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Paquetes",
-       "forma": "pack",
-       "alias": "paquete de ajustes"
+       "alias": "paquete de ajustes",
+       "forma_lista": "pack"
       }
      }
     ]
@@ -14833,14 +14953,14 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Programas",
-       "forma": "pack",
        "grupos": [
         {
          "k": "sesiones",
          "es": "Sesiones",
          "en": "Sessions"
         }
-       ]
+       ],
+       "forma_lista": "pack"
       }
      }
     ],
@@ -15105,10 +15225,10 @@
       ],
       "fuera": {
        "seccion": "En casa",
-       "forma": "visita",
        "marcas": [
         "domicilio"
-       ]
+       ],
+       "forma_lista": "visita"
       }
      },
      {
@@ -15124,14 +15244,14 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Sesiones",
-       "forma": "pack",
        "grupos": [
         {
          "k": "sesiones",
          "es": "Sesiones",
          "en": "Sessions"
         }
-       ]
+       ],
+       "forma_lista": "pack"
       }
      }
     ]
@@ -15370,8 +15490,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Terapia del habla por video, muchas veces con niños: falta revisar HIPAA y menores; va a abogado.",
-       "razon": "Terapia del habla por video, muchas veces con niños: falta revisar HIPAA y menores; va a abogado."
+       "porque": "La terapia del habla por video queda apagada hasta que la revise un abogado: muchas veces es con niños y falta confirmar las reglas de HIPAA y de menores.",
+       "razon": "Terapia del habla por video, muchas veces con niños: falta revisar HIPAA y menores; va a abogado.",
+       "porque_interno": "Terapia del habla por video, muchas veces con niños: falta revisar HIPAA y menores; va a abogado."
       }
      }
     ],
@@ -15479,11 +15600,11 @@
       ],
       "fuera": {
        "seccion": "Cuidado por hora",
-       "forma": "hora",
        "marcas": [
         "licencia",
         "domicilio"
-       ]
+       ],
+       "forma_lista": "hora"
       }
      },
      {
@@ -15499,11 +15620,11 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Cuidado por hora",
-       "forma": "hora",
        "marcas": [
         "licencia",
         "domicilio"
-       ]
+       ],
+       "forma_lista": "hora"
       }
      },
      {
@@ -15519,11 +15640,11 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Cuidado por hora",
-       "forma": "hora",
        "marcas": [
         "licencia",
         "domicilio"
-       ]
+       ],
+       "forma_lista": "hora"
       }
      },
      {
@@ -15544,11 +15665,11 @@
       ],
       "fuera": {
        "seccion": "Cuidado por hora",
-       "forma": "hora",
        "marcas": [
         "licencia",
         "domicilio"
-       ]
+       ],
+       "forma_lista": "hora"
       }
      },
      {
@@ -15564,11 +15685,11 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Cuidado por hora",
-       "forma": "hora",
        "marcas": [
         "licencia",
         "domicilio"
-       ]
+       ],
+       "forma_lista": "hora"
       }
      },
      {
@@ -15584,7 +15705,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Turnos",
-       "forma": "hora",
        "grupos": [
         {
          "k": "turno",
@@ -15595,7 +15715,8 @@
        "marcas": [
         "licencia",
         "domicilio"
-       ]
+       ],
+       "forma_lista": "hora"
       }
      },
      {
@@ -15611,11 +15732,11 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Turnos",
-       "forma": "hora",
        "marcas": [
         "licencia",
         "domicilio"
-       ]
+       ],
+       "forma_lista": "hora"
       }
      },
      {
@@ -15631,11 +15752,11 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Turnos",
-       "forma": "hora",
        "marcas": [
         "licencia",
         "domicilio"
-       ]
+       ],
+       "forma_lista": "hora"
       }
      },
      {
@@ -15651,11 +15772,11 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Cuidado por hora",
-       "forma": "hora",
        "marcas": [
         "licencia",
         "domicilio"
-       ]
+       ],
+       "forma_lista": "hora"
       }
      }
     ],
@@ -15668,7 +15789,7 @@
    },
    "control": {
     "grupo": "permiso",
-    "porque": "La duda es qué licencia de agencia debe tener; se resuelve pidiendo esa licencia verificada para su estado.",
+    "porque": "El cuidado en casa se muestra solo con la licencia de agencia de cuidado en casa de tu estado, verificada.",
     "permiso": {
      "tipo": "licencia de agencia de cuidado en casa del departamento de salud del estado",
      "reglas": [
@@ -15681,7 +15802,8 @@
     },
     "razon": "La duda es qué licencia de agencia debe tener; se resuelve pidiendo esa licencia verificada para su estado.",
     "tipo_permiso": "licencia de agencia de cuidado en casa del departamento de salud del estado",
-    "ambito": "PA"
+    "ambito": "PA",
+    "porque_interno": "La duda es qué licencia de agencia debe tener; se resuelve pidiendo esa licencia verificada para su estado."
    }
   },
   {
@@ -15758,12 +15880,12 @@
       ],
       "fuera": {
        "seccion": "Visitas",
-       "forma": "visita",
        "marcas": [
         "licencia",
         "domicilio",
         "orden"
-       ]
+       ],
+       "forma_lista": "visita"
       }
      },
      {
@@ -15784,12 +15906,12 @@
       ],
       "fuera": {
        "seccion": "Visitas",
-       "forma": "visita",
        "marcas": [
         "licencia",
         "domicilio",
         "orden"
-       ]
+       ],
+       "forma_lista": "visita"
       }
      },
      {
@@ -15814,13 +15936,13 @@
       ],
       "fuera": {
        "seccion": "Visitas",
-       "forma": "visita",
        "marcas": [
         "licencia",
         "domicilio",
         "orden",
         "preparacion"
-       ]
+       ],
+       "forma_lista": "visita"
       }
      },
      {
@@ -15836,12 +15958,12 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Controles",
-       "forma": "visita",
        "marcas": [
         "licencia",
         "domicilio"
        ],
-       "alias": "presión, azúcar"
+       "alias": "presión, azúcar",
+       "forma_lista": "visita"
       }
      },
      {
@@ -15862,12 +15984,12 @@
       ],
       "fuera": {
        "seccion": "Visitas",
-       "forma": "visita",
        "marcas": [
         "licencia",
         "domicilio",
         "orden"
-       ]
+       ],
+       "forma_lista": "visita"
       }
      },
      {
@@ -15888,12 +16010,12 @@
       ],
       "fuera": {
        "seccion": "Visitas",
-       "forma": "visita",
        "marcas": [
         "licencia",
         "domicilio",
         "orden"
-       ]
+       ],
+       "forma_lista": "visita"
       }
      },
      {
@@ -15909,11 +16031,11 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Controles",
-       "forma": "visita",
        "marcas": [
         "licencia",
         "domicilio"
-       ]
+       ],
+       "forma_lista": "visita"
       }
      },
      {
@@ -15929,11 +16051,11 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Visitas",
-       "forma": "visita",
        "marcas": [
         "licencia",
         "domicilio"
-       ]
+       ],
+       "forma_lista": "visita"
       }
      },
      {
@@ -15949,7 +16071,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Por hora",
-       "forma": "hora",
        "grupos": [
         {
          "k": "turno",
@@ -15960,7 +16081,8 @@
        "marcas": [
         "licencia",
         "domicilio"
-       ]
+       ],
+       "forma_lista": "hora"
       }
      }
     ],
@@ -16105,11 +16227,11 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Cuidado en casa",
-       "forma": "hora",
        "marcas": [
         "licencia",
         "domicilio"
-       ]
+       ],
+       "forma_lista": "hora"
       }
      },
      {
@@ -16130,11 +16252,11 @@
       ],
       "fuera": {
        "seccion": "Cuidado en casa",
-       "forma": "hora",
        "marcas": [
         "licencia",
         "domicilio"
-       ]
+       ],
+       "forma_lista": "hora"
       }
      },
      {
@@ -16155,11 +16277,11 @@
       ],
       "fuera": {
        "seccion": "Fuera de casa",
-       "forma": "hora",
        "marcas": [
         "licencia",
         "domicilio"
-       ]
+       ],
+       "forma_lista": "hora"
       }
      },
      {
@@ -16175,11 +16297,11 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Cuidado en casa",
-       "forma": "hora",
        "marcas": [
         "licencia",
         "domicilio"
-       ]
+       ],
+       "forma_lista": "hora"
       }
      },
      {
@@ -16195,11 +16317,11 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Cuidado en casa",
-       "forma": "hora",
        "marcas": [
         "licencia",
         "domicilio"
-       ]
+       ],
+       "forma_lista": "hora"
       }
      },
      {
@@ -16215,11 +16337,11 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Familia",
-       "forma": "hora",
        "marcas": [
         "licencia",
         "domicilio"
-       ]
+       ],
+       "forma_lista": "hora"
       }
      }
     ],
@@ -16301,7 +16423,8 @@
      "preguntas": [],
      "fuera": {
       "seccion": "Apoyo a la familia",
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "privado"
       ]
      }
@@ -16368,11 +16491,11 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Evaluación y visitas",
-       "forma": "visita",
        "marcas": [
         "licencia",
         "domicilio"
-       ]
+       ],
+       "forma_lista": "visita"
       }
      },
      {
@@ -16388,11 +16511,11 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Evaluación y visitas",
-       "forma": "visita",
        "marcas": [
         "licencia",
         "domicilio"
-       ]
+       ],
+       "forma_lista": "visita"
       }
      },
      {
@@ -16413,12 +16536,12 @@
       ],
       "fuera": {
        "seccion": "Evaluación y visitas",
-       "forma": "visita",
        "marcas": [
         "licencia",
         "domicilio",
         "orden"
-       ]
+       ],
+       "forma_lista": "visita"
       }
      },
      {
@@ -16434,10 +16557,10 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Apoyo a la familia",
-       "forma": "visita",
        "marcas": [
         "domicilio"
-       ]
+       ],
+       "forma_lista": "visita"
       }
      }
     ],
@@ -16690,10 +16813,10 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Viajes especiales",
-       "forma": "cotiza",
        "marcas": [
         "domicilio"
-       ]
+       ],
+       "forma_lista": "cotiza"
       }
      },
      {
@@ -16709,17 +16832,17 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Viajes especiales",
-       "forma": "cotiza",
        "marcas": [
         "domicilio"
-       ]
+       ],
+       "forma_lista": "cotiza"
       }
      }
     ]
    },
    "control": {
     "grupo": "permiso",
-    "porque": "Se resuelve pidiendo el permiso de transporte médico no urgente verificado para su estado.",
+    "porque": "El transporte médico no urgente se muestra solo con el permiso de tu estado para ese servicio, verificado.",
     "permiso": {
      "tipo": "permiso del estado de transporte médico no urgente",
      "reglas": [
@@ -16732,7 +16855,8 @@
     },
     "razon": "Se resuelve pidiendo el permiso de transporte médico no urgente verificado para su estado.",
     "tipo_permiso": "permiso del estado de transporte médico no urgente",
-    "ambito": "PA"
+    "ambito": "PA",
+    "porque_interno": "Se resuelve pidiendo el permiso de transporte médico no urgente verificado para su estado."
    }
   }
  ],
@@ -16790,6 +16914,12 @@
          }
         }
        ]
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "La telemedicina queda apagada hasta que la revise un abogado: hay que interpretar la licencia del estado donde está el paciente, las recetas a distancia y cómo cumplir HIPAA en el video.",
+       "razon": "Toda la telemedicina pide interpretar la ley: licencia del estado donde está el paciente, recetas a distancia y HIPAA del video. Es salud y no está claro, así que sigue en abogado.",
+       "porque_interno": "Toda la telemedicina pide interpretar la ley: licencia del estado donde está el paciente, recetas a distancia y HIPAA del video. Es salud y no está claro, así que sigue en abogado."
       }
      },
      {
@@ -16823,6 +16953,12 @@
          }
         }
        ]
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "La telemedicina queda apagada hasta que la revise un abogado: hay que interpretar la licencia del estado donde está el paciente, las recetas a distancia y cómo cumplir HIPAA en el video.",
+       "razon": "Toda la telemedicina pide interpretar la ley: licencia del estado donde está el paciente, recetas a distancia y HIPAA del video. Es salud y no está claro, así que sigue en abogado.",
+       "porque_interno": "Toda la telemedicina pide interpretar la ley: licencia del estado donde está el paciente, recetas a distancia y HIPAA del video. Es salud y no está claro, así que sigue en abogado."
       }
      },
      {
@@ -16842,6 +16978,12 @@
         "licencia"
        ],
        "alias": "control"
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "La telemedicina queda apagada hasta que la revise un abogado: hay que interpretar la licencia del estado donde está el paciente, las recetas a distancia y cómo cumplir HIPAA en el video.",
+       "razon": "Toda la telemedicina pide interpretar la ley: licencia del estado donde está el paciente, recetas a distancia y HIPAA del video. Es salud y no está claro, así que sigue en abogado.",
+       "porque_interno": "Toda la telemedicina pide interpretar la ley: licencia del estado donde está el paciente, recetas a distancia y HIPAA del video. Es salud y no está claro, así que sigue en abogado."
       }
      },
      {
@@ -16866,6 +17008,12 @@
         "licencia"
        ],
        "alias": "receta, resurtir"
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "La telemedicina queda apagada hasta que la revise un abogado: hay que interpretar la licencia del estado donde está el paciente, las recetas a distancia y cómo cumplir HIPAA en el video.",
+       "razon": "Toda la telemedicina pide interpretar la ley: licencia del estado donde está el paciente, recetas a distancia y HIPAA del video. Es salud y no está claro, así que sigue en abogado.",
+       "porque_interno": "Toda la telemedicina pide interpretar la ley: licencia del estado donde está el paciente, recetas a distancia y HIPAA del video. Es salud y no está claro, así que sigue en abogado."
       }
      },
      {
@@ -16885,6 +17033,12 @@
         "licencia",
         "tutor"
        ]
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "La telemedicina queda apagada hasta que la revise un abogado: hay que interpretar la licencia del estado donde está el paciente, las recetas a distancia y cómo cumplir HIPAA en el video.",
+       "razon": "Toda la telemedicina pide interpretar la ley: licencia del estado donde está el paciente, recetas a distancia y HIPAA del video. Es salud y no está claro, así que sigue en abogado.",
+       "porque_interno": "Toda la telemedicina pide interpretar la ley: licencia del estado donde está el paciente, recetas a distancia y HIPAA del video. Es salud y no está claro, así que sigue en abogado."
       }
      },
      {
@@ -16908,10 +17062,18 @@
         }
        ],
        "marcas": [
-        "licencia",
-        "privado"
+        "licencia"
        ],
-       "alias": "terapia por video"
+       "alias": "terapia por video",
+       "marcas_porcion_c": [
+        "privado"
+       ]
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "La telemedicina queda apagada hasta que la revise un abogado: hay que interpretar la licencia del estado donde está el paciente, las recetas a distancia y cómo cumplir HIPAA en el video.",
+       "razon": "Toda la telemedicina pide interpretar la ley: licencia del estado donde está el paciente, recetas a distancia y HIPAA del video. Es salud y no está claro, así que sigue en abogado.",
+       "porque_interno": "Toda la telemedicina pide interpretar la ley: licencia del estado donde está el paciente, recetas a distancia y HIPAA del video. Es salud y no está claro, así que sigue en abogado."
       }
      },
      {
@@ -16931,6 +17093,12 @@
         "licencia"
        ],
        "alias": "resultados"
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "La telemedicina queda apagada hasta que la revise un abogado: hay que interpretar la licencia del estado donde está el paciente, las recetas a distancia y cómo cumplir HIPAA en el video.",
+       "razon": "Toda la telemedicina pide interpretar la ley: licencia del estado donde está el paciente, recetas a distancia y HIPAA del video. Es salud y no está claro, así que sigue en abogado.",
+       "porque_interno": "Toda la telemedicina pide interpretar la ley: licencia del estado donde está el paciente, recetas a distancia y HIPAA del video. Es salud y no está claro, así que sigue en abogado."
       }
      },
      {
@@ -16947,9 +17115,17 @@
       "fuera": {
        "seccion": "Consultas por video",
        "marcas": [
-        "licencia",
+        "licencia"
+       ],
+       "marcas_porcion_c": [
         "privado"
        ]
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "La telemedicina queda apagada hasta que la revise un abogado: hay que interpretar la licencia del estado donde está el paciente, las recetas a distancia y cómo cumplir HIPAA en el video.",
+       "razon": "Toda la telemedicina pide interpretar la ley: licencia del estado donde está el paciente, recetas a distancia y HIPAA del video. Es salud y no está claro, así que sigue en abogado.",
+       "porque_interno": "Toda la telemedicina pide interpretar la ley: licencia del estado donde está el paciente, recetas a distancia y HIPAA del video. Es salud y no está claro, así que sigue en abogado."
       }
      },
      {
@@ -16970,6 +17146,12 @@
         "licencia"
        ],
        "alias": "excusa, papel para el trabajo"
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "La telemedicina queda apagada hasta que la revise un abogado: hay que interpretar la licencia del estado donde está el paciente, las recetas a distancia y cómo cumplir HIPAA en el video.",
+       "razon": "Toda la telemedicina pide interpretar la ley: licencia del estado donde está el paciente, recetas a distancia y HIPAA del video. Es salud y no está claro, así que sigue en abogado.",
+       "porque_interno": "Toda la telemedicina pide interpretar la ley: licencia del estado donde está el paciente, recetas a distancia y HIPAA del video. Es salud y no está claro, así que sigue en abogado."
       }
      }
     ],
@@ -17025,8 +17207,9 @@
     "fuente": "Todo `tele`: el profesional necesita licencia de PA (o del acuerdo entre estados) [...] la conformidad con HIPAA está por revisar con un abogado (LAUNCH-CHECKLIST).",
     "control": {
      "grupo": "abogado",
-     "porque": "Toda la telemedicina pide interpretar la ley: licencia del estado donde está el paciente, recetas a distancia y HIPAA del video. Es salud y no está claro, así que sigue en abogado.",
-     "razon": "Toda la telemedicina pide interpretar la ley: licencia del estado donde está el paciente, recetas a distancia y HIPAA del video. Es salud y no está claro, así que sigue en abogado."
+     "porque": "La telemedicina queda apagada hasta que la revise un abogado: hay que interpretar la licencia del estado donde está el paciente, las recetas a distancia y cómo cumplir HIPAA en el video.",
+     "razon": "Toda la telemedicina pide interpretar la ley: licencia del estado donde está el paciente, recetas a distancia y HIPAA del video. Es salud y no está claro, así que sigue en abogado.",
+     "porque_interno": "Toda la telemedicina pide interpretar la ley: licencia del estado donde está el paciente, recetas a distancia y HIPAA del video. Es salud y no está claro, así que sigue en abogado."
     }
    },
    {
@@ -17068,10 +17251,17 @@
       "fuera": {
        "seccion": "Consultas",
        "marcas": [
-        "privado",
         "licencia"
        ],
-       "alias": "primera cita con el psiquiatra"
+       "alias": "primera cita con el psiquiatra",
+       "marcas_porcion_c": [
+        "privado"
+       ]
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "Psiquiatría junta la confidencialidad de salud mental de cada estado, recetas y video con HIPAA; hay que interpretar la ley.",
+       "razon": "Psiquiatría junta la confidencialidad de salud mental de cada estado, recetas y video con HIPAA; hay que interpretar la ley."
       }
      },
      {
@@ -17088,10 +17278,17 @@
       "fuera": {
        "seccion": "Consultas",
        "marcas": [
-        "privado",
         "licencia"
        ],
-       "alias": "control, revisión, seguimiento"
+       "alias": "control, revisión, seguimiento",
+       "marcas_porcion_c": [
+        "privado"
+       ]
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "Psiquiatría junta la confidencialidad de salud mental de cada estado, recetas y video con HIPAA; hay que interpretar la ley.",
+       "razon": "Psiquiatría junta la confidencialidad de salud mental de cada estado, recetas y video con HIPAA; hay que interpretar la ley."
       }
      },
      {
@@ -17117,7 +17314,6 @@
       "fuera": {
        "seccion": "Consultas",
        "marcas": [
-        "privado",
         "licencia"
        ],
        "alias": "telemedicina, cita por video, videollamada",
@@ -17130,7 +17326,15 @@
           "en": "Will you be in Pennsylvania during the visit?"
          }
         }
+       ],
+       "marcas_porcion_c": [
+        "privado"
        ]
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "Psiquiatría junta la confidencialidad de salud mental de cada estado, recetas y video con HIPAA; hay que interpretar la ley.",
+       "razon": "Psiquiatría junta la confidencialidad de salud mental de cada estado, recetas y video con HIPAA; hay que interpretar la ley."
       }
      },
      {
@@ -17147,10 +17351,17 @@
       "fuera": {
        "seccion": "Consultas",
        "marcas": [
-        "privado",
         "licencia"
        ],
-       "alias": "resurtir recetas"
+       "alias": "resurtir recetas",
+       "marcas_porcion_c": [
+        "privado"
+       ]
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "Psiquiatría junta la confidencialidad de salud mental de cada estado, recetas y video con HIPAA; hay que interpretar la ley.",
+       "razon": "Psiquiatría junta la confidencialidad de salud mental de cada estado, recetas y video con HIPAA; hay que interpretar la ley."
       }
      },
      {
@@ -17172,11 +17383,18 @@
       "fuera": {
        "seccion": "Niños",
        "marcas": [
-        "privado",
         "licencia",
         "tutor"
        ],
-       "alias": "psiquiatra infantil"
+       "alias": "psiquiatra infantil",
+       "marcas_porcion_c": [
+        "privado"
+       ]
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "Psiquiatría junta la confidencialidad de salud mental de cada estado, recetas y video con HIPAA; hay que interpretar la ley.",
+       "razon": "Psiquiatría junta la confidencialidad de salud mental de cada estado, recetas y video con HIPAA; hay que interpretar la ley."
       }
      },
      {
@@ -17200,12 +17418,19 @@
         }
        ],
        "marcas": [
-        "privado",
         "licencia",
         "consulta_previa",
         "tutor"
        ],
-       "alias": "evaluación de déficit de atención"
+       "alias": "evaluación de déficit de atención",
+       "marcas_porcion_c": [
+        "privado"
+       ]
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "Psiquiatría junta la confidencialidad de salud mental de cada estado, recetas y video con HIPAA; hay que interpretar la ley.",
+       "razon": "Psiquiatría junta la confidencialidad de salud mental de cada estado, recetas y video con HIPAA; hay que interpretar la ley."
       }
      }
     ],
@@ -17310,10 +17535,17 @@
       "fuera": {
        "seccion": "Evaluación",
        "marcas": [
-        "privado",
         "licencia"
        ],
-       "alias": "admisión"
+       "alias": "admisión",
+       "marcas_porcion_c": [
+        "privado"
+       ]
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "El tratamiento de adicciones tiene una regla federal de confidencialidad (42 CFR Part 2) que afecta reservas y reseñas, más la consejería por video y las reglas de cada estado; hay que interpretarlas.",
+       "razon": "El tratamiento de adicciones tiene una regla federal de confidencialidad (42 CFR Part 2) que afecta reservas y reseñas, más la consejería por video y las reglas de cada estado; hay que interpretarlas."
       }
      },
      {
@@ -17330,9 +17562,16 @@
       "fuera": {
        "seccion": "Evaluación",
        "marcas": [
-        "privado",
         "licencia"
+       ],
+       "marcas_porcion_c": [
+        "privado"
        ]
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "El tratamiento de adicciones tiene una regla federal de confidencialidad (42 CFR Part 2) que afecta reservas y reseñas, más la consejería por video y las reglas de cada estado; hay que interpretarlas.",
+       "razon": "El tratamiento de adicciones tiene una regla federal de confidencialidad (42 CFR Part 2) que afecta reservas y reseñas, más la consejería por video y las reglas de cada estado; hay que interpretarlas."
       }
      },
      {
@@ -17361,10 +17600,17 @@
         }
        ],
        "marcas": [
-        "privado",
         "licencia"
        ],
-       "alias": "terapia individual"
+       "alias": "terapia individual",
+       "marcas_porcion_c": [
+        "privado"
+       ]
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "El tratamiento de adicciones tiene una regla federal de confidencialidad (42 CFR Part 2) que afecta reservas y reseñas, más la consejería por video y las reglas de cada estado; hay que interpretarlas.",
+       "razon": "El tratamiento de adicciones tiene una regla federal de confidencialidad (42 CFR Part 2) que afecta reservas y reseñas, más la consejería por video y las reglas de cada estado; hay que interpretarlas."
       }
      },
      {
@@ -17381,9 +17627,16 @@
       "fuera": {
        "seccion": "Consejería",
        "marcas": [
-        "privado",
         "licencia"
+       ],
+       "marcas_porcion_c": [
+        "privado"
        ]
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "El tratamiento de adicciones tiene una regla federal de confidencialidad (42 CFR Part 2) que afecta reservas y reseñas, más la consejería por video y las reglas de cada estado; hay que interpretarlas.",
+       "razon": "El tratamiento de adicciones tiene una regla federal de confidencialidad (42 CFR Part 2) que afecta reservas y reseñas, más la consejería por video y las reglas de cada estado; hay que interpretarlas."
       }
      },
      {
@@ -17412,7 +17665,6 @@
         }
        ],
        "marcas": [
-        "privado",
         "licencia"
        ],
        "normas": [
@@ -17424,7 +17676,15 @@
           "en": "Counseling session by video from wherever you are in Pennsylvania."
          }
         }
+       ],
+       "marcas_porcion_c": [
+        "privado"
        ]
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "El tratamiento de adicciones tiene una regla federal de confidencialidad (42 CFR Part 2) que afecta reservas y reseñas, más la consejería por video y las reglas de cada estado; hay que interpretarlas.",
+       "razon": "El tratamiento de adicciones tiene una regla federal de confidencialidad (42 CFR Part 2) que afecta reservas y reseñas, más la consejería por video y las reglas de cada estado; hay que interpretarlas."
       }
      },
      {
@@ -17441,10 +17701,17 @@
       "fuera": {
        "seccion": "Consejería",
        "marcas": [
-        "privado",
         "licencia"
        ],
-       "alias": "especialista de pares"
+       "alias": "especialista de pares",
+       "marcas_porcion_c": [
+        "privado"
+       ]
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "El tratamiento de adicciones tiene una regla federal de confidencialidad (42 CFR Part 2) que afecta reservas y reseñas, más la consejería por video y las reglas de cada estado; hay que interpretarlas.",
+       "razon": "El tratamiento de adicciones tiene una regla federal de confidencialidad (42 CFR Part 2) que afecta reservas y reseñas, más la consejería por video y las reglas de cada estado; hay que interpretarlas."
       }
      },
      {
@@ -17468,9 +17735,16 @@
         }
        ],
        "marcas": [
-        "privado",
         "licencia"
+       ],
+       "marcas_porcion_c": [
+        "privado"
        ]
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "El tratamiento de adicciones tiene una regla federal de confidencialidad (42 CFR Part 2) que afecta reservas y reseñas, más la consejería por video y las reglas de cada estado; hay que interpretarlas.",
+       "razon": "El tratamiento de adicciones tiene una regla federal de confidencialidad (42 CFR Part 2) que afecta reservas y reseñas, más la consejería por video y las reglas de cada estado; hay que interpretarlas."
       }
      }
     ],
@@ -17535,13 +17809,15 @@
        ],
        "fuera": {
         "seccion": "Programas",
-        "forma": "cotiza",
         "marcas": [
-         "privado",
          "licencia",
          "consulta_previa"
         ],
-        "alias": "programa de recuperación"
+        "alias": "programa de recuperación",
+        "marcas_porcion_c": [
+         "privado"
+        ],
+        "forma_lista": "cotiza"
        }
       }
      ],
@@ -17580,62 +17856,214 @@
    "edad": {
     "es": "Edad",
     "en": "Age",
-    "op": "Niño, Adulto"
+    "op": [
+     {
+      "es": "Niño",
+      "en": "Child"
+     },
+     {
+      "es": "Adulto",
+      "en": "Adult"
+     }
+    ]
    },
    "duracion": {
     "es": "Duración",
     "en": "Length",
-    "op": "30 min, 45 min, 60 min"
+    "op": [
+     {
+      "es": "30 min",
+      "en": "30 min"
+     },
+     {
+      "es": "45 min",
+      "en": "45 min"
+     },
+     {
+      "es": "60 min",
+      "en": "60 min"
+     }
+    ]
    },
    "sesiones": {
     "es": "Sesiones",
     "en": "Sessions",
-    "op": "4 sesiones, 6 sesiones, 8 sesiones, 12 sesiones"
+    "op": [
+     {
+      "es": "4 sesiones",
+      "en": "4 sessions"
+     },
+     {
+      "es": "6 sesiones",
+      "en": "6 sessions"
+     },
+     {
+      "es": "8 sesiones",
+      "en": "8 sessions"
+     },
+     {
+      "es": "12 sesiones",
+      "en": "12 sessions"
+     }
+    ]
    },
    "piezas": {
     "es": "Piezas",
     "en": "Teeth",
-    "op": "1 pieza, 2 piezas, 3 o más"
+    "op": [
+     {
+      "es": "1 pieza",
+      "en": "1 tooth"
+     },
+     {
+      "es": "2 piezas",
+      "en": "2 teeth"
+     },
+     {
+      "es": "3 o más",
+      "en": "3 or more"
+     }
+    ]
    },
    "arcada": {
     "es": "Arcada",
     "en": "Arch",
-    "op": "Superior, Inferior, Las dos"
+    "op": [
+     {
+      "es": "Superior",
+      "en": "Upper"
+     },
+     {
+      "es": "Inferior",
+      "en": "Lower"
+     },
+     {
+      "es": "Las dos",
+      "en": "Both"
+     }
+    ]
    },
    "lente": {
     "es": "Tipo de lente",
     "en": "Lens type",
-    "op": "Monofocal, Bifocal, Progresivo"
+    "op": [
+     {
+      "es": "Monofocal",
+      "en": "Single vision"
+     },
+     {
+      "es": "Bifocal",
+      "en": "Bifocal"
+     },
+     {
+      "es": "Progresivo",
+      "en": "Progressive"
+     }
+    ]
    },
    "oido": {
     "es": "Oído",
     "en": "Ear",
-    "op": "Un oído, Los dos oídos"
+    "op": [
+     {
+      "es": "Un oído",
+      "en": "One ear"
+     },
+     {
+      "es": "Los dos oídos",
+      "en": "Both ears"
+     }
+    ]
    },
    "turno": {
     "es": "Turno",
     "en": "Shift",
-    "op": "4 horas, 8 horas, 12 horas, 24 horas"
+    "op": [
+     {
+      "es": "4 horas",
+      "en": "4 hours"
+     },
+     {
+      "es": "8 horas",
+      "en": "8 hours"
+     },
+     {
+      "es": "12 horas",
+      "en": "12 hours"
+     },
+     {
+      "es": "24 horas",
+      "en": "24 hours"
+     }
+    ]
    },
    "traslado": {
     "es": "Tipo de traslado",
     "en": "Ride type",
-    "op": "Sentado, En silla de ruedas, En camilla"
+    "op": [
+     {
+      "es": "Sentado",
+      "en": "Seated"
+     },
+     {
+      "es": "En silla de ruedas",
+      "en": "Wheelchair"
+     },
+     {
+      "es": "En camilla",
+      "en": "Stretcher"
+     }
+    ]
    },
    "alquiler": {
     "es": "Plazo",
     "en": "Term",
-    "op": "Por semana, Por mes"
+    "op": [
+     {
+      "es": "Por semana",
+      "en": "Weekly"
+     },
+     {
+      "es": "Por mes",
+      "en": "Monthly"
+     }
+    ]
    },
    "especie": {
     "es": "Mascota",
     "en": "Pet",
-    "op": "Perro, Gato, Otra"
+    "op": [
+     {
+      "es": "Perro",
+      "en": "Dog"
+     },
+     {
+      "es": "Gato",
+      "en": "Cat"
+     },
+     {
+      "es": "Otra",
+      "en": "Other"
+     }
+    ]
    },
    "tamano_mascota": {
     "es": "Tamaño",
     "en": "Size",
-    "op": "Pequeño, Mediano, Grande"
+    "op": [
+     {
+      "es": "Pequeño",
+      "en": "Small"
+     },
+     {
+      "es": "Mediano",
+      "en": "Medium"
+     },
+     {
+      "es": "Grande",
+      "en": "Large"
+     }
+    ]
    },
    "tipo_prueba": {
     "es": "Tipo de prueba",
@@ -17757,7 +18185,7 @@
      },
      {
       "es": "Patas de gallo",
-      "en": "Crow feet"
+      "en": "Crow's feet"
      },
      {
       "es": "Las tres zonas",

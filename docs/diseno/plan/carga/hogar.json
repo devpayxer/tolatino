@@ -17756,7 +17756,7 @@
      },
      "control": {
       "grupo": "permiso",
-      "porque": "Varios estados piden licencia a quien instala sistemas de seguridad o de bajo voltaje; se resuelve mostrando esa licencia, sin interpretar la ley del audio.",
+      "porque": "Varios estados piden licencia a quien instala sistemas de seguridad o de bajo voltaje; este servicio se activa cuando muestras esa licencia.",
       "permiso": {
        "tipo": "licencia de instalador de sistemas de seguridad o de bajo voltaje del estado, donde el estado la pida",
        "reglas": [
@@ -17769,7 +17769,8 @@
       },
       "razon": "Varios estados piden licencia a quien instala sistemas de seguridad o de bajo voltaje; se resuelve mostrando esa licencia, sin interpretar la ley del audio.",
       "tipo_permiso": "licencia de instalador de sistemas de seguridad o de bajo voltaje del estado, donde el estado la pida",
-      "ambito": "PA"
+      "ambito": "PA",
+      "porque_interno": "Varios estados piden licencia a quien instala sistemas de seguridad o de bajo voltaje; se resuelve mostrando esa licencia, sin interpretar la ley del audio."
      }
     },
     {
@@ -17820,7 +17821,7 @@
      },
      "control": {
       "grupo": "permiso",
-      "porque": "Es parte de un sistema de video y en los estados que licencian a instaladores de seguridad entra en esa licencia; entre normal y permiso va al más estricto.",
+      "porque": "El timbre con video es parte de un sistema de vigilancia; en los estados que piden licencia a los instaladores de seguridad, se activa cuando muestras esa licencia.",
       "permiso": {
        "tipo": "licencia de instalador de sistemas de seguridad o de bajo voltaje del estado, donde el estado la pida",
        "reglas": [
@@ -17833,7 +17834,8 @@
       },
       "razon": "Es parte de un sistema de video y en los estados que licencian a instaladores de seguridad entra en esa licencia; entre normal y permiso va al más estricto.",
       "tipo_permiso": "licencia de instalador de sistemas de seguridad o de bajo voltaje del estado, donde el estado la pida",
-      "ambito": "PA"
+      "ambito": "PA",
+      "porque_interno": "Es parte de un sistema de video y en los estados que licencian a instaladores de seguridad entra en esa licencia; entre normal y permiso va al más estricto."
      }
     },
     {
@@ -18704,72 +18706,274 @@
    "tamano_casa": {
     "es": "Tamaño de la casa",
     "en": "Home size",
-    "op": "Apartamento o 1 cuarto, 2 cuartos, 3 cuartos, 4 cuartos o más"
+    "op": [
+     {
+      "es": "Apartamento o 1 cuarto",
+      "en": "Apartment or 1 bedroom"
+     },
+     {
+      "es": "2 cuartos",
+      "en": "2 bedrooms"
+     },
+     {
+      "es": "3 cuartos",
+      "en": "3 bedrooms"
+     },
+     {
+      "es": "4 cuartos o más",
+      "en": "4 bedrooms or more"
+     }
+    ]
    },
    "banos": {
     "es": "Baños",
     "en": "Bathrooms",
-    "op": "1 baño, 2 baños, 3 baños o más"
+    "op": [
+     {
+      "es": "1 baño",
+      "en": "1 bathroom"
+     },
+     {
+      "es": "2 baños",
+      "en": "2 bathrooms"
+     },
+     {
+      "es": "3 baños o más",
+      "en": "3 bathrooms or more"
+     }
+    ]
    },
    "pisos_casa": {
     "es": "Pisos de la casa",
     "en": "Stories",
-    "op": "1 piso, 2 pisos, 3 pisos"
+    "op": [
+     {
+      "es": "1 piso",
+      "en": "1 story"
+     },
+     {
+      "es": "2 pisos",
+      "en": "2 stories"
+     },
+     {
+      "es": "3 pisos",
+      "en": "3 stories"
+     }
+    ]
    },
    "combustible": {
     "es": "Tipo",
     "en": "Fuel",
-    "op": "Gas natural, Eléctrico, Aceite (oil), Propano"
+    "op": [
+     {
+      "es": "Gas natural",
+      "en": "Natural gas"
+     },
+     {
+      "es": "Eléctrico",
+      "en": "Electric"
+     },
+     {
+      "es": "Aceite (oil)",
+      "en": "Oil"
+     },
+     {
+      "es": "Propano",
+      "en": "Propane"
+     }
+    ]
    },
    "galones": {
     "es": "Tamaño del tanque",
     "en": "Tank size",
-    "op": "40 galones, 50 galones, 75 galones o más"
+    "op": [
+     {
+      "es": "40 galones",
+      "en": "40 gallons"
+     },
+     {
+      "es": "50 galones",
+      "en": "50 gallons"
+     },
+     {
+      "es": "75 galones o más",
+      "en": "75 gallons or more"
+     }
+    ]
    },
    "aparato": {
     "es": "Electrodoméstico",
     "en": "Appliance",
-    "op": "Lavadora, Secadora, Refrigerador, Lavaplatos, Estufa u horno"
+    "op": [
+     {
+      "es": "Lavadora",
+      "en": "Washer"
+     },
+     {
+      "es": "Secadora",
+      "en": "Dryer"
+     },
+     {
+      "es": "Refrigerador",
+      "en": "Refrigerator"
+     },
+     {
+      "es": "Lavaplatos",
+      "en": "Dishwasher"
+     },
+     {
+      "es": "Estufa u horno",
+      "en": "Stove or oven"
+     }
+    ]
    },
    "tamano_tv": {
     "es": "Tamaño de la TV",
     "en": "TV size",
-    "op": "Hasta 55 pulgadas, 56 a 75 pulgadas, Más de 75 pulgadas"
+    "op": [
+     {
+      "es": "Hasta 55 pulgadas",
+      "en": "Up to 55 inches"
+     },
+     {
+      "es": "56 a 75 pulgadas",
+      "en": "56 to 75 inches"
+     },
+     {
+      "es": "Más de 75 pulgadas",
+      "en": "Over 75 inches"
+     }
+    ]
    },
    "pared": {
     "es": "Tipo de pared",
     "en": "Wall type",
-    "op": "Tablaroca, Yeso, Ladrillo o concreto"
+    "op": [
+     {
+      "es": "Tablaroca",
+      "en": "Drywall"
+     },
+     {
+      "es": "Yeso",
+      "en": "Plaster"
+     },
+     {
+      "es": "Ladrillo o concreto",
+      "en": "Brick or concrete"
+     }
+    ]
    },
    "carga": {
     "es": "Tamaño de la carga",
     "en": "Load size",
-    "op": "Mínima, Un cuarto de camión, Media carga, Carga completa"
+    "op": [
+     {
+      "es": "Mínima",
+      "en": "Minimum load"
+     },
+     {
+      "es": "Un cuarto de camión",
+      "en": "Quarter truckload"
+     },
+     {
+      "es": "Media carga",
+      "en": "Half truckload"
+     },
+     {
+      "es": "Carga completa",
+      "en": "Full truckload"
+     }
+    ]
    },
    "frecuencia": {
     "es": "Frecuencia",
     "en": "Frequency",
-    "op": "Cada semana, Cada dos semanas, Cada mes"
+    "op": [
+     {
+      "es": "Cada semana",
+      "en": "Every week"
+     },
+     {
+      "es": "Cada dos semanas",
+      "en": "Every two weeks"
+     },
+     {
+      "es": "Cada mes",
+      "en": "Every month"
+     }
+    ]
    },
    "patio": {
     "es": "Tamaño del patio",
     "en": "Yard size",
-    "op": "Pequeño, Mediano, Grande"
+    "op": [
+     {
+      "es": "Pequeño",
+      "en": "Small"
+     },
+     {
+      "es": "Mediano",
+      "en": "Medium"
+     },
+     {
+      "es": "Grande",
+      "en": "Large"
+     }
+    ]
    },
    "escaleras": {
     "es": "Escaleras",
     "en": "Stairs",
-    "op": "Sin escaleras, Un piso de escaleras, Dos pisos o más"
+    "op": [
+     {
+      "es": "Sin escaleras",
+      "en": "No stairs"
+     },
+     {
+      "es": "Un piso de escaleras",
+      "en": "One flight of stairs"
+     },
+     {
+      "es": "Dos pisos o más",
+      "en": "Two or more flights"
+     }
+    ]
    },
    "puerta_garaje": {
     "es": "Puerta de garaje",
     "en": "Garage door",
-    "op": "Sencilla, Doble"
+    "op": [
+     {
+      "es": "Sencilla",
+      "en": "Single"
+     },
+     {
+      "es": "Doble",
+      "en": "Double"
+     }
+    ]
    },
    "camaras": {
     "es": "Cámaras",
     "en": "Cameras",
-    "op": "2 cámaras, 4 cámaras, 6 cámaras, 8 cámaras"
+    "op": [
+     {
+      "es": "2 cámaras",
+      "en": "2 cameras"
+     },
+     {
+      "es": "4 cámaras",
+      "en": "4 cameras"
+     },
+     {
+      "es": "6 cámaras",
+      "en": "6 cameras"
+     },
+     {
+      "es": "8 cámaras",
+      "en": "8 cameras"
+     }
+    ]
    },
    "cantidad_piezas": {
     "es": "Cantidad",
@@ -18781,7 +18985,7 @@
      },
      {
       "es": "Dos a tres",
-      "en": "Two to three"
+      "en": "Two or three"
      },
      {
       "es": "Cuatro o más",
@@ -18933,7 +19137,7 @@
      },
      {
       "es": "Love seat de dos plazas",
-      "en": "Love seat"
+      "en": "Loveseat"
      },
      {
       "es": "Sofá de tres plazas",
@@ -19005,7 +19209,7 @@
     "op": [
      {
       "es": "Transparente natural",
-      "en": "Natural clear coat"
+      "en": "Clear natural finish"
      },
      {
       "es": "Con tinte",
@@ -19041,7 +19245,7 @@
      },
      {
       "es": "Muy alto, con andamio",
-      "en": "Very high, with scaffold"
+      "en": "Very high (needs scaffolding)"
      }
     ]
    },
@@ -19211,7 +19415,7 @@
      },
      {
       "es": "No sé, que me recomienden",
-      "en": "Not sure, recommend one"
+      "en": "Not sure, please recommend"
      }
     ]
    },
@@ -19233,7 +19437,7 @@
      },
      {
       "es": "Caldera o calentador",
-      "en": "Boiler or water heater"
+      "en": "Boiler or furnace"
      }
     ]
    },
@@ -19507,11 +19711,11 @@
      },
      {
       "es": "2 cuartos",
-      "en": "2 rooms"
+      "en": "2 bedrooms"
      },
      {
       "es": "3 cuartos",
-      "en": "3 rooms"
+      "en": "3 bedrooms"
      },
      {
       "es": "Toda la casa",
@@ -19613,7 +19817,7 @@
      },
      {
       "es": "Otra ciudad del estado",
-      "en": "Another city in the state"
+      "en": "Another city in the same state"
      }
     ]
    },

@@ -88,6 +88,9 @@
       "marcas": [
        "licencia"
       ]
+     },
+     "attrs": {
+      "pax": 4
      }
     },
     {
@@ -113,6 +116,9 @@
       "marcas": [
        "licencia"
       ]
+     },
+     "attrs": {
+      "pax": 4
      }
     },
     {
@@ -143,6 +149,9 @@
       "marcas": [
        "licencia"
       ]
+     },
+     "attrs": {
+      "pax": 4
      }
     },
     {
@@ -173,6 +182,9 @@
       "marcas": [
        "licencia"
       ]
+     },
+     "attrs": {
+      "pax": 4
      }
     },
     {
@@ -203,6 +215,9 @@
       "marcas": [
        "licencia"
       ]
+     },
+     "attrs": {
+      "pax": 4
      }
     },
     {
@@ -228,6 +243,9 @@
       "marcas": [
        "licencia"
       ]
+     },
+     "attrs": {
+      "pax": 4
      }
     },
     {
@@ -251,6 +269,9 @@
       "marcas": [
        "licencia"
       ]
+     },
+     "attrs": {
+      "pax": 4
      }
     }
    ],
@@ -299,11 +320,11 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "unid",
        "extra": true,
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "unid"
       }
      },
      {
@@ -319,11 +340,11 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "fijo",
        "extra": true,
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      }
     ],
@@ -379,6 +400,9 @@
        "licencia",
        "cruza_estado"
       ]
+     },
+     "attrs": {
+      "pax": 4
      }
     },
     {
@@ -410,6 +434,9 @@
        "licencia",
        "cruza_estado"
       ]
+     },
+     "attrs": {
+      "pax": 4
      }
     },
     {
@@ -440,6 +467,9 @@
       "marcas": [
        "licencia"
       ]
+     },
+     "attrs": {
+      "pax": 4
      }
     },
     {
@@ -470,6 +500,9 @@
       "marcas": [
        "licencia"
       ]
+     },
+     "attrs": {
+      "pax": 4
      }
     },
     {
@@ -501,6 +534,9 @@
        "licencia",
        "cruza_estado"
       ]
+     },
+     "attrs": {
+      "pax": 4
      }
     },
     {
@@ -531,6 +567,9 @@
       "marcas": [
        "licencia"
       ]
+     },
+     "attrs": {
+      "pax": 4
      }
     },
     {
@@ -562,6 +601,9 @@
        "licencia",
        "cruza_estado"
       ]
+     },
+     "attrs": {
+      "pax": 12
      }
     },
     {
@@ -588,6 +630,9 @@
        "licencia",
        "cruza_estado"
       ]
+     },
+     "attrs": {
+      "pax": 4
      }
     }
    ],
@@ -640,11 +685,11 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "fijo",
        "extra": true,
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      }
     ],
@@ -700,6 +745,18 @@
        "licencia",
        "cruza_estado"
       ]
+     },
+     "attrs": {
+      "sal": [
+       5,
+       9,
+       14
+      ],
+      "pax": 14,
+      "to": {
+       "es": "Nueva York",
+       "en": "New York"
+      }
      }
     },
     {
@@ -726,6 +783,18 @@
        "licencia",
        "cruza_estado"
       ]
+     },
+     "attrs": {
+      "sal": [
+       5,
+       9,
+       14
+      ],
+      "pax": 14,
+      "to": {
+       "es": "Washington Heights",
+       "en": "Washington Heights"
+      }
      }
     },
     {
@@ -752,6 +821,18 @@
        "licencia",
        "cruza_estado"
       ]
+     },
+     "attrs": {
+      "sal": [
+       5,
+       9,
+       14
+      ],
+      "pax": 14,
+      "to": {
+       "es": "Bronx",
+       "en": "The Bronx"
+      }
      }
     },
     {
@@ -778,6 +859,18 @@
        "licencia",
        "cruza_estado"
       ]
+     },
+     "attrs": {
+      "sal": [
+       6,
+       11,
+       16
+      ],
+      "pax": 14,
+      "to": {
+       "es": "Paterson / Passaic",
+       "en": "Paterson / Passaic"
+      }
      }
     },
     {
@@ -803,6 +896,18 @@
       "marcas": [
        "licencia"
       ]
+     },
+     "attrs": {
+      "sal": [
+       6,
+       10,
+       15
+      ],
+      "pax": 14,
+      "to": {
+       "es": "Filadelfia",
+       "en": "Philadelphia"
+      }
      }
     },
     {
@@ -829,6 +934,18 @@
        "licencia",
        "cruza_estado"
       ]
+     },
+     "attrs": {
+      "sal": [
+       6,
+       11,
+       16
+      ],
+      "pax": 14,
+      "to": {
+       "es": "Elizabeth",
+       "en": "Elizabeth"
+      }
      }
     },
     {
@@ -855,6 +972,18 @@
        "licencia",
        "cruza_estado"
       ]
+     },
+     "attrs": {
+      "sal": [
+       6,
+       11,
+       16
+      ],
+      "pax": 14,
+      "to": {
+       "es": "Perth Amboy",
+       "en": "Perth Amboy"
+      }
      }
     },
     {
@@ -886,6 +1015,9 @@
        "licencia",
        "cruza_estado"
       ]
+     },
+     "attrs": {
+      "pax": 14
      }
     },
     {
@@ -916,6 +1048,9 @@
       "marcas": [
        "licencia"
       ]
+     },
+     "attrs": {
+      "pax": 14
      }
     }
    ],
@@ -1002,6 +1137,18 @@
       "marcas": [
        "licencia"
       ]
+     },
+     "attrs": {
+      "sal": [
+       7,
+       12,
+       17
+      ],
+      "pax": 14,
+      "to": {
+       "es": "Allentown",
+       "en": "Allentown"
+      }
      }
     },
     {
@@ -1027,6 +1174,18 @@
       "marcas": [
        "licencia"
       ]
+     },
+     "attrs": {
+      "sal": [
+       7,
+       12,
+       17
+      ],
+      "pax": 14,
+      "to": {
+       "es": "Wilkes-Barre",
+       "en": "Wilkes-Barre"
+      }
      }
     },
     {
@@ -1052,6 +1211,18 @@
       "marcas": [
        "licencia"
       ]
+     },
+     "attrs": {
+      "sal": [
+       7,
+       12,
+       17
+      ],
+      "pax": 14,
+      "to": {
+       "es": "Scranton",
+       "en": "Scranton"
+      }
      }
     },
     {
@@ -1077,6 +1248,18 @@
       "marcas": [
        "licencia"
       ]
+     },
+     "attrs": {
+      "sal": [
+       7,
+       12,
+       17
+      ],
+      "pax": 14,
+      "to": {
+       "es": "Reading",
+       "en": "Reading"
+      }
      }
     },
     {
@@ -1102,6 +1285,18 @@
       "marcas": [
        "licencia"
       ]
+     },
+     "attrs": {
+      "sal": [
+       6,
+       10,
+       15
+      ],
+      "pax": 14,
+      "to": {
+       "es": "Filadelfia",
+       "en": "Philadelphia"
+      }
      }
     },
     {
@@ -1132,6 +1327,19 @@
       "marcas": [
        "licencia"
       ]
+     },
+     "attrs": {
+      "sal": [
+       4,
+       8,
+       12,
+       16
+      ],
+      "pax": 14,
+      "to": {
+       "es": "Aeropuerto de Allentown",
+       "en": "Allentown airport"
+      }
      }
     },
     {
@@ -1162,6 +1370,19 @@
       "marcas": [
        "licencia"
       ]
+     },
+     "attrs": {
+      "sal": [
+       4,
+       8,
+       12,
+       16
+      ],
+      "pax": 14,
+      "to": {
+       "es": "Aeropuerto de Scranton (AVP)",
+       "en": "Scranton airport (AVP)"
+      }
      }
     },
     {
@@ -1192,6 +1413,9 @@
       "marcas": [
        "licencia"
       ]
+     },
+     "attrs": {
+      "pax": 14
      }
     },
     {
@@ -1222,6 +1446,9 @@
       "marcas": [
        "licencia"
       ]
+     },
+     "attrs": {
+      "pax": 14
      }
     }
    ],
@@ -1304,6 +1531,18 @@
        "licencia",
        "cruza_estado"
       ]
+     },
+     "attrs": {
+      "sal": [
+       5,
+       9,
+       14
+      ],
+      "pax": 14,
+      "to": {
+       "es": "Nueva York",
+       "en": "New York"
+      }
      }
     },
     {
@@ -1330,6 +1569,18 @@
        "licencia",
        "cruza_estado"
       ]
+     },
+     "attrs": {
+      "sal": [
+       5,
+       9,
+       14
+      ],
+      "pax": 14,
+      "to": {
+       "es": "Washington Heights",
+       "en": "Washington Heights"
+      }
      }
     },
     {
@@ -1356,6 +1607,18 @@
        "licencia",
        "cruza_estado"
       ]
+     },
+     "attrs": {
+      "sal": [
+       5,
+       9,
+       14
+      ],
+      "pax": 14,
+      "to": {
+       "es": "Bronx",
+       "en": "The Bronx"
+      }
      }
     },
     {
@@ -1382,6 +1645,18 @@
        "licencia",
        "cruza_estado"
       ]
+     },
+     "attrs": {
+      "sal": [
+       6,
+       11,
+       16
+      ],
+      "pax": 14,
+      "to": {
+       "es": "Paterson / Passaic",
+       "en": "Paterson / Passaic"
+      }
      }
     },
     {
@@ -1408,6 +1683,18 @@
        "licencia",
        "cruza_estado"
       ]
+     },
+     "attrs": {
+      "sal": [
+       6,
+       11,
+       16
+      ],
+      "pax": 14,
+      "to": {
+       "es": "Elizabeth",
+       "en": "Elizabeth"
+      }
      }
     },
     {
@@ -1434,6 +1721,18 @@
        "licencia",
        "cruza_estado"
       ]
+     },
+     "attrs": {
+      "sal": [
+       6,
+       11,
+       16
+      ],
+      "pax": 14,
+      "to": {
+       "es": "Perth Amboy",
+       "en": "Perth Amboy"
+      }
      }
     },
     {
@@ -1460,6 +1759,17 @@
        "licencia",
        "cruza_estado"
       ]
+     },
+     "attrs": {
+      "sal": [
+       6,
+       14
+      ],
+      "pax": 14,
+      "to": {
+       "es": "Lawrence",
+       "en": "Lawrence"
+      }
      }
     },
     {
@@ -1486,6 +1796,17 @@
        "licencia",
        "cruza_estado"
       ]
+     },
+     "attrs": {
+      "sal": [
+       6,
+       14
+      ],
+      "pax": 14,
+      "to": {
+       "es": "Providence",
+       "en": "Providence"
+      }
      }
     },
     {
@@ -1517,6 +1838,9 @@
        "licencia",
        "cruza_estado"
       ]
+     },
+     "attrs": {
+      "pax": 14
      }
     },
     {
@@ -1548,6 +1872,9 @@
        "licencia",
        "cruza_estado"
       ]
+     },
+     "attrs": {
+      "pax": 14
      }
     }
    ],
@@ -1633,6 +1960,18 @@
       "marcas": [
        "licencia"
       ]
+     },
+     "attrs": {
+      "sal": [
+       5,
+       13,
+       21
+      ],
+      "pax": 14,
+      "to": {
+       "es": "Tu trabajo",
+       "en": "Your job"
+      }
      }
     },
     {
@@ -1651,6 +1990,9 @@
       "marcas": [
        "licencia"
       ]
+     },
+     "attrs": {
+      "pax": 15
      }
     },
     {
@@ -1669,6 +2011,9 @@
       "marcas": [
        "licencia"
       ]
+     },
+     "attrs": {
+      "pax": 12
      }
     },
     {
@@ -1768,10 +2113,10 @@
       ],
       "fuera": {
        "seccion": "Pases",
-       "forma": "semana",
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "semana"
       }
      },
      {
@@ -1792,10 +2137,10 @@
       ],
       "fuera": {
        "seccion": "Pases",
-       "forma": "mes",
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "mes"
       }
      }
     ],
@@ -1843,6 +2188,9 @@
       "marcas": [
        "licencia"
       ]
+     },
+     "attrs": {
+      "pax": 4
      }
     },
     {
@@ -1866,6 +2214,9 @@
       "marcas": [
        "licencia"
       ]
+     },
+     "attrs": {
+      "pax": 4
      }
     },
     {
@@ -1889,6 +2240,9 @@
       "marcas": [
        "licencia"
       ]
+     },
+     "attrs": {
+      "pax": 4
      }
     },
     {
@@ -1907,6 +2261,9 @@
       "marcas": [
        "licencia"
       ]
+     },
+     "attrs": {
+      "pax": 4
      }
     },
     {
@@ -1930,6 +2287,9 @@
       "marcas": [
        "licencia"
       ]
+     },
+     "attrs": {
+      "pax": 4
      }
     },
     {
@@ -1948,6 +2308,9 @@
       "marcas": [
        "licencia"
       ]
+     },
+     "attrs": {
+      "pax": 4
      }
     },
     {
@@ -1972,6 +2335,9 @@
        "licencia",
        "cruza_estado"
       ]
+     },
+     "attrs": {
+      "pax": 4
      }
     }
    ],
@@ -2027,11 +2393,11 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "fijo",
        "extra": true,
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      }
     ],
@@ -2091,6 +2457,9 @@
        "licencia",
        "menores"
       ]
+     },
+     "attrs": {
+      "pax": 4
      }
     },
     {
@@ -2119,6 +2488,9 @@
        "licencia",
        "menores"
       ]
+     },
+     "attrs": {
+      "pax": 14
      }
     }
    ],
@@ -2171,7 +2543,6 @@
       ],
       "fuera": {
        "seccion": "Rutas",
-       "forma": "mes",
        "grupos": [
         {
          "k": "ida",
@@ -2182,7 +2553,8 @@
        "marcas": [
         "licencia",
         "menores"
-       ]
+       ],
+       "forma_lista": "mes"
       }
      },
      {
@@ -2203,7 +2575,6 @@
       ],
       "fuera": {
        "seccion": "Rutas",
-       "forma": "semana",
        "grupos": [
         {
          "k": "ida",
@@ -2214,7 +2585,8 @@
        "marcas": [
         "licencia",
         "menores"
-       ]
+       ],
+       "forma_lista": "semana"
       }
      },
      {
@@ -2235,7 +2607,6 @@
       ],
       "fuera": {
        "seccion": "Rutas",
-       "forma": "semana",
        "grupos": [
         {
          "k": "ida",
@@ -2246,7 +2617,8 @@
        "marcas": [
         "licencia",
         "menores"
-       ]
+       ],
+       "forma_lista": "semana"
       }
      },
      {
@@ -2267,7 +2639,6 @@
       ],
       "fuera": {
        "seccion": "Rutas",
-       "forma": "semana",
        "grupos": [
         {
          "k": "ida",
@@ -2278,7 +2649,8 @@
        "marcas": [
         "licencia",
         "menores"
-       ]
+       ],
+       "forma_lista": "semana"
       }
      }
     ],
@@ -2343,6 +2715,9 @@
         "regla": "Medicaid (programa federal y estatal de salud): el viaje no es ambulancia ni emergencia ni transporte pagado por Medicaid."
        }
       ]
+     },
+     "attrs": {
+      "pax": 4
      }
     },
     {
@@ -2379,6 +2754,9 @@
         "regla": "Medicaid (programa federal y estatal de salud): el viaje no es ambulancia ni emergencia ni transporte pagado por Medicaid."
        }
       ]
+     },
+     "attrs": {
+      "pax": 4
      }
     },
     {
@@ -2408,6 +2786,9 @@
         "regla": "Medicaid (programa federal y estatal de salud): el viaje no es ambulancia ni emergencia ni transporte pagado por Medicaid."
        }
       ]
+     },
+     "attrs": {
+      "pax": 4
      }
     },
     {
@@ -2445,6 +2826,9 @@
         "regla": "Medicaid (programa federal y estatal de salud): el viaje no es ambulancia ni emergencia ni transporte pagado por Medicaid."
        }
       ]
+     },
+     "attrs": {
+      "pax": 3
      }
     },
     {
@@ -2474,6 +2858,9 @@
         "regla": "Medicaid (programa federal y estatal de salud): el viaje no es ambulancia ni emergencia ni transporte pagado por Medicaid."
        }
       ]
+     },
+     "attrs": {
+      "pax": 4
      }
     },
     {
@@ -2498,6 +2885,9 @@
         "regla": "Medicaid (programa federal y estatal de salud): el viaje no es ambulancia ni emergencia ni transporte pagado por Medicaid."
        }
       ]
+     },
+     "attrs": {
+      "pax": 4
      }
     },
     {
@@ -2522,6 +2912,9 @@
         "regla": "Medicaid (programa federal y estatal de salud): el viaje no es ambulancia ni emergencia ni transporte pagado por Medicaid."
        }
       ]
+     },
+     "attrs": {
+      "pax": 4
      }
     }
    ],
@@ -2577,7 +2970,6 @@
       ],
       "fuera": {
        "seccion": "Citas médicas",
-       "forma": "semana",
        "marcas": [
         "licencia"
        ],
@@ -2586,7 +2978,8 @@
          "ambito": "US",
          "regla": "Medicaid (programa federal y estatal de salud): el viaje no es ambulancia ni emergencia ni transporte pagado por Medicaid."
         }
-       ]
+       ],
+       "forma_lista": "semana"
       }
      },
      {
@@ -2602,11 +2995,11 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "fijo",
        "extra": true,
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      }
     ],
@@ -2658,6 +3051,9 @@
       "marcas": [
        "licencia"
       ]
+     },
+     "attrs": {
+      "pax": 8
      }
     },
     {
@@ -2681,6 +3077,9 @@
       "marcas": [
        "licencia"
       ]
+     },
+     "attrs": {
+      "pax": 14
      }
     },
     {
@@ -2717,6 +3116,9 @@
        "licencia",
        "cruza_estado"
       ]
+     },
+     "attrs": {
+      "pax": 8
      }
     },
     {
@@ -2740,6 +3142,9 @@
       "marcas": [
        "licencia"
       ]
+     },
+     "attrs": {
+      "pax": 20
      }
     },
     {
@@ -2763,6 +3168,9 @@
       "marcas": [
        "licencia"
       ]
+     },
+     "attrs": {
+      "pax": 30
      }
     },
     {
@@ -2787,6 +3195,9 @@
        "licencia",
        "menores"
       ]
+     },
+     "attrs": {
+      "pax": 8
      }
     },
     {
@@ -2810,6 +3221,9 @@
       "marcas": [
        "licencia"
       ]
+     },
+     "attrs": {
+      "pax": 8
      }
     },
     {
@@ -2829,6 +3243,9 @@
        "licencia",
        "menores"
       ]
+     },
+     "attrs": {
+      "pax": 8
      }
     }
    ],
@@ -2885,11 +3302,11 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "fijo",
        "extra": true,
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      }
     ],
@@ -3187,8 +3604,8 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "unid",
-       "extra": true
+       "extra": true,
+       "forma_lista": "unid"
       }
      }
     ],
@@ -3443,8 +3860,8 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "unid",
-       "extra": true
+       "extra": true,
+       "forma_lista": "unid"
       }
      }
     ]
@@ -3636,8 +4053,8 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "unid",
-       "extra": true
+       "extra": true,
+       "forma_lista": "unid"
       }
      }
     ]
@@ -3807,7 +4224,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "fijo",
        "extra": true,
        "grupos": [
         {
@@ -3815,7 +4231,8 @@
          "es": "Distancia",
          "en": "Distance"
         }
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      }
     ]
@@ -4225,7 +4642,6 @@
       ],
       "fuera": {
        "seccion": "Paquetes y sobres",
-       "forma": "unid",
        "grupos": [
         {
          "k": "via",
@@ -4235,7 +4651,8 @@
        ],
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "unid"
       }
      },
      {
@@ -4251,7 +4668,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "fijo",
        "extra": true,
        "grupos": [
         {
@@ -4259,7 +4675,8 @@
          "es": "Tamaño de la caja",
          "en": "Box size"
         }
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -4280,8 +4697,8 @@
       ],
       "fuera": {
        "seccion": "Extras",
-       "forma": "fijo",
-       "extra": true
+       "extra": true,
+       "forma_lista": "fijo"
       }
      },
      {
@@ -4297,8 +4714,8 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "fijo",
-       "extra": true
+       "extra": true,
+       "forma_lista": "fijo"
       }
      }
     ],
@@ -4530,8 +4947,8 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "unid",
-       "extra": true
+       "extra": true,
+       "forma_lista": "unid"
       }
      }
     ]
@@ -4701,8 +5118,8 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "unid",
-       "extra": true
+       "extra": true,
+       "forma_lista": "unid"
       }
      }
     ]
@@ -4971,6 +5388,9 @@
       "marcas": [
        "licencia"
       ]
+     },
+     "attrs": {
+      "pax": 1
      }
     }
    ],
@@ -5027,11 +5447,11 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "fijo",
        "extra": true,
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -5047,11 +5467,11 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "unid",
        "extra": true,
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "unid"
       }
      }
     ],
@@ -5204,6 +5624,9 @@
       "marcas": [
        "licencia"
       ]
+     },
+     "attrs": {
+      "pax": 1
      }
     },
     {
@@ -5227,6 +5650,9 @@
       "marcas": [
        "licencia"
       ]
+     },
+     "attrs": {
+      "pax": 1
      }
     },
     {
@@ -5305,11 +5731,11 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "fijo",
        "extra": true,
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -5325,11 +5751,11 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "unid",
        "extra": true,
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "unid"
       }
      }
     ],
@@ -5562,11 +5988,11 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "unid",
        "extra": true,
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "unid"
       }
      },
      {
@@ -5582,11 +6008,11 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "fijo",
        "extra": true,
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      }
     ],
@@ -5835,11 +6261,11 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "unid",
        "extra": true,
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "unid"
       }
      },
      {
@@ -5855,11 +6281,11 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "fijo",
        "extra": true,
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      }
     ],
@@ -6339,6 +6765,9 @@
       "marcas": [
        "licencia"
       ]
+     },
+     "attrs": {
+      "pax": 1
      }
     },
     {
@@ -6374,6 +6803,9 @@
       "marcas": [
        "licencia"
       ]
+     },
+     "attrs": {
+      "pax": 1
      }
     },
     {
@@ -6401,6 +6833,9 @@
         "en": "Helpers"
        }
       ]
+     },
+     "attrs": {
+      "pax": 1
      }
     },
     {
@@ -6569,10 +7004,10 @@
       ],
       "fuera": {
        "seccion": "Estimado",
-       "forma": "visita",
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "visita"
       }
      },
      {
@@ -6588,11 +7023,11 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "fijo",
        "extra": true,
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -6613,11 +7048,11 @@
       ],
       "fuera": {
        "seccion": "Extras",
-       "forma": "fijo",
        "extra": true,
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -6633,8 +7068,8 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "fijo",
-       "extra": true
+       "extra": true,
+       "forma_lista": "fijo"
       }
      }
     ],
@@ -6868,11 +7303,11 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "unid",
        "extra": true,
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "unid"
       }
      }
     ],
@@ -7048,7 +7483,6 @@
       ],
       "fuera": {
        "seccion": "Remolques",
-       "forma": "grua",
        "grupos": [
         {
          "k": "distancia",
@@ -7058,7 +7492,8 @@
        ],
        "marcas": [
         "despacho"
-       ]
+       ],
+       "forma_lista": "grua"
       }
      },
      {
@@ -7079,7 +7514,6 @@
       ],
       "fuera": {
        "seccion": "Remolques",
-       "forma": "grua",
        "grupos": [
         {
          "k": "distancia",
@@ -7089,7 +7523,8 @@
        ],
        "marcas": [
         "despacho"
-       ]
+       ],
+       "forma_lista": "grua"
       }
      },
      {
@@ -7105,7 +7540,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Remolques",
-       "forma": "grua"
+       "forma_lista": "grua"
       }
      },
      {
@@ -7126,10 +7561,10 @@
       ],
       "fuera": {
        "seccion": "Auxilio y rescate",
-       "forma": "grua",
        "marcas": [
         "despacho"
-       ]
+       ],
+       "forma_lista": "grua"
       }
      },
      {
@@ -7150,10 +7585,10 @@
       ],
       "fuera": {
        "seccion": "Auxilio y rescate",
-       "forma": "grua",
        "marcas": [
         "despacho"
-       ]
+       ],
+       "forma_lista": "grua"
       }
      },
      {
@@ -7169,10 +7604,10 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Auxilio y rescate",
-       "forma": "grua",
        "marcas": [
         "despacho"
-       ]
+       ],
+       "forma_lista": "grua"
       }
      },
      {
@@ -7193,10 +7628,10 @@
       ],
       "fuera": {
        "seccion": "Auxilio y rescate",
-       "forma": "grua",
        "marcas": [
         "despacho"
-       ]
+       ],
+       "forma_lista": "grua"
       }
      }
     ]
@@ -7256,7 +7691,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Autos",
-       "forma": "fecha"
+       "forma_lista": "fecha"
       }
      },
      {
@@ -7272,7 +7707,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Autos",
-       "forma": "fecha"
+       "forma_lista": "fecha"
       }
      },
      {
@@ -7288,7 +7723,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Autos",
-       "forma": "fecha"
+       "forma_lista": "fecha"
       }
      },
      {
@@ -7304,7 +7739,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Autos",
-       "forma": "fecha"
+       "forma_lista": "fecha"
       }
      },
      {
@@ -7320,7 +7755,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Autos",
-       "forma": "fecha"
+       "forma_lista": "fecha"
       }
      },
      {
@@ -7336,7 +7771,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Autos",
-       "forma": "fecha"
+       "forma_lista": "fecha"
       }
      },
      {
@@ -7352,8 +7787,8 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "fijo",
-       "extra": true
+       "extra": true,
+       "forma_lista": "fijo"
       }
      },
      {
@@ -7374,8 +7809,8 @@
       ],
       "fuera": {
        "seccion": "Extras",
-       "forma": "fijo",
-       "extra": true
+       "extra": true,
+       "forma_lista": "fijo"
       }
      },
      {
@@ -7391,11 +7826,11 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "fijo",
        "extra": true,
        "marcas": [
         "opcional"
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      }
     ]
@@ -7452,7 +7887,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Vehículos",
-       "forma": "fecha"
+       "forma_lista": "fecha"
       }
      },
      {
@@ -7473,7 +7908,7 @@
       ],
       "fuera": {
        "seccion": "Vehículos",
-       "forma": "fecha"
+       "forma_lista": "fecha"
       }
      },
      {
@@ -7489,7 +7924,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Vehículos",
-       "forma": "fecha"
+       "forma_lista": "fecha"
       }
      },
      {
@@ -7505,7 +7940,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Vehículos",
-       "forma": "fecha"
+       "forma_lista": "fecha"
       }
      },
      {
@@ -7526,7 +7961,7 @@
       ],
       "fuera": {
        "seccion": "Vehículos",
-       "forma": "fecha"
+       "forma_lista": "fecha"
       }
      },
      {
@@ -7547,7 +7982,7 @@
       ],
       "fuera": {
        "seccion": "Vehículos",
-       "forma": "fecha"
+       "forma_lista": "fecha"
       }
      },
      {
@@ -7563,8 +7998,8 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "fijo",
-       "extra": true
+       "extra": true,
+       "forma_lista": "fijo"
       }
      },
      {
@@ -7580,8 +8015,8 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "fijo",
-       "extra": true
+       "extra": true,
+       "forma_lista": "fijo"
       }
      },
      {
@@ -7597,11 +8032,11 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "fijo",
        "extra": true,
        "marcas": [
         "opcional"
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      }
     ]
@@ -7663,7 +8098,7 @@
       ],
       "fuera": {
        "seccion": "Remolques",
-       "forma": "fecha"
+       "forma_lista": "fecha"
       }
      },
      {
@@ -7684,7 +8119,7 @@
       ],
       "fuera": {
        "seccion": "Remolques",
-       "forma": "fecha"
+       "forma_lista": "fecha"
       }
      },
      {
@@ -7709,7 +8144,7 @@
       ],
       "fuera": {
        "seccion": "Remolques",
-       "forma": "fecha"
+       "forma_lista": "fecha"
       }
      },
      {
@@ -7730,7 +8165,7 @@
       ],
       "fuera": {
        "seccion": "Remolques",
-       "forma": "fecha"
+       "forma_lista": "fecha"
       }
      },
      {
@@ -7751,7 +8186,7 @@
       ],
       "fuera": {
        "seccion": "Remolques",
-       "forma": "fecha"
+       "forma_lista": "fecha"
       }
      },
      {
@@ -7767,8 +8202,8 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "fijo",
-       "extra": true
+       "extra": true,
+       "forma_lista": "fijo"
       }
      },
      {
@@ -7784,8 +8219,8 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "fijo",
-       "extra": true
+       "extra": true,
+       "forma_lista": "fijo"
       }
      },
      {
@@ -7801,11 +8236,11 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "fijo",
        "extra": true,
        "marcas": [
         "opcional"
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      }
     ]
@@ -8155,6 +8590,24 @@
        "marcas": [
         "licencia"
        ]
+      },
+      "attrs": {
+       "sal": [
+        4,
+        5,
+        6
+       ],
+       "pax": 14,
+       "to": {
+        "es": "La granja",
+        "en": "The farm"
+       }
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "Llevar trabajadores agrícolas a su trabajo cae en la ley federal MSPA, que tiene excepciones y reglas propias de vehículo, seguro y contratista que hay que interpretar. Por eso este servicio queda apagado hasta que lo revise un abogado.",
+       "razon": "Transportar trabajadores agrícolas cae en la ley federal MSPA, que tiene excepciones y reglas de vehículo, seguro y contratista que hay que interpretar; el propio catálogo duda de si dejarlo. Son trabajadores vulnerables y hay riesgo de tocar temas migratorios. Se queda apagado hasta que lo revise un abogado.",
+       "porque_interno": "Transportar trabajadores agrícolas cae en la ley federal MSPA, que tiene excepciones y reglas de vehículo, seguro y contratista que hay que interpretar; el propio catálogo duda de si dejarlo. Son trabajadores vulnerables y hay riesgo de tocar temas migratorios. Se queda apagado hasta que lo revise un abogado."
       }
      },
      {
@@ -8173,6 +8626,15 @@
        "marcas": [
         "licencia"
        ]
+      },
+      "attrs": {
+       "pax": 15
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "Llevar trabajadores agrícolas a su trabajo cae en la ley federal MSPA, que tiene excepciones y reglas propias de vehículo, seguro y contratista que hay que interpretar. Por eso este servicio queda apagado hasta que lo revise un abogado.",
+       "razon": "Transportar trabajadores agrícolas cae en la ley federal MSPA, que tiene excepciones y reglas de vehículo, seguro y contratista que hay que interpretar; el propio catálogo duda de si dejarlo. Son trabajadores vulnerables y hay riesgo de tocar temas migratorios. Se queda apagado hasta que lo revise un abogado.",
+       "porque_interno": "Transportar trabajadores agrícolas cae en la ley federal MSPA, que tiene excepciones y reglas de vehículo, seguro y contratista que hay que interpretar; el propio catálogo duda de si dejarlo. Son trabajadores vulnerables y hay riesgo de tocar temas migratorios. Se queda apagado hasta que lo revise un abogado."
       }
      },
      {
@@ -8191,6 +8653,15 @@
        "marcas": [
         "licencia"
        ]
+      },
+      "attrs": {
+       "pax": 12
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "Llevar trabajadores agrícolas a su trabajo cae en la ley federal MSPA, que tiene excepciones y reglas propias de vehículo, seguro y contratista que hay que interpretar. Por eso este servicio queda apagado hasta que lo revise un abogado.",
+       "razon": "Transportar trabajadores agrícolas cae en la ley federal MSPA, que tiene excepciones y reglas de vehículo, seguro y contratista que hay que interpretar; el propio catálogo duda de si dejarlo. Son trabajadores vulnerables y hay riesgo de tocar temas migratorios. Se queda apagado hasta que lo revise un abogado.",
+       "porque_interno": "Transportar trabajadores agrícolas cae en la ley federal MSPA, que tiene excepciones y reglas de vehículo, seguro y contratista que hay que interpretar; el propio catálogo duda de si dejarlo. Son trabajadores vulnerables y hay riesgo de tocar temas migratorios. Se queda apagado hasta que lo revise un abogado."
       }
      },
      {
@@ -8214,6 +8685,12 @@
        "marcas": [
         "licencia"
        ]
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "Llevar trabajadores agrícolas a su trabajo cae en la ley federal MSPA, que tiene excepciones y reglas propias de vehículo, seguro y contratista que hay que interpretar. Por eso este servicio queda apagado hasta que lo revise un abogado.",
+       "razon": "Transportar trabajadores agrícolas cae en la ley federal MSPA, que tiene excepciones y reglas de vehículo, seguro y contratista que hay que interpretar; el propio catálogo duda de si dejarlo. Son trabajadores vulnerables y hay riesgo de tocar temas migratorios. Se queda apagado hasta que lo revise un abogado.",
+       "porque_interno": "Transportar trabajadores agrícolas cae en la ley federal MSPA, que tiene excepciones y reglas de vehículo, seguro y contratista que hay que interpretar; el propio catálogo duda de si dejarlo. Son trabajadores vulnerables y hay riesgo de tocar temas migratorios. Se queda apagado hasta que lo revise un abogado."
       }
      },
      {
@@ -8237,6 +8714,12 @@
        "marcas": [
         "licencia"
        ]
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "Llevar trabajadores agrícolas a su trabajo cae en la ley federal MSPA, que tiene excepciones y reglas propias de vehículo, seguro y contratista que hay que interpretar. Por eso este servicio queda apagado hasta que lo revise un abogado.",
+       "razon": "Transportar trabajadores agrícolas cae en la ley federal MSPA, que tiene excepciones y reglas de vehículo, seguro y contratista que hay que interpretar; el propio catálogo duda de si dejarlo. Son trabajadores vulnerables y hay riesgo de tocar temas migratorios. Se queda apagado hasta que lo revise un abogado.",
+       "porque_interno": "Transportar trabajadores agrícolas cae en la ley federal MSPA, que tiene excepciones y reglas de vehículo, seguro y contratista que hay que interpretar; el propio catálogo duda de si dejarlo. Son trabajadores vulnerables y hay riesgo de tocar temas migratorios. Se queda apagado hasta que lo revise un abogado."
       }
      }
     ],
@@ -8294,10 +8777,10 @@
        ],
        "fuera": {
         "seccion": "Pases",
-        "forma": "semana",
         "marcas": [
          "licencia"
-        ]
+        ],
+        "forma_lista": "semana"
        }
       },
       {
@@ -8318,10 +8801,10 @@
        ],
        "fuera": {
         "seccion": "Pases",
-        "forma": "mes",
         "marcas": [
          "licencia"
-        ]
+        ],
+        "forma_lista": "mes"
        }
       }
      ],
@@ -8338,8 +8821,9 @@
     },
     "control": {
      "grupo": "abogado",
-     "porque": "Transportar trabajadores agrícolas cae en la ley federal MSPA, que tiene excepciones y reglas de vehículo, seguro y contratista que hay que interpretar; el propio catálogo duda de si dejarlo. Son trabajadores vulnerables y hay riesgo de tocar temas migratorios. Se queda apagado hasta que lo revise un abogado.",
-     "razon": "Transportar trabajadores agrícolas cae en la ley federal MSPA, que tiene excepciones y reglas de vehículo, seguro y contratista que hay que interpretar; el propio catálogo duda de si dejarlo. Son trabajadores vulnerables y hay riesgo de tocar temas migratorios. Se queda apagado hasta que lo revise un abogado."
+     "porque": "Llevar trabajadores agrícolas a su trabajo cae en la ley federal MSPA, que tiene excepciones y reglas propias de vehículo, seguro y contratista que hay que interpretar. Por eso este servicio queda apagado hasta que lo revise un abogado.",
+     "razon": "Transportar trabajadores agrícolas cae en la ley federal MSPA, que tiene excepciones y reglas de vehículo, seguro y contratista que hay que interpretar; el propio catálogo duda de si dejarlo. Son trabajadores vulnerables y hay riesgo de tocar temas migratorios. Se queda apagado hasta que lo revise un abogado.",
+     "porque_interno": "Transportar trabajadores agrícolas cae en la ley federal MSPA, que tiene excepciones y reglas de vehículo, seguro y contratista que hay que interpretar; el propio catálogo duda de si dejarlo. Son trabajadores vulnerables y hay riesgo de tocar temas migratorios. Se queda apagado hasta que lo revise un abogado."
     }
    },
    {
@@ -8385,6 +8869,15 @@
        "marcas": [
         "despacho"
        ]
+      },
+      "attrs": {
+       "pax": 4
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "No hay una licencia clara que mostrar: el chofer maneja el carro del cliente, y cada estado decide si eso necesita un permiso de transporte. Además hay que interpretar quién responde y qué seguro cubre si hay un choque, sobre todo con clientes que han tomado. Por eso queda apagado hasta que lo revise un abogado.",
+       "razon": "No hay una licencia clara que mostrar: el chofer maneja el carro del cliente, y cada estado decide si eso necesita autoridad de transporte (PUC u otra). Además, hay que interpretar la ley para saber quién responde y qué seguro cubre si hay un choque, y el servicio va pegado a clientes que han tomado. Eso le toca a un abogado; queda apagado hasta su revisión.",
+       "porque_interno": "No hay una licencia clara que mostrar: el chofer maneja el carro del cliente, y cada estado decide si eso necesita autoridad de transporte (PUC u otra). Además, hay que interpretar la ley para saber quién responde y qué seguro cubre si hay un choque, y el servicio va pegado a clientes que han tomado. Eso le toca a un abogado; queda apagado hasta su revisión."
       }
      },
      {
@@ -8408,6 +8901,15 @@
        "marcas": [
         "despacho"
        ]
+      },
+      "attrs": {
+       "pax": 4
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "No hay una licencia clara que mostrar: el chofer maneja el carro del cliente, y cada estado decide si eso necesita un permiso de transporte. Además hay que interpretar quién responde y qué seguro cubre si hay un choque, sobre todo con clientes que han tomado. Por eso queda apagado hasta que lo revise un abogado.",
+       "razon": "No hay una licencia clara que mostrar: el chofer maneja el carro del cliente, y cada estado decide si eso necesita autoridad de transporte (PUC u otra). Además, hay que interpretar la ley para saber quién responde y qué seguro cubre si hay un choque, y el servicio va pegado a clientes que han tomado. Eso le toca a un abogado; queda apagado hasta su revisión.",
+       "porque_interno": "No hay una licencia clara que mostrar: el chofer maneja el carro del cliente, y cada estado decide si eso necesita autoridad de transporte (PUC u otra). Además, hay que interpretar la ley para saber quién responde y qué seguro cubre si hay un choque, y el servicio va pegado a clientes que han tomado. Eso le toca a un abogado; queda apagado hasta su revisión."
       }
      },
      {
@@ -8428,6 +8930,15 @@
       ],
       "fuera": {
        "seccion": "Conductor"
+      },
+      "attrs": {
+       "pax": 4
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "No hay una licencia clara que mostrar: el chofer maneja el carro del cliente, y cada estado decide si eso necesita un permiso de transporte. Además hay que interpretar quién responde y qué seguro cubre si hay un choque, sobre todo con clientes que han tomado. Por eso queda apagado hasta que lo revise un abogado.",
+       "razon": "No hay una licencia clara que mostrar: el chofer maneja el carro del cliente, y cada estado decide si eso necesita autoridad de transporte (PUC u otra). Además, hay que interpretar la ley para saber quién responde y qué seguro cubre si hay un choque, y el servicio va pegado a clientes que han tomado. Eso le toca a un abogado; queda apagado hasta su revisión.",
+       "porque_interno": "No hay una licencia clara que mostrar: el chofer maneja el carro del cliente, y cada estado decide si eso necesita autoridad de transporte (PUC u otra). Además, hay que interpretar la ley para saber quién responde y qué seguro cubre si hay un choque, y el servicio va pegado a clientes que han tomado. Eso le toca a un abogado; queda apagado hasta su revisión."
       }
      },
      {
@@ -8448,6 +8959,15 @@
       ],
       "fuera": {
        "seccion": "Conductor"
+      },
+      "attrs": {
+       "pax": 4
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "No hay una licencia clara que mostrar: el chofer maneja el carro del cliente, y cada estado decide si eso necesita un permiso de transporte. Además hay que interpretar quién responde y qué seguro cubre si hay un choque, sobre todo con clientes que han tomado. Por eso queda apagado hasta que lo revise un abogado.",
+       "razon": "No hay una licencia clara que mostrar: el chofer maneja el carro del cliente, y cada estado decide si eso necesita autoridad de transporte (PUC u otra). Además, hay que interpretar la ley para saber quién responde y qué seguro cubre si hay un choque, y el servicio va pegado a clientes que han tomado. Eso le toca a un abogado; queda apagado hasta su revisión.",
+       "porque_interno": "No hay una licencia clara que mostrar: el chofer maneja el carro del cliente, y cada estado decide si eso necesita autoridad de transporte (PUC u otra). Además, hay que interpretar la ley para saber quién responde y qué seguro cubre si hay un choque, y el servicio va pegado a clientes que han tomado. Eso le toca a un abogado; queda apagado hasta su revisión."
       }
      },
      {
@@ -8468,6 +8988,15 @@
       ],
       "fuera": {
        "seccion": "Conductor"
+      },
+      "attrs": {
+       "pax": 4
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "No hay una licencia clara que mostrar: el chofer maneja el carro del cliente, y cada estado decide si eso necesita un permiso de transporte. Además hay que interpretar quién responde y qué seguro cubre si hay un choque, sobre todo con clientes que han tomado. Por eso queda apagado hasta que lo revise un abogado.",
+       "razon": "No hay una licencia clara que mostrar: el chofer maneja el carro del cliente, y cada estado decide si eso necesita autoridad de transporte (PUC u otra). Además, hay que interpretar la ley para saber quién responde y qué seguro cubre si hay un choque, y el servicio va pegado a clientes que han tomado. Eso le toca a un abogado; queda apagado hasta su revisión.",
+       "porque_interno": "No hay una licencia clara que mostrar: el chofer maneja el carro del cliente, y cada estado decide si eso necesita autoridad de transporte (PUC u otra). Además, hay que interpretar la ley para saber quién responde y qué seguro cubre si hay un choque, y el servicio va pegado a clientes que han tomado. Eso le toca a un abogado; queda apagado hasta su revisión."
       }
      }
     ],
@@ -8516,8 +9045,8 @@
        "preguntas": [],
        "fuera": {
         "seccion": "Extras",
-        "forma": "unid",
-        "extra": true
+        "extra": true,
+        "forma_lista": "unid"
        }
       },
       {
@@ -8533,8 +9062,8 @@
        "preguntas": [],
        "fuera": {
         "seccion": "Extras",
-        "forma": "fijo",
-        "extra": true
+        "extra": true,
+        "forma_lista": "fijo"
        }
       }
      ],
@@ -8547,8 +9076,9 @@
     },
     "control": {
      "grupo": "abogado",
-     "porque": "No hay una licencia clara que mostrar: el chofer maneja el carro del cliente, y cada estado decide si eso necesita autoridad de transporte (PUC u otra). Además, hay que interpretar la ley para saber quién responde y qué seguro cubre si hay un choque, y el servicio va pegado a clientes que han tomado. Eso le toca a un abogado; queda apagado hasta su revisión.",
-     "razon": "No hay una licencia clara que mostrar: el chofer maneja el carro del cliente, y cada estado decide si eso necesita autoridad de transporte (PUC u otra). Además, hay que interpretar la ley para saber quién responde y qué seguro cubre si hay un choque, y el servicio va pegado a clientes que han tomado. Eso le toca a un abogado; queda apagado hasta su revisión."
+     "porque": "No hay una licencia clara que mostrar: el chofer maneja el carro del cliente, y cada estado decide si eso necesita un permiso de transporte. Además hay que interpretar quién responde y qué seguro cubre si hay un choque, sobre todo con clientes que han tomado. Por eso queda apagado hasta que lo revise un abogado.",
+     "razon": "No hay una licencia clara que mostrar: el chofer maneja el carro del cliente, y cada estado decide si eso necesita autoridad de transporte (PUC u otra). Además, hay que interpretar la ley para saber quién responde y qué seguro cubre si hay un choque, y el servicio va pegado a clientes que han tomado. Eso le toca a un abogado; queda apagado hasta su revisión.",
+     "porque_interno": "No hay una licencia clara que mostrar: el chofer maneja el carro del cliente, y cada estado decide si eso necesita autoridad de transporte (PUC u otra). Además, hay que interpretar la ley para saber quién responde y qué seguro cubre si hay un choque, y el servicio va pegado a clientes que han tomado. Eso le toca a un abogado; queda apagado hasta su revisión."
     }
    }
   ]

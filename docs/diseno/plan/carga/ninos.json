@@ -334,7 +334,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Por día",
-       "forma": "fecha",
        "grupos": [
         {
          "k": "edad_cuidado",
@@ -344,7 +343,8 @@
        ],
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "fecha"
       }
      },
      {
@@ -360,10 +360,10 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Por día",
-       "forma": "fecha",
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "fecha"
       }
      }
     ],
@@ -636,7 +636,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Por día",
-       "forma": "fecha",
        "grupos": [
         {
          "k": "edad_cuidado",
@@ -646,7 +645,8 @@
        ],
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "fecha"
       }
      },
      {
@@ -662,10 +662,10 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Por día",
-       "forma": "fecha",
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "fecha"
       }
      }
     ]
@@ -1090,10 +1090,10 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Por día",
-       "forma": "fecha",
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "fecha"
       }
      }
     ],
@@ -1298,7 +1298,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Head Start y Pre-K",
-       "forma": "free",
        "marcas": [
         "licencia"
        ],
@@ -1307,7 +1306,8 @@
          "ambito": "US",
          "regla": "Head Start es un programa federal (HHS) gratuito de educación temprana para niños de 3 a 5 años que cumplen los requisitos."
         }
-       ]
+       ],
+       "forma_lista": "free"
       }
      },
      {
@@ -1323,7 +1323,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Head Start y Pre-K",
-       "forma": "free",
        "marcas": [
         "licencia"
        ],
@@ -1332,7 +1331,8 @@
          "ambito": "US",
          "regla": "Early Head Start es un programa federal (HHS) gratuito de educación temprana para bebés y niños hasta 3 años que cumplen los requisitos."
         }
-       ]
+       ],
+       "forma_lista": "free"
       }
      },
      {
@@ -1348,7 +1348,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Head Start y Pre-K",
-       "forma": "free",
        "marcas": [
         "licencia"
        ],
@@ -1365,7 +1364,8 @@
           }
          }
         }
-       ]
+       ],
+       "forma_lista": "free"
       }
      },
      {
@@ -1381,7 +1381,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Edad escolar",
-       "forma": "fecha",
        "marcas": [
         "licencia",
         "subsidio"
@@ -1401,7 +1400,8 @@
           }
          }
         }
-       ]
+       ],
+       "forma_lista": "fecha"
       }
      }
     ],
@@ -1556,7 +1556,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Noche",
-       "forma": "fecha",
        "grupos": [
         {
          "k": "edad_cuidado",
@@ -1566,7 +1565,8 @@
        ],
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "fecha"
       }
      },
      {
@@ -1582,7 +1582,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Fin de semana",
-       "forma": "fecha",
        "grupos": [
         {
          "k": "edad_cuidado",
@@ -1592,7 +1591,8 @@
        ],
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "fecha"
       }
      },
      {
@@ -1608,7 +1608,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Fin de semana",
-       "forma": "fecha",
        "grupos": [
         {
          "k": "edad_cuidado",
@@ -1618,7 +1617,8 @@
        ],
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "fecha"
       }
      }
     ]
@@ -1857,10 +1857,10 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Por horas",
-       "forma": "free",
        "marcas": [
         "domicilio"
-       ]
+       ],
+       "forma_lista": "free"
       }
      },
      {
@@ -1876,7 +1876,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "desde",
        "extra": true,
        "grupos": [
         {
@@ -1887,7 +1886,8 @@
        ],
        "marcas": [
         "domicilio"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      }
     ]
@@ -2090,7 +2090,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Casos especiales",
-       "forma": "fecha",
        "grupos": [
         {
          "k": "ninos",
@@ -2100,7 +2099,8 @@
        ],
        "marcas": [
         "domicilio"
-       ]
+       ],
+       "forma_lista": "fecha"
       }
      },
      {
@@ -2116,10 +2116,10 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Jornada",
-       "forma": "free",
        "marcas": [
         "domicilio"
-       ]
+       ],
+       "forma_lista": "free"
       }
      },
      {
@@ -2135,7 +2135,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "desde",
        "extra": true,
        "grupos": [
         {
@@ -2146,7 +2145,8 @@
        ],
        "marcas": [
         "domicilio"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      }
     ]
@@ -2357,14 +2357,14 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Por día",
-       "forma": "fecha",
        "grupos": [
         {
          "k": "edad_nino",
          "es": "Edad del niño",
          "en": "Child age"
         }
-       ]
+       ],
+       "forma_lista": "fecha"
       }
      },
      {
@@ -2380,7 +2380,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Por día",
-       "forma": "fecha"
+       "forma_lista": "fecha"
       }
      },
      {
@@ -2401,7 +2401,7 @@
       ],
       "fuera": {
        "seccion": "Por día",
-       "forma": "fecha"
+       "forma_lista": "fecha"
       }
      }
     ],
@@ -2414,7 +2414,7 @@
    },
    "control": {
     "grupo": "permiso",
-    "porque": "El cuidado antes y después de la escuela se resuelve con la licencia de cuidado infantil del estado; sin licencia verificada no aparece, sin entrar a interpretar las exenciones.",
+    "porque": "El cuidado antes y después de la escuela pide la licencia de cuidado infantil del estado; se muestra solo con esa licencia verificada.",
     "permiso": {
      "tipo": "licencia de cuidado infantil del estado para edad escolar, vigente",
      "reglas": [
@@ -2427,7 +2427,8 @@
     },
     "razon": "El cuidado antes y después de la escuela se resuelve con la licencia de cuidado infantil del estado; sin licencia verificada no aparece, sin entrar a interpretar las exenciones.",
     "tipo_permiso": "licencia de cuidado infantil del estado para edad escolar, vigente",
-    "ambito": "PA"
+    "ambito": "PA",
+    "porque_interno": "El cuidado antes y después de la escuela se resuelve con la licencia de cuidado infantil del estado; sin licencia verificada no aparece, sin entrar a interpretar las exenciones."
    }
   },
   {
@@ -2725,14 +2726,14 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Por día",
-       "forma": "fecha",
        "grupos": [
         {
          "k": "jornada",
          "es": "Horario",
          "en": "Schedule"
         }
-       ]
+       ],
+       "forma_lista": "fecha"
       }
      }
     ]
@@ -2901,14 +2902,14 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Por día",
-       "forma": "fecha",
        "grupos": [
         {
          "k": "jornada",
          "es": "Horario",
          "en": "Schedule"
         }
-       ]
+       ],
+       "forma_lista": "fecha"
       }
      },
      {
@@ -2924,7 +2925,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Por día",
-       "forma": "fecha"
+       "forma_lista": "fecha"
       }
      }
     ]
@@ -3180,7 +3181,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Tutoría",
-       "forma": "cons"
+       "forma_lista": "cons"
       }
      },
      {
@@ -3196,14 +3197,14 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Paquetes",
-       "forma": "pack",
        "grupos": [
         {
          "k": "materia",
          "es": "Materia",
          "en": "Subject"
         }
-       ]
+       ],
+       "forma_lista": "pack"
       }
      }
     ]
@@ -3238,6 +3239,10 @@
      "preguntas": [],
      "fuera": {
       "seccion": "Programas bilingües"
+     },
+     "attrs": {
+      "sem": 8,
+      "dep": 0
      }
     },
     {
@@ -3258,6 +3263,10 @@
      ],
      "fuera": {
       "seccion": "Programas bilingües"
+     },
+     "attrs": {
+      "sem": 10,
+      "dep": 0
      }
     },
     {
@@ -3280,6 +3289,10 @@
         "en": "Level"
        }
       ]
+     },
+     "attrs": {
+      "sem": 8,
+      "dep": 0
      }
     },
     {
@@ -3307,6 +3320,10 @@
         "en": "Level"
        }
       ]
+     },
+     "attrs": {
+      "sem": 10,
+      "dep": 0
      }
     },
     {
@@ -3329,6 +3346,10 @@
         "en": "Child age"
        }
       ]
+     },
+     "attrs": {
+      "sem": 10,
+      "dep": 0
      }
     },
     {
@@ -3549,6 +3570,11 @@
         "en": "Level"
        }
       ]
+     },
+     "attrs": {
+      "sem": 16,
+      "dep": 0,
+      "team": false
      }
     }
    ],
@@ -3610,14 +3636,14 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Paquetes",
-       "forma": "pack",
        "grupos": [
         {
          "k": "edad_nino",
          "es": "Edad del niño",
          "en": "Child age"
         }
-       ]
+       ],
+       "forma_lista": "pack"
       }
      },
      {
@@ -3638,14 +3664,14 @@
       ],
       "fuera": {
        "seccion": "Fiestas y grupos",
-       "forma": "pack",
        "grupos": [
         {
          "k": "invitados",
          "es": "Niños en la fiesta",
          "en": "Kids at the party"
         }
-       ]
+       ],
+       "forma_lista": "pack"
       }
      }
     ]
@@ -3688,6 +3714,11 @@
         "en": "Child age"
        }
       ]
+     },
+     "attrs": {
+      "sem": 10,
+      "dep": 0,
+      "team": false
      }
     },
     {
@@ -3710,6 +3741,11 @@
         "en": "Child age"
        }
       ]
+     },
+     "attrs": {
+      "sem": 8,
+      "dep": 0,
+      "team": false
      }
     },
     {
@@ -3732,6 +3768,11 @@
         "en": "Level"
        }
       ]
+     },
+     "attrs": {
+      "sem": 16,
+      "dep": 0,
+      "team": false
      }
     },
     {
@@ -3896,14 +3937,14 @@
       ],
       "fuera": {
        "seccion": "Equipos y competencias",
-       "forma": "fecha",
        "grupos": [
         {
          "k": "edad_nino",
          "es": "Edad del niño",
          "en": "Child age"
         }
-       ]
+       ],
+       "forma_lista": "fecha"
       }
      },
      {
@@ -3919,14 +3960,14 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Talleres y clínicas",
-       "forma": "fecha",
        "grupos": [
         {
          "k": "jornada",
          "es": "Horario",
          "en": "Schedule"
         }
-       ]
+       ],
+       "forma_lista": "fecha"
       }
      },
      {
@@ -3942,14 +3983,14 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Paquetes",
-       "forma": "pack",
        "grupos": [
         {
          "k": "nivel",
          "es": "Nivel",
          "en": "Level"
         }
-       ]
+       ],
+       "forma_lista": "pack"
       }
      }
     ]
@@ -3992,6 +4033,11 @@
         "en": "Child age"
        }
       ]
+     },
+     "attrs": {
+      "sem": 12,
+      "dep": 0,
+      "team": false
      }
     },
     {
@@ -4014,6 +4060,11 @@
         "en": "Level"
        }
       ]
+     },
+     "attrs": {
+      "sem": 16,
+      "dep": 0,
+      "team": false
      }
     },
     {
@@ -4115,6 +4166,10 @@
         "en": "Level"
        }
       ]
+     },
+     "attrs": {
+      "sem": 10,
+      "dep": 0
      }
     },
     {
@@ -4219,14 +4274,14 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Paquetes",
-       "forma": "pack",
        "grupos": [
         {
          "k": "nivel",
          "es": "Nivel",
          "en": "Level"
         }
-       ]
+       ],
+       "forma_lista": "pack"
       }
      }
     ]
@@ -4269,6 +4324,11 @@
         "en": "Child age"
        }
       ]
+     },
+     "attrs": {
+      "sem": 10,
+      "dep": 0,
+      "team": false
      }
     },
     {
@@ -4291,6 +4351,11 @@
         "en": "Level"
        }
       ]
+     },
+     "attrs": {
+      "sem": 16,
+      "dep": 0,
+      "team": false
      }
     },
     {
@@ -4450,14 +4515,14 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Talleres y clínicas",
-       "forma": "fecha",
        "grupos": [
         {
          "k": "jornada",
          "es": "Horario",
          "en": "Schedule"
         }
-       ]
+       ],
+       "forma_lista": "fecha"
       }
      },
      {
@@ -4473,14 +4538,14 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Paquetes",
-       "forma": "pack",
        "grupos": [
         {
          "k": "nivel",
          "es": "Nivel",
          "en": "Level"
         }
-       ]
+       ],
+       "forma_lista": "pack"
       }
      }
     ]
@@ -4747,6 +4812,11 @@
         "en": "Level"
        }
       ]
+     },
+     "attrs": {
+      "sem": 16,
+      "dep": 0,
+      "team": false
      }
     }
    ],
@@ -4803,14 +4873,14 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Talleres y clínicas",
-       "forma": "fecha",
        "grupos": [
         {
          "k": "edad_nino",
          "es": "Edad del niño",
          "en": "Child age"
         }
-       ]
+       ],
+       "forma_lista": "fecha"
       }
      },
      {
@@ -4831,7 +4901,7 @@
       ],
       "fuera": {
        "seccion": "Talleres y clínicas",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       }
      }
     ]
@@ -4883,6 +4953,10 @@
         "en": "Times per week"
        }
       ]
+     },
+     "attrs": {
+      "sem": 8,
+      "dep": 0
      }
     },
     {
@@ -4915,6 +4989,10 @@
         "en": "Times per week"
        }
       ]
+     },
+     "attrs": {
+      "sem": 8,
+      "dep": 0
      }
     },
     {
@@ -4937,6 +5015,10 @@
         "en": "Times per week"
        }
       ]
+     },
+     "attrs": {
+      "sem": 6,
+      "dep": 0
      }
     },
     {
@@ -4964,6 +5046,10 @@
         "en": "Level"
        }
       ]
+     },
+     "attrs": {
+      "sem": 8,
+      "dep": 0
      }
     },
     {
@@ -5026,6 +5112,11 @@
         "en": "Level"
        }
       ]
+     },
+     "attrs": {
+      "sem": 16,
+      "dep": 0,
+      "team": false
      }
     }
    ],
@@ -5087,7 +5178,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Paquetes",
-       "forma": "pack"
+       "forma_lista": "pack"
       }
      },
      {
@@ -5103,14 +5194,14 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Talleres y clínicas",
-       "forma": "fecha",
        "grupos": [
         {
          "k": "edad_nino",
          "es": "Edad del niño",
          "en": "Child age"
         }
-       ]
+       ],
+       "forma_lista": "fecha"
       }
      },
      {
@@ -5126,14 +5217,14 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Talleres y clínicas",
-       "forma": "fecha",
        "grupos": [
         {
          "k": "nivel",
          "es": "Nivel",
          "en": "Level"
         }
-       ]
+       ],
+       "forma_lista": "fecha"
       }
      }
     ]
@@ -5384,6 +5475,10 @@
      "preguntas": [],
      "fuera": {
       "seccion": "Recitales y eventos"
+     },
+     "attrs": {
+      "sem": 8,
+      "dep": 0
      }
     },
     {
@@ -5406,6 +5501,11 @@
         "en": "Level"
        }
       ]
+     },
+     "attrs": {
+      "sem": 30,
+      "dep": 0,
+      "team": false
      }
     }
    ],
@@ -5471,7 +5571,7 @@
       ],
       "fuera": {
        "seccion": "Recitales y eventos",
-       "forma": "pack"
+       "forma_lista": "pack"
       }
      }
     ]
@@ -5644,6 +5744,10 @@
         "en": "Child age"
        }
       ]
+     },
+     "attrs": {
+      "sem": 12,
+      "dep": 0
      }
     },
     {
@@ -5711,6 +5815,10 @@
      "preguntas": [],
      "fuera": {
       "seccion": "Recitales y eventos"
+     },
+     "attrs": {
+      "sem": 8,
+      "dep": 0
      }
     }
    ],
@@ -5766,10 +5874,10 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Sueltas y privadas",
-       "forma": "free",
        "marcas": [
         "prueba_gratis"
-       ]
+       ],
+       "forma_lista": "free"
       }
      }
     ]
@@ -5867,6 +5975,10 @@
         "en": "Child age"
        }
       ]
+     },
+     "attrs": {
+      "sem": 6,
+      "dep": 0
      }
     },
     {
@@ -5988,14 +6100,14 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Talleres y clínicas",
-       "forma": "fecha",
        "grupos": [
         {
          "k": "edad_nino",
          "es": "Edad del niño",
          "en": "Child age"
         }
-       ]
+       ],
+       "forma_lista": "fecha"
       }
      },
      {
@@ -6011,14 +6123,14 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Talleres y clínicas",
-       "forma": "fecha",
        "grupos": [
         {
          "k": "ninos",
          "es": "Niños",
          "en": "Children"
         }
-       ]
+       ],
+       "forma_lista": "fecha"
       }
      },
      {
@@ -6039,14 +6151,14 @@
       ],
       "fuera": {
        "seccion": "Fiestas y grupos",
-       "forma": "pack",
        "grupos": [
         {
          "k": "invitados",
          "es": "Niños en la fiesta",
          "en": "Kids at the party"
         }
-       ]
+       ],
+       "forma_lista": "pack"
       }
      }
     ]
@@ -6109,14 +6221,14 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Cortes",
-       "forma": "fijo",
        "grupos": [
         {
          "k": "edad_nino",
          "es": "Edad del niño",
          "en": "Child age"
         }
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -6132,14 +6244,14 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Cortes",
-       "forma": "fijo",
        "grupos": [
         {
          "k": "tipo_fade",
          "es": "Tipo de fade",
          "en": "Fade type"
         }
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -6160,7 +6272,7 @@
       ],
       "fuera": {
        "seccion": "Cortes",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       }
      },
      {
@@ -6176,7 +6288,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Cortes",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       }
      },
      {
@@ -6192,14 +6304,14 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Cortes",
-       "forma": "fijo",
        "grupos": [
         {
          "k": "largo",
          "es": "Largo del cabello",
          "en": "Hair length"
         }
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -6215,14 +6327,14 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Cortes",
-       "forma": "fijo",
        "grupos": [
         {
          "k": "largo",
          "es": "Largo del cabello",
          "en": "Hair length"
         }
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -6238,7 +6350,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Cortes",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       }
      },
      {
@@ -6254,14 +6366,14 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Cortes",
-       "forma": "fijo",
        "grupos": [
         {
          "k": "largo",
          "es": "Largo del cabello",
          "en": "Hair length"
         }
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -6282,14 +6394,14 @@
       ],
       "fuera": {
        "seccion": "Cortes",
-       "forma": "desde",
        "grupos": [
         {
          "k": "personas",
          "es": "Personas",
          "en": "People"
         }
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -6305,7 +6417,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Cortes",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       }
      },
      {
@@ -6321,9 +6433,9 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "fijo",
        "extra": true,
-       "alias": "Líneas, diseños"
+       "alias": "Líneas, diseños",
+       "forma_lista": "fijo"
       }
      },
      {
@@ -6339,8 +6451,8 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "fijo",
-       "extra": true
+       "extra": true,
+       "forma_lista": "fijo"
       }
      }
     ]
@@ -6442,7 +6554,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Entradas",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       }
      },
      {
@@ -6458,14 +6570,14 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Entradas",
-       "forma": "fijo",
        "grupos": [
         {
          "k": "ninos",
          "es": "Niños",
          "en": "Children"
         }
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -6481,14 +6593,14 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Entradas",
-       "forma": "fijo",
        "grupos": [
         {
          "k": "ninos",
          "es": "Niños",
          "en": "Children"
         }
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -6504,7 +6616,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Pases",
-       "forma": "pack"
+       "forma_lista": "pack"
       }
      },
      {
@@ -6525,14 +6637,14 @@
       ],
       "fuera": {
        "seccion": "Fiestas y grupos",
-       "forma": "pack",
        "grupos": [
         {
          "k": "invitados",
          "es": "Niños en la fiesta",
          "en": "Kids at the party"
         }
-       ]
+       ],
+       "forma_lista": "pack"
       }
      },
      {
@@ -6548,7 +6660,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Fiestas y grupos",
-       "forma": "desde",
        "grupos": [
         {
          "k": "horas",
@@ -6560,7 +6671,8 @@
          "es": "Niños en la fiesta",
          "en": "Kids at the party"
         }
-       ]
+       ],
+       "forma_lista": "desde"
       }
      }
     ]
@@ -6645,14 +6757,14 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Entradas",
-       "forma": "fijo",
        "grupos": [
         {
          "k": "ninos",
          "es": "Niños",
          "en": "Children"
         }
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -6668,14 +6780,14 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Entradas",
-       "forma": "fijo",
        "grupos": [
         {
          "k": "ninos",
          "es": "Niños",
          "en": "Children"
         }
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -6691,14 +6803,14 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Entradas",
-       "forma": "fijo",
        "grupos": [
         {
          "k": "ninos",
          "es": "Niños",
          "en": "Children"
         }
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -6714,7 +6826,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Pases",
-       "forma": "pack"
+       "forma_lista": "pack"
       }
      },
      {
@@ -6735,14 +6847,14 @@
       ],
       "fuera": {
        "seccion": "Fiestas y grupos",
-       "forma": "pack",
        "grupos": [
         {
          "k": "invitados",
          "es": "Niños en la fiesta",
          "en": "Kids at the party"
         }
-       ]
+       ],
+       "forma_lista": "pack"
       }
      },
      {
@@ -6758,14 +6870,14 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Fiestas y grupos",
-       "forma": "desde",
        "grupos": [
         {
          "k": "invitados",
          "es": "Niños en la fiesta",
          "en": "Kids at the party"
         }
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -6781,8 +6893,8 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "fijo",
-       "extra": true
+       "extra": true,
+       "forma_lista": "fijo"
       }
      }
     ]
@@ -6863,7 +6975,6 @@
       ],
       "fuera": {
        "seccion": "Animación",
-       "forma": "pack",
        "grupos": [
         {
          "k": "horas",
@@ -6878,7 +6989,8 @@
        ],
        "marcas": [
         "domicilio"
-       ]
+       ],
+       "forma_lista": "pack"
       }
      },
      {
@@ -6899,7 +7011,6 @@
       ],
       "fuera": {
        "seccion": "Animación",
-       "forma": "desde",
        "grupos": [
         {
          "k": "horas",
@@ -6914,7 +7025,8 @@
        ],
        "marcas": [
         "domicilio"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -6930,7 +7042,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Animación",
-       "forma": "desde",
        "grupos": [
         {
          "k": "horas",
@@ -6945,7 +7056,8 @@
        ],
        "marcas": [
         "domicilio"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -6966,7 +7078,6 @@
       ],
       "fuera": {
        "seccion": "Animación",
-       "forma": "desde",
        "grupos": [
         {
          "k": "invitados",
@@ -6976,7 +7087,8 @@
        ],
        "marcas": [
         "domicilio"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -6992,7 +7104,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Animación",
-       "forma": "desde",
        "grupos": [
         {
          "k": "invitados",
@@ -7002,7 +7113,8 @@
        ],
        "marcas": [
         "domicilio"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -7023,7 +7135,6 @@
       ],
       "fuera": {
        "seccion": "Juegos y decoración",
-       "forma": "desde",
        "grupos": [
         {
          "k": "invitados",
@@ -7033,7 +7144,8 @@
        ],
        "marcas": [
         "domicilio"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -7054,10 +7166,10 @@
       ],
       "fuera": {
        "seccion": "Juegos y decoración",
-       "forma": "desde",
        "marcas": [
         "domicilio"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -7078,7 +7190,6 @@
       ],
       "fuera": {
        "seccion": "Rentas",
-       "forma": "desde",
        "grupos": [
         {
          "k": "tipo_inflable",
@@ -7094,11 +7205,12 @@
        "marcas": [
         "domicilio"
        ],
-       "alias": "Brincolín"
+       "alias": "Brincolín",
+       "forma_lista": "desde"
       },
       "control": {
        "grupo": "permiso",
-       "porque": "La duda se resuelve con el registro o la inspección estatal de inflables y su seguro; no hace falta interpretar la ley.",
+       "porque": "Rentar inflables puede pedir registro o inspección estatal de los juegos y un seguro de responsabilidad vigente; se muestra solo con ese permiso verificado.",
        "permiso": {
         "tipo": "registro o inspección estatal de inflables y juegos de diversión, con seguro de responsabilidad vigente",
         "reglas": [
@@ -7111,7 +7223,8 @@
        },
        "razon": "La duda se resuelve con el registro o la inspección estatal de inflables y su seguro; no hace falta interpretar la ley.",
        "tipo_permiso": "registro o inspección estatal de inflables y juegos de diversión, con seguro de responsabilidad vigente",
-       "ambito": "PA"
+       "ambito": "PA",
+       "porque_interno": "La duda se resuelve con el registro o la inspección estatal de inflables y su seguro; no hace falta interpretar la ley."
       }
      },
      {
@@ -7127,7 +7240,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Rentas",
-       "forma": "desde",
        "grupos": [
         {
          "k": "invitados",
@@ -7137,7 +7249,8 @@
        ],
        "marcas": [
         "domicilio"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -7153,10 +7266,10 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Rentas",
-       "forma": "desde",
        "marcas": [
         "domicilio"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -7172,8 +7285,8 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "fijo",
-       "extra": true
+       "extra": true,
+       "forma_lista": "fijo"
       }
      },
      {
@@ -7189,7 +7302,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "desde",
        "extra": true,
        "grupos": [
         {
@@ -7200,7 +7312,8 @@
        ],
        "marcas": [
         "domicilio"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      }
     ]
@@ -7211,9 +7324,7 @@
    "nombre": "Renta de artículos de bebé",
    "familia": "servicios",
    "cta": "pedir",
-   "kinds": [
-    "fecha"
-   ],
+   "kinds": [],
    "ask": {
     "ubic": "opt"
    },
@@ -7255,7 +7366,131 @@
     "dudas": [
      "¿La silla de carro rentada se acepta como sugerido, o se deja fuera por su historial de uso y vencimiento?"
     ],
-    "apagado_abogado": [
+    "apagado_abogado": [],
+    "servicios_sin_forma": [
+     {
+      "key": "cuna_portatil",
+      "es": "Cuna portátil",
+      "en": "Portable crib",
+      "desc": {
+       "es": "Cuna portátil plegable para dormir en casa de familia o en un viaje.",
+       "en": "Foldable portable crib for sleeping at a relative's home or on a trip."
+      },
+      "kind": "fecha",
+      "dur": null,
+      "preguntas": [],
+      "fuera": {
+       "seccion": "Para dormir y pasear",
+       "grupos": [
+        {
+         "k": "tiempo_renta",
+         "es": "Tiempo de renta",
+         "en": "Rental time"
+        }
+       ],
+       "alias": "Pack and play",
+       "forma_lista": "fecha"
+      },
+      "control": {
+       "grupo": "normal",
+       "porque": "Rentar cunas no pide un permiso; se muestra con un aviso para que la familia revise el modelo, la norma federal vigente y los retiros del mercado.",
+       "aviso": {
+        "es": "Antes de rentarla, pregunta al negocio el modelo y el año de la cuna, y revisa que cumpla la norma federal vigente y no tenga retiros del mercado.",
+        "en": "Before renting, ask the business for the crib's model and year, and check that it meets the current federal standard and has no recalls."
+       },
+       "razon": "El fundador puso las cunas como ejemplo de lo marcado de más; no hay permiso que mostrar y basta un texto prudente sobre la norma federal y los retiros.",
+       "porque_interno": "El fundador puso las cunas como ejemplo de lo marcado de más; no hay permiso que mostrar y basta un texto prudente sobre la norma federal y los retiros."
+      }
+     },
+     {
+      "key": "silla_alta",
+      "es": "Silla alta",
+      "en": "High chair",
+      "desc": {
+       "es": "Silla alta para que el bebé coma en la mesa durante tu visita.",
+       "en": "High chair so the baby can eat at the table during your stay."
+      },
+      "kind": "fecha",
+      "dur": null,
+      "preguntas": [],
+      "fuera": {
+       "seccion": "Para la casa y el viaje",
+       "grupos": [
+        {
+         "k": "tiempo_renta",
+         "es": "Tiempo de renta",
+         "en": "Rental time"
+        }
+       ],
+       "forma_lista": "fecha"
+      }
+     },
+     {
+      "key": "corral_de_juego",
+      "es": "Corral de juego",
+      "en": "Play yard",
+      "desc": {
+       "es": "Corral plegable para que el bebé juegue en un espacio cerrado.",
+       "en": "Foldable play yard so the baby can play in a closed space."
+      },
+      "kind": "fecha",
+      "dur": null,
+      "preguntas": [],
+      "fuera": {
+       "seccion": "Para la casa y el viaje",
+       "grupos": [
+        {
+         "k": "tiempo_renta",
+         "es": "Tiempo de renta",
+         "en": "Rental time"
+        }
+       ],
+       "forma_lista": "fecha"
+      }
+     },
+     {
+      "key": "columpio_de_bebe",
+      "es": "Columpio de bebé",
+      "en": "Baby swing",
+      "desc": {
+       "es": "Columpio de bebé con sonido y movimiento para tenerlo en casa unos días.",
+       "en": "Baby swing with sound and motion to have at home for a few days."
+      },
+      "kind": "fecha",
+      "dur": null,
+      "preguntas": [],
+      "fuera": {
+       "seccion": "Para la casa y el viaje",
+       "grupos": [
+        {
+         "k": "tiempo_renta",
+         "es": "Tiempo de renta",
+         "en": "Rental time"
+        }
+       ],
+       "forma_lista": "fecha"
+      }
+     },
+     {
+      "key": "entrega_e_instalacion",
+      "es": "Entrega e instalación",
+      "en": "Delivery and setup",
+      "desc": {
+       "es": "Entrega y armado del artículo en tu casa o tu hotel, con recogida al terminar la renta.",
+       "en": "Delivery and setup of the item at your home or hotel, with pickup when the rental ends."
+      },
+      "kind": "fijo",
+      "dur": null,
+      "preguntas": [],
+      "fuera": {
+       "seccion": "Extras",
+       "extra": true,
+       "marcas": [
+        "domicilio"
+       ],
+       "forma_lista": "fijo"
+      }
+     },
      {
       "key": "carriola_y_silla_de_carro",
       "es": "Carriola y silla de carro",
@@ -7274,19 +7509,21 @@
       ],
       "fuera": {
        "seccion": "Para dormir y pasear",
-       "forma": "fecha",
        "grupos": [
         {
          "k": "tiempo_renta",
          "es": "Tiempo de renta",
          "en": "Rental time"
         }
-       ]
+       ],
+       "no_carga": "Su forma de cobro («fecha») no es de esta categoría; está apagado con abogado y no entra en la carga.",
+       "forma_lista": "fecha"
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Incluye una silla de carro usada: mismas dudas de norma federal, retiros y responsabilidad; seguridad de menores, va al más estricto.",
-       "razon": "Incluye una silla de carro usada: mismas dudas de norma federal, retiros y responsabilidad; seguridad de menores, va al más estricto."
+       "porque": "Incluye una silla de carro usada, que depende de normas federales y estatales (vencimiento, retiros, historial de choques) y de la responsabilidad del negocio; es seguridad de menores y queda apagado hasta que lo revise un abogado.",
+       "razon": "Incluye una silla de carro usada: mismas dudas de norma federal, retiros y responsabilidad; seguridad de menores, va al más estricto.",
+       "porque_interno": "Incluye una silla de carro usada: mismas dudas de norma federal, retiros y responsabilidad; seguridad de menores, va al más estricto."
       }
      },
      {
@@ -7307,14 +7544,15 @@
       ],
       "fuera": {
        "seccion": "Para dormir y pasear",
-       "forma": "fecha",
        "grupos": [
         {
          "k": "tiempo_renta",
          "es": "Tiempo de renta",
          "en": "Rental time"
         }
-       ]
+       ],
+       "no_carga": "Su forma de cobro («fecha») no es de esta categoría; está apagado con abogado y no entra en la carga.",
+       "forma_lista": "fecha"
       },
       "control": {
        "grupo": "abogado",
@@ -7340,37 +7578,6 @@
       ],
       "fuera": {
        "seccion": "Para la casa y el viaje",
-       "forma": "fecha",
-       "grupos": [
-        {
-         "k": "tiempo_renta",
-         "es": "Tiempo de renta",
-         "en": "Rental time"
-        }
-       ]
-      },
-      "control": {
-       "grupo": "abogado",
-       "porque": "El paquete trae silla de carro usada además de la cuna; por la silla cae en abogado, que es el más estricto.",
-       "razon": "El paquete trae silla de carro usada además de la cuna; por la silla cae en abogado, que es el más estricto."
-      }
-     }
-    ],
-    "servicios_sin_forma": [
-     {
-      "key": "cuna_portatil",
-      "es": "Cuna portátil",
-      "en": "Portable crib",
-      "desc": {
-       "es": "Cuna portátil plegable para dormir en casa de familia o en un viaje.",
-       "en": "Foldable portable crib for sleeping at a relative's home or on a trip."
-      },
-      "kind": "fecha",
-      "dur": null,
-      "preguntas": [],
-      "fuera": {
-       "seccion": "Para dormir y pasear",
-       "forma": "fecha",
        "grupos": [
         {
          "k": "tiempo_renta",
@@ -7378,105 +7585,14 @@
          "en": "Rental time"
         }
        ],
-       "alias": "Pack and play"
+       "no_carga": "Su forma de cobro («fecha») no es de esta categoría; está apagado con abogado y no entra en la carga.",
+       "forma_lista": "fecha"
       },
       "control": {
-       "grupo": "normal",
-       "porque": "El fundador puso las cunas como ejemplo de lo marcado de más; no hay permiso que mostrar y basta un texto prudente sobre la norma federal y los retiros.",
-       "aviso": {
-        "es": "Antes de rentarla, pregunta al negocio el modelo y el año de la cuna, y revisa que cumpla la norma federal vigente y no tenga retiros del mercado.",
-        "en": "Before renting, ask the business for the crib's model and year, and check that it meets the current federal standard and has no recalls."
-       },
-       "razon": "El fundador puso las cunas como ejemplo de lo marcado de más; no hay permiso que mostrar y basta un texto prudente sobre la norma federal y los retiros."
-      }
-     },
-     {
-      "key": "silla_alta",
-      "es": "Silla alta",
-      "en": "High chair",
-      "desc": {
-       "es": "Silla alta para que el bebé coma en la mesa durante tu visita.",
-       "en": "High chair so the baby can eat at the table during your stay."
-      },
-      "kind": "fecha",
-      "dur": null,
-      "preguntas": [],
-      "fuera": {
-       "seccion": "Para la casa y el viaje",
-       "forma": "fecha",
-       "grupos": [
-        {
-         "k": "tiempo_renta",
-         "es": "Tiempo de renta",
-         "en": "Rental time"
-        }
-       ]
-      }
-     },
-     {
-      "key": "corral_de_juego",
-      "es": "Corral de juego",
-      "en": "Play yard",
-      "desc": {
-       "es": "Corral plegable para que el bebé juegue en un espacio cerrado.",
-       "en": "Foldable play yard so the baby can play in a closed space."
-      },
-      "kind": "fecha",
-      "dur": null,
-      "preguntas": [],
-      "fuera": {
-       "seccion": "Para la casa y el viaje",
-       "forma": "fecha",
-       "grupos": [
-        {
-         "k": "tiempo_renta",
-         "es": "Tiempo de renta",
-         "en": "Rental time"
-        }
-       ]
-      }
-     },
-     {
-      "key": "columpio_de_bebe",
-      "es": "Columpio de bebé",
-      "en": "Baby swing",
-      "desc": {
-       "es": "Columpio de bebé con sonido y movimiento para tenerlo en casa unos días.",
-       "en": "Baby swing with sound and motion to have at home for a few days."
-      },
-      "kind": "fecha",
-      "dur": null,
-      "preguntas": [],
-      "fuera": {
-       "seccion": "Para la casa y el viaje",
-       "forma": "fecha",
-       "grupos": [
-        {
-         "k": "tiempo_renta",
-         "es": "Tiempo de renta",
-         "en": "Rental time"
-        }
-       ]
-      }
-     },
-     {
-      "key": "entrega_e_instalacion",
-      "es": "Entrega e instalación",
-      "en": "Delivery and setup",
-      "desc": {
-       "es": "Entrega y armado del artículo en tu casa o tu hotel, con recogida al terminar la renta.",
-       "en": "Delivery and setup of the item at your home or hotel, with pickup when the rental ends."
-      },
-      "kind": "fijo",
-      "dur": null,
-      "preguntas": [],
-      "fuera": {
-       "seccion": "Extras",
-       "forma": "fijo",
-       "extra": true,
-       "marcas": [
-        "domicilio"
-       ]
+       "grupo": "abogado",
+       "porque": "El paquete incluye una silla de carro usada, que depende de normas federales y estatales y de la responsabilidad del negocio; es seguridad de menores y queda apagado hasta que lo revise un abogado.",
+       "razon": "El paquete trae silla de carro usada además de la cuna; por la silla cae en abogado, que es el más estricto.",
+       "porque_interno": "El paquete trae silla de carro usada además de la cuna; por la silla cae en abogado, que es el más estricto."
       }
      }
     ]
@@ -7543,14 +7659,14 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Sesiones",
-       "forma": "fijo",
        "grupos": [
         {
          "k": "formato_fotos",
          "es": "Entrega de fotos",
          "en": "Photo delivery"
         }
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -7566,7 +7682,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Sesiones",
-       "forma": "fijo",
        "grupos": [
         {
          "k": "formato_fotos",
@@ -7578,7 +7693,8 @@
          "es": "Niños",
          "en": "Children"
         }
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -7599,7 +7715,6 @@
       ],
       "fuera": {
        "seccion": "Sesiones",
-       "forma": "fijo",
        "grupos": [
         {
          "k": "formato_fotos",
@@ -7609,7 +7724,8 @@
        ],
        "marcas": [
         "domicilio"
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -7630,7 +7746,6 @@
       ],
       "fuera": {
        "seccion": "Sesiones",
-       "forma": "fijo",
        "grupos": [
         {
          "k": "formato_fotos",
@@ -7638,7 +7753,8 @@
          "en": "Photo delivery"
         }
        ],
-       "alias": "Cake smash"
+       "alias": "Cake smash",
+       "forma_lista": "fijo"
       }
      },
      {
@@ -7659,7 +7775,6 @@
       ],
       "fuera": {
        "seccion": "Sesiones",
-       "forma": "fijo",
        "grupos": [
         {
          "k": "formato_fotos",
@@ -7671,7 +7786,8 @@
          "es": "Niños",
          "en": "Children"
         }
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -7687,14 +7803,14 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Sesiones",
-       "forma": "fijo",
        "grupos": [
         {
          "k": "formato_fotos",
          "es": "Entrega de fotos",
          "en": "Photo delivery"
         }
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -7715,7 +7831,7 @@
       ],
       "fuera": {
        "seccion": "Eventos",
-       "forma": "desde"
+       "forma_lista": "desde"
       }
      },
      {
@@ -7736,7 +7852,6 @@
       ],
       "fuera": {
        "seccion": "Eventos",
-       "forma": "desde",
        "grupos": [
         {
          "k": "horas",
@@ -7746,7 +7861,8 @@
        ],
        "marcas": [
         "domicilio"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -7762,8 +7878,8 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "fijo",
-       "extra": true
+       "extra": true,
+       "forma_lista": "fijo"
       }
      }
     ]
@@ -8004,14 +8120,14 @@
       ],
       "fuera": {
        "seccion": "Evaluaciones",
-       "forma": "cons",
        "grupos": [
         {
          "k": "modalidad",
          "es": "Dónde",
          "en": "Where"
         }
-       ]
+       ],
+       "forma_lista": "cons"
       }
      },
      {
@@ -8027,14 +8143,14 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Evaluaciones",
-       "forma": "cons",
        "grupos": [
         {
          "k": "modalidad",
          "es": "Dónde",
          "en": "Where"
         }
-       ]
+       ],
+       "forma_lista": "cons"
       }
      },
      {
@@ -8050,14 +8166,14 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Grupos y paquetes",
-       "forma": "pack",
        "grupos": [
         {
          "k": "duracion_clase",
          "es": "Duración",
          "en": "Length"
         }
-       ]
+       ],
+       "forma_lista": "pack"
       }
      }
     ],
@@ -8075,8 +8191,7 @@
    "familia": "terapia",
    "cta": "reservar",
    "kinds": [
-    "clase",
-    "cons"
+    "clase"
    ],
    "ask": {},
    "biz_fields": [],
@@ -8228,7 +8343,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Orientación",
-       "forma": "free",
        "grupos": [
         {
          "k": "modalidad",
@@ -8238,7 +8352,8 @@
        ],
        "marcas": [
         "informacion"
-       ]
+       ],
+       "forma_lista": "free"
       }
      },
      {
@@ -8254,7 +8369,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Apoyo y grupos",
-       "forma": "free",
        "grupos": [
         {
          "k": "donde_clase",
@@ -8264,11 +8378,10 @@
        ],
        "marcas": [
         "informacion"
-       ]
+       ],
+       "forma_lista": "free"
       }
-     }
-    ],
-    "apagado_abogado": [
+     },
      {
       "key": "acompanamiento_a_reunion_escolar",
       "es": "Acompañamiento a reunión escolar",
@@ -8287,10 +8400,11 @@
       ],
       "fuera": {
        "seccion": "Orientación",
-       "forma": "cons",
        "marcas": [
         "informacion"
-       ]
+       ],
+       "no_carga": "Su forma de cobro («cons») no es de esta categoría; está apagado con abogado y no entra en la carga.",
+       "forma_lista": "cons"
       },
       "control": {
        "grupo": "abogado",
@@ -8299,6 +8413,7 @@
       }
      }
     ],
+    "apagado_abogado": [],
     "normas": [
      {
       "ambito": "US",
@@ -8356,6 +8471,10 @@
         "en": "Where"
        }
       ]
+     },
+     "attrs": {
+      "sem": 8,
+      "dep": 0
      }
     },
     {
@@ -8430,6 +8549,10 @@
         "en": "Where"
        }
       ]
+     },
+     "attrs": {
+      "sem": 3,
+      "dep": 0
      }
     },
     {
@@ -8543,7 +8666,6 @@
       ],
       "fuera": {
        "seccion": "Talleres y charlas",
-       "forma": "free",
        "grupos": [
         {
          "k": "donde_clase",
@@ -8553,7 +8675,8 @@
        ],
        "marcas": [
         "informacion"
-       ]
+       ],
+       "forma_lista": "free"
       }
      }
     ]
@@ -8565,8 +8688,7 @@
    "familia": "familia",
    "cta": "reservar",
    "kinds": [
-    "clase",
-    "cons"
+    "clase"
    ],
    "ask": {
     "ubic": "opt"
@@ -8647,14 +8769,14 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Visitas y consultas",
-       "forma": "cons",
        "grupos": [
         {
          "k": "duracion_clase",
          "es": "Duración",
          "en": "Length"
         }
-       ]
+       ],
+       "forma_lista": "cons"
       }
      },
      {
@@ -8670,10 +8792,10 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Visitas y consultas",
-       "forma": "cons",
        "marcas": [
         "domicilio"
-       ]
+       ],
+       "forma_lista": "cons"
       }
      },
      {
@@ -8689,14 +8811,14 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Grupos y clases",
-       "forma": "free",
        "grupos": [
         {
          "k": "donde_clase",
          "es": "Dónde",
          "en": "Where"
         }
-       ]
+       ],
+       "forma_lista": "free"
       }
      },
      {
@@ -8712,14 +8834,14 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Visitas y consultas",
-       "forma": "cons",
        "grupos": [
         {
          "k": "modalidad",
          "es": "Dónde",
          "en": "Where"
         }
-       ]
+       ],
+       "forma_lista": "cons"
       }
      },
      {
@@ -8735,14 +8857,14 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Visitas y consultas",
-       "forma": "cons",
        "grupos": [
         {
          "k": "modalidad",
          "es": "Dónde",
          "en": "Where"
         }
-       ]
+       ],
+       "forma_lista": "cons"
       }
      },
      {
@@ -8758,14 +8880,12 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Visitas y consultas",
-       "forma": "cons",
        "marcas": [
         "domicilio"
-       ]
+       ],
+       "forma_lista": "cons"
       }
-     }
-    ],
-    "apagado_abogado": [
+     },
      {
       "key": "consulta_de_lactancia_por_video",
       "es": "Consulta de lactancia por video",
@@ -8779,18 +8899,21 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Visitas y consultas",
-       "forma": "cons",
        "marcas": [
         "en_linea"
-       ]
+       ],
+       "no_carga": "Su forma de cobro («cons») no es de esta categoría; está apagado con abogado y no entra en la carga.",
+       "forma_lista": "cons"
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Es salud a distancia: hay que interpretar reglas de telesalud y licencias que cambian por estado y cuando la mamá está en otro estado; en salud, en la duda, abogado.",
-       "razon": "Es salud a distancia: hay que interpretar reglas de telesalud y licencias que cambian por estado y cuando la mamá está en otro estado; en salud, en la duda, abogado."
+       "porque": "Es atención de salud a distancia: las reglas de telesalud y de licencias cambian por estado, también cuando la mamá está en otro estado; queda apagado hasta que lo revise un abogado.",
+       "razon": "Es salud a distancia: hay que interpretar reglas de telesalud y licencias que cambian por estado y cuando la mamá está en otro estado; en salud, en la duda, abogado.",
+       "porque_interno": "Es salud a distancia: hay que interpretar reglas de telesalud y licencias que cambian por estado y cuando la mamá está en otro estado; en salud, en la duda, abogado."
       }
      }
-    ]
+    ],
+    "apagado_abogado": []
    }
   },
   {
@@ -8882,7 +9005,6 @@
       ],
       "fuera": {
        "seccion": "Citas y ayuda",
-       "forma": "cons",
        "grupos": [
         {
          "k": "modalidad",
@@ -8898,7 +9020,8 @@
          "ambito": "US",
          "regla": "WIC es un programa federal (USDA) de nutrición, administrado por cada estado."
         }
-       ]
+       ],
+       "forma_lista": "cons"
       }
      },
      {
@@ -8919,7 +9042,6 @@
       ],
       "fuera": {
        "seccion": "Citas y ayuda",
-       "forma": "cons",
        "grupos": [
         {
          "k": "modalidad",
@@ -8935,7 +9057,8 @@
          "ambito": "US",
          "regla": "SNAP es un programa federal (USDA) de ayuda para comprar alimentos, y Medicaid es un programa de seguro de salud con fondos federales (CMS), ambos administrados por cada estado."
         }
-       ]
+       ],
+       "forma_lista": "cons"
       }
      },
      {
@@ -8956,7 +9079,6 @@
       ],
       "fuera": {
        "seccion": "Citas y ayuda",
-       "forma": "cons",
        "grupos": [
         {
          "k": "modalidad",
@@ -8966,7 +9088,8 @@
        ],
        "marcas": [
         "informacion"
-       ]
+       ],
+       "forma_lista": "cons"
       }
      },
      {
@@ -8982,10 +9105,10 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Citas y ayuda",
-       "forma": "free",
        "marcas": [
         "informacion"
-       ]
+       ],
+       "forma_lista": "free"
       }
      },
      {
@@ -9006,10 +9129,10 @@
       ],
       "fuera": {
        "seccion": "Talleres y traducción",
-       "forma": "desde",
        "marcas": [
         "informacion"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -9030,7 +9153,6 @@
       ],
       "fuera": {
        "seccion": "Citas y ayuda",
-       "forma": "cons",
        "grupos": [
         {
          "k": "modalidad",
@@ -9056,7 +9178,8 @@
           }
          }
         }
-       ]
+       ],
+       "forma_lista": "cons"
       }
      }
     ]
@@ -9119,7 +9242,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Citas y ayuda",
-       "forma": "cons",
        "grupos": [
         {
          "k": "modalidad",
@@ -9129,7 +9251,8 @@
        ],
        "marcas": [
         "informacion"
-       ]
+       ],
+       "forma_lista": "cons"
       }
      },
      {
@@ -9145,7 +9268,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Citas y ayuda",
-       "forma": "cons",
        "grupos": [
         {
          "k": "modalidad",
@@ -9155,7 +9277,8 @@
        ],
        "marcas": [
         "informacion"
-       ]
+       ],
+       "forma_lista": "cons"
       }
      },
      {
@@ -9176,10 +9299,10 @@
       ],
       "fuera": {
        "seccion": "Citas y ayuda",
-       "forma": "cons",
        "marcas": [
         "informacion"
-       ]
+       ],
+       "forma_lista": "cons"
       }
      },
      {
@@ -9200,7 +9323,6 @@
       ],
       "fuera": {
        "seccion": "Citas y ayuda",
-       "forma": "cons",
        "grupos": [
         {
          "k": "modalidad",
@@ -9210,7 +9332,8 @@
        ],
        "marcas": [
         "informacion"
-       ]
+       ],
+       "forma_lista": "cons"
       }
      },
      {
@@ -9231,10 +9354,10 @@
       ],
       "fuera": {
        "seccion": "Traducción y charlas",
-       "forma": "desde",
        "marcas": [
         "informacion"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -9255,11 +9378,11 @@
       ],
       "fuera": {
        "seccion": "Traducción y charlas",
-       "forma": "desde",
        "marcas": [
         "informacion"
        ],
-       "alias": "récord de notas, transcript"
+       "alias": "récord de notas, transcript",
+       "forma_lista": "desde"
       }
      },
      {
@@ -9280,7 +9403,6 @@
       ],
       "fuera": {
        "seccion": "Traducción y charlas",
-       "forma": "free",
        "grupos": [
         {
          "k": "donde_clase",
@@ -9304,7 +9426,8 @@
           }
          }
         }
-       ]
+       ],
+       "forma_lista": "free"
       }
      }
     ]
@@ -9316,8 +9439,7 @@
    "familia": "familia",
    "cta": "reservar",
    "kinds": [
-    "curso",
-    "cons"
+    "curso"
    ],
    "ask": {},
    "biz_fields": [],
@@ -9375,7 +9497,6 @@
       ],
       "fuera": {
        "seccion": "Charlas y orientación",
-       "forma": "free",
        "grupos": [
         {
          "k": "donde_clase",
@@ -9399,7 +9520,8 @@
           }
          }
         }
-       ]
+       ],
+       "forma_lista": "free"
       }
      },
      {
@@ -9415,7 +9537,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Charlas y orientación",
-       "forma": "cons",
        "grupos": [
         {
          "k": "modalidad",
@@ -9425,7 +9546,8 @@
        ],
        "marcas": [
         "informacion"
-       ]
+       ],
+       "forma_lista": "cons"
       }
      },
      {
@@ -9441,7 +9563,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Cursos y grupos",
-       "forma": "free",
        "grupos": [
         {
          "k": "donde_clase",
@@ -9451,7 +9572,40 @@
        ],
        "marcas": [
         "informacion"
-       ]
+       ],
+       "forma_lista": "free"
+      }
+     },
+     {
+      "key": "orientacion_para_familiares_que_cuidan_n",
+      "es": "Orientación para familiares que cuidan niños",
+      "en": "Guidance for relatives raising children",
+      "desc": {
+       "es": "Conversación para familiares que cuidan a sobrinos, nietos u otros niños, con información general de recursos.",
+       "en": "Conversation for relatives caring for nieces, nephews, grandchildren or other children, with general resource information."
+      },
+      "kind": "cons",
+      "dur": 45,
+      "preguntas": [],
+      "fuera": {
+       "seccion": "Charlas y orientación",
+       "grupos": [
+        {
+         "k": "modalidad",
+         "es": "Dónde",
+         "en": "Where"
+        }
+       ],
+       "marcas": [
+        "informacion"
+       ],
+       "no_carga": "Su forma de cobro («cons») no es de esta categoría; está apagado con abogado y no entra en la carga.",
+       "forma_lista": "cons"
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "Roza custodia y tutela de menores; decidir qué se puede decir sin ejercer el derecho sin licencia requiere un abogado.",
+       "razon": "Roza custodia y tutela de menores; decidir qué se puede decir sin ejercer el derecho sin licencia requiere un abogado."
       }
      }
     ],
@@ -9489,37 +9643,10 @@
        "grupo": "abogado",
        "porque": "Hay que interpretar si un negocio que no es agencia autorizada puede dar el curso de acogida o adopción y cómo redactarlo para que no se confunda con el oficial; toca a menores.",
        "razon": "Hay que interpretar si un negocio que no es agencia autorizada puede dar el curso de acogida o adopción y cómo redactarlo para que no se confunda con el oficial; toca a menores."
-      }
-     },
-     {
-      "key": "orientacion_para_familiares_que_cuidan_n",
-      "es": "Orientación para familiares que cuidan niños",
-      "en": "Guidance for relatives raising children",
-      "desc": {
-       "es": "Conversación para familiares que cuidan a sobrinos, nietos u otros niños, con información general de recursos.",
-       "en": "Conversation for relatives caring for nieces, nephews, grandchildren or other children, with general resource information."
       },
-      "kind": "cons",
-      "dur": 45,
-      "preguntas": [],
-      "fuera": {
-       "seccion": "Charlas y orientación",
-       "forma": "cons",
-       "grupos": [
-        {
-         "k": "modalidad",
-         "es": "Dónde",
-         "en": "Where"
-        }
-       ],
-       "marcas": [
-        "informacion"
-       ]
-      },
-      "control": {
-       "grupo": "abogado",
-       "porque": "Roza custodia y tutela de menores; decidir qué se puede decir sin ejercer el derecho sin licencia requiere un abogado.",
-       "razon": "Roza custodia y tutela de menores; decidir qué se puede decir sin ejercer el derecho sin licencia requiere un abogado."
+      "attrs": {
+       "sem": 10,
+       "dep": 0
       }
      }
     ]
@@ -9532,67 +9659,264 @@
    "edad_cuidado": {
     "es": "Edad",
     "en": "Age group",
-    "op": "Infante (6 semanas a 1 año), 1 a 2 años, 3 a 5 años, Edad escolar"
+    "op": [
+     {
+      "es": "Infante (6 semanas a 1 año)",
+      "en": "Infant (6 weeks to 1 year)"
+     },
+     {
+      "es": "1 a 2 años",
+      "en": "Ages 1 to 2"
+     },
+     {
+      "es": "3 a 5 años",
+      "en": "Ages 3 to 5"
+     },
+     {
+      "es": "Edad escolar",
+      "en": "School age"
+     }
+    ]
    },
    "edad_nino": {
     "es": "Edad del niño",
     "en": "Child age",
-    "op": "Hasta 3 años, 4 a 8 años, 9 a 12 años"
+    "op": [
+     {
+      "es": "Hasta 3 años",
+      "en": "Up to age 3"
+     },
+     {
+      "es": "4 a 8 años",
+      "en": "Ages 4 to 8"
+     },
+     {
+      "es": "9 a 12 años",
+      "en": "Ages 9 to 12"
+     }
+    ]
    },
    "dias_semana": {
     "es": "Días por semana",
     "en": "Days per week",
-    "op": "2 días, 3 días, 5 días"
+    "op": [
+     {
+      "es": "2 días",
+      "en": "2 days"
+     },
+     {
+      "es": "3 días",
+      "en": "3 days"
+     },
+     {
+      "es": "5 días",
+      "en": "5 days"
+     }
+    ]
    },
    "jornada": {
     "es": "Horario",
     "en": "Schedule",
-    "op": "Medio día, Día completo"
+    "op": [
+     {
+      "es": "Medio día",
+      "en": "Half day"
+     },
+     {
+      "es": "Día completo",
+      "en": "Full day"
+     }
+    ]
    },
    "ninos": {
     "es": "Niños",
     "en": "Children",
-    "op": "1 niño, 2 niños, 3 niños, 4 o más"
+    "op": [
+     {
+      "es": "1 niño",
+      "en": "1 child"
+     },
+     {
+      "es": "2 niños",
+      "en": "2 children"
+     },
+     {
+      "es": "3 niños",
+      "en": "3 children"
+     },
+     {
+      "es": "4 o más",
+      "en": "4 or more"
+     }
+    ]
    },
    "duracion_clase": {
     "es": "Duración",
     "en": "Length",
-    "op": "30 min, 45 min, 60 min"
+    "op": [
+     {
+      "es": "30 min",
+      "en": "30 min"
+     },
+     {
+      "es": "45 min",
+      "en": "45 min"
+     },
+     {
+      "es": "60 min",
+      "en": "60 min"
+     }
+    ]
    },
    "horas": {
     "es": "Tiempo",
     "en": "Time",
-    "op": "1 hora, 2 horas, 3 horas, 4 horas"
+    "op": [
+     {
+      "es": "1 hora",
+      "en": "1 hour"
+     },
+     {
+      "es": "2 horas",
+      "en": "2 hours"
+     },
+     {
+      "es": "3 horas",
+      "en": "3 hours"
+     },
+     {
+      "es": "4 horas",
+      "en": "4 hours"
+     }
+    ]
    },
    "invitados": {
     "es": "Niños en la fiesta",
     "en": "Kids at the party",
-    "op": "Hasta 10, 11 a 20, 21 a 30, Más de 30"
+    "op": [
+     {
+      "es": "Hasta 10",
+      "en": "Up to 10"
+     },
+     {
+      "es": "11 a 20",
+      "en": "11 to 20"
+     },
+     {
+      "es": "21 a 30",
+      "en": "21 to 30"
+     },
+     {
+      "es": "Más de 30",
+      "en": "More than 30"
+     }
+    ]
    },
    "nivel": {
     "es": "Nivel",
     "en": "Level",
-    "op": "Principiante, Intermedio, Avanzado"
+    "op": [
+     {
+      "es": "Principiante",
+      "en": "Beginner"
+     },
+     {
+      "es": "Intermedio",
+      "en": "Intermediate"
+     },
+     {
+      "es": "Avanzado",
+      "en": "Advanced"
+     }
+    ]
    },
    "materia": {
     "es": "Materia",
     "en": "Subject",
-    "op": "Lectura, Matemáticas, Inglés, Ciencias, Tareas en general"
+    "op": [
+     {
+      "es": "Lectura",
+      "en": "Reading"
+     },
+     {
+      "es": "Matemáticas",
+      "en": "Math"
+     },
+     {
+      "es": "Inglés",
+      "en": "English"
+     },
+     {
+      "es": "Ciencias",
+      "en": "Science"
+     },
+     {
+      "es": "Tareas en general",
+      "en": "Homework help"
+     }
+    ]
    },
    "modalidad": {
     "es": "Dónde",
     "en": "Where",
-    "op": "En el lugar, En tu casa, En línea"
+    "op": [
+     {
+      "es": "En el lugar",
+      "en": "At our location"
+     },
+     {
+      "es": "En tu casa",
+      "en": "At your home"
+     },
+     {
+      "es": "En línea",
+      "en": "Online"
+     }
+    ]
    },
    "semanas": {
     "es": "Semanas",
     "en": "Weeks",
-    "op": "1 semana, 2 semanas, 4 semanas, Todo el verano"
+    "op": [
+     {
+      "es": "1 semana",
+      "en": "1 week"
+     },
+     {
+      "es": "2 semanas",
+      "en": "2 weeks"
+     },
+     {
+      "es": "4 semanas",
+      "en": "4 weeks"
+     },
+     {
+      "es": "Todo el verano",
+      "en": "All summer"
+     }
+    ]
    },
    "tiempo_renta": {
     "es": "Tiempo de renta",
     "en": "Rental time",
-    "op": "1 a 3 días, 1 semana, 2 semanas, 1 mes"
+    "op": [
+     {
+      "es": "1 a 3 días",
+      "en": "1 to 3 days"
+     },
+     {
+      "es": "1 semana",
+      "en": "1 week"
+     },
+     {
+      "es": "2 semanas",
+      "en": "2 weeks"
+     },
+     {
+      "es": "1 mes",
+      "en": "1 month"
+     }
+    ]
    },
    "distancia": {
     "es": "Distancia",
@@ -9662,7 +9986,7 @@
     "op": [
      {
       "es": "Normal",
-      "en": "Regular"
+      "en": "Standard fade"
      },
      {
       "es": "Al cero (skin)",
@@ -9688,7 +10012,7 @@
      },
      {
       "es": "5 personas o más",
-      "en": "5 people or more"
+      "en": "5 or more people"
      }
     ]
    },

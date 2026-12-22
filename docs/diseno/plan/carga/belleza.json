@@ -103,7 +103,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Cortes",
-       "forma": "fijo",
        "grupos": [
         {
          "k": "tipo_fade",
@@ -111,7 +110,8 @@
          "en": "Fade type"
         }
        ],
-       "alias": "Degradado, desvanecido"
+       "alias": "Degradado, desvanecido",
+       "forma_lista": "fijo"
       }
      },
      {
@@ -127,7 +127,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Cortes",
-       "forma": "fijo",
        "grupos": [
         {
          "k": "largo_barba",
@@ -135,7 +134,8 @@
          "en": "Beard length"
         }
        ],
-       "alias": "Corte y barba"
+       "alias": "Corte y barba",
+       "forma_lista": "fijo"
       }
      },
      {
@@ -151,7 +151,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Cortes",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       }
      },
      {
@@ -167,8 +167,8 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Cortes",
-       "forma": "fijo",
-       "alias": "Corte regular"
+       "alias": "Corte regular",
+       "forma_lista": "fijo"
       }
      },
      {
@@ -184,8 +184,8 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Cortes",
-       "forma": "fijo",
-       "alias": "Shape up, edge up"
+       "alias": "Shape up, edge up",
+       "forma_lista": "fijo"
       }
      },
      {
@@ -201,7 +201,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Cortes",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       }
      },
      {
@@ -217,14 +217,14 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Cortes",
-       "forma": "fijo",
        "grupos": [
         {
          "k": "largo",
          "es": "Largo del cabello",
          "en": "Hair length"
         }
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -240,14 +240,14 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Cortes",
-       "forma": "fijo",
        "grupos": [
         {
          "k": "largo",
          "es": "Largo del cabello",
          "en": "Hair length"
         }
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -263,14 +263,14 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Barba y afeitado",
-       "forma": "fijo",
        "grupos": [
         {
          "k": "largo_barba",
          "es": "Largo de la barba",
          "en": "Beard length"
         }
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -291,7 +291,7 @@
       ],
       "fuera": {
        "seccion": "Barba y afeitado",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       }
      },
      {
@@ -312,14 +312,14 @@
       ],
       "fuera": {
        "seccion": "Barba y afeitado",
-       "forma": "desde",
        "grupos": [
         {
          "k": "largo_barba",
          "es": "Largo de la barba",
          "en": "Beard length"
         }
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -335,9 +335,9 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "extra",
        "extra": true,
-       "alias": "Líneas, diseños"
+       "alias": "Líneas, diseños",
+       "forma_lista": "extra"
       }
      },
      {
@@ -353,9 +353,9 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "extra",
        "extra": true,
-       "alias": "Cejas"
+       "alias": "Cejas",
+       "forma_lista": "extra"
       }
      },
      {
@@ -371,8 +371,8 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "extra",
-       "extra": true
+       "extra": true,
+       "forma_lista": "extra"
       }
      }
     ]
@@ -440,7 +440,6 @@
       ],
       "fuera": {
        "seccion": "Cortes",
-       "forma": "fijo",
        "grupos": [
         {
          "k": "tipo_fade",
@@ -451,7 +450,8 @@
        "marcas": [
         "domicilio"
        ],
-       "alias": "Degradado"
+       "alias": "Degradado",
+       "forma_lista": "fijo"
       }
      },
      {
@@ -472,7 +472,6 @@
       ],
       "fuera": {
        "seccion": "Cortes",
-       "forma": "fijo",
        "grupos": [
         {
          "k": "largo_barba",
@@ -483,7 +482,8 @@
        "marcas": [
         "domicilio"
        ],
-       "alias": "Corte y barba"
+       "alias": "Corte y barba",
+       "forma_lista": "fijo"
       }
      },
      {
@@ -504,10 +504,10 @@
       ],
       "fuera": {
        "seccion": "Cortes",
-       "forma": "fijo",
        "marcas": [
         "domicilio"
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -528,10 +528,10 @@
       ],
       "fuera": {
        "seccion": "Cortes",
-       "forma": "fijo",
        "marcas": [
         "domicilio"
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -552,11 +552,11 @@
       ],
       "fuera": {
        "seccion": "Cortes",
-       "forma": "fijo",
        "marcas": [
         "domicilio"
        ],
-       "alias": "Shape up, edge up"
+       "alias": "Shape up, edge up",
+       "forma_lista": "fijo"
       }
      },
      {
@@ -577,10 +577,10 @@
       ],
       "fuera": {
        "seccion": "Cortes",
-       "forma": "fijo",
        "marcas": [
         "domicilio"
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -601,7 +601,6 @@
       ],
       "fuera": {
        "seccion": "Cortes",
-       "forma": "desde",
        "grupos": [
         {
          "k": "personas",
@@ -612,7 +611,8 @@
        "marcas": [
         "domicilio"
        ],
-       "alias": "Corte familiar"
+       "alias": "Corte familiar",
+       "forma_lista": "desde"
       }
      },
      {
@@ -633,7 +633,6 @@
       ],
       "fuera": {
        "seccion": "Cortes",
-       "forma": "fijo",
        "grupos": [
         {
          "k": "largo",
@@ -643,7 +642,8 @@
        ],
        "marcas": [
         "domicilio"
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -664,7 +664,6 @@
       ],
       "fuera": {
        "seccion": "Barba y afeitado",
-       "forma": "fijo",
        "grupos": [
         {
          "k": "largo_barba",
@@ -674,7 +673,8 @@
        ],
        "marcas": [
         "domicilio"
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -695,10 +695,10 @@
       ],
       "fuera": {
        "seccion": "Barba y afeitado",
-       "forma": "fijo",
        "marcas": [
         "domicilio"
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -723,7 +723,6 @@
       ],
       "fuera": {
        "seccion": "Barba y afeitado",
-       "forma": "desde",
        "grupos": [
         {
          "k": "largo_barba",
@@ -733,7 +732,8 @@
        ],
        "marcas": [
         "domicilio"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -749,7 +749,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "extra",
        "extra": true,
        "grupos": [
         {
@@ -760,7 +759,8 @@
        ],
        "marcas": [
         "domicilio"
-       ]
+       ],
+       "forma_lista": "extra"
       }
      },
      {
@@ -776,12 +776,12 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "extra",
        "extra": true,
        "marcas": [
         "domicilio"
        ],
-       "alias": "Líneas, diseños"
+       "alias": "Líneas, diseños",
+       "forma_lista": "extra"
       }
      },
      {
@@ -797,12 +797,12 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "extra",
        "extra": true,
        "marcas": [
         "domicilio"
        ],
-       "alias": "Cejas"
+       "alias": "Cejas",
+       "forma_lista": "extra"
       }
      }
     ]
@@ -856,14 +856,14 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Cortes",
-       "forma": "fijo",
        "grupos": [
         {
          "k": "edad_nino",
          "es": "Edad del niño",
          "en": "Child age"
         }
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -879,14 +879,14 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Cortes",
-       "forma": "fijo",
        "grupos": [
         {
          "k": "tipo_fade",
          "es": "Tipo de fade",
          "en": "Fade type"
         }
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -907,7 +907,7 @@
       ],
       "fuera": {
        "seccion": "Cortes",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       }
      },
      {
@@ -923,7 +923,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Cortes",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       }
      },
      {
@@ -939,14 +939,14 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Cortes",
-       "forma": "fijo",
        "grupos": [
         {
          "k": "largo",
          "es": "Largo del cabello",
          "en": "Hair length"
         }
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -962,14 +962,14 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Cortes",
-       "forma": "fijo",
        "grupos": [
         {
          "k": "largo",
          "es": "Largo del cabello",
          "en": "Hair length"
         }
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -985,7 +985,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Cortes",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       }
      },
      {
@@ -1001,14 +1001,14 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Cortes",
-       "forma": "fijo",
        "grupos": [
         {
          "k": "largo",
          "es": "Largo del cabello",
          "en": "Hair length"
         }
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -1029,14 +1029,14 @@
       ],
       "fuera": {
        "seccion": "Cortes",
-       "forma": "desde",
        "grupos": [
         {
          "k": "personas",
          "es": "Personas",
          "en": "People"
         }
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -1052,7 +1052,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Cortes",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       }
      },
      {
@@ -1068,9 +1068,9 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "extra",
        "extra": true,
-       "alias": "Líneas, diseños"
+       "alias": "Líneas, diseños",
+       "forma_lista": "extra"
       }
      },
      {
@@ -1086,8 +1086,8 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "extra",
-       "extra": true
+       "extra": true,
+       "forma_lista": "extra"
       }
      }
     ]
@@ -1153,14 +1153,14 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Barba y afeitado",
-       "forma": "fijo",
        "grupos": [
         {
          "k": "largo_barba",
          "es": "Largo de la barba",
          "en": "Beard length"
         }
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -1176,7 +1176,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Barba y afeitado",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       }
      },
      {
@@ -1197,7 +1197,7 @@
       ],
       "fuera": {
        "seccion": "Barba y afeitado",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       }
      },
      {
@@ -1213,7 +1213,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Barba y afeitado",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       }
      },
      {
@@ -1229,7 +1229,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Barba y afeitado",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       }
      },
      {
@@ -1250,14 +1250,14 @@
       ],
       "fuera": {
        "seccion": "Color y cuidado",
-       "forma": "desde",
        "grupos": [
         {
          "k": "largo_barba",
          "es": "Largo de la barba",
          "en": "Beard length"
         }
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -1278,7 +1278,7 @@
       ],
       "fuera": {
        "seccion": "Color y cuidado",
-       "forma": "desde"
+       "forma_lista": "desde"
       }
      },
      {
@@ -1294,7 +1294,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Color y cuidado",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       }
      },
      {
@@ -1315,7 +1315,7 @@
       ],
       "fuera": {
        "seccion": "Color y cuidado",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       }
      },
      {
@@ -1331,7 +1331,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Combos",
-       "forma": "fijo",
        "grupos": [
         {
          "k": "largo_barba",
@@ -1339,7 +1338,8 @@
          "en": "Beard length"
         }
        ],
-       "alias": "Corte y barba"
+       "alias": "Corte y barba",
+       "forma_lista": "fijo"
       }
      },
      {
@@ -1355,8 +1355,8 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Combos",
-       "forma": "fijo",
-       "alias": "Novio, boda"
+       "alias": "Novio, boda",
+       "forma_lista": "fijo"
       }
      },
      {
@@ -1372,9 +1372,9 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "extra",
        "extra": true,
-       "alias": "Cejas"
+       "alias": "Cejas",
+       "forma_lista": "extra"
       }
      },
      {
@@ -1390,8 +1390,8 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "extra",
-       "extra": true
+       "extra": true,
+       "forma_lista": "extra"
       }
      },
      {
@@ -1407,9 +1407,9 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "extra",
        "extra": true,
-       "alias": "Líneas, diseños"
+       "alias": "Líneas, diseños",
+       "forma_lista": "extra"
       }
      }
     ]
@@ -1484,14 +1484,14 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Lavado y peinado",
-       "forma": "desde",
        "grupos": [
         {
          "k": "largo",
          "es": "Largo del cabello",
          "en": "Hair length"
         }
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -1507,7 +1507,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Lavado y peinado",
-       "forma": "desde",
        "grupos": [
         {
          "k": "largo",
@@ -1515,7 +1514,8 @@
          "en": "Hair length"
         }
        ],
-       "alias": "Wash and set"
+       "alias": "Wash and set",
+       "forma_lista": "desde"
       }
      },
      {
@@ -1536,14 +1536,14 @@
       ],
       "fuera": {
        "seccion": "Cortes",
-       "forma": "desde",
        "grupos": [
         {
          "k": "largo",
          "es": "Largo del cabello",
          "en": "Hair length"
         }
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -1559,7 +1559,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Cortes",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       }
      },
      {
@@ -1575,8 +1575,8 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Cortes",
-       "forma": "fijo",
-       "alias": "Corte de hombre"
+       "alias": "Corte de hombre",
+       "forma_lista": "fijo"
       }
      },
      {
@@ -1601,7 +1601,6 @@
       ],
       "fuera": {
        "seccion": "Color",
-       "forma": "desde",
        "grupos": [
         {
          "k": "largo",
@@ -1609,7 +1608,8 @@
          "en": "Hair length"
         }
        ],
-       "alias": "Cubrir canas"
+       "alias": "Cubrir canas",
+       "forma_lista": "desde"
       }
      },
      {
@@ -1634,14 +1634,14 @@
       ],
       "fuera": {
        "seccion": "Color",
-       "forma": "desde",
        "grupos": [
         {
          "k": "largo",
          "es": "Largo del cabello",
          "en": "Hair length"
         }
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -1666,7 +1666,6 @@
       ],
       "fuera": {
        "seccion": "Color",
-       "forma": "desde",
        "grupos": [
         {
          "k": "largo",
@@ -1679,7 +1678,8 @@
          "en": "Highlight coverage"
         }
        ],
-       "alias": "Reflejos"
+       "alias": "Reflejos",
+       "forma_lista": "desde"
       }
      },
      {
@@ -1700,14 +1700,14 @@
       ],
       "fuera": {
        "seccion": "Tratamientos",
-       "forma": "desde",
        "grupos": [
         {
          "k": "largo",
          "es": "Largo del cabello",
          "en": "Hair length"
         }
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -1723,7 +1723,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Lavado y peinado",
-       "forma": "desde",
        "grupos": [
         {
          "k": "largo",
@@ -1731,7 +1730,8 @@
          "en": "Hair length"
         }
        ],
-       "alias": "Blower dominicano"
+       "alias": "Blower dominicano",
+       "forma_lista": "desde"
       }
      },
      {
@@ -1747,14 +1747,14 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Tratamientos",
-       "forma": "desde",
        "grupos": [
         {
          "k": "largo",
          "es": "Largo del cabello",
          "en": "Hair length"
         }
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -1775,14 +1775,14 @@
       ],
       "fuera": {
        "seccion": "Tratamientos",
-       "forma": "desde",
        "grupos": [
         {
          "k": "largo",
          "es": "Largo del cabello",
          "en": "Hair length"
         }
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -1803,7 +1803,6 @@
       ],
       "fuera": {
        "seccion": "Lavado y peinado",
-       "forma": "desde",
        "grupos": [
         {
          "k": "largo",
@@ -1815,7 +1814,8 @@
          "es": "Estilo del peinado",
          "en": "Style"
         }
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -1831,14 +1831,14 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Lavado y peinado",
-       "forma": "desde",
        "grupos": [
         {
          "k": "largo",
          "es": "Largo del cabello",
          "en": "Hair length"
         }
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -1854,14 +1854,14 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Cortes",
-       "forma": "fijo",
        "grupos": [
         {
          "k": "largo",
          "es": "Largo del cabello",
          "en": "Hair length"
         }
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -1877,8 +1877,8 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "extra",
-       "extra": true
+       "extra": true,
+       "forma_lista": "extra"
       }
      },
      {
@@ -1894,8 +1894,8 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "extra",
-       "extra": true
+       "extra": true,
+       "forma_lista": "extra"
       }
      },
      {
@@ -1911,8 +1911,8 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "extra",
-       "extra": true
+       "extra": true,
+       "forma_lista": "extra"
       }
      }
     ]
@@ -1993,7 +1993,6 @@
       ],
       "fuera": {
        "seccion": "Tinte",
-       "forma": "desde",
        "grupos": [
         {
          "k": "largo",
@@ -2001,7 +2000,8 @@
          "en": "Hair length"
         }
        ],
-       "alias": "Cubrir canas"
+       "alias": "Cubrir canas",
+       "forma_lista": "desde"
       }
      },
      {
@@ -2026,14 +2026,14 @@
       ],
       "fuera": {
        "seccion": "Tinte",
-       "forma": "desde",
        "grupos": [
         {
          "k": "largo",
          "es": "Largo del cabello",
          "en": "Hair length"
         }
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -2058,7 +2058,6 @@
       ],
       "fuera": {
        "seccion": "Mechas y aclarado",
-       "forma": "desde",
        "grupos": [
         {
          "k": "largo",
@@ -2071,7 +2070,8 @@
          "en": "Highlight coverage"
         }
        ],
-       "alias": "Reflejos"
+       "alias": "Reflejos",
+       "forma_lista": "desde"
       }
      },
      {
@@ -2096,7 +2096,6 @@
       ],
       "fuera": {
        "seccion": "Mechas y aclarado",
-       "forma": "desde",
        "grupos": [
         {
          "k": "largo",
@@ -2106,7 +2105,8 @@
        ],
        "marcas": [
         "consulta_previa"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -2127,14 +2127,14 @@
       ],
       "fuera": {
        "seccion": "Mechas y aclarado",
-       "forma": "desde",
        "grupos": [
         {
          "k": "largo",
          "es": "Largo del cabello",
          "en": "Hair length"
         }
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -2150,14 +2150,14 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Tinte",
-       "forma": "desde",
        "grupos": [
         {
          "k": "largo",
          "es": "Largo del cabello",
          "en": "Hair length"
         }
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -2182,7 +2182,6 @@
       ],
       "fuera": {
        "seccion": "Mechas y aclarado",
-       "forma": "desde",
        "grupos": [
         {
          "k": "largo",
@@ -2192,7 +2191,8 @@
        ],
        "marcas": [
         "consulta_previa"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -2217,7 +2217,6 @@
       ],
       "fuera": {
        "seccion": "Mechas y aclarado",
-       "forma": "desde",
        "grupos": [
         {
          "k": "largo",
@@ -2227,7 +2226,8 @@
        ],
        "marcas": [
         "consulta_previa"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -2252,7 +2252,6 @@
       ],
       "fuera": {
        "seccion": "Corrección y fantasía",
-       "forma": "desde",
        "grupos": [
         {
          "k": "largo",
@@ -2267,7 +2266,8 @@
        ],
        "marcas": [
         "consulta_previa"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -2292,10 +2292,10 @@
       ],
       "fuera": {
        "seccion": "Corrección y fantasía",
-       "forma": "desde",
        "marcas": [
         "consulta_previa"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -2311,8 +2311,8 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "extra",
-       "extra": true
+       "extra": true,
+       "forma_lista": "extra"
       }
      },
      {
@@ -2328,7 +2328,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "extra",
        "extra": true,
        "grupos": [
         {
@@ -2336,7 +2335,8 @@
          "es": "Largo del cabello",
          "en": "Hair length"
         }
-       ]
+       ],
+       "forma_lista": "extra"
       }
      },
      {
@@ -2352,8 +2352,8 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "extra",
-       "extra": true
+       "extra": true,
+       "forma_lista": "extra"
       }
      }
     ]
@@ -2434,7 +2434,6 @@
       ],
       "fuera": {
        "seccion": "Trenzas",
-       "forma": "desde",
        "grupos": [
         {
          "k": "trenza",
@@ -2450,7 +2449,8 @@
        "marcas": [
         "deposito"
        ],
-       "alias": "Trenzas africanas"
+       "alias": "Trenzas africanas",
+       "forma_lista": "desde"
       }
      },
      {
@@ -2471,7 +2471,6 @@
       ],
       "fuera": {
        "seccion": "Trenzas",
-       "forma": "desde",
        "grupos": [
         {
          "k": "trenza",
@@ -2486,7 +2485,8 @@
        ],
        "marcas": [
         "deposito"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -2507,7 +2507,6 @@
       ],
       "fuera": {
        "seccion": "Trenzas",
-       "forma": "desde",
        "grupos": [
         {
          "k": "trenza",
@@ -2519,7 +2518,8 @@
          "es": "Estilo",
          "en": "Style"
         }
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -2544,14 +2544,14 @@
       ],
       "fuera": {
        "seccion": "Trenzas",
-       "forma": "desde",
        "grupos": [
         {
          "k": "trenza",
          "es": "Tamaño de la trenza",
          "en": "Braid size"
         }
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -2572,14 +2572,14 @@
       ],
       "fuera": {
        "seccion": "Trenzas",
-       "forma": "desde",
        "grupos": [
         {
          "k": "largo_trenza",
          "es": "Largo de la trenza",
          "en": "Braid length"
         }
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -2600,7 +2600,6 @@
       ],
       "fuera": {
        "seccion": "Trenzas",
-       "forma": "desde",
        "grupos": [
         {
          "k": "trenza",
@@ -2615,7 +2614,8 @@
        ],
        "marcas": [
         "deposito"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -2636,7 +2636,6 @@
       ],
       "fuera": {
        "seccion": "Extensiones",
-       "forma": "desde",
        "grupos": [
         {
          "k": "tejido_tipo",
@@ -2652,7 +2651,8 @@
        "marcas": [
         "deposito"
        ],
-       "alias": "Sew-in"
+       "alias": "Sew-in",
+       "forma_lista": "desde"
       }
      },
      {
@@ -2673,14 +2673,14 @@
       ],
       "fuera": {
        "seccion": "Mantenimiento",
-       "forma": "desde",
        "grupos": [
         {
          "k": "largo_trenza",
          "es": "Largo de la trenza",
          "en": "Braid length"
         }
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -2701,7 +2701,7 @@
       ],
       "fuera": {
        "seccion": "Extensiones",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       }
      },
      {
@@ -2722,7 +2722,6 @@
       ],
       "fuera": {
        "seccion": "Extensiones",
-       "forma": "desde",
        "grupos": [
         {
          "k": "largo",
@@ -2732,7 +2731,8 @@
        ],
        "marcas": [
         "consulta_previa"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -2748,8 +2748,8 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "extra",
-       "extra": true
+       "extra": true,
+       "forma_lista": "extra"
       }
      },
      {
@@ -2765,8 +2765,8 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "extra",
-       "extra": true
+       "extra": true,
+       "forma_lista": "extra"
       }
      },
      {
@@ -2782,8 +2782,8 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "extra",
-       "extra": true
+       "extra": true,
+       "forma_lista": "extra"
       }
      }
     ],
@@ -2863,7 +2863,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Alisados",
-       "forma": "desde",
        "grupos": [
         {
          "k": "largo",
@@ -2871,7 +2870,8 @@
          "en": "Hair length"
         }
        ],
-       "alias": "Blower dominicano"
+       "alias": "Blower dominicano",
+       "forma_lista": "desde"
       }
      },
      {
@@ -2887,14 +2887,14 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Blower y rolos",
-       "forma": "desde",
        "grupos": [
         {
          "k": "largo",
          "es": "Largo del cabello",
          "en": "Hair length"
         }
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -2915,14 +2915,14 @@
       ],
       "fuera": {
        "seccion": "Keratina y tratamientos",
-       "forma": "desde",
        "grupos": [
         {
          "k": "largo",
          "es": "Largo del cabello",
          "en": "Hair length"
         }
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -2938,7 +2938,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Blower y rolos",
-       "forma": "desde",
        "grupos": [
         {
          "k": "largo",
@@ -2946,7 +2945,8 @@
          "en": "Hair length"
         }
        ],
-       "alias": "Wash and set"
+       "alias": "Wash and set",
+       "forma_lista": "desde"
       }
      },
      {
@@ -2971,7 +2971,6 @@
       ],
       "fuera": {
        "seccion": "Alisados",
-       "forma": "desde",
        "grupos": [
         {
          "k": "aplicacion",
@@ -2986,7 +2985,8 @@
        ],
        "marcas": [
         "consulta_previa"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -3007,14 +3007,14 @@
       ],
       "fuera": {
        "seccion": "Keratina y tratamientos",
-       "forma": "desde",
        "grupos": [
         {
          "k": "largo",
          "es": "Largo del cabello",
          "en": "Hair length"
         }
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -3030,14 +3030,14 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Blower y rolos",
-       "forma": "desde",
        "grupos": [
         {
          "k": "largo",
          "es": "Largo del cabello",
          "en": "Hair length"
         }
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -3053,14 +3053,14 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Keratina y tratamientos",
-       "forma": "desde",
        "grupos": [
         {
          "k": "largo",
          "es": "Largo del cabello",
          "en": "Hair length"
         }
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -3081,14 +3081,14 @@
       ],
       "fuera": {
        "seccion": "Keratina y tratamientos",
-       "forma": "desde",
        "grupos": [
         {
          "k": "largo",
          "es": "Largo del cabello",
          "en": "Hair length"
         }
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -3104,8 +3104,8 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "extra",
-       "extra": true
+       "extra": true,
+       "forma_lista": "extra"
       }
      },
      {
@@ -3121,8 +3121,8 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "extra",
-       "extra": true
+       "extra": true,
+       "forma_lista": "extra"
       }
      },
      {
@@ -3138,8 +3138,8 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "extra",
-       "extra": true
+       "extra": true,
+       "forma_lista": "extra"
       }
      }
     ]
@@ -3217,7 +3217,6 @@
       ],
       "fuera": {
        "seccion": "Corte y definición",
-       "forma": "desde",
        "grupos": [
         {
          "k": "tipo_rizo",
@@ -3230,7 +3229,8 @@
          "en": "Hair length"
         }
        ],
-       "alias": "corte de rizos; curly cut"
+       "alias": "corte de rizos; curly cut",
+       "forma_lista": "desde"
       }
      },
      {
@@ -3251,7 +3251,6 @@
       ],
       "fuera": {
        "seccion": "Corte y definición",
-       "forma": "desde",
        "grupos": [
         {
          "k": "tipo_rizo",
@@ -3264,7 +3263,8 @@
          "en": "Hair length"
         }
        ],
-       "alias": "wash and go; definición"
+       "alias": "wash and go; definición",
+       "forma_lista": "desde"
       }
      },
      {
@@ -3280,7 +3280,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Corte y definición",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       }
      },
      {
@@ -3296,14 +3296,14 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Tratamientos",
-       "forma": "desde",
        "grupos": [
         {
          "k": "largo",
          "es": "Largo del cabello",
          "en": "Hair length"
         }
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -3324,7 +3324,6 @@
       ],
       "fuera": {
        "seccion": "Peinados",
-       "forma": "desde",
        "grupos": [
         {
          "k": "largo",
@@ -3332,7 +3331,8 @@
          "en": "Hair length"
         }
        ],
-       "alias": "planchado; blower y plancha"
+       "alias": "planchado; blower y plancha",
+       "forma_lista": "desde"
       }
      },
      {
@@ -3353,8 +3353,8 @@
       ],
       "fuera": {
        "seccion": "Corte y definición",
-       "forma": "desde",
-       "alias": "big chop; transición"
+       "alias": "big chop; transición",
+       "forma_lista": "desde"
       }
      },
      {
@@ -3375,7 +3375,6 @@
       ],
       "fuera": {
        "seccion": "Peinados",
-       "forma": "desde",
        "grupos": [
         {
          "k": "largo",
@@ -3383,7 +3382,8 @@
          "en": "Hair length"
         }
        ],
-       "alias": "torzales"
+       "alias": "torzales",
+       "forma_lista": "desde"
       }
      },
      {
@@ -3404,7 +3404,6 @@
       ],
       "fuera": {
        "seccion": "Tratamientos",
-       "forma": "desde",
        "grupos": [
         {
          "k": "largo",
@@ -3412,7 +3411,8 @@
          "en": "Hair length"
         }
        ],
-       "alias": "Tratamiento de proteína"
+       "alias": "Tratamiento de proteína",
+       "forma_lista": "desde"
       }
      },
      {
@@ -3428,7 +3428,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Corte y definición",
-       "forma": "fijo",
        "grupos": [
         {
          "k": "largo",
@@ -3436,7 +3435,8 @@
          "en": "Hair length"
         }
        ],
-       "alias": "corte de rizos para niña"
+       "alias": "corte de rizos para niña",
+       "forma_lista": "fijo"
       }
      },
      {
@@ -3457,8 +3457,8 @@
       ],
       "fuera": {
        "seccion": "Corte y definición",
-       "forma": "cons",
-       "alias": "evaluación de rizos"
+       "alias": "evaluación de rizos",
+       "forma_lista": "cons"
       }
      },
      {
@@ -3474,8 +3474,8 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "extra",
-       "extra": true
+       "extra": true,
+       "forma_lista": "extra"
       }
      },
      {
@@ -3491,8 +3491,8 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "extra",
-       "extra": true
+       "extra": true,
+       "forma_lista": "extra"
       }
      }
     ]
@@ -3569,8 +3569,8 @@
       ],
       "fuera": {
        "seccion": "Consulta",
-       "forma": "cons",
-       "alias": "evaluación capilar"
+       "alias": "evaluación capilar",
+       "forma_lista": "cons"
       }
      },
      {
@@ -3591,8 +3591,8 @@
       ],
       "fuera": {
        "seccion": "Tratamientos",
-       "forma": "fijo",
-       "alias": "ampolletas"
+       "alias": "ampolletas",
+       "forma_lista": "fijo"
       }
      },
      {
@@ -3613,7 +3613,7 @@
       ],
       "fuera": {
        "seccion": "Tratamientos",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       }
      },
      {
@@ -3629,14 +3629,14 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Tratamientos",
-       "forma": "fijo",
        "grupos": [
         {
          "k": "largo",
          "es": "Largo del cabello",
          "en": "Hair length"
         }
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -3657,14 +3657,14 @@
       ],
       "fuera": {
        "seccion": "Tratamientos",
-       "forma": "fijo",
        "grupos": [
         {
          "k": "largo",
          "es": "Largo del cabello",
          "en": "Hair length"
         }
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -3680,7 +3680,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Tratamientos",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       }
      },
      {
@@ -3701,14 +3701,14 @@
       ],
       "fuera": {
        "seccion": "Volumen y paquetes",
-       "forma": "desde",
        "grupos": [
         {
          "k": "largo",
          "es": "Largo del cabello",
          "en": "Hair length"
         }
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -3724,14 +3724,14 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Volumen y paquetes",
-       "forma": "pack",
        "grupos": [
         {
          "k": "sesiones_paquete",
          "es": "Cantidad de sesiones",
          "en": "Number of sessions"
         }
-       ]
+       ],
+       "forma_lista": "pack"
       }
      },
      {
@@ -3747,7 +3747,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Consulta",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       }
      },
      {
@@ -3763,7 +3763,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Volumen y paquetes",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       }
      },
      {
@@ -3779,8 +3779,8 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "extra",
-       "extra": true
+       "extra": true,
+       "forma_lista": "extra"
       }
      },
      {
@@ -3796,9 +3796,9 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "extra",
        "extra": true,
-       "alias": "ampolleta"
+       "alias": "ampolleta",
+       "forma_lista": "extra"
       }
      }
     ]
@@ -3875,7 +3875,6 @@
       ],
       "fuera": {
        "seccion": "Instalación y estilo",
-       "forma": "desde",
        "grupos": [
         {
          "k": "peluca_tipo",
@@ -3888,7 +3887,8 @@
          "en": "Hold"
         }
        ],
-       "alias": "instalar peluca; lace install"
+       "alias": "instalar peluca; lace install",
+       "forma_lista": "desde"
       }
      },
      {
@@ -3909,14 +3909,14 @@
       ],
       "fuera": {
        "seccion": "Cuidado y arreglos",
-       "forma": "desde",
        "grupos": [
         {
          "k": "largo",
          "es": "Largo del cabello",
          "en": "Hair length"
         }
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -3932,7 +3932,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Instalación y estilo",
-       "forma": "fijo",
        "grupos": [
         {
          "k": "peluca_tipo",
@@ -3940,7 +3939,8 @@
          "en": "Wig type"
         }
        ],
-       "alias": "blanquear nudos; plucking"
+       "alias": "blanquear nudos; plucking",
+       "forma_lista": "fijo"
       }
      },
      {
@@ -3961,7 +3961,6 @@
       ],
       "fuera": {
        "seccion": "Pelucas a pedido",
-       "forma": "cotiza",
        "grupos": [
         {
          "k": "largo",
@@ -3972,7 +3971,8 @@
        "marcas": [
         "deposito"
        ],
-       "alias": "lace front"
+       "alias": "lace front",
+       "forma_lista": "cotiza"
       }
      },
      {
@@ -3993,14 +3993,14 @@
       ],
       "fuera": {
        "seccion": "Instalación y estilo",
-       "forma": "desde",
        "grupos": [
         {
          "k": "largo",
          "es": "Largo del cabello",
          "en": "Hair length"
         }
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -4016,8 +4016,8 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Cuidado y arreglos",
-       "forma": "fijo",
-       "alias": "quitar peluca"
+       "alias": "quitar peluca",
+       "forma_lista": "fijo"
       }
      },
      {
@@ -4033,14 +4033,14 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Instalación y estilo",
-       "forma": "desde",
        "grupos": [
         {
          "k": "largo",
          "es": "Largo del cabello",
          "en": "Hair length"
         }
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -4061,7 +4061,6 @@
       ],
       "fuera": {
        "seccion": "Cuidado y arreglos",
-       "forma": "desde",
        "grupos": [
         {
          "k": "largo",
@@ -4071,7 +4070,8 @@
        ],
        "marcas": [
         "consulta_previa"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -4092,8 +4092,8 @@
       ],
       "fuera": {
        "seccion": "Cuidado y arreglos",
-       "forma": "desde",
-       "alias": "arreglo de peluca"
+       "alias": "arreglo de peluca",
+       "forma_lista": "desde"
       }
      },
      {
@@ -4109,7 +4109,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Cuidado y arreglos",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       }
      },
      {
@@ -4130,7 +4130,6 @@
       ],
       "fuera": {
        "seccion": "Pelucas a pedido",
-       "forma": "cotiza",
        "grupos": [
         {
          "k": "largo",
@@ -4142,7 +4141,8 @@
         "deposito",
         "consulta_previa"
        ],
-       "alias": "peluca personalizada; wig unit"
+       "alias": "peluca personalizada; wig unit",
+       "forma_lista": "cotiza"
       }
      },
      {
@@ -4163,7 +4163,7 @@
       ],
       "fuera": {
        "seccion": "Pelucas a pedido",
-       "forma": "cons"
+       "forma_lista": "cons"
       }
      },
      {
@@ -4179,8 +4179,8 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "extra",
-       "extra": true
+       "extra": true,
+       "forma_lista": "extra"
       }
      }
     ]
@@ -4257,7 +4257,6 @@
       ],
       "fuera": {
        "seccion": "Peinados de evento",
-       "forma": "desde",
        "grupos": [
         {
          "k": "largo",
@@ -4274,7 +4273,8 @@
         "deposito",
         "consulta_previa"
        ],
-       "alias": "boda; novia"
+       "alias": "boda; novia",
+       "forma_lista": "desde"
       }
      },
      {
@@ -4295,7 +4295,6 @@
       ],
       "fuera": {
        "seccion": "Peinados de evento",
-       "forma": "desde",
        "grupos": [
         {
          "k": "largo",
@@ -4311,7 +4310,8 @@
        "marcas": [
         "deposito"
        ],
-       "alias": "quince; xv"
+       "alias": "quince; xv",
+       "forma_lista": "desde"
       }
      },
      {
@@ -4332,14 +4332,14 @@
       ],
       "fuera": {
        "seccion": "Peinados de evento",
-       "forma": "cons",
        "grupos": [
         {
          "k": "largo",
          "es": "Largo del cabello",
          "en": "Hair length"
         }
-       ]
+       ],
+       "forma_lista": "cons"
       }
      },
      {
@@ -4360,7 +4360,6 @@
       ],
       "fuera": {
        "seccion": "Peinados de evento",
-       "forma": "desde",
        "grupos": [
         {
          "k": "largo",
@@ -4373,7 +4372,8 @@
          "en": "Style"
         }
        ],
-       "alias": "peinado para evento"
+       "alias": "peinado para evento",
+       "forma_lista": "desde"
       }
      },
      {
@@ -4389,7 +4389,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Peinados de evento",
-       "forma": "desde",
        "grupos": [
         {
          "k": "largo",
@@ -4401,7 +4400,8 @@
          "es": "Estilo del peinado",
          "en": "Style"
         }
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -4422,7 +4422,6 @@
       ],
       "fuera": {
        "seccion": "Peinados de evento",
-       "forma": "desde",
        "grupos": [
         {
          "k": "largo",
@@ -4435,7 +4434,8 @@
          "en": "Style"
         }
        ],
-       "alias": "damas"
+       "alias": "damas",
+       "forma_lista": "desde"
       }
      },
      {
@@ -4456,7 +4456,6 @@
       ],
       "fuera": {
        "seccion": "Peinados de evento",
-       "forma": "desde",
        "grupos": [
         {
          "k": "largo",
@@ -4469,7 +4468,8 @@
          "en": "Style"
         }
        ],
-       "alias": "corte de quince"
+       "alias": "corte de quince",
+       "forma_lista": "desde"
       }
      },
      {
@@ -4494,12 +4494,12 @@
       ],
       "fuera": {
        "seccion": "Paquetes",
-       "forma": "cotiza",
        "marcas": [
         "deposito",
         "consulta_previa"
        ],
-       "alias": "novia completo"
+       "alias": "novia completo",
+       "forma_lista": "cotiza"
       }
      },
      {
@@ -4524,12 +4524,12 @@
       ],
       "fuera": {
        "seccion": "Paquetes",
-       "forma": "cotiza",
        "marcas": [
         "deposito",
         "consulta_previa"
        ],
-       "alias": "quince completo"
+       "alias": "quince completo",
+       "forma_lista": "cotiza"
       }
      },
      {
@@ -4554,12 +4554,12 @@
       ],
       "fuera": {
        "seccion": "A domicilio",
-       "forma": "cotiza",
        "marcas": [
         "deposito",
         "domicilio"
        ],
-       "alias": "a domicilio; en el hotel"
+       "alias": "a domicilio; en el hotel",
+       "forma_lista": "cotiza"
       }
      },
      {
@@ -4580,7 +4580,7 @@
       ],
       "fuera": {
        "seccion": "Peinados de evento",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       }
      },
      {
@@ -4596,8 +4596,8 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "extra",
-       "extra": true
+       "extra": true,
+       "forma_lista": "extra"
       }
      },
      {
@@ -4618,8 +4618,8 @@
       ],
       "fuera": {
        "seccion": "Extras",
-       "forma": "extra",
-       "extra": true
+       "extra": true,
+       "forma_lista": "extra"
       }
      },
      {
@@ -4635,11 +4635,11 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "extra",
        "extra": true,
        "marcas": [
         "domicilio"
-       ]
+       ],
+       "forma_lista": "extra"
       }
      }
     ]
@@ -4722,7 +4722,6 @@
       ],
       "fuera": {
        "seccion": "Maquillaje social",
-       "forma": "fijo",
        "grupos": [
         {
          "k": "look",
@@ -4730,7 +4729,8 @@
          "en": "Makeup look"
         }
        ],
-       "alias": "maquillaje de fiesta"
+       "alias": "maquillaje de fiesta",
+       "forma_lista": "fijo"
       }
      },
      {
@@ -4755,7 +4755,6 @@
       ],
       "fuera": {
        "seccion": "Novias y quince",
-       "forma": "desde",
        "grupos": [
         {
          "k": "look",
@@ -4767,7 +4766,8 @@
         "deposito",
         "consulta_previa"
        ],
-       "alias": "novia; boda"
+       "alias": "novia; boda",
+       "forma_lista": "desde"
       }
      },
      {
@@ -4792,7 +4792,6 @@
       ],
       "fuera": {
        "seccion": "Novias y quince",
-       "forma": "desde",
        "grupos": [
         {
          "k": "look",
@@ -4803,7 +4802,8 @@
        "marcas": [
         "deposito"
        ],
-       "alias": "quince; xv"
+       "alias": "quince; xv",
+       "forma_lista": "desde"
       }
      },
      {
@@ -4824,14 +4824,14 @@
       ],
       "fuera": {
        "seccion": "Novias y quince",
-       "forma": "cons",
        "grupos": [
         {
          "k": "look",
          "es": "Estilo del maquillaje",
          "en": "Makeup look"
         }
-       ]
+       ],
+       "forma_lista": "cons"
       }
      },
      {
@@ -4852,14 +4852,14 @@
       ],
       "fuera": {
        "seccion": "Maquillaje social",
-       "forma": "fijo",
        "grupos": [
         {
          "k": "look",
          "es": "Estilo del maquillaje",
          "en": "Makeup look"
         }
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -4880,7 +4880,6 @@
       ],
       "fuera": {
        "seccion": "Maquillaje social",
-       "forma": "fijo",
        "grupos": [
         {
          "k": "look",
@@ -4888,7 +4887,8 @@
          "en": "Makeup look"
         }
        ],
-       "alias": "prom"
+       "alias": "prom",
+       "forma_lista": "fijo"
       }
      },
      {
@@ -4913,12 +4913,12 @@
       ],
       "fuera": {
        "seccion": "Otros servicios",
-       "forma": "cotiza",
        "marcas": [
         "deposito",
         "domicilio"
        ],
-       "alias": "a domicilio"
+       "alias": "a domicilio",
+       "forma_lista": "cotiza"
       }
      },
      {
@@ -4939,14 +4939,14 @@
       ],
       "fuera": {
        "seccion": "Otros servicios",
-       "forma": "fijo",
        "grupos": [
         {
          "k": "look",
          "es": "Estilo del maquillaje",
          "en": "Makeup look"
         }
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -4967,8 +4967,8 @@
       ],
       "fuera": {
        "seccion": "Otros servicios",
-       "forma": "fijo",
-       "alias": "clase de maquillaje"
+       "alias": "clase de maquillaje",
+       "forma_lista": "fijo"
       }
      },
      {
@@ -4989,8 +4989,8 @@
       ],
       "fuera": {
        "seccion": "Otros servicios",
-       "forma": "cotiza",
-       "alias": "maquillaje de fantasía"
+       "alias": "maquillaje de fantasía",
+       "forma_lista": "cotiza"
       }
      },
      {
@@ -5006,8 +5006,8 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "extra",
-       "extra": true
+       "extra": true,
+       "forma_lista": "extra"
       }
      },
      {
@@ -5023,8 +5023,8 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "extra",
-       "extra": true
+       "extra": true,
+       "forma_lista": "extra"
       }
      }
     ],
@@ -5107,7 +5107,7 @@
       ],
       "fuera": {
        "seccion": "Manicure",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       }
      },
      {
@@ -5123,7 +5123,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Pedicure",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       }
      },
      {
@@ -5139,14 +5139,14 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Manicure",
-       "forma": "fijo",
        "grupos": [
         {
          "k": "retiro_previo",
          "es": "Retiro de lo anterior",
          "en": "Removal of previous set"
         }
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -5162,7 +5162,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Pedicure",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       }
      },
      {
@@ -5178,14 +5178,14 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Pedicure",
-       "forma": "fijo",
        "grupos": [
         {
          "k": "retiro_previo",
          "es": "Retiro de lo anterior",
          "en": "Removal of previous set"
         }
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -5201,7 +5201,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Combos y cambios",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       }
      },
      {
@@ -5217,7 +5217,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Manicure",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       }
      },
      {
@@ -5238,7 +5238,7 @@
       ],
       "fuera": {
        "seccion": "Combos y cambios",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       }
      },
      {
@@ -5254,7 +5254,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Combos y cambios",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       }
      },
      {
@@ -5270,7 +5270,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Manicure",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       }
      },
      {
@@ -5286,8 +5286,8 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "extra",
-       "extra": true
+       "extra": true,
+       "forma_lista": "extra"
       }
      },
      {
@@ -5303,8 +5303,8 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "extra",
-       "extra": true
+       "extra": true,
+       "forma_lista": "extra"
       }
      },
      {
@@ -5320,8 +5320,8 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "extra",
-       "extra": true
+       "extra": true,
+       "forma_lista": "extra"
       }
      }
     ]
@@ -5397,7 +5397,6 @@
       ],
       "fuera": {
        "seccion": "Sets nuevos",
-       "forma": "desde",
        "grupos": [
         {
          "k": "una_largo",
@@ -5415,7 +5414,8 @@
          "en": "Removal of previous set"
         }
        ],
-       "alias": "acrílico; set de acrílico"
+       "alias": "acrílico; set de acrílico",
+       "forma_lista": "desde"
       }
      },
      {
@@ -5436,7 +5436,6 @@
       ],
       "fuera": {
        "seccion": "Rellenos",
-       "forma": "desde",
        "grupos": [
         {
          "k": "desde_set",
@@ -5448,7 +5447,8 @@
          "es": "Largo de la uña",
          "en": "Nail length"
         }
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -5469,7 +5469,6 @@
       ],
       "fuera": {
        "seccion": "Sets nuevos",
-       "forma": "desde",
        "grupos": [
         {
          "k": "una_largo",
@@ -5486,7 +5485,8 @@
          "es": "Retiro de lo anterior",
          "en": "Removal of previous set"
         }
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -5502,7 +5502,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Rellenos",
-       "forma": "desde",
        "grupos": [
         {
          "k": "desde_set",
@@ -5514,7 +5513,8 @@
          "es": "Largo de la uña",
          "en": "Nail length"
         }
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -5535,7 +5535,6 @@
       ],
       "fuera": {
        "seccion": "Sets nuevos",
-       "forma": "desde",
        "grupos": [
         {
          "k": "una_largo",
@@ -5552,7 +5551,8 @@
          "es": "Retiro de lo anterior",
          "en": "Removal of previous set"
         }
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -5568,7 +5568,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Rellenos",
-       "forma": "desde",
        "grupos": [
         {
          "k": "desde_set",
@@ -5580,7 +5579,8 @@
          "es": "Largo de la uña",
          "en": "Nail length"
         }
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -5601,7 +5601,6 @@
       ],
       "fuera": {
        "seccion": "Sets nuevos",
-       "forma": "desde",
        "grupos": [
         {
          "k": "retiro_previo",
@@ -5609,7 +5608,8 @@
          "en": "Removal of previous set"
         }
        ],
-       "alias": "overlay"
+       "alias": "overlay",
+       "forma_lista": "desde"
       }
      },
      {
@@ -5625,7 +5625,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Sets nuevos",
-       "forma": "desde",
        "grupos": [
         {
          "k": "una_largo",
@@ -5637,7 +5636,8 @@
          "es": "Retiro de lo anterior",
          "en": "Removal of previous set"
         }
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -5658,7 +5658,7 @@
       ],
       "fuera": {
        "seccion": "Retiros y arreglos",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       }
      },
      {
@@ -5674,7 +5674,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Retiros y arreglos",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       }
      },
      {
@@ -5690,8 +5690,8 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "extra",
-       "extra": true
+       "extra": true,
+       "forma_lista": "extra"
       }
      },
      {
@@ -5707,8 +5707,8 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "extra",
-       "extra": true
+       "extra": true,
+       "forma_lista": "extra"
       }
      },
      {
@@ -5724,8 +5724,8 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "extra",
-       "extra": true
+       "extra": true,
+       "forma_lista": "extra"
       }
      }
     ]
@@ -5792,8 +5792,8 @@
       ],
       "fuera": {
        "seccion": "Diseños",
-       "forma": "desde",
-       "alias": "nail art"
+       "alias": "nail art",
+       "forma_lista": "desde"
       }
      },
      {
@@ -5818,14 +5818,14 @@
       ],
       "fuera": {
        "seccion": "Diseños",
-       "forma": "desde",
        "grupos": [
         {
          "k": "una_largo",
          "es": "Largo de la uña",
          "en": "Nail length"
         }
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -5841,14 +5841,14 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Diseños",
-       "forma": "desde",
        "grupos": [
         {
          "k": "una_largo",
          "es": "Largo de la uña",
          "en": "Nail length"
         }
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -5869,14 +5869,14 @@
       ],
       "fuera": {
        "seccion": "Diseños",
-       "forma": "desde",
        "grupos": [
         {
          "k": "cant_dis",
          "es": "Uñas con diseño",
          "en": "Nails with design"
         }
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -5897,14 +5897,14 @@
       ],
       "fuera": {
        "seccion": "Diseños",
-       "forma": "desde",
        "grupos": [
         {
          "k": "cant_dis",
          "es": "Uñas con diseño",
          "en": "Nails with design"
         }
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -5920,7 +5920,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Diseños",
-       "forma": "desde",
        "grupos": [
         {
          "k": "una_largo",
@@ -5928,7 +5927,8 @@
          "en": "Nail length"
         }
        ],
-       "alias": "baby boomer"
+       "alias": "baby boomer",
+       "forma_lista": "desde"
       }
      },
      {
@@ -5944,14 +5944,14 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Efectos",
-       "forma": "desde",
        "grupos": [
         {
          "k": "cant_dis",
          "es": "Uñas con diseño",
          "en": "Nails with design"
         }
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -5967,14 +5967,14 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Efectos",
-       "forma": "desde",
        "grupos": [
         {
          "k": "cant_dis",
          "es": "Uñas con diseño",
          "en": "Nails with design"
         }
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -5990,14 +5990,14 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Efectos",
-       "forma": "desde",
        "grupos": [
         {
          "k": "cant_dis",
          "es": "Uñas con diseño",
          "en": "Nails with design"
         }
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -6013,14 +6013,14 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Efectos",
-       "forma": "desde",
        "grupos": [
         {
          "k": "cant_dis",
          "es": "Uñas con diseño",
          "en": "Nails with design"
         }
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -6036,8 +6036,8 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "extra",
-       "extra": true
+       "extra": true,
+       "forma_lista": "extra"
       }
      },
      {
@@ -6053,8 +6053,8 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "extra",
-       "extra": true
+       "extra": true,
+       "forma_lista": "extra"
       }
      },
      {
@@ -6070,8 +6070,8 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "extra",
-       "extra": true
+       "extra": true,
+       "forma_lista": "extra"
       }
      }
     ]
@@ -6146,8 +6146,8 @@
       ],
       "fuera": {
        "seccion": "Sets nuevos",
-       "forma": "desde",
-       "alias": "pelo a pelo"
+       "alias": "pelo a pelo",
+       "forma_lista": "desde"
       }
      },
      {
@@ -6168,7 +6168,7 @@
       ],
       "fuera": {
        "seccion": "Sets nuevos",
-       "forma": "desde"
+       "forma_lista": "desde"
       }
      },
      {
@@ -6189,8 +6189,8 @@
       ],
       "fuera": {
        "seccion": "Sets nuevos",
-       "forma": "desde",
-       "alias": "volumen"
+       "alias": "volumen",
+       "forma_lista": "desde"
       }
      },
      {
@@ -6215,14 +6215,14 @@
       ],
       "fuera": {
        "seccion": "Rellenos y retiro",
-       "forma": "desde",
        "grupos": [
         {
          "k": "desde_set",
          "es": "Tiempo desde tu último set",
          "en": "Time since your last set"
         }
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -6238,7 +6238,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Sets nuevos",
-       "forma": "desde"
+       "forma_lista": "desde"
       }
      },
      {
@@ -6254,7 +6254,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Sets nuevos",
-       "forma": "desde"
+       "forma_lista": "desde"
       }
      },
      {
@@ -6270,7 +6270,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Rellenos y retiro",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       }
      },
      {
@@ -6286,8 +6286,8 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Sets nuevos",
-       "forma": "cons",
-       "alias": "prueba de parche"
+       "alias": "prueba de parche",
+       "forma_lista": "cons"
       }
      },
      {
@@ -6303,8 +6303,8 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "extra",
-       "extra": true
+       "extra": true,
+       "forma_lista": "extra"
       }
      },
      {
@@ -6320,8 +6320,8 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "extra",
-       "extra": true
+       "extra": true,
+       "forma_lista": "extra"
       }
      }
     ],
@@ -6407,8 +6407,8 @@
       ],
       "fuera": {
        "seccion": "Lifting de pestañas",
-       "forma": "fijo",
-       "alias": "lash lift; permanente de pestañas"
+       "alias": "lash lift; permanente de pestañas",
+       "forma_lista": "fijo"
       }
      },
      {
@@ -6429,7 +6429,7 @@
       ],
       "fuera": {
        "seccion": "Lifting de pestañas",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       }
      },
      {
@@ -6450,7 +6450,7 @@
       ],
       "fuera": {
        "seccion": "Cejas y tinte",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       }
      },
      {
@@ -6471,7 +6471,7 @@
       ],
       "fuera": {
        "seccion": "Combos",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       }
      },
      {
@@ -6487,8 +6487,8 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "extra",
-       "extra": true
+       "extra": true,
+       "forma_lista": "extra"
       }
      }
     ],
@@ -6518,12 +6518,13 @@
       ],
       "fuera": {
        "seccion": "Lifting de pestañas",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Es una duda, no una ley verificada: algunos estados podrían limitar los tintes en cejas y pestañas o pedir una licencia. Va al grupo más estricto hasta que un abogado lo revise.",
-       "razon": "Es una duda, no una ley verificada: algunos estados podrían limitar los tintes en cejas y pestañas o pedir una licencia. Va al grupo más estricto hasta que un abogado lo revise."
+       "porque": "Algunos estados podrían limitar los tintes de cejas y pestañas o pedir una licencia aparte. No es una ley confirmada, así que queda apagado hasta que lo revise un abogado.",
+       "razon": "Es una duda, no una ley verificada: algunos estados podrían limitar los tintes en cejas y pestañas o pedir una licencia. Va al grupo más estricto hasta que un abogado lo revise.",
+       "porque_interno": "Es una duda, no una ley verificada: algunos estados podrían limitar los tintes en cejas y pestañas o pedir una licencia. Va al grupo más estricto hasta que un abogado lo revise."
       }
      },
      {
@@ -6544,12 +6545,13 @@
       ],
       "fuera": {
        "seccion": "Cejas y tinte",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Es una duda, no una ley verificada: algunos estados podrían limitar los tintes en cejas y pestañas o pedir una licencia. Va al grupo más estricto hasta que un abogado lo revise.",
-       "razon": "Es una duda, no una ley verificada: algunos estados podrían limitar los tintes en cejas y pestañas o pedir una licencia. Va al grupo más estricto hasta que un abogado lo revise."
+       "porque": "Algunos estados podrían limitar los tintes de cejas y pestañas o pedir una licencia aparte. No es una ley confirmada, así que queda apagado hasta que lo revise un abogado.",
+       "razon": "Es una duda, no una ley verificada: algunos estados podrían limitar los tintes en cejas y pestañas o pedir una licencia. Va al grupo más estricto hasta que un abogado lo revise.",
+       "porque_interno": "Es una duda, no una ley verificada: algunos estados podrían limitar los tintes en cejas y pestañas o pedir una licencia. Va al grupo más estricto hasta que un abogado lo revise."
       }
      },
      {
@@ -6570,12 +6572,13 @@
       ],
       "fuera": {
        "seccion": "Cejas y tinte",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Es una duda, no una ley verificada: algunos estados podrían limitar los tintes en cejas y pestañas o pedir una licencia. Va al grupo más estricto hasta que un abogado lo revise.",
-       "razon": "Es una duda, no una ley verificada: algunos estados podrían limitar los tintes en cejas y pestañas o pedir una licencia. Va al grupo más estricto hasta que un abogado lo revise."
+       "porque": "Algunos estados podrían limitar los tintes de cejas y pestañas o pedir una licencia aparte. No es una ley confirmada, así que queda apagado hasta que lo revise un abogado.",
+       "razon": "Es una duda, no una ley verificada: algunos estados podrían limitar los tintes en cejas y pestañas o pedir una licencia. Va al grupo más estricto hasta que un abogado lo revise.",
+       "porque_interno": "Es una duda, no una ley verificada: algunos estados podrían limitar los tintes en cejas y pestañas o pedir una licencia. Va al grupo más estricto hasta que un abogado lo revise."
       }
      },
      {
@@ -6596,12 +6599,13 @@
       ],
       "fuera": {
        "seccion": "Cejas y tinte",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Es una duda, no una ley verificada: algunos estados podrían limitar los tintes en cejas y pestañas o pedir una licencia. Va al grupo más estricto hasta que un abogado lo revise.",
-       "razon": "Es una duda, no una ley verificada: algunos estados podrían limitar los tintes en cejas y pestañas o pedir una licencia. Va al grupo más estricto hasta que un abogado lo revise."
+       "porque": "Algunos estados podrían limitar los tintes de cejas y pestañas o pedir una licencia aparte. No es una ley confirmada, así que queda apagado hasta que lo revise un abogado.",
+       "razon": "Es una duda, no una ley verificada: algunos estados podrían limitar los tintes en cejas y pestañas o pedir una licencia. Va al grupo más estricto hasta que un abogado lo revise.",
+       "porque_interno": "Es una duda, no una ley verificada: algunos estados podrían limitar los tintes en cejas y pestañas o pedir una licencia. Va al grupo más estricto hasta que un abogado lo revise."
       }
      }
     ]
@@ -6678,7 +6682,7 @@
       ],
       "fuera": {
        "seccion": "Diseño y depilación",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       }
      },
      {
@@ -6694,7 +6698,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Diseño y depilación",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       }
      },
      {
@@ -6715,7 +6719,7 @@
       ],
       "fuera": {
        "seccion": "Diseño y depilación",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       }
      },
      {
@@ -6731,7 +6735,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Diseño y depilación",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       }
      },
      {
@@ -6752,7 +6756,7 @@
       ],
       "fuera": {
        "seccion": "Color y laminado",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       }
      },
      {
@@ -6773,7 +6777,6 @@
       ],
       "fuera": {
        "seccion": "Microblading",
-       "forma": "cons",
        "marcas": [
         "18+"
        ],
@@ -6788,7 +6791,8 @@
          "regla": "¿Microblading y cejas en polvo: quién puede hacerlos en PA y con qué licencia? Por verificar antes de abrir.",
          "campo": "fuente"
         }
-       ]
+       ],
+       "forma_lista": "cons"
       },
       "control": {
        "grupo": "permiso",
@@ -6830,7 +6834,6 @@
       ],
       "fuera": {
        "seccion": "Microblading",
-       "forma": "fijo",
        "marcas": [
         "deposito",
         "18+",
@@ -6849,7 +6852,8 @@
          "regla": "¿Microblading y cejas en polvo: quién puede hacerlos en PA y con qué licencia? Por verificar antes de abrir.",
          "campo": "fuente"
         }
-       ]
+       ],
+       "forma_lista": "fijo"
       },
       "control": {
        "grupo": "permiso",
@@ -6891,7 +6895,6 @@
       ],
       "fuera": {
        "seccion": "Microblading",
-       "forma": "fijo",
        "marcas": [
         "deposito",
         "18+",
@@ -6908,7 +6911,8 @@
          "regla": "Quién puede hacer microblading y cejas en polvo en PA está por verificar",
          "campo": "fuente"
         }
-       ]
+       ],
+       "forma_lista": "fijo"
       },
       "control": {
        "grupo": "permiso",
@@ -6950,7 +6954,6 @@
       ],
       "fuera": {
        "seccion": "Microblading",
-       "forma": "fijo",
        "marcas": [
         "deposito",
         "18+",
@@ -6969,7 +6972,8 @@
          "regla": "¿Microblading y cejas en polvo: quién puede hacerlos en PA y con qué licencia? Por verificar antes de abrir.",
          "campo": "fuente"
         }
-       ]
+       ],
+       "forma_lista": "fijo"
       },
       "control": {
        "grupo": "permiso",
@@ -7026,12 +7030,13 @@
       ],
       "fuera": {
        "seccion": "Color y laminado",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Es una duda, no una ley verificada: algunos estados podrían limitar los tintes en cejas y pestañas o pedir una licencia. Va al grupo más estricto hasta que un abogado lo revise.",
-       "razon": "Es una duda, no una ley verificada: algunos estados podrían limitar los tintes en cejas y pestañas o pedir una licencia. Va al grupo más estricto hasta que un abogado lo revise."
+       "porque": "Algunos estados podrían limitar los tintes de cejas y pestañas o pedir una licencia aparte. No es una ley confirmada, así que queda apagado hasta que lo revise un abogado.",
+       "razon": "Es una duda, no una ley verificada: algunos estados podrían limitar los tintes en cejas y pestañas o pedir una licencia. Va al grupo más estricto hasta que un abogado lo revise.",
+       "porque_interno": "Es una duda, no una ley verificada: algunos estados podrían limitar los tintes en cejas y pestañas o pedir una licencia. Va al grupo más estricto hasta que un abogado lo revise."
       }
      },
      {
@@ -7052,12 +7057,13 @@
       ],
       "fuera": {
        "seccion": "Color y laminado",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Es una duda, no una ley verificada: algunos estados podrían limitar los tintes en cejas y pestañas o pedir una licencia. Va al grupo más estricto hasta que un abogado lo revise.",
-       "razon": "Es una duda, no una ley verificada: algunos estados podrían limitar los tintes en cejas y pestañas o pedir una licencia. Va al grupo más estricto hasta que un abogado lo revise."
+       "porque": "Algunos estados podrían limitar los tintes de cejas y pestañas o pedir una licencia aparte. No es una ley confirmada, así que queda apagado hasta que lo revise un abogado.",
+       "razon": "Es una duda, no una ley verificada: algunos estados podrían limitar los tintes en cejas y pestañas o pedir una licencia. Va al grupo más estricto hasta que un abogado lo revise.",
+       "porque_interno": "Es una duda, no una ley verificada: algunos estados podrían limitar los tintes en cejas y pestañas o pedir una licencia. Va al grupo más estricto hasta que un abogado lo revise."
       }
      }
     ]
@@ -7122,8 +7128,8 @@
       ],
       "fuera": {
        "seccion": "Cejas",
-       "forma": "fijo",
-       "alias": "threading; cejas"
+       "alias": "threading; cejas",
+       "forma_lista": "fijo"
       }
      },
      {
@@ -7139,7 +7145,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Rostro",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       }
      },
      {
@@ -7155,7 +7161,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Combos",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       }
      },
      {
@@ -7171,7 +7177,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Rostro",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       }
      },
      {
@@ -7187,7 +7193,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Rostro",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       }
      },
      {
@@ -7203,7 +7209,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Rostro",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       }
      },
      {
@@ -7219,7 +7225,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Rostro",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       }
      },
      {
@@ -7235,7 +7241,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Combos",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       }
      },
      {
@@ -7251,7 +7257,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Cejas",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       }
      }
     ],
@@ -7274,12 +7280,13 @@
       ],
       "fuera": {
        "seccion": "Cejas",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Es una duda, no una ley verificada: algunos estados podrían limitar los tintes en cejas y pestañas o pedir una licencia. Va al grupo más estricto hasta que un abogado lo revise.",
-       "razon": "Es una duda, no una ley verificada: algunos estados podrían limitar los tintes en cejas y pestañas o pedir una licencia. Va al grupo más estricto hasta que un abogado lo revise."
+       "porque": "Algunos estados podrían limitar los tintes de cejas y pestañas o pedir una licencia aparte. No es una ley confirmada, así que queda apagado hasta que lo revise un abogado.",
+       "razon": "Es una duda, no una ley verificada: algunos estados podrían limitar los tintes en cejas y pestañas o pedir una licencia. Va al grupo más estricto hasta que un abogado lo revise.",
+       "porque_interno": "Es una duda, no una ley verificada: algunos estados podrían limitar los tintes en cejas y pestañas o pedir una licencia. Va al grupo más estricto hasta que un abogado lo revise."
       }
      }
     ]
@@ -7352,8 +7359,8 @@
       ],
       "fuera": {
        "seccion": "Rostro",
-       "forma": "fijo",
-       "alias": "depilación de cejas"
+       "alias": "depilación de cejas",
+       "forma_lista": "fijo"
       }
      },
      {
@@ -7374,7 +7381,7 @@
       ],
       "fuera": {
        "seccion": "Rostro",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       }
      },
      {
@@ -7395,7 +7402,7 @@
       ],
       "fuera": {
        "seccion": "Rostro",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       }
      },
      {
@@ -7416,14 +7423,14 @@
       ],
       "fuera": {
        "seccion": "Cuerpo",
-       "forma": "fijo",
        "grupos": [
         {
          "k": "tipo_cera",
          "es": "Tipo de cera",
          "en": "Wax type"
         }
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -7448,7 +7455,6 @@
       ],
       "fuera": {
        "seccion": "Cuerpo",
-       "forma": "desde",
        "grupos": [
         {
          "k": "bikini_tipo",
@@ -7461,7 +7467,8 @@
          "en": "Wax type"
         }
        ],
-       "alias": "brasileña"
+       "alias": "brasileña",
+       "forma_lista": "desde"
       }
      },
      {
@@ -7482,14 +7489,14 @@
       ],
       "fuera": {
        "seccion": "Cuerpo",
-       "forma": "fijo",
        "grupos": [
         {
          "k": "tipo_cera",
          "es": "Tipo de cera",
          "en": "Wax type"
         }
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -7510,7 +7517,7 @@
       ],
       "fuera": {
        "seccion": "Cuerpo",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       }
      },
      {
@@ -7526,14 +7533,14 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Cuerpo",
-       "forma": "fijo",
        "grupos": [
         {
          "k": "brazos_cera",
          "es": "Zona de brazos",
          "en": "Arm area"
         }
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -7554,14 +7561,14 @@
       ],
       "fuera": {
        "seccion": "Cuerpo",
-       "forma": "fijo",
        "grupos": [
         {
          "k": "tipo_cera",
          "es": "Tipo de cera",
          "en": "Wax type"
         }
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -7582,7 +7589,7 @@
       ],
       "fuera": {
        "seccion": "Cuerpo",
-       "forma": "desde"
+       "forma_lista": "desde"
       }
      },
      {
@@ -7603,14 +7610,14 @@
       ],
       "fuera": {
        "seccion": "Combos",
-       "forma": "desde",
        "grupos": [
         {
          "k": "bikini_tipo",
          "es": "Tipo de bikini",
          "en": "Bikini style"
         }
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -7631,7 +7638,7 @@
       ],
       "fuera": {
        "seccion": "Combos",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       }
      },
      {
@@ -7647,8 +7654,8 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "extra",
-       "extra": true
+       "extra": true,
+       "forma_lista": "extra"
       }
      }
     ]
@@ -7722,8 +7729,8 @@
       ],
       "fuera": {
        "seccion": "Faciales",
-       "forma": "fijo",
-       "alias": "limpieza de cutis"
+       "alias": "limpieza de cutis",
+       "forma_lista": "fijo"
       }
      },
      {
@@ -7739,7 +7746,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Faciales",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       }
      },
      {
@@ -7755,7 +7762,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Faciales",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       }
      },
      {
@@ -7771,7 +7778,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Faciales",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       }
      },
      {
@@ -7792,7 +7799,7 @@
       ],
       "fuera": {
        "seccion": "Faciales",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       }
      },
      {
@@ -7808,7 +7815,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Faciales",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       }
      },
      {
@@ -7829,7 +7836,7 @@
       ],
       "fuera": {
        "seccion": "Con equipo",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       }
      },
      {
@@ -7845,8 +7852,8 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "extra",
-       "extra": true
+       "extra": true,
+       "forma_lista": "extra"
       }
      },
      {
@@ -7862,8 +7869,8 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "extra",
-       "extra": true
+       "extra": true,
+       "forma_lista": "extra"
       }
      }
     ],
@@ -7890,7 +7897,6 @@
       ],
       "fuera": {
        "seccion": "Con equipo",
-       "forma": "fijo",
        "marcas": [
         "licencia",
         "consulta_previa"
@@ -7906,7 +7912,8 @@
          "regla": "quién puede hacer peeling y dermaplaning en PA está por verificar.",
          "campo": "fuente"
         }
-       ]
+       ],
+       "forma_lista": "fijo"
       },
       "control": {
        "grupo": "abogado",
@@ -7932,7 +7939,6 @@
       ],
       "fuera": {
        "seccion": "Con equipo",
-       "forma": "fijo",
        "marcas": [
         "licencia"
        ],
@@ -7947,7 +7953,8 @@
          "regla": "quién puede hacer peeling y dermaplaning en PA está por verificar.",
          "campo": "fuente"
         }
-       ]
+       ],
+       "forma_lista": "fijo"
       },
       "control": {
        "grupo": "abogado",
@@ -7973,7 +7980,6 @@
       ],
       "fuera": {
        "seccion": "Con equipo",
-       "forma": "fijo",
        "marcas": [
         "licencia"
        ],
@@ -7983,12 +7989,14 @@
          "regla": "Si en PA la hidrodermoabrasión con equipo la puede hacer cualquier esteticista con licencia o solo con supervisión.",
          "campo": "revisar"
         }
-       ]
+       ],
+       "forma_lista": "fijo"
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Si un equipo de este tipo lo puede operar cualquier esteticista o solo con supervisión cambia por estado; en la duda de salud, abogado.",
-       "razon": "Si un equipo de este tipo lo puede operar cualquier esteticista o solo con supervisión cambia por estado; en la duda de salud, abogado."
+       "porque": "Según el estado, este tipo de equipo lo puede operar cualquier esteticista o solo alguien con supervisión médica. Como es un tema de salud, queda apagado hasta que lo revise un abogado.",
+       "razon": "Si un equipo de este tipo lo puede operar cualquier esteticista o solo con supervisión cambia por estado; en la duda de salud, abogado.",
+       "porque_interno": "Si un equipo de este tipo lo puede operar cualquier esteticista o solo con supervisión cambia por estado; en la duda de salud, abogado."
       }
      },
      {
@@ -8013,15 +8021,16 @@
       ],
       "fuera": {
        "seccion": "Con equipo",
-       "forma": "fijo",
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "fijo"
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Es una duda, no una ley verificada: si puede hacerla una esteticista o pide supervisión médica podría cambiar por estado. Va al grupo más estricto hasta que un abogado lo revise.",
-       "razon": "Es una duda, no una ley verificada: si puede hacerla una esteticista o pide supervisión médica podría cambiar por estado. Va al grupo más estricto hasta que un abogado lo revise."
+       "porque": "Según el estado, este tratamiento lo puede hacer una esteticista o puede pedir supervisión médica. No es una ley confirmada, así que queda apagado hasta que lo revise un abogado.",
+       "razon": "Es una duda, no una ley verificada: si puede hacerla una esteticista o pide supervisión médica podría cambiar por estado. Va al grupo más estricto hasta que un abogado lo revise.",
+       "porque_interno": "Es una duda, no una ley verificada: si puede hacerla una esteticista o pide supervisión médica podría cambiar por estado. Va al grupo más estricto hasta que un abogado lo revise."
       }
      }
     ],
@@ -8109,7 +8118,7 @@
       ],
       "fuera": {
        "seccion": "Consulta",
-       "forma": "cons"
+       "forma_lista": "cons"
       }
      },
      {
@@ -8130,7 +8139,7 @@
       ],
       "fuera": {
        "seccion": "Tratamientos",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       }
      },
      {
@@ -8151,7 +8160,7 @@
       ],
       "fuera": {
        "seccion": "Tratamientos",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       }
      },
      {
@@ -8172,7 +8181,7 @@
       ],
       "fuera": {
        "seccion": "Tratamientos",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       }
      },
      {
@@ -8193,7 +8202,7 @@
       ],
       "fuera": {
        "seccion": "Tratamientos",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       }
      },
      {
@@ -8214,7 +8223,7 @@
       ],
       "fuera": {
        "seccion": "Tratamientos",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       }
      },
      {
@@ -8235,7 +8244,7 @@
       ],
       "fuera": {
        "seccion": "Tratamientos",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       }
      },
      {
@@ -8256,7 +8265,7 @@
       ],
       "fuera": {
        "seccion": "Tratamientos",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       }
      },
      {
@@ -8277,14 +8286,14 @@
       ],
       "fuera": {
        "seccion": "Paquetes",
-       "forma": "pack",
        "grupos": [
         {
          "k": "sesiones_paquete",
          "es": "Cantidad de sesiones",
          "en": "Number of sessions"
         }
-       ]
+       ],
+       "forma_lista": "pack"
       }
      },
      {
@@ -8300,8 +8309,8 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "extra",
-       "extra": true
+       "extra": true,
+       "forma_lista": "extra"
       }
      },
      {
@@ -8317,8 +8326,8 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "extra",
-       "extra": true
+       "extra": true,
+       "forma_lista": "extra"
       }
      }
     ],
@@ -8345,7 +8354,6 @@
       ],
       "fuera": {
        "seccion": "Tratamientos",
-       "forma": "fijo",
        "marcas": [
         "licencia",
         "consulta_previa"
@@ -8361,12 +8369,14 @@
          "regla": "quién puede hacer peeling y dermaplaning en PA está por verificar. (Sensible de NEG-BELL-23)",
          "campo": "fuente"
         }
-       ]
+       ],
+       "forma_lista": "fijo"
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Es peeling sobre piel con brotes (acné), cerca de tratar una condición de la piel; en salud, en la duda, abogado. No es claro que baste la licencia.",
-       "razon": "Es peeling sobre piel con brotes (acné), cerca de tratar una condición de la piel; en salud, en la duda, abogado. No es claro que baste la licencia."
+       "porque": "Es un peeling sobre piel con acné, muy cerca de tratar una condición de la piel, y no está claro que baste tu licencia de esteticista. Queda apagado hasta que lo revise un abogado.",
+       "razon": "Es peeling sobre piel con brotes (acné), cerca de tratar una condición de la piel; en salud, en la duda, abogado. No es claro que baste la licencia.",
+       "porque_interno": "Es peeling sobre piel con brotes (acné), cerca de tratar una condición de la piel; en salud, en la duda, abogado. No es claro que baste la licencia."
       }
      },
      {
@@ -8391,15 +8401,16 @@
       ],
       "fuera": {
        "seccion": "Tratamientos",
-       "forma": "fijo",
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "fijo"
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Es una duda, no una ley verificada: si puede hacerla una esteticista o pide supervisión médica podría cambiar por estado. Va al grupo más estricto hasta que un abogado lo revise.",
-       "razon": "Es una duda, no una ley verificada: si puede hacerla una esteticista o pide supervisión médica podría cambiar por estado. Va al grupo más estricto hasta que un abogado lo revise."
+       "porque": "Según el estado, este tratamiento lo puede hacer una esteticista o puede pedir supervisión médica. No es una ley confirmada, así que queda apagado hasta que lo revise un abogado.",
+       "razon": "Es una duda, no una ley verificada: si puede hacerla una esteticista o pide supervisión médica podría cambiar por estado. Va al grupo más estricto hasta que un abogado lo revise.",
+       "porque_interno": "Es una duda, no una ley verificada: si puede hacerla una esteticista o pide supervisión médica podría cambiar por estado. Va al grupo más estricto hasta que un abogado lo revise."
       }
      }
     ]
@@ -8474,7 +8485,6 @@
       ],
       "fuera": {
        "seccion": "Masajes",
-       "forma": "fijo",
        "grupos": [
         {
          "k": "tiempo",
@@ -8485,7 +8495,8 @@
        "marcas": [
         "licencia"
        ],
-       "alias": "masaje de cuerpo completo"
+       "alias": "masaje de cuerpo completo",
+       "forma_lista": "fijo"
       }
      },
      {
@@ -8506,7 +8517,6 @@
       ],
       "fuera": {
        "seccion": "Masajes",
-       "forma": "fijo",
        "grupos": [
         {
          "k": "tiempo",
@@ -8516,7 +8526,8 @@
        ],
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -8541,7 +8552,6 @@
       ],
       "fuera": {
        "seccion": "Masajes",
-       "forma": "fijo",
        "grupos": [
         {
          "k": "tiempo",
@@ -8551,7 +8561,8 @@
        ],
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -8572,11 +8583,11 @@
       ],
       "fuera": {
        "seccion": "Masajes",
-       "forma": "fijo",
        "marcas": [
         "licencia"
        ],
-       "alias": "ventosas"
+       "alias": "ventosas",
+       "forma_lista": "fijo"
       }
      },
      {
@@ -8597,10 +8608,10 @@
       ],
       "fuera": {
        "seccion": "Masajes",
-       "forma": "fijo",
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -8625,10 +8636,10 @@
       ],
       "fuera": {
        "seccion": "Por zona",
-       "forma": "fijo",
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -8644,10 +8655,10 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Por zona",
-       "forma": "fijo",
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -8663,10 +8674,10 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Por zona",
-       "forma": "fijo",
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -8682,10 +8693,10 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Por zona",
-       "forma": "fijo",
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -8706,8 +8717,8 @@
       ],
       "fuera": {
        "seccion": "Extras",
-       "forma": "extra",
-       "extra": true
+       "extra": true,
+       "forma_lista": "extra"
       }
      },
      {
@@ -8723,8 +8734,8 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "extra",
-       "extra": true
+       "extra": true,
+       "forma_lista": "extra"
       }
      }
     ],
@@ -8754,7 +8765,6 @@
       ],
       "fuera": {
        "seccion": "Masajes",
-       "forma": "fijo",
        "grupos": [
         {
          "k": "tiempo",
@@ -8765,12 +8775,14 @@
        "marcas": [
         "licencia",
         "consulta_previa"
-       ]
+       ],
+       "forma_lista": "fijo"
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Es una duda, no una ley verificada: toca un embarazo y podría pedir formación o autorización médica. Va al grupo más estricto hasta que un abogado lo revise.",
-       "razon": "Es una duda, no una ley verificada: toca un embarazo y podría pedir formación o autorización médica. Va al grupo más estricto hasta que un abogado lo revise."
+       "porque": "Este servicio es para una clienta embarazada y podría pedir formación especial o autorización médica. No es una ley confirmada, así que queda apagado hasta que lo revise un abogado.",
+       "razon": "Es una duda, no una ley verificada: toca un embarazo y podría pedir formación o autorización médica. Va al grupo más estricto hasta que un abogado lo revise.",
+       "porque_interno": "Es una duda, no una ley verificada: toca un embarazo y podría pedir formación o autorización médica. Va al grupo más estricto hasta que un abogado lo revise."
       }
      }
     ]
@@ -8843,7 +8855,6 @@
       ],
       "fuera": {
        "seccion": "Masaje relajante",
-       "forma": "fijo",
        "grupos": [
         {
          "k": "tiempo",
@@ -8854,7 +8865,8 @@
        "marcas": [
         "licencia"
        ],
-       "alias": "masaje de cuerpo completo"
+       "alias": "masaje de cuerpo completo",
+       "forma_lista": "fijo"
       }
      },
      {
@@ -8879,7 +8891,6 @@
       ],
       "fuera": {
        "seccion": "Masaje relajante",
-       "forma": "fijo",
        "grupos": [
         {
          "k": "tiempo",
@@ -8889,7 +8900,8 @@
        ],
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -8910,10 +8922,10 @@
       ],
       "fuera": {
        "seccion": "Masaje relajante",
-       "forma": "fijo",
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -8938,10 +8950,10 @@
       ],
       "fuera": {
        "seccion": "Masaje relajante",
-       "forma": "fijo",
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -8957,10 +8969,10 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Masaje relajante",
-       "forma": "fijo",
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -8981,7 +8993,6 @@
       ],
       "fuera": {
        "seccion": "En pareja",
-       "forma": "fijo",
        "grupos": [
         {
          "k": "tiempo",
@@ -8991,7 +9002,8 @@
        ],
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -9012,10 +9024,10 @@
       ],
       "fuera": {
        "seccion": "En pareja",
-       "forma": "fijo",
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -9036,7 +9048,6 @@
       ],
       "fuera": {
        "seccion": "En pareja",
-       "forma": "fijo",
        "grupos": [
         {
          "k": "tiempo",
@@ -9046,7 +9057,8 @@
        ],
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -9067,8 +9079,8 @@
       ],
       "fuera": {
        "seccion": "Extras",
-       "forma": "extra",
-       "extra": true
+       "extra": true,
+       "forma_lista": "extra"
       }
      },
      {
@@ -9084,8 +9096,8 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "extra",
-       "extra": true
+       "extra": true,
+       "forma_lista": "extra"
       }
      }
     ],
@@ -9161,7 +9173,6 @@
       ],
       "fuera": {
        "seccion": "Deportivo y profundo",
-       "forma": "fijo",
        "grupos": [
         {
          "k": "tiempo",
@@ -9171,7 +9182,8 @@
        ],
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -9192,7 +9204,6 @@
       ],
       "fuera": {
        "seccion": "Deportivo y profundo",
-       "forma": "fijo",
        "grupos": [
         {
          "k": "tiempo",
@@ -9202,7 +9213,8 @@
        ],
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -9223,10 +9235,10 @@
       ],
       "fuera": {
        "seccion": "Deportivo y profundo",
-       "forma": "fijo",
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -9242,10 +9254,10 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Deportivo y profundo",
-       "forma": "fijo",
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -9266,10 +9278,10 @@
       ],
       "fuera": {
        "seccion": "Deportivo y profundo",
-       "forma": "fijo",
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -9290,11 +9302,11 @@
       ],
       "fuera": {
        "seccion": "Deportivo y profundo",
-       "forma": "fijo",
        "marcas": [
         "licencia"
        ],
-       "alias": "ventosas"
+       "alias": "ventosas",
+       "forma_lista": "fijo"
       }
      },
      {
@@ -9319,10 +9331,10 @@
       ],
       "fuera": {
        "seccion": "Por zona",
-       "forma": "fijo",
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -9343,10 +9355,10 @@
       ],
       "fuera": {
        "seccion": "Por zona",
-       "forma": "fijo",
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -9362,10 +9374,10 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Por zona",
-       "forma": "fijo",
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -9381,8 +9393,8 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "extra",
-       "extra": true
+       "extra": true,
+       "forma_lista": "extra"
       }
      }
     ],
@@ -9460,7 +9472,6 @@
       ],
       "fuera": {
        "seccion": "Drenaje linfático",
-       "forma": "fijo",
        "grupos": [
         {
          "k": "tiempo",
@@ -9471,7 +9482,8 @@
        "marcas": [
         "licencia"
        ],
-       "alias": "drenaje"
+       "alias": "drenaje",
+       "forma_lista": "fijo"
       }
      },
      {
@@ -9492,10 +9504,10 @@
       ],
       "fuera": {
        "seccion": "Drenaje linfático",
-       "forma": "fijo",
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -9516,10 +9528,10 @@
       ],
       "fuera": {
        "seccion": "Drenaje linfático",
-       "forma": "fijo",
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -9540,10 +9552,10 @@
       ],
       "fuera": {
        "seccion": "Drenaje linfático",
-       "forma": "fijo",
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -9564,10 +9576,10 @@
       ],
       "fuera": {
        "seccion": "Drenaje linfático",
-       "forma": "fijo",
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -9588,7 +9600,6 @@
       ],
       "fuera": {
        "seccion": "Paquetes",
-       "forma": "pack",
        "grupos": [
         {
          "k": "sesiones_paquete",
@@ -9598,7 +9609,8 @@
        ],
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "pack"
       }
      },
      {
@@ -9619,7 +9631,6 @@
       ],
       "fuera": {
        "seccion": "Paquetes",
-       "forma": "pack",
        "grupos": [
         {
          "k": "sesiones_paquete",
@@ -9630,7 +9641,8 @@
        "marcas": [
         "licencia",
         "consulta_previa"
-       ]
+       ],
+       "forma_lista": "pack"
       }
      }
     ],
@@ -9653,7 +9665,6 @@
       ],
       "fuera": {
        "seccion": "Drenaje linfático",
-       "forma": "fijo",
        "marcas": [
         "licencia"
        ],
@@ -9668,7 +9679,8 @@
          "regla": "¿Se dejan en 30 los equipos de moldeamiento (...) y la presoterapia de 28, o se quitan hasta confirmar quién puede operarlos en PA?",
          "campo": "fuente"
         }
-       ]
+       ],
+       "forma_lista": "fijo"
       },
       "control": {
        "grupo": "abogado",
@@ -9694,7 +9706,6 @@
       ],
       "fuera": {
        "seccion": "Postoperatorio",
-       "forma": "fijo",
        "grupos": [
         {
          "k": "tiempo",
@@ -9705,12 +9716,14 @@
        "marcas": [
         "licencia",
         "consulta_previa"
-       ]
+       ],
+       "forma_lista": "fijo"
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Es una duda, no una ley verificada: es sobre una cirugía reciente y podría contar como atención de salud. Va al grupo más estricto hasta que un abogado lo revise.",
-       "razon": "Es una duda, no una ley verificada: es sobre una cirugía reciente y podría contar como atención de salud. Va al grupo más estricto hasta que un abogado lo revise."
+       "porque": "Este servicio es para alguien que se recupera de una cirugía reciente y podría contar como atención de salud. No es una ley confirmada, así que queda apagado hasta que lo revise un abogado.",
+       "razon": "Es una duda, no una ley verificada: es sobre una cirugía reciente y podría contar como atención de salud. Va al grupo más estricto hasta que un abogado lo revise.",
+       "porque_interno": "Es una duda, no una ley verificada: es sobre una cirugía reciente y podría contar como atención de salud. Va al grupo más estricto hasta que un abogado lo revise."
       }
      }
     ],
@@ -9788,14 +9801,14 @@
       ],
       "fuera": {
        "seccion": "Sauna y vapor",
-       "forma": "fijo",
        "grupos": [
         {
          "k": "tiempo_sauna",
          "es": "Tiempo de sesión",
          "en": "Session length"
         }
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -9816,14 +9829,14 @@
       ],
       "fuera": {
        "seccion": "Sauna y vapor",
-       "forma": "fijo",
        "grupos": [
         {
          "k": "tiempo_sauna",
          "es": "Tiempo de sesión",
          "en": "Session length"
         }
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -9844,14 +9857,14 @@
       ],
       "fuera": {
        "seccion": "Sauna y vapor",
-       "forma": "fijo",
        "grupos": [
         {
          "k": "tiempo_sauna",
          "es": "Tiempo de sesión",
          "en": "Session length"
         }
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -9872,7 +9885,7 @@
       ],
       "fuera": {
        "seccion": "Sauna y vapor",
-       "forma": "desde"
+       "forma_lista": "desde"
       }
      },
      {
@@ -9897,7 +9910,6 @@
       ],
       "fuera": {
        "seccion": "Cuerpo y rostro",
-       "forma": "fijo",
        "grupos": [
         {
          "k": "tiempo",
@@ -9908,7 +9920,8 @@
        "marcas": [
         "licencia"
        ],
-       "alias": "masaje de cuerpo completo"
+       "alias": "masaje de cuerpo completo",
+       "forma_lista": "fijo"
       }
      },
      {
@@ -9929,7 +9942,7 @@
       ],
       "fuera": {
        "seccion": "Cuerpo y rostro",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       }
      },
      {
@@ -9950,7 +9963,7 @@
       ],
       "fuera": {
        "seccion": "Cuerpo y rostro",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       }
      },
      {
@@ -9966,7 +9979,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Cuerpo y rostro",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       }
      },
      {
@@ -9982,7 +9995,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Cuerpo y rostro",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       }
      },
      {
@@ -10003,10 +10016,10 @@
       ],
       "fuera": {
        "seccion": "Paquetes de spa",
-       "forma": "desde",
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -10027,10 +10040,10 @@
       ],
       "fuera": {
        "seccion": "Paquetes de spa",
-       "forma": "desde",
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -10051,10 +10064,10 @@
       ],
       "fuera": {
        "seccion": "Paquetes de spa",
-       "forma": "desde",
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      }
     ],
@@ -10135,10 +10148,10 @@
       ],
       "fuera": {
        "seccion": "Consulta",
-       "forma": "cons",
        "marcas": [
         "consulta_previa"
-       ]
+       ],
+       "forma_lista": "cons"
       }
      },
      {
@@ -10159,7 +10172,6 @@
       ],
       "fuera": {
        "seccion": "Sesiones",
-       "forma": "fijo",
        "grupos": [
         {
          "k": "zona_moldeo",
@@ -10170,7 +10182,8 @@
        "marcas": [
         "licencia"
        ],
-       "alias": "maderoterapia"
+       "alias": "maderoterapia",
+       "forma_lista": "fijo"
       }
      },
      {
@@ -10191,7 +10204,6 @@
       ],
       "fuera": {
        "seccion": "Sesiones",
-       "forma": "fijo",
        "grupos": [
         {
          "k": "zona_moldeo",
@@ -10201,7 +10213,8 @@
        ],
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -10222,7 +10235,6 @@
       ],
       "fuera": {
        "seccion": "Sesiones",
-       "forma": "fijo",
        "grupos": [
         {
          "k": "tiempo",
@@ -10233,7 +10245,8 @@
        "marcas": [
         "licencia"
        ],
-       "alias": "drenaje"
+       "alias": "drenaje",
+       "forma_lista": "fijo"
       }
      },
      {
@@ -10254,7 +10267,7 @@
       ],
       "fuera": {
        "seccion": "Sesiones",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       }
      }
     ],
@@ -10277,7 +10290,6 @@
       ],
       "fuera": {
        "seccion": "Sesiones",
-       "forma": "fijo",
        "marcas": [
         "licencia"
        ],
@@ -10292,12 +10304,14 @@
          "regla": "Solo uso cosmético; sin promesas de medidas (...); quién puede operar los equipos en PA está por verificar.",
          "campo": "fuente"
         }
-       ]
+       ],
+       "forma_lista": "fijo"
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Igual que en la 28: equipo que puede ser aparato médico, con reglas distintas por estado sobre quién lo opera.",
-       "razon": "Igual que en la 28: equipo que puede ser aparato médico, con reglas distintas por estado sobre quién lo opera."
+       "porque": "La presoterapia usa equipos de compresión que pueden ser aparatos médicos, y quién puede operarlos cambia según el estado. Queda apagada hasta que la revise un abogado.",
+       "razon": "Igual que en la 28: equipo que puede ser aparato médico, con reglas distintas por estado sobre quién lo opera.",
+       "porque_interno": "Igual que en la 28: equipo que puede ser aparato médico, con reglas distintas por estado sobre quién lo opera."
       }
      },
      {
@@ -10318,7 +10332,6 @@
       ],
       "fuera": {
        "seccion": "Sesiones",
-       "forma": "fijo",
        "grupos": [
         {
          "k": "zona_moldeo",
@@ -10341,7 +10354,8 @@
          "regla": "¿Cavitación, radiofrecuencia y vacumterapia se dejan o se quitan hasta verificar quién puede operar esos equipos en PA?",
          "campo": "fuente"
         }
-       ]
+       ],
+       "forma_lista": "fijo"
       },
       "control": {
        "grupo": "abogado",
@@ -10367,7 +10381,6 @@
       ],
       "fuera": {
        "seccion": "Sesiones",
-       "forma": "fijo",
        "grupos": [
         {
          "k": "zona_moldeo",
@@ -10390,7 +10403,8 @@
          "regla": "¿Cavitación, radiofrecuencia y vacumterapia se dejan o se quitan hasta verificar quién puede operar esos equipos en PA?",
          "campo": "fuente"
         }
-       ]
+       ],
+       "forma_lista": "fijo"
       },
       "control": {
        "grupo": "abogado",
@@ -10416,7 +10430,6 @@
       ],
       "fuera": {
        "seccion": "Sesiones",
-       "forma": "fijo",
        "grupos": [
         {
          "k": "zona_moldeo",
@@ -10439,7 +10452,8 @@
          "regla": "¿Cavitación, radiofrecuencia y vacumterapia se dejan o se quitan hasta verificar quién puede operar esos equipos en PA?",
          "campo": "fuente"
         }
-       ]
+       ],
+       "forma_lista": "fijo"
       },
       "control": {
        "grupo": "abogado",
@@ -10465,7 +10479,6 @@
       ],
       "fuera": {
        "seccion": "Paquetes",
-       "forma": "pack",
        "grupos": [
         {
          "k": "zona_moldeo",
@@ -10488,12 +10501,14 @@
          "regla": "quién puede operar los equipos en PA está por verificar.",
          "campo": "fuente"
         }
-       ]
+       ],
+       "forma_lista": "pack"
       },
       "control": {
        "grupo": "abogado",
-       "porque": "El paquete incluye cavitación, radiofrecuencia o vacumterapia, que están en abogado; va al más estricto.",
-       "razon": "El paquete incluye cavitación, radiofrecuencia o vacumterapia, que están en abogado; va al más estricto."
+       "porque": "El paquete incluye cavitación, radiofrecuencia o vacumterapia, que están apagadas hasta que las revise un abogado; por eso el paquete también queda apagado.",
+       "razon": "El paquete incluye cavitación, radiofrecuencia o vacumterapia, que están en abogado; va al más estricto.",
+       "porque_interno": "El paquete incluye cavitación, radiofrecuencia o vacumterapia, que están en abogado; va al más estricto."
       }
      }
     ],
@@ -10584,7 +10599,6 @@
       ],
       "fuera": {
        "seccion": "Tatuajes",
-       "forma": "desde",
        "grupos": [
         {
          "k": "color_tat",
@@ -10596,7 +10610,8 @@
         "18+",
         "licencia",
         "deposito"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -10617,12 +10632,12 @@
       ],
       "fuera": {
        "seccion": "Tatuajes",
-       "forma": "desde",
        "marcas": [
         "18+",
         "licencia",
         "deposito"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -10643,7 +10658,6 @@
       ],
       "fuera": {
        "seccion": "Tatuajes",
-       "forma": "desde",
        "grupos": [
         {
          "k": "tatuaje",
@@ -10660,7 +10674,8 @@
         "18+",
         "licencia",
         "deposito"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -10681,13 +10696,13 @@
       ],
       "fuera": {
        "seccion": "Tatuajes",
-       "forma": "cotiza",
        "marcas": [
         "18+",
         "licencia",
         "deposito",
         "consulta_previa"
-       ]
+       ],
+       "forma_lista": "cotiza"
       }
      },
      {
@@ -10708,12 +10723,12 @@
       ],
       "fuera": {
        "seccion": "Tatuajes",
-       "forma": "hora",
        "marcas": [
         "18+",
         "licencia",
         "deposito"
-       ]
+       ],
+       "forma_lista": "hora"
       }
      },
      {
@@ -10734,13 +10749,13 @@
       ],
       "fuera": {
        "seccion": "Tatuajes",
-       "forma": "cotiza",
        "marcas": [
         "18+",
         "licencia",
         "deposito",
         "consulta_previa"
-       ]
+       ],
+       "forma_lista": "cotiza"
       }
      },
      {
@@ -10761,13 +10776,13 @@
       ],
       "fuera": {
        "seccion": "Diseño y cobertura",
-       "forma": "cotiza",
        "marcas": [
         "18+",
         "licencia",
         "deposito",
         "consulta_previa"
-       ]
+       ],
+       "forma_lista": "cotiza"
       }
      },
      {
@@ -10788,13 +10803,13 @@
       ],
       "fuera": {
        "seccion": "Diseño y cobertura",
-       "forma": "cotiza",
        "marcas": [
         "18+",
         "licencia",
         "deposito",
         "consulta_previa"
-       ]
+       ],
+       "forma_lista": "cotiza"
       }
      },
      {
@@ -10810,10 +10825,10 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Consulta y retoques",
-       "forma": "cons",
        "marcas": [
         "18+"
-       ]
+       ],
+       "forma_lista": "cons"
       }
      },
      {
@@ -10834,11 +10849,11 @@
       ],
       "fuera": {
        "seccion": "Consulta y retoques",
-       "forma": "desde",
        "marcas": [
         "18+",
         "licencia"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -10854,8 +10869,8 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "extra",
-       "extra": true
+       "extra": true,
+       "forma_lista": "extra"
       }
      }
     ],
@@ -10956,7 +10971,6 @@
       ],
       "fuera": {
        "seccion": "Orejas",
-       "forma": "desde",
        "grupos": [
         {
          "k": "lado",
@@ -10973,12 +10987,14 @@
          "regla": "Si en PA se puede perforar el lóbulo a bebés y menores con el tutor presente.",
          "campo": "revisar"
         }
-       ]
+       ],
+       "forma_lista": "desde"
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Perforar a bebés y menores con tutor es tema de menores con reglas distintas por estado; en la duda, abogado.",
-       "razon": "Perforar a bebés y menores con tutor es tema de menores con reglas distintas por estado; en la duda, abogado."
+       "porque": "Perforar a bebés y a menores con permiso de un tutor tiene reglas distintas en cada estado. Queda apagado hasta que lo revise un abogado.",
+       "razon": "Perforar a bebés y menores con tutor es tema de menores con reglas distintas por estado; en la duda, abogado.",
+       "porque_interno": "Perforar a bebés y menores con tutor es tema de menores con reglas distintas por estado; en la duda, abogado."
       }
      }
     ],
@@ -11001,7 +11017,6 @@
       ],
       "fuera": {
        "seccion": "Orejas",
-       "forma": "desde",
        "grupos": [
         {
          "k": "lado",
@@ -11011,7 +11026,8 @@
        ],
        "marcas": [
         "18+"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -11027,10 +11043,10 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Cara y cuerpo",
-       "forma": "desde",
        "marcas": [
         "18+"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -11046,10 +11062,10 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Cara y cuerpo",
-       "forma": "desde",
        "marcas": [
         "18+"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -11065,10 +11081,10 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Cara y cuerpo",
-       "forma": "desde",
        "marcas": [
         "18+"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -11084,10 +11100,10 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Cara y cuerpo",
-       "forma": "desde",
        "marcas": [
         "18+"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -11108,10 +11124,10 @@
       ],
       "fuera": {
        "seccion": "Cara y cuerpo",
-       "forma": "desde",
        "marcas": [
         "18+"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -11127,10 +11143,10 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Cara y cuerpo",
-       "forma": "desde",
        "marcas": [
         "18+"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -11151,7 +11167,7 @@
       ],
       "fuera": {
        "seccion": "Joyería y cambios",
-       "forma": "desde"
+       "forma_lista": "desde"
       }
      },
      {
@@ -11167,8 +11183,8 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "extra",
-       "extra": true
+       "extra": true,
+       "forma_lista": "extra"
       }
      },
      {
@@ -11184,8 +11200,8 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "extra",
-       "extra": true
+       "extra": true,
+       "forma_lista": "extra"
       }
      }
     ],
@@ -11286,13 +11302,13 @@
       ],
       "fuera": {
        "seccion": "Cejas",
-       "forma": "fijo",
        "marcas": [
         "deposito",
         "18+",
         "licencia",
         "consulta_previa"
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -11317,13 +11333,13 @@
       ],
       "fuera": {
        "seccion": "Cejas",
-       "forma": "fijo",
        "marcas": [
         "deposito",
         "18+",
         "licencia",
         "consulta_previa"
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -11348,13 +11364,13 @@
       ],
       "fuera": {
        "seccion": "Cejas",
-       "forma": "desde",
        "marcas": [
         "deposito",
         "18+",
         "licencia",
         "consulta_previa"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -11379,13 +11395,13 @@
       ],
       "fuera": {
        "seccion": "Labios y ojos",
-       "forma": "desde",
        "marcas": [
         "deposito",
         "18+",
         "licencia",
         "consulta_previa"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -11410,13 +11426,13 @@
       ],
       "fuera": {
        "seccion": "Labios y ojos",
-       "forma": "desde",
        "marcas": [
         "deposito",
         "18+",
         "licencia",
         "consulta_previa"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -11441,7 +11457,6 @@
       ],
       "fuera": {
        "seccion": "Labios y ojos",
-       "forma": "desde",
        "grupos": [
         {
          "k": "parpado",
@@ -11454,7 +11469,8 @@
         "18+",
         "licencia",
         "consulta_previa"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -11479,12 +11495,12 @@
       ],
       "fuera": {
        "seccion": "Consulta y retoques",
-       "forma": "fijo",
        "marcas": [
         "deposito",
         "18+",
         "licencia"
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -11505,12 +11521,12 @@
       ],
       "fuera": {
        "seccion": "Consulta y retoques",
-       "forma": "desde",
        "marcas": [
         "deposito",
         "18+",
         "licencia"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -11526,10 +11542,10 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Consulta y retoques",
-       "forma": "cons",
        "marcas": [
         "18+"
-       ]
+       ],
+       "forma_lista": "cons"
       }
      }
     ],
@@ -12489,11 +12505,11 @@
        ],
        "fuera": {
         "seccion": "Consulta",
-        "forma": "cons",
         "marcas": [
          "licencia",
          "consulta_previa"
-        ]
+        ],
+        "forma_lista": "cons"
        }
       },
       {
@@ -12518,12 +12534,12 @@
        ],
        "fuera": {
         "seccion": "Por zona",
-        "forma": "fijo",
         "marcas": [
          "licencia",
          "consulta_previa"
         ],
-        "alias": "depilación láser axilas"
+        "alias": "depilación láser axilas",
+        "forma_lista": "fijo"
        }
       },
       {
@@ -12548,11 +12564,11 @@
        ],
        "fuera": {
         "seccion": "Por zona",
-        "forma": "fijo",
         "marcas": [
          "licencia",
          "consulta_previa"
-        ]
+        ],
+        "forma_lista": "fijo"
        }
       },
       {
@@ -12577,11 +12593,11 @@
        ],
        "fuera": {
         "seccion": "Por zona",
-        "forma": "fijo",
         "marcas": [
          "licencia",
          "consulta_previa"
-        ]
+        ],
+        "forma_lista": "fijo"
        }
       },
       {
@@ -12606,11 +12622,11 @@
        ],
        "fuera": {
         "seccion": "Por zona",
-        "forma": "fijo",
         "marcas": [
          "licencia",
          "consulta_previa"
-        ]
+        ],
+        "forma_lista": "fijo"
        }
       },
       {
@@ -12635,11 +12651,11 @@
        ],
        "fuera": {
         "seccion": "Por zona",
-        "forma": "fijo",
         "marcas": [
          "licencia",
          "consulta_previa"
-        ]
+        ],
+        "forma_lista": "fijo"
        }
       },
       {
@@ -12664,11 +12680,11 @@
        ],
        "fuera": {
         "seccion": "Por zona",
-        "forma": "fijo",
         "marcas": [
          "licencia",
          "consulta_previa"
-        ]
+        ],
+        "forma_lista": "fijo"
        }
       },
       {
@@ -12693,11 +12709,11 @@
        ],
        "fuera": {
         "seccion": "Por zona",
-        "forma": "fijo",
         "marcas": [
          "licencia",
          "consulta_previa"
-        ]
+        ],
+        "forma_lista": "fijo"
        }
       },
       {
@@ -12722,11 +12738,11 @@
        ],
        "fuera": {
         "seccion": "Por zona",
-        "forma": "fijo",
         "marcas": [
          "licencia",
          "consulta_previa"
-        ]
+        ],
+        "forma_lista": "fijo"
        }
       },
       {
@@ -12751,11 +12767,11 @@
        ],
        "fuera": {
         "seccion": "Por zona",
-        "forma": "fijo",
         "marcas": [
          "licencia",
          "consulta_previa"
-        ]
+        ],
+        "forma_lista": "fijo"
        }
       },
       {
@@ -12776,7 +12792,6 @@
        ],
        "fuera": {
         "seccion": "Paquetes",
-        "forma": "pack",
         "grupos": [
          {
           "k": "zona_laser",
@@ -12792,7 +12807,8 @@
         "marcas": [
          "licencia",
          "consulta_previa"
-        ]
+        ],
+        "forma_lista": "pack"
        }
       }
      ],
@@ -12890,11 +12906,11 @@
        ],
        "fuera": {
         "seccion": "Sesiones",
-        "forma": "fijo",
         "marcas": [
          "licencia",
          "consulta_previa"
-        ]
+        ],
+        "forma_lista": "fijo"
        }
       },
       {
@@ -12910,11 +12926,11 @@
        "preguntas": [],
        "fuera": {
         "seccion": "Sesiones",
-        "forma": "fijo",
         "marcas": [
          "licencia",
          "consulta_previa"
-        ]
+        ],
+        "forma_lista": "fijo"
        }
       },
       {
@@ -12930,11 +12946,11 @@
        "preguntas": [],
        "fuera": {
         "seccion": "Sesiones",
-        "forma": "pack",
         "marcas": [
          "licencia",
          "consulta_previa"
-        ]
+        ],
+        "forma_lista": "pack"
        }
       },
       {
@@ -12950,11 +12966,11 @@
        "preguntas": [],
        "fuera": {
         "seccion": "Sesiones",
-        "forma": "fijo",
         "marcas": [
          "licencia",
          "consulta_previa"
-        ]
+        ],
+        "forma_lista": "fijo"
        }
       },
       {
@@ -12970,10 +12986,10 @@
        "preguntas": [],
        "fuera": {
         "seccion": "Consulta y retoques",
-        "forma": "fijo",
         "marcas": [
          "licencia"
-        ]
+        ],
+        "forma_lista": "fijo"
        }
       },
       {
@@ -12989,7 +13005,7 @@
        "preguntas": [],
        "fuera": {
         "seccion": "Consulta y retoques",
-        "forma": "cons"
+        "forma_lista": "cons"
        }
       },
       {
@@ -13005,8 +13021,8 @@
        "preguntas": [],
        "fuera": {
         "seccion": "Extras",
-        "forma": "extra",
-        "extra": true
+        "extra": true,
+        "forma_lista": "extra"
        }
       },
       {
@@ -13022,8 +13038,8 @@
        "preguntas": [],
        "fuera": {
         "seccion": "Extras",
-        "forma": "extra",
-        "extra": true
+        "extra": true,
+        "forma_lista": "extra"
        }
       }
      ],
@@ -13127,7 +13143,6 @@
        ],
        "fuera": {
         "seccion": "Sesiones de borrado",
-        "forma": "desde",
         "grupos": [
          {
           "k": "tatuaje",
@@ -13144,7 +13159,8 @@
          "licencia",
          "consulta_previa",
          "18+"
-        ]
+        ],
+        "forma_lista": "desde"
        }
       },
       {
@@ -13160,7 +13176,6 @@
        "preguntas": [],
        "fuera": {
         "seccion": "Sesiones de borrado",
-        "forma": "desde",
         "grupos": [
          {
           "k": "tatuaje",
@@ -13172,7 +13187,8 @@
          "licencia",
          "consulta_previa",
          "18+"
-        ]
+        ],
+        "forma_lista": "desde"
        }
       },
       {
@@ -13188,12 +13204,12 @@
        "preguntas": [],
        "fuera": {
         "seccion": "Sesiones de borrado",
-        "forma": "desde",
         "marcas": [
          "licencia",
          "consulta_previa",
          "18+"
-        ]
+        ],
+        "forma_lista": "desde"
        }
       },
       {
@@ -13209,7 +13225,6 @@
        "preguntas": [],
        "fuera": {
         "seccion": "Sesiones de borrado",
-        "forma": "pack",
         "grupos": [
          {
           "k": "tatuaje",
@@ -13226,7 +13241,8 @@
          "licencia",
          "consulta_previa",
          "18+"
-        ]
+        ],
+        "forma_lista": "pack"
        }
       },
       {
@@ -13242,7 +13258,7 @@
        "preguntas": [],
        "fuera": {
         "seccion": "Consulta y seguimiento",
-        "forma": "cons"
+        "forma_lista": "cons"
        }
       },
       {
@@ -13263,12 +13279,12 @@
        ],
        "fuera": {
         "seccion": "Consulta y seguimiento",
-        "forma": "cons",
         "marcas": [
          "licencia",
          "consulta_previa",
          "18+"
-        ]
+        ],
+        "forma_lista": "cons"
        }
       },
       {
@@ -13284,7 +13300,7 @@
        "preguntas": [],
        "fuera": {
         "seccion": "Consulta y seguimiento",
-        "forma": "cons"
+        "forma_lista": "cons"
        }
       },
       {
@@ -13300,8 +13316,8 @@
        "preguntas": [],
        "fuera": {
         "seccion": "Extras",
-        "forma": "extra",
-        "extra": true
+        "extra": true,
+        "forma_lista": "extra"
        }
       }
      ],
@@ -13389,7 +13405,7 @@
        ],
        "fuera": {
         "seccion": "Consultas",
-        "forma": "cons"
+        "forma_lista": "cons"
        }
       },
       {
@@ -13405,7 +13421,7 @@
        "preguntas": [],
        "fuera": {
         "seccion": "Consultas",
-        "forma": "fijo"
+        "forma_lista": "fijo"
        }
       },
       {
@@ -13426,7 +13442,7 @@
        ],
        "fuera": {
         "seccion": "Planes",
-        "forma": "fijo"
+        "forma_lista": "fijo"
        }
       },
       {
@@ -13442,7 +13458,7 @@
        "preguntas": [],
        "fuera": {
         "seccion": "Planes",
-        "forma": "pack"
+        "forma_lista": "pack"
        }
       },
       {
@@ -13458,7 +13474,7 @@
        "preguntas": [],
        "fuera": {
         "seccion": "Consultas",
-        "forma": "fijo"
+        "forma_lista": "fijo"
        }
       },
       {
@@ -13474,7 +13490,7 @@
        "preguntas": [],
        "fuera": {
         "seccion": "Consultas",
-        "forma": "fijo"
+        "forma_lista": "fijo"
        }
       },
       {
@@ -13490,7 +13506,7 @@
        "preguntas": [],
        "fuera": {
         "seccion": "Consultas",
-        "forma": "cons"
+        "forma_lista": "cons"
        }
       }
      ],
@@ -13602,7 +13618,6 @@
        ],
        "fuera": {
         "seccion": "Cabello",
-        "forma": "desde",
         "grupos": [
          {
           "k": "largo",
@@ -13612,7 +13627,8 @@
         ],
         "marcas": [
          "domicilio"
-        ]
+        ],
+        "forma_lista": "desde"
        }
       },
       {
@@ -13633,7 +13649,6 @@
        ],
        "fuera": {
         "seccion": "Cabello",
-        "forma": "desde",
         "grupos": [
          {
           "k": "largo",
@@ -13643,7 +13658,8 @@
         ],
         "marcas": [
          "domicilio"
-        ]
+        ],
+        "forma_lista": "desde"
        }
       },
       {
@@ -13664,7 +13680,6 @@
        ],
        "fuera": {
         "seccion": "Cabello",
-        "forma": "desde",
         "grupos": [
          {
           "k": "largo",
@@ -13679,7 +13694,8 @@
         ],
         "marcas": [
          "domicilio"
-        ]
+        ],
+        "forma_lista": "desde"
        }
       },
       {
@@ -13700,12 +13716,12 @@
        ],
        "fuera": {
         "seccion": "Maquillaje y cejas",
-        "forma": "cotiza",
         "marcas": [
          "domicilio",
          "deposito",
          "consulta_previa"
-        ]
+        ],
+        "forma_lista": "cotiza"
        }
       },
       {
@@ -13726,12 +13742,12 @@
        ],
        "fuera": {
         "seccion": "Maquillaje y cejas",
-        "forma": "cotiza",
         "marcas": [
          "domicilio",
          "deposito",
          "consulta_previa"
-        ]
+        ],
+        "forma_lista": "cotiza"
        }
       },
       {
@@ -13747,10 +13763,10 @@
        "preguntas": [],
        "fuera": {
         "seccion": "Uñas",
-        "forma": "fijo",
         "marcas": [
          "domicilio"
-        ]
+        ],
+        "forma_lista": "fijo"
        }
       },
       {
@@ -13766,10 +13782,10 @@
        "preguntas": [],
        "fuera": {
         "seccion": "Uñas",
-        "forma": "fijo",
         "marcas": [
          "domicilio"
-        ]
+        ],
+        "forma_lista": "fijo"
        }
       },
       {
@@ -13785,7 +13801,6 @@
        "preguntas": [],
        "fuera": {
         "seccion": "Uñas",
-        "forma": "desde",
         "grupos": [
          {
           "k": "una_largo",
@@ -13805,7 +13820,8 @@
         ],
         "marcas": [
          "domicilio"
-        ]
+        ],
+        "forma_lista": "desde"
        }
       },
       {
@@ -13826,7 +13842,6 @@
        ],
        "fuera": {
         "seccion": "Maquillaje y cejas",
-        "forma": "fijo",
         "grupos": [
          {
           "k": "look",
@@ -13836,7 +13851,8 @@
         ],
         "marcas": [
          "domicilio"
-        ]
+        ],
+        "forma_lista": "fijo"
        }
       },
       {
@@ -13852,10 +13868,10 @@
        "preguntas": [],
        "fuera": {
         "seccion": "Maquillaje y cejas",
-        "forma": "fijo",
         "marcas": [
          "domicilio"
-        ]
+        ],
+        "forma_lista": "fijo"
        }
       },
       {
@@ -13880,7 +13896,6 @@
        ],
        "fuera": {
         "seccion": "Cabello",
-        "forma": "desde",
         "grupos": [
          {
           "k": "largo",
@@ -13890,7 +13905,8 @@
         ],
         "marcas": [
          "domicilio"
-        ]
+        ],
+        "forma_lista": "desde"
        }
       },
       {
@@ -13911,7 +13927,6 @@
        ],
        "fuera": {
         "seccion": "Masaje",
-        "forma": "fijo",
         "grupos": [
          {
           "k": "tiempo",
@@ -13922,7 +13937,8 @@
         "marcas": [
          "domicilio",
          "licencia"
-        ]
+        ],
+        "forma_lista": "fijo"
        }
       },
       {
@@ -13938,7 +13954,6 @@
        "preguntas": [],
        "fuera": {
         "seccion": "Extras",
-        "forma": "extra",
         "extra": true,
         "grupos": [
          {
@@ -13949,7 +13964,8 @@
         ],
         "marcas": [
          "domicilio"
-        ]
+        ],
+        "forma_lista": "extra"
        }
       },
       {
@@ -13965,11 +13981,11 @@
        "preguntas": [],
        "fuera": {
         "seccion": "Extras",
-        "forma": "extra",
         "extra": true,
         "marcas": [
          "domicilio"
-        ]
+        ],
+        "forma_lista": "extra"
        }
       }
      ],
@@ -14012,27 +14028,100 @@
    "largo": {
     "es": "Largo del cabello",
     "en": "Hair length",
-    "op": "Corto, Mediano, Largo, Extra largo"
+    "op": [
+     {
+      "es": "Corto",
+      "en": "Short"
+     },
+     {
+      "es": "Mediano",
+      "en": "Medium"
+     },
+     {
+      "es": "Largo",
+      "en": "Long"
+     },
+     {
+      "es": "Extra largo",
+      "en": "Extra long"
+     }
+    ]
    },
    "trenza": {
     "es": "Tamaño de la trenza",
     "en": "Braid size",
-    "op": "Pequeñas, Medianas, Grandes"
+    "op": [
+     {
+      "es": "Pequeñas",
+      "en": "Small"
+     },
+     {
+      "es": "Medianas",
+      "en": "Medium"
+     },
+     {
+      "es": "Grandes",
+      "en": "Large"
+     }
+    ]
    },
    "una_largo": {
     "es": "Largo de la uña",
     "en": "Nail length",
-    "op": "Corto, Mediano, Largo, Extra largo"
+    "op": [
+     {
+      "es": "Corto",
+      "en": "Short"
+     },
+     {
+      "es": "Mediano",
+      "en": "Medium"
+     },
+     {
+      "es": "Largo",
+      "en": "Long"
+     },
+     {
+      "es": "Extra largo",
+      "en": "Extra long"
+     }
+    ]
    },
    "tiempo": {
     "es": "Duración",
     "en": "Length",
-    "op": "30 min, 60 min, 90 min"
+    "op": [
+     {
+      "es": "30 min",
+      "en": "30 min"
+     },
+     {
+      "es": "60 min",
+      "en": "60 min"
+     },
+     {
+      "es": "90 min",
+      "en": "90 min"
+     }
+    ]
    },
    "tatuaje": {
     "es": "Tamaño",
     "en": "Size",
-    "op": "Hasta 2 pulgadas, 3 a 5 pulgadas, Media manga o más"
+    "op": [
+     {
+      "es": "Hasta 2 pulgadas",
+      "en": "Up to 2 inches"
+     },
+     {
+      "es": "3 a 5 pulgadas",
+      "en": "3 to 5 inches"
+     },
+     {
+      "es": "Media manga o más",
+      "en": "Half sleeve or larger"
+     }
+    ]
    },
    "zona_cera": {
     "es": "Zona",
@@ -14094,7 +14183,7 @@
      },
      {
       "es": "5 personas o más",
-      "en": "5 people or more"
+      "en": "5 or more people"
      }
     ]
    },
@@ -14126,15 +14215,15 @@
     "op": [
      {
       "es": "Hasta 3 años",
-      "en": "Up to 3 years"
+      "en": "Up to age 3"
      },
      {
       "es": "4 a 8 años",
-      "en": "4 to 8 years"
+      "en": "Ages 4 to 8"
      },
      {
       "es": "9 a 12 años",
-      "en": "9 to 12 years"
+      "en": "Ages 9 to 12"
      }
     ]
    },
@@ -14166,7 +14255,7 @@
      },
      {
       "es": "Semirrecogido",
-      "en": "Half up"
+      "en": "Half-up"
      },
      {
       "es": "Suelto con ondas",
@@ -14238,11 +14327,11 @@
      },
      {
       "es": "Con cierre",
-      "en": "With closure"
+      "en": "With a closure"
      },
      {
       "es": "Con frontal",
-      "en": "With frontal"
+      "en": "With a frontal"
      }
     ]
    },
@@ -14432,7 +14521,7 @@
     "op": [
      {
       "es": "Cera tibia",
-      "en": "Warm wax"
+      "en": "Soft wax"
      },
      {
       "es": "Cera dura",
@@ -14540,7 +14629,7 @@
     "op": [
      {
       "es": "Negro y gris",
-      "en": "Black and grey"
+      "en": "Black and gray"
      },
      {
       "es": "A color",

@@ -163,7 +163,7 @@
       "seccion": "Antojitos y frituras",
       "grupos": [
        {
-        "k": "relleno",
+        "k": "relleno__01_pasteles_en_hoja_3",
         "es": "Relleno",
         "en": "Filling",
         "op": [
@@ -175,7 +175,8 @@
          "Chicken",
          "Pork",
          "Beef"
-        ]
+        ],
+        "k_original": "relleno"
        }
       ],
       "marcas": [
@@ -194,7 +195,7 @@
       "seccion": "Antojitos y frituras",
       "grupos": [
        {
-        "k": "relleno",
+        "k": "relleno__01_tamales_3",
         "es": "Relleno",
         "en": "Filling",
         "op": [
@@ -206,7 +207,8 @@
          "Chicken",
          "Pork",
          "Peppers and cheese"
-        ]
+        ],
+        "k_original": "relleno"
        },
        {
         "k": "pica",
@@ -302,10 +304,10 @@
      "unit": "u",
      "fuera": {
       "seccion": "Bandejas",
-      "forma": "bandeja",
       "marcas": [
        "encargo"
-      ]
+      ],
+      "forma_lista": "bandeja"
      },
      "clase_impuesto": "comida_preparada"
     }
@@ -443,7 +445,7 @@
       "seccion": "Antojitos y frituras",
       "grupos": [
        {
-        "k": "relleno",
+        "k": "relleno__02_pasteles_en_hoja_3",
         "es": "Relleno",
         "en": "Filling",
         "op": [
@@ -455,7 +457,8 @@
          "Chicken",
          "Pork",
          "Beef"
-        ]
+        ],
+        "k_original": "relleno"
        }
       ],
       "marcas": [
@@ -631,10 +634,10 @@
      "unit": "u",
      "fuera": {
       "seccion": "Bandejas",
-      "forma": "bandeja",
       "marcas": [
        "encargo"
-      ]
+      ],
+      "forma_lista": "bandeja"
      },
      "clase_impuesto": "comida_preparada"
     }
@@ -1061,7 +1064,7 @@
       "seccion": "Platos fuertes",
       "grupos": [
        {
-        "k": "carne",
+        "k": "carne__08_tacos_3",
         "es": "Carne",
         "en": "Meat",
         "op": [
@@ -1073,7 +1076,8 @@
          "Grilled steak",
          "Al pastor",
          "Chicken"
-        ]
+        ],
+        "k_original": "carne"
        },
        {
         "k": "tort",
@@ -1123,10 +1127,10 @@
      "unit": "u",
      "fuera": {
       "seccion": "Bandejas",
-      "forma": "bandeja",
       "marcas": [
        "encargo"
-      ]
+      ],
+      "forma_lista": "bandeja"
      },
      "clase_impuesto": "comida_preparada"
     }
@@ -1591,10 +1595,9 @@
      "unit": "u",
      "fuera": {
       "seccion": "Para fiestas",
-      "forma": "bandeja",
       "grupos": [
        {
-        "k": "sabor",
+        "k": "sabor__48_jarra_de_jugo_natural",
         "es": "Sabor",
         "en": "Flavor",
         "op": [
@@ -1608,9 +1611,11 @@
          "Passion fruit",
          "Pineapple",
          "Tamarind"
-        ]
+        ],
+        "k_original": "sabor"
        }
-      ]
+      ],
+      "forma_lista": "bandeja"
      },
      "clase_impuesto": "comida_preparada"
     }
@@ -2204,7 +2209,7 @@
       "seccion": "Antojos fríos",
       "grupos": [
        {
-        "k": "sabor",
+        "k": "sabor__50_chamoyada",
         "es": "Sabor",
         "en": "Flavor",
         "op": [
@@ -2218,7 +2223,8 @@
          "Strawberry",
          "Pineapple",
          "Watermelon"
-        ]
+        ],
+        "k_original": "sabor"
        },
        {
         "k": "tam",
@@ -2673,7 +2679,7 @@
         "en": "Size"
        },
        {
-        "k": "sabor",
+        "k": "sabor__51_raspado",
         "es": "Sabor",
         "en": "Flavor",
         "op": [
@@ -2693,7 +2699,8 @@
          "Cherry",
          "Lime",
          "Mango"
-        ]
+        ],
+        "k_original": "sabor"
        },
        {
         "k": "pica",
@@ -2719,7 +2726,7 @@
         "en": "Size"
        },
        {
-        "k": "sabor",
+        "k": "sabor__51_piragua",
         "es": "Sabor",
         "en": "Flavor",
         "op": [
@@ -2737,7 +2744,8 @@
          "Strawberry",
          "Cherry",
          "Passion fruit"
-        ]
+        ],
+        "k_original": "sabor"
        }
       ]
      },
@@ -2758,7 +2766,7 @@
         "en": "Size"
        },
        {
-        "k": "sabor",
+        "k": "sabor__51_frio_frio",
         "es": "Sabor",
         "en": "Flavor",
         "op": [
@@ -2774,7 +2782,8 @@
          "Coconut",
          "Tamarind",
          "Lime"
-        ]
+        ],
+        "k_original": "sabor"
        }
       ]
      },
@@ -2795,7 +2804,7 @@
         "en": "Size"
        },
        {
-        "k": "sabor",
+        "k": "sabor__51_raspado_con_leche_condensada",
         "es": "Sabor",
         "en": "Flavor",
         "op": [
@@ -2815,7 +2824,8 @@
          "Cherry",
          "Lime",
          "Mango"
-        ]
+        ],
+        "k_original": "sabor"
        }
       ],
       "marcas": [
@@ -2832,10 +2842,9 @@
      "unit": "u",
      "fuera": {
       "seccion": "Para fiestas",
-      "forma": "bandeja",
       "grupos": [
        {
-        "k": "sabor",
+        "k": "sabor__51_jarra_de_agua_fresca",
         "es": "Sabor",
         "en": "Flavor",
         "op": [
@@ -2851,9 +2860,11 @@
          "Tamarind",
          "Lime",
          "Watermelon"
-        ]
+        ],
+        "k_original": "sabor"
        }
-      ]
+      ],
+      "forma_lista": "bandeja"
      },
      "clase_impuesto": "comida_preparada"
     },
@@ -2865,10 +2876,9 @@
      "unit": "u",
      "fuera": {
       "seccion": "Para fiestas",
-      "forma": "bandeja",
       "grupos": [
        {
-        "k": "sabor",
+        "k": "sabor__51_galon_de_agua_fresca",
         "es": "Sabor",
         "en": "Flavor",
         "op": [
@@ -2884,9 +2894,11 @@
          "Tamarind",
          "Lime",
          "Watermelon"
-        ]
+        ],
+        "k_original": "sabor"
        }
-      ]
+      ],
+      "forma_lista": "bandeja"
      },
      "clase_impuesto": "comida_preparada"
     }
@@ -3042,7 +3054,7 @@
      "unit": "u",
      "fuera": {
       "seccion": "Para fiestas",
-      "forma": "bandeja"
+      "forma_lista": "bandeja"
      },
      "clase_impuesto": "comida_casa",
      "clase_impuesto_duda": "hielo: en varios estados se grava como artículo general"
@@ -3189,7 +3201,7 @@
      "unit": "u",
      "fuera": {
       "seccion": "Cenas y comidas en casa",
-      "forma": "cotiza"
+      "forma_lista": "cotiza"
      },
      "clase_impuesto": "comida_preparada",
      "clase_impuesto_duda": "chef a domicilio: algunos estados separan la comida del servicio"
@@ -3202,7 +3214,7 @@
      "unit": "u",
      "fuera": {
       "seccion": "Experiencias",
-      "forma": "cotiza"
+      "forma_lista": "cotiza"
      },
      "clase_impuesto": "comida_preparada",
      "clase_impuesto_duda": "chef a domicilio: algunos estados separan la comida del servicio"
@@ -3376,7 +3388,6 @@
      "unit": "u",
      "fuera": {
       "seccion": "Platos fuertes",
-      "forma": "bandeja",
       "grupos": [
        {
         "k": "porciones",
@@ -3387,7 +3398,8 @@
       "marcas": [
        "encargo"
       ],
-      "alias": "pierna de cerdo asada"
+      "alias": "pierna de cerdo asada",
+      "forma_lista": "bandeja"
      },
      "clase_impuesto": "comida_preparada"
     },
@@ -3399,7 +3411,6 @@
      "unit": "u",
      "fuera": {
       "seccion": "Platos fuertes",
-      "forma": "bandeja",
       "grupos": [
        {
         "k": "porciones",
@@ -3409,7 +3420,8 @@
       ],
       "marcas": [
        "encargo"
-      ]
+      ],
+      "forma_lista": "bandeja"
      },
      "clase_impuesto": "comida_preparada"
     },
@@ -3421,7 +3433,6 @@
      "unit": "u",
      "fuera": {
       "seccion": "Acompañantes",
-      "forma": "bandeja",
       "grupos": [
        {
         "k": "porciones",
@@ -3432,7 +3443,8 @@
       "marcas": [
        "encargo"
       ],
-      "alias": "moro de guandules"
+      "alias": "moro de guandules",
+      "forma_lista": "bandeja"
      },
      "clase_impuesto": "comida_preparada"
     },
@@ -3444,7 +3456,6 @@
      "unit": "u",
      "fuera": {
       "seccion": "Acompañantes",
-      "forma": "bandeja",
       "grupos": [
        {
         "k": "porciones",
@@ -3454,7 +3465,8 @@
       ],
       "marcas": [
        "encargo"
-      ]
+      ],
+      "forma_lista": "bandeja"
      },
      "clase_impuesto": "comida_preparada"
     },
@@ -3466,7 +3478,6 @@
      "unit": "u",
      "fuera": {
       "seccion": "Acompañantes",
-      "forma": "bandeja",
       "grupos": [
        {
         "k": "porciones",
@@ -3477,7 +3488,8 @@
       "marcas": [
        "encargo"
       ],
-      "alias": "frijoles guisados"
+      "alias": "frijoles guisados",
+      "forma_lista": "bandeja"
      },
      "clase_impuesto": "comida_preparada"
     },
@@ -3489,7 +3501,6 @@
      "unit": "u",
      "fuera": {
       "seccion": "Antojitos y postres",
-      "forma": "bandeja",
       "grupos": [
        {
         "k": "porciones",
@@ -3501,7 +3512,8 @@
        "encargo",
        "lac"
       ],
-      "alias": "picadera, picadera mixta"
+      "alias": "picadera, picadera mixta",
+      "forma_lista": "bandeja"
      },
      "clase_impuesto": "comida_preparada"
     },
@@ -3515,7 +3527,7 @@
       "seccion": "Por persona",
       "grupos": [
        {
-        "k": "carne",
+        "k": "carne__05_taquiza_por_persona",
         "es": "Carne",
         "en": "Meat",
         "op": [
@@ -3529,7 +3541,8 @@
          "Al pastor pork",
          "Chicken",
          "Chorizo"
-        ]
+        ],
+        "k_original": "carne"
        },
        {
         "k": "salsa",
@@ -3552,7 +3565,6 @@
      "unit": "u",
      "fuera": {
       "seccion": "Antojitos y postres",
-      "forma": "bandeja",
       "grupos": [
        {
         "k": "porciones",
@@ -3563,7 +3575,8 @@
       "marcas": [
        "encargo"
       ],
-      "alias": "pastelitos"
+      "alias": "pastelitos",
+      "forma_lista": "bandeja"
      },
      "clase_impuesto": "comida_preparada"
     },
@@ -3575,7 +3588,6 @@
      "unit": "u",
      "fuera": {
       "seccion": "Acompañantes",
-      "forma": "bandeja",
       "grupos": [
        {
         "k": "porciones",
@@ -3585,7 +3597,8 @@
       ],
       "marcas": [
        "encargo"
-      ]
+      ],
+      "forma_lista": "bandeja"
      },
      "clase_impuesto": "comida_preparada"
     },
@@ -3597,7 +3610,6 @@
      "unit": "u",
      "fuera": {
       "seccion": "Acompañantes",
-      "forma": "bandeja",
       "grupos": [
        {
         "k": "porciones",
@@ -3609,7 +3621,8 @@
        "encargo",
        "hue"
       ],
-      "alias": "ensalada rusa"
+      "alias": "ensalada rusa",
+      "forma_lista": "bandeja"
      },
      "clase_impuesto": "comida_preparada"
     },
@@ -3621,7 +3634,6 @@
      "unit": "u",
      "fuera": {
       "seccion": "Antojitos y postres",
-      "forma": "bandeja",
       "grupos": [
        {
         "k": "porciones",
@@ -3633,7 +3645,8 @@
        "encargo",
        "lac",
        "hue"
-      ]
+      ],
+      "forma_lista": "bandeja"
      },
      "clase_impuesto": "comida_preparada"
     },
@@ -3659,10 +3672,10 @@
      "unit": "u",
      "fuera": {
       "seccion": "Servicio",
-      "forma": "cotiza",
       "marcas": [
        "encargo"
-      ]
+      ],
+      "forma_lista": "cotiza"
      },
      "clase_impuesto": "comida_preparada"
     },
@@ -3773,12 +3786,14 @@
      "unit": "u",
      "fuera": {
       "seccion": "Barras con alcohol",
-      "forma": "cotiza",
       "marcas": [
-       "21+",
+       "21+"
+      ],
+      "alias": "mojito, piña colada, margarita",
+      "marcas_porcion_c": [
        "alcohol:licor"
       ],
-      "alias": "mojito, piña colada, margarita"
+      "forma_lista": "cotiza"
      },
      "control": {
       "grupo": "permiso",
@@ -3809,7 +3824,9 @@
      "fuera": {
       "seccion": "Barras con alcohol",
       "marcas": [
-       "21+",
+       "21+"
+      ],
+      "marcas_porcion_c": [
        "alcohol:cerveza",
        "alcohol:vino"
       ]
@@ -3843,12 +3860,14 @@
      "fuera": {
       "seccion": "Barras con alcohol",
       "marcas": [
-       "21+",
-       "alcohol:licor",
-       "alcohol:cerveza",
-       "alcohol:vino"
+       "21+"
       ],
-      "alias": "open bar"
+      "alias": "open bar",
+      "marcas_porcion_c": [
+       "alcohol:cerveza",
+       "alcohol:licor",
+       "alcohol:vino"
+      ]
      },
      "control": {
       "grupo": "permiso",
@@ -3878,11 +3897,13 @@
      "unit": "u",
      "fuera": {
       "seccion": "Barras con alcohol",
-      "forma": "cotiza",
       "marcas": [
-       "21+",
+       "21+"
+      ],
+      "marcas_porcion_c": [
        "alcohol:cerveza"
-      ]
+      ],
+      "forma_lista": "cotiza"
      },
      "control": {
       "grupo": "permiso",
@@ -3912,11 +3933,13 @@
      "unit": "u",
      "fuera": {
       "seccion": "Barras con alcohol",
-      "forma": "cotiza",
       "marcas": [
-       "21+",
+       "21+"
+      ],
+      "marcas_porcion_c": [
        "alcohol:licor"
-      ]
+      ],
+      "forma_lista": "cotiza"
      },
      "control": {
       "grupo": "permiso",
@@ -3946,10 +3969,9 @@
      "unit": "u",
      "fuera": {
       "seccion": "Barras sin alcohol",
-      "forma": "cotiza",
       "grupos": [
        {
-        "k": "sabor",
+        "k": "sabor__52_barra_de_cocteles_sin_alcohol",
         "es": "Sabor",
         "en": "Flavor",
         "op": [
@@ -3963,9 +3985,11 @@
          "Virgin piña colada",
          "Passion fruit",
          "Lemonade"
-        ]
+        ],
+        "k_original": "sabor"
        }
-      ]
+      ],
+      "forma_lista": "cotiza"
      },
      "clase_impuesto": "comida_preparada"
     },
@@ -3977,10 +4001,9 @@
      "unit": "u",
      "fuera": {
       "seccion": "Barras sin alcohol",
-      "forma": "cotiza",
       "grupos": [
        {
-        "k": "sabor",
+        "k": "sabor__52_barra_de_aguas_frescas",
         "es": "Sabor",
         "en": "Flavor",
         "op": [
@@ -3994,9 +4017,11 @@
          "Horchata",
          "Tamarind",
          "Lime"
-        ]
+        ],
+        "k_original": "sabor"
        }
-      ]
+      ],
+      "forma_lista": "cotiza"
      },
      "clase_impuesto": "comida_preparada"
     },
@@ -4008,10 +4033,10 @@
      "unit": "u",
      "fuera": {
       "seccion": "Barras sin alcohol",
-      "forma": "cotiza",
       "marcas": [
        "lac"
-      ]
+      ],
+      "forma_lista": "cotiza"
      },
      "clase_impuesto": "comida_preparada"
     },
@@ -4023,7 +4048,7 @@
      "unit": "u",
      "fuera": {
       "seccion": "Barras sin alcohol",
-      "forma": "cotiza"
+      "forma_lista": "cotiza"
      },
      "clase_impuesto": "comida_preparada"
     },
@@ -4035,7 +4060,7 @@
      "unit": "u",
      "fuera": {
       "seccion": "Montaje",
-      "forma": "cotiza"
+      "forma_lista": "cotiza"
      },
      "clase_impuesto": "general",
      "clase_impuesto_duda": "servicio y alquiler de equipo: depende del estado si lleva impuesto"
@@ -4048,7 +4073,7 @@
      "unit": "u",
      "fuera": {
       "seccion": "Montaje",
-      "forma": "cotiza"
+      "forma_lista": "cotiza"
      },
      "clase_impuesto": "general",
      "clase_impuesto_duda": "mezcla hielo con alquiler de neveras: depende del estado"
@@ -4132,8 +4157,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Es la misma duda del bartender por hora: si puede trabajar sin licencia con licor del cliente y quién responde; hay que interpretar la ley de cada estado.",
-       "razon": "Es la misma duda del bartender por hora: si puede trabajar sin licencia con licor del cliente y quién responde; hay que interpretar la ley de cada estado."
+       "porque": "Falta aclarar si un ayudante de barra puede trabajar sin licencia con el licor que pone el cliente y quién responde si se sirve a menores o a personas intoxicadas. Es una duda legal; hasta resolverla no lo puedes ofrecer.",
+       "razon": "Es la misma duda del bartender por hora: si puede trabajar sin licencia con licor del cliente y quién responde; hay que interpretar la ley de cada estado.",
+       "porque_interno": "Es la misma duda del bartender por hora: si puede trabajar sin licencia con licor del cliente y quién responde; hay que interpretar la ley de cada estado."
       },
       "clase_impuesto": "general",
       "clase_impuesto_duda": "servicio: depende del estado si lleva impuesto"
@@ -4164,7 +4190,7 @@
       "seccion": "Platos fuertes",
       "grupos": [
        {
-        "k": "carne",
+        "k": "carne__06_tacos_3",
         "es": "Carne",
         "en": "Meat",
         "op": [
@@ -4178,7 +4204,8 @@
          "Al pastor pork",
          "Chicken",
          "Chorizo"
-        ]
+        ],
+        "k_original": "carne"
        },
        {
         "k": "salsa",
@@ -4279,7 +4306,7 @@
       "seccion": "Bebidas",
       "grupos": [
        {
-        "k": "sabor",
+        "k": "sabor__06_agua_fresca",
         "es": "Sabor",
         "en": "Flavor",
         "op": [
@@ -4291,7 +4318,8 @@
          "Hibiscus",
          "Horchata",
          "Tamarind"
-        ]
+        ],
+        "k_original": "sabor"
        },
        {
         "k": "vaso",
@@ -4403,7 +4431,7 @@
       "seccion": "Antojitos",
       "grupos": [
        {
-        "k": "relleno",
+        "k": "relleno__07_tamales_3",
         "es": "Relleno",
         "en": "Filling",
         "op": [
@@ -4415,7 +4443,8 @@
          "Chicken",
          "Pork",
          "Peppers and cheese"
-        ]
+        ],
+        "k_original": "relleno"
        },
        {
         "k": "salsa",
@@ -4436,7 +4465,7 @@
       "seccion": "Dulces y fruta",
       "grupos": [
        {
-        "k": "sabor",
+        "k": "sabor__07_piragua",
         "es": "Sabor",
         "en": "Flavor",
         "op": [
@@ -4452,7 +4481,8 @@
          "Coconut",
          "Passion fruit",
          "Lime"
-        ]
+        ],
+        "k_original": "sabor"
        },
        {
         "k": "tam",
@@ -4501,7 +4531,7 @@
       "seccion": "Dulces y fruta",
       "grupos": [
        {
-        "k": "sabor",
+        "k": "sabor__07_paleta",
         "es": "Sabor",
         "en": "Flavor",
         "op": [
@@ -4515,7 +4545,8 @@
          "Mango",
          "Coconut",
          "Lime"
-        ]
+        ],
+        "k_original": "sabor"
        }
       ],
       "marcas": [
@@ -4535,7 +4566,7 @@
       "seccion": "Bebidas",
       "grupos": [
        {
-        "k": "sabor",
+        "k": "sabor__07_agua_fresca",
         "es": "Sabor",
         "en": "Flavor",
         "op": [
@@ -4547,7 +4578,8 @@
          "Hibiscus",
          "Horchata",
          "Tamarind"
-        ]
+        ],
+        "k_original": "sabor"
        },
        {
         "k": "vaso",
@@ -4631,7 +4663,7 @@
       "seccion": "Platos fuertes",
       "grupos": [
        {
-        "k": "carne",
+        "k": "carne__10_la_bandera_arroz_habichuelas_y_carne",
         "es": "Carne",
         "en": "Meat",
         "op": [
@@ -4643,7 +4675,8 @@
          "Stewed chicken",
          "Stewed beef",
          "Stewed pork"
-        ]
+        ],
+        "k_original": "carne"
        },
        {
         "k": "frijol",
@@ -4947,7 +4980,7 @@
       "seccion": "Bebidas",
       "grupos": [
        {
-        "k": "sabor",
+        "k": "sabor__10_jugo_natural",
         "es": "Sabor",
         "en": "Flavor",
         "op": [
@@ -4961,7 +4994,8 @@
          "Tamarind",
          "Orange",
          "Soursop"
-        ]
+        ],
+        "k_original": "sabor"
        },
        {
         "k": "vaso",
@@ -5000,10 +5034,9 @@
      "unit": "u",
      "fuera": {
       "seccion": "Platos fuertes",
-      "forma": "bandeja",
       "grupos": [
        {
-        "k": "carne",
+        "k": "carne__10_bandeja_para_20_personas",
         "es": "Carne",
         "en": "Meat",
         "op": [
@@ -5015,7 +5048,8 @@
          "Stewed chicken",
          "Roast pork",
          "Stewed beef"
-        ]
+        ],
+        "k_original": "carne"
        },
        {
         "k": "arroz",
@@ -5025,7 +5059,8 @@
       ],
       "marcas": [
        "encargo"
-      ]
+      ],
+      "forma_lista": "bandeja"
      },
      "clase_impuesto": "comida_preparada"
     }
@@ -5116,7 +5151,7 @@
       "seccion": "Mofongos",
       "grupos": [
        {
-        "k": "relleno",
+        "k": "relleno__11_mofongo_relleno",
         "es": "Relleno",
         "en": "Filling",
         "op": [
@@ -5130,7 +5165,8 @@
          "Chicken",
          "Skirt steak",
          "Fried pork"
-        ]
+        ],
+        "k_original": "relleno"
        }
       ],
       "marcas": [
@@ -5190,7 +5226,7 @@
       "seccion": "Antojitos y frituras",
       "grupos": [
        {
-        "k": "relleno",
+        "k": "relleno__11_alcapurrias_2",
         "es": "Relleno",
         "en": "Filling",
         "op": [
@@ -5200,7 +5236,8 @@
         "op_en": [
          "Ground beef",
          "Crab"
-        ]
+        ],
+        "k_original": "relleno"
        }
       ]
      },
@@ -5257,7 +5294,7 @@
       "seccion": "Antojitos y frituras",
       "grupos": [
        {
-        "k": "relleno",
+        "k": "relleno__11_pastelillos_3",
         "es": "Relleno",
         "en": "Filling",
         "op": [
@@ -5271,7 +5308,8 @@
          "Chicken",
          "Cheese",
          "Pizza"
-        ]
+        ],
+        "k_original": "relleno"
        }
       ]
      },
@@ -5406,10 +5444,9 @@
      "unit": "u",
      "fuera": {
       "seccion": "Platos fuertes",
-      "forma": "bandeja",
       "grupos": [
        {
-        "k": "carne",
+        "k": "carne__11_bandeja_para_20_personas",
         "es": "Carne",
         "en": "Meat",
         "op": [
@@ -5421,7 +5458,8 @@
          "Roast pork",
          "Stewed chicken",
          "Fried pork chunks"
-        ]
+        ],
+        "k_original": "carne"
        },
        {
         "k": "arroz",
@@ -5431,7 +5469,8 @@
       ],
       "marcas": [
        "encargo"
-      ]
+      ],
+      "forma_lista": "bandeja"
      },
      "clase_impuesto": "comida_preparada"
     }
@@ -5505,7 +5544,7 @@
       "seccion": "Tacos y antojitos",
       "grupos": [
        {
-        "k": "carne",
+        "k": "carne__09_tacos_3",
         "es": "Carne",
         "en": "Meat",
         "op": [
@@ -5523,7 +5562,8 @@
          "Chicken",
          "Chorizo",
          "Beef tongue"
-        ]
+        ],
+        "k_original": "carne"
        },
        {
         "k": "tort",
@@ -5575,7 +5615,7 @@
       "seccion": "Platos fuertes",
       "grupos": [
        {
-        "k": "carne",
+        "k": "carne__09_burrito",
         "es": "Carne",
         "en": "Meat",
         "op": [
@@ -5591,7 +5631,8 @@
          "Carnitas",
          "Chicken",
          "Chorizo"
-        ]
+        ],
+        "k_original": "carne"
        },
        {
         "k": "frijol",
@@ -5620,7 +5661,7 @@
       "seccion": "Tacos y antojitos",
       "grupos": [
        {
-        "k": "carne",
+        "k": "carne__09_quesadilla",
         "es": "Carne",
         "en": "Meat",
         "op": [
@@ -5636,7 +5677,8 @@
          "Al pastor",
          "Chicken",
          "Chorizo"
-        ]
+        ],
+        "k_original": "carne"
        },
        {
         "k": "tort",
@@ -5665,7 +5707,7 @@
       "seccion": "Platos fuertes",
       "grupos": [
        {
-        "k": "carne",
+        "k": "carne__09_torta",
         "es": "Carne",
         "en": "Meat",
         "op": [
@@ -5681,7 +5723,8 @@
          "Grilled steak",
          "Chicken",
          "Ham"
-        ]
+        ],
+        "k_original": "carne"
        },
        {
         "k": "pica",
@@ -5710,7 +5753,7 @@
       "seccion": "Tacos y antojitos",
       "grupos": [
        {
-        "k": "relleno",
+        "k": "relleno__09_tamales_3",
         "es": "Relleno",
         "en": "Filling",
         "op": [
@@ -5724,7 +5767,8 @@
          "Pork with red sauce",
          "Peppers and cheese",
          "Sweet"
-        ]
+        ],
+        "k_original": "relleno"
        },
        {
         "k": "salsa",
@@ -5787,7 +5831,7 @@
       "seccion": "Platos fuertes",
       "grupos": [
        {
-        "k": "relleno",
+        "k": "relleno__09_enchiladas_3",
         "es": "Relleno",
         "en": "Filling",
         "op": [
@@ -5799,7 +5843,8 @@
          "Chicken",
          "Cheese",
          "Beef"
-        ]
+        ],
+        "k_original": "relleno"
        },
        {
         "k": "salsa",
@@ -5909,7 +5954,7 @@
       "seccion": "Tacos y antojitos",
       "grupos": [
        {
-        "k": "relleno",
+        "k": "relleno__09_flautas_3",
         "es": "Relleno",
         "en": "Filling",
         "op": [
@@ -5921,7 +5966,8 @@
          "Chicken",
          "Beef",
          "Potato"
-        ]
+        ],
+        "k_original": "relleno"
        },
        {
         "k": "salsa",
@@ -5985,7 +6031,7 @@
       "seccion": "Postres y bebidas",
       "grupos": [
        {
-        "k": "sabor",
+        "k": "sabor__09_agua_fresca",
         "es": "Sabor",
         "en": "Flavor",
         "op": [
@@ -5999,7 +6045,8 @@
          "Hibiscus",
          "Tamarind",
          "Watermelon"
-        ]
+        ],
+        "k_original": "sabor"
        },
        {
         "k": "vaso",
@@ -6038,10 +6085,9 @@
      "unit": "u",
      "fuera": {
       "seccion": "Tacos y antojitos",
-      "forma": "bandeja",
       "grupos": [
        {
-        "k": "carne",
+        "k": "carne__09_bandeja_de_tacos_para_20_personas",
         "es": "Carne",
         "en": "Meat",
         "op": [
@@ -6055,7 +6101,8 @@
          "Al pastor",
          "Carnitas",
          "Chicken"
-        ]
+        ],
+        "k_original": "carne"
        },
        {
         "k": "salsa",
@@ -6065,7 +6112,8 @@
       ],
       "marcas": [
        "encargo"
-      ]
+      ],
+      "forma_lista": "bandeja"
      },
      "clase_impuesto": "comida_preparada"
     }
@@ -6488,7 +6536,7 @@
       "seccion": "Sopas y caldos",
       "grupos": [
        {
-        "k": "extra",
+        "k": "extra__13_ajiaco_santafereno",
         "es": "Extras",
         "en": "Add-ons",
         "op": [
@@ -6500,7 +6548,8 @@
          "Avocado",
          "Capers",
          "Cream"
-        ]
+        ],
+        "k_original": "extra"
        }
       ],
       "marcas": [
@@ -6630,7 +6679,7 @@
       "seccion": "Bebidas",
       "grupos": [
        {
-        "k": "sabor",
+        "k": "sabor__13_jugo_natural",
         "es": "Sabor",
         "en": "Flavor",
         "op": [
@@ -6646,7 +6695,8 @@
          "Passion fruit",
          "Soursop",
          "Mango"
-        ]
+        ],
+        "k_original": "sabor"
        },
        {
         "k": "base_jugo",
@@ -6681,10 +6731,10 @@
      "unit": "u",
      "fuera": {
       "seccion": "Antojitos y frituras",
-      "forma": "bandeja",
       "marcas": [
        "encargo"
-      ]
+      ],
+      "forma_lista": "bandeja"
      },
      "clase_impuesto": "comida_preparada"
     }
@@ -6792,7 +6842,7 @@
       "seccion": "Platos fuertes",
       "grupos": [
        {
-        "k": "extra",
+        "k": "extra__14_cachapa_con_queso_de_mano",
         "es": "Extras",
         "en": "Add-ons",
         "op": [
@@ -6804,7 +6854,8 @@
          "Fried pork",
          "Shredded beef",
          "Chicken"
-        ]
+        ],
+        "k_original": "extra"
        }
       ],
       "marcas": [
@@ -6837,7 +6888,7 @@
       "seccion": "Antojitos y frituras",
       "grupos": [
        {
-        "k": "relleno",
+        "k": "relleno__14_empanadas_venezolanas_3",
         "es": "Relleno",
         "en": "Filling",
         "op": [
@@ -6851,7 +6902,8 @@
          "Chicken",
          "Cheese",
          "Pabellón"
-        ]
+        ],
+        "k_original": "relleno"
        }
       ]
      },
@@ -6889,7 +6941,7 @@
       "seccion": "Antojitos y frituras",
       "grupos": [
        {
-        "k": "extra",
+        "k": "extra__14_arepa_de_queso",
         "es": "Extras",
         "en": "Add-ons",
         "op": [
@@ -6901,7 +6953,8 @@
          "Ham",
          "Avocado",
          "Butter"
-        ]
+        ],
+        "k_original": "extra"
        }
       ],
       "marcas": [
@@ -6920,7 +6973,7 @@
       "seccion": "Platos fuertes",
       "grupos": [
        {
-        "k": "carne",
+        "k": "carne__14_patacon_maracucho",
         "es": "Carne",
         "en": "Meat",
         "op": [
@@ -6932,7 +6985,8 @@
          "Shredded beef",
          "Chicken",
          "Pork"
-        ]
+        ],
+        "k_original": "carne"
        }
       ],
       "marcas": [
@@ -6997,11 +7051,11 @@
      "unit": "u",
      "fuera": {
       "seccion": "Antojitos y frituras",
-      "forma": "bandeja",
       "marcas": [
        "lac",
        "encargo"
-      ]
+      ],
+      "forma_lista": "bandeja"
      },
      "clase_impuesto": "comida_preparada"
     },
@@ -7138,7 +7192,7 @@
       "seccion": "Platos fuertes",
       "grupos": [
        {
-        "k": "carne",
+        "k": "carne__15_arroz_chaufa",
         "es": "Carne",
         "en": "Meat",
         "op": [
@@ -7152,7 +7206,8 @@
          "Beef",
          "Pork",
          "Mixed"
-        ]
+        ],
+        "k_original": "carne"
        }
       ],
       "marcas": [
@@ -7220,7 +7275,7 @@
       "seccion": "Entradas",
       "grupos": [
        {
-        "k": "relleno",
+        "k": "relleno__15_causa_limena",
         "es": "Relleno",
         "en": "Filling",
         "op": [
@@ -7232,7 +7287,8 @@
          "Chicken",
          "Tuna",
          "Shrimp"
-        ]
+        ],
+        "k_original": "relleno"
        }
       ],
       "marcas": [
@@ -7321,7 +7377,7 @@
      "unit": "u",
      "fuera": {
       "seccion": "Platos fuertes",
-      "forma": "bandeja"
+      "forma_lista": "bandeja"
      },
      "clase_impuesto": "comida_preparada"
     }
@@ -7515,7 +7571,7 @@
       "seccion": "Desayunos",
       "grupos": [
        {
-        "k": "relleno",
+        "k": "relleno__16_bolon_de_verde",
         "es": "Relleno",
         "en": "Filling",
         "op": [
@@ -7527,7 +7583,8 @@
          "Cheese",
          "Chicharrón",
          "Mixed"
-        ]
+        ],
+        "k_original": "relleno"
        }
       ],
       "marcas": [
@@ -7546,7 +7603,7 @@
       "seccion": "Platos fuertes",
       "grupos": [
        {
-        "k": "frijol",
+        "k": "frijol__16_arroz_con_menestra_y_carne_asada",
         "es": "Habichuelas o frijoles",
         "en": "Beans",
         "op": [
@@ -7556,7 +7613,8 @@
         "op_en": [
          "Lentil",
          "Bean"
-        ]
+        ],
+        "k_original": "frijol"
        }
       ]
      },
@@ -7630,10 +7688,10 @@
      "unit": "u",
      "fuera": {
       "seccion": "Platos fuertes",
-      "forma": "bandeja",
       "marcas": [
        "encargo"
-      ]
+      ],
+      "forma_lista": "bandeja"
      },
      "clase_impuesto": "comida_preparada"
     }
@@ -7705,7 +7763,7 @@
       "seccion": "Antojitos",
       "grupos": [
        {
-        "k": "relleno",
+        "k": "relleno__17_pupusas_3",
         "es": "Relleno",
         "en": "Filling",
         "op": [
@@ -7721,7 +7779,8 @@
          "Beans and cheese",
          "Pork",
          "Cheese"
-        ]
+        ],
+        "k_original": "relleno"
        },
        {
         "k": "masa",
@@ -7745,7 +7804,7 @@
       "seccion": "Platos fuertes",
       "grupos": [
        {
-        "k": "carne",
+        "k": "carne__17_plato_tipico_salvadoreno",
         "es": "Carne",
         "en": "Meat",
         "op": [
@@ -7757,7 +7816,8 @@
          "Grilled steak",
          "Chicken",
          "Longaniza sausage"
-        ]
+        ],
+        "k_original": "carne"
        },
        {
         "k": "extra",
@@ -7967,10 +8027,9 @@
      "unit": "u",
      "fuera": {
       "seccion": "Antojitos",
-      "forma": "bandeja",
       "grupos": [
        {
-        "k": "relleno",
+        "k": "relleno__17_bandeja_de_pupusas_24",
         "es": "Relleno",
         "en": "Filling",
         "op": [
@@ -7986,13 +8045,15 @@
          "Beans and cheese",
          "Pork",
          "Cheese"
-        ]
+        ],
+        "k_original": "relleno"
        }
       ],
       "marcas": [
        "encargo",
        "lac"
-      ]
+      ],
+      "forma_lista": "bandeja"
      },
      "clase_impuesto": "comida_preparada"
     }
@@ -8207,10 +8268,10 @@
      "unit": "u",
      "fuera": {
       "seccion": "Tamales",
-      "forma": "bandeja",
       "marcas": [
        "encargo"
-      ]
+      ],
+      "forma_lista": "bandeja"
      },
      "clase_impuesto": "comida_preparada",
      "clase_impuesto_duda": "por docena para llevar: si se vende frío para calentar en casa puede ser comida para casa"
@@ -8403,7 +8464,7 @@
       "seccion": "Baleadas y antojitos",
       "grupos": [
        {
-        "k": "carne",
+        "k": "carne__19_baleada_con_todo",
         "es": "Carne",
         "en": "Meat",
         "op": [
@@ -8415,7 +8476,8 @@
          "Chicken",
          "Beef",
          "Chorizo"
-        ]
+        ],
+        "k_original": "carne"
        }
       ],
       "marcas": [
@@ -8435,7 +8497,7 @@
       "seccion": "Platos fuertes",
       "grupos": [
        {
-        "k": "carne",
+        "k": "carne__19_plato_tipico_hondureno",
         "es": "Carne",
         "en": "Meat",
         "op": [
@@ -8447,7 +8509,8 @@
          "Grilled steak",
          "Chicken",
          "Pork"
-        ]
+        ],
+        "k_original": "carne"
        },
        {
         "k": "extra",
@@ -8648,10 +8711,9 @@
      "unit": "u",
      "fuera": {
       "seccion": "Baleadas y antojitos",
-      "forma": "bandeja",
       "grupos": [
        {
-        "k": "carne",
+        "k": "carne__19_bandeja_de_baleadas_12",
         "es": "Carne",
         "en": "Meat",
         "op": [
@@ -8663,13 +8725,15 @@
          "Chicken",
          "Beef",
          "Chorizo"
-        ]
+        ],
+        "k_original": "carne"
        }
       ],
       "marcas": [
        "encargo",
        "lac"
-      ]
+      ],
+      "forma_lista": "bandeja"
      },
      "clase_impuesto": "comida_preparada"
     }
@@ -8741,7 +8805,7 @@
       "seccion": "Platos fuertes",
       "grupos": [
        {
-        "k": "carne",
+        "k": "carne__54_fritanga",
         "es": "Carne",
         "en": "Meat",
         "op": [
@@ -8755,7 +8819,8 @@
          "Pork",
          "Chicken",
          "Chorizo"
-        ]
+        ],
+        "k_original": "carne"
        },
        {
         "k": "extra",
@@ -8975,10 +9040,10 @@
      "unit": "u",
      "fuera": {
       "seccion": "Antojitos",
-      "forma": "bandeja",
       "marcas": [
        "encargo"
-      ]
+      ],
+      "forma_lista": "bandeja"
      },
      "clase_impuesto": "comida_preparada",
      "clase_impuesto_duda": "por docena para llevar: si se vende frío para calentar en casa puede ser comida para casa"
@@ -9051,7 +9116,7 @@
       "seccion": "Platos fuertes",
       "grupos": [
        {
-        "k": "carne",
+        "k": "carne__55_casado",
         "es": "Carne",
         "en": "Meat",
         "op": [
@@ -9065,7 +9130,8 @@
          "Beef",
          "Pork",
          "Fish"
-        ]
+        ],
+        "k_original": "carne"
        },
        {
         "k": "frijol",
@@ -9237,7 +9303,7 @@
       "seccion": "Bebidas",
       "grupos": [
        {
-        "k": "sabor",
+        "k": "sabor__55_fresco_natural",
         "es": "Sabor",
         "en": "Flavor",
         "op": [
@@ -9251,7 +9317,8 @@
          "Tamarind",
          "Pineapple",
          "Cantaloupe"
-        ]
+        ],
+        "k_original": "sabor"
        },
        {
         "k": "azu",
@@ -9293,10 +9360,10 @@
      "unit": "u",
      "fuera": {
       "seccion": "Antojitos",
-      "forma": "bandeja",
       "marcas": [
        "encargo"
-      ]
+      ],
+      "forma_lista": "bandeja"
      },
      "clase_impuesto": "comida_preparada",
      "clase_impuesto_duda": "por docena para llevar: si se vende frío para calentar en casa puede ser comida para casa"
@@ -9574,10 +9641,10 @@
      "unit": "u",
      "fuera": {
       "seccion": "Platos fuertes",
-      "forma": "bandeja",
       "marcas": [
        "encargo"
-      ]
+      ],
+      "forma_lista": "bandeja"
      },
      "clase_impuesto": "comida_preparada"
     }
@@ -9649,7 +9716,7 @@
       "seccion": "Entradas",
       "grupos": [
        {
-        "k": "relleno",
+        "k": "relleno__20_empanadas_argentinas_3",
         "es": "Relleno",
         "en": "Filling",
         "op": [
@@ -9663,7 +9730,8 @@
          "Chicken",
          "Ham and cheese",
          "Corn and cheese"
-        ]
+        ],
+        "k_original": "relleno"
        }
       ],
       "marcas": [
@@ -9798,14 +9866,14 @@
      "unit": "u",
      "fuera": {
       "seccion": "Parrilla",
-      "forma": "bandeja",
       "grupos": [
        {
         "k": "salsa_arg",
         "es": "Salsa",
         "en": "Sauce"
        }
-      ]
+      ],
+      "forma_lista": "bandeja"
      },
      "clase_impuesto": "comida_preparada"
     },
@@ -9920,7 +9988,9 @@
      "fuera": {
       "seccion": "Bebidas",
       "marcas": [
-       "21+",
+       "21+"
+      ],
+      "marcas_porcion_c": [
        "alcohol:vino"
       ]
      },
@@ -9936,7 +10006,7 @@
        ],
        "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
        "license_kind": "pa_plcb_food",
-       "license_kind_propuesta": "pa_plcb_food"
+       "license_kind_propuesta": "licor"
       },
       "razon": "La copa de vino sale solo si el restaurante tiene su licencia de licor verificada y se confirma 21+.",
       "tipo_permiso": "licencia de licor del estado",
@@ -10213,11 +10283,11 @@
      "unit": "u",
      "fuera": {
       "seccion": "Empanadas y antojitos",
-      "forma": "bandeja",
       "marcas": [
        "hue",
        "encargo"
-      ]
+      ],
+      "forma_lista": "bandeja"
      },
      "clase_impuesto": "comida_preparada"
     },
@@ -10325,7 +10395,7 @@
       "seccion": "Antojitos",
       "grupos": [
        {
-        "k": "relleno",
+        "k": "relleno__58_saltenas_2",
         "es": "Relleno",
         "en": "Filling",
         "op": [
@@ -10335,7 +10405,8 @@
         "op_en": [
          "Beef",
          "Chicken"
-        ]
+        ],
+        "k_original": "relleno"
        },
        {
         "k": "pica",
@@ -10538,10 +10609,9 @@
      "unit": "u",
      "fuera": {
       "seccion": "Antojitos",
-      "forma": "bandeja",
       "grupos": [
        {
-        "k": "relleno",
+        "k": "relleno__58_saltenas_por_docena",
         "es": "Relleno",
         "en": "Filling",
         "op": [
@@ -10551,13 +10621,15 @@
         "op_en": [
          "Beef",
          "Chicken"
-        ]
+        ],
+        "k_original": "relleno"
        }
       ],
       "marcas": [
        "hue",
        "encargo"
-      ]
+      ],
+      "forma_lista": "bandeja"
      },
      "clase_impuesto": "comida_preparada"
     },
@@ -10808,14 +10880,14 @@
      "unit": "u",
      "fuera": {
       "seccion": "Parrilla y platos",
-      "forma": "bandeja",
       "grupos": [
        {
         "k": "salsa_arg",
         "es": "Salsa",
         "en": "Sauce"
        }
-      ]
+      ],
+      "forma_lista": "bandeja"
      },
      "clase_impuesto": "comida_preparada"
     },
@@ -10829,7 +10901,7 @@
       "seccion": "Entradas y tartas",
       "grupos": [
        {
-        "k": "relleno",
+        "k": "relleno__59_empanadas_3",
         "es": "Relleno",
         "en": "Filling",
         "op": [
@@ -10843,7 +10915,8 @@
          "Ham and cheese",
          "Chicken",
          "Vegetable"
-        ]
+        ],
+        "k_original": "relleno"
        }
       ],
       "marcas": [
@@ -11018,12 +11091,12 @@
      "unit": "u",
      "fuera": {
       "seccion": "Antojitos y panes",
-      "forma": "bandeja",
       "marcas": [
        "lac",
        "hue",
        "encargo"
-      ]
+      ],
+      "forma_lista": "bandeja"
      },
      "clase_impuesto": "comida_preparada"
     },
@@ -11162,7 +11235,7 @@
       "seccion": "Antojitos y panes",
       "grupos": [
        {
-        "k": "relleno",
+        "k": "relleno__60_empanada_paraguaya_2",
         "es": "Relleno",
         "en": "Filling",
         "op": [
@@ -11174,7 +11247,8 @@
          "Beef",
          "Chicken",
          "Cheese"
-        ]
+        ],
+        "k_original": "relleno"
        }
       ],
       "marcas": [
@@ -11373,7 +11447,7 @@
       "seccion": "Salgados y antojitos",
       "grupos": [
        {
-        "k": "relleno",
+        "k": "relleno__21_pasteis_2",
         "es": "Relleno",
         "en": "Filling",
         "op": [
@@ -11385,7 +11459,8 @@
          "Beef",
          "Cheese",
          "Chicken and cheese"
-        ]
+        ],
+        "k_original": "relleno"
        }
       ],
       "marcas": [
@@ -11402,7 +11477,7 @@
      "unit": "u",
      "fuera": {
       "seccion": "Platos fuertes",
-      "forma": "bandeja"
+      "forma_lista": "bandeja"
      },
      "clase_impuesto": "comida_preparada"
     },
@@ -11430,7 +11505,7 @@
       "seccion": "Platos fuertes",
       "grupos": [
        {
-        "k": "carne",
+        "k": "carne__21_prato_feito",
         "es": "Carne",
         "en": "Meat",
         "op": [
@@ -11442,7 +11517,8 @@
          "Steak",
          "Grilled chicken",
          "Linguiça sausage"
-        ]
+        ],
+        "k_original": "carne"
        }
       ]
      },
@@ -11776,10 +11852,10 @@
      "unit": "u",
      "fuera": {
       "seccion": "Tapas",
-      "forma": "bandeja",
       "marcas": [
        "lac"
-      ]
+      ],
+      "forma_lista": "bandeja"
      },
      "clase_impuesto": "comida_preparada"
     },
@@ -11841,7 +11917,9 @@
        }
       ],
       "marcas": [
-       "21+",
+       "21+"
+      ],
+      "marcas_porcion_c": [
        "alcohol:vino"
       ]
      },
@@ -11857,7 +11935,7 @@
        ],
        "nota": "Aparece solo con el permiso verificado para el estado del negocio; un estado sin regla cargada = apagado.",
        "license_kind": "pa_plcb_food",
-       "license_kind_propuesta": "pa_plcb_food"
+       "license_kind_propuesta": "licor"
       },
       "razon": "La sangría lleva vino; sale solo con la licencia de licor del restaurante verificada y confirmación 21+.",
       "tipo_permiso": "licencia de licor del estado",
@@ -11973,7 +12051,7 @@
       "seccion": "Platos fuertes",
       "grupos": [
        {
-        "k": "relleno",
+        "k": "relleno__23_mofongo_relleno",
         "es": "Relleno",
         "en": "Filling",
         "op": [
@@ -11987,7 +12065,8 @@
          "Shrimp",
          "Beef",
          "Pork"
-        ]
+        ],
+        "k_original": "relleno"
        }
       ],
       "marcas": [
@@ -12006,7 +12085,7 @@
       "seccion": "Tacos y arepas",
       "grupos": [
        {
-        "k": "relleno",
+        "k": "relleno__23_arepa_rellena",
         "es": "Relleno",
         "en": "Filling",
         "op": [
@@ -12020,7 +12099,8 @@
          "Shredded beef",
          "Pork",
          "Cheese"
-        ]
+        ],
+        "k_original": "relleno"
        }
       ],
       "marcas": [
@@ -12039,7 +12119,7 @@
       "seccion": "Antojitos y entradas",
       "grupos": [
        {
-        "k": "relleno",
+        "k": "relleno__23_tostones_rellenos_3",
         "es": "Relleno",
         "en": "Filling",
         "op": [
@@ -12051,7 +12131,8 @@
          "Chicken",
          "Shrimp",
          "Shredded beef"
-        ]
+        ],
+        "k_original": "relleno"
        }
       ],
       "marcas": [
@@ -12070,7 +12151,7 @@
       "seccion": "Antojitos y entradas",
       "grupos": [
        {
-        "k": "relleno",
+        "k": "relleno__23_empanadas_surtidas_3",
         "es": "Relleno",
         "en": "Filling",
         "op": [
@@ -12082,7 +12163,8 @@
          "Chicken",
          "Beef",
          "Cheese"
-        ]
+        ],
+        "k_original": "relleno"
        }
       ],
       "marcas": [
@@ -12121,7 +12203,7 @@
      "unit": "u",
      "fuera": {
       "seccion": "Antojitos y entradas",
-      "forma": "bandeja"
+      "forma_lista": "bandeja"
      },
      "clase_impuesto": "comida_preparada"
     },
@@ -12578,7 +12660,7 @@
       "seccion": "Postres y bebidas",
       "grupos": [
        {
-        "k": "sabor",
+        "k": "sabor__24_malteada",
         "es": "Sabor",
         "en": "Flavor",
         "op": [
@@ -12590,7 +12672,8 @@
          "Vanilla",
          "Chocolate",
          "Strawberry"
-        ]
+        ],
+        "k_original": "sabor"
        }
       ],
       "marcas": [
@@ -12680,7 +12763,7 @@
       "seccion": "Arroces y fideos",
       "grupos": [
        {
-        "k": "carne",
+        "k": "carne__25_arroz_frito",
         "es": "Carne",
         "en": "Meat",
         "op": [
@@ -12696,7 +12779,8 @@
          "Beef",
          "Shrimp",
          "House special"
-        ]
+        ],
+        "k_original": "carne"
        },
        {
         "k": "tam",
@@ -12747,7 +12831,7 @@
       "seccion": "Combos",
       "grupos": [
        {
-        "k": "carne",
+        "k": "carne__25_combo_con_arroz_frito_y_rollito_de_huevo",
         "es": "Carne",
         "en": "Meat",
         "op": [
@@ -12763,7 +12847,8 @@
          "Chicken with broccoli",
          "Beef with broccoli",
          "Sesame chicken"
-        ]
+        ],
+        "k_original": "carne"
        }
       ],
       "marcas": [
@@ -12783,7 +12868,7 @@
       "seccion": "Arroces y fideos",
       "grupos": [
        {
-        "k": "carne",
+        "k": "carne__25_lo_mein",
         "es": "Carne",
         "en": "Meat",
         "op": [
@@ -12799,7 +12884,8 @@
          "Beef",
          "Shrimp",
          "House special"
-        ]
+        ],
+        "k_original": "carne"
        },
        {
         "k": "tam",
@@ -13062,7 +13148,7 @@
       "seccion": "Pizzas",
       "grupos": [
        {
-        "k": "extra",
+        "k": "extra__26_rebanada_de_pizza_de_queso",
         "es": "Extras",
         "en": "Add-ons",
         "op": [
@@ -13078,7 +13164,8 @@
          "Sausage",
          "Peppers",
          "Extra cheese"
-        ]
+        ],
+        "k_original": "extra"
        }
       ],
       "marcas": [
@@ -13098,7 +13185,7 @@
       "seccion": "Pizzas",
       "grupos": [
        {
-        "k": "tam",
+        "k": "tam__26_pizza_de_queso",
         "es": "Tamaño",
         "en": "Size",
         "op": [
@@ -13112,10 +13199,11 @@
          "Medium",
          "Large",
          "Extra large"
-        ]
+        ],
+        "k_original": "tam"
        },
        {
-        "k": "extra",
+        "k": "extra__26_pizza_de_queso",
         "es": "Extras",
         "en": "Add-ons",
         "op": [
@@ -13131,7 +13219,8 @@
          "Sausage",
          "Peppers",
          "Extra cheese"
-        ]
+        ],
+        "k_original": "extra"
        }
       ],
       "marcas": [
@@ -13150,7 +13239,7 @@
       "seccion": "Pizzas",
       "grupos": [
        {
-        "k": "tam",
+        "k": "tam__26_pizza_de_pepperoni",
         "es": "Tamaño",
         "en": "Size",
         "op": [
@@ -13164,10 +13253,11 @@
          "Medium",
          "Large",
          "Extra large"
-        ]
+        ],
+        "k_original": "tam"
        },
        {
-        "k": "extra",
+        "k": "extra__26_pizza_de_pepperoni",
         "es": "Extras",
         "en": "Add-ons",
         "op": [
@@ -13181,7 +13271,8 @@
          "Sausage",
          "Peppers",
          "Extra cheese"
-        ]
+        ],
+        "k_original": "extra"
        }
       ],
       "marcas": [
@@ -13200,7 +13291,7 @@
       "seccion": "Pizzas",
       "grupos": [
        {
-        "k": "tam",
+        "k": "tam__26_pizza_suprema",
         "es": "Tamaño",
         "en": "Size",
         "op": [
@@ -13214,7 +13305,8 @@
          "Medium",
          "Large",
          "Extra large"
-        ]
+        ],
+        "k_original": "tam"
        }
       ],
       "marcas": [
@@ -13386,7 +13478,7 @@
       "seccion": "Bebidas",
       "grupos": [
        {
-        "k": "sabor",
+        "k": "sabor__26_refresco_de_2_litros",
         "es": "Sabor",
         "en": "Flavor",
         "op": [
@@ -13398,7 +13490,8 @@
          "Cola",
          "Orange",
          "Lemon-lime"
-        ]
+        ],
+        "k_original": "sabor"
        }
       ]
      },
@@ -13668,7 +13761,7 @@
       "seccion": "Burritos, quesadillas y tortas",
       "grupos": [
        {
-        "k": "carne",
+        "k": "carne__27_burrito",
         "es": "Carne",
         "en": "Meat",
         "op": [
@@ -13684,7 +13777,8 @@
          "Chicken",
          "Carnitas",
          "Chorizo"
-        ]
+        ],
+        "k_original": "carne"
        },
        {
         "k": "salsa",
@@ -13713,7 +13807,7 @@
       "seccion": "Burritos, quesadillas y tortas",
       "grupos": [
        {
-        "k": "carne",
+        "k": "carne__27_quesadilla",
         "es": "Carne",
         "en": "Meat",
         "op": [
@@ -13729,7 +13823,8 @@
          "Chicken",
          "Carnitas",
          "Chorizo"
-        ]
+        ],
+        "k_original": "carne"
        },
        {
         "k": "tort",
@@ -13758,7 +13853,7 @@
       "seccion": "Burritos, quesadillas y tortas",
       "grupos": [
        {
-        "k": "carne",
+        "k": "carne__27_torta",
         "es": "Carne",
         "en": "Meat",
         "op": [
@@ -13774,7 +13869,8 @@
          "Chicken",
          "Carnitas",
          "Chorizo"
-        ]
+        ],
+        "k_original": "carne"
        },
        {
         "k": "quita",
@@ -13803,7 +13899,7 @@
       "seccion": "Antojitos",
       "grupos": [
        {
-        "k": "carne",
+        "k": "carne__27_sopes_2",
         "es": "Carne",
         "en": "Meat",
         "op": [
@@ -13819,7 +13915,8 @@
          "Chicken",
          "Carnitas",
          "Chorizo"
-        ]
+        ],
+        "k_original": "carne"
        },
        {
         "k": "salsa",
@@ -13893,7 +13990,7 @@
       "seccion": "Bebidas",
       "grupos": [
        {
-        "k": "sabor",
+        "k": "sabor__27_agua_fresca",
         "es": "Sabor",
         "en": "Flavor",
         "op": [
@@ -13907,7 +14004,8 @@
          "Tamarind",
          "Pineapple",
          "Cantaloupe"
-        ]
+        ],
+        "k_original": "sabor"
        },
        {
         "k": "vaso",
@@ -14125,7 +14223,7 @@
       "seccion": "Pupusas",
       "grupos": [
        {
-        "k": "relleno",
+        "k": "relleno__28_docena_de_pupusas",
         "es": "Relleno",
         "en": "Filling",
         "op": [
@@ -14141,7 +14239,8 @@
          "Bean and cheese",
          "Cheese and loroco",
          "Pork and cheese"
-        ]
+        ],
+        "k_original": "relleno"
        }
       ],
       "marcas": [
@@ -14639,7 +14738,7 @@
       "seccion": "Empanadas",
       "grupos": [
        {
-        "k": "relleno",
+        "k": "relleno__30_empanadas_colombianas_12",
         "es": "Relleno",
         "en": "Filling",
         "op": [
@@ -14651,7 +14750,8 @@
          "Beef",
          "Chicken",
          "Half and half"
-        ]
+        ],
+        "k_original": "relleno"
        }
       ],
       "marcas": [
@@ -14811,10 +14911,9 @@
      "unit": "u",
      "fuera": {
       "seccion": "Bandejas",
-      "forma": "bandeja",
       "grupos": [
        {
-        "k": "relleno",
+        "k": "relleno__30_bandeja_de_empanadas_para_20_personas",
         "es": "Relleno",
         "en": "Filling",
         "op": [
@@ -14826,12 +14925,14 @@
          "Beef",
          "Chicken",
          "Assorted"
-        ]
+        ],
+        "k_original": "relleno"
        }
       ],
       "marcas": [
        "encargo"
-      ]
+      ],
+      "forma_lista": "bandeja"
      },
      "clase_impuesto": "comida_preparada"
     }
@@ -14959,7 +15060,7 @@
       "seccion": "Tamales",
       "grupos": [
        {
-        "k": "relleno",
+        "k": "relleno__31_docena_de_tamales",
         "es": "Relleno",
         "en": "Filling",
         "op": [
@@ -14975,7 +15076,8 @@
          "Poblano and cheese",
          "Sweet",
          "Assorted"
-        ]
+        ],
+        "k_original": "relleno"
        }
       ],
       "marcas": [
@@ -15063,7 +15165,7 @@
       "seccion": "Bebidas",
       "grupos": [
        {
-        "k": "sabor",
+        "k": "sabor__31_atole",
         "es": "Sabor",
         "en": "Flavor",
         "op": [
@@ -15075,7 +15177,8 @@
          "Vanilla",
          "Strawberry",
          "Rice"
-        ]
+        ],
+        "k_original": "sabor"
        }
       ],
       "marcas": [
@@ -15110,10 +15213,9 @@
      "unit": "u",
      "fuera": {
       "seccion": "Bandejas",
-      "forma": "bandeja",
       "grupos": [
        {
-        "k": "relleno",
+        "k": "relleno__31_bandeja_de_tamales_para_20_personas",
         "es": "Relleno",
         "en": "Filling",
         "op": [
@@ -15125,12 +15227,14 @@
          "Pork in red sauce",
          "Chicken in green sauce",
          "Assorted"
-        ]
+        ],
+        "k_original": "relleno"
        }
       ],
       "marcas": [
        "encargo"
-      ]
+      ],
+      "forma_lista": "bandeja"
      },
      "clase_impuesto": "comida_preparada"
     }
@@ -15469,7 +15573,7 @@
       "seccion": "Bebidas",
       "grupos": [
        {
-        "k": "sabor",
+        "k": "sabor__32_jugo_natural",
         "es": "Sabor",
         "en": "Flavor",
         "op": [
@@ -15481,7 +15585,8 @@
          "Orange",
          "Passion fruit",
          "Lemon"
-        ]
+        ],
+        "k_original": "sabor"
        },
        {
         "k": "azu",
@@ -15798,7 +15903,7 @@
      "unit": "u",
      "fuera": {
       "seccion": "Parrilladas",
-      "forma": "bandeja"
+      "forma_lista": "bandeja"
      },
      "clase_impuesto": "comida_preparada"
     },
@@ -16136,10 +16241,10 @@
      "unit": "u",
      "fuera": {
       "seccion": "Bandejas",
-      "forma": "bandeja",
       "marcas": [
        "encargo"
-      ]
+      ],
+      "forma_lista": "bandeja"
      },
      "clase_impuesto": "comida_preparada"
     },
@@ -16406,7 +16511,7 @@
      "unit": "u",
      "fuera": {
       "seccion": "Combos",
-      "forma": "bandeja"
+      "forma_lista": "bandeja"
      },
      "clase_impuesto": "comida_preparada"
     },
@@ -16712,7 +16817,6 @@
      "unit": "u",
      "fuera": {
       "seccion": "Combos",
-      "forma": "bandeja",
       "grupos": [
        {
         "k": "salsa_alitas",
@@ -16722,7 +16826,8 @@
       ],
       "marcas": [
        "encargo"
-      ]
+      ],
+      "forma_lista": "bandeja"
      },
      "clase_impuesto": "comida_preparada"
     },
@@ -16815,7 +16920,7 @@
       "seccion": "Tortas",
       "grupos": [
        {
-        "k": "carne",
+        "k": "carne__37_torta",
         "es": "Carne",
         "en": "Meat",
         "op": [
@@ -16831,7 +16936,8 @@
          "Breaded steak",
          "Ham",
          "Chicken"
-        ]
+        ],
+        "k_original": "carne"
        },
        {
         "k": "quita",
@@ -17423,7 +17529,7 @@
       "seccion": "Acompañantes",
       "grupos": [
        {
-        "k": "carne",
+        "k": "carne__38_yaroa",
         "es": "Carne",
         "en": "Meat",
         "op": [
@@ -17435,7 +17541,8 @@
          "Chicken",
          "Beef",
          "Mixed"
-        ]
+        ],
+        "k_original": "carne"
        }
       ],
       "marcas": [
@@ -17480,7 +17587,7 @@
       "seccion": "Bebidas y malteadas",
       "grupos": [
        {
-        "k": "sabor",
+        "k": "sabor__38_malteada",
         "es": "Sabor",
         "en": "Flavor",
         "op": [
@@ -17492,7 +17599,8 @@
          "Vanilla",
          "Chocolate",
          "Strawberry"
-        ]
+        ],
+        "k_original": "sabor"
        },
        {
         "k": "tam",
@@ -17971,7 +18079,7 @@
       "seccion": "Platos armados",
       "grupos": [
        {
-        "k": "carne",
+        "k": "carne__40_plato_de_buffet_con_una_carne",
         "es": "Carne",
         "en": "Meat",
         "op": [
@@ -17985,7 +18093,8 @@
          "Roast pork",
          "Stewed beef",
          "Fried fish"
-        ]
+        ],
+        "k_original": "carne"
        },
        {
         "k": "arroz",
@@ -18076,10 +18185,10 @@
      "unit": "u",
      "fuera": {
       "seccion": "Bandejas",
-      "forma": "bandeja",
       "marcas": [
        "encargo"
-      ]
+      ],
+      "forma_lista": "bandeja"
      },
      "clase_impuesto": "comida_preparada"
     },
@@ -18091,10 +18200,10 @@
      "unit": "u",
      "fuera": {
       "seccion": "Bandejas",
-      "forma": "bandeja",
       "marcas": [
        "encargo"
-      ]
+      ],
+      "forma_lista": "bandeja"
      },
      "clase_impuesto": "comida_preparada"
     },
@@ -18143,7 +18252,7 @@
       "seccion": "Postres y bebidas",
       "grupos": [
        {
-        "k": "sabor",
+        "k": "sabor__40_jugo_natural",
         "es": "Sabor",
         "en": "Flavor",
         "op": [
@@ -18155,7 +18264,8 @@
          "Orange",
          "Passion fruit",
          "Lemon"
-        ]
+        ],
+        "k_original": "sabor"
        },
        {
         "k": "tam",
@@ -18498,7 +18608,7 @@
       "seccion": "Bebidas",
       "grupos": [
        {
-        "k": "sabor",
+        "k": "sabor__41_jugo_natural",
         "es": "Sabor",
         "en": "Flavor",
         "op": [
@@ -18510,7 +18620,8 @@
          "Orange",
          "Passion fruit",
          "Lemon"
-        ]
+        ],
+        "k_original": "sabor"
        },
        {
         "k": "tam",
@@ -18760,10 +18871,10 @@
      "unit": "u",
      "fuera": {
       "seccion": "Bandejas",
-      "forma": "bandeja",
       "marcas": [
        "encargo"
-      ]
+      ],
+      "forma_lista": "bandeja"
      },
      "clase_impuesto": "comida_preparada",
      "clase_impuesto_duda": "bandeja de panadería: sin cubiertos puede contar como comida para casa"
@@ -18776,12 +18887,12 @@
      "unit": "u",
      "fuera": {
       "seccion": "De temporada",
-      "forma": "desde",
       "marcas": [
        "encargo",
        "hue",
        "lac"
-      ]
+      ],
+      "forma_lista": "desde"
      },
      "clase_impuesto": "comida_casa",
      "clase_impuesto_duda": "pan dulce o pastelito: si se sirve caliente o para comer en el local es comida preparada"
@@ -18852,7 +18963,7 @@
       "seccion": "Bizcochos y pasteles",
       "grupos": [
        {
-        "k": "sabor",
+        "k": "sabor__43_bizcocho_dominicano",
         "es": "Sabor",
         "en": "Flavor",
         "op": [
@@ -18864,7 +18975,8 @@
          "Vanilla",
          "Chocolate",
          "Marble"
-        ]
+        ],
+        "k_original": "sabor"
        },
        {
         "k": "relleno_biz",
@@ -18889,7 +19001,6 @@
      "unit": "u",
      "fuera": {
       "seccion": "Tres leches y flanes",
-      "forma": "desde",
       "grupos": [
        {
         "k": "tam",
@@ -18897,7 +19008,7 @@
         "en": "Size"
        },
        {
-        "k": "sabor",
+        "k": "sabor__43_tres_leches",
         "es": "Sabor",
         "en": "Flavor",
         "op": [
@@ -18913,14 +19024,16 @@
          "Strawberry",
          "Passion fruit",
          "Coconut"
-        ]
+        ],
+        "k_original": "sabor"
        }
       ],
       "marcas": [
        "encargo",
        "hue",
        "lac"
-      ]
+      ],
+      "forma_lista": "desde"
      },
      "clase_impuesto": "comida_casa",
      "clase_impuesto_duda": "repostería entera o por docena para llevar: algunos estados la gravan como comida preparada"
@@ -18948,10 +19061,9 @@
      "unit": "u",
      "fuera": {
       "seccion": "Bizcochos y pasteles",
-      "forma": "desde",
       "grupos": [
        {
-        "k": "sabor",
+        "k": "sabor__43_pastel_decorado_1_piso",
         "es": "Sabor",
         "en": "Flavor",
         "op": [
@@ -18967,7 +19079,8 @@
          "Marble",
          "Carrot",
          "Coconut"
-        ]
+        ],
+        "k_original": "sabor"
        },
        {
         "k": "relleno_biz",
@@ -18984,7 +19097,8 @@
        "encargo",
        "hue",
        "lac"
-      ]
+      ],
+      "forma_lista": "desde"
      },
      "clase_impuesto": "comida_casa",
      "clase_impuesto_duda": "repostería entera o por docena para llevar: algunos estados la gravan como comida preparada"
@@ -18999,7 +19113,7 @@
       "seccion": "Cupcakes y galletas",
       "grupos": [
        {
-        "k": "sabor",
+        "k": "sabor__43_cupcakes_docena",
         "es": "Sabor",
         "en": "Flavor",
         "op": [
@@ -19013,7 +19127,8 @@
          "Chocolate",
          "Strawberry",
          "Carrot"
-        ]
+        ],
+        "k_original": "sabor"
        }
       ],
       "marcas": [
@@ -19057,7 +19172,6 @@
      "unit": "u",
      "fuera": {
       "seccion": "Tres leches y flanes",
-      "forma": "desde",
       "grupos": [
        {
         "k": "tam",
@@ -19065,7 +19179,7 @@
         "en": "Size"
        },
        {
-        "k": "sabor",
+        "k": "sabor__43_cheesecake",
         "es": "Sabor",
         "en": "Flavor",
         "op": [
@@ -19079,14 +19193,16 @@
          "Strawberry",
          "Guava",
          "Passion fruit"
-        ]
+        ],
+        "k_original": "sabor"
        }
       ],
       "marcas": [
        "encargo",
        "hue",
        "lac"
-      ]
+      ],
+      "forma_lista": "desde"
      },
      "clase_impuesto": "comida_casa",
      "clase_impuesto_duda": "repostería entera o por docena para llevar: algunos estados la gravan como comida preparada"
@@ -19099,7 +19215,6 @@
      "unit": "u",
      "fuera": {
       "seccion": "Bizcochos y pasteles",
-      "forma": "desde",
       "grupos": [
        {
         "k": "relleno_biz",
@@ -19116,7 +19231,8 @@
        "encargo",
        "hue",
        "lac"
-      ]
+      ],
+      "forma_lista": "desde"
      },
      "clase_impuesto": "comida_casa",
      "clase_impuesto_duda": "repostería entera o por docena para llevar: algunos estados la gravan como comida preparada"
@@ -19146,7 +19262,6 @@
      "unit": "u",
      "fuera": {
       "seccion": "Bizcochos y pasteles",
-      "forma": "desde",
       "grupos": [
        {
         "k": "porciones",
@@ -19159,7 +19274,8 @@
        "hue",
        "lac",
        "nuez"
-      ]
+      ],
+      "forma_lista": "desde"
      },
      "clase_impuesto": "comida_casa",
      "clase_impuesto_duda": "repostería entera o por docena para llevar: algunos estados la gravan como comida preparada"
@@ -19206,10 +19322,9 @@
      "unit": "u",
      "fuera": {
       "seccion": "Bandejas",
-      "forma": "bandeja",
       "grupos": [
        {
-        "k": "sabor",
+        "k": "sabor__43_mini_cupcakes_24",
         "es": "Sabor",
         "en": "Flavor",
         "op": [
@@ -19221,14 +19336,16 @@
          "Vanilla",
          "Chocolate",
          "Strawberry"
-        ]
+        ],
+        "k_original": "sabor"
        }
       ],
       "marcas": [
        "encargo",
        "hue",
        "lac"
-      ]
+      ],
+      "forma_lista": "bandeja"
      },
      "clase_impuesto": "comida_casa",
      "clase_impuesto_duda": "repostería entera o por docena para llevar: algunos estados la gravan como comida preparada"
@@ -19241,12 +19358,12 @@
      "unit": "u",
      "fuera": {
       "seccion": "Bandejas",
-      "forma": "bandeja",
       "marcas": [
        "encargo",
        "hue",
        "lac"
-      ]
+      ],
+      "forma_lista": "bandeja"
      },
      "clase_impuesto": "comida_casa",
      "clase_impuesto_duda": "bandeja de repostería: con montaje o servicio para el evento cuenta como comida preparada"
@@ -19346,10 +19463,9 @@
      "unit": "u",
      "fuera": {
       "seccion": "Pasteles por ocasión",
-      "forma": "desde",
       "grupos": [
        {
-        "k": "sabor",
+        "k": "sabor__44_pastel_de_cumpleanos_con_tema",
         "es": "Sabor",
         "en": "Flavor",
         "op": [
@@ -19365,7 +19481,8 @@
          "Marble",
          "Carrot",
          "Coconut"
-        ]
+        ],
+        "k_original": "sabor"
        },
        {
         "k": "cobertura",
@@ -19382,7 +19499,8 @@
        "encargo",
        "hue",
        "lac"
-      ]
+      ],
+      "forma_lista": "desde"
      },
      "clase_impuesto": "comida_casa",
      "clase_impuesto_duda": "pastel o dulces por encargo para llevar: algunos estados lo gravan como comida preparada"
@@ -19395,10 +19513,9 @@
      "unit": "u",
      "fuera": {
       "seccion": "Pasteles por ocasión",
-      "forma": "desde",
       "grupos": [
        {
-        "k": "sabor",
+        "k": "sabor__44_pastel_de_quinceanera",
         "es": "Sabor",
         "en": "Flavor",
         "op": [
@@ -19414,7 +19531,8 @@
          "Marble",
          "Carrot",
          "Coconut"
-        ]
+        ],
+        "k_original": "sabor"
        },
        {
         "k": "cobertura",
@@ -19432,7 +19550,8 @@
        "hue",
        "lac"
       ],
-      "alias": "pastel de quince años"
+      "alias": "pastel de quince años",
+      "forma_lista": "desde"
      },
      "clase_impuesto": "comida_casa",
      "clase_impuesto_duda": "pastel o dulces por encargo para llevar: algunos estados lo gravan como comida preparada"
@@ -19445,7 +19564,6 @@
      "unit": "u",
      "fuera": {
       "seccion": "Pasteles por ocasión",
-      "forma": "cotiza",
       "grupos": [
        {
         "k": "pisos",
@@ -19458,7 +19576,7 @@
         "en": "Frosting"
        },
        {
-        "k": "sabor",
+        "k": "sabor__44_pastel_de_boda",
         "es": "Sabor",
         "en": "Flavor",
         "op": [
@@ -19474,14 +19592,16 @@
          "Marble",
          "Carrot",
          "Coconut"
-        ]
+        ],
+        "k_original": "sabor"
        }
       ],
       "marcas": [
        "encargo",
        "hue",
        "lac"
-      ]
+      ],
+      "forma_lista": "cotiza"
      },
      "clase_impuesto": "comida_casa",
      "clase_impuesto_duda": "pastel o dulces por encargo para llevar: algunos estados lo gravan como comida preparada"
@@ -19494,10 +19614,9 @@
      "unit": "u",
      "fuera": {
       "seccion": "Pasteles por piso",
-      "forma": "desde",
       "grupos": [
        {
-        "k": "sabor",
+        "k": "sabor__44_pastel_de_2_pisos",
         "es": "Sabor",
         "en": "Flavor",
         "op": [
@@ -19513,7 +19632,8 @@
          "Marble",
          "Carrot",
          "Coconut"
-        ]
+        ],
+        "k_original": "sabor"
        },
        {
         "k": "cobertura",
@@ -19530,7 +19650,8 @@
        "encargo",
        "hue",
        "lac"
-      ]
+      ],
+      "forma_lista": "desde"
      },
      "clase_impuesto": "comida_casa",
      "clase_impuesto_duda": "pastel o dulces por encargo para llevar: algunos estados lo gravan como comida preparada"
@@ -19543,10 +19664,9 @@
      "unit": "u",
      "fuera": {
       "seccion": "Pasteles por piso",
-      "forma": "desde",
       "grupos": [
        {
-        "k": "sabor",
+        "k": "sabor__44_pastel_de_3_pisos",
         "es": "Sabor",
         "en": "Flavor",
         "op": [
@@ -19562,7 +19682,8 @@
          "Marble",
          "Carrot",
          "Coconut"
-        ]
+        ],
+        "k_original": "sabor"
        },
        {
         "k": "cobertura",
@@ -19579,7 +19700,8 @@
        "encargo",
        "hue",
        "lac"
-      ]
+      ],
+      "forma_lista": "desde"
      },
      "clase_impuesto": "comida_casa",
      "clase_impuesto_duda": "pastel o dulces por encargo para llevar: algunos estados lo gravan como comida preparada"
@@ -19592,10 +19714,9 @@
      "unit": "u",
      "fuera": {
       "seccion": "Pasteles por ocasión",
-      "forma": "desde",
       "grupos": [
        {
-        "k": "sabor",
+        "k": "sabor__44_pastel_de_baby_shower",
         "es": "Sabor",
         "en": "Flavor",
         "op": [
@@ -19611,7 +19732,8 @@
          "Marble",
          "Carrot",
          "Coconut"
-        ]
+        ],
+        "k_original": "sabor"
        },
        {
         "k": "cobertura",
@@ -19628,7 +19750,8 @@
        "encargo",
        "hue",
        "lac"
-      ]
+      ],
+      "forma_lista": "desde"
      },
      "clase_impuesto": "comida_casa",
      "clase_impuesto_duda": "pastel o dulces por encargo para llevar: algunos estados lo gravan como comida preparada"
@@ -19641,10 +19764,9 @@
      "unit": "u",
      "fuera": {
       "seccion": "Pasteles por ocasión",
-      "forma": "desde",
       "grupos": [
        {
-        "k": "sabor",
+        "k": "sabor__44_pastel_de_bautizo_o_primera_comunion",
         "es": "Sabor",
         "en": "Flavor",
         "op": [
@@ -19660,7 +19782,8 @@
          "Marble",
          "Carrot",
          "Coconut"
-        ]
+        ],
+        "k_original": "sabor"
        },
        {
         "k": "cobertura",
@@ -19677,7 +19800,8 @@
        "encargo",
        "hue",
        "lac"
-      ]
+      ],
+      "forma_lista": "desde"
      },
      "clase_impuesto": "comida_casa",
      "clase_impuesto_duda": "pastel o dulces por encargo para llevar: algunos estados lo gravan como comida preparada"
@@ -19690,10 +19814,9 @@
      "unit": "u",
      "fuera": {
       "seccion": "Pasteles por ocasión",
-      "forma": "desde",
       "grupos": [
        {
-        "k": "sabor",
+        "k": "sabor__44_pastel_de_graduacion",
         "es": "Sabor",
         "en": "Flavor",
         "op": [
@@ -19709,7 +19832,8 @@
          "Marble",
          "Carrot",
          "Coconut"
-        ]
+        ],
+        "k_original": "sabor"
        },
        {
         "k": "cobertura",
@@ -19726,7 +19850,8 @@
        "encargo",
        "hue",
        "lac"
-      ]
+      ],
+      "forma_lista": "desde"
      },
      "clase_impuesto": "comida_casa",
      "clase_impuesto_duda": "pastel o dulces por encargo para llevar: algunos estados lo gravan como comida preparada"
@@ -19739,10 +19864,9 @@
      "unit": "u",
      "fuera": {
       "seccion": "Detalles",
-      "forma": "desde",
       "grupos": [
        {
-        "k": "sabor",
+        "k": "sabor__44_pastel_con_foto_comestible",
         "es": "Sabor",
         "en": "Flavor",
         "op": [
@@ -19758,7 +19882,8 @@
          "Marble",
          "Carrot",
          "Coconut"
-        ]
+        ],
+        "k_original": "sabor"
        },
        {
         "k": "porciones",
@@ -19770,7 +19895,8 @@
        "encargo",
        "hue",
        "lac"
-      ]
+      ],
+      "forma_lista": "desde"
      },
      "clase_impuesto": "comida_casa",
      "clase_impuesto_duda": "pastel o dulces por encargo para llevar: algunos estados lo gravan como comida preparada"
@@ -19783,10 +19909,9 @@
      "unit": "u",
      "fuera": {
       "seccion": "Pasteles por ocasión",
-      "forma": "cotiza",
       "grupos": [
        {
-        "k": "sabor",
+        "k": "sabor__44_pastel_en_forma_de_figura",
         "es": "Sabor",
         "en": "Flavor",
         "op": [
@@ -19802,7 +19927,8 @@
          "Marble",
          "Carrot",
          "Coconut"
-        ]
+        ],
+        "k_original": "sabor"
        },
        {
         "k": "cobertura",
@@ -19815,7 +19941,8 @@
        "hue",
        "lac"
       ],
-      "alias": "pastel 3D"
+      "alias": "pastel 3D",
+      "forma_lista": "cotiza"
      },
      "clase_impuesto": "comida_casa",
      "clase_impuesto_duda": "pastel o dulces por encargo para llevar: algunos estados lo gravan como comida preparada"
@@ -19830,7 +19957,7 @@
       "seccion": "Dulces decorados",
       "grupos": [
        {
-        "k": "sabor",
+        "k": "sabor__44_cupcakes_decorados_docena",
         "es": "Sabor",
         "en": "Flavor",
         "op": [
@@ -19842,7 +19969,8 @@
          "Vanilla",
          "Chocolate",
          "Strawberry"
-        ]
+        ],
+        "k_original": "sabor"
        },
        {
         "k": "cobertura",
@@ -19884,12 +20012,12 @@
      "unit": "u",
      "fuera": {
       "seccion": "Dulces decorados",
-      "forma": "cotiza",
       "marcas": [
        "encargo",
        "hue",
        "lac"
-      ]
+      ],
+      "forma_lista": "cotiza"
      },
      "clase_impuesto": "comida_preparada",
      "clase_impuesto_duda": "mesa de dulces con montaje: puede tratarse como catering o como comida para casa"
@@ -20145,7 +20273,7 @@
       "seccion": "Pasteles y tartas",
       "grupos": [
        {
-        "k": "sabor",
+        "k": "sabor__45_cheesecake",
         "es": "Sabor",
         "en": "Flavor",
         "op": [
@@ -20157,7 +20285,8 @@
          "Traditional",
          "Strawberry",
          "Guava"
-        ]
+        ],
+        "k_original": "sabor"
        }
       ],
       "marcas": [
@@ -20214,7 +20343,6 @@
      "unit": "u",
      "fuera": {
       "seccion": "Bandejas",
-      "forma": "bandeja",
       "grupos": [
        {
         "k": "porciones",
@@ -20226,7 +20354,8 @@
        "encargo",
        "hue",
        "lac"
-      ]
+      ],
+      "forma_lista": "bandeja"
      },
      "clase_impuesto": "comida_preparada"
     }
@@ -20294,7 +20423,7 @@
       "seccion": "Helados",
       "grupos": [
        {
-        "k": "sabor",
+        "k": "sabor__46_helado_en_cono",
         "es": "Sabor",
         "en": "Flavor",
         "op": [
@@ -20316,7 +20445,8 @@
          "Passion fruit",
          "Dulce de leche",
          "Lime"
-        ]
+        ],
+        "k_original": "sabor"
        },
        {
         "k": "tam",
@@ -20340,7 +20470,7 @@
       "seccion": "Helados",
       "grupos": [
        {
-        "k": "sabor",
+        "k": "sabor__46_helado_en_vaso",
         "es": "Sabor",
         "en": "Flavor",
         "op": [
@@ -20362,7 +20492,8 @@
          "Passion fruit",
          "Dulce de leche",
          "Lime"
-        ]
+        ],
+        "k_original": "sabor"
        },
        {
         "k": "tam",
@@ -20386,7 +20517,7 @@
       "seccion": "Paletas",
       "grupos": [
        {
-        "k": "sabor",
+        "k": "sabor__46_paleta_de_agua",
         "es": "Sabor",
         "en": "Flavor",
         "op": [
@@ -20404,7 +20535,8 @@
          "Watermelon",
          "Tamarind",
          "Coconut"
-        ]
+        ],
+        "k_original": "sabor"
        }
       ]
      },
@@ -20421,7 +20553,7 @@
       "seccion": "Paletas",
       "grupos": [
        {
-        "k": "sabor",
+        "k": "sabor__46_paleta_de_crema",
         "es": "Sabor",
         "en": "Flavor",
         "op": [
@@ -20439,7 +20571,8 @@
          "Chocolate",
          "Mamey",
          "Pecan"
-        ]
+        ],
+        "k_original": "sabor"
        }
       ],
       "marcas": [
@@ -20507,7 +20640,7 @@
       "seccion": "Raspados y con chile",
       "grupos": [
        {
-        "k": "sabor",
+        "k": "sabor__46_chamoyada",
         "es": "Sabor",
         "en": "Flavor",
         "op": [
@@ -20521,7 +20654,8 @@
          "Strawberry",
          "Pineapple",
          "Watermelon"
-        ]
+        ],
+        "k_original": "sabor"
        },
        {
         "k": "tam",
@@ -20550,7 +20684,7 @@
       "seccion": "Malteadas y copas",
       "grupos": [
        {
-        "k": "sabor",
+        "k": "sabor__46_malteada",
         "es": "Sabor",
         "en": "Flavor",
         "op": [
@@ -20566,7 +20700,8 @@
          "Strawberry",
          "Cookies and cream",
          "Dulce de leche"
-        ]
+        ],
+        "k_original": "sabor"
        },
        {
         "k": "tam",
@@ -20591,7 +20726,7 @@
       "seccion": "Raspados y con chile",
       "grupos": [
        {
-        "k": "sabor",
+        "k": "sabor__46_raspado",
         "es": "Sabor",
         "en": "Flavor",
         "op": [
@@ -20609,7 +20744,8 @@
          "Lime",
          "Coconut",
          "Chamoy"
-        ]
+        ],
+        "k_original": "sabor"
        },
        {
         "k": "tam",
@@ -20646,7 +20782,7 @@
       "seccion": "Malteadas y copas",
       "grupos": [
        {
-        "k": "sabor",
+        "k": "sabor__46_sundae",
         "es": "Sabor",
         "en": "Flavor",
         "op": [
@@ -20658,7 +20794,8 @@
          "Vanilla",
          "Chocolate",
          "Strawberry"
-        ]
+        ],
+        "k_original": "sabor"
        }
       ],
       "marcas": [
@@ -20678,7 +20815,7 @@
       "seccion": "Helados",
       "grupos": [
        {
-        "k": "sabor",
+        "k": "sabor__46_pinta_de_helado",
         "es": "Sabor",
         "en": "Flavor",
         "op": [
@@ -20700,7 +20837,8 @@
          "Passion fruit",
          "Dulce de leche",
          "Lime"
-        ]
+        ],
+        "k_original": "sabor"
        }
       ],
       "marcas": [
@@ -20719,7 +20857,7 @@
       "seccion": "Helados",
       "grupos": [
        {
-        "k": "sabor",
+        "k": "sabor__46_litro_de_helado",
         "es": "Sabor",
         "en": "Flavor",
         "op": [
@@ -20741,7 +20879,8 @@
          "Passion fruit",
          "Dulce de leche",
          "Lime"
-        ]
+        ],
+        "k_original": "sabor"
        }
       ],
       "marcas": [
@@ -20808,7 +20947,7 @@
       "seccion": "Churros y fritos",
       "grupos": [
        {
-        "k": "relleno",
+        "k": "relleno__47_churros_6",
         "es": "Relleno",
         "en": "Filling",
         "op": [
@@ -20822,7 +20961,8 @@
          "Cajeta",
          "Chocolate",
          "Sweetened condensed milk"
-        ]
+        ],
+        "k_original": "relleno"
        }
       ],
       "marcas": [
@@ -21105,109 +21245,391 @@
    "tam": {
     "es": "Tamaño",
     "en": "Size",
-    "op": "Pequeño, Mediano, Grande",
+    "op": [
+     {
+      "es": "Pequeño",
+      "en": "Small"
+     },
+     {
+      "es": "Mediano",
+      "en": "Medium"
+     },
+     {
+      "es": "Grande",
+      "en": "Large"
+     }
+    ],
     "ob": false
    },
    "vaso": {
     "es": "Vaso",
     "en": "Cup",
-    "op": "16 oz, 24 oz, 32 oz",
+    "op": [
+     {
+      "es": "16 oz",
+      "en": "16 oz"
+     },
+     {
+      "es": "24 oz",
+      "en": "24 oz"
+     },
+     {
+      "es": "32 oz",
+      "en": "32 oz"
+     }
+    ],
     "ob": false
    },
    "azu": {
     "es": "Azúcar",
     "en": "Sugar",
-    "op": "Normal, Poca, Sin azúcar",
+    "op": [
+     {
+      "es": "Normal",
+      "en": "Regular"
+     },
+     {
+      "es": "Poca",
+      "en": "Light"
+     },
+     {
+      "es": "Sin azúcar",
+      "en": "No sugar"
+     }
+    ],
     "ob": false
    },
    "hielo": {
     "es": "Hielo",
     "en": "Ice",
-    "op": "Con hielo, Poco hielo, Sin hielo",
+    "op": [
+     {
+      "es": "Con hielo",
+      "en": "With ice"
+     },
+     {
+      "es": "Poco hielo",
+      "en": "Light ice"
+     },
+     {
+      "es": "Sin hielo",
+      "en": "No ice"
+     }
+    ],
     "ob": false
    },
    "leche": {
     "es": "Leche",
     "en": "Milk",
-    "op": "Entera, Evaporada, Sin lactosa, De avena o almendra",
+    "op": [
+     {
+      "es": "Entera",
+      "en": "Whole"
+     },
+     {
+      "es": "Evaporada",
+      "en": "Evaporated"
+     },
+     {
+      "es": "Sin lactosa",
+      "en": "Lactose-free"
+     },
+     {
+      "es": "De avena o almendra",
+      "en": "Oat or almond"
+     }
+    ],
     "ob": false
    },
    "pica": {
     "es": "Picante",
     "en": "Spice",
-    "op": "Sin picante, Poco, Normal, Bien picante",
+    "op": [
+     {
+      "es": "Sin picante",
+      "en": "Not spicy"
+     },
+     {
+      "es": "Poco",
+      "en": "Mild"
+     },
+     {
+      "es": "Normal",
+      "en": "Regular"
+     },
+     {
+      "es": "Bien picante",
+      "en": "Extra spicy"
+     }
+    ],
     "ob": false
    },
    "salsa": {
     "es": "Salsa",
     "en": "Sauce",
-    "op": "Verde, Roja, Las dos, Sin salsa",
+    "op": [
+     {
+      "es": "Verde",
+      "en": "Green"
+     },
+     {
+      "es": "Roja",
+      "en": "Red"
+     },
+     {
+      "es": "Las dos",
+      "en": "Both"
+     },
+     {
+      "es": "Sin salsa",
+      "en": "No sauce"
+     }
+    ],
     "ob": false
    },
    "carne": {
     "es": "Carne",
     "en": "Meat",
-    "op": "Pollo, Res, Cerdo (cada cocina usa las suyas)",
+    "op": [
+     {
+      "es": "Pollo",
+      "en": "Chicken"
+     },
+     {
+      "es": "Res",
+      "en": "Beef"
+     },
+     {
+      "es": "Cerdo",
+      "en": "Pork"
+     }
+    ],
     "ob": true
    },
    "arroz": {
     "es": "Arroz",
     "en": "Rice",
-    "op": "Blanco, Moro, Con gandules, Amarillo",
+    "op": [
+     {
+      "es": "Blanco",
+      "en": "White"
+     },
+     {
+      "es": "Moro",
+      "en": "Rice and beans (moro)"
+     },
+     {
+      "es": "Con gandules",
+      "en": "With pigeon peas"
+     },
+     {
+      "es": "Amarillo",
+      "en": "Yellow"
+     }
+    ],
     "ob": true
    },
    "frijol": {
     "es": "Habichuelas o frijoles",
     "en": "Beans",
-    "op": "Rojas, Negras, Refritos, De la olla, Sin habichuelas",
+    "op": [
+     {
+      "es": "Rojas",
+      "en": "Red beans"
+     },
+     {
+      "es": "Negras",
+      "en": "Black beans"
+     },
+     {
+      "es": "Refritos",
+      "en": "Refried beans"
+     },
+     {
+      "es": "De la olla",
+      "en": "Pot beans"
+     },
+     {
+      "es": "Sin habichuelas",
+      "en": "No beans"
+     }
+    ],
     "ob": false
    },
    "lado": {
     "es": "Acompañante",
     "en": "Side",
-    "op": "Tostones, Maduros, Yuca, Ensalada, Papas fritas, Arroz",
+    "op": [
+     {
+      "es": "Tostones",
+      "en": "Tostones"
+     },
+     {
+      "es": "Maduros",
+      "en": "Sweet plantains"
+     },
+     {
+      "es": "Yuca",
+      "en": "Yuca"
+     },
+     {
+      "es": "Ensalada",
+      "en": "Salad"
+     },
+     {
+      "es": "Papas fritas",
+      "en": "French fries"
+     },
+     {
+      "es": "Arroz",
+      "en": "Rice"
+     }
+    ],
     "ob": true
    },
    "tort": {
     "es": "Tortilla",
     "en": "Tortilla",
-    "op": "Maíz, Harina",
+    "op": [
+     {
+      "es": "Maíz",
+      "en": "Corn"
+     },
+     {
+      "es": "Harina",
+      "en": "Flour"
+     }
+    ],
     "ob": false
    },
    "relleno": {
     "es": "Relleno",
     "en": "Filling",
-    "op": "Pollo, Res, Queso, Cerdo (cada producto usa los suyos)",
+    "op": [
+     {
+      "es": "Pollo",
+      "en": "Chicken"
+     },
+     {
+      "es": "Res",
+      "en": "Beef"
+     },
+     {
+      "es": "Queso",
+      "en": "Cheese"
+     },
+     {
+      "es": "Cerdo",
+      "en": "Pork"
+     }
+    ],
     "ob": true
    },
    "huevos": {
     "es": "Huevos",
     "en": "Eggs",
-    "op": "Fritos, Revueltos, Hervidos",
+    "op": [
+     {
+      "es": "Fritos",
+      "en": "Fried"
+     },
+     {
+      "es": "Revueltos",
+      "en": "Scrambled"
+     },
+     {
+      "es": "Hervidos",
+      "en": "Boiled"
+     }
+    ],
     "ob": false
    },
    "cocc": {
     "es": "Término",
     "en": "Doneness",
-    "op": "Medio, Tres cuartos, Bien cocido",
+    "op": [
+     {
+      "es": "Medio",
+      "en": "Medium"
+     },
+     {
+      "es": "Tres cuartos",
+      "en": "Medium well"
+     },
+     {
+      "es": "Bien cocido",
+      "en": "Well done"
+     }
+    ],
     "ob": false
    },
    "extra": {
     "es": "Extras",
     "en": "Add-ons",
-    "op": "Queso, Aguacate, Huevo, Carne extra",
+    "op": [
+     {
+      "es": "Queso",
+      "en": "Cheese"
+     },
+     {
+      "es": "Aguacate",
+      "en": "Avocado"
+     },
+     {
+      "es": "Huevo",
+      "en": "Egg"
+     },
+     {
+      "es": "Carne extra",
+      "en": "Extra meat"
+     }
+    ],
     "ob": false
    },
    "quita": {
     "es": "Sin",
     "en": "Without",
-    "op": "Sin cebolla, Sin cilantro, Sin mayonesa, Sin queso",
+    "op": [
+     {
+      "es": "Sin cebolla",
+      "en": "No onion"
+     },
+     {
+      "es": "Sin cilantro",
+      "en": "No cilantro"
+     },
+     {
+      "es": "Sin mayonesa",
+      "en": "No mayo"
+     },
+     {
+      "es": "Sin queso",
+      "en": "No cheese"
+     }
+    ],
     "ob": false
    },
    "pan": {
     "es": "Pan",
     "en": "Bread",
-    "op": "De agua, Sobao, Telera, Integral",
+    "op": [
+     {
+      "es": "De agua",
+      "en": "Pan de agua"
+     },
+     {
+      "es": "Sobao",
+      "en": "Pan sobao"
+     },
+     {
+      "es": "Telera",
+      "en": "Telera roll"
+     },
+     {
+      "es": "Integral",
+      "en": "Whole wheat"
+     }
+    ],
     "ob": false
    },
    "sabor": {
@@ -21219,19 +21641,70 @@
    "porciones": {
     "es": "Porciones",
     "en": "Servings",
-    "op": "Para 10, Para 20, Para 30, Para 50",
+    "op": [
+     {
+      "es": "Para 10",
+      "en": "Serves 10"
+     },
+     {
+      "es": "Para 20",
+      "en": "Serves 20"
+     },
+     {
+      "es": "Para 30",
+      "en": "Serves 30"
+     },
+     {
+      "es": "Para 50",
+      "en": "Serves 50"
+     }
+    ],
     "ob": true
    },
    "relleno_biz": {
     "es": "Relleno del bizcocho",
     "en": "Cake filling",
-    "op": "Piña, Guayaba, Dulce de leche, Crema, Fresa",
+    "op": [
+     {
+      "es": "Piña",
+      "en": "Pineapple"
+     },
+     {
+      "es": "Guayaba",
+      "en": "Guava"
+     },
+     {
+      "es": "Dulce de leche",
+      "en": "Dulce de leche"
+     },
+     {
+      "es": "Crema",
+      "en": "Cream"
+     },
+     {
+      "es": "Fresa",
+      "en": "Strawberry"
+     }
+    ],
     "ob": false
    },
    "pisos": {
     "es": "Pisos",
     "en": "Tiers",
-    "op": "Uno, Dos, Tres",
+    "op": [
+     {
+      "es": "Uno",
+      "en": "One tier"
+     },
+     {
+      "es": "Dos",
+      "en": "Two tiers"
+     },
+     {
+      "es": "Tres",
+      "en": "Three tiers"
+     }
+    ],
     "ob": false
    },
    "plan_dias": {
@@ -21372,7 +21845,7 @@
      },
      {
       "es": "Otra, la acordamos",
-      "en": "Other, we agree on it"
+      "en": "Other, to be agreed"
      }
     ]
    },
@@ -21466,6 +21939,2945 @@
       "en": "Whipped cream"
      }
     ]
+   },
+   "relleno__01_pasteles_en_hoja_3": {
+    "es": "Relleno",
+    "en": "Filling",
+    "op": [
+     {
+      "es": "Pollo",
+      "en": "Chicken"
+     },
+     {
+      "es": "Cerdo",
+      "en": "Pork"
+     },
+     {
+      "es": "Res",
+      "en": "Beef"
+     }
+    ],
+    "de": "relleno"
+   },
+   "relleno__01_tamales_3": {
+    "es": "Relleno",
+    "en": "Filling",
+    "op": [
+     {
+      "es": "Pollo",
+      "en": "Chicken"
+     },
+     {
+      "es": "Cerdo",
+      "en": "Pork"
+     },
+     {
+      "es": "Rajas con queso",
+      "en": "Peppers and cheese"
+     }
+    ],
+    "de": "relleno"
+   },
+   "relleno__02_pasteles_en_hoja_3": {
+    "es": "Relleno",
+    "en": "Filling",
+    "op": [
+     {
+      "es": "Pollo",
+      "en": "Chicken"
+     },
+     {
+      "es": "Cerdo",
+      "en": "Pork"
+     },
+     {
+      "es": "Res",
+      "en": "Beef"
+     }
+    ],
+    "de": "relleno"
+   },
+   "carne__08_tacos_3": {
+    "es": "Carne",
+    "en": "Meat",
+    "op": [
+     {
+      "es": "Asada",
+      "en": "Grilled steak"
+     },
+     {
+      "es": "Pastor",
+      "en": "Al pastor"
+     },
+     {
+      "es": "Pollo",
+      "en": "Chicken"
+     }
+    ],
+    "de": "carne"
+   },
+   "sabor__48_jarra_de_jugo_natural": {
+    "es": "Sabor",
+    "en": "Flavor",
+    "op": [
+     {
+      "es": "Naranja",
+      "en": "Orange"
+     },
+     {
+      "es": "Chinola",
+      "en": "Passion fruit"
+     },
+     {
+      "es": "Piña",
+      "en": "Pineapple"
+     },
+     {
+      "es": "Tamarindo",
+      "en": "Tamarind"
+     }
+    ],
+    "de": "sabor"
+   },
+   "sabor__50_chamoyada": {
+    "es": "Sabor",
+    "en": "Flavor",
+    "op": [
+     {
+      "es": "Mango",
+      "en": "Mango"
+     },
+     {
+      "es": "Fresa",
+      "en": "Strawberry"
+     },
+     {
+      "es": "Piña",
+      "en": "Pineapple"
+     },
+     {
+      "es": "Sandía",
+      "en": "Watermelon"
+     }
+    ],
+    "de": "sabor"
+   },
+   "sabor__51_raspado": {
+    "es": "Sabor",
+    "en": "Flavor",
+    "op": [
+     {
+      "es": "Tamarindo",
+      "en": "Tamarind"
+     },
+     {
+      "es": "Fresa",
+      "en": "Strawberry"
+     },
+     {
+      "es": "Coco",
+      "en": "Coconut"
+     },
+     {
+      "es": "Piña",
+      "en": "Pineapple"
+     },
+     {
+      "es": "Cereza",
+      "en": "Cherry"
+     },
+     {
+      "es": "Limón",
+      "en": "Lime"
+     },
+     {
+      "es": "Mango",
+      "en": "Mango"
+     }
+    ],
+    "de": "sabor"
+   },
+   "sabor__51_piragua": {
+    "es": "Sabor",
+    "en": "Flavor",
+    "op": [
+     {
+      "es": "Coco",
+      "en": "Coconut"
+     },
+     {
+      "es": "Piña",
+      "en": "Pineapple"
+     },
+     {
+      "es": "Tamarindo",
+      "en": "Tamarind"
+     },
+     {
+      "es": "Fresa",
+      "en": "Strawberry"
+     },
+     {
+      "es": "Cereza",
+      "en": "Cherry"
+     },
+     {
+      "es": "Parcha",
+      "en": "Passion fruit"
+     }
+    ],
+    "de": "sabor"
+   },
+   "sabor__51_frio_frio": {
+    "es": "Sabor",
+    "en": "Flavor",
+    "op": [
+     {
+      "es": "Cereza",
+      "en": "Cherry"
+     },
+     {
+      "es": "Fresa",
+      "en": "Strawberry"
+     },
+     {
+      "es": "Coco",
+      "en": "Coconut"
+     },
+     {
+      "es": "Tamarindo",
+      "en": "Tamarind"
+     },
+     {
+      "es": "Limón",
+      "en": "Lime"
+     }
+    ],
+    "de": "sabor"
+   },
+   "sabor__51_raspado_con_leche_condensada": {
+    "es": "Sabor",
+    "en": "Flavor",
+    "op": [
+     {
+      "es": "Tamarindo",
+      "en": "Tamarind"
+     },
+     {
+      "es": "Fresa",
+      "en": "Strawberry"
+     },
+     {
+      "es": "Coco",
+      "en": "Coconut"
+     },
+     {
+      "es": "Piña",
+      "en": "Pineapple"
+     },
+     {
+      "es": "Cereza",
+      "en": "Cherry"
+     },
+     {
+      "es": "Limón",
+      "en": "Lime"
+     },
+     {
+      "es": "Mango",
+      "en": "Mango"
+     }
+    ],
+    "de": "sabor"
+   },
+   "sabor__51_jarra_de_agua_fresca": {
+    "es": "Sabor",
+    "en": "Flavor",
+    "op": [
+     {
+      "es": "Horchata",
+      "en": "Horchata"
+     },
+     {
+      "es": "Jamaica",
+      "en": "Hibiscus"
+     },
+     {
+      "es": "Tamarindo",
+      "en": "Tamarind"
+     },
+     {
+      "es": "Limón",
+      "en": "Lime"
+     },
+     {
+      "es": "Sandía",
+      "en": "Watermelon"
+     }
+    ],
+    "de": "sabor"
+   },
+   "sabor__51_galon_de_agua_fresca": {
+    "es": "Sabor",
+    "en": "Flavor",
+    "op": [
+     {
+      "es": "Horchata",
+      "en": "Horchata"
+     },
+     {
+      "es": "Jamaica",
+      "en": "Hibiscus"
+     },
+     {
+      "es": "Tamarindo",
+      "en": "Tamarind"
+     },
+     {
+      "es": "Limón",
+      "en": "Lime"
+     },
+     {
+      "es": "Sandía",
+      "en": "Watermelon"
+     }
+    ],
+    "de": "sabor"
+   },
+   "carne__05_taquiza_por_persona": {
+    "es": "Carne",
+    "en": "Meat",
+    "op": [
+     {
+      "es": "Asada",
+      "en": "Grilled steak"
+     },
+     {
+      "es": "Pastor",
+      "en": "Al pastor pork"
+     },
+     {
+      "es": "Pollo",
+      "en": "Chicken"
+     },
+     {
+      "es": "Chorizo",
+      "en": "Chorizo"
+     }
+    ],
+    "de": "carne"
+   },
+   "sabor__52_barra_de_cocteles_sin_alcohol": {
+    "es": "Sabor",
+    "en": "Flavor",
+    "op": [
+     {
+      "es": "Mojito sin alcohol",
+      "en": "Virgin mojito"
+     },
+     {
+      "es": "Piña colada sin alcohol",
+      "en": "Virgin piña colada"
+     },
+     {
+      "es": "Chinola",
+      "en": "Passion fruit"
+     },
+     {
+      "es": "Limonada",
+      "en": "Lemonade"
+     }
+    ],
+    "de": "sabor"
+   },
+   "sabor__52_barra_de_aguas_frescas": {
+    "es": "Sabor",
+    "en": "Flavor",
+    "op": [
+     {
+      "es": "Jamaica",
+      "en": "Hibiscus"
+     },
+     {
+      "es": "Horchata",
+      "en": "Horchata"
+     },
+     {
+      "es": "Tamarindo",
+      "en": "Tamarind"
+     },
+     {
+      "es": "Limón",
+      "en": "Lime"
+     }
+    ],
+    "de": "sabor"
+   },
+   "carne__06_tacos_3": {
+    "es": "Carne",
+    "en": "Meat",
+    "op": [
+     {
+      "es": "Asada",
+      "en": "Grilled steak"
+     },
+     {
+      "es": "Pastor",
+      "en": "Al pastor pork"
+     },
+     {
+      "es": "Pollo",
+      "en": "Chicken"
+     },
+     {
+      "es": "Chorizo",
+      "en": "Chorizo"
+     }
+    ],
+    "de": "carne"
+   },
+   "sabor__06_agua_fresca": {
+    "es": "Sabor",
+    "en": "Flavor",
+    "op": [
+     {
+      "es": "Jamaica",
+      "en": "Hibiscus"
+     },
+     {
+      "es": "Horchata",
+      "en": "Horchata"
+     },
+     {
+      "es": "Tamarindo",
+      "en": "Tamarind"
+     }
+    ],
+    "de": "sabor"
+   },
+   "relleno__07_tamales_3": {
+    "es": "Relleno",
+    "en": "Filling",
+    "op": [
+     {
+      "es": "Pollo",
+      "en": "Chicken"
+     },
+     {
+      "es": "Cerdo",
+      "en": "Pork"
+     },
+     {
+      "es": "Rajas con queso",
+      "en": "Peppers and cheese"
+     }
+    ],
+    "de": "relleno"
+   },
+   "sabor__07_piragua": {
+    "es": "Sabor",
+    "en": "Flavor",
+    "op": [
+     {
+      "es": "Frambuesa",
+      "en": "Raspberry"
+     },
+     {
+      "es": "Tamarindo",
+      "en": "Tamarind"
+     },
+     {
+      "es": "Coco",
+      "en": "Coconut"
+     },
+     {
+      "es": "Parcha",
+      "en": "Passion fruit"
+     },
+     {
+      "es": "Limón",
+      "en": "Lime"
+     }
+    ],
+    "de": "sabor"
+   },
+   "sabor__07_paleta": {
+    "es": "Sabor",
+    "en": "Flavor",
+    "op": [
+     {
+      "es": "Fresa con crema",
+      "en": "Strawberries and cream"
+     },
+     {
+      "es": "Mango",
+      "en": "Mango"
+     },
+     {
+      "es": "Coco",
+      "en": "Coconut"
+     },
+     {
+      "es": "Limón",
+      "en": "Lime"
+     }
+    ],
+    "de": "sabor"
+   },
+   "sabor__07_agua_fresca": {
+    "es": "Sabor",
+    "en": "Flavor",
+    "op": [
+     {
+      "es": "Jamaica",
+      "en": "Hibiscus"
+     },
+     {
+      "es": "Horchata",
+      "en": "Horchata"
+     },
+     {
+      "es": "Tamarindo",
+      "en": "Tamarind"
+     }
+    ],
+    "de": "sabor"
+   },
+   "carne__10_la_bandera_arroz_habichuelas_y_carne": {
+    "es": "Carne",
+    "en": "Meat",
+    "op": [
+     {
+      "es": "Pollo guisado",
+      "en": "Stewed chicken"
+     },
+     {
+      "es": "Res guisada",
+      "en": "Stewed beef"
+     },
+     {
+      "es": "Cerdo guisado",
+      "en": "Stewed pork"
+     }
+    ],
+    "de": "carne"
+   },
+   "sabor__10_jugo_natural": {
+    "es": "Sabor",
+    "en": "Flavor",
+    "op": [
+     {
+      "es": "Chinola",
+      "en": "Passion fruit"
+     },
+     {
+      "es": "Tamarindo",
+      "en": "Tamarind"
+     },
+     {
+      "es": "Naranja",
+      "en": "Orange"
+     },
+     {
+      "es": "Guanábana",
+      "en": "Soursop"
+     }
+    ],
+    "de": "sabor"
+   },
+   "carne__10_bandeja_para_20_personas": {
+    "es": "Carne",
+    "en": "Meat",
+    "op": [
+     {
+      "es": "Pollo guisado",
+      "en": "Stewed chicken"
+     },
+     {
+      "es": "Pernil",
+      "en": "Roast pork"
+     },
+     {
+      "es": "Res guisada",
+      "en": "Stewed beef"
+     }
+    ],
+    "de": "carne"
+   },
+   "relleno__11_mofongo_relleno": {
+    "es": "Relleno",
+    "en": "Filling",
+    "op": [
+     {
+      "es": "Camarones",
+      "en": "Shrimp"
+     },
+     {
+      "es": "Pollo",
+      "en": "Chicken"
+     },
+     {
+      "es": "Churrasco",
+      "en": "Skirt steak"
+     },
+     {
+      "es": "Carne frita",
+      "en": "Fried pork"
+     }
+    ],
+    "de": "relleno"
+   },
+   "relleno__11_alcapurrias_2": {
+    "es": "Relleno",
+    "en": "Filling",
+    "op": [
+     {
+      "es": "Carne",
+      "en": "Ground beef"
+     },
+     {
+      "es": "Jueyes",
+      "en": "Crab"
+     }
+    ],
+    "de": "relleno"
+   },
+   "relleno__11_pastelillos_3": {
+    "es": "Relleno",
+    "en": "Filling",
+    "op": [
+     {
+      "es": "Carne",
+      "en": "Beef"
+     },
+     {
+      "es": "Pollo",
+      "en": "Chicken"
+     },
+     {
+      "es": "Queso",
+      "en": "Cheese"
+     },
+     {
+      "es": "Pizza",
+      "en": "Pizza"
+     }
+    ],
+    "de": "relleno"
+   },
+   "carne__11_bandeja_para_20_personas": {
+    "es": "Carne",
+    "en": "Meat",
+    "op": [
+     {
+      "es": "Pernil",
+      "en": "Roast pork"
+     },
+     {
+      "es": "Pollo guisado",
+      "en": "Stewed chicken"
+     },
+     {
+      "es": "Masitas de cerdo",
+      "en": "Fried pork chunks"
+     }
+    ],
+    "de": "carne"
+   },
+   "carne__09_tacos_3": {
+    "es": "Carne",
+    "en": "Meat",
+    "op": [
+     {
+      "es": "Asada",
+      "en": "Grilled steak"
+     },
+     {
+      "es": "Pastor",
+      "en": "Al pastor"
+     },
+     {
+      "es": "Carnitas",
+      "en": "Carnitas"
+     },
+     {
+      "es": "Pollo",
+      "en": "Chicken"
+     },
+     {
+      "es": "Chorizo",
+      "en": "Chorizo"
+     },
+     {
+      "es": "Lengua",
+      "en": "Beef tongue"
+     }
+    ],
+    "de": "carne"
+   },
+   "carne__09_burrito": {
+    "es": "Carne",
+    "en": "Meat",
+    "op": [
+     {
+      "es": "Asada",
+      "en": "Grilled steak"
+     },
+     {
+      "es": "Pastor",
+      "en": "Al pastor"
+     },
+     {
+      "es": "Carnitas",
+      "en": "Carnitas"
+     },
+     {
+      "es": "Pollo",
+      "en": "Chicken"
+     },
+     {
+      "es": "Chorizo",
+      "en": "Chorizo"
+     }
+    ],
+    "de": "carne"
+   },
+   "carne__09_quesadilla": {
+    "es": "Carne",
+    "en": "Meat",
+    "op": [
+     {
+      "es": "Queso solo",
+      "en": "Cheese only"
+     },
+     {
+      "es": "Asada",
+      "en": "Grilled steak"
+     },
+     {
+      "es": "Pastor",
+      "en": "Al pastor"
+     },
+     {
+      "es": "Pollo",
+      "en": "Chicken"
+     },
+     {
+      "es": "Chorizo",
+      "en": "Chorizo"
+     }
+    ],
+    "de": "carne"
+   },
+   "carne__09_torta": {
+    "es": "Carne",
+    "en": "Meat",
+    "op": [
+     {
+      "es": "Milanesa",
+      "en": "Breaded steak"
+     },
+     {
+      "es": "Pastor",
+      "en": "Al pastor"
+     },
+     {
+      "es": "Asada",
+      "en": "Grilled steak"
+     },
+     {
+      "es": "Pollo",
+      "en": "Chicken"
+     },
+     {
+      "es": "Jamón",
+      "en": "Ham"
+     }
+    ],
+    "de": "carne"
+   },
+   "relleno__09_tamales_3": {
+    "es": "Relleno",
+    "en": "Filling",
+    "op": [
+     {
+      "es": "Pollo con salsa verde",
+      "en": "Chicken with green sauce"
+     },
+     {
+      "es": "Puerco con salsa roja",
+      "en": "Pork with red sauce"
+     },
+     {
+      "es": "Rajas con queso",
+      "en": "Peppers and cheese"
+     },
+     {
+      "es": "Dulce",
+      "en": "Sweet"
+     }
+    ],
+    "de": "relleno"
+   },
+   "relleno__09_enchiladas_3": {
+    "es": "Relleno",
+    "en": "Filling",
+    "op": [
+     {
+      "es": "Pollo",
+      "en": "Chicken"
+     },
+     {
+      "es": "Queso",
+      "en": "Cheese"
+     },
+     {
+      "es": "Res",
+      "en": "Beef"
+     }
+    ],
+    "de": "relleno"
+   },
+   "relleno__09_flautas_3": {
+    "es": "Relleno",
+    "en": "Filling",
+    "op": [
+     {
+      "es": "Pollo",
+      "en": "Chicken"
+     },
+     {
+      "es": "Res",
+      "en": "Beef"
+     },
+     {
+      "es": "Papa",
+      "en": "Potato"
+     }
+    ],
+    "de": "relleno"
+   },
+   "sabor__09_agua_fresca": {
+    "es": "Sabor",
+    "en": "Flavor",
+    "op": [
+     {
+      "es": "Horchata",
+      "en": "Horchata"
+     },
+     {
+      "es": "Jamaica",
+      "en": "Hibiscus"
+     },
+     {
+      "es": "Tamarindo",
+      "en": "Tamarind"
+     },
+     {
+      "es": "Sandía",
+      "en": "Watermelon"
+     }
+    ],
+    "de": "sabor"
+   },
+   "carne__09_bandeja_de_tacos_para_20_personas": {
+    "es": "Carne",
+    "en": "Meat",
+    "op": [
+     {
+      "es": "Asada",
+      "en": "Grilled steak"
+     },
+     {
+      "es": "Pastor",
+      "en": "Al pastor"
+     },
+     {
+      "es": "Carnitas",
+      "en": "Carnitas"
+     },
+     {
+      "es": "Pollo",
+      "en": "Chicken"
+     }
+    ],
+    "de": "carne"
+   },
+   "extra__13_ajiaco_santafereno": {
+    "es": "Extras",
+    "en": "Add-ons",
+    "op": [
+     {
+      "es": "Aguacate",
+      "en": "Avocado"
+     },
+     {
+      "es": "Alcaparras",
+      "en": "Capers"
+     },
+     {
+      "es": "Crema",
+      "en": "Cream"
+     }
+    ],
+    "de": "extra"
+   },
+   "sabor__13_jugo_natural": {
+    "es": "Sabor",
+    "en": "Flavor",
+    "op": [
+     {
+      "es": "Lulo",
+      "en": "Lulo"
+     },
+     {
+      "es": "Mora",
+      "en": "Blackberry"
+     },
+     {
+      "es": "Maracuyá",
+      "en": "Passion fruit"
+     },
+     {
+      "es": "Guanábana",
+      "en": "Soursop"
+     },
+     {
+      "es": "Mango",
+      "en": "Mango"
+     }
+    ],
+    "de": "sabor"
+   },
+   "extra__14_cachapa_con_queso_de_mano": {
+    "es": "Extras",
+    "en": "Add-ons",
+    "op": [
+     {
+      "es": "Cochino frito",
+      "en": "Fried pork"
+     },
+     {
+      "es": "Carne mechada",
+      "en": "Shredded beef"
+     },
+     {
+      "es": "Pollo",
+      "en": "Chicken"
+     }
+    ],
+    "de": "extra"
+   },
+   "relleno__14_empanadas_venezolanas_3": {
+    "es": "Relleno",
+    "en": "Filling",
+    "op": [
+     {
+      "es": "Carne mechada",
+      "en": "Shredded beef"
+     },
+     {
+      "es": "Pollo",
+      "en": "Chicken"
+     },
+     {
+      "es": "Queso",
+      "en": "Cheese"
+     },
+     {
+      "es": "Pabellón",
+      "en": "Pabellón (beef, beans and plantain)"
+     }
+    ],
+    "de": "relleno"
+   },
+   "extra__14_arepa_de_queso": {
+    "es": "Extras",
+    "en": "Add-ons",
+    "op": [
+     {
+      "es": "Jamón",
+      "en": "Ham"
+     },
+     {
+      "es": "Aguacate",
+      "en": "Avocado"
+     },
+     {
+      "es": "Mantequilla",
+      "en": "Butter"
+     }
+    ],
+    "de": "extra"
+   },
+   "carne__14_patacon_maracucho": {
+    "es": "Carne",
+    "en": "Meat",
+    "op": [
+     {
+      "es": "Carne mechada",
+      "en": "Shredded beef"
+     },
+     {
+      "es": "Pollo",
+      "en": "Chicken"
+     },
+     {
+      "es": "Cerdo",
+      "en": "Pork"
+     }
+    ],
+    "de": "carne"
+   },
+   "carne__15_arroz_chaufa": {
+    "es": "Carne",
+    "en": "Meat",
+    "op": [
+     {
+      "es": "Pollo",
+      "en": "Chicken"
+     },
+     {
+      "es": "Res",
+      "en": "Beef"
+     },
+     {
+      "es": "Cerdo",
+      "en": "Pork"
+     },
+     {
+      "es": "Mixto",
+      "en": "Mixed"
+     }
+    ],
+    "de": "carne"
+   },
+   "relleno__15_causa_limena": {
+    "es": "Relleno",
+    "en": "Filling",
+    "op": [
+     {
+      "es": "Pollo",
+      "en": "Chicken"
+     },
+     {
+      "es": "Atún",
+      "en": "Tuna"
+     },
+     {
+      "es": "Camarón",
+      "en": "Shrimp"
+     }
+    ],
+    "de": "relleno"
+   },
+   "relleno__16_bolon_de_verde": {
+    "es": "Relleno",
+    "en": "Filling",
+    "op": [
+     {
+      "es": "Queso",
+      "en": "Cheese"
+     },
+     {
+      "es": "Chicharrón",
+      "en": "Chicharrón"
+     },
+     {
+      "es": "Mixto",
+      "en": "Mixed"
+     }
+    ],
+    "de": "relleno"
+   },
+   "frijol__16_arroz_con_menestra_y_carne_asada": {
+    "es": "Habichuelas o frijoles",
+    "en": "Beans",
+    "op": [
+     {
+      "es": "Lenteja",
+      "en": "Lentils"
+     },
+     {
+      "es": "Fréjol",
+      "en": "Beans"
+     }
+    ],
+    "de": "frijol"
+   },
+   "relleno__17_pupusas_3": {
+    "es": "Relleno",
+    "en": "Filling",
+    "op": [
+     {
+      "es": "Revueltas",
+      "en": "Pork, beans and cheese"
+     },
+     {
+      "es": "Queso con loroco",
+      "en": "Cheese and loroco"
+     },
+     {
+      "es": "Frijol con queso",
+      "en": "Beans and cheese"
+     },
+     {
+      "es": "Chicharrón",
+      "en": "Pork"
+     },
+     {
+      "es": "Queso",
+      "en": "Cheese"
+     }
+    ],
+    "de": "relleno"
+   },
+   "carne__17_plato_tipico_salvadoreno": {
+    "es": "Carne",
+    "en": "Meat",
+    "op": [
+     {
+      "es": "Carne asada",
+      "en": "Grilled steak"
+     },
+     {
+      "es": "Pollo",
+      "en": "Chicken"
+     },
+     {
+      "es": "Longaniza",
+      "en": "Longaniza sausage"
+     }
+    ],
+    "de": "carne"
+   },
+   "relleno__17_bandeja_de_pupusas_24": {
+    "es": "Relleno",
+    "en": "Filling",
+    "op": [
+     {
+      "es": "Revueltas",
+      "en": "Pork, beans and cheese"
+     },
+     {
+      "es": "Queso con loroco",
+      "en": "Cheese and loroco"
+     },
+     {
+      "es": "Frijol con queso",
+      "en": "Beans and cheese"
+     },
+     {
+      "es": "Chicharrón",
+      "en": "Pork"
+     },
+     {
+      "es": "Queso",
+      "en": "Cheese"
+     }
+    ],
+    "de": "relleno"
+   },
+   "carne__19_baleada_con_todo": {
+    "es": "Carne",
+    "en": "Meat",
+    "op": [
+     {
+      "es": "Pollo",
+      "en": "Chicken"
+     },
+     {
+      "es": "Res",
+      "en": "Beef"
+     },
+     {
+      "es": "Chorizo",
+      "en": "Chorizo"
+     }
+    ],
+    "de": "carne"
+   },
+   "carne__19_plato_tipico_hondureno": {
+    "es": "Carne",
+    "en": "Meat",
+    "op": [
+     {
+      "es": "Carne asada",
+      "en": "Grilled steak"
+     },
+     {
+      "es": "Pollo",
+      "en": "Chicken"
+     },
+     {
+      "es": "Cerdo",
+      "en": "Pork"
+     }
+    ],
+    "de": "carne"
+   },
+   "carne__19_bandeja_de_baleadas_12": {
+    "es": "Carne",
+    "en": "Meat",
+    "op": [
+     {
+      "es": "Pollo",
+      "en": "Chicken"
+     },
+     {
+      "es": "Res",
+      "en": "Beef"
+     },
+     {
+      "es": "Chorizo",
+      "en": "Chorizo"
+     }
+    ],
+    "de": "carne"
+   },
+   "carne__54_fritanga": {
+    "es": "Carne",
+    "en": "Meat",
+    "op": [
+     {
+      "es": "Carne asada",
+      "en": "Grilled steak"
+     },
+     {
+      "es": "Cerdo",
+      "en": "Pork"
+     },
+     {
+      "es": "Pollo",
+      "en": "Chicken"
+     },
+     {
+      "es": "Chorizo",
+      "en": "Chorizo"
+     }
+    ],
+    "de": "carne"
+   },
+   "carne__55_casado": {
+    "es": "Carne",
+    "en": "Meat",
+    "op": [
+     {
+      "es": "Pollo",
+      "en": "Chicken"
+     },
+     {
+      "es": "Res",
+      "en": "Beef"
+     },
+     {
+      "es": "Cerdo",
+      "en": "Pork"
+     },
+     {
+      "es": "Pescado",
+      "en": "Fish"
+     }
+    ],
+    "de": "carne"
+   },
+   "sabor__55_fresco_natural": {
+    "es": "Sabor",
+    "en": "Flavor",
+    "op": [
+     {
+      "es": "Mora",
+      "en": "Blackberry"
+     },
+     {
+      "es": "Tamarindo",
+      "en": "Tamarind"
+     },
+     {
+      "es": "Piña",
+      "en": "Pineapple"
+     },
+     {
+      "es": "Melón",
+      "en": "Cantaloupe"
+     }
+    ],
+    "de": "sabor"
+   },
+   "relleno__20_empanadas_argentinas_3": {
+    "es": "Relleno",
+    "en": "Filling",
+    "op": [
+     {
+      "es": "Carne cortada a cuchillo",
+      "en": "Hand-cut beef"
+     },
+     {
+      "es": "Pollo",
+      "en": "Chicken"
+     },
+     {
+      "es": "Jamón y queso",
+      "en": "Ham and cheese"
+     },
+     {
+      "es": "Humita",
+      "en": "Corn and cheese"
+     }
+    ],
+    "de": "relleno"
+   },
+   "relleno__58_saltenas_2": {
+    "es": "Relleno",
+    "en": "Filling",
+    "op": [
+     {
+      "es": "Carne",
+      "en": "Beef"
+     },
+     {
+      "es": "Pollo",
+      "en": "Chicken"
+     }
+    ],
+    "de": "relleno"
+   },
+   "relleno__58_saltenas_por_docena": {
+    "es": "Relleno",
+    "en": "Filling",
+    "op": [
+     {
+      "es": "Carne",
+      "en": "Beef"
+     },
+     {
+      "es": "Pollo",
+      "en": "Chicken"
+     }
+    ],
+    "de": "relleno"
+   },
+   "relleno__59_empanadas_3": {
+    "es": "Relleno",
+    "en": "Filling",
+    "op": [
+     {
+      "es": "Carne",
+      "en": "Beef"
+     },
+     {
+      "es": "Jamón y queso",
+      "en": "Ham and cheese"
+     },
+     {
+      "es": "Pollo",
+      "en": "Chicken"
+     },
+     {
+      "es": "Verdura",
+      "en": "Vegetable"
+     }
+    ],
+    "de": "relleno"
+   },
+   "relleno__60_empanada_paraguaya_2": {
+    "es": "Relleno",
+    "en": "Filling",
+    "op": [
+     {
+      "es": "Carne",
+      "en": "Beef"
+     },
+     {
+      "es": "Pollo",
+      "en": "Chicken"
+     },
+     {
+      "es": "Queso",
+      "en": "Cheese"
+     }
+    ],
+    "de": "relleno"
+   },
+   "relleno__21_pasteis_2": {
+    "es": "Relleno",
+    "en": "Filling",
+    "op": [
+     {
+      "es": "Carne",
+      "en": "Beef"
+     },
+     {
+      "es": "Queso",
+      "en": "Cheese"
+     },
+     {
+      "es": "Pollo con queso",
+      "en": "Chicken and cheese"
+     }
+    ],
+    "de": "relleno"
+   },
+   "carne__21_prato_feito": {
+    "es": "Carne",
+    "en": "Meat",
+    "op": [
+     {
+      "es": "Bistec",
+      "en": "Steak"
+     },
+     {
+      "es": "Pollo a la plancha",
+      "en": "Grilled chicken"
+     },
+     {
+      "es": "Linguiça",
+      "en": "Linguiça sausage"
+     }
+    ],
+    "de": "carne"
+   },
+   "relleno__23_mofongo_relleno": {
+    "es": "Relleno",
+    "en": "Filling",
+    "op": [
+     {
+      "es": "Pollo",
+      "en": "Chicken"
+     },
+     {
+      "es": "Camarones",
+      "en": "Shrimp"
+     },
+     {
+      "es": "Res",
+      "en": "Beef"
+     },
+     {
+      "es": "Cerdo",
+      "en": "Pork"
+     }
+    ],
+    "de": "relleno"
+   },
+   "relleno__23_arepa_rellena": {
+    "es": "Relleno",
+    "en": "Filling",
+    "op": [
+     {
+      "es": "Pollo y aguacate",
+      "en": "Chicken and avocado"
+     },
+     {
+      "es": "Carne desmechada",
+      "en": "Shredded beef"
+     },
+     {
+      "es": "Cerdo",
+      "en": "Pork"
+     },
+     {
+      "es": "Queso",
+      "en": "Cheese"
+     }
+    ],
+    "de": "relleno"
+   },
+   "relleno__23_tostones_rellenos_3": {
+    "es": "Relleno",
+    "en": "Filling",
+    "op": [
+     {
+      "es": "Pollo",
+      "en": "Chicken"
+     },
+     {
+      "es": "Camarones",
+      "en": "Shrimp"
+     },
+     {
+      "es": "Carne desmechada",
+      "en": "Shredded beef"
+     }
+    ],
+    "de": "relleno"
+   },
+   "relleno__23_empanadas_surtidas_3": {
+    "es": "Relleno",
+    "en": "Filling",
+    "op": [
+     {
+      "es": "Pollo",
+      "en": "Chicken"
+     },
+     {
+      "es": "Carne",
+      "en": "Beef"
+     },
+     {
+      "es": "Queso",
+      "en": "Cheese"
+     }
+    ],
+    "de": "relleno"
+   },
+   "sabor__24_malteada": {
+    "es": "Sabor",
+    "en": "Flavor",
+    "op": [
+     {
+      "es": "Vainilla",
+      "en": "Vanilla"
+     },
+     {
+      "es": "Chocolate",
+      "en": "Chocolate"
+     },
+     {
+      "es": "Fresa",
+      "en": "Strawberry"
+     }
+    ],
+    "de": "sabor"
+   },
+   "carne__25_arroz_frito": {
+    "es": "Carne",
+    "en": "Meat",
+    "op": [
+     {
+      "es": "Pollo",
+      "en": "Chicken"
+     },
+     {
+      "es": "Cerdo",
+      "en": "Pork"
+     },
+     {
+      "es": "Res",
+      "en": "Beef"
+     },
+     {
+      "es": "Camarón",
+      "en": "Shrimp"
+     },
+     {
+      "es": "Especial de la casa",
+      "en": "House special"
+     }
+    ],
+    "de": "carne"
+   },
+   "carne__25_combo_con_arroz_frito_y_rollito_de_huevo": {
+    "es": "Carne",
+    "en": "Meat",
+    "op": [
+     {
+      "es": "Pollo General Tso",
+      "en": "General Tso's chicken"
+     },
+     {
+      "es": "Pollo agridulce",
+      "en": "Sweet and sour chicken"
+     },
+     {
+      "es": "Pollo con brócoli",
+      "en": "Chicken with broccoli"
+     },
+     {
+      "es": "Res con brócoli",
+      "en": "Beef with broccoli"
+     },
+     {
+      "es": "Pollo al sésamo",
+      "en": "Sesame chicken"
+     }
+    ],
+    "de": "carne"
+   },
+   "carne__25_lo_mein": {
+    "es": "Carne",
+    "en": "Meat",
+    "op": [
+     {
+      "es": "Pollo",
+      "en": "Chicken"
+     },
+     {
+      "es": "Cerdo",
+      "en": "Pork"
+     },
+     {
+      "es": "Res",
+      "en": "Beef"
+     },
+     {
+      "es": "Camarón",
+      "en": "Shrimp"
+     },
+     {
+      "es": "Especial de la casa",
+      "en": "House special"
+     }
+    ],
+    "de": "carne"
+   },
+   "extra__26_rebanada_de_pizza_de_queso": {
+    "es": "Extras",
+    "en": "Add-ons",
+    "op": [
+     {
+      "es": "Pepperoni",
+      "en": "Pepperoni"
+     },
+     {
+      "es": "Champiñones",
+      "en": "Mushrooms"
+     },
+     {
+      "es": "Salchicha",
+      "en": "Sausage"
+     },
+     {
+      "es": "Pimientos",
+      "en": "Peppers"
+     },
+     {
+      "es": "Queso extra",
+      "en": "Extra cheese"
+     }
+    ],
+    "de": "extra"
+   },
+   "tam__26_pizza_de_queso": {
+    "es": "Tamaño",
+    "en": "Size",
+    "op": [
+     {
+      "es": "Personal",
+      "en": "Personal"
+     },
+     {
+      "es": "Mediana",
+      "en": "Medium"
+     },
+     {
+      "es": "Grande",
+      "en": "Large"
+     },
+     {
+      "es": "Extra grande",
+      "en": "Extra large"
+     }
+    ],
+    "de": "tam"
+   },
+   "extra__26_pizza_de_queso": {
+    "es": "Extras",
+    "en": "Add-ons",
+    "op": [
+     {
+      "es": "Pepperoni",
+      "en": "Pepperoni"
+     },
+     {
+      "es": "Champiñones",
+      "en": "Mushrooms"
+     },
+     {
+      "es": "Salchicha",
+      "en": "Sausage"
+     },
+     {
+      "es": "Pimientos",
+      "en": "Peppers"
+     },
+     {
+      "es": "Queso extra",
+      "en": "Extra cheese"
+     }
+    ],
+    "de": "extra"
+   },
+   "tam__26_pizza_de_pepperoni": {
+    "es": "Tamaño",
+    "en": "Size",
+    "op": [
+     {
+      "es": "Personal",
+      "en": "Personal"
+     },
+     {
+      "es": "Mediana",
+      "en": "Medium"
+     },
+     {
+      "es": "Grande",
+      "en": "Large"
+     },
+     {
+      "es": "Extra grande",
+      "en": "Extra large"
+     }
+    ],
+    "de": "tam"
+   },
+   "extra__26_pizza_de_pepperoni": {
+    "es": "Extras",
+    "en": "Add-ons",
+    "op": [
+     {
+      "es": "Champiñones",
+      "en": "Mushrooms"
+     },
+     {
+      "es": "Salchicha",
+      "en": "Sausage"
+     },
+     {
+      "es": "Pimientos",
+      "en": "Peppers"
+     },
+     {
+      "es": "Queso extra",
+      "en": "Extra cheese"
+     }
+    ],
+    "de": "extra"
+   },
+   "tam__26_pizza_suprema": {
+    "es": "Tamaño",
+    "en": "Size",
+    "op": [
+     {
+      "es": "Personal",
+      "en": "Personal"
+     },
+     {
+      "es": "Mediana",
+      "en": "Medium"
+     },
+     {
+      "es": "Grande",
+      "en": "Large"
+     },
+     {
+      "es": "Extra grande",
+      "en": "Extra large"
+     }
+    ],
+    "de": "tam"
+   },
+   "sabor__26_refresco_de_2_litros": {
+    "es": "Sabor",
+    "en": "Flavor",
+    "op": [
+     {
+      "es": "Cola",
+      "en": "Cola"
+     },
+     {
+      "es": "Naranja",
+      "en": "Orange"
+     },
+     {
+      "es": "Lima limón",
+      "en": "Lemon-lime"
+     }
+    ],
+    "de": "sabor"
+   },
+   "carne__27_burrito": {
+    "es": "Carne",
+    "en": "Meat",
+    "op": [
+     {
+      "es": "Asada",
+      "en": "Carne asada"
+     },
+     {
+      "es": "Pastor",
+      "en": "Al pastor"
+     },
+     {
+      "es": "Pollo",
+      "en": "Chicken"
+     },
+     {
+      "es": "Carnitas",
+      "en": "Carnitas"
+     },
+     {
+      "es": "Chorizo",
+      "en": "Chorizo"
+     }
+    ],
+    "de": "carne"
+   },
+   "carne__27_quesadilla": {
+    "es": "Carne",
+    "en": "Meat",
+    "op": [
+     {
+      "es": "Asada",
+      "en": "Carne asada"
+     },
+     {
+      "es": "Pastor",
+      "en": "Al pastor"
+     },
+     {
+      "es": "Pollo",
+      "en": "Chicken"
+     },
+     {
+      "es": "Carnitas",
+      "en": "Carnitas"
+     },
+     {
+      "es": "Chorizo",
+      "en": "Chorizo"
+     }
+    ],
+    "de": "carne"
+   },
+   "carne__27_torta": {
+    "es": "Carne",
+    "en": "Meat",
+    "op": [
+     {
+      "es": "Asada",
+      "en": "Carne asada"
+     },
+     {
+      "es": "Pastor",
+      "en": "Al pastor"
+     },
+     {
+      "es": "Pollo",
+      "en": "Chicken"
+     },
+     {
+      "es": "Carnitas",
+      "en": "Carnitas"
+     },
+     {
+      "es": "Chorizo",
+      "en": "Chorizo"
+     }
+    ],
+    "de": "carne"
+   },
+   "carne__27_sopes_2": {
+    "es": "Carne",
+    "en": "Meat",
+    "op": [
+     {
+      "es": "Asada",
+      "en": "Carne asada"
+     },
+     {
+      "es": "Pastor",
+      "en": "Al pastor"
+     },
+     {
+      "es": "Pollo",
+      "en": "Chicken"
+     },
+     {
+      "es": "Carnitas",
+      "en": "Carnitas"
+     },
+     {
+      "es": "Chorizo",
+      "en": "Chorizo"
+     }
+    ],
+    "de": "carne"
+   },
+   "sabor__27_agua_fresca": {
+    "es": "Sabor",
+    "en": "Flavor",
+    "op": [
+     {
+      "es": "Jamaica",
+      "en": "Jamaica (hibiscus)"
+     },
+     {
+      "es": "Tamarindo",
+      "en": "Tamarind"
+     },
+     {
+      "es": "Piña",
+      "en": "Pineapple"
+     },
+     {
+      "es": "Melón",
+      "en": "Cantaloupe"
+     }
+    ],
+    "de": "sabor"
+   },
+   "relleno__28_docena_de_pupusas": {
+    "es": "Relleno",
+    "en": "Filling",
+    "op": [
+     {
+      "es": "Revueltas",
+      "en": "Pork, beans and cheese"
+     },
+     {
+      "es": "Queso",
+      "en": "Cheese"
+     },
+     {
+      "es": "Frijol con queso",
+      "en": "Beans and cheese"
+     },
+     {
+      "es": "Queso con loroco",
+      "en": "Cheese and loroco"
+     },
+     {
+      "es": "Chicharrón con queso",
+      "en": "Pork and cheese"
+     }
+    ],
+    "de": "relleno"
+   },
+   "relleno__30_empanadas_colombianas_12": {
+    "es": "Relleno",
+    "en": "Filling",
+    "op": [
+     {
+      "es": "Carne",
+      "en": "Beef"
+     },
+     {
+      "es": "Pollo",
+      "en": "Chicken"
+     },
+     {
+      "es": "Mitad y mitad",
+      "en": "Half and half"
+     }
+    ],
+    "de": "relleno"
+   },
+   "relleno__30_bandeja_de_empanadas_para_20_personas": {
+    "es": "Relleno",
+    "en": "Filling",
+    "op": [
+     {
+      "es": "Carne",
+      "en": "Beef"
+     },
+     {
+      "es": "Pollo",
+      "en": "Chicken"
+     },
+     {
+      "es": "Surtidas",
+      "en": "Assorted"
+     }
+    ],
+    "de": "relleno"
+   },
+   "relleno__31_docena_de_tamales": {
+    "es": "Relleno",
+    "en": "Filling",
+    "op": [
+     {
+      "es": "Puerco en salsa roja",
+      "en": "Pork in red sauce"
+     },
+     {
+      "es": "Pollo en salsa verde",
+      "en": "Chicken in green sauce"
+     },
+     {
+      "es": "Rajas con queso",
+      "en": "Poblano and cheese"
+     },
+     {
+      "es": "Dulces",
+      "en": "Sweet"
+     },
+     {
+      "es": "Surtidos",
+      "en": "Assorted"
+     }
+    ],
+    "de": "relleno"
+   },
+   "sabor__31_atole": {
+    "es": "Sabor",
+    "en": "Flavor",
+    "op": [
+     {
+      "es": "Vainilla",
+      "en": "Vanilla"
+     },
+     {
+      "es": "Fresa",
+      "en": "Strawberry"
+     },
+     {
+      "es": "Arroz",
+      "en": "Rice"
+     }
+    ],
+    "de": "sabor"
+   },
+   "relleno__31_bandeja_de_tamales_para_20_personas": {
+    "es": "Relleno",
+    "en": "Filling",
+    "op": [
+     {
+      "es": "Puerco en salsa roja",
+      "en": "Pork in red sauce"
+     },
+     {
+      "es": "Pollo en salsa verde",
+      "en": "Chicken in green sauce"
+     },
+     {
+      "es": "Surtidos",
+      "en": "Assorted"
+     }
+    ],
+    "de": "relleno"
+   },
+   "sabor__32_jugo_natural": {
+    "es": "Sabor",
+    "en": "Flavor",
+    "op": [
+     {
+      "es": "Naranja",
+      "en": "Orange"
+     },
+     {
+      "es": "Chinola",
+      "en": "Passion fruit"
+     },
+     {
+      "es": "Limón",
+      "en": "Lime"
+     }
+    ],
+    "de": "sabor"
+   },
+   "carne__37_torta": {
+    "es": "Carne",
+    "en": "Meat",
+    "op": [
+     {
+      "es": "Asada",
+      "en": "Grilled steak"
+     },
+     {
+      "es": "Pastor",
+      "en": "Al pastor"
+     },
+     {
+      "es": "Milanesa",
+      "en": "Breaded steak"
+     },
+     {
+      "es": "Jamón",
+      "en": "Ham"
+     },
+     {
+      "es": "Pollo",
+      "en": "Chicken"
+     }
+    ],
+    "de": "carne"
+   },
+   "carne__38_yaroa": {
+    "es": "Carne",
+    "en": "Meat",
+    "op": [
+     {
+      "es": "Pollo",
+      "en": "Chicken"
+     },
+     {
+      "es": "Res",
+      "en": "Beef"
+     },
+     {
+      "es": "Mixta",
+      "en": "Mixed"
+     }
+    ],
+    "de": "carne"
+   },
+   "sabor__38_malteada": {
+    "es": "Sabor",
+    "en": "Flavor",
+    "op": [
+     {
+      "es": "Vainilla",
+      "en": "Vanilla"
+     },
+     {
+      "es": "Chocolate",
+      "en": "Chocolate"
+     },
+     {
+      "es": "Fresa",
+      "en": "Strawberry"
+     }
+    ],
+    "de": "sabor"
+   },
+   "carne__40_plato_de_buffet_con_una_carne": {
+    "es": "Carne",
+    "en": "Meat",
+    "op": [
+     {
+      "es": "Pollo guisado",
+      "en": "Stewed chicken"
+     },
+     {
+      "es": "Pernil",
+      "en": "Roast pork"
+     },
+     {
+      "es": "Res guisada",
+      "en": "Stewed beef"
+     },
+     {
+      "es": "Pescado frito",
+      "en": "Fried fish"
+     }
+    ],
+    "de": "carne"
+   },
+   "sabor__40_jugo_natural": {
+    "es": "Sabor",
+    "en": "Flavor",
+    "op": [
+     {
+      "es": "Naranja",
+      "en": "Orange"
+     },
+     {
+      "es": "Chinola",
+      "en": "Passion fruit"
+     },
+     {
+      "es": "Limón",
+      "en": "Lime"
+     }
+    ],
+    "de": "sabor"
+   },
+   "sabor__41_jugo_natural": {
+    "es": "Sabor",
+    "en": "Flavor",
+    "op": [
+     {
+      "es": "Naranja",
+      "en": "Orange"
+     },
+     {
+      "es": "Chinola",
+      "en": "Passion fruit"
+     },
+     {
+      "es": "Limón",
+      "en": "Lime"
+     }
+    ],
+    "de": "sabor"
+   },
+   "sabor__43_bizcocho_dominicano": {
+    "es": "Sabor",
+    "en": "Flavor",
+    "op": [
+     {
+      "es": "Vainilla",
+      "en": "Vanilla"
+     },
+     {
+      "es": "Chocolate",
+      "en": "Chocolate"
+     },
+     {
+      "es": "Marmoleado",
+      "en": "Marble"
+     }
+    ],
+    "de": "sabor"
+   },
+   "sabor__43_tres_leches": {
+    "es": "Sabor",
+    "en": "Flavor",
+    "op": [
+     {
+      "es": "Tradicional",
+      "en": "Traditional"
+     },
+     {
+      "es": "Chocolate",
+      "en": "Chocolate"
+     },
+     {
+      "es": "Fresa",
+      "en": "Strawberry"
+     },
+     {
+      "es": "Chinola",
+      "en": "Passion fruit"
+     },
+     {
+      "es": "Coco",
+      "en": "Coconut"
+     }
+    ],
+    "de": "sabor"
+   },
+   "sabor__43_pastel_decorado_1_piso": {
+    "es": "Sabor",
+    "en": "Flavor",
+    "op": [
+     {
+      "es": "Vainilla",
+      "en": "Vanilla"
+     },
+     {
+      "es": "Chocolate",
+      "en": "Chocolate"
+     },
+     {
+      "es": "Marmoleado",
+      "en": "Marble"
+     },
+     {
+      "es": "Zanahoria",
+      "en": "Carrot"
+     },
+     {
+      "es": "Coco",
+      "en": "Coconut"
+     }
+    ],
+    "de": "sabor"
+   },
+   "sabor__43_cupcakes_docena": {
+    "es": "Sabor",
+    "en": "Flavor",
+    "op": [
+     {
+      "es": "Vainilla",
+      "en": "Vanilla"
+     },
+     {
+      "es": "Chocolate",
+      "en": "Chocolate"
+     },
+     {
+      "es": "Fresa",
+      "en": "Strawberry"
+     },
+     {
+      "es": "Zanahoria",
+      "en": "Carrot"
+     }
+    ],
+    "de": "sabor"
+   },
+   "sabor__43_cheesecake": {
+    "es": "Sabor",
+    "en": "Flavor",
+    "op": [
+     {
+      "es": "Tradicional",
+      "en": "Traditional"
+     },
+     {
+      "es": "Fresa",
+      "en": "Strawberry"
+     },
+     {
+      "es": "Guayaba",
+      "en": "Guava"
+     },
+     {
+      "es": "Chinola",
+      "en": "Passion fruit"
+     }
+    ],
+    "de": "sabor"
+   },
+   "sabor__43_mini_cupcakes_24": {
+    "es": "Sabor",
+    "en": "Flavor",
+    "op": [
+     {
+      "es": "Vainilla",
+      "en": "Vanilla"
+     },
+     {
+      "es": "Chocolate",
+      "en": "Chocolate"
+     },
+     {
+      "es": "Fresa",
+      "en": "Strawberry"
+     }
+    ],
+    "de": "sabor"
+   },
+   "sabor__44_pastel_de_cumpleanos_con_tema": {
+    "es": "Sabor",
+    "en": "Flavor",
+    "op": [
+     {
+      "es": "Vainilla",
+      "en": "Vanilla"
+     },
+     {
+      "es": "Chocolate",
+      "en": "Chocolate"
+     },
+     {
+      "es": "Marmoleado",
+      "en": "Marble"
+     },
+     {
+      "es": "Zanahoria",
+      "en": "Carrot"
+     },
+     {
+      "es": "Coco",
+      "en": "Coconut"
+     }
+    ],
+    "de": "sabor"
+   },
+   "sabor__44_pastel_de_quinceanera": {
+    "es": "Sabor",
+    "en": "Flavor",
+    "op": [
+     {
+      "es": "Vainilla",
+      "en": "Vanilla"
+     },
+     {
+      "es": "Chocolate",
+      "en": "Chocolate"
+     },
+     {
+      "es": "Marmoleado",
+      "en": "Marble"
+     },
+     {
+      "es": "Zanahoria",
+      "en": "Carrot"
+     },
+     {
+      "es": "Coco",
+      "en": "Coconut"
+     }
+    ],
+    "de": "sabor"
+   },
+   "sabor__44_pastel_de_boda": {
+    "es": "Sabor",
+    "en": "Flavor",
+    "op": [
+     {
+      "es": "Vainilla",
+      "en": "Vanilla"
+     },
+     {
+      "es": "Chocolate",
+      "en": "Chocolate"
+     },
+     {
+      "es": "Marmoleado",
+      "en": "Marble"
+     },
+     {
+      "es": "Zanahoria",
+      "en": "Carrot"
+     },
+     {
+      "es": "Coco",
+      "en": "Coconut"
+     }
+    ],
+    "de": "sabor"
+   },
+   "sabor__44_pastel_de_2_pisos": {
+    "es": "Sabor",
+    "en": "Flavor",
+    "op": [
+     {
+      "es": "Vainilla",
+      "en": "Vanilla"
+     },
+     {
+      "es": "Chocolate",
+      "en": "Chocolate"
+     },
+     {
+      "es": "Marmoleado",
+      "en": "Marble"
+     },
+     {
+      "es": "Zanahoria",
+      "en": "Carrot"
+     },
+     {
+      "es": "Coco",
+      "en": "Coconut"
+     }
+    ],
+    "de": "sabor"
+   },
+   "sabor__44_pastel_de_3_pisos": {
+    "es": "Sabor",
+    "en": "Flavor",
+    "op": [
+     {
+      "es": "Vainilla",
+      "en": "Vanilla"
+     },
+     {
+      "es": "Chocolate",
+      "en": "Chocolate"
+     },
+     {
+      "es": "Marmoleado",
+      "en": "Marble"
+     },
+     {
+      "es": "Zanahoria",
+      "en": "Carrot"
+     },
+     {
+      "es": "Coco",
+      "en": "Coconut"
+     }
+    ],
+    "de": "sabor"
+   },
+   "sabor__44_pastel_de_baby_shower": {
+    "es": "Sabor",
+    "en": "Flavor",
+    "op": [
+     {
+      "es": "Vainilla",
+      "en": "Vanilla"
+     },
+     {
+      "es": "Chocolate",
+      "en": "Chocolate"
+     },
+     {
+      "es": "Marmoleado",
+      "en": "Marble"
+     },
+     {
+      "es": "Zanahoria",
+      "en": "Carrot"
+     },
+     {
+      "es": "Coco",
+      "en": "Coconut"
+     }
+    ],
+    "de": "sabor"
+   },
+   "sabor__44_pastel_de_bautizo_o_primera_comunion": {
+    "es": "Sabor",
+    "en": "Flavor",
+    "op": [
+     {
+      "es": "Vainilla",
+      "en": "Vanilla"
+     },
+     {
+      "es": "Chocolate",
+      "en": "Chocolate"
+     },
+     {
+      "es": "Marmoleado",
+      "en": "Marble"
+     },
+     {
+      "es": "Zanahoria",
+      "en": "Carrot"
+     },
+     {
+      "es": "Coco",
+      "en": "Coconut"
+     }
+    ],
+    "de": "sabor"
+   },
+   "sabor__44_pastel_de_graduacion": {
+    "es": "Sabor",
+    "en": "Flavor",
+    "op": [
+     {
+      "es": "Vainilla",
+      "en": "Vanilla"
+     },
+     {
+      "es": "Chocolate",
+      "en": "Chocolate"
+     },
+     {
+      "es": "Marmoleado",
+      "en": "Marble"
+     },
+     {
+      "es": "Zanahoria",
+      "en": "Carrot"
+     },
+     {
+      "es": "Coco",
+      "en": "Coconut"
+     }
+    ],
+    "de": "sabor"
+   },
+   "sabor__44_pastel_con_foto_comestible": {
+    "es": "Sabor",
+    "en": "Flavor",
+    "op": [
+     {
+      "es": "Vainilla",
+      "en": "Vanilla"
+     },
+     {
+      "es": "Chocolate",
+      "en": "Chocolate"
+     },
+     {
+      "es": "Marmoleado",
+      "en": "Marble"
+     },
+     {
+      "es": "Zanahoria",
+      "en": "Carrot"
+     },
+     {
+      "es": "Coco",
+      "en": "Coconut"
+     }
+    ],
+    "de": "sabor"
+   },
+   "sabor__44_pastel_en_forma_de_figura": {
+    "es": "Sabor",
+    "en": "Flavor",
+    "op": [
+     {
+      "es": "Vainilla",
+      "en": "Vanilla"
+     },
+     {
+      "es": "Chocolate",
+      "en": "Chocolate"
+     },
+     {
+      "es": "Marmoleado",
+      "en": "Marble"
+     },
+     {
+      "es": "Zanahoria",
+      "en": "Carrot"
+     },
+     {
+      "es": "Coco",
+      "en": "Coconut"
+     }
+    ],
+    "de": "sabor"
+   },
+   "sabor__44_cupcakes_decorados_docena": {
+    "es": "Sabor",
+    "en": "Flavor",
+    "op": [
+     {
+      "es": "Vainilla",
+      "en": "Vanilla"
+     },
+     {
+      "es": "Chocolate",
+      "en": "Chocolate"
+     },
+     {
+      "es": "Fresa",
+      "en": "Strawberry"
+     }
+    ],
+    "de": "sabor"
+   },
+   "sabor__45_cheesecake": {
+    "es": "Sabor",
+    "en": "Flavor",
+    "op": [
+     {
+      "es": "Tradicional",
+      "en": "Traditional"
+     },
+     {
+      "es": "Fresa",
+      "en": "Strawberry"
+     },
+     {
+      "es": "Guayaba",
+      "en": "Guava"
+     }
+    ],
+    "de": "sabor"
+   },
+   "sabor__46_helado_en_cono": {
+    "es": "Sabor",
+    "en": "Flavor",
+    "op": [
+     {
+      "es": "Vainilla",
+      "en": "Vanilla"
+     },
+     {
+      "es": "Chocolate",
+      "en": "Chocolate"
+     },
+     {
+      "es": "Fresa",
+      "en": "Strawberry"
+     },
+     {
+      "es": "Coco",
+      "en": "Coconut"
+     },
+     {
+      "es": "Mamey",
+      "en": "Mamey"
+     },
+     {
+      "es": "Chinola",
+      "en": "Passion fruit"
+     },
+     {
+      "es": "Dulce de leche",
+      "en": "Dulce de leche"
+     },
+     {
+      "es": "Limón",
+      "en": "Lime"
+     }
+    ],
+    "de": "sabor"
+   },
+   "sabor__46_helado_en_vaso": {
+    "es": "Sabor",
+    "en": "Flavor",
+    "op": [
+     {
+      "es": "Vainilla",
+      "en": "Vanilla"
+     },
+     {
+      "es": "Chocolate",
+      "en": "Chocolate"
+     },
+     {
+      "es": "Fresa",
+      "en": "Strawberry"
+     },
+     {
+      "es": "Coco",
+      "en": "Coconut"
+     },
+     {
+      "es": "Mamey",
+      "en": "Mamey"
+     },
+     {
+      "es": "Chinola",
+      "en": "Passion fruit"
+     },
+     {
+      "es": "Dulce de leche",
+      "en": "Dulce de leche"
+     },
+     {
+      "es": "Limón",
+      "en": "Lime"
+     }
+    ],
+    "de": "sabor"
+   },
+   "sabor__46_paleta_de_agua": {
+    "es": "Sabor",
+    "en": "Flavor",
+    "op": [
+     {
+      "es": "Fresa",
+      "en": "Strawberry"
+     },
+     {
+      "es": "Mango",
+      "en": "Mango"
+     },
+     {
+      "es": "Limón",
+      "en": "Lime"
+     },
+     {
+      "es": "Sandía",
+      "en": "Watermelon"
+     },
+     {
+      "es": "Tamarindo",
+      "en": "Tamarind"
+     },
+     {
+      "es": "Coco",
+      "en": "Coconut"
+     }
+    ],
+    "de": "sabor"
+   },
+   "sabor__46_paleta_de_crema": {
+    "es": "Sabor",
+    "en": "Flavor",
+    "op": [
+     {
+      "es": "Fresa",
+      "en": "Strawberry"
+     },
+     {
+      "es": "Coco",
+      "en": "Coconut"
+     },
+     {
+      "es": "Vainilla",
+      "en": "Vanilla"
+     },
+     {
+      "es": "Chocolate",
+      "en": "Chocolate"
+     },
+     {
+      "es": "Mamey",
+      "en": "Mamey"
+     },
+     {
+      "es": "Nuez",
+      "en": "Pecan"
+     }
+    ],
+    "de": "sabor"
+   },
+   "sabor__46_chamoyada": {
+    "es": "Sabor",
+    "en": "Flavor",
+    "op": [
+     {
+      "es": "Mango",
+      "en": "Mango"
+     },
+     {
+      "es": "Fresa",
+      "en": "Strawberry"
+     },
+     {
+      "es": "Piña",
+      "en": "Pineapple"
+     },
+     {
+      "es": "Sandía",
+      "en": "Watermelon"
+     }
+    ],
+    "de": "sabor"
+   },
+   "sabor__46_malteada": {
+    "es": "Sabor",
+    "en": "Flavor",
+    "op": [
+     {
+      "es": "Vainilla",
+      "en": "Vanilla"
+     },
+     {
+      "es": "Chocolate",
+      "en": "Chocolate"
+     },
+     {
+      "es": "Fresa",
+      "en": "Strawberry"
+     },
+     {
+      "es": "Galleta",
+      "en": "Cookies and cream"
+     },
+     {
+      "es": "Dulce de leche",
+      "en": "Dulce de leche"
+     }
+    ],
+    "de": "sabor"
+   },
+   "sabor__46_raspado": {
+    "es": "Sabor",
+    "en": "Flavor",
+    "op": [
+     {
+      "es": "Fresa",
+      "en": "Strawberry"
+     },
+     {
+      "es": "Mango",
+      "en": "Mango"
+     },
+     {
+      "es": "Tamarindo",
+      "en": "Tamarind"
+     },
+     {
+      "es": "Limón",
+      "en": "Lime"
+     },
+     {
+      "es": "Coco",
+      "en": "Coconut"
+     },
+     {
+      "es": "Chamoy",
+      "en": "Chamoy"
+     }
+    ],
+    "de": "sabor"
+   },
+   "sabor__46_sundae": {
+    "es": "Sabor",
+    "en": "Flavor",
+    "op": [
+     {
+      "es": "Vainilla",
+      "en": "Vanilla"
+     },
+     {
+      "es": "Chocolate",
+      "en": "Chocolate"
+     },
+     {
+      "es": "Fresa",
+      "en": "Strawberry"
+     }
+    ],
+    "de": "sabor"
+   },
+   "sabor__46_pinta_de_helado": {
+    "es": "Sabor",
+    "en": "Flavor",
+    "op": [
+     {
+      "es": "Vainilla",
+      "en": "Vanilla"
+     },
+     {
+      "es": "Chocolate",
+      "en": "Chocolate"
+     },
+     {
+      "es": "Fresa",
+      "en": "Strawberry"
+     },
+     {
+      "es": "Coco",
+      "en": "Coconut"
+     },
+     {
+      "es": "Mamey",
+      "en": "Mamey"
+     },
+     {
+      "es": "Chinola",
+      "en": "Passion fruit"
+     },
+     {
+      "es": "Dulce de leche",
+      "en": "Dulce de leche"
+     },
+     {
+      "es": "Limón",
+      "en": "Lime"
+     }
+    ],
+    "de": "sabor"
+   },
+   "sabor__46_litro_de_helado": {
+    "es": "Sabor",
+    "en": "Flavor",
+    "op": [
+     {
+      "es": "Vainilla",
+      "en": "Vanilla"
+     },
+     {
+      "es": "Chocolate",
+      "en": "Chocolate"
+     },
+     {
+      "es": "Fresa",
+      "en": "Strawberry"
+     },
+     {
+      "es": "Coco",
+      "en": "Coconut"
+     },
+     {
+      "es": "Mamey",
+      "en": "Mamey"
+     },
+     {
+      "es": "Chinola",
+      "en": "Passion fruit"
+     },
+     {
+      "es": "Dulce de leche",
+      "en": "Dulce de leche"
+     },
+     {
+      "es": "Limón",
+      "en": "Lime"
+     }
+    ],
+    "de": "sabor"
+   },
+   "relleno__47_churros_6": {
+    "es": "Relleno",
+    "en": "Filling",
+    "op": [
+     {
+      "es": "Sin relleno",
+      "en": "Plain"
+     },
+     {
+      "es": "Cajeta",
+      "en": "Cajeta"
+     },
+     {
+      "es": "Chocolate",
+      "en": "Chocolate"
+     },
+     {
+      "es": "Leche condensada",
+      "en": "Sweetened condensed milk"
+     }
+    ],
+    "de": "relleno"
    }
   },
   "marcas": {

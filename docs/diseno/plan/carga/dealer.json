@@ -123,7 +123,7 @@
       ],
       "fuera": {
        "seccion": "Compra",
-       "forma": "cons"
+       "forma_lista": "cons"
       }
      },
      {
@@ -144,7 +144,7 @@
       ],
       "fuera": {
        "seccion": "Compra",
-       "forma": "gratis"
+       "forma_lista": "gratis"
       }
      },
      {
@@ -165,7 +165,7 @@
       ],
       "fuera": {
        "seccion": "Compra",
-       "forma": "gratis"
+       "forma_lista": "gratis"
       }
      },
      {
@@ -186,10 +186,10 @@
       ],
       "fuera": {
        "seccion": "A domicilio",
-       "forma": "gratis",
        "marcas": [
         "domicilio"
-       ]
+       ],
+       "forma_lista": "gratis"
       }
      },
      {
@@ -205,7 +205,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "A domicilio",
-       "forma": "desde",
        "grupos": [
         {
          "k": "zona_entrega",
@@ -215,7 +214,8 @@
        ],
        "marcas": [
         "domicilio"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      }
     ],
@@ -238,7 +238,6 @@
       ],
       "fuera": {
        "seccion": "Financiamiento",
-       "forma": "gratis",
        "marcas": [
         "licencia"
        ],
@@ -259,12 +258,14 @@
          "estado": "PA",
          "regla": "Pensilvania exige licencia de venta a plazos de vehículos para el financiamiento propio del lote y regula el crédito y la venta a plazos."
         }
-       ]
+       ],
+       "forma_lista": "gratis"
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Solicitud de crédito al consumidor: TILA, ECOA y CARS piden interpretar la ley; préstamos en la duda va a abogado.",
-       "razon": "Solicitud de crédito al consumidor: TILA, ECOA y CARS piden interpretar la ley; préstamos en la duda va a abogado."
+       "porque": "Es una solicitud de crédito al consumidor. Ofrecerla toca leyes federales de préstamos (TILA y ECOA) y la regla CARS de la FTC, que hay que interpretar. Por eso este servicio queda apagado hasta que lo revise un abogado.",
+       "razon": "Solicitud de crédito al consumidor: TILA, ECOA y CARS piden interpretar la ley; préstamos en la duda va a abogado.",
+       "porque_interno": "Solicitud de crédito al consumidor: TILA, ECOA y CARS piden interpretar la ley; préstamos en la duda va a abogado."
       }
      },
      {
@@ -285,7 +286,6 @@
       ],
       "fuera": {
        "seccion": "Financiamiento",
-       "forma": "gratis",
        "normas": [
         {
          "ambito": "US",
@@ -303,7 +303,8 @@
          "ambito": "US",
          "regla": "Ley de Veracidad en los Préstamos (TILA) y Reglamento Z: divulgación de los costos del crédito y de la venta a plazos al consumidor."
         }
-       ]
+       ],
+       "forma_lista": "gratis"
       },
       "control": {
        "grupo": "abogado",
@@ -329,7 +330,6 @@
       ],
       "fuera": {
        "seccion": "Financiamiento",
-       "forma": "cons",
        "normas": [
         {
          "ambito": "US",
@@ -343,12 +343,14 @@
          "ambito": "US",
          "regla": "Ley de Igualdad de Oportunidad de Crédito (ECOA): no discriminar por origen nacional, estatus migratorio u otra clase protegida al evaluar crédito."
         }
-       ]
+       ],
+       "forma_lista": "cons"
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Incluye orientación de presupuesto y pagos dentro de Financiamiento; no está claro que no sea publicidad de crédito, así que sigue en abogado.",
-       "razon": "Incluye orientación de presupuesto y pagos dentro de Financiamiento; no está claro que no sea publicidad de crédito, así que sigue en abogado."
+       "porque": "Incluye orientación de presupuesto y pagos dentro de Financiamiento, y no está claro si eso cuenta como publicidad de crédito. Por eso este servicio queda apagado hasta que lo revise un abogado.",
+       "razon": "Incluye orientación de presupuesto y pagos dentro de Financiamiento; no está claro que no sea publicidad de crédito, así que sigue en abogado.",
+       "porque_interno": "Incluye orientación de presupuesto y pagos dentro de Financiamiento; no está claro que no sea publicidad de crédito, así que sigue en abogado."
       }
      },
      {
@@ -364,7 +366,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Protección y papeles",
-       "forma": "cotiza",
        "grupos": [
         {
          "k": "plazo_gar",
@@ -385,7 +386,8 @@
          "estado": "PA",
          "regla": "Pensilvania define quién puede vender, cotizar, cancelar y transferir contratos de servicio de vehículo (garantía extendida) y con qué licencia; por verificar."
         }
-       ]
+       ],
+       "forma_lista": "cotiza"
       },
       "control": {
        "grupo": "abogado",
@@ -480,7 +482,7 @@
       ],
       "fuera": {
        "seccion": "Compra",
-       "forma": "cons"
+       "forma_lista": "cons"
       }
      },
      {
@@ -501,7 +503,7 @@
       ],
       "fuera": {
        "seccion": "Compra",
-       "forma": "gratis"
+       "forma_lista": "gratis"
       }
      },
      {
@@ -517,7 +519,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Compra",
-       "forma": "gratis"
+       "forma_lista": "gratis"
       }
      },
      {
@@ -538,7 +540,7 @@
       ],
       "fuera": {
        "seccion": "Compra",
-       "forma": "gratis"
+       "forma_lista": "gratis"
       }
      },
      {
@@ -559,7 +561,7 @@
       ],
       "fuera": {
        "seccion": "Revisión",
-       "forma": "gratis"
+       "forma_lista": "gratis"
       }
      },
      {
@@ -575,10 +577,10 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Protección y papeles",
-       "forma": "desde",
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -594,7 +596,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "A domicilio",
-       "forma": "desde",
        "grupos": [
         {
          "k": "zona_entrega",
@@ -604,7 +605,8 @@
        ],
        "marcas": [
         "domicilio"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      }
     ],
@@ -627,7 +629,6 @@
       ],
       "fuera": {
        "seccion": "Financiamiento",
-       "forma": "gratis",
        "marcas": [
         "licencia"
        ],
@@ -648,12 +649,14 @@
          "estado": "PA",
          "regla": "Pensilvania exige licencia de venta a plazos de vehículos para el financiamiento propio del lote y regula el crédito y la venta a plazos."
         }
-       ]
+       ],
+       "forma_lista": "gratis"
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Solicitud de crédito al consumidor: TILA, ECOA y CARS piden interpretar la ley; préstamos en la duda va a abogado.",
-       "razon": "Solicitud de crédito al consumidor: TILA, ECOA y CARS piden interpretar la ley; préstamos en la duda va a abogado."
+       "porque": "Es una solicitud de crédito al consumidor. Ofrecerla toca leyes federales de préstamos (TILA y ECOA) y la regla CARS de la FTC, que hay que interpretar. Por eso este servicio queda apagado hasta que lo revise un abogado.",
+       "razon": "Solicitud de crédito al consumidor: TILA, ECOA y CARS piden interpretar la ley; préstamos en la duda va a abogado.",
+       "porque_interno": "Solicitud de crédito al consumidor: TILA, ECOA y CARS piden interpretar la ley; préstamos en la duda va a abogado."
       }
      },
      {
@@ -669,7 +672,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Protección y papeles",
-       "forma": "cotiza",
        "grupos": [
         {
          "k": "plazo_gar",
@@ -690,7 +692,8 @@
          "estado": "PA",
          "regla": "Pensilvania define quién puede vender, cotizar, cancelar y transferir contratos de servicio de vehículo (garantía extendida) y con qué licencia; por verificar."
         }
-       ]
+       ],
+       "forma_lista": "cotiza"
       },
       "control": {
        "grupo": "abogado",
@@ -779,7 +782,7 @@
       ],
       "fuera": {
        "seccion": "Compra",
-       "forma": "cons"
+       "forma_lista": "cons"
       }
      },
      {
@@ -800,7 +803,7 @@
       ],
       "fuera": {
        "seccion": "Compra",
-       "forma": "gratis"
+       "forma_lista": "gratis"
       }
      },
      {
@@ -821,7 +824,7 @@
       ],
       "fuera": {
        "seccion": "Compra",
-       "forma": "gratis"
+       "forma_lista": "gratis"
       }
      },
      {
@@ -837,7 +840,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Compra",
-       "forma": "gratis"
+       "forma_lista": "gratis"
       }
      },
      {
@@ -853,7 +856,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Compra",
-       "forma": "gratis"
+       "forma_lista": "gratis"
       }
      },
      {
@@ -874,7 +877,7 @@
       ],
       "fuera": {
        "seccion": "Compra",
-       "forma": "gratis"
+       "forma_lista": "gratis"
       }
      },
      {
@@ -895,7 +898,7 @@
       ],
       "fuera": {
        "seccion": "Revisión",
-       "forma": "gratis"
+       "forma_lista": "gratis"
       }
      },
      {
@@ -911,10 +914,10 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Protección y papeles",
-       "forma": "desde",
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      }
     ],
@@ -937,7 +940,6 @@
       ],
       "fuera": {
        "seccion": "Financiamiento",
-       "forma": "gratis",
        "marcas": [
         "licencia"
        ],
@@ -958,12 +960,14 @@
          "estado": "PA",
          "regla": "Pensilvania exige licencia de venta a plazos de vehículos para el financiamiento propio del lote y regula el crédito y la venta a plazos."
         }
-       ]
+       ],
+       "forma_lista": "gratis"
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Solicitud de crédito al consumidor: TILA, ECOA y CARS piden interpretar la ley; préstamos en la duda va a abogado.",
-       "razon": "Solicitud de crédito al consumidor: TILA, ECOA y CARS piden interpretar la ley; préstamos en la duda va a abogado."
+       "porque": "Es una solicitud de crédito al consumidor. Ofrecerla toca leyes federales de préstamos (TILA y ECOA) y la regla CARS de la FTC, que hay que interpretar. Por eso este servicio queda apagado hasta que lo revise un abogado.",
+       "razon": "Solicitud de crédito al consumidor: TILA, ECOA y CARS piden interpretar la ley; préstamos en la duda va a abogado.",
+       "porque_interno": "Solicitud de crédito al consumidor: TILA, ECOA y CARS piden interpretar la ley; préstamos en la duda va a abogado."
       }
      }
     ],
@@ -1048,7 +1052,7 @@
       ],
       "fuera": {
        "seccion": "Compra",
-       "forma": "cons"
+       "forma_lista": "cons"
       }
      },
      {
@@ -1069,7 +1073,7 @@
       ],
       "fuera": {
        "seccion": "Compra",
-       "forma": "gratis"
+       "forma_lista": "gratis"
       }
      },
      {
@@ -1085,7 +1089,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Compra",
-       "forma": "cons"
+       "forma_lista": "cons"
       }
      },
      {
@@ -1101,7 +1105,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Compra",
-       "forma": "gratis"
+       "forma_lista": "gratis"
       }
      },
      {
@@ -1122,7 +1126,7 @@
       ],
       "fuera": {
        "seccion": "Compra",
-       "forma": "gratis"
+       "forma_lista": "gratis"
       }
      },
      {
@@ -1138,7 +1142,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "A domicilio",
-       "forma": "desde",
        "grupos": [
         {
          "k": "zona_entrega",
@@ -1148,7 +1151,8 @@
        ],
        "marcas": [
         "domicilio"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      }
     ],
@@ -1171,7 +1175,6 @@
       ],
       "fuera": {
        "seccion": "Financiamiento",
-       "forma": "gratis",
        "marcas": [
         "licencia"
        ],
@@ -1192,12 +1195,14 @@
          "estado": "PA",
          "regla": "Pensilvania exige licencia de venta a plazos de vehículos para el financiamiento propio del lote y regula el crédito y la venta a plazos."
         }
-       ]
+       ],
+       "forma_lista": "gratis"
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Solicitud de crédito al consumidor: TILA, ECOA y CARS piden interpretar la ley; préstamos en la duda va a abogado.",
-       "razon": "Solicitud de crédito al consumidor: TILA, ECOA y CARS piden interpretar la ley; préstamos en la duda va a abogado."
+       "porque": "Es una solicitud de crédito al consumidor. Ofrecerla toca leyes federales de préstamos (TILA y ECOA) y la regla CARS de la FTC, que hay que interpretar. Por eso este servicio queda apagado hasta que lo revise un abogado.",
+       "razon": "Solicitud de crédito al consumidor: TILA, ECOA y CARS piden interpretar la ley; préstamos en la duda va a abogado.",
+       "porque_interno": "Solicitud de crédito al consumidor: TILA, ECOA y CARS piden interpretar la ley; préstamos en la duda va a abogado."
       }
      },
      {
@@ -1213,7 +1218,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Protección y papeles",
-       "forma": "cotiza",
        "grupos": [
         {
          "k": "plazo_gar",
@@ -1234,7 +1238,8 @@
          "estado": "PA",
          "regla": "Pensilvania define quién puede vender, cotizar, cancelar y transferir contratos de servicio de vehículo (garantía extendida) y con qué licencia; por verificar."
         }
-       ]
+       ],
+       "forma_lista": "cotiza"
       },
       "control": {
        "grupo": "abogado",
@@ -1255,7 +1260,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Protección y papeles",
-       "forma": "cotiza",
        "marcas": [
         "opcional"
        ],
@@ -1264,7 +1268,8 @@
          "estado": "PA",
          "regla": "En Pensilvania el GAP puede ser un seguro (con licencia) o una renuncia de deuda del prestamista, con reglas propias de cancelación y reembolso; por verificar."
         }
-       ]
+       ],
+       "forma_lista": "cotiza"
       },
       "control": {
        "grupo": "abogado",
@@ -1354,7 +1359,7 @@
       ],
       "fuera": {
        "seccion": "Compra",
-       "forma": "cons"
+       "forma_lista": "cons"
       }
      },
      {
@@ -1375,7 +1380,7 @@
       ],
       "fuera": {
        "seccion": "Compra",
-       "forma": "gratis"
+       "forma_lista": "gratis"
       }
      },
      {
@@ -1396,7 +1401,7 @@
       ],
       "fuera": {
        "seccion": "Compra",
-       "forma": "gratis"
+       "forma_lista": "gratis"
       }
      },
      {
@@ -1417,7 +1422,7 @@
       ],
       "fuera": {
        "seccion": "Compra",
-       "forma": "gratis"
+       "forma_lista": "gratis"
       }
      },
      {
@@ -1438,10 +1443,10 @@
       ],
       "fuera": {
        "seccion": "A domicilio",
-       "forma": "gratis",
        "marcas": [
         "domicilio"
-       ]
+       ],
+       "forma_lista": "gratis"
       }
      },
      {
@@ -1457,7 +1462,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "A domicilio",
-       "forma": "desde",
        "grupos": [
         {
          "k": "zona_entrega",
@@ -1467,7 +1471,8 @@
        ],
        "marcas": [
         "domicilio"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      }
     ],
@@ -1490,7 +1495,6 @@
       ],
       "fuera": {
        "seccion": "Financiamiento",
-       "forma": "gratis",
        "marcas": [
         "licencia"
        ],
@@ -1511,12 +1515,14 @@
          "estado": "PA",
          "regla": "Pensilvania exige licencia de venta a plazos de vehículos para el financiamiento propio del lote y regula el crédito y la venta a plazos."
         }
-       ]
+       ],
+       "forma_lista": "gratis"
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Solicitud de crédito al consumidor: TILA, ECOA y CARS piden interpretar la ley; préstamos en la duda va a abogado.",
-       "razon": "Solicitud de crédito al consumidor: TILA, ECOA y CARS piden interpretar la ley; préstamos en la duda va a abogado."
+       "porque": "Es una solicitud de crédito al consumidor. Ofrecerla toca leyes federales de préstamos (TILA y ECOA) y la regla CARS de la FTC, que hay que interpretar. Por eso este servicio queda apagado hasta que lo revise un abogado.",
+       "razon": "Solicitud de crédito al consumidor: TILA, ECOA y CARS piden interpretar la ley; préstamos en la duda va a abogado.",
+       "porque_interno": "Solicitud de crédito al consumidor: TILA, ECOA y CARS piden interpretar la ley; préstamos en la duda va a abogado."
       }
      },
      {
@@ -1537,7 +1543,6 @@
       ],
       "fuera": {
        "seccion": "Financiamiento",
-       "forma": "gratis",
        "normas": [
         {
          "ambito": "US",
@@ -1555,7 +1560,8 @@
          "ambito": "US",
          "regla": "Ley de Veracidad en los Préstamos (TILA) y Reglamento Z: divulgación de los costos del crédito y de la venta a plazos al consumidor."
         }
-       ]
+       ],
+       "forma_lista": "gratis"
       },
       "control": {
        "grupo": "abogado",
@@ -1576,7 +1582,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Protección y papeles",
-       "forma": "cotiza",
        "grupos": [
         {
          "k": "plazo_gar",
@@ -1597,7 +1602,8 @@
          "estado": "PA",
          "regla": "Pensilvania define quién puede vender, cotizar, cancelar y transferir contratos de servicio de vehículo (garantía extendida) y con qué licencia; por verificar."
         }
-       ]
+       ],
+       "forma_lista": "cotiza"
       },
       "control": {
        "grupo": "abogado",
@@ -1692,7 +1698,7 @@
       ],
       "fuera": {
        "seccion": "Compra",
-       "forma": "cons"
+       "forma_lista": "cons"
       }
      },
      {
@@ -1713,7 +1719,7 @@
       ],
       "fuera": {
        "seccion": "Compra",
-       "forma": "gratis"
+       "forma_lista": "gratis"
       }
      },
      {
@@ -1734,7 +1740,7 @@
       ],
       "fuera": {
        "seccion": "Compra",
-       "forma": "gratis"
+       "forma_lista": "gratis"
       }
      },
      {
@@ -1755,7 +1761,7 @@
       ],
       "fuera": {
        "seccion": "Compra",
-       "forma": "cons"
+       "forma_lista": "cons"
       }
      },
      {
@@ -1776,7 +1782,7 @@
       ],
       "fuera": {
        "seccion": "Accesorios",
-       "forma": "cotiza"
+       "forma_lista": "cotiza"
       }
      },
      {
@@ -1797,10 +1803,10 @@
       ],
       "fuera": {
        "seccion": "A domicilio",
-       "forma": "gratis",
        "marcas": [
         "domicilio"
-       ]
+       ],
+       "forma_lista": "gratis"
       }
      },
      {
@@ -1816,7 +1822,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "A domicilio",
-       "forma": "desde",
        "grupos": [
         {
          "k": "zona_entrega",
@@ -1826,7 +1831,8 @@
        ],
        "marcas": [
         "domicilio"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      }
     ],
@@ -1849,7 +1855,6 @@
       ],
       "fuera": {
        "seccion": "Financiamiento",
-       "forma": "gratis",
        "marcas": [
         "licencia"
        ],
@@ -1870,12 +1875,14 @@
          "estado": "PA",
          "regla": "Pensilvania exige licencia de venta a plazos de vehículos para el financiamiento propio del lote y regula el crédito y la venta a plazos."
         }
-       ]
+       ],
+       "forma_lista": "gratis"
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Solicitud de crédito al consumidor: TILA, ECOA y CARS piden interpretar la ley; préstamos en la duda va a abogado.",
-       "razon": "Solicitud de crédito al consumidor: TILA, ECOA y CARS piden interpretar la ley; préstamos en la duda va a abogado."
+       "porque": "Es una solicitud de crédito al consumidor. Ofrecerla toca leyes federales de préstamos (TILA y ECOA) y la regla CARS de la FTC, que hay que interpretar. Por eso este servicio queda apagado hasta que lo revise un abogado.",
+       "razon": "Solicitud de crédito al consumidor: TILA, ECOA y CARS piden interpretar la ley; préstamos en la duda va a abogado.",
+       "porque_interno": "Solicitud de crédito al consumidor: TILA, ECOA y CARS piden interpretar la ley; préstamos en la duda va a abogado."
       }
      },
      {
@@ -1891,7 +1898,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Protección y papeles",
-       "forma": "cotiza",
        "grupos": [
         {
          "k": "plazo_gar",
@@ -1912,7 +1918,8 @@
          "estado": "PA",
          "regla": "Pensilvania define quién puede vender, cotizar, cancelar y transferir contratos de servicio de vehículo (garantía extendida) y con qué licencia; por verificar."
         }
-       ]
+       ],
+       "forma_lista": "cotiza"
       },
       "control": {
        "grupo": "abogado",
@@ -2003,7 +2010,7 @@
       ],
       "fuera": {
        "seccion": "Compra",
-       "forma": "cons"
+       "forma_lista": "cons"
       }
      },
      {
@@ -2024,7 +2031,7 @@
       ],
       "fuera": {
        "seccion": "Compra",
-       "forma": "gratis"
+       "forma_lista": "gratis"
       }
      },
      {
@@ -2045,7 +2052,7 @@
       ],
       "fuera": {
        "seccion": "Compra",
-       "forma": "gratis"
+       "forma_lista": "gratis"
       }
      },
      {
@@ -2061,7 +2068,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Compra",
-       "forma": "gratis"
+       "forma_lista": "gratis"
       }
      },
      {
@@ -2082,10 +2089,10 @@
       ],
       "fuera": {
        "seccion": "A domicilio",
-       "forma": "gratis",
        "marcas": [
         "domicilio"
-       ]
+       ],
+       "forma_lista": "gratis"
       }
      },
      {
@@ -2101,7 +2108,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "A domicilio",
-       "forma": "desde",
        "grupos": [
         {
          "k": "zona_entrega",
@@ -2111,7 +2117,8 @@
        ],
        "marcas": [
         "domicilio"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      }
     ],
@@ -2134,7 +2141,6 @@
       ],
       "fuera": {
        "seccion": "Financiamiento",
-       "forma": "gratis",
        "marcas": [
         "licencia"
        ],
@@ -2155,12 +2161,14 @@
          "estado": "PA",
          "regla": "Pensilvania exige licencia de venta a plazos de vehículos para el financiamiento propio del lote y regula el crédito y la venta a plazos."
         }
-       ]
+       ],
+       "forma_lista": "gratis"
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Solicitud de crédito al consumidor: TILA, ECOA y CARS piden interpretar la ley; préstamos en la duda va a abogado.",
-       "razon": "Solicitud de crédito al consumidor: TILA, ECOA y CARS piden interpretar la ley; préstamos en la duda va a abogado."
+       "porque": "Es una solicitud de crédito al consumidor. Ofrecerla toca leyes federales de préstamos (TILA y ECOA) y la regla CARS de la FTC, que hay que interpretar. Por eso este servicio queda apagado hasta que lo revise un abogado.",
+       "razon": "Solicitud de crédito al consumidor: TILA, ECOA y CARS piden interpretar la ley; préstamos en la duda va a abogado.",
+       "porque_interno": "Solicitud de crédito al consumidor: TILA, ECOA y CARS piden interpretar la ley; préstamos en la duda va a abogado."
       }
      },
      {
@@ -2176,7 +2184,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Protección y papeles",
-       "forma": "cotiza",
        "grupos": [
         {
          "k": "plazo_gar",
@@ -2197,7 +2204,8 @@
          "estado": "PA",
          "regla": "Pensilvania define quién puede vender, cotizar, cancelar y transferir contratos de servicio de vehículo (garantía extendida) y con qué licencia; por verificar."
         }
-       ]
+       ],
+       "forma_lista": "cotiza"
       },
       "control": {
        "grupo": "abogado",
@@ -2287,7 +2295,7 @@
       ],
       "fuera": {
        "seccion": "Compra",
-       "forma": "cons"
+       "forma_lista": "cons"
       }
      },
      {
@@ -2308,7 +2316,7 @@
       ],
       "fuera": {
        "seccion": "Compra",
-       "forma": "gratis"
+       "forma_lista": "gratis"
       }
      },
      {
@@ -2329,7 +2337,7 @@
       ],
       "fuera": {
        "seccion": "Compra",
-       "forma": "gratis"
+       "forma_lista": "gratis"
       }
      },
      {
@@ -2345,7 +2353,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Compra",
-       "forma": "gratis"
+       "forma_lista": "gratis"
       }
      },
      {
@@ -2366,10 +2374,10 @@
       ],
       "fuera": {
        "seccion": "A domicilio",
-       "forma": "gratis",
        "marcas": [
         "domicilio"
-       ]
+       ],
+       "forma_lista": "gratis"
       }
      },
      {
@@ -2385,7 +2393,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "A domicilio",
-       "forma": "desde",
        "grupos": [
         {
          "k": "zona_entrega",
@@ -2395,7 +2402,8 @@
        ],
        "marcas": [
         "domicilio"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      }
     ],
@@ -2418,7 +2426,6 @@
       ],
       "fuera": {
        "seccion": "Financiamiento",
-       "forma": "gratis",
        "marcas": [
         "licencia"
        ],
@@ -2439,12 +2446,14 @@
          "estado": "PA",
          "regla": "Pensilvania exige licencia de venta a plazos de vehículos para el financiamiento propio del lote y regula el crédito y la venta a plazos."
         }
-       ]
+       ],
+       "forma_lista": "gratis"
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Solicitud de crédito al consumidor: TILA, ECOA y CARS piden interpretar la ley; préstamos en la duda va a abogado.",
-       "razon": "Solicitud de crédito al consumidor: TILA, ECOA y CARS piden interpretar la ley; préstamos en la duda va a abogado."
+       "porque": "Es una solicitud de crédito al consumidor. Ofrecerla toca leyes federales de préstamos (TILA y ECOA) y la regla CARS de la FTC, que hay que interpretar. Por eso este servicio queda apagado hasta que lo revise un abogado.",
+       "razon": "Solicitud de crédito al consumidor: TILA, ECOA y CARS piden interpretar la ley; préstamos en la duda va a abogado.",
+       "porque_interno": "Solicitud de crédito al consumidor: TILA, ECOA y CARS piden interpretar la ley; préstamos en la duda va a abogado."
       }
      },
      {
@@ -2460,7 +2469,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Protección y papeles",
-       "forma": "cotiza",
        "grupos": [
         {
          "k": "plazo_gar",
@@ -2481,7 +2489,8 @@
          "estado": "PA",
          "regla": "Pensilvania define quién puede vender, cotizar, cancelar y transferir contratos de servicio de vehículo (garantía extendida) y con qué licencia; por verificar."
         }
-       ]
+       ],
+       "forma_lista": "cotiza"
       },
       "control": {
        "grupo": "abogado",
@@ -2567,7 +2576,7 @@
       ],
       "fuera": {
        "seccion": "Compra",
-       "forma": "cons"
+       "forma_lista": "cons"
       }
      },
      {
@@ -2583,7 +2592,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Compra",
-       "forma": "gratis"
+       "forma_lista": "gratis"
       }
      },
      {
@@ -2604,7 +2613,7 @@
       ],
       "fuera": {
        "seccion": "Compra",
-       "forma": "gratis"
+       "forma_lista": "gratis"
       }
      },
      {
@@ -2625,7 +2634,7 @@
       ],
       "fuera": {
        "seccion": "Revisión",
-       "forma": "gratis"
+       "forma_lista": "gratis"
       }
      },
      {
@@ -2646,7 +2655,7 @@
       ],
       "fuera": {
        "seccion": "Avalúo y consignación",
-       "forma": "cotiza"
+       "forma_lista": "cotiza"
       }
      },
      {
@@ -2671,7 +2680,7 @@
       ],
       "fuera": {
        "seccion": "Avalúo y consignación",
-       "forma": "cons"
+       "forma_lista": "cons"
       }
      },
      {
@@ -2692,10 +2701,10 @@
       ],
       "fuera": {
        "seccion": "A domicilio",
-       "forma": "cotiza",
        "marcas": [
         "domicilio"
-       ]
+       ],
+       "forma_lista": "cotiza"
       }
      }
     ]
@@ -2771,7 +2780,7 @@
       ],
       "fuera": {
        "seccion": "Compra",
-       "forma": "cons"
+       "forma_lista": "cons"
       }
      },
      {
@@ -2787,7 +2796,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Compra",
-       "forma": "gratis"
+       "forma_lista": "gratis"
       }
      },
      {
@@ -2803,7 +2812,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Compra",
-       "forma": "gratis"
+       "forma_lista": "gratis"
       }
      },
      {
@@ -2824,7 +2833,7 @@
       ],
       "fuera": {
        "seccion": "Compra",
-       "forma": "gratis"
+       "forma_lista": "gratis"
       }
      },
      {
@@ -2845,7 +2854,7 @@
       ],
       "fuera": {
        "seccion": "Revisión",
-       "forma": "gratis"
+       "forma_lista": "gratis"
       }
      },
      {
@@ -2861,7 +2870,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Título reconstruido",
-       "forma": "cons",
        "normas": [
         {
          "estado": "PA",
@@ -2875,7 +2883,8 @@
           }
          }
         }
-       ]
+       ],
+       "forma_lista": "cons"
       }
      },
      {
@@ -2896,10 +2905,10 @@
       ],
       "fuera": {
        "seccion": "A domicilio",
-       "forma": "cotiza",
        "marcas": [
         "domicilio"
-       ]
+       ],
+       "forma_lista": "cotiza"
       }
      },
      {
@@ -2915,7 +2924,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Título reconstruido",
-       "forma": "insp",
        "marcas": [
         "licencia"
        ],
@@ -2934,7 +2942,8 @@
           }
          }
         }
-       ]
+       ],
+       "forma_lista": "insp"
       }
      }
     ],
@@ -3008,10 +3017,10 @@
       ],
       "fuera": {
        "seccion": "A domicilio",
-       "forma": "gratis",
        "marcas": [
         "domicilio"
-       ]
+       ],
+       "forma_lista": "gratis"
       }
      },
      {
@@ -3027,7 +3036,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "A domicilio",
-       "forma": "desde",
        "grupos": [
         {
          "k": "zona_entrega",
@@ -3037,7 +3045,8 @@
        ],
        "marcas": [
         "domicilio"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -3053,10 +3062,10 @@
       "preguntas": [],
       "fuera": {
        "seccion": "A domicilio",
-       "forma": "cons",
        "marcas": [
         "domicilio"
-       ]
+       ],
+       "forma_lista": "cons"
       }
      },
      {
@@ -3072,10 +3081,10 @@
       "preguntas": [],
       "fuera": {
        "seccion": "A domicilio",
-       "forma": "gratis",
        "marcas": [
         "domicilio"
-       ]
+       ],
+       "forma_lista": "gratis"
       }
      },
      {
@@ -3096,7 +3105,7 @@
       ],
       "fuera": {
        "seccion": "Compra",
-       "forma": "gratis"
+       "forma_lista": "gratis"
       }
      },
      {
@@ -3117,7 +3126,7 @@
       ],
       "fuera": {
        "seccion": "Compra",
-       "forma": "gratis"
+       "forma_lista": "gratis"
       }
      }
     ]
@@ -3198,7 +3207,7 @@
       ],
       "fuera": {
        "seccion": "Elegir y comprar",
-       "forma": "gratis"
+       "forma_lista": "gratis"
       }
      },
      {
@@ -3223,7 +3232,7 @@
       ],
       "fuera": {
        "seccion": "Elegir y comprar",
-       "forma": "gratis"
+       "forma_lista": "gratis"
       }
      },
      {
@@ -3244,10 +3253,10 @@
       ],
       "fuera": {
        "seccion": "Revisión y entrega",
-       "forma": "gratis",
        "marcas": [
         "domicilio"
-       ]
+       ],
+       "forma_lista": "gratis"
       }
      },
      {
@@ -3263,7 +3272,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Elegir y comprar",
-       "forma": "gratis"
+       "forma_lista": "gratis"
       }
      },
      {
@@ -3284,7 +3293,6 @@
       ],
       "fuera": {
        "seccion": "Revisión y entrega",
-       "forma": "desde",
        "grupos": [
         {
          "k": "zona_entrega",
@@ -3294,7 +3302,8 @@
        ],
        "marcas": [
         "domicilio"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -3315,7 +3324,7 @@
       ],
       "fuera": {
        "seccion": "Servicio y accesorios",
-       "forma": "cotiza"
+       "forma_lista": "cotiza"
       }
      },
      {
@@ -3331,7 +3340,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Revisión y entrega",
-       "forma": "insp",
        "normas": [
         {
          "estado": "PA",
@@ -3347,7 +3355,8 @@
           }
          }
         }
-       ]
+       ],
+       "forma_lista": "insp"
       }
      }
     ],
@@ -3370,7 +3379,6 @@
       ],
       "fuera": {
        "seccion": "Elegir y comprar",
-       "forma": "cons",
        "normas": [
         {
          "ambito": "US",
@@ -3384,12 +3392,14 @@
          "ambito": "US",
          "regla": "Regla CARS de la FTC sobre prácticas de venta y financiamiento de autos en agencias; su vigencia está por confirmar con abogado."
         }
-       ]
+       ],
+       "forma_lista": "cons"
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Mostrar pagos estimados puede ser publicidad de crédito con términos que obligan a divulgar (TILA, CARS); es préstamos y no está claro.",
-       "razon": "Mostrar pagos estimados puede ser publicidad de crédito con términos que obligan a divulgar (TILA, CARS); es préstamos y no está claro."
+       "porque": "Mostrar pagos estimados puede contar como publicidad de crédito, y ciertos términos obligan a dar divulgaciones (TILA y la regla CARS). Como no está claro, este servicio queda apagado hasta que lo revise un abogado.",
+       "razon": "Mostrar pagos estimados puede ser publicidad de crédito con términos que obligan a divulgar (TILA, CARS); es préstamos y no está claro.",
+       "porque_interno": "Mostrar pagos estimados puede ser publicidad de crédito con términos que obligan a divulgar (TILA, CARS); es préstamos y no está claro."
       }
      }
     ]
@@ -3469,7 +3479,6 @@
       ],
       "fuera": {
        "seccion": "Elegir y comprar",
-       "forma": "cotiza",
        "grupos": [
         {
          "k": "cantidad",
@@ -3481,7 +3490,8 @@
          "es": "Vehículo de trabajo",
          "en": "Work vehicle"
         }
-       ]
+       ],
+       "forma_lista": "cotiza"
       }
      },
      {
@@ -3502,7 +3512,7 @@
       ],
       "fuera": {
        "seccion": "Elegir y comprar",
-       "forma": "cons"
+       "forma_lista": "cons"
       }
      },
      {
@@ -3527,7 +3537,7 @@
       ],
       "fuera": {
        "seccion": "Elegir y comprar",
-       "forma": "gratis"
+       "forma_lista": "gratis"
       }
      },
      {
@@ -3548,7 +3558,6 @@
       ],
       "fuera": {
        "seccion": "Revisión y entrega",
-       "forma": "cotiza",
        "grupos": [
         {
          "k": "zona_entrega",
@@ -3558,7 +3567,8 @@
        ],
        "marcas": [
         "domicilio"
-       ]
+       ],
+       "forma_lista": "cotiza"
       }
      },
      {
@@ -3579,7 +3589,7 @@
       ],
       "fuera": {
        "seccion": "Servicio y accesorios",
-       "forma": "cotiza"
+       "forma_lista": "cotiza"
       }
      },
      {
@@ -3595,7 +3605,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Revisión y entrega",
-       "forma": "insp",
        "normas": [
         {
          "estado": "PA",
@@ -3611,7 +3620,8 @@
           }
          }
         }
-       ]
+       ],
+       "forma_lista": "insp"
       }
      }
     ],
@@ -3634,7 +3644,6 @@
       ],
       "fuera": {
        "seccion": "Elegir y comprar",
-       "forma": "cons",
        "normas": [
         {
          "ambito": "US",
@@ -3652,12 +3661,14 @@
          "ambito": "US",
          "regla": "Regla CARS de la FTC sobre prácticas de venta y financiamiento de autos en agencias; su vigencia está por confirmar con abogado."
         }
-       ]
+       ],
+       "forma_lista": "cons"
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Crédito comercial a empresas: ECOA sigue aplicando y no está claro qué reglas de venta a plazos cubren a negocios; préstamos en la duda, abogado.",
-       "razon": "Crédito comercial a empresas: ECOA sigue aplicando y no está claro qué reglas de venta a plazos cubren a negocios; préstamos en la duda, abogado."
+       "porque": "Es crédito a empresas: la ley ECOA sigue aplicando y no está claro qué reglas de venta a plazos cubren a los negocios. Por eso este servicio queda apagado hasta que lo revise un abogado.",
+       "razon": "Crédito comercial a empresas: ECOA sigue aplicando y no está claro qué reglas de venta a plazos cubren a negocios; préstamos en la duda, abogado.",
+       "porque_interno": "Crédito comercial a empresas: ECOA sigue aplicando y no está claro qué reglas de venta a plazos cubren a negocios; préstamos en la duda, abogado."
       }
      }
     ]
@@ -3740,7 +3751,7 @@
       ],
       "fuera": {
        "seccion": "Elegir y comprar",
-       "forma": "gratis"
+       "forma_lista": "gratis"
       }
      },
      {
@@ -3765,7 +3776,7 @@
       ],
       "fuera": {
        "seccion": "Elegir y comprar",
-       "forma": "gratis"
+       "forma_lista": "gratis"
       }
      },
      {
@@ -3786,13 +3797,13 @@
       ],
       "fuera": {
        "seccion": "Elegir y comprar",
-       "forma": "cons",
        "normas": [
         {
          "ambito": "US",
          "regla": "Licencia de conducir comercial (CDL): norma federal de la FMCSA según el peso bruto del vehículo; aquí solo se da como información."
         }
-       ]
+       ],
+       "forma_lista": "cons"
       }
      },
      {
@@ -3808,7 +3819,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Elegir y comprar",
-       "forma": "gratis"
+       "forma_lista": "gratis"
       }
      },
      {
@@ -3829,7 +3840,6 @@
       ],
       "fuera": {
        "seccion": "Revisión y entrega",
-       "forma": "desde",
        "grupos": [
         {
          "k": "zona_entrega",
@@ -3839,7 +3849,8 @@
        ],
        "marcas": [
         "domicilio"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -3860,7 +3871,7 @@
       ],
       "fuera": {
        "seccion": "Servicio y accesorios",
-       "forma": "cotiza"
+       "forma_lista": "cotiza"
       }
      },
      {
@@ -3876,7 +3887,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Revisión y entrega",
-       "forma": "insp",
        "normas": [
         {
          "estado": "PA",
@@ -3892,7 +3902,8 @@
           }
          }
         }
-       ]
+       ],
+       "forma_lista": "insp"
       }
      }
     ],
@@ -3915,7 +3926,6 @@
       ],
       "fuera": {
        "seccion": "Elegir y comprar",
-       "forma": "cons",
        "normas": [
         {
          "ambito": "US",
@@ -3929,12 +3939,14 @@
          "ambito": "US",
          "regla": "Regla CARS de la FTC sobre prácticas de venta y financiamiento de autos en agencias; su vigencia está por confirmar con abogado."
         }
-       ]
+       ],
+       "forma_lista": "cons"
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Mostrar pagos estimados puede ser publicidad de crédito con términos que obligan a divulgar (TILA, CARS); es préstamos y no está claro.",
-       "razon": "Mostrar pagos estimados puede ser publicidad de crédito con términos que obligan a divulgar (TILA, CARS); es préstamos y no está claro."
+       "porque": "Mostrar pagos estimados puede contar como publicidad de crédito, y ciertos términos obligan a dar divulgaciones (TILA y la regla CARS). Como no está claro, este servicio queda apagado hasta que lo revise un abogado.",
+       "razon": "Mostrar pagos estimados puede ser publicidad de crédito con términos que obligan a divulgar (TILA, CARS); es préstamos y no está claro.",
+       "porque_interno": "Mostrar pagos estimados puede ser publicidad de crédito con términos que obligan a divulgar (TILA, CARS); es préstamos y no está claro."
       }
      }
     ],
@@ -4026,7 +4038,7 @@
       ],
       "fuera": {
        "seccion": "Elegir y comprar",
-       "forma": "gratis"
+       "forma_lista": "gratis"
       }
      },
      {
@@ -4051,7 +4063,7 @@
       ],
       "fuera": {
        "seccion": "Elegir y comprar",
-       "forma": "gratis"
+       "forma_lista": "gratis"
       }
      },
      {
@@ -4067,7 +4079,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Elegir y comprar",
-       "forma": "cons"
+       "forma_lista": "cons"
       }
      },
      {
@@ -4083,7 +4095,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Revisión y entrega",
-       "forma": "insp"
+       "forma_lista": "insp"
       }
      },
      {
@@ -4099,7 +4111,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Elegir y comprar",
-       "forma": "gratis"
+       "forma_lista": "gratis"
       }
      },
      {
@@ -4120,7 +4132,6 @@
       ],
       "fuera": {
        "seccion": "Revisión y entrega",
-       "forma": "cotiza",
        "grupos": [
         {
          "k": "zona_entrega",
@@ -4130,7 +4141,8 @@
        ],
        "marcas": [
         "domicilio"
-       ]
+       ],
+       "forma_lista": "cotiza"
       }
      }
     ],
@@ -4153,7 +4165,6 @@
       ],
       "fuera": {
        "seccion": "Elegir y comprar",
-       "forma": "cons",
        "normas": [
         {
          "ambito": "US",
@@ -4171,7 +4182,8 @@
          "ambito": "US",
          "regla": "Regla CARS de la FTC sobre prácticas de venta y financiamiento de autos en agencias; su vigencia está por confirmar con abogado."
         }
-       ]
+       ],
+       "forma_lista": "cons"
       },
       "control": {
        "grupo": "abogado",
@@ -4192,7 +4204,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Protección y papeles",
-       "forma": "cotiza",
        "grupos": [
         {
          "k": "plazo_gar",
@@ -4213,7 +4224,8 @@
          "estado": "PA",
          "regla": "Pensilvania define quién puede vender, cotizar, cancelar y transferir contratos de servicio de vehículo (garantía extendida) y con qué licencia; por verificar."
         }
-       ]
+       ],
+       "forma_lista": "cotiza"
       },
       "control": {
        "grupo": "abogado",
@@ -4300,7 +4312,7 @@
       ],
       "fuera": {
        "seccion": "Elegir y comprar",
-       "forma": "gratis"
+       "forma_lista": "gratis"
       }
      },
      {
@@ -4321,7 +4333,7 @@
       ],
       "fuera": {
        "seccion": "Servicio y accesorios",
-       "forma": "desde"
+       "forma_lista": "desde"
       }
      },
      {
@@ -4346,7 +4358,7 @@
       ],
       "fuera": {
        "seccion": "Elegir y comprar",
-       "forma": "gratis"
+       "forma_lista": "gratis"
       }
      },
      {
@@ -4362,7 +4374,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Elegir y comprar",
-       "forma": "gratis"
+       "forma_lista": "gratis"
       }
      },
      {
@@ -4383,7 +4395,6 @@
       ],
       "fuera": {
        "seccion": "Revisión y entrega",
-       "forma": "desde",
        "grupos": [
         {
          "k": "zona_entrega",
@@ -4393,7 +4404,8 @@
        ],
        "marcas": [
         "domicilio"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -4409,14 +4421,14 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Revisión y entrega",
-       "forma": "insp",
        "grupos": [
         {
          "k": "tipo_remolque",
          "es": "Tipo de remolque",
          "en": "Trailer type"
         }
-       ]
+       ],
+       "forma_lista": "insp"
       }
      },
      {
@@ -4437,7 +4449,7 @@
       ],
       "fuera": {
        "seccion": "Servicio y accesorios",
-       "forma": "desde"
+       "forma_lista": "desde"
       }
      }
     ],
@@ -4460,7 +4472,6 @@
       ],
       "fuera": {
        "seccion": "Elegir y comprar",
-       "forma": "cons",
        "normas": [
         {
          "ambito": "US",
@@ -4478,12 +4489,14 @@
          "ambito": "US",
          "regla": "Regla CARS de la FTC sobre prácticas de venta y financiamiento de autos en agencias; su vigencia está por confirmar con abogado."
         }
-       ]
+       ],
+       "forma_lista": "cons"
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Mostrar pagos estimados puede ser publicidad de crédito con términos que obligan a divulgar (TILA, CARS); es préstamos y no está claro.",
-       "razon": "Mostrar pagos estimados puede ser publicidad de crédito con términos que obligan a divulgar (TILA, CARS); es préstamos y no está claro."
+       "porque": "Mostrar pagos estimados puede contar como publicidad de crédito, y ciertos términos obligan a dar divulgaciones (TILA y la regla CARS). Como no está claro, este servicio queda apagado hasta que lo revise un abogado.",
+       "razon": "Mostrar pagos estimados puede ser publicidad de crédito con términos que obligan a divulgar (TILA, CARS); es préstamos y no está claro.",
+       "porque_interno": "Mostrar pagos estimados puede ser publicidad de crédito con términos que obligan a divulgar (TILA, CARS); es préstamos y no está claro."
       }
      }
     ],
@@ -4571,7 +4584,7 @@
       ],
       "fuera": {
        "seccion": "Elegir y comprar",
-       "forma": "gratis"
+       "forma_lista": "gratis"
       }
      },
      {
@@ -4596,7 +4609,7 @@
       ],
       "fuera": {
        "seccion": "Elegir y comprar",
-       "forma": "gratis"
+       "forma_lista": "gratis"
       }
      },
      {
@@ -4612,7 +4625,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Revisión y entrega",
-       "forma": "insp"
+       "forma_lista": "insp"
       }
      },
      {
@@ -4628,7 +4641,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Elegir y comprar",
-       "forma": "gratis"
+       "forma_lista": "gratis"
       }
      },
      {
@@ -4649,7 +4662,6 @@
       ],
       "fuera": {
        "seccion": "Revisión y entrega",
-       "forma": "desde",
        "grupos": [
         {
          "k": "zona_entrega",
@@ -4659,7 +4671,8 @@
        ],
        "marcas": [
         "domicilio"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -4680,7 +4693,7 @@
       ],
       "fuera": {
        "seccion": "Servicio y accesorios",
-       "forma": "desde"
+       "forma_lista": "desde"
       }
      },
      {
@@ -4696,7 +4709,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Revisión y entrega",
-       "forma": "insp",
        "normas": [
         {
          "estado": "PA",
@@ -4712,7 +4724,8 @@
           }
          }
         }
-       ]
+       ],
+       "forma_lista": "insp"
       }
      }
     ],
@@ -4735,7 +4748,6 @@
       ],
       "fuera": {
        "seccion": "Elegir y comprar",
-       "forma": "cons",
        "normas": [
         {
          "ambito": "US",
@@ -4753,12 +4765,14 @@
          "ambito": "US",
          "regla": "Regla CARS de la FTC sobre prácticas de venta y financiamiento de autos en agencias; su vigencia está por confirmar con abogado."
         }
-       ]
+       ],
+       "forma_lista": "cons"
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Mostrar pagos estimados puede ser publicidad de crédito con términos que obligan a divulgar (TILA, CARS); es préstamos y no está claro.",
-       "razon": "Mostrar pagos estimados puede ser publicidad de crédito con términos que obligan a divulgar (TILA, CARS); es préstamos y no está claro."
+       "porque": "Mostrar pagos estimados puede contar como publicidad de crédito, y ciertos términos obligan a dar divulgaciones (TILA y la regla CARS). Como no está claro, este servicio queda apagado hasta que lo revise un abogado.",
+       "razon": "Mostrar pagos estimados puede ser publicidad de crédito con términos que obligan a divulgar (TILA, CARS); es préstamos y no está claro.",
+       "porque_interno": "Mostrar pagos estimados puede ser publicidad de crédito con términos que obligan a divulgar (TILA, CARS); es préstamos y no está claro."
       }
      }
     ]
@@ -4837,7 +4851,7 @@
       ],
       "fuera": {
        "seccion": "Elegir y comprar",
-       "forma": "gratis"
+       "forma_lista": "gratis"
       }
      },
      {
@@ -4862,7 +4876,7 @@
       ],
       "fuera": {
        "seccion": "Elegir y comprar",
-       "forma": "gratis"
+       "forma_lista": "gratis"
       }
      },
      {
@@ -4878,14 +4892,14 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Revisión y entrega",
-       "forma": "insp",
        "grupos": [
         {
          "k": "tipo_utv",
          "es": "Tipo de cuatrimoto",
          "en": "ATV type"
         }
-       ]
+       ],
+       "forma_lista": "insp"
       }
      },
      {
@@ -4906,7 +4920,6 @@
       ],
       "fuera": {
        "seccion": "Revisión y entrega",
-       "forma": "desde",
        "grupos": [
         {
          "k": "zona_entrega",
@@ -4916,7 +4929,8 @@
        ],
        "marcas": [
         "domicilio"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -4937,7 +4951,7 @@
       ],
       "fuera": {
        "seccion": "Servicio y accesorios",
-       "forma": "desde"
+       "forma_lista": "desde"
       }
      }
     ],
@@ -4960,7 +4974,6 @@
       ],
       "fuera": {
        "seccion": "Elegir y comprar",
-       "forma": "cons",
        "normas": [
         {
          "ambito": "US",
@@ -4978,12 +4991,14 @@
          "ambito": "US",
          "regla": "Regla CARS de la FTC sobre prácticas de venta y financiamiento de autos en agencias; su vigencia está por confirmar con abogado."
         }
-       ]
+       ],
+       "forma_lista": "cons"
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Mostrar pagos estimados puede ser publicidad de crédito con términos que obligan a divulgar (TILA, CARS); es préstamos y no está claro.",
-       "razon": "Mostrar pagos estimados puede ser publicidad de crédito con términos que obligan a divulgar (TILA, CARS); es préstamos y no está claro."
+       "porque": "Mostrar pagos estimados puede contar como publicidad de crédito, y ciertos términos obligan a dar divulgaciones (TILA y la regla CARS). Como no está claro, este servicio queda apagado hasta que lo revise un abogado.",
+       "razon": "Mostrar pagos estimados puede ser publicidad de crédito con términos que obligan a divulgar (TILA, CARS); es préstamos y no está claro.",
+       "porque_interno": "Mostrar pagos estimados puede ser publicidad de crédito con términos que obligan a divulgar (TILA, CARS); es préstamos y no está claro."
       }
      }
     ]
@@ -5064,7 +5079,7 @@
       ],
       "fuera": {
        "seccion": "Elegir y comprar",
-       "forma": "gratis"
+       "forma_lista": "gratis"
       }
      },
      {
@@ -5080,7 +5095,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Elegir y comprar",
-       "forma": "cons"
+       "forma_lista": "cons"
       }
      },
      {
@@ -5105,7 +5120,7 @@
       ],
       "fuera": {
        "seccion": "Elegir y comprar",
-       "forma": "gratis"
+       "forma_lista": "gratis"
       }
      },
      {
@@ -5126,7 +5141,6 @@
       ],
       "fuera": {
        "seccion": "Revisión y entrega",
-       "forma": "desde",
        "grupos": [
         {
          "k": "zona_entrega",
@@ -5136,7 +5150,8 @@
        ],
        "marcas": [
         "domicilio"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -5152,14 +5167,14 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Servicio y accesorios",
-       "forma": "desde",
        "grupos": [
         {
          "k": "tipo_scooter",
          "es": "Tipo de scooter",
          "en": "Scooter type"
         }
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -5180,7 +5195,7 @@
       ],
       "fuera": {
        "seccion": "Servicio y accesorios",
-       "forma": "desde"
+       "forma_lista": "desde"
       }
      }
     ],
@@ -5203,7 +5218,6 @@
       ],
       "fuera": {
        "seccion": "Elegir y comprar",
-       "forma": "cons",
        "normas": [
         {
          "ambito": "US",
@@ -5221,12 +5235,14 @@
          "ambito": "US",
          "regla": "Regla CARS de la FTC sobre prácticas de venta y financiamiento de autos en agencias; su vigencia está por confirmar con abogado."
         }
-       ]
+       ],
+       "forma_lista": "cons"
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Mostrar pagos estimados puede ser publicidad de crédito con términos que obligan a divulgar (TILA, CARS); es préstamos y no está claro.",
-       "razon": "Mostrar pagos estimados puede ser publicidad de crédito con términos que obligan a divulgar (TILA, CARS); es préstamos y no está claro."
+       "porque": "Mostrar pagos estimados puede contar como publicidad de crédito, y ciertos términos obligan a dar divulgaciones (TILA y la regla CARS). Como no está claro, este servicio queda apagado hasta que lo revise un abogado.",
+       "razon": "Mostrar pagos estimados puede ser publicidad de crédito con términos que obligan a divulgar (TILA, CARS); es préstamos y no está claro.",
+       "porque_interno": "Mostrar pagos estimados puede ser publicidad de crédito con términos que obligan a divulgar (TILA, CARS); es préstamos y no está claro."
       }
      }
     ]
@@ -5305,7 +5321,7 @@
       ],
       "fuera": {
        "seccion": "Elegir y comprar",
-       "forma": "gratis"
+       "forma_lista": "gratis"
       }
      },
      {
@@ -5330,7 +5346,7 @@
       ],
       "fuera": {
        "seccion": "Elegir y comprar",
-       "forma": "gratis"
+       "forma_lista": "gratis"
       }
      },
      {
@@ -5346,14 +5362,14 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Revisión y entrega",
-       "forma": "insp",
        "grupos": [
         {
          "k": "tipo_bote",
          "es": "Tipo de embarcación",
          "en": "Watercraft type"
         }
-       ]
+       ],
+       "forma_lista": "insp"
       }
      },
      {
@@ -5369,7 +5385,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Elegir y comprar",
-       "forma": "cons"
+       "forma_lista": "cons"
       }
      },
      {
@@ -5385,7 +5401,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Revisión y entrega",
-       "forma": "insp"
+       "forma_lista": "insp"
       }
      },
      {
@@ -5406,7 +5422,6 @@
       ],
       "fuera": {
        "seccion": "Revisión y entrega",
-       "forma": "desde",
        "grupos": [
         {
          "k": "zona_entrega",
@@ -5416,7 +5431,8 @@
        ],
        "marcas": [
         "domicilio"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -5437,7 +5453,7 @@
       ],
       "fuera": {
        "seccion": "Servicio",
-       "forma": "desde"
+       "forma_lista": "desde"
       }
      }
     ],
@@ -5460,7 +5476,6 @@
       ],
       "fuera": {
        "seccion": "Elegir y comprar",
-       "forma": "cons",
        "normas": [
         {
          "ambito": "US",
@@ -5478,12 +5493,14 @@
          "ambito": "US",
          "regla": "Regla CARS de la FTC sobre prácticas de venta y financiamiento de autos en agencias; su vigencia está por confirmar con abogado."
         }
-       ]
+       ],
+       "forma_lista": "cons"
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Mostrar pagos estimados puede ser publicidad de crédito con términos que obligan a divulgar (TILA, CARS); es préstamos y no está claro.",
-       "razon": "Mostrar pagos estimados puede ser publicidad de crédito con términos que obligan a divulgar (TILA, CARS); es préstamos y no está claro."
+       "porque": "Mostrar pagos estimados puede contar como publicidad de crédito, y ciertos términos obligan a dar divulgaciones (TILA y la regla CARS). Como no está claro, este servicio queda apagado hasta que lo revise un abogado.",
+       "razon": "Mostrar pagos estimados puede ser publicidad de crédito con términos que obligan a divulgar (TILA, CARS); es préstamos y no está claro.",
+       "porque_interno": "Mostrar pagos estimados puede ser publicidad de crédito con términos que obligan a divulgar (TILA, CARS); es préstamos y no está claro."
       }
      }
     ]
@@ -5563,7 +5580,7 @@
       ],
       "fuera": {
        "seccion": "Elegir y comprar",
-       "forma": "gratis"
+       "forma_lista": "gratis"
       }
      },
      {
@@ -5588,7 +5605,7 @@
       ],
       "fuera": {
        "seccion": "Elegir y comprar",
-       "forma": "gratis"
+       "forma_lista": "gratis"
       }
      },
      {
@@ -5604,14 +5621,14 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Revisión y entrega",
-       "forma": "insp",
        "grupos": [
         {
          "k": "tipo_rv",
          "es": "Tipo de casa rodante",
          "en": "RV type"
         }
-       ]
+       ],
+       "forma_lista": "insp"
       }
      },
      {
@@ -5627,7 +5644,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Elegir y comprar",
-       "forma": "gratis"
+       "forma_lista": "gratis"
       }
      },
      {
@@ -5643,7 +5660,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Revisión y entrega",
-       "forma": "gratis"
+       "forma_lista": "gratis"
       }
      },
      {
@@ -5664,7 +5681,6 @@
       ],
       "fuera": {
        "seccion": "Revisión y entrega",
-       "forma": "desde",
        "grupos": [
         {
          "k": "zona_entrega",
@@ -5674,7 +5690,8 @@
        ],
        "marcas": [
         "domicilio"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -5695,7 +5712,7 @@
       ],
       "fuera": {
        "seccion": "Servicio y accesorios",
-       "forma": "desde"
+       "forma_lista": "desde"
       }
      }
     ],
@@ -5718,7 +5735,6 @@
       ],
       "fuera": {
        "seccion": "Elegir y comprar",
-       "forma": "cons",
        "normas": [
         {
          "ambito": "US",
@@ -5736,12 +5752,14 @@
          "ambito": "US",
          "regla": "Regla CARS de la FTC sobre prácticas de venta y financiamiento de autos en agencias; su vigencia está por confirmar con abogado."
         }
-       ]
+       ],
+       "forma_lista": "cons"
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Mostrar pagos estimados puede ser publicidad de crédito con términos que obligan a divulgar (TILA, CARS); es préstamos y no está claro.",
-       "razon": "Mostrar pagos estimados puede ser publicidad de crédito con términos que obligan a divulgar (TILA, CARS); es préstamos y no está claro."
+       "porque": "Mostrar pagos estimados puede contar como publicidad de crédito, y ciertos términos obligan a dar divulgaciones (TILA y la regla CARS). Como no está claro, este servicio queda apagado hasta que lo revise un abogado.",
+       "razon": "Mostrar pagos estimados puede ser publicidad de crédito con términos que obligan a divulgar (TILA, CARS); es préstamos y no está claro.",
+       "porque_interno": "Mostrar pagos estimados puede ser publicidad de crédito con términos que obligan a divulgar (TILA, CARS); es préstamos y no está claro."
       }
      }
     ]
@@ -5820,7 +5838,7 @@
       ],
       "fuera": {
        "seccion": "Elegir y comprar",
-       "forma": "gratis"
+       "forma_lista": "gratis"
       }
      },
      {
@@ -5845,7 +5863,7 @@
       ],
       "fuera": {
        "seccion": "Elegir y comprar",
-       "forma": "gratis"
+       "forma_lista": "gratis"
       }
      },
      {
@@ -5861,14 +5879,14 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Revisión y entrega",
-       "forma": "insp",
        "grupos": [
         {
          "k": "energia_golf",
          "es": "Energía",
          "en": "Power"
         }
-       ]
+       ],
+       "forma_lista": "insp"
       }
      },
      {
@@ -5889,7 +5907,7 @@
       ],
       "fuera": {
        "seccion": "Servicio y accesorios",
-       "forma": "desde"
+       "forma_lista": "desde"
       }
      },
      {
@@ -5910,7 +5928,7 @@
       ],
       "fuera": {
        "seccion": "Servicio y accesorios",
-       "forma": "desde"
+       "forma_lista": "desde"
       }
      },
      {
@@ -5931,7 +5949,6 @@
       ],
       "fuera": {
        "seccion": "Revisión y entrega",
-       "forma": "desde",
        "grupos": [
         {
          "k": "zona_entrega",
@@ -5941,7 +5958,8 @@
        ],
        "marcas": [
         "domicilio"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      }
     ],
@@ -5964,7 +5982,6 @@
       ],
       "fuera": {
        "seccion": "Elegir y comprar",
-       "forma": "cons",
        "normas": [
         {
          "ambito": "US",
@@ -5982,12 +5999,14 @@
          "ambito": "US",
          "regla": "Regla CARS de la FTC sobre prácticas de venta y financiamiento de autos en agencias; su vigencia está por confirmar con abogado."
         }
-       ]
+       ],
+       "forma_lista": "cons"
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Mostrar pagos estimados puede ser publicidad de crédito con términos que obligan a divulgar (TILA, CARS); es préstamos y no está claro.",
-       "razon": "Mostrar pagos estimados puede ser publicidad de crédito con términos que obligan a divulgar (TILA, CARS); es préstamos y no está claro."
+       "porque": "Mostrar pagos estimados puede contar como publicidad de crédito, y ciertos términos obligan a dar divulgaciones (TILA y la regla CARS). Como no está claro, este servicio queda apagado hasta que lo revise un abogado.",
+       "razon": "Mostrar pagos estimados puede ser publicidad de crédito con términos que obligan a divulgar (TILA, CARS); es préstamos y no está claro.",
+       "porque_interno": "Mostrar pagos estimados puede ser publicidad de crédito con términos que obligan a divulgar (TILA, CARS); es préstamos y no está claro."
       }
      }
     ]
@@ -6058,7 +6077,7 @@
       ],
       "fuera": {
        "seccion": "Para comprar",
-       "forma": "gratis"
+       "forma_lista": "gratis"
       }
      },
      {
@@ -6079,7 +6098,7 @@
       ],
       "fuera": {
        "seccion": "Para comprar",
-       "forma": "insp"
+       "forma_lista": "insp"
       }
      },
      {
@@ -6100,7 +6119,7 @@
       ],
       "fuera": {
        "seccion": "Para comprar",
-       "forma": "cons"
+       "forma_lista": "cons"
       }
      },
      {
@@ -6121,7 +6140,7 @@
       ],
       "fuera": {
        "seccion": "Para comprar",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       }
      },
      {
@@ -6146,7 +6165,7 @@
       ],
       "fuera": {
        "seccion": "Para vender",
-       "forma": "cotiza"
+       "forma_lista": "cotiza"
       }
      },
      {
@@ -6167,7 +6186,6 @@
       ],
       "fuera": {
        "seccion": "Después de la puja",
-       "forma": "cotiza",
        "grupos": [
         {
          "k": "tipo_veh",
@@ -6177,7 +6195,8 @@
        ],
        "marcas": [
         "domicilio"
-       ]
+       ],
+       "forma_lista": "cotiza"
       }
      }
     ],
@@ -6254,14 +6273,14 @@
       ],
       "fuera": {
        "seccion": "Compra",
-       "forma": "cotiza",
        "grupos": [
         {
          "k": "cantidad",
          "es": "Cantidad de vehículos",
          "en": "Number of vehicles"
         }
-       ]
+       ],
+       "forma_lista": "cotiza"
       }
      },
      {
@@ -6282,7 +6301,7 @@
       ],
       "fuera": {
        "seccion": "Compra",
-       "forma": "gratis"
+       "forma_lista": "gratis"
       }
      },
      {
@@ -6303,7 +6322,7 @@
       ],
       "fuera": {
        "seccion": "Compra",
-       "forma": "insp"
+       "forma_lista": "insp"
       }
      },
      {
@@ -6324,7 +6343,7 @@
       ],
       "fuera": {
        "seccion": "Compra",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       }
      },
      {
@@ -6345,14 +6364,14 @@
       ],
       "fuera": {
        "seccion": "Venta de inventario",
-       "forma": "cotiza",
        "grupos": [
         {
          "k": "cantidad",
          "es": "Cantidad de vehículos",
          "en": "Number of vehicles"
         }
-       ]
+       ],
+       "forma_lista": "cotiza"
       }
      },
      {
@@ -6373,7 +6392,6 @@
       ],
       "fuera": {
        "seccion": "Transporte",
-       "forma": "cotiza",
        "grupos": [
         {
          "k": "tipo_veh",
@@ -6383,7 +6401,8 @@
        ],
        "marcas": [
         "domicilio"
-       ]
+       ],
+       "forma_lista": "cotiza"
       }
      }
     ]
@@ -6456,14 +6475,14 @@
       ],
       "fuera": {
        "seccion": "Búsqueda y compra",
-       "forma": "cotiza",
        "grupos": [
         {
          "k": "tipo_veh",
          "es": "Tipo de vehículo",
          "en": "Vehicle type"
         }
-       ]
+       ],
+       "forma_lista": "cotiza"
       }
      },
      {
@@ -6484,7 +6503,7 @@
       ],
       "fuera": {
        "seccion": "Búsqueda y compra",
-       "forma": "cons"
+       "forma_lista": "cons"
       }
      },
      {
@@ -6505,14 +6524,14 @@
       ],
       "fuera": {
        "seccion": "Búsqueda y compra",
-       "forma": "cotiza",
        "grupos": [
         {
          "k": "tipo_veh",
          "es": "Tipo de vehículo",
          "en": "Vehicle type"
         }
-       ]
+       ],
+       "forma_lista": "cotiza"
       }
      },
      {
@@ -6533,14 +6552,14 @@
       ],
       "fuera": {
        "seccion": "Revisión",
-       "forma": "insp",
        "grupos": [
         {
          "k": "tipo_veh",
          "es": "Tipo de vehículo",
          "en": "Vehicle type"
         }
-       ]
+       ],
+       "forma_lista": "insp"
       }
      },
      {
@@ -6561,7 +6580,7 @@
       ],
       "fuera": {
        "seccion": "Revisión",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       }
      },
      {
@@ -6582,7 +6601,6 @@
       ],
       "fuera": {
        "seccion": "Extras",
-       "forma": "desde",
        "extra": true,
        "grupos": [
         {
@@ -6593,7 +6611,8 @@
        ],
        "marcas": [
         "domicilio"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      }
     ],
@@ -6616,18 +6635,19 @@
       ],
       "fuera": {
        "seccion": "Búsqueda y compra",
-       "forma": "cotiza",
        "normas": [
         {
          "estado": "PA",
          "regla": "Pensilvania define si hace falta licencia de dealer (o de subasta) para pujar y comprar por encargo de un cliente; por verificar."
         }
-       ]
+       ],
+       "forma_lista": "cotiza"
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Comprar por encargo con dinero del cliente: no es claro si basta licencia de dealer o se pide otra de agente o corredor, y varía por estado; dinero ajeno y duda, abogado.",
-       "razon": "Comprar por encargo con dinero del cliente: no es claro si basta licencia de dealer o se pide otra de agente o corredor, y varía por estado; dinero ajeno y duda, abogado."
+       "porque": "Comprar un vehículo por encargo con el dinero del cliente: no está claro si basta la licencia de dealer o si hace falta otra de agente o corredor, y eso cambia según el estado. Por eso este servicio queda apagado hasta que lo revise un abogado.",
+       "razon": "Comprar por encargo con dinero del cliente: no es claro si basta licencia de dealer o se pide otra de agente o corredor, y varía por estado; dinero ajeno y duda, abogado.",
+       "porque_interno": "Comprar por encargo con dinero del cliente: no es claro si basta licencia de dealer o se pide otra de agente o corredor, y varía por estado; dinero ajeno y duda, abogado."
       }
      }
     ],
@@ -6711,7 +6731,7 @@
       ],
       "fuera": {
        "seccion": "Consignación",
-       "forma": "cons"
+       "forma_lista": "cons"
       }
      },
      {
@@ -6732,7 +6752,7 @@
       ],
       "fuera": {
        "seccion": "Consignación",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       }
      },
      {
@@ -6753,7 +6773,7 @@
       ],
       "fuera": {
        "seccion": "Papeles",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       }
      },
      {
@@ -6769,7 +6789,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Papeles",
-       "forma": "cons"
+       "forma_lista": "cons"
       }
      },
      {
@@ -6785,7 +6805,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Papeles",
-       "forma": "desde",
        "marcas": [
         "licencia"
        ],
@@ -6802,7 +6821,8 @@
           }
          }
         }
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -6818,7 +6838,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Preparar el carro",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       }
      },
      {
@@ -6834,7 +6854,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Preparar el carro",
-       "forma": "desde"
+       "forma_lista": "desde"
       }
      }
     ],
@@ -6914,7 +6934,7 @@
       ],
       "fuera": {
        "seccion": "Valor de tu carro",
-       "forma": "gratis"
+       "forma_lista": "gratis"
       }
      },
      {
@@ -6935,7 +6955,7 @@
       ],
       "fuera": {
        "seccion": "Valor de tu carro",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       }
      },
      {
@@ -6956,7 +6976,7 @@
       ],
       "fuera": {
        "seccion": "Valor de tu carro",
-       "forma": "gratis"
+       "forma_lista": "gratis"
       }
      },
      {
@@ -6977,7 +6997,7 @@
       ],
       "fuera": {
        "seccion": "Cambio",
-       "forma": "cons"
+       "forma_lista": "cons"
       }
      },
      {
@@ -6998,11 +7018,11 @@
       ],
       "fuera": {
        "seccion": "Extras",
-       "forma": "desde",
        "extra": true,
        "marcas": [
         "domicilio"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      }
     ]
@@ -7078,7 +7098,7 @@
       ],
       "fuera": {
        "seccion": "Ofertas",
-       "forma": "gratis"
+       "forma_lista": "gratis"
       }
      },
      {
@@ -7099,7 +7119,7 @@
       ],
       "fuera": {
        "seccion": "Ofertas",
-       "forma": "cotiza"
+       "forma_lista": "cotiza"
       }
      },
      {
@@ -7120,7 +7140,7 @@
       ],
       "fuera": {
        "seccion": "Ofertas",
-       "forma": "cotiza"
+       "forma_lista": "cotiza"
       }
      },
      {
@@ -7141,7 +7161,7 @@
       ],
       "fuera": {
        "seccion": "Ofertas",
-       "forma": "cotiza"
+       "forma_lista": "cotiza"
       }
      },
      {
@@ -7162,7 +7182,7 @@
       ],
       "fuera": {
        "seccion": "Ofertas",
-       "forma": "cotiza"
+       "forma_lista": "cotiza"
       }
      },
      {
@@ -7178,7 +7198,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Papeles",
-       "forma": "gratis"
+       "forma_lista": "gratis"
       }
      },
      {
@@ -7199,11 +7219,11 @@
       ],
       "fuera": {
        "seccion": "Extras",
-       "forma": "cotiza",
        "extra": true,
        "marcas": [
         "domicilio"
-       ]
+       ],
+       "forma_lista": "cotiza"
       }
      }
     ],
@@ -7281,7 +7301,7 @@
       ],
       "fuera": {
        "seccion": "Para vender",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       }
      },
      {
@@ -7297,7 +7317,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Para vender",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       }
      },
      {
@@ -7318,7 +7338,7 @@
       ],
       "fuera": {
        "seccion": "Para vender",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       }
      },
      {
@@ -7339,14 +7359,14 @@
       ],
       "fuera": {
        "seccion": "Para comprar",
-       "forma": "insp",
        "grupos": [
         {
          "k": "tipo_veh",
          "es": "Tipo de vehículo",
          "en": "Vehicle type"
         }
-       ]
+       ],
+       "forma_lista": "insp"
       }
      },
      {
@@ -7367,7 +7387,7 @@
       ],
       "fuera": {
        "seccion": "Papeles",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       }
      },
      {
@@ -7383,7 +7403,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Papeles",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       }
      },
      {
@@ -7404,7 +7424,6 @@
       ],
       "fuera": {
        "seccion": "Papeles",
-       "forma": "desde",
        "marcas": [
         "licencia"
        ],
@@ -7421,7 +7440,8 @@
           }
          }
         }
-       ]
+       ],
+       "forma_lista": "desde"
       }
      }
     ]
@@ -7495,7 +7515,6 @@
       ],
       "fuera": {
        "seccion": "Seguro de auto",
-       "forma": "cotiza",
        "grupos": [
         {
          "k": "tipo_poliza",
@@ -7506,7 +7525,8 @@
        "marcas": [
         "opcional",
         "licencia"
-       ]
+       ],
+       "forma_lista": "cotiza"
       }
      },
      {
@@ -7527,7 +7547,6 @@
       ],
       "fuera": {
        "seccion": "Seguro de auto",
-       "forma": "cons",
        "marcas": [
         "opcional",
         "licencia"
@@ -7545,7 +7564,8 @@
           }
          }
         }
-       ]
+       ],
+       "forma_lista": "cons"
       }
      },
      {
@@ -7566,11 +7586,11 @@
       ],
       "fuera": {
        "seccion": "Seguro de auto",
-       "forma": "cons",
        "marcas": [
         "opcional",
         "licencia"
-       ]
+       ],
+       "forma_lista": "cons"
       }
      },
      {
@@ -7591,11 +7611,11 @@
       ],
       "fuera": {
        "seccion": "Seguro de auto",
-       "forma": "cons",
        "marcas": [
         "opcional",
         "licencia"
-       ]
+       ],
+       "forma_lista": "cons"
       }
      },
      {
@@ -7616,11 +7636,11 @@
       ],
       "fuera": {
        "seccion": "Seguro de auto",
-       "forma": "gratis",
        "marcas": [
         "opcional",
         "licencia"
-       ]
+       ],
+       "forma_lista": "gratis"
       }
      },
      {
@@ -7641,11 +7661,11 @@
       ],
       "fuera": {
        "seccion": "Seguro de auto",
-       "forma": "gratis",
        "marcas": [
         "opcional",
         "licencia"
-       ]
+       ],
+       "forma_lista": "gratis"
       }
      }
     ],
@@ -7668,7 +7688,6 @@
       ],
       "fuera": {
        "seccion": "GAP y complementos",
-       "forma": "cotiza",
        "marcas": [
         "opcional"
        ],
@@ -7677,7 +7696,8 @@
          "estado": "PA",
          "regla": "En Pensilvania el GAP puede ser un seguro (con licencia) o una renuncia de deuda del prestamista, con reglas propias de cancelación y reembolso; por verificar."
         }
-       ]
+       ],
+       "forma_lista": "cotiza"
       },
       "control": {
        "grupo": "abogado",
@@ -7703,7 +7723,6 @@
       ],
       "fuera": {
        "seccion": "GAP y complementos",
-       "forma": "cons",
        "marcas": [
         "opcional"
        ],
@@ -7712,7 +7731,8 @@
          "estado": "PA",
          "regla": "En Pensilvania el GAP puede ser un seguro (con licencia) o una renuncia de deuda del prestamista, con reglas propias de cancelación y reembolso; por verificar."
         }
-       ]
+       ],
+       "forma_lista": "cons"
       },
       "control": {
        "grupo": "abogado",
@@ -7802,7 +7822,6 @@
       ],
       "fuera": {
        "seccion": "Trámites de título y registro",
-       "forma": "desde",
        "marcas": [
         "licencia"
        ],
@@ -7821,7 +7840,8 @@
           }
          }
         }
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -7842,7 +7862,6 @@
       ],
       "fuera": {
        "seccion": "Trámites de título y registro",
-       "forma": "desde",
        "grupos": [
         {
          "k": "tipo_veh",
@@ -7868,7 +7887,8 @@
           }
          }
         }
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -7889,7 +7909,6 @@
       ],
       "fuera": {
        "seccion": "Trámites de título y registro",
-       "forma": "desde",
        "marcas": [
         "licencia"
        ],
@@ -7906,7 +7925,8 @@
           }
          }
         }
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -7927,7 +7947,6 @@
       ],
       "fuera": {
        "seccion": "Trámites de título y registro",
-       "forma": "desde",
        "grupos": [
         {
          "k": "tipo_veh",
@@ -7953,7 +7972,8 @@
           }
          }
         }
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -7974,7 +7994,6 @@
       ],
       "fuera": {
        "seccion": "Trámites de título y registro",
-       "forma": "desde",
        "grupos": [
         {
          "k": "tipo_veh",
@@ -8000,7 +8019,8 @@
           }
          }
         }
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -8021,7 +8041,6 @@
       ],
       "fuera": {
        "seccion": "Trámites de título y registro",
-       "forma": "desde",
        "marcas": [
         "licencia"
        ],
@@ -8038,7 +8057,8 @@
           }
          }
         }
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -8059,7 +8079,6 @@
       ],
       "fuera": {
        "seccion": "Trámites de título y registro",
-       "forma": "desde",
        "marcas": [
         "licencia"
        ],
@@ -8076,7 +8095,8 @@
           }
          }
         }
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -8097,7 +8117,6 @@
       ],
       "fuera": {
        "seccion": "Orientación",
-       "forma": "gratis",
        "normas": [
         {
          "estado": "PA",
@@ -8111,7 +8130,8 @@
           }
          }
         }
-       ]
+       ],
+       "forma_lista": "gratis"
       }
      }
     ],
@@ -8134,13 +8154,13 @@
       ],
       "fuera": {
        "seccion": "Orientación",
-       "forma": "fijo",
        "normas": [
         {
          "estado": "PA",
          "regla": "Pensilvania pide una verificación de VIN en ciertos trámites; por verificar si la puede hacer el dealer o solo un verificador autorizado."
         }
-       ]
+       ],
+       "forma_lista": "fijo"
       },
       "control": {
        "grupo": "abogado",
@@ -8234,14 +8254,14 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Mantenimiento",
-       "forma": "fijo",
        "grupos": [
         {
          "k": "aceite",
          "es": "Tipo de aceite",
          "en": "Oil type"
         }
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -8257,7 +8277,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Inspecciones y diagnóstico",
-       "forma": "insp"
+       "forma_lista": "insp"
       }
      },
      {
@@ -8278,14 +8298,14 @@
       ],
       "fuera": {
        "seccion": "Frenos y llantas",
-       "forma": "desde",
        "grupos": [
         {
          "k": "eje",
          "es": "Eje",
          "en": "Axle"
         }
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -8306,8 +8326,8 @@
       ],
       "fuera": {
        "seccion": "Inspecciones y diagnóstico",
-       "forma": "diag",
-       "key_original": "diagnostico_con_escaner"
+       "key_original": "diagnostico_con_escaner",
+       "forma_lista": "diag"
       }
      },
      {
@@ -8332,7 +8352,7 @@
       ],
       "fuera": {
        "seccion": "Inspecciones y diagnóstico",
-       "forma": "diag"
+       "forma_lista": "diag"
       }
      },
      {
@@ -8348,7 +8368,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Frenos y llantas",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       }
      },
      {
@@ -8369,7 +8389,7 @@
       ],
       "fuera": {
        "seccion": "Mantenimiento",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       }
      },
      {
@@ -8390,7 +8410,7 @@
       ],
       "fuera": {
        "seccion": "Frenos y llantas",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       }
      },
      {
@@ -8411,7 +8431,7 @@
       ],
       "fuera": {
        "seccion": "Frenos y llantas",
-       "forma": "desde"
+       "forma_lista": "desde"
       }
      },
      {
@@ -8432,8 +8452,8 @@
       ],
       "fuera": {
        "seccion": "Inspecciones y diagnóstico",
-       "forma": "diag",
-       "key_original": "diagnostico_de_aire_acondicionado"
+       "key_original": "diagnostico_de_aire_acondicionado",
+       "forma_lista": "diag"
       }
      },
      {
@@ -8454,7 +8474,7 @@
       ],
       "fuera": {
        "seccion": "Inspecciones y diagnóstico",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       }
      },
      {
@@ -8470,14 +8490,14 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Mantenimiento",
-       "forma": "desde",
        "grupos": [
         {
          "k": "millas_serv",
          "es": "Servicio por millas",
          "en": "Service interval"
         }
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -8493,7 +8513,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Mantenimiento",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       }
      },
      {
@@ -8514,7 +8534,6 @@
       ],
       "fuera": {
        "seccion": "Inspecciones y diagnóstico",
-       "forma": "insp",
        "normas": [
         {
          "estado": "PA",
@@ -8530,7 +8549,8 @@
           }
          }
         }
-       ]
+       ],
+       "forma_lista": "insp"
       }
      }
     ],
@@ -8607,7 +8627,6 @@
       ],
       "fuera": {
        "seccion": "Envío",
-       "forma": "cotiza",
        "grupos": [
         {
          "k": "tipo_veh",
@@ -8620,7 +8639,8 @@
          "ambito": "US",
          "regla": "Comisión Marítima Federal (FMC): licencia federal para intermediarios de envío marítimo (OTI/NVOCC)."
         }
-       ]
+       ],
+       "forma_lista": "cotiza"
       },
       "control": {
        "grupo": "permiso",
@@ -8658,7 +8678,6 @@
       ],
       "fuera": {
        "seccion": "Envío",
-       "forma": "cotiza",
        "grupos": [
         {
          "k": "tipo_veh",
@@ -8671,7 +8690,8 @@
          "ambito": "US",
          "regla": "Comisión Marítima Federal (FMC): licencia federal para intermediarios de envío marítimo (OTI/NVOCC)."
         }
-       ]
+       ],
+       "forma_lista": "cotiza"
       },
       "control": {
        "grupo": "permiso",
@@ -8709,7 +8729,6 @@
       ],
       "fuera": {
        "seccion": "Envío",
-       "forma": "cotiza",
        "grupos": [
         {
          "k": "tipo_veh",
@@ -8722,7 +8741,8 @@
          "ambito": "US",
          "regla": "Comisión Marítima Federal (FMC): licencia federal para intermediarios de envío marítimo (OTI/NVOCC)."
         }
-       ]
+       ],
+       "forma_lista": "cotiza"
       },
       "control": {
        "grupo": "permiso",
@@ -8760,14 +8780,14 @@
       ],
       "fuera": {
        "seccion": "Envío",
-       "forma": "cotiza",
        "grupos": [
         {
          "k": "tipo_veh",
          "es": "Tipo de vehículo",
          "en": "Vehicle type"
         }
-       ]
+       ],
+       "forma_lista": "cotiza"
       }
      },
      {
@@ -8792,7 +8812,6 @@
       ],
       "fuera": {
        "seccion": "Antes del envío",
-       "forma": "desde",
        "grupos": [
         {
          "k": "tipo_veh",
@@ -8802,7 +8821,8 @@
        ],
        "marcas": [
         "domicilio"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -8823,13 +8843,13 @@
       ],
       "fuera": {
        "seccion": "Antes del envío",
-       "forma": "cotiza",
        "normas": [
         {
          "ambito": "US",
          "regla": "Comisión Marítima Federal (FMC): licencia federal para intermediarios de envío marítimo (OTI/NVOCC)."
         }
-       ]
+       ],
+       "forma_lista": "cotiza"
       },
       "control": {
        "grupo": "permiso",
@@ -8867,7 +8887,7 @@
       ],
       "fuera": {
        "seccion": "Antes del envío",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       }
      },
      {
@@ -8888,7 +8908,7 @@
       ],
       "fuera": {
        "seccion": "Antes del envío",
-       "forma": "cons"
+       "forma_lista": "cons"
       }
      }
     ],
@@ -8977,10 +8997,10 @@
        ],
        "fuera": {
         "seccion": "Primer paso",
-        "forma": "gratis",
         "marcas": [
          "licencia"
-        ]
+        ],
+        "forma_lista": "gratis"
        }
       },
       {
@@ -9001,7 +9021,7 @@
        ],
        "fuera": {
         "seccion": "Primer paso",
-        "forma": "cons"
+        "forma_lista": "cons"
        }
       },
       {
@@ -9022,10 +9042,10 @@
        ],
        "fuera": {
         "seccion": "Primer paso",
-        "forma": "gratis",
         "marcas": [
          "licencia"
-        ]
+        ],
+        "forma_lista": "gratis"
        }
       },
       {
@@ -9041,7 +9061,7 @@
        "preguntas": [],
        "fuera": {
         "seccion": "Primer paso",
-        "forma": "gratis"
+        "forma_lista": "gratis"
        }
       },
       {
@@ -9062,7 +9082,7 @@
        ],
        "fuera": {
         "seccion": "Tu carro",
-        "forma": "gratis"
+        "forma_lista": "gratis"
        }
       },
       {
@@ -9078,7 +9098,7 @@
        "preguntas": [],
        "fuera": {
         "seccion": "Contrato y firma",
-        "forma": "cons"
+        "forma_lista": "cons"
        }
       },
       {
@@ -9094,7 +9114,7 @@
        "preguntas": [],
        "fuera": {
         "seccion": "Contrato y firma",
-        "forma": "cons"
+        "forma_lista": "cons"
        }
       },
       {
@@ -9115,10 +9135,10 @@
        ],
        "fuera": {
         "seccion": "Contrato y firma",
-        "forma": "cons",
         "marcas": [
          "licencia"
-        ]
+        ],
+        "forma_lista": "cons"
        }
       }
      ],
@@ -9149,8 +9169,9 @@
     "fuente": "Financiamiento propio del lote con venta a plazos de PA: revisar TILA/Reg Z, ECOA y regla CARS antes de abrir.",
     "control": {
      "grupo": "abogado",
-     "porque": "Es crédito al consumidor del propio lote (compre aquí pague aquí) con GPS o bloqueo de arranque: hay que interpretar TILA, ECOA y la regla CARS; préstamos en la duda va a abogado.",
-     "razon": "Es crédito al consumidor del propio lote (compre aquí pague aquí) con GPS o bloqueo de arranque: hay que interpretar TILA, ECOA y la regla CARS; préstamos en la duda va a abogado."
+     "porque": "Es crédito al consumidor del propio lote (compre aquí pague aquí), con GPS o bloqueo de arranque en el carro. Hay que interpretar TILA, ECOA y la regla CARS antes de ofrecerlo. Por eso queda apagado hasta que lo revise un abogado.",
+     "razon": "Es crédito al consumidor del propio lote (compre aquí pague aquí) con GPS o bloqueo de arranque: hay que interpretar TILA, ECOA y la regla CARS; préstamos en la duda va a abogado.",
+     "porque_interno": "Es crédito al consumidor del propio lote (compre aquí pague aquí) con GPS o bloqueo de arranque: hay que interpretar TILA, ECOA y la regla CARS; préstamos en la duda va a abogado."
     }
    },
    {
@@ -9226,10 +9247,10 @@
        ],
        "fuera": {
         "seccion": "Primer paso",
-        "forma": "gratis",
         "marcas": [
          "licencia"
-        ]
+        ],
+        "forma_lista": "gratis"
        }
       },
       {
@@ -9250,7 +9271,7 @@
        ],
        "fuera": {
         "seccion": "Primer paso",
-        "forma": "cons"
+        "forma_lista": "cons"
        }
       },
       {
@@ -9271,10 +9292,10 @@
        ],
        "fuera": {
         "seccion": "Primer paso",
-        "forma": "gratis",
         "marcas": [
          "licencia"
-        ]
+        ],
+        "forma_lista": "gratis"
        }
       },
       {
@@ -9290,7 +9311,7 @@
        "preguntas": [],
        "fuera": {
         "seccion": "Primer paso",
-        "forma": "gratis"
+        "forma_lista": "gratis"
        }
       },
       {
@@ -9306,7 +9327,7 @@
        "preguntas": [],
        "fuera": {
         "seccion": "Primer paso",
-        "forma": "cons"
+        "forma_lista": "cons"
        }
       },
       {
@@ -9327,7 +9348,7 @@
        ],
        "fuera": {
         "seccion": "Tu carro",
-        "forma": "gratis"
+        "forma_lista": "gratis"
        }
       },
       {
@@ -9343,7 +9364,7 @@
        "preguntas": [],
        "fuera": {
         "seccion": "Contrato y firma",
-        "forma": "cons"
+        "forma_lista": "cons"
        }
       },
       {
@@ -9359,7 +9380,7 @@
        "preguntas": [],
        "fuera": {
         "seccion": "Contrato y firma",
-        "forma": "cons"
+        "forma_lista": "cons"
        }
       },
       {
@@ -9380,10 +9401,10 @@
        ],
        "fuera": {
         "seccion": "Contrato y firma",
-        "forma": "cons",
         "marcas": [
          "licencia"
-        ]
+        ],
+        "forma_lista": "cons"
        }
       }
      ],
@@ -9490,7 +9511,6 @@
        ],
        "fuera": {
         "seccion": "Primer paso",
-        "forma": "gratis",
         "marcas": [
          "licencia"
         ],
@@ -9499,7 +9519,8 @@
           "ambito": "US",
           "regla": "ITIN: número de identificación personal del contribuyente emitido por el IRS; la app nunca pide ni envía el número."
          }
-        ]
+        ],
+        "forma_lista": "gratis"
        }
       },
       {
@@ -9515,13 +9536,13 @@
        "preguntas": [],
        "fuera": {
         "seccion": "Primer paso",
-        "forma": "gratis",
         "normas": [
          {
           "ambito": "US",
           "regla": "ITIN: número de identificación personal del contribuyente emitido por el IRS; la app nunca pide ni envía el número."
          }
-        ]
+        ],
+        "forma_lista": "gratis"
        }
       },
       {
@@ -9542,7 +9563,7 @@
        ],
        "fuera": {
         "seccion": "Primer paso",
-        "forma": "cons"
+        "forma_lista": "cons"
        }
       },
       {
@@ -9558,7 +9579,7 @@
        "preguntas": [],
        "fuera": {
         "seccion": "Primer paso",
-        "forma": "cons"
+        "forma_lista": "cons"
        }
       },
       {
@@ -9579,10 +9600,10 @@
        ],
        "fuera": {
         "seccion": "Primer paso",
-        "forma": "gratis",
         "marcas": [
          "licencia"
-        ]
+        ],
+        "forma_lista": "gratis"
        }
       },
       {
@@ -9598,7 +9619,7 @@
        "preguntas": [],
        "fuera": {
         "seccion": "Primer paso",
-        "forma": "cons"
+        "forma_lista": "cons"
        }
       },
       {
@@ -9614,7 +9635,7 @@
        "preguntas": [],
        "fuera": {
         "seccion": "Contrato y firma",
-        "forma": "cons"
+        "forma_lista": "cons"
        }
       },
       {
@@ -9630,7 +9651,7 @@
        "preguntas": [],
        "fuera": {
         "seccion": "Contrato y firma",
-        "forma": "cons"
+        "forma_lista": "cons"
        }
       },
       {
@@ -9651,7 +9672,6 @@
        ],
        "fuera": {
         "seccion": "Préstamo actual",
-        "forma": "cons",
         "marcas": [
          "licencia"
         ],
@@ -9660,7 +9680,8 @@
           "ambito": "US",
           "regla": "ITIN: número de identificación personal del contribuyente emitido por el IRS; la app nunca pide ni envía el número."
          }
-        ]
+        ],
+        "forma_lista": "cons"
        }
       }
      ],
@@ -9691,8 +9712,9 @@
     "fuente": "Financiamiento (04, 05, 06, 07, 33 y donde aparezca): todo «sujeto a aprobación»... TILA/Reg Z, ECOA y regla CARS por revisar con abogado.",
     "control": {
      "grupo": "abogado",
-     "porque": "Crédito con ITIN toca préstamos, inmigración y discriminación por origen o estatus (ECOA); en la duda, abogado.",
-     "razon": "Crédito con ITIN toca préstamos, inmigración y discriminación por origen o estatus (ECOA); en la duda, abogado."
+     "porque": "El crédito con ITIN toca leyes de préstamos, temas migratorios y la regla de no discriminar por origen nacional (ECOA). Por eso este servicio queda apagado hasta que lo revise un abogado.",
+     "razon": "Crédito con ITIN toca préstamos, inmigración y discriminación por origen o estatus (ECOA); en la duda, abogado.",
+     "porque_interno": "Crédito con ITIN toca préstamos, inmigración y discriminación por origen o estatus (ECOA); en la duda, abogado."
     }
    },
    {
@@ -9758,7 +9780,7 @@
        ],
        "fuera": {
         "seccion": "Primer paso",
-        "forma": "cons"
+        "forma_lista": "cons"
        }
       },
       {
@@ -9783,10 +9805,10 @@
        ],
        "fuera": {
         "seccion": "Primer paso",
-        "forma": "gratis",
         "marcas": [
          "licencia"
-        ]
+        ],
+        "forma_lista": "gratis"
        }
       },
       {
@@ -9807,7 +9829,7 @@
        ],
        "fuera": {
         "seccion": "Primer paso",
-        "forma": "cons"
+        "forma_lista": "cons"
        }
       },
       {
@@ -9823,7 +9845,7 @@
        "preguntas": [],
        "fuera": {
         "seccion": "Primer paso",
-        "forma": "gratis"
+        "forma_lista": "gratis"
        }
       },
       {
@@ -9839,7 +9861,7 @@
        "preguntas": [],
        "fuera": {
         "seccion": "Primer paso",
-        "forma": "cons"
+        "forma_lista": "cons"
        }
       },
       {
@@ -9855,7 +9877,7 @@
        "preguntas": [],
        "fuera": {
         "seccion": "Primer paso",
-        "forma": "cons"
+        "forma_lista": "cons"
        }
       },
       {
@@ -9871,7 +9893,7 @@
        "preguntas": [],
        "fuera": {
         "seccion": "Primer paso",
-        "forma": "cons"
+        "forma_lista": "cons"
        }
       },
       {
@@ -9887,7 +9909,7 @@
        "preguntas": [],
        "fuera": {
         "seccion": "Contrato y firma",
-        "forma": "cons"
+        "forma_lista": "cons"
        }
       },
       {
@@ -9908,10 +9930,10 @@
        ],
        "fuera": {
         "seccion": "Contrato y firma",
-        "forma": "cons",
         "marcas": [
          "licencia"
-        ]
+        ],
+        "forma_lista": "cons"
        }
       }
      ],
@@ -10019,10 +10041,10 @@
        ],
        "fuera": {
         "seccion": "Primer paso",
-        "forma": "gratis",
         "marcas": [
          "licencia"
-        ]
+        ],
+        "forma_lista": "gratis"
        }
       },
       {
@@ -10043,10 +10065,10 @@
        ],
        "fuera": {
         "seccion": "Primer paso",
-        "forma": "gratis",
         "marcas": [
          "licencia"
-        ]
+        ],
+        "forma_lista": "gratis"
        }
       },
       {
@@ -10067,7 +10089,7 @@
        ],
        "fuera": {
         "seccion": "Primer paso",
-        "forma": "cons"
+        "forma_lista": "cons"
        }
       },
       {
@@ -10083,7 +10105,7 @@
        "preguntas": [],
        "fuera": {
         "seccion": "Primer paso",
-        "forma": "cons"
+        "forma_lista": "cons"
        }
       },
       {
@@ -10099,7 +10121,7 @@
        "preguntas": [],
        "fuera": {
         "seccion": "Primer paso",
-        "forma": "gratis"
+        "forma_lista": "gratis"
        }
       },
       {
@@ -10120,7 +10142,7 @@
        ],
        "fuera": {
         "seccion": "Tu carro",
-        "forma": "gratis"
+        "forma_lista": "gratis"
        }
       },
       {
@@ -10136,7 +10158,7 @@
        "preguntas": [],
        "fuera": {
         "seccion": "Contrato y firma",
-        "forma": "cons"
+        "forma_lista": "cons"
        }
       },
       {
@@ -10152,7 +10174,7 @@
        "preguntas": [],
        "fuera": {
         "seccion": "Contrato y firma",
-        "forma": "cons"
+        "forma_lista": "cons"
        }
       },
       {
@@ -10168,10 +10190,10 @@
        "preguntas": [],
        "fuera": {
         "seccion": "Contrato y firma",
-        "forma": "cons",
         "marcas": [
          "opcional"
-        ]
+        ],
+        "forma_lista": "cons"
        }
       }
      ],
@@ -10277,7 +10299,6 @@
        ],
        "fuera": {
         "seccion": "Planes",
-        "forma": "cotiza",
         "grupos": [
          {
           "k": "plazo_gar",
@@ -10292,7 +10313,8 @@
         ],
         "marcas": [
          "opcional"
-        ]
+        ],
+        "forma_lista": "cotiza"
        }
       },
       {
@@ -10313,7 +10335,6 @@
        ],
        "fuera": {
         "seccion": "Planes",
-        "forma": "cotiza",
         "grupos": [
          {
           "k": "plazo_gar",
@@ -10323,7 +10344,8 @@
         ],
         "marcas": [
          "opcional"
-        ]
+        ],
+        "forma_lista": "cotiza"
        }
       },
       {
@@ -10344,10 +10366,10 @@
        ],
        "fuera": {
         "seccion": "Orientación",
-        "forma": "cons",
         "marcas": [
          "opcional"
-        ]
+        ],
+        "forma_lista": "cons"
        }
       },
       {
@@ -10368,10 +10390,10 @@
        ],
        "fuera": {
         "seccion": "Orientación",
-        "forma": "gratis",
         "marcas": [
          "opcional"
-        ]
+        ],
+        "forma_lista": "gratis"
        }
       },
       {
@@ -10392,10 +10414,10 @@
        ],
        "fuera": {
         "seccion": "Reclamos y cambios",
-        "forma": "cons",
         "marcas": [
          "opcional"
-        ]
+        ],
+        "forma_lista": "cons"
        }
       },
       {
@@ -10416,10 +10438,10 @@
        ],
        "fuera": {
         "seccion": "Reclamos y cambios",
-        "forma": "cons",
         "marcas": [
          "opcional"
-        ]
+        ],
+        "forma_lista": "cons"
        }
       },
       {
@@ -10440,10 +10462,10 @@
        ],
        "fuera": {
         "seccion": "Reclamos y cambios",
-        "forma": "cons",
         "marcas": [
          "opcional"
-        ]
+        ],
+        "forma_lista": "cons"
        }
       }
      ],
@@ -10470,17 +10492,64 @@
    "tipo_veh": {
     "es": "Tipo de vehículo",
     "en": "Vehicle type",
-    "op": "Carro, SUV o van, Pickup, Moto"
+    "op": [
+     {
+      "es": "Carro",
+      "en": "Car"
+     },
+     {
+      "es": "SUV o van",
+      "en": "SUV or van"
+     },
+     {
+      "es": "Pickup",
+      "en": "Pickup truck"
+     },
+     {
+      "es": "Moto",
+      "en": "Motorcycle"
+     }
+    ]
    },
    "plazo_gar": {
     "es": "Plazo",
     "en": "Term",
-    "op": "1 año, 2 años, 3 años, 5 años"
+    "op": [
+     {
+      "es": "1 año",
+      "en": "1 year"
+     },
+     {
+      "es": "2 años",
+      "en": "2 years"
+     },
+     {
+      "es": "3 años",
+      "en": "3 years"
+     },
+     {
+      "es": "5 años",
+      "en": "5 years"
+     }
+    ]
    },
    "contenedor": {
     "es": "Envío",
     "en": "Shipping",
-    "op": "Contenedor compartido, Contenedor completo, RoRo"
+    "op": [
+     {
+      "es": "Contenedor compartido",
+      "en": "Shared container"
+     },
+     {
+      "es": "Contenedor completo",
+      "en": "Full container"
+     },
+     {
+      "es": "RoRo",
+      "en": "Roll-on/roll-off (RoRo)"
+     }
+    ]
    },
    "cobertura": {
     "es": "Nivel de cobertura",
@@ -10540,7 +10609,7 @@
      },
      {
       "es": "Chasis con plataforma",
-      "en": "Flatbed chassis"
+      "en": "Flatbed truck"
      }
     ]
    },
@@ -10576,7 +10645,7 @@
      },
      {
       "es": "Lado a lado (UTV)",
-      "en": "Side by side (UTV)"
+      "en": "Side-by-side (UTV)"
      },
      {
       "es": "Juvenil",

@@ -232,8 +232,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Contrato de más de 3 meses: cada estado tiene su ley de gimnasios (días para cancelar, registro, fianza) y el texto hay que interpretarlo; no basta mostrar un permiso.",
-       "razon": "Contrato de más de 3 meses: cada estado tiene su ley de gimnasios (días para cancelar, registro, fianza) y el texto hay que interpretarlo; no basta mostrar un permiso."
+       "porque": "Apagado mientras lo revisa un abogado: es un contrato de más de 3 meses y la ley de contratos de gimnasio cambia por estado (días para cancelar, registro, fianza).",
+       "razon": "Contrato de más de 3 meses: cada estado tiene su ley de gimnasios (días para cancelar, registro, fianza) y el texto hay que interpretarlo; no basta mostrar un permiso.",
+       "porque_interno": "Contrato de más de 3 meses: cada estado tiene su ley de gimnasios (días para cancelar, registro, fianza) y el texto hay que interpretarlo; no basta mostrar un permiso."
       }
      },
      {
@@ -287,7 +288,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Pases y paquetes",
-       "forma": "free"
+       "forma_lista": "free"
       }
      },
      {
@@ -312,14 +313,14 @@
       ],
       "fuera": {
        "seccion": "Clases y entrenamiento",
-       "forma": "fijo",
        "grupos": [
         {
          "k": "duracion",
          "es": "Duración",
          "en": "Length"
         }
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -335,7 +336,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Pases y paquetes",
-       "forma": "pack"
+       "forma_lista": "pack"
       }
      },
      {
@@ -356,7 +357,7 @@
       ],
       "fuera": {
        "seccion": "Clases y entrenamiento",
-       "forma": "free"
+       "forma_lista": "free"
       }
      }
     ],
@@ -551,7 +552,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Pases y paquetes",
-       "forma": "free"
+       "forma_lista": "free"
       }
      },
      {
@@ -567,7 +568,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Pases y paquetes",
-       "forma": "pack"
+       "forma_lista": "pack"
       }
      },
      {
@@ -588,7 +589,7 @@
       ],
       "fuera": {
        "seccion": "Orientación",
-       "forma": "free"
+       "forma_lista": "free"
       }
      }
     ],
@@ -656,6 +657,10 @@
         "en": "Level"
        }
       ]
+     },
+     "attrs": {
+      "sem": 6,
+      "dep": 0
      }
     }
    ],
@@ -723,14 +728,14 @@
       ],
       "fuera": {
        "seccion": "Sesiones",
-       "forma": "fijo",
        "grupos": [
         {
          "k": "duracion",
          "es": "Duración",
          "en": "Length"
         }
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -751,7 +756,7 @@
       ],
       "fuera": {
        "seccion": "Sesiones",
-       "forma": "free"
+       "forma_lista": "free"
       }
      },
      {
@@ -767,14 +772,14 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Paquetes y planes",
-       "forma": "pack",
        "grupos": [
         {
          "k": "duracion",
          "es": "Duración",
          "en": "Length"
         }
-       ]
+       ],
+       "forma_lista": "pack"
       }
      },
      {
@@ -790,14 +795,14 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Paquetes y planes",
-       "forma": "pack",
        "grupos": [
         {
          "k": "duracion",
          "es": "Duración",
          "en": "Length"
         }
-       ]
+       ],
+       "forma_lista": "pack"
       }
      },
      {
@@ -822,7 +827,7 @@
       ],
       "fuera": {
        "seccion": "Sesiones",
-       "forma": "cons"
+       "forma_lista": "cons"
       }
      },
      {
@@ -843,7 +848,7 @@
       ],
       "fuera": {
        "seccion": "Sesiones",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       }
      },
      {
@@ -859,7 +864,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Sesiones",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       }
      },
      {
@@ -880,7 +885,7 @@
       ],
       "fuera": {
        "seccion": "Sesiones",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       }
      },
      {
@@ -901,10 +906,10 @@
       ],
       "fuera": {
        "seccion": "Sesiones",
-       "forma": "fijo",
        "marcas": [
         "menores"
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -925,8 +930,8 @@
       ],
       "fuera": {
        "seccion": "Extras",
-       "forma": "fijo",
-       "extra": true
+       "extra": true,
+       "forma_lista": "fijo"
       }
      }
     ],
@@ -1022,6 +1027,10 @@
      ],
      "fuera": {
       "seccion": "Primeros pasos"
+     },
+     "attrs": {
+      "sem": 4,
+      "dep": 0
      }
     },
     {
@@ -1124,7 +1133,7 @@
       ],
       "fuera": {
        "seccion": "Primeros pasos",
-       "forma": "free"
+       "forma_lista": "free"
       }
      },
      {
@@ -1140,7 +1149,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Clases",
-       "forma": "pack"
+       "forma_lista": "pack"
       }
      },
      {
@@ -1165,14 +1174,14 @@
       ],
       "fuera": {
        "seccion": "Entrenamiento",
-       "forma": "fijo",
        "grupos": [
         {
          "k": "duracion",
          "es": "Duración",
          "en": "Length"
         }
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      }
     ],
@@ -1269,6 +1278,10 @@
      ],
      "fuera": {
       "seccion": "Cursos"
+     },
+     "attrs": {
+      "sem": 8,
+      "dep": 0
      }
     },
     {
@@ -1289,6 +1302,10 @@
      ],
      "fuera": {
       "seccion": "Cursos"
+     },
+     "attrs": {
+      "sem": 6,
+      "dep": 0
      }
     },
     {
@@ -1388,8 +1405,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "No es claro que salga: si el negocio la vende a plazo pasa a ser contrato regulado, y en algunos estados la ley cubre contratos de cualquier duración; en dinero, en la duda, abogado.",
-       "razon": "No es claro que salga: si el negocio la vende a plazo pasa a ser contrato regulado, y en algunos estados la ley cubre contratos de cualquier duración; en dinero, en la duda, abogado."
+       "porque": "Apagado mientras lo revisa un abogado: si la vendes con plazo fijo se vuelve un contrato regulado, y en algunos estados la ley de gimnasios cubre contratos de cualquier duración.",
+       "razon": "No es claro que salga: si el negocio la vende a plazo pasa a ser contrato regulado, y en algunos estados la ley cubre contratos de cualquier duración; en dinero, en la duda, abogado.",
+       "porque_interno": "No es claro que salga: si el negocio la vende a plazo pasa a ser contrato regulado, y en algunos estados la ley cubre contratos de cualquier duración; en dinero, en la duda, abogado."
       }
      },
      {
@@ -1445,7 +1463,7 @@
       ],
       "fuera": {
        "seccion": "Entrenamiento",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       }
      },
      {
@@ -1461,7 +1479,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Pases y paquetes",
-       "forma": "free"
+       "forma_lista": "free"
       }
      },
      {
@@ -1477,7 +1495,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Entrenamiento",
-       "forma": "pack"
+       "forma_lista": "pack"
       }
      }
     ],
@@ -1517,6 +1535,10 @@
      "preguntas": [],
      "fuera": {
       "seccion": "Talleres"
+     },
+     "attrs": {
+      "sem": 4,
+      "dep": 0
      }
     }
    ],
@@ -1572,7 +1594,7 @@
       ],
       "fuera": {
        "seccion": "Consultas",
-       "forma": "cons"
+       "forma_lista": "cons"
       }
      },
      {
@@ -1588,7 +1610,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Consultas",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       }
      },
      {
@@ -1609,7 +1631,7 @@
       ],
       "fuera": {
        "seccion": "Planes",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       }
      },
      {
@@ -1630,7 +1652,7 @@
       ],
       "fuera": {
        "seccion": "Consultas",
-       "forma": "cons"
+       "forma_lista": "cons"
       }
      },
      {
@@ -1651,7 +1673,7 @@
       ],
       "fuera": {
        "seccion": "Planes",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       }
      },
      {
@@ -1667,7 +1689,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Planes",
-       "forma": "pack"
+       "forma_lista": "pack"
       }
      },
      {
@@ -1688,7 +1710,7 @@
       ],
       "fuera": {
        "seccion": "Talleres",
-       "forma": "cotiza"
+       "forma_lista": "cotiza"
       }
      }
     ],
@@ -1881,6 +1903,10 @@
         "en": "Level"
        }
       ]
+     },
+     "attrs": {
+      "sem": 6,
+      "dep": 0
      }
     }
    ],
@@ -1939,7 +1965,7 @@
       ],
       "fuera": {
        "seccion": "Clases",
-       "forma": "free"
+       "forma_lista": "free"
       }
      },
      {
@@ -1955,7 +1981,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Paquetes y mensual",
-       "forma": "pack"
+       "forma_lista": "pack"
       }
      },
      {
@@ -1971,7 +1997,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Paquetes y mensual",
-       "forma": "pack"
+       "forma_lista": "pack"
       }
      },
      {
@@ -1992,14 +2018,14 @@
       ],
       "fuera": {
        "seccion": "Privadas y grupos",
-       "forma": "cotiza",
        "grupos": [
         {
          "k": "invitados",
          "es": "Invitados",
          "en": "Guests"
         }
-       ]
+       ],
+       "forma_lista": "cotiza"
       }
      }
     ],
@@ -2212,6 +2238,10 @@
         "en": "Level"
        }
       ]
+     },
+     "attrs": {
+      "sem": 4,
+      "dep": 0
      }
     }
    ],
@@ -2278,7 +2308,7 @@
       ],
       "fuera": {
        "seccion": "Clases",
-       "forma": "free"
+       "forma_lista": "free"
       }
      },
      {
@@ -2294,7 +2324,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Paquetes y mensual",
-       "forma": "pack"
+       "forma_lista": "pack"
       }
      },
      {
@@ -2310,7 +2340,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Paquetes y mensual",
-       "forma": "pack"
+       "forma_lista": "pack"
       }
      },
      {
@@ -2335,14 +2365,14 @@
       ],
       "fuera": {
        "seccion": "Fiestas y grupos",
-       "forma": "cotiza",
        "grupos": [
         {
          "k": "invitados",
          "es": "Invitados",
          "en": "Guests"
         }
-       ]
+       ],
+       "forma_lista": "cotiza"
       }
      }
     ],
@@ -2473,6 +2503,10 @@
         "en": "Level"
        }
       ]
+     },
+     "attrs": {
+      "sem": 4,
+      "dep": 0
      }
     }
    ],
@@ -2534,7 +2568,7 @@
       ],
       "fuera": {
        "seccion": "Clases",
-       "forma": "free"
+       "forma_lista": "free"
       }
      },
      {
@@ -2550,7 +2584,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Paquetes y mensual",
-       "forma": "pack"
+       "forma_lista": "pack"
       }
      },
      {
@@ -2566,7 +2600,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Paquetes y mensual",
-       "forma": "pack"
+       "forma_lista": "pack"
       }
      },
      {
@@ -2587,14 +2621,14 @@
       ],
       "fuera": {
        "seccion": "Privadas y grupos",
-       "forma": "fijo",
        "grupos": [
         {
          "k": "personas",
          "es": "Personas",
          "en": "People"
         }
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      }
     ],
@@ -2750,6 +2784,10 @@
         "en": "Level"
        }
       ]
+     },
+     "attrs": {
+      "sem": 4,
+      "dep": 0
      }
     }
    ],
@@ -2819,7 +2857,7 @@
       ],
       "fuera": {
        "seccion": "Clases",
-       "forma": "free"
+       "forma_lista": "free"
       }
      },
      {
@@ -2835,7 +2873,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Paquetes y mensual",
-       "forma": "pack"
+       "forma_lista": "pack"
       }
      },
      {
@@ -2851,7 +2889,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Paquetes y mensual",
-       "forma": "pack"
+       "forma_lista": "pack"
       }
      },
      {
@@ -2876,14 +2914,14 @@
       ],
       "fuera": {
        "seccion": "Privadas y grupos",
-       "forma": "fijo",
        "grupos": [
         {
          "k": "personas",
          "es": "Personas",
          "en": "People"
         }
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -2899,8 +2937,8 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "unid",
-       "extra": true
+       "extra": true,
+       "forma_lista": "unid"
       }
      }
     ],
@@ -3072,6 +3110,10 @@
         "en": "Level"
        }
       ]
+     },
+     "attrs": {
+      "sem": 4,
+      "dep": 0
      }
     }
    ],
@@ -3134,7 +3176,7 @@
       ],
       "fuera": {
        "seccion": "Clases",
-       "forma": "free"
+       "forma_lista": "free"
       }
      },
      {
@@ -3150,7 +3192,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Paquetes y mensual",
-       "forma": "pack"
+       "forma_lista": "pack"
       }
      },
      {
@@ -3166,7 +3208,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Paquetes y mensual",
-       "forma": "pack"
+       "forma_lista": "pack"
       }
      },
      {
@@ -3191,14 +3233,14 @@
       ],
       "fuera": {
        "seccion": "Privadas y grupos",
-       "forma": "fijo",
        "grupos": [
         {
          "k": "personas",
          "es": "Personas",
          "en": "People"
         }
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      }
     ],
@@ -3314,6 +3356,10 @@
         "en": "Level"
        }
       ]
+     },
+     "attrs": {
+      "sem": 4,
+      "dep": 0
      }
     }
    ],
@@ -3376,7 +3422,7 @@
       ],
       "fuera": {
        "seccion": "Clases",
-       "forma": "free"
+       "forma_lista": "free"
       }
      },
      {
@@ -3401,14 +3447,14 @@
       ],
       "fuera": {
        "seccion": "Privadas y grupos",
-       "forma": "fijo",
        "grupos": [
         {
          "k": "duracion",
          "es": "Duración",
          "en": "Length"
         }
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -3433,14 +3479,14 @@
       ],
       "fuera": {
        "seccion": "Privadas y grupos",
-       "forma": "fijo",
        "grupos": [
         {
          "k": "personas",
          "es": "Personas",
          "en": "People"
         }
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -3465,7 +3511,7 @@
       ],
       "fuera": {
        "seccion": "Privadas y grupos",
-       "forma": "cons"
+       "forma_lista": "cons"
       }
      },
      {
@@ -3481,7 +3527,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Paquetes y mensual",
-       "forma": "pack"
+       "forma_lista": "pack"
       }
      }
     ],
@@ -3632,6 +3678,10 @@
      ],
      "fuera": {
       "seccion": "Privadas y cursos"
+     },
+     "attrs": {
+      "sem": 6,
+      "dep": 0
      }
     }
    ],
@@ -3713,8 +3763,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Puede volverse contrato de más de 3 meses y la ley de gimnasios varía por estado; no es claro que baste un texto prudente.",
-       "razon": "Puede volverse contrato de más de 3 meses y la ley de gimnasios varía por estado; no es claro que baste un texto prudente."
+       "porque": "Apagado mientras lo revisa un abogado: puede volverse un contrato de más de 3 meses y la ley de gimnasios cambia por estado; un aviso en la descripción podría no bastar.",
+       "razon": "Puede volverse contrato de más de 3 meses y la ley de gimnasios varía por estado; no es claro que baste un texto prudente.",
+       "porque_interno": "Puede volverse contrato de más de 3 meses y la ley de gimnasios varía por estado; no es claro que baste un texto prudente."
       }
      },
      {
@@ -3751,8 +3802,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Menores y contrato firmado por el tutor bajo la ley de gimnasios del estado; menores más contrato es duda que resuelve un abogado.",
-       "razon": "Menores y contrato firmado por el tutor bajo la ley de gimnasios del estado; menores más contrato es duda que resuelve un abogado."
+       "porque": "Apagado mientras lo revisa un abogado: es para menores, con un contrato que firma el tutor, y puede caer en la ley de gimnasios del estado.",
+       "razon": "Menores y contrato firmado por el tutor bajo la ley de gimnasios del estado; menores más contrato es duda que resuelve un abogado.",
+       "porque_interno": "Menores y contrato firmado por el tutor bajo la ley de gimnasios del estado; menores más contrato es duda que resuelve un abogado."
       }
      },
      {
@@ -3815,7 +3867,7 @@
       ],
       "fuera": {
        "seccion": "Clases",
-       "forma": "free"
+       "forma_lista": "free"
       }
      },
      {
@@ -3840,7 +3892,6 @@
       ],
       "fuera": {
        "seccion": "Privadas y cursos",
-       "forma": "fijo",
        "grupos": [
         {
          "k": "duracion",
@@ -3852,7 +3903,8 @@
          "es": "Personas",
          "en": "People"
         }
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -3868,7 +3920,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Clases",
-       "forma": "pack"
+       "forma_lista": "pack"
       }
      },
      {
@@ -3884,11 +3936,11 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "unid",
        "extra": true,
        "marcas": [
         "equipo_incluido"
-       ]
+       ],
+       "forma_lista": "unid"
       }
      }
     ],
@@ -4085,6 +4137,10 @@
       "marcas": [
        "renuncia"
       ]
+     },
+     "attrs": {
+      "sem": 6,
+      "dep": 0
      }
     }
    ],
@@ -4164,8 +4220,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Puede volverse contrato de más de 3 meses y la ley de gimnasios varía por estado; no es claro que baste un texto prudente.",
-       "razon": "Puede volverse contrato de más de 3 meses y la ley de gimnasios varía por estado; no es claro que baste un texto prudente."
+       "porque": "Apagado mientras lo revisa un abogado: puede volverse un contrato de más de 3 meses y la ley de gimnasios cambia por estado; un aviso en la descripción podría no bastar.",
+       "razon": "Puede volverse contrato de más de 3 meses y la ley de gimnasios varía por estado; no es claro que baste un texto prudente.",
+       "porque_interno": "Puede volverse contrato de más de 3 meses y la ley de gimnasios varía por estado; no es claro que baste un texto prudente."
       }
      },
      {
@@ -4202,8 +4259,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Menores y contrato firmado por el tutor bajo la ley de gimnasios del estado; menores más contrato es duda que resuelve un abogado.",
-       "razon": "Menores y contrato firmado por el tutor bajo la ley de gimnasios del estado; menores más contrato es duda que resuelve un abogado."
+       "porque": "Apagado mientras lo revisa un abogado: es para menores, con un contrato que firma el tutor, y puede caer en la ley de gimnasios del estado.",
+       "razon": "Menores y contrato firmado por el tutor bajo la ley de gimnasios del estado; menores más contrato es duda que resuelve un abogado.",
+       "porque_interno": "Menores y contrato firmado por el tutor bajo la ley de gimnasios del estado; menores más contrato es duda que resuelve un abogado."
       }
      },
      {
@@ -4267,10 +4325,10 @@
       ],
       "fuera": {
        "seccion": "Clases",
-       "forma": "free",
        "marcas": [
         "renuncia"
-       ]
+       ],
+       "forma_lista": "free"
       }
      },
      {
@@ -4295,7 +4353,6 @@
       ],
       "fuera": {
        "seccion": "Privadas y cursos",
-       "forma": "fijo",
        "grupos": [
         {
          "k": "duracion",
@@ -4310,7 +4367,8 @@
        ],
        "marcas": [
         "renuncia"
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -4326,10 +4384,10 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Clases",
-       "forma": "pack",
        "marcas": [
         "renuncia"
-       ]
+       ],
+       "forma_lista": "pack"
       }
      }
     ],
@@ -4442,6 +4500,10 @@
        "menores",
        "renuncia"
       ]
+     },
+     "attrs": {
+      "sem": 8,
+      "dep": 0
      }
     }
    ],
@@ -4645,8 +4707,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Menores con contrato que firma el tutor y posible ley de gimnasios del estado; menores y dinero en la duda van a abogado.",
-       "razon": "Menores con contrato que firma el tutor y posible ley de gimnasios del estado; menores y dinero en la duda van a abogado."
+       "porque": "Apagado mientras lo revisa un abogado: es para menores, con un contrato que firma el tutor y un pago, y puede caer en la ley de gimnasios del estado.",
+       "razon": "Menores con contrato que firma el tutor y posible ley de gimnasios del estado; menores y dinero en la duda van a abogado.",
+       "porque_interno": "Menores con contrato que firma el tutor y posible ley de gimnasios del estado; menores y dinero en la duda van a abogado."
       }
      }
     ],
@@ -4673,11 +4736,11 @@
       ],
       "fuera": {
        "seccion": "Clases",
-       "forma": "free",
        "marcas": [
         "menores",
         "renuncia"
-       ]
+       ],
+       "forma_lista": "free"
       }
      },
      {
@@ -4698,7 +4761,6 @@
       ],
       "fuera": {
        "seccion": "Privadas, cursos y exámenes",
-       "forma": "fijo",
        "grupos": [
         {
          "k": "duracion",
@@ -4708,7 +4770,8 @@
        ],
        "marcas": [
         "renuncia"
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -4724,11 +4787,11 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Privadas, cursos y exámenes",
-       "forma": "fijo",
        "marcas": [
         "menores",
         "renuncia"
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -4744,10 +4807,10 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Clases",
-       "forma": "pack",
        "marcas": [
         "renuncia"
-       ]
+       ],
+       "forma_lista": "pack"
       }
      },
      {
@@ -4768,7 +4831,6 @@
       ],
       "fuera": {
        "seccion": "Privadas, cursos y exámenes",
-       "forma": "cotiza",
        "grupos": [
         {
          "k": "invitados",
@@ -4779,7 +4841,8 @@
        "marcas": [
         "menores",
         "renuncia"
-       ]
+       ],
+       "forma_lista": "cotiza"
       }
      }
     ],
@@ -4867,6 +4930,11 @@
        "menores",
        "renuncia"
       ]
+     },
+     "attrs": {
+      "sem": 12,
+      "dep": 0,
+      "team": false
      }
     },
     {
@@ -4921,6 +4989,10 @@
        "menores",
        "renuncia"
       ]
+     },
+     "attrs": {
+      "sem": 1,
+      "dep": 0
      }
     }
    ],
@@ -5002,8 +5074,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Puede volverse contrato de más de 3 meses y la ley de gimnasios varía por estado; no es claro que baste un texto prudente.",
-       "razon": "Puede volverse contrato de más de 3 meses y la ley de gimnasios varía por estado; no es claro que baste un texto prudente."
+       "porque": "Apagado mientras lo revisa un abogado: puede volverse un contrato de más de 3 meses y la ley de gimnasios cambia por estado; un aviso en la descripción podría no bastar.",
+       "razon": "Puede volverse contrato de más de 3 meses y la ley de gimnasios varía por estado; no es claro que baste un texto prudente.",
+       "porque_interno": "Puede volverse contrato de más de 3 meses y la ley de gimnasios varía por estado; no es claro que baste un texto prudente."
       }
      },
      {
@@ -5040,8 +5113,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Menores y contrato firmado por el tutor bajo la ley de gimnasios del estado; menores más contrato es duda que resuelve un abogado.",
-       "razon": "Menores y contrato firmado por el tutor bajo la ley de gimnasios del estado; menores más contrato es duda que resuelve un abogado."
+       "porque": "Apagado mientras lo revisa un abogado: es para menores, con un contrato que firma el tutor, y puede caer en la ley de gimnasios del estado.",
+       "razon": "Menores y contrato firmado por el tutor bajo la ley de gimnasios del estado; menores más contrato es duda que resuelve un abogado.",
+       "porque_interno": "Menores y contrato firmado por el tutor bajo la ley de gimnasios del estado; menores más contrato es duda que resuelve un abogado."
       }
      }
     ],
@@ -5068,11 +5142,11 @@
       ],
       "fuera": {
        "seccion": "Clases",
-       "forma": "free",
        "marcas": [
         "menores",
         "renuncia"
-       ]
+       ],
+       "forma_lista": "free"
       }
      },
      {
@@ -5097,7 +5171,6 @@
       ],
       "fuera": {
        "seccion": "Privadas y temporada",
-       "forma": "fijo",
        "grupos": [
         {
          "k": "duracion",
@@ -5112,7 +5185,8 @@
        ],
        "marcas": [
         "renuncia"
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -5128,10 +5202,10 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Clases",
-       "forma": "pack",
        "marcas": [
         "renuncia"
-       ]
+       ],
+       "forma_lista": "pack"
       }
      },
      {
@@ -5152,7 +5226,6 @@
       ],
       "fuera": {
        "seccion": "Privadas y temporada",
-       "forma": "fijo",
        "grupos": [
         {
          "k": "nivel",
@@ -5162,7 +5235,8 @@
        ],
        "marcas": [
         "renuncia"
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      }
     ],
@@ -5276,6 +5350,10 @@
        "menores",
        "certificado"
       ]
+     },
+     "attrs": {
+      "sem": 8,
+      "dep": 0
      }
     },
     {
@@ -5353,6 +5431,10 @@
        "menores",
        "certificado"
       ]
+     },
+     "attrs": {
+      "sem": 4,
+      "dep": 0
      }
     }
    ],
@@ -5426,8 +5508,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Puede volverse contrato de más de 3 meses y la ley de gimnasios varía por estado; no es claro que baste un texto prudente.",
-       "razon": "Puede volverse contrato de más de 3 meses y la ley de gimnasios varía por estado; no es claro que baste un texto prudente."
+       "porque": "Apagado mientras lo revisa un abogado: puede volverse un contrato de más de 3 meses y la ley de gimnasios cambia por estado; un aviso en la descripción podría no bastar.",
+       "razon": "Puede volverse contrato de más de 3 meses y la ley de gimnasios varía por estado; no es claro que baste un texto prudente.",
+       "porque_interno": "Puede volverse contrato de más de 3 meses y la ley de gimnasios varía por estado; no es claro que baste un texto prudente."
       }
      },
      {
@@ -5500,8 +5583,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Menores con contrato que firma el tutor y posible ley de gimnasios del estado; menores y dinero en la duda van a abogado.",
-       "razon": "Menores con contrato que firma el tutor y posible ley de gimnasios del estado; menores y dinero en la duda van a abogado."
+       "porque": "Apagado mientras lo revisa un abogado: es para menores, con un contrato que firma el tutor y un pago, y puede caer en la ley de gimnasios del estado.",
+       "razon": "Menores con contrato que firma el tutor y posible ley de gimnasios del estado; menores y dinero en la duda van a abogado.",
+       "porque_interno": "Menores con contrato que firma el tutor y posible ley de gimnasios del estado; menores y dinero en la duda van a abogado."
       }
      }
     ],
@@ -5528,7 +5612,6 @@
       ],
       "fuera": {
        "seccion": "Clases",
-       "forma": "fijo",
        "grupos": [
         {
          "k": "duracion",
@@ -5538,7 +5621,8 @@
        ],
        "marcas": [
         "certificado"
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -5554,7 +5638,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Entradas y membresías",
-       "forma": "pack"
+       "forma_lista": "pack"
       }
      },
      {
@@ -5575,7 +5659,6 @@
       ],
       "fuera": {
        "seccion": "Fiestas",
-       "forma": "cotiza",
        "grupos": [
         {
          "k": "invitados",
@@ -5585,7 +5668,8 @@
        ],
        "marcas": [
         "menores"
-       ]
+       ],
+       "forma_lista": "cotiza"
       }
      }
     ],
@@ -5724,6 +5808,11 @@
        "menores",
        "por_jugador"
       ]
+     },
+     "attrs": {
+      "sem": 10,
+      "dep": 0,
+      "team": false
      }
     },
     {
@@ -5749,6 +5838,10 @@
       "marcas": [
        "menores"
       ]
+     },
+     "attrs": {
+      "sem": 1,
+      "dep": 0
      }
     }
    ],
@@ -5836,8 +5929,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Hay que interpretar si una academia juvenil cae en la ley de gimnasios de cada estado, con contrato del tutor y menores; no se resuelve con un permiso.",
-       "razon": "Hay que interpretar si una academia juvenil cae en la ley de gimnasios de cada estado, con contrato del tutor y menores; no se resuelve con un permiso."
+       "porque": "Apagado mientras lo revisa un abogado: no es claro si una academia juvenil cae en la ley de gimnasios de cada estado, y lleva menores y un contrato que firma el tutor.",
+       "razon": "Hay que interpretar si una academia juvenil cae en la ley de gimnasios de cada estado, con contrato del tutor y menores; no se resuelve con un permiso.",
+       "porque_interno": "Hay que interpretar si una academia juvenil cae en la ley de gimnasios de cada estado, con contrato del tutor y menores; no se resuelve con un permiso."
       }
      }
     ],
@@ -5860,10 +5954,10 @@
       ],
       "fuera": {
        "seccion": "Entrenamientos",
-       "forma": "free",
        "marcas": [
         "menores"
-       ]
+       ],
+       "forma_lista": "free"
       }
      },
      {
@@ -5884,7 +5978,6 @@
       ],
       "fuera": {
        "seccion": "Entrenamientos",
-       "forma": "fijo",
        "grupos": [
         {
          "k": "duracion",
@@ -5894,7 +5987,8 @@
        ],
        "marcas": [
         "menores"
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -5915,10 +6009,10 @@
       ],
       "fuera": {
        "seccion": "Mensualidad y pases",
-       "forma": "pack",
        "marcas": [
         "menores"
-       ]
+       ],
+       "forma_lista": "pack"
       }
      },
      {
@@ -5939,7 +6033,6 @@
       ],
       "fuera": {
        "seccion": "Temporadas y campamentos",
-       "forma": "fijo",
        "grupos": [
         {
          "k": "edad_joven",
@@ -5949,7 +6042,8 @@
        ],
        "marcas": [
         "menores"
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -5970,10 +6064,10 @@
       ],
       "fuera": {
        "seccion": "Entrenamientos",
-       "forma": "free",
        "marcas": [
         "menores"
-       ]
+       ],
+       "forma_lista": "free"
       }
      }
     ],
@@ -6031,6 +6125,11 @@
        "por_equipo"
       ],
       "alias": "liga dominical"
+     },
+     "attrs": {
+      "sem": 10,
+      "dep": 0,
+      "team": true
      }
     },
     {
@@ -6054,6 +6153,11 @@
       "marcas": [
        "por_jugador"
       ]
+     },
+     "attrs": {
+      "sem": 10,
+      "dep": 0,
+      "team": false
      }
     },
     {
@@ -6082,6 +6186,11 @@
        "por_jugador"
       ],
       "alias": "jugador suelto"
+     },
+     "attrs": {
+      "sem": 10,
+      "dep": 0,
+      "team": false
      }
     },
     {
@@ -6110,6 +6219,11 @@
        "por_equipo",
        "menores"
       ]
+     },
+     "attrs": {
+      "sem": 10,
+      "dep": 0,
+      "team": true
      }
     },
     {
@@ -6134,6 +6248,11 @@
        "por_jugador",
        "menores"
       ]
+     },
+     "attrs": {
+      "sem": 10,
+      "dep": 0,
+      "team": false
      }
     },
     {
@@ -6157,6 +6276,11 @@
       "marcas": [
        "por_equipo"
       ]
+     },
+     "attrs": {
+      "sem": 6,
+      "dep": 0,
+      "team": true
      }
     },
     {
@@ -6184,6 +6308,11 @@
       "marcas": [
        "por_equipo"
       ]
+     },
+     "attrs": {
+      "sem": 1,
+      "dep": 0,
+      "team": true
      }
     },
     {
@@ -6261,7 +6390,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Juego abierto y entradas",
-       "forma": "evento"
+       "forma_lista": "evento"
       }
      }
     ],
@@ -6315,6 +6444,11 @@
       "marcas": [
        "por_equipo"
       ]
+     },
+     "attrs": {
+      "sem": 10,
+      "dep": 0,
+      "team": true
      }
     },
     {
@@ -6343,6 +6477,11 @@
        "por_jugador"
       ],
       "alias": "jugador suelto"
+     },
+     "attrs": {
+      "sem": 10,
+      "dep": 0,
+      "team": false
      }
     },
     {
@@ -6424,6 +6563,11 @@
        "por_equipo",
        "menores"
       ]
+     },
+     "attrs": {
+      "sem": 10,
+      "dep": 0,
+      "team": true
      }
     },
     {
@@ -6447,6 +6591,11 @@
       "marcas": [
        "por_equipo"
       ]
+     },
+     "attrs": {
+      "sem": 1,
+      "dep": 0,
+      "team": true
      }
     }
    ],
@@ -6507,7 +6656,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Cancha",
-       "forma": "pack"
+       "forma_lista": "pack"
       }
      },
      {
@@ -6528,7 +6677,6 @@
       ],
       "fuera": {
        "seccion": "Fiestas",
-       "forma": "cotiza",
        "grupos": [
         {
          "k": "invitados",
@@ -6538,7 +6686,8 @@
        ],
        "marcas": [
         "menores"
-       ]
+       ],
+       "forma_lista": "cotiza"
       }
      },
      {
@@ -6554,7 +6703,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Torneos",
-       "forma": "evento"
+       "forma_lista": "evento"
       }
      }
     ]
@@ -6810,7 +6959,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Paquetes y fiestas",
-       "forma": "pack"
+       "forma_lista": "pack"
       }
      },
      {
@@ -6831,7 +6980,6 @@
       ],
       "fuera": {
        "seccion": "Paquetes y fiestas",
-       "forma": "cotiza",
        "grupos": [
         {
          "k": "invitados",
@@ -6841,7 +6989,8 @@
        ],
        "marcas": [
         "menores"
-       ]
+       ],
+       "forma_lista": "cotiza"
       }
      },
      {
@@ -6857,8 +7006,8 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "unid",
-       "extra": true
+       "extra": true,
+       "forma_lista": "unid"
       }
      }
     ],
@@ -6912,6 +7061,11 @@
        "por_equipo"
       ],
       "alias": "baloncesto"
+     },
+     "attrs": {
+      "sem": 10,
+      "dep": 0,
+      "team": true
      }
     },
     {
@@ -6935,6 +7089,11 @@
       "marcas": [
        "por_jugador"
       ]
+     },
+     "attrs": {
+      "sem": 10,
+      "dep": 0,
+      "team": false
      }
     },
     {
@@ -6963,6 +7122,11 @@
        "por_jugador"
       ],
       "alias": "jugador suelto"
+     },
+     "attrs": {
+      "sem": 10,
+      "dep": 0,
+      "team": false
      }
     },
     {
@@ -6991,6 +7155,11 @@
        "por_equipo",
        "menores"
       ]
+     },
+     "attrs": {
+      "sem": 10,
+      "dep": 0,
+      "team": true
      }
     },
     {
@@ -7015,6 +7184,11 @@
        "por_jugador",
        "menores"
       ]
+     },
+     "attrs": {
+      "sem": 10,
+      "dep": 0,
+      "team": false
      }
     },
     {
@@ -7042,6 +7216,11 @@
       "marcas": [
        "por_equipo"
       ]
+     },
+     "attrs": {
+      "sem": 1,
+      "dep": 0,
+      "team": true
      }
     },
     {
@@ -7119,7 +7298,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Juego abierto y entradas",
-       "forma": "evento"
+       "forma_lista": "evento"
       }
      }
     ],
@@ -7173,6 +7352,11 @@
       "marcas": [
        "por_equipo"
       ]
+     },
+     "attrs": {
+      "sem": 10,
+      "dep": 0,
+      "team": true
      }
     },
     {
@@ -7201,6 +7385,11 @@
        "por_jugador"
       ],
       "alias": "jugador suelto"
+     },
+     "attrs": {
+      "sem": 10,
+      "dep": 0,
+      "team": false
      }
     },
     {
@@ -7303,6 +7492,11 @@
        "por_equipo",
        "menores"
       ]
+     },
+     "attrs": {
+      "sem": 10,
+      "dep": 0,
+      "team": true
      }
     },
     {
@@ -7326,6 +7520,11 @@
       "marcas": [
        "por_equipo"
       ]
+     },
+     "attrs": {
+      "sem": 1,
+      "dep": 0,
+      "team": true
      }
     }
    ],
@@ -7380,14 +7579,14 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Clínicas y torneos",
-       "forma": "fijo",
        "grupos": [
         {
          "k": "nivel",
          "es": "Nivel",
          "en": "Level"
         }
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      }
     ]
@@ -7435,6 +7634,11 @@
        "por_equipo"
       ],
       "alias": "pelota"
+     },
+     "attrs": {
+      "sem": 12,
+      "dep": 0,
+      "team": true
      }
     },
     {
@@ -7458,6 +7662,11 @@
       "marcas": [
        "por_jugador"
       ]
+     },
+     "attrs": {
+      "sem": 12,
+      "dep": 0,
+      "team": false
      }
     },
     {
@@ -7486,6 +7695,11 @@
        "por_jugador"
       ],
       "alias": "jugador suelto"
+     },
+     "attrs": {
+      "sem": 12,
+      "dep": 0,
+      "team": false
      }
     },
     {
@@ -7514,6 +7728,11 @@
        "por_equipo",
        "menores"
       ]
+     },
+     "attrs": {
+      "sem": 12,
+      "dep": 0,
+      "team": true
      }
     },
     {
@@ -7538,6 +7757,11 @@
        "por_jugador",
        "menores"
       ]
+     },
+     "attrs": {
+      "sem": 12,
+      "dep": 0,
+      "team": false
      }
     },
     {
@@ -7565,6 +7789,11 @@
       "marcas": [
        "por_equipo"
       ]
+     },
+     "attrs": {
+      "sem": 1,
+      "dep": 0,
+      "team": true
      }
     },
     {
@@ -7651,7 +7880,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Práctica",
-       "forma": "fijo",
        "grupos": [
         {
          "k": "nivel",
@@ -7666,7 +7894,8 @@
        ],
        "marcas": [
         "menores"
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -7682,7 +7911,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Torneos",
-       "forma": "evento"
+       "forma_lista": "evento"
       }
      }
     ],
@@ -7735,6 +7964,11 @@
       "marcas": [
        "por_equipo"
       ]
+     },
+     "attrs": {
+      "sem": 10,
+      "dep": 0,
+      "team": true
      }
     },
     {
@@ -7758,6 +7992,11 @@
       "marcas": [
        "por_jugador"
       ]
+     },
+     "attrs": {
+      "sem": 10,
+      "dep": 0,
+      "team": false
      }
     },
     {
@@ -7786,6 +8025,11 @@
        "por_jugador"
       ],
       "alias": "jugador suelto"
+     },
+     "attrs": {
+      "sem": 10,
+      "dep": 0,
+      "team": false
      }
     },
     {
@@ -7814,6 +8058,11 @@
        "por_equipo",
        "menores"
       ]
+     },
+     "attrs": {
+      "sem": 10,
+      "dep": 0,
+      "team": true
      }
     },
     {
@@ -7838,6 +8087,11 @@
        "por_jugador",
        "menores"
       ]
+     },
+     "attrs": {
+      "sem": 10,
+      "dep": 0,
+      "team": false
      }
     },
     {
@@ -7865,6 +8119,11 @@
       "marcas": [
        "por_equipo"
       ]
+     },
+     "attrs": {
+      "sem": 1,
+      "dep": 0,
+      "team": true
      }
     },
     {
@@ -7941,7 +8200,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Juego abierto y clínicas",
-       "forma": "fijo",
        "grupos": [
         {
          "k": "edad",
@@ -7951,7 +8209,8 @@
        ],
        "marcas": [
         "menores"
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      }
     ],
@@ -8047,6 +8306,10 @@
      "preguntas": [],
      "fuera": {
       "seccion": "Clases"
+     },
+     "attrs": {
+      "sem": 4,
+      "dep": 0
      }
     },
     {
@@ -8097,6 +8360,11 @@
       "marcas": [
        "por_jugador"
       ]
+     },
+     "attrs": {
+      "sem": 1,
+      "dep": 0,
+      "team": false
      }
     }
    ],
@@ -8161,7 +8429,6 @@
       ],
       "fuera": {
        "seccion": "Clases",
-       "forma": "fijo",
        "grupos": [
         {
          "k": "duracion",
@@ -8176,7 +8443,8 @@
        ],
        "marcas": [
         "menores"
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -8192,7 +8460,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Clases",
-       "forma": "fijo",
        "grupos": [
         {
          "k": "nivel",
@@ -8207,7 +8474,8 @@
        ],
        "marcas": [
         "menores"
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -8223,7 +8491,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Canchas",
-       "forma": "pack"
+       "forma_lista": "pack"
       }
      },
      {
@@ -8239,8 +8507,8 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "unid",
-       "extra": true
+       "extra": true,
+       "forma_lista": "unid"
       }
      }
     ],
@@ -8285,6 +8553,10 @@
      ],
      "fuera": {
       "seccion": "Cursos y clínicas"
+     },
+     "attrs": {
+      "sem": 6,
+      "dep": 0
      }
     }
    ],
@@ -8343,14 +8615,14 @@
       ],
       "fuera": {
        "seccion": "Arbitraje",
-       "forma": "fijo",
        "grupos": [
         {
          "k": "deporte",
          "es": "Deporte",
          "en": "Sport"
         }
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -8371,7 +8643,7 @@
       ],
       "fuera": {
        "seccion": "Arbitraje",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       }
      },
      {
@@ -8392,14 +8664,14 @@
       ],
       "fuera": {
        "seccion": "Arbitraje",
-       "forma": "cotiza",
        "grupos": [
         {
          "k": "deporte",
          "es": "Deporte",
          "en": "Sport"
         }
-       ]
+       ],
+       "forma_lista": "cotiza"
       }
      },
      {
@@ -8420,14 +8692,14 @@
       ],
       "fuera": {
        "seccion": "Arbitraje",
-       "forma": "cotiza",
        "grupos": [
         {
          "k": "deporte",
          "es": "Deporte",
          "en": "Sport"
         }
-       ]
+       ],
+       "forma_lista": "cotiza"
       }
      },
      {
@@ -8443,14 +8715,14 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Cursos y clínicas",
-       "forma": "fijo",
        "grupos": [
         {
          "k": "deporte",
          "es": "Deporte",
          "en": "Sport"
         }
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -8475,7 +8747,6 @@
       ],
       "fuera": {
        "seccion": "Entrenamiento",
-       "forma": "cotiza",
        "grupos": [
         {
          "k": "deporte",
@@ -8485,7 +8756,8 @@
        ],
        "marcas": [
         "menores"
-       ]
+       ],
+       "forma_lista": "cotiza"
       }
      },
      {
@@ -8506,7 +8778,6 @@
       ],
       "fuera": {
        "seccion": "Entrenamiento",
-       "forma": "fijo",
        "grupos": [
         {
          "k": "deporte",
@@ -8516,7 +8787,8 @@
        ],
        "marcas": [
         "menores"
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -8537,7 +8809,6 @@
       ],
       "fuera": {
        "seccion": "Entrenamiento",
-       "forma": "fijo",
        "grupos": [
         {
          "k": "deporte",
@@ -8552,7 +8823,8 @@
        ],
        "marcas": [
         "menores"
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      }
     ],
@@ -8611,6 +8883,11 @@
       "marcas": [
        "por_equipo"
       ]
+     },
+     "attrs": {
+      "sem": 1,
+      "dep": 0,
+      "team": true
      }
     },
     {
@@ -8641,6 +8918,11 @@
       "marcas": [
        "por_equipo"
       ]
+     },
+     "attrs": {
+      "sem": 6,
+      "dep": 0,
+      "team": true
      }
     },
     {
@@ -8671,6 +8953,11 @@
       "marcas": [
        "por_jugador"
       ]
+     },
+     "attrs": {
+      "sem": 1,
+      "dep": 0,
+      "team": false
      }
     },
     {
@@ -8706,6 +8993,11 @@
        "por_equipo",
        "menores"
       ]
+     },
+     "attrs": {
+      "sem": 1,
+      "dep": 0,
+      "team": true
      }
     }
    ],
@@ -8769,14 +9061,14 @@
       ],
       "fuera": {
        "seccion": "Torneos a medida",
-       "forma": "cotiza",
        "grupos": [
         {
          "k": "deporte",
          "es": "Deporte",
          "en": "Sport"
         }
-       ]
+       ],
+       "forma_lista": "cotiza"
       }
      },
      {
@@ -8797,14 +9089,14 @@
       ],
       "fuera": {
        "seccion": "Torneos a medida",
-       "forma": "cotiza",
        "grupos": [
         {
          "k": "deporte",
          "es": "Deporte",
          "en": "Sport"
         }
-       ]
+       ],
+       "forma_lista": "cotiza"
       }
      },
      {
@@ -8820,7 +9112,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Entradas",
-       "forma": "evento"
+       "forma_lista": "evento"
       }
      },
      {
@@ -8836,7 +9128,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Entradas",
-       "forma": "evento"
+       "forma_lista": "evento"
       }
      },
      {
@@ -8852,8 +9144,8 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "cotiza",
-       "extra": true
+       "extra": true,
+       "forma_lista": "cotiza"
       }
      }
     ],
@@ -8917,9 +9209,10 @@
       "seccion": "Pistas y juegos",
       "grupos": [
        {
-        "k": "cantidad",
+        "k": "cantidad__24_juego_individual",
         "es": "Cantidad",
-        "en": "Quantity"
+        "en": "Quantity",
+        "k_original": "cantidad"
        }
       ]
      }
@@ -8985,6 +9278,11 @@
       "marcas": [
        "por_equipo"
       ]
+     },
+     "attrs": {
+      "sem": 12,
+      "dep": 0,
+      "team": true
      }
     },
     {
@@ -9011,6 +9309,11 @@
        "por_jugador",
        "menores"
       ]
+     },
+     "attrs": {
+      "sem": 12,
+      "dep": 0,
+      "team": false
      }
     }
    ],
@@ -9073,7 +9376,6 @@
       ],
       "fuera": {
        "seccion": "Fiestas y grupos",
-       "forma": "cotiza",
        "grupos": [
         {
          "k": "invitados",
@@ -9083,7 +9385,8 @@
        ],
        "marcas": [
         "menores"
-       ]
+       ],
+       "forma_lista": "cotiza"
       }
      },
      {
@@ -9104,14 +9407,14 @@
       ],
       "fuera": {
        "seccion": "Fiestas y grupos",
-       "forma": "cotiza",
        "grupos": [
         {
          "k": "invitados",
          "es": "Invitados",
          "en": "Guests"
         }
-       ]
+       ],
+       "forma_lista": "cotiza"
       }
      },
      {
@@ -9132,8 +9435,8 @@
       ],
       "fuera": {
        "seccion": "Extras",
-       "forma": "unid",
-       "extra": true
+       "extra": true,
+       "forma_lista": "unid"
       }
      }
     ],
@@ -9282,6 +9585,10 @@
      ],
      "fuera": {
       "seccion": "Clases y cursos"
+     },
+     "attrs": {
+      "sem": 6,
+      "dep": 0
      }
     },
     {
@@ -9305,6 +9612,10 @@
       "marcas": [
        "menores"
       ]
+     },
+     "attrs": {
+      "sem": 6,
+      "dep": 0
      }
     }
    ],
@@ -9370,14 +9681,14 @@
       ],
       "fuera": {
        "seccion": "Clases y cursos",
-       "forma": "fijo",
        "grupos": [
         {
          "k": "nivel",
          "es": "Nivel",
          "en": "Level"
         }
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -9398,14 +9709,14 @@
       ],
       "fuera": {
        "seccion": "Eventos",
-       "forma": "cotiza",
        "grupos": [
         {
          "k": "invitados",
          "es": "Invitados",
          "en": "Guests"
         }
-       ]
+       ],
+       "forma_lista": "cotiza"
       }
      },
      {
@@ -9426,8 +9737,8 @@
       ],
       "fuera": {
        "seccion": "Extras",
-       "forma": "unid",
-       "extra": true
+       "extra": true,
+       "forma_lista": "unid"
       }
      }
     ],
@@ -9601,7 +9912,6 @@
       ],
       "fuera": {
        "seccion": "Fiestas y grupos",
-       "forma": "cotiza",
        "grupos": [
         {
          "k": "invitados",
@@ -9613,7 +9923,8 @@
         "renuncia",
         "equipo_incluido",
         "menores"
-       ]
+       ],
+       "forma_lista": "cotiza"
       }
      },
      {
@@ -9634,7 +9945,6 @@
       ],
       "fuera": {
        "seccion": "Fiestas y grupos",
-       "forma": "cotiza",
        "grupos": [
         {
          "k": "invitados",
@@ -9645,7 +9955,8 @@
        "marcas": [
         "renuncia",
         "equipo_incluido"
-       ]
+       ],
+       "forma_lista": "cotiza"
       }
      },
      {
@@ -9661,7 +9972,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "unid",
        "extra": true,
        "grupos": [
         {
@@ -9669,7 +9979,8 @@
          "es": "Bolas de pintura",
          "en": "Paintballs"
         }
-       ]
+       ],
+       "forma_lista": "unid"
       }
      },
      {
@@ -9685,8 +9996,8 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "unid",
-       "extra": true
+       "extra": true,
+       "forma_lista": "unid"
       }
      }
     ],
@@ -9801,6 +10112,11 @@
        "equipo_incluido",
        "por_jugador"
       ]
+     },
+     "attrs": {
+      "sem": 8,
+      "dep": 0,
+      "team": false
      }
     }
    ],
@@ -9859,11 +10175,11 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Paquetes y pases",
-       "forma": "pack",
        "marcas": [
         "renuncia",
         "equipo_incluido"
-       ]
+       ],
+       "forma_lista": "pack"
       }
      },
      {
@@ -9884,7 +10200,6 @@
       ],
       "fuera": {
        "seccion": "Fiestas y grupos",
-       "forma": "cotiza",
        "grupos": [
         {
          "k": "invitados",
@@ -9896,7 +10211,8 @@
         "renuncia",
         "equipo_incluido",
         "menores"
-       ]
+       ],
+       "forma_lista": "cotiza"
       }
      },
      {
@@ -9917,7 +10233,6 @@
       ],
       "fuera": {
        "seccion": "Fiestas y grupos",
-       "forma": "cotiza",
        "grupos": [
         {
          "k": "invitados",
@@ -9928,7 +10243,8 @@
        "marcas": [
         "renuncia",
         "equipo_incluido"
-       ]
+       ],
+       "forma_lista": "cotiza"
       }
      }
     ],
@@ -10054,6 +10370,10 @@
        "renuncia",
        "menores"
       ]
+     },
+     "attrs": {
+      "sem": 6,
+      "dep": 0
      }
     },
     {
@@ -10140,7 +10460,6 @@
       ],
       "fuera": {
        "seccion": "Clases y cursos",
-       "forma": "fijo",
        "grupos": [
         {
          "k": "nivel",
@@ -10151,7 +10470,8 @@
        "marcas": [
         "renuncia",
         "menores"
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -10172,7 +10492,6 @@
       ],
       "fuera": {
        "seccion": "Fiestas",
-       "forma": "cotiza",
        "grupos": [
         {
          "k": "invitados",
@@ -10183,7 +10502,8 @@
        "marcas": [
         "renuncia",
         "menores"
-       ]
+       ],
+       "forma_lista": "cotiza"
       }
      },
      {
@@ -10199,8 +10519,8 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "unid",
-       "extra": true
+       "extra": true,
+       "forma_lista": "unid"
       }
      },
      {
@@ -10216,8 +10536,8 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "unid",
-       "extra": true
+       "extra": true,
+       "forma_lista": "unid"
       }
      }
     ],
@@ -10342,6 +10662,10 @@
        "renuncia",
        "menores"
       ]
+     },
+     "attrs": {
+      "sem": 6,
+      "dep": 0
      }
     },
     {
@@ -10421,10 +10745,10 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Entradas y pases",
-       "forma": "pack",
        "marcas": [
         "renuncia"
-       ]
+       ],
+       "forma_lista": "pack"
       }
      },
      {
@@ -10445,7 +10769,6 @@
       ],
       "fuera": {
        "seccion": "Clases y cursos",
-       "forma": "fijo",
        "grupos": [
         {
          "k": "duracion",
@@ -10461,7 +10784,8 @@
        "marcas": [
         "renuncia",
         "menores"
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -10482,7 +10806,6 @@
       ],
       "fuera": {
        "seccion": "Fiestas y renta de hielo",
-       "forma": "cotiza",
        "grupos": [
         {
          "k": "invitados",
@@ -10493,7 +10816,8 @@
        "marcas": [
         "renuncia",
         "menores"
-       ]
+       ],
+       "forma_lista": "cotiza"
       }
      },
      {
@@ -10514,8 +10838,8 @@
       ],
       "fuera": {
        "seccion": "Extras",
-       "forma": "unid",
-       "extra": true
+       "extra": true,
+       "forma_lista": "unid"
       }
      }
     ],
@@ -10643,6 +10967,10 @@
        "menores",
        "equipo_incluido"
       ]
+     },
+     "attrs": {
+      "sem": 4,
+      "dep": 0
      }
     },
     {
@@ -10738,8 +11066,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Puede volverse contrato de más de 3 meses y la ley de gimnasios varía por estado; no es claro que baste un texto prudente.",
-       "razon": "Puede volverse contrato de más de 3 meses y la ley de gimnasios varía por estado; no es claro que baste un texto prudente."
+       "porque": "Apagado mientras lo revisa un abogado: puede volverse un contrato de más de 3 meses y la ley de gimnasios cambia por estado; un aviso en la descripción podría no bastar.",
+       "razon": "Puede volverse contrato de más de 3 meses y la ley de gimnasios varía por estado; no es claro que baste un texto prudente.",
+       "porque_interno": "Puede volverse contrato de más de 3 meses y la ley de gimnasios varía por estado; no es claro que baste un texto prudente."
       }
      }
     ],
@@ -10757,10 +11086,10 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Entradas y pases",
-       "forma": "pack",
        "marcas": [
         "renuncia"
-       ]
+       ],
+       "forma_lista": "pack"
       }
      },
      {
@@ -10781,11 +11110,11 @@
       ],
       "fuera": {
        "seccion": "Clases y cursos",
-       "forma": "fijo",
        "marcas": [
         "renuncia"
        ],
-       "alias": "Prueba para asegurar con cuerda"
+       "alias": "Prueba para asegurar con cuerda",
+       "forma_lista": "fijo"
       }
      },
      {
@@ -10806,7 +11135,6 @@
       ],
       "fuera": {
        "seccion": "Fiestas y grupos",
-       "forma": "cotiza",
        "grupos": [
         {
          "k": "invitados",
@@ -10818,7 +11146,8 @@
         "renuncia",
         "equipo_incluido",
         "menores"
-       ]
+       ],
+       "forma_lista": "cotiza"
       }
      },
      {
@@ -10839,8 +11168,8 @@
       ],
       "fuera": {
        "seccion": "Extras",
-       "forma": "unid",
-       "extra": true
+       "extra": true,
+       "forma_lista": "unid"
       }
      }
     ],
@@ -10992,6 +11321,10 @@
       "marcas": [
        "menores"
       ]
+     },
+     "attrs": {
+      "sem": 4,
+      "dep": 0
      }
     }
    ],
@@ -11064,8 +11397,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Puede volverse contrato de más de 3 meses y la ley de gimnasios varía por estado; no es claro que baste un texto prudente.",
-       "razon": "Puede volverse contrato de más de 3 meses y la ley de gimnasios varía por estado; no es claro que baste un texto prudente."
+       "porque": "Apagado mientras lo revisa un abogado: puede volverse un contrato de más de 3 meses y la ley de gimnasios cambia por estado; un aviso en la descripción podría no bastar.",
+       "razon": "Puede volverse contrato de más de 3 meses y la ley de gimnasios varía por estado; no es claro que baste un texto prudente.",
+       "porque_interno": "Puede volverse contrato de más de 3 meses y la ley de gimnasios varía por estado; no es claro que baste un texto prudente."
       }
      },
      {
@@ -11136,8 +11470,9 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Queda entre permiso (licencia de cuidado infantil) y abogado: hay que interpretar si cada estado lo exime o no, son menores y lleva mensualidad del tutor; va al más estricto.",
-       "razon": "Queda entre permiso (licencia de cuidado infantil) y abogado: hay que interpretar si cada estado lo exime o no, son menores y lleva mensualidad del tutor; va al más estricto."
+       "porque": "Apagado mientras lo revisa un abogado: según el estado, un programa después de la escuela puede necesitar licencia de cuidado infantil; además es para menores y lleva una mensualidad que paga el tutor.",
+       "razon": "Queda entre permiso (licencia de cuidado infantil) y abogado: hay que interpretar si cada estado lo exime o no, son menores y lleva mensualidad del tutor; va al más estricto.",
+       "porque_interno": "Queda entre permiso (licencia de cuidado infantil) y abogado: hay que interpretar si cada estado lo exime o no, son menores y lleva mensualidad del tutor; va al más estricto."
       }
      }
     ],
@@ -11160,7 +11495,6 @@
       ],
       "fuera": {
        "seccion": "Fiestas y grupos",
-       "forma": "cotiza",
        "grupos": [
         {
          "k": "invitados",
@@ -11170,7 +11504,8 @@
        ],
        "marcas": [
         "menores"
-       ]
+       ],
+       "forma_lista": "cotiza"
       }
      },
      {
@@ -11191,14 +11526,14 @@
       ],
       "fuera": {
        "seccion": "Fiestas y grupos",
-       "forma": "cotiza",
        "grupos": [
         {
          "k": "invitados",
          "es": "Invitados",
          "en": "Guests"
         }
-       ]
+       ],
+       "forma_lista": "cotiza"
       }
      }
     ],
@@ -11263,6 +11598,10 @@
      "preguntas": [],
      "fuera": {
       "seccion": "Programas"
+     },
+     "attrs": {
+      "sem": 8,
+      "dep": 0
      }
     },
     {
@@ -11278,6 +11617,10 @@
      "preguntas": [],
      "fuera": {
       "seccion": "Programas"
+     },
+     "attrs": {
+      "sem": 12,
+      "dep": 0
      }
     },
     {
@@ -11293,6 +11636,10 @@
      "preguntas": [],
      "fuera": {
       "seccion": "Programas"
+     },
+     "attrs": {
+      "sem": 10,
+      "dep": 0
      }
     },
     {
@@ -11333,6 +11680,10 @@
       "marcas": [
        "menores"
       ]
+     },
+     "attrs": {
+      "sem": 6,
+      "dep": 0
      }
     }
    ],
@@ -11387,14 +11738,14 @@
       ],
       "fuera": {
        "seccion": "Club",
-       "forma": "free",
        "grupos": [
         {
          "k": "nivel",
          "es": "Nivel",
          "en": "Level"
         }
-       ]
+       ],
+       "forma_lista": "free"
       }
      },
      {
@@ -11415,7 +11766,7 @@
       ],
       "fuera": {
        "seccion": "Programas",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       }
      },
      {
@@ -11431,7 +11782,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Carreras",
-       "forma": "evento"
+       "forma_lista": "evento"
       }
      }
     ],
@@ -11493,6 +11844,10 @@
      ],
      "fuera": {
       "seccion": "Cursos y talleres"
+     },
+     "attrs": {
+      "sem": 4,
+      "dep": 0
      }
     },
     {
@@ -11567,14 +11922,14 @@
       ],
       "fuera": {
        "seccion": "Club",
-       "forma": "free",
        "grupos": [
         {
          "k": "nivel",
          "es": "Nivel",
          "en": "Level"
         }
-       ]
+       ],
+       "forma_lista": "free"
       }
      },
      {
@@ -11590,7 +11945,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Cursos y talleres",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       }
      },
      {
@@ -11606,7 +11961,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Cursos y talleres",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       }
      },
      {
@@ -11622,7 +11977,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Eventos",
-       "forma": "evento"
+       "forma_lista": "evento"
       }
      }
     ]
@@ -11813,7 +12168,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Caminatas",
-       "forma": "free",
        "grupos": [
         {
          "k": "nivel",
@@ -11823,7 +12177,8 @@
        ],
        "marcas": [
         "renuncia"
-       ]
+       ],
+       "forma_lista": "free"
       }
      },
      {
@@ -11839,7 +12194,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Salidas y talleres",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       }
      },
      {
@@ -11855,14 +12210,14 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Renta y grupos",
-       "forma": "unid",
        "grupos": [
         {
          "k": "dias_renta",
          "es": "Días de renta",
          "en": "Rental days"
         }
-       ]
+       ],
+       "forma_lista": "unid"
       }
      },
      {
@@ -11883,10 +12238,10 @@
       ],
       "fuera": {
        "seccion": "Renta y grupos",
-       "forma": "cotiza",
        "marcas": [
         "renuncia"
-       ]
+       ],
+       "forma_lista": "cotiza"
       }
      }
     ]
@@ -12044,6 +12399,10 @@
       "marcas": [
        "renuncia"
       ]
+     },
+     "attrs": {
+      "sem": 4,
+      "dep": 0
      }
     }
    ],
@@ -12097,10 +12456,10 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Cursos",
-       "forma": "fijo",
        "marcas": [
         "renuncia"
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -12116,14 +12475,14 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Renta y eventos",
-       "forma": "unid",
        "grupos": [
         {
          "k": "dias_renta",
          "es": "Días de renta",
          "en": "Rental days"
         }
-       ]
+       ],
+       "forma_lista": "unid"
       }
      },
      {
@@ -12139,7 +12498,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Renta y eventos",
-       "forma": "evento"
+       "forma_lista": "evento"
       }
      },
      {
@@ -12155,10 +12514,10 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Renta y eventos",
-       "forma": "cotiza",
        "marcas": [
         "renuncia"
-       ]
+       ],
+       "forma_lista": "cotiza"
       }
      }
     ],
@@ -12200,9 +12559,11 @@
      "fuera": {
       "seccion": "Campo",
       "marcas": [
-       "solo_contacto",
        "18+",
        "renuncia"
+      ],
+      "marcas_porcion_c": [
+       "solo_contacto"
       ]
      }
     },
@@ -12220,9 +12581,11 @@
      "fuera": {
       "seccion": "Campo",
       "marcas": [
-       "solo_contacto",
        "18+",
        "renuncia"
+      ],
+      "marcas_porcion_c": [
+       "solo_contacto"
       ]
      }
     },
@@ -12240,9 +12603,11 @@
      "fuera": {
       "seccion": "Campo",
       "marcas": [
-       "solo_contacto",
        "18+",
        "renuncia"
+      ],
+      "marcas_porcion_c": [
+       "solo_contacto"
       ]
      }
     },
@@ -12260,9 +12625,11 @@
      "fuera": {
       "seccion": "Campo",
       "marcas": [
-       "solo_contacto",
        "18+",
        "renuncia"
+      ],
+      "marcas_porcion_c": [
+       "solo_contacto"
       ]
      }
     }
@@ -12306,13 +12673,15 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Cursos y salidas",
-       "forma": "cotiza",
        "marcas": [
-        "solo_contacto",
         "18+",
         "renuncia",
         "certificado"
-       ]
+       ],
+       "marcas_porcion_c": [
+        "solo_contacto"
+       ],
+       "forma_lista": "cotiza"
       }
      },
      {
@@ -12328,13 +12697,15 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Cursos y salidas",
-       "forma": "cotiza",
        "marcas": [
-        "solo_contacto",
         "18+",
         "renuncia",
         "certificado"
-       ]
+       ],
+       "marcas_porcion_c": [
+        "solo_contacto"
+       ],
+       "forma_lista": "cotiza"
       }
      },
      {
@@ -12350,12 +12721,14 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Cursos y salidas",
-       "forma": "cotiza",
        "marcas": [
-        "solo_contacto",
         "18+",
         "renuncia"
-       ]
+       ],
+       "marcas_porcion_c": [
+        "solo_contacto"
+       ],
+       "forma_lista": "cotiza"
       }
      }
     ]
@@ -12433,6 +12806,10 @@
        "renuncia",
        "menores"
       ]
+     },
+     "attrs": {
+      "sem": 8,
+      "dep": 0
      }
     },
     {
@@ -12526,7 +12903,6 @@
       ],
       "fuera": {
        "seccion": "Paseos",
-       "forma": "fijo",
        "grupos": [
         {
          "k": "duracion",
@@ -12541,7 +12917,8 @@
        ],
        "marcas": [
         "renuncia"
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -12557,7 +12934,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Clases y cursos",
-       "forma": "fijo",
        "grupos": [
         {
          "k": "nivel",
@@ -12573,7 +12949,8 @@
        "marcas": [
         "renuncia",
         "menores"
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -12594,11 +12971,11 @@
       ],
       "fuera": {
        "seccion": "Paseos",
-       "forma": "fijo",
        "marcas": [
         "renuncia",
         "menores"
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -12614,10 +12991,10 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Paseos",
-       "forma": "cotiza",
        "marcas": [
         "renuncia"
-       ]
+       ],
+       "forma_lista": "cotiza"
       }
      },
      {
@@ -12638,7 +13015,6 @@
       ],
       "fuera": {
        "seccion": "Campamentos y fiestas",
-       "forma": "cotiza",
        "grupos": [
         {
          "k": "invitados",
@@ -12649,7 +13025,8 @@
        "marcas": [
         "renuncia",
         "menores"
-       ]
+       ],
+       "forma_lista": "cotiza"
       }
      }
     ],
@@ -12733,6 +13110,10 @@
        "renuncia",
        "menores"
       ]
+     },
+     "attrs": {
+      "sem": 8,
+      "dep": 0
      }
     },
     {
@@ -12831,7 +13212,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Eventos",
-       "forma": "evento"
+       "forma_lista": "evento"
       }
      },
      {
@@ -12847,7 +13228,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Eventos",
-       "forma": "evento"
+       "forma_lista": "evento"
       }
      },
      {
@@ -12863,7 +13244,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Eventos",
-       "forma": "evento"
+       "forma_lista": "evento"
       }
      },
      {
@@ -12884,14 +13265,14 @@
       ],
       "fuera": {
        "seccion": "Asociación y renta",
-       "forma": "cotiza",
        "grupos": [
         {
          "k": "invitados",
          "es": "Invitados",
          "en": "Guests"
         }
-       ]
+       ],
+       "forma_lista": "cotiza"
       }
      }
     ],
@@ -12914,37 +13295,128 @@
    "nivel": {
     "es": "Nivel",
     "en": "Level",
-    "op": "Principiante, Intermedio, Avanzado / Beginner, Intermediate, Advanced"
+    "op": [
+     {
+      "es": "Principiante",
+      "en": "Beginner"
+     },
+     {
+      "es": "Intermedio",
+      "en": "Intermediate"
+     },
+     {
+      "es": "Avanzado",
+      "en": "Advanced"
+     }
+    ]
    },
    "edad": {
     "es": "Edad",
     "en": "Age group",
-    "op": "Niños, Jóvenes, Adultos / Kids, Teens, Adults"
+    "op": [
+     {
+      "es": "Niños",
+      "en": "Kids"
+     },
+     {
+      "es": "Jóvenes",
+      "en": "Teens"
+     },
+     {
+      "es": "Adultos",
+      "en": "Adults"
+     }
+    ]
    },
    "duracion": {
     "es": "Duración",
     "en": "Length",
-    "op": "30 min, 60 min, 90 min"
+    "op": [
+     {
+      "es": "30 min",
+      "en": "30 min"
+     },
+     {
+      "es": "60 min",
+      "en": "60 min"
+     },
+     {
+      "es": "90 min",
+      "en": "90 min"
+     }
+    ]
    },
    "frecuencia": {
     "es": "Clases por semana",
     "en": "Classes per week",
-    "op": "2 por semana, 3 por semana, Ilimitado / 2 per week, 3 per week, Unlimited"
+    "op": [
+     {
+      "es": "2 por semana",
+      "en": "2 per week"
+     },
+     {
+      "es": "3 por semana",
+      "en": "3 per week"
+     },
+     {
+      "es": "Ilimitado",
+      "en": "Unlimited"
+     }
+    ]
    },
    "personas": {
     "es": "Personas",
     "en": "People",
-    "op": "1 persona, 2 personas, 3 o 4 personas / 1 person, 2 people, 3 or 4 people"
+    "op": [
+     {
+      "es": "1 persona",
+      "en": "1 person"
+     },
+     {
+      "es": "2 personas",
+      "en": "2 people"
+     },
+     {
+      "es": "3 o 4 personas",
+      "en": "3 or 4 people"
+     }
+    ]
    },
    "cancha_tipo": {
     "es": "Cancha",
     "en": "Court",
-    "op": "Media cancha, Cancha completa / Half court, Full court"
+    "op": [
+     {
+      "es": "Media cancha",
+      "en": "Half court"
+     },
+     {
+      "es": "Cancha completa",
+      "en": "Full court"
+     }
+    ]
    },
    "invitados": {
     "es": "Invitados",
     "en": "Guests",
-    "op": "Hasta 10, 11 a 20, 21 a 30, Más de 30 / Up to 10, 11 to 20, 21 to 30, More than 30"
+    "op": [
+     {
+      "es": "Hasta 10",
+      "en": "Up to 10"
+     },
+     {
+      "es": "11 a 20",
+      "en": "11 to 20"
+     },
+     {
+      "es": "21 a 30",
+      "en": "21 to 30"
+     },
+     {
+      "es": "Más de 30",
+      "en": "More than 30"
+     }
+    ]
    },
    "cantidad": {
     "es": "Cantidad",
@@ -13055,7 +13527,7 @@
      },
      {
       "es": "Con carrito",
-      "en": "With a cart"
+      "en": "Riding in a cart"
      }
     ]
    },
@@ -13101,13 +13573,32 @@
     "op": [
      {
       "es": "Llevo mi equipo",
-      "en": "I bring my own gear"
+      "en": "I'll bring my own gear"
      },
      {
       "es": "Rentar equipo",
       "en": "Rent gear"
      }
     ]
+   },
+   "cantidad__24_juego_individual": {
+    "es": "Cantidad",
+    "en": "Quantity",
+    "op": [
+     {
+      "es": "1 juego",
+      "en": "1 game"
+     },
+     {
+      "es": "2 juegos",
+      "en": "2 games"
+     },
+     {
+      "es": "3 juegos",
+      "en": "3 games"
+     }
+    ],
+    "de": "cantidad"
    }
   },
   "marcas": {

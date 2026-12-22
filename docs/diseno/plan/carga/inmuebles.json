@@ -115,7 +115,7 @@
       ],
       "fuera": {
        "seccion": "Comprar",
-       "forma": "gratis"
+       "forma_lista": "gratis"
       }
      },
      {
@@ -140,10 +140,10 @@
       ],
       "fuera": {
        "seccion": "Vender",
-       "forma": "gratis",
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "gratis"
       }
      },
      {
@@ -164,10 +164,10 @@
       ],
       "fuera": {
        "seccion": "Comprar",
-       "forma": "gratis",
        "marcas": [
         "informacion"
-       ]
+       ],
+       "forma_lista": "gratis"
       }
      },
      {
@@ -192,7 +192,7 @@
       ],
       "fuera": {
        "seccion": "Comprar",
-       "forma": "gratis"
+       "forma_lista": "gratis"
       }
      },
      {
@@ -217,7 +217,7 @@
       ],
       "fuera": {
        "seccion": "Rentar e invertir",
-       "forma": "gratis"
+       "forma_lista": "gratis"
       }
      },
      {
@@ -238,10 +238,10 @@
       ],
       "fuera": {
        "seccion": "Comprar",
-       "forma": "cons",
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "cons"
       }
      },
      {
@@ -262,7 +262,7 @@
       ],
       "fuera": {
        "seccion": "Vender",
-       "forma": "cons"
+       "forma_lista": "cons"
       }
      },
      {
@@ -287,10 +287,10 @@
       ],
       "fuera": {
        "seccion": "Vender",
-       "forma": "cotiza",
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "cotiza"
       }
      },
      {
@@ -311,10 +311,10 @@
       ],
       "fuera": {
        "seccion": "Rentar e invertir",
-       "forma": "cons",
        "marcas": [
         "informacion"
-       ]
+       ],
+       "forma_lista": "cons"
       }
      },
      {
@@ -339,10 +339,10 @@
       ],
       "fuera": {
        "seccion": "Rentar e invertir",
-       "forma": "cons",
        "marcas": [
         "informacion"
-       ]
+       ],
+       "forma_lista": "cons"
       }
      }
     ],
@@ -425,7 +425,7 @@
       ],
       "fuera": {
        "seccion": "Comprar",
-       "forma": "gratis"
+       "forma_lista": "gratis"
       }
      },
      {
@@ -450,7 +450,7 @@
       ],
       "fuera": {
        "seccion": "Comprar",
-       "forma": "gratis"
+       "forma_lista": "gratis"
       }
      },
      {
@@ -466,10 +466,10 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Comprar",
-       "forma": "cons",
        "marcas": [
         "informacion"
-       ]
+       ],
+       "forma_lista": "cons"
       }
      },
      {
@@ -494,10 +494,10 @@
       ],
       "fuera": {
        "seccion": "Vender",
-       "forma": "gratis",
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "gratis"
       }
      },
      {
@@ -513,10 +513,10 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Comprar",
-       "forma": "cons",
        "marcas": [
         "informacion"
-       ]
+       ],
+       "forma_lista": "cons"
       }
      },
      {
@@ -537,10 +537,10 @@
       ],
       "fuera": {
        "seccion": "Comprar",
-       "forma": "gratis",
        "marcas": [
         "informacion"
-       ]
+       ],
+       "forma_lista": "gratis"
       }
      },
      {
@@ -556,10 +556,10 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Comprar",
-       "forma": "cons",
        "marcas": [
         "informacion"
-       ]
+       ],
+       "forma_lista": "cons"
       }
      },
      {
@@ -584,7 +584,7 @@
       ],
       "fuera": {
        "seccion": "Rentar e invertir",
-       "forma": "gratis"
+       "forma_lista": "gratis"
       }
      },
      {
@@ -605,10 +605,10 @@
       ],
       "fuera": {
        "seccion": "Comprar",
-       "forma": "cons",
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "cons"
       }
      },
      {
@@ -633,10 +633,10 @@
       ],
       "fuera": {
        "seccion": "Rentar e invertir",
-       "forma": "cons",
        "marcas": [
         "informacion"
-       ]
+       ],
+       "forma_lista": "cons"
       }
      }
     ],
@@ -715,7 +715,7 @@
       ],
       "fuera": {
        "seccion": "Primeros pasos",
-       "forma": "gratis"
+       "forma_lista": "gratis"
       }
      },
      {
@@ -740,7 +740,7 @@
       ],
       "fuera": {
        "seccion": "Primeros pasos",
-       "forma": "gratis"
+       "forma_lista": "gratis"
       }
      },
      {
@@ -756,10 +756,10 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Primeros pasos",
-       "forma": "cons",
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "cons"
       }
      },
      {
@@ -775,7 +775,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Primeros pasos",
-       "forma": "gratis"
+       "forma_lista": "gratis"
       }
      },
      {
@@ -796,10 +796,10 @@
       ],
       "fuera": {
        "seccion": "Oferta y negociación",
-       "forma": "cons",
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "cons"
       }
      },
      {
@@ -815,10 +815,10 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Oferta y negociación",
-       "forma": "cons",
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "cons"
       }
      },
      {
@@ -834,10 +834,10 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Oferta y negociación",
-       "forma": "cons",
        "marcas": [
         "informacion"
-       ]
+       ],
+       "forma_lista": "cons"
       }
      },
      {
@@ -858,10 +858,10 @@
       ],
       "fuera": {
        "seccion": "Oferta y negociación",
-       "forma": "gratis",
        "marcas": [
         "informacion"
-       ]
+       ],
+       "forma_lista": "gratis"
       }
      },
      {
@@ -877,7 +877,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Hasta el cierre",
-       "forma": "cons"
+       "forma_lista": "cons"
       }
      },
      {
@@ -893,7 +893,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Hasta el cierre",
-       "forma": "cons"
+       "forma_lista": "cons"
       }
      }
     ],
@@ -971,10 +971,10 @@
       ],
       "fuera": {
        "seccion": "Antes de vender",
-       "forma": "gratis",
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "gratis"
       }
      },
      {
@@ -995,7 +995,7 @@
       ],
       "fuera": {
        "seccion": "Antes de vender",
-       "forma": "cons"
+       "forma_lista": "cons"
       }
      },
      {
@@ -1011,10 +1011,10 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Antes de vender",
-       "forma": "cons",
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "cons"
       }
      },
      {
@@ -1035,7 +1035,7 @@
       ],
       "fuera": {
        "seccion": "Antes de vender",
-       "forma": "cons"
+       "forma_lista": "cons"
       }
      },
      {
@@ -1051,7 +1051,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Publicar y mostrar",
-       "forma": "cons"
+       "forma_lista": "cons"
       }
      },
      {
@@ -1067,7 +1067,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Publicar y mostrar",
-       "forma": "cons"
+       "forma_lista": "cons"
       }
      },
      {
@@ -1083,10 +1083,10 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Ofertas y cierre",
-       "forma": "cons",
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "cons"
       }
      },
      {
@@ -1102,10 +1102,10 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Ofertas y cierre",
-       "forma": "cons",
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "cons"
       }
      },
      {
@@ -1121,10 +1121,10 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Ofertas y cierre",
-       "forma": "gratis",
        "marcas": [
         "informacion"
-       ]
+       ],
+       "forma_lista": "gratis"
       }
      },
      {
@@ -1145,10 +1145,10 @@
       ],
       "fuera": {
        "seccion": "Ofertas y cierre",
-       "forma": "cons",
        "marcas": [
         "informacion"
-       ]
+       ],
+       "forma_lista": "cons"
       }
      }
     ],
@@ -1228,10 +1228,10 @@
       ],
       "fuera": {
        "seccion": "Primeros pasos",
-       "forma": "gratis",
        "marcas": [
         "informacion"
-       ]
+       ],
+       "forma_lista": "gratis"
       }
      },
      {
@@ -1247,10 +1247,10 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Primeros pasos",
-       "forma": "gratis",
        "marcas": [
         "informacion"
-       ]
+       ],
+       "forma_lista": "gratis"
       }
      },
      {
@@ -1271,10 +1271,10 @@
       ],
       "fuera": {
        "seccion": "Primeros pasos",
-       "forma": "gratis",
        "marcas": [
         "informacion"
-       ]
+       ],
+       "forma_lista": "gratis"
       }
      },
      {
@@ -1295,10 +1295,10 @@
       ],
       "fuera": {
        "seccion": "Programas",
-       "forma": "gratis",
        "marcas": [
         "informacion"
-       ]
+       ],
+       "forma_lista": "gratis"
       }
      },
      {
@@ -1314,10 +1314,10 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Preparación",
-       "forma": "cons",
        "marcas": [
         "informacion"
-       ]
+       ],
+       "forma_lista": "cons"
       }
      },
      {
@@ -1333,7 +1333,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Preparación",
-       "forma": "gratis",
        "marcas": [
         "informacion"
        ],
@@ -1342,7 +1341,8 @@
          "ambito": "US",
          "regla": "Consejero de vivienda certificado por HUD (Departamento de Vivienda y Desarrollo Urbano, federal)."
         }
-       ]
+       ],
+       "forma_lista": "gratis"
       }
      },
      {
@@ -1358,10 +1358,10 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Preparación",
-       "forma": "cons",
        "marcas": [
         "informacion"
-       ]
+       ],
+       "forma_lista": "cons"
       }
      },
      {
@@ -1377,7 +1377,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Programas",
-       "forma": "cons",
        "marcas": [
         "informacion"
        ],
@@ -1394,7 +1393,8 @@
           }
          }
         }
-       ]
+       ],
+       "forma_lista": "cons"
       }
      }
     ],
@@ -1478,7 +1478,6 @@
       ],
       "fuera": {
        "seccion": "Precalificación",
-       "forma": "gratis",
        "marcas": [
         "licencia"
        ],
@@ -1487,7 +1486,8 @@
          "ambito": "US",
          "regla": "ITIN: número de identificación fiscal que emite el IRS (federal)."
         }
-       ]
+       ],
+       "forma_lista": "gratis"
       }
      },
      {
@@ -1508,10 +1508,10 @@
       ],
       "fuera": {
        "seccion": "Precalificación",
-       "forma": "gratis",
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "gratis"
       }
      },
      {
@@ -1527,10 +1527,10 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Precalificación",
-       "forma": "gratis",
        "marcas": [
         "informacion"
-       ]
+       ],
+       "forma_lista": "gratis"
       }
      },
      {
@@ -1551,10 +1551,10 @@
       ],
       "fuera": {
        "seccion": "Opciones de préstamo",
-       "forma": "cons",
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "cons"
       }
      },
      {
@@ -1570,7 +1570,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Opciones de préstamo",
-       "forma": "cons",
        "marcas": [
         "licencia"
        ],
@@ -1579,7 +1578,8 @@
          "ambito": "US",
          "regla": "ITIN: número de identificación fiscal que emite el IRS (federal)."
         }
-       ]
+       ],
+       "forma_lista": "cons"
       }
      },
      {
@@ -1600,10 +1600,10 @@
       ],
       "fuera": {
        "seccion": "Opciones de préstamo",
-       "forma": "cons",
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "cons"
       }
      },
      {
@@ -1624,10 +1624,10 @@
       ],
       "fuera": {
        "seccion": "Preparación",
-       "forma": "gratis",
        "marcas": [
         "informacion"
-       ]
+       ],
+       "forma_lista": "gratis"
       }
      },
      {
@@ -1643,10 +1643,10 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Preparación",
-       "forma": "cons",
        "marcas": [
         "informacion"
-       ]
+       ],
+       "forma_lista": "cons"
       }
      }
     ],
@@ -1727,10 +1727,10 @@
       ],
       "fuera": {
        "seccion": "Precalificación",
-       "forma": "gratis",
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "gratis"
       }
      },
      {
@@ -1751,10 +1751,10 @@
       ],
       "fuera": {
        "seccion": "Precalificación",
-       "forma": "gratis",
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "gratis"
       }
      },
      {
@@ -1770,10 +1770,10 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Precalificación",
-       "forma": "cons",
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "cons"
       }
      },
      {
@@ -1789,10 +1789,10 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Precalificación",
-       "forma": "gratis",
        "marcas": [
         "informacion"
-       ]
+       ],
+       "forma_lista": "gratis"
       }
      },
      {
@@ -1808,7 +1808,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Opciones de préstamo",
-       "forma": "cons",
        "marcas": [
         "informacion"
        ],
@@ -1825,7 +1824,8 @@
          "ambito": "US",
          "regla": "Préstamos de vivienda rural del USDA (Departamento de Agricultura, federal)."
         }
-       ]
+       ],
+       "forma_lista": "cons"
       }
      },
      {
@@ -1846,10 +1846,10 @@
       ],
       "fuera": {
        "seccion": "Opciones de préstamo",
-       "forma": "cons",
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "cons"
       }
      },
      {
@@ -1870,10 +1870,10 @@
       ],
       "fuera": {
        "seccion": "Opciones de préstamo",
-       "forma": "gratis",
        "marcas": [
         "informacion"
-       ]
+       ],
+       "forma_lista": "gratis"
       }
      },
      {
@@ -1889,10 +1889,10 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Preparación",
-       "forma": "cons",
        "marcas": [
         "informacion"
-       ]
+       ],
+       "forma_lista": "cons"
       }
      }
     ],
@@ -1961,10 +1961,10 @@
       ],
       "fuera": {
        "seccion": "Programas",
-       "forma": "gratis",
        "marcas": [
         "informacion"
-       ]
+       ],
+       "forma_lista": "gratis"
       }
      },
      {
@@ -1980,10 +1980,10 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Programas",
-       "forma": "gratis",
        "marcas": [
         "informacion"
-       ]
+       ],
+       "forma_lista": "gratis"
       }
      },
      {
@@ -2004,10 +2004,10 @@
       ],
       "fuera": {
        "seccion": "Programas",
-       "forma": "cons",
        "marcas": [
         "informacion"
-       ]
+       ],
+       "forma_lista": "cons"
       }
      },
      {
@@ -2023,7 +2023,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Apoyo",
-       "forma": "gratis",
        "marcas": [
         "informacion"
        ],
@@ -2032,7 +2031,8 @@
          "ambito": "US",
          "regla": "Consejero de vivienda certificado por HUD (Departamento de Vivienda y Desarrollo Urbano, federal)."
         }
-       ]
+       ],
+       "forma_lista": "gratis"
       }
      },
      {
@@ -2048,10 +2048,10 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Apoyo",
-       "forma": "gratis",
        "marcas": [
         "informacion"
-       ]
+       ],
+       "forma_lista": "gratis"
       }
      },
      {
@@ -2072,10 +2072,10 @@
       ],
       "fuera": {
        "seccion": "Apoyo",
-       "forma": "cons",
        "marcas": [
         "informacion"
-       ]
+       ],
+       "forma_lista": "cons"
       }
      },
      {
@@ -2091,7 +2091,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Programas",
-       "forma": "cons",
        "marcas": [
         "informacion"
        ],
@@ -2108,7 +2107,8 @@
           }
          }
         }
-       ]
+       ],
+       "forma_lista": "cons"
       }
      }
     ],
@@ -2187,11 +2187,11 @@
       ],
       "fuera": {
        "seccion": "Comprar",
-       "forma": "gratis",
        "marcas": [
         "informacion"
        ],
-       "alias": "primera casa"
+       "alias": "primera casa",
+       "forma_lista": "gratis"
       }
      },
      {
@@ -2216,7 +2216,7 @@
       ],
       "fuera": {
        "seccion": "Comprar",
-       "forma": "gratis"
+       "forma_lista": "gratis"
       }
      },
      {
@@ -2237,10 +2237,10 @@
       ],
       "fuera": {
        "seccion": "Comprar",
-       "forma": "cons",
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "cons"
       }
      },
      {
@@ -2261,10 +2261,10 @@
       ],
       "fuera": {
        "seccion": "Comprar",
-       "forma": "gratis",
        "marcas": [
         "informacion"
-       ]
+       ],
+       "forma_lista": "gratis"
       }
      },
      {
@@ -2285,10 +2285,10 @@
       ],
       "fuera": {
        "seccion": "Comprar",
-       "forma": "cons",
        "marcas": [
         "informacion"
-       ]
+       ],
+       "forma_lista": "cons"
       }
      },
      {
@@ -2313,10 +2313,10 @@
       ],
       "fuera": {
        "seccion": "Vender",
-       "forma": "gratis",
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "gratis"
       }
      },
      {
@@ -2341,10 +2341,10 @@
       ],
       "fuera": {
        "seccion": "Vender",
-       "forma": "cotiza",
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "cotiza"
       }
      }
     ],
@@ -2417,11 +2417,11 @@
       ],
       "fuera": {
        "seccion": "Comprar",
-       "forma": "gratis",
        "marcas": [
         "informacion"
        ],
-       "alias": "primera casa"
+       "alias": "primera casa",
+       "forma_lista": "gratis"
       }
      },
      {
@@ -2446,7 +2446,7 @@
       ],
       "fuera": {
        "seccion": "Comprar",
-       "forma": "gratis"
+       "forma_lista": "gratis"
       }
      },
      {
@@ -2467,11 +2467,11 @@
       ],
       "fuera": {
        "seccion": "Comprar",
-       "forma": "cons",
        "marcas": [
         "informacion"
        ],
-       "alias": "HOA"
+       "alias": "HOA",
+       "forma_lista": "cons"
       }
      },
      {
@@ -2492,10 +2492,10 @@
       ],
       "fuera": {
        "seccion": "Comprar",
-       "forma": "cons",
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "cons"
       }
      },
      {
@@ -2516,10 +2516,10 @@
       ],
       "fuera": {
        "seccion": "Comprar",
-       "forma": "gratis",
        "marcas": [
         "informacion"
-       ]
+       ],
+       "forma_lista": "gratis"
       }
      },
      {
@@ -2544,10 +2544,10 @@
       ],
       "fuera": {
        "seccion": "Vender",
-       "forma": "gratis",
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "gratis"
       }
      }
     ]
@@ -2611,7 +2611,7 @@
       ],
       "fuera": {
        "seccion": "Antes de comprar",
-       "forma": "gratis"
+       "forma_lista": "gratis"
       }
      },
      {
@@ -2627,7 +2627,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Antes de comprar",
-       "forma": "cons"
+       "forma_lista": "cons"
       }
      },
      {
@@ -2648,7 +2648,7 @@
       ],
       "fuera": {
        "seccion": "Antes de comprar",
-       "forma": "cons"
+       "forma_lista": "cons"
       }
      },
      {
@@ -2669,10 +2669,10 @@
       ],
       "fuera": {
        "seccion": "Antes de comprar",
-       "forma": "gratis",
        "marcas": [
         "informacion"
-       ]
+       ],
+       "forma_lista": "gratis"
       }
      },
      {
@@ -2688,7 +2688,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Durante la obra",
-       "forma": "cons"
+       "forma_lista": "cons"
       }
      },
      {
@@ -2709,7 +2709,7 @@
       ],
       "fuera": {
        "seccion": "Durante la obra",
-       "forma": "gratis"
+       "forma_lista": "gratis"
       }
      },
      {
@@ -2730,7 +2730,7 @@
       ],
       "fuera": {
        "seccion": "Durante la obra",
-       "forma": "gratis"
+       "forma_lista": "gratis"
       }
      }
     ]
@@ -2789,10 +2789,10 @@
       ],
       "fuera": {
        "seccion": "Compra e inversión",
-       "forma": "cons",
        "marcas": [
         "informacion"
-       ]
+       ],
+       "forma_lista": "cons"
       }
      },
      {
@@ -2817,7 +2817,7 @@
       ],
       "fuera": {
        "seccion": "Compra e inversión",
-       "forma": "gratis"
+       "forma_lista": "gratis"
       }
      },
      {
@@ -2838,10 +2838,10 @@
       ],
       "fuera": {
        "seccion": "Compra e inversión",
-       "forma": "cons",
        "marcas": [
         "informacion"
-       ]
+       ],
+       "forma_lista": "cons"
       }
      },
      {
@@ -2862,10 +2862,10 @@
       ],
       "fuera": {
        "seccion": "Compra e inversión",
-       "forma": "cons",
        "marcas": [
         "informacion"
-       ]
+       ],
+       "forma_lista": "cons"
       }
      },
      {
@@ -2886,10 +2886,10 @@
       ],
       "fuera": {
        "seccion": "Compra e inversión",
-       "forma": "cons",
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "cons"
       }
      },
      {
@@ -2910,10 +2910,10 @@
       ],
       "fuera": {
        "seccion": "Compra e inversión",
-       "forma": "gratis",
        "marcas": [
         "informacion"
-       ]
+       ],
+       "forma_lista": "gratis"
       }
      }
     ]
@@ -2975,7 +2975,7 @@
       ],
       "fuera": {
        "seccion": "Compra de terreno",
-       "forma": "gratis"
+       "forma_lista": "gratis"
       }
      },
      {
@@ -3000,10 +3000,10 @@
       ],
       "fuera": {
        "seccion": "Compra de terreno",
-       "forma": "cons",
        "marcas": [
         "informacion"
-       ]
+       ],
+       "forma_lista": "cons"
       }
      },
      {
@@ -3024,10 +3024,10 @@
       ],
       "fuera": {
        "seccion": "Compra de terreno",
-       "forma": "cons",
        "marcas": [
         "informacion"
-       ]
+       ],
+       "forma_lista": "cons"
       }
      },
      {
@@ -3048,10 +3048,10 @@
       ],
       "fuera": {
        "seccion": "Compra de terreno",
-       "forma": "cons",
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "cons"
       }
      },
      {
@@ -3072,7 +3072,7 @@
       ],
       "fuera": {
        "seccion": "Compra de terreno",
-       "forma": "cons"
+       "forma_lista": "cons"
       }
      }
     ]
@@ -3134,8 +3134,8 @@
       ],
       "fuera": {
        "seccion": "Compra rural",
-       "forma": "gratis",
-       "alias": "rancho"
+       "alias": "rancho",
+       "forma_lista": "gratis"
       }
      },
      {
@@ -3156,10 +3156,10 @@
       ],
       "fuera": {
        "seccion": "Compra rural",
-       "forma": "cons",
        "marcas": [
         "informacion"
-       ]
+       ],
+       "forma_lista": "cons"
       }
      },
      {
@@ -3180,10 +3180,10 @@
       ],
       "fuera": {
        "seccion": "Compra rural",
-       "forma": "cons",
        "marcas": [
         "informacion"
-       ]
+       ],
+       "forma_lista": "cons"
       }
      },
      {
@@ -3204,7 +3204,6 @@
       ],
       "fuera": {
        "seccion": "Compra rural",
-       "forma": "cons",
        "marcas": [
         "informacion"
        ],
@@ -3219,7 +3218,8 @@
           }
          }
         }
-       ]
+       ],
+       "forma_lista": "cons"
       }
      },
      {
@@ -3240,10 +3240,10 @@
       ],
       "fuera": {
        "seccion": "Compra rural",
-       "forma": "cons",
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "cons"
       }
      }
     ]
@@ -3316,8 +3316,8 @@
       ],
       "fuera": {
        "seccion": "Comprar",
-       "forma": "gratis",
-       "alias": "trailer"
+       "alias": "trailer",
+       "forma_lista": "gratis"
       }
      },
      {
@@ -3338,10 +3338,10 @@
       ],
       "fuera": {
        "seccion": "Comprar",
-       "forma": "cons",
        "marcas": [
         "informacion"
-       ]
+       ],
+       "forma_lista": "cons"
       }
      },
      {
@@ -3362,10 +3362,10 @@
       ],
       "fuera": {
        "seccion": "Comprar",
-       "forma": "cons",
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "cons"
       }
      },
      {
@@ -3381,10 +3381,10 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Comprar",
-       "forma": "cons",
        "marcas": [
         "informacion"
-       ]
+       ],
+       "forma_lista": "cons"
       }
      },
      {
@@ -3409,7 +3409,7 @@
       ],
       "fuera": {
        "seccion": "Comprar",
-       "forma": "cotiza"
+       "forma_lista": "cotiza"
       }
      },
      {
@@ -3434,10 +3434,10 @@
       ],
       "fuera": {
        "seccion": "Vender",
-       "forma": "cotiza",
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "cotiza"
       }
      }
     ],
@@ -3507,10 +3507,10 @@
       ],
       "fuera": {
        "seccion": "Lotes y parque",
-       "forma": "cons",
        "marcas": [
         "informacion"
-       ]
+       ],
+       "forma_lista": "cons"
       }
      },
      {
@@ -3531,7 +3531,7 @@
       ],
       "fuera": {
        "seccion": "Lotes y parque",
-       "forma": "cons"
+       "forma_lista": "cons"
       }
      },
      {
@@ -3547,10 +3547,10 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Lotes y parque",
-       "forma": "cons",
        "marcas": [
         "informacion"
-       ]
+       ],
+       "forma_lista": "cons"
       }
      },
      {
@@ -3566,10 +3566,10 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Lotes y parque",
-       "forma": "cons",
        "marcas": [
         "informacion"
-       ]
+       ],
+       "forma_lista": "cons"
       }
      },
      {
@@ -3594,7 +3594,7 @@
       ],
       "fuera": {
        "seccion": "Lotes y parque",
-       "forma": "cotiza"
+       "forma_lista": "cotiza"
       }
      }
     ]
@@ -3666,7 +3666,7 @@
       ],
       "fuera": {
        "seccion": "Búsqueda y solicitud",
-       "forma": "gratis"
+       "forma_lista": "gratis"
       }
      },
      {
@@ -3687,7 +3687,7 @@
       ],
       "fuera": {
        "seccion": "Búsqueda y solicitud",
-       "forma": "cons"
+       "forma_lista": "cons"
       }
      },
      {
@@ -3703,10 +3703,10 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Contrato y mudanza",
-       "forma": "cons",
        "marcas": [
         "informacion"
-       ]
+       ],
+       "forma_lista": "cons"
       }
      },
      {
@@ -3722,7 +3722,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Contrato y mudanza",
-       "forma": "insp"
+       "forma_lista": "insp"
       }
      },
      {
@@ -3738,7 +3738,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Contrato y mudanza",
-       "forma": "gratis"
+       "forma_lista": "gratis"
       }
      },
      {
@@ -3754,7 +3754,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Contrato y mudanza",
-       "forma": "cons"
+       "forma_lista": "cons"
       }
      }
     ]
@@ -3823,7 +3823,7 @@
       ],
       "fuera": {
        "seccion": "Búsqueda y solicitud",
-       "forma": "gratis"
+       "forma_lista": "gratis"
       }
      },
      {
@@ -3844,7 +3844,7 @@
       ],
       "fuera": {
        "seccion": "Búsqueda y solicitud",
-       "forma": "cons"
+       "forma_lista": "cons"
       }
      },
      {
@@ -3860,10 +3860,10 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Contrato y mudanza",
-       "forma": "cons",
        "marcas": [
         "informacion"
-       ]
+       ],
+       "forma_lista": "cons"
       }
      },
      {
@@ -3879,7 +3879,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Contrato y mudanza",
-       "forma": "insp"
+       "forma_lista": "insp"
       }
      },
      {
@@ -3895,7 +3895,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Contrato y mudanza",
-       "forma": "gratis"
+       "forma_lista": "gratis"
       }
      },
      {
@@ -3911,7 +3911,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Contrato y mudanza",
-       "forma": "cons"
+       "forma_lista": "cons"
       }
      }
     ]
@@ -3981,7 +3981,7 @@
       ],
       "fuera": {
        "seccion": "Búsqueda",
-       "forma": "gratis"
+       "forma_lista": "gratis"
       }
      },
      {
@@ -3997,10 +3997,10 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Contrato y mudanza",
-       "forma": "cons",
        "marcas": [
         "informacion"
-       ]
+       ],
+       "forma_lista": "cons"
       }
      },
      {
@@ -4016,7 +4016,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Contrato y mudanza",
-       "forma": "insp"
+       "forma_lista": "insp"
       }
      },
      {
@@ -4032,7 +4032,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Contrato y mudanza",
-       "forma": "gratis"
+       "forma_lista": "gratis"
       }
      }
     ]
@@ -4109,7 +4109,7 @@
       ],
       "fuera": {
        "seccion": "Búsqueda",
-       "forma": "gratis"
+       "forma_lista": "gratis"
       }
      },
      {
@@ -4125,10 +4125,10 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Convivencia",
-       "forma": "cons",
        "marcas": [
         "informacion"
-       ]
+       ],
+       "forma_lista": "cons"
       }
      },
      {
@@ -4144,10 +4144,10 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Contrato y mudanza",
-       "forma": "cons",
        "marcas": [
         "informacion"
-       ]
+       ],
+       "forma_lista": "cons"
       }
      },
      {
@@ -4163,7 +4163,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Contrato y mudanza",
-       "forma": "insp"
+       "forma_lista": "insp"
       }
      },
      {
@@ -4179,7 +4179,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Contrato y mudanza",
-       "forma": "gratis"
+       "forma_lista": "gratis"
       }
      }
     ],
@@ -4262,7 +4262,7 @@
       ],
       "fuera": {
        "seccion": "Estadía",
-       "forma": "gratis"
+       "forma_lista": "gratis"
       }
      },
      {
@@ -4278,7 +4278,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Estadía",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       }
      },
      {
@@ -4294,7 +4294,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Llegada y salida",
-       "forma": "insp"
+       "forma_lista": "insp"
       }
      },
      {
@@ -4310,8 +4310,8 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "fijo",
-       "extra": true
+       "extra": true,
+       "forma_lista": "fijo"
       }
      },
      {
@@ -4327,8 +4327,8 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "fijo",
-       "extra": true
+       "extra": true,
+       "forma_lista": "fijo"
       }
      }
     ]
@@ -4401,14 +4401,14 @@
       ],
       "fuera": {
        "seccion": "Búsqueda",
-       "forma": "gratis",
        "alias": "voucher, vale de vivienda",
        "normas": [
         {
          "ambito": "US",
          "regla": "Section 8: programa federal de vales de vivienda (HUD) administrado por las autoridades de vivienda."
         }
-       ]
+       ],
+       "forma_lista": "gratis"
       }
      },
      {
@@ -4424,7 +4424,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Programa Section 8",
-       "forma": "cons",
        "marcas": [
         "informacion"
        ],
@@ -4433,7 +4432,8 @@
          "ambito": "US",
          "regla": "Section 8: programa federal de vales de vivienda (HUD) administrado por las autoridades de vivienda."
         }
-       ]
+       ],
+       "forma_lista": "cons"
       }
      },
      {
@@ -4449,7 +4449,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Programa Section 8",
-       "forma": "fijo",
        "marcas": [
         "informacion"
        ],
@@ -4458,7 +4457,8 @@
          "ambito": "US",
          "regla": "Section 8: programa federal de vales de vivienda (HUD) administrado por las autoridades de vivienda."
         }
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -4474,13 +4474,13 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Programa Section 8",
-       "forma": "insp",
        "normas": [
         {
          "ambito": "US",
          "regla": "Section 8: programa federal de vales de vivienda (HUD) administrado por las autoridades de vivienda."
         }
-       ]
+       ],
+       "forma_lista": "insp"
       }
      },
      {
@@ -4496,10 +4496,10 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Contrato y mudanza",
-       "forma": "cons",
        "marcas": [
         "informacion"
-       ]
+       ],
+       "forma_lista": "cons"
       }
      }
     ]
@@ -4561,7 +4561,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Información",
-       "forma": "cons",
        "marcas": [
         "informacion"
        ],
@@ -4570,7 +4569,8 @@
          "ambito": "US",
          "regla": "Exención federal de la ley de vivienda justa para comunidades de adultos mayores (62 años o más)."
         }
-       ]
+       ],
+       "forma_lista": "cons"
       }
      },
      {
@@ -4586,10 +4586,10 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Información",
-       "forma": "cons",
        "marcas": [
         "informacion"
-       ]
+       ],
+       "forma_lista": "cons"
       }
      },
      {
@@ -4610,7 +4610,7 @@
       ],
       "fuera": {
        "seccion": "Solicitud y contrato",
-       "forma": "cons"
+       "forma_lista": "cons"
       }
      },
      {
@@ -4626,10 +4626,10 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Solicitud y contrato",
-       "forma": "cons",
        "marcas": [
         "informacion"
-       ]
+       ],
+       "forma_lista": "cons"
       }
      }
     ],
@@ -4705,10 +4705,10 @@
       ],
       "fuera": {
        "seccion": "Opción a compra",
-       "forma": "cons",
        "marcas": [
         "informacion"
-       ]
+       ],
+       "forma_lista": "cons"
       }
      },
      {
@@ -4724,7 +4724,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Opción a compra",
-       "forma": "gratis"
+       "forma_lista": "gratis"
       }
      },
      {
@@ -4740,7 +4740,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Opción a compra",
-       "forma": "gratis",
        "marcas": [
         "informacion"
        ],
@@ -4749,7 +4748,8 @@
          "ambito": "US",
          "regla": "Consejero de vivienda certificado por HUD (Departamento de Vivienda y Desarrollo Urbano, federal)."
         }
-       ]
+       ],
+       "forma_lista": "gratis"
       }
      },
      {
@@ -4765,7 +4765,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Opción a compra",
-       "forma": "gratis"
+       "forma_lista": "gratis"
       }
      },
      {
@@ -4786,10 +4786,10 @@
       ],
       "fuera": {
        "seccion": "Opción a compra",
-       "forma": "gratis",
        "marcas": [
         "informacion"
-       ]
+       ],
+       "forma_lista": "gratis"
       }
      }
     ],
@@ -4807,10 +4807,10 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Opción a compra",
-       "forma": "cons",
        "marcas": [
         "informacion"
-       ]
+       ],
+       "forma_lista": "cons"
       },
       "control": {
        "grupo": "abogado",
@@ -4884,7 +4884,6 @@
       ],
       "fuera": {
        "seccion": "Avalúos",
-       "forma": "desde",
        "grupos": [
         {
          "k": "tipo_prop",
@@ -4900,7 +4899,8 @@
        "marcas": [
         "licencia"
        ],
-       "alias": "tasación"
+       "alias": "tasación",
+       "forma_lista": "desde"
       }
      },
      {
@@ -4925,7 +4925,6 @@
       ],
       "fuera": {
        "seccion": "Avalúos",
-       "forma": "desde",
        "grupos": [
         {
          "k": "tipo_prop",
@@ -4940,7 +4939,8 @@
        ],
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -4961,7 +4961,6 @@
       ],
       "fuera": {
        "seccion": "Avalúos",
-       "forma": "desde",
        "grupos": [
         {
          "k": "tipo_prop",
@@ -4976,7 +4975,8 @@
        ],
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -5001,7 +5001,6 @@
       ],
       "fuera": {
        "seccion": "Avalúos",
-       "forma": "desde",
        "grupos": [
         {
          "k": "tipo_prop",
@@ -5016,7 +5015,8 @@
        ],
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -5037,7 +5037,6 @@
       ],
       "fuera": {
        "seccion": "Avalúos",
-       "forma": "desde",
        "grupos": [
         {
          "k": "tipo_prop",
@@ -5052,7 +5051,8 @@
        ],
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -5073,7 +5073,6 @@
       ],
       "fuera": {
        "seccion": "Avalúos",
-       "forma": "desde",
        "grupos": [
         {
          "k": "tipo_prop",
@@ -5088,7 +5087,8 @@
        ],
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -5113,10 +5113,10 @@
       ],
       "fuera": {
        "seccion": "Avalúos",
-       "forma": "cotiza",
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "cotiza"
       }
      },
      {
@@ -5141,10 +5141,10 @@
       ],
       "fuera": {
        "seccion": "Avalúos",
-       "forma": "cotiza",
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "cotiza"
       }
      },
      {
@@ -5165,10 +5165,10 @@
       ],
       "fuera": {
        "seccion": "Avalúos",
-       "forma": "desde",
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -5184,8 +5184,8 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "desde",
-       "extra": true
+       "extra": true,
+       "forma_lista": "desde"
       }
      }
     ],
@@ -5268,7 +5268,6 @@
       ],
       "fuera": {
        "seccion": "Inspecciones",
-       "forma": "desde",
        "grupos": [
         {
          "k": "tipo_prop",
@@ -5284,7 +5283,8 @@
        "marcas": [
         "licencia"
        ],
-       "alias": "home inspection"
+       "alias": "home inspection",
+       "forma_lista": "desde"
       }
      },
      {
@@ -5309,10 +5309,10 @@
       ],
       "fuera": {
        "seccion": "Pruebas especiales",
-       "forma": "fijo",
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -5333,10 +5333,10 @@
       ],
       "fuera": {
        "seccion": "Pruebas especiales",
-       "forma": "fijo",
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -5361,7 +5361,7 @@
       ],
       "fuera": {
        "seccion": "Pruebas especiales",
-       "forma": "desde"
+       "forma_lista": "desde"
       }
      },
      {
@@ -5382,7 +5382,7 @@
       ],
       "fuera": {
        "seccion": "Pruebas especiales",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       }
      },
      {
@@ -5407,7 +5407,7 @@
       ],
       "fuera": {
        "seccion": "Pruebas especiales",
-       "forma": "desde"
+       "forma_lista": "desde"
       }
      },
      {
@@ -5428,10 +5428,10 @@
       ],
       "fuera": {
        "seccion": "Inspecciones",
-       "forma": "fijo",
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -5452,7 +5452,6 @@
       ],
       "fuera": {
        "seccion": "Inspecciones",
-       "forma": "desde",
        "grupos": [
         {
          "k": "tam_casa",
@@ -5462,7 +5461,8 @@
        ],
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -5487,7 +5487,6 @@
       ],
       "fuera": {
        "seccion": "Inspecciones",
-       "forma": "desde",
        "grupos": [
         {
          "k": "tam_casa",
@@ -5498,7 +5497,8 @@
        "marcas": [
         "licencia"
        ],
-       "alias": "lead"
+       "alias": "lead",
+       "forma_lista": "desde"
       }
      },
      {
@@ -5514,8 +5514,8 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "desde",
-       "extra": true
+       "extra": true,
+       "forma_lista": "desde"
       }
      }
     ],
@@ -5594,10 +5594,10 @@
       ],
       "fuera": {
        "seccion": "Cierres",
-       "forma": "desde",
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -5618,10 +5618,10 @@
       ],
       "fuera": {
        "seccion": "Cierres",
-       "forma": "gratis",
        "marcas": [
         "informacion"
-       ]
+       ],
+       "forma_lista": "gratis"
       }
      },
      {
@@ -5642,10 +5642,10 @@
       ],
       "fuera": {
        "seccion": "Título y documentos",
-       "forma": "desde",
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -5666,10 +5666,10 @@
       ],
       "fuera": {
        "seccion": "Título y documentos",
-       "forma": "cotiza",
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "cotiza"
       }
      },
      {
@@ -5690,10 +5690,10 @@
       ],
       "fuera": {
        "seccion": "Cierres",
-       "forma": "desde",
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -5714,10 +5714,10 @@
       ],
       "fuera": {
        "seccion": "Cierres",
-       "forma": "desde",
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -5738,10 +5738,10 @@
       ],
       "fuera": {
        "seccion": "Título y documentos",
-       "forma": "cons",
        "marcas": [
         "informacion"
-       ]
+       ],
+       "forma_lista": "cons"
       }
      },
      {
@@ -5757,10 +5757,10 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Título y documentos",
-       "forma": "desde",
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -5776,8 +5776,8 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "desde",
-       "extra": true
+       "extra": true,
+       "forma_lista": "desde"
       }
      }
     ],
@@ -5857,7 +5857,7 @@
       ],
       "fuera": {
        "seccion": "Administración",
-       "forma": "gratis"
+       "forma_lista": "gratis"
       }
      },
      {
@@ -5878,14 +5878,14 @@
       ],
       "fuera": {
        "seccion": "Administración",
-       "forma": "mes",
        "grupos": [
         {
          "k": "tam_hoa",
          "es": "Tamaño de la comunidad",
          "en": "Community size"
         }
-       ]
+       ],
+       "forma_lista": "mes"
       }
      },
      {
@@ -5901,14 +5901,14 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Finanzas y documentos",
-       "forma": "mes",
        "grupos": [
         {
          "k": "tam_hoa",
          "es": "Tamaño de la comunidad",
          "en": "Community size"
         }
-       ]
+       ],
+       "forma_lista": "mes"
       }
      },
      {
@@ -5929,7 +5929,7 @@
       ],
       "fuera": {
        "seccion": "Finanzas y documentos",
-       "forma": "desde"
+       "forma_lista": "desde"
       }
      },
      {
@@ -5945,7 +5945,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Finanzas y documentos",
-       "forma": "desde"
+       "forma_lista": "desde"
       }
      },
      {
@@ -5961,14 +5961,14 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Finanzas y documentos",
-       "forma": "mes",
        "grupos": [
         {
          "k": "tam_hoa",
          "es": "Tamaño de la comunidad",
          "en": "Community size"
         }
-       ]
+       ],
+       "forma_lista": "mes"
       }
      },
      {
@@ -5984,14 +5984,14 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Mantenimiento y juntas",
-       "forma": "mes",
        "grupos": [
         {
          "k": "tam_hoa",
          "es": "Tamaño de la comunidad",
          "en": "Community size"
         }
-       ]
+       ],
+       "forma_lista": "mes"
       }
      },
      {
@@ -6007,7 +6007,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Mantenimiento y juntas",
-       "forma": "desde"
+       "forma_lista": "desde"
       }
      },
      {
@@ -6023,7 +6023,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Mantenimiento y juntas",
-       "forma": "desde"
+       "forma_lista": "desde"
       }
      }
     ],
@@ -6103,14 +6103,14 @@
       ],
       "fuera": {
        "seccion": "Fotos",
-       "forma": "desde",
        "grupos": [
         {
          "k": "tam_casa",
          "es": "Tamaño de la casa",
          "en": "Home size"
         }
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -6131,14 +6131,14 @@
       ],
       "fuera": {
        "seccion": "Video y 3D",
-       "forma": "desde",
        "grupos": [
         {
          "k": "tam_casa",
          "es": "Tamaño de la casa",
          "en": "Home size"
         }
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -6159,14 +6159,14 @@
       ],
       "fuera": {
        "seccion": "Fotos",
-       "forma": "desde",
        "grupos": [
         {
          "k": "tam_casa",
          "es": "Tamaño de la casa",
          "en": "Home size"
         }
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -6187,14 +6187,14 @@
       ],
       "fuera": {
        "seccion": "Video y 3D",
-       "forma": "desde",
        "grupos": [
         {
          "k": "tam_casa",
          "es": "Tamaño de la casa",
          "en": "Home size"
         }
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -6219,10 +6219,10 @@
       ],
       "fuera": {
        "seccion": "Fotos",
-       "forma": "fijo",
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "fijo"
       }
      },
      {
@@ -6243,7 +6243,7 @@
       ],
       "fuera": {
        "seccion": "Fotos",
-       "forma": "desde"
+       "forma_lista": "desde"
       }
      },
      {
@@ -6264,14 +6264,14 @@
       ],
       "fuera": {
        "seccion": "Video y 3D",
-       "forma": "desde",
        "grupos": [
         {
          "k": "tam_casa",
          "es": "Tamaño de la casa",
          "en": "Home size"
         }
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -6292,14 +6292,14 @@
       ],
       "fuera": {
        "seccion": "Fotos",
-       "forma": "hora",
        "grupos": [
         {
          "k": "horas_min",
          "es": "Tiempo",
          "en": "Time"
         }
-       ]
+       ],
+       "forma_lista": "hora"
       }
      },
      {
@@ -6315,8 +6315,8 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "desde",
-       "extra": true
+       "extra": true,
+       "forma_lista": "desde"
       }
      }
     ]
@@ -6391,7 +6391,7 @@
       ],
       "fuera": {
        "seccion": "Ambientación",
-       "forma": "gratis"
+       "forma_lista": "gratis"
       }
      },
      {
@@ -6416,7 +6416,7 @@
       ],
       "fuera": {
        "seccion": "Ambientación",
-       "forma": "desde"
+       "forma_lista": "desde"
       }
      },
      {
@@ -6441,14 +6441,14 @@
       ],
       "fuera": {
        "seccion": "Ambientación",
-       "forma": "desde",
        "grupos": [
         {
          "k": "tam_casa",
          "es": "Tamaño de la casa",
          "en": "Home size"
         }
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -6469,7 +6469,7 @@
       ],
       "fuera": {
        "seccion": "Ambientación",
-       "forma": "desde"
+       "forma_lista": "desde"
       }
      },
      {
@@ -6490,7 +6490,7 @@
       ],
       "fuera": {
        "seccion": "Ambientación",
-       "forma": "desde"
+       "forma_lista": "desde"
       }
      },
      {
@@ -6515,14 +6515,14 @@
       ],
       "fuera": {
        "seccion": "Ambientación",
-       "forma": "desde",
        "grupos": [
         {
          "k": "tam_casa",
          "es": "Tamaño de la casa",
          "en": "Home size"
         }
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -6543,7 +6543,7 @@
       ],
       "fuera": {
        "seccion": "Ambientación",
-       "forma": "desde"
+       "forma_lista": "desde"
       }
      },
      {
@@ -6564,7 +6564,7 @@
       ],
       "fuera": {
        "seccion": "Muebles y fotos",
-       "forma": "desde"
+       "forma_lista": "desde"
       }
      },
      {
@@ -6580,14 +6580,14 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Muebles y fotos",
-       "forma": "mes",
        "grupos": [
         {
          "k": "tam_casa",
          "es": "Tamaño de la casa",
          "en": "Home size"
         }
-       ]
+       ],
+       "forma_lista": "mes"
       }
      },
      {
@@ -6603,8 +6603,8 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "fijo",
-       "extra": true
+       "extra": true,
+       "forma_lista": "fijo"
       }
      }
     ]
@@ -6683,7 +6683,7 @@
       ],
       "fuera": {
        "seccion": "Administración",
-       "forma": "gratis"
+       "forma_lista": "gratis"
       }
      },
      {
@@ -6704,7 +6704,6 @@
       ],
       "fuera": {
        "seccion": "Administración",
-       "forma": "mes",
        "grupos": [
         {
          "k": "num_unidades",
@@ -6714,7 +6713,8 @@
        ],
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "mes"
       }
      },
      {
@@ -6735,10 +6735,10 @@
       ],
       "fuera": {
        "seccion": "Inquilinos",
-       "forma": "desde",
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -6754,14 +6754,14 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Administración",
-       "forma": "mes",
        "grupos": [
         {
          "k": "num_unidades",
          "es": "Número de unidades",
          "en": "Number of units"
         }
-       ]
+       ],
+       "forma_lista": "mes"
       }
      },
      {
@@ -6777,14 +6777,14 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Propiedad",
-       "forma": "mes",
        "grupos": [
         {
          "k": "num_unidades",
          "es": "Número de unidades",
          "en": "Number of units"
         }
-       ]
+       ],
+       "forma_lista": "mes"
       }
      },
      {
@@ -6805,7 +6805,7 @@
       ],
       "fuera": {
        "seccion": "Inquilinos",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       }
      },
      {
@@ -6826,7 +6826,7 @@
       ],
       "fuera": {
        "seccion": "Propiedad",
-       "forma": "insp"
+       "forma_lista": "insp"
       }
      },
      {
@@ -6847,7 +6847,7 @@
       ],
       "fuera": {
        "seccion": "Propiedad",
-       "forma": "desde"
+       "forma_lista": "desde"
       }
      }
     ],
@@ -6865,15 +6865,16 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Inquilinos",
-       "forma": "cons",
        "marcas": [
         "informacion"
-       ]
+       ],
+       "forma_lista": "cons"
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Igual que en servicios para propietarios: preparar el contrato para el dueño puede ser práctica legal; no es claro que la licencia de corredor lo cubra en todos los estados.",
-       "razon": "Igual que en servicios para propietarios: preparar el contrato para el dueño puede ser práctica legal; no es claro que la licencia de corredor lo cubra en todos los estados."
+       "porque": "Preparar el contrato de renta para el dueño puede contar como práctica legal no autorizada, y no está claro que la licencia de corredor lo cubra en todos los estados; queda apagado hasta que lo revise un abogado.",
+       "razon": "Igual que en servicios para propietarios: preparar el contrato para el dueño puede ser práctica legal; no es claro que la licencia de corredor lo cubra en todos los estados.",
+       "porque_interno": "Igual que en servicios para propietarios: preparar el contrato para el dueño puede ser práctica legal; no es claro que la licencia de corredor lo cubra en todos los estados."
       }
      }
     ],
@@ -6966,7 +6967,7 @@
       ],
       "fuera": {
        "seccion": "Asesoría",
-       "forma": "gratis"
+       "forma_lista": "gratis"
       }
      },
      {
@@ -6987,7 +6988,7 @@
       ],
       "fuera": {
        "seccion": "Asesoría",
-       "forma": "fijo"
+       "forma_lista": "fijo"
       }
      },
      {
@@ -7008,7 +7009,7 @@
       ],
       "fuera": {
        "seccion": "Entre inquilinos",
-       "forma": "desde"
+       "forma_lista": "desde"
       }
      },
      {
@@ -7029,14 +7030,14 @@
       ],
       "fuera": {
        "seccion": "Entre inquilinos",
-       "forma": "desde",
        "grupos": [
         {
          "k": "tam_casa",
          "es": "Tamaño de la casa",
          "en": "Home size"
         }
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -7057,7 +7058,7 @@
       ],
       "fuera": {
        "seccion": "Entre inquilinos",
-       "forma": "insp"
+       "forma_lista": "insp"
       }
      },
      {
@@ -7078,10 +7079,10 @@
       ],
       "fuera": {
        "seccion": "Asesoría",
-       "forma": "desde",
        "marcas": [
         "informacion"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -7106,7 +7107,7 @@
       ],
       "fuera": {
        "seccion": "Mantenimiento",
-       "forma": "desde"
+       "forma_lista": "desde"
       }
      },
      {
@@ -7127,7 +7128,7 @@
       ],
       "fuera": {
        "seccion": "Mantenimiento",
-       "forma": "insp"
+       "forma_lista": "insp"
       }
      }
     ],
@@ -7145,10 +7146,10 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Asesoría",
-       "forma": "cons",
        "marcas": [
         "informacion"
-       ]
+       ],
+       "forma_lista": "cons"
       },
       "control": {
        "grupo": "abogado",
@@ -7233,7 +7234,7 @@
       ],
       "fuera": {
        "seccion": "Reuniones",
-       "forma": "gratis"
+       "forma_lista": "gratis"
       }
      },
      {
@@ -7249,7 +7250,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Reuniones",
-       "forma": "fecha"
+       "forma_lista": "fecha"
       }
      },
      {
@@ -7265,10 +7266,10 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Análisis y orientación",
-       "forma": "fecha",
        "marcas": [
         "informacion"
-       ]
+       ],
+       "forma_lista": "fecha"
       }
      },
      {
@@ -7289,10 +7290,10 @@
       ],
       "fuera": {
        "seccion": "Análisis y orientación",
-       "forma": "cons",
        "marcas": [
         "informacion"
-       ]
+       ],
+       "forma_lista": "cons"
       }
      },
      {
@@ -7313,7 +7314,7 @@
       ],
       "fuera": {
        "seccion": "Reuniones",
-       "forma": "fecha"
+       "forma_lista": "fecha"
       }
      },
      {
@@ -7334,10 +7335,10 @@
       ],
       "fuera": {
        "seccion": "Análisis y orientación",
-       "forma": "cons",
        "marcas": [
         "informacion"
-       ]
+       ],
+       "forma_lista": "cons"
       }
      },
      {
@@ -7353,7 +7354,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Análisis y orientación",
-       "forma": "gratis"
+       "forma_lista": "gratis"
       }
      },
      {
@@ -7369,7 +7370,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Membresía",
-       "forma": "mes"
+       "forma_lista": "mes"
       }
      }
     ],
@@ -7442,7 +7443,7 @@
       ],
       "fuera": {
        "seccion": "Comprar",
-       "forma": "gratis"
+       "forma_lista": "gratis"
       }
      },
      {
@@ -7463,10 +7464,10 @@
       ],
       "fuera": {
        "seccion": "Comprar",
-       "forma": "cons",
        "marcas": [
         "informacion"
-       ]
+       ],
+       "forma_lista": "cons"
       }
      },
      {
@@ -7491,10 +7492,10 @@
       ],
       "fuera": {
        "seccion": "Comprar",
-       "forma": "cons",
        "marcas": [
         "informacion"
-       ]
+       ],
+       "forma_lista": "cons"
       }
      },
      {
@@ -7515,10 +7516,10 @@
       ],
       "fuera": {
        "seccion": "Comprar",
-       "forma": "cons",
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "cons"
       }
      },
      {
@@ -7539,10 +7540,10 @@
       ],
       "fuera": {
        "seccion": "Comprar",
-       "forma": "gratis",
        "marcas": [
         "informacion"
-       ]
+       ],
+       "forma_lista": "gratis"
       }
      },
      {
@@ -7563,10 +7564,10 @@
       ],
       "fuera": {
        "seccion": "Vender",
-       "forma": "cons",
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "cons"
       }
      },
      {
@@ -7587,10 +7588,10 @@
       ],
       "fuera": {
        "seccion": "Vender",
-       "forma": "cotiza",
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "cotiza"
       }
      }
     ]
@@ -7663,7 +7664,7 @@
       ],
       "fuera": {
        "seccion": "Oficinas",
-       "forma": "mes"
+       "forma_lista": "mes"
       }
      },
      {
@@ -7684,7 +7685,7 @@
       ],
       "fuera": {
        "seccion": "Oficinas",
-       "forma": "mes"
+       "forma_lista": "mes"
       }
      },
      {
@@ -7705,14 +7706,14 @@
       ],
       "fuera": {
        "seccion": "Salas",
-       "forma": "hora",
        "grupos": [
         {
          "k": "horas_min",
          "es": "Tiempo",
          "en": "Time"
         }
-       ]
+       ],
+       "forma_lista": "hora"
       }
      },
      {
@@ -7733,7 +7734,7 @@
       ],
       "fuera": {
        "seccion": "Oficinas",
-       "forma": "fecha"
+       "forma_lista": "fecha"
       }
      },
      {
@@ -7749,7 +7750,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Servicios",
-       "forma": "mes"
+       "forma_lista": "mes"
       }
      }
     ]
@@ -7816,7 +7817,7 @@
       ],
       "fuera": {
        "seccion": "Locales",
-       "forma": "gratis"
+       "forma_lista": "gratis"
       }
      },
      {
@@ -7837,10 +7838,10 @@
       ],
       "fuera": {
        "seccion": "Locales",
-       "forma": "cotiza",
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "cotiza"
       }
      },
      {
@@ -7861,10 +7862,10 @@
       ],
       "fuera": {
        "seccion": "Locales",
-       "forma": "cons",
        "marcas": [
         "informacion"
-       ]
+       ],
+       "forma_lista": "cons"
       }
      },
      {
@@ -7889,10 +7890,10 @@
       ],
       "fuera": {
        "seccion": "Locales",
-       "forma": "cons",
        "marcas": [
         "informacion"
-       ]
+       ],
+       "forma_lista": "cons"
       }
      },
      {
@@ -7913,7 +7914,7 @@
       ],
       "fuera": {
        "seccion": "Locales",
-       "forma": "fecha"
+       "forma_lista": "fecha"
       }
      }
     ]
@@ -7981,7 +7982,7 @@
       ],
       "fuera": {
        "seccion": "Bodegas",
-       "forma": "gratis"
+       "forma_lista": "gratis"
       }
      },
      {
@@ -8002,7 +8003,7 @@
       ],
       "fuera": {
        "seccion": "Bodegas",
-       "forma": "mes"
+       "forma_lista": "mes"
       }
      },
      {
@@ -8023,7 +8024,7 @@
       ],
       "fuera": {
        "seccion": "Bodegas",
-       "forma": "mes"
+       "forma_lista": "mes"
       }
      },
      {
@@ -8044,7 +8045,7 @@
       ],
       "fuera": {
        "seccion": "Bodegas",
-       "forma": "mes"
+       "forma_lista": "mes"
       }
      }
     ]
@@ -8114,14 +8115,14 @@
       ],
       "fuera": {
        "seccion": "Cocina",
-       "forma": "hora",
        "grupos": [
         {
          "k": "horas_min",
          "es": "Tiempo",
          "en": "Time"
         }
-       ]
+       ],
+       "forma_lista": "hora"
       }
      },
      {
@@ -8142,7 +8143,7 @@
       ],
       "fuera": {
        "seccion": "Cocina",
-       "forma": "mes"
+       "forma_lista": "mes"
       }
      },
      {
@@ -8163,7 +8164,7 @@
       ],
       "fuera": {
        "seccion": "Cocina",
-       "forma": "mes"
+       "forma_lista": "mes"
       }
      },
      {
@@ -8184,7 +8185,7 @@
       ],
       "fuera": {
        "seccion": "Almacenamiento",
-       "forma": "mes"
+       "forma_lista": "mes"
       }
      },
      {
@@ -8200,7 +8201,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Almacenamiento",
-       "forma": "mes"
+       "forma_lista": "mes"
       }
      },
      {
@@ -8216,8 +8217,8 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "fijo",
-       "extra": true
+       "extra": true,
+       "forma_lista": "fijo"
       }
      }
     ]
@@ -8285,7 +8286,7 @@
       ],
       "fuera": {
        "seccion": "Salón",
-       "forma": "fecha"
+       "forma_lista": "fecha"
       }
      },
      {
@@ -8306,14 +8307,14 @@
       ],
       "fuera": {
        "seccion": "Salón",
-       "forma": "hora",
        "grupos": [
         {
          "k": "horas_min",
          "es": "Tiempo",
          "en": "Time"
         }
-       ]
+       ],
+       "forma_lista": "hora"
       }
      },
      {
@@ -8334,7 +8335,7 @@
       ],
       "fuera": {
        "seccion": "Salón",
-       "forma": "fecha"
+       "forma_lista": "fecha"
       }
      },
      {
@@ -8359,7 +8360,7 @@
       ],
       "fuera": {
        "seccion": "Salón",
-       "forma": "fecha"
+       "forma_lista": "fecha"
       }
      },
      {
@@ -8375,8 +8376,8 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "fijo",
-       "extra": true
+       "extra": true,
+       "forma_lista": "fijo"
       }
      },
      {
@@ -8392,8 +8393,8 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "fijo",
-       "extra": true
+       "extra": true,
+       "forma_lista": "fijo"
       }
      },
      {
@@ -8414,8 +8415,8 @@
       ],
       "fuera": {
        "seccion": "Extras",
-       "forma": "cotiza",
-       "extra": true
+       "extra": true,
+       "forma_lista": "cotiza"
       }
      }
     ]
@@ -8484,14 +8485,14 @@
       ],
       "fuera": {
        "seccion": "Bodegas",
-       "forma": "mes",
        "grupos": [
         {
          "k": "unidad",
          "es": "Unidad",
          "en": "Unit size"
         }
-       ]
+       ],
+       "forma_lista": "mes"
       }
      },
      {
@@ -8512,14 +8513,14 @@
       ],
       "fuera": {
        "seccion": "Bodegas",
-       "forma": "mes",
        "grupos": [
         {
          "k": "unidad",
          "es": "Unidad",
          "en": "Unit size"
         }
-       ]
+       ],
+       "forma_lista": "mes"
       }
      },
      {
@@ -8535,14 +8536,14 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Bodegas",
-       "forma": "mes",
        "grupos": [
         {
          "k": "unidad",
          "es": "Unidad",
          "en": "Unit size"
         }
-       ]
+       ],
+       "forma_lista": "mes"
       }
      },
      {
@@ -8563,7 +8564,7 @@
       ],
       "fuera": {
        "seccion": "Vehículos",
-       "forma": "mes"
+       "forma_lista": "mes"
       }
      },
      {
@@ -8579,8 +8580,8 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "fijo",
-       "extra": true
+       "extra": true,
+       "forma_lista": "fijo"
       }
      }
     ]
@@ -8635,7 +8636,7 @@
       ],
       "fuera": {
        "seccion": "Estacionamiento",
-       "forma": "mes"
+       "forma_lista": "mes"
       }
      },
      {
@@ -8656,7 +8657,7 @@
       ],
       "fuera": {
        "seccion": "Estacionamiento",
-       "forma": "mes"
+       "forma_lista": "mes"
       }
      },
      {
@@ -8677,7 +8678,7 @@
       ],
       "fuera": {
        "seccion": "Estacionamiento",
-       "forma": "fecha"
+       "forma_lista": "fecha"
       }
      },
      {
@@ -8698,7 +8699,7 @@
       ],
       "fuera": {
        "seccion": "Estacionamiento",
-       "forma": "mes"
+       "forma_lista": "mes"
       }
      },
      {
@@ -8719,7 +8720,7 @@
       ],
       "fuera": {
        "seccion": "Estacionamiento",
-       "forma": "mes"
+       "forma_lista": "mes"
       }
      }
     ]
@@ -8797,8 +8798,8 @@
        ],
        "fuera": {
         "seccion": "Ofertas",
-        "forma": "cotiza",
-        "alias": "cash offer"
+        "alias": "cash offer",
+        "forma_lista": "cotiza"
        }
       },
       {
@@ -8819,7 +8820,7 @@
        ],
        "fuera": {
         "seccion": "Ofertas",
-        "forma": "gratis"
+        "forma_lista": "gratis"
        }
       },
       {
@@ -8844,7 +8845,7 @@
        ],
        "fuera": {
         "seccion": "Tipos de propiedad",
-        "forma": "cotiza"
+        "forma_lista": "cotiza"
        }
       },
       {
@@ -8865,7 +8866,7 @@
        ],
        "fuera": {
         "seccion": "Tipos de propiedad",
-        "forma": "cotiza"
+        "forma_lista": "cotiza"
        }
       },
       {
@@ -8890,7 +8891,7 @@
        ],
        "fuera": {
         "seccion": "Tipos de propiedad",
-        "forma": "cotiza"
+        "forma_lista": "cotiza"
        }
       },
       {
@@ -8915,7 +8916,7 @@
        ],
        "fuera": {
         "seccion": "Tipos de propiedad",
-        "forma": "cotiza"
+        "forma_lista": "cotiza"
        }
       },
       {
@@ -8931,10 +8932,10 @@
        "preguntas": [],
        "fuera": {
         "seccion": "Ofertas",
-        "forma": "gratis",
         "marcas": [
          "informacion"
-        ]
+        ],
+        "forma_lista": "gratis"
        }
       }
      ],
@@ -9028,7 +9029,6 @@
        ],
        "fuera": {
         "seccion": "Orientación",
-        "forma": "gratis",
         "marcas": [
          "informacion"
         ],
@@ -9043,7 +9043,8 @@
            }
           }
          }
-        ]
+        ],
+        "forma_lista": "gratis"
        }
       },
       {
@@ -9059,7 +9060,6 @@
        "preguntas": [],
        "fuera": {
         "seccion": "Referidos",
-        "forma": "gratis",
         "marcas": [
          "informacion"
         ],
@@ -9068,7 +9068,8 @@
           "ambito": "US",
           "regla": "Consejero de vivienda certificado por HUD (Departamento de Vivienda y Desarrollo Urbano, federal)."
          }
-        ]
+        ],
+        "forma_lista": "gratis"
        }
       },
       {
@@ -9089,10 +9090,10 @@
        ],
        "fuera": {
         "seccion": "Orientación",
-        "forma": "gratis",
         "marcas": [
          "informacion"
-        ]
+        ],
+        "forma_lista": "gratis"
        }
       },
       {
@@ -9108,10 +9109,10 @@
        "preguntas": [],
        "fuera": {
         "seccion": "Documentos y traducción",
-        "forma": "gratis",
         "marcas": [
          "informacion"
-        ]
+        ],
+        "forma_lista": "gratis"
        }
       },
       {
@@ -9127,10 +9128,10 @@
        "preguntas": [],
        "fuera": {
         "seccion": "Documentos y traducción",
-        "forma": "gratis",
         "marcas": [
          "informacion"
-        ]
+        ],
+        "forma_lista": "gratis"
        }
       },
       {
@@ -9146,10 +9147,10 @@
        "preguntas": [],
        "fuera": {
         "seccion": "Documentos y traducción",
-        "forma": "gratis",
         "marcas": [
          "informacion"
-        ]
+        ],
+        "forma_lista": "gratis"
        }
       },
       {
@@ -9165,10 +9166,10 @@
        "preguntas": [],
        "fuera": {
         "seccion": "Documentos y traducción",
-        "forma": "gratis",
         "marcas": [
          "informacion"
-        ]
+        ],
+        "forma_lista": "gratis"
        }
       },
       {
@@ -9184,10 +9185,10 @@
        "preguntas": [],
        "fuera": {
         "seccion": "Referidos",
-        "forma": "gratis",
         "marcas": [
          "informacion"
-        ]
+        ],
+        "forma_lista": "gratis"
        }
       }
      ],
@@ -9289,7 +9290,6 @@
        ],
        "fuera": {
         "seccion": "Orientación",
-        "forma": "gratis",
         "marcas": [
          "informacion"
         ],
@@ -9304,7 +9304,8 @@
            }
           }
          }
-        ]
+        ],
+        "forma_lista": "gratis"
        }
       },
       {
@@ -9329,10 +9330,10 @@
        ],
        "fuera": {
         "seccion": "Orientación",
-        "forma": "cons",
         "marcas": [
          "informacion"
-        ]
+        ],
+        "forma_lista": "cons"
        }
       },
       {
@@ -9357,10 +9358,10 @@
        ],
        "fuera": {
         "seccion": "Orientación",
-        "forma": "cons",
         "marcas": [
          "informacion"
-        ]
+        ],
+        "forma_lista": "cons"
        }
       },
       {
@@ -9381,7 +9382,6 @@
        ],
        "fuera": {
         "seccion": "Trámites",
-        "forma": "desde",
         "grupos": [
          {
           "k": "doc_renta",
@@ -9391,7 +9391,8 @@
         ],
         "marcas": [
          "informacion"
-        ]
+        ],
+        "forma_lista": "desde"
        }
       },
       {
@@ -9412,7 +9413,6 @@
        ],
        "fuera": {
         "seccion": "Trámites",
-        "forma": "fijo",
         "marcas": [
          "informacion"
         ],
@@ -9421,7 +9421,8 @@
           "ambito": "US",
           "regla": "Section 8: programa federal de vales de vivienda (HUD) administrado por las autoridades de vivienda."
          }
-        ]
+        ],
+        "forma_lista": "fijo"
        }
       },
       {
@@ -9442,10 +9443,10 @@
        ],
        "fuera": {
         "seccion": "Trámites",
-        "forma": "gratis",
         "marcas": [
          "informacion"
-        ]
+        ],
+        "forma_lista": "gratis"
        }
       },
       {
@@ -9466,10 +9467,10 @@
        ],
        "fuera": {
         "seccion": "Referidos",
-        "forma": "gratis",
         "marcas": [
          "informacion"
-        ]
+        ],
+        "forma_lista": "gratis"
        }
       }
      ],
@@ -9580,7 +9581,6 @@
        ],
        "fuera": {
         "seccion": "Orientación",
-        "forma": "gratis",
         "marcas": [
          "informacion"
         ],
@@ -9595,7 +9595,8 @@
            }
           }
          }
-        ]
+        ],
+        "forma_lista": "gratis"
        }
       },
       {
@@ -9616,10 +9617,10 @@
        ],
        "fuera": {
         "seccion": "Trámites",
-        "forma": "desde",
         "marcas": [
          "informacion"
-        ]
+        ],
+        "forma_lista": "desde"
        }
       },
       {
@@ -9640,10 +9641,10 @@
        ],
        "fuera": {
         "seccion": "Trámites",
-        "forma": "fijo",
         "marcas": [
          "informacion"
-        ]
+        ],
+        "forma_lista": "fijo"
        }
       },
       {
@@ -9664,10 +9665,10 @@
        ],
        "fuera": {
         "seccion": "Trámites",
-        "forma": "gratis",
         "marcas": [
          "informacion"
-        ]
+        ],
+        "forma_lista": "gratis"
        }
       },
       {
@@ -9688,10 +9689,10 @@
        ],
        "fuera": {
         "seccion": "Referidos",
-        "forma": "gratis",
         "marcas": [
          "informacion"
-        ]
+        ],
+        "forma_lista": "gratis"
        }
       },
       {
@@ -9712,10 +9713,10 @@
        ],
        "fuera": {
         "seccion": "Acompañamiento",
-        "forma": "desde",
         "marcas": [
          "informacion"
-        ]
+        ],
+        "forma_lista": "desde"
        }
       },
       {
@@ -9731,7 +9732,6 @@
        "preguntas": [],
        "fuera": {
         "seccion": "Referidos",
-        "forma": "gratis",
         "marcas": [
          "informacion"
         ],
@@ -9740,7 +9740,8 @@
           "ambito": "US",
           "regla": "Consejero de vivienda certificado por HUD (Departamento de Vivienda y Desarrollo Urbano, federal)."
          }
-        ]
+        ],
+        "forma_lista": "gratis"
        }
       }
      ],
@@ -9771,17 +9772,72 @@
    "tam_casa": {
     "es": "Tamaño de la casa",
     "en": "Home size",
-    "op": "Hasta 1,500 pies², 1,500 a 2,500 pies², 2,500 a 4,000 pies², Más de 4,000 pies²"
+    "op": [
+     {
+      "es": "Hasta 1,500 pies²",
+      "en": "Up to 1,500 sq ft"
+     },
+     {
+      "es": "1,500 a 2,500 pies²",
+      "en": "1,500 to 2,500 sq ft"
+     },
+     {
+      "es": "2,500 a 4,000 pies²",
+      "en": "2,500 to 4,000 sq ft"
+     },
+     {
+      "es": "Más de 4,000 pies²",
+      "en": "Over 4,000 sq ft"
+     }
+    ]
    },
    "unidad": {
     "es": "Unidad",
     "en": "Unit size",
-    "op": "5x5, 5x10, 10x10, 10x15, 10x20"
+    "op": [
+     {
+      "es": "5x5",
+      "en": "5x5"
+     },
+     {
+      "es": "5x10",
+      "en": "5x10"
+     },
+     {
+      "es": "10x10",
+      "en": "10x10"
+     },
+     {
+      "es": "10x15",
+      "en": "10x15"
+     },
+     {
+      "es": "10x20",
+      "en": "10x20"
+     }
+    ]
    },
    "horas_min": {
     "es": "Tiempo",
     "en": "Time",
-    "op": "2 horas, 4 horas, 8 horas, Día completo"
+    "op": [
+     {
+      "es": "2 horas",
+      "en": "2 hours"
+     },
+     {
+      "es": "4 horas",
+      "en": "4 hours"
+     },
+     {
+      "es": "8 horas",
+      "en": "8 hours"
+     },
+     {
+      "es": "Día completo",
+      "en": "Full day"
+     }
+    ]
    },
    "tipo_prop": {
     "es": "Tipo de propiedad",

@@ -73,6 +73,10 @@
       "marcas": [
        "consumo_minimo"
       ]
+     },
+     "attrs": {
+      "pax": 6,
+      "dep": 0
      }
     },
     {
@@ -104,6 +108,10 @@
        "consumo_minimo"
       ],
       "alias": "cumpleaños"
+     },
+     "attrs": {
+      "pax": 8,
+      "dep": 0
      }
     },
     {
@@ -129,6 +137,10 @@
       "marcas": [
        "consumo_minimo"
       ]
+     },
+     "attrs": {
+      "pax": 4,
+      "dep": 0
      }
     },
     {
@@ -159,6 +171,9 @@
      "preguntas": [],
      "fuera": {
       "seccion": "Entrada"
+     },
+     "attrs": {
+      "until": 660
      }
     },
     {
@@ -185,6 +200,10 @@
        "consumo_minimo"
       ],
       "alias": "vip"
+     },
+     "attrs": {
+      "pax": 10,
+      "dep": 0
      }
     },
     {
@@ -215,6 +234,10 @@
       "marcas": [
        "consumo_minimo"
       ]
+     },
+     "attrs": {
+      "pax": 8,
+      "dep": 0
      }
     }
    ],
@@ -349,6 +372,10 @@
       "marcas": [
        "consumo_minimo"
       ]
+     },
+     "attrs": {
+      "pax": 4,
+      "dep": 0
      }
     },
     {
@@ -379,6 +406,10 @@
       "marcas": [
        "consumo_minimo"
       ]
+     },
+     "attrs": {
+      "pax": 6,
+      "dep": 0
      }
     },
     {
@@ -410,6 +441,10 @@
        "consumo_minimo"
       ],
       "alias": "cumpleaños"
+     },
+     "attrs": {
+      "pax": 8,
+      "dep": 0
      }
     },
     {
@@ -435,6 +470,10 @@
       "marcas": [
        "consumo_minimo"
       ]
+     },
+     "attrs": {
+      "pax": 4,
+      "dep": 0
      }
     },
     {
@@ -465,6 +504,10 @@
       "marcas": [
        "consumo_minimo"
       ]
+     },
+     "attrs": {
+      "pax": 15,
+      "dep": 0
      }
     },
     {
@@ -610,6 +653,10 @@
       "marcas": [
        "consumo_minimo"
       ]
+     },
+     "attrs": {
+      "pax": 6,
+      "dep": 0
      }
     },
     {
@@ -635,6 +682,10 @@
       "marcas": [
        "consumo_minimo"
       ]
+     },
+     "attrs": {
+      "pax": 6,
+      "dep": 0
      }
     },
     {
@@ -666,6 +717,10 @@
        "consumo_minimo"
       ],
       "alias": "cumpleaños"
+     },
+     "attrs": {
+      "pax": 8,
+      "dep": 0
      }
     },
     {
@@ -696,6 +751,9 @@
      "preguntas": [],
      "fuera": {
       "seccion": "Entrada"
+     },
+     "attrs": {
+      "until": 660
      }
     },
     {
@@ -721,6 +779,10 @@
       "marcas": [
        "consumo_minimo"
       ]
+     },
+     "attrs": {
+      "pax": 4,
+      "dep": 0
      }
     },
     {
@@ -747,6 +809,10 @@
        "consumo_minimo"
       ],
       "alias": "vip"
+     },
+     "attrs": {
+      "pax": 10,
+      "dep": 0
      }
     }
    ],
@@ -875,6 +941,10 @@
       "marcas": [
        "consumo_minimo"
       ]
+     },
+     "attrs": {
+      "pax": 6,
+      "dep": 0
      }
     },
     {
@@ -900,6 +970,10 @@
       "marcas": [
        "consumo_minimo"
       ]
+     },
+     "attrs": {
+      "pax": 12,
+      "dep": 0
      }
     },
     {
@@ -927,6 +1001,10 @@
        "licencia",
        "edad21"
       ]
+     },
+     "attrs": {
+      "pax": 6,
+      "dep": 0
      }
     },
     {
@@ -958,6 +1036,10 @@
        "consumo_minimo"
       ],
       "alias": "cumpleaños"
+     },
+     "attrs": {
+      "pax": 8,
+      "dep": 0
      }
     },
     {
@@ -983,6 +1065,10 @@
       "marcas": [
        "consumo_minimo"
       ]
+     },
+     "attrs": {
+      "pax": 4,
+      "dep": 0
      }
     },
     {
@@ -1008,6 +1094,10 @@
       "marcas": [
        "consumo_minimo"
       ]
+     },
+     "attrs": {
+      "pax": 4,
+      "dep": 0
      }
     },
     {
@@ -1144,6 +1234,10 @@
       "marcas": [
        "consumo_minimo"
       ]
+     },
+     "attrs": {
+      "pax": 4,
+      "dep": 0
      }
     },
     {
@@ -1169,6 +1263,10 @@
       "marcas": [
        "consumo_minimo"
       ]
+     },
+     "attrs": {
+      "pax": 6,
+      "dep": 0
      }
     },
     {
@@ -1194,9 +1292,15 @@
       "marcas": [
        "consumo_minimo",
        "licencia",
-       "edad21",
+       "edad21"
+      ],
+      "marcas_porcion_c": [
        "privado"
       ]
+     },
+     "attrs": {
+      "pax": 8,
+      "dep": 0
      }
     },
     {
@@ -1247,6 +1351,10 @@
        "consumo_minimo"
       ],
       "alias": "cumpleaños"
+     },
+     "attrs": {
+      "pax": 8,
+      "dep": 0
      }
     },
     {
@@ -1272,6 +1380,10 @@
       "marcas": [
        "consumo_minimo"
       ]
+     },
+     "attrs": {
+      "pax": 4,
+      "dep": 0
      }
     },
     {
@@ -1297,6 +1409,10 @@
       "marcas": [
        "consumo_minimo"
       ]
+     },
+     "attrs": {
+      "pax": 4,
+      "dep": 0
      }
     }
    ],
@@ -1421,6 +1537,10 @@
       "marcas": [
        "consumo_minimo"
       ]
+     },
+     "attrs": {
+      "pax": 4,
+      "dep": 0
      }
     },
     {
@@ -1448,6 +1568,10 @@
        "licencia",
        "edad21"
       ]
+     },
+     "attrs": {
+      "pax": 4,
+      "dep": 0
      }
     },
     {
@@ -1473,6 +1597,10 @@
       "marcas": [
        "consumo_minimo"
       ]
+     },
+     "attrs": {
+      "pax": 4,
+      "dep": 0
      }
     },
     {
@@ -1498,6 +1626,10 @@
       "marcas": [
        "consumo_minimo"
       ]
+     },
+     "attrs": {
+      "pax": 6,
+      "dep": 0
      }
     },
     {
@@ -1529,6 +1661,10 @@
        "consumo_minimo"
       ],
       "alias": "cumpleaños"
+     },
+     "attrs": {
+      "pax": 8,
+      "dep": 0
      }
     },
     {
@@ -1677,6 +1813,10 @@
       "marcas": [
        "consumo_minimo"
       ]
+     },
+     "attrs": {
+      "pax": 4,
+      "dep": 0
      }
     },
     {
@@ -1702,6 +1842,10 @@
       "marcas": [
        "consumo_minimo"
       ]
+     },
+     "attrs": {
+      "pax": 4,
+      "dep": 0
      }
     },
     {
@@ -1718,9 +1862,15 @@
      "fuera": {
       "seccion": "VIP",
       "marcas": [
-       "consumo_minimo",
+       "consumo_minimo"
+      ],
+      "marcas_porcion_c": [
        "privado"
       ]
+     },
+     "attrs": {
+      "pax": 8,
+      "dep": 0
      }
     },
     {
@@ -1752,6 +1902,10 @@
        "consumo_minimo"
       ],
       "alias": "cumpleaños"
+     },
+     "attrs": {
+      "pax": 8,
+      "dep": 0
      }
     },
     {
@@ -1778,6 +1932,10 @@
        "consumo_minimo"
       ],
       "alias": "vip"
+     },
+     "attrs": {
+      "pax": 10,
+      "dep": 0
      }
     },
     {
@@ -1808,6 +1966,9 @@
      "preguntas": [],
      "fuera": {
       "seccion": "Entrada"
+     },
+     "attrs": {
+      "until": 660
      }
     }
    ],
@@ -1946,6 +2107,9 @@
      "preguntas": [],
      "fuera": {
       "seccion": "Entrada"
+     },
+     "attrs": {
+      "until": 720
      }
     },
     {
@@ -1961,6 +2125,9 @@
      "preguntas": [],
      "fuera": {
       "seccion": "Entrada"
+     },
+     "attrs": {
+      "until": 720
      }
     },
     {
@@ -1986,6 +2153,10 @@
       "marcas": [
        "consumo_minimo"
       ]
+     },
+     "attrs": {
+      "pax": 6,
+      "dep": 0
      }
     },
     {
@@ -2016,6 +2187,10 @@
       "marcas": [
        "consumo_minimo"
       ]
+     },
+     "attrs": {
+      "pax": 8,
+      "dep": 0
      }
     },
     {
@@ -2041,6 +2216,10 @@
       "marcas": [
        "consumo_minimo"
       ]
+     },
+     "attrs": {
+      "pax": 6,
+      "dep": 0
      }
     },
     {
@@ -2066,6 +2245,10 @@
       "marcas": [
        "consumo_minimo"
       ]
+     },
+     "attrs": {
+      "pax": 10,
+      "dep": 0
      }
     },
     {
@@ -2082,9 +2265,15 @@
      "fuera": {
       "seccion": "VIP",
       "marcas": [
-       "consumo_minimo",
+       "consumo_minimo"
+      ],
+      "marcas_porcion_c": [
        "privado"
       ]
+     },
+     "attrs": {
+      "pax": 6,
+      "dep": 0
      }
     },
     {
@@ -2175,8 +2364,13 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Botella VIP con depósito es ejemplo literal del fundador para abogado: si el depósito cuenta contra el mínimo hay que interpretar la ley de licor de cada estado.",
-       "razon": "Botella VIP con depósito es ejemplo literal del fundador para abogado: si el depósito cuenta contra el mínimo hay que interpretar la ley de licor de cada estado."
+       "porque": "El servicio de botella con depósito queda apagado hasta que lo revise un abogado: si el depósito puede contar contra el consumo mínimo depende de la ley de licor de cada estado.",
+       "razon": "Botella VIP con depósito es ejemplo literal del fundador para abogado: si el depósito cuenta contra el mínimo hay que interpretar la ley de licor de cada estado.",
+       "porque_interno": "Botella VIP con depósito es ejemplo literal del fundador para abogado: si el depósito cuenta contra el mínimo hay que interpretar la ley de licor de cada estado."
+      },
+      "attrs": {
+       "pax": 6,
+       "dep": 0
       }
      }
     ]
@@ -2225,6 +2419,9 @@
      "preguntas": [],
      "fuera": {
       "seccion": "Entrada"
+     },
+     "attrs": {
+      "until": 660
      }
     },
     {
@@ -2240,6 +2437,9 @@
      "preguntas": [],
      "fuera": {
       "seccion": "Entrada"
+     },
+     "attrs": {
+      "until": 660
      }
     },
     {
@@ -2265,6 +2465,10 @@
       "marcas": [
        "consumo_minimo"
       ]
+     },
+     "attrs": {
+      "pax": 6,
+      "dep": 0
      }
     },
     {
@@ -2295,6 +2499,10 @@
       "marcas": [
        "consumo_minimo"
       ]
+     },
+     "attrs": {
+      "pax": 8,
+      "dep": 0
      }
     },
     {
@@ -2320,6 +2528,10 @@
       "marcas": [
        "consumo_minimo"
       ]
+     },
+     "attrs": {
+      "pax": 6,
+      "dep": 0
      }
     },
     {
@@ -2345,6 +2557,10 @@
       "marcas": [
        "consumo_minimo"
       ]
+     },
+     "attrs": {
+      "pax": 4,
+      "dep": 0
      }
     },
     {
@@ -2370,6 +2586,10 @@
       "marcas": [
        "consumo_minimo"
       ]
+     },
+     "attrs": {
+      "pax": 10,
+      "dep": 0
      }
     },
     {
@@ -2492,6 +2712,9 @@
      "preguntas": [],
      "fuera": {
       "seccion": "Entrada"
+     },
+     "attrs": {
+      "until": 660
      }
     },
     {
@@ -2507,6 +2730,9 @@
      "preguntas": [],
      "fuera": {
       "seccion": "Entrada"
+     },
+     "attrs": {
+      "until": 660
      }
     },
     {
@@ -2532,6 +2758,10 @@
       "marcas": [
        "consumo_minimo"
       ]
+     },
+     "attrs": {
+      "pax": 6,
+      "dep": 0
      }
     },
     {
@@ -2562,6 +2792,10 @@
       "marcas": [
        "consumo_minimo"
       ]
+     },
+     "attrs": {
+      "pax": 8,
+      "dep": 0
      }
     },
     {
@@ -2587,6 +2821,10 @@
       "marcas": [
        "consumo_minimo"
       ]
+     },
+     "attrs": {
+      "pax": 4,
+      "dep": 0
      }
     },
     {
@@ -2612,6 +2850,10 @@
       "marcas": [
        "consumo_minimo"
       ]
+     },
+     "attrs": {
+      "pax": 6,
+      "dep": 0
      }
     },
     {
@@ -2637,6 +2879,10 @@
       "marcas": [
        "consumo_minimo"
       ]
+     },
+     "attrs": {
+      "pax": 10,
+      "dep": 0
      }
     },
     {
@@ -2724,8 +2970,13 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Botella VIP con depósito es ejemplo literal del fundador para abogado: si el depósito cuenta contra el mínimo hay que interpretar la ley de licor de cada estado.",
-       "razon": "Botella VIP con depósito es ejemplo literal del fundador para abogado: si el depósito cuenta contra el mínimo hay que interpretar la ley de licor de cada estado."
+       "porque": "El servicio de botella con depósito queda apagado hasta que lo revise un abogado: si el depósito puede contar contra el consumo mínimo depende de la ley de licor de cada estado.",
+       "razon": "Botella VIP con depósito es ejemplo literal del fundador para abogado: si el depósito cuenta contra el mínimo hay que interpretar la ley de licor de cada estado.",
+       "porque_interno": "Botella VIP con depósito es ejemplo literal del fundador para abogado: si el depósito cuenta contra el mínimo hay que interpretar la ley de licor de cada estado."
+      },
+      "attrs": {
+       "pax": 6,
+       "dep": 0
       }
      }
     ]
@@ -2774,6 +3025,9 @@
      "preguntas": [],
      "fuera": {
       "seccion": "Entrada"
+     },
+     "attrs": {
+      "until": 720
      }
     },
     {
@@ -2789,6 +3043,9 @@
      "preguntas": [],
      "fuera": {
       "seccion": "Entrada"
+     },
+     "attrs": {
+      "until": 720
      }
     },
     {
@@ -2814,6 +3071,10 @@
       "marcas": [
        "consumo_minimo"
       ]
+     },
+     "attrs": {
+      "pax": 6,
+      "dep": 0
      }
     },
     {
@@ -2844,6 +3105,10 @@
       "marcas": [
        "consumo_minimo"
       ]
+     },
+     "attrs": {
+      "pax": 8,
+      "dep": 0
      }
     },
     {
@@ -2869,6 +3134,10 @@
       "marcas": [
        "consumo_minimo"
       ]
+     },
+     "attrs": {
+      "pax": 6,
+      "dep": 0
      }
     },
     {
@@ -2894,6 +3163,10 @@
       "marcas": [
        "consumo_minimo"
       ]
+     },
+     "attrs": {
+      "pax": 10,
+      "dep": 0
      }
     },
     {
@@ -2910,9 +3183,15 @@
      "fuera": {
       "seccion": "VIP",
       "marcas": [
-       "consumo_minimo",
+       "consumo_minimo"
+      ],
+      "marcas_porcion_c": [
        "privado"
       ]
+     },
+     "attrs": {
+      "pax": 6,
+      "dep": 0
      }
     },
     {
@@ -3000,8 +3279,13 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Botella VIP con depósito es ejemplo literal del fundador para abogado: si el depósito cuenta contra el mínimo hay que interpretar la ley de licor de cada estado.",
-       "razon": "Botella VIP con depósito es ejemplo literal del fundador para abogado: si el depósito cuenta contra el mínimo hay que interpretar la ley de licor de cada estado."
+       "porque": "El servicio de botella con depósito queda apagado hasta que lo revise un abogado: si el depósito puede contar contra el consumo mínimo depende de la ley de licor de cada estado.",
+       "razon": "Botella VIP con depósito es ejemplo literal del fundador para abogado: si el depósito cuenta contra el mínimo hay que interpretar la ley de licor de cada estado.",
+       "porque_interno": "Botella VIP con depósito es ejemplo literal del fundador para abogado: si el depósito cuenta contra el mínimo hay que interpretar la ley de licor de cada estado."
+      },
+      "attrs": {
+       "pax": 6,
+       "dep": 0
       }
      }
     ]
@@ -3034,6 +3318,9 @@
      "preguntas": [],
      "fuera": {
       "seccion": "Entrada"
+     },
+     "attrs": {
+      "until": 660
      }
     },
     {
@@ -3074,6 +3361,10 @@
       "marcas": [
        "consumo_minimo"
       ]
+     },
+     "attrs": {
+      "pax": 6,
+      "dep": 0
      }
     },
     {
@@ -3099,6 +3390,10 @@
       "marcas": [
        "consumo_minimo"
       ]
+     },
+     "attrs": {
+      "pax": 10,
+      "dep": 0
      }
     },
     {
@@ -3115,10 +3410,16 @@
      "fuera": {
       "seccion": "VIP",
       "marcas": [
-       "consumo_minimo",
-       "privado"
+       "consumo_minimo"
       ],
-      "alias": "sofá"
+      "alias": "sofá",
+      "marcas_porcion_c": [
+       "privado"
+      ]
+     },
+     "attrs": {
+      "pax": 6,
+      "dep": 0
      }
     },
     {
@@ -3150,6 +3451,10 @@
        "consumo_minimo"
       ],
       "alias": "cumpleaños"
+     },
+     "attrs": {
+      "pax": 8,
+      "dep": 0
      }
     },
     {
@@ -3175,6 +3480,10 @@
       "marcas": [
        "consumo_minimo"
       ]
+     },
+     "attrs": {
+      "pax": 4,
+      "dep": 0
      }
     }
    ],
@@ -3253,8 +3562,13 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Botella VIP con depósito es ejemplo literal del fundador para abogado: hay que interpretar si el depósito que cuenta contra el mínimo es cobro anticipado de alcohol en cada estado.",
-       "razon": "Botella VIP con depósito es ejemplo literal del fundador para abogado: hay que interpretar si el depósito que cuenta contra el mínimo es cobro anticipado de alcohol en cada estado."
+       "porque": "El servicio de botella con depósito queda apagado hasta que lo revise un abogado: hay que saber si un depósito que cuenta contra el mínimo es un cobro anticipado de alcohol según la ley de cada estado.",
+       "razon": "Botella VIP con depósito es ejemplo literal del fundador para abogado: hay que interpretar si el depósito que cuenta contra el mínimo es cobro anticipado de alcohol en cada estado.",
+       "porque_interno": "Botella VIP con depósito es ejemplo literal del fundador para abogado: hay que interpretar si el depósito que cuenta contra el mínimo es cobro anticipado de alcohol en cada estado."
+      },
+      "attrs": {
+       "pax": 6,
+       "dep": 0
       }
      },
      {
@@ -3284,8 +3598,13 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Hookah es ejemplo literal del fundador para abogado: hay que interpretar la ley de aire limpio de cada estado y cómo cumplir el 21+ federal del tabaco.",
-       "razon": "Hookah es ejemplo literal del fundador para abogado: hay que interpretar la ley de aire limpio de cada estado y cómo cumplir el 21+ federal del tabaco."
+       "porque": "La mesa con hookah queda apagada hasta que la revise un abogado: depende de cómo aplica cada estado su ley de aire limpio y de cómo se cumple la edad federal de 21 años para el tabaco.",
+       "razon": "Hookah es ejemplo literal del fundador para abogado: hay que interpretar la ley de aire limpio de cada estado y cómo cumplir el 21+ federal del tabaco.",
+       "porque_interno": "Hookah es ejemplo literal del fundador para abogado: hay que interpretar la ley de aire limpio de cada estado y cómo cumplir el 21+ federal del tabaco."
+      },
+      "attrs": {
+       "pax": 4,
+       "dep": 0
       }
      }
     ]
@@ -3353,6 +3672,9 @@
      "preguntas": [],
      "fuera": {
       "seccion": "Entrada"
+     },
+     "attrs": {
+      "until": 600
      }
     },
     {
@@ -3378,6 +3700,10 @@
       "marcas": [
        "consumo_minimo"
       ]
+     },
+     "attrs": {
+      "pax": 4,
+      "dep": 0
      }
     },
     {
@@ -3403,6 +3729,10 @@
       "marcas": [
        "consumo_minimo"
       ]
+     },
+     "attrs": {
+      "pax": 6,
+      "dep": 0
      }
     },
     {
@@ -3433,6 +3763,10 @@
       "marcas": [
        "consumo_minimo"
       ]
+     },
+     "attrs": {
+      "pax": 8,
+      "dep": 0
      }
     },
     {
@@ -3451,6 +3785,10 @@
       "marcas": [
        "consumo_minimo"
       ]
+     },
+     "attrs": {
+      "pax": 8,
+      "dep": 0
      }
     },
     {
@@ -3476,6 +3814,10 @@
       "marcas": [
        "consumo_minimo"
       ]
+     },
+     "attrs": {
+      "pax": 4,
+      "dep": 0
      }
     }
    ],
@@ -3595,6 +3937,10 @@
       "marcas": [
        "consumo_minimo"
       ]
+     },
+     "attrs": {
+      "pax": 4,
+      "dep": 0
      }
     },
     {
@@ -3613,6 +3959,10 @@
       "marcas": [
        "consumo_minimo"
       ]
+     },
+     "attrs": {
+      "pax": 10,
+      "dep": 0
      }
     },
     {
@@ -3638,6 +3988,10 @@
       "marcas": [
        "consumo_minimo"
       ]
+     },
+     "attrs": {
+      "pax": 6,
+      "dep": 0
      }
     },
     {
@@ -3654,9 +4008,15 @@
      "fuera": {
       "seccion": "VIP",
       "marcas": [
-       "consumo_minimo",
+       "consumo_minimo"
+      ],
+      "marcas_porcion_c": [
        "privado"
       ]
+     },
+     "attrs": {
+      "pax": 6,
+      "dep": 0
      }
     },
     {
@@ -3682,6 +4042,10 @@
       "marcas": [
        "consumo_minimo"
       ]
+     },
+     "attrs": {
+      "pax": 10,
+      "dep": 0
      }
     }
    ],
@@ -3792,6 +4156,9 @@
      "preguntas": [],
      "fuera": {
       "seccion": "Entrada"
+     },
+     "attrs": {
+      "until": 540
      }
     },
     {
@@ -3817,6 +4184,10 @@
       "marcas": [
        "consumo_minimo"
       ]
+     },
+     "attrs": {
+      "pax": 4,
+      "dep": 0
      }
     },
     {
@@ -3842,6 +4213,10 @@
       "marcas": [
        "consumo_minimo"
       ]
+     },
+     "attrs": {
+      "pax": 4,
+      "dep": 0
      }
     },
     {
@@ -3872,6 +4247,10 @@
       "marcas": [
        "consumo_minimo"
       ]
+     },
+     "attrs": {
+      "pax": 8,
+      "dep": 0
      }
     },
     {
@@ -3890,6 +4269,10 @@
       "marcas": [
        "consumo_minimo"
       ]
+     },
+     "attrs": {
+      "pax": 10,
+      "dep": 0
      }
     }
    ],
@@ -4571,6 +4954,10 @@
       "marcas": [
        "consumo_minimo"
       ]
+     },
+     "attrs": {
+      "pax": 4,
+      "dep": 0
      }
     },
     {
@@ -4596,6 +4983,10 @@
       "marcas": [
        "consumo_minimo"
       ]
+     },
+     "attrs": {
+      "pax": 6,
+      "dep": 0
      }
     },
     {
@@ -4626,6 +5017,10 @@
       "marcas": [
        "consumo_minimo"
       ]
+     },
+     "attrs": {
+      "pax": 8,
+      "dep": 0
      }
     },
     {
@@ -4718,7 +5113,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Por hora",
-       "forma": "hora",
        "grupos": [
         {
          "k": "horas",
@@ -4726,9 +5120,11 @@
          "en": "Time"
         }
        ],
-       "marcas": [
+       "marcas": [],
+       "marcas_porcion_c": [
         "privado"
-       ]
+       ],
+       "forma_lista": "hora"
       }
      },
      {
@@ -4744,7 +5140,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Por hora",
-       "forma": "hora",
        "grupos": [
         {
          "k": "horas",
@@ -4752,9 +5147,11 @@
          "en": "Time"
         }
        ],
-       "marcas": [
+       "marcas": [],
+       "marcas_porcion_c": [
         "privado"
-       ]
+       ],
+       "forma_lista": "hora"
       }
      },
      {
@@ -4770,7 +5167,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Por hora",
-       "forma": "hora",
        "grupos": [
         {
          "k": "horas",
@@ -4778,9 +5174,11 @@
          "en": "Time"
         }
        ],
-       "marcas": [
+       "marcas": [],
+       "marcas_porcion_c": [
         "privado"
-       ]
+       ],
+       "forma_lista": "hora"
       }
      },
      {
@@ -4796,7 +5194,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Por hora",
-       "forma": "hora",
        "grupos": [
         {
          "k": "tam_sala",
@@ -4809,9 +5206,11 @@
          "en": "Time"
         }
        ],
-       "marcas": [
+       "marcas": [],
+       "marcas_porcion_c": [
         "privado"
-       ]
+       ],
+       "forma_lista": "hora"
       }
      }
     ]
@@ -4857,6 +5256,10 @@
       "marcas": [
        "consumo_minimo"
       ]
+     },
+     "attrs": {
+      "pax": 10,
+      "dep": 0
      }
     },
     {
@@ -4887,6 +5290,10 @@
       "marcas": [
        "consumo_minimo"
       ]
+     },
+     "attrs": {
+      "pax": 8,
+      "dep": 0
      }
     },
     {
@@ -4910,6 +5317,10 @@
       "marcas": [
        "consumo_minimo"
       ]
+     },
+     "attrs": {
+      "pax": 4,
+      "dep": 0
      }
     },
     {
@@ -5001,14 +5412,14 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Por hora",
-       "forma": "hora",
        "grupos": [
         {
          "k": "horas",
          "es": "Tiempo",
          "en": "Time"
         }
-       ]
+       ],
+       "forma_lista": "hora"
       }
      },
      {
@@ -5024,14 +5435,14 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Por hora",
-       "forma": "hora",
        "grupos": [
         {
          "k": "horas",
          "es": "Tiempo",
          "en": "Time"
         }
-       ]
+       ],
+       "forma_lista": "hora"
       }
      }
     ]
@@ -5077,6 +5488,10 @@
       "marcas": [
        "consumo_minimo"
       ]
+     },
+     "attrs": {
+      "pax": 6,
+      "dep": 0
      }
     },
     {
@@ -5107,6 +5522,10 @@
       "marcas": [
        "consumo_minimo"
       ]
+     },
+     "attrs": {
+      "pax": 8,
+      "dep": 0
      }
     },
     {
@@ -5198,14 +5617,14 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Por hora",
-       "forma": "hora",
        "grupos": [
         {
          "k": "horas",
          "es": "Tiempo",
          "en": "Time"
         }
-       ]
+       ],
+       "forma_lista": "hora"
       }
      },
      {
@@ -5221,14 +5640,14 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Por hora",
-       "forma": "hora",
        "grupos": [
         {
          "k": "horas",
          "es": "Tiempo",
          "en": "Time"
         }
-       ]
+       ],
+       "forma_lista": "hora"
       }
      },
      {
@@ -5244,14 +5663,14 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Por hora",
-       "forma": "hora",
        "grupos": [
         {
          "k": "horas",
          "es": "Tiempo",
          "en": "Time"
         }
-       ]
+       ],
+       "forma_lista": "hora"
       }
      }
     ]
@@ -5292,7 +5711,8 @@
         "en": "Guests"
        }
       ],
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "privado"
       ]
      }
@@ -5322,7 +5742,8 @@
         "en": "Guests"
        }
       ],
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "privado"
       ]
      }
@@ -5347,7 +5768,8 @@
         "en": "Guests"
        }
       ],
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "privado"
       ]
      }
@@ -5377,7 +5799,8 @@
         "en": "Guests"
        }
       ],
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "privado"
       ]
      }
@@ -5402,7 +5825,8 @@
         "en": "Guests"
        }
       ],
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "privado"
       ]
      }
@@ -5427,7 +5851,8 @@
         "en": "Guests"
        }
       ],
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "privado"
       ]
      }
@@ -5452,7 +5877,8 @@
         "en": "Guests"
        }
       ],
-      "marcas": [
+      "marcas": [],
+      "marcas_porcion_c": [
        "privado"
       ]
      }
@@ -5549,37 +5975,152 @@
    "personas": {
     "es": "Personas",
     "en": "Party size",
-    "op": "2 a 4, 5 a 6, 7 a 8, 9 a 12, 13 o más (2 to 4, 5 to 6, 7 to 8, 9 to 12, 13 or more)"
+    "op": [
+     {
+      "es": "2 a 4",
+      "en": "2 to 4"
+     },
+     {
+      "es": "5 a 6",
+      "en": "5 to 6"
+     },
+     {
+      "es": "7 a 8",
+      "en": "7 to 8"
+     },
+     {
+      "es": "9 a 12",
+      "en": "9 to 12"
+     },
+     {
+      "es": "13 o más",
+      "en": "13 or more"
+     }
+    ]
    },
    "horas": {
     "es": "Tiempo",
     "en": "Time",
-    "op": "1 hora, 2 horas, 3 horas, 4 horas (1 hour, 2 hours, 3 hours, 4 hours)"
+    "op": [
+     {
+      "es": "1 hora",
+      "en": "1 hour"
+     },
+     {
+      "es": "2 horas",
+      "en": "2 hours"
+     },
+     {
+      "es": "3 horas",
+      "en": "3 hours"
+     },
+     {
+      "es": "4 horas",
+      "en": "4 hours"
+     }
+    ]
    },
    "zona": {
     "es": "Zona",
     "en": "Area",
-    "op": "Adentro, Terraza, Junto a la pista, Frente al escenario (Indoors, Terrace, By the dance floor, In front of the stage)"
+    "op": [
+     {
+      "es": "Adentro",
+      "en": "Indoors"
+     },
+     {
+      "es": "Terraza",
+      "en": "Terrace"
+     },
+     {
+      "es": "Junto a la pista",
+      "en": "By the dance floor"
+     },
+     {
+      "es": "Frente al escenario",
+      "en": "In front of the stage"
+     }
+    ]
    },
    "sillas": {
     "es": "Sillas en la barra",
     "en": "Bar seats",
-    "op": "4 sillas, 6 sillas, 8 sillas (4 seats, 6 seats, 8 seats)"
+    "op": [
+     {
+      "es": "4 sillas",
+      "en": "4 seats"
+     },
+     {
+      "es": "6 sillas",
+      "en": "6 seats"
+     },
+     {
+      "es": "8 sillas",
+      "en": "8 seats"
+     }
+    ]
    },
    "tam_sala": {
     "es": "Tamaño de la sala",
     "en": "Room size",
-    "op": "Pequeña (hasta 6), Mediana (hasta 12), Grande (hasta 20) (Small up to 6, Medium up to 12, Large up to 20)"
+    "op": [
+     {
+      "es": "Pequeña (hasta 6)",
+      "en": "Small (up to 6)"
+     },
+     {
+      "es": "Mediana (hasta 12)",
+      "en": "Medium (up to 12)"
+     },
+     {
+      "es": "Grande (hasta 20)",
+      "en": "Large (up to 20)"
+     }
+    ]
    },
    "duracion": {
     "es": "Duración",
     "en": "Length",
-    "op": "4 horas, 5 horas, 6 horas, Día completo (4 hours, 5 hours, 6 hours, Full day)"
+    "op": [
+     {
+      "es": "4 horas",
+      "en": "4 hours"
+     },
+     {
+      "es": "5 horas",
+      "en": "5 hours"
+     },
+     {
+      "es": "6 horas",
+      "en": "6 hours"
+     },
+     {
+      "es": "Día completo",
+      "en": "Full day"
+     }
+    ]
    },
    "invitados": {
     "es": "Invitados",
     "en": "Guests",
-    "op": "Hasta 50, 51 a 100, 101 a 200, Más de 200 (Up to 50, 51 to 100, 101 to 200, Over 200)"
+    "op": [
+     {
+      "es": "Hasta 50",
+      "en": "Up to 50"
+     },
+     {
+      "es": "51 a 100",
+      "en": "51 to 100"
+     },
+     {
+      "es": "101 a 200",
+      "en": "101 to 200"
+     },
+     {
+      "es": "Más de 200",
+      "en": "Over 200"
+     }
+    ]
    }
   },
   "marcas": {
@@ -5631,6 +6172,11 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Entrada"
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "Si el nombre Noche de damas y las noches temáticas cumplen las leyes de derechos civiles y las reglas de descuentos de licor es interpretación de la ley, y varía por estado.",
+       "razon": "Si el nombre Noche de damas y las noches temáticas cumplen las leyes de derechos civiles y las reglas de descuentos de licor es interpretación de la ley, y varía por estado."
       }
      },
      {
@@ -5646,6 +6192,14 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Entrada"
+      },
+      "attrs": {
+       "until": 660
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "Si el nombre Noche de damas y las noches temáticas cumplen las leyes de derechos civiles y las reglas de descuentos de licor es interpretación de la ley, y varía por estado.",
+       "razon": "Si el nombre Noche de damas y las noches temáticas cumplen las leyes de derechos civiles y las reglas de descuentos de licor es interpretación de la ley, y varía por estado."
       }
      },
      {
@@ -5661,6 +6215,14 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Entrada"
+      },
+      "attrs": {
+       "until": 660
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "Si el nombre Noche de damas y las noches temáticas cumplen las leyes de derechos civiles y las reglas de descuentos de licor es interpretación de la ley, y varía por estado.",
+       "razon": "Si el nombre Noche de damas y las noches temáticas cumplen las leyes de derechos civiles y las reglas de descuentos de licor es interpretación de la ley, y varía por estado."
       }
      },
      {
@@ -5686,6 +6248,15 @@
        "marcas": [
         "consumo_minimo"
        ]
+      },
+      "attrs": {
+       "pax": 6,
+       "dep": 0
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "Si el nombre Noche de damas y las noches temáticas cumplen las leyes de derechos civiles y las reglas de descuentos de licor es interpretación de la ley, y varía por estado.",
+       "razon": "Si el nombre Noche de damas y las noches temáticas cumplen las leyes de derechos civiles y las reglas de descuentos de licor es interpretación de la ley, y varía por estado."
       }
      },
      {
@@ -5716,6 +6287,15 @@
        "marcas": [
         "consumo_minimo"
        ]
+      },
+      "attrs": {
+       "pax": 8,
+       "dep": 0
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "Si el nombre Noche de damas y las noches temáticas cumplen las leyes de derechos civiles y las reglas de descuentos de licor es interpretación de la ley, y varía por estado.",
+       "razon": "Si el nombre Noche de damas y las noches temáticas cumplen las leyes de derechos civiles y las reglas de descuentos de licor es interpretación de la ley, y varía por estado."
       }
      },
      {
@@ -5741,6 +6321,15 @@
        "marcas": [
         "consumo_minimo"
        ]
+      },
+      "attrs": {
+       "pax": 8,
+       "dep": 0
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "Si el nombre Noche de damas y las noches temáticas cumplen las leyes de derechos civiles y las reglas de descuentos de licor es interpretación de la ley, y varía por estado.",
+       "razon": "Si el nombre Noche de damas y las noches temáticas cumplen las leyes de derechos civiles y las reglas de descuentos de licor es interpretación de la ley, y varía por estado."
       }
      },
      {
@@ -5756,6 +6345,11 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Noches especiales"
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "Si el nombre Noche de damas y las noches temáticas cumplen las leyes de derechos civiles y las reglas de descuentos de licor es interpretación de la ley, y varía por estado.",
+       "razon": "Si el nombre Noche de damas y las noches temáticas cumplen las leyes de derechos civiles y las reglas de descuentos de licor es interpretación de la ley, y varía por estado."
       }
      }
     ],
@@ -5849,6 +6443,16 @@
         "edad21"
        ],
        "alias": "narguile, shisha"
+      },
+      "attrs": {
+       "pax": 4,
+       "dep": 0
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "Los salones de hookah quedan apagados hasta que los revise un abogado: depende de cómo aplica cada estado su ley de aire limpio y de cómo se cumple la edad federal de 21 años para el tabaco.",
+       "razon": "Salón de hookah es ejemplo literal del fundador para abogado: depende de cómo cada estado aplica su ley de aire limpio y del 21+ federal del tabaco.",
+       "porque_interno": "Salón de hookah es ejemplo literal del fundador para abogado: depende de cómo cada estado aplica su ley de aire limpio y del 21+ federal del tabaco."
       }
      },
      {
@@ -5875,6 +6479,16 @@
         "consumo_minimo",
         "edad21"
        ]
+      },
+      "attrs": {
+       "pax": 6,
+       "dep": 0
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "Los salones de hookah quedan apagados hasta que los revise un abogado: depende de cómo aplica cada estado su ley de aire limpio y de cómo se cumple la edad federal de 21 años para el tabaco.",
+       "razon": "Salón de hookah es ejemplo literal del fundador para abogado: depende de cómo cada estado aplica su ley de aire limpio y del 21+ federal del tabaco.",
+       "porque_interno": "Salón de hookah es ejemplo literal del fundador para abogado: depende de cómo cada estado aplica su ley de aire limpio y del 21+ federal del tabaco."
       }
      },
      {
@@ -5907,6 +6521,16 @@
         "edad21"
        ],
        "alias": "cumpleaños"
+      },
+      "attrs": {
+       "pax": 8,
+       "dep": 0
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "Los salones de hookah quedan apagados hasta que los revise un abogado: depende de cómo aplica cada estado su ley de aire limpio y de cómo se cumple la edad federal de 21 años para el tabaco.",
+       "razon": "Salón de hookah es ejemplo literal del fundador para abogado: depende de cómo cada estado aplica su ley de aire limpio y del 21+ federal del tabaco.",
+       "porque_interno": "Salón de hookah es ejemplo literal del fundador para abogado: depende de cómo cada estado aplica su ley de aire limpio y del 21+ federal del tabaco."
       }
      },
      {
@@ -5924,10 +6548,22 @@
        "seccion": "VIP",
        "marcas": [
         "consumo_minimo",
-        "privado",
         "edad21"
        ],
-       "alias": "sofá"
+       "alias": "sofá",
+       "marcas_porcion_c": [
+        "privado"
+       ]
+      },
+      "attrs": {
+       "pax": 6,
+       "dep": 0
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "Los salones de hookah quedan apagados hasta que los revise un abogado: depende de cómo aplica cada estado su ley de aire limpio y de cómo se cumple la edad federal de 21 años para el tabaco.",
+       "razon": "Salón de hookah es ejemplo literal del fundador para abogado: depende de cómo cada estado aplica su ley de aire limpio y del 21+ federal del tabaco.",
+       "porque_interno": "Salón de hookah es ejemplo literal del fundador para abogado: depende de cómo cada estado aplica su ley de aire limpio y del 21+ federal del tabaco."
       }
      },
      {
@@ -5954,6 +6590,16 @@
         "consumo_minimo",
         "edad21"
        ]
+      },
+      "attrs": {
+       "pax": 4,
+       "dep": 0
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "Los salones de hookah quedan apagados hasta que los revise un abogado: depende de cómo aplica cada estado su ley de aire limpio y de cómo se cumple la edad federal de 21 años para el tabaco.",
+       "razon": "Salón de hookah es ejemplo literal del fundador para abogado: depende de cómo cada estado aplica su ley de aire limpio y del 21+ federal del tabaco.",
+       "porque_interno": "Salón de hookah es ejemplo literal del fundador para abogado: depende de cómo cada estado aplica su ley de aire limpio y del 21+ federal del tabaco."
       }
      },
      {
@@ -5972,6 +6618,15 @@
        "marcas": [
         "edad21"
        ]
+      },
+      "attrs": {
+       "until": 720
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "Los salones de hookah quedan apagados hasta que los revise un abogado: depende de cómo aplica cada estado su ley de aire limpio y de cómo se cumple la edad federal de 21 años para el tabaco.",
+       "razon": "Salón de hookah es ejemplo literal del fundador para abogado: depende de cómo cada estado aplica su ley de aire limpio y del 21+ federal del tabaco.",
+       "porque_interno": "Salón de hookah es ejemplo literal del fundador para abogado: depende de cómo cada estado aplica su ley de aire limpio y del 21+ federal del tabaco."
       }
      },
      {
@@ -5990,6 +6645,12 @@
        "marcas": [
         "edad21"
        ]
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "Los salones de hookah quedan apagados hasta que los revise un abogado: depende de cómo aplica cada estado su ley de aire limpio y de cómo se cumple la edad federal de 21 años para el tabaco.",
+       "razon": "Salón de hookah es ejemplo literal del fundador para abogado: depende de cómo cada estado aplica su ley de aire limpio y del 21+ federal del tabaco.",
+       "porque_interno": "Salón de hookah es ejemplo literal del fundador para abogado: depende de cómo cada estado aplica su ley de aire limpio y del 21+ federal del tabaco."
       }
      }
     ],
@@ -6055,7 +6716,6 @@
        "preguntas": [],
        "fuera": {
         "seccion": "Por hora",
-        "forma": "hora",
         "grupos": [
          {
           "k": "tam_sala",
@@ -6069,9 +6729,12 @@
          }
         ],
         "marcas": [
-         "privado",
          "edad21"
-        ]
+        ],
+        "marcas_porcion_c": [
+         "privado"
+        ],
+        "forma_lista": "hora"
        }
       }
      ],
@@ -6088,8 +6751,9 @@
     },
     "control": {
      "grupo": "abogado",
-     "porque": "Salón de hookah es ejemplo literal del fundador para abogado: depende de cómo cada estado aplica su ley de aire limpio y del 21+ federal del tabaco.",
-     "razon": "Salón de hookah es ejemplo literal del fundador para abogado: depende de cómo cada estado aplica su ley de aire limpio y del 21+ federal del tabaco."
+     "porque": "Los salones de hookah quedan apagados hasta que los revise un abogado: depende de cómo aplica cada estado su ley de aire limpio y de cómo se cumple la edad federal de 21 años para el tabaco.",
+     "razon": "Salón de hookah es ejemplo literal del fundador para abogado: depende de cómo cada estado aplica su ley de aire limpio y del 21+ federal del tabaco.",
+     "porque_interno": "Salón de hookah es ejemplo literal del fundador para abogado: depende de cómo cada estado aplica su ley de aire limpio y del 21+ federal del tabaco."
     }
    },
    {
@@ -6123,6 +6787,11 @@
        "marcas": [
         "sin_alcohol"
        ]
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "No existe un permiso único que el negocio pueda mostrar: si se puede listar un local abierto después del cierre legal del alcohol depende de leyes estatales y locales que hay que interpretar.",
+       "razon": "No existe un permiso único que el negocio pueda mostrar: si se puede listar un local abierto después del cierre legal del alcohol depende de leyes estatales y locales que hay que interpretar."
       }
      },
      {
@@ -6141,6 +6810,14 @@
        "marcas": [
         "sin_alcohol"
        ]
+      },
+      "attrs": {
+       "until": 780
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "No existe un permiso único que el negocio pueda mostrar: si se puede listar un local abierto después del cierre legal del alcohol depende de leyes estatales y locales que hay que interpretar.",
+       "razon": "No existe un permiso único que el negocio pueda mostrar: si se puede listar un local abierto después del cierre legal del alcohol depende de leyes estatales y locales que hay que interpretar."
       }
      },
      {
@@ -6167,6 +6844,15 @@
         "sin_alcohol",
         "consumo_minimo"
        ]
+      },
+      "attrs": {
+       "pax": 4,
+       "dep": 0
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "No existe un permiso único que el negocio pueda mostrar: si se puede listar un local abierto después del cierre legal del alcohol depende de leyes estatales y locales que hay que interpretar.",
+       "razon": "No existe un permiso único que el negocio pueda mostrar: si se puede listar un local abierto después del cierre legal del alcohol depende de leyes estatales y locales que hay que interpretar."
       }
      },
      {
@@ -6199,6 +6885,15 @@
         "consumo_minimo"
        ],
        "alias": "cumpleaños"
+      },
+      "attrs": {
+       "pax": 8,
+       "dep": 0
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "No existe un permiso único que el negocio pueda mostrar: si se puede listar un local abierto después del cierre legal del alcohol depende de leyes estatales y locales que hay que interpretar.",
+       "razon": "No existe un permiso único que el negocio pueda mostrar: si se puede listar un local abierto después del cierre legal del alcohol depende de leyes estatales y locales que hay que interpretar."
       }
      },
      {
@@ -6225,6 +6920,15 @@
         "sin_alcohol",
         "consumo_minimo"
        ]
+      },
+      "attrs": {
+       "pax": 6,
+       "dep": 0
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "No existe un permiso único que el negocio pueda mostrar: si se puede listar un local abierto después del cierre legal del alcohol depende de leyes estatales y locales que hay que interpretar.",
+       "razon": "No existe un permiso único que el negocio pueda mostrar: si se puede listar un local abierto después del cierre legal del alcohol depende de leyes estatales y locales que hay que interpretar."
       }
      },
      {
@@ -6243,6 +6947,11 @@
        "marcas": [
         "sin_alcohol"
        ]
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "No existe un permiso único que el negocio pueda mostrar: si se puede listar un local abierto después del cierre legal del alcohol depende de leyes estatales y locales que hay que interpretar.",
+       "razon": "No existe un permiso único que el negocio pueda mostrar: si se puede listar un local abierto después del cierre legal del alcohol depende de leyes estatales y locales que hay que interpretar."
       }
      }
     ],
@@ -6341,6 +7050,16 @@
         "edad21"
        ],
        "alias": "servicio de botella"
+      },
+      "attrs": {
+       "pax": 6,
+       "dep": 0
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "Esta subcategoría es servicio de botella y mesas VIP con un depósito que cuenta contra el mínimo; queda apagada hasta que la revise un abogado, porque tener licencia de licor no resuelve la duda.",
+       "razon": "Toda la subcategoría es servicio de botella y mesas VIP con depósito contra el mínimo, ejemplo literal del fundador para abogado; tener licencia de licor no resuelve la duda, hay que interpretar la ley.",
+       "porque_interno": "Toda la subcategoría es servicio de botella y mesas VIP con depósito contra el mínimo, ejemplo literal del fundador para abogado; tener licencia de licor no resuelve la duda, hay que interpretar la ley."
       }
      },
      {
@@ -6366,6 +7085,16 @@
        "marcas": [
         "consumo_minimo"
        ]
+      },
+      "attrs": {
+       "pax": 10,
+       "dep": 0
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "Esta subcategoría es servicio de botella y mesas VIP con un depósito que cuenta contra el mínimo; queda apagada hasta que la revise un abogado, porque tener licencia de licor no resuelve la duda.",
+       "razon": "Toda la subcategoría es servicio de botella y mesas VIP con depósito contra el mínimo, ejemplo literal del fundador para abogado; tener licencia de licor no resuelve la duda, hay que interpretar la ley.",
+       "porque_interno": "Toda la subcategoría es servicio de botella y mesas VIP con depósito contra el mínimo, ejemplo literal del fundador para abogado; tener licencia de licor no resuelve la duda, hay que interpretar la ley."
       }
      },
      {
@@ -6391,6 +7120,16 @@
        "marcas": [
         "consumo_minimo"
        ]
+      },
+      "attrs": {
+       "pax": 4,
+       "dep": 0
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "Esta subcategoría es servicio de botella y mesas VIP con un depósito que cuenta contra el mínimo; queda apagada hasta que la revise un abogado, porque tener licencia de licor no resuelve la duda.",
+       "razon": "Toda la subcategoría es servicio de botella y mesas VIP con depósito contra el mínimo, ejemplo literal del fundador para abogado; tener licencia de licor no resuelve la duda, hay que interpretar la ley.",
+       "porque_interno": "Toda la subcategoría es servicio de botella y mesas VIP con depósito contra el mínimo, ejemplo literal del fundador para abogado; tener licencia de licor no resuelve la duda, hay que interpretar la ley."
       }
      },
      {
@@ -6422,6 +7161,16 @@
         "consumo_minimo"
        ],
        "alias": "cumpleaños"
+      },
+      "attrs": {
+       "pax": 8,
+       "dep": 0
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "Esta subcategoría es servicio de botella y mesas VIP con un depósito que cuenta contra el mínimo; queda apagada hasta que la revise un abogado, porque tener licencia de licor no resuelve la duda.",
+       "razon": "Toda la subcategoría es servicio de botella y mesas VIP con depósito contra el mínimo, ejemplo literal del fundador para abogado; tener licencia de licor no resuelve la duda, hay que interpretar la ley.",
+       "porque_interno": "Toda la subcategoría es servicio de botella y mesas VIP con depósito contra el mínimo, ejemplo literal del fundador para abogado; tener licencia de licor no resuelve la duda, hay que interpretar la ley."
       }
      },
      {
@@ -6438,10 +7187,22 @@
       "fuera": {
        "seccion": "VIP",
        "marcas": [
-        "consumo_minimo",
-        "privado"
+        "consumo_minimo"
        ],
-       "alias": "sofá"
+       "alias": "sofá",
+       "marcas_porcion_c": [
+        "privado"
+       ]
+      },
+      "attrs": {
+       "pax": 6,
+       "dep": 0
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "Esta subcategoría es servicio de botella y mesas VIP con un depósito que cuenta contra el mínimo; queda apagada hasta que la revise un abogado, porque tener licencia de licor no resuelve la duda.",
+       "razon": "Toda la subcategoría es servicio de botella y mesas VIP con depósito contra el mínimo, ejemplo literal del fundador para abogado; tener licencia de licor no resuelve la duda, hay que interpretar la ley.",
+       "porque_interno": "Toda la subcategoría es servicio de botella y mesas VIP con depósito contra el mínimo, ejemplo literal del fundador para abogado; tener licencia de licor no resuelve la duda, hay que interpretar la ley."
       }
      },
      {
@@ -6465,9 +7226,21 @@
         }
        ],
        "marcas": [
-        "consumo_minimo",
+        "consumo_minimo"
+       ],
+       "marcas_porcion_c": [
         "privado"
        ]
+      },
+      "attrs": {
+       "pax": 12,
+       "dep": 0
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "Esta subcategoría es servicio de botella y mesas VIP con un depósito que cuenta contra el mínimo; queda apagada hasta que la revise un abogado, porque tener licencia de licor no resuelve la duda.",
+       "razon": "Toda la subcategoría es servicio de botella y mesas VIP con depósito contra el mínimo, ejemplo literal del fundador para abogado; tener licencia de licor no resuelve la duda, hay que interpretar la ley.",
+       "porque_interno": "Toda la subcategoría es servicio de botella y mesas VIP con depósito contra el mínimo, ejemplo literal del fundador para abogado; tener licencia de licor no resuelve la duda, hay que interpretar la ley."
       }
      },
      {
@@ -6493,6 +7266,16 @@
        "marcas": [
         "consumo_minimo"
        ]
+      },
+      "attrs": {
+       "pax": 8,
+       "dep": 0
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "Esta subcategoría es servicio de botella y mesas VIP con un depósito que cuenta contra el mínimo; queda apagada hasta que la revise un abogado, porque tener licencia de licor no resuelve la duda.",
+       "razon": "Toda la subcategoría es servicio de botella y mesas VIP con depósito contra el mínimo, ejemplo literal del fundador para abogado; tener licencia de licor no resuelve la duda, hay que interpretar la ley.",
+       "porque_interno": "Toda la subcategoría es servicio de botella y mesas VIP con depósito contra el mínimo, ejemplo literal del fundador para abogado; tener licencia de licor no resuelve la duda, hay que interpretar la ley."
       }
      },
      {
@@ -6508,6 +7291,15 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Entrada"
+      },
+      "attrs": {
+       "until": 720
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "Esta subcategoría es servicio de botella y mesas VIP con un depósito que cuenta contra el mínimo; queda apagada hasta que la revise un abogado, porque tener licencia de licor no resuelve la duda.",
+       "razon": "Toda la subcategoría es servicio de botella y mesas VIP con depósito contra el mínimo, ejemplo literal del fundador para abogado; tener licencia de licor no resuelve la duda, hay que interpretar la ley.",
+       "porque_interno": "Toda la subcategoría es servicio de botella y mesas VIP con depósito contra el mínimo, ejemplo literal del fundador para abogado; tener licencia de licor no resuelve la duda, hay que interpretar la ley."
       }
      }
     ],
@@ -6550,8 +7342,9 @@
     },
     "control": {
      "grupo": "abogado",
-     "porque": "Toda la subcategoría es servicio de botella y mesas VIP con depósito contra el mínimo, ejemplo literal del fundador para abogado; tener licencia de licor no resuelve la duda, hay que interpretar la ley.",
-     "razon": "Toda la subcategoría es servicio de botella y mesas VIP con depósito contra el mínimo, ejemplo literal del fundador para abogado; tener licencia de licor no resuelve la duda, hay que interpretar la ley."
+     "porque": "Esta subcategoría es servicio de botella y mesas VIP con un depósito que cuenta contra el mínimo; queda apagada hasta que la revise un abogado, porque tener licencia de licor no resuelve la duda.",
+     "razon": "Toda la subcategoría es servicio de botella y mesas VIP con depósito contra el mínimo, ejemplo literal del fundador para abogado; tener licencia de licor no resuelve la duda, hay que interpretar la ley.",
+     "porque_interno": "Toda la subcategoría es servicio de botella y mesas VIP con depósito contra el mínimo, ejemplo literal del fundador para abogado; tener licencia de licor no resuelve la duda, hay que interpretar la ley."
     }
    }
   ]

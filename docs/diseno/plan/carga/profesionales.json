@@ -486,7 +486,6 @@
       ],
       "fuera": {
        "seccion": "Trámites de USCIS",
-       "forma": "desde",
        "marcas": [
         "licencia",
         "documentos"
@@ -496,7 +495,8 @@
          "ambito": "US",
          "regla": "Los trámites de inmigración ante USCIS (Servicio de Ciudadanía e Inmigración de EE. UU.) son federales y valen en todos los estados."
         }
-       ]
+       ],
+       "forma_lista": "desde"
       }
      }
     ],
@@ -702,12 +702,12 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Orientación",
-       "forma": "free",
        "marcas": [
         "no_legal",
         "remoto",
         "documentos"
-       ]
+       ],
+       "forma_lista": "free"
       }
      },
      {
@@ -723,7 +723,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Pasaporte e identificación",
-       "forma": "desde",
        "grupos": [
         {
          "k": "titular",
@@ -735,7 +734,8 @@
         "no_legal",
         "gobierno",
         "documentos"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -751,7 +751,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Pasaporte e identificación",
-       "forma": "desde",
        "grupos": [
         {
          "k": "titular",
@@ -764,7 +763,8 @@
         "gobierno",
         "documentos"
        ],
-       "alias": "pasaporte para niños"
+       "alias": "pasaporte para niños",
+       "forma_lista": "desde"
       }
      },
      {
@@ -780,7 +780,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Pasaporte e identificación",
-       "forma": "desde",
        "grupos": [
         {
          "k": "titular",
@@ -792,7 +791,8 @@
         "no_legal",
         "gobierno",
         "documentos"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -808,13 +808,13 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Actas y documentos",
-       "forma": "desde",
        "marcas": [
         "no_legal",
         "gobierno",
         "documentos"
        ],
-       "alias": "acta de Puerto Rico, acta inextensa"
+       "alias": "acta de Puerto Rico, acta inextensa",
+       "forma_lista": "desde"
       }
      },
      {
@@ -830,13 +830,13 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Actas y documentos",
-       "forma": "desde",
        "marcas": [
         "no_legal",
         "gobierno",
         "documentos"
        ],
-       "alias": "doble nacionalidad"
+       "alias": "doble nacionalidad",
+       "forma_lista": "desde"
       }
      },
      {
@@ -852,7 +852,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Actas y documentos",
-       "forma": "desde",
        "grupos": [
         {
          "k": "paginas",
@@ -868,7 +867,8 @@
        "marcas": [
         "no_legal",
         "documentos"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -884,7 +884,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Actas y documentos",
-       "forma": "desde",
        "grupos": [
         {
          "k": "docs_n",
@@ -918,7 +917,8 @@
           }
          }
         }
-       ]
+       ],
+       "forma_lista": "desde"
       }
      }
     ],
@@ -1028,7 +1028,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Apostilla",
-       "forma": "desde",
        "grupos": [
         {
          "k": "docs_n",
@@ -1059,7 +1058,8 @@
           }
          }
         }
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -1075,7 +1075,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Apostilla",
-       "forma": "desde",
        "grupos": [
         {
          "k": "docs_n",
@@ -1092,7 +1091,8 @@
         "gobierno",
         "documentos",
         "no_legal"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -1108,7 +1108,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Apostilla",
-       "forma": "desde",
        "grupos": [
         {
          "k": "plazo",
@@ -1134,7 +1133,8 @@
           }
          }
         }
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -1150,7 +1150,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Apostilla",
-       "forma": "desde",
        "grupos": [
         {
          "k": "docs_n",
@@ -1167,7 +1166,8 @@
         "gobierno",
         "documentos",
         "no_legal"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -1183,7 +1183,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Apostilla",
-       "forma": "desde",
        "grupos": [
         {
          "k": "docs_n",
@@ -1206,7 +1205,8 @@
          "ambito": "US",
          "regla": "El reporte de antecedentes del FBI y su apostilla son trámites federales."
         }
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -1227,7 +1227,6 @@
       ],
       "fuera": {
        "seccion": "Legalización y apoyo",
-       "forma": "desde",
        "grupos": [
         {
          "k": "docs_n",
@@ -1239,7 +1238,8 @@
         "gobierno",
         "documentos",
         "no_legal"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -1255,7 +1255,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Legalización y apoyo",
-       "forma": "desde",
        "grupos": [
         {
          "k": "paginas",
@@ -1271,7 +1270,8 @@
        "marcas": [
         "no_legal",
         "documentos"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -1287,7 +1287,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Apostilla",
-       "forma": "desde",
        "grupos": [
         {
          "k": "docs_n",
@@ -1321,7 +1320,8 @@
           }
          }
         }
-       ]
+       ],
+       "forma_lista": "desde"
       }
      }
     ]
@@ -1438,7 +1438,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Traducción de documentos",
-       "forma": "desde",
        "grupos": [
         {
          "k": "paginas",
@@ -1454,7 +1453,8 @@
        "marcas": [
         "no_legal",
         "documentos"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -1470,7 +1470,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Traducción de documentos",
-       "forma": "desde",
        "grupos": [
         {
          "k": "idioma_doc",
@@ -1486,7 +1485,8 @@
        "marcas": [
         "no_legal",
         "documentos"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -1502,7 +1502,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Traducción de documentos",
-       "forma": "unid",
        "grupos": [
         {
          "k": "idioma_doc",
@@ -1518,7 +1517,8 @@
        "marcas": [
         "no_legal",
         "documentos"
-       ]
+       ],
+       "forma_lista": "unid"
       }
      },
      {
@@ -1534,7 +1534,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Traducción de documentos",
-       "forma": "desde",
        "grupos": [
         {
          "k": "paginas",
@@ -1550,7 +1549,8 @@
        "marcas": [
         "no_legal",
         "documentos"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -1566,7 +1566,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Traducción de documentos",
-       "forma": "desde",
        "grupos": [
         {
          "k": "idioma_doc",
@@ -1582,7 +1581,8 @@
        "marcas": [
         "no_legal",
         "documentos"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -1598,7 +1598,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Traducción de documentos",
-       "forma": "desde",
        "grupos": [
         {
          "k": "idioma_doc",
@@ -1614,7 +1613,8 @@
        "marcas": [
         "no_legal",
         "documentos"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -1630,7 +1630,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Traducción de documentos",
-       "forma": "desde",
        "grupos": [
         {
          "k": "entrega",
@@ -1641,7 +1640,8 @@
        "marcas": [
         "no_legal",
         "documentos"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      }
     ]
@@ -1753,7 +1753,6 @@
       ],
       "fuera": {
        "seccion": "Por documento",
-       "forma": "unid",
        "grupos": [
         {
          "k": "idioma_doc",
@@ -1769,7 +1768,8 @@
        "marcas": [
         "no_legal",
         "documentos"
-       ]
+       ],
+       "forma_lista": "unid"
       }
      },
      {
@@ -1785,7 +1785,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Por documento",
-       "forma": "desde",
        "grupos": [
         {
          "k": "idioma_doc",
@@ -1801,7 +1800,8 @@
        "marcas": [
         "no_legal",
         "documentos"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -1817,7 +1817,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Por documento",
-       "forma": "desde",
        "grupos": [
         {
          "k": "idioma_doc",
@@ -1833,7 +1832,8 @@
        "marcas": [
         "no_legal",
         "documentos"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -1849,7 +1849,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Por documento",
-       "forma": "desde",
        "grupos": [
         {
          "k": "idioma_doc",
@@ -1865,7 +1864,8 @@
        "marcas": [
         "no_legal",
         "documentos"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -1881,7 +1881,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Por documento",
-       "forma": "desde",
        "grupos": [
         {
          "k": "idioma_doc",
@@ -1897,7 +1896,8 @@
        "marcas": [
         "no_legal",
         "documentos"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -1913,7 +1913,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Por documento",
-       "forma": "desde",
        "grupos": [
         {
          "k": "idioma_doc",
@@ -1929,7 +1928,8 @@
        "marcas": [
         "no_legal",
         "documentos"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -1945,7 +1945,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Por documento",
-       "forma": "desde",
        "grupos": [
         {
          "k": "entrega",
@@ -1957,7 +1956,8 @@
         "no_legal",
         "documentos"
        ],
-       "alias": "cartilla de vacunación"
+       "alias": "cartilla de vacunación",
+       "forma_lista": "desde"
       }
      },
      {
@@ -1973,7 +1973,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Por documento",
-       "forma": "desde",
        "grupos": [
         {
          "k": "entrega",
@@ -1984,7 +1983,8 @@
        "marcas": [
         "no_legal",
         "documentos"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -2005,7 +2005,6 @@
       ],
       "fuera": {
        "seccion": "Paquetes",
-       "forma": "desde",
        "grupos": [
         {
          "k": "nivel",
@@ -2022,7 +2021,8 @@
         "no_legal",
         "documentos"
        ],
-       "alias": "traducciones para USCIS"
+       "alias": "traducciones para USCIS",
+       "forma_lista": "desde"
       }
      }
     ]
@@ -2232,7 +2232,6 @@
       ],
       "fuera": {
        "seccion": "Contratos y cartas",
-       "forma": "desde",
        "grupos": [
         {
          "k": "tipo_contrato",
@@ -2250,7 +2249,8 @@
         "remoto",
         "documentos"
        ],
-       "alias": "revisar contrato"
+       "alias": "revisar contrato",
+       "forma_lista": "desde"
       }
      },
      {
@@ -2271,13 +2271,13 @@
       ],
       "fuera": {
        "seccion": "Disputas",
-       "forma": "desde",
        "marcas": [
         "licencia",
         "gobierno",
         "documentos"
        ],
-       "alias": "small claims, reclamo menor"
+       "alias": "small claims, reclamo menor",
+       "forma_lista": "desde"
       }
      }
     ]
@@ -2595,7 +2595,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Otros trámites",
-       "forma": "desde",
        "grupos": [
         {
          "k": "acuerdo",
@@ -2608,7 +2607,8 @@
         "gobierno",
         "documentos"
        ],
-       "alias": "paternidad"
+       "alias": "paternidad",
+       "forma_lista": "desde"
       }
      }
     ]
@@ -3500,7 +3500,6 @@
       ],
       "fuera": {
        "seccion": "Consultas",
-       "forma": "free",
        "marcas": [
         "licencia",
         "remoto"
@@ -3519,7 +3518,8 @@
           }
          }
         }
-       ]
+       ],
+       "forma_lista": "free"
       }
      },
      {
@@ -3540,7 +3540,6 @@
       ],
       "fuera": {
        "seccion": "Multas",
-       "forma": "desde",
        "grupos": [
         {
          "k": "tipo_lic",
@@ -3552,7 +3551,8 @@
         "licencia",
         "documentos"
        ],
-       "alias": "ticket, infracción"
+       "alias": "ticket, infracción",
+       "forma_lista": "desde"
       }
      },
      {
@@ -3568,7 +3568,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Multas",
-       "forma": "desde",
        "grupos": [
         {
          "k": "tipo_lic",
@@ -3580,7 +3579,8 @@
         "licencia",
         "documentos"
        ],
-       "alias": "speeding"
+       "alias": "speeding",
+       "forma_lista": "desde"
       }
      }
     ]
@@ -3652,12 +3652,12 @@
       ],
       "fuera": {
        "seccion": "Consultas",
-       "forma": "free",
        "marcas": [
         "licencia",
         "remoto"
        ],
-       "alias": "consulta de accidente"
+       "alias": "consulta de accidente",
+       "forma_lista": "free"
       }
      },
      {
@@ -3678,13 +3678,13 @@
       ],
       "fuera": {
        "seccion": "Reclamos",
-       "forma": "free",
        "marcas": [
         "licencia",
         "remoto",
         "documentos"
        ],
-       "alias": "oferta de seguro"
+       "alias": "oferta de seguro",
+       "forma_lista": "free"
       }
      }
     ],
@@ -3956,12 +3956,12 @@
       ],
       "fuera": {
        "seccion": "Consultas",
-       "forma": "free",
        "marcas": [
         "licencia",
         "remoto"
        ],
-       "alias": "consulta laboral"
+       "alias": "consulta laboral",
+       "forma_lista": "free"
       }
      }
     ],
@@ -4491,7 +4491,6 @@
       ],
       "fuera": {
        "seccion": "Compra y venta",
-       "forma": "desde",
        "grupos": [
         {
          "k": "inmueble",
@@ -4503,7 +4502,8 @@
         "licencia",
         "documentos"
        ],
-       "alias": "closing"
+       "alias": "closing",
+       "forma_lista": "desde"
       }
      },
      {
@@ -4524,7 +4524,6 @@
       ],
       "fuera": {
        "seccion": "Compra y venta",
-       "forma": "desde",
        "grupos": [
         {
          "k": "inmueble",
@@ -4536,7 +4535,8 @@
         "licencia",
         "documentos"
        ],
-       "alias": "vender mi casa"
+       "alias": "vender mi casa",
+       "forma_lista": "desde"
       }
      },
      {
@@ -4552,7 +4552,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Compra y venta",
-       "forma": "desde",
        "grupos": [
         {
          "k": "inmueble",
@@ -4564,7 +4563,8 @@
         "licencia",
         "documentos"
        ],
-       "alias": "refinanciar casa"
+       "alias": "refinanciar casa",
+       "forma_lista": "desde"
       }
      },
      {
@@ -4580,7 +4580,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Títulos y rentas",
-       "forma": "desde",
        "grupos": [
         {
          "k": "inmueble",
@@ -4592,7 +4591,8 @@
         "licencia",
         "documentos"
        ],
-       "alias": "title search"
+       "alias": "title search",
+       "forma_lista": "desde"
       }
      }
     ]
@@ -4880,7 +4880,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Testamentos y poderes",
-       "forma": "desde",
        "grupos": [
         {
          "k": "titulares",
@@ -4892,7 +4891,8 @@
         "licencia",
         "documentos"
        ],
-       "alias": "living trust"
+       "alias": "living trust",
+       "forma_lista": "desde"
       }
      }
     ]
@@ -5138,7 +5138,6 @@
       ],
       "fuera": {
        "seccion": "Impuestos",
-       "forma": "desde",
        "grupos": [
         {
          "k": "ingresos",
@@ -5150,7 +5149,8 @@
         "licencia",
         "documentos"
        ],
-       "alias": "taxes personales"
+       "alias": "taxes personales",
+       "forma_lista": "desde"
       }
      },
      {
@@ -5171,7 +5171,6 @@
       ],
       "fuera": {
        "seccion": "Impuestos",
-       "forma": "desde",
        "grupos": [
         {
          "k": "tamano",
@@ -5183,7 +5182,8 @@
         "licencia",
         "documentos"
        ],
-       "alias": "taxes de negocio"
+       "alias": "taxes de negocio",
+       "forma_lista": "desde"
       }
      },
      {
@@ -5204,7 +5204,6 @@
       ],
       "fuera": {
        "seccion": "Impuestos",
-       "forma": "desde",
        "grupos": [
         {
          "k": "tamano",
@@ -5216,7 +5215,8 @@
         "licencia",
         "documentos"
        ],
-       "alias": "taxes de corporación"
+       "alias": "taxes de corporación",
+       "forma_lista": "desde"
       }
      },
      {
@@ -5232,7 +5232,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Contabilidad",
-       "forma": "desde",
        "grupos": [
         {
          "k": "cantidad_f",
@@ -5243,7 +5242,8 @@
        "marcas": [
         "documentos"
        ],
-       "alias": "w2 1099"
+       "alias": "w2 1099",
+       "forma_lista": "desde"
       }
      },
      {
@@ -5264,7 +5264,6 @@
       ],
       "fuera": {
        "seccion": "Contabilidad",
-       "forma": "desde",
        "grupos": [
         {
          "k": "tamano",
@@ -5275,7 +5274,8 @@
        "marcas": [
         "documentos"
        ],
-       "alias": "cierre de año"
+       "alias": "cierre de año",
+       "forma_lista": "desde"
       }
      }
     ],
@@ -5476,7 +5476,6 @@
       ],
       "fuera": {
        "seccion": "Declaraciones",
-       "forma": "desde",
        "grupos": [
         {
          "k": "dependientes",
@@ -5488,7 +5487,8 @@
         "licencia",
         "documentos"
        ],
-       "alias": "taxes con hijos"
+       "alias": "taxes con hijos",
+       "forma_lista": "desde"
       }
      },
      {
@@ -5509,7 +5509,6 @@
       ],
       "fuera": {
        "seccion": "Declaraciones",
-       "forma": "desde",
        "grupos": [
         {
          "k": "ingresos",
@@ -5521,7 +5520,8 @@
         "licencia",
         "documentos"
        ],
-       "alias": "trabajador independiente"
+       "alias": "trabajador independiente",
+       "forma_lista": "desde"
       }
      },
      {
@@ -5542,7 +5542,6 @@
       ],
       "fuera": {
        "seccion": "Declaraciones",
-       "forma": "desde",
        "grupos": [
         {
          "k": "personas",
@@ -5561,7 +5560,8 @@
          "ambito": "US",
          "regla": "El ITIN es un número de identificación de contribuyente que emite el IRS."
         }
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -5582,7 +5582,6 @@
       ],
       "fuera": {
        "seccion": "Declaraciones",
-       "forma": "desde",
        "grupos": [
         {
          "k": "tamano",
@@ -5594,7 +5593,8 @@
         "licencia",
         "documentos"
        ],
-       "alias": "taxes de negocio"
+       "alias": "taxes de negocio",
+       "forma_lista": "desde"
       }
      },
      {
@@ -5615,12 +5615,12 @@
       ],
       "fuera": {
        "seccion": "Declaraciones",
-       "forma": "desde",
        "marcas": [
         "licencia",
         "documentos"
        ],
-       "alias": "taxes de renta"
+       "alias": "taxes de renta",
+       "forma_lista": "desde"
       }
      },
      {
@@ -5641,7 +5641,6 @@
       ],
       "fuera": {
        "seccion": "Atrasados y correcciones",
-       "forma": "desde",
        "grupos": [
         {
          "k": "anios",
@@ -5653,7 +5652,8 @@
         "licencia",
         "documentos"
        ],
-       "alias": "corregir taxes"
+       "alias": "corregir taxes",
+       "forma_lista": "desde"
       }
      },
      {
@@ -5674,7 +5674,6 @@
       ],
       "fuera": {
        "seccion": "Atrasados y correcciones",
-       "forma": "desde",
        "marcas": [
         "licencia",
         "documentos"
@@ -5685,7 +5684,8 @@
          "ambito": "US",
          "regla": "Los impuestos federales y la representación ante el IRS son federales."
         }
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -5706,7 +5706,6 @@
       ],
       "fuera": {
        "seccion": "Extras",
-       "forma": "desde",
        "extra": true,
        "marcas": [
         "licencia",
@@ -5728,7 +5727,8 @@
           }
          }
         }
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -5744,7 +5744,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "desde",
        "extra": true,
        "marcas": [
         "licencia",
@@ -5766,7 +5765,8 @@
           }
          }
         }
-       ]
+       ],
+       "forma_lista": "desde"
       }
      }
     ],
@@ -5960,7 +5960,7 @@
      },
      "control": {
       "grupo": "permiso",
-      "porque": "Pedir CAA verificado, como en el resto del ITIN, cierra la duda sin interpretar la ley y protege a quien mandaría documentos originales.",
+      "porque": "Este servicio aparece solo con tu agente certificador del IRS (CAA) verificado; así se protege a quien te envía documentos originales.",
       "permiso": {
        "tipo": "agente certificador de ITIN del IRS (CAA) vigente",
        "reglas": [
@@ -5974,7 +5974,8 @@
       },
       "razon": "Pedir CAA verificado, como en el resto del ITIN, cierra la duda sin interpretar la ley y protege a quien mandaría documentos originales.",
       "tipo_permiso": "agente certificador de ITIN del IRS (CAA) vigente",
-      "ambito": "federal"
+      "ambito": "federal",
+      "porque_interno": "Pedir CAA verificado, como en el resto del ITIN, cierra la duda sin interpretar la ley y protege a quien mandaría documentos originales."
      }
     },
     {
@@ -6061,7 +6062,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Solicitud y renovación",
-       "forma": "desde",
        "grupos": [
         {
          "k": "personas",
@@ -6080,7 +6080,8 @@
          "ambito": "US",
          "regla": "El ITIN es un número de identificación de contribuyente que emite el IRS."
         }
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -6101,7 +6102,6 @@
       ],
       "fuera": {
        "seccion": "Papeles y declaración",
-       "forma": "desde",
        "grupos": [
         {
          "k": "personas",
@@ -6120,7 +6120,8 @@
          "ambito": "US",
          "regla": "El ITIN es un número de identificación de contribuyente que emite el IRS."
         }
-       ]
+       ],
+       "forma_lista": "desde"
       }
      }
     ],
@@ -6332,7 +6333,6 @@
       ],
       "fuera": {
        "seccion": "Configuración y limpieza",
-       "forma": "desde",
        "grupos": [
         {
          "k": "nivel",
@@ -6340,7 +6340,8 @@
          "en": "Package"
         }
        ],
-       "alias": "quickbooks"
+       "alias": "quickbooks",
+       "forma_lista": "desde"
       }
      },
      {
@@ -6356,11 +6357,11 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Configuración y limpieza",
-       "forma": "free",
        "marcas": [
         "remoto"
        ],
-       "alias": "cotización"
+       "alias": "cotización",
+       "forma_lista": "free"
       }
      },
      {
@@ -6376,8 +6377,8 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Reportes e impuestos",
-       "forma": "desde",
-       "alias": "estado de resultados"
+       "alias": "estado de resultados",
+       "forma_lista": "desde"
       }
      },
      {
@@ -6398,7 +6399,6 @@
       ],
       "fuera": {
        "seccion": "Reportes e impuestos",
-       "forma": "desde",
        "marcas": [
         "documentos"
        ],
@@ -6416,7 +6416,8 @@
           }
          }
         }
-       ]
+       ],
+       "forma_lista": "desde"
       }
      }
     ]
@@ -6561,7 +6562,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Impuestos y formularios",
-       "forma": "desde",
        "grupos": [
         {
          "k": "cantidad_f",
@@ -6572,7 +6572,8 @@
        "marcas": [
         "documentos"
        ],
-       "alias": "w2 1099"
+       "alias": "w2 1099",
+       "forma_lista": "desde"
       }
      },
      {
@@ -6588,7 +6589,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Impuestos y formularios",
-       "forma": "desde",
        "grupos": [
         {
          "k": "tamano",
@@ -6596,7 +6596,8 @@
          "en": "Business size"
         }
        ],
-       "alias": "cierre de año"
+       "alias": "cierre de año",
+       "forma_lista": "desde"
       }
      },
      {
@@ -6617,7 +6618,6 @@
       ],
       "fuera": {
        "seccion": "Configuración",
-       "forma": "desde",
        "grupos": [
         {
          "k": "tamano",
@@ -6625,7 +6625,8 @@
          "en": "Business size"
         }
        ],
-       "alias": "configurar payroll"
+       "alias": "configurar payroll",
+       "forma_lista": "desde"
       }
      },
      {
@@ -6641,11 +6642,11 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Configuración",
-       "forma": "free",
        "marcas": [
         "remoto"
        ],
-       "alias": "cotización"
+       "alias": "cotización",
+       "forma_lista": "free"
       }
      }
     ]
@@ -7232,13 +7233,13 @@
       ],
       "fuera": {
        "seccion": "Permisos del local",
-       "forma": "desde",
        "marcas": [
         "gobierno",
         "no_legal",
         "documentos"
        ],
-       "alias": "permiso de letrero"
+       "alias": "permiso de letrero",
+       "forma_lista": "desde"
       }
      },
      {
@@ -7254,12 +7255,12 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Primer paso",
-       "forma": "free",
        "marcas": [
         "remoto",
         "no_legal"
        ],
-       "alias": "qué permisos necesito"
+       "alias": "qué permisos necesito",
+       "forma_lista": "free"
       }
      }
     ]
@@ -7438,7 +7439,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Planes y números",
-       "forma": "desde",
        "grupos": [
         {
          "k": "anios",
@@ -7446,7 +7446,8 @@
          "en": "Years"
         }
        ],
-       "alias": "flujo de efectivo"
+       "alias": "flujo de efectivo",
+       "forma_lista": "desde"
       }
      },
      {
@@ -7467,11 +7468,11 @@
       ],
       "fuera": {
        "seccion": "Planes y números",
-       "forma": "desde",
        "marcas": [
         "documentos"
        ],
-       "alias": "cuánto cobrar"
+       "alias": "cuánto cobrar",
+       "forma_lista": "desde"
       }
      }
     ]
@@ -7757,10 +7758,10 @@
       ],
       "fuera": {
        "seccion": "Trámites y revisión",
-       "forma": "free",
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "free"
       }
      },
      {
@@ -7781,11 +7782,11 @@
       ],
       "fuera": {
        "seccion": "Trámites y revisión",
-       "forma": "free",
        "marcas": [
         "licencia",
         "remoto"
-       ]
+       ],
+       "forma_lista": "free"
       }
      }
     ],
@@ -7968,10 +7969,10 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Trámites y revisión",
-       "forma": "free",
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "free"
       }
      },
      {
@@ -7992,10 +7993,10 @@
       ],
       "fuera": {
        "seccion": "Trámites y revisión",
-       "forma": "free",
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "free"
       }
      },
      {
@@ -8016,11 +8017,11 @@
       ],
       "fuera": {
        "seccion": "Trámites y revisión",
-       "forma": "free",
        "marcas": [
         "licencia",
         "remoto"
-       ]
+       ],
+       "forma_lista": "free"
       }
      }
     ]
@@ -8032,8 +8033,7 @@
    "familia": "finanzas",
    "cta": "cotizar",
    "kinds": [
-    "cotiza",
-    "free"
+    "cotiza"
    ],
    "ask": {},
    "biz_fields": [],
@@ -8186,15 +8186,13 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Vida",
-       "forma": "free",
        "marcas": [
         "licencia",
         "remoto"
-       ]
+       ],
+       "forma_lista": "free"
       }
-     }
-    ],
-    "apagado_abogado": [
+     },
      {
       "key": "plan_de_salud_del_mercado_aca",
       "es": "Plan de salud del mercado (ACA)",
@@ -8213,7 +8211,6 @@
       ],
       "fuera": {
        "seccion": "Salud y Medicare",
-       "forma": "free",
        "grupos": [
         {
          "k": "personas",
@@ -8244,12 +8241,15 @@
          "ambito": "US",
          "regla": "La ley federal ACA (Affordable Care Act) regula los planes de salud del mercado."
         }
-       ]
+       ],
+       "no_carga": "Su forma de cobro («free») no es de esta categoría; está apagado con abogado y no entra en la carga.",
+       "forma_lista": "free"
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Salud: el registro del mercado cambia según el estado (federal o estatal) y hay reglas de mercadeo; en salud, en la duda, abogado.",
-       "razon": "Salud: el registro del mercado cambia según el estado (federal o estatal) y hay reglas de mercadeo; en salud, en la duda, abogado."
+       "porque": "Los planes del mercado de salud quedan apagados hasta que los revise un abogado: el registro cambia según el estado (mercado federal o estatal) y hay reglas de mercadeo que interpretar.",
+       "razon": "Salud: el registro del mercado cambia según el estado (federal o estatal) y hay reglas de mercadeo; en salud, en la duda, abogado.",
+       "porque_interno": "Salud: el registro del mercado cambia según el estado (federal o estatal) y hay reglas de mercadeo; en salud, en la duda, abogado."
       }
      },
      {
@@ -8270,7 +8270,6 @@
       ],
       "fuera": {
        "seccion": "Salud y Medicare",
-       "forma": "free",
        "marcas": [
         "licencia",
         "remoto"
@@ -8280,12 +8279,15 @@
          "ambito": "US",
          "regla": "Medicare es el seguro de salud federal."
         }
-       ]
+       ],
+       "no_carga": "Su forma de cobro («free») no es de esta categoría; está apagado con abogado y no entra en la carga.",
+       "forma_lista": "free"
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Salud: Medicare tiene reglas federales de mercadeo y avisos obligatorios que hay que interpretar; en la duda, abogado.",
-       "razon": "Salud: Medicare tiene reglas federales de mercadeo y avisos obligatorios que hay que interpretar; en la duda, abogado."
+       "porque": "La orientación sobre Medicare queda apagada hasta que la revise un abogado: hay reglas federales de mercadeo y avisos obligatorios que interpretar.",
+       "razon": "Salud: Medicare tiene reglas federales de mercadeo y avisos obligatorios que hay que interpretar; en la duda, abogado.",
+       "porque_interno": "Salud: Medicare tiene reglas federales de mercadeo y avisos obligatorios que hay que interpretar; en la duda, abogado."
       }
      },
      {
@@ -8306,7 +8308,6 @@
       ],
       "fuera": {
        "seccion": "Salud y Medicare",
-       "forma": "free",
        "grupos": [
         {
          "k": "personas",
@@ -8328,15 +8329,19 @@
          "ambito": "US",
          "regla": "Medicare es el seguro de salud federal."
         }
-       ]
+       ],
+       "no_carga": "Su forma de cobro («free») no es de esta categoría; está apagado con abogado y no entra en la carga.",
+       "forma_lista": "free"
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Salud: no está claro qué certificación federal o estatal exige cada inscripción; en la duda, abogado.",
-       "razon": "Salud: no está claro qué certificación federal o estatal exige cada inscripción; en la duda, abogado."
+       "porque": "La inscripción en periodo especial queda apagada hasta que la revise un abogado: no está claro qué certificación federal o estatal pide cada inscripción.",
+       "razon": "Salud: no está claro qué certificación federal o estatal exige cada inscripción; en la duda, abogado.",
+       "porque_interno": "Salud: no está claro qué certificación federal o estatal exige cada inscripción; en la duda, abogado."
       }
      }
     ],
+    "apagado_abogado": [],
     "normas": [
      {
       "ambito": "US",
@@ -8608,10 +8613,10 @@
       ],
       "fuera": {
        "seccion": "Certificados y revisión",
-       "forma": "free",
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "free"
       }
      },
      {
@@ -8627,11 +8632,11 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Certificados y revisión",
-       "forma": "free",
        "marcas": [
         "licencia",
         "remoto"
-       ]
+       ],
+       "forma_lista": "free"
       }
      }
     ]
@@ -8819,7 +8824,6 @@
       ],
       "fuera": {
        "seccion": "Sitios",
-       "forma": "desde",
        "grupos": [
         {
          "k": "nivel",
@@ -8830,7 +8834,8 @@
        "marcas": [
         "remoto"
        ],
-       "alias": "página web, pagina de internet"
+       "alias": "página web, pagina de internet",
+       "forma_lista": "desde"
       }
      },
      {
@@ -8851,11 +8856,11 @@
       ],
       "fuera": {
        "seccion": "Sitios",
-       "forma": "desde",
        "marcas": [
         "remoto"
        ],
-       "alias": "landing, pagina sencilla"
+       "alias": "landing, pagina sencilla",
+       "forma_lista": "desde"
       }
      },
      {
@@ -8876,7 +8881,6 @@
       ],
       "fuera": {
        "seccion": "Sitios",
-       "forma": "desde",
        "grupos": [
         {
          "k": "nivel",
@@ -8887,7 +8891,8 @@
        "marcas": [
         "remoto"
        ],
-       "alias": "sitio bilingue"
+       "alias": "sitio bilingue",
+       "forma_lista": "desde"
       }
      },
      {
@@ -8908,7 +8913,6 @@
       ],
       "fuera": {
        "seccion": "Tienda y reservas",
-       "forma": "desde",
        "grupos": [
         {
          "k": "nivel",
@@ -8919,7 +8923,8 @@
        "marcas": [
         "remoto"
        ],
-       "alias": "citas en linea, reservas"
+       "alias": "citas en linea, reservas",
+       "forma_lista": "desde"
       }
      },
      {
@@ -8940,11 +8945,11 @@
       ],
       "fuera": {
        "seccion": "Consultas",
-       "forma": "free",
        "marcas": [
         "remoto"
        ],
-       "alias": "cotizacion gratis"
+       "alias": "cotizacion gratis",
+       "forma_lista": "free"
       }
      }
     ]
@@ -9149,7 +9154,6 @@
       ],
       "fuera": {
        "seccion": "Marca",
-       "forma": "desde",
        "grupos": [
         {
          "k": "nivel",
@@ -9160,7 +9164,8 @@
        "marcas": [
         "remoto"
        ],
-       "alias": "logo"
+       "alias": "logo",
+       "forma_lista": "desde"
       }
      },
      {
@@ -9181,7 +9186,6 @@
       ],
       "fuera": {
        "seccion": "Marca",
-       "forma": "desde",
        "grupos": [
         {
          "k": "nivel",
@@ -9192,7 +9196,8 @@
        "marcas": [
         "remoto"
        ],
-       "alias": "branding, imagen de marca"
+       "alias": "branding, imagen de marca",
+       "forma_lista": "desde"
       }
      },
      {
@@ -9213,7 +9218,6 @@
       ],
       "fuera": {
        "seccion": "Marca",
-       "forma": "desde",
        "grupos": [
         {
          "k": "nivel",
@@ -9224,7 +9228,8 @@
        "marcas": [
         "remoto"
        ],
-       "alias": "mejorar logo"
+       "alias": "mejorar logo",
+       "forma_lista": "desde"
       }
      },
      {
@@ -9245,11 +9250,11 @@
       ],
       "fuera": {
        "seccion": "Piezas impresas",
-       "forma": "desde",
        "marcas": [
         "remoto"
        ],
-       "alias": "menu restaurante"
+       "alias": "menu restaurante",
+       "forma_lista": "desde"
       }
      },
      {
@@ -9270,11 +9275,11 @@
       ],
       "fuera": {
        "seccion": "Piezas impresas",
-       "forma": "desde",
        "marcas": [
         "remoto"
        ],
-       "alias": "arte para lona"
+       "alias": "arte para lona",
+       "forma_lista": "desde"
       }
      }
     ]
@@ -9469,7 +9474,6 @@
       ],
       "fuera": {
        "seccion": "Impresos",
-       "forma": "desde",
        "grupos": [
         {
          "k": "tiraje",
@@ -9482,7 +9486,8 @@
          "en": "Printed sides"
         }
        ],
-       "alias": "tarjetas"
+       "alias": "tarjetas",
+       "forma_lista": "desde"
       }
      },
      {
@@ -9503,7 +9508,6 @@
       ],
       "fuera": {
        "seccion": "Impresos",
-       "forma": "desde",
        "grupos": [
         {
          "k": "tiraje",
@@ -9516,7 +9520,8 @@
          "en": "Printed sides"
         }
        ],
-       "alias": "flyers, hojas volantes"
+       "alias": "flyers, hojas volantes",
+       "forma_lista": "desde"
       }
      },
      {
@@ -9537,7 +9542,6 @@
       ],
       "fuera": {
        "seccion": "Impresos",
-       "forma": "desde",
        "grupos": [
         {
          "k": "cantidad",
@@ -9545,7 +9549,8 @@
          "en": "Quantity"
         }
        ],
-       "alias": "facturas, recibos, libretas con copia"
+       "alias": "facturas, recibos, libretas con copia",
+       "forma_lista": "desde"
       }
      },
      {
@@ -9566,7 +9571,6 @@
       ],
       "fuera": {
        "seccion": "Impresos",
-       "forma": "desde",
        "grupos": [
         {
          "k": "cantidad",
@@ -9574,7 +9578,8 @@
          "en": "Quantity"
         }
        ],
-       "alias": "menu laminado"
+       "alias": "menu laminado",
+       "forma_lista": "desde"
       }
      },
      {
@@ -9595,7 +9600,6 @@
       ],
       "fuera": {
        "seccion": "Impresos",
-       "forma": "desde",
        "grupos": [
         {
          "k": "cantidad",
@@ -9603,7 +9607,8 @@
          "en": "Quantity"
         }
        ],
-       "alias": "invitaciones quince"
+       "alias": "invitaciones quince",
+       "forma_lista": "desde"
       }
      },
      {
@@ -9628,8 +9633,8 @@
       ],
       "fuera": {
        "seccion": "Lonas y rótulos",
-       "forma": "desde",
-       "alias": "lona, pendon, banner"
+       "alias": "lona, pendon, banner",
+       "forma_lista": "desde"
       }
      },
      {
@@ -9650,7 +9655,6 @@
       ],
       "fuera": {
        "seccion": "Calcomanías y vinil",
-       "forma": "desde",
        "grupos": [
         {
          "k": "cantidad",
@@ -9658,7 +9662,8 @@
          "en": "Quantity"
         }
        ],
-       "alias": "stickers, etiquetas"
+       "alias": "stickers, etiquetas",
+       "forma_lista": "desde"
       }
      },
      {
@@ -9679,8 +9684,8 @@
       ],
       "fuera": {
        "seccion": "Calcomanías y vinil",
-       "forma": "desde",
-       "alias": "letrero magnetico"
+       "alias": "letrero magnetico",
+       "forma_lista": "desde"
       }
      }
     ]
@@ -9786,7 +9791,6 @@
       ],
       "fuera": {
        "seccion": "Uniformes y equipos",
-       "forma": "desde",
        "grupos": [
         {
          "k": "cantidad",
@@ -9799,7 +9803,8 @@
          "en": "Design placements"
         }
        ],
-       "alias": "uniformes con logo"
+       "alias": "uniformes con logo",
+       "forma_lista": "desde"
       }
      },
      {
@@ -9820,7 +9825,6 @@
       ],
       "fuera": {
        "seccion": "Estampado",
-       "forma": "desde",
        "grupos": [
         {
          "k": "cantidad",
@@ -9833,7 +9837,8 @@
          "en": "Design placements"
         }
        ],
-       "alias": "playeras estampadas, franelas"
+       "alias": "playeras estampadas, franelas",
+       "forma_lista": "desde"
       }
      },
      {
@@ -9854,7 +9859,6 @@
       ],
       "fuera": {
        "seccion": "Estampado",
-       "forma": "desde",
        "grupos": [
         {
          "k": "cantidad",
@@ -9862,7 +9866,8 @@
          "en": "Quantity"
         }
        ],
-       "alias": "camisetas familiares, playeras para familia"
+       "alias": "camisetas familiares, playeras para familia",
+       "forma_lista": "desde"
       }
      },
      {
@@ -9883,7 +9888,6 @@
       ],
       "fuera": {
        "seccion": "Estampado",
-       "forma": "desde",
        "grupos": [
         {
          "k": "cantidad",
@@ -9891,7 +9895,8 @@
          "en": "Quantity"
         }
        ],
-       "alias": "playera con foto, camiseta en memoria"
+       "alias": "playera con foto, camiseta en memoria",
+       "forma_lista": "desde"
       }
      },
      {
@@ -9912,7 +9917,6 @@
       ],
       "fuera": {
        "seccion": "Estampado",
-       "forma": "desde",
        "grupos": [
         {
          "k": "cantidad",
@@ -9920,7 +9924,8 @@
          "en": "Quantity"
         }
        ],
-       "alias": "vinil, nombres y numeros"
+       "alias": "vinil, nombres y numeros",
+       "forma_lista": "desde"
       }
      },
      {
@@ -9941,7 +9946,6 @@
       ],
       "fuera": {
        "seccion": "Estampado",
-       "forma": "desde",
        "grupos": [
         {
          "k": "cantidad",
@@ -9954,7 +9958,8 @@
          "en": "Design placements"
         }
        ],
-       "alias": "hoodies"
+       "alias": "hoodies",
+       "forma_lista": "desde"
       }
      },
      {
@@ -9975,7 +9980,6 @@
       ],
       "fuera": {
        "seccion": "Bordado",
-       "forma": "desde",
        "grupos": [
         {
          "k": "cantidad",
@@ -9983,7 +9987,8 @@
          "en": "Quantity"
         }
        ],
-       "alias": "cachuchas con logo"
+       "alias": "cachuchas con logo",
+       "forma_lista": "desde"
       }
      },
      {
@@ -10004,7 +10009,6 @@
       ],
       "fuera": {
        "seccion": "Bordado",
-       "forma": "unid",
        "grupos": [
         {
          "k": "lugares",
@@ -10012,7 +10016,8 @@
          "en": "Design placements"
         }
        ],
-       "alias": "bordar nombre, bordado suelto"
+       "alias": "bordar nombre, bordado suelto",
+       "forma_lista": "unid"
       }
      },
      {
@@ -10033,7 +10038,6 @@
       ],
       "fuera": {
        "seccion": "Bordado",
-       "forma": "desde",
        "grupos": [
         {
          "k": "cantidad",
@@ -10041,7 +10045,8 @@
          "en": "Quantity"
         }
        ],
-       "alias": "parches"
+       "alias": "parches",
+       "forma_lista": "desde"
       }
      }
     ]
@@ -10284,7 +10289,6 @@
       ],
       "fuera": {
        "seccion": "Redes sociales",
-       "forma": "desde",
        "grupos": [
         {
          "k": "publicaciones_n",
@@ -10295,7 +10299,8 @@
        "marcas": [
         "remoto"
        ],
-       "alias": "posts, contenido"
+       "alias": "posts, contenido",
+       "forma_lista": "desde"
       }
      },
      {
@@ -10316,11 +10321,11 @@
       ],
       "fuera": {
        "seccion": "Consultas",
-       "forma": "free",
        "marcas": [
         "remoto"
        ],
-       "alias": "cotizacion gratis"
+       "alias": "cotizacion gratis",
+       "forma_lista": "free"
       }
      }
     ],
@@ -10457,7 +10462,6 @@
       ],
       "fuera": {
        "seccion": "Productos y comida",
-       "forma": "desde",
        "grupos": [
         {
          "k": "fotos_n",
@@ -10465,7 +10469,8 @@
          "en": "Number of photos"
         }
        ],
-       "alias": "fotos para tienda en linea"
+       "alias": "fotos para tienda en linea",
+       "forma_lista": "desde"
       }
      },
      {
@@ -10486,7 +10491,6 @@
       ],
       "fuera": {
        "seccion": "Productos y comida",
-       "forma": "desde",
        "grupos": [
         {
          "k": "fotos_n",
@@ -10497,7 +10501,8 @@
        "marcas": [
         "domicilio"
        ],
-       "alias": "fotos de restaurante"
+       "alias": "fotos de restaurante",
+       "forma_lista": "desde"
       }
      },
      {
@@ -10518,7 +10523,6 @@
       ],
       "fuera": {
        "seccion": "Negocio y redes",
-       "forma": "desde",
        "grupos": [
         {
          "k": "fotos_n",
@@ -10529,7 +10533,8 @@
        "marcas": [
         "domicilio"
        ],
-       "alias": "fotos del negocio"
+       "alias": "fotos del negocio",
+       "forma_lista": "desde"
       }
      },
      {
@@ -10550,7 +10555,6 @@
       ],
       "fuera": {
        "seccion": "Negocio y redes",
-       "forma": "desde",
        "grupos": [
         {
          "k": "fotos_n",
@@ -10561,7 +10565,8 @@
        "marcas": [
         "domicilio"
        ],
-       "alias": "contenido para instagram"
+       "alias": "contenido para instagram",
+       "forma_lista": "desde"
       }
      },
      {
@@ -10582,11 +10587,11 @@
       ],
       "fuera": {
        "seccion": "Negocio y redes",
-       "forma": "desde",
        "marcas": [
         "domicilio"
        ],
-       "alias": "fotos de empleados"
+       "alias": "fotos de empleados",
+       "forma_lista": "desde"
       }
      },
      {
@@ -10602,12 +10607,12 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Extras",
-       "forma": "unid",
        "extra": true,
        "marcas": [
         "remoto"
        ],
-       "alias": "retocar foto"
+       "alias": "retocar foto",
+       "forma_lista": "unid"
       }
      }
     ]
@@ -10718,7 +10723,6 @@
       ],
       "fuera": {
        "seccion": "Videos del negocio",
-       "forma": "desde",
        "grupos": [
         {
          "k": "nivel",
@@ -10729,7 +10733,8 @@
        "marcas": [
         "domicilio"
        ],
-       "alias": "comercial, anuncio en video"
+       "alias": "comercial, anuncio en video",
+       "forma_lista": "desde"
       }
      },
      {
@@ -10750,11 +10755,11 @@
       ],
       "fuera": {
        "seccion": "Videos del negocio",
-       "forma": "desde",
        "marcas": [
         "domicilio"
        ],
-       "alias": "tour del local"
+       "alias": "tour del local",
+       "forma_lista": "desde"
       }
      },
      {
@@ -10775,11 +10780,11 @@
       ],
       "fuera": {
        "seccion": "Videos del negocio",
-       "forma": "desde",
        "marcas": [
         "domicilio"
        ],
-       "alias": "testimonio, resena en video"
+       "alias": "testimonio, resena en video",
+       "forma_lista": "desde"
       }
      },
      {
@@ -10800,11 +10805,11 @@
       ],
       "fuera": {
        "seccion": "Redes sociales",
-       "forma": "desde",
        "marcas": [
         "domicilio"
        ],
-       "alias": "reels, tiktok"
+       "alias": "reels, tiktok",
+       "forma_lista": "desde"
       }
      },
      {
@@ -10825,11 +10830,11 @@
       ],
       "fuera": {
        "seccion": "Edición",
-       "forma": "desde",
        "marcas": [
         "remoto"
        ],
-       "alias": "editar video"
+       "alias": "editar video",
+       "forma_lista": "desde"
       }
      },
      {
@@ -10850,12 +10855,12 @@
       ],
       "fuera": {
        "seccion": "Extras",
-       "forma": "unid",
        "extra": true,
        "marcas": [
         "remoto"
        ],
-       "alias": "subtitular video"
+       "alias": "subtitular video",
+       "forma_lista": "unid"
       }
      }
     ]
@@ -11047,11 +11052,11 @@
       ],
       "fuera": {
        "seccion": "Soporte y consultas",
-       "forma": "free",
        "marcas": [
         "remoto"
        ],
-       "alias": "cotizacion gratis"
+       "alias": "cotizacion gratis",
+       "forma_lista": "free"
       }
      }
     ]
@@ -11248,7 +11253,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Ayuda inmediata",
-       "forma": "desde",
        "grupos": [
         {
          "k": "compu",
@@ -11258,7 +11262,8 @@
        ],
        "marcas": [
         "domicilio"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -11279,7 +11284,6 @@
       ],
       "fuera": {
        "seccion": "Ayuda inmediata",
-       "forma": "diag",
        "grupos": [
         {
          "k": "compu",
@@ -11287,7 +11291,8 @@
          "en": "Computer"
         }
        ],
-       "key_original": "diagnostico_del_equipo"
+       "key_original": "diagnostico_del_equipo",
+       "forma_lista": "diag"
       }
      },
      {
@@ -11303,7 +11308,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Ayuda inmediata",
-       "forma": "desde",
        "grupos": [
         {
          "k": "compu",
@@ -11313,7 +11317,8 @@
        ],
        "marcas": [
         "remoto"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -11334,10 +11339,10 @@
       ],
       "fuera": {
        "seccion": "Instalaciones",
-       "forma": "desde",
        "marcas": [
         "domicilio"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      }
     ]
@@ -11425,7 +11430,6 @@
       ],
       "fuera": {
        "seccion": "Diagnóstico y reparación",
-       "forma": "diag",
        "grupos": [
         {
          "k": "compu",
@@ -11433,7 +11437,8 @@
          "en": "Computer"
         }
        ],
-       "key_original": "diagnostico_de_computadora"
+       "key_original": "diagnostico_de_computadora",
+       "forma_lista": "diag"
       }
      },
      {
@@ -11449,14 +11454,14 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Diagnóstico y reparación",
-       "forma": "desde",
        "grupos": [
         {
          "k": "laptop",
          "es": "Tipo de laptop",
          "en": "Laptop type"
         }
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -11472,14 +11477,14 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Diagnóstico y reparación",
-       "forma": "desde",
        "grupos": [
         {
          "k": "laptop",
          "es": "Tipo de laptop",
          "en": "Laptop type"
         }
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -11495,14 +11500,14 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Diagnóstico y reparación",
-       "forma": "desde",
        "grupos": [
         {
          "k": "laptop",
          "es": "Tipo de laptop",
          "en": "Laptop type"
         }
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -11518,14 +11523,14 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Diagnóstico y reparación",
-       "forma": "desde",
        "grupos": [
         {
          "k": "laptop",
          "es": "Tipo de laptop",
          "en": "Laptop type"
         }
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -11541,14 +11546,14 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Programas y datos",
-       "forma": "desde",
        "grupos": [
         {
          "k": "compu",
          "es": "Computadora",
          "en": "Computer"
         }
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -11569,8 +11574,8 @@
       ],
       "fuera": {
        "seccion": "Programas y datos",
-       "forma": "desde",
-       "alias": "Formatear la computadora"
+       "alias": "Formatear la computadora",
+       "forma_lista": "desde"
       }
      },
      {
@@ -11591,7 +11596,7 @@
       ],
       "fuera": {
        "seccion": "Programas y datos",
-       "forma": "desde"
+       "forma_lista": "desde"
       }
      },
      {
@@ -11607,14 +11612,14 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Mejoras",
-       "forma": "desde",
        "grupos": [
         {
          "k": "compu",
          "es": "Computadora",
          "en": "Computer"
         }
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -11630,14 +11635,14 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Mejoras",
-       "forma": "desde",
        "grupos": [
         {
          "k": "compu",
          "es": "Computadora",
          "en": "Computer"
         }
-       ]
+       ],
+       "forma_lista": "desde"
       }
      }
     ]
@@ -11755,7 +11760,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Pantallas y baterías",
-       "forma": "desde",
        "grupos": [
         {
          "k": "aparato",
@@ -11767,7 +11771,8 @@
          "es": "Calidad de la pieza",
          "en": "Part quality"
         }
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -11783,7 +11788,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Pantallas y baterías",
-       "forma": "desde",
        "grupos": [
         {
          "k": "aparato",
@@ -11795,7 +11799,8 @@
          "es": "Calidad de la pieza",
          "en": "Part quality"
         }
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -11811,14 +11816,14 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Pantallas y baterías",
-       "forma": "desde",
        "grupos": [
         {
          "k": "aparato",
          "es": "Equipo",
          "en": "Device"
         }
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -11834,14 +11839,14 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Otras fallas",
-       "forma": "desde",
        "grupos": [
         {
          "k": "aparato",
          "es": "Equipo",
          "en": "Device"
         }
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -11862,7 +11867,6 @@
       ],
       "fuera": {
        "seccion": "Otras fallas",
-       "forma": "diag",
        "grupos": [
         {
          "k": "aparato",
@@ -11870,7 +11874,8 @@
          "en": "Device"
         }
        ],
-       "key_original": "diagnostico_de_celular"
+       "key_original": "diagnostico_de_celular",
+       "forma_lista": "diag"
       }
      },
      {
@@ -11891,14 +11896,14 @@
       ],
       "fuera": {
        "seccion": "Otras fallas",
-       "forma": "desde",
        "grupos": [
         {
          "k": "aparato",
          "es": "Equipo",
          "en": "Device"
         }
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -11914,14 +11919,14 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Otras fallas",
-       "forma": "desde",
        "grupos": [
         {
          "k": "aparato",
          "es": "Equipo",
          "en": "Device"
         }
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -11937,14 +11942,14 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Otras fallas",
-       "forma": "desde",
        "grupos": [
         {
          "k": "aparato",
          "es": "Equipo",
          "en": "Device"
         }
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -11960,14 +11965,14 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Otras fallas",
-       "forma": "desde",
        "grupos": [
         {
          "k": "aparato",
          "es": "Equipo",
          "en": "Device"
         }
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -11983,14 +11988,14 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Otras fallas",
-       "forma": "desde",
        "grupos": [
         {
          "k": "aparato",
          "es": "Equipo",
          "en": "Device"
         }
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -12011,7 +12016,6 @@
       ],
       "fuera": {
        "seccion": "Datos y desbloqueo",
-       "forma": "desde",
        "grupos": [
         {
          "k": "aparato",
@@ -12019,7 +12023,8 @@
          "en": "Device"
         }
        ],
-       "alias": "Liberar celular"
+       "alias": "Liberar celular",
+       "forma_lista": "desde"
       }
      },
      {
@@ -12040,14 +12045,14 @@
       ],
       "fuera": {
        "seccion": "Datos y desbloqueo",
-       "forma": "desde",
        "grupos": [
         {
          "k": "aparato",
          "es": "Equipo",
          "en": "Device"
         }
-       ]
+       ],
+       "forma_lista": "desde"
       }
      }
     ]
@@ -12229,7 +12234,7 @@
       ],
       "fuera": {
        "seccion": "Para quien busca trabajo",
-       "forma": "free"
+       "forma_lista": "free"
       }
      },
      {
@@ -12245,7 +12250,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Para quien busca trabajo",
-       "forma": "free"
+       "forma_lista": "free"
       }
      },
      {
@@ -12266,7 +12271,7 @@
       ],
       "fuera": {
        "seccion": "Para quien busca trabajo",
-       "forma": "free"
+       "forma_lista": "free"
       }
      }
     ]
@@ -12715,10 +12720,10 @@
       ],
       "fuera": {
        "seccion": "Revisión",
-       "forma": "free",
        "marcas": [
         "domicilio"
-       ]
+       ],
+       "forma_lista": "free"
       }
      }
     ],
@@ -12863,7 +12868,6 @@
       ],
       "fuera": {
        "seccion": "Investigaciones",
-       "forma": "desde",
        "grupos": [
         {
          "k": "entrega",
@@ -12873,7 +12877,8 @@
        ],
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -12889,7 +12894,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Investigaciones",
-       "forma": "desde",
        "grupos": [
         {
          "k": "entrega",
@@ -12899,7 +12903,8 @@
        ],
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      }
     ],
@@ -13129,7 +13134,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Entregas",
-       "forma": "desde",
        "grupos": [
         {
          "k": "distancia_ent",
@@ -13139,7 +13143,8 @@
        ],
        "marcas": [
         "domicilio"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -13155,7 +13160,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Entregas",
-       "forma": "desde",
        "grupos": [
         {
          "k": "distancia_ent",
@@ -13170,7 +13174,8 @@
        ],
        "marcas": [
         "domicilio"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -13186,7 +13191,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Entregas",
-       "forma": "desde",
        "grupos": [
         {
          "k": "distancia_ent",
@@ -13196,7 +13200,8 @@
        ],
        "marcas": [
         "domicilio"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      }
     ]
@@ -13660,7 +13665,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Registros del gobierno",
-       "forma": "desde",
        "marcas": [
         "gobierno",
         "documentos"
@@ -13670,7 +13674,8 @@
          "ambito": "US",
          "regla": "El registro de transportistas (USDOT, MC, UCR, IFTA, IRP) sigue normas federales de FMCSA y USDOT."
         }
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -13686,7 +13691,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Registros del gobierno",
-       "forma": "desde",
        "grupos": [
         {
          "k": "camiones",
@@ -13703,7 +13707,8 @@
          "ambito": "US",
          "regla": "El registro de transportistas (USDOT, MC, UCR, IFTA, IRP) sigue normas federales de FMCSA y USDOT."
         }
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -13719,7 +13724,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Registros del gobierno",
-       "forma": "desde",
        "grupos": [
         {
          "k": "camiones",
@@ -13736,7 +13740,8 @@
          "ambito": "US",
          "regla": "El registro de transportistas (USDOT, MC, UCR, IFTA, IRP) sigue normas federales de FMCSA y USDOT."
         }
-       ]
+       ],
+       "forma_lista": "desde"
       }
      }
     ],
@@ -14039,7 +14044,6 @@
       ],
       "fuera": {
        "seccion": "Planos",
-       "forma": "desde",
        "grupos": [
         {
          "k": "tam_obra",
@@ -14055,7 +14059,8 @@
        "marcas": [
         "licencia",
         "gobierno"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -14076,7 +14081,6 @@
       ],
       "fuera": {
        "seccion": "Planos",
-       "forma": "desde",
        "grupos": [
         {
          "k": "tam_obra",
@@ -14086,7 +14090,8 @@
        ],
        "marcas": [
         "domicilio"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -14107,11 +14112,11 @@
       ],
       "fuera": {
        "seccion": "Extras",
-       "forma": "desde",
        "extra": true,
        "marcas": [
         "licencia"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      }
     ],
@@ -14420,7 +14425,6 @@
       ],
       "fuera": {
        "seccion": "Inspección",
-       "forma": "desde",
        "grupos": [
         {
          "k": "tam_obra",
@@ -14431,7 +14435,8 @@
        "marcas": [
         "licencia",
         "domicilio"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      }
     ]
@@ -14610,7 +14615,6 @@
       ],
       "fuera": {
        "seccion": "Levantamientos",
-       "forma": "desde",
        "grupos": [
         {
          "k": "tam_terreno",
@@ -14626,7 +14630,8 @@
        "marcas": [
         "licencia",
         "domicilio"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -14647,7 +14652,6 @@
       ],
       "fuera": {
        "seccion": "Levantamientos",
-       "forma": "desde",
        "grupos": [
         {
          "k": "tam_terreno",
@@ -14658,7 +14662,8 @@
        "marcas": [
         "licencia",
         "domicilio"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -14679,7 +14684,6 @@
       ],
       "fuera": {
        "seccion": "Certificados",
-       "forma": "desde",
        "grupos": [
         {
          "k": "plazo",
@@ -14690,7 +14694,8 @@
        "marcas": [
         "licencia",
         "domicilio"
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -14711,7 +14716,7 @@
       ],
       "fuera": {
        "seccion": "Cotización",
-       "forma": "free"
+       "forma_lista": "free"
       }
      }
     ],
@@ -14938,7 +14943,6 @@
       ],
       "fuera": {
        "seccion": "Diseño",
-       "forma": "desde",
        "grupos": [
         {
          "k": "cuartos_dis",
@@ -14950,7 +14954,8 @@
          "es": "Paquete",
          "en": "Package"
         }
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -14971,14 +14976,14 @@
       ],
       "fuera": {
        "seccion": "Diseño",
-       "forma": "desde",
        "grupos": [
         {
          "k": "cuartos_dis",
          "es": "Cuántos espacios",
          "en": "How many rooms"
         }
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -14999,14 +15004,14 @@
       ],
       "fuera": {
        "seccion": "Diseño",
-       "forma": "desde",
        "grupos": [
         {
          "k": "cuartos_dis",
          "es": "Cuántos espacios",
          "en": "How many rooms"
         }
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -15027,14 +15032,14 @@
       ],
       "fuera": {
        "seccion": "Diseño",
-       "forma": "desde",
        "grupos": [
         {
          "k": "tam_obra",
          "es": "Tamaño de la obra",
          "en": "Project size"
         }
-       ]
+       ],
+       "forma_lista": "desde"
       }
      }
     ]
@@ -15161,7 +15166,6 @@
       ],
       "fuera": {
        "seccion": "Ceremonias",
-       "forma": "desde",
        "grupos": [
         {
          "k": "idioma_cer",
@@ -15173,7 +15177,8 @@
          "es": "Lugar de la ceremonia",
          "en": "Ceremony location"
         }
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -15198,7 +15203,6 @@
       ],
       "fuera": {
        "seccion": "Ceremonias",
-       "forma": "desde",
        "grupos": [
         {
          "k": "idioma_cer",
@@ -15215,7 +15219,8 @@
          "es": "Invitados",
          "en": "Guests"
         }
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -15236,7 +15241,6 @@
       ],
       "fuera": {
        "seccion": "Ceremonias",
-       "forma": "desde",
        "grupos": [
         {
          "k": "idioma_cer",
@@ -15248,7 +15252,8 @@
          "es": "Lugar de la ceremonia",
          "en": "Ceremony location"
         }
-       ]
+       ],
+       "forma_lista": "desde"
       }
      },
      {
@@ -15269,7 +15274,6 @@
       ],
       "fuera": {
        "seccion": "Otras ceremonias",
-       "forma": "desde",
        "grupos": [
         {
          "k": "idioma_cer",
@@ -15282,7 +15286,8 @@
          "en": "Ceremony location"
         }
        ],
-       "alias": "quince años, misa de quince"
+       "alias": "quince años, misa de quince",
+       "forma_lista": "desde"
       }
      },
      {
@@ -15303,14 +15308,14 @@
       ],
       "fuera": {
        "seccion": "Otras ceremonias",
-       "forma": "desde",
        "grupos": [
         {
          "k": "idioma_cer",
          "es": "Idioma de la ceremonia",
          "en": "Ceremony language"
         }
-       ]
+       ],
+       "forma_lista": "desde"
       }
      }
     ],
@@ -15376,6 +15381,12 @@
          "regla": "Los trámites de inmigración ante USCIS (Servicio de Ciudadanía e Inmigración de EE. UU.) son federales y valen en todos los estados."
         }
        ]
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "Esta subcategoría queda apagada hasta que la revise un abogado: ayudar con trámites de USCIS sin ser abogado ni representante acreditado por el DOJ es práctica no autorizada de la ley.",
+       "razon": "Inmigración: toda la ayuda con papeles de USCIS por quien no es abogado ni acreditado del DOJ es práctica no autorizada; la regla general de la subcategoría va a abogado.",
+       "porque_interno": "Inmigración: toda la ayuda con papeles de USCIS por quien no es abogado ni acreditado del DOJ es práctica no autorizada; la regla general de la subcategoría va a abogado."
       }
      },
      {
@@ -15406,6 +15417,12 @@
          "regla": "Los trámites de inmigración ante USCIS (Servicio de Ciudadanía e Inmigración de EE. UU.) son federales y valen en todos los estados."
         }
        ]
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "Esta subcategoría queda apagada hasta que la revise un abogado: ayudar con trámites de USCIS sin ser abogado ni representante acreditado por el DOJ es práctica no autorizada de la ley.",
+       "razon": "Inmigración: toda la ayuda con papeles de USCIS por quien no es abogado ni acreditado del DOJ es práctica no autorizada; la regla general de la subcategoría va a abogado.",
+       "porque_interno": "Inmigración: toda la ayuda con papeles de USCIS por quien no es abogado ni acreditado del DOJ es práctica no autorizada; la regla general de la subcategoría va a abogado."
       }
      }
     ],
@@ -15624,8 +15641,9 @@
        },
        "control": {
         "grupo": "abogado",
-        "porque": "Repasar un paquete de inmigración es casi dar consejo legal; en inmigración, en la duda, abogado.",
-        "razon": "Repasar un paquete de inmigración es casi dar consejo legal; en inmigración, en la duda, abogado."
+        "porque": "El repaso de papeles de inmigración queda apagado hasta que lo revise un abogado: revisar un paquete antes de enviarlo está muy cerca de dar consejo legal.",
+        "razon": "Repasar un paquete de inmigración es casi dar consejo legal; en inmigración, en la duda, abogado.",
+        "porque_interno": "Repasar un paquete de inmigración es casi dar consejo legal; en inmigración, en la duda, abogado."
        }
       }
      ],
@@ -15643,7 +15661,6 @@
        "preguntas": [],
        "fuera": {
         "seccion": "Documentos y fotos",
-        "forma": "desde",
         "grupos": [
          {
           "k": "paginas",
@@ -15659,7 +15676,8 @@
         "marcas": [
          "no_legal",
          "documentos"
-        ]
+        ],
+        "forma_lista": "desde"
        }
       },
       {
@@ -15675,10 +15693,10 @@
        "preguntas": [],
        "fuera": {
         "seccion": "Documentos y fotos",
-        "forma": "unid",
         "marcas": [
          "no_legal"
-        ]
+        ],
+        "forma_lista": "unid"
        }
       }
      ],
@@ -15697,8 +15715,9 @@
     "fuente": "Quien no es abogado ni representante acreditado por el DOJ no da consejo ni representa ante USCIS (línea Sensible de 02); primera de la lista «necesita abogado» del fundador.",
     "control": {
      "grupo": "abogado",
-     "porque": "Inmigración: toda la ayuda con papeles de USCIS por quien no es abogado ni acreditado del DOJ es práctica no autorizada; la regla general de la subcategoría va a abogado.",
-     "razon": "Inmigración: toda la ayuda con papeles de USCIS por quien no es abogado ni acreditado del DOJ es práctica no autorizada; la regla general de la subcategoría va a abogado."
+     "porque": "Esta subcategoría queda apagada hasta que la revise un abogado: ayudar con trámites de USCIS sin ser abogado ni representante acreditado por el DOJ es práctica no autorizada de la ley.",
+     "razon": "Inmigración: toda la ayuda con papeles de USCIS por quien no es abogado ni acreditado del DOJ es práctica no autorizada; la regla general de la subcategoría va a abogado.",
+     "porque_interno": "Inmigración: toda la ayuda con papeles de USCIS por quien no es abogado ni acreditado del DOJ es práctica no autorizada; la regla general de la subcategoría va a abogado."
     }
    },
    {
@@ -15758,6 +15777,11 @@
          }
         }
        ]
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "El nombre «Notario público» y su aviso chocan con leyes estatales contra el fraude de notario hacia latinos; redactarlo es tarea de un abogado.",
+       "razon": "El nombre «Notario público» y su aviso chocan con leyes estatales contra el fraude de notario hacia latinos; redactarlo es tarea de un abogado."
       }
      },
      {
@@ -15786,6 +15810,11 @@
         "documentos"
        ],
        "alias": "affidavit"
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "El nombre «Notario público» y su aviso chocan con leyes estatales contra el fraude de notario hacia latinos; redactarlo es tarea de un abogado.",
+       "razon": "El nombre «Notario público» y su aviso chocan con leyes estatales contra el fraude de notario hacia latinos; redactarlo es tarea de un abogado."
       }
      },
      {
@@ -15807,6 +15836,11 @@
         "documentos"
        ],
        "alias": "poder notarial"
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "El nombre «Notario público» y su aviso chocan con leyes estatales contra el fraude de notario hacia latinos; redactarlo es tarea de un abogado.",
+       "razon": "El nombre «Notario público» y su aviso chocan con leyes estatales contra el fraude de notario hacia latinos; redactarlo es tarea de un abogado."
       }
      },
      {
@@ -15828,6 +15862,11 @@
         "documentos"
        ],
        "alias": "permiso de viaje"
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "El nombre «Notario público» y su aviso chocan con leyes estatales contra el fraude de notario hacia latinos; redactarlo es tarea de un abogado.",
+       "razon": "El nombre «Notario público» y su aviso chocan con leyes estatales contra el fraude de notario hacia latinos; redactarlo es tarea de un abogado."
       }
      },
      {
@@ -15863,6 +15902,11 @@
          }
         }
        ]
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "El nombre «Notario público» y su aviso chocan con leyes estatales contra el fraude de notario hacia latinos; redactarlo es tarea de un abogado.",
+       "razon": "El nombre «Notario público» y su aviso chocan con leyes estatales contra el fraude de notario hacia latinos; redactarlo es tarea de un abogado."
       }
      },
      {
@@ -15895,6 +15939,11 @@
         "no_legal",
         "documentos"
        ]
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "El nombre «Notario público» y su aviso chocan con leyes estatales contra el fraude de notario hacia latinos; redactarlo es tarea de un abogado.",
+       "razon": "El nombre «Notario público» y su aviso chocan con leyes estatales contra el fraude de notario hacia latinos; redactarlo es tarea de un abogado."
       }
      },
      {
@@ -15922,6 +15971,11 @@
         "no_legal",
         "documentos"
        ]
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "El nombre «Notario público» y su aviso chocan con leyes estatales contra el fraude de notario hacia latinos; redactarlo es tarea de un abogado.",
+       "razon": "El nombre «Notario público» y su aviso chocan con leyes estatales contra el fraude de notario hacia latinos; redactarlo es tarea de un abogado."
       }
      },
      {
@@ -15942,6 +15996,11 @@
         "licencia",
         "no_legal"
        ]
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "El nombre «Notario público» y su aviso chocan con leyes estatales contra el fraude de notario hacia latinos; redactarlo es tarea de un abogado.",
+       "razon": "El nombre «Notario público» y su aviso chocan con leyes estatales contra el fraude de notario hacia latinos; redactarlo es tarea de un abogado."
       }
      }
     ],
@@ -15993,12 +16052,12 @@
        "preguntas": [],
        "fuera": {
         "seccion": "En el local",
-        "forma": "desde",
         "marcas": [
          "licencia",
          "no_legal",
          "documentos"
-        ]
+        ],
+        "forma_lista": "desde"
        }
       },
       {
@@ -16019,7 +16078,6 @@
        ],
        "fuera": {
         "seccion": "A domicilio",
-        "forma": "desde",
         "grupos": [
          {
           "k": "firmas",
@@ -16033,7 +16091,8 @@
          "domicilio",
          "documentos"
         ],
-        "alias": "notary a domicilio"
+        "alias": "notary a domicilio",
+        "forma_lista": "desde"
        }
       },
       {
@@ -16049,11 +16108,11 @@
        "preguntas": [],
        "fuera": {
         "seccion": "Extras",
-        "forma": "desde",
         "extra": true,
         "marcas": [
          "domicilio"
-        ]
+        ],
+        "forma_lista": "desde"
        }
       }
      ],
@@ -16114,6 +16173,12 @@
         "licencia"
        ],
        "alias": "fianza, bail bond"
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "Las fianzas quedan apagadas hasta que las revise un abogado: además de la licencia de fianzas, falta definir si se publica la fianza federal y cómo tratar la de inmigración.",
+       "razon": "Además de la licencia de fianzas, falta decidir si se publica la fianza federal y cómo tratar la de inmigración; toca inmigración y dinero, así que va a abogado.",
+       "porque_interno": "Además de la licencia de fianzas, falta decidir si se publica la fianza federal y cómo tratar la de inmigración; toca inmigración y dinero, así que va a abogado."
       }
      },
      {
@@ -16138,6 +16203,12 @@
         "licencia"
        ],
        "alias": "fianza federal"
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "Las fianzas quedan apagadas hasta que las revise un abogado: además de la licencia de fianzas, falta definir si se publica la fianza federal y cómo tratar la de inmigración.",
+       "razon": "Además de la licencia de fianzas, falta decidir si se publica la fianza federal y cómo tratar la de inmigración; toca inmigración y dinero, así que va a abogado.",
+       "porque_interno": "Además de la licencia de fianzas, falta decidir si se publica la fianza federal y cómo tratar la de inmigración; toca inmigración y dinero, así que va a abogado."
       }
      },
      {
@@ -16162,6 +16233,12 @@
         "licencia"
        ],
        "alias": "fianza de ICE, bond de inmigración"
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "Las fianzas quedan apagadas hasta que las revise un abogado: además de la licencia de fianzas, falta definir si se publica la fianza federal y cómo tratar la de inmigración.",
+       "razon": "Además de la licencia de fianzas, falta decidir si se publica la fianza federal y cómo tratar la de inmigración; toca inmigración y dinero, así que va a abogado.",
+       "porque_interno": "Además de la licencia de fianzas, falta decidir si se publica la fianza federal y cómo tratar la de inmigración; toca inmigración y dinero, así que va a abogado."
       }
      },
      {
@@ -16181,6 +16258,12 @@
         "licencia"
        ],
        "alias": "pagar la fianza en partes"
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "Las fianzas quedan apagadas hasta que las revise un abogado: además de la licencia de fianzas, falta definir si se publica la fianza federal y cómo tratar la de inmigración.",
+       "razon": "Además de la licencia de fianzas, falta decidir si se publica la fianza federal y cómo tratar la de inmigración; toca inmigración y dinero, así que va a abogado.",
+       "porque_interno": "Además de la licencia de fianzas, falta decidir si se publica la fianza federal y cómo tratar la de inmigración; toca inmigración y dinero, así que va a abogado."
       }
      }
     ],
@@ -16231,8 +16314,8 @@
        ],
        "fuera": {
         "seccion": "Fianzas",
-        "forma": "free",
-        "alias": "cuánto cuesta una fianza"
+        "alias": "cuánto cuesta una fianza",
+        "forma_lista": "free"
        }
       }
      ],
@@ -16255,8 +16338,9 @@
     "fuente": "Sin confirmar: texto exacto del aviso de notario, licencias de cambio de cheques, préstamos, reparación de crédito y fianzas en PA.",
     "control": {
      "grupo": "abogado",
-     "porque": "Además de la licencia de fianzas, falta decidir si se publica la fianza federal y cómo tratar la de inmigración; toca inmigración y dinero, así que va a abogado.",
-     "razon": "Además de la licencia de fianzas, falta decidir si se publica la fianza federal y cómo tratar la de inmigración; toca inmigración y dinero, así que va a abogado."
+     "porque": "Las fianzas quedan apagadas hasta que las revise un abogado: además de la licencia de fianzas, falta definir si se publica la fianza federal y cómo tratar la de inmigración.",
+     "razon": "Además de la licencia de fianzas, falta decidir si se publica la fianza federal y cómo tratar la de inmigración; toca inmigración y dinero, así que va a abogado.",
+     "porque_interno": "Además de la licencia de fianzas, falta decidir si se publica la fianza federal y cómo tratar la de inmigración; toca inmigración y dinero, así que va a abogado."
     }
    },
    {
@@ -16298,6 +16382,12 @@
         "licencia"
        ],
        "alias": "remesa"
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "El envío de dinero queda apagado hasta que lo revise un abogado: pide licencia de transmisor de dinero en cada estado, registro federal y reglas para agentes, y manejas dinero de otras personas.",
+       "razon": "Envío de dinero: licencia de transmisor por estado, registro federal y figura de agente; es dinero ajeno y lo dijo el fundador: abogado.",
+       "porque_interno": "Envío de dinero: licencia de transmisor por estado, registro federal y figura de agente; es dinero ajeno y lo dijo el fundador: abogado."
       }
      },
      {
@@ -16316,6 +16406,12 @@
        "marcas": [
         "licencia"
        ]
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "El envío de dinero queda apagado hasta que lo revise un abogado: pide licencia de transmisor de dinero en cada estado, registro federal y reglas para agentes, y manejas dinero de otras personas.",
+       "razon": "Envío de dinero: licencia de transmisor por estado, registro federal y figura de agente; es dinero ajeno y lo dijo el fundador: abogado.",
+       "porque_interno": "Envío de dinero: licencia de transmisor por estado, registro federal y figura de agente; es dinero ajeno y lo dijo el fundador: abogado."
       }
      },
      {
@@ -16341,6 +16437,12 @@
        "marcas": [
         "licencia"
        ]
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "El envío de dinero queda apagado hasta que lo revise un abogado: pide licencia de transmisor de dinero en cada estado, registro federal y reglas para agentes, y manejas dinero de otras personas.",
+       "razon": "Envío de dinero: licencia de transmisor por estado, registro federal y figura de agente; es dinero ajeno y lo dijo el fundador: abogado.",
+       "porque_interno": "Envío de dinero: licencia de transmisor por estado, registro federal y figura de agente; es dinero ajeno y lo dijo el fundador: abogado."
       }
      },
      {
@@ -16366,6 +16468,12 @@
        "marcas": [
         "licencia"
        ]
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "El envío de dinero queda apagado hasta que lo revise un abogado: pide licencia de transmisor de dinero en cada estado, registro federal y reglas para agentes, y manejas dinero de otras personas.",
+       "razon": "Envío de dinero: licencia de transmisor por estado, registro federal y figura de agente; es dinero ajeno y lo dijo el fundador: abogado.",
+       "porque_interno": "Envío de dinero: licencia de transmisor por estado, registro federal y figura de agente; es dinero ajeno y lo dijo el fundador: abogado."
       }
      },
      {
@@ -16384,6 +16492,12 @@
        "marcas": [
         "licencia"
        ]
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "El envío de dinero queda apagado hasta que lo revise un abogado: pide licencia de transmisor de dinero en cada estado, registro federal y reglas para agentes, y manejas dinero de otras personas.",
+       "razon": "Envío de dinero: licencia de transmisor por estado, registro federal y figura de agente; es dinero ajeno y lo dijo el fundador: abogado.",
+       "porque_interno": "Envío de dinero: licencia de transmisor por estado, registro federal y figura de agente; es dinero ajeno y lo dijo el fundador: abogado."
       }
      },
      {
@@ -16406,6 +16520,12 @@
          "en": "Destination country"
         }
        ]
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "El envío de dinero queda apagado hasta que lo revise un abogado: pide licencia de transmisor de dinero en cada estado, registro federal y reglas para agentes, y manejas dinero de otras personas.",
+       "razon": "Envío de dinero: licencia de transmisor por estado, registro federal y figura de agente; es dinero ajeno y lo dijo el fundador: abogado.",
+       "porque_interno": "Envío de dinero: licencia de transmisor por estado, registro federal y figura de agente; es dinero ajeno y lo dijo el fundador: abogado."
       }
      },
      {
@@ -16429,6 +16549,12 @@
        "marcas": [
         "licencia"
        ]
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "El envío de dinero queda apagado hasta que lo revise un abogado: pide licencia de transmisor de dinero en cada estado, registro federal y reglas para agentes, y manejas dinero de otras personas.",
+       "razon": "Envío de dinero: licencia de transmisor por estado, registro federal y figura de agente; es dinero ajeno y lo dijo el fundador: abogado.",
+       "porque_interno": "Envío de dinero: licencia de transmisor por estado, registro federal y figura de agente; es dinero ajeno y lo dijo el fundador: abogado."
       }
      }
     ],
@@ -16481,10 +16607,10 @@
        ],
        "fuera": {
         "seccion": "Después del envío",
-        "forma": "free",
         "marcas": [
          "licencia"
-        ]
+        ],
+        "forma_lista": "free"
        }
       }
      ],
@@ -16499,8 +16625,9 @@
     "fuente": "Licencias de dinero (31 a 37): ¿qué se exige antes de publicar?",
     "control": {
      "grupo": "abogado",
-     "porque": "Envío de dinero: licencia de transmisor por estado, registro federal y figura de agente; es dinero ajeno y lo dijo el fundador: abogado.",
-     "razon": "Envío de dinero: licencia de transmisor por estado, registro federal y figura de agente; es dinero ajeno y lo dijo el fundador: abogado."
+     "porque": "El envío de dinero queda apagado hasta que lo revise un abogado: pide licencia de transmisor de dinero en cada estado, registro federal y reglas para agentes, y manejas dinero de otras personas.",
+     "razon": "Envío de dinero: licencia de transmisor por estado, registro federal y figura de agente; es dinero ajeno y lo dijo el fundador: abogado.",
+     "porque_interno": "Envío de dinero: licencia de transmisor por estado, registro federal y figura de agente; es dinero ajeno y lo dijo el fundador: abogado."
     }
    },
    {
@@ -16536,6 +16663,12 @@
         "licencia"
        ],
        "alias": "cheque del trabajo"
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "El cambio de cheques queda apagado hasta que lo revise un abogado: cada estado lo regula distinto (licencia y topes de comisión) y manejas dinero de otras personas.",
+       "razon": "Cambio de cheques: cada estado lo regula distinto (licencia, topes de comisión); es dinero, en la duda, abogado.",
+       "porque_interno": "Cambio de cheques: cada estado lo regula distinto (licencia, topes de comisión); es dinero, en la duda, abogado."
       }
      },
      {
@@ -16555,6 +16688,12 @@
         "licencia"
        ],
        "alias": "cheque de beneficios"
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "El cambio de cheques queda apagado hasta que lo revise un abogado: cada estado lo regula distinto (licencia y topes de comisión) y manejas dinero de otras personas.",
+       "razon": "Cambio de cheques: cada estado lo regula distinto (licencia, topes de comisión); es dinero, en la duda, abogado.",
+       "porque_interno": "Cambio de cheques: cada estado lo regula distinto (licencia, topes de comisión); es dinero, en la duda, abogado."
       }
      },
      {
@@ -16574,6 +16713,12 @@
         "licencia"
        ],
        "alias": "refund"
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "El cambio de cheques queda apagado hasta que lo revise un abogado: cada estado lo regula distinto (licencia y topes de comisión) y manejas dinero de otras personas.",
+       "razon": "Cambio de cheques: cada estado lo regula distinto (licencia, topes de comisión); es dinero, en la duda, abogado.",
+       "porque_interno": "Cambio de cheques: cada estado lo regula distinto (licencia, topes de comisión); es dinero, en la duda, abogado."
       }
      },
      {
@@ -16592,6 +16737,12 @@
        "marcas": [
         "licencia"
        ]
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "El cambio de cheques queda apagado hasta que lo revise un abogado: cada estado lo regula distinto (licencia y topes de comisión) y manejas dinero de otras personas.",
+       "razon": "Cambio de cheques: cada estado lo regula distinto (licencia, topes de comisión); es dinero, en la duda, abogado.",
+       "porque_interno": "Cambio de cheques: cada estado lo regula distinto (licencia, topes de comisión); es dinero, en la duda, abogado."
       }
      },
      {
@@ -16610,6 +16761,12 @@
        "marcas": [
         "licencia"
        ]
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "El cambio de cheques queda apagado hasta que lo revise un abogado: cada estado lo regula distinto (licencia y topes de comisión) y manejas dinero de otras personas.",
+       "razon": "Cambio de cheques: cada estado lo regula distinto (licencia, topes de comisión); es dinero, en la duda, abogado.",
+       "porque_interno": "Cambio de cheques: cada estado lo regula distinto (licencia, topes de comisión); es dinero, en la duda, abogado."
       }
      },
      {
@@ -16628,6 +16785,12 @@
        "marcas": [
         "licencia"
        ]
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "El cambio de cheques queda apagado hasta que lo revise un abogado: cada estado lo regula distinto (licencia y topes de comisión) y manejas dinero de otras personas.",
+       "razon": "Cambio de cheques: cada estado lo regula distinto (licencia, topes de comisión); es dinero, en la duda, abogado.",
+       "porque_interno": "Cambio de cheques: cada estado lo regula distinto (licencia, topes de comisión); es dinero, en la duda, abogado."
       }
      }
     ],
@@ -16668,8 +16831,9 @@
     "fuente": "Sin confirmar: texto exacto del aviso de notario, licencias de cambio de cheques, préstamos, reparación de crédito y fianzas en PA.",
     "control": {
      "grupo": "abogado",
-     "porque": "Cambio de cheques: cada estado lo regula distinto (licencia, topes de comisión); es dinero, en la duda, abogado.",
-     "razon": "Cambio de cheques: cada estado lo regula distinto (licencia, topes de comisión); es dinero, en la duda, abogado."
+     "porque": "El cambio de cheques queda apagado hasta que lo revise un abogado: cada estado lo regula distinto (licencia y topes de comisión) y manejas dinero de otras personas.",
+     "razon": "Cambio de cheques: cada estado lo regula distinto (licencia, topes de comisión); es dinero, en la duda, abogado.",
+     "porque_interno": "Cambio de cheques: cada estado lo regula distinto (licencia, topes de comisión); es dinero, en la duda, abogado."
     }
    },
    {
@@ -16709,6 +16873,11 @@
         "licencia"
        ],
        "alias": "pago de utilities"
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "Cobrar facturas por otros puede ser transmisión de dinero según el estado; hay que interpretar la ley y es dinero ajeno.",
+       "razon": "Cobrar facturas por otros puede ser transmisión de dinero según el estado; hay que interpretar la ley y es dinero ajeno."
       }
      },
      {
@@ -16732,6 +16901,11 @@
        "marcas": [
         "licencia"
        ]
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "Cobrar facturas por otros puede ser transmisión de dinero según el estado; hay que interpretar la ley y es dinero ajeno.",
+       "razon": "Cobrar facturas por otros puede ser transmisión de dinero según el estado; hay que interpretar la ley y es dinero ajeno."
       }
      },
      {
@@ -16750,6 +16924,11 @@
        "marcas": [
         "licencia"
        ]
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "Cobrar facturas por otros puede ser transmisión de dinero según el estado; hay que interpretar la ley y es dinero ajeno.",
+       "razon": "Cobrar facturas por otros puede ser transmisión de dinero según el estado; hay que interpretar la ley y es dinero ajeno."
       }
      },
      {
@@ -16768,6 +16947,11 @@
        "marcas": [
         "licencia"
        ]
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "Cobrar facturas por otros puede ser transmisión de dinero según el estado; hay que interpretar la ley y es dinero ajeno.",
+       "razon": "Cobrar facturas por otros puede ser transmisión de dinero según el estado; hay que interpretar la ley y es dinero ajeno."
       }
      },
      {
@@ -16788,6 +16972,11 @@
       ],
       "fuera": {
        "seccion": "Giros y recargas"
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "Cobrar facturas por otros puede ser transmisión de dinero según el estado; hay que interpretar la ley y es dinero ajeno.",
+       "razon": "Cobrar facturas por otros puede ser transmisión de dinero según el estado; hay que interpretar la ley y es dinero ajeno."
       }
      },
      {
@@ -16806,6 +16995,11 @@
        "marcas": [
         "licencia"
        ]
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "Cobrar facturas por otros puede ser transmisión de dinero según el estado; hay que interpretar la ley y es dinero ajeno.",
+       "razon": "Cobrar facturas por otros puede ser transmisión de dinero según el estado; hay que interpretar la ley y es dinero ajeno."
       }
      },
      {
@@ -16825,6 +17019,11 @@
         "licencia",
         "no_legal"
        ]
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "Cobrar facturas por otros puede ser transmisión de dinero según el estado; hay que interpretar la ley y es dinero ajeno.",
+       "razon": "Cobrar facturas por otros puede ser transmisión de dinero según el estado; hay que interpretar la ley y es dinero ajeno."
       }
      }
     ],
@@ -16911,6 +17110,11 @@
         "remoto",
         "credito"
        ]
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "Inversiones y retiro: qué registro (SEC, estado, Series 65 o 7) aplica a cada servicio es interpretar la ley de valores; es dinero.",
+       "razon": "Inversiones y retiro: qué registro (SEC, estado, Series 65 o 7) aplica a cada servicio es interpretar la ley de valores; es dinero."
       }
      },
      {
@@ -16936,6 +17140,11 @@
        "marcas": [
         "remoto"
        ]
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "Inversiones y retiro: qué registro (SEC, estado, Series 65 o 7) aplica a cada servicio es interpretar la ley de valores; es dinero.",
+       "razon": "Inversiones y retiro: qué registro (SEC, estado, Series 65 o 7) aplica a cada servicio es interpretar la ley de valores; es dinero."
       }
      },
      {
@@ -16954,6 +17163,11 @@
        "marcas": [
         "licencia"
        ]
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "Inversiones y retiro: qué registro (SEC, estado, Series 65 o 7) aplica a cada servicio es interpretar la ley de valores; es dinero.",
+       "razon": "Inversiones y retiro: qué registro (SEC, estado, Series 65 o 7) aplica a cada servicio es interpretar la ley de valores; es dinero."
       }
      },
      {
@@ -16972,6 +17186,11 @@
        "marcas": [
         "remoto"
        ]
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "Inversiones y retiro: qué registro (SEC, estado, Series 65 o 7) aplica a cada servicio es interpretar la ley de valores; es dinero.",
+       "razon": "Inversiones y retiro: qué registro (SEC, estado, Series 65 o 7) aplica a cada servicio es interpretar la ley de valores; es dinero."
       }
      }
     ],
@@ -17025,7 +17244,6 @@
        "preguntas": [],
        "fuera": {
         "seccion": "Retiro y ahorro",
-        "forma": "desde",
         "grupos": [
          {
           "k": "personas",
@@ -17036,7 +17254,8 @@
         "marcas": [
          "licencia",
          "remoto"
-        ]
+        ],
+        "forma_lista": "desde"
        }
       },
       {
@@ -17052,10 +17271,10 @@
        "preguntas": [],
        "fuera": {
         "seccion": "Retiro y ahorro",
-        "forma": "desde",
         "marcas": [
          "licencia"
-        ]
+        ],
+        "forma_lista": "desde"
        }
       },
       {
@@ -17071,11 +17290,11 @@
        "preguntas": [],
        "fuera": {
         "seccion": "Deudas e inversiones",
-        "forma": "desde",
         "marcas": [
          "licencia",
          "remoto"
-        ]
+        ],
+        "forma_lista": "desde"
        }
       }
      ],
@@ -17131,6 +17350,11 @@
         "remoto",
         "documentos"
        ]
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "Reparación de crédito: la ley federal (CROA) y las estatales fijan contrato, cancelación y cobros; es crédito al consumidor.",
+       "razon": "Reparación de crédito: la ley federal (CROA) y las estatales fijan contrato, cancelación y cobros; es crédito al consumidor."
       }
      },
      {
@@ -17149,6 +17373,11 @@
        "marcas": [
         "remoto"
        ]
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "Reparación de crédito: la ley federal (CROA) y las estatales fijan contrato, cancelación y cobros; es crédito al consumidor.",
+       "razon": "Reparación de crédito: la ley federal (CROA) y las estatales fijan contrato, cancelación y cobros; es crédito al consumidor."
       }
      },
      {
@@ -17167,6 +17396,11 @@
        "marcas": [
         "remoto"
        ]
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "Reparación de crédito: la ley federal (CROA) y las estatales fijan contrato, cancelación y cobros; es crédito al consumidor.",
+       "razon": "Reparación de crédito: la ley federal (CROA) y las estatales fijan contrato, cancelación y cobros; es crédito al consumidor."
       }
      }
     ],
@@ -17214,13 +17448,13 @@
        "preguntas": [],
        "fuera": {
         "seccion": "Disputas y protección",
-        "forma": "desde",
         "normas": [
          {
           "ambito": "US",
           "regla": "La ley federal CROA regula la reparación de crédito: contrato escrito, 3 días para cancelar y sin cobro adelantado."
          }
-        ]
+        ],
+        "forma_lista": "desde"
        }
       },
       {
@@ -17236,7 +17470,7 @@
        "preguntas": [],
        "fuera": {
         "seccion": "Disputas y protección",
-        "forma": "desde"
+        "forma_lista": "desde"
        }
       },
       {
@@ -17252,7 +17486,7 @@
        "preguntas": [],
        "fuera": {
         "seccion": "Disputas y protección",
-        "forma": "desde"
+        "forma_lista": "desde"
        }
       },
       {
@@ -17268,10 +17502,10 @@
        "preguntas": [],
        "fuera": {
         "seccion": "Disputas y protección",
-        "forma": "free",
         "marcas": [
          "remoto"
-        ]
+        ],
+        "forma_lista": "free"
        }
       }
      ],
@@ -17330,6 +17564,11 @@
        "marcas": [
         "licencia"
        ]
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "Préstamos: qué licencia exige cada estado y la precalificación con ITIN tocan crédito al consumidor e inmigración.",
+       "razon": "Préstamos: qué licencia exige cada estado y la precalificación con ITIN tocan crédito al consumidor e inmigración."
       }
      },
      {
@@ -17353,6 +17592,11 @@
        "marcas": [
         "licencia"
        ]
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "Préstamos: qué licencia exige cada estado y la precalificación con ITIN tocan crédito al consumidor e inmigración.",
+       "razon": "Préstamos: qué licencia exige cada estado y la precalificación con ITIN tocan crédito al consumidor e inmigración."
       }
      },
      {
@@ -17376,6 +17620,11 @@
        "marcas": [
         "licencia"
        ]
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "Préstamos: qué licencia exige cada estado y la precalificación con ITIN tocan crédito al consumidor e inmigración.",
+       "razon": "Préstamos: qué licencia exige cada estado y la precalificación con ITIN tocan crédito al consumidor e inmigración."
       }
      },
      {
@@ -17394,6 +17643,11 @@
        "marcas": [
         "licencia"
        ]
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "Préstamos: qué licencia exige cada estado y la precalificación con ITIN tocan crédito al consumidor e inmigración.",
+       "razon": "Préstamos: qué licencia exige cada estado y la precalificación con ITIN tocan crédito al consumidor e inmigración."
       }
      },
      {
@@ -17412,6 +17666,11 @@
        "marcas": [
         "licencia"
        ]
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "Préstamos: qué licencia exige cada estado y la precalificación con ITIN tocan crédito al consumidor e inmigración.",
+       "razon": "Préstamos: qué licencia exige cada estado y la precalificación con ITIN tocan crédito al consumidor e inmigración."
       }
      }
     ],
@@ -17469,10 +17728,10 @@
        ],
        "fuera": {
         "seccion": "Precalificación",
-        "forma": "free",
         "marcas": [
          "licencia"
-        ]
+        ],
+        "forma_lista": "free"
        }
       },
       {
@@ -17493,7 +17752,6 @@
        ],
        "fuera": {
         "seccion": "Precalificación",
-        "forma": "free",
         "marcas": [
          "licencia"
         ],
@@ -17502,7 +17760,8 @@
           "ambito": "US",
           "regla": "El ITIN es un número de identificación de contribuyente que emite el IRS."
          }
-        ]
+        ],
+        "forma_lista": "free"
        }
       },
       {
@@ -17518,7 +17777,7 @@
        "preguntas": [],
        "fuera": {
         "seccion": "Preparación",
-        "forma": "free"
+        "forma_lista": "free"
        }
       }
      ],
@@ -17578,6 +17837,12 @@
        "marcas": [
         "licencia"
        ]
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "Las hipotecas quedan apagadas hasta que las revise un abogado: hay que saber si precalificar ya cuenta como originar un préstamo, que pide registro NMLS y licencia del estado.",
+       "razon": "Hipotecas: hay que interpretar si precalificar ya es originar (NMLS y licencia estatal); son préstamos, en la duda, abogado.",
+       "porque_interno": "Hipotecas: hay que interpretar si precalificar ya es originar (NMLS y licencia estatal); son préstamos, en la duda, abogado."
       }
      },
      {
@@ -17601,6 +17866,12 @@
        "marcas": [
         "licencia"
        ]
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "Las hipotecas quedan apagadas hasta que las revise un abogado: hay que saber si precalificar ya cuenta como originar un préstamo, que pide registro NMLS y licencia del estado.",
+       "razon": "Hipotecas: hay que interpretar si precalificar ya es originar (NMLS y licencia estatal); son préstamos, en la duda, abogado.",
+       "porque_interno": "Hipotecas: hay que interpretar si precalificar ya es originar (NMLS y licencia estatal); son préstamos, en la duda, abogado."
       }
      },
      {
@@ -17631,6 +17902,12 @@
          "regla": "Los préstamos FHA, VA y USDA son programas federales."
         }
        ]
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "Las hipotecas quedan apagadas hasta que las revise un abogado: hay que saber si precalificar ya cuenta como originar un préstamo, que pide registro NMLS y licencia del estado.",
+       "razon": "Hipotecas: hay que interpretar si precalificar ya es originar (NMLS y licencia estatal); son préstamos, en la duda, abogado.",
+       "porque_interno": "Hipotecas: hay que interpretar si precalificar ya es originar (NMLS y licencia estatal); son préstamos, en la duda, abogado."
       }
      },
      {
@@ -17652,6 +17929,12 @@
          "regla": "Los préstamos FHA, VA y USDA son programas federales."
         }
        ]
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "Las hipotecas quedan apagadas hasta que las revise un abogado: hay que saber si precalificar ya cuenta como originar un préstamo, que pide registro NMLS y licencia del estado.",
+       "razon": "Hipotecas: hay que interpretar si precalificar ya es originar (NMLS y licencia estatal); son préstamos, en la duda, abogado.",
+       "porque_interno": "Hipotecas: hay que interpretar si precalificar ya es originar (NMLS y licencia estatal); son préstamos, en la duda, abogado."
       }
      },
      {
@@ -17667,6 +17950,12 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Preparación"
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "Las hipotecas quedan apagadas hasta que las revise un abogado: hay que saber si precalificar ya cuenta como originar un préstamo, que pide registro NMLS y licencia del estado.",
+       "razon": "Hipotecas: hay que interpretar si precalificar ya es originar (NMLS y licencia estatal); son préstamos, en la duda, abogado.",
+       "porque_interno": "Hipotecas: hay que interpretar si precalificar ya es originar (NMLS y licencia estatal); son préstamos, en la duda, abogado."
       }
      }
     ],
@@ -17726,10 +18015,10 @@
        ],
        "fuera": {
         "seccion": "Precalificación",
-        "forma": "free",
         "marcas": [
          "licencia"
-        ]
+        ],
+        "forma_lista": "free"
        }
       },
       {
@@ -17754,7 +18043,6 @@
        ],
        "fuera": {
         "seccion": "Precalificación",
-        "forma": "free",
         "marcas": [
          "licencia"
         ],
@@ -17763,7 +18051,8 @@
           "ambito": "US",
           "regla": "El ITIN es un número de identificación de contribuyente que emite el IRS."
          }
-        ]
+        ],
+        "forma_lista": "free"
        }
       },
       {
@@ -17784,10 +18073,10 @@
        ],
        "fuera": {
         "seccion": "Precalificación",
-        "forma": "free",
         "marcas": [
          "licencia"
-        ]
+        ],
+        "forma_lista": "free"
        }
       },
       {
@@ -17808,10 +18097,10 @@
        ],
        "fuera": {
         "seccion": "Opciones de préstamo",
-        "forma": "free",
         "marcas": [
          "licencia"
-        ]
+        ],
+        "forma_lista": "free"
        }
       }
      ],
@@ -17830,8 +18119,9 @@
     "fuente": "¿Se exige NMLS verificado para toda la subcategoría, ya que precalificar es parte de originar un préstamo?",
     "control": {
      "grupo": "abogado",
-     "porque": "Hipotecas: hay que interpretar si precalificar ya es originar (NMLS y licencia estatal); son préstamos, en la duda, abogado.",
-     "razon": "Hipotecas: hay que interpretar si precalificar ya es originar (NMLS y licencia estatal); son préstamos, en la duda, abogado."
+     "porque": "Las hipotecas quedan apagadas hasta que las revise un abogado: hay que saber si precalificar ya cuenta como originar un préstamo, que pide registro NMLS y licencia del estado.",
+     "razon": "Hipotecas: hay que interpretar si precalificar ya es originar (NMLS y licencia estatal); son préstamos, en la duda, abogado.",
+     "porque_interno": "Hipotecas: hay que interpretar si precalificar ya es originar (NMLS y licencia estatal); son préstamos, en la duda, abogado."
     }
    }
   ]
@@ -17842,57 +18132,228 @@
    "personas": {
     "es": "Para quién",
     "en": "For whom",
-    "op": "Una persona|One person; Pareja|Couple; Familia de 3 o 4|Family of 3 or 4; Familia de 5 o más|Family of 5 or more"
+    "op": [
+     {
+      "es": "Una persona",
+      "en": "One person"
+     },
+     {
+      "es": "Pareja",
+      "en": "Couple"
+     },
+     {
+      "es": "Familia de 3 o 4",
+      "en": "Family of 3 or 4"
+     },
+     {
+      "es": "Familia de 5 o más",
+      "en": "Family of 5 or more"
+     }
+    ]
    },
    "paginas": {
     "es": "Largo del documento",
     "en": "Document length",
-    "op": "1 página|1 page; 2 a 5 páginas|2 to 5 pages; 6 a 10 páginas|6 to 10 pages; Más de 10 páginas|More than 10 pages"
+    "op": [
+     {
+      "es": "1 página",
+      "en": "1 page"
+     },
+     {
+      "es": "2 a 5 páginas",
+      "en": "2 to 5 pages"
+     },
+     {
+      "es": "6 a 10 páginas",
+      "en": "6 to 10 pages"
+     },
+     {
+      "es": "Más de 10 páginas",
+      "en": "More than 10 pages"
+     }
+    ]
    },
    "entrega": {
     "es": "Entrega",
     "en": "Turnaround",
-    "op": "Normal|Standard; Urgente|Rush; Mismo día|Same day"
+    "op": [
+     {
+      "es": "Normal",
+      "en": "Standard"
+     },
+     {
+      "es": "Urgente",
+      "en": "Rush"
+     },
+     {
+      "es": "Mismo día",
+      "en": "Same day"
+     }
+    ]
    },
    "idioma_doc": {
     "es": "Idioma",
     "en": "Language",
-    "op": "Español a inglés|Spanish to English; Inglés a español|English to Spanish; Portugués a inglés|Portuguese to English; Otro idioma|Other language"
+    "op": [
+     {
+      "es": "Español a inglés",
+      "en": "Spanish to English"
+     },
+     {
+      "es": "Inglés a español",
+      "en": "English to Spanish"
+     },
+     {
+      "es": "Portugués a inglés",
+      "en": "Portuguese to English"
+     },
+     {
+      "es": "Otro idioma",
+      "en": "Other language"
+     }
+    ]
    },
    "ingresos": {
     "es": "Tipo de ingresos",
     "en": "Income type",
-    "op": "Solo W-2|W-2 only; W-2 y 1099|W-2 and 1099; Negocio propio|Self-employed; Con propiedad de renta|With rental property"
+    "op": [
+     {
+      "es": "Solo W-2",
+      "en": "W-2 only"
+     },
+     {
+      "es": "W-2 y 1099",
+      "en": "W-2 and 1099"
+     },
+     {
+      "es": "Negocio propio",
+      "en": "Self-employed"
+     },
+     {
+      "es": "Con propiedad de renta",
+      "en": "With rental property"
+     }
+    ]
    },
    "anios": {
     "es": "Años",
     "en": "Years",
-    "op": "1 año|1 year; 2 años|2 years; 3 años o más|3 years or more"
+    "op": [
+     {
+      "es": "1 año",
+      "en": "1 year"
+     },
+     {
+      "es": "2 años",
+      "en": "2 years"
+     },
+     {
+      "es": "3 años o más",
+      "en": "3 years or more"
+     }
+    ]
    },
    "nivel": {
     "es": "Paquete",
     "en": "Package",
-    "op": "Básico|Basic; Estándar|Standard; Completo|Complete"
+    "op": [
+     {
+      "es": "Básico",
+      "en": "Basic"
+     },
+     {
+      "es": "Estándar",
+      "en": "Standard"
+     },
+     {
+      "es": "Completo",
+      "en": "Complete"
+     }
+    ]
    },
    "tamano": {
     "es": "Tamaño del negocio",
     "en": "Business size",
-    "op": "Solo yo|Just me; 2 a 10 empleados|2 to 10 employees; 11 a 50 empleados|11 to 50 employees; Más de 50|More than 50"
+    "op": [
+     {
+      "es": "Solo yo",
+      "en": "Just me"
+     },
+     {
+      "es": "2 a 10 empleados",
+      "en": "2 to 10 employees"
+     },
+     {
+      "es": "11 a 50 empleados",
+      "en": "11 to 50 employees"
+     },
+     {
+      "es": "Más de 50",
+      "en": "More than 50"
+     }
+    ]
    },
    "aparato": {
     "es": "Equipo",
     "en": "Device",
-    "op": "iPhone|iPhone; Samsung|Samsung; Otro Android|Other Android; Tableta|Tablet"
+    "op": [
+     {
+      "es": "iPhone",
+      "en": "iPhone"
+     },
+     {
+      "es": "Samsung",
+      "en": "Samsung"
+     },
+     {
+      "es": "Otro Android",
+      "en": "Other Android"
+     },
+     {
+      "es": "Tableta",
+      "en": "Tablet"
+     }
+    ]
    },
    "compu": {
     "es": "Computadora",
     "en": "Computer",
-    "op": "Laptop|Laptop; Computadora de escritorio|Desktop; Mac|Mac"
+    "op": [
+     {
+      "es": "Laptop",
+      "en": "Laptop"
+     },
+     {
+      "es": "Computadora de escritorio",
+      "en": "Desktop"
+     },
+     {
+      "es": "Mac",
+      "en": "Mac"
+     }
+    ]
    },
    "cantidad": {
     "es": "Cantidad",
     "en": "Quantity",
-    "op": "12 piezas|12 pieces; 24 piezas|24 pieces; 50 piezas|50 pieces; 100 piezas|100 pieces"
+    "op": [
+     {
+      "es": "12 piezas",
+      "en": "12 pieces"
+     },
+     {
+      "es": "24 piezas",
+      "en": "24 pieces"
+     },
+     {
+      "es": "50 piezas",
+      "en": "50 pieces"
+     },
+     {
+      "es": "100 piezas",
+      "en": "100 pieces"
+     }
+    ]
    },
    "tiraje": {
     "es": "Tiraje",
@@ -17908,18 +18369,35 @@
      },
      {
       "es": "1000",
-      "en": "1000"
+      "en": "1,000"
      },
      {
       "es": "2500",
-      "en": "2500"
+      "en": "2,500"
      }
     ]
    },
    "horas_ev": {
     "es": "Duración",
     "en": "Duration",
-    "op": "2 horas|2 hours; 4 horas|4 hours; 6 horas|6 hours; 8 horas|8 hours"
+    "op": [
+     {
+      "es": "2 horas",
+      "en": "2 hours"
+     },
+     {
+      "es": "4 horas",
+      "en": "4 hours"
+     },
+     {
+      "es": "6 horas",
+      "en": "6 hours"
+     },
+     {
+      "es": "8 horas",
+      "en": "8 hours"
+     }
+    ]
    },
    "titular": {
     "es": "Para quién es el trámite",
@@ -18013,7 +18491,7 @@
     "op": [
      {
       "es": "Ya hay acuerdo",
-      "en": "There is already an agreement"
+      "en": "Agreement reached"
      },
      {
       "es": "Aún no hay acuerdo",
@@ -18031,7 +18509,7 @@
      },
      {
       "es": "Casa de 2 a 4 unidades",
-      "en": "2 to 4 unit property"
+      "en": "2- to 4-unit property"
      },
      {
       "es": "Condominio o townhouse",
@@ -18067,7 +18545,7 @@
     "op": [
      {
       "es": "Renta de vivienda",
-      "en": "Home lease"
+      "en": "Residential lease"
      },
      {
       "es": "Trabajo",

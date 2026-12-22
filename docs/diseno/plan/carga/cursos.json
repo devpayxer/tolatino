@@ -99,6 +99,12 @@
        "plan_pagos",
        "en_linea"
       ]
+     },
+     "attrs": {
+      "sem": 12,
+      "horas": 48,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -124,6 +130,12 @@
        "plan_pagos",
        "en_linea"
       ]
+     },
+     "attrs": {
+      "sem": 12,
+      "horas": 48,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -173,6 +185,12 @@
        "plan_pagos",
        "en_linea"
       ]
+     },
+     "attrs": {
+      "sem": 12,
+      "horas": 48,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -198,6 +216,12 @@
        "plan_pagos",
        "en_linea"
       ]
+     },
+     "attrs": {
+      "sem": 8,
+      "horas": 32,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -218,6 +242,12 @@
        "constancia",
        "plan_pagos"
       ]
+     },
+     "attrs": {
+      "sem": 8,
+      "horas": 32,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -237,6 +267,12 @@
        "constancia",
        "plan_pagos"
       ]
+     },
+     "attrs": {
+      "sem": 10,
+      "horas": 40,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -256,6 +292,12 @@
        "constancia",
        "plan_pagos"
       ]
+     },
+     "attrs": {
+      "sem": 6,
+      "horas": 18,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -299,6 +341,12 @@
        "constancia",
        "plan_pagos"
       ]
+     },
+     "attrs": {
+      "sem": 8,
+      "horas": 24,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -317,6 +365,12 @@
       "marcas": [
        "constancia"
       ]
+     },
+     "attrs": {
+      "sem": 4,
+      "horas": 12,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -407,7 +461,7 @@
       ],
       "fuera": {
        "seccion": "Clases privadas y evaluación",
-       "forma": "free"
+       "forma_lista": "free"
       }
      },
      {
@@ -423,7 +477,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Clases privadas y evaluación",
-       "forma": "free"
+       "forma_lista": "free"
       }
      }
     ]
@@ -470,6 +524,12 @@
        "plan_pagos",
        "en_linea"
       ]
+     },
+     "attrs": {
+      "sem": 12,
+      "horas": 48,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -495,6 +555,12 @@
        "plan_pagos",
        "en_linea"
       ]
+     },
+     "attrs": {
+      "sem": 12,
+      "horas": 48,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -519,6 +585,12 @@
        "constancia",
        "plan_pagos"
       ]
+     },
+     "attrs": {
+      "sem": 8,
+      "horas": 24,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -538,6 +610,12 @@
        "constancia",
        "plan_pagos"
       ]
+     },
+     "attrs": {
+      "sem": 8,
+      "horas": 24,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -557,6 +635,12 @@
        "constancia",
        "plan_pagos"
       ]
+     },
+     "attrs": {
+      "sem": 6,
+      "horas": 18,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -576,6 +660,12 @@
        "constancia",
        "plan_pagos"
       ]
+     },
+     "attrs": {
+      "sem": 10,
+      "horas": 30,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -683,7 +773,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Conversación y clases privadas",
-       "forma": "free"
+       "forma_lista": "free"
       }
      }
     ]
@@ -786,6 +876,12 @@
        "constancia",
        "plan_pagos"
       ]
+     },
+     "attrs": {
+      "sem": 8,
+      "horas": 24,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -804,6 +900,12 @@
       "marcas": [
        "constancia"
       ]
+     },
+     "attrs": {
+      "sem": 4,
+      "horas": 12,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -823,6 +925,12 @@
        "constancia",
        "principiantes"
       ]
+     },
+     "attrs": {
+      "sem": 4,
+      "horas": 12,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -841,6 +949,12 @@
       "marcas": [
        "constancia"
       ]
+     },
+     "attrs": {
+      "sem": 4,
+      "horas": 12,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -925,7 +1039,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Clases privadas",
-       "forma": "free"
+       "forma_lista": "free"
       }
      }
     ]
@@ -972,6 +1086,12 @@
        "plan_pagos",
        "en_linea"
       ]
+     },
+     "attrs": {
+      "sem": 10,
+      "horas": 30,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -997,6 +1117,12 @@
        "constancia",
        "en_linea"
       ]
+     },
+     "attrs": {
+      "sem": 4,
+      "horas": 12,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -1022,6 +1148,12 @@
        "constancia",
        "en_linea"
       ]
+     },
+     "attrs": {
+      "sem": 4,
+      "horas": 12,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -1047,6 +1179,12 @@
        "constancia",
        "plan_pagos"
       ]
+     },
+     "attrs": {
+      "sem": 4,
+      "horas": 12,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -1072,6 +1210,12 @@
        "constancia",
        "plan_pagos"
       ]
+     },
+     "attrs": {
+      "sem": 6,
+      "horas": 18,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -1091,6 +1235,12 @@
        "examen_aparte",
        "constancia"
       ]
+     },
+     "attrs": {
+      "sem": 6,
+      "horas": 18,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -1196,7 +1346,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Práctica y clases privadas",
-       "forma": "free"
+       "forma_lista": "free"
       }
      }
     ],
@@ -1253,6 +1403,12 @@
        "plan_pagos",
        "en_linea"
       ]
+     },
+     "attrs": {
+      "sem": 12,
+      "horas": 72,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -1278,6 +1434,12 @@
        "constancia",
        "plan_pagos"
       ]
+     },
+     "attrs": {
+      "sem": 20,
+      "horas": 160,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -1298,6 +1460,12 @@
        "constancia",
        "plan_pagos"
       ]
+     },
+     "attrs": {
+      "sem": 10,
+      "horas": 40,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -1318,6 +1486,12 @@
        "constancia",
        "plan_pagos"
       ]
+     },
+     "attrs": {
+      "sem": 10,
+      "horas": 40,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -1338,6 +1512,12 @@
        "constancia",
        "plan_pagos"
       ]
+     },
+     "attrs": {
+      "sem": 8,
+      "horas": 32,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -1358,6 +1538,12 @@
        "constancia",
        "plan_pagos"
       ]
+     },
+     "attrs": {
+      "sem": 8,
+      "horas": 32,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -1383,6 +1569,12 @@
        "constancia",
        "plan_pagos"
       ]
+     },
+     "attrs": {
+      "sem": 16,
+      "horas": 96,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -1497,7 +1689,7 @@
       ],
       "fuera": {
        "seccion": "Práctica y tutoría",
-       "forma": "free"
+       "forma_lista": "free"
       }
      }
     ],
@@ -1543,6 +1735,12 @@
        "principiantes",
        "constancia"
       ]
+     },
+     "attrs": {
+      "sem": 12,
+      "horas": 48,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -1562,6 +1760,12 @@
        "principiantes",
        "constancia"
       ]
+     },
+     "attrs": {
+      "sem": 8,
+      "horas": 24,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -1587,6 +1791,12 @@
        "constancia",
        "plan_pagos"
       ]
+     },
+     "attrs": {
+      "sem": 4,
+      "horas": 16,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -1606,6 +1816,12 @@
        "principiantes",
        "constancia"
       ]
+     },
+     "attrs": {
+      "sem": 16,
+      "horas": 64,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -1624,6 +1840,12 @@
       "marcas": [
        "constancia"
       ]
+     },
+     "attrs": {
+      "sem": 6,
+      "horas": 18,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -1727,7 +1949,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Clases y evaluación",
-       "forma": "free"
+       "forma_lista": "free"
       }
      }
     ]
@@ -2103,7 +2325,6 @@
       ],
       "fuera": {
        "seccion": "Tutoría individual",
-       "forma": "free",
        "grupos": [
         {
          "k": "grado",
@@ -2113,7 +2334,8 @@
        ],
        "marcas": [
         "menores"
-       ]
+       ],
+       "forma_lista": "free"
       }
      },
      {
@@ -2134,7 +2356,6 @@
       ],
       "fuera": {
        "seccion": "Programas",
-       "forma": "pack",
        "grupos": [
         {
          "k": "sesiones",
@@ -2150,7 +2371,8 @@
        "marcas": [
         "menores",
         "en_linea"
-       ]
+       ],
+       "forma_lista": "pack"
       }
      }
     ]
@@ -2536,7 +2758,6 @@
       ],
       "fuera": {
        "seccion": "Tutoría individual",
-       "forma": "free",
        "grupos": [
         {
          "k": "grado",
@@ -2546,7 +2767,8 @@
        ],
        "marcas": [
         "menores"
-       ]
+       ],
+       "forma_lista": "free"
       }
      },
      {
@@ -2562,7 +2784,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Programas",
-       "forma": "pack",
        "grupos": [
         {
          "k": "sesiones",
@@ -2578,7 +2799,8 @@
        "marcas": [
         "menores",
         "en_linea"
-       ]
+       ],
+       "forma_lista": "pack"
       }
      }
     ]
@@ -2958,6 +3180,12 @@
        "en_linea"
       ],
       "alias": "SAT, preparación SAT"
+     },
+     "attrs": {
+      "sem": 8,
+      "horas": 32,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -2984,6 +3212,12 @@
        "plan_pagos",
        "en_linea"
       ]
+     },
+     "attrs": {
+      "sem": 6,
+      "horas": 24,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -3004,6 +3238,12 @@
        "examen_aparte",
        "en_linea"
       ]
+     },
+     "attrs": {
+      "sem": 6,
+      "horas": 18,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -3024,6 +3264,12 @@
        "examen_aparte",
        "en_linea"
       ]
+     },
+     "attrs": {
+      "sem": 6,
+      "horas": 18,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -3044,6 +3290,12 @@
        "examen_aparte",
        "en_linea"
       ]
+     },
+     "attrs": {
+      "sem": 6,
+      "horas": 18,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -3184,7 +3436,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Tutoría",
-       "forma": "pack",
        "grupos": [
         {
          "k": "examen_sat",
@@ -3201,7 +3452,8 @@
         "menores",
         "examen_aparte",
         "en_linea"
-       ]
+       ],
+       "forma_lista": "pack"
       }
      }
     ]
@@ -3214,8 +3466,7 @@
    "cta": "reservar",
    "kinds": [
     "curso",
-    "hora",
-    "cons"
+    "hora"
    ],
    "ask": {},
    "biz_fields": [],
@@ -3246,6 +3497,12 @@
         "regla": "FAFSA: solicitud federal de ayuda para estudiantes (Departamento de Educación de EE. UU.); es gratis y el FSA ID lo escribe solo el estudiante."
        }
       ]
+     },
+     "attrs": {
+      "sem": 1,
+      "horas": 2,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -3345,90 +3602,7 @@
     "dudas": [
      "¿Se permite cobrar por la ayuda para llenar la FAFSA o solo se aceptan negocios que la den gratis?"
     ],
-    "apagado_abogado": [
-     {
-      "key": "ayuda_para_llenar_la_fafsa",
-      "es": "Ayuda para llenar la FAFSA",
-      "en": "Help filling out the FAFSA",
-      "desc": {
-       "es": "Cita para llenar o revisar tu FAFSA contigo; la FAFSA es gratis y tu FSA ID lo escribes solo tú.",
-       "en": "Appointment to fill out or review your FAFSA with you; the FAFSA is free and only you type your FSA ID."
-      },
-      "kind": "cons",
-      "dur": 60,
-      "preguntas": [
-       {
-        "es": "¿Es tu primera FAFSA o la estás renovando?",
-        "en": "Is this your first FAFSA or a renewal?"
-       }
-      ],
-      "fuera": {
-       "seccion": "FAFSA y ayuda financiera",
-       "forma": "cons",
-       "grupos": [
-        {
-         "k": "modalidad",
-         "es": "Modalidad",
-         "en": "Format"
-        }
-       ],
-       "marcas": [
-        "menores",
-        "en_linea"
-       ],
-       "alias": "ayuda financiera, financial aid, revisión de la FAFSA",
-       "normas": [
-        {
-         "ambito": "US",
-         "regla": "FAFSA: solicitud federal de ayuda para estudiantes (Departamento de Educación de EE. UU.); es gratis y el FSA ID lo escribe solo el estudiante."
-        }
-       ]
-      },
-      "control": {
-       "grupo": "abogado",
-       "porque": "Cobrar por ayudar con la FAFSA tiene reglas y avisos federales que hay que interpretar, y toca dinero y datos de la familia; no lo resuelve un permiso.",
-       "razon": "Cobrar por ayudar con la FAFSA tiene reglas y avisos federales que hay que interpretar, y toca dinero y datos de la familia; no lo resuelve un permiso."
-      }
-     },
-     {
-      "key": "correccion_de_la_fafsa",
-      "es": "Corrección de la FAFSA",
-      "en": "FAFSA correction",
-      "desc": {
-       "es": "Cita para corregir datos de una FAFSA ya enviada; la FAFSA es gratis y tu FSA ID lo escribes solo tú.",
-       "en": "Appointment to correct data on a FAFSA already submitted; the FAFSA is free and only you type your FSA ID."
-      },
-      "kind": "cons",
-      "dur": 45,
-      "preguntas": [],
-      "fuera": {
-       "seccion": "FAFSA y ayuda financiera",
-       "forma": "cons",
-       "grupos": [
-        {
-         "k": "modalidad",
-         "es": "Modalidad",
-         "en": "Format"
-        }
-       ],
-       "marcas": [
-        "menores",
-        "en_linea"
-       ],
-       "normas": [
-        {
-         "ambito": "US",
-         "regla": "FAFSA: solicitud federal de ayuda para estudiantes (Departamento de Educación de EE. UU.); es gratis y el FSA ID lo escribe solo el estudiante."
-        }
-       ]
-      },
-      "control": {
-       "grupo": "abogado",
-       "porque": "Cobrar por corregir una FAFSA tiene reglas y avisos federales que hay que interpretar, y toca dinero y datos de la familia; no lo resuelve un permiso.",
-       "razon": "Cobrar por corregir una FAFSA tiene reglas y avisos federales que hay que interpretar, y toca dinero y datos de la familia; no lo resuelve un permiso."
-      }
-     }
-    ],
+    "apagado_abogado": [],
     "servicios_sin_forma": [
      {
       "key": "comparar_ofertas_de_ayuda",
@@ -3448,7 +3622,6 @@
       ],
       "fuera": {
        "seccion": "FAFSA y ayuda financiera",
-       "forma": "cons",
        "grupos": [
         {
          "k": "modalidad",
@@ -3459,7 +3632,8 @@
        "marcas": [
         "menores",
         "en_linea"
-       ]
+       ],
+       "forma_lista": "cons"
       }
      },
      {
@@ -3475,10 +3649,10 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Universidad",
-       "forma": "free",
        "marcas": [
         "menores"
-       ]
+       ],
+       "forma_lista": "free"
       }
      },
      {
@@ -3499,7 +3673,6 @@
       ],
       "fuera": {
        "seccion": "Universidad",
-       "forma": "cons",
        "grupos": [
         {
          "k": "modalidad",
@@ -3510,7 +3683,92 @@
        "marcas": [
         "menores",
         "en_linea"
-       ]
+       ],
+       "forma_lista": "cons"
+      }
+     },
+     {
+      "key": "ayuda_para_llenar_la_fafsa",
+      "es": "Ayuda para llenar la FAFSA",
+      "en": "Help filling out the FAFSA",
+      "desc": {
+       "es": "Cita para llenar o revisar tu FAFSA contigo; la FAFSA es gratis y tu FSA ID lo escribes solo tú.",
+       "en": "Appointment to fill out or review your FAFSA with you; the FAFSA is free and only you type your FSA ID."
+      },
+      "kind": "cons",
+      "dur": 60,
+      "preguntas": [
+       {
+        "es": "¿Es tu primera FAFSA o la estás renovando?",
+        "en": "Is this your first FAFSA or a renewal?"
+       }
+      ],
+      "fuera": {
+       "seccion": "FAFSA y ayuda financiera",
+       "grupos": [
+        {
+         "k": "modalidad",
+         "es": "Modalidad",
+         "en": "Format"
+        }
+       ],
+       "marcas": [
+        "menores",
+        "en_linea"
+       ],
+       "alias": "ayuda financiera, financial aid, revisión de la FAFSA",
+       "normas": [
+        {
+         "ambito": "US",
+         "regla": "FAFSA: solicitud federal de ayuda para estudiantes (Departamento de Educación de EE. UU.); es gratis y el FSA ID lo escribe solo el estudiante."
+        }
+       ],
+       "no_carga": "Su forma de cobro («cons») no es de esta categoría; está apagado con abogado y no entra en la carga.",
+       "forma_lista": "cons"
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "Cobrar por ayudar con la FAFSA tiene reglas y avisos federales que hay que interpretar, y toca dinero y datos de la familia; no lo resuelve un permiso.",
+       "razon": "Cobrar por ayudar con la FAFSA tiene reglas y avisos federales que hay que interpretar, y toca dinero y datos de la familia; no lo resuelve un permiso."
+      }
+     },
+     {
+      "key": "correccion_de_la_fafsa",
+      "es": "Corrección de la FAFSA",
+      "en": "FAFSA correction",
+      "desc": {
+       "es": "Cita para corregir datos de una FAFSA ya enviada; la FAFSA es gratis y tu FSA ID lo escribes solo tú.",
+       "en": "Appointment to correct data on a FAFSA already submitted; the FAFSA is free and only you type your FSA ID."
+      },
+      "kind": "cons",
+      "dur": 45,
+      "preguntas": [],
+      "fuera": {
+       "seccion": "FAFSA y ayuda financiera",
+       "grupos": [
+        {
+         "k": "modalidad",
+         "es": "Modalidad",
+         "en": "Format"
+        }
+       ],
+       "marcas": [
+        "menores",
+        "en_linea"
+       ],
+       "normas": [
+        {
+         "ambito": "US",
+         "regla": "FAFSA: solicitud federal de ayuda para estudiantes (Departamento de Educación de EE. UU.); es gratis y el FSA ID lo escribe solo el estudiante."
+        }
+       ],
+       "no_carga": "Su forma de cobro («cons») no es de esta categoría; está apagado con abogado y no entra en la carga.",
+       "forma_lista": "cons"
+      },
+      "control": {
+       "grupo": "abogado",
+       "porque": "Cobrar por corregir una FAFSA tiene reglas y avisos federales que hay que interpretar, y toca dinero y datos de la familia; no lo resuelve un permiso.",
+       "razon": "Cobrar por corregir una FAFSA tiene reglas y avisos federales que hay que interpretar, y toca dinero y datos de la familia; no lo resuelve un permiso."
       }
      }
     ],
@@ -3554,6 +3812,12 @@
       "marcas": [
        "menores"
       ]
+     },
+     "attrs": {
+      "sem": 1,
+      "horas": 3,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -3670,7 +3934,6 @@
       ],
       "fuera": {
        "seccion": "Búsqueda de becas",
-       "forma": "cons",
        "grupos": [
         {
          "k": "modalidad",
@@ -3682,7 +3945,8 @@
         "menores",
         "en_linea"
        ],
-       "alias": "becas para latinos"
+       "alias": "becas para latinos",
+       "forma_lista": "cons"
       }
      },
      {
@@ -3698,10 +3962,10 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Búsqueda de becas",
-       "forma": "free",
        "marcas": [
         "menores"
-       ]
+       ],
+       "forma_lista": "free"
       }
      },
      {
@@ -3717,7 +3981,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Solicitudes",
-       "forma": "pack",
        "grupos": [
         {
          "k": "sesiones",
@@ -3728,7 +3991,8 @@
        "marcas": [
         "menores",
         "en_linea"
-       ]
+       ],
+       "forma_lista": "pack"
       }
      }
     ]
@@ -3769,6 +4033,12 @@
        "en_linea"
       ],
       "alias": "presupuesto, ahorro"
+     },
+     "attrs": {
+      "sem": 4,
+      "horas": 8,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -3790,6 +4060,12 @@
        "en_linea"
       ],
       "alias": "credit score, historial de crédito"
+     },
+     "attrs": {
+      "sem": 3,
+      "horas": 6,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -3810,6 +4086,12 @@
        "principiantes",
        "en_linea"
       ]
+     },
+     "attrs": {
+      "sem": 2,
+      "horas": 4,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -3855,6 +4137,12 @@
        "constancia",
        "en_linea"
       ]
+     },
+     "attrs": {
+      "sem": 3,
+      "horas": 6,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -3891,6 +4179,12 @@
       "razon": "El certificado que piden los programas de compra solo lo da una agencia de consejería de vivienda aprobada por HUD; la aprobación es pública y se puede mostrar.",
       "tipo_permiso": "aprobación federal de agencia de consejería de vivienda de HUD",
       "ambito": "federal"
+     },
+     "attrs": {
+      "sem": 1,
+      "horas": 8,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -3974,7 +4268,6 @@
       ],
       "fuera": {
        "seccion": "Orientación",
-       "forma": "cons",
        "grupos": [
         {
          "k": "modalidad",
@@ -3984,7 +4277,8 @@
        ],
        "marcas": [
         "en_linea"
-       ]
+       ],
+       "forma_lista": "cons"
       }
      }
     ],
@@ -4152,10 +4446,10 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Sesiones",
-       "forma": "free",
        "marcas": [
         "en_linea"
-       ]
+       ],
+       "forma_lista": "free"
       }
      },
      {
@@ -4176,7 +4470,6 @@
       ],
       "fuera": {
        "seccion": "Carrera",
-       "forma": "cons",
        "grupos": [
         {
          "k": "modalidad",
@@ -4186,7 +4479,8 @@
        ],
        "marcas": [
         "en_linea"
-       ]
+       ],
+       "forma_lista": "cons"
       }
      },
      {
@@ -4202,7 +4496,6 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Programas",
-       "forma": "pack",
        "grupos": [
         {
          "k": "sesiones",
@@ -4217,7 +4510,8 @@
        ],
        "marcas": [
         "en_linea"
-       ]
+       ],
+       "forma_lista": "pack"
       }
      }
     ]
@@ -4263,6 +4557,12 @@
        "plan_pagos",
        "principiantes"
       ]
+     },
+     "attrs": {
+      "sem": 6,
+      "horas": 24,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -4288,6 +4588,12 @@
        "constancia",
        "plan_pagos"
       ]
+     },
+     "attrs": {
+      "sem": 4,
+      "horas": 16,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -4313,6 +4619,12 @@
        "plan_pagos",
        "principiantes"
       ]
+     },
+     "attrs": {
+      "sem": 4,
+      "horas": 12,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -4338,6 +4650,12 @@
        "plan_pagos",
        "principiantes"
       ]
+     },
+     "attrs": {
+      "sem": 3,
+      "horas": 9,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -4358,6 +4676,12 @@
        "plan_pagos",
        "principiantes"
       ]
+     },
+     "attrs": {
+      "sem": 6,
+      "horas": 18,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -4417,6 +4741,12 @@
        "plan_pagos",
        "principiantes"
       ]
+     },
+     "attrs": {
+      "sem": 4,
+      "horas": 16,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -4437,6 +4767,12 @@
        "plan_pagos",
        "principiantes"
       ]
+     },
+     "attrs": {
+      "sem": 6,
+      "horas": 18,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -4511,7 +4847,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Cursos",
-       "forma": "free"
+       "forma_lista": "free"
       }
      },
      {
@@ -4532,7 +4868,7 @@
       ],
       "fuera": {
        "seccion": "Orientación",
-       "forma": "free"
+       "forma_lista": "free"
       }
      }
     ]
@@ -4577,6 +4913,12 @@
        "plan_pagos",
        "principiantes"
       ]
+     },
+     "attrs": {
+      "sem": 6,
+      "horas": 18,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -4602,6 +4944,12 @@
        "plan_pagos",
        "principiantes"
       ]
+     },
+     "attrs": {
+      "sem": 8,
+      "horas": 32,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -4626,6 +4974,12 @@
        "constancia",
        "plan_pagos"
       ]
+     },
+     "attrs": {
+      "sem": 4,
+      "horas": 12,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -4650,6 +5004,12 @@
        "constancia",
        "plan_pagos"
       ]
+     },
+     "attrs": {
+      "sem": 6,
+      "horas": 18,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -4669,6 +5029,12 @@
        "constancia",
        "plan_pagos"
       ]
+     },
+     "attrs": {
+      "sem": 3,
+      "horas": 9,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -4689,6 +5055,12 @@
        "plan_pagos",
        "principiantes"
       ]
+     },
+     "attrs": {
+      "sem": 4,
+      "horas": 12,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -4750,6 +5122,12 @@
        "constancia",
        "plan_pagos"
       ]
+     },
+     "attrs": {
+      "sem": 8,
+      "horas": 32,
+      "dep": 0,
+      "plan_n": 0
      }
     }
    ],
@@ -4801,7 +5179,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Orientación",
-       "forma": "free"
+       "forma_lista": "free"
       }
      }
     ]
@@ -4846,6 +5224,12 @@
        "plan_pagos",
        "principiantes"
       ]
+     },
+     "attrs": {
+      "sem": 12,
+      "horas": 72,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -4871,6 +5255,12 @@
        "plan_pagos",
        "principiantes"
       ]
+     },
+     "attrs": {
+      "sem": 8,
+      "horas": 32,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -4896,6 +5286,12 @@
        "plan_pagos",
        "principiantes"
       ]
+     },
+     "attrs": {
+      "sem": 10,
+      "horas": 40,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -4920,6 +5316,12 @@
        "constancia",
        "plan_pagos"
       ]
+     },
+     "attrs": {
+      "sem": 10,
+      "horas": 40,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -4978,6 +5380,12 @@
        "menores",
        "principiantes"
       ]
+     },
+     "attrs": {
+      "sem": 8,
+      "horas": 24,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -5002,6 +5410,12 @@
        "constancia",
        "plan_pagos"
       ]
+     },
+     "attrs": {
+      "sem": 6,
+      "horas": 24,
+      "dep": 0,
+      "plan_n": 0
      }
     }
    ],
@@ -5052,7 +5466,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Cursos",
-       "forma": "free"
+       "forma_lista": "free"
       }
      }
     ]
@@ -5098,6 +5512,12 @@
        "plan_pagos",
        "principiantes"
       ]
+     },
+     "attrs": {
+      "sem": 6,
+      "horas": 12,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -5118,6 +5538,12 @@
        "plan_pagos",
        "principiantes"
       ]
+     },
+     "attrs": {
+      "sem": 4,
+      "horas": 8,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -5138,6 +5564,12 @@
        "plan_pagos",
        "principiantes"
       ]
+     },
+     "attrs": {
+      "sem": 8,
+      "horas": 24,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -5163,6 +5595,12 @@
        "plan_pagos",
        "principiantes"
       ]
+     },
+     "attrs": {
+      "sem": 4,
+      "horas": 8,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -5242,6 +5680,12 @@
        "constancia",
        "plan_pagos"
       ]
+     },
+     "attrs": {
+      "sem": 4,
+      "horas": 8,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -5353,6 +5797,12 @@
        "constancia",
        "plan_pagos"
       ]
+     },
+     "attrs": {
+      "sem": 4,
+      "horas": 12,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -5372,6 +5822,12 @@
        "constancia",
        "plan_pagos"
       ]
+     },
+     "attrs": {
+      "sem": 4,
+      "horas": 12,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -5421,6 +5877,12 @@
        "constancia",
        "plan_pagos"
       ]
+     },
+     "attrs": {
+      "sem": 2,
+      "horas": 8,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -5486,6 +5948,12 @@
         }
        }
       ]
+     },
+     "attrs": {
+      "sem": 3,
+      "horas": 9,
+      "dep": 0,
+      "plan_n": 0
      }
     }
    ],
@@ -5543,14 +6011,14 @@
       ],
       "fuera": {
        "seccion": "Orientación",
-       "forma": "cons",
        "grupos": [
         {
          "k": "modalidad",
          "es": "Modalidad",
          "en": "Format"
         }
-       ]
+       ],
+       "forma_lista": "cons"
       }
      },
      {
@@ -5566,7 +6034,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Orientación",
-       "forma": "free"
+       "forma_lista": "free"
       }
      }
     ]
@@ -5612,6 +6080,12 @@
        "plan_pagos",
        "principiantes"
       ]
+     },
+     "attrs": {
+      "sem": 8,
+      "horas": 32,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -5636,6 +6110,12 @@
        "constancia",
        "plan_pagos"
       ]
+     },
+     "attrs": {
+      "sem": 4,
+      "horas": 16,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -5661,6 +6141,12 @@
        "plan_pagos",
        "principiantes"
       ]
+     },
+     "attrs": {
+      "sem": 12,
+      "horas": 60,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -5685,6 +6171,12 @@
        "constancia",
        "plan_pagos"
       ]
+     },
+     "attrs": {
+      "sem": 6,
+      "horas": 18,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -5790,7 +6282,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Cursos",
-       "forma": "free"
+       "forma_lista": "free"
       }
      }
     ]
@@ -5868,6 +6360,12 @@
        "plan_pagos",
        "principiantes"
       ]
+     },
+     "attrs": {
+      "sem": 8,
+      "horas": 16,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -5892,6 +6390,12 @@
        "constancia",
        "plan_pagos"
       ]
+     },
+     "attrs": {
+      "sem": 4,
+      "horas": 12,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -5916,6 +6420,12 @@
        "constancia",
        "plan_pagos"
       ]
+     },
+     "attrs": {
+      "sem": 8,
+      "horas": 16,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -6009,6 +6519,12 @@
        "menores",
        "principiantes"
       ]
+     },
+     "attrs": {
+      "sem": 8,
+      "horas": 16,
+      "dep": 0,
+      "plan_n": 0
      }
     }
    ],
@@ -6065,7 +6581,6 @@
       ],
       "fuera": {
        "seccion": "Clases privadas",
-       "forma": "pack",
        "grupos": [
         {
          "k": "sesiones",
@@ -6077,7 +6592,8 @@
          "es": "Modalidad",
          "en": "Format"
         }
-       ]
+       ],
+       "forma_lista": "pack"
       }
      }
     ]
@@ -6121,6 +6637,12 @@
        "plan_pagos",
        "principiantes"
       ]
+     },
+     "attrs": {
+      "sem": 8,
+      "horas": 64,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -6146,6 +6668,12 @@
        "plan_pagos",
        "principiantes"
       ]
+     },
+     "attrs": {
+      "sem": 6,
+      "horas": 60,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -6170,6 +6698,12 @@
        "constancia",
        "plan_pagos"
       ]
+     },
+     "attrs": {
+      "sem": 6,
+      "horas": 24,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -6195,6 +6729,12 @@
        "plan_pagos",
        "principiantes"
       ]
+     },
+     "attrs": {
+      "sem": 12,
+      "horas": 120,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -6215,6 +6755,12 @@
        "plan_pagos",
        "principiantes"
       ]
+     },
+     "attrs": {
+      "sem": 6,
+      "horas": 48,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -6235,6 +6781,12 @@
        "plan_pagos",
        "principiantes"
       ]
+     },
+     "attrs": {
+      "sem": 6,
+      "horas": 48,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -6255,6 +6807,12 @@
        "plan_pagos",
        "principiantes"
       ]
+     },
+     "attrs": {
+      "sem": 6,
+      "horas": 48,
+      "dep": 0,
+      "plan_n": 0
      }
     }
    ],
@@ -6308,7 +6866,7 @@
       ],
       "fuera": {
        "seccion": "Orientación",
-       "forma": "cons"
+       "forma_lista": "cons"
       }
      },
      {
@@ -6324,7 +6882,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Orientación",
-       "forma": "free"
+       "forma_lista": "free"
       }
      }
     ]
@@ -6398,6 +6956,12 @@
         "regla": "CDL: licencia de conducir comercial; el estándar y la capacitación de choferes (ELDT) los fija la FMCSA a nivel federal; la tarjeta médica DOT es federal."
        }
       ]
+     },
+     "attrs": {
+      "sem": 4,
+      "horas": 160,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -6437,6 +7001,12 @@
         "regla": "CDL: licencia de conducir comercial; el estándar y la capacitación de choferes (ELDT) los fija la FMCSA a nivel federal; la tarjeta médica DOT es federal."
        }
       ]
+     },
+     "attrs": {
+      "sem": 3,
+      "horas": 80,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -6475,6 +7045,12 @@
         "regla": "CDL: licencia de conducir comercial; el estándar y la capacitación de choferes (ELDT) los fija la FMCSA a nivel federal; la tarjeta médica DOT es federal."
        }
       ]
+     },
+     "attrs": {
+      "sem": 1,
+      "horas": 16,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -6512,6 +7088,12 @@
         "regla": "CDL: licencia de conducir comercial; el estándar y la capacitación de choferes (ELDT) los fija la FMCSA a nivel federal; la tarjeta médica DOT es federal."
        }
       ]
+     },
+     "attrs": {
+      "sem": 1,
+      "horas": 40,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -6544,6 +7126,12 @@
         "regla": "CDL: licencia de conducir comercial; el estándar y la capacitación de choferes (ELDT) los fija la FMCSA a nivel federal; la tarjeta médica DOT es federal."
        }
       ]
+     },
+     "attrs": {
+      "sem": 1,
+      "horas": 8,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -6724,13 +7312,13 @@
       ],
       "fuera": {
        "seccion": "Orientación",
-       "forma": "cons",
        "normas": [
         {
          "ambito": "US",
          "regla": "CDL: licencia de conducir comercial; el estándar y la capacitación de choferes (ELDT) los fija la FMCSA a nivel federal; la tarjeta médica DOT es federal."
         }
-       ]
+       ],
+       "forma_lista": "cons"
       }
      }
     ],
@@ -6961,6 +7549,12 @@
        "principiantes",
        "examen_aparte"
       ]
+     },
+     "attrs": {
+      "sem": 6,
+      "horas": 36,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -6994,6 +7588,12 @@
        "principiantes",
        "examen_aparte"
       ]
+     },
+     "attrs": {
+      "sem": 4,
+      "horas": 12,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -7091,7 +7691,6 @@
       ],
       "fuera": {
        "seccion": "Clases",
-       "forma": "pack",
        "grupos": [
         {
          "k": "sesiones",
@@ -7112,7 +7711,8 @@
        "marcas": [
         "menores",
         "principiantes"
-       ]
+       ],
+       "forma_lista": "pack"
       }
      },
      {
@@ -7133,7 +7733,6 @@
       ],
       "fuera": {
        "seccion": "Orientación",
-       "forma": "cons",
        "grupos": [
         {
          "k": "transmision",
@@ -7143,7 +7742,8 @@
        ],
        "marcas": [
         "menores"
-       ]
+       ],
+       "forma_lista": "cons"
       }
      }
     ]
@@ -7188,6 +7788,12 @@
        "plan_pagos",
        "principiantes"
       ]
+     },
+     "attrs": {
+      "sem": 16,
+      "horas": 300,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -7212,6 +7818,12 @@
        "constancia",
        "plan_pagos"
       ]
+     },
+     "attrs": {
+      "sem": 6,
+      "horas": 60,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -7236,6 +7848,12 @@
        "constancia",
        "plan_pagos"
       ]
+     },
+     "attrs": {
+      "sem": 8,
+      "horas": 80,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -7261,6 +7879,12 @@
        "plan_pagos",
        "principiantes"
       ]
+     },
+     "attrs": {
+      "sem": 6,
+      "horas": 60,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -7292,6 +7916,12 @@
        "examen_aparte",
        "constancia"
       ]
+     },
+     "attrs": {
+      "sem": 2,
+      "horas": 30,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -7311,6 +7941,12 @@
        "constancia",
        "plan_pagos"
       ]
+     },
+     "attrs": {
+      "sem": 4,
+      "horas": 16,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -7331,6 +7967,12 @@
        "plan_pagos",
        "principiantes"
       ]
+     },
+     "attrs": {
+      "sem": 2,
+      "horas": 16,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -7415,7 +8057,7 @@
       ],
       "fuera": {
        "seccion": "Orientación",
-       "forma": "cons"
+       "forma_lista": "cons"
       }
      }
     ]
@@ -7460,6 +8102,12 @@
        "plan_pagos",
        "principiantes"
       ]
+     },
+     "attrs": {
+      "sem": 12,
+      "horas": 120,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -7498,6 +8146,12 @@
         "regla": "EPA 608: certificación federal de la EPA para el manejo de refrigerantes; el examen se paga aparte."
        }
       ]
+     },
+     "attrs": {
+      "sem": 1,
+      "horas": 8,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -7585,6 +8239,12 @@
        "constancia",
        "plan_pagos"
       ]
+     },
+     "attrs": {
+      "sem": 6,
+      "horas": 36,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -7604,6 +8264,12 @@
        "constancia",
        "plan_pagos"
       ]
+     },
+     "attrs": {
+      "sem": 2,
+      "horas": 16,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -7623,6 +8289,12 @@
        "constancia",
        "plan_pagos"
       ]
+     },
+     "attrs": {
+      "sem": 6,
+      "horas": 36,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -7642,6 +8314,12 @@
        "constancia",
        "plan_pagos"
       ]
+     },
+     "attrs": {
+      "sem": 6,
+      "horas": 36,
+      "dep": 0,
+      "plan_n": 0
      }
     }
    ],
@@ -7699,13 +8377,13 @@
       ],
       "fuera": {
        "seccion": "Orientación",
-       "forma": "cons",
        "normas": [
         {
          "ambito": "US",
          "regla": "EPA 608: certificación federal de la EPA para el manejo de refrigerantes; el examen se paga aparte."
         }
-       ]
+       ],
+       "forma_lista": "cons"
       }
      }
     ],
@@ -7756,6 +8434,12 @@
        "plan_pagos",
        "principiantes"
       ]
+     },
+     "attrs": {
+      "sem": 8,
+      "horas": 48,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -7781,6 +8465,12 @@
        "plan_pagos",
        "principiantes"
       ]
+     },
+     "attrs": {
+      "sem": 8,
+      "horas": 48,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -7836,6 +8526,12 @@
        "constancia",
        "plan_pagos"
       ]
+     },
+     "attrs": {
+      "sem": 6,
+      "horas": 24,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -7855,6 +8551,12 @@
        "constancia",
        "plan_pagos"
       ]
+     },
+     "attrs": {
+      "sem": 2,
+      "horas": 12,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -7875,6 +8577,12 @@
        "plan_pagos",
        "principiantes"
       ]
+     },
+     "attrs": {
+      "sem": 6,
+      "horas": 18,
+      "dep": 0,
+      "plan_n": 0
      }
     }
    ],
@@ -7939,7 +8647,7 @@
       ],
       "fuera": {
        "seccion": "Orientación",
-       "forma": "cons"
+       "forma_lista": "cons"
       }
      }
     ],
@@ -8011,6 +8719,12 @@
       "razon": "La tarjeta del Departamento de Trabajo solo la emite un instructor autorizado de OSHA Outreach; se resuelve mostrando esa autorización.",
       "tipo_permiso": "autorización federal de instructor de OSHA Outreach (construcción)",
       "ambito": "federal"
+     },
+     "attrs": {
+      "sem": 1,
+      "horas": 10,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -8058,6 +8772,12 @@
       "razon": "La tarjeta del Departamento de Trabajo solo la emite un instructor autorizado de OSHA Outreach; se resuelve mostrando esa autorización.",
       "tipo_permiso": "autorización federal de instructor de OSHA Outreach (construcción)",
       "ambito": "federal"
+     },
+     "attrs": {
+      "sem": 2,
+      "horas": 30,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -8100,6 +8820,12 @@
       "razon": "La tarjeta del Departamento de Trabajo solo la emite un instructor autorizado de OSHA Outreach; se resuelve mostrando esa autorización.",
       "tipo_permiso": "autorización federal de instructor de OSHA Outreach (industria general)",
       "ambito": "federal"
+     },
+     "attrs": {
+      "sem": 1,
+      "horas": 10,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -8124,6 +8850,12 @@
        "constancia",
        "principiantes"
       ]
+     },
+     "attrs": {
+      "sem": 1,
+      "horas": 8,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -8166,6 +8898,12 @@
       "razon": "La tarjeta del Departamento de Trabajo solo la emite un instructor autorizado de OSHA Outreach; se resuelve mostrando esa autorización.",
       "tipo_permiso": "autorización federal de instructor de OSHA Outreach (industria general)",
       "ambito": "federal"
+     },
+     "attrs": {
+      "sem": 2,
+      "horas": 30,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -8184,6 +8922,12 @@
       "marcas": [
        "constancia"
       ]
+     },
+     "attrs": {
+      "sem": 1,
+      "horas": 4,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -8202,6 +8946,12 @@
       "marcas": [
        "constancia"
       ]
+     },
+     "attrs": {
+      "sem": 1,
+      "horas": 4,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -8221,6 +8971,12 @@
        "constancia",
        "principiantes"
       ]
+     },
+     "attrs": {
+      "sem": 1,
+      "horas": 4,
+      "dep": 0,
+      "plan_n": 0
      }
     }
    ],
@@ -8323,6 +9079,12 @@
       "razon": "Usar la marca ServSafe y preparar para su examen exige ser instructor registrado del programa; el estado acepta certificados de gerente acreditados. Se resuelve mostrando el registro.",
       "tipo_permiso": "registro de instructor de un programa acreditado de gerente de alimentos (ServSafe u otro reconocido por el estado)",
       "ambito": "federal y PA"
+     },
+     "attrs": {
+      "sem": 1,
+      "horas": 8,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -8374,6 +9136,12 @@
       "razon": "El curso con la marca ServSafe solo es oficial con instructor registrado del programa; se resuelve mostrando ese registro.",
       "tipo_permiso": "registro de instructor de un programa acreditado de manejo de alimentos (ServSafe u otro reconocido por el estado)",
       "ambito": "federal y PA"
+     },
+     "attrs": {
+      "sem": 1,
+      "horas": 3,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -8460,6 +9228,12 @@
       "marcas": [
        "constancia"
       ]
+     },
+     "attrs": {
+      "sem": 1,
+      "horas": 2,
+      "dep": 0,
+      "plan_n": 0
      }
     }
    ],
@@ -8511,7 +9285,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Orientación",
-       "forma": "free"
+       "forma_lista": "free"
       }
      }
     ],
@@ -8567,6 +9341,12 @@
        "oficial",
        "principiantes"
       ]
+     },
+     "attrs": {
+      "sem": 1,
+      "horas": 4,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -8598,6 +9378,12 @@
        "oficial",
        "principiantes"
       ]
+     },
+     "attrs": {
+      "sem": 1,
+      "horas": 6,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -8628,6 +9414,12 @@
       "marcas": [
        "oficial"
       ]
+     },
+     "attrs": {
+      "sem": 1,
+      "horas": 4,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -8659,6 +9451,12 @@
        "oficial",
        "principiantes"
       ]
+     },
+     "attrs": {
+      "sem": 1,
+      "horas": 5,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -8678,6 +9476,12 @@
        "constancia",
        "principiantes"
       ]
+     },
+     "attrs": {
+      "sem": 1,
+      "horas": 4,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -8708,6 +9512,12 @@
       "marcas": [
        "oficial"
       ]
+     },
+     "attrs": {
+      "sem": 1,
+      "horas": 3,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -8731,6 +9541,12 @@
       "marcas": [
        "oficial"
       ]
+     },
+     "attrs": {
+      "sem": 1,
+      "horas": 3,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -8758,6 +9574,12 @@
       "marcas": [
        "oficial"
       ]
+     },
+     "attrs": {
+      "sem": 1,
+      "horas": 4,
+      "dep": 0,
+      "plan_n": 0
      }
     }
    ],
@@ -8870,6 +9692,12 @@
       "razon": "Un programa de CNA solo prepara para el examen estatal si el estado lo aprobó; es una aprobación concreta que el negocio puede mostrar.",
       "tipo_permiso": "aprobación estatal del programa de formación de asistente de enfermería (CNA)",
       "ambito": "PA"
+     },
+     "attrs": {
+      "sem": 6,
+      "horas": 120,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -8895,6 +9723,12 @@
        "principiantes",
        "plan_pagos"
       ]
+     },
+     "attrs": {
+      "sem": 4,
+      "horas": 40,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -8918,6 +9752,12 @@
       "marcas": [
        "examen_aparte"
       ]
+     },
+     "attrs": {
+      "sem": 1,
+      "horas": 16,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -8936,6 +9776,12 @@
       "marcas": [
        "constancia"
       ]
+     },
+     "attrs": {
+      "sem": 1,
+      "horas": 8,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -8955,6 +9801,12 @@
        "constancia",
        "principiantes"
       ]
+     },
+     "attrs": {
+      "sem": 2,
+      "horas": 16,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -8974,6 +9826,12 @@
        "constancia",
        "principiantes"
       ]
+     },
+     "attrs": {
+      "sem": 8,
+      "horas": 24,
+      "dep": 0,
+      "plan_n": 0
      }
     }
    ],
@@ -9061,8 +9919,15 @@
       },
       "control": {
        "grupo": "abogado",
-       "porque": "Salud: quién puede dar la formación de HHA, con qué horas y supervisión, mezcla regla federal y reglas estatales distintas; hay que interpretar la ley y en la duda va a abogado.",
-       "razon": "Salud: quién puede dar la formación de HHA, con qué horas y supervisión, mezcla regla federal y reglas estatales distintas; hay que interpretar la ley y en la duda va a abogado."
+       "porque": "Quién puede dar la formación de asistente de salud en el hogar, con cuántas horas y qué supervisión, depende de una regla federal y de reglas distintas en cada estado; queda apagado hasta revisarlo con un abogado.",
+       "razon": "Salud: quién puede dar la formación de HHA, con qué horas y supervisión, mezcla regla federal y reglas estatales distintas; hay que interpretar la ley y en la duda va a abogado.",
+       "porque_interno": "Salud: quién puede dar la formación de HHA, con qué horas y supervisión, mezcla regla federal y reglas estatales distintas; hay que interpretar la ley y en la duda va a abogado."
+      },
+      "attrs": {
+       "sem": 3,
+       "horas": 75,
+       "dep": 0,
+       "plan_n": 0
       }
      }
     ],
@@ -9080,7 +9945,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Orientación",
-       "forma": "cons"
+       "forma_lista": "cons"
       }
      }
     ]
@@ -9138,6 +10003,12 @@
         }
        }
       ]
+     },
+     "attrs": {
+      "sem": 36,
+      "horas": 720,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -9161,6 +10032,12 @@
       "marcas": [
        "examen_aparte"
       ]
+     },
+     "attrs": {
+      "sem": 4,
+      "horas": 24,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -9180,6 +10057,12 @@
        "constancia",
        "examen_aparte"
       ]
+     },
+     "attrs": {
+      "sem": 8,
+      "horas": 80,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -9199,6 +10082,12 @@
        "constancia",
        "en_linea"
       ]
+     },
+     "attrs": {
+      "sem": 24,
+      "horas": 240,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -9218,6 +10107,12 @@
        "constancia",
        "principiantes"
       ]
+     },
+     "attrs": {
+      "sem": 6,
+      "horas": 50,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -9238,6 +10133,12 @@
        "principiantes",
        "en_linea"
       ]
+     },
+     "attrs": {
+      "sem": 8,
+      "horas": 32,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -9257,6 +10158,12 @@
        "constancia",
        "principiantes"
       ]
+     },
+     "attrs": {
+      "sem": 1,
+      "horas": 8,
+      "dep": 0,
+      "plan_n": 0
      }
     }
    ],
@@ -9314,7 +10221,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Orientación",
-       "forma": "cons"
+       "forma_lista": "cons"
       }
      }
     ]
@@ -9355,6 +10262,12 @@
        "plan_pagos",
        "en_linea"
       ]
+     },
+     "attrs": {
+      "sem": 8,
+      "horas": 75,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -9399,6 +10312,12 @@
       "razon": "Solo una escuela aprobada por la comisión de bienes raíces del estado puede dar horas válidas para la licencia; se resuelve mostrando esa aprobación.",
       "tipo_permiso": "aprobación de escuela o proveedor de cursos de bienes raíces de la comisión del estado",
       "ambito": "PA"
+     },
+     "attrs": {
+      "sem": 24,
+      "horas": 240,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -9423,6 +10342,12 @@
        "examen_aparte",
        "en_linea"
       ]
+     },
+     "attrs": {
+      "sem": 2,
+      "horas": 16,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -9465,6 +10390,12 @@
        "oficial",
        "en_linea"
       ]
+     },
+     "attrs": {
+      "sem": 2,
+      "horas": 14,
+      "dep": 0,
+      "plan_n": 0
      }
     }
    ],
@@ -9522,7 +10453,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Orientación",
-       "forma": "cons"
+       "forma_lista": "cons"
       }
      }
     ],
@@ -9592,6 +10523,12 @@
       "razon": "La prelicencia solo vale si el proveedor está aprobado por el departamento de seguros del estado; se resuelve mostrando esa aprobación.",
       "tipo_permiso": "aprobación de proveedor de prelicencia del departamento de seguros del estado",
       "ambito": "PA"
+     },
+     "attrs": {
+      "sem": 2,
+      "horas": 48,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -9636,6 +10573,12 @@
       "razon": "La prelicencia solo vale si el proveedor está aprobado por el departamento de seguros del estado; se resuelve mostrando esa aprobación.",
       "tipo_permiso": "aprobación de proveedor de prelicencia del departamento de seguros del estado",
       "ambito": "PA"
+     },
+     "attrs": {
+      "sem": 2,
+      "horas": 48,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -9666,6 +10609,12 @@
       "marcas": [
        "examen_aparte"
       ]
+     },
+     "attrs": {
+      "sem": 1,
+      "horas": 12,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -9722,6 +10671,12 @@
        "oficial",
        "en_linea"
       ]
+     },
+     "attrs": {
+      "sem": 3,
+      "horas": 24,
+      "dep": 0,
+      "plan_n": 0
      }
     }
    ],
@@ -9779,7 +10734,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Orientación",
-       "forma": "cons"
+       "forma_lista": "cons"
       }
      }
     ],
@@ -9847,6 +10802,12 @@
       "razon": "Donde el estado exige el curso, solo cuenta si lo da un proveedor aprobado por la autoridad estatal de notarios; se resuelve mostrando esa aprobación.",
       "tipo_permiso": "aprobación de proveedor de educación para notarios de la autoridad estatal (en PA, el Departamento de Estado)",
       "ambito": "PA"
+     },
+     "attrs": {
+      "sem": 1,
+      "horas": 3,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -9889,6 +10850,12 @@
       "razon": "Donde el estado exige el curso de renovación, solo cuenta si lo da un proveedor aprobado por la autoridad estatal de notarios; se resuelve mostrando esa aprobación.",
       "tipo_permiso": "aprobación de proveedor de educación para notarios de la autoridad estatal (en PA, el Departamento de Estado)",
       "ambito": "PA"
+     },
+     "attrs": {
+      "sem": 1,
+      "horas": 3,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -9913,6 +10880,12 @@
        "examen_aparte",
        "en_linea"
       ]
+     },
+     "attrs": {
+      "sem": 1,
+      "horas": 4,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -9931,6 +10904,12 @@
       "marcas": [
        "constancia"
       ]
+     },
+     "attrs": {
+      "sem": 1,
+      "horas": 3,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -9949,6 +10928,12 @@
       "marcas": [
        "constancia"
       ]
+     },
+     "attrs": {
+      "sem": 1,
+      "horas": 3,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -9967,6 +10952,12 @@
       "marcas": [
        "constancia"
       ]
+     },
+     "attrs": {
+      "sem": 1,
+      "horas": 4,
+      "dep": 0,
+      "plan_n": 0
      }
     }
    ],
@@ -10023,7 +11014,7 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Orientación",
-       "forma": "cons"
+       "forma_lista": "cons"
       }
      }
     ],
@@ -10068,6 +11059,12 @@
        "principiantes",
        "plan_pagos"
       ]
+     },
+     "attrs": {
+      "sem": 8,
+      "horas": 60,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -10093,6 +11090,12 @@
         "regla": "IRS: programa AFSP, PTIN y reglas federales para preparadores de impuestos."
        }
       ]
+     },
+     "attrs": {
+      "sem": 3,
+      "horas": 18,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -10111,6 +11114,12 @@
       "marcas": [
        "constancia"
       ]
+     },
+     "attrs": {
+      "sem": 3,
+      "horas": 12,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -10129,6 +11138,12 @@
       "marcas": [
        "constancia"
       ]
+     },
+     "attrs": {
+      "sem": 2,
+      "horas": 8,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -10147,6 +11162,12 @@
       "marcas": [
        "constancia"
       ]
+     },
+     "attrs": {
+      "sem": 3,
+      "horas": 18,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -10171,6 +11192,12 @@
         "regla": "IRS: programa AFSP, PTIN y reglas federales para preparadores de impuestos."
        }
       ]
+     },
+     "attrs": {
+      "sem": 1,
+      "horas": 4,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -10195,6 +11222,12 @@
         "regla": "IRS: programa AFSP, PTIN y reglas federales para preparadores de impuestos."
        }
       ]
+     },
+     "attrs": {
+      "sem": 3,
+      "horas": 12,
+      "dep": 0,
+      "plan_n": 0
      }
     }
    ],
@@ -10248,13 +11281,13 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Orientación",
-       "forma": "cons",
        "normas": [
         {
          "ambito": "US",
          "regla": "IRS: programa AFSP, PTIN y reglas federales para preparadores de impuestos."
         }
-       ]
+       ],
+       "forma_lista": "cons"
       }
      }
     ],
@@ -10306,6 +11339,12 @@
        "plan_pagos",
        "principiantes"
       ]
+     },
+     "attrs": {
+      "sem": 40,
+      "horas": 1250,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -10330,6 +11369,12 @@
        "constancia",
        "plan_pagos"
       ]
+     },
+     "attrs": {
+      "sem": 6,
+      "horas": 48,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -10350,6 +11395,12 @@
        "principiantes",
        "plan_pagos"
       ]
+     },
+     "attrs": {
+      "sem": 4,
+      "horas": 40,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -10374,6 +11425,12 @@
        "examen_aparte",
        "constancia"
       ]
+     },
+     "attrs": {
+      "sem": 2,
+      "horas": 24,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -10392,6 +11449,12 @@
       "marcas": [
        "constancia"
       ]
+     },
+     "attrs": {
+      "sem": 2,
+      "horas": 16,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -10410,6 +11473,12 @@
       "marcas": [
        "constancia"
       ]
+     },
+     "attrs": {
+      "sem": 4,
+      "horas": 24,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -10435,6 +11504,12 @@
        "examen_aparte",
        "plan_pagos"
       ]
+     },
+     "attrs": {
+      "sem": 20,
+      "horas": 600,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -10526,7 +11601,7 @@
       ],
       "fuera": {
        "seccion": "Admisión y evaluación",
-       "forma": "cons"
+       "forma_lista": "cons"
       }
      },
      {
@@ -10547,7 +11622,7 @@
       ],
       "fuera": {
        "seccion": "Admisión y evaluación",
-       "forma": "cons"
+       "forma_lista": "cons"
       }
      },
      {
@@ -10563,14 +11638,14 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Clases privadas",
-       "forma": "pack",
        "grupos": [
         {
          "k": "sesiones",
          "es": "Paquete",
          "en": "Package"
         }
-       ]
+       ],
+       "forma_lista": "pack"
       }
      }
     ]
@@ -10616,6 +11691,12 @@
        "plan_pagos",
        "principiantes"
       ]
+     },
+     "attrs": {
+      "sem": 40,
+      "horas": 1250,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -10640,6 +11721,12 @@
        "constancia",
        "plan_pagos"
       ]
+     },
+     "attrs": {
+      "sem": 6,
+      "horas": 48,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -10660,6 +11747,12 @@
        "principiantes",
        "plan_pagos"
       ]
+     },
+     "attrs": {
+      "sem": 8,
+      "horas": 80,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -10680,6 +11773,12 @@
        "principiantes"
       ],
       "alias": "secado y planchado"
+     },
+     "attrs": {
+      "sem": 3,
+      "horas": 24,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -10698,6 +11797,12 @@
       "marcas": [
        "constancia"
       ]
+     },
+     "attrs": {
+      "sem": 2,
+      "horas": 16,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -10717,6 +11822,12 @@
        "constancia",
        "plan_pagos"
       ]
+     },
+     "attrs": {
+      "sem": 4,
+      "horas": 24,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -10741,6 +11852,12 @@
        "examen_aparte",
        "constancia"
       ]
+     },
+     "attrs": {
+      "sem": 2,
+      "horas": 24,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -10766,6 +11883,12 @@
        "examen_aparte",
        "plan_pagos"
       ]
+     },
+     "attrs": {
+      "sem": 16,
+      "horas": 500,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -10857,7 +11980,7 @@
       ],
       "fuera": {
        "seccion": "Admisión y evaluación",
-       "forma": "cons"
+       "forma_lista": "cons"
       }
      },
      {
@@ -10878,7 +12001,7 @@
       ],
       "fuera": {
        "seccion": "Admisión y evaluación",
-       "forma": "cons"
+       "forma_lista": "cons"
       }
      }
     ]
@@ -10923,6 +12046,12 @@
        "principiantes",
        "plan_pagos"
       ]
+     },
+     "attrs": {
+      "sem": 6,
+      "horas": 48,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -10972,6 +12101,12 @@
       "razon": "Las horas para la licencia de uñas solo cuentan si la escuela está aprobada por la junta de cosmetología del estado; basta con que el negocio muestre esa aprobación.",
       "tipo_permiso": "licencia o aprobación de escuela de cosmetología (técnico de uñas) de la junta del estado",
       "ambito": "PA"
+     },
+     "attrs": {
+      "sem": 8,
+      "horas": 200,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -10992,6 +12127,12 @@
        "principiantes",
        "plan_pagos"
       ]
+     },
+     "attrs": {
+      "sem": 2,
+      "horas": 16,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -11011,6 +12152,12 @@
        "constancia",
        "principiantes"
       ]
+     },
+     "attrs": {
+      "sem": 4,
+      "horas": 32,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -11029,6 +12176,12 @@
       "marcas": [
        "constancia"
       ]
+     },
+     "attrs": {
+      "sem": 3,
+      "horas": 18,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -11047,6 +12200,12 @@
       "marcas": [
        "constancia"
       ]
+     },
+     "attrs": {
+      "sem": 1,
+      "horas": 12,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -11066,6 +12225,12 @@
        "constancia",
        "principiantes"
       ]
+     },
+     "attrs": {
+      "sem": 1,
+      "horas": 4,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -11146,10 +12311,10 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Cursos",
-       "forma": "free",
        "marcas": [
         "principiantes"
-       ]
+       ],
+       "forma_lista": "free"
       }
      }
     ],
@@ -11200,6 +12365,12 @@
        "principiantes",
        "plan_pagos"
       ]
+     },
+     "attrs": {
+      "sem": 2,
+      "horas": 24,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -11220,6 +12391,12 @@
        "principiantes",
        "plan_pagos"
       ]
+     },
+     "attrs": {
+      "sem": 1,
+      "horas": 12,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -11239,6 +12416,12 @@
        "constancia",
        "plan_pagos"
       ]
+     },
+     "attrs": {
+      "sem": 1,
+      "horas": 8,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -11263,6 +12446,12 @@
        "constancia",
        "plan_pagos"
       ]
+     },
+     "attrs": {
+      "sem": 2,
+      "horas": 16,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -11282,6 +12471,12 @@
        "constancia",
        "principiantes"
       ]
+     },
+     "attrs": {
+      "sem": 1,
+      "horas": 12,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -11301,6 +12496,12 @@
        "constancia",
        "principiantes"
       ]
+     },
+     "attrs": {
+      "sem": 1,
+      "horas": 8,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -11418,6 +12619,12 @@
        "principiantes",
        "plan_pagos"
       ]
+     },
+     "attrs": {
+      "sem": 8,
+      "horas": 64,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -11461,6 +12668,12 @@
        "constancia",
        "plan_pagos"
       ]
+     },
+     "attrs": {
+      "sem": 2,
+      "horas": 16,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -11480,6 +12693,12 @@
        "constancia",
        "plan_pagos"
       ]
+     },
+     "attrs": {
+      "sem": 4,
+      "horas": 24,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -11498,6 +12717,12 @@
       "marcas": [
        "constancia"
       ]
+     },
+     "attrs": {
+      "sem": 3,
+      "horas": 18,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -11563,6 +12788,12 @@
       "marcas": [
        "constancia"
       ]
+     },
+     "attrs": {
+      "sem": 6,
+      "horas": 36,
+      "dep": 0,
+      "plan_n": 0
      }
     }
    ],
@@ -11609,10 +12840,10 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Clases",
-       "forma": "free",
        "marcas": [
         "principiantes"
-       ]
+       ],
+       "forma_lista": "free"
       }
      }
     ]
@@ -11882,6 +13113,12 @@
        "plan_pagos",
        "menores"
       ]
+     },
+     "attrs": {
+      "sem": 12,
+      "horas": 12,
+      "dep": 0,
+      "plan_n": 0
      }
     }
    ],
@@ -11946,7 +13183,6 @@
       ],
       "fuera": {
        "seccion": "Clases privadas",
-       "forma": "pack",
        "grupos": [
         {
          "k": "sesiones",
@@ -11961,7 +13197,8 @@
        ],
        "marcas": [
         "menores"
-       ]
+       ],
+       "forma_lista": "pack"
       }
      },
      {
@@ -11982,11 +13219,11 @@
       ],
       "fuera": {
        "seccion": "Prueba y nivel",
-       "forma": "free",
        "marcas": [
         "principiantes",
         "menores"
-       ]
+       ],
+       "forma_lista": "free"
       }
      },
      {
@@ -12007,10 +13244,10 @@
       ],
       "fuera": {
        "seccion": "Prueba y nivel",
-       "forma": "cons",
        "marcas": [
         "menores"
-       ]
+       ],
+       "forma_lista": "cons"
       }
      }
     ]
@@ -12159,6 +13396,12 @@
        "constancia",
        "plan_pagos"
       ]
+     },
+     "attrs": {
+      "sem": 6,
+      "horas": 6,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -12179,6 +13422,12 @@
        "constancia",
        "plan_pagos"
       ]
+     },
+     "attrs": {
+      "sem": 6,
+      "horas": 6,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -12311,7 +13560,6 @@
       ],
       "fuera": {
        "seccion": "Clases privadas",
-       "forma": "pack",
        "grupos": [
         {
          "k": "sesiones",
@@ -12326,7 +13574,8 @@
        ],
        "marcas": [
         "menores"
-       ]
+       ],
+       "forma_lista": "pack"
       }
      },
      {
@@ -12347,11 +13596,11 @@
       ],
       "fuera": {
        "seccion": "Prueba",
-       "forma": "free",
        "marcas": [
         "principiantes",
         "menores"
-       ]
+       ],
+       "forma_lista": "free"
       }
      }
     ]
@@ -12553,7 +13802,6 @@
       ],
       "fuera": {
        "seccion": "Presentaciones",
-       "forma": "pack",
        "grupos": [
         {
          "k": "sesiones",
@@ -12563,7 +13811,8 @@
        ],
        "marcas": [
         "menores"
-       ]
+       ],
+       "forma_lista": "pack"
       }
      },
      {
@@ -12584,11 +13833,11 @@
       ],
       "fuera": {
        "seccion": "Prueba",
-       "forma": "free",
        "marcas": [
         "principiantes",
         "menores"
-       ]
+       ],
+       "forma_lista": "free"
       }
      }
     ],
@@ -12694,6 +13943,12 @@
        "plan_pagos",
        "menores"
       ]
+     },
+     "attrs": {
+      "sem": 8,
+      "horas": 16,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -12714,6 +13969,12 @@
        "constancia",
        "plan_pagos"
       ]
+     },
+     "attrs": {
+      "sem": 8,
+      "horas": 16,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -12734,6 +13995,12 @@
        "constancia",
        "plan_pagos"
       ]
+     },
+     "attrs": {
+      "sem": 6,
+      "horas": 12,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -12875,11 +14142,11 @@
       "preguntas": [],
       "fuera": {
        "seccion": "Prueba",
-       "forma": "free",
        "marcas": [
         "principiantes",
         "menores"
-       ]
+       ],
+       "forma_lista": "free"
       }
      }
     ]
@@ -12920,6 +14187,12 @@
        "constancia",
        "plan_pagos"
       ]
+     },
+     "attrs": {
+      "sem": 6,
+      "horas": 18,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -12940,6 +14213,12 @@
        "constancia",
        "plan_pagos"
       ]
+     },
+     "attrs": {
+      "sem": 6,
+      "horas": 18,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -12960,6 +14239,12 @@
        "constancia",
        "plan_pagos"
       ]
+     },
+     "attrs": {
+      "sem": 4,
+      "horas": 12,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -13206,6 +14491,12 @@
        "plan_pagos"
       ],
       "alias": "corte y confección"
+     },
+     "attrs": {
+      "sem": 8,
+      "horas": 24,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -13230,6 +14521,12 @@
        "constancia",
        "plan_pagos"
       ]
+     },
+     "attrs": {
+      "sem": 12,
+      "horas": 36,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -13249,6 +14546,12 @@
        "principiantes",
        "constancia"
       ]
+     },
+     "attrs": {
+      "sem": 6,
+      "horas": 18,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -13298,6 +14601,12 @@
        "principiantes",
        "constancia"
       ]
+     },
+     "attrs": {
+      "sem": 6,
+      "horas": 12,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -13317,6 +14626,12 @@
        "principiantes",
        "constancia"
       ]
+     },
+     "attrs": {
+      "sem": 6,
+      "horas": 12,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -13342,6 +14657,12 @@
        "constancia",
        "menores"
       ]
+     },
+     "attrs": {
+      "sem": 8,
+      "horas": 16,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -13452,6 +14773,12 @@
        "plan_pagos",
        "en_linea"
       ]
+     },
+     "attrs": {
+      "sem": 4,
+      "horas": 8,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -13477,6 +14804,12 @@
        "constancia",
        "plan_pagos"
       ]
+     },
+     "attrs": {
+      "sem": 8,
+      "horas": 16,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -13501,6 +14834,12 @@
        "constancia",
        "plan_pagos"
       ]
+     },
+     "attrs": {
+      "sem": 8,
+      "horas": 24,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -13521,6 +14860,12 @@
        "constancia",
        "en_linea"
       ]
+     },
+     "attrs": {
+      "sem": 3,
+      "horas": 6,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -13541,6 +14886,12 @@
        "constancia",
        "en_linea"
       ]
+     },
+     "attrs": {
+      "sem": 3,
+      "horas": 9,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -13566,6 +14917,12 @@
        "constancia",
        "menores"
       ]
+     },
+     "attrs": {
+      "sem": 8,
+      "horas": 16,
+      "dep": 0,
+      "plan_n": 0
      }
     },
     {
@@ -13687,62 +15044,226 @@
    "nivel": {
     "es": "Nivel",
     "en": "Level",
-    "op": "Principiante / Beginner; Intermedio / Intermediate; Avanzado / Advanced"
+    "op": [
+     {
+      "es": "Principiante",
+      "en": "Beginner"
+     },
+     {
+      "es": "Intermedio",
+      "en": "Intermediate"
+     },
+     {
+      "es": "Avanzado",
+      "en": "Advanced"
+     }
+    ]
    },
    "modalidad": {
     "es": "Modalidad",
     "en": "Format",
-    "op": "Presencial / In person; En línea / Online; Híbrido / Hybrid"
+    "op": [
+     {
+      "es": "Presencial",
+      "en": "In person"
+     },
+     {
+      "es": "En línea",
+      "en": "Online"
+     },
+     {
+      "es": "Híbrido",
+      "en": "Hybrid"
+     }
+    ]
    },
    "horario": {
     "es": "Horario",
     "en": "Schedule",
-    "op": "Mañana / Morning; Tarde / Afternoon; Noche / Evening; Sábado / Saturday"
+    "op": [
+     {
+      "es": "Mañana",
+      "en": "Morning"
+     },
+     {
+      "es": "Tarde",
+      "en": "Afternoon"
+     },
+     {
+      "es": "Noche",
+      "en": "Evening"
+     },
+     {
+      "es": "Sábado",
+      "en": "Saturday"
+     }
+    ]
    },
    "duracion_ses": {
     "es": "Duración de la sesión",
     "en": "Session length",
-    "op": "30 min; 45 min; 60 min; 90 min"
+    "op": [
+     {
+      "es": "30 min",
+      "en": "30 min"
+     },
+     {
+      "es": "45 min",
+      "en": "45 min"
+     },
+     {
+      "es": "60 min",
+      "en": "60 min"
+     },
+     {
+      "es": "90 min",
+      "en": "90 min"
+     }
+    ]
    },
    "sesiones": {
     "es": "Paquete",
     "en": "Package",
-    "op": "4 sesiones / 4 sessions; 8 sesiones / 8 sessions; 12 sesiones / 12 sessions"
+    "op": [
+     {
+      "es": "4 sesiones",
+      "en": "4 sessions"
+     },
+     {
+      "es": "8 sesiones",
+      "en": "8 sessions"
+     },
+     {
+      "es": "12 sesiones",
+      "en": "12 sessions"
+     }
+    ]
    },
    "grado": {
     "es": "Grado",
     "en": "Grade",
-    "op": "Primaria / Elementary; Middle school / Middle school; High school / High school; Universidad o adulto / College or adult"
+    "op": [
+     {
+      "es": "Primaria",
+      "en": "Elementary"
+     },
+     {
+      "es": "Middle school",
+      "en": "Middle school"
+     },
+     {
+      "es": "High school",
+      "en": "High school"
+     },
+     {
+      "es": "Universidad o adulto",
+      "en": "College or adult"
+     }
+    ]
    },
    "formato": {
     "es": "Tipo de clase",
     "en": "Class type",
-    "op": "Individual / Private; En pareja / Couple; En grupo / Group"
+    "op": [
+     {
+      "es": "Individual",
+      "en": "Private"
+     },
+     {
+      "es": "En pareja",
+      "en": "Couple"
+     },
+     {
+      "es": "En grupo",
+      "en": "Group"
+     }
+    ]
    },
    "clase_cdl": {
     "es": "Clase de licencia",
     "en": "License class",
-    "op": "Clase A / Class A; Clase B / Class B"
+    "op": [
+     {
+      "es": "Clase A",
+      "en": "Class A"
+     },
+     {
+      "es": "Clase B",
+      "en": "Class B"
+     }
+    ]
    },
    "transmision": {
     "es": "Transmisión",
     "en": "Transmission",
-    "op": "Automática / Automatic; Manual / Manual"
+    "op": [
+     {
+      "es": "Automática",
+      "en": "Automatic"
+     },
+     {
+      "es": "Manual",
+      "en": "Manual"
+     }
+    ]
    },
    "instrumento": {
     "es": "Instrumento",
     "en": "Instrument",
-    "op": "Guitarra / Guitar; Piano o teclado / Piano or keyboard; Canto / Voice; Percusión / Percussion"
+    "op": [
+     {
+      "es": "Guitarra",
+      "en": "Guitar"
+     },
+     {
+      "es": "Piano o teclado",
+      "en": "Piano or keyboard"
+     },
+     {
+      "es": "Canto",
+      "en": "Voice"
+     },
+     {
+      "es": "Percusión",
+      "en": "Percussion"
+     }
+    ]
    },
    "linea_seguro": {
     "es": "Línea",
     "en": "Line",
-    "op": "Vida y salud / Life and health; Propiedad y accidentes / Property and casualty"
+    "op": [
+     {
+      "es": "Vida y salud",
+      "en": "Life and health"
+     },
+     {
+      "es": "Propiedad y accidentes",
+      "en": "Property and casualty"
+     }
+    ]
    },
    "proceso_sold": {
     "es": "Proceso",
     "en": "Process",
-    "op": "Electrodo (stick) / Stick; MIG / MIG; TIG / TIG; Alambre con fundente (flux core) / Flux core"
+    "op": [
+     {
+      "es": "Electrodo (stick)",
+      "en": "Stick"
+     },
+     {
+      "es": "MIG",
+      "en": "MIG"
+     },
+     {
+      "es": "TIG",
+      "en": "TIG"
+     },
+     {
+      "es": "Alambre con fundente (flux core)",
+      "en": "Flux-cored"
+     }
+    ]
    },
    "examen_sat": {
     "es": "Examen",
@@ -13816,7 +15337,7 @@
      },
      {
       "es": "Parte en línea y práctica en persona",
-      "en": "Online part plus in-person skills check"
+      "en": "Online class plus in-person skills session"
      }
     ]
    }
