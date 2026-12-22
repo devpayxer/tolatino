@@ -184,7 +184,9 @@ export function encargoConFecha({ readFileSync, existsSync, falla, sinComent, ul
 
   // (11) La foto de una ayuda de encargo también se borra a su plazo, con sus variantes, y solo si nadie más la usa.
   const pf = de(sinComent(AC2), "purgarFotosAyuda"), us = sinComent(AC2).match(/const fotoAyudaEnUso = [\s\S]*?;\n/)?.[0] ?? "";
-  if (!/or m\.url = '\/api\/medios\/privada\/' \|\| m\.id::text\)/.test(pf) || !/const llave = F\.llaveDeUrl\(m\.url\);/.test(pf) || !/m\.url = llave;/.test(pf) || !/anchoDeMaestra\(llave\)/.test(pf)) no(AC2, "purgarFotosAyuda: también la foto de un encargo, por su llave y con el ancho real de sus variantes");
+  const de90 = sinComent(AC2).match(/const AYUDA_DE_ENCARGO = `[\s\S]*?`;/)?.[0] ?? "";
+  if (!/ec\.operation_id = h\.operation_id and oc\.kind = 'order'\)/.test(de90) || !/and not exists \(select 1 from disputes d where d\.operation_id = h\.operation_id and d\.status in \('needs_response', 'under_review'\)\)/.test(de90)) no(AC2, "purgarFotosAyuda: de las fotos con ruta de permiso, solo la de un encargo, y nunca con una disputa abierta");
+  if (!/or \(m\.url = '\/api\/medios\/privada\/' \|\| m\.id::text and \$\{AYUDA_DE_ENCARGO\}\)\)/.test(pf) || !/const llave = F\.llaveDeUrl\(m\.url\);/.test(pf) || !/m\.url = llave;/.test(pf) || !/anchoDeMaestra\(llave\)/.test(pf)) no(AC2, "purgarFotosAyuda: también la foto de un encargo, por su llave y con el ancho real de sus variantes");
   if (!antes(pf, "if (!llave || (await fotoAyudaEnUso(m.id, m.url))) return;", "await borrarConVariantes(") || !/r\.damage_photo = \$1::uuid/.test(us) || !/l\.media_id = \$1::uuid/.test(us) || !/o\.url = \$2 and o\.id <> \$1::uuid and o\.purged_at is null/.test(us)) no(AC2, "purgarFotosAyuda: una foto que otra cosa usa no se borra");
   }
 }
