@@ -469,9 +469,8 @@ export async function decidirLicencia(id: string, accion: "valid" | "expired" | 
     if (typeof q === "string") return q;
     if (q.queue !== "lic") return E2("Ese caso no es de esta cola.", "That case is not in this queue.");
     const l = (await c.query<{ status: string; kind: string; titulo: string; ti: { es: string; en: string }; nombre: string; alcohol: boolean; pasada: boolean; lejos: boolean; vencida: boolean }>(
-      `select l.status, l.kind, coalesce(nullif(l.title, '{}'::jsonb), k.title)->>'es' as titulo, coalesce(nullif(l.title, '{}'::jsonb), k.title) as ti, b.name as nombre, k.alcohol, coalesce(l.expires_on < fecha_en_ciudad(l.city_id, now()), false) as vencida,
-              coalesce($2::date < fecha_en_ciudad(l.city_id, now()), false) as pasada, coalesce($2::date > fecha_en_ciudad(l.city_id, now()) + 3660, false) as lejos
-         from licenses l join license_kinds k on k.key = l.kind join businesses b on b.id = l.business_id where l.id = $1::bigint for update of l`, [q.subject_id, vence])).rows[0];
+      `select l.status, l.kind, coalesce(nullif(l.title, '{}'::jsonb), k.title)->>'es' as titulo, coalesce(nullif(l.title, '{}'::jsonb), k.title) as ti, b.name as nombre, coalesce(l.expires_on < fecha_en_ciudad(l.city_id, now()), false) as vencida,
+              coalesce($2::date < fecha_en_ciudad(l.city_id, now()), false) as pasada, coalesce($2::date > fecha_en_ciudad(l.city_id, now()) + 3660, false) as lejos, k.alcohol from licenses l join license_kinds k on k.key = l.kind join businesses b on b.id = l.business_id where l.id = $1::bigint for update of l`, [q.subject_id, vence])).rows[0];
     if (!l || l.status === "withdrawn") return E2("El negocio retiró esa licencia.", "The business withdrew that license.");
     // 9al-7 · Una licencia de licor (pa_plcb*) NO se decide aquí: se verifica con dos personas contra el registro del PLCB (acciones-alcohol.ts).
     if (l.alcohol) return E2("Es una licencia de licor: se verifica en dos pasos, con otra persona del equipo, desde su detalle.", "It’s a liquor license: it’s verified in two steps, with another team member, from its detail.");

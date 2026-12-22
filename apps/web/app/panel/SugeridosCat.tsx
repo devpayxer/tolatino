@@ -1,3 +1,4 @@
+"use client";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import type { SugPanel } from "@/lib/onb/alta-catalogo";
 import { sugeridoAgregar } from "./acciones-sugeridos";

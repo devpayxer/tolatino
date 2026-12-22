@@ -66,7 +66,7 @@ const hL = (h: number) => `${h % 12 || 12} ${h < 12 ? "AM" : "PM"}`;
 
 /* ── Servicios: la lista (asvBlocks) ── */
 export function oficiosBloques(c: Ctx): Sec {
-  const { E2, es, ui } = c, X = O(c), ord = !!ui.ofOrd, vis = X.servicios.filter((s) => !s.oculto && s.adm == null), nA = X.servicios.filter((s) => s.adm != null).length;
+  const { E2, es, ui } = c, X = O(c), ord = !!ui.ofOrd, vis = X.servicios.filter((s) => !s.oculto && s.adm == null && !c.d.sinPermiso.includes(s.id)), nA = X.servicios.filter((s) => s.adm != null).length;
   const out: (Bloque | null)[] = [{ type: "head", eye: E2("LO QUE VENDES", "WHAT YOU SELL"), t: E2("Servicios", "Services"), s: E2("Lo que pones aquí es lo que el cliente ve en Servicios y reserva en el Booking.", "What you set here is what clients see in Services and book."), onBack: () => c.go("mod"),
     act: { l: E2("Agregar", "Add"), icon: "plus", onClick: () => c.det("of:new") } }];
   if (X.off.svc != null) out.push({ type: "note", tone: "danger", icon: "warning", t: E2(`To’Latino pausó tus Servicios: no salen en tu página. Motivo: ${X.off.svc}`, `To’Latino paused your Services: they do not show on your page. Reason: ${X.off.svc}`) });

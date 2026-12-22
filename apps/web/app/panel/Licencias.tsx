@@ -26,7 +26,7 @@ const pronto = (c: Ctx, vence: string | null) => !!vence && (Date.parse(`${vence
 /* La fila de un servicio que hoy no sale porque le falta su permiso: lo dice y lleva a Tus licencias (quien no tiene «Tu página» solo lo lee). */
 export function faltaPermiso(c: Ctx, id: string): Partial<Fila> | null {
   if (!c.d.sinPermiso.includes(id)) return null;
-  return { tag: c.E2("FALTA TU PERMISO", "PERMIT NEEDED"), tone: "danger", ...(c.d.lic ? { acts: [{ l: c.E2("Ver el permiso que falta", "See the permit needed"), v: "secondary", icon: "law", onClick: () => c.go("pag", "lic") }] } : {}) };
+  return { m: c.E2("FALTA TU PERMISO · NO SALE EN TU PÁGINA", "PERMIT NEEDED · NOT ON YOUR PAGE"), mFg: "var(--tl-danger)", ...(c.d.lic ? { acts: [{ l: c.E2("Ver el permiso que falta", "See the permit needed"), v: "secondary", icon: "law", onClick: () => c.go("pag", "lic") }] } : {}) };
 }
 /* Un sugerido que pide un permiso que el negocio no tiene: no se ofrece como listo. Dice cuál y lleva a pedirlo; con él verificado vuelve a decir «Agregar». */
 export function pidePermiso(c: Ctx, tpl: string): Partial<Fila> | null {
@@ -107,7 +107,7 @@ export function licencias(c: Ctx): Sec {
       : { ...ROJO, s: motivoL(c, x.motivo) ?? E2("No se pudo verificar · revisa el número", "Could not be verified · check the number"), tag: E2("NO VERIFICADA", "NOT VERIFIED") };
     const deCat = L.catalogo.some((k) => k.key === x.kind), quita = !d.soloVer && (!deCat || vivas.filter((y) => L.catalogo.some((k) => k.key === y.kind)).length > 1), renueva = !d.soloVer && !!x.number && (x.status === "valid" ? pronto(c, x.vence) : x.status !== "review");
     const acts = [
-      ...(renueva ? [{ l: E2("Ya la renové", "I renewed it"), v: "secondary", icon: "refresh", off: c.pending, onClick: () => c.run(() => licenciaRenovada(d.id, x.id), enviada(c)) }] : []),
+      ...(renueva ? [{ l: x.status === "not_found" ? E2("Mandarla otra vez", "Send it again") : E2("Ya la renové", "I renewed it"), v: "secondary", icon: "calendar", off: c.pending, onClick: () => c.run(() => licenciaRenovada(d.id, x.id), enviada(c)) }] : []),
       ...(quita ? [{ l: E2("Quitar", "Remove"), v: "secondary", off: c.pending, onClick: () => c.run(() => licenciaQuitar(d.id, x.id), E2("Licencia quitada.", "License removed.")) }] : [])];
     return { key: x.id, icon: "law", ibg: st.ibg, ifg: st.ifg, t: `${bi(c, x.title)}${x.estado ? ` · ${x.estado}` : ""}`, s: st.s, tag: st.tag, tone: st.tone, chev: false, acts: acts.length ? acts : undefined };
   }) });

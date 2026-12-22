@@ -2,7 +2,7 @@ import "server-only";
 import { moduloPrecio, sugerirPrecio } from "./precio-nivel";
 import { vendeAlcohol } from "./admin-alcohol-comun";
 import { estadoDeKind } from "./estados";
-import { permisosDe } from "./permisos-negocio";
+import { permisosDe, SIN_PERMISOS } from "./permisos-negocio";
 import { quienValido } from "./quien-belleza";
 import { valor, valores } from "./config";
 import { db } from "./db";
@@ -177,7 +177,7 @@ export async function datosPanel(acc: Acceso, lang: Lang) {
     acc.soloVer ? Promise.resolve([]) : misNegocios(acc.yo.id),
     pag ? licenciasDe(id) : Promise.resolve([]),
     !pag ? nada : db().query<{ key: string; title: Bi }>(`select key, title from license_kinds where category_id = $1 and not alcohol order by sort`, [b.cat]),
-    permisosDe(id), // CA-7a · los permisos que piden sus servicios y cuáles no salen por eso (lib/permisos-negocio.ts)
+    pag || cat ? permisosDe(id) : Promise.resolve(SIN_PERMISOS), // CA-7a · los permisos que piden sus servicios y cuáles no salen por eso (lib/permisos-negocio.ts); con «Lo que vendes» solo viajan los que no salen
   ]);
   // CA-7a · «Tus licencias» es de toda categoría que tenga alguna que pedir: las de su catálogo (las de un estado, solo en ese estado), las que piden sus servicios, las de su
   // equipo (Salud y Profesionales) y la de licor (Comida y Mercados: se gestiona en Entrega › Alcohol).

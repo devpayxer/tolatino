@@ -15,8 +15,10 @@ export const ESTADO_TEXTO = (p: string) => `estado_de_zip(substring(${p}::text f
 export const SIN_PERMISO_AHI = { es: "Este negocio no tiene el permiso que pide este servicio en el estado de tu dirección.", en: "This business does not have the permit this service needs in your address’s state." };
 
 export async function atiendeEnDestino(c: Q, item: string, d: Destino): Promise<boolean> {
-  const [estado, v] = "casa" in d ? [`(select ${ESTADO_DIR("a")} from user_homes h join user_addresses a on a.id = h.address_id where h.id = $2::uuid)`, d.casa]
-    : "dir" in d ? [`(select ${ESTADO_DIR("a")} from user_addresses a where a.id = $2::uuid)`, d.dir]
-    : "texto" in d ? [ESTADO_TEXTO("$2"), d.texto] : [`(select ci.state from businesses b join cities ci on ci.id = b.city_id where b.id = $2)`, d.negocio];
-  return (await c.query<{ ok: boolean }>(`select articulo_en_estado($1::bigint, ${estado}) as ok`, [item, v])).rows[0]?.ok === true;
+  type R = { ok: boolean };
+  const r = "casa" in d ? await c.query<R>(`select articulo_en_estado($1::bigint, (select ${ESTADO_DIR("a")} from user_homes h join user_addresses a on a.id = h.address_id where h.id = $2::uuid)) as ok`, [item, d.casa])
+    : "dir" in d ? await c.query<R>(`select articulo_en_estado($1::bigint, (select ${ESTADO_DIR("a")} from user_addresses a where a.id = $2::uuid)) as ok`, [item, d.dir])
+    : "texto" in d ? await c.query<R>(`select articulo_en_estado($1::bigint, ${ESTADO_TEXTO("$2")}) as ok`, [item, d.texto])
+    : await c.query<R>(`select articulo_en_estado($1::bigint, (select ci.state from businesses b join cities ci on ci.id = b.city_id where b.id = $2)) as ok`, [item, d.negocio]);
+  return r.rows[0]?.ok === true;
 }

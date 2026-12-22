@@ -35,10 +35,6 @@ const ITEMS_PIDEN = `select i.id::text, i.name, z.clase, articulo_permitido(i.bu
   where i.business_id = $1 and i.removed_at is null and (i.template_id = any (plantillas_con_control()) or cardinality(subcategorias_en_permiso()) > 0)
   order by i.sort, i.id limit 500`;
 
-export async function sinPermisoDe(negocio: string, c: Q = db()): Promise<string[]> {
-  return [...new Set((await c.query<{ id: string; sale: boolean }>(ITEMS_PIDEN, [negocio])).rows.filter((x) => !x.sale).map((x) => x.id))];
-}
-
 /* De esas clases, cuáles tiene vigentes hoy en su estado. */
 export async function clasesVigentes(negocio: string, clases: readonly string[], c: Q = db()): Promise<Set<string>> {
   const L = [...new Set(clases)];
@@ -46,17 +42,18 @@ export async function clasesVigentes(negocio: string, clases: readonly string[],
   return new Set((await c.query<{ k: string }>(`select k from unnest($2::text[]) k where permiso_vigente($1, k)`, [negocio, L])).rows.map((x) => x.k));
 }
 
+export const SIN_PERMISOS: PermisosNeg = { st: "", permisos: [], sinPermiso: [], pide: {} };
 export async function permisosDe(negocio: string, c: Q = db()): Promise<PermisosNeg> {
   const b = (await c.query<{ st: string; cat: string; subs: string[]; on: boolean }>(
     `select ci.state as st, b.category_id as cat, b.subcategory_ids as subs, k.catalog_on as on from businesses b join cities ci on ci.id = b.city_id join categories k on k.id = b.category_id where b.id = $1`, [negocio])).rows[0];
-  if (!b) return { st: "", permisos: [], sinPermiso: [], pide: {} };
+  if (!b) return SIN_PERMISOS;
   const I = (await c.query<{ id: string; name: Bi; clase: string; sale: boolean }>(ITEMS_PIDEN, [negocio])).rows;
   // Lo que podría ofrecer: los sugeridos encendidos de sus subcategorías que piden permiso, y sus subcategorías enteras en permiso (solo con el catálogo encendido).
   const S = b.on && b.subs?.length ? (await c.query<{ clase: string; name: Bi; tpl: string | null }>(
     `select t.license_need as clase, t.name, t.id::text as tpl from service_templates t where t.subcategory_id = any ($1::text[]) and t.control = 'permiso' and t.status = 'on'
         and not exists (select 1 from items i where i.business_id = $2 and i.template_id = t.id and i.removed_at is null)
      union all
-     select p.license_need, s.name, null from subcategory_profiles p join subcategories s on s.id = p.subcategory_id where p.subcategory_id = any ($1::text[]) and p.control = 'permiso'
+     select p.license_need, s.name, null from subcategory_profiles p join subcategorias_vivas s on s.id = p.subcategory_id where p.subcategory_id = any ($1::text[]) and p.control = 'permiso'
      union all
      select p.license_need, t.name, t.id::text from subcategory_profiles p join service_templates t on t.subcategory_id = p.subcategory_id and t.status = 'on' and t.control = 'normal'
       where p.subcategory_id = any ($1::text[]) and p.control = 'permiso'`, [b.subs, negocio])).rows : [];
@@ -95,7 +92,7 @@ export async function permisosDe(negocio: string, c: Q = db()): Promise<Permisos
 /* La licencia que el negocio puede agregar desde el panel: una de su categoría (license_kind_categories; nunca de licor, que tiene su motor) o una que cumple un permiso que
    piden sus servicios o subcategorías. El estado sale de la regla: nulo = el de su ciudad (o la federal). Lo llama licenciaAgregar dentro de su transacción. */
 export async function licenciaAdmitida(c: Q, negocio: string, cat: string, kind: string): Promise<{ estado: string | null } | null> {
-  const k = (await c.query<{ alcohol: boolean; suya: boolean }>(`select k.alcohol, exists (select 1 from license_kind_categories x where x.kind = k.key and x.category_id = $2) as suya from license_kinds k where k.key = $1`, [kind, cat])).rows[0];
+  const k = (await c.query<{ alcohol: boolean; de_cat: boolean }>(`select k.alcohol, exists (select 1 from license_kind_categories x where x.kind = k.key and x.category_id = $2) as de_cat from license_kinds k where k.key = $1`, [kind, cat])).rows[0];
   if (!k || k.alcohol) return null;
   const P = await permisosDe(negocio, c);
   for (const p of P.permisos) {
@@ -104,5 +101,5 @@ export async function licenciaAdmitida(c: Q, negocio: string, cat: string, kind:
     if (f) return { estado: f.estado };
   }
   const e = estadoDeKind(kind); // la que da un estado, solo a los negocios de ese estado
-  return k.suya && (!e || e === P.st) ? { estado: null } : null;
+  return k.de_cat && (!e || e === P.st) ? { estado: null } : null;
 }

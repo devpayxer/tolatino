@@ -1,0 +1,63 @@
+# Permisos por estado y control de una subcategoría · Permits by state and a subcategory’s control
+
+_Pantallas: Super Admin › Catálogo › **Permisos por estado** (`/admin/catalogo?tab=perm`); la ficha de una subcategoría (`/admin/catalogo?c={categoría}&s={subcategoría}`); Colas › Licencias. Teléfono y escritorio. Versión: 22 dic 2026. Audiencia: equipo. Tema: equipo._
+
+## Qué hace
+Un servicio que pide permiso solo sale del negocio que lo tiene **verificado y vigente en su estado**. Qué licencia cumple cada permiso en cada estado es una **regla**. Aquí se ven todas: cada clase de permiso, cuántos sugeridos y subcategorías lo piden, cuántos negocios lo ofrecen, qué estados tienen regla y en cuáles, habiendo ya ciudades, no la hay. **Sin regla para un estado, allí queda apagado**: no se adivina.
+
+Cambiar algo pide **cat/encender** (hoy, el rol Admin), un motivo, y queda en la auditoría.
+
+## Cómo se usa
+- **Agregar una regla:** en la clase, **Agregar regla**; elige el estado (o «Federal», que vale en todo estado sin reglas propias) y la licencia que lo cumple. Escribe la norma o el enlace oficial. Vale desde ese momento.
+- **Apagar o encender una regla:** con el interruptor de su fila. Una regla no se borra.
+- **Control de la subcategoría entera:** en su ficha, **Permiso de la subcategoría**: normal o pide permiso (cuál). Con «pide permiso» puedes poner un **plazo**: hasta ese día siguen saliendo los servicios que ya estaban publicados; lo nuevo pide el permiso desde hoy.
+- **Verificar una licencia (Colas › Licencias):** **Verificada**, si el registro no da fecha; **Verificada con vencimiento**, si la da: cópiala. **No aparece** pide qué ve el negocio (no aparece, el número no coincide, está a otro nombre, es de otro estado) y una nota que solo ve el equipo.
+
+## Qué pasa en cada caso
+| Caso | Qué pasa |
+|---|---|
+| Apagas la única regla de un estado | Quien vende allí lo que pide ese permiso deja de ofrecerlo en ese momento. La federal no la sustituye. Sus citas confirmadas siguen. |
+| Un estado tiene regla propia y hay una federal | Manda la del estado. |
+| La licencia que buscas no está en la lista | No hay una así en el sistema. Se carga primero, con su registro oficial. |
+| Es una licencia de un estado y eliges otro | No se puede: solo sirve para el suyo. |
+| Las reglas de licor | Se ven aquí y se cambian en la pestaña Alcohol, con otra persona del equipo. |
+| Pasa la fecha de una licencia verificada | Deja de contar ese día, sin que nadie toque nada. El negocio recibe avisos a 30, 7 y 1 día, y al vencer. |
+| Intentas verificar una con la fecha pasada | No deja: usa «Verificada con vencimiento» con la fecha nueva. |
+| Un sugerido dice **Pide permiso** | Se puede encender si su permiso tiene al menos una regla. Solo lo ofrece quien tenga el permiso. |
+| Tu rol no tiene cat/encender | Ves todo y no cambias nada; el servidor también lo rechaza. |
+
+## Preguntas frecuentes
+**¿De dónde sale una regla?** De la norma del estado. Nunca se agrega por parecido con otro estado.
+**¿El negocio ve mi nota?** No. Ve la opción que eliges en «Lo que ve el negocio».
+**¿El plazo sirve para vender en otro estado?** No. En la dirección de un cliente de otro estado el permiso se pide desde el primer día.
+
+## English
+
+### What it does
+A service that needs a permit only shows for a business that has it **verified and current in its state**. Which license meets each permit in each state is a **rule**. They are all here: each permit class, how many suggestions and subcategories need it, how many businesses offer it, which states have a rule, and which ones have cities already but no rule. **Without a rule for a state, it stays off there**: we don’t guess.
+
+Changing anything needs **cat/encender** (today, the Admin role) and a reason, and it stays in the audit log.
+
+### How to use it
+- **Add a rule:** in the class, **Add rule**; pick the state (or “Federal”, which applies in every state without its own rules) and the license that meets it. Write the rule or the official link. It applies right away.
+- **Turn a rule off or on:** with the switch in its row. A rule is never deleted.
+- **Control of a whole subcategory:** on its page, **Subcategory permit**: normal or needs a permit (which one). With “needs a permit” you can set a **deadline**: until that day the services already published keep showing; new ones need the permit from today.
+- **Verify a license (Queues › Licenses):** **Verified**, if the registry gives no date; **Verified with expiration**, if it does: copy it. **Not found** asks what the business sees (not in the registry, number doesn’t match, under another name, from another state) and a note only the team sees.
+
+### What happens in each case
+| Case | What happens |
+|---|---|
+| You turn off a state’s only rule | Whoever sells there what needs that permit stops offering it right then. The federal one does not replace it. Confirmed appointments stay. |
+| A state has its own rule and there is a federal one | The state’s wins. |
+| The license you look for isn’t listed | There is none like it in the system. It is loaded first, with its official registry. |
+| It is one state’s license and you pick another | Not allowed: it only works for its own. |
+| Liquor rules | You see them here and change them in the Alcohol tab, with another team member. |
+| A verified license’s date passes | It stops counting that day, with no one touching anything. The business gets notices at 30, 7 and 1 day, and when it expires. |
+| You try to verify one whose date has passed | It won’t let you: use “Verified with expiration” with the new date. |
+| A suggestion says **Needs a permit** | It can be turned on if its permit has at least one rule. Only those with the permit can offer it. |
+| Your role lacks cat/encender | You see everything and change nothing; the server rejects it too. |
+
+### FAQ
+**Where does a rule come from?** From the state’s law. It is never added because another state looks similar.
+**Does the business see my note?** No. It sees the option you pick in “What the business sees”.
+**Does the deadline let them sell in another state?** No. At a client’s address in another state the permit is required from day one.

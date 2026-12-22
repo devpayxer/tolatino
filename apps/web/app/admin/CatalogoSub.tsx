@@ -190,9 +190,9 @@ export function SubFicha({ d, puede, encender, ed, setEd, setConf, setToast, des
     const quien = t ? (en ? t.name.en || t.name.es : t.name.es) : nombre, clases = Object.keys(PERMISO_ETIQ).filter((k) => k !== "licor");
     const listo = f.control === "normal" || ((f.control !== "permiso" || !!f.need) && (deSub || (f.es.trim().length >= 5 && f.en.trim().length >= 5)));
     const opcion = (k: Control, l: string) => chip(l, f.control === k, () => set({ control: k }));
-    const enviar = () => setConf({ titulo: E2(`Cambiar el control de «${deSub ? d.es : t?.name.es ?? ""}»`, `Change the control of “${quien}”`), cta: E2("Cambiar", "Change"), peligro: f.control !== "normal", nota: "interna",
+    const enviar = () => setConf({ titulo: E2(`Cambiar el control de «${deSub ? d.es : t?.name.es ?? ""}»`, `Change the control of “${quien}”`), cta: E2("Cambiar", "Change"), peligro: f.control !== "normal",
       sub: deSub ? E2("Vale desde ahora para lo que se cree en esta subcategoría, también lo escrito a mano. Queda en la auditoría.", "It applies from now on to what is created in this subcategory, including handwritten items. It stays in the audit log.") : E2(`Vale desde ahora, también para lo que ya crearon${t?.usos ? ` (${nUsan(t.usos)})` : ""}. Queda en la auditoría.`, `It applies from now on, also to what was already created${t?.usos ? ` (${nUsan(t.usos)})` : ""}. It stays in the audit log.`),
-      hacer: async (m) => { const r = deSub ? await subControl(d.id, { control: f.control, need: f.need, gracia: f.gracia }, m) : await plantillaControl(ed.id!, { control: f.control, need: f.need, razon: { es: f.es, en: f.en } }, m); if (r.ok) setEd(null); return r; } });
+      nota: "interna", hacer: async (m) => { const r = deSub ? await subControl(d.id, { control: f.control, need: f.need, gracia: f.gracia }, m) : await plantillaControl(ed.id!, { control: f.control, need: f.need, razon: { es: f.es, en: f.en } }, m); if (r.ok) setEd(null); return r; } });
     return (
       <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 820 }}>
         <PanelBloques bloques={[{ ...cabeza, onBack: salir, eye: deSub ? E2("PERMISO DE LA SUBCATEGORÍA", "SUBCATEGORY PERMIT") : E2("CONTROL DEL SUGERIDO", "SUGGESTION CONTROL"), t: quien },

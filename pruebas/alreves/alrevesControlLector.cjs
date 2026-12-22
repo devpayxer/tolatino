@@ -3,7 +3,7 @@
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
 const R = ENT.RAIZ, G = 'controlEnTodoLector', L = 'apps/web/lib/', DM = 'packages/db/migrations/';
-const VP = L + 'visible-publico.ts', AO = 'apps/web/app/panel/acciones-oficios.ts', AM = 'apps/web/app/panel/acciones-menu.ts', AS = 'apps/web/app/admin/acciones-catalogo-sub.ts';
+const VP = L + 'visible-publico.ts', AO = 'apps/web/app/panel/acciones-oficios.ts', AM = 'apps/web/app/panel/acciones-menu.ts', AP = 'apps/web/app/admin/acciones-permisos.ts', AS = 'apps/web/app/admin/acciones-catalogo-sub.ts';
 const M2 = DM + '0532_licencias_por_estado.sql', M3 = DM + '0533_control_por_subcategoria.sql', M4 = DM + '0534_nadie_se_quita_el_control.sql', NUEVA = DM + '9999_alreves_control.sql';
 const C = ' and ${CONTROL_OK("i")}', SIN = 'sin el control', LIC = 'permiso_vigente ya no exige';
 // [archivo, texto a cambiar (una vez) o null, por qué, qué defecto, mensaje que tiene que salir]
@@ -31,6 +31,10 @@ const casos = [
   [AO, 'if ((antes?.sub && sub !== antes.sub) || (antes?.tpl && tpl !== antes.tpl)) return no(', 'if (antes?.sub && sub !== antes.sub) return no(', 'el dueño quita el sugerido', 'oficioGuardar deja quitar'],
   [AM, 'av, group_ids, template_id, age_min, in_store_only, alcohol_class, alcohol_ml, restricted, sort + 1,', 'av, group_ids, null, age_min, in_store_only, alcohol_class, alcohol_ml, restricted, sort + 1,', 'la copia pierde la plantilla', 'la copia de un plato pierde template_id'],
   [AS, '    if (!s.puede("cat", "encender")) return SIN_ENCENDER(E2);\n', '', 'cambia el control quien solo edita', 'cambiar el control de un sugerido pide'],
+  [AP, ' || !s.puede("cat", "encender")) return no(', ') return no(', 'cambia una regla quien solo edita', 'se cambian con cat:encender'],
+  [AP, '  if (!m) return no(E2("Escribe el motivo.", "Write the reason."));\n', '', 'una regla sin motivo', 'se cambian con cat:encender'],
+  [AP, 'if (!k || k.alcohol) return', 'if (!k) return', 'una regla con una licencia de licor', 'una regla nueva es de una licencia que existe'],
+  [L + 'alreves-regla.ts', null, 'import { db } from "./db";\nexport const x = () => db().query(`update license_rules set status = \'on\'`);\n', 'otro archivo escribe las reglas', 'solo app/admin/acciones-permisos.ts'],
   [AS, '(control === "abogado" && x.control !== "abogado") || !regla ? "off" : x.status', '!regla ? "off" : x.status', 'pasar a abogado sin apagar', 'se queda encendido'],
 ];
 const correr = () => { try { execSync(`node guardianes/run.mjs --solo ${G}`, { cwd: R, stdio: 'pipe' }); return []; } catch (e) { return String(e.stderr).split('\n').filter((x) => x.trim().startsWith(`[${G}]`)); } };

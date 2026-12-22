@@ -36,8 +36,8 @@ export function CatalogoPermisos({ d, desk, setConf, setToast, historial }: { d:
   }
 
   /* ── La lista ── */
-  const fila = (c: ClasePermiso, r: ReglaPermiso): Fila => ({ key: `${c.clase}:${r.scope}:${r.kind}`, icon: "law", t: est(r.scope), s: bi(r.t), m: `${r.registro.toUpperCase()} · ${r.quien ?? E2("DE FÁBRICA", "BUILT IN")} · ${dia(r.cuando)}`, tag: r.on ? E2("ENCENDIDA", "ON") : E2("APAGADA", "OFF"), tone: r.on ? "signal" : "danger", dim: !r.on, chev: false,
-    ...(c.licor ? {} : { tgOn: r.on, onTg: cond ?? (() => setConf(r.on
+  const fila = (c: ClasePermiso, r: ReglaPermiso): Fila => ({ key: `${c.clase}:${r.scope}:${r.kind}`, icon: "law", t: est(r.scope), s: bi(r.t), m: `${r.registro.toUpperCase()} · ${r.quien ?? E2("DE FÁBRICA", "BUILT IN")} · ${dia(r.cuando)}`, dim: !r.on, chev: false,
+    ...(c.licor ? { tag: r.on ? E2("ENCENDIDA", "ON") : E2("APAGADA", "OFF"), tone: r.on ? "signal" : "danger" } : { tgOn: r.on, onTg: cond ?? (() => setConf(r.on
       ? { titulo: E2(`¿Apagar la regla de ${estadoNombre(r.scope).es}?`, `Turn off the ${estadoNombre(r.scope).en} rule?`), sub: E2("Quien solo tiene esta licencia deja de ofrecer en ese estado lo que pide el permiso, desde este momento. La federal no la sustituye.", "Anyone with only this license stops offering what needs the permit in that state, right away. The federal one does not replace it."), cta: E2("Apagar", "Turn off"), peligro: true, nota: "interna", hacer: (m) => reglaEstado(c.clase, r.scope, r.kind, false, m) }
       : { titulo: E2(`¿Por qué se enciende la regla de ${estadoNombre(r.scope).es}?`, `Why turn on the ${estadoNombre(r.scope).en} rule?`), cta: E2("Encender", "Turn on"), nota: "interna", hacer: (m) => reglaEstado(c.clase, r.scope, r.kind, true, m) })) }) });
   const bloques = (c: ClasePermiso): Bloque[] => {

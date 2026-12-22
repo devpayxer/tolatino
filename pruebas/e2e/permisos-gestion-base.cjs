@@ -198,7 +198,7 @@ const CLASE = 'certificacion_epa_608', KIND = 'pa_prueba_epa', KNJ = 'nj_prueba_
       const VP = L('visible-publico'), fuerza = async () => Number((await v1(`select perfil_fuerza($1) as f`, [HOG])).f), cont = async () => { const e = VP.SERVICIOS_CONTADOS; return Number((await v1(`select ${typeof e === 'function' ? e('b') : e} as n from businesses b where b.id = $1`, [HOG])).n); };
       await q(`update categories set catalog_on = true where id = 'NEG-HOGAR'`);
       // Se queda con tres servicios que cuentan, uno con control: la fuerza da sus puntos con tres o más.
-      const mas = (await q(`select id::text from items where business_id = $1 and module = 'svc' and sell and status = 'live' and removed_at is null and not is_extra and price_cents > 0 and template_id is null and id <> $2 order by id limit 2`, [HOG, it.id])).rows.map((x) => x.id);
+      const mas = (await q(`select id::text from items where business_id = $1 and module = 'svc' and sell and status = 'live' and removed_at is null and not is_extra and price_cents > 0 and template_id is null and id <> $2 order by items.id limit 2`, [HOG, it.id])).rows.map((x) => x.id);
       await q(`update items set removed_at = now() where business_id = $1 and module = 'svc' and id <> all($2::bigint[])`, [HOG, [it.id, ...mas]]); await licencia();
       const con = [await cont(), await fuerza()]; await q(`update licenses set status = 'review' where business_id = $1 and kind = $2`, [HOG, KIND]); const sin = [await cont(), await fuerza()];
       ok(con[0] === 3 && sin[0] === 2 && con[1] - sin[1] === 12, `con el permiso cuentan 3 y sin él 2, y la fuerza del perfil baja (${con} → ${sin})`);

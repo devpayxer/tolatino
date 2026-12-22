@@ -18,7 +18,7 @@ const PRED = /\$\{(CONTROL_OK|PLATO_VIVO|PRODUCTO_MERCADO_VIVO|ARTICULO_TIENDA_V
 const PANEL = "herramienta o pantalla del dueño", EQUIPO = "pantalla del equipo", OP = "de algo ya pedido o confirmado";
 // archivo → [lecturas de items sin el control, por qué]
 export const SIN_CONTROL = {
-  "admin-alcohol.ts": [1, EQUIPO], "admin-analitica.ts": [4, EQUIPO], "admin-catalogo.ts": [1, EQUIPO], "admin-colas.ts": [4, EQUIPO], "admin-especialidades.ts": [1, EQUIPO], "admin-negocios.ts": [1, EQUIPO],
+  "admin-alcohol.ts": [1, EQUIPO], "admin-analitica.ts": [4, EQUIPO], "admin-catalogo.ts": [1, EQUIPO], "admin-colas.ts": [4, EQUIPO], "admin-especialidades.ts": [1, EQUIPO], "admin-negocios.ts": [1, EQUIPO], "admin-permisos.ts": [1, `${EQUIPO}: cuántos negocios ofrecen lo que pide cada permiso`],
   "alcohol-entrega.ts": [3, OP], "alcohol-venta.ts": [1, "clasifica lo que ya pasó por pedir o por el mercado"], "apartados.ts": [3, `la tasa de lo que ya se eligió, y dos ${OP}`],
   "autos.ts": [6, PANEL], "ayuda-estafa.ts": [4, `${EQUIPO}: la pausa por estafa`], "buscar-platos.ts": [2, "los candidatos por texto de porQue: la consulta los filtra después con REGLA"],
   "catalogo-sub.ts": [1, "lo que se le pregunta al cliente; reservar pasa por su motor"], "chofer.ts": [2, OP], "citas-flujo.ts": [1, OP], "citas-pro.ts": [1, "los datos de la consulta; enviarCitaPro reserva por citas-salud, que lo mira"],
@@ -26,7 +26,7 @@ export const SIN_CONTROL = {
   "deporte.ts": [1, PANEL], "edu.ts": [4, PANEL], "estimados.ts": [1, OP], "fe.ts": [1, PANEL], "fiestas.ts": [1, PANEL], "fotos-catalogo.ts": [1, PANEL],
   "hoy.ts": [3, "la foto del artículo de una novedad ya filtrada con NOVEDAD_CONTROL_OK"], "inmuebles.ts": [9, PANEL], "inscripciones.ts": [2, PANEL], "menu.ts": [1, PANEL], "mercado.ts": [2, OP],
   "noche-reservas.ts": [1, OP], "noche.ts": [1, PANEL], "novedades.ts": [2, "el artículo de una novedad ya filtrada con NOVEDAD_CONTROL_OK, y la lista del dueño"], "oficios.ts": [3, PANEL],
-  "onb/alta-auto.ts": [1, PANEL], "onb/alta-catalogo.ts": [5, PANEL], "panel-alcohol.ts": [1, PANEL], "panel.ts": [1, PANEL], "pedir.ts": [1, OP], "planes.ts": [3, `el plan que opcionesPlan acaba de validar, y dos ${OP}`],
+  "onb/alta-auto.ts": [1, PANEL], "onb/alta-catalogo.ts": [5, PANEL], "panel-alcohol.ts": [1, PANEL], "panel.ts": [1, PANEL], "pedir.ts": [1, OP], "permisos-negocio.ts": [2, "el panel del dueño: justo lo suyo que no sale por su control, y qué sugeridos ya tiene"], "planes.ts": [3, `el plan que opcionesPlan acaba de validar, y dos ${OP}`],
   "platos-guardados.ts": [1, "qué tiene guardado la persona; si sale hoy lo dice EN_SU_PAGINA"], "recordatorios-veh.ts": [2, `el recordatorio ${OP}; abrir el servicio pasa por su ficha`], "rentas.ts": [2, `${PANEL}, y lo ya apartado`],
   "resenas.ts": [3, "nombres de lo que un cliente ya compró o recomendó"], "retail.ts": [2, PANEL], "salud-pro.ts": [3, PANEL], "servicios.ts": [2, PANEL],
   "solicitudes.ts": [6, `${OP}, y el nombre del servicio que candidatosPq acaba de validar`], "transporte.ts": [3, `salidas del chofer con asientos ya reservados y ${PANEL}`], "viajes.ts": [1, OP],
@@ -115,6 +115,14 @@ export function controlEnTodoLector({ readFileSync, readdirSync, existsSync, fal
   if (!pe.includes('if (encender && x.control === "abogado" && !s.puede("cat", "encender")) return SIN_ENCENDER(E2);')) falla(G, AS, 0, "encender lo que revisa un abogado ya no pide cat:encender");
   const iE = pc.indexOf('if (!s.puede("cat", "encender")) return SIN_ENCENDER(E2);'), iU = pc.indexOf("update service_templates set control = $2");
   if (iE < 0 || iU < iE || !pc.includes("if (!m) return no(") || !pc.includes('action: "catalogo.sub.plantilla_control"') || !pc.includes("reason: m }")) falla(G, AS, 0, "cambiar el control de un sugerido pide cat:encender, motivo y auditoría");
+  // (4) Las reglas por estado y el control de una subcategoría entera: un solo archivo las escribe, y por una sola puerta (cat:encender, motivo, auditoría); el licor nunca entra aquí.
+  const PERM = "apps/web/app/admin/acciones-permisos.ts", ap4 = existsSync(PERM) ? u(sinComent(PERM)) : "", puerta = ap4.slice(ap4.indexOf("async function hacer("), ap4.indexOf("export async function reglaAgregar("));
+  const iP4 = puerta.indexOf('if (!s || !s.puede("cat", "editar") || !s.puede("cat", "encender")) return no('), iM4 = puerta.indexOf("if (!m) return no("), iT4 = puerta.indexOf("await tx((c) => fn(c, s, E2, m))");
+  if (iP4 < 0 || iM4 < iP4 || iT4 < iM4 || [...ap4.matchAll(/export async function \w+\([^)]*\)[^{]*\{ return hacer\(motivo, /g)].length !== [...ap4.matchAll(/export async function /g)].length || [...ap4.matchAll(/await auditar\(c, /g)].length < 3 || (ap4.match(/reason: m \}/g) ?? []).length < 3)
+    falla(G, PERM, 0, "las reglas por estado y el control de una subcategoría se cambian con cat:encender, motivo y auditoría, por la misma puerta");
+  if (!ap4.includes('x !== "licor" && Object.hasOwn(PERMISO_ETIQ, x)') || !ap4.includes("if (!k || k.alcohol) return") || !ap4.includes("if (e && e !== scope) return")) falla(G, PERM, 0, "una regla nueva es de una licencia que existe, que no es de licor y de ese estado");
+  const todos = []; (function rec(d) { for (const e of readdirSync(d, { withFileTypes: true })) { const f = `${d}/${e.name}`; if (e.isDirectory()) rec(f); else if (/\.tsx?$/.test(f)) todos.push(f); } })("apps/web/app");
+  for (const f of [...todos, ...archivos]) if (f !== PERM && /(insert into|update|delete from) license_rules\b/i.test(sinComent(f))) falla(G, f, 0, "solo app/admin/acciones-permisos.ts escribe las reglas por estado");
   if (!pc.includes('(control === "abogado" && x.control !== "abogado") || !regla ? "off" : x.status')) falla(G, AS, 0, "un sugerido que pasa a abogado se queda encendido");
   if ((as.match(/set[^`]*\bcontrol = /g) ?? []).length !== 1) falla(G, AS, 0, "el control de un sugerido se cambia en un solo sitio: plantillaControl");
 }
