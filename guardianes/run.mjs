@@ -3793,7 +3793,7 @@ const guardianes = {
     const NOMBRAN = [LA, V, S];
     for (const f of archivos.filter((x) => x.startsWith("apps/web/") && /\.(ts|tsx)$/.test(x) && !NOMBRAN.includes(x))) if (/\b(address_geom|address_text|tow_dest|dest_geom)\b/.test(sinComent(f))) falla(G, f, 0, "lee o escribe el lugar del carro (o el destino de un traslado) fuera de la puerta única (lib/lugar-auto.ts)");
     // (3) Lo exacto, solo a quien le toca y nunca a la vista de solo lectura.
-    if (!/const puede = !soloLectura\(\);/.test(cuerpoFn(la, "lugarCita")) || !/\(\$3::boolean and o\.status = 'confirmed'\) as ok/.test(la)) falla(G, LA, 0, "lugarCita da el lugar exacto de una cita sin confirmar, o a la vista de solo lectura del equipo");
+    if (!/const puede = !soloLectura\(\);/.test(cuerpoFn(la, "lugarCita")) || !/\(\$3::boolean and o\.status = 'confirmed'\) as ok/.test(cuerpoFn(la, "lugarCita"))) falla(G, LA, 0, "lugarCita da el lugar exacto de una cita sin confirmar, o a la vista de solo lectura del equipo");
     if (!/\(\$3::boolean and exists \(select 1 from operations o where o\.id = sr\.operation_id and o\.business_id = \$2 and o\.status = 'confirmed'\)\) as ok/.test(la) || /sr\.status = 'taken'/.test(la))
       falla(G, LA, 0, "lugarCita da el lugar exacto de una solicitud a un negocio sin su cita confirmada (lo exacto deja de salir cuando la cita termina o se cancela)");
     if ((la.match(/case when x\.ok then x\.tow_dest end as dest/g) ?? []).length !== 2) falla(G, LA, 0, "lugarCita entrega el destino del remolque sin la condición de quién puede verlo");
@@ -4136,7 +4136,7 @@ const guardianes = {
     if (!sol.includes('import { DESTINO_VIVO } from "./fotos-privadas";') || !sol.includes("cross join lateral (select ${DESTINO_VIVO} as vivo) x where t.business_id = $1 and r.number = $2"))
       falla(G, S, 0, "el detalle del panel calcula «vivo» con DESTINO_VIVO, importada de lib/fotos-privadas.ts");
     for (const [re, que] of [[/case when x\.vivo then coalesce\(nullif\(u\.first_name, ''\), 'Cliente'\) \|\| coalesce\(' ' \|\| left\(nullif\(u\.last_name, ''\), 1\) \|\| '\.', ''\) else '' end as quien/, "el nombre"],
-      [/case when x\.vivo then r\.form#>>'\{veh,t\}' end as veh, case when x\.vivo then r\.form#>>'\{casa,dir\}' end as casa, case when x\.vivo then r\.form->>'pieza' end as pieza, case when x\.vivo then r\.form end as form/, "el vehículo, la casa, la pieza y el formulario"],
+      [/case when x\.vivo then r\.form#>>'\{veh,t\}' end as veh, x\.vivo and coalesce\(r\.form#>'\{casa\}' <> 'null'::jsonb, false\) as hogar, null::float8 as millas, case when x\.vivo then r\.form->>'pieza' end as pieza, case when x\.vivo then r\.form - 'casa' - 'acceso' end as form/, "el vehículo, la pieza y el formulario (sin la casa ni cómo entrar: esas, por direccionCita)"],
       [/case when x\.vivo then r\.customer_answers end as resp, x\.vivo,/, "las respuestas"],
       [/const fotos = r\.vivo \? \(await db\(\)\.query/, "las fotos"], [/const lugar = \(r\.mode === "pre" \|\| r\.mode === "tr"\) && r\.vivo \? await lugarCita\(/, "el lugar"]])
       if (!re.test(sol)) falla(G, S, 0, `el detalle del panel entrega ${que} solo con el destino vivo`);

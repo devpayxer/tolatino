@@ -226,3 +226,29 @@ no existe en `charge_kinds`, una migración propia («la siguiente libre») con 
 - BU: la red no dejó leer las páginas de las apps; [W] es solo el extracto del buscador y [M] es memoria sin confirmar.
 - No corrí pruebas, build ni consultas: nada de esto está verificado en ejecución. Los días son estimados.
 - P-2 es plan (no hay `lib/encargos.ts` en main); la entrega de flores espera P-2b. S-10 no arranca antes.
+
+## Cierre por categoría y flujos sin mandato (coordinadora, 22 dic)
+- **Cada categoría termina con su propio mandato de cierre**, como el E de Auto: alta, página, panel, Super Admin, Mi cuenta, ayuda, una prueba por
+  familia, comparación con dos apps grandes y capturas. Cargar la lista no cierra la categoría.
+- **Sin mandato todavía:** (1) Doctores: sala de video para consultas; (2) Profesionales: tarifa y tipo de cambio de remesas (con licencia y abogado).
+
+## Relevo (22 dic · decisión del fundador transmitida por la coordinadora: dos categorías a la vez, cada una cerrada con su OK)
+Orden: Comida y Hogar; después Mercados y Belleza; luego Tiendas y Profesionales. Este carril no abre nada después de S-2.
+**S-6, S-7 y S-8 tocan también a Hogar:** si Hogar las necesita, las construye la sesión de Auto y Hogar con el diseño de este plan; el carril Servicios las reutiliza, no las rehace.
+
+| | Belleza | Profesionales |
+|---|---|---|
+| **Hecho** | Lista (396: 320 normales, 13 permiso, 63 abogado; 0600-0601), motor de citas, edad y preguntas por servicio, íconos y una fila (S-1, S-1b servidas), 6 controles de subcategoría (0570, Auto). Edad por sugerido y marcas (0603, va en S-2). APAGADA | Lista (509: 408 normales, 9 permiso, 92 abogado; 0602), «Desde $X por página», «Gratis» solo con su marca, íconos y una fila, próxima hora desde la agenda (`lib/proxima-hora.ts`), textos del video, 11 controles de subcategoría (0602). Va en S-2. APAGADA |
+| **Falta para cerrarla** | Nota libre y datos de salud antes de abrir; mandato de cierre (alta, página, panel, Super Admin, Mi cuenta, ayuda, una prueba por familia, dos apps, capturas) | Remesas (tarifa y cambio, con licencia y abogado); enlace de video; revisión de abogado de Despacho de camiones; mandato de cierre completo |
+| **Comprobado** | `belleza-catalogo` (base, panel, ficha y reserva; teléfono, computadora, inglés), `belleza-sin-cambios`, «al revés» de edad y marcas | `pro-catalogo` (base, editor, ficha, categoría; teléfono, computadora, inglés), `gratis-motores`, `cat-familias-icono` |
+| **Sin comprobar** | El alta y el Super Admin en pantalla con la categoría encendida; cada familia por separado; cuántos negocios reales hay en subcategorías controladas (en el sandbox no se puede contar desde aquí) | Lo mismo, y la reserva entera en pantalla de cada forma de cobro (en la base sí se probó) |
+
+**Motor de citas, compartido (22 dic, sin construir aquí).** Lo arregla Auto en `docs/diseno/plan/citas-dinero-salidas.md` (su rama). Lo que alcanza a Belleza, Profesionales y Doctores, leído en el código, sin reproducirlo en pantalla:
+- **S5:** el negocio no puede mover, cancelar ni pasar una cita confirmada (`citas-flujo.ts:278`, «otra hora» solo con la solicitud pendiente; `:297`). En Belleza con sillas rentadas el precio y el depósito son de cada silla;
+  en Profesionales y Doctores solo atiende quien tiene licencia verificada (`citas-salud.ts`, `preparar`): pasar la cita a otra persona tiene que respetar las dos cosas.
+- **S3:** si nadie atiende al cliente no hay salida: la Ayuda exige una cita terminada (`ayuda-cita.ts:187`).
+- **«No llegó» en Belleza** se puede marcar desde el minuto de la cita y el depósito se queda, aunque la tolerancia que ve el cliente sea de 15 min (`citas-flujo.ts:348-350`; `Estado.tsx:378`).
+- **S4 en Profesionales:** pasada la consulta (`consulted`, `quote`, `hired`) el cliente ya no puede cancelar (`citas-flujo.ts:423`).
+- **Al mover una hora** quedan las marcas `rec24` y `rec2` de la anterior: el recordatorio de la hora nueva no sale (`citas-flujo.ts:224-233`, `:384`, `:455`).
+- **D4 y D5 en Belleza:** «Terminada · cobrar» no guarda el total final ni cómo se pagó (`citas-flujo.ts:355-357`).
+- **S9** (franja) no aplica: ninguna de las tres vende franjas.

@@ -49,7 +49,7 @@ export function fiestaDetalle(c: Ctx): Sec {
     { type: "kv", items: [
       { k: E2("SERVICIO", "SERVICE"), v: `${nm(x.svc)}${x.k === "unid" && x.qty > 1 ? ` × ${x.qty}` : x.horas ? ` · ${x.horas} h` : ""}` },
       ...(x.visita ? [] : [{ k: E2("CELEBRAN", "CELEBRATING"), v: ev ? (es ? ev[1] : ev[2]) : "—" }, { k: E2("INVITADOS", "GUESTS"), v: x.g ? String(x.g) : "—" }]),
-      { k: E2("DÓNDE", "WHERE"), v: x.donde && x.donde.k !== "local" ? `${x.donde.t ?? E2("Dirección borrada", "Address erased")}${x.donde.mi != null ? ` · ${x.donde.mi} mi` : ""}` : E2("En tu local", "At your place") },
+      { k: E2("DÓNDE", "WHERE"), v: !x.donde || x.donde.k === "local" ? E2("En tu local", "At your place") : x.donde.t ? `${x.donde.t}${x.donde.mi != null ? ` · ${x.donde.mi} mi` : ""}` : x.donde.borrada ? E2("Dirección borrada", "Address erased") : x.donde.mi != null ? `${E2("Zona aproximada", "Approximate area")} · ${x.donde.mi} mi` : ["pending", "change_proposed"].includes(x.st) ? E2("La dirección se ve al confirmar", "The address shows once you confirm") : "—" },
       { k: E2("TOTAL", "TOTAL"), v: x.k === "cotiza" ? `${E2("Desde ", "From ")}${money(x.tot)}` : x.tot ? money(x.tot) : E2("Gratis", "Free") },
       { k: E2("DEPÓSITO", "DEPOSIT"), v: x.dep ? `${money(x.dep)} · ${x.pay === "held" ? E2("retenido", "held") : x.pay === "captured" ? E2("cobrado", "charged") : x.pay === "released" ? E2("liberado", "released") : x.pay === "refunded" ? E2("devuelto", "refunded") : "—"}` : E2("Sin depósito", "No deposit") },
     ] },
