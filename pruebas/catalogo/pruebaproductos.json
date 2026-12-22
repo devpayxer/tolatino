@@ -15,10 +15,10 @@
    "ask": {},
    "biz_fields": [],
    "servicios": [
-    { "key": "bistec_de_res", "es": "Bistec de res", "en": "Beef steak", "module": "shop", "unit": "lb", "shop_kind": "peso" },
-    { "key": "chuleta_de_cerdo", "es": "Chuleta de cerdo", "en": "Pork chop", "module": "shop", "unit": "lb", "shop_kind": "peso" },
-    { "key": "chorizo_casero", "es": "Chorizo casero", "en": "Homemade chorizo", "module": "shop", "unit": "u", "shop_kind": "unid" },
-    { "key": "pollo_entero", "es": "Pollo entero", "en": "Whole chicken", "module": "shop", "unit": "u", "shop_kind": "unid" }
+    { "key": "bistec_de_res", "es": "Bistec de res", "en": "Beef steak", "module": "shop", "unit": "lb", "shop_kind": "peso", "clase_impuesto": "comida_casa" },
+    { "key": "chuleta_de_cerdo", "es": "Chuleta de cerdo", "en": "Pork chop", "module": "shop", "unit": "lb", "shop_kind": "peso", "clase_impuesto": "comida_casa" },
+    { "key": "chorizo_casero", "es": "Chorizo casero", "en": "Homemade chorizo", "module": "shop", "unit": "u", "shop_kind": "unid", "clase_impuesto": "comida_casa" },
+    { "key": "pollo_entero", "es": "Pollo entero", "en": "Whole chicken", "module": "shop", "unit": "u", "shop_kind": "unid", "clase_impuesto": "comida_casa" }
    ]
   },
   {
@@ -30,7 +30,7 @@
    "ask": {},
    "biz_fields": [],
    "servicios": [
-    { "key": "cafe_molido", "es": "Café molido", "en": "Ground coffee", "module": "shop", "unit": "u", "shop_kind": "unid" }
+    { "key": "cafe_molido", "es": "Café molido", "en": "Ground coffee", "module": "shop", "unit": "u", "shop_kind": "unid", "clase_impuesto": "comida_casa" }
    ]
   }
  ]

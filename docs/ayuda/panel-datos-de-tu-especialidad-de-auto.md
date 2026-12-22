@@ -1,6 +1,6 @@
 # Datos de tu especialidad de Auto · Your Auto specialty details
 
-_Pantallas: Panel › Lo que vendes › Tu herramienta (**Taller y estimados**) › **DATOS DE TU ESPECIALIDAD**. Versión: 21 dic 2026. Audiencia: negocio. Tema: panel._
+_Pantallas: Panel › Lo que vendes › Tu herramienta (**Taller y estimados**) › **DATOS DE TU ESPECIALIDAD**. Versión: 22 dic 2026. Audiencia: negocio. Tema: panel._
 
 ## Qué hace
 Cada especialidad de Auto pide unos datos propios, y aquí solo ves los que piden las tuyas. Con ellos preparamos tu página y **Buscar**: el vecino filtra por «Sala de espera», «Transporte de cortesía», marcas o tipos de vehículo, y tu ficha muestra «Trabaja con tu vehículo» según lo que marcas. Cada toque se guarda solo.
@@ -11,7 +11,7 @@ Cada especialidad de Auto pide unos datos propios, y aquí solo ves los que pide
 - **Tipos de vehículo.** Qué tipos recibes.
 - **Marcas que atiendes.** Las mismas marcas que el cliente elige en Mi vehículo. Sin marcas marcadas, atiendes todas.
 - **Garantía del trabajo.** Se pone arriba, en **GARANTÍA DEL TRABAJO**; esta sección te lo recuerda.
-- La **certificación ASE** y el **inspector autorizado de PA** son etiquetas de tu negocio: hoy no se cambian desde el panel.
+- **LO QUE DECLARAS.** Si tu especialidad las pide: la **certificación ASE**, el **inspector autorizado** y **trabaja con seguros**. Las enciendes tú y quedan como **declaradas**: declararlo no lo marca como verificado y no sale en tu página. La etiqueta sale cuando To'Latino la verifica.
 
 ## Cómo se usa
 1. Entra a Panel › Lo que vendes › Tu herramienta.
@@ -30,7 +30,8 @@ Cada especialidad de Auto pide unos datos propios, y aquí solo ves los que pide
 
 ## Preguntas frecuentes
 **¿Dónde pongo mi horario?** En tu horario normal del panel; esta sección es de datos de la especialidad.
-**¿Cómo agrego la etiqueta ASE?** Hoy se pone desde el Super Admin; pide a To'Latino que la revise.
+**¿Cómo agrego la etiqueta ASE?** Enciéndela en **LO QUE DECLARAS**. To'Latino la revisa; hasta que la verifique dice «Declarado por ti, sin verificar».
+**¿Puedo apagar una etiqueta verificada?** Apagar lo que declaraste no quita la verificación; pídeselo a To'Latino.
 **¿Por qué no veo «Vendes piezas»?** Solo sale si una de tus especialidades lo pide.
 
 ## English
@@ -44,7 +45,7 @@ Each Auto specialty asks for some details of its own, and here you only see the 
 - **Vehicle types.** Which types you take.
 - **Makes you work on.** The same makes customers pick in My vehicle. With none marked, you work on all.
 - **Work warranty.** Set above, in **WORK WARRANTY**; this section reminds you.
-- The **ASE certification** and the **PA authorized inspector** are tags on your business: they are not changed from the panel today.
+- **WHAT YOU DECLARE.** If your specialty asks for them: **ASE certification**, **authorized inspector** and **works with insurance**. You turn them on and they stay **declared**: declaring does not mark them as verified and they do not show on your page. The tag shows once To'Latino verifies it.
 
 ### How to use it
 1. Go to Panel › What you sell › Your tool.
@@ -63,5 +64,6 @@ Each Auto specialty asks for some details of its own, and here you only see the 
 
 ### FAQ
 **Where do I set my hours?** In your regular hours in the panel; this section is for specialty details.
-**How do I add the ASE tag?** Today it is set from the Super Admin; ask To'Latino to review it.
+**How do I add the ASE tag?** Turn it on under **WHAT YOU DECLARE**. To'Latino reviews it; until verified it says “Declared by you, not verified”.
+**Can I turn off a verified tag?** Turning off what you declared does not remove the verification; ask To'Latino.
 **Why do I not see “You sell parts”?** It only shows if one of your specialties asks for it.

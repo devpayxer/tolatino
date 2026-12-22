@@ -21,9 +21,9 @@ export type Linea = { id: string; ch: Record<string, number[]>; q: number; nt: s
   c?: Record<string, string> }; // P-2 · lo personalizado de un producto por encargo, por campo (el texto, o el id de la foto)
 const CLAVE = "tl-carrito-v1", VIDA = 24 * 3600 * 1000;
 import { usd as money } from "@/lib/dinero-comun";
-// 9m · Lo que el panel marca en «Lleva o es» (Menú › Para el cliente; las mismas claves que app/panel/Menu.tsx MTAGS).
-// 25 nov · Cada texto va como E2("…", "…") dentro de la lista (la recibe de la pantalla): así el extractor del CMS lo ve y se edita en Super Admin › Cadenas.
-const LLEVA = <T,>(E2: (a: string, b: string) => T): [string, T][] => [["pica", E2("Picante", "Spicy")], ["veg", E2("Vegetariano", "Vegetarian")], ["sg", E2("Sin gluten", "Gluten-free")], ["mar", E2("Pescado o mariscos", "Fish or shellfish")], ["lac", E2("Lácteos", "Dairy")], ["hue", E2("Huevo", "Egg")], ["nuez", E2("Maní o nueces", "Peanuts or nuts")]];
+import { nombreUnidad, porUnidad } from "@/lib/unidad-venta";
+import type { MenuFicha } from "@/lib/unidades-menu";
+import { Lleva } from "./Lleva";
 const hora = (m: number) => { m = ((Math.round(m) % 1440) + 1440) % 1440; const h = Math.floor(m / 60), mm = m % 60; return `${h % 12 || 12}:${String(mm).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
 const foto = (u: string | null, w: number): CSSProperties => (u ? { backgroundImage: fotoFondo(u, w), backgroundSize: "cover", backgroundPosition: "center" } : {});
 const stop = (e?: { stopPropagation?: () => void }) => e?.stopPropagation?.();
@@ -111,7 +111,7 @@ export function resumenCampos(es: boolean, campos: { k: string; tipo: string }[]
 type Ask = { kind: "again" | "which"; id: string; desk: boolean } | null;
 
 /* El controlador del menú (menuVals): lo usan la pestaña, el Resumen, la barra y el carrito. */
-export function useMenu(m: MenuPublico | null, es: boolean, opts: { onPay: () => void; sesion: boolean }) {
+export function useMenu(m: MenuFicha | null, es: boolean, opts: { onPay: () => void; sesion: boolean }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const biz = m?.negocio.id ?? "";
   const [cart, setCartS] = useState<Linea[]>([]);
@@ -256,7 +256,7 @@ export function useMenu(m: MenuPublico | null, es: boolean, opts: { onPay: () =>
     it.hrsL ? { label: it.hrsL, tone: "neutral" } : null,
     it.extra ? { label: E2(`TARDA ${it.extra} MIN`, `TAKES ${it.extra} MIN`), tone: "neutral" } : null,
   ].filter(Boolean) as { label: string; tone: string }[];
-  const precioDe = (it: PItem) => `${money(it.cents)}${it.encargo && it.encargo.pack > 1 ? ` / ${unidad(E2, it.encargo.pack)}` : ""}`;
+  const precioDe = (it: PItem) => `${money(it.cents)}${it.encargo && it.encargo.pack > 1 ? ` / ${unidad(E2, it.encargo.pack)}` : porUnidad(E2, m.mas?.[it.id]?.u)}`; // porción C · «$12.00 por persona»
   const card = (it: PItem) => {
     const q = qOf(it.id), off = offOf(it) || !puede(it), nF = cart.filter((l) => l.id === it.id).length;
     return {
@@ -319,7 +319,7 @@ export function useMenu(m: MenuPublico | null, es: boolean, opts: { onPay: () =>
         it.encargo.pack > 1 ? E2(`Se vende por ${unidad(E2, it.encargo.pack)}.`, `Sold by the ${unidad(E2, it.encargo.pack)}.`) : "", it.encargo.min > 1 ? `${minimoTexto(E2, it.encargo).replace(/^./, (x) => x.toUpperCase())}.` : ""].filter(Boolean).join(" "),
     } : null, tags: tagsOf(it), img: it.img, isCustom: custom, qty, note,
     // 9m · «Lleva o es» (L246): lo que el negocio marcó en su panel (Menú › Para el cliente), como etiquetas; ayuda con las alergias.
-    lleva: LLEVA(E2).filter(([k]) => it.tags.includes(k)).map(([, l]) => l.toUpperCase()),
+    lleva: it.tags, contiene: m.mas?.[it.id]?.sug === true,
     customNote: E2("Empezamos con lo de la anterior. Cambia lo que quieras; se agrega aparte.", "We started from your last one. Change anything; it is added separately."),
     tNote: it.extra && !it.encargo ? E2(`Se hace al momento: tarda unos ${it.extra} minutos.`, `Made to order: takes about ${it.extra} minutes.`) : "",
     groups: it.grp.map((gk) => {
@@ -351,7 +351,7 @@ export function useMenu(m: MenuPublico | null, es: boolean, opts: { onPay: () =>
   const lines = cart.map((l, i) => {
     const li = m.items[l.id]; if (!li) return null;
     return {
-      i, name: li.name, img: li.img, q: l.q, price: money(unit(li, l.ch) * l.q), sum: [sumTxt(li, l.ch), li.encargo ? resumenCampos(es, li.encargo.campos, l.c) : "", l.nt ? `“${l.nt}”` : ""].filter(Boolean).join(" · "),
+      i, name: li.name, img: li.img, q: l.q, price: money(unit(li, l.ch) * l.q), sum: [nombreUnidad(E2, m.mas?.[l.id]?.u), sumTxt(li, l.ch), li.encargo ? resumenCampos(es, li.encargo.campos, l.c) : "", l.nt ? `“${l.nt}”` : ""].filter(Boolean).join(" · "),
       onEdit: (desk = false) => { setSel(l.id); setCh(l.ch); setQty(l.q); setNote(l.nt); setCampos(l.c ?? {}); setCampoErr(null); setSubiendo(false); setOtraVez(false); setEdit(i); setBackCart(cartOpen); setCartOpen(false); setVista(desk ? "dlg" : "sheet"); },
       onInc: () => { const it2 = m.items[l.id]!; if (qOf(l.id) + 1 > capOf(it2)) return flash(E2(`Solo quedan ${capOf(it2)}.`, `Only ${capOf(it2)} left.`)); setCart(cart.map((x, j) => (j === i ? { ...x, q: x.q + 1 } : x))); },
       // P-2 · Por debajo del mínimo no se queda: se quita la línea (con «Deshacer»).
@@ -647,13 +647,7 @@ function Plato({ mn }: { mn: Mn }) {
           {sh.tags.map((t) => <Tag key={t.label} tone={t.tone}>{t.label}</Tag>)}
         </div>
         {sh.desc && <p className="mt-2.5 text-pretty text-[13px] leading-[1.6] text-ink/65">{sh.desc}</p>}
-        {sh.lleva.length > 0 && (
-          <div data-bloque="lleva" className="mt-3">
-            <div className="font-mono text-[9.5px] font-bold tracking-[0.14em] text-ink/60">{E2("LLEVA O ES · LO MARCÓ EL NEGOCIO", "CONTAINS OR IS · MARKED BY THE BUSINESS")}</div>
-            <div className="mt-1.5 flex flex-wrap gap-1.5">{sh.lleva.map((x) => <Tag key={x} tone="neutral">{x}</Tag>)}</div>
-            <div className="mt-1.5 text-pretty text-[11.5px] leading-[1.45] text-ink/60">{E2("Si tienes una alergia, pregúntale al negocio antes de pedir.", "If you have an allergy, ask the business before ordering.")}</div>
-          </div>
-        )}
+        <Lleva tags={sh.lleva} contiene={sh.contiene} es={mn.es} />
         {sh.isCustom && (
           <div className="mt-3 flex items-start gap-[9px] rounded-[13px] bg-action/[.07] px-[13px] py-[11px]">
             <span className="grid flex-none pt-px"><Icon name="edit" size={15} color="var(--tl-action)" /></span>

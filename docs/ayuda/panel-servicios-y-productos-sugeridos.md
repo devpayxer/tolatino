@@ -16,6 +16,12 @@ Audiencia: negocio. Tema: panel._
 - **En tu panel.** En Servicios, Menú o Productos ves la nota «Pon el precio a N…» y cada uno sin precio lleva la etiqueta **PON EL
   PRECIO**. Abajo, **Sugeridos para tu negocio** muestra lo que todavía no ofreces de tu lista; **Agregar** lo suma a tu panel, también sin
   precio. Lo que ya ofreces dice **YA LO OFRECES**.
+- **Un plato o producto sugerido viene completo.** Trae por qué se cobra (por unidad, por libra, por persona), si es de 21+, si solo se
+  compra en la tienda, si va con EBT y las tallas. Las tallas entran en 0: tú pones cuántas quedan.
+- **Las opciones las eliges tú.** Si el sugerido suele llevar opciones (la proteína, el tamaño), el editor te las ofrece en **Opciones
+  sugeridas**. Tocas la que quieras y pones el precio de cada una; si no cuesta más, escribe 0.
+- **Las bebidas con alcohol van aparte**, en **Bebidas con alcohol sugeridas**. Para agregarlas necesitas tu licencia de licor verificada y
+  vigente, y escribir los mililitros.
 - **Si tu categoría todavía no tiene lista**, todo sigue como siempre: el paso 3 te muestra la lista de siempre y pones el precio ahí mismo.
 
 ## Cómo se usa
@@ -33,6 +39,15 @@ Audiencia: negocio. Tema: panel._
 - **Agregas lo tuyo con su nombre en el paso 3.** Entra igual que lo de la lista: sin precio, sin salir en tu página y sin venderse hasta
   que le pones el precio. También cuenta en «Pon el precio a N…».
 - **Duplicas algo que todavía no tiene precio.** La copia tampoco sale hasta que le pones precio.
+- **Es tabaco o vape.** Entra como 21+ y solo en la tienda. Se ve en tu página con su precio, pero no se pide, no se aparta, no se encarga ni
+  sirve de sustituto en un pedido. No se puede quitar.
+- **Lo que viene fijo en el sugerido** (21+, solo en la tienda, sin EBT) no tiene interruptor en el editor. Puedes ponerle más cuidado, no menos.
+- **Un plato por libra** se pide en libras enteras y se cobra lo que se pidió, sin pesarlo. En un mercado, lo que va por libra sí se pesa.
+- **Los alérgenos los marcas tú.** Si el sugerido suele llevar alguno, el editor te lo dice. Tu página no dice nada hasta que lo marcas en
+  **Lleva o es**; entonces sale como **Puede contener**. Revisa tu receta: puede llevar otros.
+- **Qué es, para el impuesto.** Elige la opción que describe lo que vendes. Si no estás seguro, pregúntale a tu contador. A lo que ya tenías
+  publicado no se le pone sola.
+- **Duplicas un plato o producto.** La copia lleva todo: unidad, tallas (en 0), 21+, EBT, alérgenos y lo del impuesto.
 - **Servicios que se cotizan** siguen las reglas de tu categoría al ponerles el precio.
 - **Servicios que solo pueden ser gratis** (por ejemplo, una consulta gratis) no vienen en la lista sugerida: para que algo salga en tu
   página necesita un precio. Si lo das gratis, agrégalo desde tu panel como un servicio tuyo y enciende **Gratis**.
@@ -55,6 +70,12 @@ Audiencia: negocio. Tema: panel._
 - **In your dashboard.** Services, Menu or Products show «Set the price of N…» and each item without a price has the **SET THE PRICE** tag.
   Below, **Suggested for your business** lists what you do not offer yet; **Add** puts it in your dashboard, also without a price. What you
   already offer says **YOU ALREADY OFFER IT**.
+- **A suggested dish or product comes complete.** It brings how it is charged (each, per pound, per person), whether it is 21+, in store only
+  or EBT, and its sizes. Sizes start at 0: you set how many are left.
+- **You choose the options.** If it usually has options (protein, size), the editor offers them under **Suggested options**. Tap the one you
+  want and set the price of each; if it costs nothing extra, type 0.
+- **Alcoholic drinks are separate**, under **Suggested alcoholic drinks**. To add them you need your liquor license verified and current, and
+  you type the milliliters.
 - **If your category has no list yet**, everything works as before: step 3 shows the usual list and you set the price right there.
 
 ### How to use it
@@ -72,6 +93,15 @@ Audiencia: negocio. Tema: panel._
 - **You add your own item by name in step 3.** It goes in like the suggested ones: no price, not on your page and not sold until you set
   its price. It also counts in «Set the price of N…».
 - **You duplicate something that has no price yet.** The copy does not show either until you set its price.
+- **It is tobacco or vape.** It is added as 21+ and in store only. It shows on your page with its price, but it cannot be ordered, held,
+  special-ordered or used as a substitute in an order. This cannot be removed.
+- **What the suggestion sets** (21+, in store only, no EBT) has no switch in the editor. You can be stricter, not looser.
+- **A dish sold by the pound** is ordered in whole pounds and charged as ordered, without weighing. In a market, items sold by the pound are weighed.
+- **You mark the allergens.** If the suggestion usually has any, the editor tells you. Your page says nothing until you mark them under
+  **Contains or is**; then they show as **May contain**. Check your recipe: it may have others.
+- **What it is, for tax.** Pick the option that describes what you sell. If you are not sure, ask your accountant. Nothing you had already
+  published gets one by itself.
+- **You duplicate a dish or product.** The copy keeps everything: unit, sizes (at 0), 21+, EBT, allergens and the tax choice.
 - **Quoted services** follow your category's rules when you set their price.
 - **Services that can only be free** (for example, a free visit) are not in the suggested list: to show on your page an item needs a
   price. If you offer it for free, add it from your dashboard as your own service and turn on **Free**.

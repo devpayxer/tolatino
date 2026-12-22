@@ -60,7 +60,7 @@ const api = (p, u, b) => p.evaluate(async ([u, b]) => (await fetch(u, { method: 
     // El taller de cristales (semilla, Pro) para la cotización y el negocio de piezas (semilla, ficha Free) para la pieza.
     const TALLER = 'cristales-hazleton', PIEZAS = 'autopartes-yonke-el-cibaeno';
     // Sus dos servicios (la semilla no trae servicios con subcategoría): uno de cotizar en el taller de cristales (NEG-AUTO-19) y uno de piezas (NEG-AUTO-37); se retiran al terminar.
-    const nuevo = async (neg, sub, nom) => { const id = (await v1(`insert into items (business_id, module, name, price_cents, svc_kind, subcategory_id, sell, status) values ($1, 'svc', $2::jsonb, 0, 'cotiza', $3, true, 'live') returning id::text as id`, [neg, JSON.stringify({ es: nom, en: nom }), sub])).id; hechos.items.push(id); return id; };
+    const nuevo = async (neg, sub, nom) => { const id = (await v1(`insert into items (business_id, module, name, price_cents, svc_kind, subcategory_id, sell, status) values ($1, 'svc', $2::jsonb, 15000, 'cotiza', $3, true, 'live') returning id::text as id`, [neg, JSON.stringify({ es: nom, en: nom }), sub])).id; hechos.items.push(id); return id; };
     const svT = await nuevo(TALLER, 'NEG-AUTO-19', 'Prueba C-2a admin cotizar'), svP = await nuevo(PIEZAS, 'NEG-AUTO-37', 'Prueba C-2a admin piezas');
     const rq = await S.pedirPq(ana.id, { negocio: TALLER, svc: svT, negocios: [TALLER], nota: 'El parabrisas tiene una grieta larga del lado del chofer.', fotos: [await foto(ana.id)], clave: UUID(), resp: [] });
     ok(rq.ok && /^Q-/.test(rq.numero), `el servidor crea la cotización (${rq.ok ? rq.numero : rq.msg.es})`);
