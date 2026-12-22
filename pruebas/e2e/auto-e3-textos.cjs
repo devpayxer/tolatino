@@ -117,7 +117,7 @@ const accion = async (p, id, args) => {
       await p.context().close();
     }
     // 5 · La marca con su nombre y la pieza real
-    const C = cargar('apps/web/lib/catalogo-sub-comun.ts');
+    const C = cargar('apps/web/lib/catalogo-auto-comun.ts');
     ok(C.vehiculoTexto(2020, 'honda', 'Civic') === '2020 Honda Civic', 'la marca se escribe con su nombre: «2020 Honda Civic»');
     const op = sql(`select id from operations where number = '${numC}'`);
     sql(`update operations set details = details || '{"pz":true,"pieza":"Llanta 225/65R17"}'::jsonb where id = ${op}`);

@@ -55,8 +55,8 @@ const UUID = () => require('crypto').randomUUID();
   const AV = { avisarNegocio: async () => undefined, avisar: async () => undefined };
   const OT = cargar('apps/web/lib/oficios-texto.ts');
   const SC = cargar('apps/web/lib/solicitudes-comun.ts');
-  const comunSub = cargar('apps/web/lib/catalogo-sub-comun.ts');
-  const CS = cargar('apps/web/lib/catalogo-sub.ts', { './db': B, './catalogo-sub-comun': comunSub });
+  const comunSub = cargar('apps/web/lib/catalogo-auto-comun.ts');
+  const CS = cargar('apps/web/lib/catalogo-sub.ts', { './db': B, './catalogo-auto-comun': comunSub });
   const CIT = cargar('apps/web/lib/citas.ts', {
     './dias-especiales': cargar('apps/web/lib/dias-especiales.ts'), './visible-publico': cargar('apps/web/lib/visible-publico.ts'),
     './estimados': { estadoEstimado: async () => null }, './db': B, './acceso-db': { qAcceso: (_a, t, p) => q(t, p), txAcceso: (_a, f) => f(C) },
@@ -64,7 +64,7 @@ const UUID = () => require('crypto').randomUUID();
   });
   const OP = cargar('apps/web/lib/oficios-publico.ts', { './esp-etiquetas': { etiquetasDeNegocio: async () => [] },
     './db': B, './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './modulo-pausa': cargar('apps/web/lib/modulo-pausa.ts'),
-    './catalogo-sub-comun': comunSub, './autos-comun': cargar('apps/web/lib/autos-comun.ts'), './vehiculos': cargar('apps/web/lib/vehiculos.ts', { './db': B, './catalogo-sub-comun': comunSub, './autos-comun': cargar('apps/web/lib/autos-comun.ts') }), './solicitudes': { EMER_AUTO: {} }, './config': CFG,
+    './catalogo-auto-comun': comunSub, './autos-comun': cargar('apps/web/lib/autos-comun.ts'), './vehiculos': cargar('apps/web/lib/vehiculos.ts', { './db': B, './catalogo-auto-comun': comunSub, './autos-comun': cargar('apps/web/lib/autos-comun.ts') }), './solicitudes': { EMER_AUTO: {} }, './config': CFG,
   });
   // El pre-estimado de la prueba (P-999) lo «confirma» usarPre: aquí se prueba la puerta de preparar; usarPre tiene sus propias pruebas.
   const V = cargar('apps/web/lib/visitas.ts', { './visible-publico': cargar('apps/web/lib/visible-publico.ts'),

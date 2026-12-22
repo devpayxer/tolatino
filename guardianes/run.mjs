@@ -3105,10 +3105,18 @@ const guardianes = {
      (1) Los servicios sugeridos NO llevan precio (el fundador: ningún dato «del aire»; el precio lo pone el negocio); (2) cada acción del Super Admin
      sobre perfiles y plantillas pasa por hacer() (permiso del Catálogo), valida en el servidor, deja su renglón de auditoría y no borra nada; (3) el
      panel solo liga un servicio a una subcategoría del PROPIO negocio y a una forma de cobrar de su perfil; (4) la lectura del catálogo es solo de
-     servidor; (5) la migración de contenido es la que sale de packages/db/catalogo/<rubro>.json (nadie la edita a mano). Al revés: alrevesCatalogoSub. */
+     servidor; (5) la migración de contenido es la que sale de packages/db/catalogo/<categoría>.json (nadie la edita a mano). Al revés: alrevesCatalogoSub.
+     21 dic (CA-2b, plan «catalogo-abierto» cambios 7, 11 y 15) · Lo mismo para TODA categoría, sin nombrar ninguna: (6) cada acción abre la subcategoría con
+     abrir(), que lee categories.catalog_on «for share» DENTRO de la transacción y bloquea en el orden único (categoría → familias → subcategoría); perfil,
+     agregar y editar no siguen con la experiencia apagada; (7) el perfil se valida contra las familias ENCENDIDAS de su categoría y contra lo que ella
+     acepta (formas de cobrar, ask, biz_fields: lib/catalogo-kinds.ts, server-only, la única lista), y la plantilla contra el perfil y las clases de su
+     categoría; (8) lo común (catalogo-sub.ts, catalogo-sub-comun.ts) no tiene nada de una categoría: sin lista fija de familias, sin
+     CATEGORIAS_CON_EXPERIENCIA en ningún lado. Que ningún perfil use una familia apagada o ajena lo mira la base (disparador de 0519) y la prueba
+     pruebas/e2e/cat-abierto-motor.cjs (el guardián no tiene base). */
   catalogoPorSubcategoria() {
     const G = "catalogoPorSubcategoria", M = "packages/db/migrations/0484_catalogo_por_subcategoria.sql", AS = "apps/web/app/admin/acciones-catalogo-sub.ts", AO = "apps/web/app/panel/acciones-oficios.ts", L = "apps/web/lib/catalogo-sub.ts", GEN = "scripts/catalogo/generar.mjs";
-    for (const f of [M, AS, AO, L, GEN]) if (!existsSync(f)) return falla(G, f, 0, "falta una pieza del catálogo por subcategoría");
+    const LC = "apps/web/lib/catalogo-sub-comun.ts", LK = "apps/web/lib/catalogo-kinds.ts";
+    for (const f of [M, AS, AO, L, GEN, LC, LK]) if (!existsSync(f)) return falla(G, f, 0, "falta una pieza del catálogo por subcategoría");
     const m = readFileSync(M, "utf8").replace(/^\s*--.*$/gm, ""), tabla = /create table if not exists service_templates \(([\s\S]*?)\n\);/.exec(m)?.[1] ?? "";
     if (!tabla) falla(G, M, 0, "no encuentro la tabla service_templates");
     if (/\b(price|cents|precio)\w*\b/i.test(tabla)) falla(G, M, 0, "un servicio sugerido no lleva precio: el precio lo pone el negocio");
@@ -3124,8 +3132,28 @@ const guardianes = {
       if (!/await auditar\(c, \{ actor: s\.id,/.test(c)) falla(G, AS, 0, `«${a}» cambia el catálogo sin su renglón de auditoría`);
       if (!/motivo/.test(c.split("\n")[1] ?? "")) falla(G, AS, 0, `«${a}» no pide motivo`);
     }
-    if (!/validarPerfil\(KINDS\[rubro\], /.test(cuerpoFn(as, "perfilGuardar"))) falla(G, AS, 0, "perfilGuardar no valida el perfil en el servidor con las formas de cobrar del rubro");
-    for (const a of ["plantillaAgregar", "plantillaEditar"]) if (!/validarPlantilla\(p\.kinds, /.test(cuerpoFn(as, a))) falla(G, AS, 0, `«${a}» no valida la plantilla con las formas de cobrar del perfil`);
+    if (!/validarPerfil\(x\.reglas, /.test(cuerpoFn(as, "perfilGuardar"))) falla(G, AS, 0, "perfilGuardar no valida el perfil en el servidor con las reglas de su categoría (abrir: familias encendidas y catalogo-kinds.ts)");
+    for (const a of ["plantillaAgregar", "plantillaEditar"]) if (!/validarPlantilla\(\{ kinds: p\.kinds, modulos: \w+\.modulos \}, /.test(cuerpoFn(as, a))) falla(G, AS, 0, `«${a}» no valida la plantilla con las formas de cobrar del perfil y las clases de su categoría`);
+    // CA-2b · abrir(): catalog_on «for share» en la transacción y el orden único de bloqueos (categoría → familias → subcategoría), sin nombrar categorías.
+    const ab = cuerpoFn(as, "abrir"), iCat = ab.search(/from categories where id = \$1 for share/), iFam = ab.search(/from catalog_families where category_id = \$1 and status = 'on'[^`]*for share/), iSub = ab.indexOf("verK(c, sub)");
+    if (!/select catalog_on as on/.test(ab) || iCat < 0) falla(G, AS, 0, "abrir() debe leer categories.catalog_on con «for share» dentro de la transacción");
+    if (iFam < 0) falla(G, AS, 0, "abrir() debe leer (for share) las familias encendidas de la categoría: con ellas se valida el perfil");
+    if (iCat >= 0 && iFam >= 0 && !(iCat < iFam && iFam < iSub)) falla(G, AS, 0, "abrir() bloquea fuera del orden único del plan: categoría → familias → subcategoría");
+    if (!/reglas: \{ \.\.\.reglasDe\(x\.cat\), familias \}/.test(ab)) falla(G, AS, 0, "abrir() debe armar las reglas con reglasDe (lib/catalogo-kinds.ts) y las familias leídas");
+    for (const [a, v] of [["perfilGuardar", "x"], ["plantillaAgregar", "k"], ["plantillaEditar", "ab"]]) {
+      const c = cuerpoFn(as, a);
+      if (!new RegExp(`const ${v} = await abrir\\(c, `).test(c) || !new RegExp(`if \\(!${v}\\.on\\) return sinExperiencia\\(E2\\);`).test(c)) falla(G, AS, 0, `«${a}» sigue con la experiencia de la categoría apagada (catalog_on) o sin abrir()`);
+    }
+    if (/NEG-[A-Z]+/.test(as)) falla(G, AS, 0, "las acciones del catálogo no nombran categorías: lo que acepta cada una vive en lib/catalogo-kinds.ts y en la base");
+    const lk = readFileSync(LK, "utf8"), l = sinComent(L), lc = sinComent(LC);
+    if (!/^import "server-only";/.test(lk)) falla(G, LK, 0, "lo que acepta cada categoría se lee solo en el servidor");
+    const vp = cuerpoFn(l, "validarPerfil");
+    if (!/!r\.familias\.includes\(familia\)/.test(vp) || !/!r\.kinds\.includes\(k\)/.test(vp) || !/!r\.biz\.includes\(x\)/.test(vp) || !/r\.ask\.includes\(k\)/.test(vp)) falla(G, L, 0, "validarPerfil debe validar familia, formas de cobrar, ask y biz_fields contra las reglas de la categoría");
+    if (!/!r\.modulos\.includes\(mod\)/.test(cuerpoFn(l, "validarPlantilla"))) falla(G, L, 0, "validarPlantilla debe aceptar solo las clases de plantilla (servicio, plato, producto) de su categoría");
+    const autoEnL = /NEG-AUTO|\bFAMILIAS\s*=|\bESP\b/.test(l);
+    if (autoEnL || /NEG-AUTO|\bMARCAS\b|\bESP\b|FAMILIA_PUB|TIPOS_VEH/.test(lc)) falla(G, autoEnL ? L : LC, 0, "lo común del catálogo no tiene nada de una categoría (lo de vehículo va en catalogo-auto-comun.ts; las familias, en catalog_families)");
+    for (const f of lanzar("git", ["grep", "-l", "--untracked", "CATEGORIAS_CON_EXPERIENCIA", "--", "apps/web"], { encoding: "utf8" }).stdout.split("\n").filter(Boolean))
+      falla(G, f, 0, "CATEGORIAS_CON_EXPERIENCIA ya no existe: la experiencia se enciende por categoría en categories.catalog_on");
     const ao = sinComent(AO);
     if (!/from businesses where id = \$1 and subcategory_ids @> array\[\$2\]/.test(ao)) falla(G, AO, 0, "un servicio se liga a una subcategoría que no es del negocio");
     if (!/if \(perfil && !perfil\.kinds\.includes\(v\.v\.k\)\) return no\(/.test(ao)) falla(G, AO, 0, "un servicio nuevo acepta una forma de cobrar que no es de su subcategoría");
@@ -3133,8 +3161,6 @@ const guardianes = {
     // Revisión del 18 dic: un servicio que nace de una plantilla trae SU precio (el servidor lo exige), y solo se liga a una especialidad encendida.
     if (!/return no\("Ponle tu precio\.", "Set your price\."\)/.test(ao)) falla(G, AO, 0, "un servicio sugerido se guarda sin precio");
     if (!/from subcategorias_vivas where id = \$1 for share/.test(ao)) falla(G, AO, 0, "un servicio se liga a una especialidad apagada");
-    // El Super Admin: encender una plantilla respeta las formas de cobrar del perfil, y la experiencia por subcategoría solo existe en las categorías habilitadas.
-    if (!/CATEGORIAS_CON_EXPERIENCIA/.test(cuerpoFn(as, "perfilGuardar")) || !/CATEGORIAS_CON_EXPERIENCIA/.test(cuerpoFn(as, "plantillaAgregar"))) falla(G, AS, 0, "se puede crear una experiencia por subcategoría en una categoría que no la tiene habilitada");
     if (!/^import "server-only";/.test(readFileSync(L, "utf8"))) falla(G, L, 0, "la lectura del catálogo por subcategoría es solo de servidor");
     for (const j of readdirSync("packages/db/catalogo").filter((x) => x.endsWith(".json"))) {
       const r = lanzar(process.execPath, [GEN, j.replace(/\.json$/, ""), "--revisar"], { encoding: "utf8" });

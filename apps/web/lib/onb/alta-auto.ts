@@ -2,7 +2,7 @@ import "server-only";
 import type { PoolClient } from "pg";
 import { db } from "@/lib/db";
 import { perfilesDe } from "@/lib/catalogo-sub";
-import { ESP_GUARDA } from "@/lib/catalogo-sub-comun";
+import { ESP_GUARDA } from "@/lib/catalogo-auto-comun";
 import { espAplicar, herramientaAplicar, recalcularFiltros, tienePrecio, wPorPerfil, type Attrs, type HerramientaIn } from "@/lib/oficios";
 import { CHIP_ESP, GARANTIAS, PREG_ESP, TOPE_ALTA, POR_SUB, zonaAuto, type AutoAlta, type Sigue } from "./alta-auto-comun";
 

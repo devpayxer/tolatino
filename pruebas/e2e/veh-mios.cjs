@@ -54,8 +54,8 @@ const UUID = () => require('crypto').randomUUID();
   const AV = { avisarNegocio: async () => undefined, avisar: async () => undefined };
   const OT = cargar('apps/web/lib/oficios-texto.ts');
   const SC = cargar('apps/web/lib/solicitudes-comun.ts');
-  const comunSub = cargar('apps/web/lib/catalogo-sub-comun.ts');
-  const CS = cargar('apps/web/lib/catalogo-sub.ts', { './db': B, './catalogo-sub-comun': comunSub });
+  const comunSub = cargar('apps/web/lib/catalogo-auto-comun.ts');
+  const CS = cargar('apps/web/lib/catalogo-sub.ts', { './db': B, './catalogo-auto-comun': comunSub });
   const CIT = cargar('apps/web/lib/citas.ts', {
     './dias-especiales': cargar('apps/web/lib/dias-especiales.ts'), './visible-publico': cargar('apps/web/lib/visible-publico.ts'),
     './estimados': { estadoEstimado: async () => null }, './db': B, './acceso-db': { qAcceso: (_a, t, p) => q(t, p), txAcceso: (_a, f) => f(C) },
@@ -63,16 +63,16 @@ const UUID = () => require('crypto').randomUUID();
   });
   const OP = cargar('apps/web/lib/oficios-publico.ts', { './esp-etiquetas': { etiquetasDeNegocio: async () => [] },
     './db': B, './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './modulo-pausa': cargar('apps/web/lib/modulo-pausa.ts'),
-    './catalogo-sub-comun': comunSub, './autos-comun': cargar('apps/web/lib/autos-comun.ts'), './vehiculos': cargar('apps/web/lib/vehiculos.ts', { './db': B, './catalogo-sub-comun': comunSub, './autos-comun': cargar('apps/web/lib/autos-comun.ts') }), './solicitudes': { EMER_AUTO: {} }, './config': CFG,
+    './catalogo-auto-comun': comunSub, './autos-comun': cargar('apps/web/lib/autos-comun.ts'), './vehiculos': cargar('apps/web/lib/vehiculos.ts', { './db': B, './catalogo-auto-comun': comunSub, './autos-comun': cargar('apps/web/lib/autos-comun.ts') }), './solicitudes': { EMER_AUTO: {} }, './config': CFG,
   });
   // El pre-estimado de la prueba (P-999) lo «confirma» usarPre: aquí se prueba la puerta de preparar; usarPre tiene sus propias pruebas.
   const V = cargar('apps/web/lib/visitas.ts', { './visible-publico': cargar('apps/web/lib/visible-publico.ts'),
     './solicitudes': { ligarCita: async () => undefined, usarPre: async (_c, _u, num) => (num === 'P-999' ? { num, lo: 9000, hi: 11000, fotos: [], nota: '', lugar: null } : null) },
     './db': B, './cobros': COB, './citas': CIT, './oficios-publico': OP, './pagos/pasarela': PAS, './pagos/verificacion': VER, './catalogo-sub': CS, './lugar-auto': LUGAR, './oficios-texto': OT,
   });
-  const comunSub2 = cargar('apps/web/lib/catalogo-sub-comun.ts');
-  const VH = cargar('apps/web/lib/vehiculos.ts', { './db': B, './catalogo-sub-comun': comunSub2, './autos-comun': cargar('apps/web/lib/autos-comun.ts') });
-  const RT = cargar('apps/web/lib/vehiculos-retiros.ts', { './catalogo-sub-comun': comunSub2, './retiros': cargar('apps/web/lib/retiros.ts', { './db': B }), './vehiculos': {} });
+  const comunSub2 = cargar('apps/web/lib/catalogo-auto-comun.ts');
+  const VH = cargar('apps/web/lib/vehiculos.ts', { './db': B, './catalogo-auto-comun': comunSub2, './autos-comun': cargar('apps/web/lib/autos-comun.ts') });
+  const RT = cargar('apps/web/lib/vehiculos-retiros.ts', { './catalogo-auto-comun': comunSub2, './retiros': cargar('apps/web/lib/retiros.ts', { './db': B }), './vehiculos': {} });
   const NEG = 'llantera-el-cibao';
   try {
     await C.query('begin');

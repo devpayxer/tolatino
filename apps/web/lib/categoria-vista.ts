@@ -4,7 +4,6 @@ import { CTE, DESDE, condicionClave, condiciones, type Cond, type Filtro, type R
 import type { Punto } from "./punto";
 import { QUIEN_BELLEZA } from "./quien-belleza";
 import type { Familia } from "./catalogo-sub";
-import { familiaPub } from "./catalogo-sub-comun";
 
 /* C-019 → C-021 · EL MOTOR de la página de categoría (Prototipo TLBEL, TLHOG y TLCAT; Comida, C-018, comparte la carcasa visual: Armazon.tsx).
    Cada categoría es UNA configuración (CFGS): sus grupos de filtros —con su forma de sumar: «o» dentro del grupo, «y» entre grupos—, las filas de iconos
@@ -31,8 +30,11 @@ export type Cfg = {
   ocultarEnCero?: boolean;
 };
 export type Ctx = { lang: "es" | "en"; L: (a: string, b: string) => string; fs: Filtro[]; nombre: Map<string, string>; subs: Map<string, string[]>; /* id de cada subcategoría viva por su nombre en español */ activo: (k: string) => boolean;
-  /* Familia de experiencia (subcategory_profiles.family) → ids de sus subcategorías VIVAS, en el orden del catálogo. Vacío en las categorías sin perfiles. */
-  familias: Map<Familia, string[]> };
+  /* Familia de experiencia (subcategory_profiles.family) → ids de sus subcategorías VIVAS, en el orden del catálogo. Vacío en las categorías sin la
+     experiencia encendida (categories.catalog_on) o sin perfiles. */
+  familias: Map<Familia, string[]>;
+  /* CA-2b · Las familias ENCENDIDAS de la categoría (catalog_families) en su orden, con su nombre público; vacío si la experiencia está apagada. */
+  famLista?: { key: string; name: Bi }[] };
 
 /* ── Piezas de condición ── */
 export const etiqueta = (k: string): Cond => (add) => condicionClave(k, add);
@@ -170,36 +172,49 @@ function catorce(cat: string, d: { boton: Bi; top: string[]; quick: string[] } =
   return cfg;
 }
 
-/* ── Auto (B1): como las 14, más «Qué necesitas» al frente: una opción por FAMILIA de experiencia con negocios (Ctx.familias, leído de la base; nunca una lista a mano).
-   Yelp y Thumbtack eligen primero la necesidad; el rótulo es el público de la familia (familiaPub). Los íconos «ac-<familia>» son provisionales (alias en el paquete de íconos). ── */
-const AUTO_FAMILIAS = ["taller", "rapido", "domicilio", "llantas", "estetica", "cotiza", "cristales", "urgencia", "piezas", "flota"] as const;
+/* ── «Qué necesitas» (B1 en Auto; CA-2b en toda categoría con la experiencia encendida): una opción por FAMILIA de experiencia con negocios, en el
+   orden y con el nombre de catalog_families (Ctx.famLista y Ctx.familias, leídos de la base; nunca una lista a mano). Yelp y Thumbtack eligen primero
+   la necesidad. Los íconos «ac-<familia>» son de Auto y provisionales (alias en el paquete de íconos); las demás van sin ícono hasta tener los suyos. ── */
+const necesidad = (c: Ctx, icono: (f: string) => string | undefined): Grupo => ({ id: "need", param: "need", titulo: c.L("Qué necesitas", "What do you need"), mult: "or", columna: false,
+  opciones: (c.famLista ?? []).filter((f) => (c.familias.get(f.key) ?? []).length > 0)
+    .map((f) => o(f.key, c.lang === "en" ? f.name.en || f.name.es : f.name.es, deSubs(c.familias.get(f.key)!), icono(f.key) ? { icono: icono(f.key) } : {})) });
+const pestanaNecesidad = (c: Ctx) => ({ id: "need", titulo: c.L("Qué necesitas", "What do you need"), grupo: "need" });
+/* Una categoría que no es Auto gana la fila solo con la experiencia encendida y alguna familia con negocios; apagada, queda exactamente como antes. */
+function conNecesidad(cfg: Cfg): Cfg {
+  const hay = (c: Ctx) => necesidad(c, () => undefined).opciones.length > 0;
+  return { ...cfg, pestanas: (c) => (hay(c) ? [pestanaNecesidad(c), ...cfg.pestanas(c)] : cfg.pestanas(c)),
+    grupos: (c) => (hay(c) ? [...cfg.grupos(c), necesidad(c, () => undefined)] : cfg.grupos(c)) };
+}
 const AUTO_TOP = ["Mecánico general", "Diagnóstico y escáner", "Frenos", "Cambio de aceite", "Llantas y rines", "Inspección estatal y emisiones", "Mecánico a domicilio", "Transmisión"];
 function auto(): Cfg {
   const base = catorce("NEG-AUTO", { boton: { es: "Cotizar", en: "Get a quote" }, top: AUTO_TOP, quick: ["walkin", "sameday", "open"] });
   return {
     ...base, boton: { es: "Cotizar", en: "Get a quote" }, tipoTop: AUTO_TOP, quick: ["walkin", "sameday", "open"], ocultarEnCero: true,
-    pestanas: (c) => [{ id: "need", titulo: c.L("Qué necesitas", "What do you need"), grupo: "need" }, ...base.pestanas(c)],
-    grupos: (c) => [...base.grupos(c), { id: "need", param: "need", titulo: c.L("Qué necesitas", "What do you need"), mult: "or", columna: false,
-      opciones: AUTO_FAMILIAS.filter((f) => (c.familias.get(f) ?? []).length > 0).map((f) => o(f, familiaPub(f, c.lang === "en"), deSubs(c.familias.get(f)!), { icono: `ac-${f}` })) }],
+    pestanas: (c) => [pestanaNecesidad(c), ...base.pestanas(c)],
+    grupos: (c) => [...base.grupos(c), necesidad(c, (f) => `ac-${f}`)],
   };
 }
 
-export const CFGS: Record<string, Cfg> = { "NEG-BELL": BELLEZA, "NEG-HOGAR": HOGAR, "NEG-AUTO": auto(), ...Object.fromEntries(Object.keys(CATORCE).map((k) => [k, catorce(k)])) };
+export const CFGS: Record<string, Cfg> = { "NEG-BELL": conNecesidad(BELLEZA), "NEG-HOGAR": conNecesidad(HOGAR), "NEG-AUTO": auto(),
+  ...Object.fromEntries(Object.keys(CATORCE).map((k) => [k, conNecesidad(catorce(k))])) };
 export const tieneVista = (cat: string) => cat === "NEG-FOOD" || cat in CFGS;
 
 /* ── Contexto: filter_options activos (en el idioma pedido) y las subcategorías vivas por nombre ── */
 export async function contextoVista(cat: string, lang: "es" | "en", fs: Filtro[]): Promise<Ctx> {
   /* La familia de cada subcategoría viene en la MISMA consulta (left join a subcategory_profiles por su llave): sin perfiles, no cuesta nada más. */
-  const r = await db().query<{ id: string; es: string; n: string; fam: Familia | null }>(
-    `select v.id, v.name->>'es' as es, v.name->>$2 as n, p.family as fam from subcategorias_vivas v left join subcategory_profiles p on p.subcategory_id = v.id where v.category_id = $1 order by v.id`, [cat, lang]);
+  const [r, fl] = await Promise.all([db().query<{ id: string; es: string; n: string; fam: Familia | null }>(
+    `select v.id, v.name->>'es' as es, v.name->>$2 as n, p.family as fam from subcategorias_vivas v left join subcategory_profiles p on p.subcategory_id = v.id where v.category_id = $1 order by v.id`, [cat, lang]),
+    /* CA-2b · Las familias encendidas de la categoría, solo si su experiencia está encendida (catalog_on): una consulta por la llave de catalog_families. */
+    db().query<{ key: string; name: Bi }>(`select f.key, f.name from categories k join catalog_families f on f.category_id = k.id and f.status = 'on' where k.id = $1 and k.catalog_on order by f.sort, f.key`, [cat])]);
+  const famLista = fl.rows.map((f) => ({ key: f.key, name: { es: f.name.es, en: f.name.en || f.name.es } })), enLista = new Set(famLista.map((f) => f.key));
   const subs = new Map<string, string[]>(), nombre = new Map<string, string>(), familias = new Map<Familia, string[]>();
   for (const x of r.rows) {
     (subs.get(x.es) ?? subs.set(x.es, []).get(x.es)!).push(x.id); nombre.set(x.id, x.n);
-    if (x.fam) (familias.get(x.fam) ?? familias.set(x.fam, []).get(x.fam)!).push(x.id);
+    if (x.fam && enLista.has(x.fam)) (familias.get(x.fam) ?? familias.set(x.fam, []).get(x.fam)!).push(x.id);
   }
   /* Lo que el Super Admin apagó en filter_options (active = false) no se ofrece ni se acepta; lo que no está en esa tabla (oferta, r40) siempre se acepta. */
   const apagados = new Set((await db().query<{ key: string }>(`select key from filter_options where category_id = $1 and not active`, [cat])).rows.map((x) => x.key));
-  return { lang, L: (a, b) => (lang === "es" ? a : b), fs, nombre, subs, activo: (k) => !apagados.has(k), familias };
+  return { lang, L: (a, b) => (lang === "es" ? a : b), fs, nombre, subs, activo: (k) => !apagados.has(k), familias, famLista };
 }
 /* ── Estado de la URL, validado ── */
 export type Sel = Record<string, string[]>;

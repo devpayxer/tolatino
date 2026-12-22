@@ -5,9 +5,9 @@
    hace y pone su precio por tipo de trabajo; nada sale con un precio inventado) y RepairPal (la garantía del taller se ve en su página). */
 import * as UI from "@tolatino/ui";
 import { useState, type ComponentType } from "react";
-import { MARCAS_TALLER, TIPOS_VEH } from "@/lib/catalogo-sub-comun";
+import { MARCAS_TALLER, TIPOS_VEH } from "@/lib/catalogo-auto-comun";
 import { GARANTIAS, marcadas, pide, PREG_ESP, SIGUE_T, subsElegidas, sugeridosDe, TOPE_ALTA, ZONAS, type AutoAlta, type Sigue } from "@/lib/onb/alta-auto-comun";
-import { espEtiqueta } from "@/lib/catalogo-sub-comun";
+import { espEtiqueta } from "@/lib/catalogo-auto-comun";
 import { durL, needZone, opOf, type Borrador } from "./logica";
 import { K } from "./PasosBC";
 import { tec } from "@/lib/tec";
