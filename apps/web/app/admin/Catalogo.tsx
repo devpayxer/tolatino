@@ -161,7 +161,7 @@ export function Catalogo({ d }: { d: DatosCatalogo }) {
     const ordenActs = (i: number, n: number, nombre: string, mover: (dir: 1 | -1, m: string) => Promise<ResAdm>) => [
       ...(i > 0 ? [{ l: E2("Subir", "Up"), onClick: () => setConf({ titulo: E2(`Subir «${nombre}»`, `Move “${nombre}” up`), cta: E2("Cambiar el orden", "Change the order"), nota: "interna", hacer: (m) => mover(-1, m) }) }] : []),
       ...(i < n - 1 ? [{ l: E2("Bajar", "Down"), icon: "chevronDown", onClick: () => setConf({ titulo: E2(`Bajar «${nombre}»`, `Move “${nombre}” down`), cta: E2("Cambiar el orden", "Change the order"), nota: "interna", hacer: (m) => mover(1, m) }) }] : [])];
-    const nSin = c.piden.filter((x) => !x.estados.length).length;
+    const nAb = c.piden.filter((x) => x.control === "abogado").length, nPide = c.piden.length - nAb, nSin = c.piden.filter((x) => x.control === "permiso" && !x.estados.length).length;
     const expBloques: Bloque[] = [
       { type: "group", k: E2("EXPERIENCIA POR SUBCATEGORÍA", "EXPERIENCE BY SUBCATEGORY") },
       // CA-7a, porción H (H2) · Cargada y apagada: solo el equipo la ve. Se revisa entera aquí antes de encenderla.
@@ -175,8 +175,9 @@ export function Catalogo({ d }: { d: DatosCatalogo }) {
             nota: "interna", hacer: (m) => catExperiencia(c.id, false, m) })
           : () => setConf({ titulo: E2(`Encender la experiencia por subcategoría de ${c.es}`, `Turn on the experience by subcategory for ${cN}`), cta: E2("Encender", "Turn on"), 
             sub: E2(`Afecta a ${nNeg(negCat)}: cada subcategoría con perfil usa su botón, sus formas de cobrar y sus sugeridos, y sin precio no se vende. Hace falta al menos una familia encendida y un perfil.`, `Affects ${nNeg(negCat)}: each subcategory with a profile uses its button, its ways to charge and its suggestions, and nothing sells without a price. It needs at least one family on and one profile.`)
-              + (c.piden.length ? E2(` ${c.piden.length === 1 ? "1 subcategoría entera empieza" : `${c.piden.length} subcategorías enteras empiezan`} a pedir permiso para lo que se cree desde ahora${nSin ? `; ${nSin === 1 ? "1 no tiene" : `${nSin} no tienen`} regla en ningún estado y nadie podrá vender ahí algo nuevo.` : "."}`,
-                ` ${c.piden.length === 1 ? "1 whole subcategory starts" : `${c.piden.length} whole subcategories start`} requiring a permit for what is created from now on${nSin ? `; ${nSin === 1 ? "1 has" : `${nSin} have`} no rule in any state and nobody will be able to sell anything new there.` : "."}`) : ""),
+              + (nPide ? E2(` ${nPide === 1 ? "1 subcategoría entera empieza" : `${nPide} subcategorías enteras empiezan`} a pedir permiso para lo que se cree desde ahora${nSin ? `; ${nSin === 1 ? "1 no tiene" : `${nSin} no tienen`} regla en ningún estado y nadie podrá vender ahí algo nuevo.` : "."}`,
+                ` ${nPide === 1 ? "1 whole subcategory starts" : `${nPide} whole subcategories start`} requiring a permit for what is created from now on${nSin ? `; ${nSin === 1 ? "1 has" : `${nSin} have`} no rule in any state and nobody will be able to sell anything new there.` : "."}`) : "")
+              + (nAb ? E2(` ${nAb === 1 ? "1 subcategoría la revisa un abogado y se queda" : `${nAb} subcategorías las revisa un abogado y se quedan`} fuera: no se agrega y lo nuevo no sale.`, ` ${nAb === 1 ? "1 subcategory is under legal review and stays" : `${nAb} subcategories are under legal review and stay`} out: it can’t be added and anything new doesn’t show.`) : ""),
             nota: "interna", hacer: (m) => catExperiencia(c.id, true, m) }) }] },
       { type: "group", k: `${E2("FAMILIAS", "FAMILIES")} · ${famOn}/${c.familias.length}` },
       { type: "note", tone: "info", icon: "grid", t: E2("Cada perfil elige una familia encendida de su categoría. Una familia que usa algún perfil no se apaga; nada se borra.", "Each profile picks a family that is on in its category. A family a profile uses can’t be turned off; nothing is deleted.") },
@@ -235,13 +236,14 @@ export function Catalogo({ d }: { d: DatosCatalogo }) {
           acts: d.puede ? [{ l: E2("Separar", "Split"), v: "action", icon: "check", onClick: () => setConf({ titulo: E2(`¿Separar «${s.es}»?`, `Split “${sN(s)}”?`), sub: E2(`Vuelve a los ${s.n} ${s.n === 1 ? "negocio" : "negocios"} que la tenían y sus sinónimos vuelven como estaban.`, `It goes back to the ${nNeg(s.n)} that had it and its synonyms go back as they were.`), cta: E2("Separar", "Split"), nota: "interna", hacer: (m) => subSeparar(s.id, m) }) }] : undefined,
         })) }]} /> : null}
         <PanelBloques bloques={expBloques} />
-        {/* CA-7a (P3) · Las subcategorías enteras que piden permiso, cuál y si algún estado lo puede comprobar; con la categoría apagada, que empezará al encenderla. */}
-        {c.piden.length ? <PanelBloques bloques={[{ type: "group", k: `${E2("SUBCATEGORÍAS QUE PIDEN PERMISO", "SUBCATEGORIES THAT NEED A PERMIT")} · ${c.piden.length}` },
-          ...(!c.catalogOn || nSin ? [{ type: "note", tone: nSin ? "warn" : "info", icon: "law", t: [c.catalogOn ? "" : E2("La categoría está apagada: hoy no se pide a nadie. Al encenderla, lo ya publicado sigue y lo nuevo pide el permiso.", "The category is off: nobody is asked for it today. Once it is on, what is already listed stays and anything new needs the permit."),
+        {/* CA-7a (P3) · Las subcategorías enteras con control: qué permiso piden y si algún estado lo puede comprobar, o por qué las revisa un abogado; con la categoría apagada, que empezará al encenderla. */}
+        {c.piden.length ? <PanelBloques bloques={[{ type: "group", k: `${E2("SUBCATEGORÍAS CON CONTROL", "SUBCATEGORIES WITH A CONTROL")} · ${c.piden.length}` },
+          ...(!c.catalogOn || nSin ? [{ type: "note", tone: nSin ? "warn" : "info", icon: "law", t: [c.catalogOn ? "" : E2("La categoría está apagada: hoy no se pide a nadie. Al encenderla, lo ya publicado sigue; lo nuevo pide el permiso y lo que revisa un abogado no se agrega.", "The category is off: nobody is asked for it today. Once it is on, what is already listed stays; anything new needs the permit and what is under legal review can’t be added."),
             nSin ? E2(`${nSin === 1 ? "1 no tiene" : `${nSin} no tienen`} regla en ningún estado. Las reglas se agregan en Permisos por estado.`, `${nSin === 1 ? "1 has" : `${nSin} have`} no rule in any state. Rules are added in Permits by state.`) : ""].filter(Boolean).join(" ") } as Bloque] : []),
           { type: "rows", cols: desk ? "repeat(auto-fill,minmax(420px,1fr))" : undefined, items: c.piden.map((x) => ({
-            key: x.sub, icon: "law", t: en ? x.en : x.es, onClick: () => ir({ s: x.sub }), s: `${permisoL(x.permiso, en)}. ${dondeSeComprueba(x.estados, E2, en)}`,
-            ...(x.estados.length ? {} : desk ? { tag: E2("SIN REGLA", "NO RULE"), tone: "ink" as const } : { m: E2("SIN REGLA", "NO RULE"), mFg: "var(--tl-ink)" }) })) }]} /> : null}
+            key: x.sub, icon: x.control === "abogado" ? "lock" : "law", t: en ? x.en : x.es, onClick: () => ir({ s: x.sub }),
+            s: x.control === "abogado" ? (x.motivo ? (en ? x.motivo.en || x.motivo.es : x.motivo.es) : "") : `${permisoL(x.permiso ?? "", en)}. ${dondeSeComprueba(x.estados, E2, en)}`,
+            ...(x.control === "permiso" && x.estados.length ? {} : ((r: string) => (desk ? { tag: r, tone: "ink" as const } : { m: r, mFg: "var(--tl-ink)" }))(x.control === "abogado" ? controlTag("abogado", E2) : E2("SIN REGLA", "NO RULE"))) })) }]} /> : null}
         {/* CA-7a · Lo que la lista trae apagado, con su motivo a la vista: abre su subcategoría. */}
         {c.apagados.length ? <PanelBloques bloques={[{ type: "group", k: `${E2("SUGERIDOS APAGADOS", "SUGGESTIONS THAT ARE OFF")} · ${c.apagados.length}` },
           { type: "rows", cols: desk ? "repeat(auto-fill,minmax(420px,1fr))" : undefined, items: c.apagados.map((x) => ({

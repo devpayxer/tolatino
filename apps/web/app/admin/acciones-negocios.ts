@@ -219,7 +219,7 @@ export async function especialidadesCambiar(id: string, subs: string[], motivo: 
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   return hacer(id, "editar", motivo, async (c, s, b, m) => {
     const x = (await c.query<{ cat: string; subs: string[] }>(`select category_id as cat, subcategory_ids as subs from businesses where id = $1`, [b.id])).rows[0]!;
-    const v = await validarEspecialidades(c, x.cat, subs);
+    const v = await validarEspecialidades(c, x.cat, subs, x.subs);
     if (!v.ok) return E2(v.es, v.en);
     if (v.ids.join(",") === x.subs.join(",")) return E2("Ya tiene esas especialidades en ese orden.", "It already has those specialties in that order.");
     const nombres = async (ids: string[]) => ids.length ? (await c.query<{ n: string }>(`select string_agg(s.name->>'es', ' · ' order by array_position($1::text[], s.id)) as n from subcategories s where s.id = any($1::text[])`, [ids])).rows[0]!.n : "";

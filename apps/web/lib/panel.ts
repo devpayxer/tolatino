@@ -176,7 +176,7 @@ export async function datosPanel(acc: Acceso, lang: Lang) {
     // 9n-23 · En la vista del equipo, «Tus negocios» es solo este (los de la persona del equipo no tienen nada que hacer aquí).
     acc.soloVer ? Promise.resolve([]) : misNegocios(acc.yo.id),
     pag ? licenciasDe(id) : Promise.resolve([]),
-    !pag ? nada : db().query<{ key: string; title: Bi }>(`select key, title from license_kinds where category_id = $1 and not alcohol order by sort`, [b.cat]),
+    !pag ? nada : db().query<{ key: string; title: Bi }>(`select k.key, k.title from license_kinds k join license_kind_categories kc on kc.kind = k.key where kc.category_id = $1 and not k.alcohol order by k.sort`, [b.cat]),
     pag || cat ? permisosDe(id) : Promise.resolve(SIN_PERMISOS), // CA-7a · los permisos que piden sus servicios y cuáles no salen por eso (lib/permisos-negocio.ts); con «Lo que vendes» solo viajan los que no salen
   ]);
   // CA-7a · «Tus licencias» es de toda categoría que tenga alguna que pedir: las de su catálogo (las de un estado, solo en ese estado), las que piden sus servicios, las de su

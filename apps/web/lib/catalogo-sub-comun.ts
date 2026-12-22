@@ -45,6 +45,7 @@ export const PERMISO_ETIQ: Record<string, Bi2> = {
   alimentos: { es: "Licencia de alimentos", en: "Food license" },
   licencia_transporte_pasajeros: { es: "Permiso de transporte de pasajeros", en: "Passenger transportation permit" },
   certificado_dron_faa: { es: "Certificado de piloto de dron FAA", en: "FAA remote pilot certificate" },
+  autoridad_corredor_fmcsa: { es: "Autoridad de corredor de carga (FMCSA)", en: "Freight broker authority (FMCSA)" },
 };
 /* Marcas informativas de un sugerido (service_templates.marks), en claro: cada categoría trae las suyas (lib/marcas/<categoría>.ts) y son las de catalog_marks (0535). */
 export { MARCA_ETIQ } from "./marcas/indice";

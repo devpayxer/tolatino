@@ -25,10 +25,13 @@ const cabe = async (p, d) => ok(await p.evaluate(() => document.documentElement.
 const TPL = sql(`select id || '|' || (name->>'es') from service_templates where subcategory_id = '${SUB}' and key = 'timbre_con_video'`).split('|'), TPL2 = sql(`select name->>'es' from service_templates where subcategory_id = '${SUB}' and key = 'instalacion_de_camaras_de_seguridad'`);
 const antes = { on: sql(`select catalog_on from categories where id = 'NEG-HOGAR'`) === 't', subs: sql(`select subcategory_ids from businesses where id = '${NEG}'`), ciudad: sql(`select city_id from businesses where id = '${NEG}'`), fv: sql(`select filter_values from businesses where id = '${NEG}'`) };
 const NPRUEBA = 'Timbre con video de prueba';
+// C-0a · Una subcategoría de abogado y sin experiencia propia; al terminar queda con el motivo que tenía.
+const AB = 'NEG-BELL-22', motivoAb = sql(`select reason from subcategory_controls where subcategory_id = '${AB}'`);
+const dejaAb = () => sql(`insert into subcategory_controls (subcategory_id, control, reason) values ('${AB}', 'abogado', $j$${motivoAb}$j$::jsonb) on conflict (subcategory_id) do update set control = 'abogado', license_need = null, reason = excluded.reason, control_grace_until = null`);
 const quita = () => sql(`delete from queue_items where queue = 'lic' and subject_id in (select id::text from licenses where kind = '${KIND}');
   delete from licenses where kind = '${KIND}'; delete from license_rules where license_class = '${CLASE}'; delete from license_kind_categories where kind = '${KIND}'; delete from license_kinds where key = '${KIND}';
   delete from items where business_id = '${NEG}' and name->>'es' = '${NPRUEBA}'; update service_templates set status = 'off' where license_need = '${CLASE}';
-  update subcategory_profiles set control = 'normal', license_need = null, control_at = null, control_grace_until = null where subcategory_id = '${SUB}';
+  delete from subcategory_controls where subcategory_id = '${SUB}';
   update businesses set city_id = '${antes.ciudad}', subcategory_ids = '${antes.subs}', filter_values = '${antes.fv}' where id = '${NEG}'; delete from cities where id = 'nj-prueba'; update categories set catalog_on = ${antes.on} where id = 'NEG-HOGAR'`);
 
 async function hastaD1(p, tel, sub, nombre) { // como hogar-catalogo.cjs
@@ -97,21 +100,36 @@ async function hastaD1(p, tel, sub, nombre) { // como hogar-catalogo.cjs
     await a.goto(`${B}/admin/catalogo?tab=perm`); await contiene(a, NOMBRE); await cambia('¿Por qué se enciende la regla de Pensilvania?', 'Encender'); ok(await espera(() => sql(`select status from license_rules where kind = '${KIND}'`) === 'on') && await enFicha(), 'encendida, vuelve');
     ok(Number(sql(`select count(*) from audit_entries where action like 'catalogo.permiso.regla_%' and reason = 'Motivo de la prueba'`)) >= 2, 'las dos con motivo en la auditoría');
     await v(a.getByRole('button', { name: 'Agregar regla' })).click(); ok(await contiene(a, 'AGREGAR UNA REGLA'), 'agregar una regla'); await foto(a, 'sa-esc-6-agregar-regla');
-    for (const [d] of DISP) { a = P[d + 'A']; await a.goto(`${B}/admin/catalogo?c=NEG-HOGAR&s=${SUB}`); ok(await contiene(a, 'PERMISO DE LA SUBCATEGORÍA'), `${d}: el control de la subcategoría entera`); await cabe(a, d); await foto(a, `sa-${d}-7-subcategoria`, 'PERMISO DE LA SUBCATEGORÍA'); }
-    await v(a.getByRole('button', { name: 'Pedir permiso en toda la subcategoría' })).click(); await v(a.getByText('Pide permiso', { exact: true })).click(); await v(a.getByText('Licencia de instalador de sistemas de seguridad', { exact: true })).click();
+    for (const [d] of DISP) { a = P[d + 'A']; await a.goto(`${B}/admin/catalogo?c=NEG-HOGAR&s=${SUB}`); ok(await contiene(a, 'CONTROL DE LA SUBCATEGORÍA'), `${d}: el control de la subcategoría entera`); await cabe(a, d); await foto(a, `sa-${d}-7-subcategoria`, 'CONTROL DE LA SUBCATEGORÍA'); }
+    await v(a.getByRole('button', { name: 'Poner un control a toda la subcategoría' })).click(); await v(a.getByText('Pide permiso', { exact: true })).click(); await v(a.getByText('Licencia de instalador de sistemas de seguridad', { exact: true })).click();
     await v(a.getByPlaceholder('MM/DD/AAAA')).pressSequentially(f); await cabe(a, 'control'); await foto(a, 'sa-esc-8-control'); await v(a.getByRole('button', { name: 'Cambiar el control' })).click(); await v(a.locator('textarea')).fill('Motivo de la prueba'); await v(a.getByRole('button', { name: 'Cambiar', exact: true }).last()).click();
-    ok(await espera(() => sql(`select control || license_need || (control_grace_until > now() + interval '299 days') from subcategory_profiles where subcategory_id = '${SUB}'`) === `permiso${CLASE}true`), 'la subcategoría entera pide el permiso, con su plazo'); ok(await contiene(a, 'Lo publicado antes sigue saliendo hasta el'), 'y la ficha lo dice'); await foto(a, 'sa-esc-9-con-plazo', 'PERMISO DE LA SUBCATEGORÍA');
+    ok(await espera(() => sql(`select control || license_need || (control_grace_until > now() + interval '299 days') from subcategory_controls where subcategory_id = '${SUB}'`) === `permiso${CLASE}true`), 'la subcategoría entera pide el permiso, con su plazo'); ok(await contiene(a, 'Lo publicado antes sigue saliendo hasta el'), 'y la ficha lo dice'); await foto(a, 'sa-esc-9-con-plazo', 'CONTROL DE LA SUBCATEGORÍA');
     // Con la categoría apagada: qué subcategorías lo pedirán al encenderla, si algún estado lo comprueba y el aviso antes de encender.
     sql(`update categories set catalog_on = false where id = 'NEG-HOGAR'; update license_rules set status = 'off' where kind = '${KIND}'`);
     for (const [d] of DISP) {
       a = P[d + 'A']; if (d === 'esc') sql(`update license_rules set status = 'on' where kind = '${KIND}'`);
-      await a.goto(`${B}/admin/catalogo?c=NEG-HOGAR`); ok(await contiene(a, 'SUBCATEGORÍAS QUE PIDEN PERMISO') && await contiene(a, 'hoy no se pide a nadie'), `${d}: apagada, dice cuáles pedirán permiso al encenderla`);
-      ok(await contiene(a, d === 'tel' ? 'Ningún estado tiene regla todavía' : 'Se comprueba en: Pensilvania'), `${d}: y si algún estado lo puede comprobar`); await cabe(a, d); await foto(a, `sa-${d}-10-piden`, 'SUBCATEGORÍAS QUE PIDEN PERMISO');
+      await a.goto(`${B}/admin/catalogo?c=NEG-HOGAR`); ok(await contiene(a, 'SUBCATEGORÍAS CON CONTROL') && await contiene(a, 'hoy no se pide a nadie'), `${d}: apagada, dice cuáles pedirán permiso al encenderla`);
+      ok(await contiene(a, d === 'tel' ? 'Ningún estado tiene regla todavía' : 'Se comprueba en: Pensilvania'), `${d}: y si algún estado lo puede comprobar`); await cabe(a, d); await foto(a, `sa-${d}-10-piden`, 'SUBCATEGORÍAS CON CONTROL');
       await v(a.getByText('Experiencia por subcategoría', { exact: true })).locator('xpath=ancestor::*[.//*[@role="switch"]][1]').getByRole('switch').first().click();
       ok(await contiene(a, 'a pedir permiso para lo que se cree desde ahora') && (await texto(a)).includes('1 no tiene regla en ningún estado y nadie podrá vender') === (d === 'tel'), `${d}: antes de encender avisa, también de las que quedan sin regla`); await foto(a, `sa-${d}-11-encender`);
     }
     await v(a.locator('textarea')).fill('Motivo de la prueba'); await v(a.getByRole('button', { name: 'Encender', exact: true }).last()).click();
     ok(await espera(() => sql(`select catalog_on from categories where id = 'NEG-HOGAR'`) === 't') && sql(`select after->>'subcategorias_con_permiso' || '/' || (after->>'sin_regla_en_ningun_estado') from audit_entries where action = 'catalogo.cat.experiencia_encender' order by id desc limit 1`) === '1/0', 'encendida, con la cuenta en la auditoría');;
+
+    console.log('3b · Una subcategoría que revisa un abogado (C-0a), sin experiencia propia');
+    const ctlAb = () => sql(`select control || '|' || coalesce(control_at::text, '') from subcategory_controls where subcategory_id = '${AB}'`), motivo = JSON.parse(motivoAb), NUEVO_ES = 'Motivo de prueba en español';
+    for (const [d] of DISP) { a = P[d + 'A'];
+      await a.goto(`${B}/admin/catalogo?c=NEG-BELL`); ok(await contiene(a, 'SUBCATEGORÍAS CON CONTROL') && await contiene(a, motivo.es.slice(0, 40)), `${d}: Belleza la lista con su motivo`); await cabe(a, d); await foto(a, `sa-${d}-12-abogado-lista`, 'SUBCATEGORÍAS CON CONTROL');
+      await a.goto(`${B}/admin/catalogo?c=NEG-BELL&s=${AB}`); ok(await contiene(a, 'CONTROL DE LA SUBCATEGORÍA') && await contiene(a, motivo.es) && await contiene(a, 'esta subcategoría se queda apagada'), `${d}: su ficha dice que la revisa un abogado y por qué`); await cabe(a, d); await foto(a, `sa-${d}-13-abogado`, 'CONTROL DE LA SUBCATEGORÍA'); }
+    a = P.telA; await v(a.getByRole('button', { name: 'Cambiar el control o el plazo' })).click(); await v(a.getByText('Normal', { exact: true })).click(); await v(a.getByRole('button', { name: 'Cambiar el control', exact: true })).click();
+    await contiene(a, 'Cambiar el control de'); await v(a.locator('textarea')).fill('Motivo de la prueba'); await foto(a, 'sa-tel-14-quitar'); await v(a.getByRole('button', { name: 'Cambiar', exact: true }).last()).click();
+    ok(await espera(() => ctlAb() === '') && await contiene(a, 'Esta subcategoría entera no tiene control'), 'quitarla con su motivo la deja sin control');
+    await v(a.getByRole('button', { name: 'Poner un control a toda la subcategoría' })).click(); await v(a.getByText('Lo revisa un abogado', { exact: true })).click();
+    await v(a.getByLabel('POR QUÉ · ESPAÑOL', { exact: true })).fill(NUEVO_ES); ok(await v(a.getByRole('button', { name: 'Cambiar el control', exact: true })).isDisabled(), 'sin su motivo en inglés no se puede poner');
+    await v(a.getByLabel('POR QUÉ · INGLÉS', { exact: true })).fill('Test reason in English'); await cabe(a, 'control de abogado'); await foto(a, 'sa-tel-15-poner'); await v(a.getByRole('button', { name: 'Cambiar el control', exact: true })).click();
+    await contiene(a, 'Cambiar el control de'); await a.locator('textarea').last().fill('Motivo de la prueba'); await v(a.getByRole('button', { name: 'Cambiar', exact: true }).last()).click();
+    ok(await espera(() => ctlAb() === 'abogado|') && await contiene(a, NUEVO_ES), 'y ponerla otra vez, con los dos');
+    ok(Number(sql(`select count(*) from audit_entries where action = 'catalogo.sub.control' and target_id = '${AB}' and reason = 'Motivo de la prueba'`)) >= 2, 'las dos, en la auditoría');
 
     console.log('4 · Fuera de Pensilvania');
     sql(`insert into cities select (jsonb_populate_record(c, '{"id":"nj-prueba","state":"NJ","status":"on"}')).* from cities c where c.id = '${antes.ciudad}'; update businesses set city_id = 'nj-prueba' where id = '${NEG}'`);
@@ -126,5 +144,5 @@ async function hastaD1(p, tel, sub, nombre) { // como hogar-catalogo.cjs
       const t = (await n.locator('[data-screen-label^="ONB-NEG-D1"]').first().innerText()).replace(/\s+/g, ' '); ok(t.includes('PIDE PERMISO') && t.includes('Necesitas: '), `${d}: el sugerido dice qué permiso pide`); await cabe(n, `alta ${d}`); await foto(n, `${d}-9-alta`, 'PIDE PERMISO'); await n.context().close(); }
     ok(!err.length, `sin errores de página (${err.slice(0, 2).join(' | ')})`);
     console.log('PERMISOS-GESTION en verde');
-  } catch (e) { for (const [k, p] of Object.entries(P)) await p.screenshot({ path: path.join(CAP, `fallo-${k}.png`) }).catch(() => {}); throw e; } finally { await br.close().catch(() => {}); quita(); }
+  } catch (e) { for (const [k, p] of Object.entries(P)) await p.screenshot({ path: path.join(CAP, `fallo-${k}.png`) }).catch(() => {}); throw e; } finally { await br.close().catch(() => {}); quita(); dejaAb(); }
 })().catch((e) => { console.error(e); process.exit(1); });
