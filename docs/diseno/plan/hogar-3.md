@@ -63,6 +63,15 @@ la ley, con su mismo diseño) · `publica/acciones.ts`, `logica.ts`, `Publica.ts
 No toco: `lib/oficios*.ts`, `lib/onb/alta-catalogo.ts`, `packages/db/catalogo/hogar.json`, `lib/catalogo-kinds.ts`, `n/[id]/Oficios.tsx`, `CatalogoSub.tsx`, `acciones-catalogo-sub.ts` ni el bloque de Hogar de `contenido.sql`.
 Los comunes (`guardianes/run.mjs`, `mapa-de-datos.json`, `reparto.json`, cadenas del CMS): cada quien añade su bloque y el generado se vuelve a generar al juntar.
 
+## Acordado con Auto y Hogar (23 dic)
+- Sí al reparto. Los enganches los pongo yo cuando Auto suelte cada archivo: `Estado.tsx`, `panel/Citas.tsx` y `citas-negocio.ts`, tras la subida del plazo (el aviso de «cambió quién va» sale después del commit, nunca dentro de la
+  transacción); `presupuestos/`, `pre/[num]`, `solicitudes.ts` y `panel/Oficios.tsx`, tras H-2a. En `FichaNueva.tsx` los dos ponemos líneas y al juntar se conservan.
+- El disparador de la garantía nunca impide guardar la cita: sin servicio o con error, la cita entra sin garantía. Solo `kind = 'appointment'` con `rubro = 'hogar'`. La visita de regreso sin cargo (`details.warr`) no estrena garantía: sigue la del
+  trabajo original.
+- `declaro` acepta muchos negocios a la vez (arreglo de ids), una sola consulta.
+- Productos está subiendo cambios en `lib/licencias*.ts`, `permisos-negocio.ts`, `lib/ficha.ts`, `Ficha.tsx` y `N360.tsx`: no los abro hasta que esa subida esté en `main` y la haya juntado aquí.
+- Qué pasa cuando vence una licencia **verificada** lo mira Pendientes, en todas las categorías: esa parte no se escribe aquí sin acordarlo. Lo de aquí es solo la fecha de lo **declarado** (regla 3).
+
 ## Piezas
 1. Base y `lib/confianza.ts` (Opus; revisión de otro modelo en dos miradas: permisos y datos; garantía y carreras) · 2. Panel · 3. Ficha y filtros · 4. Alta · 5. Seguridad y quién va (Opus, revisada) · 6. Super Admin y ayuda · 7. Enganches con Auto, capturas y una
 verificación. De la 2 a la 4 pueden ir a la vez, con 3 ayudantes como mucho.
