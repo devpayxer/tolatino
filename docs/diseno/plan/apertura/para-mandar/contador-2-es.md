@@ -30,7 +30,7 @@ Además de comida y tiendas, se cobran eventos privados, rentas, viajes y clases
 
 **Hoy:** El evento privado en un restaurante aplica 6 % a todo. Las clases, los viajes, las rentas y las fiestas van sin impuesto.
 
-**Según la respuesta:** Cargamos una regla por tipo. Lo que no tenga regla no se cobra en la app.
+**Según la respuesta:** Construimos la regla de cada tipo. Lo que siga sin regla no se cobrará en la app al abrir.
 
 ### 11. Apartar y pagar en partes
 
@@ -38,9 +38,9 @@ El cliente aparta un artículo, paga en cuotas y lo recoge al final.
 
 **Pregunta:** ¿Cuándo se cobra el impuesto: en cada cuota, en la última o al recoger? ¿Paga impuesto el cargo por cancelar?
 
-**Hoy:** Las cuotas se cobran sin impuesto.
+**Hoy:** En pruebas, una tienda ya puede ofrecerlo; las cuotas se cobran sin impuesto.
 
-**Según la respuesta:** Lo sumamos donde usted diga. Hasta entonces no se enciende.
+**Según la respuesta:** Lo sumamos donde usted diga. Hasta entonces no se abre al público.
 
 ### 12. Ventas a otros estados
 
@@ -48,9 +48,9 @@ Una tienda puede enviar un paquete fuera de Pensilvania.
 
 **Pregunta:** ¿Desde cuándo debe To'Latino registrarse en otro estado, y qué tasa se usa? ¿Conviene abrir solo con envíos dentro de Pensilvania?
 
-**Hoy:** Un envío a otro estado se cobra sin impuesto. No hay tasas cargadas de otros estados.
+**Hoy:** En pruebas, un envío a otro estado se cobra sin impuesto. No hay tasas cargadas de otros estados.
 
-**Según la respuesta:** Abrimos solo los estados que usted confirme.
+**Según la respuesta:** Construimos el límite y enviamos solo a los estados que usted confirme. Hasta tener su tasa, no se vende a ese estado.
 
 ### 13. Alcohol
 
@@ -74,11 +74,11 @@ La ficha de un carro muestra un total estimado. La venta se hace en el dealer.
 
 ### 15. Reportes de cada mes
 
-El panel de administración muestra comisiones, boletos retenidos, devoluciones e impuesto, y los compara con Stripe.
+El panel de administración muestra comisiones, boletos retenidos y devoluciones, y compara los cobros con Stripe. Todavía no suma el impuesto cobrado.
 
 **Pregunta:** ¿Qué reportes necesita, con qué detalle y en qué formato?
 
-**Hoy:** Se ven en pantalla, y las transacciones se exportan en CSV.
+**Hoy:** Se ven en pantalla. El CSV de transacciones trae número, fecha, tipo, negocio, cliente, total y estado; no trae impuesto, comisión ni devoluciones.
 
 **Según la respuesta:** Preparamos la exportación que pida.
 
@@ -94,9 +94,9 @@ En una segunda etapa, To'Latino pagaría a repartidores independientes por entre
 
 **Según la respuesta:** Activamos los formularios antes de encenderlo.
 
-### 17. Premio al vecino que trae un negocio
+### 17. Premio al promotor que trae un negocio
 
-Un vecino recibe $10 cuando el negocio que trajo llega a 5 pedidos o citas.
+Un promotor, nombrado por nuestro equipo, recibe $10 cuando un negocio que se publicó con su código llega a 5 pedidos o citas.
 
 **Pregunta:** ¿Qué datos hay que pedirle y qué se reporta?
 
@@ -106,10 +106,10 @@ Un vecino recibe $10 cuando el negocio que trajo llega a 5 pedidos o citas.
 
 ### 18. Renta de silla y comisiones en salones
 
-La app calcula lo que cada estilista debe o gana. El dueño paga por fuera.
+La app guarda la renta de la silla o el porcentaje, pero no calcula lo que cada estilista debe o gana. El dueño paga por fuera.
 
 **Pregunta:** Si algún día To'Latino cobrara la renta o repartiera comisiones, ¿qué registros y formularios haría falta?
 
-**Hoy:** No se cobra ni se reparte nada.
+**Hoy:** To'Latino no cobra la renta ni reparte comisiones. Quien renta una silla puede conectar su cuenta y recibir ahí los depósitos de sus citas.
 
 **Según la respuesta:** Se queda así hasta su respuesta.

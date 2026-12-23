@@ -26,9 +26,9 @@ Stores and restaurants sell through the app by card (Stripe). We read, only in a
 
 ### 2. Company registrations and structure
 
-The company already exists as a Pennsylvania LLC. Its details are sent separately.
+The company already exists as a Pennsylvania LLC. It already has a bank account and a Stripe account. Its details are sent separately.
 
-**Question:** Which tax registrations are missing before the first charge (sales tax license, withholding, local ones in the five cities)? Should the LLC change how it is taxed?
+**Question:** Is the federal tax number (EIN) still missing? Which other tax registrations are missing before the first charge (sales tax license, withholding, local ones in the five cities)? Should the LLC change how it is taxed?
 
 **Today:** We have no record of any tax registration beyond the formation.
 
@@ -36,23 +36,23 @@ The company already exists as a Pennsylvania LLC. Its details are sent separatel
 
 ### 3. Food, delivery, service fee and tip
 
-An order may carry delivery, a service fee (8%, between $0.99 and $4.99), a small-order fee ($2) and a tip.
+An order may carry delivery, a service fee (8%, between $0.99 and $4.99), a small-order fee ($2, under $12) and a tip.
 
 **Question:** Which ones are taxable, and does it change if the business or DoorDash delivers? Is takeout the same as dining in? What about a mandatory gratuity? Is there a local tax in any of the five cities?
 
-**Today:** Only the dish is taxed: 6% or nothing, by the item's class or as marked by the business. The other charges carry no tax. The service fee is off.
+**Today:** Only the dish is taxed: 6% or nothing, by the item's class or as marked by the business. The other charges carry no tax. The service fee and the small-order fee are built and in testing, only on card orders.
 
-**Depending on the answer:** We change the rule for each charge. It is a dated data value.
+**Depending on the answer:** The rate for each item class is changed as data, with an effective date. If delivery, a fee or the tip is taxable, we build that before charging.
 
 ### 4. Food, stores and markets: what is taxable
 
 Each catalog product has a tax class: groceries, prepared food, sugary drinks, clothing, general and exempt.
 
-**Question:** Are our classes correct, and who keeps them up to date? Which class applies to the 262 doubtful products (98 food, 33 markets, 131 stores), sent as a separate list? Is an EBT purchase taxable?
+**Question:** Are our classes correct, and who keeps them up to date? Which class applies to the 262 doubtful products (98 food, 33 markets, 131 stores), listed in the attachment? Is an EBT purchase taxable?
 
 **Today:** A doubtful product, or one without a rate, is not sold. EBT is charged only at the store's register.
 
-**Depending on the answer:** We mark each class as confirmed and the 262 can be sold.
+**Depending on the answer:** We mark each class as confirmed and tax no longer blocks the 262. Of those, 42 stay off for another reason: a license, the attorney's review or a missing feature.
 
 ### 5. Car and home repairs
 
@@ -70,13 +70,13 @@ Stripe processes payments with one connected account per business. Some refunds 
 
 **Question:** Who issues the 1099-K: Stripe or To'Latino? What annual summary should the business receive, and how are the deductions recorded?
 
-**Today:** To'Latino issues no forms. Stripe asks for and keeps the tax number. Today To'Latino pays lost disputes. Deducting them from the business's next payouts is approved but not built.
+**Today:** To'Latino issues no forms. Stripe asks for and keeps the tax number. Today To'Latino pays lost disputes, except for event tickets, where they are deducted from the organizer's payout. Deducting them from the business's next payouts is approved but not built, with exceptions: To'Latino will pay the bank fee, those that are its own or DoorDash's fault, those with proven delivery and those of a business with no balance.
 
 **Depending on the answer:** We turn on the forms in Stripe and prepare the summary.
 
 ### 7. Event tickets
 
-To'Latino charges for the ticket, holds the money and pays the organizer the following Tuesday, minus 5% + $1.
+To'Latino charges for the ticket, holds the money and pays the organizer the Tuesday after the event date, minus 5% + $1 per ticket.
 
 **Question:** Is that money a liability until it is paid, with only the commission as our income? What is reported for each organizer? If there is an amusement or sales tax, who remits it?
 
@@ -114,7 +114,7 @@ Besides food and stores, the app charges for private events, rentals, trips and 
 
 **Today:** Private events at a restaurant apply 6% to everything. Classes, trips, rentals and parties carry no tax.
 
-**Depending on the answer:** We load a rule per type. Whatever has no rule is not charged in the app.
+**Depending on the answer:** We build the rule for each type. Whatever still has no rule will not be charged in the app at opening.
 
 ### 11. Layaway
 
@@ -122,9 +122,9 @@ The customer sets an item aside, pays in installments and picks it up at the end
 
 **Question:** When is the tax charged: on each installment, the last one or at pickup? Is the cancellation charge taxable?
 
-**Today:** Installments are charged without tax.
+**Today:** In testing, a store can already offer it; installments are charged without tax.
 
-**Depending on the answer:** We add it where you say. Until then it is not turned on.
+**Depending on the answer:** We add it where you say. Until then it is not opened to the public.
 
 ### 12. Sales to other states
 
@@ -132,9 +132,9 @@ A store can ship a package outside Pennsylvania.
 
 **Question:** When must To'Latino register in another state, and which rate applies? Should we open with shipping inside Pennsylvania only?
 
-**Today:** A shipment to another state is charged without tax. No other state's rates are loaded.
+**Today:** In testing, a shipment to another state is charged without tax. No other state's rates are loaded.
 
-**Depending on the answer:** We open only the states you confirm.
+**Depending on the answer:** We build the limit and ship only to the states you confirm. Until a state's rate is loaded, nothing is sold to it.
 
 ### 13. Alcohol
 
@@ -158,11 +158,11 @@ A car's page shows an estimated total. The sale takes place at the dealer.
 
 ### 15. Monthly reports
 
-The admin panel shows commissions, held tickets, refunds and tax, and compares them with Stripe.
+The admin panel shows commissions, held tickets and refunds, and compares charges with Stripe. It does not yet total the tax collected.
 
 **Question:** Which reports do you need, in what detail and format?
 
-**Today:** They can be viewed on screen, and transactions can be exported to CSV.
+**Today:** They can be viewed on screen. The transactions CSV has number, date, type, business, customer, total and status; it has no tax, commission or refunds.
 
 **Depending on the answer:** We prepare the export you ask for.
 
@@ -178,9 +178,9 @@ In a second stage, To'Latino would pay independent couriers per delivery and mil
 
 **Depending on the answer:** We turn on the forms before enabling it.
 
-### 17. Reward for a neighbor who brings a business
+### 17. Reward for a promoter who brings a business
 
-A neighbor receives $10 when the business they brought reaches 5 orders or appointments.
+A promoter, appointed by our team, receives $10 when a business that signed up with their code reaches 5 orders or appointments.
 
 **Question:** What information must we ask for, and what is reported?
 
@@ -190,10 +190,10 @@ A neighbor receives $10 when the business they brought reaches 5 orders or appoi
 
 ### 18. Chair rental and commissions in salons
 
-The app calculates what each stylist owes or earns. The owner pays outside the app.
+The app stores the chair rent or percentage, but does not calculate what each stylist owes or earns. The owner pays outside the app.
 
 **Question:** If To'Latino ever charged the rent or split commissions, what records and forms would be needed?
 
-**Today:** Nothing is charged or split.
+**Today:** To'Latino does not collect rent or split commissions. A stylist who rents a chair can connect their own account and receive their appointment deposits there.
 
 **Depending on the answer:** It stays that way until you answer.

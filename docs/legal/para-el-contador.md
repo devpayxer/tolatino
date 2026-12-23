@@ -293,7 +293,7 @@ _Para nosotros: plan docs/diseno/plan/doordash-drive.md §4.10 y §2.6; sin lín
 
 **La pregunta.** ¿Lleva impuesto de ventas de Pennsylvania el cargo de entrega que paga el cliente cuando la entrega la hace DoorDash? ¿Y el cargo de servicio al cliente (8 % del subtotal, mínimo $0.99, máximo $4.99, decisión BO)?
 
-**Qué hace hoy To'Latino.** Construido el 11 dic en el entorno de pruebas solo el conector, probado contra un simulador propio; no hay cuenta de DoorDash ni nada encendido. Si el negocio no tiene repartidor propio, el pedido lo lleva un repartidor de DoorDash (Dasher) que To'Latino pide por la API de DoorDash Drive y paga To'Latino. El impuesto del cargo de entrega de un repartidor propio ya se pregunta en C-15; el cargo de servicio se calcula en el servidor y todavía no está encendido.
+**Qué hace hoy To'Latino.** Construido el 11 dic en el entorno de pruebas solo el conector, probado contra un simulador propio; no hay cuenta de DoorDash ni nada encendido. Si el negocio no tiene repartidor propio, el pedido lo lleva un repartidor de DoorDash (Dasher) que To'Latino pide por la API de DoorDash Drive y paga To'Latino. El impuesto del cargo de entrega de un repartidor propio ya se pregunta en C-15; el cargo de servicio está construido y en pruebas, solo en pedidos con tarjeta.
 
 **Qué asumimos.** Que ninguno de los dos lleva impuesto cuando se cobra aparte y separado en el recibo.
 
@@ -664,7 +664,7 @@ _For us: plan docs/diseno/plan/doordash-drive.md §4.10 and §2.6; no LAUNCH lin
 
 **The question.** Does Pennsylvania sales tax apply to the delivery charge the customer pays when DoorDash makes the delivery? And to the customer service charge (8% of the subtotal, minimum $0.99, maximum $4.99, decision BO)?
 
-**What To'Latino does today.** Only the connector was built on Dec 11 in the test environment, tested against our own simulator; there is no DoorDash account and nothing is turned on. If the business has no driver of its own, the order is carried by a DoorDash driver (Dasher) that To'Latino requests through the DoorDash Drive API and To'Latino pays for. The tax on the delivery charge of a business's own driver is already asked in C-15; the service charge is computed on the server and is not turned on yet.
+**What To'Latino does today.** Only the connector was built on Dec 11 in the test environment, tested against our own simulator; there is no DoorDash account and nothing is turned on. If the business has no driver of its own, the order is carried by a DoorDash driver (Dasher) that To'Latino requests through the DoorDash Drive API and To'Latino pays for. The tax on the delivery charge of a business's own driver is already asked in C-15; the service charge is built and in testing, only on card orders.
 
 **What we assume.** That neither carries tax when charged separately and shown separately on the receipt.
 

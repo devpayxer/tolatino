@@ -30,7 +30,7 @@ Besides food and stores, the app charges for private events, rentals, trips and 
 
 **Today:** Private events at a restaurant apply 6% to everything. Classes, trips, rentals and parties carry no tax.
 
-**Depending on the answer:** We load a rule per type. Whatever has no rule is not charged in the app.
+**Depending on the answer:** We build the rule for each type. Whatever still has no rule will not be charged in the app at opening.
 
 ### 11. Layaway
 
@@ -38,9 +38,9 @@ The customer sets an item aside, pays in installments and picks it up at the end
 
 **Question:** When is the tax charged: on each installment, the last one or at pickup? Is the cancellation charge taxable?
 
-**Today:** Installments are charged without tax.
+**Today:** In testing, a store can already offer it; installments are charged without tax.
 
-**Depending on the answer:** We add it where you say. Until then it is not turned on.
+**Depending on the answer:** We add it where you say. Until then it is not opened to the public.
 
 ### 12. Sales to other states
 
@@ -48,9 +48,9 @@ A store can ship a package outside Pennsylvania.
 
 **Question:** When must To'Latino register in another state, and which rate applies? Should we open with shipping inside Pennsylvania only?
 
-**Today:** A shipment to another state is charged without tax. No other state's rates are loaded.
+**Today:** In testing, a shipment to another state is charged without tax. No other state's rates are loaded.
 
-**Depending on the answer:** We open only the states you confirm.
+**Depending on the answer:** We build the limit and ship only to the states you confirm. Until a state's rate is loaded, nothing is sold to it.
 
 ### 13. Alcohol
 
@@ -74,11 +74,11 @@ A car's page shows an estimated total. The sale takes place at the dealer.
 
 ### 15. Monthly reports
 
-The admin panel shows commissions, held tickets, refunds and tax, and compares them with Stripe.
+The admin panel shows commissions, held tickets and refunds, and compares charges with Stripe. It does not yet total the tax collected.
 
 **Question:** Which reports do you need, in what detail and format?
 
-**Today:** They can be viewed on screen, and transactions can be exported to CSV.
+**Today:** They can be viewed on screen. The transactions CSV has number, date, type, business, customer, total and status; it has no tax, commission or refunds.
 
 **Depending on the answer:** We prepare the export you ask for.
 
@@ -94,9 +94,9 @@ In a second stage, To'Latino would pay independent couriers per delivery and mil
 
 **Depending on the answer:** We turn on the forms before enabling it.
 
-### 17. Reward for a neighbor who brings a business
+### 17. Reward for a promoter who brings a business
 
-A neighbor receives $10 when the business they brought reaches 5 orders or appointments.
+A promoter, appointed by our team, receives $10 when a business that signed up with their code reaches 5 orders or appointments.
 
 **Question:** What information must we ask for, and what is reported?
 
@@ -106,10 +106,10 @@ A neighbor receives $10 when the business they brought reaches 5 orders or appoi
 
 ### 18. Chair rental and commissions in salons
 
-The app calculates what each stylist owes or earns. The owner pays outside the app.
+The app stores the chair rent or percentage, but does not calculate what each stylist owes or earns. The owner pays outside the app.
 
 **Question:** If To'Latino ever charged the rent or split commissions, what records and forms would be needed?
 
-**Today:** Nothing is charged or split.
+**Today:** To'Latino does not collect rent or split commissions. A stylist who rents a chair can connect their own account and receive their appointment deposits there.
 
 **Depending on the answer:** It stays that way until you answer.

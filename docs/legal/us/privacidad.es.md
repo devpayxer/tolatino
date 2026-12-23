@@ -1,13 +1,13 @@
 # Privacidad
 
-_Clave: privacidad. Jurisdicción: us. Idioma: es. Fecha del texto: 14 dic 2026. Estado del texto: BORRADOR — pendiente de revisión legal._
+_Clave: privacidad. Jurisdicción: us. Idioma: es. Fecha del texto: 23 dic 2026. Estado del texto: BORRADOR — pendiente de revisión legal._
 
 Qué datos guarda To'Latino, para qué, con quién se comparten, cuánto tiempo se guardan y lo que puedes hacer con ellos. Más abajo, cada dato y lo que pasa con él al borrar tu cuenta salen de la lista real de lo que guardamos.
 
 ## Lo que cambió
 - Primera versión: sale del inventario de datos y del mapa de lo que se exporta y se borra.
 - Corregido: fotos dudosas reducidas a Anthropic; se nombran Cloudflare y Stripe. Portadas propias (23 nov): Pexels ya no recibe datos.
-- Añadido: DoorDash (11 dic); llamadas con número oculto y cuánto guarda Telnyx cada registro (14 dic).
+- Añadido: DoorDash y llamadas con número oculto (dic); mensajes de texto, ubicación del repartidor conectado y Vultr (23 dic).
 
 ## Lo que no hacemos
 - No te rastreamos entre apps ni sitios. No usamos el identificador de publicidad del teléfono.
@@ -19,8 +19,13 @@ Qué datos guarda To'Latino, para qué, con quién se comparten, cuánto tiempo 
 - **Tu cuenta:** tu teléfono, tu nombre y, si lo pones, tu correo.
 - **Lo que haces:** tus pedidos, citas, reservaciones, boletos y pagos; tus direcciones de entrega si las guardas.
 - **Lo que publicas:** reseñas, publicaciones, comentarios, fotos y mensajes.
-- **Tu ubicación:** solo cuando tocas «Usar mi ubicación», para mostrarte lo que tienes cerca. Nunca en segundo plano. Si eres repartidor, la
-  ubicación se comparte solo durante una entrega activa.
+- **Tu ubicación:** solo cuando tocas «Usar mi ubicación», para mostrarte lo que tienes cerca. Como cliente, nunca en segundo plano.
+- **Si eres repartidor:** durante una entrega tu ubicación se comparte también con la pantalla apagada, con un aviso visible en tu teléfono. El
+  negocio del pedido ve dónde vas y por dónde pasaste; quien lo pidió ve tu última posición desde que recoges. El equipo de To'Latino puede ver el
+  recorrido, con un motivo anotado. Se guarda 14 días.
+- **Si eres repartidor independiente:** mientras estás conectado, To'Latino recibe además tu ubicación cada 30 segundos y guarda solo la última, para
+  ofrecerte entregas, calcular el precio y revisar que la ubicación sea real. El punto de cada paso de un viaje se guarda 14 días. [pendiente: se
+  enciende con los repartidores independientes.]
 - **Tu teléfono para To'Latino:** un número propio de To'Latino para este dispositivo (no el del fabricante ni el de publicidad).
 - **Cómo se usa la app:** qué pantallas se abren y qué falla, para mejorarla, sin anuncios.
 
@@ -39,9 +44,21 @@ La lista completa, dato por dato, está abajo en «Los datos que usamos y para q
 - Para avisarte de lo tuyo (tu pedido, tu cita, tus mensajes), por el camino que elijas en Mi cuenta › Avisos.
 - Para mejorar To'Latino con nuestra analítica propia.
 
+## Mensajes de texto
+- Usamos tu número para mandarte los códigos que pides y, si los aceptas, los avisos de lo tuyo, de tu cuenta y de tu negocio. [pendiente: la casilla para
+  aceptar los avisos por mensaje, que se pone en la app antes de abrir.]
+- No vendemos ni compartimos tu número ni tu permiso para recibir mensajes con terceros ni afiliados para su publicidad o promoción.
+- Tu permiso para mensajes solo lo tienen quienes nos prestan ese servicio: entregar los mensajes y guardar los datos. Tu número lo recibe además quien lo necesita para lo que pediste: el
+  negocio y, si lleva tu pedido, DoorDash.
+- La cantidad de mensajes varía. Tu compañía de teléfono puede cobrarte mensajes y datos.
+- Responde STOP para no recibir más, START para volver o HELP para ayuda. [pendiente: antes de abrir se construye que STOP corte
+  todos los mensajes y que STOP y HELP contesten siempre.]
+- Si otra persona nos da tu número para invitarte o mandarte algo, podemos escribirte. [pendiente: cambia antes de abrir; el abogado revisa todo este
+  apartado (TCPA y 10DLC).]
+
 ## Con quién se comparten
-- **El negocio** con el que haces algo recibe solo lo que necesita para atenderte (tu nombre, lo que pediste y, si es a domicilio, tu
-  dirección y tu teléfono para esa entrega).
+- **El negocio** con el que haces algo recibe solo lo que necesita para atenderte (tu nombre, lo que pediste y, cuando hace falta, tu
+  dirección o tu teléfono: una entrega, una cita confirmada, una solicitud de empleo).
 - **Los servicios que trabajan para To'Latino**, solo con lo necesario para su parte:
   - Stripe: cobros con tarjeta y pagos a los negocios. En la pantalla de pagar, tu navegador carga el formulario de Stripe (js.stripe.com): Stripe
     ve tu navegador y tu dirección de internet. Si un banco disputa un cobro, a Stripe va la evidencia de ese pedido: el recibo, la conversación
@@ -67,7 +84,8 @@ La lista completa, dato por dato, está abajo en «Los datos que usamos y para q
   - DoorDash (DoorDash Drive, entregas de respaldo): si el negocio pide entrega por DoorDash, tu nombre de pila, tu teléfono y la dirección de
     entrega, solo para llevar ese pedido, con el número del pedido, «N artículos» (sin los nombres de los platos), el valor del pedido y la
     propina para el repartidor. Al pagar se muestra una línea corta con esto. [pendiente: se enciende con las entregas de DoorDash.]
-  - [pendiente: el proveedor de los servidores de producción, que se elige antes de abrir.]
+  - Vultr: las máquinas de producción, en Nueva Jersey, donde corre To'Latino y se guardan tus datos. [pendiente: se confirma al encenderlas.]
+  - Cloudflare R2: copias de respaldo de la base y de las fotos. [pendiente: se confirma al encenderlas.]
 - **Lo que no se manda a otra empresa:** el traductor de «Ver traducción», la primera revisión de las fotos, los mapas, la ubicación de las
   direcciones y la analítica corren en servidores de To'Latino. Tus fotos se guardan en servidores de To'Latino.
 - **La revisión de las fotos que se ven en público:** la hace primero un modelo de To'Latino, en servidores de To'Latino. Solo si ese modelo duda
@@ -106,7 +124,7 @@ Todo viaja cifrado (HTTPS). Lo más delicado (las notas de salud, los datos de n
 de To'Latino ve solo lo que su rol permite, y cada vez que alguien abre algo delicado queda anotado quién y por qué.
 
 ## Cookies
-Usamos solo las cookies que To'Latino necesita para funcionar. La lista está en [Cookies](/cookies).
+Usamos solo cookies propias, ninguna para anuncios. La lista está en [Cookies](/cookies).
 
 ## Cambios a esta página
 Cada versión tiene su número y su fecha. Si cambia algo importante, te lo mostramos al entrar y te pedimos aceptarlo.

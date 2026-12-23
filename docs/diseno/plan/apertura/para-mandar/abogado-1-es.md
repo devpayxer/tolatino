@@ -24,9 +24,9 @@ Las cifras y las leyes que mencionamos son lo que entendió el equipo. No están
 
 Se entra con el teléfono y un código por mensaje. Después salen avisos de pedidos, citas y boletos. Para registrarnos ante las operadoras (10DLC) hay que entregar el texto exacto del consentimiento.
 
-**Pregunta:** ¿Qué texto debe ver la persona antes de pedir el código, y qué debe decir la Privacidad, para (a) códigos, (b) avisos de lo suyo, (c) un solo mensaje cuando abra su zona y (d) promociones? ¿Hace falta una casilla aparte para alguno?
+**Pregunta:** ¿Qué texto debe ver la persona antes de pedir el código, y qué debe decir la Privacidad, para (a) códigos, (b) avisos de lo suyo (pedidos, citas, reservaciones, boletos y cuenta), (c) un solo mensaje cuando abra su zona y (d) promociones? ¿Hace falta una casilla aparte para alguno?
 
-**Hoy:** La pantalla dice «Al seguir aceptas los Términos y la Privacidad», sin hablar de tarifas ni de STOP. STOP da de baja. Las promociones vienen apagadas. De 10 PM a 7 AM solo salen los críticos.
+**Hoy:** La pantalla dice «Al seguir aceptas los Términos y la Privacidad», sin hablar de tarifas ni de STOP. STOP da de baja. Las promociones vienen apagadas. De 10 PM a 7 AM solo salen los críticos y el aviso de solicitud nueva a un negocio, salvo que la persona apague ese silencio.
 
 **Según la respuesta:** Ponemos su texto en la pantalla, en la Privacidad y en el registro. Si pide casilla, la agregamos. Sin respuesta, no se mandan promociones.
 
@@ -64,7 +64,7 @@ Stripe procesa todo. En pedidos y citas el dinero va a la cuenta del negocio men
 
 Los negocios se dan de alta solos y aceptan los Términos. Hay reglas de dinero nuevas que hoy no tienen contrato propio.
 
-**Pregunta:** ¿Hace falta un contrato aparte para negocios? ¿Son válidas estas reglas? (a) La disputa perdida la paga el negocio de sus próximos pagos, salvo que sea culpa de To'Latino o de DoorDash, la entrega esté probada o el negocio no tenga saldo. (b) To'Latino puede devolver hasta $20 al cliente a cargo del negocio, que tiene 14 días para reclamar. (c) Un negocio suspendido termina o devuelve lo ya pagado.
+**Pregunta:** ¿Hace falta un contrato aparte para negocios? ¿Son válidas estas reglas? (a) La disputa perdida la paga el negocio de sus próximos pagos, menos lo ya devuelto, salvo que sea culpa de To'Latino o de DoorDash, la entrega esté probada o el negocio no tenga saldo; el cargo del banco lo paga To'Latino. (b) Si falta algo o llegó mal, y con foto, To'Latino puede devolver hasta $20 al cliente, dos veces al mes como máximo y nunca en efectivo, a cargo del negocio, que tiene 14 días para reclamar; lo que es culpa de DoorDash no lo paga el negocio. (c) Un negocio suspendido termina o devuelve lo ya pagado.
 
 **Hoy:** El negocio acepta los Términos al publicar, con fecha y versión guardadas. El fundador aprobó las tres reglas. La de disputas (hoy las paga To'Latino) y la devolución de hasta $20 no están construidas.
 
@@ -106,7 +106,7 @@ El organizador fija el precio y To'Latino cobra. El comprador cancela hasta 24 h
 
 **Pregunta:** ¿Es válida esa política? Si cambia la fecha y la persona no contesta, ¿puede quedarse con la nueva fecha o hay que devolverle? ¿Nos afecta la ley de reventa, y cobra alguna de las cinco ciudades impuesto de diversiones? En eventos para mayores de 18 o 21, ¿es válido que sin identificación no se entre y no haya devolución?
 
-**Hoy:** Si se cancela, se devuelve todo. No hay reventa: un boleto se pasa a otro teléfono, sin precio. Tope de 20 por persona y fecha. El impuesto está en cero.
+**Hoy:** Si se cancela el evento, se devuelve todo. No hay reventa: un boleto se pasa a otro teléfono, sin precio. Tope de 20 por persona y fecha. El impuesto está en cero.
 
 **Según la respuesta:** Cambiamos plazos, topes y Términos. Lo del impuesto se cruza con el contador.
 
@@ -116,7 +116,7 @@ La Comunidad es un muro por ciudad, con reseñas y mensajes. Nadie revisa un tex
 
 **Pregunta:** ¿Nuestras reglas y nuestra moderación conservan la protección de la Sección 230? ¿Qué deben decir los Términos sobre difamación y acoso, y hace falta un camino para que un negocio pida revisar una reseña?
 
-**Hoy:** Reportar, ocultar con aviso y apelar una vez. Cinco reportes en 24 horas, de cuentas con más de 3 días, ocultan solos (los vecinos de más rango cuentan por 3) mientras una persona revisa.
+**Hoy:** Reportar, ocultar con aviso y apelar una vez. Cinco reportes en 24 horas, de personas distintas con cuentas de más de 3 días, ocultan solos una publicación o un comentario (los vecinos de más rango cuentan por 3) mientras una persona revisa. Las reseñas y los mensajes no se ocultan solos.
 
 **Según la respuesta:** Cambiamos reglas y textos. Sin su respuesta no se abre la Comunidad.
 
@@ -126,7 +126,7 @@ Si aparece, hay que ocultarlo, conservarlo y reportarlo. El equipo es pequeño y
 
 **Pregunta:** ¿Quién reporta a NCMEC, en qué plazo, qué se conserva, por cuánto tiempo y quién puede verlo?
 
-**Hoy:** Se oculta al instante. Conservarlo y reportarlo se hace a mano, y el protocolo no está escrito.
+**Hoy:** En construcción: se enciende antes de abrir la Comunidad. El protocolo no está escrito.
 
 **Según la respuesta:** Escribimos el protocolo con sus plazos. Sin él no se abre la Comunidad.
 
@@ -136,13 +136,13 @@ Cada foto pública pasa por un modelo propio. Si hay duda, o si nuestro modelo n
 
 **Pregunta:** ¿Es aceptable esa segunda revisión externa? ¿Cuánto tiempo podemos o debemos guardar las fotos rechazadas y las privadas (citas, solicitudes, viajes)?
 
-**Hoy:** Las rechazadas no tienen plazo propio: se borran si se borra la cuenta. Las que se mandan al pedir ayuda en Salud y Profesionales se borran 90 días después de cerrarse el caso; las de citas, solicitudes y viajes no tienen plazo.
+**Hoy:** Las rechazadas no tienen plazo propio: se borran si se borra la cuenta. Las que se mandan al pedir ayuda en Salud, Profesionales, Niños, Iglesias, Bienes Raíces y Autos, y por un encargo que llegó mal, se borran 90 días después de cerrarse el caso; las de citas, solicitudes y viajes no tienen plazo.
 
 **Según la respuesta:** Ponemos los plazos que diga. Si la revisión externa no vale, se apaga con un interruptor.
 
 ### 13. Edad mínima
 
-La Comunidad pide declarar 18 años o más. Alcohol (apagado) y tatuajes, perforaciones y maquillaje permanente piden confirmar la edad. En la renta de vehículos, el negocio revisa la licencia y los 21 años al entregar. El resto no pregunta la edad.
+La Comunidad pide declarar 18 años o más. Alcohol, y tatuajes, perforaciones y maquillaje permanente, pedirán confirmar la edad: las dos cosas están construidas y apagadas. En la renta de vehículos, el negocio revisa la licencia y los 21 años al entregar. El resto no pregunta la edad.
 
 **Pregunta:** ¿Qué edad mínima debe tener una cuenta para pedir, reservar o comprar boletos? ¿Basta la declaración, sin fecha de nacimiento, también para un servicio de belleza solo para adultos? ¿Qué nos toca si entra un menor de 13?
 
@@ -182,11 +182,11 @@ Usamos LibreTranslate (AGPL-3.0) sin modificar y en red interna, y NudeNet (paqu
 
 ### 17. Cookies sin aviso
 
-Solo hay cookies propias. Una anota de qué código QR llegó la persona. No hay publicidad ni seguimiento de otras empresas.
+To'Latino solo pone cookies propias. Una anota de qué código QR llegó la persona. No hay publicidad ni seguimiento publicitario. Al pagar con tarjeta, el navegador carga el formulario de Stripe, que puede guardar cookies suyas; falta confirmar cuáles.
 
 **Pregunta:** ¿Basta la página de Cookies, sin un aviso de consentimiento?
 
-**Hoy:** Ocho cookies propias. La página lista seis: la pondremos al día antes de publicarla. La más larga dura 5 años y sirve para la analítica propia y para frenar el abuso.
+**Hoy:** Ocho cookies propias. La página las lista todas. La más larga dura 5 años y sirve para la analítica propia y para frenar el abuso.
 
 **Según la respuesta:** La dejamos igual o agregamos el aviso.
 
@@ -251,7 +251,7 @@ Las compañías de teléfono no se hacen responsables de los mensajes que llegue
 
 ### Apartado para la Privacidad
 
-La Privacidad del adjunto B todavía no lo trae.
+La Privacidad del adjunto B ya lo trae, con las mismas reglas.
 
 - Usamos tu número para mandarte los códigos que pides y, si los aceptas, los avisos de lo tuyo, de tu cuenta y de tu negocio.
 - **No vendemos ni compartimos tu número ni tu permiso para recibir mensajes con terceros ni afiliados para su publicidad o promoción.**
@@ -274,18 +274,18 @@ To'Latino is a local platform for Latino businesses and residents in Pennsylvani
 
 # Adjunto B. Privacidad
 
-**Dos correcciones nuestras a este borrador:** la ubicación de un repartidor se recibe también mientras está conectado, no solo durante una entrega; y los servidores de producción serán de Vultr, en Nueva Jersey.
+Al final van las dos listas de datos que cita el texto. Las arma la app.
 
 ## Privacidad
 
-_Clave: privacidad. Jurisdicción: us. Idioma: es. Fecha del texto: 14 dic 2026. Estado del texto: BORRADOR — pendiente de revisión legal._
+_Borrador del 23 de diciembre de 2026, pendiente de revisión legal._
 
 Qué datos guarda To'Latino, para qué, con quién se comparten, cuánto tiempo se guardan y lo que puedes hacer con ellos. Más abajo, cada dato y lo que pasa con él al borrar tu cuenta salen de la lista real de lo que guardamos.
 
 ### Lo que cambió
 - Primera versión: sale del inventario de datos y del mapa de lo que se exporta y se borra.
 - Corregido: fotos dudosas reducidas a Anthropic; se nombran Cloudflare y Stripe. Portadas propias (23 nov): Pexels ya no recibe datos.
-- Añadido: DoorDash (11 dic); llamadas con número oculto y cuánto guarda Telnyx cada registro (14 dic).
+- Añadido: DoorDash y llamadas con número oculto (dic); mensajes de texto, ubicación del repartidor conectado y Vultr (23 dic).
 
 ### Lo que no hacemos
 - No te rastreamos entre apps ni sitios. No usamos el identificador de publicidad del teléfono.
@@ -297,8 +297,13 @@ Qué datos guarda To'Latino, para qué, con quién se comparten, cuánto tiempo 
 - **Tu cuenta:** tu teléfono, tu nombre y, si lo pones, tu correo.
 - **Lo que haces:** tus pedidos, citas, reservaciones, boletos y pagos; tus direcciones de entrega si las guardas.
 - **Lo que publicas:** reseñas, publicaciones, comentarios, fotos y mensajes.
-- **Tu ubicación:** solo cuando tocas «Usar mi ubicación», para mostrarte lo que tienes cerca. Nunca en segundo plano. Si eres repartidor, la
-  ubicación se comparte solo durante una entrega activa.
+- **Tu ubicación:** solo cuando tocas «Usar mi ubicación», para mostrarte lo que tienes cerca. Como cliente, nunca en segundo plano.
+- **Si eres repartidor:** durante una entrega tu ubicación se comparte también con la pantalla apagada, con un aviso visible en tu teléfono. El
+  negocio del pedido ve dónde vas y por dónde pasaste; quien lo pidió ve tu última posición desde que recoges. El equipo de To'Latino puede ver el
+  recorrido, con un motivo anotado. Se guarda 14 días.
+- **Si eres repartidor independiente:** mientras estás conectado, To'Latino recibe además tu ubicación cada 30 segundos y guarda solo la última, para
+  ofrecerte entregas, calcular el precio y revisar que la ubicación sea real. El punto de cada paso de un viaje se guarda 14 días. [pendiente: se
+  enciende con los repartidores independientes.]
 - **Tu teléfono para To'Latino:** un número propio de To'Latino para este dispositivo (no el del fabricante ni el de publicidad).
 - **Cómo se usa la app:** qué pantallas se abren y qué falla, para mejorarla, sin anuncios.
 
@@ -317,9 +322,21 @@ La lista completa, dato por dato, está abajo en «Los datos que usamos y para q
 - Para avisarte de lo tuyo (tu pedido, tu cita, tus mensajes), por el camino que elijas en Mi cuenta › Avisos.
 - Para mejorar To'Latino con nuestra analítica propia.
 
+### Mensajes de texto
+- Usamos tu número para mandarte los códigos que pides y, si los aceptas, los avisos de lo tuyo, de tu cuenta y de tu negocio. [pendiente: la casilla para
+  aceptar los avisos por mensaje, que se pone en la app antes de abrir.]
+- No vendemos ni compartimos tu número ni tu permiso para recibir mensajes con terceros ni afiliados para su publicidad o promoción.
+- Tu permiso para mensajes solo lo tienen quienes nos prestan ese servicio: entregar los mensajes y guardar los datos. Tu número lo recibe además quien lo necesita para lo que pediste: el
+  negocio y, si lleva tu pedido, DoorDash.
+- La cantidad de mensajes varía. Tu compañía de teléfono puede cobrarte mensajes y datos.
+- Responde STOP para no recibir más, START para volver o HELP para ayuda. [pendiente: antes de abrir se construye que STOP corte
+  todos los mensajes y que STOP y HELP contesten siempre.]
+- Si otra persona nos da tu número para invitarte o mandarte algo, podemos escribirte. [pendiente: cambia antes de abrir; el abogado revisa todo este
+  apartado (TCPA y 10DLC).]
+
 ### Con quién se comparten
-- **El negocio** con el que haces algo recibe solo lo que necesita para atenderte (tu nombre, lo que pediste y, si es a domicilio, tu
-  dirección y tu teléfono para esa entrega).
+- **El negocio** con el que haces algo recibe solo lo que necesita para atenderte (tu nombre, lo que pediste y, cuando hace falta, tu
+  dirección o tu teléfono: una entrega, una cita confirmada, una solicitud de empleo).
 - **Los servicios que trabajan para To'Latino**, solo con lo necesario para su parte:
   - Stripe: cobros con tarjeta y pagos a los negocios. En la pantalla de pagar, tu navegador carga el formulario de Stripe (js.stripe.com): Stripe
     ve tu navegador y tu dirección de internet. Si un banco disputa un cobro, a Stripe va la evidencia de ese pedido: el recibo, la conversación
@@ -345,7 +362,8 @@ La lista completa, dato por dato, está abajo en «Los datos que usamos y para q
   - DoorDash (DoorDash Drive, entregas de respaldo): si el negocio pide entrega por DoorDash, tu nombre de pila, tu teléfono y la dirección de
     entrega, solo para llevar ese pedido, con el número del pedido, «N artículos» (sin los nombres de los platos), el valor del pedido y la
     propina para el repartidor. Al pagar se muestra una línea corta con esto. [pendiente: se enciende con las entregas de DoorDash.]
-  - [pendiente: el proveedor de los servidores de producción, que se elige antes de abrir.]
+  - Vultr: las máquinas de producción, en Nueva Jersey, donde corre To'Latino y se guardan tus datos. [pendiente: se confirma al encenderlas.]
+  - Cloudflare R2: copias de respaldo de la base y de las fotos. [pendiente: se confirma al encenderlas.]
 - **Lo que no se manda a otra empresa:** el traductor de «Ver traducción», la primera revisión de las fotos, los mapas, la ubicación de las
   direcciones y la analítica corren en servidores de To'Latino. Tus fotos se guardan en servidores de To'Latino.
 - **La revisión de las fotos que se ven en público:** la hace primero un modelo de To'Latino, en servidores de To'Latino. Solo si ese modelo duda
@@ -384,7 +402,7 @@ Todo viaja cifrado (HTTPS). Lo más delicado (las notas de salud, los datos de n
 de To'Latino ve solo lo que su rol permite, y cada vez que alguien abre algo delicado queda anotado quién y por qué.
 
 ### Cookies
-Usamos solo las cookies que To'Latino necesita para funcionar. La lista está en Cookies.
+Usamos solo cookies propias, ninguna para anuncios. La lista está en Cookies.
 
 ### Cambios a esta página
 Cada versión tiene su número y su fecha. Si cambia algo importante, te lo mostramos al entrar y te pedimos aceptarlo.
@@ -394,7 +412,7 @@ Escríbenos en Soporte y te contesta una persona del equipo.
 
 ## Lo que aplica en Pennsylvania: Privacidad
 
-_Clave: privacidad. Jurisdicción: us-pa. Idioma: es. Fecha del texto: 14 nov 2026. Estado del texto: BORRADOR — pendiente de revisión legal._
+_Borrador del 14 de noviembre de 2026, pendiente de revisión legal._
 
 Si vives en Pennsylvania, además de lo de arriba aplica esto.
 
@@ -408,20 +426,75 @@ Information Notification Act). [pendiente: plazos, a quién más se avisa y cóm
 ### Otras leyes del estado
 [pendiente: las leyes de privacidad de Pennsylvania vigentes el día que abra To'Latino, a confirmar con el abogado.]
 
+## Los datos que usamos y para qué
+
+| Dato | Para qué | Cuánto se guarda |
+|---|---|---|
+| Tu teléfono | Es tu cuenta: entras con un código que llega a tu teléfono. El negocio lo ve solo en lo que haces con él (un pedido, una cita). En un Mandao o un Envío, el teléfono de la otra persona (aunque no tenga cuenta) sirve para mandarle el link y para la llamada con número oculto: el repartidor y ella nunca ven el número del otro y la llamada no se graba. | Mientras tengas la cuenta. Los códigos de entrada vencen a los 10 minutos. De una llamada con número oculto solo queda su duración y su costo; la huella de quien llama que no tenía una entrega se vacía al día. |
+| Tu nombre | Para que el negocio sepa a quién atiende y para tu perfil en la Comunidad. | Mientras tengas la cuenta. |
+| Tu correo (si lo pones) (opcional) | Para mandarte recibos y avisos por correo. No hace falta para usar la app. | Mientras tengas la cuenta. Lo quitas cuando quieras en Mi cuenta. |
+| Tus direcciones de entrega (opcional) | Para llevarte un pedido a domicilio o para que un servicio de Auto llegue a donde está tu carro. Solo las ve el negocio y el repartidor de ese pedido; el punto exacto de tu carro, solo el negocio que acepta. | Mientras las tengas guardadas; las borras en Mi cuenta › Direcciones. La de un Envío, un Mandao o un servicio de Auto queda con ese viaje o esa cita (recibos y reclamos) y se vacía, con sus puntos, al borrar tu cuenta. |
+| Tu ubicación (solo al tocar «Usar mi ubicación») (opcional) | Para mostrarte tu ciudad y lo que tienes cerca. Nunca en segundo plano. | Solo el centro de tu ciudad elegida y, si publicas en la Comunidad, el barrio de tu publicación. |
+| La ubicación del repartidor en viaje y conectado | Solo mientras el repartidor tiene una entrega activa (también con la pantalla apagada), para que el cliente y el negocio vean por dónde va. Al marcar «Entregado» se deja de compartir. El repartidor independiente conectado y sin viaje manda también su último punto (uno solo, sin historial, con la app en uso) para que el despacho le ofrezca viajes cercanos; solo lo ve el servidor, y al desconectarse se borra. | 14 días (por si hay una disputa de la entrega); después solo la distancia y el tiempo. El punto de cada paso de un Envío o un Mandao vence igual. |
+| Fotos que tú subes (opcional) | Tu foto de perfil, las fotos de tus reseñas y publicaciones, las de tu negocio y la captura de un caso de Soporte y, para el repartidor, la foto que prueba una entrega (privada: la ven la persona que recibe, el negocio o quien pidió, y el equipo con permiso). La app usa el selector del sistema: nunca ve toda tu galería. | Mientras las tengas publicadas; al quitarlas o borrar la cuenta, se borran. |
+| Tus mensajes (opcional) | Los mensajes con un negocio, con quien te lleva un pedido, con otros vecinos y con El Compa por WhatsApp o SMS. Solo los ven quienes están en la conversación (y el equipo si hay un reporte). | Mientras exista la conversación; al borrar tu cuenta, tus mensajes se quitan. |
+| Lo que publicas (opcional) | Tus reseñas, publicaciones y comentarios en la Comunidad, y tus pedidos de ayuda. Son públicos en To'Latino; los reportas o los quitas cuando quieras. | Mientras esté publicado; al borrar tu cuenta, se quita. |
+| Tus casos de Soporte (opcional) | Lo que nos escribes en Soporte y en «Reportar un problema», para contestarte. | Mientras el caso esté abierto y un año después de cerrado. |
+| Lo que pides y reservas (opcional) | Tus pedidos, citas, reservaciones, boletos y lo que pagaste, para que el negocio te atienda y tú tengas tu historial. | Lo que la ley pide para recibos y disputas; al borrar tu cuenta, ya no queda ligado a ti. |
+| Tu tarjeta (si pagas con tarjeta) (opcional) | El número de la tarjeta lo recibe Stripe, que cobra por nosotros; To'Latino solo guarda la marca y los últimos 4 números. | Mientras la tengas guardada; la quitas en Mi cuenta. |
+| Los papeles del repartidor independiente | La licencia de conducir, el seguro y el registro del vehículo (foto o PDF, con su vencimiento), para que una persona del equipo los revise antes de dejarle recibir viajes. Van a un almacén privado, sin la ubicación de la cámara; solo los ve la persona y el equipo con permiso, y cada vez que el equipo abre uno queda anotado. | La copia que ya no vale (vencida, reemplazada o rechazada) se borra del almacén a los 90 días, y la de una cuenta borrada, 90 días después de borrarse; de cada papel queda solo el tipo, el estado y las fechas. |
+| La verificación de antecedentes del repartidor independiente | Antes de empezar, la persona autoriza por separado la revisión de sus antecedentes; la hace un proveedor externo y To'Latino guarda la prueba del consentimiento, el estado y la decisión. El reporte no pasa por To'Latino: lo tiene el proveedor. | El consentimiento y el estado de la verificación se guardan por ley (FCRA); el reporte lo guarda el proveedor. |
+| Lo que gana y cobra el repartidor | Lo que se le debe por cada entrega, la propina, los pagos semanales y los cobros al momento, y los últimos 4 números de su banco. Su banco y su número fiscal los recibe Stripe, que paga por nosotros; To'Latino no los guarda. | Lo que la ley pide para pagos, impuestos y disputas; no se borra con la cuenta. Stripe guarda lo suyo. |
+| El número de tu cuenta | Un número interno que une tus cosas a tu cuenta. | Mientras tengas la cuenta. |
+| El número de este teléfono para To'Latino | Un número propio de To'Latino para este teléfono (no el del fabricante ni de publicidad) y el permiso de avisos, para avisarte y para frenar el abuso. | El de avisos, hasta 90 días sin uso; el del teléfono, mientras tengas la sesión. |
+| Lo que tocas en la app | Analítica propia: qué pantallas se usan, para mejorarlas. No sale de To'Latino ni se usa para anuncios. | 13 meses. |
+| Lo que buscas | Para darte mejores resultados y saber qué falta en tu ciudad. | 90 días. |
+| Cierres de la app | Cuando la app se cierra sola, para arreglarla. Sin tus mensajes, teléfono ni tarjeta (se tapan antes de guardarse). | 90 días. |
+| Errores y el registro técnico | Los errores de la página y, si tú mandas «Reportar un problema», el registro técnico de ese momento (tapado). | 90 días. |
+
+## Qué pasa con cada dato al borrar tu cuenta
+
+| Qué pasa | Tipos de datos |
+|---|---|
+| Se borra | 38 |
+| Queda sin lo que escribiste o subiste | 41 |
+| Queda sin tu nombre ni tu teléfono | 30 |
+| Se guarda, con su porqué | 95 |
+
+**Por qué se guarda lo que se guarda:**
+
+- Auditoría: el id queda, el nombre y el teléfono no.
+- Cuenta en un resultado (una encuesta), sin tu nombre.
+- Es dinero: cobros, devoluciones y saldos. Stripe guarda lo suyo.
+- Seguridad: sanciones, bloqueos y abuso.
+- Vence sola en poco tiempo.
+- Lo pide la ley: recibos, impuestos y disputas.
+- Es del negocio (su historial y sus cifras), sin tus datos.
+- Es de otra persona; lo tuyo se quita.
+- Papeles del repartidor (licencia, seguro y registro del vehículo): las leyes del estado y la seguridad de las entregas piden saber con qué papeles manejó. El archivo se borra del almacén a los 90 días; queda el tipo, el estado y las fechas.
+- Verificación de antecedentes (ley FCRA): la prueba de tu consentimiento y el estado de la verificación se guardan; el reporte nunca pasa por To'Latino (lo tiene el proveedor).
+- Alcohol (ley del estado): la constancia de que se preguntó la edad y se revisó la identificación en la mano. Solo el resultado (21 o más, sí o no) y su fecha; nunca tu fecha de nacimiento, el número ni la foto de ninguna identificación.
+- Lo hizo una persona del equipo de To'Latino.
+- Analítica propia sin personas; vence sola.
+- Registro cifrado de los mensajes de texto que se mandaron (reglas de los SMS): el teléfono y el texto se vacían a los 90 días.
+
 # Adjunto C. Términos
+
+**Sobre el alcohol:** está construido y apagado. Si se enciende, cambiarán dos frases: la que lo pone como ejemplo de lo que no se vende y la que dice que no pedimos la fecha de nacimiento.
 
 ## Términos de uso
 
-_Clave: terminos. Jurisdicción: us. Idioma: es. Fecha del texto: 14 nov 2026. Estado del texto: BORRADOR — pendiente de revisión legal._
+_Borrador del 23 de diciembre de 2026, pendiente de revisión legal._
 
 Las reglas para usar To'Latino, en palabras claras. Si tienes un negocio en To'Latino, también te aplica la parte «Si tienes un negocio».
 
 ### Lo que cambió
 - Primera versión de los Términos de uso.
+- Corregido (23 dic): To'Latino abre en cinco ciudades, no solo en Hazleton.
 
 ### Quiénes somos
-To'Latino es una plataforma para encontrar negocios, pedir, reservar, comprar boletos y participar en la comunidad de tu ciudad. Hoy funciona
-en Hazleton, Pennsylvania; otras ciudades se abren después.
+To'Latino es una plataforma para encontrar negocios, pedir, reservar, comprar boletos y participar en la comunidad de tu ciudad. Abre en cinco
+ciudades de Pennsylvania: Hazleton, Allentown, Wilkes-Barre, Scranton y Reading; otras se abren después.
 
 To'Latino lo opera [pendiente: nombre legal de la empresa, tipo de sociedad y dirección]. Cuando aquí dice «To'Latino», «nosotros» o «el
 equipo», habla de esa empresa. Cuando dice «tú», habla de la persona que usa To'Latino.
@@ -512,7 +585,7 @@ Escríbenos en Soporte. [pendiente: dirección postal y correo para avisos legal
 
 ## Lo que aplica en Pennsylvania: Términos
 
-_Clave: terminos. Jurisdicción: us-pa. Idioma: es. Fecha del texto: 14 nov 2026. Estado del texto: BORRADOR — pendiente de revisión legal._
+_Borrador del 14 de noviembre de 2026, pendiente de revisión legal._
 
 Si vives en Pennsylvania, además de los Términos de arriba aplica esto. Hoy, las ciudades de To'Latino están en Pennsylvania.
 

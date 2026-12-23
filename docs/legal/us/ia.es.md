@@ -1,12 +1,12 @@
 # Inteligencia artificial en To'Latino
 
-_Clave: ia. Jurisdicción: us. Idioma: es. Fecha del texto: 23 nov 2026. Estado del texto: BORRADOR — pendiente de revisión legal._
+_Clave: ia. Jurisdicción: us. Idioma: es. Fecha del texto: 23 dic 2026. Estado del texto: BORRADOR — pendiente de revisión legal._
 
 Dónde usa To'Latino inteligencia artificial, qué ve, quién la revisa y dónde no la usa.
 
 ## Lo que cambió
 - Primera versión: El Compa, las respuestas automáticas de los negocios, los borradores de Soporte y lo que corre en servidores propios.
-- Corregido: la segunda opinión sobre las fotos dudosas la da un proveedor de IA; la primera revisión es propia.
+- Corregido: un proveedor de IA da la segunda opinión de fotos (nov); cuándo contesta El Compa por un negocio (23 dic).
 - Nuevo: los anfitriones del barrio en la Comunidad; sus notas de noticias llevan el enlace a la fuente y un resumen hecho con ayuda automática.
 
 ## El Compa, el asistente de IA
@@ -27,7 +27,8 @@ Dónde usa To'Latino inteligencia artificial, qué ve, quién la revisa y dónde
 - Las conversaciones se guardan 12 meses. Solo las lee el equipo con permiso, y cada vez queda anotado quién y cuándo. El negocio nunca las ve.
 
 ## Los negocios
-- **Respuestas automáticas** (Pro): cuando el negocio está cerrado, El Compa puede contestar a sus clientes con lo que dice su página. Empieza
+- **Respuestas automáticas** (Pro): fuera de su horario, si no contesta en unos minutos, o siempre (lo elige el negocio), El Compa puede
+  contestar a sus clientes con lo que dice su página y una nota del dueño. Empieza
   diciendo que es el asistente de IA del negocio, nunca promete por el negocio y le pasa lo que no sabe. Para contestar, el mensaje del
   cliente y la página del negocio pasan por el mismo proveedor de IA. Viene apagado; lo enciende el negocio.
 - **Sugerir respuesta:** el negocio puede pedirle un borrador; el borrador no sale solo, lo envía una persona del negocio.
@@ -69,5 +70,7 @@ al mismo proveedor de IA.
 ## Mensajes por WhatsApp y SMS
 Solo si encendiste «Hablar con El Compa por WhatsApp y SMS» en Mi cuenta › Avisos, y solo a tu teléfono verificado. Lo que cambia algo se
 confirma en la app. Si respondes STOP, dejamos de escribirte por ese número.
+
+Aparte, si escribes por WhatsApp o SMS al número de un negocio que encendió las respuestas automáticas, El Compa puede contestarte por él.
 
 [pendiente: lo que piden las leyes sobre avisos de IA en los estados donde abre To'Latino, a revisar con el abogado.]

@@ -24,9 +24,9 @@ The figures and laws we mention are the team's understanding. They are not verif
 
 People sign in with a phone number and a texted code. Order, appointment and ticket notices follow. Carrier registration (10DLC) requires the exact consent wording.
 
-**Question:** What must a person see before requesting the code, and what must the Privacy Policy say, for (a) codes, (b) notices about their own orders, (c) a single message when their area opens and (d) promotions? Does any of them need a separate checkbox?
+**Question:** What must a person see before requesting the code, and what must the Privacy Policy say, for (a) codes, (b) notices about their own activity (orders, appointments, reservations, tickets and account), (c) a single message when their area opens and (d) promotions? Does any of them need a separate checkbox?
 
-**Today:** The screen says "By continuing you accept the Terms and the Privacy Policy", with no mention of rates or STOP. STOP opts out. Promotions are off by default. From 10 PM to 7 AM only critical notices go out.
+**Today:** The screen says "By continuing you accept the Terms and the Privacy Policy", with no mention of rates or STOP. STOP opts out. Promotions are off by default. From 10 PM to 7 AM only critical messages and the new-request notice to a business go out, unless the person turns those quiet hours off.
 
 **Depending on the answer:** We put your wording on the screen, in the Privacy Policy and in the registration. If you require a checkbox, we add it. Without an answer, no promotions are sent.
 
@@ -64,7 +64,7 @@ Stripe processes everything. For orders and appointments the money goes to the b
 
 Businesses sign up on their own and accept the Terms. There are new money rules that have no agreement of their own today.
 
-**Question:** Is a separate agreement for businesses needed? Are these rules valid? (a) The business pays a lost dispute out of its next payouts, unless it is To'Latino's or DoorDash's fault, delivery is proven or the business has no balance. (b) To'Latino may refund the customer up to $20 at the business's expense, and the business has 14 days to object. (c) A suspended business completes or refunds what has already been paid.
+**Question:** Is a separate agreement for businesses needed? Are these rules valid? (a) The business pays a lost dispute out of its next payouts, minus anything already refunded, unless it is To'Latino's or DoorDash's fault, delivery is proven or the business has no balance; To'Latino pays the bank's fee. (b) If something is missing or arrived wrong, and with a photo, To'Latino may refund the customer up to $20, at most twice a month and never in cash, at the business's expense; the business has 14 days to object and does not pay for what is DoorDash's fault. (c) A suspended business completes or refunds what has already been paid.
 
 **Today:** The business accepts the Terms when it publishes, with date and version stored. The founder approved all three rules. The dispute rule (today To'Latino pays them) and the refund of up to $20 are not built.
 
@@ -116,7 +116,7 @@ The Community is a wall for each city, with reviews and messages. No one reviews
 
 **Question:** Do our rules and moderation keep Section 230 protection? What should the Terms say about defamation and harassment, and is a path needed for a business to ask for a review to be checked?
 
-**Today:** Report, hide with notice, and one appeal. Five reports within 24 hours, from accounts more than 3 days old, hide a post automatically (top-ranked neighbors count as 3) while a person reviews it.
+**Today:** Report, hide with notice, and one appeal. Five reports within 24 hours, from different people with accounts more than 3 days old, automatically hide a post or a comment (top-ranked neighbors count as 3) while a person reviews it. Reviews and messages are not hidden automatically.
 
 **Depending on the answer:** We change rules and texts. Without your answer the Community does not open.
 
@@ -126,7 +126,7 @@ If it appears, it must be hidden, preserved and reported. The team is small and 
 
 **Question:** Who reports to NCMEC, by when, what is preserved, for how long, and who may see it?
 
-**Today:** It is hidden at once. Preserving and reporting it is done by hand, and the protocol is not written.
+**Today:** Under construction: it is turned on before the Community opens. The protocol is not written.
 
 **Depending on the answer:** We write the protocol with your deadlines. Without it the Community does not open.
 
@@ -136,13 +136,13 @@ Every public photo goes through our own model. When in doubt, or if our model is
 
 **Question:** Is that second, outside review acceptable? How long may or must we keep rejected photos and private ones (appointments, requests, trips)?
 
-**Today:** Rejected photos have no period of their own: they are deleted if the account is deleted. Those sent when asking for help in Health and Professionals are deleted 90 days after the case closes; those in appointments, requests and trips have no limit.
+**Today:** Rejected photos have no period of their own: they are deleted if the account is deleted. Those sent when asking for help in Health, Professionals, Children, Churches, Real Estate and Autos, and about a pre-order that arrived wrong, are deleted 90 days after the case closes; those in appointments, requests and trips have no limit.
 
 **Depending on the answer:** We set the periods you give. If the outside review is not acceptable, it is turned off with a switch.
 
 ### 13. Minimum age
 
-The Community asks people to declare they are 18 or older. Alcohol (off) and tattoos, piercings and permanent makeup ask people to confirm their age. For vehicle rental, the business checks the license and age 21 at pickup. The rest does not ask for age.
+The Community asks people to declare they are 18 or older. Alcohol, and tattoos, piercings and permanent makeup, will ask people to confirm their age: both are built and off. For vehicle rental, the business checks the license and age 21 at pickup. The rest does not ask for age.
 
 **Question:** What minimum age should an account have to order, book or buy tickets? Is a declaration enough, without a date of birth, also for an adults-only beauty service? What are our duties if a child under 13 gets in?
 
@@ -182,11 +182,11 @@ We use LibreTranslate (AGPL-3.0), unmodified and on an internal network, and Nud
 
 ### 17. Cookies without a banner
 
-There are only first-party cookies. One records which QR code the person came from. There is no advertising or third-party tracking.
+To'Latino sets only first-party cookies. One records which QR code the person came from. There is no advertising or ad tracking. When paying by card, the browser loads Stripe's form, which may set its own cookies; we have yet to confirm which.
 
 **Question:** Is the Cookies page enough, without a consent banner?
 
-**Today:** Eight first-party cookies. The page lists six: we will update it before publishing. The longest lasts 5 years and serves in-house analytics and abuse prevention.
+**Today:** Eight first-party cookies. The page lists them all. The longest lasts 5 years and serves in-house analytics and abuse prevention.
 
 **Depending on the answer:** We leave it as is or add the banner.
 
@@ -251,7 +251,7 @@ Phone carriers are not liable for delayed or undelivered messages.
 
 ### Section for the Privacy Policy
 
-The Privacy Policy in attachment B does not have it yet.
+The Privacy Policy in attachment B already has it, with the same rules.
 
 - We use your number to send the codes you ask for and, if you accept them, updates about your own activity, your account and your business.
 - **We do not sell or share your number or your text messaging consent with third parties or affiliates for their marketing or promotional purposes.**
@@ -274,18 +274,18 @@ To'Latino is a local platform for Latino businesses and residents in Pennsylvani
 
 # Attachment B. Privacy
 
-**Two corrections of ours to this draft:** a courier's location is also received while they are online, not only during a delivery; and the production servers will be from Vultr, in New Jersey.
+The two data lists mentioned in the text are at the end. The app generates them.
 
 ## Privacy policy
 
-_Clave: privacidad. Jurisdicción: us. Idioma: en. Fecha del texto: 14 dic 2026. Estado del texto: BORRADOR — pendiente de revisión legal._
+_Draft of December 23, 2026, pending legal review._
 
 What data To'Latino keeps, why, who it is shared with, how long it is kept and what you can do with it. Further down, each piece of data and what happens to it when you delete your account come from the real list of what we keep.
 
 ### What changed
 - First version: it comes from the data inventory and the map of what is exported and deleted.
 - Corrected: doubtful photos go downsized to Anthropic; Cloudflare and Stripe are named. Own covers (23 Nov): Pexels no longer receives data.
-- Added: DoorDash (11 Dec); hidden-number calls and how long Telnyx keeps each record (14 Dec).
+- Added: DoorDash and hidden-number calls (Dec); text messages, location of an online driver, and Vultr (23 Dec).
 
 ### What we do not do
 - We do not track you across apps or websites. We do not use the phone's advertising ID.
@@ -297,8 +297,13 @@ What data To'Latino keeps, why, who it is shared with, how long it is kept and w
 - **Your account:** your phone, your name and, if you add it, your email.
 - **What you do:** your orders, appointments, bookings, tickets and payments; your delivery addresses if you save them.
 - **What you post:** reviews, posts, comments, photos and messages.
-- **Your location:** only when you tap «Use my location», to show you what is nearby. Never in the background. If you are a driver, your
-  location is shared only during an active delivery.
+- **Your location:** only when you tap «Use my location», to show you what is nearby. As a customer, never in the background.
+- **If you are a driver:** during a delivery your location is shared even with the screen off, with a visible notice on your phone. The order's
+  business sees where you are and where you have been; the person who ordered sees your latest position from pickup on. The To'Latino team can see the
+  route, with a recorded reason. It is kept 14 days.
+- **If you are an independent driver:** while you are online, To'Latino also receives your location every 30 seconds and keeps only the latest one, to
+  offer you deliveries, calculate the price and check that the location is real. The point of each step of a trip is kept 14 days. [pending: it is
+  turned on with independent drivers.]
 - **Your phone for To'Latino:** a To'Latino number for this device (not the manufacturer's or the advertising one).
 - **How the app is used:** which screens open and what fails, to improve it, without ads.
 
@@ -317,9 +322,21 @@ The full list, item by item, is below in «The data we use and why».
 - To notify you about your things (your order, your appointment, your messages), the way you choose in My account › Notifications.
 - To improve To'Latino with our own analytics.
 
+### Text messages
+- We use your number to send the codes you ask for and, if you accept them, updates about your own activity, your account and your business. [pending: the
+  box to accept updates by text, which is added to the app before opening.]
+- We do not sell or share your number or your text messaging consent with third parties or affiliates for their marketing or promotional purposes.
+- Your texting permission is held only by those who provide that service to us: delivering the messages and storing the data. Your number also goes to whoever needs it for what you asked
+  for: the business and, if it delivers your order, DoorDash.
+- Message frequency varies. Your phone carrier's message and data rates may apply.
+- Reply STOP to opt out, START to come back or HELP for help. [pending: before opening we build that STOP cuts
+  off all messages and that STOP and HELP always get a reply.]
+- If someone else gives us your number to invite you or send you something, we may text you. [pending: this changes before opening; the lawyer reviews
+  this whole section (TCPA and 10DLC).]
+
 ### Who it is shared with
-- **The business** you deal with gets only what it needs to serve you (your name, what you ordered and, for a delivery, your address and your
-  phone for that delivery).
+- **The business** you deal with gets only what it needs to serve you (your name, what you ordered and, when needed, your address or
+  your phone: a delivery, a confirmed appointment, a job application).
 - **The services that work for To'Latino**, only with what their part needs:
   - Stripe: card payments and payouts to businesses. On the payment screen, your browser loads Stripe's form (js.stripe.com): Stripe sees your
     browser and your internet address. If a bank disputes a charge, the evidence for that order goes to Stripe: the receipt, the conversation
@@ -345,7 +362,8 @@ The full list, item by item, is below in «The data we use and why».
   - DoorDash (DoorDash Drive, backup deliveries): if the business asks for DoorDash delivery, your first name, your phone and the delivery
     address, only to deliver that order, with the order number, "N items" (without the dish names), the order value and the tip for the
     driver. A short line says so at checkout. [pending: turned on with DoorDash deliveries.]
-  - [pending: the production server provider, chosen before opening.]
+  - Vultr: the production machines, in New Jersey, where To'Latino runs and your data is stored. [pending: confirmed when they are turned on.]
+  - Cloudflare R2: backup copies of the database and the photos. [pending: confirmed when they are turned on.]
 - **What is not sent to another company:** the «See translation» translator, the first photo review, maps, address lookup and analytics run on
   To'Latino's servers. Your photos are stored on To'Latino's servers.
 - **Review of photos shown in public:** it is done first by a To'Latino model, on To'Latino's servers. Only if that model doubts a photo (or,
@@ -384,7 +402,7 @@ Everything travels encrypted (HTTPS). The most sensitive data (health notes, chi
 To'Latino team sees only what their role allows, and every time someone opens something sensitive it is recorded who and why.
 
 ### Cookies
-We use only the cookies To'Latino needs to work. The list is in Cookies.
+We use only our own cookies, none for ads. The list is in Cookies.
 
 ### Changes to this page
 Each version has its number and date. If something important changes, we show it to you when you sign in and ask you to accept it.
@@ -394,7 +412,7 @@ Write to us in Support and a person on the team replies.
 
 ## What applies in Pennsylvania: Privacy
 
-_Clave: privacidad. Jurisdicción: us-pa. Idioma: en. Fecha del texto: 14 nov 2026. Estado del texto: BORRADOR — pendiente de revisión legal._
+_Draft of November 14, 2026, pending legal review._
 
 If you live in Pennsylvania, this applies in addition to the above.
 
@@ -408,20 +426,75 @@ Notification Act) requires. [pending: timeframes, who else is notified and how, 
 ### Other state laws
 [pending: the Pennsylvania privacy laws in force on the day To'Latino opens, to be confirmed with the lawyer.]
 
+## The data we use and why
+
+| Data | What for | How long it is kept |
+|---|---|---|
+| Your phone number | It is your account: you sign in with a code sent to your phone. A business sees it only on what you do with it (an order, a booking). In a Mandao or a Shipment, the other person's phone (even if she has no account) is used to send her the link and for the masked call: the driver and she never see each other's number and the call is not recorded. | While you have the account. Sign-in codes expire after 10 minutes. Of a masked call only its duration and cost remain; the fingerprint of a caller who had no delivery is emptied within a day. |
+| Your name | So the business knows who it is serving, and for your Community profile. | While you have the account. |
+| Your email (if you add it) (optional) | To send you receipts and notices by email. You don't need it to use the app. | While you have the account. Remove it anytime in My account. |
+| Your delivery addresses (optional) | To deliver an order to you or for an Auto service to reach where your car is. Only the business and driver of that order see them; the exact spot of your car, only the business that accepts. | While you keep them saved; delete them in My account › Addresses. The one on a Delivery, a Mandao or an Auto service stays with that trip or booking (receipts and claims) and is erased, along with its points, when you delete your account. |
+| Your location (only when you tap "Use my location") (optional) | To show your city and what is near you. Never in the background. | Only the center of your chosen city and, if you post in the Community, the neighborhood of your post. |
+| The driver's location on a trip and while connected | Only while the driver has an active delivery (also with the screen off), so the customer and the business can see where it is. It stops when "Delivered" is marked. A connected independent driver without a trip also sends the last point (a single one, no history, with the app in use) so dispatch can offer nearby trips; only the server sees it, and it is erased on disconnecting. | 14 days (in case of a delivery dispute); after that only distance and time. The point of each step of a Shipment or a Mandao expires the same way. |
+| Photos you upload (optional) | Your profile photo, photos in your reviews and posts, your business photos, the screenshot in a Support case and, for the driver, the photo that proves a delivery (private: seen by the person receiving, the business or whoever asked, and the team with permission). The app uses the system picker: it never sees your whole gallery. | While they are published; when you remove them or delete your account, they are deleted. |
+| Your messages (optional) | Messages with a business, with whoever brings your order, with other neighbors and with El Compa by WhatsApp or SMS. Only the people in the conversation see them (and the team if there is a report). | While the conversation exists; when you delete your account, your messages are removed. |
+| What you post (optional) | Your reviews, Community posts and comments, and your help requests. They are public on To'Latino; you can report or remove them anytime. | While it is published; when you delete your account, it is removed. |
+| Your Support cases (optional) | What you write to us in Support and in "Report a problem", so we can answer you. | While the case is open and one year after it is closed. |
+| What you order and book (optional) | Your orders, appointments, reservations, tickets and what you paid, so the business can serve you and you keep your history. | What the law requires for receipts and disputes; when you delete your account, it is no longer linked to you. |
+| Your card (if you pay by card) (optional) | Stripe, which charges on our behalf, receives the card number; To'Latino only keeps the brand and the last 4 digits. | While you keep it saved; remove it in My account. |
+| The independent driver's documents | The driver's license, insurance and vehicle registration (photo or PDF, with their expiration date), so a team member reviews them before the driver can receive trips. They go to private storage, without the camera's location; only the person and the team with permission see them, and each time the team opens one it is logged. | A copy that no longer counts (expired, replaced or rejected) is deleted from storage after 90 days, and the copies of a deleted account 90 days after it was deleted; of each document only the type, status and dates remain. |
+| The independent driver's background check | Before starting, the person separately authorizes a background check; an outside provider runs it and To'Latino keeps the proof of consent, the status and the decision. The report does not go through To'Latino: the provider holds it. | The consent and the status of the check are kept by law (FCRA); the report is kept by the provider. |
+| What the driver earns and is paid | What is owed for each delivery, the tip, the weekly payouts and the instant cash-outs, and the last 4 digits of the bank account. Stripe, which pays on our behalf, receives the bank account and the tax number; To'Latino does not keep them. | What the law requires for payments, taxes and disputes; it is not deleted with the account. Stripe keeps its own records. |
+| Your account ID | An internal ID that ties your things to your account. | While you have the account. |
+| This phone's ID for To'Latino | A To'Latino-only ID for this phone (not the manufacturer's or an advertising ID) and the notification token, to notify you and to stop abuse. | The notification token, up to 90 days unused; the phone ID, while your session lasts. |
+| What you tap in the app | Our own analytics: which screens are used, to improve them. It never leaves To'Latino and is not used for ads. | 13 months. |
+| What you search for | To give you better results and learn what is missing in your city. | 90 days. |
+| App crashes | When the app closes on its own, to fix it. Without your messages, phone or card (they are masked before saving). | 90 days. |
+| Errors and the technical log | Page errors and, if you send "Report a problem", the technical log of that moment (masked). | 90 days. |
+
+## What happens to each piece of data when you delete your account
+
+| What happens | Kinds of data |
+|---|---|
+| Deleted | 38 |
+| Kept without what you wrote or uploaded | 41 |
+| Kept without your name or phone | 30 |
+| Kept, with its reason | 95 |
+
+**Why what is kept is kept:**
+
+- Audit trail: the ID stays, the name and phone do not.
+- It counts in a result (a poll), without your name.
+- It is money: charges, refunds and balances. Stripe keeps its own records.
+- Safety: sanctions, blocks and abuse.
+- It expires on its own shortly.
+- The law requires it: receipts, taxes and disputes.
+- It belongs to the business (its history and numbers), without your data.
+- It belongs to another person; your part is removed.
+- Driver documents (license, insurance and vehicle registration): state law and delivery safety require knowing which documents a driver had. The file is deleted from storage after 90 days; the type, status and dates remain.
+- Background check (FCRA): proof of your consent and the check status are kept; the report never goes through To'Latino (the provider holds it).
+- Alcohol (state law): the record that age was asked and the ID was checked in person. Only the result (21 or older, yes or no) and its date; never your date of birth, nor the number or photo of any ID.
+- Done by a person on the To'Latino team.
+- Our own analytics without people; it expires on its own.
+- Encrypted record of the text messages that were sent (SMS rules): the phone and the text are cleared after 90 days.
+
 # Attachment C. Terms
+
+**About alcohol:** it is built and off. If it is turned on, two sentences will change: the one that gives it as an example of what cannot be sold and the one that says we do not ask for a date of birth.
 
 ## Terms of use
 
-_Clave: terminos. Jurisdicción: us. Idioma: en. Fecha del texto: 14 nov 2026. Estado del texto: BORRADOR — pendiente de revisión legal._
+_Draft of December 23, 2026, pending legal review._
 
 The rules for using To'Latino, in plain words. If you have a business on To'Latino, the part «If you have a business» also applies to you.
 
 ### What changed
 - First version of the Terms of use.
+- Corrected (23 Dec): To'Latino opens in five cities, not only in Hazleton.
 
 ### Who we are
-To'Latino is a platform to find businesses, order, book, buy tickets and take part in your city's community. Today it works in Hazleton,
-Pennsylvania; other cities open later.
+To'Latino is a platform to find businesses, order, book, buy tickets and take part in your city's community. It opens in five
+Pennsylvania cities: Hazleton, Allentown, Wilkes-Barre, Scranton and Reading; others open later.
 
 To'Latino is operated by [pending: the company's legal name, entity type and address]. When this page says «To'Latino», «we» or «the team»,
 it means that company. When it says «you», it means the person using To'Latino.
@@ -512,7 +585,7 @@ Write to us in Support. [pending: mailing address and email for legal notices.]
 
 ## What applies in Pennsylvania: Terms
 
-_Clave: terminos. Jurisdicción: us-pa. Idioma: en. Fecha del texto: 14 nov 2026. Estado del texto: BORRADOR — pendiente de revisión legal._
+_Draft of November 14, 2026, pending legal review._
 
 If you live in Pennsylvania, this applies in addition to the Terms above. Today, To'Latino's cities are in Pennsylvania.
 

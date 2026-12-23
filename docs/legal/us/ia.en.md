@@ -1,12 +1,12 @@
 # Artificial intelligence on To'Latino
 
-_Clave: ia. Jurisdicción: us. Idioma: en. Fecha del texto: 23 nov 2026. Estado del texto: BORRADOR — pendiente de revisión legal._
+_Clave: ia. Jurisdicción: us. Idioma: en. Fecha del texto: 23 dic 2026. Estado del texto: BORRADOR — pendiente de revisión legal._
 
 Where To'Latino uses artificial intelligence, what it sees, who reviews it and where it does not use it.
 
 ## What changed
 - First version: El Compa, business auto-replies, Support drafts and what runs on our own servers.
-- Corrected: the second opinion on doubtful photos comes from an AI provider; the first review is our own.
+- Corrected: an AI provider gives the second opinion on photos (Nov); when El Compa answers for a business (23 Dec).
 - New: neighborhood hosts in the Community; their news posts carry the link to the source and a summary written with automated help.
 
 ## El Compa, the AI assistant
@@ -27,7 +27,8 @@ Where To'Latino uses artificial intelligence, what it sees, who reviews it and w
   never sees them.
 
 ## Businesses
-- **Auto-replies** (Pro): when the business is closed, El Compa can answer its customers with what its page says. It starts by saying it is the
+- **Auto-replies** (Pro): outside its hours, if it does not reply within a few minutes, or always (the business chooses), El Compa can
+  answer its customers with what its page says and a note from the owner. It starts by saying it is the
   business's AI assistant, never promises on the business's behalf and passes on what it does not know. To answer, the customer's message and
   the business page go through the same AI provider. It comes turned off; the business turns it on.
 - **Suggest a reply:** the business can ask it for a draft; the draft does not go out on its own, a person from the business sends it.
@@ -69,5 +70,7 @@ or emails) goes to the same AI provider.
 ## Messages by WhatsApp and SMS
 Only if you turned on «Talk to El Compa by WhatsApp and SMS» in My account › Notifications, and only to your verified phone. Anything that
 changes something is confirmed in the app. If you reply STOP, we stop writing to you at that number.
+
+Separately, if you write by WhatsApp or SMS to the number of a business that turned on auto-replies, El Compa may answer you on its behalf.
 
 [pending: what the laws on AI notices require in the states where To'Latino opens, to be reviewed with the lawyer.]

@@ -1,15 +1,16 @@
 # Seguridad
 
-_Clave: seguridad. Jurisdicción: us. Idioma: es. Fecha del texto: 14 nov 2026. Estado del texto: BORRADOR — pendiente de revisión legal._
+_Clave: seguridad. Jurisdicción: us. Idioma: es. Fecha del texto: 23 dic 2026. Estado del texto: BORRADOR — pendiente de revisión legal._
 
 Lo que hacemos y lo que te pedimos para que todo salga bien.
 
 ## Lo que cambió
+- Corregido (23 dic): el pago queda registrado; el dinero no se retiene hasta que el negocio cumple.
 - Primera versión: pagar dentro de To'Latino, lo que nunca se comparte y qué hacer si algo no está bien.
 
 ## Paga dentro de To'Latino
-Cuando pagas con tarjeta dentro de To'Latino, el dinero queda retenido hasta que el negocio cumple, y si no cumple puedes abrir «Ayuda» en tu
-pedido, tu cita o tu boleto. Lo que pagas por fuera (por ejemplo, por transferencia a un número que te pasaron en un mensaje) no lo podemos
+Cuando pagas con tarjeta dentro de To'Latino, queda registro del pago, y si el negocio no cumple puedes abrir «Ayuda» en tu
+pedido, tu cita o tu boleto para pedir la devolución. Lo que pagas por fuera (por ejemplo, por transferencia a un número que te pasaron en un mensaje) no lo podemos
 revisar ni devolver.
 
 ## Nunca compartas

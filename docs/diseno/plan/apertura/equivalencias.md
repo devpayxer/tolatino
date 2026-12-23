@@ -80,7 +80,7 @@ Para nosotros: cuando llegue una respuesta, aquí se ve qué pregunta vieja y qu
 | 14 | El total estimado de un carro | C-06 |
 | 15 | Reportes de cada mes | C-12 |
 | 16 | Repartidores independientes y mandados | C-13, C-14, C-15, C-16 |
-| 17 | Premio al vecino que trae un negocio | C-11 |
+| 17 | Premio al promotor que trae un negocio | C-11 |
 | 18 | Renta de silla y comisiones en salones | belleza |
 
 ## Qué cambió frente a los documentos viejos

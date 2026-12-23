@@ -1,15 +1,16 @@
 # Terms of use
 
-_Clave: terminos. Jurisdicción: us. Idioma: en. Fecha del texto: 14 nov 2026. Estado del texto: BORRADOR — pendiente de revisión legal._
+_Clave: terminos. Jurisdicción: us. Idioma: en. Fecha del texto: 23 dic 2026. Estado del texto: BORRADOR — pendiente de revisión legal._
 
 The rules for using To'Latino, in plain words. If you have a business on To'Latino, the part «If you have a business» also applies to you.
 
 ## What changed
 - First version of the Terms of use.
+- Corrected (23 Dec): To'Latino opens in five cities, not only in Hazleton.
 
 ## Who we are
-To'Latino is a platform to find businesses, order, book, buy tickets and take part in your city's community. Today it works in Hazleton,
-Pennsylvania; other cities open later.
+To'Latino is a platform to find businesses, order, book, buy tickets and take part in your city's community. It opens in five
+Pennsylvania cities: Hazleton, Allentown, Wilkes-Barre, Scranton and Reading; others open later.
 
 To'Latino is operated by [pending: the company's legal name, entity type and address]. When this page says «To'Latino», «we» or «the team»,
 it means that company. When it says «you», it means the person using To'Latino.

@@ -1,13 +1,13 @@
 # Privacy policy
 
-_Clave: privacidad. Jurisdicción: us. Idioma: en. Fecha del texto: 14 dic 2026. Estado del texto: BORRADOR — pendiente de revisión legal._
+_Clave: privacidad. Jurisdicción: us. Idioma: en. Fecha del texto: 23 dic 2026. Estado del texto: BORRADOR — pendiente de revisión legal._
 
 What data To'Latino keeps, why, who it is shared with, how long it is kept and what you can do with it. Further down, each piece of data and what happens to it when you delete your account come from the real list of what we keep.
 
 ## What changed
 - First version: it comes from the data inventory and the map of what is exported and deleted.
 - Corrected: doubtful photos go downsized to Anthropic; Cloudflare and Stripe are named. Own covers (23 Nov): Pexels no longer receives data.
-- Added: DoorDash (11 Dec); hidden-number calls and how long Telnyx keeps each record (14 Dec).
+- Added: DoorDash and hidden-number calls (Dec); text messages, location of an online driver, and Vultr (23 Dec).
 
 ## What we do not do
 - We do not track you across apps or websites. We do not use the phone's advertising ID.
@@ -19,8 +19,13 @@ What data To'Latino keeps, why, who it is shared with, how long it is kept and w
 - **Your account:** your phone, your name and, if you add it, your email.
 - **What you do:** your orders, appointments, bookings, tickets and payments; your delivery addresses if you save them.
 - **What you post:** reviews, posts, comments, photos and messages.
-- **Your location:** only when you tap «Use my location», to show you what is nearby. Never in the background. If you are a driver, your
-  location is shared only during an active delivery.
+- **Your location:** only when you tap «Use my location», to show you what is nearby. As a customer, never in the background.
+- **If you are a driver:** during a delivery your location is shared even with the screen off, with a visible notice on your phone. The order's
+  business sees where you are and where you have been; the person who ordered sees your latest position from pickup on. The To'Latino team can see the
+  route, with a recorded reason. It is kept 14 days.
+- **If you are an independent driver:** while you are online, To'Latino also receives your location every 30 seconds and keeps only the latest one, to
+  offer you deliveries, calculate the price and check that the location is real. The point of each step of a trip is kept 14 days. [pending: it is
+  turned on with independent drivers.]
 - **Your phone for To'Latino:** a To'Latino number for this device (not the manufacturer's or the advertising one).
 - **How the app is used:** which screens open and what fails, to improve it, without ads.
 
@@ -39,9 +44,21 @@ The full list, item by item, is below in «The data we use and why».
 - To notify you about your things (your order, your appointment, your messages), the way you choose in My account › Notifications.
 - To improve To'Latino with our own analytics.
 
+## Text messages
+- We use your number to send the codes you ask for and, if you accept them, updates about your own activity, your account and your business. [pending: the
+  box to accept updates by text, which is added to the app before opening.]
+- We do not sell or share your number or your text messaging consent with third parties or affiliates for their marketing or promotional purposes.
+- Your texting permission is held only by those who provide that service to us: delivering the messages and storing the data. Your number also goes to whoever needs it for what you asked
+  for: the business and, if it delivers your order, DoorDash.
+- Message frequency varies. Your phone carrier's message and data rates may apply.
+- Reply STOP to opt out, START to come back or HELP for help. [pending: before opening we build that STOP cuts
+  off all messages and that STOP and HELP always get a reply.]
+- If someone else gives us your number to invite you or send you something, we may text you. [pending: this changes before opening; the lawyer reviews
+  this whole section (TCPA and 10DLC).]
+
 ## Who it is shared with
-- **The business** you deal with gets only what it needs to serve you (your name, what you ordered and, for a delivery, your address and your
-  phone for that delivery).
+- **The business** you deal with gets only what it needs to serve you (your name, what you ordered and, when needed, your address or
+  your phone: a delivery, a confirmed appointment, a job application).
 - **The services that work for To'Latino**, only with what their part needs:
   - Stripe: card payments and payouts to businesses. On the payment screen, your browser loads Stripe's form (js.stripe.com): Stripe sees your
     browser and your internet address. If a bank disputes a charge, the evidence for that order goes to Stripe: the receipt, the conversation
@@ -67,7 +84,8 @@ The full list, item by item, is below in «The data we use and why».
   - DoorDash (DoorDash Drive, backup deliveries): if the business asks for DoorDash delivery, your first name, your phone and the delivery
     address, only to deliver that order, with the order number, "N items" (without the dish names), the order value and the tip for the
     driver. A short line says so at checkout. [pending: turned on with DoorDash deliveries.]
-  - [pending: the production server provider, chosen before opening.]
+  - Vultr: the production machines, in New Jersey, where To'Latino runs and your data is stored. [pending: confirmed when they are turned on.]
+  - Cloudflare R2: backup copies of the database and the photos. [pending: confirmed when they are turned on.]
 - **What is not sent to another company:** the «See translation» translator, the first photo review, maps, address lookup and analytics run on
   To'Latino's servers. Your photos are stored on To'Latino's servers.
 - **Review of photos shown in public:** it is done first by a To'Latino model, on To'Latino's servers. Only if that model doubts a photo (or,
@@ -106,7 +124,7 @@ Everything travels encrypted (HTTPS). The most sensitive data (health notes, chi
 To'Latino team sees only what their role allows, and every time someone opens something sensitive it is recorded who and why.
 
 ## Cookies
-We use only the cookies To'Latino needs to work. The list is in [Cookies](/cookies).
+We use only our own cookies, none for ads. The list is in [Cookies](/cookies).
 
 ## Changes to this page
 Each version has its number and date. If something important changes, we show it to you when you sign in and ask you to accept it.

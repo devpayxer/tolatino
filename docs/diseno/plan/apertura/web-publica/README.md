@@ -29,7 +29,7 @@ Cada archivo trae el español y el inglés. La página no pide datos ni tiene fo
 
 ## Lo que hay que cambiar en la app v2
 
-No lo hace este carril. **La página de mensajes promete cosas que la app todavía no cumple.** Los cinco cambios van antes de enviar el registro a Telnyx y antes de abrir:
+No lo hace este carril; el plan para construirlos está en [mensajes-app.md](../mensajes-app.md). **La página de mensajes promete cosas que la app todavía no cumple.** Los cinco cambios van antes de enviar el registro a Telnyx y antes de abrir:
 
 1. **La pantalla del teléfono** solo dice «Al seguir aceptas los Términos y la Privacidad». Le falta lo que piden las operadoras (b): quién escribe, qué manda, cuántos, tarifas, STOP, HELP y los enlaces. Vale también para la hoja de entrar, la de publicar un negocio y la de acceso anticipado.
 2. **La casilla de los avisos,** opcional y sin marcar (b). Hoy los avisos salen mientras la persona no los apague. Es un cambio de producto: lo decide el fundador. Sin la casilla, los textos cambian y el registro puede ser rechazado.
@@ -37,7 +37,7 @@ No lo hace este carril. **La página de mensajes promete cosas que la app todav�
 4. **STOP y HELP.** Hoy las respuestas dependen de que El Compa esté encendido por mensaje, y HELP no da un contacto. Deben contestar siempre. Hay que probar con un número real si STOP corta también los códigos.
 5. **Qué más sale por ese número.** También salen invitaciones de equipo, avisos de moderación, «ya abrimos» y El Compa. O se declaran en la campaña, o no salen por ahí. Las promociones están apagadas; encenderlas pide otro permiso.
 
-Además, la Privacidad completa debe copiar el apartado de mensajes de [privacidad.md](privacidad.md).
+La Privacidad completa (`docs/legal/us/privacidad.es.md` y `.en.md`) ya tiene el apartado de mensajes, como borrador.
 
 ## Para publicarla
 

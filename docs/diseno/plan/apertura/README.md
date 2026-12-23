@@ -18,7 +18,7 @@ Hecho el 23 de diciembre de 2026. Ordena los trámites de fuera, para empezarlos
 
 | Trámite | Espera a | Cuánto tarda después |
 |---|---|---|
-| [Mensajes de texto (Telnyx)](tramites/02-telnyx.md) | Web nueva, texto del abogado y [cinco cambios en la app](web-publica/README.md) | 1 a 3 semanas (b) |
+| [Mensajes de texto (Telnyx)](tramites/02-telnyx.md) | Web nueva, texto del abogado y [cinco cambios en la app](mensajes-app.md) | 1 a 3 semanas (b) |
 | Correo a cualquiera (Amazon) | Web nueva | Hasta 96 h (b) |
 | [Apple](tramites/01-duns-apple.md) | D-U-N-S y web nueva | Sin plazo publicado |
 | [Google Play](tramites/06-google-play-firebase.md) | D-U-N-S y web nueva | Sin plazo oficial |
