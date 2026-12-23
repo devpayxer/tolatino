@@ -4268,14 +4268,24 @@ const guardianes = {
     const G = "llantaPorCantidad", OT = "apps/web/lib/oficios-texto.ts", V = "apps/web/lib/visitas.ts";
     const una = (t) => t.replace(/\s+/g, " ");
     const ot = una(sinComent(OT)), v = una(sinComent(V)), n = (t, x) => x.split(t).length - 1;
-    for (const [t, que] of [["export const TOPE_UNIDAD: Record<Unidad, number> = { goma: 6, sensor: 6, eje: 3, pie2: 20000, cuarto: 20, salida: 60, hora: 10 };", "los topes de la cantidad: 6 llantas, 6 sensores, 3 ejes, 20 000 pie², 20 cuartos, 60 salidas de aire, 10 horas"],
+    for (const [t, que] of [["export const TOPE_UNIDAD: Record<Unidad, number> = { goma: 6, sensor: 6, eje: 3, pie2: 20000, pie: 5000, cuarto: 20, cuadro: 200, yarda: 200, punto: 100, salida: 60, hora: 10 };", "los topes de la cantidad: 6 llantas, 6 sensores, 3 ejes, 20 000 pie², 5 000 pies lineales, 20 cuartos, 200 cuadros de techo, 200 yardas cúbicas, 100 puntos, 60 salidas de aire, 10 horas"],
       ["export const TOTAL_MAX = 2_000_000;", "ninguna reserva pasa de $20,000: es el tope del cierre de una cita (FINAL_MAX)"],
       ['export const minimoUnidad = (s: Pick<S, "k" | "a">): number => (unidadDe(s) === "hora" ? Math.max(1, Math.min(TOPE_UNIDAD.hora, Math.trunc(Number(s.a?.mh)) || 1)) : 1);', "por hora, el mínimo de horas del servicio; lo demás, 1"],
       ['export const cobroMinimo = (s: Pick<S, "k" | "a">): number => (porMedida(unidadDe(s)) ? Math.max(0, Math.trunc(Number(s.a?.min)) || 0) : 0);', "por medida, el cobro mínimo del servicio"],
       ['export const cuantasUnidades = (s: Pick<S, "k" | "a">, n: number | null | undefined): number | null => (n === undefined || (n === null && puedeNoSaber(unidadDe(s))) ? minimoUnidad(s) : n);', "sin cantidad, el mínimo; «no sé» solo por medida o por hora"],
-      ['return typeof n === "number" && Number.isInteger(n) && n >= minimoUnidad(s) && n <= (u ? TOPE_UNIDAD[u] : 1);', "la cantidad vale solo si es un número entero dentro del tope de su unidad, y 1 si el servicio no tiene unidad"],
+      ['return typeof n === "number" && Number.isInteger(n) && n >= minimoUnidad(s) && n <= (u ? TOPE_UNIDAD[u] : s.k === "area" ? 0 : 1);', "la cantidad vale solo si es un número entero dentro del tope de su unidad, 1 si el servicio no tiene unidad, y ninguna si es por medida y no dice una que exista"],
+      // 23 dic (Hogar H-2) · la unidad de «por medida» sale de la lista o no hay unidad: nunca pie² por defecto.
+      ['function medidaDe(u: unknown): Medida | null { return HOGAR.unidades.find((x) => x === u) ?? null; }', "una unidad que falta o no existe no es pie²: no hay unidad"],
+      ['if (s.k === "area") return medidaDe(s.a?.u);', "la unidad de «por medida» la dice el servicio"],
       ['return { n: u && typeof d.n === "number" && Number.isInteger(d.n) && d.n >= 1 && d.n <= TOPE_UNIDAD[u] ? d.n : 1, u };', "leer la cantidad de una cita: dentro de su tope, y 1 si falta o no vale"]])
       if (!ot.includes(t)) falla(G, OT, 0, que);
+    // 23 dic (Hogar H-2) · Una sola lista de unidades (lib/cobro/hogar.ts): la base admite las mismas, el servidor rechaza al guardar la que no está, y cada sugerido por medida dice la suya.
+    const HU = "apps/web/lib/cobro/hogar.ts", UN = [...(sinComent(HU).match(/unidades: \[([^\]]*)\]/)?.[1] ?? "").matchAll(/"(\w+)"/g)].map((x) => x[1]);
+    const MIG = "packages/db/migrations/0750_unidades_de_hogar.sql", baseU = ["pie2", "cuarto", "salida", ...[...(una(readFileSync(MIG, "utf8")).match(/unnest\(array\[([^\]]*)\]\)/)?.[1] ?? "").matchAll(/'(\w+)'/g)].map((x) => x[1])];
+    if (UN.length < 7 || [...UN].sort().join() !== [...baseU].sort().join()) falla(G, HU, 0, `las unidades de «por medida» del código (${UN.join(", ")}) y las que admite la base (${baseU.join(", ")}) son las mismas: una nueva entra en las dos`);
+    if (!una(sinComent("apps/web/lib/oficios.ts")).includes("const u = HOGAR.unidades.find((x) => x === s.u); if (!u) return { ok: false,")) falla(G, "apps/web/lib/oficios.ts", 0, "limpiarOficio rechaza un servicio por medida sin una unidad de la lista: nunca la elige por su cuenta");
+    const CH = "packages/db/catalogo/hogar.json", sinU = JSON.parse(readFileSync(CH, "utf8")).subcategorias.flatMap((x) => (x.servicios ?? []).filter((t) => t.kind === "area" && !UN.includes(t.attrs?.u)).map((t) => `${x.id} ${t.key}`));
+    if (sinU.length) falla(G, CH, 0, `cada servicio sugerido por medida dice su unidad (attrs.u): ${sinU.slice(0, 3).join(" · ")}`);
     const i0 = v.indexOf("export function calcularVisita("), i1 = v.indexOf("if (!cantidadValida(s, n)) return null;", i0), i2 = v.indexOf("if (u === \"hora\") dur += n * 60 - (s.dur ?? 60); const base = Math.max(unit * n, cobroMinimo(s)), linea = porMedida(u) ? { n: 1, unit: base } : { n, unit }; if (al.reduce((t, x) => t + x.cents, base) > TOTAL_MAX) return null; const total = totalSinRecorte(base, al.map((x) => x.cents)); if (total === null) return null; return { cents: total, unit, n, u, nose, min: base > unit * n, linea, dur: Math.max(15, Math.min(600, dur)), ol, al };", i0);
     if (i0 < 0 || i1 < i0 || i2 < i1 || n("return { cents:", v.slice(i0, v.indexOf("return { cents: total,", i2) + 20)) !== 1)
       falla(G, V, 0, "calcularVisita valida la cantidad ADENTRO (si no vale, no calcula) y cobra (precio + opciones) × cantidad, nunca menos que el mínimo por medida, con los extras una sola vez y nunca más del tope; solo por hora la duración sigue a la cantidad");
@@ -4307,8 +4317,8 @@ const guardianes = {
     if (!v.includes("const qc = sinCantidad(s, q, !!warr || !!f.pre), calc = calcularVisita(warr ? deGarantia(s) : s, qc, veh?.size ?? null);") || !v.includes("(ya && puedeNoSaber(unidadDe(s)) ? { ...q, n: null } : q);"))
       falla(G, V, 0, "con garantía, pre-estimado o presupuesto, la medida o las horas no salen de la pantalla");
     if (!v.includes("...(calc.nose && !warr ? { nose: true } : {}), ...(calc.min && !warr ? { min: true } : {}),")) falla(G, V, 0, "la cita guarda si la persona no supo la medida y si se aplicó el mínimo");
-    const iv = v.indexOf('const monto = warr ? 0 : calc.cents, visto = f.visto && Number.isInteger(f.visto.total) && Number.isInteger(f.visto.dep) ? f.visto : null; if (visto ? visto.total !== monto || dep > visto.dep : puedeNoSaber(calc.u) && !warr) { await c.query("rollback"); return no(');
-    if (iv < 0 || iv > v.indexOf("pasarela.retener(")) falla(G, V, 0, "se reserva el total y el depósito que la pantalla enseñó: si no son los del servidor, no se reserva ni se retiene nada");
+    const iv = v.indexOf('const monto = warr ? 0 : calc.cents, visto = f.visto && Number.isInteger(f.visto.total) && Number.isInteger(f.visto.dep) ? f.visto : null; if (visto ? visto.total !== monto || dep > visto.dep || (visto.u !== undefined && visto.u !== calc.u) : puedeNoSaber(calc.u) && !warr) { await c.query("rollback"); return no(');
+    if (iv < 0 || iv > v.indexOf("pasarela.retener(")) falla(G, V, 0, "se reserva el total, el depósito y la unidad que la pantalla enseñó: si no son los del servidor, no se reserva ni se retiene nada");
     const CF = "apps/web/lib/citas-flujo.ts";
     if (!una(sinComent(CF)).includes("if (paso === \"listo\") { if (![\"in\", \"work\"].includes(d)) return ya; if (sinMedida(o.det) && !(await c.query(`select 1 from estimates where operation_id = $1::bigint and status = 'answered'`, [o.id])).rowCount) return no("))
       falla(G, CF, 0, "una cita reservada sin saber la medida no pasa a «Listo» sin un estimado contestado");
