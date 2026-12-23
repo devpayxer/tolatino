@@ -16,7 +16,8 @@ negocio revisa y te manda el **estimado** (en Hogar se llama **precio completo**
   reservar no se descuentan. Si no apruebas nada, pagas lo que reservaste.
 - **Algo más:** si mientras trabajan encuentran otra cosa, **paran** y te preguntan con foto y precio. Si dices que no, no
   se hace ni se cobra. Si dices que sí, se retiene aparte.
-- **Lo final nunca sube:** si una pieza sale más barata, el negocio baja el precio de esa línea y se libera la diferencia.
+- **Lo final nunca sube:** si una pieza sale más barata, el negocio baja el precio de esa línea y se libera la diferencia. Te
+  avisamos con el total de antes y el de ahora.
 - **Al recogerlo** (en el taller) o **al terminar** (en casa y a domicilio) ves lo aprobado, el depósito, lo que falta pagar y la garantía. Si hay dinero retenido, el
   botón dice cuánto se cobra («Ya lo recogí · se cobran $210»): se cobra lo final menos el depósito y se libera el resto. Te
   llega el aviso «Pagado». Si no hay nada retenido, tocas «Ya lo recogí» o «Todo bien» y le pagas al negocio.
@@ -34,7 +35,8 @@ negocio revisa y te manda el **estimado** (en Hogar se llama **precio completo**
 - **El diagnóstico o la visita se descuenta siempre** que el cliente aprueba un arreglo del estimado; no se apaga.
 - Mientras el cliente no responde puedes **mandar una versión nueva** (las fotos se conservan). Cuando ya respondió, lo
   nuevo va como **Encontré algo más**.
-- **Lo final:** antes de entregar puedes bajar el precio de una línea aprobada; nunca subirlo.
+- **Lo final:** antes de entregar puedes bajar el precio de una línea aprobada; nunca subirlo. Si un monto no está bien, no se
+  guarda ninguno: corrígelo y guarda otra vez. Al bajar el total, el cliente recibe un aviso.
 - **Al cerrar:** si hay dinero retenido, el botón dice cuánto se cobra a la tarjeta. Si te pagan en persona, marca **cómo te
   pagó**: efectivo, tarjeta en el local, otra forma o todavía no me pagó. To'Latino no cobra nada con eso.
 - Un servicio con estimado **no se puede empezar** sin el OK del cliente.
@@ -84,6 +86,7 @@ At a shop (diagnosis, «from», quoted) or in a home service (visit, estimate, h
 - **Something else:** if they find something else while working, they **stop** and ask you with a photo and a price. If you say no, it is not
   done or charged. If you say yes, it is held separately.
 - **The final amount never goes up:** if a part turns out cheaper, the business lowers that line's price and the difference is released.
+  We let you know with the total before and now.
 - **At pickup** (at the shop) or **when it is done** (at home or on-site) you see what was approved, the deposit, what is left to pay and the warranty. If money is held, the button says
   how much is charged («I picked it up · charge $210»): the final amount minus the deposit is charged and the rest is released. You get the «Paid»
   notice. If nothing is held, you tap «I picked it up» or «All good» and pay the business.
@@ -101,7 +104,8 @@ At a shop (diagnosis, «from», quoted) or in a home service (visit, estimate, h
 - **The diagnosis or visit is always deducted** when the customer approves a repair on the estimate; it can't be turned off.
 - While the customer hasn't replied you can **send a new version** (photos are kept). Once they have replied, what is new goes as **Found
   something else**.
-- **The final amount:** before handing over you can lower the price of an approved line; never raise it.
+- **The final amount:** before handing over you can lower the price of an approved line; never raise it. If one amount is not right,
+  none are saved: fix it and save again. When the total goes down, the customer gets a notice.
 - **When closing:** if money is held, the button says how much is charged to the card. If they pay you in person, mark **how they paid**: cash,
   card in person, another way or not paid yet. To'Latino does not charge anything with that.
 - A service with an estimate **cannot be started** without the customer's OK.
