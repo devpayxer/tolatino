@@ -169,7 +169,7 @@ export function limpiarTrans(k0: unknown, cents: number, a0: unknown): { ok: tru
   const bi = (v: unknown) => { const e = t((v as Bi)?.es, 40); return e.length >= 2 ? { es: e, en: t((v as Bi)?.en, 40) || e } : undefined; };
   const from = bi(x.from), to = bi(x.to);
   // S-37 · A dónde va: la sigla del estado o 'XX' (otro país, solo una caja). De ahí sale el permiso que pide (viaje_permiso, 0870).
-  if (x.st === "XX" ? k === "caja" : typeof x.st === "string" && !!ESTADOS[x.st]) a.st = x.st as string;
+  if (x.st === "XX" ? k === "caja" || k === "unid" || k === "fijo" : typeof x.st === "string" && !!ESTADOS[x.st]) a.st = x.st as string;
   if (from) a.from = from;
   if (to) a.to = to;
   if (cents <= 0) return { ok: false, es: k === "cotiza" ? "Pon el «desde»: el precio más bajo." : "Ponle el precio.", en: k === "cotiza" ? "Set the “from” price." : "Set the price." };
@@ -187,6 +187,11 @@ export function limpiarTrans(k0: unknown, cents: number, a0: unknown): { ok: tru
     const pax = n(x.pax, 1, 56); if (!pax) return { ok: false, es: "¿Hasta cuántas personas?", en: "Up to how many people?" };
     a.pax = pax;
     const w = n(x.wait, 0, 240); if (w) a.wait = w;
+  }
+  if (k === "unid") { // TR-2 · «$5 por parada», «$3 por libra»
+    const u = x.u as Bi | undefined, ue = t(u?.es, 20);
+    if (ue.length < 2) return { ok: false, es: "Escribe la unidad (parada, libra, milla…).", en: "Write the unit (stop, pound, mile…)." };
+    a.u = { es: ue, en: t(u?.en, 20) || ue };
   }
   return { ok: true, k, a, cents };
 }
@@ -275,7 +280,7 @@ export type SvcPanel = {
   sp: HerrSP | null; // Tu herramienta de Doctores y Profesionales (4h-2)
   fiesta: import("./fiestas-comun").HerrFiesta | null; // Tu herramienta de Fiestas (4t)
   trans: import("./transporte-comun").HerrTrans | null; // Tu herramienta de Transporte (4w)
-  viaje?: { st: string; subs: { id: string; name: Bi }[] } | null; // S-37 · Transporte: el estado del negocio y lo que hace (sus subcategorías)
+  viaje?: { st: string; subs: { id: string; name: Bi }[]; formas: string[] } | null; // S-37 · Transporte: el estado del negocio y lo que hace (sus subcategorías)
   noche: import("./noche-comun").HerrNoche | null; // «Esta noche» (4na)
   edu: import("./inscripciones-comun").HerrEdu | null; // «Grupos y cupos» (4ea)
   ninos: import("./ninos-comun").HerrNinos | null; // «Cupos y licencia» o «Grupos y cupos» de Niños (4eb)
@@ -312,8 +317,9 @@ export async function serviciosPanel(negocio: string): Promise<SvcPanel> {
   const x = b.rows[0]!, off = x.off ?? {}, rub = rubroSP(x.cat);
   return {
     rubro: rubroSvc(x.cat), sp: rub ? await herramientaSP(negocio, rub) : null, fiesta: x.cat === "NEG-FIESTA" ? await (await import("./fiestas")).herramientaFiesta(negocio) : null, trans: x.cat === "NEG-TRANS" ? await (await import("./transporte")).herramientaTrans(negocio) : null,
-    viaje: x.cat === "NEG-TRANS" ? (await db().query<{ st: string; subs: { id: string; name: Bi }[] }>(
-      `select c.state as st, coalesce((select jsonb_agg(jsonb_build_object('id', s.id, 'name', s.name) order by array_position(b.subcategory_ids, s.id)) from subcategorias_vivas s where s.id = any (b.subcategory_ids) and s.category_id = 'NEG-TRANS'), '[]') as subs
+    viaje: x.cat === "NEG-TRANS" ? (await db().query<{ st: string; subs: { id: string; name: Bi }[]; formas: string[] }>(
+      `select c.state as st, coalesce((select jsonb_agg(jsonb_build_object('id', s.id, 'name', s.name) order by array_position(b.subcategory_ids, s.id)) from subcategorias_vivas s where s.id = any (b.subcategory_ids) and s.category_id = 'NEG-TRANS'), '[]') as subs,
+              array(select distinct k from subcategory_profiles p, unnest(p.kinds) k where p.subcategory_id = any (b.subcategory_ids) order by k) as formas
          from businesses b join cities c on c.id = b.city_id where b.id = $1`, [negocio])).rows[0] ?? null : null,
     noche: x.cat === "NEG-NOCHE" ? await (await import("./noche")).herramientaNoche(negocio) : null, edu: x.cat === "NEG-EDU" ? await (await import("./edu")).herramientaEdu(negocio) : null,
     ninos: x.cat === "NEG-NINOS" ? await (await import("./ninos")).herramientaNinos(negocio) : null,

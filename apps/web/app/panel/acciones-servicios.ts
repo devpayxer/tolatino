@@ -187,6 +187,10 @@ export async function servicioVisible(negocio: string, itemId: string, visible: 
       const viaje = (await c.query(`select 1 from items i join businesses b on b.id = i.business_id where i.id = $2 and i.business_id = $1 and b.category_id = 'NEG-TRANS' and i.module = 'svc' and not i.is_extra`, [a.negocio.id, itemId])).rowCount;
       const f = viaje ? await faltaPermiso(c, itemId) : null;
       if (f?.p === "no") return no(f.msg.es, f.msg.en);
+      // TR-2 · Ni sin lo que su motor pide (las horas de salida, los asientos): un sugerido nace sin su hora.
+      const t = viaje ? (await c.query<{ k: string; cents: number; a: Attrs }>(`select coalesce(svc_kind, 'priv') as k, price_cents as cents, svc_attrs as a from items where id = $2 and business_id = $1`, [a.negocio.id, itemId])).rows[0] : null;
+      const v = t ? limpiarTrans(t.k, t.cents || 100, t.a) : null;
+      if (v && !v.ok) return no(v.es, v.en);
     }
     await c.query(`update items set sell = $3, updated_at = now() where id = $2 and business_id = $1 and module = 'svc' and coalesce(svc_kind, '') not in ('renta', 'venta', 'auto')`, [a.negocio.id, itemId, !!visible]);
     await auditar(c, a, visible ? "servicio.mostrar" : "servicio.ocultar", null, { servicio: itemId });

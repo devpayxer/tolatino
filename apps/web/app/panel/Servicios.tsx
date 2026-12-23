@@ -238,8 +238,13 @@ export function servicioDetalle(c: Ctx, id: string): Sec {
     // Transporte (neg-trans-listing.js k): por asiento con salidas fijas, vehículo completo, caja o envío, precio cerrado con fotos.
     const KT: Record<string, [string, string]> = { asiento: [E2("Por asiento", "Per seat"), E2("SALE «$45 POR PERSONA · SALIDAS 5 AM · 1 PM · 7 PM»", "SHOWS “$45 PER PERSON · DEPARTS 5 AM · 1 PM · 7 PM”")],
       priv: [E2("Vehículo completo", "Whole vehicle"), E2("SALE «$220 · HASTA 4 PERSONAS»", "SHOWS “$220 · UP TO 4 PEOPLE”")], caja: [E2("Caja o envío", "Box or delivery"), E2("SALE «$85 POR CAJA»", "SHOWS “$85 PER BOX”")],
-      cotiza: [E2("Precio cerrado con fotos", "Fixed price from photos"), E2("SALE «DESDE $X · CERRADO CON FOTOS»", "SHOWS “FROM $X · FIXED FROM PHOTOS”")] };
-    out.push({ type: "chips", k: E2("CÓMO LO VENDES", "HOW YOU SELL IT"), help: KT[d.k]?.[1] || undefined, items: Object.entries(KT).map(([k, l]) => ({ l: l[0], v: d.k === k ? "selected" : "filter", onClick: () => setF({ k }) })) });
+      cotiza: [E2("Precio cerrado con fotos", "Fixed price from photos"), E2("SALE «DESDE $X · CERRADO CON FOTOS»", "SHOWS “FROM $X · FIXED FROM PHOTOS”")],
+      // TR-2 · Estas se enseñan y se piden llamando. Solo las de las subcategorías del negocio (y la que ya tiene el servicio).
+      fijo: [E2("Precio fijo", "Fixed price"), E2("SALE «$20» · SE PIDE LLAMANDO", "SHOWS “$20” · REQUESTED BY PHONE")], unid: [E2("Por unidad", "Per unit"), E2("SALE «$5 POR PARADA» · SE PIDE LLAMANDO", "SHOWS “$5 PER STOP” · REQUESTED BY PHONE")],
+      semana: [E2("Por semana", "Per week"), E2("SALE «$60 POR SEMANA» · SE PIDE LLAMANDO", "SHOWS “$60 PER WEEK” · REQUESTED BY PHONE")], mes: [E2("Por mes", "Per month"), E2("SALE «$200 POR MES» · SE PIDE LLAMANDO", "SHOWS “$200 PER MONTH” · REQUESTED BY PHONE")],
+      visita: [E2("Visita", "Visit"), E2("SALE «$40 LA VISITA» · SE PIDE LLAMANDO", "SHOWS “$40 THE VISIT” · REQUESTED BY PHONE")], grua: [E2("Grúa", "Tow"), E2("SALE «$90» · SE PIDE LLAMANDO", "SHOWS “$90” · REQUESTED BY PHONE")] };
+    const formaT = (k: string) => k === d.k || k === "asiento" || k === "priv" || k === "caja" || k === "cotiza" || !!X.viaje?.formas.includes(k);
+    out.push({ type: "chips", k: E2("CÓMO LO VENDES", "HOW YOU SELL IT"), help: KT[d.k]?.[1] || undefined, items: Object.entries(KT).filter(([k]) => formaT(k)).map(([k, l]) => ({ l: l[0], v: d.k === k ? "selected" : "filter", onClick: () => setF({ k }) })) });
     if (d.k === "asiento") {
       const hL = (h: number) => `${h % 12 || 12} ${h < 12 ? "AM" : "PM"}`;
       out.push({ type: "chips", k: E2("SALIDAS DE CADA DÍA · TOCA LAS HORAS", "DAILY DEPARTURES · TAP THE TIMES"), help: d.tsal.length ? d.tsal.map(hL).join(" · ") : E2("MARCA AL MENOS UNA", "PICK AT LEAST ONE"),
@@ -252,6 +257,7 @@ export function servicioDetalle(c: Ctx, id: string): Sec {
       out.push({ type: "step", t: E2("Hasta cuántas personas", "Up to how many people"), s: E2("Caben en el vehículo.", "Fit in the vehicle."), v: String(d.tpax), onM: () => setF({ tpax: Math.max(1, d.tpax - 1) }), onP: () => setF({ tpax: Math.min(56, d.tpax + 1) }) });
       out.push({ type: "chips", k: E2("ESPERA INCLUIDA", "WAIT INCLUDED"), items: [0, 30, 60, 120].map((w) => ({ l: w ? (w < 60 ? `${w} min` : `${w / 60} h`) : E2("Sin espera", "No wait"), v: d.twait === w ? "selected" : "filter", onClick: () => setF({ twait: w }) })) });
     }
+    if (d.k === "unid") out.push({ type: "field", k: E2("LA UNIDAD", "THE UNIT"), val: d.fu, max: 20, ph: E2("Ej. parada", "e.g. stop"), onChange: (v) => setF({ fu: v.slice(0, 20) }) });
     if (d.k === "asiento" || d.k === "priv") out.push({ type: "field", k: E2("SALE DE · OPCIONAL", "DEPARTS FROM · OPTIONAL"), val: d.tfrom, max: 40, ph: E2("Ej. 15 N Wyoming St o tu casa", "e.g. 15 N Wyoming St or your home"), onChange: (v) => setF({ tfrom: v.slice(0, 40) }) });
     if (d.k !== "cotiza") out.push({ type: "field", k: d.k === "asiento" ? E2("VA A", "GOES TO") : E2("DESTINO · OPCIONAL", "DESTINATION · OPTIONAL"), val: d.tto, max: 40, ph: E2("Ej. Washington Heights, NY", "e.g. Washington Heights, NY"), onChange: (v) => setF({ tto: v.slice(0, 40) }) });
     // S-37 · A dónde va decide el permiso que pide: en su estado, a otro (se busca por nombre) o a otro país (cajas).
@@ -260,7 +266,7 @@ export function servicioDetalle(c: Ctx, id: string): Sec {
     out.push({ type: "chips", k: E2("¿A QUÉ ESTADO VA?", "WHICH STATE DOES IT GO TO?"), help: d.tst ? undefined : E2("DE AQUÍ SALE EL PERMISO QUE NECESITAS", "THIS DECIDES THE PERMIT YOU NEED"), items: [
       { l: E2(`Dentro de ${nmE(casa)}`, `Within ${nmE(casa)}`), v: d.tst === casa ? "selected" : "filter", onClick: () => { c.setUi({ trOtro: false }); setF({ tst: casa }); } },
       { l: otro ? nmE(d.tst) : E2("A otro estado", "To another state"), v: abre && d.tst !== casa && d.tst !== "XX" ? "selected" : "filter", onClick: () => { c.setUi({ trOtro: true, trSt: "" }); setF({ tst: "" }); } },
-      ...(d.k === "caja" ? [{ l: E2("A otro país", "To another country"), v: d.tst === "XX" ? "selected" : "filter", onClick: () => { c.setUi({ trOtro: false }); setF({ tst: "XX" }); } }] : [])] });
+      ...(d.k === "caja" || d.k === "unid" || d.k === "fijo" ? [{ l: E2("A otro país", "To another country"), v: d.tst === "XX" ? "selected" : "filter", onClick: () => { c.setUi({ trOtro: false }); setF({ tst: "XX" }); } }] : [])] });
     if (ui.trOtro === true && !otro) {
       out.push({ type: "field", k: E2("ESTADO", "STATE"), val: String(ui.trSt ?? ""), max: 20, ph: E2("Ej. Nueva York", "e.g. New York"), onChange: (v) => c.setUi({ trSt: v.slice(0, 20) }) });
       const L = busca ? Object.keys(ESTADOS).filter((k) => k !== casa && (k.toLowerCase() === busca || ESTADOS[k]!.es.toLowerCase().includes(busca) || ESTADOS[k]!.en.toLowerCase().includes(busca))).slice(0, 6) : [];
@@ -431,7 +437,8 @@ export function servicioDetalle(c: Ctx, id: string): Sec {
       : rub === "noche" && !ex ? { k: x.k, a: { until: x.nuntil, pax: x.npax || undefined, tables: x.ntables, hr: x.nhr, dep: Math.round((parseFloat(x.ndep) || 0) * 100), dows: x.ndows, event_id: x.nev || undefined,
         inc: x.finc.split("\n").map((z) => z.trim()).filter(Boolean).slice(0, 6).map((z) => ({ es: z, en: z })) } }
       : rub === "trans" && !ex ? { k: x.k, sub: x.tsub || undefined, a: { st: x.tst || undefined, sal: x.tsal, pax: x.tpax, dmin: x.tdmin, wait: x.twait, child: Math.round((parseFloat(x.tchild) || 0) * 100) || undefined,
-        from: x.tfrom.trim() ? { es: x.tfrom.trim(), en: x.tfrom.trim() } : undefined, to: x.tto.trim() ? { es: x.tto.trim(), en: x.tto.trim() } : undefined,
+        from: x.tfrom.trim() ? { es: x.tfrom.trim(), en: x.tfrom.trim() } : undefined, to: x.tto.trim() ? { es: x.tto.trim(), en: s0?.a?.to?.es === x.tto.trim() ? s0.a.to.en : x.tto.trim() } : undefined,
+        u: x.k === "unid" && x.fu.trim() ? { es: x.fu.trim(), en: s0?.a?.u?.es === x.fu.trim() ? s0.a.u.en : x.fu.trim() } : undefined,
         inc: x.finc.split("\n").map((z) => z.trim()).filter(Boolean).slice(0, 6).map((z) => ({ es: z, en: z })) } } : rub && !ex ? { k: x.k, a: { esc: x.esc, gov: Math.round((parseFloat(x.gov) || 0) * 100), cred: x.cred, rem: x.rem, hrs: x.hrs, mes: x.mes, unit: x.unit as "caso", ...(rub === "pro" && x.k === "cotiza" && x.fu.trim() ? { u: { es: x.fu.trim(), en: s0?.a?.u?.es === x.fu.trim() ? s0.a.u.en : x.fu.trim() } } : {}), no: x.no.trim() ? [{ es: x.no.trim(), en: x.noEn.trim() || x.no.trim() }] : [] } } : {}),
   });
   return { blocks: out, tail: tail.length ? [{ type: "acts", items: tail }] : [], ed: { F, l: isNew ? E2("Agregar", "Add") : E2("Guardar", "Save"), valid: !miss.length, always: isNew, apply, onDone: back } };

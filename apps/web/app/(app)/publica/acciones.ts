@@ -316,7 +316,7 @@ export async function sugeridosAuto() {
 // solo lectura
 export async function sugeridosCatalogo(cat: string) {
   if (typeof cat !== "string" || !/^NEG-[A-Z]+$/.test(cat)) return null;
-  return datosAltaCat(cat);
+  return datosAltaCat(cat, (await ubicacion(await yo())).ciudad);
 }
 
 /* Código de promotor (F1): lo valida el servidor (promo_codes, 9h). El de un promotor no vale para su propia cuenta. */

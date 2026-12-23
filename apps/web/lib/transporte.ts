@@ -110,7 +110,7 @@ export async function recalcularFiltrosTrans(c: Q, negocio: string) {
     `select svc_kind as k, coalesce(svc_attrs->'to'->>'es', '') as "to", coalesce(svc_attrs->>'st' not in ('XX', (select ci.state from businesses b join cities ci on ci.id = b.city_id where b.id = $1)), false) as otro, name->>'es' as name from items where business_id = $1 and module = 'svc' and removed_at is null and sell and status = 'live'`, [negocio])).rows;
   const lic = (await c.query<{ ok: boolean }>(`select permiso_vigente($1, 'pasajeros_entre_estados') as ok`, [negocio])).rows[0]?.ok === true; // S-37 · con su fecha
   const F = new Set<string>();
-  if (S.some((x) => ["asiento", "priv", "cotiza"].includes(x.k))) F.add("viaje");
+  if (S.some((x) => ["asiento", "priv", "cotiza", "semana", "mes"].includes(x.k))) F.add("viaje");
   if (S.some((x) => x.k === "caja")) F.add("envio");
   if (b.pro && S.length) F.add("cerrado");
   if (h?.hoy) F.add("hoy");
