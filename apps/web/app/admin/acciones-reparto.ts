@@ -16,7 +16,7 @@ import { ETAPA1_MSG, segundaEtapaAbierta } from "@/lib/reparto-etapa";
 import type { ResAdm } from "./acciones-colas";
 import { idioma } from "@/lib/idioma";
 import { dosIdiomas } from "@/lib/dos-idiomas";
-import { leerDinero } from "@/lib/numero-escrito";
+import { leerDinero } from "@/lib/dinero-comun";
 
 const no = (mensaje: string): ResAdm => ({ ok: false, mensaje });
 const ID = /^[0-9]{1,18}$/;

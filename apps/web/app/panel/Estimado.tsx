@@ -11,7 +11,7 @@ import { estimadoMandar, extraPedir, finalAjustar, plantillasEstimado } from "./
 import type { Ctx } from "./Panel";
 
 import { usd as money } from "@/lib/dinero-comun";
-import { centavosDe, leerDinero, malEscrito, tecleo } from "@/lib/numero-escrito";
+import { centavosDe, leerDinero, malEscrito, tecleo, cajaDinero } from "@/lib/dinero-comun";
 type Draft = { k: string; urg: "now" | "soon" | "later"; t: string; why: string; pn: string; pc: string; h: number; foto: string | null; fotoU: string | null; tEn?: string; whyEn?: string; pnEn?: string };
 const nueva = (): Draft => ({ k: Math.random().toString(36).slice(2, 10), urg: "now", t: "", why: "", pn: "", pc: "", h: 0, foto: null, fotoU: null });
 const intacta = (d: Draft) => !d.t.trim() && !d.why.trim() && !d.pn.trim() && !d.pc && !d.h;
@@ -79,7 +79,7 @@ export function estimadoArmar(c: Ctx, x: CitaPanel, xtra = false): Bloque[] {
     out.push({ type: "field", k: E2("QUÉ ES", "WHAT IT IS"), val: d.t, max: 90, count: `${d.t.length}/90`, ph: x.rubro === "hogar" ? E2("Ej.: Llave de paso del inodoro", "E.g.: Toilet shutoff valve") : E2("Ej.: Pastillas delanteras", "E.g.: Front brake pads"), onChange: (v) => set(i, { t: v.slice(0, 90), tEn: undefined }) });
     out.push({ type: "field", area: true, rows: 2, max: 240, k: x.rubro === "hogar" ? E2("POR QUÉ HACE FALTA", "WHY IT IS NEEDED") : E2("POR QUÉ · LA MEDIDA O EL CÓDIGO", "WHY · THE MEASUREMENT OR THE CODE"), val: d.why, count: `${d.why.length}/240`, ph: x.rubro === "hogar" ? E2("Ej.: No cierra del todo y sigue goteando.", "E.g.: It does not close all the way and keeps dripping.") : E2("Ej.: Quedan 2 mm; el mínimo seguro es 3 mm.", "E.g.: 2 mm left; the safe minimum is 3 mm."), onChange: (v) => set(i, { why: v.slice(0, 240), whyEn: undefined }) });
     out.push({ type: "field", k: x.rubro === "hogar" ? E2("MATERIAL", "MATERIAL") : E2("PIEZA", "PART"), val: d.pn, max: 60, ph: x.rubro === "hogar" ? E2("Ej.: Llave de paso de 1/2 pulgada", "E.g.: 1/2 inch shutoff valve") : E2("Ej.: Pastillas de cerámica", "E.g.: Ceramic pads"), onChange: (v) => set(i, { pn: v.slice(0, 60), pnEn: undefined }) });
-    out.push({ type: "field", k: x.rubro === "hogar" ? E2("PRECIO DEL MATERIAL · DÓLARES", "MATERIAL PRICE · DOLLARS") : E2("PRECIO DE LA PIEZA · DÓLARES", "PART PRICE · DOLLARS"), val: d.pc, pre: "$", im: "decimal", ph: "0", help: malEscrito(E2, d.pc, leerDinero), onChange: (v) => set(i, { pc: tecleo(v) }) });
+    out.push(cajaDinero(E2, { k: x.rubro === "hogar" ? E2("PRECIO DEL MATERIAL · DÓLARES", "MATERIAL PRICE · DOLLARS") : E2("PRECIO DE LA PIEZA · DÓLARES", "PART PRICE · DOLLARS"), val: d.pc, cero: true, ph: "0", onChange: (v) => set(i, { pc: v }) }));
     out.push({ type: "step", t: E2("Mano de obra", "Labor"), s: `${E2("Horas", "Hours")} × ${money(x.rate)} ${E2("la hora (Tu herramienta)", "per hour (Your tools)")}`, v: `${d.h} h`, onM: () => set(i, (u) => ({ h: Math.max(0, Math.round((u.h - 0.5) * 10) / 10) })), onP: () => set(i, (u) => ({ h: Math.min(200, Math.round((u.h + 0.5) * 10) / 10) })) });
     out.push({ type: "photos", k: d.urg === "now" || xtra ? E2("FOTO · OBLIGATORIA: EL CLIENTE LA VE", "PHOTO · REQUIRED: THE CLIENT SEES IT") : E2("FOTO · OPCIONAL", "PHOTO · OPTIONAL"), count: `${d.fotoU ? 1 : 0}/1`, cols: 3,
       items: d.fotoU ? [{ key: d.fotoU, bg: `url("${d.fotoU}")`, onClick: () => c.setUi({ [`estF_${d.k}`]: null }) }] : [],
@@ -117,7 +117,7 @@ export function loFinal(c: Ctx, x: CitaPanel): Bloque[] {
   const final = (l: { id: string; tot: number }) => centavosDe(F[l.id] ?? String(l.tot / 100)), malo = ap.find((l) => !(final(l) <= l.tot));
   return [
     { type: "group", k: E2("LO FINAL · PUEDE BAJAR, NUNCA SUBIR", "FINAL · CAN GO DOWN, NEVER UP") },
-    ...ap.map((l): Bloque => ({ type: "field", k: `${(es ? l.t.es : l.t.en).toUpperCase()} · ${E2("APROBADO", "APPROVED")} ${money(l.tot)}`, val: F[l.id] ?? "", pre: "$", im: "decimal", help: malEscrito(E2, F[l.id] ?? "", leerDinero), onChange: (v) => c.setUi({ fin: { ...F, [l.id]: tecleo(v) } }) })),
+    ...ap.map((l): Bloque => (cajaDinero(E2, { k: `${(es ? l.t.es : l.t.en).toUpperCase()} · ${E2("APROBADO", "APPROVED")} ${money(l.tot)}`, val: F[l.id] ?? "", cero: true, onChange: (v) => c.setUi({ fin: { ...F, [l.id]: v } }) }))),
     ...(malo ? [{ type: "note", tone: "warn", t: E2(`«${es ? malo.t.es : malo.t.en}» lleva un monto, y no puede pasar ${money(malo.tot)}.`, `“${malo.t.en}” needs an amount, and it cannot go over ${money(malo.tot)}.`) } as Bloque] : []),
     { type: "acts", items: [{ l: E2("Guardar lo final", "Save final"), v: "primary", icon: "check", off: !!malo || c.pending, onClick: () => c.run(() => finalAjustar(c.d.id, x.numero, Object.fromEntries(ap.map((l) => [l.id, final(l)]))), E2("Lo final quedó guardado.", "Final saved."), () => c.setUi({ finOpen: false })) },
       { l: E2("Cancelar", "Cancel"), v: "secondary", icon: null, onClick: () => c.setUi({ finOpen: false }) }] },

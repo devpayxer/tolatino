@@ -6,6 +6,7 @@ import { enviarEvento, guardarEvento, repetirEvento, type Envio } from "@/lib/ev
 import { accesoPanel, type Acceso } from "@/lib/panel";
 import { SinTraductor, traducirTexto } from "@/lib/traductor";
 import type { Res } from "./acciones";
+import { type CambioPrecio } from "@/lib/dinero-comun";
 
 /* 6a · Panel › Eventos (DASH-EVENTOS, parte «evt» del equipo; el dueño siempre). Guardar, enviar a revisión, repetir otro día y
    «Traducir» (traductor propio, 5h). Eventos es Pro (fase6 §6 #5): con Free se ve el candado y nada se guarda. El servidor valida
@@ -26,13 +27,13 @@ async function auditar(c: PoolClient, a: Acceso, action: string, after: unknown)
     [a.yo.id, action, a.negocio.id, a.negocio.city_id, JSON.stringify(after ?? null)]);
 }
 
-export async function evtGuardar(negocio: string, id: string | null, d: unknown, enviar: boolean): Promise<Res & { id?: string; envio?: Envio }> {
+export async function evtGuardar(negocio: string, id: string | null, d: unknown, enviar: boolean, confirmado?: CambioPrecio[] | null): Promise<Res & { id?: string; envio?: Envio }> {
   const a = await entrar(negocio);
   if (!a) return SIN_ACCESO;
   if (!(await esPro(a.negocio.id))) return no("Eventos es parte de Pro. Empieza la prueba de 30 días en Cobros y plan.", "Events is part of Pro. Start the 30-day trial in Payouts and plan.");
-  const r = await guardarEvento({ userId: a.yo.id, negocio: a.negocio.id }, id === null ? null : String(id), d, { enviar: !!enviar, origen: "panel" },
+  const r = await guardarEvento({ userId: a.yo.id, negocio: a.negocio.id }, id === null ? null : String(id), d, { enviar: !!enviar, origen: "panel", confirmado },
     (c, g) => auditar(c, a, id ? "evento.editar" : "evento.crear", { evento: g.id, envio: g.envio }));
-  if (!r.ok) return { ok: false, mensaje: r.msg };
+  if (!r.ok) return { ok: false, mensaje: r.msg, confirma: r.confirma };
   return { ok: true, id: r.id, envio: r.envio };
 }
 

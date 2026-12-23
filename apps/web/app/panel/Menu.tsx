@@ -26,7 +26,7 @@ type Bi = [string, string];
 const MTAGS = (es: unknown): [string, string][] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [["pica", E2("Picante", "Spicy")], ["veg", E2("Vegetariano", "Vegetarian")], ["sg", E2("Sin gluten", "Gluten-free")], ["mar", E2("Pescado o mariscos", "Fish or shellfish")], ["lac", E2("Lácteos", "Dairy")], ["hue", E2("Huevo", "Egg")], ["nuez", E2("Maní o nueces", "Peanuts or nuts")]]; };
 const MAGO: Record<string, Bi> = { hoy: ["Vuelve mañana", "Back tomorrow"], vie: ["Hasta el viernes", "Until Friday"], manual: ["Hasta que lo actives", "Until you turn it on"] };
 const MDAY = (es: unknown): string[] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [E2("Dom", "Sun"), E2("Lun", "Mon"), E2("Mar", "Tue"), E2("Mié", "Wed"), E2("Jue", "Thu"), E2("Vie", "Fri"), E2("Sáb", "Sat")]; };
-import { usd as __usd_fp } from "@/lib/dinero-comun";
+import { centavosDe, leerDinero, malEscrito, noSiMal, tecleo, usd as __usd_fp, cajaDinero, LIM_NUM, textoDeCentavos } from "@/lib/dinero-comun";
 export const fp = __usd_fp;
 const enTallas = (v: string) => v.split(",").map((x) => comoTalla(x.trim().slice(0, 16))).filter(Boolean).slice(0, 20); // lo escrito en «Tallas», separado por coma
 const norm = (t: string) => String(t || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
@@ -52,7 +52,6 @@ const avDef = (c: Ctx): Av => { const h = c.d.horas.find((z) => z.on), f = h ? M
 const usos = (M: MenuPanel, gid: string) => M.items.filter((i) => i.grp.includes(gid));
 import { ponPrecioNota, ponPrecioTag, sugeridosCatBloques } from "./SugeridosCat";
 import { faltaPermiso } from "./Licencias";
-import { centavosDe, leerDinero, malEscrito, noSiMal, tecleo } from "@/lib/numero-escrito";
 const N = (c: Ctx) => c.menu!;
 /* La pestaña Menú de la ficha (con carrito) está desde el bloque 2b: el módulo dice «EN TU PÁGINA». */
 const MENU_EN_FICHA = true;
@@ -323,7 +322,7 @@ function platoDet(c: Ctx, iid: string): Sec {
   const shop = M.mod === "shop", merc = c.d.cat === "NEG-MERC";
   const sh0: ShopIn | null = !shop ? null : it0?.shop ? { k: it0.shop.k, ebt: it0.shop.ebt, edad: it0.shop.edad, tienda: it0.shop.tienda, label: it0.shop.label?.es ?? "Talla", tallas: it0.shop.tallas.map((t) => t.label) }
     : { k: merc ? "unid" : "unid", ebt: merc, edad: 0, tienda: false, label: "Talla", tallas: [] };
-  const base: FPlato = it0 ? { name: it0.name.es, en: it0.name.en, desc: it0.desc.es, descEn: it0.desc.en, price: String(it0.cents / 100), sec: it0.sec ?? sec0, tax: it0.tax, photos: it0.photos, sell: it0.sell, ch: it0.ch, ago: it0.ago, agoU: it0.agoU, stk: it0.stk, left: it0.left, par: it0.par, maxQ: it0.maxQ, tags: it0.tags, extra: it0.extra, feat: it0.feat, avail: it0.avail, av: it0.av, grp: it0.grp, shop: sh0, rest: it0.rest ?? null, clase: it0.clase }
+  const base: FPlato = it0 ? { name: it0.name.es, en: it0.name.en, desc: it0.desc.es, descEn: it0.desc.en, price: textoDeCentavos(it0.cents), sec: it0.sec ?? sec0, tax: it0.tax, photos: it0.photos, sell: it0.sell, ch: it0.ch, ago: it0.ago, agoU: it0.agoU, stk: it0.stk, left: it0.left, par: it0.par, maxQ: it0.maxQ, tags: it0.tags, extra: it0.extra, feat: it0.feat, avail: it0.avail, av: it0.av, grp: it0.grp, shop: sh0, rest: it0.rest ?? null, clase: it0.clase }
     : { name: "", en: "", desc: "", descEn: "", price: "", sec: sec0, tax: shop ? 0 : 6, photos: [], sell: true, ch: ["dlv", "pick"], ago: false, agoU: "hoy", stk: "none", left: 10, par: 10, maxQ: 0, tags: [], extra: 0, feat: false, avail: "cat", av: null, grp: [], shop: sh0, rest: null, clase: null };
   const F = c.form<FPlato>(`det:mi:${iid}`, base), d = F.d, setF = F.set, pr = (centavosDe(d.price, 0) || 0) / 100, sec = M.sections.find((s) => s.id === d.sec) ?? null;
   const more = !isNew || ui.mMore === true, out: (Bloque | null)[] = [];
@@ -338,8 +337,8 @@ function platoDet(c: Ctx, iid: string): Sec {
   const gal = c.d.fotos.map((x) => x.url);
   if (gal.length) { out.push({ type: "acts", items: [{ l: ui.mGal ? E2("Cerrar tu galería", "Close your gallery") : E2("Elegir de tu galería", "Pick from your gallery"), icon: "image", onClick: () => c.setUi({ mGal: !ui.mGal }) }] });
     if (ui.mGal) out.push({ type: "photos", cols: 4, items: gal.slice(0, 16).map((ph) => { const on = d.photos.includes(ph); return { key: ph, bg: `url("${ph}")`, on, tag: on ? E2("ELEGIDA", "PICKED") : undefined, onClick: () => { if (on) setF({ photos: d.photos.filter((z) => z !== ph) }); else if (d.photos.length < 5) setF({ photos: [...d.photos, ph] }); else c.toast(E2("Ya tienes 5. Quita una primero.", "You have 5. Remove one first.")); } }; }) }); }
-  const fld = (k: string, prop: "name" | "en" | "desc" | "descEn" | "price", o: { max: number; area?: boolean; ph?: string; help?: string; pre?: string; num?: boolean }): Bloque => ({ type: "field", k, val: String(d[prop] ?? ""), area: o.area, rows: 2, max: o.max, ph: o.ph, help: (o.num ? malEscrito(E2, d[prop], leerDinero) : undefined) ?? o.help, pre: o.pre, im: o.num ? "decimal" : "text",
-    count: o.num ? undefined : `${String(d[prop] ?? "").length}/${o.max}`, onChange: (v) => setF({ [prop]: o.num ? tecleo(v) : v } as Partial<FPlato>) });
+  const fld = (k: string, prop: "name" | "en" | "desc" | "descEn", o: { max: number; area?: boolean; ph?: string; help?: string }): Bloque => ({ type: "field", k, val: String(d[prop] ?? ""), area: o.area, rows: 2, max: o.max, ph: o.ph, help: o.help, im: "text",
+    count: `${String(d[prop] ?? "").length}/${o.max}`, onChange: (v) => setF({ [prop]: v } as Partial<FPlato>) });
   out.push({ type: "group", k: E2("NOMBRE Y DESCRIPCIÓN", "NAME AND DESCRIPTION") }, fld(E2("NOMBRE", "NAME"), "name", { max: 60, ph: E2("Ej. La bandera", "e.g. La bandera") }), fld(E2("DESCRIPCIÓN", "DESCRIPTION"), "desc", { max: 140, area: true, ph: E2("Qué lleva. Ej. Cuarto de pollo frito con tostones.", "What it comes with. e.g. Quarter fried chicken with tostones.") }));
   // 9n-2 · «Traducir con El Compa» (L319): el nombre y la descripción en inglés con el traductor propio; se revisa antes de guardar.
   const traducir = () => {
@@ -354,7 +353,7 @@ function platoDet(c: Ctx, iid: string): Sec {
   const lo = pr + req.reduce((a, g) => a + Math.min(...g.options.map((o) => o.cents)) / 100, 0), hi = pr + req.reduce((a, g) => a + Math.max(...g.options.map((o) => o.cents)) / 100, 0);
   out.push({ type: "group", k: E2("CATEGORÍA Y PRECIO", "CATEGORY AND PRICE"), link: E2("Nueva categoría", "New category"), onLink: () => c.det("mcat:new") },
     { type: "chips", items: M.sections.map((s) => ({ l: s.name.es, v: d.sec === s.id ? "selected" : "filter", onClick: () => setF({ sec: s.id }) })) },
-    fld(E2("PRECIO", "PRICE"), "price", { max: 12, pre: "$", num: true, ph: "0.00", help: pr && hi > lo ? E2(`Con sus opciones obligatorias va de ${fp(Math.round(lo * 100))} a ${fp(Math.round(hi * 100))}.`, `With its required options it goes from ${fp(Math.round(lo * 100))} to ${fp(Math.round(hi * 100))}.`) : undefined }));
+    cajaDinero(E2, { k: E2("PRECIO", "PRICE"), val: d.price, onChange: (price) => setF({ price }), ph: "0.00", ...LIM_NUM.plato, help: pr && hi > lo ? E2(`Con sus opciones obligatorias va de ${fp(Math.round(lo * 100))} a ${fp(Math.round(hi * 100))}.`, `With its required options it goes from ${fp(Math.round(lo * 100))} to ${fp(Math.round(hi * 100))}.`) : undefined }));
   // CA-7a, porción C (reglas 7, 11 y 14) · Por qué se cobra (lo conserva al guardar) y qué es para el impuesto: solo con el catálogo encendido o en algo que salió de un sugerido.
   const T = it0?.tpl ?? null;
   if (!shop && it0 && nombreUnidad(E2, it0.unit)) out.push({ type: "note", tone: "info", icon: "info", t: it0.unit === "lb" ? E2("El precio es por libra y se pide en libras enteras. No se pesa.", "The price is per pound and it is ordered in whole pounds. It is not weighed.") : E2(`El precio es ${nombreUnidad(E2, it0.unit)}: el cliente elige cuántas.`, `The price is ${nombreUnidad(E2, it0.unit)}: the customer picks how many.`) });
@@ -453,7 +452,7 @@ function platoDet(c: Ctx, iid: string): Sec {
   const extra = isNew ? [] : askDel ? [{ l: E2("Sí, quitar", "Yes, remove"), v: "danger", icon: "trash", onClick: () => { c.setUi({ mDel: null }); c.run(() => platosLote(c.d.id, [iid], "del"), E2("Quitado del menú. Los pedidos ya hechos lo conservan.", "Removed from the menu. Past orders keep it."), back); } }, { l: E2("Cancelar", "Cancel"), v: "soft", onClick: () => c.setUi({ mDel: null }) }]
     : [{ l: E2("Duplicar", "Duplicate"), onClick: () => c.run(() => platoDuplicar(c.d.id, iid), E2("Copia creada. Cámbiale el nombre y lo que haga falta.", "Copy created. Rename it and change what you need."), (r) => r.id && c.det(`item:${r.id}`)) }, { l: E2("Quitar", "Remove"), icon: "trash", onClick: () => c.setUi({ mDel: iid }) }];
   return { blocks: out, tail: extra.length ? [{ type: "acts", items: extra }] : [],
-    ed: { F, l: isNew ? (shop ? E2("Agregar producto", "Add product") : E2("Agregar al menú", "Add to menu")) : E2("Guardar", "Save"), valid, always: isNew, apply: (x: FPlato) => noSiMal([x.price, leerDinero]) ?? platoGuardar(c.d.id, iid, { ...x, av: x.av }), onDone: back } };
+    ed: { F, l: isNew ? (shop ? E2("Agregar producto", "Add product") : E2("Agregar al menú", "Add to menu")) : E2("Guardar", "Save"), valid, always: isNew, apply: (x: FPlato, ok) => noSiMal([x.price, (t) => leerDinero(t, LIM_NUM.plato)]) ?? platoGuardar(c.d.id, iid, { ...x, av: x.av }, ok), onDone: back } };
 }
 
 function catDet(c: Ctx, key: string): Sec {
@@ -490,7 +489,7 @@ function grpDet(c: Ctx, key: string): Sec {
   type O = { es: string; en: string; p: string; on: boolean };
   // Porción C, regla 8 · Un grupo que viene de las opciones de un sugerido: escrito ya, con el precio de cada opción EN BLANCO (el servidor no lo guarda así).
   const sg = isNew ? (ui.mGrpSug as { item: string; g: number } | null | undefined) ?? null : null, op = sg ? M.items.find((i) => i.id === sg.item)?.tpl?.opts.find((o) => o.g === sg.g) ?? null : null;
-  const F = c.form<{ es: string; en: string; req: boolean; max: number; o: O[]; use: string[] }>(`det:mg:${key}${op ? `:${sg!.item}:${sg!.g}` : ""}`, op ? { es: op.t.es.slice(0, 40), en: op.t.en.slice(0, 40), req: op.ob, max: 1, o: op.o.map((o) => ({ es: o.es.slice(0, 40), en: (o.en ?? "").slice(0, 40), p: "", on: true })), use: [sg!.item] } : g0 ? { es: g0.name.es, en: g0.name.en, req: g0.required, max: g0.max, o: g0.options.map((o) => ({ es: o.es, en: o.en, p: String(o.cents / 100), on: o.on })), use: usos(M, key).map((i) => i.id) }
+  const F = c.form<{ es: string; en: string; req: boolean; max: number; o: O[]; use: string[] }>(`det:mg:${key}${op ? `:${sg!.item}:${sg!.g}` : ""}`, op ? { es: op.t.es.slice(0, 40), en: op.t.en.slice(0, 40), req: op.ob, max: 1, o: op.o.map((o) => ({ es: o.es.slice(0, 40), en: (o.en ?? "").slice(0, 40), p: "", on: true })), use: [sg!.item] } : g0 ? { es: g0.name.es, en: g0.name.en, req: g0.required, max: g0.max, o: g0.options.map((o) => ({ es: o.es, en: o.en, p: textoDeCentavos(o.cents), on: o.on })), use: usos(M, key).map((i) => i.id) }
     : { es: "", en: "", req: true, max: 1, o: [{ es: "", en: "", p: "0", on: true }], use: [] }), d = F.d, setF = F.set;
   const sel: number | null = ui.mopt && ui.mopt.k === key ? ui.mopt.i : isNew && !ui.mopt ? 0 : null, setO = (i: number, p: Partial<O>) => setF({ o: d.o.map((o, j) => (j === i ? { ...o, ...p } : o)) });
   const nO = d.o.filter((o) => o.es.trim()).length, mx = d.max || 1, out: (Bloque | null)[] = [];
@@ -508,7 +507,7 @@ function grpDet(c: Ctx, key: string): Sec {
       ...(o.on ? {} : { m: E2("AGOTADA · NO SE PUEDE ELEGIR", "SOLD OUT · CANNOT BE PICKED"), mFg: "var(--tl-danger)" }), ...(open ? { bd: "1.5px solid var(--tl-ink)" } : {}) }] });
     if (open) {
       out.push({ type: "field", k: E2("OPCIÓN", "OPTION"), val: o.es, max: 40, ph: E2("Ej. Res guisada", "e.g. Stewed beef"), onChange: (v) => setO(i, { es: v.slice(0, 40) }) },
-        { type: "field", k: E2("CUÁNTO SUMA AL PRECIO", "ADDS TO THE PRICE"), val: o.p, pre: "+$", im: "decimal", ph: "0", help: malEscrito(E2, o.p, leerDinero), onChange: (v) => setO(i, { p: tecleo(v) }) },
+        cajaDinero(E2, { k: E2("CUÁNTO SUMA AL PRECIO", "ADDS TO THE PRICE"), val: o.p, ph: "0", cero: true, ...LIM_NUM.opcion, onChange: (p) => setO(i, { p }) }),
         { type: "field", k: E2("EN INGLÉS", "IN ENGLISH"), val: o.en, max: 40, ph: o.es, onChange: (v) => setO(i, { en: v.slice(0, 40) }) });
       out.push({ type: "acts", items: [{ l: E2("Listo", "Done"), v: "soft", icon: "check", onClick: () => c.setUi({ mopt: { k: key, i: -1 } }) }, ...(i === d.o.length - 1 && o.es.trim() ? [{ l: E2("Agregar otra", "Add another"), icon: "plus", onClick: addO }] : []),
         ...(i > 0 ? [{ l: E2("Subir", "Move up"), onClick: () => swap(i, i - 1) }] : []), ...(i < d.o.length - 1 ? [{ l: E2("Bajar", "Move down"), onClick: () => swap(i, i + 1) }] : []),
@@ -530,5 +529,5 @@ function grpDet(c: Ctx, key: string): Sec {
   const extra = isNew ? [] : askG ? [{ l: E2("Sí, quitar", "Yes, remove"), v: "danger", icon: "trash", onClick: () => { c.setUi({ mGDel: null }); c.run(() => grupoQuitar(c.d.id, key), E2("Grupo quitado de tu menú.", "Group removed from your menu."), back); } }, { l: E2("Cancelar", "Cancel"), v: "soft", onClick: () => c.setUi({ mGDel: null }) }]
     : [{ l: E2("Duplicar", "Duplicate"), onClick: () => c.run(() => grupoDuplicar(c.d.id, key), E2("Copia creada, sin platos. Cámbiale el nombre y elige dónde se usa.", "Copy created, on no items. Rename it and pick where it is used."), (r) => r.id && c.det(`mgrp:${r.id}`)) }, { l: E2("Quitar grupo", "Remove group"), icon: "trash", onClick: () => c.setUi({ mGDel: key }) }];
   return { blocks: out, tail: extra.length ? [{ type: "acts", items: extra }] : [],
-    ed: { F, l: isNew ? E2("Crear grupo", "Create group") : E2("Guardar", "Save"), valid, always: isNew, apply: (x) => noSiMal(...x.o.filter((o: O) => o.es.trim()).map((o: O) => [o.p, leerDinero] as const)) ?? grupoGuardar(c.d.id, key, { ...x, ...(op ? { sug: sg } : {}) }), onDone: () => { c.setUi({ mopt: null, mGrpSug: null }); if (op) c.det(`item:${sg!.item}`); else back(); } } };
+    ed: { F, l: isNew ? E2("Crear grupo", "Create group") : E2("Guardar", "Save"), valid, always: isNew, apply: (x, ok) => noSiMal(...x.o.filter((o: O) => o.es.trim()).map((o: O) => [o.p, (t: unknown) => leerDinero(t, LIM_NUM.opcion)] as const)) ?? grupoGuardar(c.d.id, key, { ...x, ...(op ? { sug: sg } : {}) }, ok), onDone: () => { c.setUi({ mopt: null, mGrpSug: null }); if (op) c.det(`item:${sg!.item}`); else back(); } } };
 }

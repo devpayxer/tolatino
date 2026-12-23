@@ -18,6 +18,7 @@ import { uuid } from "@/lib/uuid";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { fotoFondo } from "@tolatino/ui";
 import { ResumenPago } from "../../../pago/ResumenPago";
+import { enteroDe, leerEntero, malEscrito, primerMal, tecleo } from "@/lib/dinero-comun";
 
 type N = "Icon" | "Button" | "Chip" | "StepHeader";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -51,7 +52,7 @@ export function Visita({ b, es, yo }: { b: BookingVis; es: boolean; yo: boolean 
   const bloqueado = b.tope || b.pausa || !b.horas.length;
   // ── Validación de cada paso (el servidor lo vuelve a revisar todo) ──
   const okCasa = !casa || (calle.trim().length >= 4 && /^\d{5}$/.test(zip));
-  const okTrade = !trade || (/^\d{4}$/.test(tYear) && tMake.trim().length >= 2 && tModel.trim().length >= 1);
+  const okTrade = !trade || (/^\d{4}$/.test(tYear) && tMake.trim().length >= 2 && tModel.trim().length >= 1 && !primerMal([tMiles, leerEntero]));
   const ok0 = !!H && libre(H) && okCasa;
   const listo = ok0 && okTrade && (!prueba || licencia);
   const falta = !H ? E2("Elige el día y la hora", "Pick the day and time") : !okCasa ? E2("Escribe la calle y el código postal", "Write the street and ZIP code")
@@ -66,7 +67,7 @@ export function Visita({ b, es, yo }: { b: BookingVis; es: boolean; yo: boolean 
     setOcupado(true); setError(null);
     const r = await pedirVisitaAccion(b.negocio.id, {
       item: it.id, hora: hora!, nota, sms, licencia: prueba ? licencia : undefined, casa: casa ? { calle: calle.trim(), zip } : null,
-      trade: trade ? { year: Number(tYear), make: tMake.trim(), model: tModel.trim(), miles: tMiles === "" ? null : Number(tMiles) } : null, clave: clave.current,
+      trade: trade ? { year: Number(tYear), make: tMake.trim(), model: tModel.trim(), miles: tMiles.trim() === "" ? null : enteroDe(tMiles) } : null, clave: clave.current,
     }).catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
     if (r.ok) { router.push(`/vis/${r.numero}`); return; }
     if ("entrar" in r && r.entrar) return entrar();
@@ -176,7 +177,7 @@ export function Visita({ b, es, yo }: { b: BookingVis; es: boolean; yo: boolean 
         {toggle(trade, setTrade, E2("Tengo un carro para dar a cambio", "I have a trade-in"), E2("Opcional. El dealer te dice cuánto vale en persona.", "Optional. The dealer tells you its value in person."), E2("Carro a cambio", "Trade-in"))}
         {trade && <div className="grid grid-cols-2 gap-2.5">
           <label className="flex flex-col gap-1.5"><span className="text-[12.5px] font-bold">{E2("Año", "Year")}</span><input value={tYear} inputMode="numeric" onChange={(e) => setTYear(e.target.value.replace(/\D/g, "").slice(0, 4))} className={campo} aria-label={E2("Año", "Year")} /></label>
-          <label className="flex flex-col gap-1.5"><span className="text-[12.5px] font-bold">{E2("Millas", "Miles")}</span><input value={tMiles} inputMode="numeric" onChange={(e) => setTMiles(e.target.value.replace(/\D/g, "").slice(0, 6))} className={campo} aria-label={E2("Millas", "Miles")} /></label>
+          <label className="flex flex-col gap-1.5"><span className="text-[12.5px] font-bold">{E2("Millas", "Miles")}</span><input value={tMiles} inputMode="numeric" onChange={(e) => setTMiles(tecleo(e.target.value))} className={campo} aria-label={E2("Millas", "Miles")} />{malEscrito(E2, tMiles, leerEntero) ? <div role="alert" className="mt-1.5 text-[12px] font-semibold text-danger">{malEscrito(E2, tMiles, leerEntero)}</div> : null}</label>
           <label className="flex flex-col gap-1.5"><span className="text-[12.5px] font-bold">{E2("Marca", "Make")}</span><input value={tMake} onChange={(e) => setTMake(e.target.value.slice(0, 30))} className={campo} aria-label={E2("Marca", "Make")} /></label>
           <label className="flex flex-col gap-1.5"><span className="text-[12.5px] font-bold">{E2("Modelo", "Model")}</span><input value={tModel} onChange={(e) => setTModel(e.target.value.slice(0, 30))} className={campo} aria-label={E2("Modelo", "Model")} /></label>
         </div>}

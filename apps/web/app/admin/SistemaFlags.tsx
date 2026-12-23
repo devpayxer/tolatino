@@ -11,7 +11,7 @@ import { flagGuardar } from "./acciones-sistema";
 import { ConfirmarMotivo, Toast, useAncho, useToast, type Confirmar } from "./Colas";
 import { PestanasSistema } from "./sistema/Pestanas";
 import { cuandoL, par, selectorIdioma, type L } from "./TextosComun";
-import { enteroDe, leerEntero, malEscrito, tecleo } from "@/lib/numero-escrito";
+import { enteroDe, leerEntero, malEscrito, tecleo, cajaCantidad } from "@/lib/dinero-comun";
 
 /* 9w-p1 · El grupo «Repartidor independiente, Envíos y Mandao»: los interruptores reparto.* con su nombre en ES/EN (el `note` de la base es de una sola lengua). Cada uno se
    enciende por ciudad (por eso se abren con el editor); todos nacen apagados. */
@@ -73,8 +73,7 @@ export function SistemaFlags({ flags, ciudades, l, editar }: { flags: FlagAdm[];
     ];
     if (scope !== "all") B.push({ type: "chips", k: scope === "city" ? E2("CIUDADES", "CITIES") : E2("CIUDADES (NINGUNA = TODAS)", "CITIES (NONE = ALL)"),
       items: ciudades.map((c) => ({ l: c.name, v: cities.includes(c.id) ? "selected" : "filter", onClick: () => setCities((x) => (x.includes(c.id) ? x.filter((y) => y !== c.id) : [...x, c.id])) })) });
-    if (scope === "percent") B.push({ type: "field", k: E2("PORCENTAJE DE PERSONAS (1 A 99)", "PERCENTAGE OF PEOPLE (1 TO 99)"), val: pct, onChange: (v) => setPct(tecleo(v)), im: "numeric", max: 6, suf: "%",
-      help: malEscrito(E2, pct, (t) => leerEntero(t, { min: 1, max: 99 })) ?? E2("La misma persona cae siempre del mismo lado: subir de 10 a 20 % suma personas, nunca cambia a las que ya lo tenían.", "The same person always lands on the same side: going from 10 to 20% adds people, it never changes those who already had it.") });
+    if (scope === "percent") B.push(cajaCantidad(E2, { k: E2("PORCENTAJE DE PERSONAS (1 A 99)", "PERCENTAGE OF PEOPLE (1 TO 99)"), val: pct, decimales: 0, cero: false, suf: "%", min: 1, max: 99, help: E2("La misma persona cae siempre del mismo lado: subir de 10 a 20 % suma personas, nunca cambia a las que ya lo tenían.", "The same person always lands on the same side: going from 10 to 20% adds people, it never changes those who already had it."), onChange: (v) => setPct(v) }));
     B.push({ type: "note", tone: "info", icon: "info", t: E2(`Ahora: ${sel.enabled ? "encendido" : "apagado"} · ${alcance(sel)}.`, `Now: ${sel.enabled ? "on" : "off"} · ${alcance(sel)}.`) },
       { type: "acts", items: [{ l: E2("Guardar", "Save"), v: "action", off: (scope === "city" && !cities.length) || (scope === "percent" && !(enteroDe(pct) >= 1 && enteroDe(pct) <= 99)),
         onClick: () => guardar(sel, { enabled: on, scope, cities: scope === "all" ? [] : cities, percent: scope === "percent" ? enteroDe(pct) : enteroDe(pct, 0) || 0 }, E2(`Cambiar ${sel.key}`, `Change ${sel.key}`)) }] });

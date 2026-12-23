@@ -7,7 +7,7 @@ import type { PoolClient } from "pg";
 import { mismoOrigen } from "@/lib/cuenta";
 import { tx } from "@/lib/db";
 import { fotosDeCatalogoOk } from "@/lib/fotos-catalogo";
-import { espAplicar, especialidadesVivas, herramientaAplicar, limpiarOficio, recalcularFiltros, rubroDe, tienePrecio, wPorPerfil, type Attrs, type HerramientaIn } from "@/lib/oficios";
+import { espAplicar, especialidadesVivas, herramientaAplicar, limpiarOficio, recalcularFiltros, rubroDe, tienePrecio, wPorPerfil, type Attrs, type HerramientaIn, preciosOficio } from "@/lib/oficios";
 import { perfilesDe, perfilesEncendidosDe, sinAbogado } from "@/lib/catalogo-sub";
 import { ETIQUETAS_EDITABLES } from "@/lib/esp-etiquetas-comun";
 import { puedeGratis } from "@/lib/oficios-texto";
@@ -20,7 +20,7 @@ const no = (es: string, en: string): Res => ({ ok: false, mensaje: { es, en } })
 const SIN_ACCESO = no("No tienes acceso a esta parte del panel.", "You don’t have access to this part of the dashboard.");
 const ID = /^\d{1,18}$/;
 const txt = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").replace(/\s+/g, " ").trim().slice(0, max) : "");
-import { usd } from "@/lib/dinero-comun";
+import { usd, leerCentavos, pideConfirmar, type CambioPrecio } from "@/lib/dinero-comun";
 import { PLANTILLA_MENSUAL } from "@/lib/visible-publico";
 
 async function hacer(id: string, fn: (c: PoolClient, a: Acceso, cat: string) => Promise<Res | null>): Promise<Res & { id?: string }> {
@@ -46,7 +46,7 @@ export type OficioForm = { name: string; en: string; desc: string; descEn: strin
   subcategory_id?: string | null; template_id?: string | null;
   /* CZ (0531, 0536) · El dueño lo marcó «Gratis» (las formas de GRATIS_K). Sin el campo, al editar se conserva. */
   gratis?: boolean };
-export async function oficioGuardar(negocio: string, itemId: string, p: OficioForm): Promise<Res & { id?: string }> {
+export async function oficioGuardar(negocio: string, itemId: string, p: OficioForm, confirmado?: CambioPrecio[] | null): Promise<Res & { id?: string }> {
   let nuevoId: string | undefined;
   const r = await hacer(negocio, async (c, a, cat) => {
     const name = txt(p?.name, 50), en = txt(p?.en, 50), desc = txt(p?.desc, 140), descEn = txt(p?.descEn, 140);
@@ -63,9 +63,14 @@ export async function oficioGuardar(negocio: string, itemId: string, p: OficioFo
     // De qué subcategoría y plantilla sale: la subcategoría es del negocio y la plantilla, de esa subcategoría (y encendida si es nueva).
     const SUBID = /^NEG-[A-Z]+-\d{2,3}$/;
     const antes = itemId === "new" ? null : ID.test(itemId)
-      ? (await c.query<{ k: string | null; sub: string | null; tpl: string | null; w: string | null; fr: string | null; gratis: boolean; opts: OpcionSvc[] }>(`select is_free as gratis, coalesce(svc_opts, '[]'::jsonb) as opts, svc_kind as k, subcategory_id as sub, template_id::text as tpl, svc_attrs->>'w' as w, case when svc_kind = 'plan' then coalesce(svc_attrs->>'fr', 'mes') end as fr from items where id = $1 and business_id = $2 and module = 'svc' and removed_at is null for update`, [itemId, a.negocio.id])).rows[0] ?? null
+      ? (await c.query<{ cents: number; at: Attrs | null; k: string | null; sub: string | null; tpl: string | null; w: string | null; fr: string | null; gratis: boolean; opts: OpcionSvc[] }>(`select price_cents as cents, svc_attrs as at, is_free as gratis, coalesce(svc_opts, '[]'::jsonb) as opts, svc_kind as k, subcategory_id as sub, template_id::text as tpl, svc_attrs->>'w' as w, case when svc_kind = 'plan' then coalesce(svc_attrs->>'fr', 'mes') end as fr from items where id = $1 and business_id = $2 and module = 'svc' and removed_at is null for update`, [itemId, a.negocio.id])).rows[0] ?? null
       : null;
     if (itemId !== "new" && !antes) return no("Ese servicio ya no está.", "That service is gone.");
+    // Un precio ya guardado que cambia diez veces o más se confirma (lib/dinero-comun pideConfirmar).
+    if (antes) {
+      const era = preciosOficio(antes.cents, antes.at), pide = pideConfirmar(preciosOficio(v.v.cents, v.v.a).map((x) => ({ ...x, antes: era.find((y) => y.campo === x.campo)?.ahora })), confirmado);
+      if (pide) return pide;
+    }
     // H-1b (P3) · Un plan nuevo es de cada mes. «Por temporada» y los demás solo se conservan en el plan que ya los tenía.
     if (v.v.k === "plan" && v.v.a.fr !== "mes" && v.v.a.fr !== antes?.fr) return no("Por ahora un plan es de una visita y un cobro cada mes.", "For now a plan is one visit and one charge a month.");
     let sub: string | null = p?.subcategory_id === undefined ? antes?.sub ?? null : p.subcategory_id === null ? null : String(p.subcategory_id);
@@ -201,11 +206,23 @@ export async function especialidadDeclarar(negocio: string, clave: string, si: b
 
 /* ── Citas de un taller o servicio del hogar: el depósito por forma de cobrar, por trabajo grande y con mínimo. ── */
 export type CitasOficioIn = { auto: boolean; resp: number; dep: number; cxh: number; pick: boolean; kinds: string[]; bigOver: number | null; big: number | null; min: number | null };
-export async function citasOficioGuardar(negocio: string, p: CitasOficioIn): Promise<Res> {
+export async function citasOficioGuardar(negocio: string, p: CitasOficioIn, confirmado?: CambioPrecio[] | null): Promise<Res> {
   return hacer(negocio, async (c, a, cat) => {
     const resp = [15, 30, 60, 180].includes(Number(p?.resp)) ? Number(p.resp) : 30, cxh = [2, 4, 12, 24, 72].includes(Number(p?.cxh)) ? Number(p.cxh) : 2;
-    const cent = (v: unknown, max: number) => { const n = Math.round(Number(v)); return Number.isFinite(n) && n >= 0 && n <= max && n % 500 === 0 ? n : null; };
+    // Lo que pasa del tope o no va de $5 en $5 se dice: antes un depósito de más de $500 quedaba en $0 sin avisar.
+    let mal: { es: string; en: string } | null = null;
+    const cent = (v: unknown, max: number) => {
+      if (v == null) return null;
+      const r = leerCentavos(v, { min: 0, max: max / 100 });
+      if (!r.ok) { mal ??= r.msg; return null; }
+      if (r.v % 500) { mal ??= { es: "Los montos van de 5 en 5 dólares.", en: "Amounts go in steps of $5." }; return null; }
+      return r.v;
+    };
     const dep = cent(p?.dep, 50000) ?? 0, big = cent(p?.big, 100000), bigOver = cent(p?.bigOver, 10_000_000), min = cent(p?.min, 10_000_000);
+    if (mal) return no((mal as { es: string; en: string }).es, (mal as { es: string; en: string }).en);
+    const era = (await c.query<{ dep: number | null; big: number | null }>(`select deposit_cents as dep, deposit_big_cents as big from booking_policies where business_id = $1 for update`, [a.negocio.id])).rows[0];
+    const pide = pideConfirmar([{ campo: "dep", nombre: { es: "Depósito", en: "Deposit" }, antes: dep ? era?.dep : null, ahora: dep }, { campo: "big", nombre: { es: "Depósito del trabajo grande", en: "Big job deposit" }, antes: big ? era?.big : null, ahora: big ?? 0 }], confirmado);
+    if (pide) return pide;
     const K = cat === "NEG-AUTO" ? ["fijo", "diag", "lav", "goma", "insp"] : ["visita", "fijo", "hora", "area", "pres"];
     const kinds = (Array.isArray(p?.kinds) ? p.kinds : []).map(String).filter((k) => K.includes(k));
     if (big != null && (bigOver == null || bigOver <= 0)) return no("Di desde qué precio es un trabajo grande.", "Say from what price a job is big.");

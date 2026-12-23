@@ -4,9 +4,8 @@ import type { PoolClient } from "pg";
 import { tx } from "@/lib/db";
 import { accesoPanel, type Acceso } from "@/lib/panel";
 import { asignarRepartidor, invitarRepartidor, quitarRepartidor } from "@/lib/repartidor";
-import { usd } from "@/lib/dinero-comun";
+import { leerDinero, usd } from "@/lib/dinero-comun";
 import type { Res } from "./acciones";
-import { leerDinero } from "@/lib/numero-escrito";
 
 /* Tus repartidores y el despacho (Panel › Entrega y el detalle del pedido). Invitar y quitar piden «Entrega» (dlv);
    asignar un pedido, «Hoy y pedidos» (ord) o «Entrega». Todo queda en la auditoría. */

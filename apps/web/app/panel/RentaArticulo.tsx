@@ -10,8 +10,7 @@ import { articuloRentaGuardar, articuloRentaQuitar, articuloRentaVisible } from 
 import type { Ctx, Sec } from "./Panel";
 
 type FA = { n: string; nEn: string; d: string; dEn: string; p: string; dep: string; u: number; fotos: string[]; mpd: string; mi: string };
-import { usd as money } from "@/lib/dinero-comun";
-import { centavosDe, enteroDe, leerDinero, leerDolares, leerEntero, malEscrito, noSiMal, tecleo } from "@/lib/numero-escrito";
+import { centavosDe, enteroDe, leerDinero, leerDolares, leerEntero, malEscrito, noSiMal, tecleo, usd as money, cajaDinero, cajaCantidad } from "@/lib/dinero-comun";
 
 /* Las filas de «Lo que rentas» (Hogar y Transporte): cada una abre su editor; «Agregar» abre uno nuevo. */
 export function filasRenta(c: Ctx): Bloque[] {
@@ -56,11 +55,11 @@ export function articuloRentaEditor(c: Ctx, id: string): Sec {
     { type: "field", k: E2("QUÉ INCLUYE · OPCIONAL", "WHAT’S INCLUDED · OPTIONAL"), val: d.d, max: 280, area: true, count: `${d.d.length}/280`, ph: E2("Con manguera de 25 pies y dos boquillas.", "With a 25 ft hose and two nozzles."), onChange: (v: string) => set({ d: v.slice(0, 280) }) },
     { type: "field", k: E2("QUÉ INCLUYE EN INGLÉS · OPCIONAL", "WHAT’S INCLUDED IN ENGLISH · OPTIONAL"), val: d.dEn, max: 280, area: true, onChange: (v: string) => set({ dEn: v.slice(0, 280) }) },
     { type: "group", k: E2("PRECIO", "PRICE") },
-    { type: "field", k: E2("POR DÍA", "PER DAY"), val: d.p, pre: "$", im: "numeric", ph: "45", help: malEscrito(E2, d.p, leerDolares) ?? E2("En dólares enteros. La semana cuesta 5 días.", "In whole dollars. A week costs 5 days."), onChange: (v: string) => set({ p: tecleo(v) }) },
-    { type: "field", k: E2("DEPÓSITO · SE LIBERA AL DEVOLVER", "DEPOSIT · RELEASED ON RETURN"), val: d.dep, pre: "$", im: "numeric", ph: "100", help: malEscrito(E2, d.dep, leerDolares) ?? E2("De 5 en 5. Se retiene en la tarjeta al recoger; los días tarde o un daño salen de aquí.", "In $5 steps. Held on the card at pickup; late days or damage come out of it."), onChange: (v: string) => set({ dep: tecleo(v) }) });
+    cajaDinero(E2, { k: E2("POR DÍA", "PER DAY"), val: d.p, cero: false, enteros: true, ph: "45", help: E2("En dólares enteros. La semana cuesta 5 días.", "In whole dollars. A week costs 5 days."), onChange: (v: string) => set({ p: v }) }),
+    cajaDinero(E2, { k: E2("DEPÓSITO · SE LIBERA AL DEVOLVER", "DEPOSIT · RELEASED ON RETURN"), val: d.dep, cero: true, enteros: true, ph: "100", help: E2("De 5 en 5. Se retiene en la tarjeta al recoger; los días tarde o un daño salen de aquí.", "In $5 steps. Held on the card at pickup; late days or damage come out of it."), onChange: (v: string) => set({ dep: v }) }));
   if (veh) out.push({ type: "group", k: E2("MILLAS", "MILES") },
-    { type: "field", k: E2("INCLUIDAS POR DÍA", "INCLUDED PER DAY"), val: d.mpd, im: "numeric", suf: E2("millas", "miles"), ph: "150", help: malEscrito(E2, d.mpd, leerEntero), onChange: (v: string) => set({ mpd: tecleo(v) }) },
-    { type: "field", k: E2("LA MILLA DE MÁS", "EACH EXTRA MILE"), val: d.mi, pre: "$", im: "decimal", ph: "0.35", help: malEscrito(E2, d.mi, leerDinero) ?? E2("0 si no cobras las millas de más.", "0 if you don’t charge extra miles."), onChange: (v: string) => set({ mi: tecleo(v) }) });
+    cajaCantidad(E2, { k: E2("INCLUIDAS POR DÍA", "INCLUDED PER DAY"), val: d.mpd, decimales: 0, suf: E2("millas", "miles"), ph: "150", onChange: (v: string) => set({ mpd: v }) }),
+    cajaDinero(E2, { k: E2("LA MILLA DE MÁS", "EACH EXTRA MILE"), val: d.mi, cero: true, ph: "0.35", help: E2("0 si no cobras las millas de más.", "0 if you don’t charge extra miles."), onChange: (v: string) => set({ mi: v }) }));
   out.push({ type: "group", k: E2("UNIDADES", "UNITS") },
     { type: "step", t: E2("Cuántas tienes", "How many you have"), s: vivas ? E2(`${vivas} apartadas o fuera ahora: no puedes bajar de ${vivas}.`, `${vivas} on hold or out now: you can’t go below ${vivas}.`) : E2("Cada apartado aparta una; vuelve al devolverla.", "Each hold takes one; it comes back on return."),
       v: String(d.u), onM: () => set({ u: Math.max(Math.max(1, vivas), d.u - 1) }), onP: () => set({ u: Math.min(99, d.u + 1) }) });
@@ -68,7 +67,7 @@ export function articuloRentaEditor(c: Ctx, id: string): Sec {
   if (x0) out.push({ type: "acts", items: [{ l: E2("Quitar de la lista", "Remove from the list"), v: "secondary", icon: "trash", off: c.pending,
     onClick: () => c.run(() => articuloRentaQuitar(c.d.id, x0.id), E2("Quitado: ya no sale en tu Tienda.", "Removed: no longer in your Shop."), () => c.closeDet()) }] });
   return { blocks: out, ed: { F, l: isNew ? E2("Agregar", "Add") : E2("Guardar", "Save"), valid: !miss.length, always: isNew,
-    apply: (z: FA) => noSiMal([z.p, leerDolares], [z.dep, leerDolares], [veh ? z.mpd : "", leerEntero], [veh ? z.mi : "", leerDinero]) ?? articuloRentaGuardar(c.d.id, id, { n: z.n, nEn: z.nEn, d: z.d, dEn: z.dEn, p: centavosDe(z.p, 0), dep: centavosDe(z.dep, 0), unidades: z.u, fotos: z.fotos,
-      mpd: veh ? enteroDe(z.mpd, 0) : null, mi: veh ? centavosDe(z.mi, 0) : null }),
+    apply: (z: FA, ok) => noSiMal([z.p, leerDolares], [z.dep, leerDolares], [veh ? z.mpd : "", leerEntero], [veh ? z.mi : "", leerDinero]) ?? articuloRentaGuardar(c.d.id, id, { n: z.n, nEn: z.nEn, d: z.d, dEn: z.dEn, p: centavosDe(z.p, 0), dep: centavosDe(z.dep, 0), unidades: z.u, fotos: z.fotos,
+      mpd: veh ? enteroDe(z.mpd, 0) : null, mi: veh ? centavosDe(z.mi, 0) : null }, ok),
     toast: isNew ? E2("Listo: ya sale en tu Tienda.", "Done: it now shows in your Shop.") : E2("Guardado.", "Saved."), onDone: isNew ? c.closeDet : undefined } };
 }

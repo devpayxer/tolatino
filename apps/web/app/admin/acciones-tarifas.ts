@@ -11,7 +11,7 @@ import { nuevaReglaPaga, type ModoPaga } from "@/lib/reparto-paga";
 import type { ResAdm } from "./acciones-colas";
 import { idioma } from "@/lib/idioma";
 import { dosIdiomas } from "@/lib/dos-idiomas";
-import { leerDinero } from "@/lib/numero-escrito";
+import { leerDinero, type CambioPrecio } from "@/lib/dinero-comun";
 
 const listo = () => revalidatePath("/admin/repartidores/tarifas");
 const sinSesion = (E2: (a: string, b: string) => string): ResAdm => ({ ok: false, mensaje: E2("Tu sesión no sirve para esto.", "Your session can't do this.") });
@@ -87,7 +87,7 @@ export async function tarifaSimular(ciudad: string, valores: ValoresTarifa, a: {
 /* Encargo «paga» (BI) · Quién paga el viaje del independiente en los pedidos de una ciudad: el cliente, el negocio, o el negocio hasta un monto. El monto
    llega como lo escribió el equipo («3.50», en dólares) y se pasa a centavos enteros AQUÍ, en el servidor (1 o 2 decimales; nada más se interpreta); los
    límites (0 a $50), el permiso («Planes › aprobar»), la ciudad del rol, el motivo y la auditoría los vuelve a exigir nuevaReglaPaga. */
-export async function pagaGuardar(ciudad: string, modo: string, tope: string, motivo: string, vista: string | null): Promise<ResAdm> {
+export async function pagaGuardar(ciudad: string, modo: string, tope: string, motivo: string, vista: string | null, confirmado: CambioPrecio[] | null = null): Promise<ResAdm & { confirma?: CambioPrecio[] }> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await staff();
   if (!s) return sinSesion(E2);
@@ -99,8 +99,8 @@ export async function pagaGuardar(ciudad: string, modo: string, tope: string, mo
     if (!n.ok) return { ok: false, mensaje: E2(n.msg.es, n.msg.en) };
     centavos = n.v;
   }
-  const r = await nuevaReglaPaga(s, String(ciudad ?? ""), m, centavos, String(motivo ?? ""), vista ? String(vista) : null);
-  if (!r.ok) return { ok: false, mensaje: E2(r.msg.es, r.msg.en) };
+  const r = await nuevaReglaPaga(s, String(ciudad ?? ""), m, centavos, String(motivo ?? ""), vista ? String(vista) : null, confirmado);
+  if (!r.ok) return { ok: false, mensaje: E2(r.msg.es, r.msg.en), confirma: r.confirma };
   listo();
   return { ok: true, mensaje: E2("Guardado · aplica a los pedidos que se coticen desde ahora", "Saved · it applies to orders quoted from now on") };
 }

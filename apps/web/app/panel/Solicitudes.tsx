@@ -3,14 +3,13 @@
    estructurada): se compone con los bloques del panel. Lo que el negocio manda es lo que el cliente ve en su solicitud
    (neg-auto-pre.js / neg-hogar-pre.js › stVals): rango, qué incluye, qué puede cambiarlo y su respuesta. */
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
-import { usd } from "@/lib/dinero-comun";
+import { centavosDe, enteroDe, leerDinero, leerEntero, malEscrito, noSiMal, tecleo, usd, cajaDinero, cajaCantidad } from "@/lib/dinero-comun";
 import type { EmFila, SolFila, SolRespondida } from "@/lib/solicitudes";
 import type { DirVista, LugarVista } from "@/lib/lugar-auto";
 import { LL_PREF_ETIQ, type LlPref, PZ_COND, PZ_COND_ETIQ, PZ_DIAS, PZ_GAR_MAX, PZ_LADO_ETIQ, PZ_NOTA_MAX, PZ_PRECIO_MAX, FLOTA_CADA_ETIQ, FLOTA_TIPO_ETIQ, formaPz, type PzCond, type PzLado } from "@/lib/solicitudes-comun";
 import { emergenciaAceptar, solicitudResponder, solicitudesRespondidasMas } from "./acciones-solicitudes";
 import type { Ctx, Editor } from "./Panel";
 import { dosIdiomas } from "@/lib/dos-idiomas";
-import { centavosDe, enteroDe, leerDinero, leerEntero, malEscrito, noSiMal, tecleo } from "@/lib/numero-escrito";
 
 type Sec = { blocks: (Bloque | null)[]; ed: Editor | null };
 const LIGHTS = (es: unknown): Record<string, string> => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return { ce: E2("Check engine", "Check engine"), bat: E2("Batería", "Battery"), temp: E2("Temperatura", "Temperature"), abs: E2("Frenos o ABS", "Brakes or ABS"), oil: E2("Aceite", "Oil"), tpms: E2("Presión de gomas", "Tire pressure") }; };
@@ -130,11 +129,11 @@ export function solicitudDetalle(c: Ctx): Sec {
   out.push({ type: "group", k: E2("TU RESPUESTA · LA VE EN SU SOLICITUD", "YOUR REPLY · SHOWN ON THEIR REQUEST") });
   out.push({ type: "chips", items: ([["rng", E2("Mandar un rango", "Send a range")], ["see", E2("Hay que verlo", "Needs an inspection")], ["no", E2("No lo hacemos", "We don’t do it")]] as const).map(([k, l]) => ({ l, v: que === k ? "selected" : "filter", onClick: () => c.setUi({ solQ: k }) })) });
   if (que !== "no") {
-    out.push({ type: "field", k: E2("DESDE · DÓLARES", "FROM · DOLLARS"), val: lo, pre: "$", im: "decimal", ph: "180", help: malEscrito(E2, lo, leerDinero), onChange: (v) => c.setUi({ solLo: tecleo(v), solT: true }) });
-    out.push({ type: "field", k: E2("HASTA · DÓLARES", "TO · DOLLARS"), val: hi, pre: "$", im: "decimal", ph: "260", help: malEscrito(E2, hi, leerDinero), onChange: (v) => c.setUi({ solHi: tecleo(v), solT: true }) });
+    out.push(cajaDinero(E2, { k: E2("DESDE · DÓLARES", "FROM · DOLLARS"), val: lo, cero: false, ph: "180", onChange: (v) => c.setUi({ solLo: v, solT: true }) }));
+    out.push(cajaDinero(E2, { k: E2("HASTA · DÓLARES", "TO · DOLLARS"), val: hi, cero: false, ph: "260", onChange: (v) => c.setUi({ solHi: v, solT: true }) }));
     if (que === "rng") out.push({ type: "field", area: true, rows: 3, max: 600, k: E2("LO QUE INCLUYE · UNA COSA POR LÍNEA", "WHAT IT COVERS · ONE PER LINE"), val: inc, ph: tr ? E2("Grúa de plataforma\nSeguro durante el traslado", "Flatbed truck\nInsurance during transport") : f.flota ? E2("Cambio de aceite y filtro\nRevisión de 21 puntos", "Oil and filter change\n21-point inspection") : E2("Pastillas delanteras\nMano de obra", "Front pads\nLabor"), onChange: (v) => c.setUi({ solInc: v.slice(0, 600) }) });
     out.push({ type: "field", area: true, rows: 3, max: 600, k: E2("LO QUE PUEDE CAMBIARLO · UNA POR LÍNEA", "WHAT CAN CHANGE IT · ONE PER LINE"), val: chg, ph: tr ? E2("Si el carro no rueda al recogerlo", "If the car does not roll at pickup") : f.flota ? E2("Si algún vehículo necesita más que el servicio básico", "If a vehicle needs more than the basic service") : E2("Si los discos están bajo la medida mínima", "If the rotors are under minimum thickness"), onChange: (v) => c.setUi({ solChg: v.slice(0, 600) }) });
-    if (conVisita) out.push({ type: "field", k: E2("VISITA PARA MEDIR · DÓLARES (0 = GRATIS)", "MEASURING VISIT · DOLLARS (0 = FREE)"), val: vis, pre: "$", im: "decimal", ph: "0", help: malEscrito(E2, vis, leerDinero), onChange: (v) => c.setUi({ solV: tecleo(v) }) });
+    if (conVisita) out.push(cajaDinero(E2, { k: E2("VISITA PARA MEDIR · DÓLARES (0 = GRATIS)", "MEASURING VISIT · DOLLARS (0 = FREE)"), val: vis, cero: true, ph: "0", onChange: (v) => c.setUi({ solV: v }) }));
     out.push({ type: "field", k: E2("CUÁNTO TARDA · OPCIONAL", "HOW LONG IT TAKES · OPTIONAL"), val: dias, ph: tr ? E2("Ej.: 1–2 días", "E.g. 1–2 days") : E2("Ej.: 2–3 horas o 3–5 días", "E.g. 2–3 hours or 3–5 days"), max: 20, onChange: (v) => c.setUi({ solD: v.slice(0, 20) }) });
   }
   out.push({ type: "field", area: true, rows: 3, max: 300, k: E2("TU MENSAJE · OPCIONAL", "YOUR MESSAGE · OPTIONAL"), val: nota, count: `${nota.length}/300`, ph: que === "see" ? E2("Con las fotos no puedo decirte bien. Hay que ponerlo en el elevador.", "I cannot tell from the photos. It needs to go on the lift.") : que === "no" ? E2("No hacemos ese trabajo.", "We don’t do that job.") : tr ? E2("Lo recojo en la fecha que pediste. Si pones el mismo número arriba y abajo, es precio cerrado.", "I pick it up on the date you asked. Same amount in both fields means a fixed price.") : f.flota ? E2("Ese rango es para lo que pediste. Te confirmo el precio al ver los vehículos.", "That range covers what you asked for. I confirm the price once I see the vehicles.") : E2("Por las fotos, sale en ese rango. Te lo confirmo antes de tocar nada.", "From the photos it falls in that range. I confirm before touching anything."), onChange: (v) => c.setUi({ solN: v.slice(0, 300) }) });
@@ -173,10 +172,10 @@ function respuestaPieza(c: Ctx, numero: string, quien: string, llanta = false): 
     { type: "chips", items: ([["ten", E2("La tengo", "I have it")], ["con", E2("La consigo", "I can get it")], ["no", E2("No la tengo", "I don’t have it")]] as const).map(([k, l]) => ({ l, v: que === k ? "selected" : "filter", onClick: () => c.setUi({ pzQ: k }) })) },
   ];
   if (!sin) {
-    out.push({ type: "field", k: llanta ? E2("PRECIO POR LLANTA INSTALADA · DÓLARES", "PRICE PER INSTALLED TIRE · DOLLARS") : E2("PRECIO EXACTO · DÓLARES", "EXACT PRICE · DOLLARS"), val: precioT, pre: "$", im: "decimal", ph: "85.00", help: malEscrito(E2, precioT, leerDinero), onChange: (v) => c.setUi({ pzP: tecleo(v), pzT: tocados.includes("P") ? tocados : `${tocados}P` }) });
+    out.push(cajaDinero(E2, { k: llanta ? E2("PRECIO POR LLANTA INSTALADA · DÓLARES", "PRICE PER INSTALLED TIRE · DOLLARS") : E2("PRECIO EXACTO · DÓLARES", "EXACT PRICE · DOLLARS"), val: precioT, cero: false, ph: "85.00", onChange: (v) => c.setUi({ pzP: v, pzT: tocados.includes("P") ? tocados : `${tocados}P` }) }));
     out.push({ type: "chips", k: E2("CONDICIÓN", "CONDITION"), items: PZ_COND.map((k) => ({ l: es ? PZ_COND_ETIQ[k].es : PZ_COND_ETIQ[k].en, v: cond === k ? "selected" : "filter", onClick: () => c.setUi({ pzC: k }) })) });
-    out.push({ type: "field", k: E2("GARANTÍA · DÍAS", "WARRANTY · DAYS"), val: garT, im: "numeric", ph: "30", max: 6, help: malEscrito(E2, garT, leerEntero), onChange: (v) => c.setUi({ pzG: tecleo(v), pzT: tocados.includes("G") ? tocados : `${tocados}G` }) });
-    if (con) out.push({ type: "field", k: E2("DÍAS PARA CONSEGUIRLA", "DAYS TO GET IT"), val: diasT, im: "numeric", ph: "3", max: 6, help: malEscrito(E2, diasT, leerEntero), onChange: (v) => c.setUi({ pzD: tecleo(v), pzT: tocados.includes("D") ? tocados : `${tocados}D` }) });
+    out.push(cajaCantidad(E2, { k: E2("GARANTÍA · DÍAS", "WARRANTY · DAYS"), val: garT, decimales: 0, cero: false, ph: "30", onChange: (v) => c.setUi({ pzG: v, pzT: tocados.includes("G") ? tocados : `${tocados}G` }) }));
+    if (con) out.push(cajaCantidad(E2, { k: E2("DÍAS PARA CONSEGUIRLA", "DAYS TO GET IT"), val: diasT, decimales: 0, cero: false, ph: "3", onChange: (v) => c.setUi({ pzD: v, pzT: tocados.includes("D") ? tocados : `${tocados}D` }) }));
   }
   out.push({ type: "field", area: true, rows: 3, max: PZ_NOTA_MAX, k: E2("TU MENSAJE · OPCIONAL", "YOUR MESSAGE · OPTIONAL"), val: nota, count: `${nota.length}/${PZ_NOTA_MAX}`, ph: sin ? E2("Esa no la manejamos.", "We don’t carry that one.") : E2("Es la original; te la aparto con gusto.", "It is the original; happy to hold it for you."), onChange: (v) => c.setUi({ pzN: v.slice(0, PZ_NOTA_MAX) }) });
   out.push({ type: "note", tone: falta ? "warn" : "info", icon: falta ? "warning" : "info", t: falta ?? (sin ? E2("El cliente ve que no la tienes y sigue con los otros negocios.", "The client sees you don’t have it and goes on with the other businesses.")
