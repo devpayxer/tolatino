@@ -45,7 +45,7 @@ const accion = (r) => r.request().method() === 'POST' && r.request().headers()['
       await p.getByText(en ? 'Add note' : 'Agregar nota', { exact: true }).first().click(); await caja.fill(T2);
       const galletas = await c.cookies(); await c.clearCookies({ name: 'tl_s' });
       await boton.click(); ok(await ve(p, en ? /Your session ended/ : /Tu sesión terminó/), `${nom} · la sesión vence: lo dice`);
-      ok(await caja.inputValue().catch(() => '') === T2 && cuantas2() === 0, `${nom} · la sesión vence: lo escrito sigue y nada se guardó`); await foto('sesion');
+      ok(await caja.inputValue().catch(() => '') === T2 && cuantas2() === 0, `${nom} · la sesión vence: lo escrito sigue y nada se guardó`); await p.getByText(en ? /^Note saved/ : /^Nota guardada/).waitFor({ state: 'hidden', timeout: 8000 }).catch(() => undefined); await foto('sesion');
       const o2 = await c.newPage(); await o2.goto(`${B}/admin/usuarios/${uid}?x=1`); ok(new URL(o2.url()).searchParams.get('volver') === `/admin/usuarios/${uid}?x=1`, `${nom} · abrir una página sin sesión: a entrar y de vuelta (${o2.url()})`); await o2.close();
       await c.addCookies(galletas); await boton.click(); await caja.waitFor({ state: 'detached', timeout: 9000 }).catch(() => undefined); ok(cuantas2() === 1, `${nom} · con la sesión otra vez, se guarda una sola vez`);
       // Una pantalla que se cae de verdad (la respuesta de la página llega rota): sale la nuestra, y «Intentar otra vez» la recupera.

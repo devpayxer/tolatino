@@ -170,13 +170,15 @@ async function terminarCobro(s: Fila, a: Intencion, enSesion = false): Promise<R
     await alertaCobroViejo(s.business_id, a, true);
     return { ok: false, msg: VIEJO, enCamino: true };
   }
+  // 23 dic (TAR-1) · La primera vez que sale (lo dice sent_at), la tarjeta sigue guardada; si no, es un «no» como el del banco (el calendario de siempre). Va
+  // ANTES de anotar que se manda: si esta pregunta se cae, la intención no queda como mandada sin haber salido.
+  const salio = !!(await db().query(`select 1 from subscription_charges where id = $1::bigint and sent_at is not null`, [a.id])).rowCount;
+  const viva = salio ? { ok: true as const } : await tarjetaParaCobrar(a.payer, a.pm);
   // 9t5 · Se anota que se manda ANTES de la llamada (sent_at) con el dato buscable (gateway_ref), en una sentencia y solo la primera vez: un reintento de
   // una intención que salió sin él va sin él (la misma llave con otros parámetros, Stripe la rechaza) y esa nunca se da por «no llegó».
   const m = (await db().query<{ gref: string | null }>(`update subscription_charges set gateway_ref = case when sent_at is null then 'subscription_charges:' || id else gateway_ref end, sent_at = coalesce(sent_at, now()) where id = $1::bigint and status = 'pending' returning gateway_ref as gref`, [a.id])).rows[0];
   if (!m) return (await db().query(`select 1 from subscription_charges where id = $1::bigint and status = 'done'`, [a.id])).rowCount ? { ok: true } : { ok: false, msg: YA_RECHAZADO };
   const cliente = await pasarela.cliente(a.payer, a.pm).catch(() => null);
-  // La primera vez que sale, la tarjeta sigue guardada; si no, es un «no» como el del banco (el calendario de siempre).
-  const viva = a.nueva ? await tarjetaParaCobrar(a.payer, a.pm) : { ok: true as const };
   const r = !viva.ok ? { ...viva, pi: undefined, secreto: undefined } : await pasarela.cobrarDirecto({ centavos: a.monto, pm: a.pm, cliente, idem: a.idem, meta: { business_id: s.business_id, kind: "pro", ...(m.gref ? { tl_intencion: m.gref } : {}) } })
     .catch(() => ({ ok: false as const, codigo: "error", mensaje: EN_CAMINO, pi: undefined, secreto: undefined }));
   if (!r.ok && r.codigo === "authentication_required" && r.pi) {
