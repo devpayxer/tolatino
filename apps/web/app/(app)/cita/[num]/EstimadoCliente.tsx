@@ -24,7 +24,7 @@ export type PagoEst = { modo: ModoTarjeta; pk: string | null; tarjetas: Tarjeta[
 export function EstimadoCliente({ c, es, pago, aviso }: { c: CitaVista; es: boolean; pago: PagoEst; aviso: (t: string) => void }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter();
   const nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es);
-  const e = c.est!, est = e.estimado, d = e.dinero, auto = c.rubro === "auto", paso = c.paso ?? "", who = c.negocio.nombre;
+  const e = c.est!, est = e.estimado, d = e.dinero, auto = c.rubro === "auto", recoge = auto && !c.dom /* H-1b · solo en el taller se recoge; en casa y a domicilio, no */, paso = c.paso ?? "", who = c.negocio.nombre;
   const abierto = paso === "est" && est?.st === "sent";
   const [sel, setSel] = useState<string[]>(() => (est ? est.lineas.filter((l) => l.urg === "now").map((l) => l.id) : []));
   const [tarjetas, setTarjetas] = useState<Tarjeta[]>(pago?.tarjetas ?? []), [tarjeta, setTarjeta] = useState<Tarjeta | null>(pago?.tarjetas.find((t) => t.def) ?? pago?.tarjetas[0] ?? null);
@@ -141,15 +141,15 @@ export function EstimadoCliente({ c, es, pago, aviso }: { c: CitaVista; es: bool
       {xtL.length > 0 && <div className="flex flex-col gap-2">{xtL.map((l) => linea(l, l.dec === "ok", false))}</div>}
       {paso === "ready" && (
         <div data-screen-label="Cita auto · listo" className="rounded-[18px] border border-ink/[.07] bg-white p-4">
-          <div className="font-display text-[17px] font-extrabold leading-[1.2] tracking-[-0.03em]">{auto ? E2("Al recogerlo", "At pickup") : E2("Al terminar", "When done")}</div>
+          <div className="font-display text-[17px] font-extrabold leading-[1.2] tracking-[-0.03em]">{recoge ? E2("Al recogerlo", "At pickup") : E2("Al terminar", "When done")}</div>
           <div className="mt-2.5">
             {[[E2("APROBADO", "APPROVED"), dinero(d.base - d.credito + d.aprobado)], ...(d.final < d.base - d.credito + d.aprobado ? [[E2("LO FINAL", "FINAL"), dinero(d.final)]] : []), ...(d.dep ? [[E2("DEPÓSITO PAGADO", "DEPOSIT PAID"), `−${dinero(d.dep)}`]] : []), ...(seCobra ? [[E2("SE COBRA A TU TARJETA", "CHARGED TO YOUR CARD"), dinero(seCobra)]] : []), ...(d.vuelve ? [[E2("VUELVE A TU TARJETA", "BACK TO YOUR CARD"), dinero(d.vuelve)]] : []), ...(enLocal || (!seCobra && !d.vuelve) ? [[E2("LE PAGAS AL NEGOCIO", "YOU PAY THE BUSINESS"), dinero(enLocal)]] : []),
-              [E2("GARANTÍA", "WARRANTY"), garantia ?? E2("Pregunta al recoger", "Ask at pickup")]].map(([k, v]) => (
+              [E2("GARANTÍA", "WARRANTY"), garantia ?? (recoge ? E2("Pregunta al recoger", "Ask at pickup") : E2("Pregunta antes de pagar", "Ask before you pay"))]].map(([k, v]) => (
               <div key={k} className="grid grid-cols-[118px_minmax(0,1fr)] gap-2.5 border-t border-ink/[.06] py-[9px]"><span className="font-mono text-[9.5px] font-bold leading-[1.6] tracking-[0.12em] text-ink/60">{k}</span><span className="text-pretty text-[13px] font-semibold leading-[1.45]">{v}</span></div>))}
           </div>
-          <div className="mt-2.5 text-pretty text-[12px] font-medium leading-[1.5] text-ink/60">{E2("Si al recogerlo algo no está bien, dilo antes de irte. Después, en Ayuda con la cita.", "If something is not right at pickup, say so before leaving. Afterwards, use Appointment help.")}</div>
-          <div className="mt-3.5 grid"><Button size="md" block disabled={ocupado} onClick={() => correr(() => citaAccion(c.numero, "recibi"), auto ? E2("Listo: cita terminada", "Done: booking finished") : E2("Listo: visita terminada", "Done: visit finished"))}>
-            {`${auto ? E2("Ya lo recogí", "I picked it up") : E2("Todo bien", "All good")}${seCobra ? ` · ${E2("se cobran", "charge")} ${dinero(seCobra)}` : ""}`}</Button></div>
+          <div className="mt-2.5 text-pretty text-[12px] font-medium leading-[1.5] text-ink/60">{recoge ? E2("Si al recogerlo algo no está bien, dilo antes de irte. Después, en Ayuda con la cita.", "If something is not right at pickup, say so before leaving. Afterwards, use Appointment help.") : E2("Si algo no está bien, dilo antes de que se vayan. Después, en Ayuda con la cita.", "If something is not right, say so before they leave. Afterwards, use Appointment help.")}</div>
+          <div className="mt-3.5 grid"><Button size="md" block disabled={ocupado} onClick={() => correr(() => citaAccion(c.numero, "recibi"), recoge ? E2("Listo: cita terminada", "Done: booking finished") : E2("Listo: visita terminada", "Done: visit finished"))}>
+            {`${recoge ? E2("Ya lo recogí", "I picked it up") : E2("Todo bien", "All good")}${seCobra ? ` · ${E2("se cobran", "charge")} ${dinero(seCobra)}` : ""}`}</Button></div>
           {enLocal > 0 && <div className="mt-2 text-pretty text-[12px] font-medium leading-[1.5] text-ink/60">{E2(`Los ${dinero(enLocal)} se los pagas a ${who}, en efectivo o tarjeta. To'Latino no los cobra.`, `You pay the ${dinero(enLocal)} to ${who}, cash or card. To'Latino does not charge it.`)}</div>}
         </div>
       )}

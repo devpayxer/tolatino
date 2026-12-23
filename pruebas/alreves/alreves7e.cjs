@@ -37,7 +37,7 @@ const casos = [
   ['compaSiempreIA', CP, '{ l: E2("Con una persona", "Talk to a person"), v: "secondary"', '...(h ? [] : []), { l: E2("Pregunta", "Ask"), v: "secondary"'],
   ['compaSiempreIA', CP, 'E2(`El Compa es una IA. No cambia nada en tu panel: te dice dónde se hace y te lleva. Lo de dinero o tu cuenta lo ve una persona del equipo, ${x.horario}.`,', 'E2(`El Compa te ayuda con tu panel.`,'],
   ['compaSiempreIA', CP, 'm: `EL COMPA · ${', 'm: `${'],
-  ['compaSiempreIA', C, "  \"Eres El Compa, el asistente de IA de To'Latino, la plataforma de la comunidad latina en Pennsylvania. Eres una IA y lo dices si te preguntan; nunca te haces pasar por una persona, por el dueño ni por el equipo de To'Latino.\",", "  \"Eres El Compa, el asistente del panel.\","],
+  ['compaSiempreIA', C, "  \"Eres El Compa, el asistente de IA de To'Latino, la plataforma de la comunidad latina en Estados Unidos. Eres una IA y lo dices si te preguntan; nunca te haces pasar por una persona, por el dueño ni por el equipo de To'Latino.\",", "  \"Eres El Compa, el asistente del panel.\","],
   // compaSinRutaCritica: el asistente solo en su sección y con .catch; nada del motor en el panel fuera de su acción
   ['compaSinRutaCritica', PG, '.asistentePanel(acc.yo.id, d.id, lang).catch(() => null) : undefined;', '.asistentePanel(acc.yo.id, d.id, lang) : undefined;'],
   ['compaSinRutaCritica', HOY, '"use client";', '"use client";\nimport { asistentePanel } from "@/lib/compa/asistente-panel"; void asistentePanel;'],

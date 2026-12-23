@@ -49,6 +49,8 @@ export type OficiosPublico = {
   vehiculos: Vehiculo[]; casas: Casa[]; dirs: { id: string; t: string }[]; hoy: string;
   /* Mandato B · especialidades VIVAS del negocio en su orden (la primera es la principal), solo si alguna tiene perfil (si no, []); cómo se llama su equipo
      (staff_label del perfil de la principal, o null); y «Datos de tu especialidad» (category_attrs.esp, solo las claves que se guardan: ESP_GUARDA). */
+  /* H-1b · Las subcategorías del negocio (el pre-estimado de Hogar las usa para un servicio escrito a mano). */
+  subs: string[];
   espec: { id: string; name: Bi }[]; equipo: Bi | null; esp: Record<string, boolean | string[]>;
   /* Revisión E · Las etiquetas que To’Latino verificó (ASE, inspector de PA, seguros; filter_values) con el rótulo vigente de Catálogo › Etiquetas de Auto. */
   etq: Bi[];
@@ -112,6 +114,7 @@ export async function oficiosPublico(negocio: string, userId: string | null): Pr
     compat: { veh: Array.isArray(at.veh) ? (at.veh as string[]) : null, mk: Array.isArray(at.mk) ? (at.mk as string[]) : null, tenure },
     vehiculos: userId && rubro === "auto" ? await misVehiculos(userId) : [], casas: userId && rubro === "hogar" ? await misCasas(userId, negocio) : [],
     dirs: userId && rubro === "hogar" ? (await db().query<{ id: string; t: string }>(`select id::text, concat_ws(', ', street || coalesce(' ' || nullif(apt, ''), ''), zip) as t from user_addresses where user_id = $1 and removed_at is null order by is_default desc, created_at limit 20`, [userId])).rows : [], hoy: b.hoy,
+    subs: b.subs ?? [],
     espec: conPerfil ? E.rows.map(({ id, name }) => ({ id, name })) : [], equipo: (conPerfil && E.rows[0]?.equipo) || null, esp: conPerfil ? esp : {},
     etq: rubro === "auto" ? await etiquetasDeNegocio(fv) : [],
   };

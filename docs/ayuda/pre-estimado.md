@@ -8,8 +8,8 @@ Para los servicios sin precio cerrado (taller: «desde» y «se cotiza»; hogar:
 cuentas qué pasa, y el negocio te responde con un **rango** antes de que reserves. Es **gratis y no te compromete**.
 
 - **Lo que mandas:** tu vehículo o tu casa (el negocio debe trabajar con él o llegar a tu casa), qué pasa (al menos 10
-  letras; en el taller también las luces encendidas y el código del escáner; en la casa, dónde es, la marca y la edad del
-  equipo), de 1 a 6 fotos y para cuándo lo necesitas.
+  letras; en el taller también las luces encendidas y el código del escáner; en la casa, dónde es —en trabajos de fuera y de jardín solo «Afuera» o «Toda la casa»— y,
+  si el trabajo es sobre un equipo, su marca y su edad), de 1 a 6 fotos y para cuándo lo necesitas.
 - **El negocio responde en 24 horas** desde su panel: un **rango** (desde–hasta, qué incluye, qué puede cambiarlo, cuánto
   tarda), **«hay que verlo»** (un rango amplio y reservas el diagnóstico o la visita) o **«no lo hacemos»** (te mostramos
   otros negocios de la ciudad que hacen ese mismo servicio y, si es para tu casa, llegan hasta ella).
@@ -39,8 +39,8 @@ For services without a fixed price (auto shop: «from» and «quoted»; home: vi
 going on, and the business answers with a **range** before you book. It is **free and does not commit you**.
 
 - **What you send:** your vehicle or your home (the business must work with it or come to your home), what is going on (at least 10
-  characters; at the auto shop also the warning lights on and the scanner code; at home, where it is, the brand and the age of the
-  equipment), 1 to 6 photos and when you need it.
+  characters; at the auto shop also the warning lights on and the scanner code; at home, where it is (for outdoor and yard work only «Outside» or «Whole house») and, if the job is about a piece
+  of equipment, its brand and age), 1 to 6 photos and when you need it.
 - **The business replies within 24 hours** from its dashboard: a **range** (from–to, what it includes, what could change it, how long it
   takes), **«Needs an inspection»** (a wide range and you book the diagnosis or the visit) or **«we don't do it»** (we show you other
   businesses in the city that do that same service and, if it is for your home, reach it).

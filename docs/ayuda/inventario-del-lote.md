@@ -8,7 +8,7 @@ licencias; Super Admin › Negocios 360° › Lo que vende y Catálogo › Cargo
 Lo que más preguntan en Venta de Autos: **¿cuánto pago en total y el carro está limpio?** Cada vehículo dice su **VIN** (revisado por
 su dígito verificador), año, marca, modelo, versión, carrocería, **millaje** (u horas de motor en botes), transmisión, combustible, tracción,
 **título** (limpio, reconstruido o salvage), si tiene **historial** y de quién (lo das tú; To'Latino no compra historiales), si la
-**inspección de PA** está al día, la **garantía** (o «se vende como está»), si **no va por la calle** y si necesita **CDL**. Con el precio,
+**inspección del estado** está al día, la **garantía** (o «se vende como está»), si **no va por la calle** y si necesita **CDL**. Con el precio,
 To'Latino calcula **«En la puerta: $X»** = precio + impuesto de la ciudad (6 % en las cinco) + placas y título + cargo del dealer, y lo muestra
 con su desglose mientras escribes el precio. Si financias, To'Latino calcula el **pago de ejemplo** con tu tasa (APR), tus meses y tu
 enganche, y siempre dice «estimado, sujeto a aprobación». En compre aquí pague aquí calcula el **total pagado** (enganche + pago a la semana ×
@@ -24,7 +24,7 @@ semanas) y la tasa que resulta.
 3. **Tu herramienta › Inventario del lote**: «Financias en el lote», «Financias con ITIN», «Financias sin historial de crédito», «Aceptas
    carros a cambio», «Prueba de manejo en casa»; **Enganche con ITIN desde** (−/+ $100, desde $500); el **pago de ejemplo** (meses 24 a 72 o
    «Sin ejemplo», y la tasa −/+ 0.5 %); la **garantía en motor y transmisión** (se vende como está · 3 meses · 6 meses); el **cargo del dealer**
-   (−/+ $50, hasta el tope de PA); **Carros en el lote** (aunque no todos estén en la app); y por carro **En el lote / Vendido** y el **Precio**
+   (−/+ $50, hasta el tope del estado); **Carros en el lote** (aunque no todos estén en la app); y por carro **En el lote / Vendido** y el **Precio**
    (−/+ $100). En compre aquí pague aquí: **Enganche**, **Pago a la semana** (desde $25), **Meses** (12, 18, 24 o 36) y «Reportas los pagos al
    crédito». **Cada toque se guarda y recalcula el total en la puerta y el pago de ejemplo de todos tus carros.**
 4. **Tu página › Tus licencias**: agrega tu licencia de **dealer de PA**, la de **vendedor**, la de **venta a plazos** (si financias o vendes
@@ -33,7 +33,7 @@ semanas) y la tasa que resulta.
 ## Qué pasa en cada caso
 - **El total en la puerta** lo calcula To'Latino (y la base lo comprueba): nunca se escribe a mano. El impuesto sale de la ciudad; si
   To'Latino lo cambia, todos los carros se recalculan solos por lotes.
-- **El cargo del dealer no pasa del tope de PA** (hoy $477, a verificar cada año). Si lo pasas, no se guarda. Si To'Latino baja el tope, tu
+- **El cargo del dealer no pasa del tope del estado** (hoy $477, a verificar cada año). Si lo pasas, no se guarda. Si To'Latino baja el tope, tu
   cargo baja al tope y tus totales se recalculan; queda en la auditoría.
 - **VIN**: si el dígito verificador no cuadra, no se guarda y la app te dice que lo revises letra por letra. Si la letra 10 dice otro año,
   tampoco. Los botes, los carritos de golf y los de antes de 1981 pueden ir sin VIN. Un VIN no se repite en tu inventario.
@@ -60,7 +60,7 @@ semanas) y la tasa que resulta.
 - La garantía extendida y el GAP **no son obligatorios**: nadie te los puede exigir para darte el préstamo.
 
 ## FAQ
-- **¿Por qué no me deja poner un cargo del dealer de $599?** El tope de PA es menor; es la ley del estado.
+- **¿Por qué no me deja poner un cargo del dealer de $599?** El tope del estado es menor; es la ley.
 - **¿Puedo poner «$199 al mes» en la descripción?** No. El pago lo calcula To'Latino con la tasa, los meses y el enganche (Regulation Z).
 - **¿Por qué la tarjeta del buscador no dice mi enganche?** Porque un enganche o un pago sueltos, sin la tasa y los meses, no se pueden
   anunciar; cada carro los dice juntos.
@@ -72,7 +72,7 @@ semanas) y la tasa que resulta.
 ### What it does
 What people ask most at a car lot: **how much do I pay in total, and is the car clean?** Each vehicle shows its **VIN** (checked by its check
 digit), year, make, model, trim, body style, **mileage** (or engine hours for boats), transmission, fuel, drivetrain, **title** (clean, rebuilt or
-salvage), whether it has a **history report** and from whom (you provide it; To'Latino does not buy history reports), whether the **PA
+salvage), whether it has a **history report** and from whom (you provide it; To'Latino does not buy history reports), whether the **state
 inspection** is current, the **warranty** (or "sold as is"), whether it is **not street legal** and whether it needs a **CDL**. From the price,
 To'Latino calculates **"Out the door: $X"** = price + city tax (6 % in all five) + tags and title + dealer fee, and shows it with its breakdown
 as you type the price. If you finance, To'Latino calculates the **example payment** with your rate (APR), your months and your down payment, and
@@ -88,7 +88,7 @@ and the resulting rate.
    Selling a car lowers "Cars on the lot" by one.
 3. **Your tool › Lot inventory**: "You finance in-house," "You finance with ITIN," "You finance with no credit history," "You take trade-ins,"
    "Test drive at your home"; **ITIN down payment from** (−/+ $100, from $500); the **example payment** (24 to 72 months or "No example," and
-   the rate −/+ 0.5 %); the **warranty on engine and transmission** (sold as is · 3 months · 6 months); the **dealer fee** (−/+ $50, up to the PA
+   the rate −/+ 0.5 %); the **warranty on engine and transmission** (sold as is · 3 months · 6 months); the **dealer fee** (−/+ $50, up to the state
    cap); **Cars on the lot** (even if not all are in the app); and per car **On the lot / Sold** and the **Price** (−/+ $100). In buy here pay
    here: **Down payment**, **Weekly payment** (from $25), **Months** (12, 18, 24 or 36) and "You report payments to credit." **Every tap is
    saved and recalculates the out-the-door total and the example payment of all your cars.**
@@ -98,7 +98,7 @@ and the resulting rate.
 ### What happens in each case
 - **The out-the-door total** is calculated by To'Latino (and the database checks it): it is never typed by hand. The tax comes from the city; if
   To'Latino changes it, all the cars are recalculated by themselves in batches.
-- **The dealer fee does not exceed the PA cap** (today $477, to be verified every year). If you go over it, it is not saved. If To'Latino lowers
+- **The dealer fee does not exceed the state cap** (today $477, to be verified every year). If you go over it, it is not saved. If To'Latino lowers
   the cap, your fee drops to the cap and your totals are recalculated; it is recorded in the audit log.
 - **VIN**: if the check digit does not add up, it is not saved and the app tells you to check it character by character. If the 10th character
   says a different year, it is not saved either. Boats, golf carts and vehicles from before 1981 can go without a VIN. A VIN is not repeated in
@@ -128,7 +128,7 @@ and the resulting rate.
 - The extended warranty and GAP **are not required**: nobody can require them from you to give you the loan.
 
 ### FAQ
-- **Why won't it let me put a $599 dealer fee?** The PA cap is lower; it is state law.
+- **Why won't it let me put a $599 dealer fee?** The state cap is lower; it is the law.
 - **Can I put "$199 a month" in the description?** No. To'Latino calculates the payment with the rate, the months and the down payment
   (Regulation Z).
 - **Why doesn't the search card show my down payment?** Because a down payment or a payment on its own, without the rate and the months, cannot be

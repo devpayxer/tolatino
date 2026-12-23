@@ -332,7 +332,7 @@ export async function guardarHerramientaAutos(c: PoolClient, negocio: string, p:
   } else if (p.cargo !== undefined) {
     const v = entero(p.cargo);
     if (!(v >= 0 && v % 100 === 0)) return err("El cargo del dealer va en dólares.", "The dealer fee is in dollars.");
-    if (v > h.tope) return err(`El cargo del dealer no puede pasar del tope de PA (${usd(h.tope)}).`, `The dealer fee cannot exceed the PA cap (${usd(h.tope)}).`);
+    if (v > h.tope) return err(`El cargo del dealer no puede pasar del tope del estado (${usd(h.tope)}).`, `The dealer fee cannot exceed the state cap (${usd(h.tope)}).`);
     await set(`doc_fee_cents = $2`, [v]);
   } else if (p.lote !== undefined) {
     const v = entero(p.lote), vis = h.carros.filter((x) => visibleCarro(x.status)).length;

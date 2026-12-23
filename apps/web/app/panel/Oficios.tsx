@@ -35,7 +35,7 @@ export function formas(c: Ctx, r: Rubro): [string, string, string][] {
     ["cotiza", E2("Se cotiza después de verlo", "Quoted after seeing it"), E2("Pones un rango típico; el precio sale del diagnóstico.", "You set a typical range; the price comes from the diagnosis.")],
     ["diag", E2("Diagnóstico", "Diagnosis"), E2("Lo que cobras por encontrar la falla.", "What you charge to find the problem.")],
     ["goma", E2("Por goma", "Per tire"), E2("Montaje, balanceo o ponchadura.", "Mounting, balancing or flats.")],
-    ["insp", E2("Inspección de PA", "PA inspection"), E2("Seguridad o emisiones, con calcomanía.", "Safety or emissions, with sticker.")],
+    ["insp", E2("Inspección del estado", "State inspection"), E2("Seguridad o emisiones, con calcomanía.", "Safety or emissions, with sticker.")],
     ["lav", E2("Por tamaño de carro", "By car size"), E2("Lavado o detallado: carro, SUV o van.", "Wash or detail: car, SUV or van.")],
     ["grua", E2("Se llama · grúa", "Call · towing"), E2("El cliente te llama. Con Pro y 24 horas, también te pide auxilio desde la app.", "The client calls you. With Pro and 24-hour service, they can also request roadside help in the app.")],
   ] : [
