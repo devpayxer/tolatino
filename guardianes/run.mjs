@@ -29969,7 +29969,10 @@ const guardianes = {
         const t = T[k]; if (!t) continue;
         const b = new RegExp(`const ${v} = [\\s\\S]*?;\\n`).exec(t)?.[0] ?? "";
         if (!/const pideCx = nm\(pideAlCancelar\(/.test(t) || !/\$\{pideCx \|\| sinCargo\}/.test(b)) falla(G, ANTES[k], 0, `la hoja de cancelar (${v}) no dice lo que se intentará según el cobro (pideCx = pideAlCancelar(…)): diría «te devolvemos» antes de actuar`);
-        if (k === "viaje" ? !/\(retenido \|\| cobrado\) && mitad > 0 \?/.test(b) || !/resto > 0 \?/.test(b) : !/cobrado && queda > 0 \?/.test(b)) falla(G, ANTES[k], 0, `la rama tarde de la hoja (${v}) no mira el cobro (cobrado && queda > 0; el viaje: retenido o cobrado, la mitad y el resto)`);
+        if (k === "viaje" ? !/\(retenido \|\| cobrado\) && mitad > 0 \?/.test(b) || !/resto > 0 \?/.test(b)
+          // S-62 · Inscripciones: el costo sale de la cuenta única que también usa el servidor, y esa cuenta mira el cobro.
+          : k === "insc" ? !/: costoCx\.cents > 0 \? E2\(/.test(b) || !/const costoCx = alCancelarInsc\(\{/.test(t) || !/return \{ cents: o\.empezo && o\.mat > 0 && \(o\.pago === "captured" \|\| o\.pago === "partially_refunded"\) \? Math\.max\(0, o\.monto - o\.devuelto\)/.test(sinComent("apps/web/lib/inscripciones-comun.ts"))
+          : !/cobrado && queda > 0 \?/.test(b)) falla(G, ANTES[k], 0, `la rama tarde de la hoja (${v}) no mira el cobro (cobrado && queda > 0; el viaje: retenido o cobrado, la mitad y el resto)`);
         if (/de \$\{(usdN|dinero|usdI)\((dep|x\.tot|x\.mat|x\.pago\.monto)\)\}\)? se queda/.test(b)) falla(G, ANTES[k], 0, `la hoja (${v}) dice que se queda el depósito entero: va lo que queda de lo cobrado (queda)`);
       }
       for (const k of ["noche", "viaje", "fiesta", "insc"]) if (T[k] && (!/pideSoltarSi\("confirman", /.test(T[k]) || !/pideSoltarSi\("sirve", /.test(T[k]))) falla(G, ANTES[k], 0, "«Si no confirman / no te sirve» no mira si hay algo retenido (pideSoltarSi): prometería que se libera sin depósito");
