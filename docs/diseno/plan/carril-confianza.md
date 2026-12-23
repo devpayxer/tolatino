@@ -129,7 +129,22 @@ Thumbtack (la licencia se comprueba en el registro del estado y el sello sale co
 | la fecha que escribe el negocio no cambia si vale | sí |
 | cambiar el número borra la fecha, la dicha y el plazo | sí |
 | salud, niños y transporte: sin fecha no se enciende nada nuevo; lo encendido sigue | sí |
-| la semilla trae fechas; la app anterior sigue sirviendo | sí |
+| la semilla trae fechas | sí |
+
+**Ajustes de la revisión (mandan sobre lo de arriba)**
+- **Qué es «encender» (Salud, Niños, Transporte):** lo que ABRE el negocio (una salida o ruta nueva, cupos o una banda nueva, una persona del equipo que empieza a recibir citas) pregunta a `licencia_con_fecha`. La
+  reserva de un cliente pregunta a `licencia_vale`: durante los 30 días sigue entrando, y lo ya reservado se cumple. Los puntos de Salud y Niños los pone cada carril con esta función; aquí van los de Transporte que sean míos.
+- **«Trabaja con licenciados» no se decide con las que valen:** si se vencen todas, no atiende nadie; nunca pasa a atender todo el equipo.
+- **El plazo se pone una sola vez por licencia y no se reinicia.** `sin_fecha_hasta` solo lo pone la base: el disparador no deja que la app lo cree, lo mueva ni lo alargue. Cambiar el número manda a revisión y lo borra.
+  Quitar «no vence» da el plazo solo a la que nunca lo tuvo; a la que ya lo gastó, no.
+- **Mientras cambia la versión:** la app anterior que verifique sin fecha recibe un error y no guarda nada (se cierra, no se abre). Se dice así; no «sigue igual».
+- **Vuelta atrás** escrita en la migración: quitar el disparador y volver a las dos funciones de antes; las columnas se quedan.
+- **Licor:** exento del disparador (la fecha va en su ficha y `licencia_con_fecha` la lee de ahí). Una verificada antigua sin ficha entra a los 30 días y su caso manda al motor de licor.
+- **Estado nuevo «Falta la fecha»** al pasar el plazo, en el panel, la 360 y Colas: hoy diría «Verificada». «Ya la renové» lo entiende.
+- **Quiénes entran:** las verificadas sin fecha, del negocio y de una persona del equipo (el campo de la fecha también en su hoja). Fuera: retiradas, en revisión y las de negocios cerrados o unidos.
+- **Carreras:** decidir, cambiar el número y escribir la fecha, con la fila bloqueada; la marca de «lo que viste» incluye la fecha dicha y el plazo. La migración se puede repetir (solo donde está vacío).
+- **Ciudad y estado:** la fecha se compara en la ciudad de la licencia. `permiso_vigente` conserva sus condiciones de estado y regla; solo cambia la de la fecha, y su guardián se endurece a la vez.
+- **Semillas:** las que ponen fecha ponen también `checked_at` (la base lo exige).
 
 ## Costo
 Unos dos días y ~8 % de los tokens de la semana, con 3 a 5 ayudantes.
