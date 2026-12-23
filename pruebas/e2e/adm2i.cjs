@@ -19,7 +19,7 @@ const limpiar = () => { sql(`update post_comments set status = 'visible' where s
   for (const t of ['rev', 'nov', 'cm', 'vac']) { await a.goto(B + '/admin/contenido?tab=' + t); await a.getByText('REPORTES ABIERTOS').first().waitFor(); } ok(true, 'cada pestaña abre (reseñas, novedades, comentarios, vacantes)');
   await clic(a.getByText('Vacantes', { exact: true })); await a.waitForURL(/tab=vac/);
   const fila = a.locator('div', { has: a.getByText(/^Chofer de delivery/) }).filter({ has: a.getByText('Ocultar', { exact: true }) }).last();
-  await fila.getByText('Ocultar', { exact: true }).click(); await clic(a.getByText('Vacante falsa o engañosa')); await clic(a.getByText('Confirmar', { exact: true }));
+  await fila.getByText('Ocultar', { exact: true }).click(); await clic(a.getByText('Otra cosa: fotos, datos, repetido', { exact: true })); await clic(a.getByText('Vacante falsa o engañosa')); await clic(a.getByText('Confirmar', { exact: true }));
   ok(await espera(() => sql(`select hidden_reason from job_postings where business_id='${BIZ}' and title->>'es'='Chofer de delivery'`), 'Vacante falsa o engañosa') === 'Vacante falsa o engañosa', 'Contenido: ocultar una vacante con motivo');
   await a.getByText('OCULTO', { exact: true }).first().waitFor(); ok(true, 'la fila sale OCULTO');
   // Comentarios

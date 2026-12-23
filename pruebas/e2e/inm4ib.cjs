@@ -196,7 +196,7 @@ const cuota = (precio, pct) => { const pr = precio * (1 - pct / 100), r = 0.0675
   ok(await ve(ad.getByText('Lo que pagas para mudarte está completo aquí: nadie cobra por ver una propiedad.')), 'la línea fija en el 360');
   ok(!(await vis(ad.getByText(/9 W Oak St/))), 'el 360 no muestra la dirección exacta del cuarto');
   const fila = ad.getByText(N1, { exact: true }).first().locator("xpath=ancestor::*[.//*[normalize-space(text())='Ocultar']][1]");
-  await (await hidratado(fila.getByText('Ocultar', { exact: true }).first())).click(); await ad.getByText('Texto contra la vivienda justa', { exact: true }).first().click(); await ad.getByText('Confirmar', { exact: true }).first().click();
+  await (await hidratado(fila.getByText('Ocultar', { exact: true }).first())).click(); await ad.getByText('Otra cosa: fotos, datos, repetido', { exact: true }).first().click(); await ad.getByText('Texto contra la vivienda justa', { exact: true }).first().click(); await ad.getByText('Confirmar', { exact: true }).first().click();
   ok(await espera(() => sql(`select status || ':' || coalesce(hidden_reason, '') from items where id = ${id1}`) === 'hidden:Texto contra la vivienda justa'), 'ocultar una propiedad con motivo');
   ok(Number(sql(`select count(*) from audit_entries where action = 'inm.propiedad.ocultar' and target_id = '${NEG}' and reason = 'Texto contra la vivienda justa'`)) >= 1, 'y queda en la auditoría');
   ok(sql(`select count(*) from class_groups where item_id = ${id1} and purpose = 'visita' and status = 'open'`) === '0', 'oculta: sus horas de visita se cierran');
