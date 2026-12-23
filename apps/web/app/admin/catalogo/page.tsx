@@ -59,6 +59,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   if (tab === "vj") d.vj = { ...(await frasesViviendaJusta()), admin: s.role === "admin" };
   // Cargo del dealer (4ic): el tope de PA lo ve quien ve el Catálogo; solo un Admin lo cambia.
   if (tab === "dealer") d.dealer = { ...(await cargoDealer()), admin: s.role === "admin" };
+  // Br-1 · Cuota de una casa: la ve quien ve el Catálogo; solo un Admin la cambia.
+  if (tab === "cuota") { const { cuotaAdmin } = await import("@/lib/admin-cuota"), [q, h] = await Promise.all([cuotaAdmin(s.role === "admin"), historial(["home_payment"], null)]); d.cuota = { ...q, historial: h }; }
   // 9al-7 · Alcohol: reglas por licencia y direcciones sin alcohol; cada cambio lo confirma otra persona del equipo.
   if (tab === "alc") { const [a, h] = await Promise.all([alcoholCatalogo(s), historial(["alcohol_rule", "alcohol_area"], null)]); d.alc = { ...a, historial: h }; }
   // CA-7a · Permisos por estado: quien ve el Catálogo las ve; solo quien enciende categorías (cat:encender) las cambia.
