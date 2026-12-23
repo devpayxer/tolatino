@@ -7,6 +7,7 @@ import { errorDeBaseAlcohol } from "@/lib/alcohol-pantallas";
 import { noHay, pasoMercado, pesarLinea, type PasoMerc } from "@/lib/mercado";
 import { accesoPanel } from "@/lib/panel";
 import type { Res } from "./acciones";
+import type { ResNoEntregadoPanel } from "./acciones-pedidos";
 import type { DevCuenta, SoltadaVista } from "@/lib/devolucion-cancelar";
 
 const SIN: Res = { ok: false, mensaje: { es: "No tienes acceso a esta parte del panel.", en: "You don’t have access to this part of the dashboard." } };
@@ -29,6 +30,14 @@ export async function mercCancelar(id: string, numero: string, motivo: string, t
   if (!dueno && !a.partes.includes("pay")) return { ok: false, mensaje: { es: "Cancelar un pedido aceptado devuelve dinero: lo hace el dueño o quien tiene «Cobros».", en: "Cancelling an accepted order refunds money: the owner or someone with “Payouts” does it." } };
   const r = await (await import("@/lib/pedido-cancelar")).cancelarAceptadoNegocio({ negocio: a.negocio.id, numero: String(numero ?? ""), userId: a.yo.id, motivo, texto, puedeDrive: dueno });
   return r.ok ? { ok: true, devolucion: r.devolucion } : { ok: false, mensaje: r.msg };
+}
+/* A-1 · «No se pudo entregar» de un pedido del mercado que ya salió (lib/encargo-no-entregado.ts decide si se puede y cuánto vuelve). El mismo permiso. */
+export async function mercNoEntregado(id: string, numero: string, motivo: string, visto: number): Promise<ResNoEntregadoPanel> {
+  const a = await entrar(id); if (!a) return SIN;
+  if (a.kind !== "owner" && !a.partes.includes("all") && !a.partes.includes("pay")) return { ok: false, mensaje: { es: "Cerrar un pedido que no se entregó mueve dinero: lo hace el dueño o quien tiene «Cobros».", en: "Closing an undelivered order moves money: the owner or someone with “Payouts” does it." } };
+  if (!/^M-\d{1,10}$/.test(String(numero ?? ""))) return { ok: false, mensaje: { es: "Ese pedido no existe.", en: "That order does not exist." } };
+  const r = await (await import("@/lib/encargo-no-entregado")).noEntregado({ negocio: a.negocio.id, numero: String(numero), userId: a.yo.id, motivo, visto });
+  return r.ok ? { ok: true, devolucion: r.devolucion, dinero: r.dinero } : { ok: false, mensaje: r.msg, ...(r.cambio != null ? { cambio: r.cambio } : {}), ...(r.faltan ? { faltan: r.faltan } : {}) };
 }
 export async function mercPesar(id: string, numero: string, linea: string, lb: string, foto: string): Promise<Res> {
   const a = await entrar(id); if (!a) return SIN;

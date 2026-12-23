@@ -44,3 +44,8 @@ Costo estimado: 6 a 8 horas, 15 % de los tokens de una semana. Todo pedido acept
 4. Ni lo de Mercados ni «no pudimos» cuentan en la tasa de cancelación.
 5. Las existencias no vuelven solas tras «no se entregó».
 6. Alcohol: «no pudimos» se permite, con todo de vuelta.
+
+## Estado (23 dic)
+- **Hechas:** 1 (avisos e índices, 0560 a 0564), 2 (Mercados sin carreras), 3 (cancelar: negocio y equipo; «Cancelar en DoorDash y el pedido» ya cancela el pedido) y 4 (motor único y «Nadie abre»).
+- **Faltan:** 5 («no me llegó»), 6 (alarma), 7 y 8 (pantallas), 9 (guardián `pedidoSinCallejon`, ayuda y capturas); la revisión de otro modelo; las pruebas nuevas en base recién sembrada; las de navegador (`pcx9bx`, `pan9dd6`, `adm9dd8`) y `alrevesDriveAdmin`.
+- **Antes de abrir:** las dos llamadas de «nadie abre» solo constan con la llamada de número oculto encendida (`reparto.llamada_oculta`). Apagada, solo queda «no pudimos llevarlo», con todo de vuelta.

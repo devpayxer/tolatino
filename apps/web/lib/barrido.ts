@@ -103,6 +103,8 @@ export async function barridoCentral(): Promise<ResultadoBarrido> {
         ["devolucionesPago", () => cobros.barrerDevolucionesPago()],
         // P-2 · Un encargo que ya no va y resultó cobrado (la captura iba en camino al cancelar) se devuelve completo, una vez.
         ["encargosSinDevolver", async () => (await import("./encargos")).barrerEncargosSinDevolver()],
+        // A-1 · Un pedido que salió y no se entregó (comida, mercado y tienda): si el proceso murió al cerrarlo, su dinero y sus avisos se terminan aquí.
+        ["noEntregados", async () => (await import("./encargo-no-entregado")).barrerNoEntregados()],
         // P-2 · Los encargos aceptados: el que llega a su día de preparación pasa a «En cocina» (una vez), el recordatorio al negocio y el cobro que quedó
         // pendiente al aceptar (con su aviso y su recibo).
         ["encargos", async () => (await import("./encargos-ciclo")).barrerEncargos()],

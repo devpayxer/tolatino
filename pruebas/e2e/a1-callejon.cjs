@@ -4,6 +4,7 @@
 //   1. El negocio, Mercados: retenido y cobrado, con y sin lo de más; el motivo; la existencia vuelve; el aviso dice lo que pasó con el dinero.
 //   2. Permisos del panel: «Hoy y pedidos» Y «Cobros». 3. Cuándo no: sin aceptar, ya salió, recogido, con disputa. 4. El equipo, Comida y Mercados: tx:aprobar,
 //   su ciudad, nunca lo suyo. 5. DoorDash vivo: «Cancela primero DoorDash», y «con el pedido» cancela las dos cosas. 6. La tasa no cambia. 7. La red.
+//   8. (Pieza 4, reglas 5 a 9) «No se pudo entregar» en Comida, Mercados y Tiendas: las tres pruebas del repartidor, qué vuelve, en efectivo, DoorDash y alcohol.
 // Precondiciones propias; no depende de la semilla. Vale en una base recién sembrada y dos veces seguidas.
 // Uso: DATABASE_URL=… node pruebas/e2e/a1-callejon.cjs
 process.env.TOLATINO_ENTORNO = 'pruebas'; process.env.TOLATINO_DRIVE_SIMULADOR = '1';
@@ -17,6 +18,7 @@ const ok = (c, m, x) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fal
 const D = cargarApp('apps/web/lib/db.ts'), db = D.db();
 const q = async (s, v = []) => (await db.query(s, v)).rows, q1 = async (s, v = []) => (await q(s, v))[0];
 const PAS = cargarApp('apps/web/lib/pagos/pasarela.ts', { 'apps/web/lib/db.ts': D });
+let repartidor = null; // quién entra a la app del repartidor
 const liberarReal = PAS.pasarela.liberar.bind(PAS.pasarela), atascadas = new Set();
 PAS.pasarela.liberar = async (pi) => (atascadas.has(pi) ? { ok: false, codigo: 'api_error' } : liberarReal(pi));
 let panel = null, SES = null;
@@ -24,27 +26,29 @@ let panel = null, SES = null;
 const auditar = (c, a) => c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, before, after, reason) values ('staff', $1, $2, $3, $4, $5, $6, $7, $8)`,
   [a.actor, a.action, a.targetKind, a.targetId ?? null, a.city ?? null, JSON.stringify(a.before ?? null), JSON.stringify(a.after ?? null), a.reason ?? null]);
 const S = { 'apps/web/lib/db.ts': D, 'apps/web/lib/pagos/pasarela.ts': PAS, 'next/cache': { revalidatePath() {} }, 'apps/web/lib/vista-equipo.ts': { soloLectura: () => false, vistaEquipo: () => null },
-  'apps/web/lib/cuenta.ts': { mismoOrigen: async () => true, yo: async () => null }, 'apps/web/lib/idioma.ts': { idioma: async () => 'es' }, 'apps/web/lib/admin.ts': { staff: async () => SES, auditar },
+  'apps/web/lib/cuenta.ts': { mismoOrigen: async () => true, yo: async () => (repartidor ? { id: repartidor } : null) }, 'apps/web/lib/idioma.ts': { idioma: async () => 'es' }, 'apps/web/lib/admin.ts': { staff: async () => SES, auditar },
   'apps/web/lib/panel.ts': { accesoPanel: async (id, parte) => (panel && panel.negocio.id === id && (panel.kind === 'owner' || panel.partes.includes('all') || panel.partes.includes(parte)) ? panel : null) } };
 const L = (r) => cargarApp(`apps/web/${r}.ts`, S);
 const ACC = L('app/panel/acciones-mercado'), COM = L('app/panel/acciones-pedidos'), EQ = L('app/admin/acciones-pedidos-equipo'), DRV = L('app/admin/acciones-drive');
 const MER = L('lib/mercado'), BAR = L('lib/barrido'), DR = L('lib/drive-dinero'), DD = L('lib/drive-despacho'), DUP = L('lib/admin-negocios-dup'), STF = L('lib/drive-staff'), COB = L('lib/cobros');
+const APA = L('app/panel/acciones-apartados'), REP = L('app/repartidor/acciones'), NE = L('lib/encargo-no-entregado'), NA = L('lib/nadie-abre'), APT = L('lib/apartados');
 
-const RUN = crypto.randomBytes(4).toString('hex'), M = `a1m-${RUN}`, F = `a1f-${RUN}`, SOLO = `a1s-${RUN}`, SUYO = `a1y-${RUN}`;
+const RUN = crypto.randomBytes(4).toString('hex'), M = `a1m-${RUN}`, F = `a1f-${RUN}`, SOLO = `a1s-${RUN}`, SUYO = `a1y-${RUN}`, T = `a1t-${RUN}`;
 let NUM = Number(String(Date.now()).slice(-7)), ITEM, U, DU, ADM;
 const persona = async (n) => (await q1(`insert into users (phone, first_name, last_name) values ($1, $2, 'A1cal') returning id::text`, [await require('../lib/telefono-libre.cjs').telNuevo(q1), n])).id;
-/* Un pedido aceptado con sus cobros en el simulador. o.merc (Mercados), o.pay ('held' | 'captured'), o.extra (lo de más), o.st/stage/det, o.drive (con su reparto congelado). */
+/* Un pedido aceptado con sus cobros en el simulador. o.merc (Mercados), o.pay ('held' | 'captured'), o.extra (lo de más), o.st/stage/det, o.drive (con su reparto congelado). o.flete y o.propina
+   (con envío, aparte de los $25), o.hold (un envío de Tiendas), o.efectivo (sin cobro). */
 async function pedido(b, o = {}) {
-  const merc = o.merc !== false, num = merc ? `M-7${String(++NUM).padStart(8, '0')}` : `7${String(++NUM).padStart(8, '0')}`, full = 2500, extra = o.extra ?? 0, pay = o.pay ?? 'held';
-  const op = await D.tx(async (c) => { const id = (await c.query(`insert into operations (number, kind, city_id, business_id, user_id, status, status_detail, stage, mode, scheduled_at, details, subtotal_cents, total_cents, pay_mode, client_key, is_test, pay_status, delivery_cents, confirmed_at)
-      values ($1, $2, 'hzl', $3, $4, $5, $6, $7, $8, now(), $9::jsonb, 2500 - $12::int, $10, 'app', gen_random_uuid(), true, $11, $12::int, case when $5 <> 'pending' then now() end) returning id::text`,
-    [num, merc ? 'market_order' : 'order', b, o.uid ?? U, o.st ?? 'confirmed', merc ? o.det ?? 'preparando' : null, o.stage ?? 'accepted', o.drive || o.envio ? 'delivery' : 'pickup',
-      JSON.stringify({ est_cents: 2500, to: { label: 'Casa', street: '450 Alter St', apt: null, zip: '18201', mi: 1.2, addressId: null } }), full + extra, pay, o.drive ? 300 : 0])).rows[0].id;
+  const merc = o.merc !== false, num = o.hold ? `A-7${String(++NUM).padStart(8, '0')}` : merc ? `M-7${String(++NUM).padStart(8, '0')}` : `7${String(++NUM).padStart(8, '0')}`, flete = o.flete ?? 0, propina = o.propina ?? 0, full = 2500 + flete + propina, extra = o.extra ?? 0, pay = o.pay ?? 'held';
+  const op = await D.tx(async (c) => { const id = (await c.query(`insert into operations (number, kind, city_id, business_id, user_id, status, status_detail, stage, mode, scheduled_at, details, subtotal_cents, total_cents, pay_mode, client_key, is_test, pay_status, delivery_cents, confirmed_at, tip_cents)
+      values ($1, $2, 'hzl', $3, $4, $5, $6, $7, $8, now(), $9::jsonb, 2500 - $12::int, $10, $13, gen_random_uuid(), true, $11, $12::int + $14::int, case when $5 <> 'pending' then now() end, $15::int) returning id::text`,
+    [num, o.hold ? 'hold' : merc ? 'market_order' : 'order', b, o.uid ?? U, o.st ?? 'confirmed', merc && !o.hold ? o.det ?? 'preparando' : null, o.stage ?? 'accepted', o.drive || o.envio ? 'delivery' : 'pickup',
+      JSON.stringify({ est_cents: 2500, to: { label: 'Casa', street: '450 Alter St', apt: null, zip: '18201', mi: 1.2, addressId: null }, ...(o.hold ? { como: 'envio' } : {}) }), full + extra, o.efectivo ? null : pay, o.drive ? 300 : 0, o.efectivo ? 'entrega' : 'app', flete, propina])).rows[0].id;
     if (o.drive) { const R = await DR.reglaDriveDe(c, b, 'hzl'); if (!R) throw new Error('sin regla de DoorDash'); await DR.congelarDrive(c, id, R); }
     return id; });
   await db.query(`insert into operation_lines (operation_id, item_id, name, qty, unit_price_cents, line_total_cents, tax_pct, options) values ($1::bigint, $2::bigint, '{"es":"Arroz a1","en":"Rice a1"}', 2, 1250, 2500, 0, '[]')`, [op, merc && b === M ? ITEM : null]);
   const pis = [];
-  for (const [k, n] of [['full', full], ['extra', extra]]) if (n) {
+  for (const [k, n] of [['full', full], ['extra', extra]]) if (n && !o.efectivo) {
     const pi = `pi_sim_a1cal_${RUN}_${num}_${k}`, cap = pay === 'captured'; pis.push(pi);
     await db.query(`insert into sim_intents (id, amount_cents, fee_cents, destination, status, captured_cents, refunded_cents, card, capture_method) values ($1, $2, 0, $3, $4, $5, 0, 'pm_sim_visa_4242', 'manual')`, [pi, n, `acct_sim_${b}`, cap ? 'succeeded' : 'requires_capture', cap ? n : 0]);
     await db.query(`insert into payments (operation_id, user_id, business_id, city_id, kind, method, stripe_payment_intent, amount_cents, held_cents, fee_cents, status, card_brand, card_last4, held_at, captured_at, simulated, payment_method)
@@ -56,7 +60,7 @@ const est = (m) => q1(`select status as st, cancelled_by as por, cancel_reason a
 const tarjeta = (m) => q1(`select coalesce(sum(captured_cents - refunded_cents), 0)::int as paga, count(*) filter (where status = 'requires_capture')::int as viva from sim_intents where id = any($1::text[])`, [m.pis]);
 const devs = (m) => q(`select r.amount_cents::int as n, r.status as st, r.idem_key as k, r.initiated_by as por, p.id::text as p from refunds r join payments p on p.id = r.payment_id where p.operation_id = $1::bigint order by r.id`, [m.op]);
 const filaCx = async (m) => (await q1(`select count(*)::int as n from order_business_cancellations where operation_id = $1::bigint`, [m.op])).n;
-const avisos = (m) => q(`select tpl, user_id::text as u, title as t, body as es, '' as en from notifications where ref_kind = 'order' and ref_id = $1 and tpl not like 'pay\\_%' order by id`, [m.num]);
+const avisos = (m) => q(`select tpl, user_id::text as u, title as t, body as es, '' as en from notifications where ref_kind in ('order', 'apartado') and ref_id = $1 and tpl not like 'pay\\_%' order by id`, [m.num]);
 const quedan = async () => (await q1(`select stock_left as n from items where id = $1::bigint`, [ITEM])).n;
 const cero = async (m) => { const t = await tarjeta(m); return t.paga === 0 && t.viva === 0; };
 const intacto = async (m) => { const e = await est(m), n = (await devs(m)).length; return e.st !== 'cancelled' && n === 0 && (await filaCx(m)) === 0; };
@@ -69,7 +73,7 @@ const neg = (m, motivo = 'agotado', texto = '') => ACC.mercCancelar(m.b, m.num, 
   try {
     U = await persona('Cliente'); DU = await persona('Duena'); ADM = await persona('Equipo');
     const dueno = (b) => { panel = { yo: { id: DU }, negocio: { id: b, city_id: 'hzl' }, kind: 'owner', partes: [] }; };
-    for (const [b, cat] of [[M, 'NEG-MERC'], [F, 'NEG-FOOD'], [SOLO, 'NEG-MERC'], [SUYO, 'NEG-FOOD']]) {
+    for (const [b, cat] of [[M, 'NEG-MERC'], [F, 'NEG-FOOD'], [SOLO, 'NEG-MERC'], [SUYO, 'NEG-FOOD'], [T, 'NEG-TIENDA']]) {
       await db.query(`insert into businesses (id, city_id, category_id, name, status, modules_on, phone, address) values ($1, 'hzl', $2, $3, 'active', '{pedidos}', '+15705550142', '12 N Wyoming St, Hazleton PA 18201')`, [b, cat, `Prueba a1 ${b}`]);
       await db.query(`insert into stripe_accounts (business_id, stripe_account_id, status, charges_enabled, payouts_enabled, simulated) values ($1, $2, 'enabled', true, true, true)`, [b, `acct_sim_${b}`]);
       await db.query(`insert into delivery_settings (business_id, pay_card, auto_offer) values ($1, true, false) on conflict (business_id) do update set pay_card = true, auto_offer = false`, [b]);
@@ -182,13 +186,91 @@ const neg = (m, motivo = 'agotado', texto = '') => ACC.mercCancelar(m.b, m.num, 
       await db.query(`update operations set status = 'cancelled', cancelled_by = 'business', cancelled_at = now(), updated_at = now() where id = $1::bigint`, [m.op]); // el proceso murió antes de devolver
       ok((await BAR.negociosConRetenido()).includes(SOLO), 'el barrido lo elige');
       await MER.repararMercado(SOLO); ok(await cero(m) && !(await BAR.negociosConRetenido()).includes(SOLO), 'lo devuelve y sale de la lista', await devs(m)); }
+
+    console.log('8 · «No se pudo entregar»');
+    const R1 = await persona('Reparte'), R2 = await persona('Otro'), DVR = {};
+    for (const b of [M, F, T]) for (const u of [R1, R2]) (DVR[b] ??= {})[u] = (await q1(`insert into delivery_drivers (business_id, user_id, display_name, status, accepted_at) values ($1, $2, 'Reparte', 'active', now()) returning id::text`, [b, u])).id;
+    const min = (n) => new Date(Date.now() - n * 60000).toISOString();
+    const evento = (m, kind, uid, hace) => db.query(`insert into operation_events (operation_id, kind, actor, actor_id, note, at) values ($1::bigint, $2, 'member', $3, '{"es":"a1","en":"a1"}', $4::timestamptz)`, [m.op, kind, uid, min(hace)]);
+    const llama = async (m, uid, hace, st = 'missed') => D.tx(async (c) => { await c.query('set local session_replication_role = replica'); await c.query(`insert into masked_calls (city_id, order_id, caller_role, caller_user, callee_role, status, provider, expires_at, created_at, pin_salt, pin_hash, claimed_at, call_ref, ended_at)
+      values ('hzl', $1::bigint, 'driver', $2, 'customer', $3, 'simulador', now(), $4::timestamptz, $5, $5 || $5, case when $3 <> 'expired' then now() end, case when $3 <> 'expired' then 'a1cal-' || $5 end, case when $3 in ('missed', 'failed') then now() end)`, [m.op, uid, st, min(hace), crypto.randomBytes(16).toString('hex')]); });
+    const fotoDe = async (m, uid, hace = 1) => (await q1(`insert into media (owner_kind, owner_id, url, uploaded_by, private, created_at) values ('delivery', $1, $2, $3, true, $4::timestamptz) returning id::text`, [m.op, `/api/entrega/foto/a1-${crypto.randomUUID()}`, uid, min(hace)])).id;
+    // Un pedido que ya salió con R1. llego: hace cuántos minutos; llamadas: cuántas suyas después de llegar.
+    const salio = async (b, o = {}, x = {}) => { const m = await pedido(b, { envio: true, stage: 'on_the_way', det: 'camino', flete: 300, propina: b === M ? 0 : 200, merc: b === M, hold: b === T, pay: b === F ? 'captured' : 'held', ...o });
+      await db.query(`update operations set driver_id = $2::bigint where id = $1::bigint`, [m.op, DVR[b][R1]]); await evento(m, 'driver_assigned', DU, 30); m.uid = R1;
+      if (x.llego) await evento(m, 'driver_arrived', x.quien ?? R1, x.llego); for (let i = 0; i < (x.llamadas ?? 0); i++) await llama(m, x.quien ?? R1, x.hace ?? 3); return m; };
+    const probado = async (b, o) => { const m = await salio(b, o, { llego: 6, llamadas: 2 }); repartidor = R1; const r = await REP.repNadieAbre(m.num, await fotoDe(m, R1)); if (!r.ok) throw new Error(`nadie abre: ${JSON.stringify(r)}`); return m; };
+    const cierra = (m, motivo, visto) => (dueno(m.b), m.b === M ? ACC.mercNoEntregado : m.b === F ? COM.pedidoNoEntregado : APA.apartadoNoEntregado)(m.b, m.num, motivo, visto);
+    const NADIE = 'enc_nadie', NO = 'enc_no_llevado', camino = async (m) => { const e = await est(m); return e.st === 'confirmed' && (await devs(m)).length === 0; };
+    const cliente = async (m) => (await avisos(m)).filter((a) => a.tpl === 'dlv_no_entregado');
+
+    { const m = await salio(F, {}, { llego: 6, llamadas: 2 }), otro = await salio(F), buena = await fotoDe(m, R1); repartidor = R1;
+      const er = [await REP.repNadieAbre(m.num, ''), await REP.repNadieAbre(m.num, await fotoDe(m, R2)), await REP.repNadieAbre(m.num, await fotoDe(otro, R1)), await REP.repNadieAbre(m.num, await fotoDe(m, R1, 10))];
+      ok(er.every((r) => !r.ok && r.faltan.join() === 'foto'), 'la foto: ninguna, la de otro repartidor, la de otro pedido o la de antes de llegar: falta la foto', er);
+      repartidor = R2; const o2 = await REP.repNadieAbre(m.num, buena); ok(!o2.ok && !o2.faltan, 'otro repartidor no avisa por él', o2); repartidor = R1;
+      const r = await REP.repNadieAbre(m.num, buena), r2 = await REP.repNadieAbre(m.num, buena), k = await q1(`select count(*)::int as n, min(note->>'foto') as f from operation_events where operation_id = $1::bigint and kind = 'driver_nobody'`, [m.op]), B2 = (await avisos(m)).filter((a) => a.tpl === 'biz_dlv_issue');
+      ok(r.ok && r2.ok && k.n === 1 && k.f === buena && await camino(m) && B2.length === 1 && B2[0].u === DU, 'con las tres avisa al negocio una vez y no cierra nada', [r, r2, k, B2]);
+      ok((await q1(`select count(*)::int as n from delivery_proofs where operation_id = $1::bigint`, [m.op])).n === 0, 'la foto no queda como prueba de entrega');
+      const p = await L('lib/repartidor').pasoRepartidor(R1, m.num, 'entregado', undefined, { foto: buena }).catch((e) => ({ ok: false, e: e.message })); ok(!p.ok && await camino(m), 'ni sirve para marcarlo entregado', p); }
+    for (const b of [F, M]) { const que = b === F ? 'Comida' : 'Mercados', visto = b === F ? 0 : 2500, casos = [
+      ['sin llegar', {}, ['espera', 'llamadas', 'foto']], ['4 minutos', { llego: 4, llamadas: 2, hace: 2 }, ['espera']], ['una llamada', { llego: 6, llamadas: 1 }, ['llamadas']], ['llamó antes de llegar', { llego: 6, llamadas: 2, hace: 8 }, ['llamadas']], ['llegada y llamadas de otro', { llego: 6, llamadas: 2, quien: R2 }, ['espera', 'llamadas', 'foto']], ['sin foto', { llego: 6, llamadas: 2 }, ['foto']]], mal = [];
+      for (const [n, x, faltan] of casos) { const m = await salio(b, {}, x); if (n !== 'sin foto' && x.llego) { await db.query(`insert into operation_events (operation_id, kind, actor, actor_id, note) values ($1::bigint, 'driver_nobody', 'member', $2, $3::jsonb)`, [m.op, R1, JSON.stringify({ es: 'a', en: 'a', foto: await fotoDe(m, R1) })]); }
+        const r = await cierra(m, NADIE, visto); if (r.ok || r.faltan?.join() !== faltan.join() || !(await camino(m)) || (await tarjeta(m))[b === F ? 'paga' : 'viva'] < 1) mal.push([n, r]); }
+      { const m = await salio(b, {}, { llego: 6 }); for (const st of ['failed', 'blocked', 'expired']) await llama(m, R1, 3, st); const r = await cierra(m, NADIE, visto); if (r.ok || !r.faltan?.includes('llamadas')) mal.push(['las que no sonaron', r]); }
+      { const m = await probado(b); await db.query(`update operations set driver_id = $2::bigint where id = $1::bigint`, [m.op, DVR[b][R2]]); await evento(m, 'driver_assigned', DU, 0); const r = await cierra(m, NADIE, visto); if (r.ok || r.faltan?.length !== 3) mal.push(['pasó a otro repartidor', r]); }
+      ok(!mal.length, `${que}: si falta una de las tres, o son de otro repartidor, «Nadie lo recibió» no se puede`, mal); }
+
+    { const m = await probado(F), v = await NE.vistaNoEntrega(m.op, F), r = await cierra(m, NADIE, 0), e = await est(m), A = await cliente(m), rep = (await avisos(m)).filter((a) => a.tpl === 'drv_cx');
+      ok(v?.ofreceNadie && v.nadie === 0 && v.negocio === 3000 && v.pruebas.faltan.length === 0, 'Comida: lo que verá el negocio antes de confirmar', v);
+      ok(r.ok && e.st === 'cancelled' && e.por === 'business' && e.motivo === NADIE && (await devs(m)).length === 0 && (await tarjeta(m)).paga === 3000, 'Comida, nadie abrió: no vuelve nada y nunca queda «terminado»', [r, e]);
+      ok(A.length === 1 && A[0].u === U && /No hay devolución/.test(A[0].es) && !/\{/.test(A[0].es + A[0].t) && rep.length === 1 && rep[0].u === R1, 'el cliente lo lee y el repartidor también', [A, rep]);
+      const n = await q1(`select note from operation_events where operation_id = $1::bigint and kind = 'not_delivered'`, [m.op]), au = await q1(`select after from audit_entries where action = 'pedido.no_entregado' and target_id = $1`, [m.op]);
+      ok(n?.note.foto && /Lo dice Duena/.test(n.note.es) && au?.after.pruebas.llamadas === 2 && au.after.devuelve === 0, 'el evento y la auditoría dicen quién y con qué pruebas', [n, au]);
+      const r2 = await cierra(m, NADIE, 0); await NE.barrerNoEntregados(); ok(r2.ok && (await avisos(m)).length === 3 && (await devs(m)).length === 0, 'otro toque y el barrido no repiten nada', [r2, await avisos(m)]); }
+    for (const [pay, extra] of [['held', 0], ['held', 700], ['captured', 0], ['captured', 700]]) {
+      const m = await probado(M, { pay, extra }), t0 = m.total, r = await cierra(m, NADIE, t0 - 300), e = await est(m), V = await devs(m), A = await cliente(m), que = `Mercados, nadie abrió, ${pay === 'held' ? 'retenido' : 'cobrado'}${extra ? ' con lo de más' : ''}`;
+      ok(r.ok && e.st === 'cancelled' && e.motivo === NADIE && (await tarjeta(m)).paga === 300 && (await tarjeta(m)).viva === 0, `${que}: el cliente paga solo el envío`, [r, e, await tarjeta(m), V]);
+      ok(pay === 'held' ? V.length === 0 : V.reduce((a, x) => a + x.n, 0) === t0 - 300 && V.every((x) => x.st === 'done' && x.k === `mcx-${m.op}-p${x.p}`), 'lo demás se suelta o vuelve, con su llave', V);
+      ok(A.length === 1 && /Quedan cobrados \$3(?:\.00)? del envío/.test(A[0].es) && !/No se cobró nada/.test(A[0].es), 'y el aviso lo dice con sus montos', A);
+      const f = JSON.stringify([await tarjeta(m), V.length]); await MER.repararMercado(M); await NE.barrerNoEntregados(); await cierra(m, NADIE, t0 - 300); ok(JSON.stringify([await tarjeta(m), (await devs(m)).length]) === f && (await cliente(m)).length === 1, 'los barridos y otro toque no mueven nada'); }
+    { const m = await probado(M, { flete: 0 }), r = await cierra(m, NADIE, 2500); ok(r.ok && await cero(m), 'Mercados con envío gratis: no se cobra nada', [r, await tarjeta(m)]); }
+
+    for (const [b, k] of [[F, 'pcx'], [M, 'mcx'], [T, 'anx']]) for (const pay of ['held', 'captured']) for (const extra of b === M ? [0, 700] : [0]) {
+      const m = await salio(b, { pay, extra }), que = `${{ [F]: 'Comida', [M]: 'Mercados', [T]: 'Tiendas' }[b]}, no pudimos llevarlo, ${pay === 'held' ? 'retenido' : 'cobrado'}${extra ? ' con lo de más' : ''}`, r = await cierra(m, NO, m.total), e = await est(m), V = await devs(m), A = await cliente(m);
+      ok(r.ok && e.st === 'cancelled' && e.por === 'business' && e.motivo === NO && await cero(m) && V.length === (pay === 'held' ? 0 : extra ? 2 : 1) && V.every((x) => x.st === 'done' && x.k === (b === M ? `mcx-${m.op}-p${x.p}` : `${k}-${m.op}`)), `${que}: vuelve todo, con la llave fija`, [r, e, V, await tarjeta(m)]);
+      ok(A.length === 1 && A[0].u === U && A[0].es.includes(m.num) && !/\{|#[AM]-/.test(A[0].es), 'un aviso con su dinero', A);
+      await APT.repararApartados(T); await MER.repararMercado(M); await NE.barrerNoEntregados(); ok(await cero(m) && (await devs(m)).length === V.length && (await est(m)).st === 'cancelled', 'y ningún barrido lo cobra ni lo reabre', await tarjeta(m)); }
+    { const m = await salio(T, {}, { llego: 6, llamadas: 2 }), v = await NE.vistaNoEntregaDe(T, m.num), r = await cierra(m, NADIE, 2500); ok(!r.ok && v?.ofreceNadie === false && await camino(m), 'Tiendas: «Nadie lo recibió» ni se ofrece ni se acepta', [v, r]); }
+    { const m = await salio(T, { pay: 'held' }); await db.query(`update operations set status = 'cancelled', cancel_reason = 'enc_no_llevado', cancelled_by = 'business', cancelled_at = now() - interval '5 minutes' where id = $1::bigint`, [m.op]); // el proceso murió después del cierre
+      const x = await APT.cobrarApartado(m.op, { sistema: 'apartados' }); await APT.repararApartados(T); ok(await cero(m) && (await devs(m)).length === 0, 'Tiendas: un envío cancelado no se cobra; el barrido lo suelta', [x, await tarjeta(m)]);
+      await NE.barrerNoEntregados(); await NE.barrerNoEntregados(); ok((await cliente(m)).length === 1, 'y el aviso que faltaba sale una vez', await cliente(m)); }
+    { const m = await salio(F); await db.query(`update operations set status = 'cancelled', cancel_reason = 'enc_no_llevado', cancelled_by = 'business', cancelled_at = now() - interval '5 minutes' where id = $1::bigint`, [m.op]);
+      await Promise.all([NE.barrerNoEntregados(), NE.barrerNoEntregados()]); ok(await cero(m) && (await devs(m)).length === 1, 'Comida cobrada después de cerrarla: vuelve entera, una vez, aunque el barrido corra doble', await devs(m)); }
+
+    for (const [motivo, mk] of [[NADIE, probado], [NO, salio]]) { const m = await mk(F, { efectivo: true }), r = await cierra(m, motivo, 0), A = await cliente(m); ok(r.ok && (await est(m)).st === 'cancelled' && A.length === 1 && /No se cobró nada/.test(A[0].es), `en efectivo (${motivo === NADIE ? 'nadie abrió' : 'no pudimos'}): se cierra en $0`, [r, A]); }
+    { const m = await salio(F), r = [await cierra(m, NO, 0), await cierra(m, NO, 2500), await cierra(m, NO, undefined)]; ok(r.every((x) => !x.ok) && r[0].cambio === 3000 && await camino(m), 'si el monto confirmado no es el de ahora, lo dice y no cierra', r); }
+    { const m = await salio(F), er = []; for (const p of [{ kind: 'member', partes: ['ord'] }, { kind: 'member', partes: ['pay'] }]) { panel = { yo: { id: DU }, negocio: { id: F, city_id: 'hzl' }, ...p }; er.push(await COM.pedidoNoEntregado(F, m.num, NO, 3000)); }
+      dueno(M); er.push(await ACC.mercNoEntregado(M, m.num, NO, 3000), await COM.pedidoNoEntregado(M, m.num, NO, 3000)); dueno(F); er.push(await COM.pedidoNoEntregado(F, m.num, 'inventado', 3000)); ok(er.every((r) => !r.ok) && await camino(m), 'sin los dos permisos, de otro negocio o sin un motivo de la lista: no', er); }
+    for (const b of [F, M]) { const m = await probado(b, { pay: 'captured' }); await db.query(`insert into disputes (payment_id, stripe_dispute_id, amount_cents, status) select id, $2, 2500, 'needs_response' from payments where operation_id = $1::bigint and kind = 'full'`, [m.op, `dp_a1cal_${RUN}_${m.num}`]);
+      const r = [await cierra(m, NO, m.total), await cierra(m, NADIE, b === F ? 0 : 2500)]; ok(r.every((x) => !x.ok && /To'Latino/.test(msg(x))) && await camino(m), `${b === F ? 'Comida' : 'Mercados'} con disputa abierta: nadie lo cierra`, r); }
+    { const m = await salio(F, { st: 'done', stage: 'delivered' }), k = await salio(F, { stage: 'ready' }), r = [await cierra(m, NO, 3000), await cierra(k, NO, 3000)]; ok(r.every((x) => !x.ok) && (await est(m)).st === 'done' && await camino(k), 'ya entregado, o sin salir: no', r); }
+    { const mal = []; for (const [st, rec, puede] of [['created', false, false], ['picked_up', true, false], ['cancelled', true, false], ['cancelled', false, true]]) { const m = await salio(F);
+        await D.tx(async (c) => { await c.query('set local session_replication_role = replica'); await c.query(`insert into drive_deliveries (city_id, business_id, operation_id, attempt, external_delivery_id, status, picked_up_at) values ('hzl', $1, $2::bigint, 1, $3, $4, case when $5 then now() end)`, [F, m.op, `tl-a1-${RUN}-${m.num}`, st, rec]); });
+        const r = await cierra(m, NO, 3000); if (r.ok !== puede || (!puede && (!/Lo lleva DoorDash/.test(msg(r)) || !(await camino(m)) || await NE.vistaNoEntrega(m.op, F)))) mal.push([st, rec, r]); }
+      ok(!mal.length, 'con DoorDash vivo, o que lo llevó: «Lo lleva DoorDash»; si nunca lo recogió, sí', mal); }
+    { const mk = async (x) => { const m = await salio(F, {}, x); await D.tx(async (c) => { await c.query('set local session_replication_role = replica'); await c.query(`update operations set alcohol = true where id = $1::bigint`, [m.op]); }); return m; };
+      const a = await mk({ llego: 6, llamadas: 2 }), r = await cierra(a, NADIE, 0); repartidor = R1; const rn = await REP.repNadieAbre(a.num, await fotoDe(a, R1)); ok(!r.ok && !rn.ok && /alcohol/.test(msg(r)) && await camino(a), 'con alcohol, «nadie» sigue por la revisión de la identificación', [r, rn]);
+      const b = await mk({}), s = await cierra(b, NO, 3000); ok(s.ok && (await est(b)).st === 'cancelled' && await cero(b), 'y «No pudimos llevarlo» cierra con todo de vuelta', s); }
+    { const m = await salio(F, {}, { llego: 6 }), n = async () => (await L('lib/repartidor').misEntregas(R2)); await db.query(`update operations set driver_id = $2::bigint where id = $1::bigint`, [m.op, DVR[F][R2]]); await evento(m, 'driver_assigned', DU, 0);
+      repartidor = R2; const p0 = await REP.repPruebasNadie(m.num), g = await L('lib/repartidor').pasoRepartidor(R2, m.num, 'llegue'), p1 = await REP.repPruebasNadie(m.num); repartidor = R1; const ajeno = await REP.repPruebasNadie(m.num);
+      ok(p0 && !p0.llego && g.ok && p1.llego && p1.faltan.includes('espera') && ajeno === null && await n(), 'el «Llegué» es de quien lo lleva ahora: el nuevo empieza su propia espera', [p0, g, p1, ajeno]); }
   } catch (e) { fallas++; console.log('  ✗ excepción:', e && e.stack || e); }
   finally {
     await db.query(`update feature_flags set enabled = $1, scope = $2, cities = $3 where key = 'reparto.drive'`, [flag0?.enabled ?? false, flag0?.scope ?? 'all', flag0?.cities ?? []]).catch((e) => { fallas++; console.log('  ✗ no pude dejar reparto.drive como estaba:', e.message); });
     // Lo que quedó vivo a propósito (los «no») se cierra sin dinero, y los negocios quedan suspendidos: ningún barrido de otra prueba lo recoge.
     await db.query(`update sim_intents set status = 'canceled' where id like $1 and status = 'requires_capture'`, [`pi_sim_a1cal_${RUN}_%`]).catch(() => undefined);
-    await db.query(`update payments set status = 'released' where business_id = any($1::text[]) and status = 'held'`, [[M, F, SOLO, SUYO]]).catch(() => undefined);
-    await db.query(`update businesses set status = 'suspended' where id = any($1::text[])`, [[M, F, SOLO, SUYO]]).catch(() => undefined);
+    await db.query(`update payments set status = 'released' where business_id = any($1::text[]) and status = 'held'`, [[M, F, SOLO, SUYO, T]]).catch(() => undefined);
+    await db.query(`update businesses set status = 'suspended' where id = any($1::text[])`, [[M, F, SOLO, SUYO, T]]).catch(() => undefined);
     await db.end().catch(() => undefined);
   }
   console.log(`\n${fallas ? '✗' : '✓'} a1-callejon: ${checks - fallas}/${checks}`);
