@@ -108,5 +108,28 @@ un mínimo fijo en el código si la base no contesta. Va en una función propia 
 canal apagado. Una vez por hilo cada 12 horas, para no repetirse. La marca «El Compa, IA:» va solo en lo que escribe El Compa: nunca en lo que escribe una persona del equipo ni en STOP/START; se suma antes
 de recortar el SMS y no se repite con la presentación.
 
+## 6 · La fecha de la licencia es obligatoria (1235)
+Decisión reversible que llevó la coordinadora (23 dic). **Con quién se compara.** DoorDash (los documentos del repartidor llevan su fecha y, al pasar, dejan de contar hasta mandar el nuevo) y
+Thumbtack (la licencia se comprueba en el registro del estado y el sello sale con ella vigente). Se toma: la fecha es parte de verificar, aviso antes y plazo para completarla.
+- **Dato nuevo en el catálogo:** `license_kinds.no_vence` (falso de fábrica: tipo que no se sepa = vence). Se cambia en Super Admin › Contenido › Permisos, con motivo y auditoría. Ningún tipo sale marcado.
+- **Verificar pide fecha:** en Colas y en la 360, «Verificada» sin fecha solo existe para un tipo que no vence o para una que ya la tiene puesta y sin pasar. La base lo exige al rol de la app (disparador en
+  `licenses`): pasar a `valid`, o volver a comprobar, sin fecha y sin «no vence» se rechaza. El licor sigue con su motor.
+- **Las verificadas hoy sin fecha:** la migración les pone `licenses.sin_fecha_hasta` = hoy + 30 días en su ciudad y abre su caso en Licencias (uno por licencia). Hasta ese día valen; después `licencia_vale` dice que no.
+  La firma no cambia. `permiso_vigente` pregunta a `licencia_vale` en vez de comparar por su cuenta.
+- **El negocio:** aviso al empezar, a 7 días y al pasar (una vez cada uno). En Tus licencias, la que no tiene fecha dice hasta cuándo cuenta y deja escribir la fecha que dice su documento
+  (`licenses.fecha_dicha`): es lo que dice el negocio, el equipo la ve en el caso y la confirma; sola no vale nada.
+- **Salud, Niños y Transporte:** `licencia_con_fecha(licencia, momento)` = vale y además tiene fecha o su tipo no vence. Lo que se ENCIENDE nuevo en esas categorías pregunta a esa; lo que ya estaba encendido sigue los 30 días.
+- Quitar «no vence» a un tipo da a sus licencias sin fecha los mismos 30 días.
+| Regla | Prueba |
+|---|---|
+| verificar sin fecha un tipo que vence: no, ni por la pantalla ni con un update de la app | sí |
+| «no vence» con motivo: vale sin fecha; quitarlo da 30 días | sí |
+| una de antes vale 30 días en su ciudad y al 31 no, también para una cita de después | sí |
+| el aviso sale una vez por umbral y por dueña; el caso, uno por licencia | sí |
+| la fecha que escribe el negocio no cambia si vale | sí |
+| cambiar el número borra la fecha, la dicha y el plazo | sí |
+| salud, niños y transporte: sin fecha no se enciende nada nuevo; lo encendido sigue | sí |
+| la semilla trae fechas; la app anterior sigue sirviendo | sí |
+
 ## Costo
 Unos dos días y ~8 % de los tokens de la semana, con 3 a 5 ayudantes.
