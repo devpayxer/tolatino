@@ -60,17 +60,20 @@ async function promoCortada(tpl: string | null): Promise<boolean> {
   return promoFija(tpl);
 }
 
+/* ¿Este SMS es el aviso de un negocio que ya no le toca a esa persona (aviso_vive, 1242)? Si no se puede leer, no: sigue como siempre. */
+async function ajeno(id: string): Promise<boolean> {
+  return !!(await db().query(`select 1 from sms_outbox s join notifications n on n.sms_id = s.id or (s.origin_kind = 'aviso' and s.origin_id = n.id::text and n.user_id = s.user_id)
+    where s.id = $1::bigint and n.member_id is not null and not aviso_vive(n.member_id, n.tpl) limit 1`, [id]).catch(() => null))?.rowCount;
+}
 /* Un intento: reclamarlo (una vez), hablar con el proveedor, anotarlo. */
 export async function intentar(id: string): Promise<EstadoSms> {
   // Lo que ya estaba en la cola y es de promoción no sale con el interruptor apagado: se cierra sin gastar un intento y su aviso queda «sin_promo».
   // Si no se puede leer, esta fila se salta (queda como estaba y el barrido la retoma); las demás siguen.
-  let pr: { tpl: string | null; ajeno: boolean } | undefined;
-  // E-3 · Un aviso de negocio que ya no es de esa persona (la quitaron del equipo mientras el SMS esperaba) no sale.
-  try { pr = (await db().query<{ tpl: string | null; ajeno: boolean }>(`select tpl, exists (select 1 from notifications n where n.sms_id = sms_outbox.id and not aviso_vive(n.member_id, n.tpl))
-      or (origin_kind = 'aviso' and origin_id ~ '^[0-9]{1,18}$' and exists (select 1 from notifications n where n.id = case when origin_id ~ '^[0-9]{1,18}$' then origin_id::bigint end and not aviso_vive(n.member_id, n.tpl))) as ajeno
-      from sms_outbox where id = $1::bigint and status in ('pendiente', 'reintento', 'sin_proveedor')`, [id])).rows[0]; }
+  let pr: { tpl: string | null } | undefined;
+  try { pr = (await db().query<{ tpl: string | null }>(`select tpl from sms_outbox where id = $1::bigint and status in ('pendiente', 'reintento', 'sin_proveedor')`, [id])).rows[0]; }
   catch { return "pendiente"; }
-  if (pr?.ajeno) return cerrar(id, "fallo", "ya_no_es_suyo", "La persona ya no está en el equipo o perdió esa parte");
+  // E-3 · Un aviso de negocio que ya no es de esa persona (la quitaron del equipo, o perdió la parte, mientras el SMS esperaba) no sale.
+  if (pr && (await ajeno(id))) return cerrar(id, "fallo", "ya_no_es_suyo", "La persona ya no está en el equipo o perdió esa parte");
   if (pr?.tpl && (await promoCortada(pr.tpl))) return cortarPromo(id);
   // Sin llaves de Telnyx no se gasta un intento: queda «sin proveedor» y el barrido lo retoma cuando lleguen.
   if (proveedor() === "telnyx" && !hayLlaves("telnyx")) {

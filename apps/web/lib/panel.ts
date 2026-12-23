@@ -102,6 +102,11 @@ export type Persona = {
   invitedAt: string | null; expires: string | null; sends: number; msg: Bi | null; hidden: string | null; me: boolean; partes: string[]; dicho: boolean; fuera: boolean; // E-2 · lo que abre del panel (la dueña, «all»), si alguien ya lo decidió («Sin panel» también es una decisión) y si To’Latino le quitó el acceso
 };
 
+/* E-3 · Lo que apagó de los avisos de este negocio UNA persona: siempre quien mira (no depende de su parte del panel; es suyo). */
+async function avisosMios(negocio: string, persona: string) {
+  return (await db().query<{ pref: string; off: boolean }>(`select p.pref, p.off from member_notif_prefs p where p.member_id = (select e.member_id from equipo_hoy e where e.business_id = $1 and e.user_id = $2::uuid order by (e.kind = 'owner') desc limit 1)`, [negocio, persona])).rows;
+}
+
 /* Todo lo que el panel necesita del negocio, calculado en el servidor (fuerza, prueba, estado, cifras). Consultas
    fijas en paralelo, sin N+1.
    PERM · Cada dato de una parte se consulta SOLO si quien mira tiene esa parte (puedeParte): las cifras y lo de «Tu página» (vistas, contactos,
@@ -247,7 +252,7 @@ export async function datosPanel(acc: Acceso, lang: Lang) {
   const fer = !pag ? [] : (await db().query<{ key: string; dia: string; name: { es: string; en: string } }>(
     `select key, day::text as dia, name from holiday_catalog where day >= (now() at time zone 'America/New_York')::date and day <= (now() at time zone 'America/New_York')::date + 365 order by day limit 16`)).rows;
   // 9n · Panel › Más › Lo que te avisamos. E-3 · Lo que apagó QUIEN MIRA (member_notif_prefs), nunca lo de otra persona del equipo; «turno» con off = false: también fuera de su turno.
-  const avP = (await db().query<{ pref: string; off: boolean }>(`select p.pref, p.off from member_notif_prefs p where p.member_id = (select e.member_id from equipo_hoy e where e.business_id = $1 and e.user_id = $2::uuid order by (e.kind = 'owner') desc limit 1)`, [id, acc.yo.id])).rows;
+  const avP = await avisosMios(id, acc.yo.id);
   const avOff = avP.filter((x) => x.off).map((x) => x.pref);
   // 9n-2 · Los anuncios del Super Admin para negocios (announcements.audience = 'negocios'; vivos, de su ciudad): un aviso en Hoy (L1606). No los ven los vecinos.
   const anuncios = (await db().query<{ id: string; text: Bi }>(

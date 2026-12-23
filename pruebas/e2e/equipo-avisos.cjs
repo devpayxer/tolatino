@@ -67,7 +67,7 @@ const ok = (c, m, x) => { if (c) return console.log('  ✓', m); malas++; consol
     // 6 · Quien ya no está, o perdió la parte
     const deAna = async () => ({ lista: (await AV.misAvisos(u.ana, null)).filas.filter((x) => x.tpl.startsWith('biz_')).length, cuenta: await AV.noLeidos(u.ana) });
     r = await deAna(); ok(r.lista > 0 && r.cuenta > 0, 'Ana ve sus avisos del negocio', r);
-    const uno = await q1(`select id::text from notifications where user_id = $1 and tpl = 'biz_req' order by id desc limit 1`, [u.ana]);
+    const uno = await q1(`select id::text from notifications where user_id = $1 and tpl = 'biz_req' order by notifications.id desc limit 1`, [u.ana]);
     ok(!!(await AV.abrirAviso(u.ana, uno.id)), 'y abre uno');
     const cola = await q1(`insert into notifications (user_id, city_id, tpl, title, body, href, sms_status, sms_to, push_status, member_id) values ($1, 'hzl', 'biz_req', 'x', 'x', $2, 'respaldo', '+15705550100', 'pendiente', $3::uuid) returning id::text`, [u.ana, `/panel/${N}/hoy`, m.ana]);
     const otra = await q1(`insert into notifications (user_id, city_id, tpl, title, body, href, sms_status, sms_to, push_status, member_id) values ($1, 'hzl', 'biz_req', 'x', 'x', $2, 'respaldo', '+15705550100', 'no', $3::uuid) returning id::text`, [u.ana, `/panel/${N}/hoy`, m.ana]);

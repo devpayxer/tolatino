@@ -52,7 +52,7 @@ const traerVar = (p, u, accept = 'image/avif,image/webp,image/apng,image/*,*/*;q
   // guardar Pedidos en línea después («Para guardar falta: cómo te pagan en delivery»).
   const antes = sql(`select coalesce(proof::text, 'f') || '|' || coalesce(pickup_code::text, 'f') || '|' || coalesce(delivery::text, 'f') || '|' || coalesce(who, 'team') from delivery_settings where business_id = '${BIZ}'`);
   sql(`update delivery_settings set delivery = true, who = 'team', proof = true, pickup_code = true where business_id = '${BIZ}';
-       delete from business_notif_prefs where business_id = '${BIZ}';
+       delete from member_notif_prefs where member_id in (select id from business_members where business_id = '${BIZ}' and kind = 'owner');
        update delivery_offers set status = 'cancelled' where business_id = '${BIZ}' and status = 'open';
        insert into delivery_drivers (business_id, user_id, display_name, phone, vehicle, status, online, online_at, accepted_at) values ('${BIZ}', '${RU}', 'Rolando Neg${ID}', '+1${REP}', 'moto', 'active', true, now(), now());`);
   const DID = sql(`select id from delivery_drivers where user_id = '${RU}' and business_id = '${BIZ}' and status = 'active'`);
@@ -233,7 +233,7 @@ const traerVar = (p, u, accept = 'image/avif,image/webp,image/apng,image/*,*/*;q
     ok(await espera(() => sql(`select status from special_hours where id = ${eid}`), 'removed') === 'removed' && sql(`select negocio_abierto('${BIZ}', (now() at time zone 'America/New_York')::timestamp)::text`) === 'true', 'quitar deja el día «removed» (nada se borra) y vuelve a abrir');
     await pm.goto(B + P + '/mas'); await pm.getByText('LO QUE TE AVISAMOS').first().waitFor(); await pm.screenshot({ path: OUT + 'neg9n-6-avisos-390.png', fullPage: true });
     await clic(pm.locator('div', { hasText: /^Pedidos y entregas/ }).getByRole('switch').first());
-    ok(await espera(() => sql(`select off::text from business_notif_prefs where business_id = '${BIZ}' and pref = 'pedidos'`), 'true') === 'true', 'Lo que te avisamos: «Pedidos y entregas» apagado');
+    ok(await espera(() => sql(`select off::text from member_notif_prefs where member_id in (select id from business_members where business_id = '${BIZ}' and kind = 'owner') and pref = 'pedidos'`), 'true') === 'true', 'Lo que te avisamos: «Pedidos y entregas» apagado');
     // Una oferta solo para Rolando (en el sandbox hay otros repartidores de Sabor Dominicano en línea): la rechaza y se cierra.
     const N5 = pedido(5); await d.goto(B + P + `/hoy?det=ped:${N5}`); await det.getByText(/¿QUIÉN LO LLEVA\?/).first().waitFor();
     await clic(det.locator('div', { hasText: new RegExp(`^Rolando Neg${ID}`) }).getByRole('button', { name: 'Ofrecer', exact: true }));
@@ -249,7 +249,7 @@ const traerVar = (p, u, accept = 'image/avif,image/webp,image/apng,image/*,*/*;q
     try {
       const [pr, pc, dl, qn] = (antes || 'f|f|f|team').split('|');
       sql(`update delivery_settings set proof = ${pr === 'true' ? 'true' : 'false'}, pickup_code = ${pc === 'true' ? 'true' : 'false'}, delivery = ${dl === 'true' ? 'true' : 'false'}, who = '${qn === 'external' ? 'external' : 'team'}' where business_id = '${BIZ}';
-           delete from business_notif_prefs where business_id = '${BIZ}';
+           delete from member_notif_prefs where member_id in (select id from business_members where business_id = '${BIZ}' and kind = 'owner');
            update special_hours set status = 'removed', removed_at = now() where business_id = '${BIZ}' and status = 'active' and kind = 'vacation' and created_at > now() - interval '1 hour';
            update delivery_offers set status = 'cancelled' where status = 'open' and business_id = '${BIZ}';
            update operations set driver_id = null where driver_id = ${DID || 'null'} and status = 'confirmed';

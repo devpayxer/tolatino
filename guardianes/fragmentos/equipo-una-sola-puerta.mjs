@@ -22,8 +22,8 @@ const CASA = {
 };
 const VIEJAS = ["0008_negocios", "0112_puerta", "0113_puerta_sin_conexion", "0163_panel_acceso_equipo", "0260_el_equipo_no_actua_sobre_su_negocio", "0292_links_y_ajustes_con_tope", "0319_puerta_flujo_completo", "0555_partes_vivas", "1240_equipo_hoy"];
 const USAN = [
-  [`${L}panel.ts`, /from equipo_hoy/g, 2, "entrar al panel y elegir negocio"], [`${L}mensajes.ts`, /equipo_hoy|equipo_hoy_puede\(/g, 3, "a quién se avisa, la lista y a quién se le pasa una conversación"],
-  [`${L}compa/conversacion.ts`, /from equipo_hoy/g, 2, "a quién le pasa El Compa una conversación"], [`${L}compa/contexto-panel.ts`, /from equipo_hoy/g, 1, "El Compa del panel"],
+  [`${L}panel.ts`, /from equipo_hoy/g, 2, "entrar al panel y elegir negocio"], [`${L}mensajes.ts`, /equipo_hoy|equipo_hoy_puede\(|\.avisarHilo\(/g, 4, "a quién se avisa, la lista y a quién se le pasa una conversación"],
+  [`${L}compa/conversacion.ts`, /\.avisarHilo\(/g, 1, "a quién le pasa El Compa una conversación"], [`${L}compa/contexto-panel.ts`, /from equipo_hoy/g, 1, "El Compa del panel"],
   [`${L}compa/ayuda-indice.ts`, /from equipo_hoy/g, 2, "quién lee la ayuda de negocios y la de la puerta"], [`${L}soporte.ts`, /from equipo_hoy/g, 2, "los casos del negocio"],
   [`${A}api/ayuda/foto/[id]/route.ts`, /equipo_hoy_puede\(/g, 1, "la foto de un caso"], [`${A}(app)/eventos/publicar/page.tsx`, /from equipo_hoy/g, 1, "publicar un evento a nombre del negocio"],
   [`${L}llamada.ts`, /equipo_hoy_puede\(/g, 1, "la llamada de un envío"], [`${L}alcohol-entrega.ts`, /equipo_hoy_puede\(/g, 2, "lo que volvió a la tienda"], [`${L}repartidor-dinero.ts`, /equipo_hoy_puede\(/g, 1, "la devolución de un tramo"],

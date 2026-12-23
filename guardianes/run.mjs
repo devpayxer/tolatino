@@ -3099,7 +3099,7 @@ const guardianes = {
     for (const r of [/when 'c' then exists \(select 1 from com_comments c where c\.post_id = \$5::bigint and c\.author_user_id = a and c\.status = 'visible'\)/, /when 'r' then exists \(select 1 from com_comments c where c\.parent_id = \$5::bigint and c\.author_user_id = a and c\.status = 'visible'\)/, /when 'v' then exists \(select 1 from com_votes v where v\.target_kind = \$6::text and v\.target_id = \$5::bigint and v\.user_id = a and v\.v = 1\)/])
       if (!r.test(ac)) falla(G, AC, 0, "avisarCom nombra a alguien cuyo comentario o Me gusta ya no está a la vista");
     if (!/update push_outbox p set status = 'fallo'[^`]*where p\.notification_id = u\.id and p\.status = 'pendiente'`/.test(ac)) falla(G, AC, 0, "al unir un grupo, el push del aviso anterior que no salió sale igual");
-    if (!/where id = \$2::bigint and user_id = \$1 returning href/.test(cuerpoFn(av, "abrirAviso"))) falla(G, AV, 0, "abrirAviso marca o abre el aviso de otra persona");
+    if (!/where n\.id = \$2::bigint and n\.user_id = \$1 and \$\{AVISO_SUYO\} returning n\.href/.test(cuerpoFn(av, "abrirAviso"))) falla(G, AV, 0, "abrirAviso marca o abre el aviso de otra persona");
     const rt = sinComent(RT);
     if (!/const u = await yo\(\);\n  if \(!u\) return NO\(\);/.test(rt) || !/\n  if \(!\(await dentroDelTope\("avisos_vivo", u\.id, \d+, \d+\)\)\) return new Response\("", \{ status: 429/.test(rt)) falla(G, RT, 0, "la campana en vivo sin sesión o sin tope");
     if (!/event: n\\ndata: \$\{JSON\.stringify\(\{ n \}\)\}/.test(rt) || (rt.match(/ctl\.enqueue\(/g) ?? []).length !== 2) falla(G, RT, 0, "la campana en vivo manda algo más que el número");
@@ -13597,7 +13597,7 @@ const guardianes = {
       [/const esp = !pag \?/, "los días especiales se consultan solo con «Tu página»"],
       [/const fer = !pag \?/, "los feriados se consultan solo con «Tu página»"],
       [/const quitadas = !pag \?/, "las fotos que quitó To’Latino se consultan solo con «Tu página»"],
-      [/const avOff = !todo \?/, "los avisos del negocio (Más › Lo que te avisamos) solo para el dueño"],
+      [/const avP = await avisosMios\(id, acc\.yo\.id\);\n\s*const avOff = avP\.filter/, "«Lo que te avisamos» lee solo lo que apagó quien mira (E-3), nunca lo de otra persona del equipo"],
       [/!todo \? null : db\(\)\.query<\{ n: number \}>\(`select count\(\*\)::int as n from support_cases/, "los casos de Soporte del negocio solo para el dueño"],
       [/\n    pag \? licenciasPanel\(id\) : Promise\.resolve\(\[\]\),/, "las licencias se consultan solo con «Tu página»"],
       [/\n    pag \|\| cat \? permisosDe\(id\) : Promise\.resolve\(SIN_PERMISOS\),/, "qué permisos le faltan se consulta solo con «Tu página» o Lo que vendes"],
@@ -22386,7 +22386,7 @@ const guardianes = {
     if (!m) falla(G, M, 0, "falta avisarFotoAprobada");
     else {
       if (!/if \(!x \|\| x\.bloqueado\) return;/.test(m)) falla(G, M, 0, "avisarFotoAprobada no mira el bloqueo de la conversación");
-      if (!/x\.de === "user"\) await avisarEquipo\(/.test(m) || !/avisar\(x\.user, "msg_user"/.test(m)) falla(G, M, 0, "avisarFotoAprobada avisa a la otra parte con el aviso de siempre (biz_msg / msg_user)");
+      if (!/x\.de === "user"\) await \(await import\("\.\/avisos"\)\)\.avisarHilo\(x\.biz, "biz_msg", /.test(m) || !/avisar\(x\.user, "msg_user"/.test(m)) falla(G, M, 0, "avisarFotoAprobada avisa a la otra parte con el aviso de siempre (biz_msg / msg_user)");
     }
     const v = cuerpoFn(sinComent(V), "avisarFotoDmAprobada") ?? "";
     if (!v) falla(G, V, 0, "falta avisarFotoDmAprobada");
@@ -30126,7 +30126,7 @@ const guardianes = {
       || !/where \$14::text is null or exists \(select 1 from k\) returning id::text`/.test(avs) || !/const llave = o\.unaVez \? `\$\{o\.unaVez\}:\$\{userId\}`/.test(avs))
       falla(G, AV, 0, "avisar con unaVez no anota la marca <unaVez>:<persona> con la fila en la misma sentencia (o no salta a quien ya la tiene): el reintento le repetiría el aviso");
     const avn = cuerpoFn(av, "avisarNegocio");
-    if (!/if \(\(await avisar\(u\.id, tpl, v, o\)\) === false\) todos = false;/.test(avn) || !/return todos;/.test(avn) || !/o: \{ href\?: string; ref\?: \[string, string\]; unaVez\?: string \}/.test(avn))
+    if (!/const \{ asignada, \.\.\.resto \} = o;/.test(avn) || !/if \(\(await avisar\(u\.id, tpl, v, \{ \.\.\.resto, equipo: \{ member: u\.member, sms: u\.sms, fuera: u\.fuera \} \}\)\) === false\) todos = false;/.test(avn) || !/return todos;/.test(avn) || !/o: \{ href\?: string; ref\?: \[string, string\]; unaVez\?: string; actor\?: string \| null; asignada\?: string \| null \}/.test(avn))
       falla(G, AV, 0, "avisarNegocio no dice si el aviso de cada dueño quedó, o no le pasa su llave (unaVez) a avisar: el reintento de «neg» se lo repetiría a los dueños que ya lo tienen");
     if (!/\{\n  try \{ return \(await f\(\)\) !== false; \} catch \(e\) \{ console\.error\([^\n]*return false; \}\n\}/.test(cuerpoFn(av, "avisoParte")))
       falla(G, AV, 0, "avisoParte no dice si la parte quedó o deja que tire: si el aviso del negocio tira, se pierde que el de quien pagó ya quedó (y el reintento se lo repite)");

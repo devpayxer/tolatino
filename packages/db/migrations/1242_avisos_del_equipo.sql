@@ -3,11 +3,14 @@
 --   notif_templates.biz_parte   la parte del panel que abre ese aviso (null = solo el dueño: plan, cobros, sanciones, licencias, textos de To'Latino).
 --   notif_templates.biz_suyo    es de algo que ya lleva alguien (su cita confirmada, su conversación): va al dueño y a esa persona, no a todos.
 --   member_notif_prefs          lo que apaga CADA persona, sin tocar lo de otra; «turno» = también fuera de mi turno.
+--   notifications.member_id     por cuál persona del equipo le llegó: al leerlo y al mandarlo se mira que siga siendo suyo (aviso_vive).
 --   avisos_equipo()             las personas a las que les toca un aviso hoy, si es la dueña, si es la asignada y si está fuera de su turno.
 --   aviso_vive()                ¿ese aviso todavía es de esa persona? Quien ya no está, o perdió la parte, no lo ve, no le cuenta y no le sale.
 -- Lo que un negocio tenía apagado se copia a cada dueño: para el dueño no cambia nada.
 -- compatible: solo agrega. La app de antes sigue leyendo business_notif_prefs (no se toca) y no manda member_id (null = como siempre).
 begin;
+set local lock_timeout = '5s';
+set local statement_timeout = '1min';
 
 alter table notif_templates add column if not exists biz_parte text, add column if not exists biz_suyo boolean not null default false;
 do $$ begin
@@ -45,15 +48,6 @@ comment on table member_notif_prefs is 'Lo que cada persona del equipo apagó de
 insert into member_notif_prefs (member_id, pref, off)
   select m.id, p.pref, true from business_notif_prefs p join business_members m on m.business_id = p.business_id and m.kind = 'owner' and m.status = 'active'
    where p.off and p.pref <> 'pagos' on conflict do nothing;
-
-alter table notifications add column if not exists member_id uuid references business_members(id);
-comment on column notifications.member_id is 'Aviso de un negocio: por cuál persona del equipo le llegó. Al leerlo y al mandarlo se mira que siga siendo suyo (aviso_vive).';
-create index if not exists notifications_member_idx on notifications (member_id) where member_id is not null;
-
-alter table notifications drop constraint if exists notifications_push_status_check;
-alter table notifications add constraint notifications_push_status_check check (push_status in ('no', 'pendiente', 'enviado', 'fallo', 'sin_app', 'apagado', 'silencio', 'pruebas', 'turno'));
-alter table notifications drop constraint if exists notifications_sms_status_check;
-alter table notifications add constraint notifications_sms_status_check check (sms_status in ('sin_promo', 'entregado', 'no', 'pruebas', 'pendiente', 'enviado', 'fallo', 'silencio', 'apagado', 'sin_proveedor', 'baja', 'respaldo', 'ahorrado', 'turno'));
 
 /* ¿Está en su turno? Su horario propio (0 = domingo, [entra, sale] en horas) o, si va con el del negocio, si el negocio está abierto. Sin horario puesto, sí. */
 create or replace function equipo_en_turno(p_member uuid) returns boolean
@@ -103,4 +97,16 @@ language sql stable as $$
 $$;
 comment on function aviso_vive(uuid, text) is 'El aviso de un negocio sigue siendo de esa persona: sigue en el equipo y con la parte que lo abre.';
 
+select tolatino_privilegios();
+-- Lo de la tabla grande, al final y sin recorrerla: las reglas entran NOT VALID (las valida la 1244) y el índice va aparte (1243).
+alter table notifications add column if not exists member_id uuid;
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'notifications_member_id_fkey') then
+    alter table notifications add constraint notifications_member_id_fkey foreign key (member_id) references business_members(id) not valid;
+  end if;
+end $$;
+alter table notifications drop constraint if exists notifications_push_status_check;
+alter table notifications add constraint notifications_push_status_check check (push_status in ('no', 'pendiente', 'enviado', 'fallo', 'sin_app', 'apagado', 'silencio', 'pruebas', 'turno')) not valid;
+alter table notifications drop constraint if exists notifications_sms_status_check;
+alter table notifications add constraint notifications_sms_status_check check (sms_status in ('sin_promo', 'entregado', 'no', 'pruebas', 'pendiente', 'enviado', 'fallo', 'silencio', 'apagado', 'sin_proveedor', 'baja', 'respaldo', 'ahorrado', 'turno')) not valid;
 commit;

@@ -25,7 +25,7 @@ const casos = [
   [PN, 'const rs = !pag ? { n: 0, avg: null, norep: 0, crit: 0 } : (await', 'const rs = (await', 'las reseñas se consultan solo con «Tu página»'],
   [PN, 'const nv = !pag ? { vivas: 0, prog: 0 } : (await', 'const nv = (await', 'las novedades se consultan solo con «Tu página»'],
   [PN, 'const esp = !pag ? [] : (await', 'const esp = (await', 'los días especiales se consultan solo con «Tu página»'],
-  [PN, 'const avOff = !todo ? [] : (await', 'const avOff = (await', 'los avisos del negocio (Más › Lo que te avisamos) solo para el dueño'],
+  [PN, 'const avP = await avisosMios(id, acc.yo.id);', 'const avP = await avisosMios(id, d.dueno);', '«Lo que te avisamos» lee solo lo que apagó quien mira'],
   [PN, 'horario(), !todo ? null : db().query<{ n: number }>(`select count(*)::int as n from support_cases', 'horario(), db().query<{ n: number }>(`select count(*)::int as n from support_cases', 'los casos de Soporte del negocio solo para el dueño'],
   [PN, 'ver: pag ? { phone: telefonoBonito(b.phone),', 'ver: true ? { phone: telefonoBonito(b.phone),', 'el teléfono y el correo del dueño (ver) viajan solo con «Tu página»'],
   [PN, '    pag ? licenciasPanel(id) : Promise.resolve([]),', '    licenciasPanel(id),', 'las licencias se consultan solo con «Tu página»'],

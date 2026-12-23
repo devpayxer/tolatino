@@ -33,7 +33,8 @@ _Pantallas: Panel del negocio (`/panel/{negocio}` y cada sección), en teléfono
 | Lleva Equipo, sin ser dueño | Invita, quita y dice qué puede hacer cada persona, pero solo con las partes que él tiene. No cambia lo suyo, ni lo del dueño, ni lo de quien tiene una parte que a él le falta. |
 | Le quitas Equipo a quien había mandado una invitación | Si esa persona acepta después, entra al equipo sin partes y sale «Falta decir qué puede hacer». |
 | Lleva Tu página, sin Equipo | No abre Equipo. Las licencias de cada persona las sigue viendo y agregando en Tus licencias. |
-| Más › Lo que te avisamos y los casos de Soporte del negocio | Solo el dueño los ve. |
+| Más › Lo que te avisamos | Cada persona ve los avisos de sus partes y apaga los suyos, sin apagárselos a los demás. |
+| Los casos de Soporte del negocio | Solo el dueño los ve. |
 | El dueño | Ve todo como siempre: sus cifras arriba del menú y todas las secciones. |
 
 ## Preguntas frecuentes
@@ -78,7 +79,8 @@ _Pantallas: Panel del negocio (`/panel/{negocio}` y cada sección), en teléfono
 | Has Team without being the owner | Invites, removes and sets what each person can do, but only with parts they have. They cannot change their own, the owner’s, or those of someone who has a part they lack. |
 | You take Team away from someone who had sent an invite | If that person accepts later, they join with no parts and show «Say what they can do». |
 | Has Your page without Team | Team does not open. They still see and add each person’s licenses in Your licenses. |
-| More › What we notify you about, and the business’s Support cases | Only the owner sees them. |
+| More › What we notify you about | Each person sees the notifications for their parts and turns off their own, without turning off anyone else’s. |
+| The business’s Support cases | Only the owner sees them. |
 | The owner | Sees everything as always: their numbers above the menu and every section. |
 
 ### FAQ

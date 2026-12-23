@@ -542,7 +542,7 @@
     "com_saves": {"sale": ["post_id", "user_id", "created_at"], "no": {}},
     "onboarding_drafts": {"sale": ["user_id", "step", "answers", "imported_from", "promo_code", "started_at", "completed_at", "business_id"], "no": {}},
     "onboarding_drafts_done": {"sale": ["id", "user_id", "step", "answers", "imported_from", "promo_code", "started_at", "completed_at", "business_id", "archived_at"], "no": {}},
-    "notifications": {"sale": ["id", "user_id", "city_id", "tpl", "title", "body", "href", "ref_kind", "ref_id", "read_at", "sms_status", "sms_to", "sms_at", "created_at", "held_digest", "digest_id", "push_status", "push_at", "opened_at", "opened_via", "sms_id", "group_key", "merged_into", "seen_at"], "no": {"actor_user_id": "otra", "actor_ids": "interna"}},
+    "notifications": {"sale": ["id", "user_id", "city_id", "tpl", "title", "body", "href", "ref_kind", "ref_id", "read_at", "sms_status", "sms_to", "sms_at", "created_at", "held_digest", "digest_id", "push_status", "push_at", "opened_at", "opened_via", "sms_id", "group_key", "merged_into", "seen_at", "member_id"], "no": {"actor_user_id": "otra", "actor_ids": "interna"}},
     "referral_codes": {"sale": ["user_id", "code", "created_at"], "no": {}},
     "referrals": {"sale": ["id", "promoter_user_id", "status", "at", "active_at"], "no": {"referred_user_id": "otra"}},
     "city_waitlist": {"sale": ["id", "city_id", "city_name", "user_id", "contact", "wants", "source", "created_at", "notified_at", "removed_at", "device", "ip", "notice_result", "notice_launch_id"], "no": {}},
