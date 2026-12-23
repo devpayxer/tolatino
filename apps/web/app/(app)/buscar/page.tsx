@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
 import { textosT } from "@/lib/cms";
@@ -18,9 +17,10 @@ import { buscarEventos } from "@/lib/evt-publico";
 import { contexto, evento } from "@/lib/eventos";
 import { after } from "next/server";
 import { PieWeb } from "../_legal/PieWeb";
+import { titulo } from "@/lib/titulo";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Buscar · To'Latino" };
+export const generateMetadata = titulo("Buscar · To'Latino", "Search · To'Latino");
 const FILTRABLES = new Set(["open", "near", "ver", "dlv", "pk", "walk", "casa", "h24", "esp", "medicaid", "medicare", "chip", "ebt", "sinseg", "sinssn", "free"]);
 // Filtros rápidos según la categoría dominante (prototipo QK).
 const RAPIDOS: Record<string, string[]> = { "NEG-FOOD": ["dlv", "pk"], "NEG-BELL": ["walk", "casa"], "NEG-SALUD": ["medicaid", "medicare", "sinseg", "esp"], "NEG-HOGAR": ["h24", "casa"], "NEG-AUTO": ["walk", "h24"], "NEG-NOCHE": ["free"], "NEG-PRO": ["esp"], "NEG-INMUEBLE": ["sinssn"], "NEG-MERC": ["ebt", "dlv", "pk"] };

@@ -1,12 +1,12 @@
-import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
 import { misHilos } from "@/lib/mensajes";
 import { yoMarco } from "../yo";
 import { Mensajes } from "./Mensajes";
+import { titulo } from "@/lib/titulo";
 
-export const metadata: Metadata = { title: "Mensajes · To'Latino" };
+export const generateMetadata = titulo("Mensajes · To'Latino", "Messages · To'Latino");
 export const dynamic = "force-dynamic";
 
 /* USR-MENSAJES (diseño msgsV): las conversaciones con los negocios, la más reciente primero (paginado por cursor). */
