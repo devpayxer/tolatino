@@ -11,7 +11,8 @@ const casos = [
   [M3, 'push_private and not sms and', 'not sms and', 'el equipo puede quitarle lo privado'],
   [L, '"turno_cambio", {}, { href: "/cuenta/turnos", sinSms: true }', '"turno_cambio", {}, { href: "/cuenta/turnos", sinSms: true, ref: ["turno", a.turno] }', 'el aviso lleva el turno'],
   [L, 'console.error(`[turnos] ${que}: ${', 'console.error(e, `[turnos] ${que}: ${', 'el registro lleva el error entero'],
-  ['apps/web/lib/avisos.ts', 'tpl.startsWith("turno_")', 'tpl.startsWith("tturno_")', 'un aviso de turno que falla deja la persona en el registro'],
+  ['apps/web/lib/avisos.ts', 'if (tpl.startsWith("turno_")) { console', 'if (tpl.startsWith("tturno_")) { console', 'un aviso de turno que falla deja la persona en el registro'],
+  ['apps/web/lib/avisos.ts', '${tpl}: el push no se encoló', '${tpl} ${id}: el push no se encoló', 'el push de un turno que no se encola deja el número del aviso en el registro'],
   [L, 'negocio, "apuntar", {})', 'negocio, "apuntar", { apodo })', 'la auditoría lleva el apodo'],
   [M2, "exception when unique_violation then return 'otro';", "exception when no_data_found then return 'otro';", 'el choque del índice sale con su detalle'],
 ];
