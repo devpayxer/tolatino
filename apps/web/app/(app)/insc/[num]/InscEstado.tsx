@@ -9,7 +9,7 @@ import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useState, type ComponentType, type ReactNode } from "react";
 import { contratoTexto } from "@/lib/deporte-comun";
-import { fechaCorta, FORMA, LINEA_EDU, usdI, VOC } from "@/lib/inscripciones-comun";
+import { alCancelarInsc, fechaCorta, FORMA, LINEA_EDU, usdI, VOC, yaEmpezo } from "@/lib/inscripciones-comun";
 import { DONATIVO, LINEA_FE } from "@/lib/fe-comun";
 import type { InscVista } from "@/lib/inscripciones";
 import { inscAccion } from "./acciones";
@@ -22,13 +22,16 @@ type N = "Icon" | "Button" | "OrderTracker";
 const { Icon, Button, OrderTracker } = UI as unknown as Record<N, ComponentType<any>>;
 const fechaHora = (t: string, es: boolean) => new Date(t).toLocaleString(es ? "es-US" : "en-US", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "America/New_York" });
 
-export function InscEstado({ x, es, franja = null }: { franja?: ReactNode; x: InscVista; es: boolean }) {
+export function InscEstado({ x, es, franja = null, bajo = false }: { bajo?: boolean; franja?: ReactNode; x: InscVista; es: boolean }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter(), nm = (b: { es: string; en: string } | null) => (b ? (es ? b.es : b.en || b.es) : "");
-  const [ocupado, setOcupado] = useState(false), [error, setError] = useState<string | null>(null), [flash, setFlash] = useState<string | null>(null), [confirmar, setConfirmar] = useState(false);
+  const [ocupado, setOcupado] = useState(false), [error, setError] = useState<string | null>(null), [flash, setFlash] = useState<string | null>(null), [confirmar, setConfirmar] = useState(false), [aviso, setAviso] = useState<string | null>(null);
   const hacer = async (que: "cancelar" | "aceptar" | "nogracias", ok: string) => {
-    if (ocupado) return; setOcupado(true); setError(null);
-    const r = await inscAccion(x.numero, que).catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
-    setOcupado(false); setConfirmar(false);
+    if (ocupado) return; setOcupado(true); setError(null); setAviso(null);
+    // Seguridad · S-62 · Con lo que la hoja enseñó; si ya no es eso, el servidor no cancela: la hoja sigue abierta y dice cómo queda ahora.
+    const r = await inscAccion(x.numero, que, que === "cancelar" ? costoCx : undefined).catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
+    setOcupado(false);
+    if (!r.ok && "cambio" in r && r.cambio) { setAviso(es ? r.msg.es : r.msg.en); refrescar(router); return; }
+    setConfirmar(false);
     // 9v (quinta tanda) · «No me sirve» con la retención que la pasarela no soltó todavía (retenida): nunca «se liberó».
     // 26 nov (LAUNCH (2)) · Y la que Stripe ya había cobrado: la acción devuelve soltada y la nota es la del aviso (devolucion-cancelar › notaAlSoltar).
     if (r.ok) { setFlash("soltada" in r && r.soltada ? notaAlSoltar(r.soltada, "cliente", E2) : ok); setTimeout(() => setFlash(null), 3200); refrescar(router); } else setError(es ? r.msg.es : r.msg.en);
@@ -80,12 +83,17 @@ export function InscEstado({ x, es, franja = null }: { franja?: ReactNode; x: In
   const matEstado = !x.mat ? "" : x.pago === "held" ? E2("RETENIDA", "HELD") : x.pago === "captured" ? E2("COBRADA", "CHARGED") : liberado ? E2("LIBERADA", "RELEASED") : devuelto ? E2("DEVUELTA", "REFUNDED") : x.perdio ? E2("SE QUEDÓ", "KEPT") : "";
   const resto = x.precio - (curso ? x.mat || x.matLocal : 0);
   const vivo = cancelaInsc(x);
-  const empezo = x.detalle === "started" || (!!x.inicio && x.inicio <= x.hoy);
+  // ND-1 · Cancelada, rechazada o vencida: ya no se dice lo que «queda por pagar» allá (el resto, las cuotas sin pagar, la mensualidad). Lo que sí
+  // se pagó en la escuela se queda a la vista.
+  const cerrada = x.estado === "cancelled" || x.estado === "declined" || x.estado === "expired";
+  const cuotas = x.plan ? x.plan.cal.filter((p) => !cerrada || x.plan!.pagadas.includes(p.n)) : [];
+  const empezo = yaEmpezo(x.inicio, x.hoy, x.detalle);
+  const costoCx = alCancelarInsc({ k: x.k, estado: x.estado, empezo, mat: x.mat, pago: x.pago, monto: x.monto, devuelto: x.devuelto });
   const reglaCx = memb && x.estado === "confirmed" ? `${x.rubro === "dep" && x.k === "mes" ? `${contratoTexto({ contrato: x.contrato, salir: x.salir }, es)}. ` : ""}${E2(`Pides la baja aquí con fecha y hora; el lugar la confirma o a las ${x.plazos.baja} horas queda cancelada. To'Latino no cobra penalidades.`, `You ask to cancel here with date and time; the place confirms or after ${x.plazos.baja} hours it is cancelled. To'Latino charges no penalties.`)}`
     : x.estado !== "confirmed" ? `${E2("Aún no confirman: es gratis.", "Not confirmed yet: it is free.")} ${pideCx || sinCargo}`
     : !x.mat ? E2("Cancelar es gratis.", "Cancelling is free.")
     : !empezo ? `${E2("Todavía no empieza: es gratis.", "It has not started yet: it is free.")} ${pideCx || sinCargo}`
-    : cobrado && queda > 0 ? E2(`Ya empezó: la ${matL.toLowerCase()} de ${usdI(queda)} no se devuelve.`, `It already started: the ${usdI(queda)} ${matL.toLowerCase()} is not refunded.`)
+    : costoCx.cents > 0 ? E2(`Ya empezó: la ${matL.toLowerCase()} de ${usdI(costoCx.cents)} no se devuelve.`, `It already started: the ${usdI(costoCx.cents)} ${matL.toLowerCase()} is not refunded.`)
     : `${E2("Ya empezó.", "It already started.")} ${pideCx || sinCargo}`;
   const llegar = () => { if (x.negocio.direccion) abrirComoLlegar({ dir: `${x.negocio.direccion}, ${B}` }); };
   const caja = "overflow-hidden rounded-[18px] border border-ink/[.07] bg-white", Kh = "font-mono text-[10px] font-bold tracking-[0.2em] text-ink/60";
@@ -99,6 +107,7 @@ export function InscEstado({ x, es, franja = null }: { franja?: ReactNode; x: In
       <div className="mx-auto flex max-w-[560px] flex-col gap-3 px-4 pt-4">
         {franja}
         {flash && <div role="status" className="flex items-center gap-[9px] rounded-[14px] bg-signal/[.16] px-3.5 py-[11px]"><Icon name="check" size={15} color="var(--tl-open-text)" strokeWidth={2.4} /><span className="text-[12.5px] font-bold text-open-text">{flash}</span></div>}
+        {bajo && !flash && <div role="status" className="rounded-[14px] bg-signal/[.16] px-3.5 py-[11px] text-[12.5px] font-semibold">{E2(`El precio bajó mientras te inscribías: vale el de ahora, ${usdI(x.precio)}.`, `The price went down while you were enrolling: the current one applies, ${usdI(x.precio)}.`)}</div>}
         {error && <div role="alert" className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}
         <div data-screen-label="Inscripción · estado" className="rounded-[20px] border border-ink/[.07] bg-white px-[18px] pb-5 pt-6 text-center">
           <div className={`mx-auto grid h-[60px] w-[60px] place-items-center rounded-[20px] ${h[1]}`}><Icon name={h[0]} size={26} color={h[2]} strokeWidth={2.2} /></div>
@@ -122,21 +131,21 @@ export function InscEstado({ x, es, franja = null }: { franja?: ReactNode; x: In
           <div className="border-b border-ink/[.07] px-[15px] py-3"><span className={Kh}>{E2("TU DINERO", "YOUR MONEY")}</span></div>
           <div className="px-[15px] py-0.5">
             <div className="flex justify-between gap-3 py-[11px]"><span className="text-[12.5px] font-semibold">{fe ? E2("En la app", "In the app") : E2("Precio", "Price")}</span><span className="text-right text-[12.5px] font-bold">{fe ? `$0 · ${x.precio ? `${E2("Donativo sugerido", "Suggested donation")} ${usdI(x.precio)}: ${nm(DONATIVO).split("·")[1]?.trim() ?? ""}` : E2("Es gratis", "It is free")}` : x.precio ? `${usdI(x.precio)} ${nm(FORMA[x.k].por)}` : x.gratis ? E2("Gratis", "Free") : E2("Gratis si calificas", "Free if you qualify")}</span></div>
-            {curso && (x.mat || x.matLocal) ? <div className="flex justify-between gap-3 border-t border-ink/[.06] py-[11px]"><span className="text-[12.5px] font-semibold">{matL}</span><span className="text-[12.5px] font-bold">{x.mat ? `${usdI(x.mat)}${matEstado ? ` · ${matEstado}` : ""}` : `${usdI(x.matLocal)} · ${E2("EN EL LUGAR", "AT THE PLACE")}`}</span></div> : null}
-            {curso && resto > 0 && !x.plan && <div className="flex justify-between gap-3 border-t border-ink/[.06] py-[11px]"><span className="text-[12.5px] font-semibold">{E2("El resto", "The rest")}</span><span className="text-right text-[12.5px] font-bold">{`${usdI(resto)} · ${E2("en la escuela el primer día", "at the school on day one")}`}</span></div>}
-            {memb && <div className="flex justify-between gap-3 border-t border-ink/[.06] py-[11px]"><span className="text-[12.5px] font-semibold">{E2("Cómo se paga", "How you pay")}</span><span className="text-right text-[12.5px] font-bold">{E2("En el lugar; nada en la tarjeta", "At the place; nothing on your card")}</span></div>}
+            {curso && (x.mat || (x.matLocal && !cerrada)) ? <div className="flex justify-between gap-3 border-t border-ink/[.06] py-[11px]"><span className="text-[12.5px] font-semibold">{matL}</span><span className="text-[12.5px] font-bold">{x.mat ? `${usdI(x.mat)}${matEstado ? ` · ${matEstado}` : ""}` : `${usdI(x.matLocal)} · ${E2("EN EL LUGAR", "AT THE PLACE")}`}</span></div> : null}
+            {curso && resto > 0 && !x.plan && !cerrada && <div className="flex justify-between gap-3 border-t border-ink/[.06] py-[11px]"><span className="text-[12.5px] font-semibold">{E2("El resto", "The rest")}</span><span className="text-right text-[12.5px] font-bold">{`${usdI(resto)} · ${E2("en la escuela el primer día", "at the school on day one")}`}</span></div>}
+            {memb && !cerrada && <div className="flex justify-between gap-3 border-t border-ink/[.06] py-[11px]"><span className="text-[12.5px] font-semibold">{E2("Cómo se paga", "How you pay")}</span><span className="text-right text-[12.5px] font-bold">{E2("En el lugar; nada en la tarjeta", "At the place; nothing on your card")}</span></div>}
           </div>
         </div>
-        {x.plan && (
+        {x.plan && cuotas.length > 0 && (
           <div data-screen-label="Inscripción · plan por escrito" className={caja}>
             <div className="border-b border-ink/[.07] px-[15px] py-3"><span className={Kh}>{E2("PLAN DE PAGOS · POR ESCRITO", "PAYMENT PLAN · IN WRITING")}</span></div>
-            <div className="px-[15px] py-0.5">{x.plan.cal.map((p, n) => <div key={p.n} className={`flex justify-between gap-3 py-[11px] ${n ? "border-t border-ink/[.06]" : ""}`}><span className="text-[12.5px] font-semibold">{E2(`Pago ${p.n}`, `Payment ${p.n}`)} · {fechaCorta(p.due, es)}</span><span className="text-[12.5px] font-bold">{usdI(p.cents)} · {x.plan!.pagadas.includes(p.n) ? E2("PAGADO", "PAID") : E2("EN LA ESCUELA", "AT THE SCHOOL")}</span></div>)}</div>
-            <div className="border-t border-ink/[.07] px-[15px] py-3 text-[11.5px] font-medium leading-[1.5] text-ink/60">{nm(x.plan.texto)}</div>
+            <div className="px-[15px] py-0.5">{cuotas.map((p, n) => <div key={p.n} className={`flex justify-between gap-3 py-[11px] ${n ? "border-t border-ink/[.06]" : ""}`}><span className="text-[12.5px] font-semibold">{E2(`Pago ${p.n}`, `Payment ${p.n}`)} · {fechaCorta(p.due, es)}</span><span className="text-[12.5px] font-bold">{usdI(p.cents)} · {x.plan!.pagadas.includes(p.n) ? E2("PAGADO", "PAID") : E2("EN LA ESCUELA", "AT THE SCHOOL")}</span></div>)}</div>
+            {!cerrada && <div className="border-t border-ink/[.07] px-[15px] py-3 text-[11.5px] font-medium leading-[1.5] text-ink/60">{nm(x.plan.texto)}</div>}
           </div>)}
         <div className="flex flex-col gap-2.5">
           {vivo && x.negocio.direccion && <Button variant="secondary" icon="pin" onClick={llegar}>{E2("Cómo llegar", "Directions")}</Button>}
           {x.negocio.telefono && vivo && <Button variant="secondary" icon="phone" onClick={() => { location.href = `tel:${x.negocio.telefono}`; }}>{E2("Llamar", "Call")}</Button>}
-          {vivo && <Button variant="ghost" icon="close" onClick={() => setConfirmar(true)}>{memb && x.estado === "confirmed" ? E2("Cancelar mi membresía", "Cancel my membership") : fe ? E2("Cancelar", "Cancel") : E2("Cancelar la inscripción", "Cancel the enrollment")}</Button>}
+          {vivo && <Button variant="ghost" icon="close" onClick={() => { setAviso(null); setConfirmar(true); }}>{memb && x.estado === "confirmed" ? E2("Cancelar mi membresía", "Cancel my membership") : fe ? E2("Cancelar", "Cancel") : E2("Cancelar la inscripción", "Cancel the enrollment")}</Button>}
           {x.estado === "done" && !x.resena && <Button icon="star" onClick={() => router.push(`/n/${x.negocio.id}/resena?pedido=${x.numero}`)}>{E2("Calificar", "Rate")}</Button>}
           {(x.estado === "done" || (x.estado === "confirmed" && (x.detalle === "started" || x.detalle === "cancel_req")) || (x.estado === "cancelled" && (!!x.motivoNeg || x.mat > 0))) && <Button variant="secondary" icon="help" onClick={() => router.push(`/insc/${x.numero}/ayuda`)}>{fe ? E2("Ayuda con la iglesia", "Church help") : E2("Ayuda con la inscripción", "Enrollment help")}</Button>}
           {!vivo && x.estado !== "confirmed" && <Button variant="secondary" icon="calendar" onClick={() => router.push(`/n/${x.negocio.id}?tab=svc`)}>{fe ? E2("Pedir otra fecha", "Ask for another date") : E2("Ver otros grupos", "See other groups")}</Button>}
@@ -149,6 +158,7 @@ export function InscEstado({ x, es, franja = null }: { franja?: ReactNode; x: In
           <div role="dialog" aria-modal="true" aria-label={E2("Cancelar", "Cancel")} className="absolute inset-x-0 bottom-0 flex flex-col gap-3 rounded-t-[26px] bg-white px-5 pb-6 pt-5 lg:inset-auto lg:left-1/2 lg:top-1/2 lg:w-[460px] lg:-translate-x-1/2 lg:-translate-y-1/2 lg:rounded-[26px]">
             <div className="font-display text-[20px] font-extrabold tracking-[-0.03em]">{memb && x.estado === "confirmed" ? E2("¿Cancelar tu membresía?", "Cancel your membership?") : E2("¿Cancelar la inscripción?", "Cancel the enrollment?")}</div>
             <p className="m-0 text-pretty text-[13.5px] leading-[1.55] text-ink/70">{reglaCx}</p>
+            {aviso && <div role="alert" className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold leading-[1.5] text-danger">{aviso}</div>}
             <div className="flex gap-2.5"><div className="flex min-w-0 flex-1"><Button block variant="secondary" onClick={() => setConfirmar(false)}>{E2("No, volver", "No, go back")}</Button></div>
               <div className="flex min-w-0 flex-1"><Button block disabled={ocupado} onClick={() => void hacer("cancelar", memb && x.estado === "confirmed" ? E2("Listo: pediste la baja", "Done: cancellation requested") : E2("Listo: cancelada", "Done: cancelled"))}>{E2("Sí, cancelar", "Yes, cancel")}</Button></div></div>
           </div>

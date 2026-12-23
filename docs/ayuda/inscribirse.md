@@ -22,6 +22,7 @@ en el lugar** antes de enviar. El lugar confirma tu inscripción.
 - **Cancelas antes de empezar:** es gratis; pedimos la devolución de la matrícula (o que se suelte la retención, si no se había cobrado). **Después de empezar:** la matrícula se queda con la escuela. Antes de confirmar, la hoja te dice qué vamos a pedir con tu tarjeta; lo que pasó lo ves después en la pantalla y en Avisos.
 - **El grupo no abre o el lugar cancela:** pedimos la devolución de todo lo cobrado (o que se suelte la retención, si no se había cobrado), siempre, con el motivo. Lo que pasó lo ves en la pantalla y en Avisos.
 - **Mensualidad, semana de guardería, clase o pase:** se pagan **en el lugar**; la app no pide tarjeta ni cobra nada después.
+- **Si algo cambia mientras lo miras:** vale lo que viste al tocar. Si subió el precio, la matrícula o un pago del plan, no te inscribimos: te decimos cómo queda ahora y confirmas otra vez. Si bajó, pagas el menor y te lo decimos. Al cancelar es igual: si mientras mirabas la hoja el lugar te confirmó y ahora cancelar cuesta la matrícula (o hay que pedir la baja), no cancelamos nada: la hoja te dice cómo queda y decides tú.
 - **Membresía:** «Cancelar mi membresía» deja la baja **con fecha y hora** como constancia. El gimnasio la confirma o a las 72 horas queda
   cancelada sola. To'Latino nunca cobra penalidades.
 - **Plan de pagos:** las cuotas se pagan en la escuela; la escuela marca cada una como pagada y tú la ves en Tu inscripción.
@@ -31,7 +32,7 @@ en el lugar** antes de enviar. El lugar confirma tu inscripción.
 
 ## Datos de tu niño
 Solo su nombre de pila, la edad o el grado, la escuela si los recogen ahí y una nota corta, **cifrados**. Los ven tú y el lugar; **nunca**
-salen en un aviso. Se borran a los 30 días de terminar. No pedimos fecha de nacimiento, fotos, acta, vacunas ni datos médicos: eso se
+salen en un aviso. Se borran a los 30 días de terminar. La fecha del grupo no borra nada: una mensualidad puede seguir. Si el grupo se cancela o el lugar cierra para siempre, el plazo corre desde ese día. Si te inscribes **para otra persona**, tu nota también va cifrada y se borra igual. Cuando confirmas que eres su mamá, papá o tutor legal, guardamos la fecha y la versión del texto que leíste. No pedimos fecha de nacimiento, fotos, acta, vacunas ni datos médicos: eso se
 habla en persona.
 
 **Los plazos de esta página** (cuántas horas para responder, cuánto se guarda un cupo, cuándo queda una baja, a los cuántos días se borra lo privado) son los de hoy: To'Latino los fija en su Configuración y la pantalla siempre dice el que vale en ese momento.
@@ -63,6 +64,7 @@ sending. The place confirms your enrollment.
 - **You cancel before it starts:** it is free; we request a refund of the enrollment fee (or that the hold comes off, if it was not charged). **After it starts:** the school keeps the enrollment fee. Before you confirm, the sheet tells you what we will request with your card; what happened shows afterwards on the screen and in Notifications.
 - **The group doesn't open or the place cancels:** we request a refund of everything charged (or that the hold comes off, if it was not charged), always, with the reason. What happened shows on the screen and in Notifications.
 - **Monthly fee, daycare week, class or pass:** they are paid **at the place**; the app doesn't ask for a card or charge anything later.
+- **If something changes while you are looking:** what you saw when you tapped is what counts. If the price, the enrollment fee or a plan payment went up, we do not enroll you: we tell you how it stands now and you confirm again. If it went down, you pay the lower one and we tell you. Cancelling works the same: if the place confirmed you while you had the sheet open and cancelling now costs the fee (or you have to ask to cancel), we cancel nothing: the sheet tells you how it stands and you decide.
 - **Membership:** «Cancel my membership» records the cancellation **with date and time** as proof. The gym confirms it or after 72 hours it is
   canceled by itself. To'Latino never charges penalties.
 - **Payment plan:** the installments are paid at the school; the school marks each one as paid and you see it in Your enrollment.
@@ -72,7 +74,7 @@ sending. The place confirms your enrollment.
 
 ### Your child's data
 Only their first name, age or grade, the school if they are picked up there and a short note, **encrypted**. You and the place see them; they
-**never** appear in a notice. They are deleted 30 days after it ends. We don't ask for a date of birth, photos, birth certificate, vaccines or
+**never** appear in a notice. They are deleted 30 days after it ends. The group's date deletes nothing: a monthly enrollment can go on. If the group is cancelled or the place closes for good, the time runs from that day. If you enroll **another person**, your note is encrypted and deleted the same way. When you confirm you are the parent or legal guardian, we keep the date and the version of the text you read. We don't ask for a date of birth, photos, birth certificate, vaccines or
 medical data: that is discussed in person.
 
 **The time limits on this page** (how many hours to reply, how long a spot is held, when a cancellation takes effect, after how many days private

@@ -5,7 +5,7 @@ import { tipoDe } from "./tipo-negocio-comun";
 import { herramientaDeporte } from "./deporte";
 import { esLiga, esMembresia, type KindDep } from "./deporte-comun";
 import { herramientaNinos } from "./ninos";
-import { esCuidado, type KindNinos, type LicNinos } from "./ninos-comun";
+import { esCuidado, porQueNoRecibe, type KindNinos, type LicNinos } from "./ninos-comun";
 import { KINDS_EDU, rubroInsc, type Bi, type KindInsc, type RubroInsc } from "./inscripciones-comun";
 import { datosPuerta } from "./puerta-insc";
 import { cierreInsc, type Cierre } from "./puerta-insc-comun";
@@ -26,7 +26,8 @@ export type InscPublica = {
   ninos: { cuidado: boolean; edad: [number, number] | null; lic: LicNinos; libres: number; semana: number | null; ccis: boolean; comidas: boolean; ext: boolean; noche: boolean;
     transporte: boolean; medicaid: boolean; espera: number | null; recibe: boolean; casa: boolean } | null;
   dep: { memb: boolean; liga: boolean; contrato: number; salir: number; inscripcion: number; guarderia: boolean; hasta: string | null; sueltos: boolean } | null;
-  booking: boolean; // inscribirse en la app (4ee): solo Pro
+  booking: boolean; // inscribirse en la app (4ee): solo Pro y, en Niños, solo quien recibe solicitudes
+  porque: Bi | null; // Seguridad · S-36 · por qué no recibe solicitudes por la app (porQueNoRecibe)
 };
 
 export async function inscPublica(negocio: string): Promise<InscPublica | null> {
@@ -56,11 +57,12 @@ export async function inscPublica(negocio: string): Promise<InscPublica | null> 
   const puerta = I.length ? await datosPuerta(negocio, db()) : null;
   const cursos: CursoPub[] = I.map((x) => ({ ...x, cerrado: puerta ? cierreInsc(puerta, x.k, G.some((g) => g.item === x.id)) : null, grupos: G.filter((g) => g.item === x.id).map(({ item: _i, ...g }) => g) }));
   const usados = new Set(cursos.map((x) => x.sec));
-  let tipo = "", ninos: InscPublica["ninos"] = null, dep: InscPublica["dep"] = null;
+  let tipo = "", porque: Bi | null = null, ninos: InscPublica["ninos"] = null, dep: InscPublica["dep"] = null;
   if (rubro === "edu") tipo = tipoDe(KINDS_EDU, b.tipo, b.ov, "curso");
   if (rubro === "ninos") {
     const h = (await herramientaNinos(negocio))!;
     tipo = h.kind as KindNinos;
+    porque = porQueNoRecibe(h.kind, h.lic.estado);
     ninos = { cuidado: esCuidado(h.kind), edad: h.edad, lic: h.lic, libres: h.bandas.reduce((a, x) => a + x.libres, 0), semana: h.semana, ccis: h.ccis, comidas: h.comidas, ext: h.ext, noche: h.noche,
       transporte: h.transporte, medicaid: h.medicaid, espera: h.espera, recibe: h.recibe, casa: h.casa };
   }
@@ -72,6 +74,6 @@ export async function inscPublica(negocio: string): Promise<InscPublica | null> 
   return {
     negocio: { id: b.id, nombre: b.name, telefono: b.phone, foto: b.foto }, rubro, tipo, secciones: S.rows.filter((x) => usados.has(x.id)), cursos, tags: fv, hoy: b.hoy,
     how: { presencial: b.p ?? (fv.includes("presencial") || !fv.includes("linea")), linea: b.l ?? fv.includes("linea"), hibrido: b.h ?? fv.includes("hibrido"), esp: b.esp ?? fv.includes("esp") },
-    ninos, dep, booking: b.plan === "pro" && !(b.off ?? {}).svc,
+    ninos, dep, booking: b.plan === "pro" && !(b.off ?? {}).svc && !porque, porque,
   };
 }

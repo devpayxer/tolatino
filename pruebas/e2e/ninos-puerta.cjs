@@ -58,7 +58,7 @@ const noSale = async (p, antes, re, m) => { const d = await dice(p, re); ok(d &&
   const b = await chromium.launch(), err = [];
   const ctx = async (tel, w = 390) => { const p = await (await b.newContext({ viewport: { width: w, height: 844 }, deviceScaleFactor: 2 })).newPage(); p.on('pageerror', (e) => err.push(e.message)); if (tel) await entrar(p, tel); return p; };
   const cli = await ctx(CLI), nin = await ctx('5705550388'), nadie = await ctx(null, 1280);
-  const LIC = /mientras su licencia no esté vigente/, NEGL = /Tu licencia del estado no está vigente/;
+  const LIC = /no tiene una licencia del estado vigente/, NEGL = LIC;
   try {
     // 1 · La página se abrió con la licencia vigente y se envía cuando ya no.
     await llenar(cli, NIN, SEM, { nino: { edad: 2 } }); let antes = cuantas(); lic('expired'); await enviar(cli);

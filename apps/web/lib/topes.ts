@@ -27,6 +27,8 @@ export type Scope = "errores" | "errores_dev" | "errores_ip" | "errores_descarta
   | "com_editar"
   // 18 dic · conexiones a la campana en vivo por persona (/api/avisos/vivo; ventana de 10 min, como «vivo»)
   | "avisos_vivo"
+  // 23 dic (Seguridad · S-36) · «¿este lugar queda en la zona?» (zonaCarro), por persona y por conexión, ventana de 10 min
+  | "zona_usuario" | "zona_ip"
   // 23 dic (A-2) · conexiones al panel en vivo por persona (/api/panel/vivo; ventana de 10 min, como «vivo»)
   | "panel_vivo"
   // 14 dic (Seguridad · S-08) · constancias RAMP subidas por persona y por hora (ventana de una hora; topes_purgar la guarda 70 min, 0451)

@@ -6,7 +6,7 @@ import { atiendeEnDestino, SIN_PERMISO_AHI } from "./estado-cliente";
 import type { PoolClient } from "pg";
 import { contexto, type Ctx } from "./citas";
 import { cobrarOperacion, comision, devolucionesDe, devolverAlCancelar, registrarRetencion, soltarRetencion, soltarSuelta, SWEEP, type Retenida } from "./cobros";
-import { contar, dineroAlCancelar, dineroAlCancelarCliente, dineroAlNegocio, pideSoltarSi, sinDevoluciones, soltadaO, vistaSoltada, type DevCuenta, type SoltadaVista } from "./devolucion-cancelar";
+import { contar, dineroAlCancelar, dineroAlCancelarCliente, dineroAlNegocio, faltaCobros, pideSoltarSi, sinDevoluciones, soltadaO, vistaSoltada, type DevCuenta, type SoltadaVista } from "./devolucion-cancelar";
 import { db, tx } from "./db";
 import { ponerAcceso, qAcceso, txAcceso, type Acceso } from "./acceso-db";
 type Q = PoolClient | ReturnType<typeof db>;
@@ -426,7 +426,7 @@ export async function fiestaCliente(userId: string, numero: string, que: QueFies
 }
 
 /* ── El negocio cancela una fecha confirmada (motivo obligatorio; devolución completa siempre) y «Terminó» ── */
-export async function cancelarFechaNegocio(negocio: string, numero: string, motivo: string, actorId: string): Promise<ResF & { devolucion?: DevCuenta }> {
+export async function cancelarFechaNegocio(negocio: string, numero: string, motivo: string, actorId: string, pagar: boolean): Promise<ResF & { devolucion?: DevCuenta }> {
   const mot = String(motivo ?? "").replace(/[\u0000-\u001F\u007F]/g, " ").trim().slice(0, 200);
   if (!NUM_F.test(numero)) return no("Esa fiesta no existe.", "That party does not exist.");
   if (mot.length < 4) return no("Escribe el motivo: el cliente lo ve.", "Write the reason: the client sees it.");
@@ -439,6 +439,7 @@ export async function cancelarFechaNegocio(negocio: string, numero: string, moti
     await ponerAcceso(c, { negocio });
     const o = await leerFiesta(c, "o.business_id = $1 and o.number = $2", [negocio, numero], true);
     if (!o || o.status !== "confirmed" || o.past) return no("Esta fiesta ya cambió. Actualiza la pantalla.", "This party already changed. Refresh the screen.");
+    const sinPermiso = faltaCobros(o, pagar); if (sinPermiso) return sinPermiso;
     await c.query(`update operations set status = 'cancelled', cancelled_by = 'business', cancelled_at = now(), cancel_reason = 'negocio', details = details || $2::jsonb, updated_at = now() where id = $1::bigint`, [o.id, JSON.stringify({ motivoNeg: mot })]);
     await c.query(`update party_days set removed_at = now() where operation_id = $1::bigint and removed_at is null`, [o.id]);
     await ev(c, o.id, "cancelled", "member", actorId, { es: `Canceló el negocio: ${mot}`, en: `Cancelled by the business: ${mot}` });

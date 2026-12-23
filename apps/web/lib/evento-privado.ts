@@ -6,7 +6,7 @@ import { sinParte, textoParte, textoParteFuera } from "./partes-vivas";
 import type { PoolClient } from "pg";
 import { contexto } from "./citas";
 import { alertarCapturaTarde, capturaSinRespuesta, cobrarOperacion, comision, devolucionesDe, devolverAlCancelar, reclamarAvisoCobro, registrarRetencion, soltarSuelta, type Retenida } from "./cobros";
-import { contar, dineroAlCancelar, dineroAlCancelarCliente, dineroAlNegocio, sinDevoluciones, type DevCancelar, type DevCuenta } from "./devolucion-cancelar";
+import { contar, dineroAlCancelar, dineroAlCancelarCliente, dineroAlNegocio, faltaCobros, sinDevoluciones, type DevCancelar, type DevCuenta } from "./devolucion-cancelar";
 import { valores } from "./config";
 import { db, tx } from "./db";
 import { AREAS_EVP, DURACIONES, EXTRAS_FABRICA, HORAS_EVP, MENUS_FABRICA, NUM_EP, OCASIONES, PRESUPUESTOS, diaEvp, dinero, horaL, lbl, type AjustesEvp, type Bi, type ExtraEvp, type MenuEvp } from "./evento-privado-comun";
@@ -194,8 +194,12 @@ const SEL = `select o.id::text, o.number as num, o.business_id as biz, b.name as
                from operations o join businesses b on b.id = o.business_id join cities c on c.id = o.city_id join users u on u.id = o.user_id
                left join payments p on p.operation_id = o.id and p.kind = 'deposit'`;
 async function leerEvp(c: Q, where: string, args: unknown[], lock = false): Promise<Op | null> {
+  // El candado va en su propia sentencia: si espera a otra que está cobrando, la lectura de después ve también el cobro nuevo (en una sola, el pago salía con la foto de antes
+  // y la cancelación no devolvía lo que se acababa de cobrar). Prueba: cancelar-pide-cobros.
+  // nosemgrep: tolatino-sql-con-texto-interpolado — la misma condición fija de abajo
+  if (lock) await c.query(`select 1 from operations o where o.kind = 'private_event' and ${where} for update of o`, args);
   // nosemgrep: tolatino-sql-con-texto-interpolado — leerEvp() es privada y cada llamada de este archivo pasa una condición fija con $1/$2
-  return (await c.query<Op>(`${SEL} where o.kind = 'private_event' and ${where}${lock ? " for update of o" : ""}`, args)).rows[0] ?? null;
+  return (await c.query<Op>(`${SEL} where o.kind = 'private_event' and ${where}`, args)).rows[0] ?? null;
 }
 /* Seguridad · S-02 · Leer fuera de una transacción: con quién pide declarado (el cobro del depósito tiene RLS; sin declarar se leería «sin cobro»). */
 async function leerEvpComo(a: Acceso, where: string, args: unknown[]): Promise<Op | null> {
@@ -314,7 +318,7 @@ export async function noPuedoEvp(negocio: string, numero: string, actorId: strin
 /* El restaurante cancela un evento confirmado: motivo obligatorio y devolución COMPLETA de lo cobrado (lo calcula el servidor).
    9v (25 nov, cuarta tanda) · El aviso (evp_cancelado_negocio, {dinero}: 0221) y lo que ve el restaurante dicen lo que PASÓ con el depósito (moverDinero →
    devolverAlCancelar: hecha · en camino · fallida, que alerta al equipo · liberada · retenida), nunca «Te devolvemos el depósito completo» sin mirar. */
-export async function cancelarEvpNegocio(negocio: string, numero: string, actorId: string, motivo: string): Promise<Res<{ devolucion?: DevCuenta }>> {
+export async function cancelarEvpNegocio(negocio: string, numero: string, actorId: string, motivo: string, pagar: boolean): Promise<Res<{ devolucion?: DevCuenta }>> {
   const mot = limpio(motivo, 200);
   if (!NUM_EP.test(numero)) return no("Esa solicitud no existe.", "That request does not exist.");
   if (mot.length < 4) return no("Escribe el motivo: el cliente lo ve.", "Write the reason: the client sees it.");
@@ -324,6 +328,7 @@ export async function cancelarEvpNegocio(negocio: string, numero: string, actorI
     await ponerAcceso(c, { negocio });
     o = await leerEvp(c, "o.business_id = $1 and o.number = $2", [negocio, numero], true);
     if (!o || o.status !== "confirmed" || o.past) return no("Este evento ya cambió. Actualiza la pantalla.", "This event already changed. Refresh the screen.");
+    const sinPermiso = faltaCobros({ ...o, pay: o.pst ?? o.pay }, pagar); if (sinPermiso) return sinPermiso;
     const dev = o.pst === "captured" || o.pst === "partially_refunded" ? Math.max(0, (o.amount ?? 0) - (o.refunded ?? 0)) : 0;
     await c.query(`update operations set status = 'cancelled', status_detail = null, cancelled_by = 'business', cancelled_at = now(), cancel_reason = 'negocio', details = details || $2::jsonb, updated_at = now() where id = $1::bigint`,
       [o.id, JSON.stringify({ motivoNeg: mot, dev, devIdem: `evpbx-${numero}`, devPor: "business" })]);

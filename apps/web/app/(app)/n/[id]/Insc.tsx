@@ -245,9 +245,9 @@ export function InHoja({ v }: { v: In }) {
                     <div className="flex-none font-mono text-[10px] font-bold tracking-[0.08em]" style={{ color: g.libres ? "var(--tl-open-text)" : "rgba(11,14,18,.6)" }}>{g.libres ? E2(`${g.libres} CUPOS`, `${g.libres} SEATS`) : E2("LLENO", "FULL")}</div>
                   </div>))}
               </div>)}
-            {s.cerrado && <div data-screen-label="Servicio · no se pide por la app"><Nota ic="phone" t={nm(s.cerrado.msg)} /></div>}
+            {s.cerrado && !ip.porque && <div data-screen-label="Servicio · no se pide por la app"><Nota ic="phone" t={nm(s.cerrado.msg)} /></div>}
             <Nota ic="dollar" t={pago} />
-            {!ip.booking && !s.cerrado && <div className="text-pretty text-[12px] font-medium leading-[1.5] text-ink/60">{E2("Para inscribirte, llama o escribe al lugar: te dicen si hay cupo y te lo apartan.", "To enroll, call or message the place: they tell you if there is room and hold it for you.")}</div>}
+            {!ip.booking && (!s.cerrado || ip.porque) && <div className="text-pretty text-[12px] font-medium leading-[1.5] text-ink/60">{ip.porque ? nm(ip.porque) : E2("Para inscribirte, llama o escribe al lugar: te dicen si hay cupo y te lo apartan.", "To enroll, call or message the place: they tell you if there is room and hold it for you.")}</div>}
           </div>
         </div>
         <div className="flex flex-none items-center gap-3.5 border-t border-ink/[.08] bg-white px-4 pb-[22px] pt-3 lg:pb-4">

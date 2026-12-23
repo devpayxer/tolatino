@@ -5,11 +5,12 @@
    El detalle: personas, hora, ocasión, nota, depósito, lo de la puerta, cuántas mesas de ese tipo quedan esa noche; Confirmar (cobra el
    depósito) · Otra hora · No hay mesa; «Cancelar la mesa» con motivo (devolución completa). «Pasó la noche» no es un botón: el barrido
    cierra la noche a las 6 AM. */
-import { notaAlSoltar, textoPanelCancelar, type DevCuenta } from "@/lib/devolucion-cancelar";
+import { hayQueDevolver, notaAlSoltar, textoPanelCancelar, type DevCuenta } from "@/lib/devolucion-cancelar";
 import { pasoSrv } from "@tolatino/ui";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import { hNoche, nocheCorta, usdN } from "@/lib/noche-comun";
 import type { FilaNoche, NochePanelV, nocheHoy } from "@/lib/noche-reservas";
+import { notaCobros } from "./cobros-permiso";
 import { nocheCancelarNeg, nocheMarcar, nocheResponder } from "./acciones-noche";
 import { ayudaCita } from "./Citas";
 import type { Ctx, Editor } from "./Panel";
@@ -89,17 +90,18 @@ export function nocheDetalle(c: Ctx): Sec {
   if (x.st === "confirmed" && x.esHoy) {
     if (lista) out.push(entraron(c, E2("Entraron", "Got in"), E2(`De ${x.pax} en la lista. Pagan en la puerta lo que dice «En la puerta».`, `Of ${x.pax} on the list. They pay at the door what “At the door” says.`), x));
     else if (!x.llego) {
-      const yaPuede = x.nowN >= x.llega + x.hold;
+      const yaPuede = x.nowN >= x.llega + x.hold, yaHora = x.nowN >= x.llega;
       out.push({ type: "acts", items: [
         { l: E2("Llegaron", "They arrived"), v: "primary", icon: "check", off: c.pending, onClick: () => c.run(() => nocheMarcar(c.d.id, x.numero, "llegaron"), E2("Listo: llegaron.", "Done: they arrived.")) },
         { l: E2("No llegaron", "No-show"), v: "secondary", icon: "clock", off: c.pending || !yaPuede, onClick: () => c.run(() => nocheMarcar(c.d.id, x.numero, "nollegaron"), E2("Marcada: no llegaron. El depósito se queda contigo.", "Marked: no-show. You keep the deposit.")) },
-        { l: E2("No entró: sin identificación", "Turned away: no ID"), v: "ghost", icon: "warning", off: c.pending, onClick: () => c.run(() => nocheMarcar(c.d.id, x.numero, "noid"), E2("Marcada: no entró sin identificación.", "Marked: turned away without ID.")) }] });
-      if (!yaPuede) out.push({ type: "note", tone: "info", icon: "clock", t: E2(`«No llegaron» se puede marcar desde las ${hNoche(x.llega + x.hold)} (su mesa se guarda ${x.hold} min).`, `“No-show” can be marked from ${hNoche(x.llega + x.hold)} (the table is held ${x.hold} min).`) });
+        { l: E2("No entró: sin identificación", "Turned away: no ID"), v: "ghost", icon: "warning", off: c.pending || !yaHora, onClick: () => c.run(() => nocheMarcar(c.d.id, x.numero, "noid"), E2("Marcada: no entró sin identificación.", "Marked: turned away without ID.")) }] });
+      if (!yaPuede) out.push({ type: "note", tone: "info", icon: "clock", t: E2(`«No llegaron» se puede marcar desde las ${hNoche(x.llega + x.hold)} (su mesa se guarda ${x.hold} min).${yaHora ? "" : ` «Sin identificación», desde las ${hNoche(x.llega)}.`}`, `“No-show” can be marked from ${hNoche(x.llega + x.hold)} (the table is held ${x.hold} min).${yaHora ? "" : ` “No ID”, from ${hNoche(x.llega)}.`}`) });
     }
   }
   if (x.st === "confirmed" && !lista && !x.llego) {
-    const k = `ncx:${x.numero}`, mot = (ui[k] as string | undefined) ?? null;
-    if (mot == null) out.push({ type: "acts", items: [{ l: E2("Cancelar la mesa", "Cancel the table"), v: "ghost", icon: "close", off: c.pending, onClick: () => c.setUi({ [k]: "" }) }] });
+    const k = `ncx:${x.numero}`, mot = (ui[k] as string | undefined) ?? null, falta = notaCobros(c, hayQueDevolver({ status: x.st, pay: x.pay }));
+    if (falta) out.push(falta);
+    else if (mot == null) out.push({ type: "acts", items: [{ l: E2("Cancelar la mesa", "Cancel the table"), v: "ghost", icon: "close", off: c.pending, onClick: () => c.setUi({ [k]: "" }) }] });
     else {
       out.push({ type: "note", tone: "danger", icon: "warning", t: E2("Si cancelas, le mandamos al cliente la devolución completa de su depósito y te decimos si salió. Queda en tu historial. Escribe el motivo: el cliente lo ve.", "If you cancel, we send the client the full refund of their deposit and tell you whether it went through. It stays on your record. Write the reason: the client sees it.") });
       out.push({ type: "field", k: E2("MOTIVO", "REASON"), val: mot, max: 200, ph: E2("Ej.: evento privado esa noche", "E.g. private event that night"), onChange: (v) => c.setUi({ [k]: v.slice(0, 200) }) });

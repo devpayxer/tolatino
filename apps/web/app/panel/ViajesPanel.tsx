@@ -8,6 +8,7 @@
 import { notaAlSoltar, textoPanelCancelar, type DevCuenta } from "@/lib/devolucion-cancelar";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import type { FilaViaje, SalidaPanel, ViajePanelV } from "@/lib/viajes";
+import { notaCobros } from "./cobros-permiso";
 import { viajeAbordo, viajeCancelarSalida, viajeChofer, viajeEnvio, viajePasoPriv, viajePrecio, viajeResponder, viajeSalida } from "./acciones-viajes";
 import { ayudaCita } from "./Citas";
 import type { Ctx, Editor } from "./Panel";
@@ -69,7 +70,9 @@ export function salidaDetalle(c: Ctx, run: string): Sec {
       { l: E2("Va tarde", "Running late"), v: "secondary", icon: "clock", off: c.pending, onClick: () => c.setUi({ [tk]: !ui[tk] }) }] });
     if (ui[tk]) out.push({ type: "chips", k: E2("¿CUÁNTO TARDE?", "HOW LATE?"), help: E2("A CADA PASAJERO LE LLEGA LA NUEVA HORA", "EVERY PASSENGER GETS THE NEW TIME"),
       items: [10, 15, 20, 30, 45, 60].map((m) => ({ l: `${m} min`, v: "filter", onClick: () => c.run(() => viajeSalida(c.d.id, run, "tarde", m), E2("Listo: avisamos la nueva hora.", "Done: we sent the new time."), () => c.setUi({ [tk]: false })) })) });
-    if (mot == null) out.push({ type: "acts", items: [{ l: E2("Cancelar la salida", "Cancel the departure"), v: "ghost", icon: "close", off: c.pending, onClick: () => c.setUi({ [k]: "" }) }] });
+    const falta = notaCobros(c, r.dinero);
+    if (falta) out.push(falta);
+    else if (mot == null) out.push({ type: "acts", items: [{ l: E2("Cancelar la salida", "Cancel the departure"), v: "ghost", icon: "close", off: c.pending, onClick: () => c.setUi({ [k]: "" }) }] });
     else {
       out.push({ type: "note", tone: "danger", icon: "warning", t: E2(`A cada pasajero (${n}) le mandamos la devolución de todo su dinero y te decimos si salió. Queda en tu historial. Escribe el motivo: lo ven.`, `We send every passenger (${n}) the refund of all their money and tell you whether it went through. It stays on your record. Write the reason: they see it.`) });
       out.push({ type: "field", k: E2("MOTIVO", "REASON"), val: mot, max: 200, ph: E2("Ej.: la van se dañó", "E.g. the van broke down"), onChange: (v) => c.setUi({ [k]: v.slice(0, 200) }) });
