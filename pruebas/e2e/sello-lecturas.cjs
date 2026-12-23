@@ -16,6 +16,8 @@ const D = cargar('apps/web/lib/db.ts'), db = D.db(), q = (s, v) => db.query(s, v
 db.on('connect', (c) => { c.query('set session authorization tolatino_app').catch(() => undefined); });
 const dueno = (s) => execFileSync('docker', ['exec', '-i', ENT.DB, 'psql', '-U', 'tolatino', '-d', 'tolatino', '-qAt', '-v', 'ON_ERROR_STOP=1'], { input: s }).toString().trim();
 let bien = 0, mal = 0; const ok = (c, m) => { if (c) bien++; else mal++; console.log(`  ${c ? '✓' : '✗'} ${m}`); };
+// Sus negocios se cierran y sus casos salen de las colas, pase lo que pase.
+process.on('exit', () => { try { dueno(`update businesses set status = 'closed' where id like 'sello-${RUN}-%'; update queue_items set status = 'decided', decision = 'canceled', reason = 'Prueba', decided_at = now() where business_id like 'sello-${RUN}-%' and status = 'open'`); } catch (e) { console.error('✗ no se pudo limpiar:', e.message); } });
 process.on('beforeExit', () => { console.error('✗ sello-lecturas no terminó'); process.exit(1); });
 const falla = async (f, re) => { try { await f(); return false; } catch (e) { return re.test(String(e.message)); } };
 const S = { staff: null, yo: null }, nada = async () => undefined;
