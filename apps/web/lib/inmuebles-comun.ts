@@ -43,7 +43,8 @@ export const soloZona = (k: KindProp) => k === "cuarto" || k === "compartida";
 export const esVivienda = (k: KindProp) => !["local", "oficina", "bodega", "cocina", "salon", "almacen", "parqueo"].includes(k);
 /* Hasta 4 pagos obligatorios además del depósito y la solicitud. Los que son un depósito, o el último mes por adelantado, cuentan para el tope del depósito. */
 export const TOPE_PAGOS = 4;
-export const esDeposito = (l: Bi) => /dep[oó]sito|deposit|garant[ií]a|security|[uú]ltim[oa]s? mes|last month/i.test(`${l.es} ${l.en}`);
+const DEPOSITO = /\b(?:depo\w*|fianzas?|garanti\w*|security|adelant\w*|anticip\w*|advance|prepa(?:id|go|gad[oa])|reembols\w*|refund\w*|devolu\w*|reserv\w*|key money|bond|mes(?:es)?|months?)\b/;
+export const esDeposito = (l: Bi) => DEPOSITO.test(`${l.es} ${l.en}`.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase());
 export const PAGOS_SUGERIDOS: Bi[] = [{ es: "Último mes", en: "Last month" }, { es: "Depósito de mascota", en: "Pet deposit" }, { es: "Depósito de llaves", en: "Key deposit" }];
 /* Por un animal de servicio o de apoyo no se cobra, aunque el anuncio tenga un pago por mascota. */
 export const sinCobroPorAnimal = (fees: { label: Bi }[]): Bi | null => (fees.some((f) => /mascota|\bpets?\b/i.test(`${f.label.es} ${f.label.en}`)) ? { es: "Por un animal de servicio o de apoyo no se cobra: no es una mascota.", en: "There is no charge for a service or support animal: it is not a pet." } : null);

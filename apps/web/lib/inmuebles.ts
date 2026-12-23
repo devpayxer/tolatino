@@ -69,8 +69,10 @@ export async function rehacerCuotas(c: Q, negocio: string): Promise<number> {
             pl.est_payment_cents as hay
        from property_listings pl where pl.business_id = $1 and pl.price_cents is not null order by pl.item_id`, [negocio])).rows;
   if (!L.length) return 0;
-  const refs = await referenciasCuota(L[0]!.city, c), M = L.map((x) => ({ id: x.id, hay: x.hay, v: cuotaDe(x, refs) })).filter((x) => x.v !== x.hay);
-  if (M.length) await c.query(`update property_listings pl set est_payment_cents = u.v from unnest($1::bigint[], $2::int[]) u(id, v) where pl.item_id = u.id and pl.business_id = $3`, [M.map((x) => x.id), M.map((x) => x.v), negocio]);
+  const refs = await referenciasCuota(L[0]!.city, c), M = L.map((x) => ({ id: x.id, hay: x.hay, price: x.price, pct: x.pct, hoa: x.hoa, v: cuotaDe(x, refs) })).filter((x) => x.v !== x.hay);
+  // Solo si la casa sigue como se leyó: un precio que el dueño guarda en medio ya trae su cuota.
+  if (M.length) await c.query(`update property_listings pl set est_payment_cents = u.v from unnest($1::bigint[], $2::int[], $4::bigint[], $5::numeric[], $6::int[]) u(id, v, p, d, h)
+    where pl.item_id = u.id and pl.business_id = $3 and pl.price_cents = u.p and pl.est_down_pct is not distinct from u.d and pl.hoa_cents is not distinct from u.h`, [M.map((x) => x.id), M.map((x) => x.v), negocio, M.map((x) => x.price), M.map((x) => x.pct), M.map((x) => x.hoa)]);
   return M.length;
 }
 
@@ -226,7 +228,7 @@ export async function guardarPropiedad(c: PoolClient, negocio: string, itemId: s
   if (disponible && (!FECHA.test(disponible) || Number.isNaN(Date.parse(disponible)))) return err("Revisa la fecha desde cuándo.", "Check the available date.");
   const utilities = [...new Set((Array.isArray(p.utilities) ? p.utilities : []).map(String))].filter((u): u is Util => UTIL.some((x) => x[0] === u));
   const laundry = (["no", "edificio", "unidad"] as const).includes(p.laundry) ? p.laundry : "no";
-  if ([papers.es, papers.en, desc.es, desc.en].some((t) => NUMEROS.test(t))) return err("No escribas números de seguro social, ITIN ni de cuentas: solo qué papeles piden.", "Do not type Social Security, ITIN or account numbers: only which papers are needed.");
+  if ([name.es, name.en, papers.es, papers.en, desc.es, desc.en, lease.es, lease.en, ...fees.flatMap((f) => [f.label.es, f.label.en])].some((t) => NUMEROS.test(t))) return err("No escribas números de seguro social, ITIN ni de cuentas: solo qué papeles piden. El teléfono va en tu página, no en la propiedad.", "Do not type Social Security, ITIN or account numbers: only which papers are needed. The phone goes on your page, not on the property.");
   if (kind === "mayores" && p.mayores !== true) return err("Para «mayores de 62» confirma que es vivienda para mayores bajo la excepción de la ley.", "For “62 and over”, confirm it is senior housing under the legal exemption.");
   // La dirección: la calle y el número y el código postal; el servidor la ubica con los tramos de calle del Censo (dir_ubicar, sin terceros).
   const addr = txt(p.addr, 120), zip = txt(p.zip, 5);
@@ -309,8 +311,8 @@ export async function cambiarEstadoPropiedad(c: PoolClient, negocio: string, ite
   const st = String(st0) as EstadoProp;
   if (!["available", "pending", "rented", "sold", "hidden"].includes(st)) return err("Elige el estado.", "Pick the status.");
   await cerrarAnuncio(c, negocio, itemId); // S-40 · el artículo primero: quien pide una visita ahora mismo espera
-  const x = (await c.query<{ deal: Deal; kind: KindProp; status: EstadoProp; vp: VisitaPat[] | null }>(
-    `select i.svc_kind as deal, pl.kind, pl.status, i.svc_attrs->'visit_pattern' as vp from property_listings pl join items i on i.id = pl.item_id
+  const x = (await c.query<{ deal: Deal; kind: KindProp; status: EstadoProp; vp: VisitaPat[] | null; city: string; rent: number | null; dep: number; fee: number; fees: { label: Bi; cents: number }[] | null }>(
+    `select pl.city_id as city, pl.rent_cents::int as rent, pl.deposit_cents::int as dep, pl.app_fee_cents::int as fee, pl.fees, i.svc_kind as deal, pl.kind, pl.status, i.svc_attrs->'visit_pattern' as vp from property_listings pl join items i on i.id = pl.item_id
       where pl.item_id = $1::bigint and pl.business_id = $2 and i.removed_at is null for update of pl`, [itemId, negocio])).rows[0];
   if (!x) return err("Esa propiedad ya no está.", "That property is gone.");
   if (x.status === st) return { ok: true };
@@ -319,6 +321,8 @@ export async function cambiarEstadoPropiedad(c: PoolClient, negocio: string, ite
   if (visible(st) && !visible(x.status)) {
     const t = await topeFree(c, negocio, itemId); if (t) return t;
     if (x.deal === "renta" && VIVIENDA(x.kind) && !(x.vp ?? []).some((v) => v.on !== false)) return err("Deja al menos una hora de visita.", "Keep at least one viewing time.");
+    // Vuelve a publicarse con la regla de hoy, no con la del día en que se escribió.
+    if (x.rent != null) { const mal = revisarMudanza(await reglasVivienda(x.city, c), x.kind, x.rent, x.dep, x.fee, x.fees ?? []); if (mal) return mal; }
   }
   // Br-2 · Dijo «ya se rentó» a una persona y vuelve a publicarla antes de 30 días: se publica, y el equipo lo mira (también si antes pasó por «Oculta»).
   if (visible(st) && !visible(x.status)) await (await import("./vivienda-senales")).volvioAPublicar(c, negocio, itemId);
@@ -510,10 +514,13 @@ export async function barrerInm(): Promise<number> {
     `select s.business_id as id from inm_settings s join businesses b on b.id = s.business_id join cities ci on ci.id = b.city_id
       where b.status = 'active' and s.derived_on is distinct from ${HOY_SQL} order by s.derived_on nulls first limit 200`)).rows;
   // El día se marca ANTES de rehacer y solo aquí: si mientras tanto alguien pone otra referencia, vuelve a quedar pendiente y el minuto siguiente la toma.
+  let fallo: unknown = null;
   for (const x of L) {
     await db().query(`update inm_settings s set derived_on = ${HOY_SQL} from businesses b join cities ci on ci.id = b.city_id where b.id = s.business_id and s.business_id = $1`, [x.id]);
     try { await rehacerCuotas(db(), x.id); await horasVisita(db(), x.id); await recalcularFiltrosInm(db(), x.id); }
-    catch (e) { await db().query(`update inm_settings set derived_on = null where business_id = $1`, [x.id]); throw e; } // sigue pendiente: el minuto siguiente lo intenta otra vez
+    // Uno que falla sigue pendiente (con la fecha de ayer: detrás de los que nunca se hicieron) y no deja sin repaso a los demás; el error sale al final.
+    catch (e) { fallo ??= e; await db().query(`update inm_settings set derived_on = derived_on - 1 where business_id = $1`, [x.id]); }
   }
+  if (fallo) throw fallo;
   return L.length;
 }

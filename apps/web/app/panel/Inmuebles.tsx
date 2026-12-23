@@ -228,7 +228,7 @@ export function propiedadDetalle(c: Ctx, id: string): Sec {
     d.addr.trim().length < 4 ? E2("dirección", "address") : null, d.zip.length !== 5 ? E2("código postal", "ZIP") : null,
     d.deal === "renta" && VIV(d.kind) && !d.visitas.some((v) => v.on) ? E2("una hora de visita", "a viewing time") : null, d.kind === "mayores" && !d.mayores ? E2("la declaración de mayores", "the senior declaration") : null].filter(Boolean);
   // Un precio que cambia diez veces o más se confirma viendo el antes y el después (la misma regla de toda la app).
-  const conf = confirmaPrecio(E2, { estado: c.ui.inmPrecio as EstadoConfirma, poner: (e) => c.setUi({ inmPrecio: e }), huella: `${id}|${d.rent}|${d.price}|${d.dep}` });
+  const conf = confirmaPrecio(E2, { estado: c.ui.inmPrecio as EstadoConfirma, poner: (e) => c.setUi({ inmPrecio: e }), huella: `${id}|${JSON.stringify(d)}` });
   out.push(...conf.bloques((f) => c.run(f, E2("Guardado · ya se ve en tu página", "Saved · it shows on your page now"), () => c.closeDet())) as Bloque[]);
   if (miss.length && F.dirty) out.push({ type: "note", tone: "warn", t: E2(`Para guardar falta: ${miss.join(" · ")}.`, `To save, add: ${miss.join(" · ")}.`) });
   return { blocks: out, ed: { F, l: isNew ? E2("Agregar", "Add") : E2("Guardar", "Save"), valid: !miss.length, always: isNew,

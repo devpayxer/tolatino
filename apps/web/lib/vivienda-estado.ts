@@ -22,7 +22,7 @@ export function topeDeposito(R: ReglasVivienda, vivienda: boolean, rentaCents: n
   const d = R.deposit;
   if (!d) return { cents: null, meses: null, sabe: false };
   if (d.mode !== "cap" || d.num == null) return { cents: null, meses: null, sabe: true };
-  return { cents: Math.floor((rentaCents * d.num) / 10), meses: d.num / 10, sabe: true };
+  return { cents: Math.floor((rentaCents * d.num) / 1000) * 100, /* en dólares enteros, como se escribe: la cifra que se anuncia es la que se acepta */ meses: d.num / 10, sabe: true };
 }
 /* ¿Puede cobrar una cuota de solicitud, y hasta cuánto? Sin dato, no la hay. «cost» = solo lo que le cuesta: la pantalla lo dice. */
 export function cuotaSolicitud(R: ReglasVivienda): { puede: boolean; tope: number | null; soloCosto: boolean } {
