@@ -371,6 +371,44 @@ Casi todas las pantallas de cliente: «Mi cuenta · To'Latino», «Tu cita…»,
 Sin sesión, ES y EN. Ejemplos servidos: /ayuda/mandao «Le llegó el link a quien entrega (9w-12m2)»; /ayuda/transferir-boletos «(bol_transferir_h)»; /ayuda/cancelar-y-devoluciones-de-boletos «(bol_cancelar_h, Configuración › Eventos)»; /ayuda/lista-de-espera «(espera_oferta_min, Configuración)»; /ayuda/mi-cuenta «(LAUNCH-CHECKLIST)»; /ayuda/pagar-con-tarjeta y /ayuda/plan-pro un apartado «Sandbox» con tarjetas de prueba; /ayuda/renta-de-herramienta «(Equipo) ¿Dónde lo veo? Super Admin › …»; rutas como /cita/{n} y /pre/{número}; y marcadores sin llenar «{N} minutos» en /ayuda/comprar-boletos y /ayuda/rsvp-gratis.
 Debería: texto para personas; lo del equipo, en artículos con audiencia de equipo. El Compa también se alimenta de aquí. Código: docs/ayuda/*.md (audiencia vecino); indexador apps/web/lib/compa/ayuda-indice.ts. Repetido: araña en ES y EN y segunda pasada (ayu.txt).
 
+## Sin señal, tarjetas con cobros futuros y portada
+
+### POR-1 · Sin señal, borrar dirección, quitar seguro y enviar mensaje al negocio tumban la página («Application error: a client-side exception…», en inglés) y se pierde lo escrito · frena abrir
+
+Dónde: cliente, teléfono, ES, vecino de prueba 5705558711. Pasos: abrir la pantalla, escribir, cortar la red, tocar el botón. Misma causa que ADM-6 (la acción sin catch y no hay ningún error.tsx/global-error.tsx en apps/web/app).
+SE CAEN (2 veces cada una): 
+- Mensaje al negocio /cuenta/mensajes/sabor-dominicano «Enviar»: se pierde el mensaje. Chat.tsx:64.
+- Quitar seguro /cuenta/seguros «Quitar»: pantalla caída. Seguros.tsx (onYes sin catch).
+- Borrar dirección /cuenta/direcciones/{id} «Borrar»: pantalla caída. Editor.tsx:39.
+NO SE CAEN:
+- Guardar dirección (Editor.tsx:31), guardar seguro, guardar vehículo: avisan «No se pudo guardar. Revisa tu conexión.» y conservan lo escrito.
+- Quitar vehículo: avisa «No se pudo quitar. Recarga la página.» (recargar sin red no ayuda).
+- Guardar millaje: no se cae y conserva el número, pero dice «Revisa el millaje.» (culpa al dato; es la red). Vehiculos.tsx:47.
+- Panel: marcar feriado y contestar mensaje: «Sin conexión. No se guardó nada: lo que escribiste sigue aquí.» (bien).
+- Puerta: entrar al equipo con código: «No se pudo. Revisa tu señal.», conserva el código (bien).
+- Repartidor: «Desconectarme»: «No se pudo. Revisa tu señal.» (bien).
+Debería verse: el mismo aviso que ya usa el panel, con lo escrito en su sitio; y un error.tsx en español/inglés como red de seguridad. Repetido: las tres caídas, dos veces cada una desde cero.
+Código probable además (mismo patrón, no probado): cuenta/direcciones/Direcciones.tsx y mandao/Mandao.tsx (varias de sus 13 acciones sin catch).
+
+**Comprobación:** Comprobado en código el mensaje (Chat.tsx:64) y borrar dirección (Editor.tsx:39): sin atrapar el error. Quitar seguro, visto en pantalla. Es la misma clase que ADM-6.
+
+### POR-2 · Quitar la tarjeta de la que depende un plan del hogar o una renta apartada no avisa nada; la app la sigue mostrando como la que va a cobrar y la cobra igual · frena abrir
+
+Dónde: /cuenta/pagos, /plan/PL-6100, /renta/T-8100, teléfono, ES, vecino 5705558711, negocio hermanos-diaz (5705550233). Pasos: 1 empezar el plan «Mantenimiento de la casa» ($149/mes) con Visa 4242 2 apartar «Culebra de drenaje» con la misma 3 Mi cuenta › Pagos › Quitar (la hoja dice «Deja de salir al pagar. Lo que ya pagaste con ella no cambia») 4 llega el día del cobro (adelanté por SQL next_charge_on/next_visit_on de MI plan y corrí el barrido) 5 el negocio toca «La recogió». Se ve: ningún aviso al quitar; el plan sigue diciendo «$149 cada mes en tu VISA ·· 4242» y la renta «TARJETA VISA ·· 4242»; se cobraron $149 (plan) y $25 + $50 retenidos (renta) a la tarjeta en estado «removed», sin avisar de eso a nadie. Debería verse: al quitar, decir qué cobros dependen de ella y pedir otra (como ya hace con Pro, pago/acciones.ts:49-57), o al menos no cobrarla y avisar a las dos partes. OJO: medido con el simulador; con Stripe la tarjeta se desliga (detach) y lo esperable es que el cobro falle y la app diga «tu banco rechazó el cobro» (plan en pausa al tercero; renta sin poder entregarse en el mostrador). No verificado con Stripe. Código: apps/web/app/(app)/pago/acciones.ts:49-62 (solo mira subscriptions); apps/web/lib/planes.ts:~345-360 (cobra s.payment_method sin mirar payment_methods.status); apps/web/lib/rentas.ts (igual). El patrocinio sí lo mira (lib/patrocinio.ts:981-991, «la tarjeta ya no está guardada»). Repetido: dos cobros distintos (plan y renta).
+
+**Comprobación:** Comprobado en código: `quitarTarjeta` solo mira las suscripciones de Pro; planes.ts:342 y cobro-fuera.ts:226-234 cobran la tarjeta anotada en el plan sin mirar si sigue guardada. En la captura, el plan sigue diciendo «$149 cada mes en tu VISA ·· 4242». Con Stripe de verdad no está probado: allí lo esperable es que el cobro falle, y nadie avisó antes.
+
+### POR-3 · Buscar una palabra larga sin resultados desborda la pantalla y corta el título · menor
+
+Dónde: /buscar?q=supercalifragilisticoespialidosobarberiaquisqueya, teléfono (484 px en 390) y computadora (100 letras: 1604 en 1280), ES, sin sesión. Se ve: el «No encontramos «…»» se sale por los dos lados. Debería: partir la palabra o recortarla con puntos. Código probable: título del estado vacío en apps/web/app/(app)/buscar/ (falta overflow-wrap:anywhere). Repetido: dos palabras distintas, teléfono y computadora.
+
+**Comprobación:** Solo visto en pantalla.
+
+**Amplía lo ya anotado, en las apelaciones de eventos:**
+- TAR-3 pasa también al organizador: tras levantar su bloqueo, el aviso lleva a «No encontramos este aviso».
+- ADM-4 pasa también con organizadores: «Permitir publicar» levanta el bloqueo y deja la apelación abierta (evt-revision.ts:125 no la toca). Visto una vez y comprobado en el código.
+- Con la apelación ya enviada, el panel del organizador seguía mostrando «Apelar». Visto una sola vez, sin comprobar.
+
 ## Las demás categorías, en inglés y computadora (en curso)
 
 ### CAT-1 · En computadora, tocar un servicio de la lista no lo elige: solo se reservan los 2 de la tarjeta de la derecha · frena abrir
