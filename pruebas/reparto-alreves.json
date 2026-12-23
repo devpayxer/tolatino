@@ -192,6 +192,7 @@
   "alrevesAutoE2": 5,
   "alrevesAutoE3": 2,
   "alrevesAvisaAlCache": 1,
+  "alrevesAvisoNegocioSeFue": 14,
   "alrevesAvisoPorReferencia": 24,
   "alrevesAvisosComunidad": 2,
   "alrevesBarridoTodo": 1,
@@ -220,6 +221,7 @@
   "alrevesCiFuentesExternas": 5,
   "alrevesCiPreparacion": 4,
   "alrevesCitaCierraConTotal": 8,
+  "alrevesCitaDelNegocio": 7,
   "alrevesCobradoSoloSiQuedo": 1,
   "alrevesCobrarAhoraSinPerdida": 22,
   "alrevesCodigoBloqueado": 5,
@@ -291,6 +293,7 @@
   "alrevesLlaveSinTexto": 49,
   "alrevesLugarCarro": 16,
   "alrevesMandaoCliente": 14,
+  "alrevesMarcasDelCatalogo": 21,
   "alrevesMensajesAdmin": 3,
   "alrevesMercRep": 10,
   "alrevesMigracionesEscala": 18,
@@ -311,6 +314,7 @@
   "alrevesPeriodoPro": 8,
   "alrevesPermPanel": 12,
   "alrevesPierdeParcial": 1,
+  "alrevesPlanSoloMensual": 4,
   "alrevesPlazoUnaVez": 12,
   "alrevesPortadaCategoria": 3,
   "alrevesPrecioVisto": 6,
@@ -372,7 +376,6 @@
   "seguro9z": 0,
   "textos": 15,
   "tub9b": 1,
-  "zip9tpartes": 5,
-  "alrevesMarcasDelCatalogo": 21
+  "zip9tpartes": 5
  }
 }

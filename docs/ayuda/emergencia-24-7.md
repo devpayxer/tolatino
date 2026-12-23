@@ -16,6 +16,7 @@ Hoy (arriba, en rojo) y el detalle de la emergencia. Versión: 23 dic 2026. Audi
 - **Llama directo.** Si ningún Pro llega, si nadie aceptó o si llegaste al tope del día, te enseñamos hasta 5 negocios que atienden 24/7, hacen ese
   trabajo y llegan a tu casa, del más cerca al más lejos, con su teléfono. **Llamas tú**: a ellos no les mandamos nada, ni tu dirección. El precio y
   cuánto tardan te lo dicen por teléfono. Vale igual para el auxilio en carretera, desde donde está tu carro.
+  Si ningún Pro llega, en el teléfono el botón de abajo dice **Ver a quién llamar** y te lleva a esa lista.
 
 ### Para el negocio
 - La emergencia sale **arriba en Hoy, en rojo**, con cuántos minutos quedan, y te llega por SMS. «Ver y aceptar» muestra qué
@@ -59,6 +60,7 @@ cualquiera con 24 h, teléfono y ubicación que haga ese trabajo y llegue.
 - **Call directly.** If no Pro can reach you, if nobody accepted or if you reached the daily limit, we show you up to 5 businesses that are on call 24/7,
   do that job and reach your home, closest first, with their phone. **You make the call**: we send them nothing, not even your address. They tell you
   the price and how long they take over the phone. It works the same for roadside help, from where your car is.
+  If no Pro can reach you, on your phone the bottom button says **See who to call** and takes you to that list.
 
 #### For the business
 - The emergency shows **at the top of Today, in red**, with how many minutes are left, and it reaches you by SMS. «View and accept» shows what is
