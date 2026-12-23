@@ -124,7 +124,7 @@ export type ClaveConfig =
   | "act_mediana_n" | "act_mediana_resp" // E-3 · «Tu actividad por servicio»: negocios y respuestas mínimos de la mediana de la ciudad (0515)
   | "ana_auto_min" // E-2 · Analítica de Auto por subcategoría: el mínimo de casos por cifra (0512; Configuración › Hogar y Auto)
   // 22 dic · las salidas de una cita confirmada (0583, lib/citas-salidas.ts)
-  | "cita_nollego_min" | "cita_sinmarcar_h" | "cita_camino_min"
+  | "cita_nollego_min" | "cita_sinmarcar_h" | "plan_sinhecha_h" | "cita_camino_min"
   | "cita_prop_h" // 23 dic · cuánto tiene el cliente para contestar la hora que le propone el negocio (0594)
   | "veh_recordatorios" | "veh_int_aceite_m" | "veh_int_aceite_mi" | "veh_int_rot_m" | "veh_int_rot_mi" | "veh_int_insp_m" | "veh_recordatorio_hora"
   // C-2a · cotizar a hasta 3 en Auto y preguntar por una pieza: topes, plazos e interruptores (0494; Configuración › Hogar y Auto)

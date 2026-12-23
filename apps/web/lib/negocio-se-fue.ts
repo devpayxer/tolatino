@@ -10,9 +10,9 @@ import type { Bi } from "./partes-vivas";
    - Lo aceptado se cumple: nada de esto cancela, cobra ni devuelve. Si el negocio vuelve, la franja se quita sola.
    Guardián avisoNegocioSeFue; lo que pasa de verdad, pruebas/e2e/negocio-se-fue.cjs. */
 
-const RUTA: Record<string, string> = { appointment: "/cita", table: "/reserva", order: "/pedido", market_order: "/mercado", hold: "/apartado", party: "/fiesta", trip: "/viaje", night: "/noche", visit: "/vis",
+export const RUTA: Record<string, string> = { appointment: "/cita", table: "/reserva", order: "/pedido", market_order: "/mercado", hold: "/apartado", party: "/fiesta", trip: "/viaje", night: "/noche", visit: "/vis",
   private_event: "/privado", rental: "/renta", enrollment: "/insc", tickets: "/eventos/orden", plan: "/plan", request: "/pre" };
-const NOMBRE: Record<string, Bi> = { appointment: { es: "Cita", en: "Appointment" }, table: { es: "Reservación", en: "Reservation" }, order: { es: "Pedido", en: "Order" }, market_order: { es: "Pedido del mercado", en: "Market order" },
+export const NOMBRE: Record<string, Bi> = { appointment: { es: "Cita", en: "Appointment" }, table: { es: "Reservación", en: "Reservation" }, order: { es: "Pedido", en: "Order" }, market_order: { es: "Pedido del mercado", en: "Market order" },
   hold: { es: "Apartado", en: "Hold" }, party: { es: "Fiesta", en: "Party" }, trip: { es: "Viaje", en: "Trip" }, night: { es: "Tu noche", en: "Your night" }, visit: { es: "Visita", en: "Visit" }, private_event: { es: "Evento privado", en: "Private event" },
   rental: { es: "Renta", en: "Rental" }, enrollment: { es: "Inscripción", en: "Enrollment" }, tickets: { es: "Orden de boletos", en: "Ticket order" }, plan: { es: "Plan", en: "Plan" }, request: { es: "Solicitud", en: "Request" } };
 
