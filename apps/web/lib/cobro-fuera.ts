@@ -3,6 +3,7 @@ import type { PoolClient } from "pg";
 import { db, tx } from "./db";
 import { HORAS_LLAVE_STRIPE as HORAS_LLAVE, soltarSuelta, SUELTA_ESPERA_MIN, type ContextoSuelta, type Suelta } from "./cobros";
 import { pasarela } from "./pagos/pasarela";
+import { tarjetaParaCobrar } from "./tarjeta-viva";
 
 /* 9t4 (21 nov) · Los cobros con la tarjeta guardada que To'Latino hace sin la persona delante: el plan del Hogar cada mes (lib/planes.ts), la renta al
    recoger, «un día más» y los días tarde (lib/rentas.ts), y la renovación sola de un patrocinio (lib/patrocinio.ts, lib/patrocinio-evento.ts). Una
@@ -216,6 +217,9 @@ export async function terminarCobro(a: Intencion, cerrar?: (c: PoolClient, r: { 
   if (a.st === "failed") return { ok: false, codigo: "ya_rechazado", msg: YA_RECHAZADO };
   // 9t5 · Pasadas HORAS_LLAVE nunca va a la pasarela con su llave: se cierra con lo que contestó la consulta (o sigue en camino con su alerta).
   if (a.vieja) return terminarVieja(a, cerrar);
+  // 23 dic (TAR-1) · La primera vez que sale, la tarjeta sigue guardada; si no, es un «no» como el del banco (la conducta de cada flujo). Va
+  // ANTES de anotar que se manda: si esta pregunta se cae, la intención no queda como mandada sin haber salido.
+  const viva = a.enviada ? { ok: true as const } : await tarjetaParaCobrar(a.payer, a.pm);
   // Se anota que se manda ANTES de la llamada (en su propia sentencia): si el proceso muere después, nadie la suelta como «nunca mandada». 9t5 · Con el dato
   // buscable (gateway_ref) en la MISMA sentencia, solo la primera vez: un reintento de una intención que salió sin él va sin él (la misma llave con otros
   // parámetros, Stripe la rechaza), y esa nunca se da por «no llegó».
@@ -230,7 +234,7 @@ export async function terminarCobro(a: Intencion, cerrar?: (c: PoolClient, r: { 
   const caida = { ok: false as const, codigo: "error", mensaje: EN_CAMINO };
   // 29 nov (0247) · La renovación sola de un patrocinio (cobro directo, sin destino) también ofrece verificar: con quien la paga y su base («-cobro»).
   const vk = o.verif?.kind ?? "renta";
-  const r: R = a.destino
+  const r: R = !viva.ok ? viva : a.destino
     ? await pasarela.cobrarFuera({ centavos: a.monto, comision: a.fee, destino: a.destino, pm: a.pm, cliente, idem: a.idem, meta,
         ...(o.verif && vk !== "patrocinio" ? { usuario: o.verif.usuario, verif: { kind: vk, op: o.verif.op!, base: o.verif.base, que: o.verif.que, minutos: o.verif.minutos } } : {}) }).catch(() => caida)
     : await pasarela.cobrarDirecto({ centavos: a.monto, pm: a.pm, cliente, idem: a.idem, meta,

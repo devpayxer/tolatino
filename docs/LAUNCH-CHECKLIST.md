@@ -2497,3 +2497,4 @@ Lo diferido de la tanda del 11-12 dic. «Ref.» son los identificadores tal como
 - [ ] **→ 9b** · **Doctores** (23 dic): las filas de `health_settings` que ya tenían $85 no se tocaron: hoy son solo de ejemplo.
 - [ ] **→ 9b** · **Super Admin, Auditoría** (23 dic): enseña solo las 50 últimas filas, sin filtro por acción ni persona.
 - [ ] **→ 9b** · **Avisos después de contestar** (23 dic): no se repiten si el servidor cae de golpe en ese instante; garantizarlo pide una tabla de pendientes.
+- [ ] **→ 9b** · **Seguridad · S-65** (el detalle está en el documento privado del fundador: el repositorio es público; decisión CE, 14 dic).

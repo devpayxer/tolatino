@@ -20,6 +20,7 @@ import { FRANJAS, taparNumeros } from "./visitas-inm-comun";
 import { pasarela } from "./pagos/pasarela";
 import { bancoPide } from "./pagos/verificacion";
 import { precioCambio } from "./total-servicio";
+import { tarjetaParaCobrar } from "./tarjeta-viva";
 
 /* Inscribirse en un curso, programa o membresía (Fase 4 · 4ee · fase4-edu-ninos-deporte.md §3 y §4ee · neg-edu-flow.js).
    - Una inscripción es una operación `enrollment` (I-4101…). Lo que importa se COPIA al enviar (precio, matrícula, plan, certificado,
@@ -268,6 +269,8 @@ export async function inscribirme(userId: string, negocio: string, f: InscIn, en
       const pm = typeof f.pm === "string" && /^pm_[A-Za-z0-9_]{3,200}$/.test(f.pm) ? f.pm : null;
       if (!pm) { await c.query("rollback"); return no("Elige la tarjeta para la matrícula.", "Choose the card for the registration fee.", { tarjeta: true }); }
       fee = Math.min(await comision(c, "insc", mat), mat);
+      const tv = await tarjetaParaCobrar(userId, pm);
+      if (!tv.ok) { await c.query("rollback"); return no(tv.mensaje.es, tv.mensaje.en); }
       const cliente = await pasarela.cliente(userId, pm).catch(() => null);
       ret = await pasarela.retener({ centavos: mat, comision: fee, destino: x.cuenta!, pm, cliente, idem: `insc-${f.clave}-${pm.slice(-24)}`, usuario: { id: userId, negocio: x.id, ciudad: x.city }, meta: { enrollment: numero, business_id: x.id } });
       if (!ret.ok) { await c.query("rollback"); return no("Tu tarjeta fue rechazada. No se cobró nada.", "Your card was declined. Nothing was charged.", { tarjeta: true }); }

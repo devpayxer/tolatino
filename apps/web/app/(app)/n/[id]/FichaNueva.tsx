@@ -11,6 +11,7 @@
      sección; la tarjeta de reservar se queda pegada a la derecha.
    · Pestañas en este orden y solo si hay contenido: Resumen · Novedades · lo que vende · equipo · Reseñas · Eventos · Jobs ·
      Horario · Antes de ir · Relacionados. Un dato que falta se omite (nunca «undefined» ni «null»). */
+import { conRed } from "@/lib/con-red";
 import * as UI from "@tolatino/ui";
 import { PestanasFicha } from "@tolatino/ui";
 import { useRouter } from "next/navigation";
@@ -264,7 +265,7 @@ export function FichaNueva({ f: f0, t, svc, menu, rsv, ofi, salud, prof, merc, f
   const compartir = async () => { contarToque(f.id, "share", "ficha"); if ((await compartirNativo({ titulo: f.nombre, url: location.href })) === "copiado") avisar(E2("Enlace copiado", "Link copied")); };
   const guardar = async () => {
     const antes = guardado; setGuardado(!antes);
-    const r = await guardarNegocio(f.id);
+    const r = await conRed(() => guardarNegocio(f.id));
     if (r.ok) { setGuardado(!!r.on); avisar(r.on ? E2("Guardado en tus negocios", "Saved to your places") : E2("Quitado de guardados", "Removed from saved")); return; }
     setGuardado(antes);
     if ("entrar" in r && r.entrar) router.push(`/entrar?volver=${encodeURIComponent(location.pathname)}`);

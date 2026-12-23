@@ -3,6 +3,7 @@
    selector de idioma de quien usa el admin (cookie tl_lang, la misma del botón ES/EN de la web). El Super Admin se escribe en español primero; esta
    sección ya sale en los dos idiomas (los demás módulos del admin siguen en español: LAUNCH «Super Admin en inglés»). */
 import { fechaCasa, fechaConSigla } from "@/lib/zona";
+import { conRed } from "@/lib/con-red";
 import { refrescar } from "@/lib/nativo/senal";
 import { PanelBloques, type PanelBloqueT as Bloque } from "@tolatino/ui";
 import type { AppRouterInstance } from "next/dist/shared/lib/app-router-context.shared-runtime";
@@ -24,8 +25,8 @@ export function pestanas(l: L, activa: Pestana, router: AppRouterInstance): Bloq
 /* El selector de idioma del admin: guarda la cookie y recarga. */
 export function selectorIdioma(l: L, router: AppRouterInstance): Bloque {
   const { E2 } = par(l);
-  return { type: "chips", k: E2("IDIOMA DEL ADMIN", "ADMIN LANGUAGE"), items: [{ l: "Español", v: l === "es" ? "selected" : "filter", onClick: async () => { await idiomaAdmin("es"); refrescar(router); } },
-    { l: "English", v: l === "en" ? "selected" : "filter", onClick: async () => { await idiomaAdmin("en"); refrescar(router); } }] };
+  return { type: "chips", k: E2("IDIOMA DEL ADMIN", "ADMIN LANGUAGE"), items: [{ l: "Español", v: l === "es" ? "selected" : "filter", onClick: async () => { await conRed(() => idiomaAdmin("es")); refrescar(router); } },
+    { l: "English", v: l === "en" ? "selected" : "filter", onClick: async () => { await conRed(() => idiomaAdmin("en")); refrescar(router); } }] };
 }
 
 const CUANDO: Intl.DateTimeFormatOptions = { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" };

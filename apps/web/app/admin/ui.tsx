@@ -6,6 +6,7 @@ import * as UI from "@tolatino/ui";
 import { usePathname, useRouter } from "next/navigation";
 import { useActionState, useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
 import type { Resultado } from "./acciones";
+import { conRedAdm } from "@/lib/con-red";
 import { tomarSiguiente } from "./acciones-colas";
 import { elegirCiudad } from "./acciones";
 import { tec } from "@/lib/tec";
@@ -79,7 +80,7 @@ export function Shell({ yo, grupos, casos, ciudades = [], vista = null, lang = "
       <div className="mx-auto flex w-full max-w-[1440px] gap-6 px-4 pb-16 pt-4 lg:px-6">
         {desk && (
           <aside className="sticky top-[76px] h-[calc(100dvh-92px)] w-[232px] flex-none overflow-y-auto">
-            <A.AdminNav groups={navGroups} onTakeNext={casos.tomar ? () => void tomarSiguiente().then((r) => { if (r.ok && r.caso) router.push(`/admin/colas?caso=${r.caso}`); else router.push("/admin/colas?f=sin"); }) : undefined} />
+            <A.AdminNav groups={navGroups} takeNextLabel={E2("Tomar siguiente", "Take next")} onTakeNext={casos.tomar ? () => void tomarSiguiente().then((r) => { if (r.ok && r.caso) router.push(`/admin/colas?caso=${r.caso}`); else router.push("/admin/colas?f=sin"); }) : undefined} />
           </aside>
         )}
         <main className="flex min-w-0 flex-1 flex-col gap-5 pb-[84px] lg:pb-0">{children}</main>
@@ -156,7 +157,7 @@ export function ConMotivo({
   const { E2 } = useE2();
   const [abierto, setAbierto] = useState(false);
   const [motivo, setMotivo] = useState("");
-  const [estado, enviar, pendiente] = useActionState(accion, null);
+  const [estado, enviar, pendiente] = useActionState((p: Resultado | null, f: FormData) => conRedAdm(() => accion(p, f), E2("", "x") === "x"), null);
   const formRef = useRef<HTMLFormElement>(null);
   useEffect(() => {
     if (estado?.ok) { setAbierto(false); setMotivo(""); }

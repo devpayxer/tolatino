@@ -31,7 +31,7 @@ export type FilaTx = { /* A-1 · el equipo puede cancelarlo: aceptado y sin sali
   pago: string | null; devuelto: number; comision: number; tarjeta: string | null; pid: string | null; disputa: string | null;
   servicio: number; // BO · cargo de servicio + pedido pequeño del cliente (congelado al pedir; de To'Latino; no es comisión del negocio)
   alc: boolean; alcId: string | null; // 9al-7 · lleva alcohol y el resultado de la última revisión de identificación (nunca la foto ni la fecha de nacimiento)
-  cup: { code: string; c: number } | null; // 9n-21 · cupón para seguidores
+  cup: { code: string | null; c: number } | null; // 9n-21 · cupón para seguidores
   rep: string | null; // 9n · el repartidor que lleva (o llevó) el envío del mercado
   enPersona: { falta: number; como: import("./pago-local").ComoPago | null } | null; // 22 dic (D5) · una cita cerrada con algo que se paga en persona, y cómo dijo el negocio que le pagaron
   // 4d: estimado de Auto y Hogar (versiones, aprobado, cobrado en la app y retenciones que no se pudieron renovar).
@@ -131,7 +131,7 @@ export async function listaTx(s: Staff, f: FiltrosTx) {
                 where pa.operation_id = o.id and pa.kind = 'plan' order by pa.created_at desc limit 1)) end as banco,
               case when o.kind = 'appointment' and b.category_id = 'NEG-AUTO' then (select x.name->>'es' from subcategories x where x.id = ${SUB_TX}) end as "subEs",
               case when o.kind = 'appointment' and b.category_id = 'NEG-AUTO' then (select x.name->>'en' from subcategories x where x.id = ${SUB_TX}) end as "subEn",
-              case when o.discount_cents > 0 then jsonb_build_object('code', (select bp.coupon_code from business_posts bp where bp.id = o.coupon_post_id), 'c', o.discount_cents) end as cup,
+              case when o.discount_cents > 0 then jsonb_build_object('code', coalesce((select bp.coupon_code from business_posts bp where bp.id = o.coupon_post_id), (select d.code from ticket_holds h join discount_codes d on d.id = h.code_id where o.kind = 'tickets' and h.operation_id = o.id order by h.id limit 1)), 'c', o.discount_cents) end as cup,
               case when o.details->>'rubro' = 'salud' then null else o.details->'svc'->>'es' end as svc, coalesce(o.deposit_cents, 0) as dep,
               coalesce(o.details->>'gratis' = 'true', false) as gratis, o.details->>'rubro' as rub, case when o.details->>'rubro' = 'salud' and coalesce(o.details->'seguro'->>'kind', 'none') <> 'none' then (o.details->'seguro'->>'acepta')::boolean end as "segOk",
               case when o.details->>'rubro' = 'pro' then (select t.total_cents from written_totals t where t.operation_id = o.id order by t.version desc limit 1) end as "proTot",

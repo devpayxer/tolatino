@@ -31,6 +31,7 @@ Admin (todo) · Ciudad manager · Verificador · Moderador de contenido · Sopor
 | Un rol abre una sección sin permiso | Vuelve al Inicio del admin con el aviso «Tu rol no tiene permiso para eso». |
 | Se agrega un teléfono sin cuenta | «La persona tiene que crear su cuenta primero». |
 | Se cierra una sesión | La persona tiene que volver a entrar con su teléfono en ese dispositivo. |
+| Tu sesión vence mientras escribes algo en el Super Admin | «Tu sesión terminó y no se guardó nada…» Lo escrito sigue ahí: entra otra vez en otra pestaña y vuelve a tocar. Si abres una página del Super Admin sin sesión, entras y vuelves a esa misma página. |
 
 ## Lo que falta en el Super Admin
 <!-- solo-equipo -->
@@ -63,6 +64,8 @@ Admin (everything) · City manager · Verifier · Content moderator · Support �
 Someone without a role opens `/admin`: «This area is for the To'Latino team». A role opens a section it has no permission for: back
 to the admin home with «Your role does not have permission for that». Adding a phone with no account: «The person has to create
 their account first». A closed session means the person signs in again with their phone on that device.
+If your session ends while you are typing in the Super Admin: «Your session ended and nothing was saved…» What you typed stays: sign in again in another
+tab and tap again. If you open a Super Admin page without a session, you sign in and go back to that same page.
 
 ### What is still missing in the Super Admin
 <!-- solo-equipo -->

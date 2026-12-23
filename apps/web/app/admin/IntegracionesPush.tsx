@@ -4,6 +4,7 @@
    la cola, lo de las últimas 24 h, los errores agrupados por código, los límites (Configuración › Apps, con motivo) y «Mandar un push de prueba a
    mi teléfono». Sin personas. */
 import { fechaCasa } from "@/lib/zona";
+import { conRedAdm } from "@/lib/con-red";
 import { refrescar } from "@/lib/nativo/senal";
 import { PanelBloques, type PanelBloqueT as Bloque, type PanelFila as Fila } from "@tolatino/ui";
 import { useRouter } from "next/navigation";
@@ -67,6 +68,6 @@ export function IntegracionesPush({ d, admin }: { d: EstadoPushAdmin; admin: boo
     ...(admin ? { acts: [{ l: E2("Cambiar", "Change"), icon: "edit", onClick: () => setConf({ titulo: bi(k.label), cta: E2("Guardar", "Save"), sub: E2(`Ahora: ${k.v.toLocaleString("en-US")} ${bi(k.unidad)}. Entre ${k.min.toLocaleString("en-US")} y ${k.max.toLocaleString("en-US")}.`, `Now: ${k.v.toLocaleString("en-US")} ${bi(k.unidad)}. Between ${k.min.toLocaleString("en-US")} and ${k.max.toLocaleString("en-US")}.`),
       valor: { k: bi(k.unidad).toUpperCase(), ini: String(k.v), max: 6 }, plantillas: [E2("Ajuste por volumen", "Volume adjustment"), E2("Volver al de fábrica", "Back to default")], nota: "interna", hacer: (m, _e, v) => pushConfig(k.key, v, m) }) }] } : {}),
   })) });
-  B.push({ type: "acts", items: [{ l: pend ? E2("Mandando…", "Sending…") : E2("Mandar un push de prueba a mi teléfono", "Send a test push to my phone"), v: "primary", icon: "bell", off: pend, onClick: () => start(async () => { const r = await pushProbar(); setToast(r.mensaje ?? ""); refrescar(router); }) }] });
+  B.push({ type: "acts", items: [{ l: pend ? E2("Mandando…", "Sending…") : E2("Mandar un push de prueba a mi teléfono", "Send a test push to my phone"), v: "primary", icon: "bell", off: pend, onClick: () => start(async () => { const r = await conRedAdm(() => pushProbar(), E2("", "x") === "x"); setToast(r.mensaje ?? ""); refrescar(router); }) }] });
   return <div style={{ display: "flex", flexDirection: "column", gap: 14 }}><PanelBloques bloques={B} h1={desk ? 26 : 22} /><Toast t={toast} desk={desk} /></div>;
 }

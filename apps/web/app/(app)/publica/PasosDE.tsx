@@ -93,7 +93,7 @@ export function PasoE1({ d, up, es, ciudad, tz, irA }: { d: Borrador; up: Up; es
   const [hostQ, setHostQ] = useState(""), [hosts, setHosts] = useState<{ id: string; name: string; addr: string; foto: string | null }[]>([]);
   const [abierto, setAbierto] = useState(-1);
   const rento = op === "rento";
-  useEffect(() => { if (!rento || d.join || d.joinName) return; let vivo = true; const t = setTimeout(() => anfitriones(hostQ, d.cat).then((h) => { if (vivo) setHosts(h); }), 180); return () => { vivo = false; clearTimeout(t); }; }, [rento, hostQ, d.cat, d.join, d.joinName]);
+  useEffect(() => { if (!rento || d.join || d.joinName) return; let vivo = true; const t = setTimeout(() => anfitriones(hostQ, d.cat).then((h) => { if (vivo) setHosts(h); }).catch(() => undefined), 180); return () => { vivo = false; clearTimeout(t); }; }, [rento, hostQ, d.cat, d.join, d.joinName]);
   if (!f) return null;
   const opF = Fl.opFrom(d.cat, d.own), OPS = (f.ops || null) as { v: string; icon: string; t: string[]; s: string[] }[] | null;
   let hasOps = !!OPS && !opF && !(d.cat === "NEG-BELL" && rento);

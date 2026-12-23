@@ -470,8 +470,8 @@ export async function barrerEncuestas() {
     const total = p.conteo.reduce((a, x) => a + x, 0), pc = porcentajes(p.conteo), max = Math.max(0, ...p.conteo);
     const gana = p.opts.filter((_, i) => total && p.conteo[i] === max);
     const res = (es: boolean) => !total ? (es ? "Nadie votó." : "Nobody voted.")
-      : gana.length > 1 ? (es ? `Empate entre ${gana.map((g) => `«${g}»`).join(" y ")}, de ${total} votos.` : `Tie between ${gana.map((g) => `«${g}»`).join(" and ")}, of ${total} votes.`)
-      : (es ? `Ganó «${gana[0]}» con ${pc[p.conteo.indexOf(max)]}% de ${total} votos.` : `«${gana[0]}» won with ${pc[p.conteo.indexOf(max)]}% of ${total} votes.`);
+      : gana.length > 1 ? (es ? `Empate entre ${gana.map((g) => `«${g}»`).join(" y ")}, de ${total} ${total === 1 ? "voto" : "votos"}.` : `Tie between ${gana.map((g) => `«${g}»`).join(" and ")}, of ${total} ${total === 1 ? "vote" : "votes"}.`)
+      : (es ? `Ganó «${gana[0]}» con ${pc[p.conteo.indexOf(max)]}% de ${total} ${total === 1 ? "voto" : "votos"}.` : `«${gana[0]}» won with ${pc[p.conteo.indexOf(max)]}% of ${total} ${total === 1 ? "vote" : "votes"}.`);
     // Quienes votaron (sin quien tenga un bloqueo con quien la publicó: el aviso trae su texto).
     const quienes = (await db().query<{ u: string }>(`select v.user_id::text as u from com_poll_votes v where v.post_id = $1::bigint and ${sinBloqueos("$2::uuid", "v.user_id")}`, [p.id, p.autor])).rows.map((x) => x.u);
     const texto = p.body.slice(0, 60);

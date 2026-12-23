@@ -10,7 +10,7 @@ import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { PanelBloques, type PanelBloqueT as Bloque } from "@tolatino/ui";
 import { useRouter } from "next/navigation";
-import { useRef, useState, type ComponentType } from "react";
+import { useEffect, useRef, useState, type ComponentType } from "react";
 import type { DatosCadenas, CadenaAdm, VersionCadena } from "@/lib/cms-admin";
 import { cadenaEditar, cadenaEstado, cadenaIngles, cadenaVolver } from "./acciones-textos";
 import type { ResAdm } from "./acciones-colas";
@@ -29,6 +29,7 @@ export function TextosCadenas({ d, l, q, pantalla, estado, desde, historia, edit
   const { E2 } = par(l), cuando = cuandoL(l);
   const router = useRouter(), w = useAncho(), desk = w >= 1024;
   const [conf, setConf] = useState<(Confirmar & { cad?: CadenaAdm; editando?: boolean }) | null>(null), [toast, setToast] = useToast(), [v, setV] = useState(q);
+  useEffect(() => setV(q), [q]); // ADM-14 · la caja sigue a la búsqueda de la dirección (volver atrás)
   const [es, setEs] = useState(""), [en, setEn] = useState("");
   const ed = useRef({ es: "", en: "" }); ed.current = { es, en };
   const hecho = (r: ResAdm) => { setToast(r.mensaje ?? E2("Listo.", "Done.")); setConf(null); refrescar(router); };

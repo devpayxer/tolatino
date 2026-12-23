@@ -1,11 +1,12 @@
 import "server-only";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import type { PoolClient } from "pg";
 import { codigoDeArranqueValido } from "./arranque";
 import { ipCliente, yo, type Yo } from "./cuenta";
 import { db, tx } from "./db";
 import { estadoDosPasos, type Dos } from "./equipo/dos-pasos";
+import { entrarYVolver, RUTA_ADMIN, SESION_TERMINO } from "./sesion-termino";
 
 /* Super Admin: quién es del equipo, qué puede hacer y el rastro de cada acción.
    Regla: el permiso se revisa SIEMPRE aquí (servidor). La pantalla solo esconde lo que no puedes. */
@@ -45,10 +46,18 @@ async function filaEquipo(u: Yo): Promise<Staff | null> {
 
 }
 
+/* ADM-11 · La sesión del equipo venció a media acción, con una pantalla de /admin abierta. Ni se cambia de pantalla (se perdía lo escrito) ni se dice «tu rol no puede»
+   (no es verdad): falla con su marca, antes de tocar nada, y conRed (lib/con-red.ts) lo dice. Fuera de /admin, al abrir una página y en los dos pasos, sigue como siempre. */
+async function cortarAccion(u: Yo | null): Promise<void> {
+  const h = await headers(), ruta = h.get(RUTA_ADMIN);
+  if (!h.has("next-action") || !ruta || /^\/admin\/dos-pasos(\W|$)/.test(ruta)) return;
+  if (!u || ((await estadoDosPasos(u)).estado !== "ok" && (await filaEquipo(u)))) throw Object.assign(new Error("La sesión del equipo terminó"), { digest: SESION_TERMINO });
+}
 /* 9j · Del equipo Y con el segundo factor dado en ESTA sesión (lib/equipo/dos-pasos.ts): sin eso, null (ninguna pantalla, acción ni ruta del
    Super Admin abre; guardián equipoConDosPasos). */
 export async function staff(): Promise<Staff | null> {
   const u = await yo();
+  await cortarAccion(u);
   if (!u) return null;
   const s = await filaEquipo(u);
   if (!s) return null;
@@ -68,7 +77,8 @@ export async function miembroEquipo(): Promise<{ staff: Staff; dos: Dos } | null
 /* Sin cuenta → a entrar. Sin permiso → al inicio del admin con aviso (nunca un error en pantalla). */
 export async function requerir(seccion: string, accion: Accion = "ver"): Promise<Staff> {
   const m = await miembroEquipo();
-  if (!m) redirect("/entrar");
+  if (!m || m.dos.estado !== "ok") await cortarAccion(await yo());
+  if (!m) redirect(entrarYVolver((await headers()).get(RUTA_ADMIN)));
   // 9j · Del equipo pero sin el segundo factor de esta sesión: a la pantalla de los dos pasos (nunca a la sección).
   if (m.dos.estado !== "ok") redirect("/admin/dos-pasos");
   const s = m.staff;

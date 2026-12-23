@@ -12,7 +12,7 @@ import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { PanelBloques, type PanelBloqueT as Bloque } from "@tolatino/ui";
 import { useRouter } from "next/navigation";
-import { useState, type ComponentType } from "react";
+import { useEffect, useState, type ComponentType } from "react";
 import type { DatosCompaAdmin, FichaConv, ResumenCompa } from "@/lib/compa/admin-compa";
 import type { DatosCanales, Simulado } from "@/lib/compa/canales";
 import type { AutoNegocio } from "@/lib/compa/respuesta-auto";
@@ -78,6 +78,7 @@ export function ElCompaAdmin({ d, tab, uso, res, canal = null, buscar = null, an
   const en = E2("", "x") === "x", cuando = (iso: string | null) => cuandoL(iso, en);
   const { NIVEL, CANAL, RESULTADO, MOTIVO, MARCA, SUP, RES_E, SAL, MODO, ACC_T, ACC_E, MOTOR, ACCION } = mapas(E2);
   const [conf, setConf] = useState<Confirmar | null>(null), [toast, setToast] = useToast(), [q, setQ] = useState(buscar ?? "");
+  useEffect(() => setQ(buscar ?? ""), [buscar]); // ADM-14 · la caja sigue a la búsqueda de la dirección (volver atrás)
   const [sim, setSim] = useState<{ num: string; tel: string; txt: string; res: Simulado | null; busy: boolean }>({ num: canales?.numeros[0]?.id ?? "", tel: "", txt: "", res: null, busy: false });
   const hecho = (r: ResAdm) => { setToast(r.mensaje ?? E2("Listo.", "Done.")); setConf(null); refrescar(router); };
   const ir = (p: { tab?: string; uso?: string | null; res?: string | null; canal?: string | null; buscar?: string | null; antes?: string | null; cp?: string | null; ns?: string | null }) => {
@@ -146,7 +147,7 @@ export function ElCompaAdmin({ d, tab, uso, res, canal = null, buscar = null, an
     nota: "persona", hacer: (m, e, v) => compaPausarEn("business", v, e === "todo" ? "" : e ?? "", m) });
   const levantar = (id: string, nombre: string) => !cambiar ? sinPermiso() : setConf({ titulo: E2(`Levantar la pausa · ${nombre}`, `Lift the pause · ${nombre}`), cta: E2("Levantar", "Lift"), sub: E2("El Compa vuelve a contestar ahí.", "El Compa replies there again."),
     plantillas: [E2("Revisado: ya está bien.", "Reviewed: it’s fine now."), E2("Fin del mantenimiento.", "Maintenance done.")], nota: "interna", hacer: (m) => compaLevantar(id, m) });
-  const tope = () => !cambiar ? sinPermiso() : setConf({ titulo: E2("Cambiar el tope del mes", "Change the monthly cap"), cta: E2("Guardar el tope", "Save the cap"), valor: { k: E2("TOPE AL MES (EN DÓLARES)", "MONTHLY CAP (IN DOLLARS)"), ini: (g.tope / 100).toFixed(0), max: 9 },
+  const tope = () => !cambiar ? sinPermiso() : setConf({ titulo: E2("Cambiar el tope del mes", "Change the monthly cap"), cta: E2("Guardar el tope", "Save the cap"), valor: { k: E2("TOPE AL MES (EN DÓLARES)", "MONTHLY CAP (IN DOLLARS)"), dinero: true, ini: (g.tope / 100).toFixed(0), max: 9 },
     sub: E2(`Hoy: ${plata(g.tope)} al mes (gastado ${plata(g.gastado)}). Al tope, El Compa contesta con reglas fijas y ofrece «Con una persona». Entre $0 y $10,000. Queda en la auditoría.`, `Now: ${plata(g.tope)} a month (spent ${plata(g.gastado)}). At the cap, El Compa replies with fixed rules and offers “With a person”. Between $0 and $10,000. It stays in the audit log.`),
     plantillas: [E2("Más vecinos usan El Compa.", "More neighbors use El Compa."), E2("Bajar el gasto este mes.", "Lower spending this month.")], nota: "interna", hacer: (m, _e, v) => compaTope(v, m) });
 
