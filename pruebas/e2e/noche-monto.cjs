@@ -51,6 +51,7 @@ const accion = async (p, nombre, args) => {
     await llegar(a, IT); await llegar(b, IT);
     pon(IT, 25000, 8000); await enviar(a);
     ok(await espera(async () => /El precio cambió: ahora el total es \$290\.00, lo que se paga ahora es \$80\.00/.test(await texto(a))), 'subió: lo dice con el total y el depósito de ahora');
+    ok(await espera(() => a.evaluate(() => [...document.querySelectorAll('[data-pieza="error-envio"]')].some((e) => { const r = e.getBoundingClientRect(); return e.offsetParent && r.top >= 0 && r.bottom <= innerHeight && e.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); }))), 'y el mensaje queda a la vista, sin que lo tape la barra');
     ok(cuantas() === 0 && retenidos() === 0, 'y no se guardó ni se retuvo nada');
     ok(await espera(async () => /HOY SE RETIENE \$80/.test(await texto(a))), 'la pantalla ya enseña el depósito nuevo'); await a.screenshot({ path: OUT + 'noche-monto-subio.png', fullPage: true });
     await enviar(a); const n1 = await laMia(a);
