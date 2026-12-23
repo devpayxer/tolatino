@@ -2,7 +2,7 @@
 // Doctores, Profesionales, Auto y Hogar:
 //   1. Pedir con el local cerrado: sigue viva pasadas las 2 horas de reloj y vence dos horas después de abrir.   2. Mover la solicitud: el plazo se calcula otra vez, el tope sale del envío y la
 //   vencida no vuelve.   3. «Otra hora» en la hora 143: el cliente nunca acepta con la retención muerta.   4. Confirmada tarde y cancelada: gratis si la pidió antes; con costo si no.
-//   5. El negocio cierra por hoy o cambia su horario: se alarga; la vencida no vuelve.   6. Dos por negocio y tres en total, también con dos envíos a la vez.
+//   5. El negocio cierra por hoy o cambia su horario: se alarga; la vencida no vuelve.   6. Cuatro por negocio y seis en total, también con dos envíos a la vez.
 // Uso: node pruebas/e2e/plazo-citas.cjs (base y app arriba). Los negocios y las personas son de esta prueba.
 const { chromium } = require('playwright'); const { randomUUID } = require('crypto');
 const X = require('../lib/citas-negocio-base.cjs');
@@ -103,16 +103,16 @@ const pone = (num, q) => sql(`update operations set ${q} where number = '${num}'
     ok(op(mu, 'respond_by < now()') === 't', 'la vencida no vuelve'); r = await paso(N.auto, mu, 'confirmar'); ok(r?.ok === false && op(mu, "status <> 'confirmed'") === 't', `ni se puede confirmar («${msg(r)}»)`);
     bien(await accion(Dora.p, CERRAR, [N.auto.id, false]), 'abrir otra vez'); ok(vence(vv) === '1|09:00', 'y al volver a abrir no se acorta');
 
-    console.log('6 · Dos por negocio, tres en total');
+    console.log('6 · Cuatro por negocio, seis en total');
     abre(N.auto, [1, 2, 3, 4, 5, 6], ['08:00', '17:00']); abre(N.bell, [1, 2, 3, 4, 5, 6], ['08:00', '17:00']);
     const p2 = await Noe.p.context().newPage(); await p2.goto(B + '/'); const Noe2 = { ...Noe, p: p2 };
     const vivas = (n) => sql(`select count(*) from operations where user_id = '${Noe.id}' and status = 'pending' ${n ? `and business_id = '${n.id}'` : ''}`);
-    await pedida('auto', Noe, 3, 540); r = await Promise.all([pide('auto', Noe, 3, 660), pide('auto', Noe2, 3, 780)]);
-    ok(r.filter((x) => x?.ok).length === 1 && vivas(N.auto) === '2', 'la segunda y la tercera al mismo negocio a la vez: entra una'); malo(r.find((x) => !x?.ok), /Ya tienes 2 solicitudes esperando respuesta de Negocio pauto/, 'y la otra lo explica');
-    malo(await pide('auto', Noe, 4, 660), /Ya tienes 2 solicitudes/, 'una tercera después, tampoco');
-    abre(N.pro, [1, 2, 3, 4, 5, 6], ['08:00', '17:00']); r = await Promise.all([pide('bell', Noe, 3, 660), pide('pro', Noe2, 3, 660)]);
-    ok(r.filter((x) => x?.ok).length === 1 && vivas() === '3', 'a dos negocios distintos a la vez, con dos ya puestas: entra una sola'); malo(r.find((x) => !x?.ok), /Tienes 3 solicitudes de cita/, 'y la otra lo explica');
-    sql(`update operations set respond_by = now() - interval '1 second' where user_id = '${Noe.id}' and business_id = '${N.auto.id}' and status = 'pending'`); bien(await pide('auto', Noe, 5, 540), 'pedir'); ok(true, 'las que ya vencieron no cuentan');
+    for (const h of [8, 9, 14]) await pedida('auto', Noe, 3, h * 60); r = await Promise.all([pide('auto', Noe, 3, 660), pide('auto', Noe2, 3, 780)]);
+    ok(r.filter((x) => x?.ok).length === 1 && vivas(N.auto) === '4', 'la cuarta y la quinta al mismo negocio a la vez: entra una'); malo(r.find((x) => !x?.ok), /hasta 4 citas esperando respuesta de Negocio pauto/, 'y la otra lo explica');
+    malo(await pide('auto', Noe, 4, 660), /hasta 4 citas/, 'una quinta después, tampoco');
+    abre(N.pro, [1, 2, 3, 4, 5, 6], ['08:00', '17:00']); await pedida('bell', Noe, 4, 540); r = await Promise.all([pide('bell', Noe, 3, 660), pide('pro', Noe2, 3, 660)]);
+    ok(r.filter((x) => x?.ok).length === 1 && vivas() === '6', 'a dos negocios distintos a la vez, con cinco ya puestas: entra una sola'); malo(r.find((x) => !x?.ok), /hasta 6 citas esperando respuesta a la vez/, 'y la otra lo explica');
+    sql(`update operations set respond_by = now() - interval '1 second' where user_id = '${Noe.id}' and business_id = '${N.auto.id}' and status = 'pending'`); bien(await pide('auto', Noe, 5, 540), 'pedir'); ok(true, 'las que ya vencieron no cuentan como en espera');
     if (errores.length) throw new Error('errores de página: ' + errores.slice(0, 3).join(' · '));
     console.log('  ✓ sin errores en las páginas'); console.log('LISTO');
   } finally {
