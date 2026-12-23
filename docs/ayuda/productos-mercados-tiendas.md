@@ -1,6 +1,6 @@
 # Productos (Mercados y Tiendas) · Products for markets and shops
 
-_Pantallas: Panel › Lo que vendes › **Productos** (secciones y productos) de un mercado o una tienda. Versión: 22 dic 2026. Audiencia: negocio. Tema:
+_Pantallas: Panel › Lo que vendes › **Productos** (secciones y productos) de un mercado o una tienda. Versión: 23 dic 2026. Audiencia: negocio. Tema:
 panel._
 
 ## Qué hace
@@ -24,6 +24,17 @@ productos con nombre, descripción, fotos (hasta 5), precio e impuesto. Es el mi
 - **Qué es, para el impuesto:** sale en vez de lo anterior cuando tu categoría ya tiene sugeridos, o en un producto que agregaste de un sugerido: comida lista para comer,
   comida para la casa, refrescos y bebidas con azúcar, ropa y calzado, otros productos o no paga impuesto, cada uno con la tasa de tu ciudad. En un producto nuevo hay que elegirlo para venderlo. Lo
   que ya tenías sigue cobrando igual hasta que elijas. Si dice «sin tasa todavía», el producto sale con su precio y no se vende en la app hasta que To’Latino la ponga.
+
+## ¿Cómo activo mis productos? (tiendas)
+1. Entra a **Panel › Lo que vendes › Productos**. Los que dicen **PON EL PRECIO** todavía no salen en tu página.
+2. Abre uno, escribe tu precio y elige **Qué es, para el impuesto**. Si no estás seguro, pregúntale a tu contador: sin eso no se vende en la app.
+3. Si lleva tallas, pon cuántas quedan de cada una en **Tu herramienta**: entran en 0.
+4. Guarda. Desde ese momento sale en tu página. Si se hace en la tienda, o es de 21+, sale con su precio y se compra allá.
+
+- **Los servicios de tu tienda** (cambio de suela, ajustes, planchado) salen juntos en **Servicios en la tienda**, con su precio. No se apartan en la app.
+- **El botón de tu página** depende de lo que haces, cuando To'Latino ya encendió la lista de Tiendas: donde primero se pregunta, como una tintorería, dice **Llamar**
+  (si pusiste tu teléfono); en las demás dice **Ver la tienda**.
+- **Consignación, casa de empeño y renta de herramientas** todavía no se pueden elegir cuando la lista está encendida: un abogado las revisa primero.
 
 ## Opciones para quien pide (solo mercados)
 En **Productos › Opciones** armas un grupo una vez (Corte, Grosor, Limpieza, Adobado…): obligatorio u opcional, cuántas se pueden marcar, y
@@ -62,6 +73,17 @@ description, photos (up to 5), price and tax. It is the same builder as the rest
 - **What it is, for tax:** it replaces the option above once your category has suggestions, or on a product you added from a suggestion: ready-to-eat food,
   groceries, soda and sugary drinks, clothing and shoes, other products or not taxed, each with your city’s rate. A new product needs it to be sold. What you already had keeps charging the same until you
   choose. If it says “no rate yet”, the product shows with its price and is not sold in the app until To’Latino sets it.
+
+### How do I turn on my products? (shops)
+1. Go to **Panel › What you sell › Products**. The ones that say **SET THE PRICE** are not on your page yet.
+2. Open one, type your price and choose **What it is, for tax**. If you are not sure, ask your accountant: without it, it is not sold in the app.
+3. If it has sizes, set how many are left of each in **Your tool**: they start at 0.
+4. Save. From then on it shows on your page. If it is done in store, or it is 21+, it shows with its price and is bought there.
+
+- **Your shop's services** (resoling, alterations, pressing) show together under **In-store services**, with their price. They cannot be held in the app.
+- **The button on your page** depends on what you do, once To'Latino has turned on the Shops list: where people ask first, like a dry cleaner, it says **Call** (if you
+  added your phone); on the rest it says **See the store**.
+- **Consignment, pawn shops and tool rental** cannot be chosen yet when the list is on: a lawyer reviews them first.
 
 ### Options for the customer (markets only)
 In **Products › Options** you build a group once (Cut, Thickness, Cleaning, Seasoning…): required or optional, how many can be checked, and each
