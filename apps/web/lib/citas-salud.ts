@@ -1,5 +1,6 @@
 import "server-only";
 import { CONTROL_OK, CON_PRECIO_CATALOGO } from "./visible-publico";
+import { textoParteFuera } from "./partes-vivas";
 import { cifrar } from "./cifrado";
 import { contexto, fecha, gente, huecos, ocupadas, type Ctx, type Hueco, type Persona, type Q } from "./citas";
 import { db } from "./db";
@@ -138,6 +139,7 @@ export async function enviarCitaSalud(userId: string, negocio: string, f: CitaSa
     return { ok: true, numero, st: auto ? "ok" : "pend" };
   } catch (e) {
     await c.query("rollback").catch(() => undefined);
+    const fuera = textoParteFuera(e, "cliente"); if (fuera) return { ok: false, msg: fuera }; // Decisión DE · lo retenido ya se soltó
     throw e;
   } finally {
     c.release();
