@@ -118,10 +118,14 @@ const DUENO_L = 'Eso lo ve el dueño del negocio: tu parte del panel no lo inclu
   ok(!(await recibido(pm)), 'nada de esa pregunta llegó al modelo');
   const m2 = await preguntar(pm, MU, '¿Cómo cambio mi horario?');
   ok(m2[0].startsWith(DUENO_L) && !(await ir(pm).count()), 'horario (Tu página, otra parte) → «Eso lo ve el dueño», sin enlace');
+  // 23 dic (H-1b) · Una cita sin contestar: El Compa del panel dice hasta cuándo, con la hora que guardó la base.
+  const CITA = sql(`insert into operations (number, kind, city_id, business_id, user_id, status, pay_mode, client_key, scheduled_at, sent_at, respond_by) select 'E7E' || (extract(epoch from now())::bigint % 1000000), 'appointment', city_id, id, '${JU}', 'pending', 'local', gen_random_uuid(), now() + interval '5 days', now(), now() + interval '3 hours' from businesses where id = '${NEG}' returning number`).split('\n')[0];
   const m3 = await preguntar(pm, MU, '¿Dónde apruebo las solicitudes?');
   ok((await ir(pm).count()) === 1 && /Ir a Hoy/.test(await ir(pm).first().innerText()), `lo suyo sí: «Ir a Hoy» («${m3[0].slice(0, 40)}…»)`);
   const sm = await recibido(pm);
   const dm = JSON.parse(sm.bloques[0].replace(/^<datos_de_la_cuenta>\n/, '').replace(/\n<\/datos_de_la_cuenta>$/, '').replace(/‹/g, '<').replace(/›/g, '>'));
+  ok(/^antes de (?:las? \d|mañana a las? \d)/.test(dm.cifras.primera_cita_por_contestar ?? ''), `y hasta cuándo contesta la primera cita («${dm.cifras.primera_cita_por_contestar}»)`);
+  sql(`update operations set status = 'cancelled', cancelled_by = 'system', cancelled_at = now() where number = '${CITA}'`);
   const codigos = dm.puedes_abrir.map((x) => x.codigo).sort().join(',');
   ok(codigos === 'clientes,compa,encargos,hoy,mas', `el modelo solo recibió SUS secciones: ${codigos}`);
   ok(!('plan' in dm) && !('conversaciones_sin_leer' in dm.cifras) && 'solicitudes_por_aprobar' in dm.cifras && /solo Hoy y pedidos/.test(dm.tu_rol), 'cifras solo de su parte (solicitudes; sin mensajes ni plan) y su rol');

@@ -34,6 +34,7 @@ const CON_CITA = ["NEG-BELL", "NEG-AUTO", "NEG-HOGAR", "NEG-SALUD", "NEG-PRO"];
 import { usd as money } from "./dinero-comun";
 import { sinMedida } from "./oficios-texto";
 import { enteroONulo } from "./llave-sql";
+import { venceDeAviso } from "./plazo-negocio";
 export type Op = {
   id: string; number: string; status: string; detail: string | null; biz: string; uid: string; mid: string | null; ymd: string; hm: string; dur: number; buf: number; tz: string;
   dep: number; pay: string | null; pid: string | null; amount: number | null; refunded: number | null; cxh: number; conf_tarde: boolean; exp: number; tol: number; mins_to: number; pasan: number; fin: number; nl_min: number; nl_h: string; det: Record<string, unknown>;
@@ -612,7 +613,7 @@ export async function avisarCambioPedido(numero: string) {
     `select p.proposed->>'ymd' as ymd, (p.proposed->>'m')::int as m, greatest(1, ceil(extract(epoch from p.respond_by - now()) / 60))::int as min
        from change_proposals p join operations o on o.id = p.operation_id where o.number = $1 and p.side = 'customer' and p.status = 'open' order by p.id desc limit 1`, [numero])).rows[0];
   if (!p) return;
-  await avisarNeg(numero, "biz_cita_chg", { dia: { es: `${Number(p.ymd.slice(8))}/${Number(p.ymd.slice(5, 7))}`, en: `${Number(p.ymd.slice(5, 7))}/${Number(p.ymd.slice(8))}` }, hora: horaL(p.m), min: p.min });
+  await avisarNeg(numero, "biz_cita_chg", { dia: { es: `${Number(p.ymd.slice(8))}/${Number(p.ymd.slice(5, 7))}`, en: `${Number(p.ymd.slice(5, 7))}/${Number(p.ymd.slice(8))}` }, hora: horaL(p.m), min: p.min, ...(await venceDeAviso(numero)) });
 }
 
 /* Doctores · «No aceptan tu seguro» (neutro). */

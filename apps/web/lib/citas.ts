@@ -64,6 +64,7 @@ export type CitasPublica = {
   model: "emp" | "comm" | "chair"; secciones: { id: string; name: Bi }[]; servicios: ServicioPub[]; extras: ServicioPub[]; gente: PersonaPub[];
   w: { uno: Bi; varios: Bi; silla: Bi }; // barbero/silla o estilista/estación (prototipo CH)
   pol: Politica; can: boolean; off: "pausa" | "tope" | "apagado" | null; mia: MiaCita | null; hoy: string;
+  abierto: boolean; // 23 dic · ahora cuenta el plazo (local abierto y no es de noche): solo entonces se dice en cuánto suele contestar
 };
 
 export type Ctx = {
@@ -164,12 +165,13 @@ export async function citasPublica(negocio: string, userId: string | null, op: s
   if (!x || !(x.mods.includes("svc") || x.mods.includes("citas"))) return null;
   const G = await gente(pool, x);
   const [{ secciones, servicios: S, extras }, off, mia] = await Promise.all([servicios(pool, x, G, op), puede(pool, x), userId ? miaCita(pool, x, userId) : Promise.resolve(null)]);
+  const ab = await pool.query<{ a: boolean }>(`select coalesce(abre <= now(), false) as a from plazo_negocio($1, now(), 1, null, null, true)`, [x.id]);
   if (!S.length) return null;
   const usados = new Set(S.flatMap((s) => s.hacen.map((h) => h.id)));
   return {
     negocio: { id: x.id, nombre: x.name, direccion: x.address, alConfirmar: x.alConfirmar, telefono: x.phone, foto: x.foto }, model: x.model, secciones: secciones.filter((s) => S.some((v) => v.sec === s.id)),
     servicios: S, extras, gente: G.filter((p) => p.recibe && usados.has(p.id)).map(({ recibe: _r, mismo: _m, wk: _w, cuenta: _c, ...p }) => p),
-    pol: x.pol, can: off === null, off, mia, hoy: x.hoy,
+    pol: x.pol, can: off === null, off, mia, hoy: x.hoy, abierto: ab.rows[0]?.a ?? false,
     w: x.barberia ? { uno: { es: "barbero", en: "barber" }, varios: { es: "barberos", en: "barbers" }, silla: { es: "Silla", en: "Chair" } }
       : { uno: { es: "estilista", en: "stylist" }, varios: { es: "estilistas", en: "stylists" }, silla: { es: "Estación", en: "Station" } },
   };
@@ -510,7 +512,8 @@ export async function avisarCitaNueva(numero: string, cliente: string) {
   const con = o.con ? { es: ` con ${o.con.split(" ")[0]}`, en: ` with ${o.con.split(" ")[0]}` } : { es: "", en: "" };
   const dia = { es: o.dia, en: o.dia_en };
   const href = `/panel/${o.biz}/hoy?det=cita:${numero}`;
-  await avisarNegocio(o.biz, o.st === "confirmed" ? "biz_cita_ok" : "biz_cita", { cliente, servicio: { es: o.svc, en: o.svc_en }, dia, hora: o.hora, con, min: o.resp }, { href, ref: ["appointment", numero] });
+  const { venceDeAviso } = await import("./plazo-negocio");
+  await avisarNegocio(o.biz, o.st === "confirmed" ? "biz_cita_ok" : "biz_cita", { cliente, servicio: { es: o.svc, en: o.svc_en }, dia, hora: o.hora, con, min: o.resp, ...(o.st === "confirmed" ? {} : await venceDeAviso(numero)) }, { href, ref: ["appointment", numero] });
   if (o.st === "confirmed") await avisar(o.uid, o.dep > 0 ? "cita_ok_dep" : "cita_ok", { negocio: o.negocio, dia, hora: o.hora, dep: usd(o.dep) }, { href: `/cita/${numero}`, ref: ["appointment", numero] });
 }
 

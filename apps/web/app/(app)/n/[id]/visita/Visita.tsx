@@ -17,6 +17,7 @@ import { ResumenPago, SalidasDeposito } from "../../../pago/ResumenPago";
 import { useVerificacion } from "../../../pago/Verificacion";
 import { HojaCasa, HojaVehiculo, PreguntasServicio, SZ, casaMeta, compatCasa, compatVeh, depositoVer, useOficio, vehMeta, vehName, zipMalo } from "../Oficios";
 import { horasDeVisita, pedirVisita, zonaCarro } from "./acciones";
+import { PlazoAntes } from "../../../pago/PlazoAntes";
 import { uuid } from "@/lib/uuid";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { TOPE_UNIDAD, TOTAL_MAX, cantidadInicial, cantidadPregunta, cantidadTexto, cobroMinimo, minimoUnidad, normalizarMedida, porMedida, precioL as tarifaL, puedeNoSaber, rangoCot, seDescuenta, unidadDe } from "@/lib/oficios-texto";
@@ -312,7 +313,7 @@ export function Visita({ op, svcId, inicial, es, pago, yo, pre = null, warr = nu
   };
   const dev = `${E2("Te devolvemos ", "We refund ")}${dinero(dep)}`, GR = "var(--tl-open-text)";
   const salidas = dep > 0 ? { screenLabel: "Booking · tu depósito", title: `${E2("Tu depósito de ", "Your deposit of ")}${dinero(dep)}`.toUpperCase(),
-    rows: [...(op.pol.auto ? [] : [[E2(`${op.negocio.nombre} no puede`, `${op.negocio.nombre} cannot`), E2("Te propone otra hora", "Proposes another time"), "var(--tl-action)"], [E2(`No contesta en ${op.pol.exp} h`, `No reply in ${op.pol.exp} h`), dev, GR]]),
+    rows: [...(op.pol.auto ? [] : [[E2(`${op.negocio.nombre} no puede`, `${op.negocio.nombre} cannot`), E2("Te propone otra hora", "Proposes another time"), "var(--tl-action)"], [E2("No contesta a tiempo", "No reply in time"), dev, GR]]),
       [E2(`Cancelas hasta ${op.pol.cxh} h antes`, `You cancel up to ${op.pol.cxh} h before`), dev, GR], [auto ? E2("Cancelas después o no llegas", "You cancel later or do not show") : E2("Cancelas después o no estás", "You cancel later or are not home"), `${E2("Se queda con ", "Kept by ")}${op.negocio.nombre}`, "var(--tl-danger)"]]
       .map(([label, value, color], k) => ({ label, value, color, top: k ? "1px solid rgba(11,14,18,.07)" : "none" })),
     foot: E2("Los reembolsos vuelven a tu tarjeta en 3 a 5 días hábiles.", "Refunds go back to your card in 3 to 5 business days.") } : null;
@@ -333,6 +334,7 @@ export function Visita({ op, svcId, inicial, es, pago, yo, pre = null, warr = nu
   useEffect(() => { if (error && dom) requestAnimationFrame(() => [...document.querySelectorAll<HTMLElement>('[data-pieza="error-envio"]')].find((e) => e.offsetParent)?.scrollIntoView({ block: "center" })); }, [error, dom]);
   const errorBox = error ? <div role="alert" data-pieza="error-envio" className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div> : null;
   const tarjetaL2 = sinGuardadas ? E2("Agregar tarjeta", "Add card") : E2("Elegir tarjeta", "Choose card");
+  const antes = op.pol.auto ? null : <PlazoAntes negocio={op.negocio.id} i={i} m={hSel} quien={op.negocio.nombre} resp={op.pol.resp} es={es} />;
   const enviarL = op.pol.auto ? E2("Confirmar cita", "Confirm booking") : E2("Enviar solicitud", "Send request");
   const payK = dep ? (op.pol.auto ? E2("HOY PAGAS", "TODAY YOU PAY") : E2("HOY SE RETIENE", "HELD TODAY")) : E2("HOY", "TODAY"), payV = !dep && gratis ? E2("Gratis", "Free") : dinero(dep);
   const label = auto ? "APP-NEG-AUTO-BOOKING" : "APP-NEG-HOGAR-BOOKING";
@@ -344,7 +346,7 @@ export function Visita({ op, svcId, inicial, es, pago, yo, pre = null, warr = nu
         <div className="flex flex-col gap-3 px-4 pt-4">
           {paso === 0 && <>{tarjetaSvc}{bloqueDato}{bloqueLugar}</>}
           {paso === 1 && bloqueHora}
-          {paso === 2 && <>{resumen}<ResumenPago {...pay} />{salidas && <SalidasDeposito {...salidas} />}{extras}</>}
+          {paso === 2 && <>{resumen}{antes}<ResumenPago {...pay} />{salidas && <SalidasDeposito {...salidas} />}{extras}</>}
           {errorBox}
         </div>
         <div data-screen-label="Booking · barra" className="fixed inset-x-0 bottom-0 z-30 border-t border-ink/[.08] bg-paper/[.96] px-4 pb-5 pt-3 backdrop-blur-[14px]">
@@ -365,7 +367,7 @@ export function Visita({ op, svcId, inicial, es, pago, yo, pre = null, warr = nu
             <div><div className="mb-3 font-display text-[20px] font-extrabold leading-[1.1] tracking-[-0.03em]">{E2("Antes de enviar", "Before you send")}</div><div className="flex flex-col gap-3">{salidas && <SalidasDeposito {...salidas} />}{extras}</div></div>
           </div>
           <aside className="sticky top-[96px] flex flex-col gap-3">
-            {resumen}<ResumenPago {...pay} />
+            {resumen}{antes}<ResumenPago {...pay} />
             <div className="flex flex-col gap-3 rounded-[22px] border border-ink/10 bg-white px-5 py-[18px] shadow-[var(--shadow-float)]">
               {!listo && !soloTarjeta && <div className="text-center text-[12px] font-bold text-pro-ink">{falta}</div>}
               <div className="flex items-center gap-3.5">

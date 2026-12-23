@@ -47,7 +47,9 @@ const limpiar = () => {
   ok(!!(await vis(tab.getByText(/4 BARBEROS/).first())), 'meta: 4 barberos');
   await m.screenshot({ path: OUT + 'b1-servicios-m.png', fullPage: true });
   await m.goto(B + `/n/${BIZ}?tab=staff`); const eq = m.locator('[data-screen-label="Ficha · equipo"]'); await eq.getByText('CONFIRMA AL INSTANTE', { exact: false }).first().waitFor();
-  ok(await eq.getByText(/Silla 2/).count() === 1 && !!(await vis(eq.getByText(/RESPONDE EN ~15 MIN/).first())), 'equipo: silla, confirma al instante / responde en ~15 min');
+  // 23 dic (H-1b) · «En ~15 min» solo con el local abierto (de 22:00 a 7:00 tampoco cuenta); cerrado dice que contesta al abrir.
+  const cuenta = sql(`select coalesce(abre <= now(), false) from plazo_negocio('${BIZ}', now(), 1, null, null, true)`) === 't';
+  ok(await eq.getByText(/Silla 2/).count() === 1 && !!(await vis(eq.getByText(cuenta ? /RESPONDE EN ~15 MIN/ : /CONTESTA AL ABRIR/).first())), `equipo: silla, confirma al instante / ${cuenta ? 'responde en ~15 min' : 'contesta al abrir'}`);
   await m.screenshot({ path: OUT + 'b2-barberos-m.png', fullPage: true });
   // 2. Marisol: la hoja nueva (servicio y con quién) y, con extras, la hoja de siempre del Fade
   await entrar(m, '5705550122');
@@ -82,7 +84,8 @@ const limpiar = () => {
   await bk.getByText('ANTES DE ENVIAR').waitFor();
   ok(!!(await vis(m.getByText('HOY SE RETIENE'))) && !!(await vis(m.locator('[data-screen-label="Booking · barra"]').getByText('$10'))), 'Revisa y envía: hoy se retiene $10');
   ok(!!(await vis(bk.getByText(/TU DEPÓSITO DE \$10/))) && !!(await vis(bk.getByText('Se queda con Luis'))), 'qué pasa con tu depósito');
-  ok(!!(await vis(bk.getByText(/Luis tiene 2 h para contestar/))), 'Luis tiene 2 h para contestar');
+  /* 23 dic (H-1b) · Ya no «2 h»: hasta cuándo contesta lo dice el último paso, con su día. */
+  ok(!!(await vis(bk.getByText(/queda confirmada cuando Luis la acepta/))), 'es una solicitud: la confirma Luis');
   await m.screenshot({ path: OUT + 'b6-revisa-m.png', fullPage: true });
   // Tarjeta rechazada (0002): no hay cita
   const antes = sql(`select count(*) from operations where user_id = ${MARISOL} and kind = 'appointment'`);
