@@ -187,7 +187,7 @@ function frase(esperan: Cuentas, es: boolean): string {
   return dosIdiomas(es, n === 1 ? `${n} ${s} espera tu respuesta` : `${n} ${ss} esperan tu respuesta`, n === 1 ? `${n} ${en} is waiting for your reply` : `${n} ${ens} are waiting for your reply`);
 }
 
-type Props = { negocio: string; es: boolean; desk: boolean; soloVer: boolean; onVer: ((parte: "hoy" | "env") => void) | null };
+type Props = { negocio: string; es: boolean; enHoy: boolean; soloVer: boolean; onVer: ((parte: "hoy" | "env") => void) | null };
 
 export function EnVivo(p: Props) {
   return p.soloVer ? <Equipo /> : <Vivo {...p} />;
@@ -204,7 +204,7 @@ function Equipo() {
   return null;
 }
 
-function Vivo({ negocio, es, desk, onVer }: Props) {
+function Vivo({ negocio, es, enHoy, onVer }: Props) {
   const router = useRouter();
   const [s, setS] = useState<Estado>(() => tiendas.get(negocio)?.s ?? VACIO);
   useEffect(() => unirse(negocio, router, setS), [negocio, router]);
@@ -216,14 +216,17 @@ function Vivo({ negocio, es, desk, onVer }: Props) {
     : !s.pide ? { type: "note", tone: "info", icon: "bell", t: E2("Sonido de avisos apagado en este aparato.", "Alert sound is off on this device."), cta: E2("Activar", "Turn on"), onCta: activar }
     : s.audio !== "ok" ? { type: "note", tone: "warn", icon: "warning", t: E2("El navegador bloqueó el sonido: ahora no suena.", "The browser blocked the sound: it is silent for now."), cta: E2("Activar sonido", "Enable sound"), onCta: activar }
     : { type: "note", tone: "ok", icon: "bell", t: E2("Sonido de avisos activado.", "Alert sound is on."), cta: E2("Apagar", "Turn off"), onCta: () => tienda()?.apagar() };
+  // La nota del sonido vive en «Hoy»; en las demás secciones solo estorba, salvo que algo espere respuesta y no vaya a sonar.
+  const callado = !s.pide || s.audio !== "ok";
+  const bloques: (Bloque | null)[] = [
+    espera ? { type: "note", tone: "warn", icon: "clock", t: espera, ...(onVer ? { cta: E2("Ver", "View"), onCta: () => onVer(soloEnvios ? "env" : "hoy") } : {}) } : null,
+    s.caido ? { type: "note", tone: "warn", icon: "warning", t: E2("Sin conexión en vivo. El panel se actualiza cada 15 segundos y no suena.", "Live connection lost. The dashboard updates every 15 seconds and stays silent.") } : null,
+    s.partes.length && (enHoy || (espera && callado)) ? sonido : null,
+  ];
   return (
-    <div data-franja style={{ width: "100%", maxWidth: desk ? 1440 : "none", margin: "0 auto", padding: desk ? "12px 32px 0" : "8px 12px 0", boxSizing: "border-box", display: "flex", flexDirection: "column", gap: 8 }}>
+    <div data-franja style={bloques.some(Boolean) ? { minWidth: 0, display: "flex", flexDirection: "column", gap: 8 } : { display: "contents" }}>
       {/* El lector de pantalla oye la frase cuando cambia, no con cada sonido. */}
       <span role="status" aria-live="polite" className="sr-only">{espera}</span>
-      <PanelBloques bloques={[
-        espera ? { type: "note", tone: "warn", icon: "clock", t: espera, ...(onVer ? { cta: E2("Ver", "View"), onCta: () => onVer(soloEnvios ? "env" : "hoy") } : {}) } : null,
-        s.caido ? { type: "note", tone: "warn", icon: "warning", t: E2("Sin conexión en vivo. El panel se actualiza cada 15 segundos y no suena.", "Live connection lost. The dashboard updates every 15 seconds and stays silent.") } : null,
-        s.partes.length ? sonido : null,
-      ]} />
+      <PanelBloques bloques={bloques} />
     </div>);
 }

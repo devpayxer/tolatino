@@ -14,10 +14,12 @@ import { PUNTO_PUBLICO } from "./punto";
 import { ARTICULO_TIENDA_VIVO, CONTROL_OK } from "./visible-publico";
 import type { ReglaItem } from "./encargos-comun";
 import { soloLectura } from "./vista-equipo";
+import { COBRO_SQL, type Cobro } from "./como-se-pago";
 
 /* Apartar productos (Fase 4 · bloque 4f-3). Diseño: TLApartar.hold → el apartado de Tiendas (neg-tienda-flow.js:
    APP-NEG-TIENDA-APARTADO / -ESTADO). Mismo motor para las tiendas de Auto y Hogar y, después, para Tiendas.
-   - Apartar no cobra nada: pagas en la caja lo mismo que ves. «El precio que ves es el que pagas en la caja.»
+   - Apartar no cobra nada: pagas en la caja. «La tienda suma el impuesto si el artículo lo lleva» (lo pagado en la caja no lleva impuesto en la app; lo pagado en
+     línea o con envío sí).
    - Eliges cuándo pasas (hoy, mañana o pasado, a una hora en que abre). Las unidades se reservan al enviarlo.
    - La tienda confirma que lo tiene (te lo guardan hasta tu hora + las horas de la tienda: 24/48/72; Auto y Hogar, 48), dice que falta algo (lo quitas y sigue, o
      cancelas) o que no lo tiene. Si no responde antes de tu hora (con al menos 30 min), vence sin cobrar nada.
@@ -532,22 +534,22 @@ export async function apartadosNegocio(negocio: string): Promise<ApartadoFila[]>
    te lo guardan; en plan o por envío también), con lo apartado, hasta cuándo te lo guardan y el total. Primero el barrido (lo vencido no sale).
    El punto del negocio es el público (PUNTO_PUBLICO: nunca la casa de quien trabaja desde casa). Cada uno abre su página (/apartado/A-…). */
 export type ApartadoCuenta = { numero: string; st: "pending" | "change_proposed" | "confirmed"; biz: string; bname: string; foto: string | null; items: string[]; tot: number;
-  hasta: string | null; tz: string; ship: boolean; plan: string | null; lat: number | null; lng: number | null; dir: string | null; pagado: boolean;
+  hasta: string | null; tz: string; ship: boolean; plan: string | null; lat: number | null; lng: number | null; dir: string | null; pagado: boolean; pm: string; cobro: Cobro;
   encargo: { fecha: string; para: Bi; responde: Bi | null; futuro: boolean } | null }; // P-2 · un encargo con fecha (hasta va null: no se guarda «hasta», se hace para su día)
 export async function apartadosActivos(userId: string, lang: "es" | "en"): Promise<ApartadoCuenta[]> {
   const { momentoTexto } = await import("./encargos-comun");
   await barrerApartados({ userId });
-  return (await db().query<Omit<ApartadoCuenta, "encargo"> & { enc: { f: string; p: string; r: string | null; futuro: boolean } | null }>(
+  return (await txAcceso({ usuario: userId }, (t) => t.query<Omit<ApartadoCuenta, "encargo"> & { enc: { f: string; p: string; r: string | null; futuro: boolean } | null }>(
     `select o.number as numero, o.status as st, o.business_id as biz, b.name as bname,
             coalesce((select i.photos[1] from operation_lines l join items i on i.id = l.item_id where l.operation_id = o.id and l.status = 'ok' and i.photos[1] is not null order by l.id limit 1), b.logo_url) as foto,
             coalesce((select array_agg(case when l.qty > 1 then l.qty || ' × ' else '' end || coalesce(nullif((${NOMBRE_LINEA})->>$2, ''), (${NOMBRE_LINEA})->>'es') order by l.id) from operation_lines l where l.operation_id = o.id and l.status = 'ok'), '{}') as items,
             o.total_cents as tot, case when o.status = 'confirmed' and e.operation_id is null then o.ready_at end as hasta, c.timezone as tz, o.mode = 'delivery' as ship,
             (select lp.status from layaway_plans lp where lp.operation_id = o.id and lp.status not in ('cancelled', 'declined')) as plan,
-            ${PUNTO_PUBLICO("b")}, case when b.works_from_home then null else b.address end as dir, (o.details->>'como' = 'pagado' and o.pay_mode = 'app') is true as pagado,
+            ${PUNTO_PUBLICO("b")}, case when b.works_from_home then null else b.address end as dir, (o.details->>'como' = 'pagado' and o.pay_mode = 'app') is true as pagado, o.pay_mode as pm, ${COBRO_SQL} as cobro,
             case when e.operation_id is not null then jsonb_build_object('f', e.fecha::text, 'p', to_char(o.scheduled_at at time zone c.timezone, 'YYYY-MM-DD HH24:MI'), 'r', case when o.status = 'pending' then to_char(o.respond_by at time zone c.timezone, 'YYYY-MM-DD HH24:MI') end, 'futuro', o.status = 'confirmed' and o.stage = 'accepted') end as enc
        from operations o join businesses b on b.id = o.business_id join cities c on c.id = o.city_id left join operation_encargos e on e.operation_id = o.id
       where o.user_id = $1 and o.kind = 'hold' and o.status in ('pending', 'change_proposed', 'confirmed')
-      order by o.status = 'confirmed' desc, o.ready_at nulls last, o.id desc limit 20`, [userId, lang])).rows.map(({ enc, ...x }) => ({ ...x, encargo: enc ? { fecha: enc.f, para: momentoTexto(enc.p), responde: enc.r ? momentoTexto(enc.r) : null, futuro: enc.futuro } : null }));
+      order by o.status = 'confirmed' desc, o.ready_at nulls last, o.id desc limit 20`, [userId, lang]))).rows.map(({ enc, ...x }) => ({ ...x, encargo: enc ? { fecha: enc.f, para: momentoTexto(enc.p), responde: enc.r ? momentoTexto(enc.r) : null, futuro: enc.futuro } : null }));
 }
 
 /* ── Movimientos ── */

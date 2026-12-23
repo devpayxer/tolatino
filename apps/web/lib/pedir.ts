@@ -82,6 +82,7 @@ export type MenuPublico = {
   dir: DirEntrega | null; // la dirección predeterminada de la persona y si este negocio llega
   guardados: string[];     // 9t · los platos de este menú que la persona guardó (el corazón de la hoja del plato; lib/platos-guardados.ts)
   cargos: ReglaCargos;     // BO · la regla del cargo de servicio y del pedido pequeño que rige en la ciudad (solo con tarjeta; la pantalla solo la MUESTRA)
+  tarjeta: boolean;        // A-2 · D3 · este negocio cobra con tarjeta: al pagar viene puesta (pagar/page.tsx), así que el carrito no puede decir efectivo
 };
 
 type Base = {
@@ -132,17 +133,24 @@ async function rangosHoy(c: Q, negocio: string, dow: number, ymd: string) {
 
 const mitad = (m: number) => Math.ceil(m / 30) * 30;
 
+/* Si este negocio toma pedidos en la app y cómo (sin mirar la hora ni la pausa). La usan el estado de la ficha (calcEstado) y la tarjeta de las
+   listas (lib/pide-en-app.ts · regla 13 de A-2). */
+export function formasDePedido(b: Pick<Base, "pickup" | "delivery" | "pay_cash_pickup" | "pay_cash_delivery" | "pay_card" | "who" | "mods"> & { off: Record<string, unknown> }) {
+  // Pedidos en línea: el módulo encendido por el negocio, no pausado por To'Latino y al menos una forma de entrega con
+  // su pago: pickup (efectivo en la caja o tarjeta) o delivery (efectivo al entregar con su equipo, o tarjeta), sin pausa.
+  const pickOk = b.pickup && (b.pay_cash_pickup || b.pay_card);
+  const dlvOk = b.delivery && !b.off.delivery && ((b.pay_cash_delivery && b.who !== "external") || b.pay_card);
+  const ordOff = !b.mods.includes("pedidos") || !!b.off.pedidos || (!pickOk && !dlvOk);
+  return { pickOk, dlvOk, ordOff };
+}
+
 /* Estado de los pedidos en línea ahora (prototipo menuVals: later, shut, canOrd, closedT/closedS). */
 function calcEstado(b: Base, R: [number, number][], usados: number, cap: number, es: boolean): PEstado {
   const E2 = (x: string, y: string) => dosIdiomas(es, x, y), now = hm2m(b.hm), pro = b.plan === "pro";
   const free = !pro, freeLeft = pro ? null : Math.max(0, cap - usados), planOk = pro || (freeLeft ?? 0) > 0;
   const actual = b.open ? R.find(([a, z]) => a <= now && now < z) : undefined;
   const sig = !b.open && !b.cerrado ? R.find(([a]) => a > now) : undefined;
-  // Pedidos en línea: el módulo encendido por el negocio, no pausado por To'Latino y al menos una forma de entrega con
-  // su pago: pickup (efectivo en la caja o tarjeta) o delivery (efectivo al entregar con su equipo, o tarjeta), sin pausa.
-  const pickOk = b.pickup && (b.pay_cash_pickup || b.pay_card);
-  const dlvOk = b.delivery && !b.off.delivery && ((b.pay_cash_delivery && b.who !== "external") || b.pay_card);
-  const ordOff = !b.mods.includes("pedidos") || !!b.off.pedidos || (!pickOk && !dlvOk);
+  const { pickOk, dlvOk, ordOff } = formasDePedido(b);
   const paused = !!b.pause_until;
   const later = planOk && !ordOff && b.scheduled_orders && !!sig;
   const shut = !b.open && !later;
@@ -287,6 +295,7 @@ export async function menuPublico(negocio: string, lang: Lang, userId?: string |
     negocio: { id: b.id, nombre: b.name, direccion: b.casa ? null : b.address, alConfirmar: b.casa && !!b.address, telefono: b.phone, pickupNote: tx(b.pickup_note, es), lat: b.lat, lng: b.lng, pro: b.plan === "pro" },
     ...m, estado: est, dir: userId && est.dlv ? await dirEntrega(db(), userId, b.id, est.dlv.zone, null) : null, guardados,
     cargos: await reglaCargos(db(), b.city).then(({ comisionBp: _c, ...r }) => r),
+    tarjeta: (await tarjetaDe(b.id)).on,
   };
 }
 

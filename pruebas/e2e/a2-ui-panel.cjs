@@ -84,6 +84,11 @@ const mirar = (p, ve) => p.evaluate((v) => { Object.defineProperty(document, 'vi
     console.log('B · Lo nuevo se ve solo (reglas 1 y 7)');
     const m = await pantalla(tel, `/panel/${N}/hoy`, 'telefono'), d = await pantalla(pc, `/panel/${N}/hoy`, 'computadora');
     for (const [p, n] of [[m, '390'], [d, '1360']]) ok(await espera(() => enFranja(p, /Sonido de avisos apagado en este aparato/), 8000), `${n}: la franja dice que el sonido está apagado`);
+    // Fuera de «Hoy», sin nada esperando, la nota del sonido no sale.
+    const otra = await pantalla(tel, `/panel/${N}/pagina/about`, 'otra-seccion');
+    ok(await espera(() => otra.__vivo > 0, 8000), 'la otra sección se conecta');
+    // ESPERA-FIJA: se comprueba que algo NO pase (o cuántas veces suena) en el reloj real del navegador
+    await dormir(2000); ok(!(await enFranja(otra, /Sonido|espera/)), 'fuera de Hoy y sin nada pendiente, ni nota del sonido ni franja');
     const p1 = await op('order');
     for (const [p, n] of [[m, '390'], [d, '1360']]) ok(await espera(async () => (await seVe(p, p1.num)) && enFranja(p, /1 pedido espera tu respuesta/), 5000), `${n}: el pedido y «1 pedido espera» salen en 5 s, sin tocar nada`);
     const p2 = await op('order');
@@ -91,7 +96,11 @@ const mirar = (p, ve) => p.evaluate((v) => { Object.defineProperty(document, 'vi
     ok(dos, 'en plural: «2 pedidos esperan tu respuesta»', dos ? undefined : [await franja(m).innerText(), (await d.locator('main[data-screen-label]').innerText()).slice(0, 900), p2.num]);
     ok(await franja(m).getByRole('status').innerText() === '2 pedidos esperan tu respuesta', 'el lector de pantalla oye la frase');
     ok(await tonos(m) === 0 && await m.evaluate(() => window.__despierta) === 0, 'sin activar el sonido: no suena ni pide la pantalla encendida');
-    { const f = await franja(m).boundingBox(), h = await m.getByRole('button', { name: 'Avisos' }).boundingBox(); ok(f.y + f.height <= h.y, '390: la franja no tapa la cabecera'); }
+    { const f = await franja(m).boundingBox(), h = await m.getByRole('button', { name: 'Avisos' }).boundingBox(); ok(f.y >= h.y + h.height, '390: la franja va debajo de la cabecera del negocio', [f, h]); }
+    { const f = await franja(d).boundingBox(), c = await d.locator('main[data-screen-label]').boundingBox(), menu = await d.locator('aside[data-screen-label^="Panel v2 · menú"]').boundingBox();
+      ok(Math.abs(f.x - c.x) <= 1 && Math.abs(f.width - c.width) <= 1 && Math.abs(f.y - c.y) <= 1 && f.x >= menu.x + menu.width, '1360: la franja va arriba de la columna central, con su ancho', [f, c, menu]); }
+    ok(await espera(() => enFranja(otra, /2 pedidos esperan tu respuesta.*Sonido de avisos apagado/), 8000), 'fuera de Hoy, con algo esperando y el sonido apagado, sí se dice');
+    await foto(otra, 'franja-390-otra-seccion-apagado'); await otra.close();
     await foto(m, 'franja-390-sonido-apagado'); await foto(d, 'franja-1360-sonido-apagado');
 
     console.log('C · El sonido (reglas 6, 7 y 8)');
@@ -150,7 +159,8 @@ const mirar = (p, ve) => p.evaluate((v) => { Object.defineProperty(document, 'vi
     ok(await espera(async () => await q.evaluate(() => window.__despierta) > desp), 'y vuelve a pedir la pantalla encendida');
 
     console.log('F · «Ver» lleva a Hoy, y refrescar no borra nada (regla 5)');
-    await q.goto(B + `/panel/${N}/pagina/about`); ok(await espera(() => enFranja(q, /espera|Sonido/), 8000), 'la franja también en «Quiénes somos»'); q.__vivo = 0;
+    await q.goto(B + `/panel/${N}/pagina/about`); ok(await espera(() => enFranja(q, /espera/), 8000) && !(await enFranja(q, /Sonido/)), 'en «Quiénes somos» sale lo que espera, y con el sonido activado, sin su nota'); q.__vivo = 0;
+    await foto(q, 'franja-390-otra-seccion-activado');
     const area = q.locator('main textarea').first(); await area.fill('Texto a medias que no se guarda'); await area.focus();
     await op('order');
     ok(await espera(() => enFranja(q, /2 pedidos esperan/)), 'la franja sale en cualquier sección'); await dormir(1500);

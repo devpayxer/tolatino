@@ -31,6 +31,11 @@ export type MercPublico = {
   guardados: string[]; // 9t · los productos de este mercado que la persona guardó (lib/platos-guardados.ts)
 };
 
+/* Si este mercado toma pedidos en To’Latino: la ficha y la tarjeta de las listas (lib/pide-en-app.ts). */
+export function mercRecibe(x: { pro: boolean; pk: boolean; env: boolean; mods: string[] | null; off: Record<string, unknown> | null }) {
+  return x.pro && (x.pk || x.env) && (x.mods ?? []).includes("pedidos") && !(x.off ?? {}).pedidos;
+}
+
 export async function mercPublico(negocio: string, userId: string | null = null): Promise<MercPublico | null> {
   const b = (await db().query<{ id: string; name: string; address: string | null; alConfirmar: boolean; phone: string | null; foto: string | null; mods: string[]; off: Record<string, unknown> | null; cat: string; pro: boolean; tz: string }>(
     `select b.id, b.name, case when b.works_from_home then null else b.address end as address, (b.works_from_home and b.address is not null) as "alConfirmar", b.phone, (select m.url from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible' order by m.sort limit 1) as foto,
@@ -57,7 +62,7 @@ export async function mercPublico(negocio: string, userId: string | null = null)
   ]);
   const prods = I.rows.map(({ g, base, ...x }) => { const grp = gruposMerc(g), k = (["peso", "unid", "plato"].includes(x.k) ? x.k : "unid") as ProdMerc["k"];
     return { ...x, was: base > x.cents ? base : null, k, desc: { es: x.desc?.es ?? "", en: x.desc?.en ?? "" }, ago: x.ago || sinOpciones(grp), opc: opcVieja(grp), grp, nota: k === "peso" || grp.length > 0 }; });
-  const ord = b.pro && (h.pk || h.env) && (b.mods ?? []).includes("pedidos") && !(b.off ?? {}).pedidos;
+  const ord = mercRecibe({ pro: b.pro, pk: h.pk, env: h.env, mods: b.mods, off: b.off });
   const ventas: Ventas30 = Object.fromEntries(V.rows.map((r) => [r.id, { pedidos: r.pedidos, uds: r.uds, cents: r.cents }]));
   const vende = (id: string) => prods.some((p) => p.id === id && !p.ago && !p.tienda);
   // CA-7a, P1 · La lista de la herramienta es del dueño (sin el control): a la página pública van solo las opciones.
