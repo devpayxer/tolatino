@@ -164,7 +164,7 @@ export function ViajeBooking({ b, es, pago, yo }: { b: BookingViaje; es: boolean
           </div>)}
         {cot && (
           <label className="flex flex-col gap-1.5 border-t border-ink/[.07] pt-3.5"><span className={K}>{E2("¿A DÓNDE VA?", "WHERE IS IT GOING?")}</span>
-            <input value={drop} maxLength={200} onChange={(e) => setDrop(e.target.value.slice(0, 200))} aria-label={E2("A dónde va", "Where it is going")} placeholder={E2("Ej.: 120 Alter St, Hazleton · 2.º piso", "E.g. 120 Alter St, Hazleton · 2nd floor")} className="box-border w-full rounded-[13px] border border-ink/[.12] px-[13px] py-[11px] text-[13.5px] font-medium outline-none" /></label>)}
+            <input value={drop} maxLength={200} onChange={(e) => setDrop(e.target.value.slice(0, 200))} aria-label={E2("A dónde va", "Where it is going")} placeholder={E2("Ej.: 120 Alter St, Hazleton, PA · 2.º piso", "E.g. 120 Alter St, Hazleton, PA · 2nd floor")} className="box-border w-full rounded-[13px] border border-ink/[.12] px-[13px] py-[11px] text-[13.5px] font-medium outline-none" /></label>)}
       </>)}
       <div>
         <div className="flex justify-between gap-2.5"><span className={K}>{E2("NOTA · OPCIONAL", "NOTE · OPTIONAL")}</span><span className="font-mono text-[9.5px] font-semibold text-ink/60">{nota.length}/200</span></div>

@@ -115,7 +115,7 @@ function fila(c: Ctx, X: SvcPanel, s: Servicio, j: number, n: number): Fila {
     key: s.id, img: s.foto ? `url("${s.foto}")` : undefined, imgIni: s.foto ? undefined : s.name.es.slice(0, 1), imgW: "52px", t: s.name.es, s: s.desc.es || undefined,
     m: `${durL(s.dur)}${s.buf ? E2(` + ${s.buf} de limpieza`, ` + ${s.buf} cleanup`) : ""}${s.extra ? "" : chair ? E2(" · PRECIO SEGÚN EL BARBERO", " · PRICE BY BARBER") : X.gente.length > 1 ? E2(` · LO HACEN ${s.hacen.length} DE ${X.gente.length}`, ` · ${s.hacen.length} OF ${X.gente.length} DO IT`) : ""}${s.opts.length ? E2(` · ${s.opts.length} ${s.opts.length === 1 ? "OPCIÓN" : "OPCIONES"}`, ` · ${s.opts.length} OPTION${s.opts.length === 1 ? "" : "S"}`) : ""}`,
     r: precio, tag: s.adm != null ? E2("OCULTO POR TO’LATINO", "HIDDEN BY TO’LATINO") : s.oculto ? E2("OCULTO", "HIDDEN") : null, tone: s.adm != null ? "danger" : "neutral", dim: s.oculto || s.adm != null,
-    ...(s.adm == null && !s.oculto && (s.permiso === "no" || s.permiso === "review") ? { tag: E2("SE RESERVA LLAMANDO", "BOOKED BY PHONE"), tone: "warn" } : {}), // S-37
+    ...(s.adm == null && !s.oculto && !!s.permiso && s.permiso !== "ok" ? { tag: E2("SE RESERVA LLAMANDO", "BOOKED BY PHONE"), tone: "warn" } : {}), // S-37
     ...(s.adm == null ? ponPrecioTag(c, X.sug, s.id) ?? {} : {}),
     onClick: () => c.det(`svc:${s.id}`),
     acts: [...(j > 0 ? [{ l: E2("Subir", "Up"), v: "soft", onClick: () => c.run(() => servicioMover(c.d.id, s.id, -1)) }] : []), ...(j < n - 1 ? [{ l: E2("Bajar", "Down"), v: "soft", onClick: () => c.run(() => servicioMover(c.d.id, s.id, 1)) }] : [])],

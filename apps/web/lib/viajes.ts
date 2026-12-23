@@ -17,7 +17,7 @@ import { PAUSA_COT } from "./modulo-pausa";
 import { bancoPide } from "./pagos/verificacion";
 import { kindTrans, salidasDe } from "./transporte";
 import type { Bi, SvcTrans } from "./transporte-comun";
-import { permisoViaje, sinPermiso } from "./viaje-permiso";
+import { estadoEscrito, permisoViaje, sinPermiso, type PermisoViaje } from "./viaje-permiso";
 import { enteroONulo } from "./llave-sql";
 import { precioCambio } from "./total-servicio";
 import { direccionCita } from "./lugar-auto";
@@ -161,6 +161,7 @@ export async function reservarViaje(userId: string, negocio: string, f: ViajeIn,
     if (s.k === "cotiza" && !fotos.length) { await c.query("rollback"); return no("Agrega al menos una foto: cuartos, muebles grandes y escaleras.", "Add at least one photo: rooms, large furniture and stairs."); }
     if (s.k === "cotiza" && fotos.length > 6) { await c.query("rollback"); return no("Hasta 6 fotos.", "Up to 6 photos."); }
     if (s.k === "cotiza" && drop.length < 6) { await c.query("rollback"); return no("Escribe a dónde va la mudanza.", "Write where the move is going."); }
+    if (s.k === "cotiza" && !(await estadoEscrito(c, drop))) { await c.query("rollback"); return no("Agrega la ciudad y el estado o el código postal de a dónde va. Ej.: Hazleton, PA 18201.", "Add the city and state or ZIP code of where it is going. E.g. Hazleton, PA 18201."); }
     const dias = (await c.query<{ d: number }>(`select ($1::date - $2::date)::int as d`, [f.day, x.hoy])).rows[0]!.d;
     if (!(dias >= 0 && dias < DIAS_VIAJE)) { await c.query("rollback"); return no("Elige un día de esta semana.", "Pick a day this week.", { salida: true }); }
     const aj = await ajustes(c, negocio), calc = calcularViaje(s, { adults: f.adults, kids: f.kids, bagsExtra: f.bagsExtra, boxes: f.boxes }, aj.extra);
@@ -293,6 +294,14 @@ const ok1 = { ok: true as const };
 const dineroSoltado = (s: Soltada) => soltadaO(s, s.e === "liberada" ? { es: " Liberamos lo retenido.", en: " We released the hold." } : { es: " No se cobró nada.", en: " Nothing was charged." });
 type ResV = { ok: true } | { ok: false; msg: Bi };
 
+/* Seguridad · S-37 · El permiso de una reserva ya hecha, en su fecha o en la hora propuesta. */
+async function permisoDelGuardado(c: PoolClient, o: { id: string; det: Record<string, unknown> }, en?: { ymd: string; m: number }): Promise<PermisoViaje> {
+  const f = en ?? (await c.query<{ ymd: string; m: number }>(
+    `select (o.scheduled_at at time zone ci.timezone)::date::text as ymd, (extract(hour from o.scheduled_at at time zone ci.timezone) * 60 + extract(minute from o.scheduled_at at time zone ci.timezone))::int as m
+       from operations o join cities ci on ci.id = o.city_id where o.id = $1::bigint`, [o.id])).rows[0]!;
+  return ID.test(String(o.det.svcId ?? "")) ? permisoViaje(c, String(o.det.svcId), { ymd: f.ymd, m: f.m, recogida: (o.det.pickup as { id?: string } | null)?.id }) : "no";
+}
+
 /* ── El negocio responde: Confirmar · Otra salida · No hay cupo ── */
 export async function responderViaje(negocio: string, numero: string, paso: "confirmar" | "otra" | "nopuedo", actorId: string, alt?: { run?: string; day?: string; m?: number }): Promise<ResV & { soltada?: SoltadaVista }> {
   if (!NUM_V.test(numero)) return no("Ese viaje no existe.", "That trip does not exist.");
@@ -306,6 +315,7 @@ export async function responderViaje(negocio: string, numero: string, paso: "con
     if (o.det.k === "cotiza" && paso !== "nopuedo") return no("En una mudanza mandas el precio cerrado (o «No lo hacemos»).", "For a move you send the fixed price (or “We don’t do it”).");
     if (paso === "confirmar") {
       if (o.tot > 0 && o.pay && o.pay !== "held") return no("Lo retenido ya no está: usa «No hay cupo».", "The hold is gone: use “No room”.");
+      if ((await permisoDelGuardado(c, o)) !== "ok") return no("Tu licencia no está vigente para este viaje. Revisa Tus licencias o usa «No hay cupo».", "Your license is not valid for this trip. Check Your licenses or use “No room”.");
       await c.query(`update operations set status = 'confirmed', answered_at = now(), confirmed_at = now(), respond_by = null, updated_at = now() where id = $1::bigint`, [o.id]);
       await ev(c, o.id, "accepted", "member", actorId);
       despues = async () => { await cobrarOperacion(o.id); await avisarCliente(numero, "viaje_ok"); };
@@ -338,7 +348,7 @@ export async function responderViaje(negocio: string, numero: string, paso: "con
       prop = { ymd: alt.day, m: Number(alt.m) };
     }
     // Seguridad · S-37 · La hora nueva también necesita su permiso vigente en su fecha.
-    if ((await permisoViaje(c, String(o.det.svcId ?? "0"), { ymd: prop.ymd, m: prop.m, recogida: (o.det.pickup as { id?: string } | null)?.id })) !== "ok")
+    if ((await permisoDelGuardado(c, o, prop)) !== "ok")
       return no("Tu licencia no está vigente para esa fecha. Propón otra o revisa Tus licencias.", "Your license is not valid for that date. Propose another or check Your licenses.");
     await c.query(`insert into change_proposals (operation_id, kind, proposed, created_by, side, respond_by) values ($1::bigint, 'time', $2::jsonb, $3, 'business', least(now() + interval '24 hours', ($4::date + make_interval(mins => $5::int)) at time zone $6))`,
       [o.id, JSON.stringify(prop), actorId, prop.ymd, prop.m, o.tz]);
@@ -427,6 +437,7 @@ export async function viajeCliente(userId: string, numero: string, que: "cancela
       despues = async () => { soltada = vistaSoltada(await soltarRetencion(o.id, { es: "No le sirvió la otra salida (el cliente)", en: "The other departure did not work (the client)" })); };
       return ok1;
     }
+    if ((await permisoDelGuardado(c, o, p)) !== "ok") return no("El negocio ya no tiene vigente la licencia de este viaje. Elige «No me sirve»: no se cobra.", "The business no longer has a valid license for this trip. Choose “Doesn’t work”: nothing is charged.");
     if (o.tot > 0 && o.pay !== "held") return no("Lo retenido ya no está. Elige «No me sirve» y reserva otra vez.", "The hold is gone. Choose “Doesn’t work” and book again.");
     if (p.run) {
       const seats = Number(o.det.adults ?? 0) + Number(o.det.kids ?? 0);

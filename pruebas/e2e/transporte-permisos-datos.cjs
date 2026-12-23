@@ -101,15 +101,33 @@ const ok = (c, m, d) => { if (!c) throw new Error(`ASSERT ${m}${d === undefined 
       const num = `V-${900000 + Math.floor(Math.random() * 90000)}`;
       await q(`insert into operations (number, kind, city_id, business_id, user_id, status, scheduled_at, duration_min, details, party_size, subtotal_cents, total_cents, pay_mode, respond_by, client_key, is_test)
                values ($1, 'trip', 'hzl', $2, $3, 'pending', now() + interval '2 days', 60, $4::jsonb, 1, 4000, 4000, 'local', now() + interval '1 day', $5, true)`, [num, TX, otro, JSON.stringify({ svc: { es: 'Prueba', en: 'Test' }, svcId: id, k: 'priv', adults: 1, kids: 0, pickup: null }), randomUUID()]);
-      const alt = (day) => VJ.responderViaje(TX, num, 'alt', yo, { day, m: 600 });
+      const alt = (day) => VJ.responderViaje(TX, num, 'otra', yo, { day, m: 600 });
       for (const [d, t] of [[-3, 'pasada'], [40, 'de dentro de 40 días']]) { const r = await alt(await dia(d)); ok(!r.ok && /haya pasado/.test(r.msg?.es ?? r.mensaje?.es ?? ''), `una hora ${t} no se propone`, r); }
       await vence(TX, 'pa_puc', D2); const r = await alt(D3); ok(!r.ok && /no está vigente/.test(r.msg?.es ?? r.mensaje?.es ?? ''), 'ni una después de que vence la licencia', r); const b = await alt(D2); ok(b.ok, 'el día en que todavía vale, sí', b);
     });
     await deshecho(async () => {
       const PV = L('viaje-permiso'), it = (await v1(`select id::text from items where business_id = $1 and svc_kind = 'cotiza' order by items.id limit 1`, [MU])).id, p = (destino, recogida = CASA) => PV.permisoViaje(C, it, { ymd: D2, m: 600, recogida, destino });
-      ok(await p('45 Main St, Hazleton, PA 18201') === 'ok' && await p('45 Main St, Hazleton') === 'ok', 'una mudanza dentro del estado, con su licencia estatal');
-      ok(await p('123 Broadway, New York, NY 10032') !== 'ok' && await p('Calle X, Newark, NJ') !== 'ok' && await p('Calle X 00000') !== 'ok' && await p('45 Main St, PA 18201', randomUUID()) !== 'ok', 'a otro estado, a uno que no se conoce o desde una dirección que no está, no');
+      for (const t of ['45 Main St, Hazleton, PA 18201', '12345 Main St, Hazleton, PA · 2.º piso', '45 Main St, Hazleton, Pensilvania', '45 Main St 18201, puerta azul']) ok(await PV.estadoEscrito(C, t) === 'PA' && await p(t) === 'ok', `una mudanza dentro del estado, con su licencia estatal: «${t}»`);
+      for (const [t, e] of [['350 5th Ave, New York, New York', 'NY'], ['12 Broad St, Newark, NJ.', 'NJ'], ['123 Broadway, New York, NY 10032, USA', 'NY'], ['1 F St NE, Washington, DC', 'DC'], ['9 Rosa St, Paterson, Nueva Jersey', 'NJ'], ['45 Main St, Hazleton', null], ['Calle 5, La Vega, República Dominicana', null], ['45 Main St, Hazleton, PA 07501', null], ['Calle X 00000', null]]) ok(await PV.estadoEscrito(C, t) === e && await p(t) !== 'ok', `«${t}» → ${e ?? 'no se reconoce'}: no basta la estatal`);
+      const FO = (await v1(`insert into media (owner_kind, owner_id, url, w, status, uploaded_by) values ('user', $1::text, '/medios/n/prueba/x.jpg', 800, 'visible', $1::text::uuid) returning id::text`, [yo])).id, mud = (drop) => VJ.reservarViaje(yo, MU, { svc: it, day: D2, m: 600, adults: 1, pickup: CASA, fotos: [FO], drop, clave: randomUUID() }, 'pruebas');
+      let r = await mud('45 Main St, Hazleton'); ok(!r.ok && /la ciudad y el estado/.test(r.msg.es), 'sin el estado, se pide', r); r = await mud('12 Broad St, Newark, NJ.'); ok(!r.ok && SINLIC.test(r.msg.es), 'a otro estado, no se reserva', r);
+      r = await mud('45 Main St, Hazleton, PA'); ok(r.ok, 'dentro del estado, sí', r);
+      ok(await p('45 Main St, PA 18201', randomUUID()) !== 'ok', 'desde una dirección que no está, no');
       await lic(MU, 'fmcsa_mc'); ok(await p('123 Broadway, New York, NY 10032') === 'ok', 'con la autoridad interestatal, sí');
+    });
+
+    await deshecho(async () => {
+      await sinLic(MU); const it = (await v1(`select id::text from items where business_id = $1 and svc_kind = 'cotiza' order by items.id limit 1`, [MU])).id, vp = async (a = null) => (await v1(`select viaje_permiso($1, now(), null, $2) as p`, [it, a])).p;
+      for (const s of ['NEG-TRANS-23', 'NEG-TRANS-25']) await deshecho(async () => { await q(`update businesses set subcategory_ids = array[$2] where id = $1`, [MU, s]); await C.query(`set local session_replication_role = replica`); await q(`update items set subcategory_id = $2 where id = $1`, [it, s]); await C.query(`set local session_replication_role = origin`);
+        ok(await vp() === 'llama' && await vp('NJ') === 'llama', `un precio cerrado como ${s === 'NEG-TRANS-23' ? 'grúa' : 'renta'}: se ve y se pide llamando, nunca en la app`); });
+    });
+    await deshecho(async () => {
+      const id = await oculto(TX, 'priv', { st: 'PA' }), nuevo = async () => { const n = `V-${700000 + Math.floor(Math.random() * 90000)}`; await q(`insert into operations (number, kind, city_id, business_id, user_id, status, scheduled_at, duration_min, details, party_size, subtotal_cents, total_cents, pay_mode, respond_by, client_key, is_test)
+               values ($1, 'trip', 'hzl', $2, $3, 'pending', now() + interval '2 days', 60, $4::jsonb, 1, 0, 0, 'local', now() + interval '1 day', $5, true)`, [n, TX, otro, JSON.stringify({ svc: { es: 'Prueba', en: 'Test' }, svcId: id, k: 'priv', adults: 1, kids: 0, pickup: null }), randomUUID()]); return n; };
+      const est = async (n) => (await v1(`select status from operations where number = $1`, [n])).status, a = await nuevo(), b = await nuevo(), c = await nuevo(); ok((await VJ.responderViaje(TX, c, 'otra', yo, { day: D3, m: 600 })).ok, 'propuesta con la licencia vigente');
+      await q(`update licenses set status = 'expired' where business_id = $1 and kind = 'pa_puc'`, [TX]);
+      const r = await VJ.responderViaje(TX, a, 'confirmar', yo); ok(!r.ok && /no está vigente/.test(r.msg.es) && await est(a) === 'pending', 'confirmar cuando la licencia ya no vale, no', r); ok((await VJ.responderViaje(TX, b, 'nopuedo', yo)).ok, '«No hay cupo» sigue');
+      const s = await VJ.viajeCliente(otro, c, 'aceptar'); ok(!s.ok && /No me sirve/.test(s.msg.es) && await est(c) === 'change_proposed', 'ni aceptar la otra hora', s); ok((await VJ.viajeCliente(otro, c, 'nogracias')).ok, '«No me sirve» sigue');
     });
 
     console.log('5 · Los datos personales salen a su plazo');
@@ -122,18 +140,22 @@ const ok = (c, m, d) => { if (!c) throw new Error(`ASSERT ${m}${d === undefined 
       const foto = async (o, url) => (await v1(`insert into media (owner_kind, owner_id, url, w, status, uploaded_by) values ('trip', $1, $2, 800, 'visible', $3) returning id::text`, [o, url, yo])).id;
       const q0 = async (o) => { const x = await v1(`select details ? 'pickup' as p, details ? 'drop' as d, details ? 'prov' as v, customer_note as n, details ? 'svc' as s from operations where id = $1`, [o]); return x.p || x.d || x.v || x.n !== null ? 'queda' : x.s ? 'limpio' : 'roto'; };
       const T = {}; for (const e of ['done', 'cancelled', 'expired', 'declined']) T[e] = await op(e, viejo, viejo);
-      T.sinCerrar = await op('confirmed', viejo, viejo); T.reciente = await op('done', nuevo, nuevo); T.canceladoAntes = await op('cancelled', viejo, viejo, `now() + interval '3 days'`); T.cerradoHoy = await op('done', viejo, 'now()'); T.ayuda = await op('done', viejo, viejo); T.disputa = await op('done', viejo, viejo);
+      T.sinCerrar = await op('confirmed', viejo, viejo); T.reciente = await op('done', nuevo, nuevo); T.canceladoAntes = await op('cancelled', viejo, viejo, `now() + interval '3 days'`); T.cerradoHoy = await op('done', viejo, 'now()'); T.ayuda = await op('done', viejo, viejo); T.disputa = await op('done', viejo, viejo); T.cajaEnCamino = await op('confirmed', viejo, viejo); T.cajaOlvidada = await op('confirmed', `now() - interval '181 days'`, viejo);
+      await q(`update operations set details = details || '{"k":"caja"}' where id = any ($1::bigint[])`, [[T.cajaEnCamino, T.cajaOlvidada]]);
       const u1 = `/medios/n/prueba/${randomUUID()}.jpg`, f1 = await foto(T.done, u1), f2 = await foto(T.ayuda, `/medios/n/prueba/${randomUUID()}.jpg`), uc = `/medios/n/prueba/${randomUUID()}.jpg`, f3 = await foto(T.cancelled, uc); await foto(T.reciente, uc);
       await q(`set local session_replication_role = replica`); await q(`insert into help_requests (operation_id, business_id, city_id, user_id, number, reason, wants, body, status) values ($1, $2, 'hzl', $3, 'AY-TR0', 'otro', 'devolver', 'prueba', 'escalated')`, [T.ayuda, MU, yo]);
       await q(`insert into disputes (stripe_dispute_id, operation_id, amount_cents, reason, status) values ('dp_prueba_tr', $1, 100, 'general', 'needs_response')`, [T.disputa]); await q(`set local session_replication_role = origin`);
+      for (const e of ['cajaEnCamino', 'cajaOlvidada', 'ayuda', 'cancelled', 'reciente']) await q(`insert into op_private (operation_id, reason, note_enc) values ($1::bigint, 'destinatario', decode(repeat('ab', 64), 'hex'))`, [T[e]]);
+      const des = async (e) => (await v1(`select note_enc is null as x from op_private where operation_id = $1::bigint`, [T[e]])).x ? 'limpio' : 'queda'; await L('citas-flujo').vencerCitas({});
+      ok(await des('cajaOlvidada') === 'limpio' && await des('cancelled') === 'limpio' && await des('cajaEnCamino') === 'queda' && await des('ayuda') === 'queda' && await des('reciente') === 'queda', 'el destinatario de una caja sale con la misma regla: también el de la que nunca se cerró, nunca el de la que sigue en camino o en un reclamo');
       fallaAlmacen = true; let err = null; try { await P.purgarViajes(); } catch (e) { err = e; } fallaAlmacen = false;
       ok(err && await q0(T.done) === 'queda' && await q0(T.expired) === 'limpio', 'si el almacén falla, ese viaje queda entero para la vuelta siguiente y los demás siguen', String(err));
       await P.purgarViajes();
-      for (const e of ['done', 'cancelled', 'expired', 'declined', 'sinCerrar']) ok(await q0(T[e]) === 'limpio', `${e}: sin direcciones ni nota; lo demás sigue`);
-      for (const e of ['reciente', 'cerradoHoy', 'canceladoAntes', 'ayuda', 'disputa']) ok(await q0(T[e]) === 'queda', `${e}: todavía no se toca`);
+      for (const e of ['done', 'cancelled', 'expired', 'declined', 'sinCerrar', 'cajaOlvidada']) ok(await q0(T[e]) === 'limpio', `${e}: sin direcciones ni nota; lo demás sigue`);
+      for (const e of ['reciente', 'cerradoHoy', 'canceladoAntes', 'ayuda', 'disputa', 'cajaEnCamino']) ok(await q0(T[e]) === 'queda', `${e}: todavía no se toca`);
       const M = async (f) => v1(`select status, url, purged_at is not null as p from media where id = $1`, [f]); ok((await M(f1)).url === 'borrada' && (await M(f1)).p && borradas.includes(u1.slice(8)), 'la foto sale del almacén y de su fila');
       ok((await M(f3)).url === 'borrada' && !borradas.includes(uc.slice(8)), 'si otra fila usa la misma foto, el archivo se queda'); ok(!(await M(f2)).p, 'la del viaje con ayuda abierta sigue');
-      ok((await q(`select 1 from audit_entries where action = 'viaje.datos.purga' and target_id = any ($1::text[])`, [Object.values(T)])).rowCount === 5, 'un renglón en la auditoría por cada viaje, sin sus datos');
+      ok((await q(`select 1 from audit_entries where action = 'viaje.datos.purga' and target_id = any ($1::text[])`, [Object.values(T)])).rowCount === 6, 'un renglón en la auditoría por cada viaje, sin sus datos');
       ok(await P.purgarViajes() === 0, 'otra pasada no hace nada');
       await q(`update help_requests set status = 'resolved', resolved_at = now() where operation_id = $1`, [T.ayuda]); await q(`update disputes set status = 'won' where operation_id = $1`, [T.disputa]);
       await P.purgarViajes(); ok(await q0(T.ayuda) === 'limpio' && await q0(T.disputa) === 'limpio' && (await M(f2)).p, 'al cerrarse la ayuda y la disputa, salen');

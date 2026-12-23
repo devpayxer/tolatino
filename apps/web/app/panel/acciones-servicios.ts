@@ -28,6 +28,8 @@ const ID = /^\d{1,18}$/, UUID = /^[0-9a-f-]{36}$/;
 const txt = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").replace(/\s+/g, " ").trim().slice(0, max) : "");
 const ent = (v: unknown, min: number, max: number, def: number) => { const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : def; };
 
+/* Un «no» después de haber escrito: se lanza para que la transacción se deshaga entera (tx confirma lo que solo retorna). */
+class SinGuardar extends Error { constructor(readonly res: Res) { super("sin guardar"); } }
 async function hacer(id: string, fn: (c: PoolClient, a: Acceso) => Promise<Res | null>): Promise<Res & { id?: string }> {
   if (!(await mismoOrigen())) return SIN_ACCESO;
   const a = typeof id === "string" ? await accesoPanel(id, "cat") : null;
@@ -37,7 +39,7 @@ async function hacer(id: string, fn: (c: PoolClient, a: Acceso) => Promise<Res |
     // Doctores y Profesionales: sus filtros salen de los servicios (sin cita, consulta gratis, por video…).
     if (!x || x.ok) { await recalcularFiltrosSP(c, a.negocio.id); await recalcularFiltrosFiesta(c, a.negocio.id); await recalcularFiltrosTrans(c, a.negocio.id); await recalcularFiltrosNoche(c, a.negocio.id); await recalcularFiltrosEdu(c, a.negocio.id); await (await import("@/lib/ninos")).recalcularFiltrosNinos(c, a.negocio.id); await (await import("@/lib/deporte")).recalcularFiltrosDeporte(c, a.negocio.id); await (await import("@/lib/fe")).recalcularFiltrosFe(c, a.negocio.id); }
     return x;
-  });
+  }).catch((e) => { if (e instanceof SinGuardar) return e.res; throw e; });
   return r ?? { ok: true };
 }
 async function auditar(c: PoolClient, a: Acceso, action: string, before: unknown, after: unknown) {
@@ -123,7 +125,6 @@ export async function servicioGuardar(negocio: string, itemId: string, p: Servic
       const mal = peorCombinacion(sillas.length ? sillas : [cents2], opts);
       if (mal) return no(mal.es, mal.en);
     }
-    await c.query("savepoint antes_de_guardar"); // S-37 · si no se puede vender, no queda nada escrito
     // La categoría: una que ya existe, una nueva o «Extras».
     let sec: string | null = ID.test(String(p?.sec ?? "")) ? String(p.sec) : null;
     if (sec && !(await c.query(`select 1 from item_sections where id = $1 and business_id = $2 and module = 'svc' and removed_at is null`, [sec, a.negocio.id])).rowCount) sec = null;
@@ -143,17 +144,17 @@ export async function servicioGuardar(negocio: string, itemId: string, p: Servic
       const u = await c.query(`update items set section_id = $2, name = $3::jsonb, descr = $4::jsonb, price_cents = $5, duration_min = $6, buffer_min = $7, price_from = $8, svc_opts = $9::jsonb, is_extra = $10, photos = $11, sell = $12,
                                svc_kind = coalesce($13, svc_kind), svc_attrs = case when $13::text is null then svc_attrs else $14::jsonb end, is_free = $15, updated_at = now()
                                where id = $16 and business_id = $1 and module = 'svc' and removed_at is null and coalesce(svc_kind, '') not in ('renta', 'venta', 'auto')`, [...vals, itemId]); // una propiedad (4ib) se edita en Propiedades
-      if (!u.rowCount) return no("Ese servicio ya no está.", "That service is gone.");
+      if (!u.rowCount) throw new SinGuardar(no("Ese servicio ya no está.", "That service is gone."));
     }
     // S-37 · Transporte: qué es (una de las suyas; puesta una vez no cambia, 0534) y, si se muestra, con el permiso que pide su ruta.
     if (rub === "trans") {
       if (typeof p?.sub === "string" && p.sub) {
         const u = await c.query(`update items i set subcategory_id = $3 from businesses b where i.id = $2 and i.business_id = $1 and b.id = $1 and i.subcategory_id is null and $3 = any (b.subcategory_ids)
                                     and exists (select 1 from subcategorias_vivas s where s.id = $3 and s.category_id = 'NEG-TRANS')`, [a.negocio.id, id, p.sub]);
-        if (!u.rowCount && !(await c.query(`select 1 from items where id = $2 and business_id = $1 and subcategory_id = $3`, [a.negocio.id, id, p.sub])).rowCount) { await c.query("rollback to savepoint antes_de_guardar"); return no("Elige uno de los servicios de tu negocio.", "Pick one of your business services."); }
+        if (!u.rowCount && !(await c.query(`select 1 from items where id = $2 and business_id = $1 and subcategory_id = $3`, [a.negocio.id, id, p.sub])).rowCount) throw new SinGuardar(no("Elige uno de los servicios de tu negocio.", "Pick one of your business services."));
       }
       const f = p?.visible !== false ? await faltaPermiso(c, id) : null;
-      if (f?.p === "no") { await c.query("rollback to savepoint antes_de_guardar"); return no(f.msg.es, f.msg.en); }
+      if (f?.p === "no") throw new SinGuardar(no(f.msg.es, f.msg.en));
     }
     // Noche: el depósito de la mesa o del VIP (lo que se retiene al pedirla en 4nc). Lo demás, sin depósito.
     if (rub === "noche" || rub === "edu" || rub === "ninos" || rub === "dep") await c.query(`update items set deposit_cents = $3 where id = $2 and business_id = $1`, [a.negocio.id, id, attrs?.dep ?? 0]);

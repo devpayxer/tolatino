@@ -1,5 +1,6 @@
 import "server-only";
 import { cfgSql, valor } from "./config";
+import { VIAJE_CUMPLIO } from "./viaje-purga";
 import { sinParte, textoParte } from "./partes-vivas";
 import { horasTxt, limiteAviso, minTxt } from "./plazo-txt";
 import { db, tx, txAuditada, type AlGuardar } from "./db";
@@ -246,9 +247,11 @@ export async function vencerCitas(f: { negocio?: string; userId?: string; numero
 async function borrarNotas() {
   await qAcceso({ sistema: "barrido-citas" },
     `update op_private p set note_enc = null, purge_at = now() from operations o
-      where o.id = p.operation_id and p.note_enc is not null and o.status in ('done', 'cancelled', 'expired', 'declined')
+      where o.id = p.operation_id and p.note_enc is not null
         and p.reason not in ('nino', 'fe', 'casa') -- 9n-5 · esas tienen su plazo (ninos_purga_dias, vis_purga_dias) y su barrido; aquí, solo lo de Salud, Pro y el destinatario
-        and coalesce(o.done_at, o.cancelled_at, o.updated_at) < now() - make_interval(days => ${cfgSql("sp_notas_purga_dias")})`);
+        -- 23 dic (S-38) · El destinatario de una caja, con la regla de los datos de un viaje (lib/viaje-purga.ts)
+        and case when o.kind = 'trip' then ${VIAJE_CUMPLIO}
+                 else o.status in ('done', 'cancelled', 'expired', 'declined') and coalesce(o.done_at, o.cancelled_at, o.updated_at) < now() - make_interval(days => ${cfgSql("sp_notas_purga_dias")}) end`);
 }
 
 /* Cómo entrar a la casa (la llave, el código): la copia de la cita (details.accesoNota) se borra a los mismos días de que termina, y con ella la de la urgencia

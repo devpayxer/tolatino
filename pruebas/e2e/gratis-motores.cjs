@@ -167,7 +167,7 @@ await q(`update business_members set chair_deposit_cents = null where business_i
       ok(!r.ok && JSON.stringify(antes) === JSON.stringify(des), `${b}: el editor de otros negocios no escribe en Auto ni Hogar (${r.mensaje?.es ?? r.mensaje})`);
     }
     // Cada forma de GRATIS_K, guardada por el camino del panel (nunca por la base): crear, y volver a guardar con la marca puesta.
-    const { GRATIS_K } = L('oficios-texto'), FORMA = { mesa: { pax: 6, tables: 4, dep: 0 }, lista: { until: 600 }, asiento: { sal: [8], pax: 14, to: { es: 'Nueva York', en: 'New York' } }, priv: { pax: 4 }, curso: { sem: 8, horas: 40, dep: 0, plan_n: 0 } };
+    const { GRATIS_K } = L('oficios-texto'), FORMA = { mesa: { pax: 6, tables: 4, dep: 0 }, lista: { until: 600 }, asiento: { sal: [8], pax: 14, to: { es: 'Nueva York', en: 'New York' } }, priv: { pax: 4 }, caja: { st: 'NY' }, curso: { sem: 8, horas: 40, dep: 0, plan_n: 0 } };
     const NEGK = { gen: bel, auto: 'taller-hermanos-pena', hogar: 'hermanos-diaz-multiservicios', salud: 'centro-medico-quisqueya', pro: 'bufete-almonte', fiesta: 'salon-imperial', trans: 'van-express-nyc', noche: 'la-terraza-night', edu: 'ingles-para-todos', ninos: 'guarderia-mis-angelitos', dep: 'power-gym-hzl', fe: 'parroquia-san-gabriel', bell: bel };
     ok(Object.keys(GRATIS_K).sort().join() === Object.keys(NEGK).sort().join(), 'la prueba cubre todos los motores de GRATIS_K');
     const malas = []; let formas = 0;

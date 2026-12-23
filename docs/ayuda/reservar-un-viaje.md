@@ -1,13 +1,13 @@
 # Reservar un viaje (Transporte) · Booking a trip (Transportation)
 
-_Pantallas: la página de un negocio de Transporte › Servicios › **Reservar** (`/n/{negocio}/viaje`) y tu viaje (`/viaje/{V-…}`). Versión: 20 dic 2026.
+_Pantallas: la página de un negocio de Transporte › Servicios › **Reservar** (`/n/{negocio}/viaje`) y tu viaje (`/viaje/{V-…}`). Versión: 23 dic 2026.
 Audiencia: vecino. Tema: citas._
 
 ## Qué hace
 En un negocio de Transporte con plan Pro y licencia verificada puedes reservar **un asiento** en una ruta con salidas fijas
 (por ejemplo, Hazleton → Washington Heights a las 5 AM, 1 PM y 7 PM) o **el vehículo completo** con recogida en tu dirección. El
-precio es cerrado antes de salir: lo que ves es lo que pagas, con lo que incluye (peajes, maletas). Enviar una caja y la mudanza con
-precio cerrado por fotos se piden llamando hasta que lleguen a la app.
+precio es cerrado antes de salir: lo que ves es lo que pagas, con lo que incluye (peajes, maletas). También puedes **enviar una caja**
+y **pedir el precio cerrado de una mudanza** con fotos.
 
 ## Cómo se usa
 1. Ficha del negocio › Servicios › toca la ruta › **Reservar**.
@@ -34,6 +34,8 @@ precio cerrado por fotos se piden llamando hasta que lleguen a la app.
   «No me sirve»: pedimos que se suelte la retención de tu tarjeta. **Si no contestas a tiempo**, la reserva se cancela sola, no se cobra nada y los
   asientos vuelven a la salida; te avisamos a ti («Venció la otra salida») y avisamos al negocio, una vez cada uno.
 - **Sin respuesta:** si no contestan a tiempo, no se cobra nada y pedimos que se suelte la retención.
+- **«Llama para reservar»:** ese servicio se reserva por teléfono mientras el negocio pone al día la licencia que pide su ruta. Los demás de la misma página se siguen reservando
+  en la app. Un día posterior al vencimiento de su licencia no se puede elegir. Lo que ya reservaste no cambia.
 - **Va tarde:** te avisamos la nueva hora en Avisos.
 - **En camino / Llegaste:** lo ves en «Tu viaje» y te pedimos tu reseña.
 - **La última plaza:** si dos personas reservan el último asiento a la vez, solo una lo consigue; a la otra se le dice que ya no
@@ -50,6 +52,9 @@ En cada pasajero: Abordó / No llegó. Los asientos vendidos fuera de la app se 
 - **¿Puedo cancelar?** Sí, desde «Tu viaje». Con 24 h o más es gratis; con menos, se cobra la mitad. Antes de confirmar, la hoja te dice qué vamos a pedir con tu tarjeta; lo que pasó lo ves después en la pantalla y en Avisos.
 - **¿Y si el negocio no sale?** Pedimos la devolución de todo lo cobrado y ves el motivo; «Tu viaje» dice cuando sale.
 - **¿Cuántos asientos puedo reservar?** Hasta 14 por reserva.
+- **¿Por qué un servicio se reserva y otro dice que llame?** Porque cada ruta pide su licencia: no es la misma dentro del estado que a otro estado. Se reserva en la app lo que tiene la suya vigente ese día.
+- **¿Qué escribo en «A dónde va» de una mudanza?** La calle, la ciudad y el estado, o el código postal (ej.: 120 Alter St, Hazleton, PA). Sin eso no se puede pedir el precio, porque la licencia depende del estado.
+- **¿Cuánto tiempo guardan mis direcciones y mis fotos?** 30 días desde que termina tu viaje, tu envío o tu mudanza; después se borran. Si tienes un reclamo abierto, se guardan hasta que se cierre.
 - **¿Dónde veo mis viajes?** Mi cuenta › Citas y reservas.
 
 ## Rentar un vehículo
@@ -63,8 +68,8 @@ la milla de más se descuenta del depósito y te enseñan la foto del odómetro 
 ### What it does
 At a Transportation business with the Pro plan and a verified license you can book **one seat** on a route with fixed departures (for
 example, Hazleton → Washington Heights at 5 AM, 1 PM and 7 PM) or **the whole vehicle** with pickup at your address. The price is fixed before
-you leave: what you see is what you pay, with what it includes (tolls, luggage). Sending a box and moving with a fixed price from photos are
-requested by phone until they are available in the app.
+you leave: what you see is what you pay, with what it includes (tolls, luggage). You can also **send a box** and
+**request a fixed price for a move** with photos.
 
 ### How to use it
 1. Business page › Services › tap the route › **Book**.
@@ -91,6 +96,8 @@ requested by phone until they are available in the app.
   charges it; «Doesn’t work»: we ask for the hold to come off your card. **If you do not answer in time**, the booking is cancelled on its own,
   nothing is charged and the seats go back to the departure; we tell you («The other departure expired») and we tell the business, once each.
 - **No answer:** if they do not reply in time, nothing is charged and we ask for the hold to come off.
+- **«Call to book»:** that service is booked by phone while the business updates the license its route needs. The others on the same page can still be booked in the app. A day after
+  its license expires can’t be picked. What you already booked does not change.
 - **Running late:** we tell you the new time in Notifications.
 - **On the way / You arrived:** you see it in «Your trip» and we ask for your review.
 - **The last seat:** if two people book the last seat at the same time, only one gets it; the other is told there are none left.
@@ -106,6 +113,9 @@ Arrived). On each passenger: Boarded / Did not show. Seats sold outside the app 
 - **Can I cancel?** Yes, from «Your trip». With 24 hours or more it is free; with less, half is charged. Before you confirm, the sheet tells you what we will request with your card; what happened shows afterwards on the screen and in Notifications.
 - **What if the business does not leave?** We request a refund of everything charged and you see the reason; «Your trip» shows when it goes through.
 - **How many seats can I book?** Up to 14 per booking.
+- **Why can I book one service while another says to call?** Because each route needs its own license: within the state is not the same as to another state. You can book in the app what has its license valid that day.
+- **What do I write in “Where it is going” for a move?** The street, city and state, or the ZIP code (e.g. 120 Alter St, Hazleton, PA). Without it you can’t request a price, because the license depends on the state.
+- **How long do you keep my addresses and photos?** 30 days from when your trip, shipment or move ends; then they are deleted. If you have an open claim, they are kept until it closes.
 - **Where do I see my trips?** My account › Appointments and bookings.
 
 ### Renting a vehicle

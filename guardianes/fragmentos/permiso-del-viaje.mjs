@@ -19,10 +19,12 @@ export function permisoDelViaje({ readFileSync, readdirSync, existsSync, falla, 
   const vc = u(ultimaFn("viaje_clases")), vp = u(ultimaFn("viaje_permiso"));
   if (!vc.includes("s.category_id = 'NEG-TRANS' where i.sub = any (i.subs))")) no(M, "viaje_clases: la subcategoría del servicio cuenta solo si es una de las del negocio");
   if ((vc.match(/not exists \(select 1 from propia\)/g) ?? []).length !== 3 || !vc.includes("union select t.kind_override from i join trans_settings t")) no(M, "viaje_clases: sin subcategoría propia se piden las de todas las del negocio y su tipo forzado");
-  if (!vc.includes("when i.dest is null then case when i.form = 'caja' then array['dentro', 'entre', 'fuera'] else array['dentro', 'entre'] end when i.dest = 'XX' then array['fuera'] when i.dest = i.orig then array['dentro'] else array['entre'] end")) no(M, "viaje_clases: sin destino se piden todos los alcances, y otro estado es otro alcance");
+  if (!vc.includes("when i.dest is null or 'ZZ' in (i.orig, i.dest) then case when i.form = 'caja' then array['dentro', 'entre', 'fuera'] else array['dentro', 'entre'] end when i.dest = 'XX' then array['fuera'] when i.dest = i.orig then array['dentro'] else array['entre'] end")) no(M, "viaje_clases: sin destino se piden todos los alcances, y otro estado es otro alcance");
   if (!vc.includes("left join transport_permits p on") || !vc.includes("select distinct coalesce(license_class, 'sin_regla') from pide where license_class is distinct from 'ninguna'")) no(M, "viaje_clases: sin fila no se vende (sin_regla)");
   if (!vp.includes("where not permiso_vigente(i.biz, k.clase, p_at, i.orig) or not permiso_vigente(i.biz, k.clase, p_at, i.dest)")) no(M, "viaje_permiso: vigente en la fecha del viaje, de donde sale y a donde va");
   if (!/case when not exists \(select 1 from i where cat = 'NEG-TRANS'\) then 'no' when not exists \(select 1 from falta\) then 'ok'/.test(vp)) no(M, "viaje_permiso: 'ok' solo si no falta ninguna clase");
+  if (!vp.includes("when not exists (select 1 from falta where clase <> 'por_telefono') then 'llama'")) no(M, "viaje_permiso: lo que se pide llamando nunca es 'ok'");
+  if (/'cotiza', '(?:dentro|entre)', 'ninguna'/.test(readFileSync(M, "utf8"))) no(M, "un precio cerrado con fotos (cotiza) siempre pide permiso o se pide llamando");
   const sql = readdirSync(DM).filter((x) => x.endsWith(".sql")).sort().map((x) => readFileSync(`${DM}/${x}`, "utf8").replace(/--.*$/gm, "")).join("\n");
   if (!/revoke insert, update, delete on transport_permits from tolatino_app;/.test(sql) || /grant [^;]*(?:insert|update|delete)[^;]* on (?:table )?transport_permits/i.test(sql)) no(M, "transport_permits: la app solo la lee");
 
@@ -35,19 +37,22 @@ export function permisoDelViaje({ readFileSync, readdirSync, existsSync, falla, 
   // (3) Quien vende, pregunta.
   const pv = fn(VP, "permisoViaje");
   if (!pv.includes("?.s ?? DESCONOCIDO : null") || !pv.includes('.rows[0]?.p ?? "no"') || !/viaje_permiso\(i\.id, \(\$2::date \+ make_interval\(mins => \$3::int\)\) at time zone ci\.timezone, \$4, \$5\)/.test(pv)) no(VP, "permisoViaje: con la fecha del viaje; una dirección que no se conoce cuenta como otro estado");
-  if (!u(sinComent(VP)).includes("deZip ?? (ESTADOS[sigla] ? sigla : zip ? DESCONOCIDO : null)")) no(VP, "estadoEscrito: un código postal que no se conoce cuenta como otro estado");
+  if (!pv.includes("v.destino ? (await estadoEscrito(c, v.destino)) ?? DESCONOCIDO : null") || !fn(VP, "estadoEscrito").includes("return z && (!est || est === z) ? z : null;")) no(VP, "estadoEscrito: un destino que no se reconoce, o que se contradice, no cuenta como el del negocio");
   const rv = fn(`${L}/viajes.ts`, "reservarViaje"), R = "await permisoViaje(c, s.id, { ymd: f.day, m, recogida: pickup?.id, destino: drop });";
   if (!antes(rv, `${R} if (perm !== "ok") { await c.query("rollback");`, "pasarela.retener(") || !antes(rv, "pickup = { id: String(f.pickup), t: p.t };", R)) no(`${L}/viajes.ts`, "reservarViaje: el permiso, con la recogida ya leída y antes de retener la tarjeta");
   if (!/if \(\(await permisoViaje\(c, s\.id, \{ ymd, m: 720 \}\)\) !== "ok"\) for \(const z of dias\[i\]!\.salidas\) z\.libre = false;/.test(fn(`${L}/viajes.ts`, "bookingViaje"))) no(`${L}/viajes.ts`, "bookingViaje: un día sin su permiso no se ofrece");
   const re = fn(`${L}/viajes.ts`, "responderViaje");
-  if (!antes(re, "await permisoViaje(c, String(o.det.svcId ?? \"0\"), { ymd: prop.ymd, m: prop.m,", "insert into change_proposals")) no(`${L}/viajes.ts`, "responderViaje: la otra hora, con su permiso en su fecha");
+  if (!antes(re, 'if ((await permisoDelGuardado(c, o, prop)) !== "ok")', "insert into change_proposals")) no(`${L}/viajes.ts`, "responderViaje: la otra hora, con su permiso en su fecha");
+  if (!antes(re, 'if ((await permisoDelGuardado(c, o)) !== "ok") return no(', "set status = 'confirmed', answered_at")) no(`${L}/viajes.ts`, "responderViaje: confirmar mira el permiso antes de cobrar");
+  if (!antes(fn(`${L}/viajes.ts`, "viajeCliente"), 'if ((await permisoDelGuardado(c, o, p)) !== "ok") return no(', "set status = 'confirmed', scheduled_at")) no(`${L}/viajes.ts`, "viajeCliente: aceptar la otra hora mira el permiso antes de cobrar");
+  if (!antes(rv, 'if (s.k === "cotiza" && !(await estadoEscrito(c, drop)))', "pasarela.retener(")) no(`${L}/viajes.ts`, "reservarViaje: el destino de una mudanza dice su estado");
   if (!/at time zone \$3 > now\(\) and \$1::date < \(now\(\) at time zone \$3\)::date \+ \$4::int as ok/.test(re) || !re.includes("if (!dd?.ok) return no(")) no(`${L}/viajes.ts`, "responderViaje: la otra hora es futura y dentro de los días que se reservan");
   if (!antes(fn(`${L}/envios.ts`, "mandarPrecio"), 'if ((await permisoDe(c, o.id)) !== "ok") return no(', "insert into written_totals")) no(`${L}/envios.ts`, "mandarPrecio: el precio cerrado, con el permiso de esa ruta y fecha");
   if (!antes(fn(`${L}/envios.ts`, "aceptarPrecio"), 'if (perm !== "ok") { await c.query("rollback");', "pasarela.retener(")) no(`${L}/envios.ts`, "aceptarPrecio: el permiso antes de la tarjeta");
   const tp = u(sinComent(`${L}/trans-publico.ts`));
   if (!tp.includes("viaje_permiso(i.id) as permiso") || !tp.includes('I.rows.some((s) => s.permiso === "ok")') || !tp.includes("l.status = 'valid' and (l.expires_on is null or l.expires_on >= fecha_en_ciudad(b.city_id, now()))")) no(`${L}/trans-publico.ts`, "la ficha: el permiso de cada servicio, y solo licencias vigentes");
-  if (!u(sinComent("apps/web/app/(app)/n/[id]/Viaje.tsx")).includes('s.permiso === "ok"')) no("apps/web/app/(app)/n/[id]/Viaje.tsx", "la ficha reserva en la app solo el servicio con su permiso");
+  if (!u(sinComent("apps/web/app/(app)/n/[id]/Viaje.tsx")).includes('const enApp = tp.booking && !(cot && tp.cotOff) && s.permiso === "ok";')) no("apps/web/app/(app)/n/[id]/Viaje.tsx", "la ficha reserva en la app solo el servicio con su permiso");
   const sg = fn(AS, "servicioGuardar"), sv = fn(AS, "servicioVisible");
-  if (!/const f = p\?\.visible !== false \? await faltaPermiso\(c, id\) : null; if \(f\?\.p === "no"\) \{ await c\.query\("rollback to savepoint antes_de_guardar"\); return no\(/.test(sg)) no(AS, "servicioGuardar: no se muestra sin su permiso, y no queda nada escrito");
+  if (!/const f = p\?\.visible !== false \? await faltaPermiso\(c, id\) : null; if \(f\?\.p === "no"\) throw new SinGuardar\(no\(/.test(sg)) no(AS, "servicioGuardar: no se muestra sin su permiso, y no queda nada escrito");
   if (!antes(sv, 'if (f?.p === "no") return no(f.msg.es, f.msg.en);', "update items set sell = $3")) no(AS, "servicioVisible: no se muestra sin su permiso");
 }

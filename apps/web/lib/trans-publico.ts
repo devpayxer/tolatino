@@ -52,7 +52,7 @@ export async function transPublico(negocio: string): Promise<TransPublico | null
   }
   const h24 = (await db().query<{ ok: boolean }>(
     `select count(*) filter (where open and ranges = '[["00:00", "00:00"]]'::jsonb or ranges = '[["00:00", "24:00"]]'::jsonb) = 7 as ok from business_hours where business_id = $1 and module = ''`, [negocio])).rows[0]?.ok ?? false;
-  const kind = k?.kind ?? "taxi", licOk = I.rows.every((s) => s.permiso === "ok");
+  const kind = k?.kind ?? "taxi", licOk = I.rows.every((s) => s.permiso === "ok" || s.permiso === "llama");
   const usados = new Set(I.rows.map((x) => x.sec)), tags = b.fv ?? [];
   const h = h0 ? (({ salidas: _s, ...r }) => r)(h0) : null;
   return {

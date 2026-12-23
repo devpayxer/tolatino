@@ -1,11 +1,11 @@
 -- 0870 · 23 dic · Seguridad · S-37 (mandato TR-0 de Transporte, decisión GN; permisos). Qué permiso pide cada servicio de Transporte, por lo que vende y a dónde va.
 --   · transport_permits (kind, form, reach, license_class): la clase de permiso que pide una forma de vender (asiento, priv, caja, cotiza) según a dónde va: 'dentro' del
 --     estado, 'entre' estados o 'fuera' del país. kind = el tipo de la subcategoría (subcategories.business_type) o '*' para todas; las filas de un tipo para una forma
---     sustituyen a las de '*'. 'ninguna' = no pide permiso. SIN FILA = NO SE VENDE. Cambia por migración; qué licencia cumple cada clase en cada estado es license_rules
+--     sustituyen a las de '*'. 'ninguna' = no pide permiso; 'por_telefono' = se muestra y se pide llamando. SIN FILA = NO SE VENDE. Cambia por migración; qué licencia cumple cada clase en cada estado es license_rules
 --     (0532; Super Admin › Permisos por estado).
 --   · viaje_clases(artículo [, origen [, destino]]): las clases que pide ese servicio. El tipo sale de SU subcategoría si es una de las del negocio; sin ella, de todas las del
---     negocio y de su tipo forzado, y se piden todas. El destino es items.svc_attrs.st (sigla del estado, o 'XX' = otro país); si no se sabe, se piden las de todos los alcances.
---   · viaje_permiso(artículo, momento [, origen [, destino]]): 'ok', 'review' (lo que falta está en revisión) o 'no'. La vigencia la decide permiso_vigente en la fecha del viaje.
+--     negocio y de su tipo forzado, y se piden todas. El destino es items.svc_attrs.st (sigla del estado, o 'XX' = otro país); si no se sabe ('ZZ' = un lugar que no se reconoce), se piden las de todos los alcances.
+--   · viaje_permiso(artículo, momento [, origen [, destino]]): 'ok', 'llama' (solo se pide llamando), 'review' (lo que falta está en revisión) o 'no'. La vigencia la decide permiso_vigente en la fecha del viaje.
 --
 -- compatible: una tabla y dos funciones nuevas, y filas nuevas de license_rules con clases que la app anterior no usa.
 -- Vuelta atrás: nada que deshacer; la app anterior no las lee.
@@ -30,8 +30,8 @@ insert into transport_permits (kind, form, reach, license_class) values
   -- Escolar: solo dentro del estado (entre estados no hay regla: no se vende).
   ('escolar', 'asiento', 'dentro', 'transporte_escolar'), ('escolar', 'priv', 'dentro', 'transporte_escolar'),
   ('cdl', 'cotiza', 'dentro', 'carga_comercial'), ('cdl', 'cotiza', 'entre', 'carga_entre_estados'),
-  -- Grúa y renta con precio a pedido: no piden permiso de transporte; cada una tiene su propio mandato.
-  ('grua', 'cotiza', 'dentro', 'ninguna'), ('grua', 'cotiza', 'entre', 'ninguna'), ('renta', 'cotiza', 'dentro', 'ninguna'), ('renta', 'cotiza', 'entre', 'ninguna')
+  -- Grúa y renta con precio a pedido: se muestran y se piden llamando (el precio cerrado con fotos es de una mudanza); cada una tiene su propio mandato.
+  ('grua', 'cotiza', 'dentro', 'por_telefono'), ('grua', 'cotiza', 'entre', 'por_telefono'), ('renta', 'cotiza', 'dentro', 'por_telefono'), ('renta', 'cotiza', 'entre', 'por_telefono')
 on conflict do nothing;
 revoke insert, update, delete on transport_permits from tolatino_app;
 
@@ -53,7 +53,7 @@ create or replace function viaje_clases(p_item bigint, p_from text default null,
     union select t.kind_override from i join trans_settings t on t.business_id = i.biz where t.kind_override is not null and not exists (select 1 from propia)
     union select '*' from i where not exists (select 1 from propia) and not exists (select 1 from subcategories s where s.id = any (i.subs) and s.category_id = 'NEG-TRANS')),
   alcances as (
-    select unnest(case when i.dest is null then case when i.form = 'caja' then array['dentro', 'entre', 'fuera'] else array['dentro', 'entre'] end
+    select unnest(case when i.dest is null or 'ZZ' in (i.orig, i.dest) then case when i.form = 'caja' then array['dentro', 'entre', 'fuera'] else array['dentro', 'entre'] end
                        when i.dest = 'XX' then array['fuera'] when i.dest = i.orig then array['dentro'] else array['entre'] end) as reach from i),
   pide as (
     select p.license_class
@@ -73,7 +73,8 @@ create or replace function viaje_permiso(p_item bigint, p_at timestamptz default
      where not permiso_vigente(i.biz, k.clase, p_at, i.orig) or not permiso_vigente(i.biz, k.clase, p_at, i.dest))
   select case when not exists (select 1 from i where cat = 'NEG-TRANS') then 'no'
               when not exists (select 1 from falta) then 'ok'
-              when not exists (select 1 from falta f where not exists (
+              when not exists (select 1 from falta where clase <> 'por_telefono') then 'llama'
+              when not exists (select 1 from falta f where f.clase <> 'por_telefono' and not exists (
                      select 1 from i join licenses l on l.business_id = i.biz and l.member_id is null and l.status = 'review'
                        join license_rules r on r.license_class = f.clase and r.kind = l.kind and r.status = 'on' and r.scope in ('US', i.casa))) then 'review'
               else 'no' end

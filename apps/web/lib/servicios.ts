@@ -262,7 +262,7 @@ export function limpiarSP(rubro: RubroSP, k0: unknown, cents: number, a0: unknow
 export type Servicio = {
   id: string; sec: string | null; name: Bi; desc: Bi; cents: number; dur: number; buf: number; desde: boolean; opts: OpcionSvc[]; k: string | null; a: AttrsSP;
   extra: boolean; /* 0536 · el negocio lo marcó «Gratis» */ gratis: boolean; foto: string | null; oculto: boolean; adm: string | null; sort: number; hacen: { id: string; cents: number | null }[];
-  sub?: string | null; permiso?: "ok" | "review" | "no" | null; // S-37 · Transporte: qué es y si su permiso está vigente (viaje_permiso, 0870)
+  sub?: string | null; permiso?: "ok" | "llama" | "review" | "no" | null; // S-37 · Transporte: qué es y si su permiso está vigente (viaje_permiso, 0870)
 };
 export type Persona = { id: string; nombre: string; kind: "owner" | "staff" | "renter"; silla: number | null; auto: boolean; resp: number | null; dep: number | null; recibe: boolean; mostrar: boolean; foto: string | null;
   cobro: "none" | "pending" | "restricted" | "enabled"; banco: string | null; invitado: boolean; usuario: boolean }; // cuenta de cobro propia (sillas rentadas, 3d)
