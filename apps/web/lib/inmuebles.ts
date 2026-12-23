@@ -67,7 +67,7 @@ export async function rehacerCuotas(c: Q, negocio: string): Promise<number> {
   const L = (await c.query<FilaM & { id: string; city: string; hay: number | null }>(
     `select pl.item_id::text as id, pl.city_id as city, pl.kind, pl.rent_cents as rent, pl.price_cents as price, pl.deposit_cents as dep, pl.app_fee_cents as fee, pl.fees, pl.est_down_pct::float as pct, pl.hoa_cents as hoa,
             pl.est_payment_cents as hay
-       from property_listings pl join items i on i.id = pl.item_id where pl.business_id = $1 and pl.price_cents is not null and i.removed_at is null order by pl.item_id`, [negocio])).rows;
+       from property_listings pl where pl.business_id = $1 and pl.price_cents is not null order by pl.item_id`, [negocio])).rows;
   if (!L.length) return 0;
   const refs = await referenciasCuota(L[0]!.city, c), M = L.map((x) => ({ id: x.id, hay: x.hay, v: cuotaDe(x, refs) })).filter((x) => x.v !== x.hay);
   if (M.length) await c.query(`update property_listings pl set est_payment_cents = u.v from unnest($1::bigint[], $2::int[]) u(id, v) where pl.item_id = u.id and pl.business_id = $3`, [M.map((x) => x.id), M.map((x) => x.v), negocio]);

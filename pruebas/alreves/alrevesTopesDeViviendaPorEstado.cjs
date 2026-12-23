@@ -6,7 +6,7 @@ const R = ENT.RAIZ, G = 'topesDeViviendaPorEstado', I = 'apps/web/lib/inmuebles.
 const casos = [
   [G, I, 'const cuotaDe = (', 'export const EST_TASA = 0.0675;\nconst cuotaDe = ('],
   [G, T, 'const mesesL = (', 'const topeFijo = (r: number) => 2 * r;\nconst mesesL = ('],
-  [G, P, 'de tu estado.", "Ask about', 'en Pennsylvania.", "Ask about'],
+  [G, P, 'cambian según el estado y el préstamo', 'cambian en Pennsylvania según el préstamo'],
   [G, I, 'cuotaCasa(x.price, x.pct, r, x.hoa)', 'cuotaCasa(x.price, x.pct, r, null)'],
   [G, P, 'cuotaCasa(p.price, p.downPct, r, p.hoa)', 'cuotaCasa(p.price, p.downPct, r, null)'],
   [G, I, 'await rehacerCuotas(db(), x.id); await', 'await'],
@@ -14,7 +14,7 @@ const casos = [
   [G, I, 'if (!s.puede) return', 'if (false) return'],
   [G, I, 's.tope != null && appFee > s.tope', 'false'],
   [G, I, 'f.cents > rent)', 'f.cents < 0)'],
-  [G, I, 'appFee, fees); if (mal) return mal;', 'appFee, fees);'],
+  [G, I, 'appFee, fees); if (paso) return paso;', 'appFee, fees);'],
   [G, I, 'v < x.rent ? revisarMudanza(', 'false ? revisarMudanza('],
   [G, I, 'v > x.dep ? revisarMudanza(', 'false ? revisarMudanza('],
   [G, I, 'await set(`pets = $2`, [p.pets === true]);', 'await set(`pets = $2`, [p.pets === true]); await c.query(`update property_listings set pets = $2 where business_id = $1`, [negocio, p.pets === true]);'],

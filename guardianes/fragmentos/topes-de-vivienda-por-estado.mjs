@@ -16,13 +16,13 @@ export function topesDeViviendaPorEstado({ falla, sinComent }) {
   }
   if (!/return x\.price != null && x\.pct && r \? cuotaCasa\(x\.price, x\.pct, r, x\.hoa\)/.test(fn("montos") + una)) falla(G, I, 0, "la cuota estimada sale de cuotaCasa con la referencia vigente; sin referencia no hay cuota");
   if (!/cuotaCasa\(p\.price, p\.downPct, r, p\.hoa\)/.test(sinComent(P))) falla(G, P, 0, "la ficha calcula la cuota con la referencia de hoy, la misma de la calculadora");
-  if (!/for \(const x of L\) \{ await rehacerCuotas\(db\(\), x\.id\);/.test(una)) falla(G, I, 0, "el barrido rehace las cuotas guardadas cuando cambia o vence la referencia");
+  if (!/for \(const x of L\) \{.{0,260}try \{ await rehacerCuotas\(db\(\), x\.id\);/.test(una)) falla(G, I, 0, "el barrido rehace las cuotas guardadas cuando cambia o vence la referencia");
   // (2)
   const rev = fn("revisarMudanza");
   if (!/topeDeposito\(R, true, rent\)/.test(rev) || !/dep \+ aparte > t\.cents/.test(rev) || !/esDeposito\(f\.label\)/.test(rev)) falla(G, I, 0, "revisarMudanza compara con el tope del estado el depósito junto con los demás depósitos");
   if (!/const s = cuotaSolicitud\(R\); if \(!s\.puede\) return/.test(rev) || !/s\.tope != null && appFee > s\.tope/.test(rev)) falla(G, I, 0, "revisarMudanza: sin regla del estado no hay cuota de solicitud, y con tope no se pasa");
   if (!/f\.cents > rent/.test(rev)) falla(G, I, 0, "revisarMudanza: ningún pago aparte pasa de un mes de renta");
-  if (!/revisarMudanza\(R, kind, rent, dep, appFee, fees\); if \(mal\) return mal;/.test(fn("guardarPropiedad"))) falla(G, I, 0, "guardarPropiedad pasa lo de mudarse por revisarMudanza");
+  if (!/revisarMudanza\(R, kind, rent, dep, appFee, fees\); if \(paso\) return paso;/.test(fn("guardarPropiedad"))) falla(G, I, 0, "guardarPropiedad pasa lo de mudarse por revisarMudanza");
   const h = fn("guardarHerramientaInm");
   if (!/v < x\.rent \? revisarMudanza\([^;]*x\.kind, v, x\.dep, 0, x\.fees\)/.test(h)) falla(G, I, 0, "bajar la renta desde la herramienta vuelve a revisar el depósito y los demás pagos");
   if (!/v > x\.dep \? revisarMudanza\([^;]*x\.kind, x\.rent, v, 0, x\.fees\)/.test(h)) falla(G, I, 0, "subir el depósito desde la herramienta respeta el tope del estado");

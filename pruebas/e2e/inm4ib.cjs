@@ -117,10 +117,10 @@ const cuota = (precio, pct) => {
   await p.screenshot({ path: OUT + 'i4ib-herramienta-m.png', fullPage: true });
   // Br-1 (D11) · Lo de «las nuevas» no toca lo que ya dice cada propiedad.
   const req = () => sql(`select string_agg(ssn_required || ':' || pets, ',' order by item_id) from property_listings where business_id = '${NEG}'`), req0 = req(), fv0 = fv(), her = () => sql(`select itin || ':' || pets from inm_settings where business_id = '${NEG}'`), her0 = her();
-  await (await hidratado(p.getByRole('switch', { name: 'Sin seguro social · aceptas ITIN' }))).click(); await espera(() => her() !== her0);
+  await (await hidratado(p.getByRole('switch', { name: 'Sin seguro social · aceptas ITIN' }))).click(); ok(await espera(() => her() !== her0), 'el primer cambio de «las nuevas» queda guardado');
   await (await hidratado(p.getByRole('switch', { name: 'Aceptas mascotas' }))).click();
   ok(await espera(() => { const [a, b] = her().split(':'), [c, d] = her0.split(':'); return a !== c && b !== d; }) && req() === req0 && /sinssn/.test(fv()) && /mascotas/.test(fv()), `las nuevas cambian; las ${req0.split(',').length} ya puestas y sus filtros, no: ${fv()} (antes ${fv0})`);
-  await (await hidratado(p.getByRole('switch', { name: 'Sin seguro social · aceptas ITIN' }))).click(); await espera(() => her().split(':')[0] === her0.split(':')[0]);
+  await (await hidratado(p.getByRole('switch', { name: 'Sin seguro social · aceptas ITIN' }))).click(); ok(await espera(() => her().split(':')[0] === her0.split(':')[0]), 'y vuelve a como estaba');
   // El segundo toque espera a que el interruptor muestre el primero (aria-checked) y se pueda tocar: en Safari (iPhone SE) el toque llegaba
   // mientras el guardado anterior seguía en curso y se perdía.
   const mascotas = p.getByRole('switch', { name: 'Aceptas mascotas' });
