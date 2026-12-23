@@ -382,12 +382,12 @@ async function main() {
   ok(!vEli.ok && !(await q1(`select count(*)::int as n from operation_events where operation_id = $1::bigint and kind = 'alc_vuelta'`, [vO.op])).n, 'otro repartidor no declara la vuelta de un pedido que no lleva');
 
   console.log('6 · La vuelta con dinero (al centavo)');
-  // La cuenta, como pedir.ts: con un cupón de $2.60 sobre $26.00, el six-pack vuelve en la proporción que deja (1200 × 0.9 = 1080) y su impuesto prorrateado
-  // (72 × 0.9 = 64.8 → 65): 1145; la reposición de $3 lo baja a 845; el impuesto de varias líneas se suma y se redondea una vez (7.5 + 7.5 = 15, no 16).
-  ok(AE.cuentaDeLaVuelta([{ total: 1200, tax: 6 }], 2600, 0, 0) === 1272 && AE.cuentaDeLaVuelta([{ total: 1200, tax: 6 }], 2600, 260, 0) === 1145
-    && AE.cuentaDeLaVuelta([{ total: 1200, tax: 6 }], 2600, 260, 300) === 845 && AE.cuentaDeLaVuelta([{ total: 125, tax: 6 }, { total: 125, tax: 6 }], 1000, 0, 0) === 265
-    && AE.cuentaDeLaVuelta([{ total: 100, tax: 6 }], 1000, 0, 500) === 0 && AE.cuentaDeLaVuelta([], 1000, 0, 0) === 0,
-    'la cuenta de lo que vuelve, al centavo (descuento prorrateado, impuesto como el pedido, reposición, nunca negativa)');
+  // La cuenta: lo que se cobró por el alcohol, entero (el cupón nunca lo toca, lib/pedir.ts): 1200 + 72 = 1272; la reposición de $3 lo baja a 972; en comida el impuesto de
+  // varias líneas se suma y se redondea una vez (7.5 + 7.5 = 15, no 16) y en el mercado por línea, como se cobró (16). El camino entero con cupón: impuesto-cobro.cjs.
+  ok(AE.cuentaDeLaVuelta([{ total: 1200, tax: 6 }], 0) === 1272 && AE.cuentaDeLaVuelta([{ total: 1200, tax: 6 }], 300) === 972
+    && AE.cuentaDeLaVuelta([{ total: 125, tax: 6 }, { total: 125, tax: 6 }], 0) === 265 && AE.cuentaDeLaVuelta([{ total: 125, tax: 6 }, { total: 125, tax: 6 }], 0, true) === 266
+    && AE.cuentaDeLaVuelta([{ total: 100, tax: 6 }], 500) === 0 && AE.cuentaDeLaVuelta([], 0) === 0,
+    'la cuenta de lo que vuelve, al centavo (entero, sin descuento, impuesto como se cobró, reposición, nunca negativa)');
   const V = await comida();
   await ID.revisarId(dario, 'repartidor', V.op, { vista: false, motivo: 'sin_id' }, CERCA);
   await RP.problemaRepartidor(dario, V.num, 'sin_id', '');

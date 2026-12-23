@@ -20,7 +20,7 @@ const { Icon, Button, Tag, Chip, MenuItemRow, MenuTile, OptionGroup, QtyStepper,
 export type Linea = { id: string; ch: Record<string, number[]>; q: number; nt: string; k: Record<string, string[]>;
   c?: Record<string, string> }; // P-2 · lo personalizado de un producto por encargo, por campo (el texto, o el id de la foto)
 const CLAVE = "tl-carrito-v1", VIDA = 24 * 3600 * 1000;
-import { usd as money } from "@/lib/dinero-comun";
+import { impuestoDeGrupo, sinTasa, usd as money } from "@/lib/dinero-comun";
 import { nombreUnidad, porUnidad } from "@/lib/unidad-venta";
 import type { MenuFicha } from "@/lib/unidades-menu";
 import { Lleva } from "./Lleva";
@@ -66,10 +66,11 @@ export function entrega(m: MenuPublico, lines: Linea[], modo: Modo, es: boolean)
   // P-2 · El mínimo de un producto por encargo se cuenta en paquetes, sumando sus líneas.
   const corto = lines.map((l) => m.items[l.id]).find((it) => it?.encargo && lines.filter((x) => x.id === it.id).reduce((a, x) => a + x.q, 0) < it.encargo.min);
   const cortoT = corto?.encargo ? E2(`«${corto.name}» se encarga desde ${corto.encargo.min}${corto.encargo.pack > 1 ? ` ${unidad(E2, corto.encargo.pack, corto.encargo.min)}` : ""}.`, `“${corto.name}” starts at ${corto.encargo.min}${corto.encargo.pack > 1 ? ` ${unidad(E2, corto.encargo.pack, corto.encargo.min)}` : ""}.`) : "";
-  const blk = !lines.length ? "" : cortoT ? cortoT : fuera ? E2(`Tu dirección queda a ${m.dir!.mi} mi y ${m.negocio.nombre} lleva hasta ${D!.zone} mi. Pide pickup.`, `Your address is ${m.dir!.mi} mi away and ${m.negocio.nombre} delivers up to ${D!.zone} mi. Order pickup.`)
+  const sinT = C.sin ? sinTasa({ es: C.sin.name, en: C.sin.name })[es ? "es" : "en"] : "";
+  const blk = !lines.length ? "" : sinT ? sinT : cortoT ? cortoT : fuera ? E2(`Tu dirección queda a ${m.dir!.mi} mi y ${m.negocio.nombre} lleva hasta ${D!.zone} mi. Pide pickup.`, `Your address is ${m.dir!.mi} mi away and ${m.negocio.nombre} delivers up to ${D!.zone} mi. Order pickup.`)
     : bad ? E2(`«${bad.name}» es solo ${dl ? "pickup" : "delivery"}: cambia a ${dl ? "Pickup" : "Delivery"} o quítalo.`, `“${bad.name}” is ${dl ? "pickup" : "delivery"} only: switch to ${dl ? "Pickup" : "Delivery"} or remove it.`)
     : minMiss ? E2(`Delivery desde ${money(D!.min)}: agrega ${money(minMiss)} más.`, `Delivery from ${money(D!.min)}: add ${money(minMiss)} more.`) : "";
-  const blkS = !blk ? "" : cortoT ? E2("Revisa tu pedido", "Check your order") : fuera ? E2("No llega a tu dirección", "Does not reach your address") : bad ? E2("Revisa tu pedido", "Check your order") : `${E2("Mínimo ", "Minimum ")}${money(D!.min)}${E2(" · faltan ", " · add ")}${money(minMiss)}`;
+  const blkS = !blk ? "" : sinT || cortoT ? E2("Revisa tu pedido", "Check your order") : fuera ? E2("No llega a tu dirección", "Does not reach your address") : bad ? E2("Revisa tu pedido", "Check your order") : `${E2("Mínimo ", "Minimum ")}${money(D!.min)}${E2(" · faltan ", " · add ")}${money(minMiss)}`;
   const hasFree = !!blk || (dl && C.sub > 0 && !!D!.free);
   const freeNote = blk || (D?.free && C.sub >= D.free ? E2(`Envío gratis: tu pedido pasa de ${money(D.free)}.`, `Free delivery: your order is over ${money(D.free)}.`) : D?.free ? E2(`Te faltan ${money(Math.max(0, D.free - C.sub))} para envío gratis.`, `${money(Math.max(0, D.free - C.sub))} more for free delivery.`) : "");
   const freePct = blk ? (minMiss ? `${Math.round((C.sub / D!.min) * 100)}%` : "0%") : D?.free ? `${Math.min(100, Math.round((C.sub / D.free) * 100))}%` : "0%";
@@ -89,17 +90,21 @@ export function limpiar(m: MenuPublico, lines: Linea[]) {
 /* ── Cálculos del pedido (los mismos del servidor, solo para mostrar) ── */
 export function calc(m: MenuPublico, lines: Linea[]) {
   const unit = (it: PItem, ch: Record<string, number[]>) => it.cents + it.grp.reduce((a, gk) => a + (ch[gk] || []).reduce((x, i) => x + (m.grps[gk]?.o[i]?.cents ?? 0), 0), 0);
-  let sub = 0, tax = 0, count = 0, extra = 0;
-  const pcts = new Set<number>();
+  let sub = 0, count = 0, extra = 0, subAlc = 0, sin: PItem | null = null;
+  const pcts = new Set<number>(), G: { c: number; pct: number }[] = [], A: { c: number; pct: number }[] = [];
   for (const l of lines) {
     const it = m.items[l.id];
     if (!it) continue;
     const t = unit(it, l.ch) * l.q;
-    sub += t; tax += (t * it.tax) / 100; count += l.q; extra = Math.max(extra, it.extra);
+    sub += t; count += l.q; extra = Math.max(extra, it.extra);
+    // Porción C (regla 12) · Sin tasa no entra a la cuenta como 0: `sin` lo dice y el pedido no se envía hasta quitarlo.
+    if (it.tax === null) { sin ??= it; continue; }
+    if (it.alc) { A.push({ c: t, pct: it.tax }); subAlc += t; } else G.push({ c: t, pct: it.tax });
     if (it.tax > 0) pcts.add(it.tax);
   }
-  tax = Math.round(tax);
-  return { sub, tax, total: sub + tax, count, extra, unit, taxPct: pcts.size === 1 ? [...pcts][0]! : null };
+  // La cuenta entera, con los dos grupos del servidor (lib/pedir.ts): lo que no es alcohol y el alcohol, cada uno redondeado una vez. El cupón solo toca lo primero.
+  const taxBase = impuestoDeGrupo(G) ?? 0, taxAlc = impuestoDeGrupo(A) ?? 0, tax = taxBase + taxAlc;
+  return { sub, tax, taxBase, taxAlc, subCupon: sub - subAlc, sin: sin as PItem | null, total: sub + tax, count, extra, unit, taxPct: pcts.size === 1 ? [...pcts][0]! : null };
 }
 
 /* Lo personalizado de una línea, en una frase: los textos entre comillas y si lleva foto. */

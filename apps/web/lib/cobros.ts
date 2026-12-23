@@ -561,6 +561,12 @@ export async function soltarVerificacion(pi: string, x: ContextoSuelta): Promise
    nombre de quien pide (ord-<clave>-…, sin cobro en el libro) se suelta ya, si ese intento no llegó a ser un pedido. Antes quedaba retenida hasta que la
    soltaba el barrido (verificacion_min). Dentro de la transacción del pedido, con el candado del negocio puesto: un envío con la clave vieja espera detrás. */
 const CLAVE_PEDIDO = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/* 23 dic · El número del pedido que nació de un envío anterior sin respuesta (otra clave, otro monto), o null. Con el candado del negocio puesto; solo los de quien pide. */
+export async function pedidoDeOtroIntento(c: Q, userId: string, clave: string, otras: unknown): Promise<string | null> {
+  const L = (Array.isArray(otras) ? otras : []).filter((x): x is string => typeof x === "string" && CLAVE_PEDIDO.test(x) && x !== clave).slice(-5);
+  if (!L.length) return null;
+  return (await c.query<{ n: string }>(`select number as n from operations where user_id = $1::uuid and client_key = any($2::uuid[]) order by operations.id limit 1`, [userId, L])).rows[0]?.n ?? null;
+}
 export async function soltarVerificacionVieja(c: Q, userId: string, clave: string): Promise<number> {
   if (!CLAVE_PEDIDO.test(clave)) return 0;
   if ((await c.query(`select 1 from operations where user_id = $1::uuid and client_key = $2`, [userId, clave])).rowCount) return 0; // ese intento sí es un pedido

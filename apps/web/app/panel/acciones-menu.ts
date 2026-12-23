@@ -145,6 +145,10 @@ export async function platoGuardar(negocio: string, itemId: string, entra: Plato
     }
     // Lo que fija su sugerido no se baja (la base, items_de_su_plantilla, lo corrige igual).
     edad = Math.max(edad, prev?.t_edad ?? 0); tienda = tienda || (prev?.t_tienda ?? false) || edad > 0; ebt = ebt && edad === 0;
+    // Porción C · Con la categoría encendida, lo nuevo dice qué es antes de venderse, y a lo que ya lo dice no se le quita (volvería al impuesto de siempre). Lo guardado de antes
+    // sigue igual hasta que su dueño elija; lo que solo se compra en la tienda puede esperar hasta que deje de serlo. Lo de un sugerido sin clase no tiene tasa: no se vende.
+    if (clase === null && !tienda && !prev?.tpl && (nuevo || prev!.clase !== null || prev!.tienda) && (await catalogoOn(c, a.negocio.category_id)))
+      return no("Elige qué es, para el impuesto. Sin eso no se puede vender.", "Choose what it is, for tax. Without it, it cannot be sold.");
     // Regla 7 · Por qué se cobra: por libra lo que se pesa; lo demás conserva la suya (un plato por persona sigue por persona).
     const unit = sh ? (sh.k === "peso" ? "lb" : prev && prev.unit !== "lb" ? prev.unit : "u") : prev?.unit ?? "u";
     const grp = [...new Set((Array.isArray(p?.grp) ? p.grp : []).filter((x) => ID.test(String(x))))];
@@ -192,8 +196,8 @@ export async function platoGuardar(negocio: string, itemId: string, entra: Plato
         else await c.query(`insert into item_variants (item_id, business_id, label, sort, stock_left, updated_by) values ($1::bigint, $2, $3, $4, 0, $5)`, [id, b, l, i2, a.yo.id]);
       }
     }
-    const de = (r: string | null, e: number, k: string | null) => ({ ...(prev?.restricted || rest ? { noDoorDash: r } : {}), ...((prev?.edad ?? 0) !== edad ? { edad: e } : {}), ...((prev?.clase ?? null) !== clase ? { impuesto: k } : {}) });
-    await auditar(c, a, nuevo ? (mod === "shop" ? "producto.agregar" : "menu.plato.agregar") : (mod === "shop" ? "producto.editar" : "menu.plato.editar"), prev ? { plato: prev.name.es, precio: prev.cents, ...de(prev.restricted, prev.edad, prev.clase) } : null, { plato: name, precio: cents, ...de(rest, edad, clase) });
+    const de = (r: string | null, e: number, k: string | null, t: number) => ({ ...(prev?.restricted || rest ? { noDoorDash: r } : {}), ...((prev?.edad ?? 0) !== edad ? { edad: e } : {}), ...((prev?.clase ?? null) !== clase ? { impuesto: k } : {}), ...(prev && (prev.tax === 0) !== (tax === 0) ? { exento: t === 0 } : {}) });
+    await auditar(c, a, nuevo ? (mod === "shop" ? "producto.agregar" : "menu.plato.agregar") : (mod === "shop" ? "producto.editar" : "menu.plato.editar"), prev ? { plato: prev.name.es, precio: prev.cents, ...de(prev.restricted, prev.edad, prev.clase, prev.tax) } : null, { plato: name, precio: cents, ...de(rest, edad, clase, tax) });
     if (mod === "shop") await recalcularFiltrosRetail(c, b);
     return { ok: true, id } as Res & { id: string };
   });
