@@ -1,7 +1,7 @@
 # Tiendas, completa — plan del 23 dic (decisión DQ)
 
 **Propuesta para el OK del fundador; no se construye nada hasta entonces.** Sale de leer el código de las tres puntas en `main` (204bd036) y en la rama de Productos (`claude/carril-comercio`, que en Tiendas solo cambia textos de dinero), y los planes que Tiendas hereda.
-**No se recorrió la app:** todo es **[L]**, leído en el código; nada es [V]. Rutas desde `apps/web/`; las líneas son de `main`.
+**Recorrido en pantalla el 23 dic** (base local, build de `main`, teléfono y computadora, ES/EN): lo de las secciones 1, 2 y 4 que se vio quedó como estaba escrito o se corrigió aquí; lo marcado **[V]** salió del recorrido. Lo que no se pudo ver sigue **[L]**: la renta en una tienda, un negocio suspendido, el sonido de A-2, los informes y D4. Rutas desde `apps/web/`; las líneas son de `main`.
 **Este documento no cambia código.** El código de Tiendas es del carril Productos (`lib/apartados.ts`, `lib/layaway.ts`, `lib/apartados-encargo.ts`, `lib/retail.ts` y sus pantallas). Los mandatos los construye esa sesión, o esta con el archivo cedido, en serie (CF).
 Lo de seguridad que no deba ser público va al documento privado.
 
@@ -39,9 +39,12 @@ Lo de seguridad que no deba ser público va al documento privado.
 | # | Qué pasa | Dónde |
 |---|---|---|
 | D1 | «El precio que ves es el que pagas en la caja», y lo que se paga en la caja lleva impuesto que la app no suma. La rama de Productos ya cambió el texto en el apartado y la ayuda (A-2, regla 12): falta comprobarlo después de unir, en todos sus sitios | `app/(app)/n/[id]/Tienda.tsx:75`, `:216`; `apartar/Apartar.tsx:133`; `apartado/[num]/ApartadoEstado.tsx:57`; `lib/onb/cadenas.ts:71`; los textos del CMS; `docs/ayuda/apartar-productos.md:8`, `:99` |
-| D2 | La Ayuda, con «que me devuelvan», se abre después de recoger o recibir, y en lo enviado también si no llega o se cerró sin entregarse (A-1). Falta: devolver con la regla de la tienda, y reclamar en el momento «no guardaron mi apartado» con el apartado confirmado o vencido. La Ayuda devuelve por monto, no por línea, y cierra a los 7 días | `lib/ayuda-cita.ts:42`, `:83`, `:112`, `:181`, `:461-463`; `ApartadoEstado.tsx:194-196`, `:232` |
+| D2 | **[V]** La Ayuda con formulario se abre solo después de «Lo recogió» (y en lo enviado, también si no llega o se cerró sin entregarse, A-1), hasta 7 días. «No guardaron mi apartado» solo se puede elegir ya recogido; con el apartado confirmado, vencido, sin respuesta, «no lo tienen» o cancelado, El Compa ofrece «Algo no está bien» y contesta «cuando la cita ya pasó»: un callejón. «Que me devuelvan» sale también en un apartado gratis (lo pagado en la caja lo devuelve la tienda allí). El cliente no elige línea ni monto. Falta: devolver con la regla de la tienda | `lib/ayuda-cita.ts:42`, `:83`, `:112`, `:181`, `:461-463`; `ApartadoEstado.tsx:194-196`, `:232` |
 | D3 | El plan de pagos se cobra en la app **sin impuesto**: el abono y las cuotas salen del total sin tasa, mientras «pagado para recoger» y el envío sí la llevan. Lo decide el contador | `lib/apartados.ts:265`, `:320` |
 | D4 | Latente: `layaway.repararPlanes` soltaría el abono de un plan en «cambio propuesto». Hoy no se llega a ese estado (`lib/apartados.ts:688`), pero la reparación no lo protege (LAUNCH 819) | `lib/layaway.ts:348` |
+| D5 | **[V]** **«Devolver» del Super Admin falla en todo apartado:** el botón sale y el servidor contesta «Ese pedido no existe»; el patrón del número no admite «A-». Hoy el equipo no puede devolver un apartado; solo la tienda por la Ayuda. El diálogo, además, trae plantillas de comida | `app/admin/acciones-tx.ts:34` |
+| D6 | **[V]** **El detalle de un plan de pagos en el panel está roto:** «PASA undefined NaN undefined · 12 AM», «Recoge en la tienda · paga en la caja» y el total «en la caja», aun con el plan pagado entero en la app. La tienda podría cobrarlo otra vez | `app/panel/Apartados.tsx:50` (lee día y hora, que un plan no tiene) |
+| D7 | **[V]** Tras «No se pudo entregar», con el dinero devuelto, el panel sigue diciendo «PAGO: Cobrado». Un apartado pagado en la caja y recogido le dice al cliente «Pagaste $…», una cifra sin impuesto que la app no cobró. Un plan cancelado sigue enseñando cuotas «POR PAGAR» y «ATRASADO», y no dice cuánto volvió a la tarjeta | `app/panel/Apartados.tsx`; `ApartadoEstado.tsx` |
 
 ### Callejones sin salida
 | # | Qué pasa | Dónde |
@@ -51,9 +54,13 @@ Lo de seguridad que no deba ser público va al documento privado.
 | S3 | El editor ofrece «Cuenta del día», «Máximo por pedido», horario, grupos de opciones, canales y fotos 2 a 5. El apartado no lee ninguno: la cuenta del día sale como 99, el máximo es 3 fijo y solo enseña la primera foto | `Menu.tsx:396-430`; `lib/apartados.ts:50`, `:71`, `:75`, `:254` |
 | S4 | **La tienda no puede soltar un apartado confirmado**, ni para recoger ni por enviar (solo tiene «Lo recogió» o «Enviado»). El equipo de To'Latino tampoco: «Cancelar pedido» es solo de pedidos | `app/panel/Apartados.tsx:88-123`; `lib/admin-tx.ts:143-144` |
 | S5 | Los días de cambio se guardan (de 0 a 90) y el panel promete «Sale en tu página»; ninguna pantalla del cliente los enseña | `app/panel/Retail.tsx:78-79`; `app/panel/acciones-retail.ts:101`; `lib/retail.ts:44` |
-| S6 | Con el plan de pagos apagado, lo que se vende «en plan» desaparece y no se puede comprar de ninguna forma: el servidor no deja apartarlo sin plan | `Tienda.tsx:137`, `:151`; `lib/apartados.ts:221`, `:258-260` |
-| S7 | La tienda ve 40 apartados, y los terminados un día. En Mi cuenta salen 20 apartados activos, y el historial comparte un tope de 30 con planes, rentas, inscripciones y visitas, sin «ver más» | `lib/apartados.ts:521-529`, `:537-550`; `lib/mi-cuenta.ts:249` |
-| S8 | Un encargo cobrado y un plan terminado de pagar que nadie recoge no vencen nunca, y no hay regla para su dinero | `lib/apartados.ts:303`, `:860`; `lib/apartados-encargo.ts:22` |
+| S6 | **[V]** Con el plan de pagos apagado, **o si la tienda deja de cobrar con tarjeta** aunque el plan siga encendido, lo que se vende «en plan» desaparece y no se puede comprar de ninguna forma: el servidor no deja apartarlo sin plan. Una tienda toda en plan queda con Productos vacío y sin explicación, y un carrito guardado falla al final pidiendo aceptar un acuerdo que no existe | `Tienda.tsx:137`, `:151`; `lib/apartados.ts:221`, `:258-260` |
+| S7 | **[V]** La tienda ve 40 apartados (uno confirmado y pagado quedó fuera), y los terminados un día. En Mi cuenta › Pedidos salen 20 apartados activos y ningún terminado; el historial está solo en Citas y reservas › Pasadas, con un tope de 30 compartido con planes, rentas, inscripciones y visitas, ordenado por lo más nuevo: lo abierto puede dejarlo en cero. La portada dice «Tu semana está libre» con un apartado mañana. Sin «ver más» | `lib/apartados.ts:521-529`, `:537-550`; `lib/mi-cuenta.ts:249` |
+| S8 | **[V]** Un encargo cobrado y un plan terminado de pagar que nadie recoge no vencen nunca, y no hay regla para su dinero | `lib/apartados.ts:303`, `:860`; `lib/apartados-encargo.ts:22` |
+| S9 | **[V]** **El carrito, al añadir la línea 11, borra la primera sin avisar**, y la barra sigue diciendo «10 artículos». Las tallas que quedaron en 0 siguen en el carrito y en el total, sin marca | `Tienda.tsx:57` (`.slice(-10)`) |
+| S10 | **[V]** Un «Servicio en la tienda» (ruedo de pantalón) se aparta como mercancía («EN EXISTENCIA», «¿Cuántos?», 48 horas) y se puede pedir por envío | `Tienda.tsx`; `lib/apartados.ts` |
+| S11 | **[V]** En una tienda no hay agenda ni tope por día de encargos: `/panel/<tienda>/encargos` manda a Hoy, porque solo se deja a Comida. El encargo se ve solo en Hoy › Apartados | `app/panel/[id]/[[...r]]/page.tsx:155` |
+| S12 | **[V]** El editor de un producto de tienda enseña cosas de Comida: «Delivery», «¿DoorDash lo puede llevar?», alergias, «Tiempo extra de cocina» y «porciones». Escribir 23 tallas guarda 20 y dice «Guardado», sin aviso. Duplicar publica la copia al momento | `Menu.tsx` |
 
 ### Promesas que nadie cumple
 - **«El precio que ves es el que pagas en la caja»** (D1).
@@ -79,7 +86,7 @@ Lo de seguridad que no deba ser público va al documento privado.
 | Cita y por libra | | | subcategorías con «Pedir cita» (04, 05, 11, 46) y lavandería por libra: comprobar o construir (TIE-1b) |
 | Estado | cómo llegar, cancelar, quitar lo que falta, aceptar otra talla, pagar la cuota (`ApartadoEstado.tsx:153-161`) | | soltar desde la tienda (S4); cambios |
 | Cambios y devoluciones | por la Ayuda, por monto, 7 días (D2) | | con la regla de la tienda, por línea (TIE-2) |
-| Reseña y Mi cuenta | reseña verificada; lista y detalle | sin «ver más» (S7) | volver a apartar lo mismo |
+| Reseña y Mi cuenta | reseña verificada; lista y detalle, dentro de «Citas» | sin «ver más» ni historial en Pedidos (S7) | volver a apartar lo mismo |
 
 ### Negocio
 | Pantalla | Existe | A medias | Falta |
@@ -89,7 +96,7 @@ Lo de seguridad que no deba ser público va al documento privado.
 | Existencias | por talla, de una en una (`acciones-retail.ts`, `tallaExistencia`; `lib/retail.ts:29-37`) | las tallas nuevas empiezan en 0 | poner la cantidad de una vez |
 | Tallas y apartados | horas, plan, días de cambio, efectivo, envío, pagar para recoger (`app/panel/Retail.tsx`) | días de cambio que nadie ve (S5) | la regla completa: días, venta final por producto, cambio de talla |
 | Apartados | confirmar, falta uno, otra talla, no lo tengo, recogido, enviado, plan (`app/panel/Apartados.tsx:62-123`); cancelar un encargo o un plan (`acciones-apartados.ts:22`); suena (A-2) | 40 a la vista (S7) | soltar un confirmado (S4); recibir un cambio o una devolución |
-| Encargos | agenda y tope (P-2) | | a la medida, con prueba |
+| Encargos | el encargo por producto, con días de anticipación; se ve en Hoy › Apartados | | agenda y tope por día (S11); a la medida, con prueba |
 | Informes | | | lo más apartado, lo que no se recoge, faltó la talla (Pro) |
 
 ### Repartidor
@@ -103,7 +110,7 @@ Lo de seguridad que no deba ser público va al documento privado.
 - **Existe [L]:**
   - analítica de apartados, enviados y «faltó la talla» (`app/admin/Analitica.tsx:185-187`), y de encargos (`:498`);
   - transacciones con talla, forma de pago y plan (`lib/admin-tx.ts:122-141`);
-  - **«Devolver» de un apartado cobrado con tarjeta** (`app/admin/Transacciones.tsx:56`; `acciones-tx.ts:47`, solo el cobro `full`), con rol de dinero, motivo, auditoría y nunca sobre su propio negocio;
+  - **el botón «Devolver» de un apartado cobrado con tarjeta** (`app/admin/Transacciones.tsx:56`; `acciones-tx.ts:47`, la clase de cobro `full`, con monto total o parcial), con rol de dinero, motivo, auditoría y nunca sobre su propio negocio. **[V] Hoy falla en todo apartado (D5)**;
   - productos con edad y «solo en la tienda» (`lib/admin-negocios.ts:203`);
   - interruptores por ciudad (`0540:20`, `0543:192-194`).
 - **Falta:**
@@ -162,7 +169,7 @@ Lo de seguridad que no deba ser público va al documento privado.
 | Caso | Regla |
 |---|---|
 | La tienda no contesta | vence 30 minutos antes de la hora de recoger (como hoy, `lib/apartados.ts:311`); en envío y plan, a las 4 horas; suena y se repite (A-2) |
-| No tiene la talla | «Falta esa talla»: la de al lado al mismo precio, o se quita (como hoy) |
+| No tiene la talla | **[V]** «Falta esa talla»: la tienda ofrece otra talla con existencia, al mismo precio (cualquiera, no solo la de al lado); el cliente la acepta, la quita o cancela, en 24 horas. La talla que faltó queda en 0 (como hoy) |
 | Se le dañó o lo vendió ya confirmado | la tienda lo suelta con un motivo y el cliente recibe aviso. Lo que pasa con el dinero depende de cómo se pagó:<ul><li>**retenido** (pagado para recoger, o envío sin salir): se libera todo;</li><li>**plan de pagos:** vuelve todo lo abonado, **sin el cargo de cancelación**; lo de la app a la tarjeta y lo de la tienda, en la tienda;</li><li>**encargo:** el «cancelar» de P-2, que devuelve todo;</li><li>**envío ya salido:** no se suelta; es «no se pudo entregar» (A-1).</li></ul>Cuenta en su tasa de «no lo tengo» |
 | Se agotó mientras apartaban | la base no deja apartar más de lo que hay (`:236-255`); «agotado» también lo cierra (S1) |
 | No lo recogió, apartado gratis | vence, vuelve a la existencia y no pasa nada más (como hoy) |
@@ -294,7 +301,7 @@ Si la pieza no está servida, el mandato de Tiendas espera o cambia de sitio: no
 
 | | Mandato | Qué deja hecho | Necesita | Se puede encender | Horas | % tokens |
 |---|---|---|---|---|---|---|
-| **TIE-0** | Lo roto (subida propia) | <ul><li>S1: «agotado» cierra el apartado y el encargo</li><li>S2: 21+ y «solo en la tienda» salen con su precio</li><li>S3</li><li>S4: soltar un confirmado, con su guardián y su «al revés»</li><li>S6: con el plan apagado, se vende por unidad o «se compra en la tienda»</li><li>S8</li><li>D1 en todos sus sitios</li><li>D4: la reparación trata «cambio propuesto» como vivo</li><li>las promesas</li></ul> | | | 6 a 7 | 14 |
+| **TIE-0** | Lo roto (subida propia) | <ul><li>S1: «agotado» cierra el apartado y el encargo</li><li>S2: 21+ y «solo en la tienda» salen con su precio</li><li>S3</li><li>S4: soltar un confirmado, con su guardián y su «al revés»</li><li>S6: con el plan apagado, se vende por unidad o «se compra en la tienda»</li><li>S8</li><li>S9: el carrito no deja añadir la línea 11 y dice por qué</li><li>S10: el servicio en la tienda no se aparta como mercancía</li><li>S12: el editor de tienda sin lo de Comida, y avisa del tope de tallas</li><li>D1 en todos sus sitios</li><li>D5: «Devolver» admite los apartados, con su guardián y su «al revés»</li><li>D6 y D7: lo que dicen el panel y el cliente del dinero de un plan, de lo devuelto y de lo pagado en la caja</li><li>D4: la reparación trata «cambio propuesto» como vivo</li><li>las promesas</li></ul> | | | 8 a 9 | 18 |
 | **TIE-1** | Encender por familia | <ul><li>alta, sugeridos y familias comprobados encendidos</li><li>botón y permiso por subcategoría</li><li>el control de 18, 19 y 44, comprobado (marcar 2449 y 2460, que son la misma)</li><li>los 131 en duda, contados por familia antes de encender</li><li>la licencia de segunda mano (2482)</li></ul> | porción C | Ropa y calzado, regalos | 3 a 4 | 8 |
 | **TIE-1b** | Cita y por libra | <ul><li>«Pedir cita» en las 4 subcategorías que la traen, con el motor de citas (sastrería, estética canina y las demás)</li><li>lavandería por libra, con el peso de Mercados</li><li>las vacunas se revisan en la tienda, sin guardar el carnet (decisión 7)</li></ul> | | esas subcategorías | 4 a 5 | 9 |
 | **TIE-2** | Cambios y devoluciones | <ul><li>sobre la solicitud de Ayuda que ya existe, no un motor nuevo: «talla» y «cambio» pasan a ser cambio y devolución, con línea obligatoria</li><li>el plazo es el de la regla copiada al apartado</li><li>una solicitud por línea</li><li>la regla de la tienda a la vista</li><li>Ayuda en el momento (D2)</li><li>devolución al momento en lo enviado (decisión 2)</li><li>rastreo con transportista y número; firma al recibir que la tienda puede exigir, sugerida desde un monto</li><li>el acceso del equipo a la dirección con caso abierto</li><li>sus carreras</li></ul> | C-3 | | 10 a 12 | 24 |
@@ -305,9 +312,9 @@ Si la pieza no está servida, el mandato de Tiendas espera o cambia de sitio: no
 | **TIE-7** | Lo que necesita abogado | <ul><li>empeño, renta de herramienta, consignación, plan de pagos y renta, comprobados con el interruptor de DI cuando exista</li><li>el impuesto del plan (D3) según el contador; sin respuesta, el plan no se enciende fuera del sandbox</li></ul> | paquete E de País | apagadas | 3 a 4 | 7 |
 | **TIE-8** | Super Admin y cierre | <ul><li>colas, controles, interruptores y topes del Super Admin (sección 2)</li><li>el gasto en disputas de envío a la vista, con su aviso al pasar de $500 al mes por ciudad (decisión 3)</li><li>«Devolver» para el plan de pagos</li><li>informes de la tienda</li><li>triángulo, comparación final, capturas en teléfono y computadora</li><li>una prueba por familia, El Compa</li></ul> | | las 8 | 9 a 11 | 21 |
 
-- **Total: 60 a 74 horas y cerca del 143 % de los tokens de una semana** (sin TIE-0, 54 a 67 horas y 129 %). Es menos que Mercados (154 %) porque el apartado, el pago para recoger, el envío y el plan ya existen, y el buscador y la carga en lote salen de Mercados.
+- **Total: 62 a 76 horas y cerca del 147 % de los tokens de una semana** (sin TIE-0, 54 a 67 horas y 129 %). Es menos que Mercados (154 %) porque el apartado, el pago para recoger, el envío y el plan ya existen, y el buscador y la carga en lote salen de Mercados.
 - **Cómo se estimó:** las horas salen de lo que tardaron P-1 y P-2; el porcentaje es una estimación.
-- **Lo primero:** TIE-0 a TIE-3 (con TIE-1b) son el 65 % de los tokens de una semana y dejan bien el apartado y la compra de todos los días.
+- **Lo primero:** TIE-0 a TIE-3 (con TIE-1b) son el 69 % de los tokens de una semana y dejan bien el apartado y la compra de todos los días.
 - **Lo sensible** (TIE-0, TIE-2, TIE-4, TIE-5, TIE-6, TIE-7 y TIE-8) lo escribe un modelo y lo revisa otro, de dos miradas.
 - **Cada mandato** sale en una subida, con sus capturas, su ayuda ES/EN y las acciones de El Compa.
 - **Migraciones:** del rango de Productos.
@@ -389,6 +396,7 @@ Se cumple todo esto, y tú das el OK:
 - ninguna promesa sin quien la cumpla.
 
 ## Cómo se hizo
+- **Recorrido en pantalla (23 dic):** cinco recorridos con Sonnet (lo roto de TIE-0; el apartado gratis; pagar para recoger y envío; encargos y plan de pagos; todas las pantallas en ES y EN) y un crítico con Opus que cubrió lo que faltaba, resolvió dos choques y reprodujo dos correcciones y dos hallazgos nuevos. Opus comprobó en el código D5, D6 y S9. Ninguna de las siete decisiones cambió. Lo nuevo de textos (concordancias, español en inglés, la 404 en inglés) se pasó al carril Tiendas.
 - **Sonnet**, tres ayudantes:
   - leyeron el código y los planes;
   - compararon con Shopify y Etsy en la web, sin poder abrir sus páginas: todo es resultado del buscador.
@@ -399,7 +407,7 @@ Se cumple todo esto, y tú das el OK:
   - Sonnet: los permisos, los datos y los huecos.
 - **Qué cambió con la revisión:** 44 hallazgos, aplicados todos. Lo que más cambió:
   1. el plan de pagos no estaba apagado, como decía el borrador;
-  2. «Devolver» ya existía;
+  2. «Devolver» ya existía (el recorrido vio después que falla en todo apartado: D5);
   3. la devolución al momento solo entra si la línea cabe en $20;
   4. el rastreo tiene que poder comprobarse;
   5. lo que se cobra antes en lo hecho a la medida cambia DB, y se dice;
