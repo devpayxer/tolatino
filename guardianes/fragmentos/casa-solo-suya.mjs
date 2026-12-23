@@ -20,10 +20,11 @@ export function casaSoloSuya({ readFileSync, existsSync, falla, sinComent, codig
   // Cada tabla de la casa que aparece en una consulta va comparada con la persona: su propio user_id = algo (no basta con que otra tabla lo lleve). El reclamo del barrido lee de todos: lo mira (5).
   for (const [f, t] of [[MC, mc], [RC, rc]]) for (const m of t.matchAll(/`[^`]*`/g)) {
     const q = u(m[0]); if (q.startsWith("`update home_reminders x set notified_cycle")) continue;
-    for (const x of q.matchAll(/\b(?:from|join|update) (home_equipment|home_services|home_reminders|user_homes)\b(?: (?!set\b|where\b|on\b|join\b|left\b|order\b)(\w+))?/g)) {
-      const c = x[2] ? `\\b${x[2]}\\.user_id` : "(?<![\\w.])user_id";
-      if (!new RegExp(`${c} = |= ${c}\\b`).test(q)) falla(G, f, 0, `${x[1]} se lee o se cambia sin comparar su user_id: ${q.slice(0, 90)}`);
-    }
+// Con la persona = comparado con un valor que llega ($n), o con otra tabla de la misma consulta que ya lo está (una igualdad entre dos tablas sueltas no prueba nada).
+    const con = new Set([...q.matchAll(/\b(\w+)\.user_id = \$\d/g)].map((x) => x[1]));
+    for (let k = 0; k < 4; k++) for (const [, a, b] of q.matchAll(/\b(\w+)\.user_id = (\w+)\.user_id\b/g)) { if (con.has(a)) con.add(b); if (con.has(b)) con.add(a); }
+    for (const x of q.matchAll(/\b(?:from|join|update) (home_equipment|home_services|home_reminders|user_homes)\b(?: (?!set\b|where\b|on\b|join\b|left\b|order\b)(\w+))?/g))
+      if (!(x[2] ? con.has(x[2]) : /(?<![\w.])user_id = \$\d/.test(q))) falla(G, f, 0, `${x[1]} se lee o se cambia sin comparar su user_id con la persona: ${q.slice(0, 90)}`);
   }
   if (/delete from/.test(mc + rc)) falla(G, MC, 0, "quitar no borra: se marca removed_at");
   // Una consulta que cambia o lee UNA fila por su id lleva además la persona en la misma condición.
@@ -38,13 +39,17 @@ export function casaSoloSuya({ readFileSync, existsSync, falla, sinComent, codig
   if (!u(fn(mc, "quitarEquipo")).includes("update home_reminders set status = 'apagado'")) falla(G, MC, 0, "quitar un equipo deja vivo su recordatorio");
   if (/work_warranties|garantiaVigente/.test(mc) || !mc.includes("left join operation_warranties w on w.operation_id = o.id")) falla(G, MC, 0, "la garantía del historial no es la copia que guardó la cita");
   if (!mc.includes("where o.user_id = $1 and o.kind = 'appointment' and o.details->>'rubro' = 'hogar' and o.details#>>'{casa,id}' = $2")) falla(G, MC, 0, "el historial no se busca por la persona y su casa");
+  if (/street|access_note/.test(fn(mc, "casas360"))) falla(G, MC, 0, "el 360 del equipo enseña la calle o cómo entrar a la casa");
   const b = u(fn(rc, "barrerRecordatoriosCasa")), i = b.indexOf('if ((await valor("casa_recordatorios")) !== 1) return 0;'), j = b.indexOf("update home_reminders x set notified_cycle = x.cycle");
   if (i < 0 || j < 0 || i > j || !b.includes("for update of r skip locked") || !b.includes("unaVez: `casa_rec:${x.id}:${x.ciclo}:")) falla(G, RC, 0, "el barrido no lee el interruptor antes de reclamar, no reclama en una sentencia o puede avisar dos veces");
   for (const n of ["yaLoHice", "aplazar"]) if (!fn(rc, n).includes("cycle = $3")) falla(G, RC, 0, `${n} no comprueba el ciclo que la persona vio`);
+  if (!/=== false|!== false/.test(b) || !b.includes("set notified_cycle = null, notified_snooze = null where id = $1::uuid and user_id = $2 and cycle = $3")) falla(G, RC, 0, "un aviso que no quedó gasta la marca: esa persona no se entera nunca");
   const mapa = JSON.parse(readFileSync(MAPA, "utf8")), txt = JSON.stringify(mapa);
   for (const t of ["home_equipment", "home_services", "home_reminders"]) {
     const m = new RegExp(`"${t}":\\{"reglas":\\[(\\{.*?\\})\\]\\}`).exec(txt), r = m ? JSON.parse(m[1]) : null;
     if (!r || r.col !== "user_id" || r.accion !== "vaciar" || r.fusion !== "mover" || !r.exporta || !r.set?.removed_at) falla(G, MAPA, 0, `${t} no se exporta, no se mueve al fusionar o no se vacía al borrar la cuenta`);
   }
+  const m0 = u(readFileSync(M0, "utf8"));
+  if (!m0.includes("and removed_at is null for share;") || !m0.includes("before insert on plan_subscriptions for each row execute function plan_casa_viva();")) falla(G, M0, 0, "un plan puede nacer en una casa que se está quitando");
   if ((u(readFileSync(M0, "utf8")).match(/foreign key \(home_id, user_id\) references user_homes \(id, user_id\)/g) ?? []).length !== 2) falla(G, M0, 0, "la base deja colgar un equipo o un apunte de la casa de otra persona");
 }

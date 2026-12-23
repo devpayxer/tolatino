@@ -26,7 +26,7 @@ create table if not exists home_reminders (
   created_at       timestamptz not null default now(),
   updated_at       timestamptz not null default now(),
   removed_at       timestamptz,
-  constraint home_reminders_su_casa foreign key (home_id, user_id) references user_homes (id, user_id) on update cascade deferrable initially deferred,
+  constraint home_reminders_su_casa foreign key (home_id, user_id) references user_homes (id, user_id) deferrable initially deferred,
   constraint home_reminders_su_equipo foreign key (equipment_id, home_id) references home_equipment (id, home_id),
   constraint home_reminders_de_equipo check ((kind = 'equipo') = (equipment_id is not null))
 );

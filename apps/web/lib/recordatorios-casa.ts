@@ -9,7 +9,7 @@ import { cfgSql, valor } from "./config";
 import { db, tx } from "./db";
 import { candado, esId, fechaOk, limpiar, NO, type Res } from "./mi-casa";
 
-export const POR_CORRIDA = 500, APLAZAR_DIAS = 14, MAX_RECORDATORIOS = 40;
+export const POR_CORRIDA = 500, TANDA = 50, APLAZAR_DIAS = 14, MAX_RECORDATORIOS = 40;
 export type RecCasa = { id: string; tipo: "equipo" | "propio"; titulo: Bi; fecha: string; cada: number | null; ciclo: number; aplazado: string | null; toca: boolean; equipo: string | null };
 export async function recordatoriosCasa(userId: string, casa: string): Promise<RecCasa[]> {
   if (!esId(userId) || !esId(casa)) return [];
@@ -20,7 +20,7 @@ export async function recordatoriosCasa(userId: string, casa: string): Promise<R
       where r.user_id = $1 and r.home_id = $2::uuid and r.status = 'activo' and r.removed_at is null order by coalesce(r.snooze_until, r.due_on), r.id limit ${MAX_RECORDATORIOS * 2}`, [userId, casa])).rows;
 }
 export type RecIn = { que: string; fecha: string; cada?: number | null; equipo?: string | null };
-/* De un equipo (la tarea y cada cuánto salen de la tabla; la persona puede cambiar el cada cuánto) o propio. Uno activo por equipo: otro toque lo cambia, no lo duplica. */
+/* De un equipo (la tarea y cada cuánto salen de la tabla; la persona puede cambiar el cada cuánto o dejarlo en una sola vez) o propio. Uno activo por equipo: otro toque lo cambia, no lo duplica. */
 export async function crearRecordatorio(userId: string, casa: string, p: RecIn): Promise<Res> {
   if (!esId(userId) || !esId(casa) || (p?.equipo && !esId(p.equipo))) return { ok: false, msg: NO };
   const cada = p?.cada == null || p.cada === ("" as never) ? null : Math.round(Number(p.cada)), equipo = p?.equipo || null, que = limpiar(p?.que, 80);
@@ -34,7 +34,7 @@ export async function crearRecordatorio(userId: string, casa: string, p: RecIn):
     if (n >= MAX_RECORDATORIOS) return { ok: false as const, msg: { es: `Esta casa ya tiene ${MAX_RECORDATORIOS} recordatorios. Apaga alguno para crear otro.`, en: `This home already has ${MAX_RECORDATORIOS} reminders. Turn one off to add another.` } };
     const r = (await c.query<{ id: string }>(equipo
       ? `insert into home_reminders (user_id, home_id, equipment_id, city_id, kind, title, due_on, every_months)
-         select e.user_id, e.home_id, e.id, (select home_city_id from users where id = e.user_id), 'equipo', k.task, $4::date, coalesce($5, k.every_months)
+         select e.user_id, e.home_id, e.id, (select home_city_id from users where id = e.user_id), 'equipo', k.task, $4::date, $5::int
            from home_equipment e join home_equipment_kinds k on k.key = e.kind and k.task is not null join user_homes h on h.id = e.home_id and h.user_id = e.user_id and h.removed_at is null
           where e.id = $3::uuid and e.user_id = $1 and e.home_id = $2::uuid and e.removed_at is null
          on conflict (equipment_id) where status = 'activo' and removed_at is null and equipment_id is not null
@@ -72,20 +72,30 @@ export async function buscarQuien(userId: string, id: string): Promise<string | 
 }
 
 /* ── El barrido ── */
+/* De a TANDA: si el proceso se corta a la mitad, como mucho una tanda queda marcada sin avisar. Un aviso que no quedó devuelve su marca (sale en otra vuelta; unaVez no lo repite). */
 export async function barrerRecordatoriosCasa(): Promise<number> {
   if ((await valor("casa_recordatorios")) !== 1) return 0; // el interruptor, ANTES de reclamar
+  let total = 0;
+  const fallaron: string[] = [];
   const HOY = `(now() at time zone coalesce(ci.timezone, 'America/New_York'))::date`;
-  const R = (await db().query<{ id: string; uid: string; casa: string; ciclo: number; snz: string | null; t: Bi; avisa: boolean }>(
-    `update home_reminders x set notified_cycle = x.cycle, notified_snooze = x.snooze_until, updated_at = now()
-       from (select r.id, r.cycle, r.snooze_until, (h.removed_at is null and cuenta_estado(u.status, u.status_until) in ('active', 'muted') and u.purged_at is null and coalesce(u.notif_prefs->>'casa', '') <> 'false') as avisa
-               from home_reminders r join user_homes h on h.id = r.home_id and h.user_id = r.user_id join users u on u.id = r.user_id left join cities ci on ci.id = u.home_city_id
-              where r.status = 'activo' and r.removed_at is null and (r.notified_cycle is distinct from r.cycle or r.notified_snooze is distinct from r.snooze_until)
-                and coalesce(r.snooze_until, r.due_on) <= (now() at time zone 'UTC')::date + 1 and coalesce(r.snooze_until, r.due_on) <= ${HOY}
-                and extract(hour from now() at time zone coalesce(ci.timezone, 'America/New_York')) between ${cfgSql("casa_recordatorio_hora")} and 21
-              order by coalesce(r.snooze_until, r.due_on), r.id limit ${POR_CORRIDA} for update of r skip locked) s
-      where x.id = s.id and x.status = 'activo' and x.cycle = s.cycle and x.snooze_until is not distinct from s.snooze_until
-      returning x.id::text, x.user_id::text as uid, x.home_id::text as casa, x.cycle as ciclo, x.snooze_until::text as snz, x.title as t, s.avisa`)).rows;
-  for (const x of R) if (x.avisa)
-    await avisar(x.uid, "casa_recordatorio", { que: x.t }, { href: `/cuenta/casas/${x.casa}?rec=${x.id}&c=${x.ciclo}`, ref: ["casa_rec", x.id], unaVez: `casa_rec:${x.id}:${x.ciclo}:${x.snz ?? 0}` });
-  return R.length;
+  while (total < POR_CORRIDA) {
+    const R = (await db().query<{ id: string; uid: string; casa: string; ciclo: number; snz: string | null; t: Bi; avisa: boolean }>(
+      `update home_reminders x set notified_cycle = x.cycle, notified_snooze = x.snooze_until, updated_at = now()
+         from (select r.id, r.cycle, r.snooze_until, (h.removed_at is null and cuenta_estado(u.status, u.status_until) in ('active', 'muted') and u.purged_at is null and coalesce(u.notif_prefs->>'casa', '') <> 'false') as avisa
+                 from home_reminders r join user_homes h on h.id = r.home_id and h.user_id = r.user_id join users u on u.id = r.user_id left join cities ci on ci.id = u.home_city_id
+                where r.status = 'activo' and r.removed_at is null and r.id <> all($1::uuid[]) and (r.notified_cycle is distinct from r.cycle or r.notified_snooze is distinct from r.snooze_until)
+                  and coalesce(r.snooze_until, r.due_on) <= (now() at time zone 'UTC')::date + 1 and coalesce(r.snooze_until, r.due_on) <= ${HOY}
+                  and extract(hour from now() at time zone coalesce(ci.timezone, 'America/New_York')) between ${cfgSql("casa_recordatorio_hora")} and 21
+                order by coalesce(r.snooze_until, r.due_on), r.id limit ${TANDA} for update of r skip locked) s
+        where x.id = s.id and x.status = 'activo' and x.cycle = s.cycle and x.snooze_until is not distinct from s.snooze_until
+        returning x.id::text, x.user_id::text as uid, x.home_id::text as casa, x.cycle as ciclo, x.snooze_until::text as snz, x.title as t, s.avisa`, [fallaron])).rows;
+    for (const x of R) {
+      if (!x.avisa || (await avisar(x.uid, "casa_recordatorio", { que: x.t }, { href: `/cuenta/casas/${x.casa}?rec=${x.id}&c=${x.ciclo}`, ref: ["casa_rec", x.id], unaVez: `casa_rec:${x.id}:${x.ciclo}:${x.snz ?? 0}` })) !== false) continue;
+      fallaron.push(x.id);
+      await db().query(`update home_reminders set notified_cycle = null, notified_snooze = null where id = $1::uuid and user_id = $2 and cycle = $3 and status = 'activo'`, [x.id, x.uid, x.ciclo]);
+    }
+    total += R.length;
+    if (R.length < TANDA) break;
+  }
+  return total;
 }

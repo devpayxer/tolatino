@@ -17,11 +17,11 @@ const ok = (c, m) => { if (!c) throw new Error('ASSERT ' + m); console.log('  �
   const conSp = async (f) => { const s = `mc_${++n}`; await C.query(`savepoint ${s}`); try { const r = await f(); await C.query(`release savepoint ${s}`); return r; } catch (e) { await C.query(`rollback to savepoint ${s}`); throw e; } };
   const q = (t, p) => conSp(() => C.query(t, p)), v1 = async (t, p) => (await q(t, p)).rows[0], cod = async (t, p) => { try { await q(t, p); return 'pasó'; } catch (e) { return e.constraint || e.code; } };
   const DB = { db: () => ({ query: q }), tx: (f) => conSp(() => f(C)) };
-  let prendido = 1; const avisos = [];
+  let prendido = 1, falla = false; const avisos = [];
   try {
     await C.query('begin');
     const MC = cargar('apps/web/lib/mi-casa.ts', { './db': DB });
-    const RC = cargar('apps/web/lib/recordatorios-casa.ts', { './db': DB, './mi-casa': MC, './config': { valor: async () => prendido, cfgSql: () => '10' }, './avisos': { avisar: async (u, tpl, vars, o) => { avisos.push({ u, tpl, vars, ...o }); } } });
+    const RC = cargar('apps/web/lib/recordatorios-casa.ts', { './db': DB, './mi-casa': MC, './config': { valor: async () => prendido, cfgSql: () => '10' }, './avisos': { avisar: async (u, tpl, vars, o) => { if (falla) return false; avisos.push({ u, tpl, vars, ...o }); } } });
     const [A, B] = (await q(`select id::text from users where not exists (select 1 from user_homes h where h.user_id = users.id) and status = 'active' and purged_at is null order by created_at, id limit 2`)).rows.map((x) => x.id);
     // El mediodía donde vive Ana (y la fecha de allá), a cualquier hora que corra la prueba.
     const pon = async (hora) => { const h = new Date().getUTCHours(), d = ((hora - h + 36) % 24) - 12; await q(`update cities set timezone = $1 where id = 'hzl'`, [d === 0 ? 'Etc/GMT' : `Etc/GMT${d > 0 ? '-' : '+'}${Math.abs(d)}`]); };
@@ -43,9 +43,9 @@ const ok = (c, m) => { if (!c) throw new Error('ASSERT ' + m); console.log('  �
 
     // 2 · Entradas malas y topes.
     for (const [p, m] of [[{ kind: 'nave' }, 'un tipo que no existe'], [{ kind: 'otro' }, '«Otro» sin nombre'], [{ kind: 'aire', anio: 1800 }, 'un año imposible'], [{ kind: 'aire', garantia: '2026-02-31' }, 'una fecha que no existe'], [{ kind: "x'--" }, 'un tipo con otra forma'], [{}, 'nada']]) if ((await MC.guardarEquipo(A, cA, null, p)).ok) throw new Error('ASSERT entra ' + m);
-    for (const [p, m] of [[{ fecha: await mas(3), que: 'Futuro' }, 'el futuro'], [{ fecha: hoy, que: ' ' }, 'sin texto'], [{ fecha: hoy, que: 'Caro', costo: 1e12 }, 'un costo imposible'], [{ fecha: hoy, que: 'Raro', costo: NaN }, 'un costo que no es número'], [{ fecha: hoy, que: 'Ajeno', equipo: cB }, 'un equipo que no es de la casa']]) if ((await MC.anotar(A, cA, p)).ok) throw new Error('ASSERT entra ' + m);
+    for (const [p, m] of [[{ fecha: await mas(1), que: 'Futuro' }, 'mañana'], [{ fecha: hoy, que: ' ' }, 'sin texto'], [{ fecha: hoy, que: 'Caro', costo: '9999999999' }, 'un costo imposible'], [{ fecha: hoy, que: 'Raro', costo: '1.2.3' }, 'un costo que no es número'], [{ fecha: hoy, que: 'Ajeno', equipo: cB }, 'un equipo que no es de la casa']]) if ((await MC.anotar(A, cA, p)).ok) throw new Error('ASSERT entra ' + m);
     ok(true, 'lo que no vale se rechaza con su mensaje (11 casos)');
-    const s1 = await MC.anotar(A, cA, { fecha: hoy, que: 'Cambié\u202e el filtro', costo: 2499, equipo: e1.id });
+    const s1 = await MC.anotar(A, cA, { fecha: hoy, que: 'Cambié\u202e el filtro', costo: '24,99', equipo: e1.id });
     const ap = await MC.apuntes(A, cA);
     ok(s1.ok && ap.filas[0].que === 'Cambié el filtro' && ap.filas[0].costo === 2499 && ap.filas[0].equipo === e1.id, '«Lo hice yo» queda con su costo y su equipo (sin caracteres raros)');
     await q(`insert into home_services (user_id, home_id, done_on, what) select $1, $2, $3::date - g / 3, 'Relleno' from generate_series(1, 299) g`, [A, cA, hoy]);
@@ -61,6 +61,10 @@ const ok = (c, m) => { if (!c) throw new Error('ASSERT ' + m); console.log('  �
     const r1 = await RC.crearRecordatorio(A, cA, { que: '', fecha: hoy, equipo: e1.id }), r1b = await RC.crearRecordatorio(A, cA, { que: '', fecha: hoy, equipo: e1.id, cada: 6 });
     let R = await RC.recordatoriosCasa(A, cA);
     ok(r1.ok && r1b.id === r1.id && R.length === 1 && R[0].cada === 6 && R[0].titulo.es === 'Revisar la calefacción' && R[0].toca, 'dos toques = un recordatorio por equipo; la tarea sale de la tabla');
+    const nA = async () => (await v1(`select count(*)::int as n from home_reminders where user_id = $1`, [A])).n, antesA = await nA();
+    ok(!(await RC.recordatoriosCasa(B, cA)).length && !(await RC.crearRecordatorio(B, cA, { que: '', fecha: hoy, equipo: e1.id })).ok && (await nA()) === antesA, 'con la casa y el equipo de Ana, Beto no lee sus recordatorios ni le crea uno');
+    ok(!(await MC.guardarEquipo(A, cA2, e1.id, { kind: 'aire' })).ok && (await RC.recordatoriosCasa(A, cA)).length === 1, 'un cambio que no entra no apaga su recordatorio');
+    falla = true; await RC.barrerRecordatoriosCasa(); falla = false; ok(!avisos.length && (await v1(`select notified_cycle as n from home_reminders where id = $1`, [r1.id])).n === null, 'si el aviso no quedó, la marca vuelve (y no da vueltas sin fin)');
     prendido = 0; ok((await RC.barrerRecordatoriosCasa()) === 0 && !avisos.length, 'con el interruptor apagado no sale (ni gasta la marca)'); prendido = 1;
     await pon(4); ok(!(await RC.barrerRecordatoriosCasa()) && !avisos.length, 'a las 4 AM de su ciudad espera'); await pon(13);
     await RC.barrerRecordatoriosCasa(); await RC.barrerRecordatoriosCasa();
@@ -84,7 +88,7 @@ const ok = (c, m) => { if (!c) throw new Error('ASSERT ' + m); console.log('  �
     const NEG = 'plomeria-rodriguez';
     let nc = 0; const cita = async (u, k, dias, st) => (await v1(`insert into operations (number, client_key, is_test, duration_min, pay_mode, business_id, user_id, city_id, kind, status, scheduled_at, done_at, details, total_cents) values ('C-MC' || $6, gen_random_uuid(), true, 60, 'local', $1, $2, 'hzl', 'appointment', $5, now() - make_interval(days => $4), case when $5 = 'done' then now() - make_interval(days => $4) end,
         jsonb_build_object('rubro', 'hogar', 'casa', jsonb_build_object('id', $3::text), 'svc', '{"es":"Destape","en":"Drain"}'::jsonb), 12000) returning id::text, number`, [NEG, u, k, dias, st, ++nc]));
-    const o1 = await cita(A, cA, 10, 'done'), o2 = await cita(A, cA2, 11, 'done'), o3 = await cita(B, cA, 12, 'done'), o4 = await cita(A, cA, 400, 'done'), o5 = await cita(A, cA, 1, 'canceled').catch(() => null);
+    const o1 = await cita(A, cA, 10, 'done'), o2 = await cita(A, cA2, 11, 'done'), o3 = await cita(B, cA, 12, 'done'), o4 = await cita(A, cA, 400, 'done'), o5 = await cita(A, cA, 1, 'cancelled');
     for (const [o, m] of [[o1, 6], [o4, 12]]) await q(`insert into operation_warranties (operation_id, business_id, city_id, months, covers) values ($1, 'plomeria-rodriguez', 'hzl', $2, '{mano}')`, [o.id, m]);
     const H = await MC.historialCasa(A, cA), nums = H.filas.map((x) => x.numero);
     ok(nums.includes(o1.number) && nums.includes(o4.number) && ![o2, o3, o5].some((x) => x && nums.includes(x.number)), 'solo las citas de esa casa, de Ana y que no se cancelaron (ni una de Beto con el id de su casa)');
@@ -103,10 +107,16 @@ const ok = (c, m) => { if (!c) throw new Error('ASSERT ' + m); console.log('  �
     await C.query('savepoint plan');
     await q(`insert into plan_subscriptions (operation_id, business_id, user_id, city_id, item_id, price_cents, dow, nth, window_m, charge_day, first_visit_on, payment_method, home_id)
       select $1::bigint, $2, $3::uuid, 'hzl', (select min(id) from items), 4900, 1, 1, 600, 5, current_date + 7, 'pm_prueba123', $4::uuid`, [o1.id, NEG, A, cA]);
+    const planEn = (h) => cod(`insert into plan_subscriptions (operation_id, business_id, user_id, city_id, item_id, price_cents, dow, nth, window_m, charge_day, first_visit_on, payment_method, home_id)
+      select $1::bigint, $2, $3::uuid, 'hzl', (select min(id) from items), 4900, 1, 1, 600, 5, current_date + 7, 'pm_prueba123', $4::uuid`, [o4.id, NEG, A, h]);
+    ok((await planEn(cB)) === 'plan_casa_viva', 'un plan no nace en una casa ajena');
     const conPlan = await MC.quitarCasa(A, cA); await C.query('rollback to savepoint plan');
     ok(!conPlan.ok && /plan activo/.test(conPlan.msg.es), 'una casa con plan activo no se quita');
+    await q(`update user_addresses set removed_at = now() where id = (select address_id from user_homes where id = $1)`, [cA2]);
+    ok((await MC.misCasas(A)).find((x) => x.id === cA2).viva === false, 'la casa cuya dirección se borró lo dice'); await q(`update user_addresses set removed_at = null where id = (select address_id from user_homes where id = $1)`, [cA2]);
     ok((await MC.quitarCasa(A, cA)).ok && !(await q(`select 1 from home_reminders where home_id = $1 and status = 'activo'`, [cA])).rowCount && (await MC.misCasas(A))[0].def, 'quitar la casa apaga sus recordatorios y la otra queda de principal');
     ok(!(await MC.guardarEquipo(A, cA, null, { kind: 'aire' })).ok && !(await RC.crearRecordatorio(A, cA, { que: 'Nada', fecha: hoy })).ok && !(await MC.quitarCasa(A, cA)).ok, 'en una casa quitada ya no se guarda nada');
+    ok((await planEn(cA)) === 'plan_casa_viva', 'ni en una casa quitada');
     const c360 = await MC.casas360(A);
     ok(c360.length === 2 && c360.some((x) => x.quitada) && !/Broad|Rheem/.test(JSON.stringify(c360)), 'el 360 del Super Admin: sus casas, sin la calle ni los equipos uno por uno');
     ok((await cod(`set local role tolatino_app`)) !== 'pasó' || (await cod(`delete from home_equipment where user_id = $1`, [A])) === '42501', 'la app no puede borrar filas');

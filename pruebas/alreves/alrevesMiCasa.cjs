@@ -26,6 +26,11 @@ const casos = [
   [G, MAPA, '"exporta": "casas_equipos", ', ''], // no se exporta
   [G, MAPA, '"exporta": "casas_recordatorios", "fusion": "mover"', '"exporta": "casas_recordatorios", "fusion": "no"'], // no se mueve al fusionar
   [G, 'packages/db/migrations/0840_mi_casa_equipos.sql', 'constraint home_services_su_casa foreign key (home_id, user_id) references user_homes (id, user_id)', 'constraint home_services_su_casa foreign key (home_id) references user_homes (id)'], // la casa de otro
+  [G, RC, 'where r.user_id = $1 and r.home_id = $2::uuid', 'where r.home_id = $2::uuid and $1::uuid is not null'], // los recordatorios de la casa de cualquiera
+  [G, RC, 'where e.id = $3::uuid and e.user_id = $1 and', 'where e.id = $3::uuid and $1::uuid is not null and'], // le crea uno a otra persona
+  [G, MC, 'select h.id::text, a.zip, h.kind', 'select h.id::text, a.zip, a.street, h.kind'], // el 360 enseña la calle
+  [G, RC, ')) !== false) continue;', ')) !== undefined) continue;'], // el aviso que falló no vuelve
+  [G, 'packages/db/migrations/0840_mi_casa_equipos.sql', 'and removed_at is null for share;', 'and removed_at is null;'], // el plan nace a la vez que se quita la casa
   [G, MC, 'export const MAX_EQUIPOS', '// los topes\nexport const MAX_EQUIPOS', false], // control: un comentario
 ];
 let bien = 0;

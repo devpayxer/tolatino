@@ -35,7 +35,7 @@ export function Casa({ es, yo, c, tipos, equipos, recs, gars, hist, serv }: { es
   const guardar = (f: () => Promise<{ ok: true } | { ok: false; msg: Bi }>, listo: string, fin?: () => void) => { if (ocupado) return; start(async () => { const r = await f().catch(() => null);
     if (!r?.ok) { setErr(r ? nm(r.msg) : E2("No se pudo guardar. Revisa tu conexión.", "Could not save. Check your connection.")); window.scrollTo(0, 0); return; }
     fin?.(); setModo(null); ui.toast(listo); refrescar(router); }); };
-  const toca = (f: () => Promise<{ ok: boolean }>, listo: string) => start(async () => { const r = await f().catch(() => null); ui.toast(r?.ok ? listo : CASI); refrescar(router); });
+  const toca = (f: () => Promise<{ ok: boolean }>, listo: string) => { if (ocupado) return; start(async () => { const r = await f().catch(() => null); ui.toast(r?.ok ? listo : CASI); refrescar(router); }); };
 
   const nuevoEq = () => { setEq(EQ0); abrir({ k: "equipo", id: null }); };
   const editaEq = (e: Equipo) => { setEq({ kind: e.kind, nombre: e.nombre ?? "", marca: e.marca ?? "", modelo: e.modelo ?? "", anio: e.anio ? String(e.anio) : "", garantia: e.garantia ?? "", nota: e.nota ?? "" }); abrir({ k: "equipo", id: e.id }); };
@@ -49,7 +49,7 @@ export function Casa({ es, yo, c, tipos, equipos, recs, gars, hist, serv }: { es
       ...(r.toca ? [[E2("En 2 semanas", "In 2 weeks"), "secondary", () => toca(() => recCasaAplazar(r.id, r.ciclo), E2("Te lo recordamos en 2 semanas.", "We will remind you in 2 weeks."))] as [string, string, () => void]] : []),
       [E2("No me avises", "Stop"), "secondary", () => ui.setHoja({ title: E2("¿No te avisamos de esto?", "Stop this reminder?"), sub: nm(r.titulo), yes: E2("No me avises", "Stop reminding me"), peligro: true, onYes: () => toca(() => recCasaApagar(r.id), E2("No te avisamos más de esto.", "We will not remind you about this anymore.")) })]] });
   const filaEq = (e: Equipo): Fila => ({ key: e.id, ic: "bolt", al: "flex-start", t: nomEq(e), s: [e.nombre ? nm(e.t) : "", e.marca, e.modelo, e.anio].filter(Boolean).join(" · ").toUpperCase() || undefined,
-    x: [e.garantia ? (e.garantia >= ymdDe(new Date()) ? E2(`Garantía de fábrica hasta el ${fechaL(e.garantia, true)}.`, `Manufacturer warranty until ${fechaL(e.garantia, false)}.`) : E2(`La garantía de fábrica venció el ${fechaL(e.garantia, true)}.`, `Manufacturer warranty ended ${fechaL(e.garantia, false)}.`)) : "", e.nota ?? ""].filter(Boolean).join(" ") || undefined,
+    x: [e.garantia ? (e.garantiaViva ? E2(`Garantía de fábrica hasta el ${fechaL(e.garantia, true)}.`, `Manufacturer warranty until ${fechaL(e.garantia, false)}.`) : E2(`La garantía de fábrica venció el ${fechaL(e.garantia, true)}.`, `Manufacturer warranty ended ${fechaL(e.garantia, false)}.`)) : "", e.nota ?? ""].filter(Boolean).join(" ") || undefined,
     acts: [...(e.tarea && !e.recordatorio ? [[E2("Recordármelo", "Remind me"), "secondary", () => nuevoRec(e)] as [string, string, () => void]] : []), [E2("Editar", "Edit"), "secondary", () => editaEq(e)],
       [E2("Quitar", "Remove"), "secondary", () => ui.setHoja({ title: E2("¿Quitar este equipo?", "Remove this item?"), sub: E2(`${nomEq(e)}. También se apaga su recordatorio.`, `${nomEq(e)}. Its reminder turns off too.`), yes: E2("Quitar", "Remove"), peligro: true, onYes: () => toca(() => equipoQuitar(e.id), E2("Equipo quitado.", "Item removed.")) })]] });
   const filaCita = (x: CitaCasa): Fila => { const g = x.garantia; return { key: x.numero, date: caja(x.ymd, es), al: "flex-start", t: nm(x.svc) || E2("Servicio", "Service"), chev: true, on: () => router.push(`/cita/${x.numero}`),
@@ -73,15 +73,15 @@ export function Casa({ es, yo, c, tipos, equipos, recs, gars, hist, serv }: { es
     { k: E2("¿QUÉ SE HIZO?", "WHAT WAS DONE?"), v: an.que, onV: (x) => { setAn({ ...an, que: x }); setErr(""); }, max: 80, ph: E2("Ej.: Cambié el filtro del aire", "E.g. Changed the air filter") },
     { k: E2("FECHA", "DATE"), v: an.fecha, onV: (x) => setAn({ ...an, fecha: x }), type: "date", max: 10 },
     ...(equipos.length ? [{ k: E2("¿A CUÁL EQUIPO?", "WHICH ITEM?"), opt: OPC, v: "", onV: () => undefined, chips: equipos.map((e) => ({ l: nomEq(e), on: an.equipo === e.id, onClick: () => setAn({ ...an, equipo: an.equipo === e.id ? "" : e.id }) })) }] : []),
-    { k: E2("CUÁNTO COSTÓ", "COST"), opt: OPC, v: an.costo, onV: (x) => setAn({ ...an, costo: x.replace(/[^\d.]/g, "").slice(0, 9) }), ph: E2("Ej.: 24.99", "E.g. 24.99"), max: 9 },
+    { k: E2("CUÁNTO COSTÓ", "COST"), opt: OPC, v: an.costo, onV: (x) => setAn({ ...an, costo: x.slice(0, 12) }), ph: E2("Ej.: 24.99", "E.g. 24.99"), max: 12 },
     { k: E2("NOTA", "NOTE"), opt: OPC, v: an.nota, onV: (x) => setAn({ ...an, nota: x }), ta: true, max: 300, ph: E2("Quién lo hizo, dónde compraste la pieza…", "Who did it, where you bought the part…") },
-  ] }, pie(E2("Guardar en el historial", "Save to history"), () => guardar(() => apunteGuardar(c.id, { que: an.que, fecha: an.fecha, costo: an.costo ? Math.round(Number(an.costo) * 100) : null, nota: an.nota || null, equipo: an.equipo || null }),
+  ] }, pie(E2("Guardar en el historial", "Save to history"), () => guardar(() => apunteGuardar(c.id, { que: an.que, fecha: an.fecha, costo: an.costo || null, nota: an.nota || null, equipo: an.equipo || null }),
     E2("Anotado en el historial.", "Added to the history."), () => { setMasS([]); setSigS(undefined); }))];
   const fRec = (e: Equipo | null): (Bloque | false)[] => [malo, ...(e ? [{ type: "note", tone: "info", ic: "wrench", t: rc.que, s: nomEq(e) } as Bloque] : []), { type: "form", fields: [
     ...(e ? [] : [{ k: E2("¿QUÉ TE RECORDAMOS?", "WHAT SHOULD WE REMIND YOU?"), v: rc.que, onV: (x: string) => { setRc({ ...rc, que: x }); setErr(""); }, max: 80, ph: E2("Ej.: Sellar la entrada antes del invierno", "E.g. Seal the driveway before winter") }]),
     { k: E2("FECHA", "DATE"), v: rc.fecha, onV: (x) => { setRc({ ...rc, fecha: x }); setErr(""); }, type: "date", max: 10 },
-    { k: E2("REPETIR CADA (MESES)", "REPEAT EVERY (MONTHS)"), opt: e ? undefined : OPC, v: rc.cada, onV: (x) => setRc({ ...rc, cada: x.replace(/\D/g, "").slice(0, 3) }), im: "numeric", ph: "12", max: 3,
-      h: e ? E2("Es lo que se suele hacer. Si el manual de tu equipo dice otra cosa, cámbialo.", "This is the usual interval. If your manual says otherwise, change it.") : undefined },
+    { k: E2("REPETIR CADA (MESES)", "REPEAT EVERY (MONTHS)"), opt: OPC, v: rc.cada, onV: (x) => setRc({ ...rc, cada: x.replace(/\D/g, "").slice(0, 3) }), im: "numeric", ph: "12", max: 3,
+      h: e ? E2("Es lo que se suele hacer. Si tu manual dice otra cosa, cámbialo; vacío, te avisamos una sola vez.", "This is the usual interval. If your manual says otherwise, change it; left empty, we remind you once.") : undefined },
   ] }, { type: "note", tone: "info", ic: "bell", s: E2("Te avisamos por la app a la hora de tu ciudad. Puedes apagarlos en Mi cuenta › Avisos.", "We notify you in the app at your city's time. You can turn them off in My account › Notifications.") },
   pie(E2("Crear recordatorio", "Create reminder"), () => guardar(() => recCasaCrear(c.id, { que: rc.que, fecha: rc.fecha, cada: rc.cada ? Number(rc.cada) : null, equipo: e?.id ?? null }), E2("Recordatorio creado.", "Reminder created.")))];
 

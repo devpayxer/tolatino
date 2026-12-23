@@ -21,9 +21,9 @@ export const limpiar = (s: unknown, max: number) => String(s ?? "").normalize("N
 export const fechaOk = (s: unknown): s is string => { const f = String(s ?? ""), t = Date.parse(`${f}T12:00:00Z`); return /^\d{4}-\d{2}-\d{2}$/.test(f) && Number.isFinite(t) && new Date(t).toISOString().slice(0, 10) === f && f >= "1950-01-01" && f < "2100-01-01"; };
 
 /* ── Las casas ── */
-export type MiCasa = { id: string; address: string; dir: string; kind: string; tenure: string; beds: number | null; baths: number | null; sqft: number | null; year: string | null; pets: string | null; heat: string | null; heatAge: string | null; wh: string | null; whAge: string | null; access: string | null; def: boolean; equipos: number; tocan: number };
+export type MiCasa = { id: string; address: string; dir: string; kind: string; tenure: string; beds: number | null; baths: number | null; sqft: number | null; year: string | null; pets: string | null; heat: string | null; heatAge: string | null; wh: string | null; whAge: string | null; access: string | null; def: boolean; viva: boolean; /* false: la persona borró esa dirección; la reserva ya no usa esta casa */ equipos: number; tocan: number };
 const DIR = `concat_ws(', ', a.street || coalesce(' ' || nullif(a.apt, ''), ''), a.zip)`;
-const LISTA = (una: boolean) => `select h.id::text, h.address_id::text as address, ${DIR} as dir, h.kind, h.tenure, h.beds, h.baths::float as baths, h.sqft, h.year_band as year, h.pets, h.heat, h.heat_age as "heatAge", h.water_heater as wh, h.wh_age as "whAge", h.access_note as access, h.is_default as def,
+const LISTA = (una: boolean) => `select h.id::text, h.address_id::text as address, ${DIR} as dir, h.kind, h.tenure, h.beds, h.baths::float as baths, h.sqft, h.year_band as year, h.pets, h.heat, h.heat_age as "heatAge", h.water_heater as wh, h.wh_age as "whAge", h.access_note as access, h.is_default as def, a.removed_at is null as viva,
          (select count(*)::int from home_equipment e where e.home_id = h.id and e.user_id = $1 and e.removed_at is null) as equipos,
          (select count(*)::int from home_reminders r where r.home_id = h.id and r.user_id = $1 and r.status = 'activo' and r.removed_at is null and coalesce(r.snooze_until, r.due_on) <= hoy_de_persona($1)) as tocan
     from user_homes h join user_addresses a on a.id = h.address_id
@@ -44,7 +44,7 @@ export async function quitarCasa(userId: string, id: string): Promise<Res> {
     await c.query(`update home_reminders set status = 'apagado', updated_at = now() where home_id = $1::uuid and user_id = $2 and status = 'activo'`, [id, userId]);
     await c.query(`update user_homes set removed_at = now(), is_default = false, updated_at = now() where id = $1::uuid and user_id = $2`, [id, userId]);
     // Queda una predeterminada: la más reciente de las que siguen.
-    await c.query(`update user_homes set is_default = true, updated_at = now() where user_id = $1 and id = (select h.id from user_homes h where h.user_id = $1 and h.removed_at is null order by h.is_default desc, h.created_at desc, h.id limit 1)`, [userId]);
+    await c.query(`update user_homes set is_default = true, updated_at = now() where user_id = $1 and id = (select h.id from user_homes h join user_addresses a on a.id = h.address_id and a.removed_at is null where h.user_id = $1 and h.removed_at is null order by h.is_default desc, h.created_at desc, h.id limit 1)`, [userId]);
     return { ok: true as const, id };
   });
 }
@@ -54,11 +54,11 @@ export type TipoEquipo = { key: string; t: Bi; tarea: Bi | null; cada: number | 
 export async function tiposEquipo(): Promise<TipoEquipo[]> {
   return (await db().query<TipoEquipo>(`select key, name as t, task as tarea, every_months::int as cada from home_equipment_kinds where active order by sort, key`)).rows;
 }
-export type Equipo = { id: string; kind: string; t: Bi; nombre: string | null; marca: string | null; modelo: string | null; anio: number | null; garantia: string | null; nota: string | null; tarea: Bi | null; cada: number | null; recordatorio: boolean };
+export type Equipo = { id: string; kind: string; t: Bi; nombre: string | null; marca: string | null; modelo: string | null; anio: number | null; garantia: string | null; garantiaViva: boolean; nota: string | null; tarea: Bi | null; cada: number | null; recordatorio: boolean };
 export async function equiposDe(userId: string, casa: string): Promise<Equipo[]> {
   if (!esId(userId) || !esId(casa)) return [];
   return (await db().query<Equipo>(
-    `select e.id::text, e.kind, k.name as t, e.name as nombre, e.brand as marca, e.model as modelo, e.year::int as anio, e.warranty_until::text as garantia, e.note as nota, k.task as tarea, k.every_months::int as cada,
+    `select e.id::text, e.kind, k.name as t, e.name as nombre, e.brand as marca, e.model as modelo, e.year::int as anio, e.warranty_until::text as garantia, coalesce(e.warranty_until >= hoy_de_persona($1), false) as "garantiaViva", e.note as nota, k.task as tarea, k.every_months::int as cada,
             exists (select 1 from home_reminders r where r.equipment_id = e.id and r.user_id = $1 and r.status = 'activo' and r.removed_at is null) as recordatorio
        from home_equipment e join home_equipment_kinds k on k.key = e.kind
       where e.user_id = $1 and e.home_id = $2::uuid and e.removed_at is null order by k.sort, e.created_at, e.id limit ${MAX_EQUIPOS * 2}`, [userId, casa])).rows;
@@ -83,9 +83,9 @@ export async function guardarEquipo(userId: string, casa: string, id: string | n
     if (!(await c.query(`select 1 from home_equipment_kinds where key = $1 and active`, [v.kind])).rowCount) return { ok: false as const, msg: { es: "Elige qué equipo es.", en: "Pick what it is." } };
     if (id) {
       // Cambiar el tipo cambia la tarea: el recordatorio del tipo anterior se apaga.
-      await c.query(`update home_reminders r set status = 'apagado', updated_at = now() from home_equipment e where e.id = $1::uuid and e.user_id = $2 and e.kind <> $3 and r.equipment_id = e.id and r.user_id = $2 and r.status = 'activo'`, [id, userId, v.kind]);
+      await c.query(`update home_reminders r set status = 'apagado', updated_at = now() from home_equipment e where e.id = $1::uuid and e.user_id = $2 and e.home_id = $4::uuid and e.removed_at is null and e.kind <> $3 and r.equipment_id = e.id and r.user_id = $2 and r.status = 'activo'`, [id, userId, v.kind, casa]);
       const r = await c.query(`update home_equipment set kind = $3, name = $4, brand = $5, model = $6, year = $7, warranty_until = $8::date, note = $9, updated_at = now()
-                                where id = $10::uuid and user_id = $1 and home_id = $2::uuid and removed_at is null`, [...vals, id]);
+                                where id = $10::uuid and user_id = $1 and home_id = $2::uuid and removed_at is null and exists (select 1 from user_homes h where h.id = $2::uuid and h.user_id = $1 and h.removed_at is null)`, [...vals, id]);
       return r.rowCount ? { ok: true as const, id } : { ok: false as const, msg: NO };
     }
     const n = (await c.query<{ n: number }>(`select count(*)::int as n from home_equipment where user_id = $1 and home_id = $2::uuid and removed_at is null`, [userId, casa])).rows[0]!.n;
@@ -107,17 +107,24 @@ export async function quitarEquipo(userId: string, id: string): Promise<boolean>
 
 /* ── «Lo hice yo» ── */
 export type Apunte = { id: string; ymd: string; que: string; costo: number | null; nota: string | null; equipo: string | null };
-export type ApunteIn = { fecha: string; que: string; costo?: number | null; nota?: string | null; equipo?: string | null };
+export type ApunteIn = { fecha: string; que: string; costo?: string | null; nota?: string | null; equipo?: string | null };
+/* «24.99», «24,99», «1,250» y «$1,250.50» en centavos; lo que no se entiende es NaN (se dice, no se adivina). */
+export function costoDeTexto(x: unknown): number {
+  const s = String(x ?? "").replace(/[$\s]/g, ""), t = /^\d{1,3}(,\d{3})+(\.\d{1,2})?$/.test(s) ? s.replace(/,/g, "") : /^\d+([.,]\d{1,2})?$/.test(s) ? s.replace(",", ".") : "";
+  const n = t ? Math.round(Number(t) * 100) : NaN;
+  return n <= 100_000_000 ? n : NaN;
+}
 export type Pagina<T> = { filas: T[]; sigue: string | null };
 export async function anotar(userId: string, casa: string, p: ApunteIn): Promise<Res> {
   if (!esId(userId) || !esId(casa)) return { ok: false, msg: NO };
-  const que = limpiar(p?.que, 80), nota = limpiar(p?.nota, 300) || null, costo = p?.costo == null || p.costo === ("" as never) ? null : Math.round(Number(p.costo)), equipo = p?.equipo || null;
+  const que = limpiar(p?.que, 80), nota = limpiar(p?.nota, 300) || null, costo = String(p?.costo ?? "").trim() ? costoDeTexto(p.costo) : null, equipo = p?.equipo || null;
   if (que.length < 2) return { ok: false, msg: { es: "Escribe qué se hizo.", en: "Type what was done." } };
-  if (!fechaOk(p?.fecha) || Date.parse(`${p.fecha}T12:00:00Z`) > Date.now() + 864e5) return { ok: false, msg: { es: "Elige la fecha (hoy o antes).", en: "Pick the date (today or before)." } };
-  if (costo != null && !(costo >= 0 && costo <= 100_000_000)) return { ok: false, msg: { es: "Revisa cuánto costó.", en: "Check the cost." } };
+  if (!fechaOk(p?.fecha)) return { ok: false, msg: { es: "Elige la fecha (hoy o antes).", en: "Pick the date (today or before)." } };
+  if (Number.isNaN(costo)) return { ok: false, msg: { es: "Revisa cuánto costó.", en: "Check the cost." } };
   if (equipo && !esId(equipo)) return { ok: false, msg: NO };
   return tx(async (c) => {
     await candado(c, userId);
+    if ((await c.query(`select 1 where $1::date > hoy_de_persona($2)`, [p.fecha, userId])).rowCount) return { ok: false as const, msg: { es: "Elige la fecha (hoy o antes).", en: "Pick the date (today or before)." } };
     const n = (await c.query<{ n: number }>(`select count(*)::int as n from home_services where user_id = $1 and home_id = $2::uuid and removed_at is null`, [userId, casa])).rows[0]!.n;
     if (n >= MAX_APUNTES) return { ok: false as const, msg: { es: `Esta casa ya tiene ${MAX_APUNTES} apuntes. Quita alguno para anotar otro.`, en: `This home already has ${MAX_APUNTES} entries. Remove one to add another.` } };
     if (equipo && !(await c.query(`select 1 from home_equipment where id = $1::uuid and user_id = $2 and home_id = $3::uuid and removed_at is null`, [equipo, userId, casa])).rowCount) return { ok: false as const, msg: NO };

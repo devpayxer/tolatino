@@ -4,8 +4,8 @@
 --   · home_services: lo que la persona anotó (lo hizo ella o alguien fuera de To'Latino).
 --   La llave (casa, persona) se comprueba al cerrar la transacción: fusionar dos cuentas mueve cada tabla por su lado.
 --   Son datos personales sin RLS, como los del vehículo: el aislamiento es el código (lib/mi-casa.ts, guardián casaSoloSuya).
--- compatible: tablas nuevas y una restricción única sobre user_homes que ya se cumple (id es la llave).
--- Vuelta atrás: drop table home_services, home_equipment, home_equipment_kinds.
+-- compatible: tablas nuevas, un control al nacer un plan (que ya se cumple) y una restricción única sobre user_homes que ya se cumple (id es la llave).
+-- Vuelta atrás: drop trigger plan_subscriptions_casa_viva on plan_subscriptions; drop table home_services, home_equipment, home_equipment_kinds.
 begin;
 set local lock_timeout = '5s';
 set local statement_timeout = '1min';
@@ -60,9 +60,10 @@ create table if not exists home_equipment (
   created_at      timestamptz not null default now(),
   updated_at      timestamptz not null default now(),
   removed_at      timestamptz,
-  constraint home_equipment_su_casa foreign key (home_id, user_id) references user_homes (id, user_id) on update cascade deferrable initially deferred
+  constraint home_equipment_su_casa foreign key (home_id, user_id) references user_homes (id, user_id) deferrable initially deferred
 );
 create index if not exists home_equipment_casa_idx on home_equipment (user_id, home_id) where removed_at is null;
+create index if not exists home_equipment_persona_idx on home_equipment (user_id, id); -- exportar, fusionar y borrar la cuenta
 create unique index if not exists home_equipment_id_casa on home_equipment (id, home_id);
 
 create table if not exists home_services (
@@ -77,12 +78,24 @@ create table if not exists home_services (
   note          text check (char_length(note) <= 300),
   created_at    timestamptz not null default now(),
   removed_at    timestamptz,
-  constraint home_services_su_casa foreign key (home_id, user_id) references user_homes (id, user_id) on update cascade deferrable initially deferred,
+  constraint home_services_su_casa foreign key (home_id, user_id) references user_homes (id, user_id) deferrable initially deferred,
   constraint home_services_su_equipo foreign key (equipment_id, home_id) references home_equipment (id, home_id)
 );
 create index if not exists home_services_casa_idx on home_services (home_id, done_on desc, id desc) where removed_at is null;
 create index if not exists home_services_persona_idx on home_services (user_id, id);
 revoke delete on home_equipment, home_services from tolatino_app;
+
+-- Un plan no nace en una casa que se está quitando: el alta del plan bloquea la casa y quitarCasa (lib/mi-casa.ts) la espera y ve el plan.
+create or replace function plan_casa_viva() returns trigger language plpgsql as $$
+begin
+  if new.home_id is not null then
+    perform 1 from user_homes where id = new.home_id and user_id = new.user_id and removed_at is null for share;
+    if not found then raise exception 'plan_casa_quitada' using errcode = '23514', constraint = 'plan_casa_viva'; end if;
+  end if;
+  return new;
+end $$;
+drop trigger if exists plan_subscriptions_casa_viva on plan_subscriptions;
+create trigger plan_subscriptions_casa_viva before insert on plan_subscriptions for each row execute function plan_casa_viva();
 
 select tolatino_privilegios();
 commit;

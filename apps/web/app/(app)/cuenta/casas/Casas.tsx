@@ -18,10 +18,10 @@ export function Casas({ es, yo, casas, dirs }: { es: boolean; yo: Yo; casas: MiC
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter(), ui = useCuentaUi(), [ocupado, start] = useTransition();
   const [edita, setEdita] = useState<MiCasa | null>(null), [f, setF] = useState<F | null>(null), [err, setErr] = useState("");
+  const libres = dirs.filter((d) => !casas.some((x) => x.address === d.id)); // una casa por dirección: la que ya tiene casa se edita, no se agrega encima
   const abrir = (c: MiCasa | null) => {
-    if (!c && !dirs.length) return router.push(`/cuenta/direcciones/nueva?volver=${encodeURIComponent("/cuenta/casas")}`);
-    const libre = dirs.find((d) => !casas.some((x) => x.address === d.id));
-    setErr(""); setEdita(c); setF(deCasa(c, libre?.id ?? dirs[0]?.id ?? "")); window.scrollTo(0, 0);
+    if (!c && !libres.length) return router.push(`/cuenta/direcciones/nueva?volver=${encodeURIComponent("/cuenta/casas")}`);
+    setErr(""); setEdita(c); setF(deCasa(c, libres[0]?.id ?? "")); window.scrollTo(0, 0);
   };
   const cerrar = () => { setF(null); setEdita(null); setErr(""); };
   const guardar = () => { if (!f || ocupado) return; start(async () => {
@@ -32,7 +32,7 @@ export function Casas({ es, yo, casas, dirs }: { es: boolean; yo: Yo; casas: MiC
     if (edita && !edita.def && era) await casaElegir(era.id).catch(() => null); // editar una casa no cambia cuál es la principal
     cerrar(); ui.toast(E2("Casa guardada.", "Home saved.")); refrescar(router);
   }); };
-  const usar = (c: MiCasa) => start(async () => { const r = await casaElegir(c.id).catch(() => null); if (r?.ok) { ui.toast(E2("Ahora es tu casa principal.", "Now your main home.")); refrescar(router); } });
+  const usar = (c: MiCasa) => start(async () => { const r = await casaElegir(c.id).catch(() => null); if (r?.ok) { ui.toast(E2("Ahora es tu casa principal.", "Now your main home.")); refrescar(router); } else ui.toast(E2("No se pudo. Recarga la página.", "Could not do it. Reload the page.")); });
   const quitar = (c: MiCasa) => ui.setHoja({ title: E2("¿Quitar esta casa?", "Remove this home?"), sub: E2("Deja de salir al pedir un servicio y se apagan sus recordatorios. Las citas que ya tuviste no cambian.", "It no longer shows when you request a service and its reminders turn off. Your past bookings do not change."),
     yes: E2("Quitar", "Remove"), peligro: true, onYes: () => start(async () => { const r = await casaQuitar(c.id).catch(() => null);
       ui.toast(r?.ok ? E2("Casa quitada.", "Home removed.") : r ? (es ? r.msg.es : r.msg.en) : E2("No se pudo quitar. Recarga la página.", "Could not remove it. Reload the page.")); refrescar(router); }) });
@@ -44,7 +44,7 @@ export function Casas({ es, yo, casas, dirs }: { es: boolean; yo: Yo; casas: MiC
   const form: (Bloque | false)[] = f ? [
     !!err && { type: "note", tone: "danger", ic: "warning", s: err },
     { type: "form", fields: [
-      { k: E2("DIRECCIÓN", "ADDRESS"), v: "", onV: () => undefined, chips: edita ? [{ l: edita.dir, on: true, onClick: () => undefined }] : dirs.map((d) => ({ l: d.t, on: f.address === d.id, onClick: () => pon("address", d.id) })),
+      { k: E2("DIRECCIÓN", "ADDRESS"), v: "", onV: () => undefined, chips: edita ? [{ l: edita.dir, on: true, onClick: () => undefined }] : libres.map((d) => ({ l: d.t, on: f.address === d.id, onClick: () => pon("address", d.id) })),
         h: edita ? E2("Para otra dirección, agrega otra casa.", "For another address, add another home.") : undefined },
       campo("kind", E2("TIPO", "TYPE"), TIPO, false), campo("tenure", E2("¿ERES DUEÑO?", "DO YOU OWN IT?"), DUENO, false),
       campo("beds", E2("CUARTOS", "BEDROOMS"), n(["1", "2", "3", "4", "5+"])), campo("baths", E2("BAÑOS", "BATHROOMS"), n(["1", "1.5", "2", "3+"])),
@@ -59,11 +59,11 @@ export function Casas({ es, yo, casas, dirs }: { es: boolean; yo: Yo; casas: MiC
   ] : [];
   const lista: (Bloque | false)[] = [
     casas.length ? { type: "rows", rows: casas.map((c) => ({ key: c.id, ic: "home", al: "flex-start" as const, t: c.dir, chev: true, on: () => router.push(`/cuenta/casas/${c.id}`),
-      tag: c.tocan ? [E2(`${c.tocan} ${c.tocan === 1 ? "YA TOCA" : "YA TOCAN"}`, `${c.tocan} DUE NOW`), "action"] as [string, string] : c.def ? [E2("PRINCIPAL", "MAIN"), "neutral"] as [string, string] : null,
-      s: metaCasa(c, es), x: c.equipos ? E2(`${c.equipos} ${c.equipos === 1 ? "equipo guardado" : "equipos guardados"}.`, `${c.equipos} ${c.equipos === 1 ? "item" : "items"} saved.`) : undefined,
-      acts: [[E2("Editar", "Edit"), "secondary", () => abrir(c)], ...(c.def ? [] : [[E2("Usar esta", "Use this one"), "secondary", () => usar(c)] as [string, string, () => void]]), [E2("Quitar", "Remove"), "secondary", () => quitar(c)]] as [string, string, () => void][] })) }
+      tag: c.tocan ? [E2(`${c.tocan} ${c.tocan === 1 ? "YA TOCA" : "YA TOCAN"}`, `${c.tocan} DUE NOW`), "action"] as [string, string] : !c.viva ? [E2("SIN DIRECCIÓN", "NO ADDRESS"), "danger"] as [string, string] : c.def ? [E2("PRINCIPAL", "MAIN"), "neutral"] as [string, string] : null,
+      s: metaCasa(c, es), x: !c.viva ? E2("Borraste esta dirección: ya no sale al pedir un servicio.", "You deleted this address: it no longer shows when you request a service.") : c.equipos ? E2(`${c.equipos} ${c.equipos === 1 ? "equipo guardado" : "equipos guardados"}.`, `${c.equipos} ${c.equipos === 1 ? "item" : "items"} saved.`) : undefined,
+      acts: [...(c.viva ? [[E2("Editar", "Edit"), "secondary", () => abrir(c)] as [string, string, () => void]] : []), ...(c.def || !c.viva ? [] : [[E2("Usar esta", "Use this one"), "secondary", () => usar(c)] as [string, string, () => void]]), [E2("Quitar", "Remove"), "secondary", () => quitar(c)]] as [string, string, () => void][] })) }
       : { type: "empty", ic: "home", t: E2("Sin casa guardada", "No home saved"), s: E2("Guárdala una vez: cada negocio llega preparado, y aquí quedan sus equipos, sus garantías y lo que se le ha hecho.", "Save it once: each business comes prepared, and its equipment, warranties and past work stay here."),
-        cta: dirs.length ? E2("Agregar casa", "Add home") : E2("Agregar tu dirección", "Add your address"), onCta: () => abrir(null) },
+        cta: libres.length ? E2("Agregar casa", "Add home") : E2("Agregar tu dirección", "Add your address"), onCta: () => abrir(null) },
     { type: "note", tone: "info", ic: "lock", s: E2("Tus casas, sus equipos y su historial son tuyos: el negocio solo ve la casa de su visita.", "Your homes, their equipment and history are yours: a business only sees the home for its own visit.") },
     casas.length > 0 && { type: "acts", btns: [[E2("Agregar casa", "Add home"), "primary", "plus", () => abrir(null)]], cols: "minmax(0,260px)" },
   ];
