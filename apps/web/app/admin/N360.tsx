@@ -15,7 +15,7 @@ import type { ParDup } from "@/lib/admin-negocios-dup";
 import { filasDup } from "./DupFila";
 import { fmtHora } from "@/lib/panel-reglas";
 import { KIND_ETIQ } from "@/lib/catalogo-sub-comun";
-import { KINDS_LOCAL } from "@/lib/noche-comun";
+import { KINDS_LOCAL, nocheCorta } from "@/lib/noche-comun";
 import { PuntoAdmin } from "./PuntoAdmin";
 import { cambiarEstado, especialidadVerificar, precioCorregir, quienCorregir, tipoForzado, cierreTemporal, editarCampo, especialidadesCambiar, foto, licencia, moduloPausar, nota, novedadOcultar, vacanteOcultar, platoOcultar, propiedadOcultar, mayoresRevisar, carroOcultar, reabrir, resenaOcultar, restaurar, sello, staffPagina, mensajeAlDueno, invitarReclamar, pedirCategoria, pedirTransferencia, accesoPanelEquipo } from "./acciones-negocios";
 import type { ResAdm } from "./acciones-colas";
@@ -315,6 +315,8 @@ export function N360({ auto = null, n, tab, din, oper, operK = "all", evts = nul
           ...n.herramientaEdu.cursos.map((x) => ({ icon: "star", title: `${x.t}${x.vende ? "" : E2(" · oculto", " · hidden")}`, sub: x.s }))]} /> : null}
         {n.herramientaNoche ? <>
           <A.AdminList label={E2("ESTA NOCHE · SOLO LECTURA", "TONIGHT · READ ONLY")} rows={[{ icon: "drink", title: E2("Esta noche", "Tonight"), sub: `${n.herramientaNoche.resumen}${E2(" · tipo ", " · type ")}${kl(n.herramientaNoche.kind, KINDS_LOCAL.find((k) => k[0] === n.herramientaNoche!.kind)?.[1] ?? n.herramientaNoche.kind)}${n.herramientaNoche.forzado ? E2(" (ajustado por To’Latino)", " (adjusted by To’Latino)") : E2(" (por subcategoría)", " (by subcategory)")}` },
+            ...n.herramientaNoche.semana.map((x) => ({ icon: "calendar", title: `${nocheCorta(x.fecha, !en)} · ${en ? x.artista.en || x.artista.es : x.artista.es}`, sub: [x.fijo ? E2("Se repite cada semana", "Repeats every week") : E2("Solo esa fecha", "That date only"),
+              x.nota ? (en ? x.nota.en || x.nota.es : x.nota.es) : "", x.evento ? E2("con evento", "with event") : "", x.abre ? "" : E2("ese día no abre", "closed that day")].filter(Boolean).join(" · ") })),
             ...n.herramientaNoche.hist.map((p) => ({ icon: "clock", title: p.t, sub: `${new Date(p.at).toLocaleString(en ? "en-US" : "es-US", { weekday: "short", hour: "numeric", minute: "2-digit" })} · ${p.quien ?? "—"}` }))]} />
         </> : null}
         {n.tipoNegocio ? <PanelBloques bloques={[{ type: "chips", k: E2("TIPO DE NEGOCIO · DECIDE SU HERRAMIENTA, LA PESTAÑA Y EL BOTÓN", "BUSINESS TYPE · SETS THEIR TOOL, THE TAB AND THE BUTTON"), items: [

@@ -9,7 +9,7 @@ import { herramientaFiesta } from "./fiestas";
 import { resumenFiesta } from "./fiestas-comun";
 import { herramientaTrans } from "./transporte";
 import { resumenTrans, tituloTrans } from "./transporte-comun";
-import { herramientaNoche, historialNoche } from "./noche";
+import { herramientaNoche, historialNoche, programaSemana } from "./noche";
 import { postTexto, resumenNoche } from "./noche-comun";
 import { db } from "./db";
 import { aPanel, fuerza, prueba } from "./panel-reglas";
@@ -279,8 +279,10 @@ export async function negocio360(s: Staff, id: string) {
       return { titulo: h.memb || h.liga ? C.tituloDep(h, true) : "Por contacto", resumen: h.memb || h.liga ? C.resumenDep(h, true) : "Visita, club, tiro o nutrición: la gente llama o escribe", kind: h.kind,
         contrato: h.memb ? C.contratoTexto(h, true) : null }; })() : null,
     herramientaNoche: b.cat_id === "NEG-NOCHE" ? await (async () => { const h = await herramientaNoche(id); if (!h) return null;
-      const H = await historialNoche(id, null, 12);
-      return { resumen: resumenNoche(h, true), kind: h.kind, forzado: h.forzado, hist: H.map((p) => ({ t: postTexto(p.field, p.value, true), at: p.at, quien: p.quien })) }; })() : null,
+      const H = await historialNoche(id, null, 12), S = await programaSemana(id, h.hoy);
+      // La semana anunciada (quién toca), en solo lectura.
+      const semana = h.noches.flatMap((n) => { const p = S.get(n.fecha); return p ? [{ fecha: n.fecha, abre: n.abre, artista: p.artista, nota: p.nota, fijo: p.fijo, evento: !!p.href }] : []; });
+      return { semana, resumen: resumenNoche(h, true), kind: h.kind, forzado: h.forzado, hist: H.map((p) => ({ t: postTexto(p.field, p.value, true), at: p.at, quien: p.quien })) }; })() : null,
     herramientaFiesta: b.cat_id === "NEG-FIESTA" ? await (async () => { const h = await herramientaFiesta(id); return h ? { resumen: resumenFiesta(h, true) } : null; })() : null,
     herramientaSP: b.cat_id === "NEG-SALUD" || b.cat_id === "NEG-PRO" ? await (async () => { const h = await herramientaSP(id, b.cat_id === "NEG-SALUD" ? "salud" : "pro"); return h ? { resumen: resumenSP(h, true, { ok: lic.filter((l) => l.status === "valid").length, rev: lic.filter((l) => l.status === "review").length }), gov: h.rubro === "pro" ? h.gov : [], acepta: h.rubro === "salud" && h.ins.length ? aceptaTexto(h, true) : null } : null; })() : null,
     rsvMes: mods.rows[0]?.rmes ?? 0, rsvPend: mods.rows[0]?.rpend ?? 0, rsvOn: !!mods.rows[0]?.rsv,

@@ -319,6 +319,7 @@
     "com_host_sources": { "equipo": ["created_by", "updated_by"] },
     "com_host_source_reads": { "equipo": ["by_user"] },
     "night_posts": { "equipo": ["by"] },
+    "night_program": { "equipo": ["created_by"] },
     "noche_settings": { "equipo": ["updated_by"] },
     "notif_templates": { "equipo": ["edited_by"] },
     "party_days": { "equipo": ["created_by"] },
