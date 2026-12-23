@@ -33,11 +33,11 @@ Aprobado en `hogar-completa.md` §5 y §6 (DR). Lo construye el carril Hogar 2 (
 ## Base (0830-0839)
 | Migración | Qué |
 |---|---|
-| 0830 | `trust_classes` (clase, nombre ES/EN, tipo licencia/registro/seguro/fianza/antecedentes), `trust_class_subs` (qué subcategoría la pide), `trust_class_rules` (clase × estado, fuente, encendida o no); `business_declarations` (negocio, ciudad, clase, estado, número, monto, vence, retirada por y motivo) |
+| 0830 | `trust_classes` y `trust_class_subs` (qué se declara y qué subcategoría lo pide, sacado del catálogo) y `business_declarations` (lo declarado, aparte de `licenses`: ninguna consulta de permiso la lee) |
 | 0831 | `work_warranties` (negocio, subcategoría o general, meses, cubre, no cubre) y `operation_warranties` (copia por cita: un disparador al insertar la cita lee `details.svcId`, que ya ponen la reserva, la urgencia y la visita de un plan) |
-| 0832 | Función `confianza_de(negocios[], subcategoría)`: la única lectura pública. `filtros_derivados` suma los tres filtros de Hogar |
-| 0833 | Clases, fuentes y `license_kinds` de Hogar. **Las reglas de los 7 con permiso entran apagadas** hasta que las confirme el abogado (9s): hoy no se ofrecen y así siguen. La EPA 608 la dan organizaciones privadas ([EPA](https://epa.gov/section608/section-608-technician-certification-0)) y no se halló un registro público: cómo se verifica queda para el abogado |
-| 0834 | `safety_reports` (cita, quién, caso de soporte), con acceso solo del equipo y de quien reporta; plantilla de aviso «cambió quién va» |
+| 0832 | `confianza_de(negocios[], subcategoría)`: la única lectura pública. `filtros_derivados` suma los tres filtros de Hogar y el barrido repasa lo que venció |
+| 0833 | `license_kinds` del registro de contratista de PA (búsqueda pública del Fiscal General), con su regla encendida: no abre ningún servicio. **Los 7 con permiso siguen apagados y sin regla** hasta el abogado (9s). La EPA 608 la dan organizaciones privadas ([EPA](https://epa.gov/section608/section-608-technician-certification-0)) y no se halló un registro público: cómo se verifica queda para el abogado |
+| 0834 | `safety_reports` (cita, quién, caso de Soporte), con acceso solo del equipo y de quien reporta. El aviso «cambió quién va» ya existe (`cita_pasada`): no hace falta otro |
 
 Todo con `city_id`, nada se borra, y entra en `mapa-de-datos.json` (borrar, exportar y fusionar cuentas).
 
