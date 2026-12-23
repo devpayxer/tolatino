@@ -3,6 +3,7 @@
 // rutas de «Posible estafa» / Plantones / ayudas, Notificaciones con las plantillas nuevas, Analítica › Iglesias · Bienes Raíces · Autos con
 // sus cifras contra SQL, y el triángulo (Tu herramienta → ficha, tarjeta de categoría y Buscar → Super Admin lo ve y puede pausar u ocultar)
 // en las tres. Escritorio 1360 y un pase en teléfono 390. Deja todo como lo encontró.
+const { hidratado } = require('../lib/hidratado.cjs');
 const ENT = require('../lib/entorno.cjs'); // 9a · rutas del repo, salida y secretos de la corrida (nunca en el repo)
 const { chromium } = require('playwright'); const { execSync } = require('child_process');
 const { detalleOPagina } = require('../lib/detalle.cjs'); // el detalle del panel (en el iPad es una ventana sobre Hoy, que tiene los mismos botones)
