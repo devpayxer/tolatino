@@ -252,6 +252,8 @@ export async function cambiarEstadoPropiedad(c: PoolClient, negocio: string, ite
     const t = await topeFree(c, negocio, itemId); if (t) return t;
     if (x.deal === "renta" && VIVIENDA(x.kind) && !(x.vp ?? []).some((v) => v.on !== false)) return err("Deja al menos una hora de visita.", "Keep at least one viewing time.");
   }
+  // Br-2 · Dijo «ya se rentó» a una persona y vuelve a publicarla antes de 30 días: se publica, y el equipo lo mira (también si antes pasó por «Oculta»).
+  if (visible(st) && !visible(x.status)) await (await import("./vivienda-senales")).volvioAPublicar(c, negocio, itemId);
   await c.query(`update property_listings set status = $2, status_at = now(), updated_at = now() where item_id = $1::bigint`, [itemId, st]);
   // 4ie · Se rentó, se vendió o se ocultó: las visitas vivas se cancelan sin culpa en esta misma transacción (el aviso sale después).
   if (st === "rented" || st === "sold" || st === "hidden") await retirarAnuncio(c, negocio, itemId, st);

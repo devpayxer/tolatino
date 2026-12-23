@@ -41,7 +41,7 @@ export async function datosCasoVivienda(c: Pool | PoolClient, kind: string, subj
       `select i.id::text, i.name->>'es' as name, pl.status as st, pl.senior_status as senior, pl.rent_cents as rent, pl.zip, i.status = 'hidden' as oculta,
               pl.created_at::text as desde, i.hidden_reason as razon
          from property_listings pl join items i on i.id = pl.item_id where pl.item_id = $1::bigint and pl.business_id = $2`, [subject, negocio])).rows[0];
-    return { tipo: "mayores" as const, propiedad: p ?? null, frenadas: [] as { frase: string; propiedad: string; at: string; quien: string }[], total: 0, advertencias: 0, textos: [] as Array<import("./vivienda-textos").TextoPorRevisar>, reportes: [] as Array<import("./vivienda-reporte").ReporteVivienda> };
+    return { tipo: "mayores" as const, propiedad: p ?? null, frenadas: [] as { frase: string; propiedad: string; at: string; quien: string }[], total: 0, advertencias: 0, textos: [] as Array<import("./vivienda-textos").TextoPorRevisar>, reportes: [] as Array<import("./vivienda-reporte").ReporteVivienda>, senales: null as null | import("./vivienda-senales").Senales };
   }
   const L = (await c.query<{ frase: string; propiedad: string; at: string; quien: string }>(
     `select a.after->>'frase' as frase, coalesce(a.after->>'propiedad', '') as propiedad, a.at::text as at,
@@ -51,6 +51,6 @@ export async function datosCasoVivienda(c: Pool | PoolClient, kind: string, subj
   const x = (await c.query<{ n: number; adv: number }>(
     `select (select count(*)::int from audit_entries a where a.action = 'inm.vivienda_justa.frenada' and a.target_id = $1 and a.at > now() - interval '30 days') as n,
             (select count(*)::int from sanctions where target_kind = 'business' and target_id = $1 and reason like 'Vivienda justa:%' and lifted_at is null) as adv`, [negocio])).rows[0];
-  const reportes = await (await import("./vivienda-reporte")).reportesDe(c, negocio);
-  return { tipo: "frases" as const, propiedad: null, frenadas: L, total: x?.n ?? L.length, advertencias: x?.adv ?? 0, textos: await (await import("./vivienda-textos")).textosPorRevisar(c, negocio), reportes };
+  const reportes = await (await import("./vivienda-reporte")).reportesDe(c, negocio), senales = await (await import("./vivienda-senales")).senalesDe(c, negocio);
+  return { tipo: "frases" as const, propiedad: null, frenadas: L, total: x?.n ?? L.length, advertencias: x?.adv ?? 0, textos: await (await import("./vivienda-textos")).textosPorRevisar(c, negocio), reportes, senales };
 }

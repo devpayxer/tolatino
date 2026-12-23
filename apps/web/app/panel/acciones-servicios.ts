@@ -47,6 +47,8 @@ async function auditar(c: PoolClient, a: Acceso, action: string, before: unknown
     [a.yo.id, action, a.negocio.id, a.negocio.city_id, JSON.stringify(before ?? null), JSON.stringify(after ?? null)]);
 }
 
+/* Br-2 · El nombre de cada grupo de opciones y de cada opción, para la revisión de vivienda justa. */
+const opcionesDe = (p: ServicioIn, g: "t" | "tEn", n: "n" | "nEn"): string[] => (Array.isArray(p?.opts) ? p.opts : []).slice(0, 3).flatMap((x) => [txt(x?.[g], 60), ...(Array.isArray(x?.o) ? x.o : []).slice(0, 5).map((o) => txt(o?.[n], 60))]);
 /* ── Servicio: crear o guardar ── */
 export type ServicioIn = {
   name: string; en: string; desc: string; descEn: string; sec: string; newSec: string; price: number; desde: boolean; dur: number; buf: number;
@@ -157,7 +159,7 @@ export async function servicioGuardar(negocio: string, itemId: string, p: Servic
     for (const [k, v] of hacen) if (v !== -1) await c.query(`insert into staff_services (member_id, item_id, price_cents) values ($1, $2, $3)`, [k, id, v == null ? null : ent(Number(v) * 100, 0, 1_000_000, 0)]);
     await auditar(c, a, itemId === "new" ? "servicio.crear" : "servicio.editar", null, { servicio: name, precio: usd(cents2), ...(gratis ? { gratis: true } : {}), dura: `${dur} min` });
     return null;
-  }, async (a) => (await import("@/lib/vivienda-textos")).frenoVivienda(a.negocio.id, { es: [txt(p?.name, 50), txt(p?.desc, 120), txt(p?.newSec, 40)], en: [txt(p?.en, 50), txt(p?.descEn, 120)], donde: txt(p?.name, 50) || "Servicio", actor: a.yo.id })); // Br-2 · Bienes Raíces: vivienda justa
+  }, async (a) => (await import("@/lib/vivienda-textos")).frenoVivienda(a.negocio.id, { es: [txt(p?.name, 50), txt(p?.desc, 120), txt(p?.newSec, 40), ...opcionesDe(p, "t", "n")], en: [txt(p?.en, 50), txt(p?.descEn, 120), ...opcionesDe(p, "tEn", "nEn")], donde: txt(p?.name, 50) || "Servicio", actor: a.yo.id })); // Br-2 · Bienes Raíces: vivienda justa
   return { ...r, id: nuevoId };
 }
 export async function servicioVisible(negocio: string, itemId: string, visible: boolean): Promise<Res> {

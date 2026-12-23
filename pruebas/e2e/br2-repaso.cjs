@@ -87,6 +87,16 @@ const NEG = 'rentas-hazleton-latino', OTRO = 'br2-otro';
       const r = await T.decidirTexto(C, NEG, x.id, 'quitar', 'Excluye', due, x.huella); await repasa();
       ok(r.ok && !(await T.textosPorRevisar(C, NEG)).some((y) => y.id === x.id), `${s}: se quita`);
     }
+    // Las opciones de un servicio, las de una encuesta y el día de un aviso (1045), cada una sola.
+    for (const [que, t] of [['opción de un servicio', `insert into items (business_id, module, name, price_cents, svc_kind, svc_opts, sort) values ('${NEG}', 'svc', '{"es":"Br2 opciones","en":""}', 1000, 'renta', '[{"t":{"es":"Para quién","en":""},"o":[{"n":{"es":"Solo mujeres","en":""},"p":0,"m":0}]}]', 98)`],
+      ['encuesta', `insert into business_posts (business_id, city_id, kind, title, body, audience, publish_at, status, poll) values ('${NEG}', '${ciudad}', 'encuesta', '¿Qué buscan?', '', 'all', now(), 'live', '{"Solo solteros","Un cuarto"}')`],
+      ['aviso', `insert into business_posts (business_id, city_id, kind, title, body, audience, publish_at, status, aviso) values ('${NEG}', '${ciudad}', 'aviso', 'Horario', '', 'all', now(), 'live', '{"day":"Solo familias cristianas","hrs":"closed","hrsT":""}')`]]) {
+      const antes = new Set((await T.textosPorRevisar(C, NEG)).map((x) => x.id));
+      await q(t); await repasa();
+      ok((await T.textosPorRevisar(C, NEG)).filter((x) => !antes.has(x.id)).length === 1, `${que}: se marca y se lee`);
+    }
+    // El alta y el equipo.
+    ok(/solo mujeres/i.test((await T.frenoViviendaDe('NEG-INMUEBLE', ['Cuartos', 'Solo mujeres']))?.es ?? '') && !(await T.frenoViviendaDe('NEG-HOGAR', ['Solo mujeres'])) && !(await T.frenoViviendaDe('NEG-INMUEBLE', ['Rentas Hazleton', null])), 'el alta y el equipo: solo Bienes Raíces, y dice qué quitar');
     console.log('OK br2-repaso');
   } finally { await C.query('rollback').catch(() => {}); await C.end(); }
 })().catch((e) => { console.error(e); process.exit(1); });

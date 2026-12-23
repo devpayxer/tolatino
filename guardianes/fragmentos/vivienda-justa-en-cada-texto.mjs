@@ -1,5 +1,6 @@
 // 23 dic (Br-2; bienes-raices-completa.md §5, regla 2 de vivienda justa) · Guardián viviendaJustaEnCadaTexto: ningún texto público de un negocio de Bienes Raíces se queda sin revisar.
 //   · Cada puerta donde el negocio escribe llama a frenoVivienda ANTES de abrir su transacción de guardado; Comunidad llama a frenoViviendaCom al publicar y al editar.
+//   · El alta (publicar) y el equipo que edita el nombre o «Quiénes somos» (editarCampo) pasan por frenoViviendaDe antes de escribir.
 //   · Cada fuente del repaso tiene su disparador en la base (vivienda_marcar) y su lectura en LEE; una frase nueva deja todo por revisar; el repaso corre en el barrido.
 //   · Nada se quita solo: el repaso no escribe en ninguna tabla de contenido.
 // Lo carga cargarFragmentos. Al revés: pruebas/alreves/alrevesViviendaJustaEnCadaTexto.cjs.
@@ -9,6 +10,8 @@ export const NOMBRE = G;
 
 const PUERTAS = [["apps/web/lib/novedades.ts", "guardarNovedad"], ["apps/web/lib/cupones.ts", "guardarCupon"], ["apps/web/lib/resenas.ts", "editarRespuesta"], ["apps/web/lib/resenas.ts", "responderResena"],
   ["apps/web/app/panel/acciones.ts", "aboutGuardar"], ["apps/web/app/panel/acciones-servicios.ts", "servicioGuardar"], ["apps/web/lib/compa/respuesta-auto.ts", "guardarAuto"]];
+// Las columnas con texto a la vista que tiene que vigilar el disparador.
+const COLUMNAS = { item: ["name", "descr", "svc_opts"], about: ["about", "name"], post: ["title", "body", "poll", "aviso"], coupon: ["title", "terms"], reply: ["reply"], bio: ["bio"], section: ["name"], note: ["owner_note"], com: ["body"] };
 const COM = ["publicar", "editar"], TABLA = { item: "items", about: "businesses", post: "business_posts", coupon: "coupons", reply: "reviews", bio: "business_members", section: "item_sections", note: "compa_business_settings", com: "com_posts" };
 
 export function viviendaJustaEnCadaTexto({ falla, sinComent }) {
@@ -23,12 +26,19 @@ export function viviendaJustaEnCadaTexto({ falla, sinComent }) {
   }
   if (!/const alto = await antes\?\.\(a\);\s*if \(alto\) return no\(/.test(sinComent("apps/web/app/panel/acciones-servicios.ts"))) falla(G, "apps/web/app/panel/acciones-servicios.ts", 0, "hacer(): lo que frena `antes` no se guarda");
   for (const n of COM) if (!/\.frenoViviendaCom\(p\.body\);\s*if \(vj\) return /.test(fn("apps/web/lib/comunidad.ts", n))) falla(G, "apps/web/lib/comunidad.ts", 0, `${n}(): una publicación que ofrece vivienda pasa por frenoViviendaCom`);
+  for (const [f, n, escribe] of [["apps/web/app/(app)/publica/acciones.ts", "publicar", /\btx\(/], ["apps/web/app/admin/acciones-negocios.ts", "editarCampo", /update businesses set/]]) {
+    const b = fn(f, n), i = b.search(/frenoViviendaDe\([^;]*;\s*if \(vj\) return /), j = b.search(escribe);
+    if (i < 0 || j < 0 || i > j) falla(G, f, 0, `${n}(): el nombre y lo escrito a mano pasan por frenoViviendaDe antes de escribir nada`);
+  }
   const t = sinComent(T), lee = /const LEE\b[^=]*= \{([\s\S]*?)\n\};/.exec(t)?.[1] ?? "";
   const sql = readdirSync(dir).filter((x) => x.endsWith(".sql")).sort().map((x) => readFileSync(`${dir}/${x}`, "utf8").replace(/--[^\n]*/g, "")).join("\n");
   for (const [k, tb] of Object.entries(TABLA)) {
     if (!new RegExp(`(^|\\n)\\s*${k}: \``).test(lee)) falla(G, T, 0, `falta cómo se lee «${k}» en el repaso (LEE)`);
     const nom = `${tb}_vivienda`, u = Math.max(sql.lastIndexOf(`create trigger ${nom} `), -1);
     if (u < 0 || !new RegExp(`^create trigger ${nom} [^;]*on ${tb} [^;]*vivienda_marcar\\('${k}'`).test(sql.slice(u, u + 900)) || new RegExp(`drop trigger (if exists )?${nom}\\b`).test(sql.slice(u))) falla(G, dir, 0, `falta el disparador ${nom}: un texto de ${tb} que cambia no se volvería a revisar`);
+    const cols = u < 0 ? "" : (/update of ([\w, ]+?) on /.exec(sql.slice(u, u + 900))?.[1] ?? "");
+    const sin = COLUMNAS[k].filter((x) => !cols.split(/,\s*/).includes(x));
+    if (sin.length) falla(G, dir, 0, `${nom} no se entera si cambia ${sin.join(", ")}`);
   }
   const fr = sql.lastIndexOf("create trigger fair_housing_phrases_repasar ");
   if (fr < 0 || /drop trigger (if exists )?fair_housing_phrases_repasar/.test(sql.slice(fr))) falla(G, dir, 0, "una frase nueva tiene que dejar todo por revisar (fair_housing_phrases_repasar)");

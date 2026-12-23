@@ -32,6 +32,12 @@ export async function frenoVivienda(negocio: string, x: { es: (string | null | u
   });
   return MSG_FRENO(f.frase);
 }
+/* El alta (todavía no hay negocio) y el equipo que edita (Negocios 360°): se dice qué quitar y no se guarda; sin caso. */
+export async function frenoViviendaDe(categoria: string | null | undefined, textos: (string | null | undefined)[]): Promise<Bi | null> {
+  if (categoria !== "NEG-INMUEBLE") return null;
+  const f = await revisarTexto(textos.filter((t): t is string => typeof t === "string" && !!t.trim()), []);
+  return f ? MSG_FRENO(f.frase) : null;
+}
 /* La puerta de Comunidad: solo lo que ofrece vivienda. */
 export async function frenoViviendaCom(texto: string): Promise<Bi | null> {
   if (!ofreceVivienda(texto) || esBusqueda(texto)) return null;
@@ -46,11 +52,20 @@ export const FUENTE_L: Record<Fuente, Bi> = {
   reply: { es: "Respuesta a una reseña", en: "Reply to a review" }, bio: { es: "Presentación de una persona del equipo", en: "Team member intro" }, section: { es: "Categoría de su página", en: "Section of their page" },
   note: { es: "Lo que El Compa dice por el negocio", en: "What El Compa says for the business" }, com: { es: "Publicación de Comunidad", en: "Community post" },
 };
+// Las opciones de un servicio: el nombre del grupo y el de cada opción, en los dos idiomas.
+const OPCIONES = `coalesce((select array_agg(v.x) from jsonb_array_elements(case when jsonb_typeof(i.svc_opts) = 'array' then i.svc_opts else '[]'::jsonb end) g,
+  lateral (select g->'t'->>'es' as x union all select g->'t'->>'en' union all select n.x from jsonb_array_elements(case when jsonb_typeof(g->'o') = 'array' then g->'o' else '[]'::jsonb end) o, lateral (values (o->'n'->>'es'), (o->'n'->>'en')) n(x)) v), '{}'::text[])`;
+/* Quien decide cierra primero la fila de donde vive el texto y después su marca, igual que el dueño al guardar (su cambio y luego el disparador): así no se esperan el uno al otro. */
+const CIERRA: Partial<Record<Fuente, string>> = {
+  about: `select 1 from businesses where id = $1 for update`, post: `select 1 from business_posts where id = $1::bigint for update`, coupon: `select 1 from coupons where id = $1::bigint for update`,
+  reply: `select 1 from reviews where id = $1::bigint for update`, bio: `select 1 from business_members where id = $1::uuid for update`, section: `select 1 from item_sections where id = $1::bigint for update`,
+  note: `select 1 from compa_business_settings where business_id = $1 for update`,
+};
 const LEE: Record<Fuente, string> = {
-  item: `select i.id::text as id, array[i.name->>'es', i.name->>'en', i.descr->>'es', i.descr->>'en', pl.papers->>'es', pl.papers->>'en', pl.lease->>'es', pl.lease->>'en'] as t
+  item: `select i.id::text as id, array[i.name->>'es', i.name->>'en', i.descr->>'es', i.descr->>'en', pl.papers->>'es', pl.papers->>'en', pl.lease->>'es', pl.lease->>'en'] || ${OPCIONES} as t
            from items i left join property_listings pl on pl.item_id = i.id where i.id = any($1::text[]::bigint[]) and i.removed_at is null and i.status = 'live'`,
   about: `select b.id, array[b.name, b.about->>'es', b.about->>'en'] as t from businesses b where b.id = any($1::text[])`,
-  post: `select id::text, array[title, body] as t from business_posts where id = any($1::text[]::bigint[]) and status = 'live' and hidden_at is null`,
+  post: `select id::text, array[title, body, aviso->>'day', aviso->>'hrsT'] || coalesce(poll, '{}'::text[]) as t from business_posts where id = any($1::text[]::bigint[]) and status = 'live' and hidden_at is null`,
   coupon: `select id::text, array[title->>'es', title->>'en', terms->>'es', terms->>'en'] as t from coupons where id = any($1::text[]::bigint[]) and status <> 'ended'`,
   reply: `select id::text, array[reply] as t from reviews where id = any($1::text[]::bigint[]) and reply is not null and status = 'visible'`,
   bio: `select id::text, array[bio->>'es', bio->>'en'] as t from business_members where id = any($1::text[]::uuid[]) and bio is not null and status = 'active'`,
@@ -116,6 +131,9 @@ const conFrase = (t: string[], f: string | null) => {
    `vista` es la huella del texto que la persona leyó: si el negocio lo cambió entretanto, no se decide sobre otro texto. */
 export async function decidirTexto(c: PoolClient, negocio: string, id: string, accion: "queda" | "quitar", motivo: string, staffId: string, vista: string): Promise<{ ok: true; fuente: Fuente; antes: string[]; quedan: number } | { ok: false; error: Bi }> {
   const no = (es: string, en: string) => ({ ok: false as const, error: { es, en } });
+  const p = /^\d{1,18}$/.test(id) ? (await c.query<{ source: Fuente; sid: string }>(`select source, source_id as sid from fair_housing_texts where id = $1::bigint and business_id = $2`, [id, negocio])).rows[0] : undefined;
+  if (p?.source === "item") await (await import("./visitas-inm")).cerrarAnuncio(c, negocio, p.sid); // S-40 · el negocio y el artículo primero
+  else if (p && CIERRA[p.source]) await c.query(CIERRA[p.source]!, [p.sid]);
   const x = /^\d{1,18}$/.test(id) ? (await c.query<{ source: Fuente; sid: string }>(`select source, source_id as sid from fair_housing_texts where id = $1::bigint and business_id = $2 and result in ('sure', 'doubt') and checked_at is not null for update`, [id, negocio])).rows[0] : null;
   if (!x) return no("Ese texto ya cambió o ya se decidió.", "That text already changed or was already decided.");
   const t = (await leer(c, x.source, [x.sid])).get(x.sid);
@@ -127,6 +145,7 @@ export async function decidirTexto(c: PoolClient, negocio: string, id: string, a
     const m = `Vivienda justa: ${motivo}`.slice(0, 500), W = [x.sid, negocio, m, staffId];
     if (x.source === "item") {
       await c.query(`update items set status = 'hidden', hidden_reason = $3, hidden_by = $4, updated_at = now() where id = $1::bigint and business_id = $2`, W);
+      await (await import("./visitas-inm")).retirarAnuncio(c, negocio, x.sid, "equipo"); // S-40 · sus visitas vivas se cancelan aquí; el aviso, quien llama o el barrido
       if ((await c.query(`select 1 from property_listings where item_id = $1::bigint`, [x.sid])).rowCount) { const I = await import("./inmuebles"); await I.horasVisita(c, negocio, x.sid); await I.recalcularFiltrosInm(c, negocio); }
     } else if (x.source === "post") await c.query(`update business_posts set hidden_at = now(), hidden_reason = $3, hidden_by = $4, pinned = false, updated_at = now() where id = $1::bigint and business_id = $2`, W);
     else if (x.source === "coupon") await c.query(`update coupons set status = 'ended', ended_by = 'admin', ended_reason = $3, ended_at = now() where id = $1::bigint and business_id = $2`, W.slice(0, 3));

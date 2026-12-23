@@ -1208,6 +1208,7 @@ export async function decidirTextoVivienda(id: string, textoId: string, vista: s
     return "";
   });
   if (r) return no(r);
+  if (accion === "quitar") await (await import("@/lib/visitas-inm")).avisarRetiradas(biz).catch(() => undefined); // S-40 · si era un anuncio con visitas; si falla, lo manda el barrido
   if (accion === "quitar") await avisarNegocio(biz, "biz_vivienda_quitado", { item: que, motivo: m.endsWith(".") ? m : `${m}.` }, { href: `/panel/${encodeURIComponent(biz)}` }).catch(() => undefined);
   listo();
   return { ok: true, mensaje: accion === "quitar" ? E2("Quitado de su página. El negocio recibe el aviso.", "Removed from their page. The business gets the notice.") : E2("Se queda. No vuelve a la cola mientras no cambie.", "It stays. It won't come back to the queue unless it changes.") };

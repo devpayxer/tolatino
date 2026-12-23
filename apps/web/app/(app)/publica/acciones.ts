@@ -165,6 +165,11 @@ export async function publicar(dIn: Borrador): Promise<RespPublicar> {
   const catOn = !!d.cat && d.cat !== "NEG-AUTO" && (await catalogoOn(db(), d.cat));
   d.altaCat = catOn; // lo decide el servidor (nunca lo que mande la pantalla): D1 lo revisa okAuto y, al publicar, altaCatalogo con la base
   for (const p of SEQ) if (!okPaso(p, d)) return no("Falta algo en este paso.", "Something is missing in this step.", p);
+  // Br-2 · Bienes Raíces: el nombre y lo que escribe a mano siguen la ley de vivienda justa desde el alta; cada uno vuelve a su paso.
+  if (d.cat === "NEG-INMUEBLE") {
+    const { frenoViviendaDe } = await import("@/lib/vivienda-textos");
+    for (const [ts, paso] of [[[d.name], "B1"], [d.cust.map((x) => x.n), "D1"]] as const) { const vj = await frenoViviendaDe(d.cat, [...ts]); if (vj) return no(vj.es, vj.en, paso); }
+  }
   const op = opOf(d), dv = derive(d), o = ownDe(d), its = itemsDe(d);
   // Fotos: tienen que ser de esta persona, subidas por ella y visibles.
   const pedidas = [...new Set([d.cover, ...(Array.isArray(d.gallery) ? d.gallery : [])].filter((x): x is string => typeof x === "string" && x !== ""))];

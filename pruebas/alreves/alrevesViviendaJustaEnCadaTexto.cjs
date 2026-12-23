@@ -2,7 +2,7 @@
 // Se inyecta el defecto, el guardián debe fallar con SU mensaje ([viviendaJustaEnCadaTexto]); se restaura.
 const ENT = require('../lib/entorno.cjs'); // rutas del repo, salida y secretos de la corrida (nunca en el repo)
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
-const R = ENT.RAIZ, G = 'viviendaJustaEnCadaTexto', T = 'apps/web/lib/vivienda-textos.ts', M = 'packages/db/migrations/1041_vivienda_justa_en_cada_texto.sql';
+const M45 = 'packages/db/migrations/1045_vivienda_opciones_y_avisos.sql', R = ENT.RAIZ, G = 'viviendaJustaEnCadaTexto', T = 'apps/web/lib/vivienda-textos.ts', M = 'packages/db/migrations/1041_vivienda_justa_en_cada_texto.sql';
 const casos = [
   [G, 'apps/web/lib/novedades.ts', '.frenoVivienda(', '.nada('],
   [G, 'apps/web/lib/cupones.ts', '.frenoVivienda(', '.nada('],
@@ -15,6 +15,10 @@ const casos = [
   [G, T, '\n  coupon: `select', '\n  cupon: `select'],
   [G, T, ' || huella(t) !== vista', ''],
   [G, T, 'await c.query(`update fair_housing_texts t set checked_at', 'await c.query(`update items set status = \'hidden\' where false`); await c.query(`update fair_housing_texts t set checked_at'],
+  [G, 'apps/web/app/(app)/publica/acciones.ts', 'await frenoViviendaDe(', 'await nada('],
+  [G, 'apps/web/app/admin/acciones-negocios.ts', '.frenoViviendaDe(', '.nada('],
+  [G, M45, 'descr, svc_opts, status', 'descr, status'],
+  [G, M45, 'poll, aviso, status', 'status'],
   [G, M, "coupons_vivienda after insert", "coupons_otro after insert"],
   [G, M, "fair_housing_phrases_repasar after insert", "otro_repasar after insert"],
 ];
