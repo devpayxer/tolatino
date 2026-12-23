@@ -15,8 +15,9 @@ const dice = async (p, re, m) => { for (let i = 0; i < 40; i++) { if (re.test(aw
 const creados = [];
 const svc = (n, k, c, a, sub) => { const id = sql(`insert into items (business_id, module, name, price_cents, svc_kind, duration_min, svc_attrs, svc_opts, sell, status, subcategory_id) values ('${H}', 'svc', '{"es":"${n}","en":"${n}"}', ${c}, '${k}', 60, '${JSON.stringify(a)}', '[]', true, 'live', ${sub ? `'${sub}'` : 'null'}) returning id`); creados.push(id); return id; };
 const antes = sql(`select array_to_string(subcategory_ids, ',') from businesses where id = '${H}'`);
+const encendida = sql(`select catalog_on from categories where id = 'NEG-HOGAR'`) === 't'; // apagada, el perfil no pide nada (H2)
 let hecho = false;
-const volver = () => { if (hecho) return; hecho = true; sql(`update businesses set subcategory_ids = string_to_array('${antes}', ',') where id = '${H}'; ${creados.length ? `update items set removed_at = now(), sell = false where id in (${creados.join(',')});` : ''}`); };
+const volver = () => { if (hecho) return; hecho = true; sql(`update categories set catalog_on = ${encendida} where id = 'NEG-HOGAR'; update businesses set subcategory_ids = string_to_array('${antes}', ',') where id = '${H}'; ${creados.length ? `update items set removed_at = now(), sell = false where id in (${creados.join(',')});` : ''}`); };
 process.on('exit', volver); for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(s, () => process.exit(130));
 
 (async () => {
@@ -25,6 +26,7 @@ process.on('exit', volver); for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) pro
     const siete = sql(`select subcategory_id || '|' || (select x from unnest(kinds) x where x in ('fijo', 'area', 'hora') order by array_position(array['fijo', 'area', 'hora'], x) limit 1) from subcategory_profiles where subcategory_id like 'NEG-HOGAR-%' and ask->>'fotos' = 'req' and kinds && array['fijo', 'area', 'hora'] order by 1`).split('\n').map((x) => x.split('|'));
     ok(siete.length === 7, `siete subcategorías exigen foto y venden a precio cerrado (${siete.length})`);
     sql(`update businesses set subcategory_ids = subcategory_ids || array[${siete.map(([s]) => `'${s}'`).join(',')}] where id = '${H}'`);
+    sql(`update categories set catalog_on = true where id = 'NEG-HOGAR'`);
     const abrir = async (o) => { const p = await (await b.newContext(o)).newPage(); p.on('pageerror', (e) => err.push(e.message)); await entrar(p, '5705550122'); return p; };
     const TEL = { ...devices['iPhone 13'], viewport: { width: 390, height: 844 } }, PC = { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 };
 
