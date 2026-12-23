@@ -140,7 +140,7 @@ juntan: la escuela del barrio y la clase particular en el mismo sitio, en españ
 ### Por estado, siempre dato (DG)
 - **Retiro de una escuela privada de oficio.** Ejemplos encontrados, por confirmar con el abogado: Minnesota, 5 días hábiles para arrepentirse ([regla](https://ohe.mn.gov/sites/default/files/2025-04/LicensedPrivateCareerSchoolStatutoryRefundPolicy.pdf));
   Nueva York, 7 días ([guía](https://acces.nysed.gov/bpss/refund-policy-guidelines)); Oregón, tabla propia ([regla](https://regulations.justia.com/states/oregon/chapter-715/division-45/section-715-045-0036)). **La de Pensilvania, donde abrimos, no la
-  encontramos todavía y es la primera que hace falta.** Un estado sin su regla cargada: la escuela de oficio regulada no cobra matrícula en la app; lo no regulado (baile, inglés, tutoría) sigue con la regla nuestra.
+  encontramos: va como dato «sin confirmar» y en la lista del abogado, la primera.** Un estado sin su regla cargada: la escuela de oficio regulada no cobra matrícula en la app; lo no regulado (baile, inglés, tutoría) sigue con la regla nuestra.
 - **Qué curso pide licencia de la escuela**, horas que exige cada licencia (barbería, uñas, estética, bienes raíces) y su enlace para comprobarla.
 - **Lo que ya está repartido (DH):** con permiso, uñas, corredor, seguros, notario, OSHA, ServSafe, asistente de enfermería y el taller de comprador de casa; con abogado, cuidador en casa (HHA) y ayuda con la FAFSA. Lo demás, normal.
 

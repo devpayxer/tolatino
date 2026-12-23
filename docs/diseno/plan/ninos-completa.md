@@ -7,7 +7,7 @@ Las letras sueltas (DE, DG, DH, EA) son decisiones de `docs/DECISIONES.md`; «lo
 ## En corto
 
 - Niños tiene 35 subcategorías en 8 familias y 299 servicios sugeridos, aprobados y **sin cargar**. Pedir cupo por edad, confirmar, lista de espera, cancelar, reseña y ayuda están hechos en el código.
-- **Primero, los datos de los menores** (mandato Ni-1): va **antes que todo**, también antes que los arreglos de Cursos, y no depende de ellos. Lo que ya está bien es bastante: nombre de pila, edad o grado y una nota, cifrados, con cada vista anotada y borrados a los 30 días.
+- **Primero, los datos de los menores** (mandato Ni-1): va **antes que todo**, también antes que los arreglos de Cursos; depende solo de S-36. Lo que ya está bien es bastante: nombre de pila, edad o grado y una nota, cifrados, con cada vista anotada y borrados a los 30 días.
 - Le falta lo que un padre usa de verdad: visitar la guardería antes de decidir, saber cuándo se abre un cupo de la edad de su hijo, pagar la semana y saber quién lo recogió.
 - Usa el motor de Cursos. Sus arreglos (grupos por semana que se cierran solos, espera que no ofrece, alta que no llega, mensualidad, retiro) van en `cursos-completa.md`, Cu-1a, Cu-1b, Cu-2, Cu-4 y Cu-5, antes que Ni-2 en adelante. No se cuentan dos veces.
 - Se termina en siete mandatos, en serie.
@@ -113,7 +113,7 @@ Lo que tendremos y ellas no juntan: español primero, precio a la vista, y del c
 ### Los datos de un menor (mandan sobre todo lo demás)
 1. **Solo lo mínimo:** nombre de pila, edad o grado, horario y una nota corta (y, solo si se aprueba la decisión 3, el nombre de pila de quien recoge). Nunca apellido, nacimiento, foto, escuela si no hace falta, salud, alergias, medicinas, seguro, ingresos ni estatus. Las alergias y las medicinas se dicen en el lugar, en papel.
 2. **Quién lo da:** un adulto con cuenta que declara ser madre, padre o tutor. Queda guardado qué texto aceptó, su versión y cuándo, como ya se hace con el plan de pagos.
-3. **Un menor nunca tiene cuenta por aquí.** Si para reservar se dice «es para otra persona», se pregunta si es menor de 18; si lo es, va por este mismo camino cifrado, en **todas** las categorías con clases.
+3. **Un menor nunca tiene cuenta por aquí.** Lo de un menor va siempre por este mismo camino, en todas las categorías con clases.
 4. **Quién lo ve:** quien lo escribió y las personas del lugar que lo necesitan para ese día. El equipo de To'Latino, solo con un caso abierto y un motivo. Cada vista queda anotada.
 5. **Cuándo se va:** 30 días después de terminar. Una inscripción que nadie termina se pregunta cada 90 días («¿sigue viniendo?») y se cierra sola si nadie contesta en 30.
 6. **Dónde no sale nunca:** avisos, correos, SMS, pantalla bloqueada, reseñas, analítica, archivos que descarga el negocio, El Compa.
@@ -155,7 +155,7 @@ Hoy un lugar con plan gratis no recibe solicitudes por la app; con el sí a la d
 
 | | Mandato | Qué deja hecho | Horas | % tokens |
 |---|---|---|---|---|
-| **Ni-1** | Datos y permiso | las diez reglas de arriba, con sus guardianes; en el Super Admin, quién miró datos de un menor y por qué; S3, S4, S7; los puntos que la sesión coordinadora tiene anotados aparte; exportar y borrar comprobado tabla por tabla | 5 a 7 | 13 |
+| **Ni-1** | Datos y permiso | las diez reglas de arriba, con sus guardianes; en el Super Admin, quién miró datos de un menor y por qué; S3, S4, S7; lo de S-36 no se repite: se comprueba que quedó; exportar y borrar comprobado tabla por tabla | 4 a 5 | 10 |
 | **Ni-2** | Alta, catálogo y estados | cargar los 299 con sus formas, familias y botón; licencia, subsidio, teléfono de reporte y horario como dato; niños por adulto, calidad y enlace al registro en la ficha; antecedentes declarados con fecha; D1, D3 y las promesas; filtro por edad, fecha de inicio y zona | 7 a 9 | 18 |
 | **Ni-3** | Visita y cupo | S1 con el motor de visitas de casas; cupo con fecha y horario; espera por edad y fecha; S2, S5; mis hijos guardados; aviso del cumpleaños; mensaje a las familias | 7 a 8 | 16 |
 | **Ni-4** | La semana y el campamento | D2 sobre Cu-4, con subsidio y recibo anual; D4: varias semanas, hermanos, pagar antes; mínimo de niños; día cerrado y su devolución | 5 a 7 | 13 |
@@ -163,13 +163,13 @@ Hoy un lugar con plan gratis no recibe solicitudes por la app; con el sí a la d
 | **Ni-6** | Lo que no es cuidado | S6: fiestas con Fiestas, foto y corte con Citas, terapias con las citas de Salud, cunas y coches con Rentas, a domicilio con su zona y dirección; las diez reglas en cada uno; niñera por contacto | 7 a 9 | 17 |
 | **Ni-7** | Cierre | alta de punta a punta, triángulo, ayuda ES/EN, comparación final, las 8 familias, capturas en teléfono y computadora | 6 a 7 | 14 |
 
-**Total: 45 a 57 horas y cerca del 111 % de los tokens de una semana.** El porcentaje es una estimación. Si la decisión 3 es «no», sale Ni-5 y quedan 37 a 47 horas y el 91 %.
+**Total: 44 a 55 horas y cerca del 108 % de los tokens de una semana.** El porcentaje es una estimación. Si la decisión 3 es «no», sale Ni-5 y quedan 36 a 45 horas y el 88 %.
 
-**Comprobaciones que son una prueba cada una:** (1) un lugar sin licencia vigente no recibe solicitud, espera, visita ni pago, por ninguna puerta; (2) la licencia que vence hoy corta hoy; (3) otro negocio, otra familia y el equipo sin caso no leen al niño; (4) el dato se
-borra a los 30 días y al borrar la cuenta; (5) nada del niño en ningún aviso; (6) «para otra persona» menor va cifrado; (7) dos familias por el último cupo, entra una; (8) la semana no se cobra dos veces; (9) un código de recogida viejo o de otro niño no sirve; (10) quitar a
+**Comprobaciones que son una prueba cada una:** (1) la regla de licencia de la sección 5, en cada puerta; (2) la fecha de la licencia, en la zona horaria del lugar; (3) otro negocio, otra familia y el equipo sin caso no leen al niño; (4) el dato se
+borra a los 30 días y al borrar la cuenta; (5) nada del niño en ningún aviso; (6) las reglas de menores valen igual en cada categoría con clases; (7) dos familias por el último cupo, entra una; (8) la semana no se cobra dos veces; (9) un código de recogida viejo o de otro niño no sirve; (10) quitar a
 un autorizado vale al instante; (11) la edad de un niño en una cita o una renta se borra igual; (12) sin el monto aceptado no se cobra a una familia con subsidio.
 
-**Depende de:** Cu-1a, Cu-1b, Cu-2, Cu-4 y Cu-5 de Cursos (Ni-1, de nada); motor de Fiestas y Rentas como están; migraciones de Horarios (0630 a 0659).
+**Depende de:** Cu-1a, Cu-1b, Cu-2, Cu-4 y Cu-5 de Cursos (Ni-1, solo de S-36, que lo lleva la sesión Pendientes); motor de Fiestas y Rentas como están; migraciones de Horarios (0630 a 0659).
 
 ## 7. Pendiente de antes, y dónde entra
 ChildLine y obligación de reportar, protocolo de Soporte (LAUNCH 179 y A-28, A-29) → **bloquean abrir**; el dato por estado, en Ni-2; el protocolo, el abogado · tope de edad (A-27) → Ni-1 · permisos por estado sin cargar (LAUNCH 2438) → Ni-2 · depósitos si el negocio se
@@ -182,7 +182,7 @@ fue (LAUNCH 2453) → «lo vivo», probado en Ni-4 · edad de los sugeridos (LAU
 |---|---|---|
 | 1 | ¿Se puede pagar la semana de la guardería en la app? | **Sí, si el lugar lo activa y tiene licencia vigente** |
 | 2 | Si una familia aparta el cupo y se arrepiente antes de empezar, ¿vuelve todo? | **Sí en las primeras 72 horas.** Después el lugar puede quedarse hasta una semana de precio, si lo dijo antes. Cambia lo de hoy (vuelve siempre) solo en cuidado |
-| 3 | ¿Construimos la entrada y salida con quién recoge? En la fase 4 se dejó fuera para no guardar la lista de autorizados | **Sí, con lo mínimo:** nombre de pila de quien recoge y un código que cambia, sin foto ni documento, y se borra al terminar. Si prefieres no guardar nada, se quita la frase «solo recogen autorizados». Cambia lo que dicen la fase 4 y «Lo sensible» del catálogo (nunca personas autorizadas) |
+| 3 | ¿Construimos la entrada y salida con quién recoge? En la fase 4 se dejó fuera para no guardar la lista de autorizados | **Sí, con lo mínimo:** nombre de pila de quien recoge y un código que cambia, sin foto ni documento; se borra a los 30 días, o cuando lo permita la licencia de su estado. Si prefieres no guardar nada, se quita la frase «solo recogen autorizados». Cambia lo que dicen la fase 4 y «Lo sensible» del catálogo (nunca personas autorizadas) |
 | 4 | Niñeras: ¿solo contacto o también reservar? | **Solo contacto al abrir.** Reservar una persona para que se quede con tu hijo pide antecedentes revisados por nosotros |
 | 5 | ¿Fotos del niño durante el día? | **No.** Es lo que más piden los padres y lo que más daño hace si se filtra |
 
@@ -194,6 +194,6 @@ hacer si sospecho maltrato (911 y el teléfono de su estado; El Compa no opina n
 Los siete puntos del cierre por categoría (`categorias-por-subcategoria.md`), las 8 familias probadas de punta a punta, Ni-1 revisado por dos miradas, ninguna promesa sin quien la cumpla, y tu OK.
 
 ## Para anotar en los documentos vivos (lo hace quien los lleva)
-- **PROGRESS:** plan de Niños listo; Ni-1 puede ir ya; el resto, detrás de Cu-1a, Cu-1b y Cu-2.
+- **PROGRESS:** plan de Niños listo; Ni-1 va detrás de S-36; el resto, detrás de Cu-1a, Cu-1b y Cu-2.
 - **DECISIONES:** las cinco de arriba, cuando se contesten; la 3 cambia fase4-edu §3 y §6 #6, y «Lo sensible» de `catalogo-ninos.md`.
 - **LAUNCH:** Ni-1 como **bloqueo para encender** Niños · tipos de licencia y teléfono de reporte por estado · recibo anual, con el contador · si COPPA cubre lo que da el padre, con el abogado (se suma a A-27).

@@ -8,9 +8,9 @@ Las letras sueltas (BQ, CA, DE, DG, DH, DI, EB) son decisiones de `docs/DECISION
 
 - Noche tiene 25 subcategorías en 6 familias y 207 servicios sugeridos, aprobados y **sin cargar**. El camino central está entero en el código: «Esta noche», lista, mesa con depósito, respuesta, puerta, cierre a las 6 AM, reseña y ayuda.
 - Lo que falla es lo de alrededor: la mesa por hora pierde su precio, quien no llegó se entera de que perdió el depósito solo si abre la app, no se puede pedir para dentro de tres semanas, y un karaoke ocupa la sala toda la noche aunque la rente una hora.
-- Faltan dos cosas para poder abrir: el **interruptor por estado y ciudad** de mesas y VIP con depósito (DI) y que se cumpla la **edad** de cada servicio.
+- Faltan dos cosas para poder abrir: el **interruptor por estado y ciudad** de mesas y VIP con depósito (DI; lo construye el carril País) y que se cumpla la **edad** de cada servicio.
 - La app **no vende tragos, botellas, hookah ni cover** al abrir. BQ permite vender botellas a quien tenga licencia, y CA lo dejó para después de abrir: este plan no lo cambia.
-- Se termina en nueve mandatos, en serie. La sala por hora usa la pieza de canchas de Deporte (De-3).
+- Se termina en ocho mandatos, en serie. La sala por hora usa la pieza de canchas de Deporte (De-3).
 
 ## 1. Lo que está mal hoy (va primero)
 
@@ -99,7 +99,7 @@ tendremos y ellas no juntan: el bar del barrio, el karaoke y la discoteca, en es
 | Llegas y tu mesa se la dieron a otro | botón «No me dieron mi mesa», desde tu hora y hasta el cierre. El local tiene 10 minutos: «ya está sentado» o «no ha llegado» lo manda a Ayuda, **sin** devolución automática; si calla, vuelve todo y cuenta para la cola. Una vez por persona al mes; después, siempre a Ayuda. Si el local ya marcó «llegaron», va a Ayuda |
 | No llegaste | se te avisa con el monto; el local se queda el depósito, como se dijo |
 | Nadie marcó esa noche | al cerrar se pregunta a los dos, y hay 48 h: **los dos dicen que sí fue** o uno lo dice y el otro calla, el depósito es del local; **los dos dicen que no fue**, del local, como todo «no llegó»; **dicen cosas distintas**, Ayuda; **callan los dos**, vuelve al cliente (decisión 1) |
-| Sin identificación | solo desde la hora de llegada, y se avisa; tres en 30 noches, revisión del local |
+| Sin identificación | se avisa con el monto; tres en 30 noches, revisión del local |
 | La mesa se pidió esta misma noche | 15 minutos para arrepentirse desde que confirman, y nunca después de la hora de llegada |
 | Cambian el cover o la edad después de reservar | lo que ya mandaste **no sube**; se avisa sea la noche que sea. Si sube la edad y alguien de tu grupo ya no entra, cancelas gratis |
 | El local cancela o la policía lo cierra | vuelve todo; aviso a mesas **y** lista |
@@ -120,8 +120,7 @@ tendremos y ellas no juntan: el bar del barrio, el karaoke y la discoteca, en es
 - Lo marcado «solo con licencia de licor vigente» se esconde solo cuando la licencia no está o vence.
 
 ### El interruptor (DI)
-Por estado y ciudad, para todo cobro por adelantado de Noche: mesa, VIP y sala por hora. Apagarlo no corta nada: lo confirmado vive hasta el final; solo no se aceptan nuevas. Se construye una vez y sirve también a renta con depósito, financiamiento de autos, citas por video y abonos.
-**Si otro carril lo hizo antes, No-4 se queda en conectarlo.**
+Por estado y ciudad, para todo cobro por adelantado de Noche: mesa, VIP y sala por hora. Apagarlo no corta nada: lo confirmado vive hasta el final; solo no se aceptan nuevas. Lo construye el carril **País** (los cinco interruptores, paquete E); aquí solo se conecta.
 
 ### Dinero
 | | Cuándo se cobra | Comisión | Si cancela el cliente |
@@ -146,17 +145,16 @@ Como hoy: «Esta noche», lista y mesa sin depósito, gratis con el tope del mes
 
 | | Mandato | Qué deja hecho | Horas | % tokens |
 |---|---|---|---|---|
-| **No-1** | Cuentas y avisos | D1 a D8; las faltas de la sección 4, con su hora; la noche sin marcar; total esperado; aviso de cover | 5 a 6 | 12 |
+| **No-1** | Cuentas y avisos | **primero, Seguridad · S-39**; D1 a D8; las faltas de la sección 4; la noche sin marcar; total esperado; aviso de cover | 5 a 6 | 12 |
 | **No-2** | Salidas | S1 a S7, S9, S10: más de siete noches, grupos grandes, mover, calendario de reservas, «descontado» marcado por el local, cancelar la lista, ayuda esa noche; sonido y refresco | 8 a 10 | 20 |
-| **No-3** | Alta y catálogo | cargar los 207 menos lo apagado; familias y botón; S12, la edad; licencia y textos por estado, y lo que se esconde sin ella; lista de locales sin licencia; zonas horarias; quitar del alta lo que no se vende | 6 a 7 | 14 |
-| **No-4** | Interruptor (DI) | por estado y ciudad en el Super Admin, con sus cinco funciones, y las reglas de cierre y humo | 4 a 5 | 10 |
+| **No-3** | Alta y catálogo | cargar los 207 menos lo apagado; familias y botón; S12, la edad; licencia y textos por estado, y lo que se esconde sin ella; reglas de cierre y humo; conectar el interruptor de País; lista de locales sin licencia; zonas horarias; quitar del alta lo que no se vende | 6 a 7 | 14 |
 | **No-5** | Sala y mesa de juego por hora | S11 con la pieza de De-3: karaoke, billar, dardos, dominó; duración, tamaño, alargar | 4 a 5 | 10 |
 | **No-6** | Mesas con nombre | zonas con foto, qué incluye, asignar mesa, ocasión; barra reservada | 5 a 6 | 12 |
-| **No-7** | DJ, promotor y salón | S8 con Fiestas: fecha, horas, lugar, invitados, precio por escrito, depósito de Fiestas | 4 a 5 | 10 |
+| **No-7** | DJ, promotor y salón | S8 con el mismo motor y reglas de Fiestas (GO): fecha, horas, lugar, invitados, precio por escrito, depósito | 4 a 5 | 10 |
 | **No-8** | La semana y volver a casa | programa por noche con artista, enlace a sus boletos, repetir la semana; «volver a casa» hacia Transporte | 3 a 4 | 8 |
 | **No-9** | Cierre | alta por especialidad, triángulo, ayuda ES/EN, comparación final, las 6 familias, capturas en teléfono y computadora | 5 a 6 | 12 |
 
-**Total: 44 a 54 horas y cerca del 108 % de los tokens de una semana.** El porcentaje es una estimación. No-5 va después de De-3; si Deporte no se ha construido, la pieza se hace aquí y suma unas 5 horas (12 %) que se quitan de allá.
+**Total: 40 a 49 horas y cerca del 98 % de los tokens de una semana.** El porcentaje es una estimación. No hay No-4: era el interruptor y lo hace País. No-5 va después de De-3; si Deporte no se ha construido, la pieza se hace aquí y suma unas 5 horas (12 %) que se quitan de allá.
 
 **Comprobaciones que son una prueba cada una:** (1) dos por la última mesa, entra una; (2) el interruptor apagado no corta una mesa confirmada ni deja pedir otra; (3) una noche que cruza la medianoche cuenta para el día en que empezó, en cada zona horaria; (4) marcar «llegaron» y el cierre de las 6 AM a la vez terminan en
 una sola cosa; (5) devolver dos veces no devuelve dos veces; (6) la mesa lejana se cobra una vez; (7) sin la casilla de edad, ningún camino del servidor acepta la reserva ni la lista; (8) nada de «abogado» se puede encender; (9) dos salas a la misma hora no se pisan.
@@ -165,7 +163,7 @@ una sola cosa; (5) devolver dos veces no devuelve dos veces; (6) la mesa lejana 
 usa el tipo «mesa» con hora, sin tipo nuevo.
 
 ## 7. Pendiente de antes, y dónde entra
-Licencia de licor y sus reglas (LAUNCH 177; pregunta A-40 al abogado) → el dato en No-3; la ley, el abogado · DI (LAUNCH 2423) → No-4, **bloquea abrir** · edad (LAUNCH 2441) → No-3 · subcategorías de abogado sin forma de apagarlas enteras (LAUNCH 2449) → antes de cargar, en No-3 · depósitos si el negocio se fue (LAUNCH 2453) → «lo vivo»,
+Licencia de licor y sus reglas (LAUNCH 177; pregunta A-40 al abogado) → el dato en No-3; la ley, el abogado · DI (LAUNCH 2423) → País; se conecta en No-3, **bloquea abrir** · edad (LAUNCH 2441) → No-3 · subcategorías de abogado sin forma de apagarlas enteras (LAUNCH 2449) → antes de cargar, en No-3 · depósitos si el negocio se fue (LAUNCH 2453) → «lo vivo»,
 probado en No-1 · puerta sin evento (DA-19 en DESPUES-DE-ABRIR) → sigue para después de abrir · un evento de varios días no vende mesas: se queda así.
 
 **Dudas del catálogo; rige lo más conservador hasta que alguien pida otra cosa:** el mínimo es opcional y se dice · los servicios para locales (DJ residente, promoción) los ven solo los negocios · DJ y local para fiestas se listan aquí y en Fiestas con **una** sola ficha · lo demás espera al abogado.
@@ -177,7 +175,7 @@ probado en No-1 · puerta sin evento (DA-19 en DESPUES-DE-ABRIR) → sigue para 
 | 2 | ¿Reservar con cuánta antelación? | **Hasta 90 días.** La que es a más de 6 días vuelve entera hasta 48 horas antes |
 | 3 | ¿Tiempo para arrepentirse si pides la misma noche? | **15 minutos** desde que te confirman |
 | 4 | Si al llegar no te dan la mesa, ¿devolución al momento? | **Sí,** si el local no contesta en 10 minutos; si lo niega, decide el equipo |
-| 5 | DJ y salón: el catálogo aprobado los dejó sin dinero en la app. ¿Que cobren depósito con el motor de Fiestas? | **Sí,** es el mismo servicio que en Fiestas ya lo cobra. El promotor, no |
+| 5 | DJ y salón: el catálogo aprobado los dejó sin dinero en la app. ¿Que cobren depósito con el motor de Fiestas? | **Sí, con el mismo motor y las mismas reglas** (GO). El promotor, no |
 | 6 | ¿Puerta sin evento en la app Puerta, antes de abrir? | **No,** sigue para después; mientras, desde el panel |
 
 ## 9. Ayuda de El Compa (ES/EN)

@@ -176,7 +176,7 @@ Todo anuncio, gratis o Pro, abre su hoja entera con el desglose y el aviso contr
 | **Br-6** | Contra la estafa | «es mía» o «la represento», foto y dirección repetidas, precio muy por debajo de su zona, avisos a quien ya preguntó | 5 a 6 | 12 |
 | **Br-7** | El anuncio completo | campos por tipo (terreno, casa móvil, local, edificio con unidades, cuarto), tour o video, plano, casa abierta, historial de precio, copiar anuncio | 7 a 9 | 18 |
 | **Br-8** | Solicitud de renta | criterios publicados antes, corta, sin datos delicados, para varias casas, motivos cerrados, con quién la abrió; por estado | 6 a 8 | 15 |
-| **Br-9** | Oferta y servicios | S5, S6: oferta por tu casa con sus datos y por escrito (**apagada**, familia 33); inspección, avalúo, foto y título con cita; cocina y salón por hora con De-3; interruptor DI de renta con depósito | 7 a 9 | 18 |
+| **Br-9** | Oferta y servicios | S5, S6: oferta por tu casa con sus datos y por escrito (**apagada**, familia 33); inspección, avalúo, foto y título con cita; cocina y salón por hora con De-3; conectar el interruptor de renta con depósito, que hace País | 7 a 9 | 18 |
 | **Br-10** | Cierre | alta de punta a punta, triángulo, ayuda ES/EN, comparación final, las 8 familias, capturas en teléfono y computadora | 6 a 7 | 14 |
 
 **Total: 69 a 86 horas y cerca del 171 % de los tokens de una semana.** El porcentaje es una estimación. Sin solicitud de renta (decisión 1): 63 a 78 horas y 156 %.
@@ -187,7 +187,7 @@ verificada no se publica lo que la pide; (7) el teléfono compartido se cierra c
 **Depende de:** De-3 para los espacios por hora; las llamadas de verdad, cuando estén las cuentas; migraciones de Inventario (0660 a 0689).
 
 ## 7. Pendiente de antes, y dónde entra
-Lista y pie de vivienda justa, protocolo de la cola (A-30, A-31) → el texto, el abogado; el motor, Br-2 · depósito y solicitud por estado (A-32) → Br-2 · cuota estimada (A-33) → Br-1 · sellos de licencia (A-34) → Br-5 · interruptor de renta con depósito (LAUNCH 2423) → Br-9, **bloquea abrir**; si otro carril lo hizo, se conecta ·
+Lista y pie de vivienda justa, protocolo de la cola (A-30, A-31) → el texto, el abogado; el motor, Br-2 · depósito y solicitud por estado (A-32) → Br-2 · cuota estimada (A-33) → Br-1 · sellos de licencia (A-34) → Br-5 · interruptor de renta con depósito (LAUNCH 2423) → lo hace País; se conecta en Br-9, **bloquea abrir** ·
 subcategorías de abogado apagables enteras (LAUNCH 2449) → antes de Br-5 · la pausa de «Posible estafa» se queda como está (DA-07); Br-6 le añade avisar a quien ya tenía visita.
 
 **Dudas del catálogo; rige lo más conservador hasta que alguien pida otra cosa:** ejecución hipotecaria, todo gratis cuando se encienda · compraventa a plazos con el dueño, no · ceder contratos, no · se cambia la ayuda de renta de emergencia por orientación hacia programas vivos · escritura entre familiares, no se agrega · grupos
