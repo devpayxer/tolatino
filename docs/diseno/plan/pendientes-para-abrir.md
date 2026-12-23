@@ -32,7 +32,7 @@ _23 dic 2026, carril Pendientes, sobre `main` 204bd03. Cada línea se clasificó
 | L2454 | Pantallas del Super Admin y del borrado de cuenta para lo que está en curso, y encender `operaciones.partes_vivas`. | Productos («lo vivo», subida 2) |
 | L2455 | La visita pagada de un plan no vuelve sola a las 48 h (EB). | Productos («lo vivo», subida 2; EB) |
 | L2465 | La disputa perdida no se le descuenta al negocio (EA). | Productos (C-5b) |
-| L2243, L2249, L2251, L2404, L2405, L2411 | 6 restos de seguridad que la decisión CE pide cerrar antes de abrir. | este carril (S-26, por confirmar con Auto) |
+| L2243, L2249, L2251, L2404, L2405, L2411 | 6 restos de seguridad que la decisión CE pide cerrar antes de abrir. | este carril; L2405, Productos |
 
 ### De fuera (sin esto tampoco se abre)
 
@@ -1037,7 +1037,7 @@ Clase: H hecha · B bloquea · E espera · D depende. «F» = fallo visible hoy.
 | 2400 | E | citas |  | Menores C-1: catálogo json, plan de cuenta borrada, admin de urgencias. | packages/db/migrations/0488_auto_ubicacion.sql:1 |
 | 2403 | D | otra | fundador | Decisiones del fundador del bloque S-24; la línea pide cerrarlas antes de abrir. Detalle en privado. | docs/PROGRESS.md:67 |
 | 2404 | B | seguridad |  | Resto de seguridad: la decisión CE pide cerrarlo antes de abrir. Detalle en el documento privado. | sin comprobar aquí |
-| 2405 | B | seguridad |  | Sigue abierta según la coordinadora; una parte está en 0581. Se confirma con quien la abrió. Detalle en privado. | packages/db/migrations/0581_operations_entrada_idx.sql:9 |
+| 2405 | B | seguridad |  | La parte de Auto está servida (22 dic); queda confirmar la de pedidos, de Productos. Detalle en privado. | packages/db/migrations/0581_operations_entrada_idx.sql:9 |
 | 2406 | E | ci |  | El flujo imprime avisos pero no falla por ellos. | .github/workflows/estado-sandbox.yml:75 |
 | 2407 | E F | citas |  | La ficha promete «si no, $X» y la app no lo cobra; el panel pide cargo de visita. | apps/web/lib/oficios-texto.ts:35 |
 | 2408 | H | citas |  | Decidido y construido: lo que sobra vuelve al cliente. | apps/web/app/panel/Oficios.tsx:343 |
