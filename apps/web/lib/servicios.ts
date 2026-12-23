@@ -232,7 +232,7 @@ export function limpiarSP(rubro: RubroSP, k0: unknown, cents: number, a0: unknow
     if (k === "free" && Array.isArray(x.seg)) { const z = [...new Set(x.seg.map(String))].filter((s) => /^[a-z0-9_]{2,40}$/.test(s)).slice(0, 60); if (z.length) a.seg = z; }
     if (k === "pack" && x.ses != null) { const n = Number(x.ses); if (!Number.isInteger(n) || n < 2 || n > 60) return { ok: false, es: "Las sesiones van de 2 a 60.", en: "Sessions go from 2 to 60." }; a.ses = n; }
     // «Gratis con tu seguro» lleva, si el consultorio lo dice, lo que cuesta sin seguro; «se cotiza», desde cuánto. Los dos son opcionales.
-    if (k === "free" || k === "cotiza") cents = Math.max(0, cents);
+    if (k === "free" || k === "cotiza") { if (!(cents >= 0)) return { ok: false, es: "Ponle precio, o déjalo en 0.", en: "Set a price, or leave it at 0." }; }
     else if (cents <= 0 && k !== "cons" && k !== "walk") return { ok: false, es: "Ponle el precio sin seguro.", en: "Set the price without insurance." };
   } else {
     if (x.rem === true) a.rem = true;
