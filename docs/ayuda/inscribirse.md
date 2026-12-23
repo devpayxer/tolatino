@@ -31,7 +31,7 @@ en el lugar** antes de enviar. El lugar confirma tu inscripción.
 
 ## Datos de tu niño
 Solo su nombre de pila, la edad o el grado, la escuela si los recogen ahí y una nota corta, **cifrados**. Los ven tú y el lugar; **nunca**
-salen en un aviso. Se borran a los 30 días de terminar. No pedimos fecha de nacimiento, fotos, acta, vacunas ni datos médicos: eso se
+salen en un aviso. Se borran a los 30 días de terminar. La fecha del grupo no borra nada: una mensualidad puede seguir. Si el grupo se cancela o el lugar cierra para siempre, el plazo corre desde ese día. Si te inscribes **para otra persona**, tu nota también va cifrada y se borra igual. Cuando confirmas que eres su mamá, papá o tutor legal, guardamos la fecha y la versión del texto que leíste. No pedimos fecha de nacimiento, fotos, acta, vacunas ni datos médicos: eso se
 habla en persona.
 
 **Los plazos de esta página** (cuántas horas para responder, cuánto se guarda un cupo, cuándo queda una baja, a los cuántos días se borra lo privado) son los de hoy: To'Latino los fija en su Configuración y la pantalla siempre dice el que vale en ese momento.
@@ -72,7 +72,7 @@ sending. The place confirms your enrollment.
 
 ### Your child's data
 Only their first name, age or grade, the school if they are picked up there and a short note, **encrypted**. You and the place see them; they
-**never** appear in a notice. They are deleted 30 days after it ends. We don't ask for a date of birth, photos, birth certificate, vaccines or
+**never** appear in a notice. They are deleted 30 days after it ends. The group's date deletes nothing: a monthly enrollment can go on. If the group is cancelled or the place closes for good, the time runs from that day. If you enroll **another person**, your note is encrypted and deleted the same way. When you confirm you are the parent or legal guardian, we keep the date and the version of the text you read. We don't ask for a date of birth, photos, birth certificate, vaccines or
 medical data: that is discussed in person.
 
 **The time limits on this page** (how many hours to reply, how long a spot is held, when a cancellation takes effect, after how many days private

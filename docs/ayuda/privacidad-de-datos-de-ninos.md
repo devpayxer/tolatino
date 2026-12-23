@@ -14,7 +14,7 @@ To'Latino guarda **lo mínimo** para que el lugar sepa a quién espera, y lo gua
 | Una nota corta | Sí, cifrada (sin datos médicos) | Tú y el lugar |
 | Fecha de nacimiento, fotos, acta, vacunas, alergias, medicinas, diagnósticos, Medicaid, quién puede recogerlo | **Nunca** | Se entregan en persona al lugar |
 
-- **Se borra solo** 30 días después de que la inscripción termina, se cancela o vence.
+- **Se borra solo** 30 días después de que la inscripción termina, se cancela o vence. La fecha del grupo no borra nada: una mensualidad puede seguir. Si el grupo se cancela o el lugar cierra para siempre, el plazo corre desde ese día.
 - **El lugar** lo ve en el detalle de la inscripción, y cada vista queda registrada.
 - **To'Latino** solo lo ve desde un caso de «Cuidado de niños», con un rol de Soporte o Admin y escribiendo el motivo; queda en la auditoría.
 
@@ -36,7 +36,7 @@ To'Latino keeps **the minimum** so the place knows who to expect, and it keeps i
 | A short note | Yes, encrypted (no medical data) | You and the place |
 | Date of birth, photos, birth certificate, vaccines, allergies, medicines, diagnoses, Medicaid, who can pick them up | **Never** | Delivered in person to the place |
 
-- **It is deleted on its own** 30 days after the enrollment ends, is canceled or expires.
+- **It is deleted on its own** 30 days after the enrollment ends, is canceled or expires. The group's date deletes nothing: a monthly enrollment can go on. If the group is cancelled or the place closes for good, the time runs from that day.
 - **The place** sees it in the enrollment detail, and every view is recorded.
 - **To'Latino** only sees it from a «Childcare» case, with a Support or Admin role and by writing the reason; it goes in the audit log.
 

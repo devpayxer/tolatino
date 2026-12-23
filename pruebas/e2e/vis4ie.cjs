@@ -216,7 +216,7 @@ async function inscFe(p, neg, svc, o = {}) {
   await luis.goto(`${B}/panel/${FE}/hoy?det=insc:${IC}`); await luis.getByText('Mateo').first().waitFor(); ok(true, 'la parroquia ve el nombre del niño solo en el detalle');
   await luis.screenshot({ path: OUT + 'v4ie-fe-panel-m.png', fullPage: true });
   await clic(detalleOPagina(luis).getByRole('button', { name: 'Confirmar', exact: true }));
-  ok(await espera(() => st(IC) === 'confirmed') && sql(`select count(*) from notifications where ref_id = '${IC}' and tpl = 'insc_fe_ok'`) === '1', 'confirmada con el aviso de la iglesia (insc_fe_ok)');
+  ok(await espera(() => st(IC) === 'confirmed') && sql(`select count(*) from notifications where ref_id = '${IC}' and tpl = 'insc_fen_ok'`) === '1', 'confirmada con el aviso neutro de la iglesia (insc_fen_ok)');
   sql(`update operations set status = 'cancelled', cancelled_at = now() - interval '31 days' where number = '${IC}'`); barrer();
   ok(await espera(() => sql(`select note_enc is null from op_private p join operations o on o.id = p.operation_id where o.number = '${IC}'`) === 't'), 'a los 30 días los datos del niño se borran');
   // «Pedir fecha» (la bendición de la casa): la fecha deseada y la franja; la oficina propone otra fecha.

@@ -1132,6 +1132,12 @@ const guardianes = {
       if (!/^apps\/web\/.*\.tsx?$/.test(f) || PERMITIDOS.has(f)) continue;
       readFileSync(f, "utf8").split("\n").forEach((l, i) => { if (/note_enc|descifrar\(/.test(l)) falla("privacidadSalud", f, i + 1, "la nota cifrada de una cita (op_private) solo se toca en lib/citas-salud o lib/citas-pro (crear), lib/citas-panel (ver) o lib/citas-flujo (borrar a los 30 d)"); });
     }
+    // 23 dic · Seguridad · S-36 · El nombre del paciente (op_private.patient_enc): solo lo guarda lib/paciente-cita.ts, cifrado, y lo borra lib/citas-flujo.ts.
+    for (const f of codigo) {
+      if (!/^apps\/web\/.*\.tsx?$/.test(f) || f === "apps/web/lib/paciente-cita.ts" || f === "apps/web/lib/citas-flujo.ts") continue;
+      sinComent(f).split("\n").forEach((l, i) => { if (/patient_(enc|age)/.test(l)) falla("privacidadSalud", f, i + 1, "el nombre y la edad del paciente (op_private) solo se tocan en lib/paciente-cita (guardar, cifrado) y lib/citas-flujo (borrar)"); });
+    }
+    if (existsSync("apps/web/lib/paciente-cita.ts") && !/set patient_enc = \$2, patient_age = \$3 [^`]*`, \[operacion, cifrar\(nombre\), p\.menor \? "menor" : "adulto"\]/.test(sinComent("apps/web/lib/paciente-cita.ts"))) falla("privacidadSalud", "apps/web/lib/paciente-cita.ts", 0, "el nombre del paciente se guarda cifrado y de su edad solo «menor» o «adulto»");
   },
 
   /* 4m-1. Una reseña pública de Doctores o Profesionales no lleva datos de salud ni del caso (§3): el servidor filtra con
@@ -3971,7 +3977,7 @@ const guardianes = {
       falla(G, GEN, 0, "«quita:» se traduce a «col #- '{ruta}'» y a su pendiente en el generador (nunca SQL escrito en el mapa)");
     const T = J.tablas ?? {}, valor = (t, c) => (T[t]?.reglas ?? []).map((x) => x.set?.[c]).find((x) => typeof x === "string") ?? "";
     const rutas = (t, c) => (valor(t, c).startsWith("quita:") ? valor(t, c).slice(6).split(",") : []);
-    const MIN = { "operations.details": ["casa.dir", "accesoNota", "nombre", "otherName", "pickup.t", "drop", "donde.t", "terms.ip", "team_name", "to.label", "to.street", "to.apt", "to.zip", "trade_in", "seguro.insurer", "seguro.plan", "seguro.last4", "seguro.nombre", "pieza", "medida"],
+    const MIN = { "operations.details": ["casa.dir", "accesoNota", "nombre", "otherName", "pickup.t", "drop", "donde.t", "terms.ip", "team_name", "to.label", "to.street", "to.apt", "to.zip", "trade_in", "para", "seguro", "seguro.insurer", "seguro.plan", "seguro.last4", "seguro.nombre", "pieza", "medida"],
       "service_requests.form": ["nota", "acceso", "medidas", "casa.dir", "pieza", "parte", "lado", "medida"] };
     for (const [k, L] of Object.entries(MIN)) { const [t, c] = k.split("."), R = rutas(t, c); for (const r of L) if (!R.includes(r)) falla(G, MAPA, 0, `al borrar la cuenta debe salir ${k} › ${r}`); }
     // «edad» se queda: en Noche es la regla de la puerta del local (18 o 21) y la app la lee; sin el nombre no identifica a nadie (jsonQueda lo dice).
@@ -4032,7 +4038,7 @@ const guardianes = {
     // (3) Las reglas de la clase.
     const T = J.tablas ?? {}, regla = (t, col) => (T[t]?.reglas ?? []).find((r) => r.col === col), igual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     const OP = [{ tabla: "operations", id: "id", persona: "user_id" }];
-    const POR = [["op_private", "operation_id", OP, { note_enc: "null", purge_at: "coalesce(purge_at, now())" }], ["operation_lines", "operation_id", OP, { instructions: "null" }],
+    const POR = [["op_private", "operation_id", OP, { note_enc: "null", patient_enc: "null", patient_age: "null", reason: "case when reason in ('nino', 'fe', 'casa', 'otro', 'destinatario') then reason else null end", purge_at: "coalesce(purge_at, now())" }], ["operation_lines", "operation_id", OP, { instructions: "null" }],
       ["operation_events", "operation_id", [{ ...OP[0], si: "kind in ('change_asked', 'counter')" }], { note: `'{"es": "Pidió un cambio", "en": "Asked for a change"}'::jsonb` }],
       ["com_edits", "target_id", [{ tabla: "com_posts", id: "id", persona: "author_user_id", si: "target_kind in ('post')" }, { tabla: "com_comments", id: "id", persona: "author_user_id", si: "target_kind in ('comment')" }], { old_body: "''" }],
       ["delivery_messages", "operation_id", [{ ...OP[0], si: "sender in ('client') and kind in ('texto')" }], { body: "''" }],
@@ -4380,8 +4386,8 @@ const guardianes = {
   /* 20 dic (el fundador en el sandbox: «Queda fuera de la zona» salía al tocar «Enviar solicitud», después de poner la tarjeta) · zonaAlElegir (datos personales): la zona del
      negocio se comprueba al ELEGIR el lugar del carro, por la misma puerta del lugar. (1) UNA regla de zona en lib/lugar-auto.ts (un solo st_dwithin, en zonaNegocio): la usan
      lugarDe al enviar y zonaLugar al elegir. (2) zonaLugar contesta solo «dentro» o el mensaje, nunca el punto ni la dirección; y solo de un negocio público con servicios a
-     la venta: de cualquier otro, lo mismo que si no existiera. (3) Las acciones zonaCarro (cita y pre-estimado) piden mismo origen y sesión y pasan la entrada por su forma
-     cerrada. (4) La pantalla no deja seguir con un lugar sin comprobar o fuera de la zona, la última respuesta manda y, si la comprobación no llega, se puede reintentar.
+     la venta: de cualquier otro, lo mismo que si no existiera. (3) Las acciones zonaCarro (cita y pre-estimado) piden mismo origen y sesión, pasan el tope por persona y por
+     conexión (Seguridad · S-36) y la entrada por su forma cerrada. (4) La pantalla no deja seguir con un lugar sin comprobar o fuera de la zona, la última respuesta manda y, si la comprobación no llega, se puede reintentar.
      (5) Las direcciones guardadas llegan con «enZona» calculado en el servidor, sin el punto. El envío conserva su guarda (lugarDelCarro). Lo que pasa de verdad:
      pruebas/e2e/zona-al-elegir.cjs. Al revés: alrevesZona. */
   zonaAlElegir() {
@@ -4398,8 +4404,8 @@ const guardianes = {
     if (!la.includes("out.push({ id: d.id, label: d.label, street: d.street, apt: d.apt, zip: d.zip, conPunto, enZona });")) falla(G, LA, 0, "las direcciones guardadas salen con enZona y sin el punto");
     for (const d of [V, P]) {
       const a = sinComent(`${d}/acciones.ts`);
-      if (!/export async function zonaCarro\(negocio: string, lugar: unknown\): Promise<ResZona> \{\s*if \(!\(await mismoOrigen\(\)\)\) return [^\n]+\n\s*const u = await yo\(\);\s*if \(!u\) return [^\n]+\n[^\n]*\n\s*return zonaLugar\(db\(\), u\.id, entradaLugar\(lugar\), negocio\);/.test(a))
-        falla(G, `${d}/acciones.ts`, 0, "zonaCarro: mismo origen, sesión y la entrada por su forma cerrada (entradaLugar) antes de preguntar la zona");
+      if (!/export async function zonaCarro\(negocio: string, lugar: unknown\): Promise<ResZona> \{\s*if \(!\(await mismoOrigen\(\)\)\) return [^\n]+\n\s*const u = await yo\(\);\s*if \(!u\) return [^\n]+\n[^\n]*\n\s*if \(!\(await dentroDelTope\("zona_usuario", u\.id, 30, 600\)\) \|\| !\(await dentroDelTope\("zona_ip", \(await ipCliente\(\)\) \?\? "sin-ip", 120, 600\)\)\)\s*return \{ ok: false, [^\n]+\n\s*return zonaLugar\(db\(\), u\.id, entradaLugar\(lugar\), negocio\);/.test(a))
+        falla(G, `${d}/acciones.ts`, 0, "zonaCarro: mismo origen, sesión, el tope por persona y por conexión, y la entrada por su forma cerrada (entradaLugar) antes de preguntar la zona");
       if (!sinComent(`${d}/page.tsx`).includes("await dirsCarro(db(), u.id, id, await misDirecciones(u.id))")) falla(G, `${d}/page.tsx`, 0, "las direcciones guardadas llegan a la pantalla por dirsCarro (con enZona de este negocio)");
     }
     if (!sinComent(`${V}/Visita.tsx`).includes('zonaOk = !!lugar && zona?.k === claveLugar(lugar) && zona.e === "ok", okLugar = !dom || !!pre?.lugar || zonaOk'))
@@ -5638,7 +5644,10 @@ const guardianes = {
     for (const f of ["apps/web/lib/reportes.ts", "apps/web/lib/reporte-diario.ts"]) {
       if (!existsSync(f)) { falla(G, f, 0, "falta"); continue; }
       const t = sinComent(f);
-      if (!/dbAnalisis\(\)\.query/.test(t)) falla(G, f, 0, "los reportes leen las cifras por dbAnalisis()");
+      // Seguridad · S-36 · Los programados arman sus cifras con las funciones de Analítica (que leen por dbAnalisis()); a quién le llegan (correo, idioma) lo
+      // leen los dos por la conexión de la app, nunca por la de análisis.
+      if (f.endsWith("/reportes.ts") ? !/import \{[^}]*\bdinero\b[^}]*\} from "\.\/admin-analitica"/.test(t) || !/await cifrasReporte\(/.test(t) : !/dbAnalisis\(\)\.query/.test(t)) falla(G, f, 0, "los reportes leen las cifras por dbAnalisis()");
+      if (!/\bdb\(\)\.query<\{[^}]*\bemail: string \| null[^}]*\}>\(/.test(t) || /\bdbAnalisis\(\)\.query(?:<[^>]*>)?\(\s*`[^`]*\bemail\b/.test(t)) falla(G, f, 0, "a quién le llega un reporte (su correo) se lee por la conexión de la app, no por la de análisis");
       for (const m of t.matchAll(/\bdb\(\)\.query(?:<[^>]*>)?\(\s*`([^`]*)`/g)) if (LEE.test(m[1]) && !/^\s*(insert|update)\b/i.test(m[1])) falla(G, f, t.slice(0, m.index).split("\n").length, `lee ${LEE.exec(m[1])[1]} por la base principal: las cifras de Analítica se leen por dbAnalisis()`);
     }
     if (!existsSync(C) || !/DATABASE_URL_ANALISIS: \$\{DATABASE_URL_ANALISIS:-\}/.test(readFileSync(C, "utf8"))) falla(G, C, 0, "el compose pasa DATABASE_URL_ANALISIS a la app (vacía en el sandbox)");
@@ -23802,18 +23811,57 @@ const guardianes = {
   /* 9n-5 · purgaPorRazon: lo privado de una operación (op_private) se borra con el plazo de SU clave: Salud/Pro/destinatario con sp_notas_purga_dias,
      el niño y la nota de la iglesia con ninos_purga_dias, la dirección de la prueba en casa con vis_purga_dias. Una purga sin filtro por razón
      borraba todo con la clave más corta (si el Admin alargaba la de los niños, no valía). Cada «update op_private … note_enc = null» filtra
-     p.reason, y la de sp_notas_purga_dias deja fuera nino, fe y casa. Al revés (alreves9b3): quitar el filtro de citas-flujo. */
+     p.reason, y la de sp_notas_purga_dias deja fuera nino, fe y casa. Al revés (alreves9b3): quitar el filtro de citas-flujo.
+     23 dic · Seguridad · S-36 · Y la clase entera, en cualquier purga (borra filas, o vacía una columna pasado un plazo): «not in», «<>» o «!=» sobre una
+     columna que admite nulo, o una clave de un json, deja sin tocar las filas donde vale nulo. Va con coalesce(col, …), o diciendo qué pasa con el nulo
+     («col is null or …», «col is not null and …»). Si una columna admite nulo se lee de las migraciones. Al revés: alrevesPrivadoCita. */
   purgaPorRazon() {
     const G = "purgaPorRazon";
     for (const x of codigo) {
       if (!/^apps\/web\/(lib|app)\/.*\.tsx?$/.test(x)) continue;
       const t = sinComent(x);
-      for (const m of t.matchAll(/`update op_private p set note_enc = null[^`]*`/g)) {
+      for (const m of t.matchAll(/`[^`]*update op_private (?:p )?set note_enc = null[^`]*`/g)) {
         const q = m[0], l = t.slice(0, m.index).split("\n").length;
-        if (!/p\.reason (not )?in \(|p\.reason = '/.test(q)) falla(G, x, l, "purga op_private sin filtrar p.reason: borraría lo de otra clave con este plazo");
-        if (/sp_notas_purga_dias/.test(q) && !/p\.reason not in \('nino', 'fe', 'casa'\)/.test(q)) falla(G, x, l, "la purga de sp_notas_purga_dias debe dejar fuera nino, fe y casa (tienen su plazo)");
+        if (!/coalesce\(p\.reason, ''\) not in \(|p\.reason in \(|p\.reason = '[a-z]+' and/.test(q)) falla(G, x, l, "purga op_private sin filtrar p.reason: borraría lo de otra clave con este plazo");
+        if ((/sp_notas_purga_dias|DIAS_PRIVADO/.test(q) || x === "apps/web/lib/citas-flujo.ts") && !/ and coalesce\(p\.reason, ''\) not in \('nino', 'fe', 'casa', 'otro'\)\n/.test(q)) falla(G, x, l, "la purga de sp_notas_purga_dias debe dejar fuera nino, fe y casa (tienen su plazo), y alcanzar las filas sin motivo: coalesce(p.reason, '')");
       }
     }
+    // La clase. Qué columnas NO admiten nulo, por tabla, según las migraciones en orden.
+    const fijas = new Map(), de = (t) => fijas.get(t) ?? fijas.set(t, new Set()).get(t);
+    for (const f of readdirSync("packages/db/migrations").filter((x) => x.endsWith(".sql")).sort()) {
+      const t = readFileSync(`packages/db/migrations/${f}`, "utf8").replace(/--[^\n]*/g, "").replace(/'(?:[^']|'')*'/g, "''").toLowerCase();
+      for (const m of t.matchAll(/create (?:unlogged )?table (?:if not exists )?(?:public\.)?(\w+)\s*\(([^;]*)\)[^();]*;|alter table (?:if exists )?(?:only )?(?:public\.)?(\w+)\s+([^;]*);/g)) {
+        const tabla = m[1] ?? m[3], partes = [""]; let d = 0;
+        for (const ch of m[2] ?? m[4]) { if (ch === "(") d++; if (ch === ")") d--; if (ch === "," && !d) partes.push(""); else partes[partes.length - 1] += ch; }
+        for (const p0 of partes) {
+          const p = p0.trim().replace(/\s+/g, " "), s = /^alter (?:column )?(\w+) (set|drop) not null/.exec(p), c = /^(?:add (?:column )?(?:if not exists )?)?(\w+) \w/.exec(p), k = /^primary key \(([^)]*)\)/.exec(p);
+          if (s) { if (s[2] === "set") de(tabla).add(s[1]); else de(tabla).delete(s[1]); }
+          else if (k) for (const z of k[1].split(",")) de(tabla).add(z.trim());
+          else if (c && /\bnot null\b|\bprimary key\b/.test(p) && !/^(?:add )?(?:constraint|check|unique|foreign)\b/.test(p)) de(tabla).add(c[1]);
+        }
+      }
+    }
+    let purgas = 0;
+    for (const x of codigo) {
+      if (!/^(apps\/web\/(lib|app)|services)\/.*\.(tsx?|m?js)$/.test(x)) continue;
+      const t = sinComent(x);
+      for (const m of t.matchAll(/`[^`]*`/g)) {
+        const q = m[0].replace(/--[^\n]*/g, "");
+        if (!/\bdelete from \w/.test(q) && !(/\bupdate \w+ (?:\w+ )?set\b/.test(q) && /= null\b| - '/.test(q) && /< ?=? ?\(?now\(\)|now\(\) - /.test(q))) continue;
+        purgas++;
+        const alias = new Map(), tablas = [];
+        for (const a of q.matchAll(/\b(?:update|from|join|using)\s+(?!lateral\b|select\b)(\w+)(?:\s+(?:as\s+)?(?!set\b|where\b|on\b|using\b|join\b|left\b|cross\b|order\b|limit\b|for\b|group\b|returning\b)(\w+))?/g)) { tablas.push(a[1]); alias.set(a[1], a[1]); if (a[2]) alias.set(a[2], a[1]); }
+        for (const c of q.matchAll(/(?<![\w.])(?:(\w+)\.)?(\w+)((?:\s*(?:->>?|#>>?)\s*'[^']*')*)\s*(?:not in\s*\(|<>|!=)/g)) {
+          const [todo, al, col, json] = c, tb = al ? alias.get(al) : tablas.find((z) => fijas.has(z)), nombre = `${al ? `${al}.` : ""}${col}${json}`;
+          if (/^(and|or|where|not|end|then|else)$/.test(col) || /^\d+$/.test(col)) continue;
+          if (!json && tb && de(tb).has(col)) continue;
+          if (!json && !tb) continue; // de una subconsulta con nombre propio (with): no se sabe de qué tabla sale
+          if (q.includes(`${nombre} is not null`) || q.includes(`${nombre} is null or`)) continue;
+          falla(G, x, t.slice(0, m.index + c.index).split("\n").length, `una purga compara «${todo.trim().replace(/\s+/g, " ")}» y ${nombre} admite nulo: las filas donde vale nulo no se borran nunca. Va con coalesce(${nombre}, …) o diciendo qué pasa con el nulo`);
+        }
+      }
+    }
+    if (purgas < 20 || !de("operations").has("status") || de("op_private").has("reason")) falla(G, "guardianes/run.mjs", 0, `la clase no se está mirando (purgas leídas: ${purgas})`);
   },
 
   /* 9b-3 · almuerzoATodaHora: los platos del Almuerzo de la semilla (sección con horario propio, 11:00–16:00) solo se piden en esa ventana;
@@ -38845,7 +38893,9 @@ const guardianes = {
   lecturaSoloAnalitica() {
     const G = "lecturaSoloAnalitica", J = "packages/db/lectura.json", MD = "packages/db/migrations", M = `${MD}/0472_lectura_solo_analitica.sql`, X = "packages/db/lectura.mjs";
     // Las tablas con datos de personas: se leen por columnas, nunca enteras.
-    const PERSONALES = ["users", "sessions", "push_tokens", "audit_entries", "operations", "help_requests", "onboarding_drafts", "staff_members"];
+    const PERSONALES = ["users", "sessions", "push_tokens", "audit_entries", "operations", "help_requests", "onboarding_drafts", "staff_members",
+      // Seguridad · S-36 (0809)
+      "waitlist_entries", "support_cases", "driver_payouts", "community_profiles"];
     if (!LECTURA || LECTURA.error) return falla(G, X, 0, `no carga el lector de las consultas de Analítica: ${String(LECTURA?.error ?? "sin cargar").slice(0, 160)}`);
     if (!existsSync(J)) return falla(G, J, 0, "falta la lista de lo que lee tolatino_lectura (Seguridad · S-01)");
     let L = null; try { L = JSON.parse(readFileSync(J, "utf8")); } catch (e) { return falla(G, J, 0, `no se deja leer: ${String(e?.message ?? e).slice(0, 120)}`); }
@@ -39365,11 +39415,51 @@ const guardianes = {
       for (const m of s.matchAll(/(?<![\w$.])([A-Za-z_$][\w$]*)\s*=>\s*/g)) { const cu = m.index + m[0].length; out.push({ a: m.index, fin: s[cu] === "{" ? cierraEn(s, cu) : finExpr(s, cu), ps: [m[1]] }); }
       return out;
     };
+    // Seguridad · S-36 · La declaración va ANTES de la consulta y en su misma rama: el bloque { … } donde está escrita también encierra la consulta, y ella no
+    // cuelga de una condición (un «if» sin llaves, un «else», «&&», «||», «?», otro «case»). La única condición que vale es «if (!(await hayAcceso(c)))»: si no
+    // la hay, la pone. Dos ramas (if / else, o «x ? … : …») valen si las DOS declaran.
+    const declaraAntes = (s, ini, pos, v) => {
+      const DEC = new RegExp(`\\bponerAcceso\\(\\s*${v}\\b`, "g"), SI_NO_HAY = new RegExp(`^if\\s*\\(\\s*!\\(await hayAcceso\\(\\s*${v}\\b[^()]*\\)\\)\\s*\\)\\s*(?:\\{\\s*)?(?:await\\s*)?$`);
+      const tiene = (x) => new RegExp(DEC.source).test(x);
+      for (const m of s.slice(ini, pos).matchAll(DEC)) {
+        const p = ini + m.index;
+        let ab = [], k = ini; for (; k < p; k++) { if ("({[".includes(s[k])) ab.push(k); else if (")}]".includes(s[k])) ab.pop(); }
+        // Sube por los bloques que encierran la declaración hasta uno que también encierre la consulta; cada bloque que se deja atrás tiene que ser
+        // el de «si no la hay» o la mitad de un if / else donde las dos mitades declaran.
+        let en = p, bien = true;
+        for (;;) {
+          while (ab.length && s[ab.at(-1)] !== "{") ab.pop();
+          const o = ab.pop() ?? ini - 1, z = o < ini ? s.length : cierraEn(s, o);
+          let i = en - 1, d = 0; for (; i > o; i--) { const ch = s[i]; if (")]}".includes(ch)) { if (!d && ch === "}" && !/^\s*[)\].,]/.test(s.slice(i + 1))) break; d++; } else if ("([{".includes(ch)) { if (d) d--; } else if (!d && ch === ";") break; }
+          let frase = s.slice(i + 1, en).trim();
+          const otraMitad = (desde) => { // tras «if (…) A» (A termina en `desde`): ¿hay un else y declara?
+            const e = /^\s*;?\s*else\b/.exec(s.slice(desde)); if (!e) return false;
+            const q = desde + e[0].length, w = q + /^\s*/.exec(s.slice(q))[0].length;
+            return tiene(s.slice(w, s[w] === "{" ? cierraEn(s, w) : finExpr(s, w)));
+          };
+          const finEn = en === p ? finExpr(s, p) : cierraEn(s, en);
+          if (SI_NO_HAY.test(frase)) { /* si no la hay, la pone */ }
+          else if (/^if\s*\(/.test(frase)) bien = otraMitad(en === p ? finEn : finEn + 1);
+          else if (/^else\b/.test(frase)) bien = tiene(s.slice(Math.max(o + 1, s.lastIndexOf("if (", i)), i + 1)) && !/^else\s+if\b/.test(frase);
+          else if (/&&|\|\||\?(?!\.|\?)|\?\?/.test(frase.replace(/=>/g, " ")) || /\b(?:for|while|catch|finally|switch)\b/.test(frase)) bien = /\?/.test(frase) && en === p && tiene(s.slice(cierraEn(s, s.indexOf("(", p)), finEn)) && /^\)\s*:/.test(s.slice(cierraEn(s, s.indexOf("(", p))));
+          else if (en !== p && !/^$/.test(frase)) bien = false; // un bloque con otro nombre (try, una función, do…) que no encierra la consulta
+          if (!bien) break;
+          if (pos < z) { // el mismo bloque que la consulta: que no haya otro «case» en medio
+            let d2 = 0, plano = ""; for (let j = en; j < pos; j++) { if ("({[".includes(s[j])) d2++; else if (")}]".includes(s[j])) d2--; else if (!d2) plano += s[j]; }
+            bien = !/\bcase\b[^;]*:|\bdefault\s*:/.test(plano);
+            break;
+          }
+          en = o;
+        }
+        if (bien) return true;
+      }
+      return false;
+    };
     // "si" (declara), "llama" (la recibe el bloque mismo: deciden sus llamadores) o "no".
     const declaraEn = (s, pos, v) => {
       let F = null; for (const x of funciones(s)) if (x.ps.includes(v) && x.a < pos && pos <= x.fin && (!F || x.a > F.a)) F = x;
-      if (!F) return ACC.test(s) ? "si" : "llama";
-      if (new RegExp(`\\bponerAcceso\\(\\s*${v}\\b`).test(s.slice(F.a, F.fin + 1))) return "si";
+      if (!F) return !ACC.test(s) ? "llama" : new RegExp(`\\bponerAcceso\\(\\s*${v}\\b`).test(s) && !declaraAntes(s, 0, pos, v) ? "no" : "si";
+      if (declaraAntes(s, F.a, pos, v)) return "si";
       // El callback directo de txAcceso: el segundo argumento de la última llamada a txAcceso antes de la función.
       const ti = s.lastIndexOf("txAcceso", F.a), tp = ti < 0 ? -1 : s.indexOf("(", ti);
       if (ti >= 0 && F.a - ti < 800 && /^txAcceso\s*(?:<[^()]*>)?\($/.test(s.slice(ti, tp + 1))) { const ar = partir(s.slice(tp + 1, F.a)); if (ar.length === 2 && /^\s*(?:async\s*)?(?:function\s*[\w$]*\s*)?$/.test(ar[1])) return "si"; }
@@ -39438,7 +39528,7 @@ const guardianes = {
           const v = varDeQuery(antes), r = v ? declaraEn(b.t, m.index, v) : ACC.test(b.t) ? "si" : "llama";
           if (r === "si") continue;
           if (r === "llama" && recibeC(b.t)) { deQuienLlama.set(`${f}|${b.n}`, f); continue; }
-          falla(G, f, linea, v && r === "no" && ACC.test(b.t) ? `consulta a una tabla con RLS en ${b.n} con «${v}» sin declarar quién pide en la función que recibe esa transacción (ponerAcceso(${v}, …) ahí mismo, o su callback de txAcceso; uno en otra parte del bloque no cuenta)` : `consulta a una tabla con RLS sin declarar quién pide en ${b.n} (qAcceso, txAcceso o ponerAcceso en su transacción)`);
+          falla(G, f, linea, v && r === "no" && ACC.test(b.t) ? `consulta a una tabla con RLS en ${b.n} con «${v}» sin declarar quién pide en la función que recibe esa transacción (ponerAcceso(${v}, …) ahí mismo, antes de la consulta y en su misma rama, o su callback de txAcceso; uno en otra parte del bloque no cuenta)` : `consulta a una tabla con RLS sin declarar quién pide en ${b.n} (qAcceso, txAcceso o ponerAcceso en su transacción)`);
         }
       }
     }
@@ -39503,7 +39593,7 @@ const guardianes = {
             const v = /^\s*([A-Za-z_$][\w$]*)\s*(?:as\s[^,]*)?$/.exec(arg)?.[1], r = v ? declaraEn(b.t, u.index, v) : ACC.test(b.t) ? "si" : "llama";
             if (r === "si" || (r === "llama" && hay)) continue;
             const linea = t.slice(0, b.k + u.index).split("\n").length;
-            if (v && r === "no" && ACC.test(b.t)) falla(G, f, linea, `${b.n} llama ${n}(${v}, …) (toca una tabla con RLS con la transacción de quien llama) desde una función que recibe «${v}» sin declarar quién pide en ella (ponerAcceso(${v}, …) ahí mismo; uno en otra parte del bloque no cuenta)`);
+            if (v && r === "no" && ACC.test(b.t)) falla(G, f, linea, `${b.n} llama ${n}(${v}, …) (toca una tabla con RLS con la transacción de quien llama) desde una función que recibe «${v}» sin declarar quién pide en ella (ponerAcceso(${v}, …) ahí mismo, antes de la llamada y en su misma rama; uno en otra parte del bloque no cuenta)`);
             else falla(G, f, linea, `${b.n} llama ${n}() (toca una tabla con RLS con la transacción de quien llama) sin declarar quién pide (ponerAcceso en esa transacción)`);
             break;
           }
