@@ -74,7 +74,7 @@ Dónde: pago de boletos, teléfono, ES, 5705550122. Pasos: 1) sin tarjetas, agre
 
 ## Eventos (segunda parte)
 
-Sin probar: evento de varios días, RSVP con cupo lleno, atrás desde la orden, escaneo con cámara y quitar a un portero.
+Sin probar: atrás desde la orden, escaneo con cámara y quitar a un portero.
 
 ### EVT-12 · El aforo por puerta se salta si el portero tiene el teléfono en inglés: «Principal» y «Main» son dos puertas distintas · se nota
 
@@ -162,6 +162,30 @@ Dónde: /eventos/pagar/{apartado} → atrás, teléfono, ES, 5705550812 (y EN co
 
 **Para decidir (no se cuenta):** cuando el equipo devuelve un cobro por «me cobraron dos veces», el dinero sale del pago del organizador, el boleto sigue valiendo y la hoja del Super Admin no lo dice. Solo visto en pantalla.
 
+### EVT-26 · El cupo de un evento en el panel solo sube y baja de 10 en 10 y no se puede escribir: no hay forma de poner 25 ni 15 lugares · menor
+
+Dónde: /panel/la-terraza-night/eventos › Crear (Comunitario) › Gratis · RSVP › Cupo, teléfono, ES, 5705550366. Pasos: tocar «+» en Cupo. Se ve: «Sin límite» → «10 personas» → 20…; el número no es un campo. «Publica tu evento» (/eventos/publicar) sí deja escribir el número, así que un cupo de 15 puesto allí se vuelve 5 o 25 al tocar el panel. Debería verse: campo numérico (Eventbrite deja escribir la capacidad). Código: apps/web/app/panel/EventosPanel.tsx:425 (onM/onP ±10). Repetido: dos aperturas del editor y código.
+
+**Comprobación:** No se siguió en el código; quien lo encontró cita EventosPanel.tsx:425.
+
+### EVT-27 · Con un lugar libre dice «QUEDAN 1 LUGARES» / «1 SPOTS LEFT» / «Only 1 spots left», y el selector sigue ofreciendo 2 a 6 personas · menor
+
+Dónde: /eventos/adm2-ultimos-dos-lugares-17 (cupo 2), teléfono ES y computadora EN, vecinos 5705550122/155/299. Pasos: un vecino hace RSVP de 1; otro abre la ficha y elige 2. Se ve: «QUEDAN 1 LUGARES», «1 SPOTS LEFT», aviso «Only 1 spots left. Lower the number…». Debería verse: «Queda 1 lugar» / «1 spot left» y los números que no caben apagados (Eventbrite limita la cantidad). Lo que sí está bien: dos RSVP a la vez por el último lugar (con doble toque) → entra uno, el otro ve «Cupo lleno», nunca pasa de 2. Código: apps/web/lib/rsvp.ts:25 y FichaEvento.tsx (rótulo QUEDAN N). Repetido: dos sesiones distintas.
+
+**Comprobación:** Solo visto en pantalla.
+
+### EVT-28 · Varios días: el boleto de un solo día se puede cancelar con devolución DESPUÉS de que pasó ese día (el plazo se cuenta desde el ÚLTIMO día) · frena abrir
+
+Dónde: /eventos/orden/B-9417, teléfono, ES, 5705550122. Pasos: 1 evento jue 31 – sáb 2 con boletos por día + pase 2 comprar «Jue 31 dic» ($10) 3 dejar pasar ese día (lo adelanté por SQL solo en MI fecha 40 → 22 dic; la ventana no la mira, mira la fecha ancla) 4 Ayuda › Cancelar mis boletos. Se ve: «Cancelas… hasta vie 1 ene · 12 PM (24 h antes)», y la cancelación del boleto del jueves devuelve $8.50 (hecha, B-9417 quedó DEVUELTO). Debería verse: cada boleto se cancela/transfiere hasta N h antes de SU día; quien no fue al jueves no recupera el viernes (el organizador pierde la venta). Lo mismo aplica a «Transfieres hasta sáb 2 ene · 10 AM». (El pase ya usado no: queda «used».) Código: apps/web/lib/boletos.ts:682 y boletos-despues.ts:283-292 usan d.starts_at de la orden, que en un evento de varios días es evt_ancla = el último día (valid_days no se mira). Repetido: la política en la orden (antes y después de cancelar) + la hoja + código; la transferencia del mismo boleto usa la misma fecha.
+
+**Comprobación:** Comprobado: boletos.ts:676-686 y boletos-despues.ts:283-289 cuentan el plazo desde la fecha de la orden, y `evt_ancla` (0111_series_y_dias.sql:93) es el último día del evento.
+
+### EVT-29 · Varios días: al pagar un boleto de un día (o el pase) la cabecera dice la fecha del ÚLTIMO día («SÁB 2 ENE · 12 PM» comprando «Jue 31 dic») · se nota
+
+Dónde: /eventos/pagar/{apartado}, teléfono ES (5705550122, boleto del jueves) y computadora EN (5705550299, boleto del viernes y pase). Se ve: «ADM2 Feria de tres dias · SÁB 2 ENE · 12 PM» sobre un boleto de otro día. Debería verse: el rango «JUE 31 DIC – SÁB 2 ENE» (como la orden y la elección de boletos) o el día del boleto. Código: apps/web/lib/boletos.ts (datos del apartado: fecha = event_date_id ancla). Repetido: tres apartados distintos.
+
+**Comprobación:** Misma causa que EVT-28: la fecha de la orden es la del último día.
+
 ## Comunidad y Mi cuenta
 
 ### CTA-1 · Quien elige «English» al registrarse queda en español al terminar (app y avisos) · se nota
@@ -248,7 +272,7 @@ Dónde: /cuenta/vecinos, teléfono, ES, vecino 5705550611. Pasos: 1) silenciar a
 
 ## Super Admin
 
-Sin recorrer: licencias, repartidores, cambios sensibles y reportes de mensajes en Colas; fusionar cuentas, firmas dobles y conciliación; editar macros, plantillas, catálogo, Crecimiento y Ciudades. En inglés y computadora, solo una muestra.
+Sin recorrer: licencias, repartidores, cambios sensibles y reportes de mensajes en Colas; firmas dobles (salvo la de fusionar cuentas) y conciliación; editar macros, plantillas, catálogo, Crecimiento y Ciudades. En inglés y computadora, solo una muestra.
 
 ### ADM-1 · La cola «Eventos a revisar» trae 8 casos que no se pueden decidir ni cerrar (sandbox recién sembrado) · menor
 
@@ -334,6 +358,30 @@ Dónde: /admin/usuarios, computadora (EN), admin. Pasos: 1 buscar «Lucía» Ent
 
 **Comprobación:** Comprobado en admin/Usuarios.tsx:37: la caja guarda la primera búsqueda y no se renueva.
 
+### ADM-15 · Evento de varios días sin aforo por día (0 = sin límite): la ficha del admin dice «Aforo del día · quedan 0 · AGOTADO · 0 / 0» con la venta abierta · se nota
+
+Dónde: /admin/eventos/18, computadora, ES, admin. Pasos: 1 crear evento «Varios días» con boletos y dejar «Aforo por día» en «Sin límite» 2 aprobarlo 3 abrir su ficha, cualquier día. Se ve: CUPOS «Aforo del día · quedan 0 · AGOTADO · 0 / 0» (+ «Ajustar cupo») y los boletos a la venta. Debería verse: «Sin límite» (como en el panel; regla del editor «0 = sin límite»). Código: apps/web/lib/evt-admin.ts:54 (fila 'dia' con capacity 0 pasa tal cual) y el componente de cupos. Repetido: jue 31 y vie 1, y tras recargar.
+
+**Comprobación:** Comprobado: evt-admin.ts:54 pasa el aforo tal cual, y la base define 0 como «sin límite».
+
+### ADM-16 · Tras pedir una FUSIÓN, la ficha del usuario dice «Pedido de borrado en Cambios sensibles (#CS-101)» · se nota
+
+Dónde: /admin/usuarios/{id} de la cuenta que se va, computadora, ES, 5705550199. Pasos: Privacidad › Fusionar con otra cuenta › teléfono + motivo › Enviar. Se ve arriba: «Pedido de borrado en Cambios sensibles (#CS-101): lo aplica otra persona del equipo.» Debería verse: «Pedido de fusión…» (un equipo puede creer que se va a borrar la cuenta, o rechazar la fusión). Código: apps/web/app/admin/U360.tsx:128-134 (la nota dice «borrado» para cualquier cambio sensible pendiente). Repetido: al enviar y al volver a abrir la ficha.
+
+**Comprobación:** Comprobado en U360.tsx:132-135: el texto dice «borrado» para cualquier cambio pendiente.
+
+### ADM-17 · Fusionar cuentas: los boletos pagados de un evento FUTURO se quedan en la cuenta que ya no puede entrar; la persona ve el cobro y la orden «¡Listo, vas!» sin boleto («0/0») · frena abrir
+
+Dónde: fusión 5705550610 → 5705550611 (#CS-101; pide Ana, aplica un segundo Admin dado de alta por Sistema › Equipo). Pasos: 1 cuenta vieja compra «Vie 1 ene» ($10, B-9419) 2 pedir y aplicar la fusión 3 entrar con la cuenta que queda. Se ve: Mi cuenta › Pagos «Cobrado B-9419 −$10»; Boletos no lo trae; /eventos/orden/B-9419 dice «¡Listo, vas!», «MUÉSTRALO EN LA PUERTA 0/0», sin QR, y aun ofrece cancelar/cambiar. La vieja quedó sin teléfono y con la sesión cerrada: nadie puede abrir ese QR. La tarjeta guardada (4242, activa) y el RSVP (sigue ocupando lugar) también se quedan. Se movieron bien: orden y cobro, guardado, publicación. Debería verse: los boletos vivos pasan con su orden (o la fusión se frena mientras los haya). Nota: docs/ayuda/admin-privacidad.md:34 dice que boletos/monedas quedan en la fusionada: es lo escrito, pero deja a la persona sin lo que pagó; no hay decisión en DECISIONES que lo pida. Código: apps/web/lib/datos/fusionar.ts (tickets no se mueven) y Orden.tsx (0 boletos propios no se trata). Repetido: orden abierta dos veces (directa y desde Pagos) + SQL (tickets.holder_user_id = cuenta fusionada).
+
+**Comprobación:** Comprobado: fusionar.ts mueve la orden y no los boletos, y docs/ayuda/admin-privacidad.md lo describe así («boletos… queda en la fusionada»). No hay una decisión que lo pida en DECISIONES. Falta decidir: pasar los boletos vivos con su orden, o frenar la fusión mientras los haya.
+
+### ADM-18 · Quien aprueba la fusión no ve a qué cuenta va (dos «Vecino Prueba», sin teléfono ni enlace) ni qué se queda atrás · se nota
+
+Dónde: /admin/colas?cola=cambio&caso=53, computadora y teléfono, ES, segundo admin. Se ve: «AFECTA A: Esta cuenta pasa a la de Vecino Prueba» (la de origen también se llama «Vecino Prueba»); la confirmación dice solo «Todo lo que se mueve pasa a la otra cuenta y esta ya no entra»; no lista boletos vivos, monedas ni tarjetas que se quedan. Es irreversible. Debería verse: teléfono/ciudad/alta y enlace de las dos cuentas, y el resumen «se mueve / se queda». Repetido: dos admins, dos cargas. Código: apps/web/lib/admin-colas.ts (ficha del cambio «fusion»).
+
+**Comprobación:** Solo visto en pantalla.
+
 ## Buscador, inglés y Centro de ayuda
 
 Comprobados sobre lo servido y en el código por quien los encontró; falta la segunda mirada de otro modelo.
@@ -408,6 +456,12 @@ Dónde: /buscar?q=supercalifragilisticoespialidosobarberiaquisqueya, teléfono (
 - TAR-3 pasa también al organizador: tras levantar su bloqueo, el aviso lleva a «No encontramos este aviso».
 - ADM-4 pasa también con organizadores: «Permitir publicar» levanta el bloqueo y deja la apelación abierta (evt-revision.ts:125 no la toca). Visto una vez y comprobado en el código.
 - Con la apelación ya enviada, el panel del organizador seguía mostrando «Apelar». Visto una sola vez, sin comprobar.
+
+### POR-4 · «Guardar» un negocio sin sesión: pide entrar, vuelve a la ficha y NO queda guardado (sin aviso) · se nota
+
+Dónde: /n/barberia-el-primo, teléfono, ES, sin sesión → 5705550614. Pasos: tocar el corazón «Guardar» › entrar con el código (cuenta nueva y, la 2.ª vez, ya existente). Se ve: vuelve a /n/barberia-el-primo con el corazón vacío; favorites = 0. Debería verse: guardado al volver (Yelp y DoorDash completan la acción tras el login). Código probable: el botón manda a /entrar?volver=/n/… sin llevar la acción pendiente (ficha del negocio). Repetido: dos veces desde sin sesión.
+
+**Comprobación:** Visto dos veces en pantalla; el código no se siguió.
 
 ## Las demás categorías, en inglés y computadora (en curso)
 
