@@ -328,14 +328,16 @@ export async function patEvtVivo(negocio: string, evento: string): Promise<boole
 }
 
 /* ── Avisos al organizador ── */
-export async function avisoEvt(evento: string, tpl: string, v: { hasta?: string; monto?: string; tarjeta?: string; motivo?: string | Bi; n?: string; total?: string }) {
+export async function avisoEvt(evento: string, tpl: string, v: { hasta?: string; monto?: string; tarjeta?: string; motivo?: string | Bi; n?: string; total?: string }, solo?: { uid: string; unaVez: string }): Promise<boolean> {
   const x = (await db().query<{ negocio: string; titulo: Bi; ciudad: string; tz: string }>(
     `select e.business_id as negocio, e.title as titulo, ci.name as ciudad, ci.timezone as tz from events e join cities ci on ci.id = e.city_id where e.id = $1::bigint`, [evento])).rows[0];
-  if (!x) return;
+  if (!x) return false;
   const fh = (l: string) => new Intl.DateTimeFormat(l, { timeZone: x.tz, day: "numeric", month: "short" }).format(new Date(v.hasta!)).replace(/\./g, "");
   const hasta: string | Bi = v.hasta ? { es: fh("es-US"), en: fh("en-US") } : "";
-  await (await import("./avisos")).avisarNegocio(x.negocio, tpl, { evento: x.titulo, ciudad: x.ciudad, hasta, monto: v.monto ?? "", tarjeta: v.tarjeta ?? "", motivo: v.motivo ?? "", n: v.n ?? "", total: v.total ?? "" },
-    { href: `/panel/${x.negocio}/eventos?det=evt:pat:${evento}` });
+  const A = await import("./avisos"), todo = { evento: x.titulo, ciudad: x.ciudad, hasta, monto: v.monto ?? "", tarjeta: v.tarjeta ?? "", motivo: v.motivo ?? "", n: v.n ?? "", total: v.total ?? "" }, href = `/panel/${x.negocio}/eventos?det=evt:pat:${evento}`;
+  if (solo) return !!(await A.avisar(solo.uid, tpl, todo, { href, ref: ["business", x.negocio], unaVez: solo.unaVez })); // a quien lo paga, no a los dueños
+  await A.avisarNegocio(x.negocio, tpl, todo, { href });
+  return true;
 }
 
 /* ── El barrido (cada minuto, lib/barrido.ts) ── */
@@ -405,17 +407,18 @@ export async function barrerPatrociniosEventos(): Promise<{ terminaron: number; 
     if (!r.callar) await avisoEvt(r.evento, r.tpl, r.v).catch(() => undefined);
   }, { clave: (x) => x.id });
   // Seguridad · S-48 (0605) · El precio subió y está por renovarse solo: se avisa antes, una vez por precio (lib/patrocinio.ts › barrerPatrocinios).
-  const SUB = (await db().query<{ id: string; evento: string; hasta: string; precio: number; tope: number }>(
-    `select s.id::text, s.event_id::text as evento, to_char(s.ends_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as hasta, p.cents as precio, ${TOPE_RENOV} as tope
+  const SUB = (await db().query<{ id: string; evento: string; payer: string; hasta: string; precio: number; pago: number }>(
+    `select s.id::text, s.event_id::text as evento, s.payer_user_id::text as payer, to_char(s.ends_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as hasta, p.cents as precio, s.price_cents as pago
        from event_sponsorships s cross join lateral (select cfg_int(case when s.duration = 'week' then 'patrocinio_evt_semana_cents' else 'patrocinio_evt_mes_cents' end) as cents) p
       where s.status = 'activo' and s.paused_at is null and s.duration <> 'until_event' and s.auto_renew and s.card_pm is not null
         and s.ends_at > now() and s.ends_at <= now() + make_interval(days => cfg_int('patrocinio_aviso_subida_dias'))
         and p.cents > ${TOPE_RENOV} and s.renew_avisado_cents is distinct from p.cents and not exists (select 1 from event_sponsorships z where z.renewed_from = s.id)
+        and not negocio_se_fue(s.business_id) and persona_recibe(s.payer_user_id)
         and exists (select 1 from event_dates d where d.event_id = s.event_id and d.listable and d.ends_at > s.ends_at)
       order by s.ends_at, s.id limit 200`)).rows;
   await B.cada(SUB, (x) => `precio ${x.id}`, async (x) => {
-    const u = await db().query(`update event_sponsorships set renew_avisado_cents = $2 where id = $1::bigint and status = 'activo' and auto_renew and renew_avisado_cents is distinct from $2::int`, [x.id, x.precio]);
-    if (u.rowCount) await avisoEvt(x.evento, "biz_patevt_subio", { hasta: x.hasta, monto: money(x.precio), total: money(x.tope) }).catch(() => undefined);
+    if (await avisoEvt(x.evento, "biz_patevt_subio", { hasta: x.hasta, monto: money(x.precio), total: money(x.pago) }, { uid: x.payer, unaVez: `patevt_subio:${x.id}:${x.precio}` }))
+      await db().query(`update event_sponsorships set renew_avisado_cents = $2 where id = $1::bigint and status = 'activo' and renew_avisado_cents is distinct from $2::int`, [x.id, x.precio]);
   });
   // «Avísame si se libera un puesto»: hay uno libre esta semana en Eventos de su ciudad.
   const W = (await db().query<{ id: string; negocio: string; ciudad: string }>(

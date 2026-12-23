@@ -72,7 +72,7 @@ export function patEvtBloques(c: Ctx, eventoId: string, x: PatEvtPanel | null | 
       `Your event is not showing on Events (hidden, under review or with Events turned off), so the sponsorship is paused${v.pausaDias ? ` (${v.pausaDias} ${v.pausaDias === 1 ? "day" : "days"} so far)` : ""}. When it shows again, it continues and is extended by however long the pause lasted.`) });
     out.push({ type: "pieza", el: <Hasta t={act ? E2(`Hasta el ${hasta}`, `Until ${hasta}`) : E2(`Empieza el ${desde}`, `Starts ${desde}`)} m={`${act ? E2(`DÍA ${v.dia} DE ${v.dias}`, `DAY ${v.dia} OF ${v.dias}`) : E2(`${v.dias} DÍAS · HASTA EL ${hasta.toUpperCase()}`, `${v.dias} DAYS · UNTIL ${hasta.toUpperCase()}`)}${hastaEv ? E2(" · HASTA EL EVENTO", " · UNTIL THE EVENT") : ""}`} pct={act ? (v.dia / v.dias) * 100 : 0} /> });
     out.push(kpis(v));
-    const hoyR = v.dur === "month" ? P.month : P.week, sube = !hastaEv && !(sig && vivo) && renovSube(v, hoyR);
+    const hoyR = v.dur === "month" ? P.month : P.week, sube = !hastaEv && !(sig && vivo) && !!Ev.dia && diaDe(v.hasta, tz) <= Ev.dia && renovSube(v, hoyR); // si el evento es antes, no se renueva: nada que aceptar
     if (sube) out.push(...subioBloques(c, v, hoyR, hasta, () => pevAceptarPrecio(d.id, eventoId, v.id, { total: hoyR })));
     out.push({ type: "rows", items: [
       { icon: "card", t: E2("Pagaste", "You paid"), s: `${$(v.precio)}${v.tarjeta ? ` · ${v.tarjeta}` : ""}`, chev: false, compact: true },
@@ -171,10 +171,12 @@ export function patEvtBloques(c: Ctx, eventoId: string, x: PatEvtPanel | null | 
   else out.push({ type: "rows", items: [{ t: cadaL(dur), s: ui.peRen ? E2(`${$c(precioDe(dur))} el ${q ? dia(q.hasta, es) : "—"}, si hay puesto`, `${$c(precioDe(dur))} on ${q ? dia(q.hasta, es) : "—"}, if there is a slot`) : E2("Apagada", "Off"), tgOn: !!ui.peRen, onTg: () => setUi({ peRen: !ui.peRen }) }] });
   // 3-D Secure: si el banco pide confirmar, la hoja del banco (c.ver) y, al confirmar, lo MISMO otra vez con la MISMA clave (un solo cobro).
   const compra = { dur, desde: desdeSel, pm, renovar: dur !== "until_event" && !!ui.peRen, clave: ui.peClave, renovarDe: renDe, visto: { total } };
+  // El precio de otra fecha vive en peLib: si no se pudo (p. ej. subió), se vuelve a pedir, o el botón seguiría diciendo el de antes.
+  const otraVez = () => { if (desdeSel !== "hoy") void (renDe ? pevPuestosRenovar(d.id, eventoId, renDe, dur === "month" ? "month" : "week") : pevPuestos(d.id, eventoId, dur, desdeSel)).then((r) => setUi({ peLib: { k: `${dur}:${desdeSel}`, c: r } })); };
   const pagar = (): void => void c.run(
     async () => { const r = await pevComprar(d.id, eventoId, compra); if (!r.ok && c.ver(r, pagar)) return { ok: true, verificando: true } as Res; return r; },
     (r: { estado?: string; verificando?: boolean; aviso?: { es: string; en: string } }) => r?.verificando ? undefined : r?.aviso ? (es ? r.aviso.es : r.aviso.en) : r?.estado === "reservado" ? E2("Listo. Tu puesto quedó reservado.", "Done. Your slot is booked.") : E2("Listo. Tu evento ya sale en Patrocinados.", "Done. Your event now shows in Sponsored."),
-    (r: { verificando?: boolean }) => { if (!r?.verificando) setUi({ pePaso: 0, peDesde: "hoy", peLib: null, peRenDe: null, peClave: null }); });
+    (r: { verificando?: boolean }) => { if (!r?.verificando) setUi({ pePaso: 0, peDesde: "hoy", peLib: null, peRenDe: null, peClave: null }); }).then((bien) => { if (!bien) otraVez(); });
   out.push({ type: "acts", items: [{ l: E2(`Pagar ${$(total)}`, `Pay ${$(total)}`), v: "action", off: !pm || !q || c.pending || (q.libres === 0 && !renDe), onClick: pagar }] });
   return out;
 }
