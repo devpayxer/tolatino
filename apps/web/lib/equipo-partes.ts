@@ -4,47 +4,49 @@
    - Lista CERRADA: «all» no se da a nadie (es de la dueña); «Encargado» son partes sueltas.
    - El puesto no se guarda: se guardan las partes. Si se cambia una, deja de ser ese puesto y dice «A tu manera».
    - Cobros y Equipo van aparte, con su aviso: ningún puesto los trae. */
-export type Bi2 = [string, string];
+type EF = (es: string, en: string) => string; // el E2 de la pantalla: así cada texto sale en el editor de textos del Super Admin
 export type Parte = "ord" | "msg" | "cat" | "page" | "dlv" | "evt" | "pay" | "team";
-export const PARTES: { k: Parte; icon: string; l: Bi2; ve: Bi2; aparte?: true }[] = [
-  { k: "ord", icon: "bag", l: ["Hoy y pedidos", "Today and orders"], ve: ["Ve lo de cada día de todo el negocio (pedidos, citas, reservaciones), con el nombre del cliente y el monto. Confirma, mueve y cancela.", "Sees each day for the whole business (orders, appointments, reservations), with the client’s name and amount. Confirms, moves and cancels."] },
-  { k: "msg", icon: "chat", l: ["Mensajes", "Messages"], ve: ["Lee y contesta lo que escriben los clientes.", "Reads and answers what clients write."] },
-  { k: "cat", icon: "grid", l: ["Lo que vendes", "What you sell"], ve: ["Cambia menú, servicios, precios y existencias.", "Edits menu, services, prices and stock."] },
-  { k: "page", icon: "store", l: ["Tu página", "Your page"], ve: ["Cambia fotos, horario, novedades y cupones, y contesta reseñas.", "Edits photos, hours, posts and coupons, and answers reviews."] },
-  { k: "dlv", icon: "truck", l: ["Entrega", "Delivery"], ve: ["Maneja los envíos y a los repartidores.", "Runs deliveries and drivers."] },
-  { k: "evt", icon: "ticket", l: ["Eventos", "Events"], ve: ["Publica eventos, ve los boletos vendidos y lleva la puerta.", "Publishes events, sees tickets sold and runs the door."] },
-  { k: "pay", icon: "card", l: ["Cobros y plan", "Payouts and plan"], ve: ["Ve cuánto entra, a qué banco llega y qué plan pagas. También puede cambiarlo.", "Sees what comes in, which bank gets it and your plan. Can change them too."], aparte: true },
-  { k: "team", icon: "users", l: ["Equipo", "Team"], ve: ["Invita, quita y dice qué puede hacer cada persona, sin pasar de lo que ella misma puede.", "Invites, removes and sets what each person can do, never beyond what they can do themselves."], aparte: true },
+export type ParteDicha = { k: Parte; icon: string; l: string; ve: string; aparte?: true };
+export const partesPanel = (E2: EF): ParteDicha[] => [
+  { k: "ord", icon: "bag", l: E2("Hoy y pedidos", "Today and orders"), ve: E2("Ve lo de cada día de todo el negocio (pedidos, citas, reservaciones), con el nombre del cliente y el monto. Confirma, mueve y cancela.", "Sees each day for the whole business (orders, appointments, reservations), with the client’s name and amount. Confirms, moves and cancels.") },
+  { k: "msg", icon: "chat", l: E2("Mensajes", "Messages"), ve: E2("Lee y contesta lo que escriben los clientes.", "Reads and answers what clients write.") },
+  { k: "cat", icon: "grid", l: E2("Lo que vendes", "What you sell"), ve: E2("Cambia menú, servicios, precios y existencias.", "Edits menu, services, prices and stock.") },
+  { k: "page", icon: "store", l: E2("Tu página", "Your page"), ve: E2("Cambia fotos, horario, novedades y cupones, y contesta reseñas.", "Edits photos, hours, posts and coupons, and answers reviews.") },
+  { k: "dlv", icon: "truck", l: E2("Entrega", "Delivery"), ve: E2("Maneja los envíos y a los repartidores.", "Runs deliveries and drivers.") },
+  { k: "evt", icon: "ticket", l: E2("Eventos", "Events"), ve: E2("Publica eventos, ve los boletos vendidos y lleva la puerta.", "Publishes events, sees tickets sold and runs the door.") },
+  { k: "pay", icon: "card", l: E2("Cobros y plan", "Payouts and plan"), ve: E2("Ve cuánto entra, a qué banco llega y qué plan pagas. También puede cambiarlo.", "Sees what comes in, which bank gets it and your plan. Can change them too."), aparte: true },
+  { k: "team", icon: "users", l: E2("Equipo", "Team"), ve: E2("Invita, quita y dice qué puede hacer cada persona, sin pasar de lo que ella misma puede.", "Invites, removes and sets what each person can do, never beyond what they can do themselves."), aparte: true },
 ];
-const TODAS = PARTES.map((p) => p.k);
+const TODAS: readonly Parte[] = ["ord", "msg", "cat", "page", "dlv", "evt", "pay", "team"];
 /* E-3 · «Lo que te avisamos»: cada grupo de avisos y la parte del panel que lo abre (la misma de notif_templates.biz_parte). */
 export const GRUPOS_AVISO = { pedidos: "ord", citas: "ord", reservas: "ord", eventos: "evt", resenas: "page", mensajes: "msg", inventario: "cat", equipo: "team" } as const;
 /* ¿Quien mira el panel abre esta parte? (Para mostrar u ocultar; decide el servidor.) */
 export const abre = (d: { kind: string; partes: readonly string[] }, p: string) => d.kind === "owner" || d.partes.includes("all") || d.partes.includes(p);
-export const esParte = (x: unknown): x is Parte => typeof x === "string" && (TODAS as string[]).includes(x);
+export const esParte = (x: unknown): x is Parte => typeof x === "string" && (TODAS as readonly string[]).includes(x);
 
 const COMIDA = ["NEG-FOOD", "NEG-MERC", "NEG-TIENDA"];
 export type Negocio2 = { cat: string; evt: boolean; dlv: boolean };
 /* Las partes que este negocio tiene: Entrega solo si reparte pedidos; Eventos si su categoría los admite (lo mismo que mira la barra del panel). */
-export const partesDelNegocio = (n: Negocio2) => PARTES.filter((p) => (p.k !== "dlv" || n.dlv) && (p.k !== "evt" || n.evt));
+const hayParte = (n: Negocio2) => (k: Parte) => (k !== "dlv" || n.dlv) && (k !== "evt" || n.evt);
+export const partesDelNegocio = (n: Negocio2, E2: EF) => partesPanel(E2).filter((p) => hayParte(n)(p.k));
 
-export type Puesto = { k: string; l: Bi2; partes: Parte[]; nota?: Bi2 };
+export type Puesto = { k: string; l: string; partes: Parte[]; nota?: string };
 /* Los puestos, en el orden en que más se usan en esa clase de negocio. */
-export function puestos(n: Negocio2): Puesto[] {
-  const hay = new Set(partesDelNegocio(n).map((p) => p.k)), comida = COMIDA.includes(n.cat);
+export function puestos(n: Negocio2, E2: EF): Puesto[] {
+  const hay = new Set(TODAS.filter(hayParte(n))), comida = COMIDA.includes(n.cat);
   const L: Puesto[] = [
-    { k: "recepcion", l: ["Recepción", "Front desk"], partes: ["ord", "msg"] },
-    comida ? { k: "cajero", l: ["Cajero", "Cashier"], partes: n.dlv ? ["ord", "dlv"] : ["ord"] } : { k: "profesional", l: ["Profesional", "Professional"], partes: ["ord"] },
-    { k: "portero", l: ["Portero", "Door staff"], partes: ["evt"], nota: ["Si solo va a escanear boletos, no necesita el panel: dale el código de la puerta en Eventos.", "If they will only scan tickets they do not need the dashboard: give them the door code in Events."] },
-    { k: "encargado", l: ["Encargado", "Manager"], partes: ["ord", "msg", "cat", "page", "dlv", "evt"] },
-    { k: "ninguno", l: ["Sin panel", "No dashboard"], partes: [], nota: ["Sale en tu página, pero no entra al panel ni ve a tus clientes.", "Shows on your page, but cannot open the dashboard or see your clients."] },
+    { k: "recepcion", l: E2("Recepción", "Front desk"), partes: ["ord", "msg"] },
+    comida ? { k: "cajero", l: E2("Cajero", "Cashier"), partes: n.dlv ? ["ord", "dlv"] : ["ord"] } : { k: "profesional", l: E2("Profesional", "Professional"), partes: ["ord"] },
+    { k: "portero", l: E2("Portero", "Door staff"), partes: ["evt"], nota: E2("Si solo va a escanear boletos, no necesita el panel: dale el código de la puerta en Eventos.", "If they will only scan tickets they do not need the dashboard: give them the door code in Events.") },
+    { k: "encargado", l: E2("Encargado", "Manager"), partes: ["ord", "msg", "cat", "page", "dlv", "evt"] },
+    { k: "ninguno", l: E2("Sin panel", "No dashboard"), partes: [], nota: E2("Sale en tu página, pero no entra al panel ni ve a tus clientes.", "Shows on your page, but cannot open the dashboard or see your clients.") },
   ];
   return L.filter((p) => p.k !== "portero" || hay.has("evt")).map((p) => ({ ...p, partes: p.partes.filter((x) => hay.has(x)) }));
 }
 /* ¿Qué puesto es esto? El que tiene justo esas partes; si ninguno, null («A tu manera»). */
-export function puestoDe(partes: readonly string[], n: Negocio2): Puesto | null {
+export function puestoDe(partes: readonly string[], n: Negocio2, E2: EF): Puesto | null {
   const a = [...new Set(partes)].sort().join();
-  return puestos(n).find((p) => [...p.partes].sort().join() === a) ?? null;
+  return puestos(n, E2).find((p) => [...p.partes].sort().join() === a) ?? null;
 }
 /* «Hoy y pedidos · Mensajes», en el orden de la lista. */
-export const dichas = (partes: readonly string[], es: boolean) => PARTES.filter((p) => partes.includes("all") || partes.includes(p.k)).map((p) => p.l[es ? 0 : 1]).join(" · ");
+export const dichas = (partes: readonly string[], E2: EF) => partesPanel(E2).filter((p) => partes.includes("all") || partes.includes(p.k)).map((p) => p.l).join(" · ");

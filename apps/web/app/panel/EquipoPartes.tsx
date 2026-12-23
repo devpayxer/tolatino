@@ -3,7 +3,7 @@
    al invitar (dentro de la invitación) y en la ficha de cada persona (?det=per:…). Solo compone bloques del panel; quién puede dar qué lo decide el servidor (acciones-equipo.ts). */
 import { primerNombre } from "@/lib/nombre";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
-import { PARTES, abre, dichas, partesDelNegocio, puestoDe, puestos, type Negocio2 } from "@/lib/equipo-partes";
+import { abre, dichas, partesDelNegocio, puestoDe, puestos, type Negocio2, type ParteDicha } from "@/lib/equipo-partes";
 import { equipoPermisos } from "./acciones-equipo";
 import type { Ctx, Sec } from "./Panel";
 
@@ -24,31 +24,31 @@ export function resumenPartes(c: Ctx, partes: readonly string[], dicho = false):
   if (partes.includes("all")) return c.E2("Todo el panel", "The whole dashboard");
   if (!partes.length && dicho) return c.E2("Sin panel: sale en tu página, pero no lo abre.", "No dashboard: shows on your page, but cannot open it.");
   if (!partes.length) return c.E2("Todavía no abre ninguna parte del panel.", "Cannot open any part of the dashboard yet.");
-  const p = puestoDe(partes, negocioDe(c)), d = dichas(partes, c.es);
-  return p ? `${c.E2(...p.l)}: ${d}` : d;
+  const p = puestoDe(partes, negocioDe(c), c.E2), d = dichas(partes, c.E2);
+  return p ? `${p.l}: ${d}` : d;
 }
 
 /* `partes: null` = todavía nadie eligió: solo los puestos (al invitar, y con quien entró sin que se dijera). */
 export function partesBloques(c: Ctx, o0: { nombre: string; partes: string[] | null; set: (p: string[]) => void; renta?: boolean }): Bloque[] {
-  const { E2 } = c, o = { ...o0, partes: o0.partes ?? [] }, elige = o0.partes === null, n = negocioDe(c), Fn = o.nombre || E2("Esta persona", "This person"), hay = partesDelNegocio(n), actual = elige ? null : puestoDe(o.partes, n);
+  const { E2 } = c, o = { ...o0, partes: o0.partes ?? [] }, elige = o0.partes === null, n = negocioDe(c), Fn = o.nombre || E2("Esta persona", "This person"), hay = partesDelNegocio(n, E2), actual = elige ? null : puestoDe(o.partes, n, E2);
   const pon = (k: string) => o.set(o.partes.includes(k) ? o.partes.filter((x) => x !== k) : [...o.partes, k]);
-  const fila = (p: (typeof PARTES)[number]): Fila => {
+  const fila = (p: ParteDicha): Fila => {
     const on = o.partes.includes(p.k), mia = puedeDar(c, p.k);
-    return { key: `pt-${p.k}`, icon: p.icon, t: E2(...p.l), s: mia ? E2(...p.ve) : E2("Tú no tienes esta parte, así que no la puedes dar ni quitar.", "You do not have this part, so you cannot give it or take it away."), dim: !mia, chev: false, ...(mia ? { tgOn: on, onTg: () => pon(p.k) } : { tag: on ? E2("LA TIENE", "HAS IT") : null, tone: "neutral" }) };
+    return { key: `pt-${p.k}`, icon: p.icon, t: p.l, s: mia ? p.ve : E2("Tú no tienes esta parte, así que no la puedes dar ni quitar.", "You do not have this part, so you cannot give it or take it away."), dim: !mia, chev: false, ...(mia ? { tgOn: on, onTg: () => pon(p.k) } : { tag: on ? E2("LA TIENE", "HAS IT") : null, tone: "neutral" }) };
   };
   const out: Bloque[] = [
     { type: "chips", k: E2("PUESTO", "ROLE"), help: elige ? E2("ELIGE UNO", "PICK ONE") : actual ? E2("LO PUEDES AJUSTAR ABAJO", "ADJUST IT BELOW") : E2("A TU MANERA", "YOUR OWN MIX"),
-      items: puestos(n).filter((p) => p.partes.every((k) => puedeDar(c, k))).map((p) => ({ l: E2(...p.l), v: actual?.k === p.k ? "selected" : "filter", onClick: () => o.set([...p.partes, ...o.partes.filter((k) => !puedeDar(c, k))]) })) },
+      items: puestos(n, E2).filter((p) => p.partes.every((k) => puedeDar(c, k))).map((p) => ({ l: p.l, v: actual?.k === p.k ? "selected" : "filter", onClick: () => o.set([...p.partes, ...o.partes.filter((k) => !puedeDar(c, k))]) })) },
   ];
   if (elige) return out;
-  if (actual?.nota) out.push({ type: "note", tone: "info", t: E2(...actual.nota) });
+  if (actual?.nota) out.push({ type: "note", tone: "info", t: actual.nota });
   out.push({ type: "rows", k: E2("QUÉ PUEDE ABRIR", "WHAT THEY CAN OPEN"), items: hay.filter((p) => !p.aparte).map(fila) });
   if (o.renta && o.partes.includes("ord")) out.push({ type: "note", tone: "warn", icon: "warning", t: E2(`${Fn} renta su espacio, pero con «Hoy y pedidos» ve las citas y los clientes de todo tu negocio, no solo los suyos.`, `${Fn} rents a space, but with “Today and orders” they see appointments and clients for your whole business, not only their own.`) });
   out.push({ type: "rows", k: E2("APARTE · DALO SOLO A QUIEN MÁS CONFÍAS", "SEPARATE · ONLY FOR THOSE YOU TRUST MOST"), items: hay.filter((p) => p.aparte).map(fila) });
   if (o.partes.includes("pay")) out.push({ type: "note", tone: "warn", icon: "warning", t: E2(`${Fn} va a ver tu dinero y puede cambiar el banco al que te llega.`, `${Fn} will see your money and can change the bank it goes to.`) });
   if (o.partes.includes("team")) out.push({ type: "note", tone: "warn", icon: "warning", t: E2(`${Fn} va a poder invitar y quitar gente de tu equipo. A ti nadie te puede quitar.`, `${Fn} will be able to invite and remove people. Nobody can remove you.`) });
-  const no = hay.filter((p) => !o.partes.includes(p.k)).map((p) => E2(...p.l));
-  if (o.partes.length) out.push({ type: "note", tone: "ink", icon: "shield", t: E2(`${Fn} abre: ${dichas(o.partes, true)}.${no.length ? ` No ve: ${no.join(" · ")}.` : ""}`, `${Fn} opens: ${dichas(o.partes, false)}.${no.length ? ` Does not see: ${no.join(" · ")}.` : ""}`) });
+  const no = hay.filter((p) => !o.partes.includes(p.k)).map((p) => p.l), abreL = dichas(o.partes, E2);
+  if (o.partes.length) out.push({ type: "note", tone: "ink", icon: "shield", t: E2(`${Fn} abre: ${abreL}.${no.length ? ` No ve: ${no.join(" · ")}.` : ""}`, `${Fn} opens: ${abreL}.${no.length ? ` Does not see: ${no.join(" · ")}.` : ""}`) });
   return out;
 }
 
