@@ -10,7 +10,7 @@ Marca cada punto: ✅ bien · ✏️ cambiar (con lo que quieras) · ❓ duda.
 ## 23 dic · Para todo el país, subida A: la hora de cada ciudad (carril PAÍS; sin servir todavía)
 En las cinco ciudades nada cambia: el texto nuevo y el de antes se compararon en 400 instantes de un año, en los dos idiomas. **Comparado:** Square (el día de un negocio es el de su local) y DoorDash (los archivos dicen la zona del local).
 **Elegido mientras tanto (se puede cambiar):** la hora de una cosa es la de su ciudad, y la de tu cuenta, la de la tuya. Un cliente de otra zona lee la hora del lugar, porque la cita es allá.
-**Qué mirar:** (1) Super Admin › Ciudades › una ciudad › Ajustes: la zona horaria ofrece siete (se suman Arizona, Alaska y Hawái); (2) Mi cuenta › Avisos y Comunidad: las fechas y horas, igual que antes.
+**Qué mirar:** (1) Super Admin › Ciudades › una ciudad, más abajo, «Zona horaria»: ofrece siete (se suman Arizona, Alaska y Hawái); (2) Mi cuenta › Avisos y Comunidad: las fechas y horas, igual que antes.
 
 ## 23 dic · El tiempo del cliente para contestar otra hora (H-1b, P5; sin servir todavía)
 Antes: 2 horas en una solicitud nueva (de noche se perdía la cita dormido) y el plazo del negocio en una confirmada. **Comparado:** Airbnb (si no contestan un cambio, la reserva sigue igual) y Fresha (el negocio mueve y avisa).
