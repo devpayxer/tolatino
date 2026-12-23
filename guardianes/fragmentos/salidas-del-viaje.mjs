@@ -55,7 +55,7 @@ export function salidasDelViaje({ existsSync, falla, sinComent, archivos }) {
   // (6) y (7) Lo que nadie marcó.
   const cv = fn(S, "cerrarViaje");
   if (!cv.includes("status = 'confirmed' and ($2::text = 'admin' or details->>'k' is distinct from 'caja')")) no(S, "cerrarViaje: la caja solo la cierra una persona");
-  if (!/const POR_CERRAR = `\$\{ABIERTO\} and o\.details->>'k' is distinct from 'caja' and \$\{FIN_SQL\} < now\(\) - \$\{HORAS\(cfgSql\("viaje_cierre_h"\)\)\} and \$\{SIN_AYUDA\}/.test(s) || !/negocio_se_fue\(o\.business_id\) or \$\{DEVUELTO\} or \$\{DATO_PREG\} < now\(\)/.test(s)) no(S, "el cierre solo: nunca la caja, ni con una ayuda abierta, ni sin haber preguntado");
+  if (!/const POR_CERRAR = `\$\{ABIERTO\} and o\.details->>'k' is distinct from 'caja' and \$\{FIN_SQL\} < now\(\) - \$\{HORAS\(cfgSql\("viaje_cierre_h"\)\)\} and \$\{SIN_AYUDA\}/.test(s) || !/negocio_se_fue\(o\.business_id\) or exists \([^)]*p\.kind = 'full' and p\.status = 'refunded'\) or \$\{DATO_PREG\} < now\(\)/.test(s)) no(S, "el cierre solo: nunca la caja, ni con una ayuda abierta, ni sin haber preguntado");
   if (!/r\.status = 'pending'\)`/.test(s)) no(S, "el cierre solo: no mientras una devolución está en camino");
   if (!orden(fn(S, "sinMarcar"), "candadoViaje(", "${POR_CERRAR} for update of o", 'if (o.vuelto) { await cancelarEntero(', 'razon: "sin_servicio"', "cerrarViaje(")) no(S, "sinMarcar: mira otra vez con la fila tomada; si ya volvió todo no se cierra como hecho, y si el negocio se fue, vuelve todo");
   const ba = sinComent(B);

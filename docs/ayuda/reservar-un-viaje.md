@@ -41,7 +41,7 @@ y **pedir el precio cerrado de una mudanza** con fotos.
   en la app. Un día posterior al vencimiento de su licencia no se puede elegir. Lo que ya reservaste no cambia.
 - **Va tarde:** te avisamos la nueva hora en Avisos.
 - **En camino / Llegaste:** lo ves en «Tu viaje» y te pedimos tu reseña. Mientras va en camino sigues viendo **Llamar** y **Ayuda con el viaje**.
-- **¿Todavía no llegan?** A los 15 minutos de la hora, si el negocio no ha marcado que salió, te avisamos a ti y al negocio. En «Tu viaje» ves desde qué hora puedes cancelar sin pagar. Si va tarde y te dio
+- **¿No han llegado?** A los 15 minutos de la hora, si el negocio no ha marcado que salió, te avisamos a ti y al negocio. En «Tu viaje» ves desde qué hora puedes cancelar sin pagar. Si va tarde y te dio
   una hora nueva, se cuenta desde esa.
 - **El negocio marcó que salió y no llegó contigo:** toca **No llegó**. No se cancela solo: lo revisa el equipo de To'Latino.
 - **Te piden un cambio:** el negocio puede pedirte otra hora, otra salida o bajarte el precio de algo ya confirmado. Tú decides: **Aceptar** o **Dejarlo igual**. Si no contestas en 24 horas (o antes de
