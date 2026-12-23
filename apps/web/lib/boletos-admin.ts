@@ -39,7 +39,9 @@ export async function buscarBoletosAdmin(s: Staff, q0: string): Promise<Busqueda
   else if (NUM.test(q.toUpperCase())) { p.push(q.toUpperCase()); w = `o.number = $2`; }
   else if (/^[\d\s()+.-]{7,}$/.test(q)) { const dg = q.replace(/\D/g, "").slice(-10); p.push(dg); w = `right(regexp_replace(u.phone, '\\D', '', 'g'), 10) = $2`; }
   else { p.push(`%${q.replace(/[%_]/g, "")}%`); w = `(u.first_name ilike $2 or t.holder_name ilike $2 or e.title->>'es' ilike $2)`; }
-  return { filas: (await db().query<FilaBoletoAdm>(`${SEL()} where ${w} and ${CIUDAD} order by t.id desc limit 30`, p)).rows, qr: null };
+  const filas = (await db().query<FilaBoletoAdm>(`${SEL()} where ${w} and ${CIUDAD} order by t.id desc limit 30`, p)).rows;
+  if (!filas.length) await (await import("./admin-busqueda-rastro")).rastroSinResultado(s, q, "eventos.boletos", { alEscribir: true }); // S-45
+  return { filas, qr: null };
 }
 
 export type BoletoAdm = FilaBoletoAdm & {

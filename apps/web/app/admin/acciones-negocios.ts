@@ -704,11 +704,12 @@ export async function pedirTransferencia(id: string, telefono: string, motivo: s
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const tel = normalizarTelefono(typeof telefono === "string" ? telefono : "");
   if (!tel) return no(E2("Escribe el teléfono de EE. UU. del nuevo dueño.", "Write the new owner’s US phone number."));
+  const falta: { s: Staff | null; ciudad: string | null } = { s: null, ciudad: null }; // S-45 · no hay cuenta activa con ese teléfono: queda en la auditoría
   return hacer(id, "editar", motivo, async (c, s, b, m) => {
     if (!VIVO_NEG.includes(b.status)) return E2("El negocio ya no está activo.", "The business is no longer active.");
     const u = (await c.query<{ id: string; nombre: string | null; ok: boolean; status: string }>(
       `select id::text, nullif(trim(coalesce(first_name, '') || ' ' || coalesce(last_name, '')), '') as nombre, phone_verified_at is not null as ok, status from users where phone = $1`, [tel])).rows[0];
-    if (!u || u.status !== "active") return E2("Ese teléfono no tiene una cuenta activa en To’Latino. Pídele que entre a la app primero.", "That phone has no active To’Latino account. Ask them to sign in to the app first.");
+    if (!u || u.status !== "active") { falta.s = s; falta.ciudad = b.city_id; return E2("Ese teléfono no tiene una cuenta activa en To’Latino. Pídele que entre a la app primero.", "That phone has no active To’Latino account. Ask them to sign in to the app first."); }
     if (!u.ok) return E2("Esa cuenta no tiene el teléfono verificado.", "That account does not have a verified phone.");
     const dueno = (await c.query<{ owner: string | null }>(`select owner_user_id::text as owner from businesses where id = $1`, [b.id])).rows[0]?.owner ?? null;
     // 30 nov (0258 · revisión de Fable, I1) · Ni hacia su propia persona ni un negocio suyo (el nuevo dueño o el de hoy es su cuenta, una fusionada o la
@@ -719,7 +720,7 @@ export async function pedirTransferencia(id: string, telefono: string, motivo: s
     const cs = await encolarCambio(c, { tipo: "transferOwner", negocio: b.id, ciudad: b.city_id, payload: { to: u.id }, motivo: m, quien: s.id });
     await auditar(c, { actor: s.id, action: "negocio.transferir.pedir", targetKind: "business", targetId: b.id, city: b.city_id, after: { nuevo_dueno: u.nombre ?? `…${tel.slice(-4)}`, pedido: cs, ref: { usuario: u.id } }, reason: m });
     return null;
-  }, E2("En la cola de Cambios sensibles: lo aplica otra persona del equipo.", "In the Sensitive changes queue: another team member applies it."));
+  }, E2("En la cola de Cambios sensibles: lo aplica otra persona del equipo.", "In the Sensitive changes queue: another team member applies it.")).finally(async () => { if (falta.s) await (await import("@/lib/admin-busqueda-rastro")).rastroSinResultado(falta.s, tel, "negocios.transferir", { ciudad: falta.ciudad }); });
 }
 
 /* 9n-13 · Equipo › «Quitar acceso» / «Devolver acceso» al panel (prototipo teamOff): alguien del equipo deja de entrar al panel del negocio (accesoPanel

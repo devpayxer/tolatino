@@ -2,6 +2,7 @@ import "server-only";
 import { consumirCodigo, guardarPerfil, normalizarTelefono, pedirCodigo, ErrorCuenta, type Yo } from "./cuenta";
 import { db, tx } from "./db";
 import type { PruebaLlave } from "./llaves/llaves";
+import { dentroDelTope } from "./topes";
 
 /* Mi cuenta · Perfil, Teléfono, Avisos, Mi ciudad, Privacidad y Borrar (diseño profV, phoneV, notifV, cityV, privV, delV).
    Todo lo decide el servidor; cada cambio sensible queda en account_changes. */
@@ -23,6 +24,9 @@ export async function perfilDe(userId: string) {
             (select c.name from cities c where c.id = u.home_city_id) as ciudad
        from users u where u.id = $1`, [userId])).rows[0] ?? null;
 }
+/* Seguridad · S-45 · Cada correo nuevo que pide una persona cuenta en su tope ANTES de mirar nada, se guarde o no. Quitar el correo no mira nada y no cuenta. */
+const CORREO_TOPE = 5, CORREO_VENTANA_S = 600;
+const correoUsado = () => no("Ese correo ya está en otra cuenta.", "That email is on another account.", "email");
 export async function guardarPerfilTodo(u: Yo, p: { first: string; last: string; nick?: string; email?: string }): Promise<ResP> {
   const first = String(p.first ?? "").trim(), last = String(p.last ?? "").trim(), email = String(p.email ?? "").trim().toLowerCase();
   if (first.length < 2) return no("Escribe tu nombre.", "Enter your first name.", "first");
@@ -31,12 +35,13 @@ export async function guardarPerfilTodo(u: Yo, p: { first: string; last: string;
   await guardarPerfil({ first: first.slice(0, 24), last: last.slice(0, 24), nick: String(p.nick ?? "").slice(0, 20) });
   const antes = (await db().query<{ e: string | null }>(`select email::text as e from users where id = $1`, [u.id])).rows[0]?.e ?? null;
   if ((antes ?? "") !== email) {
+    if (email && !(await dentroDelTope("correo_cambiar", u.id, CORREO_TOPE, CORREO_VENTANA_S))) return no("Cambiaste el correo muchas veces. Prueba en unos minutos.", "You changed the email many times. Try in a few minutes.", "email");
     const usado = email ? (await db().query(`select 1 from users where email = $1 and id <> $2`, [email, u.id])).rowCount : 0;
-    if (usado) return no("Ese correo ya está en otra cuenta.", "That email is on another account.", "email");
-    await tx(async (c) => {
+    if (usado) return correoUsado();
+    try { await tx(async (c) => {
       await c.query(`update users set email = nullif($2, ''), email_verified = false where id = $1`, [u.id, email]);
       await c.query(`insert into account_changes (user_id, kind, "from", "to", by) values ($1, 'email', $2, $3, 'user')`, [u.id, antes, email || null]);
-    });
+    }); } catch (e) { if ((e as { code?: string }).code === "23505") return correoUsado(); throw e; } // otra cuenta lo guardó a la vez (la columna es única)
   }
   return { ok: true };
 }
@@ -60,11 +65,12 @@ export async function fotoPerfil(userId: string, mediaId: string | null): Promis
 }
 
 /* ── Cambiar el teléfono: un código al número nuevo ── */
+/* Seguridad · S-45 · Pedir el código responde igual tenga o no cuenta ese número: el mismo camino, el mismo código y los mismos topes. Si ya tiene cuenta lo
+   dice cambiarTelefono, solo a quien escribió el código que llegó a ese número. Guardián respuestaIgualConOSinCuenta. */
 export async function codigoTelNuevo(u: Yo, entrada: string): Promise<ResP> {
   const tel = normalizarTelefono(String(entrada ?? ""));
   if (!tel) return no("Escribe los 10 números.", "Enter all 10 digits.", "ph");
   if (tel === u.phone) return no("Es el mismo número que ya tienes.", "That is the number you already have.", "ph");
-  if ((await db().query(`select 1 from users where phone = $1`, [tel])).rowCount) return no("Ese número ya tiene una cuenta en To'Latino. Si es tuyo, entra con él.", "That number already has a To'Latino account. If it is yours, sign in with it.", "ph");
   try { const r = await pedirCodigo(tel, "phone_change"); return { ok: true, codigoPrueba: r.codigoPrueba }; } catch (e) { return deError(e); }
 }
 export async function cambiarTelefono(u: Yo, entrada: string, codigo: string): Promise<ResP> {
@@ -84,7 +90,7 @@ export async function cambiarTelefono(u: Yo, entrada: string, codigo: string): P
     await (await import("./avisos")).avisarTelefono(u.phone, "cuenta_tel_cambio", { ultimos: tel.slice(-4), enlace: `${base}/soporte` }, { ref: ["user", u.id], en: u.lang === "en" });
     return { ok: true };
   }
-  if (r === "usado") return no("Ese número ya tiene una cuenta en To'Latino.", "That number already has a To'Latino account.", "ph");
+  if (r === "usado") return no("Ese número ya tiene una cuenta en To'Latino. Si es tuyo, entra con él.", "That number already has a To'Latino account. If it is yours, sign in with it.", "ph");
   const m = ERR[r]!; return no(m[0], m[1], "code");
 }
 

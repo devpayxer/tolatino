@@ -569,6 +569,7 @@
    "plantilla-producto",
    "prd2-comida-ui",
    "rsvpanel",
+   "s45-respuestas",
    "veh-base",
    "vi-auto-dom"
   ]
@@ -1086,6 +1087,7 @@
   "rsvadmin": 3,
   "rsvpanel": 11,
   "s28-rutas-en-vivo": 60,
+  "s45-respuestas": 60,
   "seg10": 60,
   "sqlalcohol-dinero": 3,
   "sqlsq2-autos": 3,

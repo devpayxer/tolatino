@@ -135,6 +135,16 @@ export async function smsRespaldo(nid: string): Promise<string | null> {
   } catch { return null; }
 }
 
+/* Seguridad · S-45 · ¿Se espera que un SMS que no es crítico le llegue ahora a este teléfono? Solo mira el número (si pidió STOP) y la hora de la ciudad de quien
+   lo manda: responde igual tenga o no cuenta ese número. Es lo que se le puede decir a quien invita; lo que pasó con el SMS queda en su aviso. Ante la duda, no. */
+export async function smsLlegaAhora(tel: string, ciudad: string | null): Promise<boolean> {
+  try {
+    const [baja, h] = await Promise.all([enBajaSms(tel), db().query<{ noche: boolean }>(
+      `select extract(hour from now() at time zone coalesce((select timezone from cities where id = $1), 'America/New_York')) not between 7 and 21 as noche`, [ciudad])]);
+    return !baja && h.rows[0]?.noche === false;
+  } catch { return false; }
+}
+
 /* 6d · Un aviso a un TELÉFONO (el boleto que te mandan o una cortesía): si el número ya tiene cuenta, es un aviso normal (bandeja + SMS
    según la plantilla y sus horas de silencio); si todavía no tiene cuenta, solo el SMS, guardado en phone_messages con el teléfono
    cifrado y su huella (nunca en claro). El silencio es el de la ciudad del evento. Nunca rompe la acción que lo dispara. */
