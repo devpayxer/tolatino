@@ -128,7 +128,7 @@ export function ViajeEstado({ x, es, pago, franja = null }: { franja?: ReactNode
     : (retenido || cobrado) && mitad > 0 ? `${mitad === Math.floor(x.tot / 2) ? E2(`Faltan menos de 24 horas: se cobra la mitad (${dinero(mitad)}).`, `Less than 24 hours left: half is charged (${dinero(mitad)}).`) : E2(`Faltan menos de 24 horas: se cobra lo que queda (${dinero(mitad)}).`, `Less than 24 hours left: what is left is charged (${dinero(mitad)}).`)}${resto > 0 ? E2(` Pedimos la devolución del resto (${dinero(resto)}) a tu tarjeta; aquí ves cuando salga.`, ` We request a refund of the rest (${dinero(resto)}) to your card; you see here when it goes through.`) : ""}`
     : `${E2("Faltan menos de 24 horas.", "Less than 24 hours left.")} ${pideCx || sinCargo}`;
   // Con una ayuda ya pedida no se pregunta otra vez: se ve su solicitud.
-  const noLl = x.ayuda === "pedida" ? null : x.salida.noLlego;
+  const noLl = x.ayuda === "abierta" || (x.ayuda === "decidida" && !x.salida.pregunta) ? null : x.salida.noLlego;
   const abierto = ["pending", "change_proposed", "confirmed"].includes(x.status);
   const llegar = () => abrirComoLlegar({ dir: x.from ? nm(x.from) : x.negocio.direccion ?? B });
   return (
@@ -164,11 +164,11 @@ export function ViajeEstado({ x, es, pago, franja = null }: { franja?: ReactNode
           </div>)}
         {noLl && (
           <div data-screen-label="Viaje · no ha llegado" className="flex flex-col gap-2.5 rounded-[18px] border border-ink/[.07] bg-white p-4">
-            <div className="text-[13.5px] font-bold">{x.salida.pregunta ? E2("¿Llegaste bien?", "Did you arrive well?") : noLl === "equipo" ? E2(`${B} marcó que ya salió`, `${B} marked that it left`) : E2("¿Todavía no llegan?", "Not there yet?")}</div>
+            <div className="text-[13.5px] font-bold">{x.salida.pregunta ? E2("¿Llegaste bien?", "Did you arrive well?") : noLl === "equipo" && x.detalle === "camino" ? E2(`${B} marcó que ya salió`, `${B} marked that it left`) : E2("¿Todavía no llegan?", "Not there yet?")}</div>
             <div className="text-[12.5px] leading-[1.5] text-ink/65">{x.salida.pregunta ? E2(`${B} no marcó cómo terminó.`, `${B} did not mark how it ended.`) : noLl === "espera" ? E2(`Llámalos primero. Si no llegan, desde las ${x.salida.desde} cancelas gratis.`, `Call them first. If they do not come, from ${x.salida.desde} you can cancel for free.`)
               : noLl === "cancela" ? `${E2("Ya puedes cancelar gratis.", "You can now cancel for free.")} ${pideCx || sinCargo}` : E2("Si no llegó contigo, lo revisa el equipo de To’Latino.", "If it did not reach you, the To’Latino team reviews it.")}</div>
             <div className="flex gap-2.5">{x.salida.pregunta && <div className="flex min-w-0 flex-1"><Button block icon="check" disabled={ocupado} onClick={() => void hacer("llegue", E2("Listo: viaje terminado", "Done: trip finished"))}>{E2("Llegué bien", "I arrived well")}</Button></div>}
-              {noLl !== "espera" ? <div className="flex min-w-0 flex-1"><Button block variant="secondary" disabled={ocupado} onClick={() => void hacer("nollego", noLl === "cancela" ? E2("Listo: cancelado", "Done: cancelled") : E2("Listo: lo revisa el equipo", "Done: the team is reviewing it"))}>{noLl === "cancela" ? E2("No llegaron: cancelar", "They did not come: cancel") : E2("No llegó", "It did not come")}</Button></div>
+              {x.ayuda === "decidida" ? null : noLl !== "espera" ? <div className="flex min-w-0 flex-1"><Button block variant="secondary" disabled={ocupado} onClick={() => void hacer("nollego", noLl === "cancela" ? E2("Listo: cancelado", "Done: cancelled") : E2("Listo: lo revisa el equipo", "Done: the team is reviewing it"))}>{noLl === "cancela" ? E2("No llegaron: cancelar", "They did not come: cancel") : E2("No llegó", "It did not come")}</Button></div>
                 : x.negocio.telefono && <div className="flex min-w-0 flex-1"><Button block variant="secondary" icon="phone" onClick={() => { location.href = `tel:${x.negocio.telefono}`; }}>{E2("Llamar", "Call")}</Button></div>}</div>
           </div>)}
         {cotK && x.status === "pending" && x.detalle === "precio" && P && (

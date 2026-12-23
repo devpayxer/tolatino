@@ -24,6 +24,10 @@ export function salidasDelViaje({ existsSync, falla, sinComent, archivos }) {
   if (!ce.includes("cobroMitad: 0")) no(S, "cancelarEntero: si falló el negocio no se cobra la mitad");
   if (!ce.includes("update run_seats set status = 'cancelled'") || !ce.includes("greatest(0, seats_booked - $2)")) no(S, "cancelarEntero: los asientos vuelven a la salida");
   if (!ce.includes("update help_requests set status = 'resolved'")) no(S, "cancelarEntero: el reclamo abierto se cierra, para que nadie devuelva otra vez");
+  if (!ce.includes("status <> 'resolved' and reason in ('nollego', 'tarde', 'cobro')")) no(S, "cancelarEntero: solo se cierran los reclamos de dinero; un reporte de seguridad sigue con el equipo");
+  const rt = s.slice(s.indexOf("const restoTarde ="));
+  if (s.indexOf("const restoTarde =") < 0 || !rt.includes("(o.details->>'cobroMitad')::int > 0 and p.amount_cents - p.refunded_cents > (o.details->>'cobroMitad')::int") || !rt.includes("r.status = 'pending' or split_part(r.idem_key, '~fallida-', 1) = 'vcx-' || o.number") || !rt.includes("not exists (select 1 from money_alert_notes n where n.alert_id = a.id)")
+    || !s.includes("idem: `vcx-${x.number}`, por: \"policy\", seQueda: x.queda")) no(S, "restoTarde: el resto de una cancelación tarde sale con la llave de siempre, sin otra en camino, dejando la mitad del negocio y sin pisar a quien del equipo ya la tomó");
   if (!de.includes("idem: `${VUELVE[razon].llave}-${numero}`") || /seQueda/.test(de)) no(S, "devolverEntero: vuelve todo, con una llave por reserva y motivo");
   if (!/if \(d\.e !== "cobrada"\) return d;/.test(de)) no(S, "devolverEntero: si al soltar ya estaba cobrado, se devuelve");
   const llaves = [...s.matchAll(/(?!llave)\b(\w+): "(v[a-z]x)"/g)].map((m) => [m[1], m[2]]).concat([...s.matchAll(/(\w+): \{ llave: "(v[a-z]x)"/g)].map((m) => [m[1], m[2]])), sql = s.match(/const LLAVE_SQL = `([^`]*)`/)?.[1] ?? "", lista = s.match(/o\.cancel_reason in \(([^)]*)\)/)?.[1] ?? "";
@@ -51,14 +55,15 @@ export function salidasDelViaje({ existsSync, falla, sinComent, archivos }) {
   // (6) y (7) Lo que nadie marcó.
   const cv = fn(S, "cerrarViaje");
   if (!cv.includes("status = 'confirmed' and ($2::text = 'admin' or details->>'k' is distinct from 'caja')")) no(S, "cerrarViaje: la caja solo la cierra una persona");
-  if (!/const POR_CERRAR = `\$\{ABIERTO\} and o\.details->>'k' is distinct from 'caja' and \$\{FIN_SQL\} < now\(\) - \$\{HORAS\(cfgSql\("viaje_cierre_h"\)\)\} and \$\{SIN_AYUDA\}/.test(s) || !/negocio_se_fue\(o\.business_id\) or \$\{DATO_PREG\} < now\(\)/.test(s)) no(S, "el cierre solo: nunca la caja, ni con una ayuda abierta, ni sin haber preguntado");
+  if (!/const POR_CERRAR = `\$\{ABIERTO\} and o\.details->>'k' is distinct from 'caja' and \$\{FIN_SQL\} < now\(\) - \$\{HORAS\(cfgSql\("viaje_cierre_h"\)\)\} and \$\{SIN_AYUDA\}/.test(s) || !/negocio_se_fue\(o\.business_id\) or \$\{DEVUELTO\} or \$\{DATO_PREG\} < now\(\)/.test(s)) no(S, "el cierre solo: nunca la caja, ni con una ayuda abierta, ni sin haber preguntado");
   if (!/r\.status = 'pending'\)`/.test(s)) no(S, "el cierre solo: no mientras una devolución está en camino");
-  if (!orden(fn(S, "sinMarcar"), "candadoViaje(", "${POR_CERRAR} for update of o", 'razon: "sin_servicio"', "cerrarViaje(")) no(S, "sinMarcar: mira otra vez con la fila tomada; si el negocio se fue, vuelve todo");
+  if (!orden(fn(S, "sinMarcar"), "candadoViaje(", "${POR_CERRAR} for update of o", 'if (o.vuelto) { await cancelarEntero(', 'razon: "sin_servicio"', "cerrarViaje(")) no(S, "sinMarcar: mira otra vez con la fila tomada; si ya volvió todo no se cierra como hecho, y si el negocio se fue, vuelve todo");
   const ba = sinComent(B);
   if (!/viajesSalidas/.test(ba) || !/viajesCambios/.test(ba)) no(B, "el barrido corre las salidas y los cambios de los viajes");
 
   // (8) y (9) El precio y los cambios.
-  if (!/least\(now\(\) \+ interval '48 hours', (?:o\.)?scheduled_at\)/.test(u(sinComent(E)))) no(E, "el precio de una mudanza vale 48 horas o hasta su fecha, lo que llegue antes");
+  const ho = u(sinComent(E)), h48 = ho.split("interval '48 hours'").length - 1;
+  if (!h48 || (ho.match(/least\(now\(\) \+ interval '48 hours', (?:o\.)?scheduled_at\)/g) ?? []).length !== h48) no(E, "el precio de una mudanza vale 48 horas o hasta su fecha, lo que llegue antes");
   const pc = fn(C, "proponerCambio"), rc = fn(C, "responderCambio"), dd = fn(C, "devolverDiferencia"), ca = fn(R, "cambioAbierto");
   if (!pc.includes("cents >= o.tot) return no(") || !rc.includes("if (p.cents >= o.tot ||")) no(C, "un precio mayor no entra por un cambio: se cobra aparte");
   if (!pc.includes('if (o.status !== "confirmed" || o.marcado || o.past) return CAMBIO;')) no(C, "proponerCambio: solo lo confirmado que no ha salido");

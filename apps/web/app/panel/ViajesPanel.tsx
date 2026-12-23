@@ -152,14 +152,14 @@ export function viajeDetalle(c: Ctx): Sec {
 /* 23 dic (TR-1, reglas 1 y 9) · Lo confirmado: pedir otra hora o bajar el precio (decide el cliente) y cancelar con motivo (vuelve todo). */
 function cambiarOCancelar(c: Ctx, x: ViajePanelV): (Bloque | null)[] {
   const { E2, es, ui } = c, kQ = `vq:${x.numero}`, kM = `vqm:${x.numero}`, kD = `vqd:${x.numero}`, kP = `vqp:${x.numero}`, que = (ui[kQ] as string | undefined) ?? null, mot = (ui[kM] as string | undefined) ?? "", out: (Bloque | null)[] = [];
-  const cerrar = () => c.setUi({ [kQ]: null, [kM]: "", [kD]: null, [kP]: "" }), cambia = x.puede.cambiar && !x.cambio;
+  const cerrar = () => c.setUi({ [kQ]: null, [kM]: "", [kD]: null, [kP]: "", [`vqe:${x.numero}`]: "" }), cambia = x.puede.cambiar && !x.cambio;
   if (!cambia && !x.puede.cancelar) return out;
   if (!que) return [{ type: "acts", items: [
     ...(cambia ? [{ l: x.k === "asiento" ? E2("Cambiar la salida", "Change the departure") : E2("Cambiar la hora", "Change the time"), v: "secondary" as const, icon: "clock" as const, off: c.pending || (x.k === "asiento" && !x.otras.length), onClick: () => c.setUi({ [kQ]: "hora" }) }] : []),
     ...(cambia && x.tot > 100 ? [{ l: E2("Bajar el precio", "Lower the price"), v: "secondary" as const, icon: "dollar" as const, off: c.pending, onClick: () => c.setUi({ [kQ]: "precio" }) }] : []),
     ...(x.puede.cancelar ? [{ l: E2("Cancelar", "Cancel"), v: "ghost" as const, icon: "close" as const, off: c.pending, onClick: () => c.setUi({ [kQ]: "cx" }) }] : [])] }];
   const pedido = E2("Listo: se lo preguntamos a tu cliente.", "Done: we asked your customer."), sinMot = mot.trim().length < 4, volver = { l: E2("No, volver", "No, go back"), v: "ghost" as const, off: c.pending, onClick: cerrar };
-  out.push(que === "cx" ? { type: "note", tone: "danger", icon: "warning", t: E2("Le devolvemos todo lo que pagó. Tu cliente ve el motivo.", "We refund everything they paid. Your customer sees the reason.") }
+  out.push(que === "cx" ? { type: "note", tone: "danger", icon: "warning", t: x.tot ? E2("Pedimos que vuelva a tu cliente todo lo que pagó. Ve el motivo.", "We request that everything your customer paid goes back. They see the reason.") : E2("Tu cliente ve el motivo.", "Your customer sees the reason.") }
     : { type: "note", tone: "info", icon: "users", t: E2("Tu cliente decide. Si no acepta, queda como está.", "Your customer decides. If they do not accept, it stays as it is.") });
   out.push({ type: "field", k: E2("MOTIVO", "REASON"), val: mot, max: 200, ph: que === "cx" ? E2("Ej.: la van se dañó", "E.g. the van broke down") : E2("Ej.: hay nieve en la ruta", "E.g. snow on the route"), onChange: (v) => c.setUi({ [kM]: v.slice(0, 200) }) });
   if (que === "cx") out.push({ type: "acts", items: [{ l: E2("Sí, cancelar y devolver", "Yes, cancel and refund"), v: "primary", icon: "close", off: c.pending || sinMot, onClick: () => c.run(() => viajeNegocioCancela(c.d.id, x.numero, mot), (r: { devolucion?: DevCuenta }) => { const t = textoPanelCancelar(r?.devolucion); return `${E2("Cancelado.", "Cancelled.")} ${x.tot ? E2(t.es, t.en) : ""}`.trim(); }, cerrar) }, volver] });
@@ -168,14 +168,21 @@ function cambiarOCancelar(c: Ctx, x: ViajePanelV): (Bloque | null)[] {
     out.push({ type: "field", k: E2(`PRECIO NUEVO · HOY ${money(x.tot)}`, `NEW PRICE · NOW ${money(x.tot)}`), val: v, pre: "$", max: 6, im: "numeric", onChange: (t) => c.setUi({ [kP]: t.replace(/[^\d]/g, "").slice(0, 6) }) });
     out.push({ type: "acts", items: [{ l: E2("Pedir el cambio", "Ask for the change"), v: "primary", icon: "check", off: c.pending || sinMot || !(cents >= 100 && cents < x.tot), onClick: () => c.run(() => viajePedirCambio(c.d.id, x.numero, { cents, motivo: mot }), pedido, cerrar) }, volver] });
   } else {
-    const pide = (z: { run?: string; day?: string; m?: number }) => c.run(() => viajePedirCambio(c.d.id, x.numero, { ...z, motivo: mot }), pedido, cerrar), corto = () => c.setUi({ [kM]: mot });
-    if (x.k === "asiento") out.push({ type: "chips", k: E2("¿A QUÉ SALIDA?", "TO WHICH DEPARTURE?"), help: E2("ESCRIBE EL MOTIVO Y ELIGE", "WRITE THE REASON AND PICK"), items: x.otras.map((o) => ({ l: `${dia(o.ymd, es)} · ${horaL(o.m)}`, v: "filter" as const, onClick: () => (sinMot || c.pending ? corto() : pide({ run: o.run })) })) });
-    else {
+    // Se elige y después se pide: nada sale al tocar una hora.
+    const kE = `vqe:${x.numero}`, el = (ui[kE] as string | undefined) ?? "", elegir = (v: string) => c.setUi({ [kE]: v });
+    let z: { run?: string; day?: string; m?: number } | null = null;
+    if (x.k === "asiento") {
+      out.push({ type: "chips", k: E2("¿A QUÉ SALIDA?", "TO WHICH DEPARTURE?"), items: x.otras.map((o) => ({ l: `${dia(o.ymd, es)} · ${horaL(o.m)}`, v: el === o.run ? "selected" as const : "filter" as const, onClick: () => elegir(o.run) })) });
+      if (x.otras.some((o) => o.run === el)) z = { run: el };
+    } else {
       const d0 = (ui[kD] as string | undefined) ?? x.ymd, dias = Array.from({ length: 7 }, (_, i) => new Date(Date.parse(`${x.hoy}T12:00:00Z`) + i * 864e5).toISOString().slice(0, 10));
       out.push({ type: "chips", k: E2("DÍA", "DAY"), items: dias.map((d) => ({ l: dia(d, es), v: d === d0 ? "selected" as const : "filter" as const, onClick: () => c.setUi({ [kD]: d }) })) });
-      out.push({ type: "chips", k: E2("HORA", "TIME"), help: E2("ESCRIBE EL MOTIVO Y ELIGE", "WRITE THE REASON AND PICK"), items: HORAS.filter((m) => !(d0 === x.ymd && m === x.m)).map((m) => ({ l: horaL(m), v: "filter" as const, onClick: () => (sinMot || c.pending ? corto() : pide({ day: d0, m })) })) });
+      const H = HORAS.filter((m) => !(d0 === x.ymd && m === x.m));
+      out.push({ type: "chips", k: E2("HORA", "TIME"), items: H.map((m) => ({ l: horaL(m), v: el === String(m) ? "selected" as const : "filter" as const, onClick: () => elegir(String(m)) })) });
+      if (H.some((m) => String(m) === el)) z = { day: d0, m: Number(el) };
     }
-    out.push({ type: "acts", items: [volver] });
+    const va = z;
+    out.push({ type: "acts", items: [{ l: E2("Pedir el cambio", "Ask for the change"), v: "primary", icon: "check", off: c.pending || sinMot || !va, onClick: () => c.run(() => viajePedirCambio(c.d.id, x.numero, { ...va, motivo: mot }), pedido, cerrar) }, volver] });
   }
   return out;
 }

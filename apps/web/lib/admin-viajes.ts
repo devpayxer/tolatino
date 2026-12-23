@@ -40,7 +40,7 @@ export async function viajeEquipo(s: Staff, x: { numero: string; que: "cancelar"
       ? await cancelarEntero(c, { id: o.id, razon: "equipo", motivo: mot, sinMarcar: false, por: "admin", actorId: s.id, nota: { es: `Lo canceló el equipo de To'Latino: ${mot}`, en: `The To'Latino team cancelled it: ${mot}` } })
       : await cerrarViaje(c, { id: o.id, actor: "admin", actorId: s.id, nota: { es: `El equipo de To'Latino lo cerró: ${mot}`, en: `The To'Latino team closed it: ${mot}` } });
     if (!hecho) return no("Este viaje ya cambió. Actualiza la pantalla.", "This trip already changed. Refresh the screen.");
-    await auditar(c, { actor: s.id, action: x.que === "cancelar" ? "viajes.cancelar" : "viajes.cerrar", targetKind: "operation", targetId: o.id, city: v.city, before: { estado: v.status, paso: v.det }, after: { viaje: x.numero, estado: x.que === "cancelar" ? "cancelled" : "done" }, reason: mot });
+    await auditar(c, { actor: s.id, action: x.que === "cancelar" ? "viajes.cancelar" : "viajes.cerrar", targetKind: "operation", targetId: o.id, city: v.city, before: { viaje: "Confirmado", salió: v.det ? "Sí" : "No" }, after: { viaje: x.que === "cancelar" ? "Cancelado" : "Terminado", número: x.numero }, reason: mot });
     return { ok: true };
   });
   if (!r.ok) return r;

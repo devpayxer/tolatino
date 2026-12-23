@@ -248,11 +248,11 @@ export async function reservarViaje(userId: string, negocio: string, f: ViajeIn,
 
 /* ── Leer y avisar ── */
 type Op = { id: string; num: string; biz: string; negocio: string; uid: string; cliente: string | null; status: string; detail: string | null; ymd: string; m: number; tz: string;
-  det: Record<string, unknown>; tot: number; pay: string | null; pid: string | null; amount: number | null; refunded: number | null; hours_to: number; past: boolean; cx: string | null; ayuda: boolean } & RelojViaje;
+  det: Record<string, unknown>; tot: number; pay: string | null; pid: string | null; amount: number | null; refunded: number | null; hours_to: number; past: boolean; cx: string | null; ayuda: "abierta" | "decidida" | null } & RelojViaje;
 const SEL_VIAJE = `select o.id::text, o.number as num, o.business_id as biz, b.name as negocio, o.user_id::text as uid, nullif(u.first_name, '') as cliente, o.status, o.status_detail as detail,
                     (o.scheduled_at at time zone c.timezone)::date::text as ymd, (extract(hour from o.scheduled_at at time zone c.timezone) * 60 + extract(minute from o.scheduled_at at time zone c.timezone))::int as m,
                     c.timezone as tz, o.details as det, o.total_cents as tot, o.pay_status as pay, p.id::text as pid, p.amount_cents as amount, p.refunded_cents as refunded,
-                    (extract(epoch from (o.scheduled_at - now())) / 3600)::float8 as hours_to, o.scheduled_at < now() as past, o.cancel_reason as cx, exists (select 1 from help_requests h where h.operation_id = o.id) as ayuda, ${SALIDA_VIAJE_SQL}
+                    (extract(epoch from (o.scheduled_at - now())) / 3600)::float8 as hours_to, o.scheduled_at < now() as past, o.cancel_reason as cx, (select case when h.status <> 'resolved' then 'abierta' when h.reason = 'nollego' then 'decidida' end from help_requests h where h.operation_id = o.id) as ayuda, ${SALIDA_VIAJE_SQL}
                from operations o join businesses b on b.id = o.business_id join cities c on c.id = o.city_id join users u on u.id = o.user_id
                left join payments p on p.operation_id = o.id and p.kind = 'full'`;
 export async function leerViaje(c: Q, where: string, args: unknown[], lock = false): Promise<Op | null> {
@@ -387,7 +387,7 @@ export async function viajeCliente(userId: string, numero: string, que: "cancela
     if (que === "nollego" && s.noLlego === "espera") return no(`Todavía puede llegar. Desde las ${s.desde} puedes cancelar y te vuelve todo.`, `They may still come. From ${s.desde} you can cancel and get everything back.`);
     if (que === "nollego" && s.noLlego === "equipo") {
       const h = await alEquipo(c, { id: o.id, userId, nota: { es: "El cliente dice que no llegó: lo revisa el equipo de To'Latino", en: "The customer says it did not arrive: the To'Latino team is reviewing it" },
-        body: o.marcado ? "El negocio marcó que salió y el cliente dice que no llegó." : "Nadie marcó el viaje y el cliente dice que no llegó." });
+        body: o.detail === "camino" ? "El negocio marcó que salió y el cliente dice que no llegó." : o.marcado ? "El negocio marcó al pasajero en la salida y el cliente dice que no llegó." : "Nadie marcó el viaje y el cliente dice que no llegó." });
       if (!h) return no("Ya tienes una solicitud de ayuda de este viaje.", "You already have a help request for this trip.");
       despues = async () => { await avisarNeg(numero, "biz_viaje_reclamo"); };
       return ok1;
@@ -694,7 +694,7 @@ export type ViajeVista = {
   // 4y-2: caja (cajas, destinatario descifrado solo para su dueño, rastreo) y mudanza (fotos, destino, precio cerrado)
   boxes: number; dest: Destino | null; rastreo: string | null; fotos: string[]; drop: string | null; precio: Precio | null;
   cambio: CambioV | null; // el negocio pide cambiar la hora o el precio de lo confirmado: sin tu OK queda como estaba
-  cx: string | null; ayuda: "pedida" | "puede" | null; // por qué se canceló; y la ayuda con el viaje en marcha
+  cx: string | null; ayuda: "abierta" | "decidida" | "puede" | null; // por qué se canceló; y la ayuda: abierta, un «no llegó» ya decidido, o se puede pedir
   salida: SalidaViaje; // qué pasa si cancela ahora, y «no ha llegado»
 };
 export async function viajeVista(userId: string, numero: string): Promise<ViajeVista | null> {
@@ -710,7 +710,7 @@ export async function viajeVista(userId: string, numero: string): Promise<ViajeV
   ]);
   const d = o.det, b = B.rows[0];
   return {
-    numero, status: o.status, detalle: o.detail, salida: alCancelarViaje(o), cx: o.cx, ayuda: o.ayuda ? "pedida" : o.status === "confirmed" && o.marcado ? "puede" : null, cambio: o.status === "confirmed" ? await cambioAbierto(db(), o.id) : null, negocio: { id: o.biz, nombre: o.negocio, telefono: b?.phone ?? null, direccion: b?.address ?? null, alConfirmar: !!b?.alConfirmar }, svc: d.svc as Bi, svcId: String(d.svcId ?? ""), k: String(d.k),
+    numero, status: o.status, detalle: o.detail, salida: alCancelarViaje(o), cx: o.cx, ayuda: o.ayuda ? o.ayuda : o.status === "confirmed" && o.marcado ? "puede" : null, cambio: o.status === "confirmed" ? await cambioAbierto(db(), o.id) : null, negocio: { id: o.biz, nombre: o.negocio, telefono: b?.phone ?? null, direccion: b?.address ?? null, alConfirmar: !!b?.alConfirmar }, svc: (d.svc as Bi | undefined) ?? { es: "Viaje", en: "Trip" }, svcId: String(d.svcId ?? ""), k: String(d.k),
     ymd: o.ymd, m: o.m, adults: Number(d.adults ?? 1), kids: Number(d.kids ?? 0), childSeat: !!d.childSeat, bagsIncl: Number(d.bagsIncl ?? 0), bagsExtra: Number(d.bagsExtra ?? 0),
     inc: (d.inc as Bi[] | undefined) ?? [], from: (d.from as Bi | null) ?? null, to: (d.to as Bi | null) ?? null, pickup: (d.pickup as { t: string } | null)?.t ?? null,
     tot: o.tot, pago: { st: o.pay, monto: o.amount ?? o.tot, devuelto: o.refunded ?? 0, marca: b?.marca ?? null, l4: b?.l4 ?? null }, horasFaltan: o.hours_to, cobroMitad: Number(d.cobroMitad ?? 0), motivoNeg: (d.motivoNeg as string | undefined) ?? null,
@@ -781,7 +781,7 @@ export async function viajePanel(negocio: string, numero: string): Promise<Viaje
     }
     otras = cand.sort((a, z) => Math.abs(a.t - t0) - Math.abs(z.t - t0)).slice(0, 6).sort((a, z) => a.t - z.t).map(({ t: _t, ...r }) => r);
   }
-  return { numero, st: o.status, who: o.cliente ?? "Cliente", svc: d.svc as Bi, k: String(d.k), ymd: o.ymd, m: o.m, adults: Number(d.adults ?? 1), kids: Number(d.kids ?? 0), childSeat: !!d.childSeat, bagsExtra: Number(d.bagsExtra ?? 0),
+  return { numero, st: o.status, who: o.cliente ?? "Cliente", svc: (d.svc as Bi | undefined) ?? { es: "Viaje", en: "Trip" }, k: String(d.k), ymd: o.ymd, m: o.m, adults: Number(d.adults ?? 1), kids: Number(d.kids ?? 0), childSeat: !!d.childSeat, bagsExtra: Number(d.bagsExtra ?? 0),
     tot: o.tot, resp: N.rows[0]?.resp ?? null, detalle: o.detail, run: (d.run as string | null) ?? null, abordo: null, pasada: o.termino, cambio: o.status === "confirmed" ? await cambioAbierto(db(), o.id) : null, puede: { cancelar: o.status === "confirmed" && !o.det.run && !(o.det.k === "caja" && !!o.detail), cambiar: o.status === "confirmed" && !o.marcado && !o.past }, hoy: (await db().query<{ d: string }>(`select (now() at time zone $1)::date::text as d`, [o.tz])).rows[0]!.d, pickup: lugar?.exacto ? lugar.dir : null, espera, millas: lugar?.millas ?? null, nota: N.rows[0]?.nota ?? null, pay: o.pay,
     alt: P.rows[0] ?? null, otras, eventos: E.rows,
     boxes: Number(d.boxes ?? 0), dest: d.k === "caja" && exacto ? await destinatarioDe(o.id, { negocio }) : null, prov: d.k === "caja" && espera ? String(d.prov ?? "") || null : null, rastreo: ((d.tracking as { code?: string } | undefined)?.code) ?? null,

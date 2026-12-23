@@ -151,6 +151,20 @@ const VN = 'van-express-nyc', MU = 'mudanzas-el-primo', CJ = 'envios-quisqueya-c
     const AYU = L('ayuda-cita');
     x = await h({ min: 60 }); y = await AYU.ayudaDeCita(yo, x); ok(!y.puede, 'antes de salir, todavía no');
     x = await h({ min: -20, paso: 'camino' }); y = await AYU.ayudaDeCita(yo, x); ok(y.puede && y.motivos.includes('inseguro'), 'en camino ya se puede pedir', y);
+    // Una ayuda ya resuelta de otra cosa no deja a nadie sin su «No llegó»; ya decidida, no se abre otra vez.
+    const ayuda = (z, reason, st) => q(`insert into help_requests (number, operation_id, business_id, city_id, user_id, reason, wants, body, status, resolved_at) select 'H-' || nextval('help_request_number_seq'), id, business_id, city_id, user_id, $2, 'devolver', 'Una queja de antes', $3, case when $3 = 'resolved' then now() end from operations where number = $1`, [z, reason, st]);
+    const hr = async (z) => (await q(`select h.reason || '|' || h.status || '|' || (select count(*) from queue_items q where q.subject_kind = 'help_request' and q.subject_id = h.id::text and q.status = 'open') as e from help_requests h join operations o on o.id = h.operation_id where o.number = $1`, [z])).rows[0].e;
+    x = await h({ min: -50, paso: 'camino' }); await ayuda(x, 'tarde', 'resolved'); r = await cl(x, 'nollego'); ok(r.ok && (await hr(x)) === 'nollego|escalated|1', '«No llegó» con una ayuda ya resuelta: llega al equipo', [r, await hr(x)]);
+    ok(!(await cl(x, 'nollego')).ok, 'con el reclamo abierto, no se pide otra vez');
+    x = await h({ min: -50, paso: 'camino' }); await ayuda(x, 'nollego', 'resolved'); ok(!(await cl(x, 'nollego')).ok && (await hr(x)) === 'nollego|resolved|0', 'un «no llegó» ya decidido no se abre otra vez');
+    x = await h({ min: -4000, paso: 'camino' }); await ayuda(x, 'nollego', 'resolved'); await q(`update payments set status = 'refunded', refunded_cents = amount_cents where operation_id = (select id from operations where number = $1)`, [x]); await barre(); await barre();
+    ok((await E(x)).startsWith('cancelled|equipo|') && de(x, 'viaje_bien') === 0 && de(x, 'viaje_cerrado') === 0, 'el equipo devolvió todo: queda cancelado, no «Llegaste», y no se pregunta', await E(x));
+    for (const [reason, queda] of [['inseguro', 'escalated'], ['equipaje', 'open'], ['cobro', 'resolved']]) {
+      x = await h({ min: -20, paso: 'camino' });
+      await q(`insert into help_requests (number, operation_id, business_id, city_id, user_id, reason, wants, body, status) select 'H-' || nextval('help_request_number_seq'), id, business_id, city_id, user_id, $2, 'devolver', 'Prueba de una queja abierta', $3 from operations where number = $1`, [x, reason, queda === 'escalated' ? 'escalated' : 'open']);
+      r = await VJ.negocioCancela(VN, x, 'Se dañó la van', yo); y = (await q(`select h.status from help_requests h join operations o on o.id = h.operation_id where o.number = $1`, [x])).rows[0].status;
+      ok(r.ok && y === queda, `el negocio cancela con una queja «${reason}» abierta: queda ${queda}`, [r, y]);
+    }
     x = await h({ b: CJ, k: 'caja', min: -20000, paso: 'recogida' }); y = await AYU.ayudaDeCita(yo, x); ok(y.puede, 'la caja recogida, también a las dos semanas', y);
 
     console.log('13 · Lo que se quedó a medias');
@@ -159,6 +173,17 @@ const VN = 'van-express-nyc', MU = 'mudanzas-el-primo', CJ = 'envios-quisqueya-c
       ok((await E(x)) === `cancelled|${razon}|10000|1` && de(x, t) === 1, `${razon}: guardado sin devolver, el barrido lo devuelve una vez`, await E(x));
     }
     x = await h({ min: 60 }); await q(`update operations set status = 'cancelled', cancel_reason = 'negocio', cancelled_by = 'business', cancelled_at = now() - interval '1 minute' where number = $1`, [x]); await barre(); ok((await E(x)).endsWith('|0|0'), 'recién cancelado no se toca: lo está pidiendo quien canceló');
+    // Canceló tarde ($100, la mitad es $50) con otra devolución de $30 en camino: faltan $20, y salen solas al terminar la otra.
+    const tarde = async (nota) => { const z = await h({ min: 600 }), id = (await q(`select id from operations where number = $1`, [z])).rows[0].id;
+      await q(`update operations set status = 'cancelled', cancel_reason = 'tarde', cancelled_by = 'user', cancelled_at = now() - interval '6 minutes', details = details || '{"cobroMitad":5000}' where id = $1`, [id]);
+      await q(`insert into refunds (payment_id, amount_cents, reason, idem_key, status, initiated_by) select id, 3000, 'Prueba', 'otra-' || $1::text, 'pending', 'admin' from payments where operation_id = $1::bigint`, [id]);
+      const al = (await q(`insert into money_alerts (kind, subject_id, amount_cents, detail) values ('refund_stuck', 'cancelacion:vcx-' || $1::text, 2000, '{"es":"x","en":"x"}') returning id`, [z])).rows[0].id;
+      if (nota) await q(`insert into money_alert_notes (alert_id, action, staff_id, note) values ($1, 'me_hago_cargo', $2, 'La miro')`, [al, yo]);
+      const de2 = async () => (await q(`select p.refunded_cents || '|' || (select count(*) from refunds r where r.payment_id = p.id and r.idem_key like 'vcx-%') || '|' || (select count(*) from money_alert_notes n where n.alert_id = $2 and n.action = 'resuelta_sola') as e from payments p where p.operation_id = $1`, [id, al])).rows[0].e;
+      const acaba = () => q(`with r as (update refunds set status = 'done', done_at = now() where idem_key = 'otra-' || $1::text returning payment_id) update payments p set refunded_cents = 3000, status = 'partially_refunded' from r where p.id = r.payment_id`, [id]);
+      return { de2, acaba }; };
+    { const t1 = await tarde(false); await barre(); const a1 = await t1.de2(); await t1.acaba(); await barre(); await barre(); const a2 = await t1.de2(); ok(a1 === '0|0|0' && a2 === '5000|1|1', 'tarde con otra en camino: el resto sale solo, una vez, y el negocio se queda su mitad', [a1, a2]);
+      const t2 = await tarde(true); await t2.acaba(); await barre(); ok((await t2.de2()) === '3000|0|0', 'si alguien del equipo ya la tomó, la lleva esa persona', await t2.de2()); }
     await C.query('rollback');
 
     console.log('13 · A la vez, gana uno');

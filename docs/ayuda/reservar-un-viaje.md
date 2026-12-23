@@ -25,6 +25,9 @@ y **pedir el precio cerrado de una mudanza** con fotos.
 | No confirman a tiempo, no hay cupo o no te sirve la otra salida | No se cobra nada: **pedimos** que se suelte la retención de tu tarjeta. |
 | Cancelas con 24 horas o más | Es gratis: **pedimos** que se suelte la retención o, si ya se cobró, la devolución de todo. La hoja lo dice antes de confirmar; lo que pasó, «Tu viaje» y Avisos. |
 | Cancelas con menos de 24 horas | Se **cobra la mitad** (o lo que quede, si ya hubo una devolución) y pedimos la devolución del resto a tu tarjeta. |
+| Lo pediste para dentro de menos de 24 horas y te arrepientes en la **primera hora** después de que lo confirmen | Es gratis, si todavía no ha salido. |
+| **No llegaron por ti** | Cancelas y **pedimos** la devolución de todo. Se abre 30 minutos después de la hora (vehículo completo), 15 (aeropuerto) o 60 (salida por asiento, mudanza o recogida de una caja). |
+| El negocio cancela tu viaje | **Pedimos** la devolución de todo, con el motivo. |
 | El negocio cancela la salida | **Pedimos** la devolución de todo lo cobrado (o que se suelte la retención), con el motivo. Lo que pasó lo ves en «Tu viaje» y en Avisos. |
 | No llegas a la salida | El cobro no cambia. |
 
@@ -37,7 +40,13 @@ y **pedir el precio cerrado de una mudanza** con fotos.
 - **«Llama para reservar»:** ese servicio se reserva por teléfono mientras el negocio pone al día la licencia que pide su ruta. Los demás de la misma página se siguen reservando
   en la app. Un día posterior al vencimiento de su licencia no se puede elegir. Lo que ya reservaste no cambia.
 - **Va tarde:** te avisamos la nueva hora en Avisos.
-- **En camino / Llegaste:** lo ves en «Tu viaje» y te pedimos tu reseña.
+- **En camino / Llegaste:** lo ves en «Tu viaje» y te pedimos tu reseña. Mientras va en camino sigues viendo **Llamar** y **Ayuda con el viaje**.
+- **¿Todavía no llegan?** A los 15 minutos de la hora, si el negocio no ha marcado que salió, te avisamos a ti y al negocio. En «Tu viaje» ves desde qué hora puedes cancelar sin pagar. Si va tarde y te dio
+  una hora nueva, se cuenta desde esa.
+- **El negocio marcó que salió y no llegó contigo:** toca **No llegó**. No se cancela solo: lo revisa el equipo de To'Latino.
+- **Te piden un cambio:** el negocio puede pedirte otra hora, otra salida o bajarte el precio de algo ya confirmado. Tú decides: **Aceptar** o **Dejarlo igual**. Si no contestas en 24 horas (o antes de
+  tu viaje), queda como estaba. Si baja el precio, pedimos que te vuelva la diferencia.
+- **Nadie marcó cómo terminó:** al día siguiente te preguntamos **¿Llegaste bien?** Si no contestas, se cierra solo a los dos días, y tienes 7 días más para pedir ayuda. Una caja nunca se cierra sola.
 - **La última plaza:** si dos personas reservan el último asiento a la vez, solo una lo consigue; a la otra se le dice que ya no
   quedan.
 - **Si se cancela y la devolución no sale al momento:** el aviso y la pantalla dicen lo que pasó de verdad: «te devolvimos» solo cuando salió; si el banco tarda, que va en camino (se sigue mandando sola); si el banco o Stripe no la aceptan, que el equipo de dinero de To'Latino ya tiene el aviso y lo resuelve contigo. Si solo se había retenido (no cobrado), se suelta.
@@ -45,12 +54,14 @@ y **pedir el precio cerrado de una mudanza** con fotos.
 ## Para el negocio
 Panel › Hoy: **Viajes que esperan tu respuesta** (Confirmar · Otra salida u otra hora · No hay cupo), **Salidas con pasajeros**
 (Va tarde · Salió · Llegó · Cancelar la salida con motivo, que devuelve todo a cada pasajero) y **Vehículo completo** (Salió · Llegó).
-En cada pasajero: Abordó / No llegó. Los asientos vendidos fuera de la app se suman en Lo que vendes › Salidas y asientos.
+En cada pasajero: Abordó / No llegó. En el detalle de un viaje confirmado: **Cambiar la hora** (o la salida) y **Bajar el precio** se lo preguntan a tu cliente; **Cancelar**, con motivo, le devuelve todo. Hoy
+enseña todo lo confirmado, y dice **Falta marcar** en lo que ya pasó. Los asientos vendidos fuera de la app se suman en Lo que vendes › Salidas y asientos.
 
 ## FAQ
 - **¿Me cobran al reservar?** No: se retiene. Se cobra cuando el negocio confirma. No, it is held.
 - **¿Puedo cancelar?** Sí, desde «Tu viaje». Con 24 h o más es gratis; con menos, se cobra la mitad. Antes de confirmar, la hoja te dice qué vamos a pedir con tu tarjeta; lo que pasó lo ves después en la pantalla y en Avisos.
 - **¿Y si el negocio no sale?** Pedimos la devolución de todo lo cobrado y ves el motivo; «Tu viaje» dice cuando sale.
+- **¿Y si no llegan por mí?** Llámalos primero. «Tu viaje» dice desde qué hora cancelas sin pagar nada.
 - **¿Cuántos asientos puedo reservar?** Hasta 14 por reserva.
 - **¿Por qué un servicio se reserva y otro dice que llame?** Porque cada ruta pide su licencia: no es la misma dentro del estado que a otro estado. Se reserva en la app lo que tiene la suya vigente ese día.
 - **¿Qué escribo en «A dónde va» de una mudanza?** La calle, la ciudad y el estado, o el código postal (ej.: 120 Alter St, Hazleton, PA). Sin eso no se puede pedir el precio, porque la licencia depende del estado.
@@ -87,6 +98,9 @@ you leave: what you see is what you pay, with what it includes (tolls, luggage).
 | They do not confirm in time, there is no room or the other departure does not work for you | Nothing is charged: we **ask** for the hold to come off your card. |
 | You cancel with 24 hours or more | It is free: we **request** that the hold comes off or, if it was already charged, a refund of everything. The sheet says so before you confirm; what happened, «Your trip» and Notifications. |
 | You cancel with less than 24 hours | **Half is charged** (or what is left, if there was already a refund) and we request a refund of the rest to your card. |
+| You booked it for less than 24 hours ahead and change your mind within the **first hour** after it is confirmed | It is free, if it has not left yet. |
+| **They did not come for you** | You cancel and we **request** a refund of everything. It opens 30 minutes after the time (whole vehicle), 15 (airport) or 60 (departure by seat, move or box pickup). |
+| The business cancels your trip | We **request** a refund of everything, with the reason. |
 | The business cancels the departure | We **request** a refund of everything charged (or that the hold comes off), with the reason. What happened shows in «Your trip» and in Notifications. |
 | You do not make it to the departure | The charge does not change. |
 
@@ -99,19 +113,27 @@ you leave: what you see is what you pay, with what it includes (tolls, luggage).
 - **«Call to book»:** that service is booked by phone while the business updates the license its route needs. The others on the same page can still be booked in the app. A day after
   its license expires can’t be picked. What you already booked does not change.
 - **Running late:** we tell you the new time in Notifications.
-- **On the way / You arrived:** you see it in «Your trip» and we ask for your review.
+- **On the way / You arrived:** you see it in «Your trip» and we ask for your review. While it is on the way you still see **Call** and **Help with the trip**.
+- **Not there yet?** 15 minutes after the time, if the business has not marked that it left, we tell you and the business. «Your trip» shows from what time you can cancel without paying. If it is running late and
+  gave you a new time, it counts from that one.
+- **The business marked that it left and it did not reach you:** tap **It did not come**. It is not cancelled on its own: the To'Latino team reviews it.
+- **They ask for a change:** the business can ask you for another time, another departure or to lower the price of something already confirmed. You decide: **Accept** or **Keep it as is**. If you do not answer in
+  24 hours (or before your trip), it stays as it was. If the price goes down, we request a refund of the difference.
+- **Nobody marked how it ended:** the next day we ask you **Did you arrive well?** If you do not answer, it closes on its own after two days, and you have 7 more days to ask for help. A box never closes on its own.
 - **The last seat:** if two people book the last seat at the same time, only one gets it; the other is told there are none left.
 - **If it is cancelled and the refund does not go out right away:** the notice and the screen say what really happened: «we refunded» only when it went out; if the bank is slow, that it is on its way (it keeps being sent by itself); if the bank or Stripe do not accept it, that To'Latino's money team already has the notice and resolves it with you. If it was only held (not charged), the hold is released.
 
 ### For the business
 Dashboard › Today: **Trips awaiting your answer** (Confirm · Another departure or time · No room), **Departures with passengers** (Running
 late · Left · Arrived · Cancel the departure with a reason, which refunds everything to each passenger) and **Whole vehicle** (Left ·
-Arrived). On each passenger: Boarded / Did not show. Seats sold outside the app are added in What you sell › Departures and seats.
+Arrived). On each passenger: Boarded / Did not show. In the detail of a confirmed trip: **Change the time** (or the departure) and **Lower the price** ask your customer; **Cancel**, with a reason, refunds everything. Today shows
+everything confirmed, and says **Not marked** on what is already past. Seats sold outside the app are added in What you sell › Departures and seats.
 
 ### FAQ
 - **Do you charge me when I book?** No: it is held. It is charged when the business confirms.
 - **Can I cancel?** Yes, from «Your trip». With 24 hours or more it is free; with less, half is charged. Before you confirm, the sheet tells you what we will request with your card; what happened shows afterwards on the screen and in Notifications.
 - **What if the business does not leave?** We request a refund of everything charged and you see the reason; «Your trip» shows when it goes through.
+- **What if they do not come for me?** Call them first. «Your trip» shows from what time you can cancel without paying anything.
 - **How many seats can I book?** Up to 14 per booking.
 - **Why can I book one service while another says to call?** Because each route needs its own license: within the state is not the same as to another state. You can book in the app what has its license valid that day.
 - **What do I write in “Where it is going” for a move?** The street, city and state, or the ZIP code (e.g. 120 Alter St, Hazleton, PA). Without it you can’t request a price, because the license depends on the state.
