@@ -37,7 +37,7 @@ de la clienta con su fórmula de tinte y no se pueden pedir dos servicios juntos
 ### Promesas que nadie cumple
 «Tus 4 sillas, cada una con su agenda» al publicar (C2) [V] · «A cada uno le toca su porcentaje» y «Tú cobras la renta»: se guardan los números y nada los calcula ni los cobra (`app/panel/Servicios.tsx:38`) [L] · «Toda reservación queda
 confirmada solo cuando el negocio responde», justo encima de una cita confirmada al instante [V] · «Avísame si se libera una hora»: no avisa cuando la hora se libera porque alguien **movió** su cita [L] · «Desde $20» en la tarjeta de salones
-cuya página no tiene ningún servicio [V] · «Sin cita» no dice cuánta espera hay [V] · «Tú ves sus citas pero no las cambias» (con sillas, el dueño sí las decide) [L] · la ayuda de la silla dice que el dueño pone sus precios y el panel dice que los pone cada barbero.
+cuya página no tiene ningún servicio [V] · «Sin cita» no dice cuánta espera hay [V] · «Tú ves sus citas pero no las cambias» (con sillas, el dueño sí las decide; el texto se corrige en B-0) [L] · la ayuda de la silla dice que el dueño pone sus precios y el panel dice que los pone cada barbero.
 Y lo que suena mal: «Barberos» y «precio según el barbero» en cualquier negocio de Belleza (`Servicios.tsx:77`) · el alta enciende Tienda y no hay editor para ella · la silla sin número sale «SILLA —» [V] · buscar **«me quiero tapar las canas»
 devuelve un techador** [V].
 
