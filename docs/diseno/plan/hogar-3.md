@@ -31,7 +31,7 @@ cada dato con su procedencia, y la garantía con plazo y cobertura escritos. No 
 | Migración | Qué |
 |---|---|
 | 0830 | `trust_classes` (clase, nombre ES/EN, tipo licencia/registro/seguro/fianza/antecedentes), `trust_class_subs` (qué subcategoría la pide), `trust_class_rules` (clase × estado, fuente, encendida o no); `business_declarations` (negocio, ciudad, clase, estado, número, monto, vence, retirada por y motivo) |
-| 0831 | `work_warranties` (negocio, subcategoría o general, meses, cubre, no cubre) y `operation_warranties` (copia por cita, con un disparador al nacer la cita) |
+| 0831 | `work_warranties` (negocio, subcategoría o general, meses, cubre, no cubre) y `operation_warranties` (copia por cita: un disparador al insertar la cita lee `details.svcId`, que ya ponen la reserva, la urgencia y la visita de un plan) |
 | 0832 | Función `confianza_de(negocios[], subcategoría)`: la única lectura pública. `filtros_derivados` suma los tres filtros de Hogar |
 | 0833 | Clases, fuentes y `license_kinds` de Hogar. **Las reglas de los 7 con permiso entran apagadas** hasta que las confirme el abogado (9s): hoy no se ofrecen y así siguen |
 | 0834 | `safety_reports` (cita, quién, caso de soporte), con acceso solo del equipo y de quien reporta; plantilla de aviso «cambió quién va» |
