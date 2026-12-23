@@ -207,7 +207,8 @@ export async function ficha(id: string, lang: Lang, p?: Punto, o?: { equipo?: bo
 
 /* 23 dic · Lo que el dueño declaró y el equipo todavía no revisó se dice así («por verificar»), y sin el icono de verificada. */
 function leyDe(lic: Parameters<typeof tarjetaLey>[0], cant: string | null, lang: Lang) {
-  const x = tarjetaLey(lic, cant, lang), rev = lic.length > 0 && !lic.some((l) => l.status === "valid");
+  const val = lic.filter((l) => l.status === "valid"), rv = lic.filter((l) => l.status === "review"), rev = !val.length && rv.length > 0;
+  const x = tarjetaLey(val.length ? val : rv, cant, lang); // solo lo verificado, o lo que espera revisión; una vencida, no encontrada o revocada no dice qué puede hacer
   return x && { ...x, rev, texto: rev ? `${lang === "es" ? "Por verificar: To’Latino todavía no la ha revisado." : "To be verified: To’Latino has not reviewed it yet."} ${x.texto}`.trim() : x.texto };
 }
 

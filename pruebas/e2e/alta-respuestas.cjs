@@ -20,7 +20,7 @@ const CASOS = {
   NOCHE: { cat: 'Vida Nocturna', sub: 'Bar', r: { cover: 10, edad: '18+', lista: true, mesas: true }, vende: {},
     db: [['select cover_cents, min_age, list_on, list_until_min from noche_settings where business_id = $N', '1000|18|t|660'], [`select 'rsv' = any(modules_on) from businesses where id = $N`, 't']], pagina: [/18\+/, /\$10/], no: [/EDAD\s+21\+/, /Sin publicar/, /Brugal|Hookah/] },
   MERC: { cat: 'Mercados y Bodegas', sub: 'Supermercado latino', r: { how: ['Pickup: lo preparo y lo recogen', 'Entrega a domicilio'], fee: 4, min: 20, ebt: true, lb: true }, vende: { 'Plátanos verdes (3)': 2 },
-    db: [['select pickup, delivery, fee_cents, min_order_cents from delivery_settings where business_id = $N', 't|t|400|2000'], ['select ebt, weighs_front from retail_settings where business_id = $N', 't|t'], [`select unit, shop_kind, sell from items where business_id = $N`, 'u|unid|t']], pagina: [/\$4\.00/], no: [/\$3\.99/] },
+    db: [['select pickup, delivery, fee_cents, min_order_cents from delivery_settings where business_id = $N', 't|t|400|2000'], ['select ebt, weighs_front from retail_settings where business_id = $N', 't|t'], [`select unit, shop_kind, sell from items where business_id = $N`, 'u|unid|t']], pagina: [/env[ií]o \$4\b/i], no: [/\$3\.99/] },
   FIESTA: { cat: 'Fiestas y Celebraciones', sub: 'Renta de mesas y sillas', r: { kind: 'Rento artículos', dep: 100, zone: '30 mi', mont: true },
     db: [['select deposit_cents from fiesta_settings where business_id = $N', '10000'], ['select service_radius_mi from businesses where id = $N', '30']] },
   SALUD: { cat: 'Doctores y Medicina', sub: 'Medicina general', r: { ins: ['Highmark'], cash: 85, tele: true }, vende: {},
@@ -28,7 +28,7 @@ const CASOS = {
   PRO: { cat: 'Servicios Profesionales', sub: 'Notario público', r: { lic: ['Notario público'] },
     db: [[`select status, source from licenses where business_id = $N`, 'review|publica'], [`select count(*) from queue_items where business_id = $N and queue = 'lic' and status = 'open'`, '1']], pagina: [/en revisión|por verificar/i], no: [/Licencia verificada/i] },
   TIENDA: { cat: 'Tiendas', sub: 'Ropa de mujer', r: { hold: true, env: true, efee: 6, dev: '30 días' },
-    db: [['select ship, ship_fee_cents from delivery_settings where business_id = $N', 't|600'], ['select returns_days, layaway from retail_settings where business_id = $N', '30|f'], [`select 'pedidos' = any(modules_on) from businesses where id = $N`, 't']], pagina: [/30 días/] },
+    db: [['select ship, ship_fee_cents from delivery_settings where business_id = $N', 't|600'], ['select returns_days, layaway from retail_settings where business_id = $N', '30|f'], [`select 'pedidos' = any(modules_on) from businesses where id = $N`, 't']], abre: '¿Aceptan cambios y devoluciones?', pagina: [/30 días/] },
   TRANS: { cat: 'Transporte', sub: 'Traslado al aeropuerto', r: { kind: 'Viajes privados', h24: true, silla: true }, db: [['select child_seat from trans_settings where business_id = $N', 't'], [`select filter_values @> '{24h}' from businesses where id = $N`, 't']] },
   EDU: { cat: 'Cursos y Educación', sub: 'Clases de inglés', r: { how: ['En el salón', 'En línea'] }, db: [['select how_presencial, how_linea, how_hibrido from insc_settings where business_id = $N', 't|t|f']], pagina: [/en línea/i] },
   NINOS: { cat: 'Niños', sub: 'Guardería', r: { lic: 'Sí, de Pennsylvania (DHS)', ages: ['0 a 2 años', '6 a 12 años'], ccis: true, com: true }, vende: {},
@@ -42,7 +42,7 @@ const CASOS = {
     db: [[`select string_agg(dow || ':' || start_min || ':' || lang, ',' order by start_min) from worship_times where business_id = $N`, '0:600:bil,0:720:bil'], ['select bil from fe_settings where business_id = $N', 't'], [`select filter_values @> '{despensa}' from businesses where id = $N`, 't']],
     pagina: [/10(:00)? ?AM/i], no: [/Pregunta en la oficina/] },
   INMUEBLE: { cat: 'Bienes Raíces', sub: 'Apartamentos en renta', r: { acc: ['ITIN, sin seguro social', 'Section 8'], lic: true }, panel: true,
-    db: [['select itin, s8, pets from inm_settings where business_id = $N', 't|t|f'], [`select l.kind, l.status, m.kind from licenses l join business_members m on m.id = l.member_id where l.business_id = $N`, 'pa_corredor|review|owner'],
+    db: [['select itin, s8, pets from inm_settings where business_id = $N', 't|t|f'], [`select kind, status, member_id is null from licenses where business_id = $N`, 'pa_corredor|review|t'],
       [`select count(*) from queue_items where business_id = $N and queue = 'lic' and status = 'open'`, '1'], ['select count(*) from items where business_id = $N', '0']], no: [/Wyoming St ·|Alter St/] },
   DEALER: { cat: 'Venta de Autos', sub: 'Lote de autos usados', r: { fin: 'Sí, también con ITIN', trade: true, gar: true, fee: 100 }, panel: true,
     db: [['select fin, itin, trade, warranty_default, doc_fee_cents from dealer_settings where business_id = $N', 't|t|t|3|10000'], ['select count(*) from items where business_id = $N', '0']], no: [/Honda Civic|\$399/] },
@@ -90,7 +90,7 @@ async function una(br, k) {
     for (const [q, v] of x.db) { const r = sql(q.replace(/\$N/g, `'${id}'`)); if (r !== v) mal.push(`base: ${q.slice(0, 110)} → «${r}», se esperaba «${v}»`); }
     if (sql(`select category_attrs ? 'items' from businesses where id = '${id}'`) !== 'f') mal.push('base: lo que vende volvió al JSON category_attrs.items');
     if (Number(sql(`select count(*) from licenses where business_id = '${id}' and status = 'valid'`))) mal.push('base: una licencia nació verificada');
-    const pub = await ctx.newPage(); await pub.goto(B + '/n/' + id); await pub.waitForTimeout(1200); const t = (await pub.locator('body').innerText()).replace(/\u00ad/g, '').replace(/[ \u00a0]+/g, ' ');
+    const pub = await ctx.newPage(); await pub.goto(B + '/n/' + id); await pub.waitForTimeout(1200); if (x.abre) { await pub.getByText('Antes de ir', { exact: true }).first().click(); await pub.getByText(x.abre, { exact: true }).filter({ visible: true }).first().click(); await pub.waitForTimeout(300); } const t = (await pub.locator('body').innerText()).replace(/\u00ad/g, '').replace(/[ \u00a0]+/g, ' ');
     await foto(pub, '3-pagina');
     for (const re of x.pagina ?? []) if (!re.test(t)) mal.push(`página: falta ${re}`);
     for (const re of x.no ?? []) if (re.test(t)) mal.push(`página: dice ${re} («${t.match(re)[0].replace(/\s+/g, ' ')}»)`);

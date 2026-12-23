@@ -75,6 +75,7 @@ async function publicarBarberia(browser, { tel = telLibre(), nombre: dueno = 'Ma
   }
   if (await p.locator('[data-screen-label^="ONB-NEG-C1"]').count()) await p.getByText('Seguir', { exact: true }).last().click();
   await p.locator('[data-screen-label^="ONB-NEG-D1"]').first().waitFor({ timeout: 20000 });
+  await p.locator('[data-screen-label^="ONB-NEG-D1"] [role=checkbox]').first().click(); // 23 dic · nada viene marcado
   await p.locator('button, span, div').filter({ hasText: /^Seguir · / }).last().click();
   await p.locator('[data-screen-label^="ONB-NEG-E1"]').first().waitFor({ timeout: 20000 }); await p.waitForTimeout(300);
   const dir = p.getByPlaceholder('312 N Wyoming St'); if (await dir.count()) await dir.fill('412 N Wyoming St');

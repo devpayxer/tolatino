@@ -14,7 +14,7 @@ llenas, ves tu página tal como la verán los vecinos.
 3. **Lo propio:** las preguntas de tu categoría (cómo atiendes, si haces delivery, si tienes licencia…). Nada viene contestado: lo que
    contestas sale en tu página y queda puesto en «Tu herramienta» de tu panel. Lo que no sabes todavía se queda sin publicar.
 4. **Lo que vendes:** nada viene marcado. Marca lo que haces y pon tu precio con − y +; «Agregar otro» para lo que no está. Cada cosa
-   marcada queda en tu panel. En Inmuebles y en Venta de autos este paso no pide una lista: las casas y los carros se suben desde el panel.
+   marcada queda en tu panel. En Auto los servicios comunes sí vienen marcados: quedan en tu panel sin salir hasta que les pongas precio. En Inmuebles y en Venta de autos este paso no pide una lista: las casas y los carros se suben desde el panel.
 5. **Dónde y cuándo:** tu dirección (o hasta dónde vas si vas a domicilio) y tu horario.
 6. **Tu foto:** «Tomar foto» o «Elegir de tus fotos». La primera es la portada; toca otra para hacerla portada.
 7. **Publicar.** Sale enseguida en tu ciudad.
@@ -66,7 +66,7 @@ neighbors will see it.
 3. **What's specific to you:** your category's questions (how you serve, whether you deliver, whether you are licensed…). Nothing comes
    answered: what you answer shows on your page and is set in «Your tool» in your dashboard. What you don't know yet stays unpublished.
 4. **What you sell:** nothing comes checked. Check what you do and set your price with − and +; «Add another» for what isn't there. Each
-   checked item is kept in your dashboard. For Real estate and Car sales this step has no list: homes and cars are added from the dashboard.
+   checked item is kept in your dashboard. In Auto the common services do come checked: they stay in your dashboard, hidden until you set a price. For Real estate and Car sales this step has no list: homes and cars are added from the dashboard.
 5. **Where and when:** your address (or how far you go if you go to homes) and your hours.
 6. **Your photo:** «Take a photo» or «Choose from photos». The first is the cover; tap another to make it the cover.
 7. **Publish.** It goes live right away in your city.

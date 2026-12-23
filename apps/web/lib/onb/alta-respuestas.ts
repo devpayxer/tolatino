@@ -26,16 +26,15 @@ const cents = (v: unknown) => Math.round(Number(v) * 100);
 const lista = (v: unknown): string[] => (Array.isArray(v) ? v.map(String) : []);
 
 /* Una licencia que el dueño dice tener: nace «por verificar» (review) y abre su caso en la cola Licencias. Nunca «valid»: eso solo lo pone el equipo. */
-async function licenciaPorVerificar({ c, id, ciudad }: Ctx, kind: string, deLaPersona: boolean) {
+async function licenciaPorVerificar({ c, id, ciudad }: Ctx, kind: string) {
   await c.query(
     `with ins as (
-       insert into licenses (business_id, city_id, kind, title, can, cannot, issuer, registry_url, status, source, member_id)
-       select $1, $2, k.key, k.title, k.can, coalesce(k.cannot, '[]'::jsonb), k.issuer->>'es', k.registry_url, 'review', 'publica',
-              case when $4 then (select m.id from business_members m where m.business_id = $1 and m.kind = 'owner' limit 1) end
+       insert into licenses (business_id, city_id, kind, title, can, cannot, issuer, registry_url, status, source)
+       select $1, $2, k.key, k.title, k.can, coalesce(k.cannot, '[]'::jsonb), k.issuer->>'es', k.registry_url, 'review', 'publica'
          from license_kinds k where k.key = $3 and exists (select 1 from license_kind_categories kc join businesses b on b.category_id = kc.category_id where kc.kind = k.key and b.id = $1)
        on conflict do nothing returning id, business_id, city_id)
      insert into queue_items (queue, subject_kind, subject_id, business_id, city_id) select 'lic', 'license', id::text, business_id, city_id from ins`,
-    [id, ciudad, kind, deLaPersona]);
+    [id, ciudad, kind]);
 }
 
 async function autoTaller({ c, id, yo, r }: Ctx) {
@@ -57,8 +56,9 @@ async function noche({ c, id, yo, r }: Ctx) {
 }
 async function mercado({ c, id, yo, r }: Ctx) {
   const how = lista(r.how);
-  await c.query(`insert into delivery_settings (business_id, pickup, delivery, fee_cents, min_order_cents) values ($1, $2, $3, $4, $5) on conflict (business_id) do nothing`,
-    [id, how.includes("pickup"), how.includes("envio"), r.fee != null ? cents(r.fee) : 0, r.min != null ? cents(r.min) : 0]);
+  await c.query(`insert into delivery_settings (business_id, pickup, delivery) values ($1, $2, $3) on conflict (business_id) do nothing`, [id, how.includes("pickup"), how.includes("envio")]);
+  if (r.fee != null) await c.query(`update delivery_settings set fee_cents = $2 where business_id = $1`, [id, cents(r.fee)]);
+  if (r.min != null) await c.query(`update delivery_settings set min_order_cents = $2 where business_id = $1`, [id, cents(r.min)]);
   await c.query(`insert into retail_settings (business_id, ebt, cash, weighs_front, updated_by) values ($1, $2, false, $3, $4) on conflict (business_id) do nothing`, [id, r.ebt === true, r.lb === true, yo]);
   await c.query(`update businesses set category_attrs = jsonb_set(category_attrs, '{weighs_in_front}', to_jsonb($2::boolean)) where id = $1`, [id, r.lb === true]); // lo lee la tarjeta del buscador
   await recalcularFiltrosRetail(c, id);
@@ -87,7 +87,7 @@ async function ninos(x: Ctx) {
   if (E.length) van(await guardarNinos(c, id, { edad: [Math.min(...E.map((e) => e[0])), Math.max(...E.map((e) => e[1]))] }, yo));
   if (r.ccis !== undefined) van(await guardarNinos(c, id, { ccis: r.ccis === true }, yo));
   if (r.com !== undefined) van(await guardarNinos(c, id, { comidas: r.com === true }, yo));
-  if (r.lic === "si") await licenciaPorVerificar(x, "pa_dhs_childcare", false);
+  if (r.lic === "si") await licenciaPorVerificar(x, "pa_dhs_childcare");
   if (r.lic === "tramite") await c.query(`update insc_settings set license_pending = true where business_id = $1`, [id]);
   await recalcularFiltrosNinos(c, id);
 }
@@ -117,7 +117,7 @@ async function inmuebles(x: Ctx) {
     van(await guardarHerramientaInm(c, id, { itin: acc.includes("itin") }, yo));
     await recalcularFiltrosInm(c, id);
   }
-  if (r.lic === true) await licenciaPorVerificar(x, "pa_corredor", true); // es de la persona, no del negocio
+  if (r.lic === true) await licenciaPorVerificar(x, "pa_corredor"); // sin persona: es la que «Tus licencias» de Inmuebles enseña y deja completar
 }
 async function autos({ c, id, yo, r }: Ctx) {
   const h = await herramientaAutos(id, c);
@@ -138,4 +138,8 @@ const POR_CAT: Record<string, (x: Ctx) => Promise<void>> = {
 /* publicar() la llama una vez, con el negocio, su dueño y sus servicios ya creados. Belleza, Salud y Profesionales guardan lo suyo en publicar() (./destinos.ts). */
 export async function aplicarRespuestas(c: PoolClient, p: { cat: string; negocio: string; ciudad: string; actor: string; resp: Resp }) {
   await POR_CAT[p.cat]?.({ c, id: p.negocio, yo: p.actor, ciudad: p.ciudad, r: p.resp });
+  await c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, after)
+    select 'user', $1, 'alta.respuestas', 'business', $2, $3, jsonb_build_object('via', 'publica', 'categoria', $4::text, 'contesto', $5::jsonb,
+           'licencias', (select coalesce(jsonb_agg(l.kind order by l.kind), '[]'::jsonb) from licenses l where l.business_id = $2 and l.source = 'publica'))`,
+    [p.actor, p.negocio, p.ciudad, p.cat, JSON.stringify(Object.keys(p.resp).filter((k) => p.resp[k] != null))]);
 }

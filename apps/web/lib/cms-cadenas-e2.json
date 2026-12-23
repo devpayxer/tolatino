@@ -11878,6 +11878,7 @@
   {"id":"APP-FICHA-PRO.e2-2a2a8d5bdf5a","es":"Tarifa del gobierno (se paga aparte, a la agencia)","en":"Government fee (paid separately, to the agency)","max_len":80,"locked":false,"n":1,"donde":["app/(app)/n/[id]/Pro.tsx"]},
   {"id":"APP-FICHA-PRO.e2-34a7e02ffbb5","es":"LICENCIA","en":"LICENSE","max_len":40,"locked":false,"n":10,"donde":["app/(app)/n/[id]/Insc.tsx","app/(app)/n/[id]/Pro.tsx","app/(app)/n/[id]/Viaje.tsx","app/(app)/n/[id]/tramite/Tramite.tsx","app/(app)/vis/[num]/VisEstado.tsx","app/admin/Colas.tsx","app/admin/N360.tsx","app/panel/Visitas.tsx","lib/inmuebles-publico.ts"]},
   {"id":"APP-FICHA-PRO.e2-4185b2260ac6","es":"El mismo día","en":"Same day","max_len":40,"locked":false,"n":3,"donde":["app/(app)/n/[id]/Pro.tsx","app/panel/SaludPro.tsx"]},
+  {"id":"APP-FICHA-PRO.e2-48d964d52aaa","es":"Por verificar","en":"To be verified","max_len":40,"locked":false,"n":1,"donde":["app/(app)/n/[id]/Pro.tsx"]},
   {"id":"APP-FICHA-PRO.e2-4c546f4b8d2f","es":"¿Con quién?","en":"With whom?","max_len":40,"locked":false,"n":5,"donde":["app/(app)/n/[id]/Pro.tsx","app/(app)/n/[id]/Salud.tsx","app/(app)/n/[id]/Servicios.tsx","app/(app)/n/[id]/consulta/Consulta.tsx","app/(app)/n/[id]/tramite/Tramite.tsx"]},
   {"id":"APP-FICHA-PRO.e2-5145caf99840","es":"COTIZACIÓN","en":"QUOTE","max_len":40,"locked":false,"n":2,"donde":["app/(app)/n/[id]/Pro.tsx","lib/onb/cadenas.ts"]},
   {"id":"APP-FICHA-PRO.e2-55a5ec965f2b","es":"Verificada (de su equipo)","en":"Verified (team)","max_len":40,"locked":false,"n":1,"donde":["app/(app)/n/[id]/Pro.tsx"]},

@@ -47,7 +47,7 @@ export const own = (d: Borrador): Record<string, unknown> => (d.cat ? Fl.answers
 export const dichas = (d: Borrador): Record<string, unknown> => (d.cat ? Fl.dichas(d.cat, d.own, d) : {});
 /* Lo mismo, revisado por el servidor: cada valor tiene que ser uno de los que la pregunta ofrece (opción, dentro de su mínimo y su máximo, sí o no). Lo que no, queda sin
    contestar y el paso lo vuelve a pedir. */
-type Preg = { k: string; type: string; min?: number; max?: number; opts?: { v: string | number }[] };
+type Preg = { k: string; type: string; min?: number; max?: number; step?: number; opts?: { v: string | number }[] };
 export function limpiasC1(d: Borrador): Record<string, unknown> {
   const o = dichas(d), out: Record<string, unknown> = {};
   for (const q of (F(d)?.own.qs ?? []) as Preg[]) {
@@ -56,7 +56,7 @@ export function limpiasC1(d: Borrador): Record<string, unknown> {
     if (q.type === "yn") out[q.k] = v === true;
     else if (q.type === "chips") out[q.k] = Array.isArray(v) ? [...new Set(v.map(de).filter((x) => x !== undefined))] : [];
     else if (q.type === "opt" || q.type === "one") out[q.k] = v == null ? null : de(v) ?? null;
-    else { const n = typeof v === "number" ? v : NaN; out[q.k] = Number.isInteger(n) && n >= (q.min ?? 0) && n <= (q.max ?? 99) ? n : null; }
+    else { const n = typeof v === "number" ? v : NaN; out[q.k] = Number.isInteger(n) && n >= (q.min ?? 0) && n <= (q.max ?? 99) && (n - (q.min ?? 0)) % (q.step ?? 1) === 0 ? n : null; }
   }
   return out;
 }
@@ -117,7 +117,7 @@ export function status(d: Borrador, es: boolean, days: Dia[], t: ReturnType<type
   return { k: "closed", l: E2("Cerrado", "Closed"), n: (E2("ABRE ", "OPENS ") + nx).toUpperCase(), s: E2("Cerrado · abre ", "Closed · opens ") + nx, c: "var(--tl-danger)", dot: "var(--tl-danger)" };
 }
 
-export type Fila = { key: string; n: [string, string]; u: string; dur: number; lo: number; hi: number; p: number; on: boolean; m?: [string, string]; praw?: string | null; flag?: boolean; alt?: number | null; cust?: 1 };
+export type Fila = { key: string; n: [string, string]; u: string; dur: number; lo: number; hi: number; p: number; on: boolean; m?: [string, string]; praw?: string | null; flag?: boolean; alt?: number | null; cust?: 1; bind?: string; oc?: 1 };
 /* E-1 · Lo que el Catálogo tiene para el alta de Auto (subcategorías con perfil y sus sugeridos): Publica lo pide al elegir Auto (sugeridosAuto). En el
    servidor no hay copia: publicar() vuelve a leer las plantillas. */
 let AUTO: AutoAlta | null = null;

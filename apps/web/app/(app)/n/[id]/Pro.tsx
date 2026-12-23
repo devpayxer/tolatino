@@ -160,7 +160,7 @@ export function PrHoja({ v }: { v: Pr }) {
 export function PrResumen({ v, desk, onAll }: { v: Pr; desk: boolean; onAll?: () => void }) {
   const { E2, pp, es, nm } = v;
   const facts: [string, string, string][] = v.legal ? [
-    ["law", E2("LICENCIA", "LICENSE"), pp.lic ? nm(pp.lic.titulo) : pp.gente.some((p) => p.lic) ? E2("Verificada (de su equipo)", "Verified (team)") : E2("No declaró licencia", "No license declared")],
+    ["law", E2("LICENCIA", "LICENSE"), pp.lic ? nm(pp.lic.titulo) : pp.gente.some((p) => p.lic) ? E2("Verificada (de su equipo)", "Verified (team)") : pp.licRev ? E2("Por verificar", "To be verified") : E2("No declaró licencia", "No license declared")],
     ...(pp.cant ? [["ban", E2("NO PUEDE", "CANNOT"), nm(pp.cant)] as [string, string, string]] : []),
     ["language", E2("IDIOMAS", "LANGUAGES"), pp.langs.map((l) => (LANG(es)[l] ?? l)).join(" · ")],
     ["card", E2("PAGO", "PAYMENT"), `${E2("En la oficina", "At the office")}${pp.h.plan ? E2(" · plan de pagos", " · payment plan") : ""}`],

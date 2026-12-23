@@ -44,6 +44,7 @@ const seguir = async (p) => { const b = p.locator('button:has-text("Seguir"), sp
   await p.getByText('Seguir', { exact: true }).last().click(); await p.waitForTimeout(900);
   console.log('paso:', p.url());
   await p.screenshot({ path: OUT + 'p3-d1.png' });
+  await p.locator('[data-screen-label^="ONB-NEG-D1"] [role=checkbox]').first().click(); // 23 dic · nada viene marcado
   await p.locator('button, span, div').filter({ hasText: /^Seguir · / }).last().click(); await p.waitForTimeout(900);
   console.log('paso:', p.url());
   const dir = p.getByPlaceholder('312 N Wyoming St'); if (await dir.count()) await dir.fill('412 N Wyoming St');

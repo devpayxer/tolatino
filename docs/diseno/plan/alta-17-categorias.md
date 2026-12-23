@@ -6,6 +6,7 @@ código). «Ahora» lo comprueba `pruebas/e2e/alta-respuestas.cjs`, que hace las
 
 **En todas:** ninguna pregunta viene contestada (salvo la zona de Hogar, 10 millas, que decide su carril) y en «Lo que vendes» nada viene marcado ni con precio.
 Antes, lo marcado no creaba ningún artículo (0 filas en 16 de 17); ahora cada cosa marcada es un artículo de su panel, y sin precio queda oculta.
+En Auto (y en cada categoría cuando se encienda su catálogo) los servicios sugeridos sí vienen marcados: nacen ocultos y sin precio, así que no se publican.
 
 ## NEG-AUTO · Auto
 

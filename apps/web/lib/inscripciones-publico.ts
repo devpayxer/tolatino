@@ -22,7 +22,7 @@ export type InscPublica = {
   how: { presencial: boolean; linea: boolean; hibrido: boolean; esp: boolean };
   ninos: { cuidado: boolean; edad: [number, number] | null; lic: LicNinos; libres: number; semana: number | null; ccis: boolean; comidas: boolean; ext: boolean; noche: boolean;
     transporte: boolean; medicaid: boolean; espera: number | null; recibe: boolean; casa: boolean } | null;
-  dep: { memb: boolean; liga: boolean; contrato: number; salir: number; inscripcion: number; guarderia: boolean; hasta: string | null; sueltos: boolean } | null;
+  dep: { memb: boolean; liga: boolean; contrato: number; salir: number; inscripcion: number | null; guarderia: boolean; hasta: string | null; sueltos: boolean } | null;
   booking: boolean; // inscribirse en la app (4ee): solo Pro
 };
 

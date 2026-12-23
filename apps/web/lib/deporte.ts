@@ -29,7 +29,7 @@ export async function herramientaDeporte(negocio: string, c: Q = db()): Promise<
   const T = temp ? (await c.query<{ team: boolean }>(`select coalesce((svc_attrs->>'team')::boolean, false) as team from items where id = $1`, [temp.id])).rows[0] : null;
   return {
     kind, memb: esMembresia(kind), liga: esLiga(kind),
-    contrato: b.con ?? 0, salir: b.cxl ?? 0, inscripcion: b.ins ?? 0, guarderia: b.guard ?? fv.includes("guarderia"), esp: b.esp ?? fv.includes("esp"),
+    contrato: b.con ?? 0, salir: b.cxl ?? 0, inscripcion: b.ins, guarderia: b.guard ?? fv.includes("guarderia"), esp: b.esp ?? fv.includes("esp"),
     mes: mes ? { id: mes.id, cents: mes.cents, g1: mes.g1 } : null, dia: dia ? { id: dia.id, cents: dia.cents } : null,
     temporada: temp ? { id: temp.id, cents: temp.cents, dep: temp.mat, team: !!T?.team, sem: temp.sem, grupo: g ? { id: g.id, libres: g.libres, inicio: g.inicio } : null } : null,
     hasta: b.hasta, sueltos: b.sueltos ?? fv.includes("sueltos"), cancha: cancha ? { id: cancha.id, cents: cancha.cents } : null, edu, hoy: edu?.hoy ?? hoyEn(),
@@ -121,7 +121,7 @@ export async function recalcularFiltrosDeporte(c: Q, negocio: string) {
   if (h.memb) {
     tj.eta = !h.contrato ? { es: "Sin contrato · cancela cuando quieras", en: "No contract · cancel any time" }
       : { es: `Contrato de ${h.contrato} meses · cancelar antes ${h.salir ? `cuesta ${usdD(h.salir)}` : "no cuesta"}`, en: `${h.contrato}-month contract · early cancellation ${h.salir ? `costs ${usdD(h.salir)}` : "is free"}` };
-    if (h.mes) tj.fee = { es: `${usdD(h.mes.cents)} al mes · ${h.inscripcion ? `inscripción ${usdD(h.inscripcion)}` : "sin cuota de inscripción"}`, en: `${usdD(h.mes.cents)} a month · ${h.inscripcion ? `signup ${usdD(h.inscripcion)}` : "no signup fee"}` };
+    if (h.mes) tj.fee = { es: `${usdD(h.mes.cents)} al mes${h.inscripcion == null ? "" : h.inscripcion ? ` · inscripción ${usdD(h.inscripcion)}` : " · sin cuota de inscripción"}`, en: `${usdD(h.mes.cents)} a month${h.inscripcion == null ? "" : h.inscripcion ? ` · signup ${usdD(h.inscripcion)}` : " · no signup fee"}` };
   } else if (h.liga && h.temporada) {
     const t = h.temporada, l = t.grupo?.libres ?? 0, quien = (es: boolean) => (t.team ? (es ? "equipos" : "teams") : (es ? "jugadores" : "players"));
     tj.eta = !t.grupo || !l ? { es: "Liga llena · lista de espera", en: "League full · waitlist" }

@@ -8,22 +8,25 @@ import "server-only";
 import type { PoolClient } from "pg";
 import { editorDe } from "@/lib/modulos-editor";
 import { kindsDe } from "@/lib/catalogo-kinds";
+import { limpiarOficio } from "@/lib/oficios";
 import { AltaCatNo, verMotor } from "./alta-catalogo";
 
-export type FilaAlta = { n: [string, string]; u: string; p: number; dur: number; desc: string; cust: boolean };
+export type FilaAlta = { n: [string, string]; u: string; p: number; dur: number; desc: string; cust: boolean; bind?: string; oc?: boolean };
 type Forma = { k: string; forma?: string; a?: Record<string, unknown> };
 /* La unidad de la lista del alta → la forma de cobrar del motor de su categoría: la del mismo nombre si su motor la tiene (lib/cobro), o la que aquí se dice. Una unidad
    sin ninguna no se adivina: la fila nace oculta. */
 const OTRA: Record<string, Forma> = { // «categoría unidad»
-  "NEG-NOCHE fijo": { k: "cover" }, "NEG-NOCHE gratis": { k: "lista", a: { until: 660 } },
+  "NEG-NOCHE gratis": { k: "lista", a: { until: 660 } },
   "NEG-FIESTA desde": { k: "cotiza" },
   "NEG-SALUD fijo": { k: "proc" }, "NEG-SALUD desde": { k: "proc" },
   "NEG-PRO desde": { k: "cotiza" },
   "NEG-TRANS u": { k: "caja" }, "NEG-TRANS desde": { k: "cotiza" },
-  "NEG-DEPORTE dia": { k: "clase" },
-  "NEG-FE don": { k: "clase", forma: "don" }, "NEG-FE desde": { k: "fijo", forma: "tot" },
+  "NEG-DEPORTE dia": { k: "clase" }, "NEG-DEPORTE hora": { k: "hora", a: { per_field: true } }, // la cancha se cobra por la cancha, no por persona
+  "NEG-FE don": { k: "clase", forma: "don" }, // «desde» no: el motor solo tiene el precio total por escrito, y un «desde» no lo es
 };
-const formaDe = (cat: string, u: string): Forma | undefined => OTRA[`${cat} ${u}`] ?? (cat !== "NEG-FE" && kindsDe(cat).includes(u) ? { k: u } : undefined);
+/* La entrada de Noche sigue siempre al cover de «Esta noche»: solo es entrada la de la lista, nunca lo que él agrega con otro precio. «oc» en la lista del alta = le falta
+   un dato para cobrarse bien (cuántas mesas): nace oculta. */
+const formaDe = (cat: string, it: FilaAlta): Forma | undefined => { const u = it.u; return it.oc ? undefined : cat === "NEG-NOCHE" && u === "fijo" ? (it.bind === "cover" ? { k: "cover" } : undefined) : OTRA[`${cat} ${u}`] ?? (cat !== "NEG-FE" && kindsDe(cat).includes(u) ? { k: u } : undefined); };
 type Fila = { mod: "svc" | "menu" | "shop"; name: { es: string; en: string }; descr: { es: string; en: string }; cents: number; dur: number | null; desde: boolean; k: string | null; a: Record<string, unknown>; unit: string; sk: string | null; sell: boolean };
 
 /* Qué fila sale de cada cosa marcada (pura: la prueban las pruebas de una pieza). */
@@ -34,12 +37,16 @@ export function filasDeLista(cat: string, its: readonly FilaAlta[], resp: Record
     const base = { name: { es: it.n[0].slice(0, 60), en: it.cust ? "" : it.n[1].slice(0, 60) }, descr: { es: it.desc, en: "" }, desde: it.u === "desde" };
     if (ed) { // plato o producto
       const lb = it.u === "lb";
-      return { ...base, mod: ed, cents, dur: null, k: null, a: {}, unit: lb ? "lb" : "u", sk: ed === "shop" ? (lb ? "peso" : "unid") : null, sell: cents > 0 };
+      return { ...base, mod: ed, cents, dur: null, k: null, a: {}, unit: lb ? "lb" : "u", sk: ed === "shop" ? (lb ? "peso" : "unid") : null, sell: cents > 0 && ["u", "fijo", "lb"].includes(it.u) }; // «desde», por día o al mes: el pedido lo cobraría como precio cerrado
     }
-    const f = formaDe(cat, it.u), svc = { ...base, mod: "svc" as const, cents, dur: Math.max(5, Math.min(480, it.dur || 30)), unit: "u", sk: null };
+    const f = formaDe(cat, it), svc = { ...base, mod: "svc" as const, cents, dur: Math.max(5, Math.min(480, it.dur || 30)), unit: "u", sk: null };
     const a = { ...(f?.a ?? {}), ...(cat === "NEG-DEPORTE" && resp.g1 === true && (it.u === "mes" || it.u === "dia") ? { g1: true } : {}) };
+    if (cat === "NEG-HOGAR") { // su motor es el de los oficios
+      const h = f ? limpiarOficio("hogar", { k: f.k, cents, dur: svc.dur, a: {} }) : null;
+      return h?.ok && cents > 0 ? { ...svc, k: h.v.k, a: h.v.a as Record<string, unknown>, sell: true } : { ...svc, k: null, a: {}, sell: false };
+    }
     const v = f ? verMotor(cat, f.k, a as never, f.forma ?? null)?.(cents) : null;
-    if (!v || !v.ok) return { ...svc, desde: false, k: null, a: {}, sell: false };
+    if (!v || !v.ok) return { ...svc, k: null, a: {}, sell: false };
     return { ...svc, k: v.k, a: v.a as Record<string, unknown>, cents, sell: cents > 0 };
   });
 }

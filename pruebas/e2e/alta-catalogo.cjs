@@ -183,9 +183,9 @@ const entrarEsc = async (br, tel) => {
     ok(sql(`select count(*) from items i where i.id = ${cu} and (${VP.PRODUCTO_MERCADO_VIVO('i')})`) === '1', 'con precio lo propio también sale');
     await c2.close();
 
-    // ── 4 · Una categoría apagada (Belleza) sigue EXACTAMENTE como hoy: la lista de datos.ts y el JSON ──
+    // ── 4 · Una categoría apagada (Belleza) usa la lista de datos.ts; desde el 23 dic lo marcado son filas de su panel, no un JSON ──
     const bb = await publicarBarberia(br); negocios.push(bb.id);
-    ok(sql(`select (jsonb_array_length(category_attrs->'items') > 0)::text from businesses where id = '${bb.id}'`) === 'true' && sql(`select count(*) from items where business_id = '${bb.id}' and template_id is not null`) === '0', 'Belleza (apagada): category_attrs.items y ninguna fila de plantilla');
+    ok(sql(`select (category_attrs ? 'items')::text from businesses where id = '${bb.id}'`) === 'false' && sql(`select count(*) || '|' || count(template_id) || '|' || count(*) filter (where sell) from items where business_id = '${bb.id}'`) === '1|0|0', 'Belleza (apagada): lo marcado es una fila de su panel, sin plantilla, y sin precio no se vende; nada en el JSON');
 
     // ── 5 · Escritorio: el paso de sugeridos (otra cuenta, sin publicar) y el panel con «Pon el precio» ──
     const e = await br.newContext(ESC); await medios(e); const q = await e.newPage();
