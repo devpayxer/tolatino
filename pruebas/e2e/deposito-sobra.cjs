@@ -126,6 +126,8 @@ const hace = (num, h) => sql(`set session_replication_role = replica; update ope
     await barrido('depositoSobra'); ok([g, p].every((n) => sobra(n) === '5000' && salio(n) === '0|0'), 'en disputa: espera');
     sql(`update disputes set status = 'won' where operation_id = ${deOp(g)}; update disputes set status = 'lost' where operation_id = ${deOp(p)}`); await barrido('depositoSobra'); await barrido('depositoSobra');
     ok(salio(g) === '1|5000' && salio(p) === '0|0', 'la gana el negocio: vuelve; la gana el cliente: el banco ya se lo devolvió, no sale otra vez');
+    const pq = cita(H.id, 'hogar', gratis, 0, { k: 'pres', dep: 5000 }); await aprobar(H, pq, false); disputa(pq); sql(`update disputes set status = 'accepted', amount_cents = 1500 where operation_id = ${deOp(pq)}`); await cerrar(H, pq); await barrido('depositoSobra');
+    ok(sobra(pq) === '5000' && salio(pq) === '1|3500', `una disputa perdida de $15 solo descuenta esos $15: vuelven $35 (${salio(pq)})`);
     const lee = async (n) => { await c.goto(B + `/cita/${n}`); await c.waitForLoadState('networkidle'); return (await c.locator('body').innerText()).replace(/\s+/g, ' '); }, [tg, tp] = [await lee(g), await lee(p)];
     ok(/Volvió a tu tarjeta|Depósito devuelto/.test(tg) && !/Vuelve a tu tarjeta/.test(tg) && !/(Vuelve|Volvió) a tu tarjeta/.test(tp), 'Tu cita solo dice «volvió» cuando salió, y con la disputa que ganó el cliente no promete nada');
 

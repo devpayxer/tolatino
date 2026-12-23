@@ -375,7 +375,7 @@ export async function citaPaso(negocio: string, numero: string, paso: PasoCita, 
       if (paso === "empezar") {
         if (d !== "in") return ya;
         // Un servicio con estimado (diagnóstico, visita, «desde», se cotiza…) no empieza sin el OK del cliente (4d).
-        const k = (await c.query<{ k: string | null }>(`select svc_kind as k from items where id = $1::bigint`, [enteroONulo(o.det?.svcId)])).rows[0]?.k;
+        const k = (o.det as { k?: string } | null)?.k ?? (await c.query<{ k: string | null }>(`select svc_kind as k from items where id = $1::bigint`, [enteroONulo(o.det?.svcId)])).rows[0]?.k; // la forma que se copió al reservar
         if (conEstimado(rubro, k)) return no("Primero manda el estimado: nada se hace sin su OK.", "Send the estimate first: nothing is done without their OK.");
         await pasa("work", "started");
         if (rubro === "auto") despues = async () => { await avisarCliente(numero, "cita_trabajando", {}, { unaVez: `cita_trabajando:${o.id}` }); };
@@ -383,7 +383,7 @@ export async function citaPaso(negocio: string, numero: string, paso: PasoCita, 
       }
       if (paso === "listo") { if (!["in", "work"].includes(d)) return ya;
         // H-1a · Reservada sin decir la medida o las horas: el cliente solo vio el mínimo. Sin un estimado contestado no hay precio que cerrar.
-        if (sinMedida(o.det) && !(await c.query(`select 1 from estimates where operation_id = $1::bigint and status = 'answered'`, [o.id])).rowCount) return no("Primero manda el estimado: tu cliente reservó sin saber la medida.", "Send the estimate first: your customer booked without knowing the size.");
+        if (sinMedida(o.det) && !(await c.query(`select 1 from estimates where operation_id = $1::bigint and status = 'answered'`, [o.id])).rowCount) return no("Primero manda el estimado: la medida de esta cita está por confirmar.", "Send the estimate first: the size for this booking is still to be confirmed.");
         await pasa("ready", "ready"); despues = async () => { await avisarCliente(numero, autoDom ? "cita_listo_dom" : rubro === "auto" ? "cita_listo_auto" : "cita_listo"); }; return { ok: true }; }
       if (paso === "entregado") {
         const falta = d === "ready" ? await depositoPendiente(c, o.id) : null;

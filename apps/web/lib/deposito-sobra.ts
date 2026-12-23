@@ -13,13 +13,15 @@ import { usd as money } from "./dinero-comun";
 const COBRADOS = ["deposit", "estimate", "extra"];
 /* Con «o» = operations. Una parte fallida suelta su llave con «~fallida-»: esa ya la tiene el equipo de dinero con su alerta y no se repite sola. */
 const FALTA = `o.kind = 'appointment' and o.status = 'done' and o.status_detail = 'done' and o.surplus_cents > 0
-  and o.surplus_cents > coalesce((select sum(r.amount_cents) from refunds r join payments p on p.id = r.payment_id where p.operation_id = o.id and split_part(r.idem_key, '~fallida-', 1) = 'dsb-' || o.id::text || '-p' || p.id::text), 0)
+  and o.surplus_cents - coalesce((select sum(d.amount_cents) from disputes d join payments p on p.id = d.payment_id where p.operation_id = o.id and p.kind in ('deposit', 'estimate', 'extra') and d.status in ('lost', 'accepted')), 0) > coalesce((select sum(r.amount_cents) from refunds r join payments p on p.id = r.payment_id where p.operation_id = o.id and split_part(r.idem_key, '~fallida-', 1) = 'dsb-' || o.id::text || '-p' || p.id::text), 0)
   and not exists (select 1 from refunds r join payments p on p.id = r.payment_id where p.operation_id = o.id and r.status = 'pending')
-  and not exists (select 1 from disputes d join payments p on p.id = d.payment_id where p.operation_id = o.id and d.status <> 'won')`;
+  and not exists (select 1 from disputes d join payments p on p.id = d.payment_id where p.operation_id = o.id and d.status in ('needs_response', 'under_review'))`;
+/* Lo que una disputa perdida (o aceptada) ya le devolvió el banco: se descuenta de la sobra, para que no salga dos veces ni se pierda lo que nadie disputó. */
+export const PERDIDO = `coalesce((select sum(d.amount_cents) from disputes d join payments p on p.id = d.payment_id where p.operation_id = o.id and p.kind in ('deposit', 'estimate', 'extra') and d.status in ('lost', 'accepted')), 0)::int`;
 
 export async function devolverSobra(opId: string): Promise<void> {
   const o = (await txAcceso({ sistema: "deposito-sobra" }, (c) => c.query<{ sobra: number; libre: number; ya: number }>(
-    `select o.surplus_cents as sobra,
+    `select o.surplus_cents - ${PERDIDO} as sobra,
             coalesce((select sum(p.amount_cents - p.refunded_cents) from payments p where p.operation_id = o.id and p.kind = any($2::text[]) and p.status in ('captured', 'partially_refunded')), 0)::int as libre,
             coalesce((select sum(r.amount_cents) from refunds r join payments p on p.id = r.payment_id where p.operation_id = o.id and r.idem_key = 'dsb-' || o.id::text || '-p' || p.id::text), 0)::int as ya
        from operations o where o.id = $1::bigint and ${FALTA}`, [opId, COBRADOS]))).rows[0];

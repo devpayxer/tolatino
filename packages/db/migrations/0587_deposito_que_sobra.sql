@@ -45,7 +45,7 @@ insert into notif_templates (key, grp, pref, sms, sms_mode, push, push_private, 
   ('cita_cerrada_sola', 'tx', null, false, 'sin_push', true, false, 'cliente', false, null, '{"es":"Tu visita quedó cerrada","en":"Your visit is closed"}',
     '{"es":"Tu visita del {dia} con {negocio} se cerró porque ya estaba terminada y nadie dijo lo contrario. Ábrela si algo no quedó bien.","en":"Your {dia} visit with {negocio} was closed because it was already done and nobody said otherwise. Open it if something is not right."}'),
   ('biz_cita_cerrada_sola', 'biz', null, false, 'sin_push', true, false, 'negocio', false, 'citas', '{"es":"Una visita se cerró sola","en":"A visit closed on its own"}',
-    '{"es":"La visita de {cliente} del {dia} estaba lista y se cerró sola. Ábrela para anotar cómo te pagó.","en":"The {dia} visit with {cliente} was ready and closed on its own. Open it to note how they paid."}'),
+    '{"es":"La visita de {cliente} del {dia} estaba lista y se cerró sola. Si te pagó en persona, ábrela para anotar cómo.","en":"The {dia} visit with {cliente} was ready and closed on its own. If they paid you in person, open it to note how."}'),
   ('biz_cita_trabajo', 'biz', null, false, 'sin_push', true, false, 'negocio', false, 'citas', '{"es":"¿Ya terminaste?","en":"Are you done?"}',
     '{"es":"La visita de {cliente} del {dia} sigue abierta. Si ya terminaste, márcala «Lista».","en":"The {dia} visit with {cliente} is still open. If you are done, mark it “Ready”."}')
 on conflict (key) do nothing;

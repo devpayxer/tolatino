@@ -27,11 +27,11 @@ export function loQueSobraVuelve({ existsSync, falla, sinComent, archivos, readF
     if (/\bset\b[^`]*\bsurplus_cents\s*=/.test(sinComent(f))) falla(G, f, 0, "la sobra la escribe solo la base, al cerrar");
   // (2b) lo que vuelve por la rebaja tampoco cuenta lo que ya va en camino, y ninguna pantalla dice «volvió» sin leer lo que salió
   if (!/agreed_due_cents = least\([\s\S]*?- coalesce\(\(select sum\(r\.amount_cents\)[^`]*?r\.status = 'pending'\), 0\)\)\)::integer/.test(sinComent(A))) falla(G, A, 0, "la rebaja descuenta lo que ya va en camino");
-  if (!/r\.status = 'done'\s+and \(r\.idem_key like 'dsb-'/.test(t[E]) || !/v\.perdida \? volvio :/.test(t[E]) || !/\["pending", "change_proposed", "confirmed"\]\.includes\(o\.status\)/.test(t[E])) falla(G, E, 0, "lo que «volvió» sale de las devoluciones hechas; una cancelada o una disputa perdida no prometen nada");
+  if (!/r\.status = 'done'\s+and \(r\.idem_key like 'dsb-'/.test(t[E]) || !/\+ v\.due - v\.perdido\)/.test(t[E]) || !/\["pending", "change_proposed", "confirmed"\]\.includes\(o\.status\)/.test(t[E])) falla(G, E, 0, "lo que «volvió» sale de las devoluciones hechas; una cancelada o una disputa perdida no prometen nada");
   // (3)
   const dv = fn(D, "devolverSobra"), fal = t[D].slice(t[D].indexOf("const FALTA"), t[D].indexOf("export async function devolverSobra"));
   if (!/Math\.min\(o\.sobra, o\.ya \+ Math\.max\(0, o\.libre\)\)/.test(dv) || !/devolverOperacion\(\{[^}]*idem: `dsb-\$\{opId\}`/.test(dv)) falla(G, D, 0, "devolverSobra: por devolverOperacion, con la llave de la cita y nunca más de lo que queda cobrado");
-  if (!/r\.status = 'pending'/.test(fal) || !/from disputes d [^`]*d\.status <> 'won'/.test(fal) || !/split_part\(r\.idem_key, '~fallida-', 1\)/.test(fal) || (t[D].match(/\$\{FALTA\}/g) ?? []).length < 3) falla(G, D, 0, "la sobra espera a la devolución en camino y a la disputa, y una que Stripe rechazó no se repite sola");
+  if (!/r\.status = 'pending'/.test(fal) || !/from disputes d [^`]*d\.status in \('needs_response', 'under_review'\)/.test(fal) || !/split_part\(r\.idem_key, '~fallida-', 1\)/.test(fal) || (t[D].match(/\$\{FALTA\}/g) ?? []).length < 3 || !/surplus_cents - \$\{PERDIDO\} as sobra/.test(dv)) falla(G, D, 0, "la sobra espera a la devolución en camino y a la disputa, y una que Stripe rechazó no se repite sola");
   // (4)
   if (!orden(fn(E, "cobrarLiquidacion"), "await devolverRebaja(opId)", "await devolverSobra(opId)", ".length) return")) falla(G, E, 0, "cobrarLiquidacion devuelve la sobra aunque no quede nada por cobrar");
   if (!/"depositoSobra", async \(\) => \(await import\("\.\/deposito-sobra"\)\)\.barrerSobras\(\)/.test(t[B])) falla(G, B, 0, "el barrido termina las que se cortaron a la mitad");

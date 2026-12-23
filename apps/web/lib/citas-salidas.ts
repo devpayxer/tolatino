@@ -228,7 +228,7 @@ async function cerrarLista(a: Avisos, x: { id: string; number: string; biz: stri
     return true;
   });
   if (!cerro) return;
-  await cobrarLiquidacion(x.id);
+  await cobrarLiquidacion(x.id).catch((e) => console.error(`[visita lista] ${x.number}: ${String((e as Error)?.message ?? e).slice(0, 200)}`)); // el barrido lo reintenta; los avisos salen igual
   await a.cliente(x.number, "cita_cerrada_sola", {}, { unaVez: `cita_cerrada_sola:${x.id}` });
   await a.negocio(x.number, "biz_cita_cerrada_sola", {}, { unaVez: `biz_cita_cerrada_sola:${x.id}` });
 }
