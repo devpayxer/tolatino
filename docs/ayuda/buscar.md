@@ -1,6 +1,6 @@
 # Buscar · Search
 
-_Pantallas: APP-BUSCAR (explorar, sugerencias, resultados, platos y servicios, sin resultados, voz; el desplegable del encabezado en escritorio con su micrófono y la ciudad). Versión: 19 nov 2026. Audiencia: vecino. Tema: explorar._
+_Pantallas: APP-BUSCAR (explorar, sugerencias, resultados, platos y servicios, sin resultados, voz; el desplegable del encabezado en escritorio con su micrófono y la ciudad). Versión: 23 dic 2026. Audiencia: vecino. Tema: explorar._
 
 ## Qué hace
 Busca negocios en tu ciudad escribiendo como hablas. Entiende lo que importa y lo convierte en filtros: «abierto
@@ -26,6 +26,17 @@ ahora», «sin cita», «con delivery», «24 horas», «a domicilio», «que ac
 | No encontramos nada | «No encontramos «…» en Hazleton» y categorías para probar | Probar otra palabra o una categoría. |
 | Pide el aviso sin haber entrado | Le lleva a **Entra** y vuelve a la búsqueda | Entrar. |
 | El navegador no permite la voz | «Tu navegador no permite buscar con la voz.» | Escribir. |
+
+## Cuenta tu problema de la casa
+- Escribe lo que pasa, como lo dirías: «se me tapó el fregadero», «gotea el techo», «no prende la luz», «no enfría la nevera», «cortar la grama». Sale **el
+  oficio** que lo resuelve (Destape de drenajes, Techos, Electricista…) y los negocios de tu ciudad que lo hacen, aunque no digan esas palabras. Vale con
+  faltas y sin acentos, y en inglés.
+- **Si en tu ciudad aún no hay ese oficio**, lo dice con su nombre. Si otro también lo hace (Plomería por Destape), te enseña esos negocios. **Avísame cuando
+  haya** te avisa una vez cuando llegue uno.
+- **Si es peligroso** (huele a gas, chispas, humo, algo quemado o la alarma de monóxido), lo primero que ves es la línea del 911, con **Llamar al 911** y
+  **Emergencia en casa**, que lo manda a los negocios Pro 24/7. Los oficios van debajo.
+- Si hablas del carro («techo de carro», «luz de freno»), de tus dientes o de otra cosa, busca como siempre. Si lo que escribes ya lo ofrece un negocio de otra
+  categoría, sale ese negocio.
 
 ## Empleos, casas y carros, y buscar con la voz
 - **Empleos:** si lo que buscas es un puesto («cocinero», «empleo», «trabajo»), salen las vacantes de tu ciudad. **Avísame de nuevas vacantes** te
@@ -119,6 +130,17 @@ typing mistakes («barveria» → barbería).
 | We found nothing | «We found no «…» in Hazleton» and categories to try | Try another word or a category. |
 | Asks for the alert without being signed in | It takes them to **Sign in** and returns to the search | Sign in. |
 | The browser does not allow voice | «Your browser does not support voice search.» | Type. |
+
+### Tell us your home problem
+- Type what is wrong, the way you would say it: «my sink is clogged», «the roof is leaking», «lights won't turn on», «fridge not cooling», «mow my lawn». You get
+  **the trade** that fixes it (Drain & sewer, Roofing, Electrician…) and the businesses in your city that do it, even if they do not use those words. Typing
+  mistakes are fine, and it works in Spanish too.
+- **If your city does not have that trade yet**, it says so by name. If another trade also does it (Plumbing for a clogged drain), you see those businesses.
+  **Notify me when there is one** tells you once when one arrives.
+- **If it is dangerous** (gas smell, sparks, smoke, something burning or the carbon monoxide alarm), the first thing you see is the 911 line, with **Call 911** and
+  **Home emergency**, which goes to the Pro 24/7 businesses. The trades come below.
+- If you mean your car («car roof», «brake light»), your teeth or something else, search works as always. If a business in another category already offers what you
+  typed, you see that business.
 
 ### Jobs, homes and cars, and voice search
 - **Jobs:** if what you search is a position («cook», «job», «work»), the openings in your city appear. **Notify me of new jobs** tells you once

@@ -17,6 +17,7 @@ import { dinero } from "@/lib/evt-comun";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { TarjetaNegocio } from "../TarjetaNegocio";
 import { useVoz } from "./voz";
+import { Peligro } from "./Peligro";
 import { fotoFondo } from "@tolatino/ui";
 
 type N = "Icon" | "Tag" | "Button" | "SearchPanel" | "SearchResultRow" | "EventCard";
@@ -202,6 +203,7 @@ export function Desplegable({ lang, ancla, ciudad, lugar, ph, phTodo, cat, onClo
   const sugerencias = sug && (
     <div className="grid grid-cols-[minmax(0,1fr)_316px]">
       <div className="max-h-[520px] overflow-y-auto px-2.5 pb-3.5 pt-2.5">
+        {sug.peligro && <div className="pb-2.5"><Peligro p={sug.peligro} es={es} ir={ir} /></div>}
         {sug.intenciones.length > 0 && (
           <div className="flex flex-wrap items-center gap-1.5 px-2.5 pb-1.5 pt-2">
             <span className="mr-0.5 font-mono text-[9.5px] font-extrabold tracking-[0.14em] text-ink/60">{E2("ENTENDIMOS", "WE UNDERSTOOD")}</span>
