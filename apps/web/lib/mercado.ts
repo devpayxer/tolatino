@@ -1,3 +1,4 @@
+import { VE_LA_CASA } from "./lugar-pedido";
 import "server-only";
 import { diasEspeciales, rangosDia } from "./dias-especiales";
 import type { PoolClient } from "pg";
@@ -143,7 +144,9 @@ export async function crearPedidoMercado(userId: string, p: MercIn, entorno: str
   const modo = p.modo === "delivery" ? "delivery" : "pickup", sub = ["call", "similar", "no"].includes(p.sub) ? p.sub : "call";
   const dia = p.dia === "man" ? "man" : "hoy", hora = String(p.hora ?? "");
   if (!/^\d{2}:\d{2}$/.test(hora)) return no("Elige la hora.", "Pick the time.");
-  const nota = typeof p.nota === "string" ? p.nota.replace(/[\u0000-\u001F]/g, " ").trim().slice(0, 200) : "";
+  const nG = notaLinea(p.nota); // la nota general, con la misma regla que la de cada línea
+  if (!nG.ok) return no(nG.msg.es, nG.msg.en);
+  const nota = nG.nota ?? "";
   const notas: (string | null)[] = [];
   for (const [n, l] of lineas.entries()) { const x = notaLinea(l?.nota); if (!x.ok) return { ...no(x.msg.es, x.msg.en), opciones: { linea: n, item: String(l?.item ?? "") } }; notas.push(x.nota); }
   const conTarjeta = p.pago?.tipo === "tarjeta";
@@ -279,7 +282,7 @@ export async function crearPedidoMercado(userId: string, p: MercIn, entorno: str
        values ($1, 'market_order', $2, $3, $4, 'pending', 'sent', $5, ($6::date + make_interval(mins => $7::int)) at time zone $8, ($6::date + make_interval(mins => $7::int)) at time zone $8,
                nullif($9, ''), $10, $11, $12, $13, now() + interval '10 minutes', $14, $15, $16, $17::jsonb, $18, $19, $20, $21::bigint, $22, $23::bigint, $24::bigint, $25::jsonb) returning id::text`,
       [num, b.city, b.id, userId, modo, fecha, min, b.tz, nota, subt, tax, est, ret?.ok ? "app" : "local", b.plan === "pro" ? null : b.mes, p.clave, entorno !== "produccion",
-        JSON.stringify({ sub, est_cents: est, hold_est_cents: ret?.ok ? retener : 0, ...(modo === "delivery" ? { to, window_end: hm(min + 60), ...(RD ? { avisosDrive: { aceptoEn: new Date().toISOString() } } : {}) } : { address: b.address }) }), envio,
+        JSON.stringify({ sub, est_cents: est, hold_est_cents: ret?.ok ? retener : 0, ...(modo === "delivery" ? { to, window_end: hm(min + 60), ...(RD ? { avisosDrive: { aceptoEn: new Date().toISOString() } } : {}) } : {}) }), envio,
         ret?.ok ? K.servicio : 0, ret?.ok ? K.pequeno : 0, ret?.ok ? RC.regla : null,
         // 9al-5 · alcohol EN EL INSERT (un update después choca con operations_alcohol_vendedor y operations_alcohol_edad), con la licencia, la regla y lo que
         // suma por clase (congelado: no retroactivo).
@@ -496,7 +499,7 @@ export async function vistaMercado(numero: string, filtro: { userId?: string; ne
   await vencerMercado({ numero });
   const o = (await db().query<{ id: string; status: string; detail: string | null; mode: string; cuando: string; det: Record<string, unknown>; bid: string; bname: string; addr: string | null; alConfirmar: boolean; tel: string | null; pay: string; nota: string | null; resp: string | null }>(
     `select o.id::text, o.status, o.status_detail as detail, o.mode, ${ISO("o.scheduled_at")} as cuando, o.details as det,
-            b.id as bid, b.name as bname, case when b.works_from_home and o.status not in ('confirmed', 'done') then null else b.address end as addr, (b.works_from_home and b.address is not null and o.status not in ('confirmed', 'done')) as "alConfirmar", b.phone as tel, o.pay_mode as pay, o.customer_note as nota, ${ISO("o.respond_by")} as resp
+            b.id as bid, b.name as bname, case when b.works_from_home and not ${VE_LA_CASA("o")} then null else b.address end as addr, (b.works_from_home and b.address is not null and o.status not in ('confirmed', 'done')) as "alConfirmar", b.phone as tel, o.pay_mode as pay, o.customer_note as nota, ${ISO("o.respond_by")} as resp
        from operations o join businesses b on b.id = o.business_id join cities ci on ci.id = o.city_id
       where o.number = $1 and o.kind = 'market_order' and ($2::uuid is null or o.user_id = $2::uuid) and ($3::text is null or o.business_id = $3)`, [numero, filtro.userId ?? null, filtro.negocio ?? null])).rows[0];
   if (!o) return null;
@@ -514,7 +517,7 @@ export async function vistaMercado(numero: string, filtro: { userId?: string; ne
   return {
     numero, st: o.status, detalle: o.detail, modo: o.mode, cuando: o.cuando, win: (o.det.window_end as string) ?? null, negocio: { id: o.bid, nombre: o.bname, dir: o.addr ?? "", alConfirmar: !!o.alConfirmar, tel: o.tel },
     lineas: L.map(({ ops0, ...x }) => { const opc = opcionesDeLinea(ops0); return { ...x, ops: opc.map((z) => z.o.es), opc }; }), props: P, t: tt, local: o.pay !== "app", sub: String(o.det.sub ?? "call"),
-    nota: o.nota, aprobado: !!o.det.approved_at || !!o.det.settled_at, vence: o.status === "pending" ? o.resp : null, eventos: E,
+    nota: filtro.equipo ? null : o.nota, aprobado: !!o.det.approved_at || !!o.det.settled_at, vence: o.status === "pending" ? o.resp : null, eventos: E,
     okMas: o.det.ok_mas != null && !o.det.ok_mas_no && tt.mas > 0 ? tt.mas : null, noMas: !!o.det.ok_mas_no, reparto,
   };
 }

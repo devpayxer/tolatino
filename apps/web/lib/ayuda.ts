@@ -184,7 +184,7 @@ export async function reponerEn(c: import("pg").PoolClient, x: { numero: string;
   if (!sel.length) return no("No encontramos esos platos en el pedido.", "We could not find those dishes in the order.") as NoA;
   const num = (await c.query<{ n: string }>(`select nextval('operations_order_seq')::text as n`)).rows[0]!.n;
   const delivery = h.mode === "delivery" && !!h.det?.to;
-  const det = delivery ? { to: h.det.to, drop: h.det.drop ?? null, repone: x.numero } : { pickupNote: h.det?.pickupNote ?? null, address: h.det?.address ?? null, repone: x.numero };
+  const det = delivery ? { to: h.det.to, drop: h.det.drop ?? null, repone: x.numero } : { pickupNote: h.det?.pickupNote ?? null, repone: x.numero };
   const nuevo = (await c.query<{ id: string }>(
     `insert into operations (number, kind, city_id, business_id, user_id, status, stage, mode, ready_at, customer_note, subtotal_cents, tax_cents, total_cents, pay_mode, respond_by,
                              confirmed_at, answered_at, free_quota_month, client_key, is_test, details, delivery_cents, tip_cents)

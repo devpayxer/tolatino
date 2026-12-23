@@ -1,3 +1,5 @@
+import { notaLinea } from "./nota-linea";
+import { VE_LA_CASA } from "./lugar-pedido";
 import "server-only";
 import { type Acceso, ponerAcceso, qAcceso, txAcceso } from "./acceso-db";
 import { sinParte, textoParte, textoParteFuera } from "./partes-vivas";
@@ -138,6 +140,7 @@ export async function pedirEvp(userId: string, negocio: string, f: EvpIn, entorn
   if (!UUID.test(String(f?.clave)) || !YMD.test(String(f?.fecha))) return no("Revisa tu solicitud y vuelve a intentarlo.", "Check your request and try again.");
   const nota = limpio(f.nota, 300);
   if (TEL.test(nota)) return no("Por seguridad, sin teléfonos en la nota. Para hablar con el restaurante usa Mensajes.", "For safety, no phone numbers in the note. To talk to the restaurant use Messages.");
+  const nx = notaLinea(nota, 300); if (!nx.ok) return nx; // tampoco correos ni enlaces
   const m = Math.round(Number(f.m)), horas = Math.round(Number(f.horas)), p = Math.round(Number(f.personas));
   if (!HORAS_EVP.includes(m)) return no("Elige la hora.", "Pick the time.", { fecha: true });
   if (!DURACIONES.includes(horas)) return no("Elige cuánto dura.", "Pick how long it lasts.");
@@ -697,7 +700,7 @@ export async function evpVista(userId: string, numero: string): Promise<EvpVista
     db().query<{ at: number; kind: string; note: Bi | null }>(`select (extract(epoch from at) * 1000)::float8 as at, kind, note from operation_events where operation_id = $1::bigint order by id`, [o.id]),
     db().query<{ kind: string; nota: string; at: number }>(`select kind, note as nota, (extract(epoch from created_at) * 1000)::float8 as at from private_event_asks where operation_id = $1::bigint order by id`, [o.id]),
     qAcceso<{ foto: string | null; dir: string | null; alConfirmar: boolean; tel: string | null; lat: number | null; lng: number | null; marca: string | null; l4: string | null; resena: boolean }>({ usuario: userId },
-      `select b.logo_url as foto, case when b.works_from_home and o.status not in ('confirmed', 'done') then null else b.address end as dir, (b.works_from_home and b.address is not null and o.status not in ('confirmed', 'done')) as "alConfirmar", b.phone as tel, st_y((case when o.status in ('confirmed', 'done') then b.geo else b.geo_publico end)::geometry) as lat, st_x((case when o.status in ('confirmed', 'done') then b.geo else b.geo_publico end)::geometry) as lng,
+      `select b.logo_url as foto, case when b.works_from_home and not ${VE_LA_CASA("o")} then null else b.address end as dir, (b.works_from_home and b.address is not null and o.status not in ('confirmed', 'done')) as "alConfirmar", b.phone as tel, st_y((case when ${VE_LA_CASA("o")} then b.geo else b.geo_publico end)::geometry) as lat, st_x((case when ${VE_LA_CASA("o")} then b.geo else b.geo_publico end)::geometry) as lng,
               (select p.card_brand from payments p where p.operation_id = $2::bigint and p.kind = 'deposit') as marca, (select p.card_last4 from payments p where p.operation_id = $2::bigint and p.kind = 'deposit') as l4,
               exists (select 1 from reviews r where r.operation_id = $2::bigint) as resena from businesses b join operations o on o.id = $2::bigint where b.id = $1`, [o.biz, o.id]),
     db().query<{ nombre: string; tel4: string }>(`select coalesce(nullif(trim(coalesce(first_name, '') || ' ' || coalesce(last_name, '')), ''), '') as nombre, right(phone, 4) as tel4 from users where id = $1`, [userId]),
