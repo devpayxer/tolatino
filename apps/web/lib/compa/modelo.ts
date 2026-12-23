@@ -22,12 +22,13 @@ export type Entrada = {
   /* AJ · «foto»: la segunda opinión de las fotos públicas (lib/fotos-segunda-opinion.ts), por esta misma interfaz, con su propio tope. */
   /* AO · «anfitrion»: la respuesta de una voz de la casa en la Comunidad (lib/compa/anfitriones.ts), por esta misma interfaz, con su propio tope. */
   /* AO 5b · «anfitrion_noticia»: el resumen de una nota de una fuente (lib/compa/noticias.ts), SOLO con su título y su descripción; mismo tope propio. */
-  uso: Uso | "foto" | "anfitrion" | "anfitrion_noticia"; modelo: string; lang: Lang; sistema: string;
+  /* C-6 · «carta»: leer una foto de la carta de un negocio (lib/compa/carta-lectura.ts), por esta misma interfaz, con su propio tope del día. */
+  uso: Uso | "foto" | "anfitrion" | "anfitrion_noticia" | "carta"; modelo: string; lang: Lang; sistema: string;
   datos: Record<string, unknown>; trozos: TrozoModelo[]; mensajes: MensajeModelo[];
   maxTokens: number; esperaMs: number;
   esquema?: Record<string, unknown>;   // 7g · el esquema de salida del uso (sin él, ESQUEMA: vecino, panel y respuestas automáticas)
   /* AJ · Una imagen (solo la segunda opinión de una foto PÚBLICA, ya reducida a 640 px en JPEG; nunca una foto privada: lo revisa
-     lib/fotos-segunda-opinion.ts y el guardián fotosRevisionPrivacidad). Va antes de los bloques de datos. */
+     lib/fotos-segunda-opinion.ts y el guardián fotosRevisionPrivacidad; o la foto de la carta que el propio negocio mandó a leer, C-6). Va antes de los bloques de datos. */
   imagen?: { tipo: "image/jpeg"; base64: string };
 };
 export type UsoTokens = { entrada: number; cacheLeida: number; cacheEscrita: number; salida: number };

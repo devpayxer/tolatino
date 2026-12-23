@@ -1,3 +1,4 @@
+import { filtroDieta } from "@/lib/dieta";
 import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
 import { textosT } from "@/lib/cms";
@@ -25,7 +26,7 @@ const FILTRABLES = new Set(["open", "near", "ver", "dlv", "pk", "walk", "casa", 
 // Filtros rápidos según la categoría dominante (prototipo QK).
 const RAPIDOS: Record<string, string[]> = { "NEG-FOOD": ["dlv", "pk"], "NEG-BELL": ["walk", "casa"], "NEG-SALUD": ["medicaid", "medicare", "sinseg", "esp"], "NEG-HOGAR": ["h24", "casa"], "NEG-AUTO": ["walk", "h24"], "NEG-NOCHE": ["free"], "NEG-PRO": ["esp"], "NEG-INMUEBLE": ["sinssn"], "NEG-MERC": ["ebt", "dlv", "pk"] };
 
-type SP = { q?: string; cat?: string; f?: string; orden?: string; p?: string; tab?: string; vc?: string; ef?: string; ic?: string; io?: string };
+type SP = { q?: string; cat?: string; f?: string; orden?: string; p?: string; tab?: string; vc?: string; ef?: string; ic?: string; io?: string; id?: string };
 
 /* Quita una frase de la búsqueda («barbería abierta ahora» − «abierta ahora»): así se quita una intención. */
 function sinFrase(q: string, frase: string) {
@@ -83,6 +84,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
   const [VAC, alertaVac] = await Promise.all([(await import("@/lib/jobs")).vacantesBuscar(CIUDAD, q, 3), u ? (await import("@/lib/alertas")).tieneAlertaVacantes(u.id, CIUDAD) : Promise.resolve(false)]);
   // 9t · Platos y servicios (prototipo it / il): 4 en «Todo»; en su pestaña hasta 40, con el filtro por categoría (ic) y «Precio más bajo» (io).
   const icCat = tab === "itm" ? cats.find((c) => c.slug === sp.ic)?.id ?? null : null, ioPrecio = tab === "itm" && sp.io === "price";
+  const idDieta = tab === "itm" ? [...new Set(String(sp.id ?? "").split(","))].filter((x) => filtroDieta(x)) : []; // C-6, pieza 2 · los filtros de dieta
   // 24 nov (fallo visto por el fundador): mientras se escribe, la última palabra cuenta como inicio («arro» → arroz) y la sugerencia promete
   // «38 negocios»; al buscar se exigía la palabra entera y salía «No encontramos». Si la búsqueda exacta no trae nada, se completa la última
   // palabra igual que la sugerencia: el resultado nunca dice menos de lo que la sugerencia prometió (guardián buscarCumpleLaSugerencia).
@@ -91,7 +93,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
     sugerirCatalogo(E, CIUDAD, catSel?.id ?? null),
     u && E.grupos.length && !catSel ? buscarVecinos(u.id, CIUDAD, tsq(E.grupos, true, vivo), tab === "vec" ? String(sp.vc ?? "") || null : null, tab === "vec" ? 10 : 2) : null,
     E.grupos.length && !catSel ? buscarEventos(tsq(E.grupos, true, vivo), loc, tab === "evt" ? ef : "all", u?.id ?? null, es, tab === "evt" ? 40 : 4) : null,
-    platos(E, { punto: loc, cat: catSel?.id ?? null, filtro: icCat, orden: ioPrecio ? "price" : "rel", limite: tab === "itm" ? 40 : 4, userId: u?.id ?? null, vivo }),
+    platos(E, { punto: loc, cat: catSel?.id ?? null, filtro: icCat, dieta: idDieta, orden: ioPrecio ? "price" : "rel", limite: tab === "itm" ? 40 : 4, userId: u?.id ?? null, vivo }),
   ]);
   const cuentaPlatos = (p: { cats: Record<string, number> }) => Object.values(p.cats).reduce((a, b) => a + b, 0);
   // En este orden (como Amazon o DoorDash): la palabra exacta; si nada, completar la última; si nada, corregir las faltas («aroz» → arroz), exacta y
@@ -176,6 +178,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
         eventos: EV && EV.total ? { total: EV.total, f: ef, items: EV.items } : null,
         platos: PL.total || Object.keys(PL.cats).length ? {
           total: nPlatos, ic: icCat ? sp.ic! : null, precio: ioPrecio,
+          dieta: idDieta, dietas: PL.dietas.filter((x) => !idDieta.includes(x)).length || idDieta.length ? [...new Set([...idDieta, ...PL.dietas])] : [],
           cats: Object.entries(PL.cats).map(([id, n]) => ({ slug: catDe(id)?.slug ?? "", l: catDe(id)?.label ?? id, n })).filter((x) => x.slug).sort((a, b) => b.n - a.n),
           items: PL.items.map((x) => filaPlato(x, E, es)),
         } : null,

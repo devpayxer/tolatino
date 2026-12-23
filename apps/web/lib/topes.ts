@@ -29,6 +29,8 @@ export type Scope = "errores" | "errores_dev" | "errores_ip" | "errores_descarta
   | "avisos_vivo"
   // 23 dic (A-2) · conexiones al panel en vivo por persona (/api/panel/vivo; ventana de 10 min, como «vivo»)
   | "panel_vivo"
+  // 23 dic (C-6) · fotos de la carta que sube una persona de un negocio (ventana de 10 min: topes_purgar la guarda eso)
+  | "carta_subir"
   // 14 dic (Seguridad · S-08) · constancias RAMP subidas por persona y por hora (ventana de una hora; topes_purgar la guarda 70 min, 0451)
   | "ramp_subir";
 const clave = (k: string) => huella(`tope:${k}`).slice(0, 40);
