@@ -793,6 +793,8 @@ const guardianes = {
       "apps/web/app/(app)/reserva/[num]/Estado.tsx": ["rsv_ok", "rsv_hoy"], "apps/web/app/(app)/n/[id]/reservar/Detalles.tsx": ["rsv_ok", "rsv_hoy"],
       "apps/web/app/(app)/CiudadSelector.tsx": ["ciudad_abierta"], "apps/web/lib/textos-fijas.ts": ["ciudad_abierta"], "apps/web/lib/textos-acceso.ts": ["ciudad_abierta"],
       "apps/web/app/panel/Equipo.tsx": ["equipo_invitado"], "apps/web/app/panel/acciones-equipo.ts": ["equipo_invitado"],
+      // CTA-2 · Pasar un negocio: a quien lo recibe le llega el enlace (lib/sms/codigo.ts › smsTraspaso).
+      "apps/web/app/(app)/cuenta/ajustes/negocio/[id]/pasar/Pasar.tsx": ["traspaso_invitacion"],
       // 9n-2 · «Pedir reseña» en un pedido entregado: el cliente recibe «¿Cómo estuvo?» (campana y, si no abre la app, SMS).
       "apps/web/app/panel/Pedidos.tsx": ["resena_pedir"],
       "apps/web/lib/textos.ts": ["foto_rep_quitada", "foto_rep_queda"], "apps/web/app/panel/Menu.tsx": ["biz_quedan_pocos"], "apps/web/app/(app)/n/[id]/apartar/Apartar.tsx": ["lay_listo", "lay_pronto"], 

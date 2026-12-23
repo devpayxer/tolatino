@@ -130,6 +130,7 @@
    "adm9w9b",
    "a2-ui-panel",
    "adm-auto-cat",
+   "borrar-y-pasar",
    "cat-abierto-precio",
    "cita-total-final",
    "ciudad2",
@@ -576,9 +577,9 @@
    "plantilla-producto",
    "prd2-comida-ui",
    "rsvpanel",
+   "traspaso-regla",
    "veh-base",
-   "vi-auto-dom",
-   "traspaso-regla"
+   "vi-auto-dom"
   ]
  ],
  "seg": {
@@ -979,6 +980,7 @@
   "barr": 3,
   "belleza-catalogo": 60,
   "belleza-sin-cambios": 60,
+  "borrar-y-pasar": 60,
   "cat-abierto-base": 60,
   "cat-abierto-motor": 60,
   "cat-abierto-precio": 60,
@@ -1117,6 +1119,7 @@
   "tarjeta-hoja": 60,
   "traslado-ui": 120,
   "traslado": 60,
+  "traspaso-regla": 60,
   "veh-base": 60,
   "veh-mios-ui": 60,
   "veh-mios": 60,
@@ -1130,7 +1133,6 @@
   "visita-cambiar": 60,
   "vivo-cierre": 60,
   "vivo-motores": 60,
-  "traspaso-regla": 60,
   "vivo-regla": 60,
   "zona-al-elegir": 60
  }
