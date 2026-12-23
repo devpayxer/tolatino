@@ -15,6 +15,7 @@ import { noCambiaTxt, paginaCambiar } from "@/lib/cambio-cita";
 import { EstimadoCliente, type PagoEst } from "./EstimadoCliente";
 import { reciboLocal } from "@/lib/pago-local";
 import { abrirComoLlegar } from "@/lib/como-llegar";
+import { queLlevar } from "@/lib/salud-compat";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { cantidadTexto } from "@/lib/oficios-texto";
 import { fotoFondo } from "@tolatino/ui";
@@ -127,9 +128,9 @@ export function Estado({ c, yo, es, cambio, pago = null, franja = null }: { fran
   // Doctores (4j): el seguro manda en los textos; nada se cobra en la app.
   const sal = c.salud;
   if (sal) {
-    H.pend = ["clock", "bg-pro/[.18]", "var(--tl-pro-ink)", E2("Solicitud enviada", "Request sent"), E2(`Revisan tu seguro y confirman en unos ${mins}. No se ha cobrado nada.`, `They check your insurance and confirm in about ${mins}. Nothing has been charged.`), E2("PENDIENTE DE CONFIRMAR", "WAITING FOR CONFIRMATION"), "bg-pro/20", "var(--tl-pro-ink)"];
+    H.pend = ["clock", "bg-pro/[.18]", "var(--tl-pro-ink)", E2("Solicitud enviada", "Request sent"), sal.acepta ? E2(`Revisan tu seguro y confirman en unos ${mins}. No se ha cobrado nada.`, `They check your insurance and confirm in about ${mins}. Nothing has been charged.`) : E2(`El consultorio confirma en unos ${mins}. No se ha cobrado nada.`, `The clinic confirms in about ${mins}. Nothing has been charged.`), E2("PENDIENTE DE CONFIRMAR", "WAITING FOR CONFIRMATION"), "bg-pro/20", "var(--tl-pro-ink)"];
     if (sal.seg) H.pend = ["warning", "bg-pro/[.18]", "var(--tl-pro-ink)", E2("No aceptan tu seguro", "They do not take your insurance"), E2(`La hora sigue guardada${sal.segHasta ? ` hasta las ${sal.segHasta}` : ` ${horasTxt(sal.segH, true)}`}. Puedes seguir con el precio sin seguro o buscar otro consultorio.`, `Your time is held${sal.segHasta ? ` until ${sal.segHasta}` : ` ${horasTxt(sal.segH, false)}`}. You can continue at the uninsured price or find another clinic.`), E2("NO ACEPTAN TU SEGURO", "INSURANCE NOT ACCEPTED"), "bg-pro/20", "var(--tl-pro-ink)"];
-    H.ok = ["check", "bg-signal/[.18]", "var(--tl-open-text)", E2("Cita confirmada", "Visit confirmed"), `${cap(diaL)}${E2(" a las ", " at ")}${horaL(c.m)}. ${sal.acepta ? E2("Aceptaron tu seguro. ", "They took your insurance. ") : ""}${sal.tele ? E2("Escríbele al consultorio en Mensajes para acordar el enlace del video.", "Message the office to agree on the video link.") : E2("Llega 15 minutos antes con tu tarjeta del seguro y una identificación.", "Arrive 15 minutes early with your insurance card and an ID.")}`, E2("CONFIRMADA", "CONFIRMED"), "bg-signal/20", "var(--tl-open-text)"];
+    H.ok = ["check", "bg-signal/[.18]", "var(--tl-open-text)", E2("Cita confirmada", "Visit confirmed"), `${cap(diaL)}${E2(" a las ", " at ")}${horaL(c.m)}. ${sal.acepta ? E2("Aceptaron tu seguro. ", "They took your insurance. ") : ""}${queLlevar({ tele: sal.tele, seguro: sal.acepta, sinid: sal.sinid }, es)}`, E2("CONFIRMADA", "CONFIRMED"), "bg-signal/20", "var(--tl-open-text)"];
     H.done = ["check", "bg-signal/[.18]", "var(--tl-open-text)", E2("Cita terminada", "Visit done"), `${cap(diaL)}${E2(" con ", " with ")}${withL}. ${E2("Pagaste en la consulta.", "You paid at the visit.")}`, E2("TERMINADA", "DONE"), "bg-signal/20", "var(--tl-open-text)"];
   }
   // Profesionales (4l): la consulta; nada se cobra en la app.

@@ -12,6 +12,7 @@ import { evento } from "@/lib/eventos";
 import { ACEPTABLES, aceptarEn, contextoAceptar } from "@/lib/legal";
 import { altaAuto, AltaAutoNo, datosAlta, loQueSigue } from "@/lib/onb/alta-auto";
 import { asegurarTarifa } from "@/lib/tarifa";
+import { nacerSalud } from "@/lib/salud-pro";
 import { altaCatalogo, AltaCatNo, catalogoOn, datosAltaCat, sigueCatalogo, siguePermiso } from "@/lib/onb/alta-catalogo";
 import { CHIP_ESP, zonaAuto, type Sigue } from "@/lib/onb/alta-auto-comun";
 import { SERVICIOS_CONTADOS } from "@/lib/visible-publico";
@@ -224,6 +225,7 @@ export async function publicar(dIn: Borrador): Promise<RespPublicar> {
         op === "home" || autoCasa, zona, tel,
         (dv.tags ?? []) as string[], ((dv.amen ?? []) as string[]).filter((x) => !(auto && Object.hasOwn(CHIP_ESP, x))).map(claveAmenidad), Object.keys(dv.mods ?? {}), JSON.stringify(attrs)]);
     await asegurarTarifa(c, slug); // Auto y Hogar, con o sin catálogo encendido: su tarifa por hora nace guardada (la de fábrica); otra categoría, nada
+    if (d.cat === "NEG-SALUD") await nacerSalud(c, slug, me.id, (dv.tool ?? null) as Parameters<typeof nacerSalud>[3]); // DO-1 · sus seguros y su precio sin seguro
     // 9dd-6 (BP) · Quien cocina en casa aceptó la línea «cumplo las leyes de comida de mi estado»: queda en la auditoría (solo inserción), con el negocio.
     if (cocinaCasa(d)) await c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, after) values ('user', $1, 'negocio.leyes_comida', 'business', $2, $3, $4::jsonb)`,
       [me.id, slug, loc.ciudad, JSON.stringify({ linea: "cumplo las leyes de comida de mi estado", via: "publica" })]);
