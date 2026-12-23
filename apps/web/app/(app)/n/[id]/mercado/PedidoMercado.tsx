@@ -42,6 +42,7 @@ export function PedidoMercado({ o, es, yo, pago }: { o: OpcionesMerc; es: boolea
   // Porción C (regla 13b) · La clave va con el monto que se mandó (como en el pago de comida, Pagar.tsx): el reintento del banco manda la misma; si el monto cambió, sale una
   // clave nueva y se manda la anterior, para que el servidor suelte la verificación que quedó con el monto viejo.
   const intento = useRef<{ clave: string; total: number | null }>({ clave: "", total: null });
+  const sinRespuesta = useRef<string[]>([]); // las claves enviadas que nadie contestó (sin señal): el servidor mira si alguna ya es un pedido
   if (!intento.current.clave) intento.current.clave = uuid();
   // 9al-8 · Alcohol (plan alcohol §4.2): la edad se pide aquí (la fecha vive solo mientras se escribe), se paga con tarjeta y el rechazo de la base se dice con su
   // motivo. Todo detrás de las banderas del servidor: sin alcohol vendible no hay productos 21+ que pedir y esta parte no sale.
@@ -85,7 +86,10 @@ export function PedidoMercado({ o, es, yo, pago }: { o: OpcionesMerc; es: boolea
     let anterior: string | undefined;
     if (intento.current.total !== null && intento.current.total !== monto) { anterior = intento.current.clave; intento.current = { clave: uuid(), total: monto }; }
     else intento.current.total = monto;
-    const r = await enviarMercado({ negocio: o.negocio.id, clave: intento.current.clave, ...(anterior ? { anterior } : {}), visto: { envio, total, retener }, lineas: lineas.map((x) => x.l), modo, sub, nota, dia, hora, pago: local ? { tipo: "local" } : { tipo: "tarjeta", pm: tarjeta?.pm }, direccion: o.dir?.id ?? null, ...(conAlcohol && vigenteE !== true && fechaParaEnviar(fechaN) ? { edad: fechaParaEnviar(fechaN)! } : {}), regla: o.cargos.regla })
+    const clave = intento.current.clave, anteriores = sinRespuesta.current.filter((x) => x !== clave).slice(-5);
+    sinRespuesta.current = [...anteriores, clave];
+    const r = await enviarMercado({ negocio: o.negocio.id, clave, ...(anterior ? { anterior } : {}), ...(anteriores.length ? { anteriores } : {}), visto: { envio, total, retener }, lineas: lineas.map((x) => x.l), modo, sub, nota, dia, hora, pago: local ? { tipo: "local" } : { tipo: "tarjeta", pm: tarjeta?.pm }, direccion: o.dir?.id ?? null, ...(conAlcohol && vigenteE !== true && fechaParaEnviar(fechaN) ? { edad: fechaParaEnviar(fechaN)! } : {}), regla: o.cargos.regla })
+      .then((x) => { sinRespuesta.current = []; return x; })
       .catch(() => ({ ok: false as const, msg: { es: "No se pudo enviar. Revisa tu conexión.", en: "Could not send. Check your connection." } }));
     if (r.ok) { guardarCarritoMerc(null); router.push(`/mercado/${r.numero}`); return; }
     if ("entrar" in r && r.entrar) { router.push(`/entrar?volver=${encodeURIComponent(`/n/${o.negocio.id}/mercado`)}`); return; }

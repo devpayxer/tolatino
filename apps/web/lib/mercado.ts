@@ -1,7 +1,7 @@
 import "server-only";
 import { diasEspeciales, rangosDia } from "./dias-especiales";
 import type { PoolClient } from "pg";
-import { comisionDeRegla, registrarRetencion, retenerPedido, soltarRetencion, soltarSuelta, soltarVerificacionVieja, SWEEP, tarjetaDe, vendedorDeOperacion, type Retenida } from "./cobros";
+import { comisionDeRegla, registrarRetencion, retenerPedido, soltarRetencion, soltarSuelta, pedidoDeOtroIntento, soltarVerificacionVieja, SWEEP, tarjetaDe, vendedorDeOperacion, type Retenida } from "./cobros";
 import { alcoholOkSql, datoPublico, decidirAlcohol, decisionDeOperacion, edadAlPedir, errorAlcohol, esAlcoholSql, VENTA_NEGOCIO_SQL } from "./alcohol-venta";
 import type { MotivoAlcohol } from "./alcohol-comun";
 import { sinSoltarCliente, soltadaO, vistaSoltada, type Soltada, type SoltadaVista } from "./devolucion-cancelar";
@@ -129,6 +129,7 @@ export type MercIn = { negocio: string; clave: string; lineas: MercLineaIn[]; mo
   // Porción C (regla 13b) · Lo que la pantalla enseñó: el envío, el total y lo que se retiene con tarjeta (el total más el 10 % de lo que va por peso). Solo se COMPARA; lo
   // que se cobra lo calcula el servidor. Una app de antes no lo manda (sin el campo) y sigue como siempre; si viene, tiene que ser exacto.
   visto?: VistoMerc;
+  anteriores?: string[];  // las claves de los envíos que se quedaron sin respuesta: si uno ya es un pedido, se va a ese
   anterior?: string;      // la clave del intento anterior cuando el monto cambió (la pantalla manda otra clave): su verificación del banco se suelta
   regla: string | null;   // BO · qué regla de cargos vio en pantalla (null = la de fábrica); ningún monto. Con tarjeta es obligatoria (falta = no se cobra)
   edad?: string };        // 9al-5 · la fecha de nacimiento, SOLO «AAAA-MM-DD», cuando la respuesta pidió la edad (edad: true). No se guarda (F3)
@@ -164,6 +165,9 @@ export async function crearPedidoMercado(userId: string, p: MercIn, entorno: str
     await c.query(`select pg_advisory_xact_lock(hashtext('pedido:' || $1))`, [p.negocio]);
     const ya = (await c.query<{ number: string }>(`select number from operations where user_id = $1 and client_key = $2`, [userId, p.clave])).rows[0];
     if (ya) { await c.query("rollback"); return { ok: true, numero: ya.number }; }
+    // 23 dic · Un envío anterior que se quedó sin respuesta (sin señal) sí pudo ser un pedido: si lo fue, la persona va a ese; nunca nace un segundo con otro monto.
+    const antes = await pedidoDeOtroIntento(c, userId, p.clave, p.anteriores);
+    if (antes) { await c.query("rollback"); return { ok: true, numero: antes }; }
     // Regla 13b · El monto cambió y la pantalla manda otra clave: lo que el banco verificó para el intento anterior se suelta (como en comida, lib/pedir.ts).
     if (typeof p.anterior === "string" && UUID.test(p.anterior) && p.anterior !== p.clave) await soltarVerificacionVieja(c, userId, p.anterior);
     const pend = (await c.query<{ n: number }>(`select count(*)::int as n from operations where user_id = $1 and kind = 'market_order' and status = 'pending'`, [userId])).rows[0]!.n;

@@ -224,6 +224,10 @@ const pedidosDe = async (u) => Number((await q1(`select count(*)::int as n from 
     r = await PEDIR.crearPedido(U2, base(k3, P3, { anterior: k1 }), 'pruebas');   // «anterior» = la clave de un pedido que YA existe
     ok((await q1(`select p.status from payments p where p.stripe_payment_intent = $1`, [PI2])).status === 'held', 'una clave anterior que ya es un pedido no suelta nada (su retención sigue)');
     const PI4 = r.verificar?.pi;
+    // 23 dic · El primer envío SÍ fue un pedido y su respuesta se perdió (sin señal); la persona cambia el monto y envía con otra clave: va a ese pedido, sin otro ni otra retención.
+    const cuantos = async () => (await q1(`select (select count(*) from operations where user_id = $1::uuid)::int as o, (select count(*) from payment_actions where user_id = $1::uuid)::int as a`, [U2]));
+    const cu0 = await cuantos(); r = await PEDIR.crearPedido(U2, base(crypto.randomUUID(), P3, { anterior: k2, anteriores: ['no-es-clave', k1, k2] }), 'pruebas'); const cu1 = await cuantos();
+    ok(r.ok && r.numero === o3.number && cu1.o === cu0.o && cu1.a === cu0.a, `comida: el envío sin respuesta ya era un pedido: se va a ese (${r.numero ?? r.msg?.es}), sin otro pedido ni otra retención`);
     r = await PEDIR.crearPedido(U2, base(k3, P3, { anterior: k2 }), 'pruebas');
     const s3 = await pa(PI3);
     ok(s3.status === 'soltada' && s3.sim === 'canceled', `la clave anterior sin pedido: su verificación (${money(P3.total)}) se suelta al enviar con la nueva (${s3.status}, ${s3.sim})`);
@@ -268,6 +272,10 @@ const pedidosDe = async (u) => Number((await q1(`select count(*)::int as n from 
     await q(`update items set price_cents = 600 where id = $1::bigint`, [CARNE]);
     const rv2 = await pideM(kv2, { anterior: kv1 });
     ok(!rv2.ok && rv2.verificar?.pi && rv2.verificar.pi !== rv1.verificar?.pi && await accion(kv1) === 'soltada' && await accion(kv2) === 'pendiente', '…con otro monto y otra clave: la verificación vieja se suelta y el banco pide la nueva', { rv2, v: await accion(kv1) });
+    if (om) { // 23 dic · lo mismo en el mercado: el envío sin respuesta (km) ya era un pedido
+      const n = async () => (await q1(`select count(*)::int as n from operations where user_id = $1::uuid`, [U2])).n, a = await n(), rs = await pideM(crypto.randomUUID(), { anterior: kv2, anteriores: [km, kv2] });
+      ok(rs.ok && rs.numero === om.number && (await n()) === a, `mercado: el envío sin respuesta ya era un pedido: se va a ese (${rs.numero ?? rs.msg?.es}), sin otro`);
+    }
     await q(`update items set price_cents = 500 where id = $1::bigint`, [CARNE]);
     if (om) {
       const hold = Number(om.details.hold_est_cents);

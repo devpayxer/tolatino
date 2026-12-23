@@ -12,7 +12,7 @@ import { ponerAcceso, qAcceso } from "./acceso-db";
 import type { Lang } from "./idioma";
 import { AGOTADO_SQL, QUEDAN_SQL, type Av } from "./menu";
 import { vencer } from "./pedidos";
-import { cobrarOperacion, registrarRetencion, retenerPedido, soltarSuelta, soltarVerificacionVieja, tarjetaDe, type Retenida } from "./cobros";
+import { cobrarOperacion, registrarRetencion, retenerPedido, soltarSuelta, pedidoDeOtroIntento, soltarVerificacionVieja, tarjetaDe, type Retenida } from "./cobros";
 import { cuponDe, impuestoConDescuento } from "./cupon-seguidores";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { reglaCargos } from "./margenes";
@@ -381,6 +381,7 @@ export type PedidoIn = {
   avisosDrive?: boolean;                                    // 9dd-7 · aceptó los avisos de DoorDash y de quien lleve el pedido (TCPA, plan §2.6); con la regla de Drive es obligatorio
   reglaEntrega?: string | null;                             // 9dd-2 · qué regla de DoorDash vio (claveDrive: regla del negocio y límites de la ciudad; null o sin ella = el envío del negocio). Ningún monto: si no es la que rige, no se envía
   visto: PrecioVisto;                                       // 9dd-10 · el envío, la propina y el total que la pantalla mostró. Solo se COMPARA (precioVistoVale): lo que se cobra lo calcula el servidor
+  anteriores?: string[];                                    // 23 dic · las claves de los envíos que se quedaron sin respuesta: si uno ya es un pedido, se va a ese
   anterior?: string;                                        // 9dd-10 · la clave del intento anterior cuando el monto cambió (la pantalla manda otra clave): su verificación del banco se suelta
   edad?: string;                                            // 9al-5 · la fecha de nacimiento, SOLO «AAAA-MM-DD», cuando la respuesta pidió la edad (edad: true). No se guarda (F3)
 };
@@ -425,6 +426,9 @@ export async function crearPedido(userId: string, p: PedidoIn, entorno: string):
     await c.query(`select pg_advisory_xact_lock(hashtext('pedido:' || $1))`, [p.negocio]);
     const ya = await c.query<{ number: string }>(`select number from operations where user_id = $1 and client_key = $2`, [userId, p.clave]);
     if (ya.rows[0]) { await c.query("rollback"); return { ok: true, numero: ya.rows[0].number }; }
+    // 23 dic · Un envío anterior que se quedó sin respuesta (sin señal) sí pudo ser un pedido: si lo fue, la persona va a ese; nunca nace un segundo con otro monto.
+    const antes = await pedidoDeOtroIntento(c, userId, p.clave, p.anteriores);
+    if (antes) { await c.query("rollback"); return { ok: true, numero: antes }; }
     // 9dd-10 · El monto cambió y la pantalla manda otra clave: la verificación del banco del intento anterior (3-D Secure, retenida a su nombre) se suelta
     // ya, con el candado del negocio puesto (un envío con la clave vieja espera detrás), y queda anotada (cobros › soltarVerificacionVieja). Antes quedaba
     // retenida hasta que la soltaba el barrido.

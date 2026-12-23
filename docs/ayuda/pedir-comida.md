@@ -64,6 +64,8 @@ _Pantallas: pestaña **Menú** de la página del negocio (`/n/{negocio}?tab=menu
 **El techo de Free** (los 10 pedidos, citas o solicitudes en línea al mes) es el de hoy: To'Latino lo fija en su Configuración y la pantalla siempre dice el que vale en ese momento.
 
 ## Preguntas frecuentes
+
+**Se fue la señal al enviar, ¿entró mi pedido?** Envíalo otra vez: si el primero sí entró, te llevamos a ese y no se hace otro, aunque hayas cambiado algo mientras tanto. Ese pedido lleva lo que mandaste la primera vez.
 **¿Me cobran algo en la app?** Solo si pagas con **tarjeta**: se retiene al enviar y se cobra cuando el negocio acepta (ver
 `pagar-con-tarjeta.md`). Si eliges pagar en el local, pagas cuando recoges.
 
@@ -158,6 +160,8 @@ Pickup is still available.
 **Is the tip required?** No. You can choose 15, 18, 20 % or another amount, even $0. All of it goes to whoever delivers.
 
 **How do I pay for delivery?** By card in the app or in cash on receipt, depending on what the business accepts.
+
+**The signal dropped while I was sending. Did the order go through?** Send it again: if the first one did go in, we take you to that order and no second one is made, even if you changed something meanwhile. That order keeps what you sent the first time.
 
 **What if they change the price after I order?** Your order keeps the price you made it with.
 

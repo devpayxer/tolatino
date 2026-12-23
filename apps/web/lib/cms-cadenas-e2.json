@@ -18278,6 +18278,7 @@
   {"id":"NEG-PANEL-MENU.e2-ee8756fdb5f4","es":"1 plato lo ocultó To’Latino: no sale en tu menú.","en":"1 item was hidden by To’Latino: it is not on your menu.","max_len":90,"locked":false,"n":1,"donde":["app/panel/Menu.tsx"]},
   {"id":"NEG-PANEL-MENU.e2-ef20e8c61e2d","es":"En tu menú sale «Solo pickup».","en":"Your menu says “Pickup only”.","max_len":50,"locked":false,"n":1,"donde":["app/panel/Menu.tsx"]},
   {"id":"NEG-PANEL-MENU.e2-ef54f9c2d6af","es":"Sin platos todavía","en":"No items yet","max_len":40,"locked":false,"n":1,"donde":["app/panel/Menu.tsx"]},
+  {"id":"NEG-PANEL-MENU.e2-f020a9d28f86","es":"SIN IMPUESTO · NO SE VENDE","en":"NO TAX SET · NOT SOLD","max_len":40,"locked":false,"n":1,"donde":["app/panel/Menu.tsx"]},
   {"id":"NEG-PANEL-MENU.e2-f0a72aed4e0d","es":"En stock","en":"In stock","max_len":40,"locked":false,"n":2,"donde":["app/panel/Menu.tsx"]},
   {"id":"NEG-PANEL-MENU.e2-f0ac43e98d5a","es":"Baja con cada pedido. En 0 se agota solo.","en":"Goes down with each order. At 0 it sells out.","max_len":70,"locked":false,"n":1,"donde":["app/panel/Menu.tsx"]},
   {"id":"NEG-PANEL-MENU.e2-f15ab519c513","es":"Apagado · tus eventos no salen","en":"Off · your events do not show","max_len":50,"locked":false,"n":1,"donde":["app/panel/Menu.tsx"]},

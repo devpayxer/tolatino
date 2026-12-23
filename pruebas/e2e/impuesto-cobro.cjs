@@ -207,6 +207,8 @@ const PAS = S['apps/web/lib/pagos/pasarela.ts'].pasarela;
       r = await g('new', { ...nuevo, clase: 'general' }); ok(r.ok && (await clase(r.id)).k === 'general', 'diciendo qué es, sí', r); const conClase = r.id;
       r = await g(conClase, { clase: null }); ok(!r.ok && (await clase(conClase)).k === 'general', 'a lo que ya lo dice no se le quita', r);
       r = await g(deSiempre, { price: '6' }); ok(r.ok && (await clase(deSiempre)).k === null && (await clase(deSiempre)).t === 6, 'lo de antes se guarda y sigue cobrando lo de siempre', r);
+      r = await g(deSiempre, { tax: 0 }); const au = (await q1(`select before->>'exento' as a, after->>'exento' as d from audit_entries where target_id = $1 and action = 'producto.editar' order by audit_entries.id desc limit 1`, [TI]));
+      ok(r.ok && (await clase(deSiempre)).t === 0 && au?.a === 'false' && au?.d === 'true', 'pasar de «con impuesto» a «exento» queda en la auditoría', { r, au });
       r = await ACM.platoDuplicar(TI, conClase); ok(r.ok && (await clase(r.id)).k === 'general', 'duplicar conserva la clase', r);
       r = await ACM.platoDuplicar(TI, DUDAT); ok(r.ok && (await q1(`select tasa_articulo_o_nula($1::bigint, 'hzl') as t`, [r.id])).t === null, 'y la copia de uno sin tasa tampoco se vende', r);
     });

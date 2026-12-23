@@ -6,7 +6,7 @@
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import { alcoholArticulo, alcoholSugeridos } from "./AlcoholPanel";
 import { comoTalla, nombreUnidad, porUnidad } from "@/lib/unidad-venta";
-import { CLASES_IMPUESTO, CLASE_IMPUESTO_NOMBRE } from "@/lib/clases-impuesto";
+import { CLASES_IMPUESTO, CLASE_IMPUESTO_NOMBRE, type ClaseImpuesto } from "@/lib/clases-impuesto";
 import type { MenuPanel, MGrp, MItem, MSec, Av } from "@/lib/menu";
 import { POPULAR_MIN } from "@/lib/menu-ventas";
 import { panelTraducir } from "./acciones-traducir";
@@ -143,9 +143,9 @@ function mRow(c: Ctx, M: MenuPanel, i: MItem): Fila {
     i.shop ? skL(c, i.shop.k).toUpperCase() : null, i.shop?.tallas.length ? i.shop.tallas.map((t) => `${t.label} ${t.stock}`).join(" ") : null,
     i.edad ? E2("21+ · SOLO EN LA TIENDA", "21+ · IN STORE ONLY") : i.tienda ? E2("SOLO EN LA TIENDA", "IN STORE ONLY") : null, i.shop?.ebt ? "EBT" : null,
     i.rest ? E2("NO VA CON DOORDASH", "NOT BY DOORDASH") : null].filter(Boolean).join(" · ");
-  const tag = i.hidden ? E2("OCULTO POR TO’LATINO", "HIDDEN BY TO’LATINO") : i.ago ? E2("AGOTADO", "SOLD OUT") : !i.sell ? E2("SOLO CATÁLOGO", "CATALOG ONLY") : isLow ? E2(`QUEDAN ${i.left}`, `${i.left} LEFT`) : null;
+  const tag = i.hidden ? E2("OCULTO POR TO’LATINO", "HIDDEN BY TO’LATINO") : i.ago ? E2("AGOTADO", "SOLD OUT") : !i.sell ? E2("SOLO CATÁLOGO", "CATALOG ONLY") : i.sinTasa ? E2("SIN IMPUESTO · NO SE VENDE", "NO TAX SET · NOT SOLD") : isLow ? E2(`QUEDAN ${i.left}`, `${i.left} LEFT`) : null;
   const pp = i.hidden ? null : ponPrecioTag(c, M.sug, i.id); // CA-5 · de una plantilla y sin precio: no sale hasta tenerlo
-  const o: Fila = { key: i.id, ...img(i), imgW: "56px", t: i.name.es, s: i.desc.es || E2("Sin descripción", "No description"), m: meta || undefined, mFg: i.ago ? "var(--tl-danger)" : undefined, r: `${fp(i.cents)}${porUnidad(E2, i.unit)}`, tag, tone: i.hidden || i.ago ? "danger" : isLow ? "ink" : "neutral", dim: (i.ago || i.hidden) && !sel };
+  const o: Fila = { key: i.id, ...img(i), imgW: "56px", t: i.name.es, s: i.desc.es || E2("Sin descripción", "No description"), m: meta || undefined, mFg: i.ago ? "var(--tl-danger)" : undefined, r: `${fp(i.cents)}${porUnidad(E2, i.unit)}`, tag, tone: i.hidden || i.ago || (i.sell && i.sinTasa) ? "danger" : isLow ? "ink" : "neutral", dim: (i.ago || i.hidden) && !sel };
   const fp0 = i.hidden || sel ? null : faltaPermiso(c, i.id); // CA-7a · sin su permiso no sale: lo dice y lleva a Tus licencias
   if (fp0) return { ...o, ...fp0, ...(pp ? { r: undefined } : {}), onClick: () => c.det(`item:${i.id}`) };
   if (pp) Object.assign(o, pp, { r: undefined }); // sin precio no se enseña «$0» ni el interruptor de agotado: no hay nada que agotar todavía
@@ -359,7 +359,10 @@ function platoDet(c: Ctx, iid: string): Sec {
   if (!shop && it0 && nombreUnidad(E2, it0.unit)) out.push({ type: "note", tone: "info", icon: "info", t: it0.unit === "lb" ? E2("El precio es por libra y se pide en libras enteras. No se pesa.", "The price is per pound and it is ordered in whole pounds. It is not weighed.") : E2(`El precio es ${nombreUnidad(E2, it0.unit)}: el cliente elige cuántas.`, `The price is ${nombreUnidad(E2, it0.unit)}: the customer picks how many.`) });
   // Un solo selector de impuesto, nunca los dos: con el catálogo encendido o en lo que salió de un sugerido, qué es (con la tasa de su ciudad); en lo demás, el de siempre.
   const pct = (n: number) => (es ? `${n} %` : `${n}%`), deSiempre = d.tax === 0 ? E2("Exento", "Exempt") : E2(`Con impuesto · ${pct(M.tasaCiudad)}`, `Taxed · ${pct(M.tasaCiudad)}`);
-  if (M.cat || T) {
+  // Con la categoría apagada, lo que ya dice qué es se sigue cobrando por eso: se dice, sin un selector que no cambiaría nada.
+  if (d.clase && !M.cat && !T) { const N = CLASE_IMPUESTO_NOMBRE[d.clase as ClaseImpuesto], n = E2(N.es, N.en), t = M.tasas[d.clase] ?? null;
+    out.push({ type: "note", tone: "info", icon: "info", t: d.clase === "exento" ? E2(`Para el impuesto es «${n}»: no se cobra impuesto.`, `For tax it is “${n}”: no tax is charged.`) : t === null ? E2(`Para el impuesto es «${n}». Todavía no hay tasa para eso en tu ciudad: no se vende en la app.`, `For tax it is “${n}”. There is no rate for that in your city yet: it is not sold in the app.`) : E2(`Para el impuesto es «${n}»: se cobra ${pct(t)}.`, `For tax it is “${n}”: ${pct(t)} is charged.`) });
+  } else if (M.cat || T) {
     const vale = d.clase ?? T?.clase ?? null, laDe = (k: string) => M.tasas[k] ?? null;
     out.push({ type: "chips", k: E2("QUÉ ES, PARA EL IMPUESTO", "WHAT IT IS, FOR TAX"), help: d.clase ? E2("LO ELEGISTE TÚ", "YOU CHOSE IT") : T?.clase ? E2("LO DICE EL SUGERIDO", "FROM THE SUGGESTION") : E2("SIN ELEGIR", "NOT CHOSEN"),
       items: CLASES_IMPUESTO.filter((k) => shop || k !== "ropa").map((k) => { const n = E2(CLASE_IMPUESTO_NOMBRE[k].es, CLASE_IMPUESTO_NOMBRE[k].en), t = laDe(k);

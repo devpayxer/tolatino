@@ -196,8 +196,8 @@ export async function platoGuardar(negocio: string, itemId: string, entra: Plato
         else await c.query(`insert into item_variants (item_id, business_id, label, sort, stock_left, updated_by) values ($1::bigint, $2, $3, $4, 0, $5)`, [id, b, l, i2, a.yo.id]);
       }
     }
-    const de = (r: string | null, e: number, k: string | null) => ({ ...(prev?.restricted || rest ? { noDoorDash: r } : {}), ...((prev?.edad ?? 0) !== edad ? { edad: e } : {}), ...((prev?.clase ?? null) !== clase ? { impuesto: k } : {}) });
-    await auditar(c, a, nuevo ? (mod === "shop" ? "producto.agregar" : "menu.plato.agregar") : (mod === "shop" ? "producto.editar" : "menu.plato.editar"), prev ? { plato: prev.name.es, precio: prev.cents, ...de(prev.restricted, prev.edad, prev.clase) } : null, { plato: name, precio: cents, ...de(rest, edad, clase) });
+    const de = (r: string | null, e: number, k: string | null, t: number) => ({ ...(prev?.restricted || rest ? { noDoorDash: r } : {}), ...((prev?.edad ?? 0) !== edad ? { edad: e } : {}), ...((prev?.clase ?? null) !== clase ? { impuesto: k } : {}), ...(prev && (prev.tax === 0) !== (tax === 0) ? { exento: t === 0 } : {}) });
+    await auditar(c, a, nuevo ? (mod === "shop" ? "producto.agregar" : "menu.plato.agregar") : (mod === "shop" ? "producto.editar" : "menu.plato.editar"), prev ? { plato: prev.name.es, precio: prev.cents, ...de(prev.restricted, prev.edad, prev.clase, prev.tax) } : null, { plato: name, precio: cents, ...de(rest, edad, clase, tax) });
     if (mod === "shop") await recalcularFiltrosRetail(c, b);
     return { ok: true, id } as Res & { id: string };
   });
