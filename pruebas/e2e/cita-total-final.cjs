@@ -52,6 +52,7 @@ const cita = (n, rubro, svc, sub, o = {}) => {
   const op = sql(`insert into operations (number, kind, city_id, business_id, user_id, member_id, status, status_detail, scheduled_at, duration_min, details, subtotal_cents, total_cents, deposit_cents, pay_mode, confirmed_at, answered_at, client_key, is_test)
        select '${num}', 'appointment', b.city_id, b.id, '${CLI}', (select id from business_members where business_id = b.id and kind = 'owner' limit 1), 'confirmed', '${o.paso ?? 'in'}', date_trunc('hour', now()), 60, '${JSON.stringify(det)}'::jsonb, ${sub}, ${sub}, ${o.dep ?? 0}, '${o.dep ? 'app' : 'local'}', now(), now(), gen_random_uuid(), true from businesses b where b.id = '${n}' returning id`).split('\n')[0];
   sql(`insert into operation_lines (operation_id, item_id, name, qty, unit_price_cents, line_total_cents, tax_pct, options) values (${op}, ${svc || 'null'}, '${JSON.stringify(nom)}'::jsonb, 1, ${sub}, ${sub}, 0, '[]'::jsonb)`);
+  if (o.dep) sql(`insert into sim_intents (id, amount_cents, fee_cents, destination, status, captured_cents, card) values ('pi_sim_tf_${op}', ${o.dep}, 0, 'acct_sim_${n}', 'succeeded', ${o.dep}, 'pm_sim_visa_4242')`);
   if (o.dep) sql(`insert into payments (operation_id, user_id, business_id, city_id, kind, method, stripe_payment_intent, amount_cents, held_cents, fee_cents, status, card_brand, card_last4, held_at, captured_at, simulated)
     select id, user_id, business_id, city_id, 'deposit', 'card', 'pi_sim_tf_' || id, ${o.dep}, ${o.dep}, 0, 'captured', 'visa', '4242', now(), now(), true from operations where id = ${op}`);
   citas.push(num); return num;
@@ -65,7 +66,7 @@ const eventos = (num, k) => sql(`select count(*) from operation_events where kin
 const fotoDe = (uid) => sql(`insert into media (owner_kind, owner_id, url, uploaded_by, status, private) values ('user', '${uid}', '/medios/n/' || gen_random_uuid() || '.jpg', '${uid}', 'visible', true) returning id`).split('\n')[0];
 
 (async () => {
-  const br = await chromium.launch(); let restaurar = null;
+  const br = await chromium.launch(); let restaurar = null, cuenta = null;
   try {
     const cc = await br.newContext(TEL); await medios(cc); const c = await cc.newPage(), telC = telLibre();
     await c.goto(B + '/entrar'); await entrar(c, telC);
@@ -111,13 +112,13 @@ const fotoDe = (uid) => sql(`insert into media (owner_kind, owner_id, url, uploa
     const a4 = cita(A.id, 'auto', fijo, 10000, { k: 'fijo' }); await paso(A, a4, 'listo'); bien(await paso(A, a4, 'entregado'), 'entregado');
     ok(plata(a4) === '10000|0|10000', 'sin estimado: lo reservado');
 
-    // El depósito que se queda es el piso: nunca «total $0» con un depósito cobrado. Y la auditoría dice lo que quedó.
+    // 23 dic (DS) · En Auto y Hogar el depósito ya no es el piso: el total es lo aprobado y lo que sobra vuelve (deposito-sobra.cjs). Y la auditoría dice lo que quedó.
     const auditado = (num) => sql(`select after::text from audit_entries where action in ('cita.entregado', 'cita.terminada') and after->>'cita' = '${num}' order by id desc limit 1`);
     const cot = servicio(A.id, 'cotiza', 0), a6 = cita(A.id, 'auto', cot, 0, { k: 'cotiza', dep: 2000 }); bien(await accion(A.p, MANDAR, [A.id, a6, [L()]]), 'mandar'); bien(await accion(c, DECIDIR, [a6, [], null]), 'nada'); await paso(A, a6, 'listo'); bien(await paso(A, a6, 'entregado', { pago: 'cash' }), 'entregado');
-    ok(plata(a6) === '2000|0|0' && sql(`select cita_en_persona(id) from operations where number = '${a6}'`) === '0' && op(a6, 'local_paid is null') === 't' && pagos(a6) === '1|2000|0', 'nada aprobado y depósito de $20: el total es el depósito que se quedó, y no falta pagar nada');
-    ok(/"total_cents": ?2000/.test(auditado(a6)) && !/pago/.test(auditado(a6)), 'la auditoría no dice «Efectivo»: no había nada por pagar en persona');
+    ok(plata(a6) === '0|0|0' && sql(`select cita_en_persona(id) from operations where number = '${a6}'`) === '0' && op(a6, 'local_paid is null') === 't' && sql(`select sum(refunded_cents) from payments where operation_id = (select id from operations where number = '${a6}')`) === '2000', 'nada aprobado y depósito de $20: el total es $0, vuelven los $20 y no falta pagar nada');
+    ok(/"total_cents": ?0\b/.test(auditado(a6)) && !/pago/.test(auditado(a6)), 'la auditoría no dice «Efectivo»: no había nada por pagar en persona');
     const a7 = cita(A.id, 'auto', cot, 0, { k: 'cotiza', dep: 5000 }); bien(await accion(A.p, MANDAR, [A.id, a7, [L({ piezas: [{ n: 'Tapón', cents: 3000 }], horas: 0 })]]), 'mandar'); bien(await accion(c, DECIDIR, [a7, [linea(a7)], null]), 'aprobar'); await paso(A, a7, 'listo'); bien(await paso(A, a7, 'entregado'), 'entregado');
-    ok(plata(a7) === '5000|180|0', 'aprobado ($31.80) menor que el depósito ($50): el total es el depósito');
+    ok(plata(a7) === '3180|180|0' && op(a7, 'surplus_cents') === '1820', 'aprobado ($31.80) menor que el depósito ($50): el total es lo aprobado y sobran $18.20');
     // Una devolución hecha en Stripe antes de cerrar sube payments.refunded_cents y no deja fila en refunds; la de después del cierre no sube lo que falta.
     const a8 = cita(A.id, 'auto', fijo, 10000, { k: 'fijo', dep: 5000 }), dev8 = (n) => sql(`update payments set refunded_cents = ${n}, status = '${n >= 5000 ? 'refunded' : 'partially_refunded'}' where kind = 'deposit' and operation_id = (select id from operations where number = '${a8}')`), falta8 = () => sql(`select cita_en_persona(id) from operations where number = '${a8}'`);
     dev8(2000); await paso(A, a8, 'listo'); bien(await paso(A, a8, 'entregado'), 'entregado'); const f8 = falta8(); dev8(5000);
@@ -127,7 +128,7 @@ const fotoDe = (uid) => sql(`insert into media (owner_kind, owner_id, url, uploa
     const h2 = cita(H.id, 'hogar', vis, 8900, { k: 'visita', paso: 'road' }), a5 = cita(A.id, 'auto', dia, 8900, { k: 'diag' });
     for (const [n, num] of [[H, h2], [A, a5]]) for (const p of ['llego', 'nollego', 'terminada']) { const s = op(num, `status || status_detail`), r = await paso(n, num, p); if (r?.ok !== false || !/se cierra cuando la entregas/.test(r.mensaje?.es) || op(num, `status || status_detail`) !== s) throw new Error(`${p}: ${JSON.stringify(r)}`); }
     ok(true, '«llegó», «no llegó» y «terminada» de Belleza se rechazan en Auto y Hogar, y nada cambia');
-    sql(`update operations set scheduled_at = now() - interval '3 hours' where number = '${h2}'`); let r = await paso(H, h2, 'nadie'); bien(r, 'nadie');
+    sql(`update operations set scheduled_at = now() - interval '90 minutes' where number = '${h2}'`); let r = await paso(H, h2, 'nadie'); bien(r, 'nadie');
     ok(op(h2, 'status_detail') === 'noshow' && plata(h2) === '8900|0|8900' && (await accion(H.p, PAGO, [H.id, h2, 'cash']))?.ok === false, '«No había nadie» no guarda total ni cómo se pagó');
 
     console.log('4 · Con tarjeta');
@@ -196,6 +197,7 @@ const fotoDe = (uid) => sql(`insert into media (owner_kind, owner_id, url, uploa
 
     console.log('7 · La migración 0582');
     const SQL = fs.readFileSync(path.join(ENT.RAIZ, 'packages/db/migrations/0582_cita_total_final.sql'), 'utf8'), correr = () => execSync(`docker exec -i ${ENT.DB} psql -q -v ON_ERROR_STOP=1 -U tolatino -d tolatino`, { input: SQL, stdio: ['pipe', 'pipe', 'pipe'] });
+    cuenta = sql(`select pg_get_functiondef('cita_total_final(bigint)'::regprocedure)`); // la 0582 vuelve a poner la cuenta de antes: al terminar se repone la vigente
     for (const n of [h1, a1, a2, h3]) sql(`update operations set total_cents = subtotal_cents, tax_cents = 0 where number = '${n}'`);
     correr(); const marca = op(h1, 'updated_at'), todo = [h1, a1, a2, h3].map(plata).join(' '); correr();
     ok(todo === '20375|750|8900 20100|600|8900 15300|300|10000 20375|750|8900' && [h1, a1, a2, h3].map(plata).join(' ') === todo && op(h1, 'updated_at') === marca, 'corrige las ya cerradas con la misma cuenta, y repetirla no cambia nada');
@@ -212,7 +214,7 @@ const fotoDe = (uid) => sql(`insert into media (owner_kind, owner_id, url, uploa
   } finally {
     if (citas.length) sql(`update operations set status = 'cancelled', cancelled_by = 'system', cancelled_at = now() where number in (${citas.map((x) => `'${x}'`).join(',')}) and status in ('pending', 'confirmed')`);
     for (const n of negocios) sql(`update businesses set status = 'closed' where id = '${n}'`);
-    if (restaurar) restaurar();
+    if (restaurar) restaurar(); if (cuenta) execSync(`docker exec -i ${ENT.DB} psql -q -v ON_ERROR_STOP=1 -U tolatino -d tolatino`, { input: cuenta + ';', stdio: ['pipe', 'pipe', 'pipe'] });
     await br.close();
   }
   console.log('cita-total-final ✓'); process.exit(0);

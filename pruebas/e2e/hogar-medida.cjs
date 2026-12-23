@@ -72,7 +72,7 @@ const UUID = () => require('crypto').randomUUID();
 
     for (let d = 0; d < 7; d++) await q(`insert into business_hours (business_id, module, weekday, open, ranges) values ($1, '', $2, true, '[["06:00", "22:00"]]'::jsonb)
                                            on conflict (business_id, module, weekday) do update set open = true, ranges = excluded.ranges`, [NEG, d]);
-    await q(`update businesses set status = 'active', temp_closed_until = null, closed_on = null, service_radius_mi = 500, modules_off = '{}'::jsonb, modules_on = array(select distinct unnest(modules_on || array['svc', 'citas'])) where id = $1`, [NEG]);
+    await q(`update businesses set status = 'active', temp_closed_until = null, closed_on = null, service_radius_mi = 25, modules_off = '{}'::jsonb, modules_on = array(select distinct unnest(modules_on || array['svc', 'citas'])) where id = $1`, [NEG]);
     await q(`update special_hours set status = 'removed' where business_id = $1 and status = 'active'`, [NEG]).catch(() => undefined);
     await q(`insert into business_stats_cache (business_id, plan) values ($1, 'pro') on conflict (business_id) do update set plan = 'pro'`, [NEG]);
     await q(`insert into booking_policies (business_id, auto_approve, deposit_cents, deposit_big_over_cents, deposit_big_cents, deposit_kinds, deposit_min_price_cents) values ($1, true, 1000, 50000, 5000, '{}', null)
@@ -82,8 +82,8 @@ const UUID = () => require('crypto').randomUUID();
     const t = await tel.telNuevo((x, p) => v1(x, p));
     await q(`delete from otp_codes where phone = $1`, [t]);
     const ana = (await v1(`insert into users (phone, phone_verified_at, first_name, last_name, home_city_id, is_test) values ($1, now(), 'Ana', 'Prueba', 'hzl', true) returning id::text as id`, [t])).id;
-    const dir = (await v1(`insert into user_addresses (user_id, label, street, zip, geo) select $1::uuid, 'Casa', '112 W Oak St', '18201', geo_publico from businesses where id = $2 returning id::text as id`, [ana, NEG])).id;
-    await q(`insert into user_homes (user_id, address_id, tenure, is_default) values ($1::uuid, $2, 'dueno', true)`, [ana, dir]);
+    const dir = (await v1(`insert into user_addresses (user_id, label, street, zip, city_id, geo) select $1::uuid, 'casa', '112 W Oak St', '18201', 'hzl', geo_publico from businesses where id = $2 returning id::text as id`, [ana, NEG])).id;
+    await q(`insert into user_homes (user_id, address_id, tenure, is_default) values ($1::uuid, $2::uuid, 'dueno', true)`, [ana, dir]);
     const bi = (es, en) => JSON.stringify({ es, en });
     const svc = async (nombre, k, cents, a, opts) => (await v1(
       `insert into items (business_id, module, name, price_cents, svc_kind, duration_min, svc_attrs, svc_opts, sell, status) values ($1, 'svc', $2::jsonb, $3, $4, 60, $5::jsonb, $6::jsonb, true, 'live') returning id::text as id`,

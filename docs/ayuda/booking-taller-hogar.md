@@ -26,6 +26,10 @@ APP-NEG-HOGAR-BOOKING). Versión: 22 dic 2026. Audiencia: vecino. Tema: citas._
   ejemplo «4 × $25 = $100». El total es (precio + opciones) × cantidad; los extras se suman una sola vez. El depósito, si lo hay, se calcula sobre ese
   total. Si la visita es de garantía (sin cargo), es una sola unidad y no sale el selector. La cantidad queda en la cita: en **Revisa y envía**
   («CANTIDAD»), en la cita que ves después («4 llantas»), en el panel del negocio y en las Transacciones del Super Admin.
+- **¿Cuánto mide? (Hogar, por medida):** si el servicio se cobra por pie², por cuarto o por salida de aire, escribes la medida y ves la cuenta. Si el negocio tiene un mínimo y tu
+  medida da menos, pagas el mínimo y la cuenta lo dice. Si no la sabes, toca **No sé la medida**: reservas con el mínimo y el negocio mide y te manda el precio antes de seguir.
+- **¿Cuántas horas? (Hogar, por hora):** eliges las horas con **Uno menos** y **Uno más**, desde el mínimo del negocio hasta 10. Ves la cuenta y tu visita aparta ese tiempo.
+- En los dos es un estimado: lo final se aprueba en tu casa.
 
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
@@ -41,6 +45,9 @@ APP-NEG-HOGAR-BOOKING). Versión: 22 dic 2026. Audiencia: vecino. Tema: citas._
 | Trabajo de Hogar de más de $1,000 | El depósito nunca pasa de un tercio del precio. |
 | Tienes 3 solicitudes esperando | No deja enviar otra hasta que contesten. |
 | Quieres más del tope de la cantidad | El selector se detiene en el tope (6 llantas, 6 sensores o 3 ejes). |
+| Tu medida pasa del tope (20,000 pie², 20 cuartos o 60 salidas) o el total pasa de $20,000 | No se reserva así: pide un presupuesto. |
+| El negocio cambió el precio mientras reservabas | No se envía ni se retiene nada: «El precio cambió», y ves el nuevo. |
+| Tu depósito es mayor que lo que apruebas al final | Lo que sobre vuelve a tu tarjeta al cerrar la cita (ver `tu-cita.md`). |
 
 ## Preguntas frecuentes
 **¿Me cobran el precio completo al reservar?** No: hoy solo el depósito (si lo pide); lo demás al terminar.
@@ -76,6 +83,10 @@ después de que termina.
   example «4 × $25 = $100». The total is (price + options) × quantity; extras are added once. The deposit, if there is one, is worked out on that total.
   If the visit is a warranty visit (no charge), it is a single unit and the selector does not show. The quantity stays on the appointment: in **Review and
   send** («QUANTITY»), in the appointment you see afterwards («4 tires»), in the business dashboard and in the Super Admin Transactions.
+- **How big is it? (Home, by size):** if the service is charged per square foot, per room or per air vent, you type the size and see the math. If the business has a minimum and your size
+  comes to less, you pay the minimum and the math says so. If you do not know it, tap **I don't know**: you book with the minimum, and the business measures and sends you the price before going on.
+- **How many hours? (Home, by the hour):** you choose the hours with **One less** and **One more**, from the business's minimum up to 10. You see the math and your visit holds that time.
+- Both are an estimate: you approve the final price at home.
 
 ### What happens in each case
 | Case | What happens |
@@ -91,6 +102,9 @@ después de que termina.
 | Home job over $1,000 | The deposit never goes over a third of the price. |
 | You have 3 requests waiting | It does not let you send another until they reply. |
 | You want more than the quantity limit | The selector stops at the limit (6 tires, 6 sensors or 3 axles). |
+| Your size is over the limit (20,000 sq ft, 20 rooms or 60 vents) or the total is over $20,000 | It cannot be booked like this: ask for a quote. |
+| The business changed the price while you were booking | Nothing is sent or held: «The price changed», and you see the new one. |
+| Your deposit is more than what you approve in the end | What is left goes back to your card when the booking closes (see `tu-cita.md`). |
 
 ### FAQ
 **Do they charge me the full price when I book?** No: today only the deposit (if it asks for one); the rest when it is done.

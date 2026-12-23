@@ -276,6 +276,8 @@ export function citaDetalle(c: Ctx): Sec {
         const z = x.est?.dinero.cierre ?? { tarjeta: 0, local: 0 }, como = formPago(c, x.numero).d.como;
         if (z.local > 0) out.push(preguntaPago(c, x.numero, z.local));
         A([{ ...b(`${auto && !dom ? E2("Lo entregué", "Handed back") : E2("Cerrar la visita", "Close the visit")}${z.tarjeta ? ` · ${E2("se cobran", "charge")} ${money(z.tarjeta)}` : ""}`, "entregado"), onClick: () => paso(c, who, "entregado", { pago: z.local > 0 && como ? como : null }) }]);
+        const vuelve = x.est?.dinero.vuelve ?? 0; // 23 dic (DS) · lo que sobra del depósito
+        if (vuelve) out.push({ type: "note", tone: "info", icon: "card", t: E2(`Al cerrar vuelven ${money(vuelve)} a la tarjeta de ${n}: es lo que sobró del depósito.`, `Closing sends ${money(vuelve)} back to ${n}'s card: it is what was left of the deposit.`) });
         if (z.tarjeta) out.push({ type: "note", tone: "info", icon: "card", t: E2(`Al cerrar se cobran ${money(z.tarjeta)} a la tarjeta de ${n} y se suelta el resto.`, `Closing charges ${money(z.tarjeta)} to ${n}'s card and releases the rest.`) });
         out.push(...loFinal(c, x));
       }
