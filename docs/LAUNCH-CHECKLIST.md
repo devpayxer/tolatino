@@ -2294,6 +2294,7 @@ Lo diferido de la tanda del 11-12 dic. «Ref.» son los identificadores tal como
 
 ### DoorDash (9dd)
 
+- [ ] **→ 9dd** · **BLOQUEA ENCENDER `reparto.drive` en Mercados (23 dic):** con la regla de DoorDash encendida, un pedido de mercado a domicilio con tarjeta se rechaza con «El cargo de entrega cambió», porque su pantalla no ofrece DoorDash. Se arregla y se prueba antes de encenderlo en cualquier ciudad.
 - [ ] **→ 9dd-7** · **Tope de fotos de entrega y mercado con tarjeta (11-12 dic, Opus 7eeb92b4):** tope de fotos por proceso (compartido en la base cuando haya varios procesos). La pantalla del mercado no ofrece Drive: con la regla de Drive encendida, los pedidos a domicilio con tarjeta del mercado se rechazan con «El cargo de entrega cambió» (preexistente). Reparto alrevesDriveConsentimiento 6 (alreves) y ped9dd7 ~130 (e2e, por asignar).
 - [ ] **→ 9dd-7** · **Foto de entrega, «Ayuda con el pedido» y texto TCPA (11-12 dic, Opus 7eeb92b4):** foto de entrega sin almacenamiento ni simulador; «Ayuda con el pedido» cuando DoorDash falla con el pedido abierto; texto TCPA al abogado (A-65).
 - [ ] **→ 9dd-6** · **Reversos, mercado y leyes de comida (11-12 dic, Sonnet eecc05ae):** reversos DoorDash en Cobros › TE LLEGA (decisión de dinero); Mercado sin bloque DoorDash en Entrega; texto de leyes de comida (A-70) y su guardado en audit_entries; con el flag apagado, Cobros no muestra reversos ya hechos. Reparto pan9dd6 ~62 (por asignar). Falta la captura real del alta E1 con la línea de leyes.
