@@ -201,6 +201,7 @@ const repetir = async (ctx, cap, body) => (await (await ctx.request.post(cap.url
     ok(await contiene(p1, 'Boleto enviado a ••99'), 'desde el boleto: «Transferir este boleto» (a C2 otra vez)');
     ok(await contiene(p1, 'ENVIADO A ••99 · EL QR ANTERIOR QUEDA ANULADO') && await contiene(p1, 'Deshacer'), 'el boleto: «ENVIADO A ••99», hasta cuándo y «Deshacer»');
     await p1.screenshot({ path: OUT + 'e6d-boleto-enviado-m.png', fullPage: true });
+    ok(await espera(() => sql(`select count(*) from notifications where user_id = '${U2}' and tpl = 'bol_transfer_in' and ref_kind = 'ticket_transfer' and ref_id = (select max(x.id)::text from ticket_transfers x where x.to_last2 = '${C2.slice(-2)}' and x.status = 'pending')`) !== '0'), 'el aviso llegó (sale después de responder)');
     const TOKEN2 = sql(`select href from notifications where user_id = '${U2}' and tpl = 'bol_transfer_in' order by id desc limit 1`).split('/').pop();
     const capRecibir2 = capRecibir.body.replace(TOKEN1, TOKEN2);
     ok(/otro teléfono/.test(await repetir(c3, capRecibir, capRecibir2)) && sql(`select status from ticket_transfers where claim_hash = encode(sha256('${TOKEN2}'::bytea), 'hex')`) === 'pending', 'IDOR: C3 repite «Recibir» con el enlace de C2 → «se mandó a otro teléfono», nada cambia');
@@ -342,6 +343,7 @@ const repetir = async (ctx, cap, body) => (await (await ctx.request.post(cap.url
     const OC = sql(`select number from operations where kind = 'tickets' and pay_mode = 'none' and details->>'comp_name' = 'DJ Prueba' and (details->>'event_id')::bigint = ${EV} order by id desc limit 1`);
     ok(sql(`select count(*) || '|' || sum(price_cents) || '|' || sum(fee_cents) || '|' || bool_and(holder_user_id is null) from tickets where operation_id = (select id from operations where number = '${OC}')`) === '2|0|0|true' && Number(stockGen().split('|')[0]) === s0 + 2,
       `cortesía ${OC}: 2 boletos en $0, sin comisión, sin dueño todavía; toman 2 lugares de la existencia`);
+    ok(await espera(() => sql(`select count(*) from notifications where user_id = '${U3}' and tpl = 'bol_cortesia' and ref_kind = 'ticket_transfer' and ref_id = (select max(x.id)::text from ticket_transfers x where x.to_last2 = '${C3.slice(-2)}' and x.status = 'pending')`) !== '0'), 'el aviso llegó (sale después de responder)');
     const NC = sql(`select href from notifications where user_id = '${U3}' and tpl = 'bol_cortesia' order by id desc limit 1`);
     ok(/^\/eventos\/recibir\//.test(NC), 'C3 (con cuenta) recibe «Tienes una cortesía» con el enlace');
     await p3.goto(B + NC); ok(await contiene(p3, 'Tu cortesía te espera') && await contiene(p3, 'CORTESÍA DE LA TERRAZA'), 'recibir la cortesía: «Tu cortesía te espera» del negocio');
@@ -477,6 +479,7 @@ const repetir = async (ctx, cap, body) => (await (await ctx.request.post(cap.url
     const TB = sql(`select code from tickets where operation_id = (select id from operations where number = '${O1b}')`);
     await pd.goto(B + `/cuenta/boletos/${TB}`); await clic(btn(pd, 'Transferir este boleto')); await pd.fill('input[aria-label="Teléfono de la persona"]', C2); await clic(btn(pd, 'Enviar boleto'));
     await contiene(pd, 'Deshacer'); await pd.screenshot({ path: OUT + 'e6d-boleto-enviado-d.png', fullPage: true });
+    ok(await espera(() => sql(`select count(*) from notifications where user_id = '${U2}' and tpl = 'bol_transfer_in' and ref_kind = 'ticket_transfer' and ref_id = (select max(x.id)::text from ticket_transfers x where x.to_last2 = '${C2.slice(-2)}' and x.status = 'pending')`) !== '0'), 'el aviso llegó (sale después de responder)');
     const TOKD = sql(`select href from notifications where user_id = '${U2}' and tpl = 'bol_transfer_in' order by id desc limit 1`);
     const c2d = await ctx(1360, 900), p2d = await c2d.newPage(); await entrar(p2d, C2);
     await p2d.goto(B + TOKD); await p2d.screenshot({ path: OUT + 'e6d-recibir-d.png', fullPage: true });

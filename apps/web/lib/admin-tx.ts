@@ -167,7 +167,7 @@ export async function listaTx(s: Staff, f: FiltrosTx) {
               (select count(*)::int from operation_events ev join operations o2 on o2.id = ev.operation_id where ev.kind = 'hold_failed' and ev.at > now() - interval '90 days' and (cardinality($1::text[]) = 0 or o2.city_id = any($1::text[]))) as fallos
          from operations o where o.kind in ('order', 'table', 'appointment', 'plan', 'rental', 'hold', 'market_order', 'party', 'trip', 'night', 'enrollment', 'visit', 'tickets', 'private_event') and o.sent_at > now() - interval '90 days' and (cardinality($1::text[]) = 0 or o.city_id = any($1::text[]))`, [s.cities]),
   ]);
-  if (f.q && n.rows[0]?.n === 0) await (await import("./admin-busqueda-rastro")).rastroSinResultado(s, f.q, "transacciones.lista", { alEscribir: true }); // S-45
+  if (f.q && n.rows[0]?.n === 0) await (await import("./admin-busqueda-rastro")).rastroSinResultado(s, { tel: /^\+?\d+$/.test(f.q) ? f.q : null, texto: f.q }, "transacciones.lista", { alEscribir: true }); // S-45 · el teléfono se busca con lo escrito tal cual: solo dígitos lo pueden encontrar
   // 30 nov (0258 · segunda revisión de Fable) · «suya»: la operación es de su propia persona (sus_cuentas de la cuenta en que terminó la suya); la pantalla
   // no ofrece «Devolver» (devolverTx lo exige). Una lectura por página.
   const mias = new Set((await db().query<{ c: string[] }>(`select sus_cuentas(cuenta_que_queda($1::uuid)) as c`, [s.id])).rows[0]?.c ?? []);

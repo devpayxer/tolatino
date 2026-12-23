@@ -248,7 +248,7 @@ export async function invitarBeta(s: Staff, ciudadId: string, telefono: string, 
     if (!r.rowCount) return mal("Esa persona ya está invitada.", "That person is already invited.");
     await auditar(c, { actor: s.id, action: "ciud.beta.invitar", targetKind: "user", targetId: u.id, city: ciudadId, after: { ciudad: ci.name, telefono: mascara(tel) }, reason: m });
     return bien(`Invitada a la beta de ${ci.name}: la ve abierta desde ya.`, `Invited to the ${ci.name} beta: they see it open from now on.`);
-  }).finally(async () => { if (sinCuenta) await (await import("../admin-busqueda-rastro")).rastroSinResultado(s, tel, "ciudades.beta", { ciudad: ciudadId }); });
+  }).finally(async () => { if (sinCuenta) await (await import("../admin-busqueda-rastro")).rastroSinResultado(s, { tel }, "ciudades.beta", { ciudad: ciudadId }); });
 }
 
 export async function quitarInvitacion(s: Staff, invitacion: string, motivo: string): Promise<Res> {

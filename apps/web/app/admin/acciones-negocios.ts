@@ -720,7 +720,7 @@ export async function pedirTransferencia(id: string, telefono: string, motivo: s
     const cs = await encolarCambio(c, { tipo: "transferOwner", negocio: b.id, ciudad: b.city_id, payload: { to: u.id }, motivo: m, quien: s.id });
     await auditar(c, { actor: s.id, action: "negocio.transferir.pedir", targetKind: "business", targetId: b.id, city: b.city_id, after: { nuevo_dueno: u.nombre ?? `…${tel.slice(-4)}`, pedido: cs, ref: { usuario: u.id } }, reason: m });
     return null;
-  }, E2("En la cola de Cambios sensibles: lo aplica otra persona del equipo.", "In the Sensitive changes queue: another team member applies it.")).finally(async () => { if (falta.s) await (await import("@/lib/admin-busqueda-rastro")).rastroSinResultado(falta.s, tel, "negocios.transferir", { ciudad: falta.ciudad }); });
+  }, E2("En la cola de Cambios sensibles: lo aplica otra persona del equipo.", "In the Sensitive changes queue: another team member applies it.")).finally(async () => { if (falta.s) await (await import("@/lib/admin-busqueda-rastro")).rastroSinResultado(falta.s, { tel }, "negocios.transferir", { ciudad: falta.ciudad }); });
 }
 
 /* 9n-13 · Equipo › «Quitar acceso» / «Devolver acceso» al panel (prototipo teamOff): alguien del equipo deja de entrar al panel del negocio (accesoPanel

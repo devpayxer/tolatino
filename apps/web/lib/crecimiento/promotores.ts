@@ -85,7 +85,7 @@ export async function nombrarPromotor(s: Staff, p: { telefono: string; ciudad: s
       return { ok: true as const, msg: { es: `Listo: su código es ${code}.`, en: `Done: their code is ${code}.` }, code, uid: u.id };
     }
     return mal("No se pudo crear el código. Intenta otra vez.", "Could not create the code. Try again.");
-  }).finally(async () => { if (sinCuenta) await (await import("../admin-busqueda-rastro")).rastroSinResultado(s, tel, "crecimiento.promotor", { ciudad: p.ciudad }); });
+  }).finally(async () => { if (sinCuenta) await (await import("../admin-busqueda-rastro")).rastroSinResultado(s, { tel }, "crecimiento.promotor", { ciudad: p.ciudad }); });
   if (r.ok && "uid" in r) await avisar(r.uid, "mkt_promotor", { codigo: r.code, dias: cfg.promotor_dias_prueba }, { href: "/publica" });
   return r.ok ? bien(r.msg.es, r.msg.en, { code: "code" in r ? r.code : undefined }) : r;
 }

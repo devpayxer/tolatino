@@ -70,7 +70,7 @@ export async function agregarMiembro(_: Resultado | null, f: FormData): Promise<
     );
     await auditar(c, { actor: s.id, action: "equipo.miembro", targetKind: "staff", targetId: u.rows[0].id, before: antes.rows[0] ?? null, after: { role, status: "active" }, reason: motivo });
     return null;
-  }).finally(async () => { if (sinCuenta) await (await import("@/lib/admin-busqueda-rastro")).rastroSinResultado(s, tel, "sistema.equipo"); });
+  }).finally(async () => { if (sinCuenta) await (await import("@/lib/admin-busqueda-rastro")).rastroSinResultado(s, { tel }, "sistema.equipo"); });
   if (res) return { ok: false, mensaje: res };
   revalidatePath("/admin/equipo");
   return { ok: true, mensaje: E2("Listo: ya es parte del equipo.", "Done: they are now part of the team.") };

@@ -25,7 +25,20 @@ export async function perfilDe(userId: string) {
        from users u where u.id = $1`, [userId])).rows[0] ?? null;
 }
 /* Seguridad · S-45 · Cada correo nuevo que pide una persona cuenta en su tope ANTES de mirar nada, se guarde o no. Quitar el correo no mira nada y no cuenta. */
-const CORREO_TOPE = 5, CORREO_VENTANA_S = 600;
+const CORREO_TOPE = 5, CORREO_VENTANA_S = 600, CORREO_DIA = 10;
+/* Y al día: cada intento deja su fila (sin el correo) en la auditoría de la persona, y de ahí se cuenta (los contadores de lib/topes.ts se purgan a los 10 min).
+   De uno en uno por persona; con el día lleno ya no se suma. Si la base no responde, no (cerrado). */
+async function correoCabeHoy(userId: string): Promise<boolean> {
+  try {
+    return await tx(async (c) => {
+      await c.query(`select pg_advisory_xact_lock(hashtext('correo_dia:' || $1))`, [userId]);
+      const n = (await c.query<{ n: number }>(`select count(*)::int as n from audit_entries where actor_kind = 'user' and actor_id = $1 and action = 'cuenta.correo_intento' and at > now() - interval '1 day'`, [userId])).rows[0]?.n ?? CORREO_DIA;
+      if (n >= CORREO_DIA) return false;
+      await c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id) values ('user', $1, 'cuenta.correo_intento', 'user', $1)`, [userId]);
+      return true;
+    });
+  } catch { return false; }
+}
 const correoUsado = () => no("Ese correo ya está en otra cuenta.", "That email is on another account.", "email");
 export async function guardarPerfilTodo(u: Yo, p: { first: string; last: string; nick?: string; email?: string }): Promise<ResP> {
   const first = String(p.first ?? "").trim(), last = String(p.last ?? "").trim(), email = String(p.email ?? "").trim().toLowerCase();
@@ -36,6 +49,7 @@ export async function guardarPerfilTodo(u: Yo, p: { first: string; last: string;
   const antes = (await db().query<{ e: string | null }>(`select email::text as e from users where id = $1`, [u.id])).rows[0]?.e ?? null;
   if ((antes ?? "") !== email) {
     if (email && !(await dentroDelTope("correo_cambiar", u.id, CORREO_TOPE, CORREO_VENTANA_S))) return no("Cambiaste el correo muchas veces. Prueba en unos minutos.", "You changed the email many times. Try in a few minutes.", "email");
+    if (email && !(await correoCabeHoy(u.id))) return no("Cambiaste el correo muchas veces hoy. Prueba mañana.", "You changed the email many times today. Try tomorrow.", "email");
     const usado = email ? (await db().query(`select 1 from users where email = $1 and id <> $2`, [email, u.id])).rowCount : 0;
     if (usado) return correoUsado();
     try { await tx(async (c) => {
@@ -83,7 +97,7 @@ export async function cambiarTelefono(u: Yo, entrada: string, codigo: string): P
     if (!x.rowCount) return "usado";
     await c.query(`insert into account_changes (user_id, kind, "from", "to", by) values ($1, 'phone', $2, $3, 'user')`, [u.id, u.phone, tel]);
     return "ok";
-  });
+  }).catch((e) => { if ((e as { code?: string })?.code === "23505") return "usado" as const; throw e; }); // otra cuenta lo confirmó a la vez (la columna es única)
   if (r === "ok") {
     // 9l · «Cambiaste tu número» al número VIEJO (L322): si no fue la persona, se entera ahí (ya no tiene cuenta: va como SMS a un teléfono, en su idioma).
     const base = (process.env.TOLATINO_URL || "https://pruebas.tolatino.com").replace(/\/$/, "");

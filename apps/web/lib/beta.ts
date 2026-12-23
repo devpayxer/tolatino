@@ -174,7 +174,7 @@ export async function invitar(s: Staff, x: { telefono: string; app: string; cana
         canal === "testflight" ? "invitado" : canal === "play_interno" ? "pendiente_consola" : "activo", canal === "testflight" ? "pendiente" : "ok", s.id, m, !PROD])).rows[0]!;
     await auditar(c, { actor: s.id, action: "beta.invitar", targetKind: "beta_tester", targetId: t.id, city: u.city, after: { app: defApp(x.app as ClaveApp).nombre.es, plataforma: plat === "ios" ? "iPhone" : "Android", canal: CANAL_L[canal] }, reason: m });
     return { ok: true as const, id: t.id, user: u.id };
-  }).finally(async () => { if (sinCuenta) await (await import("./admin-busqueda-rastro")).rastroSinResultado(s, tel, "sistema.beta"); });
+  }).finally(async () => { if (sinCuenta) await (await import("./admin-busqueda-rastro")).rastroSinResultado(s, { tel }, "sistema.beta"); });
   if (!r.ok) return r;
   const { avisar } = await import("./avisos");
   const nombre = defApp(x.app).nombre.es;
