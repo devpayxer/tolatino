@@ -341,10 +341,11 @@ export async function ediciones(cmId: string, viewer: string): Promise<Version[]
   return out.reverse();
 }
 
-/* Voto + / − en una publicación o un comentario: uno por persona; el mismo toque lo quita; el otro signo lo cambia; lo propio no
+/* Voto + / − en una publicación (en un comentario, solo +): uno por persona; el mismo toque lo quita; el otro signo lo cambia; lo propio no
    se vota; si otra cuenta del mismo dispositivo ya votó, el voto queda callado (no mueve nada). Lo decide la base (com_votar). */
 export async function votar(userId: string, kind: "post" | "comment", id: string, v: 1 | -1, device: string | null, donde: string | null): Promise<Res<{ score: number; up: number; miVoto: number }>> {
   if (!ID.test(id) || (v !== 1 && v !== -1) || (kind !== "post" && kind !== "comment")) return no("Eso ya no está.", "That is gone.");
+  if (kind === "comment" && v !== 1) return no("En los comentarios solo hay «Me gusta».", "Comments only have “Like”.");
   const r = await tx(async (c) => {
     const t = kind === "post" ? await tocable(c, userId, id) : await comentarioTocable(c, userId, id);
     if (!t) return kind === "post" ? no("Esa publicación ya no está.", "That post is gone.") : no("Ese comentario ya no está.", "That comment is gone.");

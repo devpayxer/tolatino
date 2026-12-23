@@ -812,7 +812,7 @@ const CIFRAS = `select coalesce(cp.followers_n, 0) as followers_n, coalesce(cp.f
         await q(`insert into com_votes (target_kind, target_id, user_id, v, created_at) values ($1, $2, $3, $4, now() - make_interval(mins => $5))`, [k, t, u, v, hace]);
         if (v === 1) await q(`select pts_sumar($1::uuid, $2, 'com_vote', $3, $4, $5, null)`, [T12, k === 'post' ? 'voto_post' : 'voto_comentario', `${k}:${t}:${u}`, k === 'post' ? 'com_post' : 'com_comment', String(t)]);
       };
-      await votar12('post', PT12, D12, 1, 30); await votar12('post', PT12, H12, 1, 20); await votar12('comment', CT12, E12, 1, 30); await votar12('comment', CT12, G12, -1, 20);
+      await votar12('post', PT12, D12, 1, 30); await votar12('post', PT12, H12, 1, 20); await votar12('comment', CT12, E12, 1, 30); await votar12('comment', CT12, G12, 1, 20);
       await votar12('post', PT13, D12, 1, 30);
       const RT12 = (await q1(`insert into reviews (business_id, city_id, user_id, src, stars, body, lang) values ($1, 'hzl', $2, 'vis', 4, $3, 'es') returning id`, [x.biz4, T12, `Muy buena atención y buen precio ${RUN}`])).id;
       await q(`insert into review_helpful (review_id, user_id) values ($1, $2), ($1, $3), ($1, $4)`, [RT12, D12, H12, X12]);
@@ -864,7 +864,7 @@ const CIFRAS = `select coalesce(cp.followers_n, 0) as followers_n, coalesce(cp.f
           (select helpful_count from reviews where id = $4) as util, (select count(*)::int from review_helpful where review_id = $4) as marcas`, [PT12, CT12, PT13, RT12]);
       const vc = (k, u) => v12.c[`${k}:${u}`];
       ok(vc('post', H12) === true && vc('post', D12) === false && vc('comment', E12) === true && vc('comment', G12) === false && v12.pt === '1/0' && v12.ct === '1/0',
-        `(2) la misma persona votó dos veces lo de un tercero: cuenta uno, el de la que queda (publicación ${v12.pt}) o, si no votó, el más viejo (comentario ${v12.ct}; el de G12, con el otro signo, deja de contar); los votos quedan (${JSON.stringify(v12.c)})`);
+        `(2) la misma persona votó dos veces lo de un tercero: cuenta uno, el de la que queda (publicación ${v12.pt}) o, si no votó, el más viejo (comentario ${v12.ct}; el de G12 deja de contar); los votos quedan (${JSON.stringify(v12.c)})`);
       const neto12 = async (u, ref) => (await q1(`select coalesce(sum(delta), 0)::int as n from points_entries where user_id = $1 and ref_kind = 'com_vote' and ref_id = $2`, [u, ref])).n;
       const pts12 = [await neto12(T12, `post:${PT12}:${D12}`), await neto12(T12, `post:${PT12}:${H12}`), await neto12(T12, `comment:${CT12}:${E12}`), await neto12(T12, `post:${PT13}:${D12}`)];
       ok(pts12[0] === 0 && pts12[1] > 0 && pts12[2] > 0 && pts12[3] > 0 && v12.pt13 === 1,

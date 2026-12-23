@@ -36,6 +36,7 @@ To'Latino. Versión: 13 dic 2026. Audiencia: equipo. Tema: equipo._
 | Un lote con casos de Soporte | Esos se trabajan en Soporte: no entran al lote. |
 | Un caso tomado hace más del tiempo | Vuelve a «sin asignar» y queda en la auditoría. |
 | Quitas una cola a un rol | Esas personas dejan de verla la próxima vez que abren Colas. |
+| «Medios marcados»: quitas la única foto visible de un negocio | Se quita igual: la página y su tarjeta quedan sin fotos y el dueño recibe «Tu página quedó sin fotos» con el motivo, para que suba otra. Dos quitas a la vez mandan un solo aviso. |
 | Cambias un plazo | La lista, los vencidos y la Analítica lo usan desde ese momento. |
 | Un cambio sensible o un reclamo sobre tu persona (borrar o fusionar tu cuenta o una que To'Latino juntó con la tuya, fusionar otra hacia la tuya, transferir un negocio tuyo o hacia ti, tu reclamo o el de un negocio tuyo) | Sale sin botones y con el candado: «Este cambio es sobre tu persona…» o «Este reclamo es tuyo, o el negocio es tuyo…». Ni aplicarlo ni rechazarlo: lo decide otra persona del equipo. |
 | Una ayuda tuya en «Ayuda con pedidos y citas» o «Posible estafa» (la pidió tu cuenta o una que To'Latino juntó con la tuya, o el pedido es tuyo) | Sale sin botones y con el candado: «Esta ayuda es tuya (de tu cuenta o de una que se juntó con la tuya): la resuelve otra persona del equipo.» Ni resolverla, ni reponer, ni devolverte dinero, ni sancionar o pausar por ella. |
@@ -89,6 +90,7 @@ To'Latino. Versión: 13 dic 2026. Audiencia: equipo. Tema: equipo._
 | A batch with Support cases | Those are worked in Support: they stay out of the batch. |
 | A case taken longer than the time | It goes back to «unassigned» and is audited. |
 | You remove a queue from a role | Those people stop seeing it the next time they open Queues. |
+| "Flagged media": you remove the only visible photo of a business | It is removed: the page and its card have no photos and the owner gets "Your page has no photos" with the reason, to upload another. Two removals at once send a single notice. |
 | A sensitive change or a claim about your own person (deleting or merging your account or one To'Latino merged into yours, merging another into yours, transferring a business of yours or to you, your claim or one on a business of yours) | It shows no buttons and a lock: «This change is about you…» or «This claim is yours, or the business is yours…». You neither apply nor reject it: another team member decides. |
 | You change a deadline | The list, overdue cases and Analytics use it from then on. |
 | A help request of yours in «Order and booking help» or «Possible scam» (from your account or one To'Latino merged into yours, or the order is yours) | It shows no buttons and a lock: «This help request is yours (from your account or one merged with yours): another team member resolves it.» No resolving, replacing, refunding yourself, or sanctioning or pausing over it. |
