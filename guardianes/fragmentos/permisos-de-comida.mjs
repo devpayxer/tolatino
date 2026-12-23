@@ -4,6 +4,7 @@
 //   (3) lo que escribió el negocio en «quién la dio» no llega a la página pública: licenciasDe y licenciasEquipo no lo leen;
 //   (4) las cuatro clases de Comida tienen su regla US con una licencia de autoridad local, y ninguna migración la quita ni la apaga;
 //   (5) antes de encender una categoría se nombran las clases sin regla con lo que dejan sin salida: en la pantalla y en la auditoría.
+//   (6) se decide sobre lo que se miró; (7) la de una autoridad local, solo en la cola, con su fecha y con su propio aviso.
 // Que la licencia de una autoridad local cuente solo en su estado lo mira controlEnTodoLector (permiso_vigente). Al revés: pruebas/alreves/alrevesPermisosComida.cjs. Prueba: permisos-comida.
 const G = "permisosDeComida", W = "apps/web", LIB = `${W}/lib`, DM = "packages/db/migrations", M = `${DM}/0690_permisos_de_comida.sql`;
 const PN = `${LIB}/permisos-negocio.ts`, AQ = `${LIB}/admin-colas.ts`, LC = `${LIB}/licencias.ts`, AC = `${W}/app/panel/acciones.ts`, CAT = `${W}/app/admin/Catalogo.tsx`, ACT = `${W}/app/admin/acciones-catalogo.ts`, ADM = `${LIB}/admin-catalogo.ts`;
@@ -27,7 +28,7 @@ export function permisosDeComida({ readFileSync, readdirSync, existsSync, falla,
   if ((pn.match(/\blicense_guides\b/g) ?? []).length !== 1 || !pn.includes("x.city_id nulls last) g where g.confirmed`") || !pn.includes("select g.clase, g.quien, g.url from ("))
     falla(G, PN, 0, "la guía sin confirmar llegaría al negocio: solo sale la fila de su ciudad (o su estado) con confirmed, y sin decir que hay otra por confirmar");
   const lc = u(sinComent(LC)), fn = (n) => lc.slice(lc.indexOf(`export async function ${n}(`)).split("export ")[1] ?? "";
-  if (!lc.includes("const FILAS = `select ${COLS} ${DESDE}`;") || (lc.match(/issued_by/g) ?? []).length !== 1 || !fn("licenciasDe").includes("`${FILAS} where") || !fn("licenciasEquipo").includes("`${FILAS} where") || !fn("licenciaPagina").includes("await licenciasDe(id)"))
+  if (!lc.includes("const FILAS = `select ${COLS} ${DESDE}`;") || (lc.match(/issued_by/g) ?? []).length !== 2 || !lc.includes("const FILAS_CASA = `select l.issued_by as quien,") || !/const FILAS_EQUIPO = `select \(select q\.id::text from queue_items q [^()]*\) as caso, l\.issued_by as quien,/.test(lc) || !fn("licenciasDe").includes("`${FILAS} where") || !fn("licenciasEquipo").includes("`${FILAS} where") || !fn("licenciaPagina").includes("await licenciasDe(id)"))
     falla(G, LC, 0, "quién dio la licencia (texto del negocio) llegaría a la página pública");
   // (2)
   const ac = u(sinComent(AC));
@@ -54,9 +55,22 @@ export function permisosDeComida({ readFileSync, readdirSync, existsSync, falla,
   if (!adm.includes("not exists (select 1 from license_rules r where r.license_class = p.clase and r.status = 'on') group by p.clase") || !adm.includes("query<ClaseSinRegla>(SIN_REGLA, [id])")) falla(G, ADM, 0, "SIN_REGLA ya no dice qué clases de permiso no tienen ninguna regla encendida");
   if (!cat.includes("c.sinRegla.map((x) => `${permisoL(x.clase, en)} (${sinSalida(x)})`)") || !cat.includes("[x.subs ? nEsp(x.subs) : \"\", x.sugeridos ? nSug(x.sugeridos) : \"\"") || !cat.includes('+ (sinReglaT ? ` ${sinReglaT}` : "")')) falla(G, CAT, 0, "encender una categoría ya no nombra las clases de permiso sin regla ni lo que dejan sin salida");
   if (!act.includes("encender ? (await c.query<ClaseSinRegla>(SIN_REGLA, [cat])).rows : []") || !act.includes("permisos_sin_regla: sinRegla.map(")) falla(G, ACT, 0, "la auditoría de encender ya no nombra las clases de permiso sin regla");
-  // (6) Se verifica lo que se miró: la cola y la ficha 360 comparan número, quién la dio, estado y tipo con lo que enseñó la pantalla.
-  for (const [f, cond] of [["apps/web/app/admin/acciones-colas.ts", 'if (accion === "valid" && x?.visto !== l.visto) return'], ["apps/web/app/admin/acciones-negocios.ts", 'if (accion === "valid" && visto !== l.visto) return']])
-    if (!u(sinComent(f)).includes(cond) || !u(sinComent(f)).includes('${VISTO_LIC_SQL("l")} as visto')) falla(G, f, 0, "una licencia se da por buena sin comparar con lo que miró quien verifica");
-  const vis = u(sinComent("apps/web/lib/licencias-comun.ts"));
-  for (const c of ["number", "issued_by", "state"]) if (!vis.includes(`coalesce(\${l}.${c}, '-')`)) falla(G, "apps/web/lib/licencias-comun.ts", 0, `lo que se miró de una licencia ya no lleva «${c}»`);
+  // (6) Se decide sobre lo que se miró, en la cola y en la ficha 360, en las cuatro decisiones: tipo, número, quién la dio, estado, y nombre y dirección del negocio.
+  const COL = `${W}/app/admin/acciones-colas.ts`, NEG = `${W}/app/admin/acciones-negocios.ts`, PCO = `${W}/app/admin/Colas.tsx`, P360 = `${W}/app/admin/N360.tsx`, LCO = `${LIB}/licencias-comun.ts`;
+  const col = u(sinComent(COL)), neg = u(sinComent(NEG)), pco = u(sinComent(PCO)), p360 = u(sinComent(P360)), lco = u(sinComent(LCO));
+  for (const [f, t, cond] of [[COL, col, " if (x?.visto !== l.visto) return E2(LIC_CAMBIO.es"], [NEG, neg, " if (visto !== l.visto) return E2(LIC_CAMBIO.es"]])
+    if (!t.includes(cond) || !t.includes('${VISTO_LIC_SQL("l")} as visto') || t.indexOf(cond) > t.indexOf("update licenses set status = $2")) falla(G, f, 0, "una licencia se decide sin comparar con lo que miró quien verifica");
+  const vis = lco.slice(lco.indexOf("VISTO_LIC_SQL =")).split("export ")[0];
+  for (const c of ["${l}.kind", "${l}.number", "${l}.issued_by", "${l}.state", "vn.name", "vn.address"]) if (!vis.includes(c)) falla(G, LCO, 0, `lo que se miró de una licencia ya no lleva «${c}»`);
+  for (const [f, t, re] of [[PCO, pco, /decidirLicencia\(k\.id, "\w+", [^{}]*(\{[^{}]*\})?\)/g], [P360, p360, /\blicencia\(n\.id, l\.id, "\w+", [^()]*\)/g]]) {
+    const ll = t.match(re) ?? [];
+    if (ll.length < 4 || ll.some((x) => !x.includes("l.visto"))) falla(G, f, 0, "una decisión sobre una licencia no manda lo que se miró");
+  }
+  // (7) La que da una autoridad local no se da por buena sin hasta cuándo vale; se verifica solo en la cola, y su aviso no habla de un registro oficial.
+  if (!col.includes("l.expires_on is null as sin_fecha") || !col.includes('if (accion === "valid" && l.local && !vence && l.sin_fecha) return E2(LIC_SIN_FECHA.es') || !col.includes('if (accion === "valid" && !vence && l.vencida) return')) falla(G, COL, 0, "una licencia de autoridad local se verifica sin fecha: valdría para siempre");
+  if (!u(sinComent(AQ)).includes('(k.local_issuer and coalesce(l.expires_on < fecha_en_ciudad(l.city_id, now()), true)) as "pideFecha"') || !pco.includes('...(l.pideFecha ? [] : [{ l: E2("Verificada", "Verified")')) falla(G, PCO, 0, "la cola ofrece «Verificada» sin fecha para una licencia de autoridad local");
+  if (!neg.includes('if (accion === "valid" && l.local) return') || !neg.includes("k.local_issuer as local")) falla(G, NEG, 0, "la ficha 360 da por buena una licencia de autoridad local");
+  if (!p360.includes('...(!l.local ? [{ label: E2("Verificar", "Verify")') || (p360.match(/licencia\(n\.id, l\.id, "valid"/g) ?? []).length !== 1) falla(G, P360, 0, "la ficha 360 ofrece «Verificar» en una licencia de autoridad local");
+  const tpl = m.split("'biz_licencia_ok_local'")[1]?.split(";")[0] ?? "";
+  if (!col.includes('av.local ? "biz_licencia_ok_local" : "biz_licencia_ok"') || !tpl || /registro|registry/i.test(tpl)) falla(G, COL, 0, "el aviso de una licencia de autoridad local dice que coincide con un registro oficial");
 }

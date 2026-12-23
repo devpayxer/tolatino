@@ -24,12 +24,16 @@ y por estado, declarada y comprobada. Se toma: el dueño pone número y quién l
 | 8 | Comida se enciende en `infra/pruebas/contenido.sql` una sola vez, con su renglón de auditoría y el candado del sandbox; **no se enciende si alguna clase de sus especialidades sigue sin regla** |
 | 9 | **Corregido al construir (23 dic):** la regla `US` nació para licencias federales, que valen en todo el país; un permiso local, no. `license_kinds.local_issuer` marca las que da una autoridad local y `permiso_vigente` las cuenta **solo en el estado que las dio**: un chef de PA no cocina en casa de un cliente de otro estado con su permiso de PA, y si el negocio se muda de estado tiene que mandar el nuevo (DG: nunca se aplica la de otro estado). Dentro de un mismo estado la app no distingue ciudades: lo mira quien verifica |
 | 10 | Los textos no prometen «el registro oficial» ni dicen «lo pide tu estado» en estas cuatro: ni en el panel, ni en el aviso, ni en la cola, ni en la página pública de licencias |
+| 11 | **Sin fecha no se da por buena.** Una licencia de autoridad local se verifica con su vencimiento (o ya tenía uno que no ha pasado): se copia del documento y, si no trae ninguno, se pone un año desde hoy, que es cuando se vuelve a revisar. Sin eso quedaría verificada para siempre |
+| 12 | Se verifica en Colas › Licencias, donde están la guía, la dirección y la fecha. La ficha 360 no la da por buena: lleva a su caso. «Vencida», «Retirar» y «No se pudo» siguen ahí |
+| 13 | Toda decisión (verificada, vencida, no aparece, retirar) es sobre lo que se miró: si el negocio cambió el número, quién la dio, su nombre o su dirección con el caso abierto, se vuelve a mirar |
+| 14 | El permiso se mira al pedir; un encargo ya aceptado se entrega aunque venza antes |
 
 ## Fuentes
 Abiertas y leídas el 23 dic 2026. **Confirmadas** (se abrió el documento oficial y dice quién lo da): comida preparada en el estado, Allentown, Wilkes-Barre y Reading; comida de casa en el estado; móvil en el
 estado, Allentown, Wilkes-Barre y Reading; venta ambulante en Allentown. **Por confirmar:** Hazleton (las dos listas del estado se contradicen), Scranton, y venta ambulante en Reading (el permiso de salud sí; el de la calle, no). La cita
 de cada una va junto a su fila en la 0690. La lista de la FDA por estado abre (al 1 ago 2024) y es el enlace de las cuatro licencias.
-- **La vigencia no se calcula:** no siempre es un año (7 Pa. Code 46.1141(c): por riesgo, hasta 24 meses). Quien verifica copia la fecha del documento, y la pantalla se lo dice.
+- **La vigencia no se calcula:** no siempre es un año (7 Pa. Code 46.1141(c): por riesgo, hasta 24 meses). Quien verifica copia la fecha del documento, y la pantalla se lo dice. Si no trae ninguna, un año desde hoy (regla 11).
 - **El número no prueba de quién es:** el registro público de Pennsylvania enseña los suyos. La cola pone la dirección del negocio al lado y pide comparar nombre y dirección.
 - **El chef que cocina en casa del cliente conserva su control** (pide el permiso de alimentos y el equipo lo revisa): su caso en la cola dice «Por confirmar si aplica». Al dueño no se le dice.
 - No se afirma en ninguna pantalla que un permiso concreto sea obligatorio por ley. Para el abogado (LAUNCH): el chef que cocina en casa del cliente, y la comida de casa: el registro del estado solo

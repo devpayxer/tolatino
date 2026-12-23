@@ -4,11 +4,20 @@ const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
 const R = ENT.RAIZ, G = 'permisosDeComida', L = 'apps/web/lib/', DM = 'packages/db/migrations/', M = DM + '0690_permisos_de_comida.sql', NUEVA = DM + '9999_alreves_comida.sql';
 const PN = L + 'permisos-negocio.ts', LC = L + 'licencias.ts', AC = 'apps/web/app/panel/acciones.ts', CAT = 'apps/web/app/admin/Catalogo.tsx', ACT = 'apps/web/app/admin/acciones-catalogo.ts', ADM = L + 'admin-catalogo.ts';
+const COL = 'apps/web/app/admin/acciones-colas.ts', NEG = 'apps/web/app/admin/acciones-negocios.ts', PCO = 'apps/web/app/admin/Colas.tsx', P360 = 'apps/web/app/admin/N360.tsx';
 // [archivo, texto a cambiar (una vez) o null, por qué, qué defecto, mensaje que tiene que salir]
 const casos = [
-  ['apps/web/app/admin/acciones-colas.ts', 'if (accion === "valid" && x?.visto !== l.visto) return', 'if (false) return', 'la cola verifica sin comparar', 'sin comparar con lo que miró'],
-  ['apps/web/app/admin/acciones-negocios.ts', 'if (accion === "valid" && visto !== l.visto) return', 'if (false) return', 'la ficha 360 verifica sin comparar', 'sin comparar con lo que miró'],
-  [L + 'licencias-comun.ts', "coalesce(${l}.issued_by, '-'), ", '', 'no compara quién la dio', 'ya no lleva «issued_by»'],
+  [COL, 'if (x?.visto !== l.visto) return', 'if (accion === "valid" && x?.visto !== l.visto) return', 'la cola vence o rechaza sin comparar', 'sin comparar con lo que miró'],
+  [NEG, 'if (visto !== l.visto) return', 'if (accion === "valid" && visto !== l.visto) return', 'la ficha 360 retira sin comparar', 'sin comparar con lo que miró'],
+  [L + 'licencias-comun.ts', '${l}.issued_by, ', '', 'no compara quién la dio', 'ya no lleva «${l}.issued_by»'],
+  [L + 'licencias-comun.ts', 'vn.name, vn.address', 'vn.name', 'no compara la dirección', 'ya no lleva «vn.address»'],
+  [PCO, 'decidirLicencia(k.id, "expired", m, { visto: l.visto })', 'decidirLicencia(k.id, "expired", m)', 'la cola no manda lo que miró al vencerla', 'no manda lo que se miró'],
+  [P360, 'licencia(n.id, l.id, "revoked", m, l.visto)', 'licencia(n.id, l.id, "revoked", m)', 'la ficha 360 no manda lo que miró al retirarla', 'no manda lo que se miró'],
+  [COL, '    if (accion === "valid" && l.local && !vence && l.sin_fecha) return E2(LIC_SIN_FECHA.es, LIC_SIN_FECHA.en);\n', '', 'una local se verifica sin fecha', 'valdría para siempre'],
+  [PCO, '...(l.pideFecha ? [] : [{ l: E2("Verificada", "Verified")', '...(false ? [] : [{ l: E2("Verificada", "Verified")', 'la cola ofrece «Verificada» sin fecha', 'ofrece «Verificada» sin fecha'],
+  [NEG, 'if (accion === "valid" && l.local) return', 'if (false) return', 'la ficha 360 verifica una local', 'da por buena una licencia de autoridad local'],
+  [P360, '...(!l.local ? [{ label: E2("Verificar", "Verify")', '...(l ? [{ label: E2("Verificar", "Verify")', 'la ficha 360 ofrece «Verificar» en una local', 'ofrece «Verificar» en una licencia'],
+  [COL, 'av.local ? "biz_licencia_ok_local" : "biz_licencia_ok"', '"biz_licencia_ok"', 'su aviso habla del registro oficial', 'coincide con un registro oficial'],
   [PN, ' g where g.confirmed`', ' g`', 'la guía sin confirmar sale al panel', 'llegaría al negocio'],
   [PN, 'select g.clase, g.quien, g.url from (', 'select g.clase, g.quien, g.url, g.confirmed from (', 'el panel recibe si está confirmada', 'llegaría al negocio'],
   [L + 'alreves-guia.ts', null, 'import { db } from "./db";\nexport const x = () => db().query(`select issuer from license_guides`);\n', 'otro archivo lee la guía', 'lee license_guides'],

@@ -593,6 +593,10 @@ begin
   end;
 end $auto$;
 
+commit;
+
+begin;
+set local lock_timeout = '10s';
 -- 23 dic · Comida y Bebidas encendida en el SANDBOX, con el OK del fundador («Ok», 23 dic). Producción no lee este archivo: ahí la
 -- enciende una persona en Super Admin > Catálogo. Hace lo mismo que catExperiencia (acciones-catalogo.ts): la misma exigencia y su renglón de auditoría.
 -- UNA sola vez: si Comida ya se encendió o se apagó alguna vez (hay renglón), no se toca, para no deshacer lo que decida una persona en el Super Admin.
@@ -622,7 +626,12 @@ begin
               where k.control = 'permiso' and not exists (select 1 from license_rules r where r.license_class = k.license_need and r.status = 'on')) then
     return;
   end if;
-  update categories set catalog_on = true where id = 'NEG-FOOD';
+  begin
+    update categories set catalog_on = true where id = 'NEG-FOOD';
+  exception when others then   -- lo que la base no deja encender (un sugerido con edad mínima, por ejemplo) no tumba el despliegue: se avisa y se queda apagada
+    raise warning 'Comida no se encendió: %', sqlerrm;
+    return;
+  end;
   insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, before, after, reason)
   select 'system', null, 'catalogo.cat.experiencia_encender', 'category', 'NEG-FOOD',
          jsonb_build_object('categoria', c.name->>'es', 'experiencia', 'apagada'),

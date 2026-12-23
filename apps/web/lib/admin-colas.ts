@@ -301,8 +301,9 @@ export async function caso(s: Staff, id: string) {
     return { ...base, negocio, reclamo: cl ? { ...cl, quien_tel: telefonoBonito(cl.quien_tel), suya: await esSuPersona(db(), s.id, cl.quien_id, cl.dueno_id) } : null };
   }
   if (q.queue === "lic") {
-    const l = (await db().query<{ id: string; visto: string; status: string; title: string; can: string; number: string | null; label: string; checked: string | null; url: string; site: string; next: string | null; vence: string | null; estado: string; permiso: string[]; kind: string; local: boolean; dio: string | null; chef: boolean; guia: { clase: string; ciudad: string | null; quien: { es: string; en: string }; url: string; confirmada: boolean }[] }>(
+    const l = (await db().query<{ id: string; visto: string; status: string; title: string; can: string; number: string | null; label: string; checked: string | null; url: string; site: string; next: string | null; vence: string | null; estado: string; permiso: string[]; kind: string; local: boolean; dio: string | null; pideFecha: boolean; chef: boolean; guia: { clase: string; ciudad: string | null; quien: { es: string; en: string }; url: string; confirmada: boolean }[] }>(
       `select l.id::text, l.status, l.kind, ${VISTO_LIC_SQL("l")} as visto, k.local_issuer as local, l.issued_by as dio, l.expires_on::text as vence,
+              (k.local_issuer and coalesce(l.expires_on < fecha_en_ciudad(l.city_id, now()), true)) as "pideFecha",
               -- el chef que cocina en casa del cliente (Chef privado): su control sigue; si su permiso aplica está por confirmar (docs/diseno/plan/permisos-de-comida.md), y se le dice al equipo
               (l.kind = 'comida_preparada' and exists (select 1 from businesses cb where cb.id = l.business_id and 'NEG-FOOD-04' = any(cb.subcategory_ids))) as chef,
               -- 0690 · quién da ese permiso en el estado que la dio y en la ciudad del negocio; el equipo ve también lo que está por confirmar

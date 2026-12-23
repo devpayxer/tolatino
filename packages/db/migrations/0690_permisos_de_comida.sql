@@ -95,6 +95,12 @@ select v.clase, 'PA', v.ciudad, jsonb_build_object('es', v.es, 'en', v.en), v.ur
 on conflict do nothing;
 revoke insert, update, delete on license_guides from tolatino_app;
 
+-- El aviso de «verificada» para las que da una autoridad local: no hay un registro oficial con el que coincidir (el de siempre es biz_licencia_ok, 0537).
+insert into notif_templates (key, grp, pref, sms, sms_mode, push, push_private, biz_pref, app, title, body) values
+  ('biz_licencia_ok_local', 'biz', null, false, 'nunca', true, false, null, 'negocio', '{"es":"Tu licencia está verificada","en":"Your license is verified"}',
+    '{"es":"«{licencia}» de {negocio}: la comprobamos con quien la dio.","en":"“{licencia}” for {negocio}: we checked it with whoever issued it."}')
+on conflict (key) do nothing;
+
 -- Tabla y función nuevas: los privilegios mínimos de la app al día (guardián rolesMinimoPrivilegio).
 select tolatino_privilegios();
 

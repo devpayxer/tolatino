@@ -20,6 +20,7 @@ Algunas especialidades de Comida solo salen en tu página cuando To'Latino compr
 | **No se pudo verificar** | Ves el motivo y recibes un aviso. Corrige el número o quién te lo dio y vuelve a mandarlo. |
 | Se acerca su fecha | Te avisamos a 30, 7 y 1 día. Cuando falten 60 días o menos sale **Ya la renové**: tus platos siguen saliendo mientras el equipo la revisa. |
 | **Venció** | Ese día deja de contar y lo que lo pide deja de salir, hasta que verifiquemos el nuevo. |
+| Vence con un encargo ya aceptado | Ese encargo se entrega igual. El permiso se mira al pedir. |
 | Cambias el número o quién te lo dio | Vuelve a revisión y deja de contar hasta que se verifique. |
 | Cocinas en casa de clientes de otro estado | El permiso cuenta solo en el estado que lo dio. |
 | Te mudas a otro estado | Quita el que tenías y manda el de tu estado nuevo. |
@@ -29,7 +30,7 @@ Algunas especialidades de Comida solo salen en tu página cuando To'Latino compr
 **¿Quién ve lo que escribo?** Tú y el equipo de To'Latino. En tu página salen el nombre del permiso, su número y su estado, no lo que escribes en «Quién te la dio».
 **¿Qué permiso me toca?** Pregúntale a la autoridad de tu estado, condado o ciudad. To'Latino no decide qué exige la ley.
 **¿Me dicen quién lo da donde estoy?** Donde lo tenemos comprobado, sí: sale en **Tus licencias**, con el enlace a su página. Donde no, no te lo decimos: pregúntalo.
-**¿Cuánto dura?** Lo que diga tu documento. No siempre es un año.
+**¿Cuánto dura?** Lo que diga tu documento. No siempre es un año. Si no trae fecha, lo volvemos a revisar al año.
 **¿Por qué revisan mi nombre y mi dirección?** Porque un número puede ser público: comprobamos que el permiso sea de tu negocio.
 **¿Tengo que subir una foto?** No. Bastan el número y quién te lo dio.
 **¿Cuesta algo?** Verificarlo en To'Latino, no. Lo que cobre la autoridad que lo da es aparte.
@@ -54,6 +55,7 @@ Some Food specialties only show on your page once To'Latino has checked your per
 | It **could not be verified** | You see the reason and get a notice. Fix the number or who issued it and send it again. |
 | Its date is coming up | We let you know 30, 7 and 1 day before. With 60 days or fewer left you see **I renewed it**: your dishes keep showing while the team checks it. |
 | It **expired** | It stops counting that day and what needs it stops showing until we verify the new one. |
+| It expires with an order already accepted | That order is still delivered. The permit is checked when the order is placed. |
 | You change the number or who issued it | It goes back to review and stops counting until it is verified. |
 | You cook at the home of clients in another state | The permit counts only in the state that issued it. |
 | You move to another state | Remove the one you had and send the one from your new state. |
@@ -63,7 +65,7 @@ Some Food specialties only show on your page once To'Latino has checked your per
 **Who sees what I enter?** You and the To'Latino team. Your page shows the permit's name, number and status, not what you enter in “Who issued it”.
 **Which permit do I need?** Ask your state, county or city authority. To'Latino doesn't decide what the law requires.
 **Will you tell me who issues it where I am?** Where we have checked it, yes: it shows in **Your licenses**, with a link to their page. Where we haven't, we don't say: please ask.
-**How long is it valid?** For as long as your document says. It isn't always a year.
+**How long is it valid?** For as long as your document says. It isn't always a year. If it has no date, we review it again after a year.
 **Why do you check my name and address?** Because a number can be public: we check that the permit belongs to your business.
 **Do I have to upload a photo?** No. The number and who issued it are enough.
 **Does it cost anything?** Verifying it on To'Latino, no. Whatever the issuing authority charges is separate.

@@ -148,7 +148,7 @@ const CLASE = 'certificacion_epa_608', KIND = 'pa_prueba_epa', KNJ = 'nj_prueba_
       ok((await v1(`select permiso_vigente($1, $2) as v`, [HOG, CLASE])).v === true, 'y desde ese momento el permiso cuenta');
       const nA = avisos.length; k = await caso(id); r = await AC.decidirLicencia(k, 'valid', '', { visto: await visto(id) }); ok(r.ok && (await lic()).vence === f.en40 && avisos.length === nA, 'revisarla otra vez sin escribir fecha conserva la que tenía y no repite el aviso');
       await q(`update licenses set checked_at = now() + interval '5 seconds', expires_on = $2::date where id = $1`, [id, f.ayer]); k = await caso(id); r = await AC.decidirLicencia(k, 'valid', '', { visto: await visto(id) }); ok(!r.ok, `una con la fecha pasada no se da por buena sin fecha nueva (${r.mensaje})`);
-      r = await AC.decidirLicencia(k, 'not_found', 'Busqué en el registro, nota interna', { razon: 'nombre' }); x = await lic();
+      r = await AC.decidirLicencia(k, 'not_found', 'Busqué en el registro, nota interna', { razon: 'nombre', visto: await visto(id) }); x = await lic();
       ok(r.ok && x.status === 'not_found' && x.biz_reason === 'nombre' && x.status_reason === 'Busqué en el registro, nota interna', 'rechazada: el motivo para el negocio y la nota interna van aparte');
       ok(avisos.at(-1).tpl === 'biz_licencia_no' && /otra persona o negocio/.test(avisos.at(-1).v.motivo.es) && !JSON.stringify(avisos.at(-1)).includes('nota interna'), 'el aviso lleva el motivo de la lista, nunca la nota interna');
       ok(!JSON.stringify(await L('licencias').licenciasDe(HOG)).includes('nota interna'), 'y al panel tampoco llega');

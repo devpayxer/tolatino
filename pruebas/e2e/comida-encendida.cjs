@@ -1,13 +1,18 @@
 // 23 dic (ED) · Con la lista nueva de Comida encendida, se sigue pidiendo y cobrando igual: un pedido completo por la pantalla, con su impuesto y su cobro, en un restaurante que
 // ya vendía (sin permiso que pedir) y en uno que solo hace algo que pide permiso. Al segundo no se le puede pedir lo nuevo hasta que su permiso esté verificado.
-// Negocios y personas propios; al final deja Comida como estaba.
+// Y en uno que pide permiso y no lo tiene, lo que ya vendía antes de encender se sigue pidiendo y cobrando (regla 6). Negocios y personas propios; al final deja Comida como
+// estaba (también la fecha en que empezó cada control, que la pone la base al encender).
 const ENT = require('../lib/entorno.cjs'), N = require('../lib/negocio-nuevo.cjs');
 const { chromium, devices } = require('playwright');
-const sql = N.sql, B = ENT.B, RUN = Date.now().toString(36), A = 'cenc-a-' + RUN, P = 'cenc-p-' + RUN;
+const sql = N.sql, B = ENT.B, RUN = Date.now().toString(36), A = 'cenc-a-' + RUN, P = 'cenc-p-' + RUN, V = 'cenc-v-' + RUN;
 let bien = 0, mal = 0; const ok = (c, t, x) => { c ? bien++ : mal++; console.log(`  ${c ? '✓' : '✗'} ${t}${c || x === undefined ? '' : ' · ' + JSON.stringify(x).slice(0, 400)}`); };
 const vis = async (l, ms = 15000) => { try { await l.first().waitFor({ state: 'visible', timeout: ms }); return true; } catch { return false; } };
 const ANTES = sql(`select catalog_on from categories where id = 'NEG-FOOD'`) === 't';
+const DESDE = sql(`select subcategory_id from subcategory_controls where subcategory_id like 'NEG-FOOD-%' and control_at is null`).split('\n').filter(Boolean);
 const enciende = (v) => sql(`update categories set catalog_on = ${v} where id = 'NEG-FOOD'`);
+const vuelve = () => { enciende(ANTES); if (ANTES) return; // la fecha del control no se mueve: si esta prueba la puso, se vuelve a poner su fila tal cual
+  for (const x of DESDE) sql(`begin; create temp table f on commit drop as select subcategory_id, control, license_need, reason, control_grace_until from subcategory_controls where subcategory_id = '${x}' and control_at is not null; delete from subcategory_controls c using f where c.subcategory_id = f.subcategory_id; insert into subcategory_controls (subcategory_id, control, license_need, reason, control_grace_until) select * from f; commit`);
+};
 function negocio(id, sub, due) {
   sql(`insert into businesses (id, city_id, category_id, name, status, modules_on, subcategory_ids, owner_user_id) select '${id}', 'hzl', 'NEG-FOOD', 'Comida ${id}', 'active', '{menu,pedidos}', '{${sub}}', id from users where phone like '%${due}'`);
   sql(`insert into business_members (business_id, user_id, kind, status, display_name) select '${id}', id, 'owner', 'active', 'Dueño' from users where phone like '%${due}'`);
@@ -27,8 +32,8 @@ const seccion = (id) => sql(`insert into item_sections (business_id, module, nam
     p.on('pageerror', (e) => err.push(e.message));
     const libre = sql(`select s.id from subcategories s where s.category_id = 'NEG-FOOD' and s.status = 'on' and not exists (select 1 from subcategory_controls k where k.subcategory_id = s.id) order by s.id limit 1`);
     const conP = sql(`select k.subcategory_id from subcategory_controls k join subcategories s on s.id = k.subcategory_id and s.status = 'on' where s.category_id = 'NEG-FOOD' and k.control = 'permiso' and k.license_need = 'alimentos' order by 1 limit 1`);
-    for (const [id, sub] of [[A, libre], [P, conP]]) { negocio(id, sub, td); seccion(id); }
-    const ia = plato(A, libre); enciende(true); const ip = plato(P, conP);
+    for (const [id, sub] of [[A, libre], [P, conP], [V, conP]]) { negocio(id, sub, td); seccion(id); }
+    const ia = plato(A, libre), iv = plato(V, conP); sql(`update items set created_at = coalesce((select control_at from subcategory_controls where subcategory_id = '${conP}'), now()) - interval '1 day' where id = ${iv}`); enciende(true); const ip = plato(P, conP);
 
     const abre = async (biz, it) => { await p.goto(B + '/n/' + biz); await p.evaluate(([x, i]) => { localStorage.setItem('tl-carrito-v1', JSON.stringify({ [x]: { at: Date.now(), lines: [{ id: i, ch: {}, q: 1, nt: '', k: {} }] } })); localStorage.setItem('tl-modo-v1', JSON.stringify({ [x]: 'pickup' })); }, [biz, it]);
       await p.goto(B + `/n/${biz}/pagar`); await p.waitForLoadState('networkidle'); };
@@ -45,16 +50,17 @@ const seccion = (id) => sql(`insert into item_sections (business_id, module, nam
       ok(est() === `captured|${o[3]}`, `${que}: al aceptar se cobra ese mismo total`, est());
     };
     await completo(A, ia, 'el que ya vendía');
+    await completo(V, iv, 'el que pide permiso y no lo tiene, con lo que ya vendía');
     await p.goto(B + '/n/' + P); await p.waitForLoadState('networkidle');
     ok(!(await p.getByText('Plato de la casa').filter({ visible: true }).count()), 'el que pide permiso: sin él, lo nuevo no sale');
-    await abre(P, ip); const e2 = p.getByRole('button', { name: /Enviar pedido/ }).filter({ visible: true }).first(); if (await e2.count() && await e2.isEnabled()) { await e2.click(); await p.waitForTimeout(2500); }
+    await abre(P, ip); await p.waitForURL((u) => !u.pathname.endsWith('/pagar'), { timeout: 10000 }).catch(() => {}); ok(new URL(p.url()).pathname === `/n/${P}` && !/404|could not be found/i.test(await p.locator('body').innerText()), 'el que pide permiso: con el carrito de antes vuelve a la página del negocio, no a un «no existe»', p.url()); const e2 = p.getByRole('button', { name: /Enviar pedido/ }).filter({ visible: true }).first(); if (await e2.count() && await e2.isEnabled()) { await e2.click(); await p.waitForTimeout(2500); }
     ok(sql(`select count(*) from operations where business_id = '${P}'`) === '0', 'el que pide permiso: ni con el carrito de antes entra un pedido');
     const lic = sql(`insert into licenses (business_id, kind, title, number, issued_by, status, city_id, state, source) select '${P}', 'comida_preparada', '{}', 'P-${RUN}', 'Oficina de salud de prueba', 'valid', 'hzl', 'PA', 'panel' returning id`).split('\n')[0];
     sql(`update licenses set verified_at = now(), checked_at = now(), expires_on = (now() + interval '200 days')::date where id = ${lic}`);
     await completo(P, ip, 'el que pide permiso, con él verificado');
     ok(err.length === 0, 'sin errores en la página', err);
   } finally {
-    enciende(ANTES); for (const id of [A, P]) { sql(`update operations set status = 'done' where business_id = '${id}' and status in ('confirmed')`); sql(`update businesses set status = 'closed', modules_on = '{}' where id = '${id}'`); }
+    vuelve(); for (const id of [A, P, V]) { sql(`update operations set status = 'done' where business_id = '${id}' and status in ('confirmed')`); sql(`update businesses set status = 'closed', modules_on = '{}' where id = '${id}'`); }
     await b.close();
   }
   console.log(`${bien} bien · ${mal} mal`); process.exit(mal ? 1 : 0);

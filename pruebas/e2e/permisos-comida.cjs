@@ -73,16 +73,29 @@ async function servidor() {
       await q(`update licenses set checked_at = now() - interval '1 day' where id = $1`, [x.id]);
       // Se verifica lo que se miró: si el negocio cambia el número o quién la dio con el caso abierto, no se da por buena (ni en la cola ni en la ficha 360).
       const est = async () => (await v1(`select status from licenses where id = $1`, [x.id])).status, AN = cargarApp('apps/web/app/admin/acciones-negocios.ts', { ...comun, 'apps/web/lib/admin.ts': { ...L('admin'), staff: async () => s0, auditar: async (_c, e) => { aud.push(e); } } });
-      for (const [que, campo] of [['el número', 'number'], ['quién la dio', 'issued_by']]) {
-        const viejo = (await L('admin-colas').caso(s0, caso)).licencia.visto; await q(`update licenses set ${campo} = 'Otro valor' where id = $1`, [x.id]);
-        const a = await AC.decidirLicencia(caso, 'valid', '', { visto: viejo }), b = await AN.licencia(neg, x.id, 'valid', 'Comprobada', viejo);
-        ok(!a.ok && /cambió/.test(a.mensaje) && !b.ok && /cambió/.test(b.mensaje) && (await est()) === 'review', `si cambia ${que} mientras se mira, no se verifica`, [a, b]);
-      }
-      ok(!(await AC.decidirLicencia(caso, 'valid', '')).ok && (await est()) === 'review', 'sin decir qué se miró tampoco');
-      await q(`update licenses set issued_by = 'Otra oficina' where id = $1`, [x.id]);
-      ok((await AN.licencia(neg, x.id, 'valid', 'Comprobada', (await LI.licenciasTodas(neg)).find((l) => l.id === String(x.id)).visto)).ok && (await est()) === 'valid', 'con lo que se ve hoy, sí');
-      await q(`update licenses set status = 'review' where id = $1`, [x.id]); await q(`update queue_items set status = 'open', assigned_to = $2 where id = $1`, [caso, equipo]);
-      ok((await AC.decidirLicencia(caso, 'not_found', 'Llamé y no la tienen', { razon: 'no_aparece' })).ok && aud.at(-1).after.quien_la_dio === 'Otra oficina' && !/registro/.test(avisos.at(-1).v.motivo.es) && !(await sale(it)), 'no encontrada: el aviso no nombra un registro oficial, queda en la auditoría y no sale (regla 4)', avisos.at(-1));
+      const ve = async () => (await L('admin-colas').caso(s0, caso)).licencia, abre = async (st = 'review') => { await q(`update licenses set status = $2 where id = $1`, [x.id, st]); await q(`update queue_items set status = 'decided' where queue = 'lic' and subject_id = $1 and id <> $2`, [x.id, caso]); await q(`update queue_items set status = 'open', assigned_to = $2 where id = $1`, [caso, equipo]); };
+      const us = async (dias) => (await v1(`select to_char(fecha_en_ciudad(city_id, now()) + $2::int, 'MM/DD/YYYY') as f from businesses where id = $1`, [neg, dias])).f;
+      const CAMPOS = [['el número', 'licenses', 'number'], ['quién la dio', 'licenses', 'issued_by'], ['el nombre del negocio', 'businesses', 'name'], ['su dirección', 'businesses', 'address']];
+      for (const [que, tabla, campo] of CAMPOS) await deshecho(async () => {
+        const viejo = (await ve()).visto; await q(`update ${tabla} set ${campo} = 'Otro valor' where id = $1`, [tabla === 'licenses' ? x.id : neg]);
+        const r = [await AC.decidirLicencia(caso, 'valid', '', { visto: viejo, vence: await us(90) }), await AC.decidirLicencia(caso, 'expired', 'Dicen que venció', { visto: viejo }), await AC.decidirLicencia(caso, 'not_found', 'No la tienen', { visto: viejo }), await AN.licencia(neg, x.id, 'not_found', 'No la tienen', viejo)];
+        ok(r.every((y) => !y.ok && /cambió/.test(y.mensaje)) && (await est()) === 'review', `si cambia ${que} mientras se mira, no se decide nada (cola y ficha 360)`, r);
+      });
+      await deshecho(async () => { const y = [await AC.decidirLicencia(caso, 'valid', '', { vence: await us(90) }), await AC.decidirLicencia(caso, 'expired', 'Dicen que venció'), await AN.licencia(neg, x.id, 'not_found', 'No la tienen')]; ok(y.every((z) => !z.ok) && (await est()) === 'review', 'sin decir qué se miró tampoco', y); });
+
+      console.log('A2b · Sin hasta cuándo vale no se da por buena (regla 11), y se verifica solo en la cola (regla 12)');
+      let r = await AC.decidirLicencia(caso, 'valid', '', { visto: (await ve()).visto }); ok((await ve()).pideFecha && !r.ok && /un año desde hoy/.test(r.mensaje) && (await est()) === 'review', `sin fecha se rechaza y dice qué hacer (${r.mensaje})`);
+      r = await AN.licencia(neg, x.id, 'valid', 'Comprobada', (await ve()).visto); const t360 = (await LI.licenciasTodas(neg)).find((l) => l.id === String(x.id));
+      ok(!r.ok && /Colas › Licencias/.test(r.mensaje) && (await est()) === 'review' && t360.caso === caso && t360.visto === (await ve()).visto, `la ficha 360 no la verifica y lleva a su caso (${r.mensaje})`);
+      const nA = avisos.length; r = await AC.decidirLicencia(caso, 'valid', '', { visto: (await ve()).visto, vence: await us(90) });
+      ok(r.ok && (await est()) === 'valid' && (await sale(it)) && avisos.length === nA + 1 && avisos.at(-1).tpl === 'biz_licencia_ok_local', 'con la fecha del documento, sí; con su propio aviso', r);
+      const tp = await v1(`select title, body from notif_templates where key = 'biz_licencia_ok_local'`); ok(tp && tp.body.es && tp.body.en && !/registro|registry/i.test(JSON.stringify(tp)), 'que no habla de un registro oficial, ES y EN', tp);
+      await abre('valid'); await q(`update licenses set checked_at = now() + interval '5 seconds' where id = $1`, [x.id]); r = await AC.decidirLicencia(caso, 'valid', '', { visto: (await ve()).visto }); ok(r.ok && !(await ve()).pideFecha, 'si ya tenía una que no ha pasado, se revisa sin escribirla otra vez', r);
+      // La vencida: cambiar una letra borra la fecha, y sin una nueva no vuelve a valer.
+      await q(`update licenses set status = 'valid', checked_at = now() + interval '10 seconds', expires_on = fecha_en_ciudad(city_id, now()) - 1 where id = $1`, [x.id]); ok((await AP.licenciaNumero(neg, x.id, 'A-1b', 'Otra oficina')).ok, 'vencida, el dueño cambia una letra…');
+      await abre(); x = await lic(K); r = await AC.decidirLicencia(caso, 'valid', '', { visto: (await ve()).visto }); ok(x.vence === null && !r.ok && /un año desde hoy/.test(r.mensaje) && !(await sale(it)), '…y sin fecha nueva no se da por buena', [x, r]);
+      for (const [d, de] of [['expired', 'valid'], ['revoked', 'valid'], ['not_found', 'review']]) await deshecho(async () => { await abre(de); ok((await AN.licencia(neg, x.id, d, 'Quien la dio lo dice', (await ve()).visto)).ok && (await est()) === d && !(await sale(it)), `la ficha 360 sí la marca ${d}`); });
+      await abre(); ok((await AC.decidirLicencia(caso, 'not_found', 'Llamé y no la tienen', { razon: 'no_aparece', visto: (await ve()).visto })).ok && aud.at(-1).after.quien_la_dio === 'Otra oficina' && !/registro/.test(avisos.at(-1).v.motivo.es) && !(await sale(it)), 'no encontrada: el aviso no nombra un registro oficial, queda en la auditoría y no sale (regla 4)', avisos.at(-1));
     });
 
     console.log('A3 · Un estado con su propia regla');
@@ -178,6 +191,8 @@ async function pantalla() {
     for (const [d] of DISP) { const a = P[d + 'A']; await a.goto(`${B}/admin/colas?cola=lic&caso=${await caso()}`); ok(await contiene(a, 'QUIÉN LA DIO') && await contiene(a, DIO) && await contiene(a, 'QUIÉN DA ESTE PERMISO AHÍ') && await contiene(a, 'Ciudad de Scranton') && await contiene(a, 'POR CONFIRMAR') && await contiene(a, 'CONFIRMADA') && await contiene(a, 'compara también el nombre y la dirección del negocio') && await contiene(a, '1 Lackawanna Ave') && await contiene(a, 'POR CONFIRMAR SI APLICA'), `${d}: quién la dio, la guía de su ciudad por confirmar, la del estado confirmada, y su dirección para compararla`); await cabe(a, d); await foto(a, `sa-${d}-1-caso`); await foto(a, `sa-${d}-2-guia`, 'QUIÉN DA ESTE PERMISO AHÍ'); }
     await P.escA.context().route('https://www.pa.gov/**', (r) => r.fulfill({ status: 200, contentType: 'text/html', body: 'ok' })); // nada sale a la red
     const a = P.escA, [pop] = await Promise.all([a.context().waitForEvent('page'), v(a.getByText('Ciudad de Scranton', { exact: true })).click()]); ok(await espera(async () => /^https:\/\/www\.pa\.gov\/.*Local%20Health%20Departments\.pdf$/.test(pop.url())), 'la guía abre su enlace'); await pop.close();
+    ok(!(await a.getByRole('button', { name: 'Verificada', exact: true }).filter({ visible: true }).count()), 'sin fecha, la cola solo ofrece «Verificada con vencimiento»');
+    for (const [d] of DISP) { const s = P[d + 'A']; const vuelve = s.url(); await s.goto(`${B}/admin/negocios/${NEG}?tab=vende`); ok(await contiene(s, 'Permiso para preparar y vender comida') && await s.getByRole('button', { name: 'Ver en Colas' }).filter({ visible: true }).count() === 1 && !(await s.getByRole('button', { name: 'Verificar', exact: true }).filter({ visible: true }).count()), `${d}: la ficha del negocio no la verifica: lleva a Colas`); await cabe(s, d); await foto(s, `sa-${d}-5-ficha`, 'PERMISOS · 1'); if (d === 'tel') { await v(s.getByRole('button', { name: 'Ver en Colas' })).click(); ok(await contiene(s, 'QUIÉN DA ESTE PERMISO AHÍ'), 'y abre su caso'); } await s.goto(vuelve); }
     await v(a.getByRole('button', { name: 'Verificada con vencimiento' })).click(); ok(await contiene(a, 'no la calcules, no siempre vale un año'), 'al verificar pide la fecha del documento');
     await v(a.getByPlaceholder('MM/DD/AAAA')).pressSequentially((await q1(`select to_char(now() + interval '40 days', 'MMDDYYYY') as f`)).f); await v(a.getByRole('button', { name: 'Verificar', exact: true }).last()).click();
     ok(await espera(async () => (await lic()).status === 'valid') && (await lic()).vence, 'verificada con su fecha');
