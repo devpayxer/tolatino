@@ -32,7 +32,7 @@ el recorrido en la app se hace antes de DO-1 y lo que cambie se corrige aquí. R
 | Diagnóstico, medicinas, resultados, órdenes, tarjeta del seguro | **no se piden ni se suben** | — | — |
 | Tu mascota | nombre, especie, peso, vacunas | tú y la clínica | no es dato de salud de una persona |
 
-**¿Cuadra con lo que hoy promete la ayuda?** Los 30 días de la nota, sí: es lo que dicen `cita-con-doctores.md:16` y `privacidad-de-datos-de-salud.md:14`, y lo que hace `lib/citas-flujo.ts:248`; el nombre del paciente sigue el mismo reloj. Con «Borrar mi cuenta» se vacía todo a los 30 días de gracia, y lo de una cita
+**¿Cuadra con lo que hoy promete la ayuda?** Los 30 días de la nota, sí: es el plazo de `cita-con-doctores.md:16` y `privacidad-de-datos-de-salud.md:14`; el nombre del paciente y el motivo siguen el mismo reloj, y DO-0 lo deja con su prueba. Con «Borrar mi cuenta» se vacía todo a los 30 días de gracia, y lo de una cita
 sin terminar cuando termine, con tope de 90 (`borrar-mi-cuenta.md:21`): el plazo más corto gana siempre. **Los 12 meses de los mensajes no cuadran:** hoy no se borran hasta que borras tu cuenta y la ayuda dice «Nada se borra» (`mensajes.md:21`). Si se aprueba la decisión 8, el borrado y la ayuda cambian juntos en DO-3, se avisa al
 paciente y al consultorio 30 días antes, y una conversación reportada o con una Ayuda abierta espera a que se cierre.
 
