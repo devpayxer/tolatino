@@ -33,13 +33,14 @@ export function AlergiaPedido({ es, negocio, atiende, valor, onCambio }: { es: b
   return (
     <section data-alergia={pide ? "pide" : "vacia"} aria-labelledby={id} className={caja}>
       <h2 id={id} className={K}>{E2("ALERGIAS", "ALLERGIES")}</h2>
-      <p className="m-0 mt-2.5 text-pretty text-[13px] font-semibold leading-[1.5]">{E2("¿Alguien que va a comer tiene una alergia? Marca cuál.", "Does anyone eating have an allergy? Mark which one.")}</p>
+      <p className="m-0 mt-2.5 text-pretty text-[13px] font-semibold leading-[1.5]">{E2("¿Una persona de la mesa tiene una alergia? Marca cuál.", "Does someone at the table have an allergy? Mark which one.")}</p>
       <div role="group" aria-labelledby={id} className="mt-2.5 flex flex-wrap gap-[7px]">
         {NUEVE.map((k) => <Chip key={k} variant={valor.alergenos.includes(k) ? "selected" : "filter"} onClick={() => marcar(k)}>{es ? NOMBRES[k].n.es : NOMBRES[k].n.en}</Chip>)}
       </div>
       <textarea value={valor.nota} onChange={(e) => onCambio({ ...valor, nota: e.target.value.slice(0, NOTA_ALERGIA_MAX) })} rows={2} autoComplete="off" data-alergia-nota
-        placeholder={E2("Otra alergia o un detalle para la cocina", "Another allergy or a detail for the kitchen")} aria-label={E2("Nota de alergia para la cocina", "Allergy note for the kitchen")} aria-invalid={!v.ok} aria-describedby={`${id}-e`}
+        placeholder={E2("Otra alergia o un detalle para la cocina", "Another allergy or a detail for the kitchen")} aria-label={E2("Nota de alergia para la cocina", "Allergy note for the kitchen")} aria-invalid={!v.ok} aria-describedby={`${id}-n ${id}-e`}
         className={`mt-2.5 block w-full resize-none rounded-[14px] border bg-white px-3.5 py-3 text-[13.5px] font-medium leading-[1.45] text-ink outline-none focus:border-action ${v.ok ? "border-ink/[.12]" : "border-danger/40"}`} />
+      <p id={`${id}-n`} data-alergia-sin-nombres className="m-0 mt-2 text-pretty text-[12px] font-medium leading-[1.45] text-ink/75">{E2("No escribas nombres ni edades: la cocina solo necesita saber la alergia.", "Do not write names or ages: the kitchen only needs to know the allergy.")}</p>
       <div id={`${id}-e`} role="alert" className={v.ok ? "hidden" : "mt-2 text-[12.5px] font-semibold leading-[1.45] text-danger"}>{v.ok ? "" : es ? v.msg.es : v.msg.en}</div>
       <div data-alergia-aviso className="mt-3 flex items-start gap-2.5 rounded-[14px] bg-pro/[.12] px-3.5 py-3">
         <span className="grid flex-none pt-px"><Icon name="warning" size={16} color="var(--tl-pro-ink)" /></span>

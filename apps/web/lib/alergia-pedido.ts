@@ -61,8 +61,8 @@ export async function exigePersona(c: Q, opId: string): Promise<boolean> {
   return (await c.query<{ pide: boolean }>(`select alergia_pide_persona($1::bigint) as pide`, [op])).rows[0]?.pide !== false;
 }
 
-/* ── Quién la lee ── persona: quien mira el panel; se comprueba aquí que atiende pedidos en ese negocio, no solo que es del negocio. cities: las del rol (vacío = todas), ya con el
-   permiso de Soporte comprobado. El equipo mirando el panel de un negocio (solo lectura) no la recibe por ahí. */
+/* ── Quién la lee ── persona: quien mira el panel; se comprueba aquí que atiende pedidos en ese negocio, no solo que es del negocio. cities: las del rol (vacío = todas). El
+   permiso de ver Soporte y sus ciudades se comprueban aquí, no solo en quien llama. El equipo mirando el panel de un negocio (solo lectura) no la recibe por ahí. */
 export type LectorAlergia = { usuario: string } | { negocio: string; persona: string } | { equipo: string; cities: string[] };
 const COLS = `a.alergenos, a.nota, a.respuesta, a.created_at as hecha, a.answered_at as contestada, a.purged_at is not null as borrada`;
 type Fila = { alergenos: Peticion["alergenos"] | null; nota: string | null; respuesta: RespuestaAlergia; hecha: Date; contestada: Date | null; borrada: boolean };
@@ -81,7 +81,8 @@ export async function peticionDe(opId: string, l: LectorAlergia): Promise<Petici
     if (!uuidONulo(l.equipo)) return null;
     f = (await qAcceso<Fila>({ equipo: l.equipo },
       `select ${COLS} from operation_allergies a where a.operation_id = $1::bigint and (cardinality($2::text[]) = 0 or a.city_id = any ($2::text[]))
-          and exists (select 1 from staff_members s where s.user_id = $3::uuid and s.status = 'active')`, [op, l.cities, l.equipo])).rows[0];
+          and exists (select 1 from staff_members s join role_permissions rp on rp.role = s.role and rp.section = 'sop' and rp.action = 'ver' and rp.allowed
+                       where s.user_id = $3::uuid and s.status = 'active' and (cardinality(coalesce(s.cities, '{}'::text[])) = 0 or a.city_id = any (s.cities)))`, [op, l.cities, l.equipo])).rows[0];
   }
   return f ? { alergenos: f.alergenos ?? [], nota: f.nota, respuesta: f.respuesta, hecha: f.hecha.toISOString(), contestada: f.contestada?.toISOString() ?? null, borrada: f.borrada } : null;
 }

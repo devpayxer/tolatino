@@ -1458,7 +1458,7 @@ const guardianes = {
      inscripciones y niños ni en su código. */
   ninosSinDatosSensibles() {
     const MAL = /\b(birth_?date|date_of_birth|dob|fecha_?nac\w*|alergias?|allerg\w*|medicat\w*|medicinas?|diagnos\w*|vacunas?|vaccin\w*|medicaid_(id|num|number)|ssn|seguro_social)\b/i;
-    const DEL_PEDIDO = /raise exception 'alergia: [^']*'|^alter table menu_settings add column if not exists alergias boolean not null default true;$|\(select s\.alergias from menu_settings s where s\.business_id = o\.business_id\)|current_setting\('tl\.retencion', true\), ''\) = 'alergias'|set_config\('tl\.retencion', 'alergias', true\)/g;
+    const DEL_PEDIDO = /raise exception 'alergia: (?:la petición no se edita|la petición es de quien hace el pedido|un pedido con petición no nace aceptado|el negocio no atiende peticiones|la petición no tiene su forma|el pedido ya no espera respuesta|contesta quien atiende pedidos en ese negocio|el ajuste lo aprueba quien hizo el pedido|ya se contestó|nada se borra \(se vacía\))'|^alter table menu_settings add column if not exists alergias boolean not null default true;$|\(select s\.alergias from menu_settings s where s\.business_id = o\.business_id\)|current_setting\('tl\.retencion', true\), ''\) = 'alergias'|set_config\('tl\.retencion', 'alergias', true\)/g;
     const dir = "packages/db/migrations";
     const F = [...readdirSync(dir).filter((x) => x.endsWith(".sql") && x >= "0085").map((x) => `${dir}/${x}`), ...codigo.filter((f) => /^apps\/web\/lib\/(ninos|inscripciones|edu)[^/]*\.ts$|^apps\/web\/app\/panel\/(Ninos|Edu|acciones-ninos|acciones-edu)\.tsx?$/.test(f))];
     // Sin comentarios (de bloque y de línea, conservando los saltos para que el número de línea siga siendo el del archivo).

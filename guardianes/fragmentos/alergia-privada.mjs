@@ -38,6 +38,8 @@ export function alergiaPrivada({ existsSync, falla, sinComent }) {
   if ((pd.match(/from operation_allergies a/g) ?? []).length !== 3 || (pd.match(/qAcceso<Fila>\(\{ (?:usuario: l\.usuario|negocio: l\.negocio|equipo: l\.equipo) \}/g) ?? []).length !== 3 || /db\(\)|sistema:/.test(pd)) no(L, "peticionDe: cada lector declara lo suyo (usuario, negocio o equipo), nunca por db() ni como sistema");
   if (!/soloLectura\(\) \|\| !uuidONulo\(l\.persona\)/.test(pd) || !/o\.business_id = \$2 and atiende_pedidos\(o\.business_id, \$3::uuid\)/.test(pd)) no(L, "en el panel la ve solo quien atiende pedidos en ese negocio, y no el equipo que mira el panel");
   if (!/a\.city_id = any \(\$2::text\[\]\)/.test(pd) || !/s\.user_id = \$3::uuid and s\.status = 'active'/.test(pd)) no(L, "el equipo la ve solo en sus ciudades y estando activo");
+  if (!/rp\.section = 'sop' and rp\.action = 'ver' and rp\.allowed/.test(pd) || !/a\.city_id = any \(s\.cities\)/.test(pd)) no(L, "el equipo la ve solo con el permiso de Soporte, comprobado en la misma consulta");
+  if (!/data-alergia-sin-nombres[\s\S]{0,200}No escribas nombres ni edades/.test(readFileSync(P, "utf8"))) no(P, "la petición no lleva el nombre de nadie: la pantalla pide que no se escriba");
   if (/operation_allergies/.test(l.replace(de("guardarPeticion"), "").replace(pd, "").replace(de("responderPeticion"), ""))) no(L, "otra función toca operation_allergies: guardar, leer y contestar son las únicas");
 
   // (d) · Nada se copia.

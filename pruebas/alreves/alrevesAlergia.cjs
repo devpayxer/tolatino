@@ -20,6 +20,8 @@ const casos = [
   [L, 'qAcceso<Fila>({ equipo: l.equipo }', 'qAcceso<Fila>({ sistema: "soporte" }', 'cada lector declara lo suyo'],
   [L, ' and atiende_pedidos(o.business_id, $3::uuid)`, [op, l.negocio', '`, [op, l.negocio', 'solo quien atiende pedidos'],
   [L, 'if (soloLectura() || !uuidONulo(l.persona))', 'if (!uuidONulo(l.persona))', 'solo quien atiende pedidos'],
+  [L, " and rp.section = 'sop' and rp.action = 'ver' and rp.allowed", '', 'solo con el permiso de Soporte'],
+  [P, 'No escribas nombres ni edades', 'Cuenta lo que quieras', 'no lleva el nombre de nadie'],
   [L, "s.user_id = $3::uuid and s.status = 'active'", 's.user_id = $3::uuid', 'solo en sus ciudades y estando activo'],
   [L, AL_FINAL, '\nexport async function todas(c: Q) { return c.query(`select nota from operation_allergies`); }\n', 'otra función toca operation_allergies'],
   // (d) Nada se copia.
@@ -65,6 +67,7 @@ for (const [f, b] of [
   [M, '\nalter table class_enrollments add column alergias text[];\n'],
   [M, '\nalter table users add column if not exists alergias boolean not null default true;\n'],
   [M, '\nalter table operation_allergies add column birth_date date;\n'],
+  [M, "\nselect 1; raise exception 'alergia: diagnosis de la persona';\n"],
   [OTRA, '\nalter table menu_settings add column if not exists alergias boolean not null default true;\n'],
   [EDU, '\nexport const alergias = 1;\n'],
 ]) {
