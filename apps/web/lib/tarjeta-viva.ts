@@ -13,7 +13,6 @@ import { qAcceso } from "./acceso-db";
 type Bi = { es: string; en: string };
 export type TarjetaNo = { ok: false; codigo: "tarjeta_quitada" | "tarjeta_ajena"; mensaje: Bi };
 export const TARJETA_QUITADA: Bi = { es: "Esa tarjeta ya no está guardada: elige otra.", en: "That card is no longer saved: choose another." };
-const TARJETA_AJENA: Bi = { es: "Esa tarjeta no es tuya: elige otra.", en: "That card is not yours: choose another." };
 // En el sandbox, la recién escrita llega sin su sufijo (pm_sim_visa_4242): la misma para cualquiera. La guardada siempre lleva el suyo (pago/acciones.ts).
 const RECIEN_ESCRITA_SIM = /^pm_sim_(visa|mc|amex|disc)_\d{4}$/;
 
@@ -23,7 +22,8 @@ export async function tarjetaParaCobrar(userId: string, pm: string): Promise<{ o
             exists (select 1 from tarjeta_resumen($2)) as guardada`, [userId, pm])).rows[0]!;
   if (t.viva) return { ok: true };
   if (t.propia) return { ok: false, codigo: "tarjeta_quitada", mensaje: TARJETA_QUITADA };
-  if (t.guardada && !RECIEN_ESCRITA_SIM.test(pm)) return { ok: false, codigo: "tarjeta_ajena", mensaje: TARJETA_AJENA };
+  // El mismo texto: a quien prueba con la tarjeta de otra persona no se le confirma que existe.
+  if (t.guardada && !RECIEN_ESCRITA_SIM.test(pm)) return { ok: false, codigo: "tarjeta_ajena", mensaje: TARJETA_QUITADA };
   return { ok: true };
 }
 /* ¿El «no» lo dijo esta puerta? Entonces el banco no la rechazó: la pantalla no dice «tu banco la rechazó» ni cambia la clave del envío. */
