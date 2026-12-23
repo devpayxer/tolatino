@@ -105,12 +105,12 @@ export type ServicioFe = { ymd: string; dias: number; dow: number; min: number; 
 export const masDias = (ymd: string, n: number) => { const d = new Date(`${ymd}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 export const DIAS_FECHAS_FE = 60; // hasta dónde se miran los próximos servicios
 /* Los próximos servicios ya resueltos por fecha: lo de la semana, menos los días que no hay, más lo de cada fecha. `ahora` = minuto de la ciudad (lo de
-   hoy que ya empezó no sale). `cerradoHasta` = el lugar está cerrado temporalmente. */
-export function serviciosPorFecha(H: HorarioFe[], F: FechaFe[], hoy: string, ahora: number, cerradoHasta: string | null = null, dias = DIAS_FECHAS_FE): ServicioFe[] {
+   hoy que ya empezó no sale). `cerradoHasta` = el lugar está cerrado temporalmente; `sinCulto` = vacaciones o fuera de temporada. */
+export function serviciosPorFecha(H: HorarioFe[], F: FechaFe[], hoy: string, ahora: number, cerradoHasta: string | null = null, dias = DIAS_FECHAS_FE, sinCulto: string[] = []): ServicioFe[] {
   const out: ServicioFe[] = [], dow0 = new Date(`${hoy}T12:00:00Z`).getUTCDay();
   for (let i = 0; i <= dias; i++) {
     const ymd = masDias(hoy, i), dow = (dow0 + i) % 7, E = F.filter((x) => x.ymd === ymd), dia: ServicioFe[] = [];
-    if (cerradoHasta && ymd <= cerradoHasta) continue;
+    if ((cerradoHasta && ymd <= cerradoHasta) || sinCulto.includes(ymd)) continue;
     if (!E.some((x) => x.modo !== "suma")) for (const x of H) if (x.dow === dow) dia.push({ ymd, dias: i, dow, min: x.min, fin: x.fin, label: x.label, lang: x.lang, kind: x.kind, especial: false });
     if (!E.some((x) => x.modo === "sin")) for (const x of E) if (x.min !== null) dia.push({ ymd, dias: i, dow, min: x.min, fin: x.fin, label: x.label, lang: x.lang, kind: x.kind, especial: true });
     out.push(...dia.filter((x) => i > 0 || x.min > ahora).sort((a, b) => a.min - b.min));
@@ -177,7 +177,7 @@ export function respuestaFe(r: RespFe, k: PregFe, es: boolean): string | null {
 
 /* Ig-4 · El enlace a la transmisión: solo sitios de video, por https y nunca una página para dar dinero (GV 1). Devuelve la dirección limpia o null. */
 const SITIOS_VIDEO = ["youtube.com", "youtu.be", "facebook.com", "fb.watch", "fb.com", "instagram.com", "twitch.tv", "tiktok.com", "vimeo.com"];
-const PARA_DAR = /donat(e|ion|ivo)|donar|donac|ofrend|diezm|tith|(^|[^a-z])giv(e|ing)([^a-z]|$)|fundrais|recauda|offering|\/(redirect|l\.php)/i;
+const PARA_DAR = /donat(e|ion|ivo)|donar|donac|ofrend|diezm|tith|(^|[^a-z])giv(e|ing)([^a-z]|$)|fundrais|recauda|offering|\/(redirect|l\.php|flx\/warn|link\/v2)/i;
 export function enlaceTransmision(v: unknown): string | null {
   const t = typeof v === "string" ? v.trim() : "";
   if (!t || t.length > 300) return null;
@@ -185,6 +185,7 @@ export function enlaceTransmision(v: unknown): string | null {
   try { u = new URL(/^https?:\/\//i.test(t) ? t : `https://${t}`); } catch { return null; }
   const host = u.hostname.toLowerCase().replace(/^(www|m)\./, "");
   if (u.username || u.password || u.port || !SITIOS_VIDEO.includes(host)) return null;
+  if ([...u.searchParams.values()].some((x) => /^\s*(https?:|\/\/)/i.test(x))) return null; // una dirección dentro de otra: redirige fuera del sitio de video
   u.protocol = "https:";
   let claro = u.href; try { claro = decodeURIComponent(u.href); } catch { return null; }
   return PARA_DAR.test(claro) || u.href.length > 300 ? null : u.href;
@@ -194,7 +195,7 @@ export type PrecioFe = { id: string; name: Bi; cents: number; vende: boolean };
 export type HerrFe = {
   kind: KindFe; forzado: boolean; subs: string[]; horarios: HorarioFe[];
   bil: boolean; help: HelpFe[]; sinid: boolean; agotado: boolean; catequesis: boolean; hayCurso: boolean;
-  resp: RespFe; fechas: FechaFe[]; ayudaHor: AyudaHorFe[]; ayudaDia: AyudaDiaFe | null; confirmado: string | null; transmision: string | null; cerradoHasta: string | null; ahora: number;
+  resp: RespFe; fechas: FechaFe[]; ayudaHor: AyudaHorFe[]; ayudaViva: AyudaHorFe[]; sinCulto: string[]; ayudaDia: AyudaDiaFe | null; confirmado: string | null; transmision: string | null; cerradoHasta: string | null; ahora: number;
   h24: boolean; plan: boolean; paises: PaisRep[]; repatria: boolean; totales: PrecioFe[]; piezas: PrecioFe[]; preciosAl: string | null; hoy: string;
 };
 

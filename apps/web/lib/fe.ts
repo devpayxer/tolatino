@@ -42,14 +42,24 @@ export async function herramientaFe(negocio: string, c: Q = db()): Promise<HerrF
   const E = conHorarios(kind) ? (await c.query<FechaFe>(
     `select id::text, on_date::text as ymd, mode as modo, start_min as min, end_min as fin, label, lang, kind from worship_dates
       where business_id = $1 and removed_at is null and on_date >= $2::date order by on_date, start_min nulls first, worship_dates.id limit 60`, [negocio, b.hoy])).rows : [];
+  // Las vacaciones y lo que cae fuera de la temporada (Horario) también callan los servicios. Un feriado o un día propio, no: suelen cerrar solo la
+  // oficina, y en Navidad hay misa; para eso está la fecha especial «ese día no hay».
+  const sinCulto = conHorarios(kind) ? (await c.query<{ ymd: string }>(
+    `select d::date::text as ymd from generate_series($2::date, $2::date + ${DIAS_FECHAS_FE}, interval '1 day') d
+      where exists (select 1 from special_hours v where v.business_id = $1 and v.status = 'active' and v.kind = 'vacation' and v.closed and d::date between v.date_from and v.date_to)
+         or (exists (select 1 from special_hours t where t.business_id = $1 and t.status = 'active' and t.kind = 'season')
+             and not exists (select 1 from special_hours t where t.business_id = $1 and t.status = 'active' and t.kind = 'season' and d::date between t.date_from and t.date_to))
+      order by d`, [negocio, b.hoy])).rows.map((x) => x.ymd) : [];
   const lleva = llevaDespensa({ kind, help }) || help.includes("ropa"), ayudaHor = lleva ? (await c.query<AyudaHorFe>(
     `select id::text, what as que, dow, start_min as min, end_min as fin from aid_times where business_id = $1 and removed_at is null order by what, dow, start_min, aid_times.id`, [negocio])).rows : [];
-  const ayudaDia = lleva ? await diaDeAyuda(c, negocio, kind, ayudaHor, b.hoy) : null;
+  // Un horario de una ayuda que el lugar ya apagó no se publica (el panel lo sigue enseñando para poder quitarlo).
+  const ayudaViva = ayudaHor.filter((x) => help.includes(x.que) || (kind === "ayuda" && x.que === "despensa"));
+  const ayudaDia = lleva ? await diaDeAyuda(c, negocio, kind, ayudaViva, b.hoy) : null;
   return {
     kind, forzado: !!b.ov, subs: b.subs, horarios: H.rows,
     // Sin fila todavía: lo que dice hoy la página (los tags del prototipo), como state() L183–184.
     bil: b.bil ?? fv.includes("bil"), help, sinid: b.sinid ?? fv.includes("sinid"),
-    resp: b.answers ?? (fv.includes("sinid") ? { papeles: "no" } : {}), fechas: E, ayudaHor, ayudaDia, confirmado: b.confirmado, transmision: b.transmision, cerradoHasta: b.cerrado, ahora: b.ahora,
+    resp: b.answers ?? (fv.includes("sinid") ? { papeles: "no" } : {}), fechas: E, ayudaHor, ayudaViva, sinCulto, ayudaDia, confirmado: b.confirmado, transmision: b.transmision, cerradoHasta: b.cerrado, ahora: b.ahora,
     agotado: b.agot === b.hoy, catequesis: b.cat ?? true, hayCurso: I.rows.some((x) => x.k === "curso" && x.vende),
     h24: b.h24 ?? fv.includes("24h"), plan: (b.plan_n ?? 0) > 0, paises,
     repatria: paises.length > 0 || b.subs.includes("Repatriación de restos") || I.rows.some((x) => x.vende && /^repatriaci/i.test(x.name.es)),
@@ -61,7 +71,7 @@ export async function herramientaFe(negocio: string, c: Q = db()): Promise<HerrF
    de solo ayuda usa su horario con sus días especiales. Si no hay nada escrito, «pregunta»: la página no dice que hay. */
 const minDe = (t: string) => { const [h, m] = t.split(":").map(Number); return (h ?? 0) * 60 + (m ?? 0); };
 async function diaDeAyuda(c: Q, negocio: string, kind: KindFe, H: AyudaHorFe[], hoy: string): Promise<AyudaDiaFe> {
-  const que = H.some((x) => x.que === "despensa") ? "despensa" : "ropa", L = H.filter((x) => x.que === que);
+  const que = kind === "ayuda" || H.some((x) => x.que === "despensa") ? "despensa" : "ropa", L = H.filter((x) => x.que === que);
   if (!L.length && kind !== "ayuda") return { hoy: [], proxima: null, pregunta: true };
   const esp = await diasEspeciales(c, negocio, hoy, 15);
   const S = L.length ? [] : (await c.query<Semana[number]>(`select weekday, open, ranges from business_hours where business_id = $1 and module = '' order by weekday`, [negocio])).rows;
@@ -83,7 +93,7 @@ export async function proximosServiciosFe(negocio: string, o: { dias?: number; m
   const h = await herramientaFe(negocio, c);
   if (!h || !conHorarios(h.kind)) return { servicios: [], sin: [], confirmado: null };
   const dias = o.dias ?? DIAS_FECHAS_FE;
-  return { servicios: serviciosPorFecha(h.horarios, h.fechas, h.hoy, h.ahora, h.cerradoHasta, dias).slice(0, o.max ?? 20),
+  return { servicios: serviciosPorFecha(h.horarios, h.fechas, h.hoy, h.ahora, h.cerradoHasta, dias, h.sinCulto).slice(0, o.max ?? 20),
     sin: h.fechas.filter((x) => x.modo === "sin" && x.ymd <= masDias(h.hoy, dias)).map((x) => ({ ymd: x.ymd, label: x.label })), confirmado: h.confirmado };
 }
 

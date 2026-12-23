@@ -45,7 +45,7 @@ async function enLaBase() {
   const C = new Client({ connectionString: ENT.DBURL }); await C.connect();
   const puesta = (await C.query(`insert into catalog_age_ready (category_id) values ($1) on conflict do nothing`, [CAT])).rowCount;
   try { await pantallas({
-    escribe, CAT, lista: 'noche', slug: 'noche', corto: 'Noche', detalle: [['dentro', 'NEG-NOCHE-05'], ['entera', 'NEG-NOCHE-24']], ingles: 'UNDER LEGAL REVIEW', anclaEn: 'UNDER LEGAL REVIEW',
+    escribe, CAT, lista: 'noche', slug: 'noche', corto: 'Vida Nocturna', detalle: [['dentro', 'NEG-NOCHE-05'], ['suelto', 'NEG-NOCHE-25']], enteras: ['NEG-NOCHE-24'], ingles: 'UNDER LEGAL REVIEW', anclaEn: 'UNDER LEGAL REVIEW',
     familia: 'Discotecas y noches de baile', dueno: '5705550366', negocio: 'la-terraza-night', sugerido: 'Mesa para el grupo', alta: ['Discoteca'], enAlta: 'Mesa para el grupo',
   }); } finally { if (puesta) await C.query(`delete from catalog_age_ready where category_id = $1`, [CAT]); await C.end(); }
 })().catch((e) => { console.error(e); process.exit(1); });
