@@ -8,7 +8,7 @@ import { PanelBloques, type PanelBloqueT as Bloque } from "@tolatino/ui";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState, useTransition, type ComponentType, type ReactNode } from "react";
 import { catExperiencia, famAgregar, famEstado, famMover, famNombre, subTipo, tipoEstado, tipoMover, tipoNombre } from "./acciones-catalogo";
-import type { ApagadoAdmin, FamiliaAdmin, SubPide, TipoAdmin } from "@/lib/admin-catalogo";
+import type { ApagadoAdmin, ClaseSinRegla, FamiliaAdmin, SubPide, TipoAdmin } from "@/lib/admin-catalogo";
 import { catCiudad, catEjemplo, catHorario, filtroActivo, filtrosTodos, fraseActiva, fraseAgregar, limiteCambiar, modCiudad, seguroVisible, sinActivo, sinAgregar, subAgregar, subEstado, subFusionar, subMover, subNombre, subSeparar, topeCargoDealer, etiquetaGuardar } from "./acciones-catalogo";
 import type { ResAdm } from "./acciones-colas";
 import { ConfirmarMotivo, Toast, useAncho, useToast, type Confirmar, type NotaPara } from "./Colas";
@@ -40,7 +40,7 @@ export type DatosCatalogo = {
     // CA-4 · La experiencia por subcategoría (catalog_on), sus familias, sus tipos de negocio y cuántos perfiles usan una familia encendida.
     catalogOn: boolean; familias: FamiliaAdmin[]; tipos: TipoAdmin[]; perfiles: number;
     // CA-7a, porción H · Los sugeridos apagados porque piden permiso o los revisa un abogado, con su motivo.
-    apagados: ApagadoAdmin[]; piden: SubPide[];
+    apagados: ApagadoAdmin[]; piden: SubPide[]; sinRegla: ClaseSinRegla[]; // las clases de permiso sin regla y lo que dejan sin salida al encender
     negocios: { id: string; name: string; plan: string; verified: boolean; cover: string | null }[]; rapidos: string[]; historial: Hist;
     // 9n · activa por ciudad, «Publica tu negocio» (plantilla de horario y ejemplos) y las categorías a donde se puede mover una subcategoría
     ciudades: Ciudad[]; onb: { horario?: DiaP[] | null; ph_nombre?: Bi; ph_item?: Bi }; otras: { id: string; es: string; en: string }[] };
@@ -162,6 +162,9 @@ export function Catalogo({ d }: { d: DatosCatalogo }) {
       ...(i > 0 ? [{ l: E2("Subir", "Up"), onClick: () => setConf({ titulo: E2(`Subir «${nombre}»`, `Move “${nombre}” up`), cta: E2("Cambiar el orden", "Change the order"), nota: "interna", hacer: (m) => mover(-1, m) }) }] : []),
       ...(i < n - 1 ? [{ l: E2("Bajar", "Down"), icon: "chevronDown", onClick: () => setConf({ titulo: E2(`Bajar «${nombre}»`, `Move “${nombre}” down`), cta: E2("Cambiar el orden", "Change the order"), nota: "interna", hacer: (m) => mover(1, m) }) }] : [])];
     const nAb = c.piden.filter((x) => x.control === "abogado").length, nPide = c.piden.length - nAb, nSin = c.piden.filter((x) => x.control === "permiso" && !x.estados.length).length;
+    const nSug = (n: number) => `${n} ${n === 1 ? E2("sugerido", "suggestion") : E2("sugeridos", "suggestions")}`, nEsp = (n: number) => `${n} ${n === 1 ? E2("especialidad", "specialty") : E2("especialidades", "specialties")}`;
+    const sinSalida = (x: ClaseSinRegla) => [x.subs ? nEsp(x.subs) : "", x.sugeridos ? nSug(x.sugeridos) : "", x.apagados ? `${x.apagados} ${x.apagados === 1 ? E2("sugerido apagado", "suggestion that is off") : E2("sugeridos apagados", "suggestions that are off")}` : ""].filter(Boolean).join(", ");
+    const sinReglaT = c.sinRegla.length ? `${E2("Permisos sin regla en ningún estado", "Permits with no rule in any state")}: ${c.sinRegla.map((x) => `${permisoL(x.clase, en)} (${sinSalida(x)})`).join("; ")}. ${E2("Lo nuevo que los pida no sale ni se vende hasta tener su regla en Permisos por estado.", "Anything new that needs them won’t show or sell until they have a rule in Permits by state.")}` : "";
     const expBloques: Bloque[] = [
       { type: "group", k: E2("EXPERIENCIA POR SUBCATEGORÍA", "EXPERIENCE BY SUBCATEGORY") },
       // CA-7a, porción H (H2) · Cargada y apagada: solo el equipo la ve. Se revisa entera aquí antes de encenderla.
@@ -177,8 +180,11 @@ export function Catalogo({ d }: { d: DatosCatalogo }) {
             sub: E2(`Afecta a ${nNeg(negCat)}: cada subcategoría con perfil usa su botón, sus formas de cobrar y sus sugeridos, y sin precio no se vende. Hace falta al menos una familia encendida y un perfil.`, `Affects ${nNeg(negCat)}: each subcategory with a profile uses its button, its ways to charge and its suggestions, and nothing sells without a price. It needs at least one family on and one profile.`)
               + (nPide ? E2(` ${nPide === 1 ? "1 subcategoría entera empieza" : `${nPide} subcategorías enteras empiezan`} a pedir permiso para lo que se cree desde ahora${nSin ? `; ${nSin === 1 ? "1 no tiene" : `${nSin} no tienen`} regla en ningún estado y nadie podrá vender ahí algo nuevo.` : "."}`,
                 ` ${nPide === 1 ? "1 whole subcategory starts" : `${nPide} whole subcategories start`} requiring a permit for what is created from now on${nSin ? `; ${nSin === 1 ? "1 has" : `${nSin} have`} no rule in any state and nobody will be able to sell anything new there.` : "."}`) : "")
+              + (sinReglaT ? ` ${sinReglaT}` : "")
               + (nAb ? E2(` ${nAb === 1 ? "1 subcategoría la revisa un abogado y se queda" : `${nAb} subcategorías las revisa un abogado y se quedan`} fuera: no se agrega y lo nuevo no sale.`, ` ${nAb === 1 ? "1 subcategory is under legal review and stays" : `${nAb} subcategories are under legal review and stay`} out: it can’t be added and anything new doesn’t show.`) : ""),
             nota: "interna", hacer: (m) => catExperiencia(c.id, true, m) }) }] },
+      // Permisos de comida (regla 7) · Antes de encender: qué permisos no tienen regla, con cuánto se queda sin salida.
+      ...(sinReglaT ? [{ type: "note", tone: "warn", icon: "law", t: sinReglaT } as Bloque] : []),
       { type: "group", k: `${E2("FAMILIAS", "FAMILIES")} · ${famOn}/${c.familias.length}` },
       { type: "note", tone: "info", icon: "grid", t: E2("Cada perfil elige una familia encendida de su categoría. Una familia que usa algún perfil no se apaga; nada se borra.", "Each profile picks a family that is on in its category. A family a profile uses can’t be turned off; nothing is deleted.") },
       ...(d.puede ? [{ type: "acts", items: [{ l: E2("Agregar familia", "Add family"), v: "action", icon: "plus", onClick: () => setConf({ titulo: E2(`Nueva familia en ${c.es}`, `New family in ${cN}`), cta: E2("Agregar", "Add"), 
