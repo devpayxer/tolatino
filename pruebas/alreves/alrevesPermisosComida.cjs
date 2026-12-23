@@ -6,6 +6,9 @@ const R = ENT.RAIZ, G = 'permisosDeComida', L = 'apps/web/lib/', DM = 'packages/
 const PN = L + 'permisos-negocio.ts', LC = L + 'licencias.ts', AC = 'apps/web/app/panel/acciones.ts', CAT = 'apps/web/app/admin/Catalogo.tsx', ACT = 'apps/web/app/admin/acciones-catalogo.ts', ADM = L + 'admin-catalogo.ts';
 // [archivo, texto a cambiar (una vez) o null, por qué, qué defecto, mensaje que tiene que salir]
 const casos = [
+  ['apps/web/app/admin/acciones-colas.ts', 'if (accion === "valid" && x?.visto !== l.visto) return', 'if (false) return', 'la cola verifica sin comparar', 'sin comparar con lo que miró'],
+  ['apps/web/app/admin/acciones-negocios.ts', 'if (accion === "valid" && visto !== l.visto) return', 'if (false) return', 'la ficha 360 verifica sin comparar', 'sin comparar con lo que miró'],
+  [L + 'licencias-comun.ts', "coalesce(${l}.issued_by, '-'), ", '', 'no compara quién la dio', 'ya no lleva «issued_by»'],
   [PN, ' g where g.confirmed`', ' g`', 'la guía sin confirmar sale al panel', 'llegaría al negocio'],
   [PN, 'select g.clase, g.quien, g.url from (', 'select g.clase, g.quien, g.url, g.confirmed from (', 'el panel recibe si está confirmada', 'llegaría al negocio'],
   [L + 'alreves-guia.ts', null, 'import { db } from "./db";\nexport const x = () => db().query(`select issuer from license_guides`);\n', 'otro archivo lee la guía', 'lee license_guides'],

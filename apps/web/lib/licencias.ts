@@ -2,6 +2,7 @@ import "server-only";
 import { cfgSql } from "./config";
 import { db } from "./db";
 import type { Lang } from "./idioma";
+import { VISTO_LIC_SQL } from "./licencias-comun";
 
 /* Licencia (APP-NEG-LICENCIA): lo que la licencia le permite al negocio, quién la emitió y cómo verificarla en el
    registro oficial. El texto, el emisor y el enlace al registro salen del catálogo (license_kinds), nunca del dueño.
@@ -12,6 +13,7 @@ export type LicFila = {
   issuer: Bi; site: string; url: string; label: string; number: string | null; checked: string | null; next: string | null; sort: number;
   vence: string | null; motivo: string | null; estado: string | null; // CA-7a · hasta cuándo vale, por qué no se pudo verificar (LIC_MOTIVO) y el estado que la dio (nulo = el de su ciudad)
   local: boolean; quien?: string | null; // 0690 · la da una autoridad local (sin registro único) y quién la dio, como lo escribió el negocio: solo para su panel y el equipo, nunca en la página pública
+  visto?: string; // lo que miró quien verifica (VISTO_LIC_SQL): solo su panel y el equipo
   member: string | null; who: string | null; // licencia de una persona del equipo (4h-3: Doctores y Profesionales)
 };
 // CA-7a · Una verificada con su fecha pasada se enseña vencida ya, sin esperar a que nadie la cambie (la misma cuenta de permiso_vigente, 0532).
@@ -20,7 +22,7 @@ const COLS = `l.id::text, k.local_issuer as local, l.kind, case when l.status = 
                       l.member_id::text as member, m.display_name as who`;
 const DESDE = `from licenses l join license_kinds k on k.key = l.kind left join business_members m on m.id = l.member_id`;
 const FILAS = `select ${COLS} ${DESDE}`;
-const FILAS_CASA = `select l.issued_by as quien, ${COLS} ${DESDE}`; // solo el panel del negocio y el equipo
+const FILAS_CASA = `select l.issued_by as quien, ${VISTO_LIC_SQL("l")} as visto, ${COLS} ${DESDE}`; // solo el panel del negocio y el equipo
 
 export async function licenciasDe(businessId: string): Promise<LicFila[]> {
   return (await db().query<LicFila>(`${FILAS} where l.business_id = $1 and l.member_id is null and l.status <> 'withdrawn' order by l.sort, l.created_at`, [businessId])).rows;

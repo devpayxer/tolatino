@@ -1,6 +1,9 @@
 /* CA-7a, porción P (P5) · Lo común de las licencias entre el servidor y las pantallas (sin server-only). Por qué no se pudo verificar una: lista cerrada (la del check de
    licenses.biz_reason, 0537) que el equipo elige y el negocio lee en su idioma. La nota libre del equipo (status_reason) es interna y no llega al panel. */
 type Bi = { es: string; en: string };
+/* 23 dic · Lo que miró quien verifica (número, quién la dio, estado y tipo). La pantalla lo devuelve al dar por buena una licencia: si no es lo que hay, no se verifica. */
+export const VISTO_LIC_SQL = (l: string) => `md5(concat_ws('|', ${l}.kind, coalesce(${l}.number, '-'), coalesce(${l}.issued_by, '-'), coalesce(${l}.state, '-')))`;
+export const LIC_CAMBIO: Bi = { es: "El negocio cambió esta licencia mientras la mirabas. Vuelve a abrirla y compruébala otra vez.", en: "The business changed this license while you were looking at it. Open it again and check it again." };
 export const LIC_MOTIVO: Record<string, Bi & { boton: Bi }> = {
   no_aparece: { es: "No aparece en el registro oficial.", en: "It does not appear in the official registry.", boton: { es: "No aparece", en: "Not in the registry" } },
   numero: { es: "El número no coincide con el del registro oficial.", en: "The number does not match the official registry.", boton: { es: "El número no coincide", en: "Number doesn’t match" } },

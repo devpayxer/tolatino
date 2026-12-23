@@ -15,7 +15,7 @@ export function permisosDeComida({ readFileSync, readdirSync, existsSync, falla,
   const fuentes = [], ver = (d) => { for (const e of readdirSync(d, { withFileTypes: true })) { if (e.name === "node_modules" || e.name.startsWith(".")) continue; const p = `${d}/${e.name}`; if (e.isDirectory()) ver(p); else if (/\.tsx?$/.test(e.name)) fuentes.push(p); } };
   ver(`${W}/app`); ver(LIB);
   // (1) y (3)
-  const LEE_QUIEN = new Set([LC, AQ, AC, `${W}/app/admin/acciones-colas.ts`]);
+  const LEE_QUIEN = new Set(["apps/web/lib/licencias-comun.ts", LC, AQ, AC, `${W}/app/admin/acciones-colas.ts`]);
   for (const f of fuentes) {
     const crudo = readFileSync(f, "utf8"); if (!/license_guides|issued_by/.test(crudo)) continue;
     const t = sinComent(f);
@@ -54,4 +54,9 @@ export function permisosDeComida({ readFileSync, readdirSync, existsSync, falla,
   if (!adm.includes("not exists (select 1 from license_rules r where r.license_class = p.clase and r.status = 'on') group by p.clase") || !adm.includes("query<ClaseSinRegla>(SIN_REGLA, [id])")) falla(G, ADM, 0, "SIN_REGLA ya no dice qué clases de permiso no tienen ninguna regla encendida");
   if (!cat.includes("c.sinRegla.map((x) => `${permisoL(x.clase, en)} (${sinSalida(x)})`)") || !cat.includes("[x.subs ? nEsp(x.subs) : \"\", x.sugeridos ? nSug(x.sugeridos) : \"\"") || !cat.includes('+ (sinReglaT ? ` ${sinReglaT}` : "")')) falla(G, CAT, 0, "encender una categoría ya no nombra las clases de permiso sin regla ni lo que dejan sin salida");
   if (!act.includes("encender ? (await c.query<ClaseSinRegla>(SIN_REGLA, [cat])).rows : []") || !act.includes("permisos_sin_regla: sinRegla.map(")) falla(G, ACT, 0, "la auditoría de encender ya no nombra las clases de permiso sin regla");
+  // (6) Se verifica lo que se miró: la cola y la ficha 360 comparan número, quién la dio, estado y tipo con lo que enseñó la pantalla.
+  for (const [f, cond] of [["apps/web/app/admin/acciones-colas.ts", 'if (accion === "valid" && x?.visto !== l.visto) return'], ["apps/web/app/admin/acciones-negocios.ts", 'if (accion === "valid" && visto !== l.visto) return']])
+    if (!u(sinComent(f)).includes(cond) || !u(sinComent(f)).includes('${VISTO_LIC_SQL("l")} as visto')) falla(G, f, 0, "una licencia se da por buena sin comparar con lo que miró quien verifica");
+  const vis = u(sinComent("apps/web/lib/licencias-comun.ts"));
+  for (const c of ["number", "issued_by", "state"]) if (!vis.includes(`coalesce(\${l}.${c}, '-')`)) falla(G, "apps/web/lib/licencias-comun.ts", 0, `lo que se miró de una licencia ya no lleva «${c}»`);
 }

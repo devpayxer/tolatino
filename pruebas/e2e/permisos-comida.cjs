@@ -71,6 +71,17 @@ async function servidor() {
       await q(`update businesses set subcategory_ids = '{NEG-FOOD-04,NEG-FOOD-05}' where id = $1`, [neg]); ok((await L('admin-colas').caso(s0, caso)).licencia.chef && !/chef/i.test(JSON.stringify((await PN.permisosDe(neg)).permisos.map((p) => [p.guia, p.opciones]))), 'si es chef privado, el equipo ve que está por confirmar si aplica; al dueño no se le dice');
       const AC = cargarApp('apps/web/app/admin/acciones-colas.ts', { ...comun, 'apps/web/lib/admin.ts': { ...L('admin'), staff: async () => s0, auditar: async (_c, e) => { aud.push(e); } } });
       await q(`update licenses set checked_at = now() - interval '1 day' where id = $1`, [x.id]);
+      // Se verifica lo que se miró: si el negocio cambia el número o quién la dio con el caso abierto, no se da por buena (ni en la cola ni en la ficha 360).
+      const est = async () => (await v1(`select status from licenses where id = $1`, [x.id])).status, AN = cargarApp('apps/web/app/admin/acciones-negocios.ts', { ...comun, 'apps/web/lib/admin.ts': { ...L('admin'), staff: async () => s0, auditar: async (_c, e) => { aud.push(e); } } });
+      for (const [que, campo] of [['el número', 'number'], ['quién la dio', 'issued_by']]) {
+        const viejo = (await L('admin-colas').caso(s0, caso)).licencia.visto; await q(`update licenses set ${campo} = 'Otro valor' where id = $1`, [x.id]);
+        const a = await AC.decidirLicencia(caso, 'valid', '', { visto: viejo }), b = await AN.licencia(neg, x.id, 'valid', 'Comprobada', viejo);
+        ok(!a.ok && /cambió/.test(a.mensaje) && !b.ok && /cambió/.test(b.mensaje) && (await est()) === 'review', `si cambia ${que} mientras se mira, no se verifica`, [a, b]);
+      }
+      ok(!(await AC.decidirLicencia(caso, 'valid', '')).ok && (await est()) === 'review', 'sin decir qué se miró tampoco');
+      await q(`update licenses set issued_by = 'Otra oficina' where id = $1`, [x.id]);
+      ok((await AN.licencia(neg, x.id, 'valid', 'Comprobada', (await LI.licenciasTodas(neg)).find((l) => l.id === String(x.id)).visto)).ok && (await est()) === 'valid', 'con lo que se ve hoy, sí');
+      await q(`update licenses set status = 'review' where id = $1`, [x.id]); await q(`update queue_items set status = 'open', assigned_to = $2 where id = $1`, [caso, equipo]);
       ok((await AC.decidirLicencia(caso, 'not_found', 'Llamé y no la tienen', { razon: 'no_aparece' })).ok && aud.at(-1).after.quien_la_dio === 'Otra oficina' && !/registro/.test(avisos.at(-1).v.motivo.es) && !(await sale(it)), 'no encontrada: el aviso no nombra un registro oficial, queda en la auditoría y no sale (regla 4)', avisos.at(-1));
     });
 
