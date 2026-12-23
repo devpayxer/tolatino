@@ -111,7 +111,7 @@ const verV = async (l) => { for (let i = 0; i < 60; i++) { if (await vis(l)) ret
   await m.route('**/consulta?**', async (r) => { if (r.request().method() === 'POST' && /geisinger/.test(r.request().postData() ?? '')) await espera; await r.continue(); });
   await clic(m.getByRole('button', { name: 'Agregar otro seguro' }));
   await clic(m.getByRole('dialog', { name: 'Tu seguro' }).getByRole('button', { name: 'Agregar otro seguro' }));
-  await clic(hoja.getByText('Seguro del trabajo o privado', { exact: true })); await clic(hoja.getByText('Geisinger', { exact: true }));
+  await clic(hoja.getByText('Seguro del trabajo o privado', { exact: true })); await clic(hoja.getByText('Geisinger Health Plan', { exact: true }));
   await clic(m.getByRole('button', { name: 'Guardar seguro' })); await clic(hoja.getByRole('button', { name: 'Cerrar', exact: true }));
   await clic(radio(/Highmark/)); suelta(); await verV(radio(/Geisinger/));
   await elegido(/Highmark/, 'guardó con la hoja cerrada: lo elegido después no se pisa');
