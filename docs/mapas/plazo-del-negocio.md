@@ -54,3 +54,7 @@ Pruebas: `plazo-ayuda.cjs` y `cita-pago-total.cjs`.
 - Aviso al abrir: `lib/citas-aviso-abrir.ts`, en el barrido como `citasAlAbrir`.
 - Plazo que elige el negocio: `app/panel/plazo-chips.ts` y `lib/plazos-cita.ts`; el Super Admin lo ve en `N360Oper.tsx`.
 - Prueba en el navegador: `pruebas/e2e/plazo-citas-ui.cjs`.
+
+## El guardián
+`guardianes/fragmentos/plazo-del-negocio.mjs` (`plazoDelNegocioCuentaAbierto`): todo lo que escribe `respond_by` pasa por la cuenta de la base. Lo que sigue por reloj está en `POR_RELOJ`, función por función, con
+cuántas veces y por qué; quien arregla una la quita de ahí (si sobra, falla). Al revés: `pruebas/alreves/alrevesPlazoDelNegocio.cjs`.
