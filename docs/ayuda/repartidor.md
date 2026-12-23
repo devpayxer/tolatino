@@ -50,7 +50,7 @@ después de avisar, entrégalo como siempre.
 | Falta una de las tres | El botón no se enciende y dice cuál falta. |
 | Tu app no te deja llamar a ese cliente | «Nadie abre» no se puede completar: usa **Reportar un problema**. El negocio puede cerrarlo como «No pudimos llevarlo». |
 | Se dañó o tuviste un accidente | **Reportar un problema**. No hace falta esperar ni llamar. |
-| Lleva alcohol | No sale «Nadie abre»: sigue la revisión de la identificación (ver `repartidor-alcohol.md`). |
+| Lleva alcohol | No sale «Nadie abre»: sigue la revisión de la identificación. |
 | El pedido pasó de otro repartidor a ti | Cuenta lo que hiciste tú, no lo que hizo el otro. |
 | El negocio o To'Latino lo cierra o lo cancela | Deja de salir en tu app y te llega «Pedido cancelado». |
 
@@ -140,7 +140,7 @@ dashboard. If someone answers afterwards, deliver it as usual.
 | One of the three is missing | The button stays off and says which one. |
 | Your app does not let you call that customer | "No one answers" cannot be completed: use **Report a problem**. The business can close it as "We could not deliver it". |
 | It was damaged or you had an accident | **Report a problem**. No need to wait or call. |
-| It has alcohol | "No one answers" does not show: the ID check applies (see `repartidor-alcohol.md`). |
+| It has alcohol | "No one answers" does not show: the ID check applies. |
 | The order moved from another driver to you | What you did counts, not what the other driver did. |
 | The business or To'Latino closes or cancels it | It leaves your app and you get "Order cancelled". |
 
