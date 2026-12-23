@@ -42,8 +42,11 @@ let n = 0; const ok = (x, m) => { if (!x) throw new Error('ASSERT ' + m); n++; c
     const mia = (await RO.misOfertas(uid)).find((x) => x.numero === o2.num);
     ok(mia && mia.calle === 'Calle Secreta' && mia.mi === 1.2 && !/77 Calle|4B|maceta|5705|Mi casa/.test(JSON.stringify(mia)), 'la oferta: calle sin número y millas, nada más');
     // Tiendas: la calle de un envío
-    const AP = cargarApp('apps/web/lib/apartados.ts', D), h = await v1(`select o.id::text, o.number, o.business_id as biz, o.user_id::text as uid from operations o where o.kind = 'hold' and o.mode = 'delivery' and o.details->'to'->>'street' is not null order by o.id limit 1`);
-    if (!h) throw new Error('la semilla no trae un apartado con envío');
+    const AP = cargarApp('apps/web/lib/apartados.ts', D), tienda = await v1(`select id, city_id from businesses where category_id = 'NEG-TIENDA' and status = 'active' and owner_user_id is distinct from $1::uuid order by created_at, id limit 1`, [uid]);
+    // su propio apartado con envío: una base recién sembrada no trae ninguno
+    const h = await v1(`insert into operations (number, kind, city_id, business_id, user_id, status, stage, mode, pay_mode, subtotal_cents, delivery_cents, tax_cents, total_cents, sent_at, answered_at, confirmed_at, client_key, is_test, details)
+      values ('A-' || (900000000 + floor(random() * 9e7))::int, 'hold', $1, $2, $3, 'confirmed', 'on_the_way', 'delivery', 'app', 2400, 699, 0, 3099, now(), now(), now(), gen_random_uuid(), true, '{"como":"envio","ship":true,"imp":true,"sms":true,"ship_days":"3-5","hold_hours":48,"to":{"label":"casa","street":"1 Main St","zip":"18201"}}'::jsonb)
+      returning id::text, number, business_id as biz, user_id::text as uid`, [tienda.city_id, tienda.id, uid]);
     await q(`update operations set details = jsonb_set(details, '{to}', '{"label":"Mi casa","street":"77 Calle Secreta","apt":"4B","zip":"18201"}'::jsonb), customer_note = 'nota vieja 570 555 0101' where id = $1::bigint`, [h.id]);
     const pt = async (s, x) => { await q(`update operations set ${s} where id = $1::bigint`, [h.id]); return AP.apartadoPanel(h.biz, h.number, x); };
     ok((await pt(`status = 'confirmed', done_at = null, respond_by = null`)).to === '77 Calle Secreta, 4B · 18201', 'envío de una tienda, aceptado: calle, apartamento y código postal');

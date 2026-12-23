@@ -144,6 +144,7 @@ export function parteQueSeVa({ readFileSync, existsSync, falla, sinComent, ultim
   const oc = ultimaFn("operacion_en_curso"), pu = `${L}/datos/purgar.ts`, pg = fn(pu, "purgarVencidas");
   for (const r of oc.split(/\n\s*(?=when |else )/).filter((x) => /^(when|else) /.test(x))) if (!/now\(\)|then false/.test(r)) no(M6, `operacion_en_curso: cada rama con su tope («${r.slice(0, 60)}»)`);
   if (!/operacion_en_curso\(p_op\) and not coalesce\(\(select vivo_tope_cumplido\(/.test(ultimaFn("operacion_viva"))) no(M6, "operacion_viva: con el tope total de la cuenta");
+  if (!/select u\.purged_at is not null or u\.delete_at/.test(ultimaFn("vivo_tope_cumplido"))) no(M6, "una cuenta ya borrada del todo no espera a nada (el repaso limpia lo que siga abierto)");
   if (!/u\.delete_at - interval '30 days' \+ make_interval\(days => cfg_int\('vivo_tope_dias'\)\) <= now\(\)/.test(ultimaFn("vivo_tope_cumplido")) || !/\('vivo_tope_dias', 30, 180, 90,/.test(m6)) no(M6, "el tope total cuenta desde que se pide el borrado y sale de Configuración");
   for (const n of ["encargo_vivo", "tramo_necesita_direccion"]) if (!/not (?:exists \(select 1 from operations o where o\.id = p_op and )?vivo_tope_cumplido\(o\.user_id\)/.test(ultimaFn(n))) no(M6, `${n}: respeta el tope total`);
   if (!/if operacion_viva\(\(to_jsonb\(old\)->>tg_argv\[0\]\)::bigint\) then return null; end if;/.test(ultimaFn("purga_espera_vivo")) || !/when \(current_setting\(''tl\.purga'', true\) = ''si''\)/.test(m6)) no(M6, "con la marca de la purga, la fila de algo vivo no cambia");

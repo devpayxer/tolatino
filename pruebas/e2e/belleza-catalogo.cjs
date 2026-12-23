@@ -225,7 +225,7 @@ const cabe = async (p, d) => ok(await p.evaluate(() => document.documentElement.
     }
     // S-1b · La página de Belleza: una sola fila, «Qué necesitas», con un ícono distinto por familia; «Tipo de lugar» queda en los filtros y los enlaces de antes sirven.
     for (const [d, o, lang] of [['tel', TEL], ['esc', ESC], ['esc-en', ESC, 'en']]) {
-      const x = await nueva(o, lang); await x.goto(`${B}/c/belleza`); const f = x.locator('[data-tl="FilaIconos"]:visible').first(); await f.waitFor();
+      const x = await nueva(o, lang); await x.goto(`${B}/c/belleza`); await require('../lib/su-ancho.cjs').conSuAncho(x); const f = x.locator('[data-tl="FilaIconos"]:visible').first(); await f.waitFor();
       const D = await f.locator('a').evaluateAll((E) => E.map((e) => ({ t: e.textContent.trim(), i: e.querySelector('svg')?.innerHTML ?? '' })));
       ok(D.length >= 5 && D.every((z) => z.i) && new Set(D.map((z) => z.i)).size === D.length, `${d}: ${D.length} familias, cada una con su ícono (${D.map((z) => z.t).join(' · ')})`);
       const t = await texto(x); ok(!/Qué buscas|What are you looking for/i.test(t) && await x.locator('[data-tl="PestanasCategoria"]:visible a').count() <= 1, `${d}: no sale otra fila encima`);
