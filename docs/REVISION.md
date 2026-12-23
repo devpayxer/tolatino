@@ -15,6 +15,7 @@ Antes: 2 horas en una solicitud nueva (de noche se perdía la cita dormido) y el
 
 ## 23 dic · Hogar H-1b: lo que encontró la revisión de dos miradas (P7; sin servir todavía)
 **Arreglado:** «Pedirlo otra vez» ya no puede revivir el precio viejo de un negocio que quedó fuera, y la respuesta anterior queda guardada en la auditoría; el aviso del negocio que se fue es neutro en Doctores y en lo reservado; una mesa o un viaje que ya pasó no cuenta; quien tiene varias cosas con un negocio cuyo dueño borra su cuenta ve lo suyo al abrir su página; «Llama directo» no enseña a quien hoy está cerrado o ya no recibe; el plan enseña la franja sin repetirse; el filtro «Planes» se quita a quien no vende uno de cada mes.
+**Fotos de referencia de `/c/hogar`:** renovadas en los 9 dispositivos (corrida 51352030581, vistas). Cambió solo lo del plan: «10 negocios atienden 24/7» en vez de «10 técnicos llegan a cualquier hora, hoy mismo», y sin los filtros que no tenían un dato real detrás (fines de semana, financiamiento, con seguro, garantía del trabajo) hasta H-3.
 **Elegido mientras tanto (se puede cambiar):** el aviso del negocio que se fue llega a la app, sin SMS. Una mesa deja de contar a las 3 horas y un viaje, al día.
 **Qué mirar:** panel › Hoy › una solicitud a la que propusiste otra hora: «No puedo».
 
