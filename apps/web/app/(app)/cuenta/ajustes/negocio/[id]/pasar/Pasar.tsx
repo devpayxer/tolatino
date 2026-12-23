@@ -6,7 +6,7 @@ import { refrescar } from "@/lib/nativo/senal";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { dosIdiomas } from "@/lib/dos-idiomas";
-import type { EstadoTr, TraspasoDueno } from "@/lib/traspaso";
+import type { EstadoTr, TraspasoDueno, TraspasoTerminado } from "@/lib/traspaso";
 import { Marco, useCuentaUi, type Bloque, type Yo } from "../../../../Marco";
 import { traspasoCancelar, traspasoCodigo, traspasoPedir } from "../../acciones";
 
@@ -14,7 +14,7 @@ type Bi = { es: string; en: string };
 export type Miembro = { id: string; nombre: string; rol: { es?: string; en?: string } | null };
 const OTRA = "otra";
 
-export function Pasar({ es, yo, tel, pruebas, equipo, e, error }: { es: boolean; yo: Yo; tel: string; pruebas: boolean; equipo: Miembro[]; e: { negocio: { id: string; nombre: string }; t: TraspasoDueno | null; freno: Bi | null } | null; error: Bi | null }) {
+export function Pasar({ es, yo, tel, pruebas, equipo, e, error }: { es: boolean; yo: Yo; tel: string; pruebas: boolean; equipo: Miembro[]; e: { negocio: { id: string; nombre: string }; t: TraspasoDueno | null; freno: Bi | null; terminado: TraspasoTerminado | null } | null; error: Bi | null }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter(), ui = useCuentaUi();
   const [quien, setQuien] = useState(equipo.length ? "" : OTRA), [num, setNum] = useState(""), [code, setCode] = useState(""), [err, setErr] = useState(""), [enviado, setEnviado] = useState(false), [prueba, setPrueba] = useState<string | null>(null), [busy, setBusy] = useState(false);
@@ -23,6 +23,13 @@ export function Pasar({ es, yo, tel, pruebas, equipo, e, error }: { es: boolean;
   const marco = (s: string, B: Bloque[]) => <Marco es={es} code="USR-AJUSTES" back="/cuenta/ajustes" t={titulo} s={s} blocks={B} yo={yo} ui={ui} />;
   if (!e) return marco(E2("TU NEGOCIO", "YOUR BUSINESS"), [{ type: "empty", ic: "store", t: E2("No se puede abrir", "It can’t be opened"), s: error ? (es ? error.es : error.en) : "", cta: E2("Ir a Ajustes", "Go to Settings"), onCta: () => router.push("/cuenta/ajustes") }]);
   const { negocio, t, freno } = e, s = negocio.nombre.toUpperCase();
+
+  // Ya es de la otra persona: quien lo dio ve a quién y cuándo, y nada más del negocio.
+  if (e.terminado) return marco(s, [
+    { type: "note", tone: "ok", ic: "check", t: E2("Ya no es tuyo", "It is no longer yours"), s: E2("El equipo de To'Latino aprobó el traspaso. Saliste de su panel y tu tarjeta ya no paga su plan.", "The To'Latino team approved the handover. You left its dashboard and your card no longer pays for its plan.") },
+    { type: "kv", kw: "124px", rows: [{ k: E2("NUEVO DUEÑO", "NEW OWNER"), v: e.terminado.a }, { k: E2("SE APROBÓ", "APPROVED"), v: cuando(e.terminado.fecha) }] },
+    { type: "acts", cols: "minmax(0,280px)", btns: [[E2("Ir a Ajustes", "Go to Settings"), "secondary", "arrow", () => router.push("/cuenta/ajustes")]] },
+  ]);
 
   if (t?.puedeCancelar) {
     const acepto = t.estado === "accepted";

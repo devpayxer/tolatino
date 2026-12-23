@@ -2,6 +2,7 @@
 /* ADM-COLAS (Super Admin.dc.html secColas / qDetail): todo lo que espera una decisión de una persona. Lista de
    QueueCard (la más vieja contra su plazo primero), detalle al lado (≥ 1200) o a pantalla completa, confirmación con
    motivo (ReasonConfirm). El servidor decide qué ve y qué puede decidir cada quien. */
+import { MOTIVOS_TRASPASO, motivoTraspaso } from "@/lib/traspaso-motivos";
 import { refrescar } from "@/lib/nativo/senal";
 import { useAncho } from "@/app/_ancho/Ancho";
 import * as UI from "@tolatino/ui";
@@ -295,17 +296,24 @@ export function Colas({ casos, hay = casos.length, pag = 1, porPagina = 50, cont
       const c = k.cambioNeg, T = c.type;
       // CTA-2 · El traspaso que pidió el dueño: las dos confirmaciones, desde cuándo se aplica, la cuenta de cobro y, si su cuenta se borra, qué día.
       const tr = c.traspaso, fTr = (iso: string) => new Date(iso).toLocaleString(en ? "en-US" : "es-US", { timeZone: "America/New_York", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+      // Las cuentas de las dos personas hoy: con la de quien lo da suspendida o bloqueada, o la de quien recibe sin estar activa, el servidor no lo aplica.
+      const CTA: Record<string, string> = { active: E2("Activa", "Active"), muted: E2("Silenciada", "Muted"), suspended: E2("Suspendida", "Suspended"), banned: E2("Bloqueada", "Banned"), deleted_pending: E2("Se está borrando", "Being deleted"), deleted: E2("Borrada", "Deleted"), merged: E2("Unida a otra", "Merged into another") };
+      const ctaMal = !!tr && (["suspended", "banned", "deleted", "merged"].includes(tr.cuentaDe) || tr.cuentaA !== "active");
+      const ctaKv = (st: string | null, mal: boolean) => ({ v: st ? CTA[st] ?? st : "—", fg: mal ? "var(--tl-danger)" : undefined });
       extra = <A.AdminList rows={[
         { icon: "store", title: c.nombre, sub: T === "mergeBiz" ? `${E2("Queda", "Stays")}${c.ciudad ? ` · ${c.ciudad}` : ""}` : c.ciudad ?? "", chevron: true, onClick: () => router.push(`/admin/negocios/${c.target_id}`) },
         ...(T === "mergeBiz" && c.dup_id ? [{ icon: "store", title: c.dup ?? c.dup_id, sub: E2("Se cierra y su página lleva al que queda", "It closes and its page leads to the one that stays"), chevron: true, onClick: () => router.push(`/admin/negocios/${c.dup_id}`) }] : []),
         ...(T === "transferOwner" && c.nuevo_id ? [{ initials: (c.nuevo ?? "?").slice(0, 1), title: c.nuevo ?? E2("Sin nombre", "No name"), sub: `${E2("Nuevo dueño", "New owner")} · ${c.nuevo_tel ?? ""}`, chevron: true, onClick: () => router.push(`/admin/usuarios/${c.nuevo_id}`) }] : []),
       ]} />;
       cuerpoB.push({ type: "kv", cols: 2, items: [{ k: E2("LO PIDIÓ", "REQUESTED BY"), v: tr ? E2(`El dueño, con su código por SMS · ${fTr(tr.pedido)}`, `The owner, with their text code · ${fTr(tr.pedido)}`) : c.quien ?? E2("Equipo", "Team") }, ...(tr?.acepto ? [{ k: E2("LO ACEPTÓ", "ACCEPTED BY"), v: E2(`Quien lo recibe, con su cuenta · ${fTr(tr.acepto)}`, `The person receiving it, with their account · ${fTr(tr.acepto)}`) }] : []), { k: E2("PEDIDO", "REQUEST"), v: `#${c.id}` },
-        ...(tr ? [{ k: E2("SE PUEDE APLICAR", "CAN BE APPLIED"), v: tr.ya ? E2("Ya", "Now") : tr.desde ? E2(`Desde el ${fTr(tr.desde)}`, `From ${fTr(tr.desde)}`) : E2("Falta que conste el aviso al dueño", "The owner’s notice is not on record yet"), fg: tr.ya ? "var(--tl-open-text)" : "var(--tl-pro-ink)" },
-          { k: E2("CUENTA DE COBRO", "PAYOUT ACCOUNT"), v: tr.cobro ? `${tr.cobro.cuenta}${tr.cobro.banco ? ` · ${E2("banco", "bank")} ·· ${tr.cobro.banco}` : ""}${tr.cobro.simulada ? E2(" · simulada", " · simulated") : ""}` : E2("No tiene", "None") }] : []),
+        ...(tr ? [{ k: E2("SE PUEDE APLICAR", "CAN BE APPLIED"), v: tr.ya ? E2("Ya", "Now") : tr.desde ? E2(`Desde el ${fTr(tr.desde)}`, `From ${fTr(tr.desde)}`) : E2("Todavía no", "Not yet"), fg: tr.ya ? "var(--tl-open-text)" : "var(--tl-pro-ink)" },
+          { k: E2("CUENTA DE COBRO", "PAYOUT ACCOUNT"), v: tr.cobro ? `${tr.cobro.cuenta}${tr.cobro.banco ? ` · ${E2("banco", "bank")} ·· ${tr.cobro.banco}` : ""}${tr.cobro.simulada ? E2(" · simulada", " · simulated") : ""}` : E2("No tiene", "None") },
+          { k: E2("CUENTA DEL DUEÑO HOY", "CURRENT OWNER’S ACCOUNT"), ...ctaKv(tr.cuentaDe, ["suspended", "banned", "deleted", "merged"].includes(tr.cuentaDe)) }, { k: E2("CUENTA DEL NUEVO DUEÑO", "NEW OWNER’S ACCOUNT"), ...ctaKv(tr.cuentaA, tr.cuentaA !== "active") }] : []),
         ...(T === "mergeBiz" ? [{ k: E2("SE CIERRA", "CLOSES"), v: c.dup ?? "—" }, { k: E2("AFECTA A", "AFFECTS"), v: E2("Reseñas, seguidores y guardados del duplicado pasan a este; el duplicado se cierra", "The duplicate's reviews, followers and saves move to this one; the duplicate closes") }]
           : T === "changeCategory" ? [{ k: E2("DE", "FROM"), v: c.de ?? "—" }, { k: E2("A", "TO"), v: c.a ?? "—" }]
           : [{ k: E2("DUEÑO HOY", "CURRENT OWNER"), v: c.dueno ?? E2("Sin dueño", "No owner") }, { k: E2("NUEVO DUEÑO", "NEW OWNER"), v: c.nuevo ?? E2("Sin nombre", "No name") }])] });
+      if (tr?.sinAviso) cuerpoB.push({ type: "note", tone: "warn", icon: "bell", t: E2("No pudimos avisar al dueño en su teléfono. Las 72 horas empiezan cuando le llegue el aviso; lo intentamos otra vez cada día.", "We could not notify the owner on their phone. The 72 hours start once the notice reaches them; we try again every day.") });
+      if (ctaMal) cuerpoB.push({ type: "note", tone: "warn", icon: "lock", t: E2("Con una de las dos cuentas así, no se puede aplicar.", "With one of the two accounts like this, it can’t be applied.") });
       if (tr?.seBorra) cuerpoB.push({ type: "note", tone: "danger", icon: "clock", t: E2(`La cuenta del dueño se borra el ${fTr(tr.seBorra)}. Decide antes: ese día el traspaso se cierra sin aplicarse.`, `The owner’s account is deleted on ${fTr(tr.seBorra)}. Decide before then: that day the handover closes without being applied.`) });
       // El motivo de un traspaso es fijo y ya se lee en «Lo pidió» y «Lo aceptó».
       if (!tr) cuerpoB.push({ type: "note", tone: "ink", icon: "quote", t: E2(`MOTIVO · «${c.reason}»`, `REASON · “${c.reason}”`) });
@@ -318,8 +326,12 @@ export function Colas({ casos, hay = casos.length, pag = 1, porPagina = 50, cont
       // 30 nov (0258 · revisión de Fable, I1) · Un cambio sobre su propia persona: sin botones; decidirCambio lo vuelve a exigir.
       else if (c.suya) cuerpoB.push({ type: "note", tone: "warn", icon: "lock", t: E2("Este cambio es sobre tu persona (tu cuenta o una que se juntó con la tuya): lo decide otra persona del equipo.", "This change is about you (your account or one merged with yours): another team member decides it.") });
       acts = c.mio || c.suya ? [] : [
-        { l: E2("Aplicar cambio", "Apply change"), v: "action", icon: "check", off: !!tr && !tr.ya, onClick: () => setConf({ titulo: E2("Confirmar el cambio", "Confirm the change"), sub: E2("Queda en la auditoría con tu motivo.", "It stays in the audit log with your reason."), cta: E2("Aplicar", "Apply"), peligro: T !== "changeCategory", nota: "interna", hacer: (m) => decidirCambio(k.id, true, m) }) },
-        { l: E2("Rechazar", "Reject"), v: "danger", icon: "close", onClick: () => setConf({ titulo: E2("¿Por qué no se aplica?", "Why isn't it applied?"), nota: "interna", hacer: (m) => decidirCambio(k.id, false, m) }) },
+        { l: E2("Aplicar cambio", "Apply change"), v: "action", icon: "check", off: !!tr && (!tr.ya || ctaMal), onClick: () => setConf({ titulo: E2("Confirmar el cambio", "Confirm the change"), sub: E2("Queda en la auditoría con tu motivo.", "It stays in the audit log with your reason."), cta: E2("Aplicar", "Apply"), peligro: T !== "changeCategory", nota: "interna", hacer: (m) => decidirCambio(k.id, true, m) }) },
+        { l: E2("Rechazar", "Reject"), v: "danger", icon: "close", onClick: () => setConf({ titulo: E2("¿Por qué no se aplica?", "Why isn't it applied?"),
+          // Un traspaso lo leen dos personas: ven el motivo elegido de la lista fija (lib/traspaso-motivos.ts), nunca lo que escribe el equipo.
+          ...(tr ? { sub: E2("Quien lo da y quien lo recibe ven el motivo que elijas. Lo que escribas abajo solo lo ve el equipo.", "The current owner and the person receiving it see the reason you pick. Only the team sees what you write below."),
+            elegir: { label: E2("LO QUE VEN LAS DOS PERSONAS", "WHAT BOTH PEOPLE SEE"), items: Object.entries(MOTIVOS_TRASPASO).map(([x, v]) => { const l = E2(v.es, v.en); return { k: x, l: l.charAt(0).toUpperCase() + l.slice(1) }; }) } } : {}),
+          nota: "interna", hacer: (m, e) => decidirCambio(k.id, false, m, tr ? motivoTraspaso(e) : undefined) }) },
       ];
     }
     if (k.queue === "lic" && "licencia" in k && k.licencia && n) {

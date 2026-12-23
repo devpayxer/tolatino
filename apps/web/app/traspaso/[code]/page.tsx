@@ -15,7 +15,7 @@ export default async function Page({ params }: { params: Promise<{ code: string 
   const k = CODIGO_TR.test(code ?? "") ? code : "x";
   if (!u?.first_name) redirect(`/entrar?volver=${encodeURIComponent(`/traspaso/${k}`)}`);
   const r = await verTraspaso(u.id, k);
-  // Al navegador va solo lo que la pantalla dice: de quienes entran al panel o a la puerta, cuántos son; nunca sus nombres antes de aceptar.
-  const v: Recibe | null = r.ok ? { estado: r.v.estado, negocio: r.v.negocio.nombre, de: r.v.de, vence: r.v.vence, cobro: r.v.cobro, pro: r.v.pro, cuantos: (r.v as { cuantos?: Recibe["cuantos"] }).cuantos ?? null } : null;
+  // Al navegador va solo lo que la pantalla dice: de quienes entran al panel o a la puerta, cuántos son; sus nombres, solo cuando ya aceptó (el servidor los manda vacíos antes).
+  const v: Recibe | null = r.ok ? { estado: r.v.estado, negocio: r.v.negocio.nombre, de: r.v.de, vence: r.v.vence, cobro: r.v.cobro, pro: r.v.pro, cuantos: r.v.cuantos, gente: r.v.estado === "accepted" ? r.v.gente : [] } : null;
   return <Recibir es={lang === "es"} codigo={k} tel={u.phone} v={v} error={r.ok ? null : r.mensaje} />;
 }

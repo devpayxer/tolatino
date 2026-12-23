@@ -19,5 +19,5 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   const equipo = e.ok && !e.freno ? (await db().query<Miembro>(
     `select m.id::text, m.display_name as nombre, m.role as rol from business_members m join businesses b on b.id = m.business_id
       where m.business_id = $1 and b.owner_user_id = $2::uuid and m.status = 'active' and m.kind <> 'owner' and m.user_id is not null order by m.sort, m.id limit 50`, [e.negocio.id, u.id])).rows : [];
-  return <Pasar es={lang === "es"} yo={me} tel={u.phone} pruebas={process.env.TOLATINO_SMS_MODO === "pruebas"} equipo={equipo} e={e.ok ? { negocio: e.negocio, t: e.t, freno: e.freno } : null} error={e.ok ? null : e.mensaje} />;
+  return <Pasar es={lang === "es"} yo={me} tel={u.phone} pruebas={process.env.TOLATINO_SMS_MODO === "pruebas"} equipo={equipo} e={e.ok ? { negocio: e.negocio, t: e.t, freno: e.freno, terminado: e.terminado } : null} error={e.ok ? null : e.mensaje} />;
 }

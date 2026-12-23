@@ -34,6 +34,7 @@ import { destacadoFijar } from "./acciones-crecimiento";
 import { accionesOrg, estadoEvt } from "./ColasEventos";
 import { diaCorto, hora, type Bi } from "@/lib/evt-comun";
 import { useAhora } from "@/lib/ahora";
+import type { Traspaso360 } from "@/lib/traspaso";
 import { useE2 } from "./idioma-admin";
 
 import { tec } from "@/lib/tec";
@@ -122,6 +123,15 @@ const KIND_L = (E2: EF): Record<string, string> => ({
 const usdN = (c: number) => `$${Math.round(c / 100).toLocaleString("en-US")}`;
 const feL = (i: { k: string | null; cents: number; a: Record<string, unknown> }, E2: EF = (es) => es) => i.a?.fe === "tot" ? E2(`Precio total por escrito ${usdN(i.cents)}`, `Total price in writing ${usdN(i.cents)}`)
   : `${i.k === "curso" ? E2(`Curso · ${Number(i.a?.sem ?? 0)} semanas · `, `Course · ${Number(i.a?.sem ?? 0)} weeks · `) : ""}${i.cents ? E2(`Donativo sugerido ${usdN(i.cents)}`, `Suggested donation ${usdN(i.cents)}`) : E2("Gratis", "Free")}`;
+/* CTA-2 · Un traspaso en Equipo: de quién a quién, cuándo se pidió, se aceptó y terminó, y quién decidió. Sin teléfonos (el servidor no los manda). */
+const filaTraspaso = (t: Traspaso360, E2: EF, en: boolean) => {
+  const f = (iso: string) => new Date(iso).toLocaleDateString(en ? "en-US" : "es-US", { timeZone: "America/New_York", day: "numeric", month: "short", year: "numeric" });
+  const EST: Record<Traspaso360["estado"], [string, string]> = { offered: [E2("ESPERA QUE LO ACEPTEN", "WAITING FOR AN ANSWER"), "action"], accepted: [E2("EN REVISIÓN", "UNDER REVIEW"), "action"], applied: [E2("APLICADO", "APPLIED"), "signal"], rejected: [E2("RECHAZADO", "REJECTED"), "danger"], declined: [E2("NO LO ACEPTARON", "DECLINED"), "neutral"], canceled: [E2("CANCELADO", "CANCELED"), "neutral"], expired: [E2("VENCIDO", "EXPIRED"), "neutral"] };
+  const POR: Record<string, string> = { cambio_de_dueno: E2("Se cerró porque cambió el dueño por otra vía", "Closed because the owner changed another way"), fusion: E2("Se cerró al unir el negocio con otro", "Closed when the business was merged into another"), cuenta_fusionada: E2("Se cerró al unir una de las dos cuentas con otra", "Closed when one of the two accounts was merged"), cuenta_borrada: E2("Se cerró porque una de las dos cuentas se borró", "Closed because one of the two accounts was deleted") };
+  const d = t.decidio, quien = !d ? null : d.quien === "equipo" ? E2(`Lo decidió ${d.nombre ?? "el equipo"}`, `Decided by ${d.nombre ?? "the team"}`) : d.quien === "dueno" ? E2("Lo canceló el dueño", "Canceled by the owner") : d.quien === "recibe" ? E2("Lo rechazó quien lo recibía", "Declined by the person receiving it") : POR[t.razon ?? ""] ?? null;
+  return { key: t.id, icon: "users", title: `${t.de} → ${t.a ?? E2("sin aceptar", "not accepted")}`, tag: EST[t.estado][0], tone: EST[t.estado][1],
+    sub: [E2(`Pedido ${f(t.pedido)}`, `Asked ${f(t.pedido)}`), t.acepto ? E2(`aceptado ${f(t.acepto)}`, `accepted ${f(t.acepto)}`) : null, t.termino ? E2(`terminó ${f(t.termino)}`, `ended ${f(t.termino)}`) : null, quien].filter(Boolean).join(" · ") };
+};
 /* Las categorías con «Lo que vende» en el 360: la pestaña y su contenido salen de la MISMA lista (guardián pestanaVende). */
 const VENDE_SVC = ["NEG-BELL", "NEG-AUTO", "NEG-HOGAR", "NEG-SALUD", "NEG-PRO", "NEG-FIESTA", "NEG-TRANS", "NEG-NOCHE", "NEG-EDU", "NEG-NINOS", "NEG-DEPORTE", "NEG-FE", "NEG-INMUEBLE", "NEG-DEALER"];
 const VENDE_RET = ["NEG-MERC", "NEG-TIENDA"];
@@ -130,8 +140,8 @@ const COT_CATS = ["NEG-AUTO", "NEG-HOGAR", "NEG-TRANS", "NEG-FIESTA"];
 const VENDE = ["NEG-FOOD", ...VENDE_SVC, ...VENDE_RET];
 /* KINDS_LOCAL (Noche) en los dos idiomas (el texto en español es el mismo de lib/noche-comun.ts). */
 const KL = (E2: EF): Record<string, string> => ({ club: E2("Discoteca", "Nightclub"), salsa: E2("Salsa y bachata", "Salsa and bachata"), urbano: E2("Urbano", "Urban"), banda: E2("Banda y cantina", "Banda and cantina"), bar: E2("Bar", "Bar"), sport: E2("Bar deportivo", "Sports bar"), karaoke: E2("Karaoke", "Karaoke"), billar: E2("Billar", "Pool hall"), cerve: E2("Cervecería", "Brewery"), lounge: E2("Lounge", "Lounge"), show: E2("Espectáculos", "Shows"), dj: E2("DJ (por fecha)", "DJ (by date)"), promo: E2("Promotor (por fecha)", "Promoter (by date)"), salon: E2("Salón (por fecha)", "Venue (by date)") });
-export function N360({ auto = null, n, tab, din, oper, operK = "all", evts = null, sop, cpa, cambios = [], cats = [], dups = null, alc, alcPuede = { pausar: false, revocar: false } }: { n: Negocio360; tab: string; din?: Dinero | null; oper?: Oper360 | null; operK?: string; evts?: Evts360 | null; sop?: CasoSop[]; cpa?: CompaNegocio | null;
-  alc?: AlcNegocio | null; alcPuede?: PuedeAlc; auto?: AutoFicha360 | null;
+export function N360({ traspasos = [], auto = null, n, tab, din, oper, operK = "all", evts = null, sop, cpa, cambios = [], cats = [], dups = null, alc, alcPuede = { pausar: false, revocar: false } }: { n: Negocio360; tab: string; din?: Dinero | null; oper?: Oper360 | null; operK?: string; evts?: Evts360 | null; sop?: CasoSop[]; cpa?: CompaNegocio | null;
+  traspasos?: Traspaso360[]; alc?: AlcNegocio | null; alcPuede?: PuedeAlc; auto?: AutoFicha360 | null;
   cambios?: { id: string; type: string; caso: string | null }[]; cats?: { id: string; l: string }[]; dups?: ParDup[] | null }) {
   const ahora = useAhora(); // 9b-1 · «hace N min»: el mismo ahora en el servidor y en la hidratación (lib/ahora.tsx)
   const router = useRouter(), w = useAncho(), desk = w >= 1024, { E2 } = useE2(), en = E2("", "x") === "x";
@@ -368,6 +378,7 @@ export function N360({ auto = null, n, tab, din, oper, operK = "all", evts = nul
       <>
         {dueño ? <A.AdminList label={E2("CUENTAS CON ACCESO AL PANEL", "ACCOUNTS WITH DASHBOARD ACCESS")} rows={[{ icon: "shield", title: n.owner ?? dueño.name, sub: E2(`Dueño · ${n.owner_phone || "—"}`, `Owner · ${n.owner_phone || "—"}`), tag: E2("DUEÑO", "OWNER"), tone: "ink", chevron: !!n.owner_id, onClick: n.owner_id ? () => router.push(`/admin/usuarios/${n.owner_id}`) : undefined }]} />
           : <A.AdminNote tone="warn" icon="lock">{E2("Nadie tiene acceso: el negocio no está reclamado.", "No one has access: the business isn’t claimed.")}</A.AdminNote>}
+        {traspasos.length ? <A.AdminList label={E2(`TRASPASOS · ${traspasos.length}`, `HANDOVERS · ${traspasos.length}`)} rows={traspasos.map((t) => filaTraspaso(t, E2, en))} /> : null}
         {/* 9n · Staff: la pausa del módulo (la misma que el Catálogo pone por ciudad). Pausado, su página no presenta al equipo; reservar sigue igual. */}
         <A.AdminList label={E2("MÓDULO", "MODULE")} rows={[(() => { const off = n.modsOff.staff as { reason?: string } | undefined; return {
           icon: "users", title: "Staff", sub: off ? E2(`Pausado por To’Latino: ${off.reason ?? ""}`, `Paused by To’Latino: ${off.reason ?? ""}`) : E2("La pestaña y el riel del equipo en su página (reservar con quién sigue igual)", "The team tab and rail on their page (choosing who to book with stays the same)"), tag: off ? E2("PAUSADO", "PAUSED") : E2("ACTIVO", "ACTIVE"), tone: off ? "danger" : "signal",

@@ -4,10 +4,12 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { olvidarSinConexion } from "@/lib/boletos-sin-conexion";
 import { dosIdiomas } from "@/lib/dos-idiomas";
+import { refrescar } from "@/lib/nativo/senal";
+import type { Gente } from "@/lib/negocio-cambios";
 import { traspasoAceptar, traspasoRechazar } from "../../(app)/cuenta/ajustes/negocio/acciones";
 
-/* Lo que se ve antes de aceptar: de la gente del negocio, solo cuántos son. */
-export type Recibe = { estado: "offered" | "accepted"; negocio: string; de: string; vence: string; cobro: boolean; pro: boolean; cuantos: { panel: number; puerta: number } | null };
+/* De la gente del negocio: antes de aceptar, solo cuántos son; los nombres (`gente`), al aceptar. */
+export type Recibe = { estado: "offered" | "accepted"; negocio: string; de: string; vence: string; cobro: boolean; pro: boolean; cuantos: { panel: number; puerta: number }; gente: Gente[] };
 
 /* CTA-2 · Recibir un negocio: qué recibe (el negocio, de quién, cuántos entran hoy, los cobros y Pro) y aceptar o no. Compuesta como la invitación al equipo
    (/e/{código}) con PanelBloques. Aceptar no cambia el dueño: lo aprueba el equipo de To'Latino. */
@@ -27,6 +29,7 @@ export function Recibir({ es, codigo, tel, v, error }: { es: boolean; codigo: st
     if (!r) { setErr(E2("No se pudo. Revisa tu conexión.", "Could not do it. Check your connection.")); return; }
     if (!r.ok) { setErr(es ? r.mensaje.es : r.mensaje.en); return; }
     setHecho(si ? "si" : "no");
+    if (si) refrescar(router); // los nombres de quienes entran llegan del servidor, ya aceptado
   };
   const otroTel = async () => { await olvidarSinConexion(); await fetch("/api/cuenta/salir", { method: "POST" }).catch(() => null); router.replace(`/entrar?volver=${encodeURIComponent(`/traspaso/${codigo}`)}`); };
   if (hecho === "no") {
@@ -36,12 +39,17 @@ export function Recibir({ es, codigo, tel, v, error }: { es: boolean; codigo: st
     B.push({ type: "kv", items: [{ k: E2("ENTRASTE CON", "SIGNED IN AS"), v: tl }] });
     B.push({ type: "acts", items: [{ l: E2("Entrar con otro teléfono", "Sign in with another phone"), v: "primary", icon: "phone", onClick: () => void otroTel() }, cuenta] });
   } else if (hecho === "si" || v.estado === "accepted") {
-    B.push({ type: "head", eye, t: E2(`Aceptaste recibir ${v.negocio}`, `You accepted ${v.negocio}`), s: E2("El equipo de To'Latino lo revisa y espera 72 horas por seguridad. Te avisamos cuando sea tuyo; hasta entonces no cambia nada.", "The To'Latino team reviews it and waits 72 hours for safety. We let you know when it is yours; until then nothing changes.") }, { type: "acts", items: [cuenta] });
+    B.push({ type: "head", eye, t: E2(`Aceptaste recibir ${v.negocio}`, `You accepted ${v.negocio}`), s: E2("El equipo de To'Latino lo revisa y espera 72 horas por seguridad. Te avisamos cuando sea tuyo; hasta entonces no cambia nada.", "The To'Latino team reviews it and waits 72 hours for safety. We let you know when it is yours; until then nothing changes.") });
+    // Una persona puede entrar al panel y a la puerta: sale en las dos listas, como las cuenta la oferta.
+    for (const [k, icon, L] of [[E2("ENTRAN AL PANEL", "OPEN THE DASHBOARD"), "users", v.gente.filter((g) => g.panel)], [E2("ESCANEAN EN LA PUERTA", "SCAN AT THE DOOR"), "ticket", v.gente.filter((g) => g.puerta)]] as const)
+      if (L.length) B.push({ type: "rows", k, items: L.map((g, i) => ({ key: `${icon}:${i}`, icon, t: g.nombre, chev: false })) });
+    if (v.gente.length) B.push({ type: "note", tone: "info", icon: "info", t: E2("Cuando el negocio sea tuyo, en Equipo y en Puerta decides quién sigue.", "Once the business is yours, you decide who stays in Team and Door.") });
+    B.push({ type: "acts", items: [cuenta] });
   } else {
     const n = (x: number) => (x === 0 ? E2("Nadie más", "No one else") : x === 1 ? E2("1 persona", "1 person") : E2(`${x} personas`, `${x} people`));
     B.push({ type: "head", eye, t: E2(`${v.de} quiere pasarte ${v.negocio}`, `${v.de} wants to hand you ${v.negocio}`), s: E2(`Responde antes del ${dia(v.vence).replace(/\.$/, "")}.`, `Answer before ${dia(v.vence)}.`) });
     B.push({ type: "rows", k: E2("LO QUE RECIBES", "WHAT YOU RECEIVE"), items: [
-      ...(v.cuantos ? [{ icon: "users", t: E2("Entran al panel", "Open the dashboard"), s: n(v.cuantos.panel), chev: false }, { icon: "ticket", t: E2("Escanean en la puerta", "Scan at the door"), s: n(v.cuantos.puerta), chev: false }] : []),
+      { icon: "users", t: E2("Entran al panel", "Open the dashboard"), s: n(v.cuantos.panel), chev: false }, { icon: "ticket", t: E2("Escanean en la puerta", "Scan at the door"), s: n(v.cuantos.puerta), chev: false },
       { icon: "card", t: v.cobro ? E2("Cobros con tarjeta: cuenta conectada", "Card payouts: account connected") : E2("Cobros con tarjeta: sin cuenta", "Card payouts: no account"), s: v.cobro ? E2("Los envíos al banco del negocio esperan a que confirmes esa cuenta o conectes la tuya. Las ventas siguen.", "The business’s bank payouts wait until you confirm that account or connect yours. Sales continue.") : E2("Conectas la tuya para cobrar con tarjeta.", "Connect yours to take cards."), chev: false },
       { icon: "star", t: v.pro ? E2("Plan Pro", "Pro plan") : E2("Plan Free", "Free plan"), s: v.pro ? E2("Para seguir con Pro pones tu tarjeta: la de antes deja de pagar.", "To keep Pro you add your card: the previous one stops paying.") : undefined, chev: false },
     ] });

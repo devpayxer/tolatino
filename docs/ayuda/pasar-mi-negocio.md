@@ -17,10 +17,10 @@ recibe la otra persona (`/traspaso/{código}`). Teléfono y escritorio. Versión
 
 ### Si lo recibes
 1. Abre el enlace del SMS y entra con **ese mismo teléfono**. Si no tienes cuenta, la creas ahí.
-2. Revisa qué recibes: el negocio, quién te lo pasa, si tiene cuenta de cobro y si tiene Pro.
+2. Revisa qué recibes: el negocio, quién te lo pasa, cuántas personas entran al panel y a la puerta (sus nombres los ves al aceptar), si tiene cuenta de cobro y si tiene Pro.
 3. Toca **«Aceptar el negocio»** o **«No lo quiero»**.
 4. Cuando el equipo lo apruebe, te avisamos. Revisa en tu panel quién entra y quién escanea en la puerta.
-5. Si el negocio cobra con tarjeta, entra a **Panel › Cobros y plan** y toca **«Confirmar que es mía»**, o cambia el banco. Para seguir con Pro, pon tu tarjeta.
+5. Si el negocio cobra con tarjeta, entra a **Panel › Cobros y plan** y toca **«Confirmar que es mía»**, o cambia el banco. Para seguir con Pro, tú o alguien de tu equipo con permiso de cobros pone una tarjeta.
 
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
@@ -29,12 +29,14 @@ recibe la otra persona (`/traspaso/{código}`). Teléfono y escritorio. Versión
 | No lo acepta | Te avisamos y el negocio sigue siendo tuyo. |
 | El enlace ya se usó, se canceló o se abre con otro teléfono | «Este enlace no sirve». No se dice de qué negocio era. |
 | Lo aceptó | El equipo espera 72 horas desde el aviso que te mandamos y después lo revisa. En ese tiempo puedes cancelar. |
-| El equipo no lo aprueba | Avisamos a las dos personas y el negocio sigue siendo tuyo. |
+| El equipo no lo aprueba | Avisamos a las dos personas con el motivo y el negocio sigue siendo tuyo. |
+| Los motivos que puedes leer | No pudimos confirmarlo con las dos personas, los datos del negocio no coinciden, el negocio tiene algo pendiente, una de las dos cuentas no puede hacer este cambio ahora, u otro motivo: escribe a Soporte. |
+| Un teléfono respondió STOP a nuestros SMS | No recibe el SMS con el enlace ni los avisos por SMS. Para volver a recibirlos, responde START desde ese teléfono. El enlace no se manda otra vez solo: cancela el traspaso y pídelo de nuevo. |
 | Recibiste un código o un aviso y tú no pediste nada | No compartas el código. Entra a **Ajustes › Pasar mi negocio** y toca **«Cancelar el traspaso»**. |
 | Cambiaste tu teléfono hace menos de 7 días | Por seguridad, espera a que pasen los 7 días. |
 | El negocio está suspendido o cerrado, o el equipo ya revisa otro cambio | No se puede pasar por ahora. La pantalla te dice por qué. |
 | Ya lo pediste varias veces hoy | Prueba mañana. |
-| Se aprobó | Sales del panel, tu tarjeta deja de pagar Pro y los patrocinios no se renuevan. Lo ya pagado se cumple. |
+| Se aprobó | En esa pantalla ves por 30 días a quién se lo pasaste y cuándo. Sales del panel, tu tarjeta deja de pagar Pro y los patrocinios no se renuevan. Lo ya pagado se cumple. |
 | El negocio tiene cuenta de cobro | Los envíos al banco del negocio quedan en pausa hasta que el nuevo dueño confirme la cuenta. Las ventas y las devoluciones siguen igual. |
 | Tenías invitaciones al equipo sin aceptar | Vencen al cambiar el dueño. La nueva persona puede invitar otra vez. |
 | Pediste borrar tu cuenta | El traspaso sigue. Si no se completa antes de que tu cuenta se borre, se cierra y el negocio queda sin dueño. |
@@ -62,10 +64,10 @@ recibe la otra persona (`/traspaso/{código}`). Teléfono y escritorio. Versión
 
 #### If you receive it
 1. Open the link in the text and sign in with **that same phone**. If you have no account, you create it there.
-2. Check what you receive: the business, who is handing it over, whether it has a payout account and whether it has Pro.
+2. Check what you receive: the business, who is handing it over, how many people open the dashboard and scan at the door (you see their names once you accept), whether it has a payout account and whether it has Pro.
 3. Tap **"Accept the business"** or **"I don't want it"**.
 4. We let you know when the team approves it. Check in your dashboard who gets in and who scans at the door.
-5. If the business takes cards, go to **Dashboard › Payouts and plan** and tap **"Confirm it is mine"**, or change the bank. To keep Pro, add your card.
+5. If the business takes cards, go to **Dashboard › Payouts and plan** and tap **"Confirm it is mine"**, or change the bank. To keep Pro, you or someone on your team with payments permission adds a card.
 
 ### What happens in each case
 | Case | What happens |
@@ -74,12 +76,14 @@ recibe la otra persona (`/traspaso/{código}`). Teléfono y escritorio. Versión
 | They decline | We let you know and the business is still yours. |
 | The link was used, was canceled or is opened with another phone | "This link does not work". It does not say which business it was for. |
 | They accepted | The team waits 72 hours from the notice we sent you and then reviews it. You can cancel during that time. |
-| The team does not approve it | We let both people know and the business is still yours. |
+| The team does not approve it | We let both people know, with the reason, and the business is still yours. |
+| The reasons you may read | We could not confirm it with both people, the business details do not match, the business has something pending, one of the two accounts cannot make this change right now, or another reason: write to Support. |
+| A phone replied STOP to our texts | It does not get the text with the link or our notices by text. To get them again, reply START from that phone. The link is not sent again on its own: cancel the handover and ask again. |
 | You got a code or a notice and did not ask for anything | Do not share the code. Go to **Settings › Hand over my business** and tap **"Cancel the handover"**. |
 | You changed your phone less than 7 days ago | For safety, wait until the 7 days pass. |
 | The business is suspended or closed, or the team is already reviewing another change | It can't be handed over for now. The screen tells you why. |
 | You already asked several times today | Try tomorrow. |
-| It was approved | You leave the dashboard, your card stops paying for Pro and sponsorships are not renewed. What was already paid is honored. |
+| It was approved | That screen shows for 30 days who you handed it to and when. You leave the dashboard, your card stops paying for Pro and sponsorships are not renewed. What was already paid is honored. |
 | The business has a payout account | The business's bank payouts are on hold until the new owner confirms the account. Sales and refunds continue as usual. |
 | You had team invites not accepted yet | They expire when the owner changes. The new person can invite again. |
 | You asked to delete your account | The handover continues. If it is not completed before your account is deleted, it closes and the business is left without an owner. |
