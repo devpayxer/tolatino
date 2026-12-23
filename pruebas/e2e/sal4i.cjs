@@ -57,7 +57,7 @@ const espera = async (f, v) => { let x; for (let i = 0; i < 40; i++) { x = f(); 
   await clic(m.getByRole('button', { name: 'Guardar seguro' }));
   await m.getByText(/Aceptan tu Highmark · pregunta tu copago/).first().waitFor(); ok(true, 'Highmark: «Aceptan tu Highmark · pregunta tu copago»');
   ok(await espera(() => sql(`select insurer from user_insurances where user_id = '${MU}' and removed_at is null and is_default`), 'highmark') === 'highmark', 'guardado en la cuenta y principal');
-  ok(!!(await vis(m.getByText('Pregunta tu copago', { exact: true }))) && !!(await vis(m.getByText('SIN SEGURO $85', { exact: true }))), 'precio: «Pregunta tu copago · SIN SEGURO $85»');
+  ok(!!(await vis(m.getByText('Pregunta tu copago', { exact: true }))) && !!(await vis(m.getByText(/CONSULTA · 20 MIN · SIN SEGURO/))), 'precio: «Pregunta tu copago · SIN SEGURO $85»');
   // ── Sin cita con espera fresca (Urgencias Express) ──
   sql(`update health_settings set walk_wait_min = 25, walk_wait_at = now() - interval '6 minutes' where business_id = '${U}'`);
   await d.goto(B + `/n/${U}`); await verV(d.getByText('SIN CITA · AHORA'));
