@@ -6,14 +6,15 @@ import type { Limite } from "./plazo-txt";
 
 /* 23 dic (Hogar H-1b; docs/diseno/plan/plazo-del-negocio.md) · El plazo que tiene un negocio para contestar: cuenta solo con el local abierto. La única puerta desde la app a las
    funciones de la base (0596: plazo_negocio y plazo_cita, que lleva los topes de una cita). Nadie más suma horas: el plazo se calcula DENTRO del mismo insert o update, con el reloj de la
-   base, y se guarda con él operations.answer_from (desde cuándo corre el tiempo de respuesta). Si el negocio cambia su horario después, la base lo alarga sola (0597).
+   base, y se guardan con él operations.answer_from (desde cuándo corre el tiempo de respuesta) y answer_h (con cuántas horas se envió). Si el negocio cambia su horario después, la base lo alarga
+   sola (0597), con esas horas.
    Los textos, reglas y casos: pruebas/e2e/plazo-negocio.cjs (la cuenta) y plazo-citas.cjs (por el servidor). */
 
 /* ── Para escribir. Los argumentos son parámetros ($n) o columnas de quien arma la consulta, nunca texto de afuera. ── */
 /* Un día y unos minutos del día, en la hora de la ciudad. */
 export const EN = (ymd: string, m: string, tz: string) => `((${ymd}::date + make_interval(mins => ${m}::int)) at time zone ${tz})`;
-/* La primera línea de un insert: `with z as (…)`; después, «(select vence from z)» y «(select abre from z)». Solo se calcula si se usa. */
-export const PLAZO_CITA = (biz: string, hora: string) => `with z as materialized (select vence, abre from plazo_cita(${biz}, ${hora}))`;
+/* La primera línea de un insert: `with z as (…)`; después, «(select vence from z)», «(select abre from z)» y «(select horas from z)». Solo se calcula si se usa. */
+export const PLAZO_CITA = (biz: string, hora: string) => `with z as materialized (select vence, abre, horas from plazo_cita(${biz}, ${hora}))`;
 /* El cambio de hora que pide el cliente en una cita confirmada: el plazo del negocio, antes de la primera de las dos horas (la de ahora y la que pide). */
 export const PLAZO_CAMBIO = (biz: string, vieja: string, nueva: string) => `(select vence from plazo_cita(${biz}, least(${vieja}, ${nueva})))`;
 
