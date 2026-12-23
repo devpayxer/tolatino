@@ -29,7 +29,7 @@ function servicio(biz, nombre, k, attrs = {}) {
 }
 const grupo = (biz, item, ini, fin = null) => uno(`insert into class_groups (business_id, city_id, item_id, label, starts_on, ends_on, seats_total) values ('${biz}', 'hzl', ${item}, ${J({ es: 'Grupo zzsecreto', en: 'Group zzsecreto' })}, '${ini}', ${fin ? `'${fin}'` : 'null'}, 40) returning id`);
 const NINO = { nombre: 'Mateo', edad: 4, nota: 'zznota del niño' };
-const pide = (I, biz, svc, x = {}, quien = U) => I.inscribirme(quien, biz, { svc, para: 'yo', clave: randomUUID(), vistoGratis: true, ...x }, 'pruebas', '203.0.113.9');
+const pide = (I, biz, svc, x = {}, quien = U) => I.inscribirme(quien, biz, { svc, para: 'yo', clave: randomUUID(), vistoGratis: true, visto: { total: 0, deposito: 0 }, ...x }, 'pruebas', '203.0.113.9');
 const op = (num) => JSON.parse(uno(`select to_jsonb(o) from operations o where number = '${num}'`)), idDe = (num) => op(num).id;
 const priv = (num) => uno(`select p.reason || '|' || (p.note_enc is not null)::text from op_private p join operations o on o.id = p.operation_id where o.number = '${num}'`);
 const ultimo = (num) => JSON.parse(uno(`select coalesce((select jsonb_build_object('tpl', tpl, 't', title || ' ' || body) from notifications where ref_id = '${num}' order by id desc limit 1), '{}'::jsonb)`));

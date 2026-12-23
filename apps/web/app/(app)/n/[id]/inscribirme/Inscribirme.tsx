@@ -73,10 +73,10 @@ export function Inscribirme({ b, es, pago, yo, grupo0, banda0 }: { b: BookingIns
     if (!yo) return entrar();
     setOcupado(true); setError(null);
     const r = await inscribirmeAccion(b.negocio.id, {
-      svc: s.id, vistoGratis: esGratis(s), grupo: usaBanda ? null : grupo, banda: usaBanda ? banda : null, para, tutor, tutorV: TUTOR.v, nino: para === "hijo" ? { nombre: nNombre.trim(), edad: nEdad === "" ? null : Number(nEdad), grado: nGrado || null, escuela: nEscuela.trim() || null, nota: nota.trim() || null } : undefined,
+      svc: s.id, vistoGratis: esGratis(s), visto: { total: fe ? 0 : s.cents, deposito: mat, ...(plan && cal.length ? { cuota: Math.max(primera, cuota) } : {}) }, grupo: usaBanda ? null : grupo, banda: usaBanda ? banda : null, para, tutor, tutorV: TUTOR.v, nino: para === "hijo" ? { nombre: nNombre.trim(), edad: nEdad === "" ? null : Number(nEdad), grado: nGrado || null, escuela: nEscuela.trim() || null, nota: nota.trim() || null } : undefined,
       nivel, equipo: s.team ? equipo.trim() : null, nota: para === "hijo" ? "" : nota, plan, sms, pm: mat ? tarjeta?.pm ?? null : null, clave: clave.current, fecha: b.fecha ? fecha : null, franja: b.fecha ? franja : null,
     }).catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
-    if (r.ok) { router.push(`/insc/${r.numero}`); return; }
+    if (r.ok) { router.push(`/insc/${r.numero}${"bajo" in r && r.bajo ? "?bajo=1" : ""}`); return; }
     if ("entrar" in r && r.entrar) return entrar();
     // 9n-4 · 3-D Secure: el banco pide confirmar → la hoja, y al confirmar se vuelve a enviar lo MISMO (la misma clave: nada se cobra dos veces).
     if (VB.pide(r, () => { void enviar(); })) { setOcupado(false); return; }

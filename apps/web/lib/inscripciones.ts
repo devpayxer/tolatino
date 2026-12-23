@@ -5,11 +5,12 @@ import { cfgSql, valores } from "./config";
 import { sinParte, textoParte, textoParteFuera } from "./partes-vivas";
 import type { Pool, PoolClient } from "pg";
 import { cobrarOperacion, comision, devolucionesDe, devolverAlCancelar, registrarRetencion, soltarRetencion, soltarSuelta, type Retenida } from "./cobros";
+import { montoVisto } from "./monto-visto";
 import { contar, dineroAlCancelar, dineroAlCancelarCliente, dineroAlNegocio, faltaCobros, sinDevoluciones, soltadaO, vistaSoltada, type DevCancelar, type DevCuenta, type SoltadaVista } from "./devolucion-cancelar";
 import { TIPO_SQL } from "./tipo-negocio";
 import { db, tx } from "./db";
 import { hayAcceso, ponerAcceso, qAcceso, txAcceso, type Acceso } from "./acceso-db";
-import { etiquetaGrupo, fechaCorta, horaInsc, KINDS_INSC, rubroInsc, sumarDiasI, TUTOR, usdI, type Bi, type KindInsc, type RubroInsc } from "./inscripciones-comun";
+import { alCancelarInsc, etiquetaGrupo, fechaCorta, horaInsc, KINDS_INSC, rubroInsc, sumarDiasI, TUTOR, usdI, yaEmpezo, type Bi, type KindInsc, type RubroInsc } from "./inscripciones-comun";
 import { esCuidado, kindNinosDe, type KindNinos } from "./ninos-comun";
 import { negocioNoRecibeNinos, noRecibeNinos } from "./ninos";
 import { soloLectura } from "./vista-equipo";
@@ -173,9 +174,9 @@ export async function bookingInsc(negocio: string, svcId: string, userId: string
 }
 
 /* ── Inscribirme ── */
-export type InscIn = { vistoGratis?: boolean; svc: string; grupo?: string | null; banda?: string | null; para: Para; tutor?: boolean; tutorV?: string; nino?: unknown; nivel?: string | null; equipo?: string | null; nota?: string;
+export type InscIn = { vistoGratis?: boolean; visto?: import("./monto-visto").Montos; svc: string; grupo?: string | null; banda?: string | null; para: Para; tutor?: boolean; tutorV?: string; nino?: unknown; nivel?: string | null; equipo?: string | null; nota?: string;
   plan?: boolean; sms?: boolean; pm?: string | null; clave: string; fecha?: string | null; franja?: string | null };
-type Res = { ok: true; numero: string } | { ok: false; msg: Bi; precio?: true; tarjeta?: true; grupo?: true; espera?: true; verificar?: import("./pagos/pasarela").Verificar };
+type Res = { ok: true; numero: string; bajo?: true } | { ok: false; msg: Bi; precio?: true; tarjeta?: true; grupo?: true; espera?: true; verificar?: import("./pagos/pasarela").Verificar };
 const inicioTs = (ymd: string, min: number | null, tz: string) => ({ sql: `(($1::date + make_interval(mins => $2::int)) at time zone $3)`, args: [ymd, min ?? 480, tz] });
 export async function inscribirme(userId: string, negocio: string, f: InscIn, entorno: string, ip: string | null): Promise<Res> {
   if (!UUID.test(String(f?.clave)) || !ID.test(String(f?.svc))) return no("Revisa tu solicitud y vuelve a intentarlo.", "Check your request and try again.");
@@ -263,6 +264,10 @@ export async function inscribirme(userId: string, negocio: string, f: InscIn, en
     // Iglesias nunca cobra en la app (sinDineroEnVisitas): ni matrícula ni donativo.
     const mat = x.rubro === "fe" ? 0 : s.k === "curso" && s.mat > 0 && x.cuenta ? s.mat : 0;
     const planN = f.plan === true && s.k === "curso" && s.plan > 0 && (g?.inicio ?? null) ? s.plan : 0;
+    // Seguridad · S-48 · Lo que la pantalla enseñó (el precio, la matrícula de hoy y cada pago del plan) contra lo vigente, antes de retener o guardar.
+    const cal = planN && g ? calendarioPlan(s.cents - s.mat, planN, g.inicio) : [];
+    const mv = montoVisto(f.visto, { total: x.rubro === "fe" ? 0 : s.cents, deposito: mat, ...(cal.length ? { cuota: Math.max(...cal.map((p) => p.cents)) } : {}) });
+    if (!mv.vale) { await c.query("rollback"); return no(mv.msg.es, mv.msg.en, { precio: true }); }
     const numero = `I-${(await c.query<{ n: string }>(`select nextval('insc_seq')::text as n`)).rows[0]!.n}`;
     let ret: Awaited<ReturnType<typeof pasarela.retener>> | null = null, fee = 0;
     if (mat > 0) {
@@ -316,7 +321,6 @@ export async function inscribirme(userId: string, negocio: string, f: InscIn, en
       if (!r.ok) { await c.query("rollback"); if (retenido) await soltarSuelta(retenido.pi, retenido); retenido = null; return no(r.es, r.en); }
     }
     if (planN && g) {
-      const cal = calendarioPlan(s.cents - s.mat, planN, g.inicio);
       await c.query(`insert into plan_terms (operation_id, version, text, schedule, total_cents, ip) values ($1::bigint, 1, $2::jsonb, $3::jsonb, $4, $5)`,
         [op, JSON.stringify(textoPlan(cal, x.name)), JSON.stringify(cal), cal.reduce((a, p) => a + p.cents, 0), ip ? ip.slice(0, 64) : null]);
     }
@@ -325,7 +329,7 @@ export async function inscribirme(userId: string, negocio: string, f: InscIn, en
     if (g1) await c.query(`insert into operation_events (operation_id, kind, actor, actor_id) values ($1, 'insc_g1', 'user', $2)`, [op, userId]);
     await c.query("commit");
     retenido = null;
-    return { ok: true, numero };
+    return { ok: true, numero, ...(mv.bajo ? { bajo: true as const } : {}) };
   } catch (err) {
     await c.query("rollback").catch(() => undefined);
     if (retenido) await soltarSuelta(retenido.pi, retenido);
@@ -408,7 +412,7 @@ async function devolverYAvisar(o: Op, tpl: "insc_biz_cx" | "insc_grupo_cx", mot:
   return d;
 }
 /* Si ya empezó lo dice la FECHA de esa inscripción; la marca «Empezó» solo cuenta cuando no tiene fecha. */
-const empezo = (o: Op) => (o.det.starts_on ? String(o.det.starts_on) <= o.hoy : o.detail === "started");
+const empezo = (o: Op) => yaEmpezo(o.det.starts_on ? String(o.det.starts_on) : null, o.hoy, o.detail);
 const TODAVIA = (inicio: string) => no(`Empieza el ${fechaCorta(inicio, true)}: se marca desde ese día.`, `It starts ${fechaCorta(inicio, false)}: you can mark it from that day.`);
 type ResI = { ok: true } | { ok: false; msg: Bi };
 
@@ -486,12 +490,12 @@ export async function responderInsc(negocio: string, numero: string, paso: PasoI
 
 /* ── La persona: cancelar (o pedir la baja de una membresía), aceptar el otro grupo o «No me sirve» ── */
 export type QueInsc = "cancelar" | "aceptar" | "nogracias";
-export async function inscCliente(userId: string, numero: string, que: QueInsc): Promise<ResI & { quedo?: boolean; baja?: boolean; soltada?: SoltadaVista }> {
+export async function inscCliente(userId: string, numero: string, que: QueInsc, visto?: unknown): Promise<ResI & { cambio?: true; quedo?: boolean; baja?: boolean; soltada?: SoltadaVista }> {
   if (!NUM_I.test(numero)) return no("Esa inscripción no existe.", "That enrollment does not exist.");
   await vencerInsc({ userId, numero });
   const o0 = await leerInscComo({ usuario: userId }, "o.user_id = $1 and o.number = $2", [userId, numero]);
   if (!o0) return no("Esa inscripción no existe.", "That enrollment does not exist.");
-  let despues: (() => Promise<void>) | null = null, quedo = false, baja = false, soltada: SoltadaVista | undefined;
+  let despues: (() => Promise<void>) | null = null, cambio = false, quedo = false, baja = false, soltada: SoltadaVista | undefined;
   const r = await tx(async (c): Promise<ResI> => {
     await lockN(c, o0.biz);
     await ponerAcceso(c, { usuario: userId });
@@ -500,9 +504,17 @@ export async function inscCliente(userId: string, numero: string, que: QueInsc):
     const ya = no("Esta inscripción ya cambió. Actualiza la pantalla.", "This enrollment already changed. Refresh the screen.");
     if (que === "cancelar") {
       if (!VIVAS.includes(o.status)) return ya;
-      const memb = o.det.k === "mes" || o.det.k === "semana";
+      // Seguridad · S-62 · Se hace lo que la hoja enseñó. Si mientras tanto confirmaron o empezó, no se cancela nada: se dice cómo queda ahora y se vuelve a preguntar.
+      const hoy = alCancelarInsc({ k: String(o.det.k), estado: o.status, empezo: empezo(o), mat: o.mat, pago: o.pay, monto: o.amount ?? o.mat, devuelto: o.refunded ?? 0 });
+      const v = (visto && typeof visto === "object" ? visto : {}) as { cents?: unknown; baja?: unknown };
+      if (o.detail !== "cancel_req" && ((v.cents ?? 0) !== hoy.cents || (v.baja === true) !== hoy.baja)) {
+        cambio = true;
+        if (hoy.baja) { const h = (await plazosInsc()).baja; return no(`Esto cambió mientras lo mirabas: ya te confirmaron, y ahora se pide la baja. El lugar la confirma o queda a las ${h} horas. Todavía no cancelamos nada.`, `This changed while you were looking: you are confirmed, so now you ask to cancel. The place confirms it, or it goes through after ${h} hours. We have not cancelled anything yet.`); }
+        return hoy.cents ? no(`Esto cambió mientras lo mirabas: ya te confirmaron y el curso ya empezó, así que los ${usdI(hoy.cents)} de matrícula no se devuelven. Todavía no cancelamos nada.`, `This changed while you were looking: you are confirmed and the course already started, so the ${usdI(hoy.cents)} fee is not refunded. We have not cancelled anything yet.`)
+          : no("Esto cambió mientras lo mirabas: ahora cancelar es gratis. Míralo y confirma otra vez.", "This changed while you were looking: cancelling is now free. Take a look and confirm again.");
+      }
       // Una membresía (o la semana de la guardería) ya confirmada: se pide la baja con fecha y hora; el lugar la confirma o a las insc_baja_h horas queda (Configuración).
-      if (o.status === "confirmed" && memb) {
+      if (hoy.baja) {
         if (o.detail === "cancel_req") { const h = (await plazosInsc()).baja; return no(`Ya pediste la cancelación. Queda cancelada cuando el lugar la confirme o a las ${h} horas.`, `You already asked to cancel. It is cancelled when the place confirms or after ${h} hours.`); }
         await c.query(`update operations set status_detail = 'cancel_req', details = details || $2::jsonb, updated_at = now() where id = $1::bigint`, [o.id, JSON.stringify({ cancel_req_at: new Date().toISOString(), prev_detail: o.detail })]);
         await ev(c, o.id, "insc_cancel_req", "user", userId);
@@ -512,7 +524,7 @@ export async function inscCliente(userId: string, numero: string, que: QueInsc):
       }
       // Un curso: antes de empezar, la matrícula se devuelve completa; después, se queda con la escuela.
       const tarde = o.status === "confirmed" && empezo(o);
-      const pierde = tarde && o.mat > 0 && (o.pay === "captured" || o.pay === "partially_refunded");
+      const pierde = hoy.cents > 0;
       quedo = pierde;
       await c.query(`update operations set status = 'cancelled', cancelled_by = 'user', cancelled_at = now(), cancel_reason = $2, respond_by = null, details = details || $3::jsonb, updated_at = now() where id = $1::bigint`,
         [o.id, o.status === "confirmed" ? (tarde ? "tarde" : "a_tiempo") : "solicitud", JSON.stringify({ perdio: pierde })]);
@@ -558,7 +570,7 @@ export async function inscCliente(userId: string, numero: string, que: QueInsc):
     return { ok: true };
   }).catch(sinParte("cliente")); // Decisión DE
   if (r.ok && despues) await (despues as () => Promise<void>)();
-  return r.ok ? { ok: true, quedo, baja, ...(soltada ? { soltada } : {}) } : r;
+  return r.ok ? { ok: true, quedo, baja, ...(soltada ? { soltada } : {}) } : cambio ? { ...r, cambio: true } : r;
 }
 /* El cupo que ocupa una inscripción viva: el del grupo pedido o, si le propusieron otro, el propuesto. */
 async function soltarCupoVivo(c: PoolClient, o: Op) {
@@ -900,7 +912,9 @@ async function vista(o: Op, cliente: boolean): Promise<InscVista> {
       { k: "enviada", t: { es: "Enviada", en: "Sent" }, hecho: true },
       { k: "confirmada", t: { es: "Confirmada", en: "Confirmed" }, hecho: conf },
       { k: "curso", t: memb ? { es: "Activa", en: "Active" } : { es: "En curso", en: "In progress" }, hecho: enCurso },
-      { k: "terminada", t: memb ? { es: "Cancelada", en: "Cancelled" } : { es: "Terminada", en: "Finished" }, hecho: memb ? o.status === "cancelled" && conf : o.status === "done" },
+      // CAT-26 · Una mensual o semanal no camina hacia «Cancelada»: ese paso solo sale cuando de verdad pasó; la que la escuela cerró dice «Terminada».
+      ...(memb && o.status === "cancelled" && conf ? [{ k: "terminada", t: { es: "Cancelada", en: "Cancelled" }, hecho: true }]
+        : !memb || o.status === "done" ? [{ k: "terminada", t: { es: "Terminada", en: "Finished" }, hecho: o.status === "done" }] : []),
     ],
     resena: x.resena, hoy: o.hoy, fecha: !!o.det.fecha, franja: (o.det.franja as string) ?? null, neutro: !!o.det.neutro, altFranja: alt?.franja ?? null,
     plazos: await plazosInsc(),

@@ -20,6 +20,7 @@ module.exports = async function cobrosComun(H, mas = []) { // mas: partes de má
     const k = Object.keys(cols);
     const id = (await q1(`insert into operations (${k.join(', ')}) values (${k.map((_, i) => `$${i + 1}`).join(', ')}) returning id::text`, Object.values(cols))).id;
     if (pago) {
+      await db.query(`insert into sim_intents (id, amount_cents, destination, status, captured_cents, card) values ($1, 5000, 'acct_sim_s50', $2, $3, 'pm_sim_visa_4242')`, [`pi_sim_s50_${id}`, pago === 'captured' ? 'succeeded' : 'requires_capture', pago === 'captured' ? 5000 : 0]);
       await db.query(`insert into payments (operation_id, user_id, business_id, city_id, kind, method, stripe_payment_intent, amount_cents, held_cents, fee_cents, status, simulated, card_brand, card_last4, held_at, captured_at)
         values ($1::bigint, $2, $3, 'hzl', $4, 'card', $5, 5000, 5000, 0, $6::text, true, 'visa', '4242', now(), case when $6::text = 'captured' then now() end)`, [id, cli, B, pk, `pi_sim_s50_${id}`, pago]);
     }

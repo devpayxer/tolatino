@@ -29,6 +29,7 @@ const fecha = (n) => hoyCiudad('America/New_York', new Date(Date.now() + n * 864
     const tienda = await H.negocio('NEG-FOOD', dueno, null, 'pro');
     await P.equipoCon(E, sinOrd, ['cat'], 'Sin pedidos');
     const dia = (n) => `((now() at time zone 'America/New_York')::date + ${n})`;
+    const SIN = { total: 0, deposito: 0 }; // lo que enseña la pantalla de Iglesias: nada se cobra en la app (S-48)
     const svc = async (b, kind, nombre, attrs = {}) => (await q1(`insert into items (business_id, module, name, price_cents, svc_kind, svc_attrs, sell, status) values ($1, 'svc', $2::jsonb, 2500, $3, $4::jsonb, true, 'live') returning id::text`,
       [b, JSON.stringify({ es: nombre, en: `${nombre} EN` }), kind, JSON.stringify(attrs)])).id;
     const grupo = async (b, item, desde, hasta, cupos = 5, usados = 0, estado = 'open') => (await q1(`insert into class_groups (business_id, city_id, item_id, label, starts_on, ends_on, seats_total, seats_booked, status, purpose)
@@ -52,20 +53,20 @@ const fecha = (n) => hoyCiudad('America/New_York', new Date(Date.now() + n * 864
     let b0 = await L.bookingInsc(F, curso, u1);
     ok(b0 && b0.free === true && b0.tope === false, 'la pantalla de la iglesia con Free todavía recibe solicitudes (tope: no)');
     await P.sesion(u1);
-    const r1 = await Fi.inscribirmeAccion(F, { svc: curso, grupo: gF, para: 'yo', clave: crypto.randomUUID() });
+    const r1 = await Fi.inscribirmeAccion(F, { visto: SIN, svc: curso, grupo: gF, para: 'yo', clave: crypto.randomUUID() });
     ok(r1.ok && r1.numero, 'la primera solicitud del mes entra');
     igual(await q1(`select free_quota_month is not null as cuota, status from operations where number = $1`, [r1.numero]), { cuota: true, status: 'pending' }, 'cuenta para el tope del mes y queda pendiente');
     b0 = await L.bookingInsc(F, curso, u2);
     ok(b0 && b0.tope === true, 'con el tope en 1, la pantalla dice que ya se llegó (tope: sí)');
     await P.sinSesion(); await P.sesion(u2);
-    noMsg(await Fi.inscribirmeAccion(F, { svc: curso, grupo: gF, para: 'yo', clave: crypto.randomUUID() }), 'y el servidor rechaza la solicitud que pasa del tope («llama a la oficina»)');
+    noMsg(await Fi.inscribirmeAccion(F, { visto: SIN, svc: curso, grupo: gF, para: 'yo', clave: crypto.randomUUID() }), 'y el servidor rechaza la solicitud que pasa del tope («llama a la oficina»)');
     igual(await n1(`select count(*)::int as n from operations where business_id = $1 and kind = 'enrollment'`, [F]), 1, 'solo hay una solicitud');
     if (capAntes) await db.query(`update platform_config set value = $1::jsonb where key = 'free_ops_cap'`, [capAntes]); else await db.query(`delete from platform_config where key = 'free_ops_cap'`);
     capAntes = undefined;
     // Consejería (neutra): la nota va cifrada, nunca en la inscripción; el panel la lee y cada lectura queda en la auditoría.
     const cons = await svc(F, 'clase', 'Consejería pastoral sq2'), dia3 = (await q1(`select ((now() at time zone 'America/New_York')::date + 3)::text as d`)).d;
     await P.sinSesion(); await P.sesion(u3);
-    const rc = await Fi.inscribirmeAccion(F, { svc: cons, para: 'yo', clave: crypto.randomUUID(), nota: 'Necesito orar con alguien', fecha: dia3, franja: 'tarde' });
+    const rc = await Fi.inscribirmeAccion(F, { visto: SIN, svc: cons, para: 'yo', clave: crypto.randomUUID(), nota: 'Necesito orar con alguien', fecha: dia3, franja: 'tarde' });
     ok(rc.ok && rc.numero, 'una persona pide consejería en la iglesia (fecha y franja) con una nota privada');
     igual(await q1(`select o.customer_note, (p.note_enc is not null) as cifrada from operations o join op_private p on p.operation_id = o.id and p.reason = 'fe' where o.number = $1`, [rc.numero]), { customer_note: null, cifrada: true }, 'la nota queda cifrada aparte y no en la inscripción');
     const dn = await L.inscDetalle(F, rc.numero, duenoFe);
@@ -78,7 +79,7 @@ const fecha = (n) => hoyCiudad('America/New_York', new Date(Date.now() + n * 864
     console.log('2 · Inscripción: enviar, confirmar, empezó, terminó (con certificado)');
     const cl = await svc(E, 'clase', 'Inglés sq2', { cert: { es: 'Constancia de inglés', en: 'English certificate' }, oficial: false }), gA = await grupo(E, cl, 6, 40);
     await P.sinSesion(); await P.sesion(u1);
-    const a1 = await Fi.inscribirmeAccion(E, { svc: cl, grupo: gA, para: 'yo', clave: crypto.randomUUID(), nota: 'Tengo un horario partido' }), a2 = await (async () => { await P.sinSesion(); await P.sesion(u2); return Fi.inscribirmeAccion(E, { svc: cl, grupo: gA, para: 'yo', clave: crypto.randomUUID() }); })();
+    const a1 = await Fi.inscribirmeAccion(E, { visto: { total: 2500, deposito: 0 }, svc: cl, grupo: gA, para: 'yo', clave: crypto.randomUUID(), nota: 'Tengo un horario partido' }), a2 = await (async () => { await P.sinSesion(); await P.sesion(u2); return Fi.inscribirmeAccion(E, { visto: { total: 2500, deposito: 0 }, svc: cl, grupo: gA, para: 'yo', clave: crypto.randomUUID() }); })();
     ok(a1.ok && a2.ok, 'dos personas se inscriben al grupo (pendientes)');
     await P.sinSesion(); await P.sesion(dueno);
     ok((await Pz.inscResponder(E, a1.numero, 'confirmar')).ok && (await Pz.inscResponder(E, a2.numero, 'confirmar')).ok, 'el lugar confirma las dos');

@@ -3,16 +3,18 @@
 //       y no mira "pay" falla, salvo la lista de abajo, cada una con su porqué; una excepción que ya no llega a una devolución también falla (no se guardan de más);
 //   (2) los cinco motores que cancelan (y el envío con llave) llaman a faltaCobros con la fila leída y ANTES de escribir, y la acción le pasa el permiso de verdad;
 //   (3) la regla: confirmada con el cobro en camino, o cobrada y sin devolver entera; y las citas, la suya;
+//   (5) evento privado toma el candado en su propia sentencia antes de leer el cobro (un cobro que entra a la vez se devuelve también);
 //   (4) una inscripción o un grupo no se marca «empezó» ni «terminó» antes de su fecha.
 // Lo carga cargarFragmentos. Al revés: pruebas/alreves/alrevesCancelarPideCobros.cjs. Lo que pasa de verdad: pruebas/e2e/cancelar-pide-cobros.cjs y sqlsq2-insc.cjs.
 import { posix as path } from "node:path";
 const G = "cancelarPideCobros";
 export const NOMBRE = G;
 const W = "apps/web/", DC = W + "lib/devolucion-cancelar.ts", I = W + "lib/inscripciones.ts", P = "pruebas/e2e/cancelar-pide-cobros.cjs";
-const DEVUELVEN = new Set(["devolverAlCancelar", "devolverOperacion", "devolverPago", "anotarDevolucionPago", "anotarDevolucionOperacion", "ejecutarDevolucionTramo", "devolucionDelNegocio", "anotarDevolucion"]);
+const DEVUELVEN = new Set(["devolverAlCancelar", "devolverOperacion", "devolverPago", "anotarDevolucionPago", "anotarDevolucionOperacion", "ejecutarDevolucionTramo", "devolucionDelNegocio", "anotarDevolucion", "anotarDevolucionTotal", "devolverComision", "pedirDevolucionBoleto"]);
 // Los barridos cumplen reglas con plazo: no los decide quien abre la pantalla.
 const BARRIDO = /#(barrer|vencer)[A-Z]\w*$/;
 const RETENIDO = "solo contesta una solicitud con el cobro retenido: se suelta, no se cobra; si la tarjeta ya se había cobrado tarde, vuelve por la regla de todos (cobradaConSuRegla)";
+const PASOS = "los pasos del pedido (aceptar, listo, en camino, entregado) y rechazar uno sin contestar: si la persona lo canceló entre medias o la tarjeta falló, vuelve por regla; quien toca no elige devolver ni el monto";
 const COMPA = "El Compa del panel solo prepara la acción; la que cancela es la de la persona con SU reserva (citaCliente), nunca la del negocio";
 const PORQUE = {
   "acciones-alcohol#alcVolvio": "el alcohol que vuelve a la tienda: la ley y la política fijan qué se devuelve; el empleado solo dice que volvió y no elige el monto",
@@ -23,7 +25,7 @@ const PORQUE = {
   "acciones-compa#compaPanelPreguntar": COMPA, "acciones-compa#compaPanelPersona": COMPA, "acciones-compa#compaPanelIr": COMPA,
   "acciones-drive#driveCancelar": "más estricta: solo el dueño o quien tiene todo el panel (se comprueba abajo)",
   "acciones-fiesta#fiestaResponder": RETENIDO, "acciones-insc#inscResponder": RETENIDO, "acciones-noche#nocheResponder": RETENIDO, "acciones-viajes#viajeResponder": RETENIDO,
-  "acciones-mercado#mercPaso": RETENIDO, "acciones-pedidos#pedidoPaso": RETENIDO,
+  "acciones-mercado#mercPaso": PASOS, "acciones-pedidos#pedidoPaso": PASOS,
 };
 // [archivo, función que cancela, archivo de la acción, función que llama]
 const ACC = W + "app/panel/", PAGAR = '!!(await accesoPanel(id, "pay"))';
@@ -90,9 +92,13 @@ export function cancelarPideCobros({ existsSync, falla, sinComent, archivos }) {
   const d = sinComent(DC);
   if (!d.includes('(o.status === "confirmed" && o.pay === "held") || ((o.pay === "captured" || o.pay === "partially_refunded") && (o.amount == null || o.amount > (o.refunded ?? 0)))')
     || !d.includes("(pagar !== true && (Array.isArray(o) ? o : [o]).some(hayQueDevolver) ? { ok: false, msg: FALTA_COBROS } : null)")) falla(G, DC, 0, "la regla de cuándo hace falta «Cobros» cambió");
+  // (5)
+  const e = cuerpo(sinComent(W + "lib/evento-privado.ts"), "leerEvp"), k = e.indexOf("if (lock) await c.query(`select 1 from operations o"), l = e.indexOf("${SEL}");
+  if (k < 0 || l < k || /\$\{lock \?/.test(e)) falla(G, W + "lib/evento-privado.ts", 0, "leerEvp: el candado va antes y aparte de la lectura del cobro");
   // (4)
   const t = sinComent(I), m1 = cuerpo(t, "marcarInsc"), m2 = cuerpo(t, "marcarGrupo"), corte = m1.indexOf("if (o.det.starts_on && !empezo(o)) return TODAVIA("), pasa = m1.indexOf('if (que === "empezo")');
-  if (!t.includes('const empezo = (o: Op) => (o.det.starts_on ? String(o.det.starts_on) <= o.hoy : o.detail === "started");')) falla(G, I, 0, "«empezó» lo dice la fecha, no la marca");
+  if (!t.includes('const empezo = (o: Op) => yaEmpezo(o.det.starts_on ? String(o.det.starts_on) : null, o.hoy, o.detail);')
+    || !sinComent(W + "lib/inscripciones-comun.ts").includes('export const yaEmpezo = (inicio: string | null, hoy: string, detalle: string | null) => (inicio ? inicio <= hoy : detalle === "started");')) falla(G, I, 0, "«empezó» lo dice la fecha, no la marca");
   if (corte < 0 || pasa < corte) falla(G, I, 0, "marcarInsc: antes de su fecha no se marca «empezó» ni «terminó»");
   const c2 = m2.indexOf("if (g.inicio > g.hoy) return no("), w2 = m2.search(/(?<!for )\bupdate [a-z_]+ /);
   if (c2 < 0 || w2 < c2) falla(G, I, 0, "marcarGrupo: antes de su fecha no se marca");

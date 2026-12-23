@@ -194,8 +194,12 @@ const SEL = `select o.id::text, o.number as num, o.business_id as biz, b.name as
                from operations o join businesses b on b.id = o.business_id join cities c on c.id = o.city_id join users u on u.id = o.user_id
                left join payments p on p.operation_id = o.id and p.kind = 'deposit'`;
 async function leerEvp(c: Q, where: string, args: unknown[], lock = false): Promise<Op | null> {
+  // El candado va en su propia sentencia: si espera a otra que está cobrando, la lectura de después ve también el cobro nuevo (en una sola, el pago salía con la foto de antes
+  // y la cancelación no devolvía lo que se acababa de cobrar). Prueba: cancelar-pide-cobros.
+  // nosemgrep: tolatino-sql-con-texto-interpolado — la misma condición fija de abajo
+  if (lock) await c.query(`select 1 from operations o where o.kind = 'private_event' and ${where} for update of o`, args);
   // nosemgrep: tolatino-sql-con-texto-interpolado — leerEvp() es privada y cada llamada de este archivo pasa una condición fija con $1/$2
-  return (await c.query<Op>(`${SEL} where o.kind = 'private_event' and ${where}${lock ? " for update of o" : ""}`, args)).rows[0] ?? null;
+  return (await c.query<Op>(`${SEL} where o.kind = 'private_event' and ${where}`, args)).rows[0] ?? null;
 }
 /* Seguridad · S-02 · Leer fuera de una transacción: con quién pide declarado (el cobro del depósito tiene RLS; sin declarar se leería «sin cobro»). */
 async function leerEvpComo(a: Acceso, where: string, args: unknown[]): Promise<Op | null> {

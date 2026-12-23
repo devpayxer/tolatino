@@ -87,3 +87,15 @@ export function empiezaL(junto: string, inicio: string | null, es: boolean): str
   const f = fechaCorta(inicio, es);
   return new RegExp(`(^|[^0-9A-Za-z])${f}($|[^0-9A-Za-z])`).test(junto) ? "" : `${es ? "empieza" : "starts"} ${f}`;
 }
+
+/* Seguridad · S-62 (23 dic) · Qué pasa si la persona cancela AHORA: lo que pierde (la matrícula de un curso que ya empezó) y si en vez de cancelar pide la baja
+   (una mensual o semanal ya confirmada). UNA cuenta para la hoja que lo enseña y para el servidor que lo hace: la hoja manda lo que enseñó y, si ya no es eso,
+   el servidor no cancela nada y vuelve a preguntar. */
+export type AlCancelar = { cents: number; baja: boolean };
+export function alCancelarInsc(o: { k: string; estado: string; empezo: boolean; mat: number; pago: string | null; monto: number; devuelto: number }): AlCancelar {
+  if (o.estado !== "confirmed") return { cents: 0, baja: false };
+  if (o.k === "mes" || o.k === "semana") return { cents: 0, baja: true };
+  return { cents: o.empezo && o.mat > 0 && (o.pago === "captured" || o.pago === "partially_refunded") ? Math.max(0, o.monto - o.devuelto) : 0, baja: false };
+}
+/* La fecha manda; sin fecha, la marca. */
+export const yaEmpezo = (inicio: string | null, hoy: string, detalle: string | null) => (inicio ? inicio <= hoy : detalle === "started");

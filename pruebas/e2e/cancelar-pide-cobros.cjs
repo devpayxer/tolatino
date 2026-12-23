@@ -6,11 +6,11 @@ const { arnes } = require('../lib/sq2-comun.cjs');
 const cobrosComun = require('../lib/cobros-comun.cjs');
 
 (async () => {
-  const H = arnes(), { P, q1, ok } = H;
+  const H = arnes(), { P, q1, db, ok } = H;
   try {
     const { motores, empleado, cobra } = await cobrosComun(H);
     const como = async (u, f) => { await P.sinSesion(); await P.sesion(u); return f(); };
-    const est = (o) => q1(`select status as s, (select count(*)::int from refunds r join payments p on p.id = r.payment_id where p.operation_id = o.id) as dev from operations o where id = $1::bigint`, [o.id]);
+    const est = (o) => q1(`select status as s, (select count(*)::int from refunds r join payments p on p.id = r.payment_id where p.operation_id = o.id and r.status in ('done', 'pending')) as dev from operations o where id = $1::bigint`, [o.id]);
     for (const [que, armar] of Object.entries(motores)) {
       console.log(que);
       const a = await armar('captured'), r = await como(empleado, a.f), e = await est(a.o);
@@ -22,6 +22,19 @@ const cobrosComun = require('../lib/cobros-comun.cjs');
       ok(r2.ok === true && e2.s === 'cancelled' && e2.dev === 1, `${que}: con «Cobros» sí se cancela y sale una devolución (${r2.ok ? 'ok' : r2.mensaje?.es}, ${e2.s}, ${e2.dev})`);
       const c = await armar(null), rc = await como(empleado, c.f);
       ok(rc.ok === true && (await est(c.o)).s === 'cancelled', `${que}, sin dinero en la app: basta «Hoy y pedidos» (${rc.ok ? 'ok' : rc.mensaje?.es})`);
+      // La tarjeta termina de cobrarse justo mientras el negocio cancela (otra transacción tiene la fila): espera, ve lo cobrado y lo devuelve entero.
+      const k = await armar('held'), cx = await db.connect();
+      try {
+        await cx.query('begin');
+        await cx.query(`update operations set pay_status = 'captured' where id = $1::bigint`, [k.o.id]);
+        await cx.query(`update sim_intents set status = 'succeeded', captured_cents = amount_cents where id = $1`, [`pi_sim_s50_${k.o.id}`]);
+        await cx.query(`update payments set status = 'captured', captured_at = now() where operation_id = $1::bigint`, [k.o.id]);
+        const va = como(cobra, k.f);
+        let espera = false; for (let i = 0; i < 40 && !espera; i++) { await new Promise((z) => setTimeout(z, 50)); espera = (await q1(`select count(*)::int as n from pg_stat_activity where wait_event_type = 'Lock' and datname = current_database()`)).n > 0; }
+        await cx.query('commit');
+        const rk = await va, ek = await est(k.o), dv = (await q1(`select coalesce(sum(r.amount_cents), 0)::int as c from refunds r join payments p on p.id = r.payment_id where p.operation_id = $1::bigint and r.status in ('done', 'pending')`, [k.o.id])).c;
+        ok(espera && rk.ok === true && ek.s === 'cancelled' && dv === 5000, `${que}, cobrada mientras se cancela: se devuelve entera (esperó: ${espera}, ${rk.ok ? 'ok' : rk.mensaje?.es}, ${ek.s}, ${dv})`);
+      } finally { await cx.query('rollback').catch(() => undefined); cx.release(); }
     }
   } catch (x) { H.cae(x); }
   await H.fin();
