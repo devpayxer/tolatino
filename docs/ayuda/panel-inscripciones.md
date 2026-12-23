@@ -17,6 +17,7 @@ Aquí respondes cada inscripción, ves tus grupos con sus inscritos y cupos, la 
 - **Plan de pagos:** en el detalle, **Marcar pagado** cada cuota que te pagan en tu lugar.
 
 ## Qué pasa en cada caso
+- **To'Latino está revisando el servicio o tu negocio:** mientras está oculto no puedes confirmar solicitudes ni proponer otro grupo, y la persona no puede aceptar el que propusiste. Sí puedes decir que no hay cupo, y la persona puede cancelar gratis. Si no vuelve a tiempo, la solicitud vence sola y no se cobra nada. Al volver a mostrarse, sigues donde estabas.
 - **El grupo no abre o cancelas una inscripción:** cada persona recibe **todo** lo que pagó en la app y el motivo que escribiste. Como devuelve dinero, lo hace el dueño o quien tiene **Cobros y plan**; si nadie pagó en la app, basta **Hoy y pedidos**.
 - **Cancelan antes de empezar:** se les devuelve la matrícula. **Después de empezar:** la matrícula se queda contigo.
 - **Los cupos los cuenta To'Latino:** nunca se inscriben más personas que los cupos del grupo, ni aunque dos pidan el último a la vez.
@@ -48,6 +49,7 @@ Here you reply to each enrollment and see your groups with their students and se
 - **Payment plan:** in the detail, **Mark paid** each installment paid at your place.
 
 ### What happens in each case
+- **To'Latino is reviewing the service or your business:** while it is hidden you cannot confirm requests or propose another group, and the person cannot accept one you proposed. You can say there are no openings, and the person can cancel for free. If it is not back in time, the request expires on its own and nothing is charged. When it is shown again, you continue where you were.
 - **The group doesn't open or you cancel an enrollment:** each person gets back **everything** paid in the app, with your reason. Since it refunds money, the owner or someone with **Payouts and plan** does it; if no one paid in the app, **Today and orders** is enough.
 - **They cancel before it starts:** the fee is refunded. **After it starts:** the fee stays with you.
 - **To'Latino counts the seats:** a group never takes more people than its seats, even if two ask for the last one at once.
