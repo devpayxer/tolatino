@@ -92,16 +92,14 @@ The full list, item by item, is below in «The data we use and why».
 - **Review of photos shown in public:** it is done first by a To'Latino model, on To'Latino's servers. Only if that model doubts a photo (or,
   while it is off or not answering, any new public photo), a downsized version of the photo goes to Anthropic for a second opinion: up to 640
   pixels per side, without the camera's data and without anything about who uploaded it, their business or their city. Faces and text are not
-  blurred. If Anthropic does not answer, the photo stays under review and is not published. A verified business with 10 or more visible photos
-  and none removed in 90 days publishes its doubtful photos without that second opinion.
+  blurred. If Anthropic does not answer, the photo stays under review and is not published. An owner or team member of a checked business (with the badge, an approved claim or a verified license) may publish doubtful photos without this second opinion if the business has at least 10 visible photos and none removed in the last 90 days or hidden because of reports, and if that person has had no photo rejected or hidden in that period.
 - **Photos of a business's menu:** when a business uses «Read your menu from a photo», the photos of its menu go to Anthropic to get the items and prices.
   They are downsized (up to 1568 pixels per side), without the camera's data or the location, and without saying which business it is or who
   uploaded them; if a name or a phone number is printed on the menu, it is visible in the photo. To'Latino's model checks them first: a photo
   that does not pass is neither stored nor sent. They do not appear on the business page. They are deleted when the business adds the items or
   discards the reading, or if the reading fails; if it does nothing, from 30 days on. A photo that is uploaded but never read is deleted from
   24 hours on. [pending: still off.]
-- **Private photos** (Messages, help, delivery, claims, appointments, requests, trips) are not sent to Anthropic: only To'Latino's model looks at
-  them. The delivery photo can go to Stripe if a bank disputes the charge (above).
+- **Private photos** (Messages, help, delivery, claims, appointments, requests, trips) are not sent to Anthropic: To'Latino's model checks them and, if it flags one or cannot check it, a person looks at it. The delivery photo can go to Stripe if a bank disputes the charge (above).
 - **«Directions»:** if you tap it, the address of the place goes to your phone's maps app (on a computer, to Google Maps in your browser).
 - **If the law requires it:** [pending: how we respond to a legal order, to be written with the lawyer.]
 

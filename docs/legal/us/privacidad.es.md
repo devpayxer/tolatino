@@ -92,15 +92,13 @@ La lista completa, dato por dato, está abajo en «Los datos que usamos y para q
 - **La revisión de las fotos que se ven en público:** la hace primero un modelo de To'Latino, en servidores de To'Latino. Solo si ese modelo duda
   de una foto (o, mientras esté apagado o no responda, de cualquier foto pública nueva), una versión reducida de la foto va a Anthropic para una
   segunda opinión: hasta 640 píxeles por lado, sin los datos de la cámara y sin nada de quién la subió, de su negocio ni de su ciudad. No se
-  difuminan caras ni textos. Si Anthropic no responde, la foto queda en revisión y no se publica. Un negocio verificado, con 10 fotos visibles o
-  más y ninguna quitada en 90 días, publica sus fotos dudosas sin esa segunda opinión.
+  difuminan caras ni textos. Si Anthropic no responde, la foto queda en revisión y no se publica. Quien es dueño o parte del equipo de un negocio comprobado (con sello, reclamo aprobado o licencia verificada) puede publicar fotos dudosas sin esta segunda opinión si el negocio tiene al menos 10 fotos a la vista y ninguna quitada en los últimos 90 días ni oculta por reportes, y si a esa persona no se le rechazó ni ocultó ninguna foto en ese plazo.
 - **Las fotos de la carta de un negocio:** cuando un negocio usa «Leer tu menú de una foto», las fotos de su carta van a Anthropic para sacar los platos y los precios.
   Van reducidas (hasta 1568 píxeles por lado), sin los datos de la cámara ni la ubicación, y sin decir qué negocio es ni quién las subió; si la
   carta trae impreso un nombre o un teléfono, se ven en la foto. Antes las revisa el modelo de To'Latino: una foto que no pasa no se guarda ni se
   manda. No salen en la página del negocio. Se borran cuando el negocio agrega los platos o descarta la lectura, o si la lectura falla; si no
   hace nada, a partir de los 30 días. Una foto que se sube y no se manda a leer se borra a partir de las 24 horas. [pendiente: todavía apagado.]
-- **Las fotos privadas** (Mensajes, ayuda, entrega, reclamos, citas, solicitudes, viajes) no se mandan a Anthropic: solo las mira el modelo de
-  To'Latino. La foto de la entrega sí puede ir a Stripe si un banco disputa el cobro (arriba).
+- **Las fotos privadas** (Mensajes, ayuda, entrega, reclamos, citas, solicitudes, viajes) no se mandan a Anthropic: las revisa el modelo de To'Latino y, si marca una o no puede revisarla, la mira una persona. La foto de la entrega sí puede ir a Stripe si un banco disputa el cobro (arriba).
 - **«Cómo llegar»:** si lo tocas, la dirección del lugar pasa a la app de mapas de tu teléfono (en una computadora, a Google Maps en tu navegador).
 - **Si la ley lo pide:** [pendiente: cómo respondemos a una orden legal, a escribir con el abogado.]
 

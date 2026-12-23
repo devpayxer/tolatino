@@ -58,8 +58,7 @@ or emails) goes to the same AI provider.
   version of the photo (up to 640 pixels per side, without the camera's data) goes to an AI provider (Anthropic) in the US, with a fixed
   guideline, to say whether it is published and, if not, for what reason. Who uploaded it, their business and their city are not sent. Faces
   and text are not blurred.
-- If the provider does not answer, the photo stays under review: it is never published «just in case». Someone who runs a verified
-  business and has a clean history may publish doubtful photos without this second opinion.
+- If the provider does not answer, the photo stays under review: it is never published «just in case». An owner or team member of a checked business (with the badge, an approved claim or a verified license) may publish doubtful photos without this second opinion if the business has at least 10 visible photos and none removed in the last 90 days or hidden because of reports, and if that person has had no photo rejected or hidden in that period.
 - A public photo hidden because of reports is sent too.
 - Private photos (Messages, help, delivery, claims, appointments, requests, trips) are not sent to that provider.
 - [pending: how long the provider keeps what it receives and whether zero retention is contracted, with the lawyer.]
