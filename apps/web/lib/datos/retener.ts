@@ -51,6 +51,13 @@ export async function retenerCodigos(): Promise<number> {
     `delete from otp_codes where ctid in (select ctid from otp_codes where created_at < now() - make_interval(days => cfg_int('retener_codigos_dias')) limit 5000)`)).rowCount ?? 0;
 }
 
+/* Fiestas FI-1a (0905): a los retener_fiesta_dias de la fecha sale lo personal de cada fiesta, termine como termine; con una ayuda o una disputa abierta, espera. Por tandas. */
+export async function retenerFiestas(): Promise<number> {
+  let total = 0;
+  for (let i = 0; i < 10; i++) { const n = (await db().query<{ n: number }>(`select fiestas_retener(500) as n`)).rows[0]?.n ?? 0; total += n; if (n < 500) break; }
+  return total;
+}
+
 /* La pasada del barrido: cada retención aparte (si una falla, las demás siguen; el barrido anota el error). */
 export async function barrerRetenciones() {
   const out: Record<string, number | string> = {};
@@ -60,6 +67,7 @@ export async function barrerRetenciones() {
   await una("sesiones", () => retenerSesiones());
   await una("busquedas", () => retenerBusquedas());
   await una("codigos", () => retenerCodigos());
+  await una("fiestas", () => retenerFiestas());
   if (Object.values(out).some((v) => typeof v === "string")) throw new Error(`retenciones: ${JSON.stringify(out)}`);
   return out;
 }

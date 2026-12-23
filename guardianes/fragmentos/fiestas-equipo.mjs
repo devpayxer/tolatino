@@ -26,7 +26,7 @@ export function fiestasEquipo({ readdirSync, existsSync, falla, sinComent }) {
   for (const [fn, si] of [["responderFecha", 'if (paso !== "nopuedo" && !(await paqueteVivo(c, negocio, o0.id))) return no('], ["fiestaCliente", 'if (que === "aceptar" && !(await paqueteVivo(c, o0.biz, o0.id))) return no(']])
     if (!orden(r.slice(r.indexOf(`export async function ${fn}(`)), "await tx(", si, "await leerFiesta(c,", "update operations set status")) falla(G, R, 0, `${fn}: acepta una fecha sin mirar antes que el paquete siga publicado`);
   if (!orden(r.slice(r.indexOf("export async function pedirFecha(")), 'if (!vis && !seVendeEl(s, f.day)) { await c.query("rollback"); return no(', "pasarela.retener(")) falla(G, R, 0, "pedirFecha: aparta un paquete en un día en que no se vende");
-  if (!orden(r.slice(r.indexOf("export async function pedirFecha(")), "ya = await yaEntro();", "a.amount_cents <> $3::int", "await soltarVerificacion(vieja.pi,", '.e !== "liberada") { await c.query("rollback"); return no(', "pasarela.retener(")) falla(G, R, 0, "pedirFecha: reusa la verificación del banco de otro depósito");
+  if (!orden(r.slice(r.indexOf("export async function pedirFecha(")), "ya = await yaEntro();", 'if (!(await soltarOtroMonto(c, { base: idem, monto: dep, userId,', '{ await c.query("rollback"); return no(', "pasarela.retener(")) falla(G, R, 0, "pedirFecha: reusa la verificación del banco de otro depósito");
   if (!orden(viva, "from businesses where id = $1 for key share", "from items where id")) falla(G, R, 0, "paqueteVivo: el negocio se bloquea antes que el artículo");
   for (const raiz of ["apps/web/app", "apps/web/lib"]) for (const r of readdirSync(raiz, { recursive: true })) {
     const f = `${raiz}/${r}`;

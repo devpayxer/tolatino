@@ -12,8 +12,9 @@ Para salones, decoradores, DJ, mariachis, fotógrafos, renta de mesas y sillas, 
 - **Días en que se vende:** en cada servicio marcas los días de la semana (por ejemplo, solo sábado). El cliente puede pedirlo solo para esos.
   Sin marcar, se pide cualquier día. Si el nombre dice un día y no lo marcaste, el editor te lo recuerda.
 - **Calendario y depósito:**
-  - **Depósito para apartar la fecha** (en pasos de $50): se retiene cuando te piden la fecha y se cobra cuando confirmas; si no
-    confirmas, se libera completo. El que pones al publicar tu negocio ya queda guardado aquí.
+  - **Depósito para apartar la fecha** (en pasos de $50): si tienes tu cuenta de cobro lista, se retiene cuando te piden la fecha (nunca más
+    que el total de la fiesta) y se cobra cuando confirmas; si no confirmas, se libera completo. Sin cuenta de cobro no se retiene ningún
+    depósito. La visita al salón nunca lleva depósito. El que pones al publicar tu negocio ya queda guardado aquí.
   - **Si el cliente cancela:** eliges Flexible, Normal o Firme ([Tu política de cancelación](tu-politica-de-cancelacion-fiestas.md)).
   - **Invitados como máximo** (o «No aplica»): si piden más, la app dice que no caben.
   - **Eventos el mismo día:** cuántas fiestas atiendes en un día; al llenarse, la fecha sale ocupada.
@@ -51,8 +52,9 @@ For venues, decorators, DJs, mariachis, photographers, table and chair rentals, 
 - **Days it is sold:** on each service you mark the days of the week (for example, Saturday only). The customer can request it only for those.
   With none marked, any day can be requested. If the name says a day and you have not marked it, the editor reminds you.
 - **Calendar and deposit:**
-  - **Deposit to hold the date** (in steps of $50): it is held when they ask for the date and charged when you confirm; if you do not confirm, it
-    is released in full. The one you set when you published your business is already saved here.
+  - **Deposit to hold the date** (in steps of $50): if your payout account is set up, it is held when they ask for the date (never more than
+    the party total) and charged when you confirm; if you do not confirm, it is fully released. Without a payout account no deposit is held.
+    A venue visit never has a deposit. The one you set when you published your business is already saved here.
   - **If the customer cancels:** you pick Flexible, Standard or Firm ([Your cancellation policy](tu-politica-de-cancelacion-fiestas.md)).
   - **Maximum guests** (or "N/A"): if they ask for more, the app says they do not fit.
   - **Events the same day:** how many parties you handle in a day; when it fills, the date shows as booked.

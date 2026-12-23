@@ -35,6 +35,7 @@ respuesta y su detalle. Versión: 23 dic 2026. Audiencia: vecino. Tema: citas._
 | Cancelas confirmada y faltan los días de la política del negocio o más (los ves, con su fecha, antes de poner la tarjeta) | Es gratis: pedimos la devolución del depósito (o que se suelte la retención, si no se había cobrado). Antes de confirmar, la hoja te dice qué vamos a pedir con tu tarjeta; lo que pasó lo ves después en la pantalla y en Avisos. |
 | Te arrepientes en las 24 horas desde que confirman, y faltan más de 7 días | También es gratis. |
 | Cancelas confirmada y faltan menos | El depósito se queda con el negocio. |
+| Lo que cuesta cancelar cambia con la hoja abierta (te confirmaron, o pasó el plazo) | No se cancela nada: te decimos lo que cuesta ahora y tú decides. |
 | Ya es la hora de la fiesta | No se cancela: si nadie ha llegado, dilo con «No han llegado». |
 | El negocio cancela | Pedimos la devolución completa (o que se suelte la retención, si no se había cobrado), siempre; ves su motivo. Lo que pasó lo ves en la pantalla y en Avisos. |
 | Visita al salón | Gratis, sin depósito; no aparta la fecha. |
@@ -42,6 +43,7 @@ respuesta y su detalle. Versión: 23 dic 2026. Audiencia: vecino. Tema: citas._
 ## FAQ
 - **¿Cuándo me cobran?** Cuando confirman. Al enviar solo se retiene.
 - **¿Y el resto?** Se paga al negocio fuera de la app, como diga el acuerdo. To'Latino no cobra el resto.
+- **¿Cuánto guardan mi dirección y mi nota?** Hasta 30 días después de la fecha de la fiesta. Después se borran solas la calle, tu nota y el motivo escrito si se canceló; quedan la fecha y el dinero. Si tienes una ayuda, un caso o una disputa abierta, se espera a que se decida.
 - **¿Puedo cambiar lo que incluye?** Lo extra se pide antes y por escrito. Lo que no está escrito, no está incluido.
 
 ## English
@@ -78,6 +80,7 @@ respuesta y su detalle. Versión: 23 dic 2026. Audiencia: vecino. Tema: citas._
 | You cancel after confirmation and the days in the business's policy or more remain (you see them, with the date, before the card) | It is free: we request a refund of the deposit (or that the hold comes off, if it was not charged). Before you confirm, the sheet tells you what we will request with your card; what happened shows afterwards on the screen and in Notifications. |
 | You change your mind within 24 hours of their confirmation, with more than 7 days left | Also free. |
 | You cancel after confirmation and fewer remain | The deposit stays with the business. |
+| What cancelling costs changes while the sheet is open (they confirmed, or the window passed) | Nothing is cancelled: we tell you what it costs now and you decide. |
 | It is already party time | It cannot be cancelled: if nobody has arrived, say so with «Nobody has arrived». |
 | The business cancels | We request a full refund (or that the hold comes off, if it was not charged), always; you see their reason. What happened shows on the screen and in Notifications. |
 | Hall visit | Free, no deposit; it does not hold the date. |
@@ -85,4 +88,5 @@ respuesta y su detalle. Versión: 23 dic 2026. Audiencia: vecino. Tema: citas._
 ### FAQ
 - **When do you charge me?** When they confirm. When you send, it is only held.
 - **And the rest?** It is paid to the business outside the app, as the agreement says. To'Latino does not charge the rest.
+- **How long do you keep my address and note?** Up to 30 days after the party date. Then the street, your note and the written reason, if it was cancelled, are deleted on their own; the date and the money stay. If you have an open help request, case or dispute, it waits until it is decided.
 - **Can I change what is included?** Extras are requested beforehand and in writing. What is not written is not included.

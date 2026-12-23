@@ -107,6 +107,7 @@ const CAP = ENT.S + '/cap/', CAMBIO = /ya cambió/;
     console.log('10 · A medias');
     f = fiesta(70); sql(`update operations set status = 'cancelled', cancelled_by = 'user', cancel_reason = 'no_llego', cancelled_at = now() - interval '6 minutes' where number = '${f}'`); a = fiesta(70); sql(`update operations set status = 'cancelled', cancelled_by = 'user', cancel_reason = 'tarde', details = details || '{"perdio":true}', cancelled_at = now() - interval '6 minutes' where number = '${a}'`);
     await barrido('fiestas'); await barrido('fiestas'); ok(todo(f) && pago(a) === 'captured|0', 'el barrido pide la que faltaba, una vez, y no toca la que se quedó el negocio');
+    f = fiesta(70); sql(`update operations set status = 'cancelled', cancelled_by = 'user', cancel_reason = 'tarde', details = details || '{"perdio":false}', cancelled_at = now() - interval '6 minutes' where number = '${f}'`); await barrido('fiestas'); ok(todo(f), 'cancelada tarde viendo «gratis» y cobrada a la vez: también vuelve');
 
     console.log('11 · Las pantallas');
     f = fiesta(20); const g = fiesta(70); bien(await yo(g, 'nollego'), 'no llegó');
