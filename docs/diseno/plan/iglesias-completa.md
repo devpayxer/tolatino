@@ -1,0 +1,181 @@
+# Iglesias y Religión, completa — plan del 23 dic (decisión DQ)
+
+**No se construye hasta el OK del fundador.** Sale de **leer** el código (commit `204bd03`), no de recorrer la app: nada de aquí se vio en pantalla.
+**[C]** = línea leída dos veces (por un ayudante y por quien escribe este plan). **[L]** = leída solo por el ayudante. Rutas desde `apps/web/`;
+`INS` = `lib/inscripciones.ts`; `FP` = `lib/fe-publico.ts`; `Fe.tsx` está en `app/(app)/n/[id]/`.
+Las letras sueltas (DE, DG, DH) son decisiones de `docs/DECISIONES.md`.
+
+## En corto
+
+- Iglesias tiene 43 subcategorías en 9 familias y 360 servicios sugeridos, aprobados y **sin cargar**. Horarios, próxima misa, ayuda gratis, «Pedir fecha» y catecismo con cupo están hechos en el código.
+- **La app no cobra nada aquí y así sigue:** ni donativo, ni diezmo, ni enlace para dar. La base lo impide.
+- Lo peor de hoy: la página dice pedir la boda con seis meses y el calendario da 60 días; la oficina «confirma la hora» y no hay dónde ponerla; «Hay ayuda hoy» sale con la despensa cerrada; un rosario de $15 sale como «donativo»; y la página contesta por la iglesia cosas que nadie le preguntó.
+- Se construye lo que falta de verdad: **turno para la despensa sin papeles**, aviso de velorio, horarios por fecha especial, enlace a la transmisión y precios de la funeraria.
+- Se termina en ocho mandatos, en serie. Es la categoría más barata.
+
+## 1. Lo que está mal hoy (va primero)
+
+### Lo que se dice del dinero
+| # | Qué pasa | Dónde |
+|---|---|---|
+| D1 | **Tienda religiosa:** solo admite gratis, donativo o curso. El rosario de $15 sale «DONATIVO SUGERIDO · si no puedes, no se cobra», mientras la ficha dice «El precio de aquí es el de la caja» [C] | `lib/servicios.ts:58-71`; `Fe.tsx:29,35,37` |
+| D2 | **Funeraria:** solo entra un total de $500 a $30,000. Una urna o un certificado de $20 no se pueden publicar [C] | `lib/servicios.ts:72` |
+| D3 | Consejería dice «No. Es gratis» aunque el lugar haya puesto un donativo [C] | `FP:117`; `Fe.tsx:50` |
+| D4 | La funeraria dice «Nada se agrega después» y, en la misma página, «Lo que va aparte se dice antes de firmar» [L] | `lib/fe-comun.ts:43`; `Fe.tsx:47,58` |
+| D5 | «Hasta 12 pagos» es un texto fijo que promete plazos; falta el abogado [L] | `Fe.tsx:30`; `FP:122` |
+
+### Callejones sin salida
+| # | Qué pasa | Dónde |
+|---|---|---|
+| S1 | **Boda o quinceañera:** la página dice «seis meses» y el calendario llega a 60 días [C] | `FP:115`; `INS:113,221` |
+| S2 | **Sin hora:** eliges mañana, tarde o noche; la oficina «te confirma el día y la hora», pero solo puede confirmar. Y el aviso dice una hora que nadie fijó, 9 AM [C] | `INS:277,457` |
+| S3 | La oficina solo puede proponer una de las primeras 21 fechas [C] | `INS:898` |
+| S4 | **«Hay ayuda hoy»** sale abra o no abra ese día [C] | `Fe.tsx:53` |
+| S5 | Una iglesia con despensa no puede decir días, horas, papeles ni «se acabó» [C] | `lib/fe.ts:117` |
+| S6 | La ayuda se abre solo con una solicitud ya pasada: a quien le cobraron en la despensa sin haber pedido nada no le sirve [L] | `lib/ayuda-cita.ts:187,237` |
+| S7 | Una fecha confirmada nadie la mueve [L] | `INS:408,516,577` |
+| S8 | Venció la otra fecha y la pantalla dice «La cancelaste tú» [L] | `app/(app)/insc/[num]/InscEstado.tsx:65` |
+| S9 | Al día siguiente todo pasa solo a «terminado» y pide reseña, haya ocurrido o no [C] | `INS:766-771` |
+| S10 | Horarios sin Semana Santa ni Navidad, y sin hora de fin [L] | `lib/fe.ts:57-138` |
+
+### Promesas que nadie comprobó
+Son respuestas fijas que salen solas, sin que el lugar las dijera [L]: «¿Visitan el hospital o la cárcel? Sí» (`FP:125`) · «¿Es privado? Sí. Lo que hablas se queda ahí» (`FP:117`; un consejero puede estar obligado a reportar algunas cosas) · «Sí, escuela bíblica durante el servicio» (`FP:102`) · «Para bautizos y bodas te piden
+registrarte» (`FP:107`) · «¿Puedo ayudar como voluntario? Sí» y «La ayuda es para cualquiera» (`FP:128-129`) · «Nadie pregunta tu estatus», en la misma página que «Te piden una identificación con tu nombre» (`FP:126`).
+
+**Textos de un solo estado o país [L]:** repatriación solo a República Dominicana (`Fe.tsx:52`; `FP:121,148`); licencia de funeraria solo de Pensilvania; y el alta le pregunta «misas o cultos» a una despensa y a una tienda (`lib/onb/datos.ts:358-380`).
+
+**Lo que está bien y no se toca:** cancelar siempre es gratis; los datos de un niño van cifrados; «Me pidieron dinero por la ayuda» va directo al equipo y pausa las fechas; la reseña no lleva fotos; El Compa no lee estas solicitudes.
+
+## 2. Pantalla por pantalla
+
+### Cliente
+| Pantalla | Existe | A medias | Falta |
+|---|---|---|---|
+| Categoría | próxima misa, idioma, despensa, transporte | «sin papeles» con la frase contraria | «abierto hoy» de verdad, 9 familias |
+| Ficha de iglesia | horarios, ficha por tipo | respuestas inventadas | fechas especiales, transmisión, grupos con «Quiero ir» |
+| Pedir fecha | día y franja | 60 días, sin hora | hora exacta, qué llevar, charla antes, moverla |
+| Ayuda (comida, ropa) | «Ve directo» | «hoy» no es hoy | **turno**, qué hay hoy, cada cuánto se puede volver |
+| Funeraria | total, 24 horas, llamar | un solo país | lista de precios con fecha, piezas, países |
+| Aviso de velorio | | | la página, para compartir |
+| Tienda religiosa | contacto | precio como donativo | precio de caja; apartar con la pieza de Tiendas |
+
+### Negocio
+| Pantalla | Existe | A medias | Falta |
+|---|---|---|---|
+| Alta | preguntas | las mismas para todos | las de su familia |
+| Horarios | hasta 21 | | por fecha, hora de fin, enlace en vivo |
+| Hoy | por responder | sin hora | poner hora, mover, «se dio / no se dio», sonido y refresco |
+| Despensa | se acabó hoy | solo lugares de ayuda | también iglesias; turnos y su lista |
+| Funeraria | total, plan | | lista de precios, avisos de velorio |
+
+### Super Admin
+Existe: cola «Posible estafa», analítica y plazo de respuesta. Falta: avisos de velorio por revisar, licencia de funeraria por estado, y turnos en la vista del negocio **sin nombres**.
+
+**No recorrido, y se prueba en su mandato:** todo; también qué preguntas salen en una mezquita o una sinagoga.
+
+## 3. Contra las grandes
+
+| De quién | Qué se toma | Dónde va |
+|---|---|---|
+| **Plentiful** | Turno para la despensa desde el teléfono, por app o mensaje y en varios idiomas ([despensas](https://www.plentiful.org/pantries)) | Ig-6 |
+| **Church Center** | Inscribirse a un evento o grupo de la iglesia en un paso ([cómo](https://help.planningcenter.com/en/register-for-an-event.html)) | Ig-5 |
+| **Ever Loved** | Aviso de funeral con fecha, hora y lugar para compartir ([avisos](https://everloved.com/funeral-announcements/)) | Ig-7, sin su recaudación |
+| **Regla de funerarias** (Comisión Federal de Comercio) | Lista de precios por escrito; compras solo lo que quieres ([guía](https://ftc.gov/business-guidance/resources/complying-funeral-rule)) | Ig-2 |
+
+Son páginas leídas por el buscador, no abiertas enteras. Lo que seguirá faltando frente a ellas: dar dinero desde la app ([Tithe.ly](https://get.tithe.ly/compare/planning-center-alternative) lo hace), transmisión propia, directorio de miembros y sermones guardados. Lo que tendremos y ellas no juntan: todas las iglesias, despensas y
+funerarias del pueblo en un solo lugar, en español, y ayuda sin que nadie pregunte tus papeles.
+
+## 4. Los casos que salen mal, y qué pasará
+
+| Caso | Regla |
+|---|---|
+| Llegas y la despensa está cerrada | «hoy» sale del horario, de la fecha especial y del «se acabó»; al cambiar, se avisa a quien tiene turno |
+| Se acabó la comida con turnos dados | aviso al momento y el primer turno del próximo día es tuyo |
+| No fuiste a tu turno | nada: sin castigo ni marca. El turno se libera a los 20 minutos |
+| Sin teléfono o sin cuenta | se atiende igual; **el turno nunca es obligatorio** y la página lo dice |
+| Te pidieron papeles o dinero | botón en la ficha del lugar, sin haber pedido nada antes; pausa como hoy |
+| La oficina no contesta tu fecha | vence y avisa; se ofrecen otras iglesias que sí contestan |
+| Hay que mover la boda | cualquiera propone, el otro acepta; la fecha vieja se guarda hasta entonces |
+| La iglesia cancela una boda confirmada | motivo obligatorio, aviso al momento, y el equipo ayuda a buscar otra si faltan menos de 60 días |
+| Alguien en crisis pide consejería | la línea 988 y el 911 antes que el formulario, como hoy |
+| Aviso de velorio falso, o la familia no lo quería | lo publica solo la funeraria o la iglesia; se quita en cuanto la familia lo pide |
+| Mueve el velorio | se cambia una vez y avisa a quien lo guardó |
+| El lugar se va de To'Latino | DE: fechas y turnos se avisan; el aviso, neutro donde toca |
+
+## 5. Las reglas que se fijan antes de construir
+
+### Dinero
+- La app **no cobra ni recibe** nada en Iglesias, tampoco por enlace. El donativo es sugerido y dice «si no puedes, no se cobra». Los sacramentos no tienen precio.
+- **Precio de caja** solo en tienda religiosa y botánica, y **piezas** solo en funeraria: se pagan allá. Es una forma nueva, sin depósito, que ninguna otra familia puede usar.
+- La funeraria enseña su lista de precios con fecha. La regla federal la exige en persona y por teléfono; enseñarla en la app es decisión nuestra (decisión 4). «Hasta 12 pagos», y los planes de funeral o cremación por adelantado, **apagados hasta el abogado** (DH).
+- Recibir donaciones dentro de la app tiene su propia ley en algunos estados ([California](https://www.dwt.com/insights/2024/06/california-ab-488-charitable-funds-rules-in-effect)): otra razón para no hacerlo al abrir.
+
+### Lo que la página dice
+Una respuesta sale **solo si el lugar la contestó** en el alta o en su página. Lo no contestado no se inventa: «Pregúntales». «Sin papeles» y «piden identificación» no pueden salir juntos. «Es privado» dice también cuándo no puede serlo.
+
+### Datos: religión, necesidad y papeles
+1. Ir a una iglesia, pedir ayuda o consejo dice mucho de una persona. En la pantalla bloqueada, en los correos y en los archivos va siempre el texto neutro.
+2. Consejería, recuperación, oración, capellanía, refugio, ayuda de emergencia y ayuda migratoria se tratan **todas** con el nivel más alto: con las mismas protecciones. Lo construye la sesión Pendientes (S-36); Ig-1 depende de eso.
+3. **Turno de despensa:** un nombre o apodo y para cuántas personas. Sin apellido, documento, dirección, ingresos, estatus ni motivo. Se borra a los **7 días**; lo que queda son números sin nombre. El lugar no puede añadir preguntas. Si un programa le exige papeles, lo hace él, allá, y la página lo avisa antes.
+4. Nunca se entrega a nadie una lista de quién pidió ayuda; si una autoridad la pide, contesta To'Latino por el camino legal, y casi no habrá qué entregar.
+5. El borrado de la cuenta se lleva fechas, turnos y grupos.
+6. Menores: rigen las reglas de `ninos-completa.md`; en el catecismo, la quinceañera y el grupo de jóvenes inscribe un adulto.
+7. **Aviso de velorio:** nombre, foto opcional, fecha, hora y lugar. Nunca causa, dirección de la casa, ni nombres de menores. No sale en buscadores salvo que la familia diga que sí; se cierra a los 30 días.
+
+### Permisos y orden
+- Licencia de funeraria **de su estado**, verificada, para vender servicios funerarios (DG, DH). Ayuda migratoria: orientación, nunca «arreglar papeles»; llenar formularios, apagado hasta el abogado, igual que la ayuda con la renta o la luz.
+- Todas las religiones con el mismo trato y su propio vocabulario. Nada se ordena ni se recomienda por la fe de la persona, y no hay lugares pagados arriba.
+- Botánica: se nombra el producto, nunca lo que promete.
+
+### Gratis y Pro
+Como hoy: hasta 10 solicitudes al mes gratis. **Turnos de despensa, fechas especiales y avisos de velorio: gratis y sin tope**; a quien reparte comida no se le cobra.
+
+## 6. Los mandatos, en orden (en serie, CF)
+
+| | Mandato | Qué deja hecho | Horas | % tokens |
+|---|---|---|---|---|
+| **Ig-1** | Promesas y datos | las reglas de lo que la página dice y las siete de datos; D3 a D5; S4, S5, S6 y S8 | 6 a 7 | 14 |
+| **Ig-2** | Precios de verdad | D1, D2: precio de caja y piezas; lista de precios con fecha; países de repatriación, con días | 4 a 5 | 10 |
+| **Ig-3** | Alta y catálogo | los 360 con su forma, familias, botón y marcas (sin papeles, no es consejo legal, no es terapia); preguntas por familia; licencia por estado; lo del abogado, apagado | 5 a 6 | 12 |
+| **Ig-4** | Horarios | S10: por fecha, hora de fin, enlace a la transmisión (sin reproductor propio); «abierto hoy» | 4 a 5 | 10 |
+| **Ig-5** | Fechas y grupos | S1 a S3, S7, S9: hasta 6 y 18 meses, hora exacta, qué llevar, charla, mover, «se dio»; grupos con «Quiero ir»; sonido y refresco | 6 a 7 | 14 |
+| **Ig-6** | Turno de despensa | cupos por hora, cada cuánto, lista para imprimir o tableta, se acabó, sin cuenta si hace falta | 7 a 8 | 16 |
+| **Ig-7** | Aviso de velorio | velorio, misa, novenario y memorial; compartir, guardar, mapa, flores en Tiendas; revisión y quitar | 6 a 7 | 14 |
+| **Ig-8** | Cierre | alta de punta a punta, triángulo, ayuda ES/EN, comparación final, las 9 familias, capturas en teléfono y computadora | 5 a 6 | 12 |
+
+**Total: 43 a 51 horas y cerca del 102 % de los tokens de una semana.** El porcentaje es una estimación.
+
+**Comprobaciones que son una prueba cada una:** (1) ninguna ruta de Iglesias crea un cobro; (2) el precio de caja no entra en una misa ni en una despensa; (3) las reglas de datos de la sección 5, en cada puerta; (4) el turno se borra a los 7 días y al borrar la cuenta; (5) dos por el último turno, entra uno; (6) una respuesta no contestada no
+sale; (7) la hora del aviso es la que puso la oficina, en la zona del lugar; (8) un velorio lo publica solo quien puede y desaparece al quitarlo; (9) una boda a 17 meses se puede pedir y se recuerda.
+
+**Guardián que cambia, dicho antes:** `ayudaGratisIglesia` admite hoy solo gratis, donativo, curso y total de funeraria. Ig-2 lo sustituye por uno más estricto, con su «al revés»: el precio de caja y las piezas existen **solo** en tienda, botánica y funeraria, siempre con depósito en cero.
+
+**Depende de:** S-36 (Ig-1), Ni-1 y Cu-1a para el catecismo; migraciones de Horarios (0630 a 0659).
+
+## 7. Pendiente de antes, y dónde entra
+Sellos y ley de funerarias, ayuda migratoria y «hasta 12 pagos» (LAUNCH 184 y 185) → el dato en Ig-3; la ley, el abogado · permisos por estado (LAUNCH 2438) → Ig-3 · subcategorías y servicios de abogado apagables (LAUNCH 2449) → antes de Ig-3.
+
+**Dudas del catálogo; rige lo más conservador hasta que alguien pida otra cosa:** servicios funerarios y funeraria siguen como dos · estudio bíblico personal y bautismo solo si el lugar los activa · botánica: velas, imágenes y hierbas nombradas sin prometer; artículos de santería, si el negocio los escribe, con el mismo trato · las fiestas
+patronales, como fecha especial y evento, no como servicio · la Virgen de la Providencia se escribe a mano por ahora · un consejero con licencia va en Salud · ayuda con la renta o la luz, apagada.
+
+## 8. Decisiones del fundador
+| # | Pregunta | Recomendación |
+|---|---|---|
+| 1 | ¿Donaciones, diezmo u ofrenda en la app, o un enlace para dar? | **No al abrir.** Tiene su propia ley en algunos estados y mezcla dinero con ayuda |
+| 2 | ¿Turno de despensa en la app? Sería el primer dato de necesidad que guardamos | **Sí,** con apodo, sin papeles, nunca obligatorio y borrado a los 7 días |
+| 3 | ¿Con cuánta antelación se pide una fecha? | **Bautizo, 6 meses; boda y quinceañera, 18** |
+| 4 | ¿Una funeraria tiene que enseñar su lista de precios? | **Sí para salir con «precio claro»;** sin lista aparece, con «pregunta el precio» |
+| 5 | ¿Quién publica un aviso de velorio? | **Solo la funeraria o la iglesia,** con permiso de la familia. Las personas, después de abrir |
+
+## 9. Ayuda de El Compa (ES/EN)
+Se reescriben las páginas de Iglesias que ya existen en `docs/ayuda/`. Nuevas: sacar turno en la despensa · me pidieron papeles o dinero por la ayuda · pedir fecha para un bautizo o una boda · qué debe decirme una funeraria · publicar un velorio · quién ve lo que pido. El Compa no opina de religión, no recomienda una fe, no da consejo
+legal ni de inmigración, y ante una crisis pone el 988 y el 911 primero.
+
+## 10. Cuándo está terminada
+Los siete puntos del cierre por categoría (`categorias-por-subcategoria.md`), las 9 familias probadas de punta a punta (menos lo que espera al abogado), ninguna promesa sin quien la cumpla, y tu OK.
+
+## Para anotar en los documentos vivos (lo hace quien los lleva)
+- **PROGRESS:** plan de Iglesias listo. Con él, las 17 categorías tienen plan o dueño.
+- **DECISIONES:** las cinco de arriba, cuando se contesten.
+- **LAUNCH:** Ig-1 (respuestas inventadas) como **bloqueo para encender** Iglesias.
+- `catalogo-indice.md` dice todavía «pendiente» en listas aprobadas el 22 dic («Apruebo las 9», `catalogo-abierto.md:130`): actualizarlo.
