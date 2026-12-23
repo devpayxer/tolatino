@@ -5,12 +5,12 @@ import { aceptarPrecio, rechazarPrecio } from "@/lib/envios";
 import { responderCambio } from "@/lib/viajes-cambios";
 import { viajeCliente } from "@/lib/viajes";
 
-export async function viajeAccion(numero: string, que: "cancelar" | "aceptar" | "nogracias" | "nollego" | "llegue", visto = 0) {
+export async function viajeAccion(numero: string, que: "cancelar" | "aceptar" | "nogracias" | "nollego" | "llegue", visto?: number) {
   if (!(await mismoOrigen())) return { ok: false as const, msg: { es: "No se pudo. Recarga la página.", en: "Could not do it. Reload the page." } };
   const u = await yo();
   if (!u) return { ok: false as const, msg: { es: "Entra para seguir.", en: "Sign in to continue." } };
   if (!["cancelar", "aceptar", "nogracias", "nollego", "llegue"].includes(String(que))) return { ok: false as const, msg: { es: "No se pudo.", en: "Could not do it." } };
-  return viajeCliente(u.id, String(numero ?? ""), que, Number(visto) || 0);
+  return viajeCliente(u.id, String(numero ?? ""), que, visto);
 }
 
 /* El negocio pidió cambiar la hora o el precio de lo confirmado: se contesta el cambio que se vio (id). Sin aceptar, queda como estaba. */

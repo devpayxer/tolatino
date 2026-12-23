@@ -48,7 +48,7 @@ export function salidasDelViaje({ existsSync, falla, sinComent, archivos }) {
   if (!al.includes("equipo = vencio && (o.marcado || o.termino)") || !al.includes("(conf && !o.marcado && (!equipo || o.se_fue))")) no(S, "alCancelarViaje: con «Salió» o pasado el rato de marcarlo, no se cancela solo");
   if (!al.includes("vencio = conf && o.tarde_min >= o.espera_min")) no(S, "alCancelarViaje: «no llegó» solo pasada su espera");
   if (!vc.includes("const s = alCancelarViaje(o);") || !/salida: alCancelarViaje\(o\)/.test(sinComent(V)) || !/x\.salida\.puede/.test(sinComent(P))) no(V, "lo que pasa al cancelar sale de alCancelarViaje, en la acción y en la pantalla");
-  if (!vc.includes("if (Math.min(cobra, queda) > (Number.isFinite(visto) ? visto : 0)) return no(")) no(V, "viajeCliente: nunca se cobra más de lo que se le dijo al confirmar");
+  if (!orden(vc, "const cargo = Math.min(cobra, queda); const v = cargoVisto(visto, cargo); if (!v.vale) return no(v.msg.es, v.msg.en);", "soltarAsientos(c, o.id);") || !/export function cargoVisto[\s\S]*?Number\.isSafeInteger\(visto\) && \(visto as number\) >= cargo\) return \{ vale: true/.test(sinComent("apps/web/lib/monto-visto.ts"))) no(V, "viajeCliente: nunca se cobra más de lo que se le dijo al confirmar");
   if (!orden(vc, 's.noLlego === "espera") return no(', 's.noLlego === "equipo") {', 's.noLlego !== "cancela") return ya;', "cancelarEntero(")) no(V, "viajeCliente: «no llegó» espera, o lo ve el equipo, antes de devolver");
   if (!/cancelarEntero\(c, \{ id: o\.id, razon, sinMarcar: true,/.test(vc)) no(V, "viajeCliente: si el negocio marcó en ese instante, no se devuelve solo");
 

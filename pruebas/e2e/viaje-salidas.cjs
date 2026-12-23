@@ -40,7 +40,7 @@ const VN = 'van-express-nyc', MU = 'mudanzas-el-primo', CJ = 'envios-quisqueya-c
   try {
     const q = enFila; await C.query('begin');
     const yo = (await q(`select id::text from users where status = 'active' order by created_at, users.id limit 1`)).rows[0].id;
-    const L = app(DB), VJ = L('viajes'), VS = L('viajes-salidas'), h = (o) => hacer(q, yo, o), E = (x) => est(q, x), cl = (x, que, v) => VJ.viajeCliente(yo, x, que, v), barre = () => VS.barrerSalidasViaje(VJ.AVISOS_VIAJE);
+    const L = app(DB), VJ = L('viajes'), VS = L('viajes-salidas'), h = (o) => hacer(q, yo, o), E = (x) => est(q, x), cl = (x, que, v = 0) => VJ.viajeCliente(yo, x, que, v), barre = () => VS.barrerSalidasViaje(VJ.AVISOS_VIAJE);
     // Lo que ya hubiera en la base no estorba al barrido.
     await q(`update operations set status = 'expired' where kind = 'trip' and status = 'confirmed'`);
     const svcRun = (await q(`select r.item_id::text as i, r.city_id as c from trip_runs r join items i on i.id = r.item_id where r.business_id = $1 and i.removed_at is null and i.svc_attrs->'sal' is not null order by r.id desc limit 1`, [VN])).rows[0]; let km = 0;
@@ -82,7 +82,8 @@ const VN = 'van-express-nyc', MU = 'mudanzas-el-primo', CJ = 'envios-quisqueya-c
     ok((await VJ.negocioCancela(VN, x, 'Es verdad, no fuimos', yo)).ok && (await q(`select h.status || '|' || i.status as s from help_requests h join operations o on o.id = h.operation_id join queue_items i on i.subject_id = h.id::text and i.subject_kind = 'help_request' where o.number = $1`, [x])).rows[0].s === 'resolved|decided', 'si el negocio lo reconoce y cancela, el reclamo se cierra');
 
     console.log('4 y 5 · La mitad, solo cuando toca, y la hora de gracia');
-    x = await h({ min: 600 }); r = await cl(x, 'cancelar'); ok(!r.ok && /cancelar ahora cuesta \$50/.test(r.msg.es) && (await E(x)) === 'confirmed||0|0', 'si la pantalla no dijo que se cobra, no se cobra', r);
+    x = await h({ min: 600 }); r = await cl(x, 'cancelar'); ok(!r.ok && /Cancelar ahora cuesta \$50/.test(r.msg.es) && (await E(x)) === 'confirmed||0|0', 'si la pantalla no dijo que se cobra, no se cobra', r);
+    r = await VJ.viajeCliente(yo, x, 'cancelar'); ok(!r.ok && (await E(x)) === 'confirmed||0|0', 'y si la pantalla no mandó cuánto, tampoco', r);
     ok((await cl(x, 'cancelar', 5000)).ok && (await E(x)) === 'cancelled|tarde|5000|1', 'dicho y aceptado, la mitad');
     x = await h({ min: 1500 }); ok((await cl(x, 'cancelar')).ok && (await E(x)) === 'cancelled|a_tiempo|10000|1', 'con más de 24 horas, todo');
     x = await h({ min: -40 }); ok((await cl(x, 'cancelar')).ok && (await E(x)) === 'cancelled|no_llego|10000|1', '«Cancelar» cuando el negocio no llegó: todo, no la mitad');

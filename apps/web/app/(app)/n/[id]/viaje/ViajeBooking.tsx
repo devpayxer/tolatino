@@ -74,10 +74,10 @@ export function ViajeBooking({ b, es, pago, yo }: { b: BookingViaje; es: boolean
     if (!listo || ocupado || !sel) return;
     if (!yo) return entrar();
     setOcupado(true); setError(null);
-    const r = await reservarViajeAccion(b.negocio.id, { svc: s.id, vistoGratis: esGratis(s), day: dia.ymd, m: sel.m, run: sel.run || null, adults, kids, childSeat: ninoSeat, bagsExtra: bagsX, pickup, nota, pm: enApp ? tarjeta?.pm ?? null : null, clave: clave.current,
+    const r = await reservarViajeAccion(b.negocio.id, { svc: s.id, vistoGratis: esGratis(s), visto: { total: tot }, day: dia.ymd, m: sel.m, run: sel.run || null, adults, kids, childSeat: ninoSeat, bagsExtra: bagsX, pickup, nota, pm: enApp ? tarjeta?.pm ?? null : null, clave: clave.current,
       ...(esCaja ? { boxes, dest, prohibido } : {}), ...(cot ? { drop, fotos: fotos.map((f) => f.id) } : {}) })
       .catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
-    if (r.ok) { router.push(`/viaje/${r.numero}`); return; }
+    if (r.ok) { router.push(`/viaje/${r.numero}${"bajo" in r && r.bajo ? "?bajo=1" : ""}`); return; }
     if ("entrar" in r && r.entrar) return entrar();
     // 9n-4 · 3-D Secure: el banco pide confirmar → la hoja, y al confirmar se vuelve a enviar lo MISMO (la misma clave: nada se cobra dos veces).
     if (V.pide(r, () => { void enviar(); })) { setOcupado(false); return; }

@@ -11,7 +11,7 @@ import { pasarela } from "./pagos/pasarela";
 import { bancoPide } from "./pagos/verificacion";
 import type { Bi } from "./transporte-comun";
 import { NUM_V, type Destino } from "./viajes";
-import { permisoViaje, sinPermiso } from "./viaje-permiso";
+import { articuloALaVista, permisoViaje, sinPermiso } from "./viaje-permiso";
 
 /* Envío de caja y mudanza (Fase 4 · 4y-2 · fase4-fiestas-transporte.md §4y).
    - Caja confirmada (cobrada): «Recogida hecha» → «Salió del almacén» con número de rastreo → «Entregada». Desde la recogida ya
@@ -79,9 +79,11 @@ export async function mandarPrecio(negocio: string, numero: string, cents: numbe
   const incl = String(inc ?? "").replace(/[\u0000-\u001F\u007F]/g, " ").replace(/\s+/g, " ").trim().slice(0, 200);
   if (incl.length < 4) return no("Escribe qué incluye: camión, personas, mantas, peajes…", "Write what it includes: truck, people, blankets, tolls…");
   const r = await tx(async (c): Promise<ResE> => {
+    const vivo = await articuloALaVista(c, numero);
     const o = await op(c, "o.business_id = $1 and o.number = $2", [negocio, numero], true);
     if (!o || o.k !== "cotiza") return no("Esa mudanza no existe.", "That move does not exist.");
     if (o.status !== "pending") return no("Esta solicitud ya cambió. Actualiza la pantalla.", "This request already changed. Refresh the screen.");
+    if (!vivo) return no("Este servicio no está a la vista: no se puede mandar un precio. Usa «No lo hacemos» o escríbenos en Soporte.", "This service is not showing: no price can be sent. Use “We don’t do it” or write to us in Support.");
     if (o.past) return no("La fecha de esta mudanza ya pasó: no se le puede mandar un precio.", "The date of this move already passed: no price can be sent.");
     if ((await permisoDe(c, o.id)) !== "ok") return no("Tu licencia no está vigente para esa ruta y esa fecha. Revisa Tus licencias.", "Your license is not valid for that route and date. Check Your licenses.");
     const v = (await c.query<{ v: number }>(`select coalesce(max(version), 0)::int + 1 as v from written_totals where operation_id = $1::bigint`, [o.id])).rows[0]!.v;
@@ -106,12 +108,14 @@ export async function aceptarPrecio(userId: string, numero: string, version: num
   let retenido: Retenida | null = null, opId = "";
   try {
     await c.query("begin");
+    const vivo = await articuloALaVista(c, numero);
     const o = await op(c, "o.user_id = $1 and o.number = $2", [userId, numero], true);
     if (!o || o.k !== "cotiza") { await c.query("rollback"); return no("Esa mudanza no existe.", "That move does not exist."); }
     opId = o.id;
     const t = (await c.query<{ id: string; v: number; cents: number; vivo: boolean; st: string }>(
       `select id::text, version as v, total_cents as cents, valid_until > now() as vivo, status as st from written_totals where operation_id = $1::bigint order by version desc limit 1 for update`, [o.id])).rows[0];
     if (o.status !== "pending" || o.detail !== "precio" || !t || t.st !== "sent") { await c.query("rollback"); return no("Este precio ya cambió. Actualiza la pantalla.", "This price already changed. Refresh the screen."); }
+    if (!vivo) { await c.query("rollback"); return no("Este servicio ya no se ofrece. No se cobró nada.", "This service is no longer offered. Nothing was charged."); }
     if (o.past) { await c.query("rollback"); return no("La fecha de esta mudanza ya pasó. Pide otra con su fecha nueva.", "The date of this move already passed. Ask for another with its new date."); }
     if (!t.vivo) { await c.query("rollback"); return no("Este precio ya venció. Pide otro.", "This price expired. Ask for another."); }
     if (t.v !== Math.round(Number(version))) { await c.query("rollback"); return no("El negocio mandó un precio nuevo. Míralo antes de aceptar.", "The business sent a new price. Check it before accepting."); }

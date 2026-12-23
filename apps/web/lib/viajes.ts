@@ -5,9 +5,10 @@ import { sinParte, textoParteFuera } from "./partes-vivas";
 import { atiendeEnDestino, SIN_PERMISO_AHI } from "./estado-cliente";
 import type { PoolClient } from "pg";
 import { contexto } from "./citas";
-import { alertarCapturaTarde, capturaSinRespuesta, cobrarOperacion, comision, devolucionesDe, devolverAlCancelar, reclamarAvisoCobro, registrarRetencion, soltarRetencion, soltarSuelta, type Retenida } from "./cobros";
+import { alertarCapturaTarde, capturaSinRespuesta, cobrarOperacion, comision, devolucionesDe, devolverAlCancelar, reclamarAvisoCobro, registrarRetencion, soltarOtroMonto, soltarRetencion, soltarSuelta, type Retenida } from "./cobros";
 import { contar, dineroAlCancelar, dineroAlCancelarCliente, dineroAlNegocio, pideSoltarSi, sinDevoluciones, soltadaO, usdTxt, vistaSoltada, type DevCancelar, type DevCuenta, type ReglaTarde, type Soltada, type SoltadaVista } from "./devolucion-cancelar";
 import { cifrar } from "./cifrado";
+import { cargoVisto, montoVisto } from "./monto-visto";
 import { db, tx } from "./db";
 import { hayAcceso, ponerAcceso, qAcceso, txAcceso, type Acceso } from "./acceso-db";
 import { cfgSql, valor } from "./config";
@@ -17,7 +18,7 @@ import { PAUSA_COT } from "./modulo-pausa";
 import { bancoPide } from "./pagos/verificacion";
 import { kindTrans, salidasDe } from "./transporte";
 import type { Bi, SvcTrans } from "./transporte-comun";
-import { estadoEscrito, permisoViaje, sinPermiso, type PermisoViaje } from "./viaje-permiso";
+import { articuloALaVista, estadoEscrito, permisoViaje, sinPermiso, type PermisoViaje } from "./viaje-permiso";
 import { enteroONulo } from "./llave-sql";
 import { apartarCupoGratis, sinCupo, viajesEnLinea } from "./viajes-gratis";
 import { precioCambio } from "./total-servicio";
@@ -127,7 +128,7 @@ export async function soltarAsientos(c: PoolClient, op: string, solo: string | n
 
 /* ── Reservar ── */
 export type Destino = { nombre: string; tel: string; prov: string; dir: string; ref?: string };
-export type ViajeIn = { vistoGratis?: boolean; svc: string; day: string; m: number; run?: string | null; adults: number; kids?: number; childSeat?: boolean; bagsExtra?: number;
+export type ViajeIn = { vistoGratis?: boolean; visto?: { total: number }; svc: string; day: string; m: number; run?: string | null; adults: number; kids?: number; childSeat?: boolean; bagsExtra?: number;
   pickup?: string | null; nota?: string; pm?: string | null; clave: string;
   boxes?: number; dest?: Destino | null; prohibido?: boolean; drop?: string; fotos?: string[] };
 /* El destinatario de una caja: se revisa aquí y se guarda cifrado. */
@@ -138,7 +139,7 @@ export function destinoValido(d: Destino | null | undefined): Destino | null {
   if (x.nombre.length < 3 || x.prov.length < 2 || x.dir.length < 6 || !/^\+?[\d\s().-]{7,24}$/.test(x.tel) || (x.tel.match(/\d/g) ?? []).length < 7) return null;
   return x;
 }
-type Res = { ok: true; numero: string } | { ok: false; msg: Bi; precio?: true; tarjeta?: true; salida?: true; verificar?: import("./pagos/pasarela").Verificar };
+type Res = { ok: true; numero: string; bajo?: boolean } | { ok: false; msg: Bi; precio?: true; tarjeta?: true; salida?: true; verificar?: import("./pagos/pasarela").Verificar };
 export async function reservarViaje(userId: string, negocio: string, f: ViajeIn, entorno: string): Promise<Res> {
   if (!UUID.test(String(f?.clave)) || !ID.test(String(f?.svc)) || !/^\d{4}-\d{2}-\d{2}$/.test(String(f?.day))) return no("Revisa tu reserva y vuelve a intentarlo.", "Check your booking and try again.");
   const nota = String(f.nota ?? "").replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").trim().slice(0, 200);
@@ -205,14 +206,18 @@ export async function reservarViaje(userId: string, negocio: string, f: ViajeIn,
     const pend = (await c.query<{ n: number }>(`select count(*)::int as n from operations where user_id = $1 and kind = 'trip' and status in ('pending', 'change_proposed')`, [userId])).rows[0]!.n;
     if (pend >= 3) { await c.query("rollback"); return no("Tienes 3 reservas esperando respuesta. Espera a que te contesten.", "You have 3 bookings waiting for a reply. Wait for an answer."); }
     const tot = calc.tot, enApp = !!x.cuenta && tot > 0;
+    // Seguridad · S-48 · Nunca más de lo que la pantalla enseñó; si bajó, el menor, y se dice.
+    const v = montoVisto(f.visto, { total: tot });
+    if (!v.vale) { await c.query("rollback"); return no(v.msg.es, v.msg.en, { precio: true }); }
     const numero = `V-${(await c.query<{ n: string }>(`select nextval('trip_seq')::text as n`)).rows[0]!.n}`;
     let ret: Awaited<ReturnType<typeof pasarela.retener>> | null = null, fee = 0;
     if (enApp) {
       const pm = typeof f.pm === "string" && /^pm_[A-Za-z0-9_]{3,200}$/.test(f.pm) ? f.pm : null;
       if (!pm) { await c.query("rollback"); return no("Elige la tarjeta.", "Choose the card.", { tarjeta: true }); }
       fee = Math.min(await comision(c, "viaje", tot), tot);
-      const cliente = await pasarela.cliente(userId, pm).catch(() => null);
-      ret = await pasarela.retener({ centavos: tot, comision: fee, destino: x.cuenta!, pm, cliente, idem: `viaje-${f.clave}-${pm.slice(-24)}`, usuario: { id: userId, negocio: x.id, ciudad: x.city }, meta: { trip: numero, business_id: x.id } });
+      const cliente = await pasarela.cliente(userId, pm).catch(() => null), idem = `viaje-${f.clave}-${pm.slice(-24)}`;
+      if (!(await soltarOtroMonto(c, { base: idem, monto: tot, userId, negocio: x.id, ciudad: x.city, numero }))) { await c.query("rollback"); return no("Tu banco no respondió. Prueba de nuevo en un momento.", "Your bank did not respond. Try again in a moment."); }
+      ret = await pasarela.retener({ centavos: tot, comision: fee, destino: x.cuenta!, pm, cliente, idem, usuario: { id: userId, negocio: x.id, ciudad: x.city }, meta: { trip: numero, business_id: x.id } });
       if (!ret.ok) { await c.query("rollback"); return no(`${ret.mensaje.es} No se retuvo nada.`, `${ret.mensaje.en} Nothing was held.`, { tarjeta: true }); }
       retenido = { pi: ret.pi, que: { es: `Viaje ${numero} (se retuvo el total y no se guardó)`, en: `Trip ${numero} (total held and not saved)` }, monto: tot, persona: userId, negocio: x.id, ciudad: x.city };
       if (ret.estado === "accion") { await c.query("rollback"); const r0 = retenido; retenido = null; return bancoPide(ret, r0); }
@@ -240,7 +245,7 @@ export async function reservarViaje(userId: string, negocio: string, f: ViajeIn,
     await c.query(`insert into operation_events (operation_id, kind, actor, actor_id) values ($1, 'sent', 'user', $2)`, [op, userId]);
     await c.query("commit");
     retenido = null;
-    return { ok: true, numero };
+    return { ok: true, numero, ...(v.bajo ? { bajo: true } : {}) };
   } catch (err) {
     await c.query("rollback").catch(() => undefined);
     if (retenido) await soltarSuelta(retenido.pi, retenido);
@@ -319,9 +324,11 @@ export async function responderViaje(negocio: string, numero: string, paso: "con
   const r = await tx(async (c): Promise<ResV> => {
     await candadoViaje(c, numero);
     await ponerAcceso(c, { negocio });
+    const vivo = await articuloALaVista(c, numero);
     const o = await leerViaje(c, "o.business_id = $1 and o.number = $2", [negocio, numero], true);
     if (!o) return no("Ese viaje no existe.", "That trip does not exist.");
     if (o.status !== "pending") return no("Esta reserva ya cambió. Actualiza la pantalla.", "This booking already changed. Refresh the screen.");
+    if (!vivo && paso !== "nopuedo") return no("Este servicio no está a la vista: no se puede confirmar ni proponer otra hora. Usa «No hay cupo» o escríbenos en Soporte.", "This service is not showing: it can’t be confirmed or moved to another time. Use “No room” or write to us in Support.");
     if (o.det.k === "cotiza" && paso !== "nopuedo") return no("En una mudanza mandas el precio cerrado (o «No lo hacemos»).", "For a move you send the fixed price (or “We don’t do it”).");
     if (paso === "confirmar") {
       if (o.tot > 0 && o.pay && o.pay !== "held") return no("Lo retenido ya no está: usa «No hay cupo».", "The hold is gone: use “No room”.");
@@ -373,13 +380,14 @@ export async function responderViaje(negocio: string, numero: string, paso: "con
 }
 
 /* ── El cliente: cancelar (24 h; después la mitad), aceptar la otra salida o «No me sirve» ── */
-export async function viajeCliente(userId: string, numero: string, que: "cancelar" | "aceptar" | "nogracias" | "nollego" | "llegue", visto = 0): Promise<ResV & { soltada?: SoltadaVista }> {
+export async function viajeCliente(userId: string, numero: string, que: "cancelar" | "aceptar" | "nogracias" | "nollego" | "llegue", visto?: unknown): Promise<ResV & { soltada?: SoltadaVista }> {
   if (!NUM_V.test(numero)) return no("Ese viaje no existe.", "That trip does not exist.");
   await barrerViajes({ userId, numero });
   let despues: (() => Promise<void>) | null = null, soltada: SoltadaVista | undefined;
   const r = await tx(async (c): Promise<ResV> => {
     await candadoViaje(c, numero);
     await ponerAcceso(c, { usuario: userId });
+    const vivo = await articuloALaVista(c, numero);
     const o = await leerViaje(c, "o.user_id = $1 and o.number = $2", [userId, numero], true);
     if (!o) return no("Ese viaje no existe.", "That trip does not exist.");
     const ya = no("Este viaje ya cambió. Actualiza la pantalla.", "This trip already changed. Refresh the screen.");
@@ -415,7 +423,10 @@ export async function viajeCliente(userId: string, numero: string, que: "cancela
       // Tarde: se cobra la mitad (redondeo a favor del cliente: se queda con la mitad hacia abajo), y nunca más de lo que se le dijo al confirmar (visto).
       const cobra = s.mitad;
       const queda = o.pay === "held" ? o.amount ?? 0 : ["captured", "partially_refunded"].includes(o.pay ?? "") ? Math.max(0, (o.amount ?? 0) - (o.refunded ?? 0)) : 0;
-      if (Math.min(cobra, queda) > (Number.isFinite(visto) ? visto : 0)) return no(`Ya faltan menos de 24 horas: cancelar ahora cuesta ${money(Math.min(cobra, queda))}. Actualiza la pantalla.`, `Less than 24 hours left: cancelling now costs ${money(Math.min(cobra, queda))}. Refresh the screen.`);
+      // Seguridad · S-62 · Lo que se pierde ahora contra lo que dijo la pantalla, antes de soltar o escribir nada.
+      const cargo = Math.min(cobra, queda);
+      const v = cargoVisto(visto, cargo);
+      if (!v.vale) return no(v.msg.es, v.msg.en);
       await soltarAsientos(c, o.id);
       await c.query(`update change_proposals set status = 'declined', answered_at = now() where operation_id = $1::bigint and status = 'open'`, [o.id]);
       await c.query(`update operations set status = 'cancelled', cancelled_by = 'user', cancelled_at = now(), cancel_reason = $2, details = details || $3::jsonb, updated_at = now() where id = $1::bigint`,
@@ -476,6 +487,7 @@ export async function viajeCliente(userId: string, numero: string, que: "cancela
       despues = async () => { soltada = vistaSoltada(await soltarRetencion(o.id, { es: "No le sirvió la otra salida (el cliente)", en: "The other departure did not work (the client)" })); };
       return ok1;
     }
+    if (!vivo) return no("Este servicio ya no se ofrece. Elige «No me sirve»: no se cobra.", "This service is no longer offered. Choose “Doesn’t work”: nothing is charged.");
     if ((await permisoDelGuardado(c, o, p)) !== "ok") return no("El negocio ya no tiene vigente la licencia de este viaje. Elige «No me sirve»: no se cobra.", "The business no longer has a valid license for this trip. Choose “Doesn’t work”: nothing is charged.");
     if (o.tot > 0 && o.pay !== "held") return no("Lo retenido ya no está. Elige «No me sirve» y reserva otra vez.", "The hold is gone. Choose “Doesn’t work” and book again.");
     if (p.run) {

@@ -3,7 +3,8 @@
 //       los alcances. viaje_permiso pregunta a permiso_vigente con la fecha del viaje, en el estado de donde sale y en el de a dónde va;
 //   (2) la app no escribe transport_permits;
 //   (3) todo el que vende un viaje lo pregunta: publicar y mostrar (panel), la ficha y sus días, reservar (antes de retener), proponer otra hora y el precio cerrado de una mudanza;
-//   (4) el permiso de un viaje sale de un solo sitio: viaje_permiso.
+//   (4) el permiso de un viaje sale de un solo sitio: viaje_permiso;
+//   (5) Seguridad · S-46: lo que se acepta de nuevo (confirmar, otra hora, precio cerrado) relee el servicio y toma su fila ANTES que la del viaje, y se niega antes de escribir o de tocar la tarjeta.
 // Lo carga cargarFragmentos (guardianes/run.mjs). Al revés: pruebas/alreves/alrevesTransporteSeguro.cjs.
 const G = "permisoDelViaje";
 export const NOMBRE = G;
@@ -49,6 +50,14 @@ export function permisoDelViaje({ readFileSync, readdirSync, existsSync, falla, 
   if (!/at time zone \$3 > now\(\) and \$1::date < \(now\(\) at time zone \$3\)::date \+ \$4::int as ok/.test(re) || !re.includes("if (!dd?.ok) return no(")) no(`${L}/viajes.ts`, "responderViaje: la otra hora es futura y dentro de los días que se reservan");
   if (!antes(fn(`${L}/envios.ts`, "mandarPrecio"), 'if ((await permisoDe(c, o.id)) !== "ok") return no(', "insert into written_totals")) no(`${L}/envios.ts`, "mandarPrecio: el precio cerrado, con el permiso de esa ruta y fecha");
   if (!antes(fn(`${L}/envios.ts`, "aceptarPrecio"), 'if (perm !== "ok") { await c.query("rollback");', "pasarela.retener(")) no(`${L}/envios.ts`, "aceptarPrecio: el permiso antes de la tarjeta");
+  // (5) S-46 · Oculto por el equipo = no se acepta nada nuevo.
+  const av = fn(VP, "articuloALaVista");
+  if (!av.includes("for share`, [numero])).rows[0]?.s === \"live\"")) no(VP, "articuloALaVista: lee el estado de ahora y toma la fila (for share); sin servicio, no");
+  for (const [f, n, lee, para, hace] of [["viajes.ts", "responderViaje", "await leerViaje(c,", 'if (!vivo && paso !== "nopuedo") return no(', "set status = 'confirmed', answered_at"], ["viajes.ts", "responderViaje", "await leerViaje(c,", 'if (!vivo && paso !== "nopuedo") return no(', "insert into change_proposals"],
+    ["viajes.ts", "viajeCliente", "await leerViaje(c,", "if (!vivo) return no(", "set status = 'confirmed', scheduled_at"], ["envios.ts", "mandarPrecio", "await op(c,", "if (!vivo) return no(", "insert into written_totals"], ["envios.ts", "aceptarPrecio", "await op(c,", 'if (!vivo) { await c.query("rollback"); return no(', "pasarela.retener("]]) {
+    const t = fn(`${L}/${f}`, n);
+    if (!antes(t, "const vivo = await articuloALaVista(c, numero);", lee) || !antes(t, para, hace)) no(`${L}/${f}`, `${n}: el servicio oculto se mira con su fila tomada antes que la del viaje, y se niega antes de aceptar`);
+  }
   const tp = u(sinComent(`${L}/trans-publico.ts`));
   if (!tp.includes("viaje_permiso(i.id) as permiso") || !tp.includes('I.rows.some((s) => s.permiso === "ok")') || !tp.includes("l.status = 'valid' and (l.expires_on is null or l.expires_on >= fecha_en_ciudad(b.city_id, now()))")) no(`${L}/trans-publico.ts`, "la ficha: el permiso de cada servicio, y solo licencias vigentes");
   if (!u(sinComent("apps/web/app/(app)/n/[id]/Viaje.tsx")).includes('const enApp = tp.booking && !(cot && tp.cotOff) && s.permiso === "ok";')) no("apps/web/app/(app)/n/[id]/Viaje.tsx", "la ficha reserva en la app solo el servicio con su permiso");

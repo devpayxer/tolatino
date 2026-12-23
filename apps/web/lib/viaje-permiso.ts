@@ -35,6 +35,11 @@ export async function permisoViaje(c: Q, item: string, v: { ymd: string; m: numb
     `select viaje_permiso(i.id, ($2::date + make_interval(mins => $3::int)) at time zone ci.timezone, $4, $5) as p
        from items i join businesses b on b.id = i.business_id join cities ci on ci.id = b.city_id where i.id = $1::bigint`, [item, v.ymd, v.m, de, a])).rows[0]?.p ?? "no";
 }
+/* Seguridad · S-46 · El servicio de un viaje ya pedido sigue a la vista (el equipo no lo ocultó). Se llama con candadoViaje puesto y ANTES de bloquear el viaje; la fila queda
+   tomada hasta el final: quien lo oculta en ese instante espera, o ya se ve oculto aquí. Lo que ya estaba confirmado se cumple: no pasa por aquí. */
+export async function articuloALaVista(c: Q, numero: string): Promise<boolean> {
+  return (await c.query<{ s: string }>(`select i.status as s from items i where i.id = (select (o.details->>'svcId')::bigint from operations o where o.number = $1 and o.kind = 'trip' and o.details->>'svcId' ~ '^[0-9]{1,18}$') for share`, [numero])).rows[0]?.s === "live";
+}
 export const sinPermiso = (p: PermisoViaje, negocio: string): Bi => p === "llama" ? { es: `Ese servicio de ${negocio} se pide llamando.`, en: `Call ${negocio} to request that service.` } : p === "review"
   ? { es: `La licencia de ${negocio} está en revisión: por ahora se reserva llamando.`, en: `${negocio}'s license is under review: book by phone for now.` }
   : { es: `${negocio} no tiene en To’Latino la licencia que pide este viaje para esa fecha: llama al negocio.`, en: `${negocio} does not have on To’Latino the license this trip needs for that date: call the business.` };

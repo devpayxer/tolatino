@@ -62,6 +62,9 @@ enseña todo lo confirmado, y dice **Falta marcar** en lo que ya pasó. Los asie
 - **¿Puedo cancelar?** Sí, desde «Tu viaje». Con 24 h o más es gratis; con menos, se cobra la mitad. Antes de confirmar, la hoja te dice qué vamos a pedir con tu tarjeta; lo que pasó lo ves después en la pantalla y en Avisos.
 - **¿Y si el negocio no sale?** Pedimos la devolución de todo lo cobrado y ves el motivo; «Tu viaje» dice cuando sale.
 - **¿Y si no llegan por mí?** Llámalos primero. «Tu viaje» dice desde qué hora cancelas sin pagar nada.
+- **¿Y si el precio cambia mientras reservo?** Nunca se retiene más de lo que viste. Si subió, no se reserva nada: te decimos el precio de ahora y tú decides. Si bajó, vale el menor y «Tu viaje» te lo dice.
+- **¿Y si cancelar pasó a costar algo mientras miraba la pantalla?** No se cancela nada: te decimos cuánto cuesta ahora y decides otra vez.
+- **Dice «Este servicio ya no se ofrece».** To'Latino dejó de mostrar ese servicio. Lo que ya estaba confirmado se cumple; lo que esperaba respuesta no se puede aceptar y no se cobra.
 - **¿Cuántos asientos puedo reservar?** Hasta 14 por reserva.
 - **¿Por qué un servicio se reserva y otro dice que llame?** Porque cada ruta pide su licencia: no es la misma dentro del estado que a otro estado. Se reserva en la app lo que tiene la suya vigente ese día.
 - **¿Qué escribo en «A dónde va» de una mudanza?** La calle, la ciudad y el estado, o el código postal (ej.: 120 Alter St, Hazleton, PA). Sin eso no se puede pedir el precio, porque la licencia depende del estado.
@@ -134,6 +137,9 @@ everything confirmed, and says **Not marked** on what is already past. Seats sol
 - **Can I cancel?** Yes, from «Your trip». With 24 hours or more it is free; with less, half is charged. Before you confirm, the sheet tells you what we will request with your card; what happened shows afterwards on the screen and in Notifications.
 - **What if the business does not leave?** We request a refund of everything charged and you see the reason; «Your trip» shows when it goes through.
 - **What if they do not come for me?** Call them first. «Your trip» shows from what time you can cancel without paying anything.
+- **What if the price changes while I book?** We never hold more than what you saw. If it went up, nothing is booked: we tell you the price now and you decide. If it went down, the lower one applies and “Your trip” says so.
+- **What if canceling started to cost something while I was looking at the screen?** Nothing is canceled: we tell you what it costs now and you decide again.
+- **It says “This service is no longer offered”.** To'Latino stopped showing that service. What was already confirmed stands; what was waiting for an answer can’t be accepted and is not charged.
 - **How many seats can I book?** Up to 14 per booking.
 - **Why can I book one service while another says to call?** Because each route needs its own license: within the state is not the same as to another state. You can book in the app what has its license valid that day.
 - **What do I write in “Where it is going” for a move?** The street, city and state, or the ZIP code (e.g. 120 Alter St, Hazleton, PA). Without it you can’t request a price, because the license depends on the state.
