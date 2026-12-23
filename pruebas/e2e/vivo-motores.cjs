@@ -83,7 +83,7 @@ const RUN = randomBytes(4).toString('hex'), E = 'pruebas', id = () => randomUUID
       const b = await negocio('NEG-HOGAR', '{svc}');
       const it = (await v1(`insert into items (business_id, module, name, price_cents, svc_kind, svc_attrs, sell, status) values ($1, 'svc', '{"es":"Plan vivo","en":"Live plan"}', 14900, 'plan', '{"fr":"mes"}', true, 'live') returning id::text`, [b])).id;
       const fecha = async () => (await PL.opcionesPlan(b, it))?.dias[0]?.fechas[0] ?? mas(9);
-      const f0x = await fecha(), crear = () => PL.empezarPlan(yo, { negocio: b, svc: it, fecha: f0x, pm: PM, clave: id() }, E);
+      const f0x = await fecha(), crear = () => PL.empezarPlan(yo, { negocio: b, svc: it, fecha: f0x, pm: PM, clave: id(), visto: { total: 14900 } }, E);
       const num = await motor('plan mensual', b, crear, null, null);
       const sub = () => v1(`select s.id::text, s.status as st, s.pause_reason as razon, s.charges_ok::int as ok, s.next_visit_on::text as visita, s.next_charge_on::text as cobro, s.payment_method as pm from plan_subscriptions s join operations o on o.id = s.operation_id where o.number = $1`, [num]);
       const citas = async (st = 'confirmed') => (await q(`select (scheduled_at at time zone 'America/New_York')::date::text as d from operations where kind = 'appointment' and details->>'plan' = $1 and status = $2 order by scheduled_at`, [num, st])).rows.map((x) => x.d);
@@ -126,7 +126,7 @@ const RUN = randomBytes(4).toString('hex'), E = 'pruebas', id = () => randomUUID
       const pagado = async (cobra = true) => {
         const b = await negocio('NEG-HOGAR', '{svc}');
         const it = (await v1(`insert into items (business_id, module, name, price_cents, svc_kind, svc_attrs, sell, status) values ($1, 'svc', '{"es":"Plan vivo","en":"Live plan"}', 14900, 'plan', '{"fr":"mes"}', true, 'live') returning id::text`, [b])).id;
-        const r = await PL.empezarPlan(yo, { negocio: b, svc: it, fecha: (await PL.opcionesPlan(b, it)).dias[0].fechas[0], pm: PM, clave: id() }, E); if (!r.ok) throw new Error(r.msg.es);
+        const r = await PL.empezarPlan(yo, { negocio: b, svc: it, fecha: (await PL.opcionesPlan(b, it)).dias[0].fechas[0], pm: PM, clave: id(), visto: { total: 14900 } }, E); if (!r.ok) throw new Error(r.msg.es);
         const num = r.numero, sub = () => v1(`select s.id::text, s.operation_id::text as op, s.status as st, s.pause_reason as razon, s.charges_ok::int as ok, s.next_visit_on::text as visita, s.next_charge_on::text as cobro from plan_subscriptions s join operations o on o.id = s.operation_id where o.number = $1`, [num]);
         await q(`update operations set scheduled_at = ($2::date + time '10:00') at time zone 'America/New_York' where kind = 'appointment' and details->>'plan' = $1`, [num, mas(5)]);
         await q(`update plan_subscriptions s set next_visit_on = $2::date, next_charge_on = $3::date, updated_at = now() from operations o where o.id = s.operation_id and o.number = $1`, [num, mas(5), hoy]);

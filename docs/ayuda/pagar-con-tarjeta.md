@@ -57,7 +57,13 @@ Audiencia: vecino. Tema: pedidos._
 quita en 1 a 5 días.
 **¿Dónde veo mis tarjetas?** En la hoja «Método de pago» al pagar y en **Mi cuenta › Ajustes › Pagos**; la última que pagó queda como predeterminada.
 **¿Cómo quito una tarjeta?** En **Mi cuenta › Ajustes › Pagos**, toca **Quitar** y confirma. Deja de salir al pagar; lo que ya pagaste no cambia y las
-devoluciones siguen llegando a esa tarjeta. La que paga el Pro de tu negocio se cambia primero en el panel.
+devoluciones siguen llegando a esa tarjeta. Si todavía paga algo, la hoja te lo dice y te deja usar otra en su lugar.
+**¿Por qué no me deja quitar una tarjeta?** Porque algo que sigue en pie se paga con ella: el Pro de tu negocio, un plan del hogar, una renta, un
+patrocinio que se renueva o un Mandao de cada semana. La hoja dice cada cosa, con su enlace. Toca **Usar otra tarjeta** y elige una guardada o agrega
+otra: todo pasa a esa y la primera se quita. Ese día no se cobra nada. Lo que está en curso (un Mandao en camino, dinero retenido o un cobro que espera
+a tu banco) no se puede cambiar: la tarjeta se podrá quitar cuando termine.
+**Pago el Pro de un negocio al que ya no entro, ¿cómo lo dejo?** En la misma hoja, toca **Dejar de pagarlo**. Lo ya pagado sigue hasta su fecha y
+avisamos al negocio. Un patrocinio también se suelta con **Apagar la renovación**, y un Mandao de cada semana con **Terminar la repetición**.
 **¿Cuándo le llega el dinero al negocio?** Cada martes, lo cobrado de lunes a domingo.
 **¿Por qué mi banco me pidió confirmar al pagar el depósito de mi cita?** Algunos bancos piden confirmar cualquier pago en línea (3-D Secure). Confírmalo en la hoja y la cita sale con ese mismo depósito; si dices «No fui yo», no hay cita ni cobro.
 
@@ -114,7 +120,13 @@ devoluciones siguen llegando a esa tarjeta. La que paga el Pro de tu negocio se 
 **Why do I see a charge if the order didn't happen?** It is a hold, not a charge: it is released in full and your bank removes it in 1 to 5 days.
 **Where do I see my cards?** In the «Payment method» sheet when you pay and in **My account › Settings › Payments**; the last one that paid stays as the default.
 **How do I remove a card?** In **My account › Settings › Payments**, tap **Remove** and confirm. It stops showing when you pay; what you already paid
-doesn't change and refunds keep arriving on that card. The card that pays for your business's Pro is changed first in the dashboard.
+doesn't change and refunds keep arriving on that card. If it still pays for something, the sheet tells you and lets you use another one instead.
+**Why can't I remove a card?** Because something still active is paid with it: your business's Pro, a home plan, a rental, a sponsorship that renews or a
+weekly Mandao. The sheet lists each one, with its link. Tap **Use another card** and pick a saved one or add another: everything moves to that one and the
+first is removed. Nothing is charged that day. What is in progress (a Mandao on its way, money on hold or a charge waiting for your bank) can't be
+changed: you can remove the card once it finishes.
+**I pay for the Pro of a business I no longer have access to. How do I stop?** On the same sheet, tap **Stop paying for it**. What is already paid stays
+until its date and we notify the business. A sponsorship can also be let go with **Turn off renewal**, and a weekly Mandao with **End the repeat**.
 **When does the money reach the business?** Every Tuesday, what was charged from Monday to Sunday.
 **Why did my bank ask me to confirm when I paid my booking deposit?** Some banks ask to confirm any online payment (3D Secure). Confirm it in the
 sheet and the booking goes through with that same deposit; if you say «It wasn't me», there is no booking and no charge.

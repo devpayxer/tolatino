@@ -8,7 +8,7 @@ import type { TarjetaEvt } from "./evt-publico";
 import { esSuNegocio } from "./su-persona";
 import { llave } from "./llaves-proveedores";
 import { puedeEmpezarNuevo, textoParte } from "./partes-vivas";
-import { tarjetaParaCobrar } from "./tarjeta-viva";
+import { fijarTarjeta, tarjetaParaCobrar } from "./tarjeta-viva";
 
 /* C-003 · Patrocinados de la página de Eventos (canvas tolatino-master+, entrega/cambios.md C-003; migración 0174). Usa la misma caja que el
    patrocinio de un negocio (lib/patrocinio.ts: cobrar, el libro, la tarjeta, errorDePuestos, fechasPeriodo):
@@ -177,6 +177,9 @@ export async function comprarPatrocinioEvento(negocio: string, evento: string, q
       if (ren) return ren.banco ? no(RENOV_BANCO_COMPRA.es, RENOV_BANCO_COMPRA.en) : no(RENOV_CAMINO_COMPRA.es, RENOV_CAMINO_COMPRA.en);
       const vivos = (await c.query<{ n: number }>(`select patrocinio_evt_a_la_vez($1, $2::timestamptz, $3::timestamptz, null) as n`, [e.ciudad, f.a, f.b])).rows[0]!.n;
       if (vivos >= P.puestos) return { ok: false, sinPuestos: true, msg: { es: "Ya no quedan puestos en esas fechas. No se cobró nada.", en: "There are no slots left on those dates. Nothing was charged." } };
+      // POR-2 · La tarjeta queda tomada hasta guardar el patrocinio (el último candado).
+      const fj = await fijarTarjeta(c, quien, card.pm);
+      if (!fj.ok) return { ok: false, msg: fj.mensaje };
       const cobro: Cobro = { kind: "evento", negocio, ciudad: e.ciudad, payer: quien, pm: card.pm, centavos, idem, razon: renovarDe ? "renovacion" : "compra", meta: { business_id: negocio, event_id: evento, duration: x.dur }, enSesion: true };
       const p = await cobrar(cobro);
       // 3-D Secure: la hoja del banco (verificar) y la pantalla vuelve a mandar lo mismo con la misma clave; no se guardó nada.

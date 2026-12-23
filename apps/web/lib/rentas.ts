@@ -1,5 +1,5 @@
 import { VE_LA_CASA } from "./lugar-pedido";
-import { tarjetaParaCobrar } from "./tarjeta-viva";
+import { fijarTarjeta, TARJETA_QUITADA, tarjetaParaCobrar } from "./tarjeta-viva";
 import "server-only";
 import { diasEspeciales, rangosDia } from "./dias-especiales";
 import type { PoolClient } from "pg";
@@ -130,6 +130,8 @@ export async function apartarRenta(userId: string, f: RentaIn, entorno: string):
     if (!it) return no("Ese artículo ya no se renta.", "That item is no longer for rent.");
     if (it.mode === "qty" && it.left < 1) return no("Ya no quedan para rentar. Mira otro día o llama al negocio.", "None left to rent. Try another day or call the business.");
     if ((await c.query(`select 1 from rentals where user_id = $1 and item_id = $2::bigint and status in ('held', 'out')`, [userId, f.item])).rowCount) return no("Ya tienes esta herramienta apartada o rentada.", "You already have this tool on hold or rented.");
+    const fj = await fijarTarjeta(c, userId, f.pm); // POR-2 · tomada hasta guardar la renta
+    if (!fj.ok) return no(fj.mensaje.es, fj.mensaje.en, { tarjeta: true });
     if (it.mode === "qty") await c.query(`update items set stock_left = stock_left - 1, updated_at = now() where id = $1::bigint`, [f.item]);
     const cliente = (await c.query<{ n: string }>(`select nullif(first_name, '') as n from users where id = $1`, [userId])).rows[0]?.n || { es: "Un cliente", en: "A customer" };
     const numero = `T-${(await c.query<{ n: string }>(`select nextval('rental_seq')::text as n`)).rows[0]!.n}`;
@@ -179,7 +181,7 @@ const SEL = `select r.id::text as rid, r.operation_id::text as op, o.number as n
   left join media m on m.id = r.damage_photo and m.status = 'visible'`;
 
 export type DepositoSt = "recoger" | "retenido" | "liberado" | "descontado" | "parcial" | "no_retenido";
-export type RentaVista = Omit<Fila, "rid" | "op" | "uid" | "city" | "pm" | "tz" | "exp" | "dmgAt" | "cliente"> & { cliente: string; tarjeta: string | null; depSt: DepositoSt; depCobrado: number; hoy: string; tardeHoy: number; vence: string; dmgEsperaH: number | null };
+export type RentaVista = Omit<Fila, "rid" | "op" | "uid" | "city" | "pm" | "tz" | "exp" | "dmgAt" | "cliente"> & { cliente: string; tarjeta: string | null; sinTarjeta: boolean; depSt: DepositoSt; depCobrado: number; hoy: string; tardeHoy: number; vence: string; dmgEsperaH: number | null };
 
 async function depositoDe(op: string): Promise<{ st: DepositoSt; cobrado: number }> {
   const P = (await qAcceso<{ status: string; amt: number; held: number | null }>({ sistema: "rentas" }, `select status, amount_cents as amt, held_cents as held from payments where operation_id = $1::bigint and kind = 'security' order by seq desc limit 1`, [op])).rows[0];
@@ -190,13 +192,14 @@ async function depositoDe(op: string): Promise<{ st: DepositoSt; cobrado: number
   return { st: P.amt >= (P.held ?? P.amt) ? "descontado" : "parcial", cobrado: P.amt };
 }
 async function vista(x: Fila): Promise<RentaVista> {
-  const t = (await db().query<{ marca: string; l4: string }>(`select marca, l4 from tarjeta_resumen($1) limit 1`, [x.pm])).rows[0];
+  const t = (await db().query<{ marca: string; l4: string; activa: boolean }>(`select marca, l4, activa from tarjeta_resumen($1) limit 1`, [x.pm])).rows[0];
   const sim = /^pm_sim_(visa|mc|amex|disc)_(\d{4})/.exec(x.pm);
   const tarjeta = t ? `${t.marca.toUpperCase()} ·· ${t.l4}` : sim ? `${sim[1]!.toUpperCase()} ·· ${sim[2]}` : null;
   const d = await depositoDe(x.op), now = await ahoraDe(x.city);
   const tardeHoy = x.st === "out" ? Math.max(0, diasEntre(x.due, now.h)) : 0;
   const { rid: _r, op: _o, uid: _u, city: _c, pm: _p, tz: _t, exp, dmgAt, ...pub } = x;
-  return { ...pub, cliente: x.cliente ?? "Cliente", tarjeta, depSt: d.st, depCobrado: d.cobrado, hoy: now.h, tardeHoy, vence: new Date(exp).toISOString(),
+  // POR-2 · La que se quitó de la cuenta ya no se nombra mientras la renta tenga algo por cobrar: «Sin tarjeta: elige una».
+  return { ...pub, cliente: x.cliente ?? "Cliente", tarjeta, sinTarjeta: !!t && !t.activa && (x.st === "held" || x.st === "out"), depSt: d.st, depCobrado: d.cobrado, hoy: now.h, tardeHoy, vence: new Date(exp).toISOString(),
     dmgEsperaH: x.dmgSt === "asked" && dmgAt ? Math.max(0, 72 - Math.floor((Date.now() - new Date(dmgAt).getTime()) / 3600000)) : null };
 }
 export async function rentaVista(userId: string, numero: string): Promise<RentaVista | null> {
@@ -431,6 +434,7 @@ async function cerrarTarjeta(id: string) {
 const motivoTarjeta = (err: string | null): Bi => err === "renta_sin_verificar" ? { es: "no confirmó el cobro de la renta con su banco", en: "the rent charge was not confirmed with the bank" }
   : err === "deposito_sin_verificar" ? { es: "no confirmó el depósito con su banco", en: "the deposit was not confirmed with the bank" }
   : err === "deposito_rechazado" ? { es: "el depósito no quedó retenido", en: "the deposit was not held" }
+  : err === "tarjeta_quitada" ? { es: "la tarjeta ya no está guardada", en: "the card is no longer saved" }
   : { es: "la tarjeta no pasó", en: "the card did not go through" };
 /* Lo que pasó, para el aviso al negocio (biz_renta {que}); negocioDice le suma lo que se hizo. 29 nov (0241) · El depósito rechazado tiene el suyo (antes
    caía en «la tarjeta no pasó»). 29 nov (LAUNCH 9q «"no se cobró nada" aunque el depósito no se haya podido soltar») · Con el depósito que la intención
@@ -439,6 +443,7 @@ const negocioTarjeta = (err: string | null, dep: DepBarrido = null): Bi => err =
   ? { es: `no confirmó el cobro de la renta con su banco · ${dep ? depNegocio(dep).es : "no se cobró la renta"}`, en: `did not confirm the rent charge with their bank · ${dep ? depNegocio(dep).en : "the rent was not charged"}` }
   : err === "deposito_sin_verificar" ? { es: "no confirmó el depósito con su banco · no se cobró nada", en: "did not confirm the deposit with their bank · nothing was charged" }
   : err === "deposito_rechazado" ? { es: "el depósito no quedó retenido al recogerla · no se cobró nada", en: "the deposit was not held at pickup · nothing was charged" }
+  : err === "tarjeta_quitada" ? { es: `su tarjeta ya no está guardada · ${depNegocio(dep).es}`, en: `their card is no longer saved · ${depNegocio(dep).en}` }
   : { es: `la tarjeta no pasó al recogerla · ${depNegocio(dep).es}`, en: `the card did not go through at pickup · ${depNegocio(dep).en}` };
 /* Lo anotado del depósito (hold_end) en palabras, para el aviso al negocio desde el barrido. */
 const depNegocio = (dep: DepBarrido): Bi => !dep ? { es: "no se cobró nada", en: "nothing was charged" }
@@ -973,7 +978,7 @@ export async function rentaCliente(userId: string, numero: string, que: QueClien
     // el reintento, reanotar) y la renta saldría pagada con la anterior y la nueva anotada. Con la renta tomada primero y después el candado de los cobros
     // de la renta (el mismo de cobro-fuera › anotarCobro, que lee la tarjeta de la renta bajo él): una intención nueva y el cambio no se cruzan, y el orden
     // (renta, candado) es el mismo de «La devolvió» (sin bloqueo mutuo).
-    const antes = await tx(async (c): Promise<boolean | null | "banco" | "camino"> => {
+    const antes = await tx(async (c): Promise<boolean | null | "banco" | "camino" | "quitada"> => {
       // LAUNCH 9w («rlsTablasDelicadas, más fino») · «¿hay un cobro en camino?» lee payments (RLS) por la renovación del depósito: sin declarar, la base
       // no veía el cobro y esa parte decía «no» aunque la renovación estuviera en camino. La persona, lo suyo (como su cancelación de arriba).
       if (!(await hayAcceso(c as PoolClient))) await ponerAcceso(c as PoolClient, { usuario: userId });
@@ -987,6 +992,7 @@ export async function rentaCliente(userId: string, numero: string, que: QueClien
            from rentals r where r.id = $1::bigint`, [x.rid])).rows[0]!;
       if (s.banco) return "banco";
       if (s.camino) return "camino";
+      if (!(await fijarTarjeta(c as PoolClient, userId, String(pm))).ok) return "quitada"; // POR-2
       await c.query(`update rentals set payment_method = $2, card_failed = false, updated_at = now() where id = $1::bigint`, [x.rid, pm]);
       return r.cf;
     });
@@ -994,6 +1000,7 @@ export async function rentaCliente(userId: string, numero: string, que: QueClien
     if (antes === "banco") return no("Tu banco está esperando que confirmes un cobro de esta renta. Confírmalo con «Confirmar con mi banco»; si no lo confirmas, no se cobra nada y después puedes cambiar la tarjeta.",
       "Your bank is waiting for you to confirm a charge for this rental. Confirm it with «Confirm with my bank»; if you do not, nothing is charged and you can change the card afterwards.");
     if (antes === "camino") return caminoOtro(x.rid);
+    if (antes === "quitada") return no(TARJETA_QUITADA.es, TARJETA_QUITADA.en, { tarjeta: true });
     if (antes) await av.avisarNegocio(x.biz, "biz_renta", { cliente: x.cliente ?? { es: "Cliente", en: "Customer" }, que: { es: "cambió la tarjeta · ya puedes entregarla", en: "changed the card · you can hand it over now" }, articulo: x.n }, href);
     return { ok: true };
   }

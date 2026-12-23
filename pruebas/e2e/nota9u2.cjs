@@ -190,6 +190,9 @@ const ADM = '5705550199';
     // 5 dic (9w-11s) · El pago de un Mandao de la persona con sus dos ids internos de Stripe (pm, customer): mandaos_pagados.json trae su fila y «internas»
     // tiene dónde buscar (con los triggers apagados, la llave al envío no se mira: la operación es la marca de tiempo, como el tramo de arriba).
     R(`insert into mandao_orders (operation_id, city_id, user_id, pm, customer, tip_cents, seen_cents) values (${LEG}, 'hzl', '${UA}', 'pm_sim_n9u2_${RUN}', 'cus_n9u2${RUN}', 0, 100)`);
+    // 23 dic (1176, 1177) · Su «cada semana» (terminado) con los dos ids de Stripe, y una tarjeta quitada con sus marcas internas de reintento.
+    R(`insert into mandao_recurrences (city_id, user_id, source_operation_id, weekday, window_start, window_end, status, ended_at, pm, customer) values ('hzl', '${UA}', ${LEG}, 3, '10:00', '11:00', 'ended', now(), 'pm_sim_n9u2_${RUN}', 'cus_n9u2${RUN}')`);
+    R(`insert into payment_methods (user_id, stripe_pm_id, brand, last4, exp, is_default, simulated, status, detach_due_at, detach_tries) values ('${UA}', 'pm_sim_n9u2q_${RUN}', 'visa', '4242', '12/30', false, true, 'removed', now() + interval '1 day', 1)`);
     // Las de código fijo (la base solo acepta su lista): la nota única no cabe; se comprueba que la COLUMNA no salga.
     R(`insert into business_members (business_id, kind, display_name, user_id, status, removed_reason, removed_at) values ('agua-hielo-cristal', '${kind}', 'Nota Interna', '${UA}', 'removed', 'declined', now())`);
     R(`insert into business_referrals (promoter_user_id, code, business_id, city_id, status, reason) values ('${UA}', '${COD}', '${NEG.id}', 'hzl', 'rechazado', 'auto_referido')`);
