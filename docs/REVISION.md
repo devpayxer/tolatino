@@ -7,6 +7,9 @@ Cuentas de prueba: vecino Marisol (570) 555-0122 · dueño de Sabor Dominicano P
 
 Marca cada punto: ✅ bien · ✏️ cambiar (con lo que quieras) · ❓ duda.
 
+## 23 dic · Super Admin y citas (0842; carril Hogar 2; sin servir todavía)
+Decidir un caso de Soporte avisa también al negocio, en sus dos idiomas, una sola vez y sin el nombre del cliente ni lo que se le escribió. «Ver cierre» funciona en citas y visitas; las fichas 360 cuentan solo lo cobrado. Guardián decisionLlegaAlNegocio, con su al revés.
+
 ## 23 dic · Niños y Deporte, pieza 1 (sin servir todavía)
 Una sola regla (puerta-insc) para la ficha, la página de inscribirse y el servidor; lo pedido a tiempo se contesta aunque la fecha límite haya pasado; la edad o el grado se comparan con el cupo; el cuidado en casa sale siempre por zona. Migración 1200; guardianes puertaInsc y cuidadoEnCasa; ayuda cupos-y-licencia y membresias-y-liga.
 
