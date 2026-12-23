@@ -17,9 +17,10 @@ const plazoDice = async (p, momento, re, n) => { const l = visible(p, `[data-pla
   try {
     const gente = {}; for (const k of ['Ana', 'Eva', 'Dora']) { gente[k] = await X.persona(br, k); gente[k].p.on('pageerror', (e) => errores.push(e.message)); }
     const { Ana, Eva, Dora } = gente; sql(`update users set lang = 'en' where id = '${Eva.id}'`);
+    const enIngles = (ctx) => ctx.addCookies([{ name: 'tl_lang', value: 'en', url: B }]); await enIngles(Eva.p.context()); // la interfaz se elige por cookie; los avisos, por la cuenta
     const bell = X.negocio('NEG-BELL', 'uibell', Dora), svc = X.servicio(bell.id, null, 3000); X.hace(svc, bell.dueno);
     const PEDIR = idDe('pedirCita', 'acciones-cita'), pide = async (g, i, m) => { const r = await accion(g.p, PEDIR, [bell.id, { svc, con: 'any', opts: {}, adds: [], para: 'me', i, m, nota: '', sms: true, clave: randomUUID() }]); ok(r?.ok, `pedida ${r?.numero}`); return r.numero; };
-    const pc = async (g) => { const c = await br.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 }); const p = await c.newPage(); p.on('pageerror', (e) => errores.push(e.message)); await X.entrar(p, g.tel); return p; };
+    const pc = async (g) => { const c = await br.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 }); if (g === Eva) await enIngles(c); const p = await c.newPage(); p.on('pageerror', (e) => errores.push(e.message)); await X.entrar(p, g.tel); return p; };
     const reserva = (i, h) => B + `/n/${bell.id}/cita?s=${svc}&con=any&i=${i}&h=${h}`;
     const aRevisar = async (p) => { const m = p.locator('[data-screen-label="APP-NEG-BOOKING · móvil"]'); await m.getByRole('button', { name: /^(Continuar|Continue)$/ }).click(); };
     for (const g of [Ana, Eva]) await g.p.goto(B + '/');
@@ -40,8 +41,8 @@ const plazoDice = async (p, momento, re, n) => { const l = visible(p, `[data-pla
     console.log('2 · Poco margen');
     abre(bell, [1, 2, 3, 4, 5, 6], ['09:45', '17:00']);
     for (const [g, re, l] of [[Ana, /Puede que .* no alcance a confirmarte antes de tu cita\. Si no contesta, la solicitud vence y no se cobra nada\./, 'es'], [Eva, /may not be able to confirm before your appointment/, 'en']]) {
-      await g.p.goto(reserva(1, 585)); await aRevisar(g.p); await foto(g.p, `poco-margen-${l}-tel`, await plazoDice(g.p, 'poco', re, `poco margen ${l}`));
-      const d = await pc(g); await d.goto(reserva(1, 585)); await foto(d, `poco-margen-${l}-pc`, await plazoDice(d, 'poco', re, `poco margen ${l}, computadora`)); await d.context().close();
+      await g.p.goto(reserva(1, 600)); await aRevisar(g.p); await foto(g.p, `poco-margen-${l}-tel`, await plazoDice(g.p, 'poco', re, `poco margen ${l}`));
+      const d = await pc(g); await d.goto(reserva(1, 600)); await foto(d, `poco-margen-${l}-pc`, await plazoDice(d, 'poco', re, `poco margen ${l}, computadora`)); await d.context().close();
     }
 
     console.log('3 · Con el local abierto');
@@ -70,8 +71,12 @@ const plazoDice = async (p, momento, re, n) => { const l = visible(p, `[data-pla
     for (const [p, l] of [[Dora.p, 'tel'], [await pc(Dora), 'pc']]) {
       await p.goto(B + `/panel/${bell.id}/hoy?det=cita:${c3}`); await p.getByText(/Si no respondes antes de/).filter({ visible: true }).first().waitFor({ timeout: 20000 });
       ok(/Si no respondes antes (de las?|de mañana|del) /.test(limpio(await p.locator('body').innerText())), `panel ${l}: la hora límite con su día`); await foto(p, `panel-cita-${l}`, p.getByText(/Si no respondes antes de/).filter({ visible: true }).first());
-      await p.goto(B + `/panel/${bell.id}/mod/citas`); const h = p.getByText('PLAZO PARA CONTESTAR UNA CITA').filter({ visible: true }).first(); await h.waitFor({ timeout: 20000 }); await foto(p, `panel-plazo-${l}`, h);
+      await p.goto(B + `/panel/${bell.id}/vendes/citas`); const h = p.getByText('PLAZO PARA CONTESTAR UNA CITA').filter({ visible: true }).first(); await h.waitFor({ timeout: 20000 }); await foto(p, `panel-plazo-${l}`, h);
     }
+    // El panel en inglés escribe la fecha del historial como allá: 12/23, no 23/12.
+    const [mm, dd] = sql(`select to_char(sent_at at time zone '${TZ}', 'FMMM') || ' ' || to_char(sent_at at time zone '${TZ}', 'FMDD') from operations where number = '${c3}'`).split(' ');
+    const en = await pc(Dora); await enIngles(en.context()); await en.goto(B + `/panel/${bell.id}/hoy?det=cita:${c3}`); await en.getByText(/Booking #|Cita #/).filter({ visible: true }).first().waitFor({ timeout: 20000 });
+    const fechas = limpio(await en.locator('body').innerText()); ok(Number(dd) > 12 ? fechas.includes(`· ${mm}/${dd}`) && !fechas.includes(`· ${dd}/${mm}`) : fechas.includes(`· ${mm}/${dd}`), `panel en inglés: el historial dice ${mm}/${dd}`); await en.context().close();
     await Dora.p.getByRole('button', { name: '4 h', exact: true }).filter({ visible: true }).first().click(); await Dora.p.getByRole('button', { name: /^Guardar/ }).filter({ visible: true }).first().click();
     for (let i = 0; i < 40 && sql(`select coalesce((select expires_h from booking_policies where business_id = '${bell.id}'), 2)`) !== '4'; i++) await Dora.p.waitForTimeout(250);
     ok(sql(`select expires_h from booking_policies where business_id = '${bell.id}'`) === '4', 'el plazo que elige el negocio se guarda');

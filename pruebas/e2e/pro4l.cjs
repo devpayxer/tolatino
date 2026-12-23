@@ -35,7 +35,7 @@ const espera = async (f, v) => { let x; for (let i = 0; i < 40; i++) { x = f(); 
   await clic(m.getByRole('button', { name: 'Enviar solicitud' }));
   await m.waitForURL(/\/cita\/C-\d+/); const num = m.url().match(/C-\d+/)[0];
   /* 23 dic (H-1b) · Ya no dice en cuántos minutos: dice hasta cuándo contesta (o desde cuándo), según la hora del día. */
-  await verV(m.getByText(/te contesta (antes|a partir).*No se ha cobrado nada/)); ok(true, `${num}: dice hasta cuándo contesta y «No se ha cobrado nada.»`);
+  await verV(m.getByText(/(te contesta (antes|a partir)|no alcance a confirmarte).*No se ha cobrado nada/)); ok(true, `${num}: dice hasta cuándo contesta y «No se ha cobrado nada.»`);
   const op = sql(`select id from operations where number = '${num}'`);
   ok(sql(`select details->>'modo' || '|' || pay_mode || '|' || coalesce(customer_note, '') from operations where id = ${op}`) === 'video|local|', 'cita: por video, pago en la oficina, sin nota en operations');
   // 9b-1 · Lo cifrado se busca como bytes: convert_from(…, 'LATIN1') fallaba al azar cuando el cifrado traía un byte 0 (inestable).

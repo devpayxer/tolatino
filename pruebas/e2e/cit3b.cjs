@@ -84,7 +84,8 @@ const limpiar = () => {
   await bk.getByText('ANTES DE ENVIAR').waitFor();
   ok(!!(await vis(m.getByText('HOY SE RETIENE'))) && !!(await vis(m.locator('[data-screen-label="Booking · barra"]').getByText('$10'))), 'Revisa y envía: hoy se retiene $10');
   ok(!!(await vis(bk.getByText(/TU DEPÓSITO DE \$10/))) && !!(await vis(bk.getByText('Se queda con Luis'))), 'qué pasa con tu depósito');
-  ok(!!(await vis(bk.getByText(/Luis tiene 2 h para contestar/))), 'Luis tiene 2 h para contestar');
+  /* 23 dic (H-1b) · Ya no «2 h»: hasta cuándo contesta lo dice el último paso, con su día. */
+  ok(!!(await vis(bk.getByText(/queda confirmada cuando Luis la acepta/))), 'es una solicitud: la confirma Luis');
   await m.screenshot({ path: OUT + 'b6-revisa-m.png', fullPage: true });
   // Tarjeta rechazada (0002): no hay cita
   const antes = sql(`select count(*) from operations where user_id = ${MARISOL} and kind = 'appointment'`);
