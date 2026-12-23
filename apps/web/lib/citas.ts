@@ -9,7 +9,7 @@ import { qAcceso, txAcceso } from "./acceso-db";
 import { valor } from "./config";
 import { lugarMio, type Lugar } from "./lugar-auto";
 import { noCambia, type NoCambia } from "./cambio-cita";
-import { alCancelar, moverHora, noLlegoVista, SALIDA_SQL, type Salida } from "./citas-salidas";
+import { alCancelar, moverHora, noLlegoVista, PEDIR_AYUDA_SQL, pedirAyuda, propuestaAbierta, SALIDA_SQL, YA_HAY_PROPUESTA, type PedirAyuda, type Salida } from "./citas-salidas";
 import { pasarela } from "./pagos/pasarela";
 import { bancoPide } from "./pagos/verificacion";
 import { cobrarOperacion, comision, devolucionesDe, registrarRetencion, soltarSuelta, type Retenida } from "./cobros";
@@ -228,6 +228,8 @@ export async function ocupadas(c: Q, x: Ctx, sinOp?: string | null): Promise<Ocu
     [x.id, x.tz, x.hoy, sinOp ?? null]);
   return r.rows.map((o) => { const s = hm2m(o.hm); return { m: o.m, ymd: o.ymd, s, e: s + o.d + o.b }; });
 }
+/* Si esa persona trabaja a esa hora: el tramo entero cabe en su horario de ese día (el suyo o el del negocio, con días cerrados y temporadas). */
+export const trabaja = (x: Ctx, p: Persona, i: number, m: number, dur: number) => rangos(x, p, i).some(([a, z]) => a <= m && m + dur <= z);
 function rangos(x: Ctx, p: Persona, i: number): [number, number][] {
   const ymd = fecha(x.hoy, i), dow = dowDe(ymd);
   if (i === 0 && x.cerradoHoy) return [];
@@ -368,14 +370,14 @@ export async function enviarCita(userId: string, negocio: string, f: CitaIn, ent
     const calc = calcular(P.s, P.extras, { svc: f.svc, opts, adds }, quien.id, !!cam);
     if (!calc) { await c.query("rollback"); return no("Con esas opciones no hay precio con esa persona. Elige otra opción u otra persona.", "Those options have no price with that person. Choose another option or person."); }
     if (cam) {
-      const ymd0 = fecha(P.x.hoy, i);
+      const ymd0 = fecha(P.x.hoy, i), abierta = await propuestaAbierta(c, cam.id); // una sola, de cualquiera de los dos lados
+      if (abierta) { await c.query("rollback"); return { ok: false, msg: YA_HAY_PROPUESTA[abierta] }; }
       if (cam.status === "pending" || quien.auto) {
         const movida = await moverHora(c, { id: cam.id, ymd: ymd0, m, tz: P.x.tz, exp: P.x.pol.exp, por: { evento: "changed", actor: "user", id: userId, nota: { es: `Cambió a ${horaL(m)}`, en: `Moved to ${horaL(m)}` } } });
         if (!movida) { await c.query("rollback"); return no("Esa cita ya no se puede cambiar desde aquí.", "That booking can no longer be changed here."); }
         await c.query("commit");
         return { ok: true, numero: cam.number, st: cam.status === "pending" ? "pend" : "ok" };
       }
-      if ((await c.query(`select 1 from change_proposals where operation_id = $1::bigint and side = 'customer' and status = 'open'`, [cam.id])).rowCount) { await c.query("rollback"); return no("Ya pediste un cambio: espera la respuesta.", "You already asked for a change: wait for the reply."); }
       await c.query(`insert into change_proposals (operation_id, kind, proposed, created_by, side, respond_by)
                      values ($1::bigint, 'time', $2::jsonb, $3, 'customer', least(now() + make_interval(hours => $4::int), $5::timestamptz, (($6::date + make_interval(mins => $7::int)) at time zone $8)))`,
         [cam.id, JSON.stringify({ ymd: ymd0, m, member: cam.mid }), userId, P.x.pol.exp, cam.start, ymd0, m, P.x.tz]);
@@ -513,6 +515,8 @@ export type CitaVista = {
   svcId: string | null; optIdx: string; addIds: string[]; mid: string | null; late: number | null; perdio: boolean; cxRazon: string | null; mins: number;
   alt: { ymd: string; i: number; m: number; hasta: string } | null; chg: { ymd: string; i: number; m: number } | null; resena: boolean; cxh: number; tol: number;
   ayuda: { n: string; st: "open" | "answered" | "escalated" | "resolved" } | null; noshow: boolean;
+  pedirAyuda: PedirAyuda; // 23 dic · la Ayuda con la cita abierta (lib/ayuda-etapa.ts): si ya se puede, por qué, y desde qué hora se abre «No me atendieron»
+  motivoNeg: string | null; // 23 dic · por qué la canceló el negocio (cxRazon 'negocio'), con sus palabras
   // 21 dic (Auto D-3, cambio 4) · La hora de cada paso (solo `paso` y la hora, de una lista blanca de eventos: nunca la nota ni quién lo hizo) y «Listo aprox.» si el taller lo puso.
   prog: ProgresoPaso[]; eta: { hora: string; dia: Bi | null } | null;
   // Auto y Hogar (4b–4c): el rubro, el paso en curso y el vehículo o la casa.
@@ -541,12 +545,12 @@ export async function citaVista(userId: string, numero: string): Promise<CitaVis
     enviada: string; contestada: string | null; cxh: number; tol: number; brand: string | null; l4: string | null; pago: string | null; cobro: number | null; devuelto: number | null; auto: boolean; resp: number; exp: number; cx: string | null; fotos: string[];
     ayuda: { n: string; st: "open" | "answered" | "escalated" | "resolved" } | null; noshow: boolean; paso: string | null; oid: string; warr: { m: number | null; mi: number | null } | null; seg_hasta: string | null;
     answers: Array<import("./catalogo-sub").Respuesta> | null; placa: string | null; vin: string | null;
-    fin: number; nl_min: number; nl_h: string;
+    fin: number; nl_min: number; nl_h: string; ay_momento: PedirAyuda["momento"]; ay_desde: string | null;
     eta_h: string | null; eta_ymd: string | null; eta_es: string | null; eta_en: string | null; lp: import("./pago-local").ComoPago | null; lp_at: string | null; lp_falta: number | null; dos: boolean; flota: boolean;
   }>({ usuario: userId }, 
     `select o.number as numero, o.status, b.id as biz, b.name as nombre, case when b.works_from_home and o.status not in ('confirmed', 'done') then null else b.address end as direccion, (b.works_from_home and b.address is not null and o.status not in ('confirmed', 'done')) as "alConfirmar", b.phone as telefono, b.logo_url as foto, b.svc_model as model, b.subcategory_ids as subs,
             m.display_name as con, case when b.svc_model = 'chair' then m.chair_seat end as silla, m.photo_url as cfoto, o.details as det, o.member_id::text as mid, o.cancel_reason as razon,
-            floor(extract(epoch from o.scheduled_at - now()) / 60)::int as mins, ${SALIDA_SQL},
+            floor(extract(epoch from o.scheduled_at - now()) / 60)::int as mins, ${SALIDA_SQL}, ${PEDIR_AYUDA_SQL},
             exists (select 1 from reviews r where r.user_id = o.user_id and r.business_id = o.business_id and r.status <> 'removed') as resena,
             (select p.proposed from change_proposals p where p.operation_id = o.id and p.side = 'business' and p.status = 'open' order by p.id desc limit 1) as alt,
             (select to_char(p.respond_by at time zone c.timezone, 'FMHH12:MI AM') from change_proposals p where p.operation_id = o.id and p.side = 'business' and p.status = 'open' order by p.id desc limit 1) as alt_hasta,
@@ -585,7 +589,7 @@ export async function citaVista(userId: string, numero: string): Promise<CitaVis
     svcId: d.svcId ?? null, optIdx: Object.entries(d.sel ?? {}).map(([g, k]) => `${g}-${k}`).join(","), addIds: (d.adds ?? []).map((a) => a.id).filter((x): x is string => !!x), mid: r.mid,
     late: d.late ?? null, perdio: !!d.perdio, cxRazon: r.razon, mins: r.mins, resena: r.resena, cxh: r.cxh, tol: r.tol,
     alt: r.alt ? { ymd: r.alt.ymd, i: idx(r.alt.ymd), m: r.alt.m, hasta: r.alt_hasta ?? "" } : null, chg: r.chg ? { ymd: r.chg.ymd, i: idx(r.chg.ymd), m: r.chg.m } : null,
-    ayuda: r.ayuda, noshow: r.noshow,
+    ayuda: r.ayuda, noshow: r.noshow, pedirAyuda: pedirAyuda(r), motivoNeg: r.razon === "negocio" ? (r.det as { motivoNeg?: string }).motivoNeg ?? null : null,
     prog: (r.det as { rubro?: string }).rubro === "auto" ? await progresoCita(userId, numero) : [],
     eta: r.eta_h && ["in", "est", "work", "xtra"].includes(r.paso ?? "") && r.status === "confirmed" ? { hora: r.eta_h, dia: r.eta_ymd === r.hoy ? null : { es: r.eta_es ?? "", en: r.eta_en ?? "" } } : null,
     rubro: ((r.det as { rubro?: string }).rubro === "auto" || (r.det as { rubro?: string }).rubro === "hogar" ? (r.det as { rubro: "auto" | "hogar" }).rubro : null), paso: r.paso, veh: (r.det as { veh?: { t: string } }).veh?.t ?? null, casa: (r.det as { casa?: { dir: string } }).casa?.dir ?? null,

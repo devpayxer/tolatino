@@ -16073,6 +16073,10 @@ const guardianes = {
     if (!/const P = await preparar\(c, negocio, q, !!f\.pre \|\| !!f\.warr\);/.test(v) || iw < 0 || iw2 < 0 || iw2 - iw > 200 || v.indexOf("pasarela.retener(") < iw2)
       falla(G, V, 0, "con garantía, un servicio pm entra sin pre solo si garantiaPara la confirma (de la persona, del negocio y del servicio) antes de seguir; si no, se rechaza");
     if (!existsSync(MIG) || !/create unique index if not exists help_requests_garantia_una on help_requests \(warranty_op_id\)/.test(readFileSync(MIG, "utf8"))) falla(G, MIG, 0, "la base impone una garantía por solicitud");
+    // 23 dic · La que no se dio por el negocio se vuelve a reservar: la solicitud pasa a la visita nueva solo si la base dice que la anterior se perdió (0586), y nunca a ninguna.
+    const M2 = "packages/db/migrations/0586_citas_negocio.sql", m2 = existsSync(M2) ? readFileSync(M2, "utf8") : "";
+    if (!/h\.warranty_op_id is null or garantia_perdida\(h\.warranty_op_id\)/.test(g) || !/warranty_op_id is null or garantia_perdida\(warranty_op_id\)\)`/.test(v)) falla(G, V, 0, "la garantía que no se dio por el negocio se puede reservar otra vez (garantia_perdida)");
+    if (!/new\.warranty_op_id is null or not garantia_perdida\(old\.warranty_op_id\)\) then raise exception/.test(m2) || !/o\.cancelled_by in \('business', 'system'\) or o\.cancel_reason in \('no_llego', 'no_atendio', 'alt_no'\)/.test(m2)) falla(G, M2, 0, "la base solo cambia la garantía si la visita anterior se perdió por el negocio; la que canceló la persona sigue usada");
   },
 
   /* 9n-4 · devueltoSeCierra (L561): «Me lo devolvieron» que nadie contesta se cierra solo a los ayuda_devuelto_dias (Configuración), con un

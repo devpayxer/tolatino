@@ -389,7 +389,7 @@ export async function ajustarFinal(negocio: string, numero: string, actorId: str
 
 /* ── Liquidar (dentro de la transacción que cierra la cita): fija cuánto se cobra de cada retención. Después de
    confirmar la transacción, `cobrarLiquidacion` hace las llamadas a la pasarela (idempotentes; repararPagos reintenta). ── */
-export async function planLiquidar(c: PoolClient, opId: string, actor: "user" | "member", actorId: string): Promise<void> {
+export async function planLiquidar(c: PoolClient, opId: string, actor: "user" | "member" | "system", actorId: string | null): Promise<void> {
   const st = await estadoEstimado(c, opId), d = st.dinero;
   const P = (await c.query<{ id: string; held: number }>(
     `select id::text, held_cents as held from payments where operation_id = $1::bigint and kind in ('estimate', 'extra') and status = 'held'

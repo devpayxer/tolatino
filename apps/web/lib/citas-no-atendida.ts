@@ -31,6 +31,14 @@ export async function cancelarNoAtendida(c: PoolClient, negocio: string, opId: s
   return true;
 }
 
+/* La cita se canceló por otro camino y ya vuelve todo lo pagado («No llegó», o la canceló el negocio): el «No me atendieron» que seguía abierto se cierra con su motivo, para que nadie
+   lo decida después. Dentro de la transacción que canceló, con la cita bloqueada. */
+export async function cerrarNoAtendida(c: PoolClient, opId: string, motivo: string): Promise<void> {
+  const h = (await c.query<{ id: string }>(`update help_requests set status = 'resolved', closed_by = 'system', resolved_at = now(), updated_at = now(), resolution = $2
+      where operation_id = $1::bigint and reason = 'noatendio' and status <> 'resolved' returning id::text`, [opId, motivo])).rows[0];
+  if (h) await c.query(`update queue_items set status = 'decided', decision = 'cerrada', reason = $2, decided_at = now() where subject_kind = 'help_request' and subject_id = $1 and status = 'open'`, [h.id, motivo]);
+}
+
 type Fila = { id: string; num: string; uid: string; biz: string; negocio: string; cliente: string | null; rubro: string | null; dia: string; dia_en: string; hora: string; hid: string; hnum: string; pid: string | null; pay: string | null; amount: number | null; refunded: number | null };
 /* Después de la transacción que la canceló: el dinero y los avisos con lo que de verdad pasó. */
 export async function devolverNoAtendida(opId: string, actorId: string | null, avisa = true): Promise<DevCancelar> {

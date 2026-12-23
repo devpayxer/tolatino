@@ -288,7 +288,7 @@ export async function enviarVisita(userId: string, negocio: string, f: VisitaIn,
       [op, s.id, JSON.stringify(s.name), warr ? 0 : calc.unit, JSON.stringify(calc.ol.map((o) => ({ g: o.g, o: o.o, cents: warr ? 0 : o.p }))), calc.n]);
     for (const a of calc.al) await c.query(`insert into operation_lines (operation_id, name, qty, unit_price_cents, line_total_cents, tax_pct, options) values ($1, $2::jsonb, 1, $3, $3, 0, '[]'::jsonb)`, [op, JSON.stringify(a.n), warr ? 0 : a.cents]);
     // La garantía queda usada (una sola por solicitud: la base lo impone con warranty_op_id único).
-    if (warr && !(await c.query(`update help_requests set warranty_op_id = $2::bigint, updated_at = now() where id = $1::bigint and warranty_op_id is null`, [warr.id, op])).rowCount) {
+    if (warr && !(await c.query(`update help_requests set warranty_op_id = $2::bigint, updated_at = now() where id = $1::bigint and (warranty_op_id is null or garantia_perdida(warranty_op_id))`, [warr.id, op])).rowCount) {
       await c.query("rollback"); return no("Esa visita sin cargo ya la reservaste.", "You already booked that free visit.");
     }
     if (ret?.ok) await registrarRetencion(c, { opId: op, userId, negocio: x.id, city: x.city, total: dep, comision: fee, r: ret, pm: f.pm ?? undefined, kind: "deposit" });
@@ -317,13 +317,13 @@ export async function enviarVisita(userId: string, negocio: string, f: VisitaIn,
   }
 }
 /* 9n-4 · La garantía de una ayuda: suya, de este negocio, del mismo servicio, «que vuelva sin cargo» aceptado por el negocio y sin usar (se bloquea).
-   22 dic (S4) · Aceptada a media cita, vale cuando la cita ya cerró. */
+   22 dic (S4) · Aceptada a media cita, vale cuando la cita ya cerró. 23 dic · La que no se dio por el negocio se puede reservar otra vez (0586, garantia_perdida). */
 async function garantiaPara(c: Q, userId: string, negocio: string, num: string, svc: string): Promise<{ id: string; h: string; de: string } | null> {
   if (!/^H-\d{1,12}$/.test(num)) return null;
   return (await c.query<{ id: string; h: string; de: string }>(
     `select h.id::text, h.number as h, o.number as de from help_requests h join operations o on o.id = h.operation_id
       where h.number = $1 and h.user_id = $2 and h.business_id = $3 and o.details->>'svcId' = $4 and h.wants = 'reponer' and h.decision = 'ok' and o.status = 'done'
-        and h.status in ('answered', 'resolved') and h.warranty_op_id is null and o.details->>'rubro' in ('auto', 'hogar') for update of h`, [num, userId, negocio, svc])).rows[0] ?? null;
+        and h.status in ('answered', 'resolved') and (h.warranty_op_id is null or garantia_perdida(h.warranty_op_id)) and o.details->>'rubro' in ('auto', 'hogar') for update of h`, [num, userId, negocio, svc])).rows[0] ?? null;
 }
 export async function puedeVisita(c: Q, x: Ctx): Promise<"pausa" | "tope" | "apagado" | null> {
   if (!x.mods.includes("citas")) return "apagado";
