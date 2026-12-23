@@ -246,6 +246,94 @@ Dónde: /cuenta/vecinos, teléfono, ES, vecino 5705550611. Pasos: 1) silenciar a
 
 **Comprobación:** Comprobado: la página pinta el mismo componente sin `key`, y `useState(d?.items)` no se renueva al cambiar de pestaña.
 
+## Super Admin
+
+Sin recorrer: licencias, repartidores, cambios sensibles y reportes de mensajes en Colas; fusionar cuentas, firmas dobles y conciliación; editar macros, plantillas, catálogo, Crecimiento y Ciudades. En inglés y computadora, solo una muestra.
+
+### ADM-1 · La cola «Eventos a revisar» trae 8 casos que no se pueden decidir ni cerrar (sandbox recién sembrado) · menor
+
+Dónde: /admin/colas?caso=N, teléfono, ES, admin. Pasos: 1 Colas 2 abrir «Taller gratis: inglés…» (o cualquiera de los 7 ya en vivo, o «Festival del Sancocho») 3 «Tomar». Se ve: «Es un evento nuevo.», ESTADO PUBLICADO, y ningún botón de Aprobar / Pedir cambios / No aprobar; el caso se queda abierto para siempre y cuenta en «10 eventos a revisar». Debería verse: el caso cerrado al aprobarse el evento. Es dato de la semilla (0050 pasa los eventos a «live»/«changes» y no cierra su queue_item), pero es lo que el fundador ve en Colas del sandbox.Código: infra/pruebas/semilla/0050_duenos_base_nueva.sql:53-70. Repetido: SQL (queue_items abiertos con events.status live/changes: ids 1,2,4,5,6,7,8,10) y en pantalla con el caso 7.
+
+**Comprobación:** Comprobado en 0050_duenos_base_nueva.sql: aprueba los eventos y no cierra sus casos. Es de los datos de ejemplo en una base nueva; el propio archivo dice que en el sandbox de siempre esos eventos ya estaban en vivo, así que puede que allí no se vea.
+
+### ADM-2 · Aviso de auto-ocultar con doble punto («…la revisa.. Puedes apelar.») · menor
+
+Dónde: /avisos del autor, teléfono, ES (EN igual por plantilla), vecino 5705556602. Pasos: 1 publicar 2 cinco vecinos distintos la reportan 3 el autor abre Notificaciones. Se ve: «…quedó oculta mientras la revisamos: Varios vecinos la reportaron. Queda oculta mientras una persona de To'Latino la revisa.. Puedes apelar.» (y repite dos veces «oculta mientras la revisamos»). Debería: un solo punto y sin repetir.Código: packages/db/migrations/0100_moderacion_apelaciones.sql:204 ({motivo}. ) + apps/web/lib/moderacion.ts:268 (MOTIVO_AUTO ya termina en punto). Repetido: plantilla fija + texto leído en pantalla.
+
+**Comprobación:** Comprobado en moderacion.ts:267: el motivo ya termina en punto. Le pasa también al aviso de apelación rechazada si el motivo termina en punto.
+
+### ADM-3 · Usuario 360° dice «ÚLTIMA VEZ: nunca» de alguien que está usando la app · se nota
+
+Dónde: /admin/usuarios/{id}, teléfono, ES, admin. Pasos: 1 cuenta nueva 5705556602 entra con SMS, publica y lee avisos 2 abrir su 360° minutos después. Se ve: ÚLTIMA VEZ «nunca» (users.last_seen_at vacío; su sesión sí tiene actividad de hace 1 min). Debería: hace un momento. Además la lista ordena y filtra («activos 7 d», «sin entrar 30 d+») por esa columna: quien entra una vez y sigue con la sesión abierta semanas cuenta como inactivo (users.last_seen_at solo se escribe al volver a iniciar sesión).Código: apps/web/lib/cuenta.ts:162-165 (el insert no lo pone) y :283 (la actividad solo toca sessions). Repetido: 396→404 usuarios, solo 24 con valor (SQL); las 5 cuentas 570555661x igual en nulo.
+
+**Comprobación:** Comprobado en código: `users.last_seen_at` solo se escribe al entrar con el código (cuenta.ts:163). Va más allá del Super Admin: el grupo «inactivos» de las campañas (crecimiento/campanas.ts:41) y comunidad-inicio.ts:32 usan la misma columna.
+
+### ADM-4 · «Levantar» una sanción desde Usuarios 360° no avisa a la persona y deja su apelación abierta; luego otro puede «Mantener» lo ya levantado · se nota
+
+Dónde: /admin/usuarios/{id} › Levantar, y /admin/colas (Apelaciones), teléfono, ES; admins 5705550199 y 5705556601; vecinos 5705556602 y 5705556612. Pasos: 1 Sancionar › Suspender 14 días 2 la persona apela desde Entrar (AP-103) 3 Levantar en el 360° 4 la persona entra y mira Notificaciones 5 el otro admin abre Colas › AP-103 › Mantener. Se ve: en 4 solo «Recibiste una sanción» y «Recibimos tu apelación, respondemos en 72 h» — nada dice que ya se levantó; la apelación sigue abierta en la cola con «levantada» en su historial y botones Levantar/Mantener; al «Mantener», la persona recibe «Se mantiene la decisión (AP-103): … Esta revisión es final» y Avisos de moderación dice «SE MANTIENE», con la cuenta ya activa. Debería: aviso de sanción levantada y la apelación cerrada sola como levantada (como hace ocultar/mostrar contenido: «los casos abiertos se cierran»).Código probable: acción «levantar» de usuarios (apps/web/lib/admin-usuarios.ts) no toca appeals/queue_items ni notifica. Repetido: dos veces (AP-103 y AP-104: appeals.status «open», queue_item open tras levantar).
+
+**Comprobación:** Comprobado en apps/web/app/admin/acciones-usuarios.ts:101-110: levanta la sanción y no toca la apelación, ni su caso, ni avisa.
+
+### ADM-5 · Caso escalado y ya asignado sigue diciendo «sin asignar hasta que lo tomen» · menor
+
+Dónde: /admin/soporte?caso=TK-5212, teléfono, ES, soporte 5705550677. Pasos: 1 Tomar 2 responder 3 Pasar a Finanzas 4 Resolver 5 el vecino contesta «No» (reabre). Se ve: cinta «Pasado a Finanzas: prioridad alta, sin asignar hasta que lo tomen.» con el caso asignado a Dayana (en Colas sale «Dayana»), y no vuelve a Finanzas. Debería: la cinta sin «sin asignar» si ya tiene dueño (o el reabierto sin asignar para Finanzas).Código: apps/web/app/admin/SoporteAdmin.tsx:195 (la cinta depende solo de k.escalado). Repetido: visto en pantalla + SQL (queue_item open, assigned_to Dayana) y el código lo muestra siempre.
+
+**Comprobación:** Comprobado en SoporteAdmin.tsx:195: el texto depende solo de que esté escalado.
+
+### ADM-6 · Guardar sin señal en el Super Admin tumba toda la pantalla («Application error: a client-side exception…», en inglés) y se pierde lo escrito · frena abrir
+
+Dónde: /admin/soporte (Enviar), /admin/usuarios/{id} (Agregar nota; Sancionar › Confirmar), teléfono, ES, admin y soporte. Pasos: 1 escribir 2 quedarse sin señal 3 tocar Enviar/Confirmar. Se ve: pantalla en blanco con «Application error: a client-side exception has occurred while loading localhost (see the browser console…)»; al volver la señal no se recupera sola, hay que recargar y lo escrito se perdió. El fundador trabaja desde el teléfono: basta un corte de señal. Debería: aviso «Sin conexión, no se guardó» con el texto intacto.Código: los `run()` de acciones sin try/catch (app/admin/SoporteAdmin.tsx:85, Colas.tsx:144, Catalogo.tsx:108, PuertaIncidencias.tsx:54…) y no hay error.tsx/global-error.tsx en apps/web/app. Repetido: tres veces (responder caso, nota interna, sanción).
+
+**Comprobación:** Comprobado: captura con la pantalla en blanco, y ninguna de las 25 acciones de admin que usan `start(async…)` atrapa el error en esa línea. No hay error.tsx ni global-error.tsx en toda la app, así que cualquier fallo sin atrapar acaba igual, también fuera del Super Admin.
+
+### ADM-7 · Un negocio oculto, suspendido o cerrado por el equipo (y cualquier enlace malo) da «404 This page could not be found.» en inglés al vecino en español · se nota
+
+Dónde: /n/barberia-el-primo, teléfono, ES, sin sesión (tras Ocultar, Suspender o Cerrar desde el 360°). Pasos: 1 Negocios › 360° › Ocultar (o Suspender / Cerrar) con motivo 2 abrir su enlace. Se ve: la cabecera y «404 · This page could not be found.», sin explicación ni botón para volver. Debería: en español/inglés según la persona, «Este negocio ya no está en To'Latino» con Explorar (Yelp/DoorDash lo hacen; regla 7: ES/EN en toda cadena).Código: no hay not-found.tsx en apps/web/app; apps/web/app/(app)/n/[id]/page.tsx:94 notFound(). Repetido: Ocultar, Suspender y Cerrar, los tres. Restaurar devuelve la página bien.
+
+**Comprobación:** Comprobado: no hay ningún not-found.tsx en apps/web/app.
+
+### ADM-8 · Transacciones muestra «cupón null −$3.00» en boletos pagados con código de descuento · se nota
+
+Dónde: /admin/transacciones (también la ficha/exportación probablemente), teléfono, ES, admin. Pasos: 1 comprar boletos con un código de Eventos 2 abrir Transacciones. Se ve: «cupón null −$3.00 · Marisol Prueba · … $87.00» (orden B-9403). Debería: el código usado («cupón REVDIEZ») o «descuento».Código: apps/web/lib/admin-tx.ts:116 toma el código solo de business_posts.coupon_code (o.coupon_post_id); un descuento de boletos (discount_codes) no tiene esa publicación; app/admin/Transacciones.tsx:211 lo interpola. Repetido: revisa() lo marcó en la página y el texto de la fila; la orden B-9403 la creó el recorrido de Eventos.
+
+**Comprobación:** Comprobado en admin-tx.ts:116: solo mira el cupón de publicaciones, no el código de descuento.
+
+### ADM-9 · Hoja «Devolver dinero» en el teléfono: el monto sale ARRIBA del título, con contador «5/8» y teclado de letras · menor
+
+Dónde: /admin/transacciones › Devolver, teléfono, ES. Pasos: 1 tocar «Devolver» en un pedido con tarjeta. Se ve: primero un campo «MONTO EN DÓLARES · 5/8» ya lleno con todo lo que queda, y debajo «Confirmar · Devolver dinero · pedido #1092»; el campo abre el teclado completo (inputmode="text"). Debería: título primero, el monto debajo, sin contador de letras y teclado decimal (regla 4: DoorDash/Stripe). La validación del monto sí está bien (0, -5, más de lo cobrado, 5.001, «abc», «5,5» se rechazan).Código probable: hoja de confirmar del admin (campo extra antes de la hoja) en app/admin/Transacciones.tsx. Repetido: dos aperturas, igual.
+
+**Comprobación:** Solo visto en pantalla. La misma hoja la usan Colas, Repartidor 360° y Reparto.
+
+### ADM-10 · Configuración: la coma se borra («12,5» guarda 125, «1,5» guarda 15) y el dinero se teclea en centavos · se nota
+
+Dónde: /admin/sistema/configuracion, teléfono, ES, admin. Pasos: 1 tocar «Editar una publicación · 30 min» 2 escribir 12,5 (o 1,5) 3 Guardar. Se ve: la hoja se cierra sin decir nada y queda «125 min» (15 min con 1,5); con 12.5 en cambio dice «Escribe un número entero». Lo mismo en los valores de dinero, que además se piden en centavos («VALOR NUEVO (CENTAVOS)»: $15 = 1500, así que escribir 50 para «$50» deja $0.50 y «15,5» deja $1.55, en todas las ciudades). Debería: rechazar la coma (como Devolver) y pedir dinero en dólares.Código: apps/web/lib/config.ts:229 (`replace(/[,\s]/g, "")`). Repetido: 12,5→125 y 1,5→15 (devuelto a 30 las dos veces).
+
+**Comprobación:** Comprobado en config.ts:229: quita comas y espacios antes de leer el número.
+
+### ADM-11 · Sesión vencida a media acción en el Super Admin: manda a Entrar sin volver y se pierde lo escrito · menor
+
+Dónde: /admin/soporte (Enviar) y /admin/usuarios/{id} (Agregar nota), teléfono, ES. Pasos: 1 escribir 2 la sesión vence 3 Enviar/Guardar 4 entrar con el código. Se ve: /entrar sin «volver»; tras entrar cae en /cuenta (no en el caso) y el texto ya no está. Debería: volver al caso (las pantallas del vecino usan ?volver=) y conservar el texto.Código probable: la guardia de las acciones del admin redirige a "/entrar" a secas. Repetido: dos veces (respuesta de soporte y nota de usuario).
+
+**Comprobación:** Comprobado en apps/web/lib/admin.ts:71 y admin/layout.tsx:22: van a /entrar sin «volver».
+
+### ADM-12 · El historial de auditoría muestra «[object Object]» en los cambios de Inicio por ciudad y de reglas de la Puerta · se nota
+
+Dónde: /admin (Últimas acciones), /admin/sistema (Auditoría), teléfono y computadora, ES y EN, admin. Pasos: 1 Textos › Home por ciudad › poner un aviso › Guardar 2 mirar el Inicio del admin. Se ve: «aviso: [object Object] · bloques: [object Object],[object Object],… → aviso: null · bloques: [object Object]…»; en puerta.reglas «caps: [object Object]». No se sabe qué cambió (CLAUDE.md regla 12, «antes → después»). Debería: el texto del aviso y el orden/estado de los bloques.Código probable: el que arma «antes → después» del historial (componente AuditLog / su adaptador en app/admin) convierte objetos anidados con String(). Repetido: dos guardados de Home por ciudad y las reglas de la Puerta.
+
+**Comprobación:** Comprobado: admin/sistema/Auditoria.tsx:12 pega los objetos de dentro como texto.
+
+### ADM-13 · «Tomar siguiente» de la barra lateral sale en español con el admin en inglés · menor
+
+Dónde: cualquier /admin, computadora, EN (cuenta 5705550199, navegador en inglés). Se ve: botón «Tomar siguiente» sobre «Operate / Home / Queues»; el de Colas sí dice «Take next».Código: apps/web/app/admin/ui.tsx:82 (AdminNav sin takeNextLabel; el componente trae «Tomar siguiente» por omisión, packages/ui/src/ds/admin/AdminBar.js:332). Repetido: en Inicio y en Colas. No está en ingles.md.
+
+**Comprobación:** Comprobado en admin/ui.tsx:82.
+
+### ADM-14 · Usuarios: tras «Atrás» la caja de búsqueda conserva el texto anterior y la lista muestra otra cosa · menor
+
+Dónde: /admin/usuarios, computadora (EN), admin. Pasos: 1 buscar «Lucía» Enter 2 buscar «Héctor» Enter 3 Atrás del navegador. Se ve: lista de Lucía (URL ?q=Lucía) con «Héctor» escrito en la caja. Debería: la caja igual a la búsqueda que se muestra.Código probable: apps/web/app/admin (lista de usuarios: estado local de la caja no sigue a ?q=). Repetido: con «5556603»/«zzzzqq» y con Lucía/Héctor.
+
+**Comprobación:** Comprobado en admin/Usuarios.tsx:37: la caja guarda la primera búsqueda y no se renueva.
+
 ## Buscador, inglés y Centro de ayuda
 
 Comprobados sobre lo servido y en el código por quien los encontró; falta la segunda mirada de otro modelo.
