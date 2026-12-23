@@ -3,6 +3,8 @@ import { qAcceso } from "../acceso-db";
 import { db } from "../db";
 import type { Lang } from "./modelo";
 import { tapar } from "./tapar";
+import { antesDe, type Limite } from "../plazo-txt";
+import { LIMITE_SQL } from "../plazo-negocio";
 
 /* 7e · Lo que El Compa sabe en el PANEL de un negocio (fase7-compa.md §3 «Qué datos ve · Panel»; guardianes compaSoloSusDatos,
    compaSinDatosSensibles y guiaDelPanelCompleta). Recibe SOLO el id de la sesión y el negocio del panel, y vuelve a comprobar en la base que
@@ -66,7 +68,10 @@ export async function contextoPanel(userId: string, negocio: string, lang: Lang)
   for (const s of prohibidas.values()) for (const g of s.slugs) slugsProhibidos.add(g);
   const ve = (p: string) => puedeAbrir(partes, p), pay = ve("pay");
   // P-2 · Los encargos con fecha van aparte de lo de hoy: solo cuántos, nunca el texto ni la foto.
-  const [ord, enc, msg] = await Promise.all([
+  const [cit, ord, enc, msg] = await Promise.all([
+    ve("ord") ? db().query<{ t: Limite }>(
+      `select ${LIMITE_SQL("o.respond_by", "coalesce(c.timezone, 'America/New_York')")} as t from operations o left join cities c on c.id = o.city_id
+        where o.business_id = $1 and o.kind = 'appointment' and o.status = 'pending' and o.respond_by > now() order by o.respond_by limit 1`, [m.id]) : null,
     ve("ord") ? db().query<{ n: number }>(`select count(*)::int as n from operations o where business_id = $1 and kind <> 'tickets' and status in ('pending', 'change_proposed') and not exists (select 1 from operation_encargos e where e.operation_id = o.id)`, [m.id]) : null,
     ve("ord") && m.cat === "NEG-FOOD" ? db().query<{ pend: number; prox: number }>(
       `select count(*) filter (where o.status = 'pending' and o.respond_by > now())::int as pend, count(*) filter (where o.status = 'confirmed')::int as prox
@@ -78,13 +83,14 @@ export async function contextoPanel(userId: string, negocio: string, lang: Lang)
     : `${m.kind === "renter" ? (es ? "renta una silla" : "rents a chair") : (es ? "equipo" : "team")}${es ? ": solo " : ": only "}${partes.filter((p) => PARTE[p]).map((p) => PARTE[p]![lang]).join(", ") || (es ? "lo básico" : "the basics")}`;
   const cifras: Record<string, number> = {};
   if (ord) cifras.solicitudes_por_aprobar = ord.rows[0]?.n ?? 0;
+  const cifras2: Record<string, string> = cit?.rows[0] ? { primera_cita_por_contestar: antesDe(cit.rows[0].t, es) } : {};
   if (enc && (enc.rows[0]!.pend || enc.rows[0]!.prox)) { cifras.encargos_con_fecha_por_aprobar = enc.rows[0]!.pend; cifras.encargos_con_fecha_aceptados_sin_entregar = enc.rows[0]!.prox; }
   if (msg) cifras.conversaciones_sin_leer = msg.rows[0]?.n ?? 0;
   const datos: Record<string, unknown> = {
     negocio: tapar(m.name).texto, categoria: m.categoria, tu_rol: rol, abierto_ahora: m.abierto ?? null,
     ...(pay ? { plan: m.plan === "pro" ? (m.trial_days != null ? (es ? `Pro en prueba, quedan ${m.trial_days} días` : `Pro trial, ${m.trial_days} days left`) : "Pro") : "Free" } : {}),
     puedes_abrir: [...secciones.values()].map((s) => ({ codigo: s.code, seccion: s.title[lang], que_hay: s.what[lang] })),
-    cifras,
+    cifras: { ...cifras, ...cifras2 },
   };
   return { negocio: { id: m.id, nombre: m.name, ciudad: m.city }, kind: m.kind, partes, pay, datos, texto: JSON.stringify(datos), secciones, prohibidas, slugsProhibidos };
 }

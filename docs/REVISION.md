@@ -7,6 +7,24 @@ Cuentas de prueba: vecino Marisol (570) 555-0122 · dueño de Sabor Dominicano P
 
 Marca cada punto: ✅ bien · ✏️ cambiar (con lo que quieras) · ❓ duda.
 
+## 23 dic · Para todo el país, subida A: la hora de cada ciudad (carril PAÍS; sin servir todavía)
+En las cinco ciudades nada cambia: el texto nuevo y el de antes se compararon en 400 instantes de un año, en los dos idiomas. **Comparado:** Square (el día de un negocio es el de su local) y DoorDash (los archivos dicen la zona del local).
+**Elegido mientras tanto (se puede cambiar):** la hora de una cosa es la de su ciudad, y la de tu cuenta, la de la tuya. Un cliente de otra zona lee la hora del lugar, porque la cita es allá.
+**Qué mirar:** (1) Super Admin › Ciudades › una ciudad, más abajo, «Zona horaria»: ofrece siete (se suman Arizona, Alaska y Hawái); (2) Mi cuenta › Avisos y Comunidad: las fechas y horas, igual que antes.
+
+## 23 dic · Belleza B-0: lo que prometía y no cumplía (sin servir todavía; Belleza sigue apagada)
+Plan: `docs/diseno/plan/belleza-completa.md`. No toca citas, dinero ni planes. Qué mirar cuando se sirva:
+1. **Buscar «me quiero tapar las canas»:** salen salones que hacen tinte (antes, un techador). También «rayitos», «crespo», «alaciado».
+2. **Super Admin › un negocio de Belleza › Equipo:** «Cómo trabaja» dice si rentan silla, a comisión o empleados, su regla de citas y la de cada silla.
+3. **Super Admin › Catálogo › Tatuajes:** la edad mínima (18) a la vista.
+4. **Alta de un negocio de Belleza «A comisión»:** se guarda como lo dijo. «Rentan su silla» nace como empleados: falta invitar a cada persona con su cuenta (B-1).
+5. **Panel:** los textos valen para cualquier oficio, y dicen que la renta y el porcentaje se pagan por fuera. En el sandbox, 28 negocios de ejemplo tendrán servicios.
+6. **Panel › Servicios, uno que dice «PON EL PRECIO»:** al escribir el precio y guardar, queda a la vista solo (antes seguía «Oculto» sin decirlo; vale también para Profesionales y las demás).
+
+## 23 dic · El plazo del negocio, lo que se lee y el aviso al abrir (H-1b; sin servir todavía)
+
+- **23 dic · El plazo del negocio cuenta solo con el local abierto (Hogar H-1b, plan `docs/diseno/plan/plazo-del-negocio.md`).** Migraciones 0596 a 0599. **Qué mirar:** (1) pedir una cita fuera del horario del negocio: antes de enviar dice desde cuándo cuenta y hasta cuándo contesta; (2) la cita pendiente; (3) una hora muy cercana a la apertura: avisa que quizá no alcancen; (4) panel › Citas: «Plazo para contestar una cita»; (5) una cita cerrada: «Pagaste en total». **Elecciones que se pueden cambiar:** plazos de 24 y 48 h con al menos 4 h abiertas; de 22:00 a 7:00 no cuenta en citas; hasta 2 solicitudes pendientes por persona en el mismo negocio (3 en total); cancelar sin costo si el negocio confirmó tarde; tope de 7 días en la Ayuda; el plazo de una cita termina 60 minutos antes de su hora; aviso de poco margen con menos de 30 minutos abiertos; el aviso al abrir cuenta solo solicitudes nuevas (no los cambios de hora pedidos); el cambio de hora pedido en una cita ya confirmada no se alarga si el negocio cambia su horario después (la cita sigue igual); y aceptar un cambio de hora tardío no da una cancelación gratis nueva.
+
 ## 23 dic · El tiempo del cliente para contestar otra hora (H-1b, P5; sin servir todavía)
 Antes: 2 horas en una solicitud nueva (de noche se perdía la cita dormido) y el plazo del negocio en una confirmada. **Comparado:** Airbnb (si no contestan un cambio, la reserva sigue igual) y Fresha (el negocio mueve y avisa).
 **Elegido mientras tanto (se puede cambiar):** una sola cuenta para las dos: 24 horas, de 2 a 72 en Super Admin › Configuración › Negocios, y nunca después de la hora propuesta ni, en la confirmada, de la hora de la cita. Lo ya propuesto conserva su plazo.

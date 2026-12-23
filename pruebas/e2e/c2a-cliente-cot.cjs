@@ -156,8 +156,43 @@ const NOMBRE = { [FICHA]: 'Hojalatería y Pintura El Chino', [TA]: 'Taller Herma
         await p.waitForURL(/pre=Q-\d+/, { timeout: 60000 });
         ok(/\/n\/taller-hermanos-pena\?/.test(p.url()) && /of=\d+/.test(p.url()), `lleva al Booking del taller más bajo (${p.url().replace(B, '')})`);
         await cap('cliente-cotizar-reservar');
+        // 23 dic · la subcategoría se cotiza: aun así, con la cotización elegida la hoja reserva (antes volvía a pedir cotización y no había salida)
+        const reservar = p.getByRole('button', { name: /^(Reservar|Elegir día y hora|Elige: )/ }).last(); await reservar.waitFor({ timeout: 20000 });
+        ok((await p.getByRole('button', { name: /^(Cotizar|Pedir cotización)/ }).last().isVisible().catch(() => false)) === false, 'con la cotización elegida, el botón ya no manda a cotizar otra vez');
+        await reservar.click(); await p.waitForURL(/\/visita\?.*pre=Q-\d+/, { timeout: 60000 }); ok(true, 'y llega a elegir día y hora con su cotización');
       }
       ok(errores.length === 0, `sin errores de consola${errores.length ? ': ' + errores.join(' | ') : ''}`);
+      await c.close();
+    }
+
+    // 23 dic · Reservar de punta a punta con la cotización: la foto ya se mandó al pedirla (no se pide otra vez) y el total que se dice es el cotizado
+    // ($150–$250), no el mínimo del catálogo ($50), al reservar y en la cita.
+    console.log('\n4b · Reservar con la cotización elegida');
+    {
+      const c = await br.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: 'es-US' }); c.setDefaultNavigationTimeout(180000);
+      const p = await c.newPage(); await entrar(p, CL_T);
+      await p.goto(`${B}/pre/${Q}`, { waitUntil: 'networkidle' });
+      await p.getByRole('button', { name: 'Reservar con este' }).first().click(); await p.waitForURL(/pre=Q-\d+/, { timeout: 60000 });
+      const r = p.getByRole('button', { name: /^(Reservar|Elegir día y hora|Elige: )/ }).last(); await r.waitFor({ timeout: 20000 });
+      ok(sql(`select ask->>'fotos' from subcategory_profiles where subcategory_id = 'NEG-AUTO-17'`) === 'req', 'el servicio es de los que exigen foto');
+      await r.click(); await p.waitForURL(/\/visita\?.*pre=Q-\d+/, { timeout: 60000 });
+      const bk = p.locator('[data-screen-label="APP-NEG-AUTO-BOOKING · móvil"]'), barra = p.locator('[data-screen-label="Booking · barra"]');
+      await bk.getByText('Tus fotos ya van en la cita').waitFor();
+      ok((await bk.getByText('AL MENOS UNA').count()) === 0 && /\$150–\$250/.test(await barra.innerText()), 'no pide otra foto y la barra dice lo cotizado');
+      await barra.getByRole('button', { name: 'Continuar' }).click(); await bk.getByText('DÍA', { exact: true }).waitFor();
+      await bk.getByRole('radio', { name: /^(LUN|MAR|MIÉ|JUE|VIE|SÁB|DOM) /, disabled: false }).nth(1).click(); await p.waitForTimeout(400);
+      await bk.locator('[role="radio"]:not([aria-disabled="true"])').filter({ hasText: /\d:\d\d [AP]M/ }).first().click();
+      await barra.getByRole('button', { name: 'Continuar' }).click(); await bk.getByText('CÓMO SE COBRA').waitFor();
+      const pago = await bk.innerText();
+      ok(/Según tu cotización/i.test(pago) && /\$150–\$250/.test(pago) && !/\$50\b/.test(pago), 'el pago dice «Según tu cotización · $150–$250» y no el mínimo del catálogo');
+      if (FOTOS) await p.screenshot({ path: path.join(FOTOS, 'cotizacion-reservar-pago.png'), fullPage: true });
+      await barra.getByRole('button', { name: /Enviar solicitud|Confirmar cita/ }).click(); await p.waitForURL(/\/cita\/C-\d+/, { timeout: 60000 });
+      const C = (p.url().match(/C-\d+/) || [''])[0]; await p.getByText('TOTAL', { exact: true }).first().waitFor();
+      const cita = await p.locator('body').innerText();
+      ok(/\$150–\$250/.test(cita) && !/\$50\b/.test(cita), `la cita ${C} dice lo cotizado, no $50`);
+      ok(sql(`select (details->'pre'->>'num') || '|' || jsonb_array_length(details->'preFotos') from operations where number = '${C}'`) === `${Q}|1`, 'y lleva la cotización con su foto');
+      if (FOTOS) await p.screenshot({ path: path.join(FOTOS, 'cotizacion-cita.png'), fullPage: true });
+      sql(`update operations set status = 'cancelled', cancelled_at = now() where number = '${C}'`);
       await c.close();
     }
 

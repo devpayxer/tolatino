@@ -129,7 +129,9 @@ const espera = (ms) => new Promise((s) => setTimeout(s, ms));
     bien(await prop(n, g, 2, 960), 'proponer'); sql(`update change_proposals set respond_by = now() - interval '1 second' where status = 'open' and operation_id = ${deOp(g)}`); r = bien(await pide(Eva.p, 960), 'pedir'); ok(true, 'vencida, también, sin esperar al barrido'); malo(await yo(g, 'aceptar'), /ya cambió|Pasó el tiempo/, 'y quien la dejó vencer ya no la acepta');
     // La hora que guardaba la otra propuesta queda libre en cuanto el negocio dice «No puedo».
     const s = cita(n.id, Ana, '', { d: 3, h: 9 }, { svc: it, status: 'pending' }); bien(await otra(n, s), 'otra hora'); const [sd, sm] = prop1(s, `((proposed->>'ymd')::date - (now() at time zone '${TZ}')::date) || '|' || (proposed->>'m')`).split('|').map(Number);
-    malo(await pide(Eva.p, sm, sd), /ya no está libre/, 'la hora propuesta en una solicitud, guardada'); bien(await nop(n, s), 'no puedo'); bien(await pide(Eva.p, sm, sd), 'dicho «No puedo», queda libre');
+    malo(await pide(Eva.p, sm, sd), /ya no está libre/, 'la hora propuesta en una solicitud, guardada'); bien(await nop(n, s), 'no puedo');
+    sql(`update operations set status = 'cancelled', cancelled_by = 'user', cancelled_at = now() where number = '${r.numero}'`); // 23 dic · una persona tiene hasta 2 solicitudes sin contestar en el mismo negocio (regla 13)
+    bien(await pide(Eva.p, sm, sd), 'dicho «No puedo», queda libre');
     sql(`update operations set status = 'cancelled', cancelled_by = 'user', cancelled_at = now() where business_id = '${n.id}' and user_id = '${Eva.id}'`); gana = {};
     for (let i = 0; i < 4; i++) {
       // La propuesta se retira y, a la vez, una persona pide esa hora y la otra la acepta: nunca quedan dos citas a la misma hora con la misma persona.

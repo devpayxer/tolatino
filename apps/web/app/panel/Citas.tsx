@@ -67,7 +67,7 @@ function pagoCerrada(c: Ctx, x: CitaPanel, n: string): Bloque[] {
   const { E2, es } = c, p = x.enPersona;
   if (!p || p.falta <= 0) return [];
   const out: Bloque[] = [];
-  if (p.como) out.push({ type: "kv", items: [{ k: p.como === "unpaid" ? E2("POR COBRAR EN PERSONA", "TO COLLECT IN PERSON") : E2("COBRADO EN PERSONA", "COLLECTED IN PERSON"), v: money(p.falta) }, { k: E2("CÓMO TE PAGÓ", "HOW THEY PAID"), v: `${comoPagoL(es)[p.como]}${p.cuando ? ` · ${p.cuando}` : ""}` }] });
+  if (p.como) out.push({ type: "kv", items: [{ k: p.como === "unpaid" ? E2("POR COBRAR EN PERSONA", "TO COLLECT IN PERSON") : E2("COBRADO EN PERSONA", "COLLECTED IN PERSON"), v: money(p.falta) }, { k: E2("CÓMO TE PAGÓ", "HOW THEY PAID"), v: `${comoPagoL(es)[p.como]}${p.cuando ? ` · ${es ? p.cuando : p.cuandoEn}` : ""}` }] });
   if (p.como && p.como !== "unpaid") return out;
   const F = formPago(c, x.numero), k = F.d.como;
   out.push(preguntaPago(c, x.numero, p.falta, p.como ? COMO_PAGO.filter((z) => z !== "unpaid") : COMO_PAGO),
@@ -247,12 +247,12 @@ export function citaDetalle(c: Ctx): Sec {
       { l: E2("Aceptar el cambio", "Accept the change"), v: "primary", icon: "check", off: c.pending, onClick: () => c.run(() => citaCambioResponder(c.d.id, x.numero, "aceptar"), E2(`${n} ya ve su nueva hora.`, `${n} now sees the new time.`)) },
       { l: E2("No se puede", "Can't"), v: "secondary", icon: null, off: c.pending, onClick: () => c.run(() => citaCambioResponder(c.d.id, x.numero, "rechazar"), E2(`${n} ya sabe que su cita sigue como estaba.`, `${n} now knows the booking stays as it was.`)) }] });
   }
-  if (x.tl.length) out.push({ type: "timeline", k: E2("HISTORIAL", "HISTORY"), items: x.tl.map((t, i) => ({ t: (es ? t.t.es : t.t.en).replace(/(· )1 (línea|line)s\b/, "$11 $2"), s: t.at, now: i === x.tl.length - 1 && x.st !== "pend" }))
+  if (x.tl.length) out.push({ type: "timeline", k: E2("HISTORIAL", "HISTORY"), items: x.tl.map((t, i) => ({ t: (es ? t.t.es : t.t.en).replace(/(· )1 (línea|line)s\b/, "$11 $2"), s: es ? t.at.es : t.at.en, now: i === x.tl.length - 1 && x.st !== "pend" }))
     .concat(x.st === "pend" ? [{ t: E2("Tu respuesta", "Your reply"), s: E2("AHORA", "NOW"), now: false, future: true } as never] : []) });
   if (x.st === "pend") {
     out.push({ type: "acts", pt: "4px", items: accionesPend(c, who) });
     if (x.sal && !x.sal.ninguno) out.push({ type: "acts", items: [{ l: E2("No aceptamos su seguro", "We do not take their insurance"), v: "secondary", icon: "insurance", off: c.pending, onClick: () => paso(c, { ...who, segH: x.sal!.segH }, "noseguro") }] });
-    out.push({ type: "note", tone: "info", t: E2(`Hasta que respondas, el cliente ve «Solicitud enviada». Nunca se confirma sola. «Otra hora» le propone tu siguiente hora libre.${x.responde ? ` Si no respondes antes de las ${x.responde}, vence${x.dep && x.pago === "held" ? " y pedimos que se suelte la retención del depósito de su tarjeta" : ""}.` : ""}`, `Until you reply, the client sees “Request sent”. It never confirms itself. “Other time” suggests your next open time.${x.responde ? ` If you don't reply by ${x.responde}, it expires${x.dep && x.pago === "held" ? " and we ask for the deposit hold to come off their card" : ""}.` : ""}`) });
+    out.push({ type: "note", tone: "info", t: E2(`Hasta que respondas, el cliente ve «Solicitud enviada». Nunca se confirma sola. «Otra hora» le propone tu siguiente hora libre.${x.responde ? ` Si no respondes ${antesDe(x.responde, true)}, vence${x.dep && x.pago === "held" ? " y pedimos que se suelte la retención del depósito de su tarjeta" : ""}.` : ""}`, `Until you reply, the client sees “Request sent”. It never confirms itself. “Other time” suggests your next open time.${x.responde ? ` If you don't reply ${antesDe(x.responde, false)}, it expires${x.dep && x.pago === "held" ? " and we ask for the deposit hold to come off their card" : ""}.` : ""}`) });
   }
   // Auto y Hogar (4c): recibido · en camino / llegué · empezar · listo · entregado · no había nadie.
   if (x.rubro) {
@@ -401,7 +401,7 @@ export function ayudaCita(c: Ctx, numero: string, n: string): (Bloque | null)[] 
     const pideMonto = !noAt && !abierta && (dec === "alt" || (dec === "ok" && a.wants === "rev" && (media || a.devolvible > 0)));
     const sugerido = a.amount ? (a.amount / 100).toFixed(2) : null;
     out.push({ type: "note", tone: "warn", icon: "clock", t: noAt ? E2(`Respóndele a ${n} en ${horasTxt(a.plazoH, true)} (hasta ${fecha(a.vence)}). Si no, la cita se cancela${a.devolvible > 0 ? ` y se devuelven ${money(a.devolvible)}` : ""}.`, `Reply to ${n} within ${horasTxt(a.plazoH, false)} (until ${fecha(a.vence)}). Otherwise the booking is cancelled${a.devolvible > 0 ? ` and ${money(a.devolvible)} is refunded` : ""}.`)
-        : E2(`Respóndele a ${n} en ${horasTxt(a.plazoH, true)}. Si no, o si no está de acuerdo, To’Latino revisa el caso en 48 h.`, `Reply to ${n} within ${horasTxt(a.plazoH, false)}. Otherwise, or if they disagree, To’Latino reviews the case within 48 h.`) },
+        : E2(`Respóndele a ${n} antes del ${fecha(a.vence)}. Si no, o si no está de acuerdo, To’Latino revisa el caso en 48 h.`, `Reply to ${n} by ${fecha(a.vence)}. Otherwise, or if they disagree, To’Latino reviews the case within 48 h.`) },
       ...(noAt ? [{ type: "note", tone: "info", icon: "warning", t: a.devolvible > 0 ? E2(`Con «Tiene razón», la cita se cancela y se devuelven ${money(a.devolvible)} a su tarjeta.`, `With “They are right”, the booking is cancelled and ${money(a.devolvible)} goes back to their card.`) : E2("Con «Tiene razón», la cita se cancela. No pagó nada en la app.", "With “They are right”, the booking is cancelled. They paid nothing in the app.") } as Bloque] : []),
       { type: "chips", items: ([["ok", E2("Tiene razón", "They are right")], ["alt", E2("Proponer otra cosa", "Propose something else")], ["no", E2("No puedo", "I can’t")]] as const).filter(([k]) => !(noAt && k === "alt")).map(([k, l]) => ({ l, v: dec === k ? "selected" : "filter", onClick: () => c.setUi({ acD: k }) })) });
     if (dec) {
@@ -444,9 +444,10 @@ export function hoyPlanes(c: Ctx): Bloque[] {
 export function hoyAyudasCitas(c: Ctx): Bloque[] {
   const { E2, es, d } = c, L = c.citas?.ayudas ?? [];
   if (!L.length) return [];
+  const fecha = (iso: string | null) => (iso ? new Intl.DateTimeFormat(es ? "es-US" : "en-US", { timeZone: "America/New_York", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(iso)).replace(/a\.\s?m\./i, "AM").replace(/p\.\s?m\./i, "PM") : "");
   const tipo = (n: string) => (n.startsWith("B-") ? ["evt", E2("Boletos", "Tickets")] : n.startsWith("EP-") ? ["evp", E2("Evento privado", "Private event")] : n.startsWith("D-") ? ["vis", d.cat === "NEG-DEALER" ? E2("Prueba o cita", "Test drive or booking") : E2("Visita", "Visit")] : n.startsWith("M-") ? ["merc", E2("Pedido", "Order")] : n.startsWith("A-") ? ["apt", E2("Apartado", "Hold")] : n.startsWith("F-") ? ["fiesta", E2("Fiesta", "Party")] : n.startsWith("V-") ? ["viaje", E2("Viaje", "Trip")] : n.startsWith("N-") ? ["noche", E2("Noche", "Night")] : n.startsWith("I-") ? ["insc", d.cat === "NEG-FE" ? E2("Fecha", "Date") : E2("Inscripción", "Enrollment")] : ["cita", E2("Cita", "Booking")]);
-  return [{ type: "rows", k: E2(`AYUDA QUE ESPERA TU RESPUESTA · ${L[0]!.plazoH} H`, `HELP AWAITING YOUR REPLY · ${L[0]!.plazoH} H`), items: L.map((a) => ({ icon: "help", t: `${a.quien} · ${tipo(a.num)[1]} #${a.num}`,
-    s: motivoAyuda(E2, a.reason, a.rub), tag: E2("POR RESPONDER", "TO ANSWER"), tone: "action", onClick: () => c.nav(`/panel/${d.id}/hoy?det=${tipo(a.num)[0]}:${a.num}`) })) }];
+  return [{ type: "rows", k: E2("AYUDA QUE ESPERA TU RESPUESTA", "HELP AWAITING YOUR REPLY"), items: L.map((a) => ({ icon: "help", t: `${a.quien} · ${tipo(a.num)[1]} #${a.num}`,
+    s: `${motivoAyuda(E2, a.reason, a.rub)} · ${E2("hasta el", "until")} ${fecha(a.vence)}`, tag: E2("POR RESPONDER", "TO ANSWER"), tone: "action", onClick: () => c.nav(`/panel/${d.id}/hoy?det=${tipo(a.num)[0]}:${a.num}`) })) }];
 }
 
 /* Clientes › Citas (Belleza): todas con filtros, buscar y ver más. */

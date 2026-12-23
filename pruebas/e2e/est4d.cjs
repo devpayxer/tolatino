@@ -145,7 +145,7 @@ const foto = async (p, boton) => { const fc = p.waitForEvent('filechooser'); awa
   ok(sql(`select count(*) from payments p join operations o on o.id = p.operation_id where o.number = '${C}' and p.status = 'held'`) === '0', 'ninguna retención viva');
   ok(sql(`select coalesce(sum(s.captured_cents), 0) from sim_intents s join payments p on p.stripe_payment_intent = s.id join operations o on o.id = p.operation_id where o.number = '${C}'`) === String(fin), 'la pasarela cobró lo mismo (captura parcial: el resto se liberó)');
   ok(Number(sql(`select sum(amount_cents) from payments p join operations o on o.id = p.operation_id where o.number = '${C}'`)) <= linea + xt, 'cobrado ≤ aprobado');
-  await m.goto(B + `/cita/${C}`); await m.getByText('COBRADO').first().waitFor();
+  await m.goto(B + `/cita/${C}`); await m.getByText('PAGASTE EN TOTAL').first().waitFor();
   await m.screenshot({ path: OUT + 'h7-cliente-cobrado-m.png', fullPage: true });
   ok(!!(await vis(m.getByText(/Se liberaron \$15/))), 'cliente: «Se liberaron $15»');
   ok(sql(`select count(*) from notifications where tpl = 'cita_pagada' and ref_id = '${C}'`) === '1', 'aviso: pagado');

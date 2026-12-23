@@ -3,13 +3,13 @@ import type { PoolClient } from "pg";
 import { qAcceso, ponerAcceso } from "./acceso-db";
 import { CITA_SIN_EMPEZAR } from "./ayuda-etapa";
 import { devolverAlCancelar } from "./cobros";
-import { cfgSql } from "./config";
 import { db, tx } from "./db";
 import { dineroAlCancelar, dineroAlNegocio, type DevCancelar } from "./devolucion-cancelar";
+import { AYUDA_VENCIDA } from "./plazo-negocio";
 
 /* 22 dic (Citas · salidas, S3/S4) · «No me atendieron»: el cliente llegó al local a su hora y nadie empezó su cita. Se pide por la Ayuda (lib/ayuda-cita.ts) y no se devuelve solo:
    - el negocio lo acepta → la cita se cancela y vuelve todo lo pagado;   - el equipo de To'Latino le da la razón → lo mismo;
-   - el negocio no contesta en su plazo (Configuración · ayuda_negocio_h) → lo mismo, con el barrido (barrerNoAtendidas).
+   - el negocio no contesta en su plazo (help_requests.respond_by: Configuración · ayuda_negocio_h, con su horario) → lo mismo, con el barrido (barrerNoAtendidas).
    cancelarNoAtendida va DENTRO de la transacción de quien llama, con el candado de la cita y su fila: si el negocio ya la empezó, o alguien la cerró o la canceló, no hace nada
    (gana uno). El dinero va después (devolverNoAtendida), por devolverAlCancelar y con la llave de la solicitud: una sola devolución, la pida quien la pida. */
 type Bi = { es: string; en: string };
@@ -65,7 +65,7 @@ export async function barrerNoAtendidas(): Promise<number> {
   const U = await import("./barrido-uno"), B = new U.Fallos("citasNoAtendidas");
   const L = (await db().query<{ id: string; op: string; biz: string }>(
     `select h.id::text, h.operation_id::text as op, h.business_id as biz from help_requests h join operations o on o.id = h.operation_id
-      where h.status = 'open' and h.reason = 'noatendio' and coalesce(h.widened_at, h.created_at) <= now() - make_interval(hours => ${cfgSql("ayuda_negocio_h")}) and ${CITA_SIN_EMPEZAR}
+      where h.status = 'open' and h.reason = 'noatendio' and ${AYUDA_VENCIDA("h.")} and ${CITA_SIN_EMPEZAR}
       order by h.created_at, h.id limit 100`)).rows;
   await B.cada(L, (x) => `solicitud ${x.id}`, async (x) => {
     const si = await tx(async (c) => {
