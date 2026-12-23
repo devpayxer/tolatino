@@ -190,8 +190,10 @@ const fotoDe = (uid) => sql(`insert into media (owner_kind, owner_id, url, uploa
       const S = await (await br.newContext(v)).newPage(); await entrar(S, '5705550199');
       await S.goto(B + `/admin/transacciones?q=${h1}`); await visto(S.getByText(new RegExp(h1))).waitFor({ timeout: 20000 }); const x = await texto(S);
       if (n === 'computadora') ok(/\$203\.75/.test(x) && /efectivo/i.test(x) && !/\$407\.50/.test(x), 'Transacciones: $203.75, en efectivo');
+      sql(`insert into booking_policies (business_id, expires_h) values ('${H.id}', 4) on conflict (business_id) do update set expires_h = 4`);
       await S.goto(B + `/admin/negocios/${H.id}?tab=oper`); const y = visto(S.getByText(new RegExp(`${h1}.*203\\.75`))); await y.waitFor({ timeout: 20000 });
       if (n === 'computadora') ok(/efectivo/i.test(await texto(S)), 'la 360: lo mismo');
+      ok(/Plazo para contestar una cita: 4 h con el local abierto/.test(await texto(S)), `la 360: el plazo que eligió el negocio para contestar una cita (${n})`); // 23 dic (H-1b)
       await foto(S, y, `360-${n}`);
     }
 
