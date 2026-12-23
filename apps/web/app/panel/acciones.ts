@@ -231,6 +231,8 @@ export async function especialAgregar(id: string, x: { kind: string; desde: stri
   if (n >= 50) return no("Tienes muchos días especiales por delante. Quita alguno.", "You have many special days ahead. Remove some.");
   if (kind === "season" && (await db().query(`select 1 from special_hours where business_id = $1 and status = 'active' and kind = 'season'`, [a.negocio.id])).rowCount)
     return no("Ya tienes una temporada: quítala para poner otra.", "You already have a season: remove it to set another.");
+  const vj = nombre ? await (await import("@/lib/vivienda-textos")).frenoVivienda(a.negocio.id, { es: [nombre], donde: "Un día especial", actor: a.yo.id }) : null; // Br-2 · Bienes Raíces: vivienda justa
+  if (vj) return no(vj.es, vj.en);
   const label = nombre ? { es: nombre, en: nombre } : null;
   await tx(async (c) => {
     await c.query(`insert into special_hours (business_id, kind, date_from, date_to, closed, ranges, label, created_by) values ($1, $2, $3::date, $4::date, $5, $6::jsonb, $7::jsonb, $8)`,

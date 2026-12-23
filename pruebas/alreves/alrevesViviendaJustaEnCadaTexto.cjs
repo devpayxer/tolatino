@@ -4,6 +4,14 @@ const ENT = require('../lib/entorno.cjs'); // rutas del repo, salida y secretos 
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
 const M45 = 'packages/db/migrations/1045_vivienda_opciones_y_avisos.sql', R = ENT.RAIZ, G = 'viviendaJustaEnCadaTexto', T = 'apps/web/lib/vivienda-textos.ts', M = 'packages/db/migrations/1041_vivienda_justa_en_cada_texto.sql';
 const casos = [
+  [G, 'packages/db/migrations/1046_vivienda_justa_revision.sql', 'update of fees, papers, lease on', 'update of papers, lease on'],
+  [G, 'apps/web/lib/vivienda-textos.ts', ' || ${CARGOS} as t', ' as t'],
+  [G, 'apps/web/lib/novedades.ts', '{ es: [t], donde: "Respuesta a un comentario", actor: actorId }); // Br-2 · Bienes Raíces: vivienda justa\n  if (vj) return', '{ es: [t], donde: "Respuesta a un comentario", actor: actorId });\n  if (false) return'],
+  [G, 'apps/web/app/panel/acciones-equipo.ts', '.frenoVivienda(a.negocio.id, { es: [name, role]', '.otra(a.negocio.id, { es: [name, role]'],
+  [G, 'apps/web/app/panel/acciones.ts', '.frenoVivienda(a.negocio.id, { es: [nombre]', '.otra(a.negocio.id, { es: [nombre]'],
+  [G, 'packages/db/migrations/1046_vivienda_justa_revision.sql', 'update of bio, role, specialties, display_name, status', 'update of bio, status'],
+  [G, 'packages/db/migrations/1046_vivienda_justa_revision.sql', 'after update of reply, status on post_comments', 'after update of status on post_comments'],
+  [G, 'packages/db/migrations/1046_vivienda_justa_revision.sql', 'set checked_at = null, marked_at = now(); end if;', 'set checked_at = null, marked_at = now() where checked_at is not null; end if;'],
   [G, 'apps/web/lib/novedades.ts', '.frenoVivienda(', '.nada('],
   [G, 'apps/web/lib/cupones.ts', '.frenoVivienda(', '.nada('],
   [G, 'apps/web/lib/resenas.ts', '.frenoVivienda(', '.nada('],

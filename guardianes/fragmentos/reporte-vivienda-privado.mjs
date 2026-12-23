@@ -2,6 +2,8 @@
 //   · housing_reports (de qué negocio habla cada reporte) solo la leen su archivo y la base: ninguna pantalla ni función del panel.
 //   · El caso se abre a nombre de la persona, sin el negocio en support_cases, y su archivo no avisa a nadie.
 //   · La puerta saca a la persona de la sesión y comprueba el origen; el botón va en el pie de toda propiedad.
+//   · Quien trabaja en To'Latino y es del negocio reportado no lo ve: ni en Soporte, ni en Colas, ni su foto (vivienda_oculta_a).
+//   · Con el reporte abierto no se purga la cuenta, el caso ni la visita.
 //   · La función que retiene lo de una operación con reporte abierto sigue en la base.
 // Lo carga cargarFragmentos. Al revés: pruebas/alreves/alrevesReporteViviendaPrivado.cjs.
 import { readFileSync, readdirSync } from "node:fs";
@@ -31,4 +33,15 @@ export function reporteViviendaPrivado({ falla, sinComent }) {
   const dir = "packages/db/migrations", sql = readdirSync(dir).filter((x) => x.endsWith(".sql")).sort().map((x) => readFileSync(`${dir}/${x}`, "utf8").replace(/--[^\n]*/g, "")).join("\n");
   const k = sql.lastIndexOf("create or replace function vivienda_retenida("), fn = k < 0 ? "" : sql.slice(k, sql.indexOf("$$;", k));
   if (!/c\.status not in \('resolved', 'merged'\)/.test(fn)) falla(G, dir, 0, "vivienda_retenida: con un reporte abierto no se borra nada de esa operación");
+  const SE = "apps/web/lib/soporte-equipo.ts", se = sinComent(SE), cu = (n) => { const i = se.search(new RegExp(`async function ${n}\\(`)); return i < 0 ? "" : se.slice(i, se.indexOf("\n}", i)); };
+  if (!se.includes("const SIN_REPORTE_SUYO = (p: string) => `not vivienda_oculta_a(c.id, ${p}::uuid)`;")) falla(G, SE, 0, "SIN_REPORTE_SUYO: el reporte contra un negocio suyo no existe para esa persona");
+  for (const n of ["listaSoporte", "tomarSiguienteSop", "casoEquipo", "casosDe", "abrir", "partesSop"]) if (!/ and \$\{SIN_REPORTE_SUYO\("\$\d"\)\}/.test(cu(n))) falla(G, SE, 0, `${n}: no enseña un reporte de vivienda contra un negocio de quien mira`);
+  const AC = "apps/web/lib/admin-colas.ts", ac = sinComent(AC);
+  if (!/not \(q\.queue = 'ticket' and vivienda_oculta_a\(/.test(ac) || !/not \(q\.queue = 'vivienda' and q\.business_id = any \(coalesce\(\(select vivienda_sus_negocios\(/.test(ac) || !/datosCasoVivienda\([^)]*\), q\.subject_kind, q\.subject_id, q\.business_id, suyoN \|\| !!\(await db\(\)\.query<\{ x: boolean \}>\(`select \$1 = any \(vivienda_sus_negocios\(/.test(ac)) falla(G, AC, 0, "Colas no enseña a quien es del negocio ni el reporte ni su caso de Vivienda justa");
+  const FO = "apps/web/app/api/ayuda/foto/[id]/route.ts"; if (!/vivienda_oculta_a\(/.test(sinComent(FO))) falla(G, FO, 0, "la foto de un reporte tampoco");
+  const PU = "apps/web/lib/datos/purgar.ts", pc0 = sinComent(PU), pu = pc0.slice(pc0.indexOf("export async function purgarCuenta(")), q1 = pu.indexOf("vivienda_reporto($1::uuid)"), q2 = pu.indexOf("set_config('tl.purga'");
+  if (q1 < 0 || q2 < q1 || !/if \(espera\) return /.test(pu)) falla(G, PU, 0, "con un reporte abierto la cuenta espera: se mira antes de encender la purga");
+  const VI = "apps/web/lib/visitas-inm.ts"; if ((sinComent(VI).match(/not vivienda_retenida\(/g) ?? []).length < 2) falla(G, VI, 0, "la nota y la dirección de una visita no se borran con un reporte abierto");
+  const k2 = sql.lastIndexOf("create or replace function soporte_purgar_casos("), pc = sql.slice(k2, sql.indexOf("end $$;", k2));
+  if (!/housing_reports/.test(pc)) falla(G, dir, 0, "soporte_purgar_casos no vacía un reporte abierto");
 }

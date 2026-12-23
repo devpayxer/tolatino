@@ -8,15 +8,15 @@ import { readFileSync, readdirSync } from "node:fs";
 const G = "viviendaJustaEnCadaTexto";
 export const NOMBRE = G;
 
-const PUERTAS = [["apps/web/lib/novedades.ts", "guardarNovedad"], ["apps/web/lib/cupones.ts", "guardarCupon"], ["apps/web/lib/resenas.ts", "editarRespuesta"], ["apps/web/lib/resenas.ts", "responderResena"],
+const PUERTAS = [["apps/web/lib/novedades.ts", "guardarNovedad"], ["apps/web/lib/novedades.ts", "responderComentario"], ["apps/web/app/panel/acciones-equipo.ts", "equipoInvitar"], ["apps/web/app/panel/acciones-equipo.ts", "equipoGuardar"], ["apps/web/app/panel/acciones.ts", "especialAgregar"], ["apps/web/lib/cupones.ts", "guardarCupon"], ["apps/web/lib/resenas.ts", "editarRespuesta"], ["apps/web/lib/resenas.ts", "responderResena"],
   ["apps/web/app/panel/acciones.ts", "aboutGuardar"], ["apps/web/app/panel/acciones-servicios.ts", "servicioGuardar"], ["apps/web/lib/compa/respuesta-auto.ts", "guardarAuto"]];
 // Las columnas con texto a la vista que tiene que vigilar el disparador.
-const COLUMNAS = { item: ["name", "descr", "svc_opts"], about: ["about", "name"], post: ["title", "body", "poll", "aviso"], coupon: ["title", "terms"], reply: ["reply"], bio: ["bio"], section: ["name"], note: ["owner_note"], com: ["body"] };
-const COM = ["publicar", "editar"], TABLA = { item: "items", about: "businesses", post: "business_posts", coupon: "coupons", reply: "reviews", bio: "business_members", section: "item_sections", note: "compa_business_settings", com: "com_posts" };
+const COLUMNAS = { item: ["name", "descr", "svc_opts"], about: ["about", "name"], post: ["title", "body", "poll", "aviso"], coupon: ["title", "terms"], reply: ["reply"], bio: ["bio", "role", "specialties", "display_name"], section: ["name"], note: ["owner_note"], com: ["body"], comment: ["reply"], special: ["label"] };
+const COM = ["publicar", "editar"], TABLA = { item: "items", about: "businesses", post: "business_posts", coupon: "coupons", reply: "reviews", bio: "business_members", section: "item_sections", note: "compa_business_settings", com: "com_posts", comment: "post_comments", special: "special_hours" };
 
 export function viviendaJustaEnCadaTexto({ falla, sinComent }) {
   const T = "apps/web/lib/vivienda-textos.ts", dir = "packages/db/migrations";
-  const fn = (f, n) => { const s = sinComent(f), i = s.search(new RegExp(`export async function ${n}\\(`)); if (i < 0) return ""; const j = s.indexOf("\n}", i); return s.slice(i, j < 0 ? undefined : j); };
+  const fn = (f, n) => { const s = sinComent(f), i = s.search(new RegExp(`export async function ${n}\\(`)); if (i < 0) return ""; const j = s.slice(i).search(/\n\}(?!\))/); return s.slice(i, j < 0 ? undefined : i + j); }; // «\n})» cierra los parámetros, no la función
   for (const [f, n] of PUERTAS) {
     const b = fn(f, n), i = b.indexOf(".frenoVivienda("), tx = b.search(/\b(txAuditada|tx)\(/);
     if (!b) { falla(G, f, 0, `no encuentro ${n}(): el guardián se quedó sin qué comprobar`); continue; }
@@ -35,7 +35,7 @@ export function viviendaJustaEnCadaTexto({ falla, sinComent }) {
   for (const [k, tb] of Object.entries(TABLA)) {
     if (!new RegExp(`(^|\\n)\\s*${k}: \``).test(lee)) falla(G, T, 0, `falta cómo se lee «${k}» en el repaso (LEE)`);
     const nom = `${tb}_vivienda`, u = Math.max(sql.lastIndexOf(`create trigger ${nom} `), -1);
-    if (u < 0 || !new RegExp(`^create trigger ${nom} [^;]*on ${tb} [^;]*vivienda_marcar\\('${k}'`).test(sql.slice(u, u + 900)) || new RegExp(`drop trigger (if exists )?${nom}\\b`).test(sql.slice(u))) falla(G, dir, 0, `falta el disparador ${nom}: un texto de ${tb} que cambia no se volvería a revisar`);
+    if (u < 0 || !new RegExp(`^create trigger ${nom} [^;]*on ${tb} [^;]*vivienda_marcar(?:_comentario)?\\('${k}'`).test(sql.slice(u, u + 900)) || new RegExp(`drop trigger (if exists )?${nom}\\b`).test(sql.slice(u))) falla(G, dir, 0, `falta el disparador ${nom}: un texto de ${tb} que cambia no se volvería a revisar`);
     const cols = u < 0 ? "" : (/update of ([\w, ]+?) on /.exec(sql.slice(u, u + 900))?.[1] ?? "");
     const sin = COLUMNAS[k].filter((x) => !cols.split(/,\s*/).includes(x));
     if (sin.length) falla(G, dir, 0, `${nom} no se entera si cambia ${sin.join(", ")}`);
@@ -43,6 +43,10 @@ export function viviendaJustaEnCadaTexto({ falla, sinComent }) {
   const fr = sql.lastIndexOf("create trigger fair_housing_phrases_repasar ");
   if (fr < 0 || /drop trigger (if exists )?fair_housing_phrases_repasar/.test(sql.slice(fr))) falla(G, dir, 0, "una frase nueva tiene que dejar todo por revisar (fair_housing_phrases_repasar)");
   if (!/\["viviendaTextos", async \(\) => \(await import\("\.\/vivienda-textos"\)\)\.barrerTextosVivienda\(\)\]/.test(sinComent("apps/web/lib/barrido.ts"))) falla(G, "apps/web/lib/barrido.ts", 0, "el repaso (barrerTextosVivienda) corre en el barrido");
+  const k46 = sql.lastIndexOf("function vivienda_repasar_todo()"), rt = sql.slice(k46, sql.indexOf("$$;", k46));
+  if (!/update fair_housing_texts set checked_at = null, marked_at = now\(\);/.test(rt)) falla(G, dir, 0, "una frase nueva marca todos los textos, también los que el repaso tiene en la mano (vivienda_repasar_todo sin filtro)");
+  if (!/create trigger property_listings_vivienda after insert or update of fees, papers, lease on property_listings for each row execute function vivienda_marcar\('item', 'business_id', 'item_id'\)/.test(sql)) falla(G, dir, 0, "los pagos, papeles y contrato de una propiedad marcan su texto (property_listings_vivienda)");
+  if (!/\$\{CARGOS\} as t/.test(sinComent(T))) falla(G, T, 0, "el repaso lee el nombre de cada otro pago de la propiedad (CARGOS)");
   const rep = fn(T, "barrerTextosVivienda");
   if (!rep || new RegExp(`(update|delete from) (${Object.values(TABLA).join("|")})\\b`).test(rep)) falla(G, T, 0, "el repaso marca y abre el caso; nunca quita un texto solo: decide una persona");
   if (!/huella\(t\) !== vista/.test(fn(T, "decidirTexto"))) falla(G, T, 0, "decidirTexto decide sobre el texto que la persona leyó (la huella), no sobre uno que cambió después");

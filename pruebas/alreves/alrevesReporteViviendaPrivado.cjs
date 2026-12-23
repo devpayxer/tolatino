@@ -13,7 +13,15 @@ const casos = [
   [I, '/soporte/discriminacion?negocio=', '/soporte?negocio='],
   ['apps/web/lib/inmuebles-comun.ts', '\nexport ', '\nconst malo = "select 1 from housing_reports";\nexport '],
   ['apps/web/app/panel/acciones.ts', '\nexport async function ', '\nconst malo = () => import("@/lib/vivienda-reporte");\nexport async function '],
-  ['packages/db/migrations/1043_reportes_de_discriminacion.sql', "c.status not in ('resolved', 'merged')", 'false'],
+  ['packages/db/migrations/1046_vivienda_justa_revision.sql', "h.business_id = p_business and c.user_id = p_user and c.status not in ('resolved', 'merged')", 'h.business_id = p_business and c.user_id = p_user and false'],
+  ['packages/db/migrations/1046_vivienda_justa_revision.sql', 'not exists (select 1 from housing_reports h join support_cases k', 'not exists (select 1 from support_cases h join support_cases k'],
+  ['apps/web/lib/soporte-equipo.ts', ' and ${SIN_REPORTE_SUYO("$2")}', ''],
+  ['apps/web/lib/soporte-equipo.ts', '`not vivienda_oculta_a(c.id, ${p}::uuid)`', '`(true or ${p}::uuid is null)`'],
+  ['apps/web/lib/admin-colas.ts', "not (q.queue = 'ticket' and vivienda_oculta_a(", "not (false and vivienda_oculta_a("],
+  ['apps/web/lib/admin-colas.ts', 'q.business_id, suyoN || ', 'q.business_id, false && '],
+  ['apps/web/app/api/ayuda/foto/[id]/route.ts', 'vivienda_oculta_a(', 'es_nulo('],
+  ['apps/web/lib/datos/purgar.ts', 'if (espera) return', 'if (false) return'],
+  ['apps/web/lib/visitas-inm.ts', ' and not vivienda_retenida(business_id, user_id)', ''],
 ];
 let bien = 0, total = 0;
 for (const [f, a, b] of casos) {

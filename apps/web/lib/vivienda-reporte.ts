@@ -22,6 +22,13 @@ export async function reportarDiscriminacion(userId: string, x: { negocio: strin
   return abrirCaso({ userId, negocio: null }, { tema: "seguridad", texto: x.texto, clave: x.clave },
     { origen: "form", prioridad: "alta", resumen: `Vivienda justa · ${l.nombre}${l.propiedad ? ` · ${l.propiedad.es}` : ""}`.slice(0, 480), vivienda: { negocio: l.negocio, item: l.item, ciudad: l.ciudad } });
 }
+/* Dentro del candado de la persona (soporte:<cuenta>). */
+export async function topeReportes(c: PoolClient, userId: string, negocio: string, max: number): Promise<{ es: string; en: string } | null> {
+  const x = (await c.query<{ num: string | null; hoy: number }>(
+    `select num, hoy from vivienda_tope($1::uuid, $2)`, [userId, negocio])).rows[0]!;
+  if (x.num) return { es: `Ya tienes un reporte abierto sobre este negocio (${x.num}). Escribe ahí lo que falte, en Ayuda y soporte.`, en: `You already have an open report about this business (${x.num}). Add anything else there, in Help and support.` };
+  return x.hoy >= max ? { es: "Hiciste muchos reportes hoy. Escribe en uno de los que ya tienes o prueba mañana.", en: "You sent many reports today. Write in one you already have or try tomorrow." } : null;
+}
 /* Dentro de la transacción del caso (lib/soporte.ts abrirCaso). */
 export async function anotarReporte(c: PoolClient, casoId: string, v: { negocio: string; item: string | null; ciudad: string }) {
   await c.query(`insert into housing_reports (case_id, business_id, item_id, city_id) values ($1::bigint, $2, $3::bigint, $4)`, [casoId, v.negocio, v.item, v.ciudad]);

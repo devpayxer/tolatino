@@ -1168,7 +1168,7 @@ export async function decidirVivienda(id: string, accion: "confirmar" | "rechaza
       nombre = V.nombre;
       await auditar(c, { actor: s.id, action: accion === "confirmar" ? "inm.mayores.confirmar" : "inm.mayores.rechazar", targetKind: "business", targetId: q.business_id, city: q.city_id, before: { propiedad: V.nombre, mayores: "por revisar" }, after: { mayores: accion === "confirmar" ? "confirmada" : "no confirmada" }, reason: m });
     } else {
-      if (accion === "revisado" && (await (await import("@/lib/vivienda-textos")).textosPorRevisar(c, q.business_id)).length) return E2("Faltan textos publicados por decidir en este caso.", "There are published texts left to decide in this case.");
+      if ((await (await import("@/lib/vivienda-textos")).textosPorRevisar(c, q.business_id)).length) return E2("Faltan textos publicados por decidir en este caso.", "There are published texts left to decide in this case.");
       if (accion === "advertir") await c.query(`insert into sanctions (target_kind, target_id, city_id, kind, reason, by_staff) values ('business', $1, $2, 'adv', $3, $4)`, [q.business_id, q.city_id, `Vivienda justa: ${m}`.slice(0, 500), s.id]);
       await cerrar(c, q, s, accion, m);
       await auditar(c, { actor: s.id, action: accion === "advertir" ? "vivienda.advertir" : "vivienda.revisado", targetKind: "business", targetId: q.business_id, city: q.city_id, before: { caso: "abierto" }, after: { caso: accion === "advertir" ? "advertencia al negocio" : "revisado, sin acción" }, reason: m });
@@ -1204,7 +1204,7 @@ export async function decidirTextoVivienda(id: string, textoId: string, vista: s
     if (!d.ok) return E2(d.error.es, d.error.en);
     biz = q.business_id; que = T.FUENTE_L[d.fuente];
     await auditar(c, { actor: s.id, action: accion === "quitar" ? "vivienda.texto.quitar" : "vivienda.texto.queda", targetKind: "business", targetId: biz, city: q.city_id, before: { [que.es]: d.antes.join(" · ").slice(0, 1500) }, after: { texto: accion === "quitar" ? "quitado" : "se queda" }, reason: m });
-    if (!d.quedan && !(await c.query(`select 1 from audit_entries where action = 'inm.vivienda_justa.frenada' and target_id = $1 and at > now() - interval '30 days' limit 1`, [biz])).rowCount) await cerrar(c, q, s, "revisado", m);
+    if (!d.quedan && !(await c.query(`select 1 from audit_entries where action = 'inm.vivienda_justa.frenada' and target_id = $1 and at > now() - interval '30 days' limit 1`, [biz])).rowCount && !(await (await import("@/lib/vivienda-cola")).quedaPorMirar(c, biz))) await cerrar(c, q, s, "revisado", m);
     return "";
   });
   if (r) return no(r);

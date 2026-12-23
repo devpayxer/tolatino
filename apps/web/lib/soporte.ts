@@ -217,6 +217,11 @@ export async function abrirCaso(q: Quien, x: AbrirIn, o: { origen?: Origen; resu
         enl = (await c.query<{ id: string }>(`select c.id::text from support_cases c where c.number = $1 and ${VISIBLE("$2", "$3")}`, [String(x.enlazado).slice(0, 20), q.userId, n])).rows[0]?.id ?? null;
         if (!enl) return no("Ese caso no existe.", "That case does not exist.");
       }
+      // Br-2 · Un reporte de vivienda abierto por persona y negocio (lo demás se escribe ahí), y el mismo tope diario que los otros casos.
+      if (o.vivienda) {
+        const v = await (await import("./vivienda-reporte")).topeReportes(c, q.userId, o.vivienda.negocio, (await valores("soporte_casos_dia_max")).soporte_casos_dia_max);
+        if (v) return no(v.es, v.en);
+      }
       if (!alta) {
         const hoy = (await c.query<{ n: number }>(`select count(*)::int as n from support_cases where user_id = $1 and created_at > now() - interval '1 day'`, [q.userId])).rows[0]!.n;
         if (hoy >= (await valores("soporte_casos_dia_max")).soporte_casos_dia_max) return no("Abriste muchos casos hoy. Escribe en uno de los que ya tienes o prueba mañana.", "You opened many cases today. Write in one you already have or try tomorrow.");

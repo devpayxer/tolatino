@@ -87,6 +87,17 @@ const NEG = 'rentas-hazleton-latino', OTRO = 'br2-otro';
       const r = await T.decidirTexto(C, NEG, x.id, 'quitar', 'Excluye', due, x.huella); await repasa();
       ok(r.ok && !(await T.textosPorRevisar(C, NEG)).some((y) => y.id === x.id), `${s}: se quita`);
     }
+    // Lo de 1046: rol del equipo, un día especial, la respuesta a un comentario y el nombre de otro pago de una propiedad.
+    const pub = (await uno(`insert into business_posts (business_id, city_id, kind, title, body, audience, publish_at, status) values ($1, $2, 'novedad', 'Br2 comentada', 'Hola', 'all', now(), 'live') returning id`, [NEG, ciudad])).id;
+    for (const [s, t] of [['bio', `update business_members set role = '{"es":"Solo atiende a mujeres solteras, no niños","en":""}', status = 'active' where id = (select id from business_members where business_id = '${NEG}' limit 1)`],
+      ['special', `insert into special_hours (business_id, kind, date_from, date_to, closed, label, status) values ('${NEG}', 'own', current_date + 300, current_date + 300, true, '{"es":"Solo cristianos","en":"Solo cristianos"}', 'active')`],
+      ['comment', `insert into post_comments (post_id, user_id, body, status) values (${pub}, '${v}', '¿Hay cuartos?', 'visible'); update post_comments set reply = 'Sí, pero no aceptamos niños', reply_at = now() where post_id = ${pub}`]]) {
+      await q(t); await repasa(); const x = (await T.textosPorRevisar(C, NEG)).find((y) => y.fuente === s); ok(x, `${s}: se marca y se lee`);
+      const r = await T.decidirTexto(C, NEG, x.id, 'quitar', 'Excluye', due, x.huella); await repasa(); ok(r.ok && !(await T.textosPorRevisar(C, NEG)).some((y) => y.id === x.id), `${s}: se quita`);
+    }
+    const prop = (await uno(`select item_id::text as id from property_listings pl join items i on i.id = pl.item_id where pl.business_id = $1 and i.removed_at is null and i.status = 'live' limit 1`, [NEG])).id;
+    await q(`update property_listings set fees = '[{"label":{"es":"Cargo por niños: no se aceptan niños","en":""},"cents":1000}]' where item_id = $1`, [prop]); await repasa();
+    ok(Number((await uno(`select count(*) as n from fair_housing_texts where source = 'item' and source_id = $1 and result = 'sure'`, [prop])).n) === 1, 'el nombre de otro pago de una propiedad se lee');
     // Las opciones de un servicio, las de una encuesta y el día de un aviso (1045), cada una sola.
     for (const [que, t] of [['opción de un servicio', `insert into items (business_id, module, name, price_cents, svc_kind, svc_opts, sort) values ('${NEG}', 'svc', '{"es":"Br2 opciones","en":""}', 1000, 'renta', '[{"t":{"es":"Para quién","en":""},"o":[{"n":{"es":"Solo mujeres","en":""},"p":0,"m":0}]}]', 98)`],
       ['encuesta', `insert into business_posts (business_id, city_id, kind, title, body, audience, publish_at, status, poll) values ('${NEG}', '${ciudad}', 'encuesta', '¿Qué buscan?', '', 'all', now(), 'live', '{"Solo solteros","Un cuarto"}')`],

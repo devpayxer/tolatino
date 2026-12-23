@@ -440,6 +440,8 @@ export async function responderComentario(negocio: string, comentario: string, t
   if (!t) return no("Escribe tu respuesta.", "Write your reply.");
   if (t.length > 280) return no("Máximo 280 letras.", "280 characters max.");
   if (!/^\d{1,18}$/.test(comentario)) return no("Ese comentario no existe.", "That comment does not exist.");
+  const vj = await (await import("./vivienda-textos")).frenoVivienda(negocio, { es: [t], donde: "Respuesta a un comentario", actor: actorId }); // Br-2 · Bienes Raíces: vivienda justa
+  if (vj) return { ok: false, msg: vj };
   return txAuditada(alGuardar, async (c): Promise<Res> => {
     const r = await c.query(
       `update post_comments c set reply = $3, reply_at = now(), reply_by = $4 from business_posts p

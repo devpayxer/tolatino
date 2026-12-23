@@ -1,6 +1,6 @@
 // 23 dic (Br-2, regla 4 de vivienda justa) · Rechazar o cancelar una visita de Bienes Raíces: solo dos motivos cerrados, nunca texto libre. «Ya se rentó» saca el anuncio para TODOS; «no puedo ese
 // día» contesta a esa persona. Muchos rechazos, vencidas o «No vino», o volver a publicar lo que «ya se rentó», abren el caso del negocio; el equipo lo cierra y se cuenta desde cero. En autos sigue igual.
-// Con los archivos REALES. Precondiciones propias (corre dos veces seguidas). Uso: node pruebas/e2e/br2-motivos.cjs (sin servidor)
+// Con los archivos REALES. Precondiciones propias (corre dos veces seguidas). Uso: node pruebas/e2e/br2-motivos.cjs (sin servidor). Cada comprobación escribe «✓ …» o «✗ …» (pruebas/lib/alt-fin.cjs › ok)
 const A = require('../lib/alt-fin.cjs');
 const { db, q1, n1, ok, avisados } = A;
 const K = { vivienda_senal_min: 5, vivienda_senal_pct: 50 };

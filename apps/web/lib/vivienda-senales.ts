@@ -10,12 +10,12 @@ import { abrirCasoFrenada } from "./vivienda-cola";
    Nunca se mira ni se guarda quién era la persona. Al negocio no se le avisa. */
 export type Senales = { pedidas: number; dia: number; vencidas: number; noVino: number; republicadas: number };
 type Q = Pool | PoolClient;
-const DESDE = `greatest(now() - interval '30 days', coalesce((select max(q.decided_at) from queue_items q where q.queue = 'vivienda' and q.subject_kind = 'business' and q.subject_id = $1 and q.status = 'decided'), '-infinity'))`;
+const DESDE = `greatest(now() - interval '30 days', coalesce((select max(q.decided_at) from queue_items q where q.queue = 'vivienda' and q.subject_kind = 'business' and q.subject_id = $1 and q.business_id = $1 and q.status = 'decided'), '-infinity'))`;
 export async function senalesDe(c: Q, negocio: string): Promise<Senales> {
   return (await c.query<Senales>(
     `select count(*)::int as pedidas, count(*) filter (where o.details->>'rechazo' = 'dia')::int as dia, count(*) filter (where o.status = 'expired')::int as vencidas,
             count(*) filter (where o.status_detail = 'noshow')::int as "noVino",
-            (select count(*)::int from audit_entries a where a.action = 'inm.vivienda.republicada' and a.target_id = $1 and a.at > ${DESDE}) as republicadas
+            (select count(*)::int from audit_entries a where a.action = 'inm.vivienda.republicada' and a.target_kind = 'business' and a.target_id = $1 and a.at > ${DESDE}) as republicadas
        from operations o where o.kind = 'visit' and o.business_id = $1 and o.details->>'rubro' = 'inm' and o.sent_at > ${DESDE}`, [negocio])).rows[0]!;
 }
 export const pasaDeLoNormal = (s: Senales, min: number, pct: number) => { const n = s.dia + s.vencidas + s.noVino; return n >= min && n * 100 >= pct * s.pedidas; };

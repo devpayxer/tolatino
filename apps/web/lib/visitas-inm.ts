@@ -183,7 +183,7 @@ export async function pedirVisita(userId: string, negocio: string, f: VisIn, ent
   if (!UUID.test(String(f?.clave)) || !ID.test(String(f?.item)) || typeof f?.hora !== "string" || f.hora.length > 40) return no("Revisa tu solicitud y vuelve a intentarlo.", "Check your request and try again.");
   // La nota: se tapan seguro social, ITIN, tarjetas y cuentas ANTES de guardar; sin teléfonos (por seguridad, como en todas las notas).
   // Br-2 · En Bienes Raíces no hay nota libre: ahí caben hijos, país o voucher (vivienda justa). Lo que llegue no se guarda (abajo, con el negocio a la vista).
-  let nota = taparNumeros(limpio(f.nota, 200)).texto;
+  const nota = taparNumeros(limpio(f.nota, 200)).texto;
   if (TEL.test(nota)) return no("Por seguridad, sin teléfonos en la nota.", "For safety, no phone numbers in the note.");
   const u = (await db().query<{ ok: boolean }>(`select phone_verified_at is not null and status = 'active' as ok from users where id = $1::uuid`, [userId])).rows[0];
   if (!u?.ok) return no("Verifica tu teléfono para pedir.", "Verify your phone to request.");
@@ -200,7 +200,7 @@ export async function pedirVisita(userId: string, negocio: string, f: VisIn, ent
     const x = await contexto(c, negocio);
     const it = x ? await itemDe(c, x, String(f.item)) : null;
     if (!x || !it) { await c.query("rollback"); return no("Eso ya no se puede pedir: puede que ya no esté disponible.", "That can no longer be requested: it may no longer be available."); }
-    if (x.rubro === "inm") nota = "";
+    const notaVa = x.rubro === "inm" ? "" : nota;
     if (x.off.svc || x.off.citas) { await c.query("rollback"); return no(`${x.name} no recibe solicitudes en la app por ahora: llama al lugar.`, `${x.name} is not taking requests in the app right now: call the place.`); }
     // Free recibe solicitudes, hasta 10 al mes (§6 #6).
     if (x.plan !== "pro" && x.usados >= x.cap) { await c.query("rollback"); return no(`${x.name} ya recibió las solicitudes de este mes en la app: llama al lugar.`, `${x.name} already got this month's in-app requests: call the place.`); }
@@ -238,7 +238,7 @@ export async function pedirVisita(userId: string, negocio: string, f: VisIn, ent
     const op = (await c.query<{ id: string }>(
       `insert into operations (number, kind, city_id, business_id, user_id, status, scheduled_at, customer_note, details, party_size, subtotal_cents, total_cents, deposit_cents, pay_mode, respond_by, client_key, is_test, free_quota_month)
        values ($1, 'visit', $2, $3, $4, 'pending', $5::timestamptz, nullif($6, ''), $7::jsonb, 1, 0, 0, 0, 'none', $8::timestamptz, $9, $10, $11) returning id::text`,
-      [numero, x.city, x.id, userId, ini, nota, JSON.stringify(det), p.rb, f.clave, entorno !== "produccion", x.plan === "pro" ? null : x.mes])).rows[0]!.id;
+      [numero, x.city, x.id, userId, ini, notaVa, JSON.stringify(det), p.rb, f.clave, entorno !== "produccion", x.plan === "pro" ? null : x.mes])).rows[0]!.id;
     // La hora, dentro del candado (la base no deja pasarse).
     if (grupo) {
       const up = await c.query(`update class_groups set seats_booked = seats_booked + 1, updated_at = now() where id = $1::bigint and status = 'open' and seats_total - seats_outside - seats_booked >= 1`, [grupo]);
@@ -439,6 +439,7 @@ async function yaSeRento(c: PoolClient, o: Op, actorId: string): Promise<ResV> {
   if (!d) return no("Esa propiedad ya no está.", "That property is gone.");
   const estado = d === "venta" ? "sold" : "rented", r = await I.cambiarEstadoPropiedad(c, o.biz, item, estado);
   if (!r.ok) return { ok: false, msg: { es: r.es, en: r.en } };
+  await retirarAnuncio(c, o.biz, item, estado); // si ya estaba marcada, sus visitas vivas también salen
   await c.query(`update operations set details = details || '{"rechazo":"rentada"}'::jsonb, answered_at = coalesce(answered_at, now()), updated_at = now() where id = $1::bigint`, [o.id]);
   await c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, after) values ('user', $1, 'inm.propiedad.estado', 'business', $2, $3, $4::jsonb)`, [actorId, o.biz, o.city, JSON.stringify({ item, estado, desde: `visita ${o.num}` })]);
   await I.recalcularFiltrosInm(c, o.biz);
@@ -535,8 +536,12 @@ export async function avisarRetiradas(negocio?: string): Promise<number> {
   let n = 0;
   const equipo: Op[] = [], fallo: unknown[] = [];
   for (const x of L) {
-    const ok = await db().query(`insert into operation_events (operation_id, kind, actor) select $1::bigint, 'vis_gone_sent', 'system' where not exists (select 1 from operation_events where operation_id = $1::bigint and kind = 'vis_gone_sent')`, [x.id]);
-    if (!ok.rowCount) continue;
+    // Con la visita tomada: la pantalla y el barrido a la vez mandan un solo aviso.
+    const ok = await tx(async (c) => {
+      await c.query(`select 1 from operations where id = $1::bigint for update`, [x.id]);
+      return (await c.query(`insert into operation_events (operation_id, kind, actor) select $1::bigint, 'vis_gone_sent', 'system' where not exists (select 1 from operation_events where operation_id = $1::bigint and kind = 'vis_gone_sent')`, [x.id])).rowCount;
+    });
+    if (!ok) continue;
     const o = await leer(db(), "o.number = $1", [x.num]);
     if (o) { n++; if (x.por === "system") equipo.push(o); await avisarCliente(o, "vis_vendido").catch((e) => fallo.push(e)); }
   }
@@ -698,9 +703,9 @@ export async function barrerVisitas(f: { negocio?: string; userId?: string; nume
   for (const t of T) await horasPrueba(db(), t.id);
   // 6. Lo privado se borra a los 30 días de cerrar: la nota y la dirección de la prueba en casa.
   await db().query(`update operations set customer_note = null, updated_at = now() where kind = 'visit' and customer_note is not null and status in ('done', 'cancelled', 'expired', 'declined')
-                      and coalesce(done_at, cancelled_at, updated_at) < now() - make_interval(days => ${cfgSql("vis_purga_dias")})`);
+                      and coalesce(done_at, cancelled_at, updated_at) < now() - make_interval(days => ${cfgSql("vis_purga_dias")}) and not vivienda_retenida(business_id, user_id)`);
   await qAcceso({ sistema: "barrido-visitas" }, `update op_private p set note_enc = null, purge_at = now() from operations o where o.id = p.operation_id and o.kind = 'visit' and p.reason = 'casa' and p.note_enc is not null
-                      and o.status in ('done', 'cancelled', 'expired', 'declined') and coalesce(o.done_at, o.cancelled_at, o.updated_at) < now() - make_interval(days => ${cfgSql("vis_purga_dias")})`);
+                      and o.status in ('done', 'cancelled', 'expired', 'declined') and coalesce(o.done_at, o.cancelled_at, o.updated_at) < now() - make_interval(days => ${cfgSql("vis_purga_dias")}) and not vivienda_retenida(o.business_id, o.user_id)`);
   return n;
 }
 
