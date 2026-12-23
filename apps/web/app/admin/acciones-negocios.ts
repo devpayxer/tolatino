@@ -20,6 +20,7 @@ import { FORZADO, FORZADO_OV_SQL, TIPO_SQL } from "@/lib/tipo-negocio";
 import { nivelValido } from "@/lib/precio-nivel";
 import { quienValido } from "@/lib/quien-belleza";
 import { validarEspecialidades } from "@/lib/admin-especialidades";
+import { ETIQUETAS_EDITABLES, FILTRO_ETIQUETA } from "@/lib/esp-etiquetas-comun";
 
 const no = (mensaje: string): ResAdm => ({ ok: false, mensaje });
 const motivoOk = (m: unknown) => (typeof m === "string" ? m.replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").trim().slice(0, 500) : "");
@@ -405,6 +406,25 @@ async function avisarOculto(tabla: "reviews" | "post_comments", fila: string, ti
   // nosemgrep: tolatino-sql-con-texto-interpolado — tabla es «reviews» o «post_comments»: función privada, las dos llamadas pasan el nombre fijo
   const u = (await db().query<{ uid: string }>(`select user_id::text as uid from ${tabla} where id = $1::bigint`, [fila]).catch(() => ({ rows: [] as { uid: string }[] }))).rows[0];
   if (u) await avisar(u.uid, "mod_hide", { tipo, motivo: String(motivo).trim().slice(0, 140) }, { href, ref: [tabla === "reviews" ? "review" : "comment", fila] });
+}
+
+/* 23 dic (LAUNCH «Auto»; decisión CE) · Verificar lo que un taller DECLARA (certificación ASE, inspector autorizado, trabaja con seguros) o quitarle la verificación. El
+   negocio lo declara en su panel (especialidadDeclarar) y eso nunca lo muestra al cliente: la única puerta que pone o quita la etiqueta verificada
+   (filter_values) es esta, con neg:editar, la ciudad de quien actúa, motivo y auditoría. Solo se verifica lo que hoy declara. Guardián declaradoVerificaElEquipo. */
+export async function especialidadVerificar(id: string, clave: string, si: boolean, motivo: string): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  const k = ETIQUETAS_EDITABLES.find((x) => x === clave);
+  if (!k || typeof si !== "boolean") return no(E2("Ese dato no se verifica aquí.", "That item is not verified here."));
+  return hacer(id, "editar", motivo, async (c, s, b, m) => {
+    const r = (await c.query<{ cat: string; dec: boolean | null; ver: boolean }>(`select category_id as cat, (category_attrs->'declarado'->>$2::text)::boolean as dec, coalesce(filter_values, '{}') @> array[$3::text] as ver
+                                                             from businesses where id = $1 for update`, [b.id, k, FILTRO_ETIQUETA[k]])).rows[0];
+    if (r?.cat !== "NEG-AUTO") return E2("Esto es solo de Auto.", "This is only for Auto.");
+    if (r.ver === si) return si ? E2("Ya está verificado.", "It is already verified.") : E2("No está verificado.", "It is not verified.");
+    if (si && r.dec !== true) return E2("El negocio no lo declara: primero lo marca en su panel.", "The business does not declare it: they mark it in their dashboard first.");
+    await c.query(si ? `update businesses set filter_values = array_append(coalesce(filter_values, '{}'), $2::text), updated_at = now() where id = $1` : `update businesses set filter_values = array_remove(filter_values, $2::text), updated_at = now() where id = $1`, [b.id, FILTRO_ETIQUETA[k]]);
+    await auditar(c, { actor: s.id, action: si ? "negocio.declarado.verificar" : "negocio.declarado.quitar", targetKind: "business", targetId: b.id, city: b.city_id, before: { [k]: r.ver ? "verificado" : "sin verificar" }, after: { [k]: si ? "verificado" : "sin verificar" }, reason: m });
+    return null;
+  }, si ? E2("Verificado. Sale en su página y en los filtros.", "Verified. It shows on their page and in the filters.") : E2("Verificación quitada. Ya no sale en su página.", "Verification removed. It no longer shows on their page."));
 }
 
 /* C-018 · Corregir el nivel de precio ($ · $$ · $$$ o «Sin indicar») con motivo (neg:editar y la ciudad de quien actúa). Queda la marca

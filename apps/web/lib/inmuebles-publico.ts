@@ -51,7 +51,7 @@ export async function inmPublica(negocio: string): Promise<InmPublica | null> {
   const [P, S, I, L] = await Promise.all([
     // Solo lo que se ve: disponibles o apartadas, a la venta y sin ocultar por el equipo; la zona es el código postal.
     db().query<PropPub>(
-      `select i.id::text, pl.kind, i.svc_kind as deal, i.name, coalesce(i.descr, '{"es":"","en":""}'::jsonb) as desc, i.photos as fotos, pl.beds, pl.baths::float as baths, pl.sqft,
+      `select i.id::text, pl.kind, i.svc_kind as deal, i.name, ('{"es":"","en":""}'::jsonb || coalesce(i.descr, '{}')) as desc, i.photos as fotos, pl.beds, pl.baths::float as baths, pl.sqft,
               pl.rent_cents as rent, pl.price_cents as price, pl.deposit_cents as dep, pl.app_fee_cents as "appFee", pl.fees, pl.move_in_cents as "moveIn", pl.est_payment_cents as cuota,
               pl.est_down_pct::float as "downPct", pl.available_on::text as disponible, pl.furnished, pl.pets, pl.s8, pl.ssn_required as "ssnReq", pl.utilities, pl.parking, pl.laundry,
               pl.papers, pl.lease, pl.zip, not pl.addr_public as "soloZona", pl.status
@@ -60,7 +60,7 @@ export async function inmPublica(negocio: string): Promise<InmPublica | null> {
         order by (pl.status = 'available') desc, i.sort, i.id limit ${TOPE_PROPS_FICHA}`, [negocio]),
     db().query<{ id: string; name: Bi }>(`select id::text, name from item_sections where business_id = $1 and module = 'svc' and removed_at is null order by sort, item_sections.id`, [negocio]),
     (b.off ?? {}).svc ? Promise.resolve({ rows: [] as SvcInmPub[] }) : db().query<SvcInmPub>(
-      `select i.id::text, i.section_id::text as sec, i.name, coalesce(i.descr, '{"es":"","en":""}'::jsonb) as desc, i.price_cents as cents, coalesce(i.svc_attrs->'no', '[]'::jsonb) as no, i.photos[1] as foto
+      `select i.id::text, i.section_id::text as sec, i.name, ('{"es":"","en":""}'::jsonb || coalesce(i.descr, '{}')) as desc, i.price_cents as cents, coalesce(i.svc_attrs->'no', '[]'::jsonb) as no, i.photos[1] as foto
          from items i where i.business_id = $1 and i.module = 'svc' and i.removed_at is null and i.sell and i.status = 'live' and not i.is_extra and ${CONTROL_OK("i")}
           and coalesce(i.svc_kind, '') not in ('renta', 'venta', 'auto') order by i.sort, i.id`, [negocio]),
     db().query<SelloPub>(

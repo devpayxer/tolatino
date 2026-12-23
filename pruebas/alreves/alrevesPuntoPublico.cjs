@@ -25,7 +25,7 @@ const casos = [
   [G, S, 'ST_Distance(case when x.ok then p.g else ${ZONA_PG_GEO} end, b.geo)', 'ST_Distance(p.g, b.geo)'], // las millas exactas de una urgencia antes de aceptar
   [G, L + 'citas.ts', 'case when b.works_from_home then null else b.address end as address', 'b.address as address'], // la dirección en la página de reservar cita
   [G, L + 'pro-publico.ts', 'case when b.works_from_home then null else b.address end as address', 'b.address'], // la dirección en la consulta profesional
-  [G, L + 'noche-reservas.ts', "case when b.works_from_home and o.status not in ('confirmed', 'done') then null else b.address end as address", "case when b.works_from_home and o.status <> 'cancelled' then null else b.address end as address"], // la dirección con la reserva pendiente
+  [G, L + 'noche-reservas.ts', "case when b.works_from_home and not ${VE_LA_CASA(\"o\")} then null else b.address end as address", "case when b.works_from_home and o.status <> 'cancelled' then null else b.address end as address"], // la dirección con la reserva pendiente
   [G, L + 'pedir.ts', 'direccion: b.casa ? null : b.address, alConfirmar: b.casa && !!b.address,', 'direccion: b.address, alConfirmar: false,'], // la dirección al armar un pedido
   [G, L + 'rentas.ts', "coalesce(case when works_from_home then null else address end, '') as dir", "coalesce(address, '') as dir"], // la dirección antes de contratar
   [G, L + 'fiestas-publico.ts', 'direccion: b.casa ? null : b.address', 'direccion: b.address'], // la dirección en la página de fiestas
