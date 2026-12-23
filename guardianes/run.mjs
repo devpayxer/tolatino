@@ -3546,8 +3546,10 @@ const guardianes = {
     const G = "puntoBaseNuncaExacto", PA = "apps/web/app/(app)/publica/acciones.ts", PT = "apps/web/lib/punto.ts";
     if (!existsSync(PA) || !existsSync(PT)) return falla(G, PA, 0, "falta el alta o lib/punto.ts");
     const pb = cuerpoFn(sinComent(PA), "publicar");
-    if (!/const auto = d\.cat === "NEG-AUTO", autoCasa = auto && op === "casa";/.test(pb)) falla(G, PA, 0, "publicar no distingue el taller que va a domicilio");
-    if (!/op === "home" \|\| autoCasa, zona, tel,/.test(pb)) falla(G, PA, 0, "el taller a domicilio no se guarda como «desde casa» (su punto base saldría exacto en la ficha, el mapa y las millas)");
+    if (!/const auto = d\.cat === "NEG-AUTO", autoCasa = auto && op === "casa", hogarCasa = d\.cat === "NEG-HOGAR" && op === "casa", conBase = autoCasa \|\| hogarCasa;/.test(pb)) falla(G, PA, 0, "publicar no distingue el taller de Auto y el oficio de Hogar que van a domicilio");
+    // H-3 · Hogar: sin punto en el mapa no se publica callado (sin él no se sabe hasta dónde llega).
+    if (!/if \(hogarCasa && !pt\) throw new AltaCatNo\([^;]*"E1"\);\s*if \(pt\) await c\.query/.test(pb)) falla(G, PA, 0, "el oficio de Hogar a domicilio se publica sin punto y sin decirlo");
+    if (!/op === "home" \|\| conBase, zona, tel,/.test(pb)) falla(G, PA, 0, "el taller a domicilio no se guarda como «desde casa» (su punto base saldría exacto en la ficha, el mapa y las millas)");
     if (!/op === "casa" \? null : d\.addr\.trim\(\) \|\| null/.test(pb)) falla(G, PA, 0, "el taller a domicilio guarda su dirección (solo va el punto)");
     if (!/when \$\{x\}\.works_from_home then round\(st_y\(\$\{x\}\.geo::geometry\) \/ \$\{ZONA_GRADOS\}\) \* \$\{ZONA_GRADOS\}/.test(readFileSync(PT, "utf8"))) falla(G, PT, 0, "el punto público de quien trabaja desde casa no se redondea");
     // Revisión E · «Dirección y mapa» del panel: el taller de Auto a domicilio (works_from_home u operation = 'casa') guarda solo el punto y queda «desde casa».
@@ -20969,6 +20971,8 @@ const guardianes = {
       [LDA, "puedeNegocio", N, String.raw`db\(\), s\.id, b\.id`, /return \{ ok: true, ciudad/], [LDA, "pedidoDeSuNegocio", N, String.raw`db\(\), s\.id, negocio`, /\n  return null;\n\}/], [LDA, "entregaDeSuNegocio", N, String.raw`db\(\), s\.id, negocio`, /\n  return null;\n\}/],
       // 9dd-9 · La nota de una diferencia de la conciliación de DoorDash (explicar, cerrar, reabrir): el dinero de un negocio suyo lo decide otra persona.
       ["apps/web/lib/drive-conciliacion.ts", "notaDriveDif", N, String.raw`db\(\), s\.id, d\.negocio`, /insert into drive_reconciliation_notes/],
+      // H-3 · Retirar o devolver una declaración (seguro, garantía) de un negocio: nunca la del suyo.
+      [A + "acciones-confianza-hogar.ts", "declaracionQuitar", N, String.raw`c, s\.id, negocio`, /update business_declarations set/],
       // Revisión de Fable (M1, M3, M4, M12b): El Compa por sus rutas, «resuelta a mano», la apelación de su negocio, la portada de una categoría.
       [CI, "pausarEn", N, String.raw`c, s\.id, neg`, /insert into compa_pauses/], [CI, "levantarPausa", N, String.raw`c, s\.id, p\.negocio`, /update compa_pauses/],
       [CI, "apagarEnHilo", N, String.raw`c, s\.id, t\.bid`, /update chat_threads/], [CN, "agregarNumero", N, String.raw`c, s\.id, b\?\.id`, /insert into compa_channel_numbers/],
@@ -21153,6 +21157,7 @@ const guardianes = {
       [AN]: Object.fromEntries(["mensajeAlDueno", "invitarReclamar", "cambiarEstado", "restaurar", "cierreTemporal", "reabrir", "sello", "editarCampo", "especialidadesCambiar", "foto", "staffPagina", "nota", "licencia", "platoOcultar",
         "resenaOcultar", "novedadOcultar", "vacanteOcultar", "comentarioOcultar", "tipoForzado", "especialidadVerificar", "precioCorregir", "quienCorregir", "moduloPausar", "propiedadOcultar", "mayoresRevisar", "carroOcultar", "puntoCorregir", "pedirFusion", "noEsDuplicado",
         "pedirCategoria", "pedirTransferencia", "accesoPanelEquipo"].map((x) => [x, ["hacer"]])),
+      [A + "acciones-confianza-hogar.ts"]: { declaracionQuitar: [] },
       [PL]: Object.fromEntries(["planExtender", "planCortesia", "planQuitarCortesia", "planReintentar", "planAnular"].map((x) => [x, ["hacer"]])),
       [AD]: { pagosPausar: [] }, [A + "acciones-cotizaciones.ts"]: { cotizacionCerrar: [] }, [A + "acciones-pedidos-equipo.ts"]: { pedidoCancelarEquipo: ["cancelarAceptadoEquipo"] }, [ACP]: { compaAutoNegocio: [], compaPausarEn: ["pausarEn"], compaLevantar: ["levantarPausa"], compaHilo: ["apagarEnHilo"], compaNumero: ["agregarNumero"], compaNumeroRetirar: ["retirarNumero"] },
       [AH]: { hoyRetirar: [] }, [ATX]: { devolverTx: [], devolverOtraVezTx: ["devolverOtraVez"], devueltaPorFueraTx: ["devueltaPorFuera"] },

@@ -195,7 +195,7 @@ export async function publicar(dIn: Borrador): Promise<RespPublicar> {
   const subs = (await db().query<{ id: string; es: string }>(`select id, name->>'es' as es from subcategorias_vivas v where category_id = $1 and ${SIN_ABOGADO("v.id")}`, [d.cat])).rows;
   const subIds = d.subs.map((s) => subs.find((x) => NN(x.es) === NN(s))?.id).filter((x): x is string => !!x);
   // E-1 (cambio 3) · Un taller de Auto que no resuelve ninguna especialidad viva no se publica (quedaría sin servicios).
-  const auto = d.cat === "NEG-AUTO", autoCasa = auto && op === "casa";
+  const auto = d.cat === "NEG-AUTO", autoCasa = auto && op === "casa", hogarCasa = d.cat === "NEG-HOGAR" && op === "casa", conBase = autoCasa || hogarCasa;
   if (auto && !subIds.length) return no("Elige qué hace tu taller.", "Pick what your shop does.", "B1");
   // 9h · El código (si lo trae): sus días de prueba; el de un promotor no vale para su propia cuenta ni para alguien de su mismo dispositivo (antiabuso 5d).
   const dev = await dispositivo(false);
@@ -235,9 +235,10 @@ export async function publicar(dIn: Borrador): Promise<RespPublicar> {
        values ($1, $2, $3, $4, $5, 'active', 'self', $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17::jsonb)`,
       [slug, loc.ciudad, d.cat, subIds, d.name, me.id, operacion, op === "rento" && d.join ? d.join : null,
         op === "casa" ? null : d.addr.trim() || null, op === "rento" && d.joinName && !d.join ? `Dentro de ${d.joinName}` : d.ref?.trim() || null,
-        // E-1 (cambio 1) · Un taller que va a domicilio no tiene local: su punto base es su casa. Se guarda como «desde casa» (works_from_home): sin
-        // dirección, su punto público sale redondeado a la celda de ~500 m (0491) en la ficha, el mapa y las millas, también si después lo cambia en el panel.
-        op === "home" || autoCasa, zona, tel,
+        // E-1 (cambio 1) · Un taller que va a domicilio no tiene local: su punto base es su casa. Se guarda como «desde casa» (works_from_home).
+        // H-3 · Lo mismo el oficio de Hogar que va a la casa del cliente: su calle no se guarda (la cita confirmada se la daría al cliente).
+        // Sin dirección, su punto público sale redondeado a la celda de ~500 m (0491) en la ficha, el mapa y las millas, también si después lo cambia en el panel.
+        op === "home" || conBase, zona, tel,
         (dv.tags ?? []) as string[], ((dv.amen ?? []) as string[]).filter((x) => !(auto && Object.hasOwn(CHIP_ESP, x))).map(claveAmenidad), Object.keys(dv.mods ?? {}), JSON.stringify(attrs)]);
     await asegurarTarifa(c, slug); // Auto y Hogar, con o sin catálogo encendido: su tarifa por hora nace guardada (la de fábrica); otra categoría, nada
     // 9dd-6 (BP) · Quien cocina en casa aceptó la línea «cumplo las leyes de comida de mi estado»: queda en la auditoría (solo inserción), con el negocio.
@@ -245,12 +246,14 @@ export async function publicar(dIn: Borrador): Promise<RespPublicar> {
       [me.id, slug, loc.ciudad, JSON.stringify({ linea: "cumplo las leyes de comida de mi estado", via: "publica" })]);
     // 9m · El punto del negocio (L49 (1), decisión AC): la dirección elegida con su código postal (la casa, el tramo o la calle) y el pin que ajustó;
     // sin código postal, la primera sugerencia con número de su estado cerca del centro de su ciudad. Sin punto, no sale como pin (como antes).
-    if ((op !== "casa" || autoCasa) && op !== "truck" && d.addr.trim().length >= 4) {
+    if ((op !== "casa" || conBase) && op !== "truck" && d.addr.trim().length >= 4) {
       const zip = /^\d{5}$/.test(String(dIn.zip ?? "")) ? String(dIn.zip) : null;
       const pin = Array.isArray(dIn.pin) && dIn.pin.length === 2 ? { lat: Number(dIn.pin[0]), lng: Number(dIn.pin[1]) } : null;
       let pt: { lat: number; lng: number } | null = null;
       if (zip) { const u = await puntoFinal(c, d.addr, zip, pin); if (!u.error && u.lat != null && u.lng != null) pt = { lat: u.lat, lng: u.lng }; }
       else { const s = (await sugerir(d.addr, { lat: loc.c.lat, lng: loc.c.lng, estado: loc.c.state }, 1))[0]; if (s && s.calidad !== "calle" && s.estado === loc.c.state) pt = { lat: s.lat, lng: s.lng }; }
+      // H-3 · Un oficio a domicilio sin punto no se publica callado: sin él no se sabe hasta dónde llega. Se dice y se corrige ahí mismo.
+      if (hogarCasa && !pt) throw new AltaCatNo("No encontramos tu punto base en el mapa. Revisa la calle, el número y el código postal, o toca «Usar mi ubicación».", "We could not find your home base on the map. Check the street, number and ZIP code, or tap “Use my location”.", "E1");
       if (pt) await c.query(`update businesses set geo = st_setsrid(st_point($2::float8, $3::float8), 4326)::geography where id = $1`, [slug, pt.lng, pt.lat]);
     }
     await c.query(`insert into business_stats_cache (business_id, plan, photo_count) values ($1, 'pro', $2)`, [slug, fotos.length]);

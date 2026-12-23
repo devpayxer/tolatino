@@ -155,7 +155,9 @@ const casos = [
   [E, MN, 'return editorDe(k ?? "") ?? "menu";', 'return k === "NEG-MERC" ? "shop" : "menu";'], // las acciones, por otra lista
   [E, 'scripts/catalogo/generar.mjs', '[EDITOR] : [])];', '[EDITOR] : MOD.mods.includes("shop") ? ["shop"] : [])];'], // el generador admite más
   // puntoBaseNuncaExacto
-  [P, PA, 'op === "home" || autoCasa, zona, tel,', 'op === "home", zona, tel,'], // el taller a domicilio con su casa exacta en el mapa
+  [P, PA, 'conBase = autoCasa || hogarCasa;', 'conBase = autoCasa;'], // H-3 · el oficio de Hogar a domicilio, con su casa exacta
+  [P, PA, 'if (hogarCasa && !pt) throw', 'if (false) throw'], // H-3 · Hogar a domicilio publicado sin punto y sin decirlo
+  [P, PA, 'op === "home" || conBase, zona, tel,', 'op === "home", zona, tel,'], // el taller a domicilio con su casa exacta en el mapa
   [P, PA, 'op === "casa" ? null : d.addr.trim() || null', 'd.addr.trim() || null'], // guarda la dirección de su casa
   [P, PT, 'when ${x}.works_from_home then round(st_y(${x}.geo::geometry) / ${ZONA_GRADOS}) * ${ZONA_GRADOS}', 'when ${x}.works_from_home then st_y(${x}.geo::geometry)'], // sin redondeo
   [P, AD, 'const address = b.casa ? null : `${calle}, ${zip}`;', 'const address = `${calle}, ${zip}`;'], // «Dirección y mapa» guarda su casa
