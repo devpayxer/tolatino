@@ -112,7 +112,7 @@ const verV = async (l) => { for (let i = 0; i < 60; i++) { if (await vis(l)) ret
   await borrador(null);
   ok(!(await vis(p.getByText(/\d+ ELEGIDOS?/))), 'alta: ningún seguro marcado');
   await clic(p.getByRole('button', { name: 'Seguir', exact: true }));
-  await verV(p.getByText('Consulta general', { exact: true })); ok(true, 'alta: deja seguir sin marcar ninguno');
+  await verV(p.getByText('Tus servicios', { exact: true })); ok(true, 'alta: deja seguir sin marcar ninguno');
   await borrador({ ins: ['medicaid', 'medicare'] });
   await verV(p.getByText('2 ELEGIDOS')); ok(true, 'un borrador con seguros marcados los conserva');
   ok(err.length === 0, 'sin errores en el navegador' + (err.length ? ': ' + err.join(' | ') : ''));
