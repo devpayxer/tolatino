@@ -39,6 +39,7 @@
    "cita-negocio-salidas",
    "cita-pago-total",
    "direccion-pedido",
+   "estimado-baja",
    "hogar-catalogo",
    "noche-puerta",
    "prd1-corte",
@@ -83,6 +84,7 @@
    "cit-auto-dom",
    "cita-plazo-cliente",
    "cita-salidas-cierre",
+   "hogar-buscar-problema",
    "mapa",
    "panel-actividad",
    "permisos-gestion-base",
@@ -241,7 +243,8 @@
    "plantilla-datos",
    "plazo-ayuda",
    "sqlsq2-repartidor",
-   "vid001"
+   "vid001",
+   "zona-una-regla"
   ],
   [
    "cat1m",
@@ -433,6 +436,7 @@
    "cat-auto-fam",
    "cita-salidas-ui",
    "control-permisos-base",
+   "hogar-unidades",
    "lic",
    "mis-cotizaciones",
    "negocio-se-fue",
@@ -532,6 +536,7 @@
    "dlvsrv",
    "flota-ui",
    "flota",
+   "hogar-unidades-ui",
    "llanta-cantidad",
    "llanta-medida",
    "merc-pausa",
@@ -1027,6 +1032,7 @@
   "em-auto": 60,
   "emergencia-llamar": 60,
   "entrar-sin-senal": 60,
+  "estimado-baja": 60,
   "etapa1": 45,
   "evt022": 90,
   "fic-auto-esp": 60,
@@ -1040,11 +1046,14 @@
   "flota": 60,
   "fot-purga": 5,
   "gratis-motores": 60,
+  "hogar-buscar-problema": 60,
   "hogar-catalogo": 60,
   "hogar-foto-medida-ui": 60,
   "hogar-medida": 60,
   "hogar-promesas": 60,
   "hogar-sin-cambios": 60,
+  "hogar-unidades-ui": 60,
+  "hogar-unidades": 60,
   "iglesias-catalogo": 60,
   "iglesias-sin-cambios": 60,
   "impuesto-cobro": 60,
@@ -1152,6 +1161,7 @@
   "visita-cambiar": 60,
   "vivo-motores": 60,
   "vivo-regla": 60,
-  "zona-al-elegir": 60
+  "zona-al-elegir": 60,
+  "zona-una-regla": 60
  }
 }
