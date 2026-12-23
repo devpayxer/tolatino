@@ -5,6 +5,7 @@ import { yo } from "@/lib/cuenta";
 import { db, tx } from "@/lib/db";
 import { anchoServido, llaveVariantePrivada, permisoFotoPrivada, type EquipoFoto } from "@/lib/fotos-privadas";
 import { entregarPrivado } from "@/lib/entrega-privada";
+import { fotoRetenida } from "@/lib/retencion-legal";
 import { vidrioVigente } from "@/lib/sistema/vidrio";
 
 /* Fotos a la medida · F3 · Ver una foto de destino PRIVADO (la de una cita, visita, viaje o mudanza, presupuesto, pre-estimado, emergencia, el recibo
@@ -23,6 +24,7 @@ const no = () => new NextResponse(null, { status: 404, headers: { "cache-control
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id)) return no();
+  if (await fotoRetenida(id)) return no(); // S-47 · lo retenido no se entrega a nadie por aquí, tampoco a quien la subió
   const me = await yo();
   if (!me) return no();
   const equipo = async (): Promise<EquipoFoto | null> => {

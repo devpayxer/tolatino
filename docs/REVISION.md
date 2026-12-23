@@ -7,6 +7,9 @@ Cuentas de prueba: vecino Marisol (570) 555-0122 · dueño de Sabor Dominicano P
 
 Marca cada punto: ✅ bien · ✏️ cambiar (con lo que quieras) · ❓ duda.
 
+## 23 dic · Seguridad · S-47 · primera pieza
+- Seguridad · S-47 · primera pieza, hecha.
+
 ## 23 dic · Super Admin y sin señal, parte 1 (1166 y 1178; sin servir todavía)
 - ADM-6, POR-1 (en parte), ADM-7, ADM-11: una acción que falla (sin señal, corte a medias, servidor caído, versión nueva, sesión vencida) ya no tumba la pantalla: lo dice, conserva lo escrito y el botón se vuelve a encender. Toda acción se llama por `lib/con-red.ts` (guardián accionProtegida, 12 casos al revés). Pantallas propias para lo que se cae y lo que no existe. Comparación: DoorDash y Uber (intentar otra vez sin perder el pedido), Yelp (404 con buscador).
 - Seguridad · S-64 · hecho (guardián tarjetaVivaAlCobrar, 15 casos al revés).
