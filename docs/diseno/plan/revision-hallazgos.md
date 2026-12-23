@@ -76,11 +76,7 @@ Dónde: pago de boletos, teléfono, ES, 5705550122. Pasos: 1) sin tarjetas, agre
 
 Sin probar: atrás desde la orden, escaneo con cámara y quitar a un portero.
 
-### EVT-12 · El aforo por puerta se salta si el portero tiene el teléfono en inglés: «Principal» y «Main» son dos puertas distintas · se nota
-
-Dónde: /panel/la-terraza-night/eventos?det=evt:15 (organizador ES, teléfono) + /puerta (portero 5705550710, EN, teléfono). Pasos: 1) «Aforo por puerta»: Principal = 2; 2) entran 2 por «Principal» (teléfono en español); 3) portero con la app en inglés toca el botón sugerido «Main», abre y deja entrar. Se ve: «Principal · LLENA 2 de 2» rechaza («AFORO LLENO») y a la vez «Main» deja entrar 2 más; el Monitor muestra dos puertas. Debería verse: la puerta sugerida es la misma en los dos idiomas (mismo aforo y cuenta). También pasa con Terraza/Terrace y Lateral/Side (ayuda panel-porteros: «Llena, esa puerta no deja entrar a más»). Código: apps/web/lib/puerta-comun.ts:108 (PUERTAS_SUGERIDAS; se guarda el texto del idioma) + packages/db/migrations/0112_puerta.sql:346 (door_caps ->> door_name). Repetido: dos boletos distintos (··2838 y la cortesía ··2446) entraron por «Main» con «Principal» llena.
-
-**Comprobación:** Comprobado en código: `Inicio.tsx:40` guarda el texto del idioma (`bi(p)`) y `0112_puerta.sql:346` compara el aforo por ese texto. Con el aforo total del día puesto, ese sí sigue mandando.
+### EVT-12 · Seguridad · S-63
 
 ### EVT-13 · Puerta › Incidencias: el «código del boleto» que no coincide (o solo los 4 dígitos, lo único que ve el portero) se descarta en silencio y dice «Listo» · menor
 
@@ -174,7 +170,7 @@ Dónde: /eventos/adm2-ultimos-dos-lugares-17 (cupo 2), teléfono ES y computador
 
 **Comprobación:** Solo visto en pantalla.
 
-### EVT-28 · Pasó a la lista privada
+### EVT-28 · Seguridad · S-61
 
 ### EVT-29 · Varios días: al pagar un boleto de un día (o el pase) la cabecera dice la fecha del ÚLTIMO día («SÁB 2 ENE · 12 PM» comprando «Jue 31 dic») · se nota
 
@@ -418,8 +414,7 @@ Casi todas las pantallas de cliente: «Mi cuenta · To'Latino», «Tu cita…»,
 
 ### AYU-1 · El Centro de ayuda público enseña notas internas a los vecinos · se nota
 
-Sin sesión, ES y EN. Ejemplos servidos: /ayuda/mandao «Le llegó el link a quien entrega (9w-12m2)»; /ayuda/transferir-boletos «(bol_transferir_h)»; /ayuda/cancelar-y-devoluciones-de-boletos «(bol_cancelar_h, Configuración › Eventos)»; /ayuda/lista-de-espera «(espera_oferta_min, Configuración)»; /ayuda/mi-cuenta «(LAUNCH-CHECKLIST)»; /ayuda/pagar-con-tarjeta y /ayuda/plan-pro un apartado «Sandbox» con tarjetas de prueba; /ayuda/renta-de-herramienta «(Equipo) ¿Dónde lo veo? Super Admin › …»; rutas como /cita/{n} y /pre/{número}; y marcadores sin llenar «{N} minutos» en /ayuda/comprar-boletos y /ayuda/rsvp-gratis.
-Debería: texto para personas; lo del equipo, en artículos con audiencia de equipo. El Compa también se alimenta de aquí. Código: docs/ayuda/*.md (audiencia vecino); indexador apps/web/lib/compa/ayuda-indice.ts. Repetido: araña en ES y EN y segunda pasada (ayu.txt).
+El detalle lo tiene la sesión Catálogo. Debería: texto para personas; lo del equipo, en artículos con audiencia de equipo.
 
 ## Sin señal, tarjetas con cobros futuros y portada
 
@@ -467,9 +462,7 @@ Dónde: /n/barberia-el-primo, teléfono, ES, sin sesión → 5705550614. Pasos: 
 
 ## Licencias, cobros y viajes
 
-### POR-5 · Pasó a la lista privada (S-58)
-
-Lo lleva la sesión Confianza y El Compa.
+### POR-5 · Seguridad · S-58
 
 ### POR-7 · Un negocio que no es de Comida (ni organiza eventos) NO puede conectar su cuenta de cobro: la pestaña «Cobros con tarjeta» está muerta · frena abrir
 
@@ -489,7 +482,7 @@ Dónde: /cita/C-4838 (teléfono y computadora, ES, vecino 5705550155); negocio b
 
 **Comprobación:** Comprobado: citas-flujo.ts:425-428 no manda aviso en ese paso, y Estado.tsx:124 solo tiene la pantalla de «No había nadie» para las visitas a domicilio.
 
-### CAT-24 · Pasó a la lista privada
+### CAT-24 · Seguridad · S-62
 
 ## Las demás categorías, en inglés y computadora (en curso)
 
@@ -543,7 +536,7 @@ Dónde: /n/ferreira-injury-law, computadora, EN. Pasos: abrir la ficha y mirar �
 
 **Comprobación:** Solo visto en pantalla.
 
-### CAT-9 · Pasó a la lista privada
+### CAT-9 · Seguridad · S-59
 
 ### CAT-10 · En el teléfono, «Atrás» en el paso 2 de «Request the date» (fiesta) sale del formulario y se pierde todo · se nota
 
@@ -581,7 +574,7 @@ Dónde: /panel/ingles-para-todos/hoy, teléfono, EN, dueño 5705550377 (misma fa
 
 **Comprobación:** Solo visto en pantalla.
 
-### CAT-16 · Pasó a la lista privada
+### CAT-16 · Seguridad · S-50
 
 ### CAT-17 · Renta: un apartado CANCELADO sin cobro sale en el panel como «RENT $89 · charged» · se nota
 
