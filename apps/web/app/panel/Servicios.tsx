@@ -177,7 +177,8 @@ export function servicioDetalle(c: Ctx, id: string): Sec {
     fh: s0?.a?.h ?? 4, fcap: s0?.a?.cap ? String(s0.a.cap) : "", fmont: !!s0?.a?.mont, finc: (s0?.a?.inc ?? []).map((z) => z.es).join("\n"), fu: s0?.a?.u?.es ?? "", fper: s0?.a?.per ? String(s0.a.per) : "", fmin: s0?.a?.min ?? 1, esc: !!s0?.a?.esc, gov: s0?.a?.gov ? String(s0.a.gov / 100) : "", cred: !!s0?.a?.cred, rem: !!s0?.a?.rem, hrs: s0?.a?.hrs ?? "", mes: !!s0?.a?.mes,
     unit: s0?.a?.unit ?? "caso", no: s0?.a?.no?.[0]?.es ?? "", noEn: s0?.a?.no?.[0]?.en ?? "" };
   if (rub === "fe") sp0.k = s0 ? FE_DE_ITEM(s0.k, s0.a?.fe) : "gratis";
-  const base: FSvc = s0 ? { ...sp0, price: s0.k === "pct" ? String(s0.cents / 100) : String(s0.cents / 100), name: s0.name.es, en: s0.name.en, desc: s0.desc.es ?? "", descEn: s0.desc.en ?? "", sec: s0.sec ?? "", newSec: "", desde: s0.desde, dur: s0.dur, buf: s0.buf, foto: s0.foto, visible: !s0.oculto,
+  const base: FSvc = s0 ? { ...sp0, price: s0.k === "pct" ? String(s0.cents / 100) : String(s0.cents / 100), name: s0.name.es, en: s0.name.en, desc: s0.desc.es ?? "", descEn: s0.desc.en ?? "", sec: s0.sec ?? "", newSec: "", desde: s0.desde, dur: s0.dur, buf: s0.buf, foto: s0.foto, visible: !s0.oculto || (!s0.gratis && !!X.sug?.sinPrecio.includes(s0.id)), // sin precio nace oculto: al ponérselo sale (como en Auto y Hogar)
+     
       hacen: Object.fromEntries(X.gente.map((p) => { const h = s0.hacen.find((z) => z.id === p.id); return [p.id, h ? (h.cents == null ? "" : String(h.cents / 100)) : null]; })),
       opts: s0.opts.map((g) => ({ t: g.t.es, tEn: g.t.en, o: g.o.map((o) => ({ n: o.n.es, nEn: o.n.en, p: o.p / 100, m: o.m })) })) }
     : { ...sp0, name: "", en: "", desc: "", descEn: "", sec: sec0, newSec: ex && !secEx ? "Extras" : "", price: ex ? "5" : "", desde: !ex, dur: ex ? 10 : 30, buf: 0, foto: null, visible: true, hacen: Object.fromEntries(X.gente.map((p) => [p.id, ""])), opts: [] };

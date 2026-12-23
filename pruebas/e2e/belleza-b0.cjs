@@ -36,7 +36,13 @@ const espera = async (p, t, ms = 15000) => { const f = Date.now() + ms; while (D
       ok(m === modelo, `${resp}: el negocio nace «${modelo}»`);
       await p.goto(`${B}/panel/${id}/vendes/servicios`); ok(await espera(p, modelo === 'comm' ? 'A comisión' : 'Empleados'), 'el panel dice lo mismo');
       if (modelo === 'comm') ok((await texto(p)).includes('el pago lo haces tú'), 'el panel dice que el porcentaje lo paga el dueño por fuera');
-      ok(!/barber/i.test(await texto(p)), 'en un salón de uñas nadie se llama barbero'); await p.context().close();
+      ok(!/barber/i.test(await texto(p)), 'en un salón de uñas nadie se llama barbero');
+      // El alta los crea sin precio y ocultos: el dueño toca el que dice «PON EL PRECIO», escribe el precio y guarda: queda a la vista sin tener que buscar otro interruptor.
+      const [it, nom, oc] = sql(`select id || '|' || (name->>'es') || '|' || sell from items where business_id = '${id}' and module = 'svc' and price_cents = 0 and not is_extra and removed_at is null order by id limit 1`).split('|');
+      ok(oc === 'false', 'el servicio sugerido nace sin precio y oculto'); await p.getByText(nom, { exact: true }).first().click(); await p.getByText('Se ve en tu página').first().waitFor();
+      await p.locator('input[inputmode="decimal"], input[inputmode="numeric"]').first().fill('35'); await p.waitForTimeout(300); await p.getByText('Guardar', { exact: true }).last().click();
+      const f = Date.now() + 10000; let q = ''; while (Date.now() < f && q !== '3500|true') { q = sql(`select price_cents || '|' || sell from items where id = ${it}`); await p.waitForTimeout(250); }
+      ok(q === '3500|true', `al ponerle precio queda a la vista (${q})`); await p.context().close();
     }
     // ── 4 · El Super Admin ──
     { const p = await nueva('5705550199', 'Ana'); await p.goto(`${B}/admin/negocios/barberia-el-primo?tab=equipo`);

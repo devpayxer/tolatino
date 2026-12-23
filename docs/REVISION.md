@@ -14,6 +14,7 @@ Plan: `docs/diseno/plan/belleza-completa.md`. No toca citas, dinero ni planes. Q
 3. **Super Admin › Catálogo › Tatuajes:** la edad mínima (18) a la vista.
 4. **Alta de un negocio de Belleza «A comisión»:** se guarda como lo dijo. «Rentan su silla» nace como empleados: falta invitar a cada persona con su cuenta (B-1).
 5. **Panel:** los textos valen para cualquier oficio, y dicen que la renta y el porcentaje se pagan por fuera. En el sandbox, 28 negocios de ejemplo tendrán servicios.
+6. **Panel › Servicios, uno que dice «PON EL PRECIO»:** al escribir el precio y guardar, queda a la vista solo (antes seguía «Oculto» sin decirlo; vale también para Profesionales y las demás).
 
 ## 23 dic · El tiempo del cliente para contestar otra hora (H-1b, P5; sin servir todavía)
 Antes: 2 horas en una solicitud nueva (de noche se perdía la cita dormido) y el plazo del negocio en una confirmada. **Comparado:** Airbnb (si no contestan un cambio, la reserva sigue igual) y Fresha (el negocio mueve y avisa).
