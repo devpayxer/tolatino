@@ -69,7 +69,7 @@ const VISTAS = [{ k: 'telefono', viewport: { width: 393, height: 852 }, deviceSc
       return boton(p, es ? /^Proponer las 2:00 PM$/ : /^Propose 2:00 PM$/);
     });
     await ir(telD, panel(hogar, x3)); await boton(telD, /^Proponer otra hora$/).click(); await telD.getByText(/^Mañana /).last().click(); await telD.getByText(/^2:00 PM$/).last().click(); await boton(telD, /^Proponer las 2:00 PM$/).click();
-    await hay(telD, /La cita sigue a las 10:00 AM mientras Ana contesta/, 'el panel dice que espera respuesta'); await foto(telD, 'panel-propuesta-mandada-telefono-es', telD.getByText(/Propusiste /));
+    await hay(telD, /Propusiste .* La cita sigue a las 10:00 AM mientras Ana contesta/, 'el panel dice que espera respuesta'); await foto(telD, 'panel-propuesta-mandada-telefono-es', telD.getByText(/Propusiste /));
     await cuatro(Ana, `/cita/${x3}`, 'cliente-propuesta', async (p, es, m) => {
       await hay(p, es ? /te propone otra hora\. Tu cita sigue a las .* mientras contestas/ : /proposes another time\. Your booking stays at .* while you answer/, `${m}: las dos horas`);
       await boton(p, es ? /^Aceptar esta hora$/ : /^Accept this time$/).waitFor(); ok((await boton(p, es ? /^No, gracias$/ : /^No, thanks$/).count()) === 1, `${m}: aceptar y rechazar`);

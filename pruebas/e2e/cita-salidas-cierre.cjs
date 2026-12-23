@@ -7,7 +7,7 @@
 const { chromium } = require('playwright');
 const X = require('../lib/citas-negocio-base.cjs');
 const { cargarApp } = require('../lib/ts-servidor.cjs');
-const { sql, ok, bien, malo, msg, accion, idDe, cita, op, est, pago, salio, cobros, avisos, eventos, abiertas, barrido, configurar, deOp, primero, B, ENT } = X;
+const { sql, ok, bien, malo, msg, accion, idDe, cita, op, est, pago, salio, cobros, aviso, avisos, eventos, abiertas, barrido, configurar, deOp, primero, B, ENT } = X;
 const { Client } = require(require.resolve('pg', { paths: [ENT.RAIZ + '/apps/web'] }));
 const uuid = () => require('crypto').randomUUID(), D3 = -3 * 1440, espera = (ms) => new Promise((s) => setTimeout(s, ms));
 

@@ -119,8 +119,8 @@ export async function devolverLoCobrado(id: string, x: ParaDevolver): Promise<De
 
 /* ── El barrido ── */
 export type Avisos = {
-  cliente: (numero: string, tpl: string, extra?: Record<string, string | Bi>) => Promise<void>;
-  negocio: (numero: string, tpl: string, extra?: Record<string, string | number | Bi>) => Promise<void>;
+  cliente: (numero: string, tpl: string, extra?: Record<string, string | Bi>, o?: { unaVez?: string }) => Promise<void>;
+  negocio: (numero: string, tpl: string, extra?: Record<string, string | number | Bi>, o?: { unaVez?: string }) => Promise<void>;
 };
 const HORA = 3600_000;
 let ultimaHora = 0; // la pasada por hora de lo que nadie marcó
@@ -207,7 +207,7 @@ async function repararCanceladas(a: Avisos, numero: string | null) {
         and not exists (select 1 from refunds r where r.payment_id = p.id and (r.status = 'pending' or split_part(r.idem_key, '~fallida-', 1) = case when o.cancel_reason = 'negocio' then 'cbx-' else 'cx-' end || o.number))
       order by o.scheduled_at limit 50`, [numero])).rows;
   for (const x of L) await devolverTodo(x, x.biz ? { actorId: null, motivo: "El negocio canceló la cita", idem: llaveNegocio(x.number), por: "business" } : { actorId: x.uid, motivo: "El negocio no llegó", idem: `cx-${x.number}`, por: "policy" })
-    // El aviso iba después del dinero: si el proceso se cortó, tampoco salió.
-    .then((d) => { const t = dineroAlCancelar(d); return x.biz ? a.cliente(x.number, "cita_biz_cx", { dinero: { es: ` ${t.es}`, en: ` ${t.en}` } }) : a.negocio(x.number, "biz_cita_nollego", { dinero: dineroAlNegocio(d) }); })
+    // El aviso iba después del dinero: si el proceso se cortó, tampoco salió. Dos pasadas a la vez, uno solo.
+    .then((d) => { const t = dineroAlCancelar(d), unaVez = { unaVez: `cita_reparada:${x.number}` }; return x.biz ? a.cliente(x.number, "cita_biz_cx", { dinero: { es: ` ${t.es}`, en: ` ${t.en}` } }, unaVez) : a.negocio(x.number, "biz_cita_nollego", { dinero: dineroAlNegocio(d) }, unaVez); })
     .catch((e) => console.error(`[devolver] ${x.number}: ${String((e as Error)?.message ?? e).slice(0, 200)}`));
 }

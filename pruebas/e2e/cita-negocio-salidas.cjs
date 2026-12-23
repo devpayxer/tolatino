@@ -138,9 +138,11 @@ const quien = (n) => op(n, 'member_id');
     try {
       bien(await cx(N.hogar, v1, 'No puedo ese día', Sol.p), 'visita de plan'); const v2 = op(v1, `details->>'repuesta'`); ok(op(v2, `status || '|' || total_cents || '|' || ((scheduled_at at time zone '${TZ}')::date - '${dia}'::date)`) === 'confirmed|0|7', 'la visita del plan se repone una semana después, sin costo');
       await barrido('planes'); ok(sql(`select count(*) from operations where kind = 'appointment' and details->>'plan' = '${PL}'`) === '2', 'y el plan no vuelve a crear la de ese día');
-      // Con la página oculta la base no deja crear nada nuevo: la visita se cancela igual, y queda dicho que no se repuso.
-      const v3 = cita(N.hogar.id, Ana, 'hogar', { d: 9, h: 10 }, { total: 0, det: { k: 'plan', plan: PL } }); sql(`update businesses set status = 'hidden' where id = '${N.hogar.id}'`); r = await cx(N.hogar, v3, 'No puedo ese día'); sql(`update businesses set status = 'active' where id = '${N.hogar.id}'`);
-      ok(r?.ok && est(v3) === 'cancelled||negocio' && op(v3, `details ? 'repuesta'`) === 'f' && eventos(v3, 'plan_no_replacement') === 1, 'página oculta: la visita se cancela, no se repone y queda anotado');
+      // Con la página oculta: la visita que ya se pagó se repone; una de después del próximo cobro no (la base no deja crear nada nuevo). Las dos se cancelan igual.
+      const oculta = async (d, proximo) => { const v = cita(N.hogar.id, Ana, 'hogar', { d, h: 10 }, { total: 0, det: { k: 'plan', plan: PL } }); sql(`update plan_subscriptions set charges_ok = 1, next_charge_on = (now() at time zone '${TZ}')::date + ${proximo} where operation_id = ${pid}`);
+        const viva = sql(`select enabled from feature_flags where key = 'operaciones.partes_vivas'`); let z; sql(`update feature_flags set enabled = true where key = 'operaciones.partes_vivas'; update businesses set status = 'hidden' where id = '${N.hogar.id}'`);
+        try { z = await cx(N.hogar, v, 'No puedo ese día'); } finally { sql(`update feature_flags set enabled = ${viva === 't'} where key = 'operaciones.partes_vivas'; update businesses set status = 'active' where id = '${N.hogar.id}'`); } return [z?.ok === true && est(v) === 'cancelled||negocio', op(v, `details ? 'repuesta'`) === 't', eventos(v, 'plan_no_replacement')].join(); };
+      const o1 = await oculta(9, 40), o2 = await oculta(10, 12); ok(o1 === 'true,true,0' && o2 === 'true,false,1', `página oculta: la visita pagada se repone; la que no, se cancela y queda anotado (${o1} · ${o2})`);
     } finally { sql(`update plan_subscriptions set status = 'cancelled', cancelled_at = now() where operation_id = ${pid}`); sql(`update operations set status = 'cancelled', cancelled_by = 'system', cancelled_at = now() where (details->>'plan' = '${PL}' or number = '${PL}') and status = 'confirmed'`); }
 
     console.log('5 · Las carreras');
