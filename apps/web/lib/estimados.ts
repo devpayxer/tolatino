@@ -386,27 +386,39 @@ export async function decidirExtra(userId: string, numero: string, si: boolean, 
   return r;
 }
 
-/* ── Lo final: una línea aprobada puede bajar (nunca subir) antes de entregar ── */
+/* ── Lo final: una línea aprobada puede bajar (nunca subir) antes de entregar. Todo o nada: con el candado puesto se leen y bloquean todas las líneas, se
+   revisan todas y solo entonces se escribe. Una línea repetida («5» y «05») o un monto que no es número: no se guarda nada. ── */
 export async function ajustarFinal(negocio: string, numero: string, actorId: string, finales: unknown, alGuardar?: AlGuardar): Promise<Res> {
-  if (!NUM.test(numero) || !finales || typeof finales !== "object") return no("Esa cita no existe.", "That booking does not exist.");
-  const F = Object.entries(finales as Record<string, unknown>).filter(([k]) => /^\d{1,18}$/.test(k)).map(([k, v]) => [k, Math.round(Number(v))] as const);
-  if (!F.length || F.some(([, v]) => !(v >= 0))) return no("Revisa los montos.", "Check the amounts.");
-  return txAuditada(alGuardar, async (c): Promise<Res> => {
+  if (!NUM.test(numero) || !finales || typeof finales !== "object" || Array.isArray(finales)) return no("Esa cita no existe.", "That booking does not exist.");
+  const F = Object.entries(finales as Record<string, unknown>), MAL = no("Revisa los montos.", "Check the amounts.");
+  if (!F.length || F.length > 200 || F.some(([k, v]) => !/^\d{1,18}$/.test(k) || typeof v !== "number" || !Number.isFinite(v) || v < 0)) return MAL;
+  const pide = new Map(F.map(([k, v]) => [String(BigInt(k)), Math.round(v as number)]));
+  if (pide.size !== F.length) return MAL;
+  let aviso: { antes: number; total: number } | null = null;
+  const r = await txAuditada(alGuardar, async (c): Promise<Res> => {
     const o = await abrirEstimado(c, negocio, numero, null);
     if (!o) return no("Esa cita no existe.", "That booking does not exist.");
     if ("msg" in o) return o;
     if (o.status !== "confirmed" || !["work", "ready"].includes(o.detail ?? "")) return YA;
-    let baja = 0;
-    for (const [id, v] of F) {
-      const l = (await c.query<{ tot: number; fin: number | null }>(`select line_total_cents as tot, final_cents as fin from estimate_lines where id = $1::bigint and operation_id = $2::bigint and decision = 'ok'`, [id, o.id])).rows[0];
-      if (!l) return no("Esa línea no está aprobada.", "That line is not approved.");
-      if (v > l.tot) return no(`Lo final no puede pasar lo aprobado (${money(l.tot)}).`, `The final amount cannot go over what was approved (${money(l.tot)}).`);
-      baja += (l.fin ?? l.tot) - v;
-      await c.query(`update estimate_lines set final_cents = $2 where id = $1::bigint`, [id, v === l.tot ? null : v]);
-    }
-    await ev(c, o.id, "final_adjusted", "member", actorId, baja > 0 ? { es: `Lo final bajó ${money(baja)}`, en: `Final went down ${money(baja)}` } : { es: "Lo final quedó como lo aprobado", en: "Final kept as approved" });
+    const L = (await c.query<{ id: string; tot: number; fin: number | null }>(
+      `select id::text, line_total_cents as tot, final_cents as fin from estimate_lines where operation_id = $1::bigint and decision = 'ok' and id = any($2::bigint[]) order by estimate_lines.id for update`, [o.id, [...pide.keys()]])).rows;
+    if (L.length !== pide.size) return no("Esa línea no está aprobada.", "That line is not approved.");
+    const alta = L.find((l) => pide.get(l.id)! > l.tot);
+    if (alta) return no(`Lo final no puede pasar lo aprobado (${money(alta.tot)}).`, `The final amount cannot go over what was approved (${money(alta.tot)}).`);
+    const total = async () => Number((await c.query<{ n: number | null }>(`select total as n from cita_total_final($1::bigint)`, [o.id])).rows[0]?.n ?? 0);
+    const antes = await total(), baja = L.reduce((n, l) => n + (l.fin ?? l.tot) - pide.get(l.id)!, 0);
+    // Sin monto propio la que queda como lo aprobado.
+    await c.query(`update estimate_lines l set final_cents = x.v from unnest($2::bigint[], $3::integer[]) as x(id, v) where l.id = x.id and l.operation_id = $1::bigint`,
+      [o.id, L.map((l) => l.id), L.map((l) => (pide.get(l.id) === l.tot ? null : pide.get(l.id)!))]);
+    const despues = await total();
+    await ev(c, o.id, "final_adjusted", "member", actorId, baja > 0 ? { es: `Lo final bajó ${money(baja)}`, en: `Final went down ${money(baja)}` }
+      : L.every((l) => pide.get(l.id) === l.tot) ? { es: "Lo final quedó como lo aprobado", en: "Final kept as approved" } : { es: `Lo final quedó en ${money(despues)}`, en: `Final set to ${money(despues)}` });
+    if (despues < antes) aviso = { antes, total: despues };
     return { ok: true };
   });
+  // Uno por cambio: guardar lo mismo otra vez no baja nada y no avisa.
+  if (r.ok && aviso) { const a = aviso as { antes: number; total: number }; await avisarC(numero, "est_baja", { antes: money(a.antes), total: money(a.total) }); }
+  return r;
 }
 
 /* ── Liquidar (dentro de la transacción que cierra la cita): fija cuánto se cobra de cada retención. Después de
