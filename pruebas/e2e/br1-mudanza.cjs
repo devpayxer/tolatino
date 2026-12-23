@@ -11,6 +11,16 @@ const { arnes } = require('../lib/sq2-comun.cjs'), { cargarApp } = require('../l
 const FUENTE = 'Prueba br1 mudanza';
 (async () => {
   const H = arnes(), { P, q1, db, ok, igual, noOk, n1 } = H, A = P.accion('app/panel/acciones-inm');
+  // La ciudad de la prueba no se queda en la base (otras pruebas las cuentan): lo suyo pasa a Hazleton y se borra.
+  const sinCiudad = async () => {
+    const T = (await db.query(`select c.table_name as t from information_schema.columns c join information_schema.tables x using (table_schema, table_name) where c.table_schema = 'public' and c.column_name = 'city_id' and x.table_type = 'BASE TABLE'`)).rows;
+    const c = await db.connect(); // la bitácora no se deja cambiar: sin disparadores, solo aquí, en la base de prueba
+    try {
+      await c.query(`begin; set local session_replication_role = replica`);
+      for (const { t } of T) if (await n1(`select count(*)::int as n from ${t} where city_id = 'br1x'`)) await c.query(`update ${t} set city_id = 'hzl' where city_id = 'br1x'`);
+      await c.query(`delete from cities where id = 'br1x'; commit`);
+    } catch (e) { await c.query('rollback'); throw e; } finally { c.release(); }
+  };
   const limpiar = async () => { await db.query(`delete from mortgage_references where source = $1`, [FUENTE]); await db.query(`delete from home_cost_references where source = $1`, [FUENTE]); };
   const casa = (o = {}) => ({ deal: 'renta', kind: 'apto', name: { es: 'Prueba br1m', en: '' }, desc: { es: '', en: '' }, fotos: [], beds: 2, baths: 1, sqft: null, rent: 100000, price: null, dep: 0, appFee: 0, fees: [], downPct: null,
     disponible: null, furnished: false, pets: false, s8: false, ssnReq: false, utilities: [], parking: false, laundry: 'no', papers: { es: '', en: '' }, lease: { es: '', en: '' }, mayores: false, addr: '312 Alter St', zip: '18201', soloZona: false,
@@ -106,6 +116,6 @@ const FUENTE = 'Prueba br1 mudanza';
     await db.query(`update mortgage_references set as_of = current_date - 40, expires_on = current_date - 10 where source = $1`, [FUENTE]);
     const hay = await n1(`select count(*)::int as n from mortgage_references where loan = 'casa' and source <> $1 and expires_on >= current_date`, [FUENTE]);
     await rehacerCuotas(db, PA); ok(hay > 0 || (await pl(v1.id)).cuota === null, 'vencida y sin otra: la casa queda sin cuota, no con la vieja');
-  } finally { await limpiar(); }
+  } finally { await limpiar(); await sinCiudad(); }
   await H.fin();
 })().catch((e) => { console.error(e); process.exit(1); });
