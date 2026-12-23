@@ -1,0 +1,199 @@
+# Preguntas para el contador
+
+**De:** [nombre legal de la empresa] · **Contacto:** [nombre, correo y teléfono] · **Fecha:** [fecha]
+
+To'Latino es una plataforma para la comunidad latina, con negocios, vecinos, eventos con boletos y un asistente de inteligencia artificial. Abrirá con cinco ciudades de Pensilvania: Hazleton, Allentown, Wilkes-Barre, Scranton y Reading. Todavía no está abierta al público.
+
+**Qué le pedimos:** una respuesta por escrito a cada número. Basta con «sí», «no» o «hay que cambiar esto».
+
+**Por dónde empezar:** las preguntas 1 a 8 frenan los cobros. La 1 es la más urgente.
+
+Las cifras y reglas que mencionamos son lo que entendió el equipo. No están verificadas. «Apagado» significa que nadie puede usarlo. «Construido» significa que existe en un entorno de pruebas, sin dinero real.
+
+**Le mandamos aparte:** la lista de clases de impuesto y los 131 productos dudosos.
+
+## Frena los cobros
+
+### 1. Quién cobra y entrega el impuesto de ventas
+
+Las tiendas y los restaurantes venden por la app con tarjeta (Stripe). Leímos, solo por el buscador, una guía de Pensilvania según la cual la plataforma recauda y entrega el impuesto de lo que cobra por otros.
+
+**Pregunta:** ¿Es To'Latino «marketplace facilitator» en Pensilvania desde la primera venta? ¿En qué ventas: comida, tienda, citas, trabajos del hogar, rentas, boletos? ¿Sobre qué total, y qué pasa si el negocio cobra en su local o la tarjeta entra a su nombre? ¿Cambia la tasa entre las cinco ciudades, y quién debe revisarla y cada cuánto?
+
+**Hoy:** El impuesto cobrado va a la cuenta del negocio. To'Latino no lo declara ni lo paga.
+
+**Según la respuesta:** Si le toca a To'Latino, lo separamos de cada cobro y lo entregamos. Ningún pedido real se cobra sin esta respuesta.
+
+### 2. Registros y estructura de la empresa
+
+La empresa ya está constituida en Pensilvania como LLC. Sus datos van aparte.
+
+**Pregunta:** ¿Qué registros fiscales faltan antes del primer cobro (licencia de sales tax, retenciones, locales de las cinco ciudades)? ¿Conviene cambiar cómo tributa la LLC?
+
+**Hoy:** No consta ningún registro fiscal hecho aparte de la constitución.
+
+**Según la respuesta:** El fundador hace los registros con usted antes de encender los cobros.
+
+### 3. Comida, entrega, cargo de servicio y propina
+
+Un pedido puede llevar envío, cargo de servicio (8 %, entre $0.99 y $4.99), cargo de pedido pequeño ($2) y propina.
+
+**Pregunta:** ¿Cuáles pagan impuesto, y cambia si entrega el negocio o DoorDash? ¿Es igual para llevar que en la mesa? ¿Y una propina obligatoria? ¿Hay impuesto local en alguna de las cinco ciudades?
+
+**Hoy:** Solo paga el plato: 6 % o nada, según lo marque el negocio. Los demás cargos van sin impuesto. El cargo de servicio está apagado.
+
+**Según la respuesta:** Cambiamos la regla de cada cargo. Es un dato con fecha.
+
+### 4. Tiendas y mercados: qué paga impuesto
+
+Cada producto del catálogo tiene una clase de impuesto: víveres, comida lista, ropa, limpieza y otras.
+
+**Pregunta:** ¿Son correctas nuestras clases y quién las mantiene al día? ¿Qué clase toca a los 131 productos dudosos, que van en lista aparte? ¿Paga impuesto lo comprado con EBT?
+
+**Hoy:** Un producto dudoso o sin tasa no se vende. El EBT se cobra solo en la caja de la tienda.
+
+**Según la respuesta:** Marcamos cada clase como confirmada y se pueden vender los 131.
+
+### 5. Reparaciones de autos y de la casa
+
+El negocio manda un estimado con piezas o materiales y mano de obra por separado.
+
+**Pregunta:** ¿Qué parte paga impuesto en un carro, en una casa y en un aparato? En obras, ¿lo paga el cliente o el contratista al comprar el material?
+
+**Hoy:** 6 % en piezas y materiales; nada en la mano de obra.
+
+**Según la respuesta:** Cambiamos la regla por tipo de trabajo. Los estimados ya hechos conservan la suya.
+
+### 6. Quién reporta los cobros de los negocios
+
+Stripe procesa los pagos con una cuenta conectada por negocio. Algunas devoluciones salen de la cuenta del negocio.
+
+**Pregunta:** ¿Quién emite el 1099-K: Stripe o To'Latino? ¿Qué resumen anual debe recibir el negocio, y cómo se registra lo que se le descuenta?
+
+**Hoy:** To'Latino no emite formularios. El número fiscal lo pide y lo guarda Stripe. Hoy To'Latino paga las disputas perdidas. Está aprobado, sin construir, descontarlas de los próximos pagos del negocio.
+
+**Según la respuesta:** Activamos los formularios en Stripe y preparamos el resumen.
+
+### 7. Boletos de eventos
+
+To'Latino cobra el boleto, guarda el dinero y paga al organizador el martes siguiente, menos 5 % + $1.
+
+**Pregunta:** ¿Es ese dinero un pasivo hasta pagarlo y nuestro ingreso solo la comisión? ¿Qué se reporta de cada organizador? Si hay impuesto de diversiones o de ventas, ¿quién lo entrega?
+
+**Hoy:** El impuesto de los boletos está en cero. Si se cancela, se devuelve todo y To'Latino absorbe el costo de la tarjeta.
+
+**Según la respuesta:** Ajustamos libros, reportes y la línea de impuesto por ciudad.
+
+### 8. Lo que cobra To'Latino por sí misma
+
+El plan Pro ($14.99 al mes), los anuncios y las comisiones por operación.
+
+**Pregunta:** ¿Alguno paga impuesto de ventas? ¿Qué debe decir el recibo?
+
+**Hoy:** Ninguno lleva impuesto. El recibo no tiene línea de impuesto ni número de factura.
+
+**Según la respuesta:** Agregamos la línea y el número al recibo.
+
+## Frena una parte
+
+### 9. Entregas con DoorDash
+
+To'Latino paga cada entrega a DoorDash y la cobra dentro del pedido, entre el cliente y el negocio. La propina llega completa al repartidor de DoorDash.
+
+**Pregunta:** ¿Nuestro ingreso es toda la entrega o solo la diferencia? ¿La propina que pasa por nosotros es ingreso? ¿Qué documento pedimos a DoorDash? ¿Cambia algo en los 1099 del negocio o de To'Latino por la parte de la entrega que cubre el negocio?
+
+**Hoy:** Construido y apagado. Asumimos ingreso total, con DoorDash como gasto, y propina fuera del ingreso.
+
+**Según la respuesta:** Cambiamos los libros y el recibo del negocio antes de encenderlo.
+
+### 10. Rentas, fiestas, viajes, clases, impresos y equipo médico
+
+Además de comida y tiendas, se cobran eventos privados, rentas, viajes y clases. Imprenta y equipo médico se planean.
+
+**Pregunta:** ¿Cuáles pagan impuesto y sobre qué parte: el salón, la decoración, el servicio, el depósito? ¿Hay un impuesto especial por rentar vehículos?
+
+**Hoy:** El evento privado aplica 6 % a todo. Las clases y los viajes van sin impuesto.
+
+**Según la respuesta:** Cargamos una regla por tipo. Lo que no tenga regla no se cobra en la app.
+
+### 11. Apartar y pagar en partes
+
+El cliente aparta un artículo, paga en cuotas y lo recoge al final.
+
+**Pregunta:** ¿Cuándo se cobra el impuesto: en cada cuota, en la última o al recoger? ¿Paga impuesto el cargo por cancelar?
+
+**Hoy:** Las cuotas se cobran sin impuesto.
+
+**Según la respuesta:** Lo sumamos donde usted diga. Hasta entonces no se enciende.
+
+### 12. Ventas a otros estados
+
+Una tienda puede enviar un paquete fuera de Pensilvania.
+
+**Pregunta:** ¿Desde cuándo debe To'Latino registrarse en otro estado, y qué tasa se usa? ¿Conviene abrir solo con envíos dentro de Pensilvania?
+
+**Hoy:** Una venta sin tasa cargada para su destino no se cobra.
+
+**Según la respuesta:** Abrimos solo los estados que usted confirme.
+
+### 13. Alcohol
+
+Un negocio con licencia vendería cerveza, vino o cocteles por la app, con el cobro a su nombre.
+
+**Pregunta:** ¿Qué impuesto paga cada producto, hay uno local por bebida servida, y quién lo entrega? ¿Qué efecto tiene en el 1099-K del negocio?
+
+**Hoy:** Construido y apagado.
+
+**Según la respuesta:** Cargamos las tasas junto con la respuesta del abogado.
+
+### 14. El total estimado de un carro
+
+La ficha de un carro muestra un total estimado. La venta se hace en el dealer.
+
+**Pregunta:** ¿Pagan impuesto el cargo del dealer y las placas? ¿El carro que se entrega a cambio baja el impuesto?
+
+**Hoy:** Se suma 6 % al precio, sin cargo del dealer ni placas.
+
+**Según la respuesta:** Corregimos la fórmula o quitamos el estimado.
+
+### 15. Reportes de cada mes
+
+El panel de administración muestra comisiones, boletos retenidos, devoluciones e impuesto, y los compara con Stripe.
+
+**Pregunta:** ¿Qué reportes necesita, con qué detalle y en qué formato?
+
+**Hoy:** Se ven en pantalla.
+
+**Según la respuesta:** Preparamos la exportación que pida.
+
+## Puede esperar
+
+### 16. Repartidores independientes y mandados
+
+En una segunda etapa, To'Latino pagaría a repartidores independientes por entrega y milla, más su propina.
+
+**Pregunta:** ¿Qué formulario les toca, con qué montos mínimos de 2026, y entra la propina? ¿Se retiene algo si falta el número fiscal? ¿Es nuestro ingreso solo el cargo, y paga impuesto la entrega? ¿Qué reporta un negocio por el repartidor al que paga él mismo? ¿Y la presentación estatal en Pensilvania?
+
+**Hoy:** Construido y apagado. Stripe pide el número fiscal; sin él no se paga.
+
+**Según la respuesta:** Activamos los formularios antes de encenderlo.
+
+### 17. Premio al vecino que trae un negocio
+
+Un vecino recibe $10 cuando el negocio que trajo llega a 5 pedidos o citas.
+
+**Pregunta:** ¿Qué datos hay que pedirle y qué se reporta?
+
+**Hoy:** El premio queda anotado como pendiente. No se paga todavía.
+
+**Según la respuesta:** Pedimos los datos antes del primer pago.
+
+### 18. Renta de silla y comisiones en salones
+
+La app calcula lo que cada estilista debe o gana. El dueño paga por fuera.
+
+**Pregunta:** Si algún día To'Latino cobrara la renta o repartiera comisiones, ¿qué registros y formularios haría falta?
+
+**Hoy:** No se cobra ni se reparte nada.
+
+**Según la respuesta:** Se queda así hasta su respuesta.
