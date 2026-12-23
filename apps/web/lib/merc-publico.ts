@@ -47,7 +47,7 @@ export async function mercPublico(negocio: string, userId: string | null = null)
   const [S, I, V, F, G] = await Promise.all([
     db().query<{ id: string; name: Bi }>(`select id::text, name from item_sections where business_id = $1 and module = 'shop' and visible and removed_at is null order by sort, item_sections.id`, [negocio]),
     db().query<ProdMerc & { base: number; g: unknown }>(
-      `select i.id::text, i.section_id::text as sec, i.name, coalesce(i.descr, '{"es":"","en":""}'::jsonb) as desc, i.photos[1] as foto,
+      `select i.id::text, i.section_id::text as sec, i.name, ('{"es":"","en":""}'::jsonb || coalesce(i.descr, '{}')) as desc, i.photos[1] as foto,
               coalesce(oferta_precio(i.id, $3::uuid), i.price_cents) as cents, i.price_cents as base,
               coalesce(i.shop_kind, 'unid') as k, i.ebt, i.age_min as edad, (${esAlcoholSql("i")} and ao.ok) as alcohol,
               i.in_store_only or not i.sell or not ao.ok or tasa_articulo_o_nula(i.id, (select nb.city_id from businesses nb where nb.id = i.business_id)) is null as tienda, -- sin tasa se ve y no se pide (porción C)

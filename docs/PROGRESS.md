@@ -4,14 +4,14 @@ _Actualizado: 22 dic 2026 (ver «Ahora»). Antes: 11 dic 2026 (noche). Antes: 6 
 
 ## Ahora (léelo primero: ≤60 líneas; lo de abajo de «Ramas» es historia y no hace falta leerla)
 - **23 dic (léelo primero; Auto y Hogar):** se sigue sin pausa. Las ramas son locales, con respaldo en `claude/keen-mccarthy-tnz3yq` (cada una es un padre del último commit). La porción C está **SERVIDA** (28a9a15d).
-  (1) **C-b, impuesto por clase al cobro** (rama `cb-impuesto`, 0585): terminada, revisada (dos miradas) y unida a «datos» de Productos; 17 de 17 pruebas de cobro en verde sobre base recién sembrada. Sube detrás de «datos». El contador confirma las tasas antes de cobrar de verdad.
-  (2) **B, «salidas»** (rama `salidas`; 0583, 0584, 0586): el motor completo está (mover la hora, «No llegó», cierre a las 48 h, Ayuda a media cita, el negocio pasa, propone otra hora o cancela, y la garantía que se perdió por el negocio se reserva otra vez), con los cinco retoques de Auto. Faltan sus pantallas, `VE_LA_CASA`,
-  la revisión de dos miradas y subir.
-  (3) **H-1a de Hogar**: después de B; por medida y por hora, la foto que pide el servicio, licencias, y lo que sobre del depósito vuelve (DS).
+  (1) **C-b, impuesto por clase al cobro**: **SERVIDA** (e8032582, 473 migraciones; corrida de `main` 51266268977 en verde). El contador confirma las tasas antes de cobrar de verdad.
+  (2) **B, «salidas»** (rama `salidas`; 0583, 0584, 0586): terminada, con sus pantallas y los cinco retoques de Auto, y revisada de dos miradas. Sube con el turno; detrás va A-1 de Productos.
+  (3) **H-1a de Hogar** (rama local `hogar-1a`, sale de `salidas`; plan `docs/diseno/plan/hogar-1a.md`; 0587, 0588 y 0589): reservar por medida y por hora, y lo que sobre del depósito vuelve (DS). Motor, pantallas, ayuda y guardián `loQueSobraVuelve` escritos;
+  faltan sus pruebas en verde, la revisión de dos miradas y subir después de B. Le sigue H-1b.
 - **22 dic, tarde (léelo primero al abrir sesión):** **una categoría entera cada vez, de dos en dos (DQ): Comida (carril Productos) y Hogar (esta rama).** Hogar: primero su plan completo, `docs/diseno/plan/hogar-completa.md`;
   **aprobado (DR)**, diez mandatos en serie sin pedir otro OK. Orden de subidas de esta rama: 0570 + 0573 **SERVIDA** (42603485) → «dinero de las citas» A (`docs/diseno/plan/citas-dinero-salidas.md`; 0579, 0581, 0582 y S-26; dirigida 51142181601 con
-  su repaso 51150143205) → «salidas» B (0583; espera a que «datos» de Productos esté en `main`: usa `VE_LA_CASA` de `lib/lugar-pedido.ts`; «Cambiar hora» ya está hecho en la rama local `visita-cambiar`) → porción C con los retoques de Auto (rama
-  local `porcion-c`: 0571, 0572, 0574-0578, 0580; Comida, Mercados y Tiendas cargadas y APAGADAS; los alérgenos se le sugieren al dueño y no salen hasta que él los marca) → C-b (impuesto por clase, y el 6 % escrito a mano en `Menu.tsx` y `Oficios.tsx`) →
+  su repaso 51150143205) → porción C **SERVIDA** (28a9a15d; dirigida 51170642020 con su repaso 51182192746; Comida, Mercados y Tiendas cargadas y APAGADAS hasta C-b; los alérgenos se le sugieren al dueño y no salen hasta que él los marca) → «salidas» B (0583; en construcción
+  en la rama local `salidas`, con «Cambiar hora» ya junta; espera a que «datos» de Productos esté en `main`: usa `VE_LA_CASA` de `lib/lugar-pedido.ts`) → C-b (impuesto por clase, y el 6 % escrito a mano en `Menu.tsx` y `Oficios.tsx`) →
   H-1a … H-8 (con la semana nueva, desde el 23 dic ~20:00 UTC). H-5: el momento del cobro de un plan es un dato. H-6 hereda el refresco y el sonido de Productos. El depósito cuando el cliente no aprueba nada ya está decidido (DS: vuelve lo que sobre) y se construye en H-1a. La subida A está servida (53dcbb3c) y su corrida de `main`, 51158736825, en verde.
 - **22 dic · carril Servicios (rama `claude/carril-servicios`; plan `docs/diseno/plan/carril-servicios.md`; migraciones 0600-0629, letras DK a DP):** **S-1** (Belleza cargada
   y APAGADA, con su motor de citas; 0600-0601) **SERVIDA** (36e57fcb; dirigida 51031061820). No pregunta por la salud de nadie: aviso fijo ES/EN. Lo que falta para encenderla, en LAUNCH.

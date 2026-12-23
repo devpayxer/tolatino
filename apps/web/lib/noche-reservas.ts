@@ -1,4 +1,5 @@
 import "server-only";
+import { VE_LA_CASA } from "./lugar-pedido";
 import { CONTROL_OK, CON_PRECIO_CATALOGO, DE_LA_OPERACION } from "./visible-publico";
 import { diasEspeciales, rangosDia } from "./dias-especiales";
 import { sinParte, textoParte, textoParteFuera } from "./partes-vivas";
@@ -42,7 +43,7 @@ type Svc = { id: string; k: "lista" | "mesa" | "vip"; name: Bi; desc: Bi; cents:
 /* C-0a · `op`: la solicitud ya hecha a la que el negocio le propone un cambio; su artículo se lee aunque hoy su control no lo deje salir (DE_LA_OPERACION). */
 async function servicio(c: Q, negocio: string, id: string, op: string | null = null): Promise<Svc | null> {
   return (await c.query<Svc>(
-    `select i.id::text, i.svc_kind as k, i.name, coalesce(i.descr, '{"es":"","en":""}'::jsonb) as desc, i.price_cents as cents, coalesce((i.svc_attrs->>'pax')::int, 10) as pax,
+    `select i.id::text, i.svc_kind as k, i.name, ('{"es":"","en":""}'::jsonb || coalesce(i.descr, '{}')) as desc, i.price_cents as cents, coalesce((i.svc_attrs->>'pax')::int, 10) as pax,
             greatest(1, coalesce((i.svc_attrs->>'tables')::int, 1)) as tables, case when i.is_free then 0 else coalesce(i.deposit_cents, 0) end as dep, i.is_free as gratis, coalesce((i.svc_attrs->>'hr')::boolean, false) as hr,
             (i.svc_attrs->>'until')::int as until, coalesce(i.svc_attrs->'inc', '[]'::jsonb) as inc, i.photos[1] as foto,
             coalesce((select array_agg(x::int) from jsonb_array_elements_text(coalesce(i.svc_attrs->'dows', '[]'::jsonb)) x), '{}') as dows
@@ -558,7 +559,7 @@ export async function nocheVista(userId: string, numero: string): Promise<NocheV
     dep: number; biz: string; nombre: string; phone: string | null; address: string | null; alConfirmar: boolean; foto: string | null; pst: string | null; amt: number | null; dev: number | null; marca: string | null; l4: string | null; resp: number | null }>({ usuario: userId },
     `select o.id::text, o.number as num, case when o.status = 'pending' and o.respond_by is not null then greatest(1, ceil(extract(epoch from o.respond_by - now()) / 60))::int end as resp, o.status, o.status_detail as detail, o.details as det, o.night_date::text as night, ${NOCHE_SQL("now()", "c.timezone")}::text as hoy,
             (extract(epoch from (now() at time zone c.timezone) - (o.night_date + time '12:00')) / 60)::int as "nowN", o.party_size as pax, o.customer_note as note, o.door_code as code,
-            o.deposit_cents as dep, b.id as biz, b.name as nombre, b.phone, case when b.works_from_home and o.status not in ('confirmed', 'done') then null else b.address end as address, (b.works_from_home and b.address is not null and o.status not in ('confirmed', 'done')) as "alConfirmar", (select m.url from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible' order by m.sort limit 1) as foto,
+            o.deposit_cents as dep, b.id as biz, b.name as nombre, b.phone, case when b.works_from_home and not ${VE_LA_CASA("o")} then null else b.address end as address, (b.works_from_home and b.address is not null and o.status not in ('confirmed', 'done')) as "alConfirmar", (select m.url from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible' order by m.sort limit 1) as foto,
             p.status as pst, p.amount_cents as amt, p.refunded_cents as dev, p.card_brand as marca, p.card_last4 as l4
        from operations o join businesses b on b.id = o.business_id join cities c on c.id = o.city_id left join payments p on p.operation_id = o.id and p.kind = 'deposit'
       where o.kind = 'night' and o.number = $1 and o.user_id = $2`, [numero, userId])).rows[0];

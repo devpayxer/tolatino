@@ -46,7 +46,7 @@ const casos = [
   [PC, 'ciudades: s.ciudadesRol }', 'ciudades: [] }', 'el permiso tx:aprobar y la ciudad de su rol'],
   [PC, '  if (await esSuNegocio(db(), s.id, o.bid)) return no(', '  if (false) return no(', 'nadie del equipo cancela un pedido suyo ni de su negocio'],
   [PC, 'action: "pedido.cancelar_equipo"', 'action: "otra.cosa"', 'lo del equipo queda en la auditoría'],
-  ['apps/web/app/panel/acciones-mercado.ts', '  if (!dueno && !a.partes.includes("pay")) return {', '  if (false) return {', 'mercCancelar: «ord» y además el dueño'],
+  ['apps/web/app/panel/acciones-mercado.ts', '  if (!dueno && !a.partes.includes("pay")) return {', '  if (false) return {', 'mercCancelarNegocio: «ord» y además el dueño'],
   ['apps/web/app/panel/acciones-cx-atajo.ts', null, '"use server";\nexport async function y() { return (await import("@/lib/pedido-cancelar")).cancelarAceptadoEquipo(null as never, null as never); }\n', 'cancelarAceptadoEquipo solo se llama desde las acciones del Super Admin'],
   // La base.
   [MIG, 'operation_id  bigint not null unique references operations (id)', 'operation_id  bigint not null references operations (id)', 'operation_id es único'],

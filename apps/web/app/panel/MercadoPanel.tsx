@@ -14,7 +14,7 @@ import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import type { FilaMerc, MercadoVista } from "@/lib/mercado";
 import type { AjustesPed } from "@/lib/pedidos";
 import { subirFoto } from "@/lib/subir-foto";
-import { mercCancelar, mercNoEntregado, mercNoHay, mercPaso, mercPesar } from "./acciones-mercado";
+import { mercCancelarNegocio, mercNoEntregado, mercNoHay, mercPaso, mercPesar } from "./acciones-mercado";
 import { avisoTarde, noEntregaBloques, puedeCerrar } from "./NoEntrega";
 import { MOTIVOS_CX_NEG, MOTIVO_CX_NEG_L, motivoCxNegTexto, OTRO_MAX, OTRO_MIN, type MotivoCxNeg } from "@/lib/pedido-cancelar-comun";
 import { repAsignar, repOfertaCancelar, repOfrecer, repRecogido } from "./acciones-repartidores";
@@ -100,7 +100,7 @@ function cancelarMerc(c: Ctx, x: MercadoVista): (Bloque | null)[] {
   out.push({ type: "note", tone: "danger", icon: "warning", t: partes });
   out.push({ type: "acts", items: [
     { l: E2("Sí, cancelar", "Yes, cancel"), v: "primary", icon: "close", off: c.pending || !h.m || !tOk,
-      onClick: () => c.run(() => mercCancelar(c.d.id, x.numero, h.m ?? "", h.t), (r: { devolucion?: DevCuenta }) => { const t = textoPanelCancelar(r?.devolucion); return `${E2("Pedido cancelado.", "Order cancelled.")} ${E2(t.es, t.en)}`; }, () => c.setUi({ [key]: null })) },
+      onClick: () => c.run(() => mercCancelarNegocio(c.d.id, x.numero, h.m ?? "", h.t), (r: { devolucion?: DevCuenta }) => { const t = textoPanelCancelar(r?.devolucion); return `${E2("Pedido cancelado.", "Order cancelled.")} ${E2(t.es, t.en)}`; }, () => c.setUi({ [key]: null })) },
     { l: E2("No, volver", "No, go back"), v: "ghost", off: c.pending, onClick: () => c.setUi({ [key]: null }) }] });
   return out;
 }
