@@ -19,14 +19,14 @@ export default async function Page() {
   const cfg = await valores("evt_revision_h", "evt_fotos_max");
   let orgs: VistaPub["orgs"] = [];
   if (u) {
-    const B = (await db().query<{ id: string; name: string; cat: string; addr: string | null; foto: string | null; pro: boolean; hoy: string; ciudad: string }>(
+    const B = (await db().query<{ id: string; name: string; cat: string; addr: string | null; foto: string | null; pro: boolean; hoy: string; tz: string; ciudad: string }>(
       `select b.id, b.name, b.category_id as cat, b.address as addr, coalesce(s.plan, 'free') = 'pro' as pro, c.name as ciudad,
-              to_char(now() at time zone c.timezone, 'YYYY-MM-DD') as hoy,
+              to_char(now() at time zone c.timezone, 'YYYY-MM-DD') as hoy, c.timezone as tz,
               (select x.url from media x where x.owner_kind = 'business' and x.owner_id = b.id and x.status = 'visible' order by x.sort limit 1) as foto
          from business_members m join businesses b on b.id = m.business_id join cities c on c.id = b.city_id left join business_stats_cache s on s.business_id = b.id
         where m.user_id = $1 and m.status = 'active' and b.status not in ('merged', 'closed') and (m.kind = 'owner' or 'evt' = any(m.panel_access) or 'all' = any(m.panel_access))
         order by (m.kind = 'owner') desc, b.created_at limit 12`, [u.id])).rows;
     orgs = await Promise.all(B.map(async (b) => ({ ...b, formatos: await formatosDe(b.cat), bloqueado: (await organizadorDe(b.id)).bloqueado })));
   }
-  return <Publicar v={{ lang, ciudad: loc.c.name, yo: !!u, orgs, revisionH: cfg.evt_revision_h }} />;
+  return <Publicar v={{ lang, ciudad: loc.c.name, tz: loc.c.tz, yo: !!u, orgs, revisionH: cfg.evt_revision_h }} />;
 }

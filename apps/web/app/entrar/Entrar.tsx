@@ -13,6 +13,7 @@ import { bvDatos, bvPaso } from "./acciones";
 import { HojaLlave } from "./HojaLlave";
 import { MAX_APELACION, MIN_APELACION } from "@/lib/moderacion-comun";
 import { dosIdiomas } from "@/lib/dos-idiomas";
+import { enviarJson } from "@/lib/enviar-json";
 import { fotoFondo } from "@tolatino/ui";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -35,10 +36,7 @@ const Clave = ({ children }: { children: ReactNode }) => (
   <span className="font-mono text-[10px] font-bold tracking-[0.14em] text-text-muted">{children}</span>
 );
 
-async function enviar(url: string, cuerpo: unknown) {
-  const r = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(cuerpo) });
-  return (await r.json()) as { ok: boolean; mensaje?: { es: string; en: string }; espera?: number } & Record<string, unknown>;
-}
+const enviar = (url: string, cuerpo: unknown) => enviarJson<{ mensaje?: { es: string; en: string }; espera?: number } & Record<string, unknown>>(url, cuerpo);
 
 export function Entrar({ inicial, destino = "/cuenta", lang0 = "es", bv, llaves = false }: { inicial: { paso: 1 | 2 | 3 | 7; telefono?: string }; destino?: string; lang0?: L; bv?: DatosBienvenida; llaves?: boolean }) {
   const router = useRouter();
@@ -104,7 +102,7 @@ export function Entrar({ inicial, destino = "/cuenta", lang0 = "es", bv, llaves 
     setPaso(2);
   }
 
-  const msg = (r: { mensaje?: { es: string; en: string } }) => setError(r.mensaje ? r.mensaje[lang] : E2("Algo falló.", "Something failed."));
+  const msg = (r: { mensaje?: { es: string; en: string }; sinRed?: boolean }) => setError(r.mensaje ? r.mensaje[lang] : r.sinRed ? E2("No se pudo. Revisa tu conexión.", "Could not do it. Check your connection.") : E2("Algo falló.", "Something failed."));
 
   async function pedir(reenvio = false) {
     setOcupado(true); setError(null); setApel(null); setApelNum(null);

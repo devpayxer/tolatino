@@ -12,7 +12,7 @@ de cada barbero) y **Tu cuenta de cobro** del barbero (`/cuenta/silla/{id}`). Ve
   desde su cuenta (sus datos y su banco los pone en Stripe; To'Latino no los ve). Al conectarla, al dueño le llega el
   aviso y la silla empieza a pedir el depósito que tiene puesto.
 - **Quién decide qué:** el dueño ajusta en su panel los precios, la agenda, si confirma al instante y el depósito de
-  cada silla («lo decide cada silla»); el barbero solo conecta su cuenta de cobro.
+  cada silla; el barbero solo conecta su cuenta de cobro.
 
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
@@ -36,8 +36,7 @@ de cada barbero) y **Tu cuenta de cobro** del barbero (`/cuenta/silla/{id}`). Ve
 - **Their payout account:** with rented chairs, the deposit for a barber's appointments goes to **their** bank, not the shop's. The owner, in Panel › Chairs,
   taps **Ask Kelvin to connect it**; Kelvin gets the notice and connects it from his account (he enters his details and bank in Stripe; To'Latino does not see
   them). When it is connected, the owner gets the notice and the chair starts asking for the deposit it has set.
-- **Who decides what:** the owner adjusts in their panel the prices, the schedule, whether it confirms instantly and the deposit of each chair («each chair
-  decides»); the barber only connects their payout account.
+- **Who decides what:** the owner adjusts in their panel the prices, the schedule, whether it confirms instantly and the deposit of each chair; the barber only connects their payout account.
 
 ### What happens in each case
 | Case | What happens |

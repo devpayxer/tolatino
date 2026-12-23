@@ -7,6 +7,7 @@ import { leerObjeto } from "./medios";
 import { revisarImagen } from "./moderacion-img";
 import { LIMITES, MAX_NOTA, REP, type Limite, type ReglaKey } from "./moderacion-comun";
 import { SANCIONES, type Sancion } from "./sanciones";
+import { fechaEn, ZONA_CASA } from "./zona";
 import { avisarOculto } from "./apelaciones";
 import { enteroONulo } from "./llave-sql";
 
@@ -31,7 +32,7 @@ const no = (es: string, en: string): { ok: false; msg: Bi } => ({ ok: false, msg
 const ID = /^\d{1,18}$/, UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 /* 11 dic (QA1) · Toda fecha de una sanción se escribe en el servidor con la zona de la ciudad de la persona (cities.timezone; sin ciudad, Nueva York): la misma en Publicar,
    en el hilo y en Mensajes, sin depender de la zona del navegador. */
-const fecha = (iso: string | null, es: boolean, tz = "America/New_York") => iso ? new Date(iso).toLocaleDateString(es ? "es-US" : "en-US", { day: "numeric", month: "long", timeZone: tz }) : "";
+const fecha = (iso: string | null, es: boolean, tz: string) => iso ? fechaEn(iso, es, tz, { day: "numeric", month: "long" }) : "";
 
 /* ── Reglas ── */
 export type Reglas = Record<ReglaKey, { on: boolean; p: Record<string, number> }>;
@@ -82,7 +83,7 @@ export async function efectoSancion(c: Q, userId: string): Promise<Efecto> {
                                           and (x.ends_at is null or x.ends_at > now()) and x.kind in ('mute7', 'nopub', 'susp14', 'ban') order by x.starts_at desc limit 1) s on true
       where u.id = $1`, [userId])).rows[0];
   const todo = SANCIONES.adv.puede, nada = SANCIONES.ban.puede;
-  if (!r) return { kind: null, hasta: null, motivo: null, sancionId: null, tz: "America/New_York", ...nada };
+  if (!r) return { kind: null, hasta: null, motivo: null, sancionId: null, tz: ZONA_CASA, ...nada };
   if (r.estado === "active") return { kind: null, hasta: null, motivo: null, sancionId: null, tz: r.tz, ...todo };
   if (r.estado === "muted") {
     const k: Sancion = r.kind === "nopub" ? "nopub" : "mute7";
