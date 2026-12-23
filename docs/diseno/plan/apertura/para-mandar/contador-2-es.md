@@ -78,7 +78,7 @@ El panel de administración muestra comisiones, boletos retenidos y devoluciones
 
 **Pregunta:** ¿Qué reportes necesita, con qué detalle y en qué formato?
 
-**Hoy:** Se ven en pantalla. El CSV de transacciones trae número, fecha, tipo, negocio, cliente, total y estado; no trae impuesto, comisión ni devoluciones.
+**Hoy:** Se ven en pantalla, y hay CSV de transacciones, de ingresos (comisiones y Pro) y de liquidaciones de boletos. El de transacciones trae número, fecha, tipo, negocio, cliente, total y estado; no trae impuesto, comisión ni devoluciones.
 
 **Según la respuesta:** Preparamos la exportación que pida.
 

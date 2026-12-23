@@ -50,7 +50,7 @@ Salones, fiestas, eventos privados en restaurantes y mesas de noche piden un dep
 
 **Pregunta:** ¿Hasta cuánto puede quedarse el negocio si el cliente cancela o no llega? ¿Qué hay que decir antes, y qué pasa con la lluvia, el viento o una alerta oficial? ¿Puede perder el depósito quien no trae identificación? ¿Es válida la regla de 72 horas de hoy?
 
-**Hoy:** En pruebas funcionan cuatro. Citas: gratis hasta 2, 4, 12, 24 o 72 horas antes; quien no llega pierde el depósito. Fiestas: el negocio fija el plazo, de 1 a 90 días (30 si no lo cambia). Evento privado en un restaurante: gratis hasta 72 horas antes. Mesas de noche: con depósito, gratis hasta las 6 PM de esa noche o hasta 2 horas antes si se llega antes de las 8 PM; después se lo queda el local. Las mesas de restaurante no piden depósito. Si cancela el negocio, vuelve todo. Tres políticas fijas para fiestas (7, 30 y 60 días) y una garantía de hasta $25 por persona en mesas están planeadas.
+**Hoy:** En pruebas funcionan cinco. Citas: gratis hasta 2, 4, 12, 24 o 72 horas antes; quien no llega pierde el depósito. Fiestas: el negocio fija el plazo, de 1 a 90 días (30 si no lo cambia). Evento privado en un restaurante: gratis hasta 72 horas antes. Mesas de noche: con depósito, gratis hasta las 6 PM de esa noche o hasta 2 horas antes si se llega antes de las 8 PM; después se lo queda el local. Las mesas de restaurante no piden depósito. Viajes: gratis hasta 24 horas antes; después, si ya está confirmado, se cobra la mitad del total. Si cancela el negocio, vuelve todo. Tres políticas fijas para fiestas (7, 30 y 60 días) y una garantía de hasta $25 por persona en mesas están planeadas.
 
 **Según la respuesta:** Encendemos lo permitido, por estado. Sin regla, vale la política más suave.
 
@@ -120,7 +120,7 @@ Los vecinos ganan monedas por participar y las cambian por cupones de negocios.
 
 **Pregunta:** ¿Son tarjeta de regalo, sorteo o dinero no reclamado? ¿Qué debe decir el texto?
 
-**Hoy:** No se compran, no se venden, no se cambian por dinero y no vencen.
+**Hoy:** No se compran, no se venden, no se cambian por dinero y no vencen. El código de un cupón canjeado sí vence; si no se usa, se devuelven las monedas.
 
 **Según la respuesta:** Ajustamos el texto. Si es un problema, las monedas se quedan apagadas al abrir.
 
@@ -144,7 +144,7 @@ Los consultorios reciben citas por la app. La app no cobra la cita ni guarda exp
 
 **Hoy:** El motivo se guarda como clave y la nota se cifra y se borra a los 30 días. La cita por video funciona en pruebas, en salud y en servicios profesionales, y la app no manda el enlace. Las consultas por video que sugiere el catálogo de salud están apagadas.
 
-**Según la respuesta:** Firmamos los contratos que pida o quitamos datos. 49 servicios por video esperan. Salud no se enciende sin (a) y (b).
+**Según la respuesta:** Firmamos los contratos que pida o quitamos datos. 49 servicios esperan: 37 consultas por video y 12 de psiquiatría y adicciones. Salud no se enciende sin (a) y (b).
 
 ### 33. Niños: cuidado, reportes y transporte
 
@@ -194,7 +194,7 @@ En la comunidad se confunde «notario» con abogado. Hay negocios e iglesias que
 
 **Hoy:** En pruebas, las iglesias pueden ofrecer orientación y clases sin sello; llenar formularios con un representante acreditado está apagado entre los servicios sugeridos. Los servicios de abogados y la traducción de documentos están activos. Un negocio también puede escribir a mano lo que ofrece; hoy no lo frenamos. La app no pide estatus.
 
-**Según la respuesta:** 26 servicios esperan. Lo no permitido queda apagado para siempre.
+**Según la respuesta:** 21 servicios esperan. Lo no permitido queda apagado para siempre.
 
 ### 38. Dinero: préstamos, remesas, crédito, seguros y fianzas
 
@@ -212,7 +212,7 @@ Hay vans entre ciudades, aeropuerto, party bus, mudanzas, grúas y cajas a otros
 
 **Pregunta:** (a) ¿Necesita To'Latino registro propio de intermediario por cobrar mudanzas, carga y cajas? (b) ¿Es correcta la lista de permisos por servicio (dentro del estado, entre estados, por barco, por avión)? (c) ¿Un precio cerrado con fotos vale como estimado escrito de mudanza? (d) ¿Enseñar un «valor declarado» es vender seguro? (e) ¿Qué se exige sobre silla de ruedas, animales de servicio y choferes de niños o pacientes? (f) ¿Qué registro, licencia y seguro necesita quien transporta trabajadores agrícolas o maneja el carro del cliente?
 
-**Hoy:** Sin el permiso comprobado no se reserva en la app. Trabajadores agrícolas y conductor designado están apagados.
+**Hoy:** Sin el permiso comprobado no se reserva en la app. El permiso depende del tipo de negocio, no de cada servicio. Los servicios sugeridos de trabajadores agrícolas y conductor designado están apagados; un negocio todavía puede escribirlos a mano.
 
 **Según la respuesta:** Corregimos los permisos en la app. Sin (a), mudanzas y cajas salen solo con teléfono. 14 servicios esperan (f).
 
@@ -224,7 +224,7 @@ Salones y profesionales ofrecen láser, peelings, equipos corporales, blanqueami
 
 **Hoy:** Los servicios sugeridos de este grupo están apagados. El negocio sí puede tener su página y escribir a mano lo que ofrece; hoy no lo frenamos. Entre los sugeridos, tatuajes y perforaciones son solo para mayores de 18.
 
-**Según la respuesta:** 65 servicios esperan, sin contar la barbería a domicilio.
+**Según la respuesta:** 63 servicios esperan, sin contar la barbería a domicilio.
 
 ### 41. Tabaco, vape y hookah
 
@@ -242,7 +242,7 @@ Hay cursos de belleza, inglés, manejo y oficios. El alumno paga matrícula, por
 
 **Pregunta:** ¿Qué devolución exige Pensilvania a una escuela privada de oficio si el alumno se retira? ¿Un curso largo en cuotas es crédito aunque no tenga intereses?
 
-**Hoy:** En pruebas, la app cobra solo la matrícula, que se devuelve si el alumno cancela antes de empezar, y muestra un plan sin intereses que se paga en la escuela. Cobrar cuotas en la app no está construido. No encontramos la regla de Pensilvania.
+**Hoy:** En pruebas, la app cobra solo la matrícula, que se devuelve si el alumno cancela antes de empezar (después se la queda la escuela), y muestra un plan sin intereses que se paga en la escuela. Cobrar cuotas en la app no está construido. No encontramos la regla de Pensilvania.
 
 **Según la respuesta:** Construimos la regla. Sin ella, haremos que una escuela de oficio regulada no cobre matrícula en la app.
 
@@ -252,7 +252,7 @@ Hay laboratorios, asesores de alimentación y botánicas.
 
 **Pregunta:** ¿Se pueden ofrecer pruebas sin orden médica? ¿Quién puede dar consultas de nutrición y con qué nombre? ¿Qué puede decir una botánica de sus hierbas?
 
-**Hoy:** En pruebas, la botánica ya muestra casi todos sus productos sugeridos; eucalipto y ruda están apagados. Un laboratorio puede tener su página y escribir a mano sus servicios. Los productos sugeridos con receta están apagados.
+**Hoy:** En pruebas, la botánica ya muestra casi todos sus productos sugeridos; eucalipto y ruda están apagados. Un laboratorio puede tener su página y escribir a mano sus servicios. Todavía no hay productos sugeridos con receta.
 
 **Según la respuesta:** 14 servicios esperan. Los textos salen sin promesas de salud.
 
@@ -332,8 +332,9 @@ Para entrar a la Comunidad aceptas estas reglas y nos dices que tienes 18 años 
 
 ### Cómo se cuidan
 - **Reportar:** cualquier vecino reporta una publicación, un comentario, un perfil o una conversación. Lo reportado deja de verse para quien
-  lo reportó y una persona del equipo lo revisa en 48 horas. Nadie sabe quién reportó.
-- **Lo que revisan las reglas automáticas:** textos repetidos, palabras de odio o de estafa y señales de dónde vive alguien: los marcan
+  lo reportó y una persona del equipo lo revisa en 48 horas. La persona reportada no sabe quién fue.
+- **Lo que revisan las reglas automáticas:** textos repetidos, palabras de odio, de estafa o de inmigración, señales de dónde vive alguien o placas, y frases de
+  que alguien puede hacerse daño: los marcan
   para que una persona decida. Una foto sí puede quedar retenida o rechazada sola, y puedes pedir que la revise una persona. Los teléfonos, correos y números privados no se publican: se frenan al escribir.
 - **Auto-ocultar:** si cinco personas distintas reportan una publicación o un comentario en 24 horas, se oculta mientras lo revisamos, con aviso a
   quien lo publicó. Un vecino de más rango cuenta por tres y las cuentas recién creadas no cuentan. Una foto pública se oculta con tres reportes.
@@ -347,7 +348,8 @@ Para entrar a la Comunidad aceptas estas reglas y nos dices que tienes 18 años 
   nunca quien lo decidió, y te contestamos en 72 horas. Esa respuesta es final.
 
 ### Si alguien está en peligro
-Si es una emergencia, llama al 911. Si alguien escribe que piensa hacerse daño, le mostramos la línea 988 (llamada o texto, también en español).
+Si es una emergencia, llama al 911. Si en una publicación, un comentario o un mensaje a un vecino detectamos que alguien piensa hacerse daño,
+le mostramos la línea 988 (llamada o texto, también en español).
 
 ### Lo que publicas y la ley
 Lo que publica cada vecino es de quien lo publica. To'Latino lo modera con estas reglas y puede ocultarlo, pero no lo escribe y una persona no
@@ -360,7 +362,7 @@ _Borrador del 23 de diciembre de 2026, pendiente de revisión legal._
 Lo que hacemos y lo que te pedimos para que todo salga bien.
 
 ### Lo que cambió
-- Corregido (23 dic): el pago queda registrado; el dinero no se retiene hasta que el negocio cumple.
+- Corregido (23 dic): no todo pago se retiene hasta que el negocio cumple; cuándo se cobra depende de cada compra.
 - Primera versión: pagar dentro de To'Latino, lo que nunca se comparte y qué hacer si algo no está bien.
 
 ### Paga dentro de To'Latino
@@ -370,7 +372,7 @@ revisar ni devolver.
 
 ### Nunca compartas
 - El código que te llega por mensaje de texto. To'Latino nunca te lo pide por teléfono, por mensaje ni por El Compa.
-- Números de tarjeta, contraseñas o tu número de seguro social en un mensaje. El Compa los tapa si los escribes.
+- Números de tarjeta, contraseñas o tu número de seguro social en un mensaje. El Compa los tapa cuando los reconoce.
 
 ### Tu cuenta
 - Entras con un código de un uso que vence en 10 minutos, o con tu llave de acceso.
@@ -378,20 +380,22 @@ revisar ni devolver.
 - Si alguien entró a tu cuenta, escríbenos en Soporte.
 
 ### Si algo no está bien
-- Reporta la publicación, el comentario, el perfil o el negocio. El equipo lo revisa y te avisa qué se hizo.
+- Reporta la publicación, el comentario o el perfil; si es un negocio, escríbenos en Soporte. El equipo lo revisa. Si
+  reportaste una publicación o un comentario, te avisamos qué se decidió.
 - Si es una emergencia, llama al 911. To'Latino no es un servicio de emergencias.
 
 ### Cómo cuidamos To'Latino
-Todo viaja cifrado. Lo más delicado se guarda cifrado. El equipo ve solo lo que su rol permite y lo que abre queda anotado. Revisamos la
+Todo viaja cifrado. Lo más delicado se guarda cifrado. El equipo ve solo lo que su rol permite; sus decisiones y las lecturas más delicadas quedan anotadas. Revisamos la
 seguridad cada vez que cambiamos algo que toca cuentas, dinero o datos personales.
 
 ## Derechos de autor (DMCA)
 
-_Borrador del 14 de noviembre de 2026, pendiente de revisión legal._
+_Borrador del 23 de diciembre de 2026, pendiente de revisión legal._
 
 Qué hacer si algo publicado en To'Latino usa tu obra (una foto, un texto, un logo) sin tu permiso, y qué hacer si quitaron algo tuyo por error.
 
 ### Lo que cambió
+- Corregido (23 dic): cómo se manda el aviso por Soporte y cómo se entera quien lo publicó.
 - Primera versión: cómo pedir que se quite algo y cómo responder si quitaron lo tuyo.
 
 ### Si alguien usa tu obra sin permiso
@@ -405,11 +409,12 @@ Mándanos un aviso con:
 6. Tu firma (puede ser tu nombre escrito).
 
 **Dónde se manda:** [pendiente: el agente designado de To'Latino registrado en la Oficina de Derechos de Autor de EE. UU., con su dirección y su
-correo.] Mientras no esté registrado, escríbenos en Soporte con «Derechos de autor» en el asunto.
+correo.] Mientras no esté registrado, entra con tu teléfono, escríbenos en
+Soporte con el tema «Un negocio o una reseña» y empieza tu mensaje con «Derechos de autor».
 
 ### Lo que hacemos
-Revisamos el aviso. Si está completo, ocultamos lo señalado y le avisamos a quien lo publicó, con el motivo y con lo que puede hacer. Nada se
-borra: queda oculto.
+Revisamos el aviso. Si está completo, ocultamos lo señalado y anotamos el motivo. Quien lo publicó lo ve en un aviso o en el panel de su
+negocio, y puede contestar. Nada se borra: queda oculto.
 
 ### Si quitaron algo tuyo por error
 Puedes mandar una contranotificación con:
@@ -445,37 +450,42 @@ Dónde usa To'Latino inteligencia artificial, qué ve, quién la revisa y dónde
 
 ### Qué ve y adónde va
 - Ve tu nombre de pila, tu idioma, tu ciudad y tus operaciones recientes. No ve datos de otras personas, tus mensajes con otros vecinos, tu
-  teléfono, tu dirección, tu tarjeta, tus citas de salud ni los datos de tus niños.
+  teléfono, tu dirección, tu tarjeta, tus citas de salud ni los datos de tus niños. En el panel ve el nombre del negocio, tu rol y sus cifras,
+  sin datos de clientes.
 - Antes de guardarse y antes de pasar a la IA, se tapan los números de tarjeta, los códigos de seguridad, el seguro social, el número A de
   inmigración, los códigos de verificación, las contraseñas y las cuentas de banco. Lo demás que escribas (un nombre, un teléfono, una
-  dirección) no se tapa.
+  dirección) no se tapa. El tapado es automático y puede fallar: no escribas esos datos.
 - El texto, ya tapado, lo procesa un proveedor de IA (Anthropic) en EE. UU. para contestarte. To'Latino no lo usa para anuncios.
-- Las conversaciones se guardan 12 meses. Solo las lee el equipo con permiso, y cada vez queda anotado quién y cuándo. El negocio nunca las ve.
+- El texto de una conversación cerrada se borra a los 12 meses. Solo el equipo con permiso abre una conversación, y queda anotado quién y
+  cuándo; lo que pasa a Soporte se ve en tu caso. El negocio no ve tus conversaciones con El Compa. Cuando El Compa contesta por un negocio, ese
+  negocio sí ve tu pregunta y la respuesta.
 
 ### Los negocios
 - **Respuestas automáticas** (Pro): fuera de su horario, si no contesta en unos minutos, o siempre (lo elige el negocio), El Compa puede
   contestar a sus clientes con lo que dice su página y una nota del dueño. Empieza
-  diciendo que es el asistente de IA del negocio, nunca promete por el negocio y le pasa lo que no sabe. Para contestar, el mensaje del
-  cliente y la página del negocio pasan por el mismo proveedor de IA. Viene apagado; lo enciende el negocio.
-- **Sugerir respuesta:** el negocio puede pedirle un borrador; el borrador no sale solo, lo envía una persona del negocio.
+  diciendo que es el asistente de IA del negocio, nunca promete por el negocio y le pasa lo que no sabe. Para contestar, los últimos
+  mensajes de esa conversación, la página del negocio y la nota del dueño pasan por el mismo proveedor de IA. Viene apagado; lo enciende el negocio.
+- **Sugerir respuesta:** el negocio puede pedirle un borrador; el borrador no sale solo, lo envía una persona del negocio. Para
+  escribirlo, los últimos mensajes de esa conversación y la página del negocio van al mismo proveedor.
 
 ### Soporte
 El equipo puede pedirle a El Compa un borrador de respuesta para tu caso. El borrador nunca te llega solo: una persona del equipo lo lee, lo
-corrige y te lo envía con su nombre. Nunca devuelve dinero ni decide tu caso. Para el borrador, tu caso (tapado y sin teléfonos ni correos) va
+corrige si hace falta y te lo envía con su nombre. Nunca devuelve dinero ni decide tu caso. Para el borrador, tu caso (tapado y sin teléfonos ni correos) va
 al mismo proveedor de IA.
 
 ### Lo que corre en servidores de To'Latino
 - **Ver traducción** usa un traductor propio que corre en servidores de To'Latino. No manda tu texto a otra empresa.
 - **La primera revisión de las fotos** (las de la Comunidad, los negocios y Mensajes) usa un modelo propio, en servidores de To'Latino; mide
-  desnudez y deja que decida otra capa o una persona.
+  desnudez. En los casos claros publica o rechaza por sí solo; en los dudosos decide otra capa o una persona.
 
 ### La segunda opinión sobre las fotos públicas
 - Si el modelo propio duda de una foto que se va a ver en público (o, mientras esté apagado o no responda, de cualquier foto pública nueva), una
   versión reducida de la foto (hasta 640 píxeles por lado, sin los datos de la cámara) va a un proveedor de IA (Anthropic) en EE. UU., con una
   pauta fija, para que diga si se publica o no y, si no, por qué motivo. No se le manda quién la subió, ni su negocio, ni su ciudad. No se
   difuminan caras ni textos.
-- Si el proveedor no responde, la foto queda en revisión: nunca se publica «por si acaso». Un negocio verificado con historial limpio publica
-  sus fotos dudosas sin esta segunda opinión.
+- Si el proveedor no responde, la foto queda en revisión: nunca se publica «por si acaso». Quien administra un negocio verificado y tiene
+  historial limpio puede publicar fotos dudosas sin esta segunda opinión.
+- También se manda una foto pública que se oculta por reportes.
 - Las fotos privadas (Mensajes, ayuda, entrega, reclamos, citas, solicitudes, viajes) no se mandan a ese proveedor.
 - [pendiente: cuánto tiempo conserva el proveedor lo que recibe y si se contrata retención cero, con el abogado.]
 
@@ -484,7 +494,7 @@ al mismo proveedor de IA.
   perfil lo dice: no son vecinos; publican y responden con ayuda automática para que el barrio converse.
 - Publican cosas de la propia app (un negocio nuevo, empleos, eventos, la pregunta del día) y pueden contestar una publicación que lleva un
   rato sin respuesta de una persona. No contestan en temas delicados (emergencias, salud, consultas legales o de inmigración, menores).
-- Para escribir una respuesta, el texto de la publicación, ya tapado (sin teléfonos, correos ni direcciones), lo procesa un proveedor de IA
+- Para escribir una respuesta, el texto de la publicación o del comentario, con lo delicado tapado como arriba, lo procesa un proveedor de IA
   (Anthropic) en EE. UU. No se le manda quién la escribió.
 - Dos anfitriones (Yadira, noticias; Rafelito, deportes) comparten notas de medios de República Dominicana y de otros países latinos. Cada nota
   lleva el **nombre del medio y el enlace a su fuente**; nunca copia el artículo ni inventa una noticia. El resumen de dos o tres líneas se hace
@@ -520,7 +530,7 @@ Todas son propias (solo las lee To'Latino) y ninguna sirve para anuncios.
 | `tl_s` | Tu sesión: que sigas dentro de tu cuenta. | 180 días, o hasta que salgas. |
 | `tl_dev` | Un número al azar de este navegador, para nuestra analítica propia y para frenar el abuso. No dice quién eres. | 5 años. |
 | `tl_lang` | Tu idioma (español o inglés). | 1 año. |
-| `tl_loc` | La ciudad que estás viendo y desde dónde se mide lo cercano. Si tocaste «Usar mi ubicación», ese punto queda solo aquí, en tu navegador. | 1 año. |
+| `tl_loc` | La ciudad que estás viendo y desde dónde se mide lo cercano. Si tocaste «Usar mi ubicación», ese punto se guarda en esta cookie, no en tu cuenta. | 1 año. |
 | `tl_bk` | La llave para abrir tus boletos sin señal. Solo existe en Mis boletos. | 180 días, o hasta que salgas. |
 | `tl_ref` | El código de la invitación con la que llegaste, hasta que creas tu cuenta. | 30 días. |
 | `tl_src` | El código QR de To'Latino que abriste, para anotar de cuál llegaste si te apuntas a la lista de espera. | 30 días. |
@@ -530,7 +540,8 @@ El equipo de To'Latino tiene además una cookie en su panel de administración (
 
 ### Lo que se guarda en tu navegador
 Además de las cookies, To'Latino guarda en tu navegador cosas que te ahorran pasos: tu carrito, el borrador de «Publica tu negocio» y tus
-boletos para entrar sin señal. Se quedan en tu teléfono o tu computadora y no se mandan a nadie.
+boletos para entrar sin señal. También tus búsquedas recientes. Se guardan en tu teléfono o tu computadora; el borrador de tu
+negocio se guarda además en To'Latino.
 
 ### Otras empresas en tu navegador
 To'Latino no carga publicidad ni herramientas de seguimiento de otras empresas. Lo que sí carga tu navegador de otras empresas: en la pantalla de
@@ -546,28 +557,29 @@ To'Latino vuelve al español y a la ciudad de siempre.
 
 ## Accesibilidad
 
-_Borrador del 14 de noviembre de 2026, pendiente de revisión legal._
+_Borrador del 23 de diciembre de 2026, pendiente de revisión legal._
 
 Queremos que To'Latino se use bien con cualquier teléfono, vista o manera de navegar: con el dedo, con un teclado, con el lector de pantalla o con la letra grande.
 
 ### Lo que cambió
+- Corregido (23 dic): qué revisamos hoy de forma automática y qué falta.
 - Primera versión de la declaración de accesibilidad.
 
 ### A qué apuntamos
-Apuntamos a las pautas WCAG 2.2 nivel AA, el estándar internacional de accesibilidad web, y las revisamos de forma automática cada vez que
-cambiamos algo. Esto vale para la web y para las cuatro apps (To'Latino, Negocios, Repartidor y Puerta).
+Apuntamos a las pautas WCAG 2.2 nivel AA, el estándar internacional de accesibilidad web, en la web y en las cuatro apps (To'Latino, Negocios,
+Repartidor y Puerta). Revisamos de forma automática las pantallas principales de la web.
 
 ### Lo que ya cuidamos
-- Todo se puede hacer con el teclado: pedir, reservar, comprar boletos, publicar un negocio.
-- Todo botón tiene nombre para el lector de pantalla (VoiceOver en iPhone, TalkBack en Android).
+- Pedir, reservar, comprar boletos y publicar un negocio se pueden hacer con el teclado.
+- Ponemos nombre a los botones para el lector de pantalla (VoiceOver en iPhone, TalkBack en Android).
 - Se ve dónde estás: el elemento activo tiene un contorno visible.
-- Los errores se anuncian al lector de pantalla.
+- En los formularios principales, los errores se anuncian al lector de pantalla.
 - Español e inglés en cada pantalla.
-- To'Latino respeta el tamaño de letra de tu teléfono.
+- En Mi cuenta › Ajustes puedes activar «Letra más grande», y en el navegador puedes ampliar la página.
 
 ### Lo que todavía mejoramos
-Algunos textos en gris claro no tienen todavía el contraste que piden las pautas, y algunos controles miden menos de lo recomendado para el
-dedo. Los estamos corrigiendo. Si algo no lo puedes usar, avísanos.
+No hemos revisado todas las pantallas. En las principales exigimos el contraste AA y, en el teléfono, controles de 44 píxeles; en otras puede
+haber fallos. Las apps todavía no siguen el tamaño de letra de tu teléfono. Si algo no lo puedes usar, avísanos.
 
 ### Cómo avisarnos
 Escríbenos en Soporte y dinos qué intentabas hacer y con qué herramienta (lector de pantalla, teclado, control por voz). Lo
@@ -575,11 +587,12 @@ tratamos como un error y te contestamos.
 
 ## Cómo verificamos un negocio
 
-_Borrador del 14 de noviembre de 2026, pendiente de revisión legal._
+_Borrador del 23 de diciembre de 2026, pendiente de revisión legal._
 
 El sello de verificación y las licencias verificadas los da el equipo de To'Latino después de revisar. No se compran.
 
 ### Lo que cambió
+- Corregido (23 dic): qué no pedimos para el sello y las licencias, y cómo avisar de un negocio.
 - Primera versión: qué revisamos para el sello y para cada licencia, y lo que nunca pedimos.
 
 ### El sello de verificación
@@ -590,7 +603,7 @@ El negocio lo pide desde su panel. Una persona del equipo revisa tres cosas ante
 - Que la página dice lo que el negocio de verdad hace.
 
 Si falta algo, le pedimos un dato más; si no se aprueba, le decimos por qué y puede volver a pedirlo. El equipo puede quitar el sello si algo
-deja de ser cierto, y el negocio recibe el aviso.
+deja de ser cierto, y el negocio lo ve en su panel.
 
 ### Las licencias
 - Cuando un trabajo pide licencia, la página del negocio muestra cuál es, quién la emitió, su número y lo que esa licencia permite y no
@@ -600,34 +613,35 @@ deja de ser cierto, y el negocio recibe el aviso.
 - El enlace al registro oficial sale de la lista de To'Latino, nunca de lo que escribe el negocio, para que la revises tú mismo.
 
 ### Lo que nunca pedimos
-Ni documentos de identidad personales ni estatus migratorio. Ni al negocio ni a ti.
+Para el sello y las licencias del negocio no pedimos documentos de identidad personales ni estatus migratorio.
 
 ### Lo que el sello no dice
 El sello dice que el negocio existe y que quien lo maneja lo representa. No es una garantía del resultado de un servicio. Si algo no está
-bien, reporta el negocio o abre «Ayuda» en tu pedido o tu cita.
+bien, escríbenos en Soporte o abre «Ayuda» en tu pedido o tu cita.
 
 ## Cómo funcionan los votos
 
-_Borrador del 14 de noviembre de 2026, pendiente de revisión legal._
+_Borrador del 23 de diciembre de 2026, pendiente de revisión legal._
 
 En la Comunidad, lo más útil sube con los votos de los vecinos. Nadie paga por salir arriba.
 
 ### Lo que cambió
+- Corregido (23 dic): qué se vota en contra, qué sale arriba sin votos y las cuentas del mismo aparato.
 - Primera versión: cómo cuentan los votos, las encuestas y lo que no se puede hacer.
 
 ### Cómo se vota
-- Las publicaciones y los comentarios tienen votos; a las respuestas se les vota solo a favor.
-- Un voto por persona en cada publicación y cada comentario. El mismo toque lo quita; el otro lo cambia.
+- Las publicaciones se votan a favor o en contra; los comentarios y las respuestas, solo a favor.
+- Un voto por persona en cada publicación y cada comentario. El mismo toque lo quita; en una publicación, el otro lo cambia.
 - Lo tuyo no lo votas tú: lo votan los demás.
 
 ### Qué ordena
 - El muro y los hilos se ordenan por los más votados (y recientes), o por lo más nuevo si lo eliges.
 - Si quien preguntó marca «Me sirvió», esa respuesta sale arriba. Si nadie la marcó, la más votada (con 5 votos o más) sale arriba.
-- La única publicación que sale arriba sin votos es la de la cuenta oficial de To'Latino de tu ciudad, fijada y marcada como oficial.
+- Sin votos solo suben la publicación que fija el equipo, marcada como fijada, y, para ti, lo que acabas de publicar.
 - Los votos ordenan; no ocultan nada. Lo que se oculta es por las Reglas de la Comunidad, con aviso y apelación.
 
 ### Un teléfono, un voto
-Si votas desde el mismo teléfono con otra cuenta, el voto queda guardado pero no cuenta ni mueve el orden. Votar con varias cuentas o pagar
+En publicaciones y comentarios, si reconocemos que dos cuentas votan desde el mismo aparato, cuenta un solo voto. Votar con varias cuentas o pagar
 por votos rompe las reglas.
 
 ### Encuestas
@@ -639,11 +653,12 @@ vuelven.
 
 ## Vivienda justa
 
-_Borrador del 14 de noviembre de 2026, pendiente de revisión legal._
+_Borrador del 23 de diciembre de 2026, pendiente de revisión legal._
 
 Una propiedad en To'Latino se anuncia por lo que es, nunca por quién puede vivir en ella. Igualdad de oportunidad en la vivienda.
 
 ### Lo que cambió
+- Corregido (23 dic): cómo avisar de una propiedad.
 - Primera versión: lo que no se puede anunciar, cómo lo revisa To'Latino y las excepciones.
 
 ### Lo que dice la ley
@@ -671,21 +686,22 @@ Solo con la declaración de la excepción que permite la ley; abre un caso que r
 To'Latino; si no se confirma, la propiedad queda oculta con el motivo.
 
 ### Si ves algo que no está bien
-Reporta la propiedad o escríbenos en Soporte. [pendiente: a dónde quejarse ante el gobierno (HUD y la oficina del estado), a
+Escríbenos en Soporte, con el tema «Un negocio o una reseña», y dinos cuál es la propiedad. [pendiente: a dónde quejarse ante el gobierno (HUD y la oficina del estado), a
 confirmar con el abogado.]
 
 ## Lo que aplica en Pennsylvania: Vivienda justa
 
-_Borrador del 14 de noviembre de 2026, pendiente de revisión legal._
+_Borrador del 23 de diciembre de 2026, pendiente de revisión legal._
 
 En Pennsylvania, además de la ley federal, aplica la Ley de Relaciones Humanas de Pennsylvania (Pennsylvania Human Relations Act).
 
 ### Lo que cambió
+- Corregido (23 dic): qué frena To'Latino al guardar una propiedad.
 - Primera versión de la adenda de Pennsylvania.
 
 ### Lo que protege además
-Entre otras cosas, la ascendencia, la edad y el uso de animales guía o de apoyo. To'Latino ya no deja anunciar una propiedad que prefiera o
-excluya a alguien por eso. [pendiente: la lista exacta del estado y las ordenanzas de cada ciudad, a confirmar con el abogado.]
+Entre otras cosas, la ascendencia, la edad y el uso de animales guía o de apoyo. Al guardar una
+propiedad, To'Latino frena las frases más comunes que excluyen. [pendiente: la lista exacta del estado y las ordenanzas de cada ciudad, a confirmar con el abogado.]
 
 ### A dónde quejarse en el estado
 La Comisión de Relaciones Humanas de Pennsylvania (Pennsylvania Human Relations Commission) recibe quejas de discriminación en la vivienda.
@@ -704,8 +720,8 @@ Copia del 23 de diciembre de 2026 de la ayuda pública. Las Reglas de la Comunid
   - Lo que reportas **deja de verse solo para ti**. Los demás lo siguen viendo mientras una persona de To'Latino decide.
   - Si reportas **a una persona** (desde su perfil), dejas de ver lo que publica (queda silenciada para ti; lo puedes deshacer en Mi
     cuenta › Vecinos).
-  - **Nadie sabe que fuiste tú.** Cuando decidimos, te llega «Revisamos tu reporte» con el resultado.
-- **Cuando To'Latino oculta algo tuyo** (publicación, comentario, mensaje o foto) o **te sanciona**, te llega un aviso con **el motivo**
+  - **La persona reportada nunca sabe que fuiste tú.** Si reportaste una publicación o un comentario, al decidir te llega «Revisamos tu reporte» con el resultado.
+- **Cuando To'Latino oculta algo tuyo** (publicación, comentario, mensaje o foto de la Comunidad) o **te sanciona**, te llega un aviso con **el motivo**
   («Ocultamos tu comentario: …») y **Apelar**. Lo oculto lo sigues viendo tú, con el motivo. Nada se borra.
 - **Apelar:** desde el aviso o Mi cuenta › Avisos de moderación. Escribe por qué crees que es un error (**20 a 500 letras**) → «Recibimos
   tu apelación. Te respondemos en 72 h.». La revisa **otra persona del equipo, nunca quien lo decidió**. Se apela **una vez** y hasta **14
@@ -716,14 +732,14 @@ Copia del 23 de diciembre de 2026 de la ayuda pública. Las Reglas de la Comunid
   - Bloquear publicación 30 días: no publicas; sí comentas, votas, escribes mensajes y lees.
   - Suspensión 14 días y baneo: no entras a To'Latino.
   Publicar (y el hilo y Mensajes) te dice **hasta cuándo y por qué**, con «Ver y apelar».
-- **Lo que las reglas revisan solas** (marcan para que una persona decida; nunca ocultan solas): textos muy parecidos repetidos (3 en 24 h),
+- **Lo que las reglas revisan solas** (en textos, marcan para que una persona decida; las fotos sí pueden quedar retenidas o rechazadas solas): textos muy parecidos repetidos (3 en 24 h),
   palabras de odio, de estafa o de inmigración, señales de dónde vive alguien o placas, y fotos (un modelo propio revisa desnudez antes de
   que la foto se vea y, si duda, una segunda opinión de un proveedor de IA). Los **teléfonos, correos y números privados** nunca se guardan: se rechazan al escribir.
-- **Auto-ocultar:** si **5 personas distintas** (de teléfonos distintos y con cuentas de más de 3 días) reportan lo mismo en 24 h, se oculta
+- **Auto-ocultar:** si **5 personas distintas** (sin compartir aparato y con cuentas de más de 3 días) reportan lo mismo en 24 h, se oculta
   mientras lo revisamos, con aviso y Apelar. Varias cuentas desde un mismo teléfono cuentan como una sola persona.
 - **Límites del día** (iguales para todos, el día de tu ciudad): 10 publicaciones, 100 comentarios, 500 votos, 10 conversaciones nuevas y
   20 reportes; la mitad el primer día de tu cuenta. Al llegar, te decimos cuál y que vuelvas mañana.
-- **Si escribes que piensas hacerte daño**, te mostramos la línea del **988** (llamada o texto, también en español). Si es una emergencia,
+- **Si escribes en una publicación, un comentario o un mensaje a un vecino que piensas hacerte daño**, te mostramos la línea del **988** (llamada o texto, también en español). Si es una emergencia,
   **911**.
 
 ### Qué pasa en cada caso
@@ -734,7 +750,7 @@ Copia del 23 de diciembre de 2026 de la ayuda pública. Las Reglas de la Comunid
 - **Se me pasaron los días para apelar** (14 de fábrica; el aviso dice hasta cuándo): ya no se puede apelar desde la app; escribe a Soporte.
 - **Me suspendieron (o me banearon) y no puedo entrar:** en «Entrar», pide el código y escríbelo. La pantalla dice hasta cuándo y
   por qué y, debajo, **Apelar**: cuéntanos por qué crees que es un error (20–500 letras) y «Enviar apelación». Vale una vez por sanción,
-  en sus 14 días, y la revisa otra persona del equipo en 72 h. Como no puedes abrir la app, **la respuesta te llega por mensaje de
+  en sus 14 días, y la revisa otra persona del equipo en 72 h. Como no puedes abrir la app, **la respuesta te llega por un aviso en el teléfono o un mensaje de
   texto**. Si vuelves a «Entrar» antes, ves cómo va (no se apela dos veces). Si se te pasó el tiempo de la pantalla (30 minutos
   después del código), pide otro código.
 - **Apelé y se mantiene:** la segunda revisión es final.
@@ -753,7 +769,7 @@ Lo que la app tiene cargado hoy. Es lo que entendió el equipo, no una conclusi�
 
 ## Transporte
 
-Sin el permiso comprobado no se reserva en la app. Donde hay dos, hoy basta con uno.
+Sin el permiso comprobado no se reserva en la app. Donde hay dos, hoy basta con uno. El permiso depende del tipo de negocio, no de cada servicio.
 
 | Servicio | Permiso que se pide hoy |
 |---|---|

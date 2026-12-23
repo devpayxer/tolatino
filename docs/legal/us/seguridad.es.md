@@ -5,7 +5,7 @@ _Clave: seguridad. Jurisdicción: us. Idioma: es. Fecha del texto: 23 dic 2026. 
 Lo que hacemos y lo que te pedimos para que todo salga bien.
 
 ## Lo que cambió
-- Corregido (23 dic): el pago queda registrado; el dinero no se retiene hasta que el negocio cumple.
+- Corregido (23 dic): no todo pago se retiene hasta que el negocio cumple; cuándo se cobra depende de cada compra.
 - Primera versión: pagar dentro de To'Latino, lo que nunca se comparte y qué hacer si algo no está bien.
 
 ## Paga dentro de To'Latino
@@ -15,7 +15,7 @@ revisar ni devolver.
 
 ## Nunca compartas
 - El código que te llega por mensaje de texto. To'Latino nunca te lo pide por teléfono, por mensaje ni por El Compa.
-- Números de tarjeta, contraseñas o tu número de seguro social en un mensaje. El Compa los tapa si los escribes.
+- Números de tarjeta, contraseñas o tu número de seguro social en un mensaje. El Compa los tapa cuando los reconoce.
 
 ## Tu cuenta
 - Entras con un código de un uso que vence en 10 minutos, o con tu llave de acceso.
@@ -23,9 +23,10 @@ revisar ni devolver.
 - Si alguien entró a tu cuenta, escríbenos en [Soporte](/soporte).
 
 ## Si algo no está bien
-- Reporta la publicación, el comentario, el perfil o el negocio. El equipo lo revisa y te avisa qué se hizo.
+- Reporta la publicación, el comentario o el perfil; si es un negocio, escríbenos en [Soporte](/soporte). El equipo lo revisa. Si
+  reportaste una publicación o un comentario, te avisamos qué se decidió.
 - Si es una emergencia, llama al 911. To'Latino no es un servicio de emergencias.
 
 ## Cómo cuidamos To'Latino
-Todo viaja cifrado. Lo más delicado se guarda cifrado. El equipo ve solo lo que su rol permite y lo que abre queda anotado. Revisamos la
+Todo viaja cifrado. Lo más delicado se guarda cifrado. El equipo ve solo lo que su rol permite; sus decisiones y las lecturas más delicadas quedan anotadas. Revisamos la
 seguridad cada vez que cambiamos algo que toca cuentas, dinero o datos personales.

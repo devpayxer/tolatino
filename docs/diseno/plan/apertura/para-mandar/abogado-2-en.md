@@ -50,7 +50,7 @@ Salons, parties, private events at restaurants and nightlife tables ask for a de
 
 **Question:** How much may the business keep if the customer cancels or does not show? What must be said beforehand, and what happens with rain, wind or an official weather alert? Can someone without ID lose the deposit? Is today's 72-hour rule valid?
 
-**Today:** Four work in testing. Appointments: free up to 2, 4, 12, 24 or 72 hours before; a no-show loses the deposit. Parties: the business sets the deadline, 1 to 90 days (30 if unchanged). Private event at a restaurant: free up to 72 hours before. Nightlife tables: with a deposit, free until 6 PM that night or up to 2 hours before when arriving before 8 PM; after that the venue keeps it. Restaurant tables ask for no deposit. If the business cancels, everything is refunded. Three fixed policies for parties (7, 30 and 60 days) and a guarantee of up to $25 per person for tables are planned.
+**Today:** Five work in testing. Appointments: free up to 2, 4, 12, 24 or 72 hours before; a no-show loses the deposit. Parties: the business sets the deadline, 1 to 90 days (30 if unchanged). Private event at a restaurant: free up to 72 hours before. Nightlife tables: with a deposit, free until 6 PM that night or up to 2 hours before when arriving before 8 PM; after that the venue keeps it. Restaurant tables ask for no deposit. Trips: free up to 24 hours before; after that, once confirmed, half of the total is charged. If the business cancels, everything is refunded. Three fixed policies for parties (7, 30 and 60 days) and a guarantee of up to $25 per person for tables are planned.
 
 **Depending on the answer:** We turn on what is allowed, by state. Without a rule, the mildest policy applies.
 
@@ -120,7 +120,7 @@ Neighbors earn coins for taking part and exchange them for business coupons.
 
 **Question:** Are they gift cards, a sweepstakes or unclaimed property? What should the text say?
 
-**Today:** They cannot be bought, sold or exchanged for money, and they do not expire.
+**Today:** They cannot be bought, sold or exchanged for money, and they do not expire. The code of a redeemed coupon does expire; if it is not used, the coins are returned.
 
 **Depending on the answer:** We adjust the text. If it is a problem, coins stay off at opening.
 
@@ -144,7 +144,7 @@ Medical offices receive appointments through the app. The app does not charge fo
 
 **Today:** The reason is stored as a code; the note is encrypted and deleted after 30 days. Video appointments work in testing, for health and for professional services, and the app does not send the link. The video visits suggested by the health catalog are off.
 
-**Depending on the answer:** We sign the contracts you require or stop collecting data. 49 video services are waiting. Health is not turned on without (a) and (b).
+**Depending on the answer:** We sign the contracts you require or stop collecting data. 49 services are waiting: 37 video visits and 12 for psychiatry and addiction. Health is not turned on without (a) and (b).
 
 ### 33. Children: care, reports and transportation
 
@@ -194,7 +194,7 @@ In this community "notario" is confused with lawyer. Some businesses and churche
 
 **Today:** In testing, churches can offer guidance and classes without a badge; form filing with an accredited representative is off among the suggested services. Lawyers' services and document translation are on. A business can also type in what it offers; we do not block that today. The app does not ask for status.
 
-**Depending on the answer:** 26 services are waiting. Whatever is not allowed stays off for good.
+**Depending on the answer:** 21 services are waiting. Whatever is not allowed stays off for good.
 
 ### 38. Money: loans, remittances, credit, insurance and bail
 
@@ -212,7 +212,7 @@ There are intercity vans, airport rides, party buses, movers, tow trucks and box
 
 **Question:** (a) Does To'Latino need its own broker or intermediary registration for charging moves, freight and boxes? (b) Is the list of permits per service correct (in-state, interstate, by sea, by air)? (c) Does a fixed price based on photos count as a written moving estimate? (d) Is showing a "declared value" selling insurance? (e) What is required for wheelchairs, service animals and drivers of children or patients? (f) What registration, license and insurance are needed to transport farm workers or to drive the customer's own car?
 
-**Today:** Without a verified permit there is no booking in the app. Farm worker transport and designated drivers are off.
+**Today:** Without a verified permit there is no booking in the app. The permit depends on the type of business, not on each service. The suggested farm worker and designated driver services are off; a business can still type them in.
 
 **Depending on the answer:** We correct the permits in the app. Without (a), movers and boxes show a phone number only. 14 services wait for (f).
 
@@ -224,7 +224,7 @@ Salons and professionals offer laser, peels, body devices, whitening, henna, mas
 
 **Today:** The suggested services in this group are off. The business can still have a page and type in what it offers; we do not block that today. Among those suggested, tattoos and piercings are for adults 18 and over only.
 
-**Depending on the answer:** 65 services are waiting, not counting at-home barbers.
+**Depending on the answer:** 63 services are waiting, not counting at-home barbers.
 
 ### 41. Tobacco, vape and hookah
 
@@ -242,7 +242,7 @@ There are courses in beauty, English, driving and trades. Students pay tuition, 
 
 **Question:** What refund does Pennsylvania require from a private trade school if the student withdraws? Is a long course paid in installments credit even without interest?
 
-**Today:** In testing, the app charges only the registration fee, refunded if the student cancels before the start, and shows an interest-free plan paid at the school. Charging installments in the app is not built. We did not find Pennsylvania's rule.
+**Today:** In testing, the app charges only the registration fee, refunded if the student cancels before the start (after that the school keeps it), and shows an interest-free plan paid at the school. Charging installments in the app is not built. We did not find Pennsylvania's rule.
 
 **Depending on the answer:** We build the rule. Without it, we will stop regulated trade schools from charging the registration fee in the app.
 
@@ -252,7 +252,7 @@ There are laboratories, food coaches and botanicas.
 
 **Question:** May tests be offered without a doctor's order? Who may give nutrition consultations, and under what title? What may a botanica say about its herbs?
 
-**Today:** In testing, botanicas already show almost all of their suggested products; eucalyptus and rue are off. A laboratory can have a page and type in its services. Suggested prescription products are off.
+**Today:** In testing, botanicas already show almost all of their suggested products; eucalyptus and rue are off. A laboratory can have a page and type in its services. There are no suggested prescription products yet.
 
 **Depending on the answer:** 14 services are waiting. Texts carry no health promises.
 
@@ -332,8 +332,9 @@ To enter the Community you accept these rules and tell us you are 18 or older.
 
 ### How they are kept
 - **Reporting:** any neighbor can report a post, a comment, a profile or a conversation. What was reported stops showing for the person who
-  reported it and a person on the team reviews it within 48 hours. Nobody knows who reported.
-- **What the automatic rules check:** repeated texts, hate or scam words and signs of where someone lives: they flag it so a person
+  reported it and a person on the team reviews it within 48 hours. The reported person does not know who it was.
+- **What the automatic rules check:** repeated texts, hate, scam or immigration words, signs of where someone lives or license plates, and phrases
+  suggesting someone may hurt themselves: they flag it so a person
   decides. A photo can be held or rejected automatically, and you can ask for a person to review it. Phones, emails and private numbers are not posted: they are stopped while typing.
 - **Auto-hide:** if five different people report a post or a comment within 24 hours, it is hidden while we review it, and the person who posted
   it is notified. A top-ranked neighbor counts as three and newly created accounts do not count. A public photo is hidden after three reports.
@@ -347,7 +348,7 @@ To enter the Community you accept these rules and tell us you are 18 or older.
   never the one who decided, and we reply within 72 hours. That answer is final.
 
 ### If someone is in danger
-If it is an emergency, call 911. If someone writes that they are thinking of hurting themselves, we show them the 988 line (call or text, also
+If it is an emergency, call 911. If in a post, a comment or a message to a neighbor we detect that someone is thinking of hurting themselves, we show them the 988 line (call or text, also
 in Spanish).
 
 ### What you post and the law
@@ -361,7 +362,7 @@ _Draft of December 23, 2026, pending legal review._
 What we do and what we ask of you so everything goes well.
 
 ### What changed
-- Corrected (23 Dec): the payment is on record; the money is not held until the business delivers.
+- Corrected (23 Dec): not every payment is held until the business delivers; when you are charged depends on the purchase.
 - First version: paying inside To'Latino, what you never share and what to do if something is wrong.
 
 ### Pay inside To'Latino
@@ -370,7 +371,7 @@ appointment or ticket to ask for a refund. What you pay outside (for example, by
 
 ### Never share
 - The code you get by text message. To'Latino never asks you for it by phone, by message or through El Compa.
-- Card numbers, passwords or your social security number in a message. El Compa masks them if you type them.
+- Card numbers, passwords or your social security number in a message. El Compa masks them when it recognizes them.
 
 ### Your account
 - You sign in with a one-time code that expires in 10 minutes, or with your passkey.
@@ -378,20 +379,22 @@ appointment or ticket to ask for a refund. What you pay outside (for example, by
 - If someone got into your account, write to us in Support.
 
 ### If something is wrong
-- Report the post, the comment, the profile or the business. The team reviews it and tells you what was done.
+- Report the post, the comment or the profile; if it is a business, write to us in Support. The team reviews it. If you
+  reported a post or a comment, we tell you what was decided.
 - If it is an emergency, call 911. To'Latino is not an emergency service.
 
 ### How we look after To'Latino
-Everything travels encrypted. The most sensitive data is stored encrypted. The team sees only what their role allows and what they open is
-recorded. We review security every time we change something that touches accounts, money or personal data.
+Everything travels encrypted. The most sensitive data is stored encrypted. The team sees only what their role allows; their decisions and the
+most sensitive reads are recorded. We review security every time we change something that touches accounts, money or personal data.
 
 ## Copyright (DMCA)
 
-_Draft of November 14, 2026, pending legal review._
+_Draft of December 23, 2026, pending legal review._
 
 What to do if something posted on To'Latino uses your work (a photo, a text, a logo) without your permission, and what to do if something of yours was removed by mistake.
 
 ### What changed
+- Corrected (23 Dec): how to send the notice through Support and how the person who posted it finds out.
 - First version: how to ask for something to be removed and how to respond if yours was removed.
 
 ### If someone uses your work without permission
@@ -405,11 +408,12 @@ Send us a notice with:
 6. Your signature (your typed name is fine).
 
 **Where to send it:** [pending: To'Latino's designated agent registered with the US Copyright Office, with their address and email.] Until it
-is registered, write to us in Support with «Copyright» in the subject.
+is registered, sign in with your phone, write to us in Support under «A business or a review» and start your message with
+«Copyright».
 
 ### What we do
-We review the notice. If it is complete, we hide what was reported and notify the person who posted it, with the reason and what they can do.
-Nothing is deleted: it stays hidden.
+We review the notice. If it is complete, we hide what was reported and record the reason. The person who posted it sees it in a notice or in their
+business dashboard, and can respond. Nothing is deleted: it stays hidden.
 
 ### If something of yours was removed by mistake
 You can send a counter-notice with:
@@ -445,37 +449,42 @@ Where To'Latino uses artificial intelligence, what it sees, who reviews it and w
 
 ### What it sees and where it goes
 - It sees your first name, your language, your city and your recent transactions. It does not see other people's data, your messages with
-  other neighbors, your phone, your address, your card, your health appointments or your children's data.
+  other neighbors, your phone, your address, your card, your health appointments or your children's data. In the dashboard it sees the business name, your role
+  and its figures, without customer data.
 - Before being saved and before reaching the AI, card numbers, security codes, social security numbers, immigration A-numbers, verification
-  codes, passwords and bank accounts are masked. Anything else you write (a name, a phone number, an address) is not masked.
+  codes, passwords and bank accounts are masked. Anything else you write (a name, a phone number, an address) is not masked. Masking is
+  automatic and can fail: do not type that data.
 - The text, already masked, is processed by an AI provider (Anthropic) in the US to answer you. To'Latino does not use it for ads.
-- Conversations are kept for 12 months. Only team members with permission read them, and every time it is recorded who and when. The business
-  never sees them.
+- The text of a closed conversation is deleted after 12 months. Only team members with permission open a conversation, and who and when is
+  recorded; what goes to Support shows in your case. The business does not see your conversations with El Compa. When El Compa answers on a
+  business's behalf, that business does see your question and the answer.
 
 ### Businesses
 - **Auto-replies** (Pro): outside its hours, if it does not reply within a few minutes, or always (the business chooses), El Compa can
   answer its customers with what its page says and a note from the owner. It starts by saying it is the
-  business's AI assistant, never promises on the business's behalf and passes on what it does not know. To answer, the customer's message and
-  the business page go through the same AI provider. It comes turned off; the business turns it on.
-- **Suggest a reply:** the business can ask it for a draft; the draft does not go out on its own, a person from the business sends it.
+  business's AI assistant, never promises on the business's behalf and passes on what it does not know. To answer, the latest messages in
+  that conversation, the business page and the owner's note go through the same AI provider. It comes turned off; the business turns it on.
+- **Suggest a reply:** the business can ask it for a draft; the draft does not go out on its own, a person from the business sends it. To write it, the
+  latest messages in that conversation and the business page go to the same provider.
 
 ### Support
 The team can ask El Compa for a draft reply to your case. The draft never reaches you on its own: a person on the team reads it, corrects it
-and sends it to you with their name. It never refunds money or decides your case. For the draft, your case (masked and without phone numbers
+if needed and sends it to you with their name. It never refunds money or decides your case. For the draft, your case (masked and without phone numbers
 or emails) goes to the same AI provider.
 
 ### What runs on To'Latino's servers
 - **See translation** uses our own translator running on To'Latino's servers. It does not send your text to another company.
-- **The first photo review** (Community, businesses and Messages) uses our own model, on To'Latino's servers; it measures nudity and leaves it
-  to another layer or a person to decide.
+- **The first photo review** (Community, businesses and Messages) uses our own model, on To'Latino's servers; it measures nudity. In
+  clear cases it publishes or rejects on its own; in doubtful ones another layer or a person decides.
 
 ### The second opinion on public photos
 - If our own model doubts a photo that will be shown in public (or, while it is off or not answering, any new public photo), a downsized
   version of the photo (up to 640 pixels per side, without the camera's data) goes to an AI provider (Anthropic) in the US, with a fixed
   guideline, to say whether it is published and, if not, for what reason. Who uploaded it, their business and their city are not sent. Faces
   and text are not blurred.
-- If the provider does not answer, the photo stays under review: it is never published «just in case». A verified business with a clean
-  history publishes its doubtful photos without this second opinion.
+- If the provider does not answer, the photo stays under review: it is never published «just in case». Someone who runs a verified
+  business and has a clean history may publish doubtful photos without this second opinion.
+- A public photo hidden because of reports is sent too.
 - Private photos (Messages, help, delivery, claims, appointments, requests, trips) are not sent to that provider.
 - [pending: how long the provider keeps what it receives and whether zero retention is contracted, with the lawyer.]
 
@@ -484,7 +493,7 @@ or emails) goes to the same AI provider.
   not neighbors; they post and reply with automated help so the neighborhood talks.
 - They post things from the app itself (a new business, jobs, events, the question of the day) and may reply to a post that has gone a while
   without a reply from a person. They do not reply on sensitive topics (emergencies, health, legal or immigration questions, minors).
-- To write a reply, the text of the post, already masked (no phone numbers, emails or addresses), is processed by an AI provider (Anthropic)
+- To write a reply, the text of the post or comment, with sensitive data masked as above, is processed by an AI provider (Anthropic)
   in the U.S. It is not told who wrote it.
 - Two hosts (Yadira, news; Rafelito, sports) share items from outlets in the Dominican Republic and other Latin countries. Each post carries
   the **outlet's name and the link to its source**; it never copies the article or makes up news. The two-to-three-line summary is written with
@@ -520,7 +529,7 @@ They are all our own (only To'Latino reads them) and none is used for ads.
 | `tl_s` | Your session: so you stay signed in to your account. | 180 days, or until you sign out. |
 | `tl_dev` | A random number for this browser, for our own analytics and to stop abuse. It does not say who you are. | 5 years. |
 | `tl_lang` | Your language (Spanish or English). | 1 year. |
-| `tl_loc` | The city you are viewing and where nearby is measured from. If you tapped «Use my location», that point stays only here, in your browser. | 1 year. |
+| `tl_loc` | The city you are viewing and where nearby is measured from. If you tapped «Use my location», that point is stored in this cookie, not in your account. | 1 year. |
 | `tl_bk` | The key to open your tickets with no signal. It only exists in My tickets. | 180 days, or until you sign out. |
 | `tl_ref` | The code of the invitation you arrived with, until you create your account. | 30 days. |
 | `tl_src` | The To'Latino QR code you opened, to note which one you came from if you join the waiting list. | 30 days. |
@@ -530,7 +539,7 @@ The To'Latino team also has a cookie in its admin panel (`tl_adm_ciudad`): the c
 
 ### What is kept in your browser
 Besides cookies, To'Latino keeps things in your browser that save you steps: your cart, the «List your business» draft and your tickets to get
-in with no signal. They stay on your phone or computer and are not sent to anyone.
+in with no signal. Your recent searches too. They are kept on your phone or computer; your business draft is also saved at To'Latino.
 
 ### Other companies in your browser
 To'Latino does not load advertising or tracking tools from other companies. What your browser does load from other companies: on the card
@@ -546,28 +555,29 @@ back to Spanish and the default city.
 
 ## Accessibility
 
-_Draft of November 14, 2026, pending legal review._
+_Draft of December 23, 2026, pending legal review._
 
 We want To'Latino to work well with any phone, eyesight or way of navigating: by touch, with a keyboard, with a screen reader or with large text.
 
 ### What changed
+- Corrected (23 Dec): what we check automatically today and what is missing.
 - First version of the accessibility statement.
 
 ### What we aim for
-We aim for WCAG 2.2 level AA, the international web accessibility standard, and we check it automatically every time we change something.
-This applies to the web and to the four apps (To'Latino, Negocios, Repartidor and Puerta).
+We aim for WCAG 2.2 level AA, the international web accessibility standard, on the web and in the four apps (To'Latino, Negocios, Repartidor
+and Puerta). We automatically check the main screens of the web.
 
 ### What we already take care of
-- Everything works with a keyboard: ordering, booking, buying tickets, listing a business.
-- Every button has a name for the screen reader (VoiceOver on iPhone, TalkBack on Android).
+- You can order, book, buy tickets and list a business with a keyboard.
+- We name buttons for the screen reader (VoiceOver on iPhone, TalkBack on Android).
 - You can see where you are: the active item has a visible outline.
-- Errors are announced to the screen reader.
+- On the main forms, errors are announced to the screen reader.
 - Spanish and English on every screen.
-- To'Latino follows your phone's text size.
+- In My account › Settings you can turn on «Larger text», and in the browser you can zoom the page.
 
 ### What we are still improving
-Some light gray text does not yet have the contrast the guidelines ask for, and some controls are smaller than recommended for a finger. We
-are fixing them. If you cannot use something, tell us.
+We have not checked every screen. On the main ones we require AA contrast and, on phones, 44-pixel controls; others may have problems. The
+apps do not yet follow your phone's text size. If you cannot use something, tell us.
 
 ### How to tell us
 Write to us in Support and tell us what you were trying to do and with which tool (screen reader, keyboard, voice control). We
@@ -575,11 +585,12 @@ treat it as a bug and reply.
 
 ## How we verify a business
 
-_Draft of November 14, 2026, pending legal review._
+_Draft of December 23, 2026, pending legal review._
 
 The verification badge and verified licenses are given by the To'Latino team after a review. They cannot be bought.
 
 ### What changed
+- Corrected (23 Dec): what we do not ask for, for the badge and licenses, and how to tell us about a business.
 - First version: what we check for the badge and for each license, and what we never ask for.
 
 ### The verification badge
@@ -590,7 +601,7 @@ The business requests it from its dashboard. A person on the team checks three t
 - That the page says what the business really does.
 
 If something is missing, we ask for one more detail; if it is not approved, we say why and the business can request it again. The team can
-remove the badge if something stops being true, and the business is notified.
+remove the badge if something stops being true, and the business sees it in its dashboard.
 
 ### Licenses
 - When a job requires a license, the business page shows which one, who issued it, its number and what that license allows and does not
@@ -600,34 +611,35 @@ remove the badge if something stops being true, and the business is notified.
 - The link to the official registry comes from To'Latino's list, never from what the business types, so you can check it yourself.
 
 ### What we never ask for
-No personal ID documents and no immigration status. Not from the business and not from you.
+For the badge and the business's licenses we do not ask for personal ID documents or immigration status.
 
 ### What the badge does not say
 The badge says the business exists and that whoever runs it represents it. It is not a guarantee of the result of a service. If something is
-wrong, report the business or open «Help» on your order or appointment.
+wrong, write to us in Support or open «Help» on your order or appointment.
 
 ## How voting works
 
-_Draft of November 14, 2026, pending legal review._
+_Draft of December 23, 2026, pending legal review._
 
 In the Community, the most useful things rise with neighbors' votes. Nobody pays to be on top.
 
 ### What changed
+- Corrected (23 Dec): what can be voted down, what goes on top without votes and accounts on the same device.
 - First version: how votes count, polls and what is not allowed.
 
 ### How to vote
-- Posts and comments have votes; replies only get up votes.
-- One vote per person on each post and each comment. The same tap removes it; the other one changes it.
+- Posts get up or down votes; comments and replies only get up votes.
+- One vote per person on each post and each comment. The same tap removes it; on a post, the other one changes it.
 - You do not vote on your own things: others do.
 
 ### What it orders
 - The feed and the threads are ordered by most voted (and recent), or by newest if you choose it.
 - If the person who asked marks «Helped me», that answer goes on top. If nobody marked one, the most voted (with 5 votes or more) goes on top.
-- The only post that goes on top without votes is the official To'Latino account of your city, pinned and marked as official.
+- Without votes, only the post the team pins, marked as pinned, goes on top and, for you, what you have just posted.
 - Votes order things; they do not hide anything. What is hidden is hidden by the Community rules, with a notice and an appeal.
 
 ### One phone, one vote
-If you vote from the same phone with another account, the vote is saved but it does not count or move the order. Voting with several
+On posts and comments, if we recognize two accounts voting from the same device, only one vote counts. Voting with several
 accounts or paying for votes breaks the rules.
 
 ### Polls
@@ -639,11 +651,12 @@ appeal, they come back.
 
 ## Fair housing
 
-_Draft of November 14, 2026, pending legal review._
+_Draft of December 23, 2026, pending legal review._
 
 A property on To'Latino is advertised for what it is, never for who may live in it. Equal housing opportunity.
 
 ### What changed
+- Corrected (23 Dec): the sample phrases and how to tell us about a property.
 - First version: what cannot be advertised, how To'Latino checks it and the exceptions.
 
 ### What the law says
@@ -653,7 +666,7 @@ disability or familial status (for example, having children). Each state's laws 
 ### What To'Latino does not let you post
 - A property that prefers or excludes someone because of who they are or who lives with them: race, color, religion, sex, orientation or
   identity, disability, familial status, national origin, ancestry or age.
-- Phrases such as «no children», «adults only», «ideal for a couple», «Christians only», «for Hispanics» or «no Section 8», in Spanish or in
+- Phrases such as «no children», «adults only», «Christians only», «Hispanics only» or «no Section 8», in Spanish or in
   English. Section 8 can be **accepted**; excluding it is never advertised.
 - On saving, To'Latino checks the name, the description, what is required, the lease and the other payments. If it finds a phrase like that,
   the property is not saved and it says which one to remove.
@@ -670,21 +683,22 @@ Only with the declaration of the exemption the law allows; it opens a case the T
 reviews; if it is not confirmed, the property is hidden with the reason.
 
 ### If you see something wrong
-Report the property or write to us in Support. [pending: where to file a complaint with the government (HUD and the state
+Write to us in Support, under «A business or a review», and tell us which property it is. [pending: where to file a complaint with the government (HUD and the state
 office), to be confirmed with the lawyer.]
 
 ## What applies in Pennsylvania: Fair housing
 
-_Draft of November 14, 2026, pending legal review._
+_Draft of December 23, 2026, pending legal review._
 
 In Pennsylvania, besides federal law, the Pennsylvania Human Relations Act applies.
 
 ### What changed
+- Corrected (23 Dec): what To'Latino stops when a property is saved.
 - First version of the Pennsylvania addendum.
 
 ### What it also protects
-Among other things, ancestry, age and the use of guide or support animals. To'Latino already does not let anyone advertise a property that
-prefers or excludes someone for that. [pending: the state's exact list and each city's ordinances, to be confirmed with the lawyer.]
+Among other things, ancestry, age and the use of guide or support animals. When a property is saved,
+To'Latino stops the most common excluding phrases. [pending: the state's exact list and each city's ordinances, to be confirmed with the lawyer.]
 
 ### Where to complain in the state
 The Pennsylvania Human Relations Commission takes housing discrimination complaints. [pending: how to contact it, to be confirmed with the
@@ -698,12 +712,12 @@ Copy, dated December 23, 2026, of the public help article. The Community Rules a
 
 ### What it does
 - **Report** (3 steps): **Why are you reporting it?** (Sales, spam or chain message · Another person's data · Insult or harassment · False information ·
-  Recommends themselves · Something else; in a conversation: harassment, spam, private data, something else) → **Anything else we should know?** (optional, up
+  Self-promotion · Something else; in a conversation: harassment, spam, private data, something else) → **Anything else we should know?** (optional, up
   to 300 characters; «If someone is in danger right now, call 911.») → **«You won't see it anymore. We review it within 48 h.»**
   - What you report **stops showing, only for you**. Everyone else keeps seeing it while a To'Latino person decides.
   - If you report **a person** (from their profile), you stop seeing what they post (they are muted for you; you can undo it in My account › Neighbors).
-  - **Nobody knows it was you.** When we decide, you get «We reviewed your report» with the result.
-- **When To'Latino hides something of yours** (post, comment, message or photo) or **sanctions you**, you get a notice with **the reason** («We hid your
+  - **The person you report never knows it was you.** If you reported a post or a comment, when we decide you get «We reviewed your report» with the result.
+- **When To'Latino hides something of yours** (post, comment, message or Community photo) or **sanctions you**, you get a notice with **the reason** («We hid your
   comment: …») and **Appeal**. You still see what is hidden, with the reason. Nothing is deleted.
 - **Appeal:** from the notice or My account › Moderation notices. Write why you think it is a mistake (**20 to 500 characters**) → «We received your appeal.
   We will answer within 72 h.». **Another person on the team** reviews it, **never whoever decided it**. You can appeal **once** and up to **14 days** after
@@ -714,14 +728,14 @@ Copy, dated December 23, 2026, of the public help article. The Community Rules a
   - Posting block for 30 days: you cannot post; you can comment, vote, write messages and read.
   - Suspension for 14 days and ban: you cannot enter To'Latino.
   Posting (and the thread and Messages) tells you **until when and why**, with «View and appeal».
-- **What the rules check on their own** (they flag it for a person to decide; they never hide anything on their own): very similar texts repeated (3 in 24 h),
+- **What the rules check on their own** (for texts, they flag it for a person to decide; photos can be held or rejected automatically): very similar texts repeated (3 in 24 h),
   hate, scam or immigration words, signs of where someone lives or license plates, and photos (our own model checks for nudity before the photo is
   seen and, if it doubts, a second opinion from an AI provider). **Phone numbers, emails and private numbers** are never saved: they are rejected as you type.
-- **Auto-hide:** if **5 different people** (from different phones and with accounts more than 3 days old) report the same thing in 24 h, it is hidden while we
+- **Auto-hide:** if **5 different people** (not sharing a device and with accounts more than 3 days old) report the same thing in 24 h, it is hidden while we
   review it, with a notice and Appeal. Several accounts from one phone count as one person.
 - **Daily limits** (the same for everyone, by your city's day): 10 posts, 100 comments, 500 votes, 10 new conversations and 20 reports; half on your account's
   first day. When you reach one, we tell you which and to come back tomorrow.
-- **If you write that you plan to hurt yourself**, we show you the **988** line (call or text, also in Spanish). If it is an emergency, **911**.
+- **If you write in a post, a comment or a message to a neighbor that you plan to hurt yourself**, we show you the **988** line (call or text, also in Spanish). If it is an emergency, **911**.
 
 ### What happens in each case
 - **I reported by mistake:** it cannot be undone, but nothing happens if it does not break the rules; you just stop seeing it.
@@ -729,9 +743,9 @@ Copy, dated December 23, 2026, of the public help article. The Community Rules a
 - **Many accounts from the same phone reported it:** it counts as one person; it is not hidden because of that.
 - **My photo says «awaiting review»:** the model flagged it or could not check it; a person looks at it (4 h window). The post did go out.
 - **The days to appeal passed** (14 by default; the notice says until when): you can no longer appeal from the app; write to Support.
-- **I was suspended (or banned) and cannot enter:** in «Enter», ask for the code and type it. The screen says until when and why and, below it, **Appeal**:
+- **I was suspended (or banned) and cannot sign in:** in «Sign in», ask for the code and type it. The screen says until when and why and, below it, **Appeal**:
   tell us why you think it is a mistake (20–500 characters) and «Send appeal». It works once per sanction, within its 14 days, and another person on the team
-  reviews it within 72 h. Since you cannot open the app, **the answer reaches you by text message**. If you go back to «Enter» earlier, you see how it is going
+  reviews it within 72 h. Since you cannot open the app, **the answer reaches you by a phone notification or a text message**. If you go back to «Sign in» earlier, you see how it is going
   (you cannot appeal twice). If the screen's time ran out (30 minutes after the code), ask for another code.
 - **I appealed and it stands:** the second review is final.
 - **It is from my other account (the one To'Latino merged into this one):** your own content cannot be reported, and neither can what stayed in your other
@@ -749,7 +763,7 @@ What the app has loaded today. It is the team's understanding, not a legal concl
 
 ## Transportation
 
-Without the verified permit, the service cannot be booked in the app. Where there are two, today one is enough.
+Without the verified permit, the service cannot be booked in the app. Where there are two, today one is enough. The permit depends on the type of business, not on each service.
 
 | Service | Permit required today |
 |---|---|

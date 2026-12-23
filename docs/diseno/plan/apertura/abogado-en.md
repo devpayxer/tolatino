@@ -242,7 +242,7 @@ Salons, parties, private events at restaurants and nightlife tables ask for a de
 
 **Question:** How much may the business keep if the customer cancels or does not show? What must be said beforehand, and what happens with rain, wind or an official weather alert? Can someone without ID lose the deposit? Is today's 72-hour rule valid?
 
-**Today:** Four work in testing. Appointments: free up to 2, 4, 12, 24 or 72 hours before; a no-show loses the deposit. Parties: the business sets the deadline, 1 to 90 days (30 if unchanged). Private event at a restaurant: free up to 72 hours before. Nightlife tables: with a deposit, free until 6 PM that night or up to 2 hours before when arriving before 8 PM; after that the venue keeps it. Restaurant tables ask for no deposit. If the business cancels, everything is refunded. Three fixed policies for parties (7, 30 and 60 days) and a guarantee of up to $25 per person for tables are planned.
+**Today:** Five work in testing. Appointments: free up to 2, 4, 12, 24 or 72 hours before; a no-show loses the deposit. Parties: the business sets the deadline, 1 to 90 days (30 if unchanged). Private event at a restaurant: free up to 72 hours before. Nightlife tables: with a deposit, free until 6 PM that night or up to 2 hours before when arriving before 8 PM; after that the venue keeps it. Restaurant tables ask for no deposit. Trips: free up to 24 hours before; after that, once confirmed, half of the total is charged. If the business cancels, everything is refunded. Three fixed policies for parties (7, 30 and 60 days) and a guarantee of up to $25 per person for tables are planned.
 
 **Depending on the answer:** We turn on what is allowed, by state. Without a rule, the mildest policy applies.
 
@@ -312,7 +312,7 @@ Neighbors earn coins for taking part and exchange them for business coupons.
 
 **Question:** Are they gift cards, a sweepstakes or unclaimed property? What should the text say?
 
-**Today:** They cannot be bought, sold or exchanged for money, and they do not expire.
+**Today:** They cannot be bought, sold or exchanged for money, and they do not expire. The code of a redeemed coupon does expire; if it is not used, the coins are returned.
 
 **Depending on the answer:** We adjust the text. If it is a problem, coins stay off at opening.
 
@@ -336,7 +336,7 @@ Medical offices receive appointments through the app. The app does not charge fo
 
 **Today:** The reason is stored as a code; the note is encrypted and deleted after 30 days. Video appointments work in testing, for health and for professional services, and the app does not send the link. The video visits suggested by the health catalog are off.
 
-**Depending on the answer:** We sign the contracts you require or stop collecting data. 49 video services are waiting. Health is not turned on without (a) and (b).
+**Depending on the answer:** We sign the contracts you require or stop collecting data. 49 services are waiting: 37 video visits and 12 for psychiatry and addiction. Health is not turned on without (a) and (b).
 
 ### 33. Children: care, reports and transportation
 
@@ -386,7 +386,7 @@ In this community "notario" is confused with lawyer. Some businesses and churche
 
 **Today:** In testing, churches can offer guidance and classes without a badge; form filing with an accredited representative is off among the suggested services. Lawyers' services and document translation are on. A business can also type in what it offers; we do not block that today. The app does not ask for status.
 
-**Depending on the answer:** 26 services are waiting. Whatever is not allowed stays off for good.
+**Depending on the answer:** 21 services are waiting. Whatever is not allowed stays off for good.
 
 ### 38. Money: loans, remittances, credit, insurance and bail
 
@@ -404,7 +404,7 @@ There are intercity vans, airport rides, party buses, movers, tow trucks and box
 
 **Question:** (a) Does To'Latino need its own broker or intermediary registration for charging moves, freight and boxes? (b) Is the list of permits per service correct (in-state, interstate, by sea, by air)? (c) Does a fixed price based on photos count as a written moving estimate? (d) Is showing a "declared value" selling insurance? (e) What is required for wheelchairs, service animals and drivers of children or patients? (f) What registration, license and insurance are needed to transport farm workers or to drive the customer's own car?
 
-**Today:** Without a verified permit there is no booking in the app. Farm worker transport and designated drivers are off.
+**Today:** Without a verified permit there is no booking in the app. The permit depends on the type of business, not on each service. The suggested farm worker and designated driver services are off; a business can still type them in.
 
 **Depending on the answer:** We correct the permits in the app. Without (a), movers and boxes show a phone number only. 14 services wait for (f).
 
@@ -416,7 +416,7 @@ Salons and professionals offer laser, peels, body devices, whitening, henna, mas
 
 **Today:** The suggested services in this group are off. The business can still have a page and type in what it offers; we do not block that today. Among those suggested, tattoos and piercings are for adults 18 and over only.
 
-**Depending on the answer:** 65 services are waiting, not counting at-home barbers.
+**Depending on the answer:** 63 services are waiting, not counting at-home barbers.
 
 ### 41. Tobacco, vape and hookah
 
@@ -434,7 +434,7 @@ There are courses in beauty, English, driving and trades. Students pay tuition, 
 
 **Question:** What refund does Pennsylvania require from a private trade school if the student withdraws? Is a long course paid in installments credit even without interest?
 
-**Today:** In testing, the app charges only the registration fee, refunded if the student cancels before the start, and shows an interest-free plan paid at the school. Charging installments in the app is not built. We did not find Pennsylvania's rule.
+**Today:** In testing, the app charges only the registration fee, refunded if the student cancels before the start (after that the school keeps it), and shows an interest-free plan paid at the school. Charging installments in the app is not built. We did not find Pennsylvania's rule.
 
 **Depending on the answer:** We build the rule. Without it, we will stop regulated trade schools from charging the registration fee in the app.
 
@@ -444,7 +444,7 @@ There are laboratories, food coaches and botanicas.
 
 **Question:** May tests be offered without a doctor's order? Who may give nutrition consultations, and under what title? What may a botanica say about its herbs?
 
-**Today:** In testing, botanicas already show almost all of their suggested products; eucalyptus and rue are off. A laboratory can have a page and type in its services. Suggested prescription products are off.
+**Today:** In testing, botanicas already show almost all of their suggested products; eucalyptus and rue are off. A laboratory can have a page and type in its services. There are no suggested prescription products yet.
 
 **Depending on the answer:** 14 services are waiting. Texts carry no health promises.
 

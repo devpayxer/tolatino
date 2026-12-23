@@ -242,7 +242,7 @@ Salones, fiestas, eventos privados en restaurantes y mesas de noche piden un dep
 
 **Pregunta:** ¿Hasta cuánto puede quedarse el negocio si el cliente cancela o no llega? ¿Qué hay que decir antes, y qué pasa con la lluvia, el viento o una alerta oficial? ¿Puede perder el depósito quien no trae identificación? ¿Es válida la regla de 72 horas de hoy?
 
-**Hoy:** En pruebas funcionan cuatro. Citas: gratis hasta 2, 4, 12, 24 o 72 horas antes; quien no llega pierde el depósito. Fiestas: el negocio fija el plazo, de 1 a 90 días (30 si no lo cambia). Evento privado en un restaurante: gratis hasta 72 horas antes. Mesas de noche: con depósito, gratis hasta las 6 PM de esa noche o hasta 2 horas antes si se llega antes de las 8 PM; después se lo queda el local. Las mesas de restaurante no piden depósito. Si cancela el negocio, vuelve todo. Tres políticas fijas para fiestas (7, 30 y 60 días) y una garantía de hasta $25 por persona en mesas están planeadas.
+**Hoy:** En pruebas funcionan cinco. Citas: gratis hasta 2, 4, 12, 24 o 72 horas antes; quien no llega pierde el depósito. Fiestas: el negocio fija el plazo, de 1 a 90 días (30 si no lo cambia). Evento privado en un restaurante: gratis hasta 72 horas antes. Mesas de noche: con depósito, gratis hasta las 6 PM de esa noche o hasta 2 horas antes si se llega antes de las 8 PM; después se lo queda el local. Las mesas de restaurante no piden depósito. Viajes: gratis hasta 24 horas antes; después, si ya está confirmado, se cobra la mitad del total. Si cancela el negocio, vuelve todo. Tres políticas fijas para fiestas (7, 30 y 60 días) y una garantía de hasta $25 por persona en mesas están planeadas.
 
 **Según la respuesta:** Encendemos lo permitido, por estado. Sin regla, vale la política más suave.
 
@@ -312,7 +312,7 @@ Los vecinos ganan monedas por participar y las cambian por cupones de negocios.
 
 **Pregunta:** ¿Son tarjeta de regalo, sorteo o dinero no reclamado? ¿Qué debe decir el texto?
 
-**Hoy:** No se compran, no se venden, no se cambian por dinero y no vencen.
+**Hoy:** No se compran, no se venden, no se cambian por dinero y no vencen. El código de un cupón canjeado sí vence; si no se usa, se devuelven las monedas.
 
 **Según la respuesta:** Ajustamos el texto. Si es un problema, las monedas se quedan apagadas al abrir.
 
@@ -336,7 +336,7 @@ Los consultorios reciben citas por la app. La app no cobra la cita ni guarda exp
 
 **Hoy:** El motivo se guarda como clave y la nota se cifra y se borra a los 30 días. La cita por video funciona en pruebas, en salud y en servicios profesionales, y la app no manda el enlace. Las consultas por video que sugiere el catálogo de salud están apagadas.
 
-**Según la respuesta:** Firmamos los contratos que pida o quitamos datos. 49 servicios por video esperan. Salud no se enciende sin (a) y (b).
+**Según la respuesta:** Firmamos los contratos que pida o quitamos datos. 49 servicios esperan: 37 consultas por video y 12 de psiquiatría y adicciones. Salud no se enciende sin (a) y (b).
 
 ### 33. Niños: cuidado, reportes y transporte
 
@@ -386,7 +386,7 @@ En la comunidad se confunde «notario» con abogado. Hay negocios e iglesias que
 
 **Hoy:** En pruebas, las iglesias pueden ofrecer orientación y clases sin sello; llenar formularios con un representante acreditado está apagado entre los servicios sugeridos. Los servicios de abogados y la traducción de documentos están activos. Un negocio también puede escribir a mano lo que ofrece; hoy no lo frenamos. La app no pide estatus.
 
-**Según la respuesta:** 26 servicios esperan. Lo no permitido queda apagado para siempre.
+**Según la respuesta:** 21 servicios esperan. Lo no permitido queda apagado para siempre.
 
 ### 38. Dinero: préstamos, remesas, crédito, seguros y fianzas
 
@@ -404,7 +404,7 @@ Hay vans entre ciudades, aeropuerto, party bus, mudanzas, grúas y cajas a otros
 
 **Pregunta:** (a) ¿Necesita To'Latino registro propio de intermediario por cobrar mudanzas, carga y cajas? (b) ¿Es correcta la lista de permisos por servicio (dentro del estado, entre estados, por barco, por avión)? (c) ¿Un precio cerrado con fotos vale como estimado escrito de mudanza? (d) ¿Enseñar un «valor declarado» es vender seguro? (e) ¿Qué se exige sobre silla de ruedas, animales de servicio y choferes de niños o pacientes? (f) ¿Qué registro, licencia y seguro necesita quien transporta trabajadores agrícolas o maneja el carro del cliente?
 
-**Hoy:** Sin el permiso comprobado no se reserva en la app. Trabajadores agrícolas y conductor designado están apagados.
+**Hoy:** Sin el permiso comprobado no se reserva en la app. El permiso depende del tipo de negocio, no de cada servicio. Los servicios sugeridos de trabajadores agrícolas y conductor designado están apagados; un negocio todavía puede escribirlos a mano.
 
 **Según la respuesta:** Corregimos los permisos en la app. Sin (a), mudanzas y cajas salen solo con teléfono. 14 servicios esperan (f).
 
@@ -416,7 +416,7 @@ Salones y profesionales ofrecen láser, peelings, equipos corporales, blanqueami
 
 **Hoy:** Los servicios sugeridos de este grupo están apagados. El negocio sí puede tener su página y escribir a mano lo que ofrece; hoy no lo frenamos. Entre los sugeridos, tatuajes y perforaciones son solo para mayores de 18.
 
-**Según la respuesta:** 65 servicios esperan, sin contar la barbería a domicilio.
+**Según la respuesta:** 63 servicios esperan, sin contar la barbería a domicilio.
 
 ### 41. Tabaco, vape y hookah
 
@@ -434,7 +434,7 @@ Hay cursos de belleza, inglés, manejo y oficios. El alumno paga matrícula, por
 
 **Pregunta:** ¿Qué devolución exige Pensilvania a una escuela privada de oficio si el alumno se retira? ¿Un curso largo en cuotas es crédito aunque no tenga intereses?
 
-**Hoy:** En pruebas, la app cobra solo la matrícula, que se devuelve si el alumno cancela antes de empezar, y muestra un plan sin intereses que se paga en la escuela. Cobrar cuotas en la app no está construido. No encontramos la regla de Pensilvania.
+**Hoy:** En pruebas, la app cobra solo la matrícula, que se devuelve si el alumno cancela antes de empezar (después se la queda la escuela), y muestra un plan sin intereses que se paga en la escuela. Cobrar cuotas en la app no está construido. No encontramos la regla de Pensilvania.
 
 **Según la respuesta:** Construimos la regla. Sin ella, haremos que una escuela de oficio regulada no cobre matrícula en la app.
 
@@ -444,7 +444,7 @@ Hay laboratorios, asesores de alimentación y botánicas.
 
 **Pregunta:** ¿Se pueden ofrecer pruebas sin orden médica? ¿Quién puede dar consultas de nutrición y con qué nombre? ¿Qué puede decir una botánica de sus hierbas?
 
-**Hoy:** En pruebas, la botánica ya muestra casi todos sus productos sugeridos; eucalipto y ruda están apagados. Un laboratorio puede tener su página y escribir a mano sus servicios. Los productos sugeridos con receta están apagados.
+**Hoy:** En pruebas, la botánica ya muestra casi todos sus productos sugeridos; eucalipto y ruda están apagados. Un laboratorio puede tener su página y escribir a mano sus servicios. Todavía no hay productos sugeridos con receta.
 
 **Según la respuesta:** 14 servicios esperan. Los textos salen sin promesas de salud.
 

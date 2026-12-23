@@ -162,7 +162,7 @@ The admin panel shows commissions, held tickets and refunds, and compares charge
 
 **Question:** Which reports do you need, in what detail and format?
 
-**Today:** They can be viewed on screen. The transactions CSV has number, date, type, business, customer, total and status; it has no tax, commission or refunds.
+**Today:** They can be viewed on screen, and there are CSV files for transactions, income (commissions and Pro) and ticket settlements. The transactions one has number, date, type, business, customer, total and status; it has no tax, commission or refunds.
 
 **Depending on the answer:** We prepare the export you ask for.
 

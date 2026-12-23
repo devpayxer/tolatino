@@ -17,7 +17,7 @@ Todas son propias (solo las lee To'Latino) y ninguna sirve para anuncios.
 | `tl_s` | Tu sesión: que sigas dentro de tu cuenta. | 180 días, o hasta que salgas. |
 | `tl_dev` | Un número al azar de este navegador, para nuestra analítica propia y para frenar el abuso. No dice quién eres. | 5 años. |
 | `tl_lang` | Tu idioma (español o inglés). | 1 año. |
-| `tl_loc` | La ciudad que estás viendo y desde dónde se mide lo cercano. Si tocaste «Usar mi ubicación», ese punto queda solo aquí, en tu navegador. | 1 año. |
+| `tl_loc` | La ciudad que estás viendo y desde dónde se mide lo cercano. Si tocaste «Usar mi ubicación», ese punto se guarda en esta cookie, no en tu cuenta. | 1 año. |
 | `tl_bk` | La llave para abrir tus boletos sin señal. Solo existe en Mis boletos. | 180 días, o hasta que salgas. |
 | `tl_ref` | El código de la invitación con la que llegaste, hasta que creas tu cuenta. | 30 días. |
 | `tl_src` | El código QR de To'Latino que abriste, para anotar de cuál llegaste si te apuntas a la lista de espera. | 30 días. |
@@ -27,7 +27,8 @@ El equipo de To'Latino tiene además una cookie en su panel de administración (
 
 ## Lo que se guarda en tu navegador
 Además de las cookies, To'Latino guarda en tu navegador cosas que te ahorran pasos: tu carrito, el borrador de «Publica tu negocio» y tus
-boletos para entrar sin señal. Se quedan en tu teléfono o tu computadora y no se mandan a nadie.
+boletos para entrar sin señal. También tus búsquedas recientes. Se guardan en tu teléfono o tu computadora; el borrador de tu
+negocio se guarda además en To'Latino.
 
 ## Otras empresas en tu navegador
 To'Latino no carga publicidad ni herramientas de seguimiento de otras empresas. Lo que sí carga tu navegador de otras empresas: en la pantalla de

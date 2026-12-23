@@ -19,37 +19,42 @@ Where To'Latino uses artificial intelligence, what it sees, who reviews it and w
 
 ## What it sees and where it goes
 - It sees your first name, your language, your city and your recent transactions. It does not see other people's data, your messages with
-  other neighbors, your phone, your address, your card, your health appointments or your children's data.
+  other neighbors, your phone, your address, your card, your health appointments or your children's data. In the dashboard it sees the business name, your role
+  and its figures, without customer data.
 - Before being saved and before reaching the AI, card numbers, security codes, social security numbers, immigration A-numbers, verification
-  codes, passwords and bank accounts are masked. Anything else you write (a name, a phone number, an address) is not masked.
+  codes, passwords and bank accounts are masked. Anything else you write (a name, a phone number, an address) is not masked. Masking is
+  automatic and can fail: do not type that data.
 - The text, already masked, is processed by an AI provider (Anthropic) in the US to answer you. To'Latino does not use it for ads.
-- Conversations are kept for 12 months. Only team members with permission read them, and every time it is recorded who and when. The business
-  never sees them.
+- The text of a closed conversation is deleted after 12 months. Only team members with permission open a conversation, and who and when is
+  recorded; what goes to Support shows in your case. The business does not see your conversations with El Compa. When El Compa answers on a
+  business's behalf, that business does see your question and the answer.
 
 ## Businesses
 - **Auto-replies** (Pro): outside its hours, if it does not reply within a few minutes, or always (the business chooses), El Compa can
   answer its customers with what its page says and a note from the owner. It starts by saying it is the
-  business's AI assistant, never promises on the business's behalf and passes on what it does not know. To answer, the customer's message and
-  the business page go through the same AI provider. It comes turned off; the business turns it on.
-- **Suggest a reply:** the business can ask it for a draft; the draft does not go out on its own, a person from the business sends it.
+  business's AI assistant, never promises on the business's behalf and passes on what it does not know. To answer, the latest messages in
+  that conversation, the business page and the owner's note go through the same AI provider. It comes turned off; the business turns it on.
+- **Suggest a reply:** the business can ask it for a draft; the draft does not go out on its own, a person from the business sends it. To write it, the
+  latest messages in that conversation and the business page go to the same provider.
 
 ## Support
 The team can ask El Compa for a draft reply to your case. The draft never reaches you on its own: a person on the team reads it, corrects it
-and sends it to you with their name. It never refunds money or decides your case. For the draft, your case (masked and without phone numbers
+if needed and sends it to you with their name. It never refunds money or decides your case. For the draft, your case (masked and without phone numbers
 or emails) goes to the same AI provider.
 
 ## What runs on To'Latino's servers
 - **See translation** uses our own translator running on To'Latino's servers. It does not send your text to another company.
-- **The first photo review** (Community, businesses and Messages) uses our own model, on To'Latino's servers; it measures nudity and leaves it
-  to another layer or a person to decide.
+- **The first photo review** (Community, businesses and Messages) uses our own model, on To'Latino's servers; it measures nudity. In
+  clear cases it publishes or rejects on its own; in doubtful ones another layer or a person decides.
 
 ## The second opinion on public photos
 - If our own model doubts a photo that will be shown in public (or, while it is off or not answering, any new public photo), a downsized
   version of the photo (up to 640 pixels per side, without the camera's data) goes to an AI provider (Anthropic) in the US, with a fixed
   guideline, to say whether it is published and, if not, for what reason. Who uploaded it, their business and their city are not sent. Faces
   and text are not blurred.
-- If the provider does not answer, the photo stays under review: it is never published «just in case». A verified business with a clean
-  history publishes its doubtful photos without this second opinion.
+- If the provider does not answer, the photo stays under review: it is never published «just in case». Someone who runs a verified
+  business and has a clean history may publish doubtful photos without this second opinion.
+- A public photo hidden because of reports is sent too.
 - Private photos (Messages, help, delivery, claims, appointments, requests, trips) are not sent to that provider.
 - [pending: how long the provider keeps what it receives and whether zero retention is contracted, with the lawyer.]
 
@@ -58,7 +63,7 @@ or emails) goes to the same AI provider.
   not neighbors; they post and reply with automated help so the neighborhood talks.
 - They post things from the app itself (a new business, jobs, events, the question of the day) and may reply to a post that has gone a while
   without a reply from a person. They do not reply on sensitive topics (emergencies, health, legal or immigration questions, minors).
-- To write a reply, the text of the post, already masked (no phone numbers, emails or addresses), is processed by an AI provider (Anthropic)
+- To write a reply, the text of the post or comment, with sensitive data masked as above, is processed by an AI provider (Anthropic)
   in the U.S. It is not told who wrote it.
 - Two hosts (Yadira, news; Rafelito, sports) share items from outlets in the Dominican Republic and other Latin countries. Each post carries
   the **outlet's name and the link to its source**; it never copies the article or makes up news. The two-to-three-line summary is written with

@@ -20,8 +20,9 @@ To enter the Community you accept these rules and tell us you are 18 or older.
 
 ## How they are kept
 - **Reporting:** any neighbor can report a post, a comment, a profile or a conversation. What was reported stops showing for the person who
-  reported it and a person on the team reviews it within 48 hours. Nobody knows who reported.
-- **What the automatic rules check:** repeated texts, hate or scam words and signs of where someone lives: they flag it so a person
+  reported it and a person on the team reviews it within 48 hours. The reported person does not know who it was.
+- **What the automatic rules check:** repeated texts, hate, scam or immigration words, signs of where someone lives or license plates, and phrases
+  suggesting someone may hurt themselves: they flag it so a person
   decides. A photo can be held or rejected automatically, and you can ask for a person to review it. Phones, emails and private numbers are not posted: they are stopped while typing.
 - **Auto-hide:** if five different people report a post or a comment within 24 hours, it is hidden while we review it, and the person who posted
   it is notified. A top-ranked neighbor counts as three and newly created accounts do not count. A public photo is hidden after three reports.
@@ -35,7 +36,7 @@ To enter the Community you accept these rules and tell us you are 18 or older.
   never the one who decided, and we reply within 72 hours. That answer is final.
 
 ## If someone is in danger
-If it is an emergency, call 911. If someone writes that they are thinking of hurting themselves, we show them the 988 line (call or text, also
+If it is an emergency, call 911. If in a post, a comment or a message to a neighbor we detect that someone is thinking of hurting themselves, we show them the 988 line (call or text, also
 in Spanish).
 
 ## What you post and the law

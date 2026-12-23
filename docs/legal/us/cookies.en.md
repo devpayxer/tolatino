@@ -17,7 +17,7 @@ They are all our own (only To'Latino reads them) and none is used for ads.
 | `tl_s` | Your session: so you stay signed in to your account. | 180 days, or until you sign out. |
 | `tl_dev` | A random number for this browser, for our own analytics and to stop abuse. It does not say who you are. | 5 years. |
 | `tl_lang` | Your language (Spanish or English). | 1 year. |
-| `tl_loc` | The city you are viewing and where nearby is measured from. If you tapped «Use my location», that point stays only here, in your browser. | 1 year. |
+| `tl_loc` | The city you are viewing and where nearby is measured from. If you tapped «Use my location», that point is stored in this cookie, not in your account. | 1 year. |
 | `tl_bk` | The key to open your tickets with no signal. It only exists in My tickets. | 180 days, or until you sign out. |
 | `tl_ref` | The code of the invitation you arrived with, until you create your account. | 30 days. |
 | `tl_src` | The To'Latino QR code you opened, to note which one you came from if you join the waiting list. | 30 days. |
@@ -27,7 +27,7 @@ The To'Latino team also has a cookie in its admin panel (`tl_adm_ciudad`): the c
 
 ## What is kept in your browser
 Besides cookies, To'Latino keeps things in your browser that save you steps: your cart, the «List your business» draft and your tickets to get
-in with no signal. They stay on your phone or computer and are not sent to anyone.
+in with no signal. Your recent searches too. They are kept on your phone or computer; your business draft is also saved at To'Latino.
 
 ## Other companies in your browser
 To'Latino does not load advertising or tracking tools from other companies. What your browser does load from other companies: on the card
