@@ -10,9 +10,12 @@ productos con nombre, descripción, fotos (hasta 5), precio e impuesto. Es el mi
 ## Cómo se vende cada producto
 - **Mercados:** *Por libra · se pesa delante* (el precio es por libra; se pesa con foto de la balanza y se cobra el peso real) ·
   *Por unidad* (comida preparada, sin EBT).
-- **Tiendas:** *Por unidad* (escribes las tallas separadas por coma, ej. «S, M, L, XL»; las nuevas entran en 0 y
-  cuántas quedan lo pones en Tu herramienta; una talla en 0 no se aparta)
-  (sale con su precio, no se pide).
+- **Tiendas:** *Por unidad* · *Con tallas* (las escribes separadas por coma, ej. «S, M, L, XL»; las nuevas entran en 0 y cuántas quedan lo
+  pones en Tu herramienta; una talla en 0 no se aparta) · *Con plan de pagos* (si To'Latino todavía no tiene el plan encendido en tu ciudad, sale con su precio
+  y dice «Se compra en la tienda») · *Servicio en la tienda*.
+- **Se aparta en la app** (tiendas, en Más ajustes): apagado, el producto sale con su precio y dice «Se compra en la tienda».
+- **Inventario** (tiendas): *Sin límite* o *Cantidad en stock*, que baja con cada apartado y en 0 se agota hasta que repongas.
+- **Tabaco o vape** (tiendas): al marcar un producto de 21+ se te pregunta si lo es.
 - **EBT / SNAP** (solo mercados, por libra o por unidad): solo comida que no está caliente.
 - **Es de 21+** (licor, tabaco, vape): sale con su precio pero **solo se compra en la tienda con ID**; nunca se pide ni se aparta
   en la app, y no lleva EBT.
@@ -29,6 +32,9 @@ pide ve todos sus grupos y puede dejar una **nota para el mostrador**; en el ped
 nota. Una opción **agotada** no se ofrece; si un grupo obligatorio se queda sin ninguna, el producto no se puede pedir.
 
 ## Qué pasa en cada caso
+- En una tienda no se ofrece lo que solo sirve para pedidos de comida: cuenta del día, máximo por pedido, horario propio, grupos de opciones, delivery o pickup,
+  DoorDash y tiempo de cocina. Si un producto ya traía algo de eso, sale en Más ajustes para que lo quites.
+- Un apartado por confirmar cuenta en **Hoy › Esperan tu respuesta**.
 - Quitar una talla no la borra: queda en el historial y los apartados que ya la tienen la conservan.
 - Lo que un cliente ya pidió o apartó guarda su copia del precio.
 - To'Latino puede ocultar un producto con motivo (lo ves en tu panel).
@@ -42,8 +48,12 @@ description, photos (up to 5), price and tax. It is the same builder as the rest
 ### How each product is sold
 - **Markets:** *By the pound · weighed in front of you* (the price is per pound; it is weighed with a photo of the scale and the real weight is charged) ·
   *By the unit* (prepared food, no EBT).
-- **Shops:** *By the unit* (you type the sizes separated by commas, e.g. «S, M, L, XL»; new ones enter at 0 and how many are left you set in Your tool; a size at
-  0 cannot be put on hold) (it shows with its price, it is not ordered).
+- **Shops:** *Each* · *With sizes* (type them separated by commas, e.g. «S, M, L, XL»; new ones start at 0 and you set how many are left in Your tool; a
+  size at 0 cannot be put on hold) · *With payment plan* (if To'Latino has not turned the plan on in your city yet, it shows with its price and says
+  it is bought in store) · *In-store service*.
+- **Can be held in the app** (shops, in More settings): when off, the product shows with its price and says it is bought in store.
+- **Stock** (shops): *No limit* or *Stock quantity*, which goes down with each hold and sells out at 0 until you restock.
+- **Tobacco or vape** (shops): when you mark a product as 21+ you are asked whether it is.
 - **EBT / SNAP** (markets only, by the pound or by the unit): only food that is not hot.
 - **It is 21+** (liquor, tobacco, vape): it shows with its price but **can only be bought in the store with ID**; it is never ordered or put on hold in the
   app, and it does not take EBT.
@@ -60,6 +70,9 @@ its groups and can leave a **note for the counter**; in the order (Dashboard ›
 **sold-out** option is not offered; if a required group has none left, the product cannot be ordered.
 
 ### What happens in each case
+- A shop is not offered what only serves food orders: daily count, max per order, own hours, option groups, delivery or pickup, DoorDash and kitchen
+  time. If a product already had any of those, it shows in More settings so you can remove it.
+- A hold waiting to be confirmed counts in **Today › Awaiting you**.
 - Removing a size does not delete it: it stays in the history and the holds that already have it keep it.
 - What a customer already ordered or put on hold keeps its copy of the price.
 - To'Latino can hide a product with a reason (you see it in your panel).
