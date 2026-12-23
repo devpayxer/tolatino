@@ -13,9 +13,10 @@ async function hastaD1(p, B, tel, cat, subs, nombre, respuestas = []) {
   await p.getByPlaceholder(/^Ej\.: /).first().fill(nombre); await p.waitForTimeout(700); await seguir();
   await p.locator('[data-screen-label^="ONB-NEG-C1"], [data-screen-label^="ONB-NEG-D1"]').first().waitFor({ timeout: 20000 }); await p.waitForTimeout(300);
   for (const r of respuestas) if (typeof r === 'function') await r(p); else await p.getByText(r, { exact: true }).filter({ visible: true }).first().click(); // las preguntas de su categoría (C1)
-  for (let i = 0; i < 6 && await p.locator('text=RESPONDE LO QUE FALTA').count(); i++) {
-    const g = p.locator('[data-screen-label^="ONB-NEG-C1"]').first().locator(':scope > div');
-    for (let k = 0, n = await g.count(); k < n; k++) { const o = g.nth(k).locator('div[role=button], span[style*="border-radius: 999px"], div[style*="cursor: pointer"]').first(); if (await o.count()) await o.click().catch(() => {}); await p.waitForTimeout(80); }
+  // 23 dic · Nada viene contestado: a cada pregunta que falta se le toca su primera opción (o el «−», que pone el mínimo).
+  for (let i = 0; i < 12; i++) {
+    const q = p.locator('[data-falta]').first(); if (!(await q.count())) break;
+    await q.locator('[role=button], [role=radio], span[style*="border-radius: 999px"], div[style*="cursor: pointer"]').first().click(); await p.waitForTimeout(90);
   }
   if (await p.locator('[data-screen-label^="ONB-NEG-C1"]').count()) await seguir();
   await p.locator('[data-screen-label^="ONB-NEG-D1"]').first().waitFor({ timeout: 20000 }); await p.waitForTimeout(600);

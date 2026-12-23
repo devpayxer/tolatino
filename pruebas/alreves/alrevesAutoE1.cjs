@@ -26,13 +26,13 @@ const casos = [
   [A, AC, '.find((x) => x.id === String(tpl) && x.mod === mod)', '.find((x) => x.id === String(tpl))'], // una plantilla de otro módulo
   [A, AG, 'await accesoPanel(negocio, "cat")', 'await accesoPanel(negocio, "ver")'], // sin permiso de «Lo que vendes»
   [A, PA, '  if (catOn) creados = await altaCatalogo(c, {', '  if (false) creados = await altaCatalogo(c, {'], // la categoría encendida vuelve a no crear filas
-  [A, PA, '...(auto || catOn ? {} : { items: productos })', '...(auto ? {} : { items: productos })'], // la categoría encendida vuelve al JSON
+  [A, PA, 'promo: promoOk ? promo!.code : null } } };', 'promo: promoOk ? promo!.code : null } }, ...(auto ? {} : { items: its }) };'], // la categoría encendida vuelve al JSON
   [A, AA, '    if (!p || !p.kinds.includes(t.k)) continue;', '    if (!p) continue;'], // una forma de cobrar que el perfil no admite
   [A, AA, 'if (Object.keys(esp).length) { const r = await espAplicar(c, x.negocio, esp);', 'if (Object.keys(esp).length) { const r = { ok: true as const }; await c.query("update businesses set category_attrs = category_attrs where id = $1", [x.negocio]);'], // esp a mano
   [A, AA, "  await c.query(`insert into booking_policies (business_id) values ($1) on conflict (business_id) do nothing`, [x.negocio]);\n", ''], // sin booking_policies
   [A, PA, "    await c.query(`select pg_advisory_xact_lock(hashtext('publicar:' || $1::text))`, [me.id]);\n", ''], // sin el candado: dos toques, dos negocios
   [A, PA, '  if (auto && !subIds.length) return no(', '  if (false && !subIds.length) return no('], // un taller sin especialidad
-  [A, PA, '...(auto || catOn ? {} : { items: productos })', 'items: productos'], // Auto vuelve al JSON
+  [A, PA, 'promo: promoOk ? promo!.code : null } } };', 'promo: promoOk ? promo!.code : null } }, items: its };'], // Auto vuelve al JSON
   [A, PA, '.filter((x) => !(auto && Object.hasOwn(CHIP_ESP, x))).map(claveAmenidad)', '.map(claveAmenidad)'], // «Sala de espera» vuelve a amenities
   [A, AO, 'const r = await espAplicar(c, a.negocio.id, esp);', 'const r = await espAplicar(c, a.negocio.id, esp); const _copia = MARCAS_TALLER;'], // una copia de la regla en el panel
   // servicioSinPrecioOculto

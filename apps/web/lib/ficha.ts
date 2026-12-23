@@ -201,8 +201,14 @@ export async function ficha(id: string, lang: Lang, p?: Punto, o?: { equipo?: bo
     equipo: pro ? gente.rows.map((x, i) => ({ id: `m${i}`, name: x.name, role: x.role?.[lang] || x.role?.es || (x.kind === "owner" ? L("Dueño", "Owner") : ""), foto: x.photo, owner: x.kind === "owner" })) : [],
     amen: pro ? amen.rows.map((a) => ({ icon: a.icon ?? "check", l: a.l })) : [],
     amenK: enCasa ? L("CÓMO TRABAJA", "HOW THEY WORK") : L("EN EL LOCAL", "AT THE PLACE"),
-    ley: pro && b.cat === "NEG-PRO" ? tarjetaLey(lic, Array.isArray(b.attrs.cant) ? (b.attrs.cant as string[])[es ? 0 : 1] ?? null : null, lang) : null,
+    ley: pro && b.cat === "NEG-PRO" ? leyDe(lic, Array.isArray(b.attrs.cant) ? (b.attrs.cant as string[])[es ? 0 : 1] ?? null : null, lang) : null,
   };
+}
+
+/* 23 dic · Lo que el dueño declaró y el equipo todavía no revisó se dice así («por verificar»), y sin el icono de verificada. */
+function leyDe(lic: Parameters<typeof tarjetaLey>[0], cant: string | null, lang: Lang) {
+  const x = tarjetaLey(lic, cant, lang), rev = lic.length > 0 && !lic.some((l) => l.status === "valid");
+  return x && { ...x, rev, texto: rev ? `${lang === "es" ? "Por verificar: To’Latino todavía no la ha revisado." : "To be verified: To’Latino has not reviewed it yet."} ${x.texto}`.trim() : x.texto };
 }
 
 /* A-2 · La tarjeta de HOY no dice «en el local» si el negocio cobra con tarjeta en la app. La página lo sabe con lo que ya cargó (menú, mercado o

@@ -201,7 +201,7 @@ export async function publicar(dIn: Borrador): Promise<RespPublicar> {
   const tel = (await db().query<{ phone: string }>(`select phone from users where id = $1`, [me.id])).rows[0]?.phone ?? null;
   const operacion = op === "casa" ? "casa" : op === "ambos" ? "ambos" : op === "rento" ? "rento" : "local";
   // E-1 (cambio 5) y 23 dic · Ninguna categoría escribe ya lo que vende en category_attrs.items (no salía en la página ni se podía editar): son filas reales de items (lib/onb/alta-auto.ts, alta-catalogo.ts y alta-lista.ts).
-  const attrs = { onb: { op, own: o, tool: dv.tool ?? {}, cx: dv.cx ?? {}, mods: dv.mods ?? {}, via: d.via, trial: { until: fin.toISOString(), days: dias, promo: promoOk ? promo!.code : null } }, };
+  const attrs = { onb: { op, own: o, tool: dv.tool ?? {}, cx: dv.cx ?? {}, mods: dv.mods ?? {}, via: d.via, trial: { until: fin.toISOString(), days: dias, promo: promoOk ? promo!.code : null } } };
   // E-1 · La zona de un taller va de 10 a 30 millas (las del panel, Tu herramienta).
   const zona = needZone(op) ? (auto ? zonaAuto(zoneOf(d)) : Math.max(1, Math.min(100, zoneOf(d)))) : null;
   const base = NN(d.name).replace(/ /g, "-").slice(0, 60) || "negocio";

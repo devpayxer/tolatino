@@ -107,14 +107,14 @@ export function PasoC1({ d, up, es }: { d: Borrador; up: Up; es: boolean }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), f = F(d), o = own(d), op = opOf(d);
   if (!f) return null;
   const setOwn = (k: string, v: unknown) => up((z) => ({ own: { ...z.own, [k]: v } }));
-  const lk = f.own.link, rento = op === "rento";
+  const lk = f.own.link, rento = op === "rento"; const pend: string[] = Fl.faltan(d.cat, d.own, d);
   return (
     <div data-screen-label="ONB-NEG-C1 · lo propio de tu categoría" style={{ display: "flex", flexDirection: "column", gap: 20, animation: "oFade .2s ease-out" }}>
       {f.own.qs.filter((q: { k: string }) => Fl.visible(q, o, d)).map((q: any) => { // eslint-disable-line @typescript-eslint/no-explicit-any
         const v = o[q.k], t = q.t ? E2(q.t[0], q.t[1]) : "", sx = q.s ? E2(q.s[0], q.s[1]) : "", arr = Array.isArray(v) ? (v as string[]) : [];
         const w = q.warn ? q.warn(o) : null;
         return (
-          <div key={q.k} style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+          <div key={q.k} data-q={q.k} data-falta={pend.includes(q.k) ? "" : undefined} style={{ display: "flex", flexDirection: "column", gap: 10 }}>
             {(q.type === "chips" || q.type === "one") && t ? (
               <div style={{ display: "flex", justifyContent: "space-between", gap: 10, font: `700 10px ${MONO}`, letterSpacing: ".14em" }}>
                 <span style={{ color: "rgba(11,14,18,.6)" }}>{t}</span>

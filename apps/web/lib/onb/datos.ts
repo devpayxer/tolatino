@@ -409,7 +409,9 @@ const window = {};
   /* Valor de cada respuesta del paso 2 (lo que eligió o lo de fábrica). */
   function answers(cat, own, d) { const F = of(cat), o = Object.assign({}, own || {}); if (!F) return o; F.own.qs.forEach(q => { if (o[q.k] === undefined) o[q.k] = Array.isArray(q.def) ? q.def.slice() : q.def; }); return o; }
   function visible(q, o, d) { return !q.if || !!q.if(o, d || {}); }
-  function valid(cat, own, d) { const F = of(cat); if (!F) return true; const o = answers(cat, own, d); return F.own.qs.every(q => { if (!visible(q, o, d)) return true; const v = o[q.k]; if (q.type === 'opt') return v != null && v !== ''; if (q.type === 'chips' && q.min) return (v || []).length >= q.min; if ((q.type === 'one' || q.type === 'num' || q.type === 'money') && !q.opc) return v != null; return true; }); }
+  /* Las preguntas que le tocan y siguen sin respuesta (sus claves). Con una sola pendiente no se sigue. */
+  function faltan(cat, own, d) { const F = of(cat); if (!F) return []; const o = answers(cat, own, d); return F.own.qs.filter(q => { if (!visible(q, o, d)) return false; const v = o[q.k]; if (q.type === 'opt') return v == null || v === ''; if (q.type === 'chips' && q.min) return (v || []).length < q.min; if (q.type === 'one' || q.type === 'num' || q.type === 'money') return !q.opc && v == null; return false; }).map(q => q.k); }
+  function valid(cat, own, d) { return !faltan(cat, own, d).length; }
   /* Lo que de verdad contestó: sin las respuestas de preguntas que ya no se le hacen (cambió otra respuesta o su subcategoría). Es lo único que se guarda y se publica. */
   function dichas(cat, own, d) { const F = of(cat), o = answers(cat, own, d); if (!F) return o; const r = {}; F.own.qs.forEach(q => { if (visible(q, o, d)) r[q.k] = o[q.k]; }); return r; }
   /* Paso 3: la lista que toca según sus subcategorías y respuestas; on y precio de fábrica. */
@@ -430,7 +432,7 @@ const window = {};
     if (d.op === 'rento') delete mods.staff;
     return { mods, amen: (m.amen || []).filter(Boolean), tags: (m.tags || []).filter(Boolean), cx: m.cx || {}, tool: m.tool || {}, team: m.team || null, zone: m.zone, h24: !!(m.h24 || (m.cx && m.cx.h24)) }; }
   function opFrom(cat, own) { const F = of(cat); if (!F) return null; const o = answers(cat, own); const q = F.own.qs.find(x => x.op); if (q && F.map) { const m = F.map(o, {}); if (cat === 'NEG-AUTO') return m.op; } return F.opOf ? F.opOf(o) : null; }
-  window.TLOnbFlow = { FLOW, of, subsOf, top, answers, dichas, visible, valid, listKey, list, hours, derive, opFrom, culOf, TOWNS, hh, DAYN };
+  window.TLOnbFlow = { FLOW, of, subsOf, top, answers, dichas, visible, faltan, valid, listKey, list, hours, derive, opFrom, culOf, TOWNS, hh, DAYN };
 })();
 
 export const TLOnbNeg: any = window.TLOnbNeg;

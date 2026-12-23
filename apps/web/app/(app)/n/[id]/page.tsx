@@ -228,6 +228,16 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     const norm = (x: string) => x.toLowerCase().normalize("NFD").replace(/[^a-z]/g, "");
     f.faqs = [...auto.filter((x) => !f.faqs.some((y) => norm(y.q) === norm(x.q))), ...f.faqs];
   }
+  // FAQ de Tiendas (23 dic): lo que el dueño dijo al darse de alta o en Tu herramienta (cambios, envío, apartado). Lo que no dijo no sale; gana la de Tu página.
+  if (f.cat === "NEG-TIENDA" && f.pro) {
+    const es = lang === "es", E2 = (a: string, b: string) => dosIdiomas(es, a, b), h = await (await import("@/lib/retail")).herramientaRetail(f.id);
+    const auto = h?.rubro === "tienda" ? [
+      ...(h.dev ? [{ q: E2("¿Aceptan cambios y devoluciones?", "Do you take exchanges and returns?"), a: E2(`Sí, dentro de ${h.dev} días de tu compra.`, `Yes, within ${h.dev} days of your purchase.`) }] : []),
+      ...(h.ship ? [{ q: E2("¿Cuánto cuesta el envío?", "How much is shipping?"), a: h.shipFee ? E2(`${usdC(h.shipFee)} por pedido.`, `${usdC(h.shipFee)} per order.`) : E2("Es gratis.", "It is free.") }] : []),
+    ] : [];
+    const norm = (x: string) => x.toLowerCase().normalize("NFD").replace(/[^a-z]/g, "");
+    f.faqs = [...auto.filter((x) => !f.faqs.some((y) => norm(y.q) === norm(x.q))), ...f.faqs];
+  }
   // Al volver de «Entra» la pestaña conserva personas, día y hora; «Cambiar» trae la solicitud a editar.
   const num = (x?: string) => (x && /^\d{1,4}$/.test(x) ? Number(x) : undefined);
   // C-007 · el interruptor de Configuración › Negocios (0170): con 0, todos los Pro vuelven a la ficha de siempre al momento.
