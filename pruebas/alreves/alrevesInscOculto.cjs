@@ -6,11 +6,11 @@ const I = 'apps/web/lib/inscripciones.ts';
 const casos = [
   [I, 'if (!x || !(await servicio(c, negocio, w.item))) return no(', 'if (!x) return no(', 'ofrecerCupo: no ofrece'],
   [I, 'from businesses where id = $1 for share`', 'from businesses where id = $1`', 'con su fila tomada'],
-  [I, ' || i?.st === "hidden"', '', 'con su fila tomada'], // solo mira el negocio
-  [I, 'const oculto = paso !== "nohay" && await ocultoPorElEquipo(c, negocio, numero);', 'const oculto = false;', 'responderInsc: mira si está oculto'],
-  [I, 'const oculto = que !== "cancelar" && que !== "nogracias" && await ocultoPorElEquipo(c, o0.biz, numero);', 'const oculto = false;', 'inscCliente: mira si está oculto'],
-  [I, 'if (oculto) return no("To\'Latino está revisando este servicio: por ahora no se puede aceptar.', 'if (false) return no("To\'Latino está revisando este servicio: por ahora no se puede aceptar.', 'inscCliente: el «no»'],
-  [I, 'if (oculto) return no("To\'Latino está revisando este servicio: por ahora no se puede confirmar', 'if (false) return no("To\'Latino está revisando este servicio: por ahora no se puede confirmar', 'responderInsc: el «no»'],
+  [I, 'i?.st === "hidden" ? "servicio" : null', 'null', 'con su fila tomada'], // solo mira el negocio
+  [I, 'const oculto = paso !== "nohay" ? await ocultoPorElEquipo(c, negocio, numero) : null;', 'const oculto = false;', 'responderInsc: mira si está oculto'],
+  [I, 'const oculto = que !== "cancelar" && que !== "nogracias" ? await ocultoPorElEquipo(c, o0.biz, numero) : null;', 'const oculto = false;', 'inscCliente: mira si está oculto'],
+  [I, 'if (oculto) return oculto === "negocio" ? { ok: false, msg: textoParte("negocio", "cliente")', 'if (false) return oculto === "negocio" ? { ok: false, msg: textoParte("negocio", "cliente")', 'inscCliente: el «no»'],
+  [I, 'if (oculto) return oculto === "negocio" ? { ok: false, msg: textoParte("negocio", "negocio")', 'if (false) return oculto === "negocio" ? { ok: false, msg: textoParte("negocio", "negocio")', 'responderInsc: el «no»'],
 ];
 let bien = 0, total = 0;
 const correr = () => {
