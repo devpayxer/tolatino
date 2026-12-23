@@ -15,7 +15,7 @@ import { sinTasa, usd as money } from "@/lib/dinero-comun";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { uuid } from "@/lib/uuid";
 import { refrescar } from "@/lib/nativo/senal";
-import { mayoreoEnviar, mayoreoMiNegocio } from "../../../mercado/acciones-mayoreo";
+import { mayoreoEnviar, mayoreoMiNegocio, mayoreoQuitarMiNegocio } from "../../../mercado/acciones-mayoreo";
 import { MetodoPago, tarjetaL, type ModoTarjeta, type Tarjeta } from "../../../pago/MetodoPago";
 import { useVerificacion } from "../../../pago/Verificacion";
 import { cuentaMay, guardarCarritoMay, leerCarritoMay, siguienteTexto } from "../Mayoreo";
@@ -205,7 +205,7 @@ export function PedidoMayoreo({ cat, es, yo, pago, comprador }: { cat: CatalogoM
         <Button icon="bag" disabled={ocupado} onClick={() => void enviar()}>{ocupado ? E2("Enviando…", "Sending…") : yo ? E2("Enviar pedido", "Send order") : E2("Entra para enviar", "Sign in to send")}</Button>
       </div>}
       {V.hoja}
-      {hojaN && <HojaNegocio es={es} v={comp} onClose={() => setHojaN(false)} onGuardado={(c) => { setComp(c); setHojaN(false); setError(null); refrescar(router); }} />}
+      {hojaN && <HojaNegocio es={es} v={comp} onClose={() => setHojaN(false)} onGuardado={(c) => { setComp(c); setHojaN(false); setError(null); refrescar(router); }} onQuitado={() => { setComp(null); setHojaN(false); refrescar(router); }} />}
       {hojaT && pago && <MetodoPago es={es} tarjetas={tarjetas} sel={tarjeta?.pm ?? null} declinada={declinada} modo={pago.modo} pk={pago.pk} nota={`${E2("Para tu pedido de ", "For your order of ")}${money(total)}. ${E2("Se retiene al enviar.", "Held when you order.")}`}
         onClose={() => setHojaT(false)} onUsar={(t, nueva) => { if (nueva && !tarjetas.some((x) => x.pm === nueva.pm)) setTarjetas((L) => [nueva, ...L]); setTarjeta(t); setHojaT(false); setDeclinada(null); }} />}
     </div>
@@ -213,10 +213,10 @@ export function PedidoMayoreo({ cat, es, yo, pago, comprador }: { cat: CatalogoM
 }
 
 /* «Los datos de tu negocio»: se piden una vez y se copian al pedido. To'Latino no los verifica. */
-function HojaNegocio({ es, v, onClose, onGuardado }: { es: boolean; v: Comprador | null; onClose: () => void; onGuardado: (c: Comprador) => void }) {
+function HojaNegocio({ es, v, onClose, onGuardado, onQuitado }: { es: boolean; v: Comprador | null; onClose: () => void; onGuardado: (c: Comprador) => void; onQuitado: () => void }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const [f, setF] = useState<Record<keyof Comprador, string>>({ nombre: v?.nombre ?? "", giro: v?.giro ?? "", telefono: v?.telefono?.replace(/^\+1/, "") ?? "", calle: v?.calle ?? "", ciudad: v?.ciudad ?? "", estado: v?.estado ?? "", zip: v?.zip ?? "" });
-  const [mal, setMal] = useState<{ campo?: string; msg: string } | null>(null), [ocupado, setOcupado] = useState(false);
+  const [mal, setMal] = useState<{ campo?: string; msg: string } | null>(null), [ocupado, setOcupado] = useState(false), [quita, setQuita] = useState(false);
   const campos: [keyof Comprador, string, number][] = [["nombre", E2("Nombre del negocio", "Business name"), 80], ["giro", E2("Qué hace tu negocio", "What your business does"), 60], ["telefono", E2("Teléfono del negocio", "Business phone"), 20],
     ["calle", E2("Dirección", "Address"), 120], ["ciudad", E2("Ciudad", "City"), 60], ["estado", E2("Estado (2 letras)", "State (2 letters)"), 2], ["zip", E2("Código postal", "ZIP code"), 5]];
   const guardar = async () => {
@@ -227,6 +227,14 @@ function HojaNegocio({ es, v, onClose, onGuardado }: { es: boolean; v: Comprador
     if (!r.ok) { setMal({ campo: r.campo, msg: es ? r.msg.es : r.msg.en }); return; }
     onGuardado({ ...f, giro: f.giro.trim() || null, telefono: f.telefono || null, estado: f.estado.toUpperCase() });
   };
+  const quitar = async () => {
+    if (!quita) { setQuita(true); return; }
+    setOcupado(true); setMal(null);
+    const r = await mayoreoQuitarMiNegocio().catch(() => null);
+    setOcupado(false);
+    if (!r?.ok) { setMal({ msg: E2("No se pudo quitar. Prueba de nuevo.", "Could not remove. Try again.") }); return; }
+    onQuitado();
+  };
   return (
     <div data-screen-label="Mayoreo · datos de tu negocio" className="fixed inset-0 z-[60]">
       <div onClick={onClose} className="absolute inset-0 bg-ink/50" />
@@ -234,11 +242,12 @@ function HojaNegocio({ es, v, onClose, onGuardado }: { es: boolean; v: Comprador
         <div className="flex flex-none items-center justify-between gap-3 px-5 pt-4"><div className="font-display text-[20px] font-extrabold tracking-[-0.03em]">{E2("Los datos de tu negocio", "Your business details")}</div>
           <button type="button" aria-label={E2("Cerrar", "Close")} onClick={onClose} className="grid h-9 w-9 flex-none place-items-center rounded-xl bg-ink/[.06]"><Icon name="close" size={15} strokeWidth={2.4} /></button></div>
         <div className="flex flex-1 flex-col gap-3 overflow-y-auto px-5 py-4">
-          <div className="text-[12.5px] font-medium leading-[1.5] text-ink/60">{E2("Los ve el mayorista de tu pedido y salen en tu factura.", "The wholesaler of your order sees them and they show on your invoice.")}</div>
+          <div className="text-[12.5px] font-medium leading-[1.5] text-ink/60">{E2("Los ve el mayorista de tu pedido y salen en tu factura. El teléfono no sale en la factura: lo ve mientras el pedido está en curso y un día más.", "The wholesaler of your order sees them and they show on your invoice. The phone is not on the invoice: they see it while the order is open and one more day.")}</div>
           {campos.map(([k, l, max]) => <label key={k} className="block"><span className="text-[12.5px] font-bold">{l}</span><input value={f[k]} maxLength={max} onChange={(e) => setF({ ...f, [k]: e.target.value })} aria-invalid={mal?.campo === k} className={`${input} mt-1 ${mal?.campo === k ? "!border-danger" : ""}`} /></label>)}
           {mal && <div role="alert" className="text-[12.5px] font-semibold text-danger">{mal.msg}</div>}
         </div>
-        <div className="flex flex-none border-t border-ink/[.08] px-4 pb-[22px] pt-3"><Button block disabled={ocupado} onClick={() => void guardar()}>{E2("Guardar", "Save")}</Button></div>
+        {quita && <div className="flex-none px-5 pb-2 text-[12.5px] font-medium leading-[1.5] text-ink/60">{E2("Se borran de tu cuenta. Los pedidos que ya hiciste conservan los suyos para su factura.", "They are deleted from your account. Orders you already placed keep theirs for the invoice.")}</div>}
+        <div className="flex flex-none gap-2 border-t border-ink/[.08] px-4 pb-[22px] pt-3">{v && <Button variant="secondary" disabled={ocupado} onClick={() => void quitar()}>{quita ? E2("Sí, quitar", "Yes, remove") : E2("Quitar mis datos", "Remove my details")}</Button>}<Button block disabled={ocupado} onClick={() => void guardar()}>{E2("Guardar", "Save")}</Button></div>
       </div>
     </div>
   );

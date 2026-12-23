@@ -31,6 +31,9 @@ const casos = [
   [G, `${L}mayoreo.ts`, '(not $4::boolean and ${VE_AL_CLIENTE("o")})', '${VE_AL_CLIENTE("o")}'],
   [G, `${L}mayoreo.ts`, '${DETALLES_PARA_NEGOCIO("o", VE_LA_ENTREGA)} as det', 'o.details as det'],
   [G, `${L}mayoreo.ts`, 'case when $3::boolean then calle end as calle', 'calle'],
+  [G, `${L}mayoreo.ts`, 'case when $4::boolean then telefono end', 'case when $3::boolean then telefono end'],
+  [G, `${L}mayoreo.ts`, '${VE_LA_ENTREGA} as "veTel"', 'true as "veTel"'],
+  [G, `${L}mayoreo.ts`, 'giro: k?.giro ?? null, dir', 'giro: k?.giro ?? null, telefono: k?.telefono ?? null, dir'],
   [G, `${L}mayoreo.ts`, 'b.works_from_home and not ${VE_LA_CASA("o")} then null', "b.works_from_home and o.status not in ('confirmed', 'done') then null"],
   [G, PI, 'const nCli = notaLinea(p.nota);', 'const nCli = { ok: true as const, nota: String(p.nota ?? "") };'],
 ];

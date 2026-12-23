@@ -31,8 +31,11 @@ const est = async (n) => q1(`select id::text, estado, por, motivo, aviso_pendien
 const mover = async (sql, v) => { const c = await db.connect(); try { await c.query('begin'); await c.query(`set local session_replication_role = replica`); await c.query(sql, v); await c.query('commit'); } finally { c.release(); } };
 
 (async () => {
-  let gan0 = null;
+  let gan0 = null, topes = [];
   try {
+    // Esta prueba aparta muchas veces con las mismas personas: los topes del día se miran aparte (29), con su valor de fábrica.
+    topes = (await q(`select key, def from config_keys where key in ('puestos_puesto_dia', 'puestos_persona_dia')`)).rows;
+    await q(`update config_keys set def = max where key in ('puestos_puesto_dia', 'puestos_persona_dia')`);
     const nivel = (await app.query(`select current_user as u`)).rows[0].u;
     ok(nivel === 'tolatino_app', 'la app entra con su rol: la RLS cuenta en toda la prueba');
     for (const [b, cat, sub] of [[B, 'NEG-MERC', 'NEG-MERC-18'], [OTRO, 'NEG-MERC', 'NEG-MERC-18'], [TIENDA, 'NEG-MERC', 'NEG-MERC-01'], [PAG, 'NEG-MERC', 'NEG-MERC-01']]) {
@@ -300,11 +303,29 @@ const mover = async (sql, v) => { const c = await db.connect(); try { await c.qu
       await q(`update feature_flags set scope = 'city', cities = '{rdg}' where key = 'mercados.puestos'`);
       ok((await P.mercadoPuestos(B)) === null && !(await ap(LUZ, S1, [[TOM, 1, 500]])).ok && (await P.miApartado(LUZ.id, Z)).estado === 'pendiente' && (await P.pasoApartado(MER, S1, Z, 'aceptar')).ok && (await P.cancelarMiApartado(LUZ.id, Z)).ok, 'apagado en su ciudad deja de ofrecerse; lo apartado sigue su curso');
     } finally { await q(`update feature_flags set enabled = $1, scope = $2, cities = $3 where key = 'mercados.puestos'`, [fl.enabled, fl.scope, fl.cities]); }
+    console.log('29 · Los topes del día y el total de lo que sí hay');
+    const EVA = await persona('Eva'), IDA = await persona('Ida'), DOS = (await prod(MER, S1, 'Pepino', { cents: 300 })).id, t0 = (await ap(IDA, S1, [[TOM, 2, 500], [DOS, 1, 300]])).numero, ve0 = await P.miApartado(IDA.id, t0);
+    await P.hayProducto(MER, S1, DOS, false);
+    const ve1 = await P.miApartado(IDA.id, t0), enP = (await P.miPuesto(MER, S1, TODAS)).apartados.find((x) => x.numero === t0), enL = (await P.misApartados(IDA.id)).find((x) => x.numero === t0);
+    ok(ve0.total === 1300 && ve1.total === 1000 && enP.total === 1000 && enL.total === 1000, '«Ya no traigo» baja el total en su apartado, en Mis pedidos y en el puesto', [ve0.total, ve1.total, enP.total, enL.total]);
+    const XP = cargarApp('apps/web/lib/datos/exportar.ts', { ...S, 'apps/web/lib/medios.ts': { mediosListos: () => true } }), cn = (await XP.datosDeCuenta(IDA.id)).find((x) => x.nombre === 'lo_que_apartaste_en_el_mercado'), fl2 = cn ? (await q(cn.sql, cn.args)).rows : [];
+    ok(fl2.length === 2 && fl2.every((x) => x.apartado === t0) && fl2.filter((x) => x.ya_no_habia).length === 1, '«Descargar mis datos» trae lo que apartó, línea por línea', fl2);
+    for (const t of topes) await q(`update config_keys set def = $2 where key = $1`, [t.key, t.def]);
+    await new Promise((s) => setTimeout(s, 20));
+    const nn = () => avisados.filter(([k, v]) => ['pst_nuevo', 'biz_pst_nuevo'].includes(k) && v.cliente === 'Eva').length, vueltas = [];
+    for (let i = 0; i < 6; i++) { const r = await ap(EVA, S1, [[TOM, 1, 500]]); vueltas.push(r); if (r.ok) await P.cancelarMiApartado(EVA.id, r.numero); }
+    ok(vueltas.filter((r) => r.ok).length === 3 && nn() === 3 && /mañana/.test(vueltas[3].msg?.es ?? '') && !!vueltas[3].msg?.en, `apartar y cancelar en el mismo puesto: tres al día, y ni un aviso más (${vueltas.filter((r) => r.ok).length}, ${nn()})`, vueltas[3]);
+    ok((await ap(EVA, S2, [[OTRA, 1, 800]])).ok, 'en otro puesto todavía puede');
+    if (topes.length) { await q(`update config_keys set def = 5 where key = 'puestos_persona_dia'`); await new Promise((s) => setTimeout(s, 20)); }
+    const m5 = await ap(EVA, S2, [[OTRA, 1, 800]]), m6 = await ap(EVA, S2, [[OTRA, 1, 800]]);
+    ok(m5.ok && !m6.ok && /muchos apartados/.test(m6.msg.es), 'y entre todos los puestos, el tope del día', [m5, m6]);
+    await q(`update config_keys set def = max where key in ('puestos_puesto_dia', 'puestos_persona_dia')`); await new Promise((s) => setTimeout(s, 20));
     const X1 = (await ap(LUZ, S1, [[TOM, 1, 500]])).numero; await P.quitarPuesto(B, DUENA.id, S1);
     ok((await est(X1)).estado === 'cancelado' && cuantos('pst_cx', X1) === 1 && !(await P.mercadoPuestos(B)).puestos.some((x) => x.id === S1) && (await q1(`select count(*)::int as n from mercado_puestos where id = $1::bigint`, [S1])).n === 1, 'quitar un puesto cancela lo suyo con aviso; la fila queda');
     c.release();
   } catch (e) { fallas++; console.log('  ✗ excepción:', e && e.stack || e); }
   finally {
+    for (const t of topes) await q(`update config_keys set def = $2 where key = $1`, [t.key, t.def]).catch(() => undefined);
     await q(`update businesses set status = 'suspended' where id = any($1)`, [[B, OTRO, TIENDA, PAG]]).catch(() => undefined); await db.end().catch(() => undefined); await Promise.race([app.end(), new Promise((s) => setTimeout(s, 1000))]).catch(() => undefined);
   }
   console.log(`\n${fallas ? '✗' : '✓'} prd3-puestos: ${checks - fallas}/${checks}`);

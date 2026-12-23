@@ -1,5 +1,5 @@
 // 23 dic (Seguridad · S-29) · Guardián fotoPuestaUnaVez: la foto que sostiene un cobro es nueva, de quien la manda, y se pone una sola vez.
-//   (1) tomarFotoNueva (lib/foto-nueva.ts) toma la fila de la foto en su propia consulta y después la lee: de quien la manda, sin poner, visible, de las últimas 24 horas y sin daño.
+//   (1) tomarFotoNueva (lib/foto-nueva.ts) toma la fila de la foto en su propia consulta y después la lee: de quien la manda, sin poner, visible, de las últimas 24 horas, sin daño y sin puesto.
 //   (2) pesarLinea la usa antes de escribir; sin foto nueva solo vale la que ya tiene esa misma línea.   (3) El daño de una renta, dentro de la transacción y antes de anotarlo.
 //   (4) Todo el que cambia el dueño de una foto (owner_kind u owner_id) parte de una sin poner: de quien la subió ('user') o de su espera ('pendiente', 'mandao').
 //   (5) La base no deja cambiar de dueño la de una línea, la de un estimado ni la de un daño (media_foto_puesta).
@@ -18,7 +18,7 @@ export function fotoPuestaUnaVez({ existsSync, falla, sinComent, archivos, ultim
   // (1)
   const t = fn(sinComent(F), "tomarFotoNueva");
   if (!orden(t, "await c.query(`select 1 from media where id = $1::uuid for update`, [foto]);", "return !!(await c.query(")) falla(G, F, 0, "tomarFotoNueva: primero toma la fila de la foto, en su propia consulta, y después la lee");
-  for (const x of ["m.uploaded_by = $2::uuid", "m.owner_kind = 'user'", "m.status = 'visible'", "m.purged_at is null", "m.created_at > now() - interval '24 hours'", "not exists (select 1 from rentals r where r.damage_photo = m.id)"])
+  for (const x of ["m.uploaded_by = $2::uuid", "m.owner_kind = 'user'", "m.status = 'visible'", "m.purged_at is null", "m.created_at > now() - interval '24 hours'", "not exists (select 1 from rentals r where r.damage_photo = m.id)", "not foto_de_un_puesto(m.id)"])
     if (!t.includes(x)) falla(G, F, 0, `tomarFotoNueva: la foto es de quien la manda, sin poner, visible y de las últimas 24 horas (${x})`);
   // (2)
   const p = fn(sinComent(ME), "pesarLinea");

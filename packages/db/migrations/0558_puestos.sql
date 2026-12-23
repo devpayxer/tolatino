@@ -260,6 +260,13 @@ begin
     if (select count(*) from puesto_apartados a where a.user_id = new.user_id and a.estado = 'pendiente') >= cfg_int('puestos_pendientes_max') then
       raise exception 'puesto_apartados: demasiados pendientes' using errcode = '23514', hint = 'puesto_pendientes';
     end if;
+    -- Por persona, en 24 horas: por puesto y en total. Cuenta todo lo que apartó, también lo cancelado.
+    if (select count(*) from puesto_apartados a where a.user_id = new.user_id and a.puesto_id = new.puesto_id and a.created_at > now() - interval '24 hours') >= cfg_int('puestos_puesto_dia') then
+      raise exception 'puesto_apartados: tope del día en ese puesto' using errcode = '23514', hint = 'puesto_dia_puesto';
+    end if;
+    if (select count(*) from puesto_apartados a where a.user_id = new.user_id and a.created_at > now() - interval '24 hours') >= cfg_int('puestos_persona_dia') then
+      raise exception 'puesto_apartados: tope del día' using errcode = '23514', hint = 'puesto_dia';
+    end if;
     return new;
   end if;
   if (new.numero, new.puesto_id, new.business_id, new.city_id, new.clave, new.fecha, new.abre_at, new.cierra_at, new.corte_at, new.responde_antes, new.total_cents, new.created_at)
@@ -374,6 +381,10 @@ insert into config_keys (key, min, max, def, unit, section, label, help, sort) v
     '{"es":"Lo que tiene el puesto para contestar un apartado. Nunca después de que abre el mercado.","en":"How long the stall has to answer a reservation. Never after the market opens."}', 75),
   ('puestos_pendientes_max', 1, 10, 3, '{"es":"apartados","en":"reservations"}', 'negocios', '{"es":"Puestos · apartados sin contestar por persona","en":"Stalls · unanswered reservations per person"}',
     '{"es":"Cuántos apartados sin contestar puede tener una persona a la vez, entre todos los puestos.","en":"How many unanswered reservations a person can have at once, across all stalls."}', 76),
+  ('puestos_puesto_dia', 1, 100, 3, '{"es":"apartados","en":"reservations"}', 'negocios', '{"es":"Puestos · apartados al día por persona en un puesto","en":"Stalls · daily reservations per person at one stall"}',
+    '{"es":"Cuántas veces puede apartar una persona en el mismo puesto en 24 horas. Cuenta también lo que canceló.","en":"How many times a person can reserve at the same stall in 24 hours. Canceled ones count too."}', 78),
+  ('puestos_persona_dia', 1, 100, 10, '{"es":"apartados","en":"reservations"}', 'negocios', '{"es":"Puestos · apartados al día por persona","en":"Stalls · daily reservations per person"}',
+    '{"es":"Cuántas veces puede apartar una persona en 24 horas, entre todos los puestos. Cuenta también lo que canceló.","en":"How many times a person can reserve in 24 hours, across all stalls. Canceled ones count too."}', 79),
   ('puestos_pide_pro', 0, 1, 0, '{"es":"(1 = sí, 0 = no)","en":"(1 = yes, 0 = no)"}', 'negocios', '{"es":"Puestos · apartar pide plan Pro al mercado","en":"Stalls · reserving requires the market to have Pro"}',
     '{"es":"Con 0 (de fábrica), apartar en un puesto es gratis: el mercado no necesita Pro porque la app no cobra. Con 1, necesita que el mercado tenga Pro, como los demás pedidos.","en":"With 0 (default), reserving at a stall is free: the market does not need Pro because the app does not charge. With 1, the market needs Pro, like other orders."}', 77)
 on conflict (key) do nothing;

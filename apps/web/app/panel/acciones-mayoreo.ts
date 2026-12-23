@@ -87,11 +87,11 @@ export async function mayoreoMenos(negocio: string, numero: string, hay: { linea
   const a = await entrar(negocio, "ord");
   return a ? r2(await proponerMenos(a.negocio.id, String(numero ?? ""), hay, a.yo.id, (c) => auditar(c, a, "mayoreo.menos", null, { numero, hay }))) : SIN_ACCESO;
 }
-export async function mayoreoFalto(negocio: string, numero: string, linea: string, cajas: number): Promise<Res> {
+export async function mayoreoFalto(negocio: string, numero: string, linea: string, cajas: number, aparte = 0): Promise<Res> {
   const a = await entrar(negocio, "ord");
   if (!a) return SIN_ACCESO;
   if (!conDinero(a)) return SIN_DINERO;
-  return r2(await faltoMayoreo(a.negocio.id, String(numero ?? ""), String(linea ?? ""), cajas, a.yo.id, (c) => auditar(c, a, "mayoreo.falto", null, { numero, linea, cajas })));
+  return r2(await faltoMayoreo(a.negocio.id, String(numero ?? ""), String(linea ?? ""), cajas, a.yo.id, (c) => auditar(c, a, "mayoreo.falto", null, { numero, linea, cajas, aparte }), Number(aparte)));
 }
 export async function mayoreoCancelar(negocio: string, numero: string, motivo: string): Promise<Res> {
   const a = await entrar(negocio, "ord");

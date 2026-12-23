@@ -4,7 +4,7 @@
 import { mismoOrigen, yo } from "@/lib/cuenta";
 import { dineroAlCancelar } from "@/lib/devolucion-cancelar";
 import { ENTORNO } from "@/lib/entorno";
-import { cancelarMayoreo, crearPedidoMayoreo, decidirMenos, guardarComprador, type MayoreoIn, type MayoreoOut } from "@/lib/mayoreo";
+import { cancelarMayoreo, crearPedidoMayoreo, decidirMenos, guardarComprador, quitarComprador, type MayoreoIn, type MayoreoOut } from "@/lib/mayoreo";
 import type { Comprador } from "@/lib/mayoreo-comun";
 
 type Bi = { es: string; en: string };
@@ -31,6 +31,11 @@ export async function mayoreoCancelar(numero: string): Promise<R> {
   if (!u) return SIN;
   const r = await cancelarMayoreo(u.id, String(numero ?? ""));
   return r.ok ? { ok: true, mensaje: dineroAlCancelar(r.devolucion) } : r;
+}
+export async function mayoreoQuitarMiNegocio(): Promise<R> {
+  if (!(await mismoOrigen())) return SIN;
+  const u = await yo();
+  return u ? quitarComprador(u.id) : SIN;
 }
 export async function mayoreoMiNegocio(x: Partial<Comprador>): Promise<R & { campo?: string }> {
   if (!(await mismoOrigen())) return SIN;

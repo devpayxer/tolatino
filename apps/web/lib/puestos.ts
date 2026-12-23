@@ -40,6 +40,8 @@ const BASE: Record<string, Bi> = {
   puesto_no_esta: { es: "Ese puesto no viene ese día.", en: "That stall is not coming that day." },
   puesto_corte: { es: "Ya pasó la hora para apartar. Puedes comprarlo en el mercado.", en: "It is too late to reserve. You can still buy it at the market." },
   puesto_pendientes: { es: "Tienes varios apartados sin contestar. Espera la respuesta o cancela uno.", en: "You have several unanswered reservations. Wait for an answer or cancel one." },
+  puesto_dia_puesto: { es: "Ya apartaste varias veces en este puesto hoy. Prueba mañana o cómpralo en el mercado.", en: "You already reserved at this stall several times today. Try tomorrow or buy it at the market." },
+  puesto_dia: { es: "Hiciste muchos apartados hoy. Prueba mañana o cómpralo en el mercado.", en: "You made many reservations today. Try tomorrow or buy it at the market." },
   puesto_producto: { es: "Un producto cambió o ya no está para ese día. Revisa tu apartado.", en: "An item changed or is not available for that day. Check your reservation." },
   puesto_tope: { es: "No queda tanto para ese día.", en: "There is not that much left for that day." },
   puesto_propio: { es: "Este puesto lo llevas tú: no hace falta apartar en él.", en: "You run this stall: there is no need to reserve at it." },
@@ -282,7 +284,7 @@ export type ApartadoCliente = { numero: string; estado: EstadoApartado; negocio:
 type FilaAp = Omit<ApartadoCliente, "dia" | "corte" | "responde" | "motivo" | "negocio" | "puesto"> & { negocio: string; negocioNombre: string; pid: string; puesto: string; lugar: string | null; corte: string; responde: string; motivo: string | null; cliente: string; vencio: boolean; empezo: boolean };
 const APARTADOS = `select a.numero, a.estado, a.business_id as negocio, b.name as "negocioNombre", a.puesto_id::text as pid, a.puesto_nombre as puesto, a.puesto_lugar as lugar, a.fecha::text, a.nombre as cliente,
         to_char(a.abre_at at time zone ci.timezone, 'HH24:MI') as abre, to_char(a.cierra_at at time zone ci.timezone, 'HH24:MI') as cierra, to_char(a.corte_at at time zone ci.timezone, 'YYYY-MM-DD HH24:MI') as corte, to_char(a.responde_antes at time zone ci.timezone, 'YYYY-MM-DD HH24:MI') as responde,
-        a.estado in ${VIVOS} and a.corte_at > now() as cancelable, a.estado = 'pendiente' and a.responde_antes <= now() as vencio, a.abre_at <= now() as empezo, a.motivo, a.por, a.total_cents as total, a.nota,
+        a.estado in ${VIVOS} and a.corte_at > now() as cancelable, a.estado = 'pendiente' and a.responde_antes <= now() as vencio, a.abre_at <= now() as empezo, a.motivo, a.por, (select coalesce(sum(l.price_cents * l.qty), 0)::int from puesto_apartado_lineas l where l.apartado_id = a.id and not l.falta) as total /* lo que sí hay */, a.nota,
         (select json_agg(json_build_object('nombre', l.nombre, 'detalle', l.detalle, 'por', l.por, 'cents', l.price_cents, 'q', l.qty, 'falta', l.falta) order by l.id) from puesto_apartado_lineas l where l.apartado_id = a.id) as lineas
    from puesto_apartados a join businesses b on b.id = a.business_id join cities ci on ci.id = a.city_id`;
 const verCliente = (x: FilaAp): ApartadoCliente => ({ numero: x.numero, estado: x.vencio ? "vencido" : x.estado, negocio: { id: x.negocio, nombre: x.negocioNombre }, puesto: { id: x.pid, nombre: x.puesto, lugar: x.lugar }, fecha: x.fecha, dia: diaTexto(x.fecha), abre: x.abre, cierra: x.cierra,

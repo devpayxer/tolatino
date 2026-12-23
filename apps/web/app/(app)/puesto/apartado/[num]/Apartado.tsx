@@ -32,7 +32,7 @@ export function Apartado({ es, a, yo }: { es: boolean; a: ApartadoCliente; yo: Y
     ...(vivo ? [{ k: E2("CANCELAR HASTA", "CANCEL UNTIL"), v: nm(a.corte) }] : []), ...(a.nota ? [{ k: E2("TU NOTA", "YOUR NOTE"), v: a.nota }] : []),
   ] });
   B.push({ type: "sec", t: E2("Lo que apartaste", "What you reserved"), fs: "15px", mt: "6px" });
-  B.push({ type: "rows", rows: a.lineas.map((l, i) => ({ key: String(i), ic: "bag", t: `${l.q} × ${nm(l.nombre)}`, s: [nm(l.detalle), `${usd(l.cents)} ${nm(POR[l.por] ?? POR.unidad!)}`, l.falta ? E2("ya no hay", "not available") : ""].filter(Boolean).join(" · ").toUpperCase(), v: usd(l.cents * l.q) })) });
+  B.push({ type: "rows", rows: a.lineas.map((l, i) => ({ key: String(i), ic: "bag", t: `${l.q} × ${nm(l.nombre)}`, s: [nm(l.detalle), `${usd(l.cents)} ${nm(POR[l.por] ?? POR.unidad!)}`, l.falta ? E2("ya no hay", "not available") : ""].filter(Boolean).join(" · ").toUpperCase(), ...(l.falta ? {} : { v: usd(l.cents * l.q) }) })) });
   const aprox = a.lineas.some((l) => l.por === "lb" || /\b(unas|unos|about|aprox|approx)/i.test(`${l.detalle.es} ${l.detalle.en}`));
   B.push({ type: "kv", rows: [{ k: aprox ? E2("TOTAL APROXIMADO", "APPROXIMATE TOTAL") : "TOTAL", v: `${usd(a.total)} · ${E2("pagas en el puesto", "you pay at the stall")}` }] });
   if (a.cancelable) B.push({ type: "acts", btns: [[E2("Cancelar apartado", "Cancel reservation"), "secondary", "close", cancelar, busy]] });

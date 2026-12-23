@@ -20,6 +20,8 @@ Un negocio de la categoría Mayoristas vende por caja, saco, bulto, cubeta o pal
 | Faltó algo después de aceptar | Una vez por producto; se devuelve esa caja con su impuesto. Lo hace el dueño o quien lleva los pagos. |
 | Cancelas uno aceptado | Con motivo; se le devuelve todo. Dueño o pagos. |
 | No contestas a tiempo | El pedido vence. |
+| El teléfono del comprador | Lo ves con el pedido aceptado y hasta un día después de entregarlo. No sale en la factura. |
+| Ya se le devolvió dinero aparte (por la ayuda) | Al marcar lo que faltó te lo decimos, para no devolver dos veces las mismas cajas. Nunca vuelve más de lo que se cobró. |
 | Equipo mirando tu panel | Solo lectura, sin los datos del comprador. |
 
 ## La comisión
@@ -48,7 +50,8 @@ Wholesaler businesses sell by the case with quantity prices and a minimum order.
 ### What happens in each case
 Accepting charges the card. «I have fewer» works once, before accepting: the service fee the customer pays To'Latino goes down with the cases (6 cases at $17 carry $4.99; with 2, $2.72) and your
 commission is calculated on what is left. Missing cases and cancellations refund the customer and are done by the owner or
-whoever handles payments. You deliver with your own team; alcohol and tobacco cannot be sold wholesale.
+whoever handles payments. If money was already returned through help, we tell you before you mark missing cases. You see the buyer's phone while the order is accepted and up to a day after
+delivery; it is not on the invoice. You deliver with your own team; alcohol and tobacco cannot be sold wholesale.
 
 ### The fee
 It applies only to orders paid by card on To'Latino. Once the team confirms you are a wholesaler, your wholesale orders pay the confirmed wholesaler fee. Until then you see

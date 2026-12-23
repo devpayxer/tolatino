@@ -19,8 +19,12 @@
 -- Vuelta atrás: apagar mercados.mayoreo y terminar o cancelar los pedidos vivos con operations.mayoreo ANTES de volver.
 -- Idempotente: se puede aplicar dos veces. Nada se borra.
 begin;
-set local lock_timeout = '5s';
+-- Lo que ya usa la app se toma al empezar y en su orden: operations, lo que cuelga de ella y lo demás (leer sigue). El plazo es corto, menor que el de un choque de candados: si algo está
+-- ocupado cede la migración, sin aplicar nada, y migrar.sh la repite.
+set local lock_timeout = '900ms';
 set local statement_timeout = '1min';
+
+lock table operations, operation_encargos, operation_lines, delivery_offers, drive_deliveries, operation_drive_splits, fee_rules, items, businesses in share row exclusive mode;
 
 -- ── Los escalones: [{"n": 5, "c": 1700}, …] = desde 5 cajas, $17. Hasta 4; más cajas, siempre menos precio ──
 create or replace function mayoreo_escalones_ok(p jsonb) returns boolean language sql immutable as $$

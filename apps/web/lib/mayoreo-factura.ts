@@ -24,7 +24,7 @@ export function renglones(f: FacturaMayoreo, es: boolean): Renglones {
       { t: E2("Fecha del pedido", "Order date"), L: [dia(f.pedido)] },
       { t: f.modo === "delivery" ? E2("Día de entrega", "Delivery day") : E2("Día de recoger", "Pickup day"), L: [dia(f.fecha)] },
       { t: E2("Vendedor", "Seller"), L: [f.vendedor.nombre, f.vendedor.dir, telefonoBonito(f.vendedor.tel)].filter(Boolean) },
-      { t: E2("Comprador", "Buyer"), L: [c.nombre, c.giro ?? "", c.dir ?? "", telefonoBonito(c.telefono), c.ordenCompra ? `${E2("Orden de compra", "Purchase order")}: ${c.ordenCompra}` : ""].filter(Boolean) },
+      { t: E2("Comprador", "Buyer"), L: [c.nombre, c.giro ?? "", c.dir ?? "", c.ordenCompra ? `${E2("Orden de compra", "Purchase order")}: ${c.ordenCompra}` : ""].filter(Boolean) },
       { t: E2("Cajas", "Cases"), L: f.lineas.flatMap((l) => [
         `${cajasTexto(l.empaque, l.cajas, es)} · ${nm(l.nombre)} · ${vieneTexto(l, es)} · ${l.unidades} ${nm(l.unidad)}`,
         `${l.cajas} x ${usd(l.precio)} = ${usd(l.total)} · ${porUnaTexto(l.porUnidad, l, es)} · ${E2("impuesto", "tax")} ${usd(l.impuesto)}`,

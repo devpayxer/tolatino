@@ -54,6 +54,11 @@ const RUN = randomBytes(4).toString('hex'), J = JSON.stringify;
     const F2 = await foto(), dos = await Promise.all([pesa(A, a2, 2, F2), pesa(B, b1, 2, F2)]);
     ok(dos.filter((r) => r.ok).length === 1 && [await peso(a2), await peso(b1)].filter((x) => x.f === F2).length === 1, 'dos líneas a la vez con la misma: una sola', dos);
 
+    const AG = await negocio('a', 'NEG-MERC'), F5 = await foto(), F6 = await foto(); await q(`update businesses set subcategory_ids = '{NEG-MERC-18}' where id = $1`, [AG]);
+    const PU = (await S.query(`insert into mercado_puestos (business_id, city_id, nombre, foto_media) values ($1, 'hzl', 'Finca', $2::uuid) returning id::text`, [AG, F5])).rows[0].id;
+    await S.query(`insert into puesto_productos (puesto_id, business_id, city_id, nombre, por, price_cents, foto_media) values ($1::bigint, $2, 'hzl', '{"es":"Tomate","en":"Tomato"}', 'unidad', 500, $3::uuid)`, [PU, AG, F6]);
+    const b2 = await linea(B); await no('la de un puesto del mercado', B, b2, F5); await no('la de un producto de un puesto', B, b2, F6);
+
     console.log('El daño de una renta');
     const renta = async () => { const o = await op(H, 'rental'); const id = (await S.query(`insert into rentals (operation_id, business_id, user_id, city_id, item_id, item_name, price_cents, deposit_cents, days, rent_cents, pick_on, due_on, expires_at, status, payment_method, out_at)
         values ($1::bigint, $2, $3::uuid, 'hzl', $4::bigint, $5::jsonb, 1000, 5000, 1, 1000, current_date - 1, current_date + 2, now() + interval '2 days', 'out', 'pm_prueba_fpu', now()) returning id::text`, [o.id, H, CLI, ESC, J({ es: 'Escalera', en: 'Ladder' })])).rows[0].id; return { ...o, id }; };

@@ -24,6 +24,8 @@ traer. Puedes **apartar** algo para el próximo día. **La app no cobra nada: pa
 | El mercado no abre, o el puesto no va | Se cancelan los apartados de ese día y avisamos a cada persona. |
 | Cambió un precio mientras elegías | Te lo decimos y vuelves a tocar Apartar. |
 | Se acabó el tope del día | Dice cuántos quedan. |
+| Apartaste muchas veces el mismo día | Hay un tope por puesto y uno en total en 24 horas; lo que cancelas también cuenta. Prueba al día siguiente. |
+| El puesto quita algo | Baja el total: suma solo lo que sí hay. |
 | Fuera de temporada | Dice cuándo vuelve. |
 | No recoges | Se cierra sin cobro. |
 
@@ -31,7 +33,7 @@ traer. Puedes **apartar** algo para el próximo día. **La app no cobra nada: pa
 - **¿Se paga en la app?** No. Se paga en el puesto, como el puesto diga (efectivo, tarjeta…).
 - **¿Aceptan SNAP o vales?** La página lo dice cuando el mercado o el puesto lo confirmó, con la fecha. Es solo información: pregunta antes de pagar. La app no cobra SNAP ni vales. Si pasa un año sin confirmarse, deja de salir.
 - **¿«Unas 3 lb» es exacto?** No: es aproximado; se pesa o se cuenta en el puesto.
-- **¿Qué ve el puesto de mí?** Tu nombre de pila, lo apartado y tu nota. No tu teléfono.
+- **¿Qué ve el puesto de mí?** Tu nombre de pila, lo apartado y tu nota. No tu teléfono. Lo mismo ve el mercado, que también puede contestar tu apartado aunque el puesto tenga su propio vendedor. Si escribes un mensaje, va al mercado, no al puesto.
 - **¿Puedo apartar alcohol o tabaco?** No.
 
 ---
@@ -59,6 +61,8 @@ A farmers market page shows the next market day, the season and its stalls: what
 | The market does not open, or the stall skips | That day’s reservations are canceled and each person is told. |
 | A price changed while you chose | We say so and you tap Reserve again. |
 | The daily limit ran out | It says how many are left. |
+| You reserved many times in a day | There is a limit per stall and one overall in 24 hours; what you cancel counts too. Try the next day. |
+| The stall removes an item | The total goes down: it adds only what is available. |
 | Off season | It says when it is back. |
 | You do not pick up | It closes with no charge. |
 
@@ -66,5 +70,5 @@ A farmers market page shows the next market day, the season and its stalls: what
 - **Do I pay in the app?** No. You pay at the stall, the way the stall says (cash, card…).
 - **SNAP or farmers market checks?** The page says so when the market or stall confirmed it, with the date. Information only: ask before paying. The app does not charge them. Unconfirmed for a year, it stops showing.
 - **Is “about 3 lb” exact?** No: it is approximate.
-- **What does the stall see about me?** First name, what you reserved and your note. Not your phone.
+- **What does the stall see about me?** First name, what you reserved and your note. Not your phone. The market sees the same, and can also answer your reservation even when the stall has its own vendor. If you send a message, it goes to the market, not to the stall.
 - **Can I reserve alcohol or tobacco?** No.

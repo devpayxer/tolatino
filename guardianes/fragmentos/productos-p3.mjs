@@ -42,6 +42,19 @@ export function mayoreoPrecioDeLaBase({ readFileSync, existsSync, falla, sinCome
   if ((sinComent(ME).match(/o\.kind = 'market_order' and not o\.mayoreo and o\.status = 'cancelled'/g) ?? []).length !== 2) no(ME, "lo cancelado y cobrado que repara el mercado no incluye los de mayoreo");
   pide(L + "pedido-cancelar.ts", sinComent(L + "pedido-cancelar.ts"), "o.kind in ('order', 'market_order') and not o.mayoreo and", "cancelar un pedido aceptado no toca los de mayoreo");
   pide(L + "encargo-no-entregado.ts", sinComent(L + "encargo-no-entregado.ts"), "o.kind in ('order', 'market_order', 'hold') and not o.mayoreo and", "«no se pudo entregar» no toca los de mayoreo");
+  // Lo que ya no va se suelta solo, y el equipo puede cancelar lo aceptado: por el mismo motor.
+  const en = sinComent(E), bs = fn(en, "barrerMayoreoSinSoltar"), cn = fn(en, "cancelarEncargoNegocio"), MQ = L + "mayoreo-equipo.ts", mq = existsSync(MQ) ? sinComent(MQ) : "", me = fn(mq, "cancelarMayoreoEquipo"), bar = sinComent(L + "barrido.ts");
+  for (const [x, t] of [["p.status = 'held' and p.kind = 'full' and o.mayoreo and o.status in ('cancelled', 'declined', 'expired')", "lo retenido de lo cancelado, rechazado o vencido"], ["order by exists (select 1 from money_alerts a where a.kind = 'hold_stuck' and a.subject_id = 'liberar:' || p.id)", "primero lo nuevo"], [" limit 50`", "con tope"], ["await devolverEncargo(x.op, null)", "con el motor de siempre"]]) pide(E, bs, x, `barrerMayoreoSinSoltar: ${t}`);
+  pide(L + "barrido.ts", bar, '(await import("./encargos")).barrerMayoreoSinSoltar()', "el barrido suelta lo retenido de un pedido al por mayor que ya no va");
+  for (const [x, t] of [['if (!s.puede("tx", "aprobar")) return no(', "con el permiso de dinero"], ["and o.mayoreo and (cardinality($2::text[]) = 0 or o.city_id = any($2::text[]))", "de sus ciudades"], ["if (await esSuPersona(db(), s.id, o.uid)) return no(", "nunca un pedido suyo"], ["if (await esSuNegocio(db(), s.id, o.bid)) return no(", "ni de su negocio"],
+    ["const mo = leerMotivoCxEq(x.motivo, x.texto);\n  if (!mo.ok) return", "con motivo"], ["await cancelarEncargoNegocio({ negocio: o.bid,", "con el motor de los encargos"], ['alGuardar: (c) => auditar(c, { actor: s.id, action: "pedido.cancelar_equipo"', "con su auditoría en la misma transacción"]]) pide(MQ, me, x, `el equipo cancela uno al por mayor: ${t}`);
+  if ((mq.match(/cancelarEncargoNegocio\(/g) ?? []).length !== 1 || !antes(me, "leerMotivoCxEq(", "await cancelarEncargoNegocio(")) no(MQ, "el equipo cancela uno al por mayor: todo se mira antes de cancelar");
+  if (!antes(cn, "d.status in ('needs_response', 'under_review', 'lost', 'accepted')", "update operations set status = 'cancelled'") || (cn.match(/idem: `ccx-\$\{id\}`/g) ?? []).length !== 2 || !cn.includes("await cajasVuelven(c, id);")) no(E, "cancelarEncargoNegocio: el equipo no cancela con una disputa; vuelve todo con la llave ccx- y vuelven las cajas");
+  pide(L + "pedido-cancelar.ts", fn(sinComent(L + "pedido-cancelar.ts"), "cancelarAceptadoEquipo"), "return MQ.cancelarMayoreoEquipo(s, {", "Transacciones › Cancelar pedido lleva uno al por mayor a su motor");
+  // Sus datos: los quita cuando quiere, y van en su archivo.
+  pide(M, fn(m, "quitarComprador"), "await qAcceso({ usuario: userId }, `delete from compradores where user_id = $1::uuid`, [userId]);", "«Quitar mis datos» borra lo guardado, solo lo suyo");
+  const XP = L + "datos/exportar.ts", xp = fn(sinComent(XP), "datosDeCuenta");
+  for (const x of ["from operation_comprador k join operations o on o.id = k.operation_id where o.user_id = $1::uuid", "from puesto_apartado_lineas l join puesto_apartados a on a.id = l.apartado_id where a.user_id = $1::uuid"]) pide(XP, xp, x, "«Descargar mis datos» trae los datos de su negocio en sus pedidos y lo que apartó");
   // Los candados y lo que baja.
   const to = fn(m, "tomar");
   if (!antes(to, "from payments where operation_id = $1::bigint and kind = 'full' order by payments.id for update", "from operations where id = $1::bigint for update")) no(M, "tomar: el cobro antes que la operación");
@@ -51,6 +64,10 @@ export function mayoreoPrecioDeLaBase({ readFileSync, existsSync, falla, sinCome
   pide(M, de, "if (visto !== t.total) return", "menos cajas: con el total que vio");
   pide(M, de, "await bajarLoRetenido(c, o.id, t.total,", "menos cajas: baja lo que se cobra y la comisión");
   pide(CO, fn(sinComent(CO), "bajarLoRetenido"), "set amount_cents = $2, fee_cents = least($3::int, $2::int)", "menos cajas: baja lo que se cobra y la comisión");
+  if (!antes(fn(en, "cancelarEncargo"), "for update of o`", 'if (motivo === "menos" && !(o.status === "pending" && o.detalle === "menos")') || !fn(en, "cancelarEncargo").includes("status_detail as detalle") || /select status_detail/.test(de)) no(E, "menos cajas: el «no» mira si la pregunta sigue abierta con la fila tomada");
+  pide(M, fa, "if (z.aparte !== aparte) return no(", "lo que faltó: si ya se devolvió dinero aparte, quien lo marca lo vio");
+  pide(M, fa, "monto = Math.min(monto, z.queda);", "lo que faltó: nunca vuelve más de lo que sigue cobrado");
+  pide(M, m, "r.status in ('pending', 'done') and r.idem_key not like 'mfal-%'", "lo devuelto aparte cuenta también lo que va en camino");
   pide(M, fa, "const llave = `mfal-${lineaId}`;", "lo que faltó: una llave por línea");
   pide(M, fa, "if (l.falta) return", "lo que faltó: una sola vez");
   if (!antes(fa, "await anotarDevolucionPago(c,", "set q_falta = $2")) no(M, "lo que faltó y su devolución, en la misma transacción");

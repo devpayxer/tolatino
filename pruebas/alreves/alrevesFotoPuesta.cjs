@@ -9,6 +9,7 @@ const casos = [
   [F, " and m.created_at > now() - interval '24 hours'", '', 'últimas 24 horas'],
   [F, 'm.uploaded_by = $2::uuid', '$2::uuid is not null', 'de quien la manda'],
   [F, 'and not exists (select 1 from rentals r where r.damage_photo = m.id)', '', 'sin poner'],
+  [F, ' and not foto_de_un_puesto(m.id)', '', 'sin poner'],
   [ME, "if (!(await tomarFotoNueva(c, foto, actorId))) return no(", 'if (!foto) return no(', 'pasa por tomarFotoNueva'],
   [ME, 'l.id = $1::bigint and l.weigh_photo_id = $2::uuid', '$1::bigint > 0 and l.weigh_photo_id = $2::uuid', 'la que ya tiene esa misma línea'],
   [RE, 'if (dano && !(await tomarFotoNueva(c, dano.foto, actorId))) return "foto" as const;', '', 'dentro de la transacción'],

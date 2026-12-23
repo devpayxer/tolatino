@@ -11,7 +11,7 @@ const crypto = require('crypto');
 if (!ENT.DBURL) { console.error('✗ falta DATABASE_URL (corre pruebas/servir/base.sh o pásala)'); process.exit(1); }
 
 let fallas = 0, checks = 0;
-const ok = (c, m) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fallas++; console.log(`  ✗ ${m}`); } };
+const ok = (c, m, d) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fallas++; console.log(`  ✗ ${m}${d === undefined ? '' : ` → ${JSON.stringify(d).slice(0, 600)}`}`); } };
 const RUN = crypto.randomBytes(4).toString('hex'), B = `prd3-${RUN}`, OTRO = `prd3-otro-${RUN}`, TIENDA = `prd3-no-${RUN}`;
 const D = cargar('apps/web/lib/db.ts'), db = D.db();
 const q = (s, v = []) => db.query(s, v), q1 = async (s, v = []) => (await db.query(s, v)).rows[0];
@@ -368,6 +368,85 @@ const pago = async (id) => q1(`select status as st, amount_cents as monto, held_
       if (vivo) await M.cancelarMayoreoNegocio(B, n, 'otro', DUENA);
     }
     ok(bien === VUELTAS, `aceptar contra cancelar y contra vencer, ${VUELTAS} veces: un solo final, y el dinero y el inventario cuadran (${bien}/${VUELTAS})`);
+    const pedirDe = pedir;
+    { // con una persona nueva, sin pedidos en espera
+    const U = await persona('Nueva'), PA = await casa(U, 'PA'), pedir = (l, o = {}) => pedirDe(l, { u: U, ...o });
+    console.log('29 · Lo retenido de un pedido que ya no va se suelta solo');
+    const EN = cargarApp('apps/web/lib/encargos.ts', S), sueltaBien = P.liberar, viejo = (id) => q(`update operations set updated_at = now() - interval '5 minutes' where id = $1::bigint`, [id]);
+    const barre = async () => EN.barrerMayoreoSinSoltar?.();
+    const q29 = await quedan(COLA), a29 = (await pedir([cola(10)])).numero, b29 = (await pedir([cola(6)])).numero, c29 = (await pedir([cola(6)])).numero, [oa, ob, oc] = [await op(a29), await op(b29), await op(c29)];
+    P.liberar = async () => ({ ok: false, codigo: 'red' });
+    const ra = await M.cancelarMayoreo(U, a29), pidA = (await q1(`select id::text from payments where operation_id = $1::bigint and kind = 'full'`, [oa.id])).id;
+    const alerta = async () => q1(`select a.detail->>'es' as t, (select n.action from money_alert_notes n where n.alert_id = a.id order by n.at desc, n.id desc limit 1) as fin from money_alerts a where a.kind = 'hold_stuck' and a.subject_id = $1`, [`liberar:${pidA}`]);
+    ok(ra.ok && ra.devolucion.e === 'retenida' && (await pago(oa.id)).st === 'held' && /sigue soltando/.test((await alerta())?.t ?? ''), 'la pasarela no la soltó: sigue retenida y el equipo lo sabe', await alerta());
+    await viejo(oa.id); await barre().catch(() => 0); ok((await pago(oa.id)).st === 'held', 'mientras no contesta, sigue retenida');
+    P.liberar = sueltaBien;
+    await q(`update operations set status = 'declined' where id = $1::bigint`, [ob.id]); await viejo(ob.id); await viejo(oa.id); // cerrado y sin llegar a soltar
+    await barre(); await barre();
+    ok((await pago(oa.id)).st === 'released' && (await pago(ob.id)).st === 'released' && (await pago(oc.id)).st === 'held', 'el barrido suelta la cancelada y la rechazada; la que espera respuesta no se toca', [(await pago(oa.id)).st, (await pago(ob.id)).st, (await pago(oc.id)).st]);
+    await cargarApp('apps/web/lib/dinero-alertas.ts', S).cerrarAlertasResueltas(); ok((await alerta())?.fin === 'resuelta_sola', 'y la alerta se cierra sola', await alerta());
+    await cerrar(c29); await q(`update items set stock_left = $2 where id = $1::bigint`, [COLA, q29]);
+
+    console.log('30 · El equipo cancela uno aceptado');
+    const CX = cargarApp('apps/web/lib/pedido-cancelar.ts', ADM), EQ = await persona('Equipo'), quien = (o = {}) => ({ id: EQ, role: 'admin', cities: [], ciudadesRol: o.ciudades ?? [], puede: () => o.puede !== false });
+    const cancela = (n, m = 'negocio_no_puede', s = quien()) => CX.cancelarAceptadoEquipo(s, { numero: n, motivo: m });
+    const q30 = await quedan(COLA), a30 = (await pedir([cola(10)])).numero, oa30 = await op(a30);
+    ok(!(await cancela(a30)).ok, 'uno que espera respuesta, no');
+    await M.pasoMayoreo(B, a30, 'aceptar', DUENA);
+    ok(!(await cancela(a30, 'negocio_no_puede', quien({ puede: false }))).ok && !(await cancela(a30, 'negocio_no_puede', quien({ ciudades: ['rdg'] }))).ok && !(await cancela(a30, 'negocio_no_puede', { ...quien(), id: U })).ok && !(await cancela(a30, 'negocio_no_puede', { ...quien(), id: DUENA })).ok && !(await cancela(a30, 'cualquiera')).ok && (await op(a30)).status === 'confirmed',
+      'sin el permiso, de otra ciudad, lo suyo, lo de su negocio o sin motivo, no');
+    await q(`update businesses set status = 'suspended' where id = $1`, [B]);
+    const nA = auditado.length, nAv = avisados.length, rs = await Promise.all([cancela(a30), cancela(a30)]), pa30 = await pago(oa30.id), refs30 = (await q(`select r.idem_key as k, r.amount_cents as n, r.status from refunds r join payments p on p.id = r.payment_id where p.operation_id = $1::bigint`, [oa30.id])).rows;
+    await q(`update businesses set status = 'active' where id = $1`, [B]);
+    const det30 = await q1(`select status, cancelled_by as por, cancel_reason as motivo, details->'cxEq'->>'m' as m from operations where id = $1::bigint`, [oa30.id]);
+    ok(rs.every((x) => x.ok) && det30.status === 'cancelled' && det30.por === 'admin' && det30.motivo === 'negocio_no_puede' && det30.m === 'negocio_no_puede', 'con el mayorista suspendido: cancelado por el equipo, con su motivo (dos toques a la vez)', { rs, det30 });
+    ok(pa30.dev === pa30.monto && refs30.length === 1 && refs30[0].k === `ccx-${oa30.id}` && (await quedan(COLA)) === q30, 'vuelve todo, una vez, con la llave del motor, y vuelven las cajas', { pa30, refs30 });
+    ok(auditado.length === nA + 1 && auditado.at(-1).action === 'pedido.cancelar_equipo' && ['cx_equipo', 'biz_cx_equipo'].every((t) => avisados.slice(nAv).some(([k, v]) => k === t && v.num === a30)), 'queda en la auditoría una vez, y lo saben el cliente y el negocio');
+    const b30 = await pedir([cola(10)], { modo: 'delivery', dir: PA, envio: 1500 }), ob30 = b30.ok ? await op(b30.numero) : null;
+    if (b30.ok) { for (const p of ['aceptar', 'armar', 'listo']) await M.pasoMayoreo(B, b30.numero, p, DUENA);
+      const c0 = await db.connect(); try { await c0.query('begin'); await c0.query(`set local session_replication_role = replica`); await c0.query(`update operation_encargos set fecha = (now() at time zone 'America/New_York')::date where operation_id = $1::bigint`, [ob30.id]); await c0.query('commit'); } finally { c0.release(); } // llega su día
+      await M.pasoMayoreo(B, b30.numero, 'salio', DUENA); }
+    const st30 = b30.ok ? await op(b30.numero) : null, rb30 = b30.ok ? await cancela(b30.numero, 'sin_reparto') : b30, pb30 = b30.ok ? await pago(ob30.id) : null;
+    ok(st30?.stage === 'on_the_way' && rb30.ok && pb30.dev === pb30.monto && (await quedan(COLA)) === q30, 'una entrega que salió y no se pudo hacer: igual, vuelve todo', { b30, st30, rb30, pb30 });
+    const c30 = (await pedir([cola(6)], { local: 'efectivo' })).numero; await M.pasoMayoreo(B, c30, 'aceptar', DUENA); const rc30 = await cancela(c30, 'cliente_pidio');
+    ok(rc30.ok && (await op(c30)).status === 'cancelled' && (await quedan(COLA)) === q30, 'pagando en el local: nada que devolver, y vuelven las cajas', rc30);
+    const TXQ = require('fs').readFileSync(require('path').join(ENT.RAIZ, 'apps/web/lib/admin-tx.ts'), 'utf8').split('\n').find((l) => l.includes('o.mayoreo and o.status = \'confirmed\' or coalesce(')); ok(!!TXQ, 'Transacciones ofrece «Cancelar pedido» en uno al por mayor aceptado');
+
+    console.log('31 · Lo que faltó y lo que ya se devolvió aparte');
+    const CO31 = cargarApp('apps/web/lib/cobros.ts', S), a31 = (await pedir([cola(10)])).numero, oa31 = await op(a31); await M.pasoMayoreo(B, a31, 'aceptar', DUENA);
+    const l31 = (await q1(`select id::text from operation_lines where operation_id = $1::bigint`, [oa31.id])).id, p31 = await q1(`select id::text, amount_cents as n from payments where operation_id = $1::bigint and kind = 'full'`, [oa31.id]);
+    const dev31 = await CO31.devolverPago({ paymentId: p31.id, centavos: p31.n - 100, por: 'admin', actorId: EQ, motivo: 'Ayuda', idem: `prueba-${RUN}-31` });
+    const f1 = await M.faltoMayoreo(B, a31, l31, 2, DUENA), f2 = await M.faltoMayoreo(B, a31, l31, 2, DUENA, undefined, p31.n - 100), pf = await pago(oa31.id);
+    ok(dev31.ok && !f1.ok && /aparte/.test(f1.msg.es) && (await M.vistaMayoreo(a31, { negocio: B })).pago.aparte === p31.n - 100, 'a quien lo marca se le dice que ya se devolvió dinero, y no se mueve nada', { dev31, f1 });
+    ok(f2.ok && f2.monto === 100 && pf.dev === pf.monto, 'si aun así lo marca, vuelve solo lo que queda cobrado', { f2, pf });
+
+    console.log('32 · «Sí» y «no» a la vez en «Tengo menos»');
+    let uno = 0;
+    for (let i = 0; i < 4; i++) {
+      const n = (await pedir([cola(10)])).numero, o = await op(n), l = (await q1(`select id::text from operation_lines where operation_id = $1::bigint`, [o.id])).id, t = await M.proponerMenos(B, n, [{ linea: l, q: 6 }], DUENA);
+      const k = await db.connect(); await k.query('begin'); await k.query(`select 1 from payments where operation_id = $1::bigint for update`, [o.id]); // las dos respuestas, en fila
+      const pausa = (ms) => new Promise((s) => setTimeout(s, ms)), orden = i % 2 ? [false, true] : [true, false], X = [];
+      for (const si of orden) { X.push(M.decidirMenos(U, n, si, t.total)); await pausa(60); }
+      await k.query('commit'); k.release();
+      const [r1, r2] = await Promise.all(X), f = await op(n), p = await pago(o.id);
+      if (r1.ok && !r2.ok && (orden[0] ? f.status === 'confirmed' && p.dev === 0 : f.status === 'cancelled' && p.st === 'released')) uno++; else console.log('    ', i, f.status, p, r1, r2);
+      if (f.status === 'confirmed') await M.cancelarMayoreoNegocio(B, n, 'otro', DUENA);
+    }
+    ok(uno === 4, `vale la primera, y la otra oye que ya cambió (${uno}/4)`);
+
+    console.log('33 · El teléfono de quien compra, y sus datos');
+    await M.guardarComprador(U, datos);
+    const a33 = (await pedir([cola(6)], { oc: 'PO-33' })).numero, oa33 = await op(a33), ve33 = async () => (await M.vistaMayoreo(a33, { negocio: B })).comprador, e33 = await ve33();
+    await M.pasoMayoreo(B, a33, 'aceptar', DUENA); const v33 = await ve33(), f33 = await M.facturaMayoreo(a33, { negocio: B });
+    const hace = async (h) => { const c = await db.connect(); try { await c.query('begin'); await c.query('set local session_replication_role = replica'); await c.query(`update operations set status = 'done', stage = 'picked_up', done_at = now() - make_interval(hours => $2::int) where id = $1::bigint`, [oa33.id, h]); await c.query('commit'); } finally { c.release(); } return ve33(); };
+    const d1 = await hace(20), d2 = await hace(25);
+    ok(e33.telefono === null && e33.calle === null && !!v33.telefono && !!v33.calle && !!d1.telefono && d2.telefono === null && !!d2.calle, 'el mayorista ve el teléfono con el pedido aceptado y hasta 24 horas después; la calle se queda', { e33, v33, d1, d2 });
+    ok(!('telefono' in f33.comprador) && !JSON.stringify(f33.comprador).includes(String(v33.telefono)) && /PO-33/.test(f33.comprador.ordenCompra) && !!f33.comprador.dir && !!(await M.vistaMayoreo(a33, { userId: U })).comprador.telefono, 'la factura lleva nombre, dirección y número de orden, sin teléfono', f33.comprador);
+    const XP = cargarApp('apps/web/lib/datos/exportar.ts', { ...S, 'apps/web/lib/medios.ts': { mediosListos: () => true } }), cons = (await XP.datosDeCuenta(U)).find((x) => x.nombre === 'datos_de_tu_negocio_en_tus_pedidos'), filas = cons ? (await q(cons.sql, cons.args)).rows : [], dos = (await XP.datosDeCuenta(U2)).find((x) => x.nombre === 'datos_de_tu_negocio_en_tus_pedidos');
+    ok(filas.some((x) => x.pedido === a33 && x.telefono && x.orden_compra === 'PO-33') && !(await q(dos.sql, dos.args)).rows.some((x) => x.pedido === a33), '«Descargar mis datos» trae los de cada pedido, solo los suyos', filas.slice(0, 1));
+    ok((await M.quitarComprador(U)).ok && (await M.compradorDe(U)) === null && (await ve33()).nombre === 'Bodega La Esquina', '«Quitar mis datos» borra lo guardado; el pedido hecho conserva los suyos');
+
+    }
     await q(`update mayoreo_settings set enabled = false where business_id = $1`, [B]);
     ok((await M.catalogoMayoreo(B, U)) === null && !(await pedir([cola(10)])).ok && (await M.vistaMayoreo(A7, { userId: U })) !== null, 'apagado, no se ofrece ni se pide, y los pedidos vivos siguen');
   } catch (e) { fallas++; console.log('  ✗ excepción:', e && e.stack || e); }
