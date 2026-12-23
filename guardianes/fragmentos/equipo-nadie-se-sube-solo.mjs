@@ -27,21 +27,21 @@ export function equipoNadieSeSubeSolo({ existsSync, falla, sinComent }) {
     ['const cabe = (yo: readonly string[], x: readonly string[]) => yo.includes("all") || x.every((k) => yo.includes(k));', "solo da lo que él tiene (cabe)"]]);
   pide(mias, R, [["for update", "la fila de quien actúa se bloquea"], ["select partes from equipo_hoy where business_id = $1 and user_id = $2::uuid", "lo que tiene quien actúa sale de equipo_hoy, en la transacción"],
     ['return p && (p.includes("all") || p.includes("team")) ? p : null;', "solo maneja el equipo quien tiene «team» o todo"]]);
-  pide(tocar, R, [["pg_advisory_xact_lock(hashtextextended('equipo:' || $1, 0))", "dos cambios a la vez van uno detrás del otro"], ["if (!yo) return no(", "quien ya no maneja el equipo no toca a nadie"],
+  pide(tocar, R, [["await candadoEquipo(c, a.negocio.id);", "dos cambios a la vez van uno detrás del otro"], ["if (!m || !estado.includes(m.status)) return no(", "la persona sigue en el momento que se espera (activa, invitada, pide unirse)"], ["if (!yo) return no(", "quien ya no maneja el equipo no toca a nadie"],
     [/where id = \$1::uuid and business_id = \$2 for update/, "la otra persona es de este negocio y su fila se bloquea"], ['if (m.kind === "owner") return no(', "al dueño nadie le cambia el acceso"],
     ["if (m.user_id === a.yo.id) return no(", "nadie cambia lo suyo"], ["if (!cabe(yo, m.partes)) return no(", "no toca a quien tiene una parte que a él le falta"], ["if (partes && !cabe(yo, partes)) return no(", "no da una parte que no tiene"]]);
   pide(invitar, R, [["return !yo ? SIN : cabe(yo, partes) ? null :", "al invitar tampoco da una parte que no tiene"]]);
-  pide(poner, R, [["where id = $1::uuid and kind <> 'owner'", "al dueño no se le escriben partes"]]);
+  pide(poner, R, [["where id = $1::uuid and kind <> 'owner'", "al dueño no se le escriben partes"], ["invited_by = case when status = 'invited' then coalesce($4::uuid, invited_by) else invited_by end", "quien cambia las partes de una invitación queda como quien las dio"]]);
   pide(acep, R, [["await mias(c, m.negocio, m.invito, false)", "al aceptar se mira lo que tiene hoy quien invitó"], ["yo && m.partes.every(esParte) && cabe(yo, m.partes) ? m.partes : []", "si quien invitó ya no las puede dar, entra sin partes"],
     ["if (!quedan.length) await ponerPartes(c, miembro, [], false);", "y se quitan de la fila"]]);
   // (3)
   pide(a, A, [['accesoPanel(id, "team") : null;', "las acciones de Equipo piden «team»"]]);
   const accion = (n) => { const k = a.indexOf(`export async function ${n}(`); if (k < 0) return ""; const z = a.indexOf("export async function ", k + 30); return a.slice(k, z < 0 ? undefined : z); };
-  for (const n of ["equipoReenviar", "equipoCancelar", "equipoResponder", "equipoMostrar", "equipoQuitar"]) if (!/exige\(await puedeTocar\(c, a, m\.id\)\);/.test(accion(n))) falla(G, A, 0, `${n}: pasa por puedeTocar en su transacción`);
+  for (const [n, e] of [["equipoReenviar", ', undefined, ["invited"]'], ["equipoCancelar", ', undefined, ["invited"]'], ["equipoResponder", ', undefined, ["requested"]'], ["equipoMostrar", ""], ["equipoQuitar", ""]]) if (!accion(n).includes(`exige(await puedeTocar(c, a, m.id${e}));`)) falla(G, A, 0, `${n}: pasa por puedeTocar en su transacción`);
   if (!/if \(!propio\) exige\(await puedeTocar\(c, a, m\.id\)\);/.test(accion("equipoGuardar"))) falla(G, A, 0, "equipoGuardar: pasa por puedeTocar, salvo el dueño con su propio perfil");
   if (!/const falta = await puedeInvitar\(c, a, partes\); if \(falta\) throw new NoToca\(falta\);/.test(accion("equipoInvitar"))) falla(G, A, 0, "equipoInvitar: pasa por puedeInvitar en su transacción");
-  pide(accion("equipoPermisos"), A, [["exige(await puedeTocar(c, a, mid, partes));", "equipoPermisos: pasa por puedeTocar con las partes que da"], ['"panel.equipo_permisos", m.id, { antes, partes }', "equipoPermisos: queda el antes y el después"], ["avisarPersonaEquipo(mid,", "equipoPermisos: la persona se entera"]]);
+  pide(accion("equipoPermisos"), A, [['exige(await puedeTocar(c, a, mid, partes, ["active", "invited"]));', "equipoPermisos: pasa por puedeTocar con las partes que da"], ['"panel.equipo_permisos", m.id, { antes, partes }', "equipoPermisos: queda el antes y el después"], ["avisarPersonaEquipo(mid,", "equipoPermisos: la persona se entera"]]);
   if (a.replace(/invite_sends, panel_access, panel_said_at, sort\)/, "").replace(/panel_access = '\{\}'/g, "").includes("panel_access")) falla(G, A, 0, "las partes se escriben con ponerPartes (aquí, solo al crear la invitación, o vacías al quitar a alguien)");
   // (4)
-  pide(i, I, [["await partesAlAceptar(c, m.id)", "aceptar la invitación pasa por partesAlAceptar"]]);
+  pide(i, I, [["await partesAlAceptar(c, m.id)", "aceptar la invitación pasa por partesAlAceptar"], [/if \(bid\) await candadoEquipo\(c, bid\);[\s\S]*for update of m/, "aceptar toma el candado del equipo antes que la fila"]]);
 }

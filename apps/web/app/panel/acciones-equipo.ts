@@ -33,6 +33,7 @@ async function auditar(c: PoolClient, a: Acceso, action: string, mid: string, af
 }
 /* E-2 · Una regla del equipo que dice que no, dentro de la transacción: se deshace todo y sale su mensaje. */
 class NoToca extends Error { constructor(readonly mensaje: Bi) { super("equipo"); } }
+const MUCHOS_SMS: Bi = { es: "Ya le mandamos varias veces el SMS. Llámale para que lo busque.", en: "We already texted several times. Call them to find it." };
 const exige = (v: Veredicto) => { if (!v.ok) throw new NoToca(v.mensaje); return v.m; };
 async function cambio(f: (c: PoolClient) => Promise<void>): Promise<ResEq> {
   try { await tx(f); return { ok: true }; } catch (e) { if (e instanceof NoToca) return { ok: false, mensaje: e.mensaje }; throw e; }
@@ -64,14 +65,14 @@ export async function equipoInvitar(id: string, x: { kind: string; name: string;
   const kind = x?.kind === "renta" && !NO_RENTA.includes(a.negocio.category_id) ? "renter" : "staff";
   const falta = [name.length < 2 ? "nombre" : null, !tel ? "teléfono de 10 números" : null, !role && a.negocio.category_id !== "NEG-BELL" ? "qué hace" : null].filter(Boolean);
   if (falta.length) return no(`Para enviar falta: ${falta.join(" · ")}.`, "Some fields are missing.");
-  const hoy = (await db().query<{ n: number }>(`select count(*)::int as n from business_members where business_id = $1 and invited_at > now() - interval '1 day'`, [a.negocio.id])).rows[0]!.n;
-  if (hoy >= 20) return no("Mandaste muchas invitaciones hoy. Prueba mañana.", "You sent many invites today. Try tomorrow.");
   const partes = partesPedidas(x?.partes ?? []);
   if (!partes) return no("Revisa qué puede hacer esta persona.", "Check what this person can do.");
   const code = randomBytes(6).toString("base64url");
   try {
     await tx(async (c) => {
       const falta = await puedeInvitar(c, a, partes); if (falta) throw new NoToca(falta);
+      const hoy = (await c.query<{ n: number }>(`select count(*)::int as n from business_members where business_id = $1 and invited_at > now() - interval '1 day'`, [a.negocio.id])).rows[0]!.n; // con el candado puesto
+      if (hoy >= 20) throw new NoToca({ es: "Mandaste muchas invitaciones hoy. Prueba mañana.", en: "You sent many invites today. Try tomorrow." });
       const r = await c.query<{ id: string }>(
         `insert into business_members (business_id, kind, display_name, role, phone, status, show_on_page, same_as_business_hours, invite_code, invited_by, invited_at, invite_expires_at, invite_sends, panel_access, panel_said_at, sort)
          values ($1, $2, $3, $4::jsonb, $5, 'invited', true, true, $6, $7, now(), now() + interval '7 days', 1, $8::text[], now(),
@@ -92,10 +93,11 @@ export async function equipoReenviar(id: string, mid: string): Promise<ResEq> {
   if (!a) return SIN_ACCESO;
   const m = await persona(a, mid);
   if (!m || m.status !== "invited") return no("Esa invitación ya no está.", "That invite is gone.");
-  if (m.invite_sends >= 5) return no("Ya le mandamos varias veces el SMS. Llámale para que lo busque.", "We already texted several times. Call them to find it.");
+  if (m.invite_sends >= 5) return { ok: false, mensaje: MUCHOS_SMS };
   const code = randomBytes(6).toString("base64url");
   const r = await cambio(async (c) => {
-    exige(await puedeTocar(c, a, m.id));
+    const hoy = exige(await puedeTocar(c, a, m.id, undefined, ["invited"]));
+    if (hoy.envios >= 5) throw new NoToca(MUCHOS_SMS);
     await c.query(`update business_members set invite_code = $2, invited_by = $3, invited_at = now(), invite_expires_at = now() + interval '7 days', invite_sends = invite_sends + 1, updated_at = now() where id = $1 and status = 'invited'`, [m.id, code, a.yo.id]);
     await auditar(c, a, "panel.equipo_reenviar", m.id, null);
   });
@@ -110,8 +112,8 @@ export async function equipoCancelar(id: string, mid: string): Promise<ResEq> {
   const m = await persona(a, mid);
   if (!m || m.status !== "invited") return no("Esa invitación ya no está.", "That invite is gone.");
   return cambio(async (c) => {
-    exige(await puedeTocar(c, a, m.id));
-    await c.query(`update business_members set status = 'removed', removed_reason = 'canceled', removed_at = now(), invite_code = null, updated_at = now() where id = $1`, [m.id]);
+    exige(await puedeTocar(c, a, m.id, undefined, ["invited"]));
+    await c.query(`update business_members set status = 'removed', removed_reason = 'canceled', removed_at = now(), invite_code = null, panel_access = '{}', updated_at = now() where id = $1`, [m.id]);
     await auditar(c, a, "panel.equipo_cancelar", m.id, null);
   });
 }
@@ -122,7 +124,8 @@ export async function equipoResponder(id: string, mid: string, aceptar: boolean)
   const m = await persona(a, mid);
   if (!m || m.status !== "requested") return no("Esa solicitud ya no está.", "That request is gone.");
   const r = await cambio(async (c) => {
-    exige(await puedeTocar(c, a, m.id));
+    const hoy = exige(await puedeTocar(c, a, m.id, undefined, ["requested"]));
+    if (aceptar && hoy.user_id && (await c.query(`select 1 from business_members where business_id = $1 and user_id = $2::uuid and status = 'active'`, [a.negocio.id, hoy.user_id])).rowCount) throw new NoToca({ es: "Esa persona ya está en tu equipo.", en: "That person is already on your team." });
     if (aceptar) await c.query(`update business_members set status = 'active', show_on_page = true, same_as_business_hours = true, accepted_at = now(), updated_at = now() where id = $1`, [m.id]);
     else await c.query(`update business_members set status = 'removed', removed_reason = 'declined', removed_at = now(), updated_at = now() where id = $1`, [m.id]);
     await auditar(c, a, aceptar ? "panel.equipo_aceptar" : "panel.equipo_no_aceptar", m.id, null);
@@ -153,12 +156,13 @@ export async function equipoPermisos(id: string, mid: string, pedidas: string[])
   if (!partes || typeof mid !== "string" || !UUID.test(mid)) return no("Revisa qué puede hacer esta persona.", "Check what this person can do.");
   let avisa = false;
   const r = await cambio(async (c) => {
-    const m = exige(await puedeTocar(c, a, mid, partes));
+    const m = exige(await puedeTocar(c, a, mid, partes, ["active", "invited"]));
     const antes = [...m.partes].sort();
-    if (antes.join() === partes.join()) return void (await ponerPartes(c, m.id, partes)); // sin cambio: solo queda dicho («Sin panel»)
-    await ponerPartes(c, m.id, partes);
+    const igual = antes.join() === partes.join();
+    if (igual && m.dicho) return;
+    await ponerPartes(c, m.id, partes, true, a.yo.id);
     await auditar(c, a, "panel.equipo_permisos", m.id, { antes, partes });
-    avisa = m.status === "active" && !!m.user_id;
+    avisa = !igual && m.status === "active" && !!m.user_id && !m.fuera; // a quien To’Latino le quitó el acceso no se le dice que ya puede abrir
   });
   if (r.ok && avisa) await (await import("@/lib/equipo-invitacion")).avisarPersonaEquipo(mid, partes.length ? "equipo_permisos" : "equipo_sin_panel", { partes: { es: dichas(partes, true), en: dichas(partes, false) } });
   return r;

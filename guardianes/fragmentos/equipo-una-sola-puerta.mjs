@@ -17,6 +17,7 @@ const CASA = {
   [`${L}comunidad.ts`]: "no te recomiendas a ti", [`${L}resenas.ts`]: "no reseñas lo tuyo", [`${L}toques.ts`]: "los toques de la casa no cuentan", [`${L}ficha.ts`]: "la visita de la casa no cuenta",
   [`${L}patrocinio-entrada.ts`]: "la entrada de la casa no cuenta", [`${L}datos/fusionar.ts`]: "a dónde va lo de una cuenta que se une", [`${L}negocio-se-fue.ts`]: "a quién se le dijo que se cerraba",
   [`${L}equipo-invitacion.ts`]: "ya está en el equipo", [`${L}solicitudes.ts`]: "a nombre de quién queda el trabajo", [`${L}estimados.ts`]: "a nombre de quién queda el estimado",
+  [`${A}panel/acciones-equipo.ts`]: "al aceptar una solicitud: esa persona ya está en el equipo (también si está pausada)",
   [`${L}equipo-permisos.ts`]: "bloquea la fila de quien actúa; lo que puede sale de equipo_hoy",
   [`${L}sillas.ts`]: "la silla rentada y su propia cuenta de cobro", [`${L}admin-usuarios.ts`]: "la ficha de una persona en el Super Admin",
 };

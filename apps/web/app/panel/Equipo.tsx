@@ -10,7 +10,7 @@ import { subirFoto } from "@/lib/subir-foto";
 import { equipoCancelar, equipoGuardar, equipoInvitar, equipoMostrar, equipoQuitar, equipoReenviar, equipoResponder } from "./acciones-equipo";
 import { licenciaAgregar, licenciaQuitar } from "./acciones";
 import type { Ctx, Editor, Sec } from "./Panel";
-import { partesBloques, resumenPartes } from "./EquipoPartes";
+import { noTocas, partesBloques, resumenPartes } from "./EquipoPartes";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 
 type Bi = [string, string];
@@ -103,6 +103,7 @@ export function equipoDetalle(c: Ctx, mid: string): Sec {
     out.push({ type: "kv", items: [{ k: E2("TELÉFONO", "PHONE"), v: m.phone || "—" }, { k: E2("ENVIADA", "SENT"), v: `${cuando(c, m.invitedAt, c.ahora)} · SMS` }, { k: E2("VENCE", "EXPIRES"), v: E2("A los 7 días · la puedes reenviar", "After 7 days · you can resend it") }] });
     out.push({ type: "rows", items: [{ icon: "shield", t: E2("Qué va a poder hacer", "What they will be able to do"), s: resumenPartes(c, m.partes, m.dicho), onClick: () => c.det(`per:${m.id}`) }] });
     out.push({ type: "note", tone: "info", icon: "users", t: E2("No sale en tu página hasta que acepte. Cuando acepte, pone su foto y su bio, y te avisamos.", "Not on your page until they accept. Then they add their photo and bio, and we let you know.") });
+    const nt = noTocas(c, m); if (nt) { out.push(nt); return { blocks: out, ed: null }; }
     out.push({ type: "acts", items: cx
       ? [{ l: E2("Sí, cancelar invitación", "Yes, cancel invite"), v: "danger", icon: "trash", onClick: () => c.run(() => equipoCancelar(d.id, m.id), E2("Invitación cancelada.", "Invite canceled."), () => { c.setUi({ stfCx: null }); c.closeDet(); }) }, { l: "No", v: "secondary", onClick: () => c.setUi({ stfCx: null }) }]
       : [{ l: E2("Reenviar SMS", "Resend SMS"), icon: "chat", v: "secondary", off: c.pending, onClick: () => c.run(() => equipoReenviar(d.id, m.id), smsToast(c, E2(`Le volvimos a mandar el SMS a ${fn}.`, `We texted ${fn} again.`))) }, { l: E2("Cancelar invitación", "Cancel invite"), icon: "trash", v: "secondary", onClick: () => c.setUi({ stfCx: m.id }) }] });
@@ -120,6 +121,9 @@ export function equipoDetalle(c: Ctx, mid: string): Sec {
     return { blocks: out, ed: null };
   }
 
+  // E-2 · Lo que el servidor no le deja cambiar a quien mira, no se ofrece: se dice por qué.
+  const nt = noTocas(c, m);
+  if (nt) return { blocks: [H({ eye: (L(c, m.role) || (m.kind === "owner" ? E2("Dueño", "Owner") : "")).toUpperCase(), t: m.name, s: hoyPersona(semanaDe(c, m), d.hoy.dow, ahoraDec(d.hoy.hm), c.es).l }), nt, { type: "rows", k: E2("QUÉ PUEDE HACER", "WHAT THEY CAN DO"), items: [{ icon: "shield", t: E2("Qué puede hacer", "What they can do"), s: resumenPartes(c, m.partes, m.dicho), chev: false }] }], ed: null };
   // Persona del equipo (aceptada).
   const own = m.kind === "owner", propio = own && m.me, rent = m.kind === "renter", frX = !d.pro && !own, biz = semanaNegocio(d.horas);
   const F = c.form(`det:stf:${m.id}`, {
@@ -197,6 +201,13 @@ export function equipoDetalle(c: Ctx, mid: string): Sec {
       : [{ l: E2("Quitar del equipo", "Remove from team"), icon: "trash", v: "secondary", onClick: () => c.setUi({ stfDel: m.id }) }] });
   }
   return { blocks: out, ed, tail };
+}
+
+/* E-2 · La licencia de una persona, para quien lleva «Tu página» (?det=lcp:…): solo eso, sin teléfono, horario ni permisos. */
+export function licenciaDetalle(c: Ctx, mid: string): Sec {
+  const m = c.d.equipo.find((x) => x.id === mid && x.st === "ok");
+  if (!m) return { blocks: [{ type: "head", onBack: c.closeDet, t: c.E2("Ya no está en tu equipo", "No longer on your team") }], ed: null };
+  return { blocks: [{ type: "head", onBack: c.closeDet, eye: c.E2("TUS LICENCIAS", "YOUR LICENSES"), t: m.name, s: L(c, m.role) }, ...licenciaPersona(c, m)], ed: null };
 }
 
 /* SU LICENCIA (Doctores y Profesionales, 4h-3 · fase4-salud-pro.md §4h «Equipo / Staff»): cada profesional con su licencia

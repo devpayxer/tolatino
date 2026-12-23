@@ -1,6 +1,6 @@
 import "server-only";
 import { db, tx } from "./db";
-import { partesAlAceptar } from "./equipo-permisos";
+import { candadoEquipo, partesAlAceptar } from "./equipo-permisos";
 
 /* 9n-2 · Aceptar una invitación al equipo con el código (`/e/{código}`; L101, L1741). El SMS lleva el enlace; quien lo abre entra con SU cuenta,
    pone su foto, sus palabras y sus idiomas, y acepta. Decide SIEMPRE el servidor:
@@ -52,6 +52,9 @@ export async function aceptarEquipo(userId: string, tel: string, codigo: string,
   const bio = { es: limpioArea(x?.bio?.[0], 280), en: limpioArea(x?.bio?.[1], 280) };
   let r;
   try { r = await tx(async (c) => {
+    // E-2 · Primero el candado del equipo y después la fila, como todo lo del equipo: si en ese momento le están quitando algo a quien invitó, se espera y se lee lo nuevo.
+    const bid = (await c.query<{ b: string }>(`select business_id as b from business_members where invite_code = $1 and status = 'invited'`, [k])).rows[0]?.b;
+    if (bid) await candadoEquipo(c, bid);
     // El mismo candado de siempre: dos teléfonos con el mismo código nunca aceptan los dos (la fila se bloquea y el segundo ya no la encuentra).
     const m = (await c.query<Fila>(`${SEL} and m.status = 'invited' for update of m`, [k])).rows[0];
     if (!m) { await anotarMalo(userId, c); return no("Ese código no existe o ya se usó. Pídele al negocio una invitación nueva.", "That code does not exist or was already used. Ask the business for a new invite."); }

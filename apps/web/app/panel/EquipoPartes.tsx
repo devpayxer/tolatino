@@ -3,13 +3,21 @@
    al invitar (dentro de la invitación) y en la ficha de cada persona (?det=per:…). Solo compone bloques del panel; quién puede dar qué lo decide el servidor (acciones-equipo.ts). */
 import { primerNombre } from "@/lib/nombre";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
-import { PARTES, dichas, partesDelNegocio, puestoDe, puestos, type Negocio2 } from "@/lib/equipo-partes";
+import { PARTES, abre, dichas, partesDelNegocio, puestoDe, puestos, type Negocio2 } from "@/lib/equipo-partes";
 import { equipoPermisos } from "./acciones-equipo";
 import type { Ctx, Sec } from "./Panel";
 
 export const negocioDe = (c: Ctx): Negocio2 => ({ cat: c.d.cat, evt: c.d.evtAplica, dlv: (c.d.cat === "NEG-FOOD" || c.d.cat === "NEG-MERC") && c.d.mods.includes("pedidos") });
 /* Lo que quien mira puede dar: lo que él mismo tiene (la dueña, todo). */
-const puedeDar = (c: Ctx, k: string) => c.d.kind === "owner" || c.d.partes.includes("all") || c.d.partes.includes(k);
+const puedeDar = (c: Ctx, k: string) => abre(c.d, k);
+/* ¿Por qué quien mira no puede cambiar nada de esta persona? null = sí puede (o es el dueño en su propio perfil). Las mismas reglas que el servidor (puedeTocar). */
+export function noTocas(c: Ctx, m: { kind: string; me: boolean; name: string; partes: readonly string[] }): Bloque | null {
+  const { E2 } = c, fn = primerNombre(m.name) || m.name;
+  const t = m.kind === "owner" ? (m.me ? null : E2("Lo del dueño solo lo cambia el dueño.", "Only the owner changes the owner’s profile."))
+    : m.me ? E2("Lo tuyo lo cambia otra persona que maneje el equipo.", "Someone else who manages the team changes yours.")
+    : m.partes.some((k) => !puedeDar(c, k)) ? E2(`${fn} tiene partes que tú no tienes, así que lo suyo lo cambia el dueño.`, `${fn} has parts you do not have, so the owner changes theirs.`) : null;
+  return t ? { type: "note", tone: "info", icon: "lock", t } : null;
+}
 
 /* En una línea, para la ficha y la lista: «Recepción · Hoy y pedidos · Mensajes», «Sin panel», «Falta decir qué puede hacer». */
 export function resumenPartes(c: Ctx, partes: readonly string[], dicho = false): string {
@@ -48,12 +56,11 @@ export function partesBloques(c: Ctx, o0: { nombre: string; partes: string[] | n
 export function permisosDetalle(c: Ctx, mid: string): Sec {
   const { d, E2 } = c, m = d.equipo.find((x) => x.id === mid), atras = () => c.det(`stf:${mid}`);
   if (!m || (m.st !== "ok" && m.st !== "inv")) return { blocks: [{ type: "head", onBack: c.closeDet, t: E2("Ya no está en tu equipo", "No longer on your team") }], ed: null };
-  const fn = primerNombre(m.name) || m.name, H: Bloque = { type: "head", onBack: atras, eye: E2("QUÉ PUEDE HACER", "WHAT THEY CAN DO"), t: m.name, s: m.st === "inv" ? E2("Vale cuando acepte la invitación.", "Takes effect once they accept the invite.") : E2("Vale en cuanto guardas, también si tiene el panel abierto.", "Takes effect as soon as you save, even if they have the dashboard open.") };
+  const fn = primerNombre(m.name) || m.name, H: Bloque = { type: "head", onBack: atras, eye: E2("QUÉ PUEDE HACER", "WHAT THEY CAN DO"), t: m.name, s: m.fuera ? E2("To’Latino le quitó el acceso al panel: lo que pongas aquí vale cuando se lo devuelva.", "To’Latino removed their dashboard access: what you set here applies once it is restored.") : m.st === "inv" ? E2("Vale cuando acepte la invitación.", "Takes effect once they accept the invite.") : E2("Vale en cuanto guardas, también si tiene el panel abierto.", "Takes effect as soon as you save, even if they have the dashboard open.") };
   if (m.kind === "owner") return { blocks: [H, { type: "note", tone: "info", icon: "shield", t: E2("Quien es dueño abre todo el panel, siempre. Nadie se lo puede quitar.", "The owner always opens the whole dashboard. Nobody can take that away.") }], ed: null };
-  if (m.me) return { blocks: [H, { type: "note", tone: "info", icon: "shield", t: E2(`Lo tuyo lo cambia otra persona: ${resumenPartes(c, m.partes)}.`, `Someone else changes yours: ${resumenPartes(c, m.partes)}.`) }], ed: null };
+  const nt = noTocas(c, m);
+  if (nt) return { blocks: [H, nt, { type: "rows", items: [{ icon: "shield", t: E2("Hoy", "Today"), s: resumenPartes(c, m.partes, m.dicho), chev: false }] }], ed: null };
   const F = c.form(`det:per:${m.id}`, { partes: (m.partes.length || m.dicho ? [...m.partes] : null) as string[] | null });
-  const ajena = m.partes.find((k) => !puedeDar(c, k));
-  if (ajena) return { blocks: [H, { type: "note", tone: "info", icon: "lock", t: E2(`${fn} tiene partes que tú no tienes, así que lo suyo lo cambia el dueño. Hoy: ${resumenPartes(c, m.partes)}.`, `${fn} has parts you do not have, so the owner changes theirs. Today: ${resumenPartes(c, m.partes)}.`) }], ed: null };
   return { blocks: [H, ...partesBloques(c, { nombre: fn, partes: F.d.partes, set: (partes) => F.set({ partes }), renta: m.kind === "renter" })],
-    ed: { F, l: E2("Guardar", "Save"), valid: !!F.d.partes, apply: (z) => equipoPermisos(d.id, m.id, z.partes ?? []), toast: E2(`Listo. Le avisamos a ${fn}.`, `Done. We let ${fn} know.`), onDone: atras } };
+    ed: { F, l: E2("Guardar", "Save"), valid: !!F.d.partes, apply: (z) => equipoPermisos(d.id, m.id, z.partes ?? []), toast: m.st === "inv" ? E2("Listo. Vale cuando acepte.", "Done. Applies once they accept.") : m.fuera ? E2("Guardado.", "Saved.") : E2(`Listo. ${fn} se entera en la app.`, `Done. ${fn} will see it in the app.`), onDone: atras } };
 }

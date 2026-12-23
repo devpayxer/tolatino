@@ -17,6 +17,8 @@ export const PARTES: { k: Parte; icon: string; l: Bi2; ve: Bi2; aparte?: true }[
   { k: "team", icon: "users", l: ["Equipo", "Team"], ve: ["Invita, quita y dice qué puede hacer cada persona, sin pasar de lo que ella misma puede.", "Invites, removes and sets what each person can do, never beyond what they can do themselves."], aparte: true },
 ];
 const TODAS = PARTES.map((p) => p.k);
+/* ¿Quien mira el panel abre esta parte? (Para mostrar u ocultar; decide el servidor.) */
+export const abre = (d: { kind: string; partes: readonly string[] }, p: string) => d.kind === "owner" || d.partes.includes("all") || d.partes.includes(p);
 export const esParte = (x: unknown): x is Parte => typeof x === "string" && (TODAS as string[]).includes(x);
 
 const COMIDA = ["NEG-FOOD", "NEG-MERC", "NEG-TIENDA"];

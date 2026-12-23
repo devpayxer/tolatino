@@ -67,6 +67,26 @@ const partes = async (mid) => (await q1(`select array_to_string(array(select unn
     ok(r.ok && (await partes(i.m.id)) === '' && !s2.dicho, 'quien ella invitó entra sin partes: falta decir qué puede hacer', { r, s2 });
     r = await da('jefa', estela, ['ord']); ok(!r.ok && (await partes(estela)) === '', 'y la jefa ya no maneja el equipo, en su próxima acción', r);
 
+    // La invitación queda a nombre de quien puso las partes por último
+    const nueva = async (k) => { u[k] = await P.persona(k); return k; };
+    await da('duena', jefa, ['ord', 'team']);
+    i = await invita('jefa', await nueva('tercera'), ['ord']);
+    r = await da('duena', i.m.id, ['ord', 'pay']); ok(r.ok && !(await q1(`select 1 as x from notifications where user_id = $1 and tpl = 'equipo_permisos'`, [u.tercera])), 'la dueña amplía la invitación que mandó la jefa; todavía no se le avisa', r);
+    r = await EI.aceptarEquipo(u.tercera, i.tel, i.m.code, {}); ok(r.ok && (await partes(i.m.id)) === 'ord,pay', 'y al aceptar vale lo que puso la dueña', r);
+    await da('duena', jefa, ['ord', 'pay', 'team']);
+    i = await invita('duena', await nueva('cuarta'), ['ord']); r = await da('jefa', i.m.id, ['ord', 'pay']); ok(r.ok, 'la jefa, que tiene Cobros, los pone en una invitación', r);
+    await da('duena', jefa, ['ord']); r = await EI.aceptarEquipo(u.cuarta, i.tel, i.m.code, {}); ok(r.ok && (await partes(i.m.id)) === '', 'si le quitan Cobros antes de que acepte, no pasan por la invitación', r);
+    // Dos pantallas: la que llega tarde no pisa a la otra
+    r = await E.equipoCancelar(N, i.m.id); ok(!r.ok && (await q1(`select status from business_members where id = $1::uuid`, [i.m.id])).status === 'active', 'cancelar una invitación ya aceptada no quita a la persona', r);
+    // Dos pantallas de verdad a la vez ante una solicitud
+    const pide = (await q1(`insert into business_members (business_id, user_id, kind, display_name, status) values ($1, $2, 'staff', 'Pide', 'requested') returning id::text`, [N, await P.persona('pide')])).id;
+    r = await da('duena', pide, ['ord']); ok(!r.ok && (await partes(pide)) === '', 'a una solicitud sin aceptar no se le ponen partes', r);
+    const dr = await Promise.all([E.equipoResponder(N, pide, true), E.equipoResponder(N, pide, false)]);
+    ok(dr.filter((x) => x.ok).length === 1, 'aceptar y no aceptar a la vez: gana una sola', dr);
+    // A quien To'Latino le quitó el acceso no se le dice que ya puede abrir
+    const fu = await P.persona('fuera'), fm = await P.equipoCon(N, fu, ['ord'], 'Fuera'); await q1(`update business_members set panel_off_at = now(), panel_off_by = $2, panel_off_reason = 'prueba' where id = $1::uuid returning id`, [fm, u.duena]);
+    r = await da('duena', fm, ['ord', 'msg']); ok(r.ok && !(await q1(`select 1 as x from notifications where user_id = $1`, [fu])), 'con el acceso quitado por To’Latino se guarda, sin avisar de algo que no puede abrir', r);
+
     // A quien le quitan Equipo ya no alcanza a quitárselo a otra persona
     await da('duena', jefa, ['ord', 'team']); await da('duena', meche, ['ord', 'team']);
     const c1 = await da('jefa', meche, []), c2 = await da('meche', jefa, []);

@@ -21,8 +21,9 @@ import { estado } from "@/lib/tarjeta";
 import { sinRed, refrescar } from "@/lib/nativo/senal";
 import { aboutGuardar, avisoNegocio, cerrarPorHoy, especialAgregar, especialQuitar, feriadoMarcar, fotoQuitar, fotosAgregar, fotosOrden, horarioGuardar, logoPoner, selloCancelar, selloPedir, videoQuitar, type Res } from "./acciones";
 import { licencias, notaSinPermiso, resumenLicencias } from "./Licencias";
-import { equipoBloques, equipoDetalle } from "./Equipo";
+import { equipoBloques, equipoDetalle, licenciaDetalle } from "./Equipo";
 import { permisosDetalle } from "./EquipoPartes";
+import { abre } from "@/lib/equipo-partes";
 import { menuBloques, menuDetalle, vendesBloques } from "./Menu";
 import { agendaBloques, confBloques, filaEncargos, productoEncargo, type EncPanel } from "./Encargos";
 import { hoyAyudas, clientesBloques, hoyPedidos, pedidoDetalle, pedidosModBloques, type PedPanel } from "./Pedidos";
@@ -112,7 +113,6 @@ export const PARTS: { k: string; icon: string; l: Bi; s: Bi }[] = [
 const HECHOS = new Set(PARTS.map((p) => p.k));
 /* «Tus licencias» sale en toda categoría que tenga alguna que pedir (lib/panel.ts; CA-7a). */
 /* E-2 · Equipo es su propia parte: sin ella no sale su pestaña; y quien solo tiene Equipo no ve las demás. */
-const abre = (d: DatosPanel, p: string) => d.kind === "owner" || d.partes.includes("all") || d.partes.includes(p);
 const partesDe = (d: DatosPanel) => PARTS.filter((p) => (p.k !== "lic" || !!d.lic) && abre(d, p.k === "equipo" ? "team" : "page"));
 const MES = (es: unknown): string[] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [E2("ene", "Jan"), E2("feb", "Feb"), E2("mar", "Mar"), E2("abr", "Apr"), E2("may", "May"), E2("jun", "Jun"), E2("jul", "Jul"), E2("ago", "Aug"), E2("sep", "Sep"), E2("oct", "Oct"), E2("nov", "Nov"), E2("dic", "Dec")]; };
 const DIA_L = (es: unknown): string[] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [E2("DOMINGO", "SUNDAY"), E2("LUNES", "MONDAY"), E2("MARTES", "TUESDAY"), E2("MIÉRCOLES", "WEDNESDAY"), E2("JUEVES", "THURSDAY"), E2("VIERNES", "FRIDAY"), E2("SÁBADO", "SATURDAY")]; };
@@ -517,6 +517,7 @@ function detalle(c: Ctx): Sec | null {
   if (id === "envsr") return sinRepartidorPantalla(c);
   if (id.startsWith("rep:")) return repartidorDetalle(c, id.slice(4));
   if (id.startsWith("stf:")) return equipoDetalle(c, id.slice(4));
+  if (id.startsWith("lcp:")) return licenciaDetalle(c, id.slice(4)); // E-2 · la licencia de una persona, con «Tu página»
   if (id.startsWith("per:")) return permisosDetalle(c, id.slice(4)); // Equipo E-2 · «Qué puede hacer»
   if (/^(item|mcat|mgrp):/.test(id)) return menuDetalle(c, id);
   if (id.startsWith("ped:")) return pedidoDetalle(c);
@@ -859,7 +860,7 @@ function about(c: Ctx): { blocks: (Bloque | null)[]; ed: Editor } {
     ph: E2("Qué haces, desde cuándo y qué te hace distinto.", "What you do, since when and what makes you different."),
     help: E2("Sale en el Resumen de tu página cuando no hay una persona con sus palabras en «Quién está detrás».", "Shows in your page Overview when there is no person with their own words in “Who is behind it”.") });
   const own = d.equipo.find((p) => p.kind === "owner" && p.st === "ok" && p.bio?.es);
-  if (own) out.push({ type: "note", tone: "info", icon: "quote", t: E2(`Hoy tu Resumen muestra las palabras de ${own.name} (se editan en Equipo). Este texto sale si las quitas.`, `Your Overview shows ${own.name}’s words today (edited in Team). This text shows if you remove them.`), cta: E2("Equipo", "Team"), onCta: () => c.go("pag", "equipo") });
+  if (own) out.push({ type: "note", tone: "info", icon: "quote", t: E2(`Hoy tu Resumen muestra las palabras de ${own.name} (se editan en Equipo). Este texto sale si las quitas.`, `Your Overview shows ${own.name}’s words today (edited in Team). This text shows if you remove them.`), ...(abre(d, "team") ? { cta: E2("Equipo", "Team"), onCta: () => c.go("pag", "equipo") } : {}) });
   const FR: Bi[] = [[`Llevo 10 años en ${d.ciudad}.`, `I have spent 10 years in ${d.ciudad}.`], ["Somos una familia que ", "We are a family that "], ["Lo que más nos piden es ", "What people ask for most is "]];
   out.push({ type: "chips", k: E2("EMPIEZA CON", "START WITH"), items: FR.map((x) => { const s = E2(...x); return { l: s.length > 28 ? `${s.slice(0, 28)}…` : s, v: "filter", onClick: () => F.set({ es: `${F.d.es}${F.d.es && !/\s$/.test(F.d.es) ? " " : ""}${x[0]}`.slice(0, 300) }) }; }) });
   out.push({ type: "group", k: E2("EN INGLÉS · OPCIONAL", "IN ENGLISH · OPTIONAL") });

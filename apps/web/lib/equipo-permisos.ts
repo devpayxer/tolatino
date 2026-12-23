@@ -11,11 +11,16 @@ import type { Acceso } from "./panel";
    - «all» no se da: la lista de partes es cerrada (lib/equipo-partes.ts).
    Guardián equipoNadieSeSubeSolo. */
 export type Bi = { es: string; en: string };
-type Miembro = { id: string; kind: string; status: string; user_id: string | null; partes: string[] };
+type Miembro = { id: string; kind: string; status: string; user_id: string | null; partes: string[]; dicho: boolean; fuera: boolean; envios: number }; // fuera: To’Latino le quitó el acceso al panel
 export type Veredicto = { ok: true; m: Miembro } | { ok: false; mensaje: Bi };
 const no = (es: string, en: string): Veredicto => ({ ok: false, mensaje: { es, en } });
 export const NO_ESTA: Bi = { es: "Esa persona ya no está en tu equipo.", en: "That person is no longer on your team." };
 const SIN = { es: "Ya no puedes manejar el equipo de este negocio.", en: "You can no longer manage this business’s team." };
+
+/* El candado del equipo de un negocio: dos cambios a la vez van uno detrás del otro. Siempre ANTES de bloquear una fila (también al aceptar una invitación). */
+export async function candadoEquipo(c: PoolClient, negocio: string) {
+  await c.query(`select pg_advisory_xact_lock(hashtextextended('equipo:' || $1, 0))`, [negocio]);
+}
 
 /* Las partes que llegan de la pantalla: solo las de la lista, sin repetir. null = llegó algo que no es una parte (no se adivina: se rechaza). */
 export function partesPedidas(x: unknown): Parte[] | null {
@@ -31,14 +36,14 @@ async function mias(c: PoolClient, negocio: string, persona: string, fija = true
 }
 const cabe = (yo: readonly string[], x: readonly string[]) => yo.includes("all") || x.every((k) => yo.includes(k));
 
-/* ¿Puede tocar a esta persona del equipo? Con `partes`, además, dejarla con esas. */
-export async function puedeTocar(c: PoolClient, a: Acceso, miembro: string, partes?: readonly Parte[]): Promise<Veredicto> {
-  // El candado del equipo de este negocio: dos cambios a la vez van uno detrás del otro.
-  await c.query(`select pg_advisory_xact_lock(hashtextextended('equipo:' || $1, 0))`, [a.negocio.id]);
+/* ¿Puede tocar a esta persona del equipo? Con `partes`, además, dejarla con esas. `estado`: en qué momento tiene que estar HOY
+   (activa, invitada, pide unirse); si otra pantalla ya la aceptó o la quitó, aquí se dice y no se pisa. */
+export async function puedeTocar(c: PoolClient, a: Acceso, miembro: string, partes?: readonly Parte[], estado: readonly string[] = ["active"]): Promise<Veredicto> {
+  await candadoEquipo(c, a.negocio.id);
   const yo = await mias(c, a.negocio.id, a.yo.id);
   if (!yo) return no(SIN.es, SIN.en);
-  const m = (await c.query<Miembro>(`select id::text, kind, status, user_id::text, panel_access as partes from business_members where id = $1::uuid and business_id = $2 for update`, [miembro, a.negocio.id])).rows[0];
-  if (!m || m.status === "removed") return no(NO_ESTA.es, NO_ESTA.en);
+  const m = (await c.query<Miembro>(`select id::text, kind, status, user_id::text, panel_access as partes, panel_said_at is not null as dicho, panel_off_at is not null as fuera, invite_sends as envios from business_members where id = $1::uuid and business_id = $2 for update`, [miembro, a.negocio.id])).rows[0];
+  if (!m || !estado.includes(m.status)) return no(NO_ESTA.es, NO_ESTA.en);
   if (m.kind === "owner") return no("A quien es dueño nadie le cambia el acceso.", "Nobody changes the owner’s access.");
   if (m.user_id === a.yo.id) return no("Lo tuyo lo cambia otra persona.", "Someone else has to change yours.");
   if (!cabe(yo, m.partes)) return no("Esa persona tiene partes que tú no tienes: lo suyo lo cambia el dueño.", "That person has parts you do not have: the owner changes theirs.");
@@ -47,23 +52,23 @@ export async function puedeTocar(c: PoolClient, a: Acceso, miembro: string, part
 }
 /* Al invitar: ¿quien invita puede dar estas partes? */
 export async function puedeInvitar(c: PoolClient, a: Acceso, partes: readonly Parte[]): Promise<Bi | null> {
-  await c.query(`select pg_advisory_xact_lock(hashtextextended('equipo:' || $1, 0))`, [a.negocio.id]);
+  await candadoEquipo(c, a.negocio.id);
   const yo = await mias(c, a.negocio.id, a.yo.id);
   return !yo ? SIN : cabe(yo, partes) ? null : { es: "Solo puedes dar las partes que tú tienes.", en: "You can only give parts you have." };
 }
-export async function ponerPartes(c: PoolClient, miembro: string, partes: readonly Parte[], dicho = true) {
-  await c.query(`update business_members set panel_access = $2::text[], panel_said_at = case when $3::boolean then now() end, updated_at = now() where id = $1::uuid and kind <> 'owner'`, [miembro, partes, dicho]);
+export async function ponerPartes(c: PoolClient, miembro: string, partes: readonly Parte[], dicho = true, quien: string | null = null) {
+  await c.query(`update business_members set panel_access = $2::text[], invited_by = case when status = 'invited' then coalesce($4::uuid, invited_by) else invited_by end, panel_said_at = case when $3::boolean then now() end, updated_at = now() where id = $1::uuid and kind <> 'owner'`, [miembro, partes, dicho, quien]);
 }
-/* Al aceptar la invitación: las partes que traía valen solo si quien invitó las puede dar HOY. Si no, la persona entra al equipo sin partes y el dueño ve «Falta decir qué puede hacer». */
+/* Al aceptar la invitación: las partes que traía valen solo si quien las dio (quien invitó o quien las cambió después; ponerPartes lo anota) las puede dar HOY. Si no, la persona entra al equipo sin partes y el dueño ve «Falta decir qué puede hacer». */
 export async function partesAlAceptar(c: PoolClient, miembro: string): Promise<string[]> {
   const m = (await c.query<{ negocio: string; invito: string | null; partes: string[] }>(`select business_id as negocio, invited_by::text as invito, panel_access as partes from business_members where id = $1::uuid and kind <> 'owner'`, [miembro])).rows[0];
   if (!m?.partes.length) return [];
-  const yo = m.invito ? await mias(c, m.negocio, m.invito, false) : null; // sin candado: aquí la fila de la invitación ya está tomada (puedeTocar los toma al revés)
+  const yo = m.invito ? await mias(c, m.negocio, m.invito, false) : null; // sin bloquear su fila: el candado del equipo ya lo tiene quien acepta
   const quedan = yo && m.partes.every(esParte) && cabe(yo, m.partes) ? m.partes : [];
   if (!quedan.length) await ponerPartes(c, miembro, [], false);
   return quedan;
 }
 /* Para la pantalla de Equipo: qué abre cada persona, también quien todavía no acepta. */
-export async function partesDelEquipo(negocio: string): Promise<Map<string, { partes: string[]; dicho: boolean }>> {
-  return new Map((await db().query<{ id: string; partes: string[]; dicho: boolean }>(`select id::text, panel_access as partes, panel_said_at is not null as dicho from business_members where business_id = $1 and status <> 'removed'`, [negocio])).rows.map((x) => [x.id, x]));
+export async function partesDelEquipo(negocio: string): Promise<Map<string, { partes: string[]; dicho: boolean; fuera: boolean }>> {
+  return new Map((await db().query<{ id: string; partes: string[]; dicho: boolean; fuera: boolean }>(`select id::text, panel_access as partes, panel_said_at is not null as dicho, panel_off_at is not null as fuera from business_members where business_id = $1 and status <> 'removed'`, [negocio])).rows.map((x) => [x.id, x]));
 }
