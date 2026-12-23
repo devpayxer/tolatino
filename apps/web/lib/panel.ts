@@ -58,6 +58,7 @@ export async function primeraSeccion(acc: Acceso): Promise<string> {
   if (puedeParte(p, "evt") && b?.evt) return "/eventos";
   if (puedeParte(p, "dlv") && b?.dlv) return "/entrega";
   if (puedeParte(p, "pay")) return "/cobros";
+  if (puedeParte(p, "team")) return "/pagina/equipo"; // E-2
   return "/mas";
 }
 
@@ -98,7 +99,7 @@ export const telefonoBonito = (p: string | null) => (p && /^\+1\d{10}$/.test(p) 
 export type Persona = {
   id: string; kind: "owner" | "staff" | "renter"; st: "ok" | "inv" | "req" | "gone"; name: string; role: Bi | null; photo: string | null; langs: string[];
   sp: Bi[]; bio: Bi | null; wk: ([number, number] | null)[] | null; same: boolean; show: boolean; since: number | null; phone: string;
-  invitedAt: string | null; expires: string | null; sends: number; msg: Bi | null; hidden: string | null; me: boolean;
+  invitedAt: string | null; expires: string | null; sends: number; msg: Bi | null; hidden: string | null; me: boolean; partes: string[]; dicho: boolean; // E-2 · lo que abre del panel (la dueña, «all») y si alguien ya lo decidió («Sin panel» también es una decisión)
 };
 
 /* Todo lo que el panel necesita del negocio, calculado en el servidor (fuerza, prueba, estado, cifras). Consultas
@@ -109,7 +110,7 @@ export type Persona = {
    mismo objeto vacío (cero, [] o null): ni se consulta ni viaja al navegador (guardián panelPartesSinFuga; prueba perm-panel-miembro). */
 export async function datosPanel(acc: Acceso, lang: Lang) {
   const id = acc.negocio.id, es = lang === "es";
-  const pag = puedeParte(acc.partes, "page"), ord = puedeParte(acc.partes, "ord"), cat = puedeParte(acc.partes, "cat"), pay = puedeParte(acc.partes, "pay"), todo = puedeParte(acc.partes, "all");
+  const pag = puedeParte(acc.partes, "page"), ord = puedeParte(acc.partes, "ord"), cat = puedeParte(acc.partes, "cat"), eq = puedeParte(acc.partes, "team"), pay = puedeParte(acc.partes, "pay"), todo = puedeParte(acc.partes, "all");
   // La prueba Pro y el plan viven en subscriptions (lib/suscripcion.ts): lo vencido se procesa antes de mostrar.
   // 9n-23 · En la vista del equipo (solo lectura) no: procesar puede cobrar la tarjeta del dueño; lo hace el barrido de cada minuto.
   if (!acc.soloVer) await (await import("./suscripcion")).procesar(id).catch(() => undefined);
@@ -157,14 +158,14 @@ export async function datosPanel(acc: Acceso, lang: Lang) {
   const [fotos, horas, miembros, cifras, faqs, amen, negocios, lic, licCat, permisos] = await Promise.all([
     db().query<{ id: string; url: string }>(`select id, url from media where owner_kind = 'business' and owner_id = $1 and status = 'visible' order by sort, created_at`, [id]),
     db().query<{ weekday: number; open: boolean; ranges: [string, string][] }>(`select weekday, open, ranges from business_hours where business_id = $1 and module = '' order by weekday`, [id]),
-    !pag ? nada : db().query<{
+    !pag && !eq ? nada : db().query<{
       id: string; user_id: string | null; kind: Persona["kind"]; status: string; display_name: string; role: Bi | null; photo_url: string | null; languages: string[];
       specialties: Bi[]; bio: Bi | null; weekly_schedule: ([number, number] | null)[] | null; same_as_business_hours: boolean; show_on_page: boolean;
       since_year: number | null; phone: string | null; invited_at: string | null; invite_expires_at: string | null; invite_sends: number; join_message: Bi | null; hidden_reason: string | null; hidden: boolean;
     }>(`select id, user_id, kind, status, display_name, role, photo_url, languages, specialties, bio, weekly_schedule, same_as_business_hours, show_on_page,
-               since_year, phone, invited_at, invite_expires_at, invite_sends, join_message, hidden_reason, hidden_by_admin is not null as hidden
+               since_year, case when $2::boolean then phone end as phone, invited_at, invite_expires_at, invite_sends, case when $2::boolean then join_message end as join_message, hidden_reason, hidden_by_admin is not null as hidden
           from business_members where business_id = $1 and (status <> 'removed' or hidden_by_admin is not null)
-         order by (kind = 'owner') desc, sort, invited_at nulls first, id`, [id]),
+         order by (kind = 'owner') desc, sort, invited_at nulls first, id`, [id, eq]),
     !pag && !ord ? nada : db().query<{ v7: number; vhoy: number; vprueba: number; c7: number; cprueba: number }>(
       `select case when $5::boolean then (select coalesce(sum(case when $4::boolean then unicos else n end), 0)::int from business_views_daily where business_id = $1 and day > $2::date - 7) else 0 end as v7,
               (select coalesce(sum(case when $4::boolean then unicos else n end), 0)::int from business_views_daily where business_id = $1 and day = $2::date) as vhoy,
@@ -188,11 +189,13 @@ export async function datosPanel(acc: Acceso, lang: Lang) {
   const pro = b.plan === "pro", c = cfg(b.cat), itemsW = (c.items ?? ["servicios", "services"]) as [string, string];
   const items = b.items; // E-1, CA-2a · SERVICIOS_CONTADOS (lib/visible-publico.ts): una categoría con catalog_on y filas cuenta las visibles con precio; lo demás, el JSON
   const sells = b.mods.some((m) => VENDE.includes(m));
-  const equipo: Persona[] = miembros.rows.map((m) => ({
+  // E-2 · Equipo («team»): teléfonos, invitaciones, solicitudes y qué puede hacer cada quien. Con «Tu página» sin Equipo, solo lo que ya sale en la página.
+  const suyas = eq ? await (await import("./equipo-permisos")).partesDelEquipo(id) : null;
+  const equipo: Persona[] = miembros.rows.filter((m) => eq || m.status === "active").map((m) => ({
     id: m.id, kind: m.kind, st: m.status === "active" ? "ok" : m.status === "invited" ? "inv" : m.status === "requested" ? "req" : "gone",
     name: m.display_name, role: m.role, photo: m.photo_url, langs: m.languages, sp: m.specialties ?? [], bio: m.bio, wk: m.weekly_schedule, same: m.same_as_business_hours,
     show: m.show_on_page, since: m.since_year, phone: telefonoBonito(m.phone), invitedAt: m.invited_at, expires: m.invite_expires_at, sends: m.invite_sends,
-    msg: m.join_message, hidden: m.hidden ? m.hidden_reason ?? "" : null, me: m.user_id === acc.yo.id,
+    msg: m.join_message, hidden: m.hidden ? m.hidden_reason ?? "" : null, me: m.user_id === acc.yo.id, partes: m.kind === "owner" ? ["all"] : suyas?.get(m.id)?.partes ?? [], dicho: !eq || !!suyas?.get(m.id)?.dicho,
   }));
   const okEquipo = equipo.filter((p) => p.st === "ok" && p.kind !== "owner");
   // PERM · «Se duerme» (Cobros y plan) solo necesita cuántos del equipo hay, no quiénes: sin «Tu página», el número y nada más.

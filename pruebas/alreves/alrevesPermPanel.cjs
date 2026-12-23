@@ -11,7 +11,11 @@ const casos = [
   [PN, 'partes.includes("all") || partes.includes(parte);', 'partes.length > 0 || partes.includes(parte);', 'puedeParte: «all» o la parte'],
   [PN, 'const pag = puedeParte(acc.partes, "page"),', 'const pag = acc.partes.length > 0,', 'las partes de quien mira'],
   // datosPanel · cada consulta de una parte
-  [PN, '    !pag ? nada : db().query<{\n      id: string; user_id', '    db().query<{\n      id: string; user_id', 'el equipo (con sus teléfonos) se consulta solo con «Tu página»'],
+  [PN, '    !pag && !eq ? nada : db().query<{\n      id: string; user_id', '    db().query<{\n      id: string; user_id', 'el equipo se consulta solo con «Tu página» o Equipo'],
+  [PN, 'case when $2::boolean then phone end as phone', 'phone', 'los teléfonos del equipo y lo que escribió quien pide unirse'],
+  [PN, 'miembros.rows.filter((m) => eq || m.status === "active").map(', 'miembros.rows.map(', 'sin Equipo no viaja quién está invitado'],
+  [PN, 'const suyas = eq ? await', 'const suyas = pag ? await', 'qué puede hacer cada persona viaja solo con Equipo'],
+  [PG, 'ruta.sub === "equipo" ? "team" : "page"); // E-2', '"page"); // E-2', 'cada sección pide su parte a accesoPanel'],
   [PN, '    !pag && !ord ? nada : db().query<{ v7', '    db().query<{ v7', 'las cifras (vistas y contactos) se consultan solo'],
   [PN, '`select case when $5::boolean then (select coalesce(sum(case when $4::boolean then unicos else n end), 0)::int from business_views_daily where business_id = $1 and day > $2::date - 7) else 0 end as v7,', '`select (select coalesce(sum(case when $4::boolean then unicos else n end), 0)::int from business_views_daily where business_id = $1 and day > $2::date - 7) as v7,', 'las vistas de 7 días, solo con «Tu página»'],
   [PN, "case when $5::boolean then (select count(*)::int from contact_taps where business_id = $1 and at > now() - interval '7 days') else 0 end as c7,", "(select count(*)::int from contact_taps where business_id = $1 and at > now() - interval '7 days') as c7,", 'los contactos de 7 días, solo con «Tu página»'],
@@ -60,7 +64,7 @@ const casos = [
   [PG, 'if (sp.equipo !== "1" && (r.length === 0 || (r.length === 1 && r[0] === "hoy"))) {', 'if (sp.equipo !== "1") {', 'el aterrizaje: /panel/{negocio} y Hoy sin esa parte van a primeraSeccion'],
   [PG, '  if (ruta.det?.startsWith("rep:") && !puedeParte(acc.partes, "dlv")) ruta.det = null;\n', '', '?det=rep: (un repartidor) solo con Entrega'],
   [PG, '  if (ruta.det?.startsWith("art:") && !catOk) ruta.det = null;\n', '', '?det=art: (lo que se renta) solo con Lo que vendes'],
-  [PG, '  if (ruta.det?.startsWith("stf:") && !pag) ruta.det = null;\n', '', '?det=stf: (una persona del equipo) solo con «Tu página»'],
+  [PG, '  if (/^(stf|per):/.test(ruta.det ?? "") && !puedeParte(acc.partes, "team")) ruta.det = null;\n', '', '?det=stf: y ?det=per: (una persona del equipo) solo con Equipo'],
   // La página: cada detalle con su parte, y lo que viene de otra parte, recortado
   [PG, '|door:\\d{1,18}@', '|zzz:\\d{1,18}|door:\\d{1,18}@', 'el detalle «zzz» (DET) no tiene su parte en DET_PARTE'],
   [PG, 'if (dueno && (ruta.sec === "hoy" || ruta.sec === "cli") && !puedeParte(acc.partes, "page")) {', 'if (dueno && ruta.sec === "cli" && !puedeParte(acc.partes, "page")) {', 'Hoy y Clientes de un negocio que no vende'],

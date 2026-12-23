@@ -57,12 +57,12 @@ import { ENTORNO } from "@/lib/entorno";
    solo aquí), con el aviso arriba y cada sección que abre en la auditoría. Las acciones siguen con accesoPanel: lo que se intente guardar, el
    servidor lo rechaza. Nada de lo que se lee aquí marca, cobra ni abre lo privado (lib/vista-equipo.ts). */
 const SUBS = new Set(["hor", "fotos", "about", "equipo", "ver", "lic", "resenas", "nov", "cup", "dir"]);   // 9m · «dir»: Dirección y mapa
-const DET = /^(stf:(new|[0-9a-f-]{36})|(item|mcat|mgrp):(new|\d{1,18})|ped:\d{1,12}|enc:\d{1,18}|rsv:R-\d{1,10}|rev:\d{1,18}|nov:(new|(edit|dup):\d{1,18}|\d{1,18})|cup:(new|edit:\d{1,18})|vac:(new|(edit|dup):\d{1,18}|\d{1,18})|vap:\d{1,18}|msg:\d{1,18}|svc:(new|new:extra|\d{1,18})|svm|of:(new|new:\d{1,18}|sug:\d{1,18}|\d{1,18})|cita:C-\d{1,10}|noche:N-\d{1,10}|insc:I-\d{1,10}|vis:D-\d{1,10}|grp:(new|list):\d{1,18}|fe:hor:new|inm:(new|\d{1,18})|auto:(new|\d{1,18})|sol:[PQEZ]-\d{1,10}|renta:T-\d{1,10}|art:(new|\d{1,18})|apt:A-\d{1,10}|merc:M-\d{1,10}|fiesta:F-\d{1,10}|evp:(aj|EP-\d{1,10})|env:E-\d{1,12}|envsr|rep:\d{1,18}|viaje:V-\d{1,10}|salida:\d{1,18}|evt:(new(:[a-z]{2,12})?|(edit|pat):\d{1,18}|\d{1,18}(@\d{1,18})?)|door:\d{1,18}@\d{1,18}(\.(reglas|vivo|historial|mesas|cierre))?)$/;
+const DET = /^(stf:(new|[0-9a-f-]{36})|per:[0-9a-f-]{36}|(item|mcat|mgrp):(new|\d{1,18})|ped:\d{1,12}|enc:\d{1,18}|rsv:R-\d{1,10}|rev:\d{1,18}|nov:(new|(edit|dup):\d{1,18}|\d{1,18})|cup:(new|edit:\d{1,18})|vac:(new|(edit|dup):\d{1,18}|\d{1,18})|vap:\d{1,18}|msg:\d{1,18}|svc:(new|new:extra|\d{1,18})|svm|of:(new|new:\d{1,18}|sug:\d{1,18}|\d{1,18})|cita:C-\d{1,10}|noche:N-\d{1,10}|insc:I-\d{1,10}|vis:D-\d{1,10}|grp:(new|list):\d{1,18}|fe:hor:new|inm:(new|\d{1,18})|auto:(new|\d{1,18})|sol:[PQEZ]-\d{1,10}|renta:T-\d{1,10}|art:(new|\d{1,18})|apt:A-\d{1,10}|merc:M-\d{1,10}|fiesta:F-\d{1,10}|evp:(aj|EP-\d{1,10})|env:E-\d{1,12}|envsr|rep:\d{1,18}|viaje:V-\d{1,10}|salida:\d{1,18}|evt:(new(:[a-z]{2,12})?|(edit|pat):\d{1,18}|\d{1,18}(@\d{1,18})?)|door:\d{1,18}@\d{1,18}(\.(reglas|vivo|historial|mesas|cierre))?)$/;
 const FILTROS = new Set(["all", "pend", "cur", "done", "no"]);
 /* PERM · Cada detalle (?det=) es de UNA parte del panel: sin ella no se abre ni se lee nada para él, venga de la sección que venga (guardián
    panelPartesSinFuga: cada prefijo de DET está aquí). «evp:aj» (los ajustes del evento privado) es de Lo que vendes; «evp:EP-…», de Hoy y pedidos. */
 const DET_PARTE: Record<string, string> = {
-  stf: "page", rev: "page", nov: "page", cup: "page",
+  stf: "team", per: "team", rev: "page", nov: "page", cup: "page",
   item: "cat", enc: "cat", mcat: "cat", mgrp: "cat", svc: "cat", svm: "cat", grp: "cat", fe: "cat", inm: "cat", auto: "cat", of: "cat", art: "cat", vac: "cat", vap: "cat", "evp:aj": "cat",
   ped: "ord", rsv: "ord", cita: "ord", noche: "ord", insc: "ord", vis: "ord", sol: "ord", renta: "ord", apt: "ord", merc: "ord", fiesta: "ord", viaje: "ord", salida: "ord", evp: "ord",
   msg: "msg", rep: "dlv", env: "dlv", envsr: "dlv", evt: "evt", door: "evt",
@@ -91,7 +91,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   else if (r.length === 2 && r[0] === "vendes" && (r[1] === "menu" || r[1] === "pedidos" || r[1] === "reservaciones" || r[1] === "jobs" || r[1] === "servicios" || r[1] === "citas" || r[1] === "sillas" || r[1] === "herramienta" || r[1] === "productos" || r[1] === "inscripciones" || r[1] === "propiedades" || r[1] === "inventario" || r[1] === "visitas" || r[1] === "encargos" || r[1] === "actividad")) ruta = { sec: "mod", sub: r[1], det: null };
   else notFound();
   if (typeof sp.det === "string" && DET.test(sp.det)) ruta.det = sp.det;
-  const dueno = await accesoPanel(id, ruta.sec === "hoy" || ruta.sec === "cli" ? "ord" : ruta.sec === "msg" ? "msg" : ruta.sec === "mod" ? "cat" : ruta.sec === "dlv" || ruta.sec === "env" ? "dlv" : ruta.sec === "pay" ? "pay" : ruta.sec === "evt" ? "evt" : ruta.sec === "mas" || ruta.sec === "cpa" ? undefined : "page");
+  const dueno = await accesoPanel(id, ruta.sec === "hoy" || ruta.sec === "cli" ? "ord" : ruta.sec === "msg" ? "msg" : ruta.sec === "mod" ? "cat" : ruta.sec === "dlv" || ruta.sec === "env" ? "dlv" : ruta.sec === "pay" ? "pay" : ruta.sec === "evt" ? "evt" : ruta.sec === "mas" || ruta.sec === "cpa" ? undefined : ruta.sub === "equipo" ? "team" : "page"); // E-2 · Equipo es su propia parte
   // 9n-23 · «Panel del dueño»: solo si no es del negocio, viene con ?equipo=1 y es del equipo con neg:ver (dentro de las ciudades de su rol).
   const equipo = !dueno && sp.equipo === "1" ? await accesoPanelSoloLectura(id) : null;
   const acc = dueno ?? equipo;
@@ -186,8 +186,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   } : undefined;
   // Reseñas (Tu página › Reseñas, su detalle y «Reseñas sin responder» en Hoy). Ver y responder piden acceso a Tu página.
   const pag = acc.partes.includes("all") || acc.partes.includes("page");
-  // PERM · La hoja de una persona del equipo (?det=stf:) es de «Tu página › Equipo»: sin esa parte no se abre (y d.equipo llega vacío).
-  if (ruta.det?.startsWith("stf:") && !pag) ruta.det = null;
+  // PERM · La hoja de una persona del equipo (?det=stf:) (y «Qué puede hacer», ?det=per:) es de Equipo: sin esa parte no se abre.
+  if (/^(stf|per):/.test(ruta.det ?? "") && !puedeParte(acc.partes, "team")) ruta.det = null;
   const fRes = (["all", "norep", "5", "low"].includes(sp.f ?? "") ? sp.f : "all") as FiltroPanel;
   const res: ResPanel = {
     lista: ruta.sec === "pag" && ruta.sub === "resenas" ? await resenasPanel(d.id, fRes) : undefined, f: fRes,

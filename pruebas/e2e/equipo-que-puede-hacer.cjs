@@ -1,0 +1,94 @@
+// Equipo E-2 (docs/diseno/plan/carril-equipo.md) · «Qué puede hacer»: las acciones reales del panel, con sesiones reales, y lo que de verdad se sirve.
+//   dar y quitar partes vale en la próxima acción; nadie se sube solo; nadie da lo que no tiene; al dueño nadie lo toca; la invitación trae sus partes y al aceptar se vuelve a mirar;
+//   los teléfonos del equipo solo los lee quien tiene Equipo; queda el antes y el después, y la persona se entera.
+// Datos propios (vale dos veces seguidas). Uso: node pruebas/e2e/equipo-que-puede-hacer.cjs
+const ENT = require('../lib/entorno.cjs');
+const { panelAcciones } = require('../lib/panel-acciones.cjs');
+const P = panelAcciones(), { q1 } = P, B = ENT.B;
+let malas = 0;
+const ok = (c, m, x) => { if (c) return console.log('  ✓', m); malas++; console.log('  ✗', m + (x === undefined ? '' : ' · ' + JSON.stringify(x))); };
+const partes = async (mid) => (await q1(`select array_to_string(array(select unnest(panel_access) order by 1), ',') as p from business_members where id = $1::uuid`, [mid])).p;
+(async () => {
+  let N;
+  try {
+    const u = {}; for (const k of ['duena', 'jefa', 'meche', 'estela', 'pagina', 'invitada', 'invitada2']) u[k] = await P.persona(k);
+    N = (await P.negocio('NEG-BELL', u.duena, 'Salón Qué Puede')).id;
+    const dm = (await q1(`select id::text from business_members where business_id = $1 and kind = 'owner'`, [N])).id;
+    await q1(`update business_members set panel_access = '{all}' where id = $1::uuid returning id`, [dm]);
+    const jefa = await P.equipoCon(N, u.jefa, ['ord', 'team'], 'Jefa'), meche = await P.equipoCon(N, u.meche, ['ord'], 'Meche'), estela = await P.equipoCon(N, u.estela, [], 'Estela'), pag = await P.equipoCon(N, u.pagina, ['page'], 'Página');
+    await q1(`update business_members set phone = '+15705550177' where id = $1::uuid returning id`, [meche]);
+    const E = P.equipo, como = (k) => P.sesion(u[k]);
+    const da = async (quien, mid, L) => { await como(quien); return E.equipoPermisos(N, mid, L); };
+
+    // La dueña da y quita
+    let r = await da('duena', meche, ['ord', 'msg']);
+    ok(r.ok && (await partes(meche)) === 'msg,ord', 'la dueña le da Mensajes a Meche', r);
+    const A = await q1(`select after, meta from audit_entries where action = 'panel.equipo_permisos' and target_id = $1 order by id desc limit 1`, [N]);
+    ok(A && A.after.antes.join() === 'ord' && A.after.partes.join() === 'msg,ord' && A.meta.member === meche, 'queda quién, el antes y el después', A);
+    const av = await q1(`select body from notifications where user_id = $1 and tpl = 'equipo_permisos' order by id desc limit 1`, [u.meche]);
+    ok(av && /Hoy y pedidos · Mensajes/.test(JSON.stringify(av)), 'a Meche le llega qué puede abrir ahora', av);
+    r = await da('duena', meche, ['ord', 'all']); ok(!r.ok && (await partes(meche)) === 'msg,ord', '«all» no se da, ni pidiéndolo a mano', r);
+    r = await da('duena', meche, 'ord'); ok(!r.ok, 'algo que no es una lista se rechaza', r);
+    r = await da('duena', dm, ['ord']); ok(!r.ok && (await partes(dm)) === 'all', 'a la dueña no se le quita nada, ni ella misma', r);
+
+    // Quien tiene Equipo, sin pasar de lo suyo
+    r = await da('jefa', estela, ['ord']); ok(r.ok && (await partes(estela)) === 'ord', 'la jefa da lo que ella tiene', r);
+    r = await da('jefa', estela, ['ord', 'pay']); ok(!r.ok && (await partes(estela)) === 'ord', 'no da Cobros si no lo tiene', r);
+    r = await da('jefa', meche, ['ord']); ok(!r.ok && (await partes(meche)) === 'msg,ord', 'no toca a quien tiene una parte que a ella le falta', r);
+    r = await E.equipoQuitar(N, meche); ok(!r.ok && (await q1(`select status from business_members where id = $1::uuid`, [meche])).status === 'active', 'ni la quita del equipo', r);
+    r = await da('jefa', jefa, ['ord', 'team', 'msg']); ok(!r.ok && (await partes(jefa)) === 'ord,team', 'no cambia lo suyo', r);
+    r = await da('jefa', dm, []); ok(!r.ok && (await partes(dm)) === 'all', 'ni lo de la dueña', r);
+    // Sin Equipo no se maneja el equipo; Tu página no alcanza
+    for (const k of ['meche', 'pagina']) { r = await da(k, estela, []); ok(!r.ok && (await partes(estela)) === 'ord', `${k} no maneja el equipo`, r); }
+    // De otro negocio
+    const otro = await P.negocio('NEG-BELL', u.invitada2, 'Otro Salón'); await como('invitada2');
+    r = await E.equipoPermisos(otro.id, meche, []); ok(!r.ok && (await partes(meche)) === 'msg,ord', 'otro negocio no toca a esta persona', r);
+
+    // «Sin panel» es una decisión: deja de faltar
+    r = await da('duena', estela, []); const e1 = await q1(`select panel_said_at is not null as dicho from business_members where id = $1::uuid`, [estela]);
+    ok(r.ok && e1.dicho && (await partes(estela)) === '', '«Sin panel» queda dicho', e1);
+    ok(!!(await q1(`select 1 as x from notifications where user_id = $1 and tpl = 'equipo_sin_panel'`, [u.estela])), 'y Estela se entera');
+
+    // Invitar con su puesto; aceptar vuelve a mirar a quien invitó
+    const EI = P.accion('lib/equipo-invitacion');
+    const invita = async (quien, k, L) => {
+      const tel = (await q1(`select phone from users where id = $1`, [u[k]])).phone; await como(quien);
+      const x = await E.equipoInvitar(N, { kind: 'emp', name: `Nueva ${k}`, phone: tel.slice(2), role: 'Recepción', partes: L });
+      return { x, tel, m: await q1(`select id::text, invite_code as code from business_members where business_id = $1 and phone = $2 and status = 'invited'`, [N, tel]) };
+    };
+    let i = await invita('jefa', 'invitada', ['ord', 'msg']); ok(!i.x.ok && !i.m, 'al invitar tampoco da lo que no tiene', i.x);
+    i = await invita('duena', 'invitada', ['ord', 'msg']); ok(i.x.ok && i.m, 'la dueña invita con su puesto', i.x);
+    const P2 = P.accion('lib/panel');
+    ok(!(await P2.misNegocios(u.invitada)).some((z) => z.id === N), 'mientras no acepta, no abre nada');
+    r = await EI.aceptarEquipo(u.invitada, i.tel, i.m.code, {}); ok(r.ok && (await partes(i.m.id)) === 'msg,ord', 'al aceptar abre lo que le dieron', r);
+    i = await invita('jefa', 'invitada2', ['ord']); ok(i.x.ok, 'la jefa invita con lo suyo', i.x);
+    r = await da('duena', jefa, ['ord']); ok(r.ok, 'la dueña le quita Equipo a la jefa', r);
+    r = await EI.aceptarEquipo(u.invitada2, i.tel, i.m.code, {}); const s2 = await q1(`select panel_said_at is not null as dicho from business_members where id = $1::uuid`, [i.m.id]);
+    ok(r.ok && (await partes(i.m.id)) === '' && !s2.dicho, 'quien ella invitó entra sin partes: falta decir qué puede hacer', { r, s2 });
+    r = await da('jefa', estela, ['ord']); ok(!r.ok && (await partes(estela)) === '', 'y la jefa ya no maneja el equipo, en su próxima acción', r);
+
+    // A quien le quitan Equipo ya no alcanza a quitárselo a otra persona
+    await da('duena', jefa, ['ord', 'team']); await da('duena', meche, ['ord', 'team']);
+    const c1 = await da('jefa', meche, []), c2 = await da('meche', jefa, []);
+    ok(c1.ok && !c2.ok && (await partes(jefa)) === 'ord,team' && (await partes(meche)) === '', 'a quien le quitaron Equipo no alcanza a quitárselo a otra', { c1, c2 });
+    // Dos a la vez sobre la misma persona: van una detrás de la otra y queda una de las dos, entera
+    await P.sesion(u.duena);
+    const dos = await Promise.all([E.equipoPermisos(N, estela, ['ord', 'msg']), E.equipoPermisos(N, estela, ['cat'])]), fin = await partes(estela);
+    const cad = (await P.db.query(`select after from audit_entries where action = 'panel.equipo_permisos' and target_id = $1 and meta->>'member' = $2 order by id desc limit 2`, [N, estela])).rows.map((x) => x.after);
+    ok(dos.every((x) => x.ok) && ['msg,ord', 'cat'].includes(fin) && cad[0].partes.join() === fin && cad[0].antes.join() === cad[1].partes.join(), 'dos cambios a la vez van uno detrás del otro, sin pisarse', { dos, fin, cad });
+
+    // Lo servido
+    await da('duena', pag, ['page']); await da('duena', jefa, ['ord', 'team']);
+    const html = async (k, ruta) => { const t = await P.sesion(u[k]); return (await fetch(`${B}/panel/${N}${ruta}`, { headers: { cookie: `tl_s=${t}` } })).text(); };
+    const hp = await html('pagina', '/pagina/fotos'), he = await html('pagina', '/pagina/equipo'), hd = await html('pagina', `/pagina/fotos?det=per:${meche}`), hj = await html('jefa', '/pagina/equipo'), hj2 = await html('jefa', '/pagina/fotos');
+    ok(/Fotos y portada/.test(hp) && !/555-0177|5705550177/.test(hp + hd), 'con Tu página sin Equipo no viaja el teléfono de nadie');
+    ok(/Sin acceso/.test(he) && !/555-0177/.test(he), 'y Equipo dice «Sin acceso»');
+    ok(/Meche/.test(hj) && !/Sin acceso/.test(hj), 'con Equipo se abre Equipo');
+    ok(/Sin acceso/.test(hj2), 'pero no el resto de Tu página');
+  } finally {
+    if (N) await q1(`update businesses set status = 'closed' where id = $1 returning id`, [N]).catch(() => undefined);
+    await P.cerrarSesiones().catch(() => undefined); await P.db.end().catch(() => undefined);
+  }
+  console.log(malas ? `✗ equipo-que-puede-hacer: ${malas} fallas` : '✓ equipo-que-puede-hacer');
+  process.exit(malas ? 1 : 0);
+})().catch((e) => { console.error('✗', e.stack || e); process.exit(1); });

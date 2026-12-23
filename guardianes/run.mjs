@@ -13575,10 +13575,13 @@ const guardianes = {
     const i0 = pn.indexOf("export async function datosPanel("), i1 = pn.indexOf("export type EspecialPanel", i0);
     if (i0 < 0 || i1 < 0) { falla(G, PN, 0, "no encuentro datosPanel"); return; }
     const dp = pn.slice(i0, i1);
-    if (!/const pag = puedeParte\(acc\.partes, "page"\), ord = puedeParte\(acc\.partes, "ord"\), cat = puedeParte\(acc\.partes, "cat"\), pay = puedeParte\(acc\.partes, "pay"\), todo = puedeParte\(acc\.partes, "all"\);/.test(dp))
+    if (!/const pag = puedeParte\(acc\.partes, "page"\), ord = puedeParte\(acc\.partes, "ord"\), cat = puedeParte\(acc\.partes, "cat"\), eq = puedeParte\(acc\.partes, "team"\), pay = puedeParte\(acc\.partes, "pay"\), todo = puedeParte\(acc\.partes, "all"\);/.test(dp))
       falla(G, PN, lineaDe(pn, i0), "datosPanel: las partes de quien mira (pag, ord, cat, pay, todo) salen de puedeParte(acc.partes, …)");
     const gated = [
-      [/!pag \? nada : db\(\)\.query<\{\s*id: string; user_id/, "el equipo (con sus teléfonos) se consulta solo con «Tu página»"],
+      [/!pag && !eq \? nada : db\(\)\.query<\{\s*id: string; user_id/, "el equipo se consulta solo con «Tu página» o Equipo"],
+      [/since_year, case when \$2::boolean then phone end as phone,[^\n]*case when \$2::boolean then join_message end as join_message,[\s\S]{0,420}`, \[id, eq\]\)/, "los teléfonos del equipo y lo que escribió quien pide unirse se leen solo con Equipo («team»)"],
+      [/miembros\.rows\.filter\(\(m\) => eq \|\| m\.status === "active"\)\.map\(/, "sin Equipo no viaja quién está invitado ni quién pide unirse"],
+      [/const suyas = eq \? await \(await import\("\.\/equipo-permisos"\)\)\.partesDelEquipo\(id\) : null;/, "qué puede hacer cada persona viaja solo con Equipo"],
       [/!pag && !ord \? nada : db\(\)\.query<\{ v7/, "las cifras (vistas y contactos) se consultan solo con «Tu página» o Hoy"],
       [/case when \$5::boolean then \(select coalesce\(sum[^\n]*day > \$2::date - 7\) else 0 end as v7/, "las vistas de 7 días, solo con «Tu página» ($5)"],
       [/case when \$5::boolean then \(select count\(\*\)::int from contact_taps[^\n]*interval '7 days'\) else 0 end as c7/, "los contactos de 7 días, solo con «Tu página» ($5)"],
@@ -13695,15 +13698,15 @@ const guardianes = {
     for (const [re, msg] of [
       [/if \(ruta\.det\?\.startsWith\("rep:"\) && !puedeParte\(acc\.partes, "dlv"\)\) ruta\.det = null;\s*const repsBase/, "?det=rep: (un repartidor) solo con Entrega"],
       [/if \(ruta\.det\?\.startsWith\("art:"\) && !catOk\) ruta\.det = null;\s*const arts = d\.mods\.includes\("renta"\) && catOk && /, "?det=art: (lo que se renta) solo con Lo que vendes"],
-      [/if \(ruta\.det\?\.startsWith\("stf:"\) && !pag\) ruta\.det = null;/, "?det=stf: (una persona del equipo) solo con «Tu página»"],
+      [/if \(\/\^\(stf\|per\):\/\.test\(ruta\.det \?\? ""\) && !puedeParte\(acc\.partes, "team"\)\) ruta\.det = null;/, "?det=stf: y ?det=per: (una persona del equipo) solo con Equipo"],
     ]) if (!re.test(pg)) falla(G, PG, 0, msg);
     // Cada sección pide su parte (la línea de accesoPanel), y cada detalle (?det=) está en DET_PARTE con una parte que existe y se aplica.
-    if (!/const dueno = await accesoPanel\(id, ruta\.sec === "hoy" \|\| ruta\.sec === "cli" \? "ord" : ruta\.sec === "msg" \? "msg" : ruta\.sec === "mod" \? "cat" : ruta\.sec === "dlv" \|\| ruta\.sec === "env" \? "dlv" : ruta\.sec === "pay" \? "pay" : ruta\.sec === "evt" \? "evt" : ruta\.sec === "mas" \|\| ruta\.sec === "cpa" \? undefined : "page"\);/.test(pg))
-      falla(G, PG, 0, "cada sección pide su parte a accesoPanel (hoy/cli → ord, msg, mod → cat, dlv/env → dlv, pay, evt; solo Más y El Compa sin parte; lo demás, page)");
+    if (!/const dueno = await accesoPanel\(id, ruta\.sec === "hoy" \|\| ruta\.sec === "cli" \? "ord" : ruta\.sec === "msg" \? "msg" : ruta\.sec === "mod" \? "cat" : ruta\.sec === "dlv" \|\| ruta\.sec === "env" \? "dlv" : ruta\.sec === "pay" \? "pay" : ruta\.sec === "evt" \? "evt" : ruta\.sec === "mas" \|\| ruta\.sec === "cpa" \? undefined : ruta\.sub === "equipo" \? "team" : "page"\);/.test(pg))
+      falla(G, PG, 0, "cada sección pide su parte a accesoPanel (hoy/cli → ord, msg, mod → cat, dlv/env → dlv, pay, evt; solo Más y El Compa sin parte; Equipo → team; lo demás, page)");
     const dt = /const DET = \/\^\((.*)\)\$\/;/.exec(pg), tb = /const DET_PARTE: Record<string, string> = \{([\s\S]*?)\};/.exec(pg);
     if (!dt || !tb) falla(G, PG, 0, "no encuentro DET o DET_PARTE (la parte de cada detalle)");
     else {
-      const PARTES = new Set(["page", "ord", "msg", "cat", "dlv", "pay", "evt"]), tabla = new Map([...tb[1].matchAll(/"?([a-z:]+)"?: "([a-z]+)"/g)].map((x) => [x[1], x[2]]));
+      const PARTES = new Set(["page", "ord", "msg", "cat", "dlv", "pay", "evt", "team"]), tabla = new Map([...tb[1].matchAll(/"?([a-z:]+)"?: "([a-z]+)"/g)].map((x) => [x[1], x[2]]));
       let prof = 0, cur = "", alts = [];
       for (const ch of dt[1]) { if (ch === "(") prof++; if (ch === ")") prof--; if (ch === "|" && prof === 0) { alts.push(cur); cur = ""; } else cur += ch; }
       alts.push(cur);

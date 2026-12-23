@@ -1,0 +1,69 @@
+import "server-only";
+import type { PoolClient } from "pg";
+import { db } from "./db";
+import { esParte, type Parte } from "./equipo-partes";
+import type { Acceso } from "./panel";
+
+/* Equipo E-2 · QUIÉN PUEDE DAR QUÉ (docs/diseno/plan/carril-equipo.md, E-2 reglas 3, 4, 6 y 7). Un solo sitio, siempre dentro de la transacción que cambia algo y con la fila de quien
+   actúa y la de la otra persona bloqueadas (en orden, para que dos cambios cruzados no se traben):
+   - quien no es dueño solo da o quita partes que él tiene hoy; no toca las suyas; ni cambia ni quita a quien tiene una parte que a él le falta;
+   - a quien es dueño nadie le cambia nada;
+   - «all» no se da: la lista de partes es cerrada (lib/equipo-partes.ts).
+   Guardián equipoNadieSeSubeSolo. */
+export type Bi = { es: string; en: string };
+type Miembro = { id: string; kind: string; status: string; user_id: string | null; partes: string[] };
+export type Veredicto = { ok: true; m: Miembro } | { ok: false; mensaje: Bi };
+const no = (es: string, en: string): Veredicto => ({ ok: false, mensaje: { es, en } });
+export const NO_ESTA: Bi = { es: "Esa persona ya no está en tu equipo.", en: "That person is no longer on your team." };
+const SIN = { es: "Ya no puedes manejar el equipo de este negocio.", en: "You can no longer manage this business’s team." };
+
+/* Las partes que llegan de la pantalla: solo las de la lista, sin repetir. null = llegó algo que no es una parte (no se adivina: se rechaza). */
+export function partesPedidas(x: unknown): Parte[] | null {
+  if (!Array.isArray(x) || x.length > 20 || !x.every(esParte)) return null;
+  return [...new Set(x as Parte[])].sort();
+}
+
+/* Lo que quien actúa tiene HOY, leído dentro de la transacción (no lo que tenía al abrir la pantalla). null = ya no maneja el equipo. */
+async function mias(c: PoolClient, negocio: string, persona: string, fija = true): Promise<string[] | null> {
+  if (fija) await c.query(`select 1 from business_members where business_id = $1 and user_id = $2::uuid and status = 'active' order by id for update`, [negocio, persona]);
+  const p = (await c.query<{ partes: string[] }>(`select partes from equipo_hoy where business_id = $1 and user_id = $2::uuid order by 'all' = any(partes) desc limit 1`, [negocio, persona])).rows[0]?.partes;
+  return p && (p.includes("all") || p.includes("team")) ? p : null;
+}
+const cabe = (yo: readonly string[], x: readonly string[]) => yo.includes("all") || x.every((k) => yo.includes(k));
+
+/* ¿Puede tocar a esta persona del equipo? Con `partes`, además, dejarla con esas. */
+export async function puedeTocar(c: PoolClient, a: Acceso, miembro: string, partes?: readonly Parte[]): Promise<Veredicto> {
+  // El candado del equipo de este negocio: dos cambios a la vez van uno detrás del otro.
+  await c.query(`select pg_advisory_xact_lock(hashtextextended('equipo:' || $1, 0))`, [a.negocio.id]);
+  const yo = await mias(c, a.negocio.id, a.yo.id);
+  if (!yo) return no(SIN.es, SIN.en);
+  const m = (await c.query<Miembro>(`select id::text, kind, status, user_id::text, panel_access as partes from business_members where id = $1::uuid and business_id = $2 for update`, [miembro, a.negocio.id])).rows[0];
+  if (!m || m.status === "removed") return no(NO_ESTA.es, NO_ESTA.en);
+  if (m.kind === "owner") return no("A quien es dueño nadie le cambia el acceso.", "Nobody changes the owner’s access.");
+  if (m.user_id === a.yo.id) return no("Lo tuyo lo cambia otra persona.", "Someone else has to change yours.");
+  if (!cabe(yo, m.partes)) return no("Esa persona tiene partes que tú no tienes: lo suyo lo cambia el dueño.", "That person has parts you do not have: the owner changes theirs.");
+  if (partes && !cabe(yo, partes)) return no("Solo puedes dar las partes que tú tienes.", "You can only give parts you have.");
+  return { ok: true, m };
+}
+/* Al invitar: ¿quien invita puede dar estas partes? */
+export async function puedeInvitar(c: PoolClient, a: Acceso, partes: readonly Parte[]): Promise<Bi | null> {
+  await c.query(`select pg_advisory_xact_lock(hashtextextended('equipo:' || $1, 0))`, [a.negocio.id]);
+  const yo = await mias(c, a.negocio.id, a.yo.id);
+  return !yo ? SIN : cabe(yo, partes) ? null : { es: "Solo puedes dar las partes que tú tienes.", en: "You can only give parts you have." };
+}
+export async function ponerPartes(c: PoolClient, miembro: string, partes: readonly Parte[], dicho = true) {
+  await c.query(`update business_members set panel_access = $2::text[], panel_said_at = case when $3::boolean then now() end, updated_at = now() where id = $1::uuid and kind <> 'owner'`, [miembro, partes, dicho]);
+}
+/* Al aceptar la invitación: las partes que traía valen solo si quien invitó las puede dar HOY. Si no, la persona entra al equipo sin partes y el dueño ve «Falta decir qué puede hacer». */
+export async function partesAlAceptar(c: PoolClient, miembro: string): Promise<string[]> {
+  const m = (await c.query<{ negocio: string; invito: string | null; partes: string[] }>(`select business_id as negocio, invited_by::text as invito, panel_access as partes from business_members where id = $1::uuid and kind <> 'owner'`, [miembro])).rows[0];
+  if (!m?.partes.length) return [];
+  const yo = m.invito ? await mias(c, m.negocio, m.invito, false) : null; // sin candado: aquí la fila de la invitación ya está tomada (puedeTocar los toma al revés)
+  const quedan = yo && m.partes.every(esParte) && cabe(yo, m.partes) ? m.partes : [];
+  if (!quedan.length) await ponerPartes(c, miembro, [], false);
+  return quedan;
+}
+/* Para la pantalla de Equipo: qué abre cada persona, también quien todavía no acepta. */
+export async function partesDelEquipo(negocio: string): Promise<Map<string, { partes: string[]; dicho: boolean }>> {
+  return new Map((await db().query<{ id: string; partes: string[]; dicho: boolean }>(`select id::text, panel_access as partes, panel_said_at is not null as dicho from business_members where business_id = $1 and status <> 'removed'`, [negocio])).rows.map((x) => [x.id, x]));
+}

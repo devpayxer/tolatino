@@ -4,6 +4,8 @@ import type { PoolClient } from "pg";
 import { mismoOrigen, normalizarTelefono } from "@/lib/cuenta";
 import { db, tx } from "@/lib/db";
 import { accesoPanel, type Acceso } from "@/lib/panel";
+import { dichas } from "@/lib/equipo-partes";
+import { partesPedidas, ponerPartes, puedeInvitar, puedeTocar, type Veredicto } from "@/lib/equipo-permisos";
 import { semanaValida } from "@/lib/panel-reglas";
 import { recalcularFiltrosSP } from "@/lib/salud-pro";
 
@@ -21,13 +23,19 @@ const NO_RENTA = ["NEG-FOOD", "NEG-MERC", "NEG-TIENDA", "NEG-NOCHE", "NEG-BELL"]
 
 async function entrar(id: unknown): Promise<Acceso | null> {
   if (!(await mismoOrigen())) return null;
-  return typeof id === "string" ? accesoPanel(id, "page") : null;
+  return typeof id === "string" ? accesoPanel(id, "team") : null; // E-2 · Equipo es su propia parte («team»)
 }
 /* 9n · La auditoría va con el cliente de la transacción del cambio: entran juntos o ninguno (guardián auditoriaEnLaTransaccion). */
 async function auditar(c: PoolClient, a: Acceso, action: string, mid: string, after: unknown) {
   await c.query(
     `insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, after, meta) values ('user', $1, $2, 'business', $3, $4, $5::jsonb, $6::jsonb)`,
     [a.yo.id, action, a.negocio.id, a.negocio.city_id, JSON.stringify(after ?? null), JSON.stringify({ member: mid })]);
+}
+/* E-2 · Una regla del equipo que dice que no, dentro de la transacción: se deshace todo y sale su mensaje. */
+class NoToca extends Error { constructor(readonly mensaje: Bi) { super("equipo"); } }
+const exige = (v: Veredicto) => { if (!v.ok) throw new NoToca(v.mensaje); return v.m; };
+async function cambio(f: (c: PoolClient) => Promise<void>): Promise<ResEq> {
+  try { await tx(f); return { ok: true }; } catch (e) { if (e instanceof NoToca) return { ok: false, mensaje: e.mensaje }; throw e; }
 }
 type Fila = { id: string; kind: string; status: string; user_id: string | null; display_name: string; invite_sends: number; invited_at: string | null };
 async function persona(a: Acceso, mid: unknown): Promise<Fila | null> {
@@ -49,7 +57,7 @@ async function enviarInvitacion(a: Acceso, tel: string | null, code: string, rol
   return !!s && ["pruebas", "pendiente", "enviado", "entregado", "respaldo"].includes(s);
 }
 
-export async function equipoInvitar(id: string, x: { kind: string; name: string; phone: string; role: string }): Promise<ResEq> {
+export async function equipoInvitar(id: string, x: { kind: string; name: string; phone: string; role: string; partes?: string[] }): Promise<ResEq> {
   const a = await entrar(id);
   if (!a) return SIN_ACCESO;
   const name = limpio(x?.name, 40), role = limpio(x?.role, 40), tel = normalizarTelefono(typeof x?.phone === "string" ? x.phone : "");
@@ -58,17 +66,21 @@ export async function equipoInvitar(id: string, x: { kind: string; name: string;
   if (falta.length) return no(`Para enviar falta: ${falta.join(" · ")}.`, "Some fields are missing.");
   const hoy = (await db().query<{ n: number }>(`select count(*)::int as n from business_members where business_id = $1 and invited_at > now() - interval '1 day'`, [a.negocio.id])).rows[0]!.n;
   if (hoy >= 20) return no("Mandaste muchas invitaciones hoy. Prueba mañana.", "You sent many invites today. Try tomorrow.");
+  const partes = partesPedidas(x?.partes ?? []);
+  if (!partes) return no("Revisa qué puede hacer esta persona.", "Check what this person can do.");
   const code = randomBytes(6).toString("base64url");
   try {
     await tx(async (c) => {
+      const falta = await puedeInvitar(c, a, partes); if (falta) throw new NoToca(falta);
       const r = await c.query<{ id: string }>(
-        `insert into business_members (business_id, kind, display_name, role, phone, status, show_on_page, same_as_business_hours, invite_code, invited_by, invited_at, invite_expires_at, invite_sends, sort)
-         values ($1, $2, $3, $4::jsonb, $5, 'invited', true, true, $6, $7, now(), now() + interval '7 days', 1,
+        `insert into business_members (business_id, kind, display_name, role, phone, status, show_on_page, same_as_business_hours, invite_code, invited_by, invited_at, invite_expires_at, invite_sends, panel_access, panel_said_at, sort)
+         values ($1, $2, $3, $4::jsonb, $5, 'invited', true, true, $6, $7, now(), now() + interval '7 days', 1, $8::text[], now(),
                  (select coalesce(max(sort), 0) + 1 from business_members where business_id = $1)) returning id`,
-        [a.negocio.id, kind, name, JSON.stringify({ es: role, en: "" }), tel, code, a.yo.id]);
-      await auditar(c, a, "panel.equipo_invitar", r.rows[0]!.id, { name, kind });
+        [a.negocio.id, kind, name, JSON.stringify({ es: role, en: "" }), tel, code, a.yo.id, partes]);
+      await auditar(c, a, "panel.equipo_invitar", r.rows[0]!.id, { name, kind, partes });
     });
   } catch (e) {
+    if (e instanceof NoToca) return { ok: false, mensaje: e.mensaje };
     if ((e as { code?: string }).code === "23505") return no("Ese teléfono ya está en tu equipo.", "That phone is already on your team.");
     throw e;
   }
@@ -82,10 +94,12 @@ export async function equipoReenviar(id: string, mid: string): Promise<ResEq> {
   if (!m || m.status !== "invited") return no("Esa invitación ya no está.", "That invite is gone.");
   if (m.invite_sends >= 5) return no("Ya le mandamos varias veces el SMS. Llámale para que lo busque.", "We already texted several times. Call them to find it.");
   const code = randomBytes(6).toString("base64url");
-  await tx(async (c) => {
-    await c.query(`update business_members set invite_code = $2, invited_at = now(), invite_expires_at = now() + interval '7 days', invite_sends = invite_sends + 1, updated_at = now() where id = $1`, [m.id, code]);
+  const r = await cambio(async (c) => {
+    exige(await puedeTocar(c, a, m.id));
+    await c.query(`update business_members set invite_code = $2, invited_by = $3, invited_at = now(), invite_expires_at = now() + interval '7 days', invite_sends = invite_sends + 1, updated_at = now() where id = $1 and status = 'invited'`, [m.id, code, a.yo.id]);
     await auditar(c, a, "panel.equipo_reenviar", m.id, null);
   });
+  if (!r.ok) return r;
   const pr = (await db().query<{ tel: string | null; rol: string | null }>(`select phone as tel, role->>'es' as rol from business_members where id = $1`, [m.id])).rows[0];
   return { ok: true, sms: await enviarInvitacion(a, pr?.tel ?? null, code, pr?.rol ?? "") };
 }
@@ -95,11 +109,11 @@ export async function equipoCancelar(id: string, mid: string): Promise<ResEq> {
   if (!a) return SIN_ACCESO;
   const m = await persona(a, mid);
   if (!m || m.status !== "invited") return no("Esa invitación ya no está.", "That invite is gone.");
-  await tx(async (c) => {
+  return cambio(async (c) => {
+    exige(await puedeTocar(c, a, m.id));
     await c.query(`update business_members set status = 'removed', removed_reason = 'canceled', removed_at = now(), invite_code = null, updated_at = now() where id = $1`, [m.id]);
     await auditar(c, a, "panel.equipo_cancelar", m.id, null);
   });
-  return { ok: true };
 }
 
 export async function equipoResponder(id: string, mid: string, aceptar: boolean): Promise<ResEq> {
@@ -107,11 +121,13 @@ export async function equipoResponder(id: string, mid: string, aceptar: boolean)
   if (!a) return SIN_ACCESO;
   const m = await persona(a, mid);
   if (!m || m.status !== "requested") return no("Esa solicitud ya no está.", "That request is gone.");
-  await tx(async (c) => {
+  const r = await cambio(async (c) => {
+    exige(await puedeTocar(c, a, m.id));
     if (aceptar) await c.query(`update business_members set status = 'active', show_on_page = true, same_as_business_hours = true, accepted_at = now(), updated_at = now() where id = $1`, [m.id]);
     else await c.query(`update business_members set status = 'removed', removed_reason = 'declined', removed_at = now(), updated_at = now() where id = $1`, [m.id]);
     await auditar(c, a, aceptar ? "panel.equipo_aceptar" : "panel.equipo_no_aceptar", m.id, null);
   });
+  if (!r.ok) return r;
   // 9n-2 · Quien pidió unirse se entera de la respuesta (L1741).
   await (await import("@/lib/equipo-invitacion")).avisarPersonaEquipo(m.id, aceptar ? "equipo_unirse_ok" : "equipo_unirse_no");
   return { ok: true };
@@ -122,11 +138,30 @@ export async function equipoMostrar(id: string, mid: string, show: boolean): Pro
   if (!a) return SIN_ACCESO;
   const m = await persona(a, mid);
   if (!m || m.status !== "active" || m.kind === "owner") return no("Esa persona ya no está en tu equipo.", "That person is no longer on your team.");
-  await tx(async (c) => {
+  return cambio(async (c) => {
+    exige(await puedeTocar(c, a, m.id));
     await c.query(`update business_members set show_on_page = $2, updated_at = now() where id = $1`, [m.id, !!show]);
     await auditar(c, a, show ? "panel.equipo_mostrar" : "panel.equipo_ocultar", m.id, null);
   });
-  return { ok: true };
+}
+
+/* E-2 · «Qué puede hacer»: las partes del panel de una persona. Vale en su próxima acción (cada una pregunta a la base); queda el antes y el después, y la persona se entera. */
+export async function equipoPermisos(id: string, mid: string, pedidas: string[]): Promise<ResEq> {
+  const a = await entrar(id);
+  if (!a) return SIN_ACCESO;
+  const partes = partesPedidas(pedidas);
+  if (!partes || typeof mid !== "string" || !UUID.test(mid)) return no("Revisa qué puede hacer esta persona.", "Check what this person can do.");
+  let avisa = false;
+  const r = await cambio(async (c) => {
+    const m = exige(await puedeTocar(c, a, mid, partes));
+    const antes = [...m.partes].sort();
+    if (antes.join() === partes.join()) return void (await ponerPartes(c, m.id, partes)); // sin cambio: solo queda dicho («Sin panel»)
+    await ponerPartes(c, m.id, partes);
+    await auditar(c, a, "panel.equipo_permisos", m.id, { antes, partes });
+    avisa = m.status === "active" && !!m.user_id;
+  });
+  if (r.ok && avisa) await (await import("@/lib/equipo-invitacion")).avisarPersonaEquipo(mid, partes.length ? "equipo_permisos" : "equipo_sin_panel", { partes: { es: dichas(partes, true), en: dichas(partes, false) } });
+  return r;
 }
 
 export async function equipoQuitar(id: string, mid: string): Promise<ResEq> {
@@ -134,7 +169,8 @@ export async function equipoQuitar(id: string, mid: string): Promise<ResEq> {
   if (!a) return SIN_ACCESO;
   const m = await persona(a, mid);
   if (!m || m.status !== "active" || m.kind === "owner") return no("Esa persona ya no está en tu equipo.", "That person is no longer on your team.");
-  await tx(async (c) => {
+  const r = await cambio(async (c) => {
+    exige(await puedeTocar(c, a, m.id));
     await c.query(`update business_members set status = 'removed', removed_reason = 'owner', removed_at = now(), show_on_page = false, panel_access = '{}', updated_at = now() where id = $1`, [m.id]);
     // Su licencia se va con la persona (nada se borra: queda retirada) y los filtros dejan de contarla.
     await c.query(`update licenses set status = 'withdrawn', updated_at = now() where member_id = $1 and status <> 'withdrawn'`, [m.id]);
@@ -143,6 +179,7 @@ export async function equipoQuitar(id: string, mid: string): Promise<ResEq> {
     await recalcularFiltrosSP(c, a.negocio.id);
     await auditar(c, a, "panel.equipo_quitar", m.id, null);
   });
+  if (!r.ok) return r;
   // 9n-2 · La persona quitada se entera (si ya tiene cuenta): L1741.
   await (await import("@/lib/equipo-invitacion")).avisarPersonaEquipo(m.id, "equipo_quitado");
   return { ok: true };
@@ -167,6 +204,7 @@ export async function equipoGuardar(id: string, mid: string, x: {
   if (!same && !(semanaValida(x?.wk) && x.wk.some(Boolean))) return no("Para guardar falta: al menos un día de trabajo.", "To save, add: at least one work day.");
   const propio = m.kind === "owner" && m.user_id === a.yo.id;
   try { await tx(async (c) => {
+    if (!propio) exige(await puedeTocar(c, a, m.id));
     await c.query(
       `update business_members set role = $2::jsonb, since_year = $3, specialties = $4::jsonb, same_as_business_hours = $5, weekly_schedule = $6::jsonb, updated_at = now() where id = $1`,
       [m.id, JSON.stringify(role), y, JSON.stringify(sp), same, same ? null : JSON.stringify(x.wk)]);
@@ -189,6 +227,6 @@ export async function equipoGuardar(id: string, mid: string, x: {
     }
     await recalcularFiltrosSP(c, a.negocio.id); // sus idiomas cuentan para «El médico habla español»
     await auditar(c, a, "panel.equipo_guardar", m.id, { role, y, sp, same });
-  }); } catch (e) { if (e instanceof FotoNoAdjunta) return no("Esa foto no existe.", "That photo doesn’t exist."); throw e; }
+  }); } catch (e) { if (e instanceof NoToca) return { ok: false, mensaje: e.mensaje }; if (e instanceof FotoNoAdjunta) return no("Esa foto no existe.", "That photo doesn’t exist."); throw e; }
   return { ok: true };
 }

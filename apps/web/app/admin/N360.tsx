@@ -2,6 +2,7 @@
 /* ADM-NEG · 360° (Super Admin.dc.html negDetail): el negocio como lo ve el cliente, como lo edita el dueño y lo que
    hizo el equipo. Pestañas: Resumen, Ficha, Lo que vende, Operación (9n-18), Dinero (2o), Equipo, Contenido y Confianza (Operación llega con
    Analítica). Cada acción pide motivo y queda en la auditoría. */
+import { dichas } from "@/lib/equipo-partes";
 import { refrescar } from "@/lib/nativo/senal";
 import { SoporteDe360, type CasoSop } from "./SoporteDe360";
 import * as UI from "@tolatino/ui";
@@ -374,7 +375,7 @@ export function N360({ auto = null, n, tab, din, oper, operK = "all", evts = nul
           actions: P.retirar ? [off ? { label: E2("Reanudar", "Resume"), variant: "secondary", onClick: () => setConf({ titulo: E2("¿Por qué se reanuda Staff?", "Why is Staff resuming?"), nota: "interna", hacer: (m) => moduloPausar(n.id, "staff", false, m) }) }
             : { label: E2("Pausar", "Pause"), variant: "danger", onClick: () => setConf({ titulo: E2("Pausar Staff", "Pause Staff"), sub: E2("Su página deja de presentar al equipo (pestaña, riel y «Ver equipo»). Reservar un servicio sigue igual. El dueño ve el motivo en su panel.", "Their page stops presenting the team (tab, rail and “See team”). Booking a service stays the same. The owner sees the reason in their dashboard."), peligro: true, plantillas: BIZ(E2), nota: "persona", hacer: (m) => moduloPausar(n.id, "staff", true, m) }) }] : undefined }; })()]} />
         <A.AdminList label={E2(`STAFF · COMO LO DEJÓ EL DUEÑO · ${staff.length}`, `STAFF · AS THE OWNER SET IT · ${staff.length}`)} rows={staff.map((m) => ({
-          icon: "users", title: m.name, sub: [en ? (m.role as { es: string; en?: string } | null)?.en || m.role?.es : m.role?.es, m.since ? E2(`desde ${m.since}`, `since ${m.since}`) : null, m.phone || null, m.hidden ? m.hidden_reason : null].filter(Boolean).join(" · "),
+          icon: "users", title: m.name, sub: [en ? (m.role as { es: string; en?: string } | null)?.en || m.role?.es : m.role?.es, m.since ? E2(`desde ${m.since}`, `since ${m.since}`) : null, m.phone || null, m.partes.length ? E2(`abre: ${dichas(m.partes, true)}`, `opens: ${dichas(m.partes, false)}`) : m.dicho ? E2("sin panel", "no dashboard") : E2("falta decir qué puede hacer", "not set what they can do"), m.hidden ? m.hidden_reason : null].filter(Boolean).join(" · "),
           tag: m.panel_off ? E2("SIN ACCESO", "NO ACCESS") : m.hidden ? E2("QUITADO", "REMOVED") : m.status === "invited" ? E2("INVITADO", "INVITED") : m.status === "requested" ? E2("PIDE UNIRSE", "WANTS TO JOIN") : !m.show ? E2("OCULTO POR EL DUEÑO", "HIDDEN BY THE OWNER") : n.plan !== "pro" ? E2("NO SALE CON FREE", "NOT SHOWN ON FREE") : undefined, tone: m.hidden || m.panel_off ? "danger" : "neutral",
           actions: P.retirar && m.status === "active" ? [...(m.panel ? [m.panel_off
             ? { label: E2("Devolver acceso", "Restore access"), variant: "secondary", onClick: () => setConf({ titulo: E2(`Devolver acceso a ${m.name}`, `Restore access for ${m.name}`), sub: E2("Vuelve a entrar al panel con lo que el dueño le dio. El dueño recibe el aviso.", "They can enter the dashboard again with what the owner gave them. The owner is notified."), cta: E2("Devolver", "Restore"),

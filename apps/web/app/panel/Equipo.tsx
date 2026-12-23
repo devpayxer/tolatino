@@ -10,6 +10,7 @@ import { subirFoto } from "@/lib/subir-foto";
 import { equipoCancelar, equipoGuardar, equipoInvitar, equipoMostrar, equipoQuitar, equipoReenviar, equipoResponder } from "./acciones-equipo";
 import { licenciaAgregar, licenciaQuitar } from "./acciones";
 import type { Ctx, Editor, Sec } from "./Panel";
+import { partesBloques, resumenPartes } from "./EquipoPartes";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 
 type Bi = [string, string];
@@ -54,6 +55,7 @@ export function equipoBloques(c: Ctx): (Bloque | null)[] {
     items: ok.map((m): Fila => {
       const td = hoyPersona(semanaDe(c, m), dow, t, c.es), frX = !d.pro && m.kind !== "owner" && m.show;
       return { ...pic(m), imgW: "44px", t: m.name, s: [L(c, m.role), td.l].filter(Boolean).join(" · "),
+        ...(m.kind !== "owner" && !m.partes.length && !m.dicho ? { m: E2("FALTA DECIR QUÉ PUEDE HACER", "SAY WHAT THEY CAN DO"), mFg: "var(--tl-action)" } : {}),
         tag: m.hidden !== null ? E2("QUITADO POR TO’LATINO", "REMOVED BY TO’LATINO") : !m.show ? E2("NO SALE", "HIDDEN") : frX ? E2("NO SALE CON FREE", "NOT ON FREE") : null,
         tone: m.hidden !== null ? "danger" : "neutral", dim: !m.show || frX, onClick: () => c.det(`stf:${m.id}`) };
     }).concat(ok.length === 1 && !inv.length ? [{ icon: "plus", t: E2("Invita a quien trabaja contigo", "Invite who works with you"), s: E2("Le mandamos un SMS. Cuando acepte, sale en tu página con su foto.", "We text them. Once they accept, they show on your page with their photo."), onClick: () => c.det("stf:new") }] : []) });
@@ -74,19 +76,21 @@ export function equipoDetalle(c: Ctx, mid: string): Sec {
 
   if (mid === "new") {
     const canRent = !NO_RENTA.includes(d.cat), bell = d.cat === "NEG-BELL";
-    const F = c.form(`det:stf:new:${d.id}`, { kind: "emp", name: "", phone: "", r0: "" }), x = F.d, ph = x.phone.replace(/\D/g, "").replace(/^1(?=\d{10}$)/, "");
+    const F = c.form(`det:stf:new:${d.id}`, { kind: "emp", name: "", phone: "", r0: "", partes: null as string[] | null }), x = F.d, ph = x.phone.replace(/\D/g, "").replace(/^1(?=\d{10}$)/, "");
     out.push(H({ eye: "STAFF", t: E2("Invitar a alguien", "Invite someone"), s: E2("Le mandamos un SMS. Cuando acepte, pone su foto y su bio, y sale en tu página.", "We text them. Once they accept, they add their photo and bio and show on your page.") }));
     if (canRent) out.push({ type: "chips", k: E2("QUIÉN ES", "WHO IS IT"), items: ([["emp", E2("Trabaja para ti", "Works for you")], ["renta", E2(`Renta ${sp} · su propio negocio`, `Rents a ${sp} · own business`)]] as const).map(([k, l]) => ({ l, v: x.kind === k ? "selected" : "filter", onClick: () => F.set({ kind: k }) })) });
     out.push(txt(E2("NOMBRE", "NAME"), x.name, (v) => F.set({ name: v }), E2("Ej. Yahaira Cruz", "e.g. Yahaira Cruz"), 40));
     out.push(txt(E2("TELÉFONO · LE LLEGA EL SMS", "PHONE · GETS THE TEXT"), x.phone, (v) => F.set({ phone: v.replace(/[^0-9()\-\s+]/g, "") }), "(570) 555-0123", 16, { im: "tel" }));
     if (!bell) out.push(txt(E2("QUÉ HACE · LO VE EL CLIENTE", "WHAT THEY DO · CLIENTS SEE IT"), x.r0, (v) => F.set({ r0: v }), E2("Ej. Cocina, Delivery, Caja", "e.g. Kitchen, Delivery, Register"), 40));
+    out.push({ type: "group", k: E2("QUÉ PUEDE HACER EN TU PANEL", "WHAT THEY CAN DO IN YOUR DASHBOARD") });
+    out.push(...partesBloques(c, { nombre: x.name.trim() ? first(x.name.trim()) : "", partes: x.partes, set: (partes) => F.set({ partes }), renta: x.kind === "renta" }));
     const dueño = first(d.owner ?? d.name);
     out.push({ type: "note", tone: "ink", icon: "chat", t: E2(`Le llega: «${dueño} te invitó al equipo de ${d.name} en To’Latino. Acepta y pon tu foto aquí: (enlace)». Vence en 7 días.`, `They get: “${dueño} invited you to the ${d.name} team on To’Latino. Accept and add your photo here: (link)”. Expires in 7 days.`) });
     const dup = ph.length === 10 && d.equipo.some((m) => m.st !== "gone" && m.phone.replace(/\D/g, "").replace(/^1(?=\d{10}$)/, "") === ph);
-    const miss = [x.name.trim().length < 2 ? E2("nombre", "name") : null, ph.length !== 10 ? E2("teléfono de 10 números", "10-digit phone") : null, !bell && !x.r0.trim() ? E2("qué hace", "what they do") : null].filter(Boolean);
+    const miss = [x.name.trim().length < 2 ? E2("nombre", "name") : null, ph.length !== 10 ? E2("teléfono de 10 números", "10-digit phone") : null, !bell && !x.r0.trim() ? E2("qué hace", "what they do") : null, !x.partes ? E2("su puesto en el panel", "their dashboard role") : null].filter(Boolean);
     if (dup) out.push({ type: "note", tone: "warn", t: E2("Ese teléfono ya está en tu equipo.", "That phone is already on your team.") });
     else if (miss.length && F.dirty) out.push({ type: "note", tone: "warn", t: `${E2("Para enviar falta: ", "To send, add: ")}${miss.join(" · ")}.` });
-    return { blocks: out, ed: { F, l: E2("Mandar invitación", "Send invite"), always: true, valid: !miss.length && !dup, apply: (z) => equipoInvitar(d.id, { kind: z.kind, name: z.name, phone: z.phone, role: z.r0 }), toast: smsToast(c, E2("Invitación enviada por SMS.", "Invite sent by SMS.")), onDone: c.closeDet } };
+    return { blocks: out, ed: { F, l: E2("Mandar invitación", "Send invite"), always: true, valid: !miss.length && !dup, apply: (z) => equipoInvitar(d.id, { kind: z.kind, name: z.name, phone: z.phone, role: z.r0, partes: z.partes ?? [] }), toast: smsToast(c, E2("Invitación enviada por SMS.", "Invite sent by SMS.")), onDone: c.closeDet } };
   }
 
   const m = d.equipo.find((x) => x.id === mid);
@@ -97,6 +101,7 @@ export function equipoDetalle(c: Ctx, mid: string): Sec {
     const cx = c.ui.stfCx === m.id;
     out.push(H({ eye: E2("INVITACIÓN SIN ACEPTAR", "INVITE NOT ACCEPTED"), t: m.name, s: L(c, m.role) }));
     out.push({ type: "kv", items: [{ k: E2("TELÉFONO", "PHONE"), v: m.phone || "—" }, { k: E2("ENVIADA", "SENT"), v: `${cuando(c, m.invitedAt, c.ahora)} · SMS` }, { k: E2("VENCE", "EXPIRES"), v: E2("A los 7 días · la puedes reenviar", "After 7 days · you can resend it") }] });
+    out.push({ type: "rows", items: [{ icon: "shield", t: E2("Qué va a poder hacer", "What they will be able to do"), s: resumenPartes(c, m.partes, m.dicho), onClick: () => c.det(`per:${m.id}`) }] });
     out.push({ type: "note", tone: "info", icon: "users", t: E2("No sale en tu página hasta que acepte. Cuando acepte, pone su foto y su bio, y te avisamos.", "Not on your page until they accept. Then they add their photo and bio, and we let you know.") });
     out.push({ type: "acts", items: cx
       ? [{ l: E2("Sí, cancelar invitación", "Yes, cancel invite"), v: "danger", icon: "trash", onClick: () => c.run(() => equipoCancelar(d.id, m.id), E2("Invitación cancelada.", "Invite canceled."), () => { c.setUi({ stfCx: null }); c.closeDet(); }) }, { l: "No", v: "secondary", onClick: () => c.setUi({ stfCx: null }) }]
@@ -128,6 +133,8 @@ export function equipoDetalle(c: Ctx, mid: string): Sec {
   if (frX) out.push({ type: "note", tone: "warn", t: E2(`Con Free sale 1 persona en tu página: tú. ${fn} sale cuando tengas Pro.`, `On Free, 1 person shows on your page: you. ${fn} shows once you have Pro.`) });
   if (!own) out.push({ type: "rows", items: [{ icon: "store", t: E2("Sale en tu página", "Shows on your page"), s: m.show ? E2("En la pestaña Staff y en «Quién está detrás».", "In the Staff tab and “Who is behind it”.") : E2("Apagado: sigue en tu equipo, pero no sale.", "Off: still on your team, but hidden."), tgOn: m.show,
     onTg: () => c.run(() => equipoMostrar(d.id, m.id, !m.show), m.show ? E2(`${fn} ya no sale en tu página.`, `${fn} no longer shows on your page.`) : E2(`${fn} ya sale en tu página.`, `${fn} now shows on your page.`)) }] });
+  // Equipo E-2 · «Qué puede hacer»: una fila que abre su pantalla. Sin partes, se dice con todas las letras.
+  if (!own) out.push({ type: "rows", k: E2("QUÉ PUEDE HACER EN TU PANEL", "WHAT THEY CAN DO IN YOUR DASHBOARD"), items: [{ icon: "shield", t: m.partes.length || m.dicho ? E2("Qué puede hacer", "What they can do") : E2("Falta decir qué puede hacer", "Say what they can do"), s: resumenPartes(c, m.partes, m.dicho), tag: m.partes.length || m.dicho ? null : E2("FALTA", "MISSING"), tone: "action", onClick: () => c.det(`per:${m.id}`) }] });
   if (propio) {
     out.push({ type: "group", k: E2("TU PERFIL · LO VE EL CLIENTE", "YOUR PROFILE · CLIENTS SEE IT") });
     out.push({ type: "photos", k: E2("TU FOTO", "YOUR PHOTO"), count: `${x.photoUrl ? 1 : 0}/1`, cols: 3, items: x.photoUrl ? [{ bg: `url("${x.photoUrl}")`, onClick: () => F.set({ photo: null, photoUrl: null }) }] : [],
