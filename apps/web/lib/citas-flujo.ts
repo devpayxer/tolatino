@@ -24,12 +24,13 @@ import { contexto, fecha, gente, hm2m, horaL, huecos, ocupadas, DIAS, type Q } f
    - Recordatorios 24 h y 2 h antes (si los pidió) y «Avísame si se libera una hora» cuando una cita se cae.
    Nada se borra: cada paso es un estado y un evento. */
 type Bi = { es: string; en: string };
-export type ResC = { ok: true; numero?: string; soltada?: SoltadaVista } | { ok: false; msg: Bi };
+export type ResC = { ok: true; numero?: string; soltada?: SoltadaVista } | { ok: false; msg: Bi; cargo?: number };
 const no = (es: string, en: string): ResC => ({ ok: false, msg: { es, en } });
 const NUM = /^C-\d{1,10}$/;
 /* Las categorías que dan citas: responder, proponer y aceptar otra hora vale para todas (Doctores y Profesionales también). */
 const CON_CITA = ["NEG-BELL", "NEG-AUTO", "NEG-HOGAR", "NEG-SALUD", "NEG-PRO"];
 import { usd as money } from "./dinero-comun";
+import { cargoVisto } from "./monto-visto";
 import { sinMedida } from "./oficios-texto";
 import { enteroONulo } from "./llave-sql";
 export type Op = {
@@ -75,7 +76,7 @@ const diaBi = (es: string, en: string): Bi => ({ es, en });
 const altBi = (d: { alt_dia: string | null; alt_dia_en: string | null; alt_hora: string | null }): Bi | string => (d.alt_dia && d.alt_hora ? { es: `${d.alt_dia} ${d.alt_hora}`, en: `${d.alt_dia_en} ${d.alt_hora}` } : "");
 /* Doctores (4j · §3): cada aviso tiene su versión neutra (sin consultorio, servicio ni paciente); el que no la tiene no sale. */
 const SAL_C: Record<string, string> = { cita_ok: "sal_cita_ok", cita_ok_dep: "sal_cita_ok", cita_no: "sal_cita_no", cita_alt: "sal_cita_alt", cita_exp: "sal_cita_exp", cita_rec: "sal_cita_rec", cita_alt_fin: "sal_cita_alt_fin", cita_sinmarcar: "sal_cita_sinmarcar",
-  cita_prop: "sal_cita_prop", cita_prop_ret: "sal_cita_prop_ret", cita_pasada: "sal_cita_pasada", cita_biz_cx: "sal_cita_biz_cx" };
+  cita_prop: "sal_cita_prop", cita_prop_ret: "sal_cita_prop_ret", cita_pasada: "sal_cita_pasada", cita_biz_cx: "sal_cita_biz_cx", cita_noshow: "sal_cita_noshow" };
 const SAL_N: Record<string, string> = { biz_cita_cx: "biz_sal_cx", biz_cita_alt_ok: "biz_sal_alt_ok", biz_cita_tarde: "biz_sal_tarde", biz_cita_sinmarcar: "biz_sal_sinmarcar", biz_cita_prop_no: "biz_sal_prop_no", biz_cita_prop_fin: "biz_sal_prop_no" };
 // Profesionales (4l): al negocio nunca el trámite (los avisos que lo nombran tienen su versión sin {servicio}).
 const PRO_N: Record<string, string> = { biz_cita_cx: "biz_pro_cx" };
@@ -424,7 +425,11 @@ export async function citaPaso(negocio: string, numero: string, paso: PasoCita, 
       if (o.pasan < espera) return no(`Espera hasta las ${desde}: es el tiempo que se le dijo al cliente.`, `Wait until ${desde}: that is the time the customer was told.`);
       await c.query(`update operations set status = 'done', status_detail = 'noshow', done_at = now(), updated_at = now() where id = $1::bigint`, [o.id]);
       await cerrarCambio(c, o.id);
-      await ev(c, o.id, "noshow", "member", actorId, o.dep ? { es: `No llegó · el depósito de ${money(o.dep)} se queda`, en: `No-show · ${money(o.dep)} deposit kept` } : undefined);
+      // POR-8 (23 dic) · Lo que se queda es lo que de verdad se cobró (menos lo devuelto), y al cliente se le dice: que marcaron que no llegó, qué pasó con su depósito y cómo reclamar.
+      const queda = o.pay === "captured" || o.pay === "partially_refunded" ? Math.max(0, (o.amount ?? o.dep) - (o.refunded ?? 0)) : 0;
+      await ev(c, o.id, "noshow", "member", actorId, queda ? { es: `No llegó · el depósito de ${money(queda)} se queda`, en: `No-show · ${money(queda)} deposit kept` } : undefined);
+      despues = async () => { await avisarCliente(numero, "cita_noshow", { dinero: queda ? { es: ` El depósito de ${money(queda)} se lo queda el negocio. Si no fue así, pide ayuda desde tu cita.`, en: ` The business keeps the ${money(queda)} deposit. If that is not right, ask for help from your booking.` }
+        : { es: " Si no fue así, escríbele al negocio.", en: " If that is not right, message the business." } }, { unaVez: `cita_noshow:${o.id}` }); };
       return { ok: true };
     }
     if (o.detail !== "live") return ya;
@@ -432,8 +437,11 @@ export async function citaPaso(negocio: string, numero: string, paso: PasoCita, 
     if (falta) return { ok: false, msg: falta };
     const malo = finalMalo(cierre?.final, o.pay === "captured" || o.pay === "partially_refunded" ? o.dep : 0);
     if (malo) return { ok: false, msg: malo };
+    // 23 dic · Reservó con «desde» y el precio final es mayor: se le dice cuánto fue, cuánto vio al reservar y dónde pedir ayuda (antes se enteraba en la caja).
+    const visto = o.det?.desde === true && cierre?.final != null ? (await c.query<{ t: number }>(`select total_cents as t from operations where id = $1::bigint`, [o.id])).rows[0]!.t : null;
     if (!(await cerrarCita(c, o.id, cierre?.final ?? null))) return ya;
     await ev(c, o.id, "done", "member", actorId);
+    if (visto != null && cierre!.final! > visto) { const final = cierre!.final!; despues = async () => { await avisarCliente(numero, "cita_precio_final", { monto: money(final), desde: money(visto) }, { unaVez: `cita_precio_final:${o.id}` }); }; }
     if (esComoPago(cierre?.pago)) await marcarPagoLocal(c, o.id, cierre.pago, actorId);
     return { ok: true };
   }).catch(sinParte("negocio")); // Decisión DE
@@ -491,8 +499,9 @@ export async function sigueLibre(c: Q, o: Pick<Op, "id" | "biz" | "mid" | "dur" 
 /* ── El cliente ── */
 export type QueCliente = "cancelar" | "nollego" | "aceptar" | "nogracias" | "tarde" | "recibi" | "sinseguro";
 /* 7d · `por`: «compa» cuando la cancelación la preparó El Compa y la persona la confirmó (lib/compa/acciones.ts confirmar): el evento de la
-   operación queda con actor 'compa' (MD L1521). Lo demás es idéntico: mismas reglas, plazo, aviso y dinero. */
-export async function citaCliente(userId: string, numero: string, que: QueCliente, extra?: number, por: "user" | "compa" = "user"): Promise<ResC> {
+   operación queda con actor 'compa' (MD L1521). Lo demás es idéntico: mismas reglas, plazo, aviso y dinero.
+   `visto` (S-62): lo que la pantalla dijo que se pierde al cancelar, en centavos. El Compa solo prepara las gratis: su tarjeta dice 0. */
+export async function citaCliente(userId: string, numero: string, que: QueCliente, extra?: number, por: "user" | "compa" = "user", visto: unknown = por === "compa" ? 0 : undefined): Promise<ResC> {
   if (!NUM.test(numero)) return no("Esa cita no existe.", "That booking does not exist.");
   await vencerCitas({ userId, numero });
   if (que === "recibi") await cobrarAntesDeCerrar({ userId, numero });
@@ -505,6 +514,9 @@ export async function citaCliente(userId: string, numero: string, que: QueClient
     const o = await leerCita(c, "o.user_id = $1 and o.number = $2", [userId, numero], true);
     if (!o) return no("Esa cita no existe.", "That booking does not exist.");
     const ya = no("Esta cita ya cambió. Actualiza la pantalla.", "This booking already changed. Refresh the screen.");
+    // Seguridad · S-62 · Al cancelar se compara lo que la pantalla dijo que se perdía con lo que se pierde ahora, con la cita bloqueada y antes de escribir nada.
+    const S = alCancelar(o), nadie = S.razon === "no_llego";
+    if (que === "cancelar" && S.puede) { const k = cargoVisto(visto, S.queda); if (!k.vale) return { ok: false, msg: k.msg, cargo: k.cargo }; }
     // Doctores: seguir con el precio sin seguro → la cita queda confirmada (se copia el precio; nada se cobra en la app).
     if (que === "sinseguro") {
       if (o.status !== "pending" || o.detail !== "seg" || o.det?.rubro !== "salud") return ya;
@@ -521,7 +533,6 @@ export async function citaCliente(userId: string, numero: string, que: QueClient
     /* «No llegó» (solo a domicilio, pasados los minutos de Configuración desde el fin de la franja): sale igual que cancelar, y vuelve todo lo pagado. Pasado ese momento,
        «cancelar» da lo mismo. Quien cancela con el negocio en camino cancela tarde. La cuenta es la de la pantalla: citas-salidas › alCancelar. */
     if (que === "cancelar" || que === "nollego") {
-      const S = alCancelar(o), nadie = S.razon === "no_llego";
       if (!S.puede || (que === "nollego" && (o.status !== "confirmed" || !aDom(o.det)))) return ya;
       if (que === "nollego" && !nadie) return no(`Todavía no. Podrás marcarlo desde las ${o.nl_h} si nadie llega.`, `Not yet. You can mark it from ${o.nl_h} if nobody comes.`);
       const conf = o.status === "confirmed", aTiempo = S.razon !== "tarde" && S.razon !== "camino", pierde = S.queda > 0;
@@ -539,8 +550,8 @@ export async function citaCliente(userId: string, numero: string, que: QueClient
       despues = async () => {
         let d = o.pay === "held" || (aTiempo && (o.pay === "captured" || o.pay === "partially_refunded"))
           ? await devolverAlCancelar(o, { actorId: userId, motivo: o.pay === "held" ? "Cancelación de la cita" : nadie ? "El negocio no llegó" : "Cancelación a tiempo", idem: `cx-${numero}`, por: "policy" }) : null;
-        // No llegaron: vuelve todo. Si al soltar la retención resulta que ya estaba cobrada, se devuelve.
-        if (nadie && d?.e === "cobrada") d = await devolverLoCobrado(o.id, { actorId: userId, motivo: "El negocio no llegó", idem: `cx-${numero}`, por: "policy" });
+        // No llegaron, o se le dijo que no costaba (S-62): vuelve todo. Si al soltar la retención resulta que ya estaba cobrada, se devuelve.
+        if (!pierde && d?.e === "cobrada") d = await devolverLoCobrado(o.id, { actorId: userId, motivo: nadie ? "El negocio no llegó" : "Cancelación de la cita", idem: `cx-${numero}`, por: "policy" });
         soltada = vistaSoltada(d);
         if (nadie) { const vuelta = dineroAlNegocio(d ?? { e: "nada", monto: 0 }); await avisarNeg(numero, "biz_cita_nollego", { dinero: vuelta }); return; }
         await avisarNeg(numero, "biz_cita_cx", { dinero: pierde ? (queda === o.dep ? { es: ` El depósito de ${money(queda)} se queda contigo.`, en: ` The ${money(queda)} deposit stays with you.` }

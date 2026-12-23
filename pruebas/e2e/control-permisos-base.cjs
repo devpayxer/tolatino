@@ -187,7 +187,7 @@ const CLASE = 'certificacion_epa_608', KIND = 'pa_prueba_epa', HOG = 'plomeria-r
       const r2 = await cita({ m: h.m + 60 });
       ok(!r2.ok && /no se reserva en línea/.test(r2.msg.es), `y reservarlo por el enlace directo se rechaza en el servidor (${r2.msg?.es})`);
       ok((await v1(`select status from operations where number = $1`, [r.numero])).status === 'confirmed' && (await v1(`select count(*)::int as n from operation_lines l join operations o on o.id = l.operation_id where o.number = $1 and l.item_id = $2`, [r.numero, i.id])).n === 1, 'la cita ya confirmada sigue confirmada');
-      const can = await L('citas-flujo').citaCliente(cliente, r.numero, 'cancelar');
+      const can = await L('citas-flujo').citaCliente(cliente, r.numero, 'cancelar', undefined, 'user', 0);
       ok(can.ok && (await v1(`select status from operations where number = $1`, [r.numero])).status === 'cancelled', 'y se sigue manejando: el cliente la cancela cuando quiere');
       ok(await cod(`update licenses set expires_on = current_date + 400 where id = $1`, [lic]) !== 'pasó', 'la fecha solo entra en la escritura en que el equipo verifica');
       await q(`update licenses set number = 'P-2' where id = $1`, [lic]);
