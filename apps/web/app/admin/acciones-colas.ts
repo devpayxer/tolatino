@@ -323,7 +323,8 @@ export async function decidirNuevo(id: string, accion: "ok" | "ocultar", motivo:
   return { ok: true, mensaje: accion === "ok" ? E2("Listo. Quedó en la auditoría.", "Done. It's in the audit log.") : E2("Oculto. El dueño ve el motivo en su panel.", "Hidden. The owner sees the reason in their dashboard.") };
 }
 
-/* Medios marcados: está bien (se mantiene) o quitar foto con motivo. La única foto visible no se quita. */
+/* Medios marcados: está bien (se mantiene) o quitar foto con motivo (también la única visible). Con el negocio bloqueado: al quedar en cero, un aviso al
+   dueño con el motivo y «sube otra», después del commit. */
 export async function decidirMedios(id: string, accion: "mantener" | "quitar", motivo: string): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await quien();
@@ -331,7 +332,7 @@ export async function decidirMedios(id: string, accion: "mantener" | "quitar", m
   // 30 nov (0260) · los mensajes de lo suyo, en su idioma
   const m = accion === "mantener" ? "Falso positivo" : motivoOk(motivo);
   if (!m) return no(E2("Escribe el motivo.", "Write the reason."));
-  let reportaron: string[] = [], negocioFoto: string | null = null, deRevision: { media: string; quien: string | null; publicada: boolean; capa: string | null } | null = null;
+  let reportaron: string[] = [], negocioFoto: string | null = null, sinFotos: string | null = null, deRevision: { media: string; quien: string | null; publicada: boolean; capa: string | null } | null = null;
   const r = await tx(async (c) => {
     const q = await abrir(c, s, id);
     if (typeof q === "string") return q;
@@ -340,6 +341,9 @@ export async function decidirMedios(id: string, accion: "mantener" | "quitar", m
     // 30 nov (0260) · Moderar lo suyo: su persona (quien lo escribió o lo subió, o la conversación es suya: caso_partes). Guardián equipoNoActuaSobreSuNegocio.
     const k = await partesDelCaso(c, s.id, q.id);
     if (await esSuPersona(c, s.id, ...k.cuentas)) return MIO(E2);
+    // El negocio se bloquea antes que la foto (el mismo orden que la ficha 360): dos quitas a la vez se cuentan una detrás de otra y avisa solo la última.
+    if (accion === "quitar" && q.business_id) await c.query(`select 1 from businesses where id = $1 for update`, [q.business_id]);
+    let quitada = false;
     // R3 · Una foto que la revisión automática ocultó (capa 3: reportes) ya no está en lo público (su archivo vive en la llave privada). Decidirla es lo
     // mismo que decidir su apelación: «Está bien» la publica y «Quitar foto» la deja rechazada (decisión de una persona, en el libro de veredictos).
     // Sin esto el caso se cerraba pero la foto seguía oculta, y el barrido podía publicarla después contra lo que decidió la persona.
@@ -351,12 +355,15 @@ export async function decidirMedios(id: string, accion: "mantener" | "quitar", m
       const { decidirFotoPorPersona } = await import("@/lib/fotos-revision");
       if (!(await decidirFotoPorPersona(c, q.subject_id, s.id, accion === "mantener" ? "lifted" : "upheld", m))) return E2("Esa foto ya no está en revisión.", "That photo is no longer under review.");
       deRevision = { media: q.subject_id, quien: rev.subio, publicada: accion === "mantener", capa: rev.capa };
+      quitada = accion === "quitar";
     } else if (accion === "quitar") {
-      const n = (await c.query<{ n: number }>(`select count(*)::int as n from media where owner_kind = 'business' and owner_id = $1 and status = 'visible'`, [q.business_id])).rows[0]!.n;
-      if (n <= 1) return E2("Es la única foto visible: para quitarla, pide al dueño que suba otra.", "It's the only visible photo: to remove it, ask the owner to upload another.");
-      await c.query(`update media set status = 'removed', removed_reason = 'admin', removed_note = $2, removed_by = $3, removed_at = now() where id = $1::uuid and status = 'visible'`, [q.subject_id, m, s.id]);
+      const r = await c.query(`update media set status = 'removed', removed_reason = 'admin', removed_note = $2, removed_by = $3, removed_at = now() where id = $1::uuid and status = 'visible'`, [q.subject_id, m, s.id]);
+      quitada = !!r.rowCount;
       await c.query(`update business_stats_cache set photo_count = (select count(*) from media where owner_kind = 'business' and owner_id = $1 and status = 'visible'), updated_at = now() where business_id = $1`, [q.business_id]);
     }
+    // Solo una foto de la galería del negocio, y solo si esta decisión fue la que la quitó.
+    if (quitada && (await c.query(`select 1 from media m where m.id = $1::uuid and m.owner_kind = 'business' and m.owner_id = $2
+        and not exists (select 1 from media v where v.owner_kind = 'business' and v.owner_id = $2 and v.status = 'visible')`, [q.subject_id, q.business_id])).rowCount) sinFotos = q.business_id;
     reportaron = [...deLaRevision, ...(await c.query<{ u: string }>(`update photo_reports set status = $2, decided_by = $3, decided_at = now(), decision_reason = $4 where media_id = $1::uuid and status = 'open' returning reporter_user_id::text as u`,
       [q.subject_id, accion === "quitar" ? "removed" : "kept", s.id, m])).rows.map((x) => x.u)];
     negocioFoto = q.business_id;
@@ -376,6 +383,11 @@ export async function decidirMedios(id: string, accion: "mantener" | "quitar", m
     const href = `/cuenta/moderacion?k=media&id=${dr.media}`;
     if (dr.publicada) await (await import("@/lib/fotos-revision")).despuesDePersona(dr.media).catch(() => undefined);
     if (dr.quien) await avisar(dr.quien, dr.publicada ? (dr.capa === "c3" ? "foto_vuelve" : "foto_aprobada") : "foto_rechazada", dr.publicada ? {} : { motivo: m.slice(0, 160) }, { href, ref: ["media", dr.media], sinSms: true }).catch(() => undefined);
+  }
+  if (sinFotos) {
+    const id = sinFotos as string;
+    const nombre = (await db().query<{ n: string }>(`select name as n from businesses where id = $1`, [id]).catch(() => ({ rows: [] }))).rows[0]?.n ?? "";
+    await avisarNegocio(id, "biz_sin_fotos", { negocio: nombre, motivo: m.replace(/[\s.]+$/, "") }, { href: `/panel/${id}/pagina/fotos`, ref: ["business", id] }).catch(() => undefined);
   }
   // 9l · El resultado a quien reportó la foto (L350: la pantalla dice «Te avisamos el resultado»). Después del commit; una vez por reporte.
   const nf = negocioFoto ? (await db().query<{ n: string }>(`select name as n from businesses where id = $1`, [negocioFoto]).catch(() => ({ rows: [] }))).rows[0]?.n ?? "" : "";

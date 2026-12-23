@@ -253,14 +253,14 @@ export async function especialidadesCambiar(id: string, subs: string[], motivo: 
   }, E2("Guardado. La página y Buscar la usan en menos de un minuto.", "Saved. The page and Search use it in under a minute."));
 }
 
-/* Fotos: quitar (nunca la única visible) o restaurar una que quitó el equipo. */
+/* Fotos: quitar (también la única visible: el equipo saca una que no debe estar) o restaurar una que quitó el equipo. Con el negocio bloqueado (hacer):
+   al quedar en cero, un aviso al dueño con el motivo y «sube otra», después del commit. */
 export async function foto(id: string, mediaId: string, quitar: boolean, motivo: string): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   if (typeof mediaId !== "string" || !UUID.test(mediaId)) return no(E2("Esa foto no existe.", "That photo does not exist."));
-  return hacer(id, "retirar", motivo, async (c, s, b, m) => {
+  let sinFotos: { negocio: string; motivo: string } | null = null;
+  const res = await hacer(id, "retirar", motivo, async (c, s, b, m) => {
     if (quitar) {
-      const n = (await c.query<{ n: number }>(`select count(*)::int as n from media where owner_kind = 'business' and owner_id = $1 and status = 'visible'`, [b.id])).rows[0]!.n;
-      if (n <= 1) return E2("Es la única foto visible: para quitarla, pide al dueño que suba otra.", "It's the only visible photo: to remove it, ask the owner to upload another.");
       const r = await c.query(`update media set status = 'removed', removed_reason = 'admin', removed_note = $3, removed_by = $4, removed_at = now() where id = $2::uuid and owner_kind = 'business' and owner_id = $1 and status = 'visible'`, [b.id, mediaId, m, s.id]);
       if (!r.rowCount) return E2("Esa foto no existe.", "That photo does not exist.");
     } else {
@@ -277,9 +277,13 @@ export async function foto(id: string, mediaId: string, quitar: boolean, motivo:
       }
     }
     await c.query(`update business_stats_cache set photo_count = (select count(*) from media where owner_kind = 'business' and owner_id = $1 and status = 'visible'), updated_at = now() where business_id = $1`, [b.id]);
+    if (quitar && !(await c.query(`select 1 from media where owner_kind = 'business' and owner_id = $1 and status = 'visible' limit 1`, [b.id])).rowCount) sinFotos = { negocio: b.name, motivo: m };
     await auditar(c, { actor: s.id, action: quitar ? "negocio.foto.quitar" : "negocio.foto.restaurar", targetKind: "business", targetId: b.id, city: b.city_id, before: { foto: quitar ? "visible" : "quitada", media: mediaId }, after: { foto: quitar ? "quitada" : "visible", media: mediaId }, reason: m });
     return null;
   }, quitar ? E2("Quitada. El dueño ve el motivo en su panel.", "Removed. The owner sees the reason in their dashboard.") : E2("La foto se ve otra vez.", "The photo shows again."));
+  const v = sinFotos as { negocio: string; motivo: string } | null;
+  if (res.ok && v) await avisarNegocio(id, "biz_sin_fotos", { negocio: v.negocio, motivo: v.motivo.replace(/[\s.]+$/, "") }, { href: `/panel/${id}/pagina/fotos`, ref: ["business", id] }).catch(() => undefined);
+  return res;
 }
 
 /* Staff: quitar de la página o volver a mostrar a una persona (sigue en el equipo del negocio). */

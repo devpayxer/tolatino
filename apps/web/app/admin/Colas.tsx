@@ -356,10 +356,10 @@ export function Colas({ casos, hay = casos.length, pag = 1, porPagina = 50, cont
       const r0 = k.reportes[0];
       cuerpoB.push({ type: "note", tone: "warn", t: `${E2("Reportada por un vecino", "Reported by a neighbor")}: ${MOT[r0?.reason ?? "otro"]}${r0?.note ? ` · «${r0.note}»` : ""}${k.reportes.length > 1 ? E2(` · ${k.reportes.length} reportes`, ` · ${k.reportes.length} reports`) : ""} · ${k.foto?.oculta ? E2("Está oculta (nadie la ve) mientras decides: «Está bien» la publica; «Quitar foto» la deja rechazada.", "It is hidden (nobody sees it) while you decide: “It's fine” publishes it; “Remove photo” leaves it rejected.") : E2("Sigue visible mientras decides.", "It stays visible while you decide.")}` });
       const unica = (k.foto?.visibles ?? 0) <= 1 && !k.foto?.oculta;
-      if (unica) cuerpoB.push({ type: "note", tone: "info", icon: "image", t: E2("Es la única foto visible: para quitarla, pide al dueño que suba otra.", "It's the only visible photo: to remove it, ask the owner to upload another.") });
+      if (unica) cuerpoB.push({ type: "note", tone: "info", icon: "image", t: E2("Es la única foto visible: si la quitas, la página queda sin fotos y el dueño recibe el aviso.", "It's the only visible photo: if you remove it, the page has no photos and the owner is notified.") });
       acts = [
         { l: E2("Está bien", "It's fine"), v: "action", icon: "check", onClick: () => run(() => decidirMedios(k.id, "mantener", ""), () => ir({ caso: null })) },
-        { l: E2("Quitar foto", "Remove photo"), v: "danger", icon: "trash", off: unica, onClick: () => setConf({ titulo: E2("¿Por qué se quita?", "Why is it removed?"), plantillas: P.foto, peligro: true, nota: "persona", hacer: (m) => decidirMedios(k.id, "quitar", m) }) },
+        { l: E2("Quitar foto", "Remove photo"), v: "danger", icon: "trash", onClick: () => setConf({ titulo: E2("¿Por qué se quita?", "Why is it removed?"), plantillas: P.foto, peligro: true, nota: "persona", hacer: (m) => decidirMedios(k.id, "quitar", m) }) },
       ];
     }
     // Toda ayuda que no es de un pedido de comida usa esta vista (citas, mercado, apartados, fiestas, viajes, noche e inscripciones; 4eg:

@@ -25,7 +25,7 @@ buscadores. Versión: 16 dic 2026. Audiencia: vecino. Tema: comunidad._
 - **Recomendar un negocio en el comentario:** buscas el negocio de tu ciudad. Si **ya lo recomendaron en este hilo**, te lo
   dice («YA LO RECOMENDARON AQUÍ») y te ofrece **«Sumar mi voto»** (lo sube sin repetirlo) o recomendarlo con tu comentario.
 - **Votos:** un voto por persona en cada publicación y cada comentario. El mismo toque lo quita; el otro lo cambia. Cuando
-  votaste, el botón queda con borde y tinte morado. **En los comentarios y respuestas solo hay «Me gusta»**: un toque es tu voto a favor, otro toque lo quita; no hay voto en contra.
+  votaste, el botón queda con borde y tinte morado. **En los comentarios y respuestas solo hay «Me gusta»**: un toque es tu voto a favor, otro toque lo quita; no hay voto en contra (tampoco por una llamada armada a mano: se rechaza y no cambia nada).
   Las publicaciones mantienen su voto a favor y en contra.
 - **«Me sirvió»** (solo en preguntas y solo quien preguntó): marcas el comentario que te sirvió. La pregunta queda **RESUELTA**
   y esa respuesta sale arriba. Si después otra te sirvió más, en el menú (⌄) de ese comentario está **«Esta me sirvió más»**:
@@ -122,7 +122,7 @@ publicaciones y To'Latino lo ajusta en Configuración). Después, puedes borrarl
 - **Recommending a business in the comment:** you look for the business in your city. If **it was already recommended in this thread**, it tells you
   ("ALREADY RECOMMENDED HERE") and offers **"Add my vote"** (it raises it without repeating it) or recommending it with your comment.
 - **Votes:** one vote per person on each post and each comment. The same tap removes it; the other one changes it. Once you voted, the button
-  keeps a border and a purple tint. **On comments and replies there is only "Like"**: one tap is your upvote, another tap removes it; there is no downvote. Posts keep their up and down vote.
+  keeps a border and a purple tint. **On comments and replies there is only "Like"**: one tap is your upvote, another tap removes it; there is no downvote (a hand-made call is rejected too and changes nothing). Posts keep their up and down vote.
 - **"Helped me"** (only on questions and only the person who asked): you mark the comment that helped you. The question becomes **RESOLVED** and
   that answer goes to the top. If another one helps you more later, in that comment's menu (⌄) there is **"This one helped me more"**: there is
   always only one.
