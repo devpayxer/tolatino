@@ -179,8 +179,11 @@ export async function reservarNoche(userId: string, negocio: string, f: NocheIn,
     const m = montosNoche(mesa, dep, lista ? { hasta: h.listaHasta } : undefined);
     const v = montoVisto(f.visto, { total: m.total, deposito: m.deposito });
     const w = montoVisto({ total: f.visto?.cover }, { total: m.cover }), otra = !!f.visto && f.visto.hr !== m.hr;
-    if (!v.vale) { await c.query("rollback"); const t = lista || m.hr || !dep ? puertaNueva(mesa, dep, lista ? h.listaHasta : undefined) : v.msg; return no(t.es, t.en, { precio: true }); }
-    if (!w.vale || otra) { await c.query("rollback"); const t = puertaNueva(mesa, dep, lista ? h.listaHasta : undefined); return no(t.es, t.en, { precio: true }); }
+    if (!v.vale) { await c.query("rollback"); const t = lista || m.hr || !dep ? puertaNueva(mesa, dep, lista ? h.listaHasta : undefined, !f.visto) : v.msg; return no(t.es, t.en, { precio: true }); }
+    if (!w.vale || otra) { await c.query("rollback"); const t = puertaNueva(mesa, dep, lista ? h.listaHasta : undefined, !f.visto); return no(t.es, t.en, { precio: true }); }
+    // Si el total solo es menor porque el local dejó de decir si el cover va aparte, el precio no bajó.
+    const soloCover = !lista && s.cov == null && f.visto!.deposito === m.deposito && f.visto!.total === montosNoche({ ...mesa, cov: false }, dep).total && f.visto!.total !== m.total;
+    const bajo = w.bajo || (v.bajo && !soloCover);
     const numero = `N-${(await c.query<{ n: string }>(`select nextval('night_seq')::text as n`)).rows[0]!.n}`;
     let ret: Awaited<ReturnType<typeof pasarela.retener>> | null = null, fee = 0;
     if (dep > 0) {
@@ -198,7 +201,7 @@ export async function reservarNoche(userId: string, negocio: string, f: NocheIn,
     let code = "";
     for (let k = 0; k < 50 && (!code || usados.has(code)); k++) code = String(randomInt(1000, 10000));
     // Lo de la puerta se COPIA al enviar: si el local cambia la herramienta después, lo enviado no cambia.
-    const det = { ...(s.gratis ? { gratis: true } : {}), ...(v.bajo || w.bajo ? { bajo: true } : {}), k: s.k, item: s.id, svc: s.name, night: f.noche, arrive: llega, occ: ocasion, door_cents: lista ? s.cents : null, list_until: lista ? h.listaHasta : null,
+    const det = { ...(s.gratis ? { gratis: true } : {}), ...(bajo ? { bajo: true } : {}), k: s.k, item: s.id, svc: s.name, night: f.noche, arrive: llega, occ: ocasion, door_cents: lista ? s.cents : null, list_until: lista ? h.listaHasta : null,
       cover_cents: N.cover, after: N.after, min_cents: lista || s.hr ? null : s.cents, hr: s.hr, ...(s.hr ? { hr_cents: s.cents } : {}), ...(lista || s.cov == null ? {} : { cov: s.cov }), edad: h.edad, hold: x.hold, sms: f.sms !== false, cut: lista ? null : corteMin(llega, await valor("noche_corte_min")), inc: s.inc };
     const op = (await c.query<{ id: string }>(
       `insert into operations (number, kind, city_id, business_id, user_id, status, scheduled_at, duration_min, buffer_min, customer_note, details, party_size, night_date, door_code,
@@ -229,12 +232,12 @@ export async function reservarNoche(userId: string, negocio: string, f: NocheIn,
 }
 
 /* S-48 · Lo que se paga ahora, dicho como en la pantalla, cuando «el total» no lo dice (la lista, por hora, sin depósito o el cover que cambió). */
-function puertaNueva(m: MesaCuenta, dep: number, hasta?: number | null): Bi {
+function puertaNueva(m: MesaCuenta, dep: number, hasta?: number | null, falta = false): Bi {
   const t = (es: boolean) => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b), k = hasta === undefined ? montosNoche(m, dep) : montosNoche(m, 0, { hasta });
     const base = hasta === undefined ? mesaPuertaL(m, es) : m.cents ? E2(`${usdN(m.cents)} por persona`, `${usdN(m.cents)} per person`) : E2("gratis", "free");
     const cover = hasta !== undefined ? E2(`; después, ${k.cover ? `cover ${usdN(k.cover)}` : "sin cover"}`, `; after that, ${k.cover ? `${usdN(k.cover)} cover` : "no cover"}`) : !m.gratis && m.cov === undefined && k.cover ? E2(`; el cover de esa noche es ${usdN(k.cover)} por persona`, `; that night's cover is ${usdN(k.cover)} per person`) : "";
     return `${base}${cover}${dep ? E2(`; depósito ${usdN(dep)}`, `; ${usdN(dep)} deposit`) : ""}`; };
-  return { es: `Revisa lo que se paga antes de enviar. Ahora es: ${t(true)}. Mira que esté bien y envía otra vez. No se cobró nada.`, en: `Check what you pay before you send. It is now: ${t(false)}. Make sure it is right and send it again. Nothing was charged.` };
+  return { es: `Revisa lo que se paga antes de enviar. Ahora es: ${t(true)}. Mira que esté bien y envía otra vez.${falta ? " Si vuelve a salir, actualiza la pantalla." : ""} No se cobró nada.`, en: `Check what you pay before you send. It is now: ${t(false)}. Make sure it is right and send it again.${falta ? " If this shows up again, refresh the screen." : ""} Nothing was charged.` };
 }
 
 /* ── Datos y avisos ── */
@@ -452,7 +455,7 @@ export async function nocheCliente(userId: string, numero: string, que: QueNoche
     // S-48 · Otra hora no cambia el depósito, pero sí puede cambiar el cover de la puerta (el de «después de»): se acepta la hora y lo que la pantalla enseñó, no otra propuesta.
     const nueva = vistaAlt(o.det, o.pax, o.dep, p.m), f = (visto && typeof visto === "object" ? visto : {}) as Partial<VistaAlt>;
     const v = montoVisto(f, { total: nueva.total, deposito: nueva.deposito }), w = montoVisto({ total: f.cover }, { total: nueva.cover });
-    if (!v.vale || !w.vale || f.m !== p.m) { dice = { mesa: nueva }; return no(`Revisa antes de aceptar: te proponen las ${hNoche(p.m)}. ${nueva.puerta.es}. Todavía no se confirmó nada.`, `Check before you accept: they propose ${hNoche(p.m)}. ${nueva.puerta.en}. Nothing has been confirmed yet.`); }
+    if (!v.vale || !w.vale || f.m !== p.m) { dice = { mesa: nueva }; return no(`Revisa antes de aceptar: te proponen las ${hNoche(p.m)}. ${nueva.puerta.es}. Todavía no se confirmó nada.${visto ? "" : " Si vuelve a salir, actualiza la pantalla."}`, `Check before you accept: they propose ${hNoche(p.m)}. ${nueva.puerta.en}. Nothing has been confirmed yet.${visto ? "" : " If this shows up again, refresh the screen."}`); }
     await c.query(`update operations set status = 'confirmed', scheduled_at = ($2::date + time '12:00' + make_interval(mins => $3::int)) at time zone $4, details = details || $5::jsonb, confirmed_at = now(), respond_by = null, updated_at = now() where id = $1::bigint`,
       [o.id, o.night, p.m, o.tz, JSON.stringify({ arrive: p.m, cut: corteAlConfirmar(corteMin(p.m, await valor("noche_corte_min")), o.nowN, p.m) })]);
     await c.query(`update change_proposals set status = 'accepted', answered_at = now() where id = $1`, [p.id]);

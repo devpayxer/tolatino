@@ -60,6 +60,9 @@ const accion = async (p, nombre, args) => {
     ok(pago(n2) === 'held:5000:0' && await espera(async () => /El precio bajó antes de que enviaras: quedó lo menor/.test(await texto(b))), 'bajó: se retiene lo menor y se dice'); await b.screenshot({ path: OUT + 'noche-monto-bajo.png', fullPage: true });
     await llegar(a, IT); sql(`update noche_settings set cover_cents = 2000 where business_id = '${N}'`); let c0 = cuantas(); await enviar(a);
     ok(await espera(async () => /el total es \$280\.00/.test(await texto(a))) && cuantas() === c0, 'subió el cover que va aparte: para con el total nuevo');
+    await llegar(a, IT); sql(`update items set svc_attrs = svc_attrs - 'cov' where id = ${IT}`); await enviar(a); const nCov = await laMia(a);
+    ok(pago(nCov) === 'held:5000:0' && sql(`select details ? 'bajo' from operations where number = '${nCov}'`) === 'f' && !/quedó lo menor/.test(await texto(a)), 'el local dejó de decir lo del cover: el precio no bajó, y no se dice que bajó');
+    sql(`update items set svc_attrs = svc_attrs || '{"cov":false}' where id = ${IT}`);
     await llegar(a, LI); pon(LI, 6000, null); c0 = cuantas(); await enviar(a);
     ok(await espera(async () => /Ahora es: \$60\/hora/.test(await texto(a))) && cuantas() === c0, 'por hora: dice el precio de la hora, no un total');
     const sin = await accion(a, 'reservarNocheAccion', [N, { svc: IT, noche: sql(`select (night_date)::text from operations where number = '${n1}'`), llega: 600, pax: 4, pm: 'pm_sim_visa_4242', clave: crypto.randomUUID() }]);
