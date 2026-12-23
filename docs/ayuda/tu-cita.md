@@ -6,7 +6,7 @@ la cita** y **Clientes** (todas las citas con filtros). Versión: 23 dic 2026. A
 ## Qué hace
 - **El negocio (o la silla) responde:** **Confirmar** (si hubo depósito, se cobra), **Otra hora** (el sistema propone la
   siguiente hora libre de esa persona; el negocio no la elige a mano) o **No puedo** (el depósito se libera).
-- **Vence sola:** si nadie contesta en 2 horas (o antes de la hora de la cita), la solicitud vence y el depósito vuelve.
+- **Vence sola:** si el negocio no contesta a tiempo, la solicitud vence y el depósito vuelve. El plazo cuenta con el local abierto y la cita dice hasta cuándo, con su día (ver «Pedir una cita»).
 - **El cliente:** acepta la otra hora (queda confirmada) o «No, gracias»; **Cambiar** (si está pendiente, cambia la misma
   solicitud; si está confirmada, el negocio acepta el cambio, o al instante si confirma solo; el depósito pasa a la nueva
   hora y no se cobra otra vez); **Cancelar**; **Voy tarde** (5, 10 o 15 min, desde 2 h antes); **Al calendario** y
@@ -80,7 +80,7 @@ Lo que pasó de verdad lo ves en Tu cita y en Avisos.
 ### What it does
 - **The business (or the chair) responds:** **Confirm** (if there was a deposit, it is charged), **Another time** (the system proposes that
   person's next free time; the business does not pick it by hand) or **I can't** (the deposit is released).
-- **It expires on its own:** if nobody answers in 2 hours (or before the appointment time), the request expires and the deposit comes back.
+- **It expires on its own:** if the business does not answer in time, the request expires and the deposit comes back. The time counts while the business is open and your appointment says until when, with its day (see “Booking”).
 - **The customer:** accepts the other time (it is confirmed) or «No, thanks»; **Change** (if it is pending, the same request is changed; if it
   is confirmed, the business accepts the change, or instantly if it confirms on its own; the deposit moves to the new time and is not charged
   again); **Cancel**; **Running late** (5, 10 or 15 min, from 2 hours before); **Add to calendar** and **Directions**; when it is over, **rate**

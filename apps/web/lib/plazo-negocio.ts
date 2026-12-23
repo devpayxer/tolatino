@@ -80,3 +80,15 @@ export async function plazoVisita(c: Q, negocio: string, hora: string): Promise<
   return (await c.query<{ rb: string; abre: string | null; ok: boolean }>(
     `select vence::text as rb, abre::text as abre, vence > now() + interval '30 minutes' as ok from plazo_negocio($1, now(), cfg_int('vis_responder_h') * 60, $2::timestamptz - interval '1 hour')`, [negocio, hora])).rows[0]!;
 }
+
+/* ── Para los avisos al negocio (0599) ── «las 4:30 PM del 26/12» / «4:30 PM on 12/26»: con su día siempre, porque un aviso se puede leer al día siguiente. */
+export const venceTxt = (x: Limite) => ({ es: `${/^1:/.test(x.h) ? "la" : "las"} ${x.h} del ${Number(x.ymd.slice(8, 10))}/${Number(x.ymd.slice(5, 7))}`, en: `${x.h} on ${Number(x.ymd.slice(5, 7))}/${Number(x.ymd.slice(8, 10))}` });
+/* La hora límite de la solicitud sin contestar o, si el cliente pidió cambiar una confirmada, la de ese cambio. Nulo si no hay ninguna viva. */
+export async function venceDeAviso(numero: string, c: Q = db()): Promise<{ vence?: { es: string; en: string } }> {
+  const r = (await c.query<{ v: Limite | null }>(
+    `select case when x.at is not null then ${LIMITE_SQL("x.at", "x.tz")} end as v
+       from (select coalesce((select p.respond_by from change_proposals p where p.operation_id = o.id and p.side = 'customer' and p.status = 'open' order by p.id desc limit 1),
+                             case when o.status = 'pending' then o.respond_by end) as at, coalesce(ci.timezone, 'America/New_York') as tz
+               from operations o left join cities ci on ci.id = o.city_id where o.number = $1 and o.kind = 'appointment') x`, [numero])).rows[0];
+  return r?.v ? { vence: venceTxt(r.v) } : {};
+}

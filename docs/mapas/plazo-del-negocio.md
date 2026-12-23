@@ -47,3 +47,10 @@ Mira varios tramos, cruce de medianoche, `23:59` como medianoche, días especial
 | «Pagaste en total», «Por pagar» y lo que se está cobrando de una cita cerrada de Auto o de Hogar | La cuenta, en `cita-recibo.ts › RECIBO_SQL` (la usan `estimados.ts`, `citas-flujo.ts` y `admin-tx.ts`); las palabras, en `pago-local.ts › reciboCitaTxt` y `montoEntrega` |
 
 Pruebas: `plazo-ayuda.cjs` y `cita-pago-total.cjs`.
+
+## Lo que se lee y el aviso al abrir
+- Antes de enviar: `apps/web/app/(app)/pago/PlazoAntes.tsx` (pregunta `plazoDeCita`); las frases, `plazoFrase` en `lib/plazo-txt.ts`.
+- Avisos al negocio con su hora y día: `venceDeAviso` (`lib/plazo-negocio.ts`) y `notif_templates.body_plazo` (0599); sin `vence` sale el texto de antes.
+- Aviso al abrir: `lib/citas-aviso-abrir.ts`, en el barrido como `citasAlAbrir`.
+- Plazo que elige el negocio: `app/panel/plazo-chips.ts` y `lib/plazos-cita.ts`; el Super Admin lo ve en `N360Oper.tsx`.
+- Prueba en el navegador: `pruebas/e2e/plazo-citas-ui.cjs`.

@@ -20,7 +20,7 @@ Detalles → Revisa y envía) y **Tu cita** (`/cita/C-xxxx`). Versión: 22 dic 2
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
 |---|---|
-| Pide depósito | Se retiene en tu tarjeta al enviar, se cobra cuando confirman y se descuenta del total. Si no confirman o no contestan en 2 h, se libera. |
+| Pide depósito | Se retiene en tu tarjeta al enviar, se cobra cuando confirman y se descuenta del total. Si no confirman o no contestan a tiempo, se libera. |
 | Confirma al instante | La cita queda confirmada y el depósito se cobra en ese momento. |
 | Tu banco rechaza la tarjeta | No hay cita ni cobro: «Tu tarjeta fue rechazada». Usa otra. |
 | Aún no tienes tarjeta y piden depósito | La fila dice «Agregar tarjeta» y el botón de abajo dice **Agregar tarjeta** (no queda apagado): te abre la hoja para agregarla. Con tarjetas guardadas dice **Elegir tarjeta**. Al elegirla vuelve a su rótulo de siempre. |
@@ -33,6 +33,17 @@ Detalles → Revisa y envía) y **Tu cita** (`/cita/C-xxxx`). Versión: 22 dic 2
 | Alergias, embarazo o medicinas | La app no te lo pregunta. En algunos servicios de belleza sale un aviso: háblalo con el negocio antes de tu servicio. |
 | El servicio trae preguntas o pide una foto | Las contestas en Detalles, sin teléfonos. Si la foto es obligatoria, lo dice y no se envía sin ella. El negocio ve lo que contestaste. |
 | Silla rentada | El depósito va a la cuenta de cobro de esa silla; si la silla no la conectó, no pide depósito en línea (ver `silla-propia.md`). |
+
+## Hasta cuándo te contestan
+
+El negocio tiene sus horas para contestar **con el local abierto** (no cuenta de 10 PM a 7 AM). Antes de enviar ves cuál es tu caso:
+
+- Abierto: «{negocio} te contesta antes de las 4:30 PM.»
+- Fuera de su horario: «{negocio} te contesta a partir de mañana a las 8:00 AM, antes de las 10:00 AM.»
+- Poco margen antes de tu cita: «Puede que {negocio} no alcance a confirmarte antes de tu cita. Si no contesta, la solicitud vence y no se cobra nada.»
+- Si no contesta: «{negocio} no contestó a tiempo.»
+
+**Para el negocio:** el plazo se elige en el panel, en Citas («Plazo para contestar una cita», de 1 a 48 h con el local abierto); los avisos dicen «Contesta antes de …» y, si llegaron solicitudes mientras no contaba, sale un solo aviso al abrir.
 
 ## Preguntas frecuentes
 **¿Cuándo me cobran el depósito?** Al enviar la solicitud; se descuenta del total. Si no se confirma, vuelve a tu tarjeta.
@@ -59,7 +70,7 @@ final.
 ### What happens in each case
 | Case | What happens |
 |---|---|
-| It asks for a deposit | It is held on your card when you send, charged when they confirm and deducted from the total. If they don't confirm or don't reply within 2 h, it is released. |
+| It asks for a deposit | It is held on your card when you send, charged when they confirm and deducted from the total. If they don't confirm or don't reply in time, it is released. |
 | It confirms instantly | The appointment is confirmed and the deposit is charged at that moment. |
 | Your bank declines the card | There is no appointment or charge: «Your card was declined». Use another one. |
 | You have no card yet and a deposit is asked | The row says «Add a card» and the button below says **Add card** (it is not greyed out): it opens the sheet to add one. With saved cards it says **Choose card**. Once chosen it goes back to its usual label. |
@@ -71,6 +82,17 @@ final.
 | Tattoos and piercings (once their list is on) | You check that you are 18 or older (or that the person it is for is); it can't be booked for a child. The business may ask for ID. |
 | The service has questions or asks for a photo | You answer them in Details, without phone numbers. If the photo is required, it says so and the request isn't sent without it. The business sees your answers. |
 | Rented chair | The deposit goes to that chair's payout account; if the chair didn't connect one, it doesn't ask for an online deposit (see `silla-propia.md`). |
+
+### How long they have to reply
+
+The business has its hours to reply **while it is open** (10 PM to 7 AM do not count). Before you send you see your case:
+
+- Open: “{business} replies before 4:30 PM.”
+- Outside its hours: “{business} replies from tomorrow at 8:00 AM, before 10:00 AM.”
+- Little time before your appointment: “{business} may not be able to confirm before your appointment. If there is no reply, the request expires and nothing is charged.”
+- No reply: “{business} did not reply in time.”
+
+**For the business:** the deadline is set in the panel under Bookings (1 to 48 h while open); notices say “Reply before …” and, for requests that arrived while it was not counting, one notice goes out at opening.
 
 ### FAQ
 **When is my deposit charged?** When you send the request; it is deducted from the total. If it isn't confirmed, it goes back to your card.
