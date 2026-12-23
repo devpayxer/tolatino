@@ -432,7 +432,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         const llamar = vivo && (await llamadaDisponible({ userId: acc.yo.id, negocio: d.id }, vivo.id)).includes("driver") ? vivo.id : null;
         const sinTramo = v.tramos.some((t) => ["no_driver", "searching", "offered"].includes(t.estado));
         const eq = sinTramo ? (await repartidoresDe(d.id)).filter((r) => r.estado === "active").map((r) => ({ id: r.id, nombre: r.nombre, enLinea: r.enLinea })) : [];
-        e.det = { e: v, linkVigente: x.linkVigente, buscarRestan: x.buscarRestan, listo: x.listo, busqueda: await busquedaVivo(d.id, n), llamarTramo: llamar, tramoSin: v.tramos.find((t) => ["no_driver", "searching", "offered"].includes(t.estado))?.id ?? null, equipo: eq };
+        e.det = { e: v, linkVigente: x.linkVigente, buscarRestan: x.buscarRestan, listo: x.listo, cobrado: x.cobrado, busqueda: await busquedaVivo(d.id, n), llamarTramo: llamar, tramoSin: v.tramos.find((t) => ["no_driver", "searching", "offered"].includes(t.estado))?.id ?? null, equipo: eq };
       } else e.det = null;
     }
     if (ruta.det === "envsr") e.sinRep = await sinRepartidorDe(d.id);

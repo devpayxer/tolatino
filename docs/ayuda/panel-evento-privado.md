@@ -33,7 +33,7 @@ privados») y **el detalle de una solicitud** (`?det=evp:EP-…`). Para restaura
 | El cliente acepta | Se cobra el depósito de esa propuesta a su tarjeta y llega a tu cuenta (menos la comisión de To'Latino). |
 | El cliente cancela con 72 h o más | Se le devuelve todo el depósito. |
 | El cliente cancela con menos de 72 h | El depósito se queda contigo. |
-| Tú cancelas | Se le devuelve todo el depósito, siempre. |
+| Tú cancelas | Se le devuelve todo el depósito, siempre. Lo hace el dueño o quien tiene **Cobros y plan**. |
 | Un día antes | Te llega «Mañana tienes un evento privado». |
 | Se cancela y la devolución no sale al momento | El aviso y la pantalla dicen lo que pasó de verdad: «te devolvimos» solo cuando salió; si el banco tarda, que va en camino (se sigue mandando sola); si el banco o Stripe no la aceptan, que el equipo de dinero de To'Latino ya tiene el aviso y lo resuelve contigo. Si solo se había retenido (no cobrado), se suelta. |
 
@@ -73,7 +73,7 @@ privados») y **el detalle de una solicitud** (`?det=evp:EP-…`). Para restaura
 | The client accepts | The deposit of that proposal is charged to their card and reaches your account (minus To'Latino's commission). |
 | The client cancels 72 h or more ahead | The whole deposit is refunded. |
 | The client cancels less than 72 h ahead | The deposit stays with you. |
-| You cancel | The whole deposit is refunded, always. |
+| You cancel | The whole deposit is refunded, always. The owner or someone with **Payouts and plan** does it. |
 | A day before | You get «Tomorrow you have a private event». |
 | It is cancelled and the refund does not go out right away | The notice and the screen say what really happened: «we refunded» only when it went out; if the bank is slow, that it is on its way (it keeps being sent by itself); if the bank or Stripe do not accept it, that To'Latino's money team already has the notice and resolves it with you. If it was only held (not charged), the hold is released. |
 

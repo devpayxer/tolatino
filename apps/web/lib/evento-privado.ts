@@ -6,7 +6,7 @@ import { sinParte, textoParte, textoParteFuera } from "./partes-vivas";
 import type { PoolClient } from "pg";
 import { contexto } from "./citas";
 import { alertarCapturaTarde, capturaSinRespuesta, cobrarOperacion, comision, devolucionesDe, devolverAlCancelar, reclamarAvisoCobro, registrarRetencion, soltarSuelta, type Retenida } from "./cobros";
-import { contar, dineroAlCancelar, dineroAlCancelarCliente, dineroAlNegocio, sinDevoluciones, type DevCancelar, type DevCuenta } from "./devolucion-cancelar";
+import { contar, dineroAlCancelar, dineroAlCancelarCliente, dineroAlNegocio, faltaCobros, sinDevoluciones, type DevCancelar, type DevCuenta } from "./devolucion-cancelar";
 import { valores } from "./config";
 import { db, tx } from "./db";
 import { AREAS_EVP, DURACIONES, EXTRAS_FABRICA, HORAS_EVP, MENUS_FABRICA, NUM_EP, OCASIONES, PRESUPUESTOS, diaEvp, dinero, horaL, lbl, type AjustesEvp, type Bi, type ExtraEvp, type MenuEvp } from "./evento-privado-comun";
@@ -314,7 +314,7 @@ export async function noPuedoEvp(negocio: string, numero: string, actorId: strin
 /* El restaurante cancela un evento confirmado: motivo obligatorio y devolución COMPLETA de lo cobrado (lo calcula el servidor).
    9v (25 nov, cuarta tanda) · El aviso (evp_cancelado_negocio, {dinero}: 0221) y lo que ve el restaurante dicen lo que PASÓ con el depósito (moverDinero →
    devolverAlCancelar: hecha · en camino · fallida, que alerta al equipo · liberada · retenida), nunca «Te devolvemos el depósito completo» sin mirar. */
-export async function cancelarEvpNegocio(negocio: string, numero: string, actorId: string, motivo: string): Promise<Res<{ devolucion?: DevCuenta }>> {
+export async function cancelarEvpNegocio(negocio: string, numero: string, actorId: string, motivo: string, pagar: boolean): Promise<Res<{ devolucion?: DevCuenta }>> {
   const mot = limpio(motivo, 200);
   if (!NUM_EP.test(numero)) return no("Esa solicitud no existe.", "That request does not exist.");
   if (mot.length < 4) return no("Escribe el motivo: el cliente lo ve.", "Write the reason: the client sees it.");
@@ -324,6 +324,7 @@ export async function cancelarEvpNegocio(negocio: string, numero: string, actorI
     await ponerAcceso(c, { negocio });
     o = await leerEvp(c, "o.business_id = $1 and o.number = $2", [negocio, numero], true);
     if (!o || o.status !== "confirmed" || o.past) return no("Este evento ya cambió. Actualiza la pantalla.", "This event already changed. Refresh the screen.");
+    const sinPermiso = faltaCobros({ ...o, pay: o.pst ?? o.pay }, pagar); if (sinPermiso) return sinPermiso;
     const dev = o.pst === "captured" || o.pst === "partially_refunded" ? Math.max(0, (o.amount ?? 0) - (o.refunded ?? 0)) : 0;
     await c.query(`update operations set status = 'cancelled', status_detail = null, cancelled_by = 'business', cancelled_at = now(), cancel_reason = 'negocio', details = details || $2::jsonb, updated_at = now() where id = $1::bigint`,
       [o.id, JSON.stringify({ motivoNeg: mot, dev, devIdem: `evpbx-${numero}`, devPor: "business" })]);

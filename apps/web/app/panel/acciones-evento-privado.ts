@@ -33,5 +33,5 @@ export async function evpNoPuedo(id: string, numero: string, motivo: string): Pr
 const rDev = (r: { ok: true; devolucion?: DevCuenta } | { ok: false; msg: { es: string; en: string } }): Res & { devolucion?: DevCuenta } => (r.ok ? { ok: true, devolucion: r.devolucion } : { ok: false, mensaje: r.msg });
 export async function evpCancelarNeg(id: string, numero: string, motivo: string): Promise<Res & { devolucion?: DevCuenta }> {
   const a = await entrar(id, "ord"); if (!a) return SIN_ACCESO;
-  return rDev(await cancelarEvpNegocio(a.negocio.id, String(numero ?? ""), a.yo.id, String(motivo ?? "")));
+  return rDev(await cancelarEvpNegocio(a.negocio.id, String(numero ?? ""), a.yo.id, String(motivo ?? ""), !!(await accesoPanel(id, "pay"))));
 }

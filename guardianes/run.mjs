@@ -37874,8 +37874,8 @@ const guardianes = {
     const G = "cancelarEnvioNegocioDevuelve", EC = "apps/web/lib/envios-cancelar.ts", AC = "apps/web/app/panel/acciones-envios.ts", UI = "apps/web/app/panel/Envios.tsx", RD = "apps/web/lib/repartidor-dinero.ts";
     const t = sinComent(EC), f = cuerpoFn(t, "cancelarEnvioConDevolucion");
     if (!f) { falla(G, EC, 0, "falta cancelarEnvioConDevolucion"); return; }
-    if (!/export async function cancelarEnvioConDevolucion\(quien: \{ userId: string; negocio: string \}, numero: string, llave: string\)/.test(t))
-      falla(G, EC, 0, "cancelarEnvioConDevolucion no recibe monto: solo quién, el número y la llave (el servidor decide lo que se devuelve)");
+    if (!/export async function cancelarEnvioConDevolucion\(quien: \{ userId: string; negocio: string \}, numero: string, llave: string, pagar: boolean\)/.test(t))
+      falla(G, EC, 0, "cancelarEnvioConDevolucion no recibe monto: solo quién, el número, la llave y si tiene «Cobros» (el servidor decide lo que se devuelve)");
     if (/leg_charge_refunds \(|into leg_charge_refunds|update leg_charge_refunds/.test(t)) falla(G, EC, 0, "envios-cancelar.ts no escribe devoluciones: nacen por devolucionDelNegocio (intencionDevolucionTramo)");
     const iTx = f.indexOf("r = await tx(async (c)"), iMov = f.indexOf("tramo_mover("), iDev = f.indexOf("await RD.devolucionDelNegocio(c, quien, k.id, MOTIVO, `dev-env-${llave}-c${k.id}`, ids)"), iAud = f.lastIndexOf("'envio.cancelar_devolucion'"), iRet = f.indexOf("return { ok: true, ids, devs");
     if (iTx < 0 || !(iTx < iMov && iMov < iDev && iDev < iAud && iAud < iRet)) falla(G, EC, 0, "cancelar, devolver (devolucionDelNegocio, con su llave por cobro) y la auditoría, en este orden y en la MISMA transacción (juntos o ninguno)");
@@ -37911,7 +37911,7 @@ const guardianes = {
     if (!/if \(ins\) await c\.query\(`insert into audit_entries \(actor_kind, actor_id, action, target_kind, target_id, city_id, before, after, reason\) values \('user', \$1, 'repartidor\.devolver_tramo'/.test(it))
       falla(G, RD, 0, "intencionDevolucionTramo (el negocio): auditado como «user» (no «staff»), en la transacción de quien llama");
     const ac = sinComent(AC), ce = cuerpoFn(ac, "envCancelar");
-    if (!/cancelarEnvioConDevolucion\(quien\(a\), String\(numero \?\? ""\), String\(llave\)\)/.test(ce) || /cents|centavos|monto/i.test(ce)) falla(G, AC, 0, "envCancelar manda solo el envío y la llave (nunca un monto) y el negocio sale de la sesión (quien(a))");
+    if (!/cancelarEnvioConDevolucion\(quien\(a\), String\(numero \?\? ""\), String\(llave\), !!\(await accesoPanel\(id, "pay"\)\)\)/.test(ce) || /cents|centavos|monto/i.test(ce)) falla(G, AC, 0, "envCancelar manda solo el envío y la llave (nunca un monto) y el negocio sale de la sesión (quien(a))");
     if (!/c\.setUi\(\{ envCanc: \{ n, llave: nuevaLlave\(\) \} \}\)/.test(sinComent(UI)) || !/envCancelar\(id, n, canc\.llave\)/.test(sinComent(UI))) falla(G, UI, 0, "la pantalla pone UNA llave al abrir la confirmación y la manda al confirmar");
   },
 

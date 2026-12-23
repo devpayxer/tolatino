@@ -77,3 +77,10 @@ export function planTexto(cents: number, mat: number, n: number, es: boolean) {
 }
 export const sumarDiasI = (ymd: string, n: number) => { const d = new Date(`${ymd}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 export const dowDe = (ymd: string) => new Date(`${ymd}T12:00:00Z`).getUTCDay();
+
+/* «empieza el 10 ene», solo si lo de al lado (el nombre del grupo, la fecha que se pidió) no lo dice ya: nunca la misma fecha dos veces (CAT-15). */
+export function empiezaL(junto: string, inicio: string | null, es: boolean): string {
+  if (!inicio) return "";
+  const f = fechaCorta(inicio, es);
+  return new RegExp(`(^|[^0-9A-Za-z])${f}($|[^0-9A-Za-z])`).test(junto) ? "" : `${es ? "empieza" : "starts"} ${f}`;
+}

@@ -83,6 +83,12 @@ const fecha = (n) => hoyCiudad('America/New_York', new Date(Date.now() + n * 864
     await P.sinSesion(); await P.sesion(dueno);
     ok((await Pz.inscResponder(E, a1.numero, 'confirmar')).ok && (await Pz.inscResponder(E, a2.numero, 'confirmar')).ok, 'el lugar confirma las dos');
     igual([(await o(a1.numero)).status, (await o(a2.numero)).status], ['confirmed', 'confirmed'], 'quedan confirmadas');
+    // 23 dic · S-50: antes de su fecha no empieza ni termina, ni para la persona ni para el grupo. Después se trae la fecha a hoy, como si hubieran pasado los días.
+    noOk(await Pz.inscMarcar(E, a1.numero, 'empezo'), 'seis días antes no se puede marcar «empezó»');
+    noOk(await Pz.inscMarcar(E, a1.numero, 'termino', true), 'ni «terminó»');
+    igual([(await o(a1.numero)).status, (await o(a1.numero)).detalle, await ev(a1.numero, 'insc_start')], ['confirmed', null, 0], 'y sigue confirmada, sin historial nuevo');
+    await db.query(`update class_groups set starts_on = $2::date where id = $1::bigint`, [gA, fecha(0)]);
+    await db.query(`update operations set details = details || jsonb_build_object('starts_on', $2::text) where number = any($1::text[])`, [[a1.numero, a2.numero], fecha(0)]);
     ok((await Pz.inscMarcar(E, a1.numero, 'empezo')).ok, 'el lugar marca «empezó» la primera');
     igual((await o(a1.numero)).detalle, 'started', 'queda «en curso» (status_detail = started)');
     igual(await ev(a1.numero, 'insc_start'), 1, 'y una línea «insc_start» en su historial');
@@ -111,6 +117,9 @@ const fecha = (n) => hoyCiudad('America/New_York', new Date(Date.now() + n * 864
     igual([(await o(i1)).detalle, (await o(i2)).detalle], ['started', 'started'], 'las dos confirmadas quedan en curso');
     igual([(await o(iPend)).detalle, (await o(iOtro)).detalle, (await o(iBaja)).detalle], [null, null, 'cancel_req'], 'la pendiente, la de otro grupo y la que pidió la baja no se tocan');
     igual((await g(gB)).status, 'started', 'y el grupo queda «started»');
+    noOk(await Pz.inscMarcarGrupo(E, gB, 'termino', true), 'con una solicitud sin contestar el grupo no se cierra');
+    igual([(await g(gB)).status, (await o(i1)).status, (await o(iPend)).status], ['started', 'confirmed', 'pending'], 'y nada cambió');
+    ok((await Pz.inscResponder(E, iPend, 'nohay')).ok, 'el lugar la contesta');
     ok((await Pz.inscMarcarGrupo(E, gB, 'termino', true)).ok, 'luego marca «terminó» con certificado');
     igual([(await o(i1)).status, (await o(i1)).cert, (await o(i2)).status], ['done', 'true', 'done'], 'las dos terminan, con certificado');
     igual((await g(gB)).status, 'finished', 'el grupo queda «finished»');

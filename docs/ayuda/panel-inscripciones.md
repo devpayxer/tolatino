@@ -9,13 +9,15 @@ Aquí respondes cada inscripción, ves tus grupos con sus inscritos y cupos, la 
 ## Cómo se usa
 - **Responder** (en Hoy o en el detalle): **Confirmar** (se cobra la matrícula), **Otro grupo** (la persona tiene 48 h para aceptar) o
   **No hay cupo** (se libera todo). Si propones otro grupo y la persona no contesta, la inscripción se cancela sola, el cupo vuelve y te llega el aviso «Venció el otro grupo» (la persona recibe el suyo); el motivo queda en la línea de tiempo. Si no respondes a tiempo (24 h, o 12 h antes de que empiece el grupo), vence sola.
-- **Grupos:** toca un grupo para marcar **Empezó**, **Terminó** (con o sin certificado) o **El grupo no abre** (motivo obligatorio).
+- **Grupos con fecha de fin:** toca un grupo para marcar **Empezó**, **Terminó** (con o sin certificado) o **El grupo no abre** (motivo obligatorio). «Empezó» y «Terminó» salen desde el día en que empieza, no antes.
+- **Grupos por mes o por semana:** siguen abiertos y admiten gente nueva hasta que tú tocas **Cerrar este grupo**. Antes de cerrar te dice a cuántas personas les termina la inscripción, y les avisamos. Con inscripciones por contestar no se cierra: contéstalas primero.
+- **Alguien ya no viene** (por mes o por semana): abre su inscripción y toca **Terminar su inscripción**. Le avisamos y su cupo queda libre.
 - **Lista de espera:** **Ofrecer el cupo** aparta un lugar 48 horas a la primera persona. Si no lo toma, se ofrece a la siguiente.
 - **Membresías:** cuando alguien pide la baja, **Confirmar la cancelación** (si no, queda cancelada sola a las 72 h).
 - **Plan de pagos:** en el detalle, **Marcar pagado** cada cuota que te pagan en tu lugar.
 
 ## Qué pasa en cada caso
-- **El grupo no abre o cancelas una inscripción:** cada persona recibe **todo** lo que pagó en la app y el motivo que escribiste.
+- **El grupo no abre o cancelas una inscripción:** cada persona recibe **todo** lo que pagó en la app y el motivo que escribiste. Como devuelve dinero, lo hace el dueño o quien tiene **Cobros y plan**; si nadie pagó en la app, basta **Hoy y pedidos**.
 - **Cancelan antes de empezar:** se les devuelve la matrícula. **Después de empezar:** la matrícula se queda contigo.
 - **Los cupos los cuenta To'Latino:** nunca se inscriben más personas que los cupos del grupo, ni aunque dos pidan el último a la vez.
 - **Datos de un niño:** los ves solo tú y tu equipo, en el detalle; cada vista queda registrada y se borran a los 30 días de terminar.
@@ -36,13 +38,15 @@ Here you reply to each enrollment and see your groups with their students and se
 ### How to use it
 - **Reply** (in Today or the detail): **Confirm** (the registration fee is charged), **Another group** (the person has 48 h to accept) or **No
   seats** (everything is released). If you propose another group and the person does not answer, the enrollment is cancelled on its own, the spot comes back and you get the notice «The other group expired» (the person gets theirs); the reason stays in the timeline. If you don't reply in time (24 h, or 12 h before the group starts), it expires on its own.
-- **Groups:** tap a group to mark **Started**, **Finished** (with or without a certificate) or **The group won't open** (reason required).
+- **Groups with an end date:** tap a group to mark **Started**, **Finished** (with or without a certificate) or **The group won't open** (reason required). «Started» and «Finished» show from the start day, not before.
+- **Monthly or weekly groups:** they stay open and take new people until you tap **Close this group**. Before closing it tells you how many enrollments end, and we let those people know. With enrollments awaiting a reply it does not close: answer them first.
+- **Someone stopped coming** (monthly or weekly): open their enrollment and tap **End their enrollment**. We let them know and their spot opens up.
 - **Waitlist:** **Offer the seat** holds a spot for 48 hours for the first person; if they don't take it, it goes to the next.
 - **Memberships:** when someone asks to cancel, **Confirm the cancellation** (otherwise it is cancelled on its own at 72 h).
 - **Payment plan:** in the detail, **Mark paid** each installment paid at your place.
 
 ### What happens in each case
-- **The group doesn't open or you cancel an enrollment:** each person gets back **everything** paid in the app, with your reason.
+- **The group doesn't open or you cancel an enrollment:** each person gets back **everything** paid in the app, with your reason. Since it refunds money, the owner or someone with **Payouts and plan** does it; if no one paid in the app, **Today and orders** is enough.
 - **They cancel before it starts:** the fee is refunded. **After it starts:** the fee stays with you.
 - **To'Latino counts the seats:** a group never takes more people than its seats, even if two ask for the last one at once.
 - **A child's data:** only you and your team see it, in the detail; every view is logged and it is deleted 30 days after the end. Birth

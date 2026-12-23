@@ -4,10 +4,11 @@
    el depósito, «Otra solicitud para ese día» si choca; Confirmar (ocupa el día y, si se llena, declina solas las demás) ·
    Otra hora · No puedo; confirmada: el acuerdo por escrito, «Cancelar la fecha» con motivo (devolución completa) y, pasada la
    fiesta, «Terminó». */
-import { notaAlSoltar, textoPanelCancelar, type DevCuenta } from "@/lib/devolucion-cancelar";
+import { hayQueDevolver, notaAlSoltar, textoPanelCancelar, type DevCuenta } from "@/lib/devolucion-cancelar";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import { diaFiesta, EVT } from "@/lib/fiestas-comun";
 import type { FiestaPanelV, FilaFiesta } from "@/lib/fiestas-reservas";
+import { notaCobros } from "./cobros-permiso";
 import { fiestaCancelarNeg, fiestaResponder, fiestaTerminar } from "./acciones-fiesta";
 import { ayudaCita } from "./Citas";
 import type { Ctx, Editor } from "./Panel";
@@ -70,8 +71,9 @@ export function fiestaDetalle(c: Ctx): Sec {
   if (x.st === "confirmed" && !x.visita && x.acuerdo) out.push({ type: "note", tone: "ok", icon: "check", t: E2(`Acuerdo por escrito · versión ${x.acuerdo.v}: total ${money(x.acuerdo.fee)}, depósito ${money(x.acuerdo.credit)} (cobrado en la app), resto ${money(resto)} que te paga directo. Cancela gratis hasta ${x.cancel} días antes.`, `Written agreement · version ${x.acuerdo.v}: total ${money(x.acuerdo.fee)}, deposit ${money(x.acuerdo.credit)} (charged in the app), rest ${money(resto)} paid to you directly. Free cancellation up to ${x.cancel} days before.`) });
   if (x.st === "confirmed" && x.pasada) out.push({ type: "acts", items: [{ l: E2("Terminó", "It’s done"), v: "primary", icon: "check", off: c.pending, onClick: () => c.run(() => fiestaTerminar(c.d.id, x.numero), E2("Listo: le pedimos su reseña.", "Done: we asked for their review.")) }] });
   if (x.st === "confirmed" && !x.pasada) {
-    const k = `fcx:${x.numero}`, mot = (ui[k] as string | undefined) ?? null;
-    if (mot == null) out.push({ type: "acts", items: [{ l: x.visita ? E2("Cancelar la visita", "Cancel the tour") : E2("Cancelar la fecha", "Cancel the date"), v: "ghost", icon: "close", off: c.pending, onClick: () => c.setUi({ [k]: "" }) }] });
+    const k = `fcx:${x.numero}`, mot = (ui[k] as string | undefined) ?? null, falta = notaCobros(c, hayQueDevolver({ status: x.st, pay: x.pay }));
+    if (falta) out.push(falta);
+    else if (mot == null) out.push({ type: "acts", items: [{ l: x.visita ? E2("Cancelar la visita", "Cancel the tour") : E2("Cancelar la fecha", "Cancel the date"), v: "ghost", icon: "close", off: c.pending, onClick: () => c.setUi({ [k]: "" }) }] });
     else {
       out.push({ type: "note", tone: "danger", icon: "warning", t: E2("Si cancelas, le mandamos al cliente la devolución completa de su depósito y te decimos si salió. Queda en tu historial. Escribe el motivo: el cliente lo ve.", "If you cancel, we send the client the full refund of their deposit and tell you whether it went through. It stays on your record. Write the reason: the client sees it.") });
       out.push({ type: "field", k: E2("MOTIVO", "REASON"), val: mot, max: 200, ph: E2("Ej.: se nos dañó el aire del salón", "E.g. the venue A/C broke down"), onChange: (v) => c.setUi({ [k]: v.slice(0, 200) }) });

@@ -5,7 +5,7 @@ import { cfgSql, valores } from "./config";
 import { sinParte, textoParte, textoParteFuera } from "./partes-vivas";
 import type { Pool, PoolClient } from "pg";
 import { cobrarOperacion, comision, devolucionesDe, devolverAlCancelar, registrarRetencion, soltarRetencion, soltarSuelta, type Retenida } from "./cobros";
-import { contar, dineroAlCancelar, dineroAlCancelarCliente, dineroAlNegocio, sinDevoluciones, soltadaO, vistaSoltada, type DevCancelar, type DevCuenta, type SoltadaVista } from "./devolucion-cancelar";
+import { contar, dineroAlCancelar, dineroAlCancelarCliente, dineroAlNegocio, faltaCobros, sinDevoluciones, soltadaO, vistaSoltada, type DevCancelar, type DevCuenta, type SoltadaVista } from "./devolucion-cancelar";
 import { TIPO_SQL } from "./tipo-negocio";
 import { db, tx } from "./db";
 import { hayAcceso, ponerAcceso, qAcceso, txAcceso, type Acceso } from "./acceso-db";
@@ -84,7 +84,7 @@ async function grupos(c: Q, x: Ctx, s: Svc, userId: string | null): Promise<Grup
     `select g.id::text, g.label, g.starts_on::text as inicio, g.ends_on::text as fin, g.dows, g.start_min as min, g.starts_on <= $2::date as empezo,
             greatest(0, g.seats_total - g.seats_outside - g.seats_booked - (select count(*)::int from waitlist_entries w where w.group_id = g.id and w.status = 'offered' and w.offered_until > now() and w.user_id is distinct from $4::uuid)) as libres,
             exists (select 1 from waitlist_entries w where w.group_id = g.id and w.status = 'offered' and w.offered_until > now() and w.user_id = $4::uuid) as mia
-       from class_groups g where g.item_id = $1::bigint and g.status in ('open', 'started') and coalesce(g.ends_on, g.starts_on) >= $2::date and ($3 or g.starts_on > $2::date)
+       from class_groups g where g.item_id = $1::bigint and g.status in ('open', 'started') and (g.ongoing or coalesce(g.ends_on, g.starts_on) >= $2::date) and ($3 or g.starts_on > $2::date)
       order by g.starts_on, g.start_min nulls first, g.id`, [s.id, x.hoy, sigue, userId])).rows;
 }
 export type BandaB = { id: string; label: Bi; min: number; max: number; libres: number; mia: boolean };
@@ -390,7 +390,9 @@ async function devolverYAvisar(o: Op, tpl: "insc_biz_cx" | "insc_grupo_cx", mot:
   await avisarCliente(o.num, tpl, { motivo: mot, dinero: dineroAlCancelar(d) });
   return d;
 }
-const empezo = (o: Op) => o.detail === "started" || (!!o.det.starts_on && String(o.det.starts_on) <= o.hoy);
+/* Si ya empezó lo dice la FECHA de esa inscripción; la marca «Empezó» solo cuenta cuando no tiene fecha. */
+const empezo = (o: Op) => (o.det.starts_on ? String(o.det.starts_on) <= o.hoy : o.detail === "started");
+const TODAVIA = (inicio: string) => no(`Empieza el ${fechaCorta(inicio, true)}: se marca desde ese día.`, `It starts ${fechaCorta(inicio, false)}: you can mark it from that day.`);
 type ResI = { ok: true } | { ok: false; msg: Bi };
 
 /* ── El lugar responde: Confirmar · Otro grupo · No hay cupo ── */
@@ -564,7 +566,7 @@ export async function confirmarBaja(negocio: string, numero: string, actorId: st
 }
 
 /* ── El lugar cancela UNA inscripción (motivo obligatorio; devolución completa siempre) ── */
-export async function cancelarInscNegocio(negocio: string, numero: string, motivo: string, actorId: string): Promise<ResI & { devolucion?: DevCuenta }> {
+export async function cancelarInscNegocio(negocio: string, numero: string, motivo: string, actorId: string, pagar: boolean): Promise<ResI & { devolucion?: DevCuenta }> {
   const mot = limpio(motivo, 200);
   if (!NUM_I.test(numero)) return no("Esa inscripción no existe.", "That enrollment does not exist.");
   if (mot.length < 4) return no("Escribe el motivo: la persona lo ve.", "Write the reason: the person sees it.");
@@ -575,6 +577,7 @@ export async function cancelarInscNegocio(negocio: string, numero: string, motiv
     await ponerAcceso(c, { negocio });
     const o = await leerInsc(c, "o.business_id = $1 and o.number = $2", [negocio, numero], true);
     if (!o || o.status !== "confirmed") return no("Esta inscripción ya cambió. Actualiza la pantalla.", "This enrollment already changed. Refresh the screen.");
+    const sinPermiso = faltaCobros({ ...o, amount: o.amount ?? o.mat }, pagar); if (sinPermiso) return sinPermiso;
     await c.query(`update operations set status = 'cancelled', cancelled_by = 'business', cancelled_at = now(), cancel_reason = 'negocio', details = details || $2::jsonb, updated_at = now() where id = $1::bigint`, [o.id, JSON.stringify({ motivoNeg: mot })]);
     await soltarCupo(c, o.det);
     await ev(c, o.id, "insc_biz_cx", "member", actorId, { es: `Canceló el lugar: ${mot}`, en: `Cancelled by the place: ${mot}` });
@@ -586,7 +589,7 @@ export async function cancelarInscNegocio(negocio: string, numero: string, motiv
 }
 
 /* ── El grupo no abre: se cancela el grupo con motivo y se devuelve TODO a todos ── */
-export async function cancelarGrupo(negocio: string, grupo: string, motivo: string, actorId: string): Promise<ResI & { n?: number; devolucion?: DevCuenta }> {
+export async function cancelarGrupo(negocio: string, grupo: string, motivo: string, actorId: string, pagar: boolean): Promise<ResI & { n?: number; devolucion?: DevCuenta }> {
   const mot = limpio(motivo, 200);
   if (!ID.test(grupo)) return no("Ese grupo no existe.", "That group does not exist.");
   if (mot.length < 4) return no("Escribe el motivo: cada persona inscrita lo ve.", "Write the reason: every enrolled person sees it.");
@@ -594,17 +597,18 @@ export async function cancelarGrupo(negocio: string, grupo: string, motivo: stri
   const r = await tx(async (c): Promise<ResI> => {
     await ponerAcceso(c, { negocio });
     await lockN(c, negocio);
-    const g = (await c.query<{ id: string; status: string }>(`select id::text, status from class_groups where id = $1::bigint and business_id = $2 for update`, [grupo, negocio])).rows[0];
+    const g = (await c.query<{ id: string; status: string; marcha: boolean }>(`select g.id::text, g.status, (g.ongoing and g.starts_on <= (now() at time zone ci.timezone)::date) as marcha from class_groups g join cities ci on ci.id = g.city_id where g.id = $1::bigint and g.business_id = $2 for update of g`, [grupo, negocio])).rows[0];
     if (!g || g.status !== "open") return no("Ese grupo ya cambió. Actualiza la pantalla.", "That group already changed. Refresh the screen.");
-    await c.query(`update class_groups set status = 'cancelled', cancel_reason = $2, updated_at = now() where id = $1::bigint`, [grupo, mot]);
+    if (g.marcha) return no("Ese grupo ya empezó. Si terminó, ciérralo.", "That group already started. If it is over, close it.");
     const ops = (await c.query<{ num: string }>(
       `select number as num from operations where business_id = $1 and kind = 'enrollment' and status = any($3::text[]) and (details->>'group_id' = $2 or details->>'alt_group_id' = $2) for update`, [negocio, grupo, VIVAS])).rows;
-    for (const x of ops) {
-      const o = (await leerInsc(c, "o.number = $1", [x.num]))!;
+    for (const x of ops) L.push((await leerInsc(c, "o.number = $1", [x.num]))!);
+    const sinPermiso = faltaCobros(L.map((o) => ({ ...o, amount: o.amount ?? o.mat })), pagar); if (sinPermiso) return sinPermiso; // antes de escribir nada
+    await c.query(`update class_groups set status = 'cancelled', cancel_reason = $2, updated_at = now() where id = $1::bigint`, [grupo, mot]);
+    for (const o of L) {
       await c.query(`update operations set status = 'cancelled', cancelled_by = 'business', cancelled_at = now(), cancel_reason = 'grupo', respond_by = null, details = details || $2::jsonb, updated_at = now() where id = $1::bigint`, [o.id, JSON.stringify({ motivoNeg: mot })]);
       await c.query(`update change_proposals set status = 'declined', answered_at = now() where operation_id = $1::bigint and status = 'open'`, [o.id]);
       await ev(c, o.id, "insc_group_cx", "member", actorId, { es: `El grupo no abre: ${mot}`, en: `The group will not open: ${mot}` });
-      L.push(o);
     }
     // Los cupos del grupo cancelado ya no cuentan; la lista de espera de ese grupo se cierra.
     await c.query(`update class_groups set seats_booked = 0, updated_at = now() where id = $1::bigint`, [grupo]);
@@ -624,39 +628,76 @@ export async function cancelarGrupo(negocio: string, grupo: string, motivo: stri
   return { ok: true, n: L.length, devolucion };
 }
 
-/* ── El lugar marca: empezó · terminó (con certificado) — una inscripción o todo el grupo ── */
+/* ── El lugar marca: empezó · terminó (con certificado) — una inscripción o todo el grupo ──
+   La fecha la mira el servidor: ninguna de las dos se marca antes del día en que empieza. Terminar una de mes o de semana suelta su cupo. */
+async function terminarInsc(c: PoolClient, o: Op, cert: boolean, actorId: string) {
+  const dio = cert && !!o.det.cert;
+  await c.query(`update operations set status = 'done', done_at = now(), details = details || $2::jsonb, updated_at = now() where id = $1::bigint`, [o.id, JSON.stringify({ cert_given: dio })]);
+  if (o.det.k === "mes" || o.det.k === "semana") await soltarCupo(c, o.det);
+  await ev(c, o.id, dio ? "insc_cert" : "insc_done", "member", actorId);
+  return dio;
+}
+const avisarTermino = (o: Op, dio: boolean) => avisarCliente(o.num, "insc_done", { cert: dio ? { es: ` ${o.det.oficial ? "Tu certificado" : "Tu constancia"} está listo. ¡Felicidades!`, en: ` Your ${o.det.oficial ? "certificate" : "proof of completion"} is ready. Congratulations!` } : "" });
 export async function marcarInsc(negocio: string, numero: string, que: "empezo" | "termino", actorId: string, cert?: boolean): Promise<ResI> {
   if (!NUM_I.test(numero)) return no("Esa inscripción no existe.", "That enrollment does not exist.");
   let despues: (() => Promise<void>) | null = null;
   const r = await tx(async (c): Promise<ResI> => {
+    await lockN(c, negocio);
     await ponerAcceso(c, { negocio });
     const o = await leerInsc(c, "o.business_id = $1 and o.number = $2", [negocio, numero], true);
     if (!o || o.status !== "confirmed" || o.detail === "cancel_req") return no("Esta inscripción ya cambió. Actualiza la pantalla.", "This enrollment already changed. Refresh the screen.");
+    if (o.det.starts_on && !empezo(o)) return TODAVIA(String(o.det.starts_on));
     if (que === "empezo") {
       if (o.detail === "started") return { ok: true };
       await c.query(`update operations set status_detail = 'started', updated_at = now() where id = $1::bigint`, [o.id]);
       await ev(c, o.id, "insc_start", "member", actorId);
       return { ok: true };
     }
-    const dio = cert === true && !!o.det.cert;
-    await c.query(`update operations set status = 'done', done_at = now(), details = details || $2::jsonb, updated_at = now() where id = $1::bigint`, [o.id, JSON.stringify({ cert_given: dio })]);
-    await ev(c, o.id, dio ? "insc_cert" : "insc_done", "member", actorId);
-    despues = async () => { await avisarCliente(numero, "insc_done", { cert: dio ? { es: ` ${o.det.oficial ? "Tu certificado" : "Tu constancia"} está listo. ¡Felicidades!`, en: ` Your ${o.det.oficial ? "certificate" : "proof of completion"} is ready. Congratulations!` } : "" }); };
+    const dio = await terminarInsc(c, o, cert === true, actorId);
+    despues = () => avisarTermino(o, dio);
     return { ok: true };
   });
   if (r.ok && despues) await (despues as () => Promise<void>)();
   return r;
 }
+/* Todo el grupo, en UNA transacción. «Terminó» en uno que sigue cada mes o semana es cerrarlo: termina a sus inscritos y su lista de espera. */
 export async function marcarGrupo(negocio: string, grupo: string, que: "empezo" | "termino", actorId: string, cert?: boolean): Promise<ResI & { n?: number }> {
   if (!ID.test(grupo)) return no("Ese grupo no existe.", "That group does not exist.");
-  const g = (await db().query<{ status: string; inicio: string; hoy: string }>(
-    `select g.status, g.starts_on::text as inicio, (now() at time zone ci.timezone)::date::text as hoy from class_groups g join cities ci on ci.id = g.city_id where g.id = $1::bigint and g.business_id = $2`, [grupo, negocio])).rows[0];
-  if (!g || g.status === "cancelled" || g.status === "finished") return no("Ese grupo ya cambió. Actualiza la pantalla.", "That group already changed. Refresh the screen.");
-  if (g.inicio > g.hoy) return no(`Ese grupo empieza el ${fechaCorta(g.inicio, true)}.`, `That group starts ${fechaCorta(g.inicio, false)}.`);
-  const L = (await db().query<{ num: string }>(`select number as num from operations where business_id = $1 and kind = 'enrollment' and status = 'confirmed' and details->>'group_id' = $2 and coalesce(status_detail, '') <> 'cancel_req'`, [negocio, grupo])).rows;
-  for (const x of L) await marcarInsc(negocio, x.num, que, actorId, cert);
-  await db().query(`update class_groups set status = $2, updated_at = now() where id = $1::bigint`, [grupo, que === "empezo" ? "started" : "finished"]);
-  return { ok: true, n: L.length };
+  const T: { o: Op; dio: boolean }[] = [];
+  let n = 0;
+  const r = await tx(async (c): Promise<ResI> => {
+    await lockN(c, negocio);
+    await ponerAcceso(c, { negocio });
+    const g = (await c.query<{ status: string; inicio: string; hoy: string; sigue: boolean }>(
+      `select g.status, g.starts_on::text as inicio, g.ongoing as sigue, (now() at time zone ci.timezone)::date::text as hoy from class_groups g join cities ci on ci.id = g.city_id where g.id = $1::bigint and g.business_id = $2 and g.purpose = 'insc' for update of g`, [grupo, negocio])).rows[0];
+    if (!g || g.status === "cancelled" || g.status === "finished") return no("Ese grupo ya cambió. Actualiza la pantalla.", "That group already changed. Refresh the screen.");
+    if (g.inicio > g.hoy) return no(`Ese grupo empieza el ${fechaCorta(g.inicio, true)}.`, `That group starts ${fechaCorta(g.inicio, false)}.`);
+    if (que === "empezo" && g.sigue) return { ok: true }; // ya va en marcha: sigue abierto hasta que se cierra
+    if (que === "termino") {
+      const p = (await c.query<{ n: number }>(`select count(*)::int as n from operations where business_id = $1 and kind = 'enrollment' and status in ('pending', 'change_proposed') and (details->>'group_id' = $2 or details->>'alt_group_id' = $2)`, [negocio, grupo])).rows[0]!.n;
+      if (p) return no("Este grupo tiene inscripciones por contestar. Contéstalas primero y luego ciérralo.", "This group has enrollments awaiting a reply. Answer them first, then close it.");
+    }
+    const ops = (await c.query<{ num: string }>(`select number as num from operations where business_id = $1 and kind = 'enrollment' and status = 'confirmed' and details->>'group_id' = $2 and coalesce(status_detail, '') <> 'cancel_req' order by id for update`, [negocio, grupo])).rows;
+    for (const x of ops) {
+      const o = (await leerInsc(c, "o.number = $1", [x.num]))!;
+      n++;
+      if (que === "termino") T.push({ o, dio: await terminarInsc(c, o, cert === true, actorId) });
+      else if (o.detail !== "started" && empezo(o)) {
+        await c.query(`update operations set status_detail = 'started', updated_at = now() where id = $1::bigint`, [o.id]);
+        await ev(c, o.id, "insc_start", "member", actorId);
+      }
+    }
+    await c.query(`update class_groups set status = $2, updated_at = now() where id = $1::bigint`, [grupo, que === "empezo" ? "started" : "finished"]);
+    if (que === "termino") {
+      await c.query(`update waitlist_entries set status = 'left', updated_at = now() where group_id = $1::bigint and status in ('waiting', 'offered')`, [grupo]);
+      await c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, before, after)
+                     select 'user', $1, 'insc.grupo_terminado', 'class_group', id::text, city_id, null, $3::jsonb from class_groups where id = $2::bigint`, [actorId, grupo, JSON.stringify({ inscritos: n })]);
+    }
+    return { ok: true };
+  });
+  if (!r.ok) return r;
+  for (const x of T) await avisarTermino(x.o, x.dio);
+  return { ok: true, n };
 }
 
 /* ── El plan de pagos: la escuela marca «pagó la cuota N» (solo inserción) ── */
@@ -754,7 +795,7 @@ export async function vencerInsc(f: { negocio?: string; userId?: string; numero?
         and coalesce(o.details->>'fecha', '') <> 'true' and (o.details->>'starts_on') is not null and (o.details->>'starts_on')::date <= (now() at time zone c.timezone)::date${y} returning o.id::text`, a)).rows;
   for (const e of E) await db().query(`insert into operation_events (operation_id, kind, actor) values ($1::bigint, 'insc_start', 'system')`, [e.id]);
   n += E.length;
-  if (!w.length) await db().query(`update class_groups g set status = 'started', updated_at = now() from cities c where c.id = g.city_id and g.purpose = 'insc' and g.status = 'open' and g.starts_on <= (now() at time zone c.timezone)::date`);
+  if (!w.length) await db().query(`update class_groups g set status = 'started', updated_at = now() from cities c where c.id = g.city_id and g.purpose = 'insc' and g.status = 'open' and not g.ongoing and g.starts_on <= (now() at time zone c.timezone)::date`);
   // 3. Mañana empiezas: un recordatorio, una sola vez.
   const R = (await db().query<{ id: string; num: string }>(
     `select o.id::text, o.number as num from operations o join cities c on c.id = o.city_id where o.kind = 'enrollment' and o.status = 'confirmed' and o.status_detail is null
@@ -763,14 +804,14 @@ export async function vencerInsc(f: { negocio?: string; userId?: string; numero?
     const ok = await db().query(`insert into operation_events (operation_id, kind, actor) select $1::bigint, 'insc_remind', 'system' where not exists (select 1 from operation_events where operation_id = $1::bigint and kind = 'insc_remind')`, [r.id]);
     if (ok.rowCount) await avisarCliente(r.num, "insc_empieza");
   }
-  // 4. Terminó: 7 días después del fin si nadie lo marcó (una sesión suelta, al día siguiente). Las membresías siguen hasta que se cancelan.
+  // 4. Terminó: 7 días después del fin si nadie lo marcó (una sesión suelta, al día siguiente). Las membresías siguen hasta que se cancelan; una semana con fecha de fin (campamento) sí termina.
   const T = (await db().query<{ id: string; num: string }>(
     `update operations o set status = 'done', done_at = now(), status_detail = 'sin_marcar', updated_at = now() from cities c where c.id = o.city_id and o.kind = 'enrollment' and o.status = 'confirmed'
-        and coalesce(o.status_detail, '') <> 'cancel_req' and o.details->>'k' in ('curso', 'clase', 'hora')
+        and coalesce(o.status_detail, '') <> 'cancel_req' and (o.details->>'k' in ('curso', 'clase', 'hora') or (o.details->>'k' = 'semana' and o.details->>'ends_on' is not null))
         and coalesce((o.details->>'ends_on')::date + 7, (o.details->>'starts_on')::date + 1) <= (now() at time zone c.timezone)::date${y} returning o.id::text, o.number as num`, a)).rows;
   for (const t of T) { await db().query(`insert into operation_events (operation_id, kind, actor) values ($1::bigint, 'insc_done', 'system')`, [t.id]); await avisarCliente(t.num, "insc_done"); }
   n += T.length;
-  if (!w.length) await db().query(`update class_groups g set status = 'finished', updated_at = now() from cities c where c.id = g.city_id and g.purpose = 'insc' and g.status = 'started' and coalesce(g.ends_on + 7, g.starts_on + 1) <= (now() at time zone c.timezone)::date`);
+  if (!w.length) await db().query(`update class_groups g set status = 'finished', updated_at = now() from cities c where c.id = g.city_id and g.purpose = 'insc' and g.status = 'started' and not g.ongoing and coalesce(g.ends_on + 7, g.starts_on + 1) <= (now() at time zone c.timezone)::date`);
   // 5. La baja pedida de una membresía: a las insc_baja_h horas queda cancelada sola, con su constancia.
   const B = (await db().query<{ num: string; biz: string }>(`select o.number as num, o.business_id as biz from operations o where o.kind = 'enrollment' and o.status = 'confirmed' and o.status_detail = 'cancel_req' and (o.details->>'cancel_req_at')::timestamptz < now() - make_interval(hours => ${cfgSql("insc_baja_h")})${y} limit 200`, a)).rows;
   for (const b of B) { const r = await confirmarBaja(b.biz, b.num, null); if (r.ok) n++; }
@@ -849,7 +890,7 @@ const FILA = `select /* pantalla */ o.number as numero, o.status as estado, o.st
                      o.respond_by::text as vence, o.sent_at::text as enviada, o.details->>'cancel_req_at' as "bajaPedida",
                      (select greatest(0, g.seats_total - g.seats_outside - g.seats_booked) from class_groups g where g.id = entero_o_nulo(o.details->>'group_id')) as libres
                 from operations o join users u on u.id = o.user_id and o.kind = 'enrollment'`;
-export type GrupoPanel = { id: string; svc: Bi; label: Bi; inicio: string; fin: string | null; estado: string; total: number; fuera: number; ocupados: number; libres: number; inscritos: number; espera: number };
+export type GrupoPanel = { id: string; svc: Bi; label: Bi; inicio: string; fin: string | null; estado: string; total: number; fuera: number; ocupados: number; libres: number; inscritos: number; espera: number; sigue: boolean; dinero: boolean };
 export type EsperaPanel = { id: string; cliente: string; svc: Bi; grupo: Bi | null; estado: string; vence: string | null; desde: string; libres: number | null };
 export type InscPanel = { esperan: FilaInsc[]; bajas: FilaInsc[]; activas: FilaInsc[]; grupos: GrupoPanel[]; espera: EsperaPanel[]; hoy: string; plazos: PlazosInsc };
 export async function inscPanel(negocio: string): Promise<InscPanel> {
@@ -857,9 +898,10 @@ export async function inscPanel(negocio: string): Promise<InscPanel> {
   const hoy = (await db().query<{ hoy: string }>(`select (now() at time zone ci.timezone)::date::text as hoy from businesses b join cities ci on ci.id = b.city_id where b.id = $1`, [negocio])).rows[0]?.hoy ?? "";
   const F = (await db().query<FilaInsc>(`${FILA} where o.business_id = $1 and o.kind = 'enrollment' and o.status in ('pending', 'change_proposed', 'confirmed') order by o.respond_by nulls last, o.sent_at limit 300`, [negocio])).rows;
   const grupos = (await db().query<GrupoPanel>(
-    `select g.id::text, i.name as svc, g.label, g.starts_on::text as inicio, g.ends_on::text as fin, g.status as estado, g.seats_total as total, g.seats_outside as fuera, g.seats_booked as ocupados,
+    `select g.id::text, i.name as svc, g.label, g.starts_on::text as inicio, g.ends_on::text as fin, g.status as estado, g.ongoing as sigue, g.seats_total as total, g.seats_outside as fuera, g.seats_booked as ocupados,
             greatest(0, g.seats_total - g.seats_outside - g.seats_booked) as libres,
             (select count(*)::int from operations o where o.business_id = g.business_id and o.kind = 'enrollment' and o.status = 'confirmed' and o.details->>'group_id' = g.id::text) as inscritos,
+            exists (select 1 from operations o where o.business_id = g.business_id and o.kind = 'enrollment' and o.status = 'confirmed' and o.details->>'group_id' = g.id::text and o.pay_status in ('held', 'captured', 'partially_refunded')) as dinero,
             (select count(*)::int from waitlist_entries w where w.group_id = g.id and w.status in ('waiting', 'offered')) as espera
        from class_groups g join items i on i.id = g.item_id where g.business_id = $1 and g.status in ('open', 'started') order by g.starts_on, g.id limit 100`, [negocio])).rows;
   const espera = (await db().query<EsperaPanel>(

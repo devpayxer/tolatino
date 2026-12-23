@@ -80,7 +80,11 @@ export function InscEstado({ x, es, franja = null }: { franja?: ReactNode; x: In
   const matEstado = !x.mat ? "" : x.pago === "held" ? E2("RETENIDA", "HELD") : x.pago === "captured" ? E2("COBRADA", "CHARGED") : liberado ? E2("LIBERADA", "RELEASED") : devuelto ? E2("DEVUELTA", "REFUNDED") : x.perdio ? E2("SE QUEDÓ", "KEPT") : "";
   const resto = x.precio - (curso ? x.mat || x.matLocal : 0);
   const vivo = cancelaInsc(x);
-  const empezo = x.detalle === "started" || (!!x.inicio && x.inicio <= x.hoy);
+  // ND-1 · Cancelada, rechazada o vencida: ya no se dice lo que «queda por pagar» allá (el resto, las cuotas sin pagar, la mensualidad). Lo que sí
+  // se pagó en la escuela se queda a la vista.
+  const cerrada = x.estado === "cancelled" || x.estado === "declined" || x.estado === "expired";
+  const cuotas = x.plan ? x.plan.cal.filter((p) => !cerrada || x.plan!.pagadas.includes(p.n)) : [];
+  const empezo = x.inicio ? x.inicio <= x.hoy : x.detalle === "started"; // la fecha manda, como en el servidor
   const reglaCx = memb && x.estado === "confirmed" ? `${x.rubro === "dep" && x.k === "mes" ? `${contratoTexto({ contrato: x.contrato, salir: x.salir }, es)}. ` : ""}${E2(`Pides la baja aquí con fecha y hora; el lugar la confirma o a las ${x.plazos.baja} horas queda cancelada. To'Latino no cobra penalidades.`, `You ask to cancel here with date and time; the place confirms or after ${x.plazos.baja} hours it is cancelled. To'Latino charges no penalties.`)}`
     : x.estado !== "confirmed" ? `${E2("Aún no confirman: es gratis.", "Not confirmed yet: it is free.")} ${pideCx || sinCargo}`
     : !x.mat ? E2("Cancelar es gratis.", "Cancelling is free.")
@@ -122,16 +126,16 @@ export function InscEstado({ x, es, franja = null }: { franja?: ReactNode; x: In
           <div className="border-b border-ink/[.07] px-[15px] py-3"><span className={Kh}>{E2("TU DINERO", "YOUR MONEY")}</span></div>
           <div className="px-[15px] py-0.5">
             <div className="flex justify-between gap-3 py-[11px]"><span className="text-[12.5px] font-semibold">{fe ? E2("En la app", "In the app") : E2("Precio", "Price")}</span><span className="text-right text-[12.5px] font-bold">{fe ? `$0 · ${x.precio ? `${E2("Donativo sugerido", "Suggested donation")} ${usdI(x.precio)}: ${nm(DONATIVO).split("·")[1]?.trim() ?? ""}` : E2("Es gratis", "It is free")}` : x.precio ? `${usdI(x.precio)} ${nm(FORMA[x.k].por)}` : x.gratis ? E2("Gratis", "Free") : E2("Gratis si calificas", "Free if you qualify")}</span></div>
-            {curso && (x.mat || x.matLocal) ? <div className="flex justify-between gap-3 border-t border-ink/[.06] py-[11px]"><span className="text-[12.5px] font-semibold">{matL}</span><span className="text-[12.5px] font-bold">{x.mat ? `${usdI(x.mat)}${matEstado ? ` · ${matEstado}` : ""}` : `${usdI(x.matLocal)} · ${E2("EN EL LUGAR", "AT THE PLACE")}`}</span></div> : null}
-            {curso && resto > 0 && !x.plan && <div className="flex justify-between gap-3 border-t border-ink/[.06] py-[11px]"><span className="text-[12.5px] font-semibold">{E2("El resto", "The rest")}</span><span className="text-right text-[12.5px] font-bold">{`${usdI(resto)} · ${E2("en la escuela el primer día", "at the school on day one")}`}</span></div>}
-            {memb && <div className="flex justify-between gap-3 border-t border-ink/[.06] py-[11px]"><span className="text-[12.5px] font-semibold">{E2("Cómo se paga", "How you pay")}</span><span className="text-right text-[12.5px] font-bold">{E2("En el lugar; nada en la tarjeta", "At the place; nothing on your card")}</span></div>}
+            {curso && (x.mat || (x.matLocal && !cerrada)) ? <div className="flex justify-between gap-3 border-t border-ink/[.06] py-[11px]"><span className="text-[12.5px] font-semibold">{matL}</span><span className="text-[12.5px] font-bold">{x.mat ? `${usdI(x.mat)}${matEstado ? ` · ${matEstado}` : ""}` : `${usdI(x.matLocal)} · ${E2("EN EL LUGAR", "AT THE PLACE")}`}</span></div> : null}
+            {curso && resto > 0 && !x.plan && !cerrada && <div className="flex justify-between gap-3 border-t border-ink/[.06] py-[11px]"><span className="text-[12.5px] font-semibold">{E2("El resto", "The rest")}</span><span className="text-right text-[12.5px] font-bold">{`${usdI(resto)} · ${E2("en la escuela el primer día", "at the school on day one")}`}</span></div>}
+            {memb && !cerrada && <div className="flex justify-between gap-3 border-t border-ink/[.06] py-[11px]"><span className="text-[12.5px] font-semibold">{E2("Cómo se paga", "How you pay")}</span><span className="text-right text-[12.5px] font-bold">{E2("En el lugar; nada en la tarjeta", "At the place; nothing on your card")}</span></div>}
           </div>
         </div>
-        {x.plan && (
+        {x.plan && cuotas.length > 0 && (
           <div data-screen-label="Inscripción · plan por escrito" className={caja}>
             <div className="border-b border-ink/[.07] px-[15px] py-3"><span className={Kh}>{E2("PLAN DE PAGOS · POR ESCRITO", "PAYMENT PLAN · IN WRITING")}</span></div>
-            <div className="px-[15px] py-0.5">{x.plan.cal.map((p, n) => <div key={p.n} className={`flex justify-between gap-3 py-[11px] ${n ? "border-t border-ink/[.06]" : ""}`}><span className="text-[12.5px] font-semibold">{E2(`Pago ${p.n}`, `Payment ${p.n}`)} · {fechaCorta(p.due, es)}</span><span className="text-[12.5px] font-bold">{usdI(p.cents)} · {x.plan!.pagadas.includes(p.n) ? E2("PAGADO", "PAID") : E2("EN LA ESCUELA", "AT THE SCHOOL")}</span></div>)}</div>
-            <div className="border-t border-ink/[.07] px-[15px] py-3 text-[11.5px] font-medium leading-[1.5] text-ink/60">{nm(x.plan.texto)}</div>
+            <div className="px-[15px] py-0.5">{cuotas.map((p, n) => <div key={p.n} className={`flex justify-between gap-3 py-[11px] ${n ? "border-t border-ink/[.06]" : ""}`}><span className="text-[12.5px] font-semibold">{E2(`Pago ${p.n}`, `Payment ${p.n}`)} · {fechaCorta(p.due, es)}</span><span className="text-[12.5px] font-bold">{usdI(p.cents)} · {x.plan!.pagadas.includes(p.n) ? E2("PAGADO", "PAID") : E2("EN LA ESCUELA", "AT THE SCHOOL")}</span></div>)}</div>
+            {!cerrada && <div className="border-t border-ink/[.07] px-[15px] py-3 text-[11.5px] font-medium leading-[1.5] text-ink/60">{nm(x.plan.texto)}</div>}
           </div>)}
         <div className="flex flex-col gap-2.5">
           {vivo && x.negocio.direccion && <Button variant="secondary" icon="pin" onClick={llegar}>{E2("Cómo llegar", "Directions")}</Button>}

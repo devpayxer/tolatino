@@ -95,6 +95,10 @@ async function inscribir(p, neg, svc, o = {}) {
   ok(!!(await vis(cli.getByText(/Todavía no empieza: es gratis\. Pedimos la devolución de \$55 a tu tarjeta/))), 'la hoja dice la regla real (antes de empezar) y lo que se pedirá, nunca «te devolvemos» antes de actuar');
   await clic(cli.getByRole('button', { name: 'Sí, cancelar' }));
   ok(await espera(() => st(I1) === 'cancelled' && pay(I1) === 'refunded:5500:5500' && booked(G1) === 0), 'cancelar antes de empezar → devolución completa y el cupo vuelve');
+  // ND-1 · Cancelada: la pantalla ya no dice lo que «queda por pagar» en la escuela.
+  await cli.goto(`${B}/insc/${I1}`); await cli.getByText('CANCELADA', { exact: true }).first().waitFor();
+  { const t = await cli.locator('body').innerText(); ok(!/El resto|el primer día|EN LA ESCUELA|Pago [2-9]/.test(t) && /Pago 1 [^\n]*\s+\$63 · PAGADO/.test(t), 'ND-1 · cancelada: ni el resto ni las cuotas sin pagar salen como pendientes; la que ya pagó allá se queda a la vista'); }
+  await cli.screenshot({ path: OUT + 'e4e-insc-cancelada-m.png', fullPage: true });
 
   // 2 · No hay cupo → se libera todo.
   const I2 = await inscribir(cli, EDU, CIU);

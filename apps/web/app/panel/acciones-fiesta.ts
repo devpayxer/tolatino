@@ -71,7 +71,7 @@ export async function fiestaResponder(id: string, numero: string, paso: PasoFies
 }
 export async function fiestaCancelarNeg(id: string, numero: string, motivo: string): Promise<Res & { devolucion?: DevCuenta }> {
   const a = await entrar(id); if (!a) return SIN_ACCESO;
-  return rDev(await cancelarFechaNegocio(a.negocio.id, String(numero ?? ""), String(motivo ?? ""), a.yo.id));
+  return rDev(await cancelarFechaNegocio(a.negocio.id, String(numero ?? ""), String(motivo ?? ""), a.yo.id, !!(await accesoPanel(id, "pay"))));
 }
 export async function fiestaTerminar(id: string, numero: string): Promise<Res> {
   const a = await entrar(id); if (!a) return SIN_ACCESO;
