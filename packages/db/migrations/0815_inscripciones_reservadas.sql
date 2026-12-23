@@ -26,5 +26,7 @@ create or replace function hilo_reservado(p_hilo bigint) returns boolean languag
 $$;
 -- Corre como su dueño: chat_threads tiene RLS y quien pregunta por un hilo que no ve recibiría «reservado» siempre. Solo contesta sí o no.
 alter function hilo_reservado(bigint) security definer set search_path = public, pg_temp;
+revoke execute on function hilo_reservado(bigint) from public;
+grant execute on function hilo_reservado(bigint) to tolatino_app;
 
 commit;
