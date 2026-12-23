@@ -469,6 +469,7 @@ Dónde: /admin/ciudades/scr › REGLA DE APERTURA › Cambiar, computadora, ES. 
 Dónde: /panel/{negocio}/cobros/patrocinio › Revisar y pagar, teléfono, ES, dueño. Pasos: 1. Continuar · $15. 2. Cambiar › tarjeta 4000…0002 › Pagar → «Tu banco la rechazó. Prueba con otra tarjeta.» 3. Cambiar › 4242 › Pagar. Se ve: con la 4242 responde otra vez «Tu banco la rechazó» (el aviso dura poco y abajo; la persona cree que sus dos tarjetas fallan). Recargar o volver a «Continuar» y pagar con la misma 4242 sí pasa. Debería verse: la segunda tarjeta se cobra (la app misma pide probar con otra). Código probable: apps/web/app/panel/Patrocinio.tsx:197-230 (patClave se crea en «Continuar» y no se renueva tras un rechazo ni al cambiar de tarjeta) + apps/web/lib/patrocinio.ts comprarPatrocinio (idem = pat-negocio-{negocio}-{clave}: Stripe devuelve el mismo resultado para la misma llave). Revisar PatrocinioEvento.tsx (mismo patrón, no probado). Repetido: dos veces desde cero (misma clave en las dos llamadas, respuesta «rechazada» con pm …4242); con clave nueva la 4242 pasó.
 
 **Comprobación:** Comprobado: la llave se crea al tocar «Continuar» (Patrocinio.tsx) y el cobro se identifica con ella (patrocinio.ts:646), así que un rechazo se repite aunque cambie la tarjeta.
+- **También en el patrocinio de eventos** (visto dos veces desde cero, 23 dic): tras la tarjeta rechazada, la 4242 recibe la misma respuesta con la misma clave (`PatrocinioEvento.tsx`, `lib/patrocinio-evento.ts:160`). Lo arregla Alta.
 
 ## Buscador, inglés y Centro de ayuda
 
