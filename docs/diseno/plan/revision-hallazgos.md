@@ -264,7 +264,7 @@ Dónde: /cuenta/vecinos, teléfono, ES, vecino 5705550611. Pasos: 1) silenciar a
 
 ## Super Admin
 
-Sin recorrer todavía: aprobar a un repartidor independiente, cambios sensibles de un negocio y reportes de mensajes en Colas; aprobar cupones y campañas, patrocinios, el asistente y los ajustes de una ciudad, y mover o fusionar categorías. De las firmas dobles, solo se probaron fusionar cuentas y cerrar una ciudad. Las Colas, en inglés, solo una muestra.
+Sin recorrer todavía: aprobar a un repartidor independiente, aprobar o rechazar un cambio sensible o una campaña con una segunda persona, reportes de usuarios y de mensajes, patrocinios, zona horaria, radio y asistente de una ciudad, y fusionar categorías con negocios dentro.
 
 ### ADM-1 · La cola «Eventos a revisar» trae 8 casos que no se pueden decidir ni cerrar (sandbox recién sembrado) · menor
 
@@ -396,7 +396,7 @@ Dónde: /admin/catalogo?tab=syn › Agregar sinónimo, computadora, EN (igual ES
 
 Dónde: /admin/crecimiento?t=camp, computadora, EN, admin. Pasos: 1 llenar nombre, títulos y textos 2 WHEN «2026-02-30 10:00» 3 Schedule › motivo › Schedule. Se ve: pantalla en blanco con «Application error… Digest», HTTP 500; no se crea nada. Debería verse: «Esa fecha no existe» en el formulario (el campo es de texto libre; lo demás sí da mensaje: enlace externo, formato). Código: apps/web/lib/crecimiento/campanas.ts:76-83 (solo revisa el patrón y la base hace $2::timestamp sin atrapar). Repetido: 13-45 y 02-30, dos cargas. Misma clase en Destacados › Pin an event: FROM «2026-12-32» → misma pantalla de error (lib/crecimiento/destacados.ts).
 
-**Comprobación:** Comprobado en campanas.ts:76-83: solo mira la forma de la fecha, y la base falla al convertirla. En Destacados, solo visto en pantalla.
+**Comprobación:** Comprobado en campanas.ts:76-83: solo mira la forma de la fecha, y la base falla al convertirla. En Destacados, visto en pantalla en dos recorridos distintos.
 
 ### ADM-33 · La fecha de apertura de la landing acepta fechas pasadas o que no existen y las publica: «Opens on January 1, 2020»; con 2027-02-30 la landing dice «March 2» y el admin «2027-02-30» · se nota
 
@@ -427,6 +427,30 @@ Dónde: /admin/planes?tab=fees, computadora, ES y EN, admin. Pasos: 1 Planes ›
 Dónde: /admin/usuarios/{id} › Community › Points and coins › Adjust points, computadora, EN, admin; cuenta nueva sin ciudad. Pasos: Add › 20 › motivo › Apply. Se ve: «It could not be adjusted.» sin decir por qué. Debería verse: «La persona no tiene ciudad». Código: apps/web/app/admin/acciones-gam.ts:171 (falta el caso /ciudad/ que sí tiene la línea 247). Repetido: dos intentos (50 y 20 puntos).
 
 **Comprobación:** Comprobado en acciones-gam.ts:172: el caso «sin ciudad» cae en el mensaje general.
+
+### ADM-20 · Un cambio sensible pedido por error no se puede retirar: quien lo pidió no tiene «Retirar» ni «Rechazar», ni tomando el caso · menor
+
+Dónde: /admin/negocios/barberia-4022 → Colas › Cambios sensibles, computadora, ES, admin. Pasos: 1 «Transferir dueño» (CS-102) 2 «Cambiar categoría» 3 Ver en Colas, «Tomar». Se ve: «Lo pediste tú: lo aplica otra persona del equipo» y solo «Asignar a otra persona»; el botón del 360 desaparece, así que un teléfono mal escrito no se corrige. Con un equipo de una persona queda para siempre. Debería verse: «Retirar mi pedido». Código probable: apps/web/app/admin/Colas.tsx:287,313 (acts vacío con c.mio), acciones-colas.ts:573. Repetido: con los dos tipos de pedido. No probé el rechazo por otra persona.
+
+**Comprobación:** Visto en pantalla con dos tipos de pedido; acciones-colas.ts:573 solo deja aplicarlo a otra persona.
+
+### ADM-40 · Una comisión programada mal (por tipo) no se puede anular: la corrección entra 30 días DESPUÉS y la mala rige entretanto · se nota
+
+Dónde: /admin/planes?tab=fees, computadora, ES, admin. Pasos: 1. «Programar cambio» en Rentas (probado con la misma tasa, 6 %, para no alterar nada). 2. Mirar la fila PROGRAMADO. Se ve: la fila programada no tiene ningún botón (ni Anular ni Retirar), y «Programar cambio» siempre cuenta 30 días desde hoy. Si hoy se programa 30 % por error y se corrige en 10 días, el 30 % se cobra desde el día 30 hasta el 40. Los negocios ya reciben además el aviso de la tasa mala. Debería verse: anular lo programado con motivo, como en Márgenes (docs/DECISIONES: «se anula primero»). Código: apps/web/app/admin/Planes.tsx:177 y acciones-planes.ts:65-84 (no hay acción de anular), lib/cobros.ts:18. Repetido: fila sin botones tras programar y tras recargar; confirmado en el código. Quedó en la base: fee_rules id 14 (renta 6 %, = vigente, desde 22 ene 2027): sin efecto.
+
+**Comprobación:** Visto en pantalla dos veces; la acción de anular no la busqué en todo el código.
+
+### ADM-41 · Costo en monedas de un cupón: «90.5» se guarda como 905 y «-100» como 100, sin aviso · menor
+
+Dónde: /admin/gamificacion?tab=cup, «Aprobar» y «Cambiar costo», computadora, ES. Pasos: 1. Cambiar costo de un cupón. 2. Escribir 90.5 → Guardar. Se ve: queda en 905 (los vecinos pagan 10 veces más). Al aprobar, «100.5» (el campo de 4 letras lo corta) pasó como 100; el servidor quita todo lo que no sea dígito (un «-100» daría 100). Debería verse: «solo números enteros», como en Comisiones (misma clase que ADM-10). Código: apps/web/app/admin/acciones-gam.ts:262 (costoOk). Repetido: al aprobar (100.5→100) y al cambiar costo (90.5→905).
+
+**Comprobación:** Comprobado en acciones-gam.ts:262: se quita todo lo que no sea dígito.
+
+### ADM-43 · Regla de apertura de una ciudad: «-5» queda 5 y «1.5» queda 15, y la confirmación no dice qué se va a guardar · menor
+
+Dónde: /admin/ciudades/scr › REGLA DE APERTURA › Cambiar, computadora, ES. Pasos: 1. Negocios listos «-5», lista de espera «1.5», Comida vacío. 2. Guardar la regla → motivo → Guardar. Se ve: los campos quitan el signo y el punto al teclear; la hoja solo dice «Cambiar la regla de apertura»; quedó «0 / 5» negocios y «20 %» (lista 15). Debería verse: rechazar, o mostrar antes/después en la confirmación (misma clase que ADM-10). Código probable: apps/web/app/admin/ciudades (campos) y lib/ciudades/apertura.ts:341. Repetido: el recorte al teclear se vio al escribir y en la cifra guardada. Se devolvió a 30/300/1.
+
+**Comprobación:** Visto en pantalla una vez, al escribir y en lo guardado.
 
 ## Buscador, inglés y Centro de ayuda
 
@@ -529,6 +553,23 @@ Dónde: /panel/barberia-0727/vendes/citas y /n/barberia-0727, teléfono, ES, neg
 Dónde: /cita/C-4838 (teléfono y computadora, ES, vecino 5705550155); negocio barberia-0727. Pasos: 1. Cita con depósito $5, el negocio confirma (se cobran $5). 2. Pasada la hora (adelanté scheduled_at de MI cita con SQL; a la barbería de prueba le puse una cuenta simulada en stripe_accounts porque no hay forma de conectarla, ver POR-7). 3. El negocio toca «No llegó». Se ve: el negocio: «No llegó · el depósito de $5 se queda». El cliente: «Cita terminada … El depósito de $5 se descontó del total», «DINERO · Depósito pagado · se descuenta del total», «en el local … Desde $15», «¿Cómo te quedó? … reseña verificada», y la historia «Tu cita HOY 3:16 PM» como hecha. Ningún aviso (notifications: solo cita_ok_dep). Debería verse: «No llegaste · el depósito se quedó con el negocio», con Ayuda para reclamar, sin pedir reseña verificada ni cobro en el local; y un aviso. (Las visitas a domicilio sí tienen ese estado: «No había nadie».)  Código: apps/web/app/(app)/cita/[num]/Estado.tsx:124 (el estado de plantón solo existe para `aDom`); apps/web/lib/citas-flujo.ts:425-427 (no manda aviso). Repetido: teléfono desde el aviso y computadora en sesión nueva.
 
 **Comprobación:** Comprobado: citas-flujo.ts:425-428 no manda aviso en ese paso, y Estado.tsx:124 solo tiene la pantalla de «No había nadie» para las visitas a domicilio.
+
+### POR-10 · «No llegó» en las demás categorías: nunca avisa al cliente, y en la cita de salud le dice «Cita terminada · Pagaste en la consulta» y le pide reseña verificada · frena abrir
+
+Dónde: /cita, /vis, /noche (teléfono, ES), vecino nuevo 5705554001. Amplía POR-8 (barbería). Pasos: reservar, el negocio confirma, pasa la hora (adelanté por SQL solo mis reservas) y toca «No llegó / No vino / No llegaron».
+
+| Categoría | Qué ve el cliente | Aviso | Reseña verificada | Depósito |
+|---|---|---|---|---|
+| Salud (C-4844 y repetición) | «Cita terminada · Pagaste en la consulta» (falso: no fue) | ninguno | SÍ, «¿Cómo te quedó?» | sin depósito |
+| Prueba de manejo (D-8103) | «NO FUISTE · marcó que no fuiste · No hay multa» (bien) | ninguno | no | no hay |
+| Visita de inmueble (D-8104) | igual, bien | ninguno | no | no hay |
+| Noche (N-7107) | «NO LLEGASTE · El depósito de $50 se quedó con el local» (dice la verdad) | ninguno | no | se queda |
+| Taller (cita en el local) | no existe «No llegó»: el panel solo ofrece «Recibí el carro» y el servidor rechaza «nollego» en auto | — | — | — |
+| Renta | no existe «No la recogió»; solo «Cancelar el apartado» | — | — | — |
+
+Debería verse: aviso en las cuatro (con cómo reclamar); en salud, «No asististe», sin «Pagaste» ni reseña. Código probable: apps/web/lib/citas-flujo.ts:420-428 (nollego sin `despues`), lib/visitas-inm.ts:437 (aviso solo en «paso»), lib/noche-reservas.ts:447-448 (sin aviso).
+
+**Comprobación:** Visto en pantalla. En citas ya se comprobó que ese paso no manda aviso (POR-8); en noche tampoco sale en el código citado.
 
 ### CAT-24 · Seguridad · S-62
 
