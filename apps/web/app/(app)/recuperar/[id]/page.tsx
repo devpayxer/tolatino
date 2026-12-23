@@ -4,6 +4,7 @@ import { idioma } from "@/lib/idioma";
 import { candidatos, recuperar } from "@/lib/reclamos";
 import { ubicacion } from "@/lib/ubicacion";
 import { Recuperar } from "../Recuperar";
+import { zonaDeNegocio } from "@/lib/zona-servidor";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Recuperar tu negocio · To'Latino", robots: { index: false, follow: false } };
@@ -14,5 +15,5 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const r = await recuperar(id, u?.id ?? null, lang);
   const loc = r ? null : await ubicacion(u);
   const cands = r ? [] : await candidatos(sp.q ?? id.replace(/-/g, " "), loc!.c.id);
-  return <Recuperar r={r} cands={cands} ciudad={r?.ciudad ?? loc!.c.name} lang={lang} conSesion={!!u?.first_name} origen={sp.volver === "publica" ? "publica" : "directo"} id={id} />;
+  return <Recuperar tz={r ? await zonaDeNegocio(id) : loc!.c.tz} r={r} cands={cands} ciudad={r?.ciudad ?? loc!.c.name} lang={lang} conSesion={!!u?.first_name} origen={sp.volver === "publica" ? "publica" : "directo"} id={id} />;
 }

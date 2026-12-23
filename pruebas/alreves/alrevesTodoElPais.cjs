@@ -1,0 +1,46 @@
+// Prueba al revés de todoElPais (23 dic, carril PAÍS; guardianes/fragmentos/todo-el-pais.mjs): un defecto por regla; el guardián tiene que fallar con SU mensaje; se restaura y al final todo
+// queda limpio. Solo textos (sin base). Lo que pasa de verdad en otra zona: pruebas/e2e/pais-zona.cjs.
+const ENT = require('../lib/entorno.cjs');
+const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
+const R = ENT.RAIZ, G = 'todoElPais', A = 'apps/web/app/(app)/', M = 'packages/db/migrations/0780_de_quien_es_la_hora.sql', J = 'guardianes/todo-el-pais.json', PM = 'apps/web/lib/repartidor-papeles.ts';
+const ZONA = 'una zona horaria escrita a mano', FORMATO = 'una fecha sin decir en qué zona sale', ESTADO = 'nombra un estado';
+const uno = (k) => { const e = Object.entries(JSON.parse(fs.readFileSync(path.join(R, J), 'utf8'))[k])[0]; return e; };
+const [fz, nz] = uno('zona'), fila = `"${fz}": ${nz}`;
+// [archivo, texto (una vez; una función cambia el archivo entero), defecto, mensaje que tiene que salir]
+const casos = [
+  [A + 'compa/e/[token]/EnlaceCompa.tsx', 'fechaEn(iso, false, tz, ', 'fechaEn(iso, false, "America/New_York", ', ZONA],
+  [A + 'compa/e/[token]/EnlaceCompa.tsx', 'fechaEn(iso, false, tz, ', 'fechaEn(iso, false, "America/Chicago", ', ZONA],
+  [A + 'compa/e/[token]/EnlaceCompa.tsx', 'fechaEn(iso, false, tz, ', 'fechaEn(iso, false, ZONA_CASA, ', ZONA],
+  [A + 'compa/e/[token]/EnlaceCompa.tsx', 'fechaEn(iso, false, tz, ', "fechaEn(iso, false, nada ?? 'America/New_York', ", ZONA],
+  [A + 'compa/e/[token]/EnlaceCompa.tsx', 'import { fechaEn } from', 'import { fechaEn, ZONA_CASA as T } from', ZONA],
+  [A + 'compa/e/[token]/EnlaceCompa.tsx', 'es: boolean; tz: string;', 'es: boolean; tz?: string;', ZONA],
+  [A + 'compa/e/[token]/EnlaceCompa.tsx', 'fechaEn(iso, false, tz, ', 'fechaEn(iso, false, Intl.DateTimeFormat("en", { timeZone: undefined }).resolvedOptions().timeZone, ', ZONA],
+  [A + 'publica/PasosFH.tsx', 'hoyEn(tz, new Date(ms))', 'hoyEn(undefined, new Date(ms))', ZONA],
+  [A + 'publica/PasosFH.tsx', 'hoyEn(tz, new Date(ms))', '[0, 1, new Date(ms).getDate()].join("-")', FORMATO],
+  [A + 'publica/PasosFH.tsx', 'hoyEn(tz, new Date(ms))', 'hoyEn()', ZONA],
+  ['apps/web/lib/jobs.ts', '((now() at time zone zona_ciudad(j.city_id))::date', "((now() at time zone 'America/New_York')::date", ZONA],
+  [M, 'commit;', "create or replace function zz_hoy() returns date language sql stable as $$ select (now() at time zone 'America/New_York')::date $$;\ncommit;", ZONA],
+  [M, "'America/New_York')\n$$;\ncreate or replace function zona_negocio", "'America/New_York') || coalesce(p_city, 'America/New_York')\n$$;\ncreate or replace function zona_negocio", ZONA],
+  [PM, (t) => t.replaceAll('hoy_en_ciudad(', 'hoy_de_antes('), null, 'un filtro con margen que ya no decide'],
+  [A + 'recuperar/Recuperar.tsx', 'fechaEn(rc.created_at, es, tz, ', 'new Date(rc.created_at).toLocaleTimeString("es-US", ', FORMATO],
+  [A + 'recuperar/Recuperar.tsx', 'fechaEn(rc.created_at, es, tz, ', 'new Date(rc.created_at).toLocaleString("es-US", ', FORMATO],
+  [A + 'publica/vista.ts', '${diaMes}', '${diaMes}, PA', ESTADO],
+  [A + 'publica/vista.ts', '${diaMes}', '${diaMes} Pensilvania', ESTADO],
+  [J, fila, `"${fz}": ${nz + 1}`, 'solo baja'],
+  [J, fila, `"${fz}": ${nz - 1}`, ZONA],
+];
+let bien = 0;
+for (const [f, a, b, msg] of casos) {
+  const ruta = path.join(R, f), orig = fs.readFileSync(ruta, 'utf8');
+  let nuevo;
+  if (typeof a === 'function') { nuevo = a(orig); if (nuevo === orig) { console.log(`  ✗ nada que cambiar en ${f}`); continue; } }
+  else { const n = orig.split(a).length - 1; if (n !== 1 && !(f === J && n > 1)) { console.log(`  ✗ el lugar a cambiar aparece ${n} veces en ${f}: ${a.slice(0, 60)}`); continue; } nuevo = orig.replace(a, () => b); }
+  fs.writeFileSync(ruta, nuevo);
+  let l = [];
+  try { execSync(`node guardianes/run.mjs --solo ${G}`, { cwd: R, stdio: 'pipe' }); } catch (e) { l = String(e.stderr).split('\n').filter((x) => x.includes(`[${G}]`)); } finally { fs.writeFileSync(ruta, orig); }
+  const suya = l.some((x) => x.includes(msg)); if (suya) bien++;
+  console.log(`  ${suya ? '✓' : '✗'} ${path.basename(f)} · ${msg}${suya ? '' : ` → ${l[0] ? 'otro mensaje: ' + l[0].trim().slice(0, 200) : 'el guardián no falló'}`}`);
+}
+const limpio = require('../lib/alreves-fin.cjs')(R);
+console.log(`${bien}/${casos.length} defectos cazados · guardianes limpios después: ${limpio ? 'sí' : 'NO'}`);
+process.exit(bien === casos.length && limpio ? 0 : 1);

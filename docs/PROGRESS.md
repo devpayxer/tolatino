@@ -3,6 +3,9 @@
 _Actualizado: 23 dic 2026 (ver «Ahora»). Antes: 11 dic 2026 (noche). Antes: 6 dic 2026. Antes: 4 dic 2026. Antes: 30 nov 2026 (tarde). Antes: 28 nov 2026 (noche). Antes: 28 nov 2026 (tarde). Antes: 27 nov 2026 (05:00 UTC). Antes: 26 nov 2026 (09:40 UTC). Antes: 24 nov 2026 (tarde). Antes: 21 nov 2026 (media mañana). Antes: 20 nov 2026 (tarde). Antes: 14 nov 2026 (9o hecho en su rama: producción como código y ensayada —el ensayo en máquinas no corrió—; ver «Fase 9 · 9o» al final. Antes: 9g). Plan de la Fase 9: `docs/diseno/plan/fase9-apertura.md`._
 
 ## Ahora (léelo primero: ≤60 líneas; lo de abajo de «Ramas» es historia y no hace falta leerla)
+- **23 dic · carril PAÍS (rama `claude/carril-pais`; plan `docs/diseno/plan/todo-el-pais.md`; migraciones 0780-0799; decisión DG):** la hora y el estado de cada cosa salen de su ciudad. Subida **A** construida (función común
+  `lib/zona.ts` y 0780, cuenta, avisos, legales, Comunidad, Eventos, El Compa; guardián `todoElPais` con lo que falta en `guardianes/todo-el-pais.json`, que solo baja), **sin servir**: espera turno. Siguen B (Super Admin e informes),
+  C (reparto y panel), D (estado) y E (interruptores de DI). Código nuevo de cualquier carril: `fechaEn(…, tz)` y `hoyEn(tz)`; en la base `zona_ciudad()`, `zona_negocio()`, `zona_persona()`.
 - **23 dic (léelo primero; Auto y Hogar):** se sigue sin pausa. Las ramas son locales, con respaldo en `claude/keen-mccarthy-tnz3yq` (cada una es un padre del último commit). La porción C está **SERVIDA** (28a9a15d).
   (1) **C-b, impuesto por clase al cobro**: **SERVIDA** (e8032582, 473 migraciones; corrida de `main` 51266268977 en verde). El contador confirma las tasas antes de cobrar de verdad.
   (2) **B, «salidas»** (0583, 0584, 0586): **SERVIDA** (70e320c2, 476 migraciones; dirigida 51279074300 con su repaso 51288890497; corrida de `main` 51296653549 en verde). Recorrida en un taller: faltaba la entrada a «No me atendieron» en El Compa; va en H-1a.
