@@ -198,7 +198,7 @@ export async function guardarPrograma(c: PoolClient, negocio: string, p: Program
     if (!(await eventosDelLocal(negocio, h.hoy, c)).some((e) => e.id === evento && e.fecha === n.fecha)) return err("Ese evento no es tuyo, no está en vivo o no es esa noche.", "That event is not yours, is not live or is not on that night.");
   }
   const fijo = p.fijo === true;
-  if (fijo) await c.query(`update night_program set removed_at = now(), updated_at = now() where business_id = $1 and night = $2::date and removed_at is null`, [negocio, n.fecha]);
+  if (fijo) await c.query(`update night_program set removed_at = now(), updated_at = now() where business_id = $1 and night >= $2::date and extract(dow from night) = $3::int and removed_at is null`, [negocio, n.fecha, n.dow]);
   const llave = fijo ? [null, n.dow] : [n.fecha, null];
   const datos = [JSON.stringify({ es, en }), nes ? JSON.stringify({ es: nes, en: nen }) : null, evento, actor];
   const u = await c.query(`update night_program set artist = $4::jsonb, note = $5::jsonb, event_id = $6::bigint, created_by = $7, updated_at = now()
@@ -226,7 +226,8 @@ export async function repetirSemana(c: PoolClient, negocio: string, actor: strin
                                  and ${NOCHE_SQL("d.starts_at", "ci.timezone")} = p.night + 7) then p.event_id end, $3
        from night_program p
       where p.business_id = $1 and p.removed_at is null and p.night between $2::date and $2::date + 6
-        and not exists (select 1 from night_program q where q.business_id = p.business_id and q.night = p.night + 7 and q.removed_at is null)`,
+        and not exists (select 1 from night_program q where q.business_id = p.business_id and q.night = p.night + 7 and q.removed_at is null)
+        and not exists (select 1 from night_program f where f.business_id = p.business_id and f.dow = extract(dow from p.night) and f.removed_at is null)`,
     [negocio, h.hoy, actor]);
   return { ok: true, copiadas: r.rowCount ?? 0 };
 }

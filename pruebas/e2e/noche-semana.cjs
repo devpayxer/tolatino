@@ -145,6 +145,11 @@ const vivos = (f) => sql(`select coalesce(string_agg(coalesce(night::text, 'dow'
     await ad.screenshot({ path: OUT + 'noche-semana-admin-d.png', fullPage: true });
 
     // ── Un miembro sin acceso a «Lo que vendes» no anuncia, no quita y no repite. ──
+    // ── Fijo contra lo ya copiado: poner un fijo quita lo fechado de ese día, también la copia de la otra semana; y repetir no tapa un fijo. ──
+    sql(`update night_program set removed_at = now() where business_id = '${NEG}' and removed_at is null`);
+    ok((await noche.nocheProgramar(NEG, { fecha: D1, fijo: false, es: 'DJ A' })).ok && (await noche.nocheRepetirSemana(NEG)).copiadas === 1, 'una fecha copiada a la otra semana');
+    ok((await noche.nocheProgramar(NEG, { fecha: D1, fijo: true, es: 'DJ B' })).ok && vivos(`night is not null`) === '', 'el fijo quita también la copia de la semana que viene');
+    ok((await noche.nocheProgramar(NEG, { fecha: D1, fijo: false, es: 'Halloween' })).ok && (await noche.nocheRepetirSemana(NEG)).copiadas === 0, 'repetir no pone lo de una sola noche encima del fijo');
     const uid = await P.persona('Puerta ' + TAG);
     miembro = await P.equipoCon(NEG, uid, ['ord']);
     await P.sesion(uid);
