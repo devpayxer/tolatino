@@ -15,6 +15,7 @@ import { K } from "./PasosBC";
 import { tec } from "@/lib/tec";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { fotoFondo } from "@tolatino/ui";
+import { hoyEn } from "@/lib/fecha-local";
 type N = "Icon" | "Button" | "Chip" | "Tag" | "BusinessPreview";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { Icon, Button, Chip, Tag, BusinessPreview } = UI as unknown as Record<N, ComponentType<any>>;
@@ -24,8 +25,8 @@ export type Publicado = { id: string; nombre: string; minutos: number; hasta: st
 /* URL pública de una foto subida (nginx /medios → el bucket). */
 export const foto = (id: string, _h?: number) => (/^[0-9a-f-]{36}$/.test(id) ? `/medios/n/${id}.jpg` : id);
 const MES = [["ene", "Jan"], ["feb", "Feb"], ["mar", "Mar"], ["abr", "Apr"], ["may", "May"], ["jun", "Jun"], ["jul", "Jul"], ["ago", "Aug"], ["sep", "Sep"], ["oct", "Oct"], ["nov", "Nov"], ["dic", "Dec"]];
-export function fechasPrueba(len: number, es: boolean) {
-  const f = (ms: number) => { const d = new Date(ms); return es ? `${d.getDate()} ${MES[d.getMonth()]![0]}` : `${MES[d.getMonth()]![1]} ${d.getDate()}`; };
+export function fechasPrueba(len: number, es: boolean, tz: string) {
+  const f = (ms: number) => { const [, m, d] = hoyEn(tz, new Date(ms)).split("-").map(Number); return es ? `${d} ${MES[m! - 1]![0]}` : `${MES[m! - 1]![1]} ${d}`; };
   const t0 = Date.now();
   return { fin: f(t0 + len * 864e5), aviso: f(t0 + (len - 5) * 864e5) };
 }

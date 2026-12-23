@@ -22,6 +22,8 @@ type N = "Icon" | "Button" | "Chip" | "Tag" | "PostCard";
 const { Icon, Button, Chip, Tag, PostCard } = UI as unknown as Record<N, ComponentType<any>>;
 
 import { usd as money } from "@/lib/dinero-comun";
+import { fechaConSigla, fechaEn } from "@/lib/zona";
+import { hoyEn } from "@/lib/fecha-local";
 const sc1 = (s: string) => { const t = s.toLowerCase(); return t.charAt(0).toUpperCase() + t.slice(1); };
 const T = (es: boolean): Record<Post["kind"], [string, string, string]> => ({
   oferta: [es ? "OFERTA" : "DEAL", "ink", es ? "Ofertas" : "Deals"], hoy: [es ? "HOY HAY" : "TODAY", "signal", es ? "Hoy hay" : "Today"],
@@ -55,9 +57,9 @@ export function NovTab({ v, logo, sesion, es, onItem, onHoras }: { v: NovedadesF
   const ago = (h: number) => h < 1 ? E2("AHORA", "NOW") : h < 24 ? E2(`HACE ${h} H`, `${h} H AGO`) : h < 48 ? E2("AYER", "YESTERDAY") : E2(`HACE ${Math.floor(h / 24)} DÍAS`, `${Math.floor(h / 24)} DAYS AGO`);
   const hasta = (iso: string | null) => {
     if (!iso) return E2("Sin fecha", "No end");
-    const d = new Date(iso), hoy = new Date(), mismo = d.toDateString() === hoy.toDateString();
-    const hora = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit" }).format(d);
-    return mismo ? E2(`Hasta hoy · ${hora}`, `Until today · ${hora}`) : E2(`Hasta el ${new Intl.DateTimeFormat("es-US", { weekday: "short", day: "numeric", month: "short" }).format(d).replace(/\./g, "")} · ${hora}`, `Until ${new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric" }).format(d)} · ${hora}`);
+    const d = new Date(iso), mismo = hoyEn(v.tz, d) === hoyEn(v.tz);
+    const hora = fechaConSigla(d, false, v.tz, { hour: "numeric", minute: "2-digit" }, v.tzYo);
+    return mismo ? E2(`Hasta hoy · ${hora}`, `Until today · ${hora}`) : E2(`Hasta el ${fechaEn(d, true, v.tz, { weekday: "short", day: "numeric", month: "short" }).replace(/\./g, "")} · ${hora}`, `Until ${fechaEn(d, false, v.tz, { weekday: "short", month: "short", day: "numeric" })} · ${hora}`);
   };
   const TT = T(es), kinds = [...new Set(v.posts.map((p) => p.kind))];
   const lista = v.posts.filter((p) => f === "all" || p.kind === f);

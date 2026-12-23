@@ -137,11 +137,15 @@ se anota el gasto real de A con `scripts/medir/proceso.py` y con él se corrige 
 `licencias`, `mi-cuenta`, `panel`, `resenas`, `soporte`, `soporte-equipo`, `visitas*`. Se repasa la lista antes de cada pieza; quedan en el guardián como pendientes.
 **No se duplica:** `plazo_negocio` (0596–0599, Auto y Hogar) ya cuenta en la zona de la ciudad del negocio, con el mismo respaldo.
 
-## 9. Para decidir (las lleva la coordinadora)
-1. Super Admin: hora del lugar con su sigla, y la casa para lo demás. **Recomendado**; reversible.
-2. Negocio de frontera, con dirección en otro estado que su ciudad: hoy manda la ciudad. Para impuesto y licencias debería mandar la dirección. Se deja como está hasta decidir.
-3. Puerto Rico: `dir_estado` lo acepta como dirección. ¿Entra en «todo Estados Unidos»? Por ahora no se añade su zona.
-4. **Por confirmar, no es decisión:** en qué zona corta DoorDash el informe con el que se concilia cada noche. Si es la del comercio, una ciudad de otra zona daría diferencias falsas; se comprueba en su
+## 9. Decidido (respuestas del 23 dic, traídas por la coordinadora)
+1. Super Admin: cada cosa en la hora de su lugar, con la sigla solo si no es la del Este.
+2. Negocio cuya dirección cae en otro estado que su ciudad: para impuesto y licencias manda la **dirección**; para lo demás, su ciudad. En una visita o entrega, lo que diga la regla del estado. Va como dato
+   y es reversible. **Por confirmar por el contador.** Es dinero: revisión de dos miradas, y prueba de que en las cinco ciudades no cambia nada (pieza 8).
+3. Puerto Rico entra **después de la apertura** (FU). La zona y el estado son dato, para que añadirlo no pida código.
+4. Un guardián que hoy exige la hora del Este puede pasar a exigir la de la ciudad si vigila lo mismo o más, con su «al revés», en subida aparte y enseñando antes a la coordinadora el texto viejo y el nuevo.
+5. **Archivos:** `lib/admin-analitica` y `admin/acciones-planes` son de este carril; la retención se habla antes con Pendientes. Esperan a que sirva Productos: `admin/Catalogo`, `Colas`, `N360`, `SistemaFlags`,
+   `acciones-catalogo`, `acciones-colas`, `acciones-negocios`, `lib/admin-catalogo` y `lib/admin-colas`.
+6. **Por confirmar, no es decisión:** en qué zona corta DoorDash el informe con el que se concilia cada noche. Si es la del comercio, una ciudad de otra zona daría diferencias falsas; se comprueba en su
    documentación antes de dejar la conciliación en la casa.
 
 ## 10. Revisión
