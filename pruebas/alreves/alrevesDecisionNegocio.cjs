@@ -6,8 +6,9 @@ const LOTE = require('../lib/guardian-lote.cjs');
 const R = ENT.RAIZ, SOLO_TEXTOS = !!process.env.ALREVES_SOLO_TEXTOS;
 const G = 'decisionLlegaAlNegocio', AC = 'apps/web/app/admin/acciones-colas.ts', DN = 'apps/web/lib/admin-dinero.ts';
 const casos = [
-  [G, AC, 'if ("decision" in r) await avisarDecisionAlNegocio', 'if (false) await avisarDecisionAlNegocio'], // no avisa al decidir
+  [G, AC, 'if ("decision" in r && r.decision) await avisarDecisionAlNegocio', 'if (false) await avisarDecisionAlNegocio'], // no avisa al decidir
   [G, AC, 'await avisarDecisionAlNegocio(id, r.ayuda,', 'void (id, r.ayuda,'], // no avisa al reponer
+  [G, AC, ': devuelto ? { es:', ': devuelto ? null : false ? { es:'], // devuelve y no lo dice
   [G, AC, 'return { ok: true as const, decision, mensaje: E2("Resuelta. La cita', 'return { ok: true as const, mensaje: E2("Resuelta. La cita'], // la cancelada no avisa
   [G, AC, ', unaVez: `sop_decidido:${caso}`', ''], // puede salir dos veces
   [G, AC, '{ num: h.hnum, sobre:', '{ num: h.hnum, motivo: "x", sobre:'], // lleva lo que se le escribió al cliente

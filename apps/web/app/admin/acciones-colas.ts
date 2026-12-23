@@ -802,7 +802,7 @@ export async function decidirSop(id: string, mensaje: string, monto?: string | n
                       where id = $1::uuid and help_request_id = $2::bigint and staff_id = $3 and used is null`, [borrador, q.subject_id, s.id, m]);
     await auditar(c, { actor: s.id, action: "soporte.resolver", targetKind: "business", targetId: q.business_id ?? "", city: q.city_id, before: { solicitud: (h.rows[0] as { number: string }).number, estado: "abierta" }, after: { estado: "resuelta", ...(devuelto ? { devuelto: `$${(devuelto / 100).toFixed(2)}` } : {}) }, reason: m }); /* dinero fijo: super admin */
     const decision = a.acordado ? { es: `quedó acordado descontar ${dolares(a.acordado)}, que se aplica al cerrar la cita`, en: `${dolares(a.acordado)} off was agreed, applied when the booking closes` }
-      : a.cancelada ? { es: `la cita quedó cancelada y se devuelve al cliente todo lo pagado (${dolares(cents)})`, en: `the booking was cancelled and everything paid (${dolares(cents)}) goes back to the customer` }
+      : a.cancelada ? null // el negocio ya recibió «no atendieron la cita» con su dinero (lib/citas-no-atendida.ts): no se le avisa dos veces
       : devuelto ? { es: `devolvimos ${dolares(devuelto)} al cliente`, en: `we refunded ${dolares(devuelto)} to the customer` }
       : { es: "resuelta sin devolver dinero", en: "resolved with no refund" };
     if (a.acordado) return { ok: true as const, decision, mensaje: E2(`Resuelta. Quedó acordado: ${usd(a.acordado)} menos, que se aplican al cerrar la cita.`, `Resolved. Agreed: ${usd(a.acordado)} off, applied when the booking closes.`), caso: q.subject_id };
@@ -815,7 +815,7 @@ export async function decidirSop(id: string, mensaje: string, monto?: string | n
       // noche, inscripciones y visitas) usan avisarAyudaCita, que enlaza a su propia pantalla (guardián avisoAyudaPorTipo).
       if (o?.k === "order") await (await import("@/lib/ayuda")).avisarAyuda(o.num, "help_done");
       else if (o) await (await import("@/lib/ayuda-cita")).avisarAyudaCita(o.num, "help_done");
-      if ("decision" in r) await avisarDecisionAlNegocio(id, r.caso, r.decision).catch(() => undefined);
+      if ("decision" in r && r.decision) await avisarDecisionAlNegocio(id, r.caso, r.decision).catch(() => undefined);
     }
     return r.ok ? { ok: true as const, mensaje: r.mensaje } : r;
   });
