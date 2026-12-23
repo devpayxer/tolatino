@@ -3,7 +3,7 @@ const { execSync } = require('child_process');
 const fs = require('fs'), path = require('path');
 const R = path.resolve(__dirname, '..', '..');
 const G = 'nocheCuentas';
-const N = 'apps/web/lib/noche-reservas.ts', C = 'apps/web/lib/noche-comun.ts', P = 'apps/web/lib/noche-publico.ts';
+const N = 'apps/web/lib/noche-reservas.ts', C = 'apps/web/lib/noche-comun.ts', P = 'apps/web/lib/noche-publico.ts', K = 'apps/web/lib/cobros.ts';
 const E = 'apps/web/app/(app)/noche/[num]/NocheEstado.tsx', RV = 'apps/web/app/(app)/n/[id]/noche/Reservar.tsx';
 const casos = [
   // «cobrado» sin mirar el cobro
@@ -18,6 +18,31 @@ const casos = [
   [N, "when ${DUDA_SQL} then 'por_aclarar' else", 'else'],
   // con una Ayuda abierta se mueve solo
   [N, ', true, !!x?.ayuda)', ', true)'],
+  // una Ayuda ya resuelta detiene la devolución
+  [N, "h.status in ('open', 'answered', 'escalated')", 'true'],
+  // la devolución no vuelve a mirar
+  [N, '`select ${PENDE_SQL} and not exists (', '`select not exists ('],
+  // la que ya existía no entra en la cola
+  [N, "on conflict (operation_id) do update set status = 'escalated',", "on conflict (operation_id) do update set updated_at = now(),"],
+  // resuelta, sigue «en revisión»
+  [N, "set status_detail = 'resuelta',", "set status_detail = 'en_ayuda',"],
+  // el barrido cobra lo que falta aclarar
+  [K, "in ('por_aclarar', 'en_ayuda'))", "in ('ninguna'))"],
+  // el barrido cobra lo que vuelve al cliente
+  [K, 'if (!x.suelta && (x.st', 'if ((x.st'],
+  // lo que no se soltó se da por devuelto
+  [N, 'if (d.e === "retenida" || d.e === "cobrada") return;', 'if (d.e === "cobrada") return;'],
+  // el local recibe la respuesta del cliente
+  [N, 'lineaDe(o.id, o.detail, "night_said")', 'lineaDe(o.id, null, "night_said")'],
+  // el cliente recibe la del local
+  [N, 'lineaDe(o.id, o.detail, "night_biz_said")', 'lineaDe(o.id, null, "night_biz_said")'],
+  // el cover sin contestar sale «aparte»
+  [C, 'm.cov === false ? c * m.pax : 0', 'm.cov === true ? 0 : c * m.pax'],
+  // S-46
+  [N, "(i.sell or $4::boolean) and i.status = 'live' and", '(i.sell or $4::boolean) and'],
+  [N, 'bloquea ? `${sql} for share of i` : sql', 'sql'],
+  [N, 'paso === "nohay" ? null : await sinVigencia(', 'paso !== "otra" ? null : await sinVigencia('],
+  [N, 'que === "aceptar" ? await sinVigencia(', 'false ? await sinVigencia('],
   // la devolución pierde su llave
   [N, 'idem: `nduda-${numero}`', 'idem: `n-${Date.now()}`'],
   // se puede cambiar la respuesta

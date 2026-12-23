@@ -21,7 +21,7 @@ o código. Desde el detalle de cada reserva respondes, marcas la puerta o cancel
 4. **Cancelar una mesa confirmada:** escribe el motivo (el cliente lo ve). **Siempre se devuelve todo el depósito.**
 
 5. **Mesas que quedaron sin marcar:** si no marcaste una mesa con depósito, al otro día sale arriba en Hoy. Ábrela y toca **Sí llegaron** o **No llegaron**.
-6. **El cover de una mesa:** en Servicios, cada mesa o VIP dice si el cover **va aparte** o **va incluido**. El cliente lo ve antes de pedir, con su total aproximado sin impuesto ni propina.
+6. **El cover de una mesa:** en Servicios, cada mesa o VIP puede decir si el cover **va aparte** o **va incluido**. Si no lo dices, el cliente no ve nada del cover en su cuenta. El cliente lo ve antes de pedir, con su total aproximado sin impuesto ni propina.
 
 ## Qué pasa en cada caso
 - **Confirmas:** el depósito retenido se cobra y le llega el aviso con su código. Si el cobro no salió, el panel y el aviso lo dicen; la mesa queda confirmada igual. Si confirmas tarde, el cliente tiene 15 minutos para cancelar gratis (nunca después de su hora). **Otra hora aceptada:** se cobra; **rechazada o
@@ -33,7 +33,7 @@ o código. Desde el detalle de cada reserva respondes, marcas la puerta o cancel
 - **A las 6 AM** la noche se cierra sola: la lista que entró queda «entró»; la que no, «no entró»; una mesa sin marcar,
   «sin marcar».
 - **Mesa con depósito sin marcar:** a las 6 AM les preguntamos a ti y al cliente si llegaron; tienen 48 horas y una sola respuesta cada uno. Iguales: así queda y el
-  depósito es tuyo. Distintas: lo decide el equipo de To'Latino. Contesta uno solo: vale lo que dijo. Nadie contesta: el depósito **vuelve al cliente**. Márcalas en la puerta y no pasa.
+  depósito es tuyo. Distintas: lo decide el equipo de To'Latino. Contesta uno solo: vale lo que dijo. Nadie contesta: el depósito **vuelve al cliente**. Márcalas en la puerta y no pasa. Mientras falta una respuesta, nadie ve la del otro. Si la página está suspendida, también puedes contestar. Si marcaste «Entraron 0» pasado lo que se guarda la mesa, cuenta como «No llegaron».
 - **No puedes cobrar todavía** (plan sin cobros o cuenta sin terminar): tus mesas se piden sin depósito y la página no lo menciona.
 - **Subes el cover** (el de entrada o el de «después de»), de hoy o de otra noche: le avisamos a quien ya reservó esa noche; su precio no cambia.
 - **Revisión de To'Latino:** si en 30 noches un local llega a **3 mesas no respetadas** (canceladas por el local o con ayuda «no
@@ -75,7 +75,7 @@ you answer, mark the door or cancel with a reason.
 4. **Cancel a confirmed table:** type the reason (the customer sees it). **The whole deposit is always refunded.**
 
 5. **Tables left unmarked:** if you did not mark a table with a deposit, it shows at the top of Today the next day. Open it and tap **They arrived** or **No-show**.
-6. **A table's cover:** in Services, each table or VIP says whether the cover **is separate** or **is included**. The customer sees it before requesting, with their approximate total before tax and tip.
+6. **A table's cover:** in Services, each table or VIP can say whether the cover **is separate** or **is included**. If you do not say, the customer sees nothing about the cover in their bill. The customer sees it before requesting, with their approximate total before tax and tip.
 
 ### What happens in each case
 - **You confirm:** the held deposit is charged and the customer gets the notice with their code. If the charge did not go through, the dashboard and the notice say so; the table is confirmed anyway. If you confirm late, the customer has 15 minutes to cancel for free (never after their time). **Another time accepted:** it is charged;
@@ -87,7 +87,7 @@ you answer, mark the door or cancel with a reason.
 - **At 6 AM** the night closes on its own: the list that got in stays «got in»; the one that did not, «did not get in»; a table left unmarked,
   «unmarked».
 - **Unmarked table with a deposit:** at 6 AM we ask you and the customer whether they arrived; you have 48 hours and one answer each. Same answer: that is how it stays and the
-  deposit is yours. Different: the To'Latino team decides. Only one answers: that answer counts. Nobody answers: the deposit **goes back to the customer**. Mark them at the door and this never happens.
+  deposit is yours. Different: the To'Latino team decides. Only one answers: that answer counts. Nobody answers: the deposit **goes back to the customer**. Mark them at the door and this never happens. While an answer is missing, nobody sees the other one's. If the page is suspended, you can still answer. If you marked «0 got in» after the table's hold time, it counts as «No-show».
 - **You cannot charge yet** (a plan without charges or an unfinished account): your tables are requested without a deposit and the page does not mention one.
 - **You raise the cover** (the entry one or the «after» one), for tonight or another night: we tell those who already booked that night; their price does not change.
 - **To'Latino review:** if within 30 nights a venue reaches **3 tables not honored** (canceled by the venue or with the help request «they did

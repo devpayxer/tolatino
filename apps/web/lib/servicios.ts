@@ -142,7 +142,7 @@ export function limpiarNoche(k0: unknown, cents: number, a0: unknown): { ok: tru
     a.pax = pax;
     a.tables = n(x.tables, 1, 50) ?? 1;
     if (k === "mesa" && x.hr === true) { if (cents <= 0) return { ok: false, es: "Ponle el precio por hora.", en: "Set the hourly price." }; a.hr = true; }
-    if (x.cov === true) a.cov = true; // No-1 · el cover va dentro del mínimo o del precio por hora
+    if (typeof x.cov === "boolean") a.cov = x.cov; // No-1 · el cover va dentro del mínimo o del precio por hora (sí) o aparte (no); sin contestar no se guarda y no se dice nada
     const dep = n(x.dep, 0, 50000);
     if (dep == null || dep % 100) return { ok: false, es: "El depósito va en dólares enteros, hasta $500.", en: "The deposit goes in whole dollars, up to $500." };
     if (dep && !a.hr && cents > 0 && dep > cents) return { ok: false, es: "El depósito no puede ser más que el mínimo: se descuenta de la cuenta.", en: "The deposit can't be more than the minimum: it comes off the bill." };

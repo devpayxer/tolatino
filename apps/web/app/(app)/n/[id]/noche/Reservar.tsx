@@ -45,7 +45,7 @@ export function ReservarNoche({ b, es, pago, yo, pax0 }: { b: BookingNoche; es: 
   const N = b.noches.find((n) => n.fecha === noche), dep = b.dep, P = precioNoche({ ...s, pax: s.pax }, es);
   const nocheL = (f: string) => { const i = b.noches.findIndex((n) => n.fecha === f), n = b.noches[i]; return !n ? "" : i === 0 ? E2("Esta noche", "Tonight") : i === 1 ? E2("Mañana", "Tomorrow") : E2(`El ${diaNoche(n.dow, true)}`, diaNoche(n.dow, false)); };
   const ya = lista && b.mias.some((m) => m.fecha === noche);
-  const mesa: MesaCuenta = { gratis: s.gratis, hr: s.hr, cents: s.cents, cover: N?.cover ?? 0, after: N?.after ?? null, llega, cov: s.cov, pax };
+  const mesa: MesaCuenta = { gratis: s.gratis, hr: s.hr, cents: s.cents, cover: N?.cover ?? 0, after: N?.after ?? null, llega, ...(s.cov == null ? {} : { cov: s.cov }), pax };
   // Lo de la puerta (la vista; el servidor lo copia al enviar).
   const despues = N ? (N.after && b.listaHasta != null && N.after.min <= b.listaHasta ? N.after.cents : N.cover) : 0;
   const puerta = lista ? `${s.cents ? E2(`${usdN(s.cents)} por persona`, `${usdN(s.cents)} per person`) : E2("Gratis", "Free")}${b.listaHasta != null ? E2(` antes de las ${hNoche(b.listaHasta)}`, ` before ${hNoche(b.listaHasta)}`) : ""}${N ? E2(`; después, ${despues ? `cover ${usdN(despues)}` : "sin cover"}`, `; after that, ${despues ? `${usdN(despues)} cover` : "no cover"}`) : ""}`

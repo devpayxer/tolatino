@@ -19,7 +19,7 @@ es consumo, no un cargo aparte. To'Latino **nunca cobra el cover, los tragos ni 
 ## Qué pasa en cada caso
 - **Lista:** queda al instante. Tu **código de 4 cifras** sale en «Tu noche» (Mi cuenta › Citas y reservas). Di tu nombre y el código
   en la puerta. Puedes **salir de la lista** cuando quieras; no se cobra nada.
-- **Lo que vas a pagar en el local:** antes de enviar y en tu reserva ves el total aproximado: el mínimo, el cover (aparte, por persona, o incluido, según lo que diga el local) y lo que descuenta tu depósito. **No incluye impuesto ni propina.** Una mesa **por hora** enseña su precio por hora y no da un total: depende de cuánto se queden.
+- **Lo que vas a pagar en el local:** antes de enviar y en tu reserva ves el total aproximado: el mínimo, el cover (aparte, por persona, o incluido, si el local lo dice; si no lo dice, no sale en la cuenta: pregúntale) y lo que descuenta tu depósito. **No incluye impuesto ni propina.** Una mesa **por hora** enseña su precio por hora y no da un total: depende de cuánto se queden.
 - **Mesa sin depósito:** hoy no se cobra ni se retiene nada, y cancelar es gratis. Un local que todavía no puede cobrar en la app no pide depósito.
 - **Mesa con depósito:** se **retiene** al enviar y se **cobra** cuando el local confirma; se descuenta de tu cuenta en el local. El aviso dice «cobrado» solo si el cobro salió; si no, dice que sigue retenido o que no se pudo cobrar (tu mesa sigue confirmada).
   - El local no tiene mesa o no contesta a tiempo (1 hora, nunca después de 15 min antes de tu hora): no se cobra nada y pedimos que se suelte la retención.
@@ -30,9 +30,10 @@ es consumo, no un cargo aparte. To'Latino **nunca cobra el cover, los tragos ni 
   - **El local cancela:** pedimos la devolución de todo lo cobrado (o que se suelte la retención, si no se había cobrado), siempre. Lo que pasó lo ves en la pantalla y en Avisos.
   - **El local no marcó si llegaste:** a las 6 AM le preguntamos a los dos; en tu reserva tocas **Sí fui** o **No fui** (una sola respuesta). Tienen 48 horas.
     - Si los dos dicen lo mismo, así queda, y el depósito es del local (fuiste, o no llegaste).
-    - Si dicen cosas distintas, lo revisa el equipo de To'Latino y el depósito sigue como está hasta entonces.
+    - Si dicen cosas distintas, lo revisa el equipo de To'Latino y el depósito sigue como está hasta entonces. Cuando lo resuelve, te avisa y tu reserva dice «Caso resuelto»; su respuesta está en Ayuda con la noche.
+    - Mientras falta una respuesta, ninguno de los dos ve lo que contestó el otro.
     - Si contesta uno solo, vale lo que dijo. Si no contesta nadie, pedimos la devolución de tu depósito.
-    - Si ya habías pedido ayuda, o el cobro está en disputa con tu banco, no se mueve nada solo: lo decide el equipo.
+    - Si tienes una ayuda sin resolver, o el cobro está en disputa con tu banco, no se mueve nada solo: lo decide el equipo.
 - **Si sube el cover** de tu noche (el de entrada o el de «después de» una hora), te avisamos, aunque tu reserva no sea para hoy; lo que ya mandaste no cambia.
 - A las **6 AM** se cierra la noche sola.
 - **Si se cancela y la devolución no sale al momento:** el aviso y la pantalla dicen lo que pasó de verdad: «te devolvimos» solo cuando salió; si el banco tarda, que va en camino (se sigue mandando sola); si el banco o Stripe no la aceptan, que el equipo de dinero de To'Latino ya tiene el aviso y lo resuelve contigo. Si solo se había retenido (no cobrado), se suelta.
@@ -66,7 +67,7 @@ charge. To'Latino **never charges the cover, drinks or the minimum**: those are 
 ### What happens in each case
 - **Guest list:** instant. Your **4-digit code** shows in «Your night» (My account › Bookings). Give your name and code at the door. You can
   **leave the list** any time; nothing is charged.
-- **What you will pay at the venue:** before sending and in your booking you see the approximate total: the minimum, the cover (separate, per person, or included, as the venue says) and what your deposit takes off. **Tax and tip are not included.** An **hourly** table shows its hourly price and no total: it depends on how long you stay.
+- **What you will pay at the venue:** before sending and in your booking you see the approximate total: the minimum, the cover (separate, per person, or included, if the venue says so; if it does not, it is not in the bill: ask them) and what your deposit takes off. **Tax and tip are not included.** An **hourly** table shows its hourly price and no total: it depends on how long you stay.
 - **Table without a deposit:** nothing is charged or held today, and cancelling is free. A venue that cannot charge in the app yet does not ask for a deposit.
 - **Table with a deposit:** **held** when you send and **charged** when the venue confirms; it comes off your bill at the venue. The notice says «charged» only if the charge went through; otherwise it says it is still held or could not be charged (your table is still confirmed).
   - No table or no reply in time (1 hour, never later than 15 min before your time): nothing is charged and we ask for the hold to come off your card.
@@ -77,9 +78,10 @@ charge. To'Latino **never charges the cover, drinks or the minimum**: those are 
   - **The venue cancels:** we request a refund of everything charged (or that the hold comes off, if it was not charged), always. What happened shows on the screen and in Notifications.
   - **The venue did not mark whether you arrived:** at 6 AM we ask you both; in your booking you tap **I went** or **I did not go** (one answer only). You have 48 hours.
     - If you both say the same, that is how it stays, and the deposit is the venue's (you went, or you did not arrive).
-    - If you say different things, the To'Latino team reviews it and the deposit stays as it is until then.
+    - If you say different things, the To'Latino team reviews it and the deposit stays as it is until then. When they resolve it, we tell you and your booking says «Case resolved»; their answer is in Night help.
+    - While an answer is missing, neither of you sees what the other one said.
     - If only one of you answers, that answer counts. If nobody answers, we request the refund of your deposit.
-    - If you had already asked for help, or the charge is in dispute with your bank, nothing moves on its own: the team decides.
+    - If you have an unresolved help request, or the charge is in dispute with your bank, nothing moves on its own: the team decides.
 - **If the cover for your night goes up** (the entry one or the one «after» a certain time), we let you know, even if your booking is not for tonight; what you already sent does not change. At **6 AM** the night closes on its own.
 - **If it is cancelled and the refund does not go out right away:** the notice and the screen say what really happened: «we refunded» only when it went out; if the bank is slow, that it is on its way (it keeps being sent by itself); if the bank or Stripe do not accept it, that To'Latino's money team already has the notice and resolves it with you. If it was only held (not charged), the hold is released.
 
