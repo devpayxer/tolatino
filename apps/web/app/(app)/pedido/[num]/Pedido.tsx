@@ -5,7 +5,7 @@ import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { fotoFondo } from "@tolatino/ui";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, type ComponentType } from "react";
+import { useEffect, useState, type ComponentType, type ReactNode } from "react";
 import type { PedidoVista } from "@/lib/pedir";
 import type { DriveVista } from "@/lib/drive-cliente";
 import type { Ayuda } from "@/lib/ayuda";
@@ -30,7 +30,7 @@ const ETAPAS = ["sent", "accepted", "preparing", "ready", "picked_up"];
 // Delivery (prototipo ordVals · dl): enviado → preparando → en camino → entregado.
 const ETAPAS_D = ["sent", "preparing", "on_the_way", "delivered"];
 
-export function Pedido({ p, es, ayuda, ruta = false, llamarRep = false, chatRep = null, drive = null, alc = null }: { alc?: AlcoholDelPedido | null; p: PedidoVista; es: boolean; ayuda: { a: Ayuda | null; puede: boolean } | null; ruta?: boolean; llamarRep?: boolean; chatRep?: string | null; drive?: DriveVista | null }) {
+export function Pedido({ p, es, ayuda, ruta = false, llamarRep = false, chatRep = null, drive = null, alc = null, franja = null }: { franja?: ReactNode; alc?: AlcoholDelPedido | null; p: PedidoVista; es: boolean; ayuda: { a: Ayuda | null; puede: boolean } | null; ruta?: boolean; llamarRep?: boolean; chatRep?: string | null; drive?: DriveVista | null }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter();
   const pendiente = (p.status === "pending" && !p.sinRespuesta) || p.status === "confirmed"; // en curso: se actualiza sola
@@ -281,6 +281,7 @@ export function Pedido({ p, es, ayuda, ruta = false, llamarRep = false, chatRep 
       </div>
       <div className="mx-auto flex max-w-[1180px] flex-col gap-3 px-4 pt-4 lg:mt-4 lg:grid lg:grid-cols-[minmax(0,1fr)_372px] lg:items-start lg:gap-x-12 lg:gap-y-4 lg:px-0 lg:pt-0">
         <div className="flex min-w-0 flex-col gap-3 lg:gap-4">
+          {franja}
           {hero}
           {alc && !cerrado && <AvisoEstadoAlcohol a={alc} es={es} />}
           {noEntregado && alc && !cerrado && <><PasosAlcoholNoEntregado a={alc} es={es} enviado={p.tiempos.sent ?? p.enviado ?? ""} /><PasosAlcoholNoEntregado a={alc} es={es} enviado={p.tiempos.sent ?? p.enviado ?? ""} horizontal /></>}

@@ -10,7 +10,7 @@
 import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, type ComponentType } from "react";
+import { useEffect, useState, type ComponentType, type ReactNode } from "react";
 import type { MercadoVista } from "@/lib/mercado";
 import { mercAprobar, mercCancelar, mercNoMas, mercSustituto } from "./acciones";
 import { useVerificacion } from "../../pago/Verificacion";
@@ -31,7 +31,7 @@ const { Icon, Button, OrderTracker } = UI as unknown as Record<N, ComponentType<
 const K = "font-mono text-[10px] font-bold tracking-[0.18em] text-ink/60";
 const caja = "rounded-[18px] border border-ink/[.07] bg-white p-4";
 
-export function MercadoEstado({ v, es, pago = null, ruta = false, llamarRep = false, chatRep = null, alc = null }: { alc?: AlcoholDelPedido | null; v: MercadoVista; es: boolean; pago?: { modo: ModoTarjeta; pk: string | null } | null; ruta?: boolean; llamarRep?: boolean; chatRep?: string | null }) {
+export function MercadoEstado({ v, es, pago = null, ruta = false, llamarRep = false, chatRep = null, alc = null, franja = null }: { franja?: ReactNode; alc?: AlcoholDelPedido | null; v: MercadoVista; es: boolean; pago?: { modo: ModoTarjeta; pk: string | null } | null; ruta?: boolean; llamarRep?: boolean; chatRep?: string | null }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es);
   const router = useRouter();
   const [ocupado, setOcupado] = useState(false), [error, setError] = useState<string | null>(null), [flash, setFlash] = useState<string | null>(null), [foto, setFoto] = useState<string | null>(null);
@@ -173,6 +173,7 @@ export function MercadoEstado({ v, es, pago = null, ruta = false, llamarRep = fa
         </div>
         <div className="flex flex-col gap-3 px-4 pt-4 lg:mt-4 lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start lg:gap-x-10 lg:px-0 lg:pt-0">
           <div className="flex min-w-0 flex-col gap-3">
+            {franja}
             {error && <div role="alert" className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}
             {flash && <div role="status" className="rounded-[14px] bg-signal/[.16] px-3.5 py-3 text-[12.5px] font-bold text-open-text">{flash}</div>}
             {head}

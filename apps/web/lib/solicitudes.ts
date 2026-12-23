@@ -3,6 +3,7 @@ import type { PoolClient } from "pg";
 import { cfgSql, valor, valores } from "./config";
 import { puedeEmpezarNuevo, sinParte, textoParte } from "./partes-vivas";
 import { db, tx, txAuditada, type AlGuardar } from "./db";
+import { slugCat } from "./directorio";
 import { PAUSA_COT } from "./modulo-pausa";
 import { horasTxt } from "./plazo-txt";
 import { soloLectura } from "./vista-equipo";
@@ -350,6 +351,10 @@ export async function solicitudCliente(userId: string, numero: string, que: "can
       if (modo === "tr") mi = await millasZona(c, solo, origen ?? null);
       if (!(await c.query(`select 1 from request_targets where request_id = $1::bigint and status = 'expired' and business_id = any($2::text[])`, [s.id, solo])).rowCount) return pz ? SIN_TIENDA_PZ : SIN_TALLER;
     }
+    // H-1b (P2) · Lo que venció no vuelve a un negocio que dejó de dar servicio; si no queda ninguno, lo dice y no cambia nada.
+    const siguen = (await c.query<{ b: string }>(`select business_id as b from request_targets where request_id = $1::bigint and status = 'expired' and not negocio_se_fue(business_id)`, [s.id])).rows.map((x) => x.b);
+    solo = solo ? solo.filter((b) => siguen.includes(b)) : siguen;
+    if (!solo.length) return no("Ya no está disponible. Puedes mandarla a otro negocio.", "It is no longer available. You can send it to another business.");
     await c.query(`update service_requests set status = 'sent', respond_by = now() + case when mode = 'pz' then make_interval(hours => ${cfgSql("sol_pz_h")}) when mode = 'em' then make_interval(mins => ${cfgSql("sol_em_min")}) when mode = 'pre' then make_interval(hours => ${cfgSql("sol_pre_h")}) else make_interval(hours => ${cfgSql("sol_pq_h")}) end, updated_at = now(),
                      form = case when $2::boolean then jsonb_set(form, '{re}', (case when jsonb_typeof(form->'re') = 'array' then form->'re' else '[]'::jsonb end) || to_jsonb(now())) else form end where id = $1::bigint`, [s.id, pqAuto]);
     const B = (await c.query<{ b: string }>(`update request_targets set status = 'sent', notified_at = now() where request_id = $1::bigint and status = 'expired' and ($2::text[] is null or business_id = any($2::text[])) returning business_id as b`, [s.id, solo])).rows.map((x) => x.b);
@@ -371,7 +376,9 @@ export type Destino = { negocio: { id: string; nombre: string; telefono: string 
   /* C-2a · Millas desde el negocio hasta el lugar guardado de la persona (null sin lugar: «misma ciudad»). */
   millas: number | null;
   /* C-2a · pz: la respuesta de la pieza (null si no es «ten» ni «con»). */
-  pz: PiezaResp | null };
+  pz: PiezaResp | null;
+  /* H-1b (P2) · Ese negocio dejó de dar servicio (negocio_se_fue) y lo suyo seguía abierto: «Ya no está disponible». */
+  fue: boolean };
 export type SolicitudVista = {
   numero: string; mode: "pre" | "pq" | "em" | "pz" | "tr"; rubro: "auto" | "hogar"; st: string; enviada: string; vence: Bi | null; valida: Bi | null; svc: Bi; k: string;
   /* 9n-6 · El plazo de Configuración de este tipo (pre y pq en horas, em en minutos): «Nadie respondió en 48 h», «Nadie aceptó en 15 minutos». */
@@ -398,6 +405,8 @@ export type SolicitudVista = {
   cierre: { por: "equipo"; motivo: string | null } | null;
   /* H-1b · Una urgencia que nadie aceptó: a quién más llamar (paraLlamarDe); vacío en lo demás. */
   llamar: ParaLlamar[];
+  /* H-1b (P2) · La dirección de su categoría (/c/…), para buscar otro negocio cuando el que tenía la solicitud ya no está. */
+  categoria: string;
 };
 /* C-2b · La forma de llanta guardada en form (medida, n, pref), validada al leer; null si no es una pregunta de llantas. */
 function trDe(f: Record<string, unknown>): { fecha: string; enc: boolean; rueda: boolean } | null {
@@ -416,19 +425,21 @@ export async function solicitudVista(userId: string, numero: string): Promise<So
   if (!NUM.test(numero)) return null;
   await vencerSolicitudes({ userId });
   await vencerEmergencias({ userId });
-  const s = (await db().query<{ id: string; mode: SolicitudVista["mode"]; rubro: SolicitudVista["rubro"]; st: string; enviada: string; vence: Date | null; valida: Date | null; tz: string; form: Record<string, unknown>; cat: string; city: string; cita: string | null;
+  const s = (await db().query<{ id: string; mode: SolicitudVista["mode"]; rubro: SolicitudVista["rubro"]; st: string; enviada: string; vence: Date | null; valida: Date | null; tz: string; form: Record<string, unknown>; cat: string; cat_es: string; city: string; cita: string | null;
     resp: Respuesta[] | null; placa: string | null; vin: string | null; dest: string | null }>(
     `select r.id::text, r.mode, r.rubro, r.status as st, to_char(r.created_at at time zone c.timezone, 'FMHH12:MI AM') as enviada,
-            r.respond_by as vence, r.valid_until as valida, c.timezone as tz, r.form, r.category_id as cat, r.city_id as city,
+            r.respond_by as vence, r.valid_until as valida, c.timezone as tz, r.form, r.category_id as cat, k.name->>'es' as cat_es, r.city_id as city,
             r.customer_answers as resp, r.customer_plate as placa, r.customer_vin as vin, r.tow_dest as dest,
             (select number from operations where id = r.operation_id) as cita
-       from service_requests r join cities c on c.id = r.city_id where r.user_id = $1 and r.number = $2`, [userId, numero])).rows[0];
+       from service_requests r join cities c on c.id = r.city_id join categories k on k.id = r.category_id where r.user_id = $1 and r.number = $2`, [userId, numero])).rows[0];
   if (!s) return null;
+  const abierta = ["sent", "answered", "expired", "nobody"].includes(s.st);
   const D = (await db().query<Destino & { bid: string; k: string; svc: Bi }>(
     `with lg as (${lugarGuardado("$2")})
      select jsonb_build_object('id', b.id, 'nombre', b.name, 'telefono', b.phone, 'foto', b.logo_url,
               'quien', (select display_name from business_members m where m.business_id = b.id and m.kind = 'owner' and m.status = 'active' limit 1)) as negocio,
             t.item_id::text as item, t.status as st, t.reply, to_char(t.answered_at at time zone 'America/New_York', 'FMHH12:MI AM') as at, i.svc_kind as k, i.name as svc,
+            t.status in ('sent', 'rng', 'see', 'ten', 'con', 'expired') and negocio_se_fue(b.id) as fue,
             (select jsonb_build_object('id', d.id::text, 'name', d.name, 'cents', d.price_cents, 'cred', d.price_cents > 0) from items d
               where d.business_id = b.id and d.module = 'svc' and d.removed_at is null and d.sell and d.status = 'live' and d.svc_kind in ('diag', 'visita') and ${CONTROL_OK("d")} and ${CON_PRECIO_CATALOGO("d")} order by d.price_cents limit 1) as diag,
             coalesce((select response_min from booking_policies where business_id = b.id), 30) as resp, i.price_cents as precio,
@@ -442,7 +453,7 @@ export async function solicitudVista(userId: string, numero: string): Promise<So
   const fotos = (await db().query<{ url: string }>(`select url from media where owner_kind = 'request' and owner_id = $1 and status = 'visible' order by sort`, [s.id])).rows.map((x) => x.url);
   // «No lo hacen» o sin respuesta: otros negocios de la ciudad que sí lo hacen (Pro primero, con servicios de estimado).
   // Una pieza: la pantalla ofrece preguntar otra vez (los negocios de piezas salen de candidatosPz), no los servicios de estimado.
-  const otros = s.mode !== "pz" && D.every((d) => ["no", "expired"].includes(d.st)) ? (await db().query<{ id: string; nombre: string; foto: string | null; meta: string }>(
+  const otros = s.mode !== "pz" && D.every((d) => ["no", "expired"].includes(d.st) || (abierta && d.fue)) ? (await db().query<{ id: string; nombre: string; foto: string | null; meta: string }>(
     `select b.id, b.name as nombre, b.logo_url as foto, coalesce(case when b.works_from_home then null else b.address end, '') as meta from businesses b left join business_stats_cache st on st.business_id = b.id
       where b.category_id = $1 and b.city_id = $2 and b.status = 'active' and not (b.id = any($3::text[]))
         and exists (select 1 from items i where i.business_id = b.id and i.module = 'svc' and i.removed_at is null and i.sell and i.svc_kind = any($4::text[]) and ${CONTROL_OK("i")} and ${CON_PRECIO_CATALOGO("i")})
@@ -455,7 +466,7 @@ export async function solicitudVista(userId: string, numero: string): Promise<So
     const cond = (PZ_COND as readonly string[]).includes(String(x.cond)) ? (x.cond as PzCond) : "nueva";
     const hasta = x.hasta ? new Date(x.hasta) : null;
     return { que: d.st, precio: x.precio, cond, condTxt: PZ_COND_ETIQ[cond], gar: Number(x.gar ?? 0), dias: d.st === "con" && typeof x.dias === "number" ? x.dias : null, nota: x.nota ?? null,
-      hasta: hasta ? fechaBi(hasta, s.tz, true) : null, apartar: s.st === "answered" && !!hasta && hasta.getTime() > Date.now() };
+      hasta: hasta ? fechaBi(hasta, s.tz, true) : null, apartar: s.st === "answered" && !d.fue && !!hasta && hasta.getTime() > Date.now() };
   };
   return { numero, mode: s.mode, rubro: s.rubro, st: s.st, enviada: s.enviada, plazo: s.mode === "em" ? P.sol_em_min : s.mode === "pz" ? P.sol_pz_h : s.mode === "pre" ? P.sol_pre_h : P.sol_pq_h, vence: fechaBi(s.vence, s.tz, true), valida: fechaBi(s.valida, s.tz, false), svc: (f.svc as unknown as Bi) ?? { es: "", en: "" }, k: String(f.k ?? ""),
     form: { nota: String(f.nota ?? ""), luces: (f.luces as unknown as string[]) ?? [], code: (f.code as unknown as string) ?? null, cuando: String(f.cuando ?? "sem"), area: (f.area as unknown as string) ?? null, marca: (f.marca as unknown as string) ?? null, edad: (f.edad as unknown as string) ?? null,
@@ -464,8 +475,8 @@ export async function solicitudVista(userId: string, numero: string): Promise<So
       pieza: (f.pieza as unknown as string) ?? null, parte: (f.parte as unknown as string) ?? null, lado: (f.lado as unknown as string) ?? null, llanta: llantaDe(f), tr: trDe(f), flota: flotaDe(f.flota) },
     linea911: s.rubro === "auto" && s.mode === "em" ? LINE911_AUTO : LINE911,
     lugar: s.rubro === "auto" ? await lugarMio(db(), userId, { solicitudId: s.id }) : null,
-    fotos, destinos: D.map(({ bid: _b, k: _k, svc: _s, ...d }) => ({ ...d, pz: pzDe(d) })), otros, cita: s.cita, cierre: cierreDe(s.st, f.cierre),
-    llamar: s.mode === "em" && s.st === "nobody" ? await paraLlamarDe(userId, numero) : [] };
+    fotos, destinos: D.map(({ bid: _b, k: _k, svc: _s, ...d }) => ({ ...d, pz: pzDe(d), fue: abierta && d.fue })), otros, cita: s.cita, cierre: cierreDe(s.st, f.cierre),
+    llamar: s.mode === "em" && s.st === "nobody" ? await paraLlamarDe(userId, numero) : [], categoria: slugCat(s.cat_es) };
 }
 
 /* ── El panel: las que esperan respuesta (Hoy) y el detalle ── */

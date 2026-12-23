@@ -7,6 +7,7 @@ import { esperaDeMesa, type EsperaVista } from "@/lib/mesa-espera";
 import { otrosConMesa, rsvDe, rsvHoras, type OtroConMesa } from "@/lib/reservas";
 import { ubicacion } from "@/lib/ubicacion";
 import { Estado } from "./Estado";
+import { FranjaSeFue } from "@/app/(app)/FranjaSeFue";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Tu reservación · To'Latino" };
@@ -31,5 +32,5 @@ export default async function Page({ params }: { params: Promise<{ num: string }
     ]);
   }
   // 8c · El momento útil para ofrecer los avisos en este teléfono (una vez; nunca al abrir la app por primera vez).
-  return <><Estado r={r} otras={otras} espera={espera} otros={otros} telefono={u.phone} es={lang === "es"} /><MomentoAvisos es={lang === "es"} /></>;
+  return <><Estado franja={<FranjaSeFue persona={u.id} numero={num} es={lang === "es"} />} r={r} otras={otras} espera={espera} otros={otros} telefono={u.phone} es={lang === "es"} /><MomentoAvisos es={lang === "es"} /></>;
 }

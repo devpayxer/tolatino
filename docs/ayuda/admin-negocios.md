@@ -181,6 +181,13 @@ borrador o cerrada por unos días no cuenta: no recibe nada nuevo, pero lo que y
 Al negocio nunca se le dice por qué su cliente ya no está, ni al cliente por qué el negocio no recibe. Al negocio le sale: «Tu página no está recibiendo nada
 nuevo. Termina lo que ya aceptaste; si tienes dudas, escríbele a Soporte.» Suspender no cancela por sí solo lo que está pendiente.
 
+**Lo que recibe el cliente.** En la siguiente pasada del barrido, cada persona con algo vivo recibe **un** aviso por negocio (no uno por pedido), sin el motivo, y ve una franja
+en la página de cada cosa. Lo que esperaba respuesta (solicitud, pre-estimado) dice «Ya no está disponible» y ofrece buscar otro. La renta que nadie recogió se cierra sola, sin
+cobro. Si reactivas el negocio antes de esa pasada, el aviso no sale; después, la franja se quita sola. Nada de esto cancela, cobra ni devuelve. La página del negocio solo la abre
+quien tiene algo vivo con él; para los demás no existe.
+
+**Licencias desde el 360° › Lo que vende.** Marcarla **Vencida** o **retirarla** le avisa al negocio, igual que desde Colas › Licencias. Tu nota interna no va en el aviso.
+
 Si un cliente cancela un plan del hogar y su visita pagada ya pasó sin que nadie la marcara como hecha, el equipo recibe una alerta de devolución atascada y decide.
 
 ### El interruptor «operaciones.partes_vivas» (Sistema › Interruptores)
@@ -375,6 +382,13 @@ hidden, in draft or closed for a few days does not count: it takes nothing new, 
 
 The business is never told why its customer is gone, nor the customer why the business takes nothing. The business sees: "Your page is not taking anything new.
 Finish what you already accepted; if you have questions, contact Support." Suspending does not by itself cancel what is pending.
+
+**What the customer gets.** On the next sweep, each person with something live gets **one** notice per business (not one per order), without the reason, and sees a strip on the page
+of each thing. What was waiting for a reply (request, pre-estimate) says "No longer available" and offers to find another. A rental nobody picked up closes by itself, with no charge.
+If you reactivate the business before that sweep, the notice does not go out; after it, the strip goes away by itself. None of this cancels, charges or refunds. Only someone with
+something live with the business can open its page; for everyone else it does not exist.
+
+**Licenses from the 360° › What it sells.** Marking one **Expired** or **withdrawing** it notifies the business, same as from Queues › Licenses. Your internal note is not in the notice.
 
 If a customer cancels a home plan and its paid visit already passed with nobody marking it done, the team gets a stuck-refund alert and decides.
 

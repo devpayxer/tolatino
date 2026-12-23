@@ -8,6 +8,7 @@ import { vencerCitas } from "@/lib/citas-flujo";
 import { Estado } from "./Estado";
 import { misTarjetas, modoDeOperacion } from "@/lib/cobros";
 import { llave } from "@/lib/llaves-proveedores";
+import { FranjaSeFue } from "@/app/(app)/FranjaSeFue";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Tu cita · To'Latino" };
@@ -23,5 +24,5 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const modo = await modoDeOperacion(num); // 9 dic (modo por cuenta) · el de la cuenta del negocio
   const pago = c.est?.dinero.tarjeta && modo !== "apagado" ? { modo, pk: await llave("STRIPE_PUBLISHABLE_KEY"), tarjetas: await misTarjetas(u.id, modo) } : null;
   // 8c · El momento útil para ofrecer los avisos en este teléfono (una vez; nunca al abrir la app por primera vez).
-  return <><Estado c={c} yo={[u.first_name, u.last_name].filter(Boolean).join(" ")} es={lang === "es"} cambio={sp.cambio === "1"} pago={pago} /><MomentoAvisos es={lang === "es"} /></>;
+  return <><Estado franja={<FranjaSeFue persona={u.id} numero={num} es={lang === "es"} />} c={c} yo={[u.first_name, u.last_name].filter(Boolean).join(" ")} es={lang === "es"} cambio={sp.cambio === "1"} pago={pago} /><MomentoAvisos es={lang === "es"} /></>;
 }

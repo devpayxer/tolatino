@@ -45,6 +45,8 @@ import { BASE_URL } from "@/lib/correo";
 import { auditar, staff } from "@/lib/admin";
 import { tx } from "@/lib/db";
 import { AvisoEquipo } from "./AvisoEquipo";
+import { PaginaSeFue } from "../../NegocioSeFue";
+import { negocioIdo } from "@/lib/negocio-se-fue";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { usd as usdC } from "@/lib/dinero-comun";
 
@@ -82,6 +84,9 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     // 9n-8 · La página de un negocio fusionado lleva al que quedó (enlaces viejos, guardados y buscadores).
     const into = await fusionadoEn(id);
     if (into) permanentRedirect(`/n/${into}`);
+    // H-1b (P2) · Un negocio que dejó de dar servicio: quien tiene algo vivo con él ve su aviso y lo suyo. Para los demás no existe.
+    const ido = u ? await negocioIdo(u.id, id) : null;
+    if (ido) return <PaginaSeFue x={ido} es={lang === "es"} />;
     notFound();
   }
   const [ua, ctx] = [(await headers()).get("user-agent"), await contexto()];

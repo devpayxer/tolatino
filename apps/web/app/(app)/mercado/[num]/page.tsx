@@ -10,6 +10,7 @@ import { hiloDelCliente } from "@/lib/chat-cliente";
 import { MercadoEstado } from "./MercadoEstado";
 import { alcoholDelPedido } from "@/lib/alcohol-pedido";
 import { llave } from "@/lib/llaves-proveedores";
+import { FranjaSeFue } from "@/app/(app)/FranjaSeFue";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Tu pedido del mercado · To'Latino" };
@@ -28,5 +29,5 @@ export default async function Page({ params }: { params: Promise<{ num: string }
   const llamarRep = v.modo === "delivery" && v.st === "confirmed" && !!v.reparto?.rep ? (await llamadaDisponiblePedido(u.id, num)).includes("driver") : false;
   const chatRep = v.modo === "delivery" && v.st === "confirmed" && !!v.reparto?.rep && (await hiloDelCliente(u.id, num)) ? (v.reparto.rep.nombre ?? "") : null; // 9w-con · chat (reparto.chat_cliente)
   const alc = await alcoholDelPedido(u.id, num).catch(() => null);
-  return <MercadoEstado alc={alc} v={v} es={lang === "es"} ruta={ruta} llamarRep={llamarRep} chatRep={chatRep} pago={!v.local && modo !== "apagado" ? { modo, pk: await llave("STRIPE_PUBLISHABLE_KEY") } : null} />;
+  return <MercadoEstado franja={<FranjaSeFue persona={u.id} numero={num} es={lang === "es"} />} alc={alc} v={v} es={lang === "es"} ruta={ruta} llamarRep={llamarRep} chatRep={chatRep} pago={!v.local && modo !== "apagado" ? { modo, pk: await llave("STRIPE_PUBLISHABLE_KEY") } : null} />;
 }
