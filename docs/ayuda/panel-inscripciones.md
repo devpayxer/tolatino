@@ -18,7 +18,9 @@ Aquí respondes cada inscripción, ves tus grupos con sus inscritos y cupos, la 
 - **El grupo no abre o cancelas una inscripción:** cada persona recibe **todo** lo que pagó en la app y el motivo que escribiste.
 - **Cancelan antes de empezar:** se les devuelve la matrícula. **Después de empezar:** la matrícula se queda contigo.
 - **Los cupos los cuenta To'Latino:** nunca se inscriben más personas que los cupos del grupo, ni aunque dos pidan el último a la vez.
-- **Datos de un niño:** los ves solo tú y tu equipo, en el detalle; cada vista queda registrada y se borran a los 30 días de terminar.
+- **Datos de un niño:** los ves solo tú y tu equipo, en el detalle; cada vista queda registrada y se borran a los 30 días de terminar. La fecha del grupo no borra nada: una mensualidad puede seguir. Si el grupo se cancela o el lugar cierra para siempre, el plazo corre desde ese día. Verás también cuándo confirmó el tutor.
+- **La nota de «Para otra persona»** y toda nota a una iglesia van cifradas: se leen solo en el detalle, y cada vista queda registrada.
+- **Iglesias:** el aviso de una solicitud trae solo su número; ábrela para ver quién es y qué pide.
   El acta, las vacunas y quién puede recogerlo se entregan en persona.
 - **Plan Free:** tu página dice «Aquí no te inscribes por la app»; la gente te llama.
 
@@ -45,7 +47,9 @@ Here you reply to each enrollment and see your groups with their students and se
 - **The group doesn't open or you cancel an enrollment:** each person gets back **everything** paid in the app, with your reason.
 - **They cancel before it starts:** the fee is refunded. **After it starts:** the fee stays with you.
 - **To'Latino counts the seats:** a group never takes more people than its seats, even if two ask for the last one at once.
-- **A child's data:** only you and your team see it, in the detail; every view is logged and it is deleted 30 days after the end. Birth
+- **The note for «Another person»** and every note to a church are encrypted: you read them only in the detail, and every view is logged.
+- **Churches:** the notice for a request carries only its number; open it to see who it is and what they ask for.
+- **A child's data:** The group's date deletes nothing: a monthly enrollment can go on. If the group is cancelled or the place closes for good, the time runs from that day. You also see when the guardian confirmed. only you and your team see it, in the detail; every view is logged and it is deleted 30 days after the end. Birth
   certificates, vaccines and pickup authorizations are handed over in person.
 - **Free plan:** your page says «You don't enroll in the app here»; people call you.
 

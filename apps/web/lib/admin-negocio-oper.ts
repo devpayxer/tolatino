@@ -75,7 +75,7 @@ export async function operacion360(id: string, grupo: string, antes: string | nu
   const mas = L.rows.length > POR, filas = L.rows.slice(0, POR);
   return {
     k90: { ops: k.ops, acepta: k.acepta, resp: k.resp, canc: k.canc },
-    k30: { vistas: k.vistas, contactos: k.contactos, ops: k.ops30, conv: k.vistas ? Math.round((1000 * k.ops30) / k.vistas) / 10 : null },
+    k30: { vistas: k.vistas, contactos: k.contactos, ops: k.ops30, conv: k.vistas && k.ops30 <= k.vistas ? Math.round((1000 * k.ops30) / k.vistas) / 10 : null }, // las vistas se cuentan de menos: con más pedidos que vistas no hay conversión
     dias: D.rows, toques: T.rows, free: f && f.plan !== "pro" ? { quedan: Math.max(0, f.cap - f.usados), cap: f.cap } : null,
     cuenta, filas, siguiente: mas ? filas.at(-1)!.id : null, cx: X,
   };

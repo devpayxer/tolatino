@@ -114,7 +114,7 @@ export function inscDetalleBloques(c: Ctx): Sec {
   // Los datos del niño: solo aquí, para tu negocio; quedan en la auditoría y se borran a los ninos_purga_dias días de terminar.
   if (x.ninoPanel) out.push({ type: "group", k: E2("SU NIÑO O NIÑA · PRIVADO", "THEIR CHILD · PRIVATE") }, { type: "kv", items: [
     { k: E2("NOMBRE", "NAME"), v: x.ninoPanel.nombre }, { k: E2("EDAD O GRADO", "AGE OR GRADE"), v: x.ninoPanel.edad != null ? E2(`${x.ninoPanel.edad} años`, `${x.ninoPanel.edad} years`) : x.ninoPanel.grado ?? "—" },
-    ...(x.ninoPanel.escuela ? [{ k: E2("ESCUELA", "SCHOOL"), v: x.ninoPanel.escuela }] : []), ...(x.ninoPanel.nota ? [{ k: E2("NOTA", "NOTE"), v: x.ninoPanel.nota }] : [])] });
+    ...(x.ninoPanel.escuela ? [{ k: E2("ESCUELA", "SCHOOL"), v: x.ninoPanel.escuela }] : []), ...(x.ninoPanel.nota ? [{ k: E2("NOTA", "NOTE"), v: x.ninoPanel.nota }] : []), ...(x.tutor ? [{ k: E2("TUTOR", "GUARDIAN"), v: E2(`Lo confirmó el ${fechaCorta(x.tutor.slice(0, 10), true)}`, `Confirmed on ${fechaCorta(x.tutor.slice(0, 10), false)}`) }] : [])] });
   if (x.ninoPanel) out.push({ type: "note", tone: "info", icon: "shield", t: E2(`Solo tú y tu equipo lo ven. Cada vista queda registrada y se borra a los ${x.plazos.purga} días de terminar. El acta, las vacunas y quién puede recogerlo se entregan en persona.`, `Only you and your team see this. Each view is logged and it is deleted ${x.plazos.purga} days after it ends. Birth certificate, vaccines and pickup list are handed in person.`) });
   if (x.estado === "pending") {
     const otro = ui.iOtro === x.numero;

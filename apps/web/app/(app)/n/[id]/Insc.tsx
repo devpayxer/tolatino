@@ -244,7 +244,7 @@ export function InHoja({ v }: { v: In }) {
                   </div>))}
               </div>)}
             <Nota ic="dollar" t={pago} />
-            {!ip.booking && <div className="text-pretty text-[12px] font-medium leading-[1.5] text-ink/60">{E2("Para inscribirte, llama o escribe al lugar: te dicen si hay cupo y te lo apartan.", "To enroll, call or message the place: they tell you if there is room and hold it for you.")}</div>}
+            {!ip.booking && <div className="text-pretty text-[12px] font-medium leading-[1.5] text-ink/60">{ip.porque ? nm(ip.porque) : E2("Para inscribirte, llama o escribe al lugar: te dicen si hay cupo y te lo apartan.", "To enroll, call or message the place: they tell you if there is room and hold it for you.")}</div>}
           </div>
         </div>
         <div className="flex flex-none items-center gap-3.5 border-t border-ink/[.08] bg-white px-4 pb-[22px] pt-3 lg:pb-4">

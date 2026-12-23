@@ -75,5 +75,8 @@ export function planTexto(cents: number, mat: number, n: number, es: boolean) {
   const cuota = Math.ceil((cents - mat) / n / 100) * 100;
   return es ? `${n} pagos de ${usdI(cuota)} sin intereses` : `${n} payments of ${usdI(cuota)} interest free`;
 }
+/* Seguridad · S-36 · Lo que confirma el tutor al inscribir a un menor, con su versión: la que vio se guarda en la inscripción con su fecha (nunca la dirección de internet).
+   Si el texto cambia, cambia la versión. No es una cadena del CMS: así nadie cambia el texto sin cambiar la versión. Por confirmar con el abogado. */
+export const TUTOR: { v: string } & Bi = { v: "1", es: "Soy su mamá, papá o tutor legal.", en: "I am the parent or legal guardian." };
 export const sumarDiasI = (ymd: string, n: number) => { const d = new Date(`${ymd}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 export const dowDe = (ymd: string) => new Date(`${ymd}T12:00:00Z`).getUTCDay();
