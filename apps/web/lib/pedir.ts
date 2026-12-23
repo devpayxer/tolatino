@@ -83,6 +83,7 @@ export type MenuPublico = {
   guardados: string[];     // 9t · los platos de este menú que la persona guardó (el corazón de la hoja del plato; lib/platos-guardados.ts)
   cargos: ReglaCargos;     // BO · la regla del cargo de servicio y del pedido pequeño que rige en la ciudad (solo con tarjeta; la pantalla solo la MUESTRA)
   tarjeta: boolean;        // A-2 · D3 · este negocio cobra con tarjeta: al pagar viene puesta (pagar/page.tsx), así que el carrito no puede decir efectivo
+  efectivo: boolean; pide: boolean; // A-2 · además cobra en efectivo (al recoger o al entregar) · toma pedidos en la app (para decir el pago en la ficha)
 };
 
 type Base = {
@@ -291,11 +292,14 @@ export async function menuPublico(negocio: string, lang: Lang, userId?: string |
   const est = calcEstado(b, R, tope.usados, tope.cap, es);
   const m = armar(b, F, est, es);
   est.encargos = await ponerEncargos(b, F, m, tope);
+  const forma = formasDePedido(b);
   return {
     negocio: { id: b.id, nombre: b.name, direccion: b.casa ? null : b.address, alConfirmar: b.casa && !!b.address, telefono: b.phone, pickupNote: tx(b.pickup_note, es), lat: b.lat, lng: b.lng, pro: b.plan === "pro" },
     ...m, estado: est, dir: userId && est.dlv ? await dirEntrega(db(), userId, b.id, est.dlv.zone, null) : null, guardados,
     cargos: await reglaCargos(db(), b.city).then(({ comisionBp: _c, ...r }) => r),
     tarjeta: (await tarjetaDe(b.id)).on,
+    efectivo: (forma.pickOk && b.pay_cash_pickup) || (forma.dlvOk && b.pay_cash_delivery && b.who !== "external"),
+    pide: !forma.ordOff && (b.plan === "pro" || (est.freeLeft ?? 0) > 0),
   };
 }
 

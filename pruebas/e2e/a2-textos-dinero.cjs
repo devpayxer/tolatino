@@ -1,11 +1,13 @@
 // A-2 · El panel se entera, pieza 3 (docs/diseno/plan/a2-el-panel-se-entera.md, reglas 10, 11, 12 y 13) en el navegador (teléfono 390 y computadora 1360):
 // Mi cuenta › Pedidos dice cómo se pagó según el cobro (comida, mercado y encargo, una fila por estado) · el carrito no dice efectivo si al pagar viene puesta
 // la tarjeta · lo que se paga en la caja no promete que «el precio que ves es el que pagas» · la tarjeta del buscador solo dice «Ordenar» si se puede pedir.
+// La ficha (HOY) dice el pago como es · en el panel, «pagado en línea» y «pago retenido» salen del cobro.
 // Datos propios (vale dos veces seguidas); al terminar suspende sus negocios y deja el interruptor como estaba. Uso: node pruebas/e2e/a2-textos-dinero.cjs
 const ENT = require('../lib/entorno.cjs');
 const { chromium } = require('playwright');
 const crypto = require('crypto');
 const { cargarApp } = require('../lib/ts-servidor.cjs');
+const { hoyCiudad } = require('../lib/hoy-ciudad.cjs');
 const { entrarComo, telLibre, medios } = require('../lib/negocio-nuevo.cjs');
 const OUT = ENT.OUT, B = ENT.B, RUN = crypto.randomBytes(3).toString('hex');
 const PALABRA = `Zq${RUN}`, F = `a2tf-${RUN}`, E = `a2te-${RUN}`, V = `a2tv-${RUN}`, M = `a2tm-${RUN}`, T = `a2tt-${RUN}`;
@@ -78,6 +80,9 @@ const FILAS = [
     }
     const ART = (await q1(`insert into items (business_id, module, name, descr, price_cents, tax_pct, sell, status, stock_mode, stock_left) values ($1, 'shop', '{"es":"Gorra a2t","en":"a2t cap"}', '{"es":"","en":""}', 2000, 6, true, 'live', 'none', 0) returning id::text`, [T])).id;
     await db.query(`update feature_flags set enabled = true, scope = 'all', cities = '{}' where key = 'tiendas.pago_recoger'`);
+    const TELD = telLibre();
+    const duena = (await q1(`insert into users (phone, phone_verified_at, first_name, last_name, home_city_id, lang, is_test) values ($1, now(), 'Dora', 'A2t', 'hzl', 'es', true) returning id::text`, [`+1${TELD}`])).id;
+    await db.query(`insert into business_members (business_id, user_id, kind, display_name, panel_access, status) values ($1, $2, 'owner', 'Dora', '{all}', 'active')`, [T, duena]);
 
     const montos = []; for (const [, o] of FILAS) montos.push(await op(o));
 
@@ -168,6 +173,49 @@ const FILAS = [
     ok(await dice(m, 'View menu') && await dice(m, 'See products'), 'en inglés: View menu y See products');
     await idioma(m, 'es');
 
+    console.log('Ficha · HOY dice el pago como es (con tarjeta / sin tarjeta)');
+    for (const [p, n] of [[m, '390'], [d, '1360']]) {
+      await p.goto(B + `/n/${F}`);
+      ok(await dice(p, 'Pagas con tarjeta en la app o en efectivo.') && !(await texto(p)).includes('Pagas en el local.'), `${n}: con tarjeta, HOY lo dice y no «en el local»`, (await texto(p)).slice(0, 900));
+      await foto(p, `ficha-tarjeta-${n}`, n !== '390');
+      await p.goto(B + `/n/${E}`);
+      ok(await dice(p, 'Pagas en el local.') && !(await texto(p)).includes('con tarjeta en la app'), `${n}: sin tarjeta, en el local, como antes`);
+    }
+    await idioma(m, 'en'); await m.goto(B + `/n/${F}`);
+    ok(await dice(m, 'You pay by card in the app or in cash.'), 'en inglés, la ficha con tarjeta');
+    await idioma(m, 'es');
+
+    console.log('Panel · «pagado en línea» y «pago retenido» salen del cobro');
+    /* Apartados que se eligió pagar en línea (details.como), cada uno con su cobro de verdad. */
+    const enLineaOp = async (st, cobro, devTodo) => {
+      k += 1;
+      const num = `A-78${String(Date.now()).slice(-6)}${k}`, total = 3000 + k * 101;
+      await sinDisparadores(async (c) => {
+        const id = (await c.query(`insert into operations (number, kind, city_id, business_id, user_id, status, stage, mode, scheduled_at, ready_at, done_at, details, subtotal_cents, total_cents, pay_mode, client_key, is_test, respond_by)
+          values ($1, 'hold', 'hzl', $2, $3, $4, $5, 'pickup', now() + interval '1 day', now() + interval '3 days', case when $8 then now() end, $6::jsonb, $7, $7, 'app', gen_random_uuid(), true, now() + interval '1 day') returning id::text`,
+          [num, T, CLI, st, st === 'done' ? 'picked_up' : 'accepted', JSON.stringify({ como: 'pagado', dia: hoyCiudad(), hora: 600 }), total, st === 'done'])).rows[0].id;
+        await c.query(`insert into payments (operation_id, user_id, business_id, city_id, kind, method, amount_cents, held_cents, refunded_cents, status, simulated) values ($1::bigint, $2, $3, 'hzl', 'full', 'card', $4, $4, $5, $6, true)`,
+          [id, CLI, T, total, devTodo ? total : 0, cobro]);
+      });
+      return { num, total: `$${(total / 100).toFixed(2)}` };
+    };
+    const P1 = await enLineaOp('confirmed', 'held'), P2 = await enLineaOp('done', 'captured'), P3 = await enLineaOp('done', 'refunded', true);
+    for (const [n, movil] of [['390', true], ['1360', false]]) {
+      const p = await nuevo(movil); await p.context().clearCookies(); await medios(p.context()); await entrarComo(p, TELD);
+      await p.goto(B + `/panel/${T}/hoy`);
+      ok(await dice(p, P3.num), `${n}: los apartados del panel`);
+      const t = await texto(p), fila = (x) => t.slice(t.indexOf(`#${x.num}`), t.indexOf(`#${x.num}`) + 60);
+      ok(fila(P1).includes('pago retenido'), `${n}: retenido → «pago retenido»`, fila(P1));
+      ok(fila(P2).includes('pagado en línea'), `${n}: cobrado → «pagado en línea»`, fila(P2));
+      ok(fila(P3).includes('devuelto') && !fila(P3).includes('pagado en línea'), `${n}: devuelto → «devuelto», no «pagado»`, fila(P3));
+      await foto(p, `panel-apartados-${n}`);
+      await p.goto(B + `/panel/${T}/hoy?det=apt:${P3.num}`);
+      ok(await dice(p, `${P3.total} devuelto`) && !(await texto(p)).includes('Pagado en línea'), `${n}: el detalle también`, (await texto(p)).slice(0, 700));
+      ok((await texto(p)).includes(`Recogido · ${P3.total} cobrado en línea · devuelto.`), `${n}: la nota de abajo también dice que se devolvió`, (await texto(p)).slice(0, 700));
+      await foto(p, `panel-apartado-devuelto-${n}`);
+      await p.context().close();
+    }
+
     ok(!err.length, `sin errores en el navegador ${err.slice(0, 3).join(' | ')}`);
     console.log('\n✓ a2-textos-dinero');
   } catch (e) { console.log('  ✗', e.message); process.exitCode = 1; }
@@ -176,6 +224,8 @@ const FILAS = [
     try {
       await db.query(`update feature_flags set enabled = $1, scope = $2, cities = $3 where key = 'tiendas.pago_recoger'`, [flag.enabled, flag.scope, flag.cities]);
       await db.query(`update businesses set status = 'suspended' where id = any($1::text[])`, [[F, E, V, M, T]]);
+      // Las cuentas de esta prueba salen del rango 555: sus operaciones (números y negocios de mentira) no son para las pruebas que toman «una de cada familia» (compa7d).
+      await db.query(`update users set phone = '+1999' || lpad(floor(random() * 10000000)::int::text, 7, '0') where last_name = 'A2t' and is_test and phone like '+1570555%'`);
     } catch (e) { console.log(e.message); }
     await db.end().catch(() => undefined);
   }

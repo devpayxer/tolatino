@@ -180,6 +180,8 @@ const PARTE = { order: 'pedidos', market_order: 'mercado', hold: 'apartados', ap
     // Nada se borra: los negocios de la prueba dejan de estar publicados y lo pendiente se cierra.
     await db.query(`update operations set status = 'expired' where business_id = any($1::text[]) and status = 'pending'`, [[N, OTRO]]).catch(() => undefined);
     await db.query(`update businesses set status = 'hidden' where id = any($1::text[])`, [[N, OTRO]]).catch(() => undefined);
+    // Las cuentas de esta prueba salen del rango 555: sus operaciones (números y negocios de mentira) no son para las pruebas que toman «una de cada familia» (compa7d).
+    await db.query(`update users set phone = '+1999' || lpad(floor(random() * 10000000)::int::text, 7, '0') where last_name = 'A2vivo' and is_test and phone like '+1570555%'`).catch(() => undefined);
     await oye.end().catch(() => undefined);
   }
   process.exit(0);

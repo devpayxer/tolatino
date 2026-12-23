@@ -222,6 +222,8 @@ const mirar = (p, ve) => p.evaluate((v) => { Object.defineProperty(document, 'vi
       await db.query(`update feature_flags set enabled = $1 where key = 'panel.en_vivo'`, [antes.enabled]);
       await cerrarPendientes();
       await db.query(`update businesses set status = 'suspended' where id = $1`, [N]);
+      // Las cuentas de esta prueba salen del rango 555: sus operaciones (números y negocios de mentira) no son para las pruebas que toman «una de cada familia» (compa7d).
+      await db.query(`update users set phone = '+1999' || lpad(floor(random() * 10000000)::int::text, 7, '0') where last_name = 'A2ui' and is_test and phone like '+1570555%'`);
     } catch (e) { console.log(e.message); }
     await db.end().catch(() => undefined);
   }
