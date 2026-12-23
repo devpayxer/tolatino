@@ -676,7 +676,7 @@ insert into business_members (business_id, kind, display_name, role, status, sho
      and not exists (select 1 from business_members where business_id = 'centro-medico-quisqueya' and display_name = 'Marisol Peña');
 insert into health_settings (business_id, insurers, uninsured, cash_cents, langs, tele, sliding, no_id, interp, walk_wait_min)
   select b.id, x.ins, b.filter_values @> '{sinseguro}' or cardinality(x.ins) = 0,
-         least(40000, greatest(2000, round(coalesce((b.category_attrs->>'cash')::numeric, 85) * 100 / 500) * 500))::int, '{es,en}',
+         case when jsonb_typeof(b.category_attrs->'cash') = 'number' then least(40000, greatest(2000, round((b.category_attrs->>'cash')::numeric * 100 / 500) * 500))::int end, '{es,en}',
          'tele' = any(b.filter_values), 'escala' = any(b.filter_values), 'sinid' = any(b.filter_values), 'interp' = any(b.filter_values),
          case when b.category_attrs ? 'wait' then least(180, greatest(0, (b.category_attrs->>'wait')::int)) end
     from businesses b, lateral (select coalesce(array(select v from jsonb_array_elements_text(case when jsonb_typeof(b.category_attrs->'ins') = 'array' then b.category_attrs->'ins' else '[]'::jsonb end) v

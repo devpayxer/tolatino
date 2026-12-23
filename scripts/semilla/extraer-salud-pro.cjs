@@ -64,7 +64,7 @@ for (const [n, r, re, L, sort] of [["Luis Fernández, PA-C", "Asistente médico"
 // seguro, espera, filtros) y, para Profesionales, los valores de su tipo (neg-pro-kind.js DEF). No pisa lo que el dueño guardó.
 out.push(`insert into health_settings (business_id, insurers, uninsured, cash_cents, langs, tele, sliding, no_id, interp, walk_wait_min)
   select b.id, x.ins, b.filter_values @> '{sinseguro}' or cardinality(x.ins) = 0,
-         least(40000, greatest(2000, round(coalesce((b.category_attrs->>'cash')::numeric, 85) * 100 / 500) * 500))::int, '{es,en}',
+         case when jsonb_typeof(b.category_attrs->'cash') = 'number' then least(40000, greatest(2000, round((b.category_attrs->>'cash')::numeric * 100 / 500) * 500))::int end, '{es,en}',
          'tele' = any(b.filter_values), 'escala' = any(b.filter_values), 'sinid' = any(b.filter_values), 'interp' = any(b.filter_values),
          case when b.category_attrs ? 'wait' then least(180, greatest(0, (b.category_attrs->>'wait')::int)) end
     from businesses b, lateral (select coalesce(array(select v from jsonb_array_elements_text(case when jsonb_typeof(b.category_attrs->'ins') = 'array' then b.category_attrs->'ins' else '[]'::jsonb end) v

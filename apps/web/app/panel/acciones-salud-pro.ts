@@ -34,7 +34,7 @@ async function auditar(c: PoolClient, a: Acceso, action: string, after: unknown)
 }
 
 /* ── Doctores · «Seguros e idiomas» ── */
-export type SaludIn = { ins?: string[]; sin?: boolean; cash?: number; langs?: string[]; tele?: boolean; nuevos?: boolean; wait?: number; escala?: boolean; sinid?: boolean; interp?: boolean };
+export type SaludIn = { ins?: string[]; sin?: boolean; cash?: number | null; langs?: string[]; tele?: boolean; nuevos?: boolean; wait?: number; escala?: boolean; sinid?: boolean; interp?: boolean };
 export async function saludGuardar(negocio: string, p: SaludIn): Promise<Res> {
   return hacer(negocio, "NEG-SALUD", async (c, a) => {
     const h0 = (await herramientaSP(a.negocio.id, "salud", c)) as HerrSalud | null;
@@ -47,7 +47,8 @@ export async function saludGuardar(negocio: string, p: SaludIn): Promise<Res> {
     }
     if (p?.sin !== undefined) { h.sin = !!p.sin; after.sin_seguro = h.sin ? "sí" : "no"; }
     if (!h.sin && !h.ins.length) return no("Deja al menos un seguro o marca «Sin seguro».", "Keep at least one insurer or mark “No insurance”.");
-    if (p?.cash !== undefined) { const n = Math.round(Number(p.cash)); if (!(n >= 2000 && n <= 40000 && n % 500 === 0)) return no("La consulta sin seguro va de $20 a $400, de 5 en 5.", "The uninsured visit goes from $20 to $400, in steps of 5."); h.cash = n; after.consulta_sin_seguro = `${usd(n)}`; }
+    if (p?.cash === null) { h.cash = null; after.consulta_sin_seguro = "sin precio"; }
+    else if (p?.cash !== undefined) { const n = Math.round(Number(p.cash)); if (!(n >= 2000 && n <= 40000 && n % 500 === 0)) return no("La consulta sin seguro va de $20 a $400, de 5 en 5.", "The uninsured visit goes from $20 to $400, in steps of 5."); h.cash = n; after.consulta_sin_seguro = `${usd(n)}`; }
     if (p?.langs !== undefined) {
       const L = Array.isArray(p.langs) ? [...new Set(p.langs.filter((l) => LANGS_SALUD.some((x) => x[0] === l)))] : [];
       if (!L.length) return no("Deja al menos un idioma.", "Keep at least one language.");
@@ -68,13 +69,13 @@ export async function saludGuardar(negocio: string, p: SaludIn): Promise<Res> {
     // La página y la tarjeta de Buscar leen lo mismo: seguros, precio sin seguro y espera (derivados, no se editan aparte).
     const pubs = ["medicaid", "medicare", "chip"].filter((k) => h.ins.includes(k)), NM: Record<string, string> = { medicaid: "Medicaid", medicare: "Medicare", chip: "CHIP" };
     const lst = (L: string[], y: string) => (L.length > 1 ? `${L.slice(0, -1).join(", ")}${y}${L[L.length - 1]}` : L[0] ?? "");
-    const fee = { es: `${pubs.length ? lst(pubs.map((k) => NM[k]!), " y ") : h.ins.length ? "Seguros privados" : "Sin seguro"}${h.sin ? ` · sin seguro ${usd(h.cash)}` : ""}`,
-      en: `${pubs.length ? lst(pubs.map((k) => NM[k]!), " & ") : h.ins.length ? "Private insurance" : "Uninsured"}${h.sin ? ` · uninsured ${usd(h.cash)}` : ""}` };
+    const fee = { es: `${pubs.length ? lst(pubs.map((k) => NM[k]!), " y ") : h.ins.length ? "Seguros privados" : "Sin seguro"}${h.sin && h.cash ? ` · sin seguro ${usd(h.cash)}` : ""}`,
+      en: `${pubs.length ? lst(pubs.map((k) => NM[k]!), " & ") : h.ins.length ? "Private insurance" : "Uninsured"}${h.sin && h.cash ? ` · uninsured ${usd(h.cash)}` : ""}` };
     const tocaFee = p?.ins !== undefined || p?.sin !== undefined || p?.cash !== undefined;
     await c.query(
-      `update businesses set category_attrs = jsonb_set(jsonb_set(jsonb_set(category_attrs, '{ins}', to_jsonb($2::text[])), '{cash}', to_jsonb($3::int)), '{wait}', to_jsonb($4::int))
+      `update businesses set category_attrs = jsonb_set(jsonb_set(jsonb_set(category_attrs, '{ins}', to_jsonb($2::text[])), '{cash}', coalesce(to_jsonb($3::int), 'null'::jsonb)), '{wait}', to_jsonb($4::int))
          || case when $5 then jsonb_build_object('tarjeta', coalesce(category_attrs->'tarjeta', '{}'::jsonb) || jsonb_build_object('fee', $6::jsonb)) else '{}'::jsonb end,
-         updated_at = now() where id = $1`, [a.negocio.id, h.ins, h.cash / 100, h.wait, tocaFee, JSON.stringify(fee)]);
+         updated_at = now() where id = $1`, [a.negocio.id, h.ins, h.cash == null ? null : h.cash / 100, h.wait, tocaFee, JSON.stringify(fee)]);
     await auditar(c, a, "herramienta.salud", after);
     return null;
   });

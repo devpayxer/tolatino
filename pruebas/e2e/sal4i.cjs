@@ -22,7 +22,7 @@ const espera = async (f, v) => { let x; for (let i = 0; i < 40; i++) { x = f(); 
   // ── Sin cuenta ──
   await m.goto(B + `/n/${S}?tab=svc`); await m.getByText('¿ACEPTAN TU SEGURO?').first().waitFor();
   ok(!!(await vis(m.getByText(/Si es una emergencia, llama al 911/).first())), 'nota 911 arriba');
-  ok(!!(await vis(m.getByText('SIN SEGURO · CON EL TUYO PUEDE SER MENOS', { exact: false }).first())), 'sin seguro elegido: «SIN SEGURO · CON EL TUYO PUEDE SER MENOS»');
+  ok(!!(await vis(m.getByText(/CONSULTA · 20 MIN · SIN SEGURO/))) && !!(await vis(m.getByText('$85', { exact: true }))), 'sin seguro elegido: «$85 · SIN SEGURO»');
   await m.screenshot({ path: OUT + 'i1-salud-svc-anon-m.png', fullPage: true });
   await clic(m.getByText('Agrega tu seguro', { exact: true }));
   await clic(m.getByRole('dialog', { name: 'Tu seguro' }).getByText('Seguro del trabajo o privado', { exact: true }));
@@ -38,8 +38,8 @@ const espera = async (f, v) => { let x; for (let i = 0; i < 40; i++) { x = f(); 
   sql(`update user_insurances set removed_at = now() where user_id = '${MU}' and removed_at is null`);
   sql(`insert into user_insurances (user_id, kind, insurer, plan, member_last4, for_whom, is_default) values ('${MU}', 'medicaid', 'medicaid', 'upmcfy', '4471', 'yo', true)`);
   await entrar(m, '5705550122'); await m.goto(B + `/n/${S}?tab=svc`);
-  await m.getByText(/Aceptan tu Medicaid · UPMC for You · no pagas la consulta/).first().waitFor(); ok(true, 'con cuenta: «Aceptan tu Medicaid · UPMC for You · no pagas la consulta»');
-  ok(!!(await vis(m.getByText('$0', { exact: true }).first())) && !!(await vis(m.getByText(/CON TU SEGURO/).first())), 'precios: «$0 · CON TU SEGURO»');
+  await m.getByText(/Aceptan tu Medicaid · UPMC for You · pregunta tu copago/).first().waitFor(); ok(true, 'con cuenta: «Aceptan tu Medicaid · UPMC for You · pregunta tu copago»');
+  ok(!!(await vis(m.getByText('Pregunta tu copago', { exact: true }))) && !!(await vis(m.getByText('Sin costo', { exact: true }))) && !!(await vis(m.getByText(/NORMALMENTE, CON TU SEGURO/))) && !(await vis(m.getByText('$0', { exact: true }))), 'precios: «Pregunta tu copago»; «Sin costo · NORMALMENTE, CON TU SEGURO» donde lo dijo el consultorio; nunca «$0» (DO-1)');
   await m.screenshot({ path: OUT + 'i2-salud-svc-medicaid-m.png', fullPage: true });
   // Hoja del servicio: ¿Con quién? solo con licencia verificada (Luis verificado en 4h-3).
   await clic(m.getByText('Consulta de medicina general', { exact: true }));
@@ -49,15 +49,15 @@ const espera = async (f, v) => { let x; for (let i = 0; i < 40; i++) { x = f(); 
   ok(!!(await vis(hoja.getByText(/HABLA ESPAÑOL/).first())), '«HABLA ESPAÑOL»');
   await m.screenshot({ path: OUT + 'i3-salud-hoja-m.png' });
   await clic(hoja.getByRole('button', { name: 'Cerrar' }));
-  // Cambiar a Highmark privado (se guarda en la cuenta) → «Copago · SEGÚN TU PLAN».
+  // Cambiar a Highmark privado (se guarda en la cuenta) → «Pregunta tu copago».
   await clic(m.getByText('Cambiar', { exact: true }));
   await clic(m.getByRole('button', { name: 'Agregar otro seguro' }));
   await clic(m.getByRole('dialog', { name: 'Tu seguro' }).getByText('Seguro del trabajo o privado', { exact: true }));
   await clic(m.getByRole('dialog', { name: 'Tu seguro' }).getByText('Highmark', { exact: true }));
   await clic(m.getByRole('button', { name: 'Guardar seguro' }));
-  await m.getByText(/Aceptan tu Highmark · pagas tu copago/).first().waitFor(); ok(true, 'Highmark: «Aceptan tu Highmark · pagas tu copago»');
+  await m.getByText(/Aceptan tu Highmark · pregunta tu copago/).first().waitFor(); ok(true, 'Highmark: «Aceptan tu Highmark · pregunta tu copago»');
   ok(await espera(() => sql(`select insurer from user_insurances where user_id = '${MU}' and removed_at is null and is_default`), 'highmark') === 'highmark', 'guardado en la cuenta y principal');
-  ok(!!(await vis(m.getByText('Copago', { exact: true }).first())), 'precio: «Copago · SEGÚN TU PLAN»');
+  ok(!!(await vis(m.getByText('Pregunta tu copago', { exact: true }))) && !!(await vis(m.getByText('SIN SEGURO $85', { exact: true }))), 'precio: «Pregunta tu copago · SIN SEGURO $85»');
   // ── Sin cita con espera fresca (Urgencias Express) ──
   sql(`update health_settings set walk_wait_min = 25, walk_wait_at = now() - interval '6 minutes' where business_id = '${U}'`);
   await d.goto(B + `/n/${U}`); await verV(d.getByText('SIN CITA · AHORA'));
