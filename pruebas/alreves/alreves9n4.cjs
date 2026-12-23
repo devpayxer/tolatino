@@ -309,6 +309,10 @@ const casos = [
   ['garantiaSinCargo', VI, 'warr ? 0 : calc.cents, dep, warr ? "none"', 'calc.cents, dep, warr ? "none"'],
   // … la base deja dos garantías por solicitud
   ['garantiaSinCargo', MIG, 'create unique index if not exists help_requests_garantia_una', 'create index if not exists help_requests_garantia_una'],
+  // garantiaSinCargo (23 dic): la base deja cambiar la garantía de una visita en pie, o la que canceló la persona; y la app no la deja reservar otra vez
+  ['garantiaSinCargo', 'packages/db/migrations/0586_citas_negocio.sql', 'new.warranty_op_id is null or not garantia_perdida(old.warranty_op_id)', 'new.warranty_op_id is null'],
+  ['garantiaSinCargo', 'packages/db/migrations/0586_citas_negocio.sql', "o.cancelled_by in ('business', 'system')", "o.cancelled_by in ('business', 'system', 'user')"],
+  ['garantiaSinCargo', VI, 'h.warranty_op_id is null or garantia_perdida(h.warranty_op_id)', 'h.warranty_op_id is null'],
   // devueltoSeCierra: el plazo fijo en el código
   ['devueltoSeCierra', AC, 'const dias = `${cfgSql("ayuda_devuelto_dias")}`;', 'const dias = "14";'],
   // … el recordatorio en cada barrido

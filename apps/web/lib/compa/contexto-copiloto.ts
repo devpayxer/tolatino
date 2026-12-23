@@ -45,7 +45,7 @@ const KIND: Record<string, Bi> = {
   night: { es: "noche", en: "night out" }, visit: { es: "visita", en: "visit" }, tickets: { es: "orden de boletos", en: "ticket order" }, private_event: { es: "evento privado", en: "private event" },
   quote: { es: "cotización", en: "quote" }, rental: { es: "renta", en: "rental" }, enrollment: { es: "inscripción", en: "enrollment" },
 };
-const OPST: Record<string, string> = { pending: "pendiente, sin confirmar", change_proposed: "con un cambio propuesto", confirmed: "confirmada", declined: "no aceptada", expired: "sin respuesta",
+const OPST: Record<string, string> = { pending: "pendiente, sin confirmar", change_proposed: "con un cambio propuesto", confirmed: "confirmada", declined: "no aceptada", expired: "sin respuesta", sinmarcar: "cerrada sin que nadie marcara cómo terminó",
   cancelled: "cancelada", done: "terminada" };
 const ESTADO: Record<string, string> = { new: "recibido", in_progress: "lo están viendo", waiting: "esperando a la persona", reopened: "reabierto", resolved: "resuelto", merged: "unido" };
 const SISTEMA_PUBLICO: Record<string, (v: Record<string, string>) => string> = {

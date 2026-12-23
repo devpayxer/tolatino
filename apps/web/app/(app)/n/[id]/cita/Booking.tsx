@@ -46,7 +46,7 @@ type Pago = { modo: ModoTarjeta; pk: string | null; tarjetas: Tarjeta[] } | null
 export function Booking({ cp, svcId, inicial, es, pago, yo, cambiar, pide, edadMin, ejemplo }: {
   cp: CitasPublica; svcId: string; inicial: { opts: Record<string, number>; adds: string[]; con: string; i?: number; h?: number }; es: boolean; pago: Pago; yo: { nombre: string; tel: string | null } | null; // C-005 · i/h: día y hora ya elegidos en la ficha nueva
   ejemplo: EjemploNota; pide: AskServicio | null; edadMin: number; // S-1 · fotos y preguntas de la subcategoría del servicio (null = como siempre) y edad mínima (0 = cualquiera)
-  cambiar?: { numero: string; st: "pend" | "ok"; dep: number; i: number; m: number } | null; // «Cambiar» desde Tu cita: el depósito pasa a la nueva hora
+  cambiar?: { numero: string; st: "pend" | "ok"; dep: number; i: number; m: number; tarde: boolean } | null; // «Cambiar» desde Tu cita: el depósito pasa a la nueva hora. tarde: ya no queda sola, la acepta el negocio
 }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter();
@@ -108,7 +108,7 @@ export function Booking({ cp, svcId, inicial, es, pago, yo, cambiar, pide, edadM
   // CZ (0536) · Lo marcado «Gratis» se dice «Gratis», nunca «$0».
   const dinero = (c: number) => (s.gratis && !c ? E2("Gratis", "Free") : dineroB(c));
   const dep = Math.min(quien?.dep ?? (silla ? 0 : Math.max(0, ...cp.gente.map((p) => p.dep))), P.cents);
-  const auto = quien ? quien.auto : cp.pol.auto;
+  const auto = (quien ? quien.auto : cp.pol.auto) && !cambiar?.tarde;
   const resp = quien ? quien.resp : cp.pol.resp;
   const who1 = silla && quien ? quien.corto : cp.negocio.nombre;
   const ol = s.opts.map((g, gi) => ({ g, o: g.o[inicial.opts[String(gi)]!]! }));

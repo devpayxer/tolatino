@@ -45,6 +45,14 @@ belleza). Versión: 22 dic 2026. Audiencia: negocio. Tema: panel._
 | El servicio tiene precio «desde» | El cliente ve «Desde $80» al reservar y en su cita, y tú en el detalle. Si pides depósito, por la app se cobra solo el depósito; el resto, con el precio final, se paga en tu local. Dile el precio final antes de empezar; al tocar **Terminada · cobrar** lo pones y marcas cómo te pagó. |
 | Cambias de «rentan silla» a «empleados» | Los precios por silla se guardan pero no se usan; todos cobran el precio del local. |
 | Ocultas un servicio | Deja de salir en tu página; no se borra y lo vuelves a mostrar cuando quieras. |
+| No puedes atender una cita confirmada | En el detalle de la cita: **pásala** a otra persona, **propón otra hora** o **cancélala**. Si la cancelas se devuelve todo lo que pagó el cliente en la app, aunque falte poco, y escribes el motivo: el cliente lo lee. |
+| A quién le puedes pasar una cita | La lista trae solo a quien recibe citas, hace ese servicio, trabaja a esa hora y la tiene libre. En consultorios y profesionales, además, con su licencia verificada y vigente el día de la cita. Se puede desde 14 días antes. |
+| La cita tiene depósito y es de una silla rentada | No se pasa a otra persona: el depósito está en la cuenta de esa silla. Cancélala y se devuelve completo. |
+| Quien cancela no tiene el permiso de Cobros | Puede cancelar las citas sin depósito. Si hay dinero que devolver, lo hace quien tenga ese permiso. |
+| Propones otra hora | La cita sigue a su hora mientras el cliente contesta. Vence sola con tu plazo de respuesta. Solo una propuesta a la vez, tuya o del cliente. Una visita de plan, una urgencia, un traslado o una flota no se mueven así. |
+| Ya propusiste 3 horas, o ya cambiaste 3 veces a la persona | En esa cita no se puede una vez más: cada cambio le llega al cliente. Llámalo o cancélala. |
+| El motivo de cancelar | Lo lee el cliente. No van teléfonos, correos ni enlaces. |
+| El cliente dice que llegó y no lo atendieron | Contéstale en la Ayuda. Mientras siga abierto, la cita no se marca «No llegó». |
 | To'Latino pausa Citas | Tu página dice «llama o pasa por el local»; las citas ya pedidas siguen. Ves el motivo arriba en el panel. |
 | To'Latino oculta un servicio | Sale «Oculto por To'Latino» con el motivo; no se puede volver a mostrar desde el panel. |
 
@@ -92,6 +100,11 @@ belleza). Versión: 22 dic 2026. Audiencia: negocio. Tema: panel._
 | The service has a «from» price | The client sees «From $80» when booking and on their booking, and you see it in the detail. If you ask for a deposit, only the deposit is charged in the app; the rest is paid at your place. Tell them the final price before you start; when you tap **Done · charge** you enter it and mark how they paid. |
 | You switch from «chair rental» to «employees» | The per-chair prices are saved but not used; everyone charges the business's price. |
 | You hide a service | It stops showing on your page; it is not deleted and you show it again whenever you want. |
+| You cannot make a confirmed appointment | In the booking's detail: **hand it over** to someone else, **propose another time** or **cancel** it. If you cancel, everything the client paid in the app is refunded, even at the last minute, and you write the reason: the client reads it. |
+| Who can take over an appointment | The list only shows people who take bookings, do that service, work at that time and are free. In clinics and professional offices, also with a verified license. Available from 14 days before. |
+| The appointment has a deposit and belongs to a rented chair | It is not handed over: the deposit is in that chair's account. Cancel it and it is refunded in full. |
+| The person canceling does not have the Payments permission | They can cancel appointments without a deposit. If there is money to refund, someone with that permission does it. |
+| You propose another time | The appointment keeps its time while the client answers. It expires on its own with your reply time. Only one proposal at a time, yours or the client's. A plan visit, an emergency, a transport or a fleet visit is not moved this way. |
 | To'Latino pauses Appointments | Your page says «call or stop by»; the appointments already requested continue. You see the reason at the top of the panel. |
 | To'Latino hides a service | It shows «Hidden by To'Latino» with the reason; it cannot be shown again from the panel. |
 

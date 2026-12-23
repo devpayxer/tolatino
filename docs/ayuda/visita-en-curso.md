@@ -24,7 +24,7 @@ panel y el cliente lo ve al momento en Tu cita, con aviso en Avisos.
 | Caso | Qué pasa |
 |---|---|
 | El negocio toca un paso fuera de orden (por ejemplo, «Listo» sin haber recibido el carro) | El servidor no lo deja; la cita se queda en su paso. |
-| No había nadie en la casa | La visita se cierra como «No había nadie». Si hubo depósito, se queda con el negocio (es la regla que el cliente aceptó al pedir); si no, no se cobra nada. |
+| No había nadie en la casa | La visita se cierra como «No había nadie». Si hubo depósito, se queda con el negocio (es la regla que el cliente aceptó al pedir); si no, no se cobra nada. Se marca durante la franja y un rato después; desde la hora en que el cliente puede decir «No llegó», ya no: escríbele a Soporte. |
 | El cliente quiere cancelar cuando ya empezó | Ya no puede cancelar desde la app; usa **Ayuda con la cita**. |
 | Algo no quedó bien | El cliente toca **Ayuda con la cita** desde Tu cita; el negocio responde y To'Latino revisa si hace falta. |
 | El negocio olvida cerrar la cita | Queda abierta en su panel hasta que la cierre, o hasta que el cliente toque «Ya lo recogí» / «Todo bien». |
@@ -36,6 +36,7 @@ panel y el cliente lo ve al momento en Tu cita, con aviso en Avisos.
 **¿Me cobran algo sin que yo lo apruebe?** No. En el taller nada se hace ni se cobra sin tu OK; en casa te dan el precio
 completo antes de empezar y, si algo cambia, te preguntan primero.
 
+**¿Desde cuándo marco «Voy en camino»?** Desde 2 horas antes de la cita (To'Latino puede ajustar ese número). Antes, el panel te dice desde qué hora.
 **¿Cómo sé que ya vienen?** Tu cita cambia a «VA EN CAMINO» y te llega un aviso.
 
 **¿Dónde pago?** Si aprobaste con tarjeta en la app, se cobra sola al cerrar y el botón dice cuánto. Si no, le pagas al
@@ -76,6 +77,7 @@ in Your appointment, with a notice in Notices.
 **Do they charge me anything without my approval?** No. At the shop nothing is done or charged without your OK; at home they give you the full price before
 starting and, if something changes, they ask you first.
 
+**When can I mark “On my way”?** From 2 hours before the appointment (To'Latino can adjust that number). Before that, the dashboard tells you from what time.
 **How do I know they are coming?** Your appointment changes to «On the way» and you get a notice.
 
 **Where do I pay?** If you approved with a card in the app, it is charged when the booking closes and the button says how much. If not, you pay the

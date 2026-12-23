@@ -5,6 +5,8 @@ import { accesoPanel, type Acceso } from "@/lib/panel";
 import { citaCambio, citaEta, citaPaso, type PasoCita } from "@/lib/citas-flujo";
 import { responderAyudaCita } from "@/lib/ayuda-cita";
 import { citaPagoLocal, type Cierre } from "@/lib/cita-cierre";
+import { cancelarCitaNegocio, horasNegocio, pasarCita, proponerHora, salidasNegocio, type HorasNegocio, type SalidasNegocio } from "@/lib/citas-negocio";
+import type { DevCuenta } from "@/lib/devolucion-cancelar";
 import { comoPagoL, esComoPago, type ComoPago } from "@/lib/pago-local";
 import type { Res } from "./acciones";
 
@@ -70,6 +72,38 @@ export async function citaCambioResponder(id: string, numero: string, que: "acep
   const r = await citaCambio(a.negocio.id, String(numero ?? ""), que, a.yo.id, (c) => auditar(c, a, `cita.cambio.${que}`, { cita: numero, cambio: que === "aceptar" ? "Aceptado" : "No se pudo" }));
   if (!r.ok) return { ok: false, mensaje: r.msg };
   return { ok: true };
+}
+
+/* 23 dic (Citas · salidas) · El negocio con una cita confirmada que no empezó (lib/citas-negocio.ts): qué puede hacer y a quién se la puede pasar, pasarla, proponer otra hora y
+   cancelarla. Todas piden «ord»; cancelar con un depósito de por medio pide además «pay» (lo decide el servidor, dentro de la transacción). */
+export async function citaSalidas(id: string, numero: string): Promise<SalidasNegocio | null> {
+  const a = await entrar(id);
+  return a ? salidasNegocio(a.negocio.id, String(numero ?? ""), !!(await accesoPanel(id, "pay"))) : null;
+}
+export async function citaHorasNuevas(id: string, numero: string, dia: number): Promise<HorasNegocio | null> {
+  const a = await entrar(id);
+  return a ? horasNegocio(a.negocio.id, String(numero ?? ""), Number(dia)) : null;
+}
+export async function citaPasar(id: string, numero: string, miembro: string): Promise<Res> {
+  const a = await entrar(id);
+  if (!a) return SIN_ACCESO;
+  const r = await pasarCita(a.negocio.id, String(numero ?? ""), String(miembro ?? ""), a.yo.id, (c, x) => auditar(c, a, "cita.pasar", { cita: numero, antes: x.de, ahora: x.a }));
+  return r.ok ? { ok: true } : { ok: false, mensaje: r.msg };
+}
+export async function citaProponer(id: string, numero: string, dia: number, m: number): Promise<Res> {
+  const a = await entrar(id);
+  if (!a) return SIN_ACCESO;
+  const r = await proponerHora(a.negocio.id, String(numero ?? ""), { i: Number(dia), m: Number(m) }, a.yo.id, (c, x) => auditar(c, a, "cita.proponer", { cita: numero, propuesta: `${x.ymd} ${x.hora}` }));
+  return r.ok ? { ok: true } : { ok: false, mensaje: r.msg };
+}
+export async function citaCancelar(id: string, numero: string, motivo: string): Promise<{ ok: true; devolucion: DevCuenta } | { ok: false; mensaje: { es: string; en: string } }> {
+  const a = await entrar(id);
+  if (!a) return { ok: false, mensaje: { es: "No tienes acceso a esta parte del panel.", en: "You don’t have access to this part of the dashboard." } };
+  const mot = String(motivo ?? "");
+  // En Doctores y Profesionales el motivo no va a la auditoría: puede decir algo de la persona. Lo ve ella en su cita.
+  const r = await cancelarCitaNegocio(a.negocio.id, String(numero ?? ""), mot, a.yo.id, !!(await accesoPanel(id, "pay")),
+    (c) => auditar(c, a, "cita.cancelar", { cita: numero, ...(a.negocio.category_id === "NEG-SALUD" || a.negocio.category_id === "NEG-PRO" ? {} : { motivo: mot.trim().slice(0, 200) }) }));
+  return r.ok ? r : { ok: false, mensaje: r.msg };
 }
 
 /* Ayuda con la cita (3e): responder en 24 h con una decisión (acepta, propone un monto o no puede) y un mensaje que el
