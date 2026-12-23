@@ -24,6 +24,8 @@
 | 11 | D3: el carrito no afirma efectivo si al pagar viene la tarjeta, y nombra los cargos que se suman al pagar |
 | 12 | El impuesto: «El precio que ves es el que pagas en la caja» se quita donde el impuesto se suma. Confirmado por Auto: lo pagado en la caja no lleva impuesto en la app (lo suma la tienda); lo pagado en línea o con envío sí. Texto propuesto: «Pagas en la caja. La tienda suma el impuesto si el artículo lo lleva.» También en `n/[id]/Tienda.tsx:75`. ES y EN |
 | 13 | S8: «Ordenar» sale solo si ese negocio recibe pedidos ahora o en otra hora; si no, «Ver menú» |
+| 14 | Mercados respeta su panel al pedir: con «Pausar pedidos» o «Cerrar por hoy» no entra ningún pedido (tampoco para mañana) y el cliente lo lee antes de enviar; «Mucho trabajo» corre la primera hora que se ofrece |
+| 15 | **No entra aquí, va justo detrás:** el pedido programado con el local cerrado (Comida y Mercados) deja de vencer a los 10 minutos de reloj. Usa `plazo_negocio` (migración 0596 de Auto), con tope siempre; al cliente se le dice cuándo le contestan. Antes de cerrar Comida (LAUNCH) |
 
 ## Cómo
 - Disparadores en `operations` (y donde vivan citas, mesas y apartados) con `pg_notify('panel', negocio|parte)`; una conexión por proceso y SSE, el patrón de `lib/puerta-vivo.ts` y `app/api/puerta/vivo`. Migración 0568.
