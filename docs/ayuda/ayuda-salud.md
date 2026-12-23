@@ -5,7 +5,7 @@ _Pantallas: Tu cita de un consultorio (`/cita/{C-…}`) › **Ayuda con la cita*
 
 ## Qué es
 Si algo salió mal en una cita de salud que hiciste por To'Latino, pides ayuda desde la cita: **Tu cita › Ayuda con la cita**.
-El consultorio responde en 24 horas; si no responde o no estás de acuerdo, To'Latino lo revisa en 48 horas.
+El consultorio responde en 24 horas (o más si estaba cerrado); si no responde o no estás de acuerdo, To'Latino lo revisa en 48 horas.
 
 ## Cuándo se puede
 - Cuando la cita ya pasó (terminada), hasta 7 días después. Una solicitud por cita.
@@ -43,7 +43,7 @@ Puedes poner cuánto te cobraron de más (opcional).
 
 ### What it is
 If something went wrong at a health appointment you made through To'Latino, you ask for help from the appointment: **Your appointment › Appointment
-help**. The office replies within 24 hours; if it doesn't reply or you disagree, To'Latino reviews it within 48 hours.
+help**. The office replies within 24 hours (or longer if it was closed); if it doesn't reply or you disagree, To'Latino reviews it within 48 hours.
 
 ### When you can
 - When the appointment has already passed (finished), up to 7 days later. One request per appointment.

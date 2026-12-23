@@ -1,5 +1,6 @@
 import "server-only";
 import type { Q } from "./citas";
+import { cfgSql } from "./config";
 import { db } from "./db";
 import type { Limite } from "./plazo-txt";
 
@@ -26,6 +27,16 @@ export async function noCabeMover(c: Q, id: string): Promise<{ es: string; en: s
   const r = (await c.query<{ no: boolean }>(`select status = 'pending' and coalesce(respond_by > now(), true) and not (${CABE_MOVER}) as no from operations where id = $1::bigint`, [id])).rows[0];
   return r?.no ? { es: "Esta solicitud lleva casi 6 días esperando y ya no se puede mover. Cancélala, sin costo, y pide otra vez con la hora nueva.", en: "This request has been waiting almost 6 days and can no longer be moved. Cancel it, at no cost, and ask again with the new time." } : null;
 }
+
+/* ── La Ayuda y «No me atendieron» (0598, regla 10) ── El plazo lo guarda la base al pedir y al ampliar (help_requests.respond_by, plazo_ayuda); aquí solo se lee. Vacía: las horas de
+   reloj de antes. `h`: el alias con su punto, o nada. */
+export const AYUDA_VENCE = (h: string) => `coalesce(${h}respond_by, coalesce(${h}widened_at, ${h}created_at) + make_interval(hours => cfg_int('ayuda_negocio_h')))`;
+/* Ya venció. La primera condición es la del índice (0598); la segunda, la exacta. */
+export const AYUDA_VENCIDA = (h: string) => `(coalesce(${h}respond_by, ${h}widened_at, ${h}created_at) <= now() and coalesce(${h}respond_by, coalesce(${h}widened_at, ${h}created_at) + make_interval(hours => cfg_int('ayuda_negocio_h'))) <= now())`;
+/* Las horas que tiene de verdad para contestar: las de una solicitud ya pedida, y las que tendría si se pide ahora. */
+export const AYUDA_HORAS = (h: string) => `ceil(extract(epoch from coalesce(${h}respond_by, coalesce(${h}widened_at, ${h}created_at) + make_interval(hours => cfg_int('ayuda_negocio_h'))) - coalesce(${h}widened_at, ${h}created_at)) / 3600)::int`;
+export const AYUDA_HORAS_AHORA = (biz: string) => `ceil(extract(epoch from plazo_ayuda(${biz}) - now()) / 3600)::int`;
+export const horasAyudaAhora = async (negocio: string, c: Q = db()) => (await c.query<{ h: number }>(`select ${AYUDA_HORAS_AHORA("$1")} as h`, [negocio])).rows[0]!.h;
 
 /* ── Para leer: lo que se le dice al cliente ── La hora límite con su día (lib/plazo-txt.ts); nula si la columna está vacía. */
 export const LIMITE_SQL = (col: string, tz: string) =>

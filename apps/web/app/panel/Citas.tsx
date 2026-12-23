@@ -401,7 +401,7 @@ export function ayudaCita(c: Ctx, numero: string, n: string): (Bloque | null)[] 
     const pideMonto = !noAt && !abierta && (dec === "alt" || (dec === "ok" && a.wants === "rev" && (media || a.devolvible > 0)));
     const sugerido = a.amount ? (a.amount / 100).toFixed(2) : null;
     out.push({ type: "note", tone: "warn", icon: "clock", t: noAt ? E2(`Respóndele a ${n} en ${horasTxt(a.plazoH, true)} (hasta ${fecha(a.vence)}). Si no, la cita se cancela${a.devolvible > 0 ? ` y se devuelven ${money(a.devolvible)}` : ""}.`, `Reply to ${n} within ${horasTxt(a.plazoH, false)} (until ${fecha(a.vence)}). Otherwise the booking is cancelled${a.devolvible > 0 ? ` and ${money(a.devolvible)} is refunded` : ""}.`)
-        : E2(`Respóndele a ${n} en ${horasTxt(a.plazoH, true)}. Si no, o si no está de acuerdo, To’Latino revisa el caso en 48 h.`, `Reply to ${n} within ${horasTxt(a.plazoH, false)}. Otherwise, or if they disagree, To’Latino reviews the case within 48 h.`) },
+        : E2(`Respóndele a ${n} antes del ${fecha(a.vence)}. Si no, o si no está de acuerdo, To’Latino revisa el caso en 48 h.`, `Reply to ${n} by ${fecha(a.vence)}. Otherwise, or if they disagree, To’Latino reviews the case within 48 h.`) },
       ...(noAt ? [{ type: "note", tone: "info", icon: "warning", t: a.devolvible > 0 ? E2(`Con «Tiene razón», la cita se cancela y se devuelven ${money(a.devolvible)} a su tarjeta.`, `With “They are right”, the booking is cancelled and ${money(a.devolvible)} goes back to their card.`) : E2("Con «Tiene razón», la cita se cancela. No pagó nada en la app.", "With “They are right”, the booking is cancelled. They paid nothing in the app.") } as Bloque] : []),
       { type: "chips", items: ([["ok", E2("Tiene razón", "They are right")], ["alt", E2("Proponer otra cosa", "Propose something else")], ["no", E2("No puedo", "I can’t")]] as const).filter(([k]) => !(noAt && k === "alt")).map(([k, l]) => ({ l, v: dec === k ? "selected" : "filter", onClick: () => c.setUi({ acD: k }) })) });
     if (dec) {
@@ -444,9 +444,10 @@ export function hoyPlanes(c: Ctx): Bloque[] {
 export function hoyAyudasCitas(c: Ctx): Bloque[] {
   const { E2, es, d } = c, L = c.citas?.ayudas ?? [];
   if (!L.length) return [];
+  const fecha = (iso: string | null) => (iso ? new Intl.DateTimeFormat(es ? "es-US" : "en-US", { timeZone: "America/New_York", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(iso)).replace(/a\.\s?m\./i, "AM").replace(/p\.\s?m\./i, "PM") : "");
   const tipo = (n: string) => (n.startsWith("B-") ? ["evt", E2("Boletos", "Tickets")] : n.startsWith("EP-") ? ["evp", E2("Evento privado", "Private event")] : n.startsWith("D-") ? ["vis", d.cat === "NEG-DEALER" ? E2("Prueba o cita", "Test drive or booking") : E2("Visita", "Visit")] : n.startsWith("M-") ? ["merc", E2("Pedido", "Order")] : n.startsWith("A-") ? ["apt", E2("Apartado", "Hold")] : n.startsWith("F-") ? ["fiesta", E2("Fiesta", "Party")] : n.startsWith("V-") ? ["viaje", E2("Viaje", "Trip")] : n.startsWith("N-") ? ["noche", E2("Noche", "Night")] : n.startsWith("I-") ? ["insc", d.cat === "NEG-FE" ? E2("Fecha", "Date") : E2("Inscripción", "Enrollment")] : ["cita", E2("Cita", "Booking")]);
-  return [{ type: "rows", k: E2(`AYUDA QUE ESPERA TU RESPUESTA · ${L[0]!.plazoH} H`, `HELP AWAITING YOUR REPLY · ${L[0]!.plazoH} H`), items: L.map((a) => ({ icon: "help", t: `${a.quien} · ${tipo(a.num)[1]} #${a.num}`,
-    s: motivoAyuda(E2, a.reason, a.rub), tag: E2("POR RESPONDER", "TO ANSWER"), tone: "action", onClick: () => c.nav(`/panel/${d.id}/hoy?det=${tipo(a.num)[0]}:${a.num}`) })) }];
+  return [{ type: "rows", k: E2("AYUDA QUE ESPERA TU RESPUESTA", "HELP AWAITING YOUR REPLY"), items: L.map((a) => ({ icon: "help", t: `${a.quien} · ${tipo(a.num)[1]} #${a.num}`,
+    s: `${motivoAyuda(E2, a.reason, a.rub)} · ${E2("hasta el", "until")} ${fecha(a.vence)}`, tag: E2("POR RESPONDER", "TO ANSWER"), tone: "action", onClick: () => c.nav(`/panel/${d.id}/hoy?det=${tipo(a.num)[0]}:${a.num}`) })) }];
 }
 
 /* Clientes › Citas (Belleza): todas con filtros, buscar y ver más. */

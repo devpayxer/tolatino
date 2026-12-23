@@ -13,6 +13,7 @@ import type { CitaVista } from "@/lib/citas";
 import { antesDe, horasTxt } from "@/lib/plazo-txt";
 import { noCambiaTxt, paginaCambiar } from "@/lib/cambio-cita";
 import { EstimadoCliente, type PagoEst } from "./EstimadoCliente";
+import { ReciboCita } from "./ReciboCita";
 import { reciboLocal } from "@/lib/pago-local";
 import { abrirComoLlegar } from "@/lib/como-llegar";
 import { dosIdiomas } from "@/lib/dos-idiomas";
@@ -176,7 +177,7 @@ export function Estado({ c, yo, es, cambio, pago = null, franja = null }: { fran
     [E2("CON", "WITH"), withL], ...(c.veh ? [[E2("VEHÍCULO", "VEHICLE"), c.veh]] : []),
     // B3 · placa y VIN de tu vehículo, «va por seguro» y tus respuestas a las preguntas del servicio.
     ...(c.placa ? [[E2("PLACA", "PLATE"), c.placa]] : []), ...(c.vin ? [["VIN", c.vin]] : []), ...(c.seguro != null ? [[E2("VA POR SEGURO", "INSURANCE CLAIM"), c.seguro ? E2("Sí", "Yes") : E2("No", "No")]] : []),
-    ...c.respuestas.map((x) => [nm(x.q), x.a]), [E2("DÓNDE", "WHERE"), c.casa ?? (c.lugar ? `${c.lugar.texto}${c.lugar.ref ? ` · ${c.lugar.ref}` : ""}` : null) ?? c.negocio.direccion ?? (c.negocio.alConfirmar ? E2("La dirección se ve al confirmar", "The address shows once confirmed") : c.negocio.nombre)], ...(c.rubro ? [] : [[E2("PARA", "FOR"), paraL]]), ...(c.nota ? [[E2("NOTA", "NOTE"), c.nota]] : []), ["TOTAL", libre ? E2("Gratis", "Free") : c.est && (c.est.estimado || c.est.extras.length) ? dinero(c.est.dinero.final) : `${c.desde ? E2("Desde ", "From ") : ""}${dinero(c.total)}`]];
+    ...c.respuestas.map((x) => [nm(x.q), x.a]), [E2("DÓNDE", "WHERE"), c.casa ?? (c.lugar ? `${c.lugar.texto}${c.lugar.ref ? ` · ${c.lugar.ref}` : ""}` : null) ?? c.negocio.direccion ?? (c.negocio.alConfirmar ? E2("La dirección se ve al confirmar", "The address shows once confirmed") : c.negocio.nombre)], ...(c.rubro ? [] : [[E2("PARA", "FOR"), paraL]]), ...(c.nota ? [[E2("NOTA", "NOTE"), c.nota]] : []), ["TOTAL", libre ? (c.plan ? E2("Incluida en tu plan", "Included in your plan") : E2("Gratis", "Free")) : c.est && (c.est.estimado || c.est.extras.length) ? dinero(c.est.dinero.final) : `${c.desde ? E2("Desde ", "From ") : ""}${dinero(c.total)}`]];
   if (prof) {
     const MO: Record<string, string> = { oficina: E2("En la oficina", "At the office"), video: E2("Por video", "By video"), telefono: E2("Por teléfono", "By phone") };
     rows.splice(0, rows.length, [E2("SERVICIO", "SERVICE"), nm(c.svc)], [E2("CUÁNDO", "WHEN"), `${cap(diaL)} · ${horaL(c.m)} – ${horaL(c.m + c.dur)}`], [E2("CÓMO", "HOW"), MO[prof.modo] ?? ""],
@@ -219,6 +220,7 @@ export function Estado({ c, yo, es, cambio, pago = null, franja = null }: { fran
   }
   if (!dead && prof) plata.push(["store", E2("En la oficina", "At the office"), c.total ? dinero(c.total) : "$0", "var(--tl-ink)", c.paso === "hired" ? E2("Honorario − crédito + extras que aceptaste. Lo del gobierno, aparte, a la agencia. Nada se cobra en la app.", "Fee − credit + extras you accepted. The government fee goes separately to the agency. Nothing is charged in the app.") : E2("Antes de contratar te dan el total por escrito. Nada se cobró en la app.", "Before hiring you get the total in writing. Nothing was charged in the app.")]);
   else if (!dead && sal) plata.push(["store", E2("En la consulta", "At the visit"), nm(sal.precio).split(" · ")[0] ?? "", "var(--tl-ink)", E2("Copago o precio sin seguro. Nada se cobró en la app.", "Copay or uninsured price. Nothing was charged in the app.")]);
+  else if (!dead && libre && c.plan) plata.push(["calendar", E2("Va en tu plan", "On your plan"), E2("Incluida", "Included"), "var(--tl-open-text)", E2("Esta visita va incluida en tu plan.", "This visit is included in your plan.")]);
   else if (!dead && libre) plata.push(["check", E2("La visita es gratis", "The visit is free"), E2("Gratis", "Free"), "var(--tl-open-text)", E2("No pagas nada por la visita.", "You pay nothing for the visit.")]);
   // 22 dic (D5) · Cerrada: lo que se le paga al negocio, con lo que el negocio dijo; nunca «pagado» sin que alguien lo diga.
   else if (done && !c.noshow && c.enPersona) { if (c.enPersona.falta > 0) { const z = reciboLocal(es, c.enPersona.como, c.negocio.nombre); plata.push([z.pagado ? "check" : "store", z.k, dinero(c.enPersona.falta), z.pagado ? "var(--tl-open-text)" : "var(--tl-ink)", c.precioPuesto ? `${z.s} ${E2(`${c.negocio.nombre} puso el precio final: ${dinero(c.total)}.`, `${c.negocio.nombre} set the final price: ${dinero(c.total)}.`)}` : z.s]); } }
@@ -389,6 +391,7 @@ export function Estado({ c, yo, es, cambio, pago = null, franja = null }: { fran
               </div>
             ))}
           </div>
+          {c.est?.dinero.recibo && (c.est.dinero.recibo.pagado > 0 || c.est.dinero.recibo.porPagar > 0) && <ReciboCita es={es} r={c.est.dinero.recibo} como={c.enPersona?.como ?? null} negocio={c.negocio.nombre} nota={false} rebaja={c.est.dinero.rebaja} />}
         </div>}
         {fijaTxt && <div data-pieza="no-cambia" className="flex items-start gap-2.5 rounded-2xl bg-ink/[.05] px-3.5 py-3"><span className="grid flex-none pt-px"><Icon name="info" size={16} color="rgba(11,14,18,.6)" /></span><span className="text-pretty text-[12.5px] font-semibold leading-[1.5] text-ink/75">{nm(fijaTxt)}</span></div>}
         {actsV.length > 0 && <div className="grid grid-cols-2 gap-2">{actsV.map(([icon, l, on]) => <div key={l} className="grid"><Button variant="secondary" size="md" icon={icon} onClick={on}>{l}</Button></div>)}</div>}

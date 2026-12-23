@@ -37,3 +37,13 @@ Mira varios tramos, cruce de medianoche, `23:59` como medianoche, días especial
 
 **Para la pantalla:** la acción `plazoDeCita(negocio, i, m, cambiar?)` (`n/[id]/acciones-cita.ts`) dice, antes de enviar, `{ hasta, abierto, abre, margen, poco, conHorario }`; sin `i` ni `m`, lo mismo para la ficha.
 `citaVista(...).plazo` trae lo mismo de una solicitud ya enviada, y `chg.hasta` hasta cuándo contesta el cambio que pidió. Pruebas: `plazo-negocio.cjs` (la cuenta) y `plazo-citas.cjs` (por el servidor).
+
+## La Ayuda y «No me atendieron» (pieza 2, 23 dic)
+| Qué | Dónde |
+|---|---|
+| Hasta cuándo contesta el negocio: 24 h de reloj (`ayuda_negocio_h`) y al menos `plazo_min_abierto_h` abierto, con tope de 7 días | `plazo_ayuda` y `help_requests.respond_by` (0598) |
+| Quién lo escribe | La base, al crear la solicitud y al ampliarla (`help_requests_plazo_nace` y `help_requests_plazo_amplia`). Ninguna pantalla ni acción lo calcula, y un cambio de horario no lo mueve |
+| Leerlo desde la app | `plazo-negocio.ts`: `AYUDA_VENCE`, `AYUDA_VENCIDA`, `AYUDA_HORAS`. Sin plazo guardado, las horas de reloj de antes |
+| «Pagaste en total», «Por pagar» y lo que se está cobrando de una cita cerrada de Auto o de Hogar | La cuenta, en `cita-recibo.ts › RECIBO_SQL` (la usan `estimados.ts`, `citas-flujo.ts` y `admin-tx.ts`); las palabras, en `pago-local.ts › reciboCitaTxt` y `montoEntrega` |
+
+Pruebas: `plazo-ayuda.cjs` y `cita-pago-total.cjs`.

@@ -102,7 +102,7 @@ const fotoDe = (uid) => sql(`insert into media (owner_kind, owner_id, url, uploa
     const a1 = cita(A.id, 'auto', dia, 8900, { k: 'diag' }); await aprobar(A, a1); bien(await paso(A, a1, 'listo'), 'listo'); bien(await accion(c, CLIENTE, [a1, 'recibi']), 'recibí');
     ok(plata(a1) === '20100|600|8900' && op(a1, `status || '|' || (local_paid is null)`) === 'done|true', '«recibí»: el mismo total final; cómo pagó queda por decir');
     const antes = plata(a1); await A.p.goto(B + `/panel/${A.id}/hoy?det=cita:${a1}`); await visto(A.p.getByText('¿CÓMO TE PAGÓ?')).waitFor({ timeout: 20000 }); await c.goto(B + `/cita/${a1}`); await c.getByText('Tu dinero').first().waitFor({ timeout: 20000 });
-    ok(/SE PAGA AL NEGOCIO/i.test(await texto(c)) && !/PAGADO/.test(await texto(c)) && /\$201/.test(await texto(c)) && plata(a1) === antes, 'leer el estimado después da lo mismo, y nadie dice «pagado» sin que el negocio lo diga');
+    ok(/PAGASTE EN TOTAL \$0 POR PAGAR \$201/.test(await texto(c)) && /todavía no anotó cómo pagaste/.test(await texto(c)) && !/PAGADO/.test(await texto(c)) && plata(a1) === antes, 'leer el estimado después da lo mismo, y nadie dice «pagado» sin que el negocio lo diga');
 
     console.log('2 · Depósito, sin aprobar y sin estimado');
     const a2 = cita(A.id, 'auto', fijo, 10000, { k: 'fijo', dep: 2000, paso: 'work' }); await extra(A, a2); bien(await paso(A, a2, 'listo'), 'listo'); bien(await paso(A, a2, 'entregado', { pago: 'card' }), 'entregado');

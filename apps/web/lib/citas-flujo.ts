@@ -6,7 +6,9 @@ import { db, tx, txAuditada, type AlGuardar } from "./db";
 import { ponerAcceso, qAcceso } from "./acceso-db";
 import { cobrarOperacion, devolverAlCancelar, soltarRetencion } from "./cobros";
 import { dineroAlNegocio, soltadaO, vistaSoltada, type Soltada, type SoltadaVista } from "./devolucion-cancelar";
+import { RECIBOS_SQL, type FilaRecibo } from "./cita-recibo";
 import { cobrarLiquidacion, conEstimado, planLiquidar } from "./estimados";
+import { montoEntrega } from "./pago-local";
 import { cerrarCita, cobrarAntesDeCerrar, depositoPendiente, finalMalo, marcarPagoLocal, type Cierre } from "./cita-cierre";
 import { aDom, abrirPropuesta, alCancelar, barrerSalidas, devolverLoCobrado, LLEGUE_ANTES_MIN, moverHora, SALIDA_SQL } from "./citas-salidas";
 import { esComoPago } from "./pago-local";
@@ -138,7 +140,9 @@ async function avisarEntrega(opId: string, numero: string) {
   const porCobrar = await qAcceso({ sistema: "estimados" },
     `select 1 from payments where operation_id = $1::bigint and kind in ('estimate', 'extra') and status = 'held' and capture_target_cents > 0 limit 1`, [opId]);
   if (porCobrar.rowCount) return;
-  await avisarCliente(numero, "cita_entregada", { num: numero, monto: { es: "lo pagas en el negocio", en: "you pay at the business" } }, { unaVez: `cita_entregada:${opId}` });
+  // 23 dic (H-1b) · «Lo pagas en el negocio» solo si debe algo; si no, lo que pasó con su dinero (lib/cita-recibo.ts).
+  const r = (await qAcceso<FilaRecibo>({ sistema: "estimados" }, RECIBOS_SQL, [[numero]])).rows[0]?.r ?? null;
+  await avisarCliente(numero, "cita_entregada", { num: numero, monto: montoEntrega(r) }, { unaVez: `cita_entregada:${opId}` });
 }
 
 /* 21 dic (Auto D-3, cambio 24c) · «Listo aprox.»: la hora en que el taller calcula entregar el carro (operations.ready_at). Solo con el carro en el taller (in, est, work, xtra) y en
