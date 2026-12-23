@@ -90,43 +90,38 @@ donde acaba esa línea. Si `pruebas/reparto-alreves.json` reparte `alreves7a` po
 
 ## Cómo entra
 
-Todo está listo en dos parches, junto a esta página, hechos sobre `main` 73d51a16:
-
-- **`ayuda-sin-notas-internas-ayuda.patch`:** las 224 líneas corregidas, en 73 artículos de `docs/ayuda` (370 líneas nuevas, 407 quitadas).
-- **`ayuda-sin-notas-internas-codigo.patch`:** el código de arriba, ya puesto en `scripts/ayuda/forma.mjs`, `guardianes/run.mjs` y
-  `pruebas/alreves/alreves7a.cjs`.
-
-**Cómo se aplica:**
+Va en un solo commit, `ayuda-sin-notas-internas.mbox`, junto a esta página. Está hecho sobre `claude/integracion` 267c39b3d (Paquete 4)
+y lleva los 62 archivos: 59 artículos de `docs/ayuda`, más `scripts/ayuda/forma.mjs`, `guardianes/run.mjs` y
+`pruebas/alreves/alreves7a.cjs`. Entra en un solo commit, como pide la regla de las subidas juntas (CC): la regla que endurece va con el
+arreglo que la deja en verde.
 
 ```sh
-git apply -3 docs/diseno/plan/ayuda-sin-notas-internas-ayuda.patch
-git apply -3 docs/diseno/plan/ayuda-sin-notas-internas-codigo.patch
-git rm docs/diseno/plan/ayuda-sin-notas-internas-*.patch   # no hacen falta después
+git am -3 docs/diseno/plan/ayuda-sin-notas-internas.mbox
+git rm docs/diseno/plan/ayuda-sin-notas-internas.mbox   # no hace falta después
+node scripts/ayuda/indexar.mjs                           # después de juntar
 ```
 
-Entra **en un solo commit**, como pide la regla de las subidas juntas (CC): la regla que endurece va con el arreglo que la deja en verde.
-
-**Qué lleva el parche de la ayuda:**
+**Qué lleva:**
 - **Los nombres de archivo:** se cambiaron por «Título» con un script, en el idioma de la línea y con el título del `# Español · English`.
-- **Lo demás:** lo reescribió Sonnet. Opus revisó cada línea contra el código y corrigió 71.
-  - Lo que corrigió: los valores puestos en lugar de `{n}` o de una clave (con «hoy» cuando se pueden cambiar), los nombres de pantalla,
-    las frases que quedaron partidas, un caso de la tabla que se había borrado y los títulos repetidos.
-- **Seis frases del cotejo de cuentas y privacidad** caen en las mismas líneas y van incluidas, para no chocar con los lotes de los dueños.
+- **Lo demás:** lo reescribió Sonnet y Opus revisó cada línea contra el código.
+- **Donde Apertura ya había cambiado la misma línea** (73431e8c5, Paquete 4), se queda la suya, que pasa la regla nueva. Solo 9 de esas
+  líneas seguían nombrando un archivo; quedan con su «Título».
+- **Cuatro frases del cotejo de cuentas y privacidad** caen en las mismas líneas y van incluidas. En notificaciones: «hasta 3 intentos en
+  total». En repartidor-cuenta: la calificación, ES y EN.
 - **Lo que no toca:**
-  - `vivienda-justa.md` ni `accesibilidad.md`: los corrigió Apertura en su carril. La versión de `vivienda-justa` de ese carril ya pasa la regla nueva.
+  - `vivienda-justa.md` ni `accesibilidad.md`.
   - La línea `_Pantallas: …_`.
-  - Las menciones a «Configuración» que no son una clave. Esas no son de las 8 clases; quedan anotadas para cada dueño.
+  - Las menciones a «Configuración» que no son una clave.
 
-**Comprobado sobre una copia de `main` con los dos parches puestos:**
-- Los dos aplican limpios sobre `main` 73d51a16. Sobre el carril de Apertura, solo falla un archivo que esa rama todavía no tiene.
+**Comprobado sobre `claude/integracion` 267c39b3d con el commit puesto:**
+- `git am -3` aplica limpio.
 - `node guardianes/run.mjs` pasa entero, sin fallos.
 - `node pruebas/alreves/alreves7a.cjs` da 47/47: los 37 de antes y los 10 nuevos.
-- `node scripts/ayuda/indexar.mjs --revisar` da 308 artículos con la forma única.
-- El indexador, corrido contra la base local en una transacción que se deshace, deja 74 cambiados y ningún error.
+- `node scripts/ayuda/indexar.mjs --revisar` da 309 artículos con la forma única, y la regla nueva no encuentra ninguna nota.
+- El indexador, corrido contra la base local en una transacción que se deshace, no da errores.
 
-**Lo recoge** Integración en el Paquete 5. Lo dejan en verde Confianza y El Compa, que llevan el indexador y la pantalla de ayuda.
-
-**Costo:** el commit es pegar dos parches, de 15 a 30 minutos con la verificación.
+**Lo recoge** Integración al final del Paquete 5, o en el 6. Lo que la regla saque de los artículos que traen los demás carriles se corrige
+en la línea; el guardián no se afloja.
 
 ## Cómo se hizo
 
