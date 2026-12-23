@@ -13,6 +13,7 @@ import { abrirSelector, dondeEstoy, elegirUbicacion, lugares, medirBorrador, ped
 
 import { tec } from "@/lib/tec";
 import { dosIdiomas } from "@/lib/dos-idiomas";
+import { fechaEn } from "@/lib/zona";
 type N = "Icon" | "Button" | "Chip" | "Tag" | "RadiusMap";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { Icon, Button, Chip, Tag, RadiusMap } = UI as unknown as Record<N, ComponentType<any>>;
@@ -216,7 +217,7 @@ export function CiudadSelector({ lang, modo, ancla, pedir, onClose, onAplicada }
 
   // ── Mi ciudad (comunidad) va aparte ──
   const myC = d.miCiudad.n;
-  const fecha = d.miCiudad.cambia ? new Date(d.miCiudad.cambia + "T12:00:00").toLocaleDateString(es ? "es-US" : "en-US", { day: "numeric", month: "short" }).replace(".", "") : null;
+  const fecha = d.miCiudad.cambia ? fechaEn(d.miCiudad.cambia, es, null, { day: "numeric", month: "short" }).replace(".", "") : null;
   const my = {
     t: E2("Esto no cambia Mi ciudad", "This doesn’t change My city"),
     s: E2(`Aquí eliges lo que ves en Negocios, Eventos y Buscar. Tus publicaciones, votos y la Tabla del Barrio siguen en ${myC}${d.sesion && fecha ? ` (puedes cambiarla el ${fecha})` : ""}.`, `Here you choose what you see in Businesses, Events and Search. Your posts, votes and Neighborhood Board stay in ${myC}${d.sesion && fecha ? ` (you can change it on ${fecha})` : ""}.`),

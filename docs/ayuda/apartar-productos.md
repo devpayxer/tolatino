@@ -5,7 +5,7 @@ Hoy › «Apartados» y su detalle. En las Tiendas la pestaña se llama **Produc
 
 ## Qué hace
 En la Tienda de un taller o de un negocio del hogar (baterías, gomas, termostatos, calentadores…) puedes **apartar** lo que
-quieres y pagarlo en la caja cuando pases. **Apartar no cobra nada.** El precio que ves es el que pagas en la caja.
+quieres y pagarlo en la caja cuando pases. **Apartar no cobra nada.** Pagas en la caja. La tienda suma el impuesto si el artículo lo lleva.
 1. Tocas **Apartar** en el artículo, eliges la **talla** o el **número** si lo tiene (una talla agotada no se puede elegir; si
    quedan 1 o 2 lo dice), eliges cuántos (1 a 3, nunca más de los que quedan en esa talla) y se suma a **Tu apartado** (se
    guarda en tu teléfono). Puedes apartar dos tallas de la misma pieza; la tarjeta dice «APARTADO: N».
@@ -96,7 +96,7 @@ en la caja) o *Envío a tu casa* (llega en los días que dice la tienda, con el 
 
 ### What it does
 In the Store of a shop or a home business (batteries, tires, thermostats, water heaters…) you can **hold** what you want and pay at the register
-when you come by. **Holding costs nothing.** The price you see is the price you pay at the register.
+when you come by. **Holding costs nothing.** Pay at the register. The store adds tax if the item is taxable.
 1. Tap **Hold** on the item, pick the **size** or **number** if it has one (a sold-out size cannot be picked; if only 1 or 2 are left, it says so),
    pick how many (1 to 3, never more than are left in that size) and it is added to **Your hold** (saved on your phone). You can hold two sizes
    of the same piece; the card says "HOLD: N".
