@@ -1,0 +1,43 @@
+// 23 dic (Hogar H-7) · Guardián casaSoloSuya: los equipos, los apuntes y los recordatorios de la casa son datos personales SIN RLS (como el vehículo): el aislamiento es el código.
+//   (1) solo lib/mi-casa.ts y lib/recordatorios-casa.ts nombran esas tablas (y los caminos del mapa de datos); toda consulta suya lleva user_id;
+//   (2) las acciones sacan a la persona de la sesión y desde la misma app; la página no enseña la casa de otra persona (404);
+//   (3) quitar no borra: apaga los recordatorios en la misma transacción, y una casa con un plan vivo no se quita;
+//   (4) la garantía del historial es la copia de la cita (operation_warranties), nunca la de hoy, y la cita se busca por la persona y la casa;
+//   (5) el barrido lee el interruptor antes de reclamar, reclama en una sentencia y manda cada aviso una vez;
+//   (6) el mapa de datos los exporta, los mueve al fusionar y los vacía al borrar la cuenta.
+// Al revés: pruebas/alreves/alrevesMiCasa.cjs. Prueba: pruebas/e2e/mi-casa.cjs.
+const G = "casaSoloSuya";
+export const NOMBRE = G;
+const MC = "apps/web/lib/mi-casa.ts", RC = "apps/web/lib/recordatorios-casa.ts", D = "apps/web/app/(app)/cuenta/casas/", AC = `${D}acciones.ts`, PG = `${D}[id]/page.tsx`, MAPA = "packages/db/mapa-de-datos.json", M0 = "packages/db/migrations/0840_mi_casa_equipos.sql";
+const T3 = /\b(home_equipment|home_services|home_reminders)\b/;
+const u = (t) => t.replace(/\s+/g, " ");
+const fn = (t, n) => { const i = t.indexOf(`export async function ${n}(`); if (i < 0) return ""; const j = t.indexOf("\nexport ", i + 1); return t.slice(i, j < 0 ? undefined : j); };
+
+export function casaSoloSuya({ readFileSync, existsSync, falla, sinComent, codigo }) {
+  for (const f of [MC, RC, AC, PG, MAPA, M0]) if (!existsSync(f)) return falla(G, f, 0, "falta una pieza de Mi casa");
+  const mc = sinComent(MC), rc = sinComent(RC), ac = sinComent(AC), pg = u(sinComent(PG));
+  for (const f of codigo.filter((x) => /^apps\/web\/(lib|app)\/.+\.tsx?$/.test(x) && x !== MC && x !== RC && !x.startsWith("apps/web/lib/datos/"))) if (T3.test(sinComent(f))) falla(G, f, 0, "los equipos, los apuntes y los recordatorios de la casa se leen y escriben solo en lib/mi-casa.ts y lib/recordatorios-casa.ts");
+  for (const [f, t] of [[MC, mc], [RC, rc]]) for (const m of t.matchAll(/`[^`]*`/g)) if ((T3.test(m[0]) || /\b(from|join|update) user_homes\b/.test(m[0])) && !/\buser_id\b/.test(m[0])) falla(G, f, 0, `una consulta a la casa sin user_id: ${u(m[0]).slice(0, 90)}`);
+  if (/delete from/.test(mc + rc)) falla(G, MC, 0, "quitar no borra: se marca removed_at");
+  // Una consulta que cambia o lee UNA fila por su id lleva además la persona en la misma condición.
+  for (const [f, t] of [[MC, mc], [RC, rc]]) for (const m of t.matchAll(/`[^`]*where (?:r\.|h\.|e\.)?id = \$1::uuid[^`]*`/g)) if (!/user_id = \$2/.test(m[0])) falla(G, f, 0, `se busca una fila por su id sin la persona: ${u(m[0]).slice(0, 90)}`);
+  const acU = u(ac);
+  if (!acU.includes("const quien = async () => ((await mismoOrigen()) ? await yo() : null);")) falla(G, AC, 0, "quién es no sale de la sesión o no se mira que venga de la misma app");
+  for (const m of ac.matchAll(/export async function (\w+)\(([^)]*)\)/g)) if (!fn(ac, m[1]).includes("await quien()")) falla(G, AC, 0, `${m[1]} no pregunta quién es`);
+  if (/\buser(Id|_id)\b/.test(ac)) falla(G, AC, 0, "una acción recibe la persona de afuera");
+  if (!pg.includes("const c = await miCasa(u.id, id); if (!c) notFound();")) falla(G, PG, 0, "la página no comprueba que la casa sea de la persona");
+  const q = u(fn(mc, "quitarCasa"));
+  if (!q.includes("return tx(async (c) => { await candado(c, userId);") || !q.includes("update home_reminders set status = 'apagado'") || !q.includes("from plan_subscriptions where home_id = $1::uuid and user_id = $2 and status in ('active', 'paused')")) falla(G, MC, 0, "quitar una casa no apaga sus recordatorios o no mira si tiene un plan vivo");
+  if (!u(fn(mc, "quitarEquipo")).includes("update home_reminders set status = 'apagado'")) falla(G, MC, 0, "quitar un equipo deja vivo su recordatorio");
+  if (/work_warranties|garantiaVigente/.test(mc) || !mc.includes("left join operation_warranties w on w.operation_id = o.id")) falla(G, MC, 0, "la garantía del historial no es la copia que guardó la cita");
+  if (!mc.includes("where o.user_id = $1 and o.kind = 'appointment' and o.details->>'rubro' = 'hogar' and o.details#>>'{casa,id}' = $2")) falla(G, MC, 0, "el historial no se busca por la persona y su casa");
+  const b = u(fn(rc, "barrerRecordatoriosCasa")), i = b.indexOf('if ((await valor("casa_recordatorios")) !== 1) return 0;'), j = b.indexOf("update home_reminders x set notified_cycle = x.cycle");
+  if (i < 0 || j < 0 || i > j || !b.includes("for update of r skip locked") || !b.includes("unaVez: `casa_rec:${x.id}:${x.ciclo}:")) falla(G, RC, 0, "el barrido no lee el interruptor antes de reclamar, no reclama en una sentencia o puede avisar dos veces");
+  for (const n of ["yaLoHice", "aplazar"]) if (!fn(rc, n).includes("cycle = $3")) falla(G, RC, 0, `${n} no comprueba el ciclo que la persona vio`);
+  const mapa = JSON.parse(readFileSync(MAPA, "utf8")), txt = JSON.stringify(mapa);
+  for (const t of ["home_equipment", "home_services", "home_reminders"]) {
+    const m = new RegExp(`"${t}":\\{"reglas":\\[(\\{.*?\\})\\]\\}`).exec(txt), r = m ? JSON.parse(m[1]) : null;
+    if (!r || r.col !== "user_id" || r.accion !== "vaciar" || r.fusion !== "mover" || !r.exporta || !r.set?.removed_at) falla(G, MAPA, 0, `${t} no se exporta, no se mueve al fusionar o no se vacía al borrar la cuenta`);
+  }
+  if ((u(readFileSync(M0, "utf8")).match(/foreign key \(home_id, user_id\) references user_homes \(id, user_id\)/g) ?? []).length !== 2) falla(G, M0, 0, "la base deja colgar un equipo o un apunte de la casa de otra persona");
+}

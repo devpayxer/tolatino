@@ -2,7 +2,8 @@
 // Solo textos (sin base). Lo que pasa de verdad en la base y en el servidor: pruebas/e2e/hogar-confianza.cjs.
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), { execSync } = require('child_process');
-const R = ENT.RAIZ;
+const LOTE = require('../lib/guardian-lote.cjs');
+const R = ENT.RAIZ, SOLO_TEXTOS = !!process.env.ALREVES_SOLO_TEXTOS;
 const V = 'declaradoNoEsVerificado', C = 'garantiaCongelada', S = 'reporteSeguridadPrivado', M = 'packages/db/migrations/';
 const CF = 'apps/web/lib/confianza.ts', AH = 'apps/web/app/admin/acciones-confianza-hogar.ts', SG = 'apps/web/lib/seguridad-cita.ts', D = 'apps/web/app/(app)/cita/[num]/';
 const casos = [
@@ -33,16 +34,18 @@ const casos = [
   [V, CF, 'const NUMERO = ', '// el número\nconst NUMERO = ', false], // control: un comentario
 ];
 let bien = 0;
+if (!SOLO_TEXTOS) LOTE.preparar(casos.map((c) => c[0]), R); // un proceso por guardián, con el árbol limpio
 for (const [g, f, a, b, debeCaer = true] of casos) {
   const ruta = `${R}/${f}`, orig = fs.readFileSync(ruta, 'utf8');
   if (!orig.includes(a)) { console.log(`  ✗ ${g}: no encontré el texto a cambiar en ${f}: ${a.slice(0, 60)}`); continue; }
   fs.writeFileSync(ruta, orig.replace(a, () => b));
   let falla = false, out = '';
-  try { execSync(`node guardianes/run.mjs --solo ${g}`, { cwd: R, stdio: 'pipe' }); } catch (e) { falla = true; out = String(e.stderr).split('\n').find((l) => l.includes('[')) || ''; }
+  try { if (SOLO_TEXTOS) execSync(`node guardianes/run.mjs --solo ${g}`, { cwd: R, stdio: 'pipe' }); else LOTE.correrGuardian(g, R); } catch (e) { falla = true; out = String(e.stderr).split('\n').find((l) => l.includes('[')) || ''; }
   fs.writeFileSync(ruta, orig);
   const ok = falla === debeCaer && (!falla || out.includes(g));
   console.log(`  ${ok ? '✓' : '✗'} ${g} ${debeCaer ? 'al revés' : 'no cae (control)'} (${f.split('/').pop()}: ${b.slice(0, 40).replace(/\n/g, ' ')})${out ? ' → ' + out.trim().slice(0, 130) : ''}`); if (ok) bien++;
 }
+LOTE.cerrar();
 const limpio = require('../lib/alreves-fin.cjs')(R);
 console.log(`${bien}/${casos.length} casos como se esperaba · guardianes limpios después: ${limpio ? 'sí' : 'NO'}`);
 process.exit(bien === casos.length && limpio ? 0 : 1);

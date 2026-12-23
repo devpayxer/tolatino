@@ -35,7 +35,7 @@ function garantiaBloques(c: Ctx): Bloque[] {
   const guarda = (meses: number | null, msg: string) => c.run(() => garantiaPoner(d.id, { sub, meses, cubre: v.cubre, noCubre: v.noCubre }), msg);
   return [
     { type: "group", k: E2("GARANTÍA DE TU TRABAJO", "YOUR WORK WARRANTY"), first: true },
-    ...(subs.length ? [{ type: "chips", k: E2("PARA QUÉ TRABAJO", "FOR WHICH WORK"), help: E2("La de un trabajo manda sobre la de todos.", "The one for a specific job overrides the general one."),
+    ...(subs.length ? [{ type: "chips", k: E2("PARA QUÉ TRABAJO", "FOR WHICH WORK"), help: E2("La específica manda", "The specific one wins"),
       items: [{ id: null as string | null, t: { es: "Todo lo que hago", en: "Everything I do" } }, ...subs].map((s) => ({ l: `${bi(c, s.t)}${tiene(s.id) ? " ✓" : ""}`, v: s.id === sub ? "selected" : "filter", onClick: () => c.setUi({ confSub: s.id }) })) } as Bloque] : []),
     ...(sub && !hoy ? [{ type: "note", tone: "info", icon: "info", t: general ? E2(`Hoy vale la de todos tus trabajos: ${mesesTexto(general.meses).es.toLowerCase()}.`, `Today your general one applies: ${mesesTexto(general.meses).en.toLowerCase()}.`) : E2("Este trabajo todavía no tiene garantía escrita.", "This job has no written warranty yet.") } as Bloque] : []),
     { type: "chips", k: E2("CUÁNTO DURA", "HOW LONG IT LASTS"), items: MESES_GARANTIA.map((n) => ({ l: bi(c, mesesTexto(n)), v: v.meses === n ? "selected" : "filter", onClick: d.soloVer ? undefined : () => F.set({ meses: n }) })) },

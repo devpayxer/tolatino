@@ -21,14 +21,15 @@ llena sola con lo que se hace en ella, y cada equipo trae sus fechas. De Angi no
 | 6 | Cada cuánto se recuerda cada cosa es dato (tabla), no código, y siempre lo confirma la persona: nada se crea solo |
 | 7 | Quitar no borra: apaga sus recordatorios en la misma transacción. Topes: 10 casas, 40 equipos y 300 apuntes por casa |
 | 8 | Al borrar la cuenta se vacían las notas y se apagan los recordatorios; se exporta todo; al fusionar cuentas, se mueve |
-| 9 | Recordatorios y garantías se apagan en Mi cuenta › Avisos, como los del vehículo |
+| 9 | Los recordatorios se apagan en Mi cuenta › Avisos, como los del vehículo |
 
 ## Base
 | Migración | Qué |
 |---|---|
 | 0840 | `home_equipment_kinds` (tipos y cada cuánto se revisan, ES/EN) · `home_equipment` · `home_services` («Lo hice yo», con costo y equipo opcionales) |
 | 0841 | `home_reminders` (como `vehicle_reminders`, sin millas) y su interruptor de avisos |
-| 0842 | Índice para el historial por casa, creado sin bloquear `operations` |
+
+El historial no pide índice nuevo: se busca dentro de las citas de la persona (`operations_user_idx`), que son pocas.
 
 ## Archivos
 Míos y nuevos: `lib/mi-casa.ts`, `lib/recordatorios-casa.ts`, `cuenta/casas/**`, `pruebas/e2e/mi-casa*.cjs`, guardián `casaSoloSuya` con su «al revés», ayuda ES/EN.

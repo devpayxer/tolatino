@@ -13,7 +13,7 @@ const entrar = async (p, tel) => { await p.goto(B + '/entrar'); sql(`delete from
 const espera = async (f, ms = 12000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await f()) return true; await new Promise((r) => setTimeout(r, 200)); } return false; };
 const texto = async (p) => (await p.innerText('body')).replace(/\s+/g, ' ');
 const contiene = (p, t) => espera(async () => (await texto(p)).includes(t));
-const limpia = () => sql(`delete from business_declarations where business_id = '${NEG}'; delete from work_warranties where business_id = '${NEG}'; delete from audit_entries where target_id = '${NEG}' and action like 'confianza.%'`);
+const limpia = () => sql(`delete from business_declarations where business_id = '${NEG}'; delete from work_warranties where business_id = '${NEG}'`);
 const DISP = [['tel', { viewport: { width: 393, height: 852 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }], ['esc', { viewport: { width: 1280, height: 900 }, deviceScaleFactor: 2 }]];
 
 (async () => {
@@ -21,7 +21,7 @@ const DISP = [['tel', { viewport: { width: 393, height: 852 }, deviceScaleFactor
   try {
     sql(`update businesses set subcategory_ids = array['NEG-HOGAR-02','NEG-HOGAR-01','NEG-HOGAR-03'] where id = '${NEG}'`);
     for (const [d, o] of DISP) {
-      limpia();
+      limpia(); const desde = sql('select coalesce(max(id), 0) from audit_entries'); // la auditoría solo se agrega: se cuenta desde aquí
       const ctx = await nav.newContext(o), p = await ctx.newPage(); const foto = (n) => p.screenshot({ path: path.join(CAP, `confianza-${d}-${n}.png`), fullPage: true });
       await entrar(p, DUENO);
       await p.goto(`${B}/panel/${NEG}`); ok(await contiene(p, 'Falta tu garantía'), `${d}: Tu página dice que falta la garantía`);
@@ -33,7 +33,7 @@ const DISP = [['tel', { viewport: { width: 393, height: 852 }, deviceScaleFactor
       await p.getByText('Declarar que lo tengo', { exact: true }).click(); ok(await contiene(p, 'DECLARADA POR TI') && await contiene(p, 'Sale en tu página hasta el 31 dic 2030'), `${d}: el seguro sale como declarado, con su fecha`);
       ok(!(await texto(p)).includes('VERIFICADA'), `${d}: nada dice «verificada»`); await foto('2-declarado');
       ok(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), `${d}: nada se sale del ancho`);
-      ok(sql(`select count(*) from audit_entries where target_id = '${NEG}' and action in ('confianza.garantia','confianza.declarar')`) === '2', `${d}: cada cambio deja su línea de auditoría`);
+      ok(sql(`select count(*) from audit_entries where id > ${desde} and target_id = '${NEG}' and action in ('confianza.garantia','confianza.declarar')`) === '2', `${d}: cada cambio deja su línea de auditoría`);
       await ctx.addCookies([{ name: 'tl_lang', value: 'en', url: B }]); await p.reload();
       if (await contiene(p, 'YOUR WORK WARRANTY')) { ok(!/GARANTÍA|DECLARA /.test(await texto(p)), `${d}: en inglés, todo en inglés`); await foto('3-en'); } else throw new Error('ASSERT no cambió a inglés');
       await ctx.close();
