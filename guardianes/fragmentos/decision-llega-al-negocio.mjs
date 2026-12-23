@@ -16,7 +16,7 @@ export function decisionLlegaAlNegocio({ readFileSync, existsSync, falla, sinCom
   const sop = trozo("export async function decidirSop(", "class NoReponer"), rep = trozo("export async function reponerSop(", "export async function decidirRep(");
   if (!aviso.includes('await avisarNegocio(h.biz, "biz_ayuda_decidida",') || !aviso.includes("unaVez: `sop_decidido:${caso}`") || !aviso.includes("href: enPanel(h.biz, h.k, h.num)")) falla(G, AC, 0, "el aviso de la decisión no va al negocio, una vez y con su enlace");
   if (/join users|first_name|cliente:|motivo:|mensaje/.test(aviso)) falla(G, AC, 0, "el aviso al negocio lleva datos del cliente o lo que se le escribió");
-  if (!sop.includes('if ("decision" in r && r.decision) await avisarDecisionAlNegocio(id, r.caso, r.decision)')) falla(G, AC, 0, "decidirSop no avisa la decisión al negocio");
+  if (!sop.includes('if ("decision" in r && r.decision) await avisarDecisionAlNegocio(id, r.caso, { decision: r.decision })')) falla(G, AC, 0, "decidirSop no avisa la decisión al negocio");
   if ((sop.match(/return \{ ok: true as const, decision, mensaje:/g) ?? []).length !== 3) falla(G, AC, 0, "una salida de decidirSop resuelve sin decir la decisión (el negocio no se entera)");
   if ((sop.match(/\? null\b/g) ?? []).length !== 1 || !sop.includes(": a.cancelada ? null")) falla(G, AC, 0, "solo la cita cancelada (que ya tiene su aviso) va sin decisión");
   if (!rep.includes("await avisarDecisionAlNegocio(id, r.ayuda,")) falla(G, AC, 0, "reponerSop no avisa la decisión al negocio");
