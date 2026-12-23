@@ -38,9 +38,11 @@ qué incluye (luz, agua, internet, amueblado) y si aceptan mascotas. **Ver una p
 ## FAQ
 - **¿Me piden seguro social?** La página dice si lo piden. To'Latino nunca te lo pide (ver `privacidad-de-tus-datos-en-visitas`).
 - **¿Puedo rentar con ITIN?** Busca «Con ITIN» o «Sin seguro social»: aceptan ITIN, pasaporte o carta del trabajo.
-- **¿El depósito puede ser cualquier cantidad?** En To'Latino no pasa de 2 meses de renta.
-- **¿La cuota estimada es lo que voy a pagar?** No exactamente: es un estimado con una tasa de referencia, impuestos y seguro; el
-  prestamista te da la cifra real.
+- **¿El depósito puede ser cualquier cantidad?** En una vivienda, no: el máximo lo pone el estado o la ciudad (en Pennsylvania, 2 meses de renta el primer año) y la app no deja publicar más.
+- **¿Me pueden cobrar por mi animal de servicio o de apoyo?** No: no es una mascota, y no lleva depósito ni cuota de mascota.
+- **¿La cuota estimada es lo que voy a pagar?** No exactamente: es un estimado. En la hoja de la casa la ves abierta (préstamo, impuesto a la propiedad, seguro,
+  seguro hipotecario y asociación), con la fecha y la fuente de la tasa, y puedes mover el enganche, la tasa y el plazo. El prestamista te da la cifra real.
+- **¿Por qué esta casa no tiene cuota?** Hoy no tenemos una tasa al día para ese tipo de propiedad o los costos de ese estado; no la inventamos.
 - **¿Por qué no veo la dirección del cuarto?** Para cuidar a quien lo renta en su casa: te llega al confirmar.
 
 ## English
@@ -81,7 +83,9 @@ data is deleted) are today's: To'Latino sets them in its Settings and the screen
 - **Do they ask me for a Social Security number?** The page says whether they ask for it. To'Latino never asks you for it (see
   `privacidad-de-tus-datos-en-visitas`).
 - **Can I rent with an ITIN?** Search «With ITIN» or «No Social Security number»: they accept an ITIN, a passport or a letter from work.
-- **Can the deposit be any amount?** On To'Latino it doesn't go over 2 months of rent.
-- **Is the estimated payment what I will pay?** Not exactly: it is an estimate with a reference rate, taxes and insurance; the lender gives you the
-  real figure.
+- **Can the deposit be any amount?** On a home, no: the state or city sets the maximum (in Pennsylvania, 2 months of rent the first year) and the app does not allow posting more.
+- **Can they charge me for my service or support animal?** No: it is not a pet, and there is no pet deposit or fee.
+- **Is the estimated payment what I will pay?** Not exactly: it is an estimate. On the home's sheet you see it broken down (loan, property tax, insurance, mortgage insurance
+  and HOA dues), with the date and source of the rate, and you can move the down payment, the rate and the term. The lender gives you the real figure.
+- **Why does this house have no payment?** Today we do not have a current rate for that kind of property or that state's costs; we do not make it up.
 - **Why don't I see the address of the room?** To protect whoever rents it in their home: it reaches you when they confirm.

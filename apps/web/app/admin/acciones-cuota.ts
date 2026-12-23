@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { auditar, staff } from "@/lib/admin";
 import { HOY_ADMIN } from "@/lib/admin-cuota";
 import { tx } from "@/lib/db";
+import { enteroDe, leerPorcentaje } from "@/lib/dinero-comun";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { ESTADOS } from "@/lib/estados";
 import { idioma } from "@/lib/idioma";
@@ -13,8 +14,8 @@ import type { ResAdm } from "./acciones-colas";
 
 const no = (mensaje: string): ResAdm => ({ ok: false, mensaje });
 const limpio = (m: unknown, max: number) => (typeof m === "string" ? m.replace(/[\u0000-\u001F\u007F]/g, " ").replace(/\s+/g, " ").trim().slice(0, max) : "");
-/* «7.15» o «7.15 %» → 715 puntos base; vacío o raro → NaN (nunca 0 por accidente). */
-const bp = (x: unknown) => { const m = /^(\d{1,2}(?:[.,]\d{1,2})?)\s*%?$/.exec(typeof x === "string" ? x.trim() : ""); return m ? Math.round(Number(m[1]!.replace(",", ".")) * 100) : NaN; };
+/* «7.15» o «7.15 %» → 715 puntos base, con el lector de toda la app; vacío o raro → NaN (nunca 0 por accidente). */
+const bp = (x: unknown) => { const l = typeof x === "string" ? leerPorcentaje(x.replace(/\s*%$/, "")) : null; return l?.ok ? Math.round(l.v * 100) : NaN; };
 export type CuotaIn = { que: "tasa"; loan: string; tasa: string; anos: string; mi: string; desde: string; fuente: string; url: string } | { que: "costos"; st: string; tax: string; ins: string; desde: string; fuente: string; url: string };
 
 export async function cuotaPoner(x: CuotaIn, motivo: string): Promise<ResAdm> {
@@ -33,7 +34,7 @@ export async function cuotaPoner(x: CuotaIn, motivo: string): Promise<ResAdm> {
     // D4 · Las cuotas guardadas se rehacen en el próximo barrido (lib/inmuebles.ts, rehacerCuotas); la ficha ya sale con la referencia nueva.
     const rehacer = (st: string | null) => c.query(`update inm_settings s set derived_on = null from cities ci where ci.id = s.city_id and s.derived_on is not null and ($1::text is null or ci.state = $1)`, [st]);
     if (x.que === "tasa") {
-      const t = bp(x.tasa), mi = bp(x.mi), anos = /^\d{1,2}$/.test(String(x.anos).trim()) ? Number(x.anos) : NaN;
+      const t = bp(x.tasa), mi = bp(x.mi), anos = enteroDe(x.anos);
       if (!["casa", "movil", "multi"].includes(x.loan)) return E2("Elige el tipo de préstamo.", "Pick the loan type.");
       if (!(t >= 50 && t <= 3000)) return E2("La tasa va de 0.5 a 30 %.", "The rate goes from 0.5 to 30%.");
       if (!(anos >= 5 && anos <= 40)) return E2("El plazo va de 5 a 40 años.", "The term goes from 5 to 40 years.");

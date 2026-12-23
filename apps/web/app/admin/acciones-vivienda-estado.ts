@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { auditar, staff } from "@/lib/admin";
 import { HOY_ADMIN } from "@/lib/admin-cuota";
 import { tx } from "@/lib/db";
+import { leerDecimal, numeroDe } from "@/lib/dinero-comun";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { ESTADOS } from "@/lib/estados";
 import { idioma } from "@/lib/idioma";
@@ -28,7 +29,7 @@ export async function reglaViviendaPoner(x: ReglaIn, motivo: string): Promise<Re
   if (url && !/^https:\/\/[^\s"'<>]+\.[^\s"'<>]+$/.test(url)) return no(E2("El enlace empieza con https://.", "The link starts with https://."));
   if (!diaReal(desde)) return no(E2("La fecha va así: 2026-12-17.", "The date goes like this: 2026-12-17."));
   let num: number | null = null;
-  const n = /^\d{1,3}([.,]\d{1,2})?$/.test(String(x.num ?? "").trim()) ? Number(String(x.num).trim().replace(",", ".")) : NaN;
+  const n = numeroDe(x.num, (t) => leerDecimal(t, { decimales: x.topic === "deposit" ? 1 : x.topic === "app_fee" ? 2 : 0 })); // el tope del depósito se guarda en décimas de mes
   if (x.topic === "deposit" && x.mode === "cap") { num = Math.round(n * 10); if (!(num >= 5 && num <= 60)) return no(E2("El tope va de medio mes a 6 meses de renta.", "The cap goes from half a month to 6 months of rent.")); }
   if (x.topic === "app_fee" && x.mode === "cap") { num = Math.round(n * 100); if (!(num >= 100 && num <= 50000)) return no(E2("El tope va de $1 a $500.", "The cap goes from $1 to $500.")); }
   if (x.topic === "senior") { num = n; if (num !== 62 && num !== 55) return no(E2("La edad es 62 o 55.", "The age is 62 or 55.")); }

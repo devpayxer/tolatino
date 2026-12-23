@@ -53,11 +53,16 @@ const VISTAS = [['tel', { width: 390, height: 844 }], ['pc', { width: 1360, heig
       await tocar(p.getByRole('button', { name: 'No, dejarla' })); await p.waitForTimeout(700); ok(st() === 'available', 'decir que no la deja a la venta');
       await p.goto(`${B}/panel/${VEN}/vendes/propiedades?det=inm:${casa}`); await (await vis(p.getByLabel('ASOCIACIÓN DE VECINOS AL MES · OPCIONAL'))).fill(n === 'tel' ? '120' : '0'); await tocar(p.getByRole('button', { name: 'Guardar', exact: true }));
       ok(await espera(() => sql(`select hoa_cents from property_listings where item_id = ${casa}`) === (n === 'tel' ? '12000' : '0')), 'la asociación se guarda (y 0 es «no tiene»)');
-      await p.goto(`${B}/panel/${REN}/vendes/propiedades?det=inm:new`); await (await vis(p.getByLabel('RENTA AL MES'))).fill('1000');
+      await p.goto(`${B}/panel/${REN}/vendes/propiedades?det=inm:new`); await (await vis(p.getByLabel('RENTA AL MES'))).fill('1.000');
+      ok(/¿1\.000 es 1 o 1,000\?/.test(await texto(p)), 'lo que se puede leer de dos maneras se pregunta'); await p.screenshot({ path: `${OUT}br1f-monto-${n}.png` });
+      await (await vis(p.getByLabel('RENTA AL MES'))).fill('1,000'); ok(/Se lee \$1,000/.test(await texto(p)), 'y debajo se ve lo que se leyó');
       ok(/Donde estás, hasta 2 meses de renta: \$2,000/.test(await texto(p)), 'el tope es el de su estado');
       await tocar(p.getByRole('button', { name: 'Último mes', exact: true })); await tocar(p.getByRole('button', { name: 'Depósito de mascota', exact: true }));
       ok(/OTRO PAGO 2/.test(await texto(p)) && /Por un animal de servicio o de apoyo no se cobra/.test(await texto(p)) && /Cuenta para el tope del depósito/.test(await texto(p)), 'caben varios pagos, cuáles cuentan para el tope y que por un animal de servicio no se cobra');
       await (await vis(p.getByLabel('OTRO PAGO 1 · QUÉ ES'))).scrollIntoViewIfNeeded(); await p.screenshot({ path: `${OUT}br1f-pagos-${n}.png` });
+      const una = sql(`select pl.item_id || ':' || pl.rent_cents from property_listings pl join items i on i.id = pl.item_id where pl.business_id = '${REN}' and pl.kind = 'apto' and pl.status = 'available' and i.removed_at is null order by i.id limit 1`).split(':'), rentaDe = () => sql(`select rent_cents from property_listings where item_id = ${una[0]}`);
+      await p.goto(`${B}/panel/${REN}/vendes/propiedades?det=inm:${una[0]}`); await (await vis(p.getByLabel('RENTA AL MES'))).fill(String(Number(una[1]) / 10)); await tocar(p.getByRole('button', { name: 'Guardar', exact: true }));
+      await vis(p.getByText(/Este precio cambia diez veces o más/)); await p.screenshot({ path: `${OUT}br1f-diez-${n}.png` }); await tocar(p.getByRole('button', { name: 'Corregir' })); ok(rentaDe() === una[1], 'diez veces más se confirma, y corregir no guarda nada');
       await p.goto(`${B}/panel/${REN}/vendes/herramienta`); await vis(p.getByText('LAS PROPIEDADES NUEVAS EMPIEZAN CON')); ok(/\d+ de \d+ ya puestas? lo tiene/.test(await texto(p)), 'lo de las nuevas va aparte y dice cuántas ya lo tienen'); await p.screenshot({ path: `${OUT}br1f-herramienta-${n}.png`, fullPage: true });
       await cx.close();
     }

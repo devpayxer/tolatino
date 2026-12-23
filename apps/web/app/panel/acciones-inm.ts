@@ -5,6 +5,7 @@
    y los filtros de Buscar recalculados en la misma transacción. Nada se cobra: ver es gratis. */
 import { mismoOrigen } from "@/lib/cuenta";
 import { tx } from "@/lib/db";
+import type { CambioPrecio } from "@/lib/dinero-comun";
 import { cambiarEstadoPropiedad, guardarHerramientaInm, guardarPropiedad, recalcularFiltrosInm, type InmIn, type PropIn } from "@/lib/inmuebles";
 import { accesoPanel } from "@/lib/panel";
 import { avisarRetiradas } from "@/lib/visitas-inm";
@@ -16,13 +17,13 @@ const auditoria = `insert into audit_entries (actor_kind, actor_id, action, targ
 /* Al crear una propiedad, la fila de Tu herramienta nace con lo que dice la página (los filtros se derivan desde ese momento). */
 const conFila = `insert into inm_settings (business_id, city_id) select id, city_id from businesses where id = $1 on conflict (business_id) do nothing`;
 
-export async function inmGuardar(negocio: string, itemId: string, p: PropIn): Promise<Res & { id?: string }> {
+export async function inmGuardar(negocio: string, itemId: string, p: PropIn, confirmado: unknown = null): Promise<Res & { id?: string; confirma?: CambioPrecio[] }> {
   if (!(await mismoOrigen())) return SIN_ACCESO;
   const a = typeof negocio === "string" ? await accesoPanel(negocio, "cat") : null;
   if (!a || typeof itemId !== "string") return SIN_ACCESO;
   return tx(async (c) => {
-    const r = await guardarPropiedad(c, a.negocio.id, itemId, p, a.yo.id);
-    if (!r.ok) return no(r.es, r.en);
+    const r = await guardarPropiedad(c, a.negocio.id, itemId, p, a.yo.id, confirmado);
+    if (!r.ok) return { ...no(r.es, r.en), ...(r.confirma ? { confirma: r.confirma } : {}) };
     await c.query(auditoria, [a.yo.id, itemId === "new" ? "inm.propiedad.crear" : "inm.propiedad.editar", a.negocio.id, a.negocio.city_id,
       JSON.stringify({ propiedad: String(p?.name?.es ?? "").slice(0, 60), item: r.id })]);
     await c.query(conFila, [a.negocio.id]);

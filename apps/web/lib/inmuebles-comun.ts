@@ -173,3 +173,7 @@ export function resumenAdminInm(h: HerrInm) {
   const R = vivas(h).filter((p) => p.deal === "renta");
   return `${R.length} disponibles · ${R.length && R.every((p) => !p.ssnReq) ? "sin seguro social" : "piden seguro social"}`;
 }
+
+/* Los límites de cada campo de una propiedad, en lo que se escribe (dólares enteros; pies²). Los mismos en el panel (cajaDinero) y en el servidor (guardarPropiedad). */
+export const LIM_INM = { renta: { cero: false, min: 5, max: 100000 }, precio: { cero: false, min: 1000, max: 20000000 }, deposito: { cero: true, max: 1200000 }, solicitud: { cero: true, max: 500 },
+  pago: { cero: false, max: 100000 }, asociacion: { cero: true, max: 5000 }, pies: { min: 20, max: 2000000 } } as const;

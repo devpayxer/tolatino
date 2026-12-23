@@ -52,6 +52,16 @@ const FUENTE = 'Prueba br1 mudanza';
     ok((await A.inmHerramienta(PA, { deposito: { item: a.id, cents: 80000 } })).ok && (await A.inmHerramienta(PA, { renta: { item: a.id, cents: 97500 } })).ok, 'bajando primero el depósito, sí');
     igual((await pl(a.id)).mov, 97500 + 80000 + 4000 + 115000, 'y «Para mudarte» se rehace');
 
+    console.log('3b · Lo escrito se lee igual que en toda la app');
+    const t1 = await A.inmGuardar(PA, 'new', casa({ rent: '1,250', dep: '$1,250', appFee: '0', sqft: '1,100', fees: [pago('Limpieza', '100')] }));
+    igual(await pl(t1.id).then((x) => [x.rent, x.dep, x.mov]), [125000, 125000, 260000], '«1,250» son $1,250, no $1.25 ni $125,000');
+    for (const [r, m] of [['1.250', 'puede ser 1.25 o 1250: se pregunta'], ['1250.50', 'los centavos se dicen, no se redondean'], ['-1000', 'un signo'], ['mil', 'letras'], ['', 'vacío'], ['0', 'cero'], ['200000', 'más del límite']]) noOk(await A.inmGuardar(PA, 'new', casa({ rent: r })), `renta «${r}»: ${m}`);
+    noOk(await A.inmGuardar(PA, 'new', casa({ dep: '12,50.0' })), 'un depósito que no se entiende'); noOk(await A.inmGuardar(PA, 'new', casa({ fees: [pago('Limpieza', '1.500')] })), 'un pago aparte que no se entiende'); noOk(await A.inmGuardar(PA, 'new', casa({ sqft: '1.100' })), 'pies cuadrados que no se entienden');
+    const diez = casa({ rent: '12500', dep: '0', fees: [] }), q = await A.inmGuardar(PA, t1.id, diez);
+    ok(q.ok === false && q.confirma?.length === 1 && q.confirma[0].antes === 125000 && q.confirma[0].ahora === 1250000 && (await pl(t1.id)).rent === 125000, 'diez veces la renta: pide confirmar con el antes y el después, y no guarda');
+    noOk(await A.inmGuardar(PA, t1.id, diez, [{ campo: 'renta', antes: 125000, ahora: 999900 }]), 'una confirmación de otro precio no vale');
+    ok((await A.inmGuardar(PA, t1.id, diez, q.confirma)).ok && (await pl(t1.id)).rent === 1250000, 'confirmado ese cambio, se guarda');
+
     console.log('4 · Lo de cada propiedad');
     const con = await A.inmGuardar(PA, 'new', casa({ pets: true, ssnReq: true, utilities: ['gas'] }));
     for (const x of [{ pets: true }, { pets: false }, { sinSsn: false }, { sinSsn: true }, { util: true }, { util: false }, { mueble: true }, { mueble: false }]) ok((await A.inmHerramienta(PA, x)).ok, `tocar «las nuevas»: ${JSON.stringify(x)}`);

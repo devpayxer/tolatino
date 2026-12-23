@@ -4,6 +4,7 @@
    Catálogo › Permisos por estado. */
 import { PanelBloques, type PanelBloqueT as Bloque, type PanelFila as Fila } from "@tolatino/ui";
 import { useState, type ReactNode } from "react";
+import { cajaCantidad } from "@/lib/dinero-comun";
 import type { CuotaAdmin } from "@/lib/admin-cuota";
 import type { Prestamo } from "@/lib/cuota-casa";
 import { ESTADOS, estadoNombre } from "@/lib/estados";
@@ -21,16 +22,17 @@ export function CatalogoCuota({ d, desk, setConf, setToast, historial }: { d: Cu
   const abrir = (x: CuotaIn) => (d.admin ? setEd(x) : setToast(E2("Solo un Admin cambia la referencia de la cuota.", "Only an Admin changes the payment reference.")));
 
   if (ed) {
-    const pon = (x: Record<string, string>) => setEd({ ...ed, ...x } as CuotaIn), campo = (k: string, val: string, f: string, o: Record<string, unknown> = {}): Bloque => ({ type: "field", k, val, onChange: (v: string) => pon({ [f]: v }), max: 6, im: "decimal", ...o } as Bloque);
+    const pon = (x: Record<string, string>) => setEd({ ...ed, ...x } as CuotaIn), campo = (k: string, val: string, f: string, o: Record<string, unknown> = {}): Bloque => ({ type: "field", k, val, onChange: (v: string) => pon({ [f]: v }), max: 6, ...o } as Bloque),
+      num = (k: string, val: string, f: string, o: { min?: number; max: number; decimales?: number; suf?: string; ph?: string; help?: string }): Bloque => cajaCantidad(E2, { k, val, suf: "%", ...o, onChange: (v: string) => pon({ [f]: v }) });
     const tasa = ed.que === "tasa", lleno = tasa ? ed.tasa && ed.anos && ed.mi : ed.st.length === 2 && ESTADOS[ed.st] && ed.tax && ed.ins;
     return <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 820 }}><PanelBloques bloques={[
       { type: "head", eye: tasa ? E2("TASA DE REFERENCIA", "REFERENCE RATE") : E2("IMPUESTO Y SEGURO", "TAX AND INSURANCE"), t: tasa ? loanL(ed.loan as Prestamo) : ESTADOS[ed.st] ? est(ed.st) : E2("Un estado", "A state"),
         s: tasa ? E2("Vale 30 días desde su fecha. Si nadie la renueva, la cuota deja de salir.", "Good for 30 days from its date. If no one renews it, the payment stops showing.") : E2("Lo que se paga al año, como parte del precio de la casa.", "What is paid per year, as a share of the home price."), onBack: () => setEd(null) },
-      ...(tasa ? [campo(E2("TASA AL AÑO (%)", "YEARLY RATE (%)"), ed.tasa, "tasa", { ph: "7.15" }), campo(E2("PLAZO (AÑOS)", "TERM (YEARS)"), ed.anos, "anos", { ph: "30", im: "numeric", max: 2 }),
-        campo(E2("SEGURO HIPOTECARIO AL AÑO (%)", "MORTGAGE INSURANCE PER YEAR (%)"), ed.mi, "mi", { ph: "0.60", help: E2("Se suma solo con menos del 20 % de enganche.", "Added only with less than 20% down.") })]
-        : [campo(E2("ESTADO (DOS LETRAS)", "STATE (TWO LETTERS)"), ed.st, "st", { max: 2, im: undefined, ph: "PA", onChange: (v: string) => pon({ st: v.replace(/[^A-Za-z]/g, "").toUpperCase() }) }), campo(E2("IMPUESTO A LA PROPIEDAD AL AÑO (%)", "PROPERTY TAX PER YEAR (%)"), ed.tax, "tax"), campo(E2("SEGURO DE LA CASA AL AÑO (%)", "HOME INSURANCE PER YEAR (%)"), ed.ins, "ins")]),
+      ...(tasa ? [num(E2("TASA AL AÑO (%)", "YEARLY RATE (%)"), ed.tasa, "tasa", { ph: "7.15", min: 0.5, max: 30 }), num(E2("PLAZO (AÑOS)", "TERM (YEARS)"), ed.anos, "anos", { ph: "30", min: 5, max: 40, decimales: 0, suf: E2("años", "years") }),
+        num(E2("SEGURO HIPOTECARIO AL AÑO (%)", "MORTGAGE INSURANCE PER YEAR (%)"), ed.mi, "mi", { ph: "0.60", min: 0, max: 5, help: E2("Se suma solo con menos del 20 % de enganche.", "Added only with less than 20% down.") })]
+        : [campo(E2("ESTADO (DOS LETRAS)", "STATE (TWO LETTERS)"), ed.st, "st", { max: 2, ph: "PA", onChange: (v: string) => pon({ st: v.replace(/[^A-Za-z]/g, "").toUpperCase() }) }), num(E2("IMPUESTO A LA PROPIEDAD AL AÑO (%)", "PROPERTY TAX PER YEAR (%)"), ed.tax, "tax", { min: 0, max: 6 }), num(E2("SEGURO DE LA CASA AL AÑO (%)", "HOME INSURANCE PER YEAR (%)"), ed.ins, "ins", { min: 0, max: 6 })]),
       campo(E2("FECHA DEL DATO (AAAA-MM-DD)", "DATE OF THE FIGURE (YYYY-MM-DD)"), ed.desde, "desde", { max: 10, im: "numeric", ph: d.hoy }),
-      campo(E2("DE DÓNDE SALE", "SOURCE"), ed.fuente, "fuente", { max: 120, im: undefined, help: E2("El cliente la ve junto a la cuota.", "The customer sees it next to the payment.") }),
+      campo(E2("DE DÓNDE SALE", "SOURCE"), ed.fuente, "fuente", { max: 120, help: E2("El cliente la ve junto a la cuota.", "The customer sees it next to the payment.") }),
       campo(E2("ENLACE (OPCIONAL)", "LINK (OPTIONAL)"), ed.url, "url", { max: 300, im: "url", ph: "https://" }),
       { type: "acts", items: [{ l: E2("Guardar", "Save"), v: "action", icon: "check", off: !lleno || !ed.fuente || !ed.desde, onClick: () => setConf({ titulo: E2("¿Por qué cambia?", "Why is it changing?"), sub: E2("Vale para todas las casas en venta desde este momento. Queda en la auditoría.", "It applies to every home for sale from now on. It stays in the audit log."), cta: E2("Guardar", "Save"), plantillas: [E2("Actualización de la semana", "Weekly update")], nota: "interna",
         hacer: async (m): Promise<ResAdm> => { const r = await cuotaPoner(ed, m); if (r.ok) setEd(null); return r; } }) }] },

@@ -5,6 +5,7 @@
 import { PanelBloques, type PanelBloqueT as Bloque, type PanelFila as Fila } from "@tolatino/ui";
 import { useState, type ReactNode } from "react";
 import type { FilaRegla, ReglasAdmin } from "@/lib/admin-vivienda-estado";
+import { cajaCantidad } from "@/lib/dinero-comun";
 import { ESTADOS, estadoNombre } from "@/lib/estados";
 import type { Tema } from "@/lib/vivienda-estado";
 import type { ResAdm } from "./acciones-colas";
@@ -35,8 +36,8 @@ export function CatalogoReglasVivienda({ d, desk, setConf, setToast, historial }
       { type: "chips", k: E2("DE QUÉ ES LA REGLA", "WHAT THE RULE IS ABOUT"), items: TEMAS.map((k) => chip(TEMA[k], k === t, () => setEd({ ...nueva(ed.st, k), fuente: ed.fuente, url: ed.url, desde: ed.desde }))) },
       ...(cds.length ? [{ type: "chips", k: E2("DÓNDE VALE", "WHERE IT APPLIES"), help: E2("La de una ciudad manda sobre la de su estado.", "A city’s rule overrides its state’s."), items: [chip(E2("Todo el estado", "The whole state"), !ed.ciudad, () => pon({ ciudad: "" })), ...cds.map((c) => chip(c.n, ed.ciudad === c.id, () => pon({ ciudad: c.id })))] }] : []),
       { type: "chips", k: E2("QUÉ DICE LA LEY", "WHAT THE LAW SAYS"), items: Object.entries(MODO[t]!).map(([k, l]) => chip(l, ed.mode === k, () => pon({ mode: k }))) },
-      ...(num ? [{ type: "field", k: t === "deposit" ? E2("MESES DE RENTA", "MONTHS OF RENT") : t === "app_fee" ? E2("DÓLARES", "DOLLARS") : E2("EDAD", "AGE"), val: ed.num, im: "decimal", max: 6, onChange: (v: string) => pon({ num: v }),
-        help: t === "senior" ? E2("La de 55 se guarda como dato, pero la app solo admite 62 hasta que la revise el abogado.", "55 is kept as data, but the app only allows 62 until the lawyer reviews it.") : t === "deposit" ? E2("Solo vivienda. Un local o una bodega no tiene tope.", "Housing only. A store or warehouse has no cap.") : undefined }] : []),
+      ...(num ? [cajaCantidad(E2, { k: t === "deposit" ? E2("MESES DE RENTA", "MONTHS OF RENT") : t === "app_fee" ? E2("DÓLARES", "DOLLARS") : E2("EDAD", "AGE"), val: ed.num, onChange: (v: string) => pon({ num: v }), ...(t === "deposit" ? { decimales: 1, min: 0.5, max: 6 } : t === "app_fee" ? { decimales: 2, min: 1, max: 500 } : { decimales: 0, min: 55, max: 62 }),
+        help: t === "senior" ? E2("La de 55 se guarda como dato, pero la app solo admite 62 hasta que la revise el abogado.", "55 is kept as data, but the app only allows 62 until the lawyer reviews it.") : t === "deposit" ? E2("Solo vivienda. Un local o una bodega no tiene tope.", "Housing only. A store or warehouse has no cap.") : undefined })] : []),
       ...(t === "eviction" ? [{ type: "field", k: E2("LO QUE LEE LA GENTE, EN ESPAÑOL", "WHAT PEOPLE READ, IN SPANISH"), val: ed.es, area: true, rows: 3, max: 300, onChange: (v: string) => pon({ es: v }) }, { type: "field", k: E2("LO QUE LEE LA GENTE, EN INGLÉS", "WHAT PEOPLE READ, IN ENGLISH"), val: ed.en, area: true, rows: 3, max: 300, onChange: (v: string) => pon({ en: v }) }] : []),
       { type: "field", k: E2("FECHA EN QUE SE MIRÓ (AAAA-MM-DD)", "DATE IT WAS CHECKED (YYYY-MM-DD)"), val: ed.desde, max: 10, im: "numeric", ph: d.hoy, onChange: (v: string) => pon({ desde: v }) },
       { type: "field", k: E2("DE DÓNDE SALE", "SOURCE"), val: ed.fuente, max: 160, onChange: (v: string) => pon({ fuente: v }) },
