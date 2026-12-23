@@ -1,6 +1,6 @@
 import "server-only";
 import { cfgSql } from "./config";
-import { db } from "./db";
+import { db, tx } from "./db";
 import type { Lang } from "./idioma";
 import { VISTO_LIC_SQL } from "./licencias-comun";
 
@@ -68,12 +68,25 @@ export function tarjetaLey(lic: LicFila[], cant: string | null, lang: Lang) {
    9n-7 (15 nov) · Empezó con Iglesias, Bienes Raíces y Autos (4ig); ahora cubre TODAS las categorías con licencia (Salud, Profesionales,
    Niños, Educación, Transporte, Fiestas, Noche…): sin lista de categorías, ninguna se queda sin volver a revisión (guardián licenciasVuelvenTodas). */
 export async function barrerLicencias() {
+  // S-58 · Al pasar la fecha, las marcas «con licencia» de la tarjeta y del filtro se rehacen solas (la ficha no las usa: pregunta a licencia_vale en cada consulta).
+  const V = (await db().query<{ b: string }>(
+    `select distinct l.business_id as b from licenses l join business_stats_cache s on s.business_id = l.business_id
+      where l.status = 'valid' and l.kind = any (s.lic_valid) and not licencia_vale(l.id)
+        and not exists (select 1 from licenses o where o.business_id = l.business_id and o.kind = l.kind and o.status = 'valid' and licencia_vale(o.id)) limit 500`)).rows;
+  const F = new (await import("./barrido-uno")).Fallos("licenciasMarcas");
+  if (V.length) {
+    const { recalcularFiltrosNinos } = await import("./ninos"), { recalcularFiltrosTrans } = await import("./transporte"), { recalcularFiltrosSP } = await import("./salud-pro");
+    await F.cada(V, (x) => `negocio ${x.b}`, async (x) => {
+      await tx(async (c) => { await c.query(`select licencias_refrescar($1)`, [x.b]); await recalcularFiltrosNinos(c, x.b); await recalcularFiltrosTrans(c, x.b); await recalcularFiltrosSP(c, x.b); });
+    });
+  }
   const r = await db().query(
     `insert into queue_items (queue, subject_kind, subject_id, business_id, city_id, priority)
      select 'lic', 'license', l.id::text, l.business_id, l.city_id, case when l.next_review < (now() at time zone 'America/New_York')::date then 'alta' else 'normal' end
        from licenses l join businesses b on b.id = l.business_id
       where l.status = 'valid' and l.next_review is not null and l.next_review <= (now() at time zone 'America/New_York')::date + ${cfgSql("lic_aviso_dias")} and b.status = 'active'
      on conflict do nothing`);
+  F.fin(); // al final: una marca que no se pudo rehacer no deja de abrir los casos
   return { abiertas: r.rowCount ?? 0 };
 }
 

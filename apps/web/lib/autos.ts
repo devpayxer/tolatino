@@ -77,7 +77,7 @@ export async function herramientaAutos(negocio: string, c: Q = db()): Promise<He
             coalesce((select plan = 'pro' from business_stats_cache x where x.business_id = b.id), false) as pro,
             ${cfgSql(TOPE_KEY)} as tope,
             (select t.parts_bp from tax_rules t where t.city_id = b.city_id and t.category_id = 'NEG-DEALER' and t.effective_from <= now() order by t.effective_from desc, t.id desc limit 1) as tax,
-            (select l.number from licenses l where l.business_id = b.id and l.kind = 'pa_dealer' and l.status = 'valid' order by l.verified_at desc nulls last limit 1) as lic,
+            (select l.number from licenses l where l.business_id = b.id and l.kind = 'pa_dealer' and l.status = 'valid' and licencia_vale(l.id) order by l.verified_at desc nulls last limit 1) as lic,
             (select count(*)::int from vehicle_listings v where v.business_id = b.id and v.status = 'sold' and v.status_at > now() - interval '30 days') as v30,
             s.test_pattern as tp, s.test_cupo as tc,
             (select count(*)::int from class_groups g where g.business_id = b.id and g.purpose = 'prueba' and g.status = 'open' and g.seats_total > g.seats_booked + g.seats_outside) as th

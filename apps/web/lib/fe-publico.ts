@@ -50,7 +50,7 @@ export async function fePublica(negocio: string): Promise<FePublica | null> {
          from items i where i.business_id = $1 and ${SERVICIO_VIVO("i")} order by i.sort, i.id`, [negocio]),
     db().query<{ kind: string; titulo: Bi; numero: string | null; etiqueta: string }>(
       `select l.kind, k.title as titulo, l.number as numero, k.number_label as etiqueta from licenses l join license_kinds k on k.key = l.kind
-        where l.business_id = $1 and l.status = 'valid' and k.category_id = 'NEG-FE' order by k.sort, l.id`, [negocio]),
+        where l.business_id = $1 and l.status = 'valid' and licencia_vale(l.id) and k.category_id = 'NEG-FE' order by k.sort, l.id`, [negocio]),
   ]);
   const cursos = I.rows.filter((x) => x.k === "curso").map((x) => x.id);
   const G = cursos.length ? (await db().query<GrupoFePub & { item: string }>(

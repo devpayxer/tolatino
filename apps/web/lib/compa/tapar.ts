@@ -165,7 +165,7 @@ export function tapar(texto: string, o: { suelto?: boolean } = {}): { texto: str
   const base = String(texto ?? "").replace(/[\uFF10-\uFF19]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)).replace(/(?<=\d)[\u200B-\u200D\u2060\uFEFF\u00AD]+(?=\d)/g, "");
   let t = tarjetas(base);
   // Tarjetas: primero (13–19 dígitos con espacios o guiones y Luhn).
-  t = t.replace(/(?:\d[ -]?){12,18}\d/g, (m, i: number) => (DOS_FONOS.test(t.slice(i, i + 60)) || (/(?:^|[^\d+])\+$/.test(antes(t, i, 2)) && cifras(m).length <= 15) ? m : luhn(m.replace(/\D/g, "")) && !ANIOS(m.trim().split(/[ -]+/)) ? TAPADO : m));
+  t = t.replace(/(?:\d[ -]?){12,18}\d/g, (m, i: number) => (DOS_FONOS.test(t.slice(i, i + 60)) || (/(?:^|[^\d+])\+$/.test(antes(t, i, 2)) && cifras(m).length <= 15) || ANIOS(m.trim().split(/[ -]+/)) ? m : luhn(m.replace(/\D/g, "")) ? TAPADO : m));
   for (const [r, f] of FORMAS) t = t.replace(r, f);
   for (const [re, f] of REGLAS) t = t.replace(re, f as (m: string, ...g: string[]) => string);
   t = nueve(banco(codigos(t)));

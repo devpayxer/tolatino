@@ -56,7 +56,8 @@ ok(SI.every(([t]) => { const u = tapar(t).texto; return !tapar(u).tapado; }), 't
 { const largo = SI.filter(([t]) => !/^[\s\d]+\.?\s*$/.test(t)).map(([t, f]) => [`Hola, buenas tardes. ${t}\nGracias, quedo pendiente.`, f]); const pasan = largo.filter(([t, f]) => tapar(t).texto.includes(f)); ok(!pasan.length, `dentro de un mensaje largo también (${pasan.map(([t]) => t.split('\n')[0]).join(' | ')})`); }
 { const d = taparDato({ numero: '482913', nota: 'mi social es 123456789', l: [{ x: 'cvv 123' }], n: 5, z: null }); ok(d.numero === '482913' && !d.nota.includes('123456789') && d.l[0].x === `cvv ${TAPADO}` && d.n === 5 && d.z === null, 'taparDato entra en objetos y listas, sin tocar un número de operación en su campo'); }
 for (const [q, t] of [['cifras', '1 '.repeat(8000)], ['guiones', '1-'.repeat(8000)], ['letras', 'a'.repeat(16000)], ['palabras', 'contraseña nueva '.repeat(900)], ['códigos', 'código 12 '.repeat(1600)], ['espacios', `cuenta${' '.repeat(15000)}1`], ['social', 'mi social '.repeat(1600)]]) {
-  const t0 = process.hrtime.bigint(); tapar(t); const ms = Number(process.hrtime.bigint() - t0) / 1e6; ok(ms < 250, `16 KB de ${q}: ${ms.toFixed(0)} ms`);
+  // El menor de tres: mide el texto, no lo cargada que esté la máquina.
+  const ms = Math.min(...[1, 2, 3].map(() => { const t0 = process.hrtime.bigint(); tapar(t); return Number(process.hrtime.bigint() - t0) / 1e6; })); ok(ms < 250, `16 KB de ${q}: ${ms.toFixed(0)} ms`);
 }
 // La base: rechaza lo claro aunque nadie llame a tapar(), y nunca lo que tapar() ya limpió ni lo que no se tapa.
 const lit = (t) => `'${t.replace(/'/g, "''")}'`;

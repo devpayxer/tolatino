@@ -69,7 +69,7 @@ export async function herramientaInm(negocio: string, c: Q = db()): Promise<Herr
             b.filter_values as fv, b.category_attrs as ca, s.business_id is not null as hay, s.kind_override as ov, s.itin, s.s8, s.pets, s.min_down_pct::float as down, s.prequal_days as pre,
             s.soft_pull as soft, s.buyer_no_commission as com, s.free_from::text as libre, s.util, s.furnished as mueb, ${HOY_SQL}::text as hoy,
             coalesce((select plan = 'pro' from business_stats_cache x where x.business_id = b.id), false) as pro,
-            (select l.number from licenses l where l.business_id = b.id and l.kind = 'nmls_inm' and l.status = 'valid' order by l.verified_at desc nulls last limit 1) as nmls,
+            (select l.number from licenses l where l.business_id = b.id and l.kind = 'nmls_inm' and l.status = 'valid' and licencia_vale(l.id) order by l.verified_at desc nulls last limit 1) as nmls,
             (select count(*)::int from items i where i.business_id = b.id and i.module = 'svc' and i.removed_at is null and i.sell and i.status = 'live' and not i.is_extra
                and coalesce(i.svc_kind, '') not in ('renta', 'venta') and i.price_cents = 0) as gratis,
             array[${HOY_SQL}::text, (date_trunc('month', ${HOY_SQL}) + interval '1 month')::date::text, (date_trunc('month', ${HOY_SQL}) + interval '1 month 14 days')::date::text,
