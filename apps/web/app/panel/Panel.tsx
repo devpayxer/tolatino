@@ -945,6 +945,8 @@ function masBloques(c: Ctx): Bloque[] {
   const entrega = (d.cat === "NEG-FOOD" || d.cat === "NEG-MERC") && d.mods.includes("pedidos") && (d.kind === "owner" || d.partes.includes("all") || d.partes.includes("dlv")); // 9n · el mercado también: sus repartidores
   return [
     { type: "head", t: E2("Más", "More") },
+    // E-2 · Quien entró al equipo y todavía no tiene ninguna parte: se le dice, en vez de dejarle un panel vacío sin explicación.
+    ...(d.kind !== "owner" && !d.partes.length ? [{ type: "note", tone: "info", icon: "users", t: E2(`Ya estás en el equipo de ${d.name}, pero todavía no abres ninguna parte de este panel. Quien maneja el equipo te la puede dar en Equipo.`, `You are on the ${d.name} team, but you cannot open any part of this dashboard yet. Whoever manages the team can give you one in Team.`) } as Bloque] : []),
     { type: "rows", items: [
       ...(abre(d, "team") && !abre(d, "page") ? [{ icon: "users", t: E2("Equipo", "Team"), s: E2("Quién trabaja aquí y qué puede hacer cada quien.", "Who works here and what each person can do."), onClick: () => c.go("pag", "equipo") }] : []),
       ...(vende ? [{ icon: "grid", t: E2("Lo que vendes", "What you sell"), onClick: () => c.go("mod") }] : []),

@@ -1,21 +1,24 @@
 # Lo que ve cada persona de tu equipo en el panel · What each team member sees in the dashboard
 
-_Pantallas: Panel del negocio (`/panel/{negocio}` y cada sección), en teléfono y escritorio. Versión: 11 dic 2026. Audiencia: negocio. Tema: panel._
+_Pantallas: Panel del negocio (`/panel/{negocio}` y cada sección), en teléfono y escritorio. Versión: 23 dic 2026. Audiencia: negocio. Tema: panel._
 
 ## Qué hace
-- A cada persona de tu equipo le das **partes** del panel: Tu página, Hoy y pedidos, Mensajes, Lo que vendes, Entrega, Eventos, Cobros y plan.
-  El dueño tiene todas.
+- A cada persona de tu equipo le das **partes** del panel: Tu página, Hoy y pedidos, Mensajes, Lo que vendes, Entrega, Eventos, Cobros y plan, y Equipo.
+  El dueño tiene todas, siempre.
+- **Un puesto las trae marcadas**: Recepción, Profesional o Cajero, Portero, Encargado o Sin panel. Después cambias las que quieras, una por una.
+- **Cobros y plan, y Equipo, van aparte**: ningún puesto los trae. Dalos solo a quien más confías.
 - Cada persona **entra directo a su primera parte**. Si solo lleva Mensajes, al abrir el panel (o la app Negocios) cae en Mensajes, no en una
   pantalla de «Sin acceso».
 - **La barra solo enseña sus partes**: en el teléfono, la barra de abajo; en la computadora, el menú de la izquierda. Más, El Compa, Ayuda y
   Mi cuenta los tiene todo el equipo.
-- **Las cifras del negocio son de Tu página**: las vistas de 7 días, los contactos, la fuerza del perfil, las reseñas, el equipo con sus
-  teléfonos, tu correo y tus licencias solo le llegan a quien tiene Tu página. A los demás ni se les mandan.
+- **Las cifras del negocio son de Tu página**: las vistas de 7 días, los contactos, la fuerza del perfil, las reseñas, tu correo y tus licencias
+  solo le llegan a quien tiene Tu página. Los teléfonos del equipo, las invitaciones y quién pide unirse, solo a quien tiene Equipo.
 
 ## Cómo se usa
-- **Quien entra con una invitación** empieza sin partes: abre Más (El Compa, Ayuda, Mi cuenta). Elegir las partes de cada persona desde
-  Tu página › Equipo todavía no está en el panel; cuando se le dan, el cambio vale en su próxima pantalla.
-- **Qué parte abre primero:** la primera que tenga, en este orden: Tu página, Hoy (si el negocio recibe pedidos, citas, reservaciones o cotizaciones), Mensajes, Lo que vendes, Eventos, Entrega, Cobros y plan.
+- **Al invitar:** Tu página › Equipo › Invitar. Escoge el puesto, mira qué va a ver y ajusta sus partes. Valen cuando acepte.
+- **Con quien ya está:** Equipo › la persona › Qué puede hacer. Al guardar vale en su próxima pantalla, y la persona recibe un aviso.
+- **Quien entró sin que nadie lo dijera** sale en la lista con «Falta decir qué puede hacer».
+- **Qué parte abre primero:** la primera que tenga, en este orden: Tu página, Hoy (si el negocio recibe pedidos, citas, reservaciones o cotizaciones), Mensajes, Lo que vendes, Eventos, Entrega, Cobros y plan, Equipo.
   Sin ninguna, abre Más.
 
 ## Qué pasa en cada caso
@@ -27,33 +30,41 @@ _Pantallas: Panel del negocio (`/panel/{negocio}` y cada sección), en teléfono
 | Abre un enlace a algo de otra parte (una persona del equipo, un repartidor) | No se abre: la pantalla sigue en su sección. |
 | Despacha un pedido sin la parte Entrega | Ve el nombre de cada repartidor, si está en línea y cuántos lleva; su teléfono, su código de invitación y el efectivo del día, no. |
 | Abre Lo que vendes › Tu herramienta sin Tu página | Las licencias no salen: son de Tu página. |
+| Lleva Equipo, sin ser dueño | Invita, quita y dice qué puede hacer cada persona, pero solo con las partes que él tiene. No cambia lo suyo, ni lo del dueño, ni lo de quien tiene una parte que a él le falta. |
+| Le quitas Equipo a quien había mandado una invitación | Si esa persona acepta después, entra al equipo sin partes y sale «Falta decir qué puede hacer». |
+| Lleva Tu página, sin Equipo | No abre Equipo. Las licencias de cada persona las sigue viendo y agregando en Tus licencias. |
 | Más › Lo que te avisamos y los casos de Soporte del negocio | Solo el dueño los ve. |
 | El dueño | Ve todo como siempre: sus cifras arriba del menú y todas las secciones. |
 
 ## Preguntas frecuentes
 **¿Por qué mi cajero no ve cuántas vistas tuvo la página?** Esas cifras son de Tu página. Dale esa parte si quieres que las vea.
 
-**¿Puede ver los teléfonos del resto del equipo?** Solo quien tiene Tu página (donde está Equipo).
+**¿Puede ver los teléfonos del resto del equipo?** Solo quien tiene Equipo.
 
-**¿Hay que avisarle cuando cambian sus partes?** No hace falta: en su próxima pantalla ya ve lo nuevo.
+**¿Hay que avisarle cuando cambian sus partes?** No hace falta: le llega un aviso en la app con lo que ahora puede abrir.
+
+**¿Alguien me puede quitar a mí el acceso?** No. A quien es dueño nadie de su equipo le cambia nada.
 
 ## English
 
 ### What it does
-- You give each team member **parts** of the dashboard: Your page, Today and orders, Messages, What you sell, Delivery, Events, Payouts and plan.
-  The owner has them all.
+- You give each team member **parts** of the dashboard: Your page, Today and orders, Messages, What you sell, Delivery, Events, Payouts and plan, and Team.
+  The owner always has them all.
+- **A role comes with parts already on**: Front desk, Professional or Cashier, Door staff, Manager or No dashboard. Then change any of them, one by one.
+- **Payouts and plan, and Team, are separate**: no role includes them. Give them only to those you trust most.
 - Each person **lands on their first part**. If they only handle Messages, opening the dashboard (or the Business app) takes them to Messages,
   not to a «No access» screen.
 - **The bar only shows their parts**: on the phone, the bottom bar; on the computer, the left menu. More, El Compa, Help and My account are for
   the whole team.
-- **Business numbers belong to Your page**: 7-day views, contacts, profile strength, reviews, the team with their phones, your email and your
-  licenses only reach whoever has Your page. They are not even sent to the rest.
+- **Business numbers belong to Your page**: 7-day views, contacts, profile strength, reviews, your email and your licenses
+  only reach whoever has Your page. Team phones, invites and join requests only reach whoever has Team.
 
 ### How to use it
-- **Whoever joins with an invite** starts with no parts: More opens (El Compa, Help, My account). Choosing each person’s parts from Your page ›
-  Team is not in the dashboard yet; when parts are given, the change applies on their next screen.
+- **When inviting:** Your page › Team › Invite. Pick the role, see what they will see and adjust their parts. They apply once they accept.
+- **For someone already in:** Team › the person › What they can do. Saving applies on their next screen, and they get a notice.
+- **Whoever joined before anyone said** shows on the list with «Say what they can do».
 - **Which part opens first:** the first one they have, in this order: Your page, Today (if the business takes orders, bookings, reservations or quotes), Messages, What you sell, Events, Delivery, Payouts and
-  plan. With none, More opens.
+  plan, Team. With none, More opens.
 
 ### What happens in each case
 | Case | What happens |
@@ -64,12 +75,17 @@ _Pantallas: Panel del negocio (`/panel/{negocio}` y cada sección), en teléfono
 | Opens a link to something from another part (a team member, a driver) | It does not open: the screen stays on their section. |
 | Dispatches an order without the Delivery part | Sees each driver’s name, whether they are online and how many they carry; not their phone, invite code or the day’s cash. |
 | Opens What you sell › Your tool without Your page | Licenses do not show: they belong to Your page. |
+| Has Team without being the owner | Invites, removes and sets what each person can do, but only with parts they have. They cannot change their own, the owner’s, or those of someone who has a part they lack. |
+| You take Team away from someone who had sent an invite | If that person accepts later, they join with no parts and show «Say what they can do». |
+| Has Your page without Team | Team does not open. They still see and add each person’s licenses in Your licenses. |
 | More › What we notify you about, and the business’s Support cases | Only the owner sees them. |
 | The owner | Sees everything as always: their numbers above the menu and every section. |
 
 ### FAQ
 **Why can’t my cashier see how many views the page had?** Those numbers belong to Your page. Give them that part if you want them to see them.
 
-**Can they see the rest of the team’s phones?** Only whoever has Your page (where Team lives).
+**Can they see the rest of the team’s phones?** Only whoever has Team.
 
-**Do they need to be told when their parts change?** No need: their next screen already shows the change.
+**Do they need to be told when their parts change?** No need: they get a notice in the app with what they can open now.
+
+**Can someone take my access away?** No. Nobody on the team can change anything of the owner’s.
