@@ -95,7 +95,7 @@ export const motivoDinero = (t: unknown, o: { min?: number; max?: number; etique
 export const esCeroTexto = (t: unknown): boolean => { const r = leerDinero(t); return r.ok && r.v === 0; };
 
 /* 23 dic (ADM-10) · LA lectura de un número que escribe una persona (el equipo, un negocio o un cliente): dinero, porcentaje, entero y cantidad, con UNA regla en la
-   pantalla y en el servidor. Vive AQUÍ (numero-escrito.ts solo la vuelve a exportar para lo que ya la importaba); centavosDeTexto y sus parientes pasan por aquí. Nació de un fallo real: en
+   pantalla y en el servidor. Vive AQUÍ; centavosDeTexto y sus parientes pasan por aquí. Nació de un fallo real: en
    Configuración «1,5» guardaba 15, porque se borraba la coma antes de leer. La regla (decidida el 23 dic):
    · la coma o el punto con 1 o 2 cifras detrás es decimal: «6,75» → 6.75, «12,5» → 12.50; «1,250», «1,250.50» y «1.250,50» llevan miles;
    · lo que se puede leer de dos maneras no se adivina, se pregunta: «1.250» y «0,250» en dinero, «1,250» en una cantidad de tres decimales;
@@ -178,6 +178,13 @@ export const enPunto = (t: unknown, o: { decimales?: number; dinero?: boolean } 
 
 /* Dólares escritos → centavos enteros. Los límites, en dólares. */
 export const leerDinero = (t: unknown, o: LimitesNumero = {}): Leido => { const r = leer(t, 2, o, true); return r.ok ? { ok: true, v: r.escala } : r; };
+/* Centavos que YA leyó la pantalla con leerDinero (el borrador de un evento los guarda así) y llegan como número: enteros y dentro de sus límites (en dólares), o se dice. Nunca se recortan. */
+export const leerCentavos = (v: unknown, o: LimitesNumero = {}): Leido => (typeof v === "number" && Number.isSafeInteger(v) ? leerDinero(v / 100, o) : { ok: false, msg: F.vacio });
+/* Los límites de lo que se escribe en la app y mira también el servidor, UNA vez cada uno (en dólares). */
+export const LIM_NUM = {
+  propina: { min: 0, max: 100 }, ayuda: { max: 10000, cero: false }, plato: { max: 10000, cero: false }, opcion: { max: 1000 }, servicio: { max: 10000 }, servicioFe: { max: 30000 },
+  boleto: { min: 0, max: 500 }, boletoVenta: { min: 1, max: 500 }, boletos: { min: 0, max: 5000 }, mesaMin: { min: 20, max: 3000 }, mesaDep: { min: 5, max: 3000 }, extraEvt: { min: 1, max: 1000 },
+} satisfies Record<string, LimitesNumero>;
 /* Dólares enteros (precios que la plataforma guarda sin centavos) → centavos: «45» y «45.00» pasan; «45.50» se dice, no se redondea. */
 export const leerDolares = (t: unknown, o: LimitesNumero = {}): Leido => { const r = leerDinero(t, o); return r.ok && r.v % 100 ? { ok: false, msg: { es: "Escribe dólares enteros, sin centavos: 15", en: "Write whole dollars, with no cents: 15" } } : r; };
 /* Un decimal (peso, millas, grado): hasta `decimales` cifras después del punto. */
@@ -242,7 +249,8 @@ export const pideConfirmar = (L: readonly { campo: string; nombre?: FraseNumero;
   const ya = Array.isArray(confirmado) ? (confirmado as Partial<CambioPrecio>[]) : [];
   const confirma = L.filter((x) => cambioGrande(x.antes, x.ahora)).map((x) => ({ campo: x.campo, ...(x.nombre ? { nombre: x.nombre } : {}), antes: x.antes as number, ahora: x.ahora }));
   if (confirma.every((x) => ya.some((y) => y?.campo === x.campo && y.antes === x.antes && y.ahora === x.ahora))) return null;
-  return { ok: false, confirma, mensaje: { es: "El precio cambia diez veces o más. Mira el antes y el después y confírmalo.", en: "The price changes ten times or more. Check the before and after and confirm it." } };
+  const cambios = (en: boolean) => confirma.slice(0, 3).map((x) => `${x.nombre ? `${en ? x.nombre.en : x.nombre.es}: ` : ""}${usd(x.antes)} → ${usd(x.ahora)}`).join(" · ");
+  return { ok: false, confirma, mensaje: { es: `El precio cambia diez veces o más (${cambios(false)}). Confírmalo para guardar.`, en: `The price changes ten times or more (${cambios(true)}). Confirm it to save.` } };
 };
 /* La parte de la pantalla, sin hooks: `estado` y `poner` son donde la pantalla guarda su estado; `huella`, lo escrito ahora (si cambia, la confirmación de antes ya no se ve).
    con(f) manda el guardado y, si el servidor pide confirmar, lo recuerda; bloques(correr) enseña el antes y el después con «Sí, guardar» y «Corregir». */
@@ -263,4 +271,9 @@ export const confirmaPrecio = (E2: E2Fn, o: { estado: EstadoConfirma; poner: (e:
       { type: "acts" as const, items: [{ l: E2("Sí, guardar", "Yes, save"), v: "primary" as const, onClick: () => void correr(() => manda(e.f, e.L)) }, { l: E2("Corregir", "Fix it"), v: "secondary" as const, onClick: () => o.poner(null) }] },
     ]),
   };
+};
+/* Donde no hay lugar para esa nota (la hoja «Confirmar con motivo» del Super Admin): el primer «Guardar» enseña el antes y el después, y el segundo, con el MISMO monto, lo confirma. */
+export const confirmaAlRepetir = () => {
+  let L: CambioPrecio[] | null = null;
+  return async <R>(f: (ok: CambioPrecio[] | null) => Promise<R>): Promise<R> => { const r = await f(L); L = (r as { confirma?: CambioPrecio[] } | null)?.confirma ?? null; return r; };
 };

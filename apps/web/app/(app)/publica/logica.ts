@@ -3,7 +3,7 @@
    Lo que el prototipo fijaba (hoy = jueves 12:30) aquí es la hora real de la ciudad. */
 import { TLOnbFlow as Fl, TLOnbNeg as X } from "@/lib/onb/datos";
 import { dosIdiomas } from "@/lib/dos-idiomas";
-import { usd } from "@/lib/dinero-comun";
+import { usd, leerDinero, numeroDe, primerMal } from "@/lib/dinero-comun";
 import { marcadas, sugeridosDe, type AutoAlta } from "@/lib/onb/alta-auto-comun";
 
 export const SEQ = ["B1", "C1", "D1", "E1", "F1"] as const;
@@ -108,6 +108,15 @@ export function autoVivo(a: AutoAlta | null) { AUTO = a; }
 export const autoDatos = () => AUTO;
 /* CA-5 · ¿Esta categoría va por el alta del catálogo (Auto, o una con catalog_on cuyos datos ya llegaron)? Sin los datos, la lista de siempre. */
 export const altaCat = (d: Pick<Borrador, "cat" | "altaCat">) => !!d.cat && (d.cat === "NEG-AUTO" || d.altaCat === true || (!!AUTO && AUTO.cat === d.cat));
+/* El precio se guarda como se escribió y lo lee UNA regla (lib/dinero-comun), la misma aquí y en publicar(). Mal escrito cuenta 0 solo en la vista previa: precioMal no deja seguir. */
+const leePrecio = (t: unknown) => leerDinero(t, { min: 0, max: 1_000_000 });
+export const pesos = (p: unknown): number => (numeroDe(p, leePrecio, 0) || 0) / 100;
+export const precioFrase = (p: unknown) => primerMal([p, leePrecio]);
+export const precioMal = (d: Borrador) => {
+  if (altaCat(d)) return null;
+  const S = d.sel || {}, L = rows(d).filter((r) => r.on && r.u !== "gratis" && S[r.key]?.p != null).map((r) => S[r.key]!.p);
+  return primerMal(...[...L, ...(d.cust || []).map((c) => c.p)].map((p) => [p, leePrecio] as const));
+};
 export function rows(d: Borrador): Fila[] {
   if (!d.cat) return [];
   if (AUTO && (AUTO.cat ?? "NEG-AUTO") === d.cat) {
@@ -115,11 +124,11 @@ export function rows(d: Borrador): Fila[] {
     return sugeridosDe(AUTO, d.subs).map((t) => ({ key: "t:" + t.id, n: t.n, u: "pon", dur: t.dur ?? 0, lo: 0, hi: 0, p: 0, on: on.has(t.id) }));
   }
   const S = d.sel || {};
-  return Fl.list(d.cat, d.subs, d.own).map((it: Fila) => { const s = S[it.key]; return { ...it, on: s && s.on != null ? !!s.on : it.on, p: s && s.p != null ? Number(s.p) || 0 : it.p, praw: s && typeof s.p === "string" ? s.p : null, flag: !!(s && s.flag), alt: s && s.alt }; });
+  return Fl.list(d.cat, d.subs, d.own).map((it: Fila) => { const s = S[it.key]; return { ...it, on: s && s.on != null ? !!s.on : it.on, p: s && s.p != null ? pesos(s.p) : it.p, praw: s && typeof s.p === "string" ? s.p : null, flag: !!(s && s.flag), alt: s && s.alt }; });
 }
-export const items = (d: Borrador): Fila[] => rows(d).filter((r) => r.on).concat((d.cust || []).map((c, i) => ({ key: "c:" + i, n: [c.n, c.n] as [string, string], u: c.u || "fijo", dur: Number(c.dur) || 0, p: Number(c.p) || 0, lo: 0, hi: 0, on: true, cust: 1 as const })));
+export const items = (d: Borrador): Fila[] => rows(d).filter((r) => r.on).concat((d.cust || []).map((c, i) => ({ key: "c:" + i, n: [c.n, c.n] as [string, string], u: c.u || "fijo", dur: Number(c.dur) || 0, p: pesos(c.p), lo: 0, hi: 0, on: true, cust: 1 as const })));
 // 26 nov · p está en DÓLARES (lo que se teclea en Publica); usd recibe centavos: × 100 explícito.
-export const money = (p: number | string) => usd(Math.round((Number(p) || 0) * 100));
+export const money = (p: number | string) => usd(Math.round(pesos(p) * 100));
 export function priceL(it: Fila, es: boolean) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), p = money(it.p);
   return ({ pon: E2("Sin precio", "No price"), gratis: E2("Gratis", "Free"), desde: E2("Desde ", "From ") + p, lb: p + "/lb", hora: p + E2("/hora", "/hr"), visita: E2("Visita ", "Visit ") + p, mes: p + E2("/mes", "/mo"), semana: p + E2("/semana", "/wk"), dia: p + E2("/día", "/day"), clase: p + E2("/clase", "/class"), asiento: p + E2("/asiento", "/seat"), don: E2("Donativo ", "Donation ") + p } as Record<string, string>)[it.u] || p;
@@ -134,7 +143,7 @@ export function metaOf(it: Fila, typ: boolean, es: boolean) {
   const tp = typ && it.hi > 0 ? (es ? "TÍPICO " : "TYPICAL ") + money(it.lo) + "–" + money(it.hi).slice(1) : "";
   return [m, u, tp].filter(Boolean).join(" · ");
 }
-export function stepOf(p: number | string, it?: Fila) { if (it && (Number(it.lo) % 1 || Number(it.hi) % 1 || Number(it.p) % 1)) return 0.1; const n = Number(p) || 0; return n < 20 ? 1 : n < 100 ? 5 : n < 500 ? 10 : n < 2000 ? 50 : n < 10000 ? 100 : 500; }
+export function stepOf(p: number | string, it?: Fila) { if (it && (Number(it.lo) % 1 || Number(it.hi) % 1 || Number(it.p) % 1)) return 0.1; const n = pesos(p); return n < 20 ? 1 : n < 100 ? 5 : n < 500 ? 10 : n < 2000 ? 50 : n < 10000 ? 100 : 500; }
 export function descEs(it: Fila) {
   const m = it.m ? cap(it.m[0].toLowerCase()) : it.dur ? it.dur + " min" : "";
   const U: Record<string, string> = { desde: "El precio final depende del trabajo", lb: "Por libra", hora: "Por hora", visita: "Por visita", mes: "Al mes", semana: "Por semana", dia: "Por día", clase: "Por clase", asiento: "Por asiento", viaje: "Por viaje", curso: "Precio del curso completo", gratis: "Gratis", don: "Donativo sugerido" };
@@ -152,7 +161,7 @@ export function locOk(d: Borrador) {
 export function ok(st: string, d: Borrador, dupPendiente = false) {
   if (st === "B1") return !!d.cat && (d.subs || []).length > 0 && (d.name || "").trim().length >= 2 && !dupPendiente;
   if (st === "C1") return Fl.valid(d.cat, d.own, d);
-  if (st === "D1") return altaCat(d) ? okAuto(d) : items(d).length > 0;
+  if (st === "D1") return altaCat(d) ? okAuto(d) : items(d).length > 0 && !precioMal(d);
   if (st === "E1") return locOk(d) && daysOf(d).some((x) => x.on);
   if (st === "F1") return !!d.cover;
   return true;

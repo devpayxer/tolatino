@@ -13,7 +13,7 @@ import type { Cola } from "@/lib/colas";
 import { tx } from "@/lib/db";
 import { olvidarReglas } from "@/lib/moderacion";
 import { cambiarConfig } from "@/lib/config";
-import { LIMITES, PARAMS, REGLAS, TIPOS_TERMINO, type Limite, type ReglaKey } from "@/lib/moderacion-comun";
+import { LIMITES, PARAMS, REGLAS, TIPOS_TERMINO, type Limite, type ReglaKey, leerParam } from "@/lib/moderacion-comun";
 import { MOTIVO_VOLVIO } from "@/lib/motivos-plantilla";
 import { ORDEN_SANCIONES, SANCIONES, type Sancion } from "@/lib/sanciones";
 import type { ResAdm } from "./acciones-colas";
@@ -21,7 +21,7 @@ import { uuidONulo } from "@/lib/llave-sql";
 import { esSuNegocio, esSuPersona, partesDelCaso } from "@/lib/su-persona";
 import { idioma } from "@/lib/idioma";
 import { dosIdiomas } from "@/lib/dos-idiomas";
-import { leerDecimal, leerEntero } from "@/lib/numero-escrito";
+import { leerDecimal, leerEntero } from "@/lib/dinero-comun";
 
 const no = (mensaje: string): ResAdm => ({ ok: false, mensaje });
 const motivoOk = (m: unknown) => (typeof m === "string" ? m.replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").trim().slice(0, 500) : "");
@@ -253,9 +253,8 @@ export async function reglaParams(k: string, p: Record<string, string>, motivo: 
   if (!m) return no(E2("Escribe el motivo.", "Write the reason."));
   const nuevo: Record<string, number> = {};
   for (const [key, label, min, max] of def) {
-    const n = key === "umbral" ? leerDecimal(p?.[key]) : leerEntero(p?.[key]);
+    const n = leerParam(key, min, max)(p?.[key]);
     if (!n.ok) return no(`${label}: ${E2(n.msg.es, n.msg.en)}`);
-    if (n.v < min || n.v > max) return no(`${label}: entre ${min} y ${max}.`);
     nuevo[key] = n.v;
   }
   const r = await tx(async (c) => {

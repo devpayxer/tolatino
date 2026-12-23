@@ -12,12 +12,11 @@ import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import type { AlcPanel, PedidoAlc } from "@/lib/panel-alcohol";
 import { CLASES_ALCOHOL, CLASE_ALCOHOL_NOMBRE, ESTADO_LICENCIA_ALCOHOL, EVENTO_LICENCIA_ALCOHOL, horaDeMinuto, mlAOz, vendeConEstado, type ClaseAlcohol } from "@/lib/alcohol-comun";
 import { fechaTecleada, RESULTADO_ID_CORTO, TIPO_ID_NOMBRE } from "@/lib/admin-alcohol-comun";
-import { usd } from "@/lib/dinero-comun";
+import { enteroDe, leerDecimal, leerEntero, malEscrito, noSiMal, tecleo, usd, cajaCantidad } from "@/lib/dinero-comun";
 import { vigenciaDeRevision } from "@/lib/alcohol-pantallas";
 import { alcArticulo, alcLicEnviar, alcLicRenovar, alcRampRetirar, alcRevisar, alcSugerido, alcVolvio } from "./acciones-alcohol";
 import type { SugPanel } from "@/lib/onb/alta-catalogo";
 import type { Ctx } from "./Panel";
-import { enteroDe, leerDecimal, leerEntero, malEscrito, noSiMal, tecleo } from "@/lib/numero-escrito";
 
 type Tr = [number, number] | null;
 const tramo = (c: Ctx, t: Tr) => (t ? `${horaDeMinuto(t[0])} – ${horaDeMinuto(t[1])}` : c.E2("Cerrado", "Closed"));
@@ -136,9 +135,9 @@ function rampBloques(c: Ctx): Bloque[] {
 function medida(c: Ctx, v: { mlUnidad: string; unidades: string; abv: string }, set: (p: Partial<{ mlUnidad: string; unidades: string; abv: string }>) => void, ml: number): Bloque[] {
   const { E2 } = c;
   return [
-    { type: "field", k: E2("CONTENIDO DE CADA UNIDAD", "CONTENT OF EACH UNIT"), val: v.mlUnidad, onChange: (x) => set({ mlUnidad: tecleo(x) }), im: "numeric", suf: "ml", max: 7, help: malEscrito(E2, v.mlUnidad, leerEntero) ?? (enteroDe(v.mlUnidad) > 0 ? `${mlAOz(enteroDe(v.mlUnidad))} oz` : undefined )},
-    { type: "field", k: E2("UNIDADES EN EL PAQUETE", "UNITS IN THE PACK"), val: v.unidades, onChange: (x) => set({ unidades: tecleo(x) }), im: "numeric", max: 4, help: malEscrito(E2, v.unidades, leerEntero) ?? (ml >= 30 ? E2(`En total ${ml} ml por cada uno que se vende`, `In total ${ml} ml per one sold`) : undefined )},
-    { type: "field", k: E2("GRADO ALCOHÓLICO · OPCIONAL", "ALCOHOL BY VOLUME · OPTIONAL"), val: v.abv, help: malEscrito(E2, v.abv, (t) => leerDecimal(t, { decimales: 1 })), onChange: (x) => set({ abv: tecleo(x) }), im: "decimal", suf: "% ALC", max: 6 }];
+    cajaCantidad(E2, { k: E2("CONTENIDO DE CADA UNIDAD", "CONTENT OF EACH UNIT"), val: v.mlUnidad, decimales: 0, cero: false, suf: "ml", help: (enteroDe(v.mlUnidad) > 0 ? `${mlAOz(enteroDe(v.mlUnidad))} oz` : undefined ), onChange: (x) => set({ mlUnidad: x }) }),
+    cajaCantidad(E2, { k: E2("UNIDADES EN EL PAQUETE", "UNITS IN THE PACK"), val: v.unidades, decimales: 0, cero: false, help: (ml >= 30 ? E2(`En total ${ml} ml por cada uno que se vende`, `In total ${ml} ml per one sold`) : undefined ), onChange: (x) => set({ unidades: x }) }),
+    cajaCantidad(E2, { k: E2("GRADO ALCOHÓLICO · OPCIONAL", "ALCOHOL BY VOLUME · OPTIONAL"), val: v.abv, suf: "% ALC", decimales: 1, onChange: (x) => set({ abv: x }) })];
 }
 
 /* ── Lo que vendes › un artículo › Alcohol ── */

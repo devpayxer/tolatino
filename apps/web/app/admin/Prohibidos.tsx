@@ -12,7 +12,7 @@ import { prohGuardar } from "./acciones-tarifas";
 import { ConfirmarMotivo, Toast, useAncho, useToast, type Confirmar } from "./Colas";
 import { useE2 } from "./idioma-admin";
 import { cuandoDlv } from "./Repartidores";
-import { leerDinero, malEscrito, tecleo } from "@/lib/numero-escrito";
+import { leerDinero, malEscrito, tecleo, cajaDinero } from "@/lib/dinero-comun";
 
 const MAX_ITEMS = 30;
 const dinero = (c: number) => `$${(c / 100).toFixed(c % 100 ? 2 : 0)}`;
@@ -64,8 +64,7 @@ export function Prohibidos({ vista }: { vista: VistaProhibidos }) {
     { k: E2("COSAS EN LA LISTA", "ITEMS ON THE LIST"), v: String(vista.items.length), bg: "var(--tl-ink)", fg: "var(--tl-white)" }, { k: E2("VALOR DECLARADO HASTA", "DECLARED VALUE UP TO"), v: dinero(vista.maxCents) },
     { k: E2("TECHO", "CEILING"), v: dinero(vista.techoCents), s: E2("no se sube: sin seguro de la mercancía", "does not go up: no merchandise insurance") }] });
   B.push({ type: "group", k: E2("VALOR DECLARADO", "DECLARED VALUE") });
-  B.push({ type: "field", k: E2("HASTA (DÓLARES)", "UP TO (DOLLARS)"), val: max, onChange: (v: string) => setMax(tecleo(v)), pre: "$", im: "decimal", lock: !puede,
-    help: malEscrito(E2, max, leerDinero) ?? (maxMal ? E2(`Escribe un monto de $0 a ${dinero(vista.techoCents)}.`, `Write an amount from $0 to ${dinero(vista.techoCents)}.`) : E2("Más que esto no se puede declarar al pedir. Una versión nueva puede bajarlo, nunca subirlo del techo.", "More than this can't be declared when requesting. A new version can lower it, never raise it above the ceiling.") )});
+  B.push(cajaDinero(E2, { k: E2("HASTA (DÓLARES)", "UP TO (DOLLARS)"), val: max, cero: true, lock: !puede, help: (maxMal ? E2(`Escribe un monto de $0 a ${dinero(vista.techoCents)}.`, `Write an amount from $0 to ${dinero(vista.techoCents)}.`) : E2("Más que esto no se puede declarar al pedir. Una versión nueva puede bajarlo, nunca subirlo del techo.", "More than this can't be declared when requesting. A new version can lower it, never raise it above the ceiling.") ), onChange: (v: string) => setMax(v) }));
   B.push({ type: "group", k: E2(`LO QUE NO SE MANDA · ${items.length}`, `WHAT CAN'T BE SENT · ${items.length}`) });
   items.forEach((i, n) => {
     B.push({ type: "field", k: E2(`${n + 1} · ESPAÑOL`, `${n + 1} · SPANISH`), val: i.es, onChange: (v: string) => cambiar(i.k, "es", v), lock: !puede, max: 80, count: `${i.es.length}/80` });
