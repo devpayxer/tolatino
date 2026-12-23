@@ -156,7 +156,7 @@ export function Visita({ b, es, yo }: { b: BookingVis; es: boolean; yo: boolean 
   const bueno = (
     <div data-screen-label="Visita · bueno saber" className={`flex flex-col gap-2.5 p-4 ${caja}`}>
       <div className={K}>{E2("BUENO SABER", "GOOD TO KNOW")}</div>
-      {[nm(b.linea), ...(it.que === "visita" ? [it.ssnReq === false ? E2("No piden seguro social: con ITIN, pasaporte o carta del trabajo.", "No SSN required: ITIN, passport or work letter.") : "", it.papers ? `${E2("Lo que piden: ", "What they ask for: ")}${nm(it.papers)}` : "", E2("Los papeles se llevan en persona; nunca se mandan por la app.", "Papers are brought in person; never sent through the app."), nm(NO_PAGUES),
+      {[nm(b.linea), ...(it.que === "visita" ? [it.ssnReq === false ? E2("No piden seguro social.", "They do not ask for a Social Security number.") : "", it.papers ? `${E2("Lo que piden: ", "What they ask for: ")}${nm(it.papers)}` : "", E2("Los papeles se llevan en persona; nunca se mandan por la app.", "Papers are brought in person; never sent through the app."), nm(NO_PAGUES),
         it.soloZona ? E2("La dirección exacta te llega cuando confirman la visita.", "The exact address arrives once the visit is confirmed.") : ""] : []),
         E2("Cancelar es gratis, con un toque.", "Cancelling is free, with one tap.")].filter(Boolean)
         .map((t) => <div key={t} className="flex items-start gap-2 text-[12.5px] font-medium leading-[1.5] text-ink/75"><span className="grid flex-none pt-0.5"><Icon name="check" size={13} color="var(--tl-open-text)" /></span>{t}</div>)}

@@ -30,6 +30,8 @@ export async function cuotaPoner(x: CuotaIn, motivo: string): Promise<ResAdm> {
     const f = (await c.query<{ futura: boolean; vieja: boolean }>(`select $1::date > ${HOY_ADMIN} as futura, $1::date < ${HOY_ADMIN} - $2::int as vieja`, [desde, x.que === "tasa" ? 30 : 365])).rows[0]!;
     if (f.futura) return E2("Esa fecha todavía no llega.", "That date has not come yet.");
     if (f.vieja) return x.que === "tasa" ? E2("Esa tasa ya pasó de 30 días: busca la de esta semana.", "That rate is over 30 days old: look up this week’s.") : E2("Ese dato ya pasó de un año.", "That figure is over a year old.");
+    // D4 · Las cuotas guardadas se rehacen en el próximo barrido (lib/inmuebles.ts, rehacerCuotas); la ficha ya sale con la referencia nueva.
+    const rehacer = (st: string | null) => c.query(`update inm_settings s set derived_on = null from cities ci where ci.id = s.city_id and s.derived_on is not null and ($1::text is null or ci.state = $1)`, [st]);
     if (x.que === "tasa") {
       const t = bp(x.tasa), mi = bp(x.mi), anos = /^\d{1,2}$/.test(String(x.anos).trim()) ? Number(x.anos) : NaN;
       if (!["casa", "movil", "multi"].includes(x.loan)) return E2("Elige el tipo de préstamo.", "Pick the loan type.");
@@ -39,6 +41,7 @@ export async function cuotaPoner(x: CuotaIn, motivo: string): Promise<ResAdm> {
       // Vale 30 días desde su fecha: la tasa se mira cada semana; si nadie la renueva, la cuota deja de salir.
       await c.query(`insert into mortgage_references (loan, rate_bp, months, mi_bp, as_of, expires_on, source, source_url, created_by) values ($1, $2, $3, $4, $5::date, $5::date + 30, $6, $7, $8)`, [x.loan, t, anos * 12, mi, desde, fuente, url || null, s.id]);
       await auditar(c, { actor: s.id, action: "catalogo.cuota.tasa", targetKind: "home_payment", targetId: `loan:${x.loan}`, before: { tasa: "—" }, after: { tasa: `${t / 100} %`, plazo: `${anos} años`, seguro_hipotecario: `${mi / 100} %`, desde, fuente }, reason: m });
+      await rehacer(null);
       return null;
     }
     const tax = bp(x.tax), ins = bp(x.ins);
@@ -47,6 +50,7 @@ export async function cuotaPoner(x: CuotaIn, motivo: string): Promise<ResAdm> {
     if (!(ins >= 0 && ins <= 600)) return E2("El seguro de la casa va de 0 a 6 % al año.", "Home insurance goes from 0 to 6% a year.");
     await c.query(`insert into home_cost_references (scope, tax_bp, insurance_bp, as_of, expires_on, source, source_url, created_by) values ($1, $2, $3, $4::date, $4::date + 540, $5, $6, $7)`, [x.st, tax, ins, desde, fuente, url || null, s.id]);
     await auditar(c, { actor: s.id, action: "catalogo.cuota.costos", targetKind: "home_payment", targetId: `state:${x.st}`, before: { impuesto: "—" }, after: { impuesto: `${tax / 100} %`, seguro: `${ins / 100} %`, desde, fuente }, reason: m });
+    await rehacer(x.st);
     return null;
   });
   if (r) return no(r);

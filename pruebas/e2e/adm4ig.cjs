@@ -248,6 +248,7 @@ const enFila = (p, titulo, boton) => p.getByText(titulo, { exact: true }).first(
   const VD = cf.url().match(/D-\d+/)[0], GD = sql(`select details->>'group_id' from operations where number = '${VD}'`);
   ok(sql(`select status || ':' || total_cents || ':' || pay_mode from operations where number = '${VD}'`) === 'pending:0:none', `visita ${VD} pedida: pendiente, $0 y sin pago`);
   await yes.goto(`${B}/panel/${INM}/hoy?det=vis:${VD}`); await clic(detalleOPagina(yes).getByRole('button', { name: 'No se puede' }));
+  await clic(detalleOPagina(yes).getByText("No puedo ese día", { exact: true })); // Br-2 · el motivo sale de una lista cerrada
   ok(await espera(() => sql(`select status from operations where number = '${VD}'`) === 'declined'), '«No se puede» → la solicitud queda «no se puede»');
   ok(await espera(() => sql(`select count(*) from operations o where o.kind = 'visit' and o.status in ('pending','confirmed','change_proposed') and o.details->>'group_id' = '${GD}' and o.number = '${VD}'`) === '0'), 'la solicitud ya no ocupa esa hora');
   ok(await espera(() => sql(`select count(*) from notifications where ref_id = '${VD}' and tpl = 'vis_no'`) === '1'), 'le llega «No hay visita a esa hora» (ES/EN, sin cobro)');
