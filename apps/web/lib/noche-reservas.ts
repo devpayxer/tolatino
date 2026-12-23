@@ -193,6 +193,7 @@ export async function reservarNoche(userId: string, negocio: string, f: NocheIn,
       const cliente = await pasarela.cliente(userId, pm).catch(() => null);
       // S-48 · Si el depósito cambió mientras el banco verificaba, lo que verificó no se reusa: se suelta y se pide el de ahora.
       const idem = `noche-${f.clave}-${pm.slice(-24)}`;
+      await ponerAcceso(c, { usuario: userId }); // payment_actions tiene RLS: sin declararse no se vería la retención vieja
       if (!(await soltarOtroMonto(c, { base: idem, monto: dep, userId, negocio: x.id, ciudad: x.city, numero }))) { await c.query("rollback"); return no("Tu banco no respondió. Prueba de nuevo en un momento.", "Your bank did not respond. Try again in a moment."); }
       ret = await pasarela.retener({ centavos: dep, comision: fee, destino: x.cuenta!, pm, cliente, idem, usuario: { id: userId, negocio: x.id, ciudad: x.city }, meta: { night: numero, business_id: x.id } });
       if (!ret.ok) { await c.query("rollback"); return no(ret.mensaje.es, ret.mensaje.en, { tarjeta: true }); }
