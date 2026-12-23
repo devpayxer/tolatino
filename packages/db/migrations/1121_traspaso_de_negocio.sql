@@ -7,7 +7,7 @@
 --   · caso_partes: quien pidió pasar el negocio (payload.de) también es parte del caso.
 --   · Plantillas de los avisos, en ES y EN.
 -- compatible: la app anterior no escribe ni lee nada de esto; las listas de valores solo crecen y caso_partes devuelve lo mismo cuando el pedido no trae `de`.
--- Vuelta atrás: la app anterior funciona con todo puesto. Para quitarlo: drop trigger users_traspaso_prioridad on users, caso_partes de 0455, pausa_pagos_aplicar y cuenta_nace_con_pausa de 0700, y drop table negocio_traspasos; los valores nuevos de las listas pueden quedarse. Idempotente.
+-- Vuelta atrás: la app anterior funciona con todo puesto. Para quitarlo: drop trigger users_traspaso_prioridad on users, caso_partes de 0455, payout_holds_aplicar y cuenta_nace_con_pausa de 0700, y drop table negocio_traspasos; los valores nuevos de las listas pueden quedarse. Idempotente.
 begin;
 set local lock_timeout = '5s';
 set local statement_timeout = '1min';
@@ -86,8 +86,8 @@ alter table payout_holds add constraint payout_holds_cause_check check (cause in
 alter table payout_holds validate constraint payout_holds_cause_check;
 
 -- La causa 'traspaso' es de la cuenta del negocio (falta que su nuevo dueño la confirme): las sillas, que cobran en su propia cuenta, no se pausan por ella. Lo demás, como en 0700.
-create or replace function pausa_pagos_aplicar(p_negocio text) returns void language plpgsql security definer set search_path = public, pg_temp as $$
-declare h payout_holds; silla boolean;
+create or replace function payout_holds_aplicar() returns trigger language plpgsql security definer set search_path = public, pg_temp as $$
+declare h payout_holds; p_negocio text := new.business_id; silla boolean;
 begin
   perform pg_advisory_xact_lock(hashtextextended('pausa-pagos:' || p_negocio, 0));
   select * into h from payout_holds where business_id = p_negocio and released_at is null order by (cause = 'equipo') desc, id limit 1;
@@ -96,6 +96,7 @@ begin
    where business_id = p_negocio and payouts_paused is distinct from (h.id is not null);
   update member_payout_accounts set payouts_paused = silla, payouts_sync_at = now(), updated_at = now()
    where business_id = p_negocio and payouts_paused is distinct from silla;
+  return null;
 end $$;
 create or replace function cuenta_nace_con_pausa() returns trigger language plpgsql security definer set search_path = public, pg_temp as $$
 declare p boolean;
@@ -107,7 +108,7 @@ begin
   return new;
 end $$;
 
-revoke execute on function pausa_pagos_aplicar(text), cuenta_nace_con_pausa() from public;
+revoke execute on function payout_holds_aplicar(), cuenta_nace_con_pausa() from public;
 
 -- La devolución que sale sola: lo que Stripe cobró a quien ya no manda en el negocio no necesita la decisión de una persona (sin review_id). Solo de un cobro de Pro o de un patrocinio.
 alter table gateway_refunds alter column review_id drop not null;

@@ -26,7 +26,7 @@ export const CIERRE: Record<string, Motor | null> = {
   appointment: { candado: citas, despues: async (o) => (await import("./citas-flujo")).horaLibre(o.numero) },
   table: {},
   night: { candado: (c, o) => c.query(`select pg_advisory_xact_lock(hashtext('noche:' || $1 || ':' || o.night_date::text || ':' || coalesce(o.details->>'item', ''))) from operations o where o.id = $2::bigint`, [o.biz, o.id]),
-    suelta: (c, o) => c.query(`update operations set door_code = null where id = $1::bigint`, [o.id]) },
+    suelta: async (c, o) => (await import("./noche-reservas")).soltarCodigo(c, o.id) },
   party: { candado: (c, o) => c.query(`select pg_advisory_xact_lock(hashtext('fiesta:' || $1 || ':' || coalesce($2::text, '')))`, [o.biz, o.ymd]),
     suelta: (c, o) => c.query(`update party_days set removed_at = now() where operation_id = $1::bigint and removed_at is null`, [o.id]),
     despues: async (o) => (await import("./fiestas")).recalcularFiltrosFiesta(db(), o.biz) },
@@ -74,7 +74,7 @@ export async function cerrarUna(id: string): Promise<boolean> {
     if (!o0 || !M) return null;
     await M.candado?.(c, o0);
     await ponerAcceso(c, { sistema: "cobros" });
-    const P = (await c.query<{ id: string }>(`select id::text from payments where operation_id = $1::bigint order by id for update`, [id])).rows;
+    const P = (await c.query<{ id: string }>(`select id::text from payments where operation_id = $1::bigint order by payments.id for update`, [id])).rows;
     await c.query(`select 1 from operations where id = $1::bigint for update`, [id]);
     // Con todo tomado, se mira otra vez: el estado y si de verdad falta una de las partes.
     const o = (await c.query<{ ok: boolean }>(`select ${SIN_ACEPTAR} and (negocio_se_fue(o.business_id) or not persona_recibe(o.user_id)) as ok from operations o where o.id = $1::bigint`, [id])).rows[0]?.ok ? await leer(c, id) : null;
@@ -99,7 +99,8 @@ export async function cerrarUna(id: string): Promise<boolean> {
   if (!hecho) return false;
   const cob = await import("./cobros"), { o, D } = hecho;
   for (const d of D) await cob.ejecutarDevolucionPago(d, { nadieMira: true }).catch((e) => console.error(`[cierre] ${o.numero}: la devolución la retoma el barrido`, e));
-  await cob.soltarRetencion(id, { es: "No llegó a confirmarse", en: "It was not confirmed" }).catch((e) => console.error(`[cierre] ${o.numero}: la retención la suelta el barrido`, e));
+  const s = await cob.soltarRetencion(id, { es: "No llegó a confirmarse", en: "It was not confirmed" }).catch((e) => { console.error(`[cierre] ${o.numero}: la retención la suelta el barrido`, e); return null; });
+  if (s?.e === "retenida") console.warn(`[cierre] ${o.numero}: la pasarela todavía no soltó la retención; el barrido la repite y el aviso dice que está en camino`);
   await avisarCierre(id);
   await CIERRE[o.kind]?.despues?.(o)?.catch?.((e: unknown) => console.error(`[cierre] ${o.numero}: después de cancelar`, e));
   return true;
@@ -112,7 +113,7 @@ const leer = async (c: PoolClient, id: string) => (await c.query<Op>(
 /* Lo que de verdad pasó con el dinero, leído de la base (así el aviso que se repite dice lo mismo): lo soltado, lo que sigue retenido, lo devuelto o en camino. */
 async function dineroDe(id: string): Promise<Bi> {
   const DC = await import("./devolucion-cancelar"), cob = await import("./cobros"), { qAcceso } = await import("./acceso-db");
-  const L: import("./devolucion-cancelar").DevCancelar[] = [];
+  const L: Array<import("./devolucion-cancelar").DevCancelar> = [];
   for (const p of (await qAcceso<{ id: string; st: string; monto: number }>({ sistema: "cobros" }, `select id::text, status as st, amount_cents as monto from payments where operation_id = $1::bigint and amount_cents > 0 order by payments.id`, [id])).rows)
     if (p.st === "released") L.push({ e: "liberada", monto: p.monto });
     else if (p.st === "held") L.push({ e: "retenida", monto: p.monto });
@@ -143,7 +144,7 @@ async function cerrarSolicitudes(persona: string | null): Promise<void> {
 export async function barrerCierres(): Promise<void> {
   const U = await import("./barrido-uno"), B = new U.Fallos("partesCierre");
   await B.uno("cerrar", () => cerrarLoNoAceptado());
-  await B.cada((await db().query<{ id: string }>(`select o.id::text from operations o where o.cancel_reason in ('ya_no_disponible', 'plan_no_dada') and o.cancel_reason = $1 and o.cancelled_at > now() - interval '1 day' and o.cancelled_at < now() - interval '1 minute'
-      and not exists (select 1 from notifications a where a.tpl in ('cierre_cliente', 'sal_cierre', 'biz_cierre', 'biz_sal_cierre') and a.ref_id = o.number and a.created_at >= o.cancelled_at) order by o.cancelled_at, o.id limit 200`, [RAZON])).rows, (x) => x.id, (x) => avisarCierre(x.id));
+  await B.cada((await db().query<{ id: string }>(`select o.id::text from operations o where o.kind = any($2::text[]) and o.cancel_reason in ('ya_no_disponible', 'plan_no_dada') and o.cancel_reason = $1 and o.cancelled_at > now() - interval '1 day' and o.cancelled_at < now() - interval '1 minute'
+      and not exists (select 1 from notifications a where a.tpl in ('cierre_cliente', 'sal_cierre', 'biz_cierre', 'biz_sal_cierre') and a.ref_kind = o.kind and a.ref_id = o.number and a.created_at >= o.cancelled_at) order by o.cancelled_at, o.id limit 200`, [RAZON, KINDS])).rows, (x) => x.id, (x) => avisarCierre(x.id));
   B.fin();
 }

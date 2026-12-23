@@ -215,6 +215,8 @@ export async function reservarNoche(userId: string, negocio: string, f: NocheIn,
 /* ── Datos y avisos ── */
 type Op = { id: string; num: string; biz: string; negocio: string; uid: string; cliente: string | null; status: string; detail: string | null; night: string; tz: string; city: string; det: Record<string, unknown>;
   pax: number; dep: number; pay: string | null; pid: string | null; amount: number | null; refunded: number | null; code: string | null; nowN: number; hoy: string };
+/* El código de una noche que nadie aceptó deja de valer (lib/partes-cierre.ts, dentro de su transacción). */
+export const soltarCodigo = (c: PoolClient, op: string) => c.query(`update operations set door_code = null where id = $1::bigint`, [op]);
 const SEL_NOCHE = `select o.id::text, o.number as num, o.business_id as biz, b.name as negocio, o.user_id::text as uid, nullif(u.first_name, '') as cliente, o.status, o.status_detail as detail,
                     o.night_date::text as night, c.timezone as tz, o.city_id as city, o.details as det, o.party_size as pax, o.deposit_cents as dep, o.pay_status as pay,
                     p.id::text as pid, p.amount_cents as amount, p.refunded_cents as refunded, o.door_code as code,

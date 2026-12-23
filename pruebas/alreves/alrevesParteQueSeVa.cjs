@@ -79,7 +79,7 @@ const casos = [
   [G, L + 'rsvp.ts', 'await puedeEmpezarNuevo({ negocio: neg, persona: userId }, c)', '{ ok: true } as { ok: true } | { ok: false; parte: "negocio" }'],
   [G, L + 'reparto-envios.ts', '}), quien.negocio ? "negocio" : "cliente");', '}));'],
   // Cancelar el plan del Hogar: con el negocio vivo, una visita ya hecha, otra llave, después de las citas; el aviso de las cuotas con lo que tocaba.
-  [G, L + 'planes.ts', 's.next_visit_on < s.next_charge_on and negocio_se_fue(s.business_id)`', 's.next_visit_on < s.next_charge_on`'],
+  [G, L + 'planes.ts', 's.next_visit_on < s.next_charge_on and negocio_se_fue(s.business_id))', 's.next_visit_on < s.next_charge_on)'],
   [G, L + 'planes.ts', 'return r && (r.que === "sin_dar" || r.que === "duda") ?', 'return r ?'],
   [G, L + 'planes.ts', 'const idem = llaveVisita({ sub: s.id, pid: sd.pid });', 'const idem = `visita-${Date.now()}`;'],
   [G, L + 'planes.ts', 'const sd = await visitaSinDar(c, s.id);', 'const sd = null as Awaited<ReturnType<typeof visitaSinDar>>;'],
@@ -111,7 +111,7 @@ const casos = [
   [G, L + 'barrido.ts', '["partesCierre"', '["partesCierreNo"'],
   [G, 'packages/db/migrations/0701_lo_que_nadie_acepto.sql', 'no está dando servicio por ahora', 'está suspendido'],
   // Los pagos al banco: las sillas fuera, sin causa única, suspender no pausa, la app escribe la columna, Stripe no se entera.
-  [G, require('../lib/ultima-fn.cjs').archivoUltimaFn('pausa_pagos_aplicar'), 'update member_payout_accounts', 'update member_payout_accounts_no'],
+  [G, require('../lib/ultima-fn.cjs').archivoUltimaFn('payout_holds_aplicar'), 'update member_payout_accounts', 'update member_payout_accounts_no'],
   [G, M70, 'create unique index if not exists payout_holds_abierta_uq', 'create index if not exists payout_holds_abierta_uq'],
   [G, M70, 'create trigger businesses_pausa_pagos after update of status on businesses', 'create trigger businesses_pausa_pagos after update of name on businesses'],
   [G, L + 'pagos-banco.ts', 'pasarela.cuentaPagos(x.acct, x.paused)', 'pasarela.cuentaPagos(x.acct, false)'],
