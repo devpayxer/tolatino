@@ -445,6 +445,14 @@ const parte = (k) => !SOLO.length || SOLO.includes(k);
       ok(sql(`select w.number from help_requests h join operations w on w.id = h.warranty_op_id where h.number = '${HN}'`) === C2, 'la garantía queda usada (una sola)');
       await v.goto(B + `/cita/${C}/ayuda`); await v.getByRole('button', { name: new RegExp(`Ver tu visita sin cargo · ${C2}`) }).first().waitFor();
       ok(!(await vis(v.getByRole('button', { name: 'Reservar la visita sin cargo' }))), 'ya no se ofrece otra: «Ver tu visita sin cargo»');
+      // 23 dic · Si la canceló la persona, sigue usada; si la canceló el negocio, la puede reservar otra vez. La base no la suelta: solo la pasa a otra visita.
+      const suelta = (a) => { try { sql(`update help_requests set warranty_op_id = ${a} where number = '${HN}'`); return true; } catch { return false; } };
+      const otra = `(select operation_id from help_requests where number = '${HN}')`, antesC2 = sql(`select status from operations where number = '${C2}'`);
+      ok(!suelta('null') && !suelta(otra), 'con la visita en pie, la garantía no se cambia ni se quita');
+      const quien = async (por, n) => { sql(`update operations set status = 'cancelled', cancelled_by = '${por}', cancelled_at = now() where number = '${C2}'`); await v.goto(B + `/cita/${C}/ayuda`); await v.getByRole('button', { name: n }).first().waitFor(); };
+      await quien('user', /Ver tu visita sin cargo/); ok(!suelta(otra), 'la canceló la persona: sigue usada');
+      await quien('business', 'Reservar la visita sin cargo'); ok(!suelta('null'), 'la canceló el negocio: se ofrece reservarla otra vez, y la base no la deja en blanco');
+      sql(`update operations set status = '${antesC2}', cancelled_by = null, cancelled_at = null where number = '${C2}'`);
       // Otra vez por el enlace: el servidor no deja una segunda.
       await v.goto(B + `/n/${H}/visita?s=${SVC}&warr=${HN}`); await v.waitForTimeout(500);
       devolver.push(() => sql(`update operations set status = 'cancelled', cancelled_by = 'system', cancelled_at = now() where number = '${C2}' and status in ('pending', 'confirmed')`));

@@ -1,11 +1,9 @@
-import { VE_LA_CASA } from "./lugar-pedido";
 import "server-only";
 import { diasEspeciales, rangosDia } from "./dias-especiales";
 import type { PoolClient } from "pg";
 import { db, tx, type AlGuardar } from "./db";
 import { hayAcceso, ponerAcceso, qAcceso } from "./acceso-db";
 import { comision, soltarSuelta, type ContextoSuelta, type Suelta } from "./cobros";
-import { sinParte } from "./partes-vivas";
 import { esCobroRenta, pasarela } from "./pagos/pasarela";
 import { usd as money } from "./dinero-comun";
 import { esSuPersona } from "./su-persona";
@@ -143,7 +141,7 @@ export async function apartarRenta(userId: string, f: RentaIn, entorno: string):
     await c.query(`insert into operation_events (operation_id, kind, actor, actor_id, note) values ($1::bigint, 'sent', 'user', $2, $3::jsonb)`, [op, userId, JSON.stringify({ es: "Apartó la herramienta", en: "Put the tool on hold" })]);
     aviso = { art: it.n, nombre: it.bname, cliente };
     return { ok: true, numero };
-  }).catch(sinParte("cliente")); // Decisión DE
+  });
   if (r.ok && aviso) {
     const a = aviso as { art: Bi; nombre: string; cliente: string | Bi }, av = await import("./avisos"), dr = diaCorto(f.recoger);
     await av.avisar(userId, "renta_apartada", { articulo: a.art, negocio: a.nombre, dia: dr }, { href: `/renta/${r.numero}`, ref: ["renta", r.numero] });
@@ -165,7 +163,7 @@ type Fila = { rid: string; op: string; numero: string; biz: string; uid: string;
 const SEL = `select r.id::text as rid, r.operation_id::text as op, o.number as numero, r.business_id as biz, r.user_id::text as uid, r.city_id as city, r.status as st, r.item_name as n, r.price_cents as p, r.deposit_cents as dep,
     r.days as dias, r.week, r.rent_cents as rent, r.pick_on::text as pick, r.due_on::text as due, r.expires_at as exp, r.payment_method as pm, r.card_failed as "cardFailed", r.late_days as "lateD", r.late_cents as "lateC",
     r.damage_cents as "dmgC", r.damage_note as "dmgNota", m.url as "dmgFoto", r.damage_status as "dmgSt", r.damage_asked_at as "dmgAt", r.out_at as "outAt", r.back_at as "backAt", r.created_at as at, r.cancelled_by as "cxBy",
-    i.photos[1] as foto, r.item_id::text as "itemId", b.name as bname, coalesce(case when b.works_from_home and not ${VE_LA_CASA("o")} then null else b.address end, '') as dir, (b.works_from_home and b.address is not null and o.status not in ('confirmed', 'done')) as "alConfirmar", b.phone as tel, ci.timezone as tz,
+    i.photos[1] as foto, r.item_id::text as "itemId", b.name as bname, coalesce(case when b.works_from_home and o.status not in ('confirmed', 'done') then null else b.address end, '') as dir, (b.works_from_home and b.address is not null and o.status not in ('confirmed', 'done')) as "alConfirmar", b.phone as tel, ci.timezone as tz,
     (select h.ranges->-1->>1 from business_hours h where h.business_id = r.business_id and h.module = '' and h.weekday = extract(dow from r.due_on)::int and h.open) as close,
     nullif(u.first_name, '') || coalesce(' ' || left(nullif(u.last_name, ''), 1) || '.', '') as cliente,
     b.category_id = 'NEG-TRANS' as vehiculo, (i.svc_attrs->>'mpd')::int as mpd, (i.svc_attrs->>'mi')::int as mi, r.license_checked_at is not null as lic, r.odometer_out as "odoOut", r.odometer_in as "odoIn",
@@ -1026,21 +1024,6 @@ export async function rentaCliente(userId: string, numero: string, que: QueClien
 /* ── Lo que hace el negocio ── */
 export type QueNegocio = { que: "recogio"; lic?: boolean; odo?: number } | { que: "devolvio"; odo?: number } | { que: "cancelar" } | { que: "dano"; cents: number; foto: string; nota: string; odo?: number };
 const odoOk = (v: unknown) => { const n = Math.round(Number(v)); return Number.isFinite(n) && n >= 0 && n <= 2_000_000 ? n : null; };
-/* Decisión DE (2) · Un negocio que se fue no entrega una renta que nadie recogió: se cancela antes de cobrar nada (con un cobro en camino, no: ese se termina). Lo ya
-   recogido sigue hasta devolverse. true = se canceló aquí y el cliente ya lo sabe, sin decirle por qué. */
-async function noRecogida(x: Fila): Promise<boolean> {
-  if (!(await db().query<{ v: boolean }>(`select negocio_se_fue($1::text) as v`, [x.biz])).rows[0]?.v) return false;
-  const ok = await tx(async (c) => {
-    const u = await c.query(`update rentals set status = 'cancelled', cancelled_at = now(), cancelled_by = 'system', updated_at = now() where id = $1::bigint and status = 'held' and not exists (select 1 from offsession_charges q where q.kind = 'renta' and q.ref_id = rentals.id::text and q.status = 'pending')`, [x.rid]);
-    if (!u.rowCount) return false;
-    await c.query(`update items set stock_left = stock_left + 1, updated_at = now() where id = $1::bigint and stock_mode = 'qty'`, [x.itemId]);
-    await c.query(`update operations set status = 'cancelled', cancelled_at = now(), cancelled_by = 'system', updated_at = now() where id = $1::bigint`, [x.op]);
-    await ev(c, x.op, "cancelled", "system", null, { es: "El negocio no está recibiendo nada nuevo: nadie la había recogido", en: "The business is not taking anything new: nobody had picked it up" });
-    return true;
-  });
-  if (ok) await (await import("./avisos")).avisar(x.uid, "renta_devuelta", { articulo: x.n, que: { es: "Se canceló el apartado: el negocio no la puede entregar. No se cobró nada.", en: "The hold was canceled: the business cannot hand it over. Nothing was charged." } }, { href: `/renta/${x.numero}`, ref: ["renta", x.numero] });
-  return ok;
-}
 export async function rentaNegocio(negocio: string, numero: string, a: QueNegocio, actorId: string, alGuardar?: AlGuardar): Promise<Res<{ aviso?: Bi }>> {
   if (!NUM.test(String(numero))) return no("Esa renta no existe.", "That rental does not exist.");
   const x = (await db().query<Fila>(`${SEL} where o.number = $1 and r.business_id = $2`, [numero, negocio])).rows[0];
@@ -1062,7 +1045,6 @@ export async function rentaNegocio(negocio: string, numero: string, a: QueNegoci
   }
   if (a.que === "recogio") {
     if (x.st !== "held") return no("Ya no está apartada.", "It is no longer on hold.");
-    if (await noRecogida(x)) return no("Tu página no está recibiendo nada nuevo: esta renta nadie la había recogido y se canceló. No se cobró nada y ya se le avisó al cliente.", "Your page is not taking anything new: nobody had picked up this rental and it was cancelled. Nothing was charged and the customer was told.");
     // Vehículo: la licencia y la edad se revisan en persona; las millas al salir quedan anotadas (antes de cobrar nada).
     const odoOut = x.vehiculo && x.mpd ? odoOk(a.odo) : null;
     if (x.vehiculo && a.lic !== true) return no("Antes de entregarla, revisa la licencia y que tenga 21 años o más.", "Before handing it over, check the license and that they are 21 or older.");

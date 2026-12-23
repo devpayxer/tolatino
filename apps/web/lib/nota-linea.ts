@@ -10,11 +10,11 @@ export const NOTA_LINEA_MAX = 200;
 // Las terminaciones que también son palabras («delgado.me lo») solo cuentan con «/» detrás.
 const ENLACE = /https?:\/\/|\bwww\.|\bwa\.me\b|\b[a-z0-9-]+\.(?:com|net|org|info|biz|app|link|shop|store)\b|\b[a-z0-9-]+\.(?:me|co|us|io|ly|gl|gg|tv)\//i;
 export type NotaLinea = { ok: true; nota: string | null } | { ok: false; msg: Bi };
-export function notaLinea(x: unknown, max = NOTA_LINEA_MAX): NotaLinea {
+export function notaLinea(x: unknown): NotaLinea {
   const t = typeof x === "string" ? x.replace(/[\u0000-\u001F\u007F]+/g, " ").trim() : "";
   const leido = normalizarDatos(t).trim();
   if (!leido) return { ok: true, nota: null };
-  if ([...t].length > max) return { ok: false, msg: { es: `La nota es de hasta ${max} letras.`, en: `The note can be up to ${max} characters.` } };
+  if ([...t].length > NOTA_LINEA_MAX) return { ok: false, msg: { es: `La nota es de hasta ${NOTA_LINEA_MAX} letras.`, en: `The note can be up to ${NOTA_LINEA_MAX} characters.` } };
   if (PII.test(leido) || ENLACE.test(leido)) return { ok: false, msg: { es: "En la nota no van teléfonos, correos ni enlaces.", en: "No phone numbers, emails or links in the note." } };
   return { ok: true, nota: t };
 }

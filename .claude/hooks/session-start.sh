@@ -36,7 +36,7 @@ fi
 # 2. Dependencias: solo si cambió lo que decide qué se instala desde la última instalación buena. Con nullglob, un patrón que no casa no
 #    rompe el hash (si no, reinstalaría en cada sesión). Todo lleva tope de tiempo: el hook es síncrono y la sesión espera.
 hashes=node_modules/.session-start.sha256
-manifiestos=(.claude/hooks/session-start.sh package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc patches/*.patch apps/*/package.json packages/*/package.json)
+manifiestos=(.claude/hooks/session-start.sh package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc apps/*/package.json packages/*/package.json)
 if ! sha256sum --check --status "$hashes" 2>/dev/null; then
   rm -f "$hashes"
   if timeout 600 pnpm install --frozen-lockfile >/tmp/pnpm-install.log 2>&1; then

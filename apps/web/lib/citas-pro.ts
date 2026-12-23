@@ -1,6 +1,5 @@
 import "server-only";
 import { cifrar } from "./cifrado";
-import { textoParteFuera } from "./partes-vivas";
 import { fecha, huecos } from "./citas";
 import { DIAS_S, filtroHoy, prepararSP } from "./citas-salud";
 import { db } from "./db";
@@ -89,7 +88,6 @@ export async function enviarCitaPro(userId: string, negocio: string, f: CitaProI
     return { ok: true, numero, st: auto ? "ok" : "pend" };
   } catch (e) {
     await c.query("rollback").catch(() => undefined);
-    const fuera = textoParteFuera(e, "cliente"); if (fuera) return { ok: false, msg: fuera }; // Decisión DE · lo retenido ya se soltó
     throw e;
   } finally {
     c.release();

@@ -39,7 +39,6 @@ con efectivo al entregar. Versión: 25 nov 2026. Audiencia: negocio. Tema: panel
 | Dos personas del equipo responden a la vez | Gana la primera; la otra ve «Este pedido ya cambió». |
 | Sin acceso a «Hoy y pedidos» | «Sin acceso a esta área»; el detalle de un pedido no se abre. |
 | Tienes que cancelar un pedido que ya aceptaste | **Cancelar pedido** en su detalle, con el motivo: el cliente recibe todo de vuelta y el aviso; cuenta en tu tasa de cancelaciones. Ver «Cancelar un pedido ya aceptado». |
-| Quieres la dirección o el teléfono del cliente de un delivery | Salen al aceptar el pedido y hasta un día después de entregarlo, o mientras haya una ayuda abierta. Antes de aceptar, y si se cancela, se rechaza o vence, ves solo el código postal y las millas. |
 
 Cada paso queda en el historial del pedido y en la auditoría.
 
@@ -88,7 +87,6 @@ por SMS y en el teléfono llegan con las notificaciones.
 | Two people on the team respond at the same time | The first one wins; the other sees «This order already changed». |
 | No access to «Today and orders» | «No access to this area»; an order's detail does not open. |
 | You have to cancel an order you already accepted | **Cancel order** on its detail, with the reason: the client gets everything back and the notice; it counts in your cancellation rate. See «Cancel an accepted order». |
-| You want the customer's address or phone on a delivery | They show once you accept the order and up to a day after delivery, or while a help request is open. Before accepting, and if it is cancelled, declined or expires, you only see the ZIP code and miles. |
 
 Every step goes into the order's history and the audit trail.
 

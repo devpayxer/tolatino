@@ -38,8 +38,9 @@ const NOMBRE: Record<string, [string, string, boolean]> = {   // es, en, femenin
 const CANCELABLES = new Set(["appointment", "table"]);
 const VIVO = new Set(["pending", "change_proposed", "confirmed"]);
 
-function estado(kind: string, st: string, f: boolean): { l: Bi; tone: string } {
+function estado(kind: string, st: string, f: boolean, detail: string | null): { l: Bi; tone: string } {
   const o = (es: string, en: string, tone: string) => ({ l: { es, en }, tone });
+  if (st === "expired" && detail === "sinmarcar") return o("SIN MARCAR", "UNMARKED", "neutral"); // una cita confirmada que nadie marcó: el negocio sí contestó
   if (kind === "order" || kind === "market_order") {
     if (st === "confirmed") return o("EN CURSO", "IN PROGRESS", "action");
     if (st === "done") return o("TERMINADO", "DONE", "neutral");
@@ -77,7 +78,7 @@ function vista(x: Fila): OpHoja {
   const vivo = VIVO.has(x.status) && !sinBoletos;
   return {
     numero: x.number, kind: x.kind, grupo: GRUPO[x.kind] ?? "cita", negocio: x.negocio, negocioId: x.nid, ciudad: x.ciudad, f: n[2],
-    titulo: { es: `${n[0]} ${num}`, en: `${n[1]} ${num}` }, estado: sinBoletos ? { l: { es: "SIN BOLETOS VIGENTES", en: "NO VALID TICKETS" }, tone: "neutral" } : estado(x.kind, x.status, n[2]), cuando: { es: fecha(x.at, x.tz, true), en: fecha(x.at, x.tz, false) },
+    titulo: { es: `${n[0]} ${num}`, en: `${n[1]} ${num}` }, estado: sinBoletos ? { l: { es: "SIN BOLETOS VIGENTES", en: "NO VALID TICKETS" }, tone: "neutral" } : estado(x.kind, x.status, n[2], x.detail), cuando: { es: fecha(x.at, x.tz, true), en: fecha(x.at, x.tz, false) },
     vivo, retenido: x.pago === "held", cancelableGratis: CANCELABLES.has(x.kind) && x.status === "pending" && !x.detail && (x.pago == null || x.pago === "held"),
     opHref: `${BASE[x.kind] ?? "/cuenta"}/${x.number}`, ayudaHref: AYUDA[x.kind] ? `${AYUDA[x.kind]}/${x.number}/ayuda` : null,
     cancelarHref: x.kind === "order" ? `/pedido/${x.number}/cancelar` : `${BASE[x.kind] ?? "/cuenta"}/${x.number}`,

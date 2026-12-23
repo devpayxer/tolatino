@@ -1,6 +1,7 @@
 import "server-only";
 import type { PoolClient } from "pg";
-import { ponerAcceso } from "./acceso-db";
+import { ponerAcceso, qAcceso } from "./acceso-db";
+import { CAPTURA_TERMINAL, cobrarOperacion } from "./cobros";
 import { txAuditada, type AlGuardar } from "./db";
 import { usd } from "./dinero-comun";
 import { esComoPago, type ComoPago } from "./pago-local";
@@ -29,6 +30,22 @@ export async function cerrarCita(c: PoolClient, opId: string, final: number | nu
                       || case when x.dev > 0 then jsonb_build_object('depDev', x.dev) else '{}'::jsonb end
        from x cross join lateral cita_total_final(x.id) t where o.id = x.id and o.kind = 'appointment' and o.status = 'confirmed'`, [opId, final]);
   return r.rowCount === 1;
+}
+
+/* 22 dic (salidas) · El depósito que sigue retenido porque su cobro falló al confirmar. Al cerrar, la cuenta solo descuenta lo cobrado: si se cierra antes de que el barrido lo cobre, el
+   cliente pagaría el depósito dos veces. Por eso, antes de cerrar se intenta cobrar (fuera de la transacción) y, dentro, si todavía no se sabe, se espera. Uno que ya no se deja cobrar
+   nunca (CAPTURA_TERMINAL) no detiene el cierre: no se cobró ni se va a cobrar. */
+export async function cobrarAntesDeCerrar(q: string | { negocio: string; numero: string } | { userId: string; numero: string }): Promise<void> {
+  const [id, num, biz, uid] = typeof q === "string" ? [q, null, null, null] : [null, q.numero, "negocio" in q ? q.negocio : null, "userId" in q ? q.userId : null];
+  const o = (await qAcceso<{ id: string }>({ sistema: "cobros" },
+    `select o.id::text from operations o where ($1::bigint is null or o.id = $1::bigint) and ($1::bigint is not null or (o.number = $2 and ($3::text is not null or $4::uuid is not null)))
+        and ($3::text is null or o.business_id = $3) and ($4::uuid is null or o.user_id = $4) and o.kind = 'appointment' and o.status = 'confirmed' and o.status_detail in ('ready', 'live')
+        and exists (select 1 from payments p where p.operation_id = o.id and p.kind = 'deposit' and p.status = 'held')`, [id, num, biz, uid])).rows[0];
+  if (o) await cobrarOperacion(o.id).catch((e) => console.error(`[cierre] operación ${o.id}: el depósito no se cobró: ${String((e as Error)?.message ?? e).slice(0, 200)}`));
+}
+export async function depositoPendiente(c: PoolClient, opId: string): Promise<Bi | null> {
+  const p = (await c.query<{ codigo: string | null }>(`select failure_code as codigo from payments where operation_id = $1::bigint and kind = 'deposit' and status = 'held'`, [opId])).rows[0];
+  return !p || CAPTURA_TERMINAL.has(p.codigo ?? "") ? null : { es: "El depósito todavía se está cobrando. Vuelve a intentarlo en un minuto.", en: "The deposit is still being charged. Try again in a minute." };
 }
 
 /* El precio final de Belleza: entero en centavos y nunca menos que el depósito que ya se cobró. */

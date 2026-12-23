@@ -34,7 +34,7 @@ export function opcionesMercado({ existsSync, falla, sinComent }) {
   if (/\boptions\b/.test(sus)) falla(G, M, 0, "el sustituto no lleva las opciones de la línea que no había");
   // La nota: su filtro y quién no la ve.
   pide(M, crear, /const x = notaLinea\(l\?\.nota\); if \(!x\.ok\) return/, "la nota pasa por notaLinea antes de pedir");
-  pide(N, sinComent(N), /notaLinea\(x: unknown, max = NOTA_LINEA_MAX\)[\s\S]*normalizarDatos\(t\)[\s\S]*\.length > max\) return \{ ok: false[\s\S]*if \(PII\.test\(leido\) \|\| ENLACE\.test\(leido\)\) return \{ ok: false/, "notaLinea rechaza lo largo, los teléfonos, los correos y los enlaces sobre el texto normalizado");
+  pide(N, sinComent(N), /normalizarDatos\(t\)[\s\S]*NOTA_LINEA_MAX\) return \{ ok: false[\s\S]*if \(PII\.test\(leido\) \|\| ENLACE\.test\(leido\)\) return \{ ok: false/, "notaLinea rechaza lo largo, los teléfonos, los correos y los enlaces sobre el texto normalizado");
   pide(M, vista, /case when \$2::boolean then null else l\.instructions end as nota/, "la vista del equipo sale sin la nota");
   pide(PG, sinComent(PG), /vistaMercado\(ruta\.det\.slice\(5\), \{ negocio: d\.id, equipo: !!acc\.soloVer \}\)/, "el panel en solo lectura pide el pedido como equipo (sin la nota)");
   for (const f of [T, R, RO]) if (/\binstructions\b/.test(sinComent(f))) falla(G, f, 0, "la nota de la línea no se lee para el equipo ni para el repartidor");

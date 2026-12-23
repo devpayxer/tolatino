@@ -42,7 +42,7 @@ const casos = [
   [G, MV, "<= now() - interval '30 days'", "<= now() - interval '3000 days'"],
   // Revisión de P-2: cancelar lo cobrado sin «Cobros»; un encargo sin cerrar vivo para siempre (la foto y la cuenta borrada); la foto de daño de una renta.
   [G, PA, 'if ((a.que === "cancelarEncargo" || a.que === "cancelarPlan") &&', 'if (a.que === "cancelarPlan" &&'],
-  [G, 'packages/db/migrations/0556_lo_vivo_con_tope.sql', "and e.fecha >= (now() - interval '30 days')::date", ''],
+  [G, MV, "and e.fecha >= (now() - interval '30 days')::date", ''],
   [G, MV, "then e.fecha < (now() - interval '30 days')::date", 'then false'],
   [G, E, 'and not exists (select 1 from rentals r where r.damage_photo = media.id)', ''],
   [G, F, 'case when encargo_foto_negocio(o.id) then o.business_id end', 'o.business_id'],

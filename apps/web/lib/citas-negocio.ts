@@ -1,0 +1,223 @@
+import "server-only";
+import { ponerAcceso, txAcceso } from "./acceso-db";
+import { noCambia, type NoCambia } from "./cambio-cita";
+import { contexto, fecha, gente, hm2m, horaL, huecos, ocupadas, trabaja, DIAS, type Ctx, type Hueco, type Persona, type Q } from "./citas";
+import { AVISOS, caminoMin, citaDelNegocio, ev, horaLibre, sigueLibre, vencerCitas, type Op } from "./citas-flujo";
+import { aDom, cambiarPersona, devolverTodo, llaveNegocio, propuestaAbierta } from "./citas-salidas";
+import { txAuditada, type AlGuardar } from "./db";
+import { contar, dineroAlCancelar, sinDevoluciones, type DevCuenta } from "./devolucion-cancelar";
+import { enteroONulo, uuidONulo } from "./llave-sql";
+import { primerNombre } from "./nombre";
+import { armarDias, franjas, type HorasVisita } from "./visitas";
+import { soloLectura } from "./vista-equipo";
+
+/* 23 dic (Citas · salidas, B4 de docs/diseno/plan/citas-dinero-salidas.md; reglas 8, 9 y 10) · El negocio con una cita CONFIRMADA que no empezó. Vale para Auto, Hogar, Belleza,
+   Doctores y Profesionales. El permiso (ord; cancelar con dinero, además pay) lo mira la acción (app/panel/acciones-citas.ts) y llega aquí ya resuelto.
+   - pasarCita: a otra persona del equipo que recibe citas, hace ese servicio, trabaja a esa hora y la tiene libre con su margen; en Doctores y Profesionales, con su licencia verificada y
+     sin vencer. Con sillas rentadas, un depósito ya está en la cuenta de una silla: esa cita no se pasa, se cancela con devolución. La hora no cambia.
+   - proponerHora: la cita SIGUE confirmada a su hora, con una sola propuesta abierta (change_proposals, de cualquiera de los dos lados) que vence sola. La contesta el cliente en
+     citas-flujo › citaCliente (aceptar / nogracias): al aceptar se vuelven a mirar la persona y la hora, y se mueve con moverHora.
+   - cancelarCitaNegocio: con motivo; vuelve todo lo pagado aunque sea tarde (devolverTodo), la hora queda libre, y la visita de un plan se repone. También con el
+     negocio ya en camino: si no puede llegar, el cliente no pierde nada.
+   Cada una, dentro del candado del negocio y con la cita bloqueada; el dinero y los avisos, después. Guardián citaDelNegocioConfirmada. Prueba: pruebas/e2e/cita-negocio-salidas.cjs. */
+type Bi = { es: string; en: string };
+type No = { ok: false; msg: Bi };
+export type ResN = { ok: true } | No;
+const bi = (es: string, en: string): Bi => ({ es, en });
+const no = (es: string, en: string): No => ({ ok: false, msg: { es, en } });
+const NUM = /^C-\d{1,10}$/, CATS = ["NEG-BELL", "NEG-AUTO", "NEG-HOGAR", "NEG-SALUD", "NEG-PRO"];
+const NO_ES = no("Esa cita no existe.", "That booking does not exist."), YA = no("Esta cita ya cambió. Actualiza la pantalla.", "This booking already changed. Refresh the screen.");
+const CERRADO = bi("Tu negocio no está activo: no se pueden mover citas.", "Your business is not active: bookings cannot be moved.");
+const HAY_CAMBIO = bi("Hay un cambio de hora sin responder. Espera la respuesta o a que venza.", "There is a time change waiting for a reply. Wait for the answer or for it to expire.");
+/* Con menos de estos minutos por delante no da tiempo a contestar otra hora. */
+const PROPONER_MIN = 15;
+
+const sinEmpezar = (o: Op) => o.status === "confirmed" && !o.detail;
+const cancelable = (o: Op) => o.status === "confirmed" && (!o.detail || o.detail === "road");
+/* Hay dinero del cliente de por medio: retenido, o cobrado y todavía sin devolver del todo. */
+const conDinero = (o: Op) => o.pay === "held" || ((o.pay === "captured" || o.pay === "partially_refunded") && (o.amount ?? o.dep) > (o.refunded ?? 0));
+const diaDe = (x: Ctx, ymd: string) => Math.round((Date.parse(ymd) - Date.parse(x.hoy)) / 864e5);
+const diaCorto = (ymd: string): Bi => { const d = Number(ymd.slice(8)), m = Number(ymd.slice(5, 7)); return { es: `${d}/${m}`, en: `${m}/${d}` }; };
+
+/* ── Pasarla a otra persona ── */
+/* A quién se le puede pasar. `no`: por qué a nadie. La misma cuenta la usan la lista del panel y la acción, que la repite dentro del candado. */
+async function aQuien(c: Q, o: Op): Promise<{ no: Bi | null; L: Persona[] }> {
+  const nadie = (es: string, en: string) => ({ no: { es, en }, L: [] });
+  if (o.fin >= 0) return nadie("Esta cita ya pasó.", "This booking is already over.");
+  if (await propuestaAbierta(c, o.id)) return { no: HAY_CAMBIO, L: [] };
+  const x = await contexto(c, o.biz, CATS);
+  if (!x) return { no: CERRADO, L: [] };
+  const i = diaDe(x, o.ymd), m = hm2m(o.hm);
+  if (i >= DIAS) return nadie(`Podrás pasarla cuando falten menos de ${DIAS} días.`, `You can hand it over once it is less than ${DIAS} days away.`);
+  const pagada = conDinero(o), sillas = x.model === "chair";
+  const de = o.mid ? (await c.query<{ kind: string }>(`select kind from business_members where id = $1::uuid`, [o.mid])).rows[0]?.kind : null;
+  if (sillas && pagada && de === "renter") return nadie("El depósito está en la cuenta de esa silla. Cancela la cita: se devuelve completo.", "The deposit is in that chair’s account. Cancel the booking: it is refunded in full.");
+  let L = (await gente(c, x)).filter((p) => p.recibe && p.id !== o.mid && !(sillas && pagada && p.kind === "renter"));
+  // Quién hace ese servicio: los marcados (en lo del catálogo, con su precio); sin nadie marcado, cualquiera que recibe citas.
+  const svc = enteroONulo(o.det?.svcId);
+  const hacen = svc ? (await c.query<{ id: string; si: boolean }>(
+    `select s.member_id::text as id, not ((i.subcategory_id is not null or i.template_id is not null) and s.price_cents = 0 and not i.is_free) as si
+       from staff_services s join items i on i.id = s.item_id where s.item_id = $1::bigint and i.business_id = $2`, [svc, o.biz])).rows : [];
+  if (hacen.length) L = L.filter((p) => hacen.some((h) => h.id === p.id && h.si));
+  if (!L.length) return nadie("No hay otra persona en tu equipo que haga este servicio y reciba citas.", "Nobody else on your team does this service and takes bookings.");
+  if (o.det?.rubro === "salud" || o.det?.rubro === "pro") {
+    const lic = new Set((await c.query<{ id: string }>(`select distinct member_id::text as id from licenses where business_id = $1 and member_id is not null and status = 'valid' and (expires_on is null or expires_on >= $2::date)`, [o.biz, x.hoy])).rows.map((r) => r.id));
+    L = L.filter((p) => lic.has(p.id));
+    if (!L.length) return nadie("Nadie más en tu equipo tiene su licencia verificada para esta cita.", "Nobody else on your team has a verified license for this booking.");
+  }
+  const occ = await ocupadas(c, x, o.id);
+  L = L.filter((p) => trabaja(x, p, i, m, o.dur) && !occ.some((z) => z.m === p.id && z.ymd === o.ymd && m < z.e && z.s < m + o.dur + o.buf));
+  return L.length ? { no: null, L } : nadie("Nadie más está libre a esa hora. Propón otra hora o cancélala.", "Nobody else is free at that time. Propose another time or cancel it.");
+}
+
+export async function pasarCita(negocio: string, numero: string, miembro: string, actorId: string, alGuardar?: AlGuardar<{ ok: true; de: string | null; a: string }>): Promise<ResN> {
+  const a = uuidONulo(miembro);
+  if (!NUM.test(numero)) return NO_ES;
+  if (!a) return no("Elige a quién se la pasas.", "Choose who takes it.");
+  await vencerCitas({ negocio, numero });
+  let con = "";
+  const r = await txAuditada(alGuardar, async (c): Promise<{ ok: true; de: string | null; a: string } | No> => {
+    await c.query(`select pg_advisory_xact_lock(hashtext('cita:' || $1))`, [negocio]);
+    await ponerAcceso(c, { negocio });
+    const o = await citaDelNegocio(c, negocio, numero, true);
+    if (!o) return NO_ES;
+    if (!sinEmpezar(o) || o.mid === a) return YA;
+    const q = await aQuien(c, o);
+    if (q.no) return { ok: false, msg: q.no };
+    const p = q.L.find((z) => z.id === a);
+    if (!p || (await sigueLibre(c, o, o.ymd, hm2m(o.hm), a))) return no("Esa persona no puede tomar esta cita: no hace el servicio, no trabaja a esa hora o ya la tiene ocupada. Elige a otra.", "That person cannot take this booking: they do not do the service, do not work at that time or are already booked. Choose someone else.");
+    const de = o.mid ? (await c.query<{ n: string }>(`select display_name as n from business_members where id = $1::uuid`, [o.mid])).rows[0]?.n ?? null : null;
+    if (!(await cambiarPersona(c, { id: o.id, a, por: { evento: "reassigned", actor: "member", id: actorId, nota: { es: `Ahora atiende ${p.nombre}${de ? ` (antes, ${de})` : ""}`, en: `Now with ${p.nombre}${de ? ` (before, ${de})` : ""}` } } }))) return YA;
+    con = primerNombre(p.nombre);
+    return { ok: true, de, a: p.nombre };
+  });
+  if (!r.ok) return r;
+  await AVISOS.cliente(numero, "cita_pasada", { con });
+  return { ok: true };
+}
+
+/* ── Proponer otra hora ── */
+const NO_MUEVE: Record<NoCambia, Bi> = {
+  plan: bi("Una visita de plan no cambia de hora. Si no puedes ir, cancélala: se repone una semana después.", "A plan visit does not change time. If you cannot go, cancel it: it is replaced one week later."),
+  urgencia: bi("Una urgencia no cambia de hora: pásala a otra persona o cancélala.", "An emergency does not change time: hand it over or cancel it."),
+  traslado: bi("La hora de un traslado se acuerda con el cliente, porque son dos lugares. Llámalo o cancela.", "A transport time is agreed with the customer, because there are two places. Call them or cancel."),
+  flota: bi("La hora de una visita de flota se acuerda con el cliente, porque son varios vehículos. Llámalo o cancela.", "A fleet visit time is agreed with the customer, because there are several vehicles. Call them or cancel."),
+};
+/* La agenda de quien tiene la cita, para elegir la hora nueva. Con la misma cuenta que al reservar; su propia hora no cuenta como ocupada, pero tampoco se ofrece. */
+async function agenda(c: Q, o: Op): Promise<{ no: Bi } | { no: null; x: Ctx; libres: (k: number) => Hueco[] }> {
+  if (o.mins_to < PROPONER_MIN) return { no: bi("Falta muy poco para esta cita. Llama al cliente o cancélala.", "This booking is about to start. Call the customer or cancel it.") };
+  if (await propuestaAbierta(c, o.id)) return { no: HAY_CAMBIO };
+  const f = (await c.query<{ dos: boolean; flota: boolean }>(
+    `select exists (select 1 from service_requests r where r.number = $1 and r.user_id = $2 and r.mode = 'tr') as dos, exists (select 1 from service_requests r where r.number = $1 and r.user_id = $2 and r.form ? 'flota') as flota`,
+    [(o.det?.pre as { num?: string } | undefined)?.num ?? null, o.uid])).rows[0]!;
+  const K = noCambia(o.det, f);
+  if (K) return { no: NO_MUEVE[K] };
+  const x = await contexto(c, o.biz, CATS);
+  if (!x) return { no: CERRADO };
+  const per = (await gente(c, x)).find((p) => p.id === o.mid && p.recibe);
+  if (!per) return { no: bi("Quien tiene esta cita ya no recibe citas. Pásala a otra persona primero.", "Whoever has this booking no longer takes bookings. Hand it over first.") };
+  const occ = await ocupadas(c, x, o.id), i0 = diaDe(x, o.ymd), m0 = hm2m(o.hm);
+  return { no: null, x, libres: (k) => { const h = huecos(x, [per], k, o.dur, o.buf, occ).filter((z) => k !== i0 || z.m !== m0); return aDom(o.det) ? franjas(h) : h; } };
+}
+export type HorasNegocio = Pick<HorasVisita, "dias" | "sl" | "sig"> | { no: Bi };
+export async function horasNegocio(negocio: string, numero: string, i: number): Promise<HorasNegocio | null> {
+  if (!NUM.test(numero) || soloLectura()) return null;
+  return txAcceso({ negocio }, async (c) => {
+    const o = await citaDelNegocio(c, negocio, numero, false);
+    if (!o || !sinEmpezar(o)) return null;
+    const A = await agenda(c, o);
+    return A.no ? { no: A.no } : armarDias(A.x.hoy, A.libres, Number(i));
+  });
+}
+
+export async function proponerHora(negocio: string, numero: string, f: { i: number; m: number }, actorId: string, alGuardar?: AlGuardar<{ ok: true; ymd: string; hora: string }>): Promise<ResN> {
+  if (!NUM.test(numero)) return NO_ES;
+  const i = Number(f?.i), m = Number(f?.m);
+  if (!(Number.isInteger(i) && Number.isInteger(m) && m >= 0 && m < 1440 && i >= 0 && i < DIAS)) return no("Elige día y hora.", "Choose day and time.");
+  await vencerCitas({ negocio, numero }); // la propuesta que ya venció se cierra antes de mirar
+  let hasta: Bi = bi("", "");
+  const r = await txAuditada(alGuardar, async (c): Promise<{ ok: true; ymd: string; hora: string } | No> => {
+    await c.query(`select pg_advisory_xact_lock(hashtext('cita:' || $1))`, [negocio]);
+    await ponerAcceso(c, { negocio });
+    const o = await citaDelNegocio(c, negocio, numero, true);
+    if (!o) return NO_ES;
+    if (!sinEmpezar(o)) return YA;
+    const A = await agenda(c, o);
+    if (A.no) return { ok: false, msg: A.no };
+    if (!A.libres(i).some((h) => h.m === m && h.free)) return no("Esa hora no está libre en tu agenda. Elige otra.", "That time is not open in your schedule. Pick another.");
+    const ymd = fecha(A.x.hoy, i);
+    // Vence con el plazo de respuesta del negocio, y nunca después de la hora de la cita ni de la propuesta.
+    const p = (await c.query<{ h: string; d: string; d_en: string; hoy: boolean }>(
+      `insert into change_proposals (operation_id, kind, proposed, created_by, side, respond_by)
+       select o.id, 'time', $2::jsonb, $3, 'business', least(now() + make_interval(hours => $4::int), o.scheduled_at, ($5::date + make_interval(mins => $6::int)) at time zone $7) from operations o where o.id = $1::bigint
+       returning to_char(respond_by at time zone $7, 'FMHH12:MI AM') as h, to_char(respond_by at time zone $7, 'FMDD/FMMM') as d, to_char(respond_by at time zone $7, 'FMMM/FMDD') as d_en, (respond_by at time zone $7)::date = (now() at time zone $7)::date as hoy`,
+      [o.id, JSON.stringify({ ymd, m, member: o.mid }), actorId, A.x.pol.exp, ymd, m, o.tz])).rows[0]!;
+    hasta = p.hoy ? bi(p.h, p.h) : bi(`${p.h} del ${p.d}`, `${p.h} on ${p.d_en}`);
+    const d = diaCorto(ymd), hora = horaL(m);
+    await ev(c, o.id, "change_proposed", "member", actorId, { es: `Propuso el ${d.es} a las ${hora}; la cita sigue a su hora`, en: `Proposed ${d.en} at ${hora}; the booking keeps its time` });
+    return { ok: true, ymd, hora };
+  });
+  if (!r.ok) return r;
+  await AVISOS.cliente(numero, "cita_prop", { hasta });
+  return { ok: true };
+}
+
+/* ── Cancelarla ── */
+/* `pagar`: quien cancela tiene el permiso de Cobros (pay). Sin él, una cita con dinero de por medio no se cancela. */
+export async function cancelarCitaNegocio(negocio: string, numero: string, motivo: string, actorId: string, pagar: boolean, alGuardar?: AlGuardar): Promise<{ ok: true; devolucion: DevCuenta } | No> {
+  const mot = String(motivo ?? "").replace(/[\u0000-\u001F\u007F]/g, " ").trim().slice(0, 200);
+  if (!NUM.test(numero)) return NO_ES;
+  if (mot.length < 4) return no("Escribe el motivo: el cliente lo ve.", "Write the reason: the client sees it.");
+  await vencerCitas({ negocio, numero });
+  let cita = null as Op | null;
+  const r = await txAuditada(alGuardar, async (c): Promise<ResN> => {
+    await c.query(`select pg_advisory_xact_lock(hashtext('cita:' || $1))`, [negocio]);
+    await ponerAcceso(c, { negocio });
+    const o = await citaDelNegocio(c, negocio, numero, true);
+    if (!o) return NO_ES;
+    if (!cancelable(o)) return YA;
+    if (conDinero(o) && pagar !== true) return SIN_COBROS;
+    await c.query(`update operations set status = 'cancelled', cancelled_by = 'business', cancelled_at = now(), cancel_reason = 'negocio', details = details || $2::jsonb, updated_at = now() where id = $1::bigint`, [o.id, JSON.stringify({ perdio: false, motivoNeg: mot })]);
+    await c.query(`update change_proposals set status = 'declined', answered_at = now() where operation_id = $1::bigint and status = 'open'`, [o.id]);
+    // La visita de su plan se repone una semana después.
+    if (typeof o.det?.plan === "string") await (await import("./planes")).reponerVisita(c, o.det.plan, { id: o.id, numero, ymd: o.ymd });
+    await (await import("./citas-no-atendida")).cerrarNoAtendida(c, o.id, "El negocio canceló la cita: se devuelve lo pagado.");
+    await ev(c, o.id, "cancelled", "member", actorId, o.det?.rubro === "salud" ? bi("Canceló el consultorio", "Cancelled by the clinic") : { es: `Canceló el negocio: ${mot}`, en: `Cancelled by the business: ${mot}` });
+    cita = o;
+    return { ok: true };
+  });
+  if (!r.ok) return r;
+  // Lo que de verdad pasó con el dinero, en el aviso y en lo que ve el panel; nunca «te devolvimos» sin mirar.
+  const o = cita!, d = await devolverTodo(o, { actorId, motivo: "El negocio canceló la cita", idem: llaveNegocio(numero), por: "business" }), t = dineroAlCancelar(d);
+  await AVISOS.cliente(numero, "cita_biz_cx", { dinero: d.e === "nada" ? "" : { es: ` ${t.es}`, en: ` ${t.en}` } });
+  if (o.mins_to > 0) await horaLibre(numero);
+  return { ok: true, devolucion: contar(sinDevoluciones(), d) };
+}
+const SIN_COBROS = no("Esta cita tiene un depósito que hay que devolver. Pídele a quien tiene el permiso de Cobros que la cancele.", "This booking has a deposit to refund. Ask someone with the Payments permission to cancel it.");
+
+/* ── Lo que el panel ofrece en una cita ── */
+export type SalidasNegocio = {
+  pasar: { puede: boolean; no: Bi | null; personas: { id: string; nombre: string; corto: string; foto: string | null }[] };
+  hora: { puede: boolean; no: Bi | null };
+  propuesta: { de: "negocio" | "cliente"; ymd: string; m: number; hasta: string } | null; // la única abierta: hasta cuándo se contesta
+  cancelar: { puede: boolean; no: Bi | null; vuelve: number; retenido: number }; // centavos: lo cobrado que se devuelve y lo retenido que se suelta
+  camino: { puede: boolean; min: number } | null; // «Voy en camino»: solo a domicilio y sin empezar; desde cuántos minutos antes
+};
+/* null: la cita no está confirmada, ya empezó, o la mira el equipo de To'Latino (solo lectura: no ofrece nada). No escribe. */
+export async function salidasNegocio(negocio: string, numero: string, pagar: boolean): Promise<SalidasNegocio | null> {
+  if (!NUM.test(numero) || soloLectura()) return null;
+  return txAcceso({ negocio }, async (c) => {
+    const o = await citaDelNegocio(c, negocio, numero, false);
+    if (!o || !cancelable(o)) return null;
+    const quieta = sinEmpezar(o), enCamino = bi("Ya marcaste que vas en camino.", "You already marked that you are on the way.");
+    const q = quieta ? await aQuien(c, o) : { no: enCamino, L: [] }, h = quieta ? (await agenda(c, o)).no : enCamino, min = await caminoMin(c), dinero = conDinero(o);
+    const p = (await c.query<{ side: string; ymd: string; m: number; hasta: string }>(
+      `select side, proposed->>'ymd' as ymd, (proposed->>'m')::int as m, to_char(respond_by at time zone $2, 'FMHH12:MI AM') as hasta from change_proposals where operation_id = $1::bigint and kind = 'time' and status = 'open' order by change_proposals.id desc limit 1`, [o.id, o.tz])).rows[0];
+    return {
+      pasar: { puede: !q.no, no: q.no, personas: q.L.map(({ id, nombre, corto, foto }) => ({ id, nombre, corto, foto })) }, hora: { puede: !h, no: h },
+      propuesta: p ? { de: p.side === "business" ? "negocio" : "cliente", ymd: p.ymd, m: p.m, hasta: p.hasta } : null,
+      cancelar: { puede: !dinero || pagar, no: dinero && !pagar ? SIN_COBROS.msg : null, vuelve: dinero && o.pay !== "held" ? (o.amount ?? o.dep) - (o.refunded ?? 0) : 0, retenido: o.pay === "held" ? o.amount ?? o.dep : 0 },
+      camino: aDom(o.det) && quieta ? { puede: o.mins_to <= min, min } : null,
+    };
+  });
+}

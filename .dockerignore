@@ -8,7 +8,6 @@
 !pnpm-workspace.yaml
 !pnpm-lock.yaml
 !.npmrc
-!patches
 !tsconfig.base.json
 !apps/web
 !packages/ui

@@ -29,7 +29,7 @@ const P = {
   cliente: async () => null, intento: async () => null, liberar: async () => ({ ok: true }), buscarCobro: async () => ({ ok: false }),
 };
 const K = cargar('apps/web/lib/consulta-pasarela.ts', { './db': D, './cobros': {}, './pagos/pasarela': { pasarela: P }, './dinero-alertas': alertas });
-const SU = cargar('apps/web/lib/suscripcion.ts', { './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': D }), './db': D, './pagos/pasarela': { pasarela: P, registrarAccion: async () => undefined }, './plan': { PRECIO_PRO: 30 }, './avisos': avisos,
+const SU = cargar('apps/web/lib/suscripcion.ts', { './db': D, './pagos/pasarela': { pasarela: P, registrarAccion: async () => undefined }, './plan': { PRECIO_PRO: 30 }, './avisos': avisos,
   './correo/recibos': { reciboPro: async () => undefined }, './dinero-alertas': alertas, './consulta-pasarela': K });
 
 const db = D.db();

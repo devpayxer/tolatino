@@ -243,8 +243,6 @@ Orden: Comida y Hogar; después Mercados y Belleza; luego Tiendas y Profesionale
 | **Comprobado** | `belleza-catalogo` (base, panel, ficha y reserva; teléfono, computadora, inglés), `belleza-sin-cambios`, «al revés» de edad y marcas | `pro-catalogo` (base, editor, ficha, categoría; teléfono, computadora, inglés), `gratis-motores`, `cat-familias-icono` |
 | **Sin comprobar** | El alta y el Super Admin en pantalla con la categoría encendida; cada familia por separado; cuántos negocios reales hay en subcategorías controladas (en el sandbox no se puede contar desde aquí) | Lo mismo, y la reserva entera en pantalla de cada forma de cobro (en la base sí se probó) |
 
-**S-2 cerrada con el OK del fundador** (22 dic: «OK a Profesionales», transmitido por la sesión coordinadora); Profesionales queda apagada. **Condición para encenderla:** (1) el alta y la reserva completa de cada forma de cobro probadas en pantalla con la categoría encendida; (2) el enlace de las citas por video (en LAUNCH, BLOQUEA ABRIR).
-
 **Motor de citas, compartido (22 dic, sin construir aquí).** Lo arregla Auto en `docs/diseno/plan/citas-dinero-salidas.md` (su rama). Lo que alcanza a Belleza, Profesionales y Doctores, leído en el código, sin reproducirlo en pantalla:
 - **S5:** el negocio no puede mover, cancelar ni pasar una cita confirmada (`citas-flujo.ts:278`, «otra hora» solo con la solicitud pendiente; `:297`). En Belleza con sillas rentadas el precio y el depósito son de cada silla;
   en Profesionales y Doctores solo atiende quien tiene licencia verificada (`citas-salud.ts`, `preparar`): pasar la cita a otra persona tiene que respetar las dos cosas.

@@ -96,7 +96,7 @@ export function PasoD1Auto({ d, up, es, auto }: { d: Borrador; up: Up; es: boole
                 {t.dur ? <div style={{ marginTop: 3, font: `700 9px/1.45 ${MONO}`, letterSpacing: ".08em", color: "rgba(11,14,18,.6)" }}>{durL(t.dur)}</div> : null}
                 {t.permiso ? <div style={{ marginTop: 3, ...ayuda }}>{E2(`Necesitas: ${t.permiso[0]}.${m ? " Lo mandas a verificar en tu panel; hasta entonces no sale ni se vende." : ""}`, `You need: ${t.permiso[1]}.${m ? " Send it for verification in your dashboard; until then it does not show or get sold." : ""}`)}</div> : null}
               </div>
-              {t.permiso ? <Tag tone="action">{E2("PIDE PERMISO", "PERMIT NEEDED")}</Tag> : m ? <Tag tone="neutral">{E2("PON EL PRECIO DESPUÉS", "PRICE LATER")}</Tag> : null}
+              {t.permiso ? <Tag tone="action">{E2("PIDE PERMISO", "PERMIT NEEDED")}</Tag> : m ? <Tag tone="neutral">{E2("PRECIO DESPUÉS", "PRICE LATER")}</Tag> : null}
             </div>); })}
         </div>); })}
       {cust.map((x, i) => (

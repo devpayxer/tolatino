@@ -1,7 +1,6 @@
 import "server-only";
 import { CONTROL_OK, CON_PRECIO_CATALOGO, DE_LA_OPERACION } from "./visible-publico";
 import { diasEspeciales, rangosDia } from "./dias-especiales";
-import { sinParte, textoParte, textoParteFuera } from "./partes-vivas";
 import { cfgSql, valor } from "./config";
 import { randomInt } from "node:crypto";
 import type { Pool, PoolClient } from "pg";
@@ -42,7 +41,7 @@ type Svc = { id: string; k: "lista" | "mesa" | "vip"; name: Bi; desc: Bi; cents:
 /* C-0a · `op`: la solicitud ya hecha a la que el negocio le propone un cambio; su artículo se lee aunque hoy su control no lo deje salir (DE_LA_OPERACION). */
 async function servicio(c: Q, negocio: string, id: string, op: string | null = null): Promise<Svc | null> {
   return (await c.query<Svc>(
-    `select i.id::text, i.svc_kind as k, i.name, coalesce(i.descr, '{"es":"","en":""}'::jsonb) as desc, i.price_cents as cents, coalesce((i.svc_attrs->>'pax')::int, 10) as pax,
+    `select i.id::text, i.svc_kind as k, i.name, ('{"es":"","en":""}'::jsonb || coalesce(i.descr, '{}')) as desc, i.price_cents as cents, coalesce((i.svc_attrs->>'pax')::int, 10) as pax,
             greatest(1, coalesce((i.svc_attrs->>'tables')::int, 1)) as tables, case when i.is_free then 0 else coalesce(i.deposit_cents, 0) end as dep, i.is_free as gratis, coalesce((i.svc_attrs->>'hr')::boolean, false) as hr,
             (i.svc_attrs->>'until')::int as until, coalesce(i.svc_attrs->'inc', '[]'::jsonb) as inc, i.photos[1] as foto,
             coalesce((select array_agg(x::int) from jsonb_array_elements_text(coalesce(i.svc_attrs->'dows', '[]'::jsonb)) x), '{}') as dows
@@ -70,7 +69,6 @@ export type NocheOpcion = { fecha: string; dow: number; abre: boolean; slots: nu
 /* Lo más cerca que se puede pedir una hora de esta noche (min). La mesa: 15 de «respond_by» antes de la hora + 4 que pide enviar() = 19 → 20. */
 const LISTA_CERCA_MIN = 15, MESA_CERCA_MIN = 20;
 async function noches(c: Q, x: Ctx, s: Svc): Promise<NocheOpcion[]> {
-  if (!x) return []; // Decisión DE · la ficha de lo ya aceptado se abre aunque el negocio no esté publicado: no hay nada que ofrecer
   const h = await herramientaNoche(x.id, c);
   if (!h) return [];
   const H = (await c.query<{ weekday: number; open: boolean; ranges: [string, string][] }>(`select weekday, open, ranges from business_hours where business_id = $1 and coalesce(module, '') = ''`, [x.id])).rows;
@@ -204,7 +202,6 @@ export async function reservarNoche(userId: string, negocio: string, f: NocheIn,
   } catch (err) {
     await c.query("rollback").catch(() => undefined);
     if (retenido) await soltarSuelta(retenido.pi, retenido);
-    const fuera = textoParteFuera(err, "cliente"); if (fuera) return { ok: false, msg: fuera }; // Decisión DE · lo retenido ya se soltó
     throw err;
   } finally {
     c.release();
@@ -295,7 +292,6 @@ export async function responderMesa(negocio: string, numero: string, paso: PasoM
       return { ok: true };
     }
     if (paso === "confirmar" && o.dep > 0 && o.pay !== "held") return no("El depósito de esta solicitud ya no está retenido. Usa «No hay mesa»: el cliente puede pedirla otra vez.", "This request's deposit is no longer held. Use “No table”: the client can request again.");
-    if (paso === "otra" && !(await contexto(c, negocio))) return { ok: false, msg: textoParte("negocio", "negocio") }; // Decisión DE
     if (paso === "otra") {
       const x = (await contexto(c, negocio))!, s = await servicio(c, negocio, String(o.det.item), o.id);
       const N = s ? (await noches(c, x, s)).find((n) => n.fecha === o.night) : null;
@@ -315,7 +311,7 @@ export async function responderMesa(negocio: string, numero: string, paso: PasoM
     await ev(c, o.id, "night_ok", "member", actorId);
     despues = async () => { await cobrarOperacion(o.id); await avisarCliente(numero, "noche_ok", { dep: o.dep ? { es: ` Depósito de ${usdN(o.dep)} cobrado; se descuenta de tu cuenta.`, en: ` ${usdN(o.dep)} deposit charged; it comes off your bill.` } : "" }); };
     return { ok: true };
-  }).catch(sinParte("negocio")); // Decisión DE
+  });
   if (r.ok && despues) await (despues as () => Promise<void>)();
   return r.ok && soltada ? { ok: true, soltada } : r;
 }
@@ -382,7 +378,7 @@ export async function nocheCliente(userId: string, numero: string, que: QueNoche
     await ev(c, o.id, "alt_accepted", "user", userId);
     despues = async () => { await cobrarOperacion(o.id); await avisarNeg(numero, "biz_noche_alt_ok", { hora: hNoche(p.m) }); };
     return { ok: true };
-  }).catch(sinParte("cliente")); // Decisión DE
+  });
   if (r.ok && despues) await (despues as () => Promise<void>)();
   return r.ok ? { ok: true, quedo, ...(soltada ? { soltada } : {}) } : r;
 }

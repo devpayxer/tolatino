@@ -311,7 +311,7 @@ const lanza = async (f, hint) => { const c = await db.connect(); try { await c.q
     console.log('11 · Lo normal no cambia');
     const pk = await pedir(U, dia(8), { modo: 'pickup' }), pe2 = await estado(pk.numero); ok(pk.ok && pe2.envio === 0 && +pe2.ready_at === +pe2.scheduled_at && pe2.det.to === undefined, 'un encargo para recoger, igual', [pk, pe2]);
     const nm = await pedir(U, null, { item: CAFE, sinPropina: true }); let w = await estado(nm.numero); ok(nm.ok && w.pago === 'held' && w.det.drop === null && w.det.eta.d2 - w.det.eta.d1 === 15, 'un delivery de hoy: su hora de siempre', [nm, w?.det]);
-    det = await PED.pedidoNegocio(B, nm.numero); ok(det.entrega.to === null && !det.telCliente && det.entrega.cerca?.zip === '18201', 'sin aceptar, el panel ve el código postal; la dirección, al aceptar (lib/lugar-pedido.ts)', det.entrega);
+    det = await PED.pedidoNegocio(B, nm.numero); ok(det.entrega.to.street === CALLE && !!det.telCliente && det.entrega.cerca === null, 'el panel ve su dirección desde que llega, como hoy');
     await PED.cambiarPaso(B, nm.numero, 'aceptar', DU); const nl = await PED.cambiarPaso(B, nm.numero, 'listo', DU), nas = await REP.asignarRepartidor(B, nm.numero, R2.id, DU), nre = await REP.pasoRepartidor(R2.u, nm.numero, 'recogi'), ne = await REP.pasoRepartidor(R2.u, nm.numero, 'entregado');
     ok(!nl.ok && nas.ok && nre.ok && ne.ok && nre.aviso.tpl === 'ord_way' && (await estado(nm.numero)).status === 'done', '«Listo» sigue sin valer; se asigna en cocina, sale y se entrega sin prueba', [nl, nas, nre, ne]);
 

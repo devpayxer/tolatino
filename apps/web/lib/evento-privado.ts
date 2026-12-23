@@ -1,8 +1,5 @@
-import { notaLinea } from "./nota-linea";
-import { VE_LA_CASA } from "./lugar-pedido";
 import "server-only";
 import { type Acceso, ponerAcceso, qAcceso, txAcceso } from "./acceso-db";
-import { sinParte, textoParte, textoParteFuera } from "./partes-vivas";
 import type { PoolClient } from "pg";
 import { contexto } from "./citas";
 import { alertarCapturaTarde, capturaSinRespuesta, cobrarOperacion, comision, devolucionesDe, devolverAlCancelar, reclamarAvisoCobro, registrarRetencion, soltarSuelta, type Retenida } from "./cobros";
@@ -140,7 +137,6 @@ export async function pedirEvp(userId: string, negocio: string, f: EvpIn, entorn
   if (!UUID.test(String(f?.clave)) || !YMD.test(String(f?.fecha))) return no("Revisa tu solicitud y vuelve a intentarlo.", "Check your request and try again.");
   const nota = limpio(f.nota, 300);
   if (TEL.test(nota)) return no("Por seguridad, sin teléfonos en la nota. Para hablar con el restaurante usa Mensajes.", "For safety, no phone numbers in the note. To talk to the restaurant use Messages.");
-  const nx = notaLinea(nota, 300); if (!nx.ok) return nx; // tampoco correos ni enlaces
   const m = Math.round(Number(f.m)), horas = Math.round(Number(f.horas)), p = Math.round(Number(f.personas));
   if (!HORAS_EVP.includes(m)) return no("Elige la hora.", "Pick the time.", { fecha: true });
   if (!DURACIONES.includes(horas)) return no("Elige cuánto dura.", "Pick how long it lasts.");
@@ -179,7 +175,7 @@ export async function pedirEvp(userId: string, negocio: string, f: EvpIn, entorn
       [numero, x.city, x.id, userId, f.fecha, m, x.tz, horas * 60, p, nota, JSON.stringify(det), cfg.evp_responder_h, x.plan === "pro" ? null : x.mes, f.clave, entorno !== "produccion"])).rows[0]!.id;
     await c.query(`insert into operation_events (operation_id, kind, actor, actor_id) values ($1::bigint, 'sent', 'user', $2)`, [op, userId]);
     return { ok: true, numero };
-  }).catch(sinParte("cliente")); // Decisión DE
+  });
 }
 
 /* ── Leer una solicitud ── */
@@ -377,8 +373,7 @@ export async function aceptarEvp(userId: string, numero: string, version: number
     if (q.v !== Math.round(Number(version)) || q.st === "superseded") { await c.query("rollback"); return no("El restaurante mandó una propuesta nueva. Mírala antes de aceptar.", "The restaurant sent a new proposal. Check it before accepting."); }
     if (q.st !== "sent") { await c.query("rollback"); return no("Esta propuesta ya venció. No se cobró nada.", "This proposal expired. Nothing was charged."); }
     const x = await contexto(c, o.biz, ["NEG-FOOD"]);
-    if (!x) { await c.query("rollback"); return { ok: false, msg: textoParte("negocio", "cliente") }; } // Decisión DE
-    if (!x.cuenta) { await c.query("rollback"); return no("El restaurante no puede cobrar el depósito ahora. Escríbele por Mensajes; no se cobró nada.", "The restaurant cannot take the deposit right now. Write them in Messages; nothing was charged."); }
+    if (!x?.cuenta) { await c.query("rollback"); return no("El restaurante no puede cobrar el depósito ahora. Escríbele por Mensajes; no se cobró nada.", "The restaurant cannot take the deposit right now. Write them in Messages; nothing was charged."); }
     // El depósito sale SOLO de la propuesta guardada (la calculó la base); la comisión, de fee_rules «evp».
     const dep = q.dep, fee = Math.min(await comision(c, "evp", dep), dep);
     const cliente = await pasarela.cliente(userId, pmOk).catch(() => null);
@@ -404,7 +399,6 @@ export async function aceptarEvp(userId: string, numero: string, version: number
     // 26 nov · Si Stripe ya la había cobrado (tiene su alerta), «No se cobró nada» sería falso: se quita.
     if (x) return s?.e === "cobrada" ? { ...x, msg: { es: x.msg.es.replace(" No se cobró nada.", ""), en: x.msg.en.replace(" Nothing was charged.", "") } } : x;
     if (/private_event_acceptances_deposito_uq|payments_operation_kind_seq_key/.test(String((err as Error)?.message))) return no("Este depósito ya se pagó.", "This deposit is already paid.");
-    const fuera = textoParteFuera(err, "cliente"); if (fuera) return { ok: false, msg: fuera }; // Decisión DE · lo retenido ya se soltó
     throw err;
   } finally {
     c.release();
@@ -700,7 +694,7 @@ export async function evpVista(userId: string, numero: string): Promise<EvpVista
     db().query<{ at: number; kind: string; note: Bi | null }>(`select (extract(epoch from at) * 1000)::float8 as at, kind, note from operation_events where operation_id = $1::bigint order by id`, [o.id]),
     db().query<{ kind: string; nota: string; at: number }>(`select kind, note as nota, (extract(epoch from created_at) * 1000)::float8 as at from private_event_asks where operation_id = $1::bigint order by id`, [o.id]),
     qAcceso<{ foto: string | null; dir: string | null; alConfirmar: boolean; tel: string | null; lat: number | null; lng: number | null; marca: string | null; l4: string | null; resena: boolean }>({ usuario: userId },
-      `select b.logo_url as foto, case when b.works_from_home and not ${VE_LA_CASA("o")} then null else b.address end as dir, (b.works_from_home and b.address is not null and o.status not in ('confirmed', 'done')) as "alConfirmar", b.phone as tel, st_y((case when ${VE_LA_CASA("o")} then b.geo else b.geo_publico end)::geometry) as lat, st_x((case when ${VE_LA_CASA("o")} then b.geo else b.geo_publico end)::geometry) as lng,
+      `select b.logo_url as foto, case when b.works_from_home and o.status not in ('confirmed', 'done') then null else b.address end as dir, (b.works_from_home and b.address is not null and o.status not in ('confirmed', 'done')) as "alConfirmar", b.phone as tel, st_y((case when o.status in ('confirmed', 'done') then b.geo else b.geo_publico end)::geometry) as lat, st_x((case when o.status in ('confirmed', 'done') then b.geo else b.geo_publico end)::geometry) as lng,
               (select p.card_brand from payments p where p.operation_id = $2::bigint and p.kind = 'deposit') as marca, (select p.card_last4 from payments p where p.operation_id = $2::bigint and p.kind = 'deposit') as l4,
               exists (select 1 from reviews r where r.operation_id = $2::bigint) as resena from businesses b join operations o on o.id = $2::bigint where b.id = $1`, [o.biz, o.id]),
     db().query<{ nombre: string; tel4: string }>(`select coalesce(nullif(trim(coalesce(first_name, '') || ' ' || coalesce(last_name, '')), ''), '') as nombre, right(phone, 4) as tel4 from users where id = $1`, [userId]),

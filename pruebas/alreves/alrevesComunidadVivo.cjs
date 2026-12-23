@@ -19,7 +19,7 @@ const casos = [
   [G, RV, '\n          || ((x.k === "cm" || x.k === "voto") && x.c && acc.ocultosCm.has(x.c))', ''],
   [G, RV, 'try { ctl.enqueue(enc.encode(`event: com\\ndata: ${JSON.stringify(publico(x))}\\n\\n`)); }', 'try { ctl.enqueue(enc.encode(`event: com\\ndata: ${JSON.stringify(x)}\\n\\n`)); }'],
   // La base: el texto o un dato de la persona en el aviso; un disparador quitado.
-  [G, M2, "'e', e, 'a', new.author_user_id,", "'e', e, 'b', new.body, 'a', new.author_user_id,"], // la vigente (0481)
+  [G, M, "'e', e, 'a', new.author_user_id)::text);", "'e', e, 'b', new.body, 'a', new.author_user_id)::text);"],
   [G, M, "'t', new.kind, 'a',", "'t', new.kind, 'n', (select first_name from users where id = new.author_user_id), 'a',"],
   [G, M, 'create trigger com_posts_vivo after insert on com_posts for each row execute function com_posts_vivo();', ''],
   [G, M, 'create trigger com_comments_vivo after insert or update of body, status on com_comments for each row execute function com_comments_vivo();', ''],

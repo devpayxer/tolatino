@@ -26,8 +26,6 @@ const casos = [
   // 4 dic (segunda revisión de 9w-8) · la forma [guardián, 'qué', ARCHIVO, viejo, …] (la de alrevesLibro) no la leía: tres casos de alrevesLibro sembraban en la
   // 0269 lo que hoy define la 0274 y nadie lo vio. Ahora la descripción entre el guardián y el archivo se salta.
   ['un caso con su descripción entre el guardián y la ruta de la 0183 (la forma de alrevesLibro)', TUPLA, TUPLA.replace('[T, REG', `[T, 'el tope sin mirar', '${V0183}'`), true, ['alreves9tevt.cjs', 'featured_reglas', '0183_destacar_eventos.sql', '0260_']],
-  // 22 dic · El guardián del caso vive en guardianes/fragmentos: la 0556 rehízo encargo_vivo y el caso siguió en la 0551.
-  ['un caso de un guardián de fragmentos/ apunta a la 0551 (hoy encargo_vivo está en la 0556)', "[G, 'packages/db/migrations/0556_lo_vivo_con_tope.sql', \"and e.fecha", '[G, MV, "and e.fecha', true, ['alrevesEncargoConFecha.cjs', 'encargo_vivo', '0551_encargo_vivo_con_fecha.sql', '0556_'], 'pruebas/alreves/alrevesEncargoConFecha.cjs'],
   ['control: la misma ruta literal, pero la de la 0260 (la vigente)', TUPLA, TUPLA.replace('REG', `'${V0260}'`), false, []],
   ['control: el texto viejo en la 0183 con un guardián que lee el archivo a mano (no ultimaFn de esa función)', TUPLA, TUPLA.replace('[T, REG', `['mensajeSoloAQuienTeSigue', '${V0183}'`), false, []],
   ['el caso de secretoConDueno vuelve a sembrar en el check de store_secrets de la 0213 (otra lo rehízo)', CHK, CHK.replace('CHK', 'MIG'), true, ['alrevesllaves.cjs', 'store_secrets_kind_check', '0213_llavero_proveedores.sql', VIGN], LL],
