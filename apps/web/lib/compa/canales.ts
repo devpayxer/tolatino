@@ -8,9 +8,10 @@ import { db, tx } from "../db";
 import { ENTORNO } from "../entorno";
 import { respuestaAutoCanal, idiomaDe, turno } from "./conversacion";
 import { crearEnlace } from "./enlace";
+import { CRISIS_CADA_H, esCrisisCompa, TEXTO_CRISIS } from "./crisis";
 import { hayLlaves, mandar, mandarPlantilla, type Entrante } from "./canales-proveedor";
 import { enviarSms } from "../sms";
-import { canalEncendido, disponible } from "./interruptores";
+import { canalEncendido, disponible, sinCompaEnMensajes } from "./interruptores";
 import type { Lang } from "./modelo";
 import { TAPADO, tapar } from "./tapar";
 import { alTope } from "./tope";
@@ -72,7 +73,23 @@ export function plano(t: string, canal: Canal): string {
   const x = String(t ?? "").replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").split(/(https?:\/\/\S+)/)
     .map((p, i) => (i % 2 ? p : p.replace(/[*_`#>|~]/g, "").replace(/\p{Extended_Pictographic}/gu, ""))).join("").replace(/\s+/g, " ").trim();
   const max = canal === "sms" ? 480 : 1000;
-  return x.length > max ? `${x.slice(0, max - 1).trimEnd()}…` : x;
+  if (x.length <= max) return x;
+  // Un enlace al final (el de un uso) nunca se corta: se recorta lo de antes.
+  const u = /https?:\/\/\S+$/.exec(x)?.[0];
+  return u && u.length < max / 2 ? `${x.slice(0, max - u.length - 2).trimEnd()}… ${u}` : `${x.slice(0, max - 1).trimEnd()}…`;
+}
+
+/* Soy una IA (§4): en WhatsApp y SMS, lo que escribe El Compa se presenta entero la primera vez de una conversación (nada suyo a ese teléfono en
+   24 h) y después empieza por «El Compa, IA:». Nunca lo de una persona del equipo («soporte») ni las confirmaciones de STOP y START. */
+const DE_PERSONA_O_BAJA = ["baja", "alta", "soporte"];
+const YA_SE_PRESENTA = /\bSoy El Compa\b|\bI'm El Compa\b|El Compa, (el asistente de IA|the AI assistant)/;
+export const MARCA_IA = {
+  presentacion: { es: "Soy El Compa, el asistente de IA de To'Latino.", en: "I'm El Compa, To'Latino's AI assistant." },
+  corta: { es: "El Compa, IA:", en: "El Compa, AI:" },
+} as const;
+export function conMarcaIA(texto: string, kind: string, primera: boolean, lang: Lang): string {
+  if (!texto.trim() || DE_PERSONA_O_BAJA.includes(kind) || YA_SE_PRESENTA.test(texto)) return texto;
+  return `${(primera ? MARCA_IA.presentacion : MARCA_IA.corta)[lang]} ${texto}`;
 }
 
 type Numero = { id: string; channel: Canal; provider: "telnyx" | "whatsapp" | "sim"; address: string; business_id: string | null; city_id: string };
@@ -105,9 +122,16 @@ export async function contarRechazo(proveedor: string, motivo: "firma" | "hora" 
 
 /* 2 · La salida: TODO lo que El Compa manda por un canal pasa por aquí. Decide si sale y lo anota (aunque no salga). */
 type Salir = { inboundId: string | null; n: Numero; tel: string; hash: string; userId?: string | null; convId?: number | null; ciudad: string; kind: "respuesta" | "enlace" | "fija" | "baja" | "alta" | "ayuda" | "limite" | "auto" | "soporte";
-  texto: string; guardar?: string; respuestaDe?: Date | null };
+  texto: string; guardar?: string; respuestaDe?: Date | null; lang?: Lang };
 export async function enviar(o: Salir): Promise<string> {
-  const canal = o.n.channel, negocio = o.n.business_id, texto = plano(tapar(o.texto).texto, canal), guardado = plano(tapar(o.guardar ?? o.texto).texto, canal);
+  const canal = o.n.channel, negocio = o.n.business_id;
+  const primera = !DE_PERSONA_O_BAJA.includes(o.kind) && !(await db().query(
+    `select 1 from compa_outbound where to_hash = $1 and channel = $2 and number_id = $3::bigint and kind not in ('baja', 'alta', 'soporte') and status in ('pendiente', 'simulado', 'enviado', 'entregado')
+        and created_at > now() - interval '24 hours' limit 1`, [o.hash, canal, o.n.id])).rowCount;
+  // La marca se pone antes de tapar y de recortar.
+  const lang = o.lang ?? idiomaDe(o.texto, "es"), marca = (s: string) => conMarcaIA(s, o.kind, primera, lang);
+  o = { ...o, texto: marca(o.texto), ...(o.guardar === undefined ? {} : { guardar: marca(o.guardar) }) };
+  const texto = plano(tapar(o.texto).texto, canal), guardado = plano(tapar(o.guardar ?? o.texto).texto, canal);
   let st: string;
   if (!texto) st = "apagado";
   else if (!(await canalEncendido(canal))) st = "apagado";                                                  // canal apagado (o el candado de producción): nada sale
@@ -184,7 +208,7 @@ async function turnoCanal(e: Fila): Promise<{ result: string; userId?: string | 
   if (!n || !tel) return { result: "sin_ruta" };
   const via = e.provider === "sim" ? "simulador" : "mensaje", texto = e.body ?? "", canal = n.channel, negocio = n.business_id;
   const lang0: Lang = idiomaDe(texto, "es");
-  const base = { inboundId: e.id, n, tel, hash: e.from_hash, ciudad: n.city_id, respuestaDe: e.received_at };
+  const base = { inboundId: e.id, n, tel, hash: e.from_hash, ciudad: n.city_id, respuestaDe: e.received_at, lang: lang0 };
   const enBaja = async () => !!(await db().query<{ v: boolean }>(`select compa_canal_en_baja($1, $2, $3) as v`, [e.from_hash, canal, negocio])).rows[0]?.v;
 
   // ── STOP / START / HELP: siempre, primero, y quedan anotados (compa_canal_consent) ──
@@ -202,31 +226,36 @@ async function turnoCanal(e: Fila): Promise<{ result: string; userId?: string | 
   if (await sobreElTope(e.id, e.from_hash)) return { result: "tope_global" };
   if (k === "help") { await enviar({ ...base, kind: "ayuda", texto: LINEAS_CANAL.ayuda(`${BASE()}/ayuda/el-compa-por-whatsapp-y-sms`)[lang0] }); return { result: "ayuda" }; }
 
+  // ── Crisis (lib/compa/crisis.ts): pasa por encima de los límites y del apagado de El Compa (no de STOP ni de un canal apagado); una vez cada 12 h ──
+  const crisis = esCrisisCompa(texto) && !(await db().query(
+    `select 1 from compa_outbound where to_hash = $1 and channel = $2 and number_id = $3::bigint and status in ('pendiente', 'simulado', 'enviado', 'entregado')
+        and created_at > now() - make_interval(hours => $4::int) and (position($5 in body) > 0 or position($6 in body) > 0) limit 1`, [e.from_hash, canal, n.id, CRISIS_CADA_H, TEXTO_CRISIS.es, TEXTO_CRISIS.en])).rowCount;
+
   // ── Límite por teléfono al día (todas las entradas de ese teléfono): avisa una vez y calla ──
   const lim = await valor("compa_canal_msgs_dia");
   const hoy = (await db().query<{ n: number }>(`select count(*)::int as n from compa_inbound where from_hash = $1 and received_at > now() - interval '1 day' and id <= $2::bigint`, [e.from_hash, e.id])).rows[0]?.n ?? 0;
-  if (hoy > lim) {
+  if (hoy > lim && !crisis) {
     if (hoy === lim + 1) await enviar({ ...base, kind: "limite", texto: LINEAS_CANAL.limite(`${BASE()}/soporte`)[lang0] });
     return { result: "limite" };
   }
   if (e.kind === "media" && !negocio) { await enviar({ ...base, kind: "fija", texto: LINEAS_CANAL.media[lang0] }); return { result: "media" }; }
-  return negocio ? turnoNegocio(e, n, tel, texto, lang0) : turnoVecino(e, n, tel, texto, lang0);
+  return negocio ? turnoNegocio(e, n, tel, texto, lang0, crisis) : turnoVecino(e, n, tel, texto, lang0, crisis);
 }
 
 /* El número de To'Latino: El Compa de los vecinos, solo para una cuenta que lo encendió. */
-async function turnoVecino(e: Fila, n: Numero, tel: string, texto: string, lang0: Lang): Promise<{ result: string; userId?: string | null; conv?: number | null }> {
-  const canal = n.channel, base = { inboundId: e.id, n, tel, hash: e.from_hash, ciudad: n.city_id, respuestaDe: e.received_at };
-  if (!(await canalEncendido(canal)) || !(await disponible({ uso: "neighbor", canal, ciudad: n.city_id })).ok) return { result: "apagado" };
+async function turnoVecino(e: Fila, n: Numero, tel: string, texto: string, lang0: Lang, crisis: boolean): Promise<{ result: string; userId?: string | null; conv?: number | null }> {
+  const canal = n.channel, base = { inboundId: e.id, n, tel, hash: e.from_hash, ciudad: n.city_id, respuestaDe: e.received_at, lang: lang0 };
+  if (!(await canalEncendido(canal)) || (!crisis && !(await disponible({ uso: "neighbor", canal, ciudad: n.city_id })).ok)) return { result: "apagado" };
   // La identidad: el teléfono VERIFICADO de UNA cuenta activa que encendió el canal. Si no, la respuesta fija (igual para todos).
   const U = (await db().query<{ id: string; lang: string; ciudad: string | null }>(
     `select id::text, lang, home_city_id as ciudad from users where phone = $1 and phone_verified_at is not null and cuenta_estado(status, status_until) in ('active', 'muted')
         and coalesce(notif_prefs->>'cpa', 'false') = 'true' limit 2`, [tel])).rows;
   if (U.length !== 1) {
-    await enviar({ ...base, kind: "fija", texto: LINEAS_CANAL.fija(`${BASE()}/entrar?volver=%2Fcuenta%2Favisos`)[lang0] });
+    await enviar({ ...base, kind: "fija", texto: crisis ? TEXTO_CRISIS[lang0] : LINEAS_CANAL.fija(`${BASE()}/entrar?volver=%2Fcuenta%2Favisos`)[lang0] });
     return { result: "fija" };
   }
   const u = U[0]!, lang: Lang = idiomaDe(texto, u.lang === "en" ? "en" : "es"), es = lang === "es";
-  const b2 = { ...base, userId: u.id, ciudad: u.ciudad ?? n.city_id };
+  const b2 = { ...base, userId: u.id, ciudad: u.ciudad ?? n.city_id, lang };
   const conv = (await db().query<{ number: string }>(
     `select number from compa_conversations where user_id = $1 and channel = $2 and surface = 'channel' and use = 'neighbor' and closed_at is null order by started_at desc limit 1`, [u.id, canal])).rows[0]?.number ?? null;
   const min = await valor("compa_link_min");
@@ -255,7 +284,7 @@ async function turnoVecino(e: Fila, n: Numero, tel: string, texto: string, lang0
 }
 
 /* El número de un negocio: sus respuestas automáticas (7f) por ese canal, a quien sea, sin datos de ninguna cuenta. */
-async function turnoNegocio(e: Fila, n: Numero, tel: string, texto: string, lang0: Lang): Promise<{ result: string; conv?: number | null }> {
+async function turnoNegocio(e: Fila, n: Numero, tel: string, texto: string, lang0: Lang, crisis: boolean): Promise<{ result: string; conv?: number | null }> {
   const canal = n.channel, negocio = n.business_id!;
   const b = (await qAcceso<{ nombre: string; ciudad: string; on: boolean; pro: boolean; cuando: string; canales: string[]; abierto: boolean; hoy: number }>({ sistema: "compa-canal" }, 
     `select b.name as nombre, b.city_id as ciudad, coalesce(s.enabled, false) as on, compa_negocio_pro(b.id) as pro, coalesce(s."when", 'closed') as cuando, coalesce(s.channels, '{app}') as canales,
@@ -265,14 +294,15 @@ async function turnoNegocio(e: Fila, n: Numero, tel: string, texto: string, lang
        from businesses b join cities c on c.id = b.city_id left join compa_business_settings s on s.business_id = b.id where b.id = $1 and b.status = 'active'`, [negocio])).rows[0];
   // 9n-7 · Por WhatsApp o SMS el negocio contesta fuera de To'Latino, así que «Si no contestas en N min» no se puede medir aquí: cuenta como «Fuera
   // de tu horario». «Siempre, al instante» contesta a cualquier hora.
-  if (!b || !b.on || !b.pro || !["closed", "no_reply_10m", "always"].includes(b.cuando) || (b.cuando !== "always" && b.abierto) || !b.canales.includes(canal)) return { result: "auto_nada" };
+  if (!b || !b.on || !b.canales.includes(canal) || (await sinCompaEnMensajes(negocio))) return { result: "auto_nada" };
+  if (!crisis && (!b.pro || !["closed", "no_reply_10m", "always"].includes(b.cuando) || (b.cuando !== "always" && b.abierto))) return { result: "auto_nada" };
   const [d, tope, dia] = await Promise.all([disponible({ uso: "auto_reply", canal, ciudad: b.ciudad, negocio }), alTope(), valor("compa_auto_dia_negocio")]);
-  if (!d.ok || !(await canalEncendido(canal))) return { result: "apagado" };
-  if (tope || b.hoy >= dia) return { result: tope ? "tope" : "auto_nada" };
+  if ((!crisis && !d.ok) || !(await canalEncendido(canal))) return { result: "apagado" };
+  if (!crisis && (tope || b.hoy >= dia)) return { result: tope ? "tope" : "auto_nada" };
   if (e.kind === "media") return { result: "auto_nada" };
-  const a = await respuestaAutoCanal({ negocio: { id: negocio, nombre: b.nombre, ciudad: b.ciudad }, canal, contacto: { hash: e.from_hash, enc: cifrar(tel).toString("base64") }, texto, lang: lang0, numero: n.address });
+  const a = await respuestaAutoCanal({ negocio: { id: negocio, nombre: b.nombre, ciudad: b.ciudad }, canal, contacto: { hash: e.from_hash, enc: cifrar(tel).toString("base64") }, texto, lang: lang0, numero: n.address, crisis });
   if (!a) return { result: "auto_nada" };
-  await enviar({ inboundId: e.id, n, tel, hash: e.from_hash, ciudad: b.ciudad, convId: a.conversacion, kind: "auto", texto: a.texto, respuestaDe: e.received_at });
+  await enviar({ inboundId: e.id, n, tel, hash: e.from_hash, ciudad: b.ciudad, convId: a.conversacion, kind: "auto", texto: a.texto, respuestaDe: e.received_at, lang: lang0 });
   return { result: a.pasar ? "auto_paso" : "auto", conv: a.conversacion };
 }
 

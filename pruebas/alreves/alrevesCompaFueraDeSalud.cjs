@@ -9,6 +9,8 @@ const casos = [
   [G, I, 'category_id = any ($2::text[])`', 'id = any ($2::text[])`', 'lee la categoría del negocio en la base'],
   [G, I, '(x.uso === "auto_reply" || x.mensajes) && x.negocio', 'x.mensajes && x.negocio', 'antes de mirar los interruptores'],
   [G, C, 'if (await sinCompaEnMensajes(x.negocio.id)) return { off: true, porque: "salud" };', '', 'respuestaAuto() empieza por mirar'],
+  [G, C, '!esCrisisCompa(texto) || (await sinCompaEnMensajes(negocio))', '!esCrisisCompa(texto)', 'tampoco entra en el hilo de un consultorio'],
+  [G, L + 'canales.ts', ' || (await sinCompaEnMensajes(negocio))', '', 'por WhatsApp o SMS'],
   [G, C, 'ciudad, negocio, mensajes: true });', 'ciudad, negocio });', 'dice que lee los mensajes'],
   [G, A, 'ciudad: r.ciudad, negocio, mensajes: true })', 'ciudad: r.ciudad, negocio })', 'no se ofrece a un consultorio'],
   [G, A, 'if (x.enabled === true && (await sinCompaEnMensajes(negocio)))', 'if (false)', 'se rechaza en el servidor'],

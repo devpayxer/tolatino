@@ -40,7 +40,7 @@ export function compaBloques(c: Ctx): Sec {
     { type: "group", k: E2("PREGÚNTALE SOBRE TU PANEL", "ASK ABOUT YOUR DASHBOARD") },
   );
   const items: { t: string; mine?: boolean; soft?: boolean; m?: string }[] = (h?.msjs ?? []).map((m) => m.de === "user" ? { t: m.t, mine: true }
-    : { t: m.t, soft: true, m: `EL COMPA · ${m.motor === "reglas" ? E2("SIN IA", "NO AI") : "IA"}${m.etiqueta ? ` · ${m.etiqueta}${m.fuente ? ` · ${(c.es ? m.fuente.titulo.es : m.fuente.titulo.en).toUpperCase()}` : ""}` : ""}` });
+    : { t: m.t, soft: true, m: `EL COMPA · ${m.motor === "reglas" ? E2("ASISTENTE AUTOMÁTICO", "AUTOMATIC ASSISTANT") : "IA"}${m.etiqueta ? ` · ${m.etiqueta}${m.fuente ? ` · ${(c.es ? m.fuente.titulo.es : m.fuente.titulo.en).toUpperCase()}` : ""}` : ""}` });
   if (pend) items.push({ t: pend, mine: true }, { t: E2("El Compa está escribiendo…", "El Compa is typing…"), soft: true });
   if (items.length) out.push({ type: "thread", items });
   const ult = h?.msjs.length ? h.msjs[h.msjs.length - 1]! : null;

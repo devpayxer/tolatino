@@ -13,7 +13,7 @@ const sinCom = (t) => t.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm
 const archivos = (d) => readdirSync(d, { withFileTypes: true }).flatMap((x) => (x.name === "node_modules" || x.name === ".next" ? [] : x.isDirectory() ? archivos(`${d}/${x.name}`) : /\.tsx?$/.test(x.name) ? [`${d}/${x.name}`] : []));
 export function compaFueraDeSalud({ falla }) {
   const mal = (f, m) => falla(G, f, 0, m);
-  const F = { I: `${L}interruptores.ts`, C: `${L}conversacion.ts`, R: `${L}respuesta-auto.ts`, P: "apps/web/app/panel/CompaPanel.tsx", N: "apps/web/app/admin/N360.tsx" };
+  const F = { I: `${L}interruptores.ts`, C: `${L}conversacion.ts`, R: `${L}respuesta-auto.ts`, K: `${L}canales.ts`, P: "apps/web/app/panel/CompaPanel.tsx", N: "apps/web/app/admin/N360.tsx" };
   for (const f of Object.values(F)) if (!existsSync(f)) return mal(f, "falta una pieza de las respuestas de El Compa");
   const T = Object.fromEntries(Object.entries(F).map(([k, f]) => [k, sinCom(readFileSync(f, "utf8"))]));
   if (!/export const SIN_COMPA_EN_MENSAJES = \[[^\]]*"NEG-SALUD"/.test(T.I)) mal(F.I, "SIN_COMPA_EN_MENSAJES lleva Doctores y Medicina (NEG-SALUD)");
@@ -22,6 +22,8 @@ export function compaFueraDeSalud({ falla }) {
   if (k < 0 || k > d.indexOf("feature_flags")) mal(F.I, "disponible() frena los mensajes con un consultorio antes de mirar los interruptores");
   const ra = cuerpo(T.C, "respuestaAuto"), g = ra.indexOf('if (await sinCompaEnMensajes(x.negocio.id)) return { off: true, porque: "salud" };');
   if (g < 0 || g > ra.indexOf("detectar(") || g > ra.indexOf("await consultar(")) mal(F.C, "respuestaAuto() empieza por mirar si el negocio es de Doctores y Medicina");
+  if (!/if \(!esCrisisCompa\(texto\) \|\| \(await sinCompaEnMensajes\(negocio\)\)\) return false;/.test(cuerpo(T.C, "crisisEnHilo"))) mal(F.C, "la línea de crisis tampoco entra en el hilo de un consultorio");
+  if (!/\|\| \(await sinCompaEnMensajes\(negocio\)\)\) return \{ result: "auto_nada" \};/.test(T.K)) mal(F.K, "por WhatsApp o SMS, El Compa no contesta por un consultorio, ni en una crisis");
   if (!/disponible\(\{ uso: "owner", canal: "app", ciudad, negocio, mensajes: true \}\)/.test(cuerpo(T.C, "borradorNegocio"))) mal(F.C, "el borrador de «Sugerir respuesta» dice que lee los mensajes (mensajes: true)");
   if (!/mensajes: true \}\)/.test(cuerpo(T.R, "sugerirDisponible"))) mal(F.R, "«Sugerir respuesta» no se ofrece a un consultorio (mensajes: true)");
   if (!/if \(x\.enabled === true && \(await sinCompaEnMensajes\(negocio\)\)\) return no\(/.test(cuerpo(T.R, "guardarAuto"))) mal(F.R, "encenderlas en Doctores y Medicina se rechaza en el servidor");

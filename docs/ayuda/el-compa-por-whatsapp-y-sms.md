@@ -18,6 +18,9 @@ Audiencia: vecino. Tema: cuenta._
 - Si un negocio Pro conectó su número de WhatsApp a To'Latino, cuando está **cerrado** El Compa puede contestar en su nombre con lo que dice
   su página (horario, dirección, lo que ofrece y cómo pedir). No usa nada de tu cuenta y lo que no sabe se lo pasa al negocio.
 
+- **Siempre sabes que es una IA**: el primer mensaje de una conversación empieza por «Soy El Compa, el asistente de IA de To'Latino» (o del
+  negocio) y los que siguen por «El Compa, IA:». Lo que te escribe una persona del equipo y las confirmaciones de STOP y START no llevan esa marca.
+
 ## Cómo se usa
 1. En la app: **Mi cuenta › Avisos › El Compa** → enciende **Hablar con El Compa por WhatsApp y SMS**.
 2. Escribe al número de To'Latino desde tu teléfono verificado, por WhatsApp o por SMS, con tus palabras («¿cómo reservo una mesa?»).
@@ -34,6 +37,8 @@ Audiencia: vecino. Tema: cuenta._
   Si el número no es de ninguna tuya, te lo dice y vuelve a preguntar. El número solo, sin que El Compa te haya preguntado antes, no prepara nada.
 - **El enlace ya se usó o venció (30 minutos):** lo dice y no hace nada. Pídeselo otra vez a El Compa.
 - **Dinero, tu cuenta o algo de seguridad:** pasa tu caso a una persona del equipo (te dice el número TK-…). Si es una emergencia, llama al 911.
+- **Escribes que quieres hacerte daño:** te contesta la línea **988** (llamar o escribir) y **911** si hay peligro ahora, aunque no tengas cuenta,
+  no lo hayas encendido, hayas llegado al límite del día o El Compa esté apagado. Una vez cada 12 horas. No se salta un **STOP** ni un canal apagado.
 - **STOP:** deja de mandarte mensajes por ese número al instante (también los avisos por SMS de To'Latino) y queda anotado. Con **START**
   vuelve. Mientras estás de baja no te contesta nada.
 - **Escribiste muchos mensajes en un día:** te avisa una vez que llegaste al límite y sigue en la app.
@@ -66,6 +71,9 @@ Audiencia: vecino. Tema: cuenta._
 - If a Pro business connected its WhatsApp number to To'Latino, when it is **closed** El Compa can reply on its behalf with what its page says
   (hours, address, what it offers and how to order). It uses nothing from your account, and what it does not know it passes to the business.
 
+- **You always know it is an AI**: the first message of a conversation starts with «I'm El Compa, To'Latino's AI assistant» (or the business's)
+  and the following ones with «El Compa, AI:». What a person on the team writes to you and the STOP and START confirmations do not carry that mark.
+
 ### How to use it
 1. In the app: **My account › Notifications › El Compa** → turn on **Talk to El Compa by WhatsApp and SMS**.
 2. Write to To'Latino's number from your verified phone, by WhatsApp or by SMS, in your own words («how do I reserve a table?»).
@@ -84,6 +92,8 @@ Audiencia: vecino. Tema: cuenta._
 - **The link was already used or expired (30 minutes):** it says so and does nothing. Ask El Compa for it again.
 - **Money, your account or something about safety:** it passes your case to a person on the team (it tells you the number TK-…). If it is an
   emergency, call 911.
+- **You write that you want to hurt yourself:** it replies with the **988** line (call or text) and **911** if there is danger right now, even if you
+  have no account, did not turn it on, reached the day's limit or El Compa is off. Once every 12 hours. It never overrides a **STOP** or a channel that is off.
 - **STOP:** it stops sending you messages from that number right away (also To'Latino's SMS notices) and it is recorded. With **START** it comes
   back. While you are opted out it does not reply to anything.
 - **You wrote many messages in one day:** it tells you once that you reached the limit and carries on in the app.

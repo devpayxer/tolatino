@@ -37,6 +37,7 @@ Audiencia: vecino. Tema: cuenta._
 | Preguntas por los datos de otra persona | «No tengo ese dato»: El Compa solo ve lo tuyo. |
 | Tienes varias solicitudes y no dices cuál, o dices una que no es tuya | El Compa te pregunta cuál (con el negocio y la fecha); si es de otra persona, no prepara nada. |
 | Escribes una tarjeta, tu seguro social, tu número de inmigración, un código o una contraseña | Se tapa y ves «No compartas eso aquí. Nunca te lo pedimos.». |
+| Escribes que quieres hacerte daño | Antes que nada te dice que llames o escribas al **988** (en español también) y, si hay peligro ahora, al **911**. Lo dice aunque El Compa esté apagado, en pausa o hayas llegado a un límite; una vez por conversación cada 12 horas. |
 | Es dinero, tu cuenta o seguridad | No lo resuelve El Compa: pasa a una persona con el resumen. |
 | Escribes muchos mensajes seguidos | Te pide esperar y te ofrece «Con una persona». |
 | El Compa está apagado o en pausa | La Ayuda abre directo el formulario de siempre y Soporte dice «Escríbenos». |
@@ -48,6 +49,7 @@ Audiencia: vecino. Tema: cuenta._
 - **¿El Compa puede cobrarme o devolverme dinero?** No. Nunca mueve dinero ni cambia tu cuenta: eso lo revisa una persona.
 - **¿Qué puede hacer por mí?** Solo cancelar una solicitud que todavía es gratis, después de que tú confirmas, y abrirte la pantalla correcta.
 - **¿Y si huele a gas o hay un cable caído?** No le escribas: aléjate y llama al 911. Si se lo cuentas (gas, humo, chispas de un enchufe, la alarma de monóxido), te lo dice de inmediato, sin buscar nada más.
+- **¿Y si me siento muy mal o pienso en hacerme daño?** Llama o escribe al **988** ahora (en español también). Si hay peligro, al **911**. El Compa es una máquina: te lo dice y puedes pedir «Con una persona», pero no esperes a que te contesten.
 - **¿Contesta en inglés?** Sí: te contesta en el idioma en que le escribes.
 - **¿Me da consejo legal, médico o de inmigración?** No, y nunca te pide tu estatus, tu tarjeta ni tus contraseñas.
 - **¿Quién ve lo que le escribo?** Mira «Privacidad de El Compa».
@@ -88,6 +90,7 @@ Audiencia: vecino. Tema: cuenta._
 | You ask about another person's data | «I don't have that information»: El Compa only sees what is yours. |
 | You have several requests and don't say which, or you name one that isn't yours | El Compa asks which one (with the business and the date); if it belongs to someone else, it prepares nothing. |
 | You write a card, your social security number, your immigration number, a code or a password | It is masked and you see «Don't share that here. We never ask for it.». |
+| You write that you want to hurt yourself | Before anything else it tells you to call or text **988** (Spanish available) and, if there is danger right now, **911**. It says so even if El Compa is off, paused or you reached a limit; once per conversation every 12 hours. |
 | It is money, your account or safety | El Compa does not resolve it: it goes to a person with the summary. |
 | You write many messages in a row | It asks you to wait and offers «Talk to a person». |
 | El Compa is off or paused | Help opens the usual form directly and Support says «Write to us». |
@@ -99,6 +102,7 @@ Audiencia: vecino. Tema: cuenta._
 - **Can El Compa charge me or refund me?** No. It never moves money or changes your account: a person reviews that.
 - **What can it do for me?** Only cancel a request that is still free, after you confirm, and open the right screen for you.
 - **What if I smell gas or see a downed cable?** Don't write: get away and call 911. If you do tell it (gas, smoke, sparks from an outlet, the carbon monoxide alarm), it says so right away, without looking anything else up.
+- **What if I feel very bad or think of hurting myself?** Call or text **988** now (Spanish available). If there is danger, **911**. El Compa is a machine: it tells you this and you can ask to «Talk to a person», but do not wait for an answer.
 - **Does it answer in English?** Yes: it answers in the language you write to it in.
 - **Does it give me legal, medical or immigration advice?** No, and it never asks for your status, your card or your passwords.
 - **Who sees what I write to it?** See «El Compa privacy».
