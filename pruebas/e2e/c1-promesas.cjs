@@ -52,12 +52,6 @@ async function hastaDonde(p, casa) {
   await p.getByPlaceholder(/^Ej\.:/).first().fill(`Cocina c1 ${RUN}`); await dormir(600);
   await p.getByText('Seguir', { exact: true }).last().click();
   await p.locator('[data-screen-label^="ONB-NEG-C1"]').first().waitFor({ timeout: 20000 }); await dormir(400);
-  for (let i = 0; i < 6 && (await p.locator('text=RESPONDE LO QUE FALTA').count()); i++) {
-    const grupos = p.locator('[data-screen-label^="ONB-NEG-C1"] > div'); const n = await grupos.count();
-    for (let g = 0; g < n; g++) {
-      const opc = grupos.nth(g).locator('div[role=button], span[style*="border-radius: 999px"], div[style*="cursor: pointer"]').first(); if (await opc.count()) await opc.click().catch(() => {});
-    }
-  }
   await p.getByText('Seguir', { exact: true }).last().click();
   await p.locator('[data-screen-label^="ONB-NEG-D1"]').first().waitFor({ timeout: 20000 });
   await p.locator('button, span, div').filter({ hasText: /^Seguir · / }).last().click();
