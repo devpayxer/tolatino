@@ -342,7 +342,7 @@ const neg = (m, motivo = 'agotado', texto = '') => ACC.mercCancelarNegocio(m.b, 
       ok(v.puede && v.soloNoLlego && !v.noEntregado && malos.every((r) => !r.ok && r.msg.en) && (await suAyuda(m)).length === 0, 'pasado el plazo: solo «No me llegó», sin reposición y solo quien lo pidió', [v, malos]);
       const dos = await Promise.all([pide(m, 'nollego'), pide(m, 'nollego')]), H = await suAyuda(m);
       ok(dos.filter((r) => r.ok).length === 1 && H.length === 1 && H[0].st === 'open' && H[0].r === 'nollego' && await como(m) === f, 'se pide una vez y no mueve dinero ni estado', [dos, H]);
-      await db.query(`update help_requests set created_at = now() - interval '10 days' where id = $1::bigint`, [H[0].id]); await AYU.escalarVencidas();
+      await db.query(`update help_requests set created_at = now() - interval '10 days', respond_by = now() - interval '1 minute' where id = $1::bigint`, [H[0].id]); await AYU.escalarVencidas();
       ok((await suAyuda(m))[0].st === 'escalated' && (await q1(`select count(*)::int as n from queue_items where subject_kind = 'help_request' and subject_id = $1`, [H[0].id])).n === 1 && await como(m) === f, 'si el negocio no contesta, pasa al equipo, y el dinero sigue igual', await suAyuda(m));
       // Marcado entregado y cerrado como no entregado: 7 días.
       const listo = async (dias) => { const x = await hace(b, 2 * DIA, { st: 'done', stage: 'delivered', det: 'entregado', pay: 'captured' }); await db.query(`update operations set done_at = now() - make_interval(days => $2::int) where id = $1::bigint`, [x.op, dias]); return x; };

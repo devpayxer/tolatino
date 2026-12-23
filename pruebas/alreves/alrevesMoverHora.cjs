@@ -20,6 +20,10 @@ const casos = [
   [S, '(razon === "tarde" || razon === "camino") &&', 'razon === "tarde" &&', 'en camino, cuenta como tarde'],
   [V, '(A.x.pol.auto && !cambioTarde(o, A.x.pol.cxh))) {', 'A.x.pol.auto) {', 'un cambio de hora tardío no se confirma solo'],
   [C, '(quien.auto && !cambioTarde(cam, P.x.pol.cxh))) {', 'quien.auto) {', 'un cambio de hora tardío no se confirma solo'],
+  [S, "(status <> 'pending' or (coalesce(respond_by > now(), true) and ${CABE_MOVER})) and kind", 'kind', 'la solicitud vencida no revive'],
+  [S, 'plazo_cita(q.business_id, ${at}, q.sent_at)', 'plazo_cita(q.business_id, ${at}, now())', 'la solicitud vencida no revive'],
+  [S, 'o.conf_tarde && o.mins_to > 0 ?', 'o.conf_tarde ?', 'cancelar gratis por una confirmación tardía'],
+  [S, ' and ${LIBRE_HASTA} > greatest(o.sent_at,', ' and ${LIBRE_HASTA} > least(o.sent_at,', 'cancelar gratis por una confirmación tardía'],
   [L + 'cambio-cita.ts', 'o.mins < cxh * 60;', 'o.mins < 0;', 'un cambio de hora tardío no se confirma solo'],
   [S, '  const s = await soltarRetencion(x.id, { es: "La cita quedó', '  await devolverTodo({ id: x.id } as never, {} as never);\n  const s = await soltarRetencion(x.id, { es: "La cita quedó', 'no cobra ni devuelve nada'],
 ];

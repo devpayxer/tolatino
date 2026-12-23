@@ -27,7 +27,11 @@ Detalles → Revisa y envía) y **Tu cita** (`/cita/C-xxxx`). Versión: 22 dic 2
 | Revisas y envías con depósito (el negocio confirma a mano) | En la barra de abajo el rótulo dice **HOY SE RETIENE**: el depósito se aparta de tu tarjeta al enviar y se cobra cuando el negocio confirma. Si confirma al instante, dice **HOY PAGAS**. |
 | Otra persona tomó esa hora mientras elegías | «Esa hora ya no está libre. Elige otra.» y vuelves a Día y hora. |
 | No quedan horas en 14 días | «Avísame si se libera una hora»: te avisamos en Avisos y por SMS si lo tienes encendido. |
-| Tienes 3 solicitudes sin respuesta | No se puede pedir otra hasta que te contesten. |
+| Ya tienes 4 citas esperando respuesta en el mismo negocio, o 6 en total | No se puede pedir otra: espera a que te contesten, cancela una o llama al negocio. Las que ya vencieron no cuentan. |
+| Ya tienes 8 citas por delante en el mismo negocio, o 12 en total | Cancela una que no necesites o llama al negocio para pedir más. Las que llevan depósito no cuentan. |
+| Enviaste 8 solicitudes al mismo negocio en 24 horas, o 15 en total | Vuelve a intentarlo más tarde o llama al negocio. Cuentan también las que cancelaste. |
+| Ya usaste tu parte de las solicitudes en línea del mes de ese negocio | Para pedir otra, llama al negocio. |
+| Ya tienes 10 avisos de hora libre esperando | Quita uno para pedir otro, o llama al negocio. |
 | El negocio no toma citas en línea (pausado, sin cupo del plan) | No sale Booking: «llama o pasa por el local». |
 | Tatuajes y perforaciones (cuando su lista está encendida) | Marcas que tienes 18 años o más (o que los tiene la persona para quien es); no se puede reservar para un niño. El negocio puede pedir identificación. |
 | Alergias, embarazo o medicinas | La app no te lo pregunta. En algunos servicios de belleza sale un aviso: háblalo con el negocio antes de tu servicio. |
@@ -66,7 +70,11 @@ final.
 | You review and send with a deposit (the business confirms by hand) | The bottom bar says **HELD TODAY**: the deposit is held on your card when you send and charged when the business confirms. If it confirms instantly, it says **TODAY YOU PAY**. |
 | Someone else took that time while you were choosing | «That time is no longer free. Choose another.» and you go back to Day and time. |
 | No times left in 14 days | «Tell me if a time opens up»: we notify you in Alerts and by SMS if you have it turned on. |
-| You have 3 requests without a reply | You can't request another until they reply. |
+| You already have 4 bookings waiting for a reply from the same business, or 6 in total | You can't request another: wait for an answer, cancel one or call the business. Expired ones don't count. |
+| You already have 8 bookings coming up with the same business, or 12 in total | Cancel one you don't need or call the business to ask for more. Those with a deposit don't count. |
+| You sent 8 requests to the same business in 24 hours, or 15 in total | Try again later or call the business. The ones you cancelled count too. |
+| You already used your share of that business's online requests for the month | To ask for another, call the business. |
+| You already have 10 open-time alerts waiting | Remove one to add another, or call the business. |
 | The business doesn't take online appointments (paused, no spot in the plan) | Booking doesn't show: «call or stop by the shop». |
 | Tattoos and piercings (once their list is on) | You check that you are 18 or older (or that the person it is for is); it can't be booked for a child. The business may ask for ID. |
 | The service has questions or asks for a photo | You answer them in Details, without phone numbers. If the photo is required, it says so and the request isn't sent without it. The business sees your answers. |

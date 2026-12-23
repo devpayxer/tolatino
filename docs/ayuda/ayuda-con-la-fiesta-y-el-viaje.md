@@ -9,12 +9,12 @@ Audiencia: vecino. Tema: citas._
   fijas; **Algo no salió bien** (en boletos, **Un problema con el pago**) te trae a este formulario de siempre. Si El Compa está apagado o en
   pausa, si To'Latino llegó al tope del mes de la IA o si ya abriste una ayuda, llegas directo aquí. Ver `el-compa.md`.
 Si algo salió mal en una fiesta o un viaje reservado por To'Latino, lo pides desde «Tu fiesta» o «Tu viaje» › **Ayuda**
-(hasta 7 días después). El negocio responde en 24 horas; si no responde o no estás de acuerdo, To'Latino lo revisa en 48 horas.
+(hasta 7 días después). El negocio responde en 24 horas (o más si estaba cerrado); si no responde o no estás de acuerdo, To'Latino lo revisa en 48 horas.
 
 ## Evento privado
 Desde «Tu evento privado» (`/privado/EP-…`) › **Ayuda con el evento**, cuando ya pasó (hasta 7 días). Motivos: no fue como lo acordado (foto) ·
 faltó algo de lo acordado (foto) · cobraron más de lo acordado (foto) · mal trato · no me descontaron el depósito (foto) · otra cosa. Qué quieres:
-**Que me devuelvan** · **Un descuento** · **Solo quiero avisar**. El restaurante responde en 24 h; si no, To'Latino lo revisa (Colas › Soporte).
+**Que me devuelvan** · **Un descuento** · **Solo quiero avisar**. El restaurante responde en 24 h (o más si estaba cerrado); si no, To'Latino lo revisa (Colas › Soporte).
 Lo devuelto a la tarjeta sale del depósito cobrado en la app (nunca más de lo cobrado).
 
 ## Fiesta
@@ -29,14 +29,14 @@ perdió o dañó mi equipaje o caja (foto) · otra cosa. **Manejo inseguro va di
 no cuenta en el límite de solicitudes del día). Qué quieres: que me devuelvan · que lo repongan · solo avisar.
 
 ## Para el negocio
-La ayuda sale en Panel › Hoy («Ayuda que espera tu respuesta · 24 h») y en el detalle de la fiesta o del viaje: **Tiene razón** ·
+La ayuda sale en Panel › Hoy («Ayuda que espera tu respuesta») y en el detalle de la fiesta o del viaje: **Tiene razón** ·
 **Proponer otra cosa** (con el monto a devolver, hasta lo cobrado en la app) · **No puedo**. Si propones un monto y el cliente lo
 acepta, se devuelve solo a su tarjeta.
 
 ## FAQ
 - **¿La ayuda borra mi reseña?** No.
 - **¿Cuánto me pueden devolver por la app?** Hasta lo que se cobró en la app (el depósito de la fiesta o el precio del viaje).
-- **¿Qué pasa si el negocio no contesta?** A las 24 horas pasa solo a To'Latino.
+- **¿Qué pasa si el negocio no contesta?** Cuando vence su plazo, pasa solo a To'Latino.
 
 ## English
 
@@ -45,12 +45,12 @@ acepta, se devuelve solo a su tarjeta.
   **Something went wrong** (on tickets, **A payment problem**) brings you to this usual form. If El Compa is off or paused, if To'Latino has
   reached the monthly AI cap, or if you already opened a help request, you come straight here. See `el-compa.md`.
 If something went wrong at a party or a trip booked through To'Latino, you ask for help from «Your party» or «Your trip» › **Help** (up to 7
-days after). The business replies within 24 hours; if it does not reply or you do not agree, To'Latino reviews it within 48 hours.
+days after). The business replies within 24 hours (or longer if it was closed); if it does not reply or you do not agree, To'Latino reviews it within 48 hours.
 
 ### Private event
 From «Your private event» (`/privado/EP-…`) › **Event help**, once it has happened (up to 7 days). Reasons: it was not as agreed (photo) ·
 something agreed was missing (photo) · they charged more than agreed (photo) · bad treatment · the deposit was not deducted (photo) · something
-else. What you want: **Refund me** · **A discount** · **I just want to let you know**. The restaurant replies within 24 hours; if not,
+else. What you want: **Refund me** · **A discount** · **I just want to let you know**. The restaurant replies within 24 hours (or longer if it was closed); if not,
 To'Latino reviews it (Queues › Support). What is refunded to the card comes out of the deposit charged in the app (never more than was charged).
 
 ### Party
@@ -65,11 +65,11 @@ lost or damaged my luggage or box (photo) · something else. **Unsafe driving go
 business and does not count toward the daily limit of requests). What you want: a refund · a replacement · just let you know.
 
 ### For the business
-The request shows up in Dashboard › Today («Help awaiting your reply · 24 hours») and in the detail of the party or trip: **They are right** ·
+The request shows up in Dashboard › Today («Help awaiting your reply») and in the detail of the party or trip: **They are right** ·
 **Propose something else** (with the amount to refund, up to what was charged in the app) · **I can't**. If you propose an amount and the customer
 accepts it, it is refunded to their card automatically.
 
 ### FAQ
 - **Does asking for help delete my review?** No.
 - **How much can be refunded through the app?** Up to what was charged in the app (the party deposit or the trip price).
-- **What happens if the business does not reply?** After 24 hours it goes to To'Latino automatically.
+- **What happens if the business does not reply?** When its deadline passes, it goes to To'Latino automatically.

@@ -35,6 +35,10 @@ export function moverHoraUnaPuerta({ existsSync, falla, sinComent, archivos }) {
     || !/cambioTarde = \([^)]*\): boolean => o\.status === "confirmed" && o\.mins < cxh \* 60;/.test(sinComent("apps/web/lib/cambio-cita.ts"))) falla(G, V, 0, "un cambio de hora tardío no se confirma solo: lo acepta el negocio");
   const al = fn(s, "alCancelar");
   if (!/aDom\(o\.det\) && \(!d \|\| road\) && o\.fin >= o\.nl_min \? "no_llego" : road \? "camino"/.test(al) || !/razon === "tarde" \|\| razon === "camino"/.test(al)) falla(G, S, 0, "alCancelar: «no llegó» solo a domicilio y pasado su tiempo; en camino, cuenta como tarde");
+  // 23 dic (Hogar H-1b, reglas 3 y 4c de docs/diseno/plan/plazo-del-negocio.md) · Una solicitud vencida no revive al moverla, su tope sale del envío original, y cancelar gratis porque el
+  // negocio confirmó tarde vale solo antes de la hora y para quien eligió la hora antes de que empezara el plazo con costo.
+  if (!/plazo_cita\(q\.business_id, \$\{at\}, q\.sent_at\)/.test(mo) || !/\(status <> 'pending' or \(coalesce\(respond_by > now\(\), true\) and \$\{CABE_MOVER\}\)\)/.test(mo)) falla(G, S, 0, "moverHora: la solicitud vencida no revive y su plazo no pasa del tope desde que se envió");
+  if (!/o\.conf_tarde && o\.mins_to > 0 \? "confirmo_tarde"/.test(al) || !/o\.confirmed_at > \$\{LIBRE_HASTA\}, false\) and \$\{LIBRE_HASTA\} > greatest\(o\.sent_at, \(select max\(e\.at\)/.test(u(s))) falla(G, S, 0, "cancelar gratis por una confirmación tardía: solo antes de la hora y si la eligió antes de que empezara el plazo con costo");
   const si = fn(s, "sinMarcar");
   if (!si || /devolver|cobrarOperacion|payments/.test(si) || !/status = 'expired', status_detail = 'sinmarcar'/.test(si)) falla(G, S, 0, "cerrar una cita sin marcar no cobra ni devuelve nada: solo suelta lo retenido");
 }

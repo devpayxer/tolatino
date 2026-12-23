@@ -13,10 +13,11 @@ import type { CitaVista } from "@/lib/citas";
 import { antesDe, horasTxt } from "@/lib/plazo-txt";
 import { noCambiaTxt, paginaCambiar } from "@/lib/cambio-cita";
 import { EstimadoCliente, type PagoEst } from "./EstimadoCliente";
+import { ReciboCita } from "./ReciboCita";
 import { reciboLocal } from "@/lib/pago-local";
 import { abrirComoLlegar } from "@/lib/como-llegar";
 import { dosIdiomas } from "@/lib/dos-idiomas";
-import { cantidadTexto } from "@/lib/oficios-texto";
+import { cantidadTexto, rangoCot } from "@/lib/oficios-texto";
 import { fotoFondo } from "@tolatino/ui";
 
 type N = "Icon" | "Button" | "OrderTracker";
@@ -171,12 +172,13 @@ export function Estado({ c, yo, es, cambio, pago = null, franja = null }: { fran
   const paraL = c.para === "me" ? yo : `${c.nombre ?? E2("Otra persona", "Someone else")}${c.para === "kid" && c.edad ? ` · ${c.edad}${E2(" años", " yrs")}` : ""}`;
   const cantL = cantidadTexto(c.cant, es);
   // CZ (22 dic) · La visita o el presupuesto que el negocio marcó «Gratis» se dice así, no «$0»; con un estimado o extras, el dinero es el del estimado.
+  const cot = c.cotizado && c.st !== "done" && !(c.est && (c.est.estimado || c.est.extras.length)) ? rangoCot(c.cotizado.lo, c.cotizado.hi) : null;
   const libre = (c.gratis || c.rubro === "hogar") && c.total === 0 && !c.dep && !(c.est && (c.est.estimado || c.est.extras.length));
   const rows = [[E2("SERVICIO", "SERVICE"), `${nm(c.svc)}${cantL ? ` · ${cantL}` : ""}${optL ? ` · ${optL}` : ""}`], ...(addL ? [["EXTRAS", addL]] : []), [E2("CUÁNDO", "WHEN"), `${cap(diaL)} · ${horaL(c.m)} – ${horaL(c.m + c.dur)}`],
     [E2("CON", "WITH"), withL], ...(c.veh ? [[E2("VEHÍCULO", "VEHICLE"), c.veh]] : []),
     // B3 · placa y VIN de tu vehículo, «va por seguro» y tus respuestas a las preguntas del servicio.
     ...(c.placa ? [[E2("PLACA", "PLATE"), c.placa]] : []), ...(c.vin ? [["VIN", c.vin]] : []), ...(c.seguro != null ? [[E2("VA POR SEGURO", "INSURANCE CLAIM"), c.seguro ? E2("Sí", "Yes") : E2("No", "No")]] : []),
-    ...c.respuestas.map((x) => [nm(x.q), x.a]), [E2("DÓNDE", "WHERE"), c.casa ?? (c.lugar ? `${c.lugar.texto}${c.lugar.ref ? ` · ${c.lugar.ref}` : ""}` : null) ?? c.negocio.direccion ?? (c.negocio.alConfirmar ? E2("La dirección se ve al confirmar", "The address shows once confirmed") : c.negocio.nombre)], ...(c.rubro ? [] : [[E2("PARA", "FOR"), paraL]]), ...(c.nota ? [[E2("NOTA", "NOTE"), c.nota]] : []), ["TOTAL", libre ? E2("Gratis", "Free") : c.est && (c.est.estimado || c.est.extras.length) ? dinero(c.est.dinero.final) : `${c.desde ? E2("Desde ", "From ") : ""}${dinero(c.total)}`]];
+    ...c.respuestas.map((x) => [nm(x.q), x.a]), [E2("DÓNDE", "WHERE"), c.casa ?? (c.lugar ? `${c.lugar.texto}${c.lugar.ref ? ` · ${c.lugar.ref}` : ""}` : null) ?? c.negocio.direccion ?? (c.negocio.alConfirmar ? E2("La dirección se ve al confirmar", "The address shows once confirmed") : c.negocio.nombre)], ...(c.rubro ? [] : [[E2("PARA", "FOR"), paraL]]), ...(c.nota ? [[E2("NOTA", "NOTE"), c.nota]] : []), ["TOTAL", libre ? (c.plan ? E2("Incluida en tu plan", "Included in your plan") : E2("Gratis", "Free")) : c.est && (c.est.estimado || c.est.extras.length) ? dinero(c.est.dinero.final) : cot ? cot : `${c.desde ? E2("Desde ", "From ") : ""}${dinero(c.total)}`]];
   if (prof) {
     const MO: Record<string, string> = { oficina: E2("En la oficina", "At the office"), video: E2("Por video", "By video"), telefono: E2("Por teléfono", "By phone") };
     rows.splice(0, rows.length, [E2("SERVICIO", "SERVICE"), nm(c.svc)], [E2("CUÁNDO", "WHEN"), `${cap(diaL)} · ${horaL(c.m)} – ${horaL(c.m + c.dur)}`], [E2("CÓMO", "HOW"), MO[prof.modo] ?? ""],
@@ -219,20 +221,24 @@ export function Estado({ c, yo, es, cambio, pago = null, franja = null }: { fran
   }
   if (!dead && prof) plata.push(["store", E2("En la oficina", "At the office"), c.total ? dinero(c.total) : "$0", "var(--tl-ink)", c.paso === "hired" ? E2("Honorario − crédito + extras que aceptaste. Lo del gobierno, aparte, a la agencia. Nada se cobra en la app.", "Fee − credit + extras you accepted. The government fee goes separately to the agency. Nothing is charged in the app.") : E2("Antes de contratar te dan el total por escrito. Nada se cobró en la app.", "Before hiring you get the total in writing. Nothing was charged in the app.")]);
   else if (!dead && sal) plata.push(["store", E2("En la consulta", "At the visit"), nm(sal.precio).split(" · ")[0] ?? "", "var(--tl-ink)", E2("Copago o precio sin seguro. Nada se cobró en la app.", "Copay or uninsured price. Nothing was charged in the app.")]);
+  else if (!dead && libre && c.plan) plata.push(["calendar", E2("Va en tu plan", "On your plan"), E2("Incluida", "Included"), "var(--tl-open-text)", E2("Esta visita va incluida en tu plan.", "This visit is included in your plan.")]);
   else if (!dead && libre) plata.push(["check", E2("La visita es gratis", "The visit is free"), E2("Gratis", "Free"), "var(--tl-open-text)", E2("No pagas nada por la visita.", "You pay nothing for the visit.")]);
   // 22 dic (D5) · Cerrada: lo que se le paga al negocio, con lo que el negocio dijo; nunca «pagado» sin que alguien lo diga.
   else if (done && !c.noshow && c.enPersona) { if (c.enPersona.falta > 0) { const z = reciboLocal(es, c.enPersona.como, c.negocio.nombre); plata.push([z.pagado ? "check" : "store", z.k, dinero(c.enPersona.falta), z.pagado ? "var(--tl-open-text)" : "var(--tl-ink)", c.precioPuesto ? `${z.s} ${E2(`${c.negocio.nombre} puso el precio final: ${dinero(c.total)}.`, `${c.negocio.nombre} set the final price: ${dinero(c.total)}.`)}` : z.s]); } }
+  else if (!dead && cot) plata.push(["store", `${cap(diaL)}, ${restW}`, cot, "var(--tl-ink)", c.dep ? E2("Lo que te cotizaron, menos tu depósito. El negocio te confirma el precio final.", "What you were quoted, minus your deposit. The business confirms the final price.") : E2("Lo que te cotizaron. El negocio te confirma el precio final.", "What you were quoted. The business confirms the final price.")]);
   else if (!dead) plata.push(["store", `${cap(diaL)}, ${restW}`, `${c.desde ? E2("Desde ", "From ") : ""}${dinero(c.dep ? rest : c.total)}`, "var(--tl-ink)", silla && c.con ? E2(`Efectivo o tarjeta, a ${c.con.corto}. No al local.`, `Cash or card, to ${c.con.corto}. Not to the shop.`) : c.desde ? E2("Efectivo o tarjeta. El negocio te confirma el precio final.", "Cash or card. The business confirms the final price.") : E2("Efectivo o tarjeta.", "Cash or card.")]);
   const foto = silla && c.con?.foto ? c.con.foto : c.negocio.foto;
   const llamar = () => { if (c.negocio.telefono) location.href = `tel:${c.negocio.telefono}`; };
   const DLs = (i: number, ymd: string) => { const z = new Date(`${ymd}T12:00:00Z`); return i === 0 ? E2("hoy", "today") : i === 1 ? E2("mañana", "tomorrow") : `${(DS(es)[z.getUTCDay()] ?? "").toLowerCase()} ${z.getUTCDate()}`; };
   const otra = prof ? `/n/${c.negocio.id}/tramite?s=${c.svcId ?? ""}` : sal ? `/n/${c.negocio.id}/consulta?s=${c.svcId ?? ""}` : c.rubro ? `/n/${c.negocio.id}/visita?${new URLSearchParams({ s: c.svcId ?? "", ...(c.optIdx ? { o: c.optIdx } : {}), ...(c.w === "espera" || c.w === "deja" ? { w: c.w } : {}), ...(c.cant.u && !c.cant.nose ? { n: String(c.cant.n) } : {}) })}` : `/n/${c.negocio.id}/cita?${new URLSearchParams({ s: c.svcId ?? "", ...(c.optIdx ? { o: c.optIdx } : {}), ...(c.addIds.length ? { a: c.addIds.join(",") } : {}), con: c.mid ?? "any" })}`;
   const lateOk = ok && !c.late && c.mins <= 120 && c.mins > -15;
-  // «Al calendario»: un .ics con la hora de la cita (hora local del negocio).
+  // «Al calendario»: un .ics con la hora de la cita (hora local del negocio). Un calendario se comparte: de un consultorio va solo «Cita», la hora y el enlace; de un profesional, su nombre sin el trámite.
+  const reservada = !!sal || !!prof;
   const ics = () => {
     const p = (n: number) => String(n).padStart(2, "0"), ymd = c.ymd.replace(/-/g, ""), f = (m: number) => `${ymd}T${p(Math.floor(m / 60))}${p(m % 60)}00`;
     const txt = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//To'Latino//Citas//ES", "BEGIN:VEVENT", `UID:${c.numero}@tolatino`, `DTSTART:${f(c.m)}`, `DTEND:${f(c.m + c.dur)}`,
-      `SUMMARY:${nm(c.svc)} · ${c.negocio.nombre}`, `LOCATION:${((c.dom && c.lugar ? c.lugar.texto : c.negocio.direccion) ?? "").replace(/[,;]/g, " ")}`, `DESCRIPTION:${E2("Cita", "Booking")} ${c.numero} · ${withL}`, "END:VEVENT", "END:VCALENDAR"].join("\r\n");
+      ...(reservada ? [`SUMMARY:${prof ? c.negocio.nombre : E2("Cita", "Booking")}`, `URL:${location.origin}/cita/${c.numero}`, `DESCRIPTION:${location.origin}/cita/${c.numero}`]
+        : [`SUMMARY:${nm(c.svc)} · ${c.negocio.nombre}`, `LOCATION:${((c.dom && c.lugar ? c.lugar.texto : c.negocio.direccion) ?? "").replace(/[,;]/g, " ")}`, `DESCRIPTION:${E2("Cita", "Booking")} ${c.numero} · ${withL}`]), "END:VEVENT", "END:VCALENDAR"].join("\r\n");
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([txt], { type: "text/calendar" })); a.download = `${c.numero}.ics`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   };
   const llegar = () => abrirComoLlegar({ dir: c.negocio.direccion ?? c.negocio.nombre });
@@ -293,6 +299,7 @@ export function Estado({ c, yo, es, cambio, pago = null, franja = null }: { fran
   // Tarde o con el negocio en camino: se queda lo que queda del depósito COBRADO (menos lo ya devuelto); si solo estaba retenido, se pide soltarlo.
   const cxS = pend ? `${E2("Es gratis. ", "It is free. ")}${pideCx}`
     : aTiempo ? `${E2(`Faltan más de ${c.cxh} h: es gratis. `, `More than ${c.cxh} h to go: it is free. `)}${pideCx}`
+      : C.razon === "confirmo_tarde" ? `${E2(`${c.negocio.nombre} confirmó cuando ya faltaban menos de ${c.cxh} h: es gratis. `, `${c.negocio.nombre} confirmed with less than ${c.cxh} h to go: it is free. `)}${pideCx}`
       : C.razon === "no_llego" ? nlT
         : `${C.razon === "camino" ? E2(`${c.negocio.nombre} ya va en camino. `, `${c.negocio.nombre} is already on the way. `) : E2(`Faltan menos de ${c.cxh} h. `, `Less than ${c.cxh} h to go. `)}${c.dep && cobrado && queda > 0 ? (queda === c.cobro ? E2(`El depósito de ${dinero(queda)} se queda con ${who1}.`, `The ${dinero(queda)} deposit stays with ${who1}.`) : E2(`Lo que queda del depósito (${dinero(queda)}) se queda con ${who1}.`, `What is left of the deposit (${dinero(queda)}) stays with ${who1}.`))
           : pideCx || E2(`No hay cargo, pero avísale a ${who1}.`, `No charge, but let ${who1} know.`)}`;
@@ -388,6 +395,7 @@ export function Estado({ c, yo, es, cambio, pago = null, franja = null }: { fran
               </div>
             ))}
           </div>
+          {c.est?.dinero.recibo && (c.est.dinero.recibo.pagado > 0 || c.est.dinero.recibo.porPagar > 0) && <ReciboCita es={es} r={c.est.dinero.recibo} como={c.enPersona?.como ?? null} negocio={c.negocio.nombre} nota={false} rebaja={c.est.dinero.rebaja} />}
         </div>}
         {fijaTxt && <div data-pieza="no-cambia" className="flex items-start gap-2.5 rounded-2xl bg-ink/[.05] px-3.5 py-3"><span className="grid flex-none pt-px"><Icon name="info" size={16} color="rgba(11,14,18,.6)" /></span><span className="text-pretty text-[12.5px] font-semibold leading-[1.5] text-ink/75">{nm(fijaTxt)}</span></div>}
         {actsV.length > 0 && <div className="grid grid-cols-2 gap-2">{actsV.map(([icon, l, on]) => <div key={l} className="grid"><Button variant="secondary" size="md" icon={icon} onClick={on}>{l}</Button></div>)}</div>}

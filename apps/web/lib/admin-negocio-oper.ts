@@ -1,5 +1,6 @@
 import "server-only";
 import { db } from "./db";
+import { RESPUESTA_MIN } from "./plazo-negocio";
 import { EST_TX, type EstTx } from "./admin-tx";
 import { motivoCxNegTexto } from "./pedido-cancelar-comun";
 
@@ -44,7 +45,7 @@ export async function operacion360(id: string, grupo: string, antes: string | nu
     db().query<{ ops: number; acepta: number | null; resp: number | null; canc: number; ops30: number; vistas: number; contactos: number }>(
       `select count(*)::int as ops,
               round(100.0 * count(*) filter (where o.confirmed_at is not null) / nullif(count(*) filter (where o.confirmed_at is not null or o.status in ('declined', 'expired')), 0))::int as acepta,
-              round(avg(extract(epoch from o.answered_at - o.sent_at) / 60) filter (where o.answered_at is not null and o.answered_at >= o.sent_at))::int as resp,
+              round(avg(${RESPUESTA_MIN}) filter (where o.answered_at is not null and o.answered_at >= o.sent_at))::int as resp,
               count(*) filter (where o.status in ('cancelled', 'expired') or o.status_detail = 'noshow')::int as canc,
               count(*) filter (where o.sent_at > now() - interval '30 days')::int as ops30,
               (select coalesce(sum(n), 0)::int from business_views_daily where business_id = $1 and day > (now() at time zone 'America/New_York')::date - 30) as vistas,
