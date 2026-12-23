@@ -65,7 +65,7 @@ const eventos = (num, k) => sql(`select count(*) from operation_events where kin
 const fotoDe = (uid) => sql(`insert into media (owner_kind, owner_id, url, uploaded_by, status, private) values ('user', '${uid}', '/medios/n/' || gen_random_uuid() || '.jpg', '${uid}', 'visible', true) returning id`).split('\n')[0];
 
 (async () => {
-  const br = await chromium.launch(); let restaurar = null;
+  const br = await chromium.launch(); let restaurar = null, cuenta = null;
   try {
     const cc = await br.newContext(TEL); await medios(cc); const c = await cc.newPage(), telC = telLibre();
     await c.goto(B + '/entrar'); await entrar(c, telC);
@@ -127,7 +127,7 @@ const fotoDe = (uid) => sql(`insert into media (owner_kind, owner_id, url, uploa
     const h2 = cita(H.id, 'hogar', vis, 8900, { k: 'visita', paso: 'road' }), a5 = cita(A.id, 'auto', dia, 8900, { k: 'diag' });
     for (const [n, num] of [[H, h2], [A, a5]]) for (const p of ['llego', 'nollego', 'terminada']) { const s = op(num, `status || status_detail`), r = await paso(n, num, p); if (r?.ok !== false || !/se cierra cuando la entregas/.test(r.mensaje?.es) || op(num, `status || status_detail`) !== s) throw new Error(`${p}: ${JSON.stringify(r)}`); }
     ok(true, '«llegó», «no llegó» y «terminada» de Belleza se rechazan en Auto y Hogar, y nada cambia');
-    sql(`update operations set scheduled_at = now() - interval '3 hours' where number = '${h2}'`); let r = await paso(H, h2, 'nadie'); bien(r, 'nadie');
+    sql(`update operations set scheduled_at = now() - interval '90 minutes' where number = '${h2}'`); let r = await paso(H, h2, 'nadie'); bien(r, 'nadie');
     ok(op(h2, 'status_detail') === 'noshow' && plata(h2) === '8900|0|8900' && (await accion(H.p, PAGO, [H.id, h2, 'cash']))?.ok === false, '«No había nadie» no guarda total ni cómo se pagó');
 
     console.log('4 · Con tarjeta');
@@ -196,6 +196,7 @@ const fotoDe = (uid) => sql(`insert into media (owner_kind, owner_id, url, uploa
 
     console.log('7 · La migración 0582');
     const SQL = fs.readFileSync(path.join(ENT.RAIZ, 'packages/db/migrations/0582_cita_total_final.sql'), 'utf8'), correr = () => execSync(`docker exec -i ${ENT.DB} psql -q -v ON_ERROR_STOP=1 -U tolatino -d tolatino`, { input: SQL, stdio: ['pipe', 'pipe', 'pipe'] });
+    cuenta = sql(`select pg_get_functiondef('cita_total_final(bigint)'::regprocedure)`); // la 0582 vuelve a poner la cuenta de antes: al terminar se repone la vigente
     for (const n of [h1, a1, a2, h3]) sql(`update operations set total_cents = subtotal_cents, tax_cents = 0 where number = '${n}'`);
     correr(); const marca = op(h1, 'updated_at'), todo = [h1, a1, a2, h3].map(plata).join(' '); correr();
     ok(todo === '20375|750|8900 20100|600|8900 15300|300|10000 20375|750|8900' && [h1, a1, a2, h3].map(plata).join(' ') === todo && op(h1, 'updated_at') === marca, 'corrige las ya cerradas con la misma cuenta, y repetirla no cambia nada');
@@ -212,7 +213,7 @@ const fotoDe = (uid) => sql(`insert into media (owner_kind, owner_id, url, uploa
   } finally {
     if (citas.length) sql(`update operations set status = 'cancelled', cancelled_by = 'system', cancelled_at = now() where number in (${citas.map((x) => `'${x}'`).join(',')}) and status in ('pending', 'confirmed')`);
     for (const n of negocios) sql(`update businesses set status = 'closed' where id = '${n}'`);
-    if (restaurar) restaurar();
+    if (restaurar) restaurar(); if (cuenta) execSync(`docker exec -i ${ENT.DB} psql -q -v ON_ERROR_STOP=1 -U tolatino -d tolatino`, { input: cuenta + ';', stdio: ['pipe', 'pipe', 'pipe'] });
     await br.close();
   }
   console.log('cita-total-final ✓'); process.exit(0);
