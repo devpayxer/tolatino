@@ -87,10 +87,10 @@ const pon = (neg, fe, extra = '') => `begin; insert into items (business_id, mod
     ok(!(await guarda(TDA, sac, 'Rosario grande', 'pcaja', 50)).ok, 'lo que es de Bautizos no lleva precio de caja aunque cambie de nombre'); ok((await guarda(TDA, sac, 'Ceremonia del domingo', 'don', 50)).ok, 'y sigue como donativo');
     ok(rechaza(`update items set svc_kind = 'fijo', svc_attrs = '{"fe":"pcaja"}' where id = ${sac}`), 'la base tampoco lo deja');
     // Tienda primero y además iglesia: una ofrenda, o algo que no se sabe qué es, se queda como lo escribió, en los tres lados.
-    const SVC = P.accion('lib/servicios'), ADM = P.accion('lib/admin-negocios'), staff = { id: sql(`select id from users where phone = '+15705550199'`), role: 'admin', puede: () => true };
+    const SVC = P.accion('lib/servicios'), ADM = P.accion('lib/admin-negocios'), staff = { id: sql(`select id from users where phone = '+15705550199'`), role: 'admin', cities: [], ciudadesRol: [], ciudadVista: null, colas: [], puede: () => true };
     const tres = async (name) => { const pg = (await SVC.serviciosPanel(TDA)).servicios.find((x) => x.name.es === name), ad = (await ADM.negocio360(staff, TDA)).servicios.find((x) => x.name === name); return `${pg?.a?.fe}/${ad?.a?.fe}`; };
     sql(`update businesses set subcategory_ids = '{NEG-FE-42,NEG-FE-01}' where id = '${TDA}'`);
-    for (const x of ['Ofrenda', 'Apoyo al coro']) { ok((await guarda(TDA, 'new', x, 'don', 20)).ok, `«${x}» se guarda como donativo sugerido`); ok(await tres(x) === 'don/don', `«${x}»: donativo en el panel y en el 360`); h = await texto(TDA); ok(/DONATIVO SUGERIDO/.test(h.slice(h.indexOf(x), h.indexOf(x) + 160)), `«${x}»: donativo en la ficha`); }
+    for (const x of ['Ofrenda', 'Apoyo al coro']) { g = await guarda(TDA, 'new', x, 'don', 20); ok(g.ok, `«${x}» se guarda como donativo sugerido`); sql(`update items set sort = -1 where id = ${g.id}`); /* sin plan, la página enseña los 5 primeros */ ok(await tres(x) === 'don/don', `«${x}»: donativo en el panel y en el 360`); h = await texto(TDA); ok(/DONATIVO SUGERIDO/.test(h.slice(h.indexOf(x), h.indexOf(x) + 160)), `«${x}»: donativo en la ficha`); }
 
     console.log('7 · Lo que la tienda tenía como «donativo» se enseña como su precio');
     const vieja = sql(`insert into items (business_id, module, section_id, name, price_cents, svc_kind, svc_attrs, sell) values ('${TDA}', 'svc', ${sec}, '{"es":"Medalla antigua","en":"Old medal"}', 1500, 'clase', '{"fe":"don"}', true) returning id`);
