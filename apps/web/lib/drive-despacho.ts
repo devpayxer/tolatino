@@ -197,6 +197,7 @@ const NO: Record<string, Bi> = {
   intentos: { es: "DoorDash ya lo intentó dos veces con este pedido.", en: "DoorDash already tried twice with this order." },
   soporte: { es: "DoorDash ya la tiene y no deja cancelarla: pasó a soporte.", en: "DoorDash already has it and won't let it be cancelled: it went to support." },
   cancelada: { es: "La entrega ya estaba cancelada aquí.", en: "The delivery was already cancelled here." },
+  ya_recogida: { es: "El Dasher ya recogió este pedido: no se vuelve a pedir. Lo resuelve el equipo de To'Latino.", en: "The Dasher already picked up this order: it won't be requested again. The To'Latino team will resolve it." },
   negocio_cancelo: { es: "El negocio canceló la entrega de DoorDash de este pedido: no se vuelve a mandar sola.", en: "The business cancelled this order's DoorDash delivery: it won't be sent again automatically." },
   // 9dd-4 · Lo prohibido: el texto con el artículo, el valor o la distancia lo arma motivoProhibido; estos son por si llega sin detalle.
   categoria: { es: "En esta ciudad DoorDash no es para esta categoría de negocio.", en: "In this city DoorDash is not for this kind of business." },
@@ -222,6 +223,8 @@ export async function mandarDrive(opId: string, razon: Razon, actorId: string | 
     // a mano («Mandar»). El pedido queda en el panel.
     if (razon !== "a_mano" && (await c.query(`select 1 from drive_deliveries where operation_id = $1::bigint and status = 'cancelled' and cancelled_by = 'business'`, [opId])).rowCount)
       return { no: "negocio_cancelo" as const };
+    // 23 dic (doordash-culpas, regla 7) · Lo que el Dasher ya recogió no se pide otra vez, tampoco a mano: la comida ya salió y lo resuelve el equipo.
+    if ((await c.query(`select 1 from drive_deliveries where operation_id = $1::bigint and picked_up_at is not null`, [opId])).rowCount) return { no: "ya_recogida" as const };
     const ok = await driveSePuede(c, opId);
     if (!ok.ok) return { no: ok.motivo, msg: ok.msg };
     // La ciudad, el negocio, el intento y el external_delivery_id los pone la base (drive_deliveries_antes), que vuelve a exigir todo lo de driveSePuede.
@@ -566,7 +569,7 @@ async function efectos(entrega: string, opId: string, antes: string, ahora: stri
   if (ahora === "cancelled") {
     if (recogido) {
       // Después de recoger, sin entrega: lo resuelve el equipo («perdido» o «culpa del cliente»), nunca solo.
-      await db().query(`update drive_deliveries set support_at = coalesce(support_at, now()), support_reason = coalesce(support_reason, 'cancelada_tras_recoger') where id = $1::bigint`, [entrega]);
+      await aSoporteTrasRecoger(entrega);
       return;
     }
     if (por === "doordash") {
@@ -590,9 +593,11 @@ async function avisarCamino(numero: string, merc: boolean) {
    9dd-10 (revisión) · ANTES del cierre, el pedido del MERCADO se cierra y se cobra si falta (entregadoPorDoorDash / devueltoPorDoorDash, idempotentes): el
    efecto de «delivered»/«returned» corre una vez, al cambiar el estado; si el proceso cae entre anotar el estado y cerrar el pedido, el barrido (paso 3)
    lo termina aquí. Sin esto el pedido quedaba «en camino», cerrarDrive decía «sin cobro» 7 días y la retención se soltaba sin cobrar. */
+const aSoporteTrasRecoger = (entrega: string) => db().query(
+  `update drive_deliveries set support_at = coalesce(support_at, now()), support_reason = coalesce(support_reason, 'cancelada_tras_recoger') where id = $1::bigint`, [entrega]);
 async function cerrarSiFalta(entrega: string): Promise<void> {
-  const d = (await db().query<{ status: string; cancelled_by: string | null; aceptada: boolean; soporte: boolean; cerrada: boolean; op: string; kind: string }>(
-    `select d.status, d.cancelled_by, d.accepted_at is not null as aceptada, d.support_at is not null as soporte, exists (select 1 from drive_closures k where k.delivery_id = d.id) as cerrada,
+  const d = (await db().query<{ status: string; cancelled_by: string | null; aceptada: boolean; recogida: boolean; soporte: boolean; cerrada: boolean; op: string; kind: string }>(
+    `select d.status, d.cancelled_by, d.accepted_at is not null as aceptada, d.picked_up_at is not null as recogida, d.support_at is not null as soporte, exists (select 1 from drive_closures k where k.delivery_id = d.id) as cerrada,
             d.operation_id::text as op, o.kind
        from drive_deliveries d join operations o on o.id = d.operation_id where d.id = $1::bigint`, [entrega])).rows[0];
   if (d && d.kind === "market_order" && (d.status === "delivered" || d.status === "returned")) {
@@ -601,6 +606,8 @@ async function cerrarSiFalta(entrega: string): Promise<void> {
     else if (await M.entregadoPorDoorDash(d.op).catch(() => false)) await (await import("./avisos")).avisarEntregado(d.op).catch(() => undefined);
   }
   if (!d || d.cerrada || !d.aceptada || d.soporte) return;
+  // Cancelada DESPUÉS de recoger: nunca se cierra sola. Si el proceso cayó antes de pasarla a soporte (efectos), pasa aquí.
+  if (d.status === "cancelled" && d.recogida) { await aSoporteTrasRecoger(entrega); return; }
   const cierre: Cierre | null = d.status === "delivered" ? "entregado" : d.status === "returned" ? "culpa_cliente" : d.status === "cancelled" && d.cancelled_by === "doordash" ? "cancela_doordash" : null;
   if (!cierre) return;
   await cerrarDrive({ entrega, cierre, cobroDoorDash: 0, actorId: null, motivo: `DoorDash: ${cierre}` }).catch(() => undefined);
@@ -722,7 +729,7 @@ export async function barridoDrive(): Promise<number> {
        from operations o join operation_drive_splits s on s.operation_id = o.id left join delivery_settings ds on ds.business_id = o.business_id
       where o.kind in ('order', 'market_order') and o.mode = 'delivery' and o.status = 'confirmed' and o.driver_id is null and coalesce(o.stage, '') <> 'delivered'
         and not (o.details ? 'rep_nadie') and flag_en_ciudad('reparto.drive', o.city_id)
-        and not exists (select 1 from drive_deliveries d where d.operation_id = o.id and (${VIVO.replace("status", "d.status")} or d.status = 'delivered' or (d.status = 'cancelled' and d.cancelled_by = 'business')))
+        and not exists (select 1 from drive_deliveries d where d.operation_id = o.id and (${VIVO.replace("status", "d.status")} or d.status = 'delivered' or d.picked_up_at is not null or (d.status = 'cancelled' and d.cancelled_by = 'business')))
         and (o.kind = 'order' or o.status_detail = 'listo')
         and not exists (select 1 from delivery_offers f where f.operation_id = o.id and f.status = 'open' and f.expires_at > now())
         and ((drive_regla_negocio(o.business_id)).drive_mode = 'always'
