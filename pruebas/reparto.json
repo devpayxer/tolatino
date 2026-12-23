@@ -269,7 +269,8 @@
    "publica",
    "punto-publico-casa",
    "qa4-mandao",
-   "tarAK"
+   "tarAK",
+   "vivo-regla"
   ],
   [
    "c2a-admin",
@@ -456,7 +457,8 @@
    "prd2-panel-ui",
    "pre-auto-dom",
    "sqlalcohol-dinero",
-   "veh-recordatorios-ui"
+   "veh-recordatorios-ui",
+   "vivo-motores"
   ],
   [
    "cuenta2h",
@@ -1066,6 +1068,8 @@
   "vi-auto-dom": 60,
   "vi-auto-pantalla": 60,
   "vid001": 14,
+  "vivo-motores": 60,
+  "vivo-regla": 60,
   "zona-al-elegir": 60
  }
 }

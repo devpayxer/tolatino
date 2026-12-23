@@ -1,5 +1,6 @@
 import "server-only";
 import { cfgSql, valor } from "./config";
+import { textoParteFuera } from "./partes-vivas";
 import { NO_ENTREGA_SQL } from "./encargo-no-entregado-comun";
 import { FRANJA_MIN } from "./encargos-comun";
 import { horasTxt } from "./plazo-txt";
@@ -189,7 +190,8 @@ export async function reponerEn(c: import("pg").PoolClient, x: { numero: string;
                              confirmed_at, answered_at, free_quota_month, client_key, is_test, details, delivery_cents, tip_cents)
      values ($1, 'order', $2, $3, $4::uuid, 'confirmed', 'accepted', $5, now() + make_interval(mins => $6::int), $7, 0, 0, 0, 'none', now(), now(), now(), null, gen_random_uuid(), $8, $9::jsonb, 0, 0)
      returning id::text`,
-    [num, h.city, h.biz, h.uid, delivery ? "delivery" : "pickup", h.prep, `Reposición sin costo del pedido #${x.numero}`, h.test, JSON.stringify(det)])).rows[0]!.id;
+    [num, h.city, h.biz, h.uid, delivery ? "delivery" : "pickup", h.prep, `Reposición sin costo del pedido #${x.numero}`, h.test, JSON.stringify(det)])
+    .catch((e: unknown) => { const m = textoParteFuera(e, "negocio"); throw m ? new NoReponerTarde(m) : e; })).rows[0]!.id; // Decisión DE
   for (const z of sel) await c.query(`insert into operation_lines (operation_id, item_id, name, qty, unit_price_cents, line_total_cents, tax_pct, options, instructions) values ($1::bigint, $2, $3::jsonb, $4, 0, 0, 0, $5::jsonb, $6)`,
     [nuevo, z.l.item, JSON.stringify(z.l.name), z.q, JSON.stringify(z.l.options ?? []), z.l.nota]);
   const ev = (op: string, kind: string, note: Bi) => c.query(`insert into operation_events (operation_id, kind, actor, actor_id, note) values ($1::bigint, $2, $3, $4, $5::jsonb)`, [op, kind, x.por === "admin" ? "admin" : "member", x.actorId, JSON.stringify(note)]);

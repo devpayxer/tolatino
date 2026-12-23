@@ -4,6 +4,7 @@ import type { PoolClient } from "pg";
 import { cobrarOperacion, pagoDe, repararPagos, soltarRetencion, type PagoVista } from "./cobros";
 import { db, tx, txAuditada, type AlGuardar } from "./db";
 import { qAcceso } from "./acceso-db";
+import { textoParteFuera } from "./partes-vivas";
 import { vistaSoltada } from "./devolucion-cancelar";
 import type { Lang } from "./idioma";
 import { hora } from "./pedir";
@@ -406,6 +407,11 @@ export async function cambiarPaso(negocio: string, numero: string, paso: Paso, a
     const kind = { aceptar: "accepted", rechazar: "declined", listo: "ready", encamino: "on_the_way", entregado: o.mode === "delivery" ? "delivered" : "picked_up" }[paso];
     await c.query(`insert into operation_events (operation_id, kind, actor, actor_id) values ($1, $2, 'member', $3)`, [o.id, kind, actorId]);
     return { ok: true, op: o.id, enc: !!o.enc } as const;
+  }).catch((e: unknown) => {
+    // Decisión DE · Al aceptar, la base exige a las dos partes (operations_partes); no se cobró nada: la retención se suelta al vencer su plazo.
+    const msg = textoParteFuera(e, "negocio");
+    if (msg) return { ok: false as const, msg };
+    throw e;
   }).then(async (r) => {
     // P-2 · Aceptar un encargo: cobra, avisa con su fecha y, si la tarjeta dice que no, el encargo no queda aceptado.
     if (r.ok && "op" in r && r.enc && paso === "aceptar") {
