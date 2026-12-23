@@ -16252,6 +16252,7 @@
   {"id":"NEG-PANEL-CITAS.e2-319435378faf","es":"EL TOTAL, POR ESCRITO","en":"THE TOTAL, IN WRITING","max_len":40,"locked":false,"n":2,"donde":["app/panel/Citas.tsx","app/panel/SaludPro.tsx"]},
   {"id":"NEG-PANEL-CITAS.e2-31dfae12bc9b","es":"Se guarda una vez. To'Latino no cobra nada con esto.","en":"It is saved once. To'Latino does not charge anything with this.","max_len":100,"locked":false,"n":1,"donde":["app/panel/Citas.tsx"]},
   {"id":"NEG-PANEL-CITAS.e2-35500ff641bc","es":"Anotado · en la casa.","en":"Noted · at the home.","max_len":40,"locked":false,"n":1,"donde":["app/panel/Citas.tsx"]},
+  {"id":"NEG-PANEL-CITAS.e2-35638ab62752","es":"devueltos","en":"refunded","max_len":40,"locked":false,"n":1,"donde":["app/panel/Citas.tsx"]},
   {"id":"NEG-PANEL-CITAS.e2-39056923369b","es":"Terminada · cobrar","en":"Done · charge","max_len":40,"locked":false,"n":1,"donde":["app/panel/Citas.tsx"]},
   {"id":"NEG-PANEL-CITAS.e2-393864588fdb","es":"NO LLEGÓ","en":"NO-SHOW","max_len":40,"locked":false,"n":5,"donde":["app/admin/Analitica.tsx","app/panel/Citas.tsx","app/panel/Reservas.tsx","app/panel/ViajesPanel.tsx","app/repartidor/Repartidor.tsx"]},
   {"id":"NEG-PANEL-CITAS.e2-3d5d83306145","es":"Poner «Listo aprox.»","en":"Set “Ready about”","max_len":40,"locked":false,"n":1,"donde":["app/panel/Citas.tsx"]},
