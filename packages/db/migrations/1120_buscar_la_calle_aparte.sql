@@ -24,9 +24,10 @@ begin
   return new;
 end $$;
 
--- Relleno: solo cambia el documento de quien tiene algo en la tarjeta (sin tocar updated_at: tolatino.solo_doc).
+-- Relleno: solo cambia el documento de quien tiene texto en la tarjeta (sin tocar updated_at: tolatino.solo_doc).
 select set_config('tolatino.solo_doc', 'on', true);
-update businesses set category_attrs = category_attrs where category_attrs #> '{tarjeta}' is not null;
+update businesses set category_attrs = category_attrs 
+ where concat_ws('', category_attrs #>> '{tarjeta,offer,es}', category_attrs #>> '{tarjeta,offer,en}', category_attrs #>> '{tarjeta,fee,es}', category_attrs #>> '{tarjeta,eta,es}') <> '';
 select set_config('tolatino.solo_doc', '', true);
 
 select tolatino_privilegios();

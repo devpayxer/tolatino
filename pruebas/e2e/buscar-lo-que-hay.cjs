@@ -48,6 +48,10 @@ const texto = async (p) => (await p.innerText('body')).replace(/\s+/g, ' ');
   const c = await b.newContext({ viewport: { width: 1360, height: 900 } }); const p = await c.newPage();
   await p.goto(`${B}/buscar?q=wyoming`, { waitUntil: 'domcontentloaded' });
   ok(!NADA.test(await texto(p)), '«wyoming» sigue trayendo lo de Wyoming St');
+  // Una página más allá del final no cae a la calle.
+  await p.goto(`${B}/buscar?q=church&tab=biz&p=9`, { waitUntil: 'domcontentloaded' });
+  const lejos = Number(((await texto(p)).match(/Negocios (\d+)/) || [])[1] ?? 0);
+  ok(lejos < 72, `«church», página 9: ${lejos}, no los de Church St`);
   await b.close();
   if (fallas.length) { console.error(`FALLA · ${fallas.length}: ` + fallas.join(' | ')); process.exit(1); }
   console.log(`buscar-lo-que-hay: ${n} comprobaciones`);

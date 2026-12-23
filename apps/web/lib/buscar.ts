@@ -137,7 +137,7 @@ export async function negocios(E: Entendido, o: Opciones): Promise<{ items: Hall
   const ord = orden === "near" ? "mi asc nulls last" : orden === "best" ? "(case when reviews >= 5 then rating else 0 end) desc, reviews desc" : "score_q desc";
   // 9t · Entran al texto de la consulta (limit/offset): siempre enteros acotados aquí, venga de donde venga la llamada.
   const limite = Math.max(1, Math.min(50, Math.trunc(Number(o.limite ?? POR_PAGINA)) || POR_PAGINA)), off = Math.max(0, Math.min(Math.trunc(Number(o.pagina ?? 0)) || 0, 99)) * limite;
-  const correr = async (y: boolean, calle = false) => {
+  const correr = async (y: boolean, calle = false, desde = off) => {
     const params: unknown[] = [o.punto.ciudad];
     const add = (v: unknown) => { params.push(v); return `$${params.length}`; };
     const conTexto = E.grupos.length > 0;
@@ -155,12 +155,13 @@ export async function negocios(E: Entendido, o: Opciones): Promise<{ items: Hall
       // nosemgrep: tolatino-sql-con-texto-interpolado — filtros de FILTRO (mapa fijo), add() devuelve $n (también qn de NEGOCIOS_POR_PLATO, fijo), orden por comparación, límite y página enteros acotados
       `${CTE(o.punto)},${qn ? ` pp as (${NEGOCIOS_POR_PLATO(qn)}),` : ""} base as (select ${COLUMNAS}, ${score} as score_q ${DESDE}${w.length ? " and " + w.join(" and ") : ""})
        select base.*, count(*) over () as total, ${FOTOS("base")} from base
-        order by pro desc, ${ord}, id limit ${limite} offset ${off}`, params);
+        order by pro desc, ${ord}, id limit ${limite} offset ${desde}`, params);
     return { items: r.rows.map(({ total: _t, score_q, ...x }) => conFotos({ ...x, score: Number(score_q) }) as Hallado), total: Number(r.rows[0]?.total ?? 0) };
   };
   if (!E.grupos.length && !filtros.length) return { items: [], total: 0, parcial: false };
   let a = await correr(true);
-  if (!a.total && E.grupos.length) a = await correr(true, true); // la calle, solo si nada más encaja
+  // La calle, solo si nada más encaja. En una página que no es la primera, vacío puede ser «ya no hay más»: lo decide la primera.
+  if (!a.total && E.grupos.length && (off === 0 || !(await correr(true, false, 0)).total)) a = await correr(true, true);
   if (a.total || E.grupos.length < 2) return { ...a, parcial: false };
   const b = await correr(false);
   return { ...b, total: Math.min(b.total, 20), parcial: b.total > 0 };
