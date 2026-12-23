@@ -333,7 +333,7 @@ const ok = (x, m) => { if (x) { n++; console.log('  ✓', m); } else { malas++; 
     {
       const CA = cargar('apps/web/lib/compa/canales.ts', { '../admin': {}, '../cifrado': { descifrar: () => null, cifrar: () => Buffer.alloc(0), huella: () => '' }, '../config': { valor: async () => 30 }, '../cuenta': {},
         '../db': base, '../entorno': { ENTORNO: 'pruebas' }, './conversacion': {}, './enlace': {}, './canales-proveedor': {}, '../sms': {}, './interruptores': {}, './tapar': { TAPADO: '', tapar: (x) => ({ texto: x }) },
-        './tope': {}, '../barrido-uno': UNO });
+        './tope': {}, '../barrido-uno': UNO, './crisis': {} });
       const ent = async () => (await replica(() => q1(`insert into compa_inbound (provider, channel, provider_msg_id, signature_ok, from_hash, to_number, city_id, kind, body, received_at)
           values ('sim', 'sms', $1, true, $2, '+15705550000', 'hzl', 'text', 'hola', '2000-01-01') returning id::text`, [`b9t9b-${randomUUID()}`, crypto.randomBytes(32).toString('hex')]))).id;
       const E1 = await ent(), E2 = await ent();

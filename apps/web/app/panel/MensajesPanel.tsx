@@ -9,6 +9,7 @@
    el mensaje (o sola). En el hilo: la foto, «Foto en revisión» (la del cliente mientras To'Latino la revisa; la tuya la ves con «EN REVISIÓN»)
    o «Foto quitada por To’Latino». «Ver traducción» ES↔EN bajo los mensajes del cliente que no están en tu idioma (lo mismo de la Comunidad,
    con el estado en `ui.tr`: traductor propio, caché y tope; el original se queda). */
+import { LINEA988 } from "@/lib/moderacion-comun";
 import type { PanelBloqueT as Bloque } from "@tolatino/ui";
 import type { ConvNeg, HiloNeg } from "@/lib/mensajes";
 import { LineaTr, traducirCon, type EstTr } from "../(app)/Traducir";
@@ -110,6 +111,8 @@ export function mensajeDetalle(c: Ctx): Sec {
     const sug = c.pending && c.ui.cpaSug === x.id;
     out.push({ type: "acts", items: [{ l: sug ? E2("El Compa está escribiendo…", "El Compa is writing…") : E2("Sugerir respuesta con El Compa", "Suggest a reply with El Compa"), v: "secondary", icon: "help", off: c.pending,
       onClick: () => { c.setUi({ cpaSug: x.id }); c.run(() => compaSugerir(d.id, x.id), E2("Revísalo antes de enviar. Sale con tu nombre.", "Check it before sending. It goes out with your name."), (r: { texto?: string }) => { c.setUi({ cpaSug: null }); if (r.texto) F.set({ txt: r.texto.slice(0, 1000) }); }); } }] });
+    // Crisis: la nota es para quien contesta (no va en el mensaje).
+    if (t.includes(LINEA988.es) || t.includes(LINEA988.en)) out.push({ type: "note", tone: "warn", icon: "warning", t: E2("Para ti: este mensaje habla de hacerse daño. Contesta con calma y deja la línea 988 (llamar o escribir). Si hay peligro ahora, que llamen al 911.", "For you: this message talks about self-harm. Reply calmly and keep the 988 line (call or text). If there is danger right now, they should call 911.") });
   }
   if (d.pro && x.equipo.length > 1) out.push({ type: "chips", k: E2("QUIÉN LO LLEVA", "WHO HANDLES IT"), items: x.equipo.map((p) => ({ l: p.nombre, v: x.llevaId === p.id ? "selected" : "filter", onClick: () => c.run(() => mensajeAsignar(d.id, x.id, x.llevaId === p.id ? null : p.id), E2("Listo.", "Done.")) })) });
   out.push({ type: "acts", items: [
