@@ -4,8 +4,8 @@ const fs = require('fs'), path = require('path');
 const R = path.resolve(__dirname, '..', '..'), G = 'cancelarInscLoQueVio';
 const I = 'apps/web/lib/inscripciones.ts', C = 'apps/web/lib/inscripciones-comun.ts', E = 'apps/web/app/(app)/insc/[num]/InscEstado.tsx', A = 'apps/web/app/(app)/insc/[num]/acciones.ts';
 const casos = [
-  [I, '(v.cents ?? 0) !== hoy.cents || ', '', 'sin comparar antes'], // solo mira la baja
-  [I, '|| (v.baja === true) !== hoy.baja)', ')', 'sin comparar antes'], // pide la baja sin decirlo
+  [I, 'const k = cargoVisto(v.cents, hoy.cents);', 'const k = cargoVisto(hoy.cents, hoy.cents);', 'sin comparar antes'], // se compara consigo misma
+  [I, 'if (hoy.baja && v.baja !== true) {', 'if (false) {', 'pedir la baja se dice antes'],
   [I, 'const pierde = hoy.cents > 0;', 'const pierde = tarde && o.mat > 0;', 'sale de la misma cuenta'],
   [C, 'if (o.k === "mes" || o.k === "semana") return { cents: 0, baja: true };', '', 'la cuenta de lo que se pierde'],
   [A, 'que, visto);', 'que);', 'la acción no pasa'],

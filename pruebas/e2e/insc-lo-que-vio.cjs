@@ -74,7 +74,7 @@ const CAP = path.join(ENT.S, 'cap'); fs.mkdirSync(CAP, { recursive: true });
       const r2 = await I.inscCliente(u, o.num, 'cancelar', { cents: 0, baja: true }); ok(r2.ok && r2.baja === true && (await est(o))[2] === 'cancel_req', 'con «pedir la baja» a la vista, se pide'); }
     { const u = await H.persona('Vieja'), o = await op(u, 'curso', 'confirmed', await dia(0), { pago: 'captured' });
       const r = await I.inscCliente(u, o.num, 'cancelar'); ok(r.ok === false && r.cambio === true && (await est(o))[0] === 'confirmed', 'una pantalla que no dice lo que enseñó no pierde la matrícula en silencio');
-      const o2 = await op(u, 'curso', 'pending', await dia(5)); ok((await I.inscCliente(u, o2.num, 'cancelar')).ok, 'y lo que es gratis se cancela igual'); }
+      const o2 = await op(u, 'curso', 'pending', await dia(5)); const g0 = await I.inscCliente(u, o2.num, 'cancelar'); ok(!g0.ok && g0.cambio === true && /gratis/.test(g0.msg.es) && (await I.inscCliente(u, o2.num, 'cancelar', { cents: 5000, baja: false })).ok, 'gratis: se dice y se vuelve a preguntar; y si vio $50 y ahora es gratis, se cancela gratis'); }
 
     console.log('3 · La hoja, en el teléfono y en la computadora');
     b = await chromium.launch();
@@ -89,7 +89,7 @@ const CAP = path.join(ENT.S, 'cap'); fs.mkdirSync(CAP, { recursive: true });
       ok(/es gratis|it is free/.test(await hoja.innerText()), `${que}: la hoja dice que es gratis`);
       await confirma(o); await si.click();
       await hoja.getByText(es ? /Ya empezó: la matrícula de \$50/ : /It already started: the \$50/).waitFor();
-      ok(/Esto cambió|This changed/.test(await hoja.getByRole('alert').innerText()) && (await est(o))[0] === 'confirmed', `${que}: no canceló; la hoja sigue abierta con el costo nuevo`);
+      ok(/Cancelar ahora cuesta \$50|Canceling now costs \$50/.test(await hoja.getByRole('alert').innerText()) && (await est(o))[0] === 'confirmed', `${que}: no canceló; la hoja sigue abierta con el costo nuevo`);
       await p.screenshot({ path: path.join(CAP, `s62-${que}.png`) });
       await si.click(); await p.getByText(es ? /se quedó con/ : /kept the \$50/).filter({ visible: true }).first().waitFor();
       igual((await est(o)).slice(0, 2), ['cancelled', 'true'], `${que}: al confirmar otra vez, se cancela con ese costo`);

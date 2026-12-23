@@ -11,9 +11,9 @@ export function cancelarInscLoQueVio({ existsSync, falla, sinComent }) {
   for (const f of [I, C, A, E, P]) if (!existsSync(f)) return falla(G, f, 0, "falta un archivo de cancelar una inscripción");
   const c = sinComent(C), t = sinComent(I), i = t.indexOf("export async function inscCliente("), b = t.slice(i, t.indexOf("\nexport ", i + 10)), e = sinComent(E);
   if (!c.includes('if (o.k === "mes" || o.k === "semana") return { cents: 0, baja: true };') || !c.includes('cents: o.empezo && o.mat > 0 && (o.pago === "captured" || o.pago === "partially_refunded") ? Math.max(0, o.monto - o.devuelto) : 0')) falla(G, C, 0, "la cuenta de lo que se pierde al cancelar cambió");
-  const cmp = b.indexOf('if (o.detail !== "cancel_req" && ((v.cents ?? 0) !== hoy.cents || (v.baja === true) !== hoy.baja)) {'), w = b.search(/(?<!for )\bupdate operations /), hoy = b.indexOf("const hoy = alCancelarInsc({");
-  if (hoy < 0 || cmp < hoy || w < cmp) falla(G, I, 0, "inscCliente cancela sin comparar antes lo que la hoja enseñó");
-  if (!/cambio = true;[\s\S]*?return no\([\s\S]*?return hoy\.cents \? no\(/.test(b.slice(cmp, cmp + 1600))) falla(G, I, 0, "si cambió, se dice cómo queda ahora y no se cancela");
+  const cmp = b.indexOf("if (!k.vale) { cambio = true; return no(k.msg.es, k.msg.en); }"), w = b.search(/(?<!for )\bupdate operations /), hoy = b.indexOf("const hoy = alCancelarInsc({");
+  if (hoy < 0 || cmp < hoy || w < cmp || !b.slice(hoy, cmp).includes("const k = cargoVisto(v.cents, hoy.cents);")) falla(G, I, 0, "inscCliente cancela sin comparar antes lo que la hoja enseñó");
+  if (!/if \(hoy\.baja && v\.baja !== true\) \{ cambio = true; [^\n]*return no\(/.test(b.slice(hoy, cmp))) falla(G, I, 0, "pedir la baja se dice antes de hacerlo");
   if (!b.includes("const pierde = hoy.cents > 0;") || !b.includes("if (hoy.baja) {")) falla(G, I, 0, "lo que se queda la escuela (y pedir la baja) sale de la misma cuenta que vio la hoja");
   // (4) al inscribirse: la verificación del banco hecha con otro monto se suelta antes de retener, nunca se reusa
   const y = t.slice(t.indexOf("export async function inscribirme(")), so = y.indexOf("if (!(await soltarOtroMonto(c, { base: idem, monto: mat,"), re = y.indexOf("pasarela.retener(");

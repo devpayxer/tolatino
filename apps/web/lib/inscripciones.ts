@@ -5,7 +5,7 @@ import { cfgSql, valores } from "./config";
 import { sinParte, textoParte, textoParteFuera } from "./partes-vivas";
 import type { Pool, PoolClient } from "pg";
 import { cobrarOperacion, comision, devolucionesDe, devolverAlCancelar, registrarRetencion, soltarOtroMonto, soltarRetencion, soltarSuelta, type Retenida } from "./cobros";
-import { montoVisto } from "./monto-visto";
+import { cargoVisto, montoVisto } from "./monto-visto";
 import { contar, dineroAlCancelar, dineroAlCancelarCliente, dineroAlNegocio, faltaCobros, sinDevoluciones, soltadaO, vistaSoltada, type DevCancelar, type DevCuenta, type SoltadaVista } from "./devolucion-cancelar";
 import { TIPO_SQL } from "./tipo-negocio";
 import { db, tx } from "./db";
@@ -509,11 +509,10 @@ export async function inscCliente(userId: string, numero: string, que: QueInsc, 
       // Seguridad · S-62 · Se hace lo que la hoja enseñó. Si mientras tanto confirmaron o empezó, no se cancela nada: se dice cómo queda ahora y se vuelve a preguntar.
       const hoy = alCancelarInsc({ k: String(o.det.k), estado: o.status, empezo: empezo(o), mat: o.mat, pago: o.pay, monto: o.amount ?? o.mat, devuelto: o.refunded ?? 0 });
       const v = (visto && typeof visto === "object" ? visto : {}) as { cents?: unknown; baja?: unknown };
-      if (o.detail !== "cancel_req" && ((v.cents ?? 0) !== hoy.cents || (v.baja === true) !== hoy.baja)) {
-        cambio = true;
-        if (hoy.baja) { const h = (await plazosInsc()).baja; return no(`Esto cambió mientras lo mirabas: ya te confirmaron, y ahora se pide la baja. El lugar la confirma o queda a las ${h} horas. Todavía no cancelamos nada.`, `This changed while you were looking: you are confirmed, so now you ask to cancel. The place confirms it, or it goes through after ${h} hours. We have not cancelled anything yet.`); }
-        return hoy.cents ? no(`Esto cambió mientras lo mirabas: ya te confirmaron y el curso ya empezó, así que los ${usdI(hoy.cents)} de matrícula no se devuelven. Todavía no cancelamos nada.`, `This changed while you were looking: you are confirmed and the course already started, so the ${usdI(hoy.cents)} fee is not refunded. We have not cancelled anything yet.`)
-          : no("Esto cambió mientras lo mirabas: ahora cancelar es gratis. Míralo y confirma otra vez.", "This changed while you were looking: cancelling is now free. Take a look and confirm again.");
+      if (o.detail !== "cancel_req") {
+        if (hoy.baja && v.baja !== true) { cambio = true; const h = (await plazosInsc()).baja; return no(`Esto cambió mientras lo mirabas: ya te confirmaron, y ahora se pide la baja. El lugar la confirma o queda a las ${h} horas. Todavía no cancelamos nada.`, `This changed while you were looking: you are confirmed, so now you ask to cancel. The place confirms it, or it goes through after ${h} hours. We have not cancelled anything yet.`); }
+        const k = cargoVisto(v.cents, hoy.cents);
+        if (!k.vale) { cambio = true; return no(k.msg.es, k.msg.en); }
       }
       // Una membresía (o la semana de la guardería) ya confirmada: se pide la baja con fecha y hora; el lugar la confirma o a las insc_baja_h horas queda (Configuración).
       if (hoy.baja) {
