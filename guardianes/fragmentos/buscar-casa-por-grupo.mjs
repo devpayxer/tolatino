@@ -21,5 +21,5 @@ export function buscarCasaPorGrupo({ falla, sinComent }) {
   const t = sinComent(B), i = t.indexOf("export async function buscarCasas("), f = i < 0 ? "" : t.slice(i, t.indexOf("\n}", i));
   if (!/and p\.kind = any\(\$7::text\[\]\)/.test(f) || !/kindsDe\(grupo, /.test(f)) falla(G, B, 0, "buscarCasas pide siempre los tipos de un solo grupo");
   if (!/and i\.sell and /.test(f)) falla(G, B, 0, "buscarCasas no enseña lo que el dueño quitó de la venta (i.sell)");
-  if (!/and \(not p\.senior_62 or p\.senior_status = 'ok'\)/.test(f)) falla(G, B, 0, "buscarCasas enseña una vivienda para mayores solo ya revisada (senior_status = 'ok')");
+  if (!/ and \$\{MAYORES_OK\("p"\)\}/.test(f) || !/MAYORES_OK = \(pl: string\) => `\$\{pl\}\.senior_status in \('none', 'ok'\)`/.test(sinComent("apps/web/lib/visible-publico.ts"))) falla(G, B, 0, "buscarCasas enseña una vivienda para mayores solo ya revisada (senior_status = 'ok')");
 }

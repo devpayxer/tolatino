@@ -160,7 +160,7 @@ export async function decidirTexto(c: PoolClient, negocio: string, id: string, a
   if (accion === "quitar") {
     const m = `Vivienda justa: ${motivo}`.slice(0, 500), W = [x.sid, negocio, m, staffId];
     if (x.source === "item") {
-      await c.query(`update items set status = 'hidden', hidden_reason = $3, hidden_by = $4, updated_at = now() where id = $1::bigint and business_id = $2`, W);
+      await c.query(`update items set status = 'hidden', hidden_reason = $3, hidden_by = $4, hidden_cause = 'otra', updated_at = now() where id = $1::bigint and business_id = $2`, W);
       await (await import("./visitas-inm")).retirarAnuncio(c, negocio, x.sid, "equipo"); // S-40 · sus visitas vivas se cancelan aquí; el aviso, quien llama o el barrido
       if ((await c.query(`select 1 from property_listings where item_id = $1::bigint`, [x.sid])).rowCount) { const I = await import("./inmuebles"); await I.horasVisita(c, negocio, x.sid); await I.recalcularFiltrosInm(c, negocio); }
     } else if (x.source === "post") await c.query(`update business_posts set hidden_at = now(), hidden_reason = $3, hidden_by = $4, pinned = false, updated_at = now() where id = $1::bigint and business_id = $2`, W);
