@@ -17,6 +17,7 @@ const resp = (n, k) => sql(`select coalesce(answers->>'${k}', '-') from fe_setti
 const HOY = `(now() at time zone 'America/New_York')::date`;
 // Lo que se toca se guarda y se repone al final: la base es la de todas las pruebas.
 const guarda = () => sql(`select jsonb_agg(jsonb_build_object('b', business_id, 'a', answers, 'o', out_today_on, 's', stream_url, 'c', sched_checked_on)) from fe_settings where business_id in ('${NEG}', '${DES}', '${MET}')`);
+const { cargarApp } = require('../lib/ts-servidor.cjs');
 const { panelAcciones } = require('../lib/panel-acciones.cjs');
 (async () => {
   const P = panelAcciones();
@@ -46,7 +47,9 @@ const { panelAcciones } = require('../lib/panel-acciones.cjs');
     sql(`update business_hours set open = true where business_id = '${DES}' and module = ''; insert into aid_times (business_id, city_id, what, dow, start_min, end_min) values ('${DES}', 'hzl', 'ropa', ${(dow + 1) % 7}, 600, 720)`);
     sql(`update fe_settings set derived_on = null where business_id = '${DES}'`); barrer(); ok(await espera(() => eta(DES) === 'Hoy todo el día'), `con un horario de ropa, la comida sigue: «${eta(DES)}»`);
     // El equipo la cierra unos días y la reabre: la tarjeta cambia en el momento, sin esperar a mañana.
-    const adm = P.accion('app/admin/acciones-negocios'); await P.sesion(sql(`select id from users where phone = '+15705550199'`));
+    const hdr = { cookies: async () => ({ get: (n) => (P.jar[n] ? { value: P.jar[n] } : undefined), set() {}, delete() {} }), headers: async () => P.cabeceras };
+    // Fuera de Next no hay página que refrescar: revalidatePath es lo único de mentira (la sesión, el permiso y la base son de verdad).
+    const adm = cargarApp('apps/web/app/admin/acciones-negocios.ts', { 'next/cache': { revalidatePath() {} }, 'next/headers': hdr, 'apps/web/lib/db.ts': P.D, 'apps/web/lib/app-nativa-comun.ts': { leerRotulo: () => null } }); await P.sesion(sql(`select id from users where phone = '+15705550199'`));
     const cz = await adm.cierreTemporal(DES, 7, 'Prueba de cierre'); ok(cz.ok && eta(DES) === 'Hoy no abre', `cerrada por el equipo: «${eta(DES)}» ${JSON.stringify(cz)}`);
     ok((await adm.reabrir(DES, 'Prueba de cierre')).ok && eta(DES) === 'Hoy todo el día', `reabierta: «${eta(DES)}»`);
 
