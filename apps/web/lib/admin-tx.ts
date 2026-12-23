@@ -45,7 +45,7 @@ export type FilaTx = { /* A-1 · el equipo puede cancelarlo: aceptado y sin sali
   // 4f: planes, rentas y apartados (lo cobrado con tarjeta en la app y lo retenido, de todos sus cobros).
   cob: number; reten: number;
   // 4m: Doctores (solo si el seguro se aceptó; nunca el servicio, el motivo ni la nota) y Profesionales (el total por escrito y el paso).
-  rub: string | null; segOk: boolean | null; proTot: number | null; proPaso: string | null;
+  rub: string | null; proTot: number | null; proPaso: string | null;
   // 4p: pedido del mercado (estimado, retenido; lo cobrado y liberado salen de pago/devuelto/cob).
   mEst: number | null; mRet: number | null;
   // 4q–4r: apartado de Tiendas: tallas, envío y plan (pagado / total / estado).
@@ -102,7 +102,7 @@ export async function listaTx(s: Staff, f: FiltrosTx) {
     qAcceso<FilaTx>({ equipo: s.id },
       // nosemgrep: tolatino-sql-con-texto-interpolado — donde() solo pone condiciones fijas con $n (la pestaña por mapa fijo); la página es un número
       `select o.number as num, o.kind as k, o.business_id as biz, b.name as bname, u.id::text as uid, ${nombreOTel("u")} as quien,
-              to_char(o.sent_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, o.total_cents as total, o.party_size as p, o.mode, o.alcohol as alc, case when o.alcohol then (select c.result from alcohol_id_checks c where c.operation_id = o.id order by c.id desc limit 1) end as "alcId", ${EST_TX} as st, o.cancelled_by as detalle, case when o.status = 'cancelled' and o.cancel_reason in ${NO_ENTREGA_SQL} then o.cancel_reason end as "noEnt",
+              to_char(o.sent_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, case when o.details->>'rubro' = 'salud' then 0 else o.total_cents end as total, o.party_size as p, o.mode, o.alcohol as alc, case when o.alcohol then (select c.result from alcohol_id_checks c where c.operation_id = o.id order by c.id desc limit 1) end as "alcId", ${EST_TX} as st, o.cancelled_by as detalle, case when o.status = 'cancelled' and o.cancel_reason in ${NO_ENTREGA_SQL} then o.cancel_reason end as "noEnt",
               py.status as pago, coalesce(py.refunded_cents, 0) as devuelto, (select coalesce(sum(p4.refunded_cents), 0)::int from payments p4 where p4.operation_id = o.id) as "devTot", coalesce(py.fee_cents, 0) - coalesce(py.service_cents, 0) as comision, o.service_fee_cents + o.small_order_fee_cents as servicio, case when py.card_last4 is null then null else upper(py.card_brand) || ' ·· ' || py.card_last4 end as tarjeta,
               py.id::text as pid, (select d.status from disputes d where d.payment_id = py.id order by d.id desc limit 1) as disputa,
               case when o.kind = 'market_order' then (select dd.display_name from delivery_drivers dd where dd.id = o.driver_id) end as rep,
@@ -119,7 +119,7 @@ export async function listaTx(s: Staff, f: FiltrosTx) {
               case when o.kind = 'appointment' and b.category_id = 'NEG-AUTO' then (select x.name->>'en' from subcategories x where x.id = ${SUB_TX}) end as "subEn",
               case when o.discount_cents > 0 then jsonb_build_object('code', coalesce((select bp.coupon_code from business_posts bp where bp.id = o.coupon_post_id), (select d.code from ticket_holds h join discount_codes d on d.id = h.code_id where o.kind = 'tickets' and h.operation_id = o.id order by h.id limit 1)), 'c', o.discount_cents) end as cup,
               case when o.details->>'rubro' = 'salud' or ${OPERACION_DELICADA("o")} then null else o.details->'svc'->>'es' end as svc, coalesce(o.deposit_cents, 0) as dep,
-              coalesce(o.details->>'gratis' = 'true', false) as gratis, o.details->>'rubro' as rub, case when o.details->>'rubro' = 'salud' and (o.details->'seguro' ? 'acepta' and coalesce(o.details->'seguro'->>'kind', '') <> 'none') then (o.details->'seguro'->>'acepta')::boolean end as "segOk",
+              coalesce(o.details->>'gratis' = 'true', false) as gratis, o.details->>'rubro' as rub,
               case when o.details->>'rubro' = 'pro' then (select t.total_cents from written_totals t where t.operation_id = o.id order by t.version desc limit 1) end as "proTot",
               case when o.details->>'rubro' = 'pro' then o.status_detail end as "proPaso",
               case when o.kind = 'market_order' then coalesce((o.details->>'est_cents')::int, o.total_cents) end as "mEst", case when o.kind = 'market_order' then py.held_cents end as "mRet",
@@ -203,11 +203,11 @@ export async function lineasMercTx(s: Staff, nums: string[]): Promise<Record<str
 /* Lo filtrado para exportar (hasta 5,000 filas); el CSV se arma en la acción, con las celdas neutralizadas. */
 export async function filasExportTx(s: Staff, f: FiltrosTx) {
   const { w, v } = donde(s, f);
-  const r = await db().query<{ num: string; at: string; k: string; bname: string; quien: string; total: number; st: string }>(
+  const r = await db().query<{ num: string; at: string; k: string; bname: string; quien: string; total: number | null; st: string }>(
     // nosemgrep: tolatino-sql-con-texto-interpolado — donde() solo pone condiciones fijas con $n (la pestaña por mapa fijo); la página es un número
     `select o.number as num, to_char(o.sent_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, o.kind as k, b.name as bname,
-            ${nombreOTel("u")} as quien, o.total_cents as total, ${EST_TX} as st
+            ${nombreOTel("u")} as quien, case when o.details->>'rubro' = 'salud' then null else o.total_cents end as total, ${EST_TX} as st
        ${DESDE} where ${w} order by o.id desc limit 5000`, v);
   const ST: Record<string, string> = { pend: "Pendiente", curso: "En curso", done: "Terminado", cx: "Cancelado", no: "No se dio" };
-  return r.rows.map((x) => [x.num, x.at, ({ order: "Pedido", market_order: "Pedido del mercado", appointment: "Cita", table: "Reservación", plan: "Plan", rental: "Renta", hold: "Apartado", party: "Fiesta", trip: "Viaje", visit: "Visita", enrollment: "Inscripción", night: "Noche", tickets: "Boletos", private_event: "Evento privado" } as Record<string, string>)[x.k] ?? x.k, x.bname, x.quien, (x.total / 100).toFixed(2), ST[x.st] ?? x.st]);
+  return r.rows.map((x) => [x.num, x.at, ({ order: "Pedido", market_order: "Pedido del mercado", appointment: "Cita", table: "Reservación", plan: "Plan", rental: "Renta", hold: "Apartado", party: "Fiesta", trip: "Viaje", visit: "Visita", enrollment: "Inscripción", night: "Noche", tickets: "Boletos", private_event: "Evento privado" } as Record<string, string>)[x.k] ?? x.k, x.bname, x.quien, x.total == null ? "" : (x.total / 100).toFixed(2), ST[x.st] ?? x.st]);
 }

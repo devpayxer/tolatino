@@ -92,7 +92,7 @@ export async function listaCasos(s: Staff, f: { cola?: Cola | null; mios?: boole
             coalesce((select bool_or(cr.by_business) from content_reports cr where q.queue = 'chat' and cr.target_kind = 'chat' and cr.target_id = q.subject_id and cr.status = 'open'), false) as chbiz,
             (select o.number from disputes d join operations o on o.id = d.operation_id where q.queue = 'disputa' and d.id = entero_o_nulo(q.subject_id)) as dpnum,
             (select o.kind from help_requests h join operations o on o.id = h.operation_id where q.queue in ('sop', 'cuidado', 'salir', 'estafa') and h.id = entero_o_nulo(q.subject_id)) as sopk,
-            (select h.reason from help_requests h where q.queue in ('sop', 'cuidado', 'salir', 'estafa') and h.id = entero_o_nulo(q.subject_id)) as sopr,
+            (select h.reason from help_requests h where b.category_id is distinct from 'NEG-SALUD' and q.queue in ('sop', 'cuidado', 'salir', 'estafa') and h.id = entero_o_nulo(q.subject_id)) as sopr,
             (select d.amount_cents from disputes d where q.queue = 'disputa' and d.id = entero_o_nulo(q.subject_id)) as dpamt,
             (select d.reason from disputes d where q.queue = 'disputa' and d.id = entero_o_nulo(q.subject_id)) as dpreason,
             (select to_char(d.evidence_due_by at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') from disputes d where q.queue = 'disputa' and d.id = entero_o_nulo(q.subject_id)) as dpdue,
@@ -222,8 +222,9 @@ export async function casosAbiertos(s: Staff) {
   return { n: r.rows[0]?.n ?? 0, late: (r.rows[0]?.late ?? 0) > 0 };
 }
 
-/* S-73 · Una ayuda resuelta que esta persona ($2) no ha reabierto con motivo. */
-const AYUDA_TAPADA = `(h.status = 'resolved' and not exists (select 1 from break_glass g where g.staff_id = $2 and g.target_kind = 'help_request' and g.target_id = h.id::text and g.expires_at > now()))`;
+/* S-73 · Una ayuda resuelta, o de un consultorio (Salud) aunque siga abierta, que esta persona ($2) no ha abierto con motivo: ni qué pasó, ni lo escrito, ni las fotos. */
+const AYUDA_SALUD = `exists (select 1 from businesses bs where bs.id = h.business_id and bs.category_id = 'NEG-SALUD')`;
+const AYUDA_TAPADA = `((h.status = 'resolved' or ${AYUDA_SALUD}) and not exists (select 1 from break_glass g where g.staff_id = $2 and g.target_kind = 'help_request' and g.target_id = h.id::text and g.expires_at > now()))`;
 
 /* Un caso con lo que necesita su decisión. null = no existe o no es para esta persona. */
 export async function caso(s: Staff, id: string) {
@@ -445,14 +446,14 @@ export async function caso(s: Staff, id: string) {
     // 23 dic (S-73) · Abrir la ficha deja su rastro antes de leer. Una ayuda RESUELTA enseña el resumen (qué pasó, qué pidió, cómo se resolvió); lo que escribieron y sus
     // fotos no salen de la base hasta que esta persona la reabre con motivo (break_glass, 10 minutos; lib/sistema/vidrio.ts).
     await (await import("./rastro-lectura")).rastroLectura(s.id, { kind: "help_request", id: q.subject_id, city: q.city_id, por: `Colas · caso ${q.id}` });
-    const h = (await txAcceso({ equipo: s.id }, (c) => c.query<{ tapada: boolean; resolucion: string | null; number: string; reason: string; items: { n: string; q: number }[]; wants: string; body: string | null; status: string; reply: string | null; escalated_by: string | null; creada: string; num: string; total: number; quien: string; uid: string; cliente: string;
+    const h = (await txAcceso({ equipo: s.id }, (c) => c.query<{ tapada: boolean; resolucion: string | null; number: string; reason: string | null; items: { n: string; q: number }[]; wants: string; body: string | null; status: string; reply: string | null; escalated_by: string | null; creada: string; num: string; total: number | null; quien: string; uid: string; cliente: string;
       k: "order" | "appointment" | "market_order" | "hold" | "party" | "trip" | "night" | "enrollment" | "visit" | "tickets"; amount: number | null; decision: string | null; offer: number | null; fotos: string[]; pago: number; retCamino: number; hid: string; salud: boolean; vidrio: boolean; svc: string | null; rub: string | null; encargo: boolean;
       // 22 dic (S4) · Ampliada (cuándo y cómo estaba), la rebaja acordada, en qué momento está la cita y, en marcha, cuánto se le puede rebajar.
       plazoH: number; ampliada: string | null; antes: (Omit<AyudaAntes, "wants"> & { wants: string }) | null; acuerdo: AyudaCita["acuerdo"]; etapa: Etapa; tope: number | null }>(
-      `select ${AYUDA_TAPADA} as tapada, h.resolution as resolucion, h.number, h.reason, h.items, h.wants, case when not ${AYUDA_TAPADA} then h.body end as body, h.status, case when not ${AYUDA_TAPADA} then h.reply end as reply, h.escalated_by, h.created_at as creada, ${AYUDA_HORAS("h.")} as "plazoH", o.number as num, o.total_cents as total,
+      `select ${AYUDA_TAPADA} as tapada, case when not (${AYUDA_SALUD} and ${AYUDA_TAPADA}) then h.resolution end as resolucion, h.number, case when not (${AYUDA_SALUD} and ${AYUDA_TAPADA}) or h.reason = 'noatendio' then h.reason end as reason, h.items, h.wants, case when not ${AYUDA_TAPADA} then h.body end as body, h.status, case when not ${AYUDA_TAPADA} then h.reply end as reply, h.escalated_by, h.created_at as creada, ${AYUDA_HORAS("h.")} as "plazoH", o.number as num, case when o.details->>'rubro' = 'salud' then null else o.total_cents end as total,
               ${nombreOTel("u")} as quien, u.id::text as uid, o.user_id::text as cliente,
-              o.kind as k, h.amount_cents as amount, h.decision, h.offer_cents as offer, case when ${OPERACION_DELICADA("o")} then null else coalesce(o.details->'svc'->>'es', o.details#>>'{item,es}', o.details#>>'{title,es}') end as svc, coalesce(o.details->>'rubro', case o.kind when 'party' then 'fiesta' when 'trip' then 'trans' when 'night' then 'noche' when 'enrollment' then o.details->>'rubro' when 'market_order' then 'merc' when 'hold' then 'tienda' when 'tickets' then 'evt' end) as rub,
-              case when ${AYUDA_TAPADA} then '{}'::text[] else ${FOTOS_AHORA_SQL} end as fotos, h.widened_at as ampliada, case when not ${AYUDA_TAPADA} then ${ANTES_SQL} end as antes, ${ACUERDO_SQL} as acuerdo, ${ETAPA_SQL} as etapa, case when o.kind = 'appointment' then (select t.total from cita_total_final(o.id) t) end as tope,
+              o.kind as k, h.amount_cents as amount, h.decision, h.offer_cents as offer, case when o.details->>'rubro' = 'salud' or ${OPERACION_DELICADA("o")} then null else coalesce(o.details->'svc'->>'es', o.details#>>'{item,es}', o.details#>>'{title,es}') end as svc, coalesce(o.details->>'rubro', case o.kind when 'party' then 'fiesta' when 'trip' then 'trans' when 'night' then 'noche' when 'enrollment' then o.details->>'rubro' when 'market_order' then 'merc' when 'hold' then 'tienda' when 'tickets' then 'evt' end) as rub,
+              case when ${AYUDA_TAPADA} then '{}'::text[] else ${FOTOS_AHORA_SQL} end as fotos, h.widened_at as ampliada, case when not ${AYUDA_TAPADA} then ${ANTES_SQL} end as antes, ${ACUERDO_SQL} as acuerdo, ${ETAPA_SQL} as etapa, case when o.kind = 'appointment' and coalesce(o.details->>'rubro', '') <> 'salud' then (select t.total from cita_total_final(o.id) t) end as tope,
               coalesce((select p.amount_cents - p.refunded_cents from payments p where p.operation_id = o.id and p.status in ('captured', 'partially_refunded') order by p.id desc limit 1), 0) as pago,
               case when o.status = 'confirmed' and o.stage = 'on_the_way' then (select coalesce(sum(coalesce(p.held_cents, p.amount_cents)), 0)::int from payments p where p.operation_id = o.id and p.status = 'held') else 0 end as "retCamino",
               exists (select 1 from operation_encargos ee where ee.operation_id = o.id) as encargo,

@@ -136,6 +136,7 @@ async function contextoAyuda(s: Staff, id: string): Promise<ContextoCopiloto | n
   if (!k || k.queue !== "sop" || k.status !== "open" || !("ayuda" in k) || !k.ayuda) return null;
   const h = k.ayuda;
   if (h.k === "enrollment" || h.rub === "salud" || h.rub === "pro") return null;
+  if (h.reason == null || h.total == null) return null; // S-73 · lo tapado de Salud no llega al modelo
   const u = (await db().query<{ lang: string | null }>(`select lang from users where id = $1::uuid`, [h.uid])).rows[0];
   if (await sensible(h.num, h.uid, null)) return null;
   const lang: Lang = u?.lang === "en" ? "en" : "es", nombre = paraModelo(String(h.quien ?? "").split(" ")[0] ?? "", 40);
