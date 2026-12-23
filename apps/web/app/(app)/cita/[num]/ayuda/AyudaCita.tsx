@@ -28,7 +28,7 @@ const RSN_B: [MotivoCita, string, string, boolean][] = [["cobro", "Cobraron más
   ["quedo", "No quedó como lo pedí", "It did not turn out as I asked", true], ["espera", "Esperé mucho a pesar de la cita", "Long wait despite the booking", false],
   ["dep", "No me devolvieron el depósito", "Deposit not returned", false], ["otro", "Otra cosa", "Something else", false]];
 /* 22 dic (S4) · Los motivos que solo existen con la cita abierta, dichos por la persona. */
-const RSN_ABIERTA: Partial<Record<MotivoCita, [string, string]>> = { medias: ["Dejaron el trabajo a medias", "They left the job half done"], noatendio: ["No me atendieron", "They did not see me"], win: ["No llegó en la franja", "Did not arrive in the window"] };
+const RSN_ABIERTA = (E2: (es: string, en: string) => string): Partial<Record<MotivoCita, string>> => ({ medias: E2("Dejaron el trabajo a medias", "They left the job half done"), noatendio: E2("No me atendieron", "They did not see me"), win: E2("No llegó en la franja", "Did not arrive in the window") });
 
 /* Lo que la pantalla usa de la operación: una cita, o (4s) un pedido del mercado M-… o un apartado A-… armados igual. */
 export type CabezaAyuda = Pick<CitaVista, "numero" | "con" | "model" | "svc" | "dep" | "pro" | "total"> & Partial<Pick<CitaVista, "st" | "paso" | "ymd" | "m" | "dom" | "rubro">> & { desde?: boolean } & { negocio: Pick<CitaVista["negocio"], "nombre" | "telefono" | "foto">;
@@ -116,7 +116,7 @@ export function AyudaCita({ c, v, es }: { c: CabezaAyuda; v: CitaAyudaVista; es:
   // 22 dic (S4) · Con la cita abierta (en marcha, o «No me atendieron») el servidor dice qué motivos caben y nada vuelve a la tarjeta ahora.
   const media = v.momento === "media", noAt = v.momento === "noatendio", abierta = media || noAt;
   const sinDar = !v.hecho && !abierta, sols = SOL.filter((s) => !sinDar || s[0] !== "corr").map((s): [QuiereCita, string, string, string, string] => media && s[0] === "rev" ? ["rev", "Que me rebajen el precio", "Lower the price", "Se aplica al cerrar la cita · hoy no vuelve dinero", "Applied when the booking closes · no money back today"] : s);
-  const rsn: [MotivoCita, string, string, boolean][] = abierta ? v.motivos.map((k) => RSN.find((x) => x[0] === k) ?? [k, ...(RSN_ABIERTA[k] ?? [motivoAyuda(E2, k, rub), motivoAyuda(E2, k, rub)]), false]) : RSN.filter((r) => !sinDar || r[0] === "dep" || r[0] === "otro");
+  const rsn: [MotivoCita, string, string, boolean][] = abierta ? v.motivos.map((k) => RSN.find((x) => x[0] === k) ?? [k, RSN_ABIERTA(E2)[k] ?? motivoAyuda(E2, k, rub), RSN_ABIERTA(E2)[k] ?? motivoAyuda(E2, k, rub), false]) : RSN.filter((r) => !sinDar || r[0] === "dep" || r[0] === "otro");
   const [amp, setAmp] = useState(false);
   const [r, setR] = useState<MotivoCita | null>(noAt ? "noatendio" : null), [nota, setNota] = useState(""), [sol, setSol] = useState<QuiereCita>(sp || sd || rub === "evt" || rub === "fiesta" || rub === "evp" || rub === "noche" || rub === "edu" || rub === "ninos" || rub === "dep" ? "rev" : sinDar ? "rev" : "corr"), [amt, setAmt] = useState("");
   const [fotos, setFotos] = useState<{ id: string; url: string }[]>([]), [subiendo, setSubiendo] = useState(false), [error, setError] = useState(""), [ocupado, setOcupado] = useState(false), [flash, setFlash] = useState("");
@@ -178,7 +178,7 @@ export function AyudaCita({ c, v, es }: { c: CabezaAyuda; v: CitaAyudaVista; es:
 
   // ── Estado de la solicitud (APP-NEG-CITA-AYUDA-ESTADO) ──
   const fecha = (iso: string | null) => (iso ? new Intl.DateTimeFormat(es ? "es-US" : "en-US", { timeZone: "America/New_York", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(iso)).replace(/a\.\s?m\./i, "AM").replace(/p\.\s?m\./i, "PM") : "");
-  const etiqueta = (k: MotivoCita) => { const x = RSN.find((y) => y[0] === k), y = RSN_ABIERTA[k]; return x ? (es ? x[1] : x[2]) : y ? (es ? y[0] : y[1]) : motivoAyuda(E2, k, rub); };
+  const etiqueta = (k: MotivoCita) => { const x = RSN.find((y) => y[0] === k), y = RSN_ABIERTA(E2)[k]; return x ? (es ? x[1] : x[2]) : y ?? motivoAyuda(E2, k, rub); };
   if (v.a && !(amp && v.ampliar)) {
     const a = v.a, sol1 = SOL.find((s) => s[0] === a.wants), ac = a.acuerdo, rebaja = !!ac || media;
     const st = a.status === "open" ? "sent" : a.status === "escalated" ? "rev" : a.status === "resolved" ? "done" : a.decision ?? "ok";
