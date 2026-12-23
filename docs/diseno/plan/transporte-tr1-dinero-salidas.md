@@ -29,7 +29,7 @@ Ficha y reserva de los cuatro tipos (asiento, privado, caja, mudanza), Hoy y Lo 
 | 13 | A la vez, gana uno: «no llegó» contra «Salió»; «llegó», cancelar, cierre y reclamo. Una sola devolución | |
 
 ## Piezas, en serie
-1. Migración (datos, avisos ES/EN) y motor de cierre: `lib/viaje-salidas.ts`, reglas 1 a 7 y 13.
+1. Migración (datos, avisos ES/EN) y motor de cierre: `lib/viajes-salidas.ts`, reglas 1 a 7 y 13.
 2. Reglas 8 y 9: `lib/envios.ts` y `lib/viajes.ts`.
 3. Cliente: «Tu viaje» (reglas 2, 6, 9 y 10).
 4. Negocio: cancelar con motivo, calendario de confirmados, cambios con OK (1, 9 y 11).

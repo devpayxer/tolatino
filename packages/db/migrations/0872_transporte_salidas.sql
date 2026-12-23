@@ -1,7 +1,7 @@
 -- 0872 · 23 dic · Transporte TR-1 (docs/diseno/plan/transporte-tr1-dinero-salidas.md, reglas 1 a 7 y 13): las salidas de un viaje confirmado que no son «llegó».
 --   · viaje_*: los plazos, para cambiarlos en Configuración sin subir nada.
 --   · Los avisos: el negocio canceló; pide un cambio, aceptado o no; todavía no llega; el cliente marcó que no llegaron; falta marcar un viaje; ¿llegaste bien?; se cerró solo; el negocio ya no da servicio.
--- El motor: apps/web/lib/viaje-salidas.ts.
+-- El motor: apps/web/lib/viajes-salidas.ts.
 --
 -- compatible: solo filas nuevas de configuración y de avisos; la app anterior no las lee.
 -- Vuelta atrás: ninguna hace falta; las filas pueden quedarse.

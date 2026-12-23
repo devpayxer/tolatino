@@ -5,8 +5,8 @@ import { devolverAlCancelar } from "./cobros";
 import { db, tx } from "./db";
 import { dineroAlCancelar, usdTxt } from "./devolucion-cancelar";
 import type { Bi } from "./transporte-comun";
-import { cambioAbierto } from "./viaje-cambio-leer";
-import { candadoViaje } from "./viaje-salidas";
+import { cambioAbierto } from "./viajes-cambio-leer";
+import { candadoViaje } from "./viajes-salidas";
 import { AVISOS_VIAJE, DIAS_VIAJE, HORAS_PRIV, NUM_V, diaBi, ev, horaL, leerViaje, permisoDelGuardado, soltarAsientos, tomarAsientos } from "./viajes";
 import { enteroONulo } from "./llave-sql";
 

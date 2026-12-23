@@ -1,6 +1,7 @@
 import "server-only";
 import type { PoolClient } from "pg";
 import { ponerAcceso, qAcceso } from "./acceso-db";
+import { VIAJE_MARCADO } from "./ayuda-etapa";
 import { Fallos, porTandas } from "./barrido-uno";
 import { devolverAlCancelar } from "./cobros";
 import { COLA_AYUDA_SQL } from "./colas";
@@ -22,10 +23,10 @@ type Bi = { es: string; en: string };
 const SALE_SQL = `coalesce((select coalesce(r.late_until, r.run_at) from trip_runs r where r.id = entero_o_nulo(o.details->>'run')), o.scheduled_at)`;
 const FIN_SQL = `(${SALE_SQL} + make_interval(mins => coalesce(o.duration_min, 60)))`;
 const ESPERA_SQL = `(case when o.details->>'k' <> 'priv' then ${cfgSql("viaje_nollego_salida_min")}
-    when exists (select 1 from items i join subcategories s on s.id = i.subcategory_id where i.id = entero_o_nulo(o.details->>'svcId') and s.business_type = 'air') then ${cfgSql("viaje_nollego_aero_min")}
+    when exists (select 1 from subcategorias_vivas s where s.id = item_subcategoria(entero_o_nulo(o.details->>'svcId')) and s.business_type = 'air') then ${cfgSql("viaje_nollego_aero_min")}
     else ${cfgSql("viaje_nollego_priv_min")} end)`;
 /* El negocio ya marcó algo de este viaje: salió, recogió, abordó o «no se presentó». */
-const MARCADO_SQL = `(coalesce(o.status_detail, '') in ('camino', 'recogida') or exists (select 1 from run_seats s where s.operation_id = o.id and s.status in ('boarded', 'noshow')))`;
+const MARCADO_SQL = VIAJE_MARCADO;
 /* Para el select de una reserva (alias o y c = cities). */
 export const SALIDA_VIAJE_SQL = `floor(extract(epoch from now() - ${SALE_SQL}) / 60)::int as tarde_min, ${ESPERA_SQL} as espera_min, ${MARCADO_SQL} as marcado, negocio_se_fue(o.business_id) as se_fue,
        to_char((${SALE_SQL} + make_interval(mins => ${ESPERA_SQL})) at time zone c.timezone, 'FMHH12:MI AM') as desde, now() > greatest(${FIN_SQL}, ${SALE_SQL} + make_interval(mins => ${ESPERA_SQL})) + make_interval(hours => ${cfgSql("viaje_marca_h")}) as termino,
@@ -39,6 +40,7 @@ export type SalidaViaje = {
   mitad: number;       // lo que se cobra por cancelar tarde (la mitad, hacia abajo); 0 en todo lo demás
   noLlego: "espera" | "cancela" | "equipo" | null; // pasada la hora: todavía hay que esperar · ya puede cancelar y vuelve todo · el negocio marcó que salió: lo ve el equipo
   desde: string;       // la hora en que se abre
+  pregunta: boolean;   // terminó hace rato y nadie lo marcó: «¿Llegaste bien?»
   llegue: boolean;     // el cliente ya puede decir «Llegué bien» (la caja la cierra el negocio)
 };
 export function alCancelarViaje(o: RelojViaje & { status: string; detail: string | null; tot: number; hours_to: number; det: Record<string, unknown> }): SalidaViaje {
@@ -49,7 +51,7 @@ export function alCancelarViaje(o: RelojViaje & { status: string; detail: string
   const razon: RazonCx = !conf ? "solicitud" : o.se_fue ? "sin_servicio" : vencio ? "no_llego" : o.hours_to >= 24 ? "a_tiempo" : o.gracia ? "gracia" : "tarde";
   return { puede: ["pending", "change_proposed"].includes(o.status) || (conf && !o.marcado && (!equipo || o.se_fue)), razon, mitad: razon === "tarde" && o.tot > 0 ? Math.floor(o.tot / 2) : 0,
     // La caja ya recogida tiene su fecha prometida: no es «no ha llegado».
-    noLlego: !conf || o.tarde_min < 0 || (caja && o.marcado) ? null : !vencio ? "espera" : equipo ? "equipo" : "cancela", desde: o.desde, llegue: conf && !caja && o.tarde_min >= 0 };
+    noLlego: !conf || o.tarde_min < 0 || (caja && o.marcado) ? null : !vencio ? "espera" : equipo ? "equipo" : "cancela", desde: o.desde, pregunta: conf && !caja && o.termino, llegue: conf && !caja && o.tarde_min >= 0 };
 }
 
 /* ── Escribir ── */
@@ -126,7 +128,7 @@ export type AvisosViaje = {
 };
 const HORAS = (k: string) => `make_interval(hours => ${k})`;
 const SIN_AYUDA = `not exists (select 1 from help_requests h where h.operation_id = o.id and h.status <> 'resolved')`;
-const ABIERTO = `o.kind = 'trip' and o.status = 'confirmed' and o.scheduled_at < now()`;
+const ABIERTO = `o.status = 'confirmed' and o.scheduled_at < now()`;
 /* Lo que nadie marcó: preguntado al cliente y con su tiempo para contestar. Si el negocio ya no da servicio no hace falta preguntar. */
 const DATO_PREG = `(o.details->>'preguntado')::timestamptz`;
 const POR_CERRAR = `${ABIERTO} and o.details->>'k' is distinct from 'caja' and ${FIN_SQL} < now() - ${HORAS(cfgSql("viaje_cierre_h"))} and ${SIN_AYUDA}
@@ -138,25 +140,27 @@ export async function barrerSalidasViaje(a: AvisosViaje): Promise<void> {
   // Pasó la hora y el negocio no marcó «Salió» (la salida por asiento tiene el suyo: viajes › avisarSinSalir). Uno a cada uno, una vez.
   const E = (await db().query<{ number: string; desde: string }>(
     `update operations o set details = o.details || jsonb_build_object('espera', now()), updated_at = now() from cities c
-      where c.id = o.city_id and ${ABIERTO} and o.details->>'run' is null and not ${MARCADO_SQL} and not (o.details ? 'espera') and o.scheduled_at > now() - interval '6 hours'
+      where c.id = o.city_id and o.kind = 'trip' and ${ABIERTO} and o.details->>'run' is null and not ${MARCADO_SQL} and not (o.details ? 'espera') and o.scheduled_at > now() - interval '6 hours'
         and ${SALE_SQL} < now() - make_interval(mins => ${cfgSql("viaje_aviso_min")})
       returning o.number, to_char((${SALE_SQL} + make_interval(mins => ${ESPERA_SQL})) at time zone c.timezone, 'FMHH12:MI AM') as desde`)).rows;
   await B.cada(E, (x) => `espera ${x.number}`, async (x) => { await a.negocio(x.number, "biz_viaje_espera", { desde: x.desde }); await a.cliente(x.number, "viaje_sin_llegar", { desde: x.desde }); });
   // Terminó y sigue abierto: se le recuerda al negocio, y después se le pregunta al cliente. Con una ayuda abierta no se pregunta.
-  const marca = (dato: string, horas: string, extra = "") => db().query<{ number: string }>(
-    // nosemgrep: tolatino-sql-con-texto-interpolado — dato, horas y extra son textos fijos de este archivo
-    `update operations o set details = o.details || jsonb_build_object('${dato}', now()), updated_at = now() where ${ABIERTO} and o.details->>'k' is distinct from 'caja' and not (o.details ? '${dato}')
-        and ${FIN_SQL} < now() - ${HORAS(horas)}${extra} returning o.number`);
-  await B.cada((await marca("recordado", cfgSql("viaje_marca_h"))).rows, (x) => `recordar ${x.number}`, (x) => a.negocio(x.number, "biz_viaje_sinmarcar", {}, `biz_viaje_sinmarcar:${x.number}`));
-  await B.cada((await marca("preguntado", cfgSql("viaje_pregunta_h"), ` and ${SIN_AYUDA} and not negocio_se_fue(o.business_id)`)).rows, (x) => `preguntar ${x.number}`, (x) => a.cliente(x.number, "viaje_bien", {}, `viaje_bien:${x.number}`));
+  const R = (await db().query<{ number: string }>(
+    `update operations o set details = o.details || jsonb_build_object('recordado', now()), updated_at = now() where o.kind = 'trip' and ${ABIERTO} and o.details->>'k' is distinct from 'caja' and not (o.details ? 'recordado')
+        and ${FIN_SQL} < now() - make_interval(hours => ${cfgSql("viaje_marca_h")}) returning o.number`)).rows;
+  await B.cada(R, (x) => `recordar ${x.number}`, (x) => a.negocio(x.number, "biz_viaje_sinmarcar", {}, `biz_viaje_sinmarcar:${x.number}`));
+  const P = (await db().query<{ number: string }>(
+    `update operations o set details = o.details || jsonb_build_object('preguntado', now()), updated_at = now() where o.kind = 'trip' and ${ABIERTO} and o.details->>'k' is distinct from 'caja' and not (o.details ? 'preguntado')
+        and ${FIN_SQL} < now() - make_interval(hours => ${cfgSql("viaje_pregunta_h")}) and ${SIN_AYUDA} and not negocio_se_fue(o.business_id) returning o.number`)).rows;
+  await B.cada(P, (x) => `preguntar ${x.number}`, (x) => a.cliente(x.number, "viaje_bien", {}, `viaje_bien:${x.number}`));
   await porTandas(B, 50, async (vistos) => (await db().query<{ id: string; number: string }>(
-    `select o.id::text, o.number from operations o where ${POR_CERRAR} and not (o.id = any ($1::bigint[])) order by o.scheduled_at, o.id limit 50`, [vistos])).rows, (x) => x.id, (x) => sinMarcar(a, x));
+    `select o.id::text, o.number from operations o where o.kind = 'trip' and ${POR_CERRAR} and not (o.id = any ($1::bigint[])) order by o.scheduled_at, o.id limit 50`, [vistos])).rows, (x) => x.id, (x) => sinMarcar(a, x));
   await porTandas(B, 50, porDevolver, (x) => x.id, async (x) => {
     const d = await devolverEntero(x.id, x.number, x.razon, null), t = dineroAlCancelar(d);
     if (x.razon === "a_tiempo" || x.razon === "gracia") {
       await a.cliente(x.number, "viaje_cx", { dinero: dineroAlCancelarCliente(d) }, `viaje_reparado:${x.number}`); await a.negocio(x.number, "biz_viaje_cx", {}, `viaje_reparado:${x.number}`);
     } else if (x.razon === "no_llego") await a.negocio(x.number, "biz_viaje_nollego", { dinero: dineroAlNegocio(d) }, `viaje_reparado:${x.number}`);
-    else await a.cliente(x.number, x.razon === "sin_servicio" ? "viaje_sin_servicio" : x.razon === "salida" ? "viaje_cancelada" : "viaje_neg_cx", { motivo: x.motivo ?? "", dinero: t }, `viaje_reparado:${x.number}`);
+    else await a.cliente(x.number, x.razon === "sin_servicio" ? "viaje_sin_servicio" : x.razon === "salida" ? "viaje_cancelada" : x.razon === "equipo" ? "viaje_equipo_cx" : "viaje_neg_cx", { motivo: x.motivo ?? "", dinero: t }, `viaje_reparado:${x.number}`);
   });
   B.fin();
 }
@@ -164,7 +168,7 @@ async function sinMarcar(a: AvisosViaje, x: { id: string; number: string }): Pro
   const que = await tx(async (c): Promise<"cerrado" | "devuelto" | null> => {
     await candadoViaje(c, x.number);
     await ponerAcceso(c, { sistema: "barrido-viajes" });
-    const o = (await c.query<{ ido: boolean }>(`select negocio_se_fue(o.business_id) as ido from operations o where o.id = $1::bigint and ${POR_CERRAR} for update of o`, [x.id])).rows[0];
+    const o = (await c.query<{ ido: boolean }>(`select negocio_se_fue(o.business_id) as ido from operations o where o.id = $1::bigint and o.kind = 'trip' and ${POR_CERRAR} for update of o`, [x.id])).rows[0];
     if (!o) return null;
     if (o.ido) return (await cancelarEntero(c, { id: x.id, razon: "sin_servicio", sinMarcar: false, por: "system", actorId: null,
       nota: { es: "El negocio ya no da servicio y nadie lo marcó: se cancela y vuelve todo lo pagado", en: "The business no longer operates and nobody marked it: cancelled, and everything paid goes back" } })) ? "devuelto" : null;
@@ -174,10 +178,10 @@ async function sinMarcar(a: AvisosViaje, x: { id: string; number: string }): Pro
   if (que === "devuelto") await a.cliente(x.number, "viaje_sin_servicio", { dinero: dineroAlCancelar(await devolverEntero(x.id, x.number, "sin_servicio", null)) }, `viaje_reparado:${x.number}`);
 }
 /* Se canceló devolviendo todo, se guardó, y el proceso se cortó antes de pedir la devolución: se pide, con la misma llave (nunca dos). */
-const LLAVE_SQL = `case o.cancel_reason ${Object.entries(VUELVE).map(([r, k]) => `when '${r}' then '${k.llave}-'`).join(" ")} end || o.number`;
+const LLAVE_SQL = `case o.cancel_reason when 'no_llego' then 'vnx-' when 'negocio' then 'vbx-' when 'salida' then 'vsx-' when 'sin_servicio' then 'vfx-' when 'equipo' then 'vax-' when 'a_tiempo' then 'vcx-' when 'gracia' then 'vcx-' end || o.number`; // las mismas de VUELVE
 const porDevolver = async (vistos: string[]) => (await qAcceso<{ id: string; number: string; razon: RazonVuelve; motivo: string | null }>({ sistema: "cobros" },
   `select o.id::text, o.number, o.cancel_reason as razon, o.details->>'motivoNeg' as motivo from operations o join payments p on p.operation_id = o.id and p.kind = 'full'
-    where o.kind = 'trip' and o.status = 'cancelled' and o.cancel_reason in (${Object.keys(VUELVE).map((r) => `'${r}'`).join(", ")}) and o.cancelled_at between now() - interval '10 days' and now() - interval '5 minutes'
+    where o.kind = 'trip' and o.status = 'cancelled' and o.cancel_reason in ('no_llego', 'negocio', 'salida', 'sin_servicio', 'equipo', 'a_tiempo', 'gracia') and o.cancelled_at between now() - interval '10 days' and now() - interval '5 minutes'
       and p.status in ('captured', 'partially_refunded') and p.amount_cents > coalesce(p.refunded_cents, 0) and not (o.id = any ($1::bigint[]))
       and not exists (select 1 from refunds r where r.payment_id = p.id and (r.status = 'pending' or split_part(r.idem_key, '~fallida-', 1) = ${LLAVE_SQL}))
     order by o.cancelled_at, o.id limit 50`, [vistos])).rows;

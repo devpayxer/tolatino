@@ -2,7 +2,7 @@ import "server-only";
 import type { PoolClient } from "pg";
 
 /* 23 dic (TR-1, regla 9) · El cambio que el negocio pide sobre un viaje ya confirmado: otra hora (o salida) o un precio menor. Lo leen la pantalla del cliente y la del negocio, y quien lo
-   acepta (con candado). Aparte de viaje-cambios.ts porque viajes.ts lo lee y aquel lo importa a él. */
+   acepta (con candado). Aparte de viajes-cambios.ts porque viajes.ts lo lee y aquel lo importa a él. */
 export type CambioV = { id: string; ymd: string | null; m: number | null; run: string | null; cents: number | null; motivo: string | null; hasta: number };
 export async function cambioAbierto(c: { query: PoolClient["query"] }, opId: string, lock = false): Promise<CambioV | null> {
   return (await c.query<CambioV>(

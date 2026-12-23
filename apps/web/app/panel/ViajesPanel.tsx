@@ -8,7 +8,7 @@
 import { notaAlSoltar, textoPanelCancelar, type DevCuenta } from "@/lib/devolucion-cancelar";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import type { FilaViaje, SalidaPanel, ViajePanelV } from "@/lib/viajes";
-import { viajeAbordo, viajeCancelarSalida, viajeChofer, viajeEnvio, viajePasoPriv, viajePrecio, viajeResponder, viajeSalida } from "./acciones-viajes";
+import { viajeAbordo, viajeCancelarSalida, viajeChofer, viajeEnvio, viajeNegocioCancela, viajePasoPriv, viajePedirCambio, viajePrecio, viajeResponder, viajeSalida } from "./acciones-viajes";
 import { ayudaCita } from "./Citas";
 import type { Ctx, Editor } from "./Panel";
 import { diasTxt } from "@/lib/plazo-txt";
@@ -35,14 +35,14 @@ export function hoyViajes(c: Ctx): Bloque[] {
     const que = x.k === "caja" ? E2("envío", "shipment") : x.k === "cotiza" ? E2("mudanza", "move") : pax(x, E2);
     return { key: x.numero, icon: x.k === "priv" ? "truck" : x.k === "caja" ? "bag" : x.k === "cotiza" ? "home" : "users", t: `${x.who} · ${nm(x.svc)}`, s: `${x.numero} · ${dia(x.ymd, es)} · ${horaL(x.m)} · ${que}`,
       tag: espera ? E2("ESPERA AL CLIENTE", "AWAITING CLIENT") : x.st === "pending" ? (x.k === "cotiza" ? (h ? E2(`MANDA EL PRECIO · ${h} H`, `SEND THE PRICE · ${h} H`) : E2("VENCE", "EXPIRES")) : h ? E2(`RESPONDE EN ${h} H`, `REPLY IN ${h} H`) : E2("VENCE", "EXPIRES"))
-        : x.detalle === "camino" ? E2("EN CAMINO", "ON THE WAY") : x.detalle === "recogida" ? E2("RECOGIDA", "PICKED UP") : E2("CONFIRMADO", "CONFIRMED"),
-      tone: espera ? "ink" : x.st === "pending" ? "action" : "signal", chev: true, onClick: () => c.det(`viaje:${x.numero}`) };
+        : x.pasada ? E2("FALTA MARCAR", "NOT MARKED") : x.detalle === "camino" ? E2("EN CAMINO", "ON THE WAY") : x.detalle === "recogida" ? E2("RECOGIDA", "PICKED UP") : E2("CONFIRMADO", "CONFIRMED"),
+      tone: espera ? "ink" : x.st === "pending" || x.pasada ? "action" : "signal", chev: true, onClick: () => c.det(`viaje:${x.numero}`) };
   };
   if (H.esperan.length) out.push({ type: "rows", k: `${E2("VIAJES QUE ESPERAN TU RESPUESTA", "TRIPS AWAITING YOUR REPLY")} · ${H.esperan.length}`, items: H.esperan.map(fila) });
   if (H.salidas.length) out.push({ type: "rows", k: E2("SALIDAS CON PASAJEROS", "DEPARTURES WITH PASSENGERS"), items: H.salidas.map((r): Fila => {
     const n = r.pasajeros.reduce((a, x) => a + x.adults + x.kids, 0);
     return { key: `r${r.run}`, icon: "truck", t: `${nm(r.svc)} · ${dia(r.ymd, es)} · ${horaL(r.m)}`, s: E2(`${n} en la app · ${r.fuera} vendidos fuera · ${Math.max(0, r.total - r.fuera - r.booked)} libres`, `${n} in the app · ${r.fuera} sold outside · ${Math.max(0, r.total - r.fuera - r.booked)} open`),
-      tag: r.st === "departed" ? E2("EN CAMINO", "ON THE WAY") : r.tarde != null ? E2(`TARDE · ${horaL(r.tarde)}`, `LATE · ${horaL(r.tarde)}`) : E2("PROGRAMADA", "SCHEDULED"), tone: r.st === "departed" ? "signal" : r.tarde != null ? "action" : "ink", chev: true, onClick: () => c.det(`salida:${r.run}`) };
+      tag: r.pasajeros.every((x) => x.pasada) ? E2("FALTA MARCAR", "NOT MARKED") : r.st === "departed" ? E2("EN CAMINO", "ON THE WAY") : r.tarde != null ? E2(`TARDE · ${horaL(r.tarde)}`, `LATE · ${horaL(r.tarde)}`) : E2("PROGRAMADA", "SCHEDULED"), tone: r.pasajeros.every((x) => x.pasada) ? "action" : r.st === "departed" ? "signal" : r.tarde != null ? "action" : "ink", chev: true, onClick: () => c.det(`salida:${r.run}`) };
   }) });
   if (H.privados.length) out.push({ type: "rows", k: E2("VEHÍCULO, ENVÍOS Y MUDANZAS", "VEHICLE, SHIPMENTS AND MOVES"), items: H.privados.map(fila) });
   return out;
@@ -143,15 +143,47 @@ export function viajeDetalle(c: Ctx): Sec {
   if (x.st === "confirmed" && (x.k === "priv" || x.k === "cotiza")) out.push({ type: "acts", items: [x.detalle === "camino"
     ? { l: E2("Llegó", "Arrived"), v: "primary", icon: "check", off: c.pending, onClick: () => c.run(() => viajePasoPriv(c.d.id, x.numero, "llego"), E2("Listo: le pedimos su reseña.", "Done: we asked for their review.")) }
     : { l: E2("Salió", "It left"), v: "primary", icon: "truck", off: c.pending, onClick: () => c.run(() => viajePasoPriv(c.d.id, x.numero, "salio"), E2("Listo: el cliente sabe que va en camino.", "Done: the client knows it is on the way.")) }] });
+  if (x.cambio) out.push({ type: "note", tone: "info", icon: "clock", t: x.cambio.cents != null ? E2(`Le pediste bajar el precio a ${money(x.cambio.cents)}. Hasta que acepte, manda lo acordado.`, `You asked to lower the price to ${money(x.cambio.cents)}. Until they accept, what was agreed stands.`) : E2(`Le pediste cambiar a ${dia(x.cambio.ymd ?? x.ymd, es)} a las ${horaL(x.cambio.m ?? x.m)}. Hasta que acepte, manda lo acordado.`, `You asked to change to ${dia(x.cambio.ymd ?? x.ymd, es)} at ${horaL(x.cambio.m ?? x.m)}. Until they accept, what was agreed stands.`) });
+  out.push(...cambiarOCancelar(c, x));
   out.push(...ayudaCita(c, x.numero, x.who));
   out.push({ type: "rows", k: E2("LÍNEA DE TIEMPO", "TIMELINE"), items: x.eventos.map((e, i): Fila => ({ key: `e${i}`, icon: "clock", t: e.note ? nm(e.note) : verbo(e.kind, es), s: new Date(e.at).toLocaleString(es ? "es-US" : "en-US", { timeZone: "America/New_York", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }), compact: true, chev: false })) });
   return { blocks: out, ed: null };
+}
+/* 23 dic (TR-1, reglas 1 y 9) · Lo confirmado: pedir otra hora o bajar el precio (decide el cliente) y cancelar con motivo (vuelve todo). */
+function cambiarOCancelar(c: Ctx, x: ViajePanelV): (Bloque | null)[] {
+  const { E2, es, ui } = c, kQ = `vq:${x.numero}`, kM = `vqm:${x.numero}`, kD = `vqd:${x.numero}`, kP = `vqp:${x.numero}`, que = (ui[kQ] as string | undefined) ?? null, mot = (ui[kM] as string | undefined) ?? "", out: (Bloque | null)[] = [];
+  const cerrar = () => c.setUi({ [kQ]: null, [kM]: "", [kD]: null, [kP]: "" }), cambia = x.puede.cambiar && !x.cambio;
+  if (!cambia && !x.puede.cancelar) return out;
+  if (!que) return [{ type: "acts", items: [
+    ...(cambia ? [{ l: x.k === "asiento" ? E2("Cambiar la salida", "Change the departure") : E2("Cambiar la hora", "Change the time"), v: "secondary" as const, icon: "clock" as const, off: c.pending || (x.k === "asiento" && !x.otras.length), onClick: () => c.setUi({ [kQ]: "hora" }) }] : []),
+    ...(cambia && x.tot > 100 ? [{ l: E2("Bajar el precio", "Lower the price"), v: "secondary" as const, icon: "dollar" as const, off: c.pending, onClick: () => c.setUi({ [kQ]: "precio" }) }] : []),
+    ...(x.puede.cancelar ? [{ l: E2("Cancelar", "Cancel"), v: "ghost" as const, icon: "close" as const, off: c.pending, onClick: () => c.setUi({ [kQ]: "cx" }) }] : [])] }];
+  const pedido = E2("Listo: se lo preguntamos a tu cliente.", "Done: we asked your customer."), sinMot = mot.trim().length < 4, volver = { l: E2("No, volver", "No, go back"), v: "ghost" as const, off: c.pending, onClick: cerrar };
+  out.push(que === "cx" ? { type: "note", tone: "danger", icon: "warning", t: E2("Le devolvemos todo lo que pagó. Tu cliente ve el motivo.", "We refund everything they paid. Your customer sees the reason.") }
+    : { type: "note", tone: "info", icon: "users", t: E2("Tu cliente decide. Si no acepta, queda como está.", "Your customer decides. If they do not accept, it stays as it is.") });
+  out.push({ type: "field", k: E2("MOTIVO", "REASON"), val: mot, max: 200, ph: que === "cx" ? E2("Ej.: la van se dañó", "E.g. the van broke down") : E2("Ej.: hay nieve en la ruta", "E.g. snow on the route"), onChange: (v) => c.setUi({ [kM]: v.slice(0, 200) }) });
+  if (que === "cx") out.push({ type: "acts", items: [{ l: E2("Sí, cancelar y devolver", "Yes, cancel and refund"), v: "primary", icon: "close", off: c.pending || sinMot, onClick: () => c.run(() => viajeNegocioCancela(c.d.id, x.numero, mot), (r: { devolucion?: DevCuenta }) => { const t = textoPanelCancelar(r?.devolucion); return `${E2("Cancelado.", "Cancelled.")} ${x.tot ? E2(t.es, t.en) : ""}`.trim(); }, cerrar) }, volver] });
+  else if (que === "precio") {
+    const v = (ui[kP] as string | undefined) ?? "", cents = Math.round(Number(v || 0) * 100);
+    out.push({ type: "field", k: E2(`PRECIO NUEVO · HOY ${money(x.tot)}`, `NEW PRICE · NOW ${money(x.tot)}`), val: v, pre: "$", max: 6, im: "numeric", onChange: (t) => c.setUi({ [kP]: t.replace(/[^\d]/g, "").slice(0, 6) }) });
+    out.push({ type: "acts", items: [{ l: E2("Pedir el cambio", "Ask for the change"), v: "primary", icon: "check", off: c.pending || sinMot || !(cents >= 100 && cents < x.tot), onClick: () => c.run(() => viajePedirCambio(c.d.id, x.numero, { cents, motivo: mot }), pedido, cerrar) }, volver] });
+  } else {
+    const pide = (z: { run?: string; day?: string; m?: number }) => c.run(() => viajePedirCambio(c.d.id, x.numero, { ...z, motivo: mot }), pedido, cerrar), corto = () => c.setUi({ [kM]: mot });
+    if (x.k === "asiento") out.push({ type: "chips", k: E2("¿A QUÉ SALIDA?", "TO WHICH DEPARTURE?"), help: E2("ESCRIBE EL MOTIVO Y ELIGE", "WRITE THE REASON AND PICK"), items: x.otras.map((o) => ({ l: `${dia(o.ymd, es)} · ${horaL(o.m)}`, v: "filter" as const, onClick: () => (sinMot || c.pending ? corto() : pide({ run: o.run })) })) });
+    else {
+      const d0 = (ui[kD] as string | undefined) ?? x.ymd, dias = Array.from({ length: 7 }, (_, i) => new Date(Date.parse(`${x.hoy}T12:00:00Z`) + i * 864e5).toISOString().slice(0, 10));
+      out.push({ type: "chips", k: E2("DÍA", "DAY"), items: dias.map((d) => ({ l: dia(d, es), v: d === d0 ? "selected" as const : "filter" as const, onClick: () => c.setUi({ [kD]: d }) })) });
+      out.push({ type: "chips", k: E2("HORA", "TIME"), help: E2("ESCRIBE EL MOTIVO Y ELIGE", "WRITE THE REASON AND PICK"), items: HORAS.filter((m) => !(d0 === x.ymd && m === x.m)).map((m) => ({ l: horaL(m), v: "filter" as const, onClick: () => (sinMot || c.pending ? corto() : pide({ day: d0, m })) })) });
+    }
+    out.push({ type: "acts", items: [volver] });
+  }
+  return out;
 }
 function verbo(k: string, es: boolean) {
   const V: Record<string, [string, string]> = { sent: ["Reservó", "Booked"], accepted: ["Confirmaste", "You confirmed"], declined: ["No había cupo", "No room"], change_proposed: ["Propusiste otra salida", "You proposed another departure"],
     alt_accepted: ["Aceptó la otra salida", "Accepted the other departure"], quote_sent: ["Mandaste el precio", "You sent the price"], quote_ok: ["Aceptó el precio cerrado", "Accepted the fixed price"], quote_no: ["No aceptó el precio", "Declined the price"],
     box_picked: ["Recogida hecha", "Picked up"], box_departed: ["Salió del almacén", "Left the warehouse"], box_delivered: ["Entregada", "Delivered"], alt_declined: ["No le sirvió la otra salida", "The other departure did not work"], expired: ["Venció sin respuesta", "Expired without reply"], cancelled: ["Cancelado", "Cancelled"],
     run_departed: ["Salió", "Left"], run_arrived: ["Llegó", "Arrived"], run_late: ["Va tarde", "Running late"], run_cancelled: ["Cancelaste la salida", "You cancelled the departure"], boarded: ["Abordó", "Boarded"], noshow: ["No llegó", "No-show"],
-    payment_captured: ["Se cobró", "Charged"], payment_released: ["Se liberó el dinero", "Money released"], refund: ["Se devolvió el dinero", "Money refunded"] };
+    payment_captured: ["Se cobró", "Charged"], payment_released: ["Se liberó el dinero", "Money released"], refund: ["Se devolvió el dinero", "Money refunded"], change_asked: ["Pediste un cambio", "You asked for a change"], change_ok: ["Aceptó el cambio", "Accepted the change"], change_kept: ["No aceptó el cambio", "Did not accept the change"], help: ["Pidió ayuda", "Asked for help"] };
   const v = V[k]; return v ? v[es ? 0 : 1] : k;
 }

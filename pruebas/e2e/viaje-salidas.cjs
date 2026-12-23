@@ -39,11 +39,11 @@ const VN = 'van-express-nyc', MU = 'mudanzas-el-primo', CJ = 'envios-quisqueya-c
   const de = (x, t) => avisos.filter(([a, b]) => a === x && b === t).length;
   try {
     const q = enFila; await C.query('begin');
-    const yo = (await q(`select id::text from users where status = 'active' order by created_at, id limit 1`)).rows[0].id;
-    const L = app(DB), VJ = L('viajes'), VS = L('viaje-salidas'), h = (o) => hacer(q, yo, o), E = (x) => est(q, x), cl = (x, que, v) => VJ.viajeCliente(yo, x, que, v), barre = () => VS.barrerSalidasViaje(VJ.AVISOS_VIAJE);
+    const yo = (await q(`select id::text from users where status = 'active' order by created_at, users.id limit 1`)).rows[0].id;
+    const L = app(DB), VJ = L('viajes'), VS = L('viajes-salidas'), h = (o) => hacer(q, yo, o), E = (x) => est(q, x), cl = (x, que, v) => VJ.viajeCliente(yo, x, que, v), barre = () => VS.barrerSalidasViaje(VJ.AVISOS_VIAJE);
     // Lo que ya hubiera en la base no estorba al barrido.
     await q(`update operations set status = 'expired' where kind = 'trip' and status = 'confirmed'`);
-    const svcRun = (await q(`select r.item_id::text as i, r.city_id as c from trip_runs r where r.business_id = $1 order by r.id desc limit 1`, [VN])).rows[0]; let km = 0;
+    const svcRun = (await q(`select r.item_id::text as i, r.city_id as c from trip_runs r join items i on i.id = r.item_id where r.business_id = $1 and i.removed_at is null and i.svc_attrs->'sal' is not null order by r.id desc limit 1`, [VN])).rows[0]; let km = 0;
     const salida = async (min, st = 'scheduled') => (await q(`insert into trip_runs (business_id, item_id, city_id, run_at, seats_total, seats_outside, seats_booked, status) values ($1, $2::bigint, $3, now() + make_interval(mins => $4::int, secs => $5::int), 14, 0, 1, $6) returning id::text`, [VN, svcRun.i, svcRun.c, min, ++km % 50, st])).rows[0].id;
     let r, x, y;
 
@@ -92,7 +92,7 @@ const VN = 'van-express-nyc', MU = 'mudanzas-el-primo', CJ = 'envios-quisqueya-c
     x = await h({ min: 600, tot: 0 }); ok((await cl(x, 'cancelar')).ok && (await E(x)).startsWith('cancelled|tarde|0'), 'uno gratis se cancela sin más');
 
     console.log('8 · El precio de una mudanza, nunca pasada su fecha');
-    const EN = L('envios'), mud = (await q(`select id::text from items where business_id = $1 and svc_kind = 'cotiza' and removed_at is null order by id limit 1`, [MU])).rows[0].id;
+    const EN = L('envios'), mud = (await q(`select id::text from items where business_id = $1 and svc_kind = 'cotiza' and removed_at is null order by items.id limit 1`, [MU])).rows[0].id;
     const cot = (min) => h({ b: MU, k: 'cotiza', st: 'pending', tot: 0, min, svcId: mud, det: { drop: 'Hazleton, PA 18201' } }), vence = async (z) => (await q(`select round(extract(epoch from w.valid_until - now()) / 60)::int as v, round(extract(epoch from o.respond_by - now()) / 60)::int as o, w.version as n from written_totals w join operations o on o.id = w.operation_id where o.number = $1 order by w.version desc limit 1`, [z])).rows[0];
     x = await cot(-10); r = await EN.mandarPrecio(MU, x, 50000, 'Camión y dos personas', yo); ok(!r.ok && /ya pasó/.test(r.msg.es), 'pasada la fecha no se manda', r);
     x = await cot(600); r = await EN.mandarPrecio(MU, x, 50000, 'Camión y dos personas', yo); let v = await vence(x); ok(r.ok && v.v === 600 && v.o === 600, 'mandado hoy para hoy, vale hasta su hora y no 48', [r, v]);
@@ -102,7 +102,7 @@ const VN = 'van-express-nyc', MU = 'mudanzas-el-primo', CJ = 'envios-quisqueya-c
     await q(`update operations set scheduled_at = now() - interval '1 minute' where number = $1`, [x]); r = await acepta(x, 1); ok(!r.ok && /ya pasó/.test(r.msg.es) && (await E(x)).startsWith('pending'), 'llegó su hora sin aceptarlo: ya no se acepta', r);
 
     console.log('9 · Cambiar la hora o el precio de lo confirmado, con el OK del cliente');
-    const CB = L('viaje-cambios'), pide = (z, o, b = VN) => CB.proponerCambio(b, z, { motivo: 'Hay nieve en la ruta', ...o }, yo), abierto = async (z) => (await VJ.viajeVista(yo, z)).cambio, hora = async (z) => (await q(`select to_char(scheduled_at at time zone 'America/New_York', 'YYYY-MM-DD HH24:MI') as h from operations where number = $1`, [z])).rows[0].h;
+    const CB = L('viajes-cambios'), pide = (z, o, b = VN) => CB.proponerCambio(b, z, { motivo: 'Hay nieve en la ruta', ...o }, yo), abierto = async (z) => (await VJ.viajeVista(yo, z)).cambio, hora = async (z) => (await q(`select to_char(scheduled_at at time zone 'America/New_York', 'YYYY-MM-DD HH24:MI') as h from operations where number = $1`, [z])).rows[0].h;
     const vivo = (await q(`select i.id::text from items i where i.business_id = $1 and i.svc_kind = 'priv' and i.sell and i.removed_at is null order by i.id limit 1`, [VN])).rows[0].id, d3 = (await q(`select ((now() at time zone 'America/New_York')::date + 3)::text as d`)).rows[0].d;
     const h9 = (o = {}) => h({ min: 2000, svcId: vivo, ...o });
     x = await h9(); const era = await hora(x); r = await pide(x, { day: d3, m: 840 }); ok(r.ok && (await hora(x)) === era && (await E(x)) === 'confirmed||0|0' && de(x, 'viaje_cambio') === 1, 'pedir otra hora no mueve nada', r);
@@ -135,6 +135,23 @@ const VN = 'van-express-nyc', MU = 'mudanzas-el-primo', CJ = 'envios-quisqueya-c
     ok((await q(`select negocio_se_fue($1) as s`, [MU])).rows[0].s, 'un negocio que cierra'); await barre();
     ok((await E(x)) === 'cancelled|sin_servicio|10000|1' && de(x, 'viaje_sin_servicio') === 1, 'ya no da servicio y nadie marcó: vuelve todo', await E(x));
     ok((await cl(y, 'cancelar')).ok && (await E(y)) === 'cancelled|sin_servicio|10000|1', 'y si cancela el cliente, tampoco paga la mitad');
+
+    console.log('12 · El equipo');
+    const AD = L('admin-viajes'), otra = (await q(`select id::text from users where status = 'active' and id <> $1 order by created_at, users.id offset 3 limit 1`, [yo])).rows[0].id, jefe = (z = {}) => ({ id: otra, cities: [], ciudadesRol: [], puede: () => true, ...z }), eq = (z, que, s = jefe(), motivo = 'La van se dañó') => AD.viajeEquipo(s, { numero: z, que, motivo });
+    const aud = async (a) => (await q(`select count(*)::int as n from audit_entries where action = $1 and reason = 'La van se dañó' and at >= now()`, [a])).rows[0].n;
+    x = await h({ min: -300, paso: 'camino' });
+    ok((await AD.viajesPasados(jefe())).some((z) => z.num === x) && !(await AD.viajesPasados(jefe({ cities: ['no-es-mia'] }))).some((z) => z.num === x), 've el que ya pasó y nadie cerró, solo en sus ciudades');
+    for (const [s, m2, por] of [[jefe({ puede: () => false }), 'La van se dañó', 'sin permiso de dinero'], [jefe({ ciudadesRol: ['no-es-mia'] }), 'La van se dañó', 'de otra ciudad'], [jefe({ id: yo }), 'La van se dañó', 'de su propia cuenta'], [jefe(), ' ', 'sin motivo']]) ok(!(await eq(x, 'cancelar', s, m2)).ok && (await E(x)).startsWith('confirmed'), `no: ${por}`);
+    r = await eq(x, 'cancelar'); ok(r.ok && (await E(x)) === 'cancelled|equipo|10000|1' && de(x, 'viaje_equipo_cx') === 1 && de(x, 'biz_viaje_equipo_cx') === 1 && (await aud('viajes.cancelar')) === 1, 'cancela aunque ya salió: vuelve todo, avisa a los dos y queda en la auditoría', [r, await E(x)]);
+    ok(!(await eq(x, 'cancelar')).ok && !(await eq(x, 'cerrar')).ok && (await E(x)).endsWith('|10000|1'), 'otra vez: nada');
+    x = await h({ b: CJ, k: 'caja', min: -9000, paso: 'recogida' }); r = await eq(x, 'cerrar'); ok(r.ok && (await E(x)) === 'done||0|0' && de(x, 'viaje_equipo_fin') === 1 && (await aud('viajes.cerrar')) === 1, 'cierra una caja que nadie cerró: no devuelve ni cobra', r);
+    x = await h({ min: 600 }); ok(!(await eq(x, 'cerrar')).ok, 'lo que no ha empezado no se cierra');
+
+    console.log('10 · Ayuda con el viaje en marcha');
+    const AYU = L('ayuda-cita');
+    x = await h({ min: 60 }); y = await AYU.ayudaDeCita(yo, x); ok(!y.puede, 'antes de salir, todavía no');
+    x = await h({ min: -20, paso: 'camino' }); y = await AYU.ayudaDeCita(yo, x); ok(y.puede && y.motivos.includes('inseguro'), 'en camino ya se puede pedir', y);
+    x = await h({ b: CJ, k: 'caja', min: -20000, paso: 'recogida' }); y = await AYU.ayudaDeCita(yo, x); ok(y.puede, 'la caja recogida, también a las dos semanas', y);
 
     console.log('13 · Lo que se quedó a medias');
     for (const [razon, por, t] of [['no_llego', 'user', 'biz_viaje_nollego'], ['negocio', 'business', 'viaje_neg_cx'], ['a_tiempo', 'user', 'viaje_cx'], ['gracia', 'user', 'viaje_cx']]) {
