@@ -4259,23 +4259,19 @@ const guardianes = {
     const G = "llantaPorCantidad", OT = "apps/web/lib/oficios-texto.ts", V = "apps/web/lib/visitas.ts";
     const una = (t) => t.replace(/\s+/g, " ");
     const ot = una(sinComent(OT)), v = una(sinComent(V)), n = (t, x) => x.split(t).length - 1;
-    for (const [t, que] of [["export const TOPE_UNIDAD: Record<Unidad, number> = { goma: 6, sensor: 6, eje: 3, pie2: 20000, cuarto: 20, salida: 60, hora: 10 };", "los topes de la cantidad: 6 llantas, 6 sensores, 3 ejes, 20 000 pie², 20 cuartos, 60 salidas de aire, 10 horas"],
-      ["export const TOTAL_MAX = 2_000_000;", "ninguna reserva pasa de $20,000: es el tope del cierre de una cita (FINAL_MAX)"],
-      ['export const minimoUnidad = (s: Pick<S, "k" | "a">): number => (unidadDe(s) === "hora" ? Math.max(1, Math.min(TOPE_UNIDAD.hora, Math.trunc(Number(s.a?.mh)) || 1)) : 1);', "por hora, el mínimo de horas del servicio; lo demás, 1"],
-      ['export const cobroMinimo = (s: Pick<S, "k" | "a">): number => (porMedida(unidadDe(s)) ? Math.max(0, Math.trunc(Number(s.a?.min)) || 0) : 0);', "por medida, el cobro mínimo del servicio"],
-      ['export const cuantasUnidades = (s: Pick<S, "k" | "a">, n: number | null | undefined): number | null => (n === undefined || (n === null && puedeNoSaber(unidadDe(s))) ? minimoUnidad(s) : n);', "sin cantidad, el mínimo; «no sé» solo por medida o por hora"],
-      ['return typeof n === "number" && Number.isInteger(n) && n >= minimoUnidad(s) && n <= (u ? TOPE_UNIDAD[u] : 1);', "la cantidad vale solo si es un número entero dentro del tope de su unidad, y 1 si el servicio no tiene unidad"],
+    for (const [t, que] of [["export const TOPE_UNIDAD: Record<Unidad, number> = { goma: 6, sensor: 6, eje: 3 };", "los topes de la cantidad: 6 llantas, 6 sensores, 3 ejes"],
+      ['return typeof n === "number" && Number.isInteger(n) && n >= 1 && n <= (u ? TOPE_UNIDAD[u] : 1);', "la cantidad vale solo si es un número entero dentro del tope de su unidad, y 1 si el servicio no tiene unidad"],
       ['return { n: u && typeof d.n === "number" && Number.isInteger(d.n) && d.n >= 1 && d.n <= TOPE_UNIDAD[u] ? d.n : 1, u };', "leer la cantidad de una cita: dentro de su tope, y 1 si falta o no vale"]])
       if (!ot.includes(t)) falla(G, OT, 0, que);
-    const i0 = v.indexOf("export function calcularVisita("), i1 = v.indexOf("if (!cantidadValida(s, n)) return null;", i0), i2 = v.indexOf("if (u === \"hora\") dur += n * 60 - (s.dur ?? 60); const base = Math.max(unit * n, cobroMinimo(s)), linea = porMedida(u) ? { n: 1, unit: base } : { n, unit }; if (al.reduce((t, x) => t + x.cents, base) > TOTAL_MAX) return null; const total = totalSinRecorte(base, al.map((x) => x.cents)); if (total === null) return null; return { cents: total, unit, n, u, nose, min: base > unit * n, linea, dur: Math.max(15, Math.min(600, dur)), ol, al };", i0);
+    const i0 = v.indexOf("export function calcularVisita("), i1 = v.indexOf("if (!cantidadValida(s, n)) return null;", i0), i2 = v.indexOf("const total = totalSinRecorte(unit * n, al.map((x) => x.cents)); if (total === null) return null; return { cents: total, unit, n, u, dur: Math.max(15, Math.min(600, dur)), ol, al };", i0);
     if (i0 < 0 || i1 < i0 || i2 < i1 || n("return { cents:", v.slice(i0, v.indexOf("return { cents: total,", i2) + 20)) !== 1)
-      falla(G, V, 0, "calcularVisita valida la cantidad ADENTRO (si no vale, no calcula) y cobra (precio + opciones) × cantidad, nunca menos que el mínimo por medida, con los extras una sola vez y nunca más del tope; solo por hora la duración sigue a la cantidad");
+      falla(G, V, 0, "calcularVisita valida la cantidad ADENTRO (si no vale, no calcula) y cobra (precio + opciones) × cantidad con los extras una sola vez; la duración no se multiplica");
     if (n("calcularVisita(", v) !== 3) falla(G, V, 0, "calcularVisita se llama desde dos sitios (mostrar y enviar): un tercero es otra cuenta del mismo dinero");
     for (const f of codigo.filter((x) => /^apps\/web\/(lib|app)\/.+\.tsx?$/.test(x) && x !== V)) if (/\bcalcularVisita\(/.test(sinComent(f))) falla(G, f, 0, "el total de una cita lo calcula lib/visitas.ts (mostrar y enviar): aquí no se vuelve a calcular");
     // C-2b (cambio 3) · La cantidad sale de Number() con Math.trunc, nunca del objeto crudo, al enviar y al mostrar las horas.
     if (!ot.includes("export const cantidadEntrada = (x: unknown): number => (x === undefined ? 1 : Math.trunc(Number(x)));")) falla(G, OT, 0, "cantidadEntrada: Number() y Math.trunc (sin cantidad, 1)");
-    if (!v.includes("n: cantidadPedida(f.n) };") || !v.includes("const q1: PedidoVisita = { ...q0, n: cantidadPedida(q0?.n) };") || !ot.includes("export const cantidadPedida = (x: unknown): number | null | undefined => (x == null ? (x as null | undefined) : cantidadEntrada(x));") || /\bn: f\.n\b|\bq0\.n\b(?!\))/.test(v))
-      falla(G, V, 0, "la cantidad llega a calcularVisita por cantidadPedida (cantidadEntrada: Number() y Math.trunc), en enviarVisita y en horasVisita: nunca el objeto crudo");
+    if (!v.includes("n: cantidadEntrada(f.n) };") || !v.includes("const q: PedidoVisita = { ...q0, n: cantidadEntrada(q0?.n) };") || /\bn: f\.n\b|\bq0\.n\b(?!\))/.test(v))
+      falla(G, V, 0, "la cantidad llega a calcularVisita por cantidadEntrada (Number() y Math.trunc), en enviarVisita y en horasVisita: nunca el objeto crudo");
     // C-2b · La medida: normalizada a la regla de la base, y solo al vehículo PROPIO (el de la cita, de esta persona), dentro de la transacción.
     if (!ot.includes("export const MEDIDA_RE = /^[0-9]{3}\\/[0-9]{2}R[0-9]{2}$/;")) falla(G, OT, 0, "la medida normalizada cumple la misma regla que la base (NNN/NNRNN, user_vehicles_tire_size_check)");
     if (!v.includes("const medida = normalizarMedida(f.medida); if (medida === false) return no(")) falla(G, V, 0, "la medida que manda la pantalla pasa por normalizarMedida; lo que no es una medida se rechaza");
@@ -4286,27 +4282,17 @@ const guardianes = {
     if (!v.includes('...(calc.u === "goma" && medida ? { medida } : {}),')) falla(G, V, 0, "la cita guarda la medida solo en un servicio por llanta");
     // C-2b (cambio 4) · Un servicio con «precio según la medida» no entra por enviarVisita sin pre-estimado o presupuesto (o la garantía a $0).
     if (!v.includes("if (s.a?.pm && !conPre) return PM;") || !v.includes("const P = await preparar(c, negocio, q, !!f.pre || !!f.warr);") || !v.includes("if (P === PM) { await c.query(\"rollback\"); return no(\"Pregunta el precio primero")
-        || !v.includes("const c = db(), P = await preparar(c, negocio, q1, conPre); if (!P || P === PM || !P.G.length) return null; const q = sinCantidad(P.s, q1, conPre);") || n("preparar(c, negocio, q", v) !== 2
+        || !v.includes("const c = db(), P = await preparar(c, negocio, q, conPre); if (!P || P === PM || !P.G.length) return null;") || n("preparar(c, negocio, q", v) !== 2
         || !v.includes("const pre = f.pre ? await usarPre(c, userId, String(f.pre), negocio, s.id) : null; if (f.pre && !pre) { await c.query(\"rollback\");"))
       falla(G, V, 0, "un servicio pm no entra por enviarVisita sin pre: preparar lo rechaza («Pregunta el precio primero») salvo con un pre-estimado o presupuesto que usarPre confirma del mismo servicio");
     if (!v.includes('if (warr && calc.n !== 1) { await c.query("rollback"); return no(')) falla(G, V, 0, "la visita sin cargo por garantía es de una sola unidad");
     if (!v.includes("depositoDe(pol, s, calc.cents, topes)") || /depositoDe\(pol, s, calc\.unit/.test(v)) falla(G, V, 0, "el depósito va sobre el total de la cita, no sobre una unidad");
-    if (!v.includes("values ($1, $2, $3::jsonb, $6::int, $4::int, $4::int * $6::int, 0, $5::jsonb)`, [op, s.id, JSON.stringify(s.name), warr ? 0 : calc.linea.unit,") || !/\), calc\.linea\.n\]\);/.test(v))
+    if (!v.includes("values ($1, $2, $3::jsonb, $6::int, $4::int, $4::int * $6::int, 0, $5::jsonb)`, [op, s.id, JSON.stringify(s.name), warr ? 0 : calc.unit,") || !/\), calc\.n\]\);/.test(v))
       falla(G, V, 0, "la línea de la cita lleva la cantidad, el precio unitario y su total (unidad × cantidad)");
-    // 23 dic (Hogar H-1a) · Por medida y por hora: con garantía, pre-estimado o presupuesto la cantidad no la pone la persona; la cita dice si no la supo o si se aplicó el mínimo; se
-    // reserva solo lo que la pantalla enseñó, antes de retener la tarjeta; y sin medida no se llega a «Listo» sin un estimado contestado.
-    if (!v.includes("const qc = sinCantidad(s, q, !!warr || !!f.pre), calc = calcularVisita(warr ? deGarantia(s) : s, qc, veh?.size ?? null);") || !v.includes("(ya && puedeNoSaber(unidadDe(s)) ? { ...q, n: null } : q);"))
-      falla(G, V, 0, "con garantía, pre-estimado o presupuesto, la medida o las horas no salen de la pantalla");
-    if (!v.includes("...(calc.nose && !warr ? { nose: true } : {}), ...(calc.min && !warr ? { min: true } : {}),")) falla(G, V, 0, "la cita guarda si la persona no supo la medida y si se aplicó el mínimo");
-    const iv = v.indexOf('const monto = warr ? 0 : calc.cents, visto = f.visto && Number.isInteger(f.visto.total) && Number.isInteger(f.visto.dep) ? f.visto : null; if (visto ? visto.total !== monto || dep > visto.dep : puedeNoSaber(calc.u) && !warr) { await c.query("rollback"); return no(');
-    if (iv < 0 || iv > v.indexOf("pasarela.retener(")) falla(G, V, 0, "se reserva el total y el depósito que la pantalla enseñó: si no son los del servidor, no se reserva ni se retiene nada");
-    const CF = "apps/web/lib/citas-flujo.ts";
-    if (!una(sinComent(CF)).includes("if (paso === \"listo\") { if (![\"in\", \"work\"].includes(d)) return ya; if (sinMedida(o.det) && !(await c.query(`select 1 from estimates where operation_id = $1::bigint and status = 'answered'`, [o.id])).rowCount) return no("))
-      falla(G, CF, 0, "una cita reservada sin saber la medida no pasa a «Listo» sin un estimado contestado");
     if (!v.includes("...(calc.u ? { n: calc.n, u: calc.u } : {}),")) falla(G, V, 0, "la cita guarda la cantidad y su unidad (solo si el servicio tiene unidad)");
     for (const [f, t] of [["apps/web/lib/citas.ts", "cant: cantidadMedidaDe(r.det)"], ["apps/web/lib/citas-panel.ts", "cant: cantidadMedidaDe(r.det)"], ["apps/web/lib/admin-tx.ts", "cant: x.cant ? cantidadMedidaDe(x.cant) : null"]])
       if (!una(sinComent(f)).includes(t)) falla(G, f, 0, "la cantidad y la medida de una cita se leen con cantidadMedidaDe (cantidadDe: una cita de antes, o un valor fuera de regla, es 1; la medida, solo si cumple la regla)");
-    if (!ot.includes("export const cantidadMedidaDe = (det: unknown): CantMedida => ({ ...cantidadDe(det), m: medidaCita(det), ...(sinMedida(det) ? { nose: true as const } : {}) });")) falla(G, OT, 0, "cantidadMedidaDe lee la cantidad por cantidadDe");
+    if (!ot.includes("export const cantidadMedidaDe = (det: unknown): { n: number; u: Unidad | null; m: string | null } => ({ ...cantidadDe(det), m: medidaCita(det) });")) falla(G, OT, 0, "cantidadMedidaDe lee la cantidad por cantidadDe");
   },
 
   /* 20 dic (C-2b, primera parte) · plantillaSinDireccion (datos personales): los servicios sugeridos de una subcategoría que se COTIZA o de piezas

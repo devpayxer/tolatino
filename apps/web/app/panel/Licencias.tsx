@@ -93,8 +93,6 @@ function fueraBloques(c: Ctx, P: PermisoNeg[]): Bloque[] {
 }
 
 export function licencias(c: Ctx): Sec {
-  // 23 dic (H-1a) · Una categoría sin nada que comprobar (sin sugeridos con permiso ni licencia propia) no trae `lic`: se dice, no se rompe.
-  if (!c.d.lic) return { blocks: [{ type: "note", tone: "info", icon: "info", t: c.E2("Tu categoría no pide licencias en To’Latino.", "Your category does not need licenses on To’Latino.") }], ed: null };
   const { d, E2 } = c, L = d.lic!, out: (Bloque | null)[] = [], vivas = L.filas, legal = ["NEG-PRO", "NEG-FE", "NEG-INMUEBLE", "NEG-DEALER"].includes(d.cat);
   const F = c.form<{ nums: Record<string, string> }>(`lic:${d.id}`, { nums: Object.fromEntries(vivas.map((x) => [x.id, x.number ?? ""])) });
   if (L.permisos.length) {

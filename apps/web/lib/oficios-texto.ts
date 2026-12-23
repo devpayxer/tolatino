@@ -61,49 +61,28 @@ export const puedeGratis = (rubro: string | null | undefined, k: string): boolea
 
 /* Cierre de Auto (decisión CT) · La cantidad de un servicio que se cobra por unidad: por goma (svc_kind 'goma' sin otra unidad, o per 'goma'), por
    sensor o por eje (per, solo en fijo, desde y goma, como lo guarda lib/oficios.ts). Una sola regla para la pantalla y el servidor (lib/visitas.ts
-   calcularVisita). Sin unidad, la cantidad es 1. Comparado: Discount Tire y Costco Tire (se elige cuántas, precio por llanta instalada).
-   23 dic (Hogar H-1a) · También por medida (pie², cuartos, salidas de aire; con el mínimo del servicio) y por hora (desde su mínimo, hasta lo que cabe en un día de agenda).
-   Comparado: Thumbtack (se dice cuánto mide antes de ver el precio) y Housecall Pro (precio por unidad con cargo mínimo). */
-export type Unidad = "goma" | "sensor" | "eje" | "pie2" | "cuarto" | "salida" | "hora";
-export const TOPE_UNIDAD: Record<Unidad, number> = { goma: 6, sensor: 6, eje: 3, pie2: 20000, cuarto: 20, salida: 60, hora: 10 };
-const MEDIDAS = ["pie2", "cuarto", "salida"] as const;
-export const porMedida = (u: Unidad | null): boolean => !!u && (MEDIDAS as readonly string[]).includes(u);
-/* Por medida o por hora la persona puede no saber cuánto (sin cantidad): el total es el mínimo y lo final sale del estimado que aprueba en su casa. */
-export const puedeNoSaber = (u: Unidad | null): boolean => porMedida(u) || u === "hora";
-/* Ninguna reserva pasa de lo que admite el cierre de una cita (FINAL_MAX de lib/cita-cierre.ts): un trabajo más grande se pide como presupuesto. */
-export const TOTAL_MAX = 2_000_000;
+   calcularVisita). Sin unidad, la cantidad es 1. Comparado: Discount Tire y Costco Tire (se elige cuántas, precio por llanta instalada). */
+export type Unidad = "goma" | "sensor" | "eje";
+export const TOPE_UNIDAD: Record<Unidad, number> = { goma: 6, sensor: 6, eje: 3 };
 export function unidadDe(s: Pick<S, "k" | "a">): Unidad | null {
   const per = s.a?.per;
-  if (s.k === "hora") return "hora";
-  if (s.k === "area") return MEDIDAS.find((x) => x === s.a?.u) ?? "pie2";
   if (!["fijo", "desde", "goma"].includes(s.k)) return null;
   if (per === "goma" || per === "sensor" || per === "eje") return per;
   return s.k === "goma" ? "goma" : null;
 }
-/* Lo menos que se reserva: por hora, el mínimo de horas del servicio; lo demás, 1. */
-export const minimoUnidad = (s: Pick<S, "k" | "a">): number => (unidadDe(s) === "hora" ? Math.max(1, Math.min(TOPE_UNIDAD.hora, Math.trunc(Number(s.a?.mh)) || 1)) : 1);
-/* Por medida, el cobro mínimo del servicio (svc_attrs.min, en centavos); lo demás no tiene. */
-export const cobroMinimo = (s: Pick<S, "k" | "a">): number => (porMedida(unidadDe(s)) ? Math.max(0, Math.trunc(Number(s.a?.min)) || 0) : 0);
-/* La cantidad vale si es un número entero del mínimo al tope de su unidad (sin unidad, solo 1). Un texto, un decimal o NaN no valen. */
+/* La cantidad vale si es un número entero de 1 al tope de su unidad (sin unidad, solo 1). Un texto, un decimal o NaN no valen. */
 export function cantidadValida(s: Pick<S, "k" | "a">, n: unknown): n is number {
   const u = unidadDe(s);
-  return typeof n === "number" && Number.isInteger(n) && n >= minimoUnidad(s) && n <= (u ? TOPE_UNIDAD[u] : 1);
+  return typeof n === "number" && Number.isInteger(n) && n >= 1 && n <= (u ? TOPE_UNIDAD[u] : 1);
 }
 /* La cantidad guardada en una cita (details.n y details.u, que escribe lib/visitas.ts solo si hay unidad), para la cita del cliente, el panel y el
    Super Admin. Una cita sin unidad, o de antes de la cantidad, se lee como 1. */
 export function cantidadDe(det: unknown): { n: number; u: Unidad | null } {
   const d = (det && typeof det === "object" ? det : {}) as { n?: unknown; u?: unknown };
-  const u = typeof d.u === "string" && Object.hasOwn(TOPE_UNIDAD, d.u) ? (d.u as Unidad) : null;
+  const u = d.u === "goma" || d.u === "sensor" || d.u === "eje" ? d.u : null;
   return { n: u && typeof d.n === "number" && Number.isInteger(d.n) && d.n >= 1 && d.n <= TOPE_UNIDAD[u] ? d.n : 1, u };
 }
 
-/* H-1a · La persona no dijo cuánto mide o cuántas horas (details.nose, que escribe lib/visitas.ts): el total es el mínimo y falta el estimado. */
-export const sinMedida = (det: unknown): boolean => (det as { nose?: unknown } | null)?.nose === true && puedeNoSaber(cantidadDe(det).u);
-
-/* H-1a · La misma puerta para una visita: sin cantidad (undefined, una pantalla de antes) o «no sé» (null) pasan como tales; cuantasUnidades dice qué valen. */
-export const cantidadPedida = (x: unknown): number | null | undefined => (x == null ? (x as null | undefined) : Number.isInteger(Number(x)) ? cantidadEntrada(x) : NaN); // 500.9 no es 500: no vale
-/* La cantidad con la que se calcula: la pedida; sin cantidad, el mínimo de su unidad; «no sé» (null) solo vale por medida o por hora. */
-export const cuantasUnidades = (s: Pick<S, "k" | "a">, n: number | null | undefined): number | null => (n === undefined || (n === null && puedeNoSaber(unidadDe(s))) ? minimoUnidad(s) : n);
 /* C-2b · La cantidad que manda una pantalla: Number() y Math.trunc, nunca el objeto crudo (sin cantidad, 1). Luego cantidadValida decide si vale
    (NaN, 0 y lo que pasa del tope no valen). La usan lib/visitas.ts (horasVisita y enviarVisita) y lib/solicitudes.ts (preguntar precio de llantas). */
 export const cantidadEntrada = (x: unknown): number => (x === undefined ? 1 : Math.trunc(Number(x)));
@@ -129,22 +108,18 @@ export function medidaCita(det: unknown): string | null {
   return d.u === "goma" && typeof d.medida === "string" && MEDIDA_RE.test(d.medida) ? d.medida : null;
 }
 /* La cantidad y la medida de una cita, juntas (la cita del cliente, el panel y el Super Admin leen por aquí). */
-export type CantMedida = { n: number; u: Unidad | null; m: string | null; nose?: true };
-export const cantidadMedidaDe = (det: unknown): CantMedida => ({ ...cantidadDe(det), m: medidaCita(det), ...(sinMedida(det) ? { nose: true as const } : {}) });
+export const cantidadMedidaDe = (det: unknown): { n: number; u: Unidad | null; m: string | null } => ({ ...cantidadDe(det), m: medidaCita(det) });
 
 /* El texto de una cantidad («4 llantas», «1 eje», «2 sensores»; en EN «4 tires», «1 axle»; con medida, «4 llantas · 225/65R17»): la cita del cliente,
    el panel, el Super Admin y el Booking. Sin unidad, vacío. */
-const U_TXT: Record<Unidad, [[string, string], [string, string]]> = { goma: [["llanta", "llantas"], ["tire", "tires"]], sensor: [["sensor", "sensores"], ["sensor", "sensors"]], eje: [["eje", "ejes"], ["axle", "axles"]],
-  pie2: [["pie²", "pie²"], ["sq ft", "sq ft"]], cuarto: [["cuarto", "cuartos"], ["room", "rooms"]], salida: [["salida de aire", "salidas de aire"], ["vent", "vents"]], hora: [["hora", "horas"], ["hour", "hours"]] };
-export function cantidadTexto(c: { n: number; u: Unidad | null; m?: string | null; nose?: boolean } | null | undefined, es: unknown): string {
+const U_TXT: Record<Unidad, [[string, string], [string, string]]> = { goma: [["llanta", "llantas"], ["tire", "tires"]], sensor: [["sensor", "sensores"], ["sensor", "sensors"]], eje: [["eje", "ejes"], ["axle", "axles"]] };
+export function cantidadTexto(c: { n: number; u: Unidad | null; m?: string | null } | null | undefined, es: unknown): string {
   if (!c || !c.u) return "";
-  if (c.nose) return c.u === "hora" ? dosIdiomas(es, "Horas por confirmar", "Hours to be confirmed") : dosIdiomas(es, "Medida por confirmar", "Size to be confirmed");
   const [e, i] = U_TXT[c.u];
-  return `${c.n.toLocaleString("en-US")} ${dosIdiomas(es, c.n === 1 ? e[0] : e[1], c.n === 1 ? i[0] : i[1])}${c.u === "goma" && c.m ? ` · ${c.m}` : ""}`;
+  return `${c.n} ${dosIdiomas(es, c.n === 1 ? e[0] : e[1], c.n === 1 ? i[0] : i[1])}${c.u === "goma" && c.m ? ` · ${c.m}` : ""}`;
 }
 /* El rótulo de la pregunta del Booking («¿Cuántas llantas?») y la cantidad de partida (4 llantas, 4 sensores, 1 eje; Discount Tire y Costco Tire parten de 4). */
-export const cantidadPregunta = (u: Unidad, es: unknown): string => u === "hora" ? dosIdiomas(es, "¿CUÁNTAS HORAS?", "HOW MANY HOURS?") : u === "pie2" ? dosIdiomas(es, "¿CUÁNTO MIDE? · PIE²", "HOW BIG IS IT? · SQ FT")
-  : u === "cuarto" ? dosIdiomas(es, "¿CUÁNTOS CUARTOS?", "HOW MANY ROOMS?") : u === "salida" ? dosIdiomas(es, "¿CUÁNTAS SALIDAS DE AIRE?", "HOW MANY VENTS?") : dosIdiomas(es, u === "goma" ? "¿CUÁNTAS LLANTAS?" : u === "sensor" ? "¿CUÁNTOS SENSORES?" : "¿CUÁNTOS EJES?", u === "goma" ? "HOW MANY TIRES?" : u === "sensor" ? "HOW MANY SENSORS?" : "HOW MANY AXLES?");
+export const cantidadPregunta = (u: Unidad, es: unknown): string => dosIdiomas(es, u === "goma" ? "¿CUÁNTAS LLANTAS?" : u === "sensor" ? "¿CUÁNTOS SENSORES?" : "¿CUÁNTOS EJES?", u === "goma" ? "HOW MANY TIRES?" : u === "sensor" ? "HOW MANY SENSORS?" : "HOW MANY AXLES?");
 export const cantidadInicial = (u: Unidad | null): number => (u === "goma" || u === "sensor" ? 4 : 1);
 
 /* El «desde $N» de un taller (la ficha y la tarjeta de la categoría, lib/categoria.ts EXTRAS): fuera lo que se cotiza, lo que va por hora, los

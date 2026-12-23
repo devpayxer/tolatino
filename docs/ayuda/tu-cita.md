@@ -33,9 +33,6 @@ la cita** y **Clientes** (todas las citas con filtros). Versión: 23 dic 2026. A
 | Cancelas cuando el negocio ya va en camino | El depósito se queda con el negocio. La hoja lo dice antes de confirmar. |
 | Nadie llega a tu casa (botón **No llegó**, pasada tu franja) | La visita se cancela y vuelve todo lo que pagaste en la app. El mismo día, antes de esa hora, tu cita dice desde cuándo podrás marcarlo. Una visita de tu plan se repone. |
 | Nadie marca cómo terminó | Tu cita queda «sin marcar». No se cobra nada nuevo. Si algo no salió bien, pide ayuda desde la cita. Si ya habían acordado una rebaja en la Ayuda, la revisa el equipo de To'Latino. |
-| Auto y Hogar: apruebas menos que el depósito, o no apruebas nada | El total es lo que aprobaste. Lo que sobra del depósito vuelve solo a tu tarjeta al cerrar la cita (3 a 5 días hábiles). Ejemplo: $50 de depósito y $30 aprobados, vuelven $20. |
-| Una visita a tu casa (o a tu carro) está «Lista» y nadie la cierra | A las 48 horas se cierra sola, como si hubieras tocado **Todo bien**: se cobra solo lo que aprobaste y vuelve lo que sobró. Los dos reciben un aviso. Si pediste ayuda, no se cierra hasta resolverla. |
-| Tu carro está listo en el taller | No se cierra sola: se cierra cuando lo recoges. |
 | Cambias la hora | Pasa a la nueva; si el negocio no acepta el cambio, sigues con tu cita actual. |
 | Cambias la hora cuando ya sería tarde para cancelar | Lo acepta el negocio, aunque confirme al instante. Mientras contesta, tu cita sigue a su hora. |
 | Cambias la hora de una cita de Auto o de Hogar | Igual: eliges solo el día y la hora (o la franja de llegada de 2 horas, si van a donde estás). El precio, el depósito, el vehículo o la casa y lo que ya dijiste no se tocan. |
@@ -57,7 +54,7 @@ la cita** y **Clientes** (todas las citas con filtros). Versión: 23 dic 2026. A
 **¿Se puede confirmar sola una cita?** Solo si el negocio (o la silla) activó «confirmar al instante». Si no, hasta que
 responda el cliente ve «Solicitud enviada».
 **¿El negocio puede cambiar cómo pagué?** Se marca una vez. Solo «Todavía no me pagó» se puede cambiar después, a pagado.
-**¿El precio final puede ser menos que el depósito?** En Auto y Hogar, sí: lo que sobra vuelve a tu tarjeta. En las demás citas, no: el panel no lo deja.
+**¿El precio final puede ser menos que el depósito?** No. El depósito ya se cobró, así que el panel no lo deja.
 **¿Puedo pedir otro cambio mientras espero la respuesta?** No: hay una sola petición a la vez, tuya o del negocio. Si el negocio te propuso otra hora, contesta esa primero. Tu hora de antes sigue guardada hasta que el negocio
 conteste; si no contesta a tiempo, te quedas con ella.
 **¿Quién ve mi teléfono?** El negocio lo ve cuando la cita está confirmada.
@@ -97,9 +94,6 @@ Lo que pasó de verdad lo ves en Tu cita y en Avisos.
 | You cancel when the business is already on the way | The deposit stays with the business. The sheet says so before you confirm. |
 | Nobody shows up at your home (**Nobody came** button, after your window) | The visit is cancelled and everything you paid in the app comes back. The same day, before that time, your booking says from when you can mark it. A visit from your plan is made up. |
 | Nobody marks how it ended | Your booking is left «unmarked». Nothing new is charged. If something went wrong, ask for help from the booking. |
-| Auto and Home: you approve less than the deposit, or nothing | The total is what you approved. What is left of the deposit goes back to your card on its own when the booking closes (3 to 5 business days). Example: $50 deposit and $30 approved, $20 goes back. |
-| A visit to your home (or your car) is «Ready» and nobody closes it | After 48 hours it closes on its own, as if you had tapped **All good**: only what you approved is charged and what was left goes back. Both get a notification. If you asked for help, it does not close until that is solved. |
-| Your car is ready at the shop | It does not close on its own: it closes when you pick it up. |
 | You change the time | It moves to the new one; if the business does not accept the change, you keep your current appointment. |
 | You change the time of an Auto or Home booking | The same: you pick only the day and the time (or the 2-hour arrival window, if they come to you). The price, the deposit, the vehicle or home and what you already told them stay as they are. |
 | The business cancels your confirmed appointment | Everything you paid in the app comes back, even at the last minute or if they were on the way. You get a notification and your booking shows the reason. A visit from your plan is replaced one week later. |
@@ -120,7 +114,7 @@ Lo que pasó de verdad lo ves en Tu cita y en Avisos.
 **Can an appointment confirm itself?** Only if the business (or the chair) turned on «confirm instantly». If not, until it responds the
 customer sees «Request sent».
 **Can the business change how I paid?** It is marked once. Only «Not paid yet» can be changed later, to paid.
-**Can the final price be less than the deposit?** In Auto and Home, yes: what is left goes back to your card. In other bookings, no: the dashboard does not allow it.
+**Can the final price be less than the deposit?** No. The deposit was already charged, so the dashboard does not allow it.
 **Can I ask for another change while I wait for the reply?** No: one request at a time, yours or the business's. If the business proposed another time, answer that one first. Your earlier time stays yours until the business replies; if
 it does not reply in time, you keep it.
 **Who sees my phone?** The business sees it when the appointment is confirmed.

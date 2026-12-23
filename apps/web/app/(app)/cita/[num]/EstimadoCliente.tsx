@@ -143,7 +143,7 @@ export function EstimadoCliente({ c, es, pago, aviso }: { c: CitaVista; es: bool
         <div data-screen-label="Cita auto · listo" className="rounded-[18px] border border-ink/[.07] bg-white p-4">
           <div className="font-display text-[17px] font-extrabold leading-[1.2] tracking-[-0.03em]">{auto ? E2("Al recogerlo", "At pickup") : E2("Al terminar", "When done")}</div>
           <div className="mt-2.5">
-            {[[E2("APROBADO", "APPROVED"), dinero(d.base - d.credito + d.aprobado)], ...(d.final < d.base - d.credito + d.aprobado ? [[E2("LO FINAL", "FINAL"), dinero(d.final)]] : []), ...(d.dep ? [[E2("DEPÓSITO PAGADO", "DEPOSIT PAID"), `−${dinero(d.dep)}`]] : []), ...(seCobra ? [[E2("SE COBRA A TU TARJETA", "CHARGED TO YOUR CARD"), dinero(seCobra)]] : []), ...(d.vuelve ? [[E2("VUELVE A TU TARJETA", "BACK TO YOUR CARD"), dinero(d.vuelve)]] : []), ...(enLocal || (!seCobra && !d.vuelve) ? [[E2("LE PAGAS AL NEGOCIO", "YOU PAY THE BUSINESS"), dinero(enLocal)]] : []),
+            {[[E2("APROBADO", "APPROVED"), dinero(d.base - d.credito + d.aprobado)], ...(d.final < d.base - d.credito + d.aprobado ? [[E2("LO FINAL", "FINAL"), dinero(d.final)]] : []), ...(d.dep ? [[E2("DEPÓSITO PAGADO", "DEPOSIT PAID"), `−${dinero(d.dep)}`]] : []), ...(seCobra ? [[E2("SE COBRA A TU TARJETA", "CHARGED TO YOUR CARD"), dinero(seCobra)]] : []), ...(enLocal || !seCobra ? [[E2("LE PAGAS AL NEGOCIO", "YOU PAY THE BUSINESS"), dinero(enLocal)]] : []),
               [E2("GARANTÍA", "WARRANTY"), garantia ?? E2("Pregunta al recoger", "Ask at pickup")]].map(([k, v]) => (
               <div key={k} className="grid grid-cols-[118px_minmax(0,1fr)] gap-2.5 border-t border-ink/[.06] py-[9px]"><span className="font-mono text-[9.5px] font-bold leading-[1.6] tracking-[0.12em] text-ink/60">{k}</span><span className="text-pretty text-[13px] font-semibold leading-[1.45]">{v}</span></div>))}
           </div>
@@ -160,8 +160,7 @@ export function EstimadoCliente({ c, es, pago, aviso }: { c: CitaVista; es: bool
             {[...(base ? [[auto ? E2("Diagnóstico o servicio", "Diagnosis or service") : E2("Visita o servicio", "Visit or service"), dinero(base)]] : []),
               ...[...(est?.lineas ?? []), ...e.extras].filter((l) => l.dec === "ok").map((l) => [nm(l.t), dinero(l.final ?? l.tot)]),
               ...(d.credito ? [[auto ? E2("Se descuenta el diagnóstico", "Diagnosis credited") : E2("La visita se descuenta", "Visit credited"), `−${dinero(d.credito)}`]] : []),
-              ...(d.dep || d.vuelve ? [[E2("Depósito pagado al reservar", "Deposit paid at booking"), `−${dinero(d.dep + d.volvio)}`]] : []),
-              ...(d.vuelve ? [[d.volvio >= d.vuelve ? E2("Volvió a tu tarjeta", "Back on your card") : E2("Vuelve a tu tarjeta", "Goes back to your card"), dinero(d.vuelve)]] : [])].map(([k, v], i) => (
+              ...(d.dep ? [[E2("Depósito pagado al reservar", "Deposit paid at booking"), `−${dinero(d.dep)}`]] : [])].map(([k, v], i) => (
               <div key={`${k}${i}`} className="flex gap-2.5"><span className="min-w-0 flex-1 text-[12.5px] font-semibold leading-[1.45] text-ink/65">{k}</span><span className="text-[13px] font-bold">{v}</span></div>))}
           </div>
           <div className="mt-3 flex items-baseline gap-2.5 border-t border-ink/[.08] pt-3">

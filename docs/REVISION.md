@@ -7,11 +7,6 @@ Cuentas de prueba: vecino Marisol (570) 555-0122 · dueño de Sabor Dominicano P
 
 Marca cada punto: ✅ bien · ✏️ cambiar (con lo que quieras) · ❓ duda.
 
-## 23 dic · Hogar H-1a: por medida, por hora, y lo que sobra del depósito vuelve (sin servir todavía)
-Plan `docs/diseno/plan/hogar-1a.md` (decisiones DR y DS). Migraciones 0587, 0588 y 0589. **Comparado:** Thumbtack (decir cuánto mide antes de ver el precio), Housecall Pro (cantidad × precio, con mínimo) y Angi (precio a la vista solo si el tamaño está dicho).
-**Qué mirar:** (1) un servicio por pie²: «¿Cuánto mide?», la cuenta y el mínimo del negocio; (2) «No sé la medida»: se reserva con el mínimo y el negocio no puede marcar «Terminé» sin mandar el precio; (3) un servicio por hora: las horas, la cuenta y el tiempo apartado; (4) una visita terminada en la que se aprobó menos que el depósito: «Volvió a tu tarjeta»; (5) panel del plomero, en el depósito: qué pasa si no se aprueba nada y cómo cobrar la ida.
-**Decidido mientras tanto (se puede volver atrás):** la sobra la anota la base al cerrar, así cuenta también lo que cierre la versión anterior; las citas ya cerradas no se recalculan; una visita «Lista» en casa del cliente se cierra sola a las 48 horas (el carro que espera en el taller, no); si sigue «Trabajando», se le pregunta al negocio una vez; con una devolución en camino, una disputa o una Ayuda abierta, espera; una devolución que el banco rechazó la revisa una persona.
-
 ## 23 dic · Citas: cuando algo no sale como estaba (B, «salidas»; sin servir todavía)
 **Qué hace:** «No llegó» y «No me atendieron» del cliente, el negocio pasa, propone otra hora o cancela, rebaja acordada a media cita, y las citas que nadie marcó se cierran a las 48 horas.
 **Revisión de dos miradas (otro modelo, 23 dic):** sin cobros ni devoluciones dobles, y sin acceso entre cuentas. Arreglado lo encontrado: cambiar la hora tarde ya no salta la regla de cancelar tarde; reponer la visita de un plan ya no puede frenar la cancelación; una visita de repuesto no la quita una pausa del plan; el equipo puede resolver una cita con el depósito retenido; topes a los avisos y más cuidado con el motivo en Profesionales.

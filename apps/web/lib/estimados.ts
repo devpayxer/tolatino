@@ -25,7 +25,6 @@ const no = (es: string, en: string, x: { tarjeta?: boolean } = {}): { ok: false;
 const NUM = /^C-\d{1,10}$/;
 import { usd as money } from "./dinero-comun";
 import { aplicarRebaja, devolverRebaja } from "./ayuda-acuerdo";
-import { devolverSobra } from "./deposito-sobra";
 import { puedeCobrarNuevo, textoParte } from "./partes-vivas";
 const ev = (c: Q, op: string, kind: string, actor: "user" | "member" | "system", actorId: string | null, note?: Bi) =>
   c.query(`insert into operation_events (operation_id, kind, actor, actor_id, note) values ($1::bigint, $2, $3, $4, $5::jsonb)`, [op, kind, actor, actorId, note ? JSON.stringify(note) : null]);
@@ -42,9 +41,9 @@ async function tarjetaDe(negocio: string): Promise<{ on: boolean; cuenta: string
 const EST_K: Record<string, string[]> = { auto: ["diag", "desde", "cotiza"], hogar: ["visita", "pres", "hora", "area"] };
 export const conEstimado = (rubro: string | null | undefined, k: string | null | undefined) => !!rubro && !!k && (EST_K[rubro] ?? []).includes(k);
 
-type Op = { id: string; numero: string; biz: string; city: string; cat: string; uid: string; status: string; detail: string | null; det: { rubro?: string; svcId?: string; emer?: unknown; k?: string; adds?: { cents?: number }[] } | null; sub: number; sobra: number | null; k: string | null };
+type Op = { id: string; numero: string; biz: string; city: string; cat: string; uid: string; status: string; detail: string | null; det: { rubro?: string; svcId?: string; emer?: unknown; k?: string; adds?: { cents?: number }[] } | null; sub: number; k: string | null };
 const SEL = `select o.id::text, o.number as numero, o.business_id as biz, o.city_id as city, b.category_id as cat, o.user_id::text as uid, o.status, o.status_detail as detail, o.details as det,
-                    o.subtotal_cents as sub, o.surplus_cents as sobra, i.svc_kind as k
+                    o.subtotal_cents as sub, i.svc_kind as k
                from operations o join businesses b on b.id = o.business_id left join items i on i.id = entero_o_nulo(o.details->>'svcId')
               where o.kind = 'appointment'`;
 
@@ -69,8 +68,6 @@ export type DineroCita = {
   tarjeta: boolean;          // el negocio cobra con tarjeta en la app (si no, todo se paga en el local)
   base: number; credito: number; aprobado: number; final: number; dep: number;
   objetivo: number;          // lo aprobado que falta pagar (base + aprobado − crédito − depósito)
-  vuelve: number;            // 23 dic (DS) · Auto y Hogar: lo que vuelve a la tarjeta por haber pagado de más (abierta, lo que volvería al cerrar así)
-  volvio: number;            // de eso, lo que ya salió (devoluciones hechas de la sobra y de la rebaja)
   rebaja: number;            // 22 dic (S4) · lo acordado en la Ayuda a media cita: «final» ya viene rebajado
   retenido: number; cobrado: number; liberado: number; local: number; pagos: PagoCita[];
   cierre: { tarjeta: number; local: number }; // al cerrar: lo que se cobra de lo retenido y lo que se le paga al negocio en persona
@@ -108,9 +105,8 @@ async function dineroDe(c: Q, o: Op, r: { base: number; credit: number }, L: Lin
        from payments where operation_id = $1::bigint order by created_at, id`, [o.id])).rows;
   const ap = L.filter((l) => l.dec === "ok"), regulares = ap.filter((l) => !l.extra);
   const credito = regulares.length ? r.credit : 0;
-  // DS (23 dic) · En Auto y Hogar el total es lo aprobado, aunque sea menos que el depósito: la diferencia vuelve (lib/deposito-sobra.ts). En lo demás, nunca menos que el depósito
-  // cobrado. El mismo piso que cita_total_final (0587).
-  const oficio = ["auto", "hogar"].includes(o.det?.rubro ?? ""), piso = oficio ? 0 : Number((await c.query<{ n: number | null }>(`select cita_deposito($1::bigint) as n`, [o.id])).rows[0]?.n ?? 0);
+  // Nunca menos que el depósito cobrado: el mismo piso que cita_total_final (0582).
+  const piso = Number((await c.query<{ n: number | null }>(`select cita_deposito($1::bigint) as n`, [o.id])).rows[0]?.n ?? 0);
   const aprobado = ap.reduce((n, l) => n + l.tot, 0), final = Math.max(piso, r.base - credito + ap.reduce((n, l) => n + (l.final ?? l.tot), 0));
   // 22 dic (S4) · La rebaja acordada en la Ayuda se resta después del piso, como en cita_total_final (0584): si el depósito ya la pasa, la diferencia se devuelve al cerrar.
   const rebaja = Number((await c.query<{ n: number }>(`select coalesce(sum(agreed_cents), 0)::int as n from help_requests where operation_id = $1::bigint and agreed_state in ('agreed', 'applied')`, [o.id])).rows[0]?.n ?? 0), neto = Math.max(0, final - rebaja);
@@ -124,16 +120,7 @@ async function dineroDe(c: Q, o: Op, r: { base: number; credit: number }, L: Lin
   // Cerrada: la cuenta de cita_en_persona (0582), la misma que leen el cliente, el panel y el Super Admin.
   const local = o.status === "done" ? Number((await c.query<{ n: number | null }>(`select cita_en_persona($1::bigint) as n`, [o.id])).rows[0]?.n ?? 0) : Math.max(0, objetivo - rebaja - retenido - cobrado);
   const falta = Math.max(0, neto - dep - cobrado), enTarjeta = Math.min(falta, vivos.filter((p) => p.st === "held" && !p.vieja).reduce((n, p) => n + (p.held ?? p.amount), 0));
-  // Lo que vuelve a la tarjeta por haber pagado de más. Abierta: lo que volvería si se cerrara así. Cerrada: lo que quedó anotado al cerrar, con la parte de la rebaja.
-  // Una cancelada o vencida sigue su propia regla (el depósito puede quedarse con el negocio): aquí no promete nada. Con la disputa perdida, el banco ya lo devolvió: solo lo que salió.
-  const cerrada = oficio && o.status === "done" && o.detail === "done";
-  const v = cerrada ? (await c.query<{ due: number; volvio: number; perdida: boolean }>(
-    `select coalesce((select sum(h.agreed_due_cents) from help_requests h where h.operation_id = $1::bigint and h.agreed_state = 'applied'), 0)::int as due,
-            coalesce((select sum(r.amount_cents) from refunds r join payments p on p.id = r.payment_id where p.operation_id = $1::bigint and r.status = 'done'
-              and (r.idem_key like 'dsb-' || $1::text || '-p%' or exists (select 1 from help_requests h where h.operation_id = $1::bigint and r.idem_key like 'ayr-' || h.id::text || '-p%'))), 0)::int as volvio,
-            exists (select 1 from disputes d join payments p on p.id = d.payment_id where p.operation_id = $1::bigint and d.status = 'lost') as perdida`, [o.id])).rows[0]! : null;
-  const volvio = v?.volvio ?? 0, vuelve = v ? (v.perdida ? volvio : (o.sobra ?? 0) + v.due) : oficio && ["pending", "change_proposed", "confirmed"].includes(o.status) ? Math.max(0, dep + cobrado - neto) : 0;
-  return { tarjeta, base: r.base, credito, aprobado, final: neto, rebaja, vuelve, volvio, dep, objetivo, retenido, cobrado, liberado, local, cierre: { tarjeta: enTarjeta, local: falta - enTarjeta },
+  return { tarjeta, base: r.base, credito, aprobado, final: neto, rebaja, dep, objetivo, retenido, cobrado, liberado, local, cierre: { tarjeta: enTarjeta, local: falta - enTarjeta },
     pagos: P.map((p) => ({ kind: p.kind, seq: p.seq, st: p.st, retenido: p.held ?? p.amount, cobrado: ["captured", "partially_refunded", "refunded"].includes(p.st) ? p.amount : 0, tarjeta: p.l4 ? `${p.brand ?? ""} ·· ${p.l4}` : null })) };
 }
 
@@ -416,13 +403,9 @@ export async function planLiquidar(c: PoolClient, opId: string, actor: "user" | 
   let resto = Math.max(0, d.final - d.dep);
   for (const p of P) { const t = Math.min(resto, p.held); resto -= t; await c.query(`update payments set capture_target_cents = $2, updated_at = now() where id = $1::bigint`, [p.id, t]); }
   await aplicarRebaja(c, opId); // 22 dic (S4) · lo acordado en la Ayuda queda aplicado aquí, una vez: d.final ya viene rebajado
-  // La sobra la anotó la base al cerrar (0587); d.vuelve la trae junto con la parte de la rebaja, que ya tiene su línea.
-  const sobra = Number((await c.query<{ n: number | null }>(`select surplus_cents as n from operations where id = $1::bigint`, [opId])).rows[0]?.n ?? 0);
-  if (!st.estimado && !st.extras.length && !sobra) return;
+  if (!st.estimado && !st.extras.length) return;
   const tarj = Math.max(0, d.final - d.dep) - resto;
-  await ev(c, opId, "settled", actor, actorId, sobra > 0
-    ? { es: `Lo final: ${money(d.final)} · vuelven ${money(sobra)} a la tarjeta: es lo que sobró del depósito`, en: `Final: ${money(d.final)} · ${money(sobra)} goes back to the card: what was left of the deposit` }
-    : tarj > 0
+  await ev(c, opId, "settled", actor, actorId, tarj > 0
     ? { es: `Lo final: ${money(d.final)} · en tarjeta ${money(tarj)}${resto ? ` · en el local ${money(resto)}` : ""}`, en: `Final: ${money(d.final)} · on card ${money(tarj)}${resto ? ` · in person ${money(resto)}` : ""}` }
     : { es: `Lo final: ${money(d.final)} · se paga en el local${d.dep ? ` (menos el depósito de ${money(d.dep)})` : ""}`, en: `Final: ${money(d.final)} · paid in person${d.dep ? ` (minus the ${money(d.dep)} deposit)` : ""}` });
 }
@@ -430,8 +413,6 @@ export async function planLiquidar(c: PoolClient, opId: string, actor: "user" | 
 export async function cobrarLiquidacion(opId: string): Promise<void> {
   // 22 dic (S4) · Lo que la rebaja acordada pasa de lo que faltaba por cobrar vuelve de lo ya pagado. Un error aquí no detiene los cobros: lo termina barrerRebajas.
   await devolverRebaja(opId).catch((e) => { console.error(`[ayuda] rebaja de la operación ${opId}: ${String((e as Error)?.message ?? e).slice(0, 200)}`); });
-  // DS (23 dic) · Lo que sobró del depósito vuelve aquí, después de la rebaja. Lo que no salga lo termina barrerSobras.
-  await devolverSobra(opId).catch((e) => { console.error(`[depósito] sobra de la operación ${opId}: ${String((e as Error)?.message ?? e).slice(0, 200)}`); });
   const P = (await qAcceso<{ id: string; pi: string; held: number; t: number; num: string; uid: string; biz: string; city: string }>({ sistema: "estimados" }, 
     `select p.id::text, p.stripe_payment_intent as pi, p.held_cents as held, p.capture_target_cents as t, o.number as num, p.user_id::text as uid, p.business_id as biz, p.city_id as city from payments p join operations o on o.id = p.operation_id
       where p.operation_id = $1::bigint and p.kind in ('estimate', 'extra') and p.status = 'held' and p.capture_target_cents is not null`, [opId])).rows;

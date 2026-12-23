@@ -28,7 +28,6 @@ export type ResC = { ok: true; numero?: string; soltada?: SoltadaVista } | { ok:
 const no = (es: string, en: string): ResC => ({ ok: false, msg: { es, en } });
 const NUM = /^C-\d{1,10}$/;
 import { usd as money } from "./dinero-comun";
-import { sinMedida } from "./oficios-texto";
 import { enteroONulo } from "./llave-sql";
 export type Op = {
   id: string; number: string; status: string; detail: string | null; biz: string; uid: string; mid: string | null; ymd: string; hm: string; dur: number; buf: number; tz: string;
@@ -381,10 +380,7 @@ export async function citaPaso(negocio: string, numero: string, paso: PasoCita, 
         if (rubro === "auto") despues = async () => { await avisarCliente(numero, "cita_trabajando", {}, { unaVez: `cita_trabajando:${o.id}` }); };
         return { ok: true };
       }
-      if (paso === "listo") { if (!["in", "work"].includes(d)) return ya;
-        // H-1a · Reservada sin decir la medida o las horas: el cliente solo vio el mínimo. Sin un estimado contestado no hay precio que cerrar.
-        if (sinMedida(o.det) && !(await c.query(`select 1 from estimates where operation_id = $1::bigint and status = 'answered'`, [o.id])).rowCount) return no("Primero manda el estimado: tu cliente reservó sin saber la medida.", "Send the estimate first: your customer booked without knowing the size.");
-        await pasa("ready", "ready"); despues = async () => { await avisarCliente(numero, autoDom ? "cita_listo_dom" : rubro === "auto" ? "cita_listo_auto" : "cita_listo"); }; return { ok: true }; }
+      if (paso === "listo") { if (!["in", "work"].includes(d)) return ya; await pasa("ready", "ready"); despues = async () => { await avisarCliente(numero, autoDom ? "cita_listo_dom" : rubro === "auto" ? "cita_listo_auto" : "cita_listo"); }; return { ok: true }; }
       if (paso === "entregado") {
         const falta = d === "ready" ? await depositoPendiente(c, o.id) : null;
         if (falta) return { ok: false, msg: falta };

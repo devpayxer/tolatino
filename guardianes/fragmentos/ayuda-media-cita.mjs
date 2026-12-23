@@ -30,12 +30,12 @@ export function ayudaMediaCitaSinDevolver({ existsSync, falla, sinComent, archiv
   if (!/h\.agreed_state = 'agreed' and o\.status = 'done' and o\.status_detail = 'done'/.test(ap) || !/least\(h\.agreed_cents, greatest\(0,/.test(ap)) falla(G, R, 0, "aplicarRebaja: una vez, con la cita ya cerrada, y nunca más que lo acordado");
   if (!/Math\.min\(h\.due, h\.ya \+ Math\.max\(0, h\.libre\)\)/.test(dv) || !/idem: `ayr-\$\{h\.id\}`/.test(dv) || !/devolverOperacion\(/.test(dv)) falla(G, R, 0, "devolverRebaja: por devolverOperacion, con la llave de la solicitud y nunca más de lo que queda cobrado");
   // (3)
-  if (!orden(fn(E, "planLiquidar"), "await aplicarRebaja(c, opId);", "if (!st.estimado && !st.extras.length && !sobra) return;")) falla(G, E, 0, "planLiquidar aplica la rebaja acordada, también sin estimado");
+  if (!orden(fn(E, "planLiquidar"), "await aplicarRebaja(c, opId);", "if (!st.estimado && !st.extras.length) return;")) falla(G, E, 0, "planLiquidar aplica la rebaja acordada, también sin estimado");
   if (!orden(fn(E, "cobrarLiquidacion"), "await devolverRebaja(opId)", ".length) return")) falla(G, E, 0, "cobrarLiquidacion devuelve la diferencia de la rebaja aunque no quede nada por cobrar");
   if (!/neto = Math\.max\(0, final - rebaja\)/.test(t[E]) || !/Math\.max\(0, neto - dep - cobrado\)/.test(t[E])) falla(G, E, 0, "lo que se cobra al cerrar trae restada la rebaja");
   // (4) la última definición de cita_total_final
   const ult = archivos.filter((x) => /^packages\/db\/migrations\/\d{4}_.*\.sql$/.test(x) && existsSync(x) && /create or replace function cita_total_final\(/.test(readFileSync(x, "utf8"))).sort().at(-1) ?? M, q = readFileSync(ult, "utf8").replace(/--[^\n]*/g, "");
-  if (!/greatest\([\s\S]*?cita_deposito\(o\.id\) end\)/.test(q) || !/agreed_state in \('agreed', 'applied'\)/.test(q)) falla(G, ult, 0, "cita_total_final: conserva el piso del depósito (menos en Auto y Hogar, decisión DS: loQueSobraVuelve) y resta la rebaja acordada");
+  if (!/greatest\([\s\S]*?cita_deposito\(o\.id\)\)/.test(q) || !/agreed_state in \('agreed', 'applied'\)/.test(q)) falla(G, ult, 0, "cita_total_final: conserva el piso del depósito y resta la rebaja acordada");
   if (!/operations_acuerdo_cancela/.test(readFileSync(M, "utf8"))) falla(G, M, 0, "una cita que se cancela o no se da cancela lo acordado");
   // (5)
   const ca = fn(N, "cancelarNoAtendida");
