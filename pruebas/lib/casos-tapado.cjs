@@ -49,9 +49,12 @@ const SI = [
   ['cta 123456789012', '789012'], ['cta. 123456789012', '789012'], ['acct 123456789012', '789012'], ['acct# 123456789012', '789012'], ['a/c 123456789012', '789012'], ['IBAN ES9121000418450200051332', '51332'], ['IBAN ES91 2100 0418 4502 0005 1332', '1332'],
   ['CLABE 032180000118359719', '359719'], ['mi clabe es 032 180 00011835971 9', '35971'], ['ruta 021-000-021', '021'], ['mi cuenta es la 5705550199 en el banco', '5705550199'], ['licencia de conducir 12345678', '12345678'], ["driver's license 12345678", '12345678'],
   ['pasaporte 123456789', '123456789'], ['my passport number is C12345678', '12345678'],
+  // Los ejemplos de Catálogo
+  ["my password's Gato1234", "Gato1234"], ["my password’s Gato1234", "Gato1234"], ["tu código de verificación de To'Latino es 482913", "482913"], ["el código que me llegó 482913", "482913"], ["la contraseña de mi correo es Gato1234", "Gato1234"], ["A#123456789", "123456789"], ["my ssn is 123.45.6789", "6789"], ["code 4 8 2 9 1 3", "9 1"], ["pwd Gato1234", "Gato1234"],
 ];
 
 const NO = [
+  "my password's wrong", "pedido P-48213 de $1234", "orden 482913", "son $123-45 dólares", "cita del 12-15-2026", "ZIP 18201 y pedido 123456",
   'Mi teléfono nuevo es 570-555-0199', '5705550199', '(570) 555-0199', '570 555 0199', '570.555.0199', '+1 570 555 0199', '1-570-555-0199', 'llámame al 5705550199 o al 570-555-0198', 'LLAMA A 5705550199', 'LLAMAR A 570 555 0199',
   'my phone is 5705550199, thanks', '+51 987654321', '+593 987 654 321', 'mi teléfono en Perú es 987654321', 'cambié de número: antes 570-555-0199 y ahora 272-555-0142', '570-555-0199 570-555-0142', 'el código que pido no llega al 570-555-0199',
   'no me llega el código al 5705550199', 'I never got the code at (570) 555-0199', 'perdí el acceso a mi cuenta, mi teléfono es 570-555-0199', 'mi cuenta no abre, llámenme al 5705550199',

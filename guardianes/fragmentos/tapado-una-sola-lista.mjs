@@ -9,7 +9,7 @@ import { resolve } from "node:path";
 const G = "tapadoUnaSolaLista";
 export const NOMBRE = G;
 const C = "pruebas/lib/casos-tapado.cjs", T = "apps/web/lib/compa/tapar.ts", P = "pruebas/e2e/tapar-formas.cjs", MD = "packages/db/migrations";
-const MIN_SI = 185, MIN_NO = 140;
+const MIN_SI = 200, MIN_NO = 162;
 export function tapadoUnaSolaLista({ falla }) {
   const mal = (f, m) => falla(G, f, 0, m);
   for (const f of [C, T, P]) if (!existsSync(f)) return mal(f, "falta una parte del tapado (la lista, tapar() o su prueba)");

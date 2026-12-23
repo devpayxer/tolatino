@@ -92,7 +92,7 @@ begin
        or l like any (array['%use %','%usa %','%enter %','%ingresa %','%escribe %','%type %']) and t ~* '\m(use|usa|enter|ingresa|escribe|type) [0-9]{4,8} (to|para) (log|sign|entrar|verif|acceder|iniciar|continue)' then return true; end if;
     -- Contraseñas con cifras
     if l like any (array['%contra%','%pass%','%pwd%','%pswd%','%pw%','%clave%']) and (y ~* '(contrase[ñn]as?|\mpasswords?|\mpasscode|\mpasswd|\mpwd|\mpswd|\mclave|(?<!(boarding|press|day|bus|season|ski) )\mpass|\mpw|\mcontra)\M[^.,;:\n0-9\[¦]{0,40}(\m(es|is|era|was)\M|[:=→])[ \n"“(]{0,3}[^ \n\[]{0,30}[0-9][^ \n]*' and y ~* '(\m(es|is|era|was)\M|[:=→])[ \n"“(]{0,3}(?=[^ \n]*[a-zñ])(?=[^ \n]*[0-9])[^ \n\[]{4,}'
-       or y ~* '(contrase[ñn]a|\mpassword|\mpwd|\mpswd|\mclave)\M[ \n(→]{1,3}(?=[^ \n]*[a-zñ])(?=[^ \n]*[0-9])[^ \n\[]{4,}' or y ~* '(^| )(?=[^ \n]*[a-zñ])(?=[^ \n]*[0-9])[^ \n\[\]]{5,40} ((es|is|como|as) )?((mi|la|my|the) )?(contrase[ñn]a|password)\M'
+       or y ~* '(contrase[ñn]a|\mpassword|\mpwd|\mpswd|\mclave)\M([''’]s)?[ \n(→]{1,3}(?=[^ \n]*[a-zñ])(?=[^ \n]*[0-9])[^ \n\[]{4,}' or y ~* '(^| )(?=[^ \n]*[a-zñ])(?=[^ \n]*[0-9])[^ \n\[\]]{5,40} ((es|is|como|as) )?((mi|la|my|the) )?(contrase[ñn]a|password)\M'
        or y ~* '(contrase[ñn]a|\mpassword|\mclave)\M (es|is|era|was) ["“]?(mi|my|el|la|the|un|una|a)( [a-zñáéíóú]{2,20}){1,4} ?[0-9]{1,8}') then return true; end if;
   end if;
 

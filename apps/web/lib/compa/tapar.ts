@@ -228,7 +228,7 @@ const OTRAS: [RegExp, (m: string, ...g: string[]) => string][] = [
   [/((?<!\p{L})(?:passphrase|frase\s+(?:secreta|de\s+paso))\s{0,2}(?:es|is|:|=)\s{0,3})[^\n.,;]{3,80}/giu, (_m, a: string) => a + TAPADO],
   [re(String.raw`((?<!\p{L})(?:contrase[ñn]a|password|clave)\s{1,3}(?:es|is|era|was)\s{1,3})(?:mi|my|el|la|the|un|una|a)(?:\s\p{L}{2,20}){1,4}\s?\d{1,8}(?![\p{L}\d])`, "giu"), (_m, a: string) => a + TAPADO],
   [re(String.raw`((?<!\p{L})contrase[ñn]as?\s{0,2}(?:son|es|:)\s{0,3})${CON_CIFRA}[^\s,]{3,40}(\s{0,2}(?:y|,|o)\s{0,2})${CON_CIFRA}[^\s,]{3,40}`, "giu"), (_m, a: string, y: string) => a + TAPADO + y + TAPADO],
-  [re(String.raw`((?<!\p{L})(?:${APODO})(?!\p{L})\s{0,3}(?:(?:es|is|era|was)\s|:|=|→|->|-)?\s{0,3})(?!\[)${CON_CIFRA}(?=[^\s]*\p{L})[^\s,;]{4,80}`, "giu"), (_m, a: string) => a + TAPADO],
+  [re(String.raw`((?<!\p{L})(?:${APODO})(?!\p{L})(?:['’]s)?\s{0,3}(?:(?:es|is|era|was)\s|:|=|→|->|-)?\s{0,3})(?!\[)${CON_CIFRA}(?=[^\s]*\p{L})[^\s,;]{4,80}`, "giu"), (_m, a: string) => a + TAPADO],
   [re(String.raw`(?<!\S)(?=[^\s]*\d)(?=[^\s]*\p{L})[^\s\[\]]{5,40}(\s{1,3}(?:(?:como|as)\s{1,3}(?:(?:mi|la|my|the)\s{1,3})?)?(?:contrase[ñn]a|password)(?!\p{L}))`, "giu"), (_m, b: string) => TAPADO + b],
   // Código de la tarjeta
   [/((?<!\p{L})(?:ccv|cid)\s{0,2}(?:es|is|:|#)?\s{0,3}|c[oó]digo\s+de\s+(?:la|mi)\s+tarjeta[^\d\n]{0,12}|exp\.?\s{0,2}\d{1,2}\/\d{2,4}[\s,]{1,3}\p{L}{2,9}\.?\s{1,3})\d{3,4}(?!\d)/giu, (_m, a: string) => a + TAPADO],
