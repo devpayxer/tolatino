@@ -57,7 +57,7 @@ async function hastaD1(p, tel, cat, subs, nombre) {
   }
   if (await p.locator('[data-screen-label^="ONB-NEG-C1"]').count()) await seguir(p);
   await p.locator('[data-screen-label^="ONB-NEG-D1"]').first().waitFor({ timeout: 20000 });
-  await p.getByText('PRECIO DESPUÉS').first().waitFor({ timeout: 15000 });
+  await p.getByText('PON EL PRECIO DESPUÉS').first().waitFor({ timeout: 15000 });
 }
 // De D1 a F1 con fotos (sin publicar).
 async function hastaF1(p) {

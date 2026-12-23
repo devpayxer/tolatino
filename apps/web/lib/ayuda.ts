@@ -5,7 +5,6 @@ import { NO_ENTREGA_SQL } from "./encargo-no-entregado-comun";
 import { FRANJA_MIN } from "./encargos-comun";
 import { horasTxt } from "./plazo-txt";
 import { COLA_AYUDA_SQL } from "./colas";
-import { CITA_SIN_EMPEZAR } from "./ayuda-etapa";
 import { db, tx, txAuditada, type AlGuardar } from "./db";
 import { FOTO_AYUDA_SQL } from "./ayuda-cita";
 import { FOTO_AYUDA_NEGOCIO } from "./fotos-privadas";
@@ -26,7 +25,7 @@ export type Ayuda = { id: string; number: string; reason: Motivo; items: ItemAyu
   foto?: string | null; // P-2b · la foto privada de lo que llegó mal en un encargo (la ruta con permiso decide otra vez quién la abre)
   encargo: boolean }; // P-2b · de un encargo con fecha: se devuelve o se acuerda, nunca «Reponer sin costo» (la pantalla no lo ofrece y el servidor lo niega)
 const COLS = `h.id::text, h.number, h.reason, h.items, h.wants, h.body, h.status, h.reply, ${ISO("h.reply_at")} as "replyAt", h.resolution, ${ISO("h.resolved_at")} as "resolvedAt", ${ISO("h.created_at")} as at,
-  ${ISO(`coalesce(h.widened_at, h.created_at) + make_interval(hours => ${cfgSql("ayuda_negocio_h")})`)} as vence, coalesce(h.escalated_by = 'user', false) as "porUsuario", ${cfgSql("ayuda_negocio_h")} as "plazoH",
+  ${ISO(`h.created_at + make_interval(hours => ${cfgSql("ayuda_negocio_h")})`)} as vence, coalesce(h.escalated_by = 'user', false) as "porUsuario", ${cfgSql("ayuda_negocio_h")} as "plazoH",
   exists (select 1 from operation_encargos ee where ee.operation_id = h.operation_id) as encargo`;
 // Una función: ayuda-cita también importa este archivo, y su constante se lee al consultar, no al cargar.
 const FOTO = () => `(select ${FOTO_AYUDA_SQL} from media m where m.owner_kind = 'help' and m.owner_id = h.id::text and m.private and m.status = 'visible' and m.purged_at is null order by m.sort, m.id limit 1)`;
@@ -42,15 +41,12 @@ export const MOTIVOS_NO_ENTREGADO: readonly string[] = ["nollego", "pago", "otro
 
 /* Pasa a To'Latino lo que el negocio no respondió a tiempo (ayuda_negocio_h; barato: índice parcial de las abiertas). */
 export async function escalarVencidas() {
-  // 22 dic (S4) · Desde que se pidió o se amplió. «No me atendieron» con la cita sin empezar no escala: al vencer se cancela y se devuelve (lib/citas-no-atendida.ts).
-  const vencida = `status = 'open' and coalesce(widened_at, created_at) <= now() - make_interval(hours => ${cfgSql("ayuda_negocio_h")})
-        and not (reason = 'noatendio' and exists (select 1 from operations o where o.id = help_requests.operation_id and ${CITA_SIN_EMPEZAR}))`;
-  const hay = await db().query(`select 1 from help_requests where ${vencida} limit 1`);
+  const hay = await db().query(`select 1 from help_requests where status = 'open' and created_at <= now() - make_interval(hours => ${cfgSql("ayuda_negocio_h")}) limit 1`);
   if (!hay.rowCount) return;
   await tx(async (c) => {
     const L = (await c.query<{ id: string; business_id: string; city_id: string }>(
       `update help_requests set status = 'escalated', escalated_at = now(), escalated_by = 'system', updated_at = now()
-        where ${vencida} returning id::text, business_id, city_id`)).rows;
+        where status = 'open' and created_at <= now() - make_interval(hours => ${cfgSql("ayuda_negocio_h")}) returning id::text, business_id, city_id`)).rows;
     for (const h of L) await c.query(`insert into queue_items (queue, subject_kind, subject_id, business_id, city_id, priority) select ${COLA_AYUDA_SQL}, 'help_request', $1, $2, $3, 'normal' on conflict do nothing`, [h.id, h.business_id, h.city_id]);
   });
 }

@@ -56,7 +56,7 @@ export async function contextoVecino(userId: string, lang: Lang): Promise<Contex
     const ref = `op${i + 1}`;
     const cancelableGratis = (KINDS_CANCELABLES as readonly string[]).includes(o.kind) && o.status === "pending" && !o.detail && (o.pago == null || o.pago === "held");
     refs.set(ref, { id: o.id, numero: o.number, kind: o.kind, status: o.status, detail: o.detail, pago: o.pago, negocio: o.negocio, negocioId: o.nid, cancelableGratis });
-    return { ref, numero: o.number, tipo: (TIPO(es)[o.kind] ?? o.kind), negocio: tapar(o.negocio).texto, estado: o.status === "expired" && o.detail === "sinmarcar" ? dosIdiomas(es, "cerrada: el negocio no marcó cómo terminó", "closed: the business did not mark how it ended") : (ESTADO(es)[o.status] ?? o.status),
+    return { ref, numero: o.number, tipo: (TIPO(es)[o.kind] ?? o.kind), negocio: tapar(o.negocio).texto, estado: (ESTADO(es)[o.status] ?? o.status),
       cuando: o.cuando, total: o.total > 0 ? `${o.desde ? (es ? "desde " : "from ") : ""}${usd(o.total)}` : null, cancelable_gratis: cancelableGratis };
   });
   const datos = { persona: { nombre: tapar(p?.nombre ?? "").texto || null, idioma: lang, ciudad: p?.ciudad_nombre ?? null }, operaciones: ops };

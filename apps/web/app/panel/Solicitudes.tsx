@@ -200,9 +200,7 @@ export function hoyRespondidas(c: Ctx): Bloque[] {
     t: `${x.mode === "pz" ? E2("Pieza", "Part") : x.mode === "tr" ? E2("Traslado", "Transport") : x.mode === "pq" ? E2("Presupuesto", "Quote") : E2("Pre-estimado", "Pre-estimate")} #${x.numero}`,
     // Precio o rango a la derecha (corto); condición, garantía y días en el renglón de abajo, que sí baja de línea.
     s: [x.quien, es ? x.svc.es : x.svc.en || x.svc.es, es ? x.at.es : x.at.en, ...partesReply(c, x.st, x.reply).slice(1)].filter(Boolean).join(" · "), r: partesReply(c, x.st, x.reply)[0],
-    chev: true,
-    // 23 dic · En teléfono, el precio y la etiqueta van en su renglón, debajo: a la derecha le quitaban el ancho al título y lo partían a media palabra.
-    ...(c.desk ? { tag: etiqueta(x), tone: x.estado === "elegida" ? "signal" : "neutral" } : { r: undefined, m: [partesReply(c, x.st, x.reply)[0], etiqueta(x)].filter(Boolean).join(" · "), mFg: x.estado === "elegida" ? "var(--tl-open-text)" : undefined }), onClick: () => c.det(`sol:${x.numero}`) })) }];
+    tag: etiqueta(x), tone: x.estado === "elegida" ? "signal" : "neutral", chev: true, onClick: () => c.det(`sol:${x.numero}`) })) }];
   if (sigue) out.push({ type: "acts", items: [{ l: E2("Ver más", "Show more"), v: "secondary", icon: "plus", off: c.pending,
     onClick: () => c.run(() => solicitudesRespondidasMas(c.d.id, sigue), undefined, (r: { filas?: SolRespondida[]; sigue?: string | null }) => c.setUi({ respMas: [...filas.filter((z) => !R.filas.some((q) => q.numero === z.numero)), ...(r?.filas ?? [])], respSig: r?.sigue ?? null })) }] });
   return out;

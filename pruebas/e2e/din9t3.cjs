@@ -13,7 +13,6 @@
 // Uso: DATABASE_URL=… node pruebas/e2e/din9t3.cjs   (por defecto lee la de $PRUEBAS_SECRETOS, como las demás pruebas)
 const ENT = require('../lib/entorno.cjs');
 const { cargar, RAIZ } = require('../lib/ts-servidor.cjs');
-const REALES = require('../lib/ayuda-reales.cjs');
 const { completarPasarela } = require('../lib/pasarela-mentira.cjs');
 const { hoyCiudad } = require('../lib/hoy-ciudad.cjs');
 const crypto = require('crypto'), fs = require('fs'), path = require('path');
@@ -96,7 +95,7 @@ Object.assign(KS, K);
 Object.assign(DC, cargar('apps/web/lib/devolucion-consulta.ts', { './db': D, './cobros': cobros, './consulta-pasarela': K, './boletos-despues': BOS, './evt-liquidacion': LQ, './admin': { auditar: auditarStaff } }));
 const SU = cargar('apps/web/lib/suscripcion.ts', { './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': D }), './db': D, './pagos/pasarela': { pasarela: P, registrarAccion: async () => undefined }, './plan': { PRECIO_PRO: 30 }, './avisos': avisos,
   './correo/recibos': { reciboPro: async () => undefined }, './dinero-alertas': alertas, './consulta-pasarela': K });
-const AY = cargar('apps/web/lib/ayuda-cita.ts', { './ayuda-acuerdo': REALES.acuerdo(D, cobros), './ayuda-etapa': REALES.etapa(), './devolucion-cancelar': REALES.cancelar(), './config': { cfgSql: () => '24', valor: async () => 24 }, './plazo-txt': { horasTxt: () => '' }, './colas': { COLA_AYUDA_SQL: "'sop'" }, './db': D, './cobros': cobros,
+const AY = cargar('apps/web/lib/ayuda-cita.ts', { './config': { cfgSql: () => '24', valor: async () => 24 }, './plazo-txt': { horasTxt: () => '' }, './colas': { COLA_AYUDA_SQL: "'sop'" }, './db': D, './cobros': cobros,
   './ayuda': { escalarVencidas: async () => undefined }, './ayuda-estafa': { esEstafa: () => false, pausarPorAyuda: async () => undefined }, './avisos': avisos });
 
 const db = D.db();
@@ -359,7 +358,6 @@ async function liquidacion(biz, net, o = {}) {
       const p2 = (await q1(`insert into payments (operation_id, user_id, business_id, city_id, kind, method, stripe_payment_intent, amount_cents, fee_cents, status, captured_at) values ($1::bigint, $2, $3, 'hzl', 'estimate', 'card', $4, 1000, 100, 'captured', now()) returning id::text`,
         [c.op, XB.u, XB.b, pi2])).id;
       P.saldo.set(pi2, 1000);
-      await db.query(`update operations set status = 'done', done_at = now() where id = $1::bigint`, [c.op]); // 22 dic (S4): con la cita abierta la Ayuda ya no devuelve
       const h = (await q1(`insert into help_requests (number, operation_id, business_id, city_id, user_id, reason, wants, amount_cents, status) values ($1, $2::bigint, $3, 'hzl', $4, 'cobro', 'devolver', 3500, 'open') returning id::text`, [`H-${c.num}`, c.op, XB.b, XB.u])).id;
       return { ...c, p2, h };
     }

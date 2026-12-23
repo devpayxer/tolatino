@@ -28,6 +28,7 @@
     "apps/web/lib/categoria.ts": 5,
     "apps/web/lib/citas-flujo.ts": 2,
     "apps/web/lib/citas-panel.ts": 1,
+    "apps/web/lib/citas.ts": 1,
     "apps/web/lib/ciudad.ts": 2,
     "apps/web/lib/ciudades/aviso.ts": 1,
     "apps/web/lib/cms-admin.ts": 1,

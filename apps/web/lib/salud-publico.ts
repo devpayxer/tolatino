@@ -30,7 +30,7 @@ export async function saludPublico(negocio: string, userId: string | null): Prom
   const [S, I, G, H, C, segs] = await Promise.all([
     db().query<{ id: string; name: Bi }>(`select id::text, name from item_sections where business_id = $1 and module = 'svc' and removed_at is null order by sort, item_sections.id`, [negocio]),
     db().query<SvcPub>(
-      `select i.id::text, i.section_id::text as sec, i.name, ('{"es":"","en":""}'::jsonb || coalesce(i.descr, '{}')) as desc, i.price_cents as cents, i.is_free as gratis, coalesce(i.duration_min, 30) as dur,
+      `select i.id::text, i.section_id::text as sec, i.name, coalesce(i.descr, '{"es":"","en":""}'::jsonb) as desc, i.price_cents as cents, i.is_free as gratis, coalesce(i.duration_min, 30) as dur,
               coalesce(i.svc_kind, 'cons') as k, coalesce((i.svc_attrs->>'esc')::boolean, false) as esc, coalesce((i.svc_attrs->>'rem')::boolean, false) as rem,
               coalesce(i.svc_attrs->'no', '[]'::jsonb) as no, i.photos[1] as foto,
               coalesce((select array_agg(s.member_id::text) from staff_services s where s.item_id = i.id), '{}') as who

@@ -40,7 +40,7 @@ const ORIGEN = (E2: EF): Record<string, string> => ({
   form: E2("App · formulario", "App · form"), panel: E2("Panel del negocio", "Business panel"), compa: "El Compa",
   reporte_app: E2("App · Reportar un problema", "App · Report a problem"), correo: E2("Correo a Soporte", "Email to Support")
 });
-const OPST = (E2: EF): Record<string, string> => ({ pending: E2("pendiente", "pending"), change_proposed: E2("con un cambio propuesto", "with a proposed change"), confirmed: E2("confirmado", "confirmed"), declined: E2("no aceptado", "declined"), expired: E2("sin respuesta", "no response"), sinmarcar: E2("cerrada sin marcar", "closed unmarked"), cancelled: E2("cancelado", "canceled"), done: E2("terminado", "done") });
+const OPST = (E2: EF): Record<string, string> => ({ pending: E2("pendiente", "pending"), change_proposed: E2("con un cambio propuesto", "with a proposed change"), confirmed: E2("confirmado", "confirmed"), declined: E2("no aceptado", "declined"), expired: E2("sin respuesta", "no response"), cancelled: E2("cancelado", "canceled"), done: E2("terminado", "done") });
 const vence = (iso: string, E2: EF, en = false) => {
   const ms = new Date(iso).getTime() - Date.now();
   if (ms < 3 * 3_600_000) { const t = ms < 3_600_000 ? `${Math.max(1, Math.round(ms / 60000))} min` : `${Math.round(ms / 3_600_000)} h`; return E2(`vence en ${t}`, `due in ${t}`); }

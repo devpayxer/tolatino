@@ -245,7 +245,7 @@ async function enLaBase() {
       const p = await nueva(o), tel = telLibre();
       await hastaD1(p, B, tel, 'Hogar', ['Plomería'], `Plomeria CA7 ${tel.slice(-4)}`);
       const D1 = p.locator('[data-screen-label^="ONB-NEG-D1"]').first(), t = (await D1.innerText()).replace(/\s+/g, ' ');
-      ok(t.includes('PRECIO DESPUÉS') && t.includes('Reparación de fuga') && !/\$\s?\d/.test(t), `${d}: el alta enseña los sugeridos del catálogo y ningún precio de la lista vieja`);
+      ok(t.includes('PON EL PRECIO DESPUÉS') && t.includes('Reparación de fuga') && !/\$\s?\d/.test(t), `${d}: el alta enseña los sugeridos del catálogo y ningún precio de la lista vieja`);
       await cabe(p, `alta ${d}`); await foto(p, `on-${d}-3-alta`); await p.context().close();
     }
     ok(!err.length, `sin errores en las pantallas (${err.slice(0, 2).join(' | ')})`);

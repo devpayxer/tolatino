@@ -27,7 +27,7 @@ const casos = [
   [G, PE, '${DETALLES_PARA_NEGOCIO("o", VE)} as details', 'o.details'],
   [G, PE, 'case when ${VE} then u.phone end as phone', 'u.phone'],
   [G, 'apps/web/app/panel/[id]/[[...r]]/page.tsx', 'pedidoNegocio(d.id, ruta.det.slice(4), !!acc.soloVer)', 'pedidoNegocio(d.id, ruta.det.slice(4))'],
-  ...['pedir', 'mercado', 'apartados', 'evento-privado', 'rentas', 'correo/recibos', 'citas', 'fiestas-reservas', 'noche-reservas', 'viajes', 'inscripciones'].map((f) => [G, `${L}${f}.ts`, 'b.works_from_home and not ${VE_LA_CASA("o")} then null', "b.works_from_home and o.status not in ('confirmed', 'done') then null"]),
+  ...['pedir', 'mercado', 'apartados', 'evento-privado', 'rentas', 'correo/recibos'].map((f) => [G, `${L}${f}.ts`, 'b.works_from_home and not ${VE_LA_CASA("o")} then null', "b.works_from_home and o.status not in ('confirmed', 'done') then null"]),
   [G, PI, 'const nCli = notaLinea(p.nota);', 'const nCli = { ok: true as const, nota: String(p.nota ?? "") };'],
 ];
 let bien = 0, total = 0;

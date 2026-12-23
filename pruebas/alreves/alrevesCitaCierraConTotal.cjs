@@ -12,8 +12,8 @@ const casos = [
   [F, ENTREGA, 'if (d !== "ready") return ya; ' + VIEJA, '«entregado» cierra con cerrarCita'],
   [F, RECIBI, 'if (o.status !== "confirmed" || o.detail !== "ready") return ya; ' + VIEJA, '«recibí» cierra con cerrarCita'],
   [F, TERMINA, VIEJA, '«terminada» cierra con cerrarCita'],
-  ['apps/web/lib/estimados.ts', 'export async function planLiquidar(c: PoolClient, opId: string, actor: "user" | "member" | "system", actorId: string | null): Promise<void> {',
-    'export async function planLiquidar(c: PoolClient, opId: string, actor: "user" | "member" | "system", actorId: string | null): Promise<void> {\n  await c.query(`update operations set done_at = now(), status = \'done\' where id = $1::bigint`, [opId]);', SIN], // un cierre nuevo en otro archivo
+  ['apps/web/lib/estimados.ts', 'export async function planLiquidar(c: PoolClient, opId: string, actor: "user" | "member", actorId: string): Promise<void> {',
+    'export async function planLiquidar(c: PoolClient, opId: string, actor: "user" | "member", actorId: string): Promise<void> {\n  await c.query(`update operations set done_at = now(), status = \'done\' where id = $1::bigint`, [opId]);', SIN], // un cierre nuevo en otro archivo
   [C, '(case when x.oficio then t.total when', '(case when x.oficio then o.total_cents when', 'el total y el impuesto salen de cita_total_final'],
   [C, 'case when x.oficio then t.tax else', 'case when x.oficio then 0 else', 'el total y el impuesto salen de cita_total_final'],
   [C, "and o.kind = 'appointment' and o.status = 'confirmed'`", "and o.kind = 'appointment'`", 'solo cierra una cita que sigue confirmada'],

@@ -24,7 +24,7 @@ export async function proPublico(negocio: string): Promise<ProPublico | null> {
   const [S, I, G, L, H] = await Promise.all([
     db().query<{ id: string; name: Bi }>(`select id::text, name from item_sections where business_id = $1 and module = 'svc' and removed_at is null order by sort, item_sections.id`, [negocio]),
     db().query<SvcPro>(
-      `select i.id::text, i.section_id::text as sec, i.name, ('{"es":"","en":""}'::jsonb || coalesce(i.descr, '{}')) as desc, i.price_cents as cents, i.is_free as gratis, coalesce(i.duration_min, 30) as dur,
+      `select i.id::text, i.section_id::text as sec, i.name, coalesce(i.descr, '{"es":"","en":""}'::jsonb) as desc, i.price_cents as cents, i.is_free as gratis, coalesce(i.duration_min, 30) as dur,
               coalesce(i.svc_kind, 'cons') as k, coalesce((i.svc_attrs->>'gov')::int, 0) as gov, coalesce((i.svc_attrs->>'mes')::boolean, false) as mes, i.svc_attrs->>'hrs' as hrs,
               i.svc_attrs->>'unit' as unit, i.svc_attrs->'u' as u, coalesce((i.svc_attrs->>'rem')::boolean, false) as rem, coalesce((i.svc_attrs->>'cred')::boolean, false) as cred,
               coalesce(i.svc_attrs->'no', '[]'::jsonb) as no, i.photos[1] as foto,

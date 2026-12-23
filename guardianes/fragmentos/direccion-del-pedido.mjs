@@ -3,7 +3,7 @@
 // (1) VE_AL_CLIENTE y VE_LA_CASA son exactamente la regla: aceptado; entregado, un día más; y, para el negocio, mientras una ayuda espera respuesta y un día tras contestarla. Un nulo es «no».
 // (2) DETALLES_PARA_NEGOCIO deja solo el código postal y las millas cuando no toca.
 // (3) El detalle del pedido del panel lee details y el teléfono solo por ahí, y la vista de solo lectura del equipo nunca los trae.
-// (4) Las pantallas del cliente que enseñan la casa de quien trabaja desde casa (pedido, mercado, apartado, renta, mesa, evento, recibo, cita, fiesta, noche, viaje e inscripción) preguntan VE_LA_CASA.
+// (4) Las pantallas del cliente que enseñan la casa de quien trabaja desde casa (pedido, mercado, apartado, renta, mesa, evento y recibo) preguntan VE_LA_CASA.
 // (5) La nota general del pedido pasa por la misma regla que la de cada plato (notaLinea).
 // Al revés: pruebas/alreves/alrevesDireccionPedido.cjs. De punta a punta: pruebas/e2e/direccion-pedido.cjs.
 export const NOMBRE = "direccionDelPedido";
@@ -25,7 +25,7 @@ export function direccionDelPedido({ existsSync, falla, sinComent, archivos }) {
   if (!cuerpo.includes("case when ${VE} then u.phone end as phone") || (cuerpo.match(/\b\w+\.phone\b(?!\s*:)/g) ?? []).filter((x) => x !== "o.phone").length !== 1) falla(G, P, 0, "pedidoNegocio trae el teléfono del cliente solo cuando toca");
   if (!/pedidoNegocio\(d\.id, ruta\.det\.slice\(4\), !!acc\.soloVer\)/.test(sinComent(V))) falla(G, V, 0, "el panel le dice a pedidoNegocio que es la vista de solo lectura del equipo");
   // (4)
-  for (const f of ["pedir", "mercado", "apartados", "evento-privado", "rentas", "reservas", "correo/recibos", "citas", "fiestas-reservas", "noche-reservas", "viajes", "inscripciones"].map((x) => `apps/web/lib/${x}.ts`)) {
+  for (const f of ["pedir", "mercado", "apartados", "evento-privado", "rentas", "reservas", "correo/recibos"].map((x) => `apps/web/lib/${x}.ts`)) {
     const t = sinComent(f);
     const F = f.endsWith("/reservas.ts") ? "VE_LA_CASA_MESA" : "VE_LA_CASA";
     if (!t.includes('b.works_from_home and not ${' + F + '("o")} then null')) falla(G, f, 0, "la casa de quien trabaja desde casa sale solo con VE_LA_CASA");
