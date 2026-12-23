@@ -51,10 +51,10 @@ const LLAVE_SQL: Record<string, string> = {
   pro: `(case when coalesce(s.plan, 'free') = 'pro' then '0' else '1' end) || lpad((999999 - least(999998, coalesce(s.review_count, -1) + 1))::text, 6, '0')`,
   top: `lpad((99999999 - least(99999998, floor(coalesce(s.rating_avg, 0) * 1000)::bigint + coalesce(s.review_count, 0)))::text, 8, '0')`,
   new: `lpad((9999999999 - extract(epoch from b.created_at)::bigint)::text, 10, '0')`,
-  rep: `lpad((99999 - least(99999, (select count(*) from queue_items q where q.business_id = b.id and q.status = 'open' and q.queue = 'medios')))::text, 5, '0')`,
+  rep: `lpad((99999 - least(99999, (select count(*) from queue_items q where q.business_id = b.id and q.status = 'open' and q.queue in ('medios', 'repNeg'))))::text, 5, '0')`,
   weak: `lpad(coalesce(s.profile_strength, 0)::text, 3, '0')`,
 };
-const REPORTES_SQL = `(select count(*) from queue_items q where q.business_id = b.id and q.status = 'open' and q.queue = 'medios')`;
+const REPORTES_SQL = `(select count(*) from queue_items q where q.business_id = b.id and q.status = 'open' and q.queue in ('medios', 'repNeg'))`;
 
 /* Los filtros (ciudades de la persona, búsqueda, categoría, plan, estado y «más») como condiciones SQL; `wCat` es lo mismo sin la categoría (para contar las pestañas). */
 function armarFiltros(s: Staff, f: FiltrosNeg) {
