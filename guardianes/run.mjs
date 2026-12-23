@@ -2123,13 +2123,14 @@ const guardianes = {
      inscripción que mira o.pay === "captured" mira también "partially_refunded". Al revés: alrevesPierdeParcial. */
   pierdeConDevolucionParcial() {
     const G = "pierdeConDevolucionParcial";
-    for (const f of ["apps/web/lib/noche-reservas.ts", "apps/web/lib/fiestas-reservas.ts", "apps/web/lib/inscripciones.ts"]) {
+    // 23 dic (S-62) · La de Inscripciones vive en la cuenta única que ven la hoja y el servidor (inscripciones-comun › alCancelarInsc).
+    for (const f of ["apps/web/lib/noche-reservas.ts", "apps/web/lib/fiestas-reservas.ts", "apps/web/lib/inscripciones-comun.ts"]) {
       if (!existsSync(f)) { falla(G, f, 0, "falta el archivo"); continue; }
       const L = readFileSync(f, "utf8").split("\n"); let vistos = 0;
       L.forEach((l, i) => {
-        if (!/\bpierde = /.test(l) || !/o\.pay === "captured"/.test(l)) return;
+        if (!/\bpierde = |\bcents: o\.empezo && /.test(l) || !/o\.(pay|pago) === "captured"/.test(l)) return;
         vistos++;
-        if (!/o\.pay === "partially_refunded"/.test(l)) falla(G, f, i + 1, "«pierde» mira solo pay = captured: con una devolución parcial previa (partially_refunded) la cancelación tarde le devolvería al cliente lo que la regla deja al negocio; mira también \"partially_refunded\"");
+        if (!/o\.(pay|pago) === "partially_refunded"/.test(l)) falla(G, f, i + 1, "«pierde» mira solo pay = captured: con una devolución parcial previa (partially_refunded) la cancelación tarde le devolvería al cliente lo que la regla deja al negocio; mira también \"partially_refunded\"");
       });
       if (!vistos) falla(G, f, 0, "no encontré «pierde = … o.pay === \"captured\"» (¿cambió la forma? actualiza este guardián)");
     }
