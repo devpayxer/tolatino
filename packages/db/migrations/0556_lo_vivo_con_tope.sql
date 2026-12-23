@@ -45,8 +45,9 @@ create trigger plan_subscriptions_pausa before update of status, pause_reason on
   when (new.status <> 'paused' and new.pause_reason is not null) execute function plan_subscriptions_pausa();
 
 -- El tope de una cuenta (la que queda, si se fusionó). Sin borrado pedido, nunca.
+-- Una cuenta ya borrada del todo no espera a nada: el repaso (0489) limpia también lo suyo que siga abierto.
 create or replace function vivo_tope_cumplido(p_user uuid) returns boolean language sql stable security definer set search_path = public, pg_temp as $$
-  select coalesce((select u.delete_at - interval '30 days' + make_interval(days => cfg_int('vivo_tope_dias')) <= now() from users u where u.id = cuenta_que_queda(p_user)), false) $$;
+  select coalesce((select u.purged_at is not null or u.delete_at - interval '30 days' + make_interval(days => cfg_int('vivo_tope_dias')) <= now() from users u where u.id = cuenta_que_queda(p_user)), false) $$;
 
 create or replace function operacion_en_curso(p_op bigint) returns boolean language sql stable security definer set search_path = public, pg_temp as $$
   select coalesce((select case

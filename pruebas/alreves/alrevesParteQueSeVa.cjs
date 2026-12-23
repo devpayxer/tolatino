@@ -90,6 +90,7 @@ const casos = [
   // La purga: una rama sin tope, sin tope total, contado desde el día 30, sin esperar, una tabla fuera, sin aviso.
   [G, M6, "+ interval '2 days' > now())", '> t.created_at)'],
   [G, M6, 'select operacion_en_curso(p_op) and not coalesce((select vivo_tope_cumplido(o.user_id) from operations o where o.id = p_op), false)', 'select operacion_en_curso(p_op)'],
+  [G, M6, 'u.purged_at is not null or ', ''],
   [G, M6, "u.delete_at - interval '30 days' + make_interval", 'u.delete_at + make_interval'],
   [G, M6, 'and not vivo_tope_cumplido(o.user_id)) $$;', ') $$;'],
   [G, M6, 'if operacion_viva((to_jsonb(old)->>tg_argv[0])::bigint) then return null; end if;', ''],
