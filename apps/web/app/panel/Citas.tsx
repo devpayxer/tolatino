@@ -179,7 +179,7 @@ export function citaDetalle(c: Ctx): Sec {
       { k: E2("CLIENTE", "CLIENT"), v: x.para === "me" || !x.nombre ? x.who : `${x.nombre}${x.edad ? ` · ${x.edad}${E2(" años", " yrs")}` : ""} (${E2("la pidió", "booked by")} ${x.who})` },
       { k: E2("CUÁNDO", "WHEN"), v: cuando }, ...(x.con ? [{ k: E2("CON", "WITH"), v: x.con }] : []),
       { k: E2("TOTAL", "TOTAL"), v: x.gratis && !x.total ? E2("Gratis", "Free") : `${x.desde ? E2("Desde ", "From ") : ""}${money(x.total)}` },
-      ...(x.dep ? [{ k: E2("DEPÓSITO", "DEPOSIT"), v: `${money(x.dep)} · ${x.pago === "captured" ? E2("cobrado", "charged") : x.pago === "held" ? E2("retenido hasta que confirmes", "held until you confirm") : x.pago === "refunded" || x.pago === "partially_refunded" ? E2("devuelto", "refunded") : x.pago === "released" ? E2("liberado", "released") : "—"}` }] : []),
+      ...(x.dep ? [{ k: E2("DEPÓSITO", "DEPOSIT"), v: `${money(x.dep)} · ${x.pago === "captured" ? E2("cobrado", "charged") : x.pago === "held" ? E2("retenido hasta que confirmes", "held until you confirm") : x.pago === "refunded" ? E2("devuelto", "refunded") : x.pago === "partially_refunded" ? `${money(x.devuelto)} ${E2("devueltos", "refunded")}` : x.pago === "released" ? E2("liberado", "released") : "—"}` }] : []),
       ...(x.tel ? [{ k: E2("TELÉFONO", "PHONE"), v: x.tel }] : []),
     ] },
   ];

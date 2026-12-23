@@ -66,7 +66,7 @@ const eventos = (num, k) => sql(`select count(*) from operation_events where kin
 const fotoDe = (uid) => sql(`insert into media (owner_kind, owner_id, url, uploaded_by, status, private) values ('user', '${uid}', '/medios/n/' || gen_random_uuid() || '.jpg', '${uid}', 'visible', true) returning id`).split('\n')[0];
 
 (async () => {
-  const br = await chromium.launch(); let restaurar = null, cuenta = null;
+  const br = await chromium.launch(); let restaurar = null;
   try {
     const cc = await br.newContext(TEL); await medios(cc); const c = await cc.newPage(), telC = telLibre();
     await c.goto(B + '/entrar'); await entrar(c, telC);
@@ -196,11 +196,12 @@ const fotoDe = (uid) => sql(`insert into media (owner_kind, owner_id, url, uploa
     }
 
     console.log('7 · La migración 0582');
-    const SQL = fs.readFileSync(path.join(ENT.RAIZ, 'packages/db/migrations/0582_cita_total_final.sql'), 'utf8'), correr = () => execSync(`docker exec -i ${ENT.DB} psql -q -v ON_ERROR_STOP=1 -U tolatino -d tolatino`, { input: SQL, stdio: ['pipe', 'pipe', 'pipe'] });
-    cuenta = sql(`select pg_get_functiondef('cita_total_final(bigint)'::regprocedure)`); // la 0582 vuelve a poner la cuenta de antes: al terminar se repone la vigente
-    for (const n of [h1, a1, a2, h3]) sql(`update operations set total_cents = subtotal_cents, tax_cents = 0 where number = '${n}'`);
-    correr(); const marca = op(h1, 'updated_at'), todo = [h1, a1, a2, h3].map(plata).join(' '); correr();
-    ok(todo === '20375|750|8900 20100|600|8900 15300|300|10000 20375|750|8900' && [h1, a1, a2, h3].map(plata).join(' ') === todo && op(h1, 'updated_at') === marca, 'corrige las ya cerradas con la misma cuenta, y repetirla no cambia nada');
+    // Todo en una transacción que se deshace: la 0582 vuelve a poner la cuenta de antes y toca TODAS las cerradas (también las de otras pruebas). ctid cambia si la segunda vuelta escribe.
+    const SQL = fs.readFileSync(path.join(ENT.RAIZ, 'packages/db/migrations/0582_cita_total_final.sql'), 'utf8').replace(/^\s*(begin|commit);\s*$/gm, ''), L4 = [h1, a1, a2, h3].map((n) => `'${n}'`).join(',');
+    ok(!/^\s*(begin|commit)\b/m.test(SQL), 'la migración corre dentro de la transacción de la prueba');
+    const lee4 = `select 'LEE ' || string_agg(total_cents || '|' || tax_cents || '|' || subtotal_cents, ' ' order by array_position(array[${L4}], number::text)) || ' # ' || string_agg(ctid::text, ' ' order by number) from operations where number in (${L4});`;
+    const sale = execSync(`docker exec -i ${ENT.DB} psql -qAt -v ON_ERROR_STOP=1 -U tolatino -d tolatino`, { input: `begin; update operations set total_cents = subtotal_cents, tax_cents = 0 where number in (${L4});\n${SQL}\n${lee4}\n${SQL}\n${lee4}\nrollback;`, stdio: ['pipe', 'pipe', 'pipe'] }).toString().split('\n').filter((x) => x.startsWith('LEE '));
+    ok(sale.length === 2 && sale[0].startsWith('LEE 20375|750|8900 20100|600|8900 15300|300|10000 20375|750|8900 #') && sale[1] === sale[0], `corrige las ya cerradas con la misma cuenta, y repetirla no cambia nada (${sale.join(' / ')})`);
     ok(plata(h2) === '8900|0|8900' && plata(b1) === '5500|0|4000' && plata(a5) === '8900|0|8900', '«no había nadie», Belleza y las que siguen abiertas quedan igual');
 
     console.log('8 · El recibo de una disputa');
@@ -214,7 +215,7 @@ const fotoDe = (uid) => sql(`insert into media (owner_kind, owner_id, url, uploa
   } finally {
     if (citas.length) sql(`update operations set status = 'cancelled', cancelled_by = 'system', cancelled_at = now() where number in (${citas.map((x) => `'${x}'`).join(',')}) and status in ('pending', 'confirmed')`);
     for (const n of negocios) sql(`update businesses set status = 'closed' where id = '${n}'`);
-    if (restaurar) restaurar(); if (cuenta) execSync(`docker exec -i ${ENT.DB} psql -q -v ON_ERROR_STOP=1 -U tolatino -d tolatino`, { input: cuenta + ';', stdio: ['pipe', 'pipe', 'pipe'] });
+    if (restaurar) restaurar();
     await br.close();
   }
   console.log('cita-total-final ✓'); process.exit(0);
