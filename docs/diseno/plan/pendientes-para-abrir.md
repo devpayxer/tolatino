@@ -6,8 +6,8 @@ _23 dic 2026, carril Pendientes, sobre `main` 204bd03. Cada línea se clasificó
 
 | Clase | Cuántas |
 |---|---|
-| Ya hecha | 37 |
-| Bloquea abrir | 20 |
+| Ya hecha | 38 |
+| Bloquea abrir | 19 |
 | Puede esperar | 317 |
 | Depende de alguien | 218 |
 | **Total** | **592** |
@@ -32,7 +32,7 @@ _23 dic 2026, carril Pendientes, sobre `main` 204bd03. Cada línea se clasificó
 | L2454 | Pantallas del Super Admin y del borrado de cuenta para lo que está en curso, y encender `operaciones.partes_vivas`. | Productos («lo vivo», subida 2) |
 | L2455 | La visita pagada de un plan no vuelve sola a las 48 h (EB). | Productos («lo vivo», subida 2; EB) |
 | L2465 | La disputa perdida no se le descuenta al negocio (EA). | Productos (C-5b) |
-| L2243, L2249, L2251, L2404, L2405, L2411 | 6 restos de seguridad que la decisión CE pide cerrar antes de abrir. | este carril; L2405, Productos |
+| L2243, L2249, L2251, L2404, L2411 | 5 restos de seguridad que la decisión CE pide cerrar antes de abrir. | este carril |
 
 ### De fuera (sin esto tampoco se abre)
 
@@ -111,6 +111,7 @@ Marcar como hechas (la prueba, al lado):
 - [ ] L2312 · Respaldo por mirror.gcr.io con huella. — `pruebas/servir/imagen.sh:36`
 - [ ] L2328 · Cancelar «con pedido» ya cancela el pedido (A-1). — `apps/web/app/admin/acciones-drive.ts:75`
 - [ ] L2331 · La prueba de comportamiento ya existe en dlv9dd4. — `pruebas/e2e/dlv9dd4.cjs:415`
+- [ ] L2405 · Las dos partes están en main con guardián y al revés (direccionDelCliente y direccionDelPedido); lo confirmaron Auto y Productos. — `guardianes/fragmentos/direccion-del-pedido.mjs:9`
 - [ ] L2408 · Decidido y construido: lo que sobra vuelve al cliente. — `apps/web/app/panel/Oficios.tsx:343`
 - [ ] L2409 · El cierre cobra primero el depósito retenido o espera. — `apps/web/lib/cita-cierre.ts:38`
 
@@ -1037,7 +1038,7 @@ Clase: H hecha · B bloquea · E espera · D depende. «F» = fallo visible hoy.
 | 2400 | E | citas |  | Menores C-1: catálogo json, plan de cuenta borrada, admin de urgencias. | packages/db/migrations/0488_auto_ubicacion.sql:1 |
 | 2403 | D | otra | fundador | Decisiones del fundador del bloque S-24; la línea pide cerrarlas antes de abrir. Detalle en privado. | docs/PROGRESS.md:67 |
 | 2404 | B | seguridad |  | Resto de seguridad: la decisión CE pide cerrarlo antes de abrir. Detalle en el documento privado. | sin comprobar aquí |
-| 2405 | B | seguridad |  | La parte de Auto está servida (22 dic); queda confirmar la de pedidos, de Productos. Detalle en privado. | packages/db/migrations/0581_operations_entrada_idx.sql:9 |
+| 2405 | H | seguridad |  | Las dos partes están en main con guardián y al revés (direccionDelCliente y direccionDelPedido); lo confirmaron Auto y Productos. | guardianes/fragmentos/direccion-del-pedido.mjs:9 |
 | 2406 | E | ci |  | El flujo imprime avisos pero no falla por ellos. | .github/workflows/estado-sandbox.yml:75 |
 | 2407 | E F | citas |  | La ficha promete «si no, $X» y la app no lo cobra; el panel pide cargo de visita. | apps/web/lib/oficios-texto.ts:35 |
 | 2408 | H | citas |  | Decidido y construido: lo que sobra vuelve al cliente. | apps/web/app/panel/Oficios.tsx:343 |
