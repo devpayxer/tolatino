@@ -423,9 +423,9 @@ export async function enviarCita(userId: string, negocio: string, f: CitaIn, ent
     const op = (await c.query<{ id: string }>(
       `${PLAZO_CITA("$3", EN("$7", "$8", "$9"))}
        insert into operations (number, kind, city_id, business_id, user_id, member_id, status, scheduled_at, duration_min, buffer_min, customer_note, details,
-                               subtotal_cents, total_cents, deposit_cents, pay_mode, respond_by, answer_from, confirmed_at, answered_at, free_quota_month, client_key, is_test, customer_answers)
+                               subtotal_cents, total_cents, deposit_cents, pay_mode, respond_by, answer_from, answer_h, confirmed_at, answered_at, free_quota_month, client_key, is_test, customer_answers)
        values ($1, 'appointment', $2, $3, $4, $5, $6, ($7::date + make_interval(mins => $8::int)) at time zone $9, $10, $11, nullif($12, ''), $13::jsonb,
-               $14, $14, $15, $16, case when $6 = 'pending' then (select vence from z) end, case when $6 = 'pending' then (select abre from z) end,
+               $14, $14, $15, $16, case when $6 = 'pending' then (select vence from z) end, case when $6 = 'pending' then (select abre from z) end, case when $6 = 'pending' then (select horas from z) end,
                case when $6 = 'confirmed' then now() end, case when $6 = 'confirmed' then now() end, $17, $18, $19, $20::jsonb) returning id::text`,
       [numero, P.x.city, P.x.id, userId, quien.id, auto ? "confirmed" : "pending", ymd, m, P.x.tz, calc.dur, P.buf, nota, JSON.stringify(det),
         calc.cents, dep, dep > 0 ? "app" : "local", P.x.plan === "pro" ? null : P.x.mes, f.clave, entorno !== "produccion", R.v ? JSON.stringify(R.v) : null])).rows[0]!.id;

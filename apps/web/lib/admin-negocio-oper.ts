@@ -1,4 +1,5 @@
 import "server-only";
+import { valor } from "./config";
 import { db } from "./db";
 import { RESPUESTA_MIN } from "./plazo-negocio";
 import { EST_TX, type EstTx } from "./admin-tx";
@@ -15,7 +16,8 @@ export type Oper360 = {
   dias: { d: string; n: number }[]; toques: { k: string; n: number }[]; free: { quedan: number; cap: number } | null;
   cuenta: Record<string, number>; filas: FilaOper[]; siguiente: string | null;
   cx: CxNeg360;
-  plazoCita: number | null; // 23 dic · horas con el local abierto para contestar una cita (booking_policies.expires_h, 1 a 48); null = sin reglas de citas
+  plazoCita: number | null; // 23 dic · horas para contestar una cita (booking_policies.expires_h, 1 a 48); null = sin reglas de citas
+  plazoMin: number; // si son 24 o más (de reloj), las que siempre tiene con el local abierto (plazo_min_abierto_h)
 };
 /* BX (12 dic) · Las cancelaciones de pedidos YA aceptados que hizo el negocio: su tasa de 30 días (derivada en la base: tasa_cancelacion_negocio, 0433;
    nunca se guarda ni se edita) y las últimas 10 con su motivo, en qué estado estaba, si tenía DoorDash o repartidor propio y quién lo hizo. */
@@ -80,6 +82,6 @@ export async function operacion360(id: string, grupo: string, antes: string | nu
     k90: { ops: k.ops, acepta: k.acepta, resp: k.resp, canc: k.canc },
     k30: { vistas: k.vistas, contactos: k.contactos, ops: k.ops30, conv: k.vistas ? Math.round((1000 * k.ops30) / k.vistas) / 10 : null },
     dias: D.rows, toques: T.rows, free: f && f.plan !== "pro" ? { quedan: Math.max(0, f.cap - f.usados), cap: f.cap } : null,
-    cuenta, filas, siguiente: mas ? filas.at(-1)!.id : null, cx: X, plazoCita: P.rows[0]?.h ?? null,
+    cuenta, filas, siguiente: mas ? filas.at(-1)!.id : null, cx: X, plazoCita: P.rows[0]?.h ?? null, plazoMin: await valor("plazo_min_abierto_h"),
   };
 }
