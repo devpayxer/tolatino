@@ -471,11 +471,9 @@ Dónde: /n/barberia-el-primo, teléfono, ES, sin sesión → 5705550614. Pasos: 
 
 ## Licencias, cobros y viajes
 
-### POR-5 · Licencia de guardería VENCIDA por fecha: la ficha sigue diciendo «Sí: licencia del estado… Verificada por To’Latino» · frena abrir
+### POR-5 · Pasó a la lista privada (S-58)
 
-Dónde: /n/guarderia-revisora (teléfono y computadora, ES, sin sesión y con vecino). Negocio de prueba «Guarderia Revisora» (5705550771). Pasos: 1. Publicar guardería y mandar la licencia DHS. 2. Equipo: Colas › Licencias › «Verificada con vencimiento» 12/28/2026. 3. Adelantar la fecha (SQL sobre mi licencia id 43: status valid, checked_at=now(), expires_on=2026-12-22) y correr el barrido. 4. Abrir la ficha. Se ve: «LICENCIA · Del estado», «¿TIENE LICENCIA? Sí: licencia del estado de PA (DHS) — Verificada por To’Latino con el registro público» y abajo «LICENCIA · DEL ESTADO». A la vez, /n/…/licencia dice «VENCIDA · TO’LATINO LA REVISA», el panel «Venció el 22 dic 2026 · VENCIDA» y el aviso al negocio «venció… ya no salen en tu página». Por código, además `recibe` = true: seguiría aceptando solicitudes de cupo (no probado: cupos en 0). Debería verse: «Licencia vencida» y sin pedir cupo por la app (docs/ayuda/cupos-y-licencia.md «vencida»; 0532: la fecha se compara en cada consulta).  Código: apps/web/lib/ninos.ts:28-29 (mira solo status, no expires_on; y manda next_review como «vence»). Misma clase probable (no probada) en lib/autos.ts:80, autos-publico.ts, inmuebles.ts:72, salud-publico.ts:41, viajes.ts:73, transporte.ts:111 y la función de la insignia de 0438:242 (status='valid' sin fecha). Repetido: recargando en teléfono y en un contexto nuevo de computadora (y con vecino con sesión).
-
-**Comprobación:** Comprobado en ninos.ts:28-30: el estado sale de `status`, sin mirar la fecha. Las otras lecturas de licencias (autos.ts:80, inmuebles.ts:72, salud-publico.ts:41, viajes.ts:73, transporte.ts:111) tampoco la miran, pero esas no se probaron en pantalla.
+Lo lleva la sesión Confianza y El Compa.
 
 ### POR-7 · Un negocio que no es de Comida (ni organiza eventos) NO puede conectar su cuenta de cobro: la pestaña «Cobros con tarjeta» está muerta · frena abrir
 
