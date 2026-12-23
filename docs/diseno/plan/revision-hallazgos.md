@@ -174,17 +174,13 @@ Dónde: /eventos/adm2-ultimos-dos-lugares-17 (cupo 2), teléfono ES y computador
 
 **Comprobación:** Solo visto en pantalla.
 
-### EVT-28 · Varios días: el boleto de un solo día se puede cancelar con devolución DESPUÉS de que pasó ese día (el plazo se cuenta desde el ÚLTIMO día) · frena abrir
-
-Dónde: /eventos/orden/B-9417, teléfono, ES, 5705550122. Pasos: 1 evento jue 31 – sáb 2 con boletos por día + pase 2 comprar «Jue 31 dic» ($10) 3 dejar pasar ese día (lo adelanté por SQL solo en MI fecha 40 → 22 dic; la ventana no la mira, mira la fecha ancla) 4 Ayuda › Cancelar mis boletos. Se ve: «Cancelas… hasta vie 1 ene · 12 PM (24 h antes)», y la cancelación del boleto del jueves devuelve $8.50 (hecha, B-9417 quedó DEVUELTO). Debería verse: cada boleto se cancela/transfiere hasta N h antes de SU día; quien no fue al jueves no recupera el viernes (el organizador pierde la venta). Lo mismo aplica a «Transfieres hasta sáb 2 ene · 10 AM». (El pase ya usado no: queda «used».) Código: apps/web/lib/boletos.ts:682 y boletos-despues.ts:283-292 usan d.starts_at de la orden, que en un evento de varios días es evt_ancla = el último día (valid_days no se mira). Repetido: la política en la orden (antes y después de cancelar) + la hoja + código; la transferencia del mismo boleto usa la misma fecha.
-
-**Comprobación:** Comprobado: boletos.ts:676-686 y boletos-despues.ts:283-289 cuentan el plazo desde la fecha de la orden, y `evt_ancla` (0111_series_y_dias.sql:93) es el último día del evento.
+### EVT-28 · Pasó a la lista privada
 
 ### EVT-29 · Varios días: al pagar un boleto de un día (o el pase) la cabecera dice la fecha del ÚLTIMO día («SÁB 2 ENE · 12 PM» comprando «Jue 31 dic») · se nota
 
 Dónde: /eventos/pagar/{apartado}, teléfono ES (5705550122, boleto del jueves) y computadora EN (5705550299, boleto del viernes y pase). Se ve: «ADM2 Feria de tres dias · SÁB 2 ENE · 12 PM» sobre un boleto de otro día. Debería verse: el rango «JUE 31 DIC – SÁB 2 ENE» (como la orden y la elección de boletos) o el día del boleto. Código: apps/web/lib/boletos.ts (datos del apartado: fecha = event_date_id ancla). Repetido: tres apartados distintos.
 
-**Comprobación:** Misma causa que EVT-28: la fecha de la orden es la del último día.
+**Comprobación:** Comprobado en el código: la cabecera toma la fecha del último día.
 
 ## Comunidad y Mi cuenta
 
@@ -493,11 +489,7 @@ Dónde: /cita/C-4838 (teléfono y computadora, ES, vecino 5705550155); negocio b
 
 **Comprobación:** Comprobado: citas-flujo.ts:425-428 no manda aviso en ese paso, y Estado.tsx:124 solo tiene la pantalla de «No había nadie» para las visitas a domicilio.
 
-### CAT-24 · Viaje/caja: la hoja dice «Not confirmed yet: it is free», el negocio confirma mientras tanto, y al aceptar se le cobran $30 (la mitad) · frena abrir
-
-Dónde: /viaje/V-9104 y V-9105 (envios-quisqueya-cargo, caja $60, recogida al día siguiente), computadora, EN (mismo código ES), cliente 5705550155; dueño 5705550333 en teléfono. Pasos: 1) cliente envía la caja ($60 retenidos); 2) toca «Cancel the trip»: «Not confirmed yet: it is free. We ask for the $60 hold to come off your card»; 3) el dueño toca «Confirm» (cobra $60); 4) el cliente toca «Yes, cancel». Se ve: «You cancelled the trip · Half was charged: $30. We refunded $30.» Base: cancelled / partially_refunded. Debería verse: el servidor no aplica una regla distinta de la que la persona aceptó: responde «ya cambió», la pantalla se refresca y la hoja dice «se cobra la mitad» para que decida. (A menos de 24 h; con 24 h o más devolvería todo, pero la hoja también mentiría.) Código probable: apps/web/lib/viajes.ts:359-365 viajeCliente('cancelar') no recibe lo que la hoja mostró (estado/monto); app/(app)/viaje/[num]/ViajeEstado.tsx:48-50 y acciones.ts:7. Revisar la misma clase en cita, noche, fiesta, inscripción y evento privado. Repetido: dos veces seguidas desde cero (V-9104 y V-9105), idéntico.
-
-**Comprobación:** Comprobado en viajes.ts:357-365: el servidor calcula la mitad con el estado del momento y no sabe qué le dijo la hoja a la persona.
+### CAT-24 · Pasó a la lista privada
 
 ## Las demás categorías, en inglés y computadora (en curso)
 
@@ -551,11 +543,7 @@ Dónde: /n/ferreira-injury-law, computadora, EN. Pasos: abrir la ficha y mirar �
 
 **Comprobación:** Solo visto en pantalla.
 
-### CAT-9 · Fiestas: el paquete «Viernes o domingo» ($1,440) se puede pedir para un SÁBADO, y el de «Sábado» ($1,800) para un domingo · frena abrir
-
-Dónde: /n/salon-imperial/fiesta?s=655 (computadora, EN, vecino 5705550433) y ?s=654 (teléfono, EN, vecino 5705550122). Pasos: 1) en «Services» tocar «Booking» en «Friday or Sunday · 6 hours» › «Request the date»; 2) elegir SAT 9, 5 PM, cumpleaños, 100 › «Send request». Al revés: «Saturday · 6 hours» con SUN 17. Se ve: las dos pasan sin un solo aviso. F-5102 quedó «sábado 9 ene» con total $1,440 ($360 menos que el sábado); F-5105 quedó «domingo 17 ene» con total $1,800 ($360 de más). Depósito $500 retenido en ambas. El calendario ofrece todos los días (incluso jueves con «Friday or Sunday») y «Next free date» no mira el paquete. Debería verse: el calendario del paquete solo con sus días (o el precio según el día elegido), y el servidor rechazando el resto. Así el negocio no pierde dinero ni el cliente paga de más. En la base el día es solo texto en el nombre: items 654/655 no tienen ningún campo de días. Código probable: apps/web/lib/fiestas-reservas.ts pedirFecha (valida fecha libre y hora, nunca el día contra el paquete) y panel Servicios (no hay control de días; el catálogo 0538 sí trae opción «Día» con p=0). Repetido: en los dos sentidos, dos vecinos, computadora y teléfono.
-
-**Comprobación:** Comprobado: `pedirFecha` mira que la fecha esté libre, la hora y el plazo, nunca el día contra el paquete. El paquete solo dice el día en su nombre.
+### CAT-9 · Pasó a la lista privada
 
 ### CAT-10 · En el teléfono, «Atrás» en el paso 2 de «Request the date» (fiesta) sale del formulario y se pierde todo · se nota
 
@@ -593,11 +581,7 @@ Dónde: /panel/ingles-para-todos/hoy, teléfono, EN, dueño 5705550377 (misma fa
 
 **Comprobación:** Solo visto en pantalla.
 
-### CAT-16 · Inscripciones: la escuela puede marcar «Started» semanas antes de que empiece el curso y el alumno pierde la matrícula al cancelar · frena abrir
-
-Dónde: /panel/ingles-para-todos/hoy (teléfono, EN, dueño 5705550377) y /insc/I-4102 (computadora, EN, cliente 5705550433). Pasos: 1) inscribirse en «Citizenship prep» (empieza 10 ene; hoy 23 dic); la escuela confirma y se cobran $50; 2) la escuela toca «Started» (un toque, sin preguntar y sin deshacer); 3) el cliente toca «Cancel the enrollment». Se ve: «It already started: the $50 registration is not refunded» y, al aceptar, «kept the $50 registration: it had already started», con «starts Jan 10» en la misma pantalla. Debería verse: el botón solo desde la fecha de inicio (como el del grupo, que sí lo exige), y antes del 10 de enero la devolución completa: la pantalla de envío promete «You cancel before it starts (Jan 10): We refund $50». Código probable: apps/web/app/panel/Inscripciones.tsx:139 (botón sin mirar la fecha); apps/web/lib/inscripciones.ts:628-640 marcarInsc (no valida starts_on) y :393 (status_detail 'started' cuenta como empezado). Repetido: I-4101 (hasta la confirmación de cancelar) e I-4102 (cancelada de verdad: $50 retenidos).
-
-**Comprobación:** Comprobado: `marcarInsc` (inscripciones.ts:628) no mira la fecha de inicio, y `empezo` (:393) da el curso por empezado con esa marca. El de grupo sí consulta la fecha (:653).
+### CAT-16 · Pasó a la lista privada
 
 ### CAT-17 · Renta: un apartado CANCELADO sin cobro sale en el panel como «RENT $89 · charged» · se nota
 
@@ -623,3 +607,44 @@ Dónde: /n/parroquia-santa-maria/inscribirme?svc=869 (teléfono, resumen «3 / 3
 - Nota a CAT-2 (no es nuevo) · Igual en renta: /renta/T-8101 (teléfono) con «No longer needed?» abierto mientras el dueño cancela: al aceptar sale el aviso y la pantalla sigue en «ON HOLD · Pick it up tomorrow» hasta recargar.
 - Añadido a CAT-8 (misma familia, /n/tecnofix-hazleton, EN): los servicios dicen «WALK-IN · WALK-IN» y «FLAT PRICE · 120 MIN · FLAT PRICE».
 - Añadido a CAT-15: la parroquia igual («AWAITING YOU 0 · Nothing pending» con «ENROLLMENTS AWAITING YOUR REPLY · 1», y «Talk · Fri Jan 1 · starts Jan 1»).
+
+### CAT-20 · Total por escrito: si la oficina manda una versión nueva mientras el cliente mira, sale «Review it» pero la pantalla sigue con el precio VIEJO y «Accept» falla una y otra vez · se nota
+
+Dónde: /cita/C-4837 (tecnofix-hazleton), teléfono, EN (mismo código en ES), cliente 5705550433, dueño 5705550277. Pasos: 1) oficina manda el total ($69); 2) con la cita abierta en el cliente, la oficina manda otro ($150); 3) el cliente toca «Accept and hire». Se ve: «The office sent a new version of the total. Review it.» y debajo sigue «Your total: $69 · V1 · Accept and hire». Volver a tocar da lo mismo; solo al recargar aparece la versión nueva. Debería verse: la pantalla se actualiza sola con el total nuevo. (Familia de CAT-2, pero aquí se le pide «revisar» algo que no se muestra.) Código probable: apps/web/app/(app)/cita/[num]/Estado.tsx:282 (refrescar(router) solo si r.ok; con error solo setError). Igual en :284. Repetido: V1→V2 y V2→V3.
+
+**Comprobación:** Comprobado en Estado.tsx:282 y 284: con error solo se pinta el mensaje; la pantalla se refresca únicamente si salió bien.
+
+### CAT-21 · Reparación de celulares (TecnoFix) usa el texto de oficina de trámites: «papeles de tu caso», «tarifa del gobierno», «A-numbers», «Case finished» · se nota
+
+Dónde: /n/tecnofix-hazleton/tramite?s=481, /cita/C-4837, panel del dueño; EN (mismo código en ES), 5705550433 / 5705550277. Pasos: 1) «Booking» en «Slow computer or virus» $69; 2) enviar; 3) la oficina confirma, «Consultation done» y manda el total. Se ve: título «Your case», «HOW DO YOU WANT THE CONSULTATION?», «Do not write case numbers, A-numbers», «Bring your ID and the papers for your case», «GOVERNMENT FEE · the client pays it to the agency», «you pay the office; the government fee, the agency», «Your case is with Edwin», «Case help», «Case finished», «No one guarantees a result». Debería verse: para un técnico (la ficha ya distingue `v.legal` en Pro.tsx:172), texto de reparación/trabajo: equipo, taller, sin gobierno ni A-numbers. Código probable: app/(app)/n/[id]/tramite/Tramite.tsx:79,134; app/(app)/cita/[num]/Estado.tsx:143,285; app/panel/Citas.tsx:324 (ninguno mira v.legal). Repetido: en la reserva, en la cita y en el panel.
+
+**Comprobación:** Comprobado en Tramite.tsx:87 y Estado.tsx:285: esos textos salen sin mirar qué oficio es. Los demás, solo vistos en pantalla.
+
+### CAT-22 · Seguros e impuestos: la ficha ofrece «Booking», la persona elige cómo y escribe su nota y en «2 / 3» sale «No times to book online. Call the office.» sin botón para llamar · menor
+
+Dónde: /n/seguros-el-cibao/tramite?s=471 y /n/rosario-tax-itin/tramite (fichas sin reclamar de la semilla), teléfono, EN, 5705550155. Pasos: ficha › «Booking» › elegir «By phone / At the office» › Continue. Se ve: callejón sin salida, «Continue» apagado, ningún enlace tel: en esa pantalla (hay que volver atrás hasta «Contact»). Debería verse: desde la ficha, «Call» en vez de «Booking» cuando no hay ningún horario; o un botón para llamar ahí mismo. Código probable: app/(app)/n/[id]/tramite/Tramite.tsx:102. Ojo: en producción las fichas sin reclamar no deberían traer servicios (decisión I); vale para cualquier oficina sin horario. Repetido: dos negocios.
+
+**Comprobación:** Visto en pantalla; el texto está en Tramite.tsx:102.
+
+### CAT-23 · Transporte sin cobros conectados: la ficha y la hoja prometen «se retiene en tu tarjeta / se cobra al confirmar / se devuelve», y el paso 3 dice «You pay the business · Nothing is charged in the app» · se nota
+
+Dónde: /n/taxi-latino-hzl y /viaje?s=746, teléfono, EN (mismo código en ES), 5705550155. Pasos: 1) «Book» en «Within Hazleton $8» (la hoja: «Held on your card when you book and charged once they confirm…»; ficha: «PAYMENT By card on confirmation · refunded if it does not run»); 2) seguir hasta «3 / 3». Se ve: no pide tarjeta: «You pay the business». La solicitud queda pay_mode=local. Debería verse: un solo cuento sobre el dinero, según cobre o no en la app. Código probable: app/(app)/n/[id]/Viaje.tsx:101-103 (no mira si hay cuenta de cobro, enApp en lib/viajes*.ts:104) y la fila «PAYMENT» de la ficha. Repetido: hoja y ficha frente al paso 3, dos cargas (antes y tras fallar sin conexión).
+
+**Comprobación:** Solo visto en pantalla; la causa la cita quien lo encontró.
+
+### CAT-25 · Envíos de cajas y mudanzas hablan de viajes de pasajeros: «2 maletas incluidas», «El precio del viaje…», «Choferes» · menor
+
+Dónde: /n/envios-quisqueya-cargo y /n/mudanzas-el-primo, computadora ES y teléfono EN («LUGGAGE · 2 bags included»). Pasos: abrir la ficha y bajar a los datos bajo Servicios. Se ve: fila «EQUIPAJE · 2 maletas incluidas» en un negocio que solo manda cajas y barriles / hace mudanzas; «el precio del viaje es cerrado». Debería verse: sin equipaje cuando no hay viajes de personas; «el precio del envío/la mudanza». Código probable: apps/web/app/(app)/n/[id]/Viaje.tsx (filas PRECIO/EQUIPAJE para todo Transporte). Repetido: dos negocios, dos idiomas.
+
+**Comprobación:** Comprobado en Viaje.tsx:146: la fila de equipaje depende solo de que haya un número de maletas, no de que haya asientos.
+
+### CAT-26 · Inscripción mensual recién enviada: la línea de pasos ya termina en «Cancelada» · menor
+
+Dónde: /insc/I-4104 (ingles-para-todos, «Inglés nivel 1» $80/mes), computadora, ES (EN igual: «Cancelled»), 5705550155. Pasos: inscribirse en un curso mensual y mirar el seguimiento. Se ve: «PENDIENTE» y los pasos «Enviada · Confirmada · Activa · Cancelada»: parece que el destino de la inscripción es cancelarse. Debería verse: terminar en «Activa» y mostrar «Cancelada» solo cuando pase. Código probable: apps/web/lib/inscripciones.ts:837 (memb → último paso «Cancelada» siempre). Repetido: al enviar y por código para todo mes/semana.
+
+**Comprobación:** Solo visto en pantalla; la causa la cita quien lo encontró.
+
+### Amplía lo ya anotado (segunda tanda)
+
+- **CAT-10 (Atrás pierde lo escrito):** pasa también en profesionales, belleza, salud, inmuebles y autos: en todos los formularios por pasos que se probaron en teléfono. En la hoja de reserva de la barbería, Atrás sale de la ficha entera.
+- **CAT-3 y CAT-13 (fechas día/mes en inglés):** también en el total por escrito: «VALID UNTIL 22/1/2027».
