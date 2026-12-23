@@ -10641,7 +10641,7 @@ const guardianes = {
      Solo mira los dobles escritos en el sitio (objeto literal sin «...»). Al revés (alreves9a): quitar un doble de barr9t9b. */
   dobleDeCadaImport() {
     const G = "dobleDeCadaImport";
-    const AUTO = /(^|\/)(barrido-uno|periodo-pro|origen-pruebas|dinero-comun|llave-sql|su-persona|dos-idiomas|idioma|llaves-proveedores|borde|formato-imagen|entorno|acceso-db|margenes-calculo|drive-dinero-calculo|drive-dinero|drive-clases|destino-eeuu|cuerpo-con-tope|lugar-pedido|nota-linea|cobro\/[a-z]+)$/; // cobro/<categoría> (22 dic, contrato de formas de cobro): los carga ts-servidor.cjs, datos puros · destino-eeuu (S-11): la carga ts-servidor.cjs (pura, sin importaciones) · drive-clases (9dd-4): la carga ts-servidor.cjs (pura, sin importaciones) · margenes-calculo y drive-dinero-calculo: las carga ts-servidor.cjs (puras, sin importaciones); drive-dinero: su doble «Drive apagado» (9dd-2)
+    const AUTO = /(^|\/)(barrido-uno|periodo-pro|origen-pruebas|dinero-comun|llave-sql|su-persona|dos-idiomas|idioma|llaves-proveedores|borde|formato-imagen|entorno|acceso-db|margenes-calculo|drive-dinero-calculo|drive-dinero|drive-clases|destino-eeuu|cuerpo-con-tope|lugar-pedido|foto-nueva|nota-linea|cobro\/[a-z]+)$/; // cobro/<categoría> (22 dic, contrato de formas de cobro): los carga ts-servidor.cjs, datos puros · destino-eeuu (S-11): la carga ts-servidor.cjs (pura, sin importaciones) · drive-clases (9dd-4): la carga ts-servidor.cjs (pura, sin importaciones) · margenes-calculo y drive-dinero-calculo: las carga ts-servidor.cjs (puras, sin importaciones); drive-dinero: su doble «Drive apagado» (9dd-2)
     const archivos = [], andar = (d) => { for (const f of readdirSync(d)) { const p = `${d}/${f}`; if (f === "node_modules") continue; if (statSync(p).isDirectory()) andar(p); else if (f.endsWith(".cjs")) archivos.push(p); } };
     andar("pruebas");
     let vistos = 0;
@@ -26884,7 +26884,7 @@ const guardianes = {
     // público (falla cerrado) hasta que se agregue a DESTINO_PRIVADO; una consulta que exige private (soporte, repartidor) es de un destino privado.
     const DESTINO_PRIVADO = new Set(["request", "appointment", "trip", "help", "line", "estimate_line", "support", "delivery", "chat", "dm", "claim"]);
     // (b) que toman la foto de la persona para un destino PRIVADO sin exigir private: el daño de una renta (su permiso sale de la renta).
-    const TOMA_PRIVADA = new Set(["apps/web/lib/rentas.ts"]);
+    const TOMA_PRIVADA = new Set(["apps/web/lib/rentas.ts", "apps/web/lib/foto-nueva.ts" /* la balanza y el daño de una renta: los ven el cliente y el negocio de ESE pedido */]);
     const exige = (q) => /\bnot (?:[a-z]\.)?private\b/.test(q) && /\bnot (?:[a-z]\.)?rev_sin_c2\b/.test(q), pidePrivada = (q) => /\band (?:[a-z]\.)?private\b/.test(q.replace(/\bnot (?:[a-z]\.)?private\b/g, ""));
     for (const x of codigo) {
       if (!/^apps\/web\/(app|lib)\/.*\.tsx?$/.test(x)) continue;

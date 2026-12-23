@@ -1,4 +1,5 @@
 import { VE_LA_CASA } from "./lugar-pedido";
+import { tomarFotoNueva } from "./foto-nueva";
 import "server-only";
 import { diasEspeciales, rangosDia } from "./dias-especiales";
 import type { PoolClient } from "pg";
@@ -1066,8 +1067,12 @@ export async function pesarLinea(negocio: string, numero: string, linea: string,
     const l = (await c.query<{ est: number; name: string }>(`select weight_est::float as est, name->>'es' as name from operation_lines where id = $1::bigint and operation_id = $2::bigint and status = 'ok' and weight_est is not null for update`, [linea, o.id])).rows[0];
     if (!l) return no("Esa línea no se pesa.", "That line is not weighed.");
     if (w > l.est * 3) return no(`Pidieron ${l.est} lb: el peso no puede pasar de ${l.est * 3} lb.`, `They asked for ${l.est} lb: the weight cannot exceed ${l.est * 3} lb.`);
-    const m = await c.query(`update media set owner_kind = 'line', owner_id = $1 where id = $2::uuid and uploaded_by = $3 and owner_kind in ('user', 'line') and status = 'visible'`, [linea, foto, actorId]);
-    if (!m.rowCount) return no("Vuelve a tomar la foto de la balanza.", "Take the scale photo again.");
+    // S-29 · Cada peso va con su foto: una nueva de quien pesa o, al corregir el número, la que ya tiene esta misma línea.
+    const suya = (await c.query(`select 1 from operation_lines l join media m on m.id = l.weigh_photo_id where l.id = $1::bigint and l.weigh_photo_id = $2::uuid and m.owner_kind = 'line' and m.owner_id = l.id::text and m.uploaded_by = $3::uuid and m.status = 'visible' and m.purged_at is null`, [linea, foto, actorId])).rowCount;
+    if (!suya) {
+      if (!(await tomarFotoNueva(c, foto, actorId))) return no("Vuelve a tomar la foto de la balanza.", "Take the scale photo again.");
+      await c.query(`update media set owner_kind = 'line', owner_id = $1 where id = $2::uuid and owner_kind = 'user'`, [linea, foto]);
+    }
     await c.query(`update operation_lines set weight_final = $2, weigh_photo_id = $3::uuid where id = $1::bigint`, [linea, w, foto]);
     await ev(c, o.id, "line_weighed", "member", actorId, { es: `${l.name}: pidió ${l.est} lb · pesó ${w} lb`, en: `${l.name}: asked ${l.est} lb · weighed ${w} lb` });
     return { ok: true };
