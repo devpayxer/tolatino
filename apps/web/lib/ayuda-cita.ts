@@ -9,6 +9,7 @@ import { devolverOperacion } from "./cobros";
 import { dineroAlNegocio } from "./devolucion-cancelar";
 import { escalarVencidas } from "./ayuda";
 import { esEstafa, pausarPorAyuda } from "./ayuda-estafa";
+import type { EntregaDe } from "./entrega-tarde";
 import { acordarRebaja, topeRebaja } from "./ayuda-acuerdo";
 import { CITA_A_MEDIAS, ETAPA_SQL, etapaConCandado, PUEDE_NO_ATENDIDA, type Etapa } from "./ayuda-etapa";
 
@@ -26,7 +27,7 @@ export type MotivoCita = "cobro" | "quien" | "quedo" | "espera" | "dep" | "otro"
   | "cover" | "lista" | "mesa" | "minimo"
   | "cert" | "horario" | "ensena" | "lic" | "cuidado" | "salir" | "equipo"
   | "idioma" | "ver" | "mudar" | "fotos" | "precio" | "titulo"
-  | "doble" | "monto" | "sinbol"
+  | "doble" | "monto" | "sinbol" | "pago"
   | "medias" | "noatendio";
 export type RubroAyuda = "belleza" | "auto" | "hogar" | "salud" | "pro" | "merc" | "tienda" | "fiesta" | "trans" | "noche" | "edu" | "ninos" | "dep" | "fe" | "inm" | "dealer" | "evt" | "evp";
 /* A dónde lleva la ayuda de cada operación (cliente) y su detalle en el panel. */
@@ -37,7 +38,7 @@ export const MOTIVOS: Record<RubroAyuda, MotivoCita[]> = { belleza: ["cobro", "q
   // Doctores (neg-salud-rev.js RSN) y Profesionales (neg-pro-rev.js RSN): nada se cobra en la app, así que no hay depósito.
   salud: ["cobro", "seguro", "noseg", "interp", "espera", "trato", "otro"], pro: ["cobro", "ley", "nohizo", "fecha", "contesta", "trato", "otro"],
   // Mercados (neg-merc-rev.js RSN) y Tiendas (neg-tienda-rev.js RSN), 4s.
-  merc: ["peso", "falto", "fresco", "sust", "caja", "tarde", "otro"], tienda: ["caja", "apa", "talla", "cambio", "dano", "otro"],
+  merc: ["peso", "falto", "fresco", "sust", "caja", "tarde", "nollego", "otro"], tienda: ["caja", "apa", "talla", "cambio", "dano", "nollego", "otro"],
   // Fiestas (neg-fiesta-rev.js RSN) y Transporte (neg-trans-rev.js RSN), 4z. «Manejo inseguro» va directo a To'Latino.
   fiesta: ["nollego", "tarde", "nocomo", "falto", "cobro", "dano", "otro"], trans: ["cobro", "tarde", "nollego", "inseguro", "equipaje", "otro"],
   // Noche (neg-noche-rev.js RSN, 4nd) + «No me descontaron el depósito» (Preguntas #6). «Me sentí inseguro» va directo a To'Latino.
@@ -74,6 +75,12 @@ export const DIRECTO = new Set<MotivoCita>(["inseguro", "cuidado", "ver", "mudar
 const directo = (r: MotivoCita, rubro: RubroAyuda) => DIRECTO.has(r) || esEstafa(r, rubro) || rubro === "evt";
 const rubroDe = (cat: string, numero: string): RubroAyuda => (numero.startsWith("B-") ? "evt" : numero.startsWith("EP-") ? "evp" : rubroDeCat(cat));
 const rubroDeCat = (cat: string): RubroAyuda => (cat === "NEG-FE" ? "fe" : cat === "NEG-INMUEBLE" ? "inm" : cat === "NEG-DEALER" ? "dealer" : cat === "NEG-EDU" ? "edu" : cat === "NEG-NINOS" ? "ninos" : cat === "NEG-DEPORTE" ? "dep" : cat === "NEG-NOCHE" ? "noche" : cat === "NEG-FIESTA" ? "fiesta" : cat === "NEG-TRANS" ? "trans" : cat === "NEG-AUTO" ? "auto" : cat === "NEG-HOGAR" ? "hogar" : cat === "NEG-SALUD" ? "salud" : cat === "NEG-PRO" ? "pro" : cat === "NEG-MERC" ? "merc" : cat === "NEG-TIENDA" ? "tienda" : "belleza");
+/* A-1 (reglas 10 a 12) · Los motivos de un pedido del mercado o de una compra de la tienda, según cómo va su entrega (entrega-tarde › entregaDe): en camino y
+   pasado el plazo, solo «No me llegó»; cerrado sin entregarse, eso, el pago u otro; entregado, los de siempre, y «No me llegó» solo si lo llevó el negocio. */
+const SIN_ENTREGAR: MotivoCita[] = ["nollego", "pago", "otro"];
+const COMPRA = (n: string) => n.startsWith("M-") || n.startsWith("A-");
+const entregaDeCompra = async (c: Pick<import("pg").PoolClient, "query">, numero: string, op: string): Promise<EntregaDe | null> => (COMPRA(numero) ? (await import("./entrega-tarde")).entregaDe(c, op) : null);
+const motivosCompra = (rubro: RubroAyuda, e: EntregaDe): MotivoCita[] => (e.sinLlegar ? ["nollego"] : e.noEntregado ? SIN_ENTREGAR : MOTIVOS[rubro].filter((m) => m !== "nollego" || e.envio));
 /* Si la cita no se dio (cancelada, vencida o no llegó), solo cabe el depósito u otra cosa. */
 export const SIN_CITA = new Set<MotivoCita>(["dep", "otro"]);
 /* 22 dic (S4) · Lo que se puede decir con la cita abierta (nada de «cómo quedó»): en camino, y en la casa o el taller. */
@@ -82,7 +89,7 @@ const EN_CAMINO: MotivoCita[] = ["win", "otro"];
 export type QuiereCita = "corr" | "rev" | "avis" | "seg" | "fin" | "desc" | "grupo" | "arreglar" | "baja" | "llamar" | "otra" | "antes";
 const Q2W: Record<QuiereCita, "reponer" | "devolver" | "avisar" | "seguro" | "terminar" | "descuento" | "otro_grupo" | "arreglar" | "cancelar_membresia" | "llamar" | "otra_visita" | "arreglar_antes"> = { corr: "reponer", rev: "devolver", avis: "avisar", seg: "seguro", fin: "terminar", desc: "descuento", grupo: "otro_grupo", arreglar: "arreglar", baja: "cancelar_membresia", llamar: "llamar", otra: "otra_visita", antes: "arreglar_antes" };
 export const W2Q: Record<string, QuiereCita> = { reponer: "corr", devolver: "rev", avisar: "avis", seguro: "seg", terminar: "fin", descuento: "desc", otro_grupo: "grupo", arreglar: "arreglar", cancelar_membresia: "baja", llamar: "llamar", otra_visita: "otra", arreglar_antes: "antes" };
-export type ResC = { ok: true; numero?: string; mensaje?: Bi } | { ok: false; msg: Bi };
+export type ResC = { ok: true; numero?: string; mensaje?: Bi } | { ok: false; msg: Bi; cerrar?: "enc_no_llevado" /* A-1 · la salida es cerrar el pedido con este motivo */ };
 const no = (es: string, en: string): ResC => ({ ok: false, msg: { es, en } });
 const ISO = (x: string) => `to_char((${x}) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`;
 import { usd as money, centavosDeTexto } from "./dinero-comun";
@@ -147,7 +154,8 @@ export type GarantiaAyuda = { negocio: string; svc: string; num: string; usada: 
 export type CitaAyudaVista = { rubro: RubroAyuda; puede: boolean; hecho: boolean; motivo: string | null; a: AyudaCita | null; depPagado: number; devolvible: number; tarjeta: string | null; garantia: GarantiaAyuda | null; plazoH: number;
   // 22 dic (S4) · momento: qué se puede decir ahora ('media' = la cita está en marcha: se acuerda, no se devuelve; 'noatendio' = llegó y no lo atendieron); motivos: los de ese momento;
   // ampliar: ya hay una solicitud de antes de terminar y se puede ampliar (una vez): se manda por la misma acción de pedirla. espera: los minutos para «No me atendieron».
-  momento: Momento; motivos: MotivoCita[]; ampliar: boolean; espera: number };
+  momento: Momento; motivos: MotivoCita[]; ampliar: boolean; espera: number;
+  soloNoLlego?: boolean; noEntregado?: boolean }; // A-1 · solo en Mercados y Tiendas: por qué se ofrecen esos motivos
 export type Momento = "media" | "noatendio" | "dada" | "sindar" | "aun";
 /* El momento de la cita para pedir ayuda, y hasta cuándo se puede. Una sola cuenta para la vista y para pedirla. Con alias o y b (el negocio). */
 const ESTADO_SQL = `case when ${BOL_PAGADA} then 'done' when o.kind = 'tickets' then 'aun' when ${VIS_PASO} then 'done' when o.status_detail = 'noshow' then 'noshow' when o.status_detail = 'hired' and b.category_id = 'NEG-PRO' then 'done'
@@ -173,8 +181,10 @@ export async function ayudaDeCita(userId: string, numero: string): Promise<CitaA
   // Terminada: hasta 7 días. Sin darse: solo si hubo depósito (para reclamarlo), también hasta 7 días.
   const abierta = o.status === "media" || o.status === "noatendio";
   const motivo = !o.reciente ? "tarde" : hecho || abierta ? null : ["cancelled", "expired", "declined", "noshow"].includes(o.status) && conDep ? null : "aun";
+  // A-1 · Un pedido con envío que no llega, o que el negocio cerró sin entregarlo, también tiene su ayuda (con pago en la app o en efectivo).
+  const en = await entregaDeCompra(db(), numero, o.id), sinEntregar = !!en && (en.sinLlegar || en.noEntregado);
   // Salud y Pro no tienen depósito: si no se dio la cita, no hay nada que reclamar aquí.
-  const motivo2 = (PRIVADA(rubro) || SIN_DINERO.has(rubro)) && !hecho && !abierta && !motivo ? "aun" : motivo;
+  const motivo2 = sinEntregar ? null : en?.cerrado ? "tarde" : (PRIVADA(rubro) || SIN_DINERO.has(rubro)) && !hecho && !abierta && !motivo ? "aun" : motivo;
   const momento: Momento = motivo2 ? "aun" : hecho ? "dada" : abierta ? (o.status as "media" | "noatendio") : "sindar";
   const garantia = a && hecho && (rubro === "auto" || rubro === "hogar") && a.wants === "reponer" && a.decision === "ok" && ["answered", "resolved"].includes(a.status)
     ? (await db().query<GarantiaAyuda>(
@@ -183,8 +193,8 @@ export async function ayudaDeCita(userId: string, numero: string): Promise<CitaA
                 o.details->>'w' as w
            from help_requests h join operations o on o.id = h.operation_id where h.id = $1::bigint`, [a.id])).rows[0] ?? null : null;
   const { ampliable, ...sola } = a ?? { ampliable: false };
-  return { rubro, puede: !motivo2 && !a, hecho, motivo, momento, motivos: motivosDe(rubro, momento, o.detalle), ampliar: !motivo2 && ampliable, espera: await valor("cita_noatendio_min"), a: a ? fila(sola as FilaA) : null, depPagado: p && ["captured", "partially_refunded", "refunded"].includes(p.status) ? p.amount : 0, devolvible: devolvible(p), tarjeta: tarjetaL(p), garantia: garantia?.svc ? garantia : null,
-    plazoH: await valor("ayuda_negocio_h") };
+  return { rubro, puede: !motivo2 && !a, hecho, motivo, momento, motivos: en ? hecho || sinEntregar ? motivosCompra(rubro, en) : MOTIVOS[rubro].filter((m) => SIN_CITA.has(m)) : motivosDe(rubro, momento, o.detalle), ampliar: !motivo2 && ampliable, espera: await valor("cita_noatendio_min"), a: a ? fila(sola as FilaA) : null, depPagado: p && ["captured", "partially_refunded", "refunded"].includes(p.status) ? p.amount : 0, devolvible: devolvible(p), tarjeta: tarjetaL(p), garantia: garantia?.svc ? garantia : null,
+    plazoH: await valor("ayuda_negocio_h"), ...(en ? { soloNoLlego: en.sinLlegar, noEntregado: en.noEntregado } : {}) };
 }
 
 export type AyudaCitaIn = { reason: string; wants?: string; body?: string; amount?: string | number | null; fotos?: string[] };
@@ -197,7 +207,7 @@ export async function pedirAyudaCita(userId: string, numero: string, p: AyudaCit
   // «Que me lo repongan / Cambiarlo» solo cabe si algo faltó, no estaba fresco, la talla o el cambio.
   const cat = (await db().query<{ cat: string }>(`select b.category_id as cat from operations o join businesses b on b.id = o.business_id where o.number = $1`, [numero])).rows[0]?.cat ?? "";
   const rubro = rubroDe(cat, numero);
-  if (!MOTIVOS[rubro].includes(reason) && !(A_MEDIAS[rubro] ?? []).includes(reason) && !(reason === "win" && rubro === "auto") && reason !== "noatendio") return no("Elige qué pasó.", "Pick what happened.");
+  if (!MOTIVOS[rubro].includes(reason) && !(A_MEDIAS[rubro] ?? []).includes(reason) && !(reason === "win" && rubro === "auto") && reason !== "noatendio" && !(COMPRA(numero) && SIN_ENTREGAR.includes(reason))) return no("Elige qué pasó.", "Pick what happened.");
   const body = String(p?.body ?? "").trim().slice(0, 500);
   if (body.length < 15) return no("Cuéntanos qué pasó (15 letras o más).", "Tell us what happened (15+ characters).");
   const q = (QUIERE[rubro].includes(String(p?.wants) as QuiereCita) ? String(p.wants) : QUIERE[rubro][0]) as QuiereCita;
@@ -212,14 +222,21 @@ export async function pedirAyudaCita(userId: string, numero: string, p: AyudaCit
               exists (select 1 from payments p where p.operation_id = o.id and (p.kind = 'deposit' or (p.kind = 'full' and o.kind in ('trip', 'tickets'))) and p.status <> 'failed') as dep
          from operations o join businesses b on b.id = o.business_id where o.number = $1 and o.user_id = $2 and o.kind in ('appointment', 'market_order', 'hold', 'party', 'trip', 'night', 'enrollment', 'visit', 'tickets', 'private_event') for update of o`, [numero, userId])).rows[0];
     if (!o) return no("Esa cita no existe.", "That booking does not exist.");
-    if (!o.ok) return no(rubro === "evt" ? "La ayuda con una orden de boletos se pide hasta 7 días después del evento." : "La ayuda con una cita se pide hasta 7 días después.", rubro === "evt" ? "Help with a ticket order can be asked up to 7 days after the event." : "Booking help can be asked up to 7 days after.");
+    // A-1 · Con la operación ya bloqueada: contra «No se pudo entregar» o «Entregado», la ayuda mira cómo quedó.
+    const en = await entregaDeCompra(c, numero, o.id), sinEntregar = !!en && (en.sinLlegar || en.noEntregado);
+    if (en && (sinEntregar || o.status === "done")) {
+      if (!motivosCompra(rubro, en).includes(reason)) return en.sinLlegar ? no("Este pedido todavía no consta como entregado: por ahora solo puedes decir «No me llegó».", "This order is not marked as delivered yet: for now you can only say “It never arrived”.")
+        : en.noEntregado ? no("Este pedido no se entregó: elige «No me llegó», el pago u otro problema.", "This order was not delivered: choose “It never arrived”, the payment or another issue.") : no("Elige qué pasó.", "Pick what happened.");
+      if (sinEntregar && q === "corr") return no("Este pedido no consta como entregado: pide que te devuelvan el dinero.", "This order is not marked as delivered: ask for your money back.");
+    }
+    if ((!o.ok && !sinEntregar) || (en?.cerrado && !en.noEntregado)) return no(rubro === "evt" ? "La ayuda con una orden de boletos se pide hasta 7 días después del evento." : "La ayuda con una cita se pide hasta 7 días después.", rubro === "evt" ? "Help with a ticket order can be asked up to 7 days after the event." : "Booking help can be asked up to 7 days after.");
     if (reason === "noatendio" && o.status !== "noatendio") { const m = await valor("cita_noatendio_min"); return no(`«No me atendieron» se puede decir ${m} minutos después de tu hora, si el negocio no ha empezado tu cita.`, `You can say “They did not see me” ${m} minutes after your time, if the business has not started your booking.`); }
     const abierta = o.status === "media" || o.status === "noatendio";
     if (abierta && !motivosDe(rubro, o.status as Momento, o.detalle).includes(reason)) return no("Tu cita sigue abierta: elige uno de los motivos de este momento.", "Your booking is still open: pick one of the reasons for this moment.");
     const dada = o.status === "done", sinDar = ["cancelled", "expired", "declined", "noshow"].includes(o.status) && o.dep;
-    if (dada && !MOTIVOS[rubro].includes(reason)) return no("Elige qué pasó.", "Pick what happened.");
-    if (!abierta && !dada && !sinDar) return no("La ayuda se pide cuando la cita ya pasó.", "Help can be asked once the booking is over.");
-    if (!abierta && !dada && !SIN_CITA.has(reason)) return no("Esta cita no se dio: solo puedes preguntar por el depósito u otra cosa.", "This booking did not happen: you can only ask about the deposit or something else.");
+    if (dada && !en && !MOTIVOS[rubro].includes(reason)) return no("Elige qué pasó.", "Pick what happened.");
+    if (!abierta && !dada && !sinDar && !sinEntregar) return no("La ayuda se pide cuando la cita ya pasó.", "Help can be asked once the booking is over.");
+    if (!abierta && !dada && !sinEntregar && !SIN_CITA.has(reason)) return no("Esta cita no se dio: solo puedes preguntar por el depósito u otra cosa.", "This booking did not happen: you can only ask about the deposit or something else.");
     // 9t · el tope sale de Configuración (ayuda_tope_dia, 0182), leído en la misma consulta que cuenta.
     const { n, tope } = (await c.query<{ n: number; tope: number }>(`select count(*)::int as n, ${cfgSql("ayuda_tope_dia")} as tope from help_requests where user_id = $1 and created_at > now() - interval '1 day'`, [userId])).rows[0]!;
     // Un reporte de seguridad («Manejo inseguro») nunca se frena por el límite del día.
@@ -380,7 +397,7 @@ export async function citaAyudaCliente(userId: string, numero: string, accion: A
 /* ── El negocio ── */
 /* 22 dic (S4) · etapa: 'media' = la cita está en marcha (lo que se ofrezca queda acordado y se aplica al cerrar, hasta tope); 'sin' con el motivo «No me atendieron» = aceptar cancela la cita
    y devuelve lo pagado. */
-export type AyudaCitaPanel = AyudaCita & { devolvible: number; tarjeta: string | null; etapa: Etapa; tope: number };
+export type AyudaCitaPanel = AyudaCita & { devolvible: number; tarjeta: string | null; etapa: Etapa; tope: number; retenido: number /* A-1 · solo en Mercados y Tiendas: lo que sigue retenido, sin cobrar */ };
 export async function ayudaCitaPanel(negocio: string, numero: string): Promise<AyudaCitaPanel | null> {
   if (!NUM.test(numero)) return null;
   await escalarVencidas();
@@ -389,7 +406,8 @@ export async function ayudaCitaPanel(negocio: string, numero: string): Promise<A
       where o.number = $1 and o.kind in ('appointment', 'market_order', 'hold', 'party', 'trip', 'night', 'enrollment', 'visit', 'tickets', 'private_event') and h.business_id = $2`, [numero, negocio])).rows[0];
   if (!r) return null;
   const p = SIN_DINERO.has(rubroDe(r.cat, numero)) ? null : await depositoDe(r.op, { negocio });
-  return { ...fila(r), devolvible: devolvible(p), tarjeta: tarjetaL(p), etapa: r.etapa, tope: r.etapa === "media" ? await txAcceso({ negocio }, (c) => topeRebaja(c, r.op)) : devolvible(p) };
+  const retenido = /^[AM]-/.test(numero) ? (await qAcceso<{ n: number }>({ negocio }, `select coalesce(sum(coalesce(held_cents, amount_cents)), 0)::int as n from payments where operation_id = $1::bigint and status = 'held'`, [r.op])).rows[0]?.n ?? 0 : 0;
+  return { ...fila(r), devolvible: devolvible(p), tarjeta: tarjetaL(p), retenido, etapa: r.etapa, tope: r.etapa === "media" ? await txAcceso({ negocio }, (c) => topeRebaja(c, r.op)) : devolvible(p) };
 }
 /* Responder: ok (acepta lo que pide; si pide que le devuelvan y pagó el depósito en la app, se devuelve ya),
    alt (propone un monto; se devuelve cuando la persona acepta) o no (no puede; la persona puede pedir revisión).
@@ -414,6 +432,13 @@ export async function responderAyudaCita(negocio: string, numero: string, x: { d
   const sinDinero = SIN_DINERO.has(rubroDe(h.cat, numero));
   const p = SIN_DINERO.has(rubroDe(h.cat, numero)) ? null : await depositoDe(h.op, { negocio }), maxi = devolvible(p);
   let offer: number | null = null, devolver = 0, acordar = 0;
+  // A-1 · En camino y con el pago solo retenido no hay nada cobrado que devolver: la salida es cerrarlo, y la retención se suelta entera. La ayuda sigue abierta.
+  const en = await entregaDeCompra(db(), numero, h.op), daDinero = dec === "alt" || (dec === "ok" && h.wants === "devolver");
+  if (en?.camino && daDinero && (await qAcceso({ negocio }, `select 1 from payments where operation_id = $1::bigint and status = 'held' limit 1`, [h.op])).rowCount)
+    return { ...no("Este pedido sigue en camino y su pago está solo retenido: no hay nada cobrado que devolver. Si no llegó, ciérralo con «No pudimos llevarlo» y al cliente no se le cobra nada; después responde aquí.",
+      "This order is still on its way and its payment is only on hold: there is no charge to refund. If it did not arrive, close it with “We could not deliver it” and the customer is charged nothing; then reply here."), cerrar: "enc_no_llevado" } as ResC;
+  // Ya cerrado sin entregarse: se devuelve hasta lo que queda cobrado; sin nada cobrado, nadie propone ni promete un monto.
+  if (en?.cerrado && dec === "alt" && maxi <= 0) return no("De este pedido ya no queda nada cobrado: no hay un monto que proponer.", "Nothing is left charged on this order: there is no amount to propose.");
   // 22 dic (S4) · Con la cita abierta nada se devuelve por la Ayuda. «No me atendieron»: aceptar la cancela y devuelve todo; en marcha (Auto y Hogar): lo que se ofrece queda acordado.
   const noAtendio = h.reason === "noatendio" && h.etapa === "sin";
   if (noAtendio) {
@@ -438,7 +463,7 @@ export async function responderAyudaCita(negocio: string, numero: string, x: { d
     devolver = Math.min(maxi, pedido ?? h.amount ?? maxi);
     if (devolver <= 0) return no("Escribe cuánto le devuelves.", "Write how much you refund.");
     offer = devolver;
-  } else if (dec === "ok" && h.wants === "devolver") offer = pedido ?? h.amount ?? null;
+  } else if (dec === "ok" && h.wants === "devolver") offer = en?.cerrado ? null : pedido ?? h.amount ?? null;
   // 21 nov (9t2) · Como Colas › Ayuda (decidirSop), en tres pasos y con la llave DEL CASO (`ayb-h<solicitud>`, no la del toque):
   // (1) en UNA transacción: la solicitud pasa a respondida (con su estado en el where: nadie más responde a la vez), la devolución queda 'pending'
   //     con su llave (anotarDevolucionOperacion) y la auditoría del negocio; si algo no cabe, nada de eso queda;

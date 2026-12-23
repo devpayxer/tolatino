@@ -21,11 +21,13 @@ type N = "Icon" | "Button" | "OrderTracker";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { Icon, Button, OrderTracker } = UI as unknown as Record<N, ComponentType<any>>;
 import { usd as dinero } from "@/lib/dinero-comun";
+import { AvisoAyuda } from "../../pedido/AvisoAyuda";
+import type { CierreCliente } from "@/lib/cierre-cliente";
 const hora = (t: string | null) => (t ? new Date(t).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: "America/New_York" }) : "");
 const DIA = (es: unknown): string[] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [E2("domingo", "Sunday"), E2("lunes", "Monday"), E2("martes", "Tuesday"), E2("miércoles", "Wednesday"), E2("jueves", "Thursday"), E2("viernes", "Friday"), E2("sábado", "Saturday")]; };
 const MO = (es: unknown): string[] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [E2("ene", "Jan"), E2("feb", "Feb"), E2("mar", "Mar"), E2("abr", "Apr"), E2("may", "May"), E2("jun", "Jun"), E2("jul", "Jul"), E2("ago", "Aug"), E2("sep", "Sep"), E2("oct", "Oct"), E2("nov", "Nov"), E2("dic", "Dec")]; };
 
-export function ApartadoEstado({ x, es, pago = null, franja = null }: { franja?: ReactNode; x: ApartadoCliente; es: boolean; pago?: { modo: ModoTarjeta; pk: string | null; tarjetas: Tarjeta[] } | null }) {
+export function ApartadoEstado({ x, es, pago = null, cierre = null, ayuda = null, franja = null }: { franja?: ReactNode; cierre?: CierreCliente | null; ayuda?: { ya: boolean; puede: boolean; sinLlegar: boolean; noEntregado: boolean } | null; x: ApartadoCliente; es: boolean; pago?: { modo: ModoTarjeta; pk: string | null; tarjetas: Tarjeta[] } | null }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter(), nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es);
   const [ocupado, setOcupado] = useState(false), [error, setError] = useState<string | null>(null), [flash, setFlash] = useState<string | null>(null), [confirmar, setConfirmar] = useState(false);
   const hacer = async (que: "cancelar" | "quitar" | "otraTalla", ok: string) => {
@@ -134,6 +136,10 @@ export function ApartadoEstado({ x, es, pago = null, franja = null }: { franja?:
     H.cancelled = e.sinCobro ? ["warning", "bg-danger/10", "var(--tl-danger)", E2("TARJETA RECHAZADA", "CARD DECLINED"), E2("El encargo no quedó en pie", "The order did not go through"), E2("La tarjeta no se dejó cobrar cuando la tienda confirmó. No se cobró nada: hazlo otra vez con otra tarjeta.", "The card could not be charged when the store confirmed. Nothing was charged: place it again with another card.")]
       : ["close", "bg-ink/[.06]", "rgba(11,14,18,.6)", E2("CANCELADO", "CANCELLED"), x.cxBy === "business" ? E2("La tienda canceló tu encargo", "The store cancelled your order") : x.cxBy === "user" ? E2("Cancelaste el encargo", "You cancelled the order") : E2("El encargo se canceló", "The order was cancelled"), vuelta()];
   }
+  // A-1 · Cerrado sin que la persona lo cancelara: qué pasó y qué fue de su dinero. Nunca «cancelaste».
+  if (cierre && !e) H.cancelled = ["close", cierre.noEntregado ? "bg-danger/10" : "bg-ink/[.06]", cierre.noEntregado ? "var(--tl-danger)" : "rgba(11,14,18,.6)", cierre.noEntregado ? E2("NO SE ENTREGÓ", "NOT DELIVERED") : E2("CANCELADO", "CANCELLED"),
+    cierre.noEntregado ? E2("Tu pedido no se entregó", "Your order was not delivered") : cierre.por === "equipo" ? E2("El equipo de To’Latino canceló tu pedido", "The To’Latino team cancelled your order") : E2("La tienda canceló tu pedido", "The store cancelled your order"), `${nm(cierre.motivo)}. ${nm(cierre.dinero)}`];
+  const sinLlegar = !!ayuda?.sinLlegar && !ayuda.ya, nadie = cierre?.noEntregado === "enc_nadie" && !!ayuda?.puede, hrefAyuda = `/apartado/${x.numero}/ayuda`;
   const h = H[x.st];
   const pos = ({ pending: 0, change_proposed: 0, confirmed: 1, done: 2 } as Record<string, number>)[x.st];
   const enLinea = x.pagado || (x.ship && x.imp > 0);
@@ -185,6 +191,8 @@ export function ApartadoEstado({ x, es, pago = null, franja = null }: { franja?:
           <h1 className="m-0 mt-2 font-display text-[22px] font-extrabold leading-[1.15] tracking-[-0.04em]">{h[4]}</h1>
           <p className="m-0 mt-[9px] text-pretty text-[13px] leading-[1.55] text-ink/[.62]">{h[5]}</p>
         </div>
+        {sinLlegar && <AvisoAyuda href={`${hrefAyuda}?de=compa`} boton={E2("No me llegó", "It never arrived")} texto={E2("Tu pedido lleva más de lo esperado en camino. Si no te llegó, dilo en la ayuda.", "Your order has been on the way longer than expected. If it did not arrive, say so in help.")} />}
+        {nadie && <AvisoAyuda href={`${hrefAyuda}?de=compa`} boton={E2("Pedir ayuda", "Ask for help")} texto={E2("¿No estás de acuerdo con que nadie lo recibió? Puedes pedir ayuda hasta 7 días después.", "Do you disagree that nobody received it? You can ask for help for up to 7 days.")} />}
         {x.codigoCerrado && (
           <div data-screen-label="Apartado · código cerrado" className="flex items-start gap-3 rounded-[20px] border border-ink/[.07] bg-white p-4">
             <Icon name="shield" size={18} color="var(--tl-ink)" /><p className="m-0 text-pretty text-[13px] font-semibold leading-[1.55] text-ink/75">{E2("Tu código ya no sirve: se escribió mal varias veces. Muestra tu identificación en la tienda desde la hora que elegiste.", "Your code no longer works: it was typed wrong several times. Show your ID in the store from the time you chose.")}</p>
@@ -221,7 +229,7 @@ export function ApartadoEstado({ x, es, pago = null, franja = null }: { franja?:
               </div>); })}
           </div>
         )}
-        {x.st === "done" && <div className="grid"><Button variant="secondary" icon="help" onClick={() => router.push(`/apartado/${x.numero}/ayuda`)}>{E2("Ayuda con la compra", "Purchase help")}</Button></div>}
+        {(x.st === "done" || (!sinLlegar && !nadie && !!ayuda && (ayuda.ya || ayuda.noEntregado))) && <div className="grid"><Button variant="secondary" icon="help" onClick={() => router.push(hrefAyuda)}>{E2("Ayuda con la compra", "Purchase help")}</Button></div>}
         {x.st === "done" && (
           <div className="rounded-[18px] border border-ink/[.07] bg-white p-4 text-center">
             <div className="font-display text-[17px] font-extrabold tracking-[-0.03em]">{E2("¿Cómo te fue?", "How was it?")}</div>
@@ -233,9 +241,9 @@ export function ApartadoEstado({ x, es, pago = null, franja = null }: { franja?:
           <div className="border-b border-ink/[.07] px-[15px] py-3 font-mono text-[10px] font-bold tracking-[0.2em] text-ink/60">{e ? E2("TU ENCARGO", "YOUR SPECIAL ORDER") : E2("TU APARTADO", "YOUR HOLD")}</div>
           <div className="px-[15px] py-0.5">{rows.map(([k, v, out], n) => (
             <div key={`${k}${n}`} className={`flex justify-between gap-3.5 py-[11px] ${n ? "border-t border-ink/[.06]" : ""}`}><span className={`flex-none pt-0.5 font-mono text-[9px] font-bold tracking-[0.14em] ${out ? "text-danger line-through" : "text-ink/60"}`}>{k}</span><span className={`text-pretty text-right text-[13px] font-semibold leading-[1.45] ${out ? "text-danger" : ""}`}>{v}</span></div>))}
-            <div className="flex justify-between gap-3.5 border-t border-ink/[.06] py-[11px]"><span className="font-mono text-[9px] font-bold tracking-[0.14em] text-ink/60">{e ? totalE : P ? E2("TOTAL DEL PLAN", "PLAN TOTAL") : (x.ship || x.pagado) && x.cobrado == null && ["declined", "expired", "cancelled"].includes(x.st) ? E2("TOTAL · NO SE COBRÓ", "TOTAL · NOT CHARGED") : x.ship ? (x.cobrado != null ? E2("COBRADO", "CHARGED") : E2("TOTAL · SE COBRA AL ENVIARLO", "TOTAL · CHARGED WHEN IT SHIPS")) : x.pagado ? (x.cobrado != null ? E2("COBRADO", "CHARGED") : E2("TOTAL · SE COBRA AL ENTREGARLO", "TOTAL · CHARGED AT PICKUP")) : E2("EN LA CAJA", "AT THE REGISTER")}</span><span className="font-display text-[15px] font-extrabold">{dinero(P ? P.total : x.cobrado ?? x.tot)}</span></div></div>
+            <div className="flex justify-between gap-3.5 border-t border-ink/[.06] py-[11px]"><span className="font-mono text-[9px] font-bold tracking-[0.14em] text-ink/60">{e ? totalE : P ? E2("TOTAL DEL PLAN", "PLAN TOTAL") : cierre ? E2("TOTAL", "TOTAL") : (x.ship || x.pagado) && x.cobrado == null && ["declined", "expired", "cancelled"].includes(x.st) ? E2("TOTAL · NO SE COBRÓ", "TOTAL · NOT CHARGED") : x.ship ? (x.cobrado != null ? E2("COBRADO", "CHARGED") : E2("TOTAL · SE COBRA AL ENVIARLO", "TOTAL · CHARGED WHEN IT SHIPS")) : x.pagado ? (x.cobrado != null ? E2("COBRADO", "CHARGED") : E2("TOTAL · SE COBRA AL ENTREGARLO", "TOTAL · CHARGED AT PICKUP")) : E2("EN LA CAJA", "AT THE REGISTER")}</span><span className="font-display text-[15px] font-extrabold">{dinero(P ? P.total : x.cobrado ?? x.tot)}</span></div></div>
         </div>
-        <div className="flex items-start gap-2 rounded-[14px] bg-white px-3.5 py-3"><span className="grid flex-none pt-0.5"><Icon name="dollar" size={14} color="var(--tl-open-text)" /></span><span className="text-pretty text-[12px] font-semibold leading-[1.45] text-ink/70">{enLinea || e ? E2("El total que viste al pagar, sin cargo extra.", "The total you saw when paying, no extra fee.") : LINE}</span></div>
+        {!cierre && <div className="flex items-start gap-2 rounded-[14px] bg-white px-3.5 py-3"><span className="grid flex-none pt-0.5"><Icon name="dollar" size={14} color="var(--tl-open-text)" /></span><span className="text-pretty text-[12px] font-semibold leading-[1.45] text-ink/70">{enLinea || e ? E2("El total que viste al pagar, sin cargo extra.", "The total you saw when paying, no extra fee.") : LINE}</span></div>}
         {acts.length > 0 && <div className="grid grid-cols-2 gap-2">{acts.map(([icon, l, on, prim]) => <div key={l} className="grid"><Button variant={prim ? "primary" : "secondary"} size="md" icon={icon} disabled={ocupado} onClick={on}>{l}</Button></div>)}
           <div className="grid"><Button variant="secondary" size="md" icon="bubble" onClick={() => router.push(`/cuenta/mensajes/${x.biz}`)}>{E2("Mensaje", "Message")}</Button></div></div>}
       </div>

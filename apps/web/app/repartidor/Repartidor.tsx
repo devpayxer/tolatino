@@ -18,10 +18,12 @@ import type { Ganancias, InvitacionVista, PerfilRep, VistaCobro } from "@/lib/re
 import type { MisPapeles } from "@/lib/repartidor-papeles";
 import type { Terminos } from "@/lib/repartidor-terminos";
 import type { MiCalificacion } from "@/lib/repartidor-tramo";
+import { bloquesNadie } from "./nadie-bloques";
+import type { PruebasNadie } from "@/lib/nadie-abre";
 import { bloquesMiRamp, type MiRampVista } from "./alcohol-bloques";
 import { bloquesCobrar, bloquesCobros, bloquesCuenta, bloquesDocumentos, bloquesGanancias, bloquesMovimientos, bloquesTrabajo, bloquesViajes, textoTerminos } from "./cuenta-bloques";
 import { bloquesOferta, bloquesTurno, bloquesViaje, MOTIVOS_RECHAZO, ofertaDePedido, ofertaDeViaje, type OfertaVista, type PasoViaje } from "./turno-bloques";
-import { choferAbordoAccion, choferPasoAccion, repAceptar, repCobrarAhora, repConectar, repCuentaPagos, repEscribir, repFuente, repInvitacion, repMovimientos, repViajes, repOfertaAceptar, repOfertaRechazar, repPaso, repRevisarId, repLatido, repProblema, repPunto, repRutaReanudar, repSalir, repTramoAceptar, repTramoCodigo, repTramoEscribir, repPedidoLlamar, repTramoLlamar, repTramoPaso, repTramoPrueba, repTramoRechazar, repTerminos, repTramoSoltar, repTramoNegarse, repAltaVehiculo, repAntecedentesAutorizo, repDocumentoVer, repAntecedentesEnlace } from "./acciones";
+import { choferAbordoAccion, choferPasoAccion, repAceptar, repCobrarAhora, repConectar, repCuentaPagos, repEscribir, repFuente, repInvitacion, repMovimientos, repViajes, repOfertaAceptar, repOfertaRechazar, repPaso, repRevisarId, repLatido, repProblema, repPunto, repRutaReanudar, repSalir, repTramoAceptar, repTramoCodigo, repTramoEscribir, repPedidoLlamar, repTramoLlamar, repTramoPaso, repTramoPrueba, repTramoRechazar, repTerminos, repTramoSoltar, repTramoNegarse, repNadieAbre, repPruebasNadie, repAltaVehiculo, repAntecedentesAutorizo, repDocumentoVer, repAntecedentesEnlace } from "./acciones";
 import { bloquesAlta, bloquesAntecedentes, bloquesAutorizo, bloquesAviso, bloquesBancoAlta, bloquesDocDetalle, bloquesDocsLista, bloquesImpuestos, bloquesSubir, bloquesUnirme, bloquesVehiculo, type SubirForm, type TipoDocA, type VehiculoForm } from "./alta-bloques";
 import { subirFotoEntrega, subirFotoViaje } from "@/lib/subir-foto";
 import { guardarTurno, leerCola, guardarCola, type Cola } from "./sin-conexion/local";
@@ -75,6 +77,18 @@ export function Repartidor({ es, t, c = null, vuelta = false, gan = null, cobroA
   const [codRec, setCodRec] = useState(""), [codCli, setCodCli] = useState(""), [fotoId, setFotoId] = useState<string | null>(null), [subiendo, setSubiendo] = useState(false);
   const [escr, setEscr] = useState<string | null>(null), [texto, setTexto] = useState("");
   const fotoRef = useRef<HTMLInputElement>(null);
+  // A-1 · «Nadie abre»: el pedido que se está revisando, lo que dice el servidor y su foto (aparte de la de «Entregado»).
+  const [nad, setNad] = useState<string | null>(null), [pru, setPru] = useState<PruebasNadie | null>(null), [fotoN, setFotoN] = useState<string | null>(null), [ahoraN, setAhoraN] = useState(0);
+  const paraNadie = useRef(false);
+  const revisarNadie = useCallback((numero: string) => { void repPruebasNadie(numero).then((x) => { if (x) setPru(x); }).catch(() => undefined); }, []);
+  useEffect(() => { setPru(null); setFotoN(null); }, [nad]);
+  useEffect(() => { setNad(null); }, [p]);
+  useEffect(() => {
+    if (!nad) return;
+    revisarNadie(nad); setAhoraN(Date.now());
+    const reloj = setInterval(() => setAhoraN(Date.now()), 1000), ver = setInterval(() => revisarNadie(nad), 5000);
+    return () => { clearInterval(reloj); clearInterval(ver); };
+  }, [nad, revisarNadie]);
   // 9n · La cuenta regresiva de las ofertas: los segundos los da el servidor; aquí solo se descuentan desde que llegaron.
   const [t0, setT0] = useState(0), [tick, setTick] = useState(0);
   useEffect(() => { setT0(Date.now()); setTick(Date.now()); }, [ofertas, ofertasViaje]);
@@ -381,7 +395,8 @@ export function Repartidor({ es, t, c = null, vuelta = false, gan = null, cobroA
   const tomarFoto = (numero: string, f: File | null | undefined) => {
     if (!f) return;
     setSubiendo(true); setErr("");
-    void subirFotoEntrega(numero, f).then((r) => { setSubiendo(false); if (r.ok && r.id) { setFotoId(r.id); setToast(E2("Foto lista.", "Photo ready.")); } else setErr(r.mensaje ? (es ? r.mensaje.es : r.mensaje.en) : E2("No se pudo subir la foto. Revisa tu señal.", "Could not upload the photo. Check your signal.")); },
+    const puerta = paraNadie.current;
+    void subirFotoEntrega(numero, f).then((r) => { setSubiendo(false); if (r.ok && r.id) { (puerta ? setFotoN : setFotoId)(r.id); setToast(E2("Foto lista.", "Photo ready.")); } else setErr(r.mensaje ? (es ? r.mensaje.es : r.mensaje.en) : E2("No se pudo subir la foto. Revisa tu señal.", "Could not upload the photo. Check your signal.")); },
       () => { setSubiendo(false); setErr(E2("No se pudo subir la foto. Revisa tu señal.", "Could not upload the photo. Check your signal.")); });
   };
   const activas = entregas.filter((x) => x.status === "confirmed"), hechas = entregas.filter((x) => x.status === "done");
@@ -567,24 +582,31 @@ export function Repartidor({ es, t, c = null, vuelta = false, gan = null, cobroA
         }, "", undefined),
         volver: () => run(() => repProblema(x.numero, rev.res, ""), E2("El negocio ya lo sabe. Vuelve a la tienda con el pedido.", "The business knows. Take the order back to the store."), () => setRevF(REV_VACIA)) }) as never[]));
     }
-    if (vivo && en && x.llegue && !sinEntrega) {
+    if (vivo && en && x.llegue && !sinEntrega && nad !== x.numero) { // con «Nadie abre» abierto se ve solo lo suyo (una sola foto a la vez)
       B.push({ type: "group", k: x.mercado ? E2("PRUEBA DE ENTREGA · OBLIGATORIA EN EL MERCADO", "PROOF OF DELIVERY · REQUIRED FOR MARKET ORDERS") : x.pruebaUbicacion ? E2("PRUEBA DE ENTREGA · OBLIGATORIA EN ESTA ENTREGA", "PROOF OF DELIVERY · REQUIRED FOR THIS DELIVERY") : x.pidePrueba ? E2("PRUEBA DE ENTREGA · LA PIDE EL NEGOCIO", "PROOF OF DELIVERY · THE BUSINESS ASKS FOR IT") : E2("PRUEBA DE ENTREGA · OPCIONAL", "PROOF OF DELIVERY · OPTIONAL") });
       B.push({ type: "rows", items: [{ icon: "image", t: fotoId ? E2("Foto de la entrega lista", "Delivery photo ready") : E2("Tomar la foto de la entrega", "Take the delivery photo"),
         s: puerta ? E2("Lo dejas en la puerta: toma la foto del pedido en la puerta. Solo la ven el cliente, el negocio y To’Latino.", "You leave it at the door: photograph the order at the door. Only the customer, the business and To’Latino see it.")
           : E2("Solo la ven el cliente, el negocio y To’Latino.", "Only the customer, the business and To’Latino see it."),
         tag: fotoId ? E2("LISTA", "READY") : undefined, tone: "signal", chev: false, compact: true,
-        acts: [{ l: subiendo ? E2("Subiendo…", "Uploading…") : fotoId ? E2("Otra foto", "Retake") : E2("Tomar foto", "Take photo"), v: fotoId ? "secondary" : "primary", icon: "image", off: subiendo || pend, onClick: () => fotoRef.current?.click() }] }] });
+        acts: [{ l: subiendo ? E2("Subiendo…", "Uploading…") : fotoId ? E2("Otra foto", "Retake") : E2("Tomar foto", "Take photo"), v: fotoId ? "secondary" : "primary", icon: "image", off: subiendo || pend, onClick: () => { paraNadie.current = false; fotoRef.current?.click(); } }] }] });
       if (!puerta && !fotoId && !x.codigoAgotado) B.push({ type: "field", k: E2("O EL CÓDIGO DEL CLIENTE · 4 NÚMEROS", "OR THE CUSTOMER’S CODE · 4 DIGITS"), val: codCli, onChange: (v: string) => setCodCli(v.replace(/\D/g, "").slice(0, 4)),
         help: E2("Lo ve el cliente en su pedido. Pídeselo al darle el pedido.", "The customer sees it in their order. Ask for it when you hand it over.") });
       if (x.codigoAgotado && !fotoId) B.push({ type: "note", tone: "warn", icon: "image", t: E2("El código ya no sirve para este pedido: toma la foto de la entrega.", "The code no longer works for this order: take the delivery photo.") });
     }
-    if (vivo && en && (x.llegue || cobro) && !sinEntrega) {
+    if (vivo && en && (x.llegue || cobro) && !sinEntrega && nad !== x.numero) {
       if (cash && !cobro) B.push({ type: "acts", items: [{ l: E2(`Cobrar ${money(x.efectivo!)}`, `Collect ${money(x.efectivo!)}`), v: "primary", icon: "dollar", off: pend, onClick: () => setCobro(true) }] });
       else if (cash && cobro) {
         B.push({ type: "note", tone: "warn", icon: "dollar", t: E2(`Cobra exactamente ${money(x.efectivo!)} en efectivo. Si te dan más, da el cambio. Lo que cobras lo entregas al negocio al cerrar.`, `Collect exactly ${money(x.efectivo!)} in cash. Give change if needed. You hand it to the business at the end.`) });
         B.push({ type: "acts", items: [{ l: E2(`Cobré ${money(x.efectivo!)} · Entregado`, `Collected ${money(x.efectivo!)} · Delivered`), v: "primary", icon: "check", off: pend || faltaPrueba, onClick: () => paso(x.numero, "entregado", E2("Entregado. Gracias.", "Delivered. Thanks."), x.efectivo!, prueba) },
           { l: E2("Volver", "Back"), v: "secondary", onClick: () => setCobro(false) }] });
       } else B.push({ type: "acts", items: [{ l: E2("Entregado", "Delivered"), v: "primary", icon: "check", off: pend || faltaPrueba, onClick: () => paso(x.numero, "entregado", E2("Entregado. Gracias.", "Delivered. Thanks."), undefined, prueba) }] });
+    }
+    // A-1 · «Nadie abre» (después de «Llegué»): avisa al negocio con las tres pruebas; no cierra nada. Con alcohol sigue la revisión de la identificación.
+    if (vivo && en && x.llegue && !x.alcohol && !cobro) {
+      if (nad !== x.numero) B.push({ type: "acts", items: [{ l: E2("Nadie abre", "No one answers"), v: "secondary", icon: "clock", onClick: () => setNad(x.numero) }] });
+      else B.push(...bloquesNadie({ E2, p: pru, ahora: ahoraN, foto: !!fotoN, subiendo, pend, puedeLlamar: llamarPedidos.includes(x.numero), llamar: () => llamarPedido(x.numero),
+        tomarFoto: () => { paraNadie.current = true; fotoRef.current?.click(); },
+        avisar: () => run(() => repNadieAbre(x.numero, fotoN ?? ""), E2("El negocio ya lo sabe.", "The business knows."), () => revisarNadie(x.numero)), volver: () => setNad(null) }));
     }
     if (x.status === "done" && x.foto) B.push({ type: "note", tone: "ok", icon: "image", t: E2("Entregado con foto.", "Delivered with a photo.") });
     if (vivo && !prob) B.push({ type: "acts", items: [{ l: E2("Reportar un problema", "Report a problem"), v: "secondary", icon: "warning", onClick: () => { setProb(true); setMot(""); setNota(""); } }] });

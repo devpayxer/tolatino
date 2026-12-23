@@ -32,6 +32,10 @@ export const detPanel = (n: string) => (esMercado(n) ? `merc:${n}` : `ped:${n}`)
    comparten la acción (servidor, bajo el candado de los tramos) y el botón de la pantalla. */
 export const PASOS_CANCELABLES = new Set(["scheduled", "waiting_counterpart", "searching", "offered", "no_driver"]);
 export const PASOS_EN_CAMINO = new Set(["accepted", "at_pickup"]);
-/* P-2b · La propina de un encargo que el repartidor llevó y nadie recibió se quedó cobrada (encargo-no-entregado): es suya, aunque la entrega no cuente.
-   Si no se llevó por otra causa, se devolvió y no cuenta. */
-export const propinaSinEntregar = `(o.status = 'cancelled' and o.cancel_reason = 'enc_nadie' and exists (select 1 from operation_encargos en where en.operation_id = o.id))`;
+/* P-2b y A-1 · La propina de un pedido que el repartidor llevó y nadie recibió se quedó cobrada (encargo-no-entregado): es suya, aunque la entrega no cuente.
+   Si no se llevó por otra causa, se devolvió y no cuenta; en efectivo no se cobró nada. */
+export const propinaSinEntregar = `(o.status = 'cancelled' and o.cancel_reason = 'enc_nadie' and o.pay_mode = 'app')`;
+/* A-1 · «Llegué» es de quien lo lleva AHORA: el evento de esa persona, después de la última vez que se asignó. Si el pedido pasa a otro repartidor (o vuelve al
+   mismo), se marca otra vez. a: el alias de operations; uid: su cuenta (uuid). */
+export const llegoSql = (a: string, uid: string) => `exists (select 1 from operation_events e where e.operation_id = ${a}.id and e.kind = 'driver_arrived' and e.actor_id = ${uid}::text
+  and e.at >= coalesce((select max(x.at) from operation_events x where x.operation_id = ${a}.id and x.kind = 'driver_assigned'), '-infinity'))`;

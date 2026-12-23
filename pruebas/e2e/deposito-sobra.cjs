@@ -99,6 +99,7 @@ const hace = (num, h) => sql(`set session_replication_role = replica; update ope
     const t2 = Number(op(s2, 'total_cents')); ok(sobra(s2) === String(5000 - t2) && salio(s2) === `1|${5000 - t2}` && persona(s2) === '0', `vuelve la diferencia (${salio(s2)})`);
     await H.p.goto(B + `/panel/${H.id}/hoy?det=cita:${s2}`); const dicho = `$${((5000 - t2) / 100).toFixed(2)} devueltos`; let tx = ''; for (let i = 0; i < 40 && !tx.includes(dicho); i++) { await H.p.waitForTimeout(250); tx = (await H.p.locator('body').innerText()).replace(/\s+/g, ' '); }
     ok(tx.includes(dicho) && !/\$50 · devuelto\b/.test(tx), `el panel dice cuánto del depósito volvió, no que volvió entero (${dicho})`);
+    ok(/DEPÓSITO PAGADO −\$50 VOLVIÓ A SU TARJETA/.test(tx), 'y en la cuenta, los $50 pagados y lo que volvió, como lo ve el cliente');
     const s3 = cita(H.id, 'hogar', vis, 8900, { k: 'visita', dep: 5000 }); await cerrar(H, s3);
     ok(op(s3, 'total_cents') === '8900' && sobra(s3) === '0' && salio(s3) === '0|0' && persona(s3) === '3900', '$89 con $50 de depósito: nada vuelve y faltan $39');
 

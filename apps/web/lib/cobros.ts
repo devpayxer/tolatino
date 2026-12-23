@@ -873,6 +873,7 @@ const enCamino = (n: number): Msg => ({ es: `Stripe no contestó. La devolución
 /* Lo que la pasarela contesta SIN decir si devolvió (sin respuesta, error de Stripe, otra llamada con la misma llave en curso): la devolución
    sigue pendiente y se vuelve a preguntar con la misma llave. Cualquier otro código es un «no» de verdad. */
 const SIN_RESPUESTA = new Set(["red", "api_error", "error", "rate_limit", "rate_limit_error", "lock_timeout", "idempotency_key_in_use", "idempotency_error"]);
+export const sinRespuesta = (codigo: string): boolean => SIN_RESPUESTA.has(codigo);
 /* Stripe guarda la respuesta de una llave 24 h: después, preguntar con la misma llave ya no es seguro (podría devolver otra vez). */
 const HORAS_LLAVE = 23;
 
@@ -929,9 +930,9 @@ const VIEJA: Msg = { es: "Esta devolución lleva más de un día sin respuesta d
    (Stripe pudo guardar la respuesta de la anterior): la misma intención, con sus líneas, su caso y su auditoría. */
 export const llaveDe = (idem: string, n: number) => (n > 0 ? `${idem}-r${n}` : idem);
 export async function ejecutarDevolucionPago(id: string, o: { barrido?: boolean; alCerrar?: AlCerrar; nadieMira?: boolean } = {}): Promise<ResDevolucion> {
-  const r = (await qAcceso<{ id: string; amt: number; idem: string; kn: number; st: string; mano: boolean; vieja: boolean; pi: string; plataforma: boolean; biz: string | null; city: string | null; por: string }>({ sistema: "cobros" }, 
+  const r = (await qAcceso<{ id: string; amt: number; idem: string; kn: number; st: string; mano: boolean; vieja: boolean; pi: string; plataforma: boolean; sincom: boolean; biz: string | null; city: string | null; por: string }>({ sistema: "cobros" }, 
     `select r.id::text, r.amount_cents as amt, r.idem_key as idem, r.key_n as kn, r.status as st, r.manual_at is not null as mano, coalesce(r.key_from, r.created_at) <= now() - make_interval(hours => $2::int) as vieja,
-            p.stripe_payment_intent as pi, (p.transfer_group is not null or r.keep_transfer) as plataforma, r.initiated_by as por, p.business_id as biz, p.city_id as city
+            p.stripe_payment_intent as pi, (p.transfer_group is not null or r.keep_transfer) as plataforma, p.fee_cents = 0 as sincom, r.initiated_by as por, p.business_id as biz, p.city_id as city
        from refunds r join payments p on p.id = r.payment_id where r.id = $1::bigint`, [id, HORAS_LLAVE])).rows[0];
   if (!r) return { ok: false, msg: STRIPE_NO };
   // Resuelta a mano (el cliente recibió su dinero fuera de Stripe): nunca se vuelve a pedir a Stripe (sería pagar dos veces).
@@ -943,7 +944,7 @@ export async function ejecutarDevolucionPago(id: string, o: { barrido?: boolean;
   const m = (await db().query<{ gref: string | null }>(`update refunds set gateway_ref = case when sent_at is null then 'refunds:' || id else gateway_ref end, sent_at = coalesce(sent_at, now()), last_sent_at = now() where id = $1::bigint and status = 'pending' and manual_at is null returning gateway_ref as gref`, [r.id])).rows[0];
   if (!m) return { ok: false, msg: STRIPE_NO };
   // Un cobro de la plataforma (boletos) no tiene transferencia ni comisión de destino que revertir; 9dd-2 · la de Drive con keep_transfer no la toca.
-  const g = await pasarela.devolver(r.pi, r.amt, llaveDe(r.idem, r.kn), { plataforma: r.plataforma, ...(m.gref ? { meta: { tl_intencion: m.gref } } : {}) }).catch(() => ({ ok: false as const, id: undefined, codigo: "error" }));
+  const g = await pasarela.devolver(r.pi, r.amt, llaveDe(r.idem, r.kn), { plataforma: r.plataforma, ...(r.sincom && !r.plataforma ? { sinComision: true } : {}), ...(m.gref ? { meta: { tl_intencion: m.gref } } : {}) }).catch(() => ({ ok: false as const, id: undefined, codigo: "error" }));
   if (g.ok) return cerrarDevolucionPago(r.id, g.id ?? null, o.alCerrar);
   const codigo = String(g.codigo ?? "error").slice(0, 60);
   if (SIN_RESPUESTA.has(codigo)) {
@@ -1120,8 +1121,8 @@ export async function devolverPago(x: InDevolver, alGuardar?: AlGuardar<{ pago: 
    regla, p. ej. la mitad de un viaje cancelado tarde; se devuelve el resto). Y la retención se mira: si la pasarela no la soltó, «retenida» y alerta
    hold_stuck al equipo (una vez por cobro; el barrido la sigue soltando), como el resto de lo que nadie mira. */
 export async function devolverAlCancelar(o: { id: string; pay: string | null; pid: string | null; amount: number | null; refunded: number | null },
-  x: { actorId: string | null; motivo: string; idem: string; por?: "business" | "policy"; seQueda?: number }): Promise<import("./devolucion-cancelar").DevCancelar> {
-  const por = x.por ?? "business", quien = por === "business" ? { es: "lo canceló el negocio", en: "The business cancelled" } : { es: "lo canceló el cliente", en: "The client cancelled" };
+  x: { actorId: string | null; motivo: string; idem: string; por?: "business" | "policy" | "admin"; seQueda?: number }): Promise<import("./devolucion-cancelar").DevCancelar> {
+  const por = x.por ?? "business", quien = por === "business" ? { es: "lo canceló el negocio", en: "The business cancelled" } : por === "admin" ? { es: "lo canceló el equipo de To'Latino", en: "The To'Latino team cancelled" } : { es: "lo canceló el cliente", en: "The client cancelled" };
   if (o.pay === "held") {
     // La retención se mira (soltarRetencion): la que la pasarela no soltó es «retenida» y alerta hold_stuck al equipo, una vez por cobro; la que Stripe
     // ya había cobrado es «cobrada» (la base la anota cobrada y alerta cobrada:<cobro>, que no se cierra sola): nunca «liberada» con el dinero cobrado.

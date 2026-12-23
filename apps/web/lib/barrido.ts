@@ -12,14 +12,16 @@ import { qAcceso } from "@/lib/acceso-db";
 type Tarea = [string, () => Promise<unknown>];
 const LOCK = 913_337_001; // pg_try_advisory_lock: un número fijo solo para el barrido central
 
-async function negociosConRetenido(): Promise<string[]> {
+export async function negociosConRetenido(): Promise<string[]> {
   // 9t9 · Con su orden (antes sin orden: con más de 2000, los de fuera de la tajada nunca se reparaban): primero el que tiene lo retenido más viejo.
-  return (await qAcceso<{ b: string }>({ sistema: "barrido" }, 
+  const L = (await qAcceso<{ b: string }>({ sistema: "barrido" }, 
     `select b from (select business_id as b, min(held_at) as t from payments where status = 'held' and business_id is not null group by business_id
                     union all select o.business_id, min(o.updated_at) from operations o where o.status = 'confirmed' and o.kind in ('appointment', 'market_order', 'hold', 'plan') and o.updated_at > now() - interval '30 days' group by o.business_id
                     union all select o.business_id, min(o.done_at) from operations o join payments p on p.operation_id = o.id and p.kind = 'full' and p.status = 'released'
                                where o.kind = 'hold' and o.status = 'done' and o.pay_mode = 'app' and o.details->>'como' = 'pagado' and p.released_at > now() - interval '2 days' group by o.business_id) x
       group by b order by min(t) nulls first, b limit 2000`)).rows.map((x) => x.b);
+  // A-1 · Y el que solo tiene un pedido del mercado cancelado y cobrado sin su devolución (la misma consulta que repararMercado), aparte de la tajada de arriba.
+  return [...new Set([...L, ...(await (await import("./mercado")).negociosPorDevolver())])];
 }
 
 export type ResultadoBarrido = { corrio: boolean; ms: number; tareas: { name: string; ok: boolean; ms: number; error?: string }[] };
@@ -107,6 +109,11 @@ export async function barridoCentral(): Promise<ResultadoBarrido> {
         ["devolucionesPago", () => cobros.barrerDevolucionesPago()],
         // P-2 · Un encargo que ya no va y resultó cobrado (la captura iba en camino al cancelar) se devuelve completo, una vez.
         ["encargosSinDevolver", async () => (await import("./encargos")).barrerEncargosSinDevolver()],
+        // A-1 · Un pedido que salió y no se entregó (comida, mercado y tienda): si el proceso murió al cerrarlo, su dinero y sus avisos se terminan aquí.
+        ["noEntregados", async () => (await import("./encargo-no-entregado")).barrerNoEntregados()],
+        // A-1 · Un pedido con envío que sigue «En camino» demasiado: el aviso al negocio (una vez) y, más tarde, la alerta al equipo, que se cierra sola.
+        ["cierreSinCancelar", async () => (await import("./pedido-cancelar")).avisarCierreSinCancelar()],
+        ["entregasTarde", async () => (await import("./entrega-tarde")).barrerEntregasTarde()],
         // P-2 · Los encargos aceptados: el que llega a su día de preparación pasa a «En cocina» (una vez), el recordatorio al negocio y el cobro que quedó
         // pendiente al aceptar (con su aviso y su recibo).
         ["encargos", async () => (await import("./encargos-ciclo")).barrerEncargos()],

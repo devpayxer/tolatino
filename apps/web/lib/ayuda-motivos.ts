@@ -39,8 +39,8 @@ const BASE = (E2: EF): Record<string, string> => ({
 const POR_RUBRO = (E2: EF): Record<string, Record<string, string>> => ({
   salud: { cobro: E2("Le cobraron algo que no dijeron", "Charged something not mentioned"), espera: E2("Esperó mucho más de lo que dijeron", "Waited much longer than stated") },
   pro: { cobro: E2("Cobró más del total por escrito", "Charged more than the written total") },
-  merc: { tarde: E2("Llegó tarde", "Arrived late"), caja: E2("No cobraron el precio del estante", "Did not charge the shelf price") },
-  tienda: { caja: E2("Cobraron más en la caja", "Charged more at the register"), dano: E2("Llegó dañado", "Arrived damaged") },
+  merc: { tarde: E2("Llegó tarde", "Arrived late"), caja: E2("No cobraron el precio del estante", "Did not charge the shelf price"), nollego: E2("No le llegó", "It never arrived"), pago: E2("Problema con el pago", "Payment issue") },
+  tienda: { caja: E2("Cobraron más en la caja", "Charged more at the register"), dano: E2("Llegó dañado", "Arrived damaged"), nollego: E2("No le llegó", "It never arrived"), pago: E2("Problema con el pago", "Payment issue") },
   fiesta: { tarde: E2("Llegaron tarde", "Arrived late"), falto: E2("Faltó algo del paquete", "Something in the package was missing"), cobro: E2("Cobraron más del paquete", "Charged more than the package"), dano: E2("Dañaron algo o no recogieron", "Damaged something or did not pick up") },
   noche: { inseguro: E2("Se sintió inseguro", "Felt unsafe"), trato: E2("Mal trato en la puerta", "Treated badly at the door"), dep: E2("No le descontaron el depósito", "Deposit not taken off the bill") },
   edu: { cobro: E2("Cobraron más del total", "Charged more than the total") },

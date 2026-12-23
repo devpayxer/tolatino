@@ -25,6 +25,7 @@ const casos = [
   [G, A, 'if (!mostrador && cob.CAPTURA_TERMINAL.has(codigo)) await cob.alertarNoSeCobra(opId, p.id, monto, codigo);', ''],
   // El barrido cobra lo que ya se paga en la caja; reintenta sin fin.
   [G, A, "(o.pay_mode is distinct from 'local' and (o.stage in ('on_the_way', 'delivered') or (o.stage = 'picked_up' and o.status = 'done'))) as cobra", "(o.stage in ('on_the_way', 'delivered') or o.stage = 'picked_up') as cobra"],
+  [G, A, "o.status in ('confirmed', 'done') and (o.pay_mode is distinct", "(o.pay_mode is distinct"],
   [G, A, "a.subject_id = 'cobrar:' || p.id::text", "a.subject_id = 'otra:' || p.id::text"],
   // Entregar: sin candado, sin código, sin tope, sin contar, con identificación a cualquier hora, por el camino de la caja, cobrar sin entregar.
   [G, A, "and pay_mode = 'app' and details->>'como' = 'pagado' for update`", "and pay_mode = 'app' and details->>'como' = 'pagado'`"],

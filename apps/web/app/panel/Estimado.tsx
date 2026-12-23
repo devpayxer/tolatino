@@ -32,7 +32,7 @@ export function estimadoVista(c: Ctx, x: CitaPanel): Bloque[] {
   if (e.estimado || e.extras.length || d.vuelve) out.push({ type: "kv", items: [
     { k: E2("APROBADO", "APPROVED"), v: money(d.aprobado) },
     ...(d.base ? [{ k: x.rubro === "hogar" ? E2("VISITA O SERVICIO", "VISIT OR SERVICE") : E2("SERVICIO O DIAGNÓSTICO", "SERVICE OR DIAGNOSIS"), v: d.credito ? `${money(d.base)} · ${E2("se descuenta", "credited")}` : money(d.base) }] : []),
-    ...(d.dep ? [{ k: E2("DEPÓSITO PAGADO", "DEPOSIT PAID"), v: `−${money(d.dep)}` }] : []),
+    ...(d.dep || d.volvio ? [{ k: E2("DEPÓSITO PAGADO", "DEPOSIT PAID"), v: `−${money(d.dep + d.volvio)}` }] : []),
     ...(d.volvio ? [{ k: E2("VOLVIÓ A SU TARJETA", "WENT BACK TO THEIR CARD"), v: money(d.volvio) }] : []),
     ...(d.vuelve > d.volvio ? [{ k: x.st === "done" ? E2("VUELVE A SU TARJETA", "GOES BACK TO THEIR CARD") : E2("VUELVE A SU TARJETA AL CERRAR", "GOES BACK TO THEIR CARD AT CLOSING"), v: money(d.vuelve - d.volvio) }] : []),
     ...(d.retenido ? [{ k: E2("RETENIDO EN SU TARJETA", "HELD ON THEIR CARD"), v: money(d.retenido) }] : []),

@@ -1,0 +1,21 @@
+"use server";
+/* A-1 · Super Admin: el equipo cancela un pedido ya aceptado (Comida o Mercados) que no ha salido. La puerta y el dinero los decide lib/pedido-cancelar.ts ›
+   cancelarAceptadoEquipo: el permiso tx:aprobar, la ciudad del rol, nunca lo suyo ni lo de su negocio, el motivo y la auditoría. */
+import { revalidatePath } from "next/cache";
+import { staff } from "@/lib/admin";
+import { textoPanelCancelar } from "@/lib/devolucion-cancelar";
+import { dosIdiomas } from "@/lib/dos-idiomas";
+import { idioma } from "@/lib/idioma";
+import { cancelarAceptadoEquipo } from "@/lib/pedido-cancelar";
+import type { ResAdm } from "./acciones-colas";
+
+export async function pedidoCancelarEquipo(numero: string, motivo: string, texto: string): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  const s = await staff();
+  if (!s || !s.puede("tx", "aprobar")) return { ok: false, mensaje: E2("Tu rol no cancela pedidos aceptados.", "Your role does not cancel accepted orders.") };
+  const r = await cancelarAceptadoEquipo(s, { numero: String(numero ?? ""), motivo, texto });
+  if (!r.ok) return { ok: false, mensaje: E2(r.msg.es, r.msg.en) };
+  revalidatePath("/admin/transacciones");
+  const d = textoPanelCancelar(r.devolucion);
+  return { ok: true, mensaje: E2(`Pedido cancelado. ${d.es} Quedó en la auditoría.`, `Order cancelled. ${d.en} It's in the audit log.`) };
+}

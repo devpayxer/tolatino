@@ -12,8 +12,7 @@ const KEL = `(select id from business_members where business_id = '${BIZ}' and c
 const SV = (n) => `(select id from items where business_id = '${BIZ}' and module = 'svc' and name->>'es' = '${n}' and removed_at is null)`;
 const ESPERA = async (p) => { await p.waitForTimeout(300); await p.waitForFunction(() => !document.querySelector('[aria-busy="true"]')); };
 const limpiar = () => {
-  sql(`insert into payment_methods (user_id, stripe_pm_id, brand, last4, exp, is_default, simulated) select ${MARISOL}, 'pm_sim_visa_4242_c13c3c00', 'visa', '4242', '12/30', true, true where not exists (select 1 from payment_methods where stripe_pm_id = 'pm_sim_visa_4242_c13c3c00')`);
-  sql(`update payment_methods set status = 'active' where stripe_pm_id = 'pm_sim_visa_4242_c13c3c00'`);
+  require('../lib/negocio-nuevo.cjs').tarjeta('5705550122'); // la 4242 de Marisol; si ese id ya es de otra cuenta, el helper le da el suyo
   sql(`insert into stripe_accounts (business_id, stripe_account_id, status, charges_enabled, payouts_enabled, requirements, bank_last4, simulated) values ('${BIZ}', 'acct_sim_${BIZ}', 'enabled', true, true, '[]'::jsonb, '4321', true) on conflict (business_id) do nothing`);
   sql(`update payments set status = 'released' where status = 'held' and operation_id in (select id from operations where user_id = ${MARISOL} and business_id = '${BIZ}')`);
   sql(`update operations set status = 'cancelled', cancelled_by = 'system', cancelled_at = now() where user_id = ${MARISOL} and business_id = '${BIZ}' and status in ('pending', 'change_proposed', 'confirmed')`);

@@ -38,7 +38,7 @@ export function apartadoPagado({ readFileSync, readdirSync, existsSync, falla, u
   if (!/capturaSinRespuesta\(\{ ok: false, codigo \}\) \? "sin_respuesta" : "rechazado"/.test(co)) no(A, "cobrarApartado: «sin respuesta» y «rechazado» no se confunden");
   if (!/if \(!mostrador && cob\.CAPTURA_TERMINAL\.has\(codigo\)\) await cob\.alertarNoSeCobra\(/.test(co)) no(A, "cobrarApartado: lo que ya no se deja cobrar avisa al equipo de dinero");
   const re = fn("repararApartados");
-  if (!/\(o\.pay_mode is distinct from 'local' and \(o\.stage in \('on_the_way', 'delivered'\) or \(o\.stage = 'picked_up' and o\.status = 'done'\)\)\) as cobra/.test(re) || !/if \(x\.cobra\) await cobrarApartado\(/.test(re)) no(A, "repararApartados: lo que se paga en la caja nunca se cobra en la tarjeta (solo se suelta)");
+  if (!/o\.status in \('confirmed', 'done'\) and \(o\.pay_mode is distinct from 'local' and \(o\.stage in \('on_the_way', 'delivered'\) or \(o\.stage = 'picked_up' and o\.status = 'done'\)\)\) as cobra/.test(re) || !/if \(x\.cobra\) await cobrarApartado\(/.test(re)) no(A, "repararApartados: lo que se paga en la caja, o ya se canceló, nunca se cobra en la tarjeta (solo se suelta)");
   if ((re.match(/a\.subject_id = 'cobrar:' \|\| p\.id::text/g) ?? []).length !== 2) no(A, "repararApartados: lo que ya no se deja cobrar, con su alerta anotada, no se reintenta");
 
   // (3) Entregar.
@@ -76,7 +76,7 @@ export function apartadoPagado({ readFileSync, readdirSync, existsSync, falla, u
   if (/\bk\.cliente\b(?!\) \{)/.test(en.replace("codigo !== k.cliente", ""))) no(A, "entregarPagado: el código guardado solo se compara; no sale en una respuesta, un evento ni un aviso");
   for (const l of a.split("\n")) if (/(avisar|avisarNegocio|ev)\(/.test(l) && /\$\{codigo|\bcodigo[,:]|codigo \}/.test(l)) no(A, `un aviso o un evento lleva el código: ${l.trim().slice(0, 80)}`);
   if (/a\.codigo/.test(sinComent(P))) no(P, "la auditoría del panel no lleva el código que se escribió");
-  if (!/accesoPanel\(id, "ord"\)/.test(sinComent(P))) no(P, "entregar pide la parte de órdenes del panel (ord)");
+  if (["apartadoAccionPanel", "apartadoNoEntregado"].some((f2) => !/accesoPanel\(id, "ord"\)/.test(sinComent(P).split(`export async function ${f2}(`)[1]?.split("export async function ")[0] ?? ""))) no(P, "entregar pide la parte de órdenes del panel (ord)");
   const migs = readdirSync(DM).filter((f) => f.endsWith(".sql")).sort().map((f) => readFileSync(`${DM}/${f}`, "utf8").replace(/--[^\n]*/g, ""));
   if (migs.some((t) => /'apt_\w+'[^\n]*\n?[^\n]*\{(codigo|code|pin)\}/.test(t))) no(DM, "una plantilla de aviso de apartados lleva el código");
 
