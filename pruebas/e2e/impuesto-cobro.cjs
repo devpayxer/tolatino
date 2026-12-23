@@ -162,8 +162,10 @@ const PAS = S['apps/web/lib/pagos/pasarela.ts'].pasarela;
         ok(r.ok && nueva.item === JABON && nueva.t === 9.125 && nueva.dos === '9.13', 'el sustituto entra con su tasa de hoy (9.125 %)', { r, nueva });
         r = await MER.pasoMercado(M.B, om.number, 'mandar', M.DUENA); const vv = await MER.vistaMercado(om.number, { userId: ANA });
         // 8.875 % de 333 = 29.55 → 30 (dos veces); 9.125 % de 333 = 30.39 → 30; 6 % de 777 → 47
-        const real = li.filter((l) => l.status !== 'out').reduce((a, l) => a + DC.impuestoDeLinea(l.c, l.t), 0); const cob = await MER.aprobarPeso(ANA, om.number), pg = await q1(`select status as st, amount_cents::int as amt from payments where operation_id = $1::bigint order by id limit 1`, [om.id]), KM = om.tot - om.sub - om.tax;
-        ok(r.ok && cob.ok && real === 137 && pg.amt === li.filter((l) => l.status !== 'out').reduce((a, l) => a + l.c, 0) + 137 + KM, 'lo cobrado al final suma el impuesto de cada línea con la tasa que guardó (137 ¢)', { r, real, cob, pg, KM, vv: vv?.numero });
+        const real = li.filter((l) => l.status !== 'out').reduce((a, l) => a + DC.impuestoDeLinea(l.c, l.t), 0); const cob = await MER.aprobarPeso(ANA, om.number), pg = await q1(`select status as st, amount_cents::int as amt from payments where operation_id = $1::bigint order by id limit 1`, [om.id]), KV = om.tot - om.sub - om.tax, SR = li.filter((l) => l.status !== 'out').reduce((a, l) => a + l.c, 0);
+        // Decisión DF · el cargo de servicio baja con lo que de verdad se recibe y nunca sube: el que da la base para lo recibido.
+        const KM = Number((await q1(`select k.servicio + k.pequeno as n from operations o cross join lateral cargos_de_lo_recibido(o.margin_rule_id, o.service_fee_cents, o.small_order_fee_cents, $2::int) k where o.id = $1::bigint`, [om.id, SR])).n);
+        ok(r.ok && cob.ok && real === 137 && KM > 0 && KM <= KV && pg.amt === SR + 137 + KM, 'lo cobrado al final suma el impuesto de cada línea con la tasa que guardó (137 ¢)', { r, real, cob, pg, KM, vv: vv?.numero });
       }
 
       console.log('4 · Tiendas');

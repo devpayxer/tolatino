@@ -208,7 +208,7 @@ const pago = async (id) => q1(`select status as st, amount_cents as monto, held_
     for (const [que, n1, n2, h1, h2, serv, local] of [['baja en proporción', 6, 0, 2, 0, 272], ['falta un producto entero', 5, 1, 0, 1, 99], ['cae en el mínimo y no aparece el pedido pequeño', 0, 20, 0, 2, 99], ['sigue en el tope', 9, 0, 8, 0, 499], ['en el local no hay cargo', 6, 0, 2, 0, 0, 'efectivo']]) {
       const ls = [...(n1 ? [cola(n1)] : []), ...(n2 ? [{ item: PANC, q: n2, visto: 500 }] : [])], ks = cuenta(ls, { local }), pp = await pedir(ls, { local }); if (!pp.ok) throw new Error(`${que}: ${JSON.stringify(pp)}`); const id = (await op(pp.numero)).id, v0 = await M.vistaMayoreo(pp.numero, { userId: U });
       const hay = v0.lineas.map((z) => ({ linea: z.id, q: z.precio === 500 ? h2 : h1 })), rm = await M.proponerMenos(B, pp.numero, hay, DUENA), vm = await M.vistaMayoreo(pp.numero, { userId: U }), tx0 = await enTx(pp.numero);
-      const queda = h1 * (n1 ? cola(n1).visto : 0) + h2 * 500, tax = v0.lineas.reduce((a, z) => a + C.impuestoDe(hay.find((h) => h.linea === z.id).q * z.precio, z.tax), 0), total = queda + tax + serv;
+      const queda = h1 * (n1 ? cola(n1).visto : 0) + h2 * 500, tax = v0.lineas.reduce((a, z) => a + C.impuestoSeguro(hay.find((h) => h.linea === z.id).q * z.precio, z.tax), 0), total = queda + tax + serv;
       const rd = await M.decidirMenos(U, pp.numero, true, total), v2 = await M.vistaMayoreo(pp.numero, { negocio: B }), f2 = await M.facturaMayoreo(pp.numero, { userId: U }), g = await pago(id), tx2 = await enTx(pp.numero), bpo = (await op(pp.numero)).bp, cob = P.cobros.at(-1);
       ok(rm.ok && rm.total === total && vm.totalMenos === total && vm.servicio === ks.serv && tx0.servicio === ks.serv && rd.ok && v2.servicio === serv && v2.pequeno === 0 && v2.total === total && f2.cargos === serv && f2.total === total && tx2.servicio === serv && (await q1(`select mayoreo_debe($1::bigint) as n`, [id])).n === total && (await op(pp.numero)).est === total
         && (local ? !g : g.monto === total && g.serv === serv && g.fee === C.comisionMayor(queda, bpo) + serv && cob.n === total && cob.fee === g.fee && g.monto - g.fee === queda + tax - C.comisionMayor(queda, bpo)), `${que}: vio ${(ks.serv / 100).toFixed(2)}, quedan ${(queda / 100).toFixed(2)} en cajas y el cargo es ${(serv / 100).toFixed(2)} (cobro, panel, factura y Transacciones)`);
@@ -333,6 +333,26 @@ const pago = async (id) => q1(`select status as st, amount_cents as monto, held_
     ok(par.filter((x) => x.ok).length === 1 && (await quedan(POCAS)) === 1, 'dos por las últimas 3 cajas, de a 2: entra uno');
     await cerrar(par.find((x) => x.ok).numero);
     ok((await quedan(POCAS)) === 3, 'al rechazarlo vuelven');
+    console.log('Porción C · El impuesto de cada caja es el de su clase, y sin tasa no se vende');
+    const GENERAL = await item('Servilletas prd3', { cents: 1099 }), COMIDA = await item('Harina prd3', { cents: 1099 }), DUDA = await item('Dudoso prd3', { cents: 9000 });
+    for (const z of [GENERAL, COMIDA, DUDA]) await caja(z);
+    const CLS = (await q1(`select (select tax_class from tax_class_rules where state = 'PA' and rate_pct = 6 order by tax_class limit 1) as seis, (select tax_class from tax_class_rules where state = 'PA' and rate_pct = 0 order by tax_class limit 1) as cero`));
+    await q(`update items set tax_pct = 3, tax_class = case when id = $1::bigint then $3 else $4 end where id in ($1::bigint, $2::bigint)`, [GENERAL, COMIDA, CLS.seis, CLS.cero]);
+    const plantilla = (await q1(`insert into service_templates (subcategory_id, key, name, module, unit, shop_kind, status) values ('NEG-MERC-17', $1, '{"es":"Dudoso","en":"Unsure"}', 'shop', 'u', 'unid', 'off') returning id`, [`prd3_${RUN}`])).id;
+    await q(`update items set template_id = $2, tax_class = null where id = $1::bigint`, [DUDA, plantilla]);
+    const CC = await M.catalogoMayoreo(B, U), prodC = (id) => CC.productos.find((p) => p.id === id);
+    ok(prodC(GENERAL).tax === 6 && prodC(COMIDA).tax === 0 && prodC(GENERAL).puede && prodC(DUDA).tax === null && !prodC(DUDA).puede, 'la pantalla trae la tasa de su clase (6 % y 0 %), y lo que no tiene tasa no se puede pedir');
+    cat.productos.push(prodC(GENERAL), prodC(COMIDA));
+    const nR = P.retenidas.length, rD = await pedir([{ item: DUDA, q: 2, visto: 9000 }], { total: 18499 }); // sin tasa
+    ok(!rD.ok && /Dudoso/.test(rD.msg.es) && rD.linea === 0 && P.retenidas.length === nR, `sin tasa no se pide ni se retiene: «${rD.msg?.es}»`, rD);
+    const lsC = [{ item: GENERAL, q: 5, visto: 1099 }, { item: COMIDA, q: 5, visto: 1099 }], rC = await pedir(lsC), oC = rC.ok ? await op(rC.numero) : null;
+    const lC = oC ? (await q(`select tax_pct::float8 as dos, tax_pct_exact::float8 as tres from operation_lines where operation_id = $1::bigint order by id`, [oC.id])).rows : [];
+    ok(rC.ok && JSON.stringify(lC) === '[{"dos":6,"tres":6},{"dos":0,"tres":0}]' && oC.total === cuenta(lsC).total && cuenta(lsC).tax === 330, 'cada línea guarda la suya, y el impuesto es solo el de lo que lleva (6 % de $54.95 = $3.30)');
+    ok(await no(q(`update operation_lines set tax_pct_exact = 1 where operation_id = $1::bigint`, [oC.id]), 'mayoreo_sube'), 'la tasa exacta tampoco cambia después de pedir');
+    const cR = await db.connect(); try { await cR.query('begin'); await cR.query('set local session_replication_role = replica'); await cR.query(`update operation_lines set tax_pct_exact = 8.875, tax_pct = 8.88 where operation_id = $1::bigint`, [oC.id]); await cR.query('commit'); } finally { cR.release(); }
+    const vC = await M.vistaMayoreo(rC.numero, { userId: U }), bC = await q1(`select tax from mayoreo_cuenta($1::bigint)`, [oC.id]);
+    ok(vC.impuesto === 976 && bC.tax === 976, `con una tasa de tres decimales (8.875 %), la pantalla y la base dan lo mismo (${vC.impuesto} y ${bC.tax})`);
+    await cerrar(rC.numero);
     let bien = 0; const VUELTAS = 6;
     for (let i = 0; i < VUELTAS; i++) {
       const n = (await pedir([cola(10)])).numero, o = await op(n), q9 = await quedan(COLA), vence = i % 3 === 2;
