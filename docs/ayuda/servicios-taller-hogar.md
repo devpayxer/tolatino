@@ -11,7 +11,7 @@ Negocios › Lo que vende. Versión: 22 dic 2026. Audiencia: negocio. Tema: pane
   - Un servicio **por goma** (o por sensor o por eje) lo cobra por unidad: el cliente elige la cantidad al reservar y el total es precio × cantidad.
   - Hogar: visita y diagnóstico (se descuenta siempre, o es gratis con el arreglo) · precio cerrado · por hora (con mínimo) · por
     medida (pie², cuarto o salida, con mínimo) · presupuesto en tu casa · emergencia 24/7 (con el recargo incluido) · plan
-    (cada mes o por temporada).
+    (una visita y un cobro cada mes; otras frecuencias todavía no se ofrecen).
   - **Gratis:** en una **visita** o un **presupuesto en tu casa** (Hogar), y en un **precio cerrado**, un **diagnóstico** o una **inspección** (Auto), puedes
     encender **Gratis**. Tu página dice «Gratis», se reserva sin depósito y, en Hogar, entras en el filtro «Presupuesto gratis». Dejar el precio en $0 no basta: sin precio y sin esa marca, el servicio no sale.
   - Además: cuánto dura (en minutos u horas, o en días), cómo lo deja el cliente (Auto: espera, lo deja, a domicilio,
@@ -65,7 +65,7 @@ Negocios › Lo que vende. Versión: 22 dic 2026. Audiencia: negocio. Tema: pane
     there, or free with the repair) · per tire · PA inspection · by car size (wash: car, SUV or van) · towing (it isn't booked: the customer calls).
   - A **per tire** service (or per sensor or per axle) is charged per unit: the customer picks the quantity when booking and the total is price × quantity.
   - Home: visit and diagnosis (always deducted, or free with the repair) · fixed price · hourly (with a minimum) · by measure (sq ft, room or outlet, with
-    a minimum) · estimate at your home · 24/7 emergency (with the surcharge included) · plan (every month or by season).
+    a minimum) · estimate at your home · 24/7 emergency (with the surcharge included) · plan (one visit and one charge every month; other frequencies are not offered yet).
   - **Free:** on a **visit** or an **estimate at your home** (Home), and on a **set price**, a **diagnosis** or an **inspection** (Auto), you can turn on
     **Free**. Your page says “Free”, it is booked with no deposit and, in Home, you show in the “Free estimate” filter. Leaving the price at $0 isn’t enough: with no price and without that mark, the service doesn’t show.
   - Also: how long it takes (in minutes or hours, or in days), how the customer leaves it (Auto: waits, drops off, at home, walk-in only), what is

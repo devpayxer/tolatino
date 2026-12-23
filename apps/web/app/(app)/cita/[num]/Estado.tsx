@@ -153,7 +153,9 @@ export function Estado({ c, yo, es, cambio, pago = null, franja = null }: { fran
   if (c.rubro && (ok || done) && !c.noshow) {
     // 21 dic (Auto D-3) · La hora de cada paso que ya pasó (de los eventos de la lista blanca; hoy solo la hora, otro día con su fecha).
     const horaPaso = (p: string) => { const x = c.prog.find((z) => z.p === p); return x ? `${x.dia ? `${E2(x.dia.es, x.dia.en)} ` : ""}${x.hora}`.toUpperCase() : ""; };
-    const ce = !!c.est?.conEst, ORD = [...(aDom ? ["road", "in"] : ["in"]), ...(ce ? ["est"] : []), "work", "ready"], k = done ? ORD.length : c.paso ? ORD.indexOf(c.paso === "xtra" ? "work" : c.paso) : -1;
+    // H-1b (P3) · «Precio aprobado» solo si la persona aprobó uno: ya trabajando o terminada sin estimado aprobado, ese paso no existió y no sale.
+    const aprob = c.est?.estimado?.st === "answered" && c.est.estimado.lineas.some((l) => l.dec === "ok");
+    const ce = !!c.est?.conEst && (aprob || !(done || ["work", "xtra", "ready"].includes(c.paso ?? ""))), ORD = [...(aDom ? ["road", "in"] : ["in"]), ...(ce ? ["est"] : []), "work", "ready"], k = done ? ORD.length : c.paso ? ORD.indexOf(c.paso === "xtra" ? "work" : c.paso) : -1;
     const LB: Record<string, string> = { road: E2("Va en camino", "On the way"), in: autoDom ? E2("Donde está tu carro", "Where your car is") : auto ? E2("En el taller", "At the shop") : E2("En tu casa", "At your home"), est: auto ? E2("Estimado aprobado", "Estimate approved") : E2("Precio aprobado", "Price approved"), work: E2("Trabajando", "In progress"), ready: auto && !autoDom ? E2("Listo para recoger", "Ready for pickup") : E2("Terminado · revisa el trabajo", "Done · check the work") };
     steps.splice(2, steps.length - 2, ...ORD.map((p, j) => ({ label: LB[p]!, time: j === 0 && !c.paso && !done ? `${diaS} ${aDom ? win : horaL(c.m)}`.toUpperCase() : horaPaso(p), state: j < k ? "done" : j === k ? (done ? "done" : "current") : "next" })),
       { label: `${E2("Calificas a ", "You rate ")}${who1}`, time: "", state: done ? "current" : "next" });

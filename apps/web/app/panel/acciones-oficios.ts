@@ -21,6 +21,7 @@ const SIN_ACCESO = no("No tienes acceso a esta parte del panel.", "You don’t h
 const ID = /^\d{1,18}$/;
 const txt = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").replace(/\s+/g, " ").trim().slice(0, max) : "");
 import { usd } from "@/lib/dinero-comun";
+import { PLANTILLA_MENSUAL } from "@/lib/visible-publico";
 
 async function hacer(id: string, fn: (c: PoolClient, a: Acceso, cat: string) => Promise<Res | null>): Promise<Res & { id?: string }> {
   if (!(await mismoOrigen())) return SIN_ACCESO;
@@ -62,9 +63,11 @@ export async function oficioGuardar(negocio: string, itemId: string, p: OficioFo
     // De qué subcategoría y plantilla sale: la subcategoría es del negocio y la plantilla, de esa subcategoría (y encendida si es nueva).
     const SUBID = /^NEG-[A-Z]+-\d{2,3}$/;
     const antes = itemId === "new" ? null : ID.test(itemId)
-      ? (await c.query<{ k: string | null; sub: string | null; tpl: string | null; w: string | null; gratis: boolean; opts: OpcionSvc[] }>(`select is_free as gratis, coalesce(svc_opts, '[]'::jsonb) as opts, svc_kind as k, subcategory_id as sub, template_id::text as tpl, svc_attrs->>'w' as w from items where id = $1 and business_id = $2 and module = 'svc' and removed_at is null for update`, [itemId, a.negocio.id])).rows[0] ?? null
+      ? (await c.query<{ k: string | null; sub: string | null; tpl: string | null; w: string | null; fr: string | null; gratis: boolean; opts: OpcionSvc[] }>(`select is_free as gratis, coalesce(svc_opts, '[]'::jsonb) as opts, svc_kind as k, subcategory_id as sub, template_id::text as tpl, svc_attrs->>'w' as w, case when svc_kind = 'plan' then coalesce(svc_attrs->>'fr', 'mes') end as fr from items where id = $1 and business_id = $2 and module = 'svc' and removed_at is null for update`, [itemId, a.negocio.id])).rows[0] ?? null
       : null;
     if (itemId !== "new" && !antes) return no("Ese servicio ya no está.", "That service is gone.");
+    // H-1b (P3) · Un plan nuevo es de cada mes. «Por temporada» y los demás solo se conservan en el plan que ya los tenía.
+    if (v.v.k === "plan" && v.v.a.fr !== "mes" && v.v.a.fr !== antes?.fr) return no("Por ahora un plan es de una visita y un cobro cada mes.", "For now a plan is one visit and one charge a month.");
     let sub: string | null = p?.subcategory_id === undefined ? antes?.sub ?? null : p.subcategory_id === null ? null : String(p.subcategory_id);
     let tpl: string | null = p?.template_id === undefined ? antes?.tpl ?? null : p.template_id === null ? null : String(p.template_id);
     if (sub !== null && !SUBID.test(sub)) return no("Esa subcategoría no existe.", "That subcategory does not exist.");
@@ -73,7 +76,7 @@ export async function oficioGuardar(negocio: string, itemId: string, p: OficioFo
       // Una plantilla NUEVA tiene que estar encendida y ser de la especialidad elegida o de una fusionada en ella. La que el servicio ya tenía se conserva
       // tal cual (aunque el Super Admin la haya apagado o su subcategoría se haya fusionado en otra después): no se vuelve a comparar.
       const t = (await c.query<{ sub: string; on: boolean; fusionada: boolean }>(
-        `select t.subcategory_id as sub, t.status = 'on' as on,
+        `select t.subcategory_id as sub, t.status = 'on' and ${PLANTILLA_MENSUAL("t")} as on,
                 exists (select 1 from subcategory_merges m where m.from_id = t.subcategory_id and m.into_id = $2 and m.undone_at is null) as fusionada
            from service_templates t where t.id = $1`, [tpl, sub])).rows[0];
       if (!t || !t.on || (p?.subcategory_id != null && t.sub !== sub && !t.fusionada)) return no("Ese servicio sugerido no es de esta especialidad.", "That suggested service is not from this specialty.");

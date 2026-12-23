@@ -12,7 +12,7 @@ cuentas qué pasa, y el negocio te responde con un **rango** antes de que reserv
   equipo), de 1 a 6 fotos y para cuándo lo necesitas.
 - **El negocio responde en 24 horas** desde su panel: un **rango** (desde–hasta, qué incluye, qué puede cambiarlo, cuánto
   tarda), **«hay que verlo»** (un rango amplio y reservas el diagnóstico o la visita) o **«no lo hacemos»** (te mostramos
-  otros negocios de la ciudad que sí).
+  otros negocios de la ciudad que hacen ese mismo servicio y, si es para tu casa, llegan hasta ella).
 - **El rango vale 7 días.** «Reservar con este pre-estimado» abre el servicio y el Booking; tu nota y tus fotos van en la
   cita. Cuando llega el estimado o el precio completo, te dice si está **dentro de tu pre-estimado** o por qué se pasa.
 
@@ -21,7 +21,7 @@ cuentas qué pasa, y el negocio te responde con un **rango** antes de que reserv
 |---|---|
 | No hay respuesta en 24 h | Queda «Sin respuesta» y te avisamos; puedes **mandarlo otra vez** (24 h nuevas). |
 | Ya no lo necesitas | «Ya no lo necesito» lo cancela; no se cobra nada. |
-| Pasaron los 7 días | El Booking ya no lo ofrece; pide otro. |
+| Pasaron los 7 días | Dice **VENCIÓ** y hasta qué día valía. Ya no se reserva con él: toca **Pedirlo otra vez** y el negocio te contesta con el precio de hoy (con sus horas nuevas para responder). No se cobró nada. |
 | Ya reservaste con él | No se puede usar dos veces; la solicitud dice «Reservaste» y lleva a tu cita. |
 | El servicio tiene precio cerrado | No hay pre-estimado: se reserva directo. |
 | El negocio pone un rango muy amplio | Si «hasta» pasa de 4 veces «desde», le pedimos usar «Hay que verlo». |
@@ -43,7 +43,7 @@ going on, and the business answers with a **range** before you book. It is **fre
   equipment), 1 to 6 photos and when you need it.
 - **The business replies within 24 hours** from its dashboard: a **range** (from–to, what it includes, what could change it, how long it
   takes), **«Needs an inspection»** (a wide range and you book the diagnosis or the visit) or **«we don't do it»** (we show you other
-  businesses in the city that do).
+  businesses in the city that do that same service and, if it is for your home, reach it).
 - **The range is valid for 7 days.** «Book with this pre-estimate» opens the service and Booking; your note and your photos go with the
   appointment. When the estimate or the full price arrives, it tells you whether it is **within your pre-estimate** or why it goes over.
 
@@ -52,7 +52,7 @@ going on, and the business answers with a **range** before you book. It is **fre
 |---|---|
 | There is no reply in 24 hours | It stays «No answer» and we notify you; you can **send it again** (a new 24 hours). |
 | You no longer need it | «No longer needed» cancels it; nothing is charged. |
-| The 7 days passed | Booking no longer offers it; ask for another. |
+| The 7 days passed | It says **EXPIRED** and until what day it was good. You can no longer book with it: tap **Ask again** and the business replies with today's price (with a new time limit to reply). Nothing was charged. |
 | You already booked with it | It cannot be used twice; the request says «You booked» and takes you to your appointment. |
 | The service has a fixed price | There is no pre-estimate: you book directly. |
 | The business sets a very wide range | If «to» goes over 4 times «from», we ask it to use «Needs an inspection». |

@@ -5,6 +5,7 @@ import { malAttrs, type AttrsPlantilla } from "./attrs-plantilla";
 import type { Attrs, Bi } from "./oficios";
 import type { Modulo, ReglasCat } from "./catalogo-kinds";
 import { vehiculoTexto as _vehiculoTexto } from "./catalogo-auto-comun";
+import { PLANTILLA_MENSUAL } from "./visible-publico";
 /* Para el servidor (solicitudes y citas), que ya lee este archivo: el texto de un vehículo con el nombre de su marca. */
 export const vehiculoTexto = _vehiculoTexto;
 
@@ -71,13 +72,14 @@ export async function familiasDe(cat: string, soloEncendidas = true, c: Q = db()
   return r.rows.map(({ status, ...f }) => ({ ...f, name: { es: f.name.es, en: f.name.en || f.name.es }, on: status === "on" }));
 }
 
+/* soloEncendidas: lo que se le sugiere al negocio (sin los planes que no son de una vez al mes, H-1b). El Super Admin las ve todas. */
 export async function plantillasDe(subIds: readonly string[], soloEncendidas = true, c: Q = db()): Promise<Plantilla[]> {
   const ids = subs(subIds);
   if (!ids.length) return [];
   const r = await c.query<{ id: string; sub: string; key: string; sort: number; name: Bi; desc: Bi; k: string; dur: number | null; a: AttrsPlantilla; preguntas: Bi[]; coordina: boolean; status: string; mod: Modulo; unit: string | null; sk: string | null }>(
     `select id::text, subcategory_id as sub, key, sort, name, descr as desc, coalesce(svc_kind, '') as k, duration_min as dur, attrs as a, questions as preguntas, coordina, status,
             module as mod, unit, shop_kind as sk
-       from service_templates where subcategory_id = any($1::text[]) and ($2::boolean is false or status = 'on')
+       from service_templates where subcategory_id = any($1::text[]) and ($2::boolean is false or (status = 'on' and ${PLANTILLA_MENSUAL("service_templates")}))
       order by subcategory_id, sort, service_templates.id`, [ids, soloEncendidas]);
   return r.rows.map(({ status, ...t }) => ({ ...t, on: status === "on" }));
 }

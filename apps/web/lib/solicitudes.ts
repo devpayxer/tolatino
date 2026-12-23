@@ -278,12 +278,16 @@ async function responderPieza(negocio: string, numero: string, actorId: string, 
 }
 
 /* ── La persona: cancelar, mandar otra vez ── */
+/* H-1b (P3) · Lo que contestaron ya no vale: pasaron los 7 días (valid_until) y nadie reservó. La misma hora que miran usarPre y preVigente. Una pieza tiene la suya
+   en cada respuesta (hasta) y una urgencia no se contesta con un rango: no entran. */
+const RESPUESTA_VENCIDA = (r: string) => `((${r}.mode = 'pre' or ${r}.mode in ${MODOS_AUTO_SQL}) and ${r}.mode <> 'pz' and ${r}.status = 'answered' and coalesce(${r}.valid_until <= now(), false)
+  and exists (select 1 from request_targets tv where tv.request_id = ${r}.id and tv.status in ('rng', 'see')))`;
 export async function solicitudCliente(userId: string, numero: string, que: "cancelar" | "reenviar"): Promise<Res> {
   if (!NUM.test(numero)) return no("Esa solicitud no existe.", "That request does not exist.");
   await vencerSolicitudes({ userId });
   const r = await tx(async (c): Promise<Res & { biz?: string[]; mode?: string; svc?: { es: string; en: string }; cl?: string; mi?: Record<string, string> }> => {
     const s = (await c.query<{ id: string; st: string; mode: string; svc: string; svc_en: string; cl: string | null; rubro: string; ek: string; lat: number | null; lng: number | null; lugar: string | null; ciudad: string;
-      origen: string | null; pieza: string | null; z: number | null; neg: string | null; ll: boolean; flota: unknown; tr_paso: boolean | null }>(`select r.id::text, r.status as st, r.mode, coalesce(r.form#>>'{svc,es}', '') as svc, coalesce(nullif(r.form#>>'{svc,en}', ''), r.form#>>'{svc,es}', '') as svc_en, nullif(u.first_name, '') as cl,
+      origen: string | null; pieza: string | null; z: number | null; neg: string | null; ll: boolean; flota: unknown; tr_paso: boolean | null; vencida: boolean }>(`select r.id::text, r.status as st, r.mode, ${RESPUESTA_VENCIDA("r")} as vencida, coalesce(r.form#>>'{svc,es}', '') as svc, coalesce(nullif(r.form#>>'{svc,en}', ''), r.form#>>'{svc,es}', '') as svc_en, nullif(u.first_name, '') as cl,
       r.rubro, coalesce(r.form->>'ek', '') as ek, st_y(r.address_geom::geometry) as lat, st_x(r.address_geom::geometry) as lng, r.address_text as lugar, r.city_id as ciudad,
       case when r.form->>'origen' ~ '^[0-9]{1,18}$' then r.form->>'origen' end as origen, r.form->>'pieza' as pieza,
       case when r.form->>'z' ~ '^[0-2]$' then (r.form->>'z')::int end as z, r.mode = 'pz' and r.form ? 'medida' as ll, r.form->'flota' as flota,
@@ -297,7 +301,9 @@ export async function solicitudCliente(userId: string, numero: string, que: "can
       await c.query(`update request_targets set status = 'cancelled' where request_id = $1::bigint and status in ('sent', 'rng', 'see', 'ten', 'con')`, [s.id]);
       return { ok: true };
     }
-    if (!(s.st === "expired" || (s.mode === "em" && s.st === "nobody"))) return no("Solo se manda otra vez lo que venció.", "Only an expired request can be sent again.");
+    if (!(s.st === "expired" || s.vencida || (s.mode === "em" && s.st === "nobody"))) return no("Solo se manda otra vez lo que venció.", "Only an expired request can be sent again.");
+    // A quién vuelve: a quien no contestó a tiempo y, si lo que venció fue la respuesta, también a quien la dio (quien dijo «no lo hacemos» no la recibe otra vez).
+    const DESTINOS = s.vencida ? `(select request_id, business_id, case when status in ('sent', 'rng', 'see') then 'expired' else status end as status from request_targets) t` : `request_targets`;
     // Urgencia (Hogar o Auto, MOTOR_EM): cuenta para el tope del día y los candidatos se calculan otra vez (quien ya no cumple no recibe el aviso; entra
     // quien ahora sí). En Auto desde el punto de la solicitud; en Hogar desde la casa de la persona.
     const rEm = s.mode === "em" ? rubroEm(s.ek) : null;
@@ -349,15 +355,16 @@ export async function solicitudCliente(userId: string, numero: string, que: "can
       const L = await candAuto(c, userId, s.neg, s.origen, pz ? (s.ll ? "llanta" : "pz") : "pq", s.z, { origen, clases: clasesFlota(flotaDe(s.flota)) });
       solo = L.map((x) => x.id);
       if (modo === "tr") mi = await millasZona(c, solo, origen ?? null);
-      if (!(await c.query(`select 1 from request_targets where request_id = $1::bigint and status = 'expired' and business_id = any($2::text[])`, [s.id, solo])).rowCount) return pz ? SIN_TIENDA_PZ : SIN_TALLER;
+      if (!(await c.query(`select 1 from ${DESTINOS} where request_id = $1::bigint and status = 'expired' and business_id = any($2::text[])`, [s.id, solo])).rowCount) return pz ? SIN_TIENDA_PZ : SIN_TALLER;
     }
     // H-1b (P2) · Lo que venció no vuelve a un negocio que dejó de dar servicio; si no queda ninguno, lo dice y no cambia nada.
-    const siguen = (await c.query<{ b: string }>(`select business_id as b from request_targets where request_id = $1::bigint and status = 'expired' and not negocio_se_fue(business_id)`, [s.id])).rows.map((x) => x.b);
+    const siguen = (await c.query<{ b: string }>(`select business_id as b from ${DESTINOS} where request_id = $1::bigint and status = 'expired' and not negocio_se_fue(business_id)`, [s.id])).rows.map((x) => x.b);
     solo = solo ? solo.filter((b) => siguen.includes(b)) : siguen;
     if (!solo.length) return no("Ya no está disponible. Puedes mandarla a otro negocio.", "It is no longer available. You can send it to another business.");
-    await c.query(`update service_requests set status = 'sent', respond_by = now() + case when mode = 'pz' then make_interval(hours => ${cfgSql("sol_pz_h")}) when mode = 'em' then make_interval(mins => ${cfgSql("sol_em_min")}) when mode = 'pre' then make_interval(hours => ${cfgSql("sol_pre_h")}) else make_interval(hours => ${cfgSql("sol_pq_h")}) end, updated_at = now(),
+    // La vigencia empieza de cero con la respuesta nueva (responderSolicitud la pone solo si está vacía).
+    await c.query(`update service_requests set status = 'sent', valid_until = null, respond_by = now() + case when mode = 'pz' then make_interval(hours => ${cfgSql("sol_pz_h")}) when mode = 'em' then make_interval(mins => ${cfgSql("sol_em_min")}) when mode = 'pre' then make_interval(hours => ${cfgSql("sol_pre_h")}) else make_interval(hours => ${cfgSql("sol_pq_h")}) end, updated_at = now(),
                      form = case when $2::boolean then jsonb_set(form, '{re}', (case when jsonb_typeof(form->'re') = 'array' then form->'re' else '[]'::jsonb end) || to_jsonb(now())) else form end where id = $1::bigint`, [s.id, pqAuto]);
-    const B = (await c.query<{ b: string }>(`update request_targets set status = 'sent', notified_at = now() where request_id = $1::bigint and status = 'expired' and ($2::text[] is null or business_id = any($2::text[])) returning business_id as b`, [s.id, solo])).rows.map((x) => x.b);
+    const B = (await c.query<{ b: string }>(`update request_targets set status = 'sent', notified_at = now(), reply = null, answered_at = null, answered_by = null where request_id = $1::bigint and status in ('expired', 'sent', 'rng', 'see') and business_id = any($2::text[]) returning business_id as b`, [s.id, solo])).rows.map((x) => x.b);
     return { ok: true, biz: B, mode: s.mode, svc: { es: s.svc, en: s.svc_en }, cl: s.cl ?? undefined, mi };
   });
   const millasDe: Record<string, string> = (r.ok && "mi" in r && r.mi) || {};
@@ -405,6 +412,8 @@ export type SolicitudVista = {
   cierre: { por: "equipo"; motivo: string | null } | null;
   /* H-1b · Una urgencia que nadie aceptó: a quién más llamar (paraLlamarDe); vacío en lo demás. */
   llamar: ParaLlamar[];
+  /* H-1b (P3) · Le contestaron y pasaron los 7 días sin reservar: ya no se reserva con eso; se pide otra vez (solicitudCliente «reenviar»). */
+  vencida: boolean;
   /* H-1b (P2) · La dirección de su categoría (/c/…), para buscar otro negocio cuando el que tenía la solicitud ya no está. */
   categoria: string;
 };
@@ -426,8 +435,8 @@ export async function solicitudVista(userId: string, numero: string): Promise<So
   await vencerSolicitudes({ userId });
   await vencerEmergencias({ userId });
   const s = (await db().query<{ id: string; mode: SolicitudVista["mode"]; rubro: SolicitudVista["rubro"]; st: string; enviada: string; vence: Date | null; valida: Date | null; tz: string; form: Record<string, unknown>; cat: string; cat_es: string; city: string; cita: string | null;
-    resp: Respuesta[] | null; placa: string | null; vin: string | null; dest: string | null }>(
-    `select r.id::text, r.mode, r.rubro, r.status as st, to_char(r.created_at at time zone c.timezone, 'FMHH12:MI AM') as enviada,
+    resp: Respuesta[] | null; placa: string | null; vin: string | null; dest: string | null; vencida: boolean }>(
+    `select r.id::text, r.mode, r.rubro, r.status as st, ${RESPUESTA_VENCIDA("r")} as vencida, to_char(r.created_at at time zone c.timezone, 'FMHH12:MI AM') as enviada,
             r.respond_by as vence, r.valid_until as valida, c.timezone as tz, r.form, r.category_id as cat, k.name->>'es' as cat_es, r.city_id as city,
             r.customer_answers as resp, r.customer_plate as placa, r.customer_vin as vin, r.tow_dest as dest,
             (select number from operations where id = r.operation_id) as cita
@@ -451,13 +460,20 @@ export async function solicitudVista(userId: string, numero: string): Promise<So
       where t.request_id = $1::bigint order by t.sort, t.id`, [s.id, userId])).rows;
   const f = s.form as Record<string, never>;
   const fotos = (await db().query<{ url: string }>(`select url from media where owner_kind = 'request' and owner_id = $1 and status = 'visible' order by sort`, [s.id])).rows.map((x) => x.url);
-  // «No lo hacen» o sin respuesta: otros negocios de la ciudad que sí lo hacen (Pro primero, con servicios de estimado).
+  // «No lo hacen» o sin respuesta: otros negocios de la ciudad que sí lo hacen (Pro primero, con servicios de estimado). H-1b (P3) · «Sí lo hacen» = tienen la
+  // subcategoría del servicio que pidió (o, si ese servicio no la dice, alguna de las del negocio al que se lo pidió) y su zona llega a la casa o al carro.
   // Una pieza: la pantalla ofrece preguntar otra vez (los negocios de piezas salen de candidatosPz), no los servicios de estimado.
   const otros = s.mode !== "pz" && D.every((d) => ["no", "expired"].includes(d.st) || (abierta && d.fue)) ? (await db().query<{ id: string; nombre: string; foto: string | null; meta: string }>(
-    `select b.id, b.name as nombre, b.logo_url as foto, coalesce(case when b.works_from_home then null else b.address end, '') as meta from businesses b left join business_stats_cache st on st.business_id = b.id
-      where b.category_id = $1 and b.city_id = $2 and b.status = 'active' and not (b.id = any($3::text[]))
-        and exists (select 1 from items i where i.business_id = b.id and i.module = 'svc' and i.removed_at is null and i.sell and i.svc_kind = any($4::text[]) and ${CONTROL_OK("i")} and ${CON_PRECIO_CATALOGO("i")})
-      order by (coalesce(st.plan, 'free') = 'pro') desc, b.name limit 3`, [s.cat, s.city, D.map((d) => d.negocio.id), PRE_K[s.rubro]])).rows : [];
+    `with pide as (select coalesce(nullif(array_agg(distinct item_subcategoria(t.item_id)) filter (where item_subcategoria(t.item_id) is not null), '{}'),
+                                    (select array_agg(distinct x) from request_targets t2 join businesses b2 on b2.id = t2.business_id cross join lateral unnest(b2.subcategory_ids) x where t2.request_id = $5::bigint)) as subs
+                      from request_targets t where t.request_id = $5::bigint),
+          donde as (select coalesce(r.address_geom, (select a.geo from user_homes h join user_addresses a on a.id = h.address_id where h.id = r.home_id and h.user_id = r.user_id)) as g from service_requests r where r.id = $5::bigint)
+     select b.id, b.name as nombre, b.logo_url as foto, coalesce(case when b.works_from_home then null else b.address end, '') as meta
+       from pide, donde, businesses b left join business_stats_cache st on st.business_id = b.id
+      where b.category_id = $1 and b.city_id = $2 and b.status = 'active' and not (b.id = any($3::text[])) and b.subcategory_ids && pide.subs and not negocio_se_fue(b.id)
+        and (donde.g is null or (b.geo_publico is not null and ST_DWithin(donde.g, b.geo_publico, coalesce(b.service_radius_mi, 20) * 1609.344)))
+        and exists (select 1 from items i where i.business_id = b.id and i.module = 'svc' and i.removed_at is null and i.sell and i.svc_kind = any($4::text[]) and (i.subcategory_id is null or i.subcategory_id = any(pide.subs)) and ${CONTROL_OK("i")} and ${CON_PRECIO_CATALOGO("i")})
+      order by (coalesce(st.plan, 'free') = 'pro') desc, b.name limit 3`, [s.cat, s.city, D.map((d) => d.negocio.id), PRE_K[s.rubro], s.id])).rows : [];
   const P = await valores("sol_pre_h", "sol_pq_h", "sol_em_min", "sol_pz_h");
   // pz · Se puede apartar con una respuesta «ten» o «con» cuyo precio vale todavía, con la solicitud abierta (la misma regla que apartarPieza).
   const pzDe = (d: Destino): PiezaResp | null => {
@@ -468,7 +484,7 @@ export async function solicitudVista(userId: string, numero: string): Promise<So
     return { que: d.st, precio: x.precio, cond, condTxt: PZ_COND_ETIQ[cond], gar: Number(x.gar ?? 0), dias: d.st === "con" && typeof x.dias === "number" ? x.dias : null, nota: x.nota ?? null,
       hasta: hasta ? fechaBi(hasta, s.tz, true) : null, apartar: s.st === "answered" && !d.fue && !!hasta && hasta.getTime() > Date.now() };
   };
-  return { numero, mode: s.mode, rubro: s.rubro, st: s.st, enviada: s.enviada, plazo: s.mode === "em" ? P.sol_em_min : s.mode === "pz" ? P.sol_pz_h : s.mode === "pre" ? P.sol_pre_h : P.sol_pq_h, vence: fechaBi(s.vence, s.tz, true), valida: fechaBi(s.valida, s.tz, false), svc: (f.svc as unknown as Bi) ?? { es: "", en: "" }, k: String(f.k ?? ""),
+  return { numero, mode: s.mode, rubro: s.rubro, st: s.st, vencida: s.vencida, enviada: s.enviada, plazo: s.mode === "em" ? P.sol_em_min : s.mode === "pz" ? P.sol_pz_h : s.mode === "pre" ? P.sol_pre_h : P.sol_pq_h, vence: fechaBi(s.vence, s.tz, true), valida: fechaBi(s.valida, s.tz, false), svc: (f.svc as unknown as Bi) ?? { es: "", en: "" }, k: String(f.k ?? ""),
     form: { nota: String(f.nota ?? ""), luces: (f.luces as unknown as string[]) ?? [], code: (f.code as unknown as string) ?? null, cuando: String(f.cuando ?? "sem"), area: (f.area as unknown as string) ?? null, marca: (f.marca as unknown as string) ?? null, edad: (f.edad as unknown as string) ?? null,
       veh: (f.veh as unknown as { t: string; mi: number | null }) ?? null, casa: (f.casa as unknown as { dir: string }) ?? null, areas: (f.areas as unknown as string[]) ?? [], medidas: (f.medidas as unknown as string) ?? null, acceso: (f.acceso as unknown as string) ?? null, ek: (f.ek as unknown as string) ?? null,
       resp: s.resp ?? [], seguro: typeof f.seguro === "boolean" ? f.seguro : null, placa: s.placa, vin: s.vin, dest: s.dest,
