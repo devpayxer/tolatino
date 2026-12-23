@@ -7,6 +7,9 @@ Cuentas de prueba: vecino Marisol (570) 555-0122 · dueño de Sabor Dominicano P
 
 Marca cada punto: ✅ bien · ✏️ cambiar (con lo que quieras) · ❓ duda.
 
+## 23 dic · Transporte TR-0 y TR-1 (0870-0875; sin servir todavía)
+Seguridad · S-37 y S-38, y el dinero y las salidas de un viaje: lo que se cierra al cancelar, «Tu viaje», el panel y el Super Admin. Guardianes permisoDelViaje, datosDelViaje y salidasDelViaje, con sus al revés.
+
 ## 23 dic · Super Admin y citas (0842; carril Hogar 2; sin servir todavía)
 Decidir un caso de Soporte avisa también al negocio, en sus dos idiomas, una sola vez y sin el nombre del cliente ni lo que se le escribió. «Ver cierre» funciona en citas y visitas; las fichas 360 cuentan solo lo cobrado. Guardián decisionLlegaAlNegocio, con su al revés.
 
