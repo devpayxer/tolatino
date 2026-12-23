@@ -8,9 +8,10 @@ import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useState, type ComponentType, type ReactNode } from "react";
-import { diaNoche, hNoche, LINEA_NOCHE, usdN } from "@/lib/noche-comun";
+import { cuentaNoche, diaNoche, hNoche, LINEA_NOCHE, usdN } from "@/lib/noche-comun";
 import type { NocheVista } from "@/lib/noche-reservas";
-import { nocheAccion } from "./acciones";
+import { nocheAccion, nocheFui } from "./acciones";
+import { Cuenta } from "../Cuenta";
 import { abrirComoLlegar } from "@/lib/como-llegar";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { cobradoVisto, notaAlSoltar, pideAlCancelar, pideSoltarSi, quedaVisto } from "@/lib/devolucion-cancelar";
@@ -31,6 +32,13 @@ export function NocheEstado({ x, es, franja = null }: { franja?: ReactNode; x: N
     // 9v (quinta tanda) · «No me sirve» con la retención que la pasarela no soltó todavía (retenida): nunca «se liberó».
     // 26 nov (LAUNCH (2)) · Y la que Stripe ya había cobrado: la acción devuelve soltada y la nota es la del aviso (devolucion-cancelar › notaAlSoltar).
     if (r.ok) { setFlash("soltada" in r && r.soltada ? notaAlSoltar(r.soltada, "cliente", E2) : ok); setTimeout(() => setFlash(null), 3200); refrescar(router); } else setError(es ? r.msg.es : r.msg.en);
+  };
+  // La mesa que nadie marcó: «Sí fui» / «No fui». Una sola respuesta; el servidor decide.
+  const decir = async (fue: boolean) => {
+    if (ocupado) return; setOcupado(true); setError(null);
+    const r = await nocheFui(x.numero, fue).catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
+    setOcupado(false);
+    if (r.ok) { setFlash(E2("Gracias: quedó tu respuesta", "Thanks: your answer is saved")); setTimeout(() => setFlash(null), 3200); refrescar(router); } else setError(es ? r.msg.es : r.msg.en);
   };
   // 9n-3 · El plazo sale de la reserva (el que eligió el local o el de Configuración): ya no dice «1 hora» para todos.
   const espL = (m: number | null, es: boolean) => (m == null ? (es ? "un rato" : "a while") : m >= 60 ? (es ? `${Math.ceil(m / 60)} h` : `${Math.ceil(m / 60)} h`) : `${m} min`);
@@ -55,7 +63,7 @@ export function NocheEstado({ x, es, franja = null }: { franja?: ReactNode; x: N
     pending: ["clock", "bg-action/10", "var(--tl-action)", E2("PENDIENTE", "PENDING"), `${E2("Esperando a ", "Waiting for ")}${B}`, `${E2(`Confirman en menos de ${espL(x.resp, true)}.`, `They confirm within ${espL(x.resp, false)}.`)}${nm(pideSoltarSi("confirman", x.pago, usdN))}`],
     confirmed: lista
       ? ["check", "bg-signal/[.18]", "var(--tl-open-text)", E2("ESTÁS EN LA LISTA", "YOU ARE ON THE LIST"), `${codeL} · ${x.pax} ${x.pax === 1 ? E2("persona", "person") : E2("personas", "people")}`, `${E2("Di tu nombre y el código en la puerta.", "Say your name and the code at the door.")} ${x.puerta[es ? "es" : "en"]}.`]
-      : ["check", "bg-signal/[.18]", "var(--tl-open-text)", E2("MESA CONFIRMADA", "TABLE CONFIRMED"), cuando, `${codeL}. ${E2(`Te guardan la mesa ${x.hold} min.`, `They hold the table ${x.hold} min.`)}`],
+      : ["check", "bg-signal/[.18]", "var(--tl-open-text)", E2("MESA CONFIRMADA", "TABLE CONFIRMED"), cuando, `${codeL}. ${E2(`Te guardan la mesa ${x.hold} min.`, `They hold the table ${x.hold} min.`)}${cobrado && queda > 0 && x.nowN < (x.cut ?? x.corteBase) ? E2(` Cancelas gratis antes de las ${hNoche(x.cut ?? x.corteBase)} de esa noche.`, ` Cancel free before ${hNoche(x.cut ?? x.corteBase)} that night.`) : ""}`],
     change_proposed: ["warning", "bg-pro/20", "var(--tl-pro-ink)", E2("TE PROPONEN UN CAMBIO", "A CHANGE IS PROPOSED"), x.alt ? `${noche} · ${hNoche(x.alt.m)}` : noche, `${E2("A tu hora no tienen mesa.", "They have no table at your time.")}${nm(pideSoltarSi("sirve", x.pago, usdN))}`],
     declined: ["warning", "bg-danger/10", "var(--tl-danger)", E2("NO HAY MESA", "NO TABLE"), E2("Esa noche están llenos", "They are full that night"), devT],
     expired: ["clock", "bg-ink/[.06]", "rgba(11,14,18,.6)", E2("SIN RESPUESTA", "NO REPLY"), E2("No contestaron a tiempo", "No reply in time"), devT],
@@ -64,7 +72,13 @@ export function NocheEstado({ x, es, franja = null }: { franja?: ReactNode; x: N
     done: x.detalle === "noid" ? ["warning", "bg-danger/10", "var(--tl-danger)", E2("NO ENTRASTE · SIN IDENTIFICACIÓN", "NO ENTRY · NO ID"), noche, `${E2("La regla se leía antes de pedir: todos con identificación.", "The rule was shown before booking: everyone needs ID.")}${dep ? ` ${quedoLocal}` : ""}`]
       : x.detalle === "nollegaron" ? ["clock", "bg-ink/[.06]", "rgba(11,14,18,.6)", E2("NO LLEGASTE", "NO-SHOW"), noche, dep ? quedoLocal : E2("No se cobró nada.", "Nothing was charged.")]
       : x.detalle === "sin_entrar" ? ["clock", "bg-ink/[.06]", "rgba(11,14,18,.6)", E2("NO ENTRASTE", "YOU DID NOT GO IN"), noche, E2("La lista cerró a las 6 AM. No se cobró nada.", "The list closed at 6 AM. Nothing was charged.")]
-      : ["check", "bg-signal/[.18]", "var(--tl-open-text)", E2("BUENA NOCHE", "GOOD NIGHT"), E2("Gracias por usar To’Latino", "Thanks for using To’Latino"), dep && cobrado ? E2(`Tu depósito de ${usdN(dep)} se descontó de tu cuenta en el local.`, `Your ${usdN(dep)} deposit came off your bill at the venue.`) : retenido ? quedoLocal : linea],
+      // D2 · La que nadie marcó: nunca «Buena noche» ni «se descontó». Con depósito se pregunta a los dos (por_aclarar) y lo que pase se dice como quedó.
+      : x.detalle === "por_aclarar" ? ["clock", "bg-action/10", "var(--tl-action)", E2("FALTA ACLARAR", "NEEDS AN ANSWER"), x.duda?.dije == null ? E2("¿Fuiste?", "Did you go?") : E2("Ya tenemos tu respuesta", "We have your answer"),
+        `${E2(`${B} no marcó si llegaste.`, `${B} did not mark whether you arrived.`)} ${x.duda?.dije == null ? E2(`Tienes ${x.duda?.horas ?? 1} h para decirlo.`, `You have ${x.duda?.horas ?? 1} h to say.`) : E2(`${B} tiene ${x.duda.horas} h para decir lo suyo.`, `${B} has ${x.duda.horas} h to answer.`)} ${E2("Tu depósito sigue como está hasta entonces.", "Your deposit stays as it is until then.")}`]
+      : x.detalle === "en_ayuda" ? ["help", "bg-pro/20", "var(--tl-pro-ink)", E2("EN REVISIÓN", "UNDER REVIEW"), E2("El equipo de To’Latino lo revisa", "The To’Latino team is reviewing it"), `${E2("No quedó claro si llegaste a tu mesa. Míralo en Ayuda con la noche.", "It is not clear whether you made it to your table. See it in Night help.")} ${queda > 0 && cobrado ? E2("Tu depósito sigue como está hasta entonces.", "Your deposit stays as it is until then.") : devT}`.trim()]
+      : x.detalle === "nadie_dijo" ? ["clock", "bg-ink/[.06]", "rgba(11,14,18,.6)", E2("LA NOCHE SE CERRÓ", "THE NIGHT CLOSED"), E2("Nadie dijo si llegaste", "Nobody said whether you arrived"), devT || E2("Estamos pidiendo la devolución de tu depósito.", "We are requesting the refund of your deposit.")]
+      : x.detalle === "sin_marcar" ? ["clock", "bg-ink/[.06]", "rgba(11,14,18,.6)", E2("LA NOCHE SE CERRÓ", "THE NIGHT CLOSED"), noche, `${E2(`${B} no marcó si llegaste.`, `${B} did not mark whether you arrived.`)} ${dep ? quedoLocal : E2("No se cobró nada.", "Nothing was charged.")}`]
+      : ["check", "bg-signal/[.18]", "var(--tl-open-text)", E2("BUENA NOCHE", "GOOD NIGHT"), E2("Gracias por usar To’Latino", "Thanks for using To’Latino"), dep && cobrado && queda > 0 ? E2(`Tu depósito de ${usdN(queda)} va a tu cuenta en el local. Si no te lo descontaron, pide ayuda.`, `Your ${usdN(queda)} deposit goes toward your bill at the venue. If it was not taken off, ask for help.`) : retenido ? quedoLocal : linea],
   };
   const h = H[x.status] ?? H.pending!;
   const ev = (k: string) => x.linea.find((z) => z.kind === k)?.at;
@@ -117,6 +131,12 @@ export function NocheEstado({ x, es, franja = null }: { franja?: ReactNode; x: N
             <div className="flex gap-2.5"><div className="flex min-w-0 flex-1"><Button block icon="check" disabled={ocupado} onClick={() => void hacer("aceptar", E2("Listo: mesa confirmada", "Done: table confirmed"))}>{E2("Aceptar esta hora", "Accept this time")}</Button></div>
               <div className="flex min-w-0 flex-1"><Button block variant="secondary" disabled={ocupado} onClick={() => void hacer("nogracias", retenido ? E2("Listo: se liberó tu depósito", "Done: your deposit was released") : E2("Listo: cancelada", "Done: cancelled"))}>{E2("No me sirve", "Doesn’t work")}</Button></div></div>
           </div>)}
+        {x.duda && x.duda.dije == null && (
+          <div data-screen-label="Noche · ¿fuiste?" className="flex flex-col gap-2.5 rounded-[18px] border border-ink/[.07] bg-white p-4">
+            <div className="text-pretty text-[13px] font-medium leading-[1.5] text-ink/75">{E2(`Si uno de los dos dice que fuiste, o que no llegaste, el depósito es del local. Si dicen cosas distintas, lo decide el equipo de To’Latino. Si nadie contesta, pedimos la devolución para ti.`, `If either of you says you went, or that you did not arrive, the deposit is the venue’s. If you say different things, the To’Latino team decides. If nobody answers, we request the refund for you.`)}</div>
+            <div className="flex gap-2.5"><div className="flex min-w-0 flex-1"><Button block icon="check" disabled={ocupado} onClick={() => void decir(true)}>{E2("Sí fui", "I went")}</Button></div>
+              <div className="flex min-w-0 flex-1"><Button block variant="secondary" disabled={ocupado} onClick={() => void decir(false)}>{E2("No fui", "I did not go")}</Button></div></div>
+          </div>)}
         {steps.length > 0 && <div className="grid"><OrderTracker steps={steps} /></div>}
         <div data-screen-label="Noche · tu noche" className="overflow-hidden rounded-[18px] border border-ink/[.07] bg-white">
           <div className="border-b border-ink/[.07] px-[15px] py-3"><span className="font-mono text-[10px] font-bold tracking-[0.2em] text-ink/60">{E2("TU NOCHE", "YOUR NIGHT")}</span></div>
@@ -128,9 +148,10 @@ export function NocheEstado({ x, es, franja = null }: { franja?: ReactNode; x: N
             <div className="px-[15px] py-0.5">
               <div className="flex justify-between gap-3 py-[11px]"><span className="text-[12.5px] font-semibold">{E2("Depósito", "Deposit")}{x.pago.l4 ? <span className="ml-1.5 font-mono text-[9.5px] text-ink/60">{`${(x.pago.marca ?? "").toUpperCase()} ·· ${x.pago.l4}`}</span> : null}</span>
                 <span className="text-[12.5px] font-bold">{dep ? `${usdN(dep)}${depEstado ? ` · ${depEstado}` : ""}` : E2("Sin depósito", "No deposit")}</span></div>
-              <div className="flex justify-between gap-3 border-t border-ink/[.06] py-[11px]"><span className="text-[12.5px] font-semibold">{x.gratis ? E2("La mesa", "The table") : E2("Mínimo", "Minimum")}</span><span className="text-right text-[12.5px] font-bold">{x.gratis ? x.puerta[es ? "es" : "en"] : `${x.puerta[es ? "es" : "en"]} · ${E2("es consumo, no un cargo aparte", "it is spend, not an extra fee")}`}</span></div>
+              <div className="flex justify-between gap-3 border-t border-ink/[.06] py-[11px]"><span className="text-[12.5px] font-semibold">{x.gratis ? E2("La mesa", "The table") : x.mesa?.hr ? E2("Por hora", "Per hour") : E2("Mínimo", "Minimum")}</span><span className="text-right text-[12.5px] font-bold">{x.gratis || x.mesa?.hr || !x.mesa?.cents ? x.puerta[es ? "es" : "en"] : `${x.puerta[es ? "es" : "en"]} · ${E2("es consumo, no un cargo aparte", "it is spend, not an extra fee")}`}</span></div>
             </div>
           </div>)}
+        {x.mesa && vivo && <Cuenta c={cuentaNoche(x.mesa, cobrado ? queda : retenido ? dep : 0)} es={es} />}
         <div className="flex flex-col gap-2.5">
           {vivo && x.negocio.direccion && <Button variant="secondary" icon="pin" onClick={llegar}>{E2("Cómo llegar", "Directions")}</Button>}
           {x.negocio.telefono && vivo && <Button variant="secondary" icon="phone" onClick={() => { location.href = `tel:${x.negocio.telefono}`; }}>{E2("Llamar", "Call")}</Button>}

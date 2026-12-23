@@ -1,0 +1,53 @@
+// Al revés del guardián nocheCuentas (23 dic, No-1): cada caso devuelve uno de los fallos de las cuentas de la noche; el guardián debe fallar con SU renglón; se restaura.
+const { execSync } = require('child_process');
+const fs = require('fs'), path = require('path');
+const R = path.resolve(__dirname, '..', '..');
+const G = 'nocheCuentas';
+const N = 'apps/web/lib/noche-reservas.ts', C = 'apps/web/lib/noche-comun.ts', P = 'apps/web/lib/noche-publico.ts';
+const E = 'apps/web/app/(app)/noche/[num]/NocheEstado.tsx', RV = 'apps/web/app/(app)/n/[id]/noche/Reservar.tsx';
+const casos = [
+  // «cobrado» sin mirar el cobro
+  [N, 'if (p?.st === "captured") return { cobro: "cobrado"', 'if (p) return { cobro: "cobrado"'],
+  // aceptar la otra hora ya no lee el cobro
+  [N, 'dinero: (await cobroDicho(o)).local', 'dinero: ""'],
+  // la mesa por hora no guarda su precio
+  [N, '...(s.hr ? { hr_cents: s.cents } : {})', '...{}'],
+  // lo que se envió se dice de otra manera que lo que se vio
+  [RV, ': mesaPuertaL(mesa, es)', ': "Sin mínimo"'],
+  // la que nadie marcó se cierra sola
+  [N, "when ${DUDA_SQL} then 'por_aclarar' else", 'else'],
+  // con una Ayuda abierta se mueve solo
+  [N, ', true, !!x?.ayuda)', ', true)'],
+  // la devolución pierde su llave
+  [N, 'idem: `nduda-${numero}`', 'idem: `n-${Date.now()}`'],
+  // se puede cambiar la respuesta
+  [N, 'if (dijo(o.det[yo]) !== null) return no(', 'if (false) return no('],
+  // la sin marcar vuelve a decir «Buena noche»
+  [E, 'x.detalle === "sin_marcar" ?', 'x.detalle === "otra" ?'],
+  // confirmada tarde, sin minutos para arrepentirse
+  [C, 'Math.max(corte, Math.min(ahora + ARREPENTIRSE_MIN + 1, llega))', 'corte'],
+  // la página anuncia un depósito que no se puede cobrar
+  [P, 'b.cobra && !s.gratis ? s :', 'true ? s :'],
+  // el total no dice que faltan impuesto y propina
+  [C, 'Aproximado: no incluye impuesto ni propina.', 'Total.'],
+  // con depósito dice «hoy pagas»
+  [RV, 'payK = dep ? E2("HOY SE RETIENE", "HELD TODAY")', 'payK = dep ? E2("HOY PAGAS", "TODAY YOU PAY")'],
+];
+let bien = 0, total = 0;
+const correr = (g) => {
+  try { execSync(`node guardianes/run.mjs --solo ${g}`, { cwd: R, stdio: 'pipe' }); return [false, '']; }
+  catch (e) { const l = String(e.stderr).split('\n').find((x) => x.trim().startsWith(`[${g}]`)) ?? ''; return [!!l, l]; }
+};
+const informe = (que, [falla, out]) => { total++; console.log(`  ${falla ? '✓' : '✗'} ${G} al revés (${que})${out ? ' → ' + out.trim().slice(0, 170) : ''}`); if (falla) bien++; };
+for (const [f, a, b] of casos) {
+  const ruta = path.join(R, f);
+  if (!fs.existsSync(ruta)) { total++; console.log(`  ✗ no existe ${f}`); continue; }
+  const orig = fs.readFileSync(ruta, 'utf8');
+  if (!orig.includes(a)) { total++; console.log(`  ✗ no encontré el texto a cambiar en ${f}: ${a.slice(0, 70)}`); continue; }
+  fs.writeFileSync(ruta, orig.replace(a, () => b));
+  let r; try { r = correr(G); } finally { fs.writeFileSync(ruta, orig); }
+  informe(`${f.split('/').pop()}: ${a.slice(0, 40).replace(/\n/g, ' ')}`, r);
+}
+let limpio = require('../lib/alreves-fin.cjs')(R, { mostrar: true });
+console.log(`\n${bien}/${total} defectos cazados · guardianes limpios después: ${limpio ? 'sí' : 'NO'}`);
+process.exit(bien === total && limpio ? 0 : 1);

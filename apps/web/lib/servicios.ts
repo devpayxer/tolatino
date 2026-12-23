@@ -36,7 +36,7 @@ export type AttrsSP = { esc?: boolean; gov?: number; cred?: boolean; rem?: boole
   sal?: number[]; from?: Bi; to?: Bi; dmin?: number; pax?: number; child?: number; wait?: number;
   // Noche (4na · neg-noche-listing.js): lista hasta (min desde las 12 PM), cuántas mesas de ese tipo hay, por hora (billar),
   // noches en que vale (0 = domingo; vacío = todas las que abre) y el depósito de la mesa (también en items.deposit_cents).
-  until?: number; tables?: number; hr?: boolean; dows?: number[]; dep?: number;
+  until?: number; tables?: number; hr?: boolean; cov?: boolean; dows?: number[]; dep?: number;
   // 6b · Noche especial (k evento): el evento de To'Latino al que lleva (la página del evento; sale solo si el evento está en vivo).
   event_id?: string;
   // Inscripciones (4ea · neg-edu-listing.js): semanas y horas del curso, el certificado y quién lo da (oficial o constancia de la
@@ -142,6 +142,7 @@ export function limpiarNoche(k0: unknown, cents: number, a0: unknown): { ok: tru
     a.pax = pax;
     a.tables = n(x.tables, 1, 50) ?? 1;
     if (k === "mesa" && x.hr === true) { if (cents <= 0) return { ok: false, es: "Ponle el precio por hora.", en: "Set the hourly price." }; a.hr = true; }
+    if (x.cov === true) a.cov = true; // No-1 · el cover va dentro del mínimo o del precio por hora
     const dep = n(x.dep, 0, 50000);
     if (dep == null || dep % 100) return { ok: false, es: "El depósito va en dólares enteros, hasta $500.", en: "The deposit goes in whole dollars, up to $500." };
     if (dep && !a.hr && cents > 0 && dep > cents) return { ok: false, es: "El depósito no puede ser más que el mínimo: se descuenta de la cuenta.", en: "The deposit can't be more than the minimum: it comes off the bill." };

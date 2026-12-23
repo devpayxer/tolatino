@@ -1,7 +1,7 @@
 # Panel: mesas y lista de la noche · Dashboard: tables and guest list
 
 _Pantallas: Panel › Hoy (bloques «Esperan tu respuesta», «Mesas de esta noche» y «La lista para la puerta») y el detalle de cada reserva
-(`/panel?det=noche:N-…`). Para locales de Vida nocturna (NEG-NOCHE) con «Mesas y lista» encendido. Versión: 7 nov 2026. Audiencia: negocio. Tema:
+(`/panel?det=noche:N-…`). Para locales de Vida nocturna (NEG-NOCHE) con «Mesas y lista» encendido. Versión: 23 dic 2026. Audiencia: negocio. Tema:
 panel._
 
 ## Qué hace
@@ -20,8 +20,11 @@ o código. Desde el detalle de cada reserva respondes, marcas la puerta o cancel
    cerrar como «No llegaron» ni «Sin identificación».
 4. **Cancelar una mesa confirmada:** escribe el motivo (el cliente lo ve). **Siempre se devuelve todo el depósito.**
 
+5. **Mesas que quedaron sin marcar:** si no marcaste una mesa con depósito, al otro día sale arriba en Hoy. Ábrela y toca **Sí llegaron** o **No llegaron**.
+6. **El cover de una mesa:** en Servicios, cada mesa o VIP dice si el cover **va aparte** o **va incluido**. El cliente lo ve antes de pedir, con su total aproximado sin impuesto ni propina.
+
 ## Qué pasa en cada caso
-- **Confirmas:** el depósito retenido se cobra y le llega el aviso con su código. **Otra hora aceptada:** se cobra; **rechazada o
+- **Confirmas:** el depósito retenido se cobra y le llega el aviso con su código. Si el cobro no salió, el panel y el aviso lo dicen; la mesa queda confirmada igual. Si confirmas tarde, el cliente tiene 15 minutos para cancelar gratis (nunca después de su hora). **Otra hora aceptada:** se cobra; **rechazada o
   sin respuesta:** se libera completo, y si no contestan a tu otra hora te llega el aviso «Venció la otra hora» (ellos reciben el suyo).
 - **No contestas a tiempo:** la solicitud vence sola y pedimos que se suelte la retención del depósito (el aviso de «Responde en…» solo lo dice si hay depósito retenido).
 - **No llegaron / sin identificación:** la noche se cierra y el depósito se queda con el local (la regla de la edad y la
@@ -29,6 +32,10 @@ o código. Desde el detalle de cada reserva respondes, marcas la puerta o cancel
 - **Cancelas tú:** devolución completa al cliente, siempre. Cuenta para la revisión de **Mesas no respetadas**.
 - **A las 6 AM** la noche se cierra sola: la lista que entró queda «entró»; la que no, «no entró»; una mesa sin marcar,
   «sin marcar».
+- **Mesa con depósito sin marcar:** a las 6 AM les preguntamos a ti y al cliente si llegaron; tienen 48 horas y una sola respuesta cada uno. Iguales: así queda y el
+  depósito es tuyo. Distintas: lo decide el equipo de To'Latino. Contesta uno solo: vale lo que dijo. Nadie contesta: el depósito **vuelve al cliente**. Márcalas en la puerta y no pasa.
+- **No puedes cobrar todavía** (plan sin cobros o cuenta sin terminar): tus mesas se piden sin depósito y la página no lo menciona.
+- **Subes el cover** (el de entrada o el de «después de»), de hoy o de otra noche: le avisamos a quien ya reservó esa noche; su precio no cambia.
 - **Revisión de To'Latino:** si en 30 noches un local llega a **3 mesas no respetadas** (canceladas por el local o con ayuda «no
   respetaron la mesa o la lista») o a **3 «sin identificación» con depósito**, el equipo lo revisa. Puede pausar mesas y lista
   de tu página; lo ya confirmado sigue en pie y tú ves el motivo en tu panel.
@@ -67,8 +74,11 @@ you answer, mark the door or cancel with a reason.
    «No-show» or «no ID».
 4. **Cancel a confirmed table:** type the reason (the customer sees it). **The whole deposit is always refunded.**
 
+5. **Tables left unmarked:** if you did not mark a table with a deposit, it shows at the top of Today the next day. Open it and tap **They arrived** or **No-show**.
+6. **A table's cover:** in Services, each table or VIP says whether the cover **is separate** or **is included**. The customer sees it before requesting, with their approximate total before tax and tip.
+
 ### What happens in each case
-- **You confirm:** the held deposit is charged and the customer gets the notice with their code. **Another time accepted:** it is charged;
+- **You confirm:** the held deposit is charged and the customer gets the notice with their code. If the charge did not go through, the dashboard and the notice say so; the table is confirmed anyway. If you confirm late, the customer has 15 minutes to cancel for free (never after their time). **Another time accepted:** it is charged;
   **rejected or unanswered:** it is released in full, and if they do not answer your other time you get the notice «The new time expired» (they get theirs).
 - **You do not answer in time:** the request expires on its own and we ask for the deposit hold to come off (the «Reply within…» note only says so if a deposit is held).
 - **They did not show up / no ID:** the night is closed and the deposit stays with the venue (the age and ID rule was shown to them before
@@ -76,6 +86,10 @@ you answer, mark the door or cancel with a reason.
 - **You cancel:** full refund to the customer, always. It counts toward the **Tables not honored** review.
 - **At 6 AM** the night closes on its own: the list that got in stays «got in»; the one that did not, «did not get in»; a table left unmarked,
   «unmarked».
+- **Unmarked table with a deposit:** at 6 AM we ask you and the customer whether they arrived; you have 48 hours and one answer each. Same answer: that is how it stays and the
+  deposit is yours. Different: the To'Latino team decides. Only one answers: that answer counts. Nobody answers: the deposit **goes back to the customer**. Mark them at the door and this never happens.
+- **You cannot charge yet** (a plan without charges or an unfinished account): your tables are requested without a deposit and the page does not mention one.
+- **You raise the cover** (the entry one or the «after» one), for tonight or another night: we tell those who already booked that night; their price does not change.
 - **To'Latino review:** if within 30 nights a venue reaches **3 tables not honored** (canceled by the venue or with the help request «they did
   not honor the table or the list») or **3 «no ID» with a deposit**, the team reviews it. It can pause tables and list on your page; what is
   already confirmed stands and you see the reason in your dashboard.
