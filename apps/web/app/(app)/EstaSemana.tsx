@@ -70,7 +70,7 @@ export function EstaSemana({ d, h: h0, es }: { d: SemanaDatos; h: Record<string,
         <div className="relative h-[440px] lg:h-auto lg:min-h-[330px]">
           {hero.img && <Foto src={hero.img} alt="" ancho={520} urgente className="absolute inset-0 block h-full w-full object-cover object-top" />}
           <div className="absolute inset-0 lg:hidden" style={{ background: "linear-gradient(180deg,rgba(11,14,18,0) 40%,rgba(11,14,18,.92) 78%)" }} />
-          <span className="absolute left-3 top-3 rounded-full px-[9px] py-[5px] lg:hidden" style={{ ...MONO_S(9.5, ".1em", 800), background: "var(--tl-mod-events)", color: "var(--tl-white)" }}>{h.semanaNoche}</span>
+          <span className="absolute left-3 top-3 rounded-full px-[9px] py-[5px] lg:hidden" style={{ ...MONO_S(9.5, ".1em", 800), background: "var(--tl-mod-events)", color: "var(--tl-ink)" /* AA: blanco sobre este rosa se queda en 3,55 */ }}>{h.semanaNoche}</span>
           <div className="absolute inset-x-3.5 bottom-3.5 flex flex-col gap-[7px] lg:hidden">
             <span className="font-display text-[20px] font-extrabold leading-[1.15] tracking-[-0.03em]">{hero.title}</span>
             <span style={{ ...MONO_S(9.5), color: "var(--tl-dark-text-2)" }}>{lugar(hero)}</span>
@@ -93,7 +93,7 @@ export function EstaSemana({ d, h: h0, es }: { d: SemanaDatos; h: Record<string,
       <button key={x.fecha} type="button" data-evento={x.id} onClick={() => abrir(k)} className="flex min-w-0 flex-none cursor-pointer flex-col gap-2 bg-transparent p-0 text-left text-ink" style={desk ? undefined : { width: 140 }}>
         <span className="relative block w-full overflow-hidden rounded-[18px] bg-dark-2" style={{ aspectRatio: "4 / 5", boxShadow: "0 14px 28px -18px rgba(11,14,18,.55)" }}>
           {x.img && <Foto src={x.img} alt="" ancho={desk ? 320 : 140} className="absolute inset-0 block h-full w-full object-cover object-top" />}
-          <span className="absolute left-[9px] top-[9px] rounded-full px-2 py-1" style={{ ...MONO_S(9, ".08em", 800), background: hoy ? "var(--tl-mod-events)" : "var(--tl-white)", color: hoy ? "var(--tl-white)" : "var(--tl-ink)" }}>{x.rep ?? x.dia}</span>
+          <span className="absolute left-[9px] top-[9px] rounded-full px-2 py-1" style={{ ...MONO_S(9, ".08em", 800), background: hoy ? "var(--tl-mod-events)" : "var(--tl-white)", color: "var(--tl-ink)" }}>{x.rep ?? x.dia}</span>
           <span className="absolute right-[9px] top-[9px] grid size-7 place-items-center rounded-full" style={{ background: "rgba(11,14,18,.55)", color: g.on[x.id] ? "var(--tl-mod-events)" : "var(--tl-white)" }}><Icon name="heart" size={14} fill={g.on[x.id] ? "var(--tl-mod-events)" : "none"} /></span>
         </span>
         <span className="flex w-full min-w-0 flex-col gap-[5px] px-0.5">

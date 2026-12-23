@@ -151,7 +151,7 @@ const RUN = randomBytes(4).toString('hex'), E = 'pruebas', id = () => randomUUID
       x = await pagado(); await estado(x.b, 'suspended'); await q(`update operations set status = 'done', status_detail = 'done' where id = $1::bigint`, [(await x.cita()).id]);
       r = await cancela(x); p = await x.pago(); ok(r.ok && p.n === 0 && !(await x.alerta()), 'la visita ya se hizo: no se devuelve', p);
 
-      x = await pagado(); await estado(x.b, 'suspended'); await PL.barrerPlanes({ numero: x.num }); await q(`update operations set scheduled_at = now() - interval '1 hour' where id = $1::bigint`, [(await x.cita()).id]);
+      x = await pagado(); await estado(x.b, 'suspended'); await PL.barrerPlanes({ numero: x.num }); await q(`update operations set scheduled_at = greatest(now() - interval '1 hour', date_trunc('day', now() at time zone 'America/New_York') at time zone 'America/New_York') where id = $1::bigint`, [(await x.cita()).id]); // de hoy también entre las 12 y la 1 de la noche
       await q(`update plan_subscriptions set next_visit_on = $2::date where id = $1::bigint`, [x.s0.id, hoy]);
       r = await cancela(x); p = await x.pago(); ok(r.ok && p.n === 0 && (await x.alerta()) && /revisa/.test(r.dinero.es), 'su hora pasó y nadie la cerró: lo decide el equipo, con su alerta', { r, p });
 
