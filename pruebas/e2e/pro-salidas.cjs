@@ -6,15 +6,15 @@ const X = require('../lib/citas-negocio-base.cjs'); // su ok() escribe cada ✓
 const { detalleOPagina } = require('../lib/detalle.cjs');
 const { sql, ok, bien, malo, accion, idDe, cita, op, est, aviso, avisos, eventos, barrido, configurar, deOp, primero, cobros, B, ENT } = X;
 const { Client } = require(require.resolve('pg', { paths: [ENT.RAIZ + '/apps/web'] }));
-const espera = (ms) => new Promise((s) => setTimeout(s, ms)), CAP = ENT.S + '/cap/';
+const pausa = (ms) => new Promise((s) => setTimeout(s, ms)), CAP = ENT.S + '/cap/';
 /* Dos acciones en un orden cierto: otra conexión tiene el candado del negocio, las dos esperan en fila y se suelta. Gana la que llegó primero. */
 async function enFila(biz, a, b) {
   const k = new Client({ connectionString: ENT.DBURL }); await k.connect();
   const esperan = async () => Number((await k.query(`select count(*) from pg_locks where locktype = 'advisory' and not granted`)).rows[0].count);
   try {
     await k.query('begin'); await k.query(`select pg_advisory_xact_lock(hashtext('cita:' || $1))`, [biz]);
-    const pa = a(); for (let i = 0; i < 100 && (await esperan()) < 1; i++) await espera(50); if ((await esperan()) < 1) throw new Error('ASSERT la primera no esperó el candado');
-    const pb = b(); for (let i = 0; i < 100 && (await esperan()) < 2; i++) await espera(50); if ((await esperan()) < 2) throw new Error('ASSERT la segunda no esperó el candado');
+    const pa = a(); for (let i = 0; i < 100 && (await esperan()) < 1; i++) await pausa(50); if ((await esperan()) < 1) throw new Error('ASSERT la primera no esperó el candado');
+    const pb = b(); for (let i = 0; i < 100 && (await esperan()) < 2; i++) await pausa(50); if ((await esperan()) < 2) throw new Error('ASSERT la segunda no esperó el candado');
     await k.query('commit'); return await Promise.all([pa, pb]);
   } finally { await k.end(); }
 }
@@ -108,7 +108,7 @@ async function enFila(biz, a, b) {
     ok(avisos(f6, 'biz_pro_falta') === 0 && avisos(f8, 'biz_pro_falta') === 1 && est(f8) === 'confirmed|consulted|', 'a los 6 días nada; a los 8, un solo aviso a la oficina');
     // El borrado de lo privado corre a lo sumo una vez por minuto: se espera (hasta 80 s) a que pase, con vueltas reales del barrido.
     const borrado = () => sql(`select (near_enc is null and close_code is null and purge_at is not null)::text from op_private where operation_id = ${deOp(viejo)}`) === 'true';
-    for (let i = 0; i < 40 && !borrado(); i++) { await Ana.p.goto(B + `/cita/${viejo}`); await espera(2000); }
+    for (let i = 0; i < 40 && !borrado(); i++) { await Ana.p.goto(B + `/cita/${viejo}`); await pausa(2000); }
     ok(borrado(), 'cumplido su plazo, el motivo y la fecha se borran aunque no hubiera situación marcada');
     ok(est(f31) === 'done|sintotal|' && avisos(f31, 'pro_sintotal') === 1 && avisos(f31, 'biz_pro_sintotal') >= 1 && avisos(f31, 'pro_terminado') === 0, 'a los 31 se cierra sin total, con aviso a los dos y sin decir «terminado»');
     ok(est(hv) !== 'done|sintotal|', 'un caso contratado no se cierra nunca solo');
@@ -170,21 +170,21 @@ async function enFila(biz, a, b) {
       const t = (a, b) => (l === 'es' ? a : b); for (const p of [Ana.p, Dora.p, dsk, anaD]) await idioma(p, l);
       for (const [p, z] of [[Ana.p, 'm'], [anaD, 'd']]) {
         await p.goto(B + `/cita/${scr}`); await p.getByText(t('Te proponen otro total', 'They propose a new total')).first().waitFor(); const W = await p.locator('body').innerText();
-        if (!W.includes('$950') || !W.includes('$1,050')) throw new Error('ASSERT los dos totales a la vista: ' + W.replace(/\s+/g, ' ').slice(0, 900)); await espera(700); await p.screenshot({ path: `${CAP}pro1-cambio-${z}-${l}.png`, fullPage: true });
+        if (!W.includes('$950') || !W.includes('$1,050')) throw new Error('ASSERT los dos totales a la vista: ' + W.replace(/\s+/g, ' ').slice(0, 900)); await pausa(700); await p.screenshot({ path: `${CAP}pro1-cambio-${z}-${l}.png`, fullPage: true });
         const cad = sql(`select to_char(valid_until at time zone 'America/New_York', '${l === 'es' ? 'FMDD/FMMM' : 'FMMM/FMDD'}/YYYY') from written_totals where operation_id = ${deOp(scr)} and status = 'sent'`); if (!W.toUpperCase().includes(cad)) throw new Error(`ASSERT la fecha del total en ${l}: ${cad}`);
-        await p.goto(B + `/cita/${dejado}`); await p.getByText(t('La oficina no puede seguir', 'The office cannot continue')).first().waitFor(); await espera(700); await p.screenshot({ path: `${CAP}pro1-nosigue-${z}-${l}.png`, fullPage: true });
-        await p.goto(B + `/cita/${falta}`); await p.getByRole('button', { name: t('Cerrar mi consulta', 'Close my consultation') }).first().click(); await p.getByRole('button', { name: t('Sí, cerrar', 'Yes, close it') }).first().waitFor(); await espera(700); await p.screenshot({ path: `${CAP}pro1-cerrar-${z}-${l}.png`, fullPage: true });
+        await p.goto(B + `/cita/${dejado}`); await p.getByText(t('La oficina no puede seguir', 'The office cannot continue')).first().waitFor(); await pausa(700); await p.screenshot({ path: `${CAP}pro1-nosigue-${z}-${l}.png`, fullPage: true });
+        await p.goto(B + `/cita/${falta}`); await p.getByRole('button', { name: t('Cerrar mi consulta', 'Close my consultation') }).first().click(); await p.getByRole('button', { name: t('Sí, cerrar', 'Yes, close it') }).first().waitFor(); await pausa(700); await p.screenshot({ path: `${CAP}pro1-cerrar-${z}-${l}.png`, fullPage: true });
       }
       for (const [p, z] of [[Dora.p, 'm'], [dsk, 'd']]) {
-        await p.goto(B + `/panel/${N.id}/hoy?det=cita:${scr}`); await detalleOPagina(p).getByRole('button', { name: t('Retirar el cambio', 'Withdraw the change') }).first().waitFor(); await espera(700); await p.screenshot({ path: `${CAP}pro1-panel-cambio-${z}-${l}.png`, fullPage: true });
-        await detalleOPagina(p).getByRole('button', { name: t('No puedo seguir', 'I cannot continue') }).first().click(); await detalleOPagina(p).getByText(t('¿POR QUÉ?', 'WHY?'), { exact: true }).first().waitFor(); await espera(700); await p.screenshot({ path: `${CAP}pro1-panel-nopuedo-${z}-${l}.png`, fullPage: true });
+        await p.goto(B + `/panel/${N.id}/hoy?det=cita:${scr}`); await detalleOPagina(p).getByRole('button', { name: t('Retirar el cambio', 'Withdraw the change') }).first().waitFor(); await pausa(700); await p.screenshot({ path: `${CAP}pro1-panel-cambio-${z}-${l}.png`, fullPage: true });
+        await detalleOPagina(p).getByRole('button', { name: t('No puedo seguir', 'I cannot continue') }).first().click(); await detalleOPagina(p).getByText(t('¿POR QUÉ?', 'WHY?'), { exact: true }).first().waitFor(); await pausa(700); await p.screenshot({ path: `${CAP}pro1-panel-nopuedo-${z}-${l}.png`, fullPage: true });
         await p.goto(B + `/panel/${N.id}/hoy?det=cita:${falta}`); await detalleOPagina(p).getByLabel(t('TU HONORARIO', 'YOUR FEE'), { exact: true }).first().fill('500'); await detalleOPagina(p).getByLabel(t('TARIFA DEL GOBIERNO · APARTE · OPCIONAL', 'GOVERNMENT FEE · SEPARATE · OPTIONAL'), { exact: true }).first().fill('465');
-        await detalleOPagina(p).getByText(/: \$890 \(/).first().waitFor(); await espera(700); await p.screenshot({ path: `${CAP}pro1-panel-total-${z}-${l}.png`, fullPage: true });
-        await p.goto(B + `/panel/${N.id}/hoy?det=cita:${cierreCliente}`); await detalleOPagina(p).getByText(t('LA CERRÓ', 'CLOSED BY'), { exact: true }).first().waitFor(); await espera(700); await p.screenshot({ path: `${CAP}pro1-panel-cerrada-${z}-${l}.png`, fullPage: true });
+        await detalleOPagina(p).getByText(/: \$890 \(/).first().waitFor(); await pausa(700); await p.screenshot({ path: `${CAP}pro1-panel-total-${z}-${l}.png`, fullPage: true });
+        await p.goto(B + `/panel/${N.id}/hoy?det=cita:${cierreCliente}`); await detalleOPagina(p).getByText(t('LA CERRÓ', 'CLOSED BY'), { exact: true }).first().waitFor(); await pausa(700); await p.screenshot({ path: `${CAP}pro1-panel-cerrada-${z}-${l}.png`, fullPage: true });
       }
     }
     const Adm = await (await br.newContext({ viewport: { width: 1360, height: 900 } })).newPage(); await X.entrar(Adm, '5705550199');
-    for (const l of ['es', 'en']) for (const [z, vp] of [['d', { width: 1360, height: 900 }], ['m', { width: 390, height: 844 }]]) { await idioma(Adm, l); await Adm.setViewportSize(vp); await Adm.goto(B + '/admin/transacciones?tab=pro'); await Adm.getByText(l === 'es' ? /cerrada sin total/ : /closed with no total/).first().waitFor(); await Adm.getByText(l === 'es' ? /cerrada sin total/ : /closed with no total/).first().scrollIntoViewIfNeeded(); await espera(700); await Adm.screenshot({ path: `${CAP}pro1-admin-${z}-${l}.png` });
+    for (const l of ['es', 'en']) for (const [z, vp] of [['d', { width: 1360, height: 900 }], ['m', { width: 390, height: 844 }]]) { await idioma(Adm, l); await Adm.setViewportSize(vp); await Adm.goto(B + '/admin/transacciones?tab=pro'); await Adm.getByText(l === 'es' ? /cerrada sin total/ : /closed with no total/).first().waitFor(); await Adm.getByText(l === 'es' ? /cerrada sin total/ : /closed with no total/).first().scrollIntoViewIfNeeded(); await pausa(700); await Adm.screenshot({ path: `${CAP}pro1-admin-${z}-${l}.png` });
       const A = await Adm.locator('body').innerText(); if (/· ·/.test(A) || /notomar|No puedo tomarlo|I cannot take it/i.test(A)) throw new Error('ASSERT el Super Admin: un paso sin nombre o un motivo privado'); if (l === 'es' && !/\$950/.test(A)) throw new Error('ASSERT el Super Admin dice la misma cifra ($950) que el cliente y la oficina'); }
     ok(true, 'Super Admin: cada salida con su nombre, la misma cifra que ven el cliente y la oficina, y ningún motivo');
     ok(true, 'cambio, «no puede seguir», cerrar, y el panel: teléfono y computadora, ES y EN; la vista previa del panel también dice $890');
