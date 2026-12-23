@@ -60,10 +60,23 @@ const accion = async (p, nombre, args) => {
     ok(pago(n2) === 'held:5000:0' && await espera(async () => /El precio bajó antes de que enviaras: quedó lo menor/.test(await texto(b))), 'bajó: se retiene lo menor y se dice'); await b.screenshot({ path: OUT + 'noche-monto-bajo.png', fullPage: true });
     await llegar(a, IT); sql(`update noche_settings set cover_cents = 2000 where business_id = '${N}'`); let c0 = cuantas(); await enviar(a);
     ok(await espera(async () => /el total es \$280\.00/.test(await texto(a))) && cuantas() === c0, 'subió el cover que va aparte: para con el total nuevo');
+    await llegar(a, IT); sql(`update items set svc_attrs = svc_attrs - 'cov' where id = ${IT}`); await enviar(a); const nCov = await laMia(a);
+    ok(pago(nCov) === 'held:5000:0' && sql(`select details ? 'bajo' from operations where number = '${nCov}'`) === 'f' && !/quedó lo menor/.test(await texto(a)), 'el local dejó de decir lo del cover: el precio no bajó, y no se dice que bajó');
+    sql(`update items set svc_attrs = svc_attrs || '{"cov":false}' where id = ${IT}`);
     await llegar(a, LI); pon(LI, 6000, null); c0 = cuantas(); await enviar(a);
     ok(await espera(async () => /Ahora es: \$60\/hora/.test(await texto(a))) && cuantas() === c0, 'por hora: dice el precio de la hora, no un total');
     const sin = await accion(a, 'reservarNocheAccion', [N, { svc: IT, noche: sql(`select (night_date)::text from operations where number = '${n1}'`), llega: 600, pax: 4, pm: 'pm_sim_visa_4242', clave: crypto.randomUUID() }]);
     ok(sin && sin.ok === false && sin.precio && cuantas() === c0, 'una app que no manda lo que enseñó no reserva');
+
+    // La tarjeta pide verificar con el banco y, antes de volver, el depósito sube: se retiene lo de ahora, no lo que el banco verificó antes.
+    const nb = sql(`select (night_date)::text from operations where number = '${n1}'`), clv = crypto.randomUUID(); pon(IT, 20000, 5000);
+    const toca = (dep) => accion(a, 'reservarNocheAccion', [N, { svc: IT, noche: nb, llega: 600, pax: 4, pm: 'pm_sim_visa_3184', clave: clv, visto: { total: 28000, deposito: dep, cover: 2000, hr: false } }]);
+    const banco = (pi) => sql(`update sim_intents set status = 'requires_capture' where id = '${pi}'`);
+    const b1 = await toca(5000); ok(b1?.ok === false && !!b1.verificar, 'la tarjeta pide verificar $50'); banco(b1.verificar.pi); pon(IT, 20000, 9000);
+    const b2 = await toca(5000); ok(b2?.ok === false && b2.precio === true, 'al volver, el depósito subió: se dice y no se reserva');
+    const b3 = await toca(9000); ok(b3?.ok === false && !!b3.verificar && b3.verificar.pi !== b1.verificar.pi && b3.verificar.monto === 9000, 'confirma lo nuevo: el banco verifica los $90, no se reusa lo de $50'); banco(b3.verificar.pi);
+    const b4 = await toca(9000); ok(b4?.ok === true && sql(`select p.amount_cents || ':' || s.amount_cents from payments p join operations o on o.id = p.operation_id join sim_intents s on s.id = p.stripe_payment_intent where o.number = '${b4?.numero}'`) === '9000:9000', 'lo anotado es lo que de verdad quedó retenido');
+    ok(sql(`select status from sim_intents where id = '${b1.verificar.pi}'`) === 'canceled' || sql(`select status from payment_actions where pi = '${b1.verificar.pi}'`) === 'soltada', 'y la retención de $50 se soltó'); pon(IT, 20000, 5000);
 
     console.log('S-62 · Cancelar');
     const lista = (num, cut) => { sql(`update operations set status = 'confirmed', confirmed_at = now(), pay_status = 'captured', details = details || '{"cut":${cut}}'::jsonb where number = '${num}'`); sql(`update payments set status = 'captured', captured_at = now() where operation_id = (select id from operations where number = '${num}')`); sql(`update sim_intents set status = 'succeeded', captured_cents = amount_cents where id = (select stripe_payment_intent from payments where operation_id = (select id from operations where number = '${num}'))`); };
