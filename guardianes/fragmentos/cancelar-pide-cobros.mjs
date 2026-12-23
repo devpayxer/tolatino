@@ -25,6 +25,7 @@ const PORQUE = {
   "acciones-compa#compaPanelPreguntar": COMPA, "acciones-compa#compaPanelPersona": COMPA, "acciones-compa#compaPanelIr": COMPA,
   "acciones-drive#driveCancelar": "más estricta: solo el dueño o quien tiene todo el panel (se comprueba abajo)",
   "acciones-fiesta#fiestaResponder": RETENIDO, "acciones-insc#inscResponder": RETENIDO, "acciones-noche#nocheResponder": RETENIDO, "acciones-viajes#viajeResponder": RETENIDO,
+  "acciones-fiesta#fiestaNoEstaba": "decir que el cliente no estaba abre un caso que decide el equipo de To'Latino; quien toca no devuelve nada ni elige el monto",
   "acciones-mercado#mercPaso": PASOS, "acciones-pedidos#pedidoPaso": PASOS,
 };
 // [archivo, función que cancela, archivo de la acción, función que llama]
