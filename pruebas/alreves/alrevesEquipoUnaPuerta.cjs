@@ -13,11 +13,11 @@ const casos = [
   [M, " and e.partes && (p_partes || 'all'::text)", '', 'alguna de esas partes'],
   [L + 'panel.ts', 'm.kind, m.partes\n       from equipo_hoy m', 'm.kind, m.panel_access as partes\n       from business_members m', SOLA],
   [L + 'soporte.ts', "select 1 from equipo_hoy e where e.business_id = c.business_id", "select 1 from business_members e where e.business_id = c.business_id", 'los casos del negocio'],
-  [L + 'mensajes.ts', "select 1 where equipo_puede($1, $2::uuid, array['msg'])", "select 1 from business_members where business_id = $1 and user_id = $2 and status = 'active'", CASA],
+  [L + 'mensajes.ts', "select 1 where equipo_hoy_puede($1, $2::uuid, array['msg'])", "select 1 from business_members where business_id = $1 and user_id = $2 and status = 'active'", CASA],
   ['apps/web/lib/zz-equipo.ts', null, "export const q = `select 1 from business_members m where m.business_id = $1 and m.user_id = $2 and m.status = 'active' order by (m.kind = 'owner') desc`;\n", CASA],
   ['apps/web/lib/zz-equipo.ts', null, "export const q = `select user_id from business_members where business_id = $1 and 'ord' = any(panel_access)`;\n", SOLA],
   ['packages/db/migrations/9998_zz.sql', null, "create or replace function zz(p uuid) returns boolean language sql as $$ select exists (select 1 from business_members m where m.user_id = p and m.panel_access && array['ord']) $$;\n", 'una función nueva lee panel_access'],
-  [L + 'llamada.ts', "equipo_puede(s.business_id, $2::uuid, array['ord', 'dlv']) as neg", 'true as neg', 'la llamada de un envío'],
+  [L + 'llamada.ts', "equipo_hoy_puede(s.business_id, $2::uuid, array['ord', 'dlv']) as neg", 'true as neg', 'la llamada de un envío'],
 ];
 let bien = 0;
 for (const [f, a, b, msg] of casos) {

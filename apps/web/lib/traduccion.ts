@@ -48,7 +48,7 @@ const FUENTE: Record<Exclude<KindTr, "dm_message" | "chat_message">, string> = {
    del que es miembro con «Mensajes» (la misma pertenencia que exige esta consulta y accesoPanel), declarado como ese negocio. Nunca por db() suelto. */
 const FUENTE_TR_CHAT = `select m.body as texto, m.lang from chat_messages m join chat_threads t on t.id = m.thread_id
      where m.id = $2::bigint and m.hidden_at is null and m.sender in ('user', 'business') and m.lang is not null and m.body <> ''
-       and (t.user_id = $1::uuid or equipo_puede(t.business_id, $1::uuid, array['msg']))`;
+       and (t.user_id = $1::uuid or equipo_hoy_puede(t.business_id, $1::uuid, array['msg']))`;
 type FuenteTr = { texto: string | null; lang: string };
 const MAX_NEGOCIOS_TR = 10;
 async function fuenteChat(userId: string, id: string): Promise<{ rows: FuenteTr[] }> {

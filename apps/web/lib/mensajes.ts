@@ -319,7 +319,7 @@ export async function compartirTelefono(negocio: string, userId: string, threadI
 }
 export async function asignarHilo(negocio: string, threadId: string, a: string | null): Promise<ResM> {
   if (a) {
-    const ok = (await db().query(`select 1 where equipo_puede($1, $2::uuid, array['msg'])`, [negocio, a])).rowCount;
+    const ok = (await db().query(`select 1 where equipo_hoy_puede($1, $2::uuid, array['msg'])`, [negocio, a])).rowCount;
     if (!ok) return no("Esa persona no lleva Mensajes en tu equipo.", "That person does not handle Messages on your team.");
   }
   const r = await qAcceso({ negocio }, `update chat_threads set assigned_user_id = $3 where id = $1 and business_id = $2`, [Number(threadId) || 0, negocio, a]);
