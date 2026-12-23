@@ -3774,7 +3774,7 @@ const guardianes = {
      del servidor; (7) al borrar la cuenta se anulan lugar, referencia, punto y destino, y la regla de la base no estorba ese borrado.
      Al revés: alrevesLugarCarro. */
   lugarDelCarro() {
-    const G = "lugarDelCarro", LA = "apps/web/lib/lugar-auto.ts", V = "apps/web/lib/visitas.ts", S = "apps/web/lib/solicitudes.ts", CF = "apps/web/lib/citas-flujo.ts", O = "apps/web/lib/oficios.ts",
+    const G = "lugarDelCarro", SAL = "apps/web/lib/citas-salidas.ts", LA = "apps/web/lib/lugar-auto.ts", V = "apps/web/lib/visitas.ts", S = "apps/web/lib/solicitudes.ts", CF = "apps/web/lib/citas-flujo.ts", O = "apps/web/lib/oficios.ts",
       OP = "apps/web/lib/oficios-publico.ts", FI = "apps/web/app/(app)/n/[id]/Oficios.tsx", M = "packages/db/migrations/0488_auto_ubicacion.sql", MAPA = "packages/db/mapa-de-datos.json";
     for (const f of [LA, V, S, CF, O, OP, FI, M, MAPA]) if (!existsSync(f)) return falla(G, f, 0, "falta una pieza del lugar del carro");
     const la = sinComent(LA), v = sinComent(V), sol = sinComent(S), cf = sinComent(CF), o = sinComent(O), op = sinComent(OP), fi = sinComent(FI);
@@ -3846,7 +3846,7 @@ const guardianes = {
     const sc = cuerpoFn(sol, "solicitudCliente");
     if (!/select pg_advisory_xact_lock\(hashtext\('em:' \|\| \$1::text\)\)/.test(sc) || !/if \(\(await urgenciasHoy\(c, userId, rEm\)\) >= tope\) return topeDia\(tope, rEm\);/.test(sc)) falla(G, S, 0, "«mandar otra vez» una urgencia cuenta para el tope del día y lleva el candado por persona");
     // (5) Los pasos de la cita según a dónde va.
-    if (!/const aDom = \(det: Record<string, unknown> \| null \| undefined\) => det\?\.rubro === "hogar" \|\| \(det\?\.rubro === "auto" && det\?\.dom === true\);/.test(cf)) falla(G, CF, 0, "aDom: la cita va a donde está el cliente si es de Hogar o de Auto con dom");
+    if (!/const aDom = \(det: Record<string, unknown> \| null \| undefined\) => det\?\.rubro === "hogar" \|\| \(det\?\.rubro === "auto" && det\?\.dom === true\);/.test(existsSync(SAL) ? sinComent(SAL) : "") || !/import \{ aDom,[^}]*\} from "\.\/citas-salidas";/.test(cf) || /const aDom\b/.test(cf)) falla(G, SAL, 0, "aDom: la cita va a donde está el cliente si es de Hogar o de Auto con dom");
     if (!/if \(paso === "camino"\) \{ if \(!dom \|\| d\) return ya;/.test(cf) || !/if \(paso === "recibido"\) \{ if \(rubro !== "auto" \|\| dom \|\| d\) return ya;/.test(cf)) falla(G, CF, 0, "«en camino» vale solo en la cita que va a donde está el cliente y «recibido» solo en la de taller");
     // (6) Las claves «u:» y el despacho los decide el servidor.
     if (!/const uOk = rubro === "auto" && k === "grua";/.test(o) || !/\(!z\.startsWith\("u:"\) \|\| \(uOk && Object\.hasOwn\(EMER_AUTO, z\)\)\)/.test(o)) falla(G, O, 0, "una clave «u:» solo se guarda en un servicio de grúa de Auto y si existe en la lista de tipos");

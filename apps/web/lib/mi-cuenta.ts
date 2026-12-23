@@ -47,11 +47,11 @@ export async function misPedidos(userId: string, f: FiltroPed, antes: string | n
 export type MisPedidos = Awaited<ReturnType<typeof misPedidos>>;
 
 /* ── Citas y reservas (hoy: mesas; las citas de belleza, salud y autos llegan con sus fases) ── */
-export type EstMesa = "pend" | "alt" | "ok" | "in" | "taller" | "espera" | "listo" | "done" | "nos" | "no" | "exp" | "cx"; // 21 dic (Auto D-3, cambio 23): taller · espera · listo = el carro en el taller
+export type EstMesa = "pend" | "alt" | "ok" | "in" | "taller" | "espera" | "listo" | "done" | "nos" | "no" | "exp" | "sm" | "cx"; // sm (22 dic): una cita que se cerró sin que nadie la marcara · 21 dic (Auto D-3, cambio 23): taller · espera · listo = el carro en el taller
 export type MiReserva = { num: string; biz: string; bname: string; foto: string | null; st: EstMesa; at: string; tz: string; dia: number; p: number; area: string; rev: boolean; up: boolean;
   cita: boolean; svc: { es: string; en: string } | null; con: string | null; fiesta: boolean; viaje: boolean; noche: boolean; privado: boolean }; // noche (4nc): N-… · cita (Belleza): el servicio y con quién · fiesta (4v): F-… · viaje (4y): V-…
 const EST_MESA = `case when o.status = 'pending' then 'pend' when o.status = 'change_proposed' then 'alt' when o.status = 'confirmed' then (case when o.status_detail in ('seated', 'live') then 'in' when o.kind = 'appointment' and o.status_detail in ('in', 'work') then 'taller' when o.kind = 'appointment' and o.status_detail in ('est', 'xtra') then 'espera' when o.kind = 'appointment' and o.status_detail = 'ready' then 'listo' else 'ok' end)
-  when o.status = 'done' then (case when o.status_detail = 'noshow' then 'nos' else 'done' end) when o.status = 'declined' then 'no' when o.status = 'expired' then 'exp' else 'cx' end`;
+  when o.status = 'done' then (case when o.status_detail = 'noshow' then 'nos' else 'done' end) when o.status = 'declined' then 'no' when o.status = 'expired' and o.status_detail = 'sinmarcar' then 'sm' when o.status = 'expired' then 'exp' else 'cx' end`;
 /* 21 dic (Auto D-3, cambio 23) · Un carro que duerme en el taller (cita de ayer, hoy en trabajo) sigue en «próximas» mientras esté en el taller, no cae a «pasadas». */
 const UP_MESA = `(o.status in ('pending', 'change_proposed', 'confirmed') and ((o.scheduled_at at time zone c.timezone)::date >= (now() at time zone c.timezone)::date
   or (o.kind = 'appointment' and o.status = 'confirmed' and o.status_detail in ('in', 'est', 'work', 'xtra', 'ready'))))`;

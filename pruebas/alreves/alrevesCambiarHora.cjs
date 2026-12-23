@@ -10,7 +10,7 @@ const casos = [
   [V, "await c.query(`select pg_advisory_xact_lock(hashtext('cita:' || $1))`, [negocio]);", '', 'sin tomar antes el candado'],
   [V, 'await suya(c, userId, negocio, numero, true)', 'await suya(c, userId, negocio, numero, false)', 'sin tomar antes el candado'],
   [V, 'and o.user_id = $2 and o.business_id = $3', 'and $2 <> $3', 'sea de quien la cambia'],
-  [V, 'late_notice_at = null, details', 'late_notice_at = null, total_cents = 0, details', 'toca el dinero'],
+  [V, 'if (!(await moverHora(c,', 'await c.query(`update operations set total_cents = 0 where id = $1::bigint`, [o.id]);\n      if (!(await moverHora(c,', 'toca el dinero'],
 ];
 let bien = 0;
 for (const [f, a, b, msg] of casos) {

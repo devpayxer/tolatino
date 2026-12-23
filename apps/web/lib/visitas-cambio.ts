@@ -1,7 +1,8 @@
 import "server-only";
 import { db } from "./db";
 import { contexto, fecha, gente, hm2m, horaL, huecos, ocupadas, type Ctx, type Hueco, type Persona, type Q } from "./citas";
-import { vencerCitas, WIN_CON } from "./citas-flujo";
+import { vencerCitas } from "./citas-flujo";
+import { moverHora } from "./citas-salidas";
 import { armarDias, DIAS_V, franjas, puedeVisita, type HorasVisita } from "./visitas";
 import { noCambia, noCambiaTxt, type NoCambia } from "./cambio-cita";
 
@@ -76,10 +77,7 @@ export async function cambiarVisita(userId: string, negocio: string, numero: str
     if (ymd === o.ymd && m === hm2m(o.hm)) return await mal(no("Esa es la hora que ya tienes. Elige otra.", "That is the time you already have. Pick another."));
     if (!A.libres(i).some((h) => h.m === m && h.free)) return await mal(no(dom ? "Esa franja ya no está libre. Elige otra." : "Esa hora ya no está libre. Elige otra.", dom ? "That window is no longer open. Pick another." : "That time is no longer open. Pick another.", { hora: true }));
     if (o.status === "pending" || A.x.pol.auto) {
-      await c.query(`update operations set scheduled_at = (($2::date + make_interval(mins => $3::int)) at time zone $4), late_notice_at = null, details = (${WIN_CON}) - 'rec24' - 'rec2', updated_at = now(),
-                            respond_by = case when status = 'pending' then least(now() + make_interval(hours => $5::int), (($2::date + make_interval(mins => $3::int)) at time zone $4)) else respond_by end where id = $1::bigint`,
-        [o.id, ymd, m, A.x.tz, A.x.pol.exp]);
-      await c.query(`insert into operation_events (operation_id, kind, actor, actor_id, note) values ($1::bigint, 'changed', 'user', $2, $3::jsonb)`, [o.id, userId, JSON.stringify({ es: `Cambió a ${horaL(m)}`, en: `Moved to ${horaL(m)}` })]);
+      if (!(await moverHora(c, { id: o.id, ymd, m, tz: A.x.tz, exp: A.x.pol.exp, por: { evento: "changed", actor: "user", id: userId, nota: { es: `Cambió a ${horaL(m)}`, en: `Moved to ${horaL(m)}` } } }))) return await mal(YA);
       await c.query("commit");
       return { ok: true, numero, st: o.status === "pending" ? "pend" : "ok" };
     }
