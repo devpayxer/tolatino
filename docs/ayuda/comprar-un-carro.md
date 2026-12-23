@@ -5,7 +5,7 @@ _Pantallas: la categoría Venta de autos (`/c/venta-de-autos`), Buscar, la pági
 vecino. Tema: explorar._
 
 ## Qué hace
-Cada carro dice **EN LA PUERTA**: el total con impuesto (6 % en PA), placas y el **cargo del dealer** (que no pasa del tope de PA),
+Cada carro dice **EN LA PUERTA**: el total con el impuesto de tu ciudad, placas y el **cargo del dealer** (que no pasa del tope del estado),
 antes de firmar. También el millaje, el **título** (limpio, reconstruido o salvage), el historial (lo que declara el dealer y de quién), la
 **garantía** y si va por la calle. Si el dealer financia, el **pago de ejemplo** siempre trae **enganche, meses y tasa (APR)** y dice
 «estimado, sujeto a aprobación». La **prueba de manejo es gratis**.
@@ -40,7 +40,7 @@ antes de firmar. También el millaje, el **título** (limpio, reconstruido o sal
 ## English
 
 ### What it does
-Every car shows **AT THE DOOR**: the total with tax (6 % in PA), plates and the **dealer fee** (which does not exceed the PA cap), before you
+Every car shows **AT THE DOOR**: the total with your city’s tax, plates and the **dealer fee** (which does not exceed the state cap), before you
 sign. It also shows the mileage, the **title** (clean, rebuilt or salvage), the history (what the dealer declares and from whom), the
 **warranty** and whether it is street legal. If the dealer finances, the **sample payment** always includes the **down payment, months and rate
 (APR)** and says «estimate, subject to approval». The **test drive is free**.

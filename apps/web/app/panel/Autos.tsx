@@ -2,7 +2,7 @@
 /* Lo que vendes de Venta de Autos (4ic · fase4-iglesias-inmuebles-autos.md §1b hueco #2, §4ic y §5). Compuesto solo con los bloques del
    panel (rows, step, chips, field, kv, note, photos, mprev, kpis, acts):
    - «Inventario»: la lista con su estado (En el lote · Apartado en persona · Vendido · Oculto) y el editor de cada vehículo (VIN, año,
-     marca, modelo, versión, carrocería, millaje, transmisión, combustible, tracción, título, historial, inspección de PA, garantía, «no va
+     marca, modelo, versión, carrocería, millaje, transmisión, combustible, tracción, título, historial, inspección del estado, garantía, «no va
      por la calle», CDL, precio, fotos). El total en la puerta lo calcula el servidor mientras se escribe el precio (autosTotal): aquí solo
      se muestra, con su desglose. «Tómale foto al precio del parabrisas» es la ayuda de las fotos.
    - «Tu herramienta · Inventario del lote» (dash2-cat.js L429–443): cada toque se guarda, deja su línea en la auditoría y el servidor
@@ -136,8 +136,8 @@ export function carroDetalle(c: Ctx, id: string): Sec {
   if (d.title === "salvage") out.push({ type: "note", tone: "danger", icon: "ban", t: bi(SALVAGE, es) });
   out.push({ type: "rows", cols: c.desk ? "repeat(2,minmax(0,1fr))" : undefined, items: [
     { icon: "check", t: E2("Tiene historial del carro", "Has a vehicle history report"), s: E2("Lo das tú; To’Latino no compra historiales.", "You provide it; To’Latino does not buy reports."), tgOn: d.history, onTg: () => set({ history: !d.history }), compact: true },
-    { icon: "shield", t: E2("Inspección de PA al día", "PA inspection current"), tgOn: d.inspeccion, onTg: () => set({ inspeccion: !d.inspeccion }), compact: true },
-    d.title === "salvage" ? lock(E2("No va por la calle", "Not street legal"), E2("Salvage: hasta pasar la inspección de PA.", "Salvage: until it passes PA inspection."))
+    { icon: "shield", t: E2("Inspección del estado al día", "State inspection current"), tgOn: d.inspeccion, onTg: () => set({ inspeccion: !d.inspeccion }), compact: true },
+    d.title === "salvage" ? lock(E2("No va por la calle", "Not street legal"), E2("Salvage: hasta pasar la inspección del estado.", "Salvage: until it passes state inspection."))
       : { icon: "car", t: E2("Va por la calle", "Street legal"), s: d.street ? E2("Se puede manejar en la calle.", "Can be driven on the street.") : E2("Tu página dice «No va por la calle».", "Your page says “Not street legal”."), tgOn: d.street, onTg: () => set({ street: !d.street }), compact: true },
     ...(conCdl(d.body) ? [{ icon: "law", t: E2("Necesita CDL (26,001 libras o más)", "Needs a CDL (26,001 lbs or more)"), tgOn: d.cdl, onTg: () => set({ cdl: !d.cdl }), compact: true } as Fila] : [])] });
   if (d.history) out.push({ type: "field", k: E2("DE QUIÉN ES EL HISTORIAL", "WHO PROVIDES THE HISTORY"), val: d.historySrc, max: 30, ph: "Carfax", onChange: (v) => set({ historySrc: v.slice(0, 30) }) });
@@ -214,8 +214,8 @@ export function herramientaAutosBloques(c: Ctx): Sec {
     out.push({ type: "chips", k: E2("GARANTÍA EN MOTOR Y TRANSMISIÓN", "POWERTRAIN WARRANTY"), items: ([[0, E2("Se vende como está", "Sold as is")], [3, E2("3 meses", "3 months")], [6, E2("6 meses", "6 months")]] as [number, string][]).map(([n, l]) => ({ l, v: h.garantia === n ? "selected" : "filter", onClick: () => save({ garantia: n }) })) });
     out.push({ type: "note", tone: "ink", icon: "law", t: bi(BUYERS_GUIDE, es) });
   }
-  out.push(pasoSrv({ t: E2("Cargo del dealer", "Dealer fee"), s: E2(`Se suma al total en la puerta de cada carro. Tope de PA: ${usd(h.tope)}.`, `Added to each car’s out-the-door total. PA cap: ${usd(h.tope)}.`), n: h.fee, fmt: usd,
-    sig: (n, d) => d < 0 ? Math.max(0, n - 5000) : n + 5000 > h.tope ? undefined : n + 5000, tope: () => c.toast(E2(`El cargo del dealer no puede pasar del tope de PA (${usd(h.tope)}).`, `The dealer fee cannot exceed the PA cap (${usd(h.tope)}).`)), save: (n) => save({ cargo: n }) }));
+  out.push(pasoSrv({ t: E2("Cargo del dealer", "Dealer fee"), s: E2(`Se suma al total en la puerta de cada carro. Tope del estado: ${usd(h.tope)}.`, `Added to each car’s out-the-door total. State cap: ${usd(h.tope)}.`), n: h.fee, fmt: usd,
+    sig: (n, d) => d < 0 ? Math.max(0, n - 5000) : n + 5000 > h.tope ? undefined : n + 5000, tope: () => c.toast(E2(`El cargo del dealer no puede pasar del tope del estado (${usd(h.tope)}).`, `The dealer fee cannot exceed the state cap (${usd(h.tope)}).`)), save: (n) => save({ cargo: n }) }));
   const V = h.carros.filter((x) => x.adm == null && x.status !== "hidden"), enApp = V.filter((x) => visibleCarro(x.status)).length;
   out.push(pasoSrv({ t: E2("Carros en el lote", "Cars on the lot"), s: E2("Los que tienes, aunque no todos estén en la app.", "All you have, even if not all are in the app."), n: Math.max(h.lot, enApp), fmt: String,
     sig: (n, d) => d < 0 ? (n - 1 < enApp ? undefined : n - 1) : n + 1, tope: () => c.toast(E2("En el lote hay al menos los que están en la app.", "The lot has at least the ones in the app.")), save: (n) => save({ lote: n }) }));

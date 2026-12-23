@@ -12,6 +12,8 @@ import { hiloDelCliente } from "@/lib/chat-cliente";
 import { driveDelPedido } from "@/lib/drive-cliente";
 import { alcoholDelPedido } from "@/lib/alcohol-pedido";
 import { Pedido } from "./Pedido";
+import { FranjaSeFue } from "@/app/(app)/FranjaSeFue";
+import { cancelaPedido } from "@/lib/puede-cancelar";
 import { cierreDelCliente } from "@/lib/cierre-cliente";
 
 export const dynamic = "force-dynamic";
@@ -34,5 +36,5 @@ export default async function Page({ params }: { params: Promise<{ num: string }
   const drive = p.delivery ? await driveDelPedido(u.id, num).catch(() => null) : null;
   const cierre = p.status === "cancelled" ? await cierreDelCliente(u.id, num) : null; // A-1 · qué pasó y qué fue del dinero
   // 8c · El momento útil para ofrecer los avisos en este teléfono (una vez; nunca al abrir la app por primera vez).
-  return <><Pedido p={p} es={lang === "es"} ayuda={a ? { a: a.a, puede: a.puede, soloNoLlego: a.soloNoLlego } : null} cierre={cierre} ruta={ruta} llamarRep={llamarRep} chatRep={chatRep} drive={drive} alc={alc} /><MomentoAvisos es={lang === "es"} /></>;
+  return <><Pedido franja={<FranjaSeFue persona={u.id} numero={num} cancela={cancelaPedido(p)} es={lang === "es"} />} p={p} es={lang === "es"} ayuda={a ? { a: a.a, puede: a.puede, soloNoLlego: a.soloNoLlego } : null} cierre={cierre} ruta={ruta} llamarRep={llamarRep} chatRep={chatRep} drive={drive} alc={alc} /><MomentoAvisos es={lang === "es"} /></>;
 }

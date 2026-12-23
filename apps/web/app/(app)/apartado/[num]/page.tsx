@@ -6,6 +6,8 @@ import { apartadoVista } from "@/lib/apartados";
 import { misTarjetas, modoDeOperacion } from "@/lib/cobros";
 import { ApartadoEstado } from "./ApartadoEstado";
 import { llave } from "@/lib/llaves-proveedores";
+import { FranjaSeFue } from "@/app/(app)/FranjaSeFue";
+import { cancelaApartado } from "@/lib/puede-cancelar";
 import { ayudaDeCita } from "@/lib/ayuda-cita";
 import { cierreDelCliente } from "@/lib/cierre-cliente";
 
@@ -24,5 +26,5 @@ export default async function Page({ params }: { params: Promise<{ num: string }
   // A-1 · Cómo quedó si se cerró solo, y la ayuda mientras va en camino o no se entregó.
   const [cierre, a] = await Promise.all([x.st === "cancelled" && !x.encargo ? cierreDelCliente(u.id, num) : null, x.ship ? ayudaDeCita(u.id, num) : null]);
   const ayuda = a ? { ya: !!a.a, puede: a.puede, sinLlegar: !!a.soloNoLlego, noEntregado: !!a.noEntregado } : null;
-  return <ApartadoEstado cierre={cierre} ayuda={ayuda} x={x} es={lang === "es"} pago={pago} />;
+  return <ApartadoEstado franja={<FranjaSeFue persona={u.id} numero={num} cancela={cancelaApartado(x)} es={lang === "es"} />} cierre={cierre} ayuda={ayuda} x={x} es={lang === "es"} pago={pago} />;
 }

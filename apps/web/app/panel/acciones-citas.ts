@@ -5,7 +5,7 @@ import { accesoPanel, type Acceso } from "@/lib/panel";
 import { citaCambio, citaEta, citaPaso, type PasoCita } from "@/lib/citas-flujo";
 import { responderAyudaCita } from "@/lib/ayuda-cita";
 import { citaPagoLocal, type Cierre } from "@/lib/cita-cierre";
-import { cancelarCitaNegocio, horasNegocio, pasarCita, proponerHora, salidasNegocio, type HorasNegocio, type SalidasNegocio } from "@/lib/citas-negocio";
+import { cancelarCitaNegocio, horasNegocio, pasarCita, proponerHora, retirarHora, salidasNegocio, type HorasNegocio, type SalidasNegocio } from "@/lib/citas-negocio";
 import type { DevCuenta } from "@/lib/devolucion-cancelar";
 import { comoPagoL, esComoPago, type ComoPago } from "@/lib/pago-local";
 import type { Res } from "./acciones";
@@ -74,8 +74,8 @@ export async function citaCambioResponder(id: string, numero: string, que: "acep
   return { ok: true };
 }
 
-/* 23 dic (Citas · salidas) · El negocio con una cita confirmada que no empezó (lib/citas-negocio.ts): qué puede hacer y a quién se la puede pasar, pasarla, proponer otra hora y
-   cancelarla. Todas piden «ord»; cancelar con un depósito de por medio pide además «pay» (lo decide el servidor, dentro de la transacción). */
+/* 23 dic (Citas · salidas) · El negocio con una cita confirmada que no empezó (lib/citas-negocio.ts): qué puede hacer y a quién se la puede pasar, pasarla, proponer otra hora,
+   retirar esa propuesta y cancelarla. Todas piden «ord»; cancelar con un depósito de por medio pide además «pay» (lo decide el servidor, dentro de la transacción). */
 export async function citaSalidas(id: string, numero: string): Promise<SalidasNegocio | null> {
   const a = await entrar(id);
   return a ? salidasNegocio(a.negocio.id, String(numero ?? ""), !!(await accesoPanel(id, "pay"))) : null;
@@ -94,6 +94,12 @@ export async function citaProponer(id: string, numero: string, dia: number, m: n
   const a = await entrar(id);
   if (!a) return SIN_ACCESO;
   const r = await proponerHora(a.negocio.id, String(numero ?? ""), { i: Number(dia), m: Number(m) }, a.yo.id, (c, x) => auditar(c, a, "cita.proponer", { cita: numero, propuesta: `${x.ymd} ${x.hora}` }));
+  return r.ok ? { ok: true } : { ok: false, mensaje: r.msg };
+}
+export async function citaRetirar(id: string, numero: string): Promise<Res> {
+  const a = await entrar(id);
+  if (!a) return SIN_ACCESO;
+  const r = await retirarHora(a.negocio.id, String(numero ?? ""), a.yo.id, (c, x) => auditar(c, a, "cita.retirar", { cita: numero, propuesta: `${x.ymd} ${x.hora}` }));
   return r.ok ? { ok: true } : { ok: false, mensaje: r.msg };
 }
 export async function citaCancelar(id: string, numero: string, motivo: string): Promise<{ ok: true; devolucion: DevCuenta } | { ok: false; mensaje: { es: string; en: string } }> {

@@ -89,7 +89,7 @@ const DIA = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
     const [cid, cnom, otd, apr, mes, eng, pago] = sql(`select i.id || '|' || (i.name->>'es') || '|' || v.otd_cents || '|' || v.est_apr_bp || '|' || v.est_months || '|' || v.est_down_cents || '|' || v.est_payment_cents from vehicle_listings v join items i on i.id = v.item_id where v.business_id = 'autos-el-cibao' and v.status = 'lot' and v.title = 'limpio' and v.est_payment_cents is not null and i.status = 'live' and i.removed_at is null order by v.price_cents limit 1`).split('|');
     await m.goto(`${B}/n/autos-el-cibao?tab=svc`); await m.waitForLoadState('networkidle');
     ok(await ve(m.getByText('¿CUÁNTO PAGO EN TOTAL?')) && await ve(m.getByText(/^Precio \+ 6 % \+ placas \+ cargo$/)), 'Dealer: «¿CUÁNTO PAGO EN TOTAL? Precio + 6 % + placas + cargo» (el 6 % de tax_rules)');
-    ok(await ve(m.getByText(/^Título salvage: no se maneja en la calle hasta pasar la inspección de PA\.$/).first()), 'Dealer: la fila del salvage lleva su línea');
+    ok(await ve(m.getByText(/^Título salvage: no se maneja en la calle hasta pasar la inspección del estado\.$/).first()), 'Dealer: la fila del salvage lleva su línea');
     await clic(m.getByText(cnom, { exact: true }));
     ok(await ve(m.getByText(usd(+otd), { exact: true }).first()), `Dealer: en la puerta ${usd(+otd)} (= otd_cents)`);
     const pl = `Pago de ejemplo: ${usd(+pago)} al mes con ${usd(+eng)} de enganche, ${mes} meses al ${(apr / 100).toFixed(2).replace(/\.?0+$/, '')} % APR (estimado, sujeto a aprobación)`;
@@ -99,7 +99,7 @@ const DIA = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
     if (salv) {
       await m.goto(`${B}/n/autos-el-cibao?tab=svc`); await m.waitForLoadState('networkidle');
       await clic(m.getByText(sql(`select name->>'es' from items where id = ${salv}`), { exact: true }));
-      ok(await ve(m.getByText('Título salvage: no se maneja en la calle hasta pasar la inspección de PA.').last()), 'Dealer: la hoja del salvage dice su línea');
+      ok(await ve(m.getByText('Título salvage: no se maneja en la calle hasta pasar la inspección del estado.').last()), 'Dealer: la hoja del salvage dice su línea');
       await m.screenshot({ path: OUT + 'f4id-dealer-salvage-m.png' });
     }
     await d.goto(`${B}/n/autos-el-cibao`); await d.waitForLoadState('networkidle'); await d.screenshot({ path: OUT + 'f4id-dealer-d.png', fullPage: true });

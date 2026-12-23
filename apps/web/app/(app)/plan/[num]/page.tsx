@@ -6,6 +6,7 @@ import { misTarjetas, modoDeOperacion } from "@/lib/cobros";
 import { planVista } from "@/lib/planes";
 import { PlanEstado } from "./PlanEstado";
 import { llave } from "@/lib/llaves-proveedores";
+import { FranjaSeFue } from "../../FranjaSeFue";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Tu plan · To'Latino" };
@@ -18,5 +19,6 @@ export default async function Page({ params }: { params: Promise<{ num: string }
   if (!p) notFound();
   const modo = await modoDeOperacion(num); // 9 dic (modo por cuenta) · el de la cuenta del negocio
   const pago = modo !== "apagado" ? { modo, pk: await llave("STRIPE_PUBLISHABLE_KEY"), tarjetas: await misTarjetas(u.id, modo) } : null;
-  return <PlanEstado p={p} es={lang === "es"} pago={pago} />;
+  // H-1b (P2) · El plan que ya está en pausa porque el negocio no da servicio lo dice arriba (PLAN_PARADO): no se repite.
+  return <PlanEstado p={p} es={lang === "es"} pago={pago} franja={<FranjaSeFue persona={u.id} numero={num} cancela={p.st !== "cancelled"} ayuda={false} es={lang === "es"} />} />;
 }

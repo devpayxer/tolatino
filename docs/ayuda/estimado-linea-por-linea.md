@@ -7,7 +7,7 @@ _Pantallas: **Tu cita** (`/cita/{número}`) para el cliente; Panel › Hoy › e
 En un taller (diagnóstico, «desde», se cotiza) o en un servicio del hogar (visita, presupuesto, por hora, por medida), el
 negocio revisa y te manda el **estimado** (en Hogar se llama **precio completo**). **Nada se hace ni se cobra sin tu OK.**
 
-- **Cada línea** dice qué es, **por qué** hace falta (la medida o el código), la pieza o el material con su precio, la mano
+- **Cada línea** dice qué es, **por qué** hace falta (lo que se midió o se vio), la pieza o el material con su precio, la mano
   de obra (horas × la tarifa del negocio), el impuesto y una foto. Viene agrupada en **necesario ahora**, **recomendado
   pronto** y **puede esperar**. Lo necesario viene marcado; tú marcas o desmarcas lo que quieras.
 - **Apruebas línea por línea.** Si el negocio cobra con tarjeta en la app, se **retiene** en tu tarjeta solo lo que
@@ -17,7 +17,7 @@ negocio revisa y te manda el **estimado** (en Hogar se llama **precio completo**
 - **Algo más:** si mientras trabajan encuentran otra cosa, **paran** y te preguntan con foto y precio. Si dices que no, no
   se hace ni se cobra. Si dices que sí, se retiene aparte.
 - **Lo final nunca sube:** si una pieza sale más barata, el negocio baja el precio de esa línea y se libera la diferencia.
-- **Al recogerlo / al terminar** ves lo aprobado, el depósito, lo que falta pagar y la garantía. Si hay dinero retenido, el
+- **Al recogerlo** (en el taller) o **al terminar** (en casa y a domicilio) ves lo aprobado, el depósito, lo que falta pagar y la garantía. Si hay dinero retenido, el
   botón dice cuánto se cobra («Ya lo recogí · se cobran $210»): se cobra lo final menos el depósito y se libera el resto. Te
   llega el aviso «Pagado». Si no hay nada retenido, tocas «Ya lo recogí» o «Todo bien» y le pagas al negocio.
 - **El total final:** al terminar, tu cita guarda el total de verdad: lo reservado que cuenta, lo aprobado y lo extra, menos el
@@ -74,7 +74,7 @@ los materiales sí. La tasa es la de la ciudad del negocio y sale en cada línea
 At a shop (diagnosis, «from», quoted) or in a home service (visit, estimate, hourly, by measure), the business reviews and sends you the
 **estimate** (in Home it is called **full price**). **Nothing is done or charged without your OK.**
 
-- **Each line** says what it is, **why** it is needed (the measurement or the code), the part or material with its price, the labor (hours × the
+- **Each line** says what it is, **why** it is needed (what was measured or seen), the part or material with its price, the labor (hours × the
   business's rate), the tax and a photo. It comes grouped as **needed now**, **recommended soon** and **can wait**. What is needed comes
   checked; you check or uncheck whatever you want.
 - **You approve line by line.** If the business charges by card in the app, only what you approve is **held** on your card; otherwise you pay at
@@ -84,7 +84,7 @@ At a shop (diagnosis, «from», quoted) or in a home service (visit, estimate, h
 - **Something else:** if they find something else while working, they **stop** and ask you with a photo and a price. If you say no, it is not
   done or charged. If you say yes, it is held separately.
 - **The final amount never goes up:** if a part turns out cheaper, the business lowers that line's price and the difference is released.
-- **At pickup / when it is done** you see what was approved, the deposit, what is left to pay and the warranty. If money is held, the button says
+- **At pickup** (at the shop) or **when it is done** (at home or on-site) you see what was approved, the deposit, what is left to pay and the warranty. If money is held, the button says
   how much is charged («I picked it up · charge $210»): the final amount minus the deposit is charged and the rest is released. You get the «Paid»
   notice. If nothing is held, you tap «I picked it up» or «All good» and pay the business.
 - **The final total:** when it is done, your booking keeps the real total: what counts from the booking, what you approved and the extras, minus

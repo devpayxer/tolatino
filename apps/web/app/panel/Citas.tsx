@@ -6,7 +6,7 @@ import type { AyudaCitaPanel, ayudasCitasNegocio } from "@/lib/ayuda-cita";
 import { motivoAyuda, quiereAyuda } from "@/lib/ayuda-motivos";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import type { CitaPanel, FilaCita, FiltroCita, citasLista } from "@/lib/citas-panel";
-import { citaAyudaResponder, citaCambioResponder, citaCancelar, citaHorasNuevas, citaListoAprox, citaPagoMarcar, citaPasar, citaProponer, citaResponder } from "./acciones-citas";
+import { citaAyudaResponder, citaCambioResponder, citaCancelar, citaHorasNuevas, citaListoAprox, citaPagoMarcar, citaPasar, citaProponer, citaResponder, citaRetirar } from "./acciones-citas";
 import type { HorasNegocio, SalidasNegocio } from "@/lib/citas-negocio";
 import { textoPanelCancelar } from "@/lib/devolucion-cancelar";
 import { proPaso, totalMandar } from "./acciones-total";
@@ -18,7 +18,7 @@ import type { ApartadoFila, ApartadoPanelVista } from "@/lib/apartados";
 import { dirTexto, solicitudFila } from "./Solicitudes";
 import { abrirEstimado, estimadoArmar, estimadoVista, loFinal } from "./Estimado";
 import { uuid } from "@/lib/uuid";
-import { diasTxt, horasTxt } from "@/lib/plazo-txt";
+import { antesDe, diasTxt, hastaEl, horasTxt } from "@/lib/plazo-txt";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { cantidadTexto } from "@/lib/oficios-texto";
 import { COMO_PAGO, comoPagoL, type ComoPago } from "@/lib/pago-local";
@@ -75,10 +75,11 @@ function pagoCerrada(c: Ctx, x: CitaPanel, n: string): Bloque[] {
     { type: "note", tone: "info", t: E2("Se guarda una vez. To'Latino no cobra nada con esto.", "It is saved once. To'Latino does not charge anything with this.") });
   return out;
 }
+const accionNoPuedo = (c: Ctx, x: { numero: string; who: string }) => ({ l: c.E2("No puedo", "Can’t"), v: "secondary", icon: null, off: c.pending, onClick: () => paso(c, x, "nopuedo") });
 const accionesPend = (c: Ctx, x: { numero: string; who: string }) => [
   { l: c.E2("Confirmar", "Confirm"), v: "primary", icon: "check", off: c.pending, onClick: () => paso(c, x, "confirmar") },
   { l: c.E2("Otra hora", "Other time"), v: "secondary", icon: "clock", off: c.pending, onClick: () => paso(c, x, "otra") },
-  { l: c.E2("No puedo", "Can’t"), v: "secondary", icon: null, off: c.pending, onClick: () => paso(c, x, "nopuedo") },
+  accionNoPuedo(c, x),
 ];
 
 /* Fila de una cita (reqRow k='cita'). */
@@ -123,7 +124,8 @@ function salidasCita(c: Ctx, x: CitaPanel): Bloque[] {
   const out: Bloque[] = [...antes];
   if (S.propuesta?.de === "negocio") {
     const p = S.propuesta, cd = `${diaL(c, p.ymd, dias(p.ymd, x.ymd) + x.dia)}`;
-    out.push({ type: "note", tone: "info", icon: "clock", t: E2(`Propusiste ${cd.toLowerCase()} a las ${hora(p.m)}. La cita sigue a las ${hora(x.m)} mientras ${n} contesta. Tiene hasta las ${p.hasta}.`, `You proposed ${cd} at ${hora(p.m)}. The booking stays at ${hora(x.m)} while ${n} answers. They have until ${p.hasta}.`) });
+    out.push({ type: "note", tone: "info", icon: "clock", t: E2(`Propusiste ${cd.toLowerCase()} a las ${hora(p.m)}. La cita sigue a las ${hora(x.m)} mientras ${n} contesta.${p.hasta ? ` Tiene ${hastaEl(p.hasta, true)}.` : ""}`, `You proposed ${cd} at ${hora(p.m)}. The booking stays at ${hora(x.m)} while ${n} answers.${p.hasta ? ` They have ${hastaEl(p.hasta, false)}.` : ""}`) },
+      { type: "acts", items: [{ l: E2("Retirar la propuesta", "Withdraw the proposal"), v: "secondary", icon: null, off: c.pending, onClick: () => c.run(() => citaRetirar(d.id, x.numero), E2(`Retirada: la cita sigue a las ${hora(x.m)}.`, `Withdrawn: the booking stays at ${hora(x.m)}.`), cerrar) }] });
   }
   out.push({ type: "acts", items: [
     { l: E2("Pasarla", "Reassign"), v: ab === "pasar" ? "primary" : "secondary", icon: null, off: c.pending, onClick: () => abrir("pasar") },
@@ -235,11 +237,12 @@ export function citaDetalle(c: Ctx): Sec {
   if (x.pre) out.push({ type: "note", tone: "info", icon: "dollar", t: E2(`Reservó con el ${x.pre.num.startsWith("Q") ? "presupuesto" : "pre-estimado"} ${x.pre.num}: ${money(x.pre.lo)}–${money(x.pre.hi)}. Si el estimado se pasa, explica por qué en cada línea.`, `Booked with ${x.pre.num.startsWith("Q") ? "quote" : "pre-estimate"} ${x.pre.num}: ${money(x.pre.lo)}–${money(x.pre.hi)}. If the estimate goes over, explain why on each line.`) });
   if (x.nota) out.push({ type: "note", tone: "warn", icon: "edit", t: `${E2("Nota del cliente: ", "Client note: ")}${x.nota}` });
   if (x.fotos.length) out.push({ type: "photos", k: E2("FOTOS DE REFERENCIA", "REFERENCE PHOTOS"), cols: 3, items: x.fotos.map((u) => ({ bg: `url(${u})`, key: u, onClick: () => window.open(u, "_blank", "noopener") })) });
-  if (x.st === "alt" && x.alt) out.push({ type: "note", tone: "info", icon: "clock", t: E2(`Propusiste ${diaL(c, x.alt.ymd, dias(x.alt.ymd, x.ymd) + x.dia).toLowerCase()} a las ${hora(x.alt.m)}. ${n} tiene hasta las ${x.alt.hasta} para responder.`, `You proposed ${diaL(c, x.alt.ymd, dias(x.alt.ymd, x.ymd) + x.dia)} at ${hora(x.alt.m)}. ${n} has until ${x.alt.hasta} to reply.`) });
+  if (x.st === "alt" && x.alt) out.push({ type: "note", tone: "info", icon: "clock", t: E2(`Propusiste ${diaL(c, x.alt.ymd, dias(x.alt.ymd, x.ymd) + x.dia).toLowerCase()} a las ${hora(x.alt.m)}. ${x.alt.hasta ? `${n} tiene ${hastaEl(x.alt.hasta, true)} para responder. ` : ""}Si no contesta, no hay cita.`, `You proposed ${diaL(c, x.alt.ymd, dias(x.alt.ymd, x.ymd) + x.dia)} at ${hora(x.alt.m)}. ${x.alt.hasta ? `${n} has ${hastaEl(x.alt.hasta, false)} to reply. ` : ""}With no answer, there is no booking.`) });
+  if (x.st === "alt") out.push({ type: "acts", pt: "4px", items: [accionNoPuedo(c, x)] }); // te equivocaste o ya no puedes: se suelta el depósito y la hora queda libre
   if (x.cambio && x.st === "ok") {
     // El cliente pidió cambiar su cita confirmada: su hora actual sigue en pie hasta que respondas.
     const nuevo = `${diaL(c, x.cambio.ymd, dias(x.cambio.ymd, x.ymd) + x.dia)} · ${hora(x.cambio.m)}${x.of?.casa || x.of?.dom ? ` – ${hora(x.cambio.m + 120)}` : ""}`; // a domicilio, la franja de llegada
-    out.push({ type: "note", tone: "warn", icon: "calendar", t: E2(`${n} pide cambiarla a ${nuevo}. Si no puedes, su cita de ${cuando} sigue en pie.${x.cambio.hasta ? ` Responde antes de las ${x.cambio.hasta}.` : ""}`, `${n} asks to move it to ${nuevo}. If you can't, the ${cuando} booking stands.${x.cambio.hasta ? ` Reply by ${x.cambio.hasta}.` : ""}`) });
+    out.push({ type: "note", tone: "warn", icon: "calendar", t: E2(`${n} pide cambiarla a ${nuevo}. Si no puedes, su cita de ${cuando} sigue en pie.${x.cambio.hasta ? ` Responde ${antesDe(x.cambio.hasta, true)}.` : ""}`, `${n} asks to move it to ${nuevo}. If you can't, the ${cuando} booking stands.${x.cambio.hasta ? ` Reply ${antesDe(x.cambio.hasta, false)}.` : ""}`) });
     out.push({ type: "acts", pt: "4px", items: [
       { l: E2("Aceptar el cambio", "Accept the change"), v: "primary", icon: "check", off: c.pending, onClick: () => c.run(() => citaCambioResponder(c.d.id, x.numero, "aceptar"), E2(`${n} ya ve su nueva hora.`, `${n} now sees the new time.`)) },
       { l: E2("No se puede", "Can't"), v: "secondary", icon: null, off: c.pending, onClick: () => c.run(() => citaCambioResponder(c.d.id, x.numero, "rechazar"), E2(`${n} ya sabe que su cita sigue como estaba.`, `${n} now knows the booking stays as it was.`)) }] });

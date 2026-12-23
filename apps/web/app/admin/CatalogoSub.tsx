@@ -77,6 +77,13 @@ const draftPl = (t: PlantillaAdmin | null, kinds: string[], mod: Mod = "svc"): D
   w: t?.a.w ?? "", coordina: t?.coordina === true, q: (t?.preguntas ?? []).map((x): [string, string] => [x.es, x.en]), a: { ...(t?.a ?? {}) },
 });
 
+/* H-1b (P3) · Cada cuánto va un plan del catálogo. Solo el de cada mes se le sugiere al negocio y se contrata en la app; los demás esperan a H-5. */
+const cadaL = (cada: string | null, E2: (a: string, b: string) => string): string => {
+  const n: Record<string, string> = { quincena: E2("Cada dos semanas", "Every two weeks"), semana: E2("Cada semana", "Every week"), veces_semana: E2("Varias veces por semana", "Several times a week"), trimestre: E2("Cada tres meses", "Every three months"),
+    semestre: E2("Dos veces al año", "Twice a year"), temporada: E2("Por temporada", "Per season"), nevada: E2("Por nevada", "Per snowfall") };
+  return cada && n[cada] ? `${n[cada]} · ${E2("todavía no se ofrece", "not offered yet")}` : E2("Cada mes", "Monthly");
+};
+
 export function SubFicha({ d, puede, encender, ed, setEd, setConf, setToast, desk, volver }: {
   d: SubExp; puede: boolean; encender: boolean /* cat:encender: cambia el control */; ed: Edicion; setEd: Dispatch<SetStateAction<Edicion>>; setConf: (c: Confirmar) => void; setToast: (m: string) => void;
   desk: boolean; volver: () => void;
@@ -221,6 +228,7 @@ export function SubFicha({ d, puede, encender, ed, setEd, setConf, setToast, des
           { type: "kv", cols: desk ? 2 : 1, items: [
             { k: E2("QUÉ ES", "WHAT IT IS"), v: L(t.desc) || "—" }, { k: E2("SECCIÓN", "SECTION"), v: t.seccion ? L(t.seccion) : "—" },
             { k: E2("CÓMO SE COBRA", "HOW IT IS CHARGED"), v: t.mod === "svc" ? kn(t.k) : MODL(E2)[t.mod] }, { k: E2("DURACIÓN", "DURATION"), v: t.dur ? `${t.dur} min` : "—" },
+            ...(t.k === "plan" ? [{ k: E2("CADA CUÁNTO", "HOW OFTEN"), v: cadaL(t.cada, E2) }] : []),
             { k: E2("LO BUSCAN COMO", "PEOPLE SEARCH IT AS"), v: t.alias.join(" · ") || "—" }, { k: E2("MARCAS", "MARKS"), v: t.marcas.map((m) => marcaL(m, en)).join(" · ") || "—" }, ...(t.edad ? [{ k: E2("EDAD MÍNIMA", "MINIMUM AGE"), v: E2(`${t.edad} años`, `${t.edad} years`) }] : [])] },
           ...(t.aviso ? [{ type: "note", tone: "info", icon: "warning", t: `${E2("Aviso para el cliente", "Notice for the customer")}: ${L(t.aviso)}` } as Bloque] : []),
           ...(t.preguntas.length ? [{ type: "group", k: E2("PREGUNTAS AL CLIENTE", "QUESTIONS FOR THE CUSTOMER") } as Bloque, { type: "rows", items: t.preguntas.map((x, i) => ({ key: `q${i}`, icon: "edit", t: L(x), s: en ? x.es : x.en, chev: false })) } as Bloque] : []),

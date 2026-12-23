@@ -21,8 +21,8 @@ sin decir el motivo y con una salida; enseñar a quién llamar, **y que llame el
 | Regla | Cómo |
 |---|---|
 | 1 | Una sola función en el barrido: si el negocio se fue (`negocio_se_fue`), cada cliente con algo vivo recibe **un** aviso por negocio, no uno por pedido. Nunca dice por qué |
-| 2 | Texto: «{Negocio} no está recibiendo nada nuevo por ahora. Lo que ya te aceptó sigue igual. Si prefieres no esperar, ábrelo: ahí puedes cancelarlo o pedir ayuda.» |
-| 3 | Una franja con lo mismo en la página de lo pedido: cita, pedido, reserva, renta, inscripción, noche, fiesta, apartado y boleto. Una pieza, reutilizada |
+| 2 | Texto: «{Negocio} no está recibiendo nada nuevo por ahora. Lo que ya te aceptó sigue igual. Si prefieres no esperar, abre lo tuyo y míralo ahí: te dice qué puedes hacer.» Sin SMS. En Doctores y en lo reservado, una versión neutra: sin el nombre y privada en la pantalla bloqueada |
+| 3 | Una franja con lo mismo en la página de lo pedido: cita, pedido, reserva, renta, inscripción, noche, fiesta, apartado, plan y boleto. Una pieza, reutilizada |
 | 4 | Lo aceptado se cumple (DE): el aviso no cancela, no cobra y no devuelve nada |
 | 5 | Lo que esperaba respuesta de ese negocio (solicitud, pre-estimado) dice «Ya no está disponible» y ofrece mandarla a otro |
 | 6 | La renta que nadie recogió se cierra y se avisa desde el barrido (la función ya existe; hoy espera a que el negocio toque algo) |

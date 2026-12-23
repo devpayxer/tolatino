@@ -10,6 +10,8 @@ import { hiloDelCliente } from "@/lib/chat-cliente";
 import { MercadoEstado } from "./MercadoEstado";
 import { alcoholDelPedido } from "@/lib/alcohol-pedido";
 import { llave } from "@/lib/llaves-proveedores";
+import { FranjaSeFue } from "@/app/(app)/FranjaSeFue";
+import { cancelaMercado } from "@/lib/puede-cancelar";
 import { ayudaDeCita } from "@/lib/ayuda-cita";
 import { cierreDelCliente } from "@/lib/cierre-cliente";
 
@@ -33,5 +35,5 @@ export default async function Page({ params }: { params: Promise<{ num: string }
   // A-1 · Cómo quedó si se cerró solo, y la ayuda mientras va en camino o no se entregó.
   const [cierre, a] = await Promise.all([v.st === "cancelled" ? cierreDelCliente(u.id, num) : null, v.modo === "delivery" ? ayudaDeCita(u.id, num) : null]);
   const ayuda = a ? { ya: !!a.a, puede: a.puede, sinLlegar: !!a.soloNoLlego, noEntregado: !!a.noEntregado } : null;
-  return <MercadoEstado cierre={cierre} ayuda={ayuda} alc={alc} v={v} es={lang === "es"} ruta={ruta} llamarRep={llamarRep} chatRep={chatRep} pago={!v.local && modo !== "apagado" ? { modo, pk: await llave("STRIPE_PUBLISHABLE_KEY") } : null} />;
+  return <MercadoEstado franja={<FranjaSeFue persona={u.id} numero={num} cancela={cancelaMercado(v)} es={lang === "es"} />} cierre={cierre} ayuda={ayuda} alc={alc} v={v} es={lang === "es"} ruta={ruta} llamarRep={llamarRep} chatRep={chatRep} pago={!v.local && modo !== "apagado" ? { modo, pk: await llave("STRIPE_PUBLISHABLE_KEY") } : null} />;
 }

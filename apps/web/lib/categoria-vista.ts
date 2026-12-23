@@ -122,10 +122,11 @@ const HOG_NEED: [string, string, string, string[]][] = [
 const HOGAR: Cfg = {
   cat: "NEG-HOGAR", boton: { es: "Cotizar", en: "Get a quote" }, emergencia: true, tipoTitulo: { es: "Servicio", en: "Service" },
   pestanas: (c) => [{ id: "need", titulo: c.L("Qué necesitas", "What do you need"), grupo: "need" }],
+  // H-1b (P3) · Sin «Fines de semana», «Financiamiento», «Con seguro» ni «Garantía del trabajo» hasta H-3: en Hogar ningún dato del negocio los pone todavía.
   grupos: (c) => [
-    lista("cuando", c.L("Cuándo llega", "When they arrive"), "or", [["sameday", c.L("Llega hoy", "Arrives today")], ["h24", c.L("Emergencia 24/7", "24/7 emergency")], ["finde", c.L("Fines de semana", "Weekends")]], c),
-    lista("cobra", c.L("Cómo cobra", "How they charge"), "or", [["presfree", c.L("Presupuesto gratis", "Free estimate")], ["hora", c.L("Por hora", "By the hour")], ["trabajo", c.L("Por trabajo", "By the job")], ["online", c.L("Tarjeta en la app", "Card in the app")], ["financia", c.L("Financiamiento", "Financing")]], c),
-    lista("confianza", c.L("Confianza", "Trust"), "and", [["lic", c.L("Con licencia", "Licensed")], ["seguro", c.L("Con seguro", "Insured")], ["garantia", c.L("Garantía del trabajo", "Work warranty")], ["y10", c.L("10 años o más", "10+ years")]], c),
+    lista("cuando", c.L("Cuándo llega", "When they arrive"), "or", [["sameday", c.L("Llega hoy", "Arrives today")], ["h24", c.L("Emergencia 24/7", "24/7 emergency")]], c),
+    lista("cobra", c.L("Cómo cobra", "How they charge"), "or", [["presfree", c.L("Presupuesto gratis", "Free estimate")], ["hora", c.L("Por hora", "By the hour")], ["trabajo", c.L("Por trabajo", "By the job")], ["online", c.L("Tarjeta en la app", "Card in the app")]], c),
+    lista("confianza", c.L("Confianza", "Trust"), "and", [["lic", c.L("Con licencia", "Licensed")], ["y10", c.L("10 años o más", "10+ years")]], c),
     lista("tamano", c.L("Tamaño del trabajo", "Job size"), "or", [["tp", c.L("Pequeño", "Small")], ["tm", c.L("Mediano", "Medium")], ["tg", c.L("Grande", "Large")]], c),
     ahora(c, []), calif(c), tipo(c, HOGAR),
     { id: "need", param: "need", titulo: c.L("Qué necesitas", "What do you need"), mult: "or", columna: false, opciones: HOG_NEED.map(([k, es, en, nombres]) => o(k, c.L(es, en), deSubs(sin(c, nombres)), { icono: `hc-${k}` })) },
