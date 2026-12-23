@@ -416,3 +416,47 @@ Dónde: /buscar?q=supercalifragilisticoespialidosobarberiaquisqueya, teléfono (
 Dónde: /n/barberia-el-primo, computadora 1280, EN, vecino 5705550155. Pasos: 1) abrir la ficha; 2) en «Services» tocar «Fade» (o «Cut + beard», «Kids cut», «Classic shave»); 3) o tocar «See 6» en «Booking» y después el servicio. Se ve: la fila solo se rodea de negro; «Booking» sigue en «Choose a service», total «—» y «Continue» apagado. «See 6» solo baja a la misma lista: 4 de 6 servicios no se pueden reservar. Debería verse: el servicio tocado, elegido en la tarjeta. Captura: revision-capturas/cat-1.png. Código: apps/web/app/(app)/n/[id]/FichaNueva.tsx:321. Repetido: dos cargas desde cero.
 
 **Comprobación:** Comprobado: captura, y `pick` (línea 321) llama siempre a `abrirReserva`, la hoja del teléfono; en computadora toca `elegirDesk({ svc: id })` (línea 158), como el botón del equipo en la 663. Solo probado en esta barbería; el código es común a las fichas con esa tarjeta de cita.
+
+### CAT-2 · Si el negocio cancela mientras el cliente mira su cita, la pantalla sigue diciendo «Booking confirmed» y el aviso queda arriba, fuera de la vista · se nota
+
+Dónde: /cita/C-4831, computadora, EN. Cliente 5705550155, dueño 5705550166 (Panel › Clients › la cita). Pasos: 1) cliente confirma cita y baja hasta «Cancel booking»; 2) cliente y dueño abren su confirmación de cancelar y aceptan a la vez (gana el negocio); 3) el cliente vuelve a tocar «Cancel booking» › «Yes, cancel». Se ve: la hoja se cierra y no pasa nada a la vista; sigue «Booking confirmed», con «Running late», «Change time» y «Cancel booking». El mensaje «This booking already changed. Refresh the screen.» está arriba del todo, fuera de la pantalla. Solo al recargar aparece «The business cancelled your booking» con el motivo. Debería verse: la pantalla se actualiza sola a cancelada (con el motivo) en vez de pedirle a la persona que recargue algo que no ve. Código probable: apps/web/lib/citas-negocio.ts:32 y lib/citas-flujo.ts:309 (mensaje YA); la pantalla de la cita no hace router.refresh() al recibirlo. Repetido: los dos intentos de cancelar (a la vez y después) dieron lo mismo.
+
+También (fiestas, con dinero): el dueño cancela F-5101 («Yes, cancel and refund») mientras el cliente tiene abierta su confirmación; al aceptar, el cliente ve «This party already changed. Refresh the screen.» arriba (fuera de la vista) y la pantalla sigue en «DATE CONFIRMED · The date is yours · $500 CHARGED», cuando ya está cancelada y devuelta (operations: cancelled|business|refunded). Código probable: apps/web/app/(app)/fiesta/[num]/FiestaEstado.tsx (no refresca al recibir «ya cambió»).
+
+**Comprobación:** Comprobado en Fiestas: FiestaEstado.tsx:34 solo enseña el mensaje, no refresca. En la cita se vio en pantalla; el código de esa parte no se siguió.
+
+### CAT-3 · En el panel en inglés, el historial de la cita pone las fechas día/mes («4:45 PM · 23/12») · menor
+
+Dónde: /panel/barberia-el-primo/clientes?det=cita:C-4831, computadora, EN, dueño 5705550166. Pasos: 1) abrir una cita en Clients; 2) mirar «History». Se ve: «Booking requested · 4:45 PM · 23/12», «Cancelled by the business… 23/12». Debería verse: «12/23» o «Dec 23» (el resto de la pantalla usa «Tomorrow Dec 24»). Código probable: apps/web/lib/citas-panel.ts:111,113,122 (to_char 'FMDD/FMMM' sin mirar el idioma). Repetido: antes y después de cancelar (recarga). También: en la misma lista se mezclan los dos formatos — «You proposed 12/24 at 10:30 AM» y debajo «4:47 PM · 23/12» (cita C-4833, clínica, dueño 5705550244).
+
+**Comprobación:** Comprobado en citas-panel.ts:111, 113 y 122: día/mes fijo.
+
+### CAT-4 · «Clients» del panel dice «No bookings yet» con una prueba de manejo pendiente · se nota
+
+Dónde: /panel/autos-el-cibao/clientes, computadora, EN, dueño 5705550444. Pasos: 1) un vecino pide prueba de manejo (D-8101); 2) el dueño abre Clients. Se ve: «Every booking request, in one place. Each opens its detail.» y debajo «No bookings yet · When someone books from your page, it shows up here.» En «Today» la misma solicitud sale en «Awaiting you · 1» con «Confirm». Debería verse: la solicitud en Clients, o que Clients diga que las pruebas de manejo están en What you sell › Test drives (así lo dice docs/ayuda/panel-visitas.md) en vez de «en un solo lugar». Código probable: apps/web/lib/citas-panel.ts:56 (Clients solo cuenta kind='appointment'; la visita es kind='visit'). Repetido: dos cargas, antes y después de pasar por Today.
+
+**Comprobación:** Visto en pantalla dos veces. La causa en el código no se siguió.
+
+### CAT-5 · En inglés, «You asked to move it to sat 26 · 10:00 AM» (día en minúscula y sin mes) · menor
+
+Dónde: /cita/C-4835?cambio=1, computadora, EN, cliente 5705550155 (taller). Pasos: 1) cita confirmada en el taller; 2) «Change time» › sábado › «Request the change». Se ve: «You asked to move it to sat 26 · 10:00 AM. This time stays yours until…». El panel dice «Sat Dec 26». Debería verse: «Sat, Dec 26». Código probable: apps/web/app/(app)/cita/[num]/ (frase «You asked to move it to», día corto en minúscula). Repetido: tras recargar la cita seguía igual hasta que el taller aceptó.
+
+**Comprobación:** Solo visto en pantalla.
+
+### CAT-6 · En «Today», «Awaiting you 0 · Nothing pending» con un apartado esperando respuesta justo debajo · menor
+
+Dónde: /panel/boutique-yaritza/hoy, computadora, EN, dueño 5705550299. Pasos: 1) un vecino aparta una prenda (A-9501); 2) el dueño abre Today. Se ve: «AWAITING YOU 0», «Nothing pending · We alert you the moment something arrives», y debajo «HOLDS · 1 TO CONFIRM … CONFIRM STOCK» (vence en 20 h). En el supermercado un pedido pendiente sí cuenta («Awaiting you 1»). Debería verse: el apartado cuenta en «Awaiting you» y no dice «Nothing pending». Código probable: apps/web/app/panel (Hoy): el contador no suma kind='hold'. Repetido: al abrir Today y al abrir el detalle del apartado.
+
+**Comprobación:** Solo visto en pantalla.
+
+### CAT-7 · Pedido del mercado cancelado antes de aceptarse: los pasos salen como «Preparing ✓ Weighed ✓» · se nota
+
+Dónde: /mercado/M-6101, computadora, EN y ES (mismo código), cliente 5705550155. Pasos: 1) pedir en el supermercado y enviar; 2) antes de que el mercado acepte, tocar «Cancel order» (cancela al primer toque, sin preguntar); 3) mirar el seguimiento. Se ve: «You cancelled your order» y al lado la línea de pasos con «Sent», «Preparing» y «Weighed» en verde. El mercado nunca aceptó ni pesó. En el panel, el mismo pedido cancelado dice «REAL TOTAL $26.89» sin haberse pesado. Debería verse: sin línea de pasos (como cuando cancela el mercado) o solo «Sent» › «Cancelled»; sin «real total». Y confirmar antes de cancelar, como en apartados y citas. Código probable: apps/web/app/(app)/mercado/[num]/MercadoEstado.tsx:87-89 (con status 'cancelled' cae en "done") y :195 (solo oculta los pasos si hay `cierre`). Repetido: justo al cancelar y tras recargar.
+
+**Comprobación:** Comprobado: MercadoEstado.tsx:87-89 da por hechos los pasos si el pedido no está pendiente; :167 cancela al primer toque; panel/MercadoPanel.tsx:119 pone «REAL TOTAL» sin mirar si se pesó.
+
+### CAT-8 · Abogados: la línea del servicio repite las etiquetas («% ONLY IF YOU WIN · OF WHAT YOU WIN · ONLY IF YOU WIN · IF NOT, $0») y el precio sale «33 %» · menor
+
+Dónde: /n/ferreira-injury-law, computadora, EN. Pasos: abrir la ficha y mirar «Services». Se ve: «Car accident case · % ONLY IF YOU WIN · OF WHAT YOU WIN · ONLY IF YOU WIN · IF NOT, $0 · 33 %»; en la consulta, «CONSULTATION … FREE CONSULTATION». Debería verse: cada idea una vez («ONLY IF YOU WIN · IF NOT, $0») y «33%». Código probable: apps/web/app/(app)/n/[id]/Servicios.tsx (arma meta juntando tipo de precio y nota). Repetido: en el resumen y en la pestaña Services, dos cargas.
+
+**Comprobación:** Solo visto en pantalla.
