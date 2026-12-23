@@ -1,7 +1,7 @@
 # Super Admin · Contenido y Transacciones
 
-_Pantallas: `/admin/contenido` (ADM-CONT) y `/admin/transacciones` (ADM-TX). Escritorio y teléfono. Acotado a las ciudades de quien mira. Versión: 13
-nov 2026. Audiencia: equipo. Tema: equipo._
+_Pantallas: `/admin/contenido` (ADM-CONT) y `/admin/transacciones` (ADM-TX). Escritorio y teléfono. Acotado a las ciudades de quien mira. Versión: 23
+dic 2026. Audiencia: equipo. Tema: equipo._
 
 ## Contenido
 - **Qué es:** todo lo que escriben vecinos y negocios y ya existe: **reseñas**, **novedades**, **comentarios** de novedades y
@@ -82,6 +82,25 @@ nov 2026. Audiencia: equipo. Tema: equipo._
   total, el depósito y su estado (retenido · cobrado · devuelto), si se quedó con el restaurante, la comisión y cómo cerró. **Devolver** (permiso
   `tx:aprobar`) devuelve hasta lo cobrado menos lo devuelto, con motivo y auditoría. Las ayudas van a Colas › Soporte y las disputas del banco a
   Colas › Disputas, como el resto.
+
+### Pedidos que no llegan y cancelar lo aceptado
+- **Cancelar pedido** (permiso `tx:aprobar`, en las ciudades de tu rol): un pedido de **comida o del mercado ya aceptado que no ha salido**. Eliges el motivo, que lo ve el
+  cliente: el negocio no puede hacerlo, lo pidió el cliente, no hay quien lo entregue, error nuestro u otro. Antes de confirmar ves cuánto vuelve: **siempre todo** (lo
+  retenido se suelta, lo cobrado se devuelve). Avisa al cliente, al negocio y al repartidor que lo tenía, y queda en la auditoría. No cuenta en la tasa del negocio.
+- **Pedidos que salieron y nadie cerró:** la lista de arriba. Comida y mercado, a las **3 horas** en camino; tiendas, al máximo de días del envío más **9** (2 del aviso y 7 más).
+  Es también una alerta del dinero. Habla con el negocio: lo cierra él, como «Entregado» o «No se pudo entregar». La alerta se cierra sola cuando el pedido deja de estar en camino.
+- **Ver cierre** (en uno cancelado): quién lo cerró, cuándo, el motivo, qué pasó con cada cobro y, si fue «Nadie lo recibió», las pruebas del repartidor.
+
+| Caso | Qué pasa |
+|---|---|
+| Ya va en camino o el repartidor ya lo recogió | No se cancela: lo cierra el negocio con «No se pudo entregar». |
+| Tiene un viaje de DoorDash vivo | Primero se cancela el viaje. En el detalle de DoorDash, «Cancelar en DoorDash» › **La entrega y el pedido** hace las dos cosas. |
+| El cobro tiene una disputa | No se cancela: se resuelve desde la disputa. |
+| Es tuyo o de un negocio tuyo | Lo cancela otra persona del equipo. |
+| El cliente dice «No me llegó» y el negocio no contesta en 24 horas | Llega a Colas › Ayuda con pedidos y citas. Si su pago solo está retenido y el pedido sigue en camino, el caso lo dice: no hay nada cobrado que devolver y el negocio tiene que cerrarlo. |
+
+**¿Cuánto vuelve si no se entregó?** «No pudo llevarlo»: todo. «Nadie lo recibió»: en comida, nada; en el mercado, todo menos el envío y la propina; en tiendas no existe.
+**¿Puedo cerrar yo un pedido en camino?** No desde aquí: lo cierra el negocio desde su panel.
 
 ## Lo tuyo lo decide otra persona del equipo (30 nov)
 Una publicación o un comentario que escribió tu cuenta (o una que To'Latino juntó con la tuya), lo que recomienda un negocio tuyo, y las reseñas,
@@ -168,6 +187,25 @@ ni «Devolver a Hoy». Transacciones: una operación de un negocio tuyo sale sin
   its status (held · charged · refunded), whether it stayed with the restaurant, the commission and how it closed. **Refund** (permission `tx:aprobar`) returns
   up to what was charged minus what was refunded, with a reason and audit. Help requests go to Queues › Support and bank disputes to Queues › Disputes, like
   the rest.
+
+#### Orders that do not arrive, and cancelling accepted ones
+- **Cancel order** (permission `tx:aprobar`, in your role's cities): a **food or market order already accepted that has not left**. You pick the reason, which the customer
+  sees: the business cannot fulfill it, the customer asked for it, nobody available to deliver it, our mistake or other. Before confirming you see how much goes back:
+  **always everything** (holds are released, charges are refunded). It notifies the customer, the business and the driver who had it, and goes in the audit log. It does not count in the business's rate.
+- **Orders that left and were never closed:** the list at the top. Food and market, after **3 hours** on their way; stores, after the shipment's maximum number of days plus
+  **9** (2 for the notice and 7 more). It is also a money alert. Talk to the business: they close it, as "Delivered" or "Could not deliver". The alert closes by itself once the order is no longer on its way.
+- **See how it closed** (on a cancelled one): who closed it, when, the reason, what happened with each charge and, if it was "Nobody received it", the driver's evidence.
+
+| Case | What happens |
+|---|---|
+| It is on its way or the driver already picked it up | It is not cancelled: the business closes it with "Could not deliver". |
+| It has a live DoorDash trip | The trip is cancelled first. In the DoorDash detail, "Cancel at DoorDash" › **The delivery and the order** does both. |
+| The charge has a dispute | It is not cancelled: it is resolved from the dispute. |
+| It is yours or from a business of yours | Another team member cancels it. |
+| The customer says "It never arrived" and the business does not reply within 24 hours | It reaches Queues › Order and booking help. If the payment is only on hold and the order is still on its way, the case says so: there is no charge to refund and the business has to close it. |
+
+**How much goes back if it was not delivered?** "Could not deliver it": everything. "Nobody received it": on food, nothing; at markets, everything except the delivery fee and tip; stores do not have it.
+**Can I close an order on its way myself?** Not from here: the business closes it from its dashboard.
 
 ### Your own is decided by another team member (Nov 30)
 A post or comment written by your account (or one To'Latino merged with yours), what a business of yours recommends, and the reviews, updates,

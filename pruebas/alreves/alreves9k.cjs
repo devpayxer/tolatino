@@ -9,7 +9,7 @@ const M = 'packages/db/migrations/0141_conciliacion.sql', BA = 'apps/web/lib/bar
   DI = 'apps/web/lib/disputas.ts', BO = 'apps/web/lib/boletos.ts', BD = 'apps/web/lib/boletos-despues.ts', LQ = 'apps/web/lib/evt-liquidacion.ts', WH = 'apps/web/lib/stripe-eventos.ts',
   AC = 'apps/web/app/(app)/pago/acciones.ts', PG = 'apps/web/app/(app)/n/[id]/pagar/Pagar.tsx', TX = 'apps/web/app/admin/acciones-tx.ts', HO = 'apps/web/app/admin/page.tsx',
   CF = 'apps/web/lib/admin-confianza.ts', MAPA = 'packages/db/mapa-de-datos.json', CS = 'scripts/contrato-stripe/correr.sh', CP = 'scripts/contrato-stripe/prueba.cjs',
-  MG39 = 'packages/db/migrations/0239_aviso_que_no_llego.sql', PLT = 'apps/web/app/admin/Planes.tsx';
+  MG39 = 'packages/db/migrations/0239_aviso_que_no_llego.sql', M561 = 'packages/db/migrations/0561_entregas_sin_callejon.sql', PLT = 'apps/web/app/admin/Planes.tsx';
 // La última migración que define money_alerts_kind_check (la que lee alertasDelDinero).
 const ULTIMO_CHECK_ALERTAS = 'packages/db/migrations/' + fs.readdirSync(path.join(R, 'packages/db/migrations')).filter((f) => f.endsWith('.sql')).sort()
   .filter((f) => /add constraint money_alerts_kind_check/.test(fs.readFileSync(path.join(R, 'packages/db/migrations', f), 'utf8'))).pop();
@@ -58,6 +58,11 @@ const casos = [
   // 29 nov (0249) · El check que cuenta es el de la ÚLTIMA migración que lo define: ahí se quita notice_stuck. 4 dic (tanda 9w) · Se busca sola (era
   // 0249, luego 0267, ahora 0269 con connect_cost): una migración nueva que lo vuelve a definir no deja este caso sembrando donde el guardián ya no mira.
   ['alertasDelDinero', ULTIMO_CHECK_ALERTAS, "'hold_stuck', 'extra_refund_stuck', 'notice_stuck',\n", "'hold_stuck', 'extra_refund_stuck',\n"],
+  // 23 dic (A-1, 0561) · Una migración que amplía la lista desde su definición viva: el tipo que añade cuenta (en la app y en la base) y no la reescribe a ciegas.
+  ['alertasDelDinero', AL, '| "entrega_stuck";', ';'],
+  ['alertasDelDinero', M561, "tipo_nuevo constant text := 'entrega_stuck';", "tipo_nuevo constant text := 'entrega_otra';"],
+  ['alertasDelDinero', M561, 'select pg_get_constraintdef(oid) into de_hoy from', 'select null::text into de_hoy from'],
+  ['alertasDelDinero', M561, "then raise exception 'money_alerts_kind_check no tiene la forma esperada: %', coalesce(de_hoy, '(no existe)'); end if;", 'then return; end if;'],
   ['alertasDelDinero', PLT, 'const ALERTA = (E2: EF): Record<TipoAlerta, string> => ({', 'const ALERTA = (E2: EF): Record<string, string> => ({'],
   ['alertasDelDinero', PLT, ', notice_stuck: E2("Un aviso que no llegó", "A notice that didn’t arrive")', ''],
   ['alertasDelDinero', PLT, 'hold_stuck: E2("Retención atascada", "Stuck hold")', 'hold_stuck: E2("Retención renovada sin respuesta", "Renewed hold with no answer")'],
