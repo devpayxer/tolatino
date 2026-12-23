@@ -34,7 +34,12 @@ const contiene = (p, t) => espera(async () => (await texto(p)).toLowerCase().inc
       await cabe(p, `búsqueda ${n}`); await foto(p, `viaje-${n}-2-resultado`);
       await p.goto(B + `/n/${VAN}`); ok(await contiene(p, E('verificada por To’Latino', 'verified by To’Latino')), `${n}: la ficha dice el permiso verificado`);
       const lic = await p.getByText(E('LICENCIA', 'LICENSE'), { exact: true }).filter({ visible: true }).count(); ok(lic > 0, `${n}: una línea por permiso`); await foto(p, `viaje-${n}-3-permiso`, p.getByText(E('LICENCIA', 'LICENSE'), { exact: true }).filter({ visible: true }));
-      await entrar(p, '5705550122'); await p.goto(B + `/n/${VAN}/viaje?s=${ruta}`); ok(await contiene(p, E('Te avisamos', 'We keep you posted')) && !(await p.getByRole('switch', { name: E('Recordatorio', 'Reminder') }).count()), `${n}: al reservar, «Te avisamos» sin un interruptor que no hacía nada`);
+      await entrar(p, '5705550122'); await p.goto(B + `/n/${VAN}/viaje?s=${ruta}`);
+      if (d === 'tel') { // en el teléfono son tres pasos; «Te avisamos» está en el último
+        const sig = p.getByRole('button', { name: E('Continuar', 'Continue') }).filter({ visible: true }), radio = p.getByRole('radio').filter({ visible: true });
+        await sig.click(); await radio.first().waitFor(); await radio.nth(1).click(); await p.locator('[role=radio]:not([aria-disabled="true"])').filter({ visible: true }).last().click(); await sig.click(); await p.locator('[data-avisos-viaje]').filter({ visible: true }).waitFor();
+      }
+      ok(await contiene(p, E('Te avisamos', 'We keep you posted')) && !(await p.getByRole('switch', { name: E('Recordatorio', 'Reminder') }).count()), `${n}: al reservar, «Te avisamos» sin un interruptor que no hacía nada`);
       await cabe(p, `reserva ${n}`); await foto(p, `viaje-${n}-4-reservar`, p.locator('[data-avisos-viaje]').filter({ visible: true })); await p.context().close();
     }
     sql(`update items set svc_attrs = jsonb_set(svc_attrs, '{sal}', '[]') where id = ${ruta}`);
