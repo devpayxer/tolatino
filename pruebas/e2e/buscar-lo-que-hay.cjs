@@ -26,7 +26,7 @@ const texto = async (p) => (await p.innerText('body')).replace(/\s+/g, ' ');
       const ebt = Number(sql(`select count(*) from businesses where city_id = 'hzl' and status = 'active' and 'ebt' = any(filter_values)`));
       for (const q of ['ebt', 'snap', 'food stamps', 'cupones de alimentos']) {
         const t = await ir(q, q === 'ebt' ? 'ebt' : null);
-        const m = t.match(/(\d+) (?:negocios?|business(?:es)?)/i);
+        const m = t.match(/(?:Ver los|See all) (\d+)/);
         ok(ebt > 0 && !NADA.test(t) && m && Number(m[1]) === ebt, `${T} · «${q}»: los ${ebt} que aceptan EBT (dice ${m ? m[1] : 'nada'})`);
       }
       const t = await ir('church', 'church');
