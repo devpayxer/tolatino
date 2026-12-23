@@ -64,9 +64,6 @@ const LUGAR = `200 N Wyoming St ${TAG}`, REF = `Frente a la farmacia ${TAG}`, DE
     // ── 2 · Pasan los 30 días: la purga por el mapa ──
     console.log('2 · Pasan los 30 días: la purga');
     sql(`update users set delete_at = now() - interval '1 minute' where id = '${U}'`);
-    // DE (0556) · Una cita aceptada y por delante hace esperar a la purga (la espera entera la prueba vivo-regla): aquí el reloj también pasó para ella.
-    ok(sql(`select cuenta_con_vivo('${U}')`) === 't', 'con la cita aceptada por delante, la cuenta tiene algo vivo');
-    sql(`update operations set scheduled_at = scheduled_at - interval '45 days', sent_at = sent_at - interval '45 days', answered_at = answered_at - interval '45 days', confirmed_at = confirmed_at - interval '45 days' where user_id = '${U}'`);
     barrido();
     ok(sql(`select (purged_at is not null)::text from users where id = '${U}'`) === 'true', 'la purga quedó completa (purged_at)');
     const d = JSON.parse(sql(`select details from operations where number = '${C}'`));

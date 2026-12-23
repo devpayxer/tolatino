@@ -1,6 +1,5 @@
 import "server-only";
 import { ligarCita, usarPre } from "./solicitudes";
-import { textoParteFuera } from "./partes-vivas";
 import { db } from "./db";
 import { CONTROL_OK, CON_PRECIO_CATALOGO } from "./visible-publico";
 import { comision, cobrarOperacion, registrarRetencion, soltarSuelta, type Retenida } from "./cobros";
@@ -30,7 +29,7 @@ export type PedidoVisita = { svc: string; opts: Record<string, number>; adds: nu
    en la misma transacción) el precio sale de ahí: el servicio de Auto sin precio propio («cotiza» o por medida) sí se reserva. Sin ellos, CON_PRECIO_CATALOGO (CA-2a: toda categoría con catalog_on). */
 async function servicio(c: Q, negocio: string, id: string, conPre = false) {
   return (await c.query<OficioPub & { cat: string }>(
-    `select i.id::text, i.section_id::text as sec, i.name, coalesce(i.descr, '{"es":"","en":""}'::jsonb) as desc, coalesce(i.svc_kind, 'fijo') as k, i.price_cents as cents, i.duration_min as dur,
+    `select i.id::text, i.section_id::text as sec, i.name, ('{"es":"","en":""}'::jsonb || coalesce(i.descr, '{}')) as desc, coalesce(i.svc_kind, 'fijo') as k, i.price_cents as cents, i.duration_min as dur,
             i.svc_attrs as a, i.svc_opts as opts, i.photos[1] as foto, i.is_free as gratis, b.category_id as cat
        from items i join businesses b on b.id = i.business_id
       where i.id = $1::bigint and i.business_id = $2 and ${CONTROL_OK("i")} and i.module = 'svc' and i.removed_at is null and i.sell and i.status = 'live' and not i.is_extra and (${conPre ? "true" : CON_PRECIO_CATALOGO("i")})`, [id, negocio])).rows[0] ?? null;
@@ -90,7 +89,16 @@ async function preparar(c: Q, negocio: string, q: PedidoVisita, conPre: boolean)
   return { x, s, rubro, G, occ: await ocupadas(c, x) };
 }
 /* Hogar: franjas de 2 h que empiezan en hora par (8–10, 10–12…), como el diseño (nextWin). */
-const franjas = (L: Hueco[]) => L.filter((h) => h.m % 120 === 0);
+export const franjas = (L: Hueco[]) => L.filter((h) => h.m % 120 === 0);
+/* Los 14 días, las horas del día elegido y, si no le queda ninguna, el siguiente día con una libre. La misma cuenta al reservar y al cambiar de hora (lib/visitas-cambio.ts). */
+export function armarDias(hoy: string, L: (k: number) => Hueco[], i0: number): Pick<HorasVisita, "dias" | "sl" | "sig"> {
+  const i = Math.max(0, Math.min(DIAS_V - 1, Math.floor(i0) || 0));
+  const dias = Array.from({ length: DIAS_V }, (_, k) => { const ymd = fecha(hoy, k); return { i: k, ymd, dow: new Date(`${ymd}T12:00:00Z`).getUTCDay(), num: String(Number(ymd.slice(8))), off: !L(k).some((h) => h.free) }; });
+  const sl = L(i).map((h) => ({ ...h, who: undefined }));
+  let sig: HorasVisita["sig"] = null;
+  if (!sl.some((h) => h.free)) for (let k = i + 1; k < DIAS_V && !sig; k++) { const h = L(k).find((z) => z.free); if (h) sig = { i: k, m: h.m }; }
+  return { dias, sl, sig };
+}
 
 export type HorasVisita = { dias: { i: number; ymd: string; dow: number; num: string; off: boolean }[]; sl: Hueco[]; sig: { i: number; m: number } | null; dur: number; cents: number | null; rubro: "auto" | "hogar";
   dom: boolean }; // Auto C1 · franjas de 2 h (a domicilio: Hogar o Auto donde está el carro)
@@ -109,12 +117,7 @@ export async function horasVisita(negocio: string, q0: PedidoVisita, i0: number,
   if (!calc && sinTotal(P.s, q, tam)) return null;
   const dur = ocupa(P.rubro, P.s, calc?.dur ?? 60, q.w, tr && P.rubro === "auto");
   const dom = aDomicilio(P.rubro, P.s) || (tr && P.rubro === "auto"), L = (k: number) => { const h = huecos(P.x, P.G, k, dur, 0, P.occ); return dom ? franjas(h) : h; };
-  const i = Math.max(0, Math.min(DIAS_V - 1, Math.floor(i0) || 0));
-  const dias = Array.from({ length: DIAS_V }, (_, k) => { const ymd = fecha(P.x.hoy, k); return { i: k, ymd, dow: new Date(`${ymd}T12:00:00Z`).getUTCDay(), num: String(Number(ymd.slice(8))), off: !L(k).some((h) => h.free) }; });
-  const sl = L(i).map((h) => ({ ...h, who: undefined }));
-  let sig: HorasVisita["sig"] = null;
-  if (!sl.some((h) => h.free)) for (let k = i + 1; k < DIAS_V && !sig; k++) { const h = L(k).find((z) => z.free); if (h) sig = { i: k, m: h.m }; }
-  return { dias, sl, sig, dur: calc?.dur ?? dur, cents: calc?.cents ?? null, rubro: P.rubro, dom };
+  return { ...armarDias(P.x.hoy, L, i0), dur: calc?.dur ?? dur, cents: calc?.cents ?? null, rubro: P.rubro, dom };
 }
 
 /* ── Enviar ── */
@@ -285,7 +288,7 @@ export async function enviarVisita(userId: string, negocio: string, f: VisitaIn,
       [op, s.id, JSON.stringify(s.name), warr ? 0 : calc.unit, JSON.stringify(calc.ol.map((o) => ({ g: o.g, o: o.o, cents: warr ? 0 : o.p }))), calc.n]);
     for (const a of calc.al) await c.query(`insert into operation_lines (operation_id, name, qty, unit_price_cents, line_total_cents, tax_pct, options) values ($1, $2::jsonb, 1, $3, $3, 0, '[]'::jsonb)`, [op, JSON.stringify(a.n), warr ? 0 : a.cents]);
     // La garantía queda usada (una sola por solicitud: la base lo impone con warranty_op_id único).
-    if (warr && !(await c.query(`update help_requests set warranty_op_id = $2::bigint, updated_at = now() where id = $1::bigint and warranty_op_id is null`, [warr.id, op])).rowCount) {
+    if (warr && !(await c.query(`update help_requests set warranty_op_id = $2::bigint, updated_at = now() where id = $1::bigint and (warranty_op_id is null or garantia_perdida(warranty_op_id))`, [warr.id, op])).rowCount) {
       await c.query("rollback"); return no("Esa visita sin cargo ya la reservaste.", "You already booked that free visit.");
     }
     if (ret?.ok) await registrarRetencion(c, { opId: op, userId, negocio: x.id, city: x.city, total: dep, comision: fee, r: ret, pm: f.pm ?? undefined, kind: "deposit" });
@@ -308,21 +311,21 @@ export async function enviarVisita(userId: string, negocio: string, f: VisitaIn,
   } catch (e) {
     await c.query("rollback").catch(() => undefined);
     if (retenido) await soltarSuelta(retenido.pi, retenido);
-    const fuera = textoParteFuera(e, "cliente"); if (fuera) return { ok: false, msg: fuera }; // Decisión DE · lo retenido ya se soltó
     throw e;
   } finally {
     c.release();
   }
 }
-/* 9n-4 · La garantía de una ayuda: suya, de este negocio, del mismo servicio, «que vuelva sin cargo» aceptado por el negocio y sin usar (se bloquea). */
+/* 9n-4 · La garantía de una ayuda: suya, de este negocio, del mismo servicio, «que vuelva sin cargo» aceptado por el negocio y sin usar (se bloquea).
+   22 dic (S4) · Aceptada a media cita, vale cuando la cita ya cerró. 23 dic · La que no se dio por el negocio se puede reservar otra vez (0586, garantia_perdida). */
 async function garantiaPara(c: Q, userId: string, negocio: string, num: string, svc: string): Promise<{ id: string; h: string; de: string } | null> {
   if (!/^H-\d{1,12}$/.test(num)) return null;
   return (await c.query<{ id: string; h: string; de: string }>(
     `select h.id::text, h.number as h, o.number as de from help_requests h join operations o on o.id = h.operation_id
-      where h.number = $1 and h.user_id = $2 and h.business_id = $3 and o.details->>'svcId' = $4 and h.wants = 'reponer' and h.decision = 'ok'
-        and h.status in ('answered', 'resolved') and h.warranty_op_id is null and o.details->>'rubro' in ('auto', 'hogar') for update of h`, [num, userId, negocio, svc])).rows[0] ?? null;
+      where h.number = $1 and h.user_id = $2 and h.business_id = $3 and o.details->>'svcId' = $4 and h.wants = 'reponer' and h.decision = 'ok' and o.status = 'done'
+        and h.status in ('answered', 'resolved') and (h.warranty_op_id is null or garantia_perdida(h.warranty_op_id)) and o.details->>'rubro' in ('auto', 'hogar') for update of h`, [num, userId, negocio, svc])).rows[0] ?? null;
 }
-async function puedeVisita(c: Q, x: Ctx): Promise<"pausa" | "tope" | "apagado" | null> {
+export async function puedeVisita(c: Q, x: Ctx): Promise<"pausa" | "tope" | "apagado" | null> {
   if (!x.mods.includes("citas")) return "apagado";
   if (x.off.citas || x.off.svc) return "pausa";
   if (x.plan === "pro") return null;

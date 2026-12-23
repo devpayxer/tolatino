@@ -166,34 +166,6 @@ pedir que se fusione (tampoco con otro negocio tuyo como pareja de «Posibles du
 Quien solo sale en la página del negocio (sin panel) no cuenta; si To'Latino te quitó el acceso al panel, sigue contando (lo vuelve a dar el mismo
 Super Admin). Una invitación a su equipo que todavía no aceptaste no cuenta (aún no está ligada a tu cuenta): en cuanto la aceptas, cuenta. Tampoco ocultas ni restauras desde aquí una reseña o un comentario que escribiste tú en otro negocio.
 
-## Negocio suspendido o que se fue: qué deja de hacer y qué termina
-Cuenta para un negocio **suspendido**, cerrado del todo, fusionado o que se quedó sin dueño porque su único dueño pidió borrar la cuenta. Una página oculta, en
-borrador o cerrada por unos días no cuenta: no recibe nada nuevo, pero lo que ya estaba en curso sigue cobrando.
-
-| Deja de hacer | Termina como siempre |
-|---|---|
-| Cobrar cuotas de un plan de pagos (las fechas se corren, sin atraso; si el cliente cancela, sin cargo) | Las operaciones ya aceptadas: se entregan, cambian de hora, se cancelan y se devuelven |
-| Cobrar el mes de un plan del hogar (queda en pausa y sigue solo si el negocio vuelve) | La visita del plan que ya estaba pagada |
-| Renovar el Pro (pasa a Free) y los patrocinios; comprar un patrocinio | La renta que la persona ya recogió, con su depósito |
-| Que se aprueben arreglos o más dinero sobre algo en curso | La puerta de un evento con entradas ya dadas |
-| Entregar una renta que nadie recogió (al tocar «La recogió» se cancela sin cobro) | Un cobro que ya iba en camino |
-
-Al negocio nunca se le dice por qué su cliente ya no está, ni al cliente por qué el negocio no recibe. Al negocio le sale: «Tu página no está recibiendo nada
-nuevo. Termina lo que ya aceptaste; si tienes dudas, escríbele a Soporte.» Suspender no cancela por sí solo lo que está pendiente.
-
-Si un cliente cancela un plan del hogar y su visita pagada ya pasó sin que nadie la marcara como hecha, el equipo recibe una alerta de devolución atascada y decide.
-
-### El interruptor «operaciones.partes_vivas» (Sistema › Interruptores)
-- **Qué gobierna:** solo que no nazcan ni se acepten operaciones nuevas (pedidos, citas, reservas, compras) de un negocio que no recibe o de una cuenta en borrado.
-  Viene **apagado** y se enciende cuando todas las pantallas sepan decirlo.
-- **Lo que rige siempre, también apagado:** dejar de cobrar a favor de quien se fue (cuotas, planes, Pro, patrocinios y lo demás de la tabla) y no empezar lo que
-  no es una operación (decir «Voy», comprar un patrocinio).
-- **Vuelta atrás:** antes de volver a una versión anterior, primero se apaga. Apagarlo no deshace lo ya hecho (un Pro que pasó a Free, un plan en pausa).
-
-### Cuenta borrada con algo en curso
-A los 90 días de pedido el borrado (se cambia en Configuración › Retención, de 30 a 180) los datos salen aunque quede algo sin terminar, y los Admins reciben
-«Cuenta borrada con algo en curso» con cuántas operaciones quedaban.
-
 ## English
 
 ### What it does
@@ -360,31 +332,3 @@ photos, what it sells or posts, badge or licenses, plan, payouts, events or El C
 «Possible duplicates» pair), change its category or owner, nor the message to the owner. Someone who only shows on the business page (no dashboard)
 doesn't count; if To'Latino removed your dashboard access, it still counts. An invitation to its team you haven't accepted yet doesn't count (it isn't
 tied to your account yet): once you accept it, it counts. You also can't hide or restore here a review or comment you wrote.
-
-### A suspended or departed business: what it stops doing and what it finishes
-Applies to a business that is **suspended**, closed for good, merged, or left without an owner because its only owner asked to delete the account. A page that is
-hidden, in draft or closed for a few days does not count: it takes nothing new, but what was already in progress keeps being charged.
-
-| Stops | Finishes as usual |
-|---|---|
-| Charging layaway installments (dates move, no late mark; if the customer cancels, no fee) | Operations already accepted: delivered, rescheduled, cancelled and refunded |
-| Charging the month of a home plan (paused; continues by itself if the business comes back) | The plan visit already paid |
-| Renewing Pro (moves to Free) and sponsorships; buying a sponsorship | A rental already picked up, with its deposit |
-| Approval of extra work or more money on something in progress | The door of an event with tickets already issued |
-| Handing over a rental nobody picked up (tapping "Picked up" cancels it, no charge) | A charge already on its way |
-
-The business is never told why its customer is gone, nor the customer why the business takes nothing. The business sees: "Your page is not taking anything new.
-Finish what you already accepted; if you have questions, contact Support." Suspending does not by itself cancel what is pending.
-
-If a customer cancels a home plan and its paid visit already passed with nobody marking it done, the team gets a stuck-refund alert and decides.
-
-#### The "operaciones.partes_vivas" switch (System › Switches)
-- **What it governs:** only that no new operations (orders, appointments, reservations, purchases) are created or accepted for a business that takes nothing or an
-  account being deleted. It ships **off** and is turned on when every screen can say so.
-- **What applies always, even when off:** no more charging in favor of whoever left (installments, plans, Pro, sponsorships and the rest of the table) and not
-  starting what is not an operation (tapping "Going", buying a sponsorship).
-- **Rolling back:** turn it off first, before going back to an earlier version. Turning it off does not undo what was done (a Pro moved to Free, a paused plan).
-
-#### Deleted account with something in progress
-90 days after the deletion request (editable in Settings › Retention, 30 to 180) the data goes even if something is unfinished, and the Admins get "Deleted
-account with something in progress" with how many operations were left.

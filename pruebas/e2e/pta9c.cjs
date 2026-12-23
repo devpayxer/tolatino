@@ -196,7 +196,7 @@ const OUT = S + '/cap/';
     await clic(btn(pd, /^Guardar el aforo$/));
     ok(await espera(async () => sql(`select capacity from event_door_rules where event_id = ${EV}`) === '56') && await contiene(pd, 'Llegaste al aforo de hoy (56)'), '3 · aforo 56 (= los que ya están adentro): la alerta roja «Llegaste al aforo»');
     const tLleno = boleto(EV, F, C1, { nombre: 'Zlleno Tester' }), ql = await qr(a1, SA, qrDe(tLleno));
-    ok(ql.v?.res === 'over_capacity' && sql(`select coalesce(sum(entered_n), 0) from ticket_entries where ticket_id = ${tLleno}`) === '0', `3 · con el freno encendido (de fábrica) el boleto siguiente NO entra: AFORO LLENO${ql.v?.res === 'over_capacity' ? '' : ` · la puerta contestó ${JSON.stringify(ql).slice(0, 400)} · base ${sql(`select d.inside_n || ' adentro, aforo ' || puerta_aforo(d.id) || ', freno ' || coalesce(r.capacity_stop, true) from event_dates d left join event_door_rules r on r.event_id = d.event_id where d.id = ${F}`)}`}`);
+    ok(ql.v?.res === 'over_capacity' && sql(`select coalesce(sum(entered_n), 0) from ticket_entries where ticket_id = ${tLleno}`) === '0', '3 · con el freno encendido (de fábrica) el boleto siguiente NO entra: AFORO LLENO');
     await clic(btn(pd, 'Subir el aforo'));
     await (await vis(pd.getByLabel('NUEVO AFORO DEL EVENTO'))).fill('60');
     const guardar = btn(pd, /^Guardar el aforo$/);

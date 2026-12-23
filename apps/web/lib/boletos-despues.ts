@@ -6,7 +6,6 @@ import { normalizarTelefono } from "./cuenta";
 import { db, tx, type AlGuardar } from "./db";
 import { ponerAcceso, qAcceso } from "./acceso-db";
 import { YA_CANCELADO, bi, cuandoBi, dinero, type Bi } from "./evt-comun";
-import { puedeCobrarNuevo, textoParte, textoParteFuera } from "./partes-vivas";
 import { pasarela } from "./pagos/pasarela";
 import { pasesPronto } from "./pases/pronto";
 
@@ -37,8 +36,6 @@ const atrapa = <T>(e: unknown): Res<T> => {
   if (e instanceof NoD) return { ok: false, msg: e.msg };
   // 6f · El aforo de un día (varios días) lo decide la base: una cortesía que lo pasaría no se da.
   if ((e as { constraint?: string }).constraint === "event_day_stock_cupo") return { ok: false, msg: { es: "Ese día ya llegó a su aforo: no caben más cortesías.", en: "That day reached its capacity: no more comps fit." } };
-  const fuera = textoParteFuera(e, "negocio"); // Decisión DE · una cortesía nueva mira al negocio, no a quien la da
-  if (fuera) return { ok: false, msg: fuera };
   throw e;
 };
 const sha = (t: string) => createHash("sha256").update(t).digest("hex");
@@ -185,8 +182,6 @@ export async function reclamar(userId: string, token: string): Promise<Res<{ cod
     const codigo = await tx(async (c) => {
       const yo = (await c.query<{ phone: string; verificado: boolean }>(`select phone, phone_verified_at is not null as verificado from users where id = $1`, [userId])).rows[0];
       if (!yo?.verificado) throw no("Entra con tu teléfono para recibirlo.", "Sign in with your phone to get it.");
-      const pn = await puedeCobrarNuevo({ persona: userId }, c); // Decisión DE · recibir un boleto es algo nuevo para una cuenta en borrado
-      if (!pn.ok) { const t = textoParte(pn.parte, "cliente"); throw no(t.es, t.en); }
       const x = (await c.query<{ id: string; kind: string; st: string; vence: boolean; ph: string; from: string; tid: string; op: string }>(
         `select id::text, kind, status as st, expires_at <= now() as vence, to_phone_hash as ph, from_user_id::text as "from", ticket_id::text as tid, operation_id::text as op
            from ticket_transfers where claim_hash = $1 for update`, [sha(token)])).rows[0];

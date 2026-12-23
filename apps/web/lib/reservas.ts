@@ -1,6 +1,5 @@
 import "server-only";
 import { diasEspeciales, diasEspecialesVarios, horasDelDia, type DiasEsp } from "./dias-especiales";
-import { ESTADO_NEGOCIO, sinParte, textoParte, type LoAceptado } from "./partes-vivas";
 import type { PoolClient } from "pg";
 import { db, tx, txAuditada, type AlGuardar } from "./db";
 import { foto } from "./directorio";
@@ -59,12 +58,12 @@ function armarCtx(b: FilaCtx, hrs: { weekday: number; open: boolean; ranges: [st
     now: hm2m(b.hm), s, horas, cerradoHasta: b.cerrado_hasta, cerradoHoy: b.cerrado_hoy, de };
 }
 /* El negocio, sus ajustes (o los de fábrica) y su horario. */
-async function contexto(c: Q, negocio: string, o: LoAceptado = {}): Promise<Ctx | null> {
+async function contexto(c: Q, negocio: string): Promise<Ctx | null> {
   const r = await (c as ReturnType<typeof db>).query<FilaCtx>(
     `select ${COLS_CTX}
        from businesses b join cities ci on ci.id = b.city_id left join business_stats_cache st on st.business_id = b.id
        left join reservation_settings rs on rs.business_id = b.id
-      where b.id = $1 and ${ESTADO_NEGOCIO("$2")}`, [negocio, !!o.loAceptado]);
+      where b.id = $1 and b.status = 'active'`, [negocio]);
   const b = r.rows[0];
   if (!b) return null;
   const h = await (c as ReturnType<typeof db>).query<{ weekday: number; open: boolean; ranges: [string, string][] }>(`select weekday, open, ranges from business_hours where business_id = $1 and module = ''`, [negocio]);
@@ -305,15 +304,14 @@ async function aplicarCambio(c: Q, opId: string, p: Cambio, tz: string) {
 }
 export async function rsvEnviar(userId: string, holdId: string, f: DetallesIn, entorno: string): Promise<ResR<{ numero: string; cambio?: "pend" | "ok" }>> {
   if (!/^[0-9a-f-]{36}$/.test(String(holdId))) return no("Elige otra vez la hora.", "Pick the time again.");
-  const r: Promise<ResR<{ numero: string; cambio?: "pend" | "ok" }>> = tx(async (c) => {
+  return tx(async (c) => {
     const h = (await c.query<{ business_id: string; ymd: string; hm: string; party: number; area: string; vivo: boolean; edit_of: string | null }>(
       `select h.business_id, (h.starts_at at time zone ci.timezone)::date::text as ymd, to_char(h.starts_at at time zone ci.timezone, 'HH24:MI') as hm, h.party_size as party, h.area,
               h.expires_at > now() as vivo, h.edit_of::text
          from reservation_holds h join businesses b on b.id = h.business_id join cities ci on ci.id = b.city_id where h.id = $1 and h.user_id = $2`, [holdId, userId])).rows[0];
     if (!h) return no("Se liberó la mesa. Elige la hora otra vez: puede que siga libre.", "The table was released. Pick the time again: it may still be free.");
     await c.query(`select pg_advisory_xact_lock(hashtext('mesa:' || $1))`, [h.business_id]);
-    const aceptada = !!h.edit_of && !!(await c.query(`select 1 from operations where id = $1::bigint and user_id = $2::uuid and confirmed_at is not null`, [h.edit_of, userId])).rowCount;
-    const x = await contexto(c, h.business_id, { loAceptado: aceptada }); if (!x) return { ok: false, msg: textoParte("negocio", "cliente") }; // Decisión DE
+    const x = (await contexto(c, h.business_id))!;
     if (!h.vivo) {
       // Pasaron los 5 minutos: si sigue libre, se toma igual (nadie la reservó entretanto).
       const d0 = dia(x, Math.round((Date.parse(h.ymd) - Date.parse(x.hoy)) / 864e5));
@@ -383,7 +381,6 @@ export async function rsvEnviar(userId: string, holdId: string, f: DetallesIn, e
     await c.query(`delete from reservation_holds where id = $1`, [holdId]);
     return { ok: true, numero };
   });
-  return r.catch(sinParte("cliente")); // Decisión DE
 }
 
 /* Cierra lo que nadie contestó: solicitudes después de 30 min (o a la hora) y propuestas de otra hora después de 15. */
@@ -495,7 +492,7 @@ const CX = new Set(["planes", "otro", "hora", "grupo"]);
 export async function rsvCliente(userId: string, numero: string, que: "cancelar" | "aceptar" | "nogracias" | "tarde" | "chgvisto", extra?: string | number, por: "user" | "compa" = "user"): Promise<ResR> {
   if (!/^R-\d{1,10}$/.test(numero)) return no("Esa reservación no existe.", "That reservation does not exist.");
   await vencerMesas({ numero });
-  const r: Promise<ResR> = tx(async (c) => {
+  return tx(async (c) => {
     const o = (await c.query<{ id: string; status: string; detail: string | null; business_id: string; faltan: number; cxh: number }>(
       `select o.id::text, o.status, o.status_detail as detail, o.business_id, floor(extract(epoch from o.scheduled_at - now()) / 60)::int as faltan,
               coalesce((select cancel_free_h from reservation_settings where business_id = o.business_id), 2) as cxh
@@ -541,7 +538,6 @@ export async function rsvCliente(userId: string, numero: string, que: "cancelar"
     await c.query(`insert into operation_events (operation_id, kind, actor, actor_id, note) values ($1, 'late', 'user', $2, $3::jsonb)`, [o.id, userId, JSON.stringify({ es: `Llega ${n} min tarde`, en: `${n} min late` })]);
     return { ok: true };
   });
-  return r.catch(sinParte("cliente")); // Decisión DE
 }
 
 /* ── El restaurante (panel): confirmar, proponer otra hora, no hay mesa, llegaron, no llegaron, se fueron ── */
@@ -568,8 +564,7 @@ export async function rsvPaso(negocio: string, numero: string, paso: PasoMesa, a
     if (paso === "otra") {
       if (o.status !== "pending") return ya;
       // La hora más cercana con mesa para ese grupo (±30, ±60, +90 min), como el prototipo (TLRsv.near).
-      const x = await contexto(c, negocio); if (!x) return { ok: false, msg: textoParte("negocio", "negocio") }; // Decisión DE
-      const d = dia(x, Math.round((Date.parse(o.ymd) - Date.parse(x.hoy)) / 864e5));
+      const x = (await contexto(c, negocio))!, d = dia(x, Math.round((Date.parse(o.ymd) - Date.parse(x.hoy)) / 864e5));
       const occ = await ocupacion(c, x, o.ymd, { op: o.id }), blk = await bloqueos(c, x, o.ymd, o.ymd), h0 = hm2m(o.hm);
       let alt: { h: number; area: string } | null = null;
       for (const dd of [30, -30, 60, -60, 90]) { const ar = areaLibre(x, d, h0 + dd, o.party, "", occ, blk); if (ar) { alt = { h: h0 + dd, area: ar }; break; } }
@@ -587,7 +582,7 @@ export async function rsvPaso(negocio: string, numero: string, paso: PasoMesa, a
     await c.query(`update operations set status = 'done', status_detail = null, done_at = now(), updated_at = now() where id = $1`, [o.id]);
     await ev("left");
     return { ok: true };
-  }).catch(sinParte("negocio")); // Decisión DE
+  });
 }
 
 /* ── El restaurante responde al cambio que pidió el cliente: aceptarlo (si la mesa sigue libre) o «no se puede» ── */
@@ -606,8 +601,7 @@ export async function rsvCambio(negocio: string, numero: string, que: "aceptar" 
       await c.query(`insert into operation_events (operation_id, kind, actor, actor_id) values ($1, 'change_declined', 'member', $2)`, [o.id, actorId]);
       return { ok: true };
     }
-    const x = await contexto(c, negocio, { loAceptado: true }); if (!x) return { ok: false, msg: textoParte("negocio", "negocio") }; // Decisión DE · la mesa ya está aceptada
-    const d = dia(x, Math.round((Date.parse(p.proposed.ymd) - Date.parse(x.hoy)) / 864e5));
+    const x = (await contexto(c, negocio))!, d = dia(x, Math.round((Date.parse(p.proposed.ymd) - Date.parse(x.hoy)) / 864e5));
     const libre = areaLibre(x, d, hm2m(p.proposed.at), p.proposed.party, p.proposed.area, await ocupacion(c, x, p.proposed.ymd, { op: o.id }), await bloqueos(c, x, p.proposed.ymd, p.proposed.ymd));
     if (!libre) return no("Ya no tienes mesa a esa hora para ese grupo. Usa «No se puede»: su reservación sigue como está.", "You no longer have a table at that time for that group. Use “Can't”: the reservation stays as it is.");
     await aplicarCambio(c, o.id, { ...p.proposed, area: libre }, x.tz);

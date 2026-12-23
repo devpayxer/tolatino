@@ -51,9 +51,6 @@ alfombras). En la pestaña **Tienda** ves el precio por día, el depósito y cu�
 | Al renovar (o al no poder renovar), Stripe no suelta el depósito viejo o ya lo había cobrado | El depósito viejo ya no cuenta, pero no se da por soltado hasta que Stripe lo suelta: el barrido lo sigue soltando y el equipo de To'Latino tiene el aviso. Si Stripe ya lo había cobrado, queda cobrado con lo que Stripe cobró. El negocio lee eso, nunca «ya no hay depósito retenido» si no se soltó. |
 | El negocio cancela el apartado | Te avisamos. No se cobra nada. |
 | El negocio no cobra en la app | No se puede apartar en la app: hay que llamarlo. |
-| El negocio deja de dar servicio y no habías recogido la herramienta | Cuando el negocio toca «La recogió», el apartado se cancela en vez de cobrarse: no se cobra nada y te avisamos. |
-| El negocio deja de dar servicio y ya la tienes | La renta sigue hasta que la devuelvas, con su depósito y sus reglas de siempre. |
-| Pediste borrar tu cuenta y tienes una renta | La que ya te aceptaron sigue igual hasta devolverla. |
 
 ## FAQ
 - **¿Me cobran algo al apartar?** No. Se cobra al recogerla.
@@ -116,9 +113,6 @@ price per day, the deposit and how many are left.
 | (Business) The customer's card did not go through at pickup and the deposit was already held | The answer (and the notice, if you did not tap) says what happened with the deposit: **it was released**; **it has not come off their card yet** (the To'Latino team already has the alert, or it is retried automatically); or **Stripe had already charged it** (with what it charged; the team reviews it with the customer). It no longer says «nothing was charged» without checking (since Nov 29). |
 | The business cancels the reservation | We notify you. Nothing is charged. |
 | The business does not charge in the app | It cannot be reserved in the app: you have to call. |
-| The business stops giving service and you had not picked the tool up | When the business taps "Picked up", the hold is cancelled instead of charged: nothing is charged and we tell you. |
-| The business stops giving service and you already have the tool | The rental continues until you return it, with its deposit and usual rules. |
-| You asked to delete your account and have a rental | The one already accepted stays the same until you return it. |
 
 ### FAQ
 - **Do you charge me anything when I reserve?** No. It is charged when you pick it up.

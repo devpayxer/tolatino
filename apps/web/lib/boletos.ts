@@ -8,7 +8,6 @@ import { dispositivo } from "./cuenta";
 import { db, tx } from "./db";
 import { ponerAcceso, qAcceso, txAcceso, type Acceso } from "./acceso-db";
 import { ENTORNO } from "./entorno";
-import { textoParteFuera } from "./partes-vivas";
 import { bi, diaCorto, dinero, sumarDias, valeL, type Bi } from "./evt-comun";
 import { pasarela } from "./pagos/pasarela";
 import { dosIdiomas } from "@/lib/dos-idiomas";
@@ -553,8 +552,6 @@ export async function pagarBoletos(userId: string, holdId: string, pmRaw: unknow
       if (pi && sol?.e === "liberada") await db().query(`update ticket_holds set pi_released_at = now(), pay_attempts = pay_attempts + 1 where id = $1::uuid and operation_id is null`, [holdId]).catch(() => undefined);
     }
     // Cobrada (tiene su alerta): nunca «No se cobró nada».
-    const fuera = textoParteFuera(e, "cliente"); // Decisión DE · la base no deja nacer la orden (operations_partes)
-    if (fuera) return { ok: false, msg: sol?.e === "cobrada" ? { es: "No se pudo completar la compra: el equipo de To'Latino revisa el cobro en tu tarjeta.", en: "The purchase could not be completed: the To'Latino team reviews the charge on your card." } : fuera };
     if (e instanceof NoBol) return { ok: false, msg: sol?.e === "cobrada" ? { es: e.msg.es.replace("No se cobró nada y tus", "Tus").replace(" No se cobró nada.", ""), en: e.msg.en.replace("Nothing was charged and your", "Your").replace(" Nothing was charged.", "") } : e.msg, ...(e.extra as object) };
     throw e;
   } finally {

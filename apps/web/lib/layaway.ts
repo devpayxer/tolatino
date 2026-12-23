@@ -3,7 +3,6 @@ import type { PoolClient } from "pg";
 import { db, tx, type AlGuardar } from "./db";
 import { ponerAcceso, qAcceso, txAcceso, type Acceso } from "./acceso-db";
 import { usd as money } from "./dinero-comun";
-import { puedeCobrarNuevo, textoParte } from "./partes-vivas";
 
 /* Layaway: plan de pagos de Tiendas (Fase 4 · bloque 4r). Diseño: neg-tienda-flow.js (abono del plan) y plan §4r.
    - Solo artículos «en plan» (shop_kind 'plan') de una Tienda con plan en Tu herramienta y cobro con tarjeta. Se recoge en la
@@ -55,9 +54,8 @@ export type PlanVista = { id: string; st: string; total: number; abono: number; 
 export async function planDe(opId: string, de: Acceso | PoolClient): Promise<PlanVista | null> {
   if (!("query" in de)) return txAcceso(de, (t) => planDe(opId, t));
   const c = de;
-  const p = (await c.query<{ id: string; st: string; total: number; abono: number; pct: number; n: number; cada: number; cargo: number; terminos: Bi; aceptado: string; version: string; kept: number; sigue: boolean }>(
-    `select id::text, status as st, total_cents as total, down_cents as abono, down_pct as pct, n_payments as n, every_days as cada, cancel_pct as cargo, terms as terminos, accepted_at as aceptado, accepted_version as version, fee_kept_cents as kept,
-            (select not negocio_se_fue(o.business_id) from operations o where o.id = layaway_plans.operation_id) as sigue
+  const p = (await c.query<{ id: string; st: string; total: number; abono: number; pct: number; n: number; cada: number; cargo: number; terminos: Bi; aceptado: string; version: string; kept: number }>(
+    `select id::text, status as st, total_cents as total, down_cents as abono, down_pct as pct, n_payments as n, every_days as cada, cancel_pct as cargo, terms as terminos, accepted_at as aceptado, accepted_version as version, fee_kept_cents as kept
        from layaway_plans where operation_id = $1::bigint`, [opId])).rows[0];
   if (!p) return null;
   const pagos = (await c.query<PagoPlan>(`select seq, amount_cents as monto, due_at as vence, status as st, paid_where as donde, paid_at as pagado from layaway_payments where plan_id = $1::bigint order by seq`, [p.id])).rows;
@@ -67,8 +65,7 @@ export async function planDe(opId: string, de: Acceso | PoolClient): Promise<Pla
   const siguiente = pagos.find((x) => x.seq >= 1 && (x.st === "due" || x.st === "late")) ?? null;
   const tarde = pagos.filter((x) => x.st === "late" && x.vence).map((x) => new Date(x.vence!).getTime());
   const atrasoDias = tarde.length ? Math.floor((Date.now() - Math.min(...tarde)) / 86400000) : 0;
-  // Decisión DE · Si la tienda dejó de recibir, cancelar no cuesta: la persona recupera todo lo que no recibió.
-  const cargo = p.sigue ? Math.round((pagado * p.cargo) / 100) : 0, app = Math.max(0, enApp - cargo), tienda = Math.max(0, pagado - cargo - app);
+  const cargo = Math.round((pagado * p.cargo) / 100), app = Math.max(0, enApp - cargo), tienda = Math.max(0, pagado - cargo - app);
   return { id: p.id, st: p.st, total: p.total, abono: p.abono, pct: p.pct, n: p.n, cada: p.cada, cargo: p.cargo, terminos: p.terminos, aceptado: p.aceptado, version: p.version,
     pagado, enApp, enTienda, falta: p.total - pagado, siguiente, pagos, atrasoDias, puedeCancelarTienda: p.st === "late" && atrasoDias >= DIAS_PARA_CANCELAR,
     siCancela: { cargo, app, tienda }, cancelado: p.st === "cancelled" ? { cargo: p.kept } : null };
@@ -139,10 +136,6 @@ export async function pagarCuota(userId: string, numero: string, pm: string): Pr
       if (!s) return no("Ya pagaste todo el plan.", "You already paid the whole plan.");
       const ya = (await c.query<{ id: string; st: string }>(`select id::text, status as st from payments where operation_id = $1::bigint and kind = 'balance' and seq = $2 and status in ('held', 'captured')`, [x.op, s.seq])).rows[0];
       if (ya) return no("Ese pago ya se está procesando. Actualiza la pantalla.", "That payment is already being processed. Refresh the screen.");
-      // Decisión DE · Una cuota más no se cobra si la tienda se fue (cancelar sigue abierto). Por la persona no se pregunta: paga ella misma algo que ya le aceptaron,
-      // y con su cuenta en borrado puede terminarlo.
-      const pn = await puedeCobrarNuevo({ negocio: x.biz }, c);
-      if (!pn.ok) return { ok: false, msg: textoParte(pn.parte, "cliente") };
       const ret = await cob.retenerPedido({ negocio: x.biz, cuenta: T.cuenta!, clave: `lay-${x.plan}-${s.seq}`, total: s.monto, subtotal: s.monto, pm, userId, numero: x.numero, tipo: "apt" }, c);
       if (!ret.ok) return no(ret.mensaje.es, ret.mensaje.en);
       pi = { pi: ret.pi, que: { es: `Plan ${x.numero}, pago ${s.seq} (se retuvo y no se guardó)`, en: `Plan ${x.numero}, payment ${s.seq} (held and not saved)` }, monto: s.monto, persona: userId, negocio: x.biz };
@@ -248,69 +241,41 @@ export async function cancelarPlan(f: { numero: string; userId?: string; negocio
   const dev = await reembolsarPlan(x.op, quien);
   // Lo abonado menos el cargo: por la tarjeta vuelve lo cobrado en la app menos el cargo; el resto lo devuelve la tienda.
   const v = (await planDe(x.op, quien))!, tienda = Math.max(0, v.pagado - r.cargo - dev.objetivo);
-  const av = await import("./avisos"), msg: Bi = { es: `Te devuelven ${money(dev.devuelto)} a tu tarjeta${tienda ? ` y la tienda te devuelve ${money(tienda)}` : ""} (lo abonado menos ${v.cargo} %).`, en: `You get back what you paid minus ${v.cargo}%: ${money(dev.devuelto)} to your card${tienda ? ` and ${money(tienda)} from the store` : ""}.` };
-  if (!r.cargo) { msg.es = msg.es.replace(`menos ${v.cargo} %`, "completo"); msg.en = msg.en.replace(`what you paid minus ${v.cargo}%`, "everything you paid"); }
-  // Lo que todavía no volvió a la tarjeta se dice aparte: lo que está en disputa lo decide el banco; lo demás se sigue mandando solo (repararPlanes).
-  const camino = Math.max(0, dev.objetivo - dev.devuelto - dev.disputa);
-  if (!dev.devuelto && (dev.disputa || camino)) { msg.es = tienda ? `La tienda te devuelve ${money(tienda)}.` : ""; msg.en = tienda ? `The store gives you back ${money(tienda)}.` : ""; }
-  if (dev.disputa) { msg.es += ` Los ${money(dev.disputa)} que reclamaste a tu banco los decide tu banco.`; msg.en += ` The ${money(dev.disputa)} you disputed with your bank is decided by your bank.`; }
-  if (camino) { msg.es += ` Faltan ${money(camino)}: la devolución se sigue mandando sola.`; msg.en += ` ${money(camino)} is still pending: we keep sending the refund automatically.`; }
-  msg.es = msg.es.trim(); msg.en = msg.en.trim();
+  const av = await import("./avisos"), msg: Bi = { es: `Te devuelven ${money(dev.objetivo)} a tu tarjeta${tienda ? ` y la tienda te devuelve ${money(tienda)}` : ""} (lo abonado menos ${v.cargo} %).`, en: `You get back what you paid minus ${v.cargo}%: ${money(dev.objetivo)} to your card${tienda ? ` and ${money(tienda)} from the store` : ""}.` };
   await av.avisar(x.uid, "lay_cancelado", { negocio: x.bname, devuelto: msg }, hrefC(x));
   await av.avisarNegocio(x.biz, "biz_apartado", { cliente: x.cliente ?? { es: "Cliente", en: "Customer" }, que: por === "user" ? { es: `canceló su plan · ${tienda ? `devuélvele ${money(tienda)} de lo que pagó en la tienda` : "vuelve al estante"}`, en: `canceled their plan · ${tienda ? `give them back the ${money(tienda)} they paid at the store` : "it goes back on the shelf"}` } : { es: "plan cancelado · vuelve al estante", en: "plan canceled · it goes back on the shelf" } }, hrefN(x));
-  return { ok: true, devuelto: dev.devuelto, tienda };
+  return { ok: true, devuelto: dev.objetivo, tienda };
 }
 /* Devuelve por la tarjeta lo que toca de un plan cancelado (lo cobrado en la app menos lo que falte del cargo), del pago más
    nuevo al más viejo. Idempotente por pago: si una devolución falla, la reparación la vuelve a intentar. */
-/* devuelto: todo lo que ya volvió a la tarjeta (también de antes). disputa: lo que tocaría de un pago en disputa, que no se manda. */
-export async function reembolsarPlan(opId: string, quien: Acceso): Promise<{ objetivo: number; devuelto: number; disputa: number }> {
+export async function reembolsarPlan(opId: string, quien: Acceso): Promise<{ objetivo: number; devuelto: number }> {
   const cob = await import("./cobros");
   const p = (await db().query<{ id: string; kept: number }>(
     `select lp.id::text, lp.fee_kept_cents as kept from layaway_plans lp where lp.operation_id = $1::bigint and lp.status = 'cancelled'`, [opId])).rows[0];
-  if (!p) return { objetivo: 0, devuelto: 0, disputa: 0 };
-  const P = (await qAcceso<{ id: string; amount: number; refunded: number; disputa: boolean }>(quien,
-    `select id::text, amount_cents as amount, refunded_cents as refunded,
-            exists (select 1 from disputes d where d.payment_id = payments.id and d.status in ('needs_response', 'under_review', 'lost', 'accepted')) as disputa from payments where operation_id = $1::bigint and kind in ('deposit', 'balance') and status in ('captured', 'partially_refunded', 'refunded') order by payments.id desc`, [opId])).rows;
+  if (!p) return { objetivo: 0, devuelto: 0 };
+  const P = (await qAcceso<{ id: string; amount: number; refunded: number }>(quien,
+    `select id::text, amount_cents as amount, refunded_cents as refunded from payments where operation_id = $1::bigint and kind in ('deposit', 'balance') and status in ('captured', 'partially_refunded', 'refunded') order by payments.id desc`, [opId])).rows;
   // El cargo se toma primero de lo cobrado en la app; lo que sobre del cargo sale de lo pagado en la tienda.
   const cobrado = P.reduce((s, x) => s + x.amount, 0), objetivo = Math.max(0, cobrado - p.kept);
-  let devuelto = P.reduce((s, x) => s + x.refunded, 0), falta = objetivo - devuelto, disputa = 0;
+  let falta = objetivo - P.reduce((s, x) => s + x.refunded, 0), devuelto = 0;
   for (const x of P) {
     if (falta <= 0) break;
-    if (x.disputa) continue; // Decisión DE · con una disputa abierta (o perdida) ese dinero lo decide el banco: nunca dos veces
     const n = Math.min(falta, x.amount - x.refunded);
     if (n <= 0) continue;
     const r = await cob.devolverPago({ paymentId: x.id, centavos: n, por: "policy", actorId: null, motivo: "Plan cancelado: lo abonado menos el cargo", idem: `lay-cx-${p.id}-${x.id}` });
     if (r.ok) { falta -= n; devuelto += n; }
   }
-  // Lo que falta y está en un pago en disputa.
-  disputa = Math.min(Math.max(0, objetivo - devuelto), P.reduce((s, x) => s + (x.disputa ? x.amount - x.refunded : 0), 0));
-  return { objetivo, devuelto, disputa };
+  return { objetivo, devuelto };
 }
 
 /* ── El barrido (idempotente): aviso 2 días antes, atrasado al pasar la fecha ── */
 export async function barrerPlanes(f: { negocio?: string; userId?: string; numero?: string }): Promise<void> {
   const W = f.numero ? "o.number = $1" : f.negocio ? "o.business_id = $1" : f.userId ? "o.user_id = $1" : "true", A = f.numero ? [f.numero] : f.negocio ? [f.negocio] : f.userId ? [f.userId] : [];
-  // Decisión DE · Con la tienda ida, el calendario espera: lo que falta se corre una semana antes de vencer (con su mismo orden), sin atraso ni aviso.
-  // Primero los planes con un pago cerca; después, una vez por tienda, si se fue.
-  await db().query(`with cerca as materialized (select lp.id, o.business_id from layaway_plans lp join operations o on o.id = lp.operation_id
-                                where ($1::text is null or o.number = $1) and ($2::text is null or o.business_id = $2) and ($3::uuid is null or o.user_id = $3)
-                                  and lp.status in ('active', 'late')
-                                  and exists (select 1 from layaway_payments z where z.plan_id = lp.id and z.status = 'due' and z.seq >= 1 and z.due_at < now() + interval '3 days')),
-                       tiendas as materialized (select distinct business_id from cerca),
-                       idas as materialized (select business_id from tiendas where negocio_se_fue(business_id)),
-                       p as (select id from cerca where business_id in (select business_id from idas) order by id limit 200),
-                       m as (update layaway_payments y set due_at = y.due_at + interval '7 days' * ceil(greatest(extract(epoch from now() + interval '3 days' - n.primera), 1) / 604800.0), reminded_at = null
-                               from (select z.plan_id, min(z.due_at) as primera from layaway_payments z join p on p.id = z.plan_id where z.status = 'due' and z.seq >= 1 group by z.plan_id) n
-                              where y.plan_id = n.plan_id and y.status = 'due' and y.seq >= 1 and n.primera < now() + interval '3 days' returning y.plan_id, y.due_at)
-                  update layaway_plans l set next_due_at = x.d, updated_at = now() from (select plan_id, min(due_at) as d from m group by plan_id) x where l.id = x.plan_id and l.status = 'active'`, [f.numero ?? null, f.negocio ?? null, f.userId ?? null]);
   const L = (await db().query<{ op: string; plan: string; seq: number; monto: number; vence: string; tarde: boolean }>(
-    `with cerca as materialized (select o.id::text as op, lp.id::text as plan, lpp.plan_id, lpp.seq, lpp.amount_cents as monto, lpp.due_at as vence, lpp.due_at < now() as tarde, o.business_id
+    `select o.id::text as op, lp.id::text as plan, lpp.seq, lpp.amount_cents as monto, lpp.due_at as vence, lpp.due_at < now() as tarde
        from layaway_payments lpp join layaway_plans lp on lp.id = lpp.plan_id join operations o on o.id = lp.operation_id
-      where ${W} and lp.status in ('active', 'late') and lpp.seq >= 1 and ((lpp.status = 'due' and lpp.due_at < now()) or (lpp.status = 'due' and lpp.reminded_at is null and lpp.due_at < now() + interval '2 days'))),
-       tiendas as materialized (select distinct business_id from cerca),
-       siguen as materialized (select business_id from tiendas where not negocio_se_fue(business_id))
-     select op, plan, seq, monto, vence, tarde from cerca where business_id in (select business_id from siguen)
-      order by vence, plan_id, seq limit 50`, A)).rows;
+      where ${W} and lp.status in ('active', 'late') and lpp.seq >= 1 and ((lpp.status = 'due' and lpp.due_at < now()) or (lpp.status = 'due' and lpp.reminded_at is null and lpp.due_at < now() + interval '2 days'))
+      order by lpp.due_at, lpp.plan_id, lpp.seq limit 50`, A)).rows;
   const av = await import("./avisos");
   // 9t9 · Cada pago por su cuenta (lib/barrido-uno.ts): uno que falla no deja a los demás sin su aviso o su atraso.
   await (await import("./barrido-uno")).cadaUno("layaway", L, (y) => `${y.plan}#${y.seq}`, async (y) => {

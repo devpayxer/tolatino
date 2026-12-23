@@ -3,7 +3,6 @@ import { avisar } from "./avisos";
 import { db, tx } from "./db";
 import { cfgSql } from "./config";
 import { bi, diaCorto, hora, type Bi } from "./evt-comun";
-import { puedeEmpezarNuevo, textoParte } from "./partes-vivas";
 
 /* 6b · RSVP de un evento gratis o con RSVP (fase6-eventos.md §2 0107 y §4 6b). La base decide el cupo: el trigger rsvps_antes bloquea la
    fila de la fecha (for update) antes de contar y rsvps_despues lleva el contador y vuelve a mirar el cupo; aquí solo se traduce la
@@ -56,16 +55,12 @@ export async function rsvp(userId: string, fechaId: string, personas: number): P
   if (!ID.test(String(fechaId))) return no("Esa fecha no existe.", "That date does not exist.");
   const party = Math.round(Number(personas));
   if (!Number.isFinite(party) || party < 1 || party > 10) return no("Elige cuántas personas van (1 a 10).", "Pick how many people are going (1 to 10).");
-  let r: { party: number; quedan: number | null; nuevo: boolean } | { ok: false; msg: Bi };
+  let r: { party: number; quedan: number | null; nuevo: boolean };
   try {
     r = await tx(async (c) => {
       const ya = (await c.query<{ id: string; party: number }>(`select id::text, party from rsvps where user_id = $1 and event_date_id = $2::bigint and status = 'going' for update`, [userId, fechaId])).rows[0];
       if (ya) { if (ya.party !== party) await c.query(`update rsvps set party = $2 where id = $1::bigint`, [ya.id, party]); }
       else {
-        // Decisión DE · Un «Voy» nuevo es empezar algo: exige a las dos partes. Cambiar las personas de uno ya dado no pregunta.
-        const neg = (await c.query<{ b: string }>(`select e.business_id as b from event_dates d join events e on e.id = d.event_id where d.id = $1::bigint`, [fechaId])).rows[0]?.b ?? null;
-        const pn = await puedeEmpezarNuevo({ negocio: neg, persona: userId }, c);
-        if (!pn.ok) return { ok: false as const, msg: textoParte(pn.parte, "cliente") };
         const ins = await c.query(`insert into rsvps (event_date_id, event_id, city_id, user_id, party, hold_until) select $1::bigint, d.event_id, d.city_id, $2, $3, now() from event_dates d where d.id = $1::bigint`, [fechaId, userId, party]);
         // QA3 · Una fecha que no existe no inserta nada: antes contestaba «ok» sin guardar ningún RSVP.
         if (!ins.rowCount) throw new Error("evt_fecha_no_existe");
@@ -78,7 +73,6 @@ export async function rsvp(userId: string, fechaId: string, personas: number): P
     if (t) return t;
     throw e;
   }
-  if ("ok" in r) return r;
   if (r.nuevo) {
     const d = await datos(fechaId);
     if (d) await avisar(userId, "rsvp_ok", vars(d, await enIngles(userId), r.party), { href: `/eventos/${d.slug}?fecha=${fechaId}`, ref: ["event", d.evento] });
