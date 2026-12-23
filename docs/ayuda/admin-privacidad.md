@@ -31,8 +31,12 @@ Audiencia: equipo. Tema: equipo._
 - **Fusionar cuentas** (una persona con dos cuentas, por ejemplo porque cambió de número): con **«Fusionar con otra cuenta»** escribes el teléfono
   de la cuenta que se queda y el motivo; el pedido entra a **Colas › Cambios sensibles** y lo aplica **otra persona del equipo** (quien lo pidió ve
   «Lo pediste tú»; la base tampoco deja que una sola persona lo pida y lo apruebe). Al aplicarlo, sus pedidos, cobros, direcciones, guardados,
-  reseñas, publicaciones y comentarios de la Comunidad y su lugar en la lista de acceso anticipado pasan a la otra cuenta; lo que no se mueve (puntos, monedas, boletos, mensajes, sesiones) queda en la fusionada con su
+  reseñas, publicaciones y comentarios de la Comunidad y su lugar en la lista de acceso anticipado pasan a la otra cuenta. También pasa **lo que sigue vivo**: los boletos de eventos que no han pasado (con un **QR nuevo**: el anterior ya no entra; el nombre escrito en el boleto no cambia, y su pase de Wallet se actualiza), los que envió y nadie ha
+  recibido, la compra a medias, su RSVP, su lugar en las listas de espera y los cupones canjeados sin usar. Si las dos cuentas tenían RSVP o lista de espera para lo mismo, queda un solo lugar. Si las dos tenían boletos del mismo evento, quedan todos; el tope por persona no frena la fusión, pero después no deja comprar más. A la persona le llega el aviso «Juntamos tus dos cuentas». Lo que no se mueve
+  (la tarjeta guardada, que se vuelve a guardar; puntos y monedas; boletos usados, devueltos o de eventos que ya pasaron; mensajes; sesiones) queda en la fusionada con su
   porqué; la fusionada ya no entra y su teléfono queda libre. Queda anotado quién lo pidió y quién lo aprobó.
+  **Quien la aprueba ve las dos cuentas** (cuál se va y cuál queda) con su teléfono, ciudad, fecha de alta y el enlace a su ficha (sin permiso para ver usuarios, o si es de otra ciudad, el teléfono sale tapado y sin enlace), y dos
+  listas con números: «Se mueve a la cuenta que queda» y «Se queda en la cuenta que se va». **Con un Mandao en camino o programado no se fusiona**: se espera a que termine o la persona lo cancela.
   Lo que la cuenta que se va tenía **con la cuenta que queda** no pasa: se queda en la fusionada, tal cual (no se borra ni cambia de estado),
   porque pasarlo dejaría algo que la app no permite. Es: seguirla (o seguir a alguien con quien la que queda tiene un bloqueo, lo haya puesto
   cualquiera de las dos), reseñar o recomendar un negocio
@@ -241,8 +245,12 @@ Audiencia: equipo. Tema: equipo._
 - **Merge accounts** (one person with two accounts, for example after changing numbers): with **"Merge with another account"** you enter the phone of
   the account that stays and the reason; the request goes to **Queues › Sensitive changes** and **another team member** applies it (the requester
   sees "You requested it"; the database does not let one person request and approve it either). When applied, their orders, payments, addresses,
-  saved items, reviews, Community posts and comments and their early access spot move to the other account; what does not move (points, coins, tickets, messages, sessions) stays on the merged one
+  saved items, reviews, Community posts and comments and their early access spot move to the other account. **What is still active** moves too: tickets for upcoming events (with a **new QR**: the old one no longer works; the name written on the ticket does not change, and its Wallet pass is updated), tickets sent and not yet
+  received, a purchase in progress, RSVPs, waitlist spots and redeemed coupons not used yet. If both accounts had an RSVP or a waitlist spot for the same thing, only one spot stays. If both had tickets for the same event, all of them stay; the per-person limit does not stop the merge, but afterwards it does not allow buying more. The person gets the notice "We merged your two accounts". What does not move
+  (the saved card, which they save again; points and coins; tickets used, refunded or for past events; messages; sessions) stays on the merged one
   with its reason; the merged account can no longer sign in and its phone is freed. Who requested and who approved are recorded.
+  **Whoever approves it sees both accounts** (which one goes away and which one stays) with their phone, city, join date and a link to their page (without permission to view users, or if it is from another city, the phone is masked and there is no link), and two
+  lists with numbers: "Moves to the account that stays" and "Stays in the account that goes away". **With a Mandao on its way or scheduled it is not merged**: wait until it finishes, or the person cancels it.
   What the account that goes away had **with the account that stays** does not move: it stays on the merged account as it is (it is not deleted
   and does not change state), because moving it would leave something the app does not allow. That is: following it (or following someone the
   remaining account has a block with, whoever set it), reviewing or recommending one of its businesses (that it owns or is on the team of), the post whose best answer the

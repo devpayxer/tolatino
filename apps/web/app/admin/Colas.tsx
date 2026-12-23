@@ -20,6 +20,7 @@ import { cuerpoComunidad, tituloComunidad } from "./ColasComunidad";
 import { cuerpoEventos, tituloEventos } from "./ColasEventos";
 import { cuerpoDrive, tituloDrive } from "./ColasDrive";
 import { cuerpoAlcohol, tituloAlcohol } from "./ColasAlcohol";
+import { CuentasFusion, resumenFusionB } from "./ColasFusion";
 import { dlvResolver } from "./acciones-repartidores";
 import { asignarCaso, colaVisibilidad, equipoDeCola, feriadoEquipo, quitarFeriadoEquipo, tomarLote } from "./acciones-colas";
 import type { AjustesColas } from "@/lib/admin-colas";
@@ -276,14 +277,15 @@ export function Colas({ casos, hay = casos.length, pag = 1, porPagina = 50, cont
     }
     if (k.queue === "cambio" && "cambio" in k && k.cambio) {
       const c = k.cambio;
-      extra = <A.AdminList rows={[{ initials: (c.nombre ?? "?").slice(0, 1), title: c.nombre ?? E2("(sin nombre todavía)", "(no name yet)"), sub: `${c.phone}${c.ciudad ? ` · ${c.ciudad}` : ""}`, chevron: true, onClick: () => router.push(`/admin/usuarios/${c.target_id}`) }]} />;
+      extra = c.fusion ? <CuentasFusion f={c.fusion} en={en} abrir={(h) => router.push(h)} /> : <A.AdminList rows={[{ initials: (c.nombre ?? "?").slice(0, 1), title: c.nombre ?? E2("(sin nombre todavía)", "(no name yet)"), sub: `${c.phone}${c.ciudad ? ` · ${c.ciudad}` : ""}`, chevron: true, onClick: () => router.push(`/admin/usuarios/${c.target_id}`) }]} />;
       const fusion = c.type === "mergeUser";
       cuerpoB.push({ type: "kv", cols: 2, items: [{ k: E2("LO PIDIÓ", "REQUESTED BY"), v: c.quien ?? E2("Equipo", "Team") }, { k: E2("AFECTA A", "AFFECTS"), v: fusion ? E2(`Esta cuenta pasa a la de ${c.hacia ?? "la otra cuenta"}`, `This account moves into ${c.hacia ?? "the other account"}`) : E2("La cuenta y todo lo suyo", "The account and everything in it") }, { k: E2("PEDIDO", "REQUEST"), v: `#${c.id}` }, { k: E2("NEGOCIOS DE LOS QUE ES DUEÑA", "BUSINESSES IT OWNS"), v: String(c.negocios) }] });
       cuerpoB.push({ type: "note", tone: "ink", icon: "quote", t: E2(`MOTIVO · «${c.reason}»`, `REASON · “${c.reason}”`) });
       // 9d · D5: lo que pasa a los 30 días es lo que hace la purga por el mapa de datos (Usuarios 360° › Privacidad muestra cada tabla).
       cuerpoB.push({ type: "note", tone: "info", t: fusion
-        ? E2("Al aplicarlo, sus pedidos, cobros, direcciones, guardados, reseñas y publicaciones pasan a la otra cuenta; esta queda fusionada y ya no entra. Queda en la auditoría.", "When applied, its orders, charges, addresses, saved items, reviews and posts move to the other account; this one is merged and can no longer sign in. It stays in the audit log.")
+        ? E2("Al aplicarlo, lo que dice «Se mueve» pasa a la cuenta que queda; la otra ya no entra. No se deshace. Queda en la auditoría.", "When applied, what “Moves” lists goes to the account that stays; the other one can no longer sign in. It can’t be undone. It stays in the audit log.")
         : E2("Al aplicarlo hay 30 días de gracia para restaurarla. Después se borra todo lo suyo; sus pedidos y cobros quedan como «Cuenta borrada», sin nombre ni teléfono (lo pide la ley), y los pagos con tarjeta quedan en Stripe.", "When applied, there's a 30-day grace period to restore it. After that everything in it is deleted; its orders and charges stay as “Deleted account”, with no name or phone (required by law), and card payments stay in Stripe.") });
+      if (c.fusion?.resumen) cuerpoB.push(...resumenFusionB(c.fusion.resumen, en));
       if (c.mio) cuerpoB.push({ type: "note", tone: "warn", icon: "lock", t: E2("Lo pediste tú: lo aplica otra persona del equipo.", "You requested it: another team member applies it.") });
       // 30 nov (0258 · revisión de Fable, I1) · Un cambio sobre su propia persona: sin botones; decidirCambio lo vuelve a exigir.
       else if (c.suya) cuerpoB.push({ type: "note", tone: "warn", icon: "lock", t: E2("Este cambio es sobre tu persona (tu cuenta o una que se juntó con la tuya): lo decide otra persona del equipo.", "This change is about you (your account or one merged with yours): another team member decides it.") });

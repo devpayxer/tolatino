@@ -275,16 +275,30 @@ export async function caso(s: Staff, id: string) {
     if (nb) return { ...base, negocio, cambioNeg: { ...nb, nuevo_tel: nb.nuevo_tel ? telefonoBonito(nb.nuevo_tel) : null, mio: nb.requested_by === s.id,
       suya: await esSuPersona(db(), s.id, ...(nb.type === "transferOwner" ? [nb.nuevo_id, nb.dueno_id] : [])) } };
     const sc = (await db().query<{ id: string; type: string; status: string; reason: string; created_at: string; requested_by: string; quien: string | null; target_id: string;
-      nombre: string | null; phone: string; ciudad: string | null; creado: string; negocios: number; estado: string; hacia: string | null; hacia_id: string | null }>(
+      nombre: string | null; phone: string; ciudad: string | null; creado: string; negocios: number; estado: string; hacia: string | null; hacia_id: string | null; ciudad_id: string | null;
+      h_tel: string | null; h_ciudad: string | null; h_ciudad_id: string | null; h_creado: string | null }>(
       `select sc.id, sc.type, sc.status, sc.reason, sc.created_at, sc.requested_by, nullif(trim(coalesce(a.first_name, '') || ' ' || coalesce(a.last_name, '')), '') as quien, sc.target_id,
-              (select coalesce(nullif(trim(coalesce(h.first_name, '') || ' ' || coalesce(h.last_name, '')), ''), h.phone) from users h where h.id = uuid_o_nulo(sc.payload->>'into')) as hacia,
-              sc.payload->>'into' as hacia_id,
-              nullif(trim(coalesce(u.first_name, '') || ' ' || coalesce(u.last_name, '')), '') as nombre, u.phone, ci.name as ciudad, u.created_at as creado,
+              nullif(trim(coalesce(h.first_name, '') || ' ' || coalesce(h.last_name, '')), '') as hacia, sc.payload->>'into' as hacia_id, h.phone as h_tel, hc.name as h_ciudad, h.home_city_id as h_ciudad_id, h.created_at as h_creado,
+              nullif(trim(coalesce(u.first_name, '') || ' ' || coalesce(u.last_name, '')), '') as nombre, u.phone, ci.name as ciudad, u.home_city_id as ciudad_id, u.created_at as creado,
               (select count(*)::int from business_members m where m.user_id = u.id and m.status = 'active' and m.kind = 'owner') as negocios, u.status as estado
          from sensitive_changes sc join users a on a.id = sc.requested_by join users u on u.id = uuid_o_nulo(sc.target_id) left join cities ci on ci.id = u.home_city_id
+         left join users h on h.id = uuid_o_nulo(sc.payload->>'into') left join cities hc on hc.id = h.home_city_id
         where sc.id = $1`, [q.subject_id])).rows[0];
     // 30 nov (0258 · revisión de Fable, I1) · «suya»: borrar o fusionar su cuenta, o fusionar otra hacia la suya. Sin botones y con el candado.
-    return { ...base, negocio: null, cambio: sc ? { ...sc, phone: telefonoBonito(sc.phone), mio: sc.requested_by === s.id, suya: await esSuPersona(db(), s.id, sc.target_id, sc.hacia_id) } : null };
+    if (!sc) return { ...base, negocio: null, cambio: null };
+    // 23 dic (ADM-18) · Quien aprueba una fusión ve las DOS cuentas (la que se va y la que queda) y qué se mueve o se queda, contado con las listas de fusionar. El teléfono y
+    // la ficha, solo con usr:ver y si la cuenta es de sus ciudades; si no, tapado (enmascarar, como en Repartidores) y sin enlace.
+    const { h_tel, h_ciudad, h_ciudad_id, h_creado, ciudad_id, ...r } = sc;
+    const { enmascarar } = await import("./reclamos");
+    const ve = (c: string | null) => s.puede("usr", "ver") && (!s.cities.length || (!!c && s.cities.includes(c)));
+    const tel = (p: string | null, c: string | null) => (!p ? "" : ve(c) ? telefonoBonito(p) : enmascarar(p) ?? "");
+    const fusion = sc.type === "mergeUser" && sc.hacia_id ? {
+      cuentas: [{ id: sc.target_id, queda: false, nombre: sc.nombre, tel: tel(sc.phone, ciudad_id), ciudad: sc.ciudad, alta: sc.creado, ve: ve(ciudad_id) },
+        { id: sc.hacia_id, queda: true, nombre: sc.hacia, tel: tel(h_tel, h_ciudad_id), ciudad: h_ciudad, alta: h_creado, ve: ve(h_ciudad_id) }],
+      // Ya decidida, no hay nada que contar: lo que pasó queda en Privacidad de las dos.
+      resumen: sc.status === "pending" ? await txAcceso({ equipo: s.id }, async (c) => (await import("./datos/fusionar")).resumenFusion(c, sc.target_id, sc.hacia_id!)) : null,
+    } : null;
+    return { ...base, negocio: null, cambio: { ...r, phone: tel(sc.phone, ciudad_id), fusion, mio: sc.requested_by === s.id, suya: await esSuPersona(db(), s.id, sc.target_id, sc.hacia_id) } };
   }
   if (q.queue === "cambio") {
     const cl = (await db().query<{ id: string; role: string; method: string; doc_kind: string | null; note: string | null; source: string; status: string; created_at: string;

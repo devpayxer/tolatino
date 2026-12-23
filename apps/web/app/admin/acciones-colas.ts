@@ -558,7 +558,7 @@ export async function decidirCambio(id: string, aprobar: boolean, motivo: string
   if (!s) return no(E2("Tu rol solo puede ver esta cola.", "Your role can only view this queue."));
   const m = motivoOk(motivo);
   if (!m) return no(E2("Escribe el motivo.", "Write the reason."));
-  let avisosNeg: Array<import("@/lib/negocio-cambios").Aviso> = [], negocioCambiado: string | null = null, rangoDe: string | null = null, rangoFusionada: string | null = null;
+  let avisosNeg: Array<import("@/lib/negocio-cambios").Aviso> = [], negocioCambiado: string | null = null, rangoDe: string | null = null, rangoFusionada: string | null = null, fusionada: { uid: string; boletos: number } | null = null;
   const r = await tx(async (c) => {
     const q = await abrir(c, s, id);
     if (typeof q === "string") return q;
@@ -600,12 +600,13 @@ export async function decidirCambio(id: string, aprobar: boolean, motivo: string
       const f = await fusionar(c, { desde: sc.target_id, hacia: p.into, pidio: sc.requested_by, aprobo: s.id, motivo: `${p.reason} · ${m}`, cambio: sc.id });
       if (!f.ok) return f.msg;
       await auditar(c, { actor: s.id, action: "usuario.fusionar", targetKind: "user", targetId: sc.target_id, city: q.city_id, before: { estado: "activa" },
-        after: { estado: "fusionada", hacia: p.into, pedido: sc.id, tablas: Object.keys(f.tablas).length, quedan: Object.values(f.quedan).reduce((a, n) => a + n, 0), bloqueos: f.bloqueos,
+        after: { estado: "fusionada", hacia: p.into, pedido: sc.id, tablas: Object.keys(f.tablas).length, boletos: f.tablas["tickets.holder_user_id"] ?? 0, quedan: Object.values(f.quedan).reduce((a, n) => a + n, 0), bloqueos: f.bloqueos,
           seguidores: f.tablas["follows.target_id"] ?? 0, votos: f.votos, utiles: f.utiles, coi: f.coi, votosVuelta: f.votosVuelta, utilesVuelta: f.utilesVuelta, ref: { quedan: f.quedan } }, reason: m });
       // 29 nov · Los votos de la que se fue a lo de la que queda dejaron de contar y sus puntos se revirtieron: su rango, después de guardar. 29 nov
       // (0246) · Y al revés (los votos de la que queda a lo que se quedó en la fusionada): el rango de la fusionada.
       if (f.puntos < 0) rangoDe = p.into;
       if (f.puntosVuelta < 0) rangoFusionada = sc.target_id;
+      fusionada = { uid: p.into, boletos: f.tablas["tickets.holder_user_id"] ?? 0 };
     }
     if (sc.type === "deleteUser" && aprobar) {
       const u = (await c.query<{ status: string; staff: boolean }>(
@@ -627,6 +628,9 @@ export async function decidirCambio(id: string, aprobar: boolean, motivo: string
   if (negocioCambiado) { revalidatePath("/admin/negocios"); revalidatePath(`/admin/negocios/${negocioCambiado}`); }
   if (avisosNeg.length) { const { avisar } = await import("@/lib/avisos"); for (const a of avisosNeg) await avisar(a.uid, a.tpl, a.vars, { href: a.href, ref: a.ref }).catch(() => undefined); }
   if (rangoDe) await (await import("@/lib/puntos")).recalcularRango(rangoDe).catch(() => undefined);
+  // 23 dic (ADM-17) · La persona se entera en la cuenta que queda; con boletos, que su QR es nuevo.
+  const F = fusionada as { uid: string; boletos: number } | null;
+  if (F) await avisar(F.uid, "cuenta_fusionada", { boletos: F.boletos ? { es: " Tus boletos tienen un QR nuevo: el anterior ya no entra.", en: " Your tickets have a new QR: the old one no longer works." } : "" }, { href: F.boletos ? "/cuenta/boletos" : "/cuenta", ref: ["user", F.uid], sinSms: true }).catch(() => undefined);
   if (rangoFusionada) await (await import("@/lib/puntos")).recalcularRango(rangoFusionada).catch(() => undefined);
   return { ok: true, mensaje: !aprobar ? E2("Rechazado. Queda en el historial.", "Rejected. It stays in the history.") : r === "ok-fusion" ? E2("Aplicado. Las cuentas quedaron fusionadas; quedó en la auditoría.", "Applied. The accounts were merged; it's in the audit log.") : r === "ok-negocio" ? E2("Aplicado. El dueño recibe su aviso; quedó en la auditoría.", "Applied. The owner gets their notice; it's in the audit log.") : E2("Aplicado. La cuenta tiene 30 días de gracia.", "Applied. The account has a 30-day grace period.") };
 }
