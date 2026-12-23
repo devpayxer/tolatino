@@ -2123,15 +2123,16 @@ const guardianes = {
      inscripción que mira o.pay === "captured" mira también "partially_refunded". Al revés: alrevesPierdeParcial. */
   pierdeConDevolucionParcial() {
     const G = "pierdeConDevolucionParcial";
-    for (const f of ["apps/web/lib/noche-reservas.ts", "apps/web/lib/fiestas-reservas.ts", "apps/web/lib/inscripciones.ts"]) {
+    // 23 dic (S-62) · La de Inscripciones vive en la cuenta única que ven la hoja y el servidor (inscripciones-comun › alCancelarInsc).
+    for (const f of ["apps/web/lib/noche-reservas.ts", "apps/web/lib/fiestas-reservas.ts", "apps/web/lib/inscripciones-comun.ts", "apps/web/lib/inscripciones.ts"]) {
       if (!existsSync(f)) { falla(G, f, 0, "falta el archivo"); continue; }
       const L = readFileSync(f, "utf8").split("\n"); let vistos = 0;
       L.forEach((l, i) => {
-        if (!/\bpierde = /.test(l) || !/o\.pay === "captured"/.test(l)) return;
+        if (!/\bpierde = |\bcents: o\.empezo && /.test(l) || !/o\.(pay|pago) === "captured"/.test(l)) return;
         vistos++;
-        if (!/o\.pay === "partially_refunded"/.test(l)) falla(G, f, i + 1, "«pierde» mira solo pay = captured: con una devolución parcial previa (partially_refunded) la cancelación tarde le devolvería al cliente lo que la regla deja al negocio; mira también \"partially_refunded\"");
+        if (!/o\.(pay|pago) === "partially_refunded"/.test(l)) falla(G, f, i + 1, "«pierde» mira solo pay = captured: con una devolución parcial previa (partially_refunded) la cancelación tarde le devolvería al cliente lo que la regla deja al negocio; mira también \"partially_refunded\"");
       });
-      if (!vistos) falla(G, f, 0, "no encontré «pierde = … o.pay === \"captured\"» (¿cambió la forma? actualiza este guardián)");
+      if (!vistos && !f.endsWith("/inscripciones.ts")) falla(G, f, 0, "no encontré «pierde = … o.pay === \"captured\"» (¿cambió la forma? actualiza este guardián)");
     }
   },
 
@@ -4111,6 +4112,7 @@ const guardianes = {
       "apps/web/lib/evt.ts": ["x.b.geo)", ", true, b.geo)"], // una propiedad del código que ya trae el punto público (regla de abajo)
       "apps/web/lib/reparto-envios.ts": ["if (!b.geo)"], // una propiedad del código, en el panel de envíos del negocio
       "apps/web/lib/oficios-publico.ts": ["b.geo is not null as ubic"], "apps/web/app/(app)/publica/acciones.ts": ["and b.geo is not null and not b.works_from_home"], // solo si tiene punto
+      "apps/web/lib/fiestas-dia.ts": ["(select b.geo from businesses b where b.id = $3"], // FI-1a: «Ya llegué» de una fiesta confirmada; mide en la base y solo sale cerca o lejos, nunca el punto
       "apps/web/lib/lugar-auto.ts": ["(b.geo is not null and st_dwithin(", "b.geo as bgeo"], // solo si tiene punto; y el propio negocio en su panel
       "apps/web/lib/solicitudes.ts": ["and b.geo is not null and b.city_id = $5", "case when p.g is not null and b.geo is not null then round((ST_Distance(case when x.ok then p.g else ${ZONA_PG_GEO} end, b.geo) / 1609.344)"], // el propio negocio en su panel
       "apps/web/lib/pedir.ts": [`st_y(${CONF_GEO}) as lat, st_x(${CONF_GEO}) as lng`], "apps/web/lib/reservas.ts": [`st_y(${CONF_GEO}) as lat, st_x(${CONF_GEO}) as lng`.replaceAll("VE_LA_CASA", "VE_LA_CASA_MESA")], "apps/web/lib/evento-privado.ts": [`st_y(${CONF_GEO}) as lat, st_x(${CONF_GEO}) as lng`], // exacto solo con la operación confirmada
@@ -20966,6 +20968,8 @@ const guardianes = {
       [AN, "comentarioOcultar", P, String.raw`c, s\.id, x\.autor`, /update post_comments/],
       [PL, "hacer", N, String.raw`db\(\), s\.id, String\(negocio\)`, /const r = await hacer\(s,/], [AD, "pagosPausar", N, String.raw`db\(\), s\.id, id`, /update stripe_accounts|aplicarPausaEnStripe\(/],
       [ACP, "compaAutoNegocio", N, String.raw`db\(\), s\.id, id`, /pausarEn\(|levantarPausa\(/],
+      // FI-1a · Cancelar o cerrar una fiesta desde el equipo: ni la de su propia cuenta ni la de un negocio suyo.
+      [L + "fiestas-equipo.ts", "equipoFiesta", P, String.raw`c, s\.id, o0\.uid`, /update operations set status/], [L + "fiestas-equipo.ts", "equipoFiesta", N, String.raw`c, s\.id, o0\.biz`, /update operations set status/],
       // C-2a · Cerrar una cotización o una pieza desde el equipo: ni la de su propia cuenta ni la que va a un negocio suyo.
       [A + "acciones-cotizaciones.ts", "cotizacionCerrar", P, String.raw`c, s\.id, q\.uid`, /update service_requests set status = 'cancelled'/],
       [A + "acciones-cotizaciones.ts", "cotizacionCerrar", N, String.raw`c, s\.id, \.\.\.q\.negocios`, /update service_requests set status = 'cancelled'/],
@@ -21161,7 +21165,7 @@ const guardianes = {
         "resenaOcultar", "novedadOcultar", "vacanteOcultar", "comentarioOcultar", "tipoForzado", "especialidadVerificar", "precioCorregir", "quienCorregir", "moduloPausar", "propiedadOcultar", "mayoresRevisar", "carroOcultar", "puntoCorregir", "pedirFusion", "noEsDuplicado",
         "pedirCategoria", "pedirTransferencia", "accesoPanelEquipo"].map((x) => [x, ["hacer"]])),
       [PL]: Object.fromEntries(["planExtender", "planCortesia", "planQuitarCortesia", "planReintentar", "planAnular"].map((x) => [x, ["hacer"]])),
-      [AD]: { pagosPausar: [] }, [A + "acciones-cotizaciones.ts"]: { cotizacionCerrar: [] }, [A + "acciones-pedidos-equipo.ts"]: { pedidoCancelarEquipo: ["cancelarAceptadoEquipo"] }, [ACP]: { compaAutoNegocio: [], compaPausarEn: ["pausarEn"], compaLevantar: ["levantarPausa"], compaHilo: ["apagarEnHilo"], compaNumero: ["agregarNumero"], compaNumeroRetirar: ["retirarNumero"] },
+      [AD]: { pagosPausar: [] }, [A + "acciones-cotizaciones.ts"]: { cotizacionCerrar: [] }, [A + "acciones-pedidos-equipo.ts"]: { pedidoCancelarEquipo: ["cancelarAceptadoEquipo"] }, [A + "acciones-fiestas.ts"]: { fiestaEquipo: ["equipoFiesta"] }, [ACP]: { compaAutoNegocio: [], compaPausarEn: ["pausarEn"], compaLevantar: ["levantarPausa"], compaHilo: ["apagarEnHilo"], compaNumero: ["agregarNumero"], compaNumeroRetirar: ["retirarNumero"] },
       [AH]: { hoyRetirar: [] }, [ATX]: { devolverTx: [], devolverOtraVezTx: ["devolverOtraVez"], devueltaPorFueraTx: ["devueltaPorFuera"] },
       [A + "acciones-alcohol.ts"]: { licAlcProponer: [], licAlcConfirmar: [], licAlcRechazar: [], licAlcRevocar: [], alcNegocioPausa: ["hacer"], alcArticuloPausa: ["hacer"],
         alcCuenta: ["cuentaSinAlcohol"], alcCasoCerrar: ["cuentaSinAlcohol"], alcPropuestaCancelar: [], alcCatalogoConfirmar: [] },
@@ -29968,7 +29972,10 @@ const guardianes = {
         const t = T[k]; if (!t) continue;
         const b = new RegExp(`const ${v} = [\\s\\S]*?;\\n`).exec(t)?.[0] ?? "";
         if (!/const pideCx = nm\(pideAlCancelar\(/.test(t) || !/\$\{pideCx \|\| sinCargo\}/.test(b)) falla(G, ANTES[k], 0, `la hoja de cancelar (${v}) no dice lo que se intentará según el cobro (pideCx = pideAlCancelar(…)): diría «te devolvemos» antes de actuar`);
-        if (k === "viaje" ? !/\(retenido \|\| cobrado\) && mitad > 0 \?/.test(b) || !/resto > 0 \?/.test(b) : !/cobrado && queda > 0 \?/.test(b)) falla(G, ANTES[k], 0, `la rama tarde de la hoja (${v}) no mira el cobro (cobrado && queda > 0; el viaje: retenido o cobrado, la mitad y el resto)`);
+        if (k === "viaje" ? !/\(retenido \|\| cobrado\) && mitad > 0 \?/.test(b) || !/resto > 0 \?/.test(b)
+          // S-62 · Inscripciones: el costo sale de la cuenta única que también usa el servidor, y esa cuenta mira el cobro.
+          : k === "insc" ? !/: costoCx\.cents > 0 \? E2\(/.test(b) || !/const costoCx = alCancelarInsc\(\{/.test(t) || !/return \{ cents: o\.empezo && o\.mat > 0 && \(o\.pago === "captured" \|\| o\.pago === "partially_refunded"\) \? Math\.max\(0, o\.monto - o\.devuelto\)/.test(sinComent("apps/web/lib/inscripciones-comun.ts"))
+          : !/cobrado && queda > 0 \?/.test(b)) falla(G, ANTES[k], 0, `la rama tarde de la hoja (${v}) no mira el cobro (cobrado && queda > 0; el viaje: retenido o cobrado, la mitad y el resto)`);
         if (/de \$\{(usdN|dinero|usdI)\((dep|x\.tot|x\.mat|x\.pago\.monto)\)\}\)? se queda/.test(b)) falla(G, ANTES[k], 0, `la hoja (${v}) dice que se queda el depósito entero: va lo que queda de lo cobrado (queda)`);
       }
       for (const k of ["noche", "viaje", "fiesta", "insc"]) if (T[k] && (!/pideSoltarSi\("confirman", /.test(T[k]) || !/pideSoltarSi\("sirve", /.test(T[k]))) falla(G, ANTES[k], 0, "«Si no confirman / no te sirve» no mira si hay algo retenido (pideSoltarSi): prometería que se libera sin depósito");

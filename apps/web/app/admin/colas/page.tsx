@@ -23,7 +23,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
   // 9n · Colas › Ajustes (solo un Admin): quién ve cada cola y los feriados del equipo.
   const aj = sp.ajustes === "1" && s.role === "admin" ? await ajustesColas() : null;
   // 9n · Los valores de Configuración que dicen las reglas de las colas («3 grupos en 90 días»): se editan en Configuración y aquí se leen.
-  const cfgTxt = await valores("insc_grupos_n", "insc_grupos_dias");
+  const cfgTxt = await valores("insc_grupos_n", "insc_grupos_dias", "fiesta_cancelan_n", "fiesta_cancelan_dias", "fiesta_cancela_cerca_dias");
   // 9w-9b · Cuántos papeles de repartidores esperan (la pestaña «Repartidores · papeles»; sin permiso de Repartidores, sin pestaña).
   const papeles = await papelesPorRevisarN(s);
   return <Colas papeles={papeles} cfgTxt={cfgTxt} esAdmin={s.role === "admin"} ajustes={aj} puedeRepartir={s.puede("colas", "editar")} casos={l.casos} hay={l.hay} pag={l.pag} porPagina={l.porPagina} conteo={l.conteo} vencidos={l.vencidos} total={l.total} visibles={vis} caso={c} puedeAprobar={s.puede("colas", "aprobar")} apelarDias={apelarDias} slas={slas} ayudaH={ayudaH} />;

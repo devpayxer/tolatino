@@ -9,8 +9,10 @@ Audiencia: vecino. Tema: citas._
   fijas; **Algo no salió bien** (en boletos, **Un problema con el pago**) te trae a este formulario de siempre. Si El Compa está apagado o en
   pausa, si To'Latino llegó al tope del mes de la IA o si ya abriste una ayuda, llegas directo aquí. Ver `el-compa.md`.
 Cuando terminas un curso o programa (o tu membresía lleva 4 semanas activa) puedes dejar una **reseña verificada** con las
-preguntas que importan en cada caso. Si algo salió mal mientras estás inscrito o hasta 7 días después de terminar, pides **Ayuda**: el
-lugar responde en 24 horas y, si no responde o no estás de acuerdo, To'Latino lo revisa en 48 horas.
+preguntas que importan en cada caso. Si algo salió mal, pides **Ayuda** desde que tu inscripción empieza (el día
+de inicio o cuando el lugar la marca como empezada; en una membresía, también si ya pediste la baja) y hasta 7 días después de terminar, o si se
+canceló y se había cobrado o retenido algo en la app. Antes de empezar, cancelar es gratis. El lugar responde en 24 horas y, si no responde o no
+estás de acuerdo, To'Latino lo revisa en 48 horas.
 
 ## Cómo se usa
 - **Reseña:** estrellas, las preguntas de tu caso (Educación: el total, el certificado, los maestros, el horario, si aprendiste; Niños:
@@ -40,8 +42,10 @@ lugar responde en 24 horas y, si no responde o no estás de acuerdo, To'Latino l
   **Something went wrong** (on tickets, **A payment problem**) brings you to this usual form. If El Compa is off or paused, if To'Latino has
   reached the monthly AI cap, or if you already opened a help request, you come straight here. See `el-compa.md`.
 When you finish a course or program (or your membership has been active for 4 weeks) you can leave a **verified review** with the questions
-that matter in each case. If something went wrong while you are enrolled or up to 7 days after it ends, you ask for **Help**: the place replies
-within 24 hours and, if it does not reply or you do not agree, To'Latino reviews it within 48 hours.
+that matter in each case. If something went wrong, you ask for **Help** from the time your enrollment
+starts (on its start date or when the place marks it as started; for a membership, also once you have asked to cancel) and up to 7 days after it
+ends, or if it was cancelled and something had been charged or held in the app. Before it starts, cancelling is free. The place replies within 24
+hours and, if it does not reply or you do not agree, To'Latino reviews it within 48 hours.
 
 ### How to use it
 - **Review:** stars, the questions for your case (Education: the total, the certificate, the teachers, the schedule, whether you learned;

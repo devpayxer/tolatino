@@ -91,7 +91,7 @@ const barrer = async () => { await app('apps/web/lib/ninos-privado.ts').purgarNi
     await I.avisarInscNueva(c.numero); let z = ultimo(c.numero); ok(limpio(z), `catecismo: aviso al negocio neutro (${z.tpl}: ${z.t})`);
     await I.responderInsc(F, c.numero, 'otro', D, cg2); z = ultimo(c.numero); ok(limpio(z), `otro grupo, sin su nombre (${z.tpl}: ${z.t})`);
     await I.inscCliente(U, c.numero, 'aceptar'); z = ultimo(c.numero); ok(limpio(z), `aceptado (${z.tpl}: ${z.t})`);
-    await I.inscCliente(U, c.numero, 'cancelar'); ok(sql(`select count(*) from notifications where ref_id = '${c.numero}' and (title || body) ~ 'zzsecreto|Lugar ${SELLO}|Zoraida'`) === '0', 'y al cancelar: ninguno dice de más');
+    await I.inscCliente(U, c.numero, 'cancelar', { cents: 0, baja: false }); ok(sql(`select count(*) from notifications where ref_id = '${c.numero}' and (title || body) ~ 'zzsecreto|Lugar ${SELLO}|Zoraida'`) === '0', 'y al cancelar: ninguno dice de más');
   }
   await I.anotarmeEspera(U, F, c1, cg, null);
   const wf = uno(`select id from waitlist_entries where business_id = '${F}' limit 1`); if (wf) await I.ofrecerCupo(F, wf, D);

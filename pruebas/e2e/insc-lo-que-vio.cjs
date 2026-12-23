@@ -32,6 +32,23 @@ const CAP = path.join(ENT.S, 'cap'); fs.mkdirSync(CAP, { recursive: true });
     const d2 = await I.inscribirme(igualP.u, E, { svc: curso, grupo: g, para: 'otro', clave, visto: { total: 1, deposito: 0 } }, 'pruebas', null);
     ok(d1.ok && d2.ok && d1.numero === d2.numero, 'el mismo toque dos veces contesta la misma inscripción');
 
+    // La tarjeta pide verificar con el banco (3-D Secure) y, antes de volver, la escuela sube la matrícula: lo que queda retenido es lo de ahora, no lo que el banco verificó antes.
+    {
+      await db.query(`insert into stripe_accounts (business_id, stripe_account_id, status, charges_enabled, payouts_enabled, requirements, simulated) values ($1, $2, 'enabled', true, true, '[]'::jsonb, true) on conflict do nothing`, [E, `acct_sim_${E}`]);
+      const cm = await item('curso'), gm = await grupo(cm, await dia(12)), u = await H.persona('Banco'), clv = crypto.randomUUID();
+      const sube = (c) => db.query(`update items set deposit_cents = $2 where id = $1::bigint`, [cm, c]); await sube(5000);
+      const toca = (m) => I.inscribirme(u, E, { svc: cm, grupo: gm, para: 'yo', clave: clv, pm: 'pm_sim_visa_3184', visto: { total: 24000, deposito: m } }, 'pruebas', null);
+      const r1 = await toca(5000); ok(r1.ok === false && !!r1.verificar, `la tarjeta pide verificar $50 (${r1.msg?.es})`);
+      await db.query(`update sim_intents set status = 'requires_capture' where id = $1`, [r1.verificar.pi]); await sube(9000);
+      const r2 = await toca(5000); ok(r2.ok === false && r2.precio === true && /\$90\.00/.test(r2.msg.es), 'al volver, la matrícula subió: se dice y no se inscribe');
+      const r3 = await toca(9000); ok(r3.ok === false && r3.verificar?.pi !== r1.verificar.pi && r3.verificar?.monto === 9000, 'confirma lo nuevo: el banco verifica los $90, no se reusa la de $50');
+      if (r3.verificar) await db.query(`update sim_intents set status = 'requires_capture' where id = $1`, [r3.verificar.pi]);
+      const r4 = r3.verificar ? await toca(9000) : r3;
+      const p = r4.ok ? await q1(`select p.amount_cents as a, s.amount_cents as real from payments p join operations o on o.id = p.operation_id join sim_intents s on s.id = p.stripe_payment_intent where o.number = $1`, [r4.numero]) : null;
+      igual([r4.ok, p?.a, p?.real], [true, 9000, 9000], 'lo anotado es lo que de verdad quedó retenido');
+      ok((await q1(`select status as s from sim_intents where id = $1`, [r1.verificar.pi])).s === 'canceled' || (await q1(`select status as s from payment_actions where pi = $1`, [r1.verificar.pi])).s === 'soltada', 'y la retención de $50 se soltó');
+    }
+
     console.log('2 · Al cancelar');
     const op = async (u, k, st, ini, { pago = null, extra = {} } = {}) => {
       const num = `I-9${String(Date.now()).slice(-6)}${crypto.randomInt(10, 99)}`;
@@ -57,7 +74,7 @@ const CAP = path.join(ENT.S, 'cap'); fs.mkdirSync(CAP, { recursive: true });
       const r2 = await I.inscCliente(u, o.num, 'cancelar', { cents: 0, baja: true }); ok(r2.ok && r2.baja === true && (await est(o))[2] === 'cancel_req', 'con «pedir la baja» a la vista, se pide'); }
     { const u = await H.persona('Vieja'), o = await op(u, 'curso', 'confirmed', await dia(0), { pago: 'captured' });
       const r = await I.inscCliente(u, o.num, 'cancelar'); ok(r.ok === false && r.cambio === true && (await est(o))[0] === 'confirmed', 'una pantalla que no dice lo que enseñó no pierde la matrícula en silencio');
-      const o2 = await op(u, 'curso', 'pending', await dia(5)); ok((await I.inscCliente(u, o2.num, 'cancelar')).ok, 'y lo que es gratis se cancela igual'); }
+      const o2 = await op(u, 'curso', 'pending', await dia(5)); const g0 = await I.inscCliente(u, o2.num, 'cancelar'); ok(!g0.ok && g0.cambio === true && /gratis/.test(g0.msg.es) && (await I.inscCliente(u, o2.num, 'cancelar', { cents: 5000, baja: false })).ok, 'gratis: se dice y se vuelve a preguntar; y si vio $50 y ahora es gratis, se cancela gratis'); }
 
     console.log('3 · La hoja, en el teléfono y en la computadora');
     b = await chromium.launch();
@@ -72,7 +89,7 @@ const CAP = path.join(ENT.S, 'cap'); fs.mkdirSync(CAP, { recursive: true });
       ok(/es gratis|it is free/.test(await hoja.innerText()), `${que}: la hoja dice que es gratis`);
       await confirma(o); await si.click();
       await hoja.getByText(es ? /Ya empezó: la matrícula de \$50/ : /It already started: the \$50/).waitFor();
-      ok(/Esto cambió|This changed/.test(await hoja.getByRole('alert').innerText()) && (await est(o))[0] === 'confirmed', `${que}: no canceló; la hoja sigue abierta con el costo nuevo`);
+      ok(/Cancelar ahora cuesta \$50|Canceling now costs \$50/.test(await hoja.getByRole('alert').innerText()) && (await est(o))[0] === 'confirmed', `${que}: no canceló; la hoja sigue abierta con el costo nuevo`);
       await p.screenshot({ path: path.join(CAP, `s62-${que}.png`) });
       await si.click(); await p.getByText(es ? /se quedó con/ : /kept the \$50/).filter({ visible: true }).first().waitFor();
       igual((await est(o)).slice(0, 2), ['cancelled', 'true'], `${que}: al confirmar otra vez, se cancela con ese costo`);

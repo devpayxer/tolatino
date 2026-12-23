@@ -8,8 +8,8 @@ import type { Cierre } from "./puerta-insc-comun";
 import { edadNoCabe } from "./ninos-edad";
 import { sinParte, textoParte, textoParteFuera } from "./partes-vivas";
 import type { Pool, PoolClient } from "pg";
-import { cobrarOperacion, comision, devolucionesDe, devolverAlCancelar, registrarRetencion, soltarRetencion, soltarSuelta, type Retenida } from "./cobros";
-import { montoVisto } from "./monto-visto";
+import { cobrarOperacion, comision, devolucionesDe, devolverAlCancelar, registrarRetencion, soltarOtroMonto, soltarRetencion, soltarSuelta, type Retenida } from "./cobros";
+import { cargoVisto, montoVisto } from "./monto-visto";
 import { contar, dineroAlCancelar, dineroAlCancelarCliente, dineroAlNegocio, faltaCobros, sinDevoluciones, soltadaO, vistaSoltada, type DevCancelar, type DevCuenta, type SoltadaVista } from "./devolucion-cancelar";
 import { TIPO_SQL } from "./tipo-negocio";
 import { db, tx } from "./db";
@@ -284,7 +284,10 @@ export async function inscribirme(userId: string, negocio: string, f: InscIn, en
       if (!pm) { await c.query("rollback"); return no("Elige la tarjeta para la matrícula.", "Choose the card for the registration fee.", { tarjeta: true }); }
       fee = Math.min(await comision(c, "insc", mat), mat);
       const cliente = await pasarela.cliente(userId, pm).catch(() => null);
-      ret = await pasarela.retener({ centavos: mat, comision: fee, destino: x.cuenta!, pm, cliente, idem: `insc-${f.clave}-${pm.slice(-24)}`, usuario: { id: userId, negocio: x.id, ciudad: x.city }, meta: { enrollment: numero, business_id: x.id } });
+      const idem = `insc-${f.clave}-${pm.slice(-24)}`;
+      await ponerAcceso(c, { usuario: userId }); // el libro de cobros tiene RLS
+      if (!(await soltarOtroMonto(c, { base: idem, monto: mat, userId, negocio: x.id, ciudad: x.city, numero }))) { await c.query("rollback"); return no("Tu banco no respondió. Prueba de nuevo en un momento.", "Your bank did not respond. Try again in a moment."); }
+      ret = await pasarela.retener({ centavos: mat, comision: fee, destino: x.cuenta!, pm, cliente, idem, usuario: { id: userId, negocio: x.id, ciudad: x.city }, meta: { enrollment: numero, business_id: x.id } });
       if (!ret.ok) { await c.query("rollback"); return no("Tu tarjeta fue rechazada. No se cobró nada.", "Your card was declined. Nothing was charged.", { tarjeta: true }); }
       retenido = { pi: ret.pi, que: { es: `Inscripción ${numero} (se retuvo la matrícula y no se guardó)`, en: `Enrollment ${numero} (fee held and not saved)` }, monto: mat, persona: userId, negocio: x.id, ciudad: x.city };
       if (ret.estado === "accion") { await c.query("rollback"); const r0 = retenido; retenido = null; return bancoPide(ret, r0); }
@@ -366,6 +369,13 @@ async function leerInscComo(a: Acceso, where: string, args: unknown[]): Promise<
   return txAcceso(a, (c) => leerInsc(c, where, args));
 }
 const lockN = (c: PoolClient, negocio: string) => c.query(`select pg_advisory_xact_lock(hashtext('insc:' || $1))`, [negocio]);
+/* Seguridad · S-46 · Lo que el equipo tiene oculto (el servicio o el lugar) no se confirma ni se acepta. Se toma ANTES que la inscripción y en el orden de todos: negocio, artículo,
+   reserva; si lo están ocultando ahora mismo, se espera y se mira ya cambiado. */
+async function ocultoPorElEquipo(c: PoolClient, negocio: string, numero: string): Promise<boolean> {
+  const b = (await c.query<{ st: string }>(`select status as st from businesses where id = $1 for share`, [negocio])).rows[0];
+  const i = (await c.query<{ st: string }>(`select i.status as st from items i where i.business_id = $1 and i.id = (select entero_o_nulo(o.details->>'item_id') from operations o where o.business_id = $1 and o.number = $2) for share of i`, [negocio, numero])).rows[0];
+  return !b || ["hidden", "suspended", "closed"].includes(b.st) || i?.st === "hidden";
+}
 /* Cuándo empieza, para los avisos y la pantalla: « · Lun y Mié 7 PM · empieza el 5 oct». */
 export function cuandoInsc(det: Record<string, unknown>, es: boolean) {
   const ini = det.starts_on ? String(det.starts_on) : null, dows = (det.dows as number[]) ?? [], min = det.start_min == null ? null : Number(det.start_min);
@@ -434,6 +444,7 @@ export async function responderInsc(negocio: string, numero: string, paso: PasoI
   const r = await tx(async (c): Promise<ResI> => {
     await lockN(c, negocio);
     await ponerAcceso(c, { negocio });
+    const oculto = paso !== "nohay" && await ocultoPorElEquipo(c, negocio, numero);
     const o = await leerInsc(c, "o.business_id = $1 and o.number = $2", [negocio, numero], true);
     if (!o) return no("Esa inscripción no existe.", "That enrollment does not exist.");
     // 9v (quinta tanda) · «se liberó» solo si ya no está retenida; si la pasarela no la soltó todavía, se dice así.
@@ -449,6 +460,7 @@ export async function responderInsc(negocio: string, numero: string, paso: PasoI
       };
       return { ok: true };
     }
+    if (oculto) return no("To'Latino está revisando este servicio: por ahora no se puede confirmar ni proponer otro grupo. No se cobró nada. Si no vuelve a tiempo, la solicitud vence sola.", "To'Latino is reviewing this service: for now it cannot be confirmed and you cannot propose another group. Nothing was charged. If it is not back in time, the request expires on its own."); // S-46
     const cerrado = await negocioNoRecibeNinos(c, negocio); // Seguridad · S-36 · confirmar o proponer otro grupo es recibir a alguien nuevo
     if (cerrado) return no(cerrado.es, cerrado.en);
     if (paso === "otro" && o.det.fecha) {
@@ -508,6 +520,7 @@ export async function inscCliente(userId: string, numero: string, que: QueInsc, 
   const r = await tx(async (c): Promise<ResI> => {
     await lockN(c, o0.biz);
     await ponerAcceso(c, { usuario: userId });
+    const oculto = que !== "cancelar" && que !== "nogracias" && await ocultoPorElEquipo(c, o0.biz, numero);
     const o = await leerInsc(c, "o.user_id = $1 and o.number = $2", [userId, numero], true);
     if (!o) return no("Esa inscripción no existe.", "That enrollment does not exist.");
     const ya = no("Esta inscripción ya cambió. Actualiza la pantalla.", "This enrollment already changed. Refresh the screen.");
@@ -516,11 +529,10 @@ export async function inscCliente(userId: string, numero: string, que: QueInsc, 
       // Seguridad · S-62 · Se hace lo que la hoja enseñó. Si mientras tanto confirmaron o empezó, no se cancela nada: se dice cómo queda ahora y se vuelve a preguntar.
       const hoy = alCancelarInsc({ k: String(o.det.k), estado: o.status, empezo: empezo(o), mat: o.mat, pago: o.pay, monto: o.amount ?? o.mat, devuelto: o.refunded ?? 0 });
       const v = (visto && typeof visto === "object" ? visto : {}) as { cents?: unknown; baja?: unknown };
-      if (o.detail !== "cancel_req" && ((v.cents ?? 0) !== hoy.cents || (v.baja === true) !== hoy.baja)) {
-        cambio = true;
-        if (hoy.baja) { const h = (await plazosInsc()).baja; return no(`Esto cambió mientras lo mirabas: ya te confirmaron, y ahora se pide la baja. El lugar la confirma o queda a las ${h} horas. Todavía no cancelamos nada.`, `This changed while you were looking: you are confirmed, so now you ask to cancel. The place confirms it, or it goes through after ${h} hours. We have not cancelled anything yet.`); }
-        return hoy.cents ? no(`Esto cambió mientras lo mirabas: ya te confirmaron y el curso ya empezó, así que los ${usdI(hoy.cents)} de matrícula no se devuelven. Todavía no cancelamos nada.`, `This changed while you were looking: you are confirmed and the course already started, so the ${usdI(hoy.cents)} fee is not refunded. We have not cancelled anything yet.`)
-          : no("Esto cambió mientras lo mirabas: ahora cancelar es gratis. Míralo y confirma otra vez.", "This changed while you were looking: cancelling is now free. Take a look and confirm again.");
+      if (o.detail !== "cancel_req") {
+        if (hoy.baja && v.baja !== true) { cambio = true; const h = (await plazosInsc()).baja; return no(`Esto cambió mientras lo mirabas: ya te confirmaron, y ahora se pide la baja. El lugar la confirma o queda a las ${h} horas. Todavía no cancelamos nada.`, `This changed while you were looking: you are confirmed, so now you ask to cancel. The place confirms it, or it goes through after ${h} hours. We have not cancelled anything yet.`); }
+        const k = cargoVisto(v.cents, hoy.cents);
+        if (!k.vale) { cambio = true; return no(k.msg.es, k.msg.en); }
       }
       // Una membresía (o la semana de la guardería) ya confirmada: se pide la baja con fecha y hora; el lugar la confirma o a las insc_baja_h horas queda (Configuración).
       if (hoy.baja) {
@@ -567,6 +579,7 @@ export async function inscCliente(userId: string, numero: string, que: QueInsc, 
       despues = async () => { soltada = vistaSoltada(await soltarRetencion(o.id, { es: "No le sirvió el otro grupo (el cliente)", en: "The other group did not work (the client)" })); await avisarNeg(numero, "biz_insc_alt_no"); };
       return { ok: true };
     }
+    if (oculto) return no("To'Latino está revisando este servicio: por ahora no se puede aceptar. No se cobró nada. Puedes esperar o cancelar gratis.", "To'Latino is reviewing this service: for now it cannot be accepted. Nothing was charged. You can wait or cancel for free."); // S-46
     const cerrado = await negocioNoRecibeNinos(c, o.biz); // Seguridad · S-36
     if (cerrado) return no(cerrado.es, cerrado.en);
     if (o.mat > 0 && o.pay !== "held") return no("Tu matrícula ya no está retenida. Elige «No me sirve» y pide la inscripción otra vez.", "Your fee is no longer held. Choose “Doesn’t work” and request again.");
@@ -924,9 +937,8 @@ async function vista(o: Op, cliente: boolean): Promise<InscVista> {
       { k: "enviada", t: { es: "Enviada", en: "Sent" }, hecho: true },
       { k: "confirmada", t: { es: "Confirmada", en: "Confirmed" }, hecho: conf },
       { k: "curso", t: memb ? { es: "Activa", en: "Active" } : { es: "En curso", en: "In progress" }, hecho: enCurso },
-      // CAT-26 · Una mensual o semanal no camina hacia «Cancelada»: ese paso solo sale cuando de verdad pasó; la que la escuela cerró dice «Terminada».
-      ...(memb && o.status === "cancelled" && conf ? [{ k: "terminada", t: { es: "Cancelada", en: "Cancelled" }, hecho: true }]
-        : !memb || o.status === "done" ? [{ k: "terminada", t: { es: "Terminada", en: "Finished" }, hecho: o.status === "done" }] : []),
+      // CAT-26 · Una mensual o semanal sigue mes a mes: no camina hacia «Cancelada» ni «Terminada»; la que la escuela cerró sí dice «Terminada».
+      ...(!memb || o.status === "done" ? [{ k: "terminada", t: { es: "Terminada", en: "Finished" }, hecho: o.status === "done" }] : []),
     ],
     resena: x.resena, hoy: o.hoy, fecha: !!o.det.fecha, franja: (o.det.franja as string) ?? null, neutro: !!o.det.neutro, altFranja: alt?.franja ?? null,
     plazos: await plazosInsc(),
