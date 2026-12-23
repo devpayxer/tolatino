@@ -12,7 +12,7 @@ _Pantallas: pestaña **Menú** de la página del negocio (`/n/{negocio}?tab=menu
 - **Otra igual o con cambios:** si ya tienes ese plato, el + pregunta si repites uno igual o empiezas otro con cambios.
   Si tienes el mismo plato de varias formas, el − pregunta cuál quitas.
 - **Tu pedido:** la barra negra de abajo (teléfono) o la tarjeta de la derecha (escritorio): editar, − / +, subtotal,
-  impuestos (6 % en comida preparada) y total. El pedido se guarda en tu teléfono 24 horas por negocio.
+  impuestos (los de cada plato en la ciudad del negocio) y total. Un plato que todavía no tiene su impuesto puesto se ve con su precio y no se pide en la app. El pedido se guarda en tu teléfono 24 horas por negocio.
 - **Delivery / Pickup:** si el negocio lleva a domicilio, arriba del menú eliges **Delivery** o **Pickup** (la app recuerda
   lo último que elegiste). Delivery dice «Llega entre…» (preparación + camino); un plato que solo se recoge dice SOLO
   PICKUP y uno que solo se lleva SOLO DELIVERY. El carrito muestra el **envío**, la barra «Te faltan $X para envío gratis»
@@ -97,7 +97,7 @@ no la pantalla: si algo cambió mientras pagabas, te lo dice y el pedido no sale
   kitchen, up to 200 characters.
 - **Another one the same or with changes:** if you already have that dish, the + asks whether you repeat one the same or start another with changes. If you have
   the same dish in several ways, the − asks which one you remove.
-- **Your order:** the black bar at the bottom (phone) or the card on the right (desktop): edit, − / +, subtotal, taxes (6 % on prepared food) and total. The
+- **Your order:** the black bar at the bottom (phone) or the card on the right (desktop): edit, − / +, subtotal, taxes (each item’s, in the business’s city) and total. An item whose tax is not set yet shows with its price and is not ordered in the app. The
   order is saved on your phone for 24 hours per business.
 - **Delivery / Pickup:** if the business delivers, at the top of the menu you choose **Delivery** or **Pickup** (the app remembers the last one you chose).
   Delivery says «ARRIVES BETWEEN…» (preparation + travel); a dish that is only picked up says PICKUP ONLY and one that is only delivered says DELIVERY ONLY.

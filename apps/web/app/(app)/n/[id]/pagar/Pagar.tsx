@@ -29,7 +29,7 @@ import { dosIdiomas } from "@/lib/dos-idiomas";
 type N = "Icon" | "Button" | "Chip" | "DateStrip" | "TimeSlots";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { Icon, Button, Chip, DateStrip, TimeSlots } = UI as unknown as Record<N, ComponentType<any>>;
-import { usd as money } from "@/lib/dinero-comun";
+import { impuestoConDescuento, usd as money } from "@/lib/dinero-comun";
 import { cargosDe } from "@/lib/margenes-calculo";
 const hora = (m: number) => { m = ((Math.round(m) % 1440) + 1440) % 1440; const h = Math.floor(m / 60), mm = m % 60; return `${h % 12 || 12}:${String(mm).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
 const hm2m = (v: string) => { const [h = 0, m = 0] = v.split(":").map(Number); return h * 60 + m; };
@@ -136,7 +136,8 @@ export function Pagar({ m, es, pago, tz, acepta = false }: { m: MenuFicha; es: b
   const tipOn = dl && !!D?.tip;
   const tipC = !tipOn ? 0 : tip === "otro" ? Math.max(0, Math.min(10000, Math.round((parseFloat(tipAmt) || 0) * 100))) : tip === "p0" ? 0 : Math.round((C.sub * Number(tip.slice(1))) / 100);
   // Con cupón: el descuento sale del subtotal y el impuesto va sobre lo que queda (como en el servidor: lib/cupon-seguidores.ts).
-  const cupOff = cup ? Math.min(cup.off, C.sub) : 0, taxCup = cupOff && C.sub > 0 ? Math.round((C.tax * (C.sub - cupOff)) / C.sub) : C.tax;
+  // El cupón y su descuento son solo de lo que no es alcohol (C.subCupon); el impuesto del alcohol va entero.
+  const cupOff = cup ? Math.min(cup.off, C.subCupon) : 0, taxCup = impuestoConDescuento(C.taxBase, C.subCupon, cupOff) + C.taxAlc;
   // BO · Cargo de servicio y pedido pequeño: solo con tarjeta, con la regla que el servidor dio (m.cargos). Aquí solo se MUESTRA lo que el servidor va a
   // cobrar (la misma cuenta: lib/margenes-calculo.ts); al enviar, el servidor lo calcula y congela, y si la regla cambió no envía y pide revisar.
   const KC = cargosDe(m.cargos, C.sub - cupOff, conTarjeta);
@@ -205,7 +206,7 @@ export function Pagar({ m, es, pago, tz, acepta = false }: { m: MenuFicha; es: b
     if (!cupIn || cupBusy) return false;
     setCupBusy(true); setCupErr("");
     let bien = false;
-    try { const r = await cuponPago(biz, cupIn, C.sub); if (r.ok) { setCup({ code: r.code, off: r.off }); setCupIn(""); bien = true; } else if (r.entrar) router.push(`/entrar?volver=${aqui}`);
+    try { const r = await cuponPago(biz, cupIn, C.subCupon); if (r.ok) { setCup({ code: r.code, off: r.off }); setCupIn(""); bien = true; } else if (r.entrar) router.push(`/entrar?volver=${aqui}`);
       // Cuando lo revisó «Enviar pedido», se dice también la salida: sin eso la persona no sabe que borrándolo el pedido sale sin cupón.
       else setCupErr((es ? r.msg.es : r.msg.en) + (desdeEnviar ? E2(" Bórralo para enviar sin cupón.", " Clear it to send without a coupon.") : "")); }
     catch { setCupErr(E2("No se pudo revisar el cupón. Prueba de nuevo.", "Could not check the coupon. Try again.")); }

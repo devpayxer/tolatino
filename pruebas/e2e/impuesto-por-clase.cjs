@@ -150,6 +150,12 @@ const pantalla = async () => {
     await btn(n1).last().click();
     ok(await espera(async () => /8\.875 %/.test(await fila(`${n1} · Productos en general`).first().innerText())), 'la ciudad enseña su 8.875 %');
     ok(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'sin desbordar a lo ancho en el teléfono');
+    // La fuente oficial se abre con su botón; la dirección no se escribe en la fila.
+    const f1 = fila(`${n1} · Productos en general`).first(), tf = await f1.innerText();
+    ok(!/https?:/.test(tf) && /Ver la fuente/.test(tf), 'la fila dice «Ver la fuente» y no la dirección larga');
+    await ctx.route('https://ejemplo.test/**', (r) => r.fulfill({ contentType: 'text/html', body: 'fuente' }));
+    const [nv] = await Promise.all([p.waitForEvent('popup', { timeout: 10000 }).catch(() => null), f1.getByRole('button', { name: 'Ver la fuente' }).click()]);
+    ok(nv?.url() === 'https://ejemplo.test/tasas', `y abre el documento (${nv?.url()})`); await nv?.close();
     await cap('impuestos-telefono');
 
     // El servidor decide: la hoja se abre con permiso y, al mandarla, la persona ya no lo tiene (o su rol es de otra ciudad).

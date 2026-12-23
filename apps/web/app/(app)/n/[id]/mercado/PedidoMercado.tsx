@@ -24,7 +24,7 @@ import { fotoFondo } from "@tolatino/ui";
 type N = "Icon" | "Button";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { Icon, Button } = UI as unknown as Record<N, ComponentType<any>>;
-import { usd as money } from "@/lib/dinero-comun";
+import { impuestoDeLinea, sinTasa, usd as money } from "@/lib/dinero-comun";
 const K = "font-mono text-[10px] font-bold tracking-[0.18em] text-ink/60";
 const caja = "rounded-[18px] border border-ink/[.07] bg-white p-4";
 const T17 = "font-display text-[17px] font-extrabold leading-[1.2] tracking-[-0.03em]";
@@ -39,7 +39,10 @@ export function PedidoMercado({ o, es, yo, pago }: { o: OpcionesMerc; es: boolea
   const [dia, setDia] = useState<"hoy" | "man">("hoy"), [hora, setHora] = useState<string | null>(null);
   const [tarjetas, setTarjetas] = useState<Tarjeta[]>(pago?.tarjetas ?? []), [tarjeta, setTarjeta] = useState<Tarjeta | null>(pago?.tarjetas.find((t) => t.def) ?? pago?.tarjetas[0] ?? null);
   const [enMercado, setEnMercado] = useState(!pago), [hoja, setHoja] = useState(false), [error, setError] = useState<string | null>(null), [ocupado, setOcupado] = useState(false);
-  const clave = useRef(uuid());
+  // Porción C (regla 13b) · La clave va con el monto que se mandó (como en el pago de comida, Pagar.tsx): el reintento del banco manda la misma; si el monto cambió, sale una
+  // clave nueva y se manda la anterior, para que el servidor suelte la verificación que quedó con el monto viejo.
+  const intento = useRef<{ clave: string; total: number | null }>({ clave: "", total: null });
+  if (!intento.current.clave) intento.current.clave = uuid();
   // 9al-8 · Alcohol (plan alcohol §4.2): la edad se pide aquí (la fecha vive solo mientras se escribe), se paga con tarjeta y el rechazo de la base se dice con su
   // motivo. Todo detrás de las banderas del servidor: sin alcohol vendible no hay productos 21+ que pedir y esta parte no sale.
   const [fechaN, setFechaN] = useState(""), [confirmaE, setConfirmaE] = useState(false), [vigenteE, setVigenteE] = useState<boolean | null>(null), [errEdad, setErrEdad] = useState<string | null>(null);
@@ -53,8 +56,10 @@ export function PedidoMercado({ o, es, yo, pago }: { o: OpcionesMerc; es: boolea
   const alcIds = lineas.filter((x) => x.p.edad > 0).map((x) => x.l.item), conAlcohol = alcIds.length > 0;
   useEffect(() => { if (!conAlcohol) return; let vivo = true; void edadAlcohol().then((v) => { if (vivo) setVigenteE(v); }).catch(() => undefined); return () => { vivo = false; }; }, [conAlcohol]);
   const quitarAlcohol = (ids: string[]) => { if (!cart) return; const fuera = ids.length ? ids : alcIds, n = { ...cart, lines: cart.lines.filter((l) => !fuera.includes(l.item)) }; guardarCarritoMerc(n.lines.length ? n : null); setCart(n.lines.length ? n : null); setAlcErr(null); setError(null); setConfirmaE(false); setFechaN(""); };
-  const sub0 = lineas.reduce((a, x) => a + est(x), 0), tax = lineas.reduce((a, x) => a + Math.round((est(x) * x.p.tax) / 100), 0);
-  const pesoT = lineas.filter((x) => x.p.k === "peso").reduce((a, x) => a + est(x) + Math.round((est(x) * x.p.tax) / 100), 0);
+  const sub0 = lineas.reduce((a, x) => a + est(x), 0), impDe = (x: (typeof lineas)[number]) => impuestoDeLinea(est(x), x.p.tax), tax = lineas.reduce((a, x) => a + (impDe(x) ?? 0), 0);
+  // Porción C (regla 12) · Lo que quedó sin tasa no cuenta como 0: no deja enviar hasta quitarlo.
+  const sinT = lineas.filter((x) => impDe(x) === null);
+  const pesoT = lineas.filter((x) => x.p.k === "peso").reduce((a, x) => a + est(x) + (impDe(x) ?? 0), 0);
   const local = enMercado || !pago;
   // BO · Cargo de servicio y pedido pequeño (solo con tarjeta; la regla la dio el servidor y aquí solo se muestra: lib/margenes-calculo.ts).
   const KC = cargosDe(o.cargos, sub0, !local);
@@ -62,7 +67,7 @@ export function PedidoMercado({ o, es, yo, pago }: { o: OpcionesMerc; es: boolea
   const faltaMin = modo === "delivery" && o.min > sub0 ? o.min - sub0 : 0;
   const quitar = (linea: CarritoMerc["lines"][number]) => { if (!cart) return; const n = { ...cart, lines: cart.lines.filter((l) => l !== linea) }; guardarCarritoMerc(n.lines.length ? n : null); setCart(n.lines.length ? n : null); };
   const fr = (o.dias.find((d) => d.k === dia)?.[modo === "pickup" ? "pk" : "dl"] ?? []);
-  const miss = [!lineas.length ? E2("Agrega productos", "Add products") : null, ...malas.map((x) => E2(`Elegir las opciones de ${x.p.name.es}`, `Choose the options for ${x.p.name.en || x.p.name.es}`)), !hora ? E2("Elige la hora", "Pick the time") : null, faltaMin ? E2(`Te faltan ${money(faltaMin)} para el envío`, `Add ${money(faltaMin)} for delivery`) : null,
+  const miss = [!lineas.length ? E2("Agrega productos", "Add products") : null, ...sinT.map((x) => sinTasa(x.p.name)[es ? "es" : "en"]), ...malas.map((x) => E2(`Elegir las opciones de ${x.p.name.es}`, `Choose the options for ${x.p.name.en || x.p.name.es}`)), !hora ? E2("Elige la hora", "Pick the time") : null, faltaMin ? E2(`Te faltan ${money(faltaMin)} para el envío`, `Add ${money(faltaMin)} for delivery`) : null,
     modo === "delivery" && (!o.dir || !o.dir.dentro) ? E2("Una dirección dentro de la zona", "An address inside the area") : null, modo === "delivery" && local ? E2("El envío se paga con tarjeta", "Delivery is paid by card") : null,
     !local && !tarjeta ? E2("Tu tarjeta", "Your card") : null,
     conAlcohol && local ? E2("Pagar el alcohol con tarjeta", "Pay for the alcohol by card") : null,
@@ -76,7 +81,11 @@ export function PedidoMercado({ o, es, yo, pago }: { o: OpcionesMerc; es: boolea
     if (!yo) { router.push(`/entrar?volver=${encodeURIComponent(`/n/${o.negocio.id}/mercado`)}`); return; }
     if (miss.length || ocupado || !hora) return;
     setOcupado(true); setError(null); setAlcErr(null); setErrEdad(null);
-    const r = await enviarMercado({ negocio: o.negocio.id, clave: clave.current, lineas: lineas.map((x) => x.l), modo, sub, nota, dia, hora, pago: local ? { tipo: "local" } : { tipo: "tarjeta", pm: tarjeta?.pm }, direccion: o.dir?.id ?? null, ...(conAlcohol && vigenteE !== true && fechaParaEnviar(fechaN) ? { edad: fechaParaEnviar(fechaN)! } : {}), regla: o.cargos.regla })
+    const monto = local ? total : retener;
+    let anterior: string | undefined;
+    if (intento.current.total !== null && intento.current.total !== monto) { anterior = intento.current.clave; intento.current = { clave: uuid(), total: monto }; }
+    else intento.current.total = monto;
+    const r = await enviarMercado({ negocio: o.negocio.id, clave: intento.current.clave, ...(anterior ? { anterior } : {}), visto: { envio, total, retener }, lineas: lineas.map((x) => x.l), modo, sub, nota, dia, hora, pago: local ? { tipo: "local" } : { tipo: "tarjeta", pm: tarjeta?.pm }, direccion: o.dir?.id ?? null, ...(conAlcohol && vigenteE !== true && fechaParaEnviar(fechaN) ? { edad: fechaParaEnviar(fechaN)! } : {}), regla: o.cargos.regla })
       .catch(() => ({ ok: false as const, msg: { es: "No se pudo enviar. Revisa tu conexión.", en: "Could not send. Check your connection." } }));
     if (r.ok) { guardarCarritoMerc(null); router.push(`/mercado/${r.numero}`); return; }
     if ("entrar" in r && r.entrar) { router.push(`/entrar?volver=${encodeURIComponent(`/n/${o.negocio.id}/mercado`)}`); return; }

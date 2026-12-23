@@ -50,3 +50,14 @@ export async function reglasPorClase(s: Staff): Promise<AmbitoClase[]> {
       ...mias.map((c) => ({ k: `c:${c.id}`, tipo: "ciudad" as const, estado, ciudad: c.name, clases: clases(`c:${c.id}`, estado, [c]) }))];
   });
 }
+
+/* Porción C · Lo que se le enseña al dueño en el editor de un artículo: la tasa de cada clase en su ciudad (la de la ciudad; si no hay, la de su estado; null = sin tasa
+   todavía) y la de su ciudad para lo que no tiene clase. Solo para enseñarla: lo que se cobra lo da tasa_articulo (pruebas/e2e/impuesto-cobro.cjs compara las dos). */
+export async function tasasDelLugar(ciudad: string): Promise<{ clases: Record<string, number | null>; ciudad: number }> {
+  const r = await db().query<{ clase: ClaseConTasa; tasa: number }>(
+    `select distinct on (t.tax_class) t.tax_class as clase, t.rate_pct::float8 as tasa
+       from tax_class_rules t join cities c on c.id = $1::text and (t.city_id = c.id or t.state = c.state)
+      where t.effective_from <= now() order by t.tax_class, (t.city_id is not null) desc, t.effective_from desc, t.id desc`, [ciudad]);
+  const c = await db().query<{ pct: number }>(`select round(tax_rate * 100, 3)::float8 as pct from cities where id = $1::text`, [ciudad]);
+  return { clases: { exento: 0, ...Object.fromEntries(CLASES_CON_TASA.map((k) => [k, r.rows.find((x) => x.clase === k)?.tasa ?? null])) }, ciudad: c.rows[0]!.pct };
+}

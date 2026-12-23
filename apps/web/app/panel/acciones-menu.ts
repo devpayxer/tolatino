@@ -145,6 +145,10 @@ export async function platoGuardar(negocio: string, itemId: string, entra: Plato
     }
     // Lo que fija su sugerido no se baja (la base, items_de_su_plantilla, lo corrige igual).
     edad = Math.max(edad, prev?.t_edad ?? 0); tienda = tienda || (prev?.t_tienda ?? false) || edad > 0; ebt = ebt && edad === 0;
+    // Porción C · Con la categoría encendida, lo nuevo dice qué es antes de venderse, y a lo que ya lo dice no se le quita (volvería al impuesto de siempre). Lo guardado de antes
+    // sigue igual hasta que su dueño elija; lo que solo se compra en la tienda puede esperar hasta que deje de serlo. Lo de un sugerido sin clase no tiene tasa: no se vende.
+    if (clase === null && !tienda && !prev?.tpl && (nuevo || prev!.clase !== null || prev!.tienda) && (await catalogoOn(c, a.negocio.category_id)))
+      return no("Elige qué es, para el impuesto. Sin eso no se puede vender.", "Choose what it is, for tax. Without it, it cannot be sold.");
     // Regla 7 · Por qué se cobra: por libra lo que se pesa; lo demás conserva la suya (un plato por persona sigue por persona).
     const unit = sh ? (sh.k === "peso" ? "lb" : prev && prev.unit !== "lb" ? prev.unit : "u") : prev?.unit ?? "u";
     const grp = [...new Set((Array.isArray(p?.grp) ? p.grp : []).filter((x) => ID.test(String(x))))];

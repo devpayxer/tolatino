@@ -261,6 +261,14 @@ const pedidosDe = async (u) => Number((await q1(`select count(*)::int as n from 
     const rm = await MER.crearPedidoMercado(U2, { negocio: NM, clave: km, lineas: [{ item: CARNE, q: 2, o: null }], modo: 'pickup', sub: 'call', dia: 'man', hora: horaM, pago: { tipo: 'tarjeta', pm: PM4 }, regla }, 'pruebas');
     const om = await q1(`select id::text, number, margin_rule_id::text as regla, details from operations where user_id = $1::uuid and client_key = $2`, [U2, km]);
     ok(rm.ok && om, `el pedido del mercado: 2 lb de carne con tarjeta (${om?.number ?? rm.msg?.es})`);
+    // Porción C (regla 13b) · El monto cambió con la verificación del banco pendiente: la pantalla manda otra clave y la anterior, y lo del intento viejo se suelta.
+    const P8 = tarjeta(VEC2, '3184'), pideM = (clave, x) => MER.crearPedidoMercado(U2, { negocio: NM, clave, lineas: [{ item: CARNE, q: 2, o: null }], modo: 'pickup', sub: 'call', dia: 'man', hora: horaM, pago: { tipo: 'tarjeta', pm: P8 }, regla, ...x }, 'pruebas');
+    const kv1 = crypto.randomUUID(), kv2 = crypto.randomUUID(), rv1 = await pideM(kv1, {}), accion = async (k) => (await q1(`select status from payment_actions where user_id = $1::uuid and left(base_idem, 41) = $2 order by created_at desc limit 1`, [U2, `ord-${k}-`]))?.status;
+    ok(!rv1.ok && rv1.verificar?.pi && await accion(kv1) === 'pendiente', 'mercado con la tarjeta ·· 3184: el banco pide confirmar', rv1);
+    await q(`update items set price_cents = 600 where id = $1::bigint`, [CARNE]);
+    const rv2 = await pideM(kv2, { anterior: kv1 });
+    ok(!rv2.ok && rv2.verificar?.pi && rv2.verificar.pi !== rv1.verificar?.pi && await accion(kv1) === 'soltada' && await accion(kv2) === 'pendiente', '…con otro monto y otra clave: la verificación vieja se suelta y el banco pide la nueva', { rv2, v: await accion(kv1) });
+    await q(`update items set price_cents = 500 where id = $1::bigint`, [CARNE]);
     if (om) {
       const hold = Number(om.details.hold_est_cents);
       // El mercado lo pesa con el camino real (pesarLinea, con la foto de la balanza): 3 lb de las 2 pedidas; pide el OK por lo de más.

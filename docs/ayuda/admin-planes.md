@@ -57,7 +57,7 @@ programadas, con quién y por qué. **Programar cambio** (permiso aprobar): elig
 Más abajo, en la misma pestaña: la tasa de cada clase —ropa y calzado, comida preparada, comida para la casa, bebidas azucaradas y productos en
 general— por **estado** o por **ciudad**. Eliges el lugar y salen sus clases: la vigente, las programadas y las que faltan. **Poner tasa** o
 **Programar cambio** (permiso aprobar) pide la tasa (0 a 20 %, hasta tres decimales: 8.875), desde cuándo y el motivo. Si pegas en el motivo la
-dirección web de la fuente oficial, queda guardada con la regla. Lo exento es siempre 0 y no lleva regla.
+dirección web de la fuente oficial, queda guardada con la regla y se abre con **Ver la fuente**. Lo exento es siempre 0 y no lleva regla.
 
 | Caso | Qué pasa |
 |---|---|
@@ -66,6 +66,8 @@ dirección web de la fuente oficial, queda guardada con la regla. Lo exento es s
 | No hay ni una ni otra | Sale **FALTA** y un aviso arriba: lo que lleve esa clase no tiene tasa ahí y no se vende hasta ponerla. Nunca se supone una. |
 | Un artículo sin clase (los de siempre) | Sigue como hasta ahora: exento, o la tasa de su ciudad. |
 | Un plato o producto sugerido con la clase en duda | No tiene tasa hasta que se decida su clase. |
+| Algo sin tasa en la app | Sale en la página con su precio, sin botón de compra. Si ya estaba en un pedido, no deja enviarlo y dice cuál quitar. Tampoco se aparta, se encarga ni se ofrece como sustituto. |
+| La tasa cambia mientras alguien está pagando | No se cobra: se le dice que el precio cambió, con el nuevo, y vuelve a enviar. |
 | Programar una regla para más adelante | Sale **PROGRAMADA**; hasta esa fecha vale la vigente. Entra a medianoche de ese lugar. |
 | Quitar la regla de una ciudad | No se quita: se programa otra con la misma tasa del estado. |
 | Tu rol es de una o varias ciudades | Pones la de tus ciudades. La de un estado la pone alguien con todas. |

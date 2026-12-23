@@ -207,6 +207,7 @@ const CATS = ['NEG-FOOD', 'NEG-MERC', 'NEG-TIENDA'], SUB = { F: 'NEG-FOOD-09', M
       await entrar(F, 'menu', 'Bandeja de prueba');
       await p.getByText('QUÉ ES, PARA EL IMPUESTO', { exact: true }).first().waitFor({ timeout: 15000 });
       const tx = await p.locator('body').innerText();
+      ok(!(await p.getByText('IMPUESTO', { exact: true }).count()) && /Comida lista para comer · \d+(\.\d+)? %/.test(tx), `${n}: un solo selector de impuesto, con la tasa de su ciudad`);
       ok(/por persona/i.test(tx) && /Para acompañar/i.test(tx), `${n}: el editor dice «por persona» y ofrece las opciones que faltan`); await foto(p, `${n}-1-plato`);
       await entrar(TI, 'productos', 'Mameluco de prueba'); await p.getByText('QUÉ ES, PARA EL IMPUESTO', { exact: true }).first().waitFor({ timeout: 15000 }); await foto(p, `${n}-2-tallas`);
       await entrar(M, 'productos', 'Cigarros de prueba'); await p.getByText('QUÉ ES, PARA EL IMPUESTO', { exact: true }).first().waitFor({ timeout: 15000 }); await foto(p, `${n}-3-tabaco`);
