@@ -1443,7 +1443,7 @@ export type CobrosPanel = {
   cobros: { num: string; tipo: string; quien: string; monto: number; comision: number; servicio: number; devuelto: number; estado: string; at: string; tarjeta: string | null; disputa: string | null }[];
   tasa: number;
   /* IV (POR-7) · La comisión de cada cosa que ESTE negocio cobra (lib/cobro-panel.ts); la pone la página del panel. */
-  tasas?: import("./cobro-panel").TasaCobro[];
+  tasas?: Array<import("./cobro-panel").TasaCobro>;
   /* 6e · Los pagos de eventos por fecha (lib/evt-liquidacion.ts); los pone la página del panel. */
   eventos?: import("./evt-liquidacion").LiqPanel;
   /* Encargo «paga» (BI) · La línea propia de los viajes de repartidores independientes que el negocio cubre (lib/reparto-paga.ts › viajesDeLaSemana): se

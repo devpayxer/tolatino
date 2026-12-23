@@ -2,6 +2,8 @@
 -- verdad en cualquier categoría (los depósitos que esperaban la cuenta empiezan a regir). Solo el texto; su llave, su grupo y su SMS no cambian.
 -- El filtro «pide depósito» (derivado, nunca se edita a mano) sale solo del negocio que de verdad lo cobra: filtros_derivados mira la cuenta también en
 -- Belleza, Auto, Hogar y Fiestas; el disparador de stripe_accounts (0479) ya lo recalcula al conectarla o perderla. Lo demás de la función, igual que en 0479.
+-- compatible: filtros_derivados conserva su firma y sus permisos y solo quita una etiqueta derivada del buscador; la app anterior la llama igual. Lo demás es un texto de
+-- aviso y un disparador nuevo que marca una fecha para rehacer la tarjeta (el barrido de siempre la rehace).
 begin;
 update notif_templates
    set body = '{"es": "Tu cuenta de cobros está lista. Los depósitos que esperaban por ella ya se piden a tus clientes.", "en": "Your payout account is ready. Deposits that were waiting for it are now asked from your clients."}'::jsonb
@@ -70,6 +72,19 @@ begin
   return fv || array(select p from unnest(pone) p where not (p = any(fv)));
 end
 $$;
+revoke execute on function filtros_derivados(businesses) from public;
+grant execute on function filtros_derivados(businesses) to tolatino_app;
+-- La tarjeta del buscador de Deporte también dice el depósito: al activarse o perderse la cuenta se rehace en el siguiente minuto (barrido.deporte), no al otro día.
+create or replace function cuenta_rehace_tarjeta() returns trigger language plpgsql security definer set search_path = public, pg_temp as $$
+begin
+  if tg_op = 'UPDATE' and new.charges_enabled is not distinct from old.charges_enabled then return null; end if;
+  update insc_settings set derived_on = null where business_id = new.business_id;
+  return null;
+end
+$$;
+revoke execute on function cuenta_rehace_tarjeta() from public;
+drop trigger if exists cuenta_rehace_tarjeta on stripe_accounts;
+create trigger cuenta_rehace_tarjeta after insert or update of charges_enabled on stripe_accounts for each row execute function cuenta_rehace_tarjeta();
 -- Se recalculan solo los que cambian, y solo las categorías tocadas (la etiqueta es derivada: ningún dato que puso el dueño cambia).
 update businesses b set filter_values = b.filter_values
  where b.category_id in ('NEG-BELL', 'NEG-AUTO', 'NEG-HOGAR', 'NEG-FIESTA') and b.filter_values is distinct from filtros_derivados(b);

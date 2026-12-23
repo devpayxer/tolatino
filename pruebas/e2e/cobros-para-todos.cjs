@@ -5,14 +5,15 @@
 // Uso: node pruebas/e2e/cobros-para-todos.cjs [barberia|guarderia|tienda|semilla]. Capturas solo con PRUEBAS_CAPTURAS=<carpeta>.
 const ENT = require('../lib/entorno.cjs'), fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
-const N = require('../lib/negocio-nuevo.cjs'), { hastaD1 } = require('../lib/alta-hasta-d1.cjs');
+const N = require('../lib/negocio-nuevo.cjs'), { hastaD1 } = require('../lib/alta-hasta-d1.cjs'), { detalleOPagina } = require('../lib/detalle.cjs');
 const B = ENT.B, FP = ENT.rec('fotos') + '/', CAP = process.env.PRUEBAS_CAPTURAS || '', sql = N.sql;
 if (CAP) fs.mkdirSync(CAP, { recursive: true });
 const TEL = { viewport: { width: 393, height: 852 }, deviceScaleFactor: CAP ? 2 : 1, isMobile: true, hasTouch: true }, PC = { viewport: { width: 1440, height: 900 }, deviceScaleFactor: CAP ? 2 : 1 };
 const D1 = '[data-screen-label^="ONB-NEG-D1"]', E1 = '[data-screen-label^="ONB-NEG-E1"]';
 const vis = async (l) => { const n = await l.count(); for (let i = 0; i < n; i++) if (await l.nth(i).isVisible()) return l.nth(i); return null; };
 const clic = async (l) => { for (let i = 0; i < 40; i++) { const x = await vis(l); if (x) return x.click(); await new Promise((r) => setTimeout(r, 250)); } throw new Error('no visible: ' + l + ' · la página dice: ' + (await l.page().locator('body').innerText()).replace(/\s+/g, ' ').slice(0, 900)); };
-const espera = async (f, m, ms = 12000) => { for (const t = Date.now(); Date.now() - t < ms;) { if (await f()) return; await new Promise((r) => setTimeout(r, 250)); } throw new Error('no pasó: ' + m); };
+/* Espera y, si no pasa, la prueba cae ahí mismo con su nombre. */
+const pasa = async (f, m, ms = 12000) => { for (const t = Date.now(); Date.now() - t < ms;) { if (await f()) return; await new Promise((r) => setTimeout(r, 250)); } throw new Error('no pasó: ' + m); };
 const texto = async (p) => (await p.locator('body').innerText()).replace(/\s+/g, ' ');
 
 function caso(nombre) {
@@ -52,8 +53,8 @@ async function tarjeta(p, sitio) {
 async function enElLibro(C, due, id, num, monto, comision, nombre) {
   const r = () => sql(`select p.business_id || '|' || p.amount_cents || '|' || p.fee_cents || '|' || p.status from payments p join operations o on o.id = p.operation_id where o.number = '${num}'`);
   C.ok(r() === `${id}|${monto}|${comision}|held`, `${num}: $${monto / 100} retenidos para su negocio, comisión $${comision / 100}`);
-  await due.goto(`${B}/panel/${id}/hoy?det=${num[0] === 'I' ? 'insc' : 'cita'}:${num}`); await clic(due.getByRole('button', { name: /^(Confirmar|Aceptar)/ }));
-  await espera(() => /\|captured$/.test(r()), `${num} no se cobró al confirmar · ${r()}`); C.ok(true, 'al confirmar, se cobra');
+  await due.goto(`${B}/panel/${id}/hoy?det=${num[0] === 'I' ? 'insc' : 'cita'}:${num}`); await clic(detalleOPagina(due).getByRole('button', { name: /^(Confirmar|Aceptar)/ }));
+  await pasa(() => /\|captured$/.test(r()), `${num} no se cobró al confirmar · ${r()}`); C.ok(true, 'al confirmar, se cobra');
   await due.goto(`${B}/panel/${id}/cobros`); await due.getByText('ÚLTIMOS COBROS CON TARJETA').first().waitFor(); const t = await texto(due);
   C.ok(t.includes(`${nombre} ${num}`) && !/Pedido #/.test(t), `Cobros lo llama «${nombre} ${num}», no «Pedido»`); await C.foto(due, '8-cobros-con-el-pago');
   await clic(due.getByText(`${nombre} ${num}`, { exact: false })); await due.waitForURL(new RegExp(`det=[a-z]+(:|%3A)${num}`)); C.ok(true, 'y abre su detalle');
@@ -66,7 +67,7 @@ const CASOS = {
     await p.goto(`${B}/panel/${id}/hoy`); await p.getByText('Conecta tu cuenta de cobro').first().waitFor(); C.ok(true, 'Hoy lo tiene en «Lo que falta»'); await C.foto(p, '2-hoy');
     await p.goto(`${B}/panel/${id}/vendes/citas`); await p.getByText('DEPÓSITO AL PEDIR LA CITA').first().waitFor(); await clic(p.getByText('$10', { exact: true }));
     await p.getByText(/Esperando tu cuenta de cobro/).first().waitFor(); await C.foto(p, '3-deposito-en-espera');
-    await p.getByRole('button', { name: 'Guardar' }).last().click(); await espera(() => sql(`select deposit_cents from booking_policies where business_id = '${id}'`) === '1000', 'el depósito no se guardó');
+    await p.getByRole('button', { name: 'Guardar' }).last().click(); await pasa(() => sql(`select deposit_cents from booking_policies where business_id = '${id}'`) === '1000', 'el depósito no se guardó');
     C.ok(true, 'el depósito de $10 se guarda y dice que espera la cuenta');
     C.ok(sql(`select 'deposit' = any(filter_values) from businesses where id = '${id}'`) === 'f', 'el filtro «pide depósito» no lo saca');
     const cli = await C.pagina(br, TEL), tc = N.telLibre(); await N.entrarComo(cli, tc, { nombre: 'Marisol' });
@@ -84,7 +85,7 @@ const CASOS = {
     C.ok(sql(`select 'deposit' = any(filter_values) from businesses where id = '${id}'`) === 't', 'el filtro «pide depósito» ya lo saca, solo');
     // Otra escritura del dueño, ya con la cuenta: el filtro se queda (lo recalcula la base con la sesión de la app, que no lee cuentas ajenas).
     await p.goto(`${B}/panel/${id}/vendes/citas`); await p.getByText('DEPÓSITO AL PEDIR LA CITA').first().waitFor(); C.ok(!(await texto(p)).includes('Esperando tu cuenta de cobro'), 'el panel ya no dice que espera');
-    await clic(p.getByText('$20', { exact: true })); await p.getByRole('button', { name: 'Guardar' }).last().click(); await espera(() => sql(`select deposit_cents from booking_policies where business_id = '${id}'`) === '2000', 'no guardó $20');
+    await clic(p.getByText('$20', { exact: true })); await p.getByRole('button', { name: 'Guardar' }).last().click(); await pasa(() => sql(`select deposit_cents from booking_policies where business_id = '${id}'`) === '2000', 'no guardó $20');
     C.ok(sql(`select 'deposit' = any(filter_values) from businesses where id = '${id}'`) === 't', 'al cambiarlo a $20 sigue saliendo en «pide depósito»');
     b = await horas(); C.ok(!!(await vis(cli.getByText('HOY SE RETIENE'))), 'con la cuenta, el depósito rige solo'); await tarjeta(cli, 'Booking · método de pago'); await C.foto(cli, '7-reserva');
     await cli.locator('[data-screen-label="Booking · barra"]').getByRole('button', { name: 'Enviar solicitud' }).click(); await cli.waitForURL(/\/cita\/C-\d+/, { timeout: 15000 });
@@ -97,9 +98,9 @@ const CASOS = {
     C.ok((await texto(p)).includes('Conecta tu cuenta de cobro'), 'al publicar, «Lo que sigue» pide conectar la cuenta'); await C.foto(p, '1-publicada');
     await p.goto(`${B}/panel/${id}/vendes/servicios?det=svc:new`); await p.getByLabel('NOMBRE', { exact: true }).first().fill('Campamento de verano'); await clic(p.getByText('Temporada o sesión', { exact: true }));
     await p.getByLabel(/^PRECIO/).first().fill('200'); await p.getByLabel(/INSCRIPCIÓN · APARTA EL CUPO/).fill('50'); await p.getByText(/Esperando tu cuenta de cobro/).first().waitFor(); await C.foto(p, '3-inscripcion-en-espera');
-    await p.getByRole('button', { name: /^(Agregar|Guardar)$/ }).last().click(); await espera(() => sql(`select deposit_cents from items where business_id = '${id}' and svc_kind = 'curso' and removed_at is null`) === '5000', 'el servicio no se guardó');
+    await p.getByRole('button', { name: /^(Agregar|Guardar)$/ }).last().click(); await pasa(() => sql(`select deposit_cents from items where business_id = '${id}' and svc_kind = 'curso' and removed_at is null`) === '5000', 'el servicio no se guardó');
     const item = sql(`select id from items where business_id = '${id}' and svc_kind = 'curso' and removed_at is null`); C.ok(true, 'la inscripción de $50 se guarda y dice que espera la cuenta');
-    await p.goto(`${B}/panel/${id}/vendes/herramienta`); await clic(p.getByRole('button', { name: 'Abrir un grupo' })); await clic(p.getByRole('button', { name: 'Abrir el grupo' })); await espera(() => sql(`select count(*) from class_groups where item_id = ${item}`) === '1', 'el grupo no se abrió');
+    await p.goto(`${B}/panel/${id}/vendes/herramienta`); await clic(p.getByRole('button', { name: 'Abrir un grupo' })); await clic(p.getByRole('button', { name: 'Abrir el grupo' })); await pasa(() => sql(`select count(*) from class_groups where item_id = ${item}`) === '1', 'el grupo no se abrió');
     const cli = await C.pagina(br, TEL); await N.entrarComo(cli, N.telLibre(), { nombre: 'Marisol' });
     await cli.goto(`${B}/n/${id}/inscribirme?svc=${item}`); await cli.waitForURL(/tab=svc/, { timeout: 15000 }); C.ok(true, 'con la licencia por verificar no se inscribe por la app: lo manda a su página');
     // El equipo verifica su licencia (sin eso nadie se inscribe: lo prueba alta-respuestas).
@@ -120,7 +121,7 @@ const CASOS = {
     const C = caso('tienda'), p = await C.pagina(br, TEL), tel = N.telLibre(), id = await alta(p, tel, 'Tiendas', 'Ropa de mujer', `Tienda Cobros ${tel.slice(-4)}`, 40);
     await conectar(C, p, id); const on = () => sql(`select coalesce((select pay_card from delivery_settings where business_id = '${id}'), false)`);
     C.ok(on() === 'f', 'conectar no enciende la tarjeta sola'); await p.goto(`${B}/panel/${id}/hoy`); await p.getByText('Enciende la tarjeta').first().waitFor(); C.ok(true, 'Hoy le dice que falta encenderla');
-    await p.goto(`${B}/panel/${id}/cobros`); await clic(p.getByRole('switch', { name: 'Tarjeta en la app' })); await espera(() => on() === 't', 'la tarjeta no se encendió'); C.ok(true, 'la enciende en Cobros'); await C.foto(p, '6-tarjeta');
+    await p.goto(`${B}/panel/${id}/cobros`); await clic(p.getByRole('switch', { name: 'Tarjeta en la app' })); await pasa(() => on() === 't', 'la tarjeta no se encendió'); C.ok(true, 'la enciende en Cobros'); await C.foto(p, '6-tarjeta');
     C.ok(sql(`select after->>'tarjeta' from audit_entries where action = 'cobros.tarjeta' and target_id = '${id}' order by id desc limit 1`) === 'Sí', 'y queda en la auditoría');
     C.ok(!C.err.length, 'sin errores en la pantalla' + (C.err.length ? ': ' + C.err[0] : ''));
   },

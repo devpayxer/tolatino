@@ -17,7 +17,8 @@ export const esCuidado = (k: KindNinos) => k === "guard" || k === "casa";
 export const BANDAS_GUARD: { min: number; max: number; label: Bi }[] = [{ min: 2, max: 2, label: { es: "2 años", en: "Age 2" } }, { min: 3, max: 3, label: { es: "3 años", en: "Age 3" } }, { min: 4, max: 5, label: { es: "4 y 5 años", en: "Ages 4 and 5" } }];
 export const LINEA_NINOS: Bi = { es: "Toda guardería muestra su licencia del estado; si no la tiene, se dice.", en: "Every daycare shows its state license; if it has none, we say so." };
 
-export type LicNinos = { estado: "valid" | "review" | "expired" | "none"; numero: string | null; vence: string | null };
+/* `tramite`: el dueño dijo en el alta que su licencia está en trámite (insc_settings.license_pending). Es texto: para recibir por la app solo cuenta «valid». */
+export type LicNinos = { tramite?: boolean; estado: "valid" | "review" | "expired" | "none"; numero: string | null; vence: string | null };
 export type BandaH = { id: string; label: Bi; min: number; max: number; libres: number };
 export type HerrNinos = {
   kind: KindNinos; forzado: boolean; cuidado: boolean; edad: [number, number] | null; lic: LicNinos;
@@ -46,6 +47,6 @@ export function resumenNinos(h: HerrNinos, es: boolean) {
     h.semana ? (es ? `${usdN0(h.semana)} la semana` : `${usdN0(h.semana)} a week`) : "", h.noche ? (es ? "turno de noche" : "night shift") : ""].filter(Boolean).join(" · ");
 }
 export function licTexto(l: LicNinos, es: boolean) {
-  return l.estado === "valid" ? (es ? "Licencia del DHS verificada" : "DHS license verified") : l.estado === "review" ? (es ? "Licencia en trámite" : "License in process")
-    : l.estado === "expired" ? (es ? "Licencia vencida" : "License expired") : (es ? "No tiene licencia del estado" : "No state license");
+  return l.estado === "valid" ? (es ? "Licencia del DHS verificada" : "DHS license verified") : l.estado === "review" ? (es ? "Licencia por verificar" : "License to be verified")
+    : l.estado === "expired" ? (es ? "Licencia vencida" : "License expired") : l.tramite ? (es ? "Licencia en trámite" : "License in process") : (es ? "No tiene licencia del estado" : "No state license");
 }
