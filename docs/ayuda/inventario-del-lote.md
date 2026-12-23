@@ -37,7 +37,7 @@ semanas) y la tasa que resulta.
   cargo baja al tope y tus totales se recalculan; queda en la auditoría.
 - **VIN**: si el dígito verificador no cuadra, no se guarda y la app te dice que lo revises letra por letra. Si la letra 10 dice otro año,
   tampoco. Los botes, los carritos de golf y los de antes de 1981 pueden ir sin VIN. Un VIN no se repite en tu inventario.
-- **Título salvage**: siempre dice «Título salvage: no se maneja en la calle hasta pasar la inspección de PA.» y queda como «no va por la calle».
+- **Título salvage**: siempre dice «Título salvage: no se maneja en la calle hasta pasar la inspección del estado.» y queda como «no va por la calle».
 - **La garantía** que marques tiene que ser la misma de la **Buyers Guide** de la ventana del carro. La garantía del dealer de la herramienta
   se pone en cada carro que no trae la de fábrica o la certificada.
 - **El pago de ejemplo** solo sale con tasa (APR), meses y enganche juntos, sobre el total en la puerta menos el enganche, y dice «estimado,
@@ -103,7 +103,7 @@ and the resulting rate.
 - **VIN**: if the check digit does not add up, it is not saved and the app tells you to check it character by character. If the 10th character
   says a different year, it is not saved either. Boats, golf carts and vehicles from before 1981 can go without a VIN. A VIN is not repeated in
   your inventory.
-- **Salvage title**: it always says "Salvage title: not driven on the road until it passes the PA inspection," and it is marked "not street
+- **Salvage title**: it always says "Salvage title: not driven on the road until it passes state inspection," and it is marked "not street
   legal."
 - **The warranty** you mark has to be the same as the **Buyers Guide** on the car's window. The dealer warranty from the tool is applied to each
   car that does not come with the factory or certified one.

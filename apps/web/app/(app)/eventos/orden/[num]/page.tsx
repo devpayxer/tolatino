@@ -6,6 +6,7 @@ import { MomentoAvisos } from "@/app/_cascara/HojaPermiso";
 import { idioma } from "@/lib/idioma";
 import { Orden } from "./Orden";
 import { FranjaSeFue } from "@/app/(app)/FranjaSeFue";
+import { cancelaBoletos } from "@/lib/puede-cancelar";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Tu orden · To'Latino", robots: { index: false } };
@@ -19,5 +20,5 @@ export default async function Page({ params }: { params: Promise<{ num: string }
   // 6e · Cancelado por el organizador, cambió de fecha (y la elección) y sus avisos.
   const cambio = await (await import("@/lib/evt-cambios")).cambioOrden(u.id, o.numero);
   // 8c · El primer boleto: el momento útil para ofrecer los avisos (cambios del evento, recordatorios).
-  return <><Orden franja={<FranjaSeFue persona={u.id} numero={o.numero} es={lang === "es"} />} o={o} es={lang === "es"} cambio={cambio} /><MomentoAvisos es={lang === "es"} /></>;
+  return <><Orden franja={<FranjaSeFue persona={u.id} numero={o.numero} cancela={cancelaBoletos(o)} es={lang === "es"} />} o={o} es={lang === "es"} cambio={cambio} /><MomentoAvisos es={lang === "es"} /></>;
 }

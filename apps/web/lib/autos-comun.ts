@@ -69,7 +69,7 @@ export function lineaAutos(k: KindAutos, pro: boolean): Bi {
     : k === "broker" && !pro ? LINEA_BROKER : k === "mayor" ? LINEA_MAYOR : LINEA_AUTOS;
 }
 /* Un título salvage dice SIEMPRE esto (faq L55; guardián totalEnLaPuerta/salvage): en el panel, la ficha, la hoja y la revisión. */
-export const SALVAGE: Bi = { es: "Título salvage: no se maneja en la calle hasta pasar la inspección de PA.", en: "Salvage title: it cannot be driven on the street until it passes PA inspection." };
+export const SALVAGE: Bi = { es: "Título salvage: no se maneja en la calle hasta pasar la inspección del estado.", en: "Salvage title: it cannot be driven on the street until it passes state inspection." };
 export const RECONSTRUIDO: Bi = { es: "Título reconstruido: ya pasó la inspección del estado y se puede manejar.", en: "Rebuilt title: it passed state inspection and can be driven." };
 /* La garantía extendida y el GAP (L37–38, faq L60): siempre «No es obligatoria». */
 export const NO_OBLIGATORIA: Bi = { es: "La garantía extendida y el GAP no son obligatorios: nadie te los puede exigir para darte el préstamo.", en: "Extended warranty and GAP are not required: no one can make you buy them to get the loan." };

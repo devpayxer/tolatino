@@ -11,7 +11,7 @@ const casos = [
   [F, '    if ((await db().query<{ v: boolean }>(`select negocio_se_fue($1::text) as v`, [x.b])).rows[0]?.v !== true) return;\n', '', 'se vuelve a mirar si el negocio ya volvió'],
   [M, '"es":"{negocio} no está recibiendo nada nuevo por ahora.', '"es":"{negocio} está suspendido por ahora.', 'el aviso no dice el motivo'],
   [F, '{ negocio: x.nombre }, {', '{ negocio: x.nombre, porque: x.kind }, {', 'solo le llega el nombre del negocio'],
-  [U, 'aquí puedes cancelarlo.`', 'aquí puedes cancelarlo. Lo suspendimos.`', 'la franja no dice el motivo'],
+  [U, 'E2("Si prefieres no esperar, puedes pedir ayuda."', 'E2("Lo suspendimos. Puedes pedir ayuda."', 'la franja no dice el motivo'],
   [A + 'pre/[num]/Solicitud.tsx', 'E2("No se cobró nada. Puedes mandárselo a otro negocio.", ', 'E2("Lo suspendimos. Puedes mandárselo a otro negocio.", ', 'la solicitud no dice el motivo'],
   [F, '    avisados++;', '    await db().query(`update operations set status = \'cancelled\' where number = $1`, [x.numero]);\n    avisados++;', 'no cancela, no cobra'],
   [L + 'rentas.ts', "from rentals where status = 'held') z where negocio_se_fue(z.id))", "from rentals where status = 'held') z where true)", 'solo si el negocio se fue'],

@@ -12,14 +12,16 @@ type N = "InfoCard" | "Icon" | "Button";
 const { InfoCard, Icon, Button } = UI as unknown as Record<N, ComponentType<any>>;
 const TXT = "text-pretty text-[13.5px] font-medium leading-[1.5] text-ink";
 
-export function AvisoSeFue({ negocio, aceptado, es }: { negocio: string; aceptado: boolean; es: boolean }) {
+export function AvisoSeFue({ negocio, aceptado, cancela, es }: { negocio: string; aceptado: boolean; cancela: boolean; es: boolean }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   return (
     <div data-negocio-se-fue="franja" role="note">
       <InfoCard label={E2("SOBRE ESTE NEGOCIO", "ABOUT THIS BUSINESS")}>
         <div className={TXT}>{aceptado
-          ? E2(`${negocio} no está recibiendo nada nuevo por ahora. Lo que ya te aceptó sigue igual. Si prefieres no esperar, aquí puedes cancelarlo o pedir ayuda.`, `${negocio} is not taking anything new right now. What it already accepted stays the same. If you would rather not wait, you can cancel it or ask for help here.`)
-          : E2(`${negocio} no está recibiendo nada nuevo por ahora y esto todavía no te lo ha aceptado. Si prefieres no esperar, aquí puedes cancelarlo.`, `${negocio} is not taking anything new right now and has not accepted this yet. If you would rather not wait, you can cancel it here.`)}</div>
+          ? E2(`${negocio} no está recibiendo nada nuevo por ahora. Lo que ya te aceptó sigue igual.`, `${negocio} is not taking anything new right now. What it already accepted stays the same.`)
+          : E2(`${negocio} no está recibiendo nada nuevo por ahora y esto todavía no te lo ha aceptado.`, `${negocio} is not taking anything new right now and has not accepted this yet.`)}{" "}{cancela
+          ? E2("Si prefieres no esperar, aquí puedes cancelarlo o pedir ayuda.", "If you would rather not wait, you can cancel it or ask for help here.")
+          : E2("Si prefieres no esperar, puedes pedir ayuda.", "If you would rather not wait, you can ask for help.")}</div>
       </InfoCard>
     </div>
   );

@@ -4,6 +4,7 @@
    PROPONEN UN CAMBIO (Aceptar · No me sirve) · NO PUDO · SIN RESPUESTA · CANCELADA («Ya se rentó» / «Ya se vendió» / «La cancelaste tú»).
    Pasos Enviada · Confirmada · Pasó. Acciones: Cómo llegar · Calendario · Mensaje · Cancelar (gratis, un toque). La dirección exacta de la
    propiedad solo llega confirmada (la manda el servidor). Nada se cobra. */
+import { cancelaVisita } from "@/lib/puede-cancelar";
 import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
@@ -72,7 +73,7 @@ export function VisEstado({ x, es, franja = null }: { franja?: ReactNode; x: Vis
     ...(prueba && x.licencia ? [[E2("LICENCIA", "LICENSE"), E2("La tienes vigente", "You have a valid one")] as [string, string]] : []),
     ...(x.trade ? [[E2("A CAMBIO", "TRADE-IN"), `${x.trade.year} ${x.trade.make} ${x.trade.model}${x.trade.miles != null ? ` · ${x.trade.miles.toLocaleString("en-US")} ${E2("millas", "miles")}` : ""}`] as [string, string]] : []),
     ...(x.nota ? [[E2("TU NOTA", "YOUR NOTE"), `«${x.nota}»`] as [string, string]] : [])];
-  const vivo = ["pending", "change_proposed", "confirmed"].includes(x.estado);
+  const vivo = cancelaVisita(x);
   const conf = x.estado === "confirmed";
   const llegar = () => { if (x.direccion) abrirComoLlegar({ dir: x.direccion }); };
   // «Calendario»: un .ics con la hora (hora local del negocio).

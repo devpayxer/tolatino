@@ -4,6 +4,7 @@
    lo que conviene recordar, Calendario · Compartir · Cómo llegar · Llamar, cambiar la solicitud y cancelar.
    9t · «No pudo» y «sin respuesta» (prototipo rvs.lost): horas con mesa ese día, «Otros restaurantes con mesa» (rvs.others) y «Avísame si se
    libera a esa hora» (rvs.wAsk / rvs.wOn); cuando se libera, «Se liberó una mesa» (rvs.hasOffer) con «Tomar la mesa» o «No, gracias». */
+import { cancelaReserva } from "@/lib/puede-cancelar";
 import { refrescar } from "@/lib/nativo/senal";
 import { compartir as compartirNativo } from "@/lib/nativo/compartir";
 import * as UI from "@tolatino/ui";
@@ -270,7 +271,7 @@ export function Estado({ r, otras, espera = { st: "no" }, otros = [], telefono, 
       {(cxd || lost || r.st === "done" || r.st === "nos") && <div className="flex"><Button variant="primary" icon="calendar" block onClick={() => tab(`&p=${r.p}`)}>{E2("Reservar otra vez", "Book again")}</Button></div>}
       {!cxd && !ok && llamar && <div className="flex"><Button variant="secondary" icon="phone" block onClick={llamar}>{`${E2("Llamar a ", "Call ")}${n}`}</Button></div>}
       {!cxd && <div className="flex"><Button variant="secondary" icon="chat" block onClick={() => router.push(`/cuenta/mensajes/${r.negocio.id}?op=${encodeURIComponent(r.numero)}`)}>{E2("Escribir al negocio", "Message the business")}</Button></div>}
-      {(ok || pend) && (
+      {cancelaReserva(r) && (
         <div className="flex flex-wrap items-center justify-center gap-[22px] py-1">
           {(pend || (ok && !r.chg && r.minutosFaltan > 0)) && <button type="button" onClick={() => tab(`&editar=${r.numero}&p=${r.p}&d=${Math.max(0, r.dia)}&h=${r.h}`)} className="inline-flex min-h-11 items-center text-[13px] font-bold text-action">{pend ? E2("Cambiar solicitud", "Change request") : E2("Cambiar reservación", "Change reservation")}</button>}
           <button type="button" onClick={() => { setWhy(""); setCx(true); }} className="text-[13px] font-bold text-danger">{pend ? E2("Cancelar solicitud", "Cancel request") : E2("Cancelar reservación", "Cancel reservation")}</button>

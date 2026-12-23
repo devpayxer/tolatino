@@ -7,6 +7,7 @@ import { viajeVista } from "@/lib/viajes";
 import { ViajeEstado } from "./ViajeEstado";
 import { llave } from "@/lib/llaves-proveedores";
 import { FranjaSeFue } from "@/app/(app)/FranjaSeFue";
+import { cancelaViaje } from "@/lib/puede-cancelar";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Tu viaje · To'Latino" };
@@ -20,5 +21,5 @@ export default async function Page({ params }: { params: Promise<{ num: string }
   // La mudanza con su precio cerrado: la tarjeta para aceptarlo.
   const modo = await modoDeOperacion(num); // 9 dic (modo por cuenta) · el de la cuenta del negocio
   const pago = x.k === "cotiza" && x.precio?.st === "sent" && modo !== "apagado" ? { modo, pk: await llave("STRIPE_PUBLISHABLE_KEY"), tarjetas: await misTarjetas(u.id, modo) } : null;
-  return <ViajeEstado franja={<FranjaSeFue persona={u.id} numero={num} es={lang === "es"} />} x={x} es={lang === "es"} pago={pago} />;
+  return <ViajeEstado franja={<FranjaSeFue persona={u.id} numero={num} cancela={cancelaViaje(x)} es={lang === "es"} />} x={x} es={lang === "es"} pago={pago} />;
 }

@@ -31,14 +31,16 @@ const DELATA = /fraude|fraud|suspen|sanci|sanction|clos|cerr|motivo|reason|borr|
   };
   const q = async (t, p) => (await A.query(t, p)).rows, v1 = async (t, p) => (await q(t, p))[0];
   const PA = proceso(A), PB = proceso(B), SF = PA('apps/web/lib/negocio-se-fue.ts'), SFB = PB('apps/web/lib/negocio-se-fue.ts');
+  // Como en el barrido (lib/barrido.ts): primero se cierra la renta que nadie recogió y después sale el aviso.
+  const barrer = async (P, S) => { await P('apps/web/lib/rentas.ts').barrerNoRecogidas(); await S.barrerNegociosIdos(); };
   try {
     S = await A.connect(); await S.query('set session_replication_role = replica');
     const { telNuevo } = require('../lib/telefono-libre.cjs');
     const persona = async (nom) => { const u = (await v1(`insert into users (phone, first_name, last_name, home_city_id, phone_verified_at, is_test) values ($1, $2, 'Prueba', 'hzl', now(), true) returning id::text`, [await telNuevo(v1), nom])).id; personas.push(u); return u; };
     let k = 0;
-    const negocio = async (nom, { cat = 'NEG-HOGAR', st = 'active', dueno = null } = {}) => {
+    const negocio = async (nom, { cat = 'NEG-HOGAR', st = 'active', dueno = null, subs = [] } = {}) => {
       const b = `nsf-${RUN}-${++k}`; negocios.push(b);
-      await q(`insert into businesses (id, city_id, category_id, name, status, modules_on, owner_user_id) values ($1, 'hzl', $2, $3, $4, '{svc,citas}', $5::uuid)`, [b, cat, `${nom} ${RUN}`, st, dueno]);
+      await q(`insert into businesses (id, city_id, category_id, name, status, modules_on, owner_user_id, subcategory_ids) values ($1, 'hzl', $2, $3, $4, '{svc,citas}', $5::uuid, $6::text[])`, [b, cat, `${nom} ${RUN}`, st, dueno, subs]);
       if (dueno) await q(`insert into business_members (business_id, user_id, kind, display_name, status, panel_access) values ($1, $2::uuid, 'owner', 'Dueña', 'active', '{all}')`, [b, dueno]);
       return b;
     };
@@ -98,6 +100,19 @@ const DELATA = /fraude|fraud|suspen|sanci|sanction|clos|cerr|motivo|reason|borr|
     ok(!!(await SF.franjaSeFue(otra, de.tickets.numero)) && (await SF.franjaSeFue(ana, de.tickets.numero)) === null, 'en un boleto, también a quien lo lleva; a los demás, no');
     if (pasada) { const v = await op(n3, luis, 'tickets', { det: { event_date_id: pasada.id } }); ok((await SF.franjaSeFue(luis, v.numero)) === null, 'un boleto de una fecha que ya pasó: no'); }
 
+    console.log('La franja dice «cancelarlo» solo si esa pantalla deja cancelar');
+    const PC = PA('apps/web/lib/puede-cancelar.ts'), si = { puede: true }, no = { puede: false }, no1 = (L) => L.filter(([, r, e]) => r !== e).map(([m]) => m);
+    const mal = no1([['cita por contestar', PC.cancelaCita({ st: 'pend', cancelar: no }), true], ['cita confirmada', PC.cancelaCita({ st: 'ok', cancelar: si }), true], ['cita en camino o carro en el taller', PC.cancelaCita({ st: 'ok', cancelar: no }), false],
+      ['cita que ya se puede marcar como no llegó', PC.cancelaCita({ st: 'ok', cancelar: si, noLlego: si }), false], ['trámite empezado', PC.cancelaCita({ st: 'ok', cancelar: si, pro: {}, paso: 'hired' }), false], ['otra hora propuesta', PC.cancelaCita({ st: 'alt', cancelar: si }), false],
+      ['pedido sin aceptar', PC.cancelaPedido({ status: 'pending' }), true], ['pedido aceptado', PC.cancelaPedido({ status: 'confirmed' }), false], ['encargo a tiempo', PC.cancelaPedido({ status: 'confirmed', encargo: { cancela: si } }), true], ['encargo ya en preparación', PC.cancelaPedido({ status: 'confirmed', encargo: { cancela: no } }), false],
+      ['mercado sin aceptar', PC.cancelaMercado({ st: 'pending' }), true], ['mercado aceptado', PC.cancelaMercado({ st: 'confirmed' }), false], ['mesa confirmada', PC.cancelaReserva({ st: 'ok' }), true], ['ya en la mesa', PC.cancelaReserva({ st: 'in' }), false],
+      ['inscripción', PC.cancelaInsc({ estado: 'confirmed', detalle: null }), true], ['baja ya pedida', PC.cancelaInsc({ estado: 'confirmed', detalle: 'cancel_req' }), false], ['mesa de la noche', PC.cancelaNoche({ status: 'confirmed', k: 'mesa', inN: 0 }), true], ['ya entró por la lista', PC.cancelaNoche({ status: 'confirmed', k: 'lista', inN: 2 }), false],
+      ['fiesta', PC.cancelaFiesta({ status: 'confirmed', pasada: false }), true], ['fiesta que ya pasó', PC.cancelaFiesta({ status: 'confirmed', pasada: true }), false], ['viaje', PC.cancelaViaje({ status: 'confirmed', detalle: null }), true], ['viaje en camino', PC.cancelaViaje({ status: 'confirmed', detalle: 'camino' }), false],
+      ['visita', PC.cancelaVisita({ estado: 'confirmed' }), true], ['evento privado', PC.cancelaPrivado({ status: 'confirmed', pasada: false }), true], ['evento privado que ya pasó', PC.cancelaPrivado({ status: 'confirmed', pasada: true }), false],
+      ['boletos a tiempo', PC.cancelaBoletos({ estado: 'confirmed', ventanas: { cancelar: true }, boletos: [{ estado: 'valid', envio: null }] }), true], ['boletos fuera de plazo', PC.cancelaBoletos({ estado: 'confirmed', ventanas: { cancelar: false }, boletos: [{ estado: 'valid', envio: null }] }), false],
+      ['apartado', PC.cancelaApartado({ st: 'confirmed' }), true], ['envío que ya salió', PC.cancelaApartado({ st: 'confirmed', ship: true, etapa: 'on_the_way' }), false], ['plan ya pagado', PC.cancelaApartado({ st: 'confirmed', plan: { st: 'paid' } }), false]]);
+    ok(mal.length === 0, 'cada tipo, a tiempo y fuera de tiempo', mal);
+
     console.log('6 · Si vuelve');
     const n4 = await negocio('Vuelve Pronto'), rosa = await persona('Rosa'), c4 = await op(n4, rosa, 'appointment');
     await estado(n4, 'suspended'); let vio = false;
@@ -119,9 +134,9 @@ const DELATA = /fraude|fraud|suspen|sanci|sanction|clos|cerr|motivo|reason|borr|
       values ($1::bigint, $2, $3::uuid, 'hzl', $4::bigint, '{"es":"Taladro","en":"Drill"}', 2000, 1000, 1, 2000, current_date, current_date + 1, now() + interval '2 days', $5::text, 'pm_sim_visa_4242', case when $5::text = 'out' then now() end)`, [o.id, n6, u, it, st]); return o; };
     const eva = await persona('Eva'), ivan = await persona('Iván'), rh = await renta(eva, 'held'), ro = await renta(ivan, 'out');
     const rst = (o) => v1(`select r.status as r, o.status as o, (select stock_left from items where id = r.item_id) as s, (select count(*)::int from payments where operation_id = o.id) as p from rentals r join operations o on o.id = r.operation_id where o.id = $1::bigint`, [o.id]);
-    await SF.barrerNegociosIdos(); ok((await rst(rh)).r === 'held', 'con el negocio activo sigue apartada'); await estado(n6, 'suspended');
+    await barrer(PA, SF); ok((await rst(rh)).r === 'held', 'con el negocio activo sigue apartada'); await estado(n6, 'suspended');
     ok((await SF.franjaSeFue(eva, rh.numero)) === null, 'mientras se cierra no se le dice que sigue igual');
-    await Promise.all([SF.barrerNegociosIdos(), SFB.barrerNegociosIdos()]);
+    await Promise.all([barrer(PA, SF), barrer(PB, SFB)]);
     const h = await rst(rh), o = await rst(ro), e1 = await avisos(eva, 'renta_devuelta');
     ok(h.r === 'cancelled' && h.o === 'cancelled' && h.p === 0 && h.s === 4, 'la apartada se cierra sola, una vez, sin cobrar', h); ok(e1.length === 1 && (await avisos(eva)).length === 0, 'con su propio aviso y nada más', e1); await mirar('ese aviso', J(e1));
     ok(o.r === 'out' && o.o === 'confirmed' && (await avisos(ivan)).length === 1, 'la que ya se llevaron sigue, y le llega el aviso', o);
@@ -132,11 +147,15 @@ const DELATA = /fraude|fraud|suspen|sanci|sanction|clos|cerr|motivo|reason|borr|
       let i = 0; for (const [b, s, rep] of D) await S.query(`insert into request_targets (request_id, business_id, status, reply, answered_at, sort) values ($1::bigint, $2, $3, $4::jsonb, case when $4::jsonb is not null then now() end, $5)`, [r, b, s, rep ? J(rep) : null, i++]);
       return { id: r, numero };
     };
-    const paz = await persona('Paz'), n7 = await negocio('Techos'), pre = await sol(paz, 'pre', [[n7, 'sent']]), rng = await sol(paz, 'pre', [[n7, 'rng', { lo: 10000, hi: 20000 }]], 'answered'), pq = await sol(paz, 'pq', [[n7, 'sent'], [n2, 'sent']]), ven = await sol(paz, 'pre', [[n7, 'expired']], 'expired');
+    const paz = await persona('Paz'), n7 = await negocio('Tuberías', { subs: ['NEG-HOGAR-02'] }), n9 = await negocio('Sin Decir'), pre = await sol(paz, 'pre', [[n7, 'sent']]), rng = await sol(paz, 'pre', [[n7, 'rng', { lo: 10000, hi: 20000 }]], 'answered'), pq = await sol(paz, 'pq', [[n7, 'sent'], [n2, 'sent']]), ven = await sol(paz, 'pre', [[n7, 'expired']], 'expired');
     const fue = async (s) => (await SOL.solicitudVista(paz, s.numero)).destinos.map((d) => d.fue);
     ok(J([await fue(pre), await fue(rng), await fue(pq)]) === '[[false],[false],[false,false]]', 'con el negocio activo, como siempre'); await estado(n7, 'suspended');
     ok(J([await fue(pre), await fue(rng), await fue(pq), await fue(ven)]) === '[[true],[true],[true,false],[true]]', 'ese negocio ya no está disponible; el otro sigue');
     const vp = await SOL.solicitudVista(paz, pre.numero); ok(vp.st === 'sent' && vp.otros.length > 0 && !vp.otros.some((x) => x.id === n7) && vp.categoria === 'servicios-del-hogar', 'ofrece otros negocios y su categoría', vp.otros); await mirar('lo que recibe la pantalla', J([vp.destinos, vp.categoria]));
+    // «Lo hacen en tu ciudad» · Un servicio sin subcategoría usa las del negocio que lo vende; si ese negocio tampoco dice ninguna, no se ofrece nadie.
+    const suyas = await q(`select id, subcategory_ids as s from businesses where id = any($1::text[])`, [vp.otros.map((x) => x.id)]); ok(suyas.length === vp.otros.length && suyas.every((x) => x.s.includes('NEG-HOGAR-02')), 'los que ofrece hacen ese trabajo', suyas);
+    const nada = await sol(paz, 'pre', [[n9, 'sent']]); await estado(n9, 'suspended'); const vn = await SOL.solicitudVista(paz, nada.numero); ok(vn.destinos[0].fue === true && vn.otros.length === 0, 'sin saber qué trabajo es, no ofrece a nadie', vn.otros);
+    await S.query(`update service_requests set status = 'cancelled' where id = $1::bigint`, [nada.id]);
     const re = await SOL.solicitudCliente(paz, ven.numero, 'reenviar'); ok(re.ok === false && /Ya no está disponible/.test(re.msg.es) && re.msg.en !== re.msg.es && (await v1(`select status from service_requests where id = $1::bigint`, [ven.id])).status === 'expired', 'no se le vuelve a mandar, y nada cambia', re); await mirar('esa respuesta', J(re));
     await SF.barrerNegociosIdos(); const p7 = await avisos(paz); ok(p7.length === 1 && p7[0].href === `/n/${n7}`, 'quien solo tenía solicitudes: un aviso', p7);
 

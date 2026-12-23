@@ -5,6 +5,7 @@ import { idioma } from "@/lib/idioma";
 import { visVista } from "@/lib/visitas-inm";
 import { VisEstado } from "./VisEstado";
 import { FranjaSeFue } from "@/app/(app)/FranjaSeFue";
+import { cancelaVisita } from "@/lib/puede-cancelar";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Tu visita · To'Latino" };
@@ -15,5 +16,5 @@ export default async function Page({ params }: { params: Promise<{ num: string }
   if (!u) redirect(`/entrar?volver=${encodeURIComponent(`/vis/${num}`)}`);
   const x = await visVista(u.id, num);
   if (!x) notFound();
-  return <VisEstado franja={<FranjaSeFue persona={u.id} numero={num} es={lang === "es"} />} x={x} es={lang === "es"} />;
+  return <VisEstado franja={<FranjaSeFue persona={u.id} numero={num} cancela={cancelaVisita(x)} es={lang === "es"} />} x={x} es={lang === "es"} />;
 }

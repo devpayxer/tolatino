@@ -10,7 +10,7 @@ import type { DirGuardada, EntradaLugar } from "@/lib/lugar-auto";
 import { subirFoto } from "@/lib/subir-foto";
 import type { ParaLlamar } from "@/lib/solicitudes";
 import { alcanceEmergencia, llamarDirecto, pedirEmergencia, type AlcanceEm } from "./acciones";
-import { LlamaDirecto } from "./LlamaDirecto";
+import { BarraLlamar, LlamaDirecto } from "./LlamaDirecto";
 import { LugarCarro } from "../../_dir/LugarCarro";
 import { uuid } from "@/lib/uuid";
 import { dosIdiomas } from "@/lib/dos-idiomas";
@@ -79,7 +79,7 @@ export function EmergenciaAuto({ tipos, es, yo, desde, ek0, linea911, telefono, 
   const como = [E2("Se manda a los negocios Pro 24/7 que llegan a donde está tu carro.", "It goes to the Pro 24/7 businesses that can reach your car."),
     E2("El primero que acepta, va. Ves su nombre, su precio de salida y cuándo llega.", "The first to accept comes. You see their name, call-out price and arrival time."),
     E2("Hoy no se cobra nada. Le pagas al negocio al terminar, al precio de salida que ves antes de pedir.", "Nothing is charged now. You pay the business when the job is done, at the call-out price you see before requesting.")];
-  const barra = (
+  const barra = nadie && !errLugar && !buscando && llamar.length && !tope.length ? <BarraLlamar es={es} t={E2("Ningún negocio Pro 24/7 llega ahora a donde estás.", "No Pro 24/7 business can reach you right now.")} /> : (
     <div className="flex flex-col gap-2">
       {miss.length > 0 && <div data-pieza="falta" className="text-[12px] font-semibold leading-[1.45] text-ink/60"><span className="font-mono text-[9.5px] font-bold tracking-[0.12em] text-ink/60">{E2("TE FALTA · ", "STILL NEEDED · ")}</span>{miss.join(" · ")}</div>}
       <div className="flex items-center justify-between gap-2"><span className="font-mono text-[9.5px] font-bold tracking-[0.12em] text-open-text">{E2("HOY NO SE COBRA NADA", "NOTHING IS CHARGED NOW")}</span></div>

@@ -5,6 +5,7 @@
    Cancelar (con la regla de 24 h) · Aceptar esta salida / No me sirve.
    4y-2: la caja (CONFIRMADO → CAJA RECOGIDA → CAJA EN CAMINO con rastreo → ENTREGADA; el destinatario solo aquí y en el panel) y la
    mudanza (PENDIENTE «Te mandan el precio cerrado con tus fotos» → PRECIO CERRADO «Aceptar $X» con tu tarjeta / «No, gracias»). */
+import { cancelaViaje } from "@/lib/puede-cancelar";
 import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
@@ -111,7 +112,7 @@ export function ViajeEstado({ x, es, pago, franja = null }: { franja?: ReactNode
     ...(x.from ? [[E2("SALE DE", "LEAVES FROM"), nm(x.from)] as [string, string]] : []), ...(x.pickup ? [[E2("RECOGIDA", "PICKUP"), x.pickup] as [string, string]] : []), ...(x.to ? [[E2("VA A", "GOES TO"), nm(x.to)] as [string, string]] : [])];
   const estDinero = st === "held" ? E2("RETENIDO", "HELD") : st === "captured" ? E2("COBRADO", "CHARGED") : liberado ? E2("LIBERADO", "RELEASED") : st === "refunded" ? E2("DEVUELTO", "REFUNDED") : st === "partially_refunded" ? E2("LA MITAD", "HALF")
     : ["pending", "change_proposed"].includes(x.status) ? E2("POR ACEPTAR", "TO ACCEPT") : ["cancelled", "expired", "declined"].includes(x.status) ? E2("SIN COBRO", "NOT CHARGED") : E2("EN EL NEGOCIO", "AT THE BUSINESS");
-  const vivo = ["pending", "change_proposed", "confirmed"].includes(x.status) && !camino && x.detalle !== "recogida";
+  const vivo = cancelaViaje(x);
   const regla = x.status !== "confirmed" ? `${E2("Aún no confirman: es gratis.", "Not confirmed yet: it is free.")} ${pideCx || sinCargo}`
     : x.horasFaltan >= 24 ? `${E2("Faltan más de 24 horas: es gratis.", "More than 24 hours left: it is free.")} ${pideCx || sinCargo}`
     : (retenido || cobrado) && mitad > 0 ? `${mitad === Math.floor(x.tot / 2) ? E2(`Faltan menos de 24 horas: se cobra la mitad (${dinero(mitad)}).`, `Less than 24 hours left: half is charged (${dinero(mitad)}).`) : E2(`Faltan menos de 24 horas: se cobra lo que queda (${dinero(mitad)}).`, `Less than 24 hours left: what is left is charged (${dinero(mitad)}).`)}${resto > 0 ? E2(` Pedimos la devolución del resto (${dinero(resto)}) a tu tarjeta; aquí ves cuando salga.`, ` We request a refund of the rest (${dinero(resto)}) to your card; you see here when it goes through.`) : ""}`

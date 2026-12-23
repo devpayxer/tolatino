@@ -3,6 +3,7 @@
    CAMBIO · NO PUDIERON (con sus fechas libres) · SIN RESPUESTA · CANCELADA · FIESTA TERMINADA. La línea fija «La fecha no es tuya
    hasta que te la confirmen.» va mientras no esté confirmada. Pasos, tu fiesta, tu dinero (depósito · resto el día del evento ·
    total) y las acciones: Llamar · Cancelar (con la regla que aplica) · Aceptar esta hora / No me sirve · Pedir esta. */
+import { cancelaFiesta } from "@/lib/puede-cancelar";
 import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
@@ -64,7 +65,7 @@ export function FiestaEstado({ x, es, franja = null }: { franja?: ReactNode; x: 
     [E2("DÓNDE", "WHERE"), x.donde && x.donde.k !== "local" ? `${x.donde.t ?? E2("Dirección borrada", "Address erased")}${x.donde.mi != null ? ` · ${x.donde.mi} mi` : ""}` : (x.negocio.direccion ?? (x.negocio.alConfirmar ? E2("La dirección se ve al confirmar", "The address shows once confirmed") : B))], ...(x.nota ? [[E2("TU NOTA", "YOUR NOTE"), `«${x.nota}»`] as [string, string]] : [])];
   const resto = Math.max(0, x.tot - dep), cotiza = x.k === "cotiza";
   const depEstado = !dep ? "" : x.pago.st === "held" ? E2("RETENIDO", "HELD") : x.pago.st === "captured" ? E2("COBRADO", "CHARGED") : liberado ? E2("LIBERADO", "RELEASED") : devuelto ? E2("DEVUELTO", "REFUNDED") : x.perdio ? E2("SE QUEDÓ", "KEPT") : "";
-  const vivo = ["pending", "change_proposed", "confirmed"].includes(x.status) && !(x.status === "confirmed" && x.pasada);
+  const vivo = cancelaFiesta(x);
   const reglaCx = x.status !== "confirmed" ? `${E2("Aún no confirman: es gratis.", "Not confirmed yet: it is free.")} ${pideCx || sinCargo}`
     : !dep ? E2("No pagaste depósito: no se cobra nada.", "You paid no deposit: nothing is charged.")
     : x.diasFaltan >= x.cancelDias ? `${E2(`Faltan ${x.diasFaltan} días (${x.cancelDias} o más): es gratis.`, `${x.diasFaltan} days left (${x.cancelDias} or more): it is free.`)} ${pideCx || sinCargo}`

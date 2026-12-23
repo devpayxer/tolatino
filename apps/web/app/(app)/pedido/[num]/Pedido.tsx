@@ -1,6 +1,7 @@
 "use client";
 /* APP-NEG-PEDIDO · móvil y desktop (prototipo ordVals): el estado del pedido (OrderTracker 2k), cuándo está listo, cómo
    se paga, dónde se recoge y lo que pediste. Mientras espera respuesta, la pantalla se actualiza sola. */
+import { cancelaPedido } from "@/lib/puede-cancelar";
 import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { fotoFondo } from "@tolatino/ui";
@@ -244,7 +245,7 @@ export function Pedido({ p, es, ayuda, ruta = false, llamarRep = false, chatRep 
     if (enc?.items[0]) pedirAbrir({ negocio: enc.negocio, id: enc.items[0], otra: true });
     router.push(`/n/${p.negocio.id}?tab=menu`);
   };
-  const puedeCancelar = E ? !cerrado && E.cancela.puede : p.status === "pending" && !p.sinRespuesta;
+  const puedeCancelar = cancelaPedido(p);
   const botones = (
     <div className="flex flex-col gap-2.5">
       {!fin && <div className="flex"><Button variant={p.status === "pending" ? "secondary" : "primary"} icon="chat" block onClick={() => router.push(`/cuenta/mensajes/${p.negocio.id}?op=${encodeURIComponent(p.numero)}`)}>{E2("Escribir al negocio", "Message the business")}</Button></div>}

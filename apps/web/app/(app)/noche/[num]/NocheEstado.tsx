@@ -3,6 +3,7 @@
    NO HAY MESA · SIN RESPUESTA · BUENA NOCHE · NO LLEGASTE · NO ENTRASTE: SIN IDENTIFICACIÓN · CANCELADA. El código de la puerta solo
    mientras está viva (y la mesa, ya confirmada). Pasos, tu noche (lo de la puerta como se copió al enviar), tu dinero (depósito ·
    mínimo «es consumo») y las acciones: Cómo llegar · Llamar · Salir de la lista / Cancelar (con la regla de esa noche a la hora real). */
+import { cancelaNoche } from "@/lib/puede-cancelar";
 import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
@@ -77,7 +78,7 @@ export function NocheEstado({ x, es, franja = null }: { franja?: ReactNode; x: N
     ...(x.occ && OCC(es)[x.occ] ? [[E2("OCASIÓN", "OCCASION"), OCC(es)[x.occ]!] as [string, string]] : []), ...(x.nota ? [[E2("TU NOTA", "YOUR NOTE"), `«${x.nota}»`] as [string, string]] : []),
     ...(x.inN != null ? [[E2("ENTRARON", "GOT IN"), `${x.inN} ${E2("de", "of")} ${x.pax}`] as [string, string]] : [])];
   const depEstado = !dep ? "" : x.pago.st === "held" ? E2("RETENIDO", "HELD") : x.pago.st === "captured" ? E2("COBRADO", "CHARGED") : liberado ? E2("LIBERADO", "RELEASED") : devuelto ? E2("DEVUELTO", "REFUNDED") : x.perdio ? E2("SE QUEDÓ", "KEPT") : "";
-  const vivo = ["pending", "change_proposed", "confirmed"].includes(x.status) && !(lista && x.inN);
+  const vivo = cancelaNoche(x);
   const corte = hNoche(x.cut ?? x.corteBase);
   const reglaCx = lista ? E2("Puedes salir de la lista cuando quieras. No se cobra nada.", "You can leave the list any time. Nothing is charged.")
     : x.status !== "confirmed" ? `${E2("Aún no confirman: es gratis.", "Not confirmed yet: it is free.")} ${pideCx || sinCargo}`

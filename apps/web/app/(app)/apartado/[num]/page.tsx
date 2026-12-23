@@ -7,6 +7,7 @@ import { misTarjetas, modoDeOperacion } from "@/lib/cobros";
 import { ApartadoEstado } from "./ApartadoEstado";
 import { llave } from "@/lib/llaves-proveedores";
 import { FranjaSeFue } from "@/app/(app)/FranjaSeFue";
+import { cancelaApartado } from "@/lib/puede-cancelar";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Tu apartado · To'Latino" };
@@ -20,5 +21,5 @@ export default async function Page({ params }: { params: Promise<{ num: string }
   // Layaway (4r): para «Pagar $X» hace falta la tarjeta (se paga con la persona presente).
   const modo = await modoDeOperacion(num); // 9 dic (modo por cuenta) · el de la cuenta del negocio
   const pago = x.plan && (x.plan.st === "active" || x.plan.st === "late") && modo !== "apagado" ? { modo, pk: await llave("STRIPE_PUBLISHABLE_KEY"), tarjetas: await misTarjetas(u.id, modo) } : null;
-  return <ApartadoEstado franja={<FranjaSeFue persona={u.id} numero={num} es={lang === "es"} />} x={x} es={lang === "es"} pago={pago} />;
+  return <ApartadoEstado franja={<FranjaSeFue persona={u.id} numero={num} cancela={cancelaApartado(x)} es={lang === "es"} />} x={x} es={lang === "es"} pago={pago} />;
 }

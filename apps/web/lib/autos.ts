@@ -222,7 +222,7 @@ export async function guardarCarro(c: PoolClient, negocio: string, itemId: strin
   const wMonths = warranty === "como_esta" ? null : entero(p.wMonths), wMiles = warranty === "como_esta" || p.wMiles == null || (p.wMiles as unknown) === "" ? null : entero(p.wMiles);
   if (wMonths != null && !(wMonths >= 1 && wMonths <= 120)) return err("La garantía va de 1 a 120 meses.", "Warranty goes from 1 to 120 months.");
   if (wMiles != null && !(wMiles >= 100 && wMiles <= 200000)) return err("Revisa las millas de la garantía.", "Check the warranty miles.");
-  // Salvage: no va por la calle hasta pasar la inspección de PA (siempre).
+  // Salvage: no va por la calle hasta pasar la inspección del estado (siempre).
   const street = title === "salvage" ? false : p.street !== false && (BODY[body].calle || p.street === true), cdl = conCdl(body) && p.cdl === true;
   const price = entero(p.price);
   if (!(price >= 10000 && price <= 50000000 && price % 100 === 0)) return err("Pon el precio en dólares (antes de impuesto, placas y cargos).", "Set the price in dollars (before tax, tags and fees).");

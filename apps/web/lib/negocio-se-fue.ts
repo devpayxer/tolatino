@@ -5,7 +5,7 @@ import type { Bi } from "./partes-vivas";
 
 /* 23 dic (Hogar H-1b, P2; decisión DE) · Lo que se le dice al cliente cuando un negocio deja de dar servicio. La regla vive en la base (negocio_se_fue); aquí solo se
    pregunta, y nunca se dice por qué. Vale para todas las categorías.
-   - barrerNegociosIdos (lib/barrido.ts): cierra la renta que nadie recogió (lib/rentas.ts) y manda UN aviso por persona y negocio, no uno por pedido.
+   - barrerNegociosIdos (lib/barrido.ts): manda UN aviso por persona y negocio, no uno por pedido. La renta que nadie recogió la cierra, justo antes, lib/rentas.ts.
    - franjaSeFue: si la página de algo suyo enseña la franja. negocioIdo: si la página del negocio, que ya no existe para los demás, se lo dice a quien tiene algo vivo.
    - Lo aceptado se cumple: nada de esto cancela, cobra ni devuelve. Si el negocio vuelve, la franja se quita sola.
    Guardián avisoNegocioSeFue; lo que pasa de verdad, pruebas/e2e/negocio-se-fue.cjs. */
@@ -16,8 +16,10 @@ const NOMBRE: Record<string, Bi> = { appointment: { es: "Cita", en: "Appointment
   hold: { es: "Apartado", en: "Hold" }, party: { es: "Fiesta", en: "Party" }, trip: { es: "Viaje", en: "Trip" }, night: { es: "Tu noche", en: "Your night" }, visit: { es: "Visita", en: "Visit" }, private_event: { es: "Evento privado", en: "Private event" },
   rental: { es: "Renta", en: "Rental" }, enrollment: { es: "Inscripción", en: "Enrollment" }, tickets: { es: "Orden de boletos", en: "Ticket order" }, plan: { es: "Plan", en: "Plan" }, request: { es: "Solicitud", en: "Request" } };
 
+/* Los tipos de operación que tienen su página (los de RUTA, sin la solicitud, que no es una operación). Escritos: así sql9u prepara estas consultas. */
+const TIPOS = `'appointment', 'table', 'order', 'market_order', 'hold', 'party', 'trip', 'night', 'visit', 'private_event', 'rental', 'enrollment', 'tickets', 'plan'`;
 /* Una operación viva para su cliente. Los boletos, hasta que termina la fecha. La renta que nadie recogió no: esa se cierra sola, con su propio aviso. */
-const VIVA = `o.status in ('pending', 'change_proposed', 'confirmed') and o.kind = any(array['${Object.keys(RUTA).join("', '")}'])
+const VIVA = `o.status in ('pending', 'change_proposed', 'confirmed') and o.kind in (${TIPOS})
   and (o.kind <> 'tickets' or exists (select 1 from event_dates d where d.id = case when o.details->>'event_date_id' ~ '^[0-9]{1,18}$' then (o.details->>'event_date_id')::bigint end and d.status = 'scheduled' and d.ends_at > now()))
   and (o.kind <> 'rental' or not exists (select 1 from rentals r where r.operation_id = o.id and r.status = 'held'))`;
 /* Una solicitud que ese negocio todavía tenía en sus manos (la urgencia no: dura minutos y se manda a varios). */
@@ -37,7 +39,7 @@ export async function negocioIdo(persona: string, negocio: string): Promise<Nego
   const L = (await db().query<{ nombre: string; cat: string; kind: string; numero: string }>(
     `with b as materialized (select x.id, x.name, c.name->>'es' as cat from businesses x join categories c on c.id = x.category_id where x.id = $2 and x.status <> 'merged' and negocio_se_fue(x.id))
      select b.name as nombre, b.cat, z.kind, z.numero from b, lateral (
-       select o.kind, o.number as numero, coalesce(o.scheduled_at, o.ready_at, o.sent_at) as cuando from operations o where o.user_id = $1::uuid and o.business_id = b.id and ${VIVA}
+       select o.kind, o.number as numero, coalesce(o.scheduled_at, o.ready_at, o.sent_at) as cuando from operations o where o.user_id = $1::uuid and o.business_id = b.id and ${VIVA} and o.kind in (${TIPOS})
        union all
        select 'request', r.number, r.created_at from service_requests r join request_targets t on t.request_id = r.id and t.business_id = b.id where r.user_id = $1::uuid and ${ABIERTA}) z
       order by z.cuando, z.numero limit 10`, [persona, negocio])).rows;
@@ -51,7 +53,6 @@ export async function negocioIdo(persona: string, negocio: string): Promise<Nego
 const TANDA = 200;
 export async function barrerNegociosIdos(): Promise<{ avisados: number }> {
   const U = await import("./barrido-uno"), B = new U.Fallos("negociosIdos");
-  await B.uno("rentas sin recoger", async () => (await import("./rentas")).barrerNoRecogidas());
   const { avisar } = await import("./avisos");
   let avisados = 0;
   type Fila = { b: string; u: string; nombre: string; n: number; kind: string; numero: string; marca: string };

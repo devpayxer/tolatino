@@ -32,7 +32,7 @@ export function avisoNegocioSeFue({ existsSync, falla, sinComent, archivos, read
   for (const f of SO) if (t[f].split("\n").some((l) => /\bfue\b.*E2\(/.test(l) && DELATA.test(l))) falla(G, f, 0, "la solicitud no dice el motivo");
   // (3)
   if (/\b(update|insert into|delete from)\s+[a-z_]+/i.test(t[F]) || /pasarela|devolverOperacion|liberar|retener|cobrar\w*\(/.test(t[F])) falla(G, F, 0, "el aviso no cancela, no cobra, no devuelve y no cambia ningún estado");
-  if (!/barrerNoRecogidas\(\)/.test(barre) || !/r\.status = 'held'[^`]*negocio_se_fue\(z\.id\)/.test(fn(R, "barrerNoRecogidas")) || !/, noRecogida\);/.test(fn(R, "barrerNoRecogidas"))) falla(G, R, 0, "la renta que nadie recogió se cierra con su función, solo si el negocio se fue");
+  if (!/"rentasNoRecogidas", \(\) => rentas\.barrerNoRecogidas\(\)\],\s*\["negociosIdos"/.test(t[B]) || !/r\.status = 'held'[^`]*negocio_se_fue\(z\.id\)/.test(fn(R, "barrerNoRecogidas")) || !/, noRecogida\);/.test(fn(R, "barrerNoRecogidas"))) falla(G, R, 0, "la renta que nadie recogió se cierra con su función, solo si el negocio se fue");
   // (4)
   if (!/and \(o\.user_id = \$2::uuid or \(o\.kind = 'tickets' and exists \([^`]*k\.holder_user_id = \$2::uuid\)\)\)\s+and \$\{VIVA\} and negocio_se_fue\(o\.business_id\)/.test(fn(F, "franjaSeFue"))) falla(G, F, 0, "la franja sale solo a su dueño, en algo vivo y con el negocio ido");
   const ido = fn(F, "negocioIdo");

@@ -2,6 +2,7 @@
 /* APP-NEG-CITA · móvil (prototipo citaVals): «Cita · estado» (Solicitud enviada / Cita confirmada / Te propone otra hora
    / No pudo tomarla / Sin respuesta / Cita cancelada / Cita terminada), el camino (OrderTracker), los detalles, el dinero
    y Llamar · Mensaje. Se actualiza solo mientras espera respuesta. Compuesto con el sistema de diseño. */
+import { cancelaCitaOk } from "@/lib/puede-cancelar";
 import { refrescar } from "@/lib/nativo/senal";
 import { notaAlSoltar } from "@/lib/devolucion-cancelar";
 import * as UI from "@tolatino/ui";
@@ -297,7 +298,7 @@ export function Estado({ c, yo, es, cambio, pago = null, franja = null }: { fran
           : pideCx || E2(`No hay cargo, pero avísale a ${who1}.`, `No charge, but let ${who1} know.`)}`;
   // «No llegó» (a domicilio): el botón sale pasada la franja; antes, el mismo día, se dice desde cuándo. Con él a la vista, «Cancelar cita» sobra (es lo mismo).
   const nl = ok && c.noLlego ? c.noLlego : null;
-  const puedeCx = ok && c.cancelar.puede && !(prof && c.paso) && !nl?.puede;
+  const puedeCx = cancelaCitaOk(c);
   const ayudaT = prof ? E2("Ayuda con el trámite", "Case help") : c.rubro === "hogar" ? E2("Ayuda con la visita", "Visit help") : E2("Ayuda con la cita", "Appointment help");
   const sheetT = hoja === "cx" ? cxT : hoja === "nl" ? E2("¿Nadie llegó?", "Nobody came?") : E2("¿Cuánto tarde llegas?", "How late are you?");
 

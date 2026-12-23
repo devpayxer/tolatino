@@ -1041,7 +1041,7 @@ async function noRecogida(x: Fila): Promise<boolean> {
   if (ok) await (await import("./avisos")).avisar(x.uid, "renta_devuelta", { articulo: x.n, que: { es: "Se canceló el apartado: el negocio no la puede entregar. No se cobró nada.", en: "The hold was canceled: the business cannot hand it over. Nothing was charged." } }, { href: `/renta/${x.numero}`, ref: ["renta", x.numero] });
   return ok;
 }
-/* 23 dic (H-1b, P2) · Lo mismo sin esperar a que el negocio toque algo: el barrido (lib/negocio-se-fue.ts). Cada renta por su cuenta. */
+/* 23 dic (H-1b, P2) · Lo mismo sin esperar a que el negocio toque algo: el barrido (lib/barrido.ts), antes del aviso del negocio que se fue. Cada renta por su cuenta. */
 export async function barrerNoRecogidas(): Promise<void> {
   const L = (await db().query<Fila>(`${SEL} where r.status = 'held' and r.business_id in (select z.id from (select distinct business_id as id from rentals where status = 'held') z where negocio_se_fue(z.id)) order by r.expires_at, r.id limit 200`)).rows;
   await (await import("./barrido-uno")).cadaUno("rentasNoRecogidas", L, (x) => x.numero, noRecogida);

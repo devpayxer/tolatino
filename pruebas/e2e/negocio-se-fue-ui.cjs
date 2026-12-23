@@ -16,7 +16,7 @@ const DELATA = /suspend|sancion|fraud|closed for|cerr[óo] su/i;
   try {
     const Ana = await X.persona(br, 'Ana'), Dora = await X.persona(br, 'Dora'), Luz = await X.persona(br, 'Luz');
     neg = X.negocio('NEG-HOGAR', 'hogar', Dora);
-    const nombre = sql(`select name from businesses where id = '${neg.id}'`), c1 = cita(neg.id, Ana, 'hogar', { d: 3, h: 10 }, {}), sol = 'P-' + (800000000 + Math.floor(Math.random() * 99999999));
+    const nombre = sql(`select name from businesses where id = '${neg.id}'`), c1 = cita(neg.id, Ana, 'hogar', { d: 3, h: 10 }, {}), c2 = cita(neg.id, Ana, 'hogar', 30, { paso: 'work' }), sol = 'P-' + (800000000 + Math.floor(Math.random() * 99999999));
     sql(`with r as (insert into service_requests (number, mode, user_id, city_id, category_id, rubro, form, status, respond_by) values ('${sol}', 'pre', '${Ana.id}', 'hzl', 'NEG-HOGAR', 'hogar', '{"svc":{"es":"Fuga","en":"Leak"},"k":"cotiza"}', 'sent', now() + interval '1 day') returning id)
       insert into request_targets (request_id, business_id, status, sort) select id, '${neg.id}', 'sent', 0 from r`);
     const abrir = async (quien, v, lang, url) => {
@@ -31,10 +31,12 @@ const DELATA = /suspend|sancion|fraud|closed for|cerr[óo] su/i;
     for (const v of VISTAS) for (const lang of ['es', 'en']) {
       const es = lang === 'es', m = `${v.k} ${lang}`, sin = async (p, que) => ok(!DELATA.test(await p.innerText('body')), `${m}: ${que} no dice el motivo`), foto = (p, x) => (FOTOS ? p.screenshot({ path: `${FOTOS}/${x}-${v.k}-${lang}.png` }) : null);
       const a = await abrir(Ana, v, lang, `/cita/${c1}`), t = await franja(a.p).innerText();
-      ok((await franja(a.p).count()) === 1 && t.includes(`${nombre} ${es ? 'no está recibiendo nada nuevo por ahora. Lo que ya te aceptó sigue igual.' : 'is not taking anything new right now. What it already accepted stays the same.'}`), `${m}: la cita enseña la franja, una vez`);
+      ok((await franja(a.p).count()) === 1 && t.includes(`${nombre} ${es ? 'no está recibiendo nada nuevo por ahora. Lo que ya te aceptó sigue igual.' : 'is not taking anything new right now. What it already accepted stays the same.'}`), `${m}: la cita enseña la franja, una vez`); ok(t.includes(es ? 'aquí puedes cancelarlo o pedir ayuda.' : 'you can cancel it or ask for help here.'), `${m}: y ofrece cancelar o pedir ayuda`);
       ok(await a.p.getByRole('button', { name: es ? /^Cancelar cita$/ : /^Cancel booking$/ }).count() > 0, `${m}: y se puede cancelar ahí`); await sin(a.p, 'la cita'); await foto(a.p, 'cita'); await a.fin();
+      const w = await abrir(Ana, v, lang, `/cita/${c2}`), tw = await franja(w.p).innerText(); // ya están trabajando: esa pantalla no deja cancelar
+      ok(!/cancel/i.test(tw) && tw.includes(es ? 'puedes pedir ayuda.' : 'you can ask for help.') && await w.p.getByRole('button', { name: es ? /^Cancelar cita$/ : /^Cancel booking$/ }).count() === 0, `${m}: ya trabajando, solo ofrece pedir ayuda`); await w.fin();
       const b = await abrir(Ana, v, lang, `/n/${neg.id}`), h = await pagina(b.p).locator('a').evaluateAll((L) => L.map((x) => x.getAttribute('href')));
-      ok(h.includes(`/cita/${c1}`) && h.includes(`/pre/${sol}`) && h.length === 2, `${m}: la página del negocio le enseña su cita y su solicitud`); await sin(b.p, 'la página'); await foto(b.p, 'negocio'); await b.fin();
+      ok(h.includes(`/cita/${c1}`) && h.includes(`/cita/${c2}`) && h.includes(`/pre/${sol}`) && h.length === 3, `${m}: la página del negocio le enseña sus citas y su solicitud`); await sin(b.p, 'la página'); await foto(b.p, 'negocio'); await b.fin();
       const d = await abrir(Ana, v, lang, `/pre/${sol}`);
       ok(new RegExp(es ? `${nombre} ya no está disponible` : `${nombre} is no longer available`).test(await d.p.innerText('body')) && await d.p.getByText(es ? 'Buscar otro negocio' : 'Find another business', { exact: true }).count() > 0, `${m}: la solicitud dice que ya no está disponible y ofrece otro`); await sin(d.p, 'la solicitud'); await foto(d.p, 'solicitud'); await d.fin();
     }

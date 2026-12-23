@@ -110,14 +110,14 @@ const CARGOS = `update dealer_settings s set doc_fee_cents = x.f, derived_on = n
   await llenar(p, 'VIN', salv); await llenar(p, 'AÑO DEL MODELO', '2017'); await llenar(p, 'MARCA', 'Honda'); await llenar(p, 'MODELO', 'Civic'); await llenar(p, 'VERSIÓN · OPCIONAL', 'P4IC SALV');
   await llenar(p, 'MILLAJE', '70000'); await llenar(p, 'PRECIO · ANTES DE IMPUESTO, PLACAS Y CARGOS', '6500');
   await clic(p.getByRole('button', { name: 'Título salvage', exact: true }));
-  ok(await ve(p.getByText('Título salvage: no se maneja en la calle hasta pasar la inspección de PA.')), 'salvage: la línea sale en el editor');
+  ok(await ve(p.getByText('Título salvage: no se maneja en la calle hasta pasar la inspección del estado.')), 'salvage: la línea sale en el editor');
   ok(!(await vis(p.getByRole('switch', { name: 'Va por la calle' }))), 'salvage: «Va por la calle» no se puede prender');
   await guardar(p);
   ok(await espera(() => /:salvage:false:lot$/.test(car('P4IC SALV'))), `salvage guardado sin ir por la calle: ${car('P4IC SALV')}`);
   let mal = false; try { sql(`update vehicle_listings set street_legal = true where trim_level = 'P4IC SALV' and status = 'lot'`); } catch { mal = true; }
   ok(mal, 'la base rechaza un salvage que vaya por la calle');
   await p.goto(`${B}/panel/${NEG}/vendes/inventario`);
-  ok(await ve(p.getByText(/Título salvage: no se maneja en la calle hasta pasar la inspección de PA\./)), 'salvage: la línea sale en la lista del inventario');
+  ok(await ve(p.getByText(/Título salvage: no se maneja en la calle hasta pasar la inspección del estado\./)), 'salvage: la línea sale en la lista del inventario');
   await p.screenshot({ path: OUT + 'a4ic-salvage-m.png', fullPage: true });
 
   // Tu herramienta.

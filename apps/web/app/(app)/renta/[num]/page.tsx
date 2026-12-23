@@ -19,5 +19,5 @@ export default async function Page({ params }: { params: Promise<{ num: string }
   if (!r) notFound();
   const modo = await modoDeOperacion(num); // 9 dic (modo por cuenta) · el de la cuenta del negocio
   const pago = modo !== "apagado" ? { modo, pk: await llave("STRIPE_PUBLISHABLE_KEY"), tarjetas: await misTarjetas(u.id, modo) } : null;
-  return <RentaEstado franja={<FranjaSeFue persona={u.id} numero={num} es={lang === "es"} />} r={r} es={lang === "es"} pago={pago} />;
+  return <RentaEstado franja={<FranjaSeFue persona={u.id} numero={num} cancela={false} es={lang === "es"} />} r={r} es={lang === "es"} pago={pago} />;
 }

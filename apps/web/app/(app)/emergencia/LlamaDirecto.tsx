@@ -8,7 +8,7 @@ import { dosIdiomas } from "@/lib/dos-idiomas";
 import type { ParaLlamar } from "@/lib/solicitudes";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-const { Icon } = UI as unknown as Record<"Icon", ComponentType<any>>;
+const { Icon, Button } = UI as unknown as Record<"Icon" | "Button", ComponentType<any>>;
 
 export function FilaLlamar({ n, dato }: { n: { id: string; nombre: string; foto: string | null; telefono: string | null }; dato: string }) {
   return (
@@ -30,6 +30,17 @@ export function LlamaDirecto({ L, es }: { L: ParaLlamar[]; es: boolean }) {
       <div className="font-mono text-[10px] font-bold tracking-[0.2em] text-ink/60">{dosIdiomas(es, "LLAMA DIRECTO", "CALL DIRECTLY")}</div>
       <div className="mt-1.5 text-[12px] font-medium leading-[1.5] text-ink/60">{dosIdiomas(es, "Atienden 24/7 y llegan hasta ahí. No les mandamos nada: llama tú y pregunta el precio y cuánto tardan.", "On call 24/7 and they reach you there. We send them nothing: call and ask for the price and how long they take.")}</div>
       <div className="mt-2.5 flex flex-col gap-2">{filasLlamar(L, es)}</div>
+    </div>
+  );
+}
+
+/* La barra de abajo cuando ningún Pro llega y hay a quién llamar: en el teléfono la lista queda fuera de la vista, así que el botón lleva a ella (el de pedir no serviría). */
+export function BarraLlamar({ t, es }: { t: string; es: boolean }) {
+  const ver = () => document.querySelector('[data-screen-label="Emergencia · llama directo"]')?.scrollIntoView({ behavior: "smooth", block: "center" });
+  return (
+    <div data-pieza="barra-llamar" className="flex flex-col gap-2">
+      <div className="text-[12px] font-semibold leading-[1.45] text-ink/60">{t}</div>
+      <div className="grid"><Button block variant="primary" icon="phone" onClick={ver}>{dosIdiomas(es, "Ver a quién llamar", "See who to call")}</Button></div>
     </div>
   );
 }
