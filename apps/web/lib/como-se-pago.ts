@@ -26,7 +26,7 @@ export function comoSePago(x: { c: Cobro; pm: string; en: Momento; delivery: boo
   }
   if (c.ret > 0) return en === "cerrado" ? E2("RETENIDO · SIN SOLTAR TODAVÍA", "HELD · NOT RELEASED YET")
     : en === "hecho" || x.encargoAceptado ? E2("COBRO PENDIENTE", "CHARGE PENDING")
-    : E2("TARJETA RETENIDA", "CARD HELD");
+    : x.porPeso ? E2("ESTIMADO · RETENIDO", "ESTIMATE · HELD") : E2("TARJETA RETENIDA", "CARD HELD");
   if (en === "cerrado") return E2("NO SE COBRÓ", "NOT CHARGED");
   if (c.mal > 0) return E2("LA TARJETA NO PASÓ", "THE CARD DID NOT GO THROUGH");
   if (c.lib > 0) return E2("NO SE COBRÓ", "NOT CHARGED");

@@ -23,7 +23,7 @@ const NO = (status: number, h: Record<string, string> = {}) => new Response("", 
 export async function GET(req: Request) {
   const u = await yo();
   if (!u) return NO(401);
-  if (!(await panelEnVivo())) return NO(404);
+  try { if (!(await panelEnVivo())) return NO(404); } catch { return NO(503); } // la base no contestó: la pantalla vuelve a intentarlo
   const negocio = new URL(req.url).searchParams.get("negocio") ?? "";
   if (!(await accesoPanel(negocio))) return NO(403);
   if (!(await dentroDelTope("panel_vivo", u.id, 60, 600))) return NO(429, { "retry-after": "20" });
@@ -35,7 +35,7 @@ export async function GET(req: Request) {
   };
   const desde = Date.now(), enc = new TextEncoder(), cambiaron = new Set<ParteViva>();
   let parar = () => {}, revisa: ReturnType<typeof setInterval> | null = null, vence: ReturnType<typeof setTimeout> | null = null, junta: ReturnType<typeof setTimeout> | null = null;
-  let cerrado = false, ocupado = false, listo = false;
+  let cerrado = false, ocupado = false, listo = false, antes: string | null = null;
   const limpiar = () => { cerrado = true; parar(); if (revisa) clearInterval(revisa); if (vence) clearTimeout(vence); if (junta) clearTimeout(junta); };
   const stream = new ReadableStream({
     async start(ctl) {
@@ -50,6 +50,9 @@ export async function GET(req: Request) {
           if (!(await panelEnVivo())) { mandar("apagada", {}); fin(); return; }
           const ve = await puede();
           if (!ve) { mandar("cerrada", {}); fin(); return; }
+          // Le cambiaron el permiso con el panel abierto: se manda «listo» otra vez, y la pantalla olvida la cuenta y el sonido de lo que ya no puede ver.
+          if (antes !== null && antes !== ve.join()) que = "listo";
+          antes = ve.join();
           if (que === "revisar") { escribir(": ping\n\n"); return; }
           const partes = que === "listo" ? ve : ve.filter((p) => cambiaron.has(p));
           cambiaron.clear();

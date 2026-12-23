@@ -206,12 +206,14 @@ export async function ficha(id: string, lang: Lang, p?: Punto, o?: { equipo?: bo
 }
 
 /* A-2 · La tarjeta de HOY no dice «en el local» si el negocio cobra con tarjeta en la app. La página lo sabe con lo que ya cargó (menú, mercado o
-   tienda). otra: con qué más se paga («efectivo»; «local» = se paga en la caja de la tienda; null = solo tarjeta). */
-export function hoyConTarjeta<H extends { sub: string; modos?: string; cols: { k: string; v: string }[] }>(hoy: H, otra: "efectivo" | "local" | null, lang: Lang): H {
+   tienda). otra: con qué más se paga (efectivo «siempre», solo al «recoger» o solo en la «entrega»; «local» = se paga en la caja de la tienda; null = solo tarjeta). */
+export function hoyConTarjeta<H extends { sub: string; modos?: string; cols: { k: string; v: string }[] }>(hoy: H, otra: "siempre" | "recoger" | "entrega" | "local" | null, lang: Lang): H {
   const L = (a: string, b: string) => (lang === "es" ? a : b), k = L("PAGO", "PAYMENT");
-  const frase = otra === "efectivo" ? L("Pagas con tarjeta en la app o en efectivo.", "You pay by card in the app or in cash.")
+  const frase = otra === "siempre" ? L("Pagas con tarjeta en la app o en efectivo.", "You pay by card in the app or in cash.")
+    : otra === "recoger" ? L("Pagas con tarjeta en la app, o en efectivo al recoger.", "You pay by card in the app, or in cash at pickup.")
+    : otra === "entrega" ? L("Pagas con tarjeta en la app, o en efectivo al recibir.", "You pay by card in the app, or in cash on delivery.")
     : otra === "local" ? L("Pagas con tarjeta en la app o en el local.", "You pay by card in the app or in store.") : L("Pagas con tarjeta en la app.", "You pay by card in the app.");
-  const v = otra === "efectivo" ? L("Tarjeta o efectivo", "Card or cash") : otra === "local" ? L("Tarjeta o en el local", "Card or in store") : L("Tarjeta en la app", "Card in the app");
+  const v = otra === "siempre" ? L("Tarjeta o efectivo", "Card or cash") : otra === "recoger" ? L("Tarjeta; efectivo al recoger", "Card; cash at pickup") : otra === "entrega" ? L("Tarjeta; efectivo al recibir", "Card; cash on delivery") : otra === "local" ? L("Tarjeta o en el local", "Card or in store") : L("Tarjeta en la app", "Card in the app");
   return { ...hoy, sub: `${hoy.modos ?? ""}${frase}`, cols: hoy.cols.map((c) => (c.k === k ? { k, v } : c)) };
 }
 

@@ -14783,6 +14783,7 @@
   {"id":"LIB-CATALOGO-ERRORES.e2-dc570731fc65","es":"La base rechazó el cambio: no cumple una regla del catálogo. Vuelve a abrir la pantalla y revisa los datos.","en":"The database rejected the change: it breaks a catalog rule. Open the screen again and check the data.","max_len":170,"locked":false,"n":1,"donde":["lib/catalogo-errores.ts"]},
   {"id":"LIB-COMO-SE-PAGO.e2-0df8b4261a08","es":"PAGAS EN EL LOCAL","en":"PAY AT THE STORE","max_len":40,"locked":false,"n":1,"donde":["lib/como-se-pago.ts"]},
   {"id":"LIB-COMO-SE-PAGO.e2-1d738e9a3aca","es":"TARJETA RETENIDA","en":"CARD HELD","max_len":40,"locked":false,"n":1,"donde":["lib/como-se-pago.ts"]},
+  {"id":"LIB-COMO-SE-PAGO.e2-3875abe6502c","es":"ESTIMADO · RETENIDO","en":"ESTIMATE · HELD","max_len":40,"locked":false,"n":1,"donde":["lib/como-se-pago.ts"]},
   {"id":"LIB-COMO-SE-PAGO.e2-7f9752c59c6c","es":"PAGO CON TARJETA","en":"CARD PAYMENT","max_len":40,"locked":false,"n":1,"donde":["lib/como-se-pago.ts"]},
   {"id":"LIB-COMO-SE-PAGO.e2-a88f0eb0944c","es":"DEVOLUCIÓN EN CAMINO","en":"REFUND ON ITS WAY","max_len":40,"locked":false,"n":1,"donde":["lib/como-se-pago.ts"]},
   {"id":"LIB-COMO-SE-PAGO.e2-ba9ecd9d1710","es":"LA TARJETA NO PASÓ","en":"THE CARD DID NOT GO THROUGH","max_len":50,"locked":false,"n":1,"donde":["lib/como-se-pago.ts"]},

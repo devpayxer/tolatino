@@ -56,9 +56,9 @@ export function escucharPanel(negocio: string, cb: Cb): { lista: Promise<void>; 
   return { lista: conectar(), parar: () => { const x = subs.get(negocio); if (!x) return; x.delete(f); if (!x.size) subs.delete(negocio); } };
 }
 
-/* El interruptor (Sistema › Interruptores). Si la base no contesta, «no». */
+/* El interruptor (Sistema › Interruptores). Si la base no contesta, falla: «no pude leerlo» no es «apagado», y con «apagada» el panel deja de escuchar para siempre. */
 export async function panelEnVivo(): Promise<boolean> {
-  return (await db().query<{ on: boolean }>(`select enabled as on from feature_flags where key = 'panel.en_vivo'`).catch(() => null))?.rows[0]?.on === true;
+  return (await db().query<{ on: boolean }>(`select enabled as on from feature_flags where key = 'panel.en_vivo'`)).rows[0]?.on === true;
 }
 
 /* Cuántas cosas esperan la respuesta del negocio, por parte y SOLO de las partes que se piden (las que esa persona puede ver). Una consulta: lo pendiente por

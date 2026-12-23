@@ -21,7 +21,7 @@ const casos = [
   [M, "  when (old.status is distinct from new.status) execute function request_targets_panel_vivo();", '  execute function request_targets_panel_vivo();', 'avisa solo si cambió'],
   // (3) La ruta: la puerta y la comprobación en cada envío.
   [RU, 'if (!u) return NO(401);', 'if (!u) return NO(200);', 'la puerta:'],
-  [RU, 'if (!(await panelEnVivo())) return NO(404);\n', '\n', 'la puerta:'],
+  [RU, '  try { if (!(await panelEnVivo())) return NO(404); } catch { return NO(503); }', '', 'la puerta:'],
   [RU, '  if (!(await accesoPanel(negocio))) return NO(403);\n', '', 'la puerta:'],
   [RU, 'dentroDelTope("panel_vivo", u.id, 60, 600)', 'dentroDelTope("panel_vivo", negocio, 6000, 600)', 'la puerta:'],
   [RU, 'if (!a || a.yo.id !== u.id) return null;', 'if (!a) return null;', '«puede» vuelve a leer'],
@@ -32,6 +32,8 @@ const casos = [
   [RU, '} catch { fin(); /* la base', '} catch { /* la base', 'si no se pudo comprobar'],
   [RU, 'cambiaron.add(x); pronto(); });', 'cambiaron.add(x); if (p) mandar("cambio", { partes: [p] }); pronto(); });', 'ningún otro envío'],
   [RU, 'void vuelta("revisar");', '', 'cada 30 s'],
+  [L, "'panel.en_vivo'`)).rows[0]?.on === true", "'panel.en_vivo'`).catch(() => null))?.rows[0]?.on === true", 'no poder leer el interruptor'],
+  [RU, 'if (antes !== null && antes !== ve.join()) que = "listo";', '', 'le cambian el permiso'],
   // (4) Solo partes y cuentas, de lo que puede ver.
   [RU, 've.filter((p) => cambiaron.has(p))', '[...cambiaron]', 'sale solo {partes, esperan}'],
   [RU, 'esperanRespuesta(negocio, ve,', 'esperanRespuesta(negocio, Object.keys(PERMISO_PARTE) as ParteViva[],', 'sale solo {partes, esperan}'],

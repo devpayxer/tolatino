@@ -124,8 +124,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     f.cat === "NEG-DEALER" ? autosPublica(f.id) : Promise.resolve(null),
   ]);
   // A-2 · HOY dice el pago como es: con tarjeta donde se pide o se aparta pagando en la app; si no, «en el local», como siempre.
-  const conTarjeta = menu && !menu.vacio && menu.pide && menu.tarjeta ? { otra: menu.efectivo ? "efectivo" as const : null }
-    : merc && merc.ord && merc.tarjeta ? { otra: merc.h.pk && merc.h.cash ? "efectivo" as const : null }
+  const conTarjeta = menu && !menu.vacio && menu.pide && menu.tarjeta ? { otra: menu.efectivo }
+    : merc && merc.ord && merc.tarjeta ? { otra: merc.h.pk && merc.h.cash ? (merc.h.env ? "recoger" as const : "siempre" as const) : null }
     : tienda?.mia.pagoLinea ? { otra: "local" as const } : null;
   if (conTarjeta) f.hoy = hoyConTarjeta(f.hoy, conTarjeta.otra, lang);
   // 4id · La tarjeta de Hoy, la FAQ, el rótulo de las reseñas y la variante sin local de las tres (neg-fe-kind / neg-inm-kind /

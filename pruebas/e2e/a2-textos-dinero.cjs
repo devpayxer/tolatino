@@ -33,10 +33,10 @@ const op = (o) => sinDisparadores(async (c) => {
   if (o.encargo) await c.query(`insert into operation_encargos (operation_id, business_id, city_id, fecha, prep_from, cancel_until, modo) values ($1::bigint, $2, 'hzl', current_date + 3, now() + interval '2 days', now() + interval '1 day', 'pickup')`, [id, o.biz ?? F]);
   if (o.cobro) {
     const p = (await c.query(`insert into payments (operation_id, user_id, business_id, city_id, kind, method, amount_cents, held_cents, refunded_cents, status, simulated) values ($1::bigint, $2, $3, 'hzl', 'full', 'card', $4, $4, $5, $6, true) returning id::text`,
-      [id, CLI, o.biz ?? F, total, o.dev === 'todo' ? total : o.dev ?? 0, o.cobro])).rows[0].id;
+      [id, CLI, o.biz ?? F, o.cobrado ?? total, o.dev === 'todo' ? total : o.dev ?? 0, o.cobro])).rows[0].id;
     if (o.pendiente) await c.query(`insert into refunds (payment_id, amount_cents, initiated_by, status, idem_key) values ($1::bigint, $2, 'policy', 'pending', $3)`, [p, total, `a2t-${RUN}-${k}`]);
   }
-  return `$${(total / 100).toFixed(2)}`;
+  return `$${((o.cobrado ?? total) / 100).toFixed(2)}`;
 });
 
 const FILAS = [
@@ -50,7 +50,8 @@ const FILAS = [
   ['entregado con una parte devuelta', { st: 'done', stage: 'delivered', pm: 'app', cobro: 'partially_refunded', dev: 500 }, 'DEVUELTOS $5'],
   ['cancelado con la devolución sin hacer', { st: 'cancelled', pm: 'app', cobro: 'captured', pendiente: true }, 'DEVOLUCIÓN EN CAMINO'],
   ['mercado que se paga en el local', { kind: 'market_order', biz: M }, 'ESTIMADO · EN EL LOCAL'],
-  ['mercado con tarjeta retenida', { kind: 'market_order', biz: M, pm: 'app', cobro: 'held' }, 'TARJETA RETENIDA'],
+  ['mercado con tarjeta retenida', { kind: 'market_order', biz: M, pm: 'app', cobro: 'held' }, 'ESTIMADO · RETENIDO', 'ESTIMATE · HELD'],
+  ['mercado cobrado por lo que pesó: el monto es el cobrado, no el estimado', { kind: 'market_order', biz: M, st: 'done', stage: 'picked_up', pm: 'app', cobro: 'captured', cobrado: 777 }, 'PAGADO'],
   ['encargo sin aceptar', { encargo: true, pm: 'app', cobro: 'held' }, 'TARJETA RETENIDA'],
   ['encargo cobrado', { encargo: true, pm: 'app', cobro: 'captured', st: 'confirmed', stage: 'accepted' }, 'PAGADO'],
 ];
@@ -181,6 +182,18 @@ const FILAS = [
       await p.goto(B + `/n/${E}`);
       ok(await dice(p, 'Pagas en el local.') && !(await texto(p)).includes('con tarjeta en la app'), `${n}: sin tarjeta, en el local, como antes`);
     }
+    // Con delivery que solo se paga con tarjeta, el efectivo es solo al recoger; con la cuenta de cobro restringida no se ofrece la tarjeta ni lo que solo ella paga.
+    await db.query(`update delivery_settings set delivery = true, pay_cash_delivery = false where business_id = $1`, [F]);
+    await m.goto(B + `/n/${F}`);
+    ok(await dice(m, 'Pagas con tarjeta en la app, o en efectivo al recoger.') && !(await texto(m)).includes('en la app o en efectivo'), 'delivery solo con tarjeta: el efectivo, solo al recoger', (await texto(m)).slice(0, 700));
+    await db.query(`update stripe_accounts set charges_enabled = false where business_id = $1`, [F]);
+    await m.goto(B + `/n/${F}?tab=menu`); await dice(m, 'Mangú');
+    ok(!(await texto(m)).includes('viene puesta la tarjeta') && !/delivery o pickup/i.test(await texto(m)), 'cuenta restringida: ni tarjeta ni delivery', (await texto(m)).slice(0, 700));
+    await db.query(`update delivery_settings set pay_cash_pickup = false where business_id = $1`, [F]);
+    await m.goto(B + `/n/${F}?tab=menu`);
+    ok(await dice(m, 'Sin pedidos en línea') && !/Pagas en (?:efectivo al recibir|el local al recoger)/.test(await texto(m)), 'cuenta restringida y sin efectivo: no toma pedidos, y no promete efectivo', (await texto(m)).slice(0, 700));
+    await db.query(`update delivery_settings set delivery = false, pay_cash_pickup = true where business_id = $1`, [F]);
+    await db.query(`update stripe_accounts set charges_enabled = true where business_id = $1`, [F]);
     await idioma(m, 'en'); await m.goto(B + `/n/${F}`);
     ok(await dice(m, 'You pay by card in the app or in cash.'), 'en inglés, la ficha con tarjeta');
     await idioma(m, 'es');

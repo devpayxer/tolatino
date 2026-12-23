@@ -81,8 +81,9 @@ function crear(negocio: string, router: Tienda["router"]): Tienda {
   function morir() { parar(); poner({ fin: true }); }
   function caer(en = RESPALDO) {
     if (parado) return;
+    en += Math.random() * 5000; // si se cayó el servidor, no vuelven todos los paneles a la vez
     ctl?.abort(); ctl = null;
-    if (!respaldo) respaldo = setInterval(() => { if (aLaVista()) refrescar(T.router); }, RESPALDO);
+    if (!respaldo) respaldo = setInterval(() => { if (aLaVista()) refrescar(T.router); }, RESPALDO + Math.random() * 3000);
     if (reintento) clearTimeout(reintento);
     const otra = () => { if (aLaVista()) void conectar(); else reintento = setTimeout(otra, RESPALDO); };
     reintento = setTimeout(otra, en);

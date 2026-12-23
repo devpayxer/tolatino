@@ -145,8 +145,11 @@ const PARTE = { order: 'pedidos', market_order: 'mercado', hold: 'apartados', ap
     // ── Pierde un permiso, el acceso, la sesión ──
     await db.query(`update business_members set panel_access = '{dlv}' where business_id = $1 and user_id = $2`, [N, ORD]); o.limpia(); e.limpia();
     await op('order'); await op('shipment');
-    ok(await espera(() => o.de('cambio').some((x) => x.partes.includes('envios'))), 'le cambian el permiso con el panel abierto: recibe lo nuevo');
+    ok(await espera(() => o.ev.some((x) => x.t === 'listo' && x.partes.join() === 'envios')), 'le cambian el permiso con el panel abierto: sale «listo» otra vez, solo con lo nuevo');
     await dormir(400); ok(o.ev.every((x) => x.partes.join() === 'envios' && Object.keys(x.esperan).join() === 'envios'), 'y nada de lo que ya no puede ver, ni su número');
+    await db.query(`update business_members set panel_access = '{msg}' where business_id = $1 and user_id = $2`, [N, ORD]); o.limpia();
+    ok(await espera(() => o.ev.some((x) => x.t === 'listo' && !x.partes.length && !Object.keys(x.esperan).length), 33000), 'le quitan todo lo que avisa, sin que entre nada: en 30 s o menos se olvida la cuenta (y deja de sonar)');
+    await db.query(`update business_members set panel_access = '{dlv}' where business_id = $1 and user_id = $2`, [N, ORD]); ok(await espera(() => o.ev.at(-1)?.partes?.join() === 'envios', 33000), 'y al devolvérselo vuelve');
     await db.query(`update business_members set panel_off_at = now(), panel_off_by = $3, panel_off_reason = 'prueba a2' where business_id = $1 and user_id = $2`, [N, ORD, DUE]); o.limpia(); d.limpia();
     await op('shipment');
     ok(await espera(() => o.fin) && o.ev.length === 1 && o.ev[0].t === 'cerrada', 'pierde el acceso: al primer cambio recibe «cerrada», sin el cambio, y se corta');
