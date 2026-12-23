@@ -4,7 +4,7 @@ import { contexto, fecha, gente, hm2m, horaL, huecos, ocupadas, type Ctx, type H
 import { vencerCitas } from "./citas-flujo";
 import { moverHora, propuestaAbierta, YA_HAY_PROPUESTA } from "./citas-salidas";
 import { armarDias, DIAS_V, franjas, puedeVisita, type HorasVisita } from "./visitas";
-import { noCambia, noCambiaTxt, type NoCambia } from "./cambio-cita";
+import { cambioTarde, noCambia, noCambiaTxt, type NoCambia } from "./cambio-cita";
 
 /* 22 dic · Cambiar la hora de una cita de Auto o Hogar ya hecha, con las mismas reglas que Belleza (lib/citas.ts enviarCita con `cambiar`):
    · pendiente = la misma solicitud con la hora nueva (y su plazo para responder empieza otra vez);
@@ -13,7 +13,7 @@ import { noCambia, noCambiaTxt, type NoCambia } from "./cambio-cita";
    Solo se mueven el día y la hora. La duración, la persona, el lugar, el vehículo y el dinero salen de la CITA (lo que se reservó): no se vuelve a leer el servicio, así
    que cambia igual aunque hoy tenga un control o ya no se venda, y aquí no se calcula ni se guarda ningún total. Prueba: pruebas/e2e/visita-cambiar.cjs. */
 type Bi = { es: string; en: string };
-type Fila = { id: string; numero: string; biz: string; status: string; detail: string | null; mid: string | null; dur: number; buf: number; det: Record<string, unknown>; ymd: string; hm: string; start: string; viva: boolean; dos: boolean; flota: boolean };
+type Fila = { id: string; numero: string; biz: string; status: string; detail: string | null; mid: string | null; dur: number; buf: number; det: Record<string, unknown>; ymd: string; hm: string; start: string; mins: number; viva: boolean; dos: boolean; flota: boolean };
 export type ResCambio = { ok: true; numero: string; st: "pend" | "ok"; cambio?: "pend" } | { ok: false; msg: Bi; hora?: true };
 const no = (es: string, en: string, x: { hora?: true } = {}): ResCambio => ({ ok: false, msg: { es, en }, ...x });
 const NUM = /^C-\d{1,10}$/, NEG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
@@ -24,7 +24,7 @@ async function suya(c: Q, userId: string, negocio: string, numero: string, bloqu
   // nosemgrep: tolatino-sql-con-texto-interpolado — lo único que se interpola es « for update of o», fijo aquí; los datos van en $1…$3
   return (await c.query<Fila>(
     `select o.id::text, o.number as numero, o.business_id as biz, o.status, o.status_detail as detail, o.member_id::text as mid, coalesce(o.duration_min, 120) as dur, o.buffer_min as buf, o.details as det,
-            (o.scheduled_at at time zone ci.timezone)::date::text as ymd, to_char(o.scheduled_at at time zone ci.timezone, 'HH24:MI') as hm, o.scheduled_at::text as start,
+            (o.scheduled_at at time zone ci.timezone)::date::text as ymd, to_char(o.scheduled_at at time zone ci.timezone, 'HH24:MI') as hm, o.scheduled_at::text as start, floor(extract(epoch from o.scheduled_at - now()) / 60)::int as mins,
             ((o.status = 'pending' and (o.respond_by is null or o.respond_by > now())) or (o.status = 'confirmed' and o.scheduled_at > now())) and coalesce(o.status_detail, '') = '' as viva,
             exists (select 1 from service_requests r where r.number = o.details #>> '{pre,num}' and r.user_id = o.user_id and r.mode = 'tr') as dos,
             exists (select 1 from service_requests r where r.number = o.details #>> '{pre,num}' and r.user_id = o.user_id and r.form ? 'flota') as flota
@@ -52,7 +52,7 @@ export async function horasCambio(userId: string, negocio: string, numero: strin
   const c = db(), o = await suya(c, userId, negocio, numero, false);
   if (!o || !o.viva || porque(o)) return null;
   const A = await agenda(c, o);
-  return A.ok ? { ...armarDias(A.x.hoy, A.libres, i), auto: A.x.pol.auto } : { no: A.msg };
+  return A.ok ? { ...armarDias(A.x.hoy, A.libres, i), auto: A.x.pol.auto && !cambioTarde(o, A.x.pol.cxh) } : { no: A.msg };
 }
 
 export async function cambiarVisita(userId: string, negocio: string, numero: string, f: { i: number; m: number }): Promise<ResCambio> {
@@ -77,7 +77,7 @@ export async function cambiarVisita(userId: string, negocio: string, numero: str
     const ymd = fecha(A.x.hoy, i), dom = aDom(o);
     if (ymd === o.ymd && m === hm2m(o.hm)) return await mal(no("Esa es la hora que ya tienes. Elige otra.", "That is the time you already have. Pick another."));
     if (!A.libres(i).some((h) => h.m === m && h.free)) return await mal(no(dom ? "Esa franja ya no está libre. Elige otra." : "Esa hora ya no está libre. Elige otra.", dom ? "That window is no longer open. Pick another." : "That time is no longer open. Pick another.", { hora: true }));
-    if (o.status === "pending" || A.x.pol.auto) {
+    if (o.status === "pending" || (A.x.pol.auto && !cambioTarde(o, A.x.pol.cxh))) {
       if (!(await moverHora(c, { id: o.id, ymd, m, tz: A.x.tz, exp: A.x.pol.exp, por: { evento: "changed", actor: "user", id: userId, nota: { es: `Cambió a ${horaL(m)}`, en: `Moved to ${horaL(m)}` } } }))) return await mal(YA);
       await c.query("commit");
       return { ok: true, numero, st: o.status === "pending" ? "pend" : "ok" };

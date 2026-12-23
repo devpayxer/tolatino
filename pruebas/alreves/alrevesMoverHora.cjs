@@ -18,6 +18,9 @@ const casos = [
   [F, 'const S = alCancelar(o), nadie', 'const S = { ...alCancelar(o), queda: 0 }, nadie', 'sale de alCancelar'],
   [S, '&& o.fin >= o.nl_min ? "no_llego"', '? "no_llego"', '«no llegó» solo a domicilio'],
   [S, '(razon === "tarde" || razon === "camino") &&', 'razon === "tarde" &&', 'en camino, cuenta como tarde'],
+  [V, '(A.x.pol.auto && !cambioTarde(o, A.x.pol.cxh))) {', 'A.x.pol.auto) {', 'un cambio de hora tardío no se confirma solo'],
+  [C, '(quien.auto && !cambioTarde(cam, P.x.pol.cxh))) {', 'quien.auto) {', 'un cambio de hora tardío no se confirma solo'],
+  [L + 'cambio-cita.ts', 'o.mins < cxh * 60;', 'o.mins < 0;', 'un cambio de hora tardío no se confirma solo'],
   [S, '  const s = await soltarRetencion(x.id, { es: "La cita quedó', '  await devolverTodo({ id: x.id } as never, {} as never);\n  const s = await soltarRetencion(x.id, { es: "La cita quedó', 'no cobra ni devuelve nada'],
 ];
 let bien = 0;

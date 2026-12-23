@@ -231,7 +231,7 @@ export async function vencerCitas(f: { negocio?: string; userId?: string; numero
     await avisarNeg(x.number, "biz_cita_prop_fin");
   }
   // Las citas confirmadas que nadie marcó (lib/citas-salidas.ts): la que se está mirando, ya; todas, en el barrido central (lib/barrido.ts).
-  if (f.numero) await barrerSalidas(AVISOS, f.numero).catch((e) => console.error(`[salidas] ${f.numero}: ${String((e as Error)?.message ?? e).slice(0, 200)}`));
+  if (f.numero && (await db().query(`select 1 from operations where number = $1 and ($2::text is null or business_id = $2) and ($3::uuid is null or user_id = $3)`, [f.numero, f.negocio ?? null, f.userId ?? null])).rowCount) await barrerSalidas(AVISOS, f.numero).catch((e) => console.error(`[salidas] ${f.numero}: ${String((e as Error)?.message ?? e).slice(0, 200)}`));
   // Recordatorios: a lo sumo una vez por minuto por proceso.
   if (Date.now() - ultimoBarrido > 60_000) { ultimoBarrido = Date.now(); await recordatorios().catch(() => undefined); await borrarNotas().catch(() => undefined); await borrarEntradas().catch(() => undefined); await import("./total-escrito").then((t) => t.vencerTotales()).catch(() => undefined); await import("./ayuda-cita").then((a) => a.purgarFotosAyuda()).catch(() => undefined); }
 }
@@ -395,6 +395,8 @@ export async function citaPaso(negocio: string, numero: string, paso: PasoCita, 
       // No había nadie (Hogar): solo desde que empieza la franja; el depósito sigue la regla de cancelar tarde.
       if (!dom || !["", "road"].includes(d)) return ya;
       if (o.mins_to > 0) return no("Todavía no empieza la franja.", "The window has not started yet.");
+      // Desde esa hora el cliente puede decir «No llegó»: quien no marcó nada a tiempo no se queda el depósito diciendo que no había nadie.
+      if (o.fin >= o.nl_min) return no(`Eso se marca antes de las ${o.nl_h}. Si fuiste y no había nadie, escríbele a Soporte.`, `That is marked before ${o.nl_h}. If you went and nobody was home, contact Support.`);
       await c.query(`update operations set status = 'done', status_detail = 'noshow', done_at = now(), updated_at = now() where id = $1::bigint`, [o.id]);
       await cerrarCambio(c, o.id);
       await ev(c, o.id, "noshow", "member", actorId, o.dep ? { es: `No había nadie · el depósito de ${money(o.dep)} se queda`, en: `Nobody home · ${money(o.dep)} deposit kept` } : { es: "No había nadie", en: "Nobody home" });
@@ -407,6 +409,8 @@ export async function citaPaso(negocio: string, numero: string, paso: PasoCita, 
     if (paso === "nollego") {
       if (o.detail) return ya;
       if (o.mins_to > 0) return no("Todavía no es la hora de la cita.", "It is not time for the booking yet.");
+      // Con su «No me atendieron» abierto, lo que pasó se contesta en la Ayuda: marcarlo «No llegó» le quitaría el depósito sin responderle.
+      if ((await c.query(`select 1 from help_requests where operation_id = $1::bigint and reason = 'noatendio' and status <> 'resolved'`, [o.id])).rowCount) return no("El cliente dice que llegó y no lo atendieron. Contéstale en la Ayuda.", "The client says they came and were not seen. Answer them in Help.");
       // La tolerancia que se le dijo al cliente (citaVista › tol) y, si avisó que va tarde, los minutos que avisó.
       const espera = o.tol + Math.max(0, Math.min(60, Number(o.det?.late) || 0)), desde = horaL((hm2m(o.hm) + espera) % 1440);
       if (o.pasan < espera) return no(`Espera hasta las ${desde}: es el tiempo que se le dijo al cliente.`, `Wait until ${desde}: that is the time the customer was told.`);

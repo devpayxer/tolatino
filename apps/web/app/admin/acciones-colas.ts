@@ -698,6 +698,9 @@ export async function decidirSop(id: string, mensaje: string, monto?: string | n
   // (1) La intención: el caso bloqueado, la devolución del caso (la que ya tenga o una nueva) y su auditoría, juntas.
   const a = await tx(async (c): Promise<string | { rf: string | null; estado: "pending" | "done" | "manual" | null; acordado?: number; cancelada?: string }> => {
     await ponerAcceso(c, { equipo: s.id });
+    // El candado de la cita antes que el caso: el mismo orden que quien cancela la cita y cierra su reclamo.
+    await c.query(`select pg_advisory_xact_lock(hashtext('cita:' || h.business_id)) from queue_items q join help_requests h on h.id = q.subject_id::bigint join operations o on o.id = h.operation_id
+                    where q.id = $1::bigint and q.subject_kind = 'help_request' and o.kind = 'appointment'`, [id]);
     const q = (await c.query<{ hid: string; op: string; num: string; city: string | null; uid: string; cliente: string | null; biz: string; reason: string }>(
       `select h.id::text as hid, h.operation_id::text as op, h.number as num, q.city_id as city, h.business_id as biz, h.reason, h.user_id::text as uid, o.user_id::text as cliente
          from queue_items q join help_requests h on h.id = q.subject_id::bigint left join operations o on o.id = h.operation_id
@@ -728,8 +731,8 @@ export async function decidirSop(id: string, mensaje: string, monto?: string | n
       return { rf: null, estado: null, acordado: cents };
     }
     if (etapa === "sin" && q.reason === "noatendio") {
-      const queda = (await c.query<{ n: number }>(`select coalesce(sum(amount_cents - refunded_cents), 0)::int as n from payments where operation_id = $1::bigint and kind = 'deposit' and status in ('captured', 'partially_refunded')`, [q.op])).rows[0]!.n;
-      if (cents !== queda) return queda > 0 ? E2(`Aquí se devuelve todo lo pagado (${usd(queda)}) y la cita se cancela: escribe ese monto, o resuelve sin monto.`, `Here everything paid (${usd(queda)}) is refunded and the booking is cancelled: enter that amount, or resolve without one.`)
+      const queda = (await c.query<{ n: number }>(`select coalesce(sum(case when status = 'held' then coalesce(nullif(amount_cents, 0), held_cents) else amount_cents - refunded_cents end), 0)::int as n from payments where operation_id = $1::bigint and kind = 'deposit' and status in ('held', 'captured', 'partially_refunded')`, [q.op])).rows[0]!.n; // lo retenido se suelta
+      if (cents !== queda) return queda > 0 ? E2(`Aquí vuelve todo lo pagado o retenido (${usd(queda)}) y la cita se cancela: escribe ese monto, o resuelve sin monto.`, `Here everything paid or held (${usd(queda)}) goes back and the booking is cancelled: enter that amount, or resolve without one.`)
         : E2("Ahí no hay nada pagado en la app para devolver.", "There is nothing paid in the app there to refund.");
       if (!(await cancelarNoAtendida(c, q.biz, q.op, { por: "admin", actorId: s.id }))) return E2("Esta cita ya cambió. Actualiza la pantalla.", "This booking already changed. Refresh the screen.");
       await auditar(c, { actor: s.id, action: "transacciones.devolver", targetKind: "operation", targetId: q.op, city: q.city, after: { solicitud: q.num, monto: usd(queda), cita: "Cancelada: no la atendieron", desde: "Colas › Ayuda" }, reason: m });

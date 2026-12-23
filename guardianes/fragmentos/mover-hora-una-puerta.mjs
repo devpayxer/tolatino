@@ -30,6 +30,9 @@ export function moverHoraUnaPuerta({ existsSync, falla, sinComent, archivos }) {
   const a = fl.indexOf("if (!p.viva) return no("), b = fl.indexOf("const libre = await sigueLibre(c, o, p.ymd, p.m); if (libre) return"), d = fl.indexOf("confirma: true");
   if (a < 0 || b < a || d < b) falla(G, F, 0, "aceptar la hora del negocio mira, dentro del candado, el plazo, la persona y la hora");
   if (!/const S = alCancelar\(o\), nadie = S\.razon === "no_llego";/.test(fl) || !/cancelar: alCancelar\(S\)/.test(sinComent(C))) falla(G, F, 0, "qué vuelve al cancelar sale de alCancelar, en la acción y en la pantalla");
+  // 23 dic · Un cambio tardío lo acepta el negocio aunque confirme al instante: si no, mover la cita y cancelarla después devolvería el depósito que se perdía. En los dos motores.
+  if (!/if \(o\.status === "pending" \|\| \(A\.x\.pol\.auto && !cambioTarde\(o, A\.x\.pol\.cxh\)\)\) \{/.test(sinComent(V)) || !/if \(cam\.status === "pending" \|\| \(quien\.auto && !cambioTarde\(cam, P\.x\.pol\.cxh\)\)\) \{/.test(sinComent(C))
+    || !/cambioTarde = \([^)]*\): boolean => o\.status === "confirmed" && o\.mins < cxh \* 60;/.test(sinComent("apps/web/lib/cambio-cita.ts"))) falla(G, V, 0, "un cambio de hora tardío no se confirma solo: lo acepta el negocio");
   const al = fn(s, "alCancelar");
   if (!/aDom\(o\.det\) && \(!d \|\| road\) && o\.fin >= o\.nl_min \? "no_llego" : road \? "camino"/.test(al) || !/razon === "tarde" \|\| razon === "camino"/.test(al)) falla(G, S, 0, "alCancelar: «no llegó» solo a domicilio y pasado su tiempo; en camino, cuenta como tarde");
   const si = fn(s, "sinMarcar");

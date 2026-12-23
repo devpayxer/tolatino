@@ -8,6 +8,7 @@ import { txAuditada, type AlGuardar } from "./db";
 import { contar, dineroAlCancelar, sinDevoluciones, type DevCuenta } from "./devolucion-cancelar";
 import { enteroONulo, uuidONulo } from "./llave-sql";
 import { primerNombre } from "./nombre";
+import { notaLinea } from "./nota-linea";
 import { armarDias, franjas, type HorasVisita } from "./visitas";
 import { soloLectura } from "./vista-equipo";
 
@@ -31,6 +32,10 @@ const CERRADO = bi("Tu negocio no está activo: no se pueden mover citas.", "You
 const HAY_CAMBIO = bi("Hay un cambio de hora sin responder. Espera la respuesta o a que venza.", "There is a time change waiting for a reply. Wait for the answer or for it to expire.");
 /* Con menos de estos minutos por delante no da tiempo a contestar otra hora. */
 const PROPONER_MIN = 15;
+/* Cada una le llega al cliente al teléfono: tantas propuestas y tantos cambios de persona por cita, y no más. */
+const VECES = 3;
+const yaVarias = async (c: Q, opId: string, que: "reassigned" | "change_proposed"): Promise<boolean> =>
+  (await c.query<{ n: number }>(`select count(*)::int as n from operation_events where operation_id = $1::bigint and kind = $2 and actor = 'member'`, [opId, que])).rows[0]!.n >= VECES;
 
 const sinEmpezar = (o: Op) => o.status === "confirmed" && !o.detail;
 const cancelable = (o: Op) => o.status === "confirmed" && (!o.detail || o.detail === "road");
@@ -61,7 +66,7 @@ async function aQuien(c: Q, o: Op): Promise<{ no: Bi | null; L: Persona[] }> {
   if (hacen.length) L = L.filter((p) => hacen.some((h) => h.id === p.id && h.si));
   if (!L.length) return nadie("No hay otra persona en tu equipo que haga este servicio y reciba citas.", "Nobody else on your team does this service and takes bookings.");
   if (o.det?.rubro === "salud" || o.det?.rubro === "pro") {
-    const lic = new Set((await c.query<{ id: string }>(`select distinct member_id::text as id from licenses where business_id = $1 and member_id is not null and status = 'valid' and (expires_on is null or expires_on >= $2::date)`, [o.biz, x.hoy])).rows.map((r) => r.id));
+    const lic = new Set((await c.query<{ id: string }>(`select distinct member_id::text as id from licenses where business_id = $1 and member_id is not null and status = 'valid' and (expires_on is null or expires_on >= $2::date)`, [o.biz, o.ymd])).rows.map((r) => r.id));
     L = L.filter((p) => lic.has(p.id));
     if (!L.length) return nadie("Nadie más en tu equipo tiene su licencia verificada para esta cita.", "Nobody else on your team has a verified license for this booking.");
   }
@@ -82,6 +87,7 @@ export async function pasarCita(negocio: string, numero: string, miembro: string
     const o = await citaDelNegocio(c, negocio, numero, true);
     if (!o) return NO_ES;
     if (!sinEmpezar(o) || o.mid === a) return YA;
+    if (await yaVarias(c, o.id, "reassigned")) return no(`Ya cambiaste ${VECES} veces a quien atiende esta cita. Llama al cliente o cancélala.`, `You already changed who takes this booking ${VECES} times. Call the client or cancel it.`);
     const q = await aQuien(c, o);
     if (q.no) return { ok: false, msg: q.no };
     const p = q.L.find((z) => z.id === a);
@@ -142,6 +148,7 @@ export async function proponerHora(negocio: string, numero: string, f: { i: numb
     const o = await citaDelNegocio(c, negocio, numero, true);
     if (!o) return NO_ES;
     if (!sinEmpezar(o)) return YA;
+    if (await yaVarias(c, o.id, "change_proposed")) return no(`Ya propusiste ${VECES} horas para esta cita. Llama al cliente o cancélala.`, `You already proposed ${VECES} times for this booking. Call the client or cancel it.`);
     const A = await agenda(c, o);
     if (A.no) return { ok: false, msg: A.no };
     if (!A.libres(i).some((h) => h.m === m && h.free)) return no("Esa hora no está libre en tu agenda. Elige otra.", "That time is not open in your schedule. Pick another.");
@@ -168,6 +175,8 @@ export async function cancelarCitaNegocio(negocio: string, numero: string, motiv
   const mot = String(motivo ?? "").replace(/[\u0000-\u001F\u007F]/g, " ").trim().slice(0, 200);
   if (!NUM.test(numero)) return NO_ES;
   if (mot.length < 4) return no("Escribe el motivo: el cliente lo ve.", "Write the reason: the client sees it.");
+  const limpio = notaLinea(mot, 200);
+  if (!limpio.ok) return limpio;
   await vencerCitas({ negocio, numero });
   let cita = null as Op | null;
   const r = await txAuditada(alGuardar, async (c): Promise<ResN> => {
@@ -182,7 +191,7 @@ export async function cancelarCitaNegocio(negocio: string, numero: string, motiv
     // La visita de su plan se repone una semana después.
     if (typeof o.det?.plan === "string") await (await import("./planes")).reponerVisita(c, o.det.plan, { id: o.id, numero, ymd: o.ymd });
     await (await import("./citas-no-atendida")).cerrarNoAtendida(c, o.id, "El negocio canceló la cita: se devuelve lo pagado.");
-    await ev(c, o.id, "cancelled", "member", actorId, o.det?.rubro === "salud" ? bi("Canceló el consultorio", "Cancelled by the clinic") : { es: `Canceló el negocio: ${mot}`, en: `Cancelled by the business: ${mot}` });
+    await ev(c, o.id, "cancelled", "member", actorId, o.det?.rubro === "salud" ? bi("Canceló el consultorio", "Cancelled by the clinic") : o.det?.rubro === "pro" ? bi("Canceló la oficina", "Cancelled by the office") : { es: `Canceló el negocio: ${mot}`, en: `Cancelled by the business: ${mot}` });
     cita = o;
     return { ok: true };
   });
