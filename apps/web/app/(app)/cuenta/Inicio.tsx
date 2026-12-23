@@ -85,7 +85,9 @@ export function Inicio({ es, yo, r, dirs, ciudad, nick, nombre, negocio, sancion
     cells: [{ v: String(m.pedidos), l: E2("PEDIDOS", "ORDERS") }, { v: String(m.reservas), l: E2("RESERVAS", "BOOKINGS") }, { v: String(m.resenas), l: E2("RESEÑAS", "REVIEWS") }] });
   B.push({ type: "tel", b: [{ type: "sec", t: E2("Tu cuenta", "Your account") }, { type: "rows", rows: [
     { ic: "users", t: E2("Perfil", "Profile"), s: E2("NOMBRE, FOTO, CORREO", "NAME, PHOTO, EMAIL"), chev: true, on: () => ir("/cuenta/perfil") },
-    { ic: "home", t: E2("Direcciones", "Addresses"), s: `${dirs}${E2(" GUARDADAS", " SAVED")}`, chev: true, on: () => ir("/cuenta/direcciones") },
+    { ic: "pin", t: E2("Direcciones", "Addresses"), s: `${dirs}${E2(" GUARDADAS", " SAVED")}`, chev: true, on: () => ir("/cuenta/direcciones") },
+    { ic: "home", t: E2("Mi casa", "My home"), s: E2("EQUIPOS, GARANTÍAS Y LO QUE TOCA", "EQUIPMENT, WARRANTIES AND WHAT IS DUE"), chev: true, on: () => ir("/cuenta/casas") },
+    { ic: "car", t: E2("Mis vehículos", "My vehicles"), s: E2("TUS CARROS, SU HISTORIAL Y SUS RECORDATORIOS", "YOUR CARS, THEIR HISTORY AND REMINDERS"), chev: true, on: () => ir("/cuenta/vehiculos") },
     { ic: "insurance", t: E2("Mis seguros", "My insurance"), s: E2("PARA SABER SI LO ACEPTAN Y CUÁNTO PAGAS", "TO KNOW IF IT IS TAKEN AND WHAT YOU PAY"), chev: true, on: () => ir("/cuenta/seguros") },
     { ic: "bell", t: E2("Avisos", "Notifications"), s: E2("QUÉ TE LLEGA Y CUÁNDO", "WHAT YOU GET AND WHEN"), chev: true, on: () => ir("/cuenta/avisos") },
     { ic: "shield", t: E2("Ajustes", "Settings"), s: E2("IDIOMA · MI CIUDAD · PRIVACIDAD", "LANGUAGE · MY CITY · PRIVACY"), chev: true, on: () => ir("/cuenta/ajustes") },
