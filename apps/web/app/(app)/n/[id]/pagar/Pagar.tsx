@@ -8,7 +8,9 @@ import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ComponentType } from "react";
-import type { DropPref, MenuPublico } from "@/lib/pedir";
+import type { DropPref } from "@/lib/pedir";
+import type { MenuFicha } from "@/lib/unidades-menu";
+import { nombreUnidad } from "@/lib/unidad-venta";
 import { calc, carritoGuardado, entrega, EnvioGratis, guardarCarrito, guardarModo, limpiar, modoDe, modoGuardado, Modos, resumenCampos, SoloRecoger, type Linea, type Modo } from "../MenuCliente";
 import { pedirAbrir, unidad } from "../encargo";
 import { franjaTexto, horaPared, leerCampos, masDias, momentoTexto } from "@/lib/encargos-comun";
@@ -27,7 +29,7 @@ import { dosIdiomas } from "@/lib/dos-idiomas";
 type N = "Icon" | "Button" | "Chip" | "DateStrip" | "TimeSlots";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { Icon, Button, Chip, DateStrip, TimeSlots } = UI as unknown as Record<N, ComponentType<any>>;
-import { usd as money } from "@/lib/dinero-comun";
+import { impuestoConDescuento, usd as money } from "@/lib/dinero-comun";
 import { cargosDe } from "@/lib/margenes-calculo";
 const hora = (m: number) => { m = ((Math.round(m) % 1440) + 1440) % 1440; const h = Math.floor(m / 60), mm = m % 60; return `${h % 12 || 12}:${String(mm).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
 const hm2m = (v: string) => { const [h = 0, m = 0] = v.split(":").map(Number); return h * 60 + m; };
@@ -42,7 +44,7 @@ const AT = [["timbre", "Toca el timbre", "Ring the bell"], ["noTimbre", "No toqu
 const LB = (es: unknown): Record<string, string> => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return { casa: E2("Casa", "Home"), trabajo: E2("Trabajo", "Work"), otra: E2("Otra", "Other") }; };
 
 export type PagoCheckout = { modo: ModoTarjeta; pk: string | null; tarjetas: Tarjeta[] } | null;
-export function Pagar({ m, es, pago, tz, acepta = false }: { m: MenuPublico; es: boolean; pago: PagoCheckout; tz: string; acepta?: boolean }) {
+export function Pagar({ m, es, pago, tz, acepta = false }: { m: MenuFicha; es: boolean; pago: PagoCheckout; tz: string; acepta?: boolean }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter();
   const biz = m.negocio.id, est = m.estado, D = est.dlv, dir = m.dir;
@@ -108,6 +110,7 @@ export function Pagar({ m, es, pago, tz, acepta = false }: { m: MenuPublico; es:
   // la verificación que quedó retenida con el monto viejo (pedir.ts › soltarVerificacionVieja). Con la misma clave y otro monto, Stripe contesta
   // idempotency_error y lo retenido queda hasta caducar. Guardián claveNuevaConOtroMonto.
   const intento = useRef<{ clave: string; total: number | null }>({ clave: "", total: null });
+  const sinRespuesta = useRef<string[]>([]); // las claves enviadas que nadie contestó (sin señal): el servidor mira si alguna ya es un pedido
   if (!intento.current.clave) intento.current.clave = uuid();
   // 9dd-7 · ¿Este pedido iría por la regla de DoorDash Drive? Lo dice el servidor (apagado de fábrica: null y la pantalla queda como siempre). Solo con delivery
   // y tarjeta; el cargo de entrega que se muestra es el que el servidor cobraría, venga quien venga a llevarlo.
@@ -134,7 +137,8 @@ export function Pagar({ m, es, pago, tz, acepta = false }: { m: MenuPublico; es:
   const tipOn = dl && !!D?.tip;
   const tipC = !tipOn ? 0 : tip === "otro" ? Math.max(0, Math.min(10000, Math.round((parseFloat(tipAmt) || 0) * 100))) : tip === "p0" ? 0 : Math.round((C.sub * Number(tip.slice(1))) / 100);
   // Con cupón: el descuento sale del subtotal y el impuesto va sobre lo que queda (como en el servidor: lib/cupon-seguidores.ts).
-  const cupOff = cup ? Math.min(cup.off, C.sub) : 0, taxCup = cupOff && C.sub > 0 ? Math.round((C.tax * (C.sub - cupOff)) / C.sub) : C.tax;
+  // El cupón y su descuento son solo de lo que no es alcohol (C.subCupon); el impuesto del alcohol va entero.
+  const cupOff = cup ? Math.min(cup.off, C.subCupon) : 0, taxCup = impuestoConDescuento(C.taxBase, C.subCupon, cupOff) + C.taxAlc;
   // BO · Cargo de servicio y pedido pequeño: solo con tarjeta, con la regla que el servidor dio (m.cargos). Aquí solo se MUESTRA lo que el servidor va a
   // cobrar (la misma cuenta: lib/margenes-calculo.ts); al enviar, el servidor lo calcula y congela, y si la regla cambió no envía y pide revisar.
   const KC = cargosDe(m.cargos, C.sub - cupOff, conTarjeta);
@@ -203,7 +207,7 @@ export function Pagar({ m, es, pago, tz, acepta = false }: { m: MenuPublico; es:
     if (!cupIn || cupBusy) return false;
     setCupBusy(true); setCupErr("");
     let bien = false;
-    try { const r = await cuponPago(biz, cupIn, C.sub); if (r.ok) { setCup({ code: r.code, off: r.off }); setCupIn(""); bien = true; } else if (r.entrar) router.push(`/entrar?volver=${aqui}`);
+    try { const r = await cuponPago(biz, cupIn, C.subCupon); if (r.ok) { setCup({ code: r.code, off: r.off }); setCupIn(""); bien = true; } else if (r.entrar) router.push(`/entrar?volver=${aqui}`);
       // Cuando lo revisó «Enviar pedido», se dice también la salida: sin eso la persona no sabe que borrándolo el pedido sale sin cupón.
       else setCupErr((es ? r.msg.es : r.msg.en) + (desdeEnviar ? E2(" Bórralo para enviar sin cupón.", " Clear it to send without a coupon.") : "")); }
     catch { setCupErr(E2("No se pudo revisar el cupón. Prueba de nuevo.", "Could not check the coupon. Try again.")); }
@@ -237,14 +241,17 @@ export function Pagar({ m, es, pago, tz, acepta = false }: { m: MenuPublico; es:
     if (intento.current.total !== null && intento.current.total !== total) { anterior = intento.current.clave; intento.current = { clave: uuid(), total }; }
     else intento.current.total = total;
     const clave = intento.current.clave;
+    const anteriores = sinRespuesta.current.filter((x) => x !== clave).slice(-5);
+    sinRespuesta.current = [...anteriores, clave];
     try {
       const r = await enviarPedido({
-        negocio: biz, cuando: hayEnc ? "asap" : cuando, ...(hayEnc && diaOk && horaOk ? { encargo: { fecha: diaOk.fecha, hora: horaOk } } : {}), clave, modo, ...(anterior ? { anterior } : {}), visto: { envio: dl ? envioC : 0, propina: tipC, total }, lineas: lines.map((l) => ({ item: l.id, ch: l.ch, k: l.k, q: l.q, nota: l.nt, ...(l.c ? { campos: l.c } : {}) })),
+        negocio: biz, cuando: hayEnc ? "asap" : cuando, ...(hayEnc && diaOk && horaOk ? { encargo: { fecha: diaOk.fecha, hora: horaOk } } : {}), clave, modo, ...(anterior ? { anterior } : {}), ...(anteriores.length ? { anteriores } : {}), visto: { envio: dl ? envioC : 0, propina: tipC, total }, lineas: lines.map((l) => ({ item: l.id, ch: l.ch, k: l.k, q: l.q, nota: l.nt, ...(l.c ? { campos: l.c } : {}) })),
         pago: conTarjeta && tarjeta ? { tipo: "tarjeta", pm: tarjeta.pm } : { tipo: "efectivo" }, ...(cup ? { cupon: cup.code } : {}), regla: m.cargos.regla,
         ...(dl ? { reglaEntrega: OD?.clave ?? null, ...(OD ? { avisosDrive: avisosDD } : {}) } : {}),
         ...(dl ? { direccion: dirV?.id, propina: tipOn ? { k: tip, monto: tipC } : undefined, entrega: { drop: dropE, at, note: nota.trim(), guardar } } : {}),
         ...(conAlcohol && vigenteE !== true && fechaParaEnviar(fechaN) ? { edad: fechaParaEnviar(fechaN)! } : {}),
       });
+      sinRespuesta.current = [];
       if (r.ok) { vibrar("hecho"); guardarCarrito(biz, []); router.push(`/pedido/${r.numero}`); return; }
       if (r.entrar || r.perfil) { router.push(`/entrar?volver=${aqui}`); return; }
       if (V.pide(r, () => { void enviar(); })) { setEnviando(false); return; }
@@ -326,7 +333,7 @@ export function Pagar({ m, es, pago, tz, acepta = false }: { m: MenuPublico; es:
       <div className="mt-1.5">
         {lines.map((l, i) => {
           const it = m.items[l.id]!;
-          const sum = [it.grp.flatMap((gk) => (l.ch[gk] || []).map((x) => m.grps[gk]?.o[x]?.l ?? "")).join(" · "), it.encargo && it.encargo.pack > 1 ? `${l.q} ${unidad(E2, it.encargo.pack, l.q)}` : "", it.encargo ? resumenCampos(es, it.encargo.campos, l.c) : "", l.nt ? `“${l.nt}”` : ""].filter(Boolean).join(" · ");
+          const sum = [nombreUnidad(E2, m.mas?.[l.id]?.u), it.grp.flatMap((gk) => (l.ch[gk] || []).map((x) => m.grps[gk]?.o[x]?.l ?? "")).join(" · "), it.encargo && it.encargo.pack > 1 ? `${l.q} ${unidad(E2, it.encargo.pack, l.q)}` : "", it.encargo ? resumenCampos(es, it.encargo.campos, l.c) : "", l.nt ? `“${l.nt}”` : ""].filter(Boolean).join(" · ");
           return (
             <div key={i} className={`flex gap-2.5 py-2.5 ${i ? "border-t border-ink/[.07]" : ""}`}>
               <span className="min-w-5 flex-none font-display text-[12px] font-extrabold leading-[1.4]">{l.q}×</span>

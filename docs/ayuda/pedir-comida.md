@@ -12,7 +12,7 @@ _Pantallas: pestaña **Menú** de la página del negocio (`/n/{negocio}?tab=menu
 - **Otra igual o con cambios:** si ya tienes ese plato, el + pregunta si repites uno igual o empiezas otro con cambios.
   Si tienes el mismo plato de varias formas, el − pregunta cuál quitas.
 - **Tu pedido:** la barra negra de abajo (teléfono) o la tarjeta de la derecha (escritorio): editar, − / +, subtotal,
-  impuestos (6 % en comida preparada) y total. El pedido se guarda en tu teléfono 24 horas por negocio.
+  impuestos (los de cada plato en la ciudad del negocio) y total. Un plato que todavía no tiene su impuesto puesto se ve con su precio y no se pide en la app. El pedido se guarda en tu teléfono 24 horas por negocio.
 - **Delivery / Pickup:** si el negocio lleva a domicilio, arriba del menú eliges **Delivery** o **Pickup** (la app recuerda
   lo último que elegiste). Delivery dice «Llega entre…» (preparación + camino); un plato que solo se recoge dice SOLO
   PICKUP y uno que solo se lleva SOLO DELIVERY. El carrito muestra el **envío**, la barra «Te faltan $X para envío gratis»
@@ -60,10 +60,14 @@ _Pantallas: pestaña **Menú** de la página del negocio (`/n/{negocio}?tab=menu
 | Delivery: el pedido pasa de «gratis desde» | El envío sale $0.00 («Envío gratis»). |
 | Delivery: después del último delivery del día o To'Latino pausó el delivery | Solo se ofrece Pickup. |
 | Delivery: el negocio marca «Salió en camino» | Ves «En camino»; ya no se cancela desde la app (llama al negocio). |
+| El negocio cocina en su casa | Su dirección exacta te llega cuando acepta tu pedido y sigue ahí hasta un día después de recogerlo. |
+| Escribes un teléfono, un correo o un enlace en la nota del pedido | No se envía: quítalo de la nota. El negocio ya tiene cómo contactarte cuando acepta. |
 
 **El techo de Free** (los 10 pedidos, citas o solicitudes en línea al mes) es el de hoy: To'Latino lo fija en su Configuración y la pantalla siempre dice el que vale en ese momento.
 
 ## Preguntas frecuentes
+
+**Se fue la señal al enviar, ¿entró mi pedido?** Envíalo otra vez: si el primero sí entró, te llevamos a ese y no se hace otro, aunque hayas cambiado algo mientras tanto. Ese pedido lleva lo que mandaste la primera vez.
 **¿Me cobran algo en la app?** Solo si pagas con **tarjeta**: se retiene al enviar y se cobra cuando el negocio acepta (ver
 `pagar-con-tarjeta.md`). Si eliges pagar en el local, pagas cuando recoges.
 
@@ -97,7 +101,7 @@ no la pantalla: si algo cambió mientras pagabas, te lo dice y el pedido no sale
   kitchen, up to 200 characters.
 - **Another one the same or with changes:** if you already have that dish, the + asks whether you repeat one the same or start another with changes. If you have
   the same dish in several ways, the − asks which one you remove.
-- **Your order:** the black bar at the bottom (phone) or the card on the right (desktop): edit, − / +, subtotal, taxes (6 % on prepared food) and total. The
+- **Your order:** the black bar at the bottom (phone) or the card on the right (desktop): edit, − / +, subtotal, taxes (each item’s, in the business’s city) and total. An item whose tax is not set yet shows with its price and is not ordered in the app. The
   order is saved on your phone for 24 hours per business.
 - **Delivery / Pickup:** if the business delivers, at the top of the menu you choose **Delivery** or **Pickup** (the app remembers the last one you chose).
   Delivery says «ARRIVES BETWEEN…» (preparation + travel); a dish that is only picked up says PICKUP ONLY and one that is only delivered says DELIVERY ONLY.
@@ -142,6 +146,8 @@ no la pantalla: si algo cambió mientras pagabas, te lo dice y el pedido no sale
 | Delivery: the order goes over «free from» | The delivery fee shows $0.00 («Free delivery»). |
 | Delivery: after the day's last delivery or To'Latino paused delivery | Only Pickup is offered. |
 | Delivery: the business marks «Out for delivery» | You see «On its way»; it can no longer be canceled from the app (call the business). |
+| The business cooks at home | You get the exact address once they accept your order, and it stays there until a day after pickup. |
+| You type a phone number, email or link in the order note | It won't send: take it out of the note. The business can reach you once it accepts. |
 
 **The Free ceiling** (the 10 online orders, appointments or requests a month) is today's: To'Latino sets it in its Configuration and the screen always says the one
 that applies at that moment.
@@ -158,6 +164,8 @@ Pickup is still available.
 **Is the tip required?** No. You can choose 15, 18, 20 % or another amount, even $0. All of it goes to whoever delivers.
 
 **How do I pay for delivery?** By card in the app or in cash on receipt, depending on what the business accepts.
+
+**The signal dropped while I was sending. Did the order go through?** Send it again: if the first one did go in, we take you to that order and no second one is made, even if you changed something meanwhile. That order keeps what you sent the first time.
 
 **What if they change the price after I order?** Your order keeps the price you made it with.
 

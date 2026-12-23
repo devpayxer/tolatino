@@ -84,7 +84,7 @@ export async function herramientaAutos(negocio: string, c: Q = db()): Promise<He
        from businesses b left join dealer_settings s on s.business_id = b.id where b.id = $1 and b.category_id = 'NEG-DEALER'`, [negocio])).rows[0];
   if (!b) return null;
   const C = await c.query<FilaC>(
-    `select i.id::text, i.name, coalesce(i.descr, '{"es":"","en":""}'::jsonb) as desc, i.photos as fotos, v.vin, v.year, v.make, v.model, v.trim_level as trim, v.body, v.miles, v.engine_hours as hours,
+    `select i.id::text, i.name, ('{"es":"","en":""}'::jsonb || coalesce(i.descr, '{}')) as desc, i.photos as fotos, v.vin, v.year, v.make, v.model, v.trim_level as trim, v.body, v.miles, v.engine_hours as hours,
             v.transmission as trans, v.fuel, v.drivetrain as drive, v.title, v.history_report as history, v.history_src as "historySrc", v.pa_inspection as inspeccion, v.warranty,
             v.warranty_months as "wMonths", v.warranty_miles as "wMiles", v.street_legal as street, v.cdl, v.price_cents as price, v.tax_bp as "taxBp", v.tax_cents as tax, v.tags_cents as "tagsC",
             v.doc_fee_cents as "feeC", v.otd_cents as otd, v.est_down_cents as ed, v.est_apr_bp as ea, v.est_months as em, v.est_payment_cents as ep, v.est_total_cents as et,
@@ -222,7 +222,7 @@ export async function guardarCarro(c: PoolClient, negocio: string, itemId: strin
   const wMonths = warranty === "como_esta" ? null : entero(p.wMonths), wMiles = warranty === "como_esta" || p.wMiles == null || (p.wMiles as unknown) === "" ? null : entero(p.wMiles);
   if (wMonths != null && !(wMonths >= 1 && wMonths <= 120)) return err("La garantía va de 1 a 120 meses.", "Warranty goes from 1 to 120 months.");
   if (wMiles != null && !(wMiles >= 100 && wMiles <= 200000)) return err("Revisa las millas de la garantía.", "Check the warranty miles.");
-  // Salvage: no va por la calle hasta pasar la inspección de PA (siempre).
+  // Salvage: no va por la calle hasta pasar la inspección del estado (siempre).
   const street = title === "salvage" ? false : p.street !== false && (BODY[body].calle || p.street === true), cdl = conCdl(body) && p.cdl === true;
   const price = entero(p.price);
   if (!(price >= 10000 && price <= 50000000 && price % 100 === 0)) return err("Pon el precio en dólares (antes de impuesto, placas y cargos).", "Set the price in dollars (before tax, tags and fees).");
@@ -332,7 +332,7 @@ export async function guardarHerramientaAutos(c: PoolClient, negocio: string, p:
   } else if (p.cargo !== undefined) {
     const v = entero(p.cargo);
     if (!(v >= 0 && v % 100 === 0)) return err("El cargo del dealer va en dólares.", "The dealer fee is in dollars.");
-    if (v > h.tope) return err(`El cargo del dealer no puede pasar del tope de PA (${usd(h.tope)}).`, `The dealer fee cannot exceed the PA cap (${usd(h.tope)}).`);
+    if (v > h.tope) return err(`El cargo del dealer no puede pasar del tope del estado (${usd(h.tope)}).`, `The dealer fee cannot exceed the state cap (${usd(h.tope)}).`);
     await set(`doc_fee_cents = $2`, [v]);
   } else if (p.lote !== undefined) {
     const v = entero(p.lote), vis = h.carros.filter((x) => visibleCarro(x.status)).length;

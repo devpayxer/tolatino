@@ -49,12 +49,12 @@ const accion = async (p, id, args) => {
   const AV = { avisarNegocio: async () => {}, avisar: async () => {} };
   const CFG = { cfgSql: (k) => `cfg_int('${k}')`, valor: async (k) => Number((await v1(`select cfg_int($1) as v`, [k])).v),
     valores: async (...ks) => { const o = {}; for (const k of ks) o[k] = Number((await v1(`select cfg_int($1) as v`, [k])).v); return o; } };
-  const S = cargar('apps/web/lib/solicitudes.ts', { './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './estado-cliente': cargar('apps/web/lib/estado-cliente.ts'),
+  const S = cargar('apps/web/lib/solicitudes.ts', { './directorio': { slugCat: (x) => x.toLowerCase() }, './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': DB }), './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './estado-cliente': cargar('apps/web/lib/estado-cliente.ts'),
     './config': CFG, './db': DB, './modulo-pausa': cargar('apps/web/lib/modulo-pausa.ts'), './plazo-txt': cargar('apps/web/lib/plazo-txt.ts'),
-    './vista-equipo': { soloLectura: () => false }, './catalogo-sub': cargar('apps/web/lib/catalogo-sub.ts', { './attrs-plantilla': cargar('apps/web/lib/attrs-plantilla.ts'), './db': DB, './catalogo-auto-comun': cargar('apps/web/lib/catalogo-auto-comun.ts') }),
+    './vista-equipo': { soloLectura: () => false }, './catalogo-sub': cargar('apps/web/lib/catalogo-sub.ts', { './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './attrs-plantilla': cargar('apps/web/lib/attrs-plantilla.ts'), './db': DB, './catalogo-auto-comun': cargar('apps/web/lib/catalogo-auto-comun.ts') }),
     './oficios-texto': cargar('apps/web/lib/oficios-texto.ts'), './solicitudes-comun': cargar('apps/web/lib/solicitudes-comun.ts'),
     './fotos-privadas': cargar('apps/web/lib/fotos-privadas.ts', { './db': {}, './medios': {}, './fotos-variantes': {} }),
-    './lugar-auto': { lugarCita: async () => null, lugarDe: async () => ({ ok: false, msg: { es: '-', en: '-' } }), lugarMio: async () => null, entradaLugar: () => null },
+    './lugar-auto': { lugarCita: async () => null, lugarDe: async () => ({ ok: false, msg: { es: '-', en: '-' } }), lugarMio: async () => null, entradaLugar: () => null, direccionCita: async () => null, millasCasa: () => 'null::float8' },
     './punto': { ZONA_GRADOS: 0.005 }, './avisos': AV,
   });
   const M = cargar('apps/web/lib/mis-solicitudes.ts', { './db': DB, './solicitudes': S });
@@ -101,7 +101,7 @@ const accion = async (p, id, args) => {
                  category_attrs = jsonb_set(jsonb_set(coalesce(category_attrs, '{}'::jsonb), '{veh}', '["c","s"]'::jsonb), '{mk}', '["honda","toyota"]'::jsonb) where id = $1`, [b]);
       await q(`insert into business_stats_cache (business_id, plan) values ($1, $2) on conflict (business_id) do update set plan = excluded.plan`, [b, b === NEG ? 'pro' : 'free']);
     }
-    const nuevo = async (b, sub, nombre) => { const id = (await v1(`insert into items (business_id, module, name, price_cents, svc_kind, subcategory_id, sell, status) values ($1, 'svc', $2::jsonb, 0, 'cotiza', $3, true, 'live') returning id::text as id`, [b, JSON.stringify({ es: nombre, en: nombre + ' EN' }), sub])).id; items.push(id); return id; };
+    const nuevo = async (b, sub, nombre) => { const id = (await v1(`insert into items (business_id, module, name, price_cents, svc_kind, subcategory_id, sell, status) values ($1, 'svc', $2::jsonb, 5000, 'cotiza', $3, true, 'live') returning id::text as id`, [b, JSON.stringify({ es: nombre, en: nombre + ' EN' }), sub])).id; items.push(id); return id; };
     const svCot = await nuevo(FICHA, 'NEG-AUTO-17', 'Cotizar un golpe MC'), svPz = await nuevo(YONKE, 'NEG-AUTO-37', 'Piezas usadas MC'), svPre = await nuevo(NEG, 'NEG-AUTO-17', 'Pre-estimado MC');
     await nuevo(NEG, 'NEG-AUTO-37', 'Piezas del taller MC');
     const actor = (await v1(`select m.user_id::text as id from business_members m where m.business_id = $1 order by m.user_id limit 1`, [NEG])).id;

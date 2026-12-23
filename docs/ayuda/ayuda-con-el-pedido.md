@@ -1,7 +1,7 @@
 # Ayuda con el pedido · Order help
 
 _Pantallas: `/pedido/{n}` (botón y estado), `/pedido/{n}/ayuda` (APP-NEG-PEDIDO-AYUDA), Panel › Hoy («Ayuda con pedidos») y el detalle del pedido, y
-Super Admin › Soporte (cola «Ayuda con pedidos y citas»). Versión: 14 nov 2026. Audiencia: vecino. Tema: pedidos._
+Super Admin › Soporte (cola «Ayuda con pedidos y citas»). Versión: 23 dic 2026. Audiencia: vecino. Tema: pedidos._
 
 ## Qué hace
 - **Primero El Compa:** al tocar **Ayuda** se abre la hoja de **El Compa** (el asistente de IA de To'Latino) sobre tu operación, con opciones
@@ -21,7 +21,10 @@ Super Admin › Soporte (cola «Ayuda con pedidos y citas»). Versión: 14 nov 2
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
 |---|---|
-| Pedido no recibido o de hace más de 7 días | No sale el botón; la pantalla dice que se pide hasta 7 días después. |
+| Pedido recibido hace más de 7 días | No sale el botón; la pantalla dice que se pide hasta 7 días después. |
+| Sigue en camino y lleva más de 1 hora | En tu pedido sale **No me llegó**. Es el único motivo por ahora, y puedes pedir que te devuelvan el dinero o solo avisar. |
+| El negocio lo cerró como «no se entregó» | Hasta 7 días después puedes elegir **No me llegó**, un problema con el pago u otro. Se devuelve hasta lo que siga cobrado. |
+| Todavía no consta como entregado y quieres que lo repongan | No se repone: pide que te devuelvan el dinero. |
 | Ya hay una solicitud | Una por pedido: el pedido muestra su estado. |
 | Muchas solicitudes | Hasta 5 al día por persona. |
 | Pasan 24 h sin respuesta | Pasa a To'Latino (cola Ayuda con pedidos y citas). |
@@ -29,7 +32,7 @@ Super Admin › Soporte (cola «Ayuda con pedidos y citas»). Versión: 14 nov 2
 
 ## Preguntas frecuentes
 **¿Me devuelven el dinero solos?** Si pagaste con tarjeta, la devolución vuelve a esa tarjeta cuando el negocio o To'Latino la
-hacen (ver `pagar-con-tarjeta.md`). Si pagaste en el local, lo que acuerdes con el negocio se arregla ahí. To'Latino revisa si el negocio
+hacen (ver `pagar-con-tarjeta.md`). Decir «No me llegó» no mueve dinero solo. Cuánto vuelve en cada caso está en `pedido-delivery.md`. Si pagaste en el local, lo que acuerdes con el negocio se arregla ahí. To'Latino revisa si el negocio
 no responde.
 
 ## Reponer sin costo
@@ -69,7 +72,10 @@ el equipo puede **resolver y reponer** igual, o **resolver y devolver** a tu tar
 ### What happens in each case
 | Case | What happens |
 |---|---|
-| Order not received or from more than 7 days ago | The button does not appear; the screen says help can be requested up to 7 days later. |
+| Order received more than 7 days ago | The button does not appear; the screen says help can be requested up to 7 days later. |
+| Still on its way after more than 1 hour | Your order shows **It never arrived**. It is the only reason for now, and you can ask for your money back or just let them know. |
+| The business closed it as "not delivered" | For up to 7 days you can choose **It never arrived**, a payment problem or other. The refund is up to what is still charged. |
+| It is not marked as delivered yet and you want a replacement | It is not replaced: ask for your money back. |
 | There is already a request | One per order: the order shows its status. |
 | Many requests | Up to 5 a day per person. |
 | 24 hours pass with no reply | It goes to To'Latino (the Order and booking help queue). |
@@ -77,7 +83,7 @@ el equipo puede **resolver y reponer** igual, o **resolver y devolver** a tu tar
 
 ### FAQ
 **Do I get my money back automatically?** If you paid by card, the refund goes back to that card when the business or To'Latino makes it (see
-`pagar-con-tarjeta.md`). If you paid at the venue, what you agree with the business is settled there. To'Latino steps in if the business does
+`pagar-con-tarjeta.md`). Saying "It never arrived" does not move money by itself. How much comes back in each case is in `pedido-delivery.md`. If you paid at the venue, what you agree with the business is settled there. To'Latino steps in if the business does
 not reply.
 
 ### Replace at no cost

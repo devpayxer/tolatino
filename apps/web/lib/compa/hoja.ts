@@ -2,6 +2,7 @@ import "server-only";
 import { db } from "../db";
 import { disponible } from "./interruptores";
 import { alTope } from "./tope";
+import { CITA_A_MEDIAS, PUEDE_NO_ATENDIDA } from "../ayuda-etapa";
 
 /* 7d · La hoja de ayuda (2as) y los pasos guiados (2at) de El Compa para vecinos — SOLO LECTURA y barata (fase7-compa.md §4 7d, §7 «abrir la hoja
    ≤ 150 ms sin esperar al modelo»). Lo que la pantalla necesita para empezar: si El Compa está para esta persona (interruptores de nivel, canal,
@@ -16,6 +17,7 @@ export type Grupo = "pedido" | "cita" | "evento" | "boleto";
 export type RazonK = "cancel" | "alt" | "late" | "wrong" | "money" | "pay" | "other";
 export type OpHoja = {
   numero: string; kind: string; grupo: Grupo; negocio: string; negocioId: string; ciudad: string; titulo: Bi; estado: { l: Bi; tone: string }; cuando: Bi;
+  enCamino: boolean; momento: "media" | "noatendio" | null;   // una cita sin terminar en la que ya se puede pedir ayuda (las reglas de lib/ayuda-etapa.ts)
   vivo: boolean; cancelableGratis: boolean; retenido: boolean; opHref: string; ayudaHref: string | null; cancelarHref: string; f: boolean;
   razones?: Razon[];   // solo en la lista de los pasos guiados (las decide el servidor; se vuelven a decidir al tocar)
 };
@@ -38,8 +40,9 @@ const NOMBRE: Record<string, [string, string, boolean]> = {   // es, en, femenin
 const CANCELABLES = new Set(["appointment", "table"]);
 const VIVO = new Set(["pending", "change_proposed", "confirmed"]);
 
-function estado(kind: string, st: string, f: boolean): { l: Bi; tone: string } {
+function estado(kind: string, st: string, f: boolean, detail: string | null): { l: Bi; tone: string } {
   const o = (es: string, en: string, tone: string) => ({ l: { es, en }, tone });
+  if (st === "expired" && detail === "sinmarcar") return o("SIN MARCAR", "UNMARKED", "neutral"); // una cita confirmada que nadie marcó: el negocio sí contestó
   if (kind === "order" || kind === "market_order") {
     if (st === "confirmed") return o("EN CURSO", "IN PROGRESS", "action");
     if (st === "done") return o("TERMINADO", "DONE", "neutral");
@@ -56,13 +59,14 @@ const fecha = (iso: string, tz: string, es: boolean) => {
   return `${dia} · ${h}`;
 };
 
-type Fila = { id: string; number: string; kind: string; status: string; detail: string | null; pago: string | null; negocio: string; nid: string; ciudad: string; at: string; tz: string; ayuda: boolean; vigentes: number | null };
+type Fila = { id: string; number: string; kind: string; status: string; detail: string | null; pago: string | null; negocio: string; nid: string; ciudad: string; at: string; tz: string; ayuda: boolean; vigentes: number | null; momento: OpHoja["momento"] };
 /* Las operaciones que El Compa puede tocar con esta persona: suyas y no sensibles. `extra` = más condiciones sobre «o». */
 const SQL_OPS = (extra: string) => `
   select o.id::text, o.number, o.kind, o.status, o.status_detail as detail, o.pay_status as pago, b.name as negocio, b.id as nid, o.city_id as ciudad,
          to_char(coalesce(o.scheduled_at, o.sent_at) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, coalesce(ci.timezone, 'America/New_York') as tz,
          exists (select 1 from help_requests h where h.operation_id = o.id) as ayuda,
-         case when o.kind = 'tickets' then (select count(*)::int from tickets t where t.operation_id = o.id and t.status = 'valid') end as vigentes
+         case when o.kind = 'tickets' then (select count(*)::int from tickets t where t.operation_id = o.id and t.status = 'valid') end as vigentes,
+         case when ${CITA_A_MEDIAS} then 'media' when ${PUEDE_NO_ATENDIDA} then 'noatendio' end as momento
     from operations o join businesses b on b.id = o.business_id left join cities ci on ci.id = o.city_id
    where o.user_id = $1 and o.kind <> 'plan' and o.kind <> 'quote'
      and not (o.kind = 'appointment' and (coalesce(o.details->>'rubro', '') in ('salud', 'pro') or b.category_id in ('NEG-SALUD', 'NEG-PRO')))
@@ -77,8 +81,8 @@ function vista(x: Fila): OpHoja {
   const vivo = VIVO.has(x.status) && !sinBoletos;
   return {
     numero: x.number, kind: x.kind, grupo: GRUPO[x.kind] ?? "cita", negocio: x.negocio, negocioId: x.nid, ciudad: x.ciudad, f: n[2],
-    titulo: { es: `${n[0]} ${num}`, en: `${n[1]} ${num}` }, estado: sinBoletos ? { l: { es: "SIN BOLETOS VIGENTES", en: "NO VALID TICKETS" }, tone: "neutral" } : estado(x.kind, x.status, n[2]), cuando: { es: fecha(x.at, x.tz, true), en: fecha(x.at, x.tz, false) },
-    vivo, retenido: x.pago === "held", cancelableGratis: CANCELABLES.has(x.kind) && x.status === "pending" && !x.detail && (x.pago == null || x.pago === "held"),
+    titulo: { es: `${n[0]} ${num}`, en: `${n[1]} ${num}` }, estado: sinBoletos ? { l: { es: "SIN BOLETOS VIGENTES", en: "NO VALID TICKETS" }, tone: "neutral" } : estado(x.kind, x.status, n[2], x.detail), cuando: { es: fecha(x.at, x.tz, true), en: fecha(x.at, x.tz, false) },
+    enCamino: x.detail === "road", momento: x.ayuda ? null : x.momento, vivo, retenido: x.pago === "held", cancelableGratis: CANCELABLES.has(x.kind) && x.status === "pending" && !x.detail && (x.pago == null || x.pago === "held"),
     opHref: `${BASE[x.kind] ?? "/cuenta"}/${x.number}`, ayudaHref: AYUDA[x.kind] ? `${AYUDA[x.kind]}/${x.number}/ayuda` : null,
     cancelarHref: x.kind === "order" ? `/pedido/${x.number}/cancelar` : `${BASE[x.kind] ?? "/cuenta"}/${x.number}`,
   };
@@ -100,6 +104,10 @@ export function razonesDe(op: OpHoja): Razon[] {
     return [...(op.vivo ? [cancelar] : []), r("pay", { es: "Un problema con el pago", en: "A payment problem" }, { es: "Lo revisa To'Latino", en: "To'Latino reviews it" }, "card"), otra];
   if (!op.vivo) return [...mal, dinero, otra];
   if (op.grupo === "pedido" || op.grupo === "evento") return [cancelar, ...(op.grupo === "pedido" ? [dinero] : []), otra];
+  // 23 dic · La cita pasó de su hora sin que la atendieran, o está en marcha (Auto y Hogar): primero la ayuda, y nada de «Voy tarde» ni «Pedir otra hora».
+  if (op.momento === "noatendio" && op.ayudaHref)
+    return [r("wrong", { es: "No me atendieron", en: "They did not see me" }, { es: `Se lo dices a ${op.negocio}`, en: `You tell ${op.negocio}` }, "warning"), cancelar, otra];
+  if (op.momento === "media" && op.ayudaHref) return [...mal, ...(op.enCamino ? [cancelar] : []), otra];
   const mesaOCita = op.kind === "appointment" || op.kind === "table";
   return [cancelar,
     ...(mesaOCita ? [r("alt", { es: "Pedir otra hora", en: "Ask for another time" }, { es: `Lo pides desde tu ${op.kind === "table" ? "reservación" : "cita"}`, en: `You ask from your ${op.kind === "table" ? "reservation" : "booking"}` }, "clock")] : []),

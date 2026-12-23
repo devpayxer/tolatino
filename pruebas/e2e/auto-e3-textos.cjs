@@ -10,6 +10,7 @@
 const path = require('path');
 const ENT = require('../lib/entorno.cjs');
 const { cargar } = require('../lib/ts-servidor.cjs');
+const { telefonoLibre } = require('../lib/telefono-libre.cjs');
 const { chromium } = require('playwright');
 const { execSync } = require('child_process');
 const B = ENT.B, CAP = process.env.PRUEBAS_CAP_E3 || '', T = 'taller-hermanos-pena', DUENO = '5705550211', ADM = '5705550199';
@@ -35,6 +36,8 @@ const accion = async (p, id, args) => {
 };
 
 (async () => {
+  // Si una corrida anterior se cortó antes de limpiar, su servicio no puede quedar a la venta: la ficha enseñaría ese y no el de ahora (CI 51355077000).
+  sql(`update items set sell = false, removed_at = now() where business_id = '${T}' and name->>'es' ~ '^E3T[0-9]+ llantas nuevas$' and removed_at is null`);
   const uid = sql(`select user_id from business_members where business_id = '${T}' and kind = 'owner' limit 1`);
   const otro = sql(`select id from businesses where category_id = 'NEG-AUTO' and city_id = 'hzl' and id <> '${T}' and status = 'active' order by id limit 1`);
   const antes = sql(`select jsonb_build_object('mo', modules_on, 'st', status)::text from businesses where id = '${T}'`);
@@ -53,7 +56,7 @@ const accion = async (p, id, args) => {
   pz('Z-9' + String(Date.now()).slice(-6) + '1', `('${T}', 'sent')`);               // Hoy: 4 × Llanta
   pz('Z-9' + String(Date.now()).slice(-6) + '2', `('${T}', 'no')`);                 // Respondidas: no
   const numP = 'Z-9' + String(Date.now()).slice(-6) + '3'; pz(numP, `('${otro}', 'ten')`);  // la respuesta del cliente
-  const cli = sql(`insert into users (phone, phone_verified_at, first_name, last_name, home_city_id, is_test) values ('+1570555' || lpad((floor(random()*9000)+1000)::int::text, 4, '0'), now(), 'Eva', 'Texto', 'hzl', true) returning id`).split('\n')[0];
+  const cli = sql(`insert into users (phone, phone_verified_at, first_name, last_name, home_city_id, is_test) values ('+1${telefonoLibre('570555')}', now(), 'Eva', 'Texto', 'hzl', true) returning id`).split('\n')[0];
   const numC = 'C-8' + String(Math.floor(Math.random() * 90000) + 10000);
   const ITEM = sql(`select id from items where business_id = '${T}' and module = 'svc' and name->>'es' = 'Cambio de aceite' and removed_at is null order by id limit 1`);
   sql(`insert into operations (number, kind, city_id, business_id, user_id, member_id, status, scheduled_at, duration_min, buffer_min, details, subtotal_cents, total_cents, deposit_cents, pay_mode, client_key, sent_at, answered_at)
@@ -99,7 +102,7 @@ const accion = async (p, id, args) => {
       p = await nueva(); await entrar(p, ADM);
       await p.goto(`${B}/admin/catalogo?tab=etq`, { timeout: 180000, waitUntil: 'networkidle' });
       const ta = await texto(p);
-      ok(/Certificación ASE/.test(ta) && /Inspector autorizado de PA/.test(ta) && /Trabaja con seguros/.test(ta), `${V.k}: Catálogo › Etiquetas de Auto muestra las tres etiquetas`);
+      ok(/Certificación ASE/.test(ta) && /Inspector autorizado por el estado/.test(ta) && /Trabaja con seguros/.test(ta), `${V.k}: Catálogo › Etiquetas de Auto muestra las tres etiquetas`);
       await foto(p, 'catalogo-etiquetas', V); await p.context().close();
     }
     // 7 · Etiquetas de Auto: el rótulo que escribe el Super Admin se ve donde se pinta (una lectura por petición), no el texto fijo
@@ -119,6 +122,16 @@ const accion = async (p, id, args) => {
     // 5 · La marca con su nombre y la pieza real
     const C = cargar('apps/web/lib/catalogo-auto-comun.ts');
     ok(C.vehiculoTexto(2020, 'honda', 'Civic') === '2020 Honda Civic', 'la marca se escribe con su nombre: «2020 Honda Civic»');
+    // 22 dic · Auxilio en carretera: el vehículo guardado sale con la marca escrita, no con su clave («honda»).
+    const veh = sql(`insert into user_vehicles (user_id, year, make, model, mileage, size, is_default) values ('${cli}', 2020, 'honda', 'Civic', 1000, 'c', true) returning id`).split('\n')[0];
+    {
+      const p = await (await br.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: 'es-US' })).newPage();
+      await entrar(p, sql(`select substr(phone, 3) from users where id = '${cli}'`)); await p.goto(`${B}/emergencia?r=auto`, { timeout: 180000, waitUntil: 'networkidle' });
+      const t = await texto(p);
+      ok(/2020 Honda Civic/.test(t) && !/2020 honda/.test(t), 'auxilio en carretera dice «2020 Honda Civic»');
+      await foto(p, 'auxilio-marca', VISTAS[0]); await p.context().close();
+    }
+    sql(`update user_vehicles set removed_at = now() where id = '${veh}'`);
     const op = sql(`select id from operations where number = '${numC}'`);
     sql(`update operations set details = details || '{"pz":true,"pieza":"Llanta 225/65R17"}'::jsonb where id = ${op}`);
     sql(`insert into operation_lines (operation_id, item_id, name, qty, unit_price_cents, line_total_cents, tax_pct) values (${op}, null, '{"es":"Pieza","en":"Part"}', 1, 100, 100, 0)`);

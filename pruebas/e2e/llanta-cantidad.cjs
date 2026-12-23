@@ -51,18 +51,18 @@ const UUID = () => require('crypto').randomUUID();
   const LUGAR = { lugarDe: async () => ({ ok: false, msg: { es: '-', en: '-' } }), lugarMio: async () => null, lugarCita: async () => null, entradaLugar: () => null };
   const OT = cargar('apps/web/lib/oficios-texto.ts');
   const comunSub = cargar('apps/web/lib/catalogo-auto-comun.ts');
-  const CIT = cargar('apps/web/lib/citas.ts', { './total-servicio': cargar('apps/web/lib/total-servicio.ts'), './catalogo-sub': cargar('apps/web/lib/catalogo-sub.ts', { './attrs-plantilla': cargar('apps/web/lib/attrs-plantilla.ts'), './db': B, './catalogo-auto-comun': cargar('apps/web/lib/catalogo-auto-comun.ts') }),
+  const CIT = cargar('apps/web/lib/citas.ts', { './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': B }), './citas-salidas': require('../lib/dobles-salidas.cjs')(), './cambio-cita': cargar('apps/web/lib/cambio-cita.ts'), './total-servicio': cargar('apps/web/lib/total-servicio.ts'), './catalogo-sub': cargar('apps/web/lib/catalogo-sub.ts', { './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './attrs-plantilla': cargar('apps/web/lib/attrs-plantilla.ts'), './db': B, './catalogo-auto-comun': cargar('apps/web/lib/catalogo-auto-comun.ts') }),
     './dias-especiales': cargar('apps/web/lib/dias-especiales.ts'), './visible-publico': cargar('apps/web/lib/visible-publico.ts'),
     './estimados': { estadoEstimado: async () => null }, './db': B, './acceso-db': { qAcceso: (_a, t, p) => q(t, p), txAcceso: (_a, f) => f(C) },
     './config': CFG, './lugar-auto': LUGAR, './pagos/pasarela': PAS, './pagos/verificacion': VER, './cobros': COB, './oficios-texto': OT,
   });
-  const OP = cargar('apps/web/lib/oficios-publico.ts', { './total-servicio': cargar('apps/web/lib/total-servicio.ts'), './esp-etiquetas': { etiquetasDeNegocio: async () => [] },
+  const OP = cargar('apps/web/lib/oficios-publico.ts', { './oficios-texto': cargar('apps/web/lib/oficios-texto.ts'), './total-servicio': cargar('apps/web/lib/total-servicio.ts'), './esp-etiquetas': { etiquetasDeNegocio: async () => [] },
     './db': B, './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './modulo-pausa': cargar('apps/web/lib/modulo-pausa.ts'),
     './catalogo-auto-comun': comunSub, './autos-comun': cargar('apps/web/lib/autos-comun.ts'), './vehiculos': cargar('apps/web/lib/vehiculos.ts', { './db': B, './catalogo-auto-comun': comunSub, './autos-comun': cargar('apps/web/lib/autos-comun.ts') }), './solicitudes': { EMER_AUTO: {} }, './config': CFG,
   });
-  const V = cargar('apps/web/lib/visitas.ts', { './total-servicio': cargar('apps/web/lib/total-servicio.ts'), './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './estado-cliente': cargar('apps/web/lib/estado-cliente.ts'),
+  const V = cargar('apps/web/lib/visitas.ts', { './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': B }), './total-servicio': cargar('apps/web/lib/total-servicio.ts'), './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './estado-cliente': cargar('apps/web/lib/estado-cliente.ts'),
     './solicitudes': { ligarCita: async () => undefined, usarPre: async () => null }, './db': B, './cobros': COB, './citas': CIT, './oficios-publico': OP,
-    './pagos/pasarela': PAS, './pagos/verificacion': VER, './catalogo-sub': cargar('apps/web/lib/catalogo-sub.ts', { './attrs-plantilla': cargar('apps/web/lib/attrs-plantilla.ts'), './db': B, './catalogo-auto-comun': comunSub }),
+    './pagos/pasarela': PAS, './pagos/verificacion': VER, './catalogo-sub': cargar('apps/web/lib/catalogo-sub.ts', { './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './attrs-plantilla': cargar('apps/web/lib/attrs-plantilla.ts'), './db': B, './catalogo-auto-comun': comunSub }),
     './lugar-auto': LUGAR, './oficios-texto': OT,
   });
   const NEG = 'llantera-el-cibao';
@@ -127,7 +127,7 @@ const UUID = () => require('crypto').randomUUID();
     ok(c1?.total === 4500 && c1?.dep === 1000, `una llanta: $45 y depósito de $10 (${c1?.total}, ${c1?.dep})`);
 
     parte('3. Una cantidad rara no calcula ni envía');
-    // C-2b (cambio 3): la cantidad sale de Number() con Math.trunc, así que '4' y 4.5 se leen como 4 (pruebas/e2e/llanta-medida.cjs lo comprueba).
+    // C-2b (cambio 3): '4' se lee como 4 y 4.5 no vale (H-1a) (pruebas/e2e/llanta-medida.cjs lo comprueba).
     for (const [n, que] of [[NaN, 'NaN'], [0, '0'], [7, '7 (tope 6)'], [1e12, 'enorme'], [-2, '-2'], [null, 'null'], ['cuatro', "'cuatro'"]]) {
       const h = await V.horasVisita(NEG, pedir(gomaId, n), DIA, 'c');
       const e = await enviar(gomaId, n);

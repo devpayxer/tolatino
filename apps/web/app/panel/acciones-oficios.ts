@@ -7,8 +7,9 @@ import type { PoolClient } from "pg";
 import { mismoOrigen } from "@/lib/cuenta";
 import { tx } from "@/lib/db";
 import { fotosDeCatalogoOk } from "@/lib/fotos-catalogo";
-import { espAplicar, herramientaAplicar, limpiarOficio, recalcularFiltros, rubroDe, tienePrecio, wPorPerfil, type Attrs, type HerramientaIn } from "@/lib/oficios";
+import { espAplicar, especialidadesVivas, herramientaAplicar, limpiarOficio, recalcularFiltros, rubroDe, tienePrecio, wPorPerfil, type Attrs, type HerramientaIn } from "@/lib/oficios";
 import { perfilesDe, perfilesEncendidosDe, sinAbogado } from "@/lib/catalogo-sub";
+import { ETIQUETAS_EDITABLES } from "@/lib/esp-etiquetas-comun";
 import { puedeGratis } from "@/lib/oficios-texto";
 import { GRATIS_NO_COBRA, gratisCobra, peorCombinacion, sinCobros } from "@/lib/total-servicio";
 import type { OpcionSvc } from "@/lib/servicios";
@@ -20,6 +21,7 @@ const SIN_ACCESO = no("No tienes acceso a esta parte del panel.", "You don’t h
 const ID = /^\d{1,18}$/;
 const txt = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").replace(/\s+/g, " ").trim().slice(0, max) : "");
 import { usd } from "@/lib/dinero-comun";
+import { PLANTILLA_MENSUAL } from "@/lib/visible-publico";
 
 async function hacer(id: string, fn: (c: PoolClient, a: Acceso, cat: string) => Promise<Res | null>): Promise<Res & { id?: string }> {
   if (!(await mismoOrigen())) return SIN_ACCESO;
@@ -61,9 +63,11 @@ export async function oficioGuardar(negocio: string, itemId: string, p: OficioFo
     // De qué subcategoría y plantilla sale: la subcategoría es del negocio y la plantilla, de esa subcategoría (y encendida si es nueva).
     const SUBID = /^NEG-[A-Z]+-\d{2,3}$/;
     const antes = itemId === "new" ? null : ID.test(itemId)
-      ? (await c.query<{ k: string | null; sub: string | null; tpl: string | null; w: string | null; gratis: boolean; opts: OpcionSvc[] }>(`select is_free as gratis, coalesce(svc_opts, '[]'::jsonb) as opts, svc_kind as k, subcategory_id as sub, template_id::text as tpl, svc_attrs->>'w' as w from items where id = $1 and business_id = $2 and module = 'svc' and removed_at is null for update`, [itemId, a.negocio.id])).rows[0] ?? null
+      ? (await c.query<{ k: string | null; sub: string | null; tpl: string | null; w: string | null; fr: string | null; gratis: boolean; opts: OpcionSvc[] }>(`select is_free as gratis, coalesce(svc_opts, '[]'::jsonb) as opts, svc_kind as k, subcategory_id as sub, template_id::text as tpl, svc_attrs->>'w' as w, case when svc_kind = 'plan' then coalesce(svc_attrs->>'fr', 'mes') end as fr from items where id = $1 and business_id = $2 and module = 'svc' and removed_at is null for update`, [itemId, a.negocio.id])).rows[0] ?? null
       : null;
     if (itemId !== "new" && !antes) return no("Ese servicio ya no está.", "That service is gone.");
+    // H-1b (P3) · Un plan nuevo es de cada mes. «Por temporada» y los demás solo se conservan en el plan que ya los tenía.
+    if (v.v.k === "plan" && v.v.a.fr !== "mes" && v.v.a.fr !== antes?.fr) return no("Por ahora un plan es de una visita y un cobro cada mes.", "For now a plan is one visit and one charge a month.");
     let sub: string | null = p?.subcategory_id === undefined ? antes?.sub ?? null : p.subcategory_id === null ? null : String(p.subcategory_id);
     let tpl: string | null = p?.template_id === undefined ? antes?.tpl ?? null : p.template_id === null ? null : String(p.template_id);
     if (sub !== null && !SUBID.test(sub)) return no("Esa subcategoría no existe.", "That subcategory does not exist.");
@@ -72,7 +76,7 @@ export async function oficioGuardar(negocio: string, itemId: string, p: OficioFo
       // Una plantilla NUEVA tiene que estar encendida y ser de la especialidad elegida o de una fusionada en ella. La que el servicio ya tenía se conserva
       // tal cual (aunque el Super Admin la haya apagado o su subcategoría se haya fusionado en otra después): no se vuelve a comparar.
       const t = (await c.query<{ sub: string; on: boolean; fusionada: boolean }>(
-        `select t.subcategory_id as sub, t.status = 'on' as on,
+        `select t.subcategory_id as sub, t.status = 'on' and ${PLANTILLA_MENSUAL("t")} as on,
                 exists (select 1 from subcategory_merges m where m.from_id = t.subcategory_id and m.into_id = $2 and m.undone_at is null) as fusionada
            from service_templates t where t.id = $1`, [tpl, sub])).rows[0];
       if (!t || !t.on || (p?.subcategory_id != null && t.sub !== sub && !t.fusionada)) return no("Ese servicio sugerido no es de esta especialidad.", "That suggested service is not from this specialty.");
@@ -164,6 +168,33 @@ export async function especialidadGuardar(negocio: string, esp: Record<string, u
     if (!r.ok) return no(r.es, r.en);
     const claro = (v: unknown) => (v === undefined || v === null ? "—" : Array.isArray(v) ? v.join(", ") || "—" : v === true ? "sí" : v === false ? "no" : String(v));
     await auditar(c, a, "especialidad.datos", Object.fromEntries(Object.keys(r.out).map((k) => [k, claro(r.antes[k])])), Object.fromEntries(Object.entries(r.out).map(([k, v]) => [k, claro(v)])));
+    return null;
+  });
+}
+
+/* Marcas y tipos de vehículo: cada toque manda SOLO lo que se tocó. La lista se arma aquí, con el candado del negocio, para que dos toques seguidos
+   (o dos teléfonos) no se pisen; la regla de qué se acepta sigue siendo la de espAplicar. */
+export async function especialidadTocar(negocio: string, clave: "marcas" | "tipos_veh", valor: string, poner: boolean): Promise<Res> {
+  return hacer(negocio, async (c, a) => {
+    if ((clave !== "marcas" && clave !== "tipos_veh") || typeof valor !== "string" || typeof poner !== "boolean") return no("No hay nada que guardar.", "Nothing to save.");
+    const e = (await c.query<{ l: unknown }>(`select category_attrs->'esp'->$2::text as l from businesses where id = $1 for update`, [a.negocio.id, clave])).rows[0]?.l;
+    const antes = Array.isArray(e) ? e.map(String) : [], lista = poner ? [...new Set([...antes, valor])] : antes.filter((x) => x !== valor);
+    const r = await espAplicar(c, a.negocio.id, { [clave]: lista });
+    if (!r.ok) return no(r.es, r.en);
+    await auditar(c, a, "especialidad.datos", { [clave]: antes.join(", ") || "—" }, { [clave]: (r.out[clave] as string[]).join(", ") || "—" });
+    return null;
+  });
+}
+
+/* ASE, inspector y seguros: lo que el negocio DECLARA (category_attrs.declarado). Nunca toca filter_values: la etiqueta verificada la pone To’Latino. */
+export async function especialidadDeclarar(negocio: string, clave: string, si: boolean): Promise<Res> {
+  return hacer(negocio, async (c, a) => {
+    if (!(ETIQUETAS_EDITABLES as readonly string[]).includes(clave) || typeof si !== "boolean") return no("Ese dato no se guarda aquí.", "That field is not saved here.");
+    const subs = (await especialidadesVivas(a.negocio.id, c)).map((x) => x.id);
+    if (![...(await perfilesDe(subs, c)).values()].some((x) => x.biz.includes(clave))) return no("Tu especialidad no pide ese dato.", "Your specialty does not ask for that field.");
+    const antes = (await c.query<{ v: boolean | null }>(`select (category_attrs->'declarado'->>$2::text)::boolean as v from businesses where id = $1 for update`, [a.negocio.id, clave])).rows[0]?.v === true;
+    await c.query(`update businesses set category_attrs = jsonb_set(coalesce(category_attrs, '{}'::jsonb), '{declarado}', coalesce(category_attrs->'declarado', '{}'::jsonb) || jsonb_build_object($2::text, $3::boolean), true), updated_at = now() where id = $1`, [a.negocio.id, clave, si]);
+    await auditar(c, a, "especialidad.declarado", { [clave]: antes ? "sí" : "no" }, { [clave]: si ? "sí" : "no" });
     return null;
   });
 }

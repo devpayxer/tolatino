@@ -25,6 +25,7 @@ const casos = [
   [G, A, 'if (!mostrador && cob.CAPTURA_TERMINAL.has(codigo)) await cob.alertarNoSeCobra(opId, p.id, monto, codigo);', ''],
   // El barrido cobra lo que ya se paga en la caja; reintenta sin fin.
   [G, A, "(o.pay_mode is distinct from 'local' and (o.stage in ('on_the_way', 'delivered') or (o.stage = 'picked_up' and o.status = 'done'))) as cobra", "(o.stage in ('on_the_way', 'delivered') or o.stage = 'picked_up') as cobra"],
+  [G, A, "o.status in ('confirmed', 'done') and (o.pay_mode is distinct", "(o.pay_mode is distinct"],
   [G, A, "a.subject_id = 'cobrar:' || p.id::text", "a.subject_id = 'otra:' || p.id::text"],
   // Entregar: sin candado, sin código, sin tope, sin contar, con identificación a cualquier hora, por el camino de la caja, cobrar sin entregar.
   [G, A, "and pay_mode = 'app' and details->>'como' = 'pagado' for update`", "and pay_mode = 'app' and details->>'como' = 'pagado'`"],
@@ -64,8 +65,8 @@ const casos = [
   [G, A, "a.id = $3::uuid and a.user_id = $4::uuid and a.removed_at is null), b.city_id)", "a.id = $3::uuid and a.removed_at is null and $4::uuid is null), b.city_id)"],
   [G, A, "case when coalesce((x.details->>'imp')::boolean, false) then", 'case when true then'],
   [G, A, 'a.city_id is null and a.state <> bc.state) then 0', 'a.city_id is null and false) then 0'],
-  [G, 'apps/web/lib/mercado.ts', 'tasa_articulo(i.id, (select nb.city_id from businesses nb where nb.id = i.business_id))::float as tax', 'i.tax_pct::float as tax'],
-  [G, 'apps/web/lib/pedir.ts', 'tasa_articulo(i.id, (select nb.city_id from businesses nb where nb.id = i.business_id))::float as tax', 'i.tax_pct::float as tax'],
+  [G, 'apps/web/lib/mercado.ts', 'tasa_articulo_o_nula(i.id, (select nb.city_id from businesses nb where nb.id = i.business_id))::float as tax', 'i.tax_pct::float as tax'],
+  [G, 'apps/web/lib/pedir.ts', 'tasa_articulo_o_nula(i.id, (select nb.city_id from businesses nb where nb.id = i.business_id))::float as tax', 'i.tax_pct::float as tax'],
   [G, M, 'create function tasa_articulo(', 'create or replace function tasa_articulo('],
   [G, M, "if t is null then raise exception 'tasa_articulo: sin tasa de impuesto para el artículo % en la ciudad %', p_item, p_city using hint = 'sin_tasa'; end if;", 'if t is null then t := 6; end if;'],
   // La base y el panel.

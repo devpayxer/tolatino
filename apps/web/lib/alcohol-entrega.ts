@@ -3,7 +3,7 @@ import type { PoolClient } from "pg";
 import { qAcceso, txAcceso } from "./acceso-db";
 import { RESULTADOS_ID, type ResultadoId } from "./alcohol-id";
 import { db, tx, type AlGuardar } from "./db";
-import { impuestoConDescuento } from "./cupon-seguidores";
+import { impuestoDeGrupo } from "./dinero-comun";
 import { usd as money } from "./dinero-comun";
 import { detPanel, hrefCliente, NUM_REPARTO, repartoSql } from "./reparto-comun";
 
@@ -289,24 +289,25 @@ async function avisarVuelta(opId: string, hecho: number | null): Promise<void> {
     : avisar(x.uid, "alc_devuelto_sin_cobro", { negocio: x.negocio, num: x.num, donde }, { href: hrefCliente(x.num), ref: ["order", x.num] })).catch(() => undefined);
 }
 
-/* La cuenta de lo que vuelve por el alcohol, al centavo, como pedir.ts arma el pedido: lo de las líneas en la proporción que deja el descuento, y su
-   impuesto como el del pedido (la suma de cada línea, redondeada una vez, y prorrateada con el descuento: impuestoConDescuento); menos el cargo por
-   reponer (alcohol_reposicion_cents). Nunca negativa. Pura (la mide pruebas/e2e/alc9al6.cjs). */
-export function cuentaDeLaVuelta(L: { total: number; tax: number }[], sub: number, desc: number, reposicion: number): number {
+/* La cuenta de lo que vuelve por el alcohol, al centavo: lo que se cobró por él, entero. El cupón nunca toca el alcohol (lib/pedir.ts: su base y su descuento son de lo
+   demás), así que aquí NO entra ningún descuento. Su impuesto, como se cobró: en comida, la suma de sus líneas redondeada una vez (impuestoDeGrupo); en el mercado, cada
+   línea redondeada (porLinea). Menos el cargo por reponer (alcohol_reposicion_cents); nunca negativa. Una línea sin tasa no se calcula: error, nunca 0.
+   Pura (la miden pruebas/e2e/alc9al6.cjs e impuesto-cobro.cjs). */
+export function cuentaDeLaVuelta(L: { total: number; tax: number }[], reposicion: number, porLinea = false): number {
   if (!L.length) return 0;
-  const base = L.reduce((a, x) => a + x.total, 0);
-  const neto = sub > 0 && desc > 0 ? Math.round((base * (sub - desc)) / sub) : base;
-  const imp = impuestoConDescuento(Math.round(L.reduce((a, x) => a + (x.total * x.tax) / 100, 0)), sub, desc);
-  return Math.max(0, neto + imp - Math.max(0, reposicion));
+  const base = L.reduce((a, x) => a + x.total, 0), G = L.map((x) => ({ c: x.total, pct: x.tax }));
+  const imp = porLinea ? G.reduce<number | null>((a, x) => { const i = impuestoDeGrupo([x]); return a === null || i === null ? null : a + i; }, 0) : impuestoDeGrupo(G);
+  if (imp === null) throw new Error("alcohol: una línea devuelta sin tasa");
+  return Math.max(0, base + imp - Math.max(0, reposicion));
 }
 
 /* Lo que vuelve al cliente por el alcohol devuelto, en centavos (solo las líneas de alcohol marcadas como devueltas). */
 export async function alcoholDevuelto(opId: string): Promise<number> {
-  const L = (await db().query<{ total: number; tax: number; sub: number; desc: number; rep: number }>(
-    `select l.line_total_cents as total, l.tax_pct::float8 as tax, o.subtotal_cents as sub, o.discount_cents as desc, cfg_int('alcohol_reposicion_cents') as rep
+  const L = (await db().query<{ total: number; tax: number; merc: boolean; rep: number }>(
+    `select l.line_total_cents as total, tasa_de_linea(l)::float8 as tax, o.kind = 'market_order' as merc, cfg_int('alcohol_reposicion_cents') as rep
        from operation_lines l join operations o on o.id = l.operation_id left join items i on i.id = l.item_id
       where l.operation_id = $1::bigint and l.returned_at is not null and coalesce(l.alcohol_class, i.alcohol_class) is not null`, [opId])).rows;
-  return L.length ? cuentaDeLaVuelta(L, L[0]!.sub, L[0]!.desc, L[0]!.rep) : 0;
+  return L.length ? cuentaDeLaVuelta(L, L[0]!.rep, L[0]!.merc) : 0;
 }
 
 /* El dinero de la vuelta (idempotente; lo que de verdad vuelve al cliente, en centavos). Solo un pedido con alcohol CERRADO como devuelto.

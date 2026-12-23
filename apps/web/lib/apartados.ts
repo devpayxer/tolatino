@@ -1,15 +1,19 @@
+import { notaLinea } from "./nota-linea";
+import { VE_AL_CLIENTE, VE_LA_CASA } from "./lugar-pedido";
 import "server-only";
 import { diasEspeciales, rangosDia } from "./dias-especiales";
+import { sinParte, textoParteFuera } from "./partes-vivas";
 import type { PoolClient } from "pg";
 import { cfgSql, valor } from "./config";
 import { esAlcoholSql } from "./alcohol-comun";
 import { db, tx, type AlGuardar } from "./db";
 import { qAcceso, txAcceso, type Acceso } from "./acceso-db";
 import { populares, ventasSqlDe, type Ventas30 } from "./menu-ventas";
-import { impuestoDe, usd as money } from "./dinero-comun";
+import { impuestoDeLinea, sinTasa, usd as money } from "./dinero-comun";
 import { PUNTO_PUBLICO } from "./punto";
 import { ARTICULO_TIENDA_VIVO, CONTROL_OK } from "./visible-publico";
 import type { ReglaItem } from "./encargos-comun";
+import { soloLectura } from "./vista-equipo";
 
 /* Apartar productos (Fase 4 · bloque 4f-3). Diseño: TLApartar.hold → el apartado de Tiendas (neg-tienda-flow.js:
    APP-NEG-TIENDA-APARTADO / -ESTADO). Mismo motor para las tiendas de Auto y Hogar y, después, para Tiendas.
@@ -50,6 +54,7 @@ export type TallaVenta = { id: string; label: string; quedan: number };
 export type ArticuloVenta = { id: string; n: Bi; d: Bi; precio: number; was: number | null; foto: string | null; quedan: number; cond: "n" | "u" | null; size: string | null;
   // Tiendas (4q): cómo se vende, sección y tallas con lo que queda («Talla» / «Número»).
   k: string | null; sec: string | null; tallas: TallaVenta[]; label: Bi | null;
+  sinTasa: boolean; // porción C (regla 12) · le falta la tasa de esta ciudad: se ve y no se aparta ni se encarga
   encargo: ReglaItem | null }; // P-2 · se hace por encargo (días antes, paquete, mínimo y lo que se personaliza): va con fecha (ApartarIn.encargo) y no mira lo que queda hoy
 /* C-008 · «Lo más pedido» de la tienda: lo que el negocio fija y lo más apartado (y recogido) en 30 días; solo lo que sigue a la venta. */
 export async function tiendaPopulares(negocio: string, V: ArticuloVenta[]): Promise<string[]> {
@@ -63,7 +68,7 @@ export async function tiendaPopulares(negocio: string, V: ArticuloVenta[]): Prom
 }
 export async function tiendaVenta(negocio: string, userId: string | null = null): Promise<ArticuloVenta[]> {
   return (await db().query<ArticuloVenta & { base: number; a: { cond?: string; size?: string } }>(
-    `select i.id::text, i.name as n, i.descr as d, coalesce(oferta_precio(i.id, $2::uuid), i.price_cents) as precio, i.price_cents as base, i.photos[1] as foto, i.attrs as a, i.shop_kind as k, i.section_id::text as sec, i.size_label as label,
+    `select i.id::text, i.name as n, i.descr as d, coalesce(oferta_precio(i.id, $2::uuid), i.price_cents) as precio, i.price_cents as base, i.photos[1] as foto, i.attrs as a, i.shop_kind as k, i.section_id::text as sec, i.size_label as label, tasa_articulo_o_nula(i.id, b.city_id) is null as "sinTasa",
             (select jsonb_build_object('lead', greatest(ie.lead_days, ${cfgSql("encargo_anticipacion_min")})::int, 'pack', ie.pack, 'min', ie.min_packs, 'campos', ie.campos) from item_encargo ie where ie.item_id = i.id and ie.enabled) as encargo,
             coalesce((select jsonb_agg(jsonb_build_object('id', v.id::text, 'label', v.label, 'quedan', v.stock_left) order by v.sort, v.id) from item_variants v where v.item_id = i.id and v.removed_at is null), '[]'::jsonb) as tallas,
             case when exists (select 1 from item_variants v where v.item_id = i.id and v.removed_at is null) then (select coalesce(sum(v.stock_left), 0)::int from item_variants v where v.item_id = i.id and v.removed_at is null)
@@ -148,7 +153,7 @@ export type ApartarIn = { negocio: string; lineas: { item: string; qty: number; 
    lleva impuesto. */
 export type CuentaApartar = { sub: number; imp: number; envio: number; total: number };
 export const cuentaDe = (L: { p: number; qty: number; tax: number }[], envio: EnvioTienda | null): CuentaApartar => {
-  const sub = L.reduce((s, l) => s + l.p * l.qty, 0), imp = L.reduce((s, l) => s + impuestoDe(l.p * l.qty, l.tax), 0), fee = envio ? envioCosto(envio, sub) : 0;
+  const sub = L.reduce((s, l) => s + l.p * l.qty, 0), imp = L.reduce((s, l) => { const x = impuestoDeLinea(l.p * l.qty, l.tax); if (x === null) throw new SinTasa(); return s + x; }, 0), fee = envio ? envioCosto(envio, sub) : 0;
   return { sub, imp, envio: fee, total: sub + imp + fee };
 };
 /* P-1 · La tasa de cada artículo (tasa_articulo de la base) en la ciudad que toca: al recoger, la del negocio; por envío, la del DESTINO si la dirección cae en una de
@@ -177,8 +182,10 @@ export async function cuentaApartar(userId: string | null, f: { negocio: string;
   const enc = f.como === "encargo" ? await import("./apartados-encargo") : null, tope = enc?.MAX_QTY_ENCARGO ?? MAX_QTY;
   if (f.lineas.some((l) => !ID.test(String(l?.item)) || !Number.isInteger(l?.qty) || l.qty < 1 || l.qty > tope)) return mal;
   if (enc && !(await enc.tomaEncargos(f.negocio))) return no("Esta tienda no está tomando encargos ahora.", "This store is not taking special orders right now.");
-  const V = await tiendaVenta(f.negocio, userId), L = f.lineas.map((l) => { const v = V.find((x) => x.id === String(l.item)); return v ? { id: v.id, p: v.precio, qty: l.qty } : null; }).filter((x) => x !== null);
+  const V = await tiendaVenta(f.negocio, userId), L = f.lineas.map((l) => { const v = V.find((x) => x.id === String(l.item)); return v ? { id: v.id, p: v.precio, qty: l.qty, sin: v.sinTasa ? v.n : null } : null; }).filter((x) => x !== null);
   if (L.length !== f.lineas.length) return no("Algo de tu apartado ya no está en la tienda. Revísalo.", "Something in your hold is no longer in the store. Check it.");
+  const sin = L.find((l) => l.sin)?.sin;
+  if (sin) return { ok: false, msg: sinTasa(sin) };
   const envio = f.como === "envio" ? await envioDe(f.negocio) : null;
   if (f.como === "envio" && !envio) return no("Esta tienda no está enviando ahora. Elige recogerlo en la tienda.", "This store is not shipping right now. Choose pickup.");
   if (f.como === "pagado" && !(await pagoRecogerDe(f.negocio))) return no("Esta tienda no está cobrando en línea lo que se recoge. Elige pagar en la tienda.", "This store is not taking online payment for pickup. Choose to pay in store.");
@@ -203,6 +210,7 @@ export async function apartar(userId: string, f: ApartarIn, entorno: string, ip:
   if (!L.length || L.length !== f.lineas.length || L.length > MAX_LINEAS || new Set(L.map((l) => `${l.item}:${l.v ?? ""}`)).size !== L.length) return no("Revisa los artículos de tu apartado.", "Check the items in your hold.");
   const nota = String(f.nota ?? "").replace(/\s+/g, " ").trim().slice(0, 200);
   if (/(\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}/.test(nota)) return no("Por seguridad, sin teléfonos en la nota.", "For safety, no phone numbers in the note.");
+  const nx = notaLinea(nota); if (!nx.ok) return nx; // tampoco correos ni enlaces
   const o = await opcionesApartar(f.negocio, userId);
   if (!o) return no("Esta tienda no aparta en la app ahora.", "This store is not taking holds in the app right now.");
   const dia = o.dias.find((d) => d.f === f.dia);
@@ -224,10 +232,13 @@ export async function apartar(userId: string, f: ApartarIn, entorno: string, ip:
     if (Number((await c.query<{ n: number }>(`select count(*)::int as n from operations where user_id = $1 and business_id = $2 and kind = 'hold' and status in ('pending', 'change_proposed', 'confirmed') and not exists (select 1 from operation_encargos e where e.operation_id = operations.id)`, [userId, f.negocio])).rows[0]!.n) >= 3)
       return no("Ya tienes 3 apartados abiertos en esta tienda.", "You already have 3 open holds at this store.");
     // Los artículos bloqueados en orden: dos personas a la vez por las últimas unidades → una se las lleva.
-    const I = (await c.query<{ id: string; n: Bi; p: number; mode: string; left: number; k: string | null }>(
-      `select id::text, name as n, coalesce(oferta_precio(id, $3::uuid), price_cents) as p, stock_mode as mode, stock_left as left, shop_kind as k from items
+    const I = (await c.query<{ id: string; n: Bi; p: number; mode: string; left: number; k: string | null; sin: boolean }>(
+      `select id::text, tasa_articulo_o_nula(items.id, (select nb.city_id from businesses nb where nb.id = items.business_id)) is null as sin, name as n, coalesce(oferta_precio(id, $3::uuid), price_cents) as p, stock_mode as mode, stock_left as left, shop_kind as k from items
         where business_id = $1 and id = any($2::bigint[]) and module = 'shop' and ${CONTROL_OK("items")} and removed_at is null and sell and not in_store_only and age_min = 0 and not ${esAlcoholSql("items")} and status = 'live' order by items.id for update`, [f.negocio, [...new Set(L.map((l) => l.item))], userId])).rows;
     if (I.length !== new Set(L.map((l) => l.item)).size) return no("Algo de tu apartado ya no está en la tienda. Revísalo.", "Something in your hold is no longer in the store. Check it.");
+    // Porción C (regla 12) · Sin tasa no se vende por ningún camino: ni en línea, ni en la caja, ni en plan.
+    const sin = I.find((x) => x.sin);
+    if (sin) return { ok: false, msg: sinTasa(sin.n) };
     // P-2 · Lo que se hace por encargo lo dice la base, no la pantalla: nunca se aparta para hoy ni por este camino (con el artículo ya bloqueado).
     const porEncargo = (await c.query<{ id: string }>(`select item_id::text as id from item_encargo where enabled and item_id = any($1::bigint[]) order by item_id limit 1`, [I.map((x) => x.id)])).rows[0];
     if (porEncargo) { const n = I.find((x) => x.id === porEncargo.id)?.n ?? { es: "Este producto", en: "This item" }; return no(`«${n.es}» se hace por encargo: elige el día y la hora.`, `“${n.en || n.es}” is made to order: pick the day and time.`); }
@@ -255,7 +266,7 @@ export async function apartar(userId: string, f: ApartarIn, entorno: string, ip:
     const dir = f.envio ? await (await import("./pedir")).dirEntrega(c, userId, f.negocio, 100000, f.envio.dir) : null;
     if (f.envio && !dir) return no("Agrega la dirección a donde te lo envían.", "Add the address to ship to.");
     const tasa = enLinea ? await tasasDe(c, f.negocio, I.map((x) => x.id), dir ? { userId, id: dir.id } : null) : new Map<string, number>();
-    const cta = cuentaDe(L.map((l) => { const it = I.find((x) => x.id === l.item)!; return { p: it.p, qty: l.qty, tax: tasa.get(it.id) ?? 0 }; }), f.envio ? o.envio : null), imp = cta.imp;
+    const cta = cuentaDe(L.map((l) => { const it = I.find((x) => x.id === l.item)!; return { p: it.p, qty: l.qty, tax: enLinea ? tasa.get(it.id)! : 0 }; }), f.envio ? o.envio : null), imp = cta.imp;
     // El total que vio la persona: si no es el de ahora (cambió un precio, el envío o su impuesto), no se retiene nada.
     if (enLinea && (f.visto ?? (f.envio ? cta.sub + cta.envio : null)) !== cta.total) return no(`Cambió el total: ahora son ${money(cta.total)}. Revísalo y vuelve a enviarlo.`, `The total changed: it is now ${money(cta.total)}. Check it and send it again.`);
     // Cuándo pasa (la hora de la ciudad) y hasta cuándo se guarda.
@@ -307,7 +318,7 @@ export async function apartar(userId: string, f: ApartarIn, entorno: string, ip:
       const it = I.find((x) => x.id === l.item)!;
       const v = V.find((z) => z.id === String(l.v ?? ""));
       // P-1 · tax_pct: la tasa APLICADA (0 si se paga en la caja o en plan); de aquí la toma recalcular.
-      await c.query(`insert into operation_lines (operation_id, item_id, name, qty, unit_price_cents, line_total_cents, tax_pct, variant_id, variant_label) values ($1::bigint, $2::bigint, $3::jsonb, $4, $5, $6, $7, $8::bigint, $9)`, [op, l.item, JSON.stringify(it.n), l.qty, it.p, it.p * l.qty, tasa.get(it.id) ?? 0, v?.id ?? null, v?.label ?? null]);
+      await c.query(`insert into operation_lines (operation_id, item_id, name, qty, unit_price_cents, line_total_cents, tax_pct, tax_pct_exact, variant_id, variant_label) values ($1::bigint, $2::bigint, $3::jsonb, $4, $5, $6, round($7::numeric, 2), $7::numeric, $8::bigint, $9)`, [op, l.item, JSON.stringify(it.n), l.qty, it.p, it.p * l.qty, enLinea ? tasa.get(it.id)! : 0, v?.id ?? null, v?.label ?? null]);
       if (v) await c.query(`update item_variants set stock_left = stock_left - $2, updated_at = now() where id = $1::bigint`, [v.id, l.qty]);
       else if (it.mode === "qty") await c.query(`update items set stock_left = stock_left - $2, updated_at = now() where id = $1::bigint`, [l.item, l.qty]);
     }
@@ -326,6 +337,7 @@ export async function apartar(userId: string, f: ApartarIn, entorno: string, ip:
   } catch (e) {
     if (retenido) await (await import("./cobros")).soltarSuelta(retenido.pi, retenido);
     if (e instanceof SinTasa) return NO_TASA;
+    const fuera = textoParteFuera(e, "cliente"); if (fuera) return { ok: false, msg: fuera }; // Decisión DE · lo retenido ya se soltó
     throw e;
   }
 }
@@ -369,6 +381,7 @@ export async function apartarPieza(userId: string, f: ApartarPiezaIn, entorno: s
   // El filtro de teléfonos mira la nota entera, antes de recortarla.
   const nota0 = String(f.nota ?? "").replace(/\s+/g, " ").trim();
   if (/(\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}/.test(nota0)) return no("Por seguridad, sin teléfonos en la nota.", "For safety, no phone numbers in the note.");
+  const nx = notaLinea(nota0.slice(0, 200)); if (!nx.ok) return nx; // tampoco correos ni enlaces
   const nota = nota0.slice(0, 200);
   // Doble toque: el apartado que ya salió con esta clave.
   const ya0 = (await db().query<{ number: string }>(`select number from operations where user_id = $1 and client_key = $2::uuid`, [userId, f.clave])).rows[0];
@@ -408,7 +421,7 @@ export async function apartarPieza(userId: string, f: ApartarPiezaIn, entorno: s
     const cerrados = (await c.query<{ b: string }>(`update request_targets set status = 'closed' where request_id = $1::bigint and id <> $2::bigint and status in ('sent', 'ten', 'con') returning business_id as b`, [v.rid, v.tid])).rows.map((x) => x.b);
     aviso = { cliente: (await c.query<{ n: string }>(`select coalesce(nullif(first_name, ''), '') as n from users where id = $1`, [userId])).rows[0]?.n || { es: "Un cliente", en: "A customer" }, cerrados };
     return { ok: true, numero };
-  });
+  }).catch(sinParte("cliente")); // Decisión DE
   if (r.ok && aviso) {
     const a = aviso as { cliente: string | Bi; cerrados: string[] }, av = await import("./avisos"), d = s2d(f.dia);
     await av.avisarNegocio(f.negocio, "biz_apartado", { cliente: a.cliente, que: { es: `apartó una pieza de la solicitud ${f.numero} para el ${DIA[d.getUTCDay()]} ${d.getUTCDate()} a las ${horaL(f.hora)} · confirma que la tienes`, en: `put a part from request ${f.numero} on hold for ${DIA_EN[d.getUTCDay()]} ${d.getUTCDate()} at ${horaL(f.hora)} · confirm you have it` } }, { href: `/panel/${f.negocio}/hoy?det=apt:${r.numero}`, ref: ["apartado", r.numero] });
@@ -437,16 +450,19 @@ export type ApartadoVista = { numero: string; st: St; detalle: string | null; bi
 export type ApartadoCliente = ApartadoVista & { codigo: string | null; codigoCerrado: boolean };
 /* P-1 · Lo del panel para entregar un pagado en línea: cuántos intentos le quedan al código y desde cuándo vale «Revisé su identificación». Nunca el código. */
 export type RecogerPanel = { quedan: number; agotado: boolean; idDesde: string; idYa: boolean };
-export type ApartadoPanelVista = ApartadoVista & { recoger: RecogerPanel | null };
+export type ApartadoPanelVista = ApartadoVista & { recoger: RecogerPanel | null;
+  // A-1 · Un envío en camino: cuánto vuelve si no se pudo entregar y si ya pasó su plazo; uno cerrado así, con qué motivo.
+  noEntrega: import("./encargo-no-entregado").VistaNoEntrega | null; tarde: boolean; noEntregado: import("./encargo-no-entregado-comun").NoEntrega | null };
 type FilaApt = Omit<ApartadoVista, "cliente"> & { cliente: string | null; op: string; uid: string };
 /* Seguridad · S-02 · quien: la persona (lo suyo) o el panel del negocio; lo retenido, lo cobrado y la tarjeta salen de los cobros, con RLS. */
-async function leerApartado(quien: { usuario: string } | { negocio: string }, where: string, args: unknown[]): Promise<FilaApt | null> {
+async function leerApartado(quien: { usuario: string } | { negocio: string }, where: string, args: unknown[], soloVer = false): Promise<FilaApt | null> {
+  const VE = "usuario" in quien ? "true" : soloVer ? "false" : VE_AL_CLIENTE("o"); // lib/lugar-pedido.ts · la calle, a quien apartó y a la tienda cuando toca
   const x = (await qAcceso<FilaApt>(quien,
     // nosemgrep: tolatino-sql-con-texto-interpolado — leerApartado() es privada y cada llamada de este archivo pasa una condición fija con $1/$2
-    `select o.id::text as op, o.user_id::text as uid, o.number as numero, o.status as st, o.status_detail as detalle, o.business_id as biz, b.name as bname, coalesce(case when b.works_from_home and o.status not in ('confirmed', 'done') then null else b.address end, '') as dir, (b.works_from_home and b.address is not null and o.status not in ('confirmed', 'done')) as "alConfirmar", b.phone as tel, b.logo_url as foto,
+    `select o.id::text as op, o.user_id::text as uid, o.number as numero, o.status as st, o.status_detail as detalle, o.business_id as biz, b.name as bname, coalesce(case when b.works_from_home and not ${VE_LA_CASA("o")} then null else b.address end, '') as dir, (b.works_from_home and b.address is not null and o.status not in ('confirmed', 'done')) as "alConfirmar", b.phone as tel, b.logo_url as foto,
             nullif(u.first_name, '') || coalesce(' ' || left(nullif(u.last_name, ''), 1) || '.', '') as cliente, o.total_cents as tot,
-            o.details->>'dia' as dia, (o.details->>'hora')::int as hora, coalesce((o.details->>'sms')::boolean, true) as sms, o.ready_at as hasta, o.respond_by as responde, greatest(0, round(extract(epoch from o.respond_by - now()) / 60))::int as faltan, o.customer_note as nota, o.sent_at as enviado, o.confirmed_at as guardado, o.done_at as recogido, o.cancelled_by as "cxBy", coalesce((o.details->>'hold_hours')::int, 48) as horas,
-            o.mode = 'delivery' as ship, coalesce(o.delivery_cents, 0) as envio, nullif(concat_ws(' · ', o.details->'to'->>'label', o.details->'to'->>'street'), '') as "to", coalesce(o.details->>'ship_days', '3-5') as dias,
+            o.details->>'dia' as dia, (o.details->>'hora')::int as hora, coalesce((o.details->>'sms')::boolean, true) as sms, o.ready_at as hasta, o.respond_by as responde, greatest(0, round(extract(epoch from o.respond_by - now()) / 60))::int as faltan, ${soloVer ? "null::text" : "o.customer_note"} as nota, o.sent_at as enviado, o.confirmed_at as guardado, o.done_at as recogido, o.cancelled_by as "cxBy", coalesce((o.details->>'hold_hours')::int, 48) as horas,
+            o.mode = 'delivery' as ship, coalesce(o.delivery_cents, 0) as envio, nullif(case when ${VE} then concat_ws(' · ', ${"usuario" in quien ? "o.details->'to'->>'label'" : "null"}, concat_ws(', ', o.details->'to'->>'street', nullif(o.details->'to'->>'apt', '')), o.details->'to'->>'zip') else o.details->'to'->>'zip' end, '') as "to", coalesce(o.details->>'ship_days', '3-5') as dias,
             (o.details->>'como' = 'pagado' and o.pay_mode = 'app') is true as pagado, (o.details->>'como' = 'pagado' and o.pay_mode = 'local') is true as caja, coalesce(o.tax_cents, 0) as imp, o.details->>'recogido_con' as "recogidoCon",
             o.details->>'tracking' as track, o.details->>'shipped_at' as salio, o.stage as etapa,
             (select p.held_cents from payments p where p.operation_id = o.id and p.kind = 'full' order by p.id desc limit 1) as retenido,
@@ -480,10 +496,10 @@ async function codigoDelCliente(op: string, userId: string): Promise<{ codigo: s
   const cerrado = !!k && k.n >= (await valor("entrega_codigo_intentos"));
   return { codigo: k && !cerrado ? k.k : null, codigoCerrado: cerrado };
 }
-export async function apartadoPanel(negocio: string, numero: string): Promise<ApartadoPanelVista | null> {
+export async function apartadoPanel(negocio: string, numero: string, soloVer = false): Promise<ApartadoPanelVista | null> {
   if (!NUM.test(String(numero))) return null;
   await barrerApartados({ numero });
-  const x = await leerApartado({ negocio }, "o.number = $1 and o.business_id = $2", [numero, negocio]);
+  const x = await leerApartado({ negocio }, "o.number = $1 and o.business_id = $2", [numero, negocio], soloVer);
   if (!x) return null;
   const { op: _o, uid: _u, ...v } = x;
   let recoger: RecogerPanel | null = null;
@@ -492,7 +508,13 @@ export async function apartadoPanel(negocio: string, numero: string): Promise<Ap
     const k = (await db().query<{ n: number; de: string; ya: boolean }>(`select coalesce(dc.intentos, 0) as n, o.scheduled_at as de, o.scheduled_at <= now() as ya from operations o left join delivery_codes dc on dc.operation_id = o.id where o.id = $1::bigint`, [x.op])).rows[0]!;
     recoger = { quedan: Math.max(0, max - k.n), agotado: k.n >= max, idDesde: k.de, idYa: k.ya };
   }
-  return { ...v, cliente: x.cliente ?? "Cliente", recoger };
+  // A dónde se manda: con el apartado confirmado (en curso) y nunca en la vista del equipo, como las citas a domicilio.
+  const camino = x.ship && x.st === "confirmed" && x.etapa === "on_the_way";
+  const cxr = x.ship && x.st === "cancelled" ? (await qAcceso<{ m: string | null }>({ negocio }, `select o.cancel_reason as m from operations o where o.id = $1::bigint and o.business_id = $2`, [x.op, negocio])).rows[0]?.m : null;
+  const { esNoEntrega } = await import("./encargo-no-entregado-comun");
+  const extra = { noEntrega: camino ? await (await import("./encargo-no-entregado")).vistaNoEntrega(x.op, negocio) : null, tarde: camino ? await (await import("./entrega-tarde")).vaTarde(negocio, x.op) : false,
+    noEntregado: esNoEntrega(cxr) ? cxr : null };
+  return { ...v, ...extra, to: x.st === "confirmed" && !soloLectura() ? x.to : null, cliente: x.cliente ?? "Cliente", recoger };
 }
 export type ApartadoFila = { numero: string; st: St; cliente: string; tot: number; n: number; dia: string; hora: number; hasta: string; responde: string; ship: boolean; etapa: string; plan: string | null; pagado: boolean; caja: boolean;
   encargo: string | null }; // P-2 · la fecha de un encargo (AAAA-MM-DD). Aquí solo sale el que ya se prepara; los que esperan y los de otro día, en su agenda (lib/encargos-panel.ts)
@@ -541,7 +563,7 @@ const cerrarPropuestas = (c: PoolClient, op: string, st: "declined" | "expired")
 /* P-1 · El impuesto se recalcula solo en lo que lo llevaba al enviarlo (details.imp: pagado en línea y envío), con la tasa que
    guardó cada línea (nunca la de hoy); lo de antes y lo de la caja, sin él. */
 const recalcular = (c: PoolClient, op: string) => c.query(`update operations o set (subtotal_cents, tax_cents, total_cents, updated_at) = (z.sub, z.imp, z.sub + z.imp + coalesce(o.delivery_cents, 0), now())
-  from (select x.id, coalesce(sum(l.line_total_cents), 0)::int as sub, case when coalesce((x.details->>'imp')::boolean, false) then coalesce(sum(round(l.line_total_cents * l.tax_pct / 100)), 0)::int else 0 end as imp
+  from (select x.id, coalesce(sum(l.line_total_cents), 0)::int as sub, case when coalesce((x.details->>'imp')::boolean, false) then coalesce(sum(round(l.line_total_cents * tasa_de_linea(l) / 100)), 0)::int else 0 end as imp
           from operations x left join operation_lines l on l.operation_id = x.id and l.status = 'ok' where x.id = $1::bigint group by x.id) z where o.id = z.id`, [op]);
 const hastaL = (iso: string, tz: string): Bi => { const f = (l: string) => new Date(iso).toLocaleString(l, { timeZone: tz, weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }); return { es: f("es-US"), en: f("en-US") }; };
 
@@ -583,7 +605,8 @@ export async function apartadoCliente(userId: string, numero: string, a: QueClie
       await recalcular(c, x.op);
       await ev(c, x.op, "accepted", "user", userId, { es: "Quitó lo que faltaba y siguió con lo demás", en: "Removed the missing item and kept the rest" });
       return true;
-    });
+    }).catch(sinParte("cliente")); // Decisión DE
+    if (typeof ok === "object") return ok;
     if (!ok) return no("Eso ya se decidió.", "That was already decided.");
     await av.avisarNegocio(x.biz, "biz_apartado", { cliente: x.cliente ?? { es: "Cliente", en: "Customer" }, que: { es: "quitó lo que faltaba · guárdale lo demás", en: "removed what was missing · keep the rest for them" } }, href);
     return { ok: true };
@@ -608,7 +631,7 @@ export async function apartadoCliente(userId: string, numero: string, a: QueClie
       await c.query(`update operations set status = 'confirmed', confirmed_at = coalesce(confirmed_at, now()), answered_at = coalesce(answered_at, now()), stage = 'accepted', updated_at = now() where id = $1::bigint`, [x.op]);
       await ev(c, x.op, "accepted", "user", userId, { es: `Aceptó la otra talla (${P.map((p) => p.label).join(", ")})`, en: `Accepted the other size (${P.map((p) => p.label).join(", ")})` });
       return { ok: true };
-    });
+    }).catch(sinParte("cliente")); // Decisión DE
     if (r.ok) await av.avisarNegocio(x.biz, "biz_apartado", { cliente: x.cliente ?? { es: "Cliente", en: "Customer" }, que: { es: "aceptó la otra talla · guárdasela", en: "accepted the other size · set it aside for them" } }, href);
     return r;
   }
@@ -635,7 +658,8 @@ export async function apartadoNegocio(negocio: string, numero: string, a: QueNeg
       await ev(c, x.op, "accepted", "business", actorId, x.ship ? { es: "La tienda lo tiene: lo prepara para enviar", en: "The store has it: preparing to ship" } : { es: "La tienda lo tiene: se lo guarda", en: "The store has it: held" });
       await alGuardar?.(c);
       return u;
-    });
+    }).catch(sinParte("negocio")); // Decisión DE
+    if ("msg" in u) return u;
     if (!u.rowCount) return no("Este apartado ya se respondió.", "This hold was already answered.");
     if (x.plan) await (await import("./layaway")).activarPlan(x.op, { negocio });  // cobra el abono y empieza el calendario (avisa lay_abono)
     else if (x.ship) await av.avisar(x.uid, "apt_prepara", { negocio: x.bname, dias: x.dias }, href);
@@ -841,7 +865,7 @@ export async function barrerApartados(f: { negocio?: string; userId?: string; nu
     if (x.enc) { await (await import("./apartados-encargo")).soltarSinRespuesta(x.op); return; }
     const det = x.st === "pending" ? "sin_respuesta" : x.st === "change_proposed" ? "sin_decision" : x.ship ? "no_envio" : "no_paso";
     const ok = await tx(async (c) => {
-      const u = await c.query(`update operations set status = 'expired', status_detail = $2, cancelled_at = now(), cancelled_by = 'system', updated_at = now() where id = $1::bigint and status = $3 and (status <> 'confirmed' or ready_at < now())`, [x.op, det, x.st]);
+      const u = await c.query(`update operations set status = 'expired', status_detail = $2, cancelled_at = now(), cancelled_by = 'system', updated_at = now() where id = $1::bigint and status = $3 and (status <> 'confirmed' or (ready_at < now() and stage is distinct from 'on_the_way'))`, [x.op, det, x.st]);
       if (!u.rowCount) return false;
       await devolverStock(c, x.op);
       await cerrarPropuestas(c, x.op, "expired");
@@ -890,7 +914,7 @@ export async function cobrarApartado(opId: string, quien: Acceso, mostrador = fa
   const p = (await qAcceso<{ id: string; pi: string; held: number; tot: number; sub: number }>(quien,
     `select p.id::text, p.stripe_payment_intent as pi, p.held_cents as held, o.total_cents as tot,
             (select coalesce(sum(l.line_total_cents), 0)::int from operation_lines l where l.operation_id = o.id and l.status = 'ok') as sub
-       from payments p join operations o on o.id = p.operation_id where p.operation_id = $1::bigint and o.kind = 'hold' and p.kind = 'full' and p.status = 'held' and not exists (select 1 from operation_encargos e where e.operation_id = o.id)
+       from payments p join operations o on o.id = p.operation_id where p.operation_id = $1::bigint and o.kind = 'hold' and p.kind = 'full' and p.status = 'held' and not exists (select 1 from operation_encargos e where e.operation_id = o.id) and o.status in ('confirmed', 'done')
           and not (coalesce(o.details->>'como', '') = 'pagado' and (o.pay_mode is distinct from 'app' or o.status <> 'done' or o.stage <> 'picked_up'))`, [opId])).rows[0];
   if (!p) return { r: "ya", cobrado: 0, liberado: 0 };
   const monto = Math.min(p.tot, p.held);
@@ -905,14 +929,17 @@ export async function cobrarApartado(opId: string, quien: Acceso, mostrador = fa
   }
   // 25 nov · Ya capturado (reintento o respuesta perdida): se anota lo que Stripe capturó de verdad (r.cobrado), no lo pedido.
   const real = r.cobrado ?? monto;
-  let enCaja = false;
+  let enCaja = false, cerrado = false;
   const hecho = await txAcceso(quien, async (c) => {
     const u = await c.query(`update payments set status = 'captured', amount_cents = $2, fee_cents = least($3::int, $2::int), captured_at = now(), failure_code = null, updated_at = now() where id = $1::bigint and status = 'held'`, [p.id, real, fee]);
     if (!u.rowCount) return false;
-    enCaja = (await c.query<{ caja: boolean }>(`update operations set pay_status = 'captured' where id = $1::bigint returning (pay_mode = 'local') is true as caja`, [opId])).rows[0]?.caja ?? false;
+    const z = (await c.query<{ caja: boolean; cx: boolean }>(`update operations set pay_status = 'captured' where id = $1::bigint returning (pay_mode = 'local') is true as caja, status = 'cancelled' as cx`, [opId])).rows[0];
+    enCaja = z?.caja ?? false; cerrado = z?.cx ?? false;
     await ev(c, opId, "payment_captured", "system", null, { es: `Se cobraron ${money(real)}${p.held > real ? ` y se liberaron ${money(p.held - real)}` : ""}`, en: `${money(real)} charged${p.held > real ? ` and ${money(p.held - real)} released` : ""}` });
     return true;
   });
+  // A-1 · Lo cerraron («No se pudo entregar») mientras la pasarela cobraba el envío: vuelve entero, una vez (y si el proceso muere aquí, el barrido).
+  if (hecho && cerrado) { await (await import("./encargo-no-entregado")).devolverTarde(opId); return { r: "ya", cobrado: 0, liberado: 0 }; }
   // P-1 · Salió mientras otro paso ya lo mandaba a la caja: el equipo de dinero mira que no se pague dos veces.
   if (hecho && enCaja) await (await import("./dinero-alertas")).alertar("hold_stuck", `cobrada:${p.id}`, { monto: real, detalle: { es: `Apartado cobrado en línea (${money(real)}) cuando ya se había pasado a pagar en la caja: revisa con la tienda que no se pague dos veces y devuelve lo que sobre.`, en: `Hold charged online (${money(real)}) after it had moved to pay at the register: check with the store that it is not paid twice and refund the excess.` } });
   // 25 nov (revisión de 621f214) · Otro monto que el pedido (Stripe ya lo había capturado): el equipo de dinero lo sabe (dinero-alertas › alertarOtroMonto).
@@ -920,6 +947,7 @@ export async function cobrarApartado(opId: string, quien: Acceso, mostrador = fa
   return hecho ? { r: "cobrado", cobrado: real, liberado: Math.max(0, p.held - real) } : { r: "ya", cobrado: 0, liberado: 0 };
 }
 /* Lo que quedó a medias (una llamada a la pasarela que falló): enviado, entregado o recogido pagado en línea → cobrar; ya no sigue → liberar.
+   A-1 · Uno que salió y se cerró sin entregarse sigue con stage 'on_the_way': manda su estado (cancelado), así que se suelta y nunca se cobra.
    P-1 · Lo recién entregado (2 min) lo está cobrando el mostrador: el barrido no se le cruza. Lo que pasó a la caja (pay_mode 'local') NUNCA se cobra: solo se suelta. Lo que la pasarela ya no deja cobrar, con su alerta anotada, no se reintenta
    (como cobros › repararPagos). */
 export async function repararApartados(negocio: string) {
@@ -928,7 +956,7 @@ export async function repararApartados(negocio: string) {
   await B.uno("layaway", async () => (await import("./layaway")).repararPlanes(negocio));
   const cob = await import("./cobros");
   const L = (await qAcceso<{ op: string; cobra: boolean; enc: boolean }>({ negocio },
-    `select p.operation_id::text as op, exists (select 1 from operation_encargos e where e.operation_id = o.id) as enc, (o.pay_mode is distinct from 'local' and (o.stage in ('on_the_way', 'delivered') or (o.stage = 'picked_up' and o.status = 'done'))) as cobra
+    `select p.operation_id::text as op, exists (select 1 from operation_encargos e where e.operation_id = o.id) as enc, o.status in ('confirmed', 'done') and (o.pay_mode is distinct from 'local' and (o.stage in ('on_the_way', 'delivered') or (o.stage = 'picked_up' and o.status = 'done'))) as cobra
        from payments p join operations o on o.id = p.operation_id
       where p.business_id = $1 and p.status = 'held' and p.kind = 'full' and o.kind = 'hold'
         and (o.stage in ('on_the_way', 'delivered') or o.status in ('declined', 'cancelled', 'expired') or (o.details->>'como' = 'pagado' and (o.pay_mode = 'local' or (o.stage = 'picked_up' and o.status = 'done'))))

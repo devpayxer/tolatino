@@ -7,7 +7,8 @@ import { recalcularFiltrosSP } from "@/lib/salud-pro";
 import type { PoolClient } from "pg";
 import { auditar, staff, type Staff } from "@/lib/admin";
 import { normalizarTelefono } from "@/lib/cuenta";
-import { avisar, avisarTelefono } from "@/lib/avisos";
+import { avisar, avisarNegocio, avisarTelefono } from "@/lib/avisos";
+import { LIC_MOTIVO } from "@/lib/licencias-comun";
 import { db, tx } from "@/lib/db";
 import { hayAcceso, ponerAcceso } from "@/lib/acceso-db";
 import { devolverQuitada, textoVuelta } from "@/lib/fotos-revision-copia";
@@ -20,6 +21,7 @@ import { FORZADO, FORZADO_OV_SQL, TIPO_SQL } from "@/lib/tipo-negocio";
 import { nivelValido } from "@/lib/precio-nivel";
 import { quienValido } from "@/lib/quien-belleza";
 import { validarEspecialidades } from "@/lib/admin-especialidades";
+import { ETIQUETAS_EDITABLES, FILTRO_ETIQUETA } from "@/lib/esp-etiquetas-comun";
 
 const no = (mensaje: string): ResAdm => ({ ok: false, mensaje });
 const motivoOk = (m: unknown) => (typeof m === "string" ? m.replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").trim().slice(0, 500) : "");
@@ -115,6 +117,7 @@ export async function invitarReclamar(id: string, motivo: string): Promise<ResAd
   }
   return r;
 }
+const LIC_RETIRADA = { es: "El equipo de To'Latino la retiró y ya no sale en tu página.", en: "The To'Latino team withdrew it and it no longer shows on your page." };
 const LIC_EST: Record<string, string> = { review: "en revisión", valid: "verificada", expired: "vencida", not_found: "no se pudo verificar", revoked: "retirada por To'Latino" };
 const ESTADO_L: Record<string, string> = { active: "visible", hidden: "oculto", suspended: "suspendido", closed: "cerrado", temp_closed: "cerrado temporal", draft: "borrador" };
 
@@ -290,9 +293,10 @@ export async function nota(id: string, texto: string): Promise<ResAdm> {
 export async function licencia(id: string, licId: string, accion: "valid" | "not_found" | "expired" | "revoked", motivo: string): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   if (!/^\d{1,18}$/.test(String(licId)) || !["valid", "not_found", "expired", "revoked"].includes(accion)) return no(E2("Esa licencia no existe.", "That license does not exist."));
-  return hacer(id, "editar", motivo, async (c, s, b, m) => {
-    const l = (await c.query<{ kind: string; status: string; titulo: string; vencida: boolean; alcohol: boolean }>(
-      `select l.kind, l.status, coalesce(nullif(l.title, '{}'::jsonb), k.title)->>'es' as titulo, coalesce(l.expires_on < fecha_en_ciudad(l.city_id, now()), false) as vencida, k.alcohol from licenses l join license_kinds k on k.key = l.kind where l.id = $1::bigint and l.business_id = $2 for update of l`, [licId, b.id])).rows[0];
+  let avisa: { nombre: string; titulo: { es: string; en: string } } | null = null;
+  const r = await hacer(id, "editar", motivo, async (c, s, b, m) => {
+    const l = (await c.query<{ kind: string; status: string; titulo: string; ti: { es: string; en: string }; vencida: boolean; alcohol: boolean }>(
+      `select l.kind, l.status, coalesce(nullif(l.title, '{}'::jsonb), k.title)->>'es' as titulo, coalesce(nullif(l.title, '{}'::jsonb), k.title) as ti, coalesce(l.expires_on < fecha_en_ciudad(l.city_id, now()), false) as vencida, k.alcohol from licenses l join license_kinds k on k.key = l.kind where l.id = $1::bigint and l.business_id = $2 for update of l`, [licId, b.id])).rows[0];
     if (!l || l.status === "withdrawn") return E2("Esa licencia no existe.", "That license does not exist.");
     // 9al-7 · La licencia de licor (pa_plcb*) no se decide desde la ficha: Colas › Licencias (dos personas) o Alcohol › Revocar.
     if (l.alcohol) return E2("Es una licencia de licor: se verifica en Colas › Licencias con dos personas, o se revoca en la pestaña Alcohol.", "It’s a liquor license: it’s verified in Queues › Licenses by two people, or revoked in the Alcohol tab.");
@@ -307,8 +311,13 @@ export async function licencia(id: string, licId: string, accion: "valid" | "not
     await recalcularFiltrosSP(c, b.id); // «El médico habla español» sale de las licencias verificadas del equipo
     await c.query(`update queue_items set status = 'decided', decision = $2, reason = $3, decided_by = $4, decided_at = now() where queue = 'lic' and subject_id = $1 and status = 'open'`, [String(licId), accion, m, s.id]);
     await auditar(c, { actor: s.id, action: accion === "valid" ? "licencia.verificar" : accion === "expired" ? "licencia.vencer" : accion === "revoked" ? "licencia.retirar" : "licencia.no_aparece", targetKind: "business", targetId: b.id, city: b.city_id, before: { licencia: l.titulo, estado: LIC_EST[l.status] ?? "en revisión" }, after: { licencia: l.titulo, estado: accion === "valid" ? "verificada" : "no se pudo verificar" }, reason: m });
+    if (accion === "expired" || accion === "revoked") avisa = { nombre: b.name, titulo: l.ti };
     return null;
   }, accion === "valid" ? E2("Licencia verificada.", "License verified.") : accion === "expired" ? E2("Marcada vencida: su página lo dice.", "Marked expired: its page says so.") : accion === "revoked" ? E2("Licencia retirada: su página ya no dice «con licencia».", "License withdrawn: its page no longer says “licensed”.") : E2("Listo. Quedó en la auditoría.", "Done. It's in the audit log."));
+  // H-1b (P2) · El negocio lo sabe en cuanto se decide, igual que desde la cola (acciones-colas.ts decidirLicencia). La nota interna del equipo no va en el aviso.
+  const av = avisa as { nombre: string; titulo: { es: string; en: string } } | null;
+  if (r.ok && av) await avisarNegocio(id, "biz_licencia_no", { negocio: av.nombre, licencia: av.titulo, motivo: accion === "expired" ? { es: LIC_MOTIVO.vencida!.es, en: LIC_MOTIVO.vencida!.en } : LIC_RETIRADA }, { href: `/panel/${id}/pagina/lic`, ref: ["license", String(licId)] });
+  return r;
 }
 
 /* Menú (Comida): ocultar o volver a mostrar un plato (neg:retirar). El dueño ve el motivo en su panel; el cliente
@@ -405,6 +414,25 @@ async function avisarOculto(tabla: "reviews" | "post_comments", fila: string, ti
   // nosemgrep: tolatino-sql-con-texto-interpolado — tabla es «reviews» o «post_comments»: función privada, las dos llamadas pasan el nombre fijo
   const u = (await db().query<{ uid: string }>(`select user_id::text as uid from ${tabla} where id = $1::bigint`, [fila]).catch(() => ({ rows: [] as { uid: string }[] }))).rows[0];
   if (u) await avisar(u.uid, "mod_hide", { tipo, motivo: String(motivo).trim().slice(0, 140) }, { href, ref: [tabla === "reviews" ? "review" : "comment", fila] });
+}
+
+/* 23 dic (LAUNCH «Auto»; decisión CE) · Verificar lo que un taller DECLARA (certificación ASE, inspector autorizado, trabaja con seguros) o quitarle la verificación. El
+   negocio lo declara en su panel (especialidadDeclarar) y eso nunca lo muestra al cliente: la única puerta que pone o quita la etiqueta verificada
+   (filter_values) es esta, con neg:editar, la ciudad de quien actúa, motivo y auditoría. Solo se verifica lo que hoy declara. Guardián declaradoVerificaElEquipo. */
+export async function especialidadVerificar(id: string, clave: string, si: boolean, motivo: string): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  const k = ETIQUETAS_EDITABLES.find((x) => x === clave);
+  if (!k || typeof si !== "boolean") return no(E2("Ese dato no se verifica aquí.", "That item is not verified here."));
+  return hacer(id, "editar", motivo, async (c, s, b, m) => {
+    const r = (await c.query<{ cat: string; dec: boolean | null; ver: boolean }>(`select category_id as cat, (category_attrs->'declarado'->>$2::text)::boolean as dec, coalesce(filter_values, '{}') @> array[$3::text] as ver
+                                                             from businesses where id = $1 for update`, [b.id, k, FILTRO_ETIQUETA[k]])).rows[0];
+    if (r?.cat !== "NEG-AUTO") return E2("Esto es solo de Auto.", "This is only for Auto.");
+    if (r.ver === si) return si ? E2("Ya está verificado.", "It is already verified.") : E2("No está verificado.", "It is not verified.");
+    if (si && r.dec !== true) return E2("El negocio no lo declara: primero lo marca en su panel.", "The business does not declare it: they mark it in their dashboard first.");
+    await c.query(si ? `update businesses set filter_values = array_append(coalesce(filter_values, '{}'), $2::text), updated_at = now() where id = $1` : `update businesses set filter_values = array_remove(filter_values, $2::text), updated_at = now() where id = $1`, [b.id, FILTRO_ETIQUETA[k]]);
+    await auditar(c, { actor: s.id, action: si ? "negocio.declarado.verificar" : "negocio.declarado.quitar", targetKind: "business", targetId: b.id, city: b.city_id, before: { [k]: r.ver ? "verificado" : "sin verificar" }, after: { [k]: si ? "verificado" : "sin verificar" }, reason: m });
+    return null;
+  }, si ? E2("Verificado. Sale en su página y en los filtros.", "Verified. It shows on their page and in the filters.") : E2("Verificación quitada. Ya no sale en su página.", "Verification removed. It no longer shows on their page."));
 }
 
 /* C-018 · Corregir el nivel de precio ($ · $$ · $$$ o «Sin indicar») con motivo (neg:editar y la ciudad de quien actúa). Queda la marca

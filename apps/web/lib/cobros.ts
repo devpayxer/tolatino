@@ -561,6 +561,12 @@ export async function soltarVerificacion(pi: string, x: ContextoSuelta): Promise
    nombre de quien pide (ord-<clave>-…, sin cobro en el libro) se suelta ya, si ese intento no llegó a ser un pedido. Antes quedaba retenida hasta que la
    soltaba el barrido (verificacion_min). Dentro de la transacción del pedido, con el candado del negocio puesto: un envío con la clave vieja espera detrás. */
 const CLAVE_PEDIDO = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/* 23 dic · El número del pedido que nació de un envío anterior sin respuesta (otra clave, otro monto), o null. Con el candado del negocio puesto; solo los de quien pide. */
+export async function pedidoDeOtroIntento(c: Q, userId: string, clave: string, otras: unknown): Promise<string | null> {
+  const L = (Array.isArray(otras) ? otras : []).filter((x): x is string => typeof x === "string" && CLAVE_PEDIDO.test(x) && x !== clave).slice(-5);
+  if (!L.length) return null;
+  return (await c.query<{ n: string }>(`select number as n from operations where user_id = $1::uuid and client_key = any($2::uuid[]) order by operations.id limit 1`, [userId, L])).rows[0]?.n ?? null;
+}
 export async function soltarVerificacionVieja(c: Q, userId: string, clave: string): Promise<number> {
   if (!CLAVE_PEDIDO.test(clave)) return 0;
   if ((await c.query(`select 1 from operations where user_id = $1::uuid and client_key = $2`, [userId, clave])).rowCount) return 0; // ese intento sí es un pedido
@@ -867,6 +873,7 @@ const enCamino = (n: number): Msg => ({ es: `Stripe no contestó. La devolución
 /* Lo que la pasarela contesta SIN decir si devolvió (sin respuesta, error de Stripe, otra llamada con la misma llave en curso): la devolución
    sigue pendiente y se vuelve a preguntar con la misma llave. Cualquier otro código es un «no» de verdad. */
 const SIN_RESPUESTA = new Set(["red", "api_error", "error", "rate_limit", "rate_limit_error", "lock_timeout", "idempotency_key_in_use", "idempotency_error"]);
+export const sinRespuesta = (codigo: string): boolean => SIN_RESPUESTA.has(codigo);
 /* Stripe guarda la respuesta de una llave 24 h: después, preguntar con la misma llave ya no es seguro (podría devolver otra vez). */
 const HORAS_LLAVE = 23;
 
@@ -923,9 +930,9 @@ const VIEJA: Msg = { es: "Esta devolución lleva más de un día sin respuesta d
    (Stripe pudo guardar la respuesta de la anterior): la misma intención, con sus líneas, su caso y su auditoría. */
 export const llaveDe = (idem: string, n: number) => (n > 0 ? `${idem}-r${n}` : idem);
 export async function ejecutarDevolucionPago(id: string, o: { barrido?: boolean; alCerrar?: AlCerrar; nadieMira?: boolean } = {}): Promise<ResDevolucion> {
-  const r = (await qAcceso<{ id: string; amt: number; idem: string; kn: number; st: string; mano: boolean; vieja: boolean; pi: string; plataforma: boolean; biz: string | null; city: string | null; por: string }>({ sistema: "cobros" }, 
+  const r = (await qAcceso<{ id: string; amt: number; idem: string; kn: number; st: string; mano: boolean; vieja: boolean; pi: string; plataforma: boolean; sincom: boolean; biz: string | null; city: string | null; por: string }>({ sistema: "cobros" }, 
     `select r.id::text, r.amount_cents as amt, r.idem_key as idem, r.key_n as kn, r.status as st, r.manual_at is not null as mano, coalesce(r.key_from, r.created_at) <= now() - make_interval(hours => $2::int) as vieja,
-            p.stripe_payment_intent as pi, (p.transfer_group is not null or r.keep_transfer) as plataforma, r.initiated_by as por, p.business_id as biz, p.city_id as city
+            p.stripe_payment_intent as pi, (p.transfer_group is not null or r.keep_transfer) as plataforma, p.fee_cents = 0 as sincom, r.initiated_by as por, p.business_id as biz, p.city_id as city
        from refunds r join payments p on p.id = r.payment_id where r.id = $1::bigint`, [id, HORAS_LLAVE])).rows[0];
   if (!r) return { ok: false, msg: STRIPE_NO };
   // Resuelta a mano (el cliente recibió su dinero fuera de Stripe): nunca se vuelve a pedir a Stripe (sería pagar dos veces).
@@ -937,7 +944,7 @@ export async function ejecutarDevolucionPago(id: string, o: { barrido?: boolean;
   const m = (await db().query<{ gref: string | null }>(`update refunds set gateway_ref = case when sent_at is null then 'refunds:' || id else gateway_ref end, sent_at = coalesce(sent_at, now()), last_sent_at = now() where id = $1::bigint and status = 'pending' and manual_at is null returning gateway_ref as gref`, [r.id])).rows[0];
   if (!m) return { ok: false, msg: STRIPE_NO };
   // Un cobro de la plataforma (boletos) no tiene transferencia ni comisión de destino que revertir; 9dd-2 · la de Drive con keep_transfer no la toca.
-  const g = await pasarela.devolver(r.pi, r.amt, llaveDe(r.idem, r.kn), { plataforma: r.plataforma, ...(m.gref ? { meta: { tl_intencion: m.gref } } : {}) }).catch(() => ({ ok: false as const, id: undefined, codigo: "error" }));
+  const g = await pasarela.devolver(r.pi, r.amt, llaveDe(r.idem, r.kn), { plataforma: r.plataforma, ...(r.sincom && !r.plataforma ? { sinComision: true } : {}), ...(m.gref ? { meta: { tl_intencion: m.gref } } : {}) }).catch(() => ({ ok: false as const, id: undefined, codigo: "error" }));
   if (g.ok) return cerrarDevolucionPago(r.id, g.id ?? null, o.alCerrar);
   const codigo = String(g.codigo ?? "error").slice(0, 60);
   if (SIN_RESPUESTA.has(codigo)) {
@@ -1075,15 +1082,18 @@ export async function cerrarDevolucionPago(id: string, stripeId: string | null, 
    solicitud de Ayuda con la cita (`ayb-h…`, `ayc-…`, y la de la cola `sop-q<cola>`), lo que su cierre o su fallo tocan después. Quien anota `tk-` y
    `ayb-h` toma el caso antes del cobro (este es su orden); `ayc-` y `sop-q` anotan sin tomar la solicitud (y la tocan sin el cobro), así que tomarla aquí
    primero no invierte nada. Sin caso, nada. */
+/* 22 dic (S4) · La segunda vuelta de una solicitud ampliada lleva sus propias llaves («ayb-v», «ayc-v»: con las de la primera, lo que se decide después contaría como ya devuelto), y la
+   rebaja acordada a media cita y «No me atendieron», la suya («ayr-»). Cierran y fallan como las de siempre. */
+const AYUDA_2 = /^(?:ayb-v|ayc-v|ayr-)(\d{1,18})-p\d{1,18}$/;
 async function bloquearCaso(c: PoolClient, idem: string): Promise<void> {
-  const ay = /^(?:ayb-h|ayc-)(\d{1,18})-p\d{1,18}$/.exec(idem);
+  const ay = /^(?:ayb-h|ayc-)(\d{1,18})-p\d{1,18}$/.exec(idem) ?? AYUDA_2.exec(idem);
   if (ay) { await c.query(`select 1 from help_requests where id = $1::bigint for update`, [ay[1]]); return; }
   const sq = /^sop-q(\d{1,18})$/.exec(idem);
   if (sq) { await c.query(`select 1 from help_requests h where h.id = (select q.subject_id::bigint from queue_items q where q.id = $1::bigint and q.subject_kind = 'help_request') for update`, [sq[1]]); return; }
   if (/^tk-[0-9a-f-]{36}$/.test(idem)) await c.query(`select 1 from support_cases c join support_refunds r on r.case_id = c.id where r.idem_key = $1 for update of c`, [idem]);
 }
 async function cerrarDelCaso(c: PoolClient, r: { idem: string; amt: number }, conRespuesta: boolean): Promise<string | null> {
-  const ay = /^(?:ayb-h|ayc-)(\d{1,18})-p\d{1,18}$/.exec(r.idem);
+  const ay = /^(?:ayb-h|ayc-)(\d{1,18})-p\d{1,18}$/.exec(r.idem) ?? AYUDA_2.exec(r.idem);
   if (ay) { await c.query(`update help_requests set refunded_cents = refunded_cents + $2, updated_at = now() where id = $1::bigint`, [ay[1], r.amt]); return null; }
   // Soporte: lo cierra lib/soporte-equipo (la respuesta guardada, tapada, y el caso) en esta misma transacción.
   if (/^tk-[0-9a-f-]{36}$/.test(r.idem)) {
@@ -1111,8 +1121,8 @@ export async function devolverPago(x: InDevolver, alGuardar?: AlGuardar<{ pago: 
    regla, p. ej. la mitad de un viaje cancelado tarde; se devuelve el resto). Y la retención se mira: si la pasarela no la soltó, «retenida» y alerta
    hold_stuck al equipo (una vez por cobro; el barrido la sigue soltando), como el resto de lo que nadie mira. */
 export async function devolverAlCancelar(o: { id: string; pay: string | null; pid: string | null; amount: number | null; refunded: number | null },
-  x: { actorId: string | null; motivo: string; idem: string; por?: "business" | "policy"; seQueda?: number }): Promise<import("./devolucion-cancelar").DevCancelar> {
-  const por = x.por ?? "business", quien = por === "business" ? { es: "lo canceló el negocio", en: "The business cancelled" } : { es: "lo canceló el cliente", en: "The client cancelled" };
+  x: { actorId: string | null; motivo: string; idem: string; por?: "business" | "policy" | "admin"; seQueda?: number }): Promise<import("./devolucion-cancelar").DevCancelar> {
+  const por = x.por ?? "business", quien = por === "business" ? { es: "lo canceló el negocio", en: "The business cancelled" } : por === "admin" ? { es: "lo canceló el equipo de To'Latino", en: "The To'Latino team cancelled" } : { es: "lo canceló el cliente", en: "The client cancelled" };
   if (o.pay === "held") {
     // La retención se mira (soltarRetencion): la que la pasarela no soltó es «retenida» y alerta hold_stuck al equipo, una vez por cobro; la que Stripe
     // ya había cobrado es «cobrada» (la base la anota cobrada y alerta cobrada:<cobro>, que no se cierra sola): nunca «liberada» con el dinero cobrado.
@@ -1238,7 +1248,7 @@ export async function devolucionFallidaEnStripe(stripeRefundId: string, motivo: 
                  -- 0209 · Una devolución de otra vez de unos boletos lleva la llave de la de los boletos (la cancelación del evento se reconoce por ella).
                  split_part(coalesce((select x.idem_key from refunds x where x.id = r.lines_of), r.idem_key), '~fallida-', 1) as idem, p.business_id as biz, p.city_id as city`, [stripeRefundId, `stripe:${why}`])).rows[0];
     if (!r) return null;
-    const ay = /^(?:ayb-h|ayc-)(\d{1,18})-p\d{1,18}$/.exec(r.idem), sq = /^sop-q(\d{1,18})$/.exec(r.idem);
+    const ay = /^(?:ayb-h|ayc-)(\d{1,18})-p\d{1,18}$/.exec(r.idem) ?? AYUDA_2.exec(r.idem), sq = /^sop-q(\d{1,18})$/.exec(r.idem);
     if (ay) await c.query(`update help_requests set refunded_cents = greatest(0, refunded_cents - $2), updated_at = now() where id = $1::bigint`, [ay[1], r.amt]);
     // E2 (0380, LAUNCH 9t «la devolución de la cola de Soporte (sop-q) que Stripe da por fallida resta lo que quizá nunca se sumó») · La de la cola la suma
     // el paso 3 de Colas (acciones-colas › decidirSop), con su marca en help_queue_refunds: se resta SOLO si esta devolución está ahí (si Stripe la dio por

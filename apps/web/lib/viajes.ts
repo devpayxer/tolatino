@@ -1,5 +1,7 @@
 import "server-only";
+import { VE_LA_CASA } from "./lugar-pedido";
 import { CONTROL_OK, CON_PRECIO_CATALOGO } from "./visible-publico";
+import { sinParte, textoParteFuera } from "./partes-vivas";
 import { atiendeEnDestino, SIN_PERMISO_AHI } from "./estado-cliente";
 import type { PoolClient } from "pg";
 import { contexto } from "./citas";
@@ -17,6 +19,7 @@ import { kindTrans, salidasDe } from "./transporte";
 import { LIC_TRANS, type Bi, type SvcTrans } from "./transporte-comun";
 import { enteroONulo } from "./llave-sql";
 import { precioCambio } from "./total-servicio";
+import { direccionCita } from "./lugar-auto";
 
 /* Reservar un viaje (Fase 4 · 4y-1 · fase4-fiestas-transporte.md §3 y §4y · neg-trans-flow.js).
    - Un viaje es una operación `trip` (V-9101…). El TOTAL cerrado (asientos × precio + niños × precio de niño + maletas extra, o el
@@ -58,7 +61,7 @@ type SvcV = SvcTrans & { dur: number };
 async function servicio(c: Q, negocio: string, id: string): Promise<SvcV | null> {
   if (!ID.test(id)) return null;
   return (await c.query<SvcV>(
-    `select i.id::text, i.section_id::text as sec, i.name, coalesce(i.descr, '{"es":"","en":""}'::jsonb) as desc, i.price_cents as cents, i.svc_kind as k, i.is_free as gratis,
+    `select i.id::text, i.section_id::text as sec, i.name, ('{"es":"","en":""}'::jsonb || coalesce(i.descr, '{}')) as desc, i.price_cents as cents, i.svc_kind as k, i.is_free as gratis,
             coalesce((select array_agg(x::int order by x::int) from jsonb_array_elements_text(coalesce(i.svc_attrs->'sal', '[]'::jsonb)) x), '{}') as sal,
             (i.svc_attrs->>'pax')::int as pax, (i.svc_attrs->>'child')::int as child, i.svc_attrs->'to' as "to", i.svc_attrs->'from' as "from", (i.svc_attrs->>'dmin')::int as dmin,
             (i.svc_attrs->>'wait')::int as wait, coalesce(i.svc_attrs->'inc', '[]'::jsonb) as inc, i.photos[1] as foto, null::jsonb as prox, coalesce((i.svc_attrs->>'dmin')::int, 60) as dur
@@ -232,6 +235,7 @@ export async function reservarViaje(userId: string, negocio: string, f: ViajeIn,
   } catch (err) {
     await c.query("rollback").catch(() => undefined);
     if (retenido) await soltarSuelta(retenido.pi, retenido);
+    const fuera = textoParteFuera(err, "cliente"); if (fuera) return { ok: false, msg: fuera }; // Decisión DE · lo retenido ya se soltó
     throw err;
   } finally {
     c.release();
@@ -337,7 +341,7 @@ export async function responderViaje(negocio: string, numero: string, paso: "con
     // 25 nov (regla 13) · «No me sirve» solo suelta la retención: el aviso lo dice si hay algo retenido ({dinero}, 0224).
     despues = async () => { await avisarCliente(numero, "viaje_alt", { alt: { es: `${diaL(prop.ymd)} a las ${horaL(prop.m)}`, en: `${diaBi(prop.ymd).en} at ${horaL(prop.m)}` }, dinero: pideSoltarSi("sirve", { st: o.pay, monto: o.amount ?? o.tot }, money) }); };
     return ok1;
-  });
+  }).catch(sinParte("negocio")); // Decisión DE
   if (r.ok && despues) await (despues as () => Promise<void>)();
   return r.ok && soltada ? { ok: true, soltada } : r;
 }
@@ -429,7 +433,7 @@ export async function viajeCliente(userId: string, numero: string, que: "cancela
     await ev(c, o.id, "alt_accepted", "user", userId);
     despues = async () => { await cobrarOperacion(o.id); await avisarNeg(numero, "biz_viaje_alt_ok"); };
     return ok1;
-  });
+  }).catch(sinParte("cliente")); // Decisión DE
   if (r.ok && despues) await (despues as () => Promise<void>)();
   return r.ok && soltada ? { ok: true, soltada } : r;
 }
@@ -622,7 +626,7 @@ export async function viajeVista(userId: string, numero: string): Promise<ViajeV
   const o = await leerViajeComo({ usuario: userId }, "o.user_id = $1 and o.number = $2", [userId, numero]);
   if (!o) return null;
   const [B, P, E, R] = await Promise.all([
-    qAcceso<{ phone: string | null; address: string | null; alConfirmar: boolean; marca: string | null; l4: string | null }>({ usuario: userId }, `select b.phone, case when b.works_from_home and o.status not in ('confirmed', 'done') then null else b.address end as address, (b.works_from_home and b.address is not null and o.status not in ('confirmed', 'done')) as "alConfirmar", p.card_brand as marca, p.card_last4 as l4 from businesses b join operations o on o.id = $2::bigint left join payments p on p.operation_id = o.id and p.kind = 'full' where b.id = $1`, [o.biz, o.id]),
+    qAcceso<{ phone: string | null; address: string | null; alConfirmar: boolean; marca: string | null; l4: string | null }>({ usuario: userId }, `select b.phone, case when b.works_from_home and not ${VE_LA_CASA("o")} then null else b.address end as address, (b.works_from_home and b.address is not null and o.status not in ('confirmed', 'done')) as "alConfirmar", p.card_brand as marca, p.card_last4 as l4 from businesses b join operations o on o.id = $2::bigint left join payments p on p.operation_id = o.id and p.kind = 'full' where b.id = $1`, [o.biz, o.id]),
     db().query<{ ymd: string; m: number }>(`select proposed->>'ymd' as ymd, (proposed->>'m')::int as m from change_proposals where operation_id = $1::bigint and side = 'business' and status = 'open' order by id desc limit 1`, [o.id]),
     db().query<{ at: number; kind: string; note: Bi | null }>(`select (extract(epoch from at) * 1000)::float8 as at, kind, note from operation_events where operation_id = $1::bigint order by id`, [o.id]),
     o.det.run ? db().query<{ m: number | null }>(`select case when late_until is null then null else (extract(hour from late_until at time zone $2) * 60 + extract(minute from late_until at time zone $2))::int end as m from trip_runs where id = $1::bigint`, [String(o.det.run), o.tz]) : Promise.resolve({ rows: [] as { m: number | null }[] }),
@@ -664,7 +668,8 @@ export async function viajesHoy(negocio: string): Promise<{ esperan: FilaViaje[]
     privados: L.filter((x) => x.st === "confirmed" && !x.run),
     choferes: R.length ? (await db().query<{ id: string; nombre: string }>(`select id::text, display_name as nombre from delivery_drivers where business_id = $1 and status = 'active' order by display_name`, [negocio])).rows : [] };
 }
-export type ViajePanelV = FilaViaje & { pickup: string | null; nota: string | null; pay: string | null; alt: { ymd: string; m: number } | null; otras: { run: string; ymd: string; m: number; quedan: number }[]; eventos: { at: number; kind: string; note: Bi | null }[];
+export type ViajePanelV = FilaViaje & { pickup: string | null; espera: boolean; millas: number | null; prov: string | null; // espera: la dirección se ve al confirmar
+  nota: string | null; pay: string | null; alt: { ymd: string; m: number } | null; otras: { run: string; ymd: string; m: number; quedan: number }[]; eventos: { at: number; kind: string; note: Bi | null }[];
   boxes: number; dest: Destino | null; rastreo: string | null; fotos: string[]; drop: string | null; precio: Precio | null;
   destDias: number }; // 9n-5 · a los cuántos días se borra el destinatario (con las notas cifradas: Configuración · sp_notas_purga_dias)
 export async function viajePanel(negocio: string, numero: string): Promise<ViajePanelV | null> {
@@ -673,6 +678,10 @@ export async function viajePanel(negocio: string, numero: string): Promise<Viaje
   const o = await leerViajeComo({ negocio }, "o.business_id = $1 and o.number = $2", [negocio, numero]);
   if (!o) return null;
   const d = o.det;
+  // Lo que va con la dirección de la persona (dónde recoger, a dónde va la mudanza y el destinatario de la caja), por la misma regla (lib/lugar-auto.ts
+  // direccionCita): completo solo con el viaje confirmado; antes, las millas de la zona y la calle de destino sin número; después, nada.
+  const lugar = await direccionCita(db(), { negocio, opId: o.id }), exacto = !!lugar?.exacto, espera = !!lugar && !exacto, drop = (d.drop as string | undefined) ?? null;
+  const dropZona = espera && drop ? (await db().query<{ z: string | null }>(`select nullif(calle_sin_numero($1), '') as z`, [drop])).rows[0]?.z ?? null : null;
   const [E, P, N] = await Promise.all([
     db().query<{ at: number; kind: string; note: Bi | null }>(`select (extract(epoch from at) * 1000)::float8 as at, kind, note from operation_events where operation_id = $1::bigint order by id`, [o.id]),
     db().query<{ ymd: string; m: number }>(`select proposed->>'ymd' as ymd, (proposed->>'m')::int as m from change_proposals where operation_id = $1::bigint and side = 'business' and status = 'open' order by id desc limit 1`, [o.id]),
@@ -693,9 +702,9 @@ export async function viajePanel(negocio: string, numero: string): Promise<Viaje
     otras = cand.sort((a, z) => Math.abs(a.t - t0) - Math.abs(z.t - t0)).slice(0, 6).sort((a, z) => a.t - z.t).map(({ t: _t, ...r }) => r);
   }
   return { numero, st: o.status, who: o.cliente ?? "Cliente", svc: d.svc as Bi, k: String(d.k), ymd: o.ymd, m: o.m, adults: Number(d.adults ?? 1), kids: Number(d.kids ?? 0), childSeat: !!d.childSeat, bagsExtra: Number(d.bagsExtra ?? 0),
-    tot: o.tot, resp: N.rows[0]?.resp ?? null, detalle: o.detail, run: (d.run as string | null) ?? null, abordo: null, pickup: (d.pickup as { t: string } | null)?.t ?? null, nota: N.rows[0]?.nota ?? null, pay: o.pay,
+    tot: o.tot, resp: N.rows[0]?.resp ?? null, detalle: o.detail, run: (d.run as string | null) ?? null, abordo: null, pickup: lugar?.exacto ? lugar.dir : null, espera, millas: lugar?.millas ?? null, nota: N.rows[0]?.nota ?? null, pay: o.pay,
     alt: P.rows[0] ?? null, otras, eventos: E.rows,
-    boxes: Number(d.boxes ?? 0), dest: d.k === "caja" ? await destinatarioDe(o.id, { negocio }) : null, rastreo: ((d.tracking as { code?: string } | undefined)?.code) ?? null,
-    fotos: d.k === "cotiza" ? await fotosDe(o.id) : [], drop: (d.drop as string | undefined) ?? null, precio: d.k === "cotiza" ? await precioDe(o.id) : null,
+    boxes: Number(d.boxes ?? 0), dest: d.k === "caja" && exacto ? await destinatarioDe(o.id, { negocio }) : null, prov: d.k === "caja" && espera ? String(d.prov ?? "") || null : null, rastreo: ((d.tracking as { code?: string } | undefined)?.code) ?? null,
+    fotos: d.k === "cotiza" ? await fotosDe(o.id) : [], drop: exacto ? drop : dropZona, precio: d.k === "cotiza" ? await precioDe(o.id) : null,
     destDias: await valor("sp_notas_purga_dias") };
 }

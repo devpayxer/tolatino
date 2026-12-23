@@ -1,13 +1,14 @@
 import "server-only";
 import { etiquetasDeNegocio } from "./esp-etiquetas";
 import { db, tx } from "./db";
-import { SERVICIO_VIVO } from "./visible-publico";
+import { PERSONA_RECIBE, SERVICIO_VIVO } from "./visible-publico";
 import { enPausa } from "./modulo-pausa";
 import { ESP_GUARDA, MARCAS } from "./catalogo-auto-comun";
 import { agregar, elegir, mios, type Vehiculo, type VehiculoIn } from "./vehiculos";
 import type { Ask, Cta, Pide } from "./catalogo-sub";
 import type { Attrs, Bi } from "./oficios";
-import { EMER_AUTO } from "./solicitudes";
+import { TARIFA_FABRICA } from "./oficios-texto";
+import { EMER, EMER_AUTO } from "./solicitudes";
 import { valor } from "./config";
 import { topesDe, type ReglaDeposito, type Topes } from "./total-servicio";
 
@@ -25,7 +26,8 @@ export type OficioPub = { id: string; sec: string | null; name: Bi; desc: Bi; k:
   ask?: AskPub;
   /* Auto C1 · Grúa: true si el despacho de urgencias de Auto (lib/solicitudes.ts candEm) puede elegir este servicio: negocio activo, Pro, 24/7
      encendido, con ubicación y la grúa viva; atiende los tipos de sus claves «u:» o, sin ninguna, los de las subcategorías del negocio. Lo decide el
-     servidor con la misma condición del motor; la pantalla solo lo muestra («Pedir ahora»). */
+     servidor con la misma condición del motor; la pantalla solo lo muestra («Pedir ahora»). H-1b: igual para la emergencia de Hogar (k «emer»): activo,
+     Pro, 24/7 y un tipo de EMER que atiende su subcategoría y, si el servicio marca tipos, el servicio. */
   desp?: boolean };
 export type AskPub = { veh: Pide; vin: Pide; fotos: Pide; ubic: Pide | null; sintomas: boolean; seguro: boolean };
 const askPub = (a: Ask | null): AskPub => ({ veh: a?.veh ?? "req", vin: a?.vin ?? "no", fotos: a?.fotos ?? "opt", ubic: a?.ubic ?? null, sintomas: a?.sintomas !== false, seguro: a?.seguro === true });
@@ -36,6 +38,8 @@ export type PolPub = { auto: boolean; resp: number; dep: number; cxh: number; ex
 export type OficiosPublico = {
   rubro: Rubro; negocio: { id: string; nombre: string; direccion: string | null; alConfirmar: boolean; telefono: string | null; foto: string | null };
   secciones: { id: string; name: Bi }[]; servicios: OficioPub[]; pol: PolPub; topes: Topes; can: boolean; off: "pausa" | "tope" | "apagado" | null;
+  /* 22 dic · Hay alguien del equipo que recibe visitas (la misma regla de la agenda: PERSONA_RECIBE). Sin nadie no hay ni un día libre: la ficha no ofrece reservar, ofrece llamar. */
+  atiende: boolean;
   /* 9n · Cotizaciones en pausa (modules_off.cot): sin «Pedir pre-estimado» ni «Pedir a hasta 3». */
   cotOff: boolean;
   /* C-2a · Los interruptores globales de Auto (sol_pq_auto: «Pedir a hasta 3»; sol_pz: «Preguntar por una pieza»): true = apagado, la ficha no ofrece la entrada. */
@@ -45,6 +49,8 @@ export type OficiosPublico = {
   vehiculos: Vehiculo[]; casas: Casa[]; dirs: { id: string; t: string }[]; hoy: string;
   /* Mandato B · especialidades VIVAS del negocio en su orden (la primera es la principal), solo si alguna tiene perfil (si no, []); cómo se llama su equipo
      (staff_label del perfil de la principal, o null); y «Datos de tu especialidad» (category_attrs.esp, solo las claves que se guardan: ESP_GUARDA). */
+  /* H-1b · Las subcategorías del negocio (el pre-estimado de Hogar las usa para un servicio escrito a mano). */
+  subs: string[];
   espec: { id: string; name: Bi }[]; equipo: Bi | null; esp: Record<string, boolean | string[]>;
   /* Revisión E · Las etiquetas que To’Latino verificó (ASE, inspector de PA, seguros; filter_values) con el rótulo vigente de Catálogo › Etiquetas de Auto. */
   etq: Bi[];
@@ -53,10 +59,11 @@ export type OficiosPublico = {
 export async function oficiosPublico(negocio: string, userId: string | null): Promise<OficiosPublico | null> {
   /* CA-2b · Ficha de oficios = motor de Auto y Hogar: el filtro por categoría se queda (encender la experiencia en otra categoría no le abre este flujo). */
   const b = (await db().query<{ id: string; name: string; cat: string; address: string | null; alConfirmar: boolean; phone: string | null; foto: string | null; mods: string[]; off: Record<string, unknown> | null; attrs: Record<string, unknown>;
-    fv: string[]; plan: string; hoy: string; mes: string; zone: number | null; ubic: boolean; subs: string[] | null }>(
+    fv: string[]; plan: string; hoy: string; mes: string; zone: number | null; ubic: boolean; subs: string[] | null; atiende: boolean }>(
     `select b.id, b.name, b.category_id as cat, case when b.works_from_home then null else b.address end as address, (b.works_from_home and b.address is not null) as "alConfirmar", b.phone, b.logo_url as foto, b.modules_on as mods, b.modules_off as off, b.category_attrs as attrs, b.filter_values as fv,
             coalesce(st.plan, 'free') as plan, (now() at time zone ci.timezone)::date::text as hoy, to_char(now() at time zone ci.timezone, 'YYYY-MM') as mes, b.service_radius_mi as zone,
-            b.geo is not null as ubic, b.subcategory_ids as subs
+            b.geo is not null as ubic, b.subcategory_ids as subs,
+            exists (select 1 from business_members m where m.business_id = b.id and ${PERSONA_RECIBE("m")}) as atiende
        from businesses b join cities ci on ci.id = b.city_id left join business_stats_cache st on st.business_id = b.id
       where b.id = $1 and b.status = 'active' and b.category_id in ('NEG-AUTO', 'NEG-HOGAR')`, [negocio])).rows[0];
   if (!b) return null;
@@ -65,7 +72,7 @@ export async function oficiosPublico(negocio: string, userId: string | null): Pr
   const [S, I, T, P, U, E] = await Promise.all([
     db().query<{ id: string; name: Bi }>(`select id::text, name from item_sections where business_id = $1 and module = 'svc' and removed_at is null order by sort, item_sections.id`, [negocio]),
     db().query<Omit<OficioPub, "cta" | "ask"> & { cta: Cta | null; perfil: boolean; ask: Ask | null }>(
-      `select i.id::text, i.section_id::text as sec, i.name, coalesce(i.descr, '{"es":"","en":""}'::jsonb) as desc, coalesce(i.svc_kind, 'fijo') as k, i.price_cents as cents, i.duration_min as dur,
+      `select i.id::text, i.section_id::text as sec, i.name, ('{"es":"","en":""}'::jsonb || coalesce(i.descr, '{}')) as desc, coalesce(i.svc_kind, 'fijo') as k, i.price_cents as cents, i.duration_min as dur,
               i.svc_attrs as a, i.svc_opts as opts, i.photos[1] as foto, i.subcategory_id as sub, i.template_id::text as tpl, i.is_free as gratis, sp.cta, sp.subcategory_id is not null as perfil, sp.ask
          from items i left join subcategory_profiles sp on sp.subcategory_id = i.subcategory_id
            and exists (select 1 from businesses n join categories k on k.id = n.category_id where n.id = i.business_id and k.catalog_on) where i.business_id = $1 and ${SERVICIO_VIVO("i")} order by i.sort, i.id`, [negocio]),
@@ -85,6 +92,10 @@ export async function oficiosPublico(negocio: string, userId: string | null): Pr
   // La grúa que el despacho puede elegir (la misma condición que candEm, con precio de salida, salvo la zona y la ciudad, que dependen de dónde está el carro).
   const h24 = !!T.rows[0]?.h24, subs = b.subs ?? [], tiposSub = Object.values(EMER_AUTO).some((t) => t[2].some((x) => subs.includes(x)));
   const despacha = (s: { k: string; a: Attrs | null; cents: number }) => {
+    if (rubro === "hogar" && s.k === "emer") {
+      const marca = (s.a as { sym?: unknown } | null)?.sym;
+      return b.plan === "pro" && h24 && Object.entries(EMER).some(([ek, t]) => t[2].some((x) => subs.includes(x)) && (marca === undefined || (Array.isArray(marca) && marca.includes(ek))));
+    }
     if (rubro !== "auto" || s.k !== "grua" || !(s.cents > 0) || b.plan !== "pro" || !h24 || !b.ubic) return false;
     const sym = Array.isArray((s.a as { sym?: unknown } | null)?.sym) ? ((s.a as { sym: unknown[] }).sym).map(String) : [];
     return sym.some((z) => z.startsWith("u:")) ? sym.some((z) => !!EMER_AUTO[z]) : tiposSub;
@@ -97,12 +108,13 @@ export async function oficiosPublico(negocio: string, userId: string | null): Pr
   // Con quién trabaja (Hogar): si el negocio marca solo dueños o landlords, el inquilino no puede pedir.
   const tenure = rubro === "hogar" && (fv.includes("dueno") || fv.includes("land") || fv.includes("inq")) ? ["inq", "dueno", "land"].filter((x) => fv.includes(x)) : null;
   return {
-    rubro, negocio: { id: b.id, nombre: b.name, direccion: b.address, alConfirmar: b.alConfirmar, telefono: b.phone, foto: b.foto }, secciones: S.rows, servicios: I.rows.map(({ cta, perfil, ask, ...s }) => ({ ...s, opts: Array.isArray(s.opts) ? s.opts : [], ...(cta ? { cta } : {}), ...(perfil ? { ask: askPub(ask) } : {}), ...(s.k === "grua" ? { desp: despacha(s) } : {}) })),
-    pol: P.rows[0] ?? { auto: false, resp: 30, dep: 0, cxh: 2, exp: 2, kinds: [], bigOver: null, big: null, min: null }, topes: await topesDeposito(db(), negocio, null), can: offC === null, off: offC, cotOff: enPausa(off, "cot"), solOff: { pq: (await valor("sol_pq_auto")) !== 1, pz: (await valor("sol_pz")) !== 1 },
-    tool: { ...(T.rows[0] ?? { rate: 9500, warrM: null, warrMi: null, cut: null, h24: false, eta: 60 }), zone: b.zone },
+    rubro, negocio: { id: b.id, nombre: b.name, direccion: b.address, alConfirmar: b.alConfirmar, telefono: b.phone, foto: b.foto }, secciones: S.rows, servicios: I.rows.map(({ cta, perfil, ask, ...s }) => ({ ...s, opts: Array.isArray(s.opts) ? s.opts : [], ...(cta ? { cta } : {}), ...(perfil ? { ask: askPub(ask) } : {}), ...(s.k === "grua" || s.k === "emer" ? { desp: despacha(s) } : {}) })),
+    pol: P.rows[0] ?? { auto: false, resp: 30, dep: 0, cxh: 2, exp: 2, kinds: [], bigOver: null, big: null, min: null }, topes: await topesDeposito(db(), negocio, null), can: offC === null, off: offC, atiende: b.atiende, cotOff: enPausa(off, "cot"), solOff: { pq: (await valor("sol_pq_auto")) !== 1, pz: (await valor("sol_pz")) !== 1 },
+    tool: { ...(T.rows[0] ?? { rate: TARIFA_FABRICA, warrM: null, warrMi: null, cut: null, h24: false, eta: 60 }), zone: b.zone },
     compat: { veh: Array.isArray(at.veh) ? (at.veh as string[]) : null, mk: Array.isArray(at.mk) ? (at.mk as string[]) : null, tenure },
     vehiculos: userId && rubro === "auto" ? await misVehiculos(userId) : [], casas: userId && rubro === "hogar" ? await misCasas(userId, negocio) : [],
     dirs: userId && rubro === "hogar" ? (await db().query<{ id: string; t: string }>(`select id::text, concat_ws(', ', street || coalesce(' ' || nullif(apt, ''), ''), zip) as t from user_addresses where user_id = $1 and removed_at is null order by is_default desc, created_at limit 20`, [userId])).rows : [], hoy: b.hoy,
+    subs: b.subs ?? [],
     espec: conPerfil ? E.rows.map(({ id, name }) => ({ id, name })) : [], equipo: (conPerfil && E.rows[0]?.equipo) || null, esp: conPerfil ? esp : {},
     etq: rubro === "auto" ? await etiquetasDeNegocio(fv) : [],
   };

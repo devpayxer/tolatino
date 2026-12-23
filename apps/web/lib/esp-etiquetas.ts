@@ -5,8 +5,8 @@ import { ESP } from "./catalogo-auto-comun";
 
 /* E-3 (LAUNCH «Auto · mandato A (2)») · Los rótulos de las etiquetas ASE, inspector autorizado de PA y trabaja con seguros: los escribe el Super Admin
    (Catálogo › Etiquetas de Auto → tabla esp_etiquetas, 0516). Sin fila, el texto fijo de ESP (lib/catalogo-sub-comun.ts) sigue valiendo. */
-export const ETIQUETAS_EDITABLES = ["ase", "inspector_pa", "seguro_choques"] as const;
-export type EtiquetaClave = (typeof ETIQUETAS_EDITABLES)[number];
+import { ETIQUETAS_EDITABLES, FILTRO_ETIQUETA, type EtiquetaClave } from "./esp-etiquetas-comun";
+export { ETIQUETAS_EDITABLES, FILTRO_ETIQUETA, type EtiquetaClave };
 export type EtiquetaFila = { clave: EtiquetaClave; es: string; en: string; porDefecto: { es: string; en: string }; cambiada: boolean };
 
 export async function etiquetasEsp(): Promise<EtiquetaFila[]> {
@@ -21,8 +21,6 @@ export async function etiquetasEsp(): Promise<EtiquetaFila[]> {
    (oficiosPublico) y a CatalogoSub; los filtros de la categoría lo leen en su misma consulta (lib/categoria.ts filtros, FILTRO_ETIQUETA). */
 export const rotulosEsp = cache(async (): Promise<Record<EtiquetaClave, { es: string; en: string }>> =>
   Object.fromEntries((await etiquetasEsp()).map((x) => [x.clave, { es: x.es, en: x.en }])) as Record<EtiquetaClave, { es: string; en: string }>);
-/* La etiqueta de filtro (filter_values y filter_options.key de NEG-AUTO) que corresponde a cada clave: la que To’Latino verifica y pone al negocio. */
-export const FILTRO_ETIQUETA: Record<EtiquetaClave, string> = { ase: "ase", inspector_pa: "inspector", seguro_choques: "seguro" };
 /* Las etiquetas verificadas de un negocio (sus filter_values), con el rótulo vigente, en el orden de la lista. */
 export async function etiquetasDeNegocio(fv: string[]): Promise<{ es: string; en: string }[]> {
   const ks = ETIQUETAS_EDITABLES.filter((k) => fv.includes(FILTRO_ETIQUETA[k]));

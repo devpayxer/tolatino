@@ -10,7 +10,7 @@ import { candado, elegir, esId, recalcularProximo, registrarMillaje } from "./ve
 /* 21 dic · Auto, mandato D (D-4; docs/diseno/plan/auto-d.md punto 4, reglas 9-11, cambios 9, 11, 16, 17, 19, 20, 22 y 24a) · Los recordatorios del
    carro y los retiros nuevos. Comparado (regla 4): Carfax Car Care (lo que llegue primero, tiempo o millas; «lo hice yo» reinicia; un aviso por retiro
    nuevo) y Tekmetric (lo que el cliente rechazó del estimado vuelve como recordatorio, con el título que puso el taller).
-   - Nacen: al entregar una cita de un servicio con intervalo (aceite, rotación, inspección de PA; intervalos de Configuración), de cada línea
+   - Nacen: al entregar una cita de un servicio con intervalo (aceite, rotación, inspección del estado; intervalos de Configuración), de cada línea
      rechazada del estimado (necesario ahora 14 días, pronto 30, puede esperar 90; el título COPIADO, cambio 11) y los que crea la persona.
    - El barrido los reclama en UNA sentencia (cambio 17): marca notified_cycle/notified_snooze y saca la fila del índice (next_check_on = null), con
      la llave unaVez veh_rec:<id>:<cycle>:<aplazamiento>. Solo dentro de la hora local de la ciudad (veh_recordatorio_hora a 21, cambio 16), con tope

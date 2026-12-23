@@ -1,6 +1,6 @@
 # La cita en el taller y la visita a tu casa · Auto shop booking and home visit in progress
 
-_Pantallas: **Tu cita** (`/cita/{número}`) para el cliente; Panel › **Hoy** y el detalle de la cita para el negocio. Versión: 6 nov 2026. Audiencia:
+_Pantallas: **Tu cita** (`/cita/{número}`) para el cliente; Panel › **Hoy** y el detalle de la cita para el negocio. Versión: 22 dic 2026. Audiencia:
 vecino. Tema: citas._
 
 ## Qué hace
@@ -17,25 +17,30 @@ panel y el cliente lo ve al momento en Tu cita, con aviso en Avisos.
   - En Hogar no aparecen «Cómo llegar» ni «Voy tarde»: es el profesional quien va a la casa.
 - **El detalle en el panel** muestra el vehículo y su millaje, si el cliente lo deja o espera, las luces encendidas y si
   quiere las piezas viejas; en Hogar, la casa, si es inquilino con permiso del landlord, la franja, el cuarto y cómo entrar.
+  La dirección completa y cómo entrar salen con la visita confirmada; antes, la zona y las millas. Cuando termina o se cancela, ya no salen.
 - Cada paso queda en el historial de la cita y en la auditoría.
 
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
 |---|---|
 | El negocio toca un paso fuera de orden (por ejemplo, «Listo» sin haber recibido el carro) | El servidor no lo deja; la cita se queda en su paso. |
-| No había nadie en la casa | La visita se cierra como «No había nadie». Si hubo depósito, se queda con el negocio (es la regla que el cliente aceptó al pedir); si no, no se cobra nada. |
+| No había nadie en la casa | La visita se cierra como «No había nadie». Si hubo depósito, se queda con el negocio (es la regla que el cliente aceptó al pedir); si no, no se cobra nada. Se marca durante la franja y un rato después; desde la hora en que el cliente puede decir «No llegó», ya no: escríbele a Soporte. |
 | El cliente quiere cancelar cuando ya empezó | Ya no puede cancelar desde la app; usa **Ayuda con la cita**. |
 | Algo no quedó bien | El cliente toca **Ayuda con la cita** desde Tu cita; el negocio responde y To'Latino revisa si hace falta. |
 | El negocio olvida cerrar la cita | Queda abierta en su panel hasta que la cierre, o hasta que el cliente toque «Ya lo recogí» / «Todo bien». |
+| El negocio abre una visita que ya terminó | Ve el trabajo y el pago, sin la dirección ni cómo entrar. |
+| El negocio cierra la cita | Si queda algo por pagar en persona, marca cómo le pagaste (o «Todavía no me pagó»). Si cierra el cliente, el panel se lo pregunta después. |
 | La cita es de Belleza | Sigue el flujo de siempre (Llegó · en atención → Terminada). |
 
 ## Preguntas frecuentes
 **¿Me cobran algo sin que yo lo apruebe?** No. En el taller nada se hace ni se cobra sin tu OK; en casa te dan el precio
 completo antes de empezar y, si algo cambia, te preguntan primero.
 
+**¿Desde cuándo marco «Voy en camino»?** Desde 2 horas antes de la cita (To'Latino puede ajustar ese número). Antes, el panel te dice desde qué hora.
 **¿Cómo sé que ya vienen?** Tu cita cambia a «VA EN CAMINO» y te llega un aviso.
 
-**¿Dónde pago?** Pagas el resto en el taller al recoger tu carro, o al terminar la visita en tu casa.
+**¿Dónde pago?** Si aprobaste con tarjeta en la app, se cobra sola al cerrar y el botón dice cuánto. Si no, le pagas al
+negocio al recoger tu carro o al terminar la visita. Tu recibo dice cómo pagaste, según el negocio.
 
 ## English
 
@@ -53,6 +58,7 @@ in Your appointment, with a notice in Notices.
   - In Home, «Directions» and «Running late» do not appear: it is the professional who goes to the home.
 - **The detail in the panel** shows the vehicle and its mileage, whether the client leaves it or waits, the warning lights on and whether they want the old parts;
   in Home, the home, whether they are a renter with the landlord's permission, the window, the room and how to get in.
+  The full address and how to get in show once the visit is confirmed; before that, the area and the miles. When it ends or is canceled, they no longer show.
 - Every step goes in the appointment's history and in the audit log.
 
 ### What happens in each case
@@ -63,12 +69,16 @@ in Your appointment, with a notice in Notices.
 | The client wants to cancel when it has already started | They can no longer cancel from the app; they use **Appointment help**. |
 | Something did not turn out right | The client taps **Appointment help** from Your appointment; the business replies and To'Latino reviews if needed. |
 | The business forgets to close the appointment | It stays open in its panel until it closes it, or until the client taps «I picked it up» / «All good». |
+| The business opens a visit that already ended | It sees the work and the payment, without the address or how to get in. |
+| The business closes the appointment | If something is left to pay in person, it marks how you paid (or «Not paid yet»). If the client closes it, the panel asks later. |
 | The appointment is Beauty | It follows the usual flow (Arrived · in progress → Done). |
 
 ### FAQ
 **Do they charge me anything without my approval?** No. At the shop nothing is done or charged without your OK; at home they give you the full price before
 starting and, if something changes, they ask you first.
 
+**When can I mark “On my way”?** From 2 hours before the appointment (To'Latino can adjust that number). Before that, the dashboard tells you from what time.
 **How do I know they are coming?** Your appointment changes to «On the way» and you get a notice.
 
-**Where do I pay?** You pay the rest at the shop when you pick up your car, or at the end of the visit at your home.
+**Where do I pay?** If you approved with a card in the app, it is charged when the booking closes and the button says how much. If not, you pay the
+business when you pick up your car or when the visit ends. Your receipt says how you paid, according to the business.

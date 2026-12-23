@@ -90,9 +90,11 @@ export async function monitorPuerta(q: Quien, fecha: string): Promise<Monitor | 
 
 /* ── §7.3 · Reglas de aforo y hora de cerrar (el negocio). Cambiar el aforo pide motivo; antes y después quedan en audit_entries (la base). ── */
 export type ReglasAforo = { aforo: number | null; aviso: boolean; avisoPct: number; freno: boolean; cierre: string | null };
-export async function reglasAforo(negocio: string, eventoId: string): Promise<ReglasAforo | null> {
+export async function reglasAforo(negocio: string, eventoId: string, cx?: PoolClient /* con cx: cierra el evento hasta el final de esa transacción */): Promise<ReglasAforo | null> {
   if (!ID.test(String(eventoId ?? ""))) return null;
-  const r = (await db().query<{ ok: boolean; aforo: number | null; on: boolean | null; aviso: number; freno: boolean | null; cierre: string | null }>(
+  // El candado va en su propia consulta, ANTES: quien espera tiene que leer las reglas ya guardadas por el otro, no la foto de antes de esperar.
+  if (cx) await cx.query(`select 1 from events where id = $1::bigint for no key update`, [eventoId]);
+  const r = (await (cx ?? db()).query<{ ok: boolean; aforo: number | null; on: boolean | null; aviso: number; freno: boolean | null; cierre: string | null }>(
     `select true as ok, r.capacity as aforo, r.capacity_alert as on, coalesce(r.capacity_alert_pct, cfg_int('puerta_aforo_alerta_pct'))::int as aviso, r.capacity_stop as freno, to_char(r.door_close_at, 'HH24:MI') as cierre
        from events e left join event_door_rules r on r.event_id = e.id where e.id = $1::bigint and e.business_id = $2`, [eventoId, negocio])).rows[0];
   if (!r) return null;
@@ -109,6 +111,14 @@ export async function ponerReglasAforo(negocio: string, actorId: string, eventoI
     await enTx(cx, (c) => c.query(`select puerta_reglas_poner($1::bigint, $2, $3, $4, $5, $6, $7::time, $8, $9)`, [eventoId, negocio, actorId, aforo, aviso, !!x.freno, cierre, motivo ? limpio(motivo, 300) : null, x.aviso !== false]));
     return { ok: true };
   } catch (e) { return errBase(e); }
+}
+/* Cada interruptor del panel cambia SOLO lo suyo, sobre lo que hay guardado en ese momento y con el evento cerrado: una pantalla sin refrescar (o dos personas a la
+   vez) no puede devolver las otras reglas a como estaban; el freno al 100 % no se apaga por tocar el aviso (pta9c, 23 dic). */
+export async function cambiarReglasAforo(negocio: string, actorId: string, eventoId: string, cambio: Partial<ReglasAforo>, motivo: string | null, cx?: PoolClient): Promise<{ ok: true } | No> {
+  return enTx(cx, async (c) => {
+    const r = await reglasAforo(negocio, eventoId, c);
+    return r ? ponerReglasAforo(negocio, actorId, eventoId, { ...r, ...cambio }, motivo, c) : no("Ese evento no es de tu negocio.", "That event is not yours.");
+  });
 }
 /* El aviso al dueño al llegar al % del aforo (push y campana del panel; sin SMS): una vez por fecha. La base decide si toca (encendido, con aforo, adentro ≥ %)
    y deja la marca en la misma sentencia (door_capacity_alerts: dos puertas a la vez → un aviso); aquí solo se manda lo que la base devolvió. Lo llaman las
@@ -129,10 +139,8 @@ export async function avisoAforo(fecha: string): Promise<boolean> {
 }
 /* «Subir el aforo» desde el monitor: lo demás de las reglas queda igual; el cambio y su motivo quedan en el registro del negocio. */
 export async function subirAforo(negocio: string, actorId: string, eventoId: string, nuevo: number, motivo: string, cx?: PoolClient): Promise<{ ok: true } | No> {
-  const r = await reglasAforo(negocio, eventoId);
-  if (!r) return no("Ese evento no es de tu negocio.", "That event is not yours.");
   if (limpio(motivo, 300).length < 3) return no("Escribe por qué cambias el aforo.", "Write why you are changing the capacity.");
-  return ponerReglasAforo(negocio, actorId, eventoId, { ...r, aforo: Math.floor(Number(nuevo)) }, motivo, cx);
+  return cambiarReglasAforo(negocio, actorId, eventoId, { aforo: Math.floor(Number(nuevo)) }, motivo, cx);
 }
 
 /* ── §7.1–2 · Incidencias: el negocio escala y responde; el Super Admin cambia estado, dueño y escribe (nota interna o al negocio) ── */

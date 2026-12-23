@@ -31,12 +31,12 @@ const api = (p, u, b) => p.evaluate(async ([u, b]) => (await fetch(u, { method: 
   const AV = { avisarNegocio: async () => {}, avisar: async () => {} };
   const CFG = { cfgSql: (k) => `cfg_int('${k}')`, valor: async (k) => Number((await v1(`select cfg_int($1) as v`, [k])).v),
     valores: async (...ks) => { const o = {}; for (const k of ks) o[k] = Number((await v1(`select cfg_int($1) as v`, [k])).v); return o; } };
-  const S = cargar('apps/web/lib/solicitudes.ts', { './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './estado-cliente': cargar('apps/web/lib/estado-cliente.ts'),
+  const S = cargar('apps/web/lib/solicitudes.ts', { './directorio': { slugCat: (x) => x.toLowerCase() }, './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': B }), './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './estado-cliente': cargar('apps/web/lib/estado-cliente.ts'),
     './config': CFG, './db': B, './modulo-pausa': cargar('apps/web/lib/modulo-pausa.ts'), './plazo-txt': cargar('apps/web/lib/plazo-txt.ts'),
-    './vista-equipo': { soloLectura: () => false }, './catalogo-sub': cargar('apps/web/lib/catalogo-sub.ts', { './attrs-plantilla': cargar('apps/web/lib/attrs-plantilla.ts'), './db': B, './catalogo-auto-comun': cargar('apps/web/lib/catalogo-auto-comun.ts') }),
+    './vista-equipo': { soloLectura: () => false }, './catalogo-sub': cargar('apps/web/lib/catalogo-sub.ts', { './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './attrs-plantilla': cargar('apps/web/lib/attrs-plantilla.ts'), './db': B, './catalogo-auto-comun': cargar('apps/web/lib/catalogo-auto-comun.ts') }),
     './oficios-texto': cargar('apps/web/lib/oficios-texto.ts'), './solicitudes-comun': cargar('apps/web/lib/solicitudes-comun.ts'),
     './fotos-privadas': cargar('apps/web/lib/fotos-privadas.ts', { './db': {}, './medios': {}, './fotos-variantes': {} }),
-    './lugar-auto': { lugarCita: async () => null, lugarDe: async () => ({ ok: false, msg: { es: '-', en: '-' } }), lugarMio: async () => null, entradaLugar: () => null },
+    './lugar-auto': { lugarCita: async () => null, lugarDe: async () => ({ ok: false, msg: { es: '-', en: '-' } }), lugarMio: async () => null, entradaLugar: () => null, direccionCita: async () => null, millasCasa: () => 'null::float8' },
     './punto': { ZONA_GRADOS: 0.005 }, './avisos': AV,
   });
   const dueno = async (n) => (await v1(`select user_id::text as u from business_members where business_id = $1 and status = 'active' and kind = 'owner' order by user_id limit 1`, [n]))?.u;
@@ -60,7 +60,7 @@ const api = (p, u, b) => p.evaluate(async ([u, b]) => (await fetch(u, { method: 
     // El taller de cristales (semilla, Pro) para la cotización y el negocio de piezas (semilla, ficha Free) para la pieza.
     const TALLER = 'cristales-hazleton', PIEZAS = 'autopartes-yonke-el-cibaeno';
     // Sus dos servicios (la semilla no trae servicios con subcategoría): uno de cotizar en el taller de cristales (NEG-AUTO-19) y uno de piezas (NEG-AUTO-37); se retiran al terminar.
-    const nuevo = async (neg, sub, nom) => { const id = (await v1(`insert into items (business_id, module, name, price_cents, svc_kind, subcategory_id, sell, status) values ($1, 'svc', $2::jsonb, 0, 'cotiza', $3, true, 'live') returning id::text as id`, [neg, JSON.stringify({ es: nom, en: nom }), sub])).id; hechos.items.push(id); return id; };
+    const nuevo = async (neg, sub, nom) => { const id = (await v1(`insert into items (business_id, module, name, price_cents, svc_kind, subcategory_id, sell, status) values ($1, 'svc', $2::jsonb, 15000, 'cotiza', $3, true, 'live') returning id::text as id`, [neg, JSON.stringify({ es: nom, en: nom }), sub])).id; hechos.items.push(id); return id; };
     const svT = await nuevo(TALLER, 'NEG-AUTO-19', 'Prueba C-2a admin cotizar'), svP = await nuevo(PIEZAS, 'NEG-AUTO-37', 'Prueba C-2a admin piezas');
     const rq = await S.pedirPq(ana.id, { negocio: TALLER, svc: svT, negocios: [TALLER], nota: 'El parabrisas tiene una grieta larga del lado del chofer.', fotos: [await foto(ana.id)], clave: UUID(), resp: [] });
     ok(rq.ok && /^Q-/.test(rq.numero), `el servidor crea la cotización (${rq.ok ? rq.numero : rq.msg.es})`);

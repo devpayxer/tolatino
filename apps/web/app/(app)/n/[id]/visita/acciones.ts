@@ -4,6 +4,8 @@
 import { mismoOrigen, yo } from "@/lib/cuenta";
 import { avisarCitaNueva } from "@/lib/citas";
 import { enviarVisita, esTraslado, horasVisita, type PedidoVisita, type VisitaIn } from "@/lib/visitas";
+import { avisarCambioPedido } from "@/lib/citas-flujo";
+import { cambiarVisita, horasCambio, type HorasCambio, type ResCambio } from "@/lib/visitas-cambio";
 import { ENTORNO } from "@/lib/entorno";
 import { entradaLugar, zonaLugar, type ResZona } from "@/lib/lugar-auto";
 import { db } from "@/lib/db";
@@ -35,4 +37,19 @@ export async function zonaCarro(negocio: string, lugar: unknown): Promise<ResZon
   if (!u) return { ok: false, msg: { es: "Entra para seguir.", en: "Sign in to continue." }, fuera: false };
   if (typeof negocio !== "string" || !negocio || negocio.length > 64) return { ok: false, msg: { es: "Ese negocio no existe.", en: "That business does not exist." }, fuera: false };
   return zonaLugar(db(), u.id, entradaLugar(lugar), negocio);
+}
+
+/* 22 dic · Cambiar la hora de una cita ya hecha (?cambiar=C-…): las horas libres para ESA cita y pedir el cambio. Las dos con la sesión: solo la cita propia (lib/visitas-cambio.ts). */
+// solo lectura
+export async function horasDeCambio(negocio: string, numero: string, i: number): Promise<HorasCambio | null> {
+  const u = await yo();
+  return u ? horasCambio(u.id, String(negocio ?? ""), String(numero ?? ""), Number(i)) : null;
+}
+export async function pedirCambio(negocio: string, numero: string, i: number, m: number): Promise<ResCambio & { entrar?: true }> {
+  if (!(await mismoOrigen())) return { ok: false, msg: { es: "No se pudo. Recarga la página.", en: "Could not do it. Reload the page." } };
+  const u = await yo();
+  if (!u) return { ok: false, msg: { es: "Entra para seguir.", en: "Sign in to continue." }, entrar: true };
+  const r = await cambiarVisita(u.id, String(negocio ?? ""), String(numero ?? ""), { i: Number(i), m: Number(m) });
+  if (r.ok && r.cambio) await avisarCambioPedido(r.numero).catch(() => undefined);
+  return r;
 }

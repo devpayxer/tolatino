@@ -195,12 +195,15 @@ export function alcoholLleva({ readFileSync, readdirSync, existsSync, falla, ult
   if (iLq < 0 || iDv < 0 || iLq > iDv || !/kinds: \["full", "extra"\]/.test(dd) || !/const m = Math\.min\(n, t\.neto\);/.test(dd) || !/if \(t\.held > 0\) throw/.test(dd))
     falla(G, AE, 0, "(lleva) dineroDeLaVuelta: primero se cobra como entregado (también lo ya capturado por aprobar el peso), después vuelve el alcohol de lo cobrado (full y extra), nunca más de lo cobrado");
   const ad = cuerpo(AE, "export async function alcoholDevuelto(");
-  if (!/where l\.operation_id = \$1::bigint and l\.returned_at is not null and coalesce\(l\.alcohol_class, i\.alcohol_class\) is not null/.test(ad) || !/cfg_int\('alcohol_reposicion_cents'\)/.test(ad) || !/o\.discount_cents/.test(ad))
-    falla(G, AE, 0, "(lleva) alcoholDevuelto: solo las líneas de alcohol devueltas, con el descuento del pedido y la reposición");
+  if (!/where l\.operation_id = \$1::bigint and l\.returned_at is not null and coalesce\(l\.alcohol_class, i\.alcohol_class\) is not null/.test(ad) || !/cfg_int\('alcohol_reposicion_cents'\)/.test(ad) || !/tasa_de_linea\(l\)::float8 as tax/.test(ad)
+      || !/return L\.length \? cuentaDeLaVuelta\(L, L\[0\]!\.rep, L\[0\]!\.merc\) : 0;/.test(ad) || !/o\.kind = 'market_order' as merc/.test(ad))
+    falla(G, AE, 0, "(lleva) alcoholDevuelto: solo las líneas de alcohol devueltas, con su tasa (tasa_de_linea), la reposición y, en el mercado, el impuesto por línea");
   const cu = cuerpo(AE, "export function cuentaDeLaVuelta(");
-  if (!/const imp = impuestoConDescuento\(Math\.round\(L\.reduce\(\(a, x\) => a \+ \(x\.total \* x\.tax\) \/ 100, 0\)\), sub, desc\);/.test(cu) || !/return Math\.max\(0, neto \+ imp - Math\.max\(0, reposicion\)\);/.test(cu)
-      || !/const neto = sub > 0 && desc > 0 \? Math\.round\(\(base \* \(sub - desc\)\) \/ sub\) : base;/.test(cu))
-    falla(G, AE, 0, "(lleva) cuentaDeLaVuelta: el impuesto como pedir.ts (suma redondeada, prorrateada con el descuento), el descuento prorrateado y menos la reposición");
+  // 22 dic (porción C) · El cupón nunca rebaja el alcohol (pedir.ts): lo que vuelve es su precio y su impuesto enteros. Aquí NO entra ningún descuento.
+  if (/\bdesc\w*\b|discount|impuestoConDescuento|cup[oó]n/i.test(cu + ad)) falla(G, AE, 0, "(lleva) la vuelta del alcohol no lleva descuento: el cupón no lo rebajó, así que vuelve lo que se cobró, entero");
+  if (!/L\.reduce\(\(a, x\) => a \+ x\.total, 0\), G = L\.map\(\(x\) => \(\{ c: x\.total, pct: x\.tax \}\)\);/.test(cu) || !/: impuestoDeGrupo\(G\);/.test(cu) || !/const i = impuestoDeGrupo\(\[x\]\);/.test(cu)
+      || !/if \(imp === null\) throw/.test(cu) || !/return Math\.max\(0, base \+ imp - Math\.max\(0, reposicion\)\);/.test(cu))
+    falla(G, AE, 0, "(lleva) cuentaDeLaVuelta: el precio y el impuesto enteros del alcohol, redondeado como se cobró, menos la reposición");
   const av = cuerpo(AE, "async function avisarVuelta(");
   if (!/const toca = hecho \?\? \(x\.pay === "app" \? await alcoholDevuelto\(opId\) : 0\);/.test(av) || !/toca > 0\s+\? avisar\(x\.uid, "alc_devuelto", \{[^}]*monto: money\(toca\) \}/.test(av)
       || !/: avisar\(x\.uid, "alc_devuelto_sin_cobro"/.test(av) || !/await avisarVuelta\(opId, null\);/.test(dv) || /devuelto > 0/.test(dv))

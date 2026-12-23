@@ -199,12 +199,12 @@ export function alcoholVentaDecidida({ readFileSync, readdirSync, existsSync, fa
     falla(G, AV, 0, "(venta) alcoholOkSql y VENTA_NEGOCIO_SQL: lo que es alcohol solo con la venta del negocio (una vez por consulta) y alcohol_articulo_ok por fila");
   for (const [f, t] of [[P, p], [MER, m], [PUB, pub]]) if (/alcohol_vendible\(|age_min = 0|age_min > 0/.test(t)) falla(G, f, 0, "(venta) un filtro de alcohol que no pasa por esAlcoholSql / alcoholOkSql");
   // El menú.
-  if (!p.includes('${esAlcoholSql("i")} as es_alc, ${alcoholOkSql("i")} as alc_ok') || !p.includes('s.visible ${VENTA_NEGOCIO_SQL("$1")}') || !p.includes("nosell: !i.sell || i.tienda || !i.alc_ok,"))
+  if (!p.includes('${esAlcoholSql("i")} as es_alc, ${alcoholOkSql("i")} as alc_ok') || !p.includes('s.visible ${VENTA_NEGOCIO_SQL("$1")}') || !p.includes("nosell: !i.sell || i.tienda || !i.alc_ok || i.tax === null,"))
     falla(G, P, 0, "(venta) el menú (menuPublico y crearPedido) no deja pedir lo de solo en la tienda ni el alcohol que la base no vende");
   // El cupón: su base es lo que no es alcohol; el impuesto del alcohol no se rebaja.
   if (!p.includes("const baseCupon = L.filter((x) => !x.it.es_alc).reduce((a, x) => a + x.unit * x.q, 0);") || !p.includes("const r = await cuponDe(c, b.id, p.cupon, userId, baseCupon);")
-    || (p.match(/cuponDe\(/g) ?? []).length !== 1 || !p.includes("const impNoAlcohol = Math.round(L.filter((x) => !x.it.es_alc).reduce(")
-    || !p.includes("const impAlcohol = Math.round(L.filter((x) => x.it.es_alc).reduce(") || !p.includes("const tax = impuestoConDescuento(impNoAlcohol, baseCupon, desc) + impAlcohol;"))
+    || (p.match(/cuponDe\(/g) ?? []).length !== 1 || !p.includes("const impNoAlcohol = impuestoDeGrupo(L.filter((x) => !x.it.es_alc).map((x) => ({ c: x.unit * x.q, pct: x.tax })));")
+    || !p.includes("const impAlcohol = impuestoDeGrupo(L.filter((x) => x.it.es_alc).map((x) => ({ c: x.unit * x.q, pct: x.tax })));") || !p.includes("const tax = impuestoConDescuento(impNoAlcohol, baseCupon, desc) + impAlcohol;"))
     falla(G, P, 0, "(venta) el cupón toma solo lo que no es alcohol (su base, su compra mínima y el impuesto que rebaja)");
   if (!/if \(conAlcohol && modo === "delivery" && p\.entrega && typeof p\.entrega === "object" && p\.entrega\.drop === "puerta"\)/.test(cuerpo(p, "crearPedido")))
     falla(G, P, 0, "(venta) un pedido con alcohol no se deja en la puerta (en la mano, con la identificación)");
@@ -232,7 +232,7 @@ export function alcoholVentaDecidida({ readFileSync, readdirSync, existsSync, fa
     falla(G, MER, 0, "(venta) aceptar un sustituto de alcohol vuelve a decidir con lo guardado (decisionDeOperacion) y lo que la base rechaza es un «no»");
   if (!/const aNombreDe = await vendedorDeOperacion\(c, opId\);/.test(m) || !/\.\.\.\(aNombreDe \? \{ aNombreDe \} : \{\}\)/.test(m)) falla(G, MER, 0, "(venta) el extra por peso se retiene a nombre del mismo vendedor (aNombreDe)");
   // La tienda pública.
-  if (!pub.includes('(${esAlcoholSql("i")} and ao.ok) as alcohol') || !pub.includes("i.in_store_only or not i.sell or not ao.ok as tienda")
+  if (!pub.includes('(${esAlcoholSql("i")} and ao.ok) as alcohol') || !pub.includes("i.in_store_only or not i.sell or not ao.ok or tasa_articulo_o_nula(i.id, (select nb.city_id from businesses nb where nb.id = i.business_id)) is null as tienda")
     || !pub.includes('from items i ${VENTA_NEGOCIO_SQL("$1")} cross join lateral (select ${alcoholOkSql("i")} as ok offset 0) ao'))
     falla(G, PUB, 0, "(venta) la tienda pública pinta el alcohol con alcoholOkSql (una vez por fila) y lo que no se vende como «Cómo llegar»");
   // decidirAlcohol, leer() y la edad.

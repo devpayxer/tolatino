@@ -22,7 +22,7 @@ import { alcoholOkSql, esAlcoholSql, VENTA_NEGOCIO_SQL } from "./alcohol-venta";
 type Bi = { es: string; en: string };
 export type ProdMerc = { id: string; sec: string | null; name: Bi; desc: Bi; foto: string | null; cents: number; was: number | null; k: "peso" | "unid" | "plato"; ebt: boolean; edad: number;
   tienda: boolean; ago: boolean; opc: { t: Bi; o: Bi[] } | null; alcohol: boolean;
-  grp: GrupoMerc[]; nota: boolean }; // P-1 · todos sus grupos (opc = el de la pantalla de antes) y si ofrece «Nota para el mostrador» (con opciones o por libra)
+  grp: GrupoMerc[]; nota: boolean; tags: string[] /* porción C · lo que puede contener; vacío mientras el catálogo no esté encendido y no venga de un sugerido */ }; // P-1 · todos sus grupos (opc = el de la pantalla de antes) y si ofrece «Nota para el mostrador» (con opciones o por libra)
 export type MercPublico = {
   negocio: { id: string; nombre: string; direccion: string | null; alConfirmar: boolean; telefono: string | null; foto: string | null };
   pro: boolean; ord: boolean; secciones: { id: string; name: Bi }[]; prods: ProdMerc[]; h: HerrMerc; edad21: boolean;
@@ -42,10 +42,12 @@ export async function mercPublico(negocio: string, userId: string | null = null)
   const [S, I, V, F, G] = await Promise.all([
     db().query<{ id: string; name: Bi }>(`select id::text, name from item_sections where business_id = $1 and module = 'shop' and visible and removed_at is null order by sort, item_sections.id`, [negocio]),
     db().query<ProdMerc & { base: number; g: unknown }>(
-      `select i.id::text, i.section_id::text as sec, i.name, coalesce(i.descr, '{"es":"","en":""}'::jsonb) as desc, i.photos[1] as foto,
+      `select i.id::text, i.section_id::text as sec, i.name, ('{"es":"","en":""}'::jsonb || coalesce(i.descr, '{}')) as desc, i.photos[1] as foto,
               coalesce(oferta_precio(i.id, $3::uuid), i.price_cents) as cents, i.price_cents as base,
               coalesce(i.shop_kind, 'unid') as k, i.ebt, i.age_min as edad, (${esAlcoholSql("i")} and ao.ok) as alcohol,
-              i.in_store_only or not i.sell or not ao.ok as tienda, ${AGOTADO_SQL("i", "$2")} as ago,
+              i.in_store_only or not i.sell or not ao.ok or tasa_articulo_o_nula(i.id, (select nb.city_id from businesses nb where nb.id = i.business_id)) is null as tienda, -- sin tasa se ve y no se pide (porción C)
+              ${AGOTADO_SQL("i", "$2")} as ago,
+              case when i.template_id is not null or (select k.catalog_on from categories k where k.id = 'NEG-MERC') then i.tags else '{}'::text[] end as tags,
               ${GRUPOS_MERC_SQL("i")} as g
          from items i ${VENTA_NEGOCIO_SQL("$1")} cross join lateral (select ${alcoholOkSql("i")} as ok offset 0) ao
         where i.business_id = $1 and ${PRODUCTO_MERCADO_VIVO("i")} order by i.sort, i.id limit 200`, [negocio, b.tz, userId]),

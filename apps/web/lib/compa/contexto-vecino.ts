@@ -4,6 +4,8 @@ import { db } from "../db";
 import type { Lang } from "./modelo";
 import { tapar } from "./tapar";
 import { usd } from "../dinero-comun";
+import { LIMITE_SQL } from "../citas-salidas";
+import { antesDe, type Limite } from "../plazo-txt";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 
 /* 7c · Lo que El Compa sabe de un VECINO (fase7-compa.md §3 «Qué datos ve»; guardianes compaSoloSusDatos y compaSinDatosSensibles). Recibe
@@ -35,14 +37,21 @@ const ESTADO = (es: unknown): Record<string, string> => {
 };
 };
 
+/* Una cita con otra hora propuesta por el negocio: hasta cuándo se contesta, con el día, y qué pasa si no. */
+const propuesta = (o: { status: string; prop: Limite | null }, es: boolean) => !o.prop ? "" : o.status === "confirmed"
+  ? dosIdiomas(es, `; el negocio le propone otra hora: contesta en su cita ${antesDe(o.prop, true)}; si no, la cita sigue igual`, `; the business proposes another time: answer in the booking ${antesDe(o.prop, false)}; otherwise it stays the same`)
+  : dosIdiomas(es, `; contesta en su cita ${antesDe(o.prop, true)}; si no, no hay cita`, `; answer in the booking ${antesDe(o.prop, false)}; otherwise there is no booking`);
+
 export async function contextoVecino(userId: string, lang: Lang): Promise<ContextoVecino> {
   const n = await valor("compa_contexto_ops");
   const [P, O] = await Promise.all([
     db().query<{ nombre: string | null; ciudad: string; ciudad_nombre: string | null; lang: string }>(
       `select u.first_name as nombre, coalesce(u.home_city_id, 'hzl') as ciudad, c.name as ciudad_nombre, u.lang from users u left join cities c on c.id = coalesce(u.home_city_id, 'hzl') where u.id = $1`, [userId]),
-    db().query<{ id: string; number: string; kind: string; status: string; detail: string | null; pago: string | null; negocio: string; nid: string; cuando: string; total: number; desde: boolean }>(
+    db().query<{ id: string; number: string; kind: string; status: string; detail: string | null; pago: string | null; negocio: string; nid: string; cuando: string; total: number; desde: boolean; prop: Limite | null }>(
       `select o.id::text, o.number, o.kind, o.status, o.status_detail as detail, o.pay_status as pago, b.name as negocio, b.id as nid,
-              to_char(coalesce(o.scheduled_at, o.sent_at) at time zone coalesce(ci.timezone, 'America/New_York'), 'YYYY-MM-DD HH24:MI') as cuando, coalesce(o.details->>'desde', '') = 'true' as desde, o.total_cents as total
+              to_char(coalesce(o.scheduled_at, o.sent_at) at time zone coalesce(ci.timezone, 'America/New_York'), 'YYYY-MM-DD HH24:MI') as cuando, coalesce(o.details->>'desde', '') = 'true' as desde,
+              case when o.kind = 'appointment' and o.status in ('change_proposed', 'confirmed') then (select ${LIMITE_SQL("p.respond_by", "coalesce(ci.timezone, 'America/New_York')")} from change_proposals p
+                where p.operation_id = o.id and p.side = 'business' and p.status = 'open' and p.respond_by > now() order by p.id desc limit 1) end as prop, o.total_cents as total
          from operations o join businesses b on b.id = o.business_id left join cities ci on ci.id = o.city_id
         where o.user_id = $1
           and o.kind not in ('enrollment')
@@ -56,7 +65,7 @@ export async function contextoVecino(userId: string, lang: Lang): Promise<Contex
     const ref = `op${i + 1}`;
     const cancelableGratis = (KINDS_CANCELABLES as readonly string[]).includes(o.kind) && o.status === "pending" && !o.detail && (o.pago == null || o.pago === "held");
     refs.set(ref, { id: o.id, numero: o.number, kind: o.kind, status: o.status, detail: o.detail, pago: o.pago, negocio: o.negocio, negocioId: o.nid, cancelableGratis });
-    return { ref, numero: o.number, tipo: (TIPO(es)[o.kind] ?? o.kind), negocio: tapar(o.negocio).texto, estado: (ESTADO(es)[o.status] ?? o.status),
+    return { ref, numero: o.number, tipo: (TIPO(es)[o.kind] ?? o.kind), negocio: tapar(o.negocio).texto, estado: o.status === "expired" && o.detail === "sinmarcar" ? dosIdiomas(es, "cerrada: el negocio no marcó cómo terminó", "closed: the business did not mark how it ended") : `${ESTADO(es)[o.status] ?? o.status}${propuesta(o, es)}`,
       cuando: o.cuando, total: o.total > 0 ? `${o.desde ? (es ? "desde " : "from ") : ""}${usd(o.total)}` : null, cancelable_gratis: cancelableGratis };
   });
   const datos = { persona: { nombre: tapar(p?.nombre ?? "").texto || null, idioma: lang, ciudad: p?.ciudad_nombre ?? null }, operaciones: ops };

@@ -7,7 +7,8 @@ import { EMER_AUTO } from "./solicitudes";
 import { rotulosEsp } from "./esp-etiquetas";
 import { AUTO } from "./cobro/auto";
 import { HOGAR } from "./cobro/hogar";
-import { CONTROL_OK } from "./visible-publico";
+import { CONTROL_OK, PLAN_MENSUAL, PLAN_OFRECIDO } from "./visible-publico";
+import { TARIFA_FABRICA } from "./oficios-texto";
 
 /* Servicios de Auto y Hogar (Fase 4 · 4a). Diseño: dash2-asv.js (Servicios de Auto, una sola lista para panel, ficha,
    Booking y Super Admin), neg-hogar-listing.js / neg-hogar-book.js (Hogar), dash2-cat.js blocksB (Tu herramienta).
@@ -21,7 +22,7 @@ export type Extra = { n: Bi; p: number; m: number };
 export type Attrs = {
   rng?: [number, number]; sz?: [number, number, number]; days?: [number, number]; w?: "espera" | "deja" | "ambos" | "dom" | "call"; walk?: boolean;
   per?: "eje" | "goma" | "sensor"; cred?: boolean; alt?: number; free?: boolean; mh?: number; u?: "pie2" | "cuarto" | "salida"; min?: number; sur?: number;
-  fr?: "mes" | "temp"; cls?: string; sym?: string[]; inc?: Bi[]; no?: Bi[]; x?: Extra[];
+  fr?: "mes" | "temp" | "semana" | "quincena" | "nevada"; cls?: string; sym?: string[]; inc?: Bi[]; no?: Bi[]; x?: Extra[];
   /* C-2b · «precio según la medida»: un servicio por llanta cuyo precio depende de la medida (llantas nuevas o usadas instaladas). No se reserva
      directo: se pregunta el precio (lib/solicitudes.ts, pieza con forma de llanta) o se reserva con un pre-estimado o presupuesto de ese servicio. */
   pm?: boolean;
@@ -33,6 +34,8 @@ export type Oficio = {
   sub: string | null; tpl: string | null;
   /* E-1, CA-2a · Ligado a una subcategoría o plantilla del catálogo y sin precio (tienePrecio): no se muestra hasta que el dueño lo pone («Pon el precio»). */
   sinPrecio?: boolean;
+  /* H-1b (P3) · Un plan que no es de una vez al mes (ni «por temporada»): no sale en la página ni se contrata hasta H-5 (PLAN_OFRECIDO). */
+  fuera?: boolean;
   /* CZ (0531) · El negocio lo marcó «Gratis»: a $0 sí sale y se reserva. */
   gratis?: boolean;
 };
@@ -48,6 +51,8 @@ export type OfiPanel = {
   espec: { id: string; name: Bi }[]; perfiles: Record<string, Perfil>; sug: SugOficio[];
   /* «Datos de tu especialidad»: lo que el negocio guardó en category_attrs.esp (interruptores true/false y listas cerradas). */
   esp: Record<string, unknown>;
+  /* ASE, inspector y seguros: lo que el negocio declaró (category_attrs.declarado) y lo que To’Latino ya verificó (claves de filter_values). */
+  declarado: Record<string, boolean>; verificadas: string[];
   /* Nombre de toda subcategoría a la que está ligado algún servicio del negocio (aunque ya no sea una de sus especialidades vivas): la pantalla nunca muestra el id. */
   subNombres: Record<string, Bi>;
   /* Los tipos de auxilio que el motor de urgencias de Auto sabe avisar (una sola fuente: EMER_AUTO); el panel los muestra en el servicio de grúa. Vacío en Hogar. */
@@ -62,18 +67,18 @@ export async function especialidadesVivas(negocio: string, c: Pick<PoolClient, "
   return (await c.query<{ id: string; name: Bi }>(
     `select s.id, s.name from businesses b cross join lateral unnest(b.subcategory_ids) with ordinality u(id, n) join subcategorias_vivas s on s.id = u.id where b.id = $1 order by u.n`, [negocio])).rows;
 }
-export const TOOL_DEF: Herramienta = { rate: 9500, warrM: 12, warrMi: 12000, cut: 14, zone: 20, h24: false, eta: 60, bays: null };
+export const TOOL_DEF: Herramienta = { rate: TARIFA_FABRICA, warrM: 12, warrMi: 12000, cut: 14, zone: 20, h24: false, eta: 60, bays: null };
 
 export async function oficiosPanel(negocio: string, cat: string): Promise<OfiPanel | null> {
   const rubro = rubroDe(cat);
   if (!rubro) return null;
   const [b, S, I, T, P, R, V, SN] = await Promise.all([
-    db().query<{ mods: string[]; off: Record<string, { reason?: string }> | null; zone: number | null; model: string; esp: Record<string, unknown> }>(`select coalesce(category_attrs->'esp', '{}'::jsonb) as esp, modules_on as mods, modules_off as off, service_radius_mi as zone, svc_model as model from businesses where id = $1`, [negocio]),
+    db().query<{ mods: string[]; off: Record<string, { reason?: string }> | null; zone: number | null; model: string; esp: Record<string, unknown>; declarado: Record<string, boolean>; fv: string[] | null }>(`select coalesce(category_attrs->'esp', '{}'::jsonb) as esp, coalesce(category_attrs->'declarado', '{}'::jsonb) as declarado, filter_values as fv, modules_on as mods, modules_off as off, service_radius_mi as zone, svc_model as model from businesses where id = $1`, [negocio]),
     db().query<{ id: string; name: Bi; sort: number }>(`select id::text, name, sort from item_sections where business_id = $1 and module = 'svc' and removed_at is null order by sort, item_sections.id`, [negocio]),
     db().query<Oficio & { con?: boolean }>(
-      `select i.id::text, i.section_id::text as sec, i.name, coalesce(i.descr, '{"es":"","en":""}'::jsonb) as desc, coalesce(i.svc_kind, 'fijo') as k, i.price_cents as cents, i.duration_min as dur,
+      `select i.id::text, i.section_id::text as sec, i.name, ('{"es":"","en":""}'::jsonb || coalesce(i.descr, '{}')) as desc, coalesce(i.svc_kind, 'fijo') as k, i.price_cents as cents, i.duration_min as dur,
               i.svc_attrs as a, i.svc_opts as opts, i.photos[1] as foto, not i.sell as oculto, case when i.status = 'hidden' then coalesce(i.hidden_reason, '') end as adm, i.sort, i.subcategory_id as sub, i.template_id::text as tpl,
-              (i.subcategory_id is not null or i.template_id is not null) as con, i.is_free as gratis
+              (i.subcategory_id is not null or i.template_id is not null) as con, i.is_free as gratis, not coalesce(${PLAN_OFRECIDO("i")}, false) as "fuera"
          from items i where i.business_id = $1 and i.module = 'svc' and i.removed_at is null and not i.is_extra order by i.sort, i.id`, [negocio]),
     db().query<Herramienta>(`select labor_rate_cents as rate, warranty_months as "warrM", warranty_miles as "warrMi", same_day_cutoff_h as cut, h24, emergency_eta_min as eta, bays from trade_settings where business_id = $1`, [negocio]),
     db().query<PolOficio>(
@@ -103,7 +108,7 @@ export async function oficiosPanel(negocio: string, cat: string): Promise<OfiPan
   const servicios = I.rows.map(({ con, ...s }) => (con && !tienePrecio(cat, s.k, s.cents, s.dur, s.a, s.gratis) ? { ...s, sinPrecio: true } : s));
   return {
     etq: rubro === "auto" ? await rotulosEsp() : {},
-    rubro, secciones: S.rows, servicios, model: x.model, esp: x.esp ?? {}, rentas: R.rows, espec, perfiles: Object.fromEntries(perfiles), sug, subNombres, urgAuto: rubro === "auto" ? Object.entries(EMER_AUTO).map(([k, t]) => ({ k, es: t[0], en: t[1] })) : [],
+    rubro, secciones: S.rows, servicios, model: x.model, esp: x.esp ?? {}, declarado: x.declarado ?? {}, verificadas: x.fv ?? [], rentas: R.rows, espec, perfiles: Object.fromEntries(perfiles), sug, subNombres, urgAuto: rubro === "auto" ? Object.entries(EMER_AUTO).map(([k, t]) => ({ k, es: t[0], en: t[1] })) : [],
     tool: { ...TOOL_DEF, ...(rubro === "hogar" ? { warrM: null, warrMi: null, cut: null } : {}), ...(T.rows[0] ?? {}), zone: x.zone ?? (rubro === "hogar" ? 20 : null) },
     pol: P.rows[0] ?? { auto: false, resp: 30, dep: 0, cxh: 2, pick: true, exp: 2, kinds: [], bigOver: null, big: null, min: null },
     on: (x.mods ?? []).includes("citas"), off: { svc: off.svc ? off.svc.reason ?? "" : null, citas: off.citas ? off.citas.reason ?? "" : null },
@@ -114,6 +119,9 @@ export async function oficiosPanel(negocio: string, cat: string): Promise<OfiPan
 const ent = (v: unknown, min: number, max: number) => { const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : null; };
 const txt = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").replace(/\s+/g, " ").trim().slice(0, max) : "");
 const bi = (v: unknown, max: number): Bi | null => { const o = (v ?? {}) as Partial<Bi>; const es = txt(o.es, max); return es ? { es, en: txt(o.en, max) } : null; };
+/* Cada cuánto va un plan (svc_attrs.fr). Solo «mes» se ofrece y se contrata; los demás se conservan tal cual en el plan que ya los tenía (oficioGuardar no deja
+   ponerlos de nuevo, H-1b). */
+export const FR_PLAN = ["mes", "temp", "semana", "quincena", "nevada"] as const;
 export type OficioIn = { k: string; cents: number; dur: number | null; a: Attrs };
 /* Auto C1 · Dónde se hace un servicio de Auto lo manda el perfil de su subcategoría (ask.ubic): «req» = siempre a domicilio (el servidor guarda
    w = 'dom' sin opción), «no» = nunca a domicilio, «opt» o sin perfil = lo elige el negocio. La grúa (w = 'call') no cambia. Se aplica al crear el
@@ -158,14 +166,14 @@ export function limpiarOficio(rubro: Rubro, p: { k?: unknown; cents?: unknown; d
       if (z.length !== 3 || !z.every((v) => v > 0)) return { ok: false, es: "Pon el precio de cada tamaño.", en: "Set the price for each size." };
       a.sz = [z[0]!, z[1]!, z[2]!]; cents = z[0]!;
     } else if (k === "diag") {
-      if (cents > 0) { if (s.cred) a.cred = true; }
+      if (cents > 0) a.cred = true; // regla fija (seDescuenta): lo guardado dice lo mismo que se cobra
       else { const alt = ent(s.alt, 0, 100000) ?? 0; if (!alt) return { ok: false, es: "Pon el precio si no hace el arreglo contigo.", en: "Set the price if they do not repair with you." }; a.alt = alt; }
     } else if (k === "desde" && !cents) return { ok: false, es: "Ponle precio.", en: "Set a price." };
     if (["fijo", "desde", "goma"].includes(k) && ["eje", "goma", "sensor"].includes(String(s.per))) a.per = String(s.per) as Attrs["per"];
     // C-2b · «precio según la medida»: solo en un servicio por llanta (unidad goma); lo demás no lo lleva.
     if (s.pm === true && (k === "goma" ? a.per === undefined || a.per === "goma" : ["fijo", "desde"].includes(k) && a.per === "goma")) a.pm = true;
   } else {
-    if (k === "visita") { if (s.cred) a.cred = true; if (s.free) a.free = true; }
+    if (k === "visita") { if (cents > 0) a.cred = true; if (s.free) a.free = true; }
     if (k === "hora") { if (!cents) return { ok: false, es: "Pon el precio por hora.", en: "Set the hourly price." }; a.mh = ent(s.mh, 1, 8) ?? 1; }
     if (k === "area") {
       if (!cents) return { ok: false, es: "Pon el precio por unidad.", en: "Set the price per unit." };
@@ -178,7 +186,7 @@ export function limpiarOficio(rubro: Rubro, p: { k?: unknown; cents?: unknown; d
       if (s.cred) a.cred = true;
     }
     if (k === "emer") { if (!cents) return { ok: false, es: "Ponle precio a la salida.", en: "Set the call-out price." }; const sur = ent(s.sur, 0, 100000); if (sur) a.sur = sur; }
-    if (k === "plan") { if (!cents) return { ok: false, es: "Ponle precio al plan.", en: "Set the plan price." }; a.fr = s.fr === "temp" ? "temp" : "mes"; dur = dur ?? 60; }
+    if (k === "plan") { if (!cents) return { ok: false, es: "Ponle precio al plan.", en: "Set the plan price." }; a.fr = FR_PLAN.find((x) => x === s.fr) ?? "mes"; dur = dur ?? 60; }
     if (k === "fijo" && !cents) return { ok: false, es: "Ponle precio.", en: "Set a price." };
   }
   if (k !== "grua" && !a.days && !dur) return { ok: false, es: "Pon cuánto dura.", en: "Set how long it takes." };
@@ -268,7 +276,7 @@ const DERIVADAS = ["walkin", "cita", "domicilio", "diagfree", "presfree", "hora"
 export async function recalcularFiltros(c: PoolClient, negocio: string) {
   const r = (await c.query(
     `select b.category_id as cat, b.filter_values as fv, coalesce(b.category_attrs->'esp', '{}'::jsonb) as esp, b.modules_on as mods, coalesce(t.h24, false) as h24, coalesce(t.warranty_months, 0) as warr, coalesce(p.deposit_cents, 0) as dep,
-            coalesce((select jsonb_agg(jsonb_build_object('k', i.svc_kind, 'c', i.price_cents, 'a', i.svc_attrs)) from items i where i.business_id = b.id and i.module = 'svc' and i.removed_at is null and i.sell and i.status = 'live' and ${CONTROL_OK("i")}), '[]') as svc
+            coalesce((select jsonb_agg(jsonb_build_object('k', i.svc_kind, 'c', i.price_cents, 'a', i.svc_attrs)) from items i where i.business_id = b.id and i.module = 'svc' and i.removed_at is null and i.sell and i.status = 'live' and ${CONTROL_OK("i")} and ${PLAN_MENSUAL("i")}), '[]') as svc
        from businesses b left join trade_settings t on t.business_id = b.id left join booking_policies p on p.business_id = b.id where b.id = $1`, [negocio])).rows[0] as
     { cat: string; fv: string[]; esp: Record<string, unknown>; mods: string[]; h24: boolean; warr: number; dep: number; svc: { k: string; c: number; a: Attrs }[] } | undefined;
   if (!r || !rubroDe(r.cat)) return;
@@ -276,7 +284,7 @@ export async function recalcularFiltros(c: PoolClient, negocio: string) {
   if (S.some((s) => s.a?.walk)) F.add("walkin");
   if (on && S.some((s) => !s.a?.walk && s.k !== "grua")) { F.add("cita"); F.add("online"); }
   if (S.some((s) => s.a?.w === "dom")) F.add("domicilio");
-  if (S.some((s) => s.k === "diag" && (!s.c || s.a?.cred))) F.add("diagfree");
+  if (S.some((s) => s.k === "diag" && !s.c)) F.add("diagfree"); // «Diagnóstico gratis»: descontarse no lo hace gratis (todos se descuentan)
   if (S.some((s) => (s.k === "pres" && !s.c) || (s.k === "visita" && (s.a?.free || !s.c)))) F.add("presfree");
   if (S.some((s) => s.k === "hora")) F.add("hora");
   if (S.some((s) => ["fijo", "area"].includes(s.k)) && r.cat === "NEG-HOGAR") F.add("trabajo");

@@ -9,6 +9,9 @@ import { misDirecciones } from "@/lib/direcciones";
 import { dirsCarro } from "@/lib/lugar-auto";
 import { db } from "@/lib/db";
 import { preVigente, solicitudVista } from "@/lib/solicitudes";
+import { citaVista } from "@/lib/citas";
+import { paginaCambiar } from "@/lib/cambio-cita";
+import { CambiarHora } from "./CambiarHora";
 import { Visita } from "./Visita";
 import { llave } from "@/lib/llaves-proveedores";
 
@@ -18,22 +21,35 @@ export const metadata: Metadata = { title: "Booking · To'Latino" };
 /* APP-NEG-AUTO-BOOKING y APP-NEG-HOGAR-BOOKING (diseño neg-auto-flow.js / neg-hogar-flow.js): llega desde la hoja del
    servicio con lo elegido (?s=servicio&o=opciones&a=extras&w=espera|deja&z=tamaño). Ver las horas no pide cuenta;
    enviar sí. Lo que no se reserva en línea (grúa, sin cita, emergencia, plan) vuelve a la ficha. */
-export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ s?: string; o?: string; a?: string; w?: string; z?: string; n?: string; pre?: string; warr?: string }> }) {
+export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ s?: string; o?: string; a?: string; w?: string; z?: string; n?: string; pre?: string; warr?: string; cambiar?: string }> }) {
   const [{ id }, sp, lang, u] = await Promise.all([params, searchParams, idioma(), yo()]);
+  // 22 dic · «Cambiar» desde Tu cita: solo el día y la hora de ESA cita. Va antes de leer la ficha: cambia igual aunque el servicio ya no se venda.
+  if (sp.cambiar) {
+    if (!u) redirect(`/entrar?volver=${encodeURIComponent(`/n/${id}/visita?cambiar=${sp.cambiar}`)}`);
+    const cv = await citaVista(u.id, sp.cambiar);
+    if (cv && !cv.rubro && !cv.salud && !cv.pro) redirect(paginaCambiar(cv.negocio.id, cv.numero, null));
+    // Lo que no cambia de hora vuelve a Tu cita, que dice por qué.
+    if (!cv?.rubro || cv.negocio.id !== id || cv.noCambia || (cv.st !== "pend" && cv.st !== "ok") || cv.paso || cv.chg) redirect(`/cita/${encodeURIComponent(sp.cambiar)}`);
+    return <CambiarHora c={cv} es={lang === "es"} />;
+  }
   const op = await oficiosPublico(id, u?.id ?? null);
   if (!op) notFound();
   const s = op.servicios.find((x) => x.id === sp.s);
-  if (!op.can || !s || s.a?.walk || ["grua", "emer", "plan"].includes(s.k)) redirect(`/n/${id}?tab=svc`);
+  if (!op.can || !op.atiende || !s || s.a?.walk || ["grua", "emer", "plan"].includes(s.k)) redirect(`/n/${id}?tab=svc`);
+  // Un servicio con precio según la medida se pregunta primero: sin un pre-estimado no hay horas que enseñar (vuelve a su hoja, que lo dice).
+  if (s.a?.pm && !sp.pre && !sp.warr) redirect(`/n/${id}?tab=svc&of=${s.id}`);
   const opts: Record<string, number> = {};
   for (const par of String(sp.o ?? "").split(",")) { const m = /^([0-2])-([0-5])$/.exec(par); if (m && s.opts[Number(m[1])]?.o[Number(m[2])]) opts[m[1]!] = Number(m[2]); }
   if (s.opts.some((_, gi) => opts[String(gi)] == null)) redirect(`/n/${id}?tab=svc${sp.pre && /^[PQ]-\d{1,10}$/.test(sp.pre) ? `&of=${s.id}&pre=${sp.pre}` : ""}`);
   const adds = [...new Set(String(sp.a ?? "").split(",").filter((x) => /^[0-5]$/.test(x)).map(Number))].filter((i) => !!s.a?.x?.[i]);
   const w = sp.w === "espera" || sp.w === "deja" ? sp.w : null, z = /^[0-2]$/.test(sp.z ?? "") ? Number(sp.z) : null;
-  const nU = /^[1-6]$/.test(sp.n ?? "") ? Number(sp.n) : null; // la cantidad de una cita anterior («Reservar otra vez»); el servidor la valida al calcular
+  const nU = /^[1-9]\d{0,4}$/.test(sp.n ?? "") ? Number(sp.n) : null; // la cantidad de una cita anterior («Reservar otra vez»); el servidor la valida al calcular
   const modo = await modoDeNegocio(id); // 9 dic (modo por cuenta) · el de la cuenta del negocio
   const pago = modo !== "apagado" ? { modo, pk: await llave("STRIPE_PUBLISHABLE_KEY"), tarjetas: u ? await misTarjetas(u.id, modo) : [] } : null;
   // 4e: con un pre-estimado o presupuesto vigente (P-/Q-), la cita lo lleva; la nota sale de lo que mandaste.
   const pre = u && sp.pre ? await preVigente(u.id, sp.pre, id, s.id) : null;
+  // H-1b (P3) · Con un pre-estimado que ya venció no se abre una reserva normal como si nada: vuelve a su pantalla, que lo dice y deja pedirlo otra vez.
+  if (u && sp.pre && !pre && (await solicitudVista(u.id, sp.pre))?.vencida) redirect(`/pre/${sp.pre}`);
   // 9n-4 · La visita de garantía a $0 (?warr=H-…): la pantalla no cobra ni pide tarjeta; el servidor vuelve a mirar que la garantía es suya y sigue libre.
   const warr = sp.warr && /^H-\d{1,12}$/.test(sp.warr) ? sp.warr : null;
   // B3 · Lo que pide el perfil de la subcategoría de este servicio y las preguntas de su plantilla (null = sin perfil: el paso sigue como hoy).

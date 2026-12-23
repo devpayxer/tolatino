@@ -14,7 +14,7 @@ vigente y con su nombre. Si eso no se cumple, **el alcohol no se entrega**. Pasa
 - No estaba la persona del pedido.
 
 **Qué se cobra y qué se devuelve** (el alcohol cerrado vuelve a la tienda):
-- **Con tarjeta, a domicilio:** se te devuelve **solo el alcohol**: su precio y su impuesto (menos un cargo por reponer, que de fábrica es
+- **Con tarjeta, a domicilio:** se te devuelve **solo el alcohol**: su precio y su impuesto, enteros aunque usaras un cupón: el cupón nunca toca el alcohol (menos un cargo por reponer, que de fábrica es
   $0). **Se cobran** la comida y lo demás del pedido, la entrega, el cargo de servicio y la propina. En **Tu pedido** ves el monto exacto.
 - **Para recoger:** el alcohol se queda en la tienda y no pagas por él; lo demás de tu pedido se entrega y se cobra.
 - **Si pagabas en efectivo:** el alcohol no se te cobró y no hay nada que devolver.
@@ -60,7 +60,7 @@ If that is not met, **the alcohol is not handed over**. This happens when:
 - The person who placed the order was not there.
 
 **What is charged and what is refunded** (the sealed alcohol goes back to the store):
-- **By card, delivery:** **only the alcohol** is refunded: its price and its tax (minus a restocking fee, which is $0 by default). **The rest is
+- **By card, delivery:** **only the alcohol** is refunded: its price and its tax, in full even if you used a coupon: coupons never apply to alcohol (minus a restocking fee, which is $0 by default). **The rest is
   charged**: the food and the rest of the order, delivery, the service fee and the tip. In **Your order** you see the exact amount.
 - **Pickup:** the alcohol stays at the store and you do not pay for it; the rest of your order is handed over and charged.
 - **If you were paying cash:** the alcohol was not charged and there is nothing to refund.

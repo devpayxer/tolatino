@@ -46,7 +46,7 @@ type Pago = { modo: ModoTarjeta; pk: string | null; tarjetas: Tarjeta[] } | null
 export function Booking({ cp, svcId, inicial, es, pago, yo, cambiar, pide, edadMin, ejemplo }: {
   cp: CitasPublica; svcId: string; inicial: { opts: Record<string, number>; adds: string[]; con: string; i?: number; h?: number }; es: boolean; pago: Pago; yo: { nombre: string; tel: string | null } | null; // C-005 · i/h: día y hora ya elegidos en la ficha nueva
   ejemplo: EjemploNota; pide: AskServicio | null; edadMin: number; // S-1 · fotos y preguntas de la subcategoría del servicio (null = como siempre) y edad mínima (0 = cualquiera)
-  cambiar?: { numero: string; st: "pend" | "ok"; dep: number; i: number; m: number } | null; // «Cambiar» desde Tu cita: el depósito pasa a la nueva hora
+  cambiar?: { numero: string; st: "pend" | "ok"; dep: number; i: number; m: number; tarde: boolean } | null; // «Cambiar» desde Tu cita: el depósito pasa a la nueva hora. tarde: ya no queda sola, la acepta el negocio
 }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter();
@@ -108,7 +108,7 @@ export function Booking({ cp, svcId, inicial, es, pago, yo, cambiar, pide, edadM
   // CZ (0536) · Lo marcado «Gratis» se dice «Gratis», nunca «$0».
   const dinero = (c: number) => (s.gratis && !c ? E2("Gratis", "Free") : dineroB(c));
   const dep = Math.min(quien?.dep ?? (silla ? 0 : Math.max(0, ...cp.gente.map((p) => p.dep))), P.cents);
-  const auto = quien ? quien.auto : cp.pol.auto;
+  const auto = (quien ? quien.auto : cp.pol.auto) && !cambiar?.tarde;
   const resp = quien ? quien.resp : cp.pol.resp;
   const who1 = silla && quien ? quien.corto : cp.negocio.nombre;
   const ol = s.opts.map((g, gi) => ({ g, o: g.o[inicial.opts[String(gi)]!]! }));
@@ -195,7 +195,7 @@ export function Booking({ cp, svcId, inicial, es, pago, yo, cambiar, pide, edadM
   } : null;
   const pol = [dep ? null : ["clock", E2(`Cancelar: gratis hasta ${cp.pol.cxh} h antes. Después: avísale por aquí.`, `Free cancellation up to ${cp.pol.cxh} h before. After that, let them know here.`)],
     ["users", E2(`Tolerancia: ${cp.pol.tol} min. Más tarde, ${silla && quien ? quien.corto : "el negocio"} puede darte otra hora.`, `Grace period: ${cp.pol.tol} min. Later than that, you may get another time.`)],
-    auto ? ["check", E2(`${who1} confirma al instante.`, `${who1} confirms instantly.`)] : ["bell", E2(`${who1} tiene ${cp.pol.exp} h para contestar. Suele tardar ${resp >= 60 ? `${Math.round(resp / 60)} h` : `${resp} min`}.`, `${who1} has ${cp.pol.exp} h to reply. Usually ${resp >= 60 ? `${Math.round(resp / 60)} h` : `${resp} min`}.`)]]
+    auto ? ["check", E2(`${who1} confirma al instante.`, `${who1} confirms instantly.`)] : ["bell", E2(`${who1} tiene ${cp.pol.exp} h para contestar y dice que contesta en ${resp >= 60 ? `${Math.round(resp / 60)} h` : `${resp} min`}.`, `${who1} has ${cp.pol.exp} h to reply and says they reply in ${resp >= 60 ? `${Math.round(resp / 60)} h` : `${resp} min`}.`)]]
     .filter(Boolean) as [string, string][];
   const listo = (P.ok || !!cambiar) && hSel != null && whoOk && (!necesitaTarjeta || !!tarjeta);
   const falta = hSel == null ? E2("Elige día y hora", "Choose day and time") : !nombreOk ? (para === "kid" && nombre.trim().length > 1 ? E2("Elige la edad", "Choose the age") : E2("Falta el nombre", "Name missing")) : edadMin && !mayor ? E2(`Confirma los ${edadMin} años`, `Confirm age ${edadMin}+`) : !fotoOk ? E2("Agrega una foto de referencia", "Add a reference photo") : necesitaTarjeta && !tarjeta ? E2("Elige la tarjeta para el depósito", "Choose the card for the deposit") : "";

@@ -39,7 +39,7 @@ Para volver a una cotización: **Mi cuenta › Mis cotizaciones** (`/cuenta/coti
 | Un taller dice que no hace el trabajo | Su renglón dice **No hace este trabajo**; sigues con los demás. |
 | Respondieron todos | **YA RESPONDIERON TODOS**: compara y reserva con uno. Si nadie lo hace, la pantalla lo dice y sugiere otros talleres. |
 | Ya no necesitas la cotización | **Ya no las necesito**: queda **CANCELADA** y se cierra para todos. |
-| Pasan los días sin reservar | Una cotización vale siete días desde que llega la primera respuesta. Después ya no puedes reservar con ella; pídela de nuevo. |
+| Pasan los días sin reservar | Una cotización vale siete días desde que llega la primera respuesta. Después dice **VENCIÓ** y ya no puedes reservar con ella: toca **Pedirlo otra vez**. |
 | Reservas con uno | Los otros talleres se cierran y reciben el aviso «Eligieron a otro negocio». |
 | Ya tienes una abierta para ese servicio | «Ya tienes una abierta para lo mismo. Espera sus respuestas.» Se abre la que ya tenías. |
 | Llegaste al tope de abiertas | «Ya tienes {n} cotizaciones abiertas. Espera sus respuestas o cancela una para pedir otra.» |
@@ -101,7 +101,7 @@ To get back to a quote: **My account › My quotes** (`/cuenta/cotizaciones`), t
 | A shop says it does not do the job | Its row says **Does not do this job**; you go on with the others. |
 | Everyone replied | **EVERYONE REPLIED**: compare and book with one. If nobody does it, the screen says so and suggests other shops. |
 | You no longer need the quote | **No longer needed**: it becomes **CANCELLED** and closes for everyone. |
-| Days pass without booking | A quote is good for seven days from the first reply. After that you can no longer book with it; ask again. |
+| Days pass without booking | A quote is good for seven days from the first reply. After that it says **EXPIRED** and you can no longer book with it: tap **Ask again**. |
 | You book with one | The other shops close and get the alert «They chose another business». |
 | You already have one open for that service | «You already have an open one for the same thing. Wait for its replies.» The one you already had opens. |
 | You reached the open limit | «You already have {n} open quote requests. Wait for their replies or cancel one to send another.» |

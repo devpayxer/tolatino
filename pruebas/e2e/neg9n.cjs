@@ -87,7 +87,8 @@ const traerVar = (p, u, accept = 'image/avif,image/webp,image/apng,image/*,*/*;q
     await r.goto(B + '/repartidor'); await r.getByText(/^Quedan \d+ s para aceptar$/).first().waitFor();
     const tOf = (await r.locator('body').innerText()).replace(/\s+/g, ' ');
     ok((await r.getByText('Nuevo pedido', { exact: true }).count()) === 1 && !/oferta(s)? más esperando/.test(tOf), 'una sola oferta abierta (la de esta corrida)');
-    ok(tOf.includes('SABOR DOMINICANO · PEDIDO') && tOf.includes('Te lo ofrecemos a ti.') && /GANAS/.test(tOf) && /MILLAS/.test(tOf) && tOf.includes('101 W Oak St') && /\d+ artículos?/.test(tOf), 'la oferta dice de qué negocio, cuánto gana, millas, a qué calle y cuántos artículos, antes de aceptar');
+    ok(tOf.includes('SABOR DOMINICANO · PEDIDO') && tOf.includes('Te lo ofrecemos a ti.') && /GANAS/.test(tOf) && /MILLAS/.test(tOf) && tOf.includes('W Oak St') && !tOf.includes('101 W Oak') && /\d+ artículos?/.test(tOf), 'la oferta dice de qué negocio, cuánto gana, millas, a qué calle y cuántos artículos, antes de aceptar');
+    ok(tOf.split('W Oak St').length === 2 && /LLEVAS A/.test(tOf) && !/\bZONA\b/.test(tOf), 'la oferta no repite la calle: con la zona igual al destino sale solo «LLEVAS A»');
     const s1 = Number((await r.getByText(/^Quedan \d+ s para aceptar$/).first().innerText()).match(/Quedan (\d+) s/)[1]); await dormir(2200);
     const s2 = Number((await r.getByText(/^Quedan \d+ s para aceptar$/).first().innerText()).match(/Quedan (\d+) s/)[1]);
     ok(s1 > 0 && s1 <= 60 && s2 < s1, `la cuenta regresiva baja (${s1} → ${s2} s; el servidor dice cuánto queda)`);

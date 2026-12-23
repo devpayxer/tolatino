@@ -1,7 +1,7 @@
 # Panel: Cancelar un pedido ya aceptado · Dashboard: Cancel an accepted order
 
-_Pantallas: `/panel/{negocio}/hoy?det=ped:{número}` (detalle del pedido) › **Cancelar pedido**. Teléfono y escritorio. Comida (pickup y delivery).
-Versión: 12 dic 2026. Audiencia: negocio. Tema: panel._
+_Pantallas: `/panel/{negocio}/hoy?det=ped:{número}` (detalle del pedido) › **Cancelar pedido**. Teléfono y escritorio. Comida (pickup y delivery) y
+pedidos del mercado (`?det=merc:{M-…}`). Versión: 23 dic 2026. Audiencia: negocio. Tema: panel._
 
 ## Qué hace
 - En el detalle de un pedido **aceptado, en la cocina o listo** sale el botón secundario **Cancelar pedido**. Al tocarlo se abre la hoja
@@ -25,7 +25,8 @@ al confirmar le sale que no puede.
 |---|---|
 | Aceptado, en la cocina o listo | Se cancela, el cliente recibe todo de vuelta y el aviso con el motivo; queda en el historial («Cancelado por el negocio: …»), en la auditoría y en tu tasa. El inventario vuelve. |
 | Todavía no lo aceptas | No sale el botón: usa **Rechazar** (no cuenta en la tasa). |
-| Ya va en camino, o tu repartidor ya lo recogió | No sale el botón: la comida ya salió. Escríbele al cliente o pide ayuda a To'Latino. Si salió mientras tenías la hoja abierta, al confirmar te lo dice y no cambia nada. |
+| Ya va en camino, o tu repartidor ya lo recogió | No sale el botón: la comida ya salió. Si no se pudo entregar, usa **No se pudo entregar** cuando esté en camino (ver `panel-entrega.md`). Si salió mientras tenías la hoja abierta, al confirmar te lo dice y no cambia nada. |
+| El cliente reclamó el cobro a su banco | No se cancela: lo resuelve el equipo de To'Latino. |
 | Ya se entregó | No se cancela. Si hubo un problema, usa **Devolver dinero** en el pedido. |
 | Pagó en efectivo o en el local | Se cancela; no hay dinero que devolver. |
 | Lo lleva DoorDash y todavía no hay Dasher | Se cancela el viaje en DoorDash y el pedido; el cliente recibe **una sola** devolución completa. |
@@ -34,6 +35,17 @@ al confirmar le sale que no puede.
 | Tocas dos veces, o lo cancelan dos personas a la vez | Se cancela **una** vez: una sola devolución y un solo aviso. La otra pantalla ve «Ya se está cancelando este pedido» o el mismo resultado. |
 | DoorDash no responde al cancelar | Si el viaje sigue vivo en DoorDash, el pedido **sigue en pie** y el panel lo dice; puedes volver a intentarlo. Si DoorDash ya lo soltó, el pedido se cancela igual. |
 | La tarjeta no soltó o no devolvió todavía | El panel lo dice tal cual: «La devolución al cliente va en camino» o «La devolución al cliente no salió todavía: el equipo de To'Latino la revisa y la resuelve». La devolución queda anotada al cancelar y se termina sola. |
+
+## En un pedido del mercado
+Es lo mismo, con estas diferencias:
+- El botón sale mientras lo estás armando, ya pesado o listo, y se quita cuando salió o tu repartidor lo recogió. No sale el motivo de la cocina.
+- **Se sueltan las dos retenciones** (la primera y los $X más que el cliente aprobó). Si ya se había cobrado, se devuelve entero.
+- **No cuenta en tu tasa de cancelaciones.** Las existencias vuelven.
+- Con DoorDash, primero cancela el viaje y después el pedido.
+
+## Cuando lo cancela To'Latino
+El equipo de To'Latino puede cancelar un pedido de comida o del mercado ya aceptado que no ha salido, por ejemplo si el cliente lo pidió o no puedes
+hacerlo. Al cliente le vuelve todo. Tú recibes el aviso con el motivo: **no lo prepares ni lo mandes**. No cuenta en tu tasa.
 
 ## Preguntas frecuentes
 **¿El cliente se entera de por qué?** Sí: le llega «{negocio} canceló tu pedido #…: {motivo}» (en la campana, en el teléfono y, si no abre la
@@ -76,7 +88,8 @@ sheet is open, confirming tells them they can't.
 |---|---|
 | Accepted, in the kitchen or ready | It is cancelled, the client gets everything back and the notice with the reason; it goes into the history («Cancelled by the business: …»), the audit trail and your rate. The inventory comes back. |
 | Not accepted yet | No button: use **Decline** (it does not count in the rate). |
-| Already on its way, or your driver already picked it up | No button: the food already left. Message the client or ask To'Latino for help. If it left while the sheet was open, confirming tells you and nothing changes. |
+| Already on its way, or your driver already picked it up | No button: the food already left. If it could not be delivered, use **Could not deliver** once it is on its way (see `panel-entrega.md`). If it left while the sheet was open, confirming tells you and nothing changes. |
+| The client disputed the charge with their bank | It is not cancelled: the To'Latino team resolves it. |
 | Already delivered | It is not cancelled. If there was a problem, use **Refund money** on the order. |
 | Paid in cash or at the store | It is cancelled; there is no money to refund. |
 | DoorDash is delivering it and there is no Dasher yet | The DoorDash trip and the order are cancelled; the client gets **one** full refund. |
@@ -85,6 +98,17 @@ sheet is open, confirming tells them they can't.
 | You tap twice, or two people cancel at once | It is cancelled **once**: one refund and one notice. The other screen sees «This order is already being cancelled» or the same result. |
 | DoorDash does not answer when cancelling | If the trip is still live at DoorDash, the order **stays open** and the dashboard says so; you can try again. If DoorDash already let it go, the order is cancelled anyway. |
 | The card has not released or refunded yet | The dashboard says so as it is: «The refund to the client is on its way» or «The refund to the client has not gone through yet: the To'Latino team reviews and resolves it». The refund is recorded when you cancel and finishes on its own. |
+
+### On a market order
+It is the same, with these differences:
+- The button shows while you are preparing it, once weighed or ready, and goes away when it left or your driver picked it up. The kitchen reason does not show.
+- **Both holds are released** (the first one and the $X more the client approved). If it was already charged, it is refunded in full.
+- **It does not count in your cancellation rate.** Stock comes back.
+- With DoorDash, cancel the trip first and then the order.
+
+### When To'Latino cancels it
+The To'Latino team can cancel an accepted food or market order that has not left, for example if the client asked for it or you cannot fulfill it. The
+client gets everything back. You get the notice with the reason: **do not prepare or send it**. It does not count in your rate.
 
 ### FAQ
 **Does the client find out why?** Yes: they get «{business} cancelled your order #…: {reason}» (in the bell, on their phone and, if they do not

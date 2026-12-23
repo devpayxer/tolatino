@@ -38,7 +38,7 @@ export function apartadoPagado({ readFileSync, readdirSync, existsSync, falla, u
   if (!/capturaSinRespuesta\(\{ ok: false, codigo \}\) \? "sin_respuesta" : "rechazado"/.test(co)) no(A, "cobrarApartado: «sin respuesta» y «rechazado» no se confunden");
   if (!/if \(!mostrador && cob\.CAPTURA_TERMINAL\.has\(codigo\)\) await cob\.alertarNoSeCobra\(/.test(co)) no(A, "cobrarApartado: lo que ya no se deja cobrar avisa al equipo de dinero");
   const re = fn("repararApartados");
-  if (!/\(o\.pay_mode is distinct from 'local' and \(o\.stage in \('on_the_way', 'delivered'\) or \(o\.stage = 'picked_up' and o\.status = 'done'\)\)\) as cobra/.test(re) || !/if \(x\.cobra\) await cobrarApartado\(/.test(re)) no(A, "repararApartados: lo que se paga en la caja nunca se cobra en la tarjeta (solo se suelta)");
+  if (!/o\.status in \('confirmed', 'done'\) and \(o\.pay_mode is distinct from 'local' and \(o\.stage in \('on_the_way', 'delivered'\) or \(o\.stage = 'picked_up' and o\.status = 'done'\)\)\) as cobra/.test(re) || !/if \(x\.cobra\) await cobrarApartado\(/.test(re)) no(A, "repararApartados: lo que se paga en la caja, o ya se canceló, nunca se cobra en la tarjeta (solo se suelta)");
   if ((re.match(/a\.subject_id = 'cobrar:' \|\| p\.id::text/g) ?? []).length !== 2) no(A, "repararApartados: lo que ya no se deja cobrar, con su alerta anotada, no se reintenta");
 
   // (3) Entregar.
@@ -76,7 +76,7 @@ export function apartadoPagado({ readFileSync, readdirSync, existsSync, falla, u
   if (/\bk\.cliente\b(?!\) \{)/.test(en.replace("codigo !== k.cliente", ""))) no(A, "entregarPagado: el código guardado solo se compara; no sale en una respuesta, un evento ni un aviso");
   for (const l of a.split("\n")) if (/(avisar|avisarNegocio|ev)\(/.test(l) && /\$\{codigo|\bcodigo[,:]|codigo \}/.test(l)) no(A, `un aviso o un evento lleva el código: ${l.trim().slice(0, 80)}`);
   if (/a\.codigo/.test(sinComent(P))) no(P, "la auditoría del panel no lleva el código que se escribió");
-  if (!/accesoPanel\(id, "ord"\)/.test(sinComent(P))) no(P, "entregar pide la parte de órdenes del panel (ord)");
+  if (["apartadoAccionPanel", "apartadoNoEntregado"].some((f2) => !/accesoPanel\(id, "ord"\)/.test(sinComent(P).split(`export async function ${f2}(`)[1]?.split("export async function ")[0] ?? ""))) no(P, "entregar pide la parte de órdenes del panel (ord)");
   const migs = readdirSync(DM).filter((f) => f.endsWith(".sql")).sort().map((f) => readFileSync(`${DM}/${f}`, "utf8").replace(/--[^\n]*/g, ""));
   if (migs.some((t) => /'apt_\w+'[^\n]*\n?[^\n]*\{(codigo|code|pin)\}/.test(t))) no(DM, "una plantilla de aviso de apartados lleva el código");
 
@@ -84,9 +84,9 @@ export function apartadoPagado({ readFileSync, readdirSync, existsSync, falla, u
   if (/\b(?:i|items|it)\.tax_pct\b|(?<!l\.)\btax_pct::/.test(a)) no(A, "el impuesto de lo que se paga en línea no sale de items.tax_pct: sale de tasa_articulo (tasasDe)");
   const ta = fn("tasasDe");
   if (!/tasa_articulo\(i\.id, coalesce\(\(select a\.city_id from user_addresses a where a\.id = \$3::uuid and a\.user_id = \$4::uuid and a\.removed_at is null\), b\.city_id\)\)/.test(ta)) no(A, "tasasDe: la tasa es la de la ciudad de destino (la dirección de esa persona) y, si no, la del negocio");
-  if (!/coalesce\(\(x\.details->>'imp'\)::boolean, false\) then coalesce\(sum\(round\(l\.line_total_cents \* l\.tax_pct \/ 100\)\), 0\)/.test(a)) no(A, "recalcular: el impuesto sale de la tasa guardada en la línea y solo si el apartado nació con impuesto (details.imp)");
+  if (!/coalesce\(\(x\.details->>'imp'\)::boolean, false\) then coalesce\(sum\(round\(l\.line_total_cents \* tasa_de_linea\(l\) \/ 100\)\), 0\)/.test(a)) no(A, "recalcular: el impuesto sale de la tasa guardada en la línea y solo si el apartado nació con impuesto (details.imp)");
   if (!/a\.city_id is null and a\.state <> bc\.state\) then 0/.test(ta)) no(A, "tasasDe: a otro estado (sin regla cargada) no se cobra el impuesto del estado del negocio");
-  for (const x of ["apps/web/lib/mercado.ts", "apps/web/lib/pedir.ts"]) if (/(?<!l\.)\btax_pct::/.test(sinComent(x)) || !/tasa_articulo\(i\.id, /.test(sinComent(x))) no(x, "el impuesto de un producto sale de tasa_articulo (su ciudad), no de items.tax_pct");
+  for (const x of ["apps/web/lib/mercado.ts", "apps/web/lib/pedir.ts"]) if (/(?<!l\.)\btax_pct::/.test(sinComent(x)) || !/tasa_articulo_o_nula\(i\.id, /.test(sinComent(x))) no(x, "el impuesto de un producto sale de tasa_articulo_o_nula (su ciudad; sin tasa no se vende), no de items.tax_pct");
   const m = readFileSync(M, "utf8").replace(/--[^\n]*/g, "");
   if (/create or replace function tasa_articulo/.test(m) || !/if to_regprocedure\('tasa_articulo\(bigint, text\)'\) is null then/.test(m)) no(M, "tasa_articulo se crea aquí solo si no existe (otra migración la define con más detalle)");
   if (migs.some((t) => { const c = /function tasa_articulo\([\s\S]*?\$(q?)\$([\s\S]*?)\$\1\$/.exec(t); return c && !/raise exception/.test(c[2]); })) no(DM, "tasa_articulo: sin tasa da error, nunca null ni un valor supuesto");

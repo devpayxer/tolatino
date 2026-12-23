@@ -5,7 +5,7 @@ import type { PoolClient } from "pg";
 import { cobrarOperacion } from "./cobros";
 import { cfgSql, valor } from "./config";
 import { db, tx, txAuditada, type AlGuardar } from "./db";
-import { encargoEnSuDiaSql, KIND_REPARTO, NUM_REPARTO, propinaSinEntregar, repartoSql } from "./reparto-comun";
+import { encargoEnSuDiaSql, KIND_REPARTO, llegoSql, NUM_REPARTO, propinaSinEntregar, repartoSql } from "./reparto-comun";
 import type { ResultadoId } from "./alcohol-id";
 import { empezar as empezarRuta, type RutaToken } from "./ruta";
 
@@ -194,7 +194,7 @@ export async function misEntregas(userId: string, numero?: string): Promise<Entr
             (select coalesce(json_agg(json_build_object('kind', k.kind, 'body', k.body) order by k.id), '[]') from (select kind, body, id from delivery_messages where operation_id = o.id and sender = 'client' order by id desc limit 5) k) as del_cliente,
             exists (select 1 from delivery_proofs p where p.operation_id = o.id and p.kind = 'foto') as foto,
             to_char(o.ready_at at time zone c.timezone, 'HH24:MI') as listo, to_char(coalesce(o.done_at, o.confirmed_at, o.sent_at) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at,
-            exists (select 1 from operation_events e where e.operation_id = o.id and e.kind = 'driver_arrived') as llegue,
+            ${llegoSql("o", "d.user_id")} as llegue,
             exists (select 1 from operation_events e where e.operation_id = o.id and e.kind = 'driver_started') as empezo,
             o.alcohol, o.alcohol and alcohol_revision_ok(o.id, d.user_id) is not null as rev_ok, ubicacion_con_senales(o.id, d.user_id) as pide_ubic, exists (select 1 from operation_encargos ee where ee.operation_id = o.id) as enc,
             o.alcohol and exists (select 1 from operation_events e where e.operation_id = o.id and e.kind = 'alc_vuelta') as vuelta,
@@ -280,7 +280,7 @@ export async function pasoRepartidor(userId: string, numero: string, paso: PasoR
     }
     if (o.stage !== "on_the_way") return no("Primero toca «Recogí, voy en camino».", "First tap “Picked up, on my way”.");
     if (paso === "llegue") {
-      const dos = await c.query(`select 1 from operation_events where operation_id = $1::bigint and kind = 'driver_arrived'`, [o.id]);
+      const dos = await c.query(`select 1 from operations o where o.id = $1::bigint and ${llegoSql("o", "$2::uuid")}`, [o.id, userId]);
       if (dos.rowCount) return { ok: true } as const;
       await ev("driver_arrived", { es: "El repartidor llegó", en: "The driver arrived" });
       return { ok: true, aviso: { tpl: o.merc ? "merc_here" : "ord_here", numero } } as const;
@@ -295,7 +295,8 @@ export async function pasoRepartidor(userId: string, numero: string, paso: PasoR
     // exigirla (trigger operations_prueba) si el negocio la pide.
     let probada = false;
     if (foto) {
-      const m = await c.query(`select 1 from media where id = $1::uuid and owner_kind = 'delivery' and owner_id = $2 and uploaded_by = $3 and private and status = 'visible'`, [foto, o.id, userId]);
+      const m = await c.query(`select 1 from media where id = $1::uuid and owner_kind = 'delivery' and owner_id = $2 and uploaded_by = $3 and private and status = 'visible'
+          and not exists (select 1 from operation_events e where e.operation_id = entero_o_nulo(media.owner_id) and e.kind = 'driver_nobody' and e.note->>'foto' = media.id::text)`, [foto, o.id, userId]); // A-1 · la foto de «Nadie abre» no prueba una entrega
       if (!m.rowCount) return no("No encontramos tu foto. Tómala otra vez.", "We could not find your photo. Take it again.");
       await c.query(`insert into delivery_proofs (operation_id, city_id, kind, media_id, driver_id, actor_id) values ($1::bigint, $2, 'foto', $3::uuid, $4::bigint, $5) on conflict (operation_id, kind) do nothing`, [o.id, o.city, foto, o.did, userId]);
       probada = true;

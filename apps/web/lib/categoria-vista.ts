@@ -122,10 +122,11 @@ const HOG_NEED: [string, string, string, string[]][] = [
 const HOGAR: Cfg = {
   cat: "NEG-HOGAR", boton: { es: "Cotizar", en: "Get a quote" }, emergencia: true, tipoTitulo: { es: "Servicio", en: "Service" },
   pestanas: (c) => [{ id: "need", titulo: c.L("Qué necesitas", "What do you need"), grupo: "need" }],
+  // H-1b (P3) · Sin «Fines de semana», «Financiamiento», «Con seguro» ni «Garantía del trabajo» hasta H-3: en Hogar ningún dato del negocio los pone todavía.
   grupos: (c) => [
-    lista("cuando", c.L("Cuándo llega", "When they arrive"), "or", [["sameday", c.L("Llega hoy", "Arrives today")], ["h24", c.L("Emergencia 24/7", "24/7 emergency")], ["finde", c.L("Fines de semana", "Weekends")]], c),
-    lista("cobra", c.L("Cómo cobra", "How they charge"), "or", [["presfree", c.L("Presupuesto gratis", "Free estimate")], ["hora", c.L("Por hora", "By the hour")], ["trabajo", c.L("Por trabajo", "By the job")], ["online", c.L("Tarjeta en la app", "Card in the app")], ["financia", c.L("Financiamiento", "Financing")]], c),
-    lista("confianza", c.L("Confianza", "Trust"), "and", [["lic", c.L("Con licencia", "Licensed")], ["seguro", c.L("Con seguro", "Insured")], ["garantia", c.L("Garantía del trabajo", "Work warranty")], ["y10", c.L("10 años o más", "10+ years")]], c),
+    lista("cuando", c.L("Cuándo llega", "When they arrive"), "or", [["sameday", c.L("Llega hoy", "Arrives today")], ["h24", c.L("Emergencia 24/7", "24/7 emergency")]], c),
+    lista("cobra", c.L("Cómo cobra", "How they charge"), "or", [["presfree", c.L("Presupuesto gratis", "Free estimate")], ["hora", c.L("Por hora", "By the hour")], ["trabajo", c.L("Por trabajo", "By the job")], ["online", c.L("Tarjeta en la app", "Card in the app")]], c),
+    lista("confianza", c.L("Confianza", "Trust"), "and", [["lic", c.L("Con licencia", "Licensed")], ["y10", c.L("10 años o más", "10+ years")]], c),
     lista("tamano", c.L("Tamaño del trabajo", "Job size"), "or", [["tp", c.L("Pequeño", "Small")], ["tm", c.L("Mediano", "Medium")], ["tg", c.L("Grande", "Large")]], c),
     ahora(c, []), calif(c), tipo(c, HOGAR),
     { id: "need", param: "need", titulo: c.L("Qué necesitas", "What do you need"), mult: "or", columna: false, opciones: HOG_NEED.map(([k, es, en, nombres]) => o(k, c.L(es, en), deSubs(sin(c, nombres)), { icono: `hc-${k}` })) },
@@ -190,10 +191,13 @@ function conNecesidad(cfg: Cfg, icono: (f: string) => string | undefined = () =>
 }
 /* Las familias de Hogar con los íconos que ya tenía su fila (C-020). Una familia sin el suyo sale con el de siempre. */
 const HOG_ICONO: Record<string, string> = { oficios: "hc-plom", arreglos: "hc-handy", obra: "hc-remo", acabados: "hc-pint", exterior: "hc-techo", jardin: "hc-jard", plagas: "hc-plaga", limpieza: "hc-limp", mudanza: "hc-mud", tecnologia: "hc-electro" };
-/* 22 dic · Fiestas e Iglesias: los dibujos que ya tiene el paquete, uno distinto por familia; provisionales, como los de Auto. */
+/* 22 dic · Fiestas, Iglesias, Comida, Mercados y Tiendas: los dibujos que ya tiene el paquete, uno distinto por familia; provisionales, como los de Auto. */
 const FAM_ICONO: Record<string, Record<string, string>> = {
   "NEG-FIESTA": { planea: "bunting", lugar: "casapatio", renta: "armchair", deco: "vase", juegos: "carousel", comida: "cake", musica: "notes", anima: "mic", foto: "phone", corte: "dress" },
   "NEG-FE": { misa: "candle", culto: "atril", grupo: "chat", sacr: "dress", consejo: "consejo", fun: "vase", oracion: "librabierto", ayuda: "crate", tienda: "store" },
+  "NEG-FOOD": { mesa: "fc-lugar-rest", mostrador: "fc-taco", encargo: "cake", casera: "bowl", evento: "cocktail", calle: "truck" },
+  "NEG-MERC": { despensa: "cart", fresco: "banana", mayoreo: "forklift", edad: "champagne", especial: "candle" },
+  "NEG-TIENDA": { ropa: "sneakers", medida: "dress", mostrador: "parcel", unico: "chain", hogar: "armchair", tecnologia: "phone", obra: "hammer", general: "toyblock" },
 };
 /* S-1b · Las de Belleza, con los íconos que ya tenían «Qué buscas» y «Tipo de lugar» (C-019, el mismo estilo). */
 const BELL_ICONO: Record<string, string> = { barberia: "bc-corte", cabello: "bc-peinado", rostro: "bc-cejas", unas: "bc-unas", piel: "bc-piel", masaje: "bc-masajes", regulado: "bc-tatuajes", bienestar: "bc-bien", domicilio: "bc-lugar-dom" };
@@ -201,7 +205,7 @@ const BELL_ICONO: Record<string, string> = { barberia: "bc-corte", cabello: "bc-
 const PRO_ICONO: Record<string, string> = { inmig: "passport", legal: "document", docs: "diploma", impuestos: "calculator", finanzas: "shield", creativo: "pencil", tecno: "laptop", empresa: "parcel", obra: "hammer", ceremonia: "candle" };
 /* El ícono de cada familia por categoría. Una categoría con catálogo cargado las trae todas (prueba cat-familias-icono): ninguna sale con el de reserva. */
 export const ICONO_FAMILIA: Record<string, (f: string) => string | undefined> = { "NEG-AUTO": (f) => `ac-${f}`, "NEG-HOGAR": (f) => HOG_ICONO[f], "NEG-BELL": (f) => BELL_ICONO[f],
-  "NEG-FIESTA": (f) => FAM_ICONO["NEG-FIESTA"]?.[f], "NEG-FE": (f) => FAM_ICONO["NEG-FE"]?.[f], "NEG-PRO": (f) => PRO_ICONO[f] };
+  ...Object.fromEntries(Object.keys(FAM_ICONO).map((c) => [c, (f: string) => FAM_ICONO[c]?.[f]])), "NEG-PRO": (f) => PRO_ICONO[f] };
 const AUTO_TOP = ["Mecánico general", "Diagnóstico y escáner", "Frenos", "Cambio de aceite", "Llantas y rines", "Inspección estatal y emisiones", "Mecánico a domicilio", "Transmisión"];
 function auto(): Cfg {
   const base = catorce("NEG-AUTO", { boton: { es: "Cotizar", en: "Get a quote" }, top: AUTO_TOP, quick: ["walkin", "sameday", "open"] });

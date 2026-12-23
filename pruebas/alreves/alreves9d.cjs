@@ -10,7 +10,7 @@ const MJ = 'packages/db/mapa-de-datos.json', SEM = 'packages/db/seeds/mapa_datos
 const casos = [
   // mapaDeDatos: la semilla vieja, un valor que no está en la lista (una segunda sentencia), una columna que no existe, una tabla del inventario fuera del mapa
   ['mapaDeDatos', SEM, "('favorites', 'user_id'", "('favoritos', 'user_id'"],
-  ['mapaDeDatos', MJ, '"set": { "body": "null" } } ] },\n    "job_applications"', '"set": { "body": "now(); drop table users" } } ] },\n    "job_applications"'],
+  ['mapaDeDatos', MJ, '"set": { "body": "null", "first_version": "null" } } ] },\n    "job_applications"', '"set": { "body": "now(); drop table users", "first_version": "null" } } ] },\n    "job_applications"'],
   ['mapaDeDatos', MJ, '{ "col": "follower_user_id", "accion": "borrar"', '{ "col": "follower_id", "accion": "borrar"'],
   ['mapaDeDatos', MJ, '    "search_logs": { "reglas": [ { "col": "user_id", "accion": "borrar", "exporta": "busquedas", "fusion": "no" } ] },\n', ''],
   // purgaCompleta: el barrido sin la purga, la purga sin anotar cada tabla, una tabla «borrar» con un trigger que no deja borrar, la cuenta con su teléfono, una sola persona en la base
