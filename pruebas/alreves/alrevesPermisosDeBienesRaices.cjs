@@ -3,6 +3,7 @@
 const ENT = require('../lib/entorno.cjs'); // rutas del repo, salida y secretos de la corrida (nunca en el repo)
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
 const R = ENT.RAIZ, G = 'permisosDeBienesRaices', D = 'packages/db/migrations/', M = D + '1048_permisos_de_bienes_raices.sql', A = D + '0570_control_de_subcategoria.sql';
+const I = 'apps/web/lib/inmuebles.ts';
 const Z = D + '9999_prueba_al_reves.sql'; // una migración posterior, que solo existe durante su caso
 const casos = [
   [G, M, "  ('NEG-INMUEBLE-02', 'permiso', 'corredor_inmuebles', null),\n", ''],
@@ -10,6 +11,11 @@ const casos = [
   [G, M, "('NEG-INMUEBLE-33', 'abogado', null,", "('NEG-INMUEBLE-33x', 'abogado', null,"],
   [G, A, 'begin;', "begin;\ninsert into service_templates (subcategory_id) values ('NEG-INMUEBLE-01');"],
   [G, Z, null, "delete from subcategory_controls where subcategory_id = 'NEG-INMUEBLE-01';"],
+  [G, Z, null, "insert into license_rules (license_class, scope, kind) values ('corredor_inmuebles', 'US', 'pa_corredor');"],
+  [G, Z, null, "insert into subcategory_controls (subcategory_id, control) values ('NEG-INMUEBLE-30', 'permiso') on conflict (subcategory_id) do update set control = excluded.control;"],
+  [G, I, 'if (visible(estado)) { const f = await faltaLicencia', 'if (false) { const f = await faltaLicencia'],
+  [G, I, '(await faltaLicencia(c, negocio)) ?? (await topeFree(c, negocio, itemId))', 'await topeFree(c, negocio, itemId)'],
+  [G, I, 'and not permiso_vigente(b.id, k.license_need)', 'and false'],
   [G, Z, null, "update subcategory_controls set control = 'permiso' where control = 'abogado';"],
 ];
 let bien = 0, total = 0;

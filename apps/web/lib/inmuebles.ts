@@ -69,10 +69,10 @@ export async function rehacerCuotas(c: Q, negocio: string): Promise<number> {
             pl.est_payment_cents as hay
        from property_listings pl where pl.business_id = $1 and pl.price_cents is not null order by pl.item_id`, [negocio])).rows;
   if (!L.length) return 0;
-  const refs = await referenciasCuota(L[0]!.city, c), M = L.map((x) => ({ id: x.id, hay: x.hay, price: x.price, pct: x.pct, hoa: x.hoa, v: cuotaDe(x, refs) })).filter((x) => x.v !== x.hay);
+  const refs = await referenciasCuota(L[0]!.city, c), M = L.map((x) => ({ id: x.id, hay: x.hay, kind: x.kind, price: x.price, pct: x.pct, hoa: x.hoa, v: cuotaDe(x, refs) })).filter((x) => x.v !== x.hay);
   // Solo si la casa sigue como se leyó: un precio que el dueño guarda en medio ya trae su cuota.
-  if (M.length) await c.query(`update property_listings pl set est_payment_cents = u.v from unnest($1::bigint[], $2::int[], $4::bigint[], $5::numeric[], $6::int[]) u(id, v, p, d, h)
-    where pl.item_id = u.id and pl.business_id = $3 and pl.price_cents = u.p and pl.est_down_pct is not distinct from u.d and pl.hoa_cents is not distinct from u.h`, [M.map((x) => x.id), M.map((x) => x.v), negocio, M.map((x) => x.price), M.map((x) => x.pct), M.map((x) => x.hoa)]);
+  if (M.length) await c.query(`update property_listings pl set est_payment_cents = u.v from unnest($1::bigint[], $2::int[], $4::bigint[], $5::numeric[], $6::int[], $7::text[]) u(id, v, p, d, h, k)
+    where pl.item_id = u.id and pl.business_id = $3 and pl.price_cents = u.p and pl.kind = u.k and pl.est_down_pct is not distinct from u.d and pl.hoa_cents is not distinct from u.h`, [M.map((x) => x.id), M.map((x) => x.v), negocio, M.map((x) => x.price), M.map((x) => x.pct), M.map((x) => x.hoa), M.map((x) => x.kind)]);
   return M.length;
 }
 
@@ -94,6 +94,14 @@ function revisarMudanza(R: ReglasVivienda, kind: KindProp, rent: number, dep: nu
     if (s.tope != null && appFee > s.tope) return err(`Donde estás, la solicitud no puede pasar de ${usd(s.tope)}.`, `Where you are, the application fee cannot be more than ${usd(s.tope)}.`);
   }
   return null;
+}
+
+/* Br-2 (decisión GT) · Un agente o quien administra casas de otros no publica una propiedad sin su licencia verificada y vigente. Lo que se pide y a quién sale del catálogo
+   (subcategory_controls, 1048): con la categoría apagada no pide nada. Quien vende o renta lo suyo no tiene esas subcategorías. */
+async function faltaLicencia(c: Q, negocio: string): Promise<R | null> {
+  const f = (await c.query(`select 1 from businesses b join subcategorias_piden_permiso k on k.subcategory_id = any(b.subcategory_ids)
+      where b.id = $1 and k.license_need = 'corredor_inmuebles' and not permiso_vigente(b.id, k.license_need) limit 1`, [negocio])).rowCount;
+  return f ? err("Para publicar propiedades como agente o administrador hace falta tu licencia verificada. Agrégala en Tu página › Tus licencias.", "To publish properties as an agent or manager, your license must be verified. Add it in Your page › Your licenses.") : null;
 }
 
 type FilaB = { city: string; subs: string[]; tipo: string | null; fv: string[]; ca: Record<string, any> | null; hay: boolean; ov: string | null; itin: boolean | null; s8: boolean | null; pets: boolean | null; down: number | null;
@@ -242,6 +250,7 @@ export async function guardarPropiedad(c: PoolClient, negocio: string, itemId: s
   if (!visitas) return err("Revisa las horas de visita (de 6 AM a 10 PM, sin repetir).", "Check the viewing times (6 AM to 10 PM, no repeats).");
   if (!(cupo >= 1 && cupo <= 10)) return err("Cada hora de visita es para 1 a 10 personas.", "Each viewing time is for 1 to 10 people.");
   const estado: EstadoProp = antes?.status ?? "available";
+  if (visible(estado)) { const f = await faltaLicencia(c, negocio); if (f) return f; }
   if (deal === "renta" && VIVIENDA(kind) && visible(estado) && !visitas.some((v) => v.on)) return err("Deja al menos una hora de visita.", "Keep at least one viewing time.");
   // Vivienda justa: si una frase salta, no se guarda nada y la frase queda en la auditoría (§3).
   const fr = await revisarTexto([name.es, desc.es, papers.es, lease.es, ...fees.map((f) => f.label.es)], [name.en, desc.en, papers.en, lease.en, ...fees.map((f) => f.label.en)], c);
@@ -319,10 +328,13 @@ export async function cambiarEstadoPropiedad(c: PoolClient, negocio: string, ite
   if (st === "rented" && x.deal !== "renta") return err("«Rentada» es de las propiedades en renta.", "“Rented” is for rentals.");
   if (st === "sold" && x.deal !== "venta") return err("«Vendida» es de las propiedades en venta.", "“Sold” is for properties for sale.");
   if (visible(st) && !visible(x.status)) {
-    const t = await topeFree(c, negocio, itemId); if (t) return t;
+    const t = (await faltaLicencia(c, negocio)) ?? (await topeFree(c, negocio, itemId)); if (t) return t;
     if (x.deal === "renta" && VIVIENDA(x.kind) && !(x.vp ?? []).some((v) => v.on !== false)) return err("Deja al menos una hora de visita.", "Keep at least one viewing time.");
     // Vuelve a publicarse con la regla de hoy, no con la del día en que se escribió.
-    if (x.rent != null) { const mal = revisarMudanza(await reglasVivienda(x.city, c), x.kind, x.rent, x.dep, x.fee, x.fees ?? []); if (mal) return mal; }
+    if (x.rent != null) {
+      const R = await reglasVivienda(x.city, c), mal = revisarMudanza(R, x.kind, x.rent, x.dep, x.fee, x.fees ?? []); if (mal) return mal;
+      if (VIVIENDA(x.kind) && voucherObligatorio(R)) await c.query(`update property_listings set s8 = true where item_id = $1::bigint and s8 is distinct from true`, [itemId]);
+    }
   }
   // Br-2 · Dijo «ya se rentó» a una persona y vuelve a publicarla antes de 30 días: se publica, y el equipo lo mira (también si antes pasó por «Oculta»).
   if (visible(st) && !visible(x.status)) await (await import("./vivienda-senales")).volvioAPublicar(c, negocio, itemId);

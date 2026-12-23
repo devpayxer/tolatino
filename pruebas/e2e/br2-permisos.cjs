@@ -38,6 +38,19 @@ const S = (n) => `NEG-INMUEBLE-${n}`;
     await abre('nmls_inm', ['22', '23', '24'], 'prestamista');
     await abre('pa_avaluador', ['25'], 'avaluador');
     await abre('pa_titulo', ['27'], 'título');
+    // Una propiedad: el agente (aunque también tenga «Casas en venta») no la publica sin licencia; quien solo vende lo suyo, sí.
+    const N = cargarApp('apps/web/lib/inmuebles.ts'), sub = (...n) => C.query(`update businesses set subcategory_ids = $2 where id = $1`, [b.id, n.map(S)]);
+    const casa = { deal: 'renta', kind: 'apto', name: { es: 'Prueba br2lic', en: '' }, desc: { es: '', en: '' }, fotos: [], beds: 2, baths: 1, sqft: null, rent: 100000, price: null, dep: 0, appFee: 0, fees: [], downPct: null, disponible: null, utilities: [], laundry: 'no',
+      papers: { es: '', en: '' }, lease: { es: '', en: '' }, addr: '312 Alter St', zip: '18201', visitas: [{ dow: 6, min: 600, on: true }], cupo: 1 };
+    const dueno = (await q(`select id from users limit 1`))[0].id, guarda = () => N.guardarPropiedad(C, b.id, 'new', casa, dueno);
+    await C.query('savepoint p'); await sub('01', '05');
+    let r = await guarda(); ok(!r.ok && /licencia verificada/.test(r.es) && /license must be verified/.test(r.en), `un agente con otras subcategorías tampoco publica una casa sin su licencia (${r.es ?? 'entró'})`);
+    await sub('05', '14'); r = await guarda(); ok(r.ok, `quien vende o renta lo suyo la publica (${r.es ?? 'bien'})`);
+    const id = (await q(`select item_id::text as id from property_listings where business_id = $1`, [b.id]))[0].id;
+    ok((await N.cambiarEstadoPropiedad(C, b.id, id, 'hidden')).ok, 'la oculta'); await sub('28');
+    r = await N.cambiarEstadoPropiedad(C, b.id, id, 'available'); ok(!r.ok && /licencia/.test(r.es), 'quien administra casas de otros no la vuelve a publicar sin licencia');
+    await pon('pa_corredor'); r = await N.cambiarEstadoPropiedad(C, b.id, id, 'available'); ok(r.ok, 'y con su licencia verificada, sí');
+    await C.query('rollback to savepoint p');
     await C.query(`update cities set state = 'ZZ' where id = 'hzl'`); await pon('pa_corredor'); await pon('nmls_inm');
     ok(!(await pasa('01')), 'en un estado sin su regla no sale, aunque la licencia sea de otro'); ok(await pasa('22'), 'el registro federal de hipotecas vale en todos');
     console.log('OK br2-permisos');

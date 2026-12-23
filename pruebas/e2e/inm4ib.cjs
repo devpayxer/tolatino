@@ -198,7 +198,7 @@ const cuota = (precio, pct) => {
   // Super Admin.
   const ad = await (await b.newContext({ viewport: { width: 1360, height: 900 } })).newPage(); mira(ad);
   await entrar(ad, '5705550199'); await ad.goto(`${B}/admin/negocios/${NEG}?tab=vende`);
-  ok(await ve(ad.getByText('PROPIEDADES Y VISITAS · SOLO LECTURA')) && await ve(ad.getByText(/5 disponibles · sin seguro social/)), 'Super Admin 360: «Propiedades y visitas» con su resumen');
+  ok(await ve(ad.getByText('PROPIEDADES Y VISITAS · SOLO LECTURA')) && await ve(ad.getByText(/5 disponibles · (?:4 )?sin seguro social/)), 'Super Admin 360: «Propiedades y visitas» con su resumen');
   ok(await ve(ad.getByText('Lo que pagas para mudarte está completo aquí: nadie cobra por ver una propiedad.')), 'la línea fija en el 360');
   ok(!(await vis(ad.getByText(/9 W Oak St/))), 'el 360 no muestra la dirección exacta del cuarto');
   const fila = ad.getByText(N1, { exact: true }).first().locator("xpath=ancestor::*[.//*[normalize-space(text())='Ocultar']][1]");

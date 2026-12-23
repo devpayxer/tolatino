@@ -25,6 +25,7 @@ de poner el **sello**; sin licencia verificada no hay sello. Las de este grupo:
 - **Lo que no se ofrece sin licencia (Bienes Raíces):** agente o corredor y administración de casas de otros, con la licencia de tu estado; hipotecas, con el
   número NMLS; avalúo, y título y cierre, con la de tu estado. Sin esa licencia verificada, lo que publiques de eso no sale. Si tu estado todavía no está
   cargado, tampoco: To'Latino no aplica la regla de otro estado.
+  Un agente o administrador tampoco puede publicar propiedades hasta tener su licencia verificada: la pantalla lo dice al guardar.
 - **Si vendes o rentas lo tuyo:** no te pedimos licencia.
 - **Todavía no se ofrece:** derechos del inquilino, desalojo, renta con opción a compra, compra de casas en efectivo y ejecución hipotecaria esperan la
   revisión de un abogado. Ninguna licencia los abre.
@@ -67,6 +68,7 @@ without a verified license there is no seal. The ones in this group:
 - **What cannot be offered without a license (Real Estate):** agent or broker and managing other people's homes, with your state's license; mortgages, with
   the NMLS number; appraisals, and title and closing, with your state's. Without that verified license, what you publish of it does not show. If your state is
   not loaded yet, it does not either: To'Latino does not apply another state's rule.
+  An agent or manager cannot publish properties either until their license is verified: the screen says so when saving.
 - **If you sell or rent your own place:** we do not ask for a license.
 - **Not offered yet:** tenant rights, eviction, rent-to-own, cash home buying and foreclosure are waiting for an attorney's review. No license opens them.
 - **About to expire:** 14 days before its review date, the sweep sends it back by itself to Queues › Licenses to be looked at again. If it is
