@@ -5,6 +5,7 @@
    C-2b · Con el perfil del servicio en «traslado» (39): como uShip y Montway, dos lugares (recoger y entregar, «dónde está tu carro» de C-1), la fecha
    deseada, si enciende y si rueda; la lista es de transportistas que cubren el origen, con las millas desde él; la dirección no va en la nota.
    Con «flota» (30): como YourMechanic Fleet y Fleetio, cuántos vehículos, de qué tipos y cada cuánto; la lista es de quien atiende TODOS los tipos. */
+import { conRed, esFallo } from "@/lib/con-red";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ComponentType } from "react";
@@ -52,8 +53,7 @@ export function PresupuestosAuto({ op, svcId, cands: cands0, es, yo, plazoH, max
     const n = ++seqL.current;
     if (vacio) { setCands([]); setSel([]); return; }
     const t = window.setTimeout(() => {
-      const p = tr ? transportistasPara(op.negocio.id, svcId, origen) : negociosFlota(op.negocio.id, svcId, { n: Number.isInteger(nFlota) && nFlota >= FLOTA_N.min && nFlota <= FLOTA_N.max ? nFlota : 1, tipos: fTipos, cada: fCada ?? "una" });
-      void p.then((L) => { if (!L || n !== seqL.current) return; setCands(L); setSel((x) => { const k = x.filter((id) => L.some((c) => c.id === id && c.ok)); return k.length ? k : L.filter((c) => c.id === op.negocio.id && c.ok).map((c) => c.id); }); }).catch(() => {});
+      void conRed(() => (tr ? transportistasPara(op.negocio.id, svcId, origen) : negociosFlota(op.negocio.id, svcId, { n: Number.isInteger(nFlota) && nFlota >= FLOTA_N.min && nFlota <= FLOTA_N.max ? nFlota : 1, tipos: fTipos, cada: fCada ?? "una" }))).then((L) => { if (!L || esFallo(L) || n !== seqL.current) return; setCands(L); setSel((x) => { const k = x.filter((id) => L.some((c) => c.id === id && c.ok)); return k.length ? k : L.filter((c) => c.id === op.negocio.id && c.ok).map((c) => c.id); }); }).catch(() => {});
     }, 350);
     return () => window.clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps

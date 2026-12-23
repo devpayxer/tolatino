@@ -6,6 +6,7 @@ import * as UI from "@tolatino/ui";
 import { usePathname, useRouter } from "next/navigation";
 import { useActionState, useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
 import type { Resultado } from "./acciones";
+import { conRedAdm } from "@/lib/con-red";
 import { tomarSiguiente } from "./acciones-colas";
 import { elegirCiudad } from "./acciones";
 import { tec } from "@/lib/tec";
@@ -156,7 +157,7 @@ export function ConMotivo({
   const { E2 } = useE2();
   const [abierto, setAbierto] = useState(false);
   const [motivo, setMotivo] = useState("");
-  const [estado, enviar, pendiente] = useActionState(accion, null);
+  const [estado, enviar, pendiente] = useActionState((p: Resultado | null, f: FormData) => conRedAdm(() => accion(p, f), E2("", "x") === "x"), null);
   const formRef = useRef<HTMLFormElement>(null);
   useEffect(() => {
     if (estado?.ok) { setAbierto(false); setMotivo(""); }

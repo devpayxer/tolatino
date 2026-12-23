@@ -1,5 +1,6 @@
 "use client";
 /* Marco de la app del vecino: SiteHeader (patrón 2e) + BottomNav (móvil). Desktop = header con tabs, sin barra inferior. */
+import { conRed } from "@/lib/con-red";
 import { refrescar } from "@/lib/nativo/senal";
 import { useAncho as useAnchoComun } from "@/app/_ancho/Ancho";
 import * as UI from "@tolatino/ui";
@@ -108,7 +109,7 @@ function Marco({ lang, t, yo, ciudad, children, landing = false, letra = false, 
             setDrop(r ? { left: Math.max(16, Math.min(r.left, window.innerWidth - 780 - 16)), top: Math.max(8, r.top + r.height / 2 - 27), width: Math.max(r.width, 780) } : null);
           }}
           onCity={abrir}
-          onLang={() => pasar(async () => { await cambiarIdioma(lang === "es" ? "en" : "es"); refrescar(router); })}
+          onLang={() => pasar(async () => { await conRed(() => cambiarIdioma(lang === "es" ? "en" : "es")); refrescar(router); })}
           onLogin={() => router.push("/entrar")}
           onAvatar={() => router.push("/cuenta")}
           unread={yo && ruta !== "/avisos" ? avisos : 0}

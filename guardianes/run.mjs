@@ -25468,7 +25468,7 @@ const guardianes = {
     if (!/<input value=\{escrito\}/.test(f) || !/up\(\{ promo: v, promoOk: false, promoDias: 0 \}\)/.test(f) || !/const escrito = d\.promoOk \? "" : \(d\.promo \|\| ""\)/.test(f))
       falla(G, F, 0, "el campo del código muestra y guarda lo escrito en el borrador (d.promo): no hay una copia aparte que «Publicar» no mande");
     if (!/if \(r\.campo === "promo"\) \{ up\(\{ promoOk: false, promoDias: 0 \}\); setPromoMal\(true\);/.test(p)) falla(G, P, 0, "cuando el servidor dice que el código no vale, el campo queda abierto, en rojo y con lo escrito");
-    if (!/if \(d\.promo && !d\.promoOk\) \{[\s\S]{0,700}?verPromo\(\); return;\s*\}\s*setPublicando\(true\);\s*const r = await publicar\(d\);/.test(p)) falla(G, P, 0, "«Publicar» con un código escrito sin aplicar lo revisa y ese toque no publica (el botón y las fechas pasan a los días del código antes de publicar)");
+    if (!/if \(d\.promo && !d\.promoOk\) \{[\s\S]{0,700}?verPromo\(\); return;\s*\}\s*setPublicando\(true\);\s*const r = await conRed\(\(\) => publicar\(d\)\);/.test(p)) falla(G, P, 0, "«Publicar» con un código escrito sin aplicar lo revisa y ese toque no publica (el botón y las fechas pasan a los días del código antes de publicar)");
     if (!/\(aplicar \? p\.getByText\('Aplicar', \{ exact: true \}\) : p\.locator\('text=\/\^Publicar · \/'\)\.last\(\)\)\.click\(\);\s*await p\.getByText\(new RegExp\(`\^Con \$\{promo\} tienes/.test(n)) falla(G, N, 0, "publicarBarberia espera a que el código esté aplicado («Con X tienes…»), no al botón «Publicar · N días», que ya existe sin código");
     if (!/publicarBarberia\(b, \{ promo: PC, aplicar: false, promoAntes: 'NOEXISTE9'/.test(e) || !/escrito y sin tocar «Aplicar»: publica con/.test(e)) falla(G, E, 0, "cre9h publica con el código escrito sin tocar «Aplicar» y comprueba que uno que no existe no publica");
     // La misma clase donde hay dinero: el cupón del pago del pedido y el código de los boletos. Un código escrito y sin «Aplicar» se revisa antes de
@@ -31723,7 +31723,7 @@ const guardianes = {
     const a = sinComent(A), ts = cuerpoFn(a, "tarifaSimular") || a.slice(a.indexOf("export async function tarifaSimular("));
     if (!/await simularViaje\(s, /.test(ts) || /cotizacion_calcular|\bdb\(\)|\btx\(/.test(ts)) falla(G, A, 0, "tarifaSimular solo llama a simularViaje (sin cuenta ni consulta propia)");
     const p = sinComent(P);
-    if (!/await tarifaSimular\(vista\.ciudad\.id, R, /.test(p)) falla(G, P, 0, "la pantalla de Tarifas le pregunta al servidor (tarifaSimular) lo que dice el simulador");
+    if (!/await conRedAdm\(\(\) => tarifaSimular\(vista\.ciudad\.id, R, /.test(p)) falla(G, P, 0, "la pantalla de Tarifas le pregunta al servidor (tarifaSimular) lo que dice el simulador");
     // Los montos del simulador (totalCents, cargoCents, servicioCents, margenCents y el cents de cada línea) solo se ENSEÑAN: dinero(x), dinero(Math.abs(margen)) y el
     // signo del margen. Se quitan esas formas y NO puede quedar ninguna otra mención de esos campos, con el nombre de variable que sea (un alias, un destructurado,
     // una cuenta en otra función): cualquier otra cosa es dinero que la pantalla calcula por su cuenta. Y ni reduce ni Math.* sobre montos.

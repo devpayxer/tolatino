@@ -2,6 +2,7 @@
 /* ADM-COLAS (Super Admin.dc.html secColas / qDetail): todo lo que espera una decisión de una persona. Lista de
    QueueCard (la más vieja contra su plazo primero), detalle al lado (≥ 1200) o a pantalla completa, confirmación con
    motivo (ReasonConfirm). El servidor decide qué ve y qué puede decidir cada quien. */
+import { conRedAdm } from "@/lib/con-red";
 import { refrescar } from "@/lib/nativo/senal";
 import { useAncho } from "@/app/_ancho/Ancho";
 import * as UI from "@tolatino/ui";
@@ -97,7 +98,7 @@ export function ConfirmarMotivo({ c, onBack, onDone, desk, objeto }: { c: Confir
         templates={(c.plantillas ?? []).map((t) => ({ label: t, on: motivo === t, onClick: () => setMotivo(t) }))}
         reason={motivo} onReason={(e: { target: { value: string } } | string) => setMotivo(typeof e === "string" ? e : e.target.value)}
         autoFocus={!c.plantillas?.length} cta={pend ? E2("Guardando…", "Saving…") : c.cta ?? E2("Confirmar", "Confirm")} danger={c.peligro} disabled={falta || pend}
-        onConfirm={() => { if (falta || pend) return; start(async () => { const r = await c.hacer(motivo.trim(), elegido, valor); if (!r.ok) setErr(r.mensaje); else onDone(r); }); }}
+        onConfirm={() => { if (falta || pend) return; start(async () => { setErr(null); const r = await conRedAdm(() => c.hacer(motivo.trim(), elegido, valor), E2("", "x") === "x"); if (!r.ok) setErr(r.mensaje); else onDone(r); }); }}
         onBack={onBack} eyebrow={objeto ? `${hojaEt(E2).eyebrow} · ${objeto}` : hojaEt(E2).eyebrow} />
       {err ? <A.AdminNote tone="bad">{err}</A.AdminNote> : null}
     </div>
@@ -141,7 +142,7 @@ export function Colas({ casos, hay = casos.length, pag = 1, porPagina = 50, cont
   }, () => { setCopBusy(false); setToast(E2("El Compa no está disponible ahora. Escribe tu respuesta.", "El Compa isn't available right now. Write your reply.")); }); };
   const ir = (p: Record<string, string | null>) => { const q = new URLSearchParams(sp.toString()); for (const [k, v] of Object.entries(p)) { if (v === null) q.delete(k); else q.set(k, v); } if (!("pag" in p)) q.delete("pag"); router.push(`${path}${q.size ? `?${q}` : ""}`, { scroll: false }); };
   const cola = (sp.get("cola") as Cola | null) ?? null, filtro = sp.get("f");
-  const run = (f: () => Promise<ResAdm>, after?: (r: ResAdm) => void) => start(async () => { const r = await f(); setToast(r.mensaje ?? (r.ok ? E2("Listo. Quedó en la auditoría.", "Done. It's in the audit log.") : "")); if (r.ok) { after?.(r); refrescar(router); } });
+  const run = (f: () => Promise<ResAdm>, after?: (r: ResAdm) => void) => start(async () => { const r = await conRedAdm(f, en); setToast(r.mensaje ?? (r.ok ? E2("Listo. Quedó en la auditoría.", "Done. It's in the audit log.") : "")); if (r.ok) { after?.(r); refrescar(router); } });
   // 9j · Ver las fotos de Salud con motivo no cierra el caso: se queda en él para verlas.
   const quedarse = useRef(false);
   const hecho = (r: ResAdm) => { setToast(r.mensaje ?? E2("Listo. Quedó en la auditoría.", "Done. It's in the audit log.")); setConf(null); if (quedarse.current) { quedarse.current = false; refrescar(router); return; } ir({ caso: null }); refrescar(router); };
@@ -162,7 +163,8 @@ export function Colas({ casos, hay = casos.length, pag = 1, porPagina = 50, cont
   ];
   const regla = cola ? COLAS[cola] : null;
   const asignarA = (ids: string[]) => start(async () => {
-    const eq = await equipoDeCola(ids[0]!);
+    const eq = await conRedAdm(() => equipoDeCola(ids[0]!), E2("", "x") === "x");
+    if (!Array.isArray(eq)) { setToast(eq.mensaje); return; }
     if (!eq.length) { setToast(E2("Nadie más del equipo trabaja esa cola en esa ciudad.", "No one else on the team works that queue in that city.")); return; }
     setConf({ titulo: ids.length === 1 ? E2("Asignar el caso a…", "Assign the case to…") : E2(`Asignar ${ids.length} casos a…`, `Assign ${ids.length} cases to…`), cta: E2("Asignar", "Assign"), elegir: { label: E2("PERSONA DEL EQUIPO", "TEAM MEMBER"), items: eq.map((x) => ({ k: x.id, l: x.nombre })) },
       sub: E2("Le sale en «Míos». Si no lo decide en el tiempo de Configuración › Colas, vuelve a la cola. Queda en la auditoría.", "It shows in their “Mine”. If they don't decide within the time set in Configuration › Queues, it goes back to the queue. It stays in the audit log."), ini: E2("Reparto del día", "Today's assignments"), plantillas: [E2("Reparto del día", "Today's assignments"), E2("Sabe de este tema", "Knows this topic"), E2("Cubre a alguien de vacaciones", "Covering for someone on vacation")],

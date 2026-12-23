@@ -4,6 +4,7 @@
    renovación de Pro, confirmCardPayment con la tarjeta guardada): To'Latino nunca ve lo que la persona escribe en su banco. En el sandbox, el «banco»
    simulado contesta con dos botones. Después, el servidor mira la respuesta en Stripe (nunca le cree a la pantalla) y la pantalla vuelve a enviar lo
    mismo con la misma llave: nada se cobra dos veces. Cerrar no cobra nada: lo retenido se suelta solo si no se confirma a tiempo. */
+import { conRed } from "@/lib/con-red";
 import * as UI from "@tolatino/ui";
 import { useState, type ComponentType } from "react";
 import { bancoSimulado, verificarPago } from "./acciones";
@@ -50,7 +51,7 @@ export function Verificacion({ es, v, modo, pk, onListo, onCerrar }: { es: boole
   const noFuiYo = async () => {
     if (ocupado) return;
     setOcupado(true); setError("");
-    try { await despues(await bancoSimulado(v.pi, false)); } finally { setOcupado(false); }
+    try { await despues(await conRed(() => bancoSimulado(v.pi, false))); } finally { setOcupado(false); }
   };
   const cuerpo = (
     <div className="flex flex-col gap-3.5" data-pantalla="PAGO-3DS">

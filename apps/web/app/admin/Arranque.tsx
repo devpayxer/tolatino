@@ -2,14 +2,15 @@
 /* Primer Admin: solo aparece mientras no exista ningún Admin. El código es de un solo uso. */
 import { Wordmark } from "@tolatino/ui";
 import { useActionState, useState } from "react";
-import { accionArranque } from "./acciones";
+import { accionArranque, type Resultado } from "./acciones";
 import { A } from "./ui";
+import { conRedAdm } from "@/lib/con-red";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 
 export function Arranque({ nombre, lang = "es" }: { nombre: string; lang?: "es" | "en" }) {
   const E2 = (es: string, en: string) => dosIdiomas(!(lang === "en"), es, en);
   const [codigo, setCodigo] = useState("");
-  const [estado, enviar, pendiente] = useActionState(accionArranque, null);
+  const [estado, enviar, pendiente] = useActionState((p: Resultado | null, f: FormData) => conRedAdm(() => accionArranque(p, f), lang === "en"), null);
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-[480px] flex-col gap-5 bg-white px-5 pt-10">
       <Wordmark size={22} />

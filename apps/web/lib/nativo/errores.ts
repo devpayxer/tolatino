@@ -21,6 +21,12 @@ function mandar(x: { tipo: "js" | "red" | "cierre" | "nativo"; nombre?: string; 
 }
 const ruido = (m: string, s: string) => /^Script error\.?$/i.test(m) || /(chrome|moz|safari-web)-extension:\/\//.test(s) || /ResizeObserver loop/.test(m);
 
+/* 23 dic (ADM-6) · Una pantalla que se cayó y la atrapó su error.tsx: React no la cuenta como «error» de la ventana, así que se manda desde ahí. */
+export function avisarCaida(e: Error & { digest?: string }): void {
+  const m = String(e.message ?? ""), s = String(e.stack ?? "");
+  if (!ruido(m, s)) mandar({ tipo: "js", nombre: e.name, mensaje: e.digest ? `${m} (${e.digest})` : m, stack: s });
+}
+
 /* Montado una vez en el marco raíz (app/_cascara/Arranque.tsx). Devuelve cómo quitarlo. */
 export function vigilarErrores(): () => void {
   const err = (e: ErrorEvent) => {

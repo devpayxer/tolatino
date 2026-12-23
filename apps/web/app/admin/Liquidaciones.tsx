@@ -2,6 +2,7 @@
 /* 6e · Liquidaciones de eventos (Super Admin › Eventos y boletos; «Dinero / Transacciones: liquidaciones de eventos, retener o soltar con
    motivo», admin-dashboard L183–185). Hueco compuesto con las piezas del admin (head, kpis, chips, buscador, DenseTable / AdminList,
    ConfirmarMotivo) como Planes › Ingresos (2s, con su CSV). Los montos son los del libro (lib/evt-liquidacion.ts); aquí no se calcula nada. */
+import { conRedAdm } from "@/lib/con-red";
 import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { PanelBloques, type PanelBloqueT as Bloque } from "@tolatino/ui";
@@ -34,7 +35,7 @@ export function Liquidaciones({ d, st, q, puede }: { d: LiqAdmin; st: string | n
   const hecho = (r: ResAdm) => { setToast(r.mensaje ?? E2("Listo. Quedó en la auditoría.", "Done. It’s in the audit log.")); setConf(null); refrescar(router); };
   const head: Bloque = { type: "head", eye: E2("DINERO DE EVENTOS", "EVENT MONEY"), t: E2("Liquidaciones de eventos", "Event settlements"), s: E2(`Lo que se le transfiere a cada organizador por fecha, ${diaSemanaTxt(d.pagoDia, true)} después: lo cobrado menos la comisión, lo devuelto y lo perdido en disputas. Con una disputa abierta o un organizador nuevo, se retiene.`, `What each organizer is paid per date, the following ${diaSemanaTxt(d.pagoDia, false)}: what was charged minus the commission, refunds and dispute losses. With an open dispute or a new organizer, it is held.`), onBack: () => router.push("/admin/eventos"), h1: desk ? 26 : 22,
     act: puede.exportar ? { l: pend ? E2("Exportando…", "Exporting…") : E2("Exportar CSV", "Export CSV"), icon: "folder", onClick: () => start(async () => {
-      const r = await liqCsv(st, q); if (!r.ok || !r.archivo) { setToast(r.ok ? E2("No se pudo.", "Couldn’t do it.") : r.mensaje); return; }
+      const r = await conRedAdm(() => liqCsv(st, q), E2("", "x") === "x"); if (!r.ok || !r.archivo) { setToast(r.ok ? E2("No se pudo.", "Couldn’t do it.") : r.mensaje); return; }
       const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([`﻿${r.archivo}`], { type: "text/csv;charset=utf-8" })); a.download = r.nombre ?? "tolatino-liquidaciones.csv"; document.body.appendChild(a); a.click(); a.remove(); setToast(r.mensaje ?? E2("Descargado.", "Downloaded.")); }) } : undefined };
   if (conf) return <div style={{ display: "flex", flexDirection: "column", gap: 14 }}><ConfirmarMotivo c={conf} desk={desk} onBack={() => setConf(null)} onDone={hecho} /><Toast t={toast} desk={desk} /></div>;
   const k = d.kpi;

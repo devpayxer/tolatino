@@ -1,11 +1,12 @@
 import "server-only";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import type { PoolClient } from "pg";
 import { codigoDeArranqueValido } from "./arranque";
 import { ipCliente, yo, type Yo } from "./cuenta";
 import { db, tx } from "./db";
 import { estadoDosPasos, type Dos } from "./equipo/dos-pasos";
+import { entrarYVolver, RUTA_ADMIN, SESION_TERMINO } from "./sesion-termino";
 
 /* Super Admin: quién es del equipo, qué puede hacer y el rastro de cada acción.
    Regla: el permiso se revisa SIEMPRE aquí (servidor). La pantalla solo esconde lo que no puedes. */
@@ -65,10 +66,15 @@ export async function miembroEquipo(): Promise<{ staff: Staff; dos: Dos } | null
   return { staff: s, dos: await estadoDosPasos(u) };
 }
 
+/* ADM-11 · A media acción no se manda a otra pantalla (se perdía lo escrito): falla con su marca, antes de tocar nada, y conRed (lib/con-red.ts) lo dice. */
+async function cortarAccion() {
+  if ((await headers()).has("next-action")) throw Object.assign(new Error("La sesión del equipo terminó"), { digest: SESION_TERMINO });
+}
 /* Sin cuenta → a entrar. Sin permiso → al inicio del admin con aviso (nunca un error en pantalla). */
 export async function requerir(seccion: string, accion: Accion = "ver"): Promise<Staff> {
   const m = await miembroEquipo();
-  if (!m) redirect("/entrar");
+  if (!m || m.dos.estado !== "ok") await cortarAccion();
+  if (!m) redirect(entrarYVolver((await headers()).get(RUTA_ADMIN)));
   // 9j · Del equipo pero sin el segundo factor de esta sesión: a la pantalla de los dos pasos (nunca a la sección).
   if (m.dos.estado !== "ok") redirect("/admin/dos-pasos");
   const s = m.staff;

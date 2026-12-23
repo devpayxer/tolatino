@@ -3,6 +3,7 @@
    fue, cuántos respondieron y su estado en palabras; abre su página (/pre/{número}). Comparado con «Requests» de Thumbtack (la lista con su estado y
    cuántos profesionales respondieron) y «My quotes» de RepairPal y Openbay (cada cotización con su estado y el número de ofertas). «Ver más» pide la
    página siguiente por cursor al servidor. */
+import { conRed } from "@/lib/con-red";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import type { EstadoSolicitud, MiSolicitud } from "@/lib/mis-solicitudes";
@@ -32,6 +33,6 @@ export function Cotizaciones({ d, es, yo }: { d: { filas: MiSolicitud[]; sigue: 
       x: x.enviados ? `${a} · ${x.respondieron === 1 ? E2("1 respondió", "1 replied") : E2(`${x.respondieron} respondieron`, `${x.respondieron} replied`)}` : undefined, chev: true, on: () => router.push(`/pre/${x.numero}`) };
   }) });
   if (sig) B.push({ type: "more", l: pend ? E2("Cargando…", "Loading…") : E2("Ver más", "Show more"),
-    on: () => { if (!pend) ir(async () => { const r = await misSolicitudesMas(sig); if (r.ok) { setMas([...mas, ...r.filas]); setSigue(r.sigue); } else ui.toast(E2("No se pudo cargar. Recarga la página.", "Could not load. Reload the page.")); }); } });
+    on: () => { if (!pend) ir(async () => { const r = await conRed(() => misSolicitudesMas(sig)); if (r.ok) { setMas([...mas, ...r.filas]); setSigue(r.sigue); } else ui.toast(E2("No se pudo cargar. Recarga la página.", "Could not load. Reload the page.")); }); } });
   return <Marco es={es} code="USR-COTIZACIONES" t={E2("Mis cotizaciones", "My quotes")} s={E2("LO QUE PEDISTE A LOS NEGOCIOS", "WHAT YOU ASKED BUSINESSES FOR")} blocks={B} yo={yo} ui={ui} />;
 }
