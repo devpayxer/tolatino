@@ -463,6 +463,32 @@ Dónde: /n/barberia-el-primo, teléfono, ES, sin sesión → 5705550614. Pasos: 
 
 **Comprobación:** Visto dos veces en pantalla; el código no se siguió.
 
+## Frenan abrir: licencias, cobros y viajes
+
+### POR-5 · Licencia de guardería VENCIDA por fecha: la ficha sigue diciendo «Sí: licencia del estado… Verificada por To’Latino» · frena abrir
+
+Dónde: /n/guarderia-revisora (teléfono y computadora, ES, sin sesión y con vecino). Negocio de prueba «Guarderia Revisora» (5705550771). Pasos: 1. Publicar guardería y mandar la licencia DHS. 2. Equipo: Colas › Licencias › «Verificada con vencimiento» 12/28/2026. 3. Adelantar la fecha (SQL sobre mi licencia id 43: status valid, checked_at=now(), expires_on=2026-12-22) y correr el barrido. 4. Abrir la ficha. Se ve: «LICENCIA · Del estado», «¿TIENE LICENCIA? Sí: licencia del estado de PA (DHS) — Verificada por To’Latino con el registro público» y abajo «LICENCIA · DEL ESTADO». A la vez, /n/…/licencia dice «VENCIDA · TO’LATINO LA REVISA», el panel «Venció el 22 dic 2026 · VENCIDA» y el aviso al negocio «venció… ya no salen en tu página». Por código, además `recibe` = true: seguiría aceptando solicitudes de cupo (no probado: cupos en 0). Debería verse: «Licencia vencida» y sin pedir cupo por la app (docs/ayuda/cupos-y-licencia.md «vencida»; 0532: la fecha se compara en cada consulta).  Código: apps/web/lib/ninos.ts:28-29 (mira solo status, no expires_on; y manda next_review como «vence»). Misma clase probable (no probada) en lib/autos.ts:80, autos-publico.ts, inmuebles.ts:72, salud-publico.ts:41, viajes.ts:73, transporte.ts:111 y la función de la insignia de 0438:242 (status='valid' sin fecha). Repetido: recargando en teléfono y en un contexto nuevo de computadora (y con vecino con sesión).
+
+**Comprobación:** Comprobado en ninos.ts:28-30: el estado sale de `status`, sin mirar la fecha. Las otras lecturas de licencias (autos.ts:80, inmuebles.ts:72, salud-publico.ts:41, viajes.ts:73, transporte.ts:111) tampoco la miran, pero esas no se probaron en pantalla.
+
+### POR-7 · Un negocio que no es de Comida (ni organiza eventos) NO puede conectar su cuenta de cobro: la pestaña «Cobros con tarjeta» está muerta · frena abrir
+
+Dónde: /panel/{id}/cobros, teléfono (barberia-0727, 5705550727) y computadora (guarderia-revisora, 5705550771), ES. Pasos: 1. Cobros y plan. 2. Tocar «Cobros con tarjeta» (o abrir /panel/{id}/cobros directo). Se ve: se queda/regresa a «Tu plan»; nunca aparece «Cobra con tarjeta en la app» ni el botón para conectar el banco. Con eso no se puede activar depósito de citas (POR-6), y el aviso de evento privado «conecta Cobros con tarjeta» (EventoPrivado.tsx:61) manda al mismo callejón (no probado). Debería verse: la pantalla para conectar Stripe en toda categoría que cobra en la app (citas, visitas, noches, fiestas, inscripciones; panel-cobros.md: «citas, boletos, inscripciones, noches, planes, rentas»).  Código: apps/web/app/panel/[id]/[[...r]]/page.tsx:144-145 (`ruta.sub = "plan"` salvo NEG-FOOD u organizador). Repetido: dos negocios de categorías distintas, tocando la pestaña y por dirección directa. Los negocios de ejemplo no lo muestran si ya nacen con cuenta.
+
+**Comprobación:** Comprobado en panel/[id]/[[...r]]/page.tsx:144-145: manda a «Tu plan» a todo lo que no sea Comida ni organice eventos.
+
+### POR-8 · «No llegó» en una cita: al cliente no le llega aviso y ve «Cita terminada · El depósito de $5 se descontó del total» + «¿Cómo te quedó?» (reseña verificada) · frena abrir
+
+Dónde: /cita/C-4838 (teléfono y computadora, ES, vecino 5705550155); negocio barberia-0727. Pasos: 1. Cita con depósito $5, el negocio confirma (se cobran $5). 2. Pasada la hora (adelanté scheduled_at de MI cita con SQL; a la barbería de prueba le puse una cuenta simulada en stripe_accounts porque no hay forma de conectarla, ver POR-7). 3. El negocio toca «No llegó». Se ve: el negocio: «No llegó · el depósito de $5 se queda». El cliente: «Cita terminada … El depósito de $5 se descontó del total», «DINERO · Depósito pagado · se descuenta del total», «en el local … Desde $15», «¿Cómo te quedó? … reseña verificada», y la historia «Tu cita HOY 3:16 PM» como hecha. Ningún aviso (notifications: solo cita_ok_dep). Debería verse: «No llegaste · el depósito se quedó con el negocio», con Ayuda para reclamar, sin pedir reseña verificada ni cobro en el local; y un aviso. (Las visitas a domicilio sí tienen ese estado: «No había nadie».)  Código: apps/web/app/(app)/cita/[num]/Estado.tsx:124 (el estado de plantón solo existe para `aDom`); apps/web/lib/citas-flujo.ts:425-427 (no manda aviso). Repetido: teléfono desde el aviso y computadora en sesión nueva.
+
+**Comprobación:** Comprobado: citas-flujo.ts:425-428 no manda aviso en ese paso, y Estado.tsx:124 solo tiene la pantalla de «No había nadie» para las visitas a domicilio.
+
+### CAT-24 · Viaje/caja: la hoja dice «Not confirmed yet: it is free», el negocio confirma mientras tanto, y al aceptar se le cobran $30 (la mitad) · frena abrir
+
+Dónde: /viaje/V-9104 y V-9105 (envios-quisqueya-cargo, caja $60, recogida al día siguiente), computadora, EN (mismo código ES), cliente 5705550155; dueño 5705550333 en teléfono. Pasos: 1) cliente envía la caja ($60 retenidos); 2) toca «Cancel the trip»: «Not confirmed yet: it is free. We ask for the $60 hold to come off your card»; 3) el dueño toca «Confirm» (cobra $60); 4) el cliente toca «Yes, cancel». Se ve: «You cancelled the trip · Half was charged: $30. We refunded $30.» Base: cancelled / partially_refunded. Debería verse: el servidor no aplica una regla distinta de la que la persona aceptó: responde «ya cambió», la pantalla se refresca y la hoja dice «se cobra la mitad» para que decida. (A menos de 24 h; con 24 h o más devolvería todo, pero la hoja también mentiría.) Código probable: apps/web/lib/viajes.ts:359-365 viajeCliente('cancelar') no recibe lo que la hoja mostró (estado/monto); app/(app)/viaje/[num]/ViajeEstado.tsx:48-50 y acciones.ts:7. Revisar la misma clase en cita, noche, fiesta, inscripción y evento privado. Repetido: dos veces seguidas desde cero (V-9104 y V-9105), idéntico.
+
+**Comprobación:** Comprobado en viajes.ts:357-365: el servidor calcula la mitad con el estado del momento y no sabe qué le dijo la hoja a la persona.
+
 ## Las demás categorías, en inglés y computadora (en curso)
 
 ### CAT-1 · En computadora, tocar un servicio de la lista no lo elige: solo se reservan los 2 de la tarjeta de la derecha · frena abrir
