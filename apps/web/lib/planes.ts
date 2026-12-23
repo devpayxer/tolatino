@@ -54,6 +54,9 @@ export function siguienteVisita(desde: string, dow: number, nth: number, meses: 
 }
 /* El mismo día del mes, el mes siguiente (tope 28). */
 const mesSiguiente = (s: string, dia: number) => { const d = s2d(s); return d2s(new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, dia, 12))); };
+/* 23 dic (dinero) · REGLA: lo que estuvo parado no se cobra al volver. La primera fecha de cobro del calendario del plan (su día del mes) que no quede en el
+   pasado, contando desde `desde`. Guardián loParadoNoSeCobra; de punta a punta, pruebas/e2e/plan-pausa-sin-atrasos.cjs. */
+export const primerCobro = (desde: string, dia: number, hoy: string): string => { let f = desde; while (f < hoy) f = mesSiguiente(f, dia); return f; };
 const hoyDe = async (c: Q, city: string) => (await c.query<{ h: string }>(`select (now() at time zone timezone)::date::text as h from cities where id = $1`, [city])).rows[0]!.h;
 
 async function cuentaDe(c: Q, negocio: string): Promise<string | null> {
@@ -260,7 +263,7 @@ async function unPlan(x: { id: string; numero: string; city: string }, entorno: 
   // 0. 29 nov (0251) · Los avisos que el plan debe de su espera (el proceso se cortó entre decidirla y avisar).
   await avisosPlan(x.id);
   // 1. Pausa que terminó. 29 nov (0249) · O la espera por la cuenta de cobro del negocio, si ya la tiene.
-  await db().query(`update plan_subscriptions set status = 'active', paused_until = null, updated_at = now() where id = $1::bigint and status = 'paused' and paused_until is not null and paused_until <= $2::date`, [x.id, hoy]);
+  await volverDePausa(x, hoy);
   await siguePorCuenta(x, hoy);
   // Decisión DE · Si el negocio o la persona se fue, el plan no cobra: queda en pausa con su razón, se da la visita ya pagada y lo que salió hacia Stripe se termina.
   const freno = await frenarPlan(x.id);
@@ -282,9 +285,63 @@ async function unPlan(x: { id: string; numero: string; city: string }, entorno: 
     falta = await visitaSiDeja(c, x.numero, next, entorno) ? null : next;
   });
   // 3. Cobro del período (uno por período: idem = plan + fecha del cobro).
+  await sinAtrasos(x.id, hoy);
   await cobrarPeriodo(x.id, hoy);
   // Una página que hoy no recibe nada nuevo (oculta, en borrador) sigue con sus planes: su visita nace cuando su mes ya está cobrado.
   if (falta) await tx((c) => visitaSiDeja(c, x.numero, falta!, entorno));
+}
+/* 23 dic (dinero) · La pausa que terminó. Antes solo cambiaba el estado: next_charge_on se quedaba en el mes que venía y el barrido cobraba uno por uno los
+   meses parados (un plan de abril y octubre: 9 cobros en 9 vueltas). Ahora el próximo cobro es el primero de su calendario desde hoy. Si ese período ya tiene un
+   cobro en camino, no se mueve: lo termina su camino de siempre (cobrarPeriodo › enCamino). Con las dos partes, el aviso a la persona y al negocio cuando el
+   plan es de meses fijos o su cobro se movió: anotado en la misma transacción (notice_owed), una vez por pausa. */
+async function volverDePausa(x: { id: string; numero: string }, hoy: string): Promise<void> {
+  const w0 = (await db().query<{ biz: string; uid: string }>(`select business_id as biz, user_id::text as uid from plan_subscriptions where id = $1::bigint and status = 'paused' and paused_until is not null and paused_until <= $2::date`, [x.id, hoy])).rows[0];
+  if (!w0) return;
+  const avisa = (await puedeCobrarNuevo({ negocio: w0.biz, persona: w0.uid })).ok; // si falta una parte, justo después queda en pausa por esa razón (frenarPlan)
+  const hecho = await tx(async (c) => {
+    const w = (await c.query<{ hasta: string; next: string | null; cobro: string | null; day: number; dow: number; nth: number; meses: number[] | null; op: string; plan: string; plan_en: string; cl: string | null; camino: boolean }>(
+      `select s.paused_until::text as hasta, s.next_visit_on::text as next, s.next_charge_on::text as cobro, s.charge_day as day, s.dow, s.nth, s.visit_months as meses, s.operation_id::text as op,
+              o.details#>>'{svc,es}' as plan, coalesce(nullif(o.details#>>'{svc,en}', ''), o.details#>>'{svc,es}') as plan_en, nullif(u.first_name, '') as cl,
+              exists (select 1 from offsession_charges q where q.kind = 'plan' and q.ref_id = s.id::text and q.status = 'pending') as camino
+         from plan_subscriptions s join operations o on o.id = s.operation_id join users u on u.id = s.user_id
+        where s.id = $1::bigint and s.status = 'paused' and s.paused_until is not null and s.paused_until <= $2::date for update of s`, [x.id, hoy])).rows[0];
+    if (!w) return false;
+    const cobro = w.cobro && !w.camino ? primerCobro(w.cobro, w.day, hoy) : w.cobro;
+    let next = w.next ?? hoy;
+    while (next < hoy) next = siguienteVisita(next, w.dow, w.nth, w.meses);
+    const plan: Bi = { es: w.plan, en: w.plan_en }, llave = `plan_vuelve:${x.id}:${w.hasta}`;
+    const debe: AvisosPlan | null = avisa && cobro && (w.meses?.length || cobro !== w.cobro) ? { desde: new Date().toISOString(), avisos: [
+      { a: "u", quien: w0.uid, tpl: "plan_vuelve", v: { plan, dia: diaMes(next), cobro: diaMes(cobro) }, href: `/plan/${x.numero}`, ref: ["plan", x.numero], unaVez: llave },
+      { a: "b", quien: w0.biz, tpl: "biz_plan_cambio", v: { cliente: w.cl ?? { es: "El cliente", en: "The customer" }, plan, que: { es: "terminó la pausa y su plan sigue; los meses en pausa no se cobran", en: "the pause ended and the plan continues; the paused months are not charged" } }, href: `/panel/${w0.biz}/hoy`, ref: ["plan", x.numero], unaVez: llave }] } : null;
+    await c.query(`update plan_subscriptions set status = 'active', paused_until = null, next_charge_on = $2::date, notice_owed = coalesce($3::jsonb, notice_owed), updated_at = now() where id = $1::bigint`, [x.id, cobro, debe ? JSON.stringify(debe) : null]);
+    if (cobro !== w.cobro) await c.query(`insert into operation_events (operation_id, kind, actor, note) values ($1::bigint, 'plan_resumed', 'system', $2::jsonb)`, [w.op, JSON.stringify(
+      { es: `Terminó la pausa: próximo cobro el ${cobro}. Los meses en pausa no se cobran`, en: `The pause ended: next charge on ${cobro}. The paused months are not charged` })]);
+    return !!debe;
+  });
+  if (hecho) await avisosPlan(x.id);
+}
+/* 23 dic (dinero) · Un plan activo con un cobro atrasado: solo se cobra el mes que toca (el que está corriendo) o el que sí tuvo su visita; lo demás estuvo
+   parado (la tarjeta que falló y se arregló después, el barrido que no corrió) y no se cobra. Las visitas de un período son las que caen desde su cobro hasta el
+   siguiente, como en visitaSinDar y frenarPlan. Un cobro en camino, o un «no» por aplicar, sigue su camino de siempre. */
+async function sinAtrasos(subId: string, hoy: string): Promise<void> {
+  await tx(async (c) => {
+    const s = (await c.query<{ cobro: string; day: number; op: string; num: string; tz: string; suelto: boolean }>(
+      `select s.next_charge_on::text as cobro, s.charge_day as day, s.operation_id::text as op, o.number as num, ci.timezone as tz,
+              not exists (select 1 from offsession_charges q where q.kind = 'plan' and q.ref_id = s.id::text and (q.status = 'pending' or q.fail_step = 'owed')) as suelto
+         from plan_subscriptions s join operations o on o.id = s.operation_id join cities ci on ci.id = s.city_id
+        where s.id = $1::bigint and s.status = 'active' and s.next_charge_on < $2::date for update of s`, [subId, hoy])).rows[0];
+    if (!s?.suelto) return;
+    const fin = mesSiguiente(s.cobro, s.day);
+    const v = (await c.query<{ dada: boolean; quitada: boolean }>(
+      `select coalesce(bool_or(status in ('confirmed', 'done') and scheduled_at <= now()), false) as dada,
+              coalesce(bool_or(status = 'cancelled' and cancel_reason = 'plan_pausa' and scheduled_at <= now()), false) as quitada
+         from operations where kind = 'appointment' and details->>'plan' = $1 and (scheduled_at at time zone $4)::date >= $2::date and (scheduled_at at time zone $4)::date < $3::date`, [s.num, s.cobro, fin, s.tz])).rows[0]!;
+    if (v.dada || (fin > hoy && !v.quitada)) return;
+    const cobro = primerCobro(fin, s.day, hoy);
+    await c.query(`update plan_subscriptions set next_charge_on = $2::date, retry_on = null, fail_count = 0, updated_at = now() where id = $1::bigint`, [subId, cobro]);
+    await c.query(`insert into operation_events (operation_id, kind, actor, note) values ($1::bigint, 'plan_resumed', 'system', $2::jsonb)`, [s.op, JSON.stringify(
+      { es: `Lo que estuvo parado no se cobra (desde el ${s.cobro}): próximo cobro el ${cobro}`, en: `The time it was stopped is not charged (since ${s.cobro}): next charge on ${cobro}` })]);
+  });
 }
 /* La visita, si la base la deja nacer (operations_partes). false = todavía no: lo demás de la transacción queda. */
 async function visitaSiDeja(c: PoolClient, numero: string, fecha: string, entorno: string): Promise<boolean> {
@@ -361,8 +418,8 @@ async function cobrarPeriodo(subId: string, hoy: string): Promise<void> {
 export async function terminarCobroPlan(a: import("./cobro-fuera").Intencion): Promise<boolean> {
   const CF = await import("./cobro-fuera");
   const d = a.detalle as { next: string; day: number };
-  const p0 = (await db().query<{ num: string; uid: string; plan: string; plan_en: string; st: string; next: string | null }>(
-    `select o.number as num, s.user_id::text as uid, o.details#>>'{svc,es}' as plan, coalesce(nullif(o.details#>>'{svc,en}', ''), o.details#>>'{svc,es}') as plan_en, s.status as st, s.next_charge_on::text as next from plan_subscriptions s join operations o on o.id = s.operation_id where s.id = $1::bigint`, [a.ref])).rows[0];
+  const p0 = (await db().query<{ num: string; uid: string; plan: string; plan_en: string; st: string; next: string | null; city: string }>(
+    `select o.number as num, s.user_id::text as uid, o.details#>>'{svc,es}' as plan, coalesce(nullif(o.details#>>'{svc,en}', ''), o.details#>>'{svc,es}') as plan_en, s.status as st, s.next_charge_on::text as next, s.city_id as city from plan_subscriptions s join operations o on o.id = s.operation_id where s.id = $1::bigint`, [a.ref])).rows[0];
   if (!p0) return false;
   const p = { ...p0, plan: { es: p0.plan, en: p0.plan_en } as Bi };
   // Decisión DE · Un cobro que nunca se mandó no sale si una de las partes ya se fue: se suelta. El que ya salió se termina con su llave.
@@ -371,7 +428,7 @@ export async function terminarCobroPlan(a: import("./cobro-fuera").Intencion): P
   const cierre = async (c: PoolClient, h: { pi: string; marca: string | null; l4: string | null }) => {
     if (!(await hayAcceso(c as PoolClient))) await ponerAcceso(c as PoolClient, { sistema: "planes" }); // Seguridad · S-02 (0471)
     const u = await c.query(`update plan_subscriptions set charges_ok = charges_ok + 1, next_charge_on = $2::date, fail_count = 0, retry_on = null, updated_at = now() where id = $1::bigint and next_charge_on = $3::date and status = 'active'`,
-      [a.ref, mesSiguiente(d.next, d.day), d.next]);
+      [a.ref, primerCobro(mesSiguiente(d.next, d.day), d.day, await hoyDe(c, p.city)), d.next]); // 23 dic · uno por barrido: los meses que ya pasaron no se cobran
     aplicado = !!u.rowCount;
     await pagoDelPlan(c, a, h.pi, h.marca, h.l4, aplicado);
   };
@@ -452,9 +509,10 @@ export async function trasVerificacionPlan(pi: string): Promise<void> {
 async function periodoYaPagado(a: import("./cobro-fuera").Intencion): Promise<void> {
   const d = a.detalle as { next: string; day: number };
   if ((await db().query(`select 1 from money_alerts where kind = 'offsession_unapplied' and subject_id = $1`, [a.idem])).rowCount) return;
+  const hoy = (await db().query<{ h: string }>(`select (now() at time zone ci.timezone)::date::text as h from plan_subscriptions s join cities ci on ci.id = s.city_id where s.id = $1::bigint`, [a.ref])).rows[0]?.h ?? d.next;
   await tx(async (c) => {
     const u = (await c.query<{ ciudad: string | null }>(`update plan_subscriptions set next_charge_on = $2::date, fail_count = 0, retry_on = null, updated_at = now()
-                                                          where id = $1::bigint and next_charge_on = $3::date and status = 'active' returning city_id as ciudad`, [a.ref, mesSiguiente(d.next, d.day), d.next])).rows[0];
+                                                          where id = $1::bigint and next_charge_on = $3::date and status = 'active' returning city_id as ciudad`, [a.ref, primerCobro(mesSiguiente(d.next, d.day), d.day, hoy), d.next])).rows[0];
     if (!u) return;
     await c.query(`insert into operation_events (operation_id, kind, actor, note) values ($1::bigint, 'period_caught_up', 'system', $2::jsonb)`, [a.op, JSON.stringify(
       { es: `El cobro del ${d.next} ya estaba hecho (${money(a.monto)}): el plan se puso al día sin cobrar otra vez`, en: `The ${d.next} charge was already made (${money(a.monto)}): the plan caught up without charging again` })]);
@@ -548,6 +606,7 @@ export const PLAN_PARADO: Record<"negocio" | "cuenta", Bi> = {
   cuenta: { es: "Tu cuenta se está borrando: tu plan no cobra más. Si lo pediste tú y cambiaste de idea, cancela el borrado en tu perfil y toca «Reanudar».", en: "Your account is being deleted: your plan does not charge anymore. If you asked for it and changed your mind, cancel the deletion in your profile and tap “Resume”." },
 };
 export const PLAN_ESPERA_REANUDAR: Bi = { es: "Tu plan espera a que el negocio conecte su cuenta de cobro: sigue solo cuando la conecte y te avisamos.", en: "Your plan is waiting for the business to connect its payout account: it continues by itself once they do, and we will let you know." };
+const PLAN_FIJO_SIN_PAUSA: Bi = { es: "Este plan solo tiene visitas en meses fijos y no se puede pausar un mes. Puedes saltar la próxima visita o cancelar el plan.", en: "This plan only has visits in fixed months and cannot be paused for a month. You can skip the next visit or cancel the plan." };
 type AvisosPlan = { avisos: Array<import("./cobro-fuera").AvisoDebido>; alerta?: { sujeto: string; negocio: string; ciudad: string; monto: number; detalle: Bi }; desde: string };
 async function esperaCuenta(subId: string, s: { op: string; num: string; biz: string; uid: string; city: string; cents: number; next: string }): Promise<void> {
   if (pasarela.modo() === "apagado") return;
@@ -756,10 +815,15 @@ export async function planCliente(userId: string, numero: string, que: "saltar" 
     }
     // Saltar la próxima / pausar un mes: no hay visita ni cobro ese mes.
     if (s.st !== "active" || !s.next) return no("Este plan no está activo.", "This plan is not active.");
-    const next = siguienteVisita(s.next, s.dow, s.nth, s.meses), charge = s.charge && s.charge <= mesSiguiente(s.next, 28) ? mesSiguiente(s.charge, s.day) : s.charge;
+    // 23 dic (dinero, provisional) · Con meses fijos la próxima visita puede quedar a medio año: «Pausar un mes» no se acepta.
+    if (que === "pausar" && s.meses?.length) return no(PLAN_FIJO_SIN_PAUSA.es, PLAN_FIJO_SIN_PAUSA.en);
+    const next = siguienteVisita(s.next, s.dow, s.nth, s.meses), charge0 = s.charge && s.charge <= mesSiguiente(s.next, 28) ? mesSiguiente(s.charge, s.day) : s.charge;
+    const charge = charge0 ? primerCobro(charge0, s.day, addD(hoy, 1)) : charge0;
+    // 23 dic · El plan vuelve con su próxima visita o con su cobro, lo que llegue antes: el mes de la visita que sí se da se cobra en su día.
+    const vuelve = charge && charge < next ? charge : next;
     await quitarProxima();
-    await c.query(`update plan_subscriptions set next_visit_on = $2::date, next_charge_on = $3::date, status = case when $4 then 'paused' else status end, paused_until = case when $4 then $2::date end, updated_at = now() where id = $1::bigint`,
-      [s.id, next, charge, que === "pausar"]);
+    await c.query(`update plan_subscriptions set next_visit_on = $2::date, next_charge_on = $3::date, status = case when $4 then 'paused' else status end, paused_until = case when $4 then $5::date end, updated_at = now() where id = $1::bigint`,
+      [s.id, next, charge, que === "pausar", vuelve]);
     if (que === "pausar") aviso = { tpl: "plan_pausa", v: { plan: s.plan, dia: diaMes(next) }, biz: s.biz, que: { es: "pausó un mes", en: "paused for a month" }, cl: s.cl, plan: s.plan };
     else aviso = { tpl: "", v: {}, biz: s.biz, que: { es: "saltó la próxima visita", en: "skipped the next visit" }, cl: s.cl, plan: s.plan };
     return { ok: true };

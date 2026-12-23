@@ -12,7 +12,8 @@ calefacción en octubre y aire en abril), cobrada cada mes con tu tarjeta.
 - **Hoy no se cobra nada.** El primer cobro es el día de la primera visita; después, cada mes ese mismo día.
 - Cada visita es una cita confirmada que ves en tu plan y que el negocio ve en Hoy. Si en la visita hace falta algo más,
   te lo preguntan con «Encontré algo más» y solo se hace con tu OK.
-- **Saltar la próxima** o **pausar un mes:** ese mes no hay visita ni cobro. **Cancelar:** no se cobra el mes siguiente;
+- **Saltar la próxima** o **pausar un mes:** ese mes no hay visita ni cobro. Los planes con visitas en meses fijos no se pueden pausar un mes por ahora:
+  puedes saltar la próxima visita o cancelar. **Cancelar:** no se cobra el mes siguiente;
   lo ya cobrado no cambia.
 
 ### Para el negocio
@@ -34,7 +35,7 @@ calefacción en octubre y aire en abril), cobrada cada mes con tu tarjeta.
 |---|---|
 | Un plan del negocio cambia y ya no es de cada mes | Deja de ofrecerse a clientes nuevos. El que ya contrataste sigue con su día, su visita y su cobro de siempre. |
 | El plan dice «por temporada» | No se contrata en la app: toca **Llamar** y lo arreglas con el negocio. |
-| Tu banco rechaza el cobro | No se cobró nada. Te avisamos con lo que sigue: el día en que lo intentamos otra vez (a los 2 días y a los 4). Al tercer rechazo el aviso dice que el plan quedó en pausa, sin visitas ni cobros, hasta que cambies la tarjeta en tu plan (tu plan dice «En pausa · Tu banco rechazó el cobro»); al cambiarla se cobra lo pendiente y sigue. Desde el 29 nov el aviso dice el día o la pausa (antes decía «en 2 días» también al tercero). |
+| Tu banco rechaza el cobro | No se cobró nada. Te avisamos con lo que sigue: el día en que lo intentamos otra vez (a los 2 días y a los 4). Al tercer rechazo el aviso dice que el plan quedó en pausa, sin visitas ni cobros, hasta que cambies la tarjeta en tu plan (tu plan dice «En pausa · Tu banco rechazó el cobro»); al cambiarla el plan sigue y se cobra el mes que está corriendo, o el que sí tuvo su visita; lo que estuvo parado no se cobra. Desde el 29 nov el aviso dice el día o la pausa (antes decía «en 2 días» también al tercero). |
 | Tu banco pide confirmar el cobro del mes (3-D Secure) | No es un rechazo y no se te pide otra tarjeta: te llega el aviso **«Tu banco pide confirmar el cobro de tu plan»** con el enlace a la hoja (también **Confirmar con mi banco** en tu plan). Tienes 12 horas porque el cobro sale solo, sin que estés en la app. Mientras tanto el plan sigue igual (no cuenta como intento fallido). Confírmalo y el mes queda cobrado (ese mismo cobro, nunca dos) y te llega el aviso del cobro. Si no lo confirmas a tiempo o tu banco dice que no, no se cobra nada y cuenta como un cobro que no pasó: te llega **«No se confirmó el cobro de tu plan»** con lo que sigue (el día en que lo intentamos otra vez o, al tercero, que el plan queda en pausa hasta que cambies la tarjeta). Desde el 29 nov. |
 | Quieres cambiar la tarjeta mientras el cobro del mes espera a tu banco o va en camino | No deja, para que el mes no salga con una tarjeta y quede anotada otra: «Tu banco está esperando que confirmes el cobro de tu plan. Confírmalo con «Confirmar con mi banco»; si no lo confirmas, no se cobra nada y después puedes cambiar la tarjeta.» Si el cobro va en camino (Stripe no contestó), dice que se termina solo en unos minutos; si tarda, que se sigue intentando sin cobrar dos veces o, con más tiempo, que lo revisa To'Latino. Desde el 29 nov. |
 | Confirmas el cobro con tu banco pero el aviso de tu banco no nos llega | Lo vemos en Stripe en menos de 15 minutos y el mes queda cobrado (una vez). |
@@ -42,6 +43,8 @@ calefacción en octubre y aire en abril), cobrada cada mes con tu tarjeta.
 | Pasa un día y Stripe sigue sin contestar | To'Latino le pregunta a Stripe qué pasó: si se cobró, el mes queda pagado (una vez); si el cobro nunca llegó, no se cobró nada y el plan se vuelve a cobrar solo, sin contarlo como rechazo. |
 | Saltas la próxima | Esa visita se quita y ese mes no se cobra. |
 | Pausas un mes | Igual que saltar, y el plan dice «En pausa» hasta la fecha en que vuelve (o hasta que toques «Reanudar»). |
+| Tu plan es de meses fijos (abril y octubre) y quieres pausarlo | «Pausar un mes» no sale en esos planes. Salta la próxima visita o cancela el plan. Desde el 23 dic. |
+| Tu plan de meses fijos ya estaba en pausa | Vuelve solo en su fecha. Los meses en pausa no se cobran: el próximo cobro es el siguiente día de cobro de tu plan. Te llega **«Tu plan vuelve de la pausa»** con el día de tu visita y el de tu cobro, y al negocio también se le avisa. Desde el 23 dic. |
 | Cancelas | No se cobra el mes siguiente y la próxima visita se quita. |
 | El negocio no cobra en la app | No se puede empezar el plan en la app: hay que llamarlo. |
 | El negocio todavía no tiene conectada su cuenta de cobro cuando toca el cobro del mes | No es tu banco ni tu tarjeta, y no cuenta como un cobro que no pasó. Tu plan queda **en espera**: no se cobra nada y no hay visitas (la próxima se quita) hasta que el negocio conecte su cuenta. Te llega **«Tu plan está en espera»**: no tienes que hacer nada. Tu plan dice «EN ESPERA · El negocio todavía no puede cobrar tu plan» (sin «Reanudar» ni «Cambiar la tarjeta»: no son tuyos). Cuando el negocio la conecta, el plan sigue solo: te llega **«Tu plan sigue»** con el día de tu próxima visita, y ese día se cobra el mes. Si prefieres no esperar, puedes cancelar el plan. Desde el 29 nov (antes te decía «Tu banco rechazó el cobro»). |
@@ -59,7 +62,7 @@ calefacción en octubre y aire en abril), cobrada cada mes con tu tarjeta.
 **¿Por qué no puedo cambiar la tarjeta ahora?** Porque el cobro del mes está esperando a tu banco (o va en camino) con la tarjeta de antes. Confírmalo o deja que venza (no se cobra nada) y después la cambias.
 **Mi plan dice «En espera»: ¿qué hago?** Nada: el negocio todavía no puede cobrar en la app. No se te cobra ni hay visitas mientras tanto, y te avisamos cuando siga. Si quieres, escríbele al negocio o cancela el plan.
 **¿Cuándo me cobran?** El día de tu primera visita y después cada mes ese mismo día del mes. **¿Cobran si no hay visita?**
-Si saltas o pausas, no. **¿Puedo cambiar el día?** Cancela y empieza otra vez con el día nuevo (o escríbele al negocio).
+Si saltas o pausas, no. **¿Me cobran de golpe los meses que estuvo parado?** No: nunca. **¿Puedo cambiar el día?** Cancela y empieza otra vez con el día nuevo (o escríbele al negocio).
 **El negocio ya no da servicio: ¿pierdo lo que pagué?** Si pagaste una visita que no recibiste, cancela el plan y ese cobro vuelve a tu tarjeta. Si la hora de la visita ya pasó, lo revisa el equipo.
 
 ## El recordatorio de cada visita
@@ -79,7 +82,8 @@ conditioning in April), charged every month to your card.
 - **Nothing is charged today.** The first charge is on the day of the first visit; after that, every month on that same day.
 - Each visit is a confirmed booking that you see in your plan and the business sees in Today. If something else is needed during the visit, they
   ask you with "Found something else" and it is only done with your OK.
-- **Skip the next one** or **pause a month:** that month there is no visit and no charge. **Cancel:** the following month is not charged; what
+- **Skip the next one** or **pause a month:** that month there is no visit and no charge. Plans with visits in fixed months cannot be paused for a month for
+  now: you can skip the next visit or cancel. **Cancel:** the following month is not charged; what
   was already charged does not change.
 
 #### For the business
@@ -101,7 +105,7 @@ conditioning in April), charged every month to your card.
 |---|---|
 | A business's plan changes and is no longer monthly | It stops being offered to new customers. The one you already have keeps its day, its visit and its usual charge. |
 | The plan says "per season" | You do not sign up in the app: tap **Call** and arrange it with the business. |
-| Your bank declines the charge | Nothing was charged. We notify you with what comes next: the day we try again (after 2 days and after 4). On the third decline the notice says the plan is paused, with no visits or charges, until you change the card in your plan (your plan says «Paused · Your bank declined the charge»); when you change it, what is pending is charged and it continues. Since Nov 29 the notice says the day or the pause (before, it said «in 2 days» on the third one too). |
+| Your bank declines the charge | Nothing was charged. We notify you with what comes next: the day we try again (after 2 days and after 4). On the third decline the notice says the plan is paused, with no visits or charges, until you change the card in your plan (your plan says «Paused · Your bank declined the charge»); when you change it, the plan continues and you are charged for the current month, or the one that did have its visit; the time it was stopped is not charged. Since Nov 29 the notice says the day or the pause (before, it said «in 2 days» on the third one too). |
 | Your bank asks you to confirm the monthly charge (3D Secure) | It is not a decline and you are not asked for another card: you get the **«Your bank asks you to confirm your plan charge»** notice with the link to the sheet (also **Confirm with my bank** in your plan). You have 12 hours because the charge runs on its own, without you in the app. Meanwhile the plan stays the same (it does not count as a failed attempt). Confirm it and the month is charged (that same charge, never two) and you get the charge notice. If you do not confirm in time or your bank says no, nothing is charged and it counts as a charge that did not go through: you get **«Your plan charge was not confirmed»** with what comes next (the day we try again or, on the third, that the plan is paused until you change the card). Since Nov 29. |
 | You want to change the card while the monthly charge waits for your bank or is on its way | It does not let you, so the month is never charged to one card while another is on file: «Your bank is waiting for you to confirm your plan charge. Confirm it with «Confirm with my bank»; if you do not, nothing is charged and you can change the card afterwards.» If the charge is on its way (Stripe did not answer), it says it finishes by itself in a few minutes; if it takes longer, that it keeps being retried without charging twice or, later, that To'Latino reviews it. Since Nov 29. |
 | You confirm the charge with your bank but your bank's notice does not reach us | We see it in Stripe in under 15 minutes and the month is charged (once). |
@@ -109,6 +113,8 @@ conditioning in April), charged every month to your card.
 | A day passes and Stripe still has not answered | To'Latino asks Stripe what happened: if it was charged, the month is paid (once); if the charge never arrived, nothing was charged and the plan is charged again by itself, without counting it as a decline. |
 | You skip the next one | That visit is removed and that month is not charged. |
 | You pause a month | Same as skipping, and the plan says "Paused" until the date it returns (or until you tap "Resume"). |
+| Your plan has fixed months (April and October) and you want to pause it | "Pause one month" is not shown on those plans. Skip the next visit or cancel the plan. Since Dec 23. |
+| Your fixed-month plan was already paused | It comes back by itself on its date. The paused months are not charged: the next charge is your plan's next charge day. You get **"Your plan is back from its pause"** with the day of your visit and of your charge, and the business is told too. Since Dec 23. |
 | You cancel | The following month is not charged and the next visit is removed. |
 | The business does not take payments in the app | The plan cannot be started in the app: you have to call them. |
 | The business has not connected its payout account yet when the monthly charge is due | It is not your bank or your card, and it does not count as a charge that did not go through. Your plan is **on hold**: nothing is charged and there are no visits (the next one is removed) until the business connects its account. You get **«Your plan is on hold»**: you do not need to do anything. Your plan says «ON HOLD · The business cannot charge your plan yet» (without «Resume» or «Change the card»: they are not yours). When the business connects it, the plan continues by itself: you get **«Your plan continues»** with the day of your next visit, and the month is charged that day. If you prefer not to wait, you can cancel the plan. Since Nov 29 (before, it told you «Your bank declined the charge»). |
@@ -126,7 +132,7 @@ conditioning in April), charged every month to your card.
 **Why can't I change the card right now?** Because the monthly charge is waiting for your bank (or is on its way) with the previous card. Confirm it or let it expire (nothing is charged) and then change it.
 **My plan says «On hold»: what do I do?** Nothing: the business cannot charge in the app yet. You are not charged and there are no visits meanwhile, and we will let you know when it continues. If you want, write to the business or cancel the plan.
 **When am I charged?** On the day of your first visit and then every month on that same day of the month. **Do they charge if there is no visit?**
-If you skip or pause, no. **Can I change the day?** Cancel and start again with the new day (or write to the business).
+If you skip or pause, no. **Am I charged at once for the months it was stopped?** No, never. **Can I change the day?** Cancel and start again with the new day (or write to the business).
 **The business no longer gives service: do I lose what I paid?** If you paid for a visit you did not get, cancel the plan and that charge goes back to your card. If the visit's time already passed, the team reviews it.
 
 ### The reminder for each visit

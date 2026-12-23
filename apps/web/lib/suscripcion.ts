@@ -264,6 +264,17 @@ async function finDelPeriodo(c: PoolClient, negocio: string, desde: number, cicl
     [negocio, new Date(desde).toISOString()])).rows[0];
   return new Date(finDePeriodo(desde, ciclo === "year" ? "year" : "month", r?.tz || "America/New_York", r?.ancla ?? null)).toISOString();
 }
+/* 23 dic (dinero) · El período que se cobra es el que corre hoy: si el barrido estuvo parado más de un mes, los que ya pasaron enteros no se cobran uno por uno en
+   cada vuelta (lib/planes.ts, la misma regla). Con un cobro en camino no se mueve: se termina con su llave (anotarCobro). Guardián loParadoNoSeCobra. */
+async function periodoQueCorre(k: PoolClient, s: Fila, desde: number): Promise<number> {
+  if (!Number.isFinite(desde)) return desde;
+  for (let i = 0; i < 240; i++) {
+    const fin = Date.parse(await finDelPeriodo(k, s.business_id, desde, s.cycle));
+    if (!(fin > desde) || fin > Date.now()) break;
+    desde = fin;
+  }
+  return desde;
+}
 /* El período cobrado (paso 3): la intención 'done' (una vez: quien llegue segundo, otra pestaña o el barrido, no aplica ni avisa nada), Pro activo
    hasta la fecha y el evento, en UNA transacción; después el aviso y el recibo.
    21 nov (9t2) · Con el estado que se leyó en el `where` (y mirando rowCount): «Volver a Pro» va fuera del candado del plan, y una cortesía, «Anular»
@@ -458,14 +469,14 @@ export async function procesar(negocio?: string) {
     }
     if (s.status === "trial") {
       if (s.trial_choice === "card" && s.card_pm) {
-        const r = await cobrarPeriodo(s, Date.parse(s.trial_ends_at!));
+        const r = await cobrarPeriodo(s, await periodoQueCorre(k, s, Date.parse(s.trial_ends_at!)));
         if (!r.ok && !r.enCamino) await fallo(s, "verificar" in r, r.fuera);
       } else await aFree(s.business_id, s.trial_choice === "no_continue" ? "decidio" : "fin_prueba", s.status);
     } else if (s.status === "canceling") await aFree(s.business_id, "pasar_a_free", s.status);
     // 9t3 · Un cobro en camino (Stripe no contestó) no es un «no» del banco: no cuenta como intento fallido (otro intento sería otra llave: cobraría dos
     // veces); el siguiente paso de procesar o el barrido lo terminan con su llave.
-    else if (s.status === "active") { const r = await cobrarPeriodo(s, Date.parse(s.current_period_end!)); if (!r.ok && !r.enCamino) await fallo(s, "verificar" in r, r.fuera); }
-    else if (s.status === "past_due") { const r = await cobrarPeriodo(s, Date.parse(s.current_period_end ?? s.trial_ends_at!)); if (!r.ok && !r.enCamino) await fallo(s, "verificar" in r, r.fuera); }
+    else if (s.status === "active") { const r = await cobrarPeriodo(s, await periodoQueCorre(k, s, Date.parse(s.current_period_end!))); if (!r.ok && !r.enCamino) await fallo(s, "verificar" in r, r.fuera); }
+    else if (s.status === "past_due") { const r = await cobrarPeriodo(s, await periodoQueCorre(k, s, Date.parse(s.current_period_end ?? s.trial_ends_at!))); if (!r.ok && !r.enCamino) await fallo(s, "verificar" in r, r.fuera); }
     else if (s.status === "courtesy") await aFree(s.business_id, "fin_cortesia", s.status);
   }));
   B.fin();
