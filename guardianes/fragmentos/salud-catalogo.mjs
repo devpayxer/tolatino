@@ -22,8 +22,8 @@ export function saludCatalogo({ readFileSync, existsSync, falla, sinComent }) {
   if (!/attrs\.seg = \(attrs\.seg \?\? \[\]\)\.filter\(\(s\) => mios\.includes\(s\)\);\s*if \(!attrs\.seg\.length\) return no\(/.test(as)) falla(G, AS, 0, "«gratis con tu seguro» se guarda con seguros que el consultorio acepta, y al menos uno");
   // (3)
   if (!/const langs = Array\.isArray\(tool\?\.langs\)/.test(pro) || /langs: \["es", "en"\]/.test(pro)) falla(G, PRO, 0, "los idiomas salen de lo que dijo el consultorio, sin valor de fábrica");
-  if (!/alter column langs set default '\{\}'/.test(readFileSync(BASE, "utf8"))) falla(G, BASE, 0, "health_settings.langs nace vacío");
-  for (const f of readdirSync(MIG).filter((x) => x.endsWith(".sql") && x >= "1072")) if (/alter column langs set default '\{\w/i.test(readFileSync(`${MIG}/${f}`, "utf8"))) falla(G, `${MIG}/${f}`, 0, "health_settings.langs no vuelve a tener idiomas de fábrica");
+  if (!/alter column langs set default '\{\}'/.test(readFileSync(BASE, "utf8").replace(/^\s*--.*$/gm, ""))) falla(G, BASE, 0, "health_settings.langs nace vacío");
+  for (const f of readdirSync(MIG).filter((x) => x.endsWith(".sql") && x >= "1072")) if (/alter column langs set default '\{\w/i.test(readFileSync(`${MIG}/${f}`, "utf8").replace(/^\s*--.*$/gm, ""))) falla(G, `${MIG}/${f}`, 0, "health_settings.langs no vuelve a tener idiomas de fábrica");
   // (4) · en la lista y en toda migración que cargue sugeridos de Doctores
   let n = 0;
   const mirar = (o) => { if (Array.isArray(o)) o.forEach(mirar); else if (o && typeof o === "object") for (const [k, v] of Object.entries(o)) { if (k === "preguntas" && Array.isArray(v)) for (const q of v) { n++; if (DE_SALUD.test(`${q?.es} ${q?.en}`)) falla(G, CAT, 0, `un sugerido pregunta por la salud: ${String(q?.es).slice(0, 80)} (va como aviso, no como respuesta)`); } else mirar(v); } };
