@@ -11,6 +11,24 @@ const { cargar } = require('../lib/ts-servidor.cjs');
 const { Client } = require(path.join(__dirname, '..', '..', 'apps/web/node_modules/pg'));
 const ok = (c, m) => { if (!c) throw new Error('ASSERT ' + m); console.log('  ✓', m); };
 
+const cargarOP = (DB) => cargar('apps/web/lib/oficios-publico.ts', new Proxy({ './db': DB }, { has: (t, k) => k in t || String(k).startsWith('.'), get: (t, k) => t[k] ?? {} }));
+
+// 6 · Dos a la vez, con dos conexiones de verdad y una persona propia de la prueba (se quita al terminar).
+async function carreras() {
+  const { Pool } = require(path.join(__dirname, '..', '..', 'apps/web/node_modules/pg')), P = new Pool({ connectionString: ENT.DBURL, max: 4 });
+  const DB = { db: () => P, tx: async (f) => { const c = await P.connect(); try { await c.query('begin'); const r = await f(c); await c.query('commit'); return r; } catch (e) { await c.query('rollback'); throw e; } finally { c.release(); } } };
+  const MC = cargar('apps/web/lib/mi-casa.ts', { './db': DB }), OP = cargarOP(DB), U = (await P.query(`insert into users (phone, first_name) values ('+1570555' || lpad((random() * 9999)::int::text, 4, '0'), 'Carrera') returning id::text`)).rows[0].id;
+  try {
+    const D = (await P.query(`insert into user_addresses (user_id, street, zip) select $1, g || ' Race St', '18201' from generate_series(1, 2) g returning id::text`, [U])).rows.map((x) => x.id), b = { kind: 'casa', tenure: 'dueno' };
+    const vivas = async () => (await P.query(`select id::text, is_default as def from user_homes where user_id = $1 and removed_at is null`, [U])).rows;
+    const r = await Promise.all([1, 2, 3].map(() => OP.guardarCasa(U, { ...b, address: D[0] }))), L = await vivas();
+    ok(r.every((x) => x.ok) && L.length === 1 && L[0].def, 'tres guardados a la vez de la misma dirección dejan una sola casa');
+    const dos = await OP.guardarCasa(U, { ...b, address: D[1] });
+    const [g, x] = await Promise.all([OP.guardarCasa(U, { ...b, address: D[0], beds: 4, mantener: true }), MC.quitarCasa(U, L[0].id)]), V = await vivas();
+    ok(dos.ok && g.ok && x.ok && V.filter((y) => y.def).length === 1 && V.length <= 2, 'guardar mientras se quita: queda siempre una principal y nada revienta');
+  } finally { for (const t of ['user_homes', 'user_addresses']) await P.query(`delete from ${t} where user_id = $1`, [U]); await P.query(`delete from users where id = $1`, [U]); await P.end(); }
+}
+
 (async () => {
   const C = new Client({ connectionString: ENT.DBURL }); await C.connect();
   let n = 0;
@@ -40,6 +58,23 @@ const ok = (c, m) => { if (!c) throw new Error('ASSERT ' + m); console.log('  �
     ok(col === 'home_equipment_su_casa', 'la base tampoco deja un equipo de Beto en la casa de Ana');
     ok((await MC.misCasas(A)).length === 2 && (await MC.misCasas(A))[0].id === cA && (await MC.misCasas(A))[0].equipos === 1, 'sus casas, la principal primero');
     ok(!(await MC.misCasas("x' or 1=1")).length && !(await MC.miCasa(A, 'nada')), 'un id con otra forma no llega a la base');
+
+    // 1b · Guardar y elegir la casa (lib/oficios-publico.ts, la misma función de «Tu casa» al pedir).
+    const OP = cargarOP(DB), dirDe = async (h) => (await v1(`select address_id::text as a from user_homes where id = $1`, [h])).a, prin = async (u = A) => (await q(`select id::text from user_homes where user_id = $1 and is_default and removed_at is null`, [u])).rows.map((x) => x.id).join();
+    const basica = { kind: 'casa', tenure: 'inq' }, d2 = await dirDe(cA2);
+    await conSp(async () => {
+      ok((await OP.guardarCasa(A, { ...basica, address: d2, beds: 3, mantener: true })).ok && (await prin()) === cA && (await MC.miCasa(A, cA2)).beds === 3, 'editar la que no es principal no cambia la principal');
+      ok((await OP.guardarCasa(A, { ...basica, address: d2 })).ok && (await prin()) === cA2, 'desde la hoja «Tu casa», la que se guarda queda de principal, como siempre');
+      ok((await OP.elegirCasa(A, cA)) && (await prin()) === cA && !(await OP.elegirCasa(B, cA)) && !(await OP.guardarCasa(B, { ...basica, address: d2 })).ok, 'elegir deja una sola principal; con lo de otra persona, nada');
+      await q(`update user_homes set is_default = false where user_id = $1`, [A]);
+      ok((await OP.guardarCasa(A, { ...basica, address: d2, mantener: true })).ok && (await prin()) === cA2, 'si no había principal, la guardada lo es');
+      await q(`with a as (insert into user_addresses (user_id, street, zip) select $1, g || ' Vine St', '18201' from generate_series(1, 8) g returning id) insert into user_homes (user_id, address_id, kind, tenure) select $1, id, 'casa', 'dueno' from a`, [A]);
+      const otra = (await v1(`insert into user_addresses (user_id, street, zip) values ($1, '99 Vine St', '18201') returning id::text`, [A])).id;
+      ok((await OP.guardarCasa(A, { ...basica, address: d2, beds: 2, mantener: true })).ok && !(await OP.guardarCasa(A, { ...basica, address: otra })).ok && (await prin()) === cA2, 'con 10 casas se edita, no se agrega otra, y la principal sigue');
+      await q(`update user_addresses set removed_at = now() where id = $1`, [d2]);
+      ok(!(await OP.guardarCasa(A, { ...basica, address: d2 })).ok && !(await OP.elegirCasa(A, cA2)) && (await prin()) === cA2, 'con la dirección borrada no se guarda ni se elige, y no se toca nada');
+      throw new Error('deshacer');
+    }).catch((e) => { if (e.message !== 'deshacer') throw e; });
 
     // 2 · Entradas malas y topes.
     for (const [p, m] of [[{ kind: 'nave' }, 'un tipo que no existe'], [{ kind: 'otro' }, '«Otro» sin nombre'], [{ kind: 'aire', anio: 1800 }, 'un año imposible'], [{ kind: 'aire', garantia: '2026-02-31' }, 'una fecha que no existe'], [{ kind: "x'--" }, 'un tipo con otra forma'], [{}, 'nada']]) if ((await MC.guardarEquipo(A, cA, null, p)).ok) throw new Error('ASSERT entra ' + m);
@@ -120,6 +155,7 @@ const ok = (c, m) => { if (!c) throw new Error('ASSERT ' + m); console.log('  �
     const c360 = await MC.casas360(A);
     ok(c360.length === 2 && c360.some((x) => x.quitada) && !/Broad|Rheem/.test(JSON.stringify(c360)), 'el 360 del Super Admin: sus casas, sin la calle ni los equipos uno por uno');
     ok((await cod(`set local role tolatino_app`)) !== 'pasó' || (await cod(`delete from home_equipment where user_id = $1`, [A])) === '42501', 'la app no puede borrar filas');
+    await C.query('rollback'); await carreras();
     console.log('MI-CASA: TODO VERDE');
   } catch (e) { console.error(e.message, e.stack?.split('\n')[1] ?? ''); process.exitCode = 1; } finally { await C.query('rollback').catch(() => {}); await C.end(); }
 })();

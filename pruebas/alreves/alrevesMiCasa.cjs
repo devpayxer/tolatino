@@ -31,6 +31,7 @@ const casos = [
   [G, MC, 'select h.id::text, a.zip, h.kind', 'select h.id::text, a.zip, a.street, h.kind'], // el 360 enseña la calle
   [G, RC, ')) !== false) continue;', ')) !== undefined) continue;'], // el aviso que falló no vuelve
   [G, 'packages/db/migrations/0840_mi_casa_equipos.sql', 'and removed_at is null for share;', 'and removed_at is null;'], // el plan nace a la vez que se quita la casa
+  [G, 'apps/web/lib/oficios-publico.ts', 'return tx(async (c) => {\n    await candado(c, userId);\n    if (!(await c.query(`select 1 from user_addresses', 'return tx(async (c) => {\n    if (!(await c.query(`select 1 from user_addresses'], // dos guardados a la vez
   [G, MC, 'export const MAX_EQUIPOS', '// los topes\nexport const MAX_EQUIPOS', false], // control: un comentario
 ];
 let bien = 0;

@@ -40,6 +40,10 @@ export function casaSoloSuya({ readFileSync, existsSync, falla, sinComent, codig
   if (/work_warranties|garantiaVigente/.test(mc) || !mc.includes("left join operation_warranties w on w.operation_id = o.id")) falla(G, MC, 0, "la garantía del historial no es la copia que guardó la cita");
   if (!mc.includes("where o.user_id = $1 and o.kind = 'appointment' and o.details->>'rubro' = 'hogar' and o.details#>>'{casa,id}' = $2")) falla(G, MC, 0, "el historial no se busca por la persona y su casa");
   if (/street|access_note/.test(fn(mc, "casas360"))) falla(G, MC, 0, "el 360 del equipo enseña la calle o cómo entrar a la casa");
+  const op = sinComent("apps/web/lib/oficios-publico.ts");
+  const LLAVE = "c.query(`select pg_advisory_xact_lock(hashtextextended($1, 0))`, [`casa:${userId}`]);";
+  if (!op.includes(LLAVE) || !mc.includes(LLAVE)) falla(G, "apps/web/lib/oficios-publico.ts", 0, "el candado de la casa no usa la misma llave que lib/mi-casa.ts");
+  for (const n of ["guardarCasa", "elegirCasa"]) if (!u(fn(op, n)).includes("return tx(async (c) => { await candado(c, userId);")) falla(G, "apps/web/lib/oficios-publico.ts", 0, `${n} no toma el candado de la casa: se cruza con quitarla o con otro guardado`);
   const b = u(fn(rc, "barrerRecordatoriosCasa")), i = b.indexOf('if ((await valor("casa_recordatorios")) !== 1) return 0;'), j = b.indexOf("update home_reminders x set notified_cycle = x.cycle");
   if (i < 0 || j < 0 || i > j || !b.includes("for update of r skip locked") || !b.includes("unaVez: `casa_rec:${x.id}:${x.ciclo}:")) falla(G, RC, 0, "el barrido no lee el interruptor antes de reclamar, no reclama en una sentencia o puede avisar dos veces");
   for (const n of ["yaLoHice", "aplazar"]) if (!fn(rc, n).includes("cycle = $3")) falla(G, RC, 0, `${n} no comprueba el ciclo que la persona vio`);

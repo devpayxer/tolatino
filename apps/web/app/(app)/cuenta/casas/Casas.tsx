@@ -25,11 +25,9 @@ export function Casas({ es, yo, casas, dirs }: { es: boolean; yo: Yo; casas: MiC
   };
   const cerrar = () => { setF(null); setEdita(null); setErr(""); };
   const guardar = () => { if (!f || ocupado) return; start(async () => {
-    const era = casas.find((x) => x.def && x.address !== f.address);
     const r = await casaGuardar({ address: f.address, kind: f.kind, tenure: f.tenure, beds: f.beds ? Number(f.beds) : null, baths: f.baths ? Number(f.baths) : null, sqft: f.sqft ? Number(f.sqft) : null, year: f.year || null, pets: f.pets || null,
-      heat: f.heat || null, heatAge: f.heatAge || null, wh: f.wh || null, whAge: f.whAge || null, access: f.access || null }).catch(() => null);
+      heat: f.heat || null, heatAge: f.heatAge || null, wh: f.wh || null, whAge: f.whAge || null, access: f.access || null, mantener: !!edita }).catch(() => null);
     if (!r?.ok) { setErr(r ? (es ? r.msg.es : r.msg.en) : E2("No se pudo guardar. Revisa tu conexión.", "Could not save. Check your connection.")); window.scrollTo(0, 0); return; }
-    if (edita && !edita.def && era) await casaElegir(era.id).catch(() => null); // editar una casa no cambia cuál es la principal
     cerrar(); ui.toast(E2("Casa guardada.", "Home saved.")); refrescar(router);
   }); };
   const usar = (c: MiCasa) => start(async () => { const r = await casaElegir(c.id).catch(() => null); if (r?.ok) { ui.toast(E2("Ahora es tu casa principal.", "Now your main home.")); refrescar(router); } else ui.toast(E2("No se pudo. Recarga la página.", "Could not do it. Reload the page.")); });
