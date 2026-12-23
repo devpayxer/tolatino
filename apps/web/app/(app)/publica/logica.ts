@@ -28,7 +28,7 @@ export type Borrador = {
 export const D0 = (): Borrador => ({ v: 2, last: "B1", reach: 0, started: false, t0: 0, name: "", cat: null, subs: [], own: {}, sel: {}, cust: [], via: "list", op: null, addr: "", ref: "", zone: 10, join: null, joinName: "", days: null, tpl: null, cita: false, cover: null, gallery: [], promo: "", promoOk: false });
 export const DAYS = [["Lun", "Mon", "Lunes", "Monday"], ["Mar", "Tue", "Martes", "Tuesday"], ["Mié", "Wed", "Miércoles", "Wednesday"], ["Jue", "Thu", "Jueves", "Thursday"], ["Vie", "Fri", "Viernes", "Friday"], ["Sáb", "Sat", "Sábado", "Saturday"], ["Dom", "Sun", "Domingo", "Sunday"]] as const;
 export const TILES = [["NEG-FOOD", "Comida", "Food", "restaurant"], ["NEG-BELL", "Belleza", "Beauty", "scissors"], ["NEG-AUTO", "Auto", "Auto", "car"], ["NEG-HOGAR", "Hogar", "Home", "wrench"], ["NEG-MERC", "Mercados", "Markets", "cart"], ["NEG-TIENDA", "Tiendas", "Shops", "bag"], ["NEG-FIESTA", "Fiestas", "Parties", "party"]] as const;
-export const ZERO: Record<string, [string, string]> = { cover: ["Gratis", "Free"], fee: ["Gratis", "Free"], min: ["Sin mínimo", "None"], dep: ["Sin depósito", "None"], day: ["No vendes", "None"], mesas: ["No", "No"] };
+export const ZERO: Record<string, [string, string]> = { cover: ["Gratis", "Free"], fee: ["Gratis", "Free"], min: ["Sin mínimo", "None"], cash: ["Sin precio", "Not set"], salir: ["Nada", "Nothing"], mes: ["No vendes", "None"], dep: ["Sin depósito", "None"], day: ["No vendes", "None"] };
 export const cap = (s: string) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
 export const dig = (v: unknown) => String(v ?? "").replace(/\D/g, "");
 export const fmtPh = (v: string) => { const d = dig(v).slice(0, 10); return d.length < 4 ? d : d.length < 7 ? `(${d.slice(0, 3)}) ${d.slice(3)}` : `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}`; };
@@ -43,6 +43,8 @@ export function ahora(tz: string) {
 
 export const F = (d: Borrador) => (d.cat ? Fl.of(d.cat) : null);
 export const own = (d: Borrador): Record<string, unknown> => (d.cat ? Fl.answers(d.cat, d.own, d) : d.own || {});
+/* 23 dic · Lo que se guarda y se publica: solo las respuestas de las preguntas que esta persona ve hoy (Fl.dichas). */
+export const dichas = (d: Borrador): Record<string, unknown> => (d.cat ? Fl.dichas(d.cat, d.own, d) : {});
 /* 9n · El Catálogo del Super Admin manda sobre la lista del diseño (es lo que el servidor guarda: subcategorias_vivas por nombre): una
    subcategoría nueva sale en el paso de subcategorías y en la búsqueda de Publica, una apagada o renombrada deja de salir con su nombre viejo.
    Se rehace cada vez desde la copia del diseño (su orden primero); sin lista viva de una categoría, queda la del diseño. */
