@@ -5,7 +5,7 @@
 const ENT = require('../lib/entorno.cjs');
 const { chromium, devices } = require('playwright'); const { execSync } = require('child_process');
 const B = ENT.B, OUT = ENT.S + '/cap/', H = 'plomeria-rodriguez';
-const sql = (q) => execSync(`docker exec -i ${ENT.DB} psql -U tolatino -d tolatino -At -v ON_ERROR_STOP=1 -q`, { input: q }).toString().trim();
+const sql = (q) => execSync(`docker exec -i ${ENT.DB} psql -U tolatino -d tolatino -qAt -v ON_ERROR_STOP=1`, { input: q }).toString().trim();
 let bien = 0; const ok = (c, m) => { if (!c) throw new Error('ASSERT ' + m); bien++; console.log('  ✓', m); };
 const api = (p, u, b) => p.evaluate(async ([u, b]) => (await fetch(u, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) })).json(), [u, b]);
 const entrar = async (p, tel) => { await p.goto(B + '/entrar'); sql(`delete from otp_codes where phone = '+1${tel}'`); const a = await api(p, '/api/cuenta/codigo', { telefono: tel }); await api(p, '/api/cuenta/verificar', { telefono: tel, codigo: a.codigoPrueba }); };
@@ -40,7 +40,7 @@ process.on('exit', volver); for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) pro
     for (const [n, o] of [['tel', TEL], ['pc', PC]]) {
       const p = n === 'tel' ? t : await abrir(o), foto = async (x) => { await p.waitForTimeout(500); await p.screenshot({ path: `${OUT}hogar-1a-${x}-${n}.png` }); };
       await p.goto(`${B}/n/${H}/visita?s=${piso}`); await dice(p, /CUÁNTO MIDE/i, `${n}: pregunta cuánto mide`); await foto('medida-vacia');
-      const campo = p.locator('input[inputmode="numeric"]').first();
+      const campo = p.locator('input[inputmode="numeric"]:visible').first();
       await campo.fill('500'); await dice(p, /\$4,500/, `${n}: 500 pie² a $9 son $4,500`); await foto('medida');
       await campo.fill('20'); await dice(p, /m[ií]nimo[^$]*\$600/i, `${n}: 20 pie² cobra el mínimo de $600 y lo dice`); await foto('medida-minimo');
       await p.getByText('No sé la medida', { exact: true }).first().click(); await dice(p, /\$600/, `${n}: «No sé la medida» reserva con el mínimo`); await foto('medida-nose');

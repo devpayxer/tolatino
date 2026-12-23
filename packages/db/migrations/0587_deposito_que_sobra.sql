@@ -50,9 +50,11 @@ insert into notif_templates (key, grp, pref, sms, sms_mode, push, push_private, 
     '{"es":"La visita de {cliente} del {dia} sigue abierta. Si ya terminaste, márcala «Lista».","en":"The {dia} visit with {cliente} is still open. If you are done, mark it “Ready”."}')
 on conflict (key) do nothing;
 
-select tolatino_privilegios();
-
 -- Al final, justo antes del commit: el candado de la tabla dura lo mínimo. Las reglas van «not valid» y se validan en la 0589.
+drop trigger if exists operations_sobra on operations;
+create trigger operations_sobra before update of status on operations for each row
+  when (new.kind = 'appointment' and new.status = 'done' and new.status_detail = 'done' and old.status is distinct from 'done' and coalesce(new.details->>'rubro', '') in ('auto', 'hogar'))
+  execute function operations_sobra();
 alter table operations add column if not exists surplus_cents integer;
 alter table operations drop constraint if exists operations_surplus_check;
 alter table operations add constraint operations_surplus_check check (surplus_cents is null or (surplus_cents >= 0 and kind = 'appointment')) not valid;
@@ -61,8 +63,5 @@ alter table operations add constraint operations_cita_cantidad_chk check (
   kind <> 'appointment'
   or ((not (details ? 'n') or (jsonb_typeof(details->'n') = 'number' and details->>'n' ~ (case when details->>'rubro' = 'hogar' then '^[1-9][0-9]{0,4}$' else '^[1-6]$' end)))
       and (not (details ? 'medida') or (jsonb_typeof(details->'medida') = 'string' and details->>'medida' ~ '^[0-9]{3}/[0-9]{2}R[0-9]{2}$')))) not valid;
-drop trigger if exists operations_sobra on operations;
-create trigger operations_sobra before update of status on operations for each row
-  when (new.kind = 'appointment' and new.status = 'done' and new.status_detail = 'done' and old.status is distinct from 'done' and coalesce(new.details->>'rubro', '') in ('auto', 'hogar'))
-  execute function operations_sobra();
+select tolatino_privilegios();
 commit;
