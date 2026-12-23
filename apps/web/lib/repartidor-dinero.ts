@@ -8,6 +8,7 @@ import { pasarela } from "./pagos/pasarela";
 import { pideVerificar } from "./pagos/verificacion";
 import { esSuNegocio, esSuPersona } from "./su-persona";
 import { ponerAcceso, qAcceso, type Acceso } from "./acceso-db";
+import { tarjetaParaCobrar } from "./tarjeta-viva";
 
 /* 9w-2 · El dinero del repartidor independiente (decisiones AZ y BA, 3 dic; plan repartidor-envios-mandao.md §2.5 y §3; migración 0269). Sin pantallas:
    las del repartidor (Ganancias, «Cobrar ahora») son 9w-8 y las del Super Admin (Pagos a repartidores) 9w-9; este archivo es lo que ellas llaman.
@@ -112,7 +113,7 @@ export async function retenerTramo(x: { tramo: string | number; clase: ClaseCobr
   if (x.clase === "tip" && !(Number.isInteger(x.propinaCents) && x.propinaCents! >= 1 && x.propinaCents! <= 20000)) return no(`La propina va de ${usd(1)} a ${usd(20000)}.`, `The tip goes from ${usd(1)} to ${usd(20000)}.`);
   if (x.clase !== "tip" && (x.cotizacion == null || !ID.test(String(x.cotizacion)))) return no("Falta el precio del envío.", "The delivery price is missing.");
   if (x.despues && x.clase !== "tip") return no("Después de entregar solo va propina.", "After delivery only a tip can be added.");
-  let fila: { id: string; monto: number; estado: string; pi: string | null; ciudad: string };
+  let fila: { id: string; monto: number; estado: string; pi: string | null; ciudad: string }, nueva = false;
   const HORAS_LLAVE_TRAMO = (await import("./cobros")).HORAS_LLAVE_STRIPE;
   try {
     fila = await tx(async (c) => {
@@ -121,7 +122,7 @@ export async function retenerTramo(x: { tramo: string | number; clase: ClaseCobr
          values ($1::bigint, $2, null, $3::bigint, $4::uuid, $5::bigint, $6::int, $6::int, 0, null, $7, $8, $9)
          on conflict (idem_key) do nothing returning id::text, amount_cents as monto, status as estado, pi, city_id as ciudad`,
         [tramo, x.clase, x.operacion == null ? null : String(x.operacion), x.quien, x.clase === "tip" ? null : String(x.cotizacion), x.clase === "tip" ? x.propinaCents! : 1, `tramo:${x.llave}`, pasarela.modoDe(x.pm) === "simulador", !!x.despues]); // 9 dic · el de SU tarjeta
-      if (ins.rows[0]) return ins.rows[0];
+      if (ins.rows[0]) { nueva = true; return ins.rows[0]; }
       const ya = (await c.query<{ id: string; monto: number; estado: string; pi: string | null; ciudad: string; tramo: string; clase: string; quien: string; vieja: boolean }>(
         `select id::text, amount_cents as monto, status as estado, pi, city_id as ciudad, leg_id::text as tramo, kind as clase, payer_user::text as quien,
                 created_at <= now() - make_interval(hours => $2::int) as vieja from leg_charges where idem_key = $1`, [`tramo:${x.llave}`, HORAS_LLAVE_TRAMO])).rows[0]!;
@@ -135,7 +136,9 @@ export async function retenerTramo(x: { tramo: string | number; clase: ClaseCobr
   } catch (e) { if ((e as Error)?.message === "vieja") return { ok: false, msg: VIEJO }; return { ok: false, msg: enPalabras(e) }; }
   if (fila.estado === "held") return { ok: true, cobro: fila.id, monto: fila.monto, estado: "retenido" };
   if (fila.estado !== "pending") return no("Ese cobro ya terminó. Vuelve a intentarlo.", "That charge already ended. Try again.");
-  const r = await pasarela.retenerPlataforma({ centavos: fila.monto, pm: x.pm, cliente: x.cliente ?? null, idem: `tramo-${fila.id}`, grupo: `leg-${tramo}`,
+  // 23 dic (TAR-1) · La primera vez que sale, la tarjeta sigue guardada; si no, el cobro queda rechazado como con un «no» del banco.
+  const viva = nueva ? await tarjetaParaCobrar(x.quien, x.pm) : { ok: true as const };
+  const r = !viva.ok ? viva : await pasarela.retenerPlataforma({ centavos: fila.monto, pm: x.pm, cliente: x.cliente ?? null, idem: `tramo-${fila.id}`, grupo: `leg-${tramo}`,
     meta: { leg_charge: fila.id, leg: tramo, kind: x.clase, tl_intencion: `leg_charges:${fila.id}` }, usuario: { id: x.quien, ciudad: fila.ciudad },
     ...(x.guardar ? { guardar: true } : {}), ...(x.fuera ? { fuera: true } : {}) });
   if (!r.ok) {

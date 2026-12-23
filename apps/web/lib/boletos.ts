@@ -12,6 +12,7 @@ import { textoParteFuera } from "./partes-vivas";
 import { bi, diaCorto, dinero, sumarDias, valeL, type Bi } from "./evt-comun";
 import { pasarela } from "./pagos/pasarela";
 import { dosIdiomas } from "@/lib/dos-idiomas";
+import { tarjetaParaCobrar } from "./tarjeta-viva";
 
 /* 6c · Boletos, mesas, extras y códigos: apartar, comprar en nuestra hoja, el boleto y Mis boletos (fase6-eventos.md §3 y §4 6c).
    El servidor decide TODO: precio, existencias, apartado, código, comisión y quién ve qué. El teléfono manda ids y cantidades
@@ -448,6 +449,9 @@ export async function pagarBoletos(userId: string, holdId: string, pmRaw: unknow
     // preguntarle nada a Stripe (ni la huella). Una tarjeta sin lado aquí (real en el sandbox sin clave, simulada en producción) sigue a la pasarela, que
     // la rechaza como siempre («no es de prueba»).
     if (pasarela.modoDe(pm) !== "apagado" && !pasarela.mismoLado(pm, v.cuenta)) throw no(`${pasarela.mezcla.es} No se cobró nada.`, `${pasarela.mezcla.en} Nothing was charged.`, { tarjeta: true, codigo: "modo" });
+    // 23 dic (TAR-1) · La tarjeta sigue guardada (pudo quitarla en otra pestaña con esta pantalla abierta): si no, se elige otra y el apartado sigue igual.
+    const tv = await tarjetaParaCobrar(userId, pm);
+    if (!tv.ok) throw no(`${tv.mensaje.es} No se cobró nada.`, `${tv.mensaje.en} Nothing was charged.`);
     // Mientras paga, el apartado no vence (2 min de margen); el contador de la pantalla es solo pantalla.
     if (h.st === "held" && h.vivo) await db().query(`update ticket_holds set expires_at = greatest(expires_at, now() + interval '2 minutes') where id = $1::uuid and status = 'held' and expires_at > now()`, [holdId]);
     // 6d · Una oferta de la lista de espera vencida no se vuelve a apartar: ya pasó a la siguiente persona.

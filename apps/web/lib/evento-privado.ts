@@ -1,5 +1,6 @@
 import { notaLinea } from "./nota-linea";
 import { VE_LA_CASA } from "./lugar-pedido";
+import { tarjetaParaCobrar } from "./tarjeta-viva";
 import "server-only";
 import { type Acceso, ponerAcceso, qAcceso, txAcceso } from "./acceso-db";
 import { sinParte, textoParte, textoParteFuera } from "./partes-vivas";
@@ -381,6 +382,8 @@ export async function aceptarEvp(userId: string, numero: string, version: number
     if (!x.cuenta) { await c.query("rollback"); return no("El restaurante no puede cobrar el depósito ahora. Escríbele por Mensajes; no se cobró nada.", "The restaurant cannot take the deposit right now. Write them in Messages; nothing was charged."); }
     // El depósito sale SOLO de la propuesta guardada (la calculó la base); la comisión, de fee_rules «evp».
     const dep = q.dep, fee = Math.min(await comision(c, "evp", dep), dep);
+    const tv = await tarjetaParaCobrar(userId, pmOk);
+    if (!tv.ok) { await c.query("rollback"); return no(`${tv.mensaje.es} No se cobró nada; la propuesta sigue.`, `${tv.mensaje.en} Nothing was charged; the proposal still stands.`); }
     const cliente = await pasarela.cliente(userId, pmOk).catch(() => null);
     const ret = await pasarela.retener({ centavos: dep, comision: fee, destino: x.cuenta, pm: pmOk, cliente, idem: `evp-${q.id}-${pmOk.slice(-24)}`, usuario: { id: userId, negocio: x.id, ciudad: x.city }, meta: { private_event: numero, business_id: x.id } });
     if (!ret.ok) { await c.query("rollback"); return no(`${ret.mensaje.es} No se cobró nada; la propuesta sigue.`, `${ret.mensaje.en} Nothing was charged; the proposal still stands.`, { tarjeta: true }); }
