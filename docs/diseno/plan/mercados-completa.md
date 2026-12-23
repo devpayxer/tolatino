@@ -1,7 +1,7 @@
 # Mercados y Bodegas, completa — plan del 23 dic (decisión DQ)
 
 **Propuesta para el OK del fundador; no se construye nada hasta entonces.** Sale de leer el código de las tres puntas en `main` (204bd036) y en la rama de Productos (`claude/carril-comercio`, b2dd8052, que ya trae A-2), y de los planes
-que Mercados hereda. **No se recorrió la app:** todo es **[L]**, leído en el código; nada es [V]. Rutas desde `apps/web/`. Las líneas citadas son de `main`: en la rama de Productos `lib/mercado.ts` está corrido unas 12 a 14 líneas.
+que Mercados hereda. **Recorrido en pantalla el 23 dic** (base local, build de `main`, teléfono y computadora, ES/EN): lo que se vio quedó como estaba escrito o se corrigió aquí, y lo nuevo va marcado **[V]**. Lo que no se pudo ver sigue **[L]**: el catálogo encendido, los topes de 200 productos y 30 líneas, el cupo por franja y la pausa, «hay menos», un mercado que cierra o se queda sin repartidor, el alcohol y P-3. Rutas desde `apps/web/`. Las líneas citadas son de `main`: en la rama de Productos `lib/mercado.ts` está corrido unas 12 a 14 líneas.
 **Este documento no cambia código.** El código de Mercados es del carril Productos. Los mandatos sí tocan `lib/mercado.ts`, `lib/merc-publico.ts` y sus pantallas: los construye la sesión de Productos, o esta con el archivo cedido, siempre
 detrás de P-3 y en serie (CF). `lib/pedir.ts` y `lib/cobros.ts` solo se tocan donde un mandato lo diga. Lo de datos personales y seguridad que no deba ser público va al documento privado, no aquí.
 
@@ -37,8 +37,11 @@ detrás de P-3 y en serie (CF). `lib/pedir.ts` y `lib/cobros.ts` solo se tocan d
 | D2 | El Super Admin no tiene «Devolver» para el mercado en Transacciones, ni una parte ni un pedido ya entregado. Solo tiene «Cancelar pedido», que devuelve todo si no ha salido. Lo demás va por la cola de Ayuda o por la respuesta del negocio | `app/admin/Transacciones.tsx:56`, `:240`; `app/admin/acciones-colas.ts:748`; `lib/ayuda-cita.ts:469-507` |
 | D3 | La ayuda dice «a ti nunca se te suma nada», pero con tarjeta se suman el cargo de servicio y el de pedido pequeño. Tampoco pone el cargo de servicio en lo que se retiene | `docs/ayuda/pedido-del-mercado.md:52`, `:18`; `lib/mercado.ts:253-254` |
 | D4 | No hay propina. El pedido la manda en 0 y no la guarda, tampoco con el repartidor del negocio, al que BA da la propina directa. Y el cierre de «nadie abre» ya lee `tip_cents` | `lib/mercado.ts:257`, `:279-282`, `:465` |
-| D5 | El servidor deja pedir a un mercado Gratis hasta su tope del mes. La página no le enseña a un Gratis ni la pestaña Productos ni «Ordenar». El tope además cuenta todo pedido creado, también los vencidos y rechazados | `lib/mercado.ts:183`, `:282`; `lib/merc-publico.ts:60` (`mercRecibe` en Productos); `app/(app)/n/[id]/Ficha.tsx:71`, `:143`; `lib/pedir.ts:196-199` |
-| D6 | Con la ley de DF el cargo de servicio no queda congelado. En `main` se cobra entero con cualquier venta, y con todo «no hay» en un domicilio el envío sí entra. Lo arregla P-3, que ya lo trae | `lib/mercado.ts:372-373` |
+| D5 | **[V]** El servidor deja pedir a un mercado Gratis hasta su tope del mes, también con tarjeta, entrando por `/n/<id>/mercado`. La página de un Gratis no tiene pestañas ni «Ordenar»: enseña una muestra de Productos con «Cómo llegar» y dice «Pagas en el local» y «envío hoy $X», así que promete envío y niega el pago en la app que el servidor acepta. El tope además cuenta todo pedido creado, también los vencidos y rechazados | `lib/mercado.ts:183`, `:282`; `lib/merc-publico.ts:60` (`mercRecibe` en Productos); la ficha servida es `app/(app)/n/[id]/FichaNueva.tsx` (no `Ficha.tsx`); `lib/pedir.ts:196-199` |
+| D6 | Con la ley de DF el cargo de servicio no queda congelado. En `main` se cobra entero con cualquier venta, y con todo «no hay» en un domicilio el envío sí entra. Lo arregla P-3, que ya lo trae. **[V]** Con todo «no hay» en un domicilio, el pedido no se cierra ni ofrece cancelarse gratis: el cliente solo ve «Está bien, cobrar» el envío, y el mercado puede marcar «Va en camino» y «Entregado» sin nada que llevar | `lib/mercado.ts:372-373` |
+| D7 | **[V]** «Está bien, cobrar» puede cobrar más de lo que vio el cliente. Detalle por privado | `lib/mercado.ts` |
+| D8 | **[V]** Mi cuenta › Pedidos enseña el estimado y no lo cobrado: un domicilio con todo «no hay» y $4.99 cobrados sale como «$32.50» | `lib/mi-cuenta.ts:31` (`o.total_cents`) |
+| D9 | **[V]** Transacciones › Mercado calcula «liberado» como lo retenido en el primer cobro menos todo lo cobrado neto: una devolución de $5 sale como «liberado $5.00», y con el cobro extra del «OK por más» sale «liberado $-12.14». No hay «devuelto» aparte | `app/admin/Transacciones.tsx:54`; `lib/admin-tx.ts:121`, `:152` |
 
 ### Callejones sin salida
 | # | Qué pasa | Dónde |
@@ -49,9 +52,13 @@ detrás de P-3 y en serie (CF). `lib/pedir.ts` y `lib/cobros.ts` solo se tocan d
 | S4 | El negocio elige el sustituto entre los **12 primeros productos**, sin buscador | `app/panel/MercadoPanel.tsx:153-155` |
 | S5 | La preferencia del cliente («llámame», «uno parecido, con mi OK», «no lo cambies») la guarda el pedido, pero solo la respeta la pantalla del panel. El servidor deja proponer un sustituto a quien dijo «no» | `lib/mercado.ts:285` la guarda; `:1039-1071` no la mira; `MercadoPanel.tsx:153` |
 | S6 | El sustituto no descuenta existencias (LAUNCH 2431), y no se puede marcar «no hay» sobre él | `lib/mercado.ts:1045` |
-| S7 | «Volver a pedir» manda al mercado a `?tab=menu`, una pestaña que un mercado no tiene, y no llena el carrito (LAUNCH 2431) | `app/(app)/cuenta/pedidos/Pedidos.tsx:62`; `Ficha.tsx:143`, `:476` |
+| S7 | **[V]** «Volver a pedir» abre la pestaña Productos del mercado (la ficha servida traduce `?tab=menu`), pero no llena el carrito (LAUNCH 2431) | `app/(app)/cuenta/pedidos/Pedidos.tsx:62`; `FichaNueva.tsx:222` |
 | S8 | Un pedido aceptado no lo cancela el cliente, y no vence solo: si el mercado lo deja en «preparando», solo sale si el mercado o el equipo lo cancelan. A-1 avisa a la hora y lo pasa al equipo a las 3 | `lib/puede-cancelar.ts:24`; `lib/pedido-cancelar.ts:36-52`; `a1-pedidos-sin-callejon.md:43` |
 | S9 | La herramienta del mercado en el panel solo lista 60 productos: desde ahí no se puede marcar «se acabó hoy» ni cambiar el precio por libra a los demás | `lib/retail.ts:25`; `app/panel/Retail.tsx:53-55` |
+| S11 | **[V]** Con el catálogo de Mercados apagado, los alérgenos que el dueño marcó en un producto propio no salen, y nada dice que hay que preguntar | `lib/merc-publico.ts:50` |
+| S12 | **[V]** La marca EBT es una casilla suelta del producto: en los datos de ejemplo sale en limpieza, desechables y mascotas, y la app la muestra | `items.ebt` |
+| S13 | **[V]** Un mercado con envío encendido y sin cuenta de cobros anuncia envío y «Pago: tarjeta», pero a domicilio no se puede pagar («Enviar» apagado). Un mercado sin nada que pedir (todo 21+ en la tienda) ofrece «Ordenar» y abre un pedido vacío | `PedidoMercado.tsx` |
+| S14 | **[V]** Un pickup en «listo» que nadie recoge no tiene regla: queda retenido y abierto, como S8 | `lib/mercado.ts:645-666` |
 | S10 | Si el cliente no contesta el «OK por más», el pedido no puede pasar a «listo», y no hay plazo | `lib/mercado.ts:960-961` |
 
 ### Promesas que nadie cumple
@@ -74,7 +81,7 @@ detrás de P-3 y en serie (CF). `lib/pedir.ts` y `lib/cobros.ts` solo se tocan d
 | Pago | tarjeta con retención, o «pagar en el mercado» (efectivo o EBT), solo al recoger | | propina (D4); carteras (C-7b) |
 | Seguimiento y recibo | pasos, mapa, foto, código; cada línea pedida y pesada, cambiada o quitada, con su monto y la foto; estimado, real, retenido, cobrado y liberado (`MercadoEstado.tsx:134-160`) | lo devuelto después no sale en el pedido | versión para guardar o imprimir (después de abrir) |
 | Sustitución | proponer uno; 10 minutos para contestar | | elegir otro de la lista; «llámame» de verdad (llamada oculta, LAUNCH 2473); cantidad parcial («hay 2 de 3») |
-| Ayuda | 8 motivos (4 con foto), hasta 7 días; contesta el negocio y después el equipo (`lib/ayuda-cita.ts:41-86`) | siempre espera respuesta | devolución al momento en lo claro (decisión 3) |
+| Ayuda | 8 motivos (4 con foto), hasta 7 días; contesta el negocio y después el equipo (`lib/ayuda-cita.ts:41-86`) | siempre espera respuesta. **[V]** El cliente no elige línea ni monto: el monto lo pone el negocio, y si acepta con menos, el cliente solo ve «Entendido», sin pedir revisión. Un pedido aceptado en «Preparando» no ofrece Ayuda aunque la franja haya pasado. Habla de «la cita» | devolución al momento en lo claro (decisión 3) |
 | Reseña y Mi cuenta | reseña al terminar; lista de pedidos | volver a pedir (S7) | |
 
 ### Negocio
@@ -90,7 +97,7 @@ detrás de P-3 y en serie (CF). `lib/pedir.ts` y `lib/cobros.ts` solo se tocan d
 | Informes | | | ventas por producto, «no hay» por producto y ajustes de peso (Pro) |
 
 ### Repartidor
-- **Existe [L]:** se asigna en «listo», prueba de entrega y efectivo al entregar (`lib/repartidor.ts:99`, `:190`, `:277`, `:326`). Revisa la ID del alcohol en la puerta (`:288-291`), construido y apagado.
+- **Existe [L]:** se asigna en «listo» y prueba de entrega, con foto o código (`lib/repartidor.ts:99`, `:190`, `:277`). En Mercados el envío es solo con tarjeta (`lib/mercado.ts:155`): no hay efectivo al entregar. **[V]** No hay instrucciones de entrega («dejar en la puerta»): la nota general la ve el panel, no el repartidor. Revisa la ID del alcohol en la puerta (`:288-291`), construido y apagado.
 - **Falta:**
   - la marca de **frío** y de «en la puerta», en la oferta y en la entrega;
   - lo de C-3: espera guiada si no abren, y soltar el pedido.
@@ -243,7 +250,7 @@ Los platos y lo preparado del mercado usan las tres marcas de C-6. Mientras no e
 - **La ID del alcohol** nunca se fotografía, y no se guarda ni su número ni la fecha de nacimiento.
   - Queda el registro que ya existe (`alcohol_id_checks`, `0440`): resultado, tipo de documento, estado emisor, comprobaciones, quién, cuándo y, a domicilio, dónde.
   - Sale en «Tus datos» sin la ubicación. MER-7 lo reusa en el mostrador y en la puerta; no crea otro.
-- **Lo que ve el repartidor:** nombre e inicial, dirección, franja, efectivo, frío, «en la puerta» y si lleva alcohol.
+- **Lo que ve el repartidor:** nombre e inicial, dirección, franja, frío, «en la puerta» y si lleva alcohol.
   - Nunca el teléfono (`lib/repartidor.ts:167`), las notas por línea ni la foto de la balanza.
   - A DoorDash solo va la nota de la dirección.
 - **El equipo de To'Latino**, al mirar el panel, no ve las notas del cliente (como hoy).
@@ -289,11 +296,11 @@ Mercados no rehace ninguna. Si Comida no ha servido la pieza que un mandato nece
 
 | | Mandato | Qué deja hecho | Necesita | Se puede encender | Horas | % tokens |
 |---|---|---|---|---|---|---|
-| **MER-0** | Lo roto (subida propia) | <ul><li>D1: el servidor da la regla y el cargo de Drive con las opciones; la pantalla los muestra, pide los avisos y los manda</li><li>D3, D5</li><li>S1, S3, S7 (la pestaña)</li><li>las promesas en todas sus pantallas</li><li>«Recoger» por «Pickup» (2445)</li><li>LAUNCH 2271, 2341 y 2273</li><li>lo del documento privado</li><li>prueba de punta a punta con domicilio y tarjeta</li></ul> | P-3 | | 6 a 8 | 15 |
+| **MER-0** | Lo roto (subida propia) | <ul><li>D1: el servidor da la regla y el cargo de Drive con las opciones; la pantalla los muestra, pide los avisos y los manda</li><li>D3, D5</li><li>S1, S3</li><li>D6 con todo «no hay»: se cierra sin cobro, como dice DF</li><li>D7: «Está bien, cobrar» con el total visto, y volver a pesar devuelve el pedido a «preparando» (era MER-3b), con su guardián y su «al revés»</li><li>D8 y D9: lo cobrado en Mi cuenta, y «liberado» y «devuelto» bien en Transacciones</li><li>S11: los alérgenos del dueño a la vista</li><li>S12: EBT atada a la clase de impuesto y los datos de ejemplo corregidos</li><li>S13</li><li>las promesas en todas sus pantallas</li><li>«Recoger» por «Pickup» (2445)</li><li>LAUNCH 2271, 2341 y 2273</li><li>lo del documento privado</li><li>prueba de punta a punta con domicilio y tarjeta</li></ul> | P-3 | | 9 a 11 | 21 |
 | **MER-1** | Encender por familia | <ul><li>alta, sugeridos y familias comprobados con el catálogo encendido</li><li>botón y permiso por subcategoría</li><li>encendido por familia</li><li>las 3 subcategorías de abogado (2449 y 2460)</li></ul> | | Bodega y abarrotes | 3 a 4 | 8 |
 | **MER-2** | Sustituir como Instacart | <ul><li>preferencia por línea respetada en el servidor (S5)</li><li>«este otro» elegido por el cliente</li><li>buscador y sugeridos para el negocio (S4)</li><li>«hay menos»; pedir otro</li><li>el sustituto descuenta existencias (S6)</li><li>vencimiento con candado</li><li>decisión 2</li><li>los textos con candado de Retail y de la ayuda, si cambian</li></ul> | P-3 | | 8 a 10 | 19 |
 | **MER-3a** | Buscar y pedir | <ul><li>buscador en el mercado</li><li>catálogo paginado en la ficha y en el panel (S9)</li><li>S2</li><li>volver a pedir con el carrito lleno</li><li>aviso de producto caído</li></ul> | P-3 | | 5 a 6 | 12 |
-| **MER-3b** | Cantidad, peso y propina | <ul><li>cantidad libre</li><li>margen por línea y «Está bien, cobrar» con el total visto</li><li>«OK por más» con plazo (S10)</li><li>propina (D4, decisión 4)</li><li>lo devuelto después en el pedido</li><li>la foto como prueba en «borrar cuenta»</li></ul> | P-3, C-3 | Frescos al peso y al corte | 6 a 7 | 14 |
+| **MER-3b** | Cantidad, peso y propina | <ul><li>cantidad libre</li><li>margen por línea</li><li>«OK por más» con plazo (S10)</li><li>propina (D4, decisión 4)</li><li>lo devuelto después en el pedido</li><li>la foto como prueba en «borrar cuenta»</li></ul> | P-3, C-3 | Frescos al peso y al corte | 5 a 6 | 12 |
 | **MER-4** | Lo que llega mal | <ul><li>lo frío de punta a punta</li><li>devolución al momento (decisión 3) con sus carreras</li><li>«venía en mal estado»</li><li>decisiones 7 y 8</li></ul> | C-3, C-4a | | 6 a 8 | 14 |
 | **MER-5** | Preparar el pedido | <ul><li>lista para preparar por sección: encontrado, menos o no hay, con el peso y su foto en la misma pantalla</li><li>ticket impreso</li><li>subir y cambiar precios en lote</li></ul> | C-4b (si no está, el ticket sale de aquí) | | 8 a 10 | 19 |
 | **MER-6** | EBT en la caja | <ul><li>«hasta unos $X con EBT» en la ficha y el carrito</li><li>marca por clase</li><li>por escrito, lo que pediría el EBT en línea</li></ul> | porción C | | 2 a 3 | 5 |
@@ -302,9 +309,9 @@ Mercados no rehace ninguna. Si Comida no ha servido la pieza que un mandato nece
 | **MER-9** | Super Admin | <ul><li>«Devolver» (D2) con su regla</li><li>colas de «sin contestar» y «preparando demasiado»</li><li>tasa de «no hay» y de ajustes de peso</li><li>clase de impuesto y EBT por producto</li><li>mayoreo y puestos</li></ul> | | | 6 a 7 | 14 |
 | **MER-10** | Cierre | <ul><li>informes del mercado</li><li>triángulo completo y comparación final</li><li>capturas en teléfono y computadora</li><li>una prueba por familia</li><li>El Compa</li></ul> | | las 5 | 7 a 8 | 17 |
 
-- **Total: 64 a 80 horas y cerca del 154 % de los tokens de una semana** (sin MER-0, 58 a 72 horas y 139 %). Es la mitad que Comida (315 %): el pedido, el peso y la sustitución ya existen, y lo de la entrega se hereda.
+- **Total: 66 a 82 horas y cerca del 158 % de los tokens de una semana** (sin MER-0, 57 a 71 horas y 137 %). Es la mitad que Comida (315 %): el pedido, el peso y la sustitución ya existen, y lo de la entrega se hereda.
 - **Cómo se estimó:** las horas salen de lo que tardaron P-1 a P-3; el porcentaje es una estimación.
-- **Lo primero:** MER-0 a MER-3b son el 44 % y dejan bien el pedido de todos los días.
+- **Lo primero:** MER-0 a MER-3b son el 46 % del plan y dejan bien el pedido de todos los días.
 - **Lo sensible** (MER-0, MER-2, MER-3b, MER-4, MER-5, MER-6, MER-7 y MER-9) lo escribe un modelo y lo revisa otro, de dos miradas.
 - **Cada mandato** sale en una subida, con sus capturas, su ayuda ES/EN y las acciones de El Compa.
 - **Migraciones:** del rango de Productos; las asigna su sesión.
@@ -372,6 +379,7 @@ Se cumple todo esto, y tú das el OK:
 - ninguna promesa sin quien la cumpla.
 
 ## Cómo se hizo
+- **Recorrido en pantalla (23 dic):** cinco recorridos con Sonnet (dinero; el pedido con peso y sustituto; domicilio y repartidor; Ayuda y Super Admin; todas las pantallas en ES y EN) y un crítico con Opus que reprodujo lo grave y lo comprobó en el código. Opus confirmó en el código D7, D8 y D9. Ninguna de las ocho decisiones cambió; cuatro cosas de dinero y salud pasaron a MER-0. Lo de textos se pasó a Productos.
 - **Sonnet**, tres ayudantes:
   - leyeron el código y los planes;
   - compararon en la web, aunque la red no dejó abrir páginas: todo es resultado del buscador.
