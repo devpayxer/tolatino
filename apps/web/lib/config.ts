@@ -91,7 +91,7 @@ export type ClaveConfig =
   | "campana_por_semana" | "campana_sms_por_mes" | "campana_aprobar_desde" | "campana_lote" | "destacados_por_ciudad" | "destacados_dias"
   | "fundadores_vecinos" | "fundadores_negocios" | "promotor_operaciones" | "promotor_recompensa_cents" | "promotor_dias_prueba"
   // C-002 · Patrocinados de la página de categoría: puestos, precios y cuánto adelante se reserva (0173; Configuración › Crecimiento)
-  | "patrocinio_puestos" | "patrocinio_semana_cents" | "patrocinio_mes_cents" | "patrocinio_dias_adelante"
+  | "patrocinio_puestos" | "patrocinio_semana_cents" | "patrocinio_mes_cents" | "patrocinio_dias_adelante" | "patrocinio_aviso_subida_dias"
   // C-003 · Patrocinados de la página de Eventos: puestos por ciudad y precios (0174; Configuración › Crecimiento)
   | "patrocinio_evt_puestos" | "patrocinio_evt_semana_cents" | "patrocinio_evt_mes_cents"
   // 9t · Destacados de Eventos: fijados a la vez por ciudad (0183; Configuración › Crecimiento)
