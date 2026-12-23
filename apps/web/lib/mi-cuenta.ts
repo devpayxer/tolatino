@@ -6,6 +6,7 @@ import { sinBloqueos } from "./comunidad";
 import { misPlatosGuardados } from "./platos-guardados";
 import { vencer } from "./pedidos";
 import { vencerMesas } from "./reservas";
+import { EN_PAUSA } from "./visitas-inm";
 import { NOVEDAD_CONTROL_OK } from "./visible-publico";
 
 /* Mi cuenta (diseño «To'Latino Mi cuenta»: homeV, ordersV, citasV): lo de la persona, del servidor. Fechas al navegador en
@@ -241,7 +242,7 @@ export async function misPlanesRentas(userId: string): Promise<MiOtro[]> {
     `select o.kind, o.number as num, o.business_id as biz, b.name as bname, ${FOTO} as foto,
             coalesce((select r.status from rentals r where r.operation_id = o.id), (select s.status from plan_subscriptions s where s.operation_id = o.id),
                      case when o.kind = 'enrollment' and o.status = 'confirmed' and o.status_detail in ('started', 'cancel_req') then 'insc_' || o.status_detail when o.kind = 'enrollment' then 'insc_' || o.status
-                          when o.kind = 'visit' and o.status_detail = 'noshow' then 'vis_noshow' when o.kind = 'visit' then 'vis_' || o.status end, o.status) as st,
+                          when o.kind = 'visit' and o.status_detail = 'noshow' then 'vis_noshow' when o.kind = 'visit' and ${EN_PAUSA} then 'vis_pausa' when o.kind = 'visit' then 'vis_' || o.status end, o.status) as st,
             case o.kind when 'rental' then exists (select 1 from rentals r where r.operation_id = o.id and r.status in ('held', 'out'))
                         when 'plan' then exists (select 1 from plan_subscriptions s where s.operation_id = o.id and s.status <> 'cancelled')
                         else o.status in ('pending', 'change_proposed', 'confirmed') end as abierto,
