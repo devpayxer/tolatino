@@ -17,7 +17,8 @@ const casos = [
   [G, D, "and o.status = 'confirmed' for update", "and o.status = 'confirmed'"], // se cierra entre mirar y anotar
   [G, D, "d.status in ('needs_response', 'under_review')", 'false'], // no espera la disputa
   [G, D, "d.status in ('lost', 'accepted')", 'false'], // sale otra vez lo que devolvió el banco
-  [G, D, "(r.idem_key like 'dtp-%' or", '('], // la que Stripe rechazó sale otra vez
+  [G, D, "r.status = 'failed' and r.chargeback_at is null and r.idem_key like 'dtp-%'), 0)", "false), 0)"], // la que Stripe rechazó sale otra vez
+  [G, D, "and k.status in ('pending', 'done') and k.idem_key not like 'dtp-%'", "and false"], // la que el equipo repitió se resta dos veces
   [G, D, 'kinds: ["deposit"]', 'kinds: ["deposit", "estimate"]'],
   [G, D, '`dtp-${opId}-${o.n}`', '`dtp-${opId}`'], // la segunda se confunde con la primera
   [G, 'apps/web/lib/barrido.ts', '["depositoTope", async', '["depositoTopeNo", async'],

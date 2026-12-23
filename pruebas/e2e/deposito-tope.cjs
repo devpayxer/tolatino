@@ -101,6 +101,10 @@ let hechas = 0; const ok = (c, m) => { if (!c) throw new Error('ASSERT ' + m); h
     await q(`insert into refunds (payment_id, amount_cents, reason, initiated_by, idem_key, status) values ($1::bigint, 20000, 'tope', 'policy', $2, 'failed')`, [d, `dtp-${op}-0-p${d}~fallida-1`]);
     await T.barrerTopes(); ok((await vuelto(op)) === 0, 'la que Stripe rechazó no se repite sola: la tiene el equipo de dinero');
     t = await aprobar(op, 120000); await T.barrerTopes(); ok(t.sobra === 0 && (await vuelto(op)) === 0, 'ni al aprobar otra vez');
+    // El equipo la repite con una devolución nueva (la fallida queda como estaba): se resta una sola vez.
+    await q(`insert into refunds (payment_id, amount_cents, reason, initiated_by, idem_key, status) values ($1::bigint, 20000, 'el equipo la repite', 'admin', $2, 'done')`, [d, `dt-equipo-${op}`]);
+    await q(`update payments set refunded_cents = 20000, status = 'partially_refunded' where id = $1::bigint`, [d]);
+    t = await aprobar(op, 180000); await T.barrerTopes(); ok(t.retener === 20000 && t.sobra === 0 && (await vuelto(op)) === 20000, 'repetida por el equipo: el negocio tiene $400 y, con el tope en $600, se retienen $200 y no $400');
 
     // 5
     op = await cita({ dep: 60000, ret: 240000 });

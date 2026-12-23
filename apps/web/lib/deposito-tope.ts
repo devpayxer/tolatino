@@ -15,14 +15,17 @@ import { topeAntes, type SalidaTope, type TopeAntes } from "./deposito-tope-comu
    Guardián topeAntesDeTerminar. */
 type Q = { query: PoolClient["query"] };
 /* Lo que el negocio tiene cobrado del depósito (con «o» = operations): cobrado − devuelto − en camino o resuelto a mano − lo que el banco le quitó en una disputa. Lo que salió por el tope y Stripe
-   rechazó también se descuenta: lo tiene el equipo de dinero (salvo que ya lo mandara otra vez: esa cuenta por su lado). */
+   rechazó también se descuenta, porque lo tiene el equipo de dinero; lo que el equipo ya devolvió después por ese cobro lo repone, para no restarlo dos veces. */
 const TIENE = `greatest(0, coalesce((select sum(p.amount_cents - p.refunded_cents
       - coalesce((select sum(r.amount_cents) from refunds r where r.payment_id = p.id and (r.status = 'pending' or (r.status = 'failed' and r.chargeback_at is null
-            and (r.idem_key like 'dtp-%' or r.manual_at is not null or r.outside_at is not null)
+            and r.idem_key not like 'dtp-%' and (r.manual_at is not null or r.outside_at is not null)
             and not exists (select 1 from refunds k where k.retry_of = r.id and k.status in ('pending', 'done'))))), 0)
+      - greatest(0, coalesce((select sum(r.amount_cents) from refunds r where r.payment_id = p.id and r.status = 'failed' and r.chargeback_at is null and r.idem_key like 'dtp-%'), 0)
+          - coalesce((select sum(k.amount_cents) from refunds k where k.payment_id = p.id and k.status in ('pending', 'done') and k.idem_key not like 'dtp-%'
+              and k.id > (select min(r.id) from refunds r where r.payment_id = p.id and r.status = 'failed' and r.chargeback_at is null and r.idem_key like 'dtp-%')), 0))
       - coalesce((select sum(d.amount_cents) from disputes d where d.payment_id = p.id and d.status in ('lost', 'accepted')), 0))
     from payments p where p.operation_id = o.id and p.kind = 'deposit' and p.status in ('captured', 'partially_refunded', 'refunded')), 0))::int`;
-const LISTO = `o.kind = 'appointment' and o.status = 'confirmed' and o.deposit_max_cents is not null
+const LISTO = `o.status = 'confirmed' and o.deposit_max_cents is not null
   and exists (select 1 from payments p where p.operation_id = o.id and p.kind = 'deposit' and p.status in ('captured', 'partially_refunded') and p.amount_cents - p.refunded_cents > 0)
   and not exists (select 1 from refunds r join payments p on p.id = r.payment_id where p.operation_id = o.id and r.status = 'pending' and r.manual_at is null)
   and not exists (select 1 from disputes d join payments p on p.id = d.payment_id where p.operation_id = o.id and d.status in ('needs_response', 'under_review'))`;
@@ -75,7 +78,7 @@ export async function devolverExceso(opId: string): Promise<void> {
     // Otra consulta, ya con la cita tomada: ve lo que anotó quien la tenía.
     const o = (await c.query<{ sobra: number; n: number }>(`select ${TIENE} - o.deposit_max_cents as sobra,
               (select count(*)::int from refunds r join payments p on p.id = r.payment_id where p.operation_id = o.id and r.idem_key like 'dtp-%') as n
-         from operations o where o.id = $1::bigint and ${LISTO}`, [opId])).rows[0];
+         from operations o where o.id = $1::bigint and o.kind = 'appointment' and ${LISTO}`, [opId])).rows[0];
     if (!o || o.sobra <= 0) return null;
     return { sobra: o.sobra, d: await anotarDevolucionOperacion(c, { opId, centavos: o.sobra, kinds: ["deposit"], por: "policy", actorId: null, motivo: "El depósito pasaba del máximo que permite el estado para este trabajo", idem: `dtp-${opId}-${o.n}` }) };
   });
@@ -89,7 +92,7 @@ export async function devolverExceso(opId: string): Promise<void> {
 /* Cada minuto: lo que se cortó entre aprobar y devolver, y lo que esperaba otra devolución o una disputa. Índice operations_tope_idx (0837). */
 export async function barrerTopes(): Promise<number> {
   const L = (await txAcceso({ sistema: "deposito-tope" }, (c) => c.query<{ op: string }>(
-    `select o.id::text as op from operations o where ${LISTO} and ${TIENE} > o.deposit_max_cents order by o.id limit 100`))).rows;
+    `select o.id::text as op from operations o where o.kind = 'appointment' and ${LISTO} and ${TIENE} > o.deposit_max_cents order by o.id limit 100`))).rows;
   await (await import("./barrido-uno")).cadaUno("depositoTope", L, (x) => `op ${x.op}`, (x) => devolverExceso(x.op));
   return L.length;
 }
