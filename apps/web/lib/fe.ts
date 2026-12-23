@@ -75,11 +75,14 @@ async function diaDeAyuda(c: Q, negocio: string, kind: KindFe, H: AyudaHorFe[], 
 }
 
 /* Los próximos servicios de un lugar, ya resueltos por fecha (la semana, menos los días que no hay, más las fechas especiales). Es la fuente para quien
-   necesite decir «cuándo es la próxima misa» fuera de la ficha. Vacío = el lugar no lleva horarios o no tiene ninguno por delante. */
-export async function proximosServiciosFe(negocio: string, o: { dias?: number; max?: number } = {}, c: Q = db()): Promise<{ servicios: ServicioFe[]; confirmado: string | null }> {
+   necesite decir «cuándo es la próxima misa» fuera de la ficha. `sin` = los días que el lugar
+   dijo que no hay. Vacío = el lugar no lleva horarios o no tiene ninguno por delante. */
+export async function proximosServiciosFe(negocio: string, o: { dias?: number; max?: number } = {}, c: Q = db()): Promise<{ servicios: ServicioFe[]; sin: { ymd: string; label: Bi }[]; confirmado: string | null }> {
   const h = await herramientaFe(negocio, c);
-  if (!h || !conHorarios(h.kind)) return { servicios: [], confirmado: null };
-  return { servicios: serviciosPorFecha(h.horarios, h.fechas, h.hoy, h.ahora, h.cerradoHasta, o.dias ?? DIAS_FECHAS_FE).slice(0, o.max ?? 20), confirmado: h.confirmado };
+  if (!h || !conHorarios(h.kind)) return { servicios: [], sin: [], confirmado: null };
+  const dias = o.dias ?? DIAS_FECHAS_FE;
+  return { servicios: serviciosPorFecha(h.horarios, h.fechas, h.hoy, h.ahora, h.cerradoHasta, dias).slice(0, o.max ?? 20),
+    sin: h.fechas.filter((x) => x.modo === "sin" && x.ymd <= masDias(h.hoy, dias)).map((x) => ({ ymd: x.ymd, label: x.label })), confirmado: h.confirmado };
 }
 
 /* Lo que manda el panel (un toque a la vez). */
