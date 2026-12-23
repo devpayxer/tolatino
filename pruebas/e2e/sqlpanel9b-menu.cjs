@@ -153,6 +153,24 @@ const noOk = (r, m) => ok(r && r.ok === false && r.mensaje && r.mensaje.es && r.
     ok(g1b.ok, 'editar el grupo: nombre, 3 opciones y otros platos');
     igual((await filas(`select id::text from items where $1::bigint = any(group_ids) order by items.id`, [g1.id])).map((x) => x.id), [p3.id, p2.id].sort((a, b) => a - b), 'entra «Arroz», sale «Pollo», «Tostones» sigue');
     igual(await q1(`select name->>'es' as n, required, max_pick, jsonb_array_length(options) as k from option_groups where id = $1::bigint`, [g1.id]), { n: 'Término de la carne', required: false, max_pick: 2, k: 3 }, 'el grupo quedó editado');
+    // C-6 · Lo que una opción lleva, cuántas veces se elige y qué grupo abre: se guarda, y una edición que no lo trae (una pestaña de antes, o menu_completo apagado) no lo borra.
+    const opsDe = async (id) => (await q1(`select options as o from option_groups where id = $1::bigint`, [id])).o;
+    const guarda = (id, o) => M.grupoGuardar(B, id, { es: 'Término de la carne', en: 'Doneness', req: false, max: 2, o, use: [p3.id, p2.id] });
+    ok((await guarda(g1.id, [{ ...op('Medio', 0), dietary: { leche: 'si', inventada: 'si' } }, op('Bien cocido', 0), { ...op('Poco cocido', 0), max: 3 }])).ok, 'una opción dice lo que lleva');
+    const o1 = await opsDe(g1.id);
+    ok(JSON.stringify(o1[0].dietary) === '{"leche":"si"}' && !('dietary' in o1[1]), 'se guarda solo lo conocido; la opción que no lo dijo sigue sin decir');
+    ok(!('max' in o1[2]), 'con menu_completo apagado, «cuántas veces» no se guarda');
+    noOk(await guarda(g1.id, [{ ...op('Medio', 0), dietary: { vegano: 'si', leche: 'si' } }]), 'una opción que se contradice no se guarda');
+    await db.query(`update option_groups set options = jsonb_set(options, '{1,max}', '2') where id = $1::bigint`, [g1.id]);
+    ok((await guarda(g1.id, [op('Medio', 0), op('Bien cocido', 0), op('Poco cocido', 0)])).ok, 'guardar sin mandar nada de eso');
+    const o2 = await opsDe(g1.id);
+    ok(o2[0].dietary?.leche === 'si' && o2[1].max === 2, 'no borra lo que lleva ni cuántas veces');
+    ok((await guarda(g1.id, [op('Medio rojo', 0), op('Bien cocido', 0), op('Poco cocido', 0)])).ok && (await opsDe(g1.id))[0].dietary?.leche === 'si', 'renombrar una opción no borra lo que lleva');
+    await db.query(`update option_groups set options = jsonb_set(options, '{0,dietary}', '{"mani":"no","leche":"si"}') where id = $1::bigint`, [g1.id]);
+    ok((await guarda(g1.id, [op('Con salsa', 0), op('Bien cocido', 0), op('Poco cocido', 0)])).ok && JSON.stringify((await opsDe(g1.id))[0].dietary) === '{"leche":"si"}', 'y un «no lleva» no pasa a la opción con otro nombre');
+    { const abre = await M.grupoGuardar(B, 'new', { es: 'Salsas C6', en: 'Sauces', req: false, max: 1, o: [op('Verde', 0)], use: [] }), de = await M.grupoGuardar(B, 'new', { es: 'Tamaño C6', en: 'Size', req: false, max: 1, o: [op('Grande', 1), op('Chico', 0)], use: [] });
+      await db.query(`update option_groups set options = jsonb_set(options, '{0,sub}', to_jsonb($2::text)) where id = $1::bigint`, [de.id, abre.id]);
+      ok((await M.grupoQuitar(B, abre.id)).ok && !('sub' in (await opsDe(de.id))[0]) && (await M.grupoOpcion(B, de.id, 0, false)).ok, 'quitar el grupo que abría una opción: la opción sigue viva y se puede cambiar'); }
     noOk(await M.grupoGuardar(B, '999999999', { es: 'Fantasma', en: 'Ghost', req: false, max: 1, o: [op('A', 0)], use: [] }), 'editar un grupo que no existe');
     noOk(await M.grupoGuardar(B, 'new', { es: 'Vacío', en: 'Empty', req: false, max: 1, o: [], use: [] }), 'un grupo sin opciones se rechaza');
     ok((await M.grupoOpcion(B, g1.id, 1, false)).ok, 'agotar la opción 2');

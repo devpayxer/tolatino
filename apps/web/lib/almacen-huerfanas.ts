@@ -1,5 +1,6 @@
 import "server-only";
 import { valores } from "./config";
+import { qAcceso } from "./acceso-db";
 import { db, tx } from "./db";
 import { Fallos } from "./barrido-uno";
 import { encolarBorde, purgarBordeYa } from "./borde";
@@ -40,12 +41,12 @@ import { borrarObjeto, listarObjetos, mediosListos, tamanoObjeto } from "./medio
 
 /* Los prefijos de las fotos, en el orden en que se recorren (lib/fotos-variantes.ts: n/ y sus variantes; lib/fotos-privadas.ts: privado/o/ de destino
    privado y las rutas privado/a/ ayuda, privado/m/ Mensajes, privado/e/ entrega, privado/r/ reclamo; lib/fotos-revision.ts: privado/rev/ la copia de
-   la revisión). Lo demás del almacén (v/ videos, privado/exportes/, privado/apk/…) tiene su propia vida y no se mira aquí. */
+   la revisión; lib/carta-foto.ts: privado/carta/, C-6, con su fila en menu_reading_photos y no en media). Lo demás del almacén (v/ videos, privado/exportes/, privado/apk/…) tiene su propia vida y no se mira aquí. */
 // La carpeta de destino privado sale de SU llave (lib/fotos-privadas.ts › llavePrivada: nadie más escribe esa carpeta; guardián fotosPrivadasConPermiso).
 const PRIVADA_O = llavePrivada("").replace(/\.jpg$/, "");
-export const PREFIJOS: readonly string[] = ["n/", PRIVADA_O, "privado/a/", "privado/m/", "privado/e/", "privado/r/", "privado/rev/"];
+export const PREFIJOS: readonly string[] = ["n/", PRIVADA_O, "privado/a/", "privado/m/", "privado/e/", "privado/r/", "privado/rev/", "privado/carta/"];
 const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
-const FOTO = new RegExp(`^(n|privado/[oamer]|privado/rev)/(${UUID})(?:\\.jpg|\\.w[1-9][0-9]{0,4}\\.webp)$`);
+const FOTO = new RegExp(`^(n|privado/[oamer]|privado/rev|privado/carta)/(${UUID})(?:\\.jpg|\\.w[1-9][0-9]{0,4}\\.webp)$`);
 // Una vuelta no pasa de esto aunque le quede tope (el barrido central corre cada minuto con muchas tareas).
 export const PRESUPUESTO_MS = 20_000;
 
@@ -144,7 +145,10 @@ export async function filasDe(claves: string[]): Promise<{ filas: FilaFoto[]; co
   const b = await db().query<FilaFoto>(`select id::text, url, purged_at is not null as purgada, rev_llave, status from media where url = any ($1::text[]) and url like '/medios/%' and strpos(url, id::text) = 0`, [publicas]);
   const c = await db().query<FilaCola>(`select media_id::text, url, rev_llave, done_at is not null as hecha from media_deletions where media_id = any ($1::uuid[]) and media_id is not null`, [uuids]);
   const d = await db().query<FilaCola>(`select media_id::text, url, rev_llave, done_at is not null as hecha from media_deletions where url = any ($1::text[])`, [urls]);
-  return { filas: [...a.rows, ...b.rows], cola: [...c.rows, ...d.rows] };
+  // C-6 · Las fotos de una carta no están en media: su fila (menu_reading_photos) dice si el archivo hace falta o ya se borró. Solo si la página trae alguna.
+  const cartas = fs.filter((x) => x.fam === "privado/carta").map((x) => x.uuid);
+  const e = cartas.length ? (await qAcceso<FilaFoto>({ sistema: "barrido-huerfanas" }, `select id::text, object_key as url, purged_at is not null as purgada, null::text as rev_llave, 'visible' as status from menu_reading_photos where id = any ($1::uuid[])`, [cartas])).rows : [];
+  return { filas: [...a.rows, ...b.rows, ...e], cola: [...c.rows, ...d.rows] };
 }
 
 /* Lo que dijo sacarCopiaRevision, en lo que el barrido anota: «ocupada» (otro tiene su candado), «en_uso» (una fila la volvió a nombrar) y «no_esta» son

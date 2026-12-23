@@ -105,7 +105,7 @@ const ok = (x, m) => { if (x) { n++; console.log('  ✓', m); } else { malas++; 
 
     // ── 2 · eventoPrivado ──
     {
-      const EP = cargar('apps/web/lib/evento-privado.ts', { './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': base }), './db': base, './citas': {}, './cobros': {}, './devolucion-cancelar': {}, './config': { cfgSql: cfg, valores: async () => ({}) },
+      const EP = cargar('apps/web/lib/evento-privado.ts', { './monto-visto': cargar('apps/web/lib/monto-visto.ts'), './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': base }), './db': base, './citas': {}, './cobros': {}, './devolucion-cancelar': {}, './config': { cfgSql: cfg, valores: async () => ({}) },
         './evento-privado-comun': { NUM_EP: /^EP-\d{1,10}$/ }, './pagos/pasarela': {}, './pagos/verificacion': {}, './avisos': AVISOS, './mensajes': {} });
       const molde = await q1(`select id from operations where kind = 'private_event' order by id limit 1`);
       if (!molde) throw new Error('la base no tiene un evento privado (falta la semilla de pruebas)');

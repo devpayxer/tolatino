@@ -66,6 +66,10 @@ begin
       ('pica', d->>'picante' = 'si'), ('veg', d->>'vegetariano' = 'si' or d->>'vegano' = 'si'), ('sg', d->>'gluten' = 'no'), ('lac', d->>'leche' = 'si'), ('hue', d->>'huevo' = 'si'),
       ('mar', d->>'pescado' = 'si' or d->>'mariscos' = 'si' or ('mar' = any(t) and not (coalesce(d->>'pescado', '') = 'no' and coalesce(d->>'mariscos', '') = 'no'))),
       ('nuez', d->>'nueces' = 'si' or d->>'mani' = 'si' or ('nuez' = any(t) and not (coalesce(d->>'nueces', '') = 'no' and coalesce(d->>'mani', '') = 'no')))) v(tag, va) where v.va);
+  -- «Pescado o mariscos» sin separar es que lleva uno de los dos.
+  if 'mar' = any(new.tags) and (d->>'vegano' = 'si' or d->>'vegetariano' = 'si') then
+    raise exception 'dieta: vegano o vegetariano con «pescado o mariscos» sin separar' using errcode = '23514', constraint = 'items_dietary_ok';
+  end if;
   return new;
 end $$;
 drop trigger if exists items_dietary on items;

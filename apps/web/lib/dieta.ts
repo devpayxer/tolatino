@@ -52,7 +52,10 @@ export function contradiceTexto(d: Dietary): Bi | null {
 /* Las marcas viejas que juntan dos alérgenos y no dicen cuál: se enseñan así, y cada uno sigue sin decir, hasta que el dueño los separe. */
 export const SIN_SEPARAR = { mar: { claves: ["pescado", "mariscos"], n: { es: "Pescado o mariscos", en: "Fish or shellfish" } }, nuez: { claves: ["mani", "nueces"], n: { es: "Maní o nueces", en: "Peanuts or tree nuts" } } } as const;
 export const sinSeparar = (d: Dietary, tags: readonly string[]): (keyof typeof SIN_SEPARAR)[] =>
-  (["mar", "nuez"] as const).filter((t) => tags.includes(t) && !SIN_SEPARAR[t].claves.some((k) => d[k] === "si"));
+  (["mar", "nuez"] as const).filter((t) => tags.includes(t) && !SIN_SEPARAR[t].claves.some((k) => d[k] === "si") && !SIN_SEPARAR[t].claves.every((k) => d[k] === "no"));
+/* «Pescado o mariscos» sin separar es que lleva uno de los dos: con eso no se dice vegano ni vegetariano (la base lo rechaza igual, 0850). */
+export const marSinDecir = (d: Dietary, tags: readonly string[]): Bi | null => ((d.vegano === "si" || d.vegetariano === "si") && sinSeparar(d, tags).includes("mar")
+  ? { es: "Antes marcaste «Pescado o mariscos». Di cuál lleva, o que no lleva ninguno, para marcarlo vegano o vegetariano.", en: "You marked “Fish or shellfish” before. Say which one it has, or that it has neither, to mark it vegan or vegetarian." } : null);
 
 /* Lo que se filtra: solo lo declarado. «Sin maní» = dicho «no»; «Vegano» = dicho «si». */
 export const FILTROS_DIETA = [
@@ -74,3 +77,18 @@ export function conOpciones(plato: Dietary, elegidas: readonly Dietary[]): { lle
   for (const k of ["vegano", "vegetariano", "halal"] as const) if (plato[k] === "si" && elegidas.some((o) => o[k] !== "si")) duda.push(k);
   return { lleva, duda };
 }
+
+/* Lo que se dice de un plato o de una opción, ya separado: lo que lleva, lo que no, lo que es y, de los nueve, lo que el negocio no ha dicho (una marca vieja sin separar no cuenta
+   como dicha). Una sola lectura para la ficha, el panel y El Compa. */
+export function loDicho(d: Dietary, tags: readonly string[] = []) {
+  const viejas = sinSeparar(d, tags);
+  return {
+    lleva: [...viejas.map((t) => SIN_SEPARAR[t].n), ...[...NUEVE, "gluten" as const].filter((k) => d[k] === "si").map((k) => NOMBRES[k].n)],
+    no: [...NUEVE, "gluten" as const].filter((k) => d[k] === "no").map((k) => NOMBRES[k].no),
+    es: (["vegano", "vegetariano", "halal", "picante"] as const).filter((k) => d[k] === "si" && !(k === "vegetariano" && d.vegano === "si")).map((k) => NOMBRES[k].si),
+    sinDecir: NUEVE.filter((k) => d[k] === undefined).map((k) => NOMBRES[k].n),
+  };
+}
+
+/* Lo que dicen las marcas viejas (items.tags), para quien todavía solo las trae (la ficha de un producto): las mismas equivalencias que el disparador de la 0850. */
+export const desdeTags = (tags: readonly string[]): Dietary => Object.fromEntries(([["lac", "leche", "si"], ["hue", "huevo", "si"], ["pica", "picante", "si"], ["veg", "vegetariano", "si"], ["sg", "gluten", "no"]] as const).filter(([t]) => tags.includes(t)).map(([, k, v]) => [k, v]));

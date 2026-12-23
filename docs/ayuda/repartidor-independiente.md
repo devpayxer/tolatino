@@ -49,7 +49,7 @@ cobra de To'Latino. Esta ayuda cuenta de dónde sale cada cosa; el detalle está
 
 **¿Tengo que tener carro?** Lo que pedimos es la licencia, el seguro y el registro del vehículo con el que repartes.
 
-**¿Cuándo me pagan?** Cada lunes, lo disponible de la semana anterior, a tu banco (llega en 1 a 2 días hábiles). Si no quieres esperar, **Cobrar ahora** lo
+**¿Cuándo me pagan?** Cada lunes, todo lo que tengas disponible en ese momento, a tu banco (llega en 1 a 2 días hábiles). Si no quieres esperar, **Cobrar ahora** lo
 manda en minutos, con un cargo que ves antes de confirmar.
 
 **¿Puedo repartir para un negocio y para To'Latino?** Sí. Elige de dónde recibir pedidos en Inicio.
@@ -115,7 +115,7 @@ To'Latino and are paid by To'Latino. This help says where each thing comes from;
 
 **Do I need a car?** What we ask for is the license, insurance and registration of the vehicle you deliver with.
 
-**When do I get paid?** Every Monday, what was available last week, to your bank (it arrives in 1 to 2 business days). If you do not want to wait, **Cash out now** sends it in minutes, with a fee you see before confirming.
+**When do I get paid?** Every Monday, everything you have available at that moment, to your bank (it arrives in 1 to 2 business days). If you do not want to wait, **Cash out now** sends it in minutes, with a fee you see before confirming.
 
 **Can I deliver for a business and for To'Latino?** Yes. Choose where to receive orders from on Home.
 
