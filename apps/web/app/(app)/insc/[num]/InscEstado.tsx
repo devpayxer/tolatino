@@ -8,7 +8,7 @@ import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useState, type ComponentType, type ReactNode } from "react";
-import { contratoTexto } from "@/lib/deporte-comun";
+import { contratoTexto, cuotaEntradaTexto } from "@/lib/deporte-comun";
 import { alCancelarInsc, fechaCorta, FORMA, LINEA_EDU, usdI, VOC, yaEmpezo } from "@/lib/inscripciones-comun";
 import { DONATIVO, LINEA_FE } from "@/lib/fe-comun";
 import type { InscVista } from "@/lib/inscripciones";
@@ -72,6 +72,7 @@ export function InscEstado({ x, es, franja = null, bajo = false }: { bajo?: bool
   const h = H[x.estado] ?? H.pending!;
   const pos = ({ pending: 0, change_proposed: 0, confirmed: x.detalle === "started" ? 2 : 1, done: 4 } as Record<string, number>)[x.estado];
   const steps = pos == null || x.detalle === "cancel_req" ? [] : x.pasos.map((p, i) => ({ label: nm(p.t), time: "", state: i < pos ? "done" : i === pos ? "current" : "next" }));
+  const cerrada = x.estado === "cancelled" || x.estado === "declined" || x.estado === "expired";
   const rows: [string, string][] = [[fe ? E2("TU LUGAR", "YOUR SPOT") : E2("INSCRIPCIÓN", "ENROLLMENT"), nm(x.svc)], ...(x.grupo ? [[fe && x.fecha ? E2("FECHA", "DATE") : E2("GRUPO", "GROUP"), nm(x.grupo)] as [string, string]] : []),
     ...(x.inicio && !x.fecha ? [[E2("EMPIEZA", "STARTS"), `${fechaCorta(x.inicio, es)}${x.fin ? ` · ${E2("termina", "ends")} ${fechaCorta(x.fin, es)}` : ""}`] as [string, string]] : []),
     [E2("PARA", "FOR"), x.para === "hijo" ? (x.nino ? x.nino.nombre : E2("Tu hijo o hija", "Your child")) : x.para === "otro" ? E2("Otra persona", "Someone else") : E2("Para ti", "For you")],
@@ -79,13 +80,13 @@ export function InscEstado({ x, es, franja = null, bajo = false }: { bajo?: bool
     ...(x.equipo ? [[E2("EQUIPO", "TEAM"), x.equipo] as [string, string]] : []),
     ...(certL ? [[E2("TE LLEVAS", "YOU GET"), certL] as [string, string]] : []),
     ...(x.rubro === "dep" && x.k === "mes" ? [[E2("CONTRATO", "CONTRACT"), contratoTexto({ contrato: x.contrato, salir: x.salir }, es)] as [string, string]] : []),
+    ...(x.inscripcion != null && !cerrada ? [[E2("CUOTA DE INSCRIPCIÓN", "SIGNUP FEE"), cuotaEntradaTexto(x.inscripcion, es)] as [string, string]] : []),
     ...(x.g1 ? [[E2("PRIMERA CLASE", "FIRST CLASS"), E2("Gratis", "Free")] as [string, string]] : [])];
   const matEstado = !x.mat ? "" : x.pago === "held" ? E2("RETENIDA", "HELD") : x.pago === "captured" ? E2("COBRADA", "CHARGED") : liberado ? E2("LIBERADA", "RELEASED") : devuelto ? E2("DEVUELTA", "REFUNDED") : x.perdio ? E2("SE QUEDÓ", "KEPT") : "";
   const resto = x.precio - (curso ? x.mat || x.matLocal : 0);
   const vivo = cancelaInsc(x);
   // ND-1 · Cancelada, rechazada o vencida: ya no se dice lo que «queda por pagar» allá (el resto, las cuotas sin pagar, la mensualidad). Lo que sí
   // se pagó en la escuela se queda a la vista.
-  const cerrada = x.estado === "cancelled" || x.estado === "declined" || x.estado === "expired";
   const cuotas = x.plan ? x.plan.cal.filter((p) => !cerrada || x.plan!.pagadas.includes(p.n)) : [];
   const empezo = yaEmpezo(x.inicio, x.hoy, x.detalle);
   const costoCx = alCancelarInsc({ k: x.k, estado: x.estado, empezo, mat: x.mat, pago: x.pago, monto: x.monto, devuelto: x.devuelto });

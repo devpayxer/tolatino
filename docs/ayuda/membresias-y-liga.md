@@ -20,6 +20,7 @@ clase gratis»).
 ## Qué pasa en cada caso
 - **Sin contrato**: cancelar no cuesta nada (la base no deja guardar una penalidad sin contrato) y sales en el filtro «Sin contrato».
 - **Con contrato**: la tarjeta dice «Contrato de 12 meses · cancelar antes cuesta $50» (o «no cuesta»). Nunca se dice que no se puede cancelar.
+- **La cuota de inscripción y el contrato** se ven antes de enviar la solicitud y quedan copiados en ella: tú y la persona ven los mismos en el detalle, aunque después los cambies.
 - **Los precios son los del servicio**: cambiar la mensualidad aquí cambia el precio del servicio (una sola fuente).
 - **Liga sin lugares**: la tarjeta dice «Liga llena · lista de espera».
 - **Pasó la fecha límite de la liga**: la app deja de recibir jugadores y equipos y tu página dice que la inscripción cerró; lo que pidieron
@@ -58,6 +59,7 @@ contract», «Childcare», «Free first class»).
 - **No contract**: canceling costs nothing (the database does not let a penalty be saved without a contract) and you appear in the «No
   contract» filter.
 - **With a contract**: the card says «12-month contract · canceling early costs $50» (or «costs nothing»). It never says that you cannot cancel.
+- **The signup fee and the contract** show before the request is sent and are copied into it: you and the person see the same ones in the detail, even if you change them later.
 - **The prices are those of the service**: changing the monthly fee here changes the price of the service (a single source).
 - **League with no spots**: the card says «League full · waitlist».
 - **The league's deadline passed**: the app stops taking players and teams and your page says signups are closed; you can still confirm

@@ -50,6 +50,6 @@ export function puertaInsc({ readFileSync, existsSync, falla, sinComent }) {
   if (!u(sinComent(`${L}ninos.ts`)).includes('recibe: !porQueNoRecibe(kind, lic.estado) && !cierreInsc({ rubro: "ninos", kn: kind,')) falla(G, `${L}ninos.ts`, 0, "la herramienta de Niños decide «recibe» por su cuenta, no con la regla común");
   if (!u(sinComent(PUB)).includes("cerrado: puerta ? cierreInsc(puerta, x.k,")) falla(G, PUB, 0, "la ficha no recibe si cada servicio está cerrado");
   const fi = u(sinComent(FI));
-  if (!fi.includes("enApp = ip.booking && !s.cerrado") || !fi.includes("(s.cerrado ? null :") || !fi.includes("s.grupos.length > 0 && !s.cerrado &&")) falla(G, FI, 0, "la ficha ofrece inscribirse o enseña cupos en un servicio cerrado");
+  if (!fi.includes("enApp = ip.booking && !s.cerrado") || !fi.includes("(s.cerrado || ip.porque ? null :") || !fi.includes("s.grupos.length > 0 && !s.cerrado && !ip.porque &&") || !fi.includes("s.grupos.length && !s.cerrado && !ip.porque) L.push(")) falla(G, FI, 0, "la ficha ofrece inscribirse o enseña cupos en un servicio cerrado");
   if (!u(sinComent(PG)).includes("if (b.cerrado) redirect(")) falla(G, PG, 0, "la página de inscribirse se abre para un servicio cerrado");
 }

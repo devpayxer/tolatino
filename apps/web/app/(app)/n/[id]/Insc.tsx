@@ -32,7 +32,7 @@ export function useInsc(ip: InscPublica | null, es: boolean, pro: boolean, acc: 
   const precio = (s: CursoPub) => s.gratis ? E2("Gratis", "Free") : !s.cents ? E2("Gratis si calificas", "Free if you qualify")
     : s.k === "curso" ? usdI(s.cents) : `${usdI(s.cents)}/${s.k === "mes" ? E2("mes", "mo") : s.k === "semana" ? E2("semana", "wk") : s.k === "clase" ? E2("clase", "class") : E2("hora", "hr")}`;
   // Lo que no se pide por la app (puerta-insc-comun: sin licencia vigente, solo contacto o fecha límite pasada) no enseña cupos ni próximo grupo.
-  const proximo = (s: CursoPub) => (s.cerrado ? null : s.grupos.find((g) => g.libres > 0) ?? null);
+  const proximo = (s: CursoPub) => (s.cerrado || ip.porque ? null : s.grupos.find((g) => g.libres > 0) ?? null);
   const meta = (s: CursoPub) => {
     const g = proximo(s), L: string[] = [];
     if (s.k === "curso") {
@@ -43,7 +43,7 @@ export function useInsc(ip: InscPublica | null, es: boolean, pro: boolean, acc: 
     if (s.g1) L.push(E2("PRIMERA CLASE GRATIS", "FIRST CLASS FREE"));
     if (s.porCancha) L.push(E2("POR LA CANCHA", "PER FIELD"));
     if (s.cerrado?.cual === "fecha") L.push(E2("INSCRIPCIÓN CERRADA", "SIGNUPS CLOSED"));
-    else if (s.grupos.length && !s.cerrado) L.push(g ? E2(`EMPIEZA ${fechaCorta(g.inicio, true).toUpperCase()}`, `STARTS ${fechaCorta(g.inicio, false).toUpperCase()}`) : E2("LLENO · LISTA DE ESPERA", "FULL · WAITLIST"));
+    else if (s.grupos.length && !s.cerrado && !ip.porque) L.push(g ? E2(`EMPIEZA ${fechaCorta(g.inicio, true).toUpperCase()}`, `STARTS ${fechaCorta(g.inicio, false).toUpperCase()}`) : E2("LLENO · LISTA DE ESPERA", "FULL · WAITLIST"));
     return L.join(" · ");
   };
   const btn = R === "ninos" ? (ni?.cuidado ? E2("Pedir cupo", "Request a spot") : E2("Inscribir", "Enroll")) : R === "dep" ? (dp?.liga ? E2("Inscribirme", "Sign up") : E2("Ver", "See")) : E2("Inscribirme", "Enroll");
@@ -202,7 +202,7 @@ export function InHoja({ v }: { v: In }) {
       `To hold the spot ${usdI(s.mat)} is held (${R === "dep" ? "deposit" : R === "ninos" ? "signup fee" : "registration"}); it is charged when they confirm and comes off the total. If they do not confirm or it does not open, it is released in full. ${R === "edu" ? planTexto(s.cents, s.mat, s.plan, false) + ", at the school." : "The rest is paid at the place."}`)
     : s.k === "curso" ? E2("Se paga en el lugar el primer día.", "Paid at the place on day one.")
     : s.g1 ? E2("La primera clase es gratis, sin tarjeta y sin compromiso: pagas solo si te quedas.", "The first class is free, no card and no commitment: you pay only if you stay.")
-    : s.k === "semana" ? E2("Pagas la semana en el lugar.", "You pay the week at the place.") : s.k === "mes" ? E2("Pagas el mes en el lugar. To’Latino no cobra la mensualidad.", "You pay the month at the place. To’Latino does not charge the monthly fee.") : E2("Se paga en el lugar.", "Paid at the place.");
+    : s.k === "semana" ? E2("Pagas la semana en el lugar.", "You pay the week at the place.") : s.k === "mes" ? ip.dep?.inscripcion ? E2(`Pagas el mes en el lugar, más ${usdI(ip.dep.inscripcion)} de inscripción una sola vez. To’Latino no cobra la mensualidad.`, `You pay the month at the place, plus a one-time ${usdI(ip.dep.inscripcion)} signup fee. To’Latino does not charge the monthly fee.`) : E2("Pagas el mes en el lugar. To’Latino no cobra la mensualidad.", "You pay the month at the place. To’Latino does not charge the monthly fee.") : E2("Se paga en el lugar.", "Paid at the place.");
   const router = useRouter(), enApp = ip.booking && !s.cerrado;
   // 4ee: con un negocio Pro (booking) la hoja lleva a inscribirse; si no, a llamar o escribir.
   const go = () => { v.cerrar(); if (enApp) router.push(`/n/${ip.negocio.id}/inscribirme?svc=${s.id}`); else v.cta.go(); };
@@ -237,7 +237,7 @@ export function InHoja({ v }: { v: In }) {
                 <div className="font-mono text-[9.5px] font-bold tracking-[0.14em] text-ink/60">{E2("VA APARTE", "EXTRA")}</div>
                 {s.no.map((z) => <div key={z.es} className="mt-2 text-pretty text-[13px] font-semibold leading-[1.45]">{nm(z)}</div>)}
               </div>)}
-            {s.grupos.length > 0 && !s.cerrado && (
+            {s.grupos.length > 0 && !s.cerrado && !ip.porque && (
               <div data-screen-label="Servicio · grupos" className="rounded-2xl border border-ink/[.08] px-4 py-1">
                 {s.grupos.map((g, i) => (
                   <div key={g.id} className={`flex items-center justify-between gap-3 py-3 ${i ? "border-t border-ink/[.06]" : ""}`}>

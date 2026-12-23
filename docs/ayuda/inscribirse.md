@@ -23,6 +23,7 @@ en el lugar** antes de enviar. El lugar confirma tu inscripción.
 - **El grupo no abre o el lugar cancela:** pedimos la devolución de todo lo cobrado (o que se suelte la retención, si no se había cobrado), siempre, con el motivo. Lo que pasó lo ves en la pantalla y en Avisos.
 - **Mensualidad, semana de guardería, clase o pase:** se pagan **en el lugar**; la app no pide tarjeta ni cobra nada después.
 - **Si algo cambia mientras lo miras:** vale lo que viste al tocar. Si subió el precio, la matrícula o un pago del plan, no te inscribimos: te decimos cómo queda ahora y confirmas otra vez. Si bajó, pagas el menor y te lo decimos. Al cancelar es igual: si mientras mirabas la hoja el lugar te confirmó y ahora cancelar cuesta la matrícula (o hay que pedir la baja), no cancelamos nada: la hoja te dice cómo queda y decides tú.
+- **Cuota de inscripción de una membresía:** si el gimnasio cobra una al entrar, la ves antes de enviar, junto al contrato, y queda escrita en Tu inscripción. Se paga una sola vez, en el lugar. Si la cuota o el contrato empeoran mientras lo miras, no enviamos nada: te enseñamos lo nuevo y confirmas otra vez.
 - **Membresía:** «Cancelar mi membresía» deja la baja **con fecha y hora** como constancia. El gimnasio la confirma o a las 72 horas queda
   cancelada sola. To'Latino nunca cobra penalidades.
 - **Plan de pagos:** las cuotas se pagan en la escuela; la escuela marca cada una como pagada y tú la ves en Tu inscripción.
@@ -31,7 +32,7 @@ en el lugar** antes de enviar. El lugar confirma tu inscripción.
 - **Si se cancela y la devolución no sale al momento:** el aviso y la pantalla dicen lo que pasó de verdad: «te devolvimos» solo cuando salió; si el banco tarda, que va en camino (se sigue mandando sola); si el banco o Stripe no la aceptan, que el equipo de dinero de To'Latino ya tiene el aviso y lo resuelve contigo. Si solo se había retenido (no cobrado), se suelta.
 
 ## Datos de tu niño
-Solo su nombre de pila, la edad o el grado, la escuela si los recogen ahí y una nota corta, **cifrados**. Los ven tú y el lugar; **nunca**
+Solo su nombre de pila, la edad o el grado, la escuela (solo en programas de después de la escuela, que lo recogen ahí) y una nota corta, **cifrados**. Los ven tú y el lugar; **nunca**
 salen en un aviso. Se borran a los 30 días de terminar. La fecha del grupo no borra nada: una mensualidad puede seguir. Si el grupo se cancela o el lugar cierra para siempre, el plazo corre desde ese día. Si te inscribes **para otra persona**, tu nota también va cifrada y se borra igual. Cuando confirmas que eres su mamá, papá o tutor legal, guardamos la fecha y la versión del texto que leíste. No pedimos fecha de nacimiento, fotos, acta, vacunas ni datos médicos: eso se
 habla en persona.
 
@@ -65,6 +66,7 @@ sending. The place confirms your enrollment.
 - **The group doesn't open or the place cancels:** we request a refund of everything charged (or that the hold comes off, if it was not charged), always, with the reason. What happened shows on the screen and in Notifications.
 - **Monthly fee, daycare week, class or pass:** they are paid **at the place**; the app doesn't ask for a card or charge anything later.
 - **If something changes while you are looking:** what you saw when you tapped is what counts. If the price, the enrollment fee or a plan payment went up, we do not enroll you: we tell you how it stands now and you confirm again. If it went down, you pay the lower one and we tell you. Cancelling works the same: if the place confirmed you while you had the sheet open and cancelling now costs the fee (or you have to ask to cancel), we cancel nothing: the sheet tells you how it stands and you decide.
+- **A membership's signup fee:** if the gym charges one when you join, you see it before you send, next to the contract, and it stays written in Your enrollment. It is paid once, at the place. If the fee or the contract gets worse while you are looking, we send nothing: we show you the new terms and you confirm again.
 - **Membership:** «Cancel my membership» records the cancellation **with date and time** as proof. The gym confirms it or after 72 hours it is
   canceled by itself. To'Latino never charges penalties.
 - **Payment plan:** the installments are paid at the school; the school marks each one as paid and you see it in Your enrollment.

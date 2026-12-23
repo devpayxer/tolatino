@@ -7,6 +7,7 @@
 import { hayQueDevolver, notaAlSoltar, textoPanelCancelar, type DevCuenta } from "@/lib/devolucion-cancelar";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import { empiezaL, fechaCorta, usdI, VOC, type Bi } from "@/lib/inscripciones-comun";
+import { contratoTexto, cuotaEntradaTexto } from "@/lib/deporte-comun";
 import { FRANJAS, diaVis } from "@/lib/visitas-inm-comun";
 import type { FilaInsc, InscDetalle, InscPanel } from "@/lib/inscripciones";
 import { notaCobros } from "./cobros-permiso";
@@ -120,6 +121,7 @@ export function inscDetalleBloques(c: Ctx): Sec {
       { k: E2("PARA", "FOR"), v: paraL(c, x.para) }, ...(x.nivel ? [{ k: E2("NIVEL", "LEVEL"), v: { cero: E2("Desde cero", "From zero"), algo: E2("Sabe algo", "Knows some"), medio: E2("Intermedio", "Intermediate") }[x.nivel] }] : []),
       ...(x.equipo ? [{ k: E2("EQUIPO", "TEAM"), v: x.equipo }] : []),
       { k: E2("PRECIO", "PRICE"), v: fe ? (x.precio ? E2(`Donativo sugerido ${usdI(x.precio)} · si no puede, no se cobra`, `Suggested donation ${usdI(x.precio)} · no charge if they cannot`) : E2("Gratis", "Free")) : x.precio ? usdI(x.precio) : E2("Gratis", "Free") }, ...(x.mat ? [{ k: matL.toUpperCase(), v: `${usdI(x.mat)} · ${pay}` }] : x.matLocal ? [{ k: matL.toUpperCase(), v: `${usdI(x.matLocal)} · ${E2("en tu lugar", "at your place")}` }] : []),
+      ...(x.inscripcion != null ? [{ k: E2("CONTRATO", "CONTRACT"), v: contratoTexto({ contrato: x.contrato, salir: x.salir }, es) }, { k: E2("CUOTA DE INSCRIPCIÓN", "SIGNUP FEE"), v: cuotaEntradaTexto(x.inscripcion, es) }] : []),
       ...(x.g1 ? [{ k: E2("PRIMERA CLASE", "FIRST CLASS"), v: E2("Gratis (primera vez aquí)", "Free (first time here)") }] : []),
     ] },
     x.nota ? { type: "note", tone: "ink", icon: x.notaPrivada ? "shield" : "bubble", t: x.notaPrivada ? E2(`Nota privada (cifrada; tu vista queda registrada y se borra a los ${x.plazos.purga} días): «${x.nota}»`, `Private note (encrypted; your view is logged and it is deleted after ${x.plazos.purga} days): “${x.nota}”`) : `«${x.nota}»` } : null,

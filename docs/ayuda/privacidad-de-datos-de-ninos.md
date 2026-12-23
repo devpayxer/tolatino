@@ -10,7 +10,7 @@ To'Latino guarda **lo mínimo** para que el lugar sepa a quién espera, y lo gua
 |---|---|---|
 | Nombre de pila | Sí, cifrado | Tú y el lugar de esa inscripción |
 | Edad o grado | Sí, cifrado | Tú y el lugar |
-| Escuela (solo si lo recogen ahí) | Sí, cifrado | Tú y el lugar |
+| Escuela (solo en programas de después de la escuela, que lo recogen ahí) | Sí, cifrado | Tú y el lugar |
 | Una nota corta | Sí, cifrada (sin datos médicos) | Tú y el lugar |
 | Fecha de nacimiento, fotos, acta, vacunas, alergias, medicinas, diagnósticos, Medicaid, quién puede recogerlo | **Nunca** | Se entregan en persona al lugar |
 
@@ -32,7 +32,7 @@ To'Latino keeps **the minimum** so the place knows who to expect, and it keeps i
 |---|---|---|
 | First name | Yes, encrypted | You and the place of that enrollment |
 | Age or grade | Yes, encrypted | You and the place |
-| School (only if they are picked up there) | Yes, encrypted | You and the place |
+| School (only in after-school programs, which pick them up there) | Yes, encrypted | You and the place |
 | A short note | Yes, encrypted (no medical data) | You and the place |
 | Date of birth, photos, birth certificate, vaccines, allergies, medicines, diagnoses, Medicaid, who can pick them up | **Never** | Delivered in person to the place |
 

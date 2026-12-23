@@ -43,6 +43,8 @@ export function porQueNoRecibe(kind: KindNinos, lic: LicNinos["estado"]): Bi | n
   return { es: "Este lugar no tiene una licencia del estado vigente en To’Latino: por ahora no recibe solicitudes por la app. Llama o escribe al lugar.",
     en: "This place has no current state license on To’Latino: it is not taking requests in the app for now. Call or message the place." };
 }
+/* ND-8 (23 dic) · La escuela del niño solo se pide, y solo se guarda, en los programas de después de la escuela, que lo recogen ahí. */
+export const pideEscuela = (kind: KindNinos | null) => kind === "after";
 export const usdN0 = (c: number) => `$${Math.round(c / 100).toLocaleString("en-US")}`;
 export function libresNinos(h: HerrNinos) { return h.bandas.reduce((a, b) => a + b.libres, 0); }
 export function edadTexto(e: [number, number] | null, es: boolean) {

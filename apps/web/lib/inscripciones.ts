@@ -2,6 +2,7 @@ import "server-only";
 import { VE_LA_CASA } from "./lugar-pedido";
 import { CONTROL_OK, CON_PRECIO_CATALOGO, DE_LA_OPERACION } from "./visible-publico";
 import { cfgSql, valores } from "./config";
+import { condicionesVistas, type CondDep } from "./deporte-comun";
 import { puertaInsc } from "./puerta-insc";
 import type { Cierre } from "./puerta-insc-comun";
 import { edadNoCabe } from "./ninos-edad";
@@ -14,7 +15,7 @@ import { TIPO_SQL } from "./tipo-negocio";
 import { db, tx } from "./db";
 import { hayAcceso, ponerAcceso, qAcceso, txAcceso, type Acceso } from "./acceso-db";
 import { alCancelarInsc, etiquetaGrupo, fechaCorta, horaInsc, KINDS_INSC, rubroInsc, sumarDiasI, TUTOR, usdI, yaEmpezo, type Bi, type KindInsc, type RubroInsc } from "./inscripciones-comun";
-import { esCuidado, kindNinosDe, type KindNinos } from "./ninos-comun";
+import { esCuidado, kindNinosDe, type KindNinos, pideEscuela } from "./ninos-comun";
 import { negocioNoRecibeNinos, noRecibeNinos } from "./ninos";
 import { soloLectura } from "./vista-equipo";
 import { guardarNino, guardarNotaFe, limpiarNino } from "./ninos-privado";
@@ -50,7 +51,7 @@ const limpio = (v: unknown, n: number) => (typeof v === "string" ? v.replace(/[\
 
 /* ── El negocio y el servicio ── */
 type Ctx = { id: string; name: string; city: string; tz: string; plan: string; mods: string[]; off: Record<string, unknown>; cuenta: string | null; hoy: string; cat: string; subs: string[]; tipo: string | null;
-  ov: string | null; ovFe: string | null; reply: number; feReply: number; contrato: number; salir: number; address: string | null; alConfirmar: boolean; phone: string | null; foto: string | null; delicado: boolean };
+  ov: string | null; ovFe: string | null; reply: number; feReply: number; contrato: number; salir: number; inscripcion: number; address: string | null; alConfirmar: boolean; phone: string | null; foto: string | null; delicado: boolean };
 async function contexto(c: Q, negocio: string): Promise<(Ctx & { rubro: RubroInsc; neutro: boolean; consejo: boolean; kn: KindNinos | null }) | null> {
   const x = (await c.query<Ctx>(
     `select b.id, b.name, b.city_id as city, ci.timezone as tz, coalesce(st.plan, 'free') as plan, b.modules_on as mods, coalesce(b.modules_off, '{}'::jsonb) as off, b.category_id as cat,
@@ -58,7 +59,7 @@ async function contexto(c: Q, negocio: string): Promise<(Ctx & { rubro: RubroIns
             (select k.cuenta from negocio_cuenta_cobro(b.id) k where k.cobra) as cuenta,
             (now() at time zone ci.timezone)::date::text as hoy,
             ${TIPO_SQL()} as tipo, coalesce((select array_agg(sc.name->>'es') from subcategorias_vivas sc where sc.id = any(b.subcategory_ids)), '{}') as subs, s.kind_override as ov, (select f.kind_override from fe_settings f where f.business_id = b.id) as "ovFe",
-            coalesce(s.reply_h, ${cfgSql("insc_responder_h")}) as reply, ${cfgSql("fe_responder_h")} as "feReply", coalesce(s.contract_m, 0) as contrato, coalesce(s.cancel_fee_cents, 0) as salir, negocio_delicado(b.id) as delicado
+            coalesce(s.reply_h, ${cfgSql("insc_responder_h")}) as reply, ${cfgSql("fe_responder_h")} as "feReply", coalesce(s.contract_m, 0) as contrato, coalesce(s.cancel_fee_cents, 0) as salir, coalesce(s.signup_cents, 0) as inscripcion, negocio_delicado(b.id) as delicado
        from businesses b join cities ci on ci.id = b.city_id left join business_stats_cache st on st.business_id = b.id left join insc_settings s on s.business_id = b.id
       where b.id = $1 and b.status = 'active'`, [negocio])).rows[0];
   const rubro = x ? rubroInsc(x.cat) : null;
@@ -133,7 +134,7 @@ const pideFe = (s: Svc, consejo: boolean) => s.k === "curso" || s.fe === "don" |
 /* ── Lo que necesita la pantalla de inscribirse ── */
 export type BookingInsc = {
   negocio: { id: string; nombre: string; foto: string | null; telefono: string | null }; rubro: RubroInsc; cuidado: boolean; neutro: boolean;
-  svc: Svc; grupos: GrupoB[]; bandas: BandaB[]; necesitaGrupo: boolean; sinGrupos: boolean; mat: number; matLocal: number; plan: number; contrato: number; salir: number;
+  svc: Svc; grupos: GrupoB[]; bandas: BandaB[]; necesitaGrupo: boolean; sinGrupos: boolean; mat: number; matLocal: number; plan: number; contrato: number; salir: number; inscripcion: number; escuela: boolean;
   g1: "si" | "usada" | null; para: Para[]; espera: { id: string; pos: number; estado: string; vence: string | null } | null; mias: number; free: boolean; tarjeta: boolean; hoy: string;
   // 4ie · Iglesias: «Pedir fecha» (sin grupos con fecha: la fecha deseada y la franja), neutro (consejería) y el tope de Free (10 al mes).
   fecha: boolean; fechas: string[]; tope: boolean;
@@ -170,7 +171,7 @@ export async function bookingInsc(negocio: string, svcId: string, userId: string
   return {
     negocio: { id: x.id, nombre: x.name, foto: x.foto, telefono: x.phone }, rubro: x.rubro, cuidado, svc: s, grupos: G, bandas: B,
     sinGrupos: !tieneGrupos, mat, matLocal: s.k === "curso" && s.mat > 0 && !mat ? s.mat : 0,
-    plan: s.k === "curso" ? s.plan : 0, contrato: x.rubro === "dep" && s.k === "mes" ? x.contrato : 0, salir: x.rubro === "dep" && s.k === "mes" ? x.salir : 0,
+    plan: s.k === "curso" ? s.plan : 0, contrato: x.rubro === "dep" && s.k === "mes" ? x.contrato : 0, salir: x.rubro === "dep" && s.k === "mes" ? x.salir : 0, inscripcion: x.rubro === "dep" && s.k === "mes" ? x.inscripcion : 0, escuela: pideEscuela(x.kn),
     g1, para: x.rubro === "ninos" ? ["hijo"] : ["yo", "hijo", "otro"], espera, mias, free: x.plan !== "pro", tarjeta, hoy: x.hoy,
     neutro: x.neutro, noRecibe: x.kn ? await noRecibeNinos(db(), x.id, x.kn) : null, necesitaGrupo: !fecha && !B.length && (tieneGrupos || s.k === "curso" || s.k === "clase" || s.k === "hora"),
     fecha, fechas: fecha ? fechasFe(x.hoy) : [], tope, plazos: await plazosInsc(), cerrado: await puertaInsc(x.id, s, db()),
@@ -178,7 +179,7 @@ export async function bookingInsc(negocio: string, svcId: string, userId: string
 }
 
 /* ── Inscribirme ── */
-export type InscIn = { vistoGratis?: boolean; visto?: import("./monto-visto").Montos; svc: string; grupo?: string | null; banda?: string | null; para: Para; tutor?: boolean; tutorV?: string; nino?: unknown; nivel?: string | null; equipo?: string | null; nota?: string;
+export type InscIn = { vistoGratis?: boolean; visto?: import("./monto-visto").Montos; cond?: CondDep; svc: string; grupo?: string | null; banda?: string | null; para: Para; tutor?: boolean; tutorV?: string; nino?: unknown; nivel?: string | null; equipo?: string | null; nota?: string;
   plan?: boolean; sms?: boolean; pm?: string | null; clave: string; fecha?: string | null; franja?: string | null };
 type Res = { ok: true; numero: string; bajo?: true } | { ok: false; msg: Bi; precio?: true; tarjeta?: true; grupo?: true; espera?: true; verificar?: import("./pagos/pasarela").Verificar };
 const inicioTs = (ymd: string, min: number | null, tz: string) => ({ sql: `(($1::date + make_interval(mins => $2::int)) at time zone $3)`, args: [ymd, min ?? 480, tz] });
@@ -273,6 +274,9 @@ export async function inscribirme(userId: string, negocio: string, f: InscIn, en
     const cal = planN && g ? calendarioPlan(s.cents - s.mat, planN, g.inicio) : [];
     const mv = montoVisto(f.visto, { total: x.rubro === "fe" ? 0 : s.cents, deposito: mat, ...(cal.length ? { cuota: Math.max(...cal.map((p) => p.cents)) } : {}) });
     if (!mv.vale) { await c.query("rollback"); return no(mv.msg.es, mv.msg.en, { precio: true }); }
+    // ND-2 · Lo mismo con las condiciones de una membresía: el contrato, lo que cuesta salirse y la cuota de inscripción.
+    const cond = x.rubro === "dep" && s.k === "mes" ? condicionesVistas(f.cond, x) : null;
+    if (cond) { await c.query("rollback"); return no(cond.es, cond.en, { precio: true }); }
     const numero = `I-${(await c.query<{ n: string }>(`select nextval('insc_seq')::text as n`)).rows[0]!.n}`;
     let ret: Awaited<ReturnType<typeof pasarela.retener>> | null = null, fee = 0;
     if (mat > 0) {
@@ -292,7 +296,7 @@ export async function inscribirme(userId: string, negocio: string, f: InscIn, en
       fecha: modoFecha || undefined, franja: franja ? franja[0] : undefined,
       start_min: franja ? franja[3] : g?.min ?? null, dows: g?.dows ?? [], for: para, guardian_ok: para === "hijo", ...(para === "hijo" ? { guardian_v: TUTOR.v, guardian_at: new Date().toISOString() } : {}), level: nivel, team_name: equipo || null, price_cents: s.cents, mat_cents: s.k === "curso" ? s.mat : 0,
       mat_app: mat, plan_n: planN, cert: s.cert, cert_by: s.certBy, oficial: s.oficial, no: s.no, contract_m: x.rubro === "dep" && s.k === "mes" ? x.contrato : 0,
-      cancel_fee_cents: x.rubro === "dep" && s.k === "mes" ? x.salir : 0, g1, sms: f.sms !== false, neutro, cuidado };
+      cancel_fee_cents: x.rubro === "dep" && s.k === "mes" ? x.salir : 0, ...(x.rubro === "dep" && s.k === "mes" ? { signup_cents: x.inscripcion } : {}), g1, sms: f.sms !== false, neutro, cuidado };
     const op = (await c.query<{ id: string }>(
       `insert into operations (number, kind, city_id, business_id, user_id, status, scheduled_at, customer_note, details, party_size, subtotal_cents, total_cents, deposit_cents, pay_mode, respond_by, client_key, is_test, free_quota_month)
        values ($1, 'enrollment', $2, $3, $4, 'pending', $5::timestamptz, nullif($6, ''), $7::jsonb, 1, $8, $8, $9, $10, $11::timestamptz, $12, $13,
@@ -322,7 +326,7 @@ export async function inscribirme(userId: string, negocio: string, f: InscIn, en
     }
     if (para === "hijo") {
       await ponerAcceso(c, { usuario: userId });
-      const r = await guardarNino(c, op, f.nino);
+      const r = await guardarNino(c, op, pideEscuela(x.kn) ? f.nino : { ...(f.nino as object), escuela: null }); // ND-8
       if (!r.ok) { await c.query("rollback"); if (retenido) await soltarSuelta(retenido.pi, retenido); retenido = null; return no(r.es, r.en); }
     }
     if (planN && g) {
@@ -881,7 +885,7 @@ export type InscVista = {
   devolucion: { camino: number; fallida: number };
   numero: string; estado: string; detalle: string | null; rubro: RubroInsc; k: KindInsc; svc: Bi; grupo: Bi | null; inicio: string | null; fin: string | null; cuando: Bi;
   para: Para; nivel: Nivel | null; equipo: string | null; precio: number; mat: number; matLocal: number; pago: string | null; monto: number; devuelto: number; plan: { cal: { n: number; cents: number; due: string }[]; pagadas: number[]; texto: Bi } | null;
-  cert: Bi | null; oficial: boolean; certDado: boolean; contrato: number; salir: number; g1: boolean; vence: string | null; alt: { label: Bi; inicio: string } | null; perdio: boolean;
+  cert: Bi | null; oficial: boolean; certDado: boolean; contrato: number; salir: number; inscripcion: number | null; g1: boolean; vence: string | null; alt: { label: Bi; inicio: string } | null; perdio: boolean;
   cancelo: string | null; motivoNeg: string | null; bajaPedida: string | null; negocio: { id: string; nombre: string; foto: string | null; telefono: string | null; direccion: string | null; alConfirmar: boolean };
   nino: { nombre: string } | null; enviada: string; pasos: { k: string; t: Bi; hecho: boolean }[]; resena: boolean; hoy: string;
   // 4ie · Iglesias: fecha deseada y franja, neutro (consejería) y la fecha propuesta.
@@ -913,7 +917,7 @@ async function vista(o: Op, cliente: boolean): Promise<InscVista> {
     matLocal: o.mat ? 0 : Number(o.det.mat_cents ?? 0), pago: o.pay, monto: o.amount ?? o.mat, devuelto: o.refunded ?? 0,
     devolucion: await devolucionesDe(o.id),
     plan: t ? { cal: t.schedule, pagadas, texto: t.text } : null, cert: (o.det.cert as Bi) ?? null, oficial: !!o.det.oficial, certDado: !!o.det.cert_given,
-    contrato: Number(o.det.contract_m ?? 0), salir: Number(o.det.cancel_fee_cents ?? 0), g1: !!o.det.g1, vence: x.vence, alt: alt ? { label: alt.label, inicio: alt.starts_on } : null,
+    contrato: Number(o.det.contract_m ?? 0), salir: Number(o.det.cancel_fee_cents ?? 0), inscripcion: o.det.signup_cents == null ? null : Number(o.det.signup_cents), g1: !!o.det.g1, vence: x.vence, alt: alt ? { label: alt.label, inicio: alt.starts_on } : null,
     perdio: !!o.det.perdio, cancelo: x.cxr, motivoNeg: x.mn, bajaPedida: o.detail === "cancel_req" ? o.cxReq : null,
     negocio: { id: o.biz, nombre: o.negocio, foto: x.foto, telefono: x.phone, direccion: x.address, alConfirmar: x.alConfirmar }, nino: nino ? { nombre: nino.nombre } : null, enviada: o.sent,
     pasos: [

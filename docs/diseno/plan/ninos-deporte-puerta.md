@@ -21,3 +21,16 @@ página de inscribirse y el servidor; ninguna pantalla decide por su cuenta. Y e
 sola al pasar la fecha y el organizador la reabre cambiándola; se toma igual.
 
 **Costo.** Medio día.
+
+## Añadido el mismo día · Condiciones de una membresía (ND-2) y la escuela del niño (ND-8)
+
+| Regla | Dónde | Prueba |
+|---|---|---|
+| La cuota de inscripción y el contrato se dicen antes de enviar | «Revisa y envía», barra de abajo | `insc-condiciones` 1 |
+| Si algo empeoró (o la pantalla no lo mandó), no se envía y se enseña lo nuevo; si mejoró, vale lo de ahora | `condicionesVistas`, antes de retener | `insc-condiciones` 1 y 2, guardián |
+| Se copia en la solicitud (`details.signup_cents`); la ven la persona y el negocio; una solicitud vieja, sin el dato, no inventa nada | `inscVista`, panel | `insc-condiciones` 1 |
+| La cuota se paga en el lugar: la app no la cobra | texto | captura |
+| La escuela del niño se pide y se guarda solo en programas de después de la escuela | `pideEscuela`, pantalla y servidor | `insc-condiciones` 3 |
+
+**Comparado con (BU).** Planet Fitness y ClassPass: la cuota de entrada sale en el resumen, antes de aceptar, separada de la mensualidad; se toma igual. Brightwheel: cada programa
+pide solo sus datos; se toma igual.

@@ -18,6 +18,7 @@ const casos = [
   [L + 'ninos.ts', ' && !cierreInsc(', ' || !cierreInsc(', 'decide «recibe» por su cuenta'],
   [L + 'inscripciones-publico.ts', 'cerrado: puerta ? cierreInsc(', 'cerrado: false ? cierreInsc(', 'la ficha no recibe'],
   [FI, 'enApp = ip.booking && !s.cerrado', 'enApp = ip.booking', 'la ficha ofrece inscribirse'],
+  [FI, 's.grupos.length > 0 && !s.cerrado && !ip.porque &&', 's.grupos.length > 0 && !s.cerrado &&', 'enseña cupos en un servicio cerrado'],
   ['apps/web/app/(app)/n/[id]/inscribirme/page.tsx', 'if (b.cerrado) redirect(', 'if (false) redirect(', 'se abre para un servicio cerrado'],
   ...['anotarmeEspera', 'ofrecerCupo'].map((f) => [IN, { fn: f }, 'puertaLibre(', `${f} no pregunta puertaInsc`]),
 ];
