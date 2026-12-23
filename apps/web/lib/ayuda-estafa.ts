@@ -5,7 +5,7 @@ import type { PoolClient } from "pg";
    para mudarme de lo publicado» y, en Iglesias, «Me pidieron dinero por la ayuda» no esperan al negocio: van directo a To'Latino con prioridad
    (cola «Posible estafa», COLA_AYUDA_SQL) y lo que se ofrecía queda EN PAUSA mientras se revisa:
    - Bienes Raíces y Autos: la propiedad o el carro de la visita (items.status = 'hidden' con el motivo, como cuando el equipo oculta uno: sale
-     de la ficha y de Buscar y el dueño no lo puede volver a encender).
+     de la ficha y de Buscar y el dueño no lo puede volver a encender). Sus demás visitas vivas se cancelan con aviso a las dos partes (S-40).
    - Iglesias: «Pedir fecha» e inscripciones (modules_off.svc, como la pausa de «Grupos que no abrieron»).
    Quién pausó, qué y cuándo queda en help_requests (paused_*) y en la auditoría. Reanudar solo deshace SU pausa (si el equipo lo ocultó por otra
    razón, o hay otra revisión abierta sobre lo mismo, sigue oculto). AQUÍ NO HAY DINERO: este archivo no importa cobros ni la pasarela
@@ -30,7 +30,9 @@ export async function pausarPorAyuda(c: PoolClient, h: H, actor: { kind: "user" 
     const ya = r.rowCount ? 1 : (await c.query(`select 1 from businesses where id = $1 and modules_off->'svc'->>'reason' like $2`, [h.business_id, `${MARCA_PAUSA}%`])).rowCount;
     if (ya) { kind = "svc"; ref = h.business_id; nombre = "Pedir fecha e inscripciones"; }
   } else if (o.kind === "visit" && o.item && /^\d{1,18}$/.test(o.item)) {
+    await (await import("./visitas-inm")).cerrarAnuncio(c, h.business_id, o.item); // S-40 · negocio y artículo primero, como el equipo
     const r = await c.query(`update items set status = 'hidden', hidden_reason = $3, hidden_by = null, updated_at = now() where id = $1::bigint and business_id = $2 and status = 'live' and removed_at is null`, [o.item, h.business_id, motivo]);
+    await (await import("./visitas-inm")).retirarAnuncio(c, h.business_id, o.item, "equipo"); // S-40 · las demás visitas de ese anuncio (la de esta ayuda se queda)
     if (!r.rowCount && (await c.query(`select 1 from items where id = $1::bigint and status = 'hidden' and hidden_reason like $2`, [o.item, `${MARCA_PAUSA}%`])).rowCount) { kind = "item"; ref = o.item; nombre = o.nombre; }
     else if (r.rowCount) {
       kind = "item"; ref = o.item; nombre = o.nombre;
@@ -59,6 +61,7 @@ export async function reanudarPausa(c: PoolClient, helpId: string, staffId: stri
   if (h.kind === "item") {
     const r = await c.query(`update items set status = 'live', hidden_reason = null, hidden_by = null, updated_at = now() where id = $1::bigint and business_id = $2 and status = 'hidden' and hidden_reason like $3`, [h.ref, h.business_id, `${MARCA_PAUSA}%`]);
     if (!r.rowCount) return null;
+    await (await import("./visitas-inm")).seguirVisitas(c, h.business_id, h.ref);
     if (h.cat === "NEG-INMUEBLE") { const I = await import("./inmuebles"); await I.horasVisita(c, h.business_id, h.ref); await I.recalcularFiltrosInm(c, h.business_id); }
     if (h.cat === "NEG-DEALER") await (await import("./autos")).recalcularFiltrosAutos(c, h.business_id);
   } else {

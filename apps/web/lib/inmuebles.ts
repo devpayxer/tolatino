@@ -9,7 +9,7 @@ import {
   type Deal, type EstadoProp, type HerrInm, type KindProp, type Laundry, type PropInm, type Util, type VisitaPat,
 } from "./inmuebles-comun";
 import { revisarTexto } from "./vivienda-justa";
-import { retirarAnuncio } from "./visitas-inm";
+import { cerrarAnuncio, retirarAnuncio } from "./visitas-inm";
 
 /* Bienes Raíces (Fase 4 · bloque 4ib). Plan: docs/diseno/plan/fase4-iglesias-inmuebles-autos.md §2 «0092», §3, §4ib y §5. Diseño:
    dash2-cat.js L508–533 («Propiedades y visitas» · «Casas en venta» · «Préstamos y requisitos» · «Cuartos y lo que incluye»), apply
@@ -240,6 +240,7 @@ export async function cambiarEstadoPropiedad(c: PoolClient, negocio: string, ite
   if (!ID.test(String(itemId))) return err("Esa propiedad no existe.", "That property does not exist.");
   const st = String(st0) as EstadoProp;
   if (!["available", "pending", "rented", "sold", "hidden"].includes(st)) return err("Elige el estado.", "Pick the status.");
+  await cerrarAnuncio(c, negocio, itemId); // S-40 · el artículo primero: quien pide una visita ahora mismo espera
   const x = (await c.query<{ deal: Deal; kind: KindProp; status: EstadoProp; vp: VisitaPat[] | null }>(
     `select i.svc_kind as deal, pl.kind, pl.status, i.svc_attrs->'visit_pattern' as vp from property_listings pl join items i on i.id = pl.item_id
       where pl.item_id = $1::bigint and pl.business_id = $2 and i.removed_at is null for update of pl`, [itemId, negocio])).rows[0];
