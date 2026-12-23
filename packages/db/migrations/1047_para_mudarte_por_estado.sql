@@ -21,4 +21,7 @@ alter table property_listings
   add constraint property_listings_deposito check (rent_cents is null or deposit_cents <= 12::bigint * rent_cents),
   add constraint property_listings_pagos check (jsonb_typeof(fees) = 'array' and jsonb_array_length(fees) <= 4);
 
+-- Las cuotas guardadas salieron de la fórmula anterior: el próximo barrido (un minuto) las rehace con la referencia de hoy, para que el panel y la tarjeta digan lo mismo que la hoja.
+update inm_settings set derived_on = null where derived_on is not null;
+
 commit;

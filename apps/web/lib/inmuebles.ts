@@ -499,7 +499,6 @@ export async function recalcularFiltrosInm(c: Q, negocio: string) {
   Object.assign(nuevo, tj);
   await c.query(`update businesses set filter_values = $2, category_attrs = coalesce(category_attrs, '{}'::jsonb) || $3::jsonb, updated_at = now() where id = $1`,
     [negocio, fv, JSON.stringify({ tarjeta: nuevo, inm_der: Object.keys(tj) })]);
-  await c.query(`update inm_settings set derived_on = $2::date where business_id = $1`, [negocio, b.hoy]);
 }
 
 /* El barrido (cada minuto): una vez al día por negocio rehace las horas de visita 14 días adelante, la tarjeta y los filtros; las horas
@@ -510,6 +509,11 @@ export async function barrerInm(): Promise<number> {
   const L = (await db().query<{ id: string }>(
     `select s.business_id as id from inm_settings s join businesses b on b.id = s.business_id join cities ci on ci.id = b.city_id
       where b.status = 'active' and s.derived_on is distinct from ${HOY_SQL} order by s.derived_on nulls first limit 200`)).rows;
-  for (const x of L) { await rehacerCuotas(db(), x.id); await horasVisita(db(), x.id); await recalcularFiltrosInm(db(), x.id); }
+  // El día se marca ANTES de rehacer y solo aquí: si mientras tanto alguien pone otra referencia, vuelve a quedar pendiente y el minuto siguiente la toma.
+  for (const x of L) {
+    await db().query(`update inm_settings s set derived_on = ${HOY_SQL} from businesses b join cities ci on ci.id = b.city_id where b.id = s.business_id and s.business_id = $1`, [x.id]);
+    try { await rehacerCuotas(db(), x.id); await horasVisita(db(), x.id); await recalcularFiltrosInm(db(), x.id); }
+    catch (e) { await db().query(`update inm_settings set derived_on = null where business_id = $1`, [x.id]); throw e; } // sigue pendiente: el minuto siguiente lo intenta otra vez
+  }
   return L.length;
 }

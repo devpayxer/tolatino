@@ -94,6 +94,9 @@ const FUENTE = 'Prueba br1 mudanza';
     igual((await pl(v1.id)).cuota, 119800 + 35000, 'al 7 %: $1,198 + $350');
     igual((await q1(`select updated_at::text as u from property_listings where item_id = $1::bigint`, [v1.id])).u, antes, 'sin tocar la versión que vio el equipo');
     igual(await rehacerCuotas(db, PA), 0, 'la segunda vez no hay nada que rehacer');
+    // El repaso de cada día: tocar algo en el panel no lo da por hecho.
+    await db.query(`update inm_settings set derived_on = null where business_id = $1`, [PA]); await A.inmHerramienta(PA, { pets: true });
+    igual((await q1(`select derived_on::text as d from inm_settings where business_id = $1`, [PA])).d, null, 'con el repaso pendiente, tocar el panel no lo quita de la cola');
     await db.query(`update mortgage_references set as_of = current_date - 40, expires_on = current_date - 10 where source = $1`, [FUENTE]);
     const hay = await n1(`select count(*)::int as n from mortgage_references where loan = 'casa' and source <> $1 and expires_on >= current_date`, [FUENTE]);
     await rehacerCuotas(db, PA); ok(hay > 0 || (await pl(v1.id)).cuota === null, 'vencida y sin otra: la casa queda sin cuota, no con la vieja');
