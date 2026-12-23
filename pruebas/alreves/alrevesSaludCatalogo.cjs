@@ -8,7 +8,7 @@ const casos = [
   [CI, "$12, $12, 0, 'local',", "$12, $12, 2500, 'local',", 'nace sin depósito'],
   [CI, 'const dur = Math.max(15, s.dur);', 'const held_cents = s.k === "pack" ? s.cents : 0; const dur = Math.max(15, s.dur);', 'no toca pagos'],
   [CO, '&& (it.seg ?? []).includes(x.kind === "priv" ? x.insurer ?? "" : x.kind);', ';', 'mira el seguro que el consultorio marcó'],
-  [CO, 'if (sinCostoCon(it, x)) return', 'if (it.k === "free") return', 'sale solo por sinCostoCon'], // como estaba antes de DO-2
+  [CO, 'if (sinCostoCon(it, c, x)) return', 'if (it.k === "free") return', 'sale solo por sinCostoCon'], // como estaba antes de DO-2
   ['apps/web/app/panel/acciones-servicios.ts', 'attrs.seg = (attrs.seg ?? []).filter((s) => mios.includes(s));', 'attrs.seg = attrs.seg ?? mios;', 'con seguros que el consultorio acepta'],
   [PRO, 'langs: fv.has("esp") ? ["es"] : [],', 'langs: ["es", "en"],', 'los idiomas salen de lo que dijo'], // la línea del fallo real
   [M, "alter column langs set default '{}'", "alter column langs set default '{es,en}'", 'nace vacío'],
@@ -16,6 +16,8 @@ const casos = [
   ['packages/db/catalogo/doctores.json', '¿Traes tu retenedor?', '¿Tienes alguna alergia?', 'pregunta por la salud'],
   ['apps/web/lib/permisos-negocio.ts', " and k.holder <> 'persona')", ')', 'de una persona no se carga'],
   ['apps/web/app/panel/acciones.ts', " and k.holder <> 'negocio')", ')', 'del negocio no se carga a una persona'],
+  ['apps/web/lib/salud-pro.ts', 'where not hidden and state = ', 'where not hidden and key <> ', 'con su estado'],
+  [CO, '!deOtroEstado(c.st, x) && ', '', 'de otro estado no se da'],
   // Los sinónimos de Doctores van entre comillas dobles (generar.mjs, arrTexto): el guardián de menores sigue viendo una columna o una clave de datos en esa migración.
   [V, 'commit;', 'alter table subcategory_profiles add column vacunas text;\ncommit;', '«vacunas»', 'ninosSinDatosSensibles'],
   [V, "('NEG-SALUD-01', 'poner_vacunas',", "('NEG-SALUD-01', 'vacunas',", '«vacunas»', 'ninosSinDatosSensibles'],

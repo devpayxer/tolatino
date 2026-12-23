@@ -46,7 +46,7 @@ export function Consulta({ sa, svcId, con0, seg0, notaDias, es, yo }: { sa: Salu
   const clave = useRef(uuid());
   useEffect(() => { let vivo = true; setCargando(true); void horasDeConsulta(sa.negocio.id, s.id, con, i).then((x) => { if (!vivo) return; setHoras(x); setCargando(false); if (x && i === 0 && !x.sl.some((h) => h.free) && x.sig) setI(x.sig.i); }); return () => { vivo = false; }; }, [sa.negocio.id, s.id, con, i]);
 
-  const segRef: SeguroRef | null = segSel === "none" ? { kind: "none", insurer: null, plan: null } : (() => { const x = sa.segs.find((z) => z.id === segSel); return x ? { kind: x.kind, insurer: x.insurer, plan: x.plan } : null; })();
+  const segRef: SeguroRef | null = segSel === "none" ? { kind: "none", insurer: null, plan: null } : (() => { const x = sa.segs.find((z) => z.id === segSel); return x ? { kind: x.kind, insurer: x.insurer, plan: x.plan, st: x.st } : null; })();
   const cp = compat(sa.clinica, segRef, sa.cat, es), P = precioSalud(s, sa.clinica, segRef, es);
   // DO-1 · Si no aceptan ese seguro, hay que decirlo aquí: pagar el precio sin seguro (pagoSin), otro seguro u otro consultorio. El servidor pide lo mismo.
   const pideSin = !!cp && !cp.ok && !cp.sinSeguro && cp.puede && !s.gratis, sinP = sinSeguroDe(s), segOk = !!cp && cp.puede && (!pideSin || pagoSin);

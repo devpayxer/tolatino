@@ -40,12 +40,12 @@ const espera = async (f, v) => { let x; for (let i = 0; i < 40; i++) { x = f(); 
   await a.screenshot({ path: OUT + 'h10-admin-seguros-d.png', fullPage: true });
   await clic(a.getByRole('switch', { name: 'EyeMed', exact: true }));
   await clic(a.getByText('Nombre equivocado o duplicado', { exact: true })); await clic(a.getByRole('button', { name: 'Confirmar' }));
-  ok(await espera(() => sql(`select hidden from insurers where key = 'eyemed'`), 't') === 't', 'EyeMed oculto (con motivo, en la auditoría)');
+  ok(await espera(() => sql(`select hidden from insurers where state = 'PA' and key = 'eyemed'`), 't') === 't', 'EyeMed oculto (con motivo, en la auditoría)');
   await d.goto(B + `/panel/${S}/vendes/herramienta`); await d.getByText('PRIVADOS', { exact: true }).first().waitFor();
   ok(!(await vis(d.getByText('EyeMed', { exact: true }))), 'oculto: ya no sale en «Seguros e idiomas»');
   await a.goto(B + `/admin/catalogo?tab=seg`); await clic(a.getByRole('switch', { name: 'EyeMed', exact: true }));
   await (await vis(a.getByRole('textbox'))).fill('Prueba terminada'); await clic(a.getByRole('button', { name: 'Confirmar' }));
-  ok(await espera(() => sql(`select hidden from insurers where key = 'eyemed'`), 'f') === 'f', 'EyeMed vuelve');
+  ok(await espera(() => sql(`select hidden from insurers where state = 'PA' and key = 'eyemed'`), 'f') === 'f', 'EyeMed vuelve');
   // ── Mis seguros (Marisol) ──
   const MU = sql(`select id from users where phone = '+15705550122'`); sql(`update user_insurances set removed_at = now() where user_id = '${MU}' and removed_at is null`);
   await entrar(m, '5705550122'); await m.goto(B + '/cuenta/seguros'); await m.getByText('TU SEGURO', { exact: true }).first().waitFor();

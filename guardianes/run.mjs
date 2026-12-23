@@ -21205,9 +21205,10 @@ const guardianes = {
       [A + "acciones-anfitriones.ts", ["anfVoz", "anfTipo", "anfPregunta", "anfPreguntaRetirar", "anfCiudad", "anfPausa", "anfFuente", "anfFuenteEstado", "anfFuenteProbar"], "las voces de la casa y sus fuentes"],
       [A + "acciones-apps.ts", ["appBuild", "appPausa", "llaveRetirar", "llaveProbar", "llaveComprobar", "pushCanal", "pushConfig", "pushProbar", "fichasSubir", "revisionCuenta", "revisionInterruptor", "pasoMarcar"], "las apps y sus llaves"],
       [A + "acciones-beta.ts", ["testerInvitar", "testerQuitar", "testerEnPlay", "testerEnlace", "errorEstado", "buildPedir"], "la beta de las apps"],
+      [A + "acciones-seguros.ts", ["seguroVisible", "seguroAgregar", "segurosPublicos", "planAgregar", "planVisible"], "el catálogo de aseguradoras de un estado: de todos los consultorios, no de uno"],
       [A + "acciones-canales.ts", ["waMandar", "waSimular"], "plantillas de WhatsApp"],
       [A + "acciones-catalogo.ts", ["subAgregar", "subEstado", "subNombre", "subMover", "subFusionar", "subSeparar", "catCiudad", "modCiudad", "catHorario", "catEjemplo",
-        "limiteCambiar", "sinAgregar", "sinActivo", "filtroActivo", "filtrosTodos", "seguroVisible", "fraseAgregar", "fraseActiva", "topeCargoDealer",
+        "limiteCambiar", "sinAgregar", "sinActivo", "filtroActivo", "filtrosTodos", "fraseAgregar", "fraseActiva", "topeCargoDealer",
         // CA-4 · la experiencia por subcategoría de una categoría, sus familias y sus tipos, y el tipo de una subcategoría: de toda la categoría, no de un negocio
         "catExperiencia", "famAgregar", "famNombre", "famMover", "famEstado", "tipoNombre", "tipoMover", "tipoEstado", "subTipo"], "el catálogo de categorías, filtros y frases: de todos los negocios, no de uno (volver a la foto de fábrica no pone la de nadie); catFotoSuya solo lee si la foto es de un negocio suyo (la misma consulta de catPortada) y no escribe nada"],
       [A + "dos-pasos/acciones.ts", ["accionEmpezarAlta", "accionConfirmarAlta", "accionCodigo", "accionRecuperacion", "accionSalirParaLlave"], "el segundo factor de quien entra al Super Admin: lo suyo, no un negocio ni un caso"],

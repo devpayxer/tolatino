@@ -7,22 +7,26 @@ import { usd } from "./dinero-comun";
    - Si no aceptan el seguro se dice antes de pedir la cita; si además no atienden sin seguro, no se puede pedir (`puede`). El servidor lo repite al enviar.
    Guardián saludPrecioDeclarado. To'Latino no da consejo médico. */
 export type Bi = { es: string; en: string };
-export type SeguroRef = { kind: "medicaid" | "medicare" | "chip" | "priv" | "none"; insurer: string | null; plan: string | null };
-export type CatSeguro = { key: string; kind: "pub" | "priv"; name: Bi; plans: { key: string; name: Bi }[] };
-export type Clinica = { ins: string[]; sin: boolean; cash: number | null; escala: boolean };
+export type SeguroRef = { kind: "medicaid" | "medicare" | "chip" | "priv" | "none"; insurer: string | null; plan: string | null; st?: string | null };
+export type CatSeguro = { key: string; kind: "pub" | "priv"; name: Bi; plans: { key: string; name: Bi; hidden?: boolean }[] };
+export type Clinica = { st?: string | null; ins: string[]; sin: boolean; cash: number | null; escala: boolean };
 export type SvcSalud = { k: string; cents: number; esc: boolean; gratis?: boolean; ses?: number | null; seg?: string[] };
 
-export function nombreSeguro(x: SeguroRef, cat: CatSeguro[], es: boolean): string {
+/* Medicaid y CHIP son de un estado: con el de otro, este consultorio no lo acepta aunque tome el suyo. Medicare y las compañías privadas se comparan por su clave. */
+const deOtroEstado = (st: string | null | undefined, x: SeguroRef) => (x.kind === "medicaid" || x.kind === "chip") && !!st && !!x.st && x.st !== st;
+
+export function nombreSeguro(x: SeguroRef, cat: CatSeguro[], es: boolean, st?: string | null): string {
   if (x.kind === "none") return es ? "Sin seguro" : "No insurance";
   const c = cat.find((z) => z.key === x.insurer), n = c ? (es ? c.name.es : c.name.en) : x.insurer ?? "";
   if (x.kind === "priv") return n;
+  if (deOtroEstado(st, x)) return `${n.replace(/ \(.*\)$/, "")} (${x.st})`; // sus planes no están en este catálogo
   const p = c?.plans.find((z) => z.key === x.plan);
   return p && x.kind !== "chip" ? `${n.replace(/ \(.*\)$/, "")} · ${es ? p.name.es : p.name.en}` : n.replace(/ \(.*\)$/, "");
 }
-export const aceptan = (c: Clinica, x: SeguroRef) => x.kind !== "none" && (x.kind === "priv" ? !!x.insurer && c.ins.includes(x.insurer) : c.ins.includes(x.kind));
+export const aceptan = (c: Clinica, x: SeguroRef) => x.kind !== "none" && !deOtroEstado(c.st, x) && (x.kind === "priv" ? !!x.insurer && c.ins.includes(x.insurer) : c.ins.includes(x.kind));
 
 /* «Sin costo» lo dice el consultorio, servicio por servicio y seguro por seguro (GL-5). Un seguro que acepta pero no marcó aquí: «Pregunta tu copago». */
-export const sinCostoCon = (it: SvcSalud, x: SeguroRef | null): boolean => !!x && it.k === "free" && (it.seg ?? []).includes(x.kind === "priv" ? x.insurer ?? "" : x.kind);
+export const sinCostoCon = (it: SvcSalud, c: Clinica, x: SeguroRef | null): boolean => !!x && aceptan(c, x) && it.k === "free" && (it.seg ?? []).includes(x.kind === "priv" ? x.insurer ?? "" : x.kind);
 
 /* sinSeguro: la persona dijo «no tengo seguro». puede: si se puede pedir la cita (con el seguro, o pagando el precio sin seguro). */
 export type Compat = { ok: boolean; sinSeguro: boolean; puede: boolean; t: string };
@@ -32,7 +36,7 @@ export function compat(c: Clinica, x: SeguroRef | null, cat: CatSeguro[], es: bo
   if (x.kind === "none") return c.sin
     ? { ok: true, sinSeguro: true, puede: true, t: (c.cash ? E2(`Sin seguro: consulta ${usd(c.cash)}`, `No insurance: visit ${usd(c.cash)}`) : E2("Sin seguro: pregunta el precio", "No insurance: ask the price")) + esc }
     : { ok: false, sinSeguro: true, puede: false, t: E2("Este consultorio no atiende sin seguro", "This clinic does not see uninsured patients") };
-  const n = nombreSeguro(x, cat, es);
+  const n = nombreSeguro(x, cat, es, c.st);
   if (aceptan(c, x)) return { ok: true, sinSeguro: false, puede: true, t: `${E2("Aceptan tu ", "They take your ")}${n}${E2(" · pregunta tu copago", " · ask about your copay")}` };
   return { ok: false, sinSeguro: false, puede: c.sin, t: `${E2("No aceptan ", "They do not take ")}${n}${c.sin ? `${c.cash ? E2(` · sin seguro ${usd(c.cash)}`, ` · uninsured ${usd(c.cash)}`) : ""}${esc}` : E2(" y no atienden sin seguro", " and do not see uninsured patients")}` };
 }
@@ -63,7 +67,7 @@ export function precioSalud(it: SvcSalud, c: Clinica, x: SeguroRef | null, es: b
   if (it.gratis) return { l: E2("Gratis", "Free"), s: "" };
   const cents = sinSeguroDe(it), N = precioSinSeguro(it, es), vago = esDesde(it);
   if (x && aceptan(c, x)) {
-    if (sinCostoCon(it, x)) return { l: E2("Sin costo", "No cost"), s: E2("NORMALMENTE, CON TU SEGURO · LO CONFIRMA EL CONSULTORIO", "USUALLY, WITH YOUR INSURANCE · THE CLINIC CONFIRMS"), declarado: true };
+    if (sinCostoCon(it, c, x)) return { l: E2("Sin costo", "No cost"), s: E2("NORMALMENTE, CON TU SEGURO · LO CONFIRMA EL CONSULTORIO", "USUALLY, WITH YOUR INSURANCE · THE CLINIC CONFIRMS"), declarado: true };
     if (it.k === "proc" && cents) return { l: usd(cents), s: E2("PREGUNTA SI TU SEGURO LO CUBRE", "ASK IF YOUR INSURANCE COVERS IT") };
     return { l: E2("Pregunta tu copago", "Ask your copay"), s: cents && c.sin ? E2(`SIN SEGURO ${vago ? "DESDE " : ""}${usd(cents)}`, `UNINSURED ${vago ? "FROM " : ""}${usd(cents)}`) : "", copago: true };
   }

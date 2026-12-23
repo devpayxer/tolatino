@@ -38,13 +38,13 @@ export function useSalud(sp: SaludPublico | null, es: boolean, alElegir?: (id: s
   const [sel, setSel] = useState<string | null>(null);
   if (!sp) return null;
   const nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es);
-  const cuenta: Seg[] = sp.segs.map((x: Seguro) => ({ id: x.id, kind: x.kind, insurer: x.insurer, plan: x.plan, last4: x.last4, para: x.para, cuenta: true }));
+  const cuenta: Seg[] = sp.segs.map((x: Seguro) => ({ id: x.id, kind: x.kind, insurer: x.insurer, plan: x.plan, st: x.st, last4: x.last4, para: x.para, cuenta: true }));
   const segs = [...cuenta, ...(tmp ? [tmp] : [])];
   const seg = segs.find((x) => x.id === sel) ?? (tmp && !cuenta.length ? tmp : null) ?? cuenta.find((x) => sp.segs.find((y) => y.id === x.id)?.principal) ?? segs[0] ?? null;
   const cp = compat(sp.clinica, seg, sp.cat, es);
   const tg = (k: string) => sp.tags.includes(k);
   const soloSinCita = sp.servicios.every((s) => s.k === "walk");
-  const meta = (s: SvcPub) => [{ cons: E2("CONSULTA", "VISIT"), tele: E2("POR VIDEO", "VIDEO"), walk: E2("SIN CITA", "WALK-IN"), free: sinCostoCon(s, seg) ? E2("GRATIS CON TU SEGURO", "FREE WITH YOUR INSURANCE") : s.seg.length ? E2("GRATIS CON ALGUNOS SEGUROS", "FREE WITH SOME INSURANCE") : E2("CON CITA", "BY APPOINTMENT"), proc: E2("PRECIO FIJO", "FLAT PRICE"), desde: E2("CON CITA", "BY APPOINTMENT"), cotiza: E2("CON CITA", "BY APPOINTMENT"), pack: E2("PAQUETE", "PACKAGE") }[s.k] ?? "",
+  const meta = (s: SvcPub) => [{ cons: E2("CONSULTA", "VISIT"), tele: E2("POR VIDEO", "VIDEO"), walk: E2("SIN CITA", "WALK-IN"), free: sinCostoCon(s, sp.clinica, seg) ? E2("GRATIS CON TU SEGURO", "FREE WITH YOUR INSURANCE") : s.seg.length ? E2("GRATIS CON ALGUNOS SEGUROS", "FREE WITH SOME INSURANCE") : E2("CON CITA", "BY APPOINTMENT"), proc: E2("PRECIO FIJO", "FLAT PRICE"), desde: E2("CON CITA", "BY APPOINTMENT"), cotiza: E2("CON CITA", "BY APPOINTMENT"), pack: E2("PAQUETE", "PACKAGE") }[s.k] ?? "",
     s.k !== "walk" ? `${s.dur} MIN` : "", s.k === "walk" && sp.espera ? E2(`ESPERA ~${sp.espera.min} MIN AHORA`, `~${sp.espera.min} MIN WAIT NOW`) : ""].filter(Boolean).join(" · ");
   const item = (s: SvcPub) => { const P = precioSalud(s, sp.clinica, seg, es); return { id: s.id, name: nm(s.name), foto: s.foto, meta: `${meta(s)}${P.s ? ` · ${P.s}` : ""}`, price: P.l, walk: s.k === "walk" }; };
   const secs = [...sp.secciones.map((sc) => ({ title: nm(sc.name).toUpperCase(), items: sp.servicios.filter((s) => s.sec === sc.id).map(item) })),
@@ -209,19 +209,19 @@ export function SaSeguro({ v }: { v: Sa }) {
   const viva = useRef(true); useEffect(() => { viva.current = true; return () => { viva.current = false; }; }, []);
   if (!v.segHoja) return null;
   const pubs = sp.cat.filter((c) => c.kind === "pub"), privs = sp.cat.filter((c) => c.kind === "priv");
-  const planes = f.kind === "priv" ? privs.map((p) => ({ key: p.key, l: es ? p.name.es : p.name.en })) : (pubs.find((p) => p.key === f.kind)?.plans ?? []).map((p) => ({ key: p.key, l: es ? p.name.es : p.name.en }));
+  const planes = f.kind === "priv" ? privs.map((p) => ({ key: p.key, l: es ? p.name.es : p.name.en })) : (pubs.find((p) => p.key === f.kind)?.plans ?? []).filter((p) => !p.hidden).map((p) => ({ key: p.key, l: es ? p.name.es : p.name.en }));
   const can = !!f.kind && (f.kind === "none" || (f.kind === "priv" ? !!f.plan : !planes.length || !!f.plan));
   const cerrar = () => v.setSegHoja(false);
   const guardar = () => {
     if (!can) return;
     setErr("");
     if (!sp.sesion) { // sin cuenta: solo para esta visita (no se guarda en ningún lado)
-      v.setTmp({ id: "tmp", kind: f.kind as SeguroRef["kind"], insurer: f.kind === "priv" ? f.plan : f.kind === "none" ? null : f.kind, plan: f.kind === "priv" || f.kind === "none" ? null : f.plan || null, last4: f.num ? f.num.slice(-4).toUpperCase() : null, para: f.para, cuenta: false });
+      v.setTmp({ id: "tmp", kind: f.kind as SeguroRef["kind"], insurer: f.kind === "priv" ? f.plan : f.kind === "none" ? null : f.kind, plan: f.kind === "priv" || f.kind === "none" ? null : f.plan || null, st: sp.clinica.st, last4: f.num ? f.num.slice(-4).toUpperCase() : null, para: f.para, cuenta: false });
       v.elegir("tmp"); cerrar(); return;
     }
     if (v.cita && f.kind === "none") { v.elegir("none"); cerrar(); return; } // en el Booking, «No tengo seguro» ya es una opción: no se guarda otra
     start(async () => {
-      const r = await seguroGuardar({ kind: f.kind, plan: f.plan || null, num: f.num || null, para: f.para }).catch(() => null);
+      const r = await seguroGuardar({ kind: f.kind, plan: f.plan || null, num: f.num || null, para: f.para, st: sp.clinica.st }).catch(() => null);
       if (!r || !r.ok) { setErr(r && !r.ok ? (es ? r.msg.es : r.msg.en) : E2("No se pudo guardar.", "Could not save.")); return; }
       if (!viva.current) { refrescar(v.router); return; } // cerró la hoja mientras guardaba: queda en su cuenta, pero lo elegido después no se pisa
       if (!v.cita) await seguroUsar(r.id).catch(() => null); // lo que se elige para UNA cita no cambia el principal de la cuenta
@@ -246,14 +246,14 @@ export function SaSeguro({ v }: { v: Sa }) {
               {v.segs.map((x) => { const on = (v.cita ? v.sel === x.id || (v.sel === "none" && x.kind === "none") : v.seg?.id === x.id); return (
                 <button key={x.id} type="button" role="radio" aria-checked={on} onClick={() => usar(x)} className={`flex items-center gap-3 rounded-[14px] px-3.5 py-3 text-left ${on ? "border-[1.5px] border-ink" : "border border-ink/10"}`}>
                   <span className={`box-border h-5 w-5 flex-none rounded-full ${on ? "border-[6px] border-ink" : "border-[1.5px] border-ink/25"}`} />
-                  <span className="min-w-0 flex-1"><span className="block text-[13.5px] font-bold">{nombreSeguro(x, sp.cat, es)}</span><span className="mt-0.5 block font-mono text-[9.5px] font-semibold tracking-[0.04em] text-ink/60">{[x.last4 ? `••• ${x.last4}` : "", para(x.para)].filter(Boolean).join(" · ").toUpperCase()}</span></span>
+                  <span className="min-w-0 flex-1"><span className="block text-[13.5px] font-bold">{nombreSeguro(x, sp.cat, es, sp.clinica.st)}</span><span className="mt-0.5 block font-mono text-[9.5px] font-semibold tracking-[0.04em] text-ink/60">{[x.last4 ? `••• ${x.last4}` : "", para(x.para)].filter(Boolean).join(" · ").toUpperCase()}</span></span>
                   <span className="flex-none font-mono text-[8.5px] font-bold tracking-[0.1em] text-open-text">{x.cuenta ? E2("EN TU CUENTA", "IN YOUR ACCOUNT") : E2("SOLO ESTA VISITA", "THIS VISIT ONLY")}</span>
                 </button>); })}
             </div>
             <div className="flex"><Button variant="secondary" icon="plus" onClick={() => setModo("form")}>{E2("Agregar otro seguro", "Add another insurance")}</Button></div>
           </>) : (<>
             {v.segs.length > 0 && <button type="button" onClick={() => setModo("list")} className="inline-flex min-h-11 items-center gap-1.5 self-start text-[12.5px] font-bold text-action"><Icon name="chevronLeft" size={14} />{E2("Tus seguros", "Your insurance")}</button>}
-            <div><div className={K}>{E2("TU SEGURO", "YOUR INSURANCE")}</div><div className="mt-2 flex flex-wrap gap-2">{TIPOS.map(([k, a, b]) => <Chip key={k} variant={f.kind === k ? "selected" : "filter"} onClick={() => setF({ ...f, kind: f.kind === k ? "" : k, plan: "" })}>{es ? a : b}</Chip>)}</div>
+            <div><div className={K}>{E2("TU SEGURO", "YOUR INSURANCE")}</div><div className="mt-2 flex flex-wrap gap-2">{TIPOS.filter(([k]) => k === "none" || (k === "priv" ? privs.length > 0 : pubs.some((p) => p.key === k))).map(([k, a, b]) => <Chip key={k} variant={f.kind === k ? "selected" : "filter"} onClick={() => setF({ ...f, kind: f.kind === k ? "" : k, plan: "" })}>{es ? a : b}</Chip>)}</div>
               {f.kind === "none" && <div className="mt-2 rounded-[12px] bg-pro/[.14] px-3 py-2.5 text-[12px] font-semibold leading-[1.5] text-pro-ink">{E2("Cada consultorio dice su precio sin seguro. Algunos cobran según tus ingresos o no piden papeles.", "Each clinic shows its uninsured price. Some charge by income or ask for no papers.")}</div>}</div>
             {f.kind && f.kind !== "none" && planes.length > 0 && <div><div className={K}>{f.kind === "priv" ? E2("COMPAÑÍA", "COMPANY") : E2("PLAN", "PLAN")}</div><div className="mt-2 flex flex-wrap gap-2">{planes.map((p) => <Chip key={p.key} variant={f.plan === p.key ? "selected" : "filter"} onClick={() => setF({ ...f, plan: f.plan === p.key ? "" : p.key })}>{p.l}</Chip>)}</div></div>}
             {f.kind && f.kind !== "none" && <div><div className={K}>{E2("NÚMERO DE MIEMBRO · OPCIONAL", "MEMBER ID · OPTIONAL")}</div><input aria-label={E2("Número de miembro", "Member ID")} value={f.num} onChange={(e) => setF({ ...f, num: e.target.value.replace(/[^0-9A-Za-z]/g, "").slice(0, 20) })} placeholder={E2("Está en tu tarjeta", "It is on your card")} className="mt-2 box-border h-11 w-full rounded-[13px] border border-ink/[.12] px-3.5 font-mono text-[13.5px] font-bold outline-none" />

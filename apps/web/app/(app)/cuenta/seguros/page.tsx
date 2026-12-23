@@ -14,6 +14,6 @@ export default async function Page() {
   const u = await yo();
   if (!u?.first_name) redirect(`/entrar?volver=${encodeURIComponent("/cuenta/seguros")}`);
   const es = (await idioma()) === "es";
-  const [L, O, me] = await Promise.all([misSeguros(u.id), opcionesSeguro(), yoMarco(u, es)]);
+  const [L, O, me] = await Promise.all([misSeguros(u.id), opcionesSeguro(u.id), yoMarco(u, es)]);
   return <Seguros es={es} yo={me} seguros={L} op={O} />;
 }
