@@ -71,6 +71,8 @@ export type Bloque =
   | { type: "lock"; t: string; s: string; cta?: string; onCta?: Fn }
   | { type: "kv"; cols?: number; items: { k: string; v: string; fg?: string }[] }
   // 23 nov · oculto: el campo no muestra lo escrito (una llave que se pega); mismo aspecto, sin autocompletar, sin corrector y sin mayúscula automática.
+  | ({ type: "dinero" } & CampoDineroProps)
+  | ({ type: "cantidad" } & CampoCantidadProps)
   | { type: "field"; k: string; val: string; onChange: (v: string) => void; ph?: string; area?: boolean; rows?: number; count?: string; help?: string; lock?: boolean; pre?: string; suf?: string; im?: string; max?: number; oculto?: boolean }
   /* 21 nov · srv: un paso que GUARDA EN EL SERVIDOR en cada toque (ver pasoSrv). Sin srv, onM/onP mandan (estado local de la pantalla). */
   | { type: "step"; t: string; s?: string; v: string; onM: Fn; onP: Fn; srv?: PasoSrv }
@@ -392,6 +394,8 @@ export function PanelBloque({ b, h1 = 24 }: { b: Bloque; h1?: number }): ReactNo
             </span>}
         {b.help ? <span style={{ font: "500 12px/1.4 Manrope,sans-serif", color: "rgba(11,14,18,.6)" }}>{b.help}</span> : null}
       </label>); }
+    case "dinero": return <CampoDinero {...b} />;
+    case "cantidad": return <CampoCantidad {...b} />;
     case "step": return <Paso b={b} />;
     case "photos": return (
       <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
@@ -671,3 +675,19 @@ export function PanelBloques({ bloques, h1 }: { bloques: (Bloque | null | false 
   const bs = bloques.filter((b): b is Bloque => !!b), ks = llavesDeBloques(bs);
   return <>{bs.map((b, i) => <PanelBloque key={ks[i]} b={b} h1={h1} />)}</>;
 }
+
+/* 23 dic (ADM-10) · Un monto y una cantidad que se escriben: el campo de siempre («field») con teclado decimal; se ve lo que se escribió y, debajo, lo ya leído («Se lee $6.75») o qué
+   corregir. Lo lee la app con SU lector (cajaDinero y cajaCantidad de apps/web/lib/dinero-comun.ts), el mismo del servidor: aquí no se interpreta nada. */
+export type CampoLeido = { ok: boolean; t: string } | null;
+type CampoNumeroBase = { k: string; val: string; onChange: (v: string) => void; leido: CampoLeido; ph?: string; help?: string; lock?: boolean };
+export type CampoDineroProps = CampoNumeroBase;
+export type CampoCantidadProps = CampoNumeroBase & { suf?: string; entero?: boolean };
+function CampoNumero({ leido, ...b }: CampoNumeroBase & { pre?: string; suf?: string; im: string }) {
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+      <PanelBloque b={{ type: "field", max: 20, ...b }} />
+      <span role="status" data-leido={leido ? (leido.ok ? "si" : "no") : undefined} style={{ font: "600 12px/1.4 Manrope,sans-serif", color: leido && !leido.ok ? "var(--tl-danger)" : "var(--tl-ink)" }}>{leido?.t ?? ""}</span>
+    </div>);
+}
+export function CampoDinero({ k, val, onChange, leido, ph, help, lock }: CampoDineroProps) { return <CampoNumero {...{ k, val, onChange, leido, ph, help, lock }} pre="$" im="decimal" />; }
+export function CampoCantidad({ k, val, onChange, leido, ph, help, lock, suf, entero }: CampoCantidadProps) { return <CampoNumero {...{ k, val, onChange, leido, ph, help, lock, suf }} im={entero ? "numeric" : "decimal"} />; }
