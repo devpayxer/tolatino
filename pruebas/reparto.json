@@ -320,6 +320,7 @@
    "qa2-pedido-dia",
    "qa2-sin-red-pedido",
    "rec2",
+   "s28-rutas-en-vivo",
    "tarjeta-hoja",
    "vi-auto-pantalla"
   ],
@@ -1053,6 +1054,7 @@
   "rev1": 14,
   "rsvadmin": 3,
   "rsvpanel": 11,
+  "s28-rutas-en-vivo": 60,
   "seg10": 60,
   "sqlalcohol-dinero": 3,
   "sqlsq2-autos": 3,

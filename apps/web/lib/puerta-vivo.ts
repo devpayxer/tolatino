@@ -1,4 +1,5 @@
 import "server-only";
+import { AsyncResource } from "node:async_hooks";
 import { Client } from "pg";
 
 /* 6g · En vivo en la puerta sin servicio nuevo (fase6-eventos.md §3): UNA conexión por proceso hace LISTEN 'puerta' (el trigger de
@@ -28,9 +29,10 @@ async function conectar(): Promise<void> {
 
 /* Escuchar los cambios de una fecha; devuelve cómo dejar de escuchar. */
 export function escuchar(fecha: string, cb: Cb): () => void {
+  const f: Cb = AsyncResource.bind(cb); // S-28 · en el contexto de la petición que escucha
   let s = subs.get(fecha);
   if (!s) subs.set(fecha, (s = new Set()));
-  s.add(cb);
+  s.add(f);
   void conectar();
-  return () => { const x = subs.get(fecha); if (!x) return; x.delete(cb); if (!x.size) subs.delete(fecha); };
+  return () => { const x = subs.get(fecha); if (!x) return; x.delete(f); if (!x.size) subs.delete(fecha); };
 }

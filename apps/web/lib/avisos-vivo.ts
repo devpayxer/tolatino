@@ -1,4 +1,5 @@
 import "server-only";
+import { AsyncResource } from "node:async_hooks";
 import { Client } from "pg";
 
 /* 18 dic · La campana en vivo (SSE propio, el mismo patrón que lib/mensajes-vivo.ts): UNA conexión por proceso hace LISTEN 'avisos' (el disparador
@@ -33,9 +34,10 @@ async function conectar(): Promise<void> {
 
 /* Escuchar los avisos de una persona; devuelve cómo dejar de escuchar. */
 export function escucharAvisos(userId: string, cb: Cb): () => void {
+  const f: Cb = AsyncResource.bind(cb); // S-28 · en el contexto de la petición que escucha
   let s = subs.get(userId);
   if (!s) subs.set(userId, (s = new Set()));
-  s.add(cb);
+  s.add(f);
   void conectar();
-  return () => { const x = subs.get(userId); if (!x) return; x.delete(cb); if (!x.size) subs.delete(userId); };
+  return () => { const x = subs.get(userId); if (!x) return; x.delete(f); if (!x.size) subs.delete(userId); };
 }
