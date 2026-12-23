@@ -17,7 +17,7 @@ el recorrido en la app se hace antes de DO-1 y lo que cambie se corrige aquí. R
 
 | Dato | Se guarda | Quién lo ve | Hasta cuándo |
 |---|---|---|---|
-| Servicio y hora | sí | tú y quien atiende citas en ese consultorio | con la cita; al borrar la cuenta se borra el nombre del servicio |
+| Servicio y hora | sí | tú y quien atiende citas en ese consultorio | con la cita; al borrar la cuenta se borra el nombre del servicio (regla nueva: hoy la ayuda dice que la cita queda sin tu nombre ni tu teléfono) |
 | Nombre del paciente, si no eres tú | cifrado (decisión 3) | igual | 30 días después de terminar |
 | Edad | solo «menor» o «adulto». Fecha de nacimiento, nunca | igual | igual |
 | «Mi familia» | solo si la creas tú: un nombre y tu relación | tú | hasta que lo quitas; vacío de fábrica |
@@ -31,6 +31,10 @@ el recorrido en la app se hace antes de DO-1 y lo que cambie se corrige aquí. R
 | Compra o renta de farmacia, óptica y equipo | como en Tiendas; en el recibo del banco sale el negocio, no el artículo | tú y el negocio | lo que pida la ley de impuestos |
 | Diagnóstico, medicinas, resultados, órdenes, tarjeta del seguro | **no se piden ni se suben** | — | — |
 | Tu mascota | nombre, especie, peso, vacunas | tú y la clínica | no es dato de salud de una persona |
+
+**¿Cuadra con lo que hoy promete la ayuda?** Los 30 días de la nota, sí: es lo que dicen `cita-con-doctores.md:16` y `privacidad-de-datos-de-salud.md:14`, y lo que hace `lib/citas-flujo.ts:248`; el nombre del paciente sigue el mismo reloj. Con «Borrar mi cuenta» se vacía todo a los 30 días de gracia, y lo de una cita
+sin terminar cuando termine, con tope de 90 (`borrar-mi-cuenta.md:21`): el plazo más corto gana siempre. **Los 12 meses de los mensajes no cuadran:** hoy no se borran hasta que borras tu cuenta y la ayuda dice «Nada se borra» (`mensajes.md:21`). Si se aprueba la decisión 8, el borrado y la ayuda cambian juntos en DO-3, se avisa al
+paciente y al consultorio 30 días antes, y una conversación reportada o con una Ayuda abierta espera a que se cierre.
 
 La receta de lentes y el plan dental se construyen apagados y suman su fila aquí antes de encender.
 
@@ -140,13 +144,20 @@ momento, video propio, resultados y recetas. Lo que tendremos y ellas no juntan:
 | No llegas | «no llegó», después de la tolerancia. No hay cobro. A la tercera en un consultorio, este puede pedir que llames. No se marca a la persona en toda la app |
 | El doctor falta | el consultorio pasa la cita a otra persona **con licencia vigente**, propone hora o cancela. Tú decides si aceptas a otra persona |
 | La licencia vence | desde ese día no recibe citas nuevas con esa persona; las ya hechas se avisan y se pueden cambiar gratis |
-| Consultorio suspendido o cerrado | no recibe citas nuevas; las confirmadas se cumplen (DE), salvo suspensión por licencia o por seguridad del paciente: se cancelan con aviso neutro y tres opciones cerca (decisión 6) |
-| Borras tu cuenta con una cita viva | se cancela y se avisa al consultorio, sin motivo (DE) |
+| Consultorio suspendido o cerrado | no recibe citas nuevas; las confirmadas se cumplen (DE), salvo suspensión por licencia o por seguridad del paciente: se cancelan (decisión 6, con su detalle abajo) |
+| Borras tu cuenta con una cita viva | la cita **no se corta**, como hoy promete la ayuda: tu nota se vacía al cumplirse los 30 días de gracia, y el nombre del paciente y del servicio salen cuando la cita termina, con tope de 90 días |
 | Lugar apartado y la clínica se llena | se avisa y se puede soltar; nunca se promete una hora |
 | La cuidadora no llega | a los 30 minutos sales a la agencia por teléfono y se abre la Ayuda; si la persona depende de ese cuidado, el aviso es urgente en el panel |
 | El traslado no llega | la misma regla que Transporte, con el teléfono del consultorio de destino a la mano |
 | Mascota en emergencia | clínicas que dicen abrir 24 horas, con su teléfono, sin pasar por el 911 |
 | Teléfono compartido en la familia | avisos neutros, y «Ocultar citas de Salud de la pantalla de inicio» |
+
+**Si el equipo suspende un consultorio por su licencia o por seguridad (decisión 6), en este orden:**
+1. **Quien va hoy o dijo que va en camino, primero:** aviso al momento y, si en 10 minutos no lo abrió, el equipo llama. En cuidado en casa y traslados se avisa igual a la agencia, para que nadie salga; si alguien depende de esa visita, el equipo llama sin esperar.
+2. **El aviso no dice el motivo ni el servicio.** Fuera de la app: «Tu cita del jueves cambió. Ábrela para ver qué sigue». Dentro: «Este consultorio no puede atenderte ese día. No es por algo que hiciste», tres opciones cerca que acepten tu seguro, y Ayuda. No se dice «sin licencia» ni «suspendido».
+3. **Lo pagado.** La cita no se pagó en la app: no hay nada que devolver. Un producto o equipo pagado y sin entregar se devuelve entero. La renta en curso no se corta si la persona necesita el equipo: se decide con ella, y su depósito vuelve al devolverlo. Lo que pagaste en el consultorio
+   se le reclama al consultorio: la Ayuda guarda los hechos y dice dónde quejarse en tu estado.
+4. La persona no queda con «no llegó» ni con una cancelación. Si el equipo levanta la suspensión, la cita no revive sola: se ofrece pedirla otra vez.
 
 ## 5. Las reglas que se fijan antes de construir
 
@@ -176,7 +187,7 @@ ofrece respuestas automáticas en Salud (DO-0).
 |---|---|---|---|---|
 | **DO-1** | Precios y promesas | D1 a D5, S3, S4; intérprete y recordatorios; la licencia con su fecha: la vencida no recibe citas nuevas | 6 a 7 | 14 |
 | **DO-2** | Catálogo y alta | cargar las 10 familias y las siete formas que faltan (S-3); S1, S2 y S9; palabras según el tipo de negocio; qué cubre cada seguro; aseguradoras y licencias por estado, de persona y de negocio, **con su pantalla en el Super Admin**; buscar por necesidad | 11 a 13 | 27 |
-| **DO-3** | La cita completa | S5 y S8; nombre del paciente y «Mi familia»; el permiso «atender citas»; qué traer; cambiar la hora; cita de seguimiento; lista de espera; «no llegó»; ocultar en el inicio | 7 a 9 | 18 |
+| **DO-3** | La cita completa | S5 y S8; nombre del paciente y «Mi familia»; el permiso «atender citas»; qué traer; cambiar la hora; cita de seguimiento; lista de espera; «no llegó»; ocultar en el inicio; el plazo de los mensajes, si se aprueba; la suspensión por seguridad (sección 4) | 7 a 9 | 18 |
 | **DO-4** | Sin cita y pruebas | apartar un lugar, fila de hoy, espera con su hora; laboratorio, imagen y vacunas: preparación, dentro de la app; examen DOT | 5 a 6 | 12 |
 | **DO-7** | Dental, terapias y estética | estimado por fases, se paga allá; sesiones: cuántas van; estética, solo lo que la división dejó en normal | 4 a 5 | 10 |
 | **DO-8** | Veterinario | la mascota, sus vacunas y recordatorios; urgencia de 24 horas; su propia reserva | 5 a 6 | 12 |
@@ -224,9 +235,9 @@ Ya decidido, no se pregunta: en Salud las citas se pagan en la oficina (DL) · l
 | 3 | ¿Se guarda el nombre del paciente cuando es un hijo u otra persona? El catálogo aprobado dice «sin nombre ni edad del menor» | **El nombre sí**, cifrado y 30 días: sin él, el consultorio no sabe quién viene. La edad no, solo «menor» o «adulto» |
 | 4 | ¿«Mi familia» guarda nombres para no escribirlos cada vez? | Sí, solo si la persona la crea, y se quita en un toque |
 | 5 | ¿Quién dice «$0 con tu seguro»? | Solo el consultorio, por servicio, y con «lo confirma el consultorio». La app deja de calcularlo |
-| 6 | Un consultorio suspendido por su licencia o por seguridad, ¿cumple las citas ya hechas, como dice DE? | **No:** en ese caso se cancelan y se ofrecen otros |
+| 6 | Un consultorio suspendido por su licencia o por seguridad, ¿cumple las citas ya hechas, como dice DE? | **No:** se cancelan, se avisa primero a quien va hoy, sin decir el motivo, y se ofrecen otros. Lo pagado en la app y no entregado vuelve entero (sección 4) |
 | 7 | ¿El examen médico de inmigración (I-693) entra en la lista? | No al abrir; un consultorio autorizado puede decirlo en su descripción |
-| 8 | ¿Cuánto se guardan los mensajes con un consultorio? | 12 meses desde el último |
+| 8 | ¿Cuánto se guardan los mensajes con un consultorio? | 12 meses desde el último. Es una promesa nueva: hoy duran hasta que borras tu cuenta |
 
 ## 9. Cuándo está terminada
 Los siete puntos del cierre por categoría (`categorias-por-subcategoria.md`), las diez reglas de datos con su guardián en verde, las diez familias probadas de punta a punta, la respuesta del abogado sobre HIPAA y la suscripción, y tu OK.
