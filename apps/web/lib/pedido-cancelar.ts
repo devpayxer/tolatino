@@ -194,6 +194,8 @@ async function cancelar(q: Quien, numero: string, mo: { m: string; t: string | n
   const mAviso = motivoCxNegTexto(mo.m, null);
   const o0 = await leerPedidoCx(q, numero);
   if (!o0) return no("Ese pedido no existe.", "That order does not exist.");
+  // A-1 · «La cocina no da abasto» es de Comida: un mercado no lo manda (la pantalla no lo ofrece y aquí no entra).
+  if (q.k === "negocio" && o0.merc && mo.m === "saturado") return no("Elige otro motivo: ese es para la cocina.", "Pick another reason: that one is for kitchens.");
   // Nadie del equipo saca dinero para su propia persona: el núcleo lo pregunta otra vez (la puerta, puedeEquipo, ya lo dijo; el negocio, sin cuenta del equipo).
   if (await esSuPersona(db(), q.k === "equipo" ? q.id : "", o0.uid)) return no("Ese pedido es de tu cuenta, o de una que se juntó con la tuya: lo cancela otra persona del equipo.", "That order belongs to your account, or one merged with yours: another team member cancels it.");
   const k = await turnoDelPedido(o0.id, async (): Promise<ResCxNeg> => {

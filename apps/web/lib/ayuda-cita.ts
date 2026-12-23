@@ -322,7 +322,7 @@ export async function citaAyudaCliente(userId: string, numero: string, accion: A
 }
 
 /* ── El negocio ── */
-export type AyudaCitaPanel = AyudaCita & { devolvible: number; tarjeta: string | null };
+export type AyudaCitaPanel = AyudaCita & { devolvible: number; tarjeta: string | null; retenido: number /* A-1 · solo en Mercados y Tiendas: lo que sigue retenido, sin cobrar */ };
 export async function ayudaCitaPanel(negocio: string, numero: string): Promise<AyudaCitaPanel | null> {
   if (!NUM.test(numero)) return null;
   await escalarVencidas();
@@ -331,7 +331,8 @@ export async function ayudaCitaPanel(negocio: string, numero: string): Promise<A
       where o.number = $1 and o.kind in ('appointment', 'market_order', 'hold', 'party', 'trip', 'night', 'enrollment', 'visit', 'tickets', 'private_event') and h.business_id = $2`, [numero, negocio])).rows[0];
   if (!r) return null;
   const p = SIN_DINERO.has(rubroDe(r.cat, numero)) ? null : await depositoDe(r.op, { negocio });
-  return { ...fila(r), devolvible: devolvible(p), tarjeta: tarjetaL(p) };
+  const retenido = /^[AM]-/.test(numero) ? (await qAcceso<{ n: number }>({ negocio }, `select coalesce(sum(coalesce(held_cents, amount_cents)), 0)::int as n from payments where operation_id = $1::bigint and status = 'held'`, [r.op])).rows[0]?.n ?? 0 : 0;
+  return { ...fila(r), devolvible: devolvible(p), tarjeta: tarjetaL(p), retenido };
 }
 /* Responder: ok (acepta lo que pide; si pide que le devuelvan y pagó el depósito en la app, se devuelve ya),
    alt (propone un monto; se devuelve cuando la persona acepta) o no (no puede; la persona puede pedir revisión).

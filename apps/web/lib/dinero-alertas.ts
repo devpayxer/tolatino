@@ -83,7 +83,7 @@ const QUE: Record<TipoAlerta, Bi> = {
   entrega_stuck: { es: "un pedido salió y nadie lo cerró", en: "an order left and nobody closed it" },
 };
 /* 9dd-9 · Dónde se mira cada alerta (el aviso lleva ahí). Las que no están aquí, en Planes › Ingresos (su plantilla din_alerta lo dice). */
-const DONDE: Partial<Record<TipoAlerta, string>> = { drive_recon: "/admin/transacciones/doordash?tab=conciliacion", encargo_stuck: "/admin/transacciones?tab=enc" };
+const DONDE: Partial<Record<TipoAlerta, string>> = { drive_recon: "/admin/transacciones/doordash?tab=conciliacion", encargo_stuck: "/admin/transacciones?tab=enc", entrega_stuck: "/admin/transacciones" };
 /* E2 (0380) · Los minutos que una disputa puede esperar a su cobro antes de alertar (el cobro y la disputa llegan por webhooks distintos). */
 export const DISPUTA_SIN_COBRO_MIN = 15;
 /* E2 (revisión independiente, 3 y 4) · Solo las que guardaron su intento (las de antes de 0380 no lo tienen: no hay cómo unirlas) y de los últimos 30 días:

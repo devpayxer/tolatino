@@ -235,6 +235,8 @@ async function comoVa(op: string): Promise<Queda> {
   }
   return frases(z, L, 0);
 }
+/* La frase del dinero para la página de quien pidió (lib/cierre-cliente.ts). Solo lee. */
+export const dineroNoEntregadoCliente = async (op: string): Promise<Bi> => (await comoVa(op)).cliente;
 function frases(z: Cierre, L: DevCancelar[], queda: number): Queda {
   const con = (t: Bi): Bi => ({ es: t.es ? ` ${t.es.trim()}` : "", en: t.en ? ` ${t.en.trim()}` : "" });
   const no0: Bi = { es: "No se cobró nada.", en: "Nothing was charged." };

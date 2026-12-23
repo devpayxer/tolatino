@@ -17,9 +17,9 @@ export const AYUDA_DIAS = 7;
 /* Sobre operations o. Cuándo salió: el evento «on_the_way», que escriben los que lo mandan (el negocio, el repartidor, el mercado y la tienda). Solo si no hay
    (datos de antes), updated_at: nunca es anterior a la salida, así que no adelanta nada. */
 export const SALIO_SQL = `coalesce((select max(ev.at) from operation_events ev where ev.operation_id = o.id and ev.kind = 'on_the_way'), o.updated_at)`;
-const DIAS_SQL = `coalesce(substring(o.details->>'ship_days' from '^[0-9]-([0-9])$')::int, ${ENVIO_MAX_DIAS})`;
-export const PLAZO_AVISO_SQL = `(case when o.kind = 'hold' then make_interval(days => ${DIAS_SQL} + ${ENVIO_AVISO_DIAS}) else make_interval(hours => ${CAMINO_AVISO_HORAS}) end)`;
-export const PLAZO_EQUIPO_SQL = `(case when o.kind = 'hold' then make_interval(days => ${DIAS_SQL} + ${ENVIO_AVISO_DIAS + ENVIO_EQUIPO_DIAS}) else make_interval(hours => ${CAMINO_EQUIPO_HORAS}) end)`;
+/* El máximo del rango de días va escrito en cada plazo (no en una constante aparte): así el PREPARE de sql9u alcanza a armar estas consultas. */
+export const PLAZO_AVISO_SQL = `(case when o.kind = 'hold' then make_interval(days => coalesce(substring(o.details->>'ship_days' from '^[0-9]-([0-9])$')::int, ${ENVIO_MAX_DIAS}) + ${ENVIO_AVISO_DIAS}) else make_interval(hours => ${CAMINO_AVISO_HORAS}) end)`;
+export const PLAZO_EQUIPO_SQL = `(case when o.kind = 'hold' then make_interval(days => coalesce(substring(o.details->>'ship_days' from '^[0-9]-([0-9])$')::int, ${ENVIO_MAX_DIAS}) + ${ENVIO_AVISO_DIAS + ENVIO_EQUIPO_DIAS}) else make_interval(hours => ${CAMINO_EQUIPO_HORAS}) end)`;
 /* DoorDash lo tiene o lo llevó (la misma condición que encargo-no-entregado › CON_DOORDASH). */
 export const CON_DOORDASH_SQL = `exists (select 1 from drive_deliveries dd where dd.operation_id = o.id and (dd.status not in ('cancelled', 'quote_rejected') or dd.picked_up_at is not null))`;
 /* Sigue en camino y es de los que mira esta alarma. Las dos primeras condiciones, tal cual, son las del índice operations_en_camino_idx (0560). */
