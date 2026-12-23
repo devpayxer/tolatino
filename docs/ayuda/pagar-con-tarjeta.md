@@ -21,12 +21,12 @@ Audiencia: vecino. Tema: pedidos._
   lo de la semana (cobrado, comisión, devuelto, **te llega el martes**) y cada cobro.
 - **Comisión:** en pedidos pagados con tarjeta, To'Latino se queda con el **10 % del subtotal**; el envío y la propina van
   completos al negocio; el cargo de la tarjeta sale de esa comisión. En efectivo o en el local, nada.
-- **Devolver dinero:** el dueño, desde el pedido (total o parcial, con motivo); To'Latino, desde Transacciones. La
+- **Devolver dinero:** el dueño, desde el pedido (total o parcial, con motivo); To'Latino también puede devolverlo. La
   comisión baja en proporción. El cliente recibe el aviso; llega a su tarjeta en 3 a 5 días hábiles.
 
 - **Boletos de eventos:** el cobro se **autoriza y se captura al pagar** (no espera al negocio) y queda en To'Latino; al organizador se le
-  transfiere después de la fecha, neto de la comisión de boletos (5 % + $1 por boleto, de Planes › Comisiones). El precio que ve el cliente ya
-  incluye los cargos. Si la captura falla, los boletos se anulan y la autorización se libera. Ver `comprar-boletos`.
+  transfiere después de la fecha, neto de la comisión de boletos (hoy, 5 % + $1 por boleto). El precio que ve el cliente ya
+  incluye los cargos. Si la captura falla, los boletos se anulan y la autorización se libera. Ver «Comprar boletos».
 
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
@@ -84,12 +84,12 @@ devoluciones siguen llegando a esa tarjeta. La que paga el Pro de tu negocio se 
   refunded, **you get it on Tuesday**) and each charge.
 - **Fee:** on orders paid by card, To'Latino keeps **10 % of the subtotal**; delivery and tip go in full to the business; the card's processing
   charge comes out of that fee. On cash or in-store payments, nothing.
-- **Refunds:** the owner, from the order (full or partial, with a reason); To'Latino, from Transactions. The fee goes down in proportion. The
+- **Refunds:** the owner, from the order (full or partial, with a reason); To'Latino can also refund it. The fee goes down in proportion. The
   customer gets the notice; it reaches their card in 3 to 5 business days.
 
 - **Event tickets:** the charge is **authorized and captured at payment** (it doesn't wait for the business) and stays with To'Latino; the
-  organizer is transferred the money after the date, net of the ticket fee (5 % + $1 per ticket, from Plans › Fees). The price the customer sees
-  already includes the charges. If the capture fails, the tickets are voided and the authorization is released. See `comprar-boletos`.
+  organizer is transferred the money after the date, net of the ticket fee (today, 5 % + $1 per ticket). The price the customer sees
+  already includes the charges. If the capture fails, the tickets are voided and the authorization is released. See «Buying tickets».
 
 ### What happens in each case
 | Case | What happens |

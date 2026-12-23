@@ -22,22 +22,22 @@ de poner el **sello**; sin licencia verificada no hay sello. Las de este grupo:
    registro público»). Se vuelve a revisar **cada 3 meses**.
 
 ## Qué pasa en cada caso
-- **Por vencer:** 14 días antes de su fecha de revisión, el barrido la devuelve sola a Colas › Licencias para mirarla otra vez. Si sigue
+- **Por vencer:** 14 días antes de su fecha de revisión, vuelve sola a revisión para mirarla otra vez. Si sigue
   vigente en el registro, «Verificada» mueve la próxima revisión 3 meses.
-- **Revisión vencida:** si pasó la fecha y nadie la miró, vuelve a la cola **con prioridad**. El sello no se quita solo: cambia cuando una
+- **Revisión vencida:** si pasó la fecha y nadie la miró, vuelve a revisión **con prioridad**. El sello no se quita solo: cambia cuando una
   persona confirma en el registro que venció (nada se decide sin mirarlo).
 - **Vencida o No aparece:** el sello sale de tu página y de la tarjeta; ves el motivo en tu panel. Cuando la renueves, agrégala otra vez.
 - **Representante del DOJ:** sin ese sello verificado, la página de una iglesia que da ayuda migratoria dice «Pregunta si tienen un
   representante acreditado del DOJ».
 - **Retirar una licencia:** la quitas en Tus licencias; nada se borra (queda en el historial).
 
-**Los plazos de esta página** (cuántos días antes de su revisión vuelve una licencia a la cola) son los de hoy: To'Latino los fija en su Configuración y la pantalla siempre dice el que vale en ese momento.
+**Los plazos de esta página** (cuántos días antes de su fecha vuelve una licencia a revisión) son los de hoy: To'Latino puede cambiarlos.
 
 ## FAQ
 - **¿Por qué no sale mi sello si ya puse el número?** Porque lo revisa una persona en el registro oficial; mientras, dice «en revisión».
 - **¿To'Latino garantiza al negocio?** No: confirma que la licencia existe en el registro oficial.
 - **¿Qué pasa si mi licencia vence?** Renuévala en el estado y vuelve a agregarla; el equipo la verifica otra vez.
-- **¿El tope del cargo del dealer está aquí?** No: está en `inventario-del-lote` (y lo cambia el equipo en Catálogo › Cargo del dealer).
+- **¿El tope del cargo del dealer está aquí?** No: está en «Inventario del lote (Venta de Autos)».
 
 ## Ajustes del equipo
 <!-- solo-equipo -->
@@ -62,17 +62,17 @@ without a verified license there is no seal. The ones in this group:
    public registry»). It is checked again **every 3 months**.
 
 ### What happens in each case
-- **About to expire:** 14 days before its review date, the sweep sends it back by itself to Queues › Licenses to be looked at again. If it is
+- **About to expire:** 14 days before its review date, it goes back to review by itself to be looked at again. If it is
   still valid in the registry, «Verified» moves the next review 3 months out.
-- **Overdue review:** if the date passed and nobody looked at it, it goes back to the queue **with priority**. The seal is not removed by
+- **Overdue review:** if the date passed and nobody looked at it, it goes back to review **with priority**. The seal is not removed by
   itself: it changes when a person confirms in the registry that it expired (nothing is decided without looking at it).
 - **Expired or Not found:** the seal leaves your page and the card; you see the reason in your dashboard. When you renew it, add it again.
 - **DOJ representative:** without that verified seal, the page of a church that gives immigration help says «Ask if they have a DOJ-accredited
   representative».
 - **Withdrawing a license:** you remove it in Your licenses; nothing is deleted (it stays in the history).
 
-**The deadlines on this page** (how many days before its review a license goes back to the queue) are today's: To'Latino sets them in its
-Settings and the screen always shows the one in force at that moment.
+**The deadlines on this page** (how many days before its date a license goes back to review) are today's:
+To'Latino may change them.
 
 ### FAQ
 - **Why doesn't my seal show if I already entered the number?** Because a person checks it in the official registry; meanwhile, it says «under

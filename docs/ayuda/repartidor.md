@@ -17,9 +17,9 @@ efectivo, y el detalle del pedido en el panel («¿Quién lo lleva?»). Repartid
   llega al negocio.
 - **Ganancias**: si eres **fijo** de un negocio, el negocio te paga directo, fuera de la app: Ganancias cuenta tus entregas y propinas y te enseña lo
   **acordado** con tu negocio (no es un pago hecho). Si eres **independiente**, es tu saldo, tus movimientos y **Cobrar ahora**. Mira
-  `repartidor-ganancias-y-pagos.md`.
+  «To'Latino Repartidor › Ganancias y pagos del repartidor independiente».
 - **Cuenta**: **Dónde trabajo** (tus negocios y las **invitaciones con términos**: turno, pago por entrega y cada cuánto, que aceptas o rechazas),
-  **Documentos** y **Cobros** (estos dos, solo si eres independiente). Mira `repartidor-cuenta.md`.
+  **Documentos** y **Cobros** (estos dos, solo si eres independiente). Mira «To'Latino Repartidor › Cuenta: dónde trabajo, documentos y cobros».
 - **Cuadre de efectivo**: en Entrega, «Efectivo de hoy» por repartidor.
 
 ## Qué pasa en cada caso
@@ -70,8 +70,8 @@ abre, avisa como siempre y vuelve al negocio. No ves lo que el cliente pidió pe
 ## Repartir como independiente
 Además de repartir para un negocio, puedes repartir **por tu cuenta** para To'Latino: Mandaos (de una persona a otra) y Envíos de negocios, con ofertas que
 ves **antes** de aceptar. Se pide licencia, seguro, registro del vehículo, una verificación de antecedentes y una cuenta de pagos. Mira
-`repartidor-independiente.md`, `repartidor-documentos.md`, `repartidor-turno-y-ofertas.md` y `repartidor-ganancias-y-pagos.md`. Las llamadas con esas
-personas pasan por un número de To'Latino, sin que nadie vea el número del otro (`llamar-sin-ver-el-numero.md`).
+«Ser repartidor independiente de To'Latino», «Repartidor independiente: tus documentos y tus antecedentes», «Tu turno, las ofertas y el viaje» y «To'Latino Repartidor › Ganancias y pagos del repartidor independiente». Las llamadas con esas
+personas pasan por un número de To'Latino, sin que nadie vea el número del otro («Llamar al repartidor sin ver su número»).
 
 **¿Puedo ser fijo de un negocio e independiente a la vez?** Sí: cada lugar aparece en Cuenta › Dónde trabajo y en Inicio eliges de dónde recibir.
 
@@ -107,9 +107,9 @@ También llevas los **envíos del mercado** (pedidos M-…) si repartes para un 
   business.
 - **Earnings**: if you are **fixed** at a business, the business pays you directly, outside the app: Earnings counts your deliveries and tips and shows
   what was **agreed** with your business (it is not a payment made). If you are **independent**, it is your balance, your activity and **Cash out now**.
-  See `repartidor-ganancias-y-pagos.md`.
+  See «Independent driver earnings and payouts».
 - **Account**: **Where I work** (your businesses and the **offers with terms**: shift, pay per delivery and how often, which you accept or reject),
-  **Documents** and **Payouts** (these two only if you are independent). See `repartidor-cuenta.md`.
+  **Documents** and **Payouts** (these two only if you are independent). See «Account: where I work, documents and payouts».
 - **Cash reconciliation**: in Delivery, "Today's cash" per driver.
 
 ### What happens in each case
@@ -160,8 +160,8 @@ nobody opens, report it as usual and return to the business. You do not see what
 ### Delivering as an independent
 Besides delivering for a business, you can deliver **on your own** for To'Latino: Mandaos (person to person) and business Deliveries, with offers you
 see **before** accepting. A license, insurance, vehicle registration, a background check and a payout account are asked for. See
-`repartidor-independiente.md`, `repartidor-documentos.md`, `repartidor-turno-y-ofertas.md` and `repartidor-ganancias-y-pagos.md`. Calls with those
-people go through a To'Latino number, without anyone seeing the other's number (`llamar-sin-ver-el-numero.md`).
+«Being an independent To'Latino driver», «Independent driver: your documents and background check», «Your shift, offers and the trip» and «Independent driver earnings and payouts». Calls with those
+people go through a To'Latino number, without anyone seeing the other's number («Call the driver without seeing their number»).
 
 **Can I be a business's fixed driver and an independent at once?** Yes: each place shows in Account › Where I work and on Home you choose where to receive from.
 

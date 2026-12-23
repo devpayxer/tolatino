@@ -40,7 +40,7 @@ respondes desde tu panel. **Nada se cobra en la app**: una pieza se recoge en tu
 5 siguientes. Cada renglón abre su detalle.
 
 **Cuando la persona aparta una pieza.** Te llega un apartado en **Hoy**, en **APARTADOS**, con la pieza y el precio de tu respuesta. La persona la recoge en tu
-negocio y paga en caja. Confírmalo con **Lo tengo · guárdalo**, o di **No lo tengo**. Tienes que guardarla las horas que fija To'Latino en su Configuración.
+negocio y paga en caja. Confírmalo con **Lo tengo · guárdalo**, o di **No lo tengo**. Tienes que guardarla las horas que fija To'Latino.
 Una persona puede tener hasta 3 apartados abiertos en tu negocio.
 
 ## Qué pasa en cada caso
@@ -62,7 +62,7 @@ En el detalle de una solicitud cerrada o vencida verás «Esta solicitud ya se c
 solicitud …: ya no hay nada que responder. Motivo: …».
 
 **Los plazos y topes de esta página** (cuántas horas tienes para responder, cuántas horas vale el precio de una pieza y se guarda apartada, cuántas solicitudes
-recibe un negocio al día) son los de hoy: To'Latino los fija en su Configuración y la pantalla siempre dice el que vale en ese momento.
+recibe un negocio al día) son los de hoy: To'Latino los puede cambiar y la pantalla siempre dice el que vale en ese momento.
 
 ## Preguntas frecuentes
 **¿Se cobra algo en la app?** No. Una pieza se paga en caja cuando la persona la recoge. La cotización es un rango para comparar.
@@ -110,8 +110,8 @@ dashboard. **Nothing is charged in the app**: a part is picked up at your busine
 next 5. Each row opens its detail.
 
 **When the person holds a part.** A hold reaches you in **Today**, under **HOLDS**, with the part and the price of your reply. The person picks it up at your
-business and pays at the register. Confirm it with **I have it · hold it**, or say **Not in stock**. You must keep it for the hours To'Latino sets in its
-Settings. One person can have up to 3 open holds at your business.
+business and pays at the register. Confirm it with **I have it · hold it**, or say **Not in stock**. You must keep it for the hours To'Latino sets.
+One person can have up to 3 open holds at your business.
 
 ### What happens in each case
 | Status in **ANSWERED** | What it means |
@@ -132,7 +132,7 @@ anything from the person. On a closed or expired request you will see «This req
 …: there is nothing left to reply to. Reason: …».
 
 **The deadlines and limits on this page** (how many hours you have to reply, how many hours the price of a part is good and the part is held, how many requests a
-business gets per day) are today's: To'Latino sets them in its Settings and the screen always says the one that applies at that moment.
+business gets per day) are today's: To'Latino can change them and the screen always says the one that applies at that moment.
 
 ### FAQ
 **Is anything charged in the app?** No. A part is paid at the counter when the person picks it up. A quote is a range to compare.

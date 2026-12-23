@@ -63,13 +63,13 @@ _Pantallas: pestaña **Menú** de la página del negocio (`/n/{negocio}?tab=menu
 | El negocio cocina en su casa | Su dirección exacta te llega cuando acepta tu pedido y sigue ahí hasta un día después de recogerlo. |
 | Escribes un teléfono, un correo o un enlace en la nota del pedido | No se envía: quítalo de la nota. El negocio ya tiene cómo contactarte cuando acepta. |
 
-**El techo de Free** (los 10 pedidos, citas o solicitudes en línea al mes) es el de hoy: To'Latino lo fija en su Configuración y la pantalla siempre dice el que vale en ese momento.
+**El techo de Free** (los 10 pedidos, citas o solicitudes en línea al mes) es el de hoy: To'Latino lo puede cambiar y la pantalla siempre dice el que vale en ese momento.
 
 ## Preguntas frecuentes
 
 **Se fue la señal al enviar, ¿entró mi pedido?** Envíalo otra vez: si el primero sí entró, te llevamos a ese y no se hace otro, aunque hayas cambiado algo mientras tanto. Ese pedido lleva lo que mandaste la primera vez.
 **¿Me cobran algo en la app?** Solo si pagas con **tarjeta**: se retiene al enviar y se cobra cuando el negocio acepta (ver
-`pagar-con-tarjeta.md`). Si eliges pagar en el local, pagas cuando recoges.
+«Pagar con tarjeta»). Si eliges pagar en el local, pagas cuando recoges.
 
 **¿Puedo cancelar?** Sí, gratis, mientras el negocio no lo acepte («Cancelar pedido» en tu pedido). Después, llama al
 negocio.
@@ -155,11 +155,11 @@ no la pantalla: si algo cambió mientras pagabas, te lo dice y el pedido no sale
 | The business cooks at home | You get the exact address once they accept your order, and it stays there until a day after pickup. |
 | You type a phone number, email or link in the order note | It won't send: take it out of the note. The business can reach you once it accepts. |
 
-**The Free ceiling** (the 10 online orders, appointments or requests a month) is today's: To'Latino sets it in its Configuration and the screen always says the one
+**The Free ceiling** (the 10 online orders, appointments or requests a month) is today's: To'Latino can change it and the screen always says the one
 that applies at that moment.
 
 ### FAQ
-**Do they charge me anything in the app?** Only if you pay by **card**: it is held when you send and charged when the business accepts (see `pagar-con-tarjeta.md`).
+**Do they charge me anything in the app?** Only if you pay by **card**: it is held when you send and charged when the business accepts (see «Paying by card»).
 If you choose to pay at the place, you pay when you pick up.
 
 **Can I cancel?** Yes, free, while the business has not accepted it («Cancel order» in your order). After that, call the business.

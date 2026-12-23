@@ -7,7 +7,7 @@ la ayuda con la cita. Versión: 23 dic 2026. Audiencia: vecino. Tema: pedidos._
 ## Qué hace
 - **Primero El Compa:** al tocar **Ayuda** se abre la hoja de **El Compa** (el asistente de IA de To'Latino) sobre tu operación, con opciones
   fijas; **Algo no salió bien** (en boletos, **Un problema con el pago**) te trae a este formulario de siempre. Si El Compa está apagado o en
-  pausa, si To'Latino llegó al tope del mes de la IA o si ya abriste una ayuda, llegas directo aquí. Ver `el-compa.md`.
+  pausa, si To'Latino llegó al tope del mes de la IA o si ya abriste una ayuda, llegas directo aquí. Ver «El Compa: el asistente de IA de la ayuda».
 Si algo salió mal con tu pedido del mercado o con lo que apartaste en una tienda, lo pides aquí. La reseña no devuelve dinero; la
 ayuda sí puede.
 1. **¿Qué pasó?**
@@ -54,7 +54,7 @@ puedo**. Solo quien tiene permiso de dinero devuelve a la tarjeta.
 ### What it does
 - **El Compa first:** when you tap **Help**, the **El Compa** sheet (To'Latino's AI assistant) opens over your operation, with fixed options;
   **Something went wrong** (on tickets, **A payment problem**) brings you to this usual form. If El Compa is off or paused, if To'Latino reached
-  the month's AI cap, or if you already opened a help request, you come straight here. See `el-compa.md`.
+  the month's AI cap, or if you already opened a help request, you come straight here. See «El Compa: the help AI assistant».
 If something went wrong with your market order or with what you put on hold at a store, you ask here. A review does not refund money; help
 can.
 1. **What happened?**

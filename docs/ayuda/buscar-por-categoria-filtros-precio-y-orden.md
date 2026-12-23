@@ -65,10 +65,10 @@ siempre arriba. Los Free salen después, con la misma tarjeta.
 
 **¿Los filtros funcionan sin internet rápido?** Sí: cada filtro es un enlace y la página se arma en el servidor.
 
-## Para El Compa
-Si alguien no encuentra un negocio en una categoría, pregunta qué filtros tiene marcados y sugiere **Limpiar**. Si un
-negocio dice que no sale en un filtro, lo arregla en su panel (sus servicios, su horario, lo que marcó de su local o su
-nivel de precio): los filtros salen de ahí.
+## Si no encuentras un negocio
+Si no encuentras un negocio en una categoría, revisa qué filtros tienes marcados y toca **Limpiar**. Si tienes un negocio y
+no sale en un filtro, lo arreglas en tu panel (tus servicios, tu horario, lo que marcaste de tu local o tu
+nivel de precio, o en Belleza a quién atiendes): los filtros salen de ahí.
 
 ## English
 
@@ -134,7 +134,7 @@ on top. Free come after, with the same card.
 
 **Do filters work on a slow connection?** Yes: each filter is a link and the page is built on the server.
 
-### For El Compa
-If someone can't find a business in a category, ask which filters are checked and suggest **Clear all**. If a business
-says it doesn't show under a filter, it fixes that in its dashboard (services, hours, what it marked about its place or
-its price level, or in Beauty who it serves): filters come from there.
+### If you can't find a business
+If you can't find a business in a category, check which filters you have on and tap **Clear all**. If you own a business and
+it doesn't show under a filter, you fix that in your dashboard (services, hours, what you marked about your place or
+your price level, or in Beauty who you serve): filters come from there.

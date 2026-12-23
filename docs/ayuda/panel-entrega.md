@@ -68,11 +68,11 @@ En el detalle de un pedido **en camino** que lleva tu equipo sale **No se pudo e
 | El cliente reclamó el cobro a su banco | No se cierra desde aquí: escríbenos. |
 | Pagaba en efectivo | Se cierra igual; no hay nada que devolver. |
 
-Los encargos con fecha tienen su regla en `panel-encargos.md`.
+Los encargos con fecha tienen su regla en «Panel: Encargos con fecha».
 
 ## Preguntas frecuentes
 **¿Dónde invito a mis repartidores?** En **Entrega › Tus repartidores**: nombre y teléfono, y la persona entra con su código a
-To’Latino Repartidor (ver `repartidor.md`). Si no tienes repartidores, marcas tú los pedidos en el panel («Salió en camino» y «Entregado»).
+To’Latino Repartidor (ver «To'Latino Repartidor»). Si no tienes repartidores, marcas tú los pedidos en el panel («Salió en camino» y «Entregado»).
 
 **Nadie abrió, pero mi repartidor llamó desde su propio teléfono. ¿Qué uso?** **No pudimos llevarlo**: esa llamada no queda registrada, así que al cliente le vuelve todo.
 
@@ -103,8 +103,8 @@ cliente. Con una app externa, el mercado marca «Va en camino» y «Entregado» 
 ## Lo que gana tu repartidor y los Envíos
 - **A tu repartidor (fijo) le pagas tú**, directo y fuera de la app: To'Latino no cobra ni paga nada por él. En su app, **Ganancias** cuenta sus
   entregas y propinas y, si tiene lo acordado contigo (turno, pago por entrega y cada cuánto se paga), le enseña **lo acordado**: cada entrega vale lo que
-  estaba acordado cuando la entregó. No es un pago hecho. Mira `repartidor-ganancias-y-pagos.md`.
-- **Envíos** (llevar o recoger algo de un cliente aunque no sea un pedido de la app) es otra sección del panel: mira `panel-envios.md`. Los llevan tus
+  estaba acordado cuando la entregó. No es un pago hecho. Mira «To'Latino Repartidor › Ganancias y pagos del repartidor independiente».
+- **Envíos** (llevar o recoger algo de un cliente aunque no sea un pedido de la app) es otra sección del panel: mira «Envíos del negocio». Los llevan tus
   repartidores fijos y, si tu ciudad lo tiene abierto, los repartidores independientes de To'Latino.
 
 ## English
@@ -173,11 +173,11 @@ On the detail of an order **on its way** with your team you see **Could not deli
 | The customer disputed the charge with their bank | It is not closed from here: contact us. |
 | They were paying cash | It is closed the same way; there is nothing to refund. |
 
-Special orders by date have their own rule in `panel-encargos.md`.
+Special orders by date have their own rule in «Dashboard: Special orders by date».
 
 ### FAQ
 **Where do I invite my drivers?** In **Delivery › Your drivers**: name and phone, and the person signs in with their code to To'Latino Driver
-(see `repartidor.md`). If you have no drivers, you mark the orders yourself in the dashboard («Out for delivery» and «Delivered»).
+(see «Driver app»). If you have no drivers, you mark the orders yourself in the dashboard («Out for delivery» and «Delivered»).
 
 **Nobody answered, but my driver called from their own phone. What do I use?** **We could not deliver it**: that call is not recorded, so the customer gets everything back.
 
@@ -186,7 +186,7 @@ Special orders by date have their own rule in `panel-encargos.md`.
 ### Offer automatically and scheduled orders
 In **Delivery › At pickup and delivery**, **Offer to drivers automatically**: when you accept a delivery that has no driver, it is offered
 **automatically** to those who are online (the same offer with a countdown: the first to accept gets it). If it expires with nobody, it is offered
-again, up to 3 times (Settings). If nobody takes it, or nobody is online, you get **a notice** («Nobody took the order») and you assign it
+again, up to 3 times in all (today's limit). If nobody takes it, or nobody is online, you get **a notice** («Nobody took the order») and you assign it
 yourself or mark it yourself. **Scheduled orders** are not offered when you accept them: they are offered **30 minutes before** they are ready,
 and at that time you get the reminder «The order is for …» (also the driver, if they already have it). Off by default; recorded in the audit.
 
@@ -207,6 +207,6 @@ external app, the market marks "On the way" and "Delivered" as before.
 ### What your driver earns and Deliveries
 - **You pay your (fixed) driver**, directly and outside the app: To'Latino neither charges nor pays anything for them. In their app, **Earnings** counts
   their deliveries and tips and, if they have what was agreed with you (shift, pay per delivery and how often it is paid), shows **what was agreed**: each
-  delivery is worth what was agreed when they delivered it. It is not a payment made. See `repartidor-ganancias-y-pagos.md`.
-- **Deliveries** (taking or picking up something from a customer even if it is not an app order) is another section of the panel: see `panel-envios.md`.
+  delivery is worth what was agreed when they delivered it. It is not a payment made. See «Independent driver earnings and payouts».
+- **Deliveries** (taking or picking up something from a customer even if it is not an app order) is another section of the panel: see «Business deliveries».
   Your fixed drivers carry them and, if your city has it open, so do To'Latino's independent drivers.

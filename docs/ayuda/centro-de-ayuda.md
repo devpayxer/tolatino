@@ -27,7 +27,7 @@ a todos, con o sin cuenta. Versión: 10 nov 2026. Audiencia: vecino. Tema: cuent
 | Un artículo se está revisando | Dice «Este artículo se está revisando» y te deja ver los demás del tema. |
 | Abres el enlace de un artículo que no es para ti | No existe para ti (la página no lo muestra). |
 | Tu problema es con un pedido, una cita o un boleto | Ábrelo y toca **Ayuda**: el negocio te responde y To'Latino lo revisa. |
-| No encontraste lo que buscabas | El pie de cada artículo, **Escríbenos**, abre Soporte: te contesta una persona del equipo (`soporte.md`). |
+| No encontraste lo que buscabas | El pie de cada artículo, **Escríbenos**, abre Soporte: te contesta una persona del equipo («Soporte: escríbele a To'Latino»). |
 
 ## Preguntas frecuentes
 - **¿Tengo que entrar para leer la ayuda?** No. Entrar solo suma la ayuda de tu negocio o de la puerta, si te toca.
@@ -61,7 +61,7 @@ a todos, con o sin cuenta. Versión: 10 nov 2026. Audiencia: vecino. Tema: cuent
 | An article is being reviewed | It says «This article is being reviewed» and lets you see the others in the topic. |
 | You open the link of an article that is not for you | It does not exist for you (the page does not show it). |
 | Your problem is with an order, an appointment or a ticket | Open it and tap **Help**: the business replies and To'Latino reviews it. |
-| You did not find what you were looking for | The foot of each article, **Write to us**, opens Support: a person on the team replies (`soporte.md`). |
+| You did not find what you were looking for | The foot of each article, **Write to us**, opens Support: a person on the team replies («Support: write to To'Latino»). |
 
 ### FAQ
 - **Do I have to sign in to read the help?** No. Signing in only adds the help for your business or the door, if it applies to you.

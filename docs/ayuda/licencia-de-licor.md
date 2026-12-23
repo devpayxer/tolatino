@@ -14,8 +14,8 @@ Un negocio que vende o sirve alcohol en Pennsylvania necesita una licencia de la
   equipo autorizado, a domicilio) siempre que To'Latino lo tenga encendido para su ciudad. Sin ella, no: sus artículos con alcohol no se
   muestran ni se venden. To'Latino es la plataforma: el cobro del alcohol va a nombre del negocio y con su licencia. Vida nocturna publica el
   cover, la lista y las mesas; la venta de bebidas por la app no está incluida.
-- Cómo se envía, se renueva y qué avisos llegan: **panel-alcohol-licencia**. Cómo se vende y se entrega: **panel-alcohol-vender** y
-  **panel-alcohol-entrega-y-ramp**. Lo que ve el cliente: **alcohol-pedir**.
+- Cómo se envía, se renueva y qué avisos llegan: «Panel: licencia de licor». Cómo se vende y se entrega: «Panel: vender alcohol, horas, límites y cobro» y
+  «Panel: entregar alcohol, revisión en el mostrador y constancia RAMP». Lo que ve el cliente: «Pedir alcohol: edad, identificación y entrega».
 - Nunca se pide ni se guarda la foto de una identificación de un cliente.
 
 ## Cómo se usa
@@ -28,7 +28,7 @@ Un negocio que vende o sirve alcohol en Pennsylvania necesita una licencia de la
 - **En revisión:** el alcohol no se vende hasta que se verifique.
 - **No se pudo verificar:** no sale como válida; el dueño ve el motivo en su panel y la puede enviar otra vez.
 - **Vence pronto:** aviso a los 30, 7 y 1 días; sigue vendiendo hasta su fecha, y puede enviar la renovación.
-- **Vencida o revocada:** la ficha lo dice; el alcohol del negocio se pausa solo; cuenta en Analítica › Alcohol («licencias de licor vencidas»)
+- **Vencida o revocada:** la ficha lo dice y el alcohol del negocio se pausa solo
   hasta que se renueve o se verifique otra.
 - **To'Latino pausa:** el equipo puede pausar el alcohol de un negocio o de un artículo con un motivo; el negocio lo ve en su panel.
 
@@ -55,8 +55,8 @@ A business that sells or serves alcohol in Pennsylvania needs a license from the
   team, for delivery) as long as To'Latino has it on for its city. Without it, no: its alcohol items are not shown or sold. To'Latino is the
   platform: the alcohol charge goes in the business's name and under its license. Nightlife publishes the cover, the list and tables; selling
   drinks through the app is not included.
-- How to send and renew it and which notices arrive: **panel-alcohol-licencia**. How to sell and hand over: **panel-alcohol-vender** and
-  **panel-alcohol-entrega-y-ramp**. What the customer sees: **alcohol-pedir**.
+- How to send and renew it and which notices arrive: «Dashboard: liquor license». How to sell and hand over: «Dashboard: selling alcohol, hours, limits and charges» and
+  «Dashboard: handing over alcohol, counter ID check and RAMP certificate». What the customer sees: «Ordering alcohol: age, ID and handover».
 - A customer's ID photo is never requested or kept.
 
 ### How to use it
@@ -69,7 +69,7 @@ A business that sells or serves alcohol in Pennsylvania needs a license from the
 - **Under review:** alcohol is not sold until it is verified.
 - **Could not be verified:** it does not show as valid; the owner sees the reason in their dashboard and can send it again.
 - **Expires soon:** notices at 30, 7 and 1 days; it keeps selling until its date, and the renewal can be sent.
-- **Expired or revoked:** the page says so; the business's alcohol pauses on its own; it counts in Analytics › Alcohol ("expired liquor licenses")
+- **Expired or revoked:** the page says so and the business's alcohol pauses on its own
   until it is renewed or another is verified.
 - **To'Latino pauses:** the team can pause a business's or an item's alcohol with a reason; the business sees it in its dashboard.
 

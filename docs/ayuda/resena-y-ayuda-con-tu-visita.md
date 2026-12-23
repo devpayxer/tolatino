@@ -7,7 +7,7 @@ una iglesia»). Versión: 10 nov 2026. Audiencia: vecino. Tema: citas._
 ## Qué hace
 - **Primero El Compa:** al tocar **Ayuda** se abre la hoja de **El Compa** (el asistente de IA de To'Latino) sobre tu operación, con opciones
   fijas; **Algo no salió bien** (en boletos, **Un problema con el pago**) te trae a este formulario de siempre. Si El Compa está apagado o en
-  pausa, si To'Latino llegó al tope del mes de la IA o si ya abriste una ayuda, llegas directo aquí. Ver `el-compa.md`.
+  pausa, si To'Latino llegó al tope del mes de la IA o si ya abriste una ayuda, llegas directo aquí. Ver «El Compa: el asistente de IA de la ayuda».
 Cuando pasó tu visita, tu prueba de manejo o tu fecha en la iglesia (pedida por To'Latino) puedes dejar una **reseña verificada** con
 las preguntas que importan. Si algo no fue como se publicó, pides **Ayuda** hasta 7 días después: el negocio responde en 24 horas y, si no
 responde o no estás de acuerdo, To'Latino lo revisa en 48 horas. **En To'Latino no se cobra nada por ver, por la prueba ni por la ayuda de
@@ -52,7 +52,7 @@ una iglesia**: lo que te cobraron fuera de la app te lo devuelve el negocio dire
 ### What it does
 - **El Compa first:** tapping **Help** opens the sheet of **El Compa** (To'Latino's AI assistant) over your item, with fixed options; **Something went wrong**
   (on tickets, **A payment problem**) brings you to this usual form. If El Compa is off or paused, if To'Latino reached the monthly AI cap or if you already
-  opened a request, you come straight here. See `el-compa.md`.
+  opened a request, you come straight here. See «El Compa: the help AI assistant».
 When your visit, your test drive or your date at the church (requested through To'Latino) has passed, you can leave a **verified review** with the questions that
 matter. If something was not as published, you ask for **Help** up to 7 days later: the business replies within 24 hours and, if it does not reply or you
 disagree, To'Latino reviews it within 48 hours. **At To'Latino nothing is charged for seeing, for the test drive or for a church's help**: what you were charged

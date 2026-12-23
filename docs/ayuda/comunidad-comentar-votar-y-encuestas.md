@@ -93,7 +93,7 @@ publicaciones y To'Latino lo puede ajustar). Después, puedes borrarlo y comenta
 
 **¿Puedo cambiar la respuesta que me sirvió?** Sí, en el menú de la otra respuesta: «Esta me sirvió más». Siempre hay una.
 
-**¿Los puntos?** Los votos y «Me sirvió» cuentan para el orden y dan puntos (ver `comunidad-puntos-rangos-y-tabla.md`).
+**¿Los puntos?** Los votos y «Me sirvió» cuentan para el orden y dan puntos (ver «Comunidad: puntos, rangos, insignias y la Tabla del Barrio»).
 
 **¿Puedo cambiar mi voto de la encuesta?** No: un voto por persona y no se cambia.
 
@@ -190,7 +190,7 @@ in Settings). After that, you can delete it and comment again.
 
 **Can I change the answer that helped me?** Yes, in the other answer's menu: "This one helped me more." There is always one.
 
-**What about points?** Votes and "Helped me" count toward the order and give points (see `comunidad-puntos-rangos-y-tabla.md`).
+**What about points?** Votes and "Helped me" count toward the order and give points (see «Community: points, ranks, badges and the Neighborhood Table»).
 
 **Can I change my poll vote?** No: one vote per person and it cannot be changed.
 

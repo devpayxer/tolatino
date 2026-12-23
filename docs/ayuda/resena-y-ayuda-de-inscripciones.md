@@ -7,7 +7,7 @@ Audiencia: vecino. Tema: citas._
 ## Qué hace
 - **Primero El Compa:** al tocar **Ayuda** se abre la hoja de **El Compa** (el asistente de IA de To'Latino) sobre tu operación, con opciones
   fijas; **Algo no salió bien** (en boletos, **Un problema con el pago**) te trae a este formulario de siempre. Si El Compa está apagado o en
-  pausa, si To'Latino llegó al tope del mes de la IA o si ya abriste una ayuda, llegas directo aquí. Ver `el-compa.md`.
+  pausa, si To'Latino llegó al tope del mes de la IA o si ya abriste una ayuda, llegas directo aquí. Ver «El Compa: el asistente de IA de la ayuda».
 Cuando terminas un curso o programa (o tu membresía lleva 4 semanas activa) puedes dejar una **reseña verificada** con las
 preguntas que importan en cada caso. Si algo salió mal mientras estás inscrito o hasta 7 días después de terminar, pides **Ayuda**: el
 lugar responde en 24 horas y, si no responde o no estás de acuerdo, To'Latino lo revisa en 48 horas.
@@ -38,7 +38,7 @@ lugar responde en 24 horas y, si no responde o no estás de acuerdo, To'Latino l
 ### What it does
 - **El Compa first:** when you tap **Help**, the **El Compa** sheet (To'Latino's AI assistant) opens over your booking, with fixed options;
   **Something went wrong** (on tickets, **A payment problem**) brings you to this usual form. If El Compa is off or paused, if To'Latino has
-  reached the monthly AI cap, or if you already opened a help request, you come straight here. See `el-compa.md`.
+  reached the monthly AI cap, or if you already opened a help request, you come straight here. See «El Compa: the help AI assistant».
 When you finish a course or program (or your membership has been active for 4 weeks) you can leave a **verified review** with the questions
 that matter in each case. If something went wrong while you are enrolled or up to 7 days after it ends, you ask for **Help**: the place replies
 within 24 hours and, if it does not reply or you do not agree, To'Latino reviews it within 48 hours.

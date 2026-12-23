@@ -53,7 +53,7 @@ Audiencia: negocio. Tema: panel._
   página necesita un precio. Si lo das gratis, agrégalo desde tu panel como un servicio tuyo y enciende **Gratis**.
 
 ## FAQ
-- **¿Por qué no me sugieren el precio?** Porque cada negocio cobra distinto; así lo hacen también Fresha, Square y Angi.
+- **¿Por qué no me sugieren el precio?** Porque cada negocio cobra distinto y el precio lo decides tú.
 - **¿Puedo cambiar el nombre?** Sí, en tu panel, como cualquier servicio o producto tuyo.
 - **¿Se ve en mi página algo que no he revisado?** No: sin precio no sale.
 - **¿Quién arma la lista?** El equipo de To'Latino, por subcategoría.
@@ -107,7 +107,7 @@ Audiencia: negocio. Tema: panel._
   price. If you offer it for free, add it from your dashboard as your own service and turn on **Free**.
 
 ### FAQ
-- **Why don't you suggest a price?** Because every business charges differently; Fresha, Square and Angi do the same.
+- **Why don't you suggest a price?** Because every business charges differently, and the price is your call.
 - **Can I change the name?** Yes, in your dashboard, like any of your services or products.
 - **Does anything I have not reviewed show on my page?** No: without a price it does not show.
 - **Who builds the list?** The To'Latino team, by subcategory.

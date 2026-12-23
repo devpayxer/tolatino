@@ -40,15 +40,13 @@ Cada toque se guarda al momento y tu página y Buscar lo dicen enseguida.
 - **¿To'Latino ve el historial de mis pacientes?** No. El seguro del paciente solo se usa para decirle si lo aceptas.
 - **¿Por qué no puedo poner los filtros a mano?** Salen de lo que marcas aquí y de tus servicios, para que Buscar diga siempre la verdad.
 
-## La licencia de cada profesional · Each professional's license
+## La licencia de cada profesional
 - **Panel › Tu página › Equipo › (la persona) › SU LICENCIA:** eliges su licencia (Médico MD/DO, PA-C, enfermera
   practicante, dentista, abogado…), escribes el número y tocas **Mandar a verificar**. To'Latino la busca en el registro oficial
   del estado (en Pensilvania, PALS) en 72 h.
 - Mientras no esté verificada, la persona sale en tu equipo pero **no para elegir en «¿Con quién?»**. Recepción nunca se elige.
 - Si alguien del equipo con licencia verificada habla español, Buscar dice **«El médico habla español»**.
 - Si la persona sale del equipo, su licencia se retira con ella.
-- EN: add each professional's license and number from their Team page; it shows only after To'Latino verifies it in the
-  state registry. Only verified professionals can be picked when booking.
 
 ## Ajustes del equipo
 <!-- solo-equipo -->

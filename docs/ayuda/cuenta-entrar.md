@@ -13,7 +13,7 @@ Una sola cuenta de To'Latino con tu número de teléfono de EE. UU. Sin contrase
 3. Si eres nuevo: escribe tu **nombre** y **apellido** (el apodo es opcional) y toca **Continuar**.
 4. si vienes de Mi cuenta o de la Comunidad, siguen tres pasos más (**Tu zona · Lo que te gusta · El barrio**,
    con las reglas y «Tengo 18 años o más»). Si vienes de un pedido o una cita, terminas aquí y sigues con lo tuyo; esos pasos los
-   haces al entrar a la Comunidad. Detalle: `comunidad-vecinos-seguir-bloquear-y-mensajes.md`.
+   haces al entrar a la Comunidad. Detalle: «Comunidad: vecinos, perfil, seguir, silenciar, bloquear y mensajes».
 5. Tu sesión queda abierta en ese teléfono. Para salir: **Mi cuenta → Cerrar sesión**.
 
 ## Qué pasa en cada caso
@@ -54,7 +54,7 @@ straight in; if it is new, we ask for your name.
 3. If you are new: type your **first name** and **last name** (a nickname is optional) and tap **Continue**.
 4. If you come from My account or from the Community, three more steps follow (**Your area · What you like · The neighborhood**, with the
    rules and «I am 18 or older»). If you come from an order or an appointment, you finish here and carry on with what you were doing; you do
-   those steps when you enter the Community. Details: `comunidad-vecinos-seguir-bloquear-y-mensajes.md`.
+   those steps when you enter the Community. Details: «Community: neighbors, profile, follow, mute, block and messages».
 5. Your session stays open on that phone. To leave: **My account → Sign out**.
 
 ### What happens in each case

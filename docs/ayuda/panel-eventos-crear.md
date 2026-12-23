@@ -28,7 +28,7 @@ teléfono está en «Más»; en el escritorio, en el menú. Versión: 23 dic 202
 - **«Para guardar falta:»** dice exactamente qué falta (el nombre, el cartel, el lugar y la dirección, precio y cantidad de cada boleto…).
 - **Repetir otro día:** copia el evento como borrador 7 días después (las fotos también). Revísalo y envíalo.
 - **Ver página** y **Copiar enlace** (evento publicado): abre la página pública del evento o copia su enlace para compartirlo.
-- **Patrocinar** (evento publicado que todavía no termina; quien maneja los cobros): sal arriba de todo en la página de Eventos de tu ciudad por 1 semana, 1 mes o hasta el evento. Ver `patrocinados.md`.
+- **Patrocinar** (evento publicado que todavía no termina; quien maneja los cobros): sal arriba de todo en la página de Eventos de tu ciudad por 1 semana, 1 mes o hasta el evento. Ver «Patrocinados».
 - **DESTACADO POR TO'LATINO**: si To'Latino eligió tu evento para la ciudad, la ficha lo dice («Sale arriba de Eventos de tu ciudad y primero en la
   lista de su día hasta el …», o «Del … al …» si empieza otro día) y la fila de la lista lleva «DESTACADO POR TO'LATINO». No cuesta nada ni se pide:
   lo decide el equipo. Es distinto de Patrocinar (lo que pagas tú).
@@ -66,7 +66,7 @@ teléfono está en «Más»; en el escritorio, en el menú. Versión: 23 dic 202
 - **¿Puedo cambiar el tipo de un evento publicado?** No: crea otro.
 - **¿Cómo dejo de pasar por revisión?** To'Latino marca a los organizadores verificados.
 - **¿Cuándo se venden los boletos?** En cuanto To'Latino aprueba el evento y sale publicado, hasta el corte que elegiste.
-- **¿Se repite cada semana?** Sí: en CUÁNDO elige **Se repite** (ver `panel-eventos-series-y-varios-dias.md`). «Repetir otro día» copia uno solo.
+- **¿Se repite cada semana?** Sí: en CUÁNDO elige **Se repite** (ver «Panel › Eventos: series y eventos de varios días»). «Repetir otro día» copia uno solo.
 - **¿Los especiales valen todas las fechas de una serie?** Sí: son del evento; si una noche cambia, edítalos antes.
 - **¿Qué pasa cuando se acaba la hora de un especial?** Sigue en la ficha, apagado y con «SE ACABÓ», para que nadie llegue esperándolo.
 
@@ -95,7 +95,7 @@ teléfono está en «Más»; en el escritorio, en el menú. Versión: 23 dic 202
 - **«To save, add:»** says exactly what is missing (the name, the poster, the place and address, the price and quantity of each ticket…).
 - **Repeat another day:** copies the event as a draft 7 days later (photos too). Review it and send it.
 - **View page** and **Copy link** (live event): opens the public event page or copies its link to share.
-- **Sponsor** (live event that has not ended; whoever manages payments): show at the very top of your city's Events page for 1 week, 1 month or until the event. See `patrocinados.md`.
+- **Sponsor** (live event that has not ended; whoever manages payments): show at the very top of your city's Events page for 1 week, 1 month or until the event. See «Sponsored».
 - **FEATURED BY TO'LATINO**: if To'Latino picked your event for the city, the page says so («It shows at the top of Events in your city and first in
   its day's list until …», or «From … to …» if it starts another day) and the list row shows «FEATURED BY TO'LATINO». It costs nothing and cannot be
   requested: the team decides. It is different from Sponsor (what you pay for).
@@ -133,7 +133,7 @@ teléfono está en «Más»; en el escritorio, en el menú. Versión: 23 dic 202
 - **Can I change the kind of a live event?** No: create another.
 - **How do I stop going through review?** To'Latino marks verified organizers.
 - **When are tickets sold?** As soon as To'Latino approves the event and it goes live, until the cutoff you chose.
-- **Does it repeat every week?** Yes: under WHEN choose **Repeats** (see `panel-eventos-series-y-varios-dias.md`). «Repeat another day» copies a
+- **Does it repeat every week?** Yes: under WHEN choose **Repeats** (see «Recurring and multi-day events»). «Repeat another day» copies a
   single one.
 - **Do specials apply to every date of a series?** Yes: they belong to the event; if one night changes, edit them before.
 - **What happens when a special's time is up?** It stays on the page, turned off with «ENDED», so nobody shows up expecting it.

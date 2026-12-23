@@ -106,7 +106,7 @@ dice el horario del equipo («El equipo atiende lunes a viernes, de 9 AM a 6 PM�
 
 | Caso | Qué pasa |
 |---|---|
-| El SMS no llegó al primer intento | To'Latino lo reintenta solo (hasta 3 veces). |
+| El SMS no llegó al primer intento | To'Latino lo reintenta solo (hasta 3 intentos en total). |
 | Muchos números escriben a la vez al número de To'Latino | Pasado el tope por minuto, no se contesta en ese minuto (protege de números falsos). STOP siempre se respeta. |
 | Reservaste sin «Avísame por SMS» | Los avisos de tu reservación llegan a la campana y por push, sin SMS. |
 
@@ -221,7 +221,7 @@ Right there it states the team's hours ("The team is available Monday to Friday,
 
 | Case | What happens |
 |---|---|
-| The SMS did not arrive on the first attempt | To'Latino retries by itself (up to 3 times). |
+| The SMS did not arrive on the first attempt | To'Latino retries by itself (up to 3 attempts in total). |
 | Many numbers write to To'Latino's number at once | Past the per-minute cap, there is no reply in that minute (it protects against fake numbers). STOP is always respected. |
 | You booked without "Text me" | The notices for your reservation arrive in the bell and by push, without SMS. |
 

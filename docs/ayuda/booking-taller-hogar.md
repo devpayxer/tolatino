@@ -11,8 +11,8 @@ APP-NEG-HOGAR-BOOKING). Versión: 23 dic 2026. Audiencia: vecino. Tema: citas._
   cuartos, baños, año (aviso de plomo en casas de antes de 1978), mascotas, calefacción, calentador y cómo entrar. La ficha
   te dice si **llegan hasta tu casa** (millas) y si trabajan con inquilinos.
 - **La hoja del servicio:** precio, qué incluye y qué no, tu vehículo o tu casa, las opciones, «¿esperas o lo dejas?»,
-  extras y el depósito si el negocio lo pide. Si el servicio se cobra **por llanta**, **por sensor** o **por eje**, también te pregunta cuántas (ver **La cantidad**). La grúa y las emergencias tienen su propio pedido (ver `emergencia-24-7.md`) y los planes
-  se empiezan desde su hoja (ver `planes-del-hogar.md`); «solo sin cita» te lleva a Cómo llegar.
+  extras y el depósito si el negocio lo pide. Si el servicio se cobra **por llanta**, **por sensor** o **por eje**, también te pregunta cuántas (ver **La cantidad**). La grúa y las emergencias tienen su propio pedido (ver «Emergencia 24/7») y los planes
+  se empiezan desde su hoja (ver «Planes del hogar»); «solo sin cita» te lleva a Cómo llegar.
 - **El Booking (3 pasos):**
   - Auto: **Tu carro** (luces encendidas, qué le pasa, fotos) → **Día y hora** → **Revisa y envía** (cómo se cobra:
     hoy el depósito o nada, antes de tocar el carro el estimado, al recogerlo lo final; «Guárdame las piezas viejas»).
@@ -47,7 +47,7 @@ APP-NEG-HOGAR-BOOKING). Versión: 23 dic 2026. Audiencia: vecino. Tema: citas._
 | Quieres más del tope de la cantidad | El selector se detiene en el tope (6 llantas, 6 sensores o 3 ejes). |
 | Tu medida pasa del tope (20,000 pie², 20 cuartos o 60 salidas) o el total pasa de $20,000 | No se reserva así: pide un presupuesto. |
 | El negocio cambió el precio mientras reservabas | No se envía ni se retiene nada: «El precio cambió», y ves el nuevo. |
-| Tu depósito es mayor que lo que apruebas al final | Lo que sobre vuelve a tu tarjeta al cerrar la cita (ver `tu-cita.md`). |
+| Tu depósito es mayor que lo que apruebas al final | Lo que sobre vuelve a tu tarjeta al cerrar la cita (ver «Tu cita y Panel › Citas»). |
 
 ## Preguntas frecuentes
 **¿Me cobran el precio completo al reservar?** No: hoy solo el depósito (si lo pide); lo demás al terminar.
@@ -72,8 +72,8 @@ La cantidad también sale en las Transacciones del Super Admin.
   (lead warning for homes built before 1978), pets, heating, water heater and how to get in. The listing tells you whether they **reach your home** (miles)
   and whether they work with renters.
 - **The service sheet:** price, what is included and what is not, your vehicle or your home, the options, «Wait or drop off?», extras and the deposit if the
-  business asks for one. If the service is charged **per tire**, **per sensor** or **per axle**, it also asks how many (see **The quantity**). Towing and emergencies have their own request (see `emergencia-24-7.md`) and plans are started from their sheet (see
-  `planes-del-hogar.md`); «Walk-in only» takes you to Directions.
+  business asks for one. If the service is charged **per tire**, **per sensor** or **per axle**, it also asks how many (see **The quantity**). Towing and emergencies have their own request (see «24/7 emergency») and plans are started from their sheet (see
+  «Home plans»); «Walk-in only» takes you to Directions.
 - **The Booking (3 steps):**
   - Auto: **Your car** (warning lights on, what is wrong, photos) → **Day and time** → **Review and send** (how it is charged: today the deposit or nothing,
     the estimate before touching the car, the final amount at pickup; «Keep my old parts»).
@@ -108,7 +108,7 @@ La cantidad también sale en las Transacciones del Super Admin.
 | You want more than the quantity limit | The selector stops at the limit (6 tires, 6 sensors or 3 axles). |
 | Your size is over the limit (20,000 sq ft, 20 rooms or 60 vents) or the total is over $20,000 | It cannot be booked like this: ask for a quote. |
 | The business changed the price while you were booking | Nothing is sent or held: «The price changed», and you see the new one. |
-| Your deposit is more than what you approve in the end | What is left goes back to your card when the booking closes (see `tu-cita.md`). |
+| Your deposit is more than what you approve in the end | What is left goes back to your card when the booking closes (see «Your booking and Panel › Bookings»). |
 
 ### FAQ
 **Do they charge me the full price when I book?** No: today only the deposit (if it asks for one); the rest when it is done.

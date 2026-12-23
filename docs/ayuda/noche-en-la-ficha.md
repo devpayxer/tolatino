@@ -21,7 +21,7 @@ edad (21+ o 18+), quién toca, el código de vestimenta y **cómo está la fila*
 - **«Aún no abre» / «Hoy no abre»** según el horario de esa noche.
 - Si el local **no publica** el cover: «Aún no publica el cover en To’Latino: pregúntalo en la puerta.»
 - To'Latino **no cobra el cover, los tragos ni el mínimo**; eso se paga en el local. El 21+ lo revisa la puerta con identificación.
-- **Anotarte en la lista y pedir mesa** se hace en la app desde la hoja (ver `lista-y-mesa-de-noche.md`).
+- **Anotarte en la lista y pedir mesa** se hace en la app desde la hoja (ver «La lista de la noche y la mesa»).
 
 ## FAQ
 - **¿Y si en la puerta me cobran más?** Pide ayuda en To'Latino: miramos el cover que el local publicó esa noche y el local te

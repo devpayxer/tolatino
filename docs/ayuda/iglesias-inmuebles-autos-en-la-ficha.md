@@ -28,7 +28,7 @@ Cada página responde primero la pregunta de su tipo, con datos de verdad:
 
 ## Qué pasa en cada caso
 - **Pedir visita, prueba de manejo, cita, precalificación u oferta** (Bienes Raíces y Autos) y **Pedir fecha** o **Inscribirme** (Iglesias) ya se
-  piden en la app desde la hoja: día y hora, y revisa y envía. Hoy pagas $0. Ver `pedir-visita-y-prueba-de-manejo.md`.
+  piden en la app desde la hoja: día y hora, y revisa y envía. Hoy pagas $0. Ver «Pedir una visita, una prueba de manejo o una fecha».
   Ver una propiedad y la prueba de manejo son gratis; nada se cobra ni se aparta en la app.
 - **Funeraria · «Pedir información»:** te deja llamar, escribir o WhatsApp (si lo tiene). Sin presión: la familia decide con calma y no se
   cobra por preguntar.
@@ -89,7 +89,7 @@ Each page first answers the question for its kind of place, with real data:
 ### What happens in each case
 - **Asking for a visit, test drive, appointment, pre-qualification or offer** (Real Estate and Cars) and **Ask for a date** or **Sign me up**
   (Churches) are already requested in the app from the sheet: day and time, then review and send. Today you pay $0. See
-  `pedir-visita-y-prueba-de-manejo.md`. Seeing a property and the test drive are free; nothing is charged or held in the app.
+  «Request a visit, a test drive or a date». Seeing a property and the test drive are free; nothing is charged or held in the app.
 - **Funeral home · «Ask for information»:** it lets you call, write or WhatsApp (if it has it). No pressure: the family decides calmly and
   nobody charges for asking.
 - **Donation:** always «suggested · if you can't, nothing is charged». To'Latino does not receive donations or tithes.

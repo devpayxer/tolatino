@@ -33,7 +33,7 @@ _Pantallas: Panel del negocio (`/panel/{negocio}`), la franja de arriba: lo que 
 
 ## Preguntas frecuentes
 **¿Con el panel abierto ya no necesito los avisos?** No. Tener el panel abierto **no sustituye** los avisos por SMS o al teléfono: déjalos
-encendidos (`panel-avisos.md`). Ellos te llegan aunque el panel esté cerrado.
+encendidos («Avisos de tu panel»). Ellos te llegan aunque el panel esté cerrado.
 
 **¿Por qué no veo la franja del sonido?** Sale en **Hoy** (y donde algo espere respuesta sin sonar) si tienes permiso para ver pedidos o
 envíos.
@@ -70,7 +70,7 @@ envíos.
 
 ### FAQ
 **With the dashboard open, do I still need notifications?** Yes. Keeping the dashboard open **does not replace** SMS or phone notifications:
-leave them on (`panel-avisos.md`). They reach you even with the dashboard closed.
+leave them on («Your dashboard notifications»). They reach you even with the dashboard closed.
 
 **Why don't I see the sound banner?** It shows in **Today** (and where something waits without sound) if you are allowed to see orders or
 shipments.

@@ -54,7 +54,7 @@ dirección antes de que lo elijas.** La placa y el VIN solo se piden si ese tipo
 de ver lo tuyo. Al borrar tu cuenta se borra lo que escribiste.
 
 **Los plazos y topes de esta página** (cuántas horas tiene cada taller para responder, a cuántos talleres va, cuántas cotizaciones puedes tener abiertas y
-cuántas puedes pedir por día) son los de hoy: To'Latino los fija en su Configuración y la pantalla siempre dice el que vale en ese momento. Nunca van a más
+cuántas puedes pedir por día) son los de hoy: To'Latino puede cambiarlos y la pantalla siempre dice el que vale en ese momento. Nunca van a más
 de 3 talleres.
 
 ## Preguntas frecuentes
@@ -116,7 +116,7 @@ your phone or your address before you choose it.** The plate and the VIN are onl
 get their request closed and stop seeing yours. When you delete your account, what you wrote is deleted.
 
 **The deadlines and limits on this page** (how many hours each shop has to reply, how many shops it goes to, how many quotes you can have open and how many
-you can ask for per day) are today's: To'Latino sets them in its Settings and the screen always says the one that applies at that moment. It never goes to
+you can ask for per day) are today's: To'Latino can change them and the screen always says the one that applies at that moment. It never goes to
 more than 3 shops.
 
 ### FAQ

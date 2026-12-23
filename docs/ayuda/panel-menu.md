@@ -33,7 +33,7 @@ El dueño (o quien tenga acceso a «Lo que vendes») arma su carta:
 | Free | Se ven 5 platos en la página y hasta 10 pedidos en línea al mes. |
 | Sin acceso a «Lo que vendes» | «Sin acceso a esta área». |
 | El Menú tiene platos y está encendido | El módulo dice «EN TU PÁGINA»: la pestaña Menú sale en tu página (Pro) o 5 platos en el Resumen (Free). |
-| Llega un pedido | Sale en **Hoy · Esperan tu respuesta** con el número, quién, cuántos artículos, total y «antes de las X». Lo aceptas o lo rechazas desde ahí (ver `panel-pedidos.md`); si nadie contesta en 10 min, queda SIN RESPUESTA y no se cobra nada. |
+| Llega un pedido | Sale en **Hoy · Esperan tu respuesta** con el número, quién, cuántos artículos, total y «antes de las X». Lo aceptas o lo rechazas desde ahí (ver «Panel: Pedidos»); si nadie contesta en 10 min, queda SIN RESPUESTA y no se cobra nada. |
 | Un pedido descuenta inventario | La cuenta del día o el stock bajan al enviar el pedido; en 0 el plato se agota solo. |
 
 Cada cambio queda en la auditoría.
@@ -88,7 +88,7 @@ The owner (or whoever has access to «What you sell») builds their menu:
 | Free | 5 items show on the page and up to 10 online orders a month. |
 | No access to «What you sell» | «No access to this area». |
 | The Menu has items and is on | The module says «ON YOUR PAGE»: the Menu tab shows on your page (Pro) or 5 items in the Overview (Free). |
-| An order arrives | It shows in **Today · Awaiting you** with the number, who, how many items, total and «before X». You accept or decline it from there (see `panel-pedidos.md`); if nobody answers in 10 min, it becomes NO ANSWER and nothing is charged. |
+| An order arrives | It shows in **Today · Awaiting you** with the number, who, how many items, total and «before X». You accept or decline it from there (see «Dashboard: Orders»); if nobody answers in 10 min, it becomes NO ANSWER and nothing is charged. |
 | An order deducts stock | The daily count or the stock goes down when the order is sent; at 0 the item sells out by itself. |
 
 Every change is recorded in the audit.

@@ -18,7 +18,7 @@ inscribirse**. Lo que sí se pide por la app es una **fecha** (bautizo, bendici�
    todo lo que va aparte, y en cuántos días llega la **repatriación a RD**; para hablar con ellos, «Pedir información» (llamar o escribir).
 3. **Pedir fecha:** elige la fecha que te gustaría (de pasado mañana a 60 días) y la franja (mañana, tarde o noche). La oficina confirma,
    te propone otra fecha o te dice que no hay. **Catecismo:** «Inscribirme» con el nombre y la edad de tu hijo.
-4. **Tu lugar** (`/insc/I-…`): el estado, Mensaje y Cancelar (gratis). Cuando pasa, puedes dejar tu reseña y, hasta 7 días después, pedir
+4. **Tu lugar** (en Mi cuenta › Citas y reservas o desde el aviso): el estado, Mensaje y Cancelar (gratis). Cuando pasa, puedes dejar tu reseña y, hasta 7 días después, pedir
    **Ayuda con la iglesia**.
 
 ## Qué pasa en cada caso
@@ -42,7 +42,7 @@ inscribirse**. Lo que sí se pide por la app es una **fecha** (bautizo, bendici�
   la página dice «Pregunta si tienen un representante acreditado del DOJ». «No es consejo legal.»
 - **Consejería:** «No es terapia médica. Si piensas hacerte daño, llama o escribe al 988.»
 
-**Los plazos de esta página** (cuántas horas para responder, cuánto se guarda un cupo, cuándo queda una baja, a los cuántos días se borra lo privado) son los de hoy: To'Latino los fija en su Configuración y la pantalla siempre dice el que vale en ese momento.
+**Los plazos de esta página** (cuántas horas para responder, cuánto se guarda un cupo, cuándo queda una baja, a los cuántos días se borra lo privado) son los de hoy: To'Latino puede cambiarlos y la pantalla siempre dice el que vale en ese momento.
 
 ## FAQ
 - **¿Tengo que reservar para ir a misa?** No. Llegas a la hora; la página dice cuándo.
@@ -76,7 +76,7 @@ no sign-up**. What you do ask for through the app is a **date** (baptism, house 
    or write).
 3. **Ask for a date:** pick the date you would like (from the day after tomorrow up to 60 days) and the time slot (morning, afternoon or night).
    The office confirms, proposes another date or tells you there is none. **Catechism:** "Sign up" with your child's name and age.
-4. **Your spot** (`/insc/I-…`): the status, Message and Cancel (free). When it is over, you can leave your review and, for up to 7 days after, ask
+4. **Your spot** (in My account › Bookings or from the alert): the status, Message and Cancel (free). When it is over, you can leave your review and, for up to 7 days after, ask
    for **Church help**.
 
 ### What happens in each case
@@ -101,7 +101,7 @@ no sign-up**. What you do ask for through the app is a **date** (baptism, house 
 - **Counseling:** "This is not medical therapy. If you are thinking of harming yourself, call or text 988."
 
 **The time limits on this page** (how many hours to reply, how long a spot is held, when a cancellation takes effect, after how many days private
-data is deleted) are today's: To'Latino sets them in its Configuration and the screen always shows the one in force at that moment.
+data is deleted) are today's: To'Latino can change them and the screen always shows the one in force at that moment.
 
 ### FAQ
 - **Do I have to book to go to mass?** No. You come at the time; the page says when.

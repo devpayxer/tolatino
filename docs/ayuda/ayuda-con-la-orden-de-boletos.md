@@ -6,7 +6,7 @@ _Pantallas: **la orden** (`/eventos/orden/B-…` › **Ayuda con esta orden**), 
 ## Qué hace
 - **Primero El Compa:** al tocar **Ayuda** se abre la hoja de **El Compa** (el asistente de IA de To'Latino) sobre tu operación, con opciones
   fijas; **Algo no salió bien** (en boletos, **Un problema con el pago**) te trae a este formulario de siempre. Si El Compa está apagado o en
-  pausa, si To'Latino llegó al tope del mes de la IA o si ya abriste una ayuda, llegas directo aquí. Ver `el-compa.md`.
+  pausa, si To'Latino llegó al tope del mes de la IA o si ya abriste una ayuda, llegas directo aquí. Ver «El Compa: el asistente de IA de la ayuda».
 - **Ayuda con esta orden** abre **¿Qué pasó?** con cuatro opciones:
   - **No veo mis boletos** → te mandamos un aviso a tu cuenta con tus boletos (también están en Mi cuenta › Boletos).
   - **Cambiar un nombre** → gratis hasta 2 h antes del evento.
@@ -33,7 +33,7 @@ _Pantallas: **la orden** (`/eventos/orden/B-…` › **Ayuda con esta orden**), 
 ### What it does
 - **El Compa first:** tapping **Help** opens the **El Compa** sheet (To'Latino's AI assistant) over your item, with fixed options; **Something
   went wrong** (on tickets, **A payment problem**) brings you to this usual form. If El Compa is off or paused, if To'Latino reached the monthly
-  AI cap, or if you already opened a help request, you come straight here. See `el-compa.md`.
+  AI cap, or if you already opened a help request, you come straight here. See «El Compa: the help AI assistant».
 - **Help with this order** opens **What happened?** with four options:
   - **I can't see my tickets** → we send a notice to your account with your tickets (they are also in My account › Tickets).
   - **Change a name** → free up to 2 hours before the event.

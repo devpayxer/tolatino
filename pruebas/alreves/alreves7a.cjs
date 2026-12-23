@@ -26,6 +26,17 @@ const casos = [
   ['ayudaSinFaseInterna', P1, 'the refund goes back to that card when the business or To\'Latino makes it', 'Card refunds arrive with Stripe'],
   ['ayudaSinFaseInterna', P2, '## Para El Compa\n<!-- solo-equipo -->', '## Para El Compa (llega con el bloque 7d)'],
   ['ayudaSinFaseInterna', EQ, 'Invitación guardada. Puede que el SMS no le llegue ahora (por la hora, porque ese número pidió no recibirlos o porque no están saliendo SMS): avísale tú a la persona.', 'El SMS sale con la Fase 2.'], // 9b-3 · el texto de hoy
+  // ayudaSinFaseInterna · notas del equipo (NOTA_INTERNA)
+  ['ayudaSinFaseInterna', P2, 'toca **Enviarme el código**.', 'toca **Enviarme el código** (9w-12m2).'],
+  ['ayudaSinFaseInterna', P2, 'toca **Enviarme el código**.', 'toca **Enviarme el código** (decisión R1).'],
+  ['ayudaSinFaseInterna', P2, 'toca **Enviarme el código**.', 'toca **Enviarme el código** (LAUNCH-CHECKLIST).'],
+  ['ayudaSinFaseInterna', P2, 'toca **Enviarme el código**.', 'toca **Enviarme el código**. En Sandbox, la tarjeta 4242 4242 4242 4242.'],
+  ['ayudaSinFaseInterna', P2, 'toca **Enviarme el código**.', 'toca **Enviarme el código** (`otp_reenviar_s`).'],
+  ['ayudaSinFaseInterna', P2, 'toca **Enviarme el código**.', 'toca **Enviarme el código** (ver `mi-cuenta.md`).'],
+  ['ayudaSinFaseInterna', P2, 'toca **Enviarme el código**.', 'toca **Enviarme el código**: tienes {n} intentos.'],
+  ['ayudaSinFaseInterna', P2, 'toca **Enviarme el código**.', 'toca **Enviarme el código**. El aviso abre `/cita/{n}`.'],
+  ['ayudaSinFaseInterna', P4, 'Audiencia: negocio. Tema: panel._', 'Audiencia: negocio. Tema: panel._\n\nVer `panel-cobros.md`.'],
+  ['ayudaSinFaseInterna', P2, '\n## English\n', '\n## English\n\nSee `mi-cuenta.md` (R1).\n'],
   // compaAyudaPorAudiencia
   ['compaAyudaPorAudiencia', P3, 'Audiencia: equipo. Tema: equipo._', 'Audiencia: vecino. Tema: cuenta._'],
   ['compaAyudaPorAudiencia', P4, 'Audiencia: negocio. Tema: panel._', 'Audiencia: vecino. Tema: pedidos._'],

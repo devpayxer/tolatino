@@ -4,7 +4,7 @@ _Pantallas: **Panel › Eventos › la ficha del evento** (`/panel/{negocio}/eve
 la parte «Cobros»). Teléfono y escritorio. Versión: 23 dic 2026. Audiencia: negocio. Tema: panel._
 
 ## Qué hace
-- **CORTESÍAS · N DE M** (evCompDet): **Dar cortesía** con **nombre**, **teléfono (opcional)** y **cuántas entradas** (1–10); si tienes varios
+- **CORTESÍAS · N DE M**: **Dar cortesía** con **nombre**, **teléfono (opcional)** y **cuántas entradas** (1–10); si tienes varios
   boletos, de cuál salen. Entra gratis con su QR y **en la puerta cuenta como un boleto**. Con teléfono, le avisamos con el enlace para
   recibirla en To'Latino; sin teléfono, la puerta la busca por nombre. **Salen de tus boletos** (toman lugar del cupo) y **nunca se venden**.
   Tope por fecha: **50** (es el de hoy; To'Latino lo puede cambiar). **Quitar** una cortesía que no se ha usado devuelve su lugar.
@@ -27,7 +27,7 @@ la parte «Cobros»). Teléfono y escritorio. Versión: 23 dic 2026. Audiencia: 
 | Alguien del equipo sin «Cobros» toca Devolver | «Solo quien maneja Cobros puede devolver dinero». |
 | El comprador cancela | Te llega «Volvieron boletos a la venta»; ese boleto no se te paga (el cargo de servicio se lo queda To'Latino). |
 
-**Los plazos de esta página** (el día de pago: se transfiere el lunes después de cada fecha y sale a tu banco con el pago del martes) son los de hoy: To'Latino los fija en su Configuración y la pantalla siempre dice el que vale en ese momento.
+**Los plazos de esta página** (el día de pago: se transfiere el lunes después de cada fecha y sale a tu banco con el pago del martes) son los de hoy: To'Latino los puede cambiar y la pantalla siempre dice el que vale en ese momento.
 
 ## Preguntas frecuentes
 - **¿Puedo vender cortesías a promotores?** No: las cortesías no se venden. Para promotores, usa códigos de descuento.
@@ -40,7 +40,7 @@ El tope de cortesías por fecha es `evt_cortesias_max` (Configuración).
 ## English
 
 ### What it does
-- **COMPS · N OF M** (evCompDet): **Give comp** with a **name**, a **phone (optional)** and **how many entries** (1–10); if you have several
+- **COMPS · N OF M**: **Give comp** with a **name**, a **phone (optional)** and **how many entries** (1–10); if you have several
   tickets, which one they come from. They get in free with their QR and **at the door it counts as one ticket**. With a phone, we notify them
   with the link to receive it in To'Latino; without a phone, the door looks it up by name. **They come out of your tickets** (they take a spot
   from the capacity) and are **never sold**. Cap per date: **50** (today's; To'Latino can change it). **Remove** a comp that has not been used
@@ -64,7 +64,7 @@ El tope de cortesías por fecha es `evt_cortesias_max` (Configuración).
 | Someone on the team without "Payouts" taps Refund | "Only whoever manages Payouts can refund money." |
 | The buyer cancels | You get "Tickets went back on sale"; that ticket is not paid to you (the service fee stays with To'Latino). |
 
-**The time limits on this page** (payout day: transferred on the Monday after each date, to your bank with Tuesday's payout) are today's: To'Latino sets them in its Configuration and the
+**The time limits on this page** (payout day: transferred on the Monday after each date, to your bank with Tuesday's payout) are today's: To'Latino can change them and the
 screen always shows the one in force at that moment.
 
 ### FAQ

@@ -22,7 +22,7 @@ Antes de inscribirte ves lo que más se pregunta en cada caso:
 
 ## Qué pasa en cada caso
 - **Matrícula:** se retiene al pedir el cupo y se cobra cuando la escuela confirma; se descuenta del total. Si el grupo no abre, se devuelve
-  completa. Ver `inscribirse.md`.
+  completa. Ver «Inscribirte en un curso, programa o membresía».
 - **Clases en línea:** el enlace nunca sale en la página; lo recibe solo el inscrito confirmado.
 - **«Con licencia»** solo aparece si To'Latino verificó la licencia del DHS; si vence o se retira, desaparece sola.
 - **Plan Free:** «Aquí no te inscribes por la app: llama o escribe al lugar.»

@@ -36,7 +36,7 @@ negocio solo tiene teléfono fijo, se usa un documento.
 persona de To'Latino lo decida, nada cambia.
 
 **¿Qué ve el resto de la gente de la foto del documento?** Nada. La guarda To'Latino en privado; solo el equipo con
-permiso de la cola la abre.
+permiso para revisar el caso la abre.
 
 ## Para el equipo
 <!-- solo-equipo -->

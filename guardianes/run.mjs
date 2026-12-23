@@ -15,7 +15,7 @@ const SIN_CACHE = process.env.GUARDIANES_SIN_CACHE === "1";
 const execSync = (...a) => { try { return ejecutar(...a); } finally { _L.clear(); _SC.clear(); } };
 var readFileSync = (f, o) => { if (SIN_CACHE || typeof f !== "string" || o !== "utf8") return leerDisco(f, o); let v = _L.get(f); if (v === undefined) { v = leerDisco(f, o); _L.set(f, v); } return v; };
 import { dirname, join, relative, resolve as rutaAbs, sep } from "node:path";
-import { AUDIENCIAS, TEMAS, audienciaPorNombre, faseInterna, leerAyuda } from "../scripts/ayuda/forma.mjs";
+import { AUDIENCIAS, TEMAS, audienciaPorNombre, faseInterna, leerAyuda, notaInterna } from "../scripts/ayuda/forma.mjs";
 // 8i · Las fichas y la privacidad: el guardián usa el MISMO código que genera las salidas (y fija aquí lo que no se puede aflojar).
 import { LIMITES as LIMITES_FICHAS, SUPERLATIVOS as SUPERLATIVOS_FICHA, salida as salidaFichas } from "../apps/mobile/scripts/fichas.mjs";
 import { problemas as problemasPrivacidad, salidas as salidasPrivacidad, xcprivacy as xcprivacyDe } from "../apps/mobile/scripts/privacidad.mjs";
@@ -6905,8 +6905,11 @@ const guardianes = {
      ayuda, o «(Fase 2)» en un texto del panel → falla. */
   ayudaSinFaseInterna() {
     const G = "ayudaSinFaseInterna";
-    for (const f of archivos.filter((x) => /^docs\/ayuda\/[^/]+\.md$/.test(x)))
-      for (const [l, que] of faseInterna(readFileSync(f, "utf8"), f)) falla(G, f, l, `lenguaje interno para quien lee la ayuda: ${que} (dilo como es hoy, o va en una sección <!-- solo-equipo -->)`);
+    for (const f of archivos.filter((x) => /^docs\/ayuda\/[^/]+\.md$/.test(x))) {
+      const t = readFileSync(f, "utf8");
+      for (const [l, que] of faseInterna(t, f)) falla(G, f, l, `lenguaje interno para quien lee la ayuda: ${que} (dilo como es hoy, o va en una sección <!-- solo-equipo -->)`);
+      for (const [l, que] of notaInterna(t, f)) falla(G, f, l, `nota del equipo para quien lee la ayuda: ${que} (dilo para quien lee, o va en una sección <!-- solo-equipo -->)`);
+    }
     const FASE = /\b[Ff]ase \d|\b[Pp]hase \d|\b[Bb]loque \d[a-z]|\b[Bb]lock \d[a-z]/;
     for (const f of codigo) {
       if (!/^apps\/web\/app\/(\(app\)|\(puerta\)|panel|repartidor|entrar|i)\/.*\.tsx$/.test(f)) continue;

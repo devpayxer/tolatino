@@ -28,7 +28,7 @@ Para cualquier vecino, con o sin cuenta (guardar y RSVP piden entrar). Versión:
   (abre la ficha). En escritorio, una a la vez con flechas.
 - **La ficha del evento**: oscura para una fiesta o show, clara para comida, clases, fe y comunidad. Trae cuándo (**Calendario** baja el
   evento a tu calendario), dónde (**Cómo llegar** abre el mapa), edad (con ID si lo pide), vestimenta, etiquetas, las fechas (si se
-  repite), los boletos y las mesas (se compran en la app: ver `comprar-boletos.md`), el RSVP, el programa o line-up, cuántos van, las fotos, quién organiza
+  repite), los boletos y las mesas (se compran en la app: ver «Comprar boletos»), el RSVP, el programa o line-up, cuántos van, las fotos, quién organiza
   (**Ver negocio**), **Antes de ir**, la política del evento y **Te puede gustar**. Arriba: guardar y compartir.
 
 ## Qué pasa en cada caso
@@ -50,7 +50,7 @@ Para cualquier vecino, con o sin cuenta (guardar y RSVP piden entrar). Versión:
 ### Destacados en tu ciudad
 | Caso | Qué pasa |
 |---|---|
-| To'Latino destacó un evento | Sale primero en la lista cuando ordenas por fecha (la fila «Destacados en» ya no está en la cartelera). |
+| To'Latino destacó un evento | Sale primero en la lista cuando ordenas por fecha. |
 | El evento se cancela, se oculta o ya pasó | Deja de salir solo, al momento. |
 | El evento ya sale en Patrocinados | No se repite en Destacados (sale arriba, en Patrocinados). |
 | El evento queda fuera de tu radio | No sale en tu fila de Destacados (cambia el radio en Ciudad). |
@@ -60,7 +60,7 @@ Para cualquier vecino, con o sin cuenta (guardar y RSVP piden entrar). Versión:
 - **¿El precio es el final?** Sí: el precio que ves es el que pagas, cargos incluidos.
 - **¿Cómo veo lo del fin de semana?** Marca «Este fin de semana» en Filtros, o toca el sábado o el domingo en los días.
 - **¿Por qué no veo un evento que me pasaron?** Puede estar fuera de tu radio (cámbialo en Ciudad), en revisión o ya no publicado.
-- **¿Puedo comprar boletos?** Sí, en la app con tarjeta (ver `comprar-boletos.md`). En la puerta no se venden boletos en To'Latino.
+- **¿Puedo comprar boletos?** Sí, en la app con tarjeta (ver «Comprar boletos»). En la puerta no se venden boletos en To'Latino.
 - **¿Me avisan de un evento que guardé?** Sí: el día antes te llega «Un evento que guardaste es mañana».
 
 ## English
@@ -91,7 +91,7 @@ Para cualquier vecino, con o sin cuenta (guardar y RSVP piden entrar). Versión:
   (opens the event page). On desktop, one at a time with arrows.
 - **The event page**: dark for a party or show, light for food, classes, faith and community. It shows when (**Calendar** downloads the event to your calendar),
   where (**Directions** opens the map), age (with ID if required), dress code, tags, the dates (if it repeats), the tickets and tables (bought in the app: see
-  `comprar-boletos.md`), the RSVP, the program or line-up, how many are going, the photos, who organizes it (**See business**), **Before you go**, the event
+  «Buying tickets»), the RSVP, the program or line-up, how many are going, the photos, who organizes it (**See business**), **Before you go**, the event
   policy and **You may like**. At the top: save and share.
 
 ### What happens in each case
@@ -113,7 +113,7 @@ Para cualquier vecino, con o sin cuenta (guardar y RSVP piden entrar). Versión:
 #### Featured in your city
 | Case | What happens |
 |---|---|
-| To'Latino featured an event | It shows first in the list when you sort by date (the «Featured in» row is no longer on the listings). |
+| To'Latino featured an event | It shows first in the list when you sort by date. |
 | The event is cancelled, hidden or over | It stops showing on its own, right away. |
 | The event already shows in Sponsored | It is not repeated in Featured (it shows at the top, in Sponsored). |
 | The event is outside your radius | It does not show in your Featured row (change the radius in City). |
@@ -123,5 +123,5 @@ Para cualquier vecino, con o sin cuenta (guardar y RSVP piden entrar). Versión:
 - **Is the price final?** Yes: the price you see is the price you pay, fees included.
 - **How do I see the weekend?** Mark «This weekend» in Filters, or tap Saturday or Sunday in the days.
 - **Why don't I see an event someone sent me?** It may be outside your radius (change it in City), in review or no longer published.
-- **Can I buy tickets?** Yes, in the app with a card (see `comprar-boletos.md`). Tickets are not sold at the door at To'Latino.
+- **Can I buy tickets?** Yes, in the app with a card (see «Buying tickets»). Tickets are not sold at the door at To'Latino.
 - **Will I be notified about an event I saved?** Yes: the day before, you get «An event you saved is tomorrow».

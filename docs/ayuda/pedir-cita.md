@@ -32,14 +32,14 @@ Detalles → Revisa y envía) y **Tu cita** (`/cita/C-xxxx`). Versión: 22 dic 2
 | Tatuajes y perforaciones (cuando su lista está encendida) | Marcas que tienes 18 años o más (o que los tiene la persona para quien es); no se puede reservar para un niño. El negocio puede pedir identificación. |
 | Alergias, embarazo o medicinas | La app no te lo pregunta. En algunos servicios de belleza sale un aviso: háblalo con el negocio antes de tu servicio. |
 | El servicio trae preguntas o pide una foto | Las contestas en Detalles, sin teléfonos. Si la foto es obligatoria, lo dice y no se envía sin ella. El negocio ve lo que contestaste. |
-| Silla rentada | El depósito va a la cuenta de cobro de esa silla; si la silla no la conectó, no pide depósito en línea (ver `silla-propia.md`). |
+| Silla rentada | El depósito va a la cuenta de cobro de esa silla; si la silla no la conectó, no pide depósito en línea (ver «Silla propia (quien renta una silla)»). |
 
 ## Preguntas frecuentes
 **¿Cuándo me cobran el depósito?** Al enviar la solicitud; se descuenta del total. Si no se confirma, vuelve a tu tarjeta.
 **¿Ve el negocio mi teléfono?** No. Ve tu nombre, el servicio, la nota y las fotos que mandes.
 **¿Qué quiere decir «Desde $80»?** Que ese es el precio más bajo del servicio. Se ve así en el resumen y en el total, y el negocio te confirma el precio
 final.
-**¿Puedo cambiar o cancelar?** Desde Tu cita (ver `tu-cita.md`): gratis hasta las horas que diga el negocio.
+**¿Puedo cambiar o cancelar?** Desde Tu cita (ver «Tu cita y Panel › Citas»): gratis hasta las horas que diga el negocio.
 
 ## English
 
@@ -70,11 +70,11 @@ final.
 | The business doesn't take online appointments (paused, no spot in the plan) | Booking doesn't show: «call or stop by the shop». |
 | Tattoos and piercings (once their list is on) | You check that you are 18 or older (or that the person it is for is); it can't be booked for a child. The business may ask for ID. |
 | The service has questions or asks for a photo | You answer them in Details, without phone numbers. If the photo is required, it says so and the request isn't sent without it. The business sees your answers. |
-| Rented chair | The deposit goes to that chair's payout account; if the chair didn't connect one, it doesn't ask for an online deposit (see `silla-propia.md`). |
+| Rented chair | The deposit goes to that chair's payout account; if the chair didn't connect one, it doesn't ask for an online deposit (see «Renting a chair»). |
 
 ### FAQ
 **When is my deposit charged?** When you send the request; it is deducted from the total. If it isn't confirmed, it goes back to your card.
 **Does the business see my phone number?** No. It sees your name, the service, the note and the photos you send.
 **What does “From $80” mean?** That is the lowest price for the service. It shows that way in the summary and the total, and the business confirms the final
 price.
-**Can I change or cancel?** From Your appointment (see `tu-cita.md`): free up to the number of hours the business states.
+**Can I change or cancel?** From Your appointment (see «Your booking and Panel › Bookings»): free up to the number of hours the business states.
