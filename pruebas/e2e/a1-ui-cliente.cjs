@@ -94,7 +94,7 @@ const esperaCerrado = (m, motivo) => hasta(async () => { const e = await est(m);
     console.log('A · en camino y pasado el plazo: el aviso y la ayuda');
     for (const [m, n] of [[C2, 'comida'], [M1, 'mercado'], [T1, 'tienda']]) for (const [p, d] of DOS) {
       await p.goto(B + RUTA(m)); const av = p.locator('[data-aviso-ayuda]'); await verV(av); await tactil(av.getByRole('button'), `${n}-${d}`); await foto(p, `tarde-${n}-${d}`, av);
-      await clic(av.getByRole('button')); await verV(p.getByText('No me llegó', { exact: true })); await foto(p, `ayuda-${n}-${d}`, p.getByText('No me llegó', { exact: true }));
+      await clic(av.getByRole('button')); await p.waitForURL(/\/ayuda/); await verV(p.getByText('No me llegó', { exact: true })); if (n !== 'comida') { await verV(p.getByText(/^Total: \$/)); const t = await p.locator('body').innerText(); ok(t.includes('con tarjeta, sin cobrar') && !t.includes('pagado en el local'), `${n}: con el pago retenido, la ayuda no dice que pagó en el local`); } await foto(p, `ayuda-${n}-${d}`, p.getByText('No me llegó', { exact: true }));
     }
 
     console.log('B · nadie abre, y el negocio cierra cada tipo');
