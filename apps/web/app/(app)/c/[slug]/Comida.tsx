@@ -3,8 +3,8 @@ import type { ReactNode } from "react";
 import { Foto, IconoCategoria, type ChipMarcado, type GrupoFiltro, type ItemIcono, type OpcionSegmento, type PildoraCategoria } from "@tolatino/ui";
 import { armarTarjetas } from "@/lib/tarjetas";
 import { dondeTarjeta } from "@/lib/tarjeta";
-import { mosaicos, nombresSub, resultados, ORDENES, filtroExtra, type Orden, type Pagina, type Filtro } from "@/lib/categoria";
-import { ANTOJOS, ENTREGA, claveAntojo, contadoresComida, entregasDe, grupoDe, pedidoGrupos, reglaAntojo, TIPOS_LUGAR, type EstadoComida } from "@/lib/categoria-comida";
+import { nombresSub, resultados, ORDENES, type Orden, type Pagina, type Filtro } from "@/lib/categoria";
+import { ANTOJOS, claveAntojo, contadoresComida, entregasDe, grupoDe, leerUrlComida, lista, paisesDe, pedidoGrupos, platosDe, TIPOS_LUGAR, urlComida, type EstadoComida } from "@/lib/categoria-comida";
 import { contarVistas, vitrinaCategoria } from "@/lib/patrocinio";
 import { textosT } from "@/lib/cms";
 import { usd } from "@/lib/dinero-comun";
@@ -26,29 +26,16 @@ type SP = { sub?: string; f?: string; pais?: string; tipo?: string; tab?: string
 type Tab = "ant" | "pais" | "lugar";
 const TABS: Tab[] = ["ant", "pais", "lugar"];
 const SUBS_VISIBLES = 8, PAISES_VISIBLES = 5;
-const lista = (x: unknown) => (typeof x === "string" ? x.split(",").map((k) => k.trim()).filter(Boolean).slice(0, 40) : []);
 
 export async function ComidaPagina({ slug, cat, P, loc, lang, userId, sp, movil, fs, nombreCiudad }: {
   slug: string; cat: string; P: Pagina; loc: Punto & { c: { name: string; state: string } | null }; lang: Lang; userId: string | null; sp: SP; movil: boolean; fs: Filtro[]; nombreCiudad: string;
 }) {
   const es = lang === "es", L = (a: string, b: string) => (es ? a : b), borrar = L("Borrar todo", "Clear all"), t = await textosT(lang), ctx = await contexto();
-  const paises = (P.rows.find((r) => r.key === "pais")?.items ?? []).filter((x) => x.match?.subs?.length);
-  const platos = (P.chapters.find((g) => g.key === "platos")?.items ?? []).filter((x) => x.match?.subs?.length);
+  const paises = paisesDe(P), platos = platosDe(P);
   const nom = (x: { label: { es: string; en: string } }) => x.label[lang];
 
-  // ── Lo que pide la URL, validado contra lo que la categoría ofrece de verdad (filter_options activos + filtroExtra + mosaicos) ──
-  const reglas = mosaicos(P);
-  for (const a of ANTOJOS) { const r = reglaAntojo(P, a.id); if (r) reglas.set(claveAntojo(a.id), r); }
-  const sub = typeof sp.sub === "string" && reglas.has(sp.sub) ? sp.sub : null;
-  const validos = new Set(fs.map((f) => f.key));
-  /* Lo que el Super Admin apagó (filter_options) no se ofrece ni se acepta en la URL: Delivery, Pickup, Comer allí, Catering, De noche, Abierto, Verificados y 4.5. */
-  const GESTIONADOS = new Set<string>([...ENTREGA, "noche", "open", "verified", "r45"]), activo = (k: string) => !GESTIONADOS.has(k) || validos.has(k);
-  let f = [...new Set(lista(sp.f))].filter((k) => activo(k) && (validos.has(k) || filtroExtra(k)));
-  const unaDe = (g: string) => { const v = f.filter((k) => grupoDe(k) === g); if (v.length > 1) f = f.filter((k) => grupoDe(k) !== g || k === v[v.length - 1]); };
-  unaDe("dist");
-  if (f.includes("r40") && f.includes("r45")) f = f.filter((k) => k !== "r40");
-  const pais = [...new Set(lista(sp.pais))].filter((k) => paises.some((x) => x.key === k));
-  const tipo = [...new Set(lista(sp.tipo))].filter((k) => platos.some((x) => x.key === k));
+  // ── Lo que pide la URL, validado contra lo que la categoría ofrece de verdad (la misma lectura del mapa) ──
+  const { reglas, sub, f, pais, tipo, activo } = leerUrlComida(P, fs, sp);
   const orden: Orden = (ORDENES as readonly string[]).includes(sp.orden ?? "") ? (sp.orden as Orden) : "rel";
   const tab: Tab = (TABS as string[]).includes(sp.tab ?? "") ? (sp.tab as Tab) : "ant";
   const mas = lista(sp.mas).filter((k) => k === "pais" || k === "tipo");
@@ -171,7 +158,7 @@ export async function ComidaPagina({ slug, cat, P, loc, lang, userId, sp, movil,
 
   const n = res.total, resultadosTxt = `${n} ${n === 1 ? t.result : t.results}`, hasta = Math.min(n, res.pagina * porPagina + res.items.length);
   const rango = n ? `${res.pagina * porPagina + 1}–${hasta} ${L("de", "of")} ${n}` : "";
-  const mapaHref = `/mapa?${new URLSearchParams({ cat: slug, ctx: "1", ...(sub ? { sub } : {}), ...(f.length ? { f: f.join(",") } : {}) })}`;
+  const mapaHref = `/mapa?${new URLSearchParams({ cat: slug, ctx: "1", ...urlComida({ sub, f, pais, tipo }) })}`;
   const lugar = loc.c ? `${loc.c.name.toUpperCase()}, ${loc.c.state}` : nombreCiudad.toUpperCase();
   const cifras = movil ? `${cont.total} ${t.statsBiz} · ${cont.abiertos} ${L("ABIERTOS", "OPEN")} · ${lugar}` : `${cont.total} ${t.statsBiz} · ${cont.abiertos} ${t.statsOpen} · ${lugar}`;
   const vacio = n === 0 && (
