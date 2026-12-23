@@ -17,7 +17,7 @@ Versión: 13 dic 2026. Audiencia: negocio. Tema: panel._
 - **Artículos que DoorDash no lleva:** en **Lo que vendes** marcas cada plato o producto en **¿DoorDash lo puede llevar?**. Un pedido con alcohol (o con algo marcado) no va por DoorDash: lo llevas tú o tu equipo. Solo si elegiste **Siempre** y no tienes repartidor ni app externa, el cliente ve «solo para recoger» y puede cambiar a recoger.
 - **Así lo ve el cliente** y **Guardar**. Cada cambio queda en la auditoría.
 - En **Pedidos en línea** están **Efectivo al entregar** (cobra tu repartidor) y **Pedir propina en delivery** (15, 18 o 20 % u
-  otra cantidad; va completa a quien entrega).
+  otra cantidad; es de quien entrega: si es de tu equipo, llega a ti y tú se la pagas).
 
 ## El repartidor en el mapa
 En el detalle de un pedido a domicilio con tu equipo, desde que tu repartidor toca **Voy por el pedido** (o **Recogí**) ves **REPARTIDOR · EN
@@ -122,7 +122,7 @@ cliente. Con una app externa, el mercado marca «Va en camino» y «Entregado» 
 - **Items DoorDash does not carry:** in **What you sell** you mark each dish or product in **CAN DOORDASH CARRY IT?**. An order with alcohol (or anything flagged) does not go through DoorDash: you or your team deliver it. Only if you chose **Always** and have no driver or external app, the customer sees "pickup only" and can switch to pickup.
 - **How the customer sees it** and **Save**. Every change is recorded in the audit.
 - In **Online orders** are **Cash on delivery** (your driver collects) and **Ask for a tip on delivery** (15, 18 or 20 % or another amount; it
-  goes in full to whoever delivers).
+  belongs to whoever delivers: if they are on your team, you receive it and pay it to them).
 
 ### The driver on the map
 In the detail of a home-delivery order with your team, from the moment your driver taps **Heading to pick up** (or **Picked up**) you see
