@@ -14,8 +14,8 @@ Versión: 7 nov 2026. Audiencia: vecino. Tema: comunidad._
 - **Cámbialas por cupones:** cada negocio del barrio (de la ciudad que estás viendo) pone sus cupones; To'Latino los aprueba y fija cuántas
   monedas cuestan (de 80 a 1,000). Cada tarjeta dice el costo y el negocio, y el botón **Canjear**, **Te faltan N**, **Ver mi código** o
   **Agotado este mes**.
-- **Canjear:** la hoja confirma cuánto cuesta, cuántas tienes, «Uno por persona. Vence 30 días después de canjearlo. No se cambia por
-  dinero.» y las condiciones del negocio → **Canjear por N monedas** → tu código **TL-CQ-xxxx** (sin 0, O, 1 ni I), con «Muéstralo en el
+- **Canjear:** la hoja confirma cuánto cuesta, cuántas tienes, «Uno por persona. Vence N días después de canjearlo. No se cambia por
+  dinero.» (N son los días de ese cupón: de 7 a 90) y las condiciones del negocio → **Canjear por N monedas** → tu código **TL-CQ-xxxx** (sin 0, O, 1 ni I), con «Muéstralo en el
   local» y la fecha en que vence.
 - **En el local:** muestras el código (o su QR, debajo del código); el negocio lo escanea o lo escribe en su panel y queda **usado** (una sola vez). Te llega «Usaste tu cupón».
 - **Tus cupones:** los códigos vivos primero, luego los usados y los vencidos. **Movimientos:** cada entrada y salida de monedas.
@@ -50,10 +50,10 @@ Versión: 7 nov 2026. Audiencia: vecino. Tema: comunidad._
   - **Finishing in the top 3 of the month's Neighborhood Leaderboard: +200** (they arrive when the month closes, with the notice).
   - Being connected, following or posting does not give coins. The «daily coins» arrive when El Patio opens.
 - **Exchange them for coupons:** each neighborhood business (in the city you are viewing) sets its coupons; To'Latino approves them and sets how
-  many coins they cost (from 80 to 1,000). Each card shows the cost and the business, and the button **Redeem**, **You need N more**, **See my
+  many coins they cost (from 80 to 1,000). Each card shows the cost and the business, and the button **Redeem**, **Need N**, **See my
   code** or **Gone this month**.
-- **Redeem:** the sheet confirms how much it costs, how many you have, «One per person. Expires 30 days after you redeem it. Not exchanged for
-  money.» and the business's conditions → **Redeem for N coins** → your code **TL-CQ-xxxx** (without 0, O, 1 or I), with «Show it at the
+- **Redeem:** the sheet confirms how much it costs, how many you have, «One per person. Expires N days after redeeming. Not exchangeable for
+  cash.» (N is that coupon's number of days: 7 to 90) and the business's conditions → **Redeem for N coins** → your code **TL-CQ-xxxx** (without 0, O, 1 or I), with «Show it at the
   business» and the date it expires.
 - **At the business:** you show the code (or its QR, under the code); the business scans it or types it in its dashboard and it becomes **used**
   (only once). You get «You used your coupon».
@@ -62,7 +62,7 @@ Versión: 7 nov 2026. Audiencia: vecino. Tema: comunidad._
 ### What happens in each case
 | Case | What happens |
 |---|---|
-| You are short of coins | The button says «You need N more»; it cannot be redeemed. |
+| You are short of coins | The button says «Need N»; it cannot be redeemed. |
 | You already redeemed that coupon | «See my code». One per person while your code is live or used. |
 | The month's coupons ran out | «Gone this month» until day 1 of next month. If two people redeem the last unit at the same time, only one goes through; the other sees «This month's are gone» and does not lose coins. |
 | You tap «Redeem» twice | A single code and a single spend. |
