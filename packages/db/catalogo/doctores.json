@@ -264,7 +264,7 @@
      }
     },
     {
-     "key": "vacunas",
+     "key": "poner_vacunas",
      "es": "Vacunas",
      "en": "Vaccines",
      "desc": {
@@ -291,7 +291,8 @@
       "marcas": [
        "tutor"
       ],
-      "alias": "inyecciones"
+      "alias": "inyecciones",
+      "key_de_la_lista": "vacunas"
      }
     },
     {

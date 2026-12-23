@@ -16,6 +16,7 @@ import { faltaPermiso } from "./Licencias";
 import { filaHerramientaSP } from "./SaludPro";
 import { filaHerramientaFiesta } from "./Fiestas";
 import { horasL } from "@/lib/fiestas-comun";
+import { admiteEscala } from "@/lib/salud-compat";
 import { filaHerramientaTrans } from "./Transporte";
 import { filaHerramientaNoche } from "./Noche";
 import { filaHerramientaEdu } from "./Edu";
@@ -321,7 +322,7 @@ export function servicioDetalle(c: Ctx, id: string): Sec {
       : { cons: [E2("Consulta", "Consultation"), E2("GRATIS O CON PRECIO; PUEDE DESCONTARSE SI LO CONTRATA", "FREE OR PAID; CAN BE CREDITED IF HIRED")], fijo: [E2("Honorario fijo", "Flat fee"), E2("TU HONORARIO + LA TARIFA DEL GOBIERNO = EL TOTAL", "YOUR FEE + THE GOVERNMENT FEE = THE TOTAL")], hora: [E2("Por hora", "Hourly"), E2("CON LAS HORAS ESTIMADAS", "WITH THE ESTIMATED HOURS")], pct: [E2("% solo si ganas", "% only if you win"), E2("SI NO GANA, $0", "IF THEY DON'T WIN, $0")], walk: [E2("Sin cita", "Walk-in"), E2("LLEGA Y LO ATIENDEN", "COMES IN AND IS SEEN")], cotiza: [E2("Se cotiza", "Quoted"), E2("EL TOTAL POR ESCRITO EN LA CONSULTA", "THE TOTAL IN WRITING AT THE CONSULTATION")] };
     out.push({ type: "chips", k: E2("CÓMO LO COBRAS", "HOW YOU CHARGE"), help: KL[d.k]?.[1], items: Object.entries(KL).map(([k, l]) => ({ l: l[0], v: d.k === k ? "selected" : "filter", onClick: () => setF({ k }) })) });
     if (rub === "salud" && d.k === "pack") out.push({ type: "field", k: E2("CUÁNTAS SESIONES · OPCIONAL", "HOW MANY SESSIONS · OPTIONAL"), val: d.ses, im: "numeric", max: 2, ph: "6", help: d.ses ? E2(`Sale «${d.ses} SESIONES».`, `Shows “${d.ses} SESSIONS”.`) : undefined, onChange: (v) => setF({ ses: v.replace(/\D/g, "").slice(0, 2) }) });
-    if (rub === "salud" && !["free", "cotiza", "pack"].includes(d.k) && !gratis) out.push({ type: "chips", items: [[false, E2("Precio fijo para todos", "Same price for all")], [true, E2("Según tus ingresos", "Sliding scale")]].map(([v, l]) => ({ l: l as string, v: d.esc === v ? "selected" : "filter", onClick: () => setF({ esc: v as boolean }) })), help: d.esc ? E2("SALE «DESDE $X · SEGÚN TUS INGRESOS»", "SHOWS “FROM $X · SLIDING SCALE”") : undefined });
+    if (rub === "salud" && admiteEscala(d.k) && !gratis) out.push({ type: "chips", items: [[false, E2("Precio fijo para todos", "Same price for all")], [true, E2("Según tus ingresos", "Sliding scale")]].map(([v, l]) => ({ l: l as string, v: d.esc === v ? "selected" : "filter", onClick: () => setF({ esc: v as boolean }) })), help: d.esc ? E2("SALE «DESDE $X · SEGÚN TUS INGRESOS»", "SHOWS “FROM $X · SLIDING SCALE”") : undefined });
     if (rub === "pro") {
       if (d.k === "cons" && !gratis) out.push({ type: "chips", items: [[false, E2("No se descuenta", "Not credited")], [true, E2("Se descuenta si lo contrata", "Credited if hired")]].map(([v, l]) => ({ l: l as string, v: d.cred === v ? "selected" : "filter", onClick: () => setF({ cred: v as boolean }) })) });
       if (d.k === "fijo") {

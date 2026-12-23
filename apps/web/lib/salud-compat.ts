@@ -75,3 +75,6 @@ export function queLlevar(o: { tele: boolean; seguro: boolean; sinid: boolean },
   const con = o.seguro && !o.sinid ? E2(" con tu tarjeta del seguro y una identificación", " with your insurance card and an ID") : o.seguro ? E2(" con tu tarjeta del seguro", " with your insurance card") : !o.sinid ? E2(" con una identificación", " with an ID") : "";
   return E2(`Llega 15 minutos antes${con}.`, `Arrive 15 minutes early${con}.`);
 }
+
+/* «Según tus ingresos» solo vale en lo que tiene un precio propio: no en lo gratis con seguro, lo que se cotiza (ya es un «desde») ni el paquete. */
+export const admiteEscala = (k: string): boolean => k !== "free" && k !== "cotiza" && k !== "pack";

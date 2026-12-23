@@ -9,6 +9,7 @@ import { FIESTA } from "./cobro/fiesta";
 import { NOCHE } from "./cobro/noche";
 import { PRO } from "./cobro/pro";
 import { SALUD } from "./cobro/salud";
+import { admiteEscala } from "./salud-compat";
 import { TRANS } from "./cobro/trans";
 
 /* Servicios y reglas de citas (Fase 3 · 3a). Los servicios son `items` con module 'svc' (como el menú): categoría en
@@ -227,7 +228,7 @@ export function limpiarSP(rubro: RubroSP, k0: unknown, cents: number, a0: unknow
   const no = (Array.isArray(x.no) ? x.no : []).slice(0, 2).map((z) => ({ es: t((z as Bi)?.es, 90), en: t((z as Bi)?.en, 90) })).filter((z) => z.es.length >= 3);
   if (no.length) a.no = no.map((z) => ({ es: z.es, en: z.en || z.es }));
   if (rubro === "salud") {
-    if (x.esc === true && !["free", "cotiza", "pack"].includes(k)) a.esc = true;
+    if (x.esc === true && admiteEscala(k)) a.esc = true;
     if (k === "pack" && x.ses != null) { const n = Number(x.ses); if (!Number.isInteger(n) || n < 2 || n > 60) return { ok: false, es: "Las sesiones van de 2 a 60.", en: "Sessions go from 2 to 60." }; a.ses = n; }
     // «Gratis con tu seguro» lleva, si el consultorio lo dice, lo que cuesta sin seguro; «se cotiza», desde cuánto. Los dos son opcionales.
     if (k === "free" || k === "cotiza") cents = Math.max(0, cents);
