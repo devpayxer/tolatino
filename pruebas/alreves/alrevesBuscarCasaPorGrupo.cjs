@@ -9,7 +9,7 @@ const casos = [
   [G, GR, 'kinds: ["local", "oficina", "bodega", "almacen"]', 'kinds: ["local", "oficina", "bodega", "almacen", "cocina"]'],
   [G, P, ' and p.kind = any($7::text[])', ' and $7::text[] is not null'],
   [G, P, 'i.sell and ${CONTROL_OK("i")}\n        and p.kind', '${CONTROL_OK("i")}\n        and p.kind'],
-  [G, P, " and ${MAYORES_OK("p")}", ''],
+  [G, P, ' and ${MAYORES_OK("p")}', ''],
 ];
 let bien = 0, total = 0;
 const correr = (g) => {
