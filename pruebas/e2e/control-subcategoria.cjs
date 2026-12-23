@@ -157,7 +157,9 @@ const RAZON = { es: 'Lo revisa un abogado (prueba).', en: 'A lawyer reviews it (
 
     console.log('5b · Una solicitud ya hecha, en los demás motores: el negocio propone otra hora, salida o grupo');
     const motor = async (que, NEG, it, { pide, otras, propone }) => deshecho(async () => {
-      const b = await v1(`select b.category_id as cat, b.subcategory_ids[1] as sub from businesses b where b.id = $1`, [NEG]); await enciende(b.cat);
+      const b = await v1(`select b.category_id as cat, b.subcategory_ids[1] as sub from businesses b where b.id = $1`, [NEG]);
+      if (b.cat === 'NEG-NOCHE') await q(`insert into catalog_age_ready (category_id) values ('NEG-NOCHE') on conflict do nothing`); // 1100: Noche ya trae sugeridos con edad; aquí no se prueba esa puerta
+      await enciende(b.cat);
       await q(`update users set phone_verified_at = coalesce(phone_verified_at, now()), status = 'active' where id = $1`, [cliente]); await q(`update booking_policies set auto_approve = false where business_id = $1`, [NEG]);
       await q(`update items set subcategory_id = $2, created_at = now() - interval '20 days' where id = $1`, [it, b.sub]);
       const a = await pide(0); ok(a.ok && (await v1(`select status from operations where number = $1`, [a.numero])).status === 'pending', `${que}: pedida antes del control`, a);
@@ -167,7 +169,7 @@ const RAZON = { es: 'Lo revisa un abogado (prueba).', en: 'A lawyer reviews it (
     });
     const N = L('noche-reservas'), I = L('inscripciones'), V = L('visitas-inm'), T = L('viajes'), itDe = async (neg, k) => (await v1(`select id::text from items where business_id = $1 and svc_kind = $2 and removed_at is null and sell and status = 'live' order by items.id limit 1`, [neg, k])).id;
     { const NEG = 'la-terraza-night', it = await itDe(NEG, 'mesa'); let n;
-      await motor('Noche', NEG, it, { pide: async (i) => { n = n ?? (await N.bookingNoche(NEG, it, null)).noches.find((z) => z.slots.length > 2 && (z.cupo ?? 1) > 0); return N.reservarNoche(cliente, NEG, { svc: it, noche: n.fecha, llega: n.slots[i], pax: 2, pm: 'pm_sim_visa_4242', clave: randomUUID() }, 'pruebas'); },
+      await motor('Noche', NEG, it, { pide: async (i) => { n = n ?? (await N.bookingNoche(NEG, it, null)).noches.find((z) => z.slots.length > 2 && (z.cupo ?? 1) > 0); return N.reservarNoche(cliente, NEG, { svc: it, noche: n.fecha, llega: n.slots[i], pax: 2, visto: { total: 1e8, deposito: 1e8, cover: 1e8, hr: false }, pm: 'pm_sim_visa_4242', clave: randomUUID() }, 'pruebas'); },
         otras: async (num) => (await N.nochePanel(NEG, num)).slots, propone: (num, m) => N.responderMesa(NEG, num, 'otra', yo, m) }); }
     { const NEG = 'ingles-para-todos', it = await itDe(NEG, 'mes'), g = (await q(`select id::text from class_groups where item_id = $1 and status = 'open' order by class_groups.id`, [it])).rows.map((x) => x.id);
       await motor('Inscripciones', NEG, it, { pide: (i) => I.inscribirme(cliente, NEG, { svc: it, grupo: g[i], para: 'yo', clave: randomUUID() }, 'pruebas', null), otras: async (num) => (await I.inscDetalle(NEG, num, yo)).otros, propone: (num, o) => I.responderInsc(NEG, num, 'otro', yo, o.id) }); }

@@ -302,10 +302,11 @@ export async function familiaFe(c: Q, negocio: string, itemId: string, forma: un
   if (r.sub && r.sub !== "tienda" && r.sub !== "fun") return r.sub;
   const s = nombreSacro(nombre), k = kindFeDe(r.tipo, r.ov), conPrecio = forma === "pcaja" || forma === "pieza";
   if (s) return s;
-  if (r.sub) return (r.sub === "tienda" ? r.caja : r.pieza) ? r.sub : conPrecio ? null : k;
+  // Lo que era de la tienda o de la funeraria de un lugar que ya no lo es: sin precio de caja ni pieza; gratis o con donativo, sí.
+  if (r.sub) return (r.sub === "tienda" ? r.caja : r.pieza) ? r.sub : conPrecio ? null : r.sub === "fun" ? r.sub : k;
   if (forma === "pcaja" && r.caja) return "tienda";
   if (forma === "pieza" && r.pieza) return "fun";
-  return k === "tienda" && forma === "curso" && r.mixta ? "sacr" : k; // una tienda que además prepara sacramentos sí abre un curso
+  return k === "tienda" && (forma === "curso" || forma === "don") && r.mixta ? "sacr" : k; // una tienda que además es iglesia sí abre un curso y sí recibe una ofrenda
 }
 
 /* Los filtros de Iglesias que salen de los datos (nunca se editan a mano) y la tarjeta del buscador (apply L254–267). Cada variante

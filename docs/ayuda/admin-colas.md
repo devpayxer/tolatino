@@ -47,6 +47,9 @@ To'Latino. Versión: 13 dic 2026. Audiencia: equipo. Tema: equipo._
 | Ayuda con monto: el monto con signo menos, más de dos decimales o con letras («-5», «5.001», «abc») | «Escribe el monto en dólares: mayor que cero y con dos decimales como máximo (por ejemplo 5 o 5.25).»: no se devuelve nada y el caso sigue abierto. Sin monto (o con «0»), se resuelve sin devolver. La respuesta va hasta 500 letras: más se rechaza («Máximo 500 letras.»), no se recorta. |
 | Ayuda con monto en un pedido con viaje de DoorDash cancelado que ya cobró algo | Es **una sola devolución**, como cualquier otra: la paga To'Latino entera y el caso la lee igual (en camino, hecha o fallida, con el mismo toque para reintentar). La parte del negocio se le revierte aparte cuando la devolución quedó hecha; si Stripe no deja, el equipo de dinero recibe la alerta «reverso de transferencia» (drive-parte) y el cliente no se entera. |
 
+- **Noche · una mesa sin marcar en revisión:** el depósito sigue como está hasta que resuelvas. Si está **cobrado**, el monto que escribas vuelve al cliente y lo demás queda con el local. Si está **solo
+  retenido**, el botón es **Resolver y decidir el depósito**: eliges **vuelve al cliente** o **se cobra para el local** (nada viene marcado) y escribes la respuesta. Lo hace solo quien puede mover dinero en Transacciones, y queda en la auditoría como dinero. El mensaje final dice cuánto y a quién fue. Si algo se corta a la mitad, abre el caso otra vez y termínalo: la decisión ya está escrita y no se cambia. Cuando faltan menos de 48 horas para que la tarjeta suelte la retención (dura 7 días), el caso sube al principio de la cola.
+
 ## Preguntas frecuentes
 **¿El Admin puede quitarse una cola?** No: el Admin ve todas.
 
@@ -99,6 +102,9 @@ To'Latino. Versión: 13 dic 2026. Audiencia: equipo. Tema: equipo._
 | Help with an amount: Stripe does not answer | The refund stays on its way and the case stays open: resolve it when it finishes (with that amount or no amount). A different amount is not accepted: «This case already has a $X refund…»; if more is needed, use Transactions. |
 | Help with an amount: the amount has a minus sign, more than two decimals or letters («-5», «5.001», «abc») | «Write the amount in dollars: more than zero and at most two decimals (for example 5 or 5.25).»: nothing is refunded and the case stays open. With no amount (or «0»), it is resolved without a refund. The reply goes up to 500 characters: longer is rejected («Maximum 500 letters.»), not cut. |
 | Help with an amount on an order whose DoorDash trip was cancelled after charging something | It is **one single refund**, like any other: To'Latino pays all of it and the case reads it the same way (on its way, done or failed, with the same tap to retry). The business's share is reversed separately once the refund is done; if Stripe refuses, the money team gets the "transfer reversal" alert (drive-parte) and the customer is not affected. |
+
+- **Nightlife · an unmarked table under review:** the deposit stays as it is until you resolve it. If it was **charged**, the amount you enter goes back to the customer and the rest stays with the venue. If it is **only
+  on hold**, the button is **Resolve and decide the deposit**: you choose **back to the customer** or **charged for the venue** (nothing is preselected) and write the reply. Only someone who can move money in Transactions can do it, and it stays in the audit log as money. The final message says how much and to whom. If something is cut off halfway, open the case again and finish it: the decision is already written and does not change. When less than 48 hours are left before the card releases the hold (it lasts 7 days), the case moves to the top of the queue.
 
 ### FAQ
 **Can the Admin remove a queue from themselves?** No: the Admin sees all of them.

@@ -156,7 +156,7 @@ type FSvc = { /* 0536 · el dueño lo marcó «Gratis» */ gratis: boolean; k: s
   // Transporte (4w): salidas, de dónde sale, a dónde va, cuánto dura, asientos o personas, precio de niño, espera.
   tsal: number[]; tfrom: string; tto: string; tdmin: number; tpax: number; tchild: string; twait: number;
   // Noche (4na): lista hasta, personas, cuántas mesas, por hora, depósito y noches en que vale.
-  nuntil: number; npax: number; ntables: number; nhr: boolean; ndep: string; ndows: number[]; nev: string;
+  nuntil: number; npax: number; ntables: number; nhr: boolean; ncov: boolean | null; ndep: string; ndows: number[]; nev: string;
   // Educación (4ea): semanas y horas del curso, matrícula, plan, certificado (oficial o constancia), primera clase gratis y lo que va aparte.
   esem: number; ehrs: string; edep: string; eplan: number; ecert: string; ecertBy: string; eof: boolean; eg1: boolean; eno: string; elvl: boolean; eteam: boolean;
   // Iglesias (4ia): cuándo y cuánto dura («Con cita · 1 hora»); la forma (gratis · donativo · total · curso) va en k.
@@ -172,7 +172,7 @@ export function servicioDetalle(c: Ctx, id: string): Sec {
   const rub = X.rubro, sp0 = { gratis: !!s0?.gratis, k: s0?.k ?? (rub === "salud" ? "cons" : rub === "pro" ? "cons" : rub === "fiesta" ? "pack" : rub === "trans" ? "asiento" : rub === "noche" ? "mesa" : rub === "edu" ? "curso" : rub === "ninos" ? "semana" : rub === "dep" ? "mes" : ""),
     esem: s0?.a?.sem ?? 8, ehrs: s0?.a?.horas ? String(s0.a.horas) : "", edep: s0?.a?.dep ? String(s0.a.dep / 100) : "", eplan: s0?.a?.plan_n ?? 0, ecert: s0?.a?.cert?.es ?? "", ecertBy: s0?.a?.certBy?.es ?? "", eof: !!s0?.a?.oficial,
     eg1: !!s0?.a?.g1, eteam: s0?.a?.team ?? true, fdur: s0?.a?.dur?.es ?? "", eno: (s0?.a?.no ?? []).map((z) => z.es).join("\n"), elvl: !!s0?.a?.lvl,
-    nuntil: s0?.a?.until ?? 660, npax: s0?.a?.pax ?? 6, ntables: s0?.a?.tables ?? 1, nhr: !!s0?.a?.hr, ndep: s0?.a?.dep ? String(s0.a.dep / 100) : "", ndows: s0?.a?.dows ?? [], nev: s0?.a?.event_id ?? "",
+    nuntil: s0?.a?.until ?? 660, npax: s0?.a?.pax ?? 6, ntables: s0?.a?.tables ?? 1, nhr: !!s0?.a?.hr, ncov: s0?.a?.cov ?? null, ndep: s0?.a?.dep ? String(s0.a.dep / 100) : "", ndows: s0?.a?.dows ?? [], nev: s0?.a?.event_id ?? "",
     tsal: s0?.a?.sal ?? [], tfrom: s0?.a?.from?.es ?? "", tto: s0?.a?.to?.es ?? "", tdmin: s0?.a?.dmin ?? 120, tpax: s0?.a?.pax ?? (s0?.k === "priv" ? 4 : 14), tchild: s0?.a?.child ? String(s0.a.child / 100) : "", twait: s0?.a?.wait ?? 0,
     fh: s0?.a?.h ?? 4, fcap: s0?.a?.cap ? String(s0.a.cap) : "", fmont: !!s0?.a?.mont, finc: (s0?.a?.inc ?? []).map((z) => z.es).join("\n"), fu: s0?.a?.u?.es ?? "", fper: s0?.a?.per ? String(s0.a.per) : "", fmin: s0?.a?.min ?? 1, esc: !!s0?.a?.esc, gov: s0?.a?.gov ? String(s0.a.gov / 100) : "", cred: !!s0?.a?.cred, rem: !!s0?.a?.rem, hrs: s0?.a?.hrs ?? "", mes: !!s0?.a?.mes,
     unit: s0?.a?.unit ?? "caso", no: s0?.a?.no?.[0]?.es ?? "", noEn: s0?.a?.no?.[0]?.en ?? "" };
@@ -268,6 +268,7 @@ export function servicioDetalle(c: Ctx, id: string): Sec {
       if (d.k === "mesa" && !gratis) out.push({ type: "chips", items: [[false, E2("Por noche", "Per night")], [true, E2("Por hora (billar)", "Hourly (pool)")]].map(([v, l]) => ({ l: l as string, v: d.nhr === v ? "selected" : "filter", onClick: () => setF({ nhr: v as boolean }) })) });
       out.push({ type: "step", t: E2("Personas", "People"), s: E2("Hasta cuántas caben en la mesa.", "How many fit at the table."), v: String(d.npax), onM: () => setF({ npax: Math.max(1, d.npax - 1) }), onP: () => setF({ npax: Math.min(50, d.npax + 1) }) });
       out.push({ type: "step", t: E2("Cuántas mesas así tienes", "How many of these tables"), s: E2("Con esto la app no promete una mesa que no hay.", "So the app never promises a table you do not have."), v: String(d.ntables), onM: () => setF({ ntables: Math.max(1, d.ntables - 1) }), onP: () => setF({ ntables: Math.min(50, d.ntables + 1) }) });
+      if (!gratis) out.push({ type: "chips", k: E2("EL COVER DE ESA NOCHE", "THAT NIGHT'S COVER"), items: [[false, E2("Va aparte", "Is separate")], [true, E2("Va incluido", "Is included")], [null, E2("No lo digo", "Not stated")]].map(([v, l]) => ({ l: l as string, v: d.ncov === v ? "selected" : "filter", onClick: () => setF({ ncov: v as boolean | null }) })) });
       if (!gratis) out.push({ type: "field", k: E2("DEPÓSITO · OPCIONAL", "DEPOSIT · OPTIONAL"), val: d.ndep, pre: "$", im: "numeric", max: 3, ph: "0", help: E2("Se descuenta de su cuenta en el local. Sin depósito, no se pide tarjeta.", "It comes off their bill at the venue. With no deposit, no card is asked."), onChange: (v) => setF({ ndep: v.replace(/\D/g, "").slice(0, 3) }) });
     }
     if (d.k === "vip" || d.k === "mesa" || d.k === "fecha") out.push({ type: "field", k: E2("LO QUE INCLUYE · UNO POR LÍNEA · OPCIONAL", "WHAT IS INCLUDED · ONE PER LINE · OPTIONAL"), val: d.finc, area: true, rows: 3, max: 360, ph: E2("Mesero propio\nMezcladores", "Own server\nMixers"),
@@ -417,7 +418,7 @@ export function servicioDetalle(c: Ctx, id: string): Sec {
       : (rub === "edu" || rub === "ninos" || rub === "dep") && !ex ? { k: x.k, a: { team: rub === "dep" ? x.eteam : undefined, sem: x.esem, horas: parseInt(x.ehrs) || undefined, dep: Math.round((parseFloat(x.edep) || 0) * 100), plan_n: x.eplan, g1: x.eg1, lvl: x.elvl,
         cert: x.ecert.trim() ? { es: x.ecert.trim(), en: x.ecert.trim() } : undefined, certBy: x.ecertBy.trim() ? { es: x.ecertBy.trim(), en: x.ecertBy.trim() } : undefined, oficial: x.eof,
         inc: x.finc.split("\n").map((z) => z.trim()).filter(Boolean).slice(0, 8).map((z) => ({ es: z, en: z })), no: x.eno.split("\n").map((z) => z.trim()).filter(Boolean).slice(0, 6).map((z) => ({ es: z, en: z })) } }
-      : rub === "noche" && !ex ? { k: x.k, a: { until: x.nuntil, pax: x.npax || undefined, tables: x.ntables, hr: x.nhr, dep: Math.round((parseFloat(x.ndep) || 0) * 100), dows: x.ndows, event_id: x.nev || undefined,
+      : rub === "noche" && !ex ? { k: x.k, a: { until: x.nuntil, pax: x.npax || undefined, tables: x.ntables, hr: x.nhr, cov: x.ncov ?? undefined, dep: Math.round((parseFloat(x.ndep) || 0) * 100), dows: x.ndows, event_id: x.nev || undefined,
         inc: x.finc.split("\n").map((z) => z.trim()).filter(Boolean).slice(0, 6).map((z) => ({ es: z, en: z })) } }
       : rub === "trans" && !ex ? { k: x.k, a: { sal: x.tsal, pax: x.tpax, dmin: x.tdmin, wait: x.twait, child: Math.round((parseFloat(x.tchild) || 0) * 100) || undefined,
         from: x.tfrom.trim() ? { es: x.tfrom.trim(), en: x.tfrom.trim() } : undefined, to: x.tto.trim() ? { es: x.tto.trim(), en: x.tto.trim() } : undefined,

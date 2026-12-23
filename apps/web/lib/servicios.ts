@@ -39,7 +39,7 @@ export type AttrsSP = { esc?: boolean; gov?: number; cred?: boolean; rem?: boole
   sal?: number[]; from?: Bi; to?: Bi; dmin?: number; pax?: number; child?: number; wait?: number;
   // Noche (4na · neg-noche-listing.js): lista hasta (min desde las 12 PM), cuántas mesas de ese tipo hay, por hora (billar),
   // noches en que vale (0 = domingo; vacío = todas las que abre) y el depósito de la mesa (también en items.deposit_cents).
-  until?: number; tables?: number; hr?: boolean; dows?: number[]; dep?: number;
+  until?: number; tables?: number; hr?: boolean; cov?: boolean; dows?: number[]; dep?: number;
   // 6b · Noche especial (k evento): el evento de To'Latino al que lleva (la página del evento; sale solo si el evento está en vivo).
   event_id?: string;
   // Inscripciones (4ea · neg-edu-listing.js): semanas y horas del curso, el certificado y quién lo da (oficial o constancia de la
@@ -67,7 +67,7 @@ export function limpiarFe(forma0: unknown, cents: number, a0: unknown, funeraria
   const bi = (v: unknown, m: number): Bi | null => { const es = t((v as Bi)?.es, m); return es.length >= 2 ? { es, en: t((v as Bi)?.en, m) || es } : null; };
   const lista = (v: unknown, max: number, m: number) => (Array.isArray(v) ? v : []).slice(0, max).map((z) => bi(z, m)).filter((z): z is Bi => !!z);
   if (forma === "pcaja" || forma === "pieza") {
-    if (familia === "sacr" || familia === "ayuda") return { ok: false, es: "Un sacramento o una ayuda no lleva precio. Ponlo con «Donativo sugerido» o «Gratis».", en: "A sacrament or community help has no price. Set it as “Suggested donation” or “Free”." };
+    if (familia === "sacr" || familia === "ayuda") return { ok: false, es: "Un sacramento o una ayuda no lleva precio. Ponlo con «Donativo sugerido» o «Gratis». Si es un producto, agrégalo con su nombre: «Vela de bautizo».", en: "A sacrament or community help has no price. Set it as “Suggested donation” or “Free”. If it is a product, add it by its name: “Baptism candle”." };
     if (familia !== undefined && familia !== FAMILIA_DE_FORMA[forma]) return forma === "pcaja" ? { ok: false, es: "El precio de caja es de las tiendas religiosas y botánicas. Aquí es gratis o con donativo sugerido.", en: "Register price is for religious goods stores and botánicas. Here it is free or a suggested donation." }
       : { ok: false, es: "Las piezas sueltas son de las funerarias.", en: "Single items are for funeral homes." };
     if (forma === "pcaja" && funeraria && familia === undefined) return { ok: false, es: "Una funeraria usa piezas sueltas.", en: "A funeral home uses single items." };
@@ -161,6 +161,7 @@ export function limpiarNoche(k0: unknown, cents: number, a0: unknown): { ok: tru
     a.pax = pax;
     a.tables = n(x.tables, 1, 50) ?? 1;
     if (k === "mesa" && x.hr === true) { if (cents <= 0) return { ok: false, es: "Ponle el precio por hora.", en: "Set the hourly price." }; a.hr = true; }
+    if (typeof x.cov === "boolean") a.cov = x.cov; // No-1 · el cover va dentro del mínimo o del precio por hora (sí) o aparte (no); sin contestar no se guarda y no se dice nada
     const dep = n(x.dep, 0, 50000);
     if (dep == null || dep % 100) return { ok: false, es: "El depósito va en dólares enteros, hasta $500.", en: "The deposit goes in whole dollars, up to $500." };
     if (dep && !a.hr && cents > 0 && dep > cents) return { ok: false, es: "El depósito no puede ser más que el mínimo: se descuenta de la cuenta.", en: "The deposit can't be more than the minimum: it comes off the bill." };
@@ -334,7 +335,7 @@ export async function serviciosPanel(negocio: string): Promise<SvcPanel> {
     // Venta de Autos (4ic): los vehículos viven en vehicle_listings (no salen en Servicios) y «Inventario del lote».
     autos: x.cat === "NEG-DEALER" ? await (await import("./autos")).herramientaAutos(negocio) : null, model: x.model, rent: x.rent, comm: x.comm, secciones: S.rows,
     // Ig-2 · Lo que una tienda guardó como donativo se abre como precio de caja, igual que en su página; queda así cuando lo guarda.
-    servicios: I.rows.map(({ tipo, ...s }) => ({ ...s, ...(fe && cajaAlLeer(fe.kind, { k: s.k, fe: s.a?.fe, cents: s.cents, tipo, name: s.name }) ? { k: "fijo", a: { ...s.a, fe: "pcaja" as const } } : {}), hacen: H.rows.filter((h) => h.item === s.id).map((h) => ({ id: h.member, cents: h.cents })) })),
+    servicios: I.rows.map(({ tipo, ...s }) => ({ ...s, ...(fe && cajaAlLeer(fe, { k: s.k, fe: s.a?.fe, cents: s.cents, tipo, name: s.name }) ? { k: "fijo", a: { ...s.a, fe: "pcaja" as const } } : {}), hacen: H.rows.filter((h) => h.item === s.id).map((h) => ({ id: h.member, cents: h.cents })) })),
     gente: G.rows, pol: P.rows[0] ?? POL_DEF, on: (x.mods ?? []).includes("citas"),
     // 6b · Noche especial: los eventos del negocio a los que puede llevar (la página pública sale solo si están en vivo).
     eventos: x.cat === "NEG-NOCHE" ? (await db().query<{ id: string; t: Bi; dia: string; vivo: boolean }>(

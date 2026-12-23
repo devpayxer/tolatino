@@ -1,22 +1,25 @@
 import "server-only";
+import { soloLectura } from "./vista-equipo";
 import { VE_LA_CASA } from "./lugar-pedido";
 import { CONTROL_OK, CON_PRECIO_CATALOGO, DE_LA_OPERACION } from "./visible-publico";
 import { diasEspeciales, rangosDia } from "./dias-especiales";
 import { sinParte, textoParte, textoParteFuera } from "./partes-vivas";
+import { COLA_AYUDA_SQL } from "./colas";
 import { cfgSql, valor } from "./config";
 import { randomInt } from "node:crypto";
 import type { Pool, PoolClient } from "pg";
 import { vigilarNoche } from "./noche-vigilar";
-import { cobrarOperacion, comision, devolucionesDe, devolverAlCancelar, registrarRetencion, soltarRetencion, soltarSuelta, SWEEP, type Retenida } from "./cobros";
+import { cobrarOperacion, comision, devolucionesDe, devolverAlCancelar, registrarRetencion, soltarOtroMonto, soltarRetencion, soltarSuelta, SWEEP, type Retenida } from "./cobros";
 import { contar, dineroAlCancelar, dineroAlCancelarCliente, dineroAlNegocio, pideSoltarSi, sinDevoluciones, soltadaO, vistaSoltada, type DevCuenta, type SoltadaVista } from "./devolucion-cancelar";
 import { db, tx } from "./db";
 import { hayAcceso, ponerAcceso, qAcceso, txAcceso, type Acceso } from "./acceso-db";
 import { herramientaNoche, NOCHE_SQL } from "./noche";
-import { diaNoche, hNoche, mesaGratisL, usdN, type Bi } from "./noche-comun";
+import { corteAlConfirmar, coverAl, coverDeL, coverSube, decidirDuda, diaNoche, hNoche, mesaPuertaL, montosNoche, pierdeAlCancelar, usdN, type Bi, type CoverDe, type FinClaro, type FinDuda, type HerrNoche, type MesaCuenta, type VistoNoche } from "./noche-comun";
 import { pasarela } from "./pagos/pasarela";
 import { bancoPide } from "./pagos/verificacion";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { precioCambio } from "./total-servicio";
+import { cargoVisto, montoVisto } from "./monto-visto";
 
 /* La lista de la noche y la mesa / VIP (Fase 4 · 4nc · fase4-noche.md §3 y §4nc · neg-noche-flow.js).
    - Una lista o una mesa es una operación `night` (N-7101…). La noche es la fecha de la tarde en que abre (corte 6 AM).
@@ -39,18 +42,22 @@ const no = (es: string, en: string, extra?: Record<string, true>) => ({ ok: fals
 /* 9n-3 · `base` = noche_corte_min de Configuración (360 = 6 PM de fábrica): el corte nunca cae a menos de 2 h antes de la llegada. Con 360 es el de siempre. */
 export const corteMin = (llegada: number, base: number) => Math.max(0, Math.min(base, llegada - 120));
 
-type Svc = { id: string; k: "lista" | "mesa" | "vip"; name: Bi; desc: Bi; cents: number; gratis: boolean; pax: number; tables: number; dep: number; hr: boolean; until: number | null; inc: Bi[]; foto: string | null; dows: number[] };
+type Svc = { id: string; k: "lista" | "mesa" | "vip"; name: Bi; desc: Bi; cents: number; gratis: boolean; pax: number; tables: number; dep: number; hr: boolean; cov: boolean | null; until: number | null; inc: Bi[]; foto: string | null; dows: number[] };
 /* C-0a · `op`: la solicitud ya hecha a la que el negocio le propone un cambio; su artículo se lee aunque hoy su control no lo deje salir (DE_LA_OPERACION). */
-async function servicio(c: Q, negocio: string, id: string, op: string | null = null): Promise<Svc | null> {
-  return (await c.query<Svc>(
+/* `bloquea` (S-46) lee la fila bloqueada para confirmar una solicitud ya hecha: el local puede contestarla aunque haya dejado de ofrecerla. */
+async function servicio(c: Q, negocio: string, id: string, op: string | null = null, bloquea = false): Promise<Svc | null> {
+  const sql =
     `select i.id::text, i.svc_kind as k, i.name, ('{"es":"","en":""}'::jsonb || coalesce(i.descr, '{}')) as desc, i.price_cents as cents, coalesce((i.svc_attrs->>'pax')::int, 10) as pax,
-            greatest(1, coalesce((i.svc_attrs->>'tables')::int, 1)) as tables, case when i.is_free then 0 else coalesce(i.deposit_cents, 0) end as dep, i.is_free as gratis, coalesce((i.svc_attrs->>'hr')::boolean, false) as hr,
+            greatest(1, coalesce((i.svc_attrs->>'tables')::int, 1)) as tables, case when i.is_free then 0 else coalesce(i.deposit_cents, 0) end as dep, i.is_free as gratis, coalesce((i.svc_attrs->>'hr')::boolean, false) as hr, (i.svc_attrs->>'cov')::boolean as cov,
             (i.svc_attrs->>'until')::int as until, coalesce(i.svc_attrs->'inc', '[]'::jsonb) as inc, i.photos[1] as foto,
             coalesce((select array_agg(x::int) from jsonb_array_elements_text(coalesce(i.svc_attrs->'dows', '[]'::jsonb)) x), '{}') as dows
-       from items i where i.id = $2::bigint and i.business_id = $1 and i.module = 'svc' and i.removed_at is null and i.sell and i.status = 'live' and i.svc_kind in ('lista', 'mesa', 'vip') and (${CONTROL_OK("i")} or ${DE_LA_OPERACION("i", "$3")}) and ${CON_PRECIO_CATALOGO("i")}`, [negocio, id, op])).rows[0] ?? null;
+       from items i where i.id = $2::bigint and i.business_id = $1 and i.module = 'svc' and i.removed_at is null and (i.sell or $4::boolean) and i.status = 'live' and i.svc_kind in ('lista', 'mesa', 'vip') and (${CONTROL_OK("i")} or ${DE_LA_OPERACION("i", "$3")}) and ${CON_PRECIO_CATALOGO("i")}`;
+  return (await c.query<Svc>(bloquea ? `${sql} for share of i` : sql, [negocio, id, op, bloquea])).rows[0] ?? null;
 }
 
 /* El local y sus 7 noches: si abre, a qué hora abre y cierra (minutos desde las 12 PM), el cover de esa noche y los minutos de ahora. */
+/* Las reservas o los servicios del local, en pausa por el equipo (modules_off): la misma pregunta al pedir y al confirmar. */
+const enPausa = (off: Record<string, unknown> | null) => !!(off?.rsv || off?.svc);
 type Ctx = { id: string; name: string; city: string; tz: string; plan: string; mods: string[]; off: Record<string, unknown>; cuenta: string | null; mes: string; address: string | null; alConfirmar: boolean;
   phone: string | null; foto: string | null; ciudad: string; hoy: string; ahoraN: number; reply: number; hold: number; listCap: number | null };
 async function contexto(c: Q, negocio: string): Promise<Ctx | null> {
@@ -101,7 +108,7 @@ async function noches(c: Q, x: Ctx, s: Svc): Promise<NocheOpcion[]> {
 /* ── La pantalla de reservar (APP-NEG-NOCHE-RESERVA): el servicio, las noches con sus horas y cupo, la edad y el depósito ── */
 export type BookingNoche = {
   negocio: { id: string; nombre: string; direccion: string | null; alConfirmar: boolean; ciudad: string; foto: string | null };
-  svc: Omit<Svc, "dows" | "tables">; noches: NocheOpcion[]; edad: 18 | 21; listaHasta: number | null; hold: number; reply: number; corte: number;
+  svc: Omit<Svc, "dows" | "tables">; noches: NocheOpcion[]; edad: 18 | 21; listaHasta: number | null; hold: number; reply: number; corte: number; ahoraN: number;
   booking: boolean; dep: number; free: boolean; mias: { numero: string; fecha: string }[];
 };
 export async function bookingNoche(negocio: string, svcId: string, userId: string | null): Promise<BookingNoche | null> {
@@ -110,18 +117,19 @@ export async function bookingNoche(negocio: string, svcId: string, userId: strin
   const s = x ? await servicio(db(), negocio, svcId) : null;
   if (!x || !s) return null;
   const h = (await herramientaNoche(negocio))!;
-  const pro = x.plan === "pro", booking = (x.mods ?? []).includes("rsv") && !x.off.rsv && !x.off.svc;
+  const pro = x.plan === "pro", booking = (x.mods ?? []).includes("rsv") && !enPausa(x.off);
   // Free (Preguntas #7): lista y mesa sin depósito ni tarjeta, tope del mes. Pro sin cuenta de cobro: sin depósito.
   const dep = s.k !== "lista" && pro && x.cuenta ? s.dep : 0;
   const mias = userId ? (await db().query<{ numero: string; fecha: string }>(
     `select number as numero, night_date::text as fecha from operations where user_id = $1 and business_id = $2 and kind = 'night' and status = any($3::text[]) and night_date >= $4::date`, [userId, negocio, VIVAS, x.hoy])).rows : [];
   const { dows: _d, tables: _t, ...svc } = s;
   return { negocio: { id: x.id, nombre: x.name, direccion: x.address, alConfirmar: x.alConfirmar, ciudad: x.ciudad, foto: x.foto }, svc, noches: await noches(db(), x, s), edad: h.edad,
-    listaHasta: h.listaHasta, hold: x.hold, reply: x.reply, corte: await valor("noche_corte_min"), booking, dep, free: !pro, mias };
+    listaHasta: h.listaHasta, hold: x.hold, reply: x.reply, corte: await valor("noche_corte_min"), ahoraN: x.ahoraN, booking, dep, free: !pro, mias };
 }
 
 /* ── Anotarse en la lista / pedir la mesa ── */
-export type NocheIn = { vistoGratis?: boolean; svc: string; noche: string; llega: number; pax: number; ocasion?: string | null; nota?: string; sms?: boolean; pm?: string | null; clave: string };
+/* `visto`: SIEMPRE lo que la pantalla enseñó (S-48). */
+export type NocheIn = { vistoGratis?: boolean; visto?: VistoNoche; svc: string; noche: string; llega: number; pax: number; ocasion?: string | null; nota?: string; sms?: boolean; pm?: string | null; clave: string };
 type Res = { ok: true; numero: string } | { ok: false; msg: Bi; precio?: true; tarjeta?: true; hora?: true; verificar?: import("./pagos/pasarela").Verificar };
 export async function reservarNoche(userId: string, negocio: string, f: NocheIn, entorno: string): Promise<Res> {
   if (!UUID.test(String(f?.clave)) || !ID.test(String(f?.svc)) || !YMD.test(String(f?.noche))) return no("Revisa tu solicitud y vuelve a intentarlo.", "Check your request and try again.");
@@ -142,8 +150,9 @@ export async function reservarNoche(userId: string, negocio: string, f: NocheIn,
     if (!x || !s) { await c.query("rollback"); return no("Eso no se pide en línea.", "That is not requested online."); }
     const cambio = precioCambio(f.vistoGratis, s);
     if (cambio) { await c.query("rollback"); return no(cambio.es, cambio.en, { precio: true }); }
-    if (!(x.mods ?? []).includes("rsv") || x.off.rsv || x.off.svc) { await c.query("rollback"); return no(`${x.name} no toma listas ni mesas en línea por ahora: llama al local.`, `${x.name} is not taking lists or tables online right now: call the venue.`); }
+    if (!(x.mods ?? []).includes("rsv") || enPausa(x.off)) { await c.query("rollback"); return no(`${x.name} no toma listas ni mesas en línea por ahora: llama al local.`, `${x.name} is not taking lists or tables online right now: call the venue.`); }
     const lista = s.k === "lista";
+    if (lista && (await sinVigencia(c, negocio, s.id))) { await c.query("rollback"); return no("Eso no se pide en línea.", "That is not requested online."); } // S-46
     if (!(pax >= 1 && pax <= Math.min(s.pax, lista ? 20 : 50))) { await c.query("rollback"); return no(`Hasta ${Math.min(s.pax, lista ? 20 : 50)} personas.`, `Up to ${Math.min(s.pax, lista ? 20 : 50)} people.`); }
     const N = (await noches(c, x, s)).find((n) => n.fecha === f.noche);
     if (!N || !N.abre) { await c.query("rollback"); return no("Esa noche no abre. Elige otra.", "That night it is closed. Pick another.", { hora: true }); }
@@ -165,6 +174,16 @@ export async function reservarNoche(userId: string, negocio: string, f: NocheIn,
     // Mesa: el local responde en reply_min, y nunca después de 15 min antes de la llegada.
     const h = (await herramientaNoche(negocio, c))!;
     const dep = lista || !pro || !x.cuenta ? 0 : s.dep;
+    // S-48 · Lo que la persona vio contra lo que se acaba de leer: el depósito y el total, y aparte lo de cada persona en la puerta (no siempre va en el total). Si algo subió, no se retiene nada.
+    const mesa: MesaCuenta = { gratis: s.gratis, hr: s.hr, cents: s.cents, cover: N.cover, after: N.after, llega, ...(lista || s.cov == null ? {} : { cov: s.cov }), pax };
+    const m = montosNoche(mesa, dep, lista ? { hasta: h.listaHasta } : undefined);
+    const v = montoVisto(f.visto, { total: m.total, deposito: m.deposito });
+    const w = montoVisto({ total: f.visto?.cover }, { total: m.cover }), otra = !!f.visto && f.visto.hr !== m.hr;
+    if (!v.vale) { await c.query("rollback"); const t = lista || m.hr || !dep ? puertaNueva(mesa, dep, lista ? h.listaHasta : undefined, !f.visto) : v.msg; return no(t.es, t.en, { precio: true }); }
+    if (!w.vale || otra) { await c.query("rollback"); const t = puertaNueva(mesa, dep, lista ? h.listaHasta : undefined, !f.visto); return no(t.es, t.en, { precio: true }); }
+    // Si el total solo es menor porque el local dejó de decir si el cover va aparte, el precio no bajó.
+    const soloCover = !lista && s.cov == null && f.visto!.deposito === m.deposito && f.visto!.total === montosNoche({ ...mesa, cov: false }, dep).total && f.visto!.total !== m.total;
+    const bajo = w.bajo || (v.bajo && !soloCover);
     const numero = `N-${(await c.query<{ n: string }>(`select nextval('night_seq')::text as n`)).rows[0]!.n}`;
     let ret: Awaited<ReturnType<typeof pasarela.retener>> | null = null, fee = 0;
     if (dep > 0) {
@@ -172,7 +191,11 @@ export async function reservarNoche(userId: string, negocio: string, f: NocheIn,
       if (!pm) { await c.query("rollback"); return no("Elige la tarjeta para el depósito.", "Choose the card for the deposit.", { tarjeta: true }); }
       fee = Math.min(await comision(c, "noche", dep), dep);
       const cliente = await pasarela.cliente(userId, pm).catch(() => null);
-      ret = await pasarela.retener({ centavos: dep, comision: fee, destino: x.cuenta!, pm, cliente, idem: `noche-${f.clave}-${pm.slice(-24)}`, usuario: { id: userId, negocio: x.id, ciudad: x.city }, meta: { night: numero, business_id: x.id } });
+      // S-48 · Si el depósito cambió mientras el banco verificaba, lo que verificó no se reusa: se suelta y se pide el de ahora.
+      const idem = `noche-${f.clave}-${pm.slice(-24)}`;
+      await ponerAcceso(c, { usuario: userId }); // payment_actions tiene RLS: sin declararse no se vería la retención vieja
+      if (!(await soltarOtroMonto(c, { base: idem, monto: dep, userId, negocio: x.id, ciudad: x.city, numero }))) { await c.query("rollback"); return no("Tu banco no respondió. Prueba de nuevo en un momento.", "Your bank did not respond. Try again in a moment."); }
+      ret = await pasarela.retener({ centavos: dep, comision: fee, destino: x.cuenta!, pm, cliente, idem, usuario: { id: userId, negocio: x.id, ciudad: x.city }, meta: { night: numero, business_id: x.id } });
       if (!ret.ok) { await c.query("rollback"); return no(ret.mensaje.es, ret.mensaje.en, { tarjeta: true }); }
       retenido = { pi: ret.pi, que: { es: `Reserva de noche ${numero} (se retuvo el depósito y no se guardó)`, en: `Night booking ${numero} (deposit held and not saved)` }, monto: dep, persona: userId, negocio: x.id, ciudad: x.city };
       if (ret.estado === "accion") { await c.query("rollback"); const r0 = retenido; retenido = null; return bancoPide(ret, r0); }
@@ -182,8 +205,8 @@ export async function reservarNoche(userId: string, negocio: string, f: NocheIn,
     let code = "";
     for (let k = 0; k < 50 && (!code || usados.has(code)); k++) code = String(randomInt(1000, 10000));
     // Lo de la puerta se COPIA al enviar: si el local cambia la herramienta después, lo enviado no cambia.
-    const det = { ...(s.gratis ? { gratis: true } : {}), k: s.k, item: s.id, svc: s.name, night: f.noche, arrive: llega, occ: ocasion, door_cents: lista ? s.cents : null, list_until: lista ? h.listaHasta : null,
-      cover_cents: N.cover, after: N.after, min_cents: lista || s.hr ? null : s.cents, hr: s.hr, edad: h.edad, hold: x.hold, sms: f.sms !== false, cut: lista ? null : corteMin(llega, await valor("noche_corte_min")), inc: s.inc };
+    const det = { ...(s.gratis ? { gratis: true } : {}), ...(bajo ? { bajo: true } : {}), k: s.k, item: s.id, svc: s.name, night: f.noche, arrive: llega, occ: ocasion, door_cents: lista ? s.cents : null, list_until: lista ? h.listaHasta : null,
+      cover_cents: N.cover, after: N.after, min_cents: lista || s.hr ? null : s.cents, hr: s.hr, ...(s.hr ? { hr_cents: s.cents } : {}), ...(lista || s.cov == null ? {} : { cov: s.cov }), edad: h.edad, hold: x.hold, sms: f.sms !== false, cut: lista ? null : corteMin(llega, await valor("noche_corte_min")), inc: s.inc };
     const op = (await c.query<{ id: string }>(
       `insert into operations (number, kind, city_id, business_id, user_id, status, scheduled_at, duration_min, buffer_min, customer_note, details, party_size, night_date, door_code,
                                subtotal_cents, total_cents, deposit_cents, pay_mode, respond_by, confirmed_at, free_quota_month, client_key, is_test)
@@ -210,6 +233,15 @@ export async function reservarNoche(userId: string, negocio: string, f: NocheIn,
   } finally {
     c.release();
   }
+}
+
+/* S-48 · Lo que se paga ahora, dicho como en la pantalla, cuando «el total» no lo dice (la lista, por hora, sin depósito o el cover que cambió). */
+function puertaNueva(m: MesaCuenta, dep: number, hasta?: number | null, falta = false): Bi {
+  const t = (es: boolean) => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b), k = hasta === undefined ? montosNoche(m, dep) : montosNoche(m, 0, { hasta });
+    const base = hasta === undefined ? mesaPuertaL(m, es) : m.cents ? E2(`${usdN(m.cents)} por persona`, `${usdN(m.cents)} per person`) : E2("gratis", "free");
+    const cover = hasta !== undefined ? E2(`; después, ${k.cover ? `cover ${usdN(k.cover)}` : "sin cover"}`, `; after that, ${k.cover ? `${usdN(k.cover)} cover` : "no cover"}`) : !m.gratis && m.cov === undefined && k.cover ? E2(`; el cover de esa noche es ${usdN(k.cover)} por persona`, `; that night's cover is ${usdN(k.cover)} per person`) : "";
+    return `${base}${cover}${dep ? E2(`; depósito ${usdN(dep)}`, `; ${usdN(dep)} deposit`) : ""}`; };
+  return { es: `Revisa lo que se paga antes de enviar. Ahora es: ${t(true)}. Mira que esté bien y envía otra vez.${falta ? " Si vuelve a salir, actualiza la pantalla." : ""} No se cobró nada.`, en: `Check what you pay before you send. It is now: ${t(false)}. Make sure it is right and send it again.${falta ? " If this shows up again, refresh the screen." : ""} Nothing was charged.` };
 }
 
 /* ── Datos y avisos ── */
@@ -248,6 +280,9 @@ async function avisarNeg(numero: string, tpl: string, extra: Record<string, stri
   await avisarNegocio(o.biz, tpl, { cliente: o.cliente ?? { es: "Cliente", en: "Customer" }, noche, hora: hNoche(Number(o.det.arrive)), servicio: bi(o.det.svc), personas: { es: `${o.pax} ${o.pax === 1 ? "persona" : "personas"}`, en: `${o.pax} ${o.pax === 1 ? "person" : "people"}` }, dep: "", min: "60", ...extra },
     { href: `/panel/${o.biz}/hoy?det=noche:${numero}`, ref: ["night", numero] });
 }
+/* La mesa como se copió al enviar, para las cuentas de lib/noche-comun.ts. Una por hora guarda su precio en hr_cents; las de antes no lo tienen y lo dicen (nunca «Sin mínimo»). */
+export const mesaDe = (det: Record<string, unknown>, pax: number): MesaCuenta => ({ gratis: det.gratis === true, hr: det.hr === true, cents: det.hr === true ? (det.hr_cents == null ? null : Number(det.hr_cents)) : det.min_cents == null ? null : Number(det.min_cents),
+  cover: Number(det.cover_cents ?? 0), after: (det.after as MesaCuenta["after"]) ?? null, llega: det.arrive == null ? null : Number(det.arrive), ...(typeof det.cov === "boolean" ? { cov: det.cov } : {}), pax });
 /* Lo que se paga en la puerta, como se copió al enviar (para el aviso y la pantalla). */
 export function puertaTexto(det: Record<string, unknown>, es: boolean): string {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
@@ -255,8 +290,7 @@ export function puertaTexto(det: Record<string, unknown>, es: boolean): string {
     const p = Number(det.door_cents ?? 0), u = det.list_until == null ? null : Number(det.list_until);
     return `${p ? E2(`${usdN(p)} por persona`, `${usdN(p)} per person`) : E2("Gratis", "Free")}${u != null ? E2(` antes de las ${hNoche(u)}`, ` before ${hNoche(u)}`) : ""}`;
   }
-  if (det.gratis === true) return mesaGratisL(Number(det.cover_cents ?? 0), (det.after as { min: number; cents: number } | null) ?? null, det.arrive == null ? null : Number(det.arrive), es);
-  return det.min_cents ? E2(`Mínimo ${usdN(Number(det.min_cents))} en consumo`, `${usdN(Number(det.min_cents))} minimum spend`) : E2("Sin mínimo", "No minimum");
+  return mesaPuertaL(mesaDe(det, 1), es);
 }
 export async function avisarNocheNueva(numero: string) {
   const o = await leerNocheComo({ sistema: "avisos-noche" }, "o.number = $1", [numero]);
@@ -270,21 +304,49 @@ async function ev(c: PoolClient, op: string, kind: string, actor: "user" | "memb
 type ResN = { ok: true } | { ok: false; msg: Bi };
 const lock = (c: PoolClient, o: Pick<Op, "biz" | "night" | "det">) => c.query(`select pg_advisory_xact_lock(hashtext('noche:' || $1 || ':' || $2 || ':' || $3))`, [o.biz, o.night, String(o.det.item)]);
 
+/* D4 · Lo que pasó con el depósito al confirmar, leído del cobro después de intentarlo (nunca lo que se pidió): cobrado con su monto real, retenido todavía, o que no se pudo. */
+export type CobroMesa = "cobrado" | "retenido" | "nosepudo";
+async function cobroDicho(o: Op): Promise<{ cobro?: CobroMesa; cliente: Bi; local: Bi }> {
+  const nada: Bi = { es: "", en: "" };
+  if (!(o.dep > 0)) return { cliente: nada, local: nada };
+  const p = await txAcceso({ sistema: "avisos-noche" }, async (c) => (await c.query<{ st: string; cents: number; codigo: string | null }>(
+    `select status as st, amount_cents as cents, failure_code as codigo from payments where operation_id = $1::bigint and kind = 'deposit'`, [o.id])).rows[0]);
+  if (p?.st === "captured") return { cobro: "cobrado", cliente: { es: ` Depósito de ${usdN(p.cents)} cobrado; se descuenta de tu cuenta.`, en: ` ${usdN(p.cents)} deposit charged; it comes off your bill.` },
+    local: { es: ` Se cobró su depósito de ${usdN(p.cents)}.`, en: ` Their ${usdN(p.cents)} deposit was charged.` } };
+  const { CAPTURA_TERMINAL } = await import("./cobros");
+  if (p?.st === "held" && !CAPTURA_TERMINAL.has(p.codigo ?? "")) return { cobro: "retenido", cliente: { es: ` Tu depósito de ${usdN(p.cents)} sigue retenido: todavía no se cobró.`, en: ` Your ${usdN(p.cents)} deposit is still held: it has not been charged yet.` },
+    local: { es: ` Su depósito de ${usdN(p.cents)} sigue retenido: todavía no se cobró.`, en: ` Their ${usdN(p.cents)} deposit is still held: it has not been charged yet.` } };
+  return { cobro: "nosepudo", cliente: { es: " Tu depósito no se pudo cobrar: tu mesa sigue confirmada.", en: " Your deposit could not be charged: your table is still confirmed." },
+    local: { es: " Su depósito no se pudo cobrar: la mesa sigue confirmada.", en: " Their deposit could not be charged: the table is still confirmed." } };
+}
+
+/* S-46 · El negocio y el artículo, bloqueados en este orden y antes que la reserva, y leídos otra vez: null si los dos siguen vigentes. `op` es la solicitud ya hecha (DE_LA_OPERACION). */
+async function sinVigencia(c: PoolClient, negocio: string, item: string, op: string | null = null): Promise<"negocio" | "articulo" | null> {
+  const b = (await c.query<{ off: Record<string, unknown> | null }>(`select modules_off as off from businesses where id = $1 and status = 'active' for share`, [negocio])).rows[0];
+  if (!b) return "negocio";
+  if (enPausa(b.off)) return "articulo";
+  if (!ID.test(item)) return "articulo";
+  return (await servicio(c, negocio, item, op, true)) ? null : "articulo";
+}
+
 /* ── El local responde una mesa (Panel › Hoy · detalle): Confirmar · Otra hora · No hay mesa ── */
 export type PasoMesa = "confirmar" | "otra" | "nohay";
-export async function responderMesa(negocio: string, numero: string, paso: PasoMesa, actorId: string, alt?: number): Promise<ResN & { soltada?: SoltadaVista }> {
+export async function responderMesa(negocio: string, numero: string, paso: PasoMesa, actorId: string, alt?: number): Promise<ResN & { soltada?: SoltadaVista; cobro?: CobroMesa }> {
   if (!NUM_N.test(numero)) return no("Esa reserva no existe.", "That booking does not exist.");
   await vencerNoche({ negocio, numero });
   const o0 = await leerNocheComo({ negocio }, "o.business_id = $1 and o.number = $2", [negocio, numero]);
   if (!o0 || o0.det.k === "lista") return no("Esa reserva no existe.", "That booking does not exist.");
-  let despues: (() => Promise<void>) | null = null, soltada: SoltadaVista | undefined;
+  let despues: (() => Promise<void>) | null = null, soltada: SoltadaVista | undefined, cobro: CobroMesa | undefined;
   const r = await tx(async (c): Promise<ResN> => {
     await lock(c, o0);
     await ponerAcceso(c, { negocio });
+    const falta = paso === "nohay" ? null : await sinVigencia(c, negocio, String(o0.det.item), o0.id); // S-46
     const o = await leerNoche(c, "o.business_id = $1 and o.number = $2", [negocio, numero], true);
     if (!o) return no("Esa reserva no existe.", "That booking does not exist.");
     // 9v (quinta tanda) · «se liberó» solo si ya no está retenido; si la pasarela no lo soltó todavía, se dice así.
     if (o.status !== "pending") return o.status === "expired" ? (o.pay === "held" ? no("Pasó el tiempo para responder: la solicitud venció. La retención del depósito todavía no se soltó: se sigue soltando sola.", "The time to reply passed: the request expired. The deposit hold has not come off yet: it keeps being released automatically.") : no("Pasó el tiempo para responder: la solicitud venció y se liberó el depósito.", "The time to reply passed: the request expired and the deposit was released.")) : no("Esta solicitud ya cambió. Actualiza la pantalla.", "This request already changed. Refresh the screen.");
+    if (falta === "negocio") return { ok: false, msg: textoParte("negocio", "negocio") };
+    if (falta) return no("Esta mesa no se puede confirmar ahora: no está disponible en tu página. Responde «No hay mesa» o escríbenos en Soporte.", "This table cannot be confirmed right now: it is not available on your page. Answer “No table” or write to us in Support.");
     if (paso === "nohay") {
       await c.query(`update operations set status = 'declined', answered_at = now(), respond_by = null, updated_at = now() where id = $1::bigint`, [o.id]);
       await ev(c, o.id, "night_no", "member", actorId);
@@ -312,26 +374,38 @@ export async function responderMesa(negocio: string, numero: string, paso: PasoM
       despues = async () => { await avisarCliente(numero, "noche_alt", { alt: hNoche(m), dinero: pideSoltarSi("sirve", { st: o.pay, monto: o.amount ?? o.dep }, usdN) }); };
       return { ok: true };
     }
-    await c.query(`update operations set status = 'confirmed', answered_at = now(), confirmed_at = now(), respond_by = null, updated_at = now() where id = $1::bigint`, [o.id]);
+    const cut = corteAlConfirmar(Number(o.det.cut ?? corteMin(Number(o.det.arrive), await valor("noche_corte_min"))), o.nowN, Number(o.det.arrive));
+    await c.query(`update operations set status = 'confirmed', answered_at = now(), confirmed_at = now(), respond_by = null, details = details || $2::jsonb, updated_at = now() where id = $1::bigint`, [o.id, JSON.stringify({ cut })]);
     await ev(c, o.id, "night_ok", "member", actorId);
-    despues = async () => { await cobrarOperacion(o.id); await avisarCliente(numero, "noche_ok", { dep: o.dep ? { es: ` Depósito de ${usdN(o.dep)} cobrado; se descuenta de tu cuenta.`, en: ` ${usdN(o.dep)} deposit charged; it comes off your bill.` } : "" }); };
+    despues = async () => {
+      if (o.dep) await cobrarOperacion(o.id).catch((e) => console.error("[noche] cobro al confirmar", numero, e instanceof Error ? e.message : e));
+      const x = await cobroDicho(o); cobro = x.cobro;
+      const gratis: Bi = o.dep && o.nowN < cut ? { es: ` Cancelas gratis antes de las ${hNoche(cut)} de esa noche.`, en: ` Cancel free before ${hNoche(cut)} that night.` } : { es: "", en: "" };
+      await avisarCliente(numero, "noche_ok", { dep: { es: `${x.cliente.es}${gratis.es}`, en: `${x.cliente.en}${gratis.en}` } });
+    };
     return { ok: true };
   }).catch(sinParte("negocio")); // Decisión DE
   if (r.ok && despues) await (despues as () => Promise<void>)();
-  return r.ok && soltada ? { ok: true, soltada } : r;
+  return r.ok ? { ok: true, ...(soltada ? { soltada } : {}), ...(cobro ? { cobro } : {}) } : r;
 }
+
+/* Lo que se paga con la otra hora que proponen: la pantalla lo enseña y lo manda al aceptar (S-48). */
+export type VistaAlt = VistoNoche & { m: number; puerta: Bi };
+export const vistaAlt = (det: Record<string, unknown>, pax: number, dep: number, m: number): VistaAlt => { const x: MesaCuenta = { ...mesaDe(det, pax), llega: m }; return { ...montosNoche(x, dep), m, puerta: { es: mesaPuertaL(x, true), en: mesaPuertaL(x, false) } }; };
 
 /* ── El cliente: salir de la lista / cancelar, aceptar la otra hora o «No me sirve» ── */
 export type QueNoche = "cancelar" | "aceptar" | "nogracias";
-export async function nocheCliente(userId: string, numero: string, que: QueNoche): Promise<ResN & { quedo?: boolean; soltada?: SoltadaVista }> {
+export async function nocheCliente(userId: string, numero: string, que: QueNoche, visto?: unknown): Promise<ResN & { cargo?: number; mesa?: VistaAlt; quedo?: boolean; soltada?: SoltadaVista }> {
   if (!NUM_N.test(numero)) return no("Esa reserva no existe.", "That booking does not exist.");
   await vencerNoche({ userId, numero });
   const o0 = await leerNocheComo({ usuario: userId }, "o.user_id = $1 and o.number = $2", [userId, numero]);
   if (!o0) return no("Esa reserva no existe.", "That booking does not exist.");
   let despues: (() => Promise<void>) | null = null, quedo = false, soltada: SoltadaVista | undefined;
+  let dice: { cargo?: number; mesa?: VistaAlt } = {};
   const r = await tx(async (c): Promise<ResN> => {
     await lock(c, o0);
     await ponerAcceso(c, { usuario: userId });
+    const falta = que === "aceptar" ? await sinVigencia(c, o0.biz, String(o0.det.item), o0.id) : null; // S-46
     const o = await leerNoche(c, "o.user_id = $1 and o.number = $2", [userId, numero], true);
     if (!o) return no("Esa reserva no existe.", "That booking does not exist.");
     const ya = no("Esta reserva ya cambió. Actualiza la pantalla.", "This booking already changed. Refresh the screen.");
@@ -342,6 +416,12 @@ export async function nocheCliente(userId: string, numero: string, que: QueNoche
       // El corte se mide con la hora real de esa noche (nunca la fija del prototipo, Preguntas #14).
       const conf = o.status === "confirmed", aTiempo = lista || !conf || o.nowN < Number(o.det.cut ?? 360);
       const pierde = conf && !aTiempo && o.dep > 0 && (o.pay === "captured" || o.pay === "partially_refunded");
+      // Lo que se queda es lo que queda del depósito (una devolución parcial previa ya salió: queda = lo cobrado menos lo devuelto).
+      const queda = Math.max(0, (o.amount ?? o.dep) - (o.refunded ?? 0));
+      // S-62 · La hoja mandó lo que dijo que se pierde: si ahora cuesta más, o no llegó, no se cancela nada y se enseña el costo de ahora.
+      const cargo = pierdeAlCancelar({ lista, confirmada: conf, ahora: o.nowN, corte: Number(o.det.cut ?? 360), cobrado: pierde, queda });
+      const k = cargoVisto(visto, cargo);
+      if (!k.vale) { dice = { cargo: k.cargo }; return no(k.msg.es, k.msg.en); }
       quedo = pierde;
       await c.query(`update operations set status = 'cancelled', cancelled_by = 'user', cancelled_at = now(), cancel_reason = $2, respond_by = null, details = details || $3::jsonb, updated_at = now() where id = $1::bigint`,
         [o.id, lista ? "salio" : conf ? (aTiempo ? "a_tiempo" : "tarde") : "solicitud", JSON.stringify({ perdio: pierde })]);
@@ -349,9 +429,7 @@ export async function nocheCliente(userId: string, numero: string, que: QueNoche
       await ev(c, o.id, pierde ? "night_cx_kept" : "night_cx", "user", userId, pierde ? { es: "Canceló después del corte: el depósito se queda con el local", en: "Cancelled after the cutoff: the venue keeps the deposit" } : undefined);
       // 9v (cuarta tanda) · Lo que de verdad pasó con el depósito (devolverAlCancelar: hecha · en camino · fallida, que alerta al equipo · liberada · retenida ·
       // nada; lo retenido lo suelta devolverAlCancelar), en el aviso ({dinero}); nunca «Te devolvemos» sin mirar.
-      // 9v (quinta tanda) · Al local también lo que pasó (dineroAlNegocio, {dinero} de biz_noche_cx: 0222), nunca «Se le devuelve» con lo decidido; y lo que se
-      // queda es lo que queda del depósito (una devolución parcial previa ya salió: queda = lo cobrado menos lo devuelto).
-      const queda = Math.max(0, (o.amount ?? o.dep) - (o.refunded ?? 0));
+      // 9v (quinta tanda) · Al local también lo que pasó (dineroAlNegocio, {dinero} de biz_noche_cx: 0222), nunca «Se le devuelve» con lo decidido.
       despues = async () => {
         const d = pierde ? null : await devolverAlCancelar(o, { actorId: userId, motivo: "Cancelación antes del corte", idem: `ncx-${numero}`, por: "policy" });
         soltada = vistaSoltada(d); // 26 nov (LAUNCH (2)) · la pantalla dice la retención que no se soltó o que ya estaba cobrada (notaAlSoltar)
@@ -376,16 +454,24 @@ export async function nocheCliente(userId: string, numero: string, que: QueNoche
       };
       return { ok: true };
     }
+    if (falta) return no("Esa mesa ya no se puede confirmar. Elige «No me sirve» y pide otra.", "That table can no longer be confirmed. Choose “Doesn’t work” and request another one.");
     if (o.dep > 0 && o.pay !== "held") return no("Tu depósito ya no está retenido. Elige «No me sirve» y pide la mesa otra vez.", "Your deposit is no longer held. Choose “Doesn’t work” and request the table again.");
+    // S-48 · Otra hora no cambia el depósito, pero sí puede cambiar el cover de la puerta (el de «después de»): se acepta la hora y lo que la pantalla enseñó, no otra propuesta.
+    const nueva = vistaAlt(o.det, o.pax, o.dep, p.m), f = (visto && typeof visto === "object" ? visto : {}) as Partial<VistaAlt>;
+    const v = montoVisto(f, { total: nueva.total, deposito: nueva.deposito }), w = montoVisto({ total: f.cover }, { total: nueva.cover });
+    if (!v.vale || !w.vale || f.m !== p.m) { dice = { mesa: nueva }; return no(`Revisa antes de aceptar: te proponen las ${hNoche(p.m)}. ${nueva.puerta.es}. Todavía no se confirmó nada.${visto ? "" : " Si vuelve a salir, actualiza la pantalla."}`, `Check before you accept: they propose ${hNoche(p.m)}. ${nueva.puerta.en}. Nothing has been confirmed yet.${visto ? "" : " If this shows up again, refresh the screen."}`); }
     await c.query(`update operations set status = 'confirmed', scheduled_at = ($2::date + time '12:00' + make_interval(mins => $3::int)) at time zone $4, details = details || $5::jsonb, confirmed_at = now(), respond_by = null, updated_at = now() where id = $1::bigint`,
-      [o.id, o.night, p.m, o.tz, JSON.stringify({ arrive: p.m, cut: corteMin(p.m, await valor("noche_corte_min")) })]);
+      [o.id, o.night, p.m, o.tz, JSON.stringify({ arrive: p.m, cut: corteAlConfirmar(corteMin(p.m, await valor("noche_corte_min")), o.nowN, p.m) })]);
     await c.query(`update change_proposals set status = 'accepted', answered_at = now() where id = $1`, [p.id]);
     await ev(c, o.id, "alt_accepted", "user", userId);
-    despues = async () => { await cobrarOperacion(o.id); await avisarNeg(numero, "biz_noche_alt_ok", { hora: hNoche(p.m) }); };
+    despues = async () => {
+      if (o.dep) await cobrarOperacion(o.id).catch((e) => console.error("[noche] cobro al aceptar la otra hora", numero, e instanceof Error ? e.message : e));
+      await avisarNeg(numero, "biz_noche_alt_ok_dinero", { hora: hNoche(p.m), dinero: (await cobroDicho(o)).local });
+    };
     return { ok: true };
   }).catch(sinParte("cliente")); // Decisión DE
   if (r.ok && despues) await (despues as () => Promise<void>)();
-  return r.ok ? { ok: true, quedo, ...(soltada ? { soltada } : {}) } : r;
+  return r.ok ? { ok: true, quedo, ...(soltada ? { soltada } : {}) } : { ...r, ...dice };
 }
 
 /* ── El local cancela una mesa (motivo obligatorio; devolución completa siempre) ── */
@@ -423,7 +509,8 @@ export async function cancelarNocheNegocio(negocio: string, numero: string, moti
 export type MarcaMesa = "llegaron" | "nollegaron" | "noid";
 export async function marcarNoche(negocio: string, numero: string, que: MarcaMesa | "entraron", actorId: string, n?: number): Promise<ResN> {
   if (!NUM_N.test(numero)) return no("Esa reserva no existe.", "That booking does not exist.");
-  return tx(async (c): Promise<ResN> => {
+  let despues: (() => Promise<void>) | null = null;
+  const r = await tx(async (c): Promise<ResN> => {
     await ponerAcceso(c, { negocio });
     const o = await leerNoche(c, "o.business_id = $1 and o.number = $2", [negocio, numero], true);
     if (!o || o.status !== "confirmed") return no("Esta reserva ya cambió. Actualiza la pantalla.", "This booking already changed. Refresh the screen.");
@@ -432,6 +519,7 @@ export async function marcarNoche(negocio: string, numero: string, que: MarcaMes
     if (que === "entraron") {
       const k = Math.floor(Number(n));
       if (!(k >= 0 && k <= o.pax)) return no(`Entre 0 y ${o.pax}.`, `Between 0 and ${o.pax}.`);
+      if (!lista && k === 0 && yaEntro(o)) return YA_ENTRO;
       await c.query(`update operations set details = details || $2::jsonb, updated_at = now() where id = $1::bigint`, [o.id, JSON.stringify({ in_n: k, in_at: new Date().toISOString(), in_by: actorId, ...(lista ? {} : { llego: k > 0 }) })]);
       await ev(c, o.id, "night_in", "member", actorId, { es: `Entraron ${k} de ${o.pax}`, en: `${k} of ${o.pax} got in` });
       return { ok: true };
@@ -442,14 +530,47 @@ export async function marcarNoche(negocio: string, numero: string, que: MarcaMes
       await ev(c, o.id, "night_in", "member", actorId);
       return { ok: true };
     }
-    // «No llegaron» desde los 30 min (lo que se guarda la mesa) después de su hora; «sin identificación», cuando quieras.
-    if (que === "nollegaron" && o.nowN < Number(o.det.arrive) + Number(o.det.hold ?? await valor("noche_mesa_guardada_min"))) return no(`Su mesa se guarda hasta las ${hNoche(Number(o.det.arrive) + Number(o.det.hold ?? await valor("noche_mesa_guardada_min")))}.`, `Their table is held until ${hNoche(Number(o.det.arrive) + Number(o.det.hold ?? await valor("noche_mesa_guardada_min")))}.`);
+    // Cerrar la mesa en la puerta: nunca una que ya entró, y a su hora con el reloj del servidor. «Sin identificación», desde la hora de llegada; «No llegaron»,
+    // desde que se acaba lo que se guarda la mesa. Guardián puertaASuHora.
+    if (yaEntro(o)) return YA_ENTRO;
+    const desde = desdeCuandoSeCierra(que, Number(o.det.arrive), Number(o.det.hold ?? await valor("noche_mesa_guardada_min")));
+    if (!(o.nowN >= desde)) return que === "noid" ? no(`Eso se marca desde las ${hNoche(desde)}, su hora de llegada.`, `That is marked from ${hNoche(desde)}, their arrival time.`)
+      : no(`Su mesa se guarda hasta las ${hNoche(desde)}.`, `Their table is held until ${hNoche(desde)}.`);
     await c.query(`update operations set status = 'done', status_detail = $2, done_at = now(), door_code = null, updated_at = now() where id = $1::bigint`, [o.id, que]);
     await ev(c, o.id, que === "noid" ? "night_noid" : "night_noshow", "member", actorId);
     // 4ne: «sin identificación» con depósito cuenta para la cola «Sin identificación».
     if (que === "noid" && o.dep) await vigilarNoche(c, negocio, "noid");
+    // El cliente lo sabe en el momento, con lo que pasó con su depósito y por dónde reclamar. Solo avisa la pasada que la cierra.
+    despues = async () => { await avisarCliente(numero, que === "noid" ? "noche_noid" : "noche_nollego", { dinero: await depositoAlCerrar(o) }); };
     return { ok: true };
   });
+  // La mesa ya quedó cerrada: un aviso que falla se anota, no le dice al local que no se guardó.
+  if (r.ok && despues) await (despues as () => Promise<void>)().catch((e) => console.error("[noche] aviso de la puerta", numero, e instanceof Error ? e.message : e));
+  return r;
+}
+const YA_ENTRO = no("Ya marcaste que llegaron. Si hubo un problema, usa Ayuda.", "You already marked that they arrived. If there was a problem, use Help.");
+const yaEntro = (o: Pick<Op, "det">) => o.det.llego === true || Number(o.det.in_n ?? 0) > 0;
+/* Minutos desde el mediodía de esa noche (la misma cuenta que nowN: cruza la medianoche sola). */
+export const desdeCuandoSeCierra = (que: "nollegaron" | "noid", llega: number, guarda: number) => (que === "noid" ? llega : llega + guarda);
+/* Lo que de verdad pasó con el depósito de una mesa cerrada en la puerta: lo cobrado menos lo devuelto y lo que ya va en camino de vuelta. Lo retenido no es
+   un cobro, y una retención que la pasarela ya no deja cobrar (CAPTURA_TERMINAL) ni se cobró ni se va a cobrar. */
+async function depositoAlCerrar(o: Op): Promise<Bi> {
+  if (!(o.dep > 0)) return { es: "", en: "" };
+  const p = await txAcceso({ sistema: "avisos-noche" }, async (c) => (await c.query<{ st: string; cents: number; dev: number; codigo: string | null }>(
+    `select p.status as st, p.amount_cents as cents, p.failure_code as codigo,
+            greatest(p.refunded_cents, (select coalesce(sum(d.amount_cents), 0)::int from refunds d where d.payment_id = p.id and d.status = 'done'))
+              + (select coalesce(sum(d.amount_cents), 0)::int from refunds d where d.payment_id = p.id and d.status = 'pending') as dev
+       from payments p where p.operation_id = $1::bigint and p.kind = 'deposit'`, [o.id])).rows[0]);
+  if (p?.st === "captured" || p?.st === "partially_refunded") {
+    const queda = p.cents - p.dev;
+    if (queda > 0) return { es: ` El depósito de ${usdN(queda)} se quedó con el local.`, en: ` The venue kept the ${usdN(queda)} deposit.` };
+  }
+  if (p?.st === "held") {
+    const { CAPTURA_TERMINAL } = await import("./cobros");
+    if (CAPTURA_TERMINAL.has(p.codigo ?? "")) return { es: " Tu depósito no se cobró.", en: " Your deposit was not charged." };
+    return { es: ` El depósito de ${usdN(p.cents)} sigue retenido en tu tarjeta: todavía no se cobró.`, en: ` The ${usdN(p.cents)} deposit is still held on your card: it has not been charged yet.` };
+  }
+  return { es: "", en: "" };
 }
 
 /* ── 6g · La lista y las mesas de esta noche en To'Latino Puerta (fase4-noche L79: «en la Fase 6 la absorbe la app Puerta»). Este archivo
@@ -515,33 +636,189 @@ export async function vencerNoche(f: { negocio?: string; userId?: string; numero
     await avisarCliente(v.num, "noche_alt_fin", { dev: v.dep ? soltadaO(s, { es: ` Se liberó tu depósito de ${usdN(v.dep)}.`, en: ` Your ${usdN(v.dep)} deposit was released.` }) : { es: " No se cobró nada.", en: " Nothing was charged." } });
     await avisarNeg(v.num, "biz_noche_alt_fin", { dinero: soltadaO(s, v.dep ? { es: ` Se liberó su depósito de ${usdN(v.dep)}.`, en: ` Their ${usdN(v.dep)} deposit was released.` } : { es: " No se cobró nada.", en: " Nothing was charged." }, "negocio") });
   }
-  // «Pasó la noche» (no es un botón): a las 6 AM se cierra. Lista con entrada / mesa que llegó → done; sin marcar → done «sin_marcar».
+  // «Pasó la noche» (no es un botón): a las 6 AM se cierra. Lista con entrada / mesa que llegó → done; sin marcar → done «sin_marcar»; y si esa mesa tiene un depósito
+  // de por medio, «por_aclarar»: se pregunta a los dos y nadie da el dinero por ganado (decisión 1; aclararNoche y cerrarDudas).
   const fin = (await db().query<{ num: string; uid: string }>(
     `update operations o set status = 'done', done_at = now(), door_code = null, updated_at = now(),
-            status_detail = case when coalesce((o.details->>'in_n')::int, 0) > 0 then 'entro' when o.details->>'k' = 'lista' then 'sin_entrar' else 'sin_marcar' end
+            status_detail = case when coalesce((o.details->>'in_n')::int, 0) > 0 then 'entro' when o.details->>'k' = 'lista' then 'sin_entrar' when ${CERO_SQL} then 'nollegaron' when ${DUDA_SQL} then 'por_aclarar' else 'sin_marcar' end,
+            details = case when ${DUDA_SQL} and not ${CERO_SQL} then o.details || jsonb_build_object('duda_vence', now() + make_interval(hours => ${cfgSql("noche_aclarar_h")})) else o.details end
        from cities c where c.id = o.city_id and o.kind = 'night' and o.status = 'confirmed' and o.night_date < ${NOCHE_SQL("now()", "c.timezone")}${y}
      returning o.number as num, o.user_id::text as uid`, a)).rows;
   for (const v of fin) {
     const o = await leerNocheComo({ sistema: "barrido-noche" }, "o.number = $1", [v.num]);
     if (o?.detail === "entro") await avisarCliente(v.num, "noche_done");
+    if (o?.detail === "nollegaron") await avisarCliente(v.num, "noche_nollego", { dinero: await depositoAlCerrar(o) });
+    if (o?.detail === "por_aclarar") {
+      const horas = String(await valor("noche_aclarar_h"));
+      await avisarCliente(v.num, "noche_duda", { horas });
+      await avisarNeg(v.num, "biz_noche_duda", { horas });
+    }
   }
-  return vencidas.length + sinAlt.length + fin.length;
+  return vencidas.length + sinAlt.length + fin.length + await cerrarDudas(f);
 }
 
-/* ── Si sube el cover de una noche con listas o mesas vivas: un SMS a cada una (lo enviado no cambia) ── */
-export async function avisarCoverSube(negocio: string, antes: number) {
-  const h = await herramientaNoche(negocio);
-  if (!h || !h.prox || h.prox.cuando !== "hoy" || h.prox.cover <= antes) return 0;
+/* ── La mesa con depósito que nadie marcó (D2 · decisión 1) ──
+   A las 6 AM queda «por_aclarar» y se pregunta a los dos si fue. Los dos iguales: como dicen (el depósito es del local en los dos casos, como todo «no llegó»); distintos: Ayuda, con
+   el caso abierto directo al equipo; al vencer el plazo (noche_aclarar_h), uno solo decide y, si callan los dos, vuelve al cliente. Quien cambia el estado (con la fila bloqueada)
+   es el único que avisa. La devolución va DESPUÉS de anotar «nadie_dijo», con su llave (nduda-…): si se corta a la mitad, la siguiente pasada la termina, y dos pasadas a la vez
+   son la misma devolución. */
+const DUDA_SQL = `(coalesce((o.details->>'in_n')::int, 0) = 0 and o.details->>'k' <> 'lista' and coalesce(o.deposit_cents, 0) > 0 and coalesce(o.pay_status, '') in ('held', 'captured', 'partially_refunded'))`;
+/* «Entraron 0» marcado cuando ya se podía decir «No llegaron» (pasado lo que se guarda la mesa) es que el local sí la marcó; antes de esa hora solo dice que todavía no llegaban. */
+const CERO_SQL = `coalesce(o.details->>'k' <> 'lista' and (o.details->>'in_n')::int = 0 and (o.details->>'in_at')::timestamptz >= (o.night_date + time '12:00' + make_interval(mins => (o.details->>'arrive')::int + coalesce((o.details->>'hold')::int, ${cfgSql("noche_mesa_guardada_min")}))) at time zone c.timezone, false)`;
+/* Lo que todavía tiene que decidir alguien: una Ayuda sin resolver o una disputa abierta con el banco. Con eso, el depósito no se mueve solo. */
+const PENDE_SQL = `(exists (select 1 from help_requests h where h.operation_id = $1::bigint and h.status in ('open', 'answered', 'escalated'))
+            or exists (select 1 from disputes d join payments p on p.id = d.payment_id where p.operation_id = $1::bigint and d.status in ('needs_response', 'under_review')))`;
+const dijo = (v: unknown): boolean | null => (typeof v === "boolean" ? v : null);
+async function cerrarDudas(f: { negocio?: string; userId?: string; numero?: string }): Promise<number> {
   const L = (await db().query<{ num: string }>(
-    `select o.number as num from operations o where o.business_id = $1 and o.kind = 'night' and o.status = any($2::text[]) and o.night_date = $3::date and coalesce((o.details->>'sms')::boolean, true)`,
-    [negocio, VIVAS, h.hoy])).rows;
-  for (const x of L) {
-    const o = await leerNocheComo({ negocio }, "o.number = $1", [x.num]);
-    if (o) await avisarCliente(x.num, "noche_cover", { cover: usdN(h.prox.cover), puerta: { es: `${puertaTexto(o.det, true)}.`, en: `${puertaTexto(o.det, false)}.` } });
+    `select o.number as num from operations o where o.kind = 'night' and o.status = 'done' and ((o.status_detail = 'por_aclarar' and (o.details->>'duda_vence')::timestamptz < now())
+        or (o.status_detail = 'nadie_dijo' and o.details->>'duda_dev' is null)
+        or (o.status_detail = 'en_ayuda' and exists (select 1 from help_requests h where h.operation_id = o.id and h.status = 'resolved')))
+        and ($1::text is null or o.business_id = $1) and ($2::uuid is null or o.user_id = $2) and ($3::text is null or o.number = $3) order by o.id limit 200`, [f.negocio ?? null, f.userId ?? null, f.numero ?? null])).rows;
+  // Una mesa en revisión con el depósito solo retenido: a los 7 días la tarjeta suelta la autorización (HORAS_VIVE) y ya no hay qué decidir. Sube a «alta» en la cola del equipo 48 horas antes.
+  const { HORAS_VIVE } = await import("./renovar-retencion");
+  await qAcceso({ sistema: "barrido-noche" }, `update queue_items q set priority = 'alta' from help_requests h, operations o, payments p
+      where q.subject_kind = 'help_request' and q.status = 'open' and q.priority <> 'alta' and q.subject_id = h.id::text and o.id = h.operation_id and o.kind = 'night' and o.status = 'done' and o.status_detail = 'en_ayuda'
+        and p.operation_id = o.id and p.kind = 'deposit' and p.status = 'held' and p.held_at < now() - make_interval(hours => $4::int)
+        and ($1::text is null or o.business_id = $1) and ($2::uuid is null or o.user_id = $2) and ($3::text is null or o.number = $3)`, [f.negocio ?? null, f.userId ?? null, f.numero ?? null, HORAS_VIVE - 48]);
+  let n = 0;
+  for (const v of L) {
+    try {
+      const fin = await tx(async (c): Promise<FinDuda | "resuelta" | null> => {
+        await ponerAcceso(c, { sistema: "barrido-noche" });
+        const o = await leerNoche(c, "o.number = $1", [v.num], true);
+        // El equipo ya resolvió la Ayuda (su aviso salió con ella): deja de estar «en revisión» y el depósito retenido sigue su camino (cobros › repararPagos).
+        if (o?.status === "done" && o.detail === "en_ayuda")
+          return (await c.query(`update operations set status_detail = 'resuelta', updated_at = now() where id = $1::bigint and exists (select 1 from help_requests h where h.operation_id = $1::bigint and h.status = 'resolved')`, [o.id])).rowCount ? "resuelta" : null;
+        if (o?.status !== "done" || o.detail !== "por_aclarar") return null;
+        // Con una Ayuda ya abierta o el cobro en disputa con el banco, nada se mueve solo: lo decide el equipo.
+        const x = (await c.query<{ ayuda: boolean }>(`select ${PENDE_SQL} as ayuda`, [o.id])).rows[0];
+        const fin = decidirDuda(dijo(o.det.fue_cli), dijo(o.det.fue_neg), true, !!x?.ayuda);
+        await anotarFinDuda(c, o, fin!);
+        return fin;
+      });
+      if (fin && fin !== "nadie_dijo" && fin !== "resuelta") await avisarFinDuda(v.num, fin);
+      if (fin !== null) n++;
+      if (fin === null || fin === "nadie_dijo") await devolverNadieDijo(v.num);
+    } catch (e) { console.error("[noche] por aclarar", v.num, e instanceof Error ? e.message : e); } // la que falla se intenta en la siguiente pasada; no detiene a las demás
   }
-  return L.length;
+  return n;
+}
+async function anotarFinDuda(c: PoolClient, o: Op, fin: FinDuda) {
+  await c.query(`update operations set status_detail = $2, updated_at = now() where id = $1::bigint`, [o.id, fin]);
+  if (fin !== "en_ayuda") return;
+  // El caso va directo al equipo. Si ya había una Ayuda de esta reserva (una por reserva), esa misma pasa al equipo, también si estaba contestada o resuelta; y siempre queda en su cola.
+  const h = (await c.query<{ id: string }>(
+    `insert into help_requests (number, operation_id, business_id, city_id, user_id, reason, wants, body, status, escalated_at, escalated_by)
+     select 'H-' || nextval('help_request_number_seq'), $1::bigint, $2, $3, u.id, 'otro', 'avisar', case when u.lang = 'en' then $6 else $5 end, 'escalated', now(), 'system' from users u where u.id = $4::uuid
+     on conflict (operation_id) do update set status = 'escalated', escalated_at = case when help_requests.status = 'escalated' then help_requests.escalated_at else now() end,
+       escalated_by = case when help_requests.status = 'escalated' then help_requests.escalated_by else 'system' end, resolved_at = null, closed_by = null, updated_at = now() returning id::text`,
+    [o.id, o.biz, o.city, o.uid, "Lo abrió To'Latino: la mesa quedó sin marcar y no está claro si el cliente llegó. Falta decidir de quién es el depósito.",
+      "Opened by To'Latino: the table was left unmarked and it is not clear whether the customer arrived. Whose deposit it is still has to be decided."])).rows[0]!;
+  await c.query(`insert into queue_items (queue, subject_kind, subject_id, business_id, city_id, priority) select ${COLA_AYUDA_SQL}, 'help_request', $1, $2, $3, 'normal' on conflict do nothing`, [h.id, o.biz, o.city]);
+}
+async function avisarFinDuda(numero: string, fin: FinClaro) {
+  if (fin === "en_ayuda") { await avisarCliente(numero, "noche_duda_ayuda"); await avisarNeg(numero, "biz_noche_duda_ayuda"); return; }
+  const o = await leerNocheComo({ sistema: "avisos-noche" }, "o.number = $1", [numero]);
+  if (!o) return;
+  const que: Bi = fin === "entro" ? { es: "consta que fuiste", en: "it is recorded that you went" } : { es: "consta que no llegaste", en: "it is recorded that you did not arrive" };
+  const m = await dineroDuda(o, fin === "entro");
+  await avisarCliente(numero, "noche_duda_fin", { que, dinero: m.cliente });
+  await avisarNeg(numero, "biz_noche_duda_fin", { que: fin === "entro" ? { es: "consta que llegaron", en: "it is recorded that they arrived" } : { es: "consta que no llegaron", en: "it is recorded that they did not arrive" }, dinero: m.local });
+}
+/* El depósito de la mesa ya aclarada, dicho a cada parte según el cobro: lo que queda de lo cobrado, lo que sigue retenido o que no se cobró. Al cliente que fue le va a su cuenta. */
+async function dineroDuda(o: Op, fue: boolean): Promise<{ cliente: Bi; local: Bi }> {
+  const p = await txAcceso({ sistema: "avisos-noche" }, async (c) => (await c.query<{ st: string; queda: number; codigo: string | null }>(
+    `select p.status as st, p.failure_code as codigo, p.amount_cents - greatest(p.refunded_cents, (select coalesce(sum(d.amount_cents), 0)::int from refunds d where d.payment_id = p.id and d.status = 'done'))
+              - (select coalesce(sum(d.amount_cents), 0)::int from refunds d where d.payment_id = p.id and d.status = 'pending') as queda
+       from payments p where p.operation_id = $1::bigint and p.kind = 'deposit'`, [o.id])).rows[0]);
+  const { CAPTURA_TERMINAL } = await import("./cobros"), $ = usdN(p?.queda ?? 0);
+  if ((p?.st === "captured" || p?.st === "partially_refunded") && p.queda > 0) return { cliente: fue ? { es: ` Tu depósito de ${$} va a tu cuenta en el local.`, en: ` Your ${$} deposit goes toward your bill at the venue.` } : await depositoAlCerrar(o),
+    local: fue ? { es: ` Su depósito de ${$} se cobró y va a su cuenta.`, en: ` Their ${$} deposit was charged and goes toward their bill.` } : { es: ` Su depósito de ${$} se queda contigo.`, en: ` You keep their ${$} deposit.` } };
+  if (p?.st === "held" && !CAPTURA_TERMINAL.has(p.codigo ?? "")) return { cliente: await depositoAlCerrar(o), local: { es: ` Su depósito de ${$} sigue retenido: todavía no se cobró.`, en: ` Their ${$} deposit is still held: it has not been charged yet.` } };
+  if (p?.st === "refunded" || p?.st === "partially_refunded") return { cliente: { es: " Tu depósito ya se te había devuelto.", en: " Your deposit had already been refunded." }, local: { es: " Su depósito ya se le había devuelto.", en: " Their deposit had already been refunded." } };
+  return { cliente: { es: " Tu depósito no se cobró.", en: " Your deposit was not charged." }, local: { es: " Su depósito no se cobró.", en: " Their deposit was not charged." } };
+}
+/* Lo que nadie aclaró vuelve al cliente. Cada pasada mira otra vez si alguien pidió ayuda o abrió una disputa (salvo que la devolución ya esté anotada). Solo se da por hecho, y se avisa, cuando
+   ya no queda nada retenido: lo que no se soltó se intenta en la siguiente pasada; lo que resultó cobrado se vuelve a leer y se devuelve con la misma llave. */
+async function devolverNadieDijo(numero: string) {
+  const x = { actorId: null, motivo: "Nadie marcó la mesa ni contestó a tiempo", idem: `nduda-${numero}`, por: "policy" as const };
+  const o = await tx(async (c): Promise<Op | "en_ayuda" | null> => {
+    await ponerAcceso(c, { sistema: "barrido-noche" });
+    const z = await leerNoche(c, "o.number = $1", [numero], true);
+    if (z?.detail !== "nadie_dijo" || z.det.duda_dev != null) return null;
+    const p = (await c.query<{ alto: boolean }>(`select ${PENDE_SQL} and not exists (select 1 from refunds r where split_part(r.idem_key, '~fallida-', 1) = $2) as alto`, [z.id, x.idem])).rows[0];
+    if (!p?.alto) return z;
+    await anotarFinDuda(c, z, "en_ayuda");
+    return "en_ayuda";
+  });
+  if (o === "en_ayuda") await avisarFinDuda(numero, o);
+  if (!o || o === "en_ayuda") return;
+  const alCliente = async (z: Op) => (z.pay === "released" ? { e: "liberada" as const, monto: z.amount ?? z.dep } : devolverAlCancelar(z, x));
+  let d = await alCliente(o);
+  if (d.e === "cobrada") { const y = await leerNocheComo({ sistema: "barrido-noche" }, "o.number = $1", [numero]); if (y) d = await alCliente(y); }
+  if (d.e === "retenida" || d.e === "cobrada") return;
+  // Solo la pasada que lo anota avisa.
+  const mia = (await db().query(`update operations set details = details || $2::jsonb, updated_at = now() where id = $1::bigint and details->>'duda_dev' is null`, [o.id, JSON.stringify({ duda_dev: d.e })])).rowCount;
+  if (!mia) return;
+  await avisarCliente(numero, "noche_duda_nadie", { dinero: dineroAlCancelar(d) });
+  await avisarNeg(numero, "biz_noche_duda_nadie", { dinero: dineroAlNegocio(d) });
+}
+/* «¿Fuiste?» (el cliente) y «¿Llegaron?» (el local): una respuesta cada uno, que no se cambia. */
+export async function aclararNoche(quien: { usuario: string } | { negocio: string }, numero: string, fue: boolean, actorId: string): Promise<ResN> {
+  if (!NUM_N.test(numero)) return no("Esa reserva no existe.", "That booking does not exist.");
+  if (typeof fue !== "boolean") return no("Elige sí o no.", "Choose yes or no.");
+  const cli = "usuario" in quien, yo = cli ? "fue_cli" : "fue_neg";
+  await vencerNoche(cli ? { userId: quien.usuario, numero } : { negocio: quien.negocio, numero });
+  let fin: FinDuda | null = null;
+  const r = await tx(async (c): Promise<ResN> => {
+    await ponerAcceso(c, quien);
+    const o = cli ? await leerNoche(c, "o.user_id = $1 and o.number = $2", [quien.usuario, numero], true) : await leerNoche(c, "o.business_id = $1 and o.number = $2", [quien.negocio, numero], true);
+    if (!o) return no("Esa reserva no existe.", "That booking does not exist.");
+    if (dijo(o.det[yo]) !== null) return no("Ya respondiste. Si te equivocaste, usa Ayuda.", "You already answered. If it was a mistake, use Help.");
+    if (o.status !== "done" || o.detail !== "por_aclarar") return no("Esta reserva ya se cerró. Actualiza la pantalla.", "This booking is already closed. Refresh the screen.");
+    await c.query(`update operations set details = details || $2::jsonb, updated_at = now() where id = $1::bigint`, [o.id, JSON.stringify({ [yo]: fue, [`${yo}_at`]: new Date().toISOString() })]);
+    await ev(c, o.id, cli ? "night_said" : "night_biz_said", cli ? "user" : "member", actorId, cli ? { es: fue ? "El cliente dijo que sí fue" : "El cliente dijo que no fue", en: fue ? "The customer said they went" : "The customer said they did not go" }
+      : { es: fue ? "El local dijo que llegaron" : "El local dijo que no llegaron", en: fue ? "The venue said they arrived" : "The venue said they did not arrive" });
+    fin = decidirDuda(cli ? fue : dijo(o.det.fue_cli), cli ? dijo(o.det.fue_neg) : fue, false);
+    if (fin) await anotarFinDuda(c, o, fin);
+    return { ok: true };
+  });
+  // La respuesta ya quedó guardada: un aviso que falla se anota, no dice que no se guardó.
+  if (r.ok && fin) await avisarFinDuda(numero, fin as FinClaro).catch((e) => console.error("[noche] aviso de lo aclarado", numero, e instanceof Error ? e.message : e));
+  return r;
 }
 
+/* ── Si sube el cover de una noche con listas o mesas vivas (el cover, o lo de «después de»; hoy o cualquiera de las noches que se pueden pedir): un aviso a cada una que lo
+   pidió. Lo enviado no cambia. `antes` es la herramienta de antes de guardar: se avisa de las noches que subieron con este cambio, no otra vez de las demás. ── */
+const coverDe = (h: HerrNoche, cover: number): CoverDe => ({ cover, after: h.afterMin != null && h.afterCents != null && h.afterCents > cover ? { min: h.afterMin, cents: h.afterCents } : null });
+export async function avisarCoverSube(negocio: string, antes: HerrNoche) {
+  const h = await herramientaNoche(negocio);
+  if (!h) return 0;
+  const sube = new Map<string, CoverDe>();
+  for (const n of h.noches) { const v = antes.noches.find((z) => z.fecha === n.fecha); if (v && coverSube(coverDe(antes, v.cover), coverDe(h, n.cover))) sube.set(n.fecha, coverDe(h, n.cover)); }
+  if (!sube.size) return 0;
+  const L = (await db().query<{ num: string; d: string }>(
+    `select o.number as num, o.night_date::text as d from operations o where o.business_id = $1 and o.kind = 'night' and o.status = any($2::text[]) and o.night_date = any($3::date[]) and coalesce((o.details->>'sms')::boolean, true)`,
+    [negocio, VIVAS, [...sube.keys()]])).rows;
+  let avisadas = 0;
+  for (const x of L) {
+    const o = await leerNocheComo({ negocio }, "o.number = $1", [x.num]), nuevo = sube.get(x.d)!;
+    // Con lo que copió ESTA reserva: si ya tenía ese cover o uno mayor, para ella no subió.
+    if (!o || (o.det.cover_cents != null && !coverSube({ cover: Number(o.det.cover_cents), after: (o.det.after as CoverDe["after"]) ?? null }, nuevo))) continue;
+    avisadas++;
+    // El cover que copió su reserva (la mesa ya lo dice en puertaTexto).
+    const suyo = coverAl(Number(o.det.cover_cents ?? 0), (o.det.after as CoverDe["after"]) ?? null, o.det.k === "lista" ? Number(o.det.list_until ?? 0) : Number(o.det.arrive));
+    const mas = (es: boolean) => (o.det.k !== "lista" || o.det.cover_cents == null ? "" : es ? `; después, ${suyo ? `cover ${usdN(suyo)}` : "sin cover"}` : `; after that, ${suyo ? `${usdN(suyo)} cover` : "no cover"}`);
+    await avisarCliente(x.num, "noche_cover", { cover: { es: coverDeL(nuevo, true), en: coverDeL(nuevo, false) }, puerta: { es: `${puertaTexto(o.det, true)}${mas(true)}.`, en: `${puertaTexto(o.det, false)}${mas(false)}.` } });
+  }
+  return avisadas;
+}
+
+const HORAS_DUDA = `case when o.status_detail = 'por_aclarar' then greatest(1, ceil(extract(epoch from (o.details->>'duda_vence')::timestamptz - now()) / 3600))::int end`;
+/* La línea de tiempo que ve cada parte. Mientras falta aclarar, ninguna recibe la respuesta de la otra (`oculto`: su evento), ni en los datos de la página. */
+const lineaDe = async (op: string, detalle: string | null, oculto: "night_said" | "night_biz_said") => (await db().query<{ at: string; kind: string; note: Bi | null }>(
+  `select at::text, kind, note from operation_events where operation_id = $1::bigint and ($2::text is null or kind <> $2) order by operation_events.at, id`, [op, detalle === "por_aclarar" ? oculto : null])).rows;
 /* ── Tu noche (APP-NEG-NOCHE-ESTADO) ── */
 export type NocheVista = {
   // 9v · Las devoluciones que no están hechas: en camino o que no salieron (cobros › devolucionesDe).
@@ -549,15 +826,17 @@ export type NocheVista = {
   numero: string; status: string; detalle: string | null; k: "lista" | "mesa" | "vip"; negocio: { id: string; nombre: string; telefono: string | null; direccion: string | null; alConfirmar: boolean; foto: string | null };
   svc: Bi; night: string; hoy: boolean; dow: number; llega: number; pax: number; occ: string | null; nota: string | null; code: string | null; puerta: { es: string; en: string };
   edad: number; hold: number; resp: number | null; corteBase: number; cut: number | null; nowN: number; dep: number; pago: { st: string | null; monto: number; devuelto: number; marca: string | null; l4: string | null };
-  alt: { m: number } | null; motivoNeg: string | null; perdio: boolean; inN: number | null; cover: number; gratis: boolean; resena: boolean;
+  alt: VistaAlt | null; bajo: boolean; motivoNeg: string | null; perdio: boolean; inN: number | null; cover: number; gratis: boolean; resena: boolean; mesa: MesaCuenta | null;
+  // La que nadie marcó: cuántas horas quedan para decir si fuiste y lo que ya dijiste (lo del local no se enseña hasta que se cierre).
+  duda: { horas: number; dije: boolean | null } | null;
   linea: { at: string; kind: string; note: Bi | null }[];
 };
 export async function nocheVista(userId: string, numero: string): Promise<NocheVista | null> {
   if (!NUM_N.test(numero)) return null;
   await vencerNoche({ userId, numero });
   const o = (await qAcceso<{ id: string; num: string; status: string; detail: string | null; det: Record<string, unknown>; night: string; hoy: string; nowN: number; pax: number; note: string | null; code: string | null;
-    dep: number; biz: string; nombre: string; phone: string | null; address: string | null; alConfirmar: boolean; foto: string | null; pst: string | null; amt: number | null; dev: number | null; marca: string | null; l4: string | null; resp: number | null }>({ usuario: userId },
-    `select o.id::text, o.number as num, case when o.status = 'pending' and o.respond_by is not null then greatest(1, ceil(extract(epoch from o.respond_by - now()) / 60))::int end as resp, o.status, o.status_detail as detail, o.details as det, o.night_date::text as night, ${NOCHE_SQL("now()", "c.timezone")}::text as hoy,
+    horas: number | null; dep: number; biz: string; nombre: string; phone: string | null; address: string | null; alConfirmar: boolean; foto: string | null; pst: string | null; amt: number | null; dev: number | null; marca: string | null; l4: string | null; resp: number | null }>({ usuario: userId },
+    `select o.id::text, o.number as num, case when o.status = 'pending' and o.respond_by is not null then greatest(1, ceil(extract(epoch from o.respond_by - now()) / 60))::int end as resp, ${HORAS_DUDA} as horas, o.status, o.status_detail as detail, o.details as det, o.night_date::text as night, ${NOCHE_SQL("now()", "c.timezone")}::text as hoy,
             (extract(epoch from (now() at time zone c.timezone) - (o.night_date + time '12:00')) / 60)::int as "nowN", o.party_size as pax, o.customer_note as note, o.door_code as code,
             o.deposit_cents as dep, b.id as biz, b.name as nombre, b.phone, case when b.works_from_home and not ${VE_LA_CASA("o")} then null else b.address end as address, (b.works_from_home and b.address is not null and o.status not in ('confirmed', 'done')) as "alConfirmar", (select m.url from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible' order by m.sort limit 1) as foto,
             p.status as pst, p.amount_cents as amt, p.refunded_cents as dev, p.card_brand as marca, p.card_last4 as l4
@@ -565,7 +844,7 @@ export async function nocheVista(userId: string, numero: string): Promise<NocheV
       where o.kind = 'night' and o.number = $1 and o.user_id = $2`, [numero, userId])).rows[0];
   if (!o) return null;
   const alt = o.status === "change_proposed" ? (await db().query<{ m: number }>(`select (proposed->>'m')::int as m from change_proposals where operation_id = $1::bigint and status = 'open' order by id desc limit 1`, [o.id])).rows[0] ?? null : null;
-  const L = (await db().query<{ at: string; kind: string; note: Bi | null }>(`select at::text, kind, note from operation_events where operation_id = $1::bigint order by operation_events.at, id`, [o.id])).rows;
+  const L = await lineaDe(o.id, o.detail, "night_biz_said");
   const resena = (await db().query(`select 1 from reviews where operation_id = $1::bigint and status <> 'removed' limit 1`, [o.id]).catch(() => ({ rowCount: 0 }))).rowCount! > 0;
   const d = o.det;
   return {
@@ -573,47 +852,53 @@ export async function nocheVista(userId: string, numero: string): Promise<NocheV
     svc: d.svc as Bi, night: o.night, hoy: o.night === o.hoy, dow: new Date(`${o.night}T12:00:00Z`).getUTCDay(), llega: Number(d.arrive), pax: o.pax, occ: (d.occ as string) ?? null, nota: o.note,
     // El código solo mientras la reserva está viva (y nunca antes de que el local confirme la mesa).
     code: o.status === "confirmed" ? o.code : null, puerta: { es: puertaTexto(d, true), en: puertaTexto(d, false) }, edad: Number(d.edad ?? 21), hold: Number(d.hold ?? await valor("noche_mesa_guardada_min")), resp: o.resp, corteBase: await valor("noche_corte_min"),
-    cut: d.cut == null ? null : Number(d.cut), nowN: o.nowN, dep: o.dep, pago: { st: o.pst, monto: o.amt ?? o.dep, devuelto: o.dev ?? 0, marca: o.marca, l4: o.l4 }, alt, motivoNeg: (d.motivoNeg as string) ?? null,
-    perdio: !!d.perdio, inN: d.in_n == null ? null : Number(d.in_n), cover: Number(d.cover_cents ?? 0), gratis: d.gratis === true, resena, linea: L,
+    cut: d.cut == null ? null : Number(d.cut), nowN: o.nowN, dep: o.dep, pago: { st: o.pst, monto: o.amt ?? o.dep, devuelto: o.dev ?? 0, marca: o.marca, l4: o.l4 }, alt: alt ? vistaAlt(d, o.pax, o.dep, alt.m) : null, bajo: d.bajo === true, motivoNeg: (d.motivoNeg as string) ?? null,
+    perdio: !!d.perdio, inN: d.in_n == null ? null : Number(d.in_n), cover: Number(d.cover_cents ?? 0), gratis: d.gratis === true, resena, mesa: d.k === "lista" ? null : mesaDe(d, o.pax), duda: o.detail === "por_aclarar" ? { horas: o.horas ?? 1, dije: dijo(d.fue_cli) } : null, linea: L,
     devolucion: await devolucionesDe(o.id),
   };
 }
 
 /* ── Panel: lo que espera respuesta, las mesas de esta noche y la lista de esta noche (la puerta) ── */
 export type FilaNoche = { numero: string; st: string; detalle: string | null; who: string; k: string; svc: Bi; night: string; llega: number; pax: number; occ: string | null; nota: string | null;
-  dep: number; pay: string | null; code: string | null; inN: number | null; llego: boolean; resp: number | null; cupo: number | null; nowN: number; hold: number; esHoy: boolean };
-export async function nocheHoy(negocio: string): Promise<{ esperan: FilaNoche[]; mesas: FilaNoche[]; lista: FilaNoche[]; hoy: string; nowN: number }> {
+  dep: number; pay: string | null; code: string | null; inN: number | null; llego: boolean; resp: number | null; cupo: number | null; nowN: number; hold: number; esHoy: boolean; horas: number | null; fueNeg: boolean | null };
+export async function nocheHoy(negocio: string): Promise<{ dudas: FilaNoche[]; esperan: FilaNoche[]; mesas: FilaNoche[]; lista: FilaNoche[]; hoy: string; nowN: number }> {
   await vencerNoche({ negocio });
-  const x = await contexto(db(), negocio);
-  if (!x) return { esperan: [], mesas: [], lista: [], hoy: "", nowN: 0 };
+  // Un local que no está activo no ve su noche, pero sí puede contestar por la mesa que quedó sin marcar.
+  const activo = await contexto(db(), negocio);
+  const x = activo ?? (await db().query<{ hoy: string; ahoraN: number }>(`select ${NOCHE_SQL("now()", "ci.timezone")}::text as hoy, (extract(epoch from (now() at time zone ci.timezone) - (${NOCHE_SQL("now()", "ci.timezone")} + time '12:00')) / 60)::int as "ahoraN"
+       from businesses b join cities ci on ci.id = b.city_id where b.id = $1`, [negocio])).rows[0];
+  if (!x) return { dudas: [], esperan: [], mesas: [], lista: [], hoy: "", nowN: 0 };
   const R = (await db().query<FilaNoche & { item: string; tables: number }>(
     `select /* pantalla */ o.number as numero, o.status as st, o.status_detail as detalle, coalesce(nullif(u.first_name, ''), 'Cliente') || coalesce(' ' || left(nullif(u.last_name, ''), 1) || '.', '') as who,
             o.details->>'k' as k, o.details->'svc' as svc, o.night_date::text as night, (o.details->>'arrive')::int as llega, o.party_size as pax, o.details->>'occ' as occ, o.customer_note as nota,
             o.deposit_cents as dep, o.pay_status as pay, case when o.status = 'confirmed' then o.door_code end as code, (o.details->>'in_n')::int as "inN", coalesce((o.details->>'llego')::boolean, false) as llego,
             case when o.status = 'pending' then greatest(0, ceil(extract(epoch from o.respond_by - now()) / 60))::int end as resp, o.details->>'item' as item,
-            coalesce((i.svc_attrs->>'tables')::int, 1) as tables, coalesce((o.details->>'hold')::int, ${cfgSql("noche_mesa_guardada_min")}) as hold, o.night_date = $2::date as "esHoy", $3::int as "nowN", null::int as cupo
+            coalesce((i.svc_attrs->>'tables')::int, 1) as tables, coalesce((o.details->>'hold')::int, ${cfgSql("noche_mesa_guardada_min")}) as hold, o.night_date = $2::date as "esHoy", $3::int as "nowN", null::int as cupo, ${HORAS_DUDA} as horas, (o.details->>'fue_neg')::boolean as "fueNeg"
        from operations o join users u on u.id = o.user_id left join items i on i.id = (o.details->>'item')::bigint
-      where o.business_id = $1 and o.kind = 'night' and ((o.status in ('pending', 'change_proposed') and o.night_date >= $2::date) or (o.night_date = $2::date and o.status in ('confirmed', 'done')))
-      order by o.night_date, (o.details->>'arrive')::int, o.id`, [negocio, x.hoy, x.ahoraN])).rows;
+      where o.business_id = $1 and o.kind = 'night' and ($4::boolean and ((o.status in ('pending', 'change_proposed') and o.night_date >= $2::date) or (o.night_date = $2::date and o.status in ('confirmed', 'done')))
+             or (o.status = 'done' and o.status_detail = 'por_aclarar'))
+      order by o.night_date, (o.details->>'arrive')::int, o.id`, [negocio, x.hoy, x.ahoraN, !!activo])).rows;
   // El cupo de cada mesa esa noche: las mesas de ese tipo menos TODAS las reservas vivas (esta incluida), de cualquier día de la lista.
   const C = (await db().query<{ d: string; item: string; n: number }>(
     `select night_date::text as d, details->>'item' as item, count(*)::int as n from operations where business_id = $1 and kind = 'night' and status = any($2::text[]) and night_date >= $3::date group by 1, 2`, [negocio, VIVAS, x.hoy])).rows;
   const vivas = (n: string, item: string) => C.find((z) => z.d === n && z.item === item)?.n ?? 0;
-  const F = R.map(({ item, tables, ...z }) => ({ ...z, cupo: z.k === "lista" ? null : Math.max(0, tables - vivas(z.night, item)) }));
-  return { esperan: F.filter((z) => z.st === "pending" || z.st === "change_proposed"), mesas: F.filter((z) => z.esHoy && z.k !== "lista" && (z.st === "confirmed" || z.st === "done")),
+  // La nota de la persona es para el local: en la vista del equipo no sale (como en Pedidos).
+  const F = R.map(({ item, tables, ...z }) => ({ ...z, nota: soloLectura() ? null : z.nota, cupo: z.k === "lista" ? null : Math.max(0, tables - vivas(z.night, item)) }));
+  return { dudas: F.filter((z) => z.detalle === "por_aclarar" && z.fueNeg == null), esperan: F.filter((z) => z.st === "pending" || z.st === "change_proposed"), mesas: F.filter((z) => z.esHoy && z.k !== "lista" && (z.st === "confirmed" || z.st === "done")),
     lista: F.filter((z) => z.esHoy && z.k === "lista" && (z.st === "confirmed" || z.st === "done")), hoy: x.hoy, nowN: x.ahoraN };
 }
-export type NochePanelV = FilaNoche & { slots: number[]; puerta: Bi; edad: number; motivoNeg: string | null; linea: { at: string; kind: string; note: Bi | null }[] };
+export type NochePanelV = FilaNoche & { slots: number[]; puerta: Bi; edad: number; mesa: MesaCuenta | null; motivoNeg: string | null; linea: { at: string; kind: string; note: Bi | null }[] };
 export async function nochePanel(negocio: string, numero: string): Promise<NochePanelV | null> {
   if (!NUM_N.test(numero)) return null;
   const H = await nocheHoy(negocio);
-  let f = [...H.esperan, ...H.mesas, ...H.lista].find((z) => z.numero === numero) ?? null;
+  let f = [...H.dudas, ...H.esperan, ...H.mesas, ...H.lista].find((z) => z.numero === numero) ?? null;
   const o = await leerNocheComo({ negocio }, "o.business_id = $1 and o.number = $2", [negocio, numero]);
   if (!o) return null;
   if (!f) f = { numero, st: o.status, detalle: o.detail, who: o.cliente ?? "Cliente", k: String(o.det.k), svc: o.det.svc as Bi, night: o.night, llega: Number(o.det.arrive), pax: o.pax, occ: (o.det.occ as string) ?? null,
-    nota: null, dep: o.dep, pay: o.pay, code: null, inN: o.det.in_n == null ? null : Number(o.det.in_n), llego: !!o.det.llego, resp: null, cupo: null, nowN: o.nowN, hold: Number(o.det.hold ?? await valor("noche_mesa_guardada_min")), esHoy: o.night === o.hoy };
-  const x = (await contexto(db(), negocio))!, s = await servicio(db(), negocio, String(o.det.item), o.id);
-  const slots = s && f.st === "pending" ? ((await noches(db(), x, s)).find((n) => n.fecha === o.night)?.slots ?? []).filter((m) => m !== f!.llega) : [];
-  const L = (await db().query<{ at: string; kind: string; note: Bi | null }>(`select at::text, kind, note from operation_events where operation_id = $1::bigint order by operation_events.at, id`, [o.id])).rows;
-  return { ...f, slots, puerta: { es: puertaTexto(o.det, true), en: puertaTexto(o.det, false) }, edad: Number(o.det.edad ?? 21), motivoNeg: (o.det.motivoNeg as string) ?? null, linea: L };
+    nota: null, dep: o.dep, pay: o.pay, code: null, inN: o.det.in_n == null ? null : Number(o.det.in_n), llego: !!o.det.llego, resp: null, cupo: null, nowN: o.nowN, hold: Number(o.det.hold ?? await valor("noche_mesa_guardada_min")), esHoy: o.night === o.hoy, fueNeg: dijo(o.det.fue_neg),
+    horas: o.detail === "por_aclarar" ? Math.max(1, Math.ceil((new Date(String(o.det.duda_vence)).getTime() - Date.now()) / 3600e3)) : null };
+  const x = await contexto(db(), negocio), s = await servicio(db(), negocio, String(o.det.item), o.id);
+  const slots = x && s && f.st === "pending" ? ((await noches(db(), x, s)).find((n) => n.fecha === o.night)?.slots ?? []).filter((m) => m !== f!.llega) : [];
+  const L = await lineaDe(o.id, o.detail, "night_said");
+  return { ...f, slots, puerta: { es: puertaTexto(o.det, true), en: puertaTexto(o.det, false) }, edad: Number(o.det.edad ?? 21), mesa: o.det.k === "lista" ? null : mesaDe(o.det, o.pax), motivoNeg: (o.det.motivoNeg as string) ?? null, linea: L };
 }
