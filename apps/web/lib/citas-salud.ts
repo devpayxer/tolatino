@@ -1,4 +1,5 @@
 import "server-only";
+import { preguntaMotivo, preguntaSeguro, tipoSalud } from "./salud-tipo";
 import { CONTROL_OK, CON_PRECIO_CATALOGO } from "./visible-publico";
 import { textoParteFuera } from "./partes-vivas";
 import { cifrar } from "./cifrado";
@@ -25,9 +26,9 @@ export { filtroHoy };
 export const MOTIVOS = ["nuevo", "seguimiento", "receta", "papeles", "chequeo"] as const;
 
 async function servicio(c: Q, negocio: string, id: string) {
-  return (await c.query<{ id: string; name: Bi; k: string; cents: number; dur: number; esc: boolean; ses: number | null; seg: string[]; gratis: boolean; who: string[] }>(
+  return (await c.query<{ id: string; name: Bi; k: string; cents: number; dur: number; esc: boolean; ses: number | null; seg: string[]; gratis: boolean; who: string[]; subs: string[] | null }>(
     `select i.id::text, i.name, coalesce(i.svc_kind, 'cons') as k, i.price_cents as cents, coalesce(i.duration_min, 30) as dur, coalesce((i.svc_attrs->>'esc')::boolean, false) as esc, (i.svc_attrs->>'ses')::int as ses, coalesce(array(select jsonb_array_elements_text(i.svc_attrs->'seg')), '{}') as seg, i.is_free as gratis,
-            coalesce((select array_agg(s.member_id::text) from staff_services s where s.item_id = i.id), '{}') as who
+            coalesce((select array_agg(s.member_id::text) from staff_services s where s.item_id = i.id), '{}') as who, (select b.subcategory_ids from businesses b where b.id = i.business_id) as subs
        from items i where i.id = $1::bigint and i.business_id = $2 and i.module = 'svc' and i.removed_at is null and i.sell and i.status = 'live' and not i.is_extra and ${CONTROL_OK("i")} and ${CON_PRECIO_CATALOGO("i")}`, [id, negocio])).rows[0] ?? null;
 }
 async function licenciados(c: Q, negocio: string) {
@@ -71,9 +72,9 @@ const no = (es: string, en: string, extra?: { hora?: true; precio?: true; seguro
 
 export async function enviarCitaSalud(userId: string, negocio: string, f: CitaSaludIn, entorno: string): Promise<Res> {
   if (!UUID.test(String(f?.clave)) || !ID.test(String(f?.svc)) || !(f?.con === "any" || UUID.test(String(f?.con)))) return no("Revisa tu cita y vuelve a intentarlo.", "Check your visit and try again.");
-  const para = ["yo", "hijo", "otro"].includes(String(f.para)) ? String(f.para) : null;
+  let para = ["yo", "hijo", "otro", "mascota"].includes(String(f.para)) ? String(f.para) : null;
   if (!para) return no("Elige para quién es.", "Choose who it is for.");
-  const why = f.why == null || f.why === "" ? null : (MOTIVOS as readonly string[]).includes(String(f.why)) ? String(f.why) : null;
+  let why = f.why == null || f.why === "" ? null : (MOTIVOS as readonly string[]).includes(String(f.why)) ? String(f.why) : null;
   const nota = String(f.nota ?? "").replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").trim().slice(0, 300);
   if (/(\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}/.test(nota)) return no("Por seguridad, sin teléfonos en la nota.", "For safety, no phone numbers in the note.");
   const m = Math.floor(Number(f.m)), i = Math.floor(Number(f.i));
@@ -89,6 +90,10 @@ export async function enviarCitaSalud(userId: string, negocio: string, f: CitaSa
     const P = await preparar(c, negocio, f.svc, f.con);
     if (!P) { await c.query("rollback"); return no("Ese servicio no se reserva en línea.", "That service is not booked online."); }
     const { x, s } = P;
+    // DO-2 · Qué se pregunta lo decide el tipo del negocio, no la pantalla: el motivo es de consultorio, y en el veterinario no hay seguro de salud ni «para quién».
+    const tipo = tipoSalud(s.subs), conSeguro = preguntaSeguro(tipo);
+    if (!preguntaMotivo(tipo)) why = null;
+    if (conSeguro === (para === "mascota")) { if (conSeguro) { await c.query("rollback"); return no("Elige para quién es.", "Choose who it is for."); } para = "mascota"; }
     const cambio = precioCambio(f.vistoGratis, s);
     if (cambio) { await c.query("rollback"); return no(cambio.es, cambio.en, { precio: true }); }
     if (!x.mods.includes("citas") || x.off.citas || x.off.svc) { await c.query("rollback"); return no(`${x.name} no toma citas en línea por ahora: llama al consultorio.`, `${x.name} is not taking online visits right now: call the clinic.`); }
@@ -100,13 +105,13 @@ export async function enviarCitaSalud(userId: string, negocio: string, f: CitaSa
     }
     // Tu seguro: uno guardado en tu cuenta o «No tengo seguro». El servidor decide si lo aceptan.
     let seg: (SeguroRef & { last4: string | null }) | null = null;
-    if (f.seg === "none") seg = { kind: "none", insurer: null, plan: null, last4: null };
+    if (!conSeguro || f.seg === "none") seg = { kind: "none", insurer: null, plan: null, last4: null };
     else if (UUID.test(String(f.seg))) seg = (await c.query<SeguroRef & { last4: string | null }>(`select kind, insurer, plan, state as st, member_last4 as last4 from user_insurances where id = $1::uuid and user_id = $2 and removed_at is null`, [f.seg, userId])).rows[0] ?? null;
     if (!seg) { await c.query("rollback"); return no("Agrega tu seguro o elige «No tengo seguro».", "Add your insurance or choose “No insurance”."); }
     const cat = (await c.query<CatSeguro>(`select key, kind, name, plans from insurers where state = $1`, [H.st])).rows;
-    const cl: Clinica = { st: H.st, ins: H.ins, sin: H.sin, cash: H.cash, escala: H.escala };
-    const it = { k: s.k, cents: s.cents, esc: s.esc, ses: s.ses, seg: s.seg, gratis: s.gratis }, acc = aceptan(cl, seg);
-    if (!acc && !H.sin) { await c.query("rollback"); return seg.kind === "none" ? no(`${x.name} no atiende sin seguro.`, `${x.name} does not see uninsured patients.`, { seguro: true }) : no(`${x.name} no acepta tu seguro y no atiende sin seguro. Elige otro seguro u otro consultorio.`, `${x.name} does not take your insurance and does not see uninsured patients. Choose another insurance or another clinic.`, { seguro: true }); }
+    const cl: Clinica = { st: H.st, ins: H.ins, sin: H.sin || !conSeguro, cash: H.cash, escala: H.escala };
+    const it = { k: s.k, cents: s.cents, esc: s.esc, ses: s.ses, seg: s.seg, gratis: s.gratis, mascota: !conSeguro }, acc = aceptan(cl, seg);
+    if (!acc && !cl.sin) { await c.query("rollback"); return seg.kind === "none" ? no(`${x.name} no atiende sin seguro.`, `${x.name} does not see uninsured patients.`, { seguro: true }) : no(`${x.name} no acepta tu seguro y no atiende sin seguro. Elige otro seguro u otro consultorio.`, `${x.name} does not take your insurance and does not see uninsured patients. Choose another insurance or another clinic.`, { seguro: true }); }
     const pagoSin = !acc && seg.kind !== "none" && !s.gratis; // lo gratis no tiene precio que elegir
     if (pagoSin && f.pagoSin !== true) { await c.query("rollback"); return no(`${x.name} no acepta tu seguro. Elige pagar el precio sin seguro u otro consultorio.`, `${x.name} does not take your insurance. Choose to pay the uninsured price or another clinic.`, { seguro: true }); }
     const P0 = precioSalud(it, cl, seg, true), P1 = precioSalud(it, cl, seg, false);
@@ -122,7 +127,7 @@ export async function enviarCitaSalud(userId: string, negocio: string, f: CitaSa
     const auto = x.pol.auto && !acc, ymd = fecha(x.hoy, i);
     const numero = `C-${(await c.query<{ n: string }>(`select nextval('operations_appt_seq')::text as n`)).rows[0]!.n}`;
     const det = {
-      ...(s.gratis ? { gratis: true } : {}), ...(esDesde(it) ? { esc: true } : {}), rubro: "salud", svc: s.name, svcId: s.id, k: s.k, tele: s.k === "tele", para, sms: f.sms !== false, cualquiera: f.con === "any",
+      ...(s.gratis ? { gratis: true } : {}), ...(esDesde(it) ? { esc: true } : {}), rubro: "salud", svc: s.name, svcId: s.id, k: s.k, tele: s.k === "tele", para, ...(tipo !== "consulta" ? { tipo } : {}), sms: f.sms !== false, cualquiera: f.con === "any",
       seguro: { kind: seg.kind, insurer: seg.insurer, plan: seg.plan, last4: seg.last4, acepta: acc, ...(pagoSin ? { pagoSin: true } : {}), nombre: { es: nombreSeguro(seg, cat, true, H.st), en: nombreSeguro(seg, cat, false, H.st) } },
       precio: { es: `${P0.l}${P0.s ? ` · ${P0.s}` : ""}`, en: `${P1.l}${P1.s ? ` · ${P1.s}` : ""}` }, precioSin: { es: frase(true), en: frase(false) }, sinSeg, sinid: H.sinid,
     };

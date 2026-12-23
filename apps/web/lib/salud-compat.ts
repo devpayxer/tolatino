@@ -10,7 +10,7 @@ export type Bi = { es: string; en: string };
 export type SeguroRef = { kind: "medicaid" | "medicare" | "chip" | "priv" | "none"; insurer: string | null; plan: string | null; st?: string | null };
 export type CatSeguro = { key: string; kind: "pub" | "priv"; name: Bi; plans: { key: string; name: Bi; hidden?: boolean }[] };
 export type Clinica = { st?: string | null; ins: string[]; sin: boolean; cash: number | null; escala: boolean };
-export type SvcSalud = { k: string; cents: number; esc: boolean; gratis?: boolean; ses?: number | null; seg?: string[] };
+export type SvcSalud = { k: string; cents: number; esc: boolean; gratis?: boolean; ses?: number | null; seg?: string[]; mascota?: boolean };
 
 /* Medicaid y CHIP son de un estado: con el de otro, este consultorio no lo acepta aunque tome el suyo. Medicare y las compañías privadas se comparan por su clave. */
 const deOtroEstado = (st: string | null | undefined, x: SeguroRef) => (x.kind === "medicaid" || x.kind === "chip") && !!st && !!x.st && x.st !== st;
@@ -51,6 +51,7 @@ export const esDesde = (it: SvcSalud): boolean => !it.gratis && (it.esc || it.k 
 /* Cómo se dice el precio sin seguro (el que puso el consultorio): exacto, «desde», de un paquete o «se dice en la consulta». La cita guarda esta frase, así
    que nadie la vuelve a armar. Nada se cobra en la app, sea cual sea la forma. */
 export function precioSinSeguro(it: SvcSalud, es: boolean): { l: string; s: string } {
+  if (it.mascota) { const N = precioSinSeguro({ ...it, mascota: false }, es); return { l: N.l, s: N.s.replace(/^(?:SIN SEGURO|UNINSURED)(?: · )?/, "") }; } // DO-2 · en el veterinario no hay seguro de salud
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), cents = sinSeguroDe(it), D = cents ? `${E2("Desde ", "From ")}${usd(cents)}` : "";
   if (it.gratis === true) return { l: E2("Gratis", "Free"), s: "" };
   if (it.k === "cotiza") return D ? { l: D, s: E2("SE COTIZA EN LA CONSULTA", "QUOTED AT THE VISIT") } : { l: E2("Se cotiza", "Quoted"), s: E2("EN LA CONSULTA", "AT THE VISIT") };
@@ -65,6 +66,7 @@ export function precioSinSeguro(it: SvcSalud, es: boolean): { l: string; s: stri
 export function precioSalud(it: SvcSalud, c: Clinica, x: SeguroRef | null, es: boolean): { l: string; s: string; copago?: boolean; declarado?: boolean } {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   if (it.gratis) return { l: E2("Gratis", "Free"), s: "" };
+  if (it.mascota) return precioSinSeguro(it, es);
   const cents = sinSeguroDe(it), N = precioSinSeguro(it, es), vago = esDesde(it);
   if (x && aceptan(c, x)) {
     if (sinCostoCon(it, c, x)) return { l: E2("Sin costo", "No cost"), s: E2("NORMALMENTE, CON TU SEGURO · LO CONFIRMA EL CONSULTORIO", "USUALLY, WITH YOUR INSURANCE · THE CLINIC CONFIRMS"), declarado: true };

@@ -1,4 +1,5 @@
 import "server-only";
+import { tipoSalud, type TipoSalud } from "./salud-tipo";
 import { db } from "./db";
 import { SERVICIO_VIVO } from "./visible-publico";
 import { misSeguros, type Seguro } from "./mis-seguros";
@@ -10,19 +11,20 @@ import type { HerrSalud } from "./salud-pro-comun";
    licencia VERIFICADA), los seguros que acepta, el precio sin seguro, la espera sin cita y «Tu seguro» de la persona.
    Lo calcula el servidor; el cliente solo muestra (la compatibilidad se recalcula al pedir la cita). */
 type Bi = { es: string; en: string };
-export type SvcPub = { id: string; sec: string | null; name: Bi; desc: Bi; cents: number; gratis: boolean; dur: number; k: string; esc: boolean; ses: number | null; seg: string[]; rem: boolean; no: Bi[]; foto: string | null; who: string[] };
+export type SvcPub = { id: string; sec: string | null; name: Bi; desc: Bi; cents: number; gratis: boolean; dur: number; k: string; esc: boolean; ses: number | null; seg: string[]; rem: boolean; no: Bi[]; foto: string | null; who: string[]; mascota?: boolean };
 export type ProfPub = { id: string; nombre: string; rol: Bi | null; foto: string | null; langs: string[]; lic: Bi };
 export type SaludPublico = {
   negocio: { id: string; nombre: string; direccion: string | null; alConfirmar: boolean; telefono: string | null; foto: string | null };
   secciones: { id: string; name: Bi }[]; servicios: SvcPub[]; gente: ProfPub[];
   clinica: Clinica; h: Omit<HerrSalud, "cat">; espera: { min: number; hace: number } | null; tags: string[];
   cat: CatSeguro[]; segs: Seguro[]; sesion: boolean; can: boolean; booking: boolean;
+  tipo: TipoSalud; // DO-2 · consultorio, farmacia, laboratorio, equipo o veterinario
 };
 
 export async function saludPublico(negocio: string, userId: string | null): Promise<SaludPublico | null> {
-  const b = (await db().query<{ id: string; name: string; address: string | null; alConfirmar: boolean; phone: string | null; foto: string | null; mods: string[]; off: Record<string, unknown> | null; fv: string[]; cat: string }>(
+  const b = (await db().query<{ id: string; name: string; address: string | null; alConfirmar: boolean; phone: string | null; foto: string | null; mods: string[]; off: Record<string, unknown> | null; fv: string[]; subs: string[] | null; cat: string }>(
     `select b.id, b.name, case when b.works_from_home then null else b.address end as address, (b.works_from_home and b.address is not null) as "alConfirmar", b.phone, (select m.url from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible' order by m.sort limit 1) as foto,
-            b.modules_on as mods, b.modules_off as off, b.filter_values as fv, b.category_id as cat
+            b.modules_on as mods, b.modules_off as off, b.filter_values as fv, b.subcategory_ids as subs, b.category_id as cat
        from businesses b where b.id = $1 and b.status = 'active'`, [negocio])).rows[0];
   if (!b || b.cat !== "NEG-SALUD") return null;
   const off = b.off ?? {};
@@ -52,10 +54,11 @@ export async function saludPublico(negocio: string, userId: string | null): Prom
   const w = C.rows[0];
   // La espera sin cita solo se muestra si la actualizaron hace menos de 3 horas (si no, no se inventa).
   const espera = h.walk && w?.wait != null && w.hace != null && w.hace <= 180 ? { min: w.wait, hace: w.hace } : null;
+  const tipo = tipoSalud(b.subs);
   const usados = new Set(I.rows.map((s) => s.sec));
   return {
     negocio: { id: b.id, nombre: b.name, direccion: b.address, alConfirmar: b.alConfirmar, telefono: b.phone, foto: b.foto },
-    secciones: S.rows.filter((s) => usados.has(s.id)), servicios: I.rows, gente: G.rows,
+    secciones: S.rows.filter((s) => usados.has(s.id)), servicios: tipo === "mascota" ? I.rows.map((s) => ({ ...s, mascota: true })) : I.rows, gente: G.rows, tipo,
     clinica: { st: h.st, ins: h.ins, sin: h.sin, cash: h.cash, escala: h.escala }, h, espera, tags: b.fv ?? [], cat, segs, sesion: !!userId,
     can: (b.mods ?? []).includes("citas") && !off.citas && h.nuevos,
     // 4j: el Booking de Doctores (/n/{id}/consulta) cuando el consultorio toma citas en línea.
