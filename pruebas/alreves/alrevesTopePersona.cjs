@@ -23,6 +23,8 @@ const casos = [
   [M, "coalesce(o.respond_by > now(), true)", 'true', 'lo que ya venció'],
   [M, "and not (o.details ?| array['plan', 'emer', 'warr'])", '', 'ni la garantía'],
   [M, "and o.free_quota_month = v_mes)", "and o.free_quota_month = v_mes and o.status <> 'cancelled')", 'cuenta todo lo enviado'],
+  [M, "  if n.esp_aqui >= tope_persona_valor(p_kind, 'esperando_negocio') then return 'esperando_negocio'; end if;\n", '', 'la regla «esperando_negocio»'],
+  [M, '  if v_mes is not null and', "  if n.esp_aqui >= tope_persona_valor(p_kind, 'esperando_negocio') then return 'esperando_negocio'; end if;\n  if v_mes is not null and", 'cupo y enviadas van antes'],
   [M, "if n.dia >= tope_persona_valor(p_kind, 'dia_total')", 'if n.dia >= 15', 'la regla «enviadas_total»'],
 ];
 let bien = 0;

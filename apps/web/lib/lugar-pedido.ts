@@ -11,6 +11,16 @@ export const VE_AL_CLIENTE = (o: string) =>
 export const VE_LA_CASA = (o: string) => `coalesce(${o}.status = 'confirmed' or (${UN_DIA_MAS(o)}), false)`;
 /* Una mesa que nadie cierra sigue «confirmada»: la casa deja de verse dos días después de su hora. */
 export const VE_LA_CASA_MESA = (o: string) => `(${VE_LA_CASA(o)} and ${o}.scheduled_at > now() - interval '48 hours')`;
+/* 23 dic · La nota de la persona y lo que contestó, para el negocio y en cualquier motor: mientras decide (sin contestar o con otra hora propuesta), con lo pedido en marcha, un día más tras
+   terminar, con una ayuda o una disputa del banco abierta (y un día tras contestar la ayuda), y hasta 30 días si el negocio anotó que todavía no le pagan. Después, no: quien la escribió la sigue
+   viendo siempre. En la vista del equipo, nunca:  const NOTA = soloLectura() ? "false" : VE_LA_NOTA("o");  … case when ${NOTA} then o.customer_note end as nota
+   Lo que nadie cierra (mesa, evento privado, fiesta) usa VE_LA_NOTA_FECHA: confirmado, hasta dos días después de su hora. */
+const CASO_ABIERTO = (o: string) =>
+  `exists (select 1 from help_requests hr where hr.operation_id = ${o}.id and (hr.status in ('open', 'escalated') or (hr.status = 'answered' and hr.reply_at > now() - interval '24 hours'))) or exists (select 1 from disputes dp where dp.operation_id = ${o}.id and dp.status in ('needs_response', 'under_review'))`;
+const SIN_PAGAR = (o: string) => `${o}.status = 'done' and ${o}.local_paid = 'unpaid' and ${o}.done_at > now() - interval '30 days'`;
+const NOTA = (o: string, enMarcha: string) => `coalesce(${o}.status in ('pending', 'change_proposed') or (${enMarcha}) or (${UN_DIA_MAS(o)}) or (${SIN_PAGAR(o)}), false) or ${CASO_ABIERTO(o)}`;
+export const VE_LA_NOTA = (o: string) => `(${NOTA(o, `${o}.status = 'confirmed'`)})`;
+export const VE_LA_NOTA_FECHA = (o: string) => `(${NOTA(o, `${o}.status = 'confirmed' and ${o}.scheduled_at > now() - interval '48 hours'`)})`;
 /* Los datos del pedido como los puede ver el negocio: sin calle, apartamento ni cómo entregar cuando no toca. */
 export const DETALLES_PARA_NEGOCIO = (o: string, ve: string) =>
   `case when ${ve} then ${o}.details else (${o}.details - 'to' - 'drop') || case when ${o}.details ? 'to' then jsonb_build_object('to', jsonb_build_object('zip', ${o}.details->'to'->'zip', 'mi', ${o}.details->'to'->'mi')) else '{}'::jsonb end end`;

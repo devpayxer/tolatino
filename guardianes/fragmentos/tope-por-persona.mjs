@@ -39,6 +39,7 @@ export function topePorPersona({ existsSync, falla, sinComent, archivos, ultimaF
   if (!/o\.sent_at > now\(\) - interval '24 hours' as dia/.test(b) || !/and \(o\.sent_at > now\(\) - interval '24 hours' or o\.status in \('pending', 'change_proposed', 'confirmed'\)\)/.test(b)) falla(G, M, 0, "tope_persona cuenta lo enviado en 24 horas en cualquier estado");
   if (!/when 'pending' then coalesce\(o\.respond_by > now\(\), true\)/.test(b)) falla(G, M, 0, "tope_persona no cuenta como en espera lo que ya venció");
   if (!/not \(o\.details \?\| array\['plan', 'emer', 'warr'\]\)/.test(b)) falla(G, M, 0, "tope_persona no cuenta las visitas de un plan, las urgencias ni la garantía");
+  if (!(b.indexOf("return 'cupo'") < b.indexOf("return 'enviadas_negocio'") && b.indexOf("return 'enviadas_total'") < b.indexOf("return 'esperando_negocio'"))) falla(G, M, 0, "primero lo que no se arregla cancelando: cupo y enviadas van antes que esperando y vivas");
   if (/cancelled|status <> /.test(b.slice(b.indexOf("select count(*) from operations")))) falla(G, M, 0, "la parte del cupo del mes cuenta todo lo enviado");
   for (const r of ["esperando_negocio", "esperando_total", "vivas_negocio", "vivas_total", "enviadas_negocio", "enviadas_total", "cupo"]) {
     const v = r.replace("enviadas_", "dia_"), pide = r === "cupo" ? "cfg_int('free_ops_cap') * tope_persona_valor(p_kind, 'cupo_pct')" : `>= tope_persona_valor(p_kind, '${v}') then return '${r}'`;

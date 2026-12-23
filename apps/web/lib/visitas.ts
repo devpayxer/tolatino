@@ -197,7 +197,8 @@ export async function enviarVisita(userId: string, negocio: string, f: VisitaIn,
     const A = await askServicio(negocio, s.id, c), pideVeh = A?.ask.veh ?? "req";
     const R = respuestasDe(f.resp, A?.preguntas ?? []);
     if (!R.ok) { await c.query("rollback"); return { ok: false, msg: R.msg }; }
-    if (A?.ask.fotos === "req" && !fotos.length) { await c.query("rollback"); return no("Agrega al menos una foto.", "Add at least one photo."); }
+    // 23 dic · Con una cotización o un pre-estimado, el negocio ya vio lo que la persona mandó al pedirlo (usarPre lo confirma más abajo y sus fotos van en la cita): no se piden otra vez.
+    if (A?.ask.fotos === "req" && !fotos.length && !f.pre) { await c.query("rollback"); return no("Agrega al menos una foto.", "Add at least one photo."); }
     const attrs = (await c.query<{ at: Record<string, unknown>; fv: string[]; zone: number | null }>(`select category_attrs as at, filter_values as fv, service_radius_mi as zone from businesses where id = $1`, [negocio])).rows[0]!;
     let veh: { id: string; t: string; y: string; md: string; size: string; make: string; mileage: number | null; plate: string | null; vin: string | null } | null = null, casa: { id: string; dir: string; tenure: string; access: string | null; enZona: boolean } | null = null;
     if (rubro === "auto" && pideVeh !== "no") {
