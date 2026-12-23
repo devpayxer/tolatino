@@ -35,7 +35,7 @@ export function Consulta({ sa, svcId, con0, seg0, notaDias, es, yo }: { sa: Salu
   const router = useRouter();
   const s = sa.servicios.find((x) => x.id === svcId)!, nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es), tele = s.k === "tele";
   const pr = sa.segs.find((x) => x.principal) ?? sa.segs[0], principal = pr ? (pr.kind === "none" ? "none" : pr.id) : null; // «No tengo seguro» guardado = la opción fija
-  const [segSel, setSegSel] = useState<string | null>(seg0 ?? principal);
+  const [segSel, setSegSel] = useState<string | null>(sa.segs.find((x) => x.id === seg0)?.kind === "none" ? "none" : seg0 ?? principal);
   // Lo elegido no se vuelve a calcular: solo lo cambia la persona (aquí o en la hoja «Tu seguro»; el nuevo queda elegido).
   // DO-1 · y con otro seguro se vuelve a decidir si se paga el precio sin seguro.
   const [pagoSin, setPagoSin] = useState(false), elegirSeg = (id: string) => { if (id !== segSel) setPagoSin(false); setSegSel(id); };
