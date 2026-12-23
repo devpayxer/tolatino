@@ -170,7 +170,7 @@ export function useOficio(op: OficiosPublico | null, es: boolean, sesion: boolea
     { k: E2("DEPÓSITO", "DEPOSIT"), v: dep ? dinero(dep) : E2("No pide", "None") },
   ];
   const nota = !reserva ? notes.find((n) => n[0] === "clock")?.[1] ?? "" : op.pol.auto ? E2("Confirma al instante: si ves la hora libre, es tuya.", "Confirms instantly: if the time is open, it is yours.")
-    : E2(`Booking es una solicitud: el negocio confirma en ~${op.pol.resp} min.`, `Booking is a request: the business confirms in ~${op.pol.resp} min.`);
+    : E2("Es una solicitud: el negocio la confirma. Antes de enviar ves hasta cuándo contesta.", "This is a request: the business confirms it. Before sending you see when they reply by.");
   return {
     op, es, E2, auto, nm, reserva, secs, notes, top: op.servicios.slice(0, 4).map(item), desde, riel, nota, abrir, hoja, setHoja, cerrar: () => setHoja(null),
     veh, casa, vehs, casas, setVehs, setCasas, cp, sheet, setSheet: (x: null | "veh" | "casa") => { if (x && !sesion) { router.push(`/entrar?volver=${encodeURIComponent(location.pathname + location.search)}`); return; } setSheet(x); },
