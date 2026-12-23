@@ -3,8 +3,11 @@
 Aprobado en `hogar-completa.md` §5 y §6 (DR). Lo construye el carril Hogar 2 (`claude/carril-hogar2`), a la vez que Auto y Hogar hace el plazo del negocio y H-2 (`claude/keen-mccarthy-tnz3yq`). Migraciones **0830-0839**
 (0840-0849 quedan para H-7). Costo aprobado: 19 % de los tokens de la semana. Leído sobre 204bd03; nada recorrido en pantalla todavía.
 
-**Comparado:** **Angi** (la ficha separa lo que revisó Angi de lo que dice el negocio) y **Thumbtack** (licencia por oficio y estado; garantía con qué cubre y hasta cuándo reclamar). Se toma: una sola tarjeta de confianza en la ficha,
-cada dato con su procedencia, y la garantía con plazo y cobertura escritos. No se toma: «antecedentes revisados», porque no los revisamos nosotros. Las dos se vuelven a leer, con su enlace, antes de dibujar.
+**Comparado** (leído el 23 dic por el buscador, no recorrido en sus apps):
+- **Thumbtack:** el sello de licencia sale solo si encontraron el número en un registro público, y avisa que no pueden comprobar todas ([seguridad](https://www.thumbtack.com/safetyguidelines/)); su garantía dice qué cubre y hasta cuándo
+  ([garantía](https://thumbtack.com/guarantee), ya citada en `hogar-completa.md`). Se toman las dos cosas.
+- **Angi:** se apoya en lo que declara el negocio ([reportaje](https://www.wsmv.com/2024/09/20/how-much-does-angi-actually-vet-its-home-improvement-pros/?outputType=amp), [reseña](https://www.lawnstarter.com/blog/reviews/angi-review/)). Se toma pedir licencia y seguro en el
+  alta; se mejora diciendo siempre cuál dato es declarado.
 
 ## Lo que hay y lo que falta
 - Hay: `licenses`, `license_kinds`, `license_rules`, `permiso_vigente`, la pantalla «Tus licencias», la cola «Licencias» y los avisos de vencimiento. Ninguna clase es de Hogar. El JSON de Hogar ya dice qué dato pide cada subcategoría (`fuera.datos_negocio`) y nadie lo lee.
@@ -33,7 +36,7 @@ cada dato con su procedencia, y la garantía con plazo y cobertura escritos. No 
 | 0830 | `trust_classes` (clase, nombre ES/EN, tipo licencia/registro/seguro/fianza/antecedentes), `trust_class_subs` (qué subcategoría la pide), `trust_class_rules` (clase × estado, fuente, encendida o no); `business_declarations` (negocio, ciudad, clase, estado, número, monto, vence, retirada por y motivo) |
 | 0831 | `work_warranties` (negocio, subcategoría o general, meses, cubre, no cubre) y `operation_warranties` (copia por cita: un disparador al insertar la cita lee `details.svcId`, que ya ponen la reserva, la urgencia y la visita de un plan) |
 | 0832 | Función `confianza_de(negocios[], subcategoría)`: la única lectura pública. `filtros_derivados` suma los tres filtros de Hogar |
-| 0833 | Clases, fuentes y `license_kinds` de Hogar. **Las reglas de los 7 con permiso entran apagadas** hasta que las confirme el abogado (9s): hoy no se ofrecen y así siguen |
+| 0833 | Clases, fuentes y `license_kinds` de Hogar. **Las reglas de los 7 con permiso entran apagadas** hasta que las confirme el abogado (9s): hoy no se ofrecen y así siguen. La EPA 608 la dan organizaciones privadas ([EPA](https://epa.gov/section608/section-608-technician-certification-0)) y no se halló un registro público: cómo se verifica queda para el abogado |
 | 0834 | `safety_reports` (cita, quién, caso de soporte), con acceso solo del equipo y de quien reporta; plantilla de aviso «cambió quién va» |
 
 Todo con `city_id`, nada se borra, y entra en `mapa-de-datos.json` (borrar, exportar y fusionar cuentas).
