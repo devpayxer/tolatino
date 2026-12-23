@@ -178,6 +178,12 @@ Dónde: /eventos/pagar/{apartado}, teléfono ES (5705550122, boleto del jueves) 
 
 **Comprobación:** Comprobado en el código: la cabecera toma la fecha del último día.
 
+### EVT-30 · Código agotado al pulsar Continuar: la pantalla sigue diciendo «CÓDIGO APLICADO · −$10» y «TOTAL $10» junto a «ya se usó todas las veces» · menor
+
+Dónde: /eventos/{slug}/boletos, teléfono, ES, vecino. Pasos: 1. Dos vecinos aplican el código UNICO (1 uso). 2. Los dos tocan Continuar a la vez (uno gana). 3. El otro, tocar Continuar otra vez. Se ve: a la vez «CÓDIGO APLICADO · −$10», «Ese código ya se usó todas las veces.» y TOTAL $10; Continuar nunca avanza hasta que borre a mano el código (el aviso no lo dice). Debería verse: se quita el descuento, el total vuelve a $20 y se dice que continúe sin código. Código probable: la pantalla de boletos (apps/web/app/(app)/eventos/[slug]/boletos) no limpia el código aplicado cuando el apartado lo rechaza. Repetido: en la carrera y al tocar Continuar de nuevo.
+
+**Comprobación:** Solo visto en pantalla.
+
 ## Comunidad y Mi cuenta
 
 ### CTA-1 · Quien elige «English» al registrarse queda en español al terminar (app y avisos) · se nota
@@ -230,6 +236,12 @@ Dónde: /entrar paso 5, computadora, EN, vecino nuevo 5705558802. Pasos: bienven
 
 **Comprobación:** Comprobado: vecinos.ts:312 no pasa el idioma.
 
+### COM-10 · Reportar un MENSAJE entre vecinos o a una PERSONA: se decide el caso y a quien reportó no le llega nada, aunque la app promete «te avisamos» · se nota
+
+Dónde: /comunidad/mensajes/{id} y /comunidad/v/{id} (teléfono, ES) → /admin/colas?cola=chat y ?cola=repUsr (computadora, admin 5705550199). Pasos: 1. Vecino nuevo A reporta la conversación con B («Acoso») y reporta a B desde su perfil. 2. El equipo: en Mensajes reportados toma, «Ocultar» el mensaje y «Resuelto»; en Reportes de usuario toma y «Sin acción». 3. Mirar la campana de A. Se ve: content_reports queda actioned / dismissed y NO hay ninguna notificación para A (ni campana ni nada). B sí recibe «Ocultamos tu mensaje». Debería verse: «Revisamos tu reporte» con el resultado (docs/ayuda/comunidad-reportar-y-apelar.md «Cuando decidimos, te llega…»; la hoja dice «Si rompe las reglas, se quita para todos y te avisamos»). Con publicaciones y comentarios sí se avisa (com_rep_ok / com_rep_no). Código probable: apps/web/app/admin/acciones-colas.ts ~897-945 (chatOcultarMensaje/decidirChat) y apps/web/app/admin/acciones-confianza.ts ~140-146 (decidirRepUsr): no llaman avisarMuchos como la línea 96. Repetido: dos casos distintos (mensaje ocultado; persona «Sin acción»), sin aviso en ninguno.
+
+**Comprobación:** Visto en pantalla en dos casos. En la decisión de un mensaje solo se ve el aviso a quien lo escribió.
+
 ## Tarjetas, apelaciones y encuestas
 
 ### TAR-1 · Una tarjeta ya QUITADA se puede seguir cobrando desde una pantalla de pago abierta · se nota
@@ -264,7 +276,7 @@ Dónde: /cuenta/vecinos, teléfono, ES, vecino 5705550611. Pasos: 1) silenciar a
 
 ## Super Admin
 
-Sin recorrer todavía: aprobar a un repartidor independiente, aprobar o rechazar un cambio sensible o una campaña con una segunda persona, reportes de usuarios y de mensajes, patrocinios, zona horaria, radio y asistente de una ciudad, y fusionar categorías con negocios dentro.
+Sin recorrer todavía: aprobar a un repartidor independiente (en la base local no hay solicitudes), aprobar una campaña con una segunda persona, el patrocinio de un evento, zona horaria, radio y asistente de una ciudad, y fusionar categorías con negocios dentro.
 
 ### ADM-1 · La cola «Eventos a revisar» trae 8 casos que no se pueden decidir ni cerrar (sandbox recién sembrado) · menor
 
@@ -451,6 +463,12 @@ Dónde: /admin/gamificacion?tab=cup, «Aprobar» y «Cambiar costo», computador
 Dónde: /admin/ciudades/scr › REGLA DE APERTURA › Cambiar, computadora, ES. Pasos: 1. Negocios listos «-5», lista de espera «1.5», Comida vacío. 2. Guardar la regla → motivo → Guardar. Se ve: los campos quitan el signo y el punto al teclear; la hoja solo dice «Cambiar la regla de apertura»; quedó «0 / 5» negocios y «20 %» (lista 15). Debería verse: rechazar, o mostrar antes/después en la confirmación (misma clase que ADM-10). Código probable: apps/web/app/admin/ciudades (campos) y lib/ciudades/apertura.ts:341. Repetido: el recorte al teclear se vio al escribir y en la cifra guardada. Se devolvió a 30/300/1.
 
 **Comprobación:** Visto en pantalla una vez, al escribir y en lo guardado.
+
+### ADM-50 · Patrocinio: tras un rechazo, cambiar a una tarjeta BUENA sigue diciendo «Tu banco la rechazó» hasta salir de la pantalla · frena abrir
+
+Dónde: /panel/{negocio}/cobros/patrocinio › Revisar y pagar, teléfono, ES, dueño. Pasos: 1. Continuar · $15. 2. Cambiar › tarjeta 4000…0002 › Pagar → «Tu banco la rechazó. Prueba con otra tarjeta.» 3. Cambiar › 4242 › Pagar. Se ve: con la 4242 responde otra vez «Tu banco la rechazó» (el aviso dura poco y abajo; la persona cree que sus dos tarjetas fallan). Recargar o volver a «Continuar» y pagar con la misma 4242 sí pasa. Debería verse: la segunda tarjeta se cobra (la app misma pide probar con otra). Código probable: apps/web/app/panel/Patrocinio.tsx:197-230 (patClave se crea en «Continuar» y no se renueva tras un rechazo ni al cambiar de tarjeta) + apps/web/lib/patrocinio.ts comprarPatrocinio (idem = pat-negocio-{negocio}-{clave}: Stripe devuelve el mismo resultado para la misma llave). Revisar PatrocinioEvento.tsx (mismo patrón, no probado). Repetido: dos veces desde cero (misma clave en las dos llamadas, respuesta «rechazada» con pm …4242); con clave nueva la 4242 pasó.
+
+**Comprobación:** Comprobado: la llave se crea al tocar «Continuar» (Patrocinio.tsx) y el cobro se identifica con ella (patrocinio.ts:646), así que un rechazo se repite aunque cambie la tarjeta.
 
 ## Buscador, inglés y Centro de ayuda
 
