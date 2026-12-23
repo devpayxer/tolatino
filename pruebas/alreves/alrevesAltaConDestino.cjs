@@ -8,7 +8,7 @@ const casos = [
   [D, 'g1: d("items.svc_attrs"', 'g2: d("items.svc_attrs"', 'NEG-DEPORTE.g2 tiene destino y ya no se pregunta'],
   [D, 'guard: d("insc_settings.childcare"', 'guard: d("insc_settings.guarderia_no"', 'insc_settings.guarderia_no no existe'],
   [D, 'R + "autoTaller"', 'R + "autoNada"', 'autoNada no existe'],
-  [A, '{ ccis: r.ccis === true }', '{ ccis: true }', 'ninos() no lee r.ccis'],
+  [A, 'if (r.ccis !== undefined) van(await guardarNinos(c, id, { ccis: r.ccis === true }, yo));', 'van(await guardarNinos(c, id, { ccis: true }, yo));', 'ninos() no lee r.ccis'],
   // La respuesta de fábrica vuelve (el cover de $10, los 21 años).
   [F, "min: 0, max: 60, step: 5, def: null }", "min: 0, max: 60, step: 5, def: 10 }", 'NEG-NOCHE.cover trae 10 de fábrica'],
   // Lo que vendes vuelve a salir marcado o con precio, o con carros de muestra.
