@@ -25,6 +25,8 @@ do $$ begin
 end $$;
 -- «Sin papeles» era un sí del lugar: queda contestado. Un «no» de fábrica no lo contestó nadie.
 update fe_settings set answers = answers || '{"papeles":"no"}'::jsonb where sinid and not answers ? 'papeles';
+-- «Cada cuánto»: solo lo que el lugar cambió. «Una vez por semana» era el valor de fábrica y no se sabe si alguien lo eligió: queda sin contestar.
+update fe_settings set answers = answers || jsonb_build_object('freq', freq) where freq <> 'semana' and not answers ? 'freq';
 
 alter table worship_times add column if not exists end_min smallint;
 do $$ begin

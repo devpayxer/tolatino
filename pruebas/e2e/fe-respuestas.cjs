@@ -17,8 +17,11 @@ const resp = (n, k) => sql(`select coalesce(answers->>'${k}', '-') from fe_setti
 const HOY = `(now() at time zone 'America/New_York')::date`;
 // Lo que se toca se guarda y se repone al final: la base es la de todas las pruebas.
 const guarda = () => sql(`select jsonb_agg(jsonb_build_object('b', business_id, 'a', answers, 'o', out_today_on, 's', stream_url, 'c', sched_checked_on)) from fe_settings where business_id in ('${NEG}', '${DES}', '${MET}')`);
+const { cargarApp } = require('../lib/ts-servidor.cjs');
+const { panelAcciones } = require('../lib/panel-acciones.cjs');
 (async () => {
-  const antes = guarda(), marca = sql(`select now()`);
+  const P = panelAcciones();
+  const ayuda = sql(`select help from fe_settings where business_id = '${NEG}'`), antes = guarda(), marca = sql(`select now()`);
   const bh = sql(`select jsonb_agg(to_jsonb(h)) from business_hours h where business_id = '${DES}' and module = ''`), dow = Number(sql(`select extract(dow from ${HOY})`));
   const b = await chromium.launch(); const err = [];
   try {
@@ -40,6 +43,16 @@ const guarda = () => sql(`select jsonb_agg(jsonb_build_object('b', business_id, 
     h = await texto(DES); ok(/Hoy no abre/.test(h) && /Próxima: mañana 12 AM/.test(h), 'la ficha dice «Hoy no abre» y cuándo es la próxima');
     await p.screenshot({ path: OUT + 'fe-resp-despensa-m.png', fullPage: true });
 
+    // La ropa tiene su día aparte: no tapa el horario de la comida.
+    sql(`update business_hours set open = true where business_id = '${DES}' and module = ''; insert into aid_times (business_id, city_id, what, dow, start_min, end_min) values ('${DES}', 'hzl', 'ropa', ${(dow + 1) % 7}, 600, 720)`);
+    sql(`update fe_settings set derived_on = null where business_id = '${DES}'`); barrer(); ok(await espera(() => eta(DES) === 'Hoy todo el día'), `con un horario de ropa, la comida sigue: «${eta(DES)}»`);
+    // El equipo la cierra unos días y la reabre: la tarjeta cambia en el momento, sin esperar a mañana.
+    const hdr = { cookies: async () => ({ get: (n) => (P.jar[n] ? { value: P.jar[n] } : undefined), set() {}, delete() {} }), headers: async () => P.cabeceras };
+    // Fuera de Next no hay página que refrescar: revalidatePath es lo único de mentira (la sesión, el permiso y la base son de verdad).
+    const adm = cargarApp('apps/web/app/admin/acciones-negocios.ts', { 'next/cache': { revalidatePath() {} }, 'next/headers': hdr, 'apps/web/lib/db.ts': P.D, 'apps/web/lib/app-nativa-comun.ts': { leerRotulo: () => null } }); await P.sesion(sql(`select id from users where phone = '+15705550199'`));
+    const cz = await adm.cierreTemporal(DES, 7, 'Prueba de cierre'); ok(cz.ok && eta(DES) === 'Hoy no abre', `cerrada por el equipo: «${eta(DES)}» ${JSON.stringify(cz)}`);
+    ok((await adm.reabrir(DES, 'Prueba de cierre')).ok && eta(DES) === 'Hoy todo el día', `reabierta: «${eta(DES)}»`);
+
     console.log('3 · El panel: contestar, días de ayuda, «se acabó» en una iglesia con despensa');
     await entrar(p, '5705550422'); await p.goto(`${B}/panel/${NEG}/vendes/herramienta`); await p.getByText('MISA EN ESPAÑOL', { exact: true }).first().waitFor();
     sql(`update fe_settings set answers = answers - 'miembro', out_today_on = null, sched_checked_on = null, stream_url = null where business_id = '${NEG}'`); await p.reload(); await p.getByText('LO QUE LA GENTE PREGUNTA').first().waitFor();
@@ -59,6 +72,12 @@ const guarda = () => sql(`select jsonb_agg(jsonb_build_object('b', business_id, 
     await p.screenshot({ path: OUT + 'fe-resp-fecha-m.png', fullPage: true });
     await clic(p.getByRole('button', { name: 'Agregar', exact: true }).last());
     ok(await espera(() => sql(`select count(*) from worship_dates where business_id = '${NEG}' and mode = 'sin' and label->>'es' = 'Pascua' and removed_at is null and extract(dow from on_date) = 0`) === '1'), 'Pascua «ese día no hay» (cae domingo)');
+    // Una ayuda que el lugar apagó no se publica, aunque conserve su horario.
+    sql(`update fe_settings set help = array_remove(help, 'despensa') where business_id = '${NEG}'`); h = await texto(NEG); ok(!/Despensa: (lunes|sábado)/.test(h), 'despensa apagada: su horario no sale');
+    sql(`update fe_settings set help = array_prepend('despensa', help) where business_id = '${NEG}'`); h = await texto(NEG); ok(/Despensa: lunes/.test(h), 'encendida: vuelve a salir');
+    // Vacaciones puestas en Horario: tampoco hay misa esos días.
+    const vac = sql(`insert into special_hours (business_id, kind, date_from, date_to, closed) values ('${NEG}', 'vacation', ${HOY}, ${HOY} + 20, true) returning id`).split('\n')[0];
+    try { const s = (await P.accion('lib/fe').proximosServiciosFe(NEG)).servicios; ok(s.length > 0 && s[0].dias > 20, `en vacaciones no hay misa: la próxima, en ${s[0]?.dias} días`); } finally { sql(`delete from special_hours where id = ${vac}`); }
     // La próxima misa salta un día sin servicio: los próximos siete días sin misa → la próxima es de la otra semana.
     sql(`insert into worship_dates (business_id, city_id, on_date, mode, label, kind) select '${NEG}', 'hzl', ${HOY} + i, 'sin', '{"es":"Prueba de fechas","en":"Date test"}', 'misa' from generate_series(0, 7) i on conflict do nothing`);
     h = await texto(NEG); ok(/FECHAS ESPECIALES/.test(h) && /Ese día no hay/.test(h), 'la ficha dice las fechas especiales'); ok(/Horarios actualizados el/.test(h), 'y cuándo se actualizaron los horarios');
@@ -66,7 +85,7 @@ const guarda = () => sql(`select jsonb_agg(jsonb_build_object('b', business_id, 
     await p.screenshot({ path: OUT + 'fe-resp-iglesia-m.png', fullPage: true });
     await d.goto(`${B}/n/${NEG}`); await d.waitForLoadState('networkidle'); await d.screenshot({ path: OUT + 'fe-resp-iglesia-d.png', fullPage: true });
     const video = async (u) => { await p.goto(`${B}/panel/${NEG}/vendes/herramienta`); await clic(p.getByText('Transmisión en video', { exact: true })); const f = p.getByPlaceholder('youtube.com/@tuiglesia/live'); await f.waitFor(); await f.fill(u); };
-    for (const u of ['https://ejemplo.com/video', 'https://www.facebook.com/donate/123', 'https://youtube.com/redirect?q=https://x.com']) { await video(u); ok(await ve(p.getByText(/Ese enlace no sirve/)), `no acepta ${u}`); }
+    for (const u of ['https://ejemplo.com/video', 'https://www.facebook.com/donate/123', 'https://youtube.com/redirect?q=https://x.com', 'https://www.facebook.com/flx/warn/?u=https://x.com', 'https://www.tiktok.com/link/v2?target=//x.com', 'https://vimeo.com/1?next=https://x.com']) { await video(u); ok(await ve(p.getByText(/Ese enlace no sirve/)), `no acepta ${u}`); }
     await video('youtube.com/@santamaria/live'); await clic(p.getByRole('button', { name: 'Guardar', exact: true }).last());
     ok(await espera(() => sql(`select stream_url from fe_settings where business_id = '${NEG}'`) === 'https://youtube.com/@santamaria/live'), 'el enlace del video se guarda por https');
     await texto(NEG); ok(await ve(p.getByRole('button', { name: 'Ver la transmisión' })), 'la ficha enseña «Ver la transmisión»');
@@ -76,9 +95,12 @@ const guarda = () => sql(`select jsonb_agg(jsonb_build_object('b', business_id, 
     await entrar(d, '5705550199'); await d.goto(`${B}/admin/negocios/${NEG}?tab=vende`); ok(await ve(d.getByText(/¿Hay que ser miembro\? Sin contestar/)) && await ve(d.getByText(/Pascua · .*Ese día no hay/)), 'Super Admin 360: respuestas y fechas en solo lectura');
     ok(err.length === 0, 'sin errores en el navegador' + (err.length ? ': ' + err.join(' | ') : ''));
   } finally {
+    await P.cerrarSesiones().catch(() => undefined); await P.db.end().catch(() => undefined);
     await b.close();
+    sql(`update businesses set temp_closed_until = null, temp_closed_reason = null, temp_closed_by = null where id = '${DES}'; update aid_times set removed_at = now() where business_id = '${DES}' and created_at >= '${marca}'`);
     sql(`update worship_dates set removed_at = now() where business_id = '${NEG}' and created_at >= '${marca}'; update aid_times set removed_at = now() where business_id = '${NEG}' and created_at >= '${marca}';
       update fe_settings s set answers = x->'a', out_today_on = (x->>'o')::date, stream_url = x->>'s', sched_checked_on = (x->>'c')::date, derived_on = null from jsonb_array_elements('${antes}'::jsonb) x where s.business_id = x->>'b';
+      update fe_settings set help = '${ayuda}' where business_id = '${NEG}';
       update fe_settings set answers = '{"visitas":"si"}' where business_id = '${ORA}';
       update business_hours h set open = (x->>'open')::boolean, ranges = x->'ranges' from jsonb_array_elements('${bh}'::jsonb) x where h.business_id = '${DES}' and h.module = '' and h.weekday = (x->>'weekday')::int;`);
   }
