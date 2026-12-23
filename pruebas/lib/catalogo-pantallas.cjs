@@ -32,7 +32,8 @@ async function pantallas(cfg) {
   const ok = (c, m) => { if (!c) throw new Error('ASSERT ' + m); cfg.escribe(m); };
   const LISTA = JSON.parse(fs.readFileSync(path.join(ENT.RAIZ, `packages/db/catalogo/${cfg.lista}.json`), 'utf8'));
   const CAT = cfg.CAT, CAP = process.env.PRUEBAS_CAPTURAS || path.join(ENT.RAIZ, 'docs', 'capturas', cfg.lista); fs.mkdirSync(CAP, { recursive: true });
-  const todas = LISTA.subcategorias.flatMap((s) => [...s.servicios, ...(s.fuera?.apagado_abogado ?? [])].map((t) => ({ ...t, sub: s.id })));
+  // Noche trae además subcategorías enteras de abogado (arriba, apagado_abogado.subcategorias): sin perfil, pero sus sugeridos entran apagados.
+  const todas = [...LISTA.subcategorias, ...(LISTA.apagado_abogado?.subcategorias ?? [])].flatMap((s) => [...s.servicios, ...(s.fuera?.apagado_abogado ?? [])].map((t) => ({ ...t, sub: s.id })));
   const apagados = todas.filter((t) => t.control && t.control.grupo !== 'normal');
   const foto = async (p, nombre, ancla) => { if (ancla) await p.getByText(ancla).filter({ visible: true }).first().evaluate((x) => { x.scrollIntoView({ block: 'start' }); window.scrollBy(0, -130); }); else await p.evaluate(() => window.scrollTo(0, 0)); await p.waitForTimeout(500); await p.screenshot({ path: path.join(CAP, `${nombre}.png`) }); };
   const cabe = async (p, d) => ok(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), `${d}: nada se sale del ancho`);
