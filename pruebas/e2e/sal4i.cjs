@@ -22,7 +22,7 @@ const espera = async (f, v) => { let x; for (let i = 0; i < 40; i++) { x = f(); 
   // ── Sin cuenta ──
   await m.goto(B + `/n/${S}?tab=svc`); await m.getByText('¿ACEPTAN TU SEGURO?').first().waitFor();
   ok(!!(await vis(m.getByText(/Si es una emergencia, llama al 911/).first())), 'nota 911 arriba');
-  ok(!!(await vis(m.getByText('SIN SEGURO', { exact: true }))) && !!(await vis(m.getByText('$85', { exact: true }))), 'sin seguro elegido: «$85 · SIN SEGURO»');
+  ok(!!(await vis(m.getByText(/CONSULTA · 20 MIN · SIN SEGURO/))) && !!(await vis(m.getByText('$85', { exact: true }))), 'sin seguro elegido: «$85 · SIN SEGURO»');
   await m.screenshot({ path: OUT + 'i1-salud-svc-anon-m.png', fullPage: true });
   await clic(m.getByText('Agrega tu seguro', { exact: true }));
   await clic(m.getByRole('dialog', { name: 'Tu seguro' }).getByText('Seguro del trabajo o privado', { exact: true }));

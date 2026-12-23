@@ -43,7 +43,7 @@ const nuevos = [];
     const seg = (kind, ins, last, pri = false, para = 'yo') => sql(`insert into user_insurances (user_id, kind, insurer, member_last4, for_whom, is_default) values ('${CLI}', '${kind}', '${ins}', '${last}', '${para}', ${pri}) returning id`).split('\n')[0];
     const MED = seg('medicaid', 'medicaid', '1111', true), CIG = seg('priv', 'cigna', '2222'), CHIP = seg('chip', 'chip', '3333', false, 'hijo');
     pon(`insurers = '{medicaid,medicare,chip,highmark}', uninsured = true, cash_cents = 8500, new_patients = true`);
-    sql(`update booking_policies set auto_approve = true where business_id = '${S}'`);
+    sql(`insert into booking_policies (business_id, auto_approve) values ('${S}', true) on conflict (business_id) do update set auto_approve = true`);
     const SV = (k) => sql(`select id from items where business_id = '${S}' and module = 'svc' and svc_kind = '${k}' and removed_at is null and sell and status = 'live' order by sort, id limit 1`), CONS = SV('cons');
 
     console.log('1 a 3 · Lo que dice la ficha');
@@ -53,6 +53,7 @@ const nuevos = [];
     ok(/Pregunta tu copago/.test(t) && /SIN SEGURO \$85/.test(t) && /Sin costo/.test(t) && /LO CONFIRMA EL CONSULTORIO/.test(t), 'la consulta dice el copago y el precio sin seguro; «gratis con tu seguro» lo confirma el consultorio');
     ok(!/\bGratis\b/.test(t.replace(/GRATIS CON TU SEGURO|gratis con tu seguro|Gratis con (tu seguro|Medicaid)[^.]*/gi, '')), '«Gratis» no sale en un servicio que el consultorio no marcó gratis');
     await c.screenshot({ path: OUT + 'doc1-ficha-medicaid-m.png', fullPage: true });
+    ok(!/Vacunas[^$]{0,80}\$85/.test(t), 'una vacuna no toma el precio de la consulta');
     pon(`cash_cents = null`); sql(`update user_insurances set is_default = (id = '${CIG}') where user_id = '${CLI}'`);
     await c.goto(B + `/n/${S}?tab=svc`); await c.getByText(/No aceptan Cigna/).first().waitFor({ timeout: 20000 }); t = await texto(c);
     ok(/Pregunta el precio/.test(t) && !/No aceptan Cigna · sin seguro \$/.test(t), 'sin precio puesto: «Pregunta el precio», sin número');
@@ -80,7 +81,7 @@ const nuevos = [];
     ok(sql(`select count(*) from payments where operation_id = (select id from operations where number = '${n1}')`) === '0', 'ningún pago en la cita');
     await c.goto(B + `/cita/${n1}`); await c.getByText(/Revisan tu seguro/).first().waitFor({ timeout: 20000 }); t = await texto(c);
     ok(!/\$0\b|no pagas/i.test(t), '«Tu cita» tampoco promete $0'); await c.screenshot({ path: OUT + 'doc3-cita-pendiente-m.png', fullPage: true });
-    limpiar(); r = await pedir({ seg: 'none' }); ok(r?.ok === true && r.st === 'ok', 'sin seguro no hay nada que revisar: se confirma al instante'); limpiar();
+    limpiar(); r = await pedir({ seg: 'none' }); ok(r?.ok === true && r.st === 'ok', 'sin seguro no hay nada que revisar: se confirma al instante' + (r?.st === 'ok' ? '' : ' ' + JSON.stringify(r))); limpiar();
 
     console.log('7 · Sin tope de citas en Free');
     sql(`update business_stats_cache set plan = 'free' where business_id = '${S}'`);
@@ -120,7 +121,10 @@ const nuevos = [];
     // De «Sin precio» a $20 y de $5 en $5 hasta $120: 21 toques.
     const w = await publicar(['Medicaid', 'Highmark', async (p) => { await p.screenshot({ path: OUT + 'doc8-alta-m.png' }); for (let i = 0; i < 21; i++) await p.getByRole('button', { name: '+', exact: true }).first().click(); }]);
     ok(herr(w.id) === 'medicaid,highmark|12000|true', 'publicado con Medicaid, Highmark y $120: su herramienta lo tiene');
-    await c.goto(B + `/n/${w.id}?tab=svc`); await c.waitForLoadState('networkidle').catch(() => {}); t = await texto(c); ok(/Medicaid/.test(t) && /Highmark/.test(t), 'y su ficha enseña los dos seguros');
+    // Los servicios del alta de Doctores son filas de verdad cuando se cargue su catálogo (DO-2): aquí se le pone uno para abrir la ficha.
+    const consulta = (id) => sql(`insert into items (business_id, module, name, price_cents, svc_kind, duration_min, sell, status) values ('${id}', 'svc', '{"es":"Consulta DP","en":"Visit DP"}', 12000, 'cons', 30, true, 'live')`);
+    consulta(w.id);
+    await c.goto(B + `/n/${w.id}`); await c.waitForLoadState('networkidle').catch(() => {}); t = await texto(c); ok(/Medicaid/.test(t) && /Highmark/.test(t), 'y su ficha enseña los dos seguros');
     ok(/seguro/.test(sql(`select array_to_string(filter_values, ',') from businesses where id = '${w.id}'`)), 'y sale en el filtro «Acepta seguro»');
     const v = await publicar(), idV = v.id;
     ok(herr(idV) === '|sin precio|true', 'publicado sin tocar nada: sin seguros marcados ni precio inventado');
@@ -131,7 +135,7 @@ const nuevos = [];
     ok(r?.ok === true && Number(sql(`select count(*) from businesses, jsonb_object_keys(category_attrs) where id = '${idV}'`)) >= attrs0 && attrs0 > 0 && sql(`select coalesce(cash_cents::text, 'sin precio') || '|' || interp from health_settings where business_id = '${idV}'`) === 'sin precio|true', 'guardar otra cosa sin precio no inventa el precio ni borra lo demás');
     await v.p.goto(B + `/panel/${idV}/vendes/herramienta`); await v.p.waitForLoadState('networkidle').catch(() => {}); await v.p.screenshot({ path: OUT + 'doc7-panel-herramienta-m.png', fullPage: true });
     r = await accion(v.p, GUARDAR, [idV, { cash: 12000, ins: ['medicaid', 'highmark'] }]);
-    await c.goto(B + `/n/${idV}`); t = await texto(c); ok(r?.ok === true && /\$120/.test(t), 'puesto en el panel, $120 sale en su ficha');
+    consulta(idV); await c.goto(B + `/n/${idV}`); await c.waitForLoadState('networkidle').catch(() => {}); t = await texto(c); ok(r?.ok === true && /\$120/.test(t), 'puesto en el panel, $120 sale en su ficha');
     r = await accion(v.p, GUARDAR, [idV, { cash: null }]); ok(r?.ok === true && sql(`select cash_cents is null from health_settings where business_id = '${idV}'`) === 't', 'y lo puede quitar');
 
     console.log('12 · La migración 1070');
@@ -145,7 +149,7 @@ const nuevos = [];
     if (CLI) sql(`update operations set status = 'cancelled', cancelled_by = 'system', cancelled_at = now() where user_id = '${CLI}' and status in ('pending', 'confirmed')`);
     if (metidas.length) sql(`update operations set free_quota_month = null where id in (${metidas.join(',')})`);
     const h = JSON.parse(antes.h); pon(`insurers = '{${h.insurers.join(',')}}', uninsured = ${h.uninsured}, cash_cents = ${h.cash_cents ?? 'null'}, new_patients = ${h.new_patients}`);
-    sql(`update booking_policies set auto_approve = ${antes.auto === 't'} where business_id = '${S}'`); sql(`update business_stats_cache set plan = '${antes.plan}' where business_id = '${S}'`);
+    sql(antes.auto ? `update booking_policies set auto_approve = ${antes.auto === 't'} where business_id = '${S}'` : `delete from booking_policies where business_id = '${S}'`); sql(`update business_stats_cache set plan = '${antes.plan}' where business_id = '${S}'`);
     for (const n of nuevos) sql(`update businesses set status = 'closed' where id = '${n}'`);
     await br.close();
   }

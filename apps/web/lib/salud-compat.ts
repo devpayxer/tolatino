@@ -34,14 +34,15 @@ export function compat(c: Clinica, x: SeguroRef | null, cat: CatSeguro[], es: bo
   return { ok: false, sinSeguro: false, puede: c.sin, t: `${E2("No aceptan ", "They do not take ")}${n}${c.sin ? `${c.cash ? E2(` · sin seguro ${usd(c.cash)}`, ` · uninsured ${usd(c.cash)}`) : ""}${esc}` : E2(" y no atienden sin seguro", " and do not see uninsured patients")}` };
 }
 
-/* Lo que se paga sin seguro por un servicio, en centavos; null = el consultorio no lo dijo. «Gratis con tu seguro» sin un seguro que lo cubra: la consulta. */
-export const sinSeguroDe = (it: SvcSalud, c: Clinica): number | null => (it.gratis ? 0 : (it.k === "free" ? c.cash : it.cents) || null);
+/* Lo que se paga sin seguro por un servicio, en centavos; null = el consultorio no lo dijo. Un servicio «gratis con tu seguro» sin
+   precio propio no toma el de la consulta (una vacuna no cuesta lo que una consulta): se pregunta. */
+export const sinSeguroDe = (it: SvcSalud): number | null => (it.gratis ? 0 : it.cents || null);
 
 /* El precio que se dice de un servicio: l, lo grande; s, la aclaración. */
 export function precioSalud(it: SvcSalud, c: Clinica, x: SeguroRef | null, es: boolean): { l: string; s: string; copago?: boolean; declarado?: boolean } {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   if (it.gratis) return { l: E2("Gratis", "Free"), s: "" };
-  const cents = sinSeguroDe(it, c), pide = E2("Pregunta el precio", "Ask the price");
+  const cents = sinSeguroDe(it), pide = E2("Pregunta el precio", "Ask the price");
   if (x && aceptan(c, x)) {
     if (it.k === "free") return { l: E2("Sin costo", "No cost"), s: E2("NORMALMENTE, CON TU SEGURO · LO CONFIRMA EL CONSULTORIO", "USUALLY, WITH YOUR INSURANCE · THE CLINIC CONFIRMS"), declarado: true };
     if (it.k === "proc" && cents) return { l: usd(cents), s: E2("PREGUNTA SI TU SEGURO LO CUBRE", "ASK IF YOUR INSURANCE COVERS IT") };
