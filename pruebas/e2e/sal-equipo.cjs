@@ -32,7 +32,7 @@ const J = (o) => JSON.stringify(o).replace(/'/g, "''");
 
     console.log('1 · El detalle, Hoy y la lista');
     const C1 = cita('confirmed'), C2 = cita('pending', 'seg');
-    sql(`insert into operation_events (operation_id, kind, actor_kind, note) select id, 'declined', 'member', '{"es":"${LIBRE}","en":"${LIBRE}"}'::jsonb from operations where number = '${C2}'`);
+    sql(`insert into operation_events (operation_id, kind, actor, note) select id, 'declined', 'member', '{"es":"${LIBRE}","en":"${LIBRE}"}'::jsonb from operations where number = '${C2}'`);
     let h = await servido(due, `/panel/${S}/hoy?det=cita:${C1}`);
     ok(h.includes(SVC) && h.includes(C1), 'el consultorio sí ve el servicio de su cita');
     h = await servido(eq, `/panel/${S}/hoy?det=cita:${C1}&${Q}`);
@@ -45,7 +45,7 @@ const J = (o) => JSON.stringify(o).replace(/'/g, "''");
     ok(!/7391|EN LA CONSULTA|Su hijo o hija/.test(await eq.locator('body').innerText()), 'ni los 4 últimos, ni el precio, ni para quién'); await eq.screenshot({ path: OUT + 'sal-equipo-390.png', fullPage: true });
 
     console.log('2 · Su Ayuda');
-    sql(`insert into help_requests (number, operation_id, user_id, business_id, city_id, reason, wants, body, status, client_key) select 'AY-${T}', id, '${U}', '${S}', 'hzl', 'noseg', 'avisar', '${LIBRE}', 'open', gen_random_uuid() from operations where number = '${C1}'`);
+    sql(`insert into help_requests (number, operation_id, user_id, business_id, city_id, reason, wants, body, status) select 'AY-${T}', id, '${U}', '${S}', 'hzl', 'noseg', 'avisar', '${LIBRE}', 'open' from operations where number = '${C1}'`);
     h = await servido(due, `/panel/${S}/hoy?det=cita:${C1}`); ok(h.includes(LIBRE), 'el consultorio lee lo que le cuenta');
     h = await servido(eq, `/panel/${S}/hoy?det=cita:${C1}&${Q}`); ok(nada(h) && h.includes(C1), 'el equipo no lo ve en el panel del consultorio');
     h = await servido(eq, `/panel/${S}/hoy?${Q}`); ok(nada(h) && h.includes(C1) && !/noseg/.test(h), 'y en Hoy sabe que hay una Ayuda, sin el motivo');
