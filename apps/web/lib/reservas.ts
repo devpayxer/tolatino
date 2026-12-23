@@ -554,10 +554,11 @@ export async function rsvPaso(negocio: string, numero: string, paso: PasoMesa, a
   await vencerMesas({ negocio, numero });
   return txAuditada(alGuardar, async (c) => {
     await c.query(`select pg_advisory_xact_lock(hashtext('mesa:' || $1))`, [negocio]);
-    const o = (await c.query<{ id: string; status: string; detail: string | null; ymd: string; hm: string; party: number; area: string }>(
-      `select o.id::text, o.status, o.status_detail as detail, (o.scheduled_at at time zone ci.timezone)::date::text as ymd, to_char(o.scheduled_at at time zone ci.timezone, 'HH24:MI') as hm,
+    const o = (await c.query<{ id: string; status: string; detail: string | null; ymd: string; hm: string; party: number; area: string; hold: number; esDia: boolean; yaPaso: boolean }>(
+      `select o.id::text, o.status, o.status_detail as detail, coalesce(rs.hold_min, 15)::int as hold, (o.scheduled_at at time zone ci.timezone)::date <= (now() at time zone ci.timezone)::date as "esDia",
+              coalesce(now() >= o.scheduled_at + make_interval(mins => coalesce(rs.hold_min, 15)), false) as "yaPaso", (o.scheduled_at at time zone ci.timezone)::date::text as ymd, to_char(o.scheduled_at at time zone ci.timezone, 'HH24:MI') as hm,
               o.party_size as party, coalesce(o.details->>'area', 'salon') as area
-         from operations o join businesses b on b.id = o.business_id join cities ci on ci.id = b.city_id
+         from operations o join businesses b on b.id = o.business_id join cities ci on ci.id = b.city_id left join reservation_settings rs on rs.business_id = o.business_id
         where o.business_id = $1 and o.number = $2 and o.kind = 'table' for update of o`, [negocio, numero])).rows[0];
     if (!o) return no("Esa reservación no existe.", "That reservation does not exist.");
     const ya = no("Esta reservación ya cambió. Actualiza la pantalla.", "This reservation already changed. Refresh the screen.");
@@ -584,6 +585,9 @@ export async function rsvPaso(negocio: string, numero: string, paso: PasoMesa, a
       return { ok: true };
     }
     if (o.status !== "confirmed") return ya;
+    // Con el reloj del servidor: «Llegaron», desde el día de la reservación; «No llegaron», cuando se acaba lo que se guarda la mesa. Guardián puertaASuHora.
+    if (paso === "llegaron" && !o.esDia) return no("Eso se marca el día de la reservación.", "That is marked on the day of the reservation.");
+    if (paso === "nollegaron" && !o.detail && !o.yaPaso) { const h = hora(hm2m(o.hm) + o.hold), f = fechaCorta(o.ymd); return no(`Su mesa se guarda hasta las ${h} (${f.es}).`, `Their table is held until ${h} (${f.en}).`); }
     if (paso === "llegaron") { if (o.detail) return ya; await c.query(`update operations set status_detail = 'seated', updated_at = now() where id = $1`, [o.id]); await ev("seated"); return { ok: true }; }
     if (paso === "nollegaron") { if (o.detail) return ya; await c.query(`update operations set status = 'done', status_detail = 'noshow', done_at = now(), updated_at = now() where id = $1`, [o.id]); await ev("noshow"); return { ok: true }; }
     if (o.detail !== "seated") return ya;
