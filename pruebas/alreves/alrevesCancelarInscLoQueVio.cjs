@@ -10,6 +10,7 @@ const casos = [
   [C, 'if (o.k === "mes" || o.k === "semana") return { cents: 0, baja: true };', '', 'la cuenta de lo que se pierde'],
   [A, 'que, visto);', 'que);', 'la acción no pasa'],
   [E, 'que === "cancelar" ? costoCx : undefined', 'undefined', 'la hoja enseña y manda'],
+  [I, 'if (!(await soltarOtroMonto(c, {', 'if (false && !(await soltarOtroMonto(c, {', 'de otro monto'],
   [E, 'refrescar(router); return; }', 'setConfirmar(false); return; }', 'la hoja sigue abierta'],
 ];
 let bien = 0, total = 0;

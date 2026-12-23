@@ -4,7 +4,7 @@ import { CONTROL_OK, CON_PRECIO_CATALOGO, DE_LA_OPERACION } from "./visible-publ
 import { cfgSql, valores } from "./config";
 import { sinParte, textoParte, textoParteFuera } from "./partes-vivas";
 import type { Pool, PoolClient } from "pg";
-import { cobrarOperacion, comision, devolucionesDe, devolverAlCancelar, registrarRetencion, soltarRetencion, soltarSuelta, type Retenida } from "./cobros";
+import { cobrarOperacion, comision, devolucionesDe, devolverAlCancelar, registrarRetencion, soltarOtroMonto, soltarRetencion, soltarSuelta, type Retenida } from "./cobros";
 import { montoVisto } from "./monto-visto";
 import { contar, dineroAlCancelar, dineroAlCancelarCliente, dineroAlNegocio, faltaCobros, sinDevoluciones, soltadaO, vistaSoltada, type DevCancelar, type DevCuenta, type SoltadaVista } from "./devolucion-cancelar";
 import { TIPO_SQL } from "./tipo-negocio";
@@ -275,7 +275,9 @@ export async function inscribirme(userId: string, negocio: string, f: InscIn, en
       if (!pm) { await c.query("rollback"); return no("Elige la tarjeta para la matrícula.", "Choose the card for the registration fee.", { tarjeta: true }); }
       fee = Math.min(await comision(c, "insc", mat), mat);
       const cliente = await pasarela.cliente(userId, pm).catch(() => null);
-      ret = await pasarela.retener({ centavos: mat, comision: fee, destino: x.cuenta!, pm, cliente, idem: `insc-${f.clave}-${pm.slice(-24)}`, usuario: { id: userId, negocio: x.id, ciudad: x.city }, meta: { enrollment: numero, business_id: x.id } });
+      const idem = `insc-${f.clave}-${pm.slice(-24)}`;
+      if (!(await soltarOtroMonto(c, { base: idem, monto: mat, userId, negocio: x.id, ciudad: x.city, numero }))) { await c.query("rollback"); return no("Tu banco no respondió. Prueba de nuevo en un momento.", "Your bank did not respond. Try again in a moment."); }
+      ret = await pasarela.retener({ centavos: mat, comision: fee, destino: x.cuenta!, pm, cliente, idem, usuario: { id: userId, negocio: x.id, ciudad: x.city }, meta: { enrollment: numero, business_id: x.id } });
       if (!ret.ok) { await c.query("rollback"); return no("Tu tarjeta fue rechazada. No se cobró nada.", "Your card was declined. Nothing was charged.", { tarjeta: true }); }
       retenido = { pi: ret.pi, que: { es: `Inscripción ${numero} (se retuvo la matrícula y no se guardó)`, en: `Enrollment ${numero} (fee held and not saved)` }, monto: mat, persona: userId, negocio: x.id, ciudad: x.city };
       if (ret.estado === "accion") { await c.query("rollback"); const r0 = retenido; retenido = null; return bancoPide(ret, r0); }
@@ -912,9 +914,8 @@ async function vista(o: Op, cliente: boolean): Promise<InscVista> {
       { k: "enviada", t: { es: "Enviada", en: "Sent" }, hecho: true },
       { k: "confirmada", t: { es: "Confirmada", en: "Confirmed" }, hecho: conf },
       { k: "curso", t: memb ? { es: "Activa", en: "Active" } : { es: "En curso", en: "In progress" }, hecho: enCurso },
-      // CAT-26 · Una mensual o semanal no camina hacia «Cancelada»: ese paso solo sale cuando de verdad pasó; la que la escuela cerró dice «Terminada».
-      ...(memb && o.status === "cancelled" && conf ? [{ k: "terminada", t: { es: "Cancelada", en: "Cancelled" }, hecho: true }]
-        : !memb || o.status === "done" ? [{ k: "terminada", t: { es: "Terminada", en: "Finished" }, hecho: o.status === "done" }] : []),
+      // CAT-26 · Una mensual o semanal sigue mes a mes: no camina hacia «Cancelada» ni «Terminada»; la que la escuela cerró sí dice «Terminada».
+      ...(!memb || o.status === "done" ? [{ k: "terminada", t: { es: "Terminada", en: "Finished" }, hecho: o.status === "done" }] : []),
     ],
     resena: x.resena, hoy: o.hoy, fecha: !!o.det.fecha, franja: (o.det.franja as string) ?? null, neutro: !!o.det.neutro, altFranja: alt?.franja ?? null,
     plazos: await plazosInsc(),

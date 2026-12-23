@@ -13066,6 +13066,7 @@
   {"id":"APP-INSC-ESTADO.e2-7c674cd693ff","es":"Pediste la baja","en":"You asked to cancel","max_len":40,"locked":false,"n":1,"donde":["app/(app)/insc/[num]/InscEstado.tsx"]},
   {"id":"APP-INSC-ESTADO.e2-7f311a2fcb99","es":"Tu lugar","en":"Your spot","max_len":40,"locked":false,"n":2,"donde":["app/(app)/insc/[num]/InscEstado.tsx","app/admin/Transacciones.tsx"]},
   {"id":"APP-INSC-ESTADO.e2-80e825307dd7","es":"Ese grupo ya no está libre.","en":"That group is no longer open.","max_len":50,"locked":false,"n":1,"donde":["app/(app)/insc/[num]/InscEstado.tsx"]},
+  {"id":"APP-INSC-ESTADO.e2-8982f4944a4e","es":"Algo bajó de precio mientras te inscribías: vale lo que ves aquí.","en":"Something got cheaper while you were enrolling: what you see here is what applies.","max_len":130,"locked":false,"n":1,"donde":["app/(app)/insc/[num]/InscEstado.tsx"]},
   {"id":"APP-INSC-ESTADO.e2-973e17f31be0","es":"No se ha cobrado nada.","en":"Nothing has been charged.","max_len":40,"locked":false,"n":1,"donde":["app/(app)/insc/[num]/InscEstado.tsx"]},
   {"id":"APP-INSC-ESTADO.e2-97e240b3c4c2","es":"Pedir otra fecha","en":"Ask for another date","max_len":40,"locked":false,"n":1,"donde":["app/(app)/insc/[num]/InscEstado.tsx"]},
   {"id":"APP-INSC-ESTADO.e2-9dad6a45815d","es":"Ver otros grupos","en":"See other groups","max_len":40,"locked":false,"n":1,"donde":["app/(app)/insc/[num]/InscEstado.tsx"]},

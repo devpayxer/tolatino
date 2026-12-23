@@ -2124,7 +2124,7 @@ const guardianes = {
   pierdeConDevolucionParcial() {
     const G = "pierdeConDevolucionParcial";
     // 23 dic (S-62) · La de Inscripciones vive en la cuenta única que ven la hoja y el servidor (inscripciones-comun › alCancelarInsc).
-    for (const f of ["apps/web/lib/noche-reservas.ts", "apps/web/lib/fiestas-reservas.ts", "apps/web/lib/inscripciones-comun.ts"]) {
+    for (const f of ["apps/web/lib/noche-reservas.ts", "apps/web/lib/fiestas-reservas.ts", "apps/web/lib/inscripciones-comun.ts", "apps/web/lib/inscripciones.ts"]) {
       if (!existsSync(f)) { falla(G, f, 0, "falta el archivo"); continue; }
       const L = readFileSync(f, "utf8").split("\n"); let vistos = 0;
       L.forEach((l, i) => {
@@ -2132,7 +2132,7 @@ const guardianes = {
         vistos++;
         if (!/o\.(pay|pago) === "partially_refunded"/.test(l)) falla(G, f, i + 1, "«pierde» mira solo pay = captured: con una devolución parcial previa (partially_refunded) la cancelación tarde le devolvería al cliente lo que la regla deja al negocio; mira también \"partially_refunded\"");
       });
-      if (!vistos) falla(G, f, 0, "no encontré «pierde = … o.pay === \"captured\"» (¿cambió la forma? actualiza este guardián)");
+      if (!vistos && !f.endsWith("/inscripciones.ts")) falla(G, f, 0, "no encontré «pierde = … o.pay === \"captured\"» (¿cambió la forma? actualiza este guardián)");
     }
   },
 
