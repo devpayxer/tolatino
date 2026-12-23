@@ -398,9 +398,9 @@ export async function enviarCita(userId: string, negocio: string, f: CitaIn, ent
     if (edadMin && f.mayor !== true) { await c.query("rollback"); return no(`Confirma que la persona tiene ${edadMin} años o más.`, `Confirm the person is ${edadMin} or older.`); }
     if (!R.ok) { await c.query("rollback"); return { ok: false, msg: R.msg }; }
     if (A?.ask.fotos === "req" && !fotos.length) { await c.query("rollback"); return no("Agrega al menos una foto.", "Add at least one photo."); }
-    const tope = await topeSolicitudes(c, userId, P.x);
-    if (tope) { await c.query("rollback"); return { ok: false, msg: tope }; }
     const dep = Math.min(quien.dep, calc.cents), auto = quien.auto, ymd = fecha(P.x.hoy, i);
+    const tope = await topeSolicitudes(c, userId, P.x, dep > 0);
+    if (tope) { await c.query("rollback"); return { ok: false, msg: tope }; }
     const numero = `C-${(await c.query<{ n: string }>(`select nextval('operations_appt_seq')::text as n`)).rows[0]!.n}`;
     // Depósito: se retiene antes de guardar la cita (si el banco la rechaza, no hay cita).
     let ret: Awaited<ReturnType<typeof pasarela.retener>> | null = null, fee = 0;
@@ -455,14 +455,36 @@ export async function enviarCita(userId: string, negocio: string, f: CitaIn, ent
   }
 }
 
-/* «Avísame si se libera una hora»: una por persona, negocio, con quién y día. */
-export async function alertaHora(userId: string, negocio: string, con: string, i: number, on: boolean): Promise<boolean> {
+/* «Avísame si se libera una hora»: una por persona, negocio, con quién y día. Con alguien elegido, tiene que ser una persona activa de ese negocio. Hasta ALERTAS_VIVAS por cuenta (de hoy en
+   adelante y sin avisar todavía), contadas con el candado de la persona. */
+const ALERTAS_VIVAS = 10;
+export async function alertaHora(userId: string, negocio: string, con: string, i: number, on: boolean): Promise<{ on: boolean; msg?: Bi }> {
   const x = await contexto(db(), negocio);
-  if (!x || !(i >= 0 && i < DIAS)) return false;
+  if (!x || !(i >= 0 && i < DIAS)) return { on: false };
   const ymd = fecha(x.hoy, Math.floor(i)), mid = UUID.test(con) ? con : null;
-  if (on) await db().query(`insert into appointment_alerts (user_id, business_id, member_id, day) values ($1, $2, $3, $4::date) on conflict do nothing`, [userId, x.id, mid, ymd]);
-  else await db().query(`update appointment_alerts set removed_at = now() where user_id = $1 and business_id = $2 and coalesce(member_id::text, '') = coalesce($3, '') and day = $4::date and removed_at is null`, [userId, x.id, mid, ymd]);
-  return on;
+  if (!on) {
+    await db().query(`update appointment_alerts set removed_at = now() where user_id = $1 and business_id = $2 and coalesce(member_id::text, '') = coalesce($3, '') and day = $4::date and removed_at is null`, [userId, x.id, mid, ymd]);
+    return { on: false };
+  }
+  const c = await db().connect();
+  try {
+    await c.query("begin");
+    await c.query(`select pg_advisory_xact_lock(hashtext('persona:' || $1))`, [userId]);
+    const r = (await c.query<{ esta: boolean; persona: boolean; vivas: number }>(
+      `select exists (select 1 from appointment_alerts where user_id = $1 and business_id = $2 and member_id is not distinct from $3::uuid and day = $4::date and removed_at is null) as esta,
+              ($3::uuid is null or exists (select 1 from business_members where id = $3::uuid and business_id = $2 and status = 'active')) as persona,
+              (select count(*)::int from appointment_alerts where user_id = $1 and removed_at is null and notified_at is null and day >= $5::date) as vivas`, [userId, x.id, mid, ymd, x.hoy])).rows[0]!;
+    const msg = r.esta ? null : !r.persona ? { es: "Esa persona ya no atiende en este negocio. Elige otra.", en: "That person no longer works at this business. Choose someone else." }
+      : r.vivas >= ALERTAS_VIVAS ? { es: `Puedes tener hasta ${ALERTAS_VIVAS} avisos de hora libre a la vez. Quita uno o llama al negocio.`, en: `You can have up to ${ALERTAS_VIVAS} open-time alerts at once. Remove one or call the business.` } : null;
+    if (!msg && !r.esta) await c.query(`insert into appointment_alerts (user_id, business_id, member_id, day) values ($1, $2, $3, $4::date) on conflict do nothing`, [userId, x.id, mid, ymd]);
+    await c.query("commit");
+    return msg ? { on: false, msg } : { on: true };
+  } catch (e) {
+    await c.query("rollback").catch(() => undefined);
+    throw e;
+  } finally {
+    c.release();
+  }
 }
 export async function alertaDe(userId: string, negocio: string, con: string, i: number) {
   const x = await contexto(db(), negocio);

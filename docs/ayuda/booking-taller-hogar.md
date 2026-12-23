@@ -43,7 +43,11 @@ APP-NEG-HOGAR-BOOKING). Versión: 22 dic 2026. Audiencia: vecino. Tema: citas._
 | Aún no tienes tarjeta y piden depósito | La fila dice «Agregar tarjeta» y el botón de abajo dice **Agregar tarjeta** (no queda apagado): te abre la hoja para agregarla. Con tarjetas guardadas dice **Elegir tarjeta**. Al elegirla vuelve a su rótulo de siempre. |
 | Revisas y envías con depósito (el negocio confirma a mano) | En la barra de abajo el rótulo dice **HOY SE RETIENE**: el depósito se aparta de tu tarjeta al enviar y se cobra cuando el negocio confirma. Si confirma al instante, dice **HOY PAGAS**. |
 | La ley del estado pone un máximo al depósito de un trabajo de Hogar | Solo se retiene hasta ese máximo; ves el monto antes de reservar. |
-| Tienes 3 solicitudes esperando | No deja enviar otra hasta que contesten. |
+| Ya tienes 4 citas esperando respuesta en el mismo negocio, o 6 en total | No se puede pedir otra: espera a que te contesten, cancela una o llama al negocio. Las que ya vencieron no cuentan. |
+| Ya tienes 8 citas por delante en el mismo negocio, o 12 en total | Cancela una que no necesites o llama al negocio para pedir más. Las que llevan depósito no cuentan. |
+| Enviaste 8 solicitudes al mismo negocio en 24 horas, o 15 en total | Vuelve a intentarlo más tarde o llama al negocio. Cuentan también las que cancelaste. |
+| Ya usaste tu parte de las solicitudes en línea del mes de ese negocio | Para pedir otra, llama al negocio. |
+| Reservas la visita sin cargo de una garantía | No cuenta para esos límites. |
 | Quieres más del tope de la cantidad | El selector se detiene en el tope (6 llantas, 6 sensores o 3 ejes). |
 | Tu medida pasa del tope (20,000 pie², 20 cuartos o 60 salidas) o el total pasa de $20,000 | No se reserva así: pide un presupuesto. |
 | El negocio cambió el precio mientras reservabas | No se envía ni se retiene nada: «El precio cambió», y ves el nuevo. |
@@ -100,7 +104,11 @@ después de que termina.
 | You have no card yet and a deposit is asked | The row says «Add a card» and the button below says **Add card** (it is not greyed out): it opens the sheet to add one. With saved cards it says **Choose card**. Once chosen it goes back to its usual label. |
 | You review and send with a deposit (the business confirms by hand) | The bottom bar says **HELD TODAY**: the deposit is held on your card when you send and charged when the business confirms. If it confirms instantly, it says **TODAY YOU PAY**. |
 | State law caps the deposit on a home job | Only up to that maximum is held; you see the amount before booking. |
-| You have 3 requests waiting | It does not let you send another until they reply. |
+| You already have 4 bookings waiting for a reply from the same business, or 6 in total | You can't request another: wait for an answer, cancel one or call the business. Expired ones don't count. |
+| You already have 8 bookings coming up with the same business, or 12 in total | Cancel one you don't need or call the business to ask for more. Those with a deposit don't count. |
+| You sent 8 requests to the same business in 24 hours, or 15 in total | Try again later or call the business. The ones you cancelled count too. |
+| You already used your share of that business's online requests for the month | To ask for another, call the business. |
+| You book the free visit of a warranty | It does not count toward those limits. |
 | You want more than the quantity limit | The selector stops at the limit (6 tires, 6 sensors or 3 axles). |
 | Your size is over the limit (20,000 sq ft, 20 rooms or 60 vents) or the total is over $20,000 | It cannot be booked like this: ask for a quote. |
 | The business changed the price while you were booking | Nothing is sent or held: «The price changed», and you see the new one. |

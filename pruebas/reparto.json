@@ -333,6 +333,7 @@
    "rec2",
    "s28-rutas-en-vivo",
    "tarjeta-hoja",
+   "tope-persona",
    "vi-auto-pantalla"
   ],
   [
@@ -1109,6 +1110,7 @@
   "tarifa-citas": 60,
   "tarjeta-fila": 60,
   "tarjeta-hoja": 60,
+  "tope-persona": 60,
   "traslado-ui": 120,
   "traslado": 60,
   "veh-base": 60,
