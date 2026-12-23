@@ -1,7 +1,8 @@
 import "server-only";
 import type { PoolClient } from "pg";
 import { auditar, type Staff } from "./admin";
-import { RUTA_AVISO } from "./apelaciones";
+import { RUTA_AVISO, cerrarApelacionesDe } from "./apelaciones";
+import { MOTIVO_ORG_VOLVIO, MOTIVO_VOLVIO, motivoBi } from "./motivos-plantilla";
 import { avisarNegocio } from "./avisos";
 import { cfgSql, valor } from "./config";
 import { db, tx } from "./db";
@@ -25,15 +26,17 @@ const motivoDe = (razon: string | null, nota: string) => {
 async function cerrarCaso(c: Q, id: string, decision: string, motivo: string, staffId: string) {
   await c.query(`update queue_items set status = 'decided', decision = $2, reason = $3, decided_by = $4, decided_at = now() where queue = 'evt' and subject_kind = 'event' and subject_id = $1 and status = 'open'`, [id, decision, motivo || null, staffId]);
 }
+/* TAR-4 · El motivo del aviso en el idioma de quien lo recibe (los de EVT_NO; lo escrito a mano, como se escribió). */
+const motivoEvt = (m: string): Bi => { const b = motivoBi(m, EVT_NO); return { es: b.es.slice(0, 160), en: b.en.slice(0, 160) }; };
 const titulo = (e: { title: Bi }) => e.title.es;
 const panel = (negocio: string, id: string) => `/panel/${negocio}/eventos?det=evt:${id}`;
 
 /* Avisos de lo que To'Latino oculta o bloquea: siempre con el motivo y la ruta para apelar (guardián ocultarAvisaYApela). */
 export async function avisarEvtOculto(negocio: string, id: string, evento: string, motivo: string) {
-  await avisarNegocio(negocio, "evt_oculto", { evento, motivo: motivo.slice(0, 160) }, { href: RUTA_AVISO("event", id), ref: ["event", id] }).catch(() => undefined);
+  await avisarNegocio(negocio, "evt_oculto", { evento, motivo: motivoEvt(motivo) }, { href: RUTA_AVISO("event", id), ref: ["event", id] }).catch(() => undefined);
 }
 export async function avisarOrgBloqueado(negocio: string, nombre: string, motivo: string) {
-  await avisarNegocio(negocio, "evt_bloqueado", { negocio: nombre, motivo: motivo.slice(0, 160) }, { href: RUTA_AVISO("evt_org", negocio), ref: ["business", negocio] }).catch(() => undefined);
+  await avisarNegocio(negocio, "evt_bloqueado", { negocio: nombre, motivo: motivoEvt(motivo) }, { href: RUTA_AVISO("evt_org", negocio), ref: ["business", negocio] }).catch(() => undefined);
 }
 
 export type Decision = "aprobar" | "cambios" | "rechazar";
@@ -73,7 +76,7 @@ export async function decidirEvento(s: Staff, id: string, d: Decision, razon: st
   if (!r.err && r.aviso) {
     const [neg, tpl, evento, motivo, href] = r.aviso;
     // Un cambio no aprobado no se apela (la versión publicada sigue): el aviso lleva al panel para corregirlo.
-    await avisarNegocio(neg, tpl, { evento, motivo: motivo.slice(0, 160) }, { href, ref: ["event", id] }).catch(() => undefined);
+    await avisarNegocio(neg, tpl, { evento, motivo: motivoEvt(motivo) }, { href, ref: ["event", id] }).catch(() => undefined);
   }
   return { err: r.err };
 }
@@ -91,7 +94,10 @@ export async function ocultarEvento(s: Staff, id: string, ocultar: boolean, moti
     if (await esSuNegocio(c, s.id, e.business_id)) return { err: E2("Este evento es de un negocio tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): lo hace otra persona del equipo.", "This event is from a business of yours (you’re its owner or on its team, or an account merged with yours is): another team member does it.") };
     if (ocultar === !!e.hidden_at) return { err: ocultar ? "Ya está oculto." : "Ya se ve." };
     if (ocultar) await c.query(`update events set hidden_at = now(), hidden_by = $2, hidden_reason = $3 where id = $1::bigint`, [id, s.id, m]);
-    else await c.query(`update events set hidden_at = null, hidden_by = null, hidden_reason = null where id = $1::bigint`, [id]);
+    else {
+      await c.query(`update events set hidden_at = null, hidden_by = null, hidden_reason = null where id = $1::bigint`, [id]);
+      await cerrarApelacionesDe(c as PoolClient, "event", [id], s.id, MOTIVO_VOLVIO.es); // 23 dic (ADM-4) · la apelación abierta, a su favor (el aviso es evt_visible)
+    }
     await auditar(c as PoolClient, { actor: s.id, action: ocultar ? "evt.ocultar" : "evt.mostrar", targetKind: "event", targetId: id, city: e.city_id,
       before: { visible: ocultar ? "Sí" : "No" }, after: { visible: ocultar ? "No · oculto por To'Latino" : "Sí" }, reason: m });
     return { err: null, neg: e.business_id, t: titulo(e) };
@@ -122,7 +128,10 @@ export async function organizadorPaso(s: Staff, negocio: string, paso: "verifica
     if (paso === "verificar") await c.query(`update event_organizers set verified_at = now(), verified_by = $2, updated_at = now() where business_id = $1`, [negocio, s.id]);
     if (paso === "quitar_verificado") await c.query(`update event_organizers set verified_at = null, verified_by = null, updated_at = now() where business_id = $1`, [negocio]);
     if (paso === "bloquear") await c.query(`update event_organizers set blocked_at = now(), blocked_by = $2, blocked_reason = $3, verified_at = null, verified_by = null, updated_at = now() where business_id = $1`, [negocio, s.id, m]);
-    if (paso === "desbloquear") await c.query(`update event_organizers set blocked_at = null, blocked_by = null, blocked_reason = null, updated_at = now() where business_id = $1`, [negocio]);
+    if (paso === "desbloquear") {
+      await c.query(`update event_organizers set blocked_at = null, blocked_by = null, blocked_reason = null, updated_at = now() where business_id = $1`, [negocio]);
+      await cerrarApelacionesDe(c as PoolClient, "evt_org", [negocio], s.id, MOTIVO_ORG_VOLVIO.es); // 23 dic (ADM-4) · ídem (el aviso es evt_desbloqueado)
+    }
     const L: Record<typeof paso, [string, string]> = { verificar: ["Sin verificar", "Verificado"], quitar_verificado: ["Verificado", "Sin verificar"], bloquear: [o.v ? "Verificado" : "Publica con revisión", "Bloqueado"], desbloquear: ["Bloqueado", "Publica con revisión"] };
     await auditar(c as PoolClient, { actor: s.id, action: `evt.organizador.${paso}`, targetKind: "business", targetId: negocio, city: b.city_id, before: { organizador: L[paso][0] }, after: { organizador: L[paso][1] }, reason: m });
     return { err: null, nombre: b.name };

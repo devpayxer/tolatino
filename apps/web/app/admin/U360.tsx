@@ -16,6 +16,7 @@ import type { Monedas360, Puntos360 } from "@/lib/admin-gam";
 import type { Actividad360 } from "@/lib/evt-admin";
 import { diaCorto } from "@/lib/evt-comun";
 import { usrAjustarMonedas, usrAjustarPuntos, usrPisoRango } from "./acciones-gam";
+import { PLANT_COM } from "@/lib/motivos-plantilla";
 import { ORDEN_SANCIONES, PLANTILLAS_USR, SANCIONES, sub as subSancion, type Sancion } from "@/lib/sanciones";
 import {
   cambiarCiudadUsuario, cerrarSesiones, enviarMensaje, dispositivoAccion, exportarDatos, llaveRevocar, pushRevocar, levantar, notaUsuario, pedirBorrado, pedirFusion, quitarFotoPerfil, restablecerVerificacion, restaurarCuenta, sancionar, usrCasoRed, verComo,
@@ -126,7 +127,7 @@ export function U360({ u, tab, sub = "pub", com, pts, mon, topeAjuste = 500, top
     const v = vigentes[0], hasta = v?.ends_at ? E2(` hasta el ${fecha(v.ends_at)}`, ` until ${fecha(v.ends_at)}`) : "";
     const lo = u.estado === "susp" || u.estado === "ban" ? E2("Lo ve al intentar entrar.", "They see it when trying to sign in.") : E2("Lo ve en su cuenta.", "They see it in their account.");
     avisos.push(<A.AdminNote key="s" tone="bad" icon="warning" cta={P.retirar ? E2("Levantar", "Lift") : undefined}
-      onCta={() => setConf({ titulo: E2("¿Por qué se levanta?", "Why is it being lifted?"), nota: "interna", hacer: (m) => levantar(u.id, m) })}>
+      onCta={() => setConf({ titulo: E2("¿Por qué se levanta?", "Why is it being lifted?"), sub: E2("Terminan todas sus sanciones vigentes y, si apeló, su apelación se cierra a su favor. La persona recibe el motivo.", "All current sanctions end and, if they appealed, the appeal is closed in their favor. The person gets the reason."), plantillas: PLANT_COM(E2).levantar, nota: "persona", hacer: (m) => levantar(u.id, m) })}>
       {`${stL.charAt(0)}${stL.slice(1).toLowerCase()}${hasta}${v ? `: ${v.reason}` : ""} · ${lo}`}</A.AdminNote>);
   }
   const pedido = u.cambiosSensibles.find((c) => c.status === "pending");

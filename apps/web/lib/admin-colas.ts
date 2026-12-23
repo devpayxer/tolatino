@@ -386,7 +386,9 @@ export async function caso(s: Staff, id: string) {
     const ap = q.status === "open" ? await (await import("./apelaciones")).apelacionDeCaso(s.id, q.subject_id) : null;
     // 30 nov (0258) · Con toda su persona (su cuenta, sus fusionadas en cadena o la cuenta en que terminó): «mia», lo ocultó o sancionó ella; «suya», la
     // apelación es de ella. Las dos, sin botones y con su candado (decidirApelacion y la base lo vuelven a exigir). Guardián equipoNoActuaSobreSuPersona.
-    const [mia, suya] = ap ? await Promise.all([esSuPersona(db(), s.id, ap.por), esSuPersona(db(), s.id, ap.uid)]) : [false, false];
+    // Seguridad · S-66
+    const [sanciono, suya, hoy] = ap ? await Promise.all([esSuPersona(db(), s.id, ap.por), esSuPersona(db(), s.id, ap.uid), esSuPersona(db(), s.id, ap.por_hoy)]) : [false, false, false];
+    const mia = sanciono || hoy;
     return { ...base, negocio: null, apel: ap ? { ...ap, mia, suya } : null };
   }
   if (q.queue === "medios" && q.subject_kind === "business_video") {

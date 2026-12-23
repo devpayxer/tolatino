@@ -13,7 +13,7 @@ import { dispositivo } from "@/lib/cuenta";
 import { tx } from "@/lib/db";
 import { hayAcceso, ponerAcceso } from "@/lib/acceso-db";
 import { ORDEN_SANCIONES, SANCIONES, type Sancion } from "@/lib/sanciones";
-import { aplicarSancion, avisarSancion, textoSiNoAplica } from "@/lib/apelaciones";
+import { aplicarSancion, avisarLevantada, avisarSancion, cerrarApelacionesDe, levantarSanciones, ponerCuentaAlDia, textoSiNoAplica } from "@/lib/apelaciones";
 import type { ResAdm } from "./acciones-colas";
 import { esSuPersona } from "@/lib/su-persona";
 import { idioma } from "@/lib/idioma";
@@ -97,17 +97,21 @@ export async function sancionar(id: string, kind: Sancion, motivo: string): Prom
   return r;
 }
 
-/* Levantar: termina las sanciones vigentes y la cuenta vuelve a activa. */
+/* Levantar: termina las sanciones vigentes y la cuenta vuelve a activa.
+   23 dic (ADM-4) · En la misma transacción (la cuenta ya está bloqueada: persona()) se cierran a su favor las apelaciones abiertas de esas sanciones, con su caso, y después sale UN aviso. */
 export async function levantar(id: string, motivo: string): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
-  return hacer(id, ["retirar"], motivo, async (c, s, u, m) => {
-    const n = (await c.query(`update sanctions set lifted_at = now(), lifted_by = $2, lift_reason = $3
-                               where target_kind = 'user' and target_id = $1::text and lifted_at is null and (ends_at is null or ends_at > now())`, [u.id, s.id, m])).rowCount ?? 0;
-    if (!n && u.estado === "active") return E2("No tiene sanciones vigentes.", "They have no current sanctions.");
-    await c.query(`update users set status = 'active', status_until = null, status_reason = null where id = $1 and status in ('muted', 'suspended', 'banned')`, [u.id]);
+  let hecho: Parameters<typeof avisarLevantada>[0] | null = null;
+  const r = await hacer(id, ["retirar"], motivo, async (c, s, u, m) => {
+    const L = await levantarSanciones(c, { userId: u.id, staffId: s.id, motivo: m });
+    if (!L.length && u.estado === "active") return E2("No tiene sanciones vigentes.", "They have no current sanctions.");
+    const apeladas = await cerrarApelacionesDe(c, "sanction", L.map((x) => x.id), s.id, m);
+    hecho = { userId: u.id, sanciones: L, estado: u.estado, apeladas, motivo: m };
     await auditar(c, { actor: s.id, action: "usuario.levantar", targetKind: "user", targetId: u.id, city: u.city_id, before: { estado: EST[u.estado] ?? u.estado }, after: { estado: "sin sanción" }, reason: m });
     return null;
-  }, E2("Sanción levantada.", "Sanction lifted."));
+  }, E2("Sanción levantada. La persona recibe el aviso con el motivo.", "Sanction lifted. The person gets the notice with the reason."));
+  if (r.ok && hecho) await avisarLevantada(hecho);
+  return r;
 }
 
 /* Quitar la foto de perfil (usr:editar o retirar). */
@@ -223,6 +227,7 @@ export async function restaurarCuenta(id: string, motivo: string): Promise<ResAd
   return hacer(id, ["retirar"], motivo, async (c, s, u, m) => {
     if (u.status !== "deleted_pending" || !u.delete_at || new Date(u.delete_at).getTime() < Date.now()) return E2("Esta cuenta ya no se puede restaurar.", "This account can no longer be restored.");
     await c.query(`update users set status = 'active', delete_at = null, status_until = null, status_reason = null where id = $1`, [u.id]);
+    await ponerCuentaAlDia(c, u.id); // vuelve con la sanción que siga viva, si la hay
     await auditar(c, { actor: s.id, action: "usuario.restaurar", targetKind: "user", targetId: u.id, city: u.city_id, before: { estado: "borrada" }, after: { estado: "activa" }, reason: m });
     return null;
   }, E2("Cuenta restaurada.", "Account restored."), { borrada: true });

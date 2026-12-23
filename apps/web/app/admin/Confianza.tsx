@@ -21,7 +21,7 @@ type EF = (es: string, en: string) => string;
 type Tab = "res" | "sanc" | "act" | "apel" | "fraud" | "priv";
 let EN = false;
 const fecha = (d: string) => new Date(d).toLocaleDateString(EN ? "en-US" : "es-US", { day: "numeric", month: "short", year: "numeric", timeZone: "America/New_York" });
-const EST = (E2: EF): Record<string, string> => ({ open: E2("EN REVISIÓN", "UNDER REVIEW"), upheld: E2("SE MANTIENE", "UPHELD"), lifted: E2("LEVANTADA", "LIFTED") });
+const EST = (E2: EF): Record<string, string> => ({ open: E2("EN REVISIÓN", "UNDER REVIEW"), upheld: E2("SE MANTIENE", "UPHELD"), lifted: E2("LEVANTADA", "LIFTED"), closed: E2("CERRADA · CUENTA BORRADA", "CLOSED · ACCOUNT DELETED") });
 
 export function Confianza({ d, tab }: { d: D; tab: Tab }) {
   const router = useRouter(), path = usePathname(), desk = useAncho() >= 1024, cols = desk ? "repeat(auto-fill,minmax(320px,1fr))" : undefined, { E2 } = useE2();

@@ -46,10 +46,10 @@ equipo). Versión: 30 nov 2026. Audiencia: equipo. Tema: equipo._
 |---|---|---|
 | Nota interna | usr · editar | Solo la ve el equipo. No se borra. |
 | Advertencia | usr · retirar | Sin restricción. La ve en Mi cuenta con el motivo hasta que alguien la levante. |
-| Silencio 7 días / Bloquear publicación 30 días | usr · retirar | No puede mandar recomendaciones (ni publicar en Comunidad cuando abra). Lo ve en Mi cuenta y al intentar recomendar, con la fecha y el motivo. Se levanta sola. |
+| Silencio 7 días / Bloquear publicación 30 días | usr · retirar | No puede mandar recomendaciones (ni publicar en Comunidad cuando abra). Lo ve en Mi cuenta y al intentar recomendar, con la fecha y el motivo. Se levanta sola. Si la cuenta ya estaba suspendida, sigue suspendida: manda la sanción más fuerte que esté viva. |
 | Suspender 14 días | usr · retirar | Se cierran sus sesiones. Al intentar entrar ve «suspendida hasta el {fecha}» y el motivo. Se levanta sola. |
 | Banear | usr · retirar y rol Admin | Se cierran sus sesiones; no puede entrar. Ve el motivo al intentar entrar. |
-| Levantar | usr · retirar | Termina las sanciones vigentes; la cuenta vuelve a activa. |
+| Levantar | usr · retirar | Termina **todas** las sanciones vigentes y la cuenta vuelve a activa. Si la persona había apelado, su apelación se cierra a su favor y sale de la cola. Le llega **un** aviso con tu motivo (y por SMS de respaldo si no podía entrar): escríbelo como se lo dirías. |
 | Cerrar sesión / Cerrar todas | usr · editar | Entra otra vez en ese dispositivo (o en todos), con el código por SMS o con su llave de acceso. |
 | Revocar una llave de acceso | usr · editar | Esa llave ya no entra; sigue entrando con el código y puede agregar otra. Recibe un aviso (texto y app) con «la quitó el equipo de To'Latino». |
 | Bloquear dispositivo | usr · retirar | Ninguna cuenta entra desde ese dispositivo; se cierran todas sus sesiones. No se bloquea el dispositivo desde el que trabajas. |
@@ -71,7 +71,9 @@ tampoco se puede: «Ese teléfono es de tu cuenta, o de una que se juntó con la
 Avisos de moderación.
 
 **¿Puede apelar?** Sí: el aviso de la sanción trae «Apelar» (Mi cuenta › Avisos de moderación) y la revisa una persona del
-equipo distinta de quien sancionó.
+equipo distinta de quien sancionó. Si alguien la levanta antes desde aquí, la apelación se cierra sola a su favor: ya nadie la puede «Mantener».
+
+**¿En qué idioma lee el motivo?** Las plantillas, en el suyo. Lo que escribes a mano, como lo escribiste.
 
 **¿Qué es «comparte dispositivo»?** Que otra cuenta entró desde el mismo teléfono o navegador. Es una señal, no una
 prueba: una familia puede compartir teléfono. Si borra las cookies, el dispositivo cambia.
@@ -161,10 +163,10 @@ Solo lectura ve las cifras. Si el texto ya se borró por la retención, la fila 
 |---|---|---|
 | Internal note | usr · edit | Only the team sees it. It is not deleted. |
 | Warning | usr · withdraw | No restriction. They see it in My account with the reason until someone lifts it. |
-| Mute 7 days / Block posting 30 days | usr · withdraw | They cannot send recommendations (nor post in the Community when it opens). They see it in My account and when they try to recommend, with the date and the reason. It lifts by itself. |
+| Mute 7 days / Block posting 30 days | usr · withdraw | They cannot send recommendations (nor post in the Community when it opens). They see it in My account and when they try to recommend, with the date and the reason. It lifts by itself. If the account was already suspended, it stays suspended: the strongest sanction in force wins. |
 | Suspend 14 days | usr · withdraw | Their sessions are closed. When they try to sign in they see «suspended until {date}» and the reason. It lifts by itself. |
 | Ban | usr · withdraw and Admin role | Their sessions are closed; they cannot sign in. They see the reason when they try to sign in. |
-| Lift | usr · withdraw | It ends the sanctions in force; the account goes back to active. |
+| Lift | usr · withdraw | It ends **all** the sanctions in force and the account goes back to active. If the person had appealed, the appeal is closed in their favor and leaves the queue. They get **one** notice with your reason (also by backup SMS if they could not get in): write it the way you would say it to them. An open appeal closed this way can no longer be upheld. |
 | Sign out / Sign out all | usr · edit | They sign in again on that device (or on all), with the SMS code or their passkey. |
 | Revoke a passkey | usr · edit | That key no longer signs in; they still sign in with the code and can add another. They get a notice (text and app) saying «removed by the To'Latino team». |
 | Block device | usr · withdraw | No account signs in from that device; all its sessions are closed. The device you are working from cannot be blocked. |
