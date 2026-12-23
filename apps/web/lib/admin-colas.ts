@@ -401,6 +401,8 @@ export async function caso(s: Staff, id: string) {
     // 4ig · Vivienda justa: las frases frenadas de 30 días (qué frase, en qué propiedad, cuándo, quién del negocio) o la propiedad que se
     // declara vivienda para mayores. Nunca quién vive ni datos de quien pidió una visita.
     const v = await (await import("./vivienda-cola")).datosCasoVivienda(db(), q.subject_kind, q.subject_id, q.business_id, suyoN || !!(await db().query<{ x: boolean }>(`select $1 = any (vivienda_sus_negocios($2::uuid)) as x`, [q.business_id, s.id])).rows[0]?.x);
+    // La dirección, solo a quien decide.
+    if (v.propiedad && !base.puedeDecidir) v.propiedad.addr = null;
     return { ...base, negocio, vivienda: v };
   }
   if (q.queue === "grupo") {

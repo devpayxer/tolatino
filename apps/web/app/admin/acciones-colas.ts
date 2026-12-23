@@ -1148,7 +1148,7 @@ export async function pausaEstafa(id: string, pausar: boolean, texto: string): P
 /* 4ig · «Vivienda justa». Una propiedad para mayores: «Confirmar» la deja como está; «No se confirma» la oculta con el motivo (la misma decisión
    que Negocios 360°, lib/vivienda-cola.ts). Textos frenados: «Revisado, sin acción» cierra el caso; «Advertir» deja una advertencia al negocio
    (sanctions) y le avisa. En los cuatro, el caso se cierra con el motivo y queda en la auditoría; el negocio recibe el aviso salvo en «revisado». */
-export async function decidirVivienda(id: string, accion: "confirmar" | "rechazar" | "revisado" | "advertir", texto: string): Promise<ResAdm> {
+export async function decidirVivienda(id: string, accion: "confirmar" | "rechazar" | "revisado" | "advertir", texto: string, visto: string | null = null): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await quien();
   if (!s) return no(E2("Tu rol solo puede ver esta cola.", "Your role can only view this queue."));
@@ -1163,8 +1163,8 @@ export async function decidirVivienda(id: string, accion: "confirmar" | "rechaza
     if (esProp !== (accion === "confirmar" || accion === "rechazar")) return E2("Esa decisión no es de este caso.", "That decision does not belong to this case.");
     let nombre = "";
     if (esProp) {
-      const V = await (await import("@/lib/vivienda-cola")).revisarMayores(c, q.business_id, q.subject_id, accion === "confirmar", m, s.id);
-      if (!V.ok) return V.error;
+      const V = await (await import("@/lib/vivienda-cola")).revisarMayores(c, q.business_id, q.subject_id, accion === "confirmar", m, s.id, visto);
+      if (!V.ok) return V.cambio ? E2("La propiedad cambió desde que la abriste. Ábrela otra vez y revisa lo nuevo.", "The property changed since you opened it. Open it again and review what is new.") : V.error;
       nombre = V.nombre;
       await auditar(c, { actor: s.id, action: accion === "confirmar" ? "inm.mayores.confirmar" : "inm.mayores.rechazar", targetKind: "business", targetId: q.business_id, city: q.city_id, before: { propiedad: V.nombre, mayores: "por revisar" }, after: { mayores: accion === "confirmar" ? "confirmada" : "no confirmada" }, reason: m });
     } else {

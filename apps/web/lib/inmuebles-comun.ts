@@ -117,6 +117,7 @@ export const cortoVis = (dow: number, min: number, es: boolean) => `${DIA_FE(es)
 /* Lo que ve el panel (lo arma lib/inmuebles.ts; los montos ya vienen calculados del servidor). addr solo llega al panel del negocio. */
 export type VisitaPat = { dow: number; min: number; on: boolean };
 export type PropInm = {
+  rev: string; // la versión que se vio: confirmar «mayores» vale solo para ella
   id: string; kind: KindProp; deal: Deal; name: Bi; desc: Bi; fotos: string[];
   beds: number | null; baths: number | null; sqft: number | null;
   rent: number | null; price: number | null; dep: number; appFee: number; fees: { label: Bi; cents: number }[];
