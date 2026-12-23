@@ -1,6 +1,7 @@
 "use server";
 /* Decisiones de las colas (ADM-COLAS). Cada una: permiso (colas:aprobar), la cola es de su rol y de su ciudad, el
    caso sigue abierto → cambio en la fuente + caso decidido + auditoría con motivo, en una transacción. */
+import { FALTA_CAUSA, causaOculto } from "@/lib/causa-oculto";
 import { revalidatePath } from "next/cache";
 import { recalcularFiltrosSP } from "@/lib/salud-pro";
 import type { PoolClient } from "pg";
@@ -294,19 +295,22 @@ export async function decidirSello(id: string, accion: "aprobar" | "info" | "no"
 }
 
 /* Negocios nuevos: todo bien (revisado) u ocultar con motivo. */
-export async function decidirNuevo(id: string, accion: "ok" | "ocultar", motivo: string): Promise<ResAdm> {
+export async function decidirNuevo(id: string, accion: "ok" | "ocultar", motivo: string, causa: string | null = null): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await quien();
   if (!s) return no(E2("Tu rol solo puede ver esta cola.", "Your role can only view this queue."));
   const m = accion === "ok" ? "Revisión ligera sin hallazgos" : motivoOk(motivo);
   if (!m) return no(E2("Escribe el motivo.", "Write the reason."));
+  const k = accion === "ocultar" ? causaOculto(causa) : null;
+  if (accion === "ocultar" && !k) return no(FALTA_CAUSA(E2));
   const r = await tx(async (c) => {
     const q = await abrir(c, s, id);
     if (typeof q === "string") return q;
     if (q.queue !== "nuevo") return E2("Ese caso no es de esta cola.", "That case is not in this queue.");
     if (accion === "ocultar") {
-      await c.query(`update businesses set status = 'hidden', status_reason = $2, status_at = now(), status_by = $3, updated_at = now() where id = $1 and status = 'active'`, [q.business_id, m, s.id]);
-      await auditar(c, { actor: s.id, action: "negocio.ocultar", targetKind: "business", targetId: q.business_id, city: q.city_id, before: { estado: "visible" }, after: { estado: "oculto" }, reason: m });
+      const u = await c.query(`update businesses set status = 'hidden', status_reason = $2, status_at = now(), status_by = $3, hidden_cause = $4, updated_at = now() where id = $1 and status = 'active'`, [q.business_id, m, s.id, k]);
+      if (!u.rowCount) return E2("Ese negocio ya no está a la vista: míralo en su 360° y cierra este caso con «Todo bien».", "That business is no longer visible: check its 360° and close this case with “All good”.");
+      await auditar(c, { actor: s.id, action: "negocio.ocultar", targetKind: "business", targetId: q.business_id, city: q.city_id, before: { estado: "visible" }, after: { estado: "oculto", causa: k }, reason: m });
     } else {
       await auditar(c, { actor: s.id, action: "negocio.revisado", targetKind: "business", targetId: q.business_id, city: q.city_id, before: { revision: "nuevo" }, after: { revision: "revisado" }, reason: m });
     }
@@ -1104,7 +1108,7 @@ export async function decidirEstafa(id: string, accion: "sancion" | "sin_accion"
     const item = accion === "sancion" ? await E.sancionarPorAyuda(c, h.id, s.id, m) : await E.reanudarPausa(c, h.id, s.id, m);
     await c.query(`update help_requests set status = 'resolved', resolution = $2, resolved_at = now(), resolved_by = $3, closed_by = 'admin', updated_at = now() where id = $1::bigint`, [h.id, m, s.id]);
     await cerrar(c, q, s, accion === "sancion" ? "sancion" : "sin_accion", m);
-    await auditar(c, { actor: s.id, action: accion === "sancion" ? "estafa.sancionar" : "estafa.sin_accion", targetKind: "business", targetId: q.business_id ?? "", city: q.city_id, before: { solicitud: h.number, caso: "abierto" }, after: { caso: accion === "sancion" ? "sanción: advertencia y anuncio retirado" : "sin acción", anuncio: item ?? "—" }, reason: m });
+    await auditar(c, { actor: s.id, action: accion === "sancion" ? "estafa.sancionar" : "estafa.sin_accion", targetKind: "business", targetId: q.business_id ?? "", city: q.city_id, before: { solicitud: h.number, caso: "abierto" }, after: { caso: accion === "sancion" ? "sanción: advertencia y anuncio retirado" : "sin acción", anuncio: item ?? "—", ...(accion === "sancion" && item ? { causa: "seguridad" } : {}) }, reason: m });
     return `ok|${h.number}|${q.business_id ?? ""}|${item ?? ""}`;
   });
   if (!r.startsWith("ok|")) return no(r);
@@ -1151,7 +1155,7 @@ export async function pausaEstafa(id: string, pausar: boolean, texto: string): P
 /* 4ig · «Vivienda justa». Una propiedad para mayores: «Confirmar» la deja como está; «No se confirma» la oculta con el motivo (la misma decisión
    que Negocios 360°, lib/vivienda-cola.ts). Textos frenados: «Revisado, sin acción» cierra el caso; «Advertir» deja una advertencia al negocio
    (sanctions) y le avisa. En los cuatro, el caso se cierra con el motivo y queda en la auditoría; el negocio recibe el aviso salvo en «revisado». */
-export async function decidirVivienda(id: string, accion: "confirmar" | "rechazar" | "revisado" | "advertir", texto: string): Promise<ResAdm> {
+export async function decidirVivienda(id: string, accion: "confirmar" | "rechazar" | "revisado" | "advertir", texto: string, visto: string | null = null): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await quien();
   if (!s) return no(E2("Tu rol solo puede ver esta cola.", "Your role can only view this queue."));
@@ -1166,10 +1170,10 @@ export async function decidirVivienda(id: string, accion: "confirmar" | "rechaza
     if (esProp !== (accion === "confirmar" || accion === "rechazar")) return E2("Esa decisión no es de este caso.", "That decision does not belong to this case.");
     let nombre = "";
     if (esProp) {
-      const V = await (await import("@/lib/vivienda-cola")).revisarMayores(c, q.business_id, q.subject_id, accion === "confirmar", m, s.id);
-      if (!V.ok) return V.error;
+      const V = await (await import("@/lib/vivienda-cola")).revisarMayores(c, q.business_id, q.subject_id, accion === "confirmar", m, s.id, visto);
+      if (!V.ok) return V.cambio ? E2("La propiedad cambió desde que la abriste. Ábrela otra vez y revisa lo nuevo.", "The property changed since you opened it. Open it again and review what is new.") : V.error;
       nombre = V.nombre;
-      await auditar(c, { actor: s.id, action: accion === "confirmar" ? "inm.mayores.confirmar" : "inm.mayores.rechazar", targetKind: "business", targetId: q.business_id, city: q.city_id, before: { propiedad: V.nombre, mayores: "por revisar" }, after: { mayores: accion === "confirmar" ? "confirmada" : "no confirmada" }, reason: m });
+      await auditar(c, { actor: s.id, action: accion === "confirmar" ? "inm.mayores.confirmar" : "inm.mayores.rechazar", targetKind: "business", targetId: q.business_id, city: q.city_id, before: { propiedad: V.nombre, mayores: "por revisar" }, after: accion === "confirmar" ? { mayores: "confirmada" } : { mayores: "no confirmada", causa: "otra" }, reason: m });
     } else {
       if (accion === "advertir") await c.query(`insert into sanctions (target_kind, target_id, city_id, kind, reason, by_staff) values ('business', $1, $2, 'adv', $3, $4)`, [q.business_id, q.city_id, `Vivienda justa: ${m}`.slice(0, 500), s.id]);
       await cerrar(c, q, s, accion, m);

@@ -43,6 +43,10 @@ Compa como copiloto del equipo). Versión: 30 nov 2026. Audiencia: equipo. Tema:
 | Ocultar / Mostrar una novedad · Pausar / Reanudar Novedades | 360 › Contenido | neg · retirar | La novedad sale de su página; panel: «OCULTA POR TO’LATINO» con el motivo. En pausa: sin pestaña y sin precios de oferta; el dueño ve el motivo |
 | Ocultar / Mostrar una vacante · Pausar / Reanudar Jobs | 360 › Contenido | neg · retirar | La vacante sale de su página y nadie nuevo aplica (las solicitudes se quedan); panel: «OCULTA POR TO’LATINO» con el motivo. En pausa: sin pestaña Jobs; el dueño ve el motivo |
 
+**Al ocultar** un negocio, un artículo (plato, producto, servicio, propiedad o carro), a alguien del equipo, una vacante o un evento se elige además por qué: **Seguridad o
+posible estafa** u **Otra cosa** (fotos, datos, repetido). No viene nada marcado y sin elegirlo no se oculta. Queda en la auditoría; el negocio lee el motivo que escribes, no
+esta elección. «Pausar» no lo pide: todavía no se ha decidido nada.
+
 Toda acción pide motivo (salvo las aprobaciones, que guardan uno fijo) y queda en la auditoría: quién, qué, antes →
 después, motivo y cuándo. Nada se borra.
 
@@ -243,6 +247,10 @@ A los 90 días de pedido el borrado (se cambia en Configuración › Retención,
 | Hide / Restore a review | 360 › Content | biz · remove | Same as Hide in Content reports; Restore puts it back on the page and in the ★ |
 | Hide / Show an update · Pause / Resume Updates | 360 › Content | biz · remove | The update leaves its page; dashboard: «HIDDEN BY TO’LATINO» with the reason. When paused: no tab and no deal prices; the owner sees the reason |
 | Hide / Show an opening · Pause / Resume Jobs | 360 › Content | biz · remove | The opening leaves its page and no new person applies (applications stay); dashboard: «HIDDEN BY TO’LATINO» with the reason. When paused: no Jobs tab; the owner sees the reason |
+
+**When you hide** a business, an item (dish, product, service, property or car), someone on its team, a job or an event, you also pick why: **Safety or possible scam** or
+**Something else** (photos, details, duplicate). Nothing is preselected, and without it nothing is hidden. It stays in the audit log; the business reads the reason you write,
+not this choice. “Pause” does not ask for it: nothing has been decided yet.
 
 Every action asks for a reason (except approvals, which store a fixed one) and goes to the audit log: who, what, before → after, reason and when.
 Nothing is deleted.

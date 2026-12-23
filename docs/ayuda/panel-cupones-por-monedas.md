@@ -1,8 +1,8 @@
 # Panel del negocio: cupones por monedas · Business dashboard: coupons for coins
 
 _Pantallas: **Panel › Tu página › Cupones por monedas** (`/panel/{negocio}/pagina/cup`; editor «Crear» / «Editar»). Teléfono y escritorio. Plan
-**Pro** (en Free se ve el candado «Ver Pro»). Crear, editar, pausar y terminar: quien tiene acceso a «Tu página»; validar un código: «Tu página» o
-«Hoy y pedidos». Versión: 23 dic 2026. Audiencia: negocio. Tema: panel._
+**Pro** (en Free se ve el candado «Ver Pro»). Crear, editar, pausar y terminar: quien tiene acceso a «Tu página»; validar un código: «Tu página», o
+«Hoy y pedidos» desde Hoy mientras haya un cupón En la Comunidad. Versión: 23 dic 2026. Audiencia: negocio. Tema: panel._
 
 ## Qué hace
 - **Escanear cupón** (arriba): la cámara lee el QR que el vecino tiene junto a su código; lo valida igual que escribirlo.
@@ -27,7 +27,7 @@ _Pantallas: **Panel › Tu página › Cupones por monedas** (`/panel/{negocio}/
 | Se acaba el cupo del mes | Los vecinos ven «Agotado este mes» hasta el día 1. |
 | Pausas o terminas | Deja de salir en la Comunidad al instante; los códigos ya canjeados siguen valiendo hasta que vencen. |
 | To'Latino lo pausa | Te llega el aviso con el motivo y el panel lo dice; no lo puedes reanudar tú (escríbenos). |
-| Tu negocio pasa a Free | Los cupones dejan de salir; puedes seguir validando los códigos ya canjeados. |
+| Tu negocio pasa a Free | Los cupones dejan de salir y el panel muestra el candado «Ver Pro»: no puedes validar códigos mientras estés en Free. |
 | Pones un teléfono o un correo en el texto | No se guarda: «Sin teléfonos, correos ni direcciones en el cupón». |
 
 ## Preguntas frecuentes
@@ -64,7 +64,7 @@ _Pantallas: **Panel › Tu página › Cupones por monedas** (`/panel/{negocio}/
 | The monthly quota runs out | Neighbors see «Gone this month» until the first day of the month. |
 | You pause or end it | It stops showing in the Community at once; codes already redeemed stay valid until they expire. |
 | To'Latino pauses it | You get the notice with the reason and the panel says so; you cannot resume it yourself (write to us). |
-| Your business goes to Free | Coupons stop showing; you can keep validating the codes already redeemed. |
+| Your business goes to Free | Coupons stop showing and the dashboard shows the «See Pro» lock: you cannot validate codes while on Free. |
 | You put a phone number or an email in the text | It is not saved: «No phone numbers, emails or addresses in the coupon». |
 
 ### FAQ

@@ -2,6 +2,7 @@
 /* 6a · Super Admin › Eventos y boletos y Colas › Eventos a revisar. Permisos (adm-data.js PERM evt): decidir y verificar al
    organizador piden evt:aprobar (Admin y Ciudad); ocultar del módulo y bloquear la publicación, evt:retirar (Admin). Cada decisión la
    toma lib/evt-revision.ts con la fila bloqueada, la auditoría, el libro de revisión y el aviso al negocio con el motivo. */
+import { FALTA_CAUSA, causaOculto } from "@/lib/causa-oculto";
 import { revalidatePath } from "next/cache";
 import { auditar, requerir } from "@/lib/admin";
 import { db, tx } from "@/lib/db";
@@ -29,10 +30,12 @@ export async function evtDecidir(id: string, d: Decision, razon: string | null, 
   return { ok: true, mensaje: d === "aprobar" ? E2("Publicado. El negocio recibe el aviso.", "Published. The business gets the notice.") : d === "cambios" ? E2("Cambios pedidos. El negocio recibe el motivo.", "Changes requested. The business gets the reason.") : E2("No aprobado. El negocio recibe el motivo y puede apelar.", "Not approved. The business gets the reason and can appeal.") };
 }
 
-export async function evtOcultar(id: string, ocultar: boolean, motivo: string): Promise<ResAdm> {
+export async function evtOcultar(id: string, ocultar: boolean, motivo: string, causa: string | null = null): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await requerir("evt", "retirar");
-  const r = await ocultarEvento(s, String(id), !!ocultar, motivoOk(motivo));
+  const k = ocultar ? causaOculto(causa) : null;
+  if (ocultar && !k) return no(FALTA_CAUSA(E2));
+  const r = await ocultarEvento(s, String(id), !!ocultar, motivoOk(motivo), k);
   if (r.err) return no(r.err);
   listo();
   return { ok: true, mensaje: ocultar ? E2("Oculto del módulo. El organizador recibe el motivo y puede apelar.", "Hidden from the module. The organizer gets the reason and can appeal.") : E2("Visible otra vez.", "Visible again.") };

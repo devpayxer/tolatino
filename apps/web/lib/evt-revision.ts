@@ -1,4 +1,5 @@
 import "server-only";
+import { FALTA_CAUSA, type CausaOculto } from "./causa-oculto";
 import type { PoolClient } from "pg";
 import { auditar, type Staff } from "./admin";
 import { RUTA_AVISO } from "./apelaciones";
@@ -79,21 +80,22 @@ export async function decidirEvento(s: Staff, id: string, d: Decision, razon: st
 }
 
 /* Ocultar del módulo / volver a mostrar (aparte del estado: volver a mostrar devuelve lo que era). */
-export async function ocultarEvento(s: Staff, id: string, ocultar: boolean, motivo: string): Promise<R> {
+export async function ocultarEvento(s: Staff, id: string, ocultar: boolean, motivo: string, causa: CausaOculto | null): Promise<R> {
   if (!ID.test(id)) return { err: "Ese evento no existe." };
   const m = motivo.trim().slice(0, 500);
   if (m.length < 3) return { err: "Escribe el motivo." };
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  if (ocultar && !causa) return { err: FALTA_CAUSA(E2) };
   const r = await tx(async (c): Promise<R & { neg?: string; t?: string }> => {
     const e = await filaEvento(c, id, null, true);
     if (!e || (s.cities.length && !s.cities.includes(e.city_id))) return { err: "Ese evento no existe." };
     // 30 nov (0260) · Ni ocultar ni volver a mostrar un evento de su propio negocio. Guardián equipoNoActuaSobreSuNegocio.
     if (await esSuNegocio(c, s.id, e.business_id)) return { err: E2("Este evento es de un negocio tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): lo hace otra persona del equipo.", "This event is from a business of yours (you’re its owner or on its team, or an account merged with yours is): another team member does it.") };
     if (ocultar === !!e.hidden_at) return { err: ocultar ? "Ya está oculto." : "Ya se ve." };
-    if (ocultar) await c.query(`update events set hidden_at = now(), hidden_by = $2, hidden_reason = $3 where id = $1::bigint`, [id, s.id, m]);
+    if (ocultar) await c.query(`update events set hidden_at = now(), hidden_by = $2, hidden_reason = $3, hidden_cause = $4 where id = $1::bigint`, [id, s.id, m, causa]);
     else await c.query(`update events set hidden_at = null, hidden_by = null, hidden_reason = null where id = $1::bigint`, [id]);
     await auditar(c as PoolClient, { actor: s.id, action: ocultar ? "evt.ocultar" : "evt.mostrar", targetKind: "event", targetId: id, city: e.city_id,
-      before: { visible: ocultar ? "Sí" : "No" }, after: { visible: ocultar ? "No · oculto por To'Latino" : "Sí" }, reason: m });
+      before: { visible: ocultar ? "Sí" : "No" }, after: { visible: ocultar ? "No · oculto por To'Latino" : "Sí", ...(ocultar ? { causa } : {}) }, reason: m });
     return { err: null, neg: e.business_id, t: titulo(e) };
   });
   if (r.err || !r.neg) return { err: r.err };

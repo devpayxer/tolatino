@@ -269,7 +269,7 @@ const ADM = '5705550199';
     // La familia «sale solo en ciertas filas», por la hoja del equipo: Negocio 360 › Lo que vende › Ocultar el plato (platoOcultar, nota persona).
     await padm.goto(`${B}/admin/negocios/${NEG.id}?tab=vende`);
     await clic(fila(padm, 'Plato oculto', 'Ocultar').last().getByText('Ocultar', { exact: true }));
-    await hoja(padm, T['items.hidden_reason (oculto)'], 'Confirmar');
+    await clic(padm.getByText('Otra cosa: fotos, datos, repetido', { exact: true })); await hoja(padm, T['items.hidden_reason (oculto)'], 'Confirmar');
     ok(await espera(() => sql(`select status || '|' || coalesce(hidden_reason, '') || '|' || (hidden_by is not null) from items where business_id = '${NEG.id}' and name->>'es' = 'Plato oculto'`) === `hidden|${T['items.hidden_reason (oculto)']}|true`),
       'por la hoja del equipo (por fila): Negocio 360 › Ocultar el plato guarda el motivo y quién del equipo');
     const E2 = sql(`insert into data_exports (user_id, business_id, is_test) values ('${UA}', '${NEG.id}', true) returning id`).split('\n')[0];
@@ -304,7 +304,7 @@ const ADM = '5705550199';
     T.estado = tag('EST');
     await padm.goto(`${B}/admin/negocios/${NEG.id}`);
     await clic(boton(padm, 'Ocultar'));
-    await hoja(padm, T.estado, 'Confirmar');
+    await clic(padm.getByText('Otra cosa: fotos, datos, repetido', { exact: true })); await hoja(padm, T.estado, 'Confirmar');
     ok(await espera(() => sql(`select status || '|' || coalesce(status_reason, '') from businesses where id = '${NEG.id}'`) === `hidden|${T.estado}`), 'por la hoja del equipo (persona): Negocio 360 › Ocultar guarda el motivo');
     ok((await html(pa, `/panel/${NEG.id}`)).t.includes(T.estado) && (await html(pa, `/panel/${NEG.id}/hoy`)).t.includes(T.estado), 'página oculta: el motivo viaja a Tu página y a Hoy (donde se pinta)');
     for (const u of ['/mensajes', '/pagina/ver', '/pagina/fotos', '/mas', '/vendes']) { r = await html(pa, `/panel/${NEG.id}${u}`); ok(r.s === 200 && !r.t.includes(T.estado), `página oculta: el motivo NO viaja a ${u} (no lo pinta) (${r.s})`); }
