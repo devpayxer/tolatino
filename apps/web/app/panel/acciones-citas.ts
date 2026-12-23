@@ -100,9 +100,9 @@ export async function citaCancelar(id: string, numero: string, motivo: string): 
   const a = await entrar(id);
   if (!a) return { ok: false, mensaje: { es: "No tienes acceso a esta parte del panel.", en: "You don’t have access to this part of the dashboard." } };
   const mot = String(motivo ?? "");
-  // En Doctores el motivo no va a la auditoría: puede decir algo de la persona. Lo ve ella en su cita.
+  // En Doctores y Profesionales el motivo no va a la auditoría: puede decir algo de la persona. Lo ve ella en su cita.
   const r = await cancelarCitaNegocio(a.negocio.id, String(numero ?? ""), mot, a.yo.id, !!(await accesoPanel(id, "pay")),
-    (c) => auditar(c, a, "cita.cancelar", { cita: numero, ...(a.negocio.category_id === "NEG-SALUD" ? {} : { motivo: mot.trim().slice(0, 200) }) }));
+    (c) => auditar(c, a, "cita.cancelar", { cita: numero, ...(a.negocio.category_id === "NEG-SALUD" || a.negocio.category_id === "NEG-PRO" ? {} : { motivo: mot.trim().slice(0, 200) }) }));
   return r.ok ? r : { ok: false, mensaje: r.msg };
 }
 

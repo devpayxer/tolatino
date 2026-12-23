@@ -7,7 +7,7 @@
 const { chromium } = require('playwright');
 const X = require('../lib/citas-negocio-base.cjs');
 const { cargarApp } = require('../lib/ts-servidor.cjs');
-const { sql, ok, bien, malo, msg, accion, idDe, cita, op, est, pago, salio, cobros, avisos, eventos, abiertas, barrido, configurar, deOp, primero, B, ENT } = X;
+const { sql, ok, bien, malo, msg, accion, idDe, cita, op, est, pago, salio, cobros, aviso, avisos, eventos, abiertas, barrido, configurar, deOp, primero, B, ENT } = X;
 const { Client } = require(require.resolve('pg', { paths: [ENT.RAIZ + '/apps/web'] }));
 const uuid = () => require('crypto').randomUUID(), D3 = -3 * 1440, espera = (ms) => new Promise((s) => setTimeout(s, ms));
 
@@ -56,10 +56,11 @@ async function enFila(biz, a, b) {
     await pasada(); ok(est(dev) === 'expired|sinmarcar|' && est(ret) === 'expired|sinmarcar|' && est(rec) === 'confirmed||', 'cuando ese dinero termina, sí se cierra; la del reclamo sigue esperando');
 
     console.log('2 · La rebaja acordada');
-    // Solo se acuerda con el trabajo de Auto o de Hogar a medias, y esas no las cierra sola la app como hechas: si nadie marcó nada, la rebaja se cancela y el dinero queda como está.
+    // Solo se acuerda con el trabajo de Auto o de Hogar a medias, y esas no las cierra sola la app como hechas: si nadie marcó nada, el dinero queda como está y el caso pasa al equipo.
     const w1 = cita(N.auto.id, Ana, 'auto', D3, { dep: 2000, paso: 'road', dom: true }), w2 = cita(N.hogar.id, Ana, 'hogar', D3, { dep: 2000, paso: 'road' }), w3 = cita(N.bell.id, Ana, '', -30, { dep: 1000, paso: 'live' }), w4 = cita(N.hogar.id, Ana, 'hogar', D3, { dep: 2000, paso: 'ready' });
     for (const x of [w1, w2, w4]) reclamo(x, 'medias', acuerdo(500)); await Promise.all([pasada(), pasada()]);
-    ok([w1, w2].every((x) => est(x) === 'expired|sinmarcar|' && ay(x, 'agreed_state') === 'cancelled' && pago(x) === 'captured|0' && salio(x) === '0|0'), 'si nadie marcó que se dio, la rebaja queda cancelada y no se mueve dinero'); ok(est(w4) === 'confirmed|ready|' && ay(w4, 'agreed_state') === 'agreed', 'con el trabajo listo no se cierra sola: la rebaja sigue acordada');
+    ok([w1, w2].every((x) => est(x) === 'expired|sinmarcar|' && ay(x, 'agreed_state') === 'cancelled' && pago(x) === 'captured|0' && salio(x) === '0|0'), 'si nadie marcó que se dio, no se mueve dinero solo');
+    ok([w1, w2].every((x) => ay(x, `status || '|' || escalated_by`) === 'escalated|system' && sql(`select count(*) from queue_items where subject_kind = 'help_request' and status = 'open' and subject_id = '${ay(x, 'id')}'`) === '1' && eventos(x, 'rebate_review') === 1 && /rebaja/.test(aviso(x, 'cita_sinmarcar'))), 'y la rebaja que el negocio aceptó la revisa el equipo, una vez, dicho al cliente'); ok(est(w4) === 'confirmed|ready|' && ay(w4, 'agreed_state') === 'agreed', 'con el trabajo listo no se cierra sola: la rebaja sigue acordada');
     r = await pide(w3, 'medias', { amount: '5' }); ok(r?.ok === false && ay(w3, 'count(*)') === '0', `en Belleza no se acuerda a media cita (${msg(r)})`);
 
     console.log('3 · «No llegó» con otro reclamo');
@@ -74,6 +75,7 @@ async function enFila(biz, a, b) {
       const x = cita(N[k].id, Ana, rubro, k === 'hogar' ? -300 : 600, { dep: 1800, dom: k === 'auto' }), pronto = cita(N[k].id, Ana, rubro, 600, { dep: 1800 }), corta = (y, min) => sql(`update operations set status = 'cancelled', cancel_reason = '${razon}', cancelled_by = '${por}', cancelled_at = now() - interval '${min} minutes' where number = '${y}'`); corta(x, 6); corta(pronto, 1);
       await Promise.all([pasada(), pasada(), c.request.get(B + `/cita/${x}`)]); await pasada();
       ok(pago(x) === 'refunded|1800' && salio(x) === '1|1800' && salio(pronto) === '0|0', `${k} (${razon}): el barrido devuelve los $18 una vez, y espera a la que acaba de pasar`);
+      ok(avisos(x, razon === 'negocio' ? 'cita_biz_cx' : 'biz_cita_nollego') === 1, `${k} (${razon}): y manda el aviso que faltó, una vez`);
     }
 
     console.log('5 · No es una venta ni se reseña');
@@ -98,6 +100,11 @@ async function enFila(biz, a, b) {
     rs = await enFila(N.bell.id, () => contesta(N.bell, f1, 'ok'), () => paso(N.bell, f1, 'llego')); ok(rs[0]?.ok && rs[1]?.ok === false && est(f1) === 'cancelled||no_atendio' && salio(f1) === '1|1000', '«No me atendieron» aceptado primero: queda cancelada y no se empieza');
     rs = await enFila(N.bell.id, () => cx(N.bell, f2), () => contesta(N.bell, f2, 'ok')); ok(rs[0]?.ok && est(f2) === 'cancelled||negocio' && salio(f2) === '1|1000' && ay(f2, 'status') === 'resolved', 'el negocio la cancela con el reclamo abierto: una devolución, y el reclamo se cierra');
     rs = await enFila(N.hogar.id, () => yo(f3, 'nollego'), () => paso(N.hogar, f3, 'llegue')); ok(rs[0]?.ok && rs[1]?.ok === false && est(f3) === 'cancelled||no_llego' && salio(f3) === '1|1000', '«No llegó» primero: «Llegué» ya no entra');
+
+    // Lo que el cliente ya dijo no se le voltea: con su reclamo abierto el negocio no marca «No llegó», y pasado el tiempo de «No llegó» el negocio no marca «No había nadie».
+    const f4 = cita(N.bell.id, Ana, '', -60, { dep: 1000 }), f5 = cita(N.hogar.id, Ana, 'hogar', -260, { dep: 1000 }), f6 = cita(N.hogar.id, Ana, 'hogar', -30, { dep: 1000 }); bien(await pide(f4), 'pedir');
+    malo(await paso(N.bell, f4, 'nollego'), /Contéstale en la Ayuda/, 'con «No me atendieron» abierto, «No llegó» no entra'); malo(await paso(N.hogar, f5, 'nadie'), /antes de las/, 'pasada la franja y su espera, «No había nadie» ya no'); bien(await paso(N.hogar, f6, 'nadie'), 'nadie');
+    ok(est(f4) === 'confirmed||' && est(f5) === 'confirmed||' && est(f6) === 'done|noshow|', 'a tiempo, sí');
 
     console.log('8 · Los plazos, desde Configuración');
     const S = await (await br.newContext(X.TEL)).newPage(); await X.entrar(S, '5705550199'); await S.goto(B + '/admin'); const CFG = idDe('configCambiar', 'acciones-config'), pon = async (k, v) => { volver.push(configurar(k, Number(sql(`select cfg_int('${k}')`)))); bien(await accion(S, CFG, [k, String(v), 'prueba']), k); };

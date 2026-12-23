@@ -46,10 +46,13 @@ belleza). Versión: 22 dic 2026. Audiencia: negocio. Tema: panel._
 | Cambias de «rentan silla» a «empleados» | Los precios por silla se guardan pero no se usan; todos cobran el precio del local. |
 | Ocultas un servicio | Deja de salir en tu página; no se borra y lo vuelves a mostrar cuando quieras. |
 | No puedes atender una cita confirmada | En el detalle de la cita: **pásala** a otra persona, **propón otra hora** o **cancélala**. Si la cancelas se devuelve todo lo que pagó el cliente en la app, aunque falte poco, y escribes el motivo: el cliente lo lee. |
-| A quién le puedes pasar una cita | La lista trae solo a quien recibe citas, hace ese servicio, trabaja a esa hora y la tiene libre. En consultorios y profesionales, además, con su licencia verificada. Se puede desde 14 días antes. |
+| A quién le puedes pasar una cita | La lista trae solo a quien recibe citas, hace ese servicio, trabaja a esa hora y la tiene libre. En consultorios y profesionales, además, con su licencia verificada y vigente el día de la cita. Se puede desde 14 días antes. |
 | La cita tiene depósito y es de una silla rentada | No se pasa a otra persona: el depósito está en la cuenta de esa silla. Cancélala y se devuelve completo. |
 | Quien cancela no tiene el permiso de Cobros | Puede cancelar las citas sin depósito. Si hay dinero que devolver, lo hace quien tenga ese permiso. |
 | Propones otra hora | La cita sigue a su hora mientras el cliente contesta. Vence sola con tu plazo de respuesta. Solo una propuesta a la vez, tuya o del cliente. Una visita de plan, una urgencia, un traslado o una flota no se mueven así. |
+| Ya propusiste 3 horas, o ya cambiaste 3 veces a la persona | En esa cita no se puede una vez más: cada cambio le llega al cliente. Llámalo o cancélala. |
+| El motivo de cancelar | Lo lee el cliente. No van teléfonos, correos ni enlaces. |
+| El cliente dice que llegó y no lo atendieron | Contéstale en la Ayuda. Mientras siga abierto, la cita no se marca «No llegó». |
 | To'Latino pausa Citas | Tu página dice «llama o pasa por el local»; las citas ya pedidas siguen. Ves el motivo arriba en el panel. |
 | To'Latino oculta un servicio | Sale «Oculto por To'Latino» con el motivo; no se puede volver a mostrar desde el panel. |
 

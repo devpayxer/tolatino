@@ -5,7 +5,8 @@ import type { Q } from "./citas";
 import { devolverAlCancelar, soltarRetencion } from "./cobros";
 import { cfgSql } from "./config";
 import { db, tx } from "./db";
-import { soltadaO, type DevCancelar } from "./devolucion-cancelar";
+import { rebajaAlEquipo } from "./ayuda-acuerdo";
+import { dineroAlCancelar, dineroAlNegocio, soltadaO, type DevCancelar } from "./devolucion-cancelar";
 import { cobrarLiquidacion, planLiquidar } from "./estimados";
 import { usd } from "./dinero-comun";
 import { PEDIR_AYUDA_SQL } from "./ayuda-etapa";
@@ -118,17 +119,18 @@ export async function devolverLoCobrado(id: string, x: ParaDevolver): Promise<De
 
 /* ── El barrido ── */
 export type Avisos = {
-  cliente: (numero: string, tpl: string, extra?: Record<string, string | Bi>) => Promise<void>;
-  negocio: (numero: string, tpl: string, extra?: Record<string, string | number | Bi>) => Promise<void>;
+  cliente: (numero: string, tpl: string, extra?: Record<string, string | Bi>, o?: { unaVez?: string }) => Promise<void>;
+  negocio: (numero: string, tpl: string, extra?: Record<string, string | number | Bi>, o?: { unaVez?: string }) => Promise<void>;
 };
 const HORA = 3600_000;
 let ultimaHora = 0; // la pasada por hora de lo que nadie marcó
 /* `numero`: solo esa cita (al abrirla o al tocarla). Sin él, todas: el aviso de espera en cada vuelta y lo sin marcar una vez por hora. */
 export async function barrerSalidas(a: Avisos, numero: string | null = null): Promise<void> {
   await avisarEspera(a, numero);
-  if (!numero) { if (Date.now() - ultimaHora < HORA) return; ultimaHora = Date.now(); }
+  if (!numero && Date.now() - ultimaHora < HORA) return;
+  await repararCanceladas(a, numero); // primero el dinero que ya se debe
   await cerrarSinMarcar(a, numero);
-  await repararCanceladas(numero);
+  if (!numero) ultimaHora = Date.now(); // si algo falló arriba, la vuelta siguiente lo intenta otra vez
 }
 
 /* Pasó la franja y el negocio no marcó nada: se le dice una vez que lo esperan. */
@@ -167,6 +169,7 @@ async function cerrarSinMarcar(a: Avisos, numero: string | null) {
 }
 async function sinMarcar(a: Avisos, x: { id: string; number: string; biz: string; live: boolean }) {
   if (x.live) await cobrarAntesDeCerrar(x.id);
+  let rebaja = false; // había una rebaja acordada en la Ayuda: la revisa el equipo
   const que = await tx(async (c): Promise<"cerrada" | "vencida" | null> => {
     await c.query(`select pg_advisory_xact_lock(hashtext('cita:' || $1))`, [x.biz]);
     await ponerAcceso(c, { sistema: "barrido-citas" });
@@ -179,6 +182,7 @@ async function sinMarcar(a: Avisos, x: { id: string; number: string; biz: string
       await planLiquidar(c, x.id, "system", null); // el mismo camino que los demás cierres: la rebaja acordada en la Ayuda se aplica aquí
       return "cerrada";
     }
+    rebaja = await rebajaAlEquipo(c, x.id); // antes de cerrarla: al vencer, la base da por cancelado lo acordado
     await c.query(`update operations set status = 'expired', status_detail = 'sinmarcar', updated_at = now() where id = $1::bigint`, [x.id]);
     await c.query(`update change_proposals set status = 'expired', answered_at = now() where operation_id = $1::bigint and status = 'open'`, [x.id]);
     await c.query(`insert into operation_events (operation_id, kind, actor, note) values ($1::bigint, 'expired', 'system', $2::jsonb)`, [x.id, nota("Nadie marcó cómo terminó: se cerró sin cobrar nada", "Nobody marked how it ended: closed with nothing charged")]);
@@ -187,14 +191,14 @@ async function sinMarcar(a: Avisos, x: { id: string; number: string; biz: string
   if (que === "cerrada") await cobrarLiquidacion(x.id); // sin retenciones que liquidar (SIN_MARCAR): no cobra nada nuevo; devuelve lo que toque de la rebaja
   if (que !== "vencida") return;
   const s = await soltarRetencion(x.id, { es: "La cita quedó sin marcar", en: "The booking was left unmarked" });
-  await a.cliente(x.number, "cita_sinmarcar", { dev: s.e === "nada" ? "" : soltadaO(s, { es: ` Se soltó la retención de ${usd(s.monto)} de tu tarjeta.`, en: ` The ${usd(s.monto)} hold on your card was released.` }) });
+  await a.cliente(x.number, "cita_sinmarcar", { dev: rebaja ? { es: " La rebaja que acordaron en la Ayuda la revisa el equipo de To'Latino.", en: " The To'Latino team is reviewing the reduction you agreed in Help." } : s.e === "nada" ? "" : soltadaO(s, { es: ` Se soltó la retención de ${usd(s.monto)} de tu tarjeta.`, en: ` The ${usd(s.monto)} hold on your card was released.` }) });
   await a.negocio(x.number, "biz_cita_sinmarcar");
 }
 
 /* La cita se canceló devolviendo todo («No llegó» del cliente, o la canceló el negocio), se guardó, y el proceso se cortó antes de pedir la devolución: se pide, con la misma llave (nunca
    dos). Una retención sin soltar la suelta su propio barrido (cobros). */
 export const llaveNegocio = (numero: string) => `cbx-${numero}`;
-async function repararCanceladas(numero: string | null) {
+async function repararCanceladas(a: Avisos, numero: string | null) {
   const L = (await qAcceso<Deposito & { number: string; uid: string; biz: boolean }>({ sistema: "cobros" },
     `select o.id::text, o.number, o.user_id::text as uid, o.cancel_reason = 'negocio' as biz, p.status as pay, p.id::text as pid, p.amount_cents as amount, p.refunded_cents as refunded
        from operations o join payments p on p.operation_id = o.id and p.kind = 'deposit'
@@ -203,5 +207,7 @@ async function repararCanceladas(numero: string | null) {
         and not exists (select 1 from refunds r where r.payment_id = p.id and (r.status = 'pending' or split_part(r.idem_key, '~fallida-', 1) = case when o.cancel_reason = 'negocio' then 'cbx-' else 'cx-' end || o.number))
       order by o.scheduled_at limit 50`, [numero])).rows;
   for (const x of L) await devolverTodo(x, x.biz ? { actorId: null, motivo: "El negocio canceló la cita", idem: llaveNegocio(x.number), por: "business" } : { actorId: x.uid, motivo: "El negocio no llegó", idem: `cx-${x.number}`, por: "policy" })
+    // El aviso iba después del dinero: si el proceso se cortó, tampoco salió. Dos pasadas a la vez, uno solo.
+    .then((d) => { const t = dineroAlCancelar(d), unaVez = { unaVez: `cita_reparada:${x.number}` }; return x.biz ? a.cliente(x.number, "cita_biz_cx", { dinero: { es: ` ${t.es}`, en: ` ${t.en}` } }, unaVez) : a.negocio(x.number, "biz_cita_nollego", { dinero: dineroAlNegocio(d) }, unaVez); })
     .catch((e) => console.error(`[devolver] ${x.number}: ${String((e as Error)?.message ?? e).slice(0, 200)}`));
 }

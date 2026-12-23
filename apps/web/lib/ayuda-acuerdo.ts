@@ -2,6 +2,7 @@ import "server-only";
 import type { PoolClient } from "pg";
 import { hayAcceso, ponerAcceso, qAcceso, txAcceso } from "./acceso-db";
 import { devolverOperacion } from "./cobros";
+import { COLA_AYUDA_SQL } from "./colas";
 import { tx } from "./db";
 import { usd as money } from "./dinero-comun";
 
@@ -48,6 +49,18 @@ export async function aplicarRebaja(c: PoolClient, opId: string): Promise<void> 
     : { es: `Se aplicó la rebaja de ${money(h.rebaja)}`, en: `The ${money(h.rebaja)} reduction was applied` });
 }
 
+/* La cita que nadie marcó en 48 h y vence con una rebaja acordada: no se cobra ni se devuelve nada sola (regla 8 del plan), pero lo que el negocio aceptó no se pierde. El caso pasa al
+   equipo de To'Latino, que ya puede devolver sobre lo pagado. Antes de cerrarla, en su transacción. Da si había algo acordado. */
+export async function rebajaAlEquipo(c: PoolClient, opId: string): Promise<boolean> {
+  const h = (await c.query<{ id: string; biz: string; city: string; n: number }>(
+    `update help_requests set status = 'escalated', escalated_at = now(), escalated_by = 'system', resolved_at = null, closed_by = null, updated_at = now()
+      where operation_id = $1::bigint and agreed_state = 'agreed' returning id::text, business_id as biz, city_id as city, agreed_cents as n`, [opId])).rows[0];
+  if (!h) return false;
+  await c.query(`insert into queue_items (queue, subject_kind, subject_id, business_id, city_id, priority) select ${COLA_AYUDA_SQL}, 'help_request', $1, $2, $3, 'normal' on conflict do nothing`, [h.id, h.biz, h.city]);
+  await ev(c, opId, "rebate_review", "system", null, { es: `Nadie marcó cómo terminó: la rebaja acordada de ${money(h.n)} la revisa el equipo de To'Latino`, en: `Nobody marked how it ended: the To'Latino team reviews the agreed ${money(h.n)} reduction` });
+  return true;
+}
+
 /* Lo que falta mandar de una rebaja aplicada: sin devolución con su llave (ni fallida: esa ya la tiene el equipo de dinero con su alerta). */
 const FALTA = `h.agreed_state = 'applied' and h.agreed_due_cents > 0
   and h.agreed_due_cents > coalesce((select sum(r.amount_cents) from refunds r join payments p on p.id = r.payment_id where p.operation_id = h.operation_id and split_part(r.idem_key, '~fallida-', 1) = 'ayr-' || h.id::text || '-p' || p.id::text), 0)`;
@@ -61,7 +74,11 @@ export async function devolverRebaja(opId: string): Promise<void> {
   const n = h ? Math.min(h.due, h.ya + Math.max(0, h.libre)) : 0;
   if (!h || n <= h.ya) return; // nada que mandar, o lo pagado ya volvió por otro lado
   // «policy»: nadie mira una pantalla que la repita; si Stripe dice que no, el equipo de dinero recibe la alerta. En camino, la termina el barrido de devoluciones.
-  await devolverOperacion({ opId, centavos: n, kinds: COBRADOS, por: "policy", actorId: null, motivo: "Rebaja acordada en la Ayuda, aplicada al cerrar la cita", idem: `ayr-${h.id}` });
+  const d = await devolverOperacion({ opId, centavos: n, kinds: COBRADOS, por: "policy", actorId: null, motivo: "Rebaja acordada en la Ayuda, aplicada al cerrar la cita", idem: `ayr-${h.id}` });
+  // Un «no» (otra parte de esta misma rebaja ya salió, o el cobro cambió): nadie mira una pantalla, así que lo ve el equipo de dinero, una vez.
+  if (!d.ok && !("enCamino" in d && d.enCamino) && (await qAcceso({ sistema: "ayuda-rebaja" }, `select 1 from help_requests h where h.id = $1::bigint and ${FALTA}`, [h.id])).rowCount) await (await import("./dinero-alertas")).alertar("refund_stuck", `rebaja:${h.id}`, { monto: n - h.ya, negocio: null, ciudad: null, detalle: {
+    es: `Una rebaja acordada en la Ayuda no se pudo devolver completa (${d.msg.es}). Faltan ${money(n - h.ya)}: revisa los cobros de la cita.`,
+    en: `A reduction agreed in Help could not be fully refunded (${d.msg.en}). ${money(n - h.ya)} is missing: check the booking charges.` } }).catch(() => undefined);
 }
 
 /* Cada minuto: la que se cerró sin aplicarse y la diferencia que no llegó a pedirse (el proceso se cortó, u otra devolución iba en camino). */

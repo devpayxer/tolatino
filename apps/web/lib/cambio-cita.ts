@@ -1,6 +1,9 @@
 /* 22 dic · «Cambiar» y «Cambiar hora» de Tu cita: a qué página lleva cada rubro y qué citas de Auto y Hogar no cambian de hora desde la app (y por qué). Sin servidor:
    lo leen la pantalla (cita/[num]/Estado.tsx) y el motor (lib/visitas-cambio.ts), así lo que se ofrece y lo que se acepta son la misma regla. */
 type Bi = { es: string; en: string };
+/* Con la cita confirmada y ya dentro del plazo de cancelar tarde del negocio, la hora nueva no queda sola aunque confirme al instante: la acepta el negocio. Si no, mover la cita y
+   cancelarla después devolvería un depósito que la regla le deja al negocio. La usan los dos motores (visitas-cambio y citas) y sus pantallas. */
+export const cambioTarde = (o: { status: string; mins: number }, cxh: number): boolean => o.status === "confirmed" && o.mins < cxh * 60;
 export type NoCambia = "plan" | "urgencia" | "traslado" | "flota";
 /* · plan: la visita la paga y la pone el plan mensual (tiene su propio «saltar la próxima»).
    · urgencia: ya van para allá; no hay hora que mover.

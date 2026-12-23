@@ -50,7 +50,8 @@ export async function devolverNoAtendida(opId: string, actorId: string | null, a
        left join payments p on p.operation_id = o.id and p.kind = 'deposit'
       where o.id = $1::bigint and o.kind = 'appointment' and o.status = 'cancelled' and o.cancel_reason = 'no_atendio'`, [opId])).rows[0];
   if (!o) return { e: "nada", monto: 0 };
-  const d = await devolverAlCancelar(o, { actorId, motivo: "No atendieron la cita", idem: `ayr-${o.hid}-p${o.pid ?? 0}`, por: "policy" });
+  let d = await devolverAlCancelar(o, { actorId, motivo: "No atendieron la cita", idem: `ayr-${o.hid}-p${o.pid ?? 0}`, por: "policy" });
+  if (d.e === "cobrada") d = await (await import("./citas-salidas")).devolverLoCobrado(o.id, { actorId, motivo: "No atendieron la cita", idem: `ayr-${o.hid}-p${o.pid ?? 0}`, por: "policy" }); // al soltarla resultó que ya estaba cobrada: se devuelve, con la misma llave
   if (!avisa) return d;
   const { avisar, avisarNegocio } = await import("./avisos");
   const sal = o.rubro === "salud", con = !!o.pay && o.pay !== "failed", dia = { es: o.dia, en: o.dia_en }, t = dineroAlCancelar(d);

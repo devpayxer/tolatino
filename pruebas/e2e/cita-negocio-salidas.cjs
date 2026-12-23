@@ -58,8 +58,8 @@ const quien = (n) => op(n, 'member_id');
     for (const [k, tpl] of [['salud', 'sal_cita_pasada'], ['pro', 'cita_pasada']]) {
       const n = N[k], it = X.servicio(n.id, 'cons', 5000), sin = X.miembro(n.id, 'Dr. Sin Licencia'), vencida = X.miembro(n.id, 'Dr. Vencido'), con = X.miembro(n.id, 'Dra. Vera Luz');
       const lic = (m, st, hasta) => { const id = primero(sql(`insert into licenses (business_id, kind, title, status, city_id, member_id) values ('${n.id}', 'prueba', '{"es":"Licencia","en":"License"}'::jsonb, 'review', 'hzl', '${m}') returning id`)); if (st === 'valid') sql(`update licenses set status = 'valid', checked_at = now(), expires_on = current_date + ${hasta} where id = ${id}`); };
-      lic(sin, 'review', 300); lic(vencida, 'valid', -5); const x = cita(n.id, Ana, k, M1, { svc: it }); malo(await pasar(n, x, sin), /licencia verificada/, `${k}: nadie más con licencia verificada, no se pasa`);
-      lic(con, 'valid', 300); r = await ver(n, x); ok(r.pasar.personas.map((p) => p.id).join() === con, `${k}: solo quien la tiene verificada y sin vencer`); for (const m of [sin, vencida]) if ((await pasar(n, x, m))?.ok !== false) throw new Error('ASSERT licencia');
+      lic(sin, 'review', 300); lic(vencida, 'valid', -5); const justa = X.miembro(n.id, 'Dr. Vence Pronto'); lic(justa, 'valid', 0); /* vigente hoy, pero no el día de la cita */ const x = cita(n.id, Ana, k, M1, { svc: it }); malo(await pasar(n, x, sin), /licencia verificada/, `${k}: nadie más con licencia verificada, no se pasa`);
+      lic(con, 'valid', 300); r = await ver(n, x); ok(r.pasar.personas.map((p) => p.id).join() === con, `${k}: solo quien la tiene verificada y sin vencer`); for (const m of [sin, vencida, justa]) if ((await pasar(n, x, m))?.ok !== false) throw new Error('ASSERT licencia');
       bien(await pasar(n, x, con), 'con licencia'); ok(quien(x) === con && avisos(x, tpl) === 1 && (k === 'pro' || !/Vera|Negocio/.test(aviso(x, tpl))), `${k}: se pasa, con su aviso («${aviso(x, tpl)}»)`);
     }
 
@@ -95,6 +95,19 @@ const quien = (n) => op(n, 'member_id');
     malo(await prop(N.hogar, p4, 6, 960), /urgencia/, 'una urgencia no cambia de hora'); malo(await prop(N.hogar, p5, 6, 960), /plan/, 'una visita de plan, tampoco'); malo(await prop(N.bell, p6, 1, 960), /muy poco/, 'a 10 minutos, no da tiempo');
     const p7 = cita(N.hogar.id, Ana, 'hogar', 60); sql(`insert into change_proposals (operation_id, kind, proposed, side, respond_by) values (${deOp(p7)}, 'time', '{"ymd":"2099-01-01","m":600}'::jsonb, 'business', now() + interval '30 minutes')`); bien(await paso(N.hogar, p7, 'camino'), 'camino'); ok(abiertas(p7) === '0', 'al empezar la cita se cierra la propuesta');
 
+    // Cada propuesta y cada cambio de persona le llegan al cliente: tres por cita, y no más.
+    const pv = cita(N.auto.id, Ana, 'auto', { d: 12, h: 10 }); for (let i = 0; i < 3; i++) { bien(await prop(N.auto, pv, 12, 840 + i * 60), 'proponer'); bien(await yo(pv, 'nogracias'), 'no gracias'); }
+    malo(await prop(N.auto, pv, 12, 1080), /Ya propusiste 3 horas/, 'la cuarta hora no se propone'); ok(avisos(pv, 'cita_prop') === 3 && abiertas(pv) === '0', 'y el cliente recibió tres avisos, no más');
+    const itv = X.servicio(N.auto.id, 'fijo', 8900), ma = X.miembro(N.auto.id, 'Ada Sol'), mb = X.miembro(N.auto.id, 'Bea Mar'); X.hace(itv, ma, mb); const px = cita(N.auto.id, Ana, 'auto', { d: 13, h: 10 }, { svc: itv });
+    for (const m of [ma, mb, ma]) bien(await pasar(N.auto, px, m), 'pasar'); malo(await pasar(N.auto, px, mb), /Ya cambiaste 3 veces/, 'ni se pasa de mano una cuarta vez'); ok(quien(px) === ma && avisos(px, 'cita_pasada') === 3, 'sigue con la última persona');
+    // Con confirmación al instante, un cambio dentro del plazo de cancelar tarde lo acepta el negocio; uno a tiempo queda solo.
+    sql(`insert into booking_policies (business_id, auto_approve, cancel_free_h) values ('${N.hogar.id}', true, 24) on conflict (business_id) do update set auto_approve = true, cancel_free_h = 24`);
+    const tarde = cita(N.hogar.id, Ana, 'hogar', 5 * 60, { dep: 2000 }), aTiempo = cita(N.hogar.id, Ana, 'hogar', { d: 12, h: 10 }, { dep: 2000 }), hT = hora(tarde), hA = hora(aTiempo); await Ana.p.goto(B + `/cita/${tarde}`);
+    bien(await accion(Ana.p, VIS, [N.hogar.id, tarde, 12, 840]), 'cambio tardío'); ok(hora(tarde) === hT && abiertas(tarde) === '1', 'cambiar tarde: la cita no se mueve hasta que el negocio acepta');
+    bien(await accion(Ana.p, VIS, [N.hogar.id, aTiempo, 13, 840]), 'cambio a tiempo'); ok(hora(aTiempo) !== hA && abiertas(aTiempo) === '0', 'cambiar a tiempo: queda sola');
+    bien(await yo(tarde, 'cancelar'), 'cancelar tarde'); ok(est(tarde) === 'cancelled||tarde' && salio(tarde) === '0|0', 'y cancelarla después sigue siendo tarde: el depósito se queda');
+    sql(`update booking_policies set auto_approve = false, cancel_free_h = 2 where business_id = '${N.hogar.id}'`);
+
     console.log('4 · Cancelar');
     for (const [n, uid, acc] of [[N.auto, Sol.id, 'ord'], [N.hogar, Sol.id, 'ord'], [N.bell, Sol.id, 'ord'], [N.auto, Leo.id, 'svc']]) X.miembro(n.id, 'Equipo CN', { uid, acc, recibe: false }); await Sol.p.goto(B + '/'); await Leo.p.goto(B + '/');
     for (const [k, rubro] of [['auto', 'auto'], ['hogar', 'hogar'], ['bell', '']]) {
@@ -113,6 +126,8 @@ const quien = (n) => op(n, 'member_id');
     bien(await cx(N.hogar, z3), 'en camino'); ok(est(z3) === 'cancelled|road|negocio' && salio(z3) === '1|1500', 'también si ya iba en camino: el cliente no pierde nada'); r = await cx(N.hogar, z4); ok(r?.ok === false && est(z4) === 'confirmed|in|' && salio(z4) === '0|0', 'ya empezada, no');
     await Ana.p.goto(B + `/cita/${z1}`); ok(/motivoNeg\\?":\\?"Se enfermó quien atiende/.test(await Ana.p.content()), 'el cliente lee el motivo en su cita');
     const z5 = cita(N.salud.id, Ana, 'salud', 300); bien(await cx(N.salud, z5, 'Motivo privado del consultorio'), 'salud'); ok(avisos(z5, 'sal_cita_biz_cx') === 1 && !/Negocio|privado/.test(aviso(z5, 'sal_cita_biz_cx')) && sql(`select count(*) from audit_entries where after->>'cita' = '${z5}' and after::text like '%privado%'`) === '0', 'Doctores: aviso neutro, y el motivo no va a la auditoría');
+    const zp = cita(N.pro.id, Ana, 'pro', 300); malo(await cx(N.pro, zp, 'Llámame al 570-555-0142 y lo vemos'), /teléfonos/, 'un teléfono en el motivo no pasa'); bien(await cx(N.pro, zp, 'Tu caso necesita otra oficina'), 'pro');
+    ok(sql(`select count(*) from audit_entries where after->>'cita' = '${zp}' and after::text ~ 'otra oficina'`) === '0' && sql(`select count(*) from operation_events where operation_id = ${deOp(zp)} and note::text ~ 'otra oficina'`) === '0' && op(zp, `details->>'motivoNeg'`) === 'Tu caso necesita otra oficina', 'en Profesionales el motivo lo ve el cliente; no queda en la auditoría ni en la línea de tiempo');
     // La hora queda libre para quien la esperaba, y la visita del plan se repone.
     const z6 = cita(N.bell.id, Ana, '', { d: 7, h: 10 }); sql(`insert into appointment_alerts (user_id, business_id, day) select '${Eva.id}', '${N.bell.id}', (now() at time zone '${TZ}')::date + 7`); r = await horas(N.bell, cita(N.bell.id, Eva, '', { d: 7, h: 16 }), 7); ok(!r.sl.some((h) => h.m === 600 && h.free), 'antes, esa hora no estaba libre');
     bien(await cx(N.bell, z6), 'libera'); ok(avisos(z6, 'cita_libre') === 1, 'se libera una hora: aviso a quien lo pidió');
@@ -123,6 +138,11 @@ const quien = (n) => op(n, 'member_id');
     try {
       bien(await cx(N.hogar, v1, 'No puedo ese día', Sol.p), 'visita de plan'); const v2 = op(v1, `details->>'repuesta'`); ok(op(v2, `status || '|' || total_cents || '|' || ((scheduled_at at time zone '${TZ}')::date - '${dia}'::date)`) === 'confirmed|0|7', 'la visita del plan se repone una semana después, sin costo');
       await barrido('planes'); ok(sql(`select count(*) from operations where kind = 'appointment' and details->>'plan' = '${PL}'`) === '2', 'y el plan no vuelve a crear la de ese día');
+      // Con la página oculta: la visita que ya se pagó se repone; una de después del próximo cobro no (la base no deja crear nada nuevo). Las dos se cancelan igual.
+      const oculta = async (d, proximo) => { const v = cita(N.hogar.id, Ana, 'hogar', { d, h: 10 }, { total: 0, det: { k: 'plan', plan: PL } }); sql(`update plan_subscriptions set charges_ok = 1, next_charge_on = (now() at time zone '${TZ}')::date + ${proximo} where operation_id = ${pid}`);
+        const viva = sql(`select enabled from feature_flags where key = 'operaciones.partes_vivas'`); let z; sql(`update feature_flags set enabled = true where key = 'operaciones.partes_vivas'; update businesses set status = 'hidden' where id = '${N.hogar.id}'`);
+        try { z = await cx(N.hogar, v, 'No puedo ese día'); } finally { sql(`update feature_flags set enabled = ${viva === 't'} where key = 'operaciones.partes_vivas'; update businesses set status = 'active' where id = '${N.hogar.id}'`); } return [z?.ok === true && est(v) === 'cancelled||negocio', op(v, `details ? 'repuesta'`) === 't', eventos(v, 'plan_no_replacement')].join(); };
+      const o1 = await oculta(9, 40), o2 = await oculta(10, 12); ok(o1 === 'true,true,0' && o2 === 'true,false,1', `página oculta: la visita pagada se repone; la que no, se cancela y queda anotado (${o1} · ${o2})`);
     } finally { sql(`update plan_subscriptions set status = 'cancelled', cancelled_at = now() where operation_id = ${pid}`); sql(`update operations set status = 'cancelled', cancelled_by = 'system', cancelled_at = now() where (details->>'plan' = '${PL}' or number = '${PL}') and status = 'confirmed'`); }
 
     console.log('5 · Las carreras');
