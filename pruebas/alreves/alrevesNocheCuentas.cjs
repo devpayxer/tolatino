@@ -45,6 +45,7 @@ const casos = [
   [N, 'paso === "nohay" ? null : await sinVigencia(', 'paso !== "otra" ? null : await sinVigencia('],
   [N, 'que === "aceptar" ? await sinVigencia(', 'false ? await sinVigencia('],
   [N, 'if (enPausa(b.off)) return "articulo";', ''],
+  [N, 'base: idem, monto: dep, userId', 'base: idem, monto: 0, userId'],
   // S-48
   [N, 'if (!w.vale || otra) {', 'if (false) {'],
   [RV, 'visto: montosNoche(mesa, dep, lista ? { hasta: b.listaHasta } : undefined), ', ''],
