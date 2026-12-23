@@ -80,7 +80,8 @@ function autoBloques(c: Ctx): Bloque[] {
   const out: Bloque[] = [{ type: "group", k: E2("RESPUESTAS AUTOMÁTICAS", "AUTO-REPLIES") }];
   if (!a.pro) {
     out.push({ type: "lock", t: E2("El Compa contesta a tus clientes cuando tú no puedes", "El Compa replies to your clients when you can’t"),
-      s: E2("Horario, dirección, menú y cómo pedir, con los datos de tu página. Siempre dice que es IA y lo que no sabe te lo pasa.", "Hours, address, menu and how to order, from your page. It always says it’s AI and passes on what it doesn’t know."),
+      s: d.cat === "NEG-FOOD" ? E2("Horario, dirección, menú y cómo pedir, con los datos de tu página. Siempre dice que es IA y lo que no sabe te lo pasa.", "Hours, address, menu and how to order, from your page. It always says it’s AI and passes on what it doesn’t know.")
+        : E2("Horario, dirección, servicios y cómo reservar, con los datos de tu página. Siempre dice que es IA y lo que no sabe te lo pasa.", "Hours, address, services and how to book, from your page. It always says it’s AI and passes on what it doesn’t know."),
       ...ctaPro(c, E2("Ver Pro", "See Pro")) });
     return out;
   }
