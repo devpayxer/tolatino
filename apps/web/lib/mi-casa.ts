@@ -28,6 +28,10 @@ const LISTA = `select h.id::text, h.address_id::text as address, ${DIR} as dir, 
          (select count(*)::int from home_reminders r where r.home_id = h.id and r.user_id = $1 and r.status = 'activo' and r.removed_at is null and coalesce(r.snooze_until, r.due_on) <= hoy_de_persona($1)) as tocan
     from user_homes h join user_addresses a on a.id = h.address_id
    where h.user_id = $1 and h.removed_at is null`;
+/* El día de hoy de la persona (el mismo con que se comparan sus recordatorios y sus apuntes): las pantallas no lo sacan del reloj del navegador. */
+export async function hoyDe(userId: string): Promise<string> {
+  return (await db().query<{ d: string }>(`select hoy_de_persona($1::uuid)::text as d`, [userId])).rows[0]!.d;
+}
 export async function misCasas(userId: string): Promise<MiCasa[]> {
   return esId(userId) ? (await db().query<MiCasa>(`${LISTA} order by h.is_default desc, h.created_at desc, h.id limit 20`, [userId])).rows : [];
 }
