@@ -13,6 +13,7 @@ const ok = (c, m) => { if (!c) throw new Error('ASSERT ' + m); console.log('  �
 const dormir = (ms) => new Promise((r) => setTimeout(r, ms));
 const vis = async (l) => { const n = await l.count(); for (let i = 0; i < n; i++) if (await l.nth(i).isVisible()) return l.nth(i); return null; };
 const dice = async (p) => (await p.locator('body').innerText().catch(() => '')).replace(/\s+/g, ' ');
+const { conSuAncho } = require('../lib/su-ancho.cjs');
 const verV = async (l) => { for (let i = 0; i < 80; i++) { const x = await vis(l); if (x) return x; await dormir(250); } throw new Error('no visible: ' + l + ' · la página dice: ' + (await dice(l.page())).slice(0, 1500)); };
 const clic = async (l) => (await verV(l)).click();
 const foto = async (p, n, full = true) => { await dormir(700); await p.screenshot({ path: OUT + `p2b-${n}.png`, fullPage: full }); ok(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), `${n}: nada se sale a lo ancho`); };
@@ -156,7 +157,7 @@ const esperaEst = async (n, v) => { let x; for (let i = 0; i < 60; i++) { x = es
     ok(await pide(ad) === 404, 'el equipo, sin el caso: 404');
     await AYU.responderAyuda(N, A, 'Lo vamos a revisar.', DUE); await AYU.pedirRevisionAyuda(CLI, A);
     const Q = sql(`select id from queue_items where subject_kind = 'help_request' and subject_id = '${H[0]}'`);
-    for (const [p, n] of [[ad, 'foto-colas-d'], [am, 'foto-colas-m']]) { await p.goto(B + `/admin/colas?cola=sop&caso=${Q}`); const t = await verV(p.getByText('SU FOTO')); await t.scrollIntoViewIfNeeded(); await foto(p, n, false); }
+    for (const [p, n] of [[ad, 'foto-colas-d'], [am, 'foto-colas-m']]) { await p.goto(B + `/admin/colas?cola=sop&caso=${Q}`); await conSuAncho(p); const t = await verV(p.getByText('SU FOTO')); await t.scrollIntoViewIfNeeded(); await foto(p, n, false); }
     ok(await pide(ad) === 200 && Number(sql(`select count(*) from audit_entries where action = 'fotos.privada.ver' and target_id = '${H[1]}'`)) >= 1, 'con el caso abierto la ve, y queda constancia');
     await clic(ad.getByRole('button', { name: 'Resolver con un mensaje' })); await verV(ad.getByText(/te va a escribir para acordar/)); ok(!/te reponen/.test(await dice(ad)), 'las respuestas de un encargo no prometen reposición');
     await ad.goto(B + `/admin/transacciones?tab=enc&q=${E}`); await verV(ad.getByText(/Entrega para el .*2:00 PM–3:00 PM/)); await foto(ad, 'foto-transacciones-d');
