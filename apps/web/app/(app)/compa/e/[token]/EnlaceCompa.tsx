@@ -68,7 +68,7 @@ export function EnlaceCompa({ es, tz, token, nombre, e }: { es: boolean; tz: str
   }
   for (const [i, h] of hecho.entries()) cuerpo.push(h.k === "sys" ? <C.CompaSysLine key={`h${i}`}>{h.t}</C.CompaSysLine> : <C.CompaMsg key={`h${i}`}>{h.t}</C.CompaMsg>);
   const disc = <>{E2("EL COMPA ES UNA IA Y PUEDE EQUIVOCARSE. LO QUE MUEVE DINERO O CAMBIA TU CUENTA LO REVISA UNA PERSONA.", "EL COMPA IS AN AI AND CAN MAKE MISTAKES. ANYTHING THAT MOVES MONEY OR CHANGES YOUR ACCOUNT IS REVIEWED BY A PERSON.")}
-    {" "}<a href="/ayuda/privacidad-de-el-compa" data-privacidad style={{ color: "var(--tl-action)", textDecoration: "none" }}>{E2("QUÉ VE Y QUIÉN LO LEE", "WHAT IT SEES AND WHO READS IT")}</a></>;
+    {" "}<a href="/ayuda/privacidad-de-el-compa" data-privacidad style={{ color: "var(--tl-action)", textDecoration: "underline", textUnderlineOffset: 2 }}>{E2("QUÉ VE Y QUIÉN LO LEE", "WHAT IT SEES AND WHO READS IT")}</a></>;
   return (
     <div data-pantalla="APP-COMPA-ENLACE" data-enlace={e.k} data-screen-label={`El Compa · enlace de ${canal ?? "mensaje"} · ${desk ? "desktop" : "móvil"}`} className="bg-paper">
       <C.CompaFrame lang={es ? "ES" : "EN"} mode="page" desktop={desk} top={0} title="El Compa" sub={canal ? E2(`TE ESCRIBIÓ POR ${canal.toUpperCase()} · IA`, `WROTE TO YOU BY ${canal.toUpperCase()} · AI`) : E2("ASISTENTE DE IA", "AI ASSISTANT")}
