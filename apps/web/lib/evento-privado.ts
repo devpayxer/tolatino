@@ -197,8 +197,7 @@ const SEL = `select o.id::text, o.number as num, o.business_id as biz, b.name as
 /* 23 dic (S-62, revisión) · Con candado se lee dos veces: la primera espera su turno y la segunda, ya con la fila tomada, trae el cobro de AHORA. En una sola consulta, quien esperaba
    a que terminara una aceptación veía el evento confirmado y sin depósito (Postgres relee solo la fila bloqueada, no las que se unen), y cancelaba sin devolverlo. */
 async function leerEvp(c: Q, where: string, args: unknown[], lock = false): Promise<Op | null> {
-  // nosemgrep: tolatino-sql-con-texto-interpolado — la misma condición fija de abajo
-  if (lock && !(await c.query(`select 1 from operations o where o.kind = 'private_event' and ${where} for update of o`, args)).rowCount) return null;
+  if (lock && !(await c.query(`select 1 from operations o where o.kind = 'private_event' and o.number = $2 and $1::text in (o.user_id::text, o.business_id) for update of o`, args)).rowCount) return null;
   // nosemgrep: tolatino-sql-con-texto-interpolado — leerEvp() es privada y cada llamada de este archivo pasa una condición fija con $1/$2
   return (await c.query<Op>(`${SEL} where o.kind = 'private_event' and ${where}`, args)).rows[0] ?? null;
 }
