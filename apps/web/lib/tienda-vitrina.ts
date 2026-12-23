@@ -11,7 +11,8 @@ type Bi = { es: string; en: string };
 export type ArticuloLocal = { id: string; n: Bi; d: Bi; precio: number; foto: string | null; edad: boolean };
 export type VitrinaTienda = { arts: ArticuloLocal[]; cambios: number | null };
 
-/* cambios: los días de cambio con el recibo que puso la tienda (0 = no acepta); null si nunca abrió Tu herramienta: no se dice nada en su nombre. */
+/* cambios: los días de cambio con el recibo que puso la tienda ; null si nunca abrió Tu herramienta. El 0 es también lo que queda al guardar cualquier otro ajuste, así que no prueba que la tienda no
+   acepte cambios: la página manda a preguntar, nunca dice «no acepta» en su nombre. */
 export async function vitrinaTienda(negocio: string, conPlan: boolean): Promise<VitrinaTienda> {
   const [A, R] = await Promise.all([
     db().query<ArticuloLocal>(
@@ -21,7 +22,7 @@ export async function vitrinaTienda(negocio: string, conPlan: boolean): Promise<
         where i.business_id = $1 and ${PRODUCTO_MERCADO_VIVO("i")} and i.price_cents > 0
           and not coalesce(${ARTICULO_TIENDA_VIVO("i")} and ($2::boolean or i.shop_kind is distinct from 'plan'), false)
           and b.status = 'active' and b.category_id = 'NEG-TIENDA' and 'shop' = any(b.modules_on) and not (coalesce(b.modules_off, '{}'::jsonb) ? 'shop')
-        order by i.sort, i.id limit 60`, [negocio, conPlan]),
+        order by i.sort, i.id limit 120`, [negocio, conPlan]),
     db().query<{ d: number }>(`select returns_days::int as d from retail_settings where business_id = $1`, [negocio]),
   ]);
   return { arts: A.rows.map((x) => ({ ...x, d: { es: x.d?.es ?? "", en: x.d?.en ?? "" } })), cambios: R.rows[0]?.d ?? null };

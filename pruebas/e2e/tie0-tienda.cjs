@@ -74,7 +74,7 @@ const APT = cargarApp('apps/web/lib/apartados.ts', S), VIT = cargarApp('apps/web
     await db.query(`insert into retail_settings (business_id, returns_days) values ($1, 30)`, [B]);
     ok((await VIT.vitrinaTienda(B, false)).cambios === 30, 'puso 30 días: salen');
     await db.query(`update retail_settings set returns_days = 0 where business_id = $1`, [B]);
-    ok((await VIT.vitrinaTienda(B, false)).cambios === 0, 'puso 0: se dice que no acepta cambios');
+    ok((await VIT.vitrinaTienda(B, false)).cambios === 0, 'con 0 llega 0 (la página manda a preguntar)');
   } catch (e) { fallas++; console.log('  ✗ ' + (e.stack || e)); }
   finally { await db.query(`update businesses set status = 'suspended' where id = $1`, [B]).catch(() => {}); }
   console.log(`\n${checks - fallas}/${checks}`);

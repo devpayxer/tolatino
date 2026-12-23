@@ -40,12 +40,17 @@ const espera = async (l) => { for (let i = 0; i < 48; i++) { const x = await vis
       if (FOTOS.length > 1) ok((await H.locator(`[data-fotos="${FOTOS.length}"] [role="img"]`).count()) === FOTOS.length && !!(await vis(H.getByText(`${FOTOS.length} FOTOS`))), `las ${FOTOS.length} fotos del producto (${cual})`);
       await foto('hoja', false);
       await p.goto(`${B}/n/${N}?tab=shop&producto=${CARTERA}`); await espera(H);
-      ok(await (await espera(H.getByRole('button', { name: 'Apartar', exact: true }))).isDisabled() && /AGOTADO/.test(await H.innerText()), `por su enlace, la hoja de lo agotado no deja apartar (${cual})`);
+      ok(await (await espera(H.getByRole('button', { name: 'Apartar', exact: true }))).isDisabled() && /AGOTADO/.test(await H.innerText()) && !/Cuántos|Te lo guardan/.test(await H.innerText()), `por su enlace, la hoja de lo agotado no deja apartar (${cual})`);
       await foto('agotado', false);
     }
     const en = await (await b.newContext({ viewport: { width: 390, height: 844 } })).newPage(); await en.context().addCookies([{ name: 'tl_lang', value: 'en', url: B }]);
     await en.goto(`${B}/n/${N}?tab=shop`); await espera(en.locator('[data-screen-label="Ficha · tienda"]')); const te = await en.locator('[data-screen-label="Ficha · tienda"]').innerText();
     ok(/Bought in store/.test(te) && /21\+ · IN STORE ONLY/.test(te) && /Exchanges with receipt: up to 30 days\./.test(te) && /SOLD OUT/.test(te), 'en inglés, lo mismo');
+    // Una licorera: nada se aparta y los días de cambio están en 0 (lo que queda al guardar cualquier otro ajuste).
+    sql(`update retail_settings set returns_days = 0 where business_id = '${N}'; update items set status = 'hidden' where business_id = '${N}' and not in_store_only`);
+    const l = await (await b.newContext({ viewport: { width: 390, height: 844 } })).newPage(); await l.goto(`${B}/n/${N}?tab=shop`); const FL = l.locator('[data-screen-label="Ficha · tienda"]'); await espera(FL); const tl = await FL.innerText();
+    ok(/Vino de la casa/.test(tl) && !/Te lo guardan|Pagas en la caja|Puedes pagar/.test(tl), 'si nada se aparta, la nota no promete apartar');
+    ok(/Pregunta en la tienda si acepta cambios\./.test(tl) && !/no acepta/.test(tl), 'con 0 días manda a preguntar: no dice «no acepta» en nombre de la tienda');
     ok(!err.length, 'sin errores en la consola' + (err.length ? ': ' + err.slice(0, 3).join(' | ') : ''));
     console.log('\nTODO BIEN');
   } catch (e) { console.log('  ✗ ' + (e.stack || e)); process.exitCode = 1; }

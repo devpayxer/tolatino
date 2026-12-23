@@ -79,7 +79,7 @@ export function TiendaTab({ L, V, negocio, es, mia, auto, tienda = false, horas,
       : auto ? E2(`Apartas en la app y pagas al recogerlo en el taller. Te lo guardan ${H} horas.`, `Hold it in the app and pay at pickup. Kept for ${H} hours.`)
         : E2(`Apartas en la app y pagas al recoger en el local. Te lo guardan ${H} horas. Lo que dice "instalado" incluye la visita.`, `Hold it in the app and pay at pickup. Kept for ${H} hours. "Installed" includes the visit.`);
   // TIE-0 · S5 · Los días de cambio que puso la tienda, dichos antes de apartar (ella los promete en su panel: «Sale en tu página»).
-  const cambios = local?.cambios == null ? null : local.cambios > 0 ? E2(`Cambios con el recibo: hasta ${local.cambios} ${local.cambios === 1 ? "día" : "días"}.`, `Exchanges with receipt: up to ${local.cambios} ${local.cambios === 1 ? "day" : "days"}.`) : E2("Esta tienda no acepta cambios.", "This store does not take exchanges.");
+  const cambios = local?.cambios == null ? null : local.cambios > 0 ? E2(`Cambios con el recibo: hasta ${local.cambios} ${local.cambios === 1 ? "día" : "días"}.`, `Exchanges with receipt: up to ${local.cambios} ${local.cambios === 1 ? "day" : "days"}.`) : E2("Pregunta en la tienda si acepta cambios.", "Ask the store if it takes exchanges.");
   // 9n · `antes`: el precio de siempre cuando una oferta en vivo de Novedades lo baja (x.was, del servidor); sale tachado al lado del de la oferta.
   const tarjeta = (x: { id: string; n: { es: string; en: string }; d: { es: string; en: string }; foto: string | null; quedan: number; sinTasa?: boolean; encargo?: ArticuloVenta["encargo"] }, precio: string, tag: { t: string; tone: string } | null, onClick: () => void, renta: boolean, ya = 0, antes: number | null = null) => {
     const enc = x.encargo ?? null;
@@ -108,7 +108,7 @@ export function TiendaTab({ L, V, negocio, es, mia, auto, tienda = false, horas,
       {ab && <div className="grid lg:max-w-[460px]"><ReservationCard label={ab.encargo ? E2("TU ENCARGO", "YOUR SPECIAL ORDER") : E2("TU APARTADO", "YOUR HOLD")} tag={ab.st === "confirmed" ? (ab.encargo ? E2("CONFIRMADO", "CONFIRMED") : E2("GUARDADO", "HELD")) : ab.st === "change_proposed" ? E2("FALTA ALGO", "ITEM MISSING") : E2("ENVIADO", "SENT")} tone={ab.st === "confirmed" ? "signal" : "action"}
         title={`${ab.n} ${ab.n === 1 ? E2("artículo", "item") : E2("artículos", "items")} · ${dinero(ab.tot)}`} sub={ab.encargo ? `${E2("Para el ", "For ")}${es ? diaTexto(ab.encargo).es : diaTexto(ab.encargo).en}` : ""} onClick={() => router.push(`/apartado/${ab.numero}`)} /></div>}
       {/* P-2 · Lo que va por encargo no se paga en la caja: se dice junto a la nota de siempre. */}
-      <div className="text-pretty text-[12.5px] font-medium leading-[1.5] text-ink/60">{nota}{V.some((x) => x.encargo) ? ` ${E2("Lo que va por encargo se paga en línea y se cobra cuando la tienda confirma.", "Made-to-order items are paid online and charged when the store confirms.")}` : ""}{cambios ? ` ${cambios}` : ""}</div>
+      <div className="text-pretty text-[12.5px] font-medium leading-[1.5] text-ink/60">{L.length || V.some((x) => x.k !== "plan" || plan) ? nota : ""}{V.some((x) => x.encargo) ? ` ${E2("Lo que va por encargo se paga en línea y se cobra cuando la tienda confirma.", "Made-to-order items are paid online and charged when the store confirms.")}` : ""}{cambios ? ` ${cambios}` : ""}</div>
       {gomas && (
         <div className="hs flex gap-2 overflow-x-auto">
           {mia.goma ? <Chip variant={mine ? "selected" : "filter"} onClick={() => setFSize("mine")}>{`${E2("Para tu ", "For your ")}${mia.goma.modelo} · ${mia.goma.size}`}</Chip> : <Chip variant="feature" onClick={() => router.push(`/n/${negocio}?tab=svc`)}>{E2("Agrega tu vehículo", "Add your vehicle")}</Chip>}
@@ -156,7 +156,7 @@ export function TiendaTab({ L, V, negocio, es, mia, auto, tienda = false, horas,
       )}
       {/* TIE-0 · S2 y S6 · Lo que se compra en la tienda: con su precio y sin botón de apartar (lib/tienda-vitrina.ts). */}
       {local?.arts.length ? (
-        <div data-screen-label="Tienda · se compra en la tienda">
+        <div data-screen-label="Tienda · se compra en la tienda" className="pt-3">
           <h3 className="font-display text-[18px] font-extrabold leading-none tracking-[-0.03em]">{E2("Se compra en la tienda", "Bought in store")}</h3>
           <div className="mt-2 text-pretty text-[12.5px] font-medium leading-[1.5] text-ink/60">{E2("Esto no se aparta ni se envía: pasa por la tienda.", "These are not held or shipped: stop by the store.")}{local.arts.some((x) => x.edad) ? ` ${E2("Lo de 21+ pide identificación.", "21+ items need ID.")}` : ""}</div>
           <div className="mt-3 flex flex-col gap-2.5 lg:grid lg:grid-cols-[repeat(auto-fill,minmax(320px,1fr))]">
@@ -206,13 +206,13 @@ export function TiendaTab({ L, V, negocio, es, mia, auto, tienda = false, horas,
               <div className="flex-1 overflow-y-auto">
                 {hoja.foto ? (
                   <div className="relative h-[220px] flex-none">
+                    <div className="absolute right-3.5 top-3.5 z-10">{cerrarB("bg-white/[.94]")}</div>
                     {/* TIE-0 · S3 · todas las fotos del producto (el editor deja subir 5): se pasan con el dedo; en la computadora, con la barra */}
                     <div data-fotos={hoja.fotos.length} tabIndex={hoja.fotos.length > 1 ? 0 : undefined} role={hoja.fotos.length > 1 ? "group" : undefined} aria-label={hoja.fotos.length > 1 ? E2(`${hoja.fotos.length} fotos`, `${hoja.fotos.length} photos`) : undefined} className="flex h-full snap-x snap-mandatory overflow-x-auto">
                       {hoja.fotos.map((ft, i) => <div key={ft} role="img" aria-label={hoja.fotos.length > 1 ? `${nm(hoja.n)} · ${i + 1}/${hoja.fotos.length}` : nm(hoja.n)} className="h-full w-full flex-none snap-center bg-photo-bg" style={{ backgroundImage: fotoFondo(ft, 540), backgroundSize: "cover", backgroundPosition: "center" }} />)}
                     </div>
                     {hoja.fotos.length > 1 && <div className="pointer-events-none absolute bottom-3 right-3.5 flex"><Tag tone="ink">{E2(`${hoja.fotos.length} FOTOS`, `${hoja.fotos.length} PHOTOS`)}</Tag></div>}
                     <div className="absolute left-1/2 top-2.5 -ml-[19px] h-1 w-[38px] rounded-[9px] bg-white/85 lg:hidden" />
-                    <div className="absolute right-3.5 top-3.5">{cerrarB("bg-white/[.94]")}</div>
                   </div>
                 ) : <div className="flex justify-end px-3.5 pt-3.5">{cerrarB("bg-ink/5")}</div>}
                 <div className="px-5 pb-6 pt-[18px]">
@@ -222,7 +222,7 @@ export function TiendaTab({ L, V, negocio, es, mia, auto, tienda = false, horas,
                   {nm(hoja.d) && <p className="mt-2.5 text-pretty text-[13px] leading-[1.6] text-ink/65">{nm(hoja.d)}</p>}
                   {hoja.tallas.length > 0 && <div className="mt-5 grid"><OptionGroup title={tit} meta={E2("ELIGE 1", "CHOOSE 1")} required done={!falta} reqLabel={E2("Elige: ", "Choose: ")} doneLabel={E2("Listo", "Done")}
                     options={hoja.tallas.map((t, i) => ({ label: t.label, price: t.quedan < 1 ? E2("Agotada", "Sold out") : t.quedan <= 2 ? `${E2("quedan ", "")}${t.quedan}${E2("", " left")}` : "", selected: i === ti, disabled: t.quedan < 1 }))} onToggle={(i: number) => { if (hoja.tallas[i]!.quedan > 0) { setTi(i); setQi(0); } }} /></div>}
-                  {hoja.sinTasa ? null : enc ? (
+                  {hoja.sinTasa || agotada ? null : enc ? (
                     <>
                       {enc.min > 1 && <div className="mt-4 text-[12.5px] font-semibold text-ink/70">{minimoTexto(E2, enc).replace(/^./, (x) => x.toUpperCase())}.</div>}
                       <CamposEncargo campos={enc.campos} valores={campos} error={campoErr} es={es} sesion={sesion} volver={`/n/${negocio}?tab=shop&producto=${hoja.id}`} onSubiendo={setSubiendo}
@@ -232,7 +232,7 @@ export function TiendaTab({ L, V, negocio, es, mia, auto, tienda = false, horas,
                     </>
                   ) : <div className="mt-5 grid"><OptionGroup title={E2("¿Cuántos?", "How many?")} meta={E2("ELIGE 1", "CHOOSE 1")} required done reqLabel={E2("Elige: ", "Choose: ")} doneLabel={E2("Listo", "Done")}
                     options={q.map((n, i) => ({ label: String(n), price: dinero(hoja.precio * n), selected: i === Math.min(qi, q.length - 1) }))} onToggle={(i: number) => setQi(i)} /></div>}
-                  <div className="mt-[18px] grid"><DepositNote>{hoja.sinTasa ? E2("Por ahora se compra solo en la tienda.", "For now it is sold in store only.") : enc ? (tomaEnc ? E2(`Se hace por encargo: pídelo ${diasAntes(E2, enc.lead)}. Eliges el día antes de enviar y lo recoges en la tienda. Se paga en línea: se retiene al enviar y se cobra todo cuando la tienda confirma.`, `Made to order: order ${diasAntes(E2, enc.lead)}. You pick the day before sending and pick it up in store. Paid online: held when you send it and charged in full when the store confirms.`)
+                  <div className="mt-[18px] grid"><DepositNote>{agotada ? E2("Está agotado: ahora no se aparta ni se encarga. Vuelve a salir cuando la tienda lo tenga.", "Sold out: it cannot be held or ordered right now. It comes back when the store has it.") : hoja.sinTasa ? E2("Por ahora se compra solo en la tienda.", "For now it is sold in store only.") : enc ? (tomaEnc ? E2(`Se hace por encargo: pídelo ${diasAntes(E2, enc.lead)}. Eliges el día antes de enviar y lo recoges en la tienda. Se paga en línea: se retiene al enviar y se cobra todo cuando la tienda confirma.`, `Made to order: order ${diasAntes(E2, enc.lead)}. You pick the day before sending and pick it up in store. Paid online: held when you send it and charged in full when the store confirms.`)
                     : E2("Se hace por encargo y la tienda no está tomando encargos ahora.", "This is made to order and the store is not taking special orders right now.")) : cu ? E2(`Plan: hoy se retiene el abono de ${dinero(cu.abono)} (${plan!.pct} %) y el resto en ${plan!.n} pagos de ${dinero(cu.pagos[0]!)}, uno cada ${plan!.cada} días, sin intereses. Te lo entregan al terminar de pagar.`, `Layaway: the ${dinero(cu.abono)} down payment (${plan!.pct}%) is held today and the rest in ${plan!.n} payments of ${dinero(cu.pagos[0]!)}, one every ${plan!.cada} days, no interest. You get it when fully paid.`)
                     : enLinea ? E2(`Te lo guardan ${H} horas. Pagas ${dinero(hoja.precio * qv)} al recoger, o ahora con tarjeta. El impuesto se suma si el artículo lo lleva; en línea lo ves antes de pagar.`, `They keep it ${H} hours. Pay ${dinero(hoja.precio * qv)} at pickup, or now by card. Tax is added if the item is taxable; online you see it before paying.`) : `${E2(`Apartar no cobra nada. Te lo guardan ${H} horas. Precio: ${dinero(hoja.precio * qv)}.`, `Holding costs nothing. They keep it ${H} hours. Price: ${dinero(hoja.precio * qv)}.`)} ${E2("Pagas en la caja. La tienda suma el impuesto si el artículo lo lleva.", "Pay at the register. The store adds tax if the item is taxable.")}`}</DepositNote></div>
                   {cambios && <div data-cambios className="mt-2.5 text-pretty text-[12.5px] font-semibold leading-[1.5] text-ink/70">{cambios}</div>}
