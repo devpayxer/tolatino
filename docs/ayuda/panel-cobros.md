@@ -1,9 +1,16 @@
 # Panel › Cobros: lo que cobras con tarjeta y tu pago al banco · Payouts: card payments and your bank payout
 
 _Pantallas: **Panel › Cobros y plan › Cobros con tarjeta** y **Cobros y plan › Tu plan**; el aviso «Tu banco pide confirmar el cobro de Pro» y su página
-`/pago/verificar?pi=…`. Solo el dueño o quien maneja Cobros. Versión: 14 nov 2026. Audiencia: negocio. Tema: panel._
+`/pago/verificar?pi=…`. Solo el dueño o quien maneja Cobros. Versión: 23 dic 2026. Audiencia: negocio. Tema: panel._
 
 ## Qué hace
+- **Quién puede conectar su cuenta:** todo negocio que cobre algo por la app: pedidos, citas, inscripciones, fiestas, noches, viajes, rentas, trabajos con
+  depósito, apartados o boletos. Si nada de lo que tienes encendido se cobra en la app, ves «Tu plan». La cuenta la conecta el dueño o quien maneja Cobros;
+  te lo recordamos al publicar («Lo que sigue») y en Hoy.
+- **Depósito sin cuenta:** puedes ponerlo igual. Queda guardado y el panel dice **«Esperando tu cuenta de cobro»**: tus clientes no lo ven ni se les cobra. Al
+  activarse tu cuenta, rige solo.
+- **Tarjeta en la app (tiendas y mercados):** con la cuenta lista, enciende este interruptor en Cobros para que te paguen con tarjeta al pedir o apartar.
+- **Tu comisión:** Cobros dice la de cada cosa que cobras en la app. Lo que te pagan en persona no paga comisión.
 - **Tu dinero llega los martes.** Stripe paga a tu banco cada martes lo que cobraste con tarjeta de lunes a domingo, menos la comisión y lo devuelto. Tu
   cuenta de cobro nace con ese calendario; si To'Latino pausa tus pagos (con su motivo), al reanudar vuelven al martes.
 - **Cobros** muestra lo de la semana (cobrado, comisión, devuelto, lo que te llega el martes) y cada cobro con su estado y, si la hay, su disputa.
@@ -16,6 +23,8 @@ _Pantallas: **Panel › Cobros y plan › Cobros con tarjeta** y **Cobros y plan
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
 |---|---|
+| Un cliente estaba reservando cuando se activó tu cuenta | No se le cobra sin avisar: la app le dice que ahora se pide un pago con tarjeta y él decide. |
+| Tu cuenta deja de estar activa | El depósito vuelve a esperar y se reserva sin él. Lo ya cobrado no cambia. |
 | Confirmas tarde y otro intento ya cobró | El enlace viejo ya no sirve: nunca se cobra dos veces. |
 | Tu banco rechaza la confirmación | No se cobra; el siguiente intento sale solo y te avisamos. |
 | Otra persona abre tu enlace | No existe para ella: solo quien paga lo confirma. |
@@ -24,12 +33,21 @@ _Pantallas: **Panel › Cobros y plan › Cobros con tarjeta** y **Cobros y plan
 | Sandbox | La tarjeta 4000 0027 6000 3184 siempre pide confirmar; el «banco» de pruebas contesta en la hoja. |
 
 ## Preguntas frecuentes
+**¿Por qué mis clientes no ven el depósito que puse?** Porque falta conectar tu cuenta de cobro. Tócala en Cobros › «Conectar con Stripe».
+**¿Por qué no se cobran mis inscripciones, mesas, viajes, boletos o eventos privados?** Esos cobros en la app van con Pro. Con Free, tu ajuste se guarda y espera.
 **¿Por qué el martes?** Es el día fijo de pago de To'Latino para todos los negocios.
 **¿Dónde veo cuándo llega?** En Cobros, «te llega el martes».
 
 ## English
 
 ### What it does
+- **Who can connect an account:** any business that charges something in the app: orders, appointments, enrollments, parties, nights, trips, rentals, jobs
+  with a deposit, holds or tickets. If nothing you have turned on is charged in the app, you see «Your plan». The owner or whoever handles Payouts connects
+  it; we remind you when you publish («What’s next») and in Today.
+- **Deposit without an account:** you can still set it. It is saved and the panel says **«Waiting for your payout account»**: your customers do not see it and
+  are not charged. Once your account is active, it applies on its own.
+- **Card in the app (stores and markets):** once the account is ready, turn on this switch in Payouts so customers can pay by card when they order or hold.
+- **Your commission:** Payouts shows the one for each thing you charge in the app. What you are paid in person has no commission.
 - **Your money arrives on Tuesdays.** Stripe pays your bank every Tuesday what you charged by card from Monday to Sunday, minus the commission and what was
   refunded. Your payout account is created with that calendar; if To'Latino pauses your payouts (with its reason), when they resume they go back to Tuesday.
 - **Charges** shows the week (charged, commission, refunded, what reaches you on Tuesday) and each charge with its status and, if there is one, its dispute.
@@ -42,6 +60,8 @@ _Pantallas: **Panel › Cobros y plan › Cobros con tarjeta** y **Cobros y plan
 ### What happens in each case
 | Case | What happens |
 |---|---|
+| A customer was booking when your account became active | They are not charged without notice: the app says a card payment is now required and they decide. |
+| Your account stops being active | The deposit waits again and people book without it. What was already charged does not change. |
 | You confirm late and another attempt already charged | The old link no longer works: you are never charged twice. |
 | Your bank rejects the confirmation | Nothing is charged; the next attempt goes out on its own and we notify you. |
 | Someone else opens your link | It does not exist for them: only whoever pays confirms it. |
@@ -50,5 +70,7 @@ _Pantallas: **Panel › Cobros y plan › Cobros con tarjeta** y **Cobros y plan
 | Sandbox | The card 4000 0027 6000 3184 always asks for confirmation; the test «bank» answers in the sheet. |
 
 ### FAQ
+**Why don't my customers see the deposit I set?** Your payout account is not connected yet. Go to Payouts › «Connect with Stripe».
+**Why aren't my enrollments, tables, trips, tickets or private events being charged?** Charging for those in the app comes with Pro. On Free, your setting is saved and waits.
 **Why Tuesday?** It is To'Latino's fixed payout day for all businesses.
 **Where do I see when it arrives?** In Charges, «it reaches you on Tuesday».

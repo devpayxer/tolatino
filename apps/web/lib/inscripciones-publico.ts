@@ -70,6 +70,6 @@ export async function inscPublica(negocio: string): Promise<InscPublica | null> 
   return {
     negocio: { id: b.id, nombre: b.name, telefono: b.phone, foto: b.foto }, rubro, tipo, secciones: S.rows.filter((x) => usados.has(x.id)), cursos, tags: fv, hoy: b.hoy,
     how: { presencial: b.p ?? (fv.includes("presencial") || !fv.includes("linea")), linea: b.l ?? fv.includes("linea"), hibrido: b.h ?? fv.includes("hibrido"), esp: b.esp ?? fv.includes("esp") },
-    ninos, dep, booking: b.plan === "pro" && !(b.off ?? {}).svc,
+    ninos, dep, booking: b.plan === "pro" && !(b.off ?? {}).svc && ninos?.recibe !== false,
   };
 }

@@ -5,7 +5,7 @@ import { ctaPro } from "./pro-cta";
 import type { Ctx } from "./Panel";
 
 /* A dónde entra «Cobros y plan»: Cobros si cobra algo en la app (o ya tiene cuenta); si no, Tu plan. La misma regla que page.tsx. */
-export const subCobros = (d: Pick<Ctx["d"], "cobro">): "plan" | null => (d.cobro.aplica || d.cobro.activa ? null : "plan");
+export const subCobros = (d: Pick<Ctx["d"], "cobro">): "plan" | null => (d.cobro.aplica || d.cobro.tiene ? null : "plan");
 
 /* La nota de un depósito puesto que todavía no rige (vacío si no hay depósito o ya rige). `pro`: ese depósito solo se cobra con Pro (Noche, inscripciones). */
 export function esperaCobro(c: Pick<Ctx, "d" | "E2" | "go" | "compraPro">, monto: number, pro = false): Bloque[] {

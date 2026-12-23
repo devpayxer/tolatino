@@ -144,7 +144,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   if (!(ruta.sec === "pag" && ruta.sub === "ver")) d.ver = { ...d.ver, selloNote: null };
   // IV (POR-7) · «Cobros con tarjeta» es de todo negocio que cobra algo en la app (lib/cobros-modulos.ts) o que ya tiene cuenta (su historia no se esconde).
   // El que no cobra nada abre directo «Tu plan».
-  if (ruta.sec === "pay" && !ruta.sub && !d.cobro.aplica && !d.cobro.activa) ruta.sub = "plan";
+  if (ruta.sec === "pay" && !ruta.sub && !d.cobro.aplica && !d.cobro.tiene) ruta.sub = "plan";
   // Lo que vendes · Menú (Comida): el menú del negocio, calculado en el servidor.
   // La clase (menú o productos) sale de la única lista de editores (lib/modulos-editor.ts): la misma que usan el alta, los sugeridos y el Super Admin.
   const editor = editorDe(d.cat), menu = ruta.sec === "mod" && editor ? await menuPanel(d.id, editor) : undefined;

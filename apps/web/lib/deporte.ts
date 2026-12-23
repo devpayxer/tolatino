@@ -1,3 +1,4 @@
+import { cuentaActiva, depositoVisible, esPro } from "./cuenta-activa";
 import "server-only";
 import type { Pool, PoolClient } from "pg";
 import { TIPO_SQL } from "./tipo-negocio";
@@ -127,7 +128,9 @@ export async function recalcularFiltrosDeporte(c: Q, negocio: string) {
     tj.eta = !t.grupo || !l ? { es: "Liga llena · lista de espera", en: "League full · waitlist" }
       : h.hasta && h.hasta >= b.hoy ? { es: `Inscripción de ${quien(true)} hasta el ${fechaCorta(h.hasta, true)}`, en: `${t.team ? "Team" : "Player"} signups until ${fechaCorta(h.hasta, false)}` }
       : { es: `Quedan ${l} lugares`, en: `${l} spots left` };
-    tj.fee = { es: `${usdD(t.cents)} ${t.team ? "por equipo" : "por jugador"} · ${t.dep ? `depósito ${usdD(t.dep)}` : "sin depósito"}`, en: `${usdD(t.cents)} ${t.team ? "per team" : "per player"} · ${t.dep ? `deposit ${usdD(t.dep)}` : "no deposit"}` };
+    // IV (POR-6) · puesto pero en espera de la cuenta (o de Pro): no se anuncia, ni se dice «sin depósito», que dejaría de ser verdad al conectarla.
+    const dep = depositoVisible(t.dep, await cuentaActiva(negocio) && await esPro(negocio)), L = (si: string, noo: string) => (dep ? ` · ${si} ${usdD(dep)}` : t.dep ? "" : ` · ${noo}`);
+    tj.fee = { es: `${usdD(t.cents)} ${t.team ? "por equipo" : "por jugador"}${L("depósito", "sin depósito")}`, en: `${usdD(t.cents)} ${t.team ? "per team" : "per player"}${L("deposit", "no deposit")}` };
   }
   await c.query(
     `update businesses set filter_values = $2, category_attrs = coalesce(category_attrs, '{}'::jsonb) || jsonb_build_object('tarjeta', (coalesce(category_attrs->'tarjeta', '{}'::jsonb) - 'eta' - 'fee') || $3::jsonb), updated_at = now()

@@ -6,7 +6,8 @@ begin;
 update notif_templates
    set body = '{"es": "Tu cuenta de cobros está lista. Los depósitos que esperaban por ella ya se piden a tus clientes.", "en": "Your payout account is ready. Deposits that were waiting for it are now asked from your clients."}'::jsonb
  where key = 'biz_stripe_on';
-create or replace function filtros_derivados(b businesses) returns text[] language plpgsql stable as $$
+-- «security definer» y su search_path van AQUÍ: create or replace los borra si no se repiten, y sin ellos la app (RLS) no ve la cuenta y quitaría el filtro.
+create or replace function filtros_derivados(b businesses) returns text[] language plpgsql stable security definer set search_path = public, pg_temp as $$
 declare
   quita text[] := array['y10'];
   pone text[] := '{}';
