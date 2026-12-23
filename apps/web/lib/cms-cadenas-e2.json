@@ -20686,6 +20686,7 @@
   {"id":"NEG-PANEL.e2-c3e5f6b08dd9","es":"QUIÉNES SOMOS EN INGLÉS","en":"ABOUT US IN ENGLISH","max_len":40,"locked":false,"n":1,"donde":["app/panel/Panel.tsx"]},
   {"id":"NEG-PANEL.e2-c580aecd439a","es":"EN TU NEGOCIO","en":"AT YOUR PLACE","max_len":40,"locked":false,"n":1,"donde":["app/panel/Panel.tsx"]},
   {"id":"NEG-PANEL.e2-c7c40ba65d8c","es":"Ya lo mandé","en":"I sent it","max_len":40,"locked":false,"n":1,"donde":["app/panel/Panel.tsx"]},
+  {"id":"NEG-PANEL.e2-c80a32d43e10","es":"El video pesa demasiado (máximo 95 MB).","en":"The video is too large (95 MB max).","max_len":60,"locked":false,"n":1,"donde":["app/panel/Panel.tsx"]},
   {"id":"NEG-PANEL.e2-c9240c6dd0cf","es":"Bueno","en":"Good","max_len":40,"locked":false,"n":1,"donde":["app/panel/Panel.tsx"]},
   {"id":"NEG-PANEL.e2-c9c35aaf1f46","es":"EMPIEZA CON","en":"START WITH","max_len":40,"locked":false,"n":2,"donde":["app/panel/Panel.tsx","app/panel/ResenasPanel.tsx"]},
   {"id":"NEG-PANEL.e2-cbfd637966de","es":"Sin logo: se usa tu inicial.","en":"No logo: your initial is used.","max_len":50,"locked":false,"n":1,"donde":["app/panel/Panel.tsx"]},
