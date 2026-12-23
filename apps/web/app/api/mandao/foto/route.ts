@@ -9,6 +9,7 @@ import { abrirImagenSubida } from "@/lib/formato-imagen";
 import { conFotoSubida } from "@/lib/subida";
 import { entregarPrivado } from "@/lib/entrega-privada";
 import { fotoRecogidaClave } from "@/lib/mandao-cliente";
+import { fotoRetenida } from "@/lib/retencion-legal";
 import { conTopeDeFotos, fotosEnLaHora, TOPE_FOTOS_HORA } from "@/lib/tope-fotos";
 import { ubicacion } from "@/lib/ubicacion";
 
@@ -24,6 +25,7 @@ export async function GET(req: NextRequest) {
   const llave = await fotoRecogidaClave(me.id, numero, seq);
   const ok = !!llave;
   if (!ok) return no();
+  if (await fotoRetenida(llave)) return no(); // S-47 · lo retenido no se entrega a nadie por aquí, tampoco a quien la subió
   const ver = undefined; // (quien pide no deja renglón de auditoría: es su propio Mandao)
   const cab = { "cache-control": "private, no-store", "x-content-type-options": "nosniff", "content-disposition": "inline" };
   const llaves = [{ clave: llave, tipo: "image/jpeg" }];
