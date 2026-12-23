@@ -1,0 +1,83 @@
+import "server-only";
+import type { PoolClient } from "pg";
+import { qAcceso, ponerAcceso } from "./acceso-db";
+import { CITA_SIN_EMPEZAR } from "./ayuda-etapa";
+import { devolverAlCancelar } from "./cobros";
+import { cfgSql } from "./config";
+import { db, tx } from "./db";
+import { dineroAlCancelar, dineroAlNegocio, type DevCancelar } from "./devolucion-cancelar";
+
+/* 22 dic (Citas · salidas, S3/S4) · «No me atendieron»: el cliente llegó al local a su hora y nadie empezó su cita. Se pide por la Ayuda (lib/ayuda-cita.ts) y no se devuelve solo:
+   - el negocio lo acepta → la cita se cancela y vuelve todo lo pagado;   - el equipo de To'Latino le da la razón → lo mismo;
+   - el negocio no contesta en su plazo (Configuración · ayuda_negocio_h) → lo mismo, con el barrido (barrerNoAtendidas).
+   cancelarNoAtendida va DENTRO de la transacción de quien llama, con el candado de la cita y su fila: si el negocio ya la empezó, o alguien la cerró o la canceló, no hace nada
+   (gana uno). El dinero va después (devolverNoAtendida), por devolverAlCancelar y con la llave de la solicitud: una sola devolución, la pida quien la pida. */
+type Bi = { es: string; en: string };
+export type QuienCancela = { por: "business" | "admin" | "system"; actorId: string | null };
+const NOTA: Record<QuienCancela["por"], Bi> = {
+  business: { es: "El negocio aceptó que no atendió la cita: queda cancelada", en: "The business accepted it did not see the client: booking cancelled" },
+  admin: { es: "To'Latino revisó: no atendieron la cita; queda cancelada", en: "To'Latino reviewed: the client was not seen; booking cancelled" },
+  system: { es: "El negocio no contestó «No me atendieron»: la cita queda cancelada", en: "The business did not answer “They did not see me”: booking cancelled" },
+};
+
+export async function cancelarNoAtendida(c: PoolClient, negocio: string, opId: string, q: QuienCancela): Promise<boolean> {
+  await c.query(`select pg_advisory_xact_lock(hashtext('cita:' || $1))`, [negocio]);
+  const u = await c.query(
+    `update operations o set status = 'cancelled', cancelled_by = $3, cancelled_at = now(), cancel_reason = 'no_atendio', details = o.details || '{"perdio": false}'::jsonb, updated_at = now()
+      where o.id = $1::bigint and o.business_id = $2 and ${CITA_SIN_EMPEZAR} and exists (select 1 from help_requests h where h.operation_id = o.id and h.reason = 'noatendio')`, [opId, negocio, q.por]);
+  if (!u.rowCount) return false;
+  await c.query(`update change_proposals set status = 'declined', answered_at = now() where operation_id = $1::bigint and status = 'open'`, [opId]);
+  await c.query(`insert into operation_events (operation_id, kind, actor, actor_id, note) values ($1::bigint, 'cancelled', $2, $3, $4::jsonb)`, [opId, q.por === "business" ? "member" : q.por, q.actorId, JSON.stringify(NOTA[q.por])]);
+  return true;
+}
+
+type Fila = { id: string; num: string; uid: string; biz: string; negocio: string; cliente: string | null; rubro: string | null; dia: string; dia_en: string; hora: string; hid: string; hnum: string; pid: string | null; pay: string | null; amount: number | null; refunded: number | null };
+/* Después de la transacción que la canceló: el dinero y los avisos con lo que de verdad pasó. */
+export async function devolverNoAtendida(opId: string, actorId: string | null, avisa = true): Promise<DevCancelar> {
+  const o = (await qAcceso<Fila>({ sistema: "citas-no-atendida" },
+    `select o.id::text, o.number as num, o.user_id::text as uid, o.business_id as biz, b.name as negocio, nullif(u.first_name, '') as cliente, o.details->>'rubro' as rubro, h.id::text as hid, h.number as hnum,
+            to_char(o.scheduled_at at time zone ci.timezone, 'FMDD/FMMM') as dia, to_char(o.scheduled_at at time zone ci.timezone, 'FMMM/FMDD') as dia_en, to_char(o.scheduled_at at time zone ci.timezone, 'FMHH12:MI AM') as hora,
+            p.id::text as pid, p.status as pay, p.amount_cents as amount, p.refunded_cents as refunded
+       from operations o join businesses b on b.id = o.business_id join cities ci on ci.id = o.city_id join users u on u.id = o.user_id join help_requests h on h.operation_id = o.id
+       left join payments p on p.operation_id = o.id and p.kind = 'deposit'
+      where o.id = $1::bigint and o.kind = 'appointment' and o.status = 'cancelled' and o.cancel_reason = 'no_atendio'`, [opId])).rows[0];
+  if (!o) return { e: "nada", monto: 0 };
+  const d = await devolverAlCancelar(o, { actorId, motivo: "No atendieron la cita", idem: `ayr-${o.hid}-p${o.pid ?? 0}`, por: "policy" });
+  if (!avisa) return d;
+  const { avisar, avisarNegocio } = await import("./avisos");
+  const sal = o.rubro === "salud", con = !!o.pay && o.pay !== "failed", dia = { es: o.dia, en: o.dia_en }, t = dineroAlCancelar(d);
+  await avisar(o.uid, sal ? "sal_cita_noatendio" : "cita_noatendio", { negocio: o.negocio, dia, hora: o.hora, dinero: con ? { es: ` ${t.es}`, en: ` ${t.en}` } : "" }, { href: `/cita/${o.num}`, ref: ["appointment", o.num] });
+  await avisarNegocio(o.biz, sal ? "biz_sal_noatendio" : "biz_cita_noatendio", { cliente: o.cliente ?? { es: "Cliente", en: "Customer" }, num: o.num, dia, hora: o.hora, dinero: con ? dineroAlNegocio(d) : "" }, { href: `/panel/${o.biz}/hoy?det=cita:${o.num}`, ref: ["appointment", o.num] });
+  return d;
+}
+
+/* Cada minuto: las que el negocio no contestó en su plazo; y el dinero de una ya cancelada que no llegó a pedirse (el proceso se cortó, u otra devolución iba en camino). */
+export async function barrerNoAtendidas(): Promise<number> {
+  const U = await import("./barrido-uno"), B = new U.Fallos("citasNoAtendidas");
+  const L = (await db().query<{ id: string; op: string; biz: string }>(
+    `select h.id::text, h.operation_id::text as op, h.business_id as biz from help_requests h join operations o on o.id = h.operation_id
+      where h.status = 'open' and h.reason = 'noatendio' and coalesce(h.widened_at, h.created_at) <= now() - make_interval(hours => ${cfgSql("ayuda_negocio_h")}) and ${CITA_SIN_EMPEZAR}
+      order by h.created_at, h.id limit 100`)).rows;
+  await B.cada(L, (x) => `solicitud ${x.id}`, async (x) => {
+    const si = await tx(async (c) => {
+      await ponerAcceso(c, { sistema: "citas-no-atendida" });
+      // La cita primero (el orden de todos los pasos) y la solicitud después: si el negocio respondió en este momento, no se cancela.
+      await c.query(`select pg_advisory_xact_lock(hashtext('cita:' || $1))`, [x.biz]);
+      await c.query(`select 1 from operations where id = $1::bigint for update`, [x.op]);
+      const h = await c.query(`select 1 from help_requests where id = $1::bigint and status = 'open' for update`, [x.id]);
+      if (!h.rowCount || !(await cancelarNoAtendida(c, x.biz, x.op, { por: "system", actorId: null }))) return false;
+      await c.query(`update help_requests set status = 'resolved', closed_by = 'system', resolved_at = now(), updated_at = now(),
+                            resolution = 'El negocio no contestó a tiempo: la cita quedó cancelada y se devuelve lo pagado.' where id = $1::bigint`, [x.id]);
+      return true;
+    });
+    if (si) await devolverNoAtendida(x.op, null);
+  });
+  const R = (await qAcceso<{ op: string }>({ sistema: "citas-no-atendida" },
+    `select o.id::text as op from operations o join help_requests h on h.operation_id = o.id join payments p on p.operation_id = o.id and p.kind = 'deposit'
+      where o.kind = 'appointment' and o.status = 'cancelled' and o.cancel_reason = 'no_atendio' and o.cancelled_at between now() - interval '30 days' and now() - interval '2 minutes'
+        and p.status in ('captured', 'partially_refunded') and not exists (select 1 from refunds r where r.payment_id = p.id and (r.status = 'pending' or split_part(r.idem_key, '~fallida-', 1) = 'ayr-' || h.id::text || '-p' || p.id::text))
+      order by o.cancelled_at, o.id limit 100`)).rows;
+  await B.cada(R, (x) => `devolver ${x.op}`, (x) => devolverNoAtendida(x.op, null, false));
+  B.fin();
+  return L.length;
+}
