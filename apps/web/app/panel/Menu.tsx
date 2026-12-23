@@ -5,7 +5,7 @@
    Compa (Fase 7); las cifras de los últimos 30 días, con los pedidos. */
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import { alcoholArticulo, alcoholSugeridos } from "./AlcoholPanel";
-import { comoTalla, nombreUnidad, porUnidad } from "@/lib/unidad-venta";
+import { comoTalla, LB_PASOS, nombreUnidad, porUnidad } from "@/lib/unidad-venta";
 import { CLASES_IMPUESTO, CLASE_IMPUESTO_NOMBRE, type ClaseImpuesto } from "@/lib/clases-impuesto";
 import type { Grupos } from "@/lib/linea-menu";
 import type { MenuPanel, MGrp, MItem, MSec, Av } from "@/lib/menu";
@@ -332,7 +332,7 @@ function platoDet(c: Ctx, iid: string): Sec {
   const shop = M.mod === "shop", merc = c.d.cat === "NEG-MERC";
   const sh0: ShopIn | null = !shop ? null : it0?.shop ? { k: it0.shop.k, ebt: it0.shop.ebt, edad: it0.shop.edad, tienda: it0.shop.tienda, label: it0.shop.label?.es ?? "Talla", tallas: it0.shop.tallas.map((t) => t.label) }
     : { k: merc ? "unid" : "unid", ebt: merc, edad: 0, tienda: false, label: "Talla", tallas: [] };
-  const base: FPlato = it0 ? { name: it0.name.es, en: it0.name.en, desc: it0.desc.es, descEn: it0.desc.en, price: String(it0.cents / 100), sec: it0.sec ?? sec0, tax: it0.tax, photos: it0.photos, sell: it0.sell, ch: it0.ch, ago: it0.ago, agoU: it0.agoU, stk: it0.stk, left: it0.left, par: it0.par, maxQ: it0.maxQ, dietary: it0.dietary, extra: it0.extra, feat: it0.feat, avail: it0.avail, av: it0.av, grp: it0.grp, shop: sh0, rest: it0.rest ?? null, clase: it0.clase }
+  const base: FPlato = it0 ? { name: it0.name.es, en: it0.name.en, desc: it0.desc.es, descEn: it0.desc.en, price: String(it0.cents / 100), sec: it0.sec ?? sec0, tax: it0.tax, photos: it0.photos, sell: it0.sell, ch: it0.ch, ago: it0.ago, agoU: it0.agoU, stk: it0.stk, left: it0.left, par: it0.par, maxQ: it0.maxQ, dietary: it0.dietary, extra: it0.extra, feat: it0.feat, avail: it0.avail, av: it0.av, grp: it0.grp, shop: sh0, rest: it0.rest ?? null, clase: it0.clase, lbStep: it0.lbStep }
     : { name: "", en: "", desc: "", descEn: "", price: "", sec: sec0, tax: shop ? 0 : 6, photos: [], sell: true, ch: ["dlv", "pick"], ago: false, agoU: "hoy", stk: "none", left: 10, par: 10, maxQ: 0, dietary: {}, extra: 0, feat: false, avail: "cat", av: null, grp: [], shop: sh0, rest: null, clase: null };
   const F = c.form<FPlato>(`det:mi:${iid}`, base), d = F.d, setF = F.set, pr = parseFloat(d.price) || 0, sec = M.sections.find((s) => s.id === d.sec) ?? null;
   const more = !isNew || ui.mMore === true, out: (Bloque | null)[] = [];
@@ -364,9 +364,12 @@ function platoDet(c: Ctx, iid: string): Sec {
   out.push({ type: "group", k: E2("CATEGORÍA Y PRECIO", "CATEGORY AND PRICE"), link: E2("Nueva categoría", "New category"), onLink: () => c.det("mcat:new") },
     { type: "chips", items: M.sections.map((s) => ({ l: s.name.es, v: d.sec === s.id ? "selected" : "filter", onClick: () => setF({ sec: s.id }) })) },
     fld(E2("PRECIO", "PRICE"), "price", { max: 8, pre: "$", num: true, ph: "0.00", help: pr && hi > lo ? E2(`Con sus opciones obligatorias va de ${fp(Math.round(lo * 100))} a ${fp(Math.round(hi * 100))}.`, `With its required options it goes from ${fp(Math.round(lo * 100))} to ${fp(Math.round(hi * 100))}.`) : undefined }));
+  // C-6, pieza 6 · Un plato por libra: de a cuánto se vende. Solo con menu_completo.
+  const deA = M.completo && !shop && it0?.unit === "lb";
+  if (deA) out.push({ type: "chips", k: E2("SE VENDE DE A", "SOLD BY"), items: LB_PASOS.map((v) => ({ l: v === 1 ? E2("1 libra", "1 pound") : v === 0.5 ? E2("Media", "Half") : E2("Un cuarto", "A quarter"), v: d.lbStep === v ? "selected" : "filter", onClick: () => setF({ lbStep: v }) })) });
   // CA-7a, porción C (reglas 7, 11 y 14) · Por qué se cobra (lo conserva al guardar) y qué es para el impuesto: solo con el catálogo encendido o en algo que salió de un sugerido.
   const T = it0?.tpl ?? null;
-  if (!shop && it0 && nombreUnidad(E2, it0.unit)) out.push({ type: "note", tone: "info", icon: "info", t: it0.unit === "lb" ? E2("El precio es por libra y se pide en libras enteras. No se pesa.", "The price is per pound and it is ordered in whole pounds. It is not weighed.") : E2(`El precio es ${nombreUnidad(E2, it0.unit)}: el cliente elige cuántas.`, `The price is ${nombreUnidad(E2, it0.unit)}: the customer picks how many.`) });
+  if (!shop && it0 && nombreUnidad(E2, it0.unit)) out.push({ type: "note", tone: "info", icon: "info", t: deA ? E2("El precio es por libra y se cobra lo que el cliente pide. No se pesa.", "The price is per pound and the customer pays for what they order. It is not weighed.") : it0.unit === "lb" ? E2("El precio es por libra y se pide en libras enteras. No se pesa.", "The price is per pound and it is ordered in whole pounds. It is not weighed.") : E2(`El precio es ${nombreUnidad(E2, it0.unit)}: el cliente elige cuántas.`, `The price is ${nombreUnidad(E2, it0.unit)}: the customer picks how many.`) });
   // Un solo selector de impuesto, nunca los dos: con el catálogo encendido o en lo que salió de un sugerido, qué es (con la tasa de su ciudad); en lo demás, el de siempre.
   const pct = (n: number) => (es ? `${n} %` : `${n}%`), deSiempre = d.tax === 0 ? E2("Exento", "Exempt") : E2(`Con impuesto · ${pct(M.tasaCiudad)}`, `Taxed · ${pct(M.tasaCiudad)}`);
   // Con la categoría apagada, lo que ya dice qué es se sigue cobrando por eso: se dice, sin un selector que no cambiaría nada.
