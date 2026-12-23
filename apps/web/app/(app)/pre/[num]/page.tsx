@@ -4,6 +4,7 @@ import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
 import { solicitudVista } from "@/lib/solicitudes";
 import { Solicitud } from "./Solicitud";
+import { SolicitudAuto } from "./SolicitudAuto";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Tu pre-estimado · To'Latino" };
@@ -14,5 +15,7 @@ export default async function Page({ params }: { params: Promise<{ num: string }
   if (!u) redirect(`/entrar?volver=${encodeURIComponent(`/pre/${num}`)}`);
   const s = await solicitudVista(u.id, num);
   if (!s) notFound();
+  // C-2a · Una pregunta por una pieza (Z-) y una cotización de Auto (Q-) tienen su propia comparación.
+  if (s.mode === "pz" || s.mode === "tr" || (s.mode === "pq" && s.rubro === "auto")) return <SolicitudAuto s={s} es={lang === "es"} />;
   return <Solicitud s={s} es={lang === "es"} />;
 }

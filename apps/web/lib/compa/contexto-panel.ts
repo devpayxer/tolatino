@@ -65,8 +65,12 @@ export async function contextoPanel(userId: string, negocio: string, lang: Lang)
   const slugsProhibidos = new Set<string>();
   for (const s of prohibidas.values()) for (const g of s.slugs) slugsProhibidos.add(g);
   const ve = (p: string) => puedeAbrir(partes, p), pay = ve("pay");
-  const [ord, msg] = await Promise.all([
-    ve("ord") ? db().query<{ n: number }>(`select count(*)::int as n from operations where business_id = $1 and kind <> 'tickets' and status in ('pending', 'change_proposed')`, [m.id]) : null,
+  // P-2 · Los encargos con fecha van aparte de lo de hoy: solo cuántos, nunca el texto ni la foto.
+  const [ord, enc, msg] = await Promise.all([
+    ve("ord") ? db().query<{ n: number }>(`select count(*)::int as n from operations o where business_id = $1 and kind <> 'tickets' and status in ('pending', 'change_proposed') and not exists (select 1 from operation_encargos e where e.operation_id = o.id)`, [m.id]) : null,
+    ve("ord") && m.cat === "NEG-FOOD" ? db().query<{ pend: number; prox: number }>(
+      `select count(*) filter (where o.status = 'pending' and o.respond_by > now())::int as pend, count(*) filter (where o.status = 'confirmed')::int as prox
+         from operation_encargos e join operations o on o.id = e.operation_id where e.business_id = $1 and o.kind = 'order' and o.status in ('pending', 'confirmed')`, [m.id]) : null,
     ve("msg") ? qAcceso<{ n: number }>({ negocio }, `select count(*)::int as n from chat_threads where business_id = $1 and biz_unread > 0`, [m.id]) : null,
   ]);
   const rol = m.kind === "owner" || partes.includes("all")
@@ -74,6 +78,7 @@ export async function contextoPanel(userId: string, negocio: string, lang: Lang)
     : `${m.kind === "renter" ? (es ? "renta una silla" : "rents a chair") : (es ? "equipo" : "team")}${es ? ": solo " : ": only "}${partes.filter((p) => PARTE[p]).map((p) => PARTE[p]![lang]).join(", ") || (es ? "lo básico" : "the basics")}`;
   const cifras: Record<string, number> = {};
   if (ord) cifras.solicitudes_por_aprobar = ord.rows[0]?.n ?? 0;
+  if (enc && (enc.rows[0]!.pend || enc.rows[0]!.prox)) { cifras.encargos_con_fecha_por_aprobar = enc.rows[0]!.pend; cifras.encargos_con_fecha_aceptados_sin_entregar = enc.rows[0]!.prox; }
   if (msg) cifras.conversaciones_sin_leer = msg.rows[0]?.n ?? 0;
   const datos: Record<string, unknown> = {
     negocio: tapar(m.name).texto, categoria: m.categoria, tu_rol: rol, abierto_ahora: m.abierto ?? null,

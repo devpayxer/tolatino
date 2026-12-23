@@ -1,7 +1,9 @@
 import "server-only";
 import { cfgSql } from "./config";
+import { sinParte, textoParte, textoParteFuera } from "./partes-vivas";
 import type { Pool, PoolClient } from "pg";
 import { cifrar, descifrar } from "./cifrado";
+import { TIPO_SQL } from "./tipo-negocio";
 import { db, tx } from "./db";
 import { ponerAcceso, qAcceso } from "./acceso-db";
 import { soloLectura } from "./vista-equipo";
@@ -9,6 +11,7 @@ import { kindAutosDe, lineaAutos, type Bhph, type Pago, type Puerta, type Titulo
 import { kindInmDe, lineaInm, soloZona, type KindProp } from "./inmuebles-comun";
 import { usdI } from "./inscripciones-comun";
 import { NUM_P, QUE, TEL, cuandoVis, horaVis, slotDe, taparNumeros, type Bi, type HoraVis, type QueVis, type RubroVis, type TradeIn } from "./visitas-inm-comun";
+import { CONTROL_OK, DE_LA_OPERACION } from "./visible-publico";
 
 /* Pedir visita, prueba de manejo, cita, precalificación u oferta (Fase 4 · 4ie · fase4-iglesias-inmuebles-autos.md §2 «0094», §3 y §4ie).
    (lib/visitas.ts ya es el Booking de Auto y Hogar: esto es otra cosa.)
@@ -33,13 +36,13 @@ const limpio = (v: unknown, n: number) => (typeof v === "string" ? v.replace(/[\
 
 /* ── El negocio ── */
 type Ctx = { id: string; name: string; cat: string; city: string; ciudad: string; tz: string; plan: string; off: Record<string, unknown>; address: string | null; casaNeg: boolean; phone: string | null;
-  foto: string | null; hoy: string; mes: string; subs: string[]; ovInm: string | null; ovAutos: string | null; homeTest: boolean; trade: boolean; usados: number; cap: number };
+  foto: string | null; hoy: string; mes: string; subs: string[]; tipo: string | null; ovInm: string | null; ovAutos: string | null; homeTest: boolean; trade: boolean; usados: number; cap: number };
 async function contexto(c: Q, negocio: string): Promise<(Ctx & { rubro: RubroVis }) | null> {
   const x = (await c.query<Ctx>(
     `select b.id, b.name, b.category_id as cat, b.city_id as city, ci.name as ciudad, ci.timezone as tz, coalesce(st.plan, 'free') as plan, coalesce(b.modules_off, '{}'::jsonb) as off,
             b.address, b.works_from_home as "casaNeg", b.phone, (select m.url from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible' order by m.sort limit 1) as foto,
             (now() at time zone ci.timezone)::date::text as hoy, to_char(now() at time zone ci.timezone, 'YYYY-MM') as mes,
-            coalesce((select array_agg(sc.name->>'es' order by array_position(b.subcategory_ids, sc.id)) from subcategorias_vivas sc where sc.id = any(b.subcategory_ids)), '{}') as subs,
+            ${TIPO_SQL()} as tipo, coalesce((select array_agg(sc.name->>'es' order by array_position(b.subcategory_ids, sc.id)) from subcategorias_vivas sc where sc.id = any(b.subcategory_ids)), '{}') as subs,
             (select s.kind_override from inm_settings s where s.business_id = b.id) as "ovInm", (select s.kind_override from dealer_settings s where s.business_id = b.id) as "ovAutos",
             coalesce((select s.home_test from dealer_settings s where s.business_id = b.id), false) as "homeTest", coalesce((select s.trade from dealer_settings s where s.business_id = b.id), false) as trade,
             (select count(*)::int from operations o where o.business_id = b.id and o.kind <> 'table' and o.free_quota_month = to_char(now() at time zone ci.timezone, 'YYYY-MM')) as usados,
@@ -57,7 +60,8 @@ export type CopiaVis = {
 };
 export type ItemVis = { id: string; que: QueVis; name: Bi; foto: string | null; kind: string | null; sub: Bi; copia: CopiaVis; papers: Bi | null; ssnReq: boolean | null; soloZona: boolean; zip: string | null; groupItem: boolean };
 const COPIA0: CopiaVis = { rent: null, dep: 0, appFee: 0, fees: [], moveIn: null, price: null, cuota: null, downPct: null, puerta: null, est: null, bhph: null, titulo: null, miles: null, year: null, svcCents: null };
-async function itemDe(c: Q, x: Ctx & { rubro: RubroVis }, itemId: string): Promise<ItemVis | null> {
+/* C-0a · `op`: la solicitud ya hecha a la que el negocio le propone un cambio; su artículo se lee aunque hoy su control no lo deje salir (DE_LA_OPERACION). */
+async function itemDe(c: Q, x: Ctx & { rubro: RubroVis }, itemId: string, op: string | null = null): Promise<ItemVis | null> {
   if (!ID.test(itemId)) return null;
   if (x.rubro === "inm") {
     // La propiedad: NUNCA la dirección exacta aquí (esto alimenta la pantalla pública de pedir).
@@ -66,7 +70,7 @@ async function itemDe(c: Q, x: Ctx & { rubro: RubroVis }, itemId: string): Promi
       `select i.id::text, i.name, i.photos[1] as foto, pl.kind, i.svc_kind as deal, pl.rent_cents as rent, pl.price_cents as price, pl.deposit_cents as dep, pl.app_fee_cents as fee, pl.fees,
               pl.move_in_cents as "moveIn", pl.est_payment_cents as cuota, pl.est_down_pct::float as pct, pl.papers, pl.ssn_required as pide, pl.zip, not pl.addr_public as zona, pl.beds, pl.baths::float as baths
          from property_listings pl join items i on i.id = pl.item_id
-        where pl.item_id = $2::bigint and pl.business_id = $1 and i.removed_at is null and i.status = 'live' and pl.status in ('available', 'pending')`, [x.id, itemId])).rows[0];
+        where pl.item_id = $2::bigint and pl.business_id = $1 and i.removed_at is null and i.status = 'live' and pl.status in ('available', 'pending') and (${CONTROL_OK("i")} or ${DE_LA_OPERACION("i", "$3")})`, [x.id, itemId, op])).rows[0];
     if (p) {
       const cuartos = [p.beds != null ? (p.beds === 0 ? ["Estudio", "Studio"] : [`${p.beds} ${p.beds === 1 ? "recámara" : "recámaras"}`, `${p.beds} bed`]) : null, p.baths != null ? [`${String(p.baths).replace(".5", "½")} ${p.baths === 1 ? "baño" : "baños"}`, `${String(p.baths).replace(".5", "½")} bath`] : null].filter((z): z is string[] => !!z);
       return { id: p.id, que: "visita", name: p.name, foto: p.foto, kind: p.kind, sub: { es: cuartos.map((z) => z[0]).join(" · "), en: cuartos.map((z) => z[1]).join(" · ") },
@@ -79,7 +83,7 @@ async function itemDe(c: Q, x: Ctx & { rubro: RubroVis }, itemId: string): Promi
       `select i.id::text, i.name, i.photos[1] as foto, v.year, v.make, v.model, v.miles, v.title, v.price_cents as price, v.tax_bp as "taxBp", v.tax_cents as tax, v.tags_cents as tags, v.doc_fee_cents as fee, v.otd_cents as otd,
               v.est_down_cents as ed, v.est_apr_bp as ea, v.est_months as em, v.est_payment_cents as ep, v.est_total_cents as et, v.bhph_down_cents as bd, v.bhph_week_cents as bw, v.bhph_weeks as bk, v.bhph_total_cents as bt, v.bhph_apr_bp as ba
          from vehicle_listings v join items i on i.id = v.item_id
-        where v.item_id = $2::bigint and v.business_id = $1 and i.removed_at is null and i.status = 'live' and v.status in ('lot', 'pending')`, [x.id, itemId])).rows[0];
+        where v.item_id = $2::bigint and v.business_id = $1 and i.removed_at is null and i.status = 'live' and v.status in ('lot', 'pending') and (${CONTROL_OK("i")} or ${DE_LA_OPERACION("i", "$3")})`, [x.id, itemId, op])).rows[0];
     if (v) {
       const mi = v.miles != null ? v.miles.toLocaleString("en-US") : null;
       return { id: v.id, que: "prueba", name: v.name, foto: v.foto, kind: null,
@@ -93,8 +97,8 @@ async function itemDe(c: Q, x: Ctx & { rubro: RubroVis }, itemId: string): Promi
   // Un servicio: precalificación, oferta en efectivo o cita (btnOf). Los que tienen precio (cotización) se piden llamando.
   const s = (await c.query<{ id: string; name: Bi; foto: string | null; cents: number }>(
     `select i.id::text, i.name, i.photos[1] as foto, i.price_cents as cents from items i
-      where i.business_id = $1 and i.id = $2::bigint and i.module = 'svc' and i.removed_at is null and i.sell and i.status = 'live' and not i.is_extra
-        and coalesce(i.svc_kind, '') not in ('renta', 'venta', 'auto')`, [x.id, itemId])).rows[0];
+      where i.business_id = $1 and i.id = $2::bigint and i.module = 'svc' and i.removed_at is null and i.sell and i.status = 'live' and not i.is_extra and (${CONTROL_OK("i")} or ${DE_LA_OPERACION("i", "$3")})
+        and coalesce(i.svc_kind, '') not in ('renta', 'venta', 'auto')`, [x.id, itemId, op])).rows[0];
   if (!s) return null;
   const que = queServicio(x, s.cents);
   if (!que) return null;
@@ -105,12 +109,12 @@ async function itemDe(c: Q, x: Ctx & { rubro: RubroVis }, itemId: string): Promi
    precalificación; lo demás gratis o de autos → cita. Un servicio de Bienes Raíces con precio (cotización) se pide llamando. */
 function queServicio(x: Ctx & { rubro: RubroVis }, cents: number): QueVis | null {
   if (x.rubro === "inm") {
-    const k = kindInmDe(x.subs, x.ovInm);
+    const k = kindInmDe(x.tipo, x.ovInm);
     if (k === "hipo") return "precal";
     if (x.subs.includes("Compradores en efectivo")) return "oferta";
     return cents ? null : "cita";
   }
-  const k = kindAutosDe(x.subs, x.ovAutos);
+  const k = kindAutosDe(x.tipo, x.ovAutos);
   if (k === "mayor") return null;
   return k === "cash" ? "oferta" : k === "fin" ? "precal" : "cita";
 }
@@ -165,7 +169,7 @@ export async function bookingVisita(negocio: string, itemId: string, userId: str
   const it = x ? await itemDe(db(), x, itemId) : null;
   if (!x || !it) return null;
   const mia = userId ? (await db().query<{ n: string }>(`select number as n from operations where user_id = $1::uuid and kind = 'visit' and business_id = $2 and details->>'item_id' = $3 and status = any($4::text[]) order by id desc limit 1`, [userId, x.id, it.id, VIVAS])).rows[0]?.n ?? null : null;
-  const kIn = x.rubro === "inm" ? kindInmDe(x.subs, x.ovInm) : null, kAu = x.rubro === "dealer" ? kindAutosDe(x.subs, x.ovAutos) : null;
+  const kIn = x.rubro === "inm" ? kindInmDe(x.tipo, x.ovInm) : null, kAu = x.rubro === "dealer" ? kindAutosDe(x.tipo, x.ovAutos) : null;
   return {
     negocio: { id: x.id, nombre: x.name, foto: x.foto, telefono: x.phone, ciudad: x.ciudad }, rubro: x.rubro, item: it, horas: await horasDe(db(), x, it, userId),
     casa: it.que === "prueba" && x.homeTest, trade: it.que === "prueba" && x.trade, linea: kIn ? lineaInm(kIn, x.subs) : lineaAutos(kAu!, x.plan === "pro"), mia,
@@ -244,6 +248,7 @@ export async function pedirVisita(userId: string, negocio: string, f: VisIn, ent
     return { ok: true, numero };
   } catch (err) {
     await c.query("rollback").catch(() => undefined);
+    const fuera = textoParteFuera(err, "cliente"); if (fuera) return { ok: false, msg: fuera }; // Decisión DE · lo retenido ya se soltó
     throw err;
   } finally {
     c.release();
@@ -329,8 +334,9 @@ export async function responderVisita(negocio: string, numero: string, paso: Pas
       despues = async () => { await avisarCliente(o, "vis_no"); };
       return { ok: true };
     }
+    if (paso === "otra" && !(await contexto(c, negocio))) return { ok: false, msg: textoParte("negocio", "negocio") }; // Decisión DE
     if (paso === "otra") {
-      const x = (await contexto(c, negocio))!, it = await itemDe(c, x, String(o.det.item_id));
+      const x = (await contexto(c, negocio))!, it = await itemDe(c, x, String(o.det.item_id), o.id);
       if (!it) return no("Eso ya no está disponible.", "That is no longer available.");
       const h = (await horasDe(c, x, it, null)).find((z) => z.id === String(alt ?? ""));
       if (!h || (h.libres != null && h.libres < 1)) return no("Esa hora no está libre.", "That time is not free.");
@@ -353,7 +359,7 @@ export async function responderVisita(negocio: string, numero: string, paso: Pas
     const d = await direccionCliente(c, o);
     despues = async () => { await avisarCliente(o, "vis_ok", { dir: d ? { es: ` Dirección: ${d}.`, en: ` Address: ${d}.` } : o.det.at_home ? { es: " Te recogen en tu casa.", en: " They pick you up at home." } : "" }); };
     return { ok: true };
-  });
+  }).catch(sinParte("negocio")); // Decisión DE
   if (r.ok && despues) await (despues as () => Promise<void>)();
   return r;
 }
@@ -385,7 +391,7 @@ export async function decidirOtraHora(userId: string, numero: string, acepta: bo
     await ev(c, o.id, "alt_accepted", "user", userId);
     despues = async () => { await avisarNeg({ ...o, det: { ...o.det, dia: p.v.dia, min: p.v.min } }, "biz_vis_alt_ok"); };
     return { ok: true };
-  });
+  }).catch(sinParte("cliente")); // Decisión DE
   if (r.ok && despues) await (despues as () => Promise<void>)();
   return r;
 }
@@ -633,7 +639,7 @@ export async function visDetalle(negocio: string, numero: string, actorId: strin
   if (!o) return null;
   const v = await vista(o, false);
   let casa: VisDetalle["casa"] = null;
-  const confirmada = o.status === "confirmed" || o.status === "done";
+  const confirmada = o.status === "confirmed"; // la misma regla que las citas a domicilio: con la prueba confirmada; cuando termina, ya no
   if (o.det.at_home && confirmada) {
     const r = (await qAcceso<{ enc: Buffer | null }>({ negocio },
       `select p.note_enc as enc from op_private p join operations o on o.id = p.operation_id where p.operation_id = $1::bigint and p.reason = 'casa' and o.business_id = $2 and o.kind = 'visit' and o.status in ('confirmed', 'done')`, [o.id, negocio])).rows[0];
@@ -646,9 +652,9 @@ export async function visDetalle(negocio: string, numero: string, actorId: strin
   const historial = (await db().query<{ at: string; kind: string; note: Bi | null }>(`select at::text, kind, note from operation_events where operation_id = $1::bigint order by operation_events.at, id`, [o.id])).rows;
   let otras: HoraVis[] = [];
   if (o.status === "pending") {
-    const x = await contexto(db(), negocio), it = x ? await itemDe(db(), x, String(o.det.item_id)) : null;
+    const x = await contexto(db(), negocio), it = x ? await itemDe(db(), x, String(o.det.item_id), o.id) : null;
     otras = x && it ? (await horasDe(db(), x, it, null)).filter((h) => (h.libres == null || h.libres > 0) && !(h.dia === o.det.dia && h.min === Number(o.det.min))).slice(0, 24) : [];
   }
   const yaPaso = !!(await db().query<{ ok: boolean }>(`select scheduled_at <= now() + interval '15 minutes' as ok from operations where id = $1::bigint`, [o.id])).rows[0]?.ok;
-  return { ...v, cliente: o.cliente ?? "Cliente", casa, casaOculta: !!o.det.at_home && !confirmada, historial, otras, yaPaso };
+  return { ...v, cliente: o.cliente ?? "Cliente", casa, casaOculta: !!o.det.at_home && !casa && ["pending", "change_proposed", "confirmed"].includes(o.status), historial, otras, yaPaso };
 }

@@ -37,6 +37,7 @@ const sqlAsync = (q) => new Promise((ok2) => exec(`docker exec ${ENT.DB} psql -U
   // La lib real (sin «server-only»), con la db.ts real de la base de pruebas.
   const D = cargar('apps/web/lib/db.ts');
   const PF = cargar('apps/web/lib/puerta-flujo.ts', { './db': D, './csv': cargar('apps/web/lib/csv.ts'), './puerta-comun': cargar('apps/web/lib/puerta-comun.ts') });
+  const PQ = cargar('apps/web/lib/puerta-equipo.ts', { './db': D, './cifrado': {}, './config': {}, './evt-comun': {}, './puerta': {} });
   const ADMID = uid(ADM), TERID = uid(TERRAZA), PARID = sql(`select user_id from business_members where business_id = '${PAR}' and kind = 'owner' and status = 'active' limit 1`);
   for (const [tel, a, b] of [[P1, 'Fer', 'Portera'], [P2, 'Gus', 'Portero'], [P3, 'Hilda', 'Ajena']]) sql(`insert into users (phone, phone_verified_at, first_name, last_name, home_city_id) values ('+1${tel}', now(), '${a}', '${b}', 'hzl') on conflict (phone) do nothing`);
   const U1 = uid(P1), U2 = uid(P2), U3 = uid(P3);
@@ -187,6 +188,27 @@ const sqlAsync = (q) => new Promise((ok2) => exec(`docker exec ${ENT.DB} psql -U
       && sql(`select count(*) from audit_entries where action = 'puerta.reglas' and target_id = '${EV}' and reason = 'sin aviso' and after->>'aviso' is null`) === '1', '2 · apagar el aviso lo apaga en la base (capacity_alert = false, el % queda guardado) y queda en el registro');
     r = await PF.ponerReglasAforo(NEG, TERID, String(EV), { aforo: 200, avisoPct: 90, aviso: true, freno: true, cierre: null }, 'aviso otra vez', undefined);
     ok(r.ok && (await PF.reglasAforo(NEG, String(EV))).aviso === true, '2 · y se vuelve a encender');
+    // Cada interruptor cambia solo lo suyo (pta9c, 23 dic: tocar el aviso con la pantalla sin refrescar volvía a apagar el freno). Aquí, además, a la vez.
+    const estado = () => sql(`select capacity_stop || '|' || capacity_alert || '|' || capacity from event_door_rules where event_id = ${EV}`);
+    let vueltas = 0;
+    for (let i = 0; i < 6; i++) {
+      await PF.cambiarReglasAforo(NEG, TERID, String(EV), { freno: false, aviso: true, aforo: 200 }, 'preparar la vuelta', undefined);
+      const R3 = await Promise.all([PF.cambiarReglasAforo(NEG, TERID, String(EV), { freno: true }, null, undefined), PF.cambiarReglasAforo(NEG, TERID, String(EV), { aviso: false }, null, undefined), PF.subirAforo(NEG, TERID, String(EV), 210, 'más lugar', undefined)]);
+      if (R3.every((x) => x.ok) && estado() === 'true|false|210') vueltas++;
+    }
+    ok(vueltas === 6, `2 · encender el freno, apagar el aviso y subir el aforo A LA VEZ: quedan los tres cambios (${vueltas} de 6 vueltas)`);
+    ok((await PF.cambiarReglasAforo(PAR, PARID, String(EV), { freno: false }, null, undefined)).ok === false && estado() === 'true|false|210', '2 · y otro negocio no toca las reglas de este evento');
+    r = await PF.cambiarReglasAforo(NEG, TERID, String(EV), { aforo: 200, aviso: true }, 'como estaba', undefined);
+    ok(r.ok && estado() === 'true|true|200', '2 · las reglas vuelven a como estaban');
+    // Lo mismo en reentrada, ID, cierre y aforo por puerta.
+    const RP = (x) => D.tx((c) => PQ.reglasPuerta(NEG, String(EV), x, c)), evR = () => sql(`select reentry || '|' || id_required || '|' || coalesce(door_close_after_min::text, 'nada') || '|' || coalesce(door_caps, '{}'::jsonb)::text from events where id = ${EV}`), ev0 = evR();
+    await RP({ reentrada: false, pideId: false, cierre: null });
+    const R4 = await Promise.all([RP({ reentrada: true }), RP({ pideId: true }), RP({ cierre: 120 }), RP({ cap: { puerta: 'Patio', n: 30 } }), RP({ cap: { puerta: 'Azotea', n: 20 } })]);
+    ok(R4.every((x) => x.ok) && /^true\|true\|120\|/.test(evR()) && /"Patio": 30/.test(evR()) && /"Azotea": 20/.test(evR()), `2 · reentrada, ID, cierre y el aforo de dos puertas a la vez: quedan los cinco (${evR()})`);
+    ok((await RP({ cap: { puerta: 'Patio', n: 0 } })).ok === false && (await RP({ cap: { puerta: 'Patio', n: null } })).ok && !/Patio/.test(evR()) && /Azotea/.test(evR()), '2 · un aforo de puerta en 0 no se guarda, y quitar una puerta deja las demás');
+    const [re0, id0, ci0] = ev0.split('|');
+    await RP({ reentrada: re0 === 'true', pideId: id0 === 'true', cierre: ci0 === 'nada' ? null : Number(ci0), cap: { puerta: 'Azotea', n: null } });
+    ok(evR() === ev0, '2 · y las reglas del evento vuelven a como estaban');
     // El freno con boletos y SIN aforo puesto (revisión del Super Admin): antes el tope era 0 (sin freno) aunque el panel decía que frena al 100 %. Ahora
     // frena en el aforo de la fecha (puerta_aforo: lo que se puede vender; las cortesías salen del mismo cupo). Un boleto fuera del cupo no pasa.
     const EV4 = evento(NEG, 'Boletos sin aforo'), F4 = fecha(EV4);

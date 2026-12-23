@@ -29,7 +29,7 @@ export function useInsc(ip: InscPublica | null, es: boolean, pro: boolean, acc: 
   const R = ip.rubro, ni = ip.ninos, dp = ip.dep;
   const linea = nm(R === "edu" ? LINEA_EDU : R === "ninos" ? LINEA_NINOS : LINEA_DEP);
   // priceFor / metaOf (L60–65, L94–99).
-  const precio = (s: CursoPub) => !s.cents ? E2("Gratis si calificas", "Free if you qualify")
+  const precio = (s: CursoPub) => s.gratis ? E2("Gratis", "Free") : !s.cents ? E2("Gratis si calificas", "Free if you qualify")
     : s.k === "curso" ? usdI(s.cents) : `${usdI(s.cents)}/${s.k === "mes" ? E2("mes", "mo") : s.k === "semana" ? E2("semana", "wk") : s.k === "clase" ? E2("clase", "class") : E2("hora", "hr")}`;
   const proximo = (s: CursoPub) => s.grupos.find((g) => g.libres > 0) ?? null;
   const meta = (s: CursoPub) => {
@@ -196,7 +196,7 @@ export function InHoja({ v }: { v: In }) {
   const it = v.secs.flatMap((x) => x.items).find((x) => x.id === s.id)!;
   const R = ip.rubro;
   // Cómo se paga (payT L92; deporte L134–137; §6 #1: se retiene al enviar y se cobra al confirmar).
-  const pago = s.k === "curso" && s.mat ? E2(`Para apartar el lugar se retienen ${usdI(s.mat)} (${R === "dep" ? "depósito" : R === "ninos" ? "inscripción" : "matrícula"}); se cobran cuando confirman y se descuentan del total. Si no confirman o no abre, se libera completo. ${R === "edu" ? planTexto(s.cents, s.mat, s.plan, true) + ", en la escuela." : "El resto se paga en el lugar."}`,
+  const pago = s.gratis ? E2("Es gratis: no se paga nada.", "It is free: nothing to pay.") : s.k === "curso" && s.mat ? E2(`Para apartar el lugar se retienen ${usdI(s.mat)} (${R === "dep" ? "depósito" : R === "ninos" ? "inscripción" : "matrícula"}); se cobran cuando confirman y se descuentan del total. Si no confirman o no abre, se libera completo. ${R === "edu" ? planTexto(s.cents, s.mat, s.plan, true) + ", en la escuela." : "El resto se paga en el lugar."}`,
       `To hold the spot ${usdI(s.mat)} is held (${R === "dep" ? "deposit" : R === "ninos" ? "signup fee" : "registration"}); it is charged when they confirm and comes off the total. If they do not confirm or it does not open, it is released in full. ${R === "edu" ? planTexto(s.cents, s.mat, s.plan, false) + ", at the school." : "The rest is paid at the place."}`)
     : s.k === "curso" ? E2("Se paga en el lugar el primer día.", "Paid at the place on day one.")
     : s.g1 ? E2("La primera clase es gratis, sin tarjeta y sin compromiso: pagas solo si te quedas.", "The first class is free, no card and no commitment: you pay only if you stay.")

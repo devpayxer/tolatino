@@ -6,6 +6,8 @@ const ENT = require('../lib/entorno.cjs');
 const { chromium } = require('playwright'); const { execSync } = require('child_process');
 const B = ENT.B;
 const sql = (q) => execSync(`docker exec ${ENT.DB} psql -U tolatino -d tolatino -At -c "${q.replace(/"/g, '\\"').replace(/\$/g, '\\$')}"`, { stdio: ['pipe', 'pipe', 'pipe'] }).toString().trim();
+// Una subcategoría de una categoría que todavía no tiene catálogo cargado (se busca sola: cada carga ocupa la suya; Belleza ya lo tiene, 0601).
+const OTRA = sql(`select s.id from subcategories s where s.status = 'on' and not exists (select 1 from catalog_families f where f.category_id = s.category_id) and not exists (select 1 from subcategory_profiles p join subcategories x on x.id = p.subcategory_id where x.category_id = s.category_id) order by s.id desc limit 1`);
 const sqlFalla = (q) => { try { sql(q); return null; } catch (e) { return String(e.stderr || e.message); } };
 const api = (p, u, b) => p.evaluate(async ([u, b]) => (await fetch(u, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) })).json(), [u, b]);
 const entrar = async (p, tel) => { await p.goto(B + '/entrar'); sql('delete from otp_codes'); const a = await api(p, '/api/cuenta/codigo', { telefono: tel }); await api(p, '/api/cuenta/verificar', { telefono: tel, codigo: a.codigoPrueba }); };
@@ -13,7 +15,7 @@ const ok = (c, m) => { if (!c) throw new Error('ASSERT ' + m); console.log('  �
 const espera = async (f, ms = 10000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await f()) return true; await new Promise((r) => setTimeout(r, 250)); } return false; };
 const texto = async (p) => (await p.innerText('body')).replace(/\s+/g, ' ');
 const contiene = (p, t, ms) => espera(async () => (await texto(p)).includes(t), ms);
-const ADM = '5705550199', LECTURA = '5705550693', SUB = 'NEG-AUTO-03', OTRA = 'NEG-HOGAR-01', MOT = 'Prueba A2 [adm-auto-cat]';
+const ADM = '5705550199', LECTURA = '5705550693', SUB = 'NEG-AUTO-03', MOT = 'Prueba A2 [adm-auto-cat]';
 
 (async () => {
   require('../lib/negocio-nuevo.cjs').equipo('5705550693'); // Lucía (Solo lectura) no es de la semilla: la prueba la crea (en el CI la base es nueva)

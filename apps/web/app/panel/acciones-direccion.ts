@@ -1,7 +1,10 @@
 "use server";
 /* 9m · Panel › Tu página › Dirección y mapa (decisión AC): la dirección del negocio con las sugerencias de nuestra base y el pin ajustable en la puerta.
    El servidor decide el punto (la casa, el tramo o la calle de ese código postal; el pin solo cerca de eso, lib/direcciones.ts puntoFinal), guarda la
-   dirección y el punto, y lo anota en la auditoría. Lo que el Super Admin corrigió (geo_fixed_*) queda en el historial; gana lo más reciente. */
+   dirección y el punto, y lo anota en la auditoría. Lo que el Super Admin corrigió (geo_fixed_*) queda en el historial; gana lo más reciente.
+   E (revisión, datos personales) · El taller de Auto que va a domicilio (works_from_home u operation = 'casa') no tiene local: su punto base es su casa.
+   Aquí, como en el alta, se guarda SOLO el punto (address = null) y queda «desde casa» (works_from_home = true), así la ficha, el mapa, las millas, la cita
+   confirmada y el recibo nunca dan su casa (guardián puntoBaseNuncaExacto). */
 import { mismoOrigen } from "@/lib/cuenta";
 import { tx } from "@/lib/db";
 import { PIN_MAX_M, puntoFinal } from "@/lib/direcciones";
@@ -29,15 +32,16 @@ export async function direccionGuardar(negocio: string, x: { calle?: string; zip
   if (!/^\d{5}$/.test(zip)) return no("El código postal tiene 5 números.", "ZIP has 5 digits.");
   const pin = Array.isArray(x?.pin) && x.pin.length === 2 ? { lat: Number(x.pin[0]), lng: Number(x.pin[1]) } : null;
   return tx(async (c) => {
-    const b = (await c.query<{ address: string | null; lat: number | null; lng: number | null; city_id: string }>(
-      `select address, st_y(geo::geometry) as lat, st_x(geo::geometry) as lng, city_id from businesses where id = $1 for update`, [negocio])).rows[0];
+    const b = (await c.query<{ address: string | null; lat: number | null; lng: number | null; city_id: string; casa: boolean }>(
+      `select address, st_y(geo::geometry) as lat, st_x(geo::geometry) as lng, city_id, (category_id = 'NEG-AUTO' and (works_from_home or operation = 'casa')) as casa
+         from businesses where id = $1 for update`, [negocio])).rows[0];
     if (!b) return no("Ese negocio no existe.", "That business does not exist.");
     const u = await puntoFinal(c, calle, zip, pin);
     if (u.error) return no(`El pin quedó muy lejos de esa dirección. Ponlo en la puerta (hasta ${PIN_MAX_M} m).`, `The pin is too far from that address. Put it at the door (within ${PIN_MAX_M} m).`);
     if (u.lat == null || u.lng == null) return no("No encontramos esa dirección en el mapa. Revisa la calle, el número y el código postal.", "We could not find that address on the map. Check the street, number and ZIP code.");
-    const address = `${calle}, ${zip}`;
-    await c.query(`update businesses set address = $2, geo = st_setsrid(st_point($3::float8, $4::float8), 4326)::geography, admin_edits = admin_edits - 'address', updated_at = now() where id = $1`,
-      [negocio, address, u.lng, u.lat]);
+    const address = b.casa ? null : `${calle}, ${zip}`;
+    await c.query(`update businesses set address = $2, works_from_home = works_from_home or $5::boolean, geo = st_setsrid(st_point($3::float8, $4::float8), 4326)::geography, admin_edits = admin_edits - 'address', updated_at = now() where id = $1`,
+      [negocio, address, u.lng, u.lat, b.casa]);
     await c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, before, after) values ('user', $1, 'negocio.direccion', 'business', $2, $3, $4::jsonb, $5::jsonb)`,
       [acc.yo.id, negocio, b.city_id, JSON.stringify({ address: b.address, lat: b.lat, lng: b.lng }), JSON.stringify({ address, lat: u.lat, lng: u.lng, calidad: u.calidad })]);
     return { ok: true } as const;

@@ -1,0 +1,7 @@
+{
+  "cons": {"va":{"cents":5000,"dur":30,"a":{}},"cero":"si","por":"la consulta puede ser gratis"},
+  "tele": {"va":{"cents":5000,"dur":30,"a":{}},"cero":"no"},
+  "walk": {"va":{"cents":5000,"dur":30,"a":{}},"cero":"si","por":"la visita sin cita puede ser gratis"},
+  "free": {"va":{"cents":5000,"a":{}},"cero":"siempre","por":"gratis con el seguro: el motor la guarda siempre a $0"},
+  "proc": {"va":{"cents":5000,"dur":30,"a":{}},"cero":"no"}
+}

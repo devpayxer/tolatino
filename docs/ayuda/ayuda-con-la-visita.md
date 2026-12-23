@@ -14,7 +14,8 @@ Hasta 7 días después de la visita o la cita terminada (o si no se dio y pagast
    estuvo listo cuando prometieron · sigue el mismo problema · dañaron algo del carro · no me dieron las piezas viejas ·
    depósito · otra cosa.
 2. **Cuéntalo** (15 letras o más) y **fotos** (obligatorias si quedó mal, si dañaron algo o si cobraron de más en Auto).
-3. **Qué quieres:** que vuelva / que lo revisen **sin cargo** (por la garantía), **devolución a tu tarjeta** o solo avisar.
+3. **Qué quieres:** que vuelva / que lo revisen **sin cargo** (en el taller, por la garantía del trabajo; en el hogar, el negocio decide si vuelve sin cobrarte), **devolución a tu tarjeta** o solo avisar.
+   En el taller y el hogar, si no pagaste nada con tarjeta en la app, dice «Que me devuelvan»: lo pagado en persona te lo devuelve el negocio.
 4. El negocio responde en 24 h: **tiene razón**, **propone otra cosa** (por ejemplo, devolver una parte) o **no puede**. Si
    no responde, o no estás de acuerdo, To'Latino lo revisa en 48 h. Una solicitud por visita; nada se da por resuelto
    antes de la respuesta.
@@ -42,7 +43,7 @@ sin cargo». No cuenta para el tope de citas del negocio.
 | Ya la reservaste | No se reserva otra; ves la que tienes. |
 | El negocio propuso otra cosa o dijo que no | No hay visita sin cargo; puedes pedir que To'Latino lo revise. |
 
-**¿Me piden tarjeta?** No: va en $0. **¿Puedo cambiar de servicio?** No: es la garantía del mismo trabajo.
+**¿Me piden tarjeta?** No: va en $0. **¿Puedo cambiar de servicio?** No: es por el mismo trabajo.
 
 ## English
 
@@ -56,7 +57,8 @@ Up to 7 days after the visit or appointment ended (or if it did not happen and y
    house · someone else came · they did not refund my deposit · something else. Auto: they charged more than the estimate without my OK · it was not ready
    when they promised · same problem continues · damaged something on the car · they did not give me the old parts · deposit · something else.
 2. **Tell it** (15 characters or more) and add **photos** (required if it turned out badly, if something was damaged or if they overcharged in Auto).
-3. **What you want:** that they come back / check it **at no charge** (under the warranty), a **refund to your card** or just let them know.
+3. **What you want:** that they come back / check it **at no charge** (at the shop, under the work warranty; at home, the business decides whether to come back at no charge), a **refund to your card** or just let them know.
+   For shops and home services, if you paid nothing by card in the app, it says «A refund»: what you paid in person is returned by the business.
 4. The business replies within 24 h: **you are right**, **proposes something else** (for example, refunding part) or **cannot**. If it does not reply, or you
    disagree, To'Latino reviews it within 48 h. One request per visit; nothing is considered resolved before the reply.
 
@@ -82,4 +84,4 @@ usual and the business confirms it. It is only one: afterwards it shows «See yo
 | You already booked it | You cannot book another; you see the one you have. |
 | The business proposed something else or said no | There is no free visit; you can ask To'Latino to review it. |
 
-**Do they ask for a card?** No: it is $0. **Can I change the service?** No: it is the warranty of the same job.
+**Do they ask for a card?** No: it is $0. **Can I change the service?** No: it is for the same job.

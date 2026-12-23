@@ -54,6 +54,12 @@ const CATS_SQL = `array[${CATS_PLATOS.map((c) => `'${c}'`).join(", ")}]::text[]`
    (solo [a-z0-9], `:*` de prefijo) pasa a buscar solo en el peso A. */
 export const soloNombre = (q: string) => q.replace(/([a-z0-9]+)(:\*)?/g, (_m, w: string, p?: string) => `${w}:${p ? "*" : ""}A`);
 
+/* CA-7a, porción H (H5) · Los alias de los servicios sugeridos («abonar césped» encuentra «Fertilización de césped»): los de la plantilla de la que salió el
+   servicio (service_templates.alias_doc, 0528, con su GIN), nunca copiados a la fila. Van SIEMPRE en su propia rama, unida por items.template_id (items_template_idx):
+   un «or» junto a items.search_doc dejaría sin usar items_search_gin. Las mismas puertas y la misma REGLA que la rama del nombre, y solo con la experiencia de la
+   categoría encendida (catalog_on): apagada, Buscar es el de antes. Medido el 22 dic con 120,000 servicios (hallazgo de la revisión): dos cosas que esta rama rompía en la
+   del nombre y no se quitan · (1) `n` se lee dos veces, así que va «not materialized»: si no, se arma la ciudad entera antes de buscar; (2) en porQue() cada rama dice
+   «removed_at is null» (y el módulo): los índices de items son parciales y sin eso se lee la tabla entera. Prueba hogar-catalogo (planes de las tres consultas). Guardián catalogoApagadoInvisible; prueba hogar-catalogo. */
 /* 9t-2 · Los negocios de la ciudad que se ve que tienen a la vista algo que encaja con `q` (el parámetro de la tsquery ya armada): con el
    índice (items_search_gin) y la misma REGLA. negocios() (lib/buscar.ts) lo suma a su documento: un negocio encaja por su nombre, su
    categoría… o por lo que vende. `$1` es la ciudad que se ve (la de negocios()). */
@@ -63,7 +69,15 @@ export const NEGOCIOS_POR_PLATO = (q: string) =>
      join business_stats_cache nst on nst.business_id = nb.id
      cross join lateral (select nb.category_id as cat, nst.plan = 'pro' as pro, nb.modules_on as mods, nb.modules_off as off) n
      left join item_sections sec on sec.id = i.section_id
-    where i.search_doc @@ to_tsquery('simple', ${q}) and i.removed_at is null and i.module in ('menu', 'svc') and ${REGLA}`;
+    where i.search_doc @@ to_tsquery('simple', ${q}) and i.removed_at is null and i.module in ('menu', 'svc') and ${REGLA}
+   union
+   select i.business_id as id from service_templates al join items i on i.template_id = al.id
+     join businesses nb on nb.id = i.business_id and nb.city_id = $1 and nb.status = 'active' and nb.category_id = any(${CATS_SQL})
+     join categories ak on ak.id = nb.category_id and ak.catalog_on
+     join business_stats_cache nst on nst.business_id = nb.id
+     cross join lateral (select nb.category_id as cat, nst.plan = 'pro' as pro, nb.modules_on as mods, nb.modules_off as off) n
+     left join item_sections sec on sec.id = i.section_id
+    where al.alias_doc @@ to_tsquery('simple', ${q}) and i.removed_at is null and i.module in ('menu', 'svc') and ${REGLA}`;
 
 /* 9t-2 · La razón de la fila de un negocio («Tiene Mofongo de chicharrón · $12»): para cada negocio de la lista (≤ 10, una sola consulta), lo
    que más encaja de lo que su ficha muestra, con su precio de ficha (los servicios sin número: «Precio en la ficha» no se repite aquí). */
@@ -72,14 +86,19 @@ export async function porQue(E: Entendido, o: { punto: Punto; ids: string[]; use
   if (!E.grupos.length || !o.ids.length) return new Map();
   const r = await db().query<Razon & { biz: string }>(
     `select distinct on (i.business_id) i.business_id as biz, i.name, i.unit,
-            case when i.module = 'menu' then coalesce(oferta_precio(i.id, $4::uuid), i.price_cents) end as cents
-       from items i
+            case when i.module = 'menu' then coalesce(oferta_precio(i.id, $4::uuid), i.price_cents) when i.is_free then 0 end as cents
+       from (select x.id, x.search_doc as doc from items x where x.business_id = any($2::text[]) and x.removed_at is null and x.module in ('menu', 'svc') and x.search_doc @@ to_tsquery('simple', $3)
+             union all
+             select x.id, al.alias_doc from service_templates al join items x on x.template_id = al.id and x.removed_at is null and x.business_id = any($2::text[])
+               join businesses ab on ab.id = x.business_id join categories ak on ak.id = ab.category_id and ak.catalog_on
+              where al.alias_doc @@ to_tsquery('simple', $3) and x.search_doc @@ to_tsquery('simple', $3) is not true) h
+       join items i on i.id = h.id
        join businesses nb on nb.id = i.business_id and nb.city_id = $1 and nb.status = 'active' and nb.category_id = any(${CATS_SQL})
        join business_stats_cache nst on nst.business_id = nb.id
        cross join lateral (select nb.category_id as cat, nst.plan = 'pro' as pro, nb.modules_on as mods, nb.modules_off as off) n
        left join item_sections sec on sec.id = i.section_id
-      where i.business_id = any($2::text[]) and i.search_doc @@ to_tsquery('simple', $3) and i.removed_at is null and i.module in ('menu', 'svc') and ${REGLA}
-      order by i.business_id, ts_rank('{0.1, 0.2, 0.4, 1.0}', i.search_doc, to_tsquery('simple', $3)) desc, i.module = 'menu' desc, i.sort, i.id`,
+      where i.removed_at is null and i.module in ('menu', 'svc') and ${REGLA}
+      order by i.business_id, ts_rank('{0.1, 0.2, 0.4, 1.0}', h.doc, to_tsquery('simple', $3)) desc, i.module = 'menu' desc, i.sort, i.id`,
     [o.punto.ciudad, o.ids.slice(0, 20), soloNombre(tsq(E.grupos, true, o.vivo)), o.userId ?? null]);
   return new Map(r.rows.map(({ biz, ...x }) => [biz, x]));
 }
@@ -99,18 +118,27 @@ export async function platos(E: Entendido, o: OpcionesPlatos): Promise<Platos> {
   const r = await db().query<Plato & { score: number; total: string; cats: Record<string, number> | null; bfoto: string | null }>(
     // nosemgrep: tolatino-sql-con-texto-interpolado — CTE(punto) revisado; REGLA y DESDE fijos; cat, filtro, q, pre y u entran por add() como $n; el orden es una de dos cadenas fijas y el límite un entero acotado
     `${CTE(o.punto)},
-     n as (select b.id, b.name, b.category_id as cat, s.plan = 'pro' as pro, b.modules_on as mods, b.modules_off as off, b.service_radius_mi as zona,
-                  case when b.geo is null then null else round((st_distance(b.geo, c.center) / 1609.34)::numeric, 1)::float end as mi,
+     n as not materialized (select b.id, b.name, b.category_id as cat, s.plan = 'pro' as pro, b.modules_on as mods, b.modules_off as off, b.service_radius_mi as zona,
+                  case when b.geo_publico is null then null else round((st_distance(b.geo_publico, c.center) / 1609.34)::numeric, 1)::float end as mi,
                   negocio_abierto(b.id, t.t) as open ${DESDE}${catNeg} and b.category_id = any(${add([...CATS_PLATOS])}::text[])),
      hit as (select i.id::text as id, n.id as biz, n.name as bname, n.cat, n.pro, i.module = 'menu' as plato, i.name, coalesce(i.descr, '{}'::jsonb) as desc,
                     case when sec.id is null then null else sec.name end as sec, i.photos[1] as foto, n.mi, n.open, n.zona,
-                    case when i.module = 'menu' then coalesce(oferta_precio(i.id, ${u}::uuid), i.price_cents) end as cents, i.unit,
+                    case when i.module = 'menu' then coalesce(oferta_precio(i.id, ${u}::uuid), i.price_cents) when i.is_free then 0 end as cents, i.unit,
                     ts_rank('{0.1, 0.2, 0.4, 1.0}', i.search_doc, to_tsquery('simple', ${q})) * 100
                       + (case when lower(unaccent(i.name->>'es')) like ${pre} or lower(unaccent(coalesce(i.name->>'en', ''))) like ${pre} then 3 else 0 end)
                       + (case when n.open then 0.5 else 0 end) as score
                from n join items i on i.business_id = n.id and i.removed_at is null and i.module in ('menu', 'svc')
                left join item_sections sec on sec.id = i.section_id
-              where i.search_doc @@ to_tsquery('simple', ${q}) and ${REGLA})
+              where i.search_doc @@ to_tsquery('simple', ${q}) and ${REGLA}
+             union all
+             select i.id::text as id, n.id as biz, n.name as bname, n.cat, n.pro, i.module = 'menu' as plato, i.name, coalesce(i.descr, '{}'::jsonb) as desc,
+                    case when sec.id is null then null else sec.name end as sec, i.photos[1] as foto, n.mi, n.open, n.zona,
+                    case when i.module = 'menu' then coalesce(oferta_precio(i.id, ${u}::uuid), i.price_cents) when i.is_free then 0 end as cents, i.unit,
+                    ts_rank('{0.1, 0.2, 0.4, 1.0}', al.alias_doc, to_tsquery('simple', ${q})) * 100 + (case when n.open then 0.5 else 0 end) as score
+               from service_templates al join items i on i.template_id = al.id and i.removed_at is null and i.module in ('menu', 'svc')
+               join n on n.id = i.business_id join categories ak on ak.id = n.cat and ak.catalog_on
+               left join item_sections sec on sec.id = i.section_id
+              where al.alias_doc @@ to_tsquery('simple', ${q}) and i.search_doc @@ to_tsquery('simple', ${q}) is not true and ${REGLA})
      select x.*, count(*) over () as total, (select jsonb_object_agg(cat, k) from (select cat, count(*)::int as k from hit group by cat) z) as cats,
             (select m.url from media m where m.owner_kind = 'business' and m.owner_id = x.biz and m.status = 'visible' order by m.sort limit 1) as bfoto
        from (select * from hit ${filtro}) x order by ${ord} limit ${limite}`, params);

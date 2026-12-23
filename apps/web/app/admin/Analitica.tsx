@@ -5,7 +5,8 @@ import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { fotoFondo, PanelBloques, type PanelBloqueT as Bloque } from "@tolatino/ui";
 import { usePathname, useRouter } from "next/navigation";
-import { useTransition, type ComponentType, type ReactNode } from "react";
+import { useState, useTransition, type ComponentType, type ReactNode } from "react";
+import { filtroSubAuto } from "./FiltroSubAuto";
 import { exportar, programar, reporteAhora } from "./acciones-analitica";
 import { motivoAyuda } from "@/lib/ayuda-motivos";
 import { diasTxt } from "@/lib/plazo-txt";
@@ -19,6 +20,7 @@ type AN = typeof import("@/lib/admin-analitica");
 export type DatosAnalitica = {
   tab: string; dias: number; exporta: boolean; l?: "es" | "en"; replica?: boolean;
   // 9g · Dinero, Hogar y Auto, Reportes, retención por cohorte, embudos, búsquedas sin resultado, contactos desde semillas y vistas sin repetidos.
+  autoSub?: Awaited<ReturnType<AN["autoPorSub"]>>; subIni?: string | null; // E-2 · Auto por subcategoría (con su mínimo de casos) y la subcategoría con que se abre
   dinero?: Awaited<ReturnType<AN["dinero"]>>; cohortes?: Awaited<ReturnType<AN["retencionCohortes"]>>; embudos?: Awaited<ReturnType<AN["embudos"]>>;
   cv?: Awaited<ReturnType<AN["contactosYVistas"]>>; sinRes?: Awaited<ReturnType<AN["busquedasSinResultado"]>>; ha?: Awaited<ReturnType<AN["hogarAuto"]>>;
   programados?: Awaited<ReturnType<typeof import("@/lib/reportes").misReportes>>; diarios?: Awaited<ReturnType<typeof import("@/lib/reporte-diario").reportesDiarios>> | null;
@@ -45,8 +47,10 @@ export function Analitica({ d }: { d: DatosAnalitica }) {
   const router = useRouter(), path = usePathname(), w = useAncho(), desk = w >= 1024;
   const [toast, setToast] = useToast();
   const [pend, start] = useTransition();
+  const [famA, setFamA] = useState<string | null>(null), [subA, setSubA] = useState<string | null>(d.subIni ?? null);
   const ir = (tab: string, dias = d.dias) => router.push(`${path}?${new URLSearchParams({ ...(tab !== "sum" ? { tab } : {}), ...(dias !== 30 ? { p: String(dias) } : {}) })}`, { scroll: false });
   const E2 = (a: string, b: string) => dosIdiomas(!(d.l === "en"), a, b);
+  const en = d.l === "en";
   const tabs: Bloque = { type: "tabs", items: ([["sum", "Resumen", "Overview"], ["ppl", "Gente y negocios", "People and businesses"], ["dinero", "Dinero", "Money"], ["trust", "Soporte y confianza", "Support and trust"],
     ["sp", "Doctores y Profesionales", "Doctors and Professionals"], ["ha", "Hogar y Auto", "Home and Auto"], ["mt", "Mercados y Tiendas", "Markets and Stores"], ["ft", "Fiestas y Transporte", "Parties and Transport"],
     ["no", "Noche", "Nightlife"], ["alc", "Alcohol", "Alcohol"], ["en", "Educación · Niños · Deporte", "Education · Kids · Sports"], ["ia", "Iglesias · Bienes Raíces · Autos", "Churches · Real Estate · Cars"], ["com", "Comunidad", "Community"],
@@ -56,6 +60,25 @@ export function Analitica({ d }: { d: DatosAnalitica }) {
   const kpis = (items: { k: string; v: string; s?: string; dark?: boolean; onClick?: () => void }[]): Bloque => ({ type: "kpis", cols: desk ? "repeat(4,minmax(0,1fr))" : "repeat(2,minmax(0,1fr))",
     items: items.map((x) => ({ k: x.k, v: x.v, s: x.s, onClick: x.onClick, ...(x.dark ? { bg: "var(--tl-ink)", fg: "var(--tl-white)", bd: "var(--tl-ink)", sFg: "rgba(255,255,255,.7)" } : {}) })) });
 
+  /* E-2 · Auto por subcategoría (plan auto-e.md): familia y subcategoría; cada cifra con menos de N casos sale «menos de N» (la base no la manda). */
+  const autoSubBloques = (): Bloque[] => {
+    const A2 = d.autoSub;
+    if (!A2) return [];
+    const n = A2.min, c = (v: number | null) => (v == null ? E2(`menos de ${n}`, `under ${n}`) : String(v));
+    const subs = A2.filas.filter((x) => x.sub).map((x) => ({ id: x.sub, es: x.es, en: x.en, familia: x.familia }));
+    const filas = A2.filas.filter((x) => (subA ? (subA === "sin" ? !x.sub : x.sub === subA) : famA ? x.familia === famA : true));
+    const nm = (x: (typeof filas)[number]) => (en ? x.en : x.es);
+    return [{ type: "group", k: E2("AUTO POR SUBCATEGORÍA", "AUTO BY SUBCATEGORY") },
+      ...filtroSubAuto({ subs, fam: famA, sub: subA, E2, en, sinSub: true, ir: (x) => { setFamA(x.fam); setSubA(x.sub); } }),
+      filas.length ? { type: "rows", cols: desk ? "repeat(2,minmax(0,1fr))" : "1fr", items: filas.map((x) => ({ key: `as-${x.sub || "sin"}`, icon: "car", t: nm(x), chev: false,
+        s: [E2(`Citas ${c(x.citas)}`, `Bookings ${c(x.citas)}`), E2(`cotizaciones ${c(x.pq)}`, `quotes ${c(x.pq)}`), E2(`flotas ${c(x.flota)}`, `fleets ${c(x.flota)}`), E2(`traslados ${c(x.tr)}`, `transport ${c(x.tr)}`),
+          E2(`piezas ${c(x.pz)}`, `parts ${c(x.pz)}`), E2(`urgencias ${c(x.em)}`, `emergencies ${c(x.em)}`), E2(`pre-estimados ${c(x.pre)}`, `pre-estimates ${c(x.pre)}`),
+          E2(`de solicitud a cita o apartado ${x.conv == null ? "—" : `${x.conv} %`}`, `request to booking or hold ${x.conv == null ? "—" : `${x.conv} %`}`),
+          E2(`respuesta mediana ${x.resp_min == null ? "—" : `${x.resp_min} min`}`, `median reply ${x.resp_min == null ? "—" : `${x.resp_min} min`}`),
+          E2(`${x.negocios} negocios activos (${x.pro} Pro)`, `${x.negocios} active businesses (${x.pro} Pro)`)].join(" · ") })) }
+        : { type: "empty", icon: "car", t: E2("Nada con ese filtro", "Nothing with that filter"), s: E2("Prueba otra familia o subcategoría.", "Try another family or subcategory.") },
+      { type: "note", tone: "info", icon: "shield", t: E2(`Una cifra con menos de ${n} casos no se muestra, ni la que permitiría deducirla (Configuración › Hogar y Auto). No cuentan los negocios ni las citas de ejemplo.`, `A figure with fewer than ${n} cases is not shown, nor one that would let you work it out (Settings › Home and Auto). Sample businesses and bookings do not count.`) }];
+  };
   let cuerpo: ReactNode = null;
   if (d.tab === "sum" && d.embudo) {
     const F = [[E2("Buscaron", "Searched"), d.embudo.buscar], [E2("Abrieron una ficha", "Opened a page"), d.embudo.ficha], [E2("Contactaron", "Contacted"), d.embudo.contactar]] as const;
@@ -162,6 +185,8 @@ export function Analitica({ d }: { d: DatosAnalitica }) {
           { k: E2("APARTADOS", "HOLDS"), v: String(tienda.n), s: E2(`${tienda.envios} con envío`, `${tienda.envios} with shipping`) },
           { k: E2("RECOGIDOS", "PICKED UP"), v: pct(tienda.recogidos, tienda.n), s: E2(`${tienda.vencidos} vencieron`, `${tienda.vencidos} expired`), dark: true },
           { k: E2("FALTÓ LA TALLA", "SIZE UNAVAILABLE"), v: pct(tienda.talla, tienda.n), s: E2(`${tienda.talla} apartados`, `${tienda.talla} holds`) },
+          { k: E2("PAGADOS EN LÍNEA", "PAID ONLINE"), v: String(tienda.linea), s: E2(`${usd(tienda.lineac)} en entregados`, `${usd(tienda.lineac)} handed over`) },
+          { k: E2("EN LA CAJA", "AT THE REGISTER"), v: String(tienda.caja), s: E2(`${usd(tienda.cajac)} en recogidos`, `${usd(tienda.cajac)} picked up`) },
           { k: E2("PLANES", "PLANS"), v: String(tienda.planes), s: E2(`${tienda.pagados} terminados · ${tienda.cancelados} cancelados`, `${tienda.pagados} completed · ${tienda.cancelados} cancelled`) },
           { k: E2("«PRECIO DE LA CAJA = PUBLICADO»", "«REGISTER PRICE = LISTED PRICE»"), v: pct(rev.caja, rev.base), s: E2(`de ${rev.base} reseñas`, `of ${rev.base} reviews`) },
         ])]} />
@@ -469,6 +494,13 @@ export function Analitica({ d }: { d: DatosAnalitica }) {
           : <PanelBloques bloques={[{ type: "empty", icon: "card", t: E2("Todavía no hay cobros en el período", "No charges in the period yet"), s: E2("Cuando se cobre un pedido, una cita o boletos, sale aquí.", "When an order, booking or tickets are charged, it shows here.") }]} />}
         <PanelBloques bloques={[{ type: "rows", k: E2("POR TIPO DE OPERACIÓN", "BY TRANSACTION TYPE"), items: D.tipos.length ? D.tipos.map((x) => ({ key: x.tipo, icon: "card", t: nom(x.tipo), r: usd(x.bruto),
             s: E2(`${x.operaciones} cobradas · comisión ${usd(x.comision)} · devuelto ${usd(x.devuelto)}`, `${x.operaciones} paid · commission ${usd(x.comision)} · refunded ${usd(x.devuelto)}`) })) : [{ key: "0", icon: "card", t: E2("Sin cobros en el período", "No charges in the period") }] },
+          // P-2 · Encargos con fecha: van dentro de «Pedido» arriba; aquí salen aparte.
+          ...(D.encargos.n ? [{ type: "group", k: E2("ENCARGOS CON FECHA · YA CONTADOS EN PEDIDOS Y APARTADOS", "SPECIAL ORDERS BY DATE · ALREADY IN ORDERS AND HOLDS") } as Bloque, kpis([
+            { k: E2("ENCARGOS ENVIADOS", "SPECIAL ORDERS SENT"), v: String(D.encargos.n), s: E2(`${D.encargos.aceptados} aceptados · ${D.encargos.entregados} entregados`, `${D.encargos.aceptados} accepted · ${D.encargos.entregados} handed over`), onClick: () => router.push("/admin/transacciones?tab=enc") },
+            { k: E2("MONTO ACEPTADO", "ACCEPTED AMOUNT"), v: usd(D.encargos.bruto) },
+            { k: E2("NO SE DIERON", "DIDN’T HAPPEN"), v: String(D.encargos.nodados), s: E2("cancelados, rechazados o sin respuesta", "cancelled, declined or unanswered") },
+            { k: E2("ANTICIPACIÓN PROMEDIO", "AVERAGE NOTICE"), v: E2(`${D.encargos.anticipacion} días`, `${D.encargos.anticipacion} days`) },
+          ])] : []),
           { type: "group", k: "PRO" }, kpis([
             { k: "MRR", v: usd(D.foto.mrr), s: E2(`${D.foto.pagando} Pro pagando`, `${D.foto.pagando} paying Pro`), dark: true, onClick: () => router.push("/admin/planes") },
             { k: E2("CONVERSIÓN A PRO", "PRO CONVERSION"), v: pct(D.pro.primeros, D.pro.terminadas), s: E2(`${D.pro.primeros} de ${D.pro.terminadas} pruebas que terminaron`, `${D.pro.primeros} of ${D.pro.terminadas} trials that ended`) },
@@ -488,13 +520,19 @@ export function Analitica({ d }: { d: DatosAnalitica }) {
       </>);
   } else if (d.tab === "ha" && d.ha) {
     // 9g · Hogar y Auto (LAUNCH L452): solo cifras.
-    const { sol, hogar, auto, est } = d.ha, usd = (c: number) => `$${(c / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    const { sol, hogar, auto, est } = d.ha, menosDe = E2(`menos de ${sol.n}`, `fewer than ${sol.n}`), usd = (c: number) => `$${(c / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
     cuerpo = (
       <PanelBloques bloques={[periodo, { type: "group", k: E2("PRE-ESTIMADOS, PRESUPUESTOS Y EMERGENCIAS", "PRE-ESTIMATES, QUOTES AND EMERGENCIES") }, kpis([
         { k: E2("PRE-ESTIMADO → CITA", "PRE-ESTIMATE → BOOKING"), v: pct(sol.pre_cita, sol.pre), s: E2(`${sol.pre_cita} de ${sol.pre} pre-estimados`, `${sol.pre_cita} of ${sol.pre} pre-estimates`), dark: true },
-        { k: E2("PRESUPUESTO → CITA", "QUOTE → BOOKING"), v: pct(sol.pq_cita, sol.pq), s: E2(`${sol.pq_cita} de ${sol.pq} presupuestos`, `${sol.pq_cita} of ${sol.pq} quotes`) },
-        { k: E2("EMERGENCIAS ATENDIDAS", "EMERGENCIES ANSWERED"), v: pct(sol.em_ok, sol.em), s: E2(`${sol.em_ok} de ${sol.em}`, `${sol.em_ok} of ${sol.em}`) },
-        { k: E2("RESPUESTA A UNA EMERGENCIA", "EMERGENCY RESPONSE"), v: sol.em_min == null ? "—" : `${sol.em_min} min`, s: E2("promedio, de pedir a que un negocio acepte", "average, from request to a business accepting") },
+        { k: E2("HOGAR · PRESUPUESTO → CITA", "HOME · QUOTE → BOOKING"), v: pct(sol.pq_cita, sol.pq), s: E2(`${sol.pq_cita} de ${sol.pq} presupuestos`, `${sol.pq_cita} of ${sol.pq} quotes`) },
+        { k: E2("AUTO · COTIZACIÓN → CITA", "AUTO · QUOTE → BOOKING"), v: pct(sol.pq_auto_cita, sol.pq_auto), s: E2(`${sol.pq_auto_cita} de ${sol.pq_auto} cotizaciones`, `${sol.pq_auto_cita} of ${sol.pq_auto} quotes`) },
+        { k: E2("AUTO · PIEZA → APARTADO", "AUTO · PART → HELD"), v: pct(sol.pz_apartada, sol.pz), s: E2(`${sol.pz_apartada} de ${sol.pz} preguntas por una pieza`, `${sol.pz_apartada} of ${sol.pz} part requests`) },
+        { k: E2("RESPUESTA A UNA EMERGENCIA", "EMERGENCY RESPONSE"), v: sol.em_min == null ? "—" : `${sol.em_min} min`, s: E2("promedio de los dos rubros, de pedir a que un negocio acepte", "average of both kinds, from request to a business accepting") },
+        // E-2 · Las urgencias y los pre-estimados, por rubro (Hogar y Auto por separado).
+        // Revisión E · Con el mínimo de casos (ana_auto_min): una cifra chica sale «menos de N» (la base la devuelve nula).
+        { k: E2("AUTO · PRE-ESTIMADO → CITA", "AUTO · PRE-ESTIMATE → BOOKING"), v: sol.pre_a_cita == null || sol.pre_a == null ? menosDe : pct(sol.pre_a_cita, sol.pre_a), s: sol.pre_a == null ? E2(`menos de ${sol.n} pre-estimados`, `fewer than ${sol.n} pre-estimates`) : sol.pre_a_cita == null ? E2(`de ${sol.pre_a} pre-estimados`, `of ${sol.pre_a} pre-estimates`) : E2(`${sol.pre_a_cita} de ${sol.pre_a} pre-estimados`, `${sol.pre_a_cita} of ${sol.pre_a} pre-estimates`) },
+        { k: E2("HOGAR · EMERGENCIAS ATENDIDAS", "HOME · EMERGENCIES ANSWERED"), v: pct(sol.em_h_ok, sol.em_h), s: sol.em_h_min == null ? E2(`${sol.em_h_ok} de ${sol.em_h}`, `${sol.em_h_ok} of ${sol.em_h}`) : E2(`${sol.em_h_ok} de ${sol.em_h} · ${sol.em_h_min} min en promedio`, `${sol.em_h_ok} of ${sol.em_h} · ${sol.em_h_min} min on average`) },
+        { k: E2("AUTO · URGENCIAS ATENDIDAS", "AUTO · EMERGENCIES ANSWERED"), v: sol.em_a_ok == null || sol.em_a == null ? menosDe : pct(sol.em_a_ok, sol.em_a), s: sol.em_a == null ? E2(`menos de ${sol.n} urgencias`, `fewer than ${sol.n} emergencies`) : sol.em_a_ok == null ? E2(`de ${sol.em_a} urgencias`, `of ${sol.em_a} emergencies`) : sol.em_a_min == null ? E2(`${sol.em_a_ok} de ${sol.em_a}`, `${sol.em_a_ok} of ${sol.em_a}`) : E2(`${sol.em_a_ok} de ${sol.em_a} · ${sol.em_a_min} min en promedio`, `${sol.em_a_ok} of ${sol.em_a} · ${sol.em_a_min} min on average`) },
       ]), { type: "group", k: E2("VISITAS Y CITAS", "VISITS AND BOOKINGS") }, kpis([
         { k: E2("HOGAR · LLEGÓ EN LA FRANJA", "HOME · ARRIVED IN THE WINDOW"), v: pct(hogar.en_franja, hogar.llegaron), s: E2(`${hogar.en_franja} de ${hogar.llegaron} con «Llegué» · franja de 2 h`, `${hogar.en_franja} of ${hogar.llegaron} with «Arrived» · 2-hour window`), dark: true },
         { k: E2("HOGAR · NO LLEGÓ EL CLIENTE", "HOME · CUSTOMER NO-SHOW"), v: String(hogar.no_llego), s: E2(`de ${hogar.visitas} visitas que ya pasaron`, `of ${hogar.visitas} visits that already happened`) },
@@ -503,7 +541,7 @@ export function Analitica({ d }: { d: DatosAnalitica }) {
         { k: E2("APROBADO", "APPROVED"), v: usd(est.aprobado), s: E2(`${est.con} trabajos terminados con estimado`, `${est.con} finished jobs with an estimate`) },
         { k: E2("COBRADO", "CHARGED"), v: usd(est.cobrado), s: est.aprobado ? E2(`${pct(est.cobrado, est.aprobado)} de lo aprobado · nunca más`, `${pct(est.cobrado, est.aprobado)} of what was approved · never more`) : "—", dark: true },
         { k: E2("EXTRAS CON SU OK", "EXTRAS WITH THEIR OK"), v: String(est.extra), s: E2("algo que apareció y el cliente aprobó", "something that came up and the customer approved") },
-      ]), { type: "note", tone: "info", icon: "lock", t: E2("Solo cifras: nunca la casa, el carro ni quién pidió.", "Figures only: never the home, the car or who asked.") }]} />);
+      ]), ...autoSubBloques(), { type: "note", tone: "info", icon: "lock", t: E2("Solo cifras: nunca la casa, el carro ni quién pidió.", "Figures only: never the home, the car or who asked.") }]} />);
   } else if (d.tab === "rep") {
     // 9g · Reportes: los programados por correo (de quien mira) y el reporte diario al fundador (solo los Admins lo ven).
     const TAB: [string, string][] = [["sum", E2("Resumen", "Overview")], ["dinero", E2("Dinero", "Money")], ["ppl", E2("Gente y negocios", "People and businesses")], ["nosup", E2("Búsquedas sin resultado", "Searches with no results")],

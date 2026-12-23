@@ -4,7 +4,7 @@
 //   0335; migrar.sh deja de quitar lo que queda a medias o de comprobar que el índice quedó válido; migrar.test.sh pierde sus casos.
 //   migracionConTope · un archivo sin transacción sobre una tabla grande sin «set lock_timeout» / «set statement_timeout».
 //   migracionGrandeSinBloqueo · dentro de una transacción, sobre una tabla grande: un índice sin concurrently, una restricción validada, una columna
-//   nueva con references, un «set not null».
+//   nueva con references, un «set not null»; (C-2b) el «validate constraint» en el mismo archivo que su «add … not valid» (también dentro de do $$).
 //   configFijaEnLaBase · el trigger deja pasar una clave fija, deja quitarla o volverla editable, una migración lo quita, la app escribe la marca de
 //   migración, cambiarConfig deja de decirlo; (revisión) con mayúsculas, esquema o comentarios, «disable trigger», «alter/drop function», la marca en un
 //   .sh o una semilla .sql.
@@ -44,6 +44,8 @@ const casos = [
   ['migracionGrandeSinBloqueo', NUEVA, null, TX("alter table payments add column alreves_x int, add constraint alreves_f foreign key (alreves_x) references cities (id);"), 'una restricción validada recorre la tabla grande'],
   ['migracionGrandeSinBloqueo', NUEVA, null, TX('alter table shipments add column if not exists alreves_x bigint references users (id);'), 'una columna nueva con references'],
   ['migracionGrandeSinBloqueo', NUEVA, null, TX('alter table users alter column alreves_x set not null;'), '«set not null» o cambiar el tipo'],
+  ['migracionGrandeSinBloqueo', NUEVA, null, TX("alter table operations add constraint alreves_c check (id is not null) not valid;\nalter table operations validate constraint alreves_c;"), 'en el mismo archivo (la misma transacción) que su «add … not valid»'],
+  ['migracionGrandeSinBloqueo', NUEVA, null, TX("do $$\nbegin\n  if not exists (select 1 from pg_constraint where conname = 'alreves_c') then\n    alter table operations add constraint alreves_c check (id is not null) not valid;\n  end if;\nend $$;\nalter table operations validate constraint alreves_c;"), 'en el mismo archivo (la misma transacción) que su «add … not valid»'],
   ['configFijaEnLaBase', CFG, 'if not found or c.editable or config_fija_por_migracion() then return new; end if;', 'if true then return new; end if;', 'platform_config_fija: una clave con editable = false'],
   ['configFijaEnLaBase', CFG, "  if tg_op = 'DELETE' or new.editable", '  if new.editable', 'config_keys_fija: una clave fija no se vuelve editable'],
   ['configFijaEnLaBase', CFG, 'create trigger config_keys_fija before update or delete on', 'create trigger config_keys_fija before update on', 'los triggers platform_config_fija'],

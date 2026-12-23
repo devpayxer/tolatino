@@ -4,7 +4,7 @@ import { centroSQL, DENTRO, PUNTO_PUBLICO, radioSQL, type Punto } from "./punto"
 import { db } from "./db";
 import { foto, slugCat } from "./directorio";
 import type { Lang } from "./idioma";
-import { SERVICIO_BELLEZA, SERVICIO_VIVO } from "./visible-publico";
+import { NOVEDAD_CONTROL_OK, SERVICIO_BELLEZA, SERVICIO_VIVO } from "./visible-publico";
 import type { Cta, Familia } from "./catalogo-sub";
 import { SIN_DESDE } from "./oficios-texto";
 
@@ -67,8 +67,11 @@ function sinApagadas(p: Pagina, vivas: Set<string>): Pagina {
 
 export async function filtros(cat: string, lang: Lang): Promise<Filtro[]> {
   const r = await db().query<Filtro>(
-    `select key, group_key as "group", group_label->>$2 as "groupLabel", label->>$2 as label, quick, icon
-       from filter_options where category_id = $1 and active order by sort`, [cat, lang]);
+    // Revisión E · En Auto, ASE, inspector de PA y seguros llevan el rótulo vigente de Catálogo › Etiquetas de Auto (esp_etiquetas), en esta misma lectura.
+    `select f.key, f.group_key as "group", f.group_label->>$2 as "groupLabel", coalesce(case when $2 = 'en' then e.en else e.es end, f.label->>$2) as label, f.quick, f.icon
+       from filter_options f
+       left join esp_etiquetas e on f.category_id = 'NEG-AUTO' and e.clave = case f.key when 'ase' then 'ase' when 'inspector' then 'inspector_pa' when 'seguro' then 'seguro_choques' end
+      where f.category_id = $1 and f.active order by f.sort`, [cat, lang]);
   return r.rows;
 }
 
@@ -100,7 +103,7 @@ export const LUGAR_SQL = (b: string) => `case when ${b}.category_id <> 'NEG-FOOD
 /* La oferta viva de un negocio Pro: su Novedad «oferta» publicada, visible y de las últimas 24 horas (la misma regla que «Hoy en el barrio», lib/hoy.ts,
    que es la que la tarjeta ya mostraba). Usa business_posts_negocio_idx (business_id, status, publish_at). */
 export const OFERTA_VIVA = (p: string, id: string) => `${p}.business_id = ${id} and ${p}.kind = 'oferta' and ${p}.status = 'live' and ${p}.hidden_at is null
-    and ${p}.hoy_off_at is null and ${p}.publish_at > now() - interval '24 hours' and post_en_hoy(${p})`;
+    and ${p}.hoy_off_at is null and ${p}.publish_at > now() - interval '24 hours' and post_en_hoy(${p}) and ${NOVEDAD_CONTROL_OK(p)}`;
 /* Los filtros de la página que no son etiquetas (filter_values): precio (precio1–3), tipo de lugar (lugar-…), distancia (mi1, mi3, mi5) y «con oferta».
    Los de un mismo grupo se suman (precio1 + precio2 = $ o $$); entre grupos, todos. La página los acepta con filtroExtra(). */
 export const DISTANCIAS = [1, 3, 5] as const;
@@ -164,7 +167,7 @@ export function condiciones(p: Pick<Pedido, "sub" | "filtros"> & PedidoGrupos, p
   for (const g of p.subGrupos ?? []) if (g.length) w.push(`b.subcategory_ids && ${add(g)}::text[]`);
   if (precios.length) w.push(`b.price_level = any(${add([...new Set(precios)])}::smallint[])`);
   if (lugares.length) w.push(`(${LUGAR_SQL("b")}) = any(${add([...new Set(lugares)])}::text[])`);
-  if (mi != null) w.push(`b.geo is not null and st_dwithin(b.geo, c.center, ${add(mi * 1609.34)}::float8)`);
+  if (mi != null) w.push(`b.geo_publico is not null and st_dwithin(b.geo_publico, c.center, ${add(mi * 1609.34)}::float8)`);
   return w.length ? " and " + w.join(" and ") : "";
 }
 
@@ -174,7 +177,7 @@ export const CTE = (p: Punto) => `with c as (select ${centroSQL(p)} as center, t
           t as (select (now() at time zone c.timezone) as t from c)`;
 export const COLUMNAS = `b.id, b.category_id as cat, b.name, s.plan = 'pro' as pro, s.verified, s.rating_avg::float as rating,
                    s.review_count as reviews,
-                   case when b.geo is null then null else round((st_distance(b.geo, c.center) / 1609.34)::numeric, 1)::float end as mi,
+                   case when b.geo_publico is null then null else round((st_distance(b.geo_publico, c.center) / 1609.34)::numeric, 1)::float end as mi,
                    b.service_radius_mi as radius, b.works_from_home as "fromHome", b.phone,
                    ${PUNTO_PUBLICO("b")},
                    b.subcategory_ids as subs, b.filter_values as tags, b.category_attrs as attrs,
@@ -205,14 +208,15 @@ export const conFotos = <X extends ConFotosJ>({ fotos_j, ...x }: X) => {
 /* C-018 · Lo de la tarjeta que sale de otras tablas, en UNA subconsulta por negocio de la página (después del límite, como FOTOS; nunca una consulta
    por tarjeta). «desde $N» usa items_biz_idx (Belleza y Auto); el perfil de la principal, la llave de subcategory_profiles; «llega hoy», la llave de trade_settings; la oferta, business_posts_negocio_idx. */
 /* «desde» de Auto: la misma regla que la ficha (lib/oficios-texto.ts desdeDe): fuera lo que se cotiza, por hora, planes, grúa y emergencia; el lavado
-   cuenta con su precio del tamaño chico (svc_attrs.sz[0]). El perfil es el de la PRIMERA subcategoría VIVA en el orden de subcategory_ids (como la ficha). */
+   cuenta con su precio del tamaño chico (svc_attrs.sz[0]). El perfil es el de la PRIMERA subcategoría VIVA en el orden de subcategory_ids (como la ficha),
+   en toda categoría con la experiencia encendida (categories.catalog_on, CA-2b; una lectura por su llave primaria). */
 const SIN_DESDE_SQL = `array[${SIN_DESDE.map((k) => `'${k}'`).join(", ")}]::text[]`;
 export const EXTRAS = (x: string) =>
   `case when ${x}.cat = 'NEG-BELL' then (select min(i.price_cents) from items i where i.business_id = ${x}.id and ${SERVICIO_BELLEZA("i")}
                                             and not i.is_extra and i.price_cents > 0)
         when ${x}.cat = 'NEG-AUTO' then (select min(d.c) from (select case when i.svc_kind = 'lav' and jsonb_typeof(i.svc_attrs->'sz') = 'array' then (i.svc_attrs->'sz'->>0)::int else i.price_cents end as c
                                            from items i where i.business_id = ${x}.id and ${SERVICIO_VIVO("i")} and coalesce(i.svc_kind, 'fijo') <> all(${SIN_DESDE_SQL})) d where d.c > 0) end as "desdeCents",
-   case when ${x}.cat = 'NEG-AUTO' then (select case when p.subcategory_id is not null then jsonb_build_object('cta', p.cta, 'familia', p.family, 'cita', (select 'citas' = any(bb.modules_on) and coalesce(bb.modules_off->'citas', 'null'::jsonb) in ('null'::jsonb, 'false'::jsonb) from businesses bb where bb.id = ${x}.id)) end
+   case when (select k.catalog_on from categories k where k.id = ${x}.cat) then (select case when p.subcategory_id is not null then jsonb_build_object('cta', p.cta, 'familia', p.family, 'cita', (select 'citas' = any(bb.modules_on) and coalesce(bb.modules_off->'citas', 'null'::jsonb) in ('null'::jsonb, 'false'::jsonb) from businesses bb where bb.id = ${x}.id)) end
                                            from unnest(${x}.subs) with ordinality u(id, n) join subcategorias_vivas sv on sv.id = u.id
                                            left join subcategory_profiles p on p.subcategory_id = sv.id order by u.n limit 1) end as "perfilSub",
    case when ${x}.cat in ('NEG-AUTO', 'NEG-HOGAR') then (select jsonb_build_object('antesDe', ts.same_day_cutoff_h, 'h24', ts.h24, 'tarifaCents', ts.labor_rate_cents) from trade_settings ts where ts.business_id = ${x}.id) end as "llegaHoy",

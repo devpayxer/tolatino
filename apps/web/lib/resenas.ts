@@ -1,4 +1,5 @@
 import "server-only";
+import { FRANJA_MIN } from "./encargos-comun";
 import type { Pool, PoolClient } from "pg";
 import { db, tx, txAuditada, type AlGuardar } from "./db";
 import { ponerAcceso, txAcceso } from "./acceso-db";
@@ -74,6 +75,7 @@ export const MIN_TEXTO = 20, MAX_TEXTO = 1000, MAX_FOTOS = 6, EDITAR_H = 48, PAG
 import { PII, PRIVADO } from "./resenas-filtro";
 import { normalizarDatos } from "./texto-datos";
 import { puntosResena, recalcularRango } from "./puntos";
+import { CONTROL_OK } from "./visible-publico";
 export { PII, PRIVADO };
 const VERIFICADA_DIAS = 30;
 
@@ -115,7 +117,7 @@ export type OpResena = { id: string; numero: string; kind: "order" | "table" | "
 export async function opParaResena(c: PoolClient | ReturnType<typeof db>, negocio: string, userId: string, numero?: string | null): Promise<OpResena | null> {
   const r = await c.query<{ id: string; number: string; kind: OpResena["kind"]; mode: string | null; hoy: boolean; lineas: string[] }>(
     `select o.id::text, o.number, o.kind, o.mode, (o.done_at at time zone ci.timezone)::date = (now() at time zone ci.timezone)::date as hoy,
-            (select coalesce(array_agg(l.name->>'es' order by l.id), '{}') from operation_lines l where l.operation_id = o.id) as lineas
+            (select coalesce(array_agg(linea_nombre(l.item_id, l.name, l.operation_id)->>'es' order by l.id), '{}') from operation_lines l where l.operation_id = o.id) as lineas
        from operations o join cities ci on ci.id = o.city_id
       where o.business_id = $1 and o.user_id = $2 and o.kind in ('order', 'table', 'appointment', 'hold', 'market_order', 'party', 'trip', 'night', 'enrollment', 'visit')
         and (o.status = 'done' or (o.kind = 'enrollment' and o.status = 'confirmed' and o.status_detail = 'started' and o.details->>'k' in ('mes', 'semana') and o.confirmed_at < now() - interval '28 days'))
@@ -161,7 +163,7 @@ export async function resumenResenas(negocio: string, userId: string | null, mie
          from reviews where business_id = $1 and status = 'visible' and src in ('dl', 'pk') and created_at > now() - interval '90 days'`, [negocio]),
     db().query<{ id: string; name: Bi; ph: string | null; n: number }>(
       `select i.id::text, i.name, i.photos[1] as ph, count(*)::int as n
-         from reviews r cross join lateral unnest(r.rec) as k join items i on i.id::text = k and i.business_id = r.business_id and i.removed_at is null and i.status = 'live'
+         from reviews r cross join lateral unnest(r.rec) as k join items i on i.id::text = k and i.business_id = r.business_id and i.removed_at is null and i.status = 'live' and ${CONTROL_OK("i")}
         where r.business_id = $1 and r.status = 'visible' group by i.id order by n desc, i.id limit 6`, [negocio]),
     // La propia: en la página solo si se ve (una oculta por To'Latino no sale, ni para su autor).
     userId ? db().query<FilaT & { visible: boolean }>(`select ${TARJETA_SQL}, r.status = 'visible' as visible from reviews r join users u on u.id = r.user_id cross join ${NEG_SQL} where r.business_id = $1 and r.user_id = $2::uuid and r.status <> 'removed' limit 1`, [negocio, userId]) : null,
@@ -362,7 +364,7 @@ export async function paraEscribir(negocio: string, userId: string, numero: stri
     opId
       ? `select distinct on (i.id) i.id::text, i.name from operation_lines l join items i on i.id = l.item_id where l.operation_id = $2::bigint and i.business_id = $1 and i.removed_at is null limit 6`
       : `select i.id::text, i.name from items i left join item_sections s on s.id = i.section_id
-          where i.business_id = $1 and i.module = 'menu' and i.removed_at is null and i.status = 'live' and i.sell order by i.featured desc, s.sort nulls last, i.sort limit 6`,
+          where i.business_id = $1 and i.module = 'menu' and i.removed_at is null and i.status = 'live' and i.sell and ${CONTROL_OK("i")} order by i.featured desc, s.sort nulls last, i.sort limit 6`,
     opId ? [negocio, opId] : [negocio])).rows;
   return {
     negocio: { id: b.id, name: b.name, pro: b.pro, food: b.food, logo: b.logo, ciudad: b.ciudad, meta: [b.subs, b.ciudad].filter(Boolean).join(" · "), rubro },
@@ -379,7 +381,8 @@ async function hechosDe(c: PoolClient | Pool, opId: string): Promise<Hechos> {
   const o = (await c.query<{ prom: number | null; real: number | null; late: number | null }>(
     `with o as (
        select o.*, ci.timezone as tz,
-              case when o.mode = 'delivery' and o.details ? 'eta'
+              case when o.mode = 'delivery' and exists (select 1 from operation_encargos ee where ee.operation_id = o.id) then o.scheduled_at + interval '${FRANJA_MIN} minutes' -- P-2b: el final de su franja, en su día
+                   when o.mode = 'delivery' and o.details ? 'eta'
                    then (date_trunc('day', o.sent_at at time zone ci.timezone) + make_interval(mins => (o.details->'eta'->>'d2')::int)) at time zone ci.timezone
                    else coalesce(o.scheduled_at, o.ready_at) end as prom,
               coalesce((select e.at from operation_events e where e.operation_id = o.id and e.kind = case when o.mode = 'delivery' then 'delivered' else 'ready' end order by e.at limit 1), o.done_at) as real

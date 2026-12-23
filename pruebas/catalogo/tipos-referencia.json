@@ -1,0 +1,5056 @@
+{
+ "nota": "El tipo de negocio que daba el código el 21 dic (los 9 mapas por nombre; Profesionales por id), antes de la 0520. Generado por scripts/catalogo/tipos.mjs; se congela.",
+ "categorias": {
+  "NEG-PRO": {
+   "fuente": "apps/web/lib/salud-pro-comun.ts PK",
+   "regla": "negocio",
+   "por": "id",
+   "defecto": "law",
+   "solo_vivas": false
+  },
+  "NEG-NOCHE": {
+   "fuente": "apps/web/lib/noche.ts KS",
+   "regla": "negocio",
+   "por": "nombre",
+   "defecto": "bar",
+   "solo_vivas": true
+  },
+  "NEG-INMUEBLE": {
+   "fuente": "apps/web/lib/inmuebles-comun.ts KS_INM",
+   "regla": "negocio",
+   "por": "nombre",
+   "defecto": "rent",
+   "solo_vivas": true
+  },
+  "NEG-FE": {
+   "fuente": "apps/web/lib/fe-comun.ts KS_FE",
+   "regla": "negocio",
+   "por": "nombre",
+   "defecto": "culto",
+   "solo_vivas": true
+  },
+  "NEG-EDU": {
+   "fuente": "apps/web/lib/inscripciones-publico.ts KS_EDU",
+   "regla": "mapa",
+   "por": "nombre",
+   "defecto": "curso",
+   "solo_vivas": true
+  },
+  "NEG-TRANS": {
+   "fuente": "apps/web/lib/transporte.ts KS",
+   "regla": "negocio",
+   "por": "nombre",
+   "defecto": "taxi",
+   "solo_vivas": true
+  },
+  "NEG-DEALER": {
+   "fuente": "apps/web/lib/autos-comun.ts KS_AUTOS",
+   "regla": "negocio",
+   "por": "nombre",
+   "defecto": "lot",
+   "solo_vivas": true
+  },
+  "NEG-DEPORTE": {
+   "fuente": "apps/web/lib/deporte-comun.ts KS_DEP",
+   "regla": "mapa",
+   "por": "nombre",
+   "defecto": "gym",
+   "solo_vivas": true
+  },
+  "NEG-NINOS": {
+   "fuente": "apps/web/lib/ninos-comun.ts KS_NINOS",
+   "regla": "mapa",
+   "por": "nombre",
+   "defecto": "clase",
+   "solo_vivas": true
+  }
+ },
+ "subcategorias": [
+  {
+   "id": "NEG-DEALER-01",
+   "cat": "NEG-DEALER",
+   "nombre": "Agencia de autos nuevos",
+   "status": "on",
+   "tipo": "new",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-DEALER-02",
+   "cat": "NEG-DEALER",
+   "nombre": "Lote de autos usados",
+   "status": "on",
+   "tipo": "lot",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-DEALER-03",
+   "cat": "NEG-DEALER",
+   "nombre": "Lote independiente",
+   "status": "on",
+   "tipo": "lot",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-DEALER-04",
+   "cat": "NEG-DEALER",
+   "nombre": "Compre aquí pague aquí",
+   "status": "on",
+   "tipo": "bhph",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-DEALER-05",
+   "cat": "NEG-DEALER",
+   "nombre": "Sin crédito",
+   "status": "on",
+   "tipo": "bhph",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-DEALER-06",
+   "cat": "NEG-DEALER",
+   "nombre": "Financiamiento con ITIN",
+   "status": "on",
+   "tipo": "fin",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-DEALER-07",
+   "cat": "NEG-DEALER",
+   "nombre": "Financiamiento para primer comprador",
+   "status": "on",
+   "tipo": "fin",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-DEALER-08",
+   "cat": "NEG-DEALER",
+   "nombre": "Certificados usados",
+   "status": "on",
+   "tipo": "new",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-DEALER-09",
+   "cat": "NEG-DEALER",
+   "nombre": "Autos de lujo",
+   "status": "on",
+   "tipo": "lux",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-DEALER-10",
+   "cat": "NEG-DEALER",
+   "nombre": "Camionetas y pickups",
+   "status": "on",
+   "tipo": "lot",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-DEALER-11",
+   "cat": "NEG-DEALER",
+   "nombre": "SUVs",
+   "status": "on",
+   "tipo": "lot",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-DEALER-12",
+   "cat": "NEG-DEALER",
+   "nombre": "Vans y minivans",
+   "status": "on",
+   "tipo": "lot",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-DEALER-13",
+   "cat": "NEG-DEALER",
+   "nombre": "Vehículos de trabajo",
+   "status": "on",
+   "tipo": "work",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-DEALER-14",
+   "cat": "NEG-DEALER",
+   "nombre": "Venta a flotas",
+   "status": "on",
+   "tipo": "work",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-DEALER-15",
+   "cat": "NEG-DEALER",
+   "nombre": "Camiones de caja",
+   "status": "on",
+   "tipo": "work",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-DEALER-16",
+   "cat": "NEG-DEALER",
+   "nombre": "Tráileres",
+   "status": "on",
+   "tipo": "work",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-DEALER-17",
+   "cat": "NEG-DEALER",
+   "nombre": "Remolques",
+   "status": "on",
+   "tipo": "work",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-DEALER-18",
+   "cat": "NEG-DEALER",
+   "nombre": "Motocicletas",
+   "status": "on",
+   "tipo": "moto",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-DEALER-19",
+   "cat": "NEG-DEALER",
+   "nombre": "Cuatrimotos",
+   "status": "on",
+   "tipo": "moto",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-DEALER-20",
+   "cat": "NEG-DEALER",
+   "nombre": "Scooters",
+   "status": "on",
+   "tipo": "moto",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-DEALER-21",
+   "cat": "NEG-DEALER",
+   "nombre": "Botes y motos acuáticas",
+   "status": "on",
+   "tipo": "rv",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-DEALER-22",
+   "cat": "NEG-DEALER",
+   "nombre": "Casas rodantes",
+   "status": "on",
+   "tipo": "rv",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-DEALER-23",
+   "cat": "NEG-DEALER",
+   "nombre": "Carritos de golf",
+   "status": "on",
+   "tipo": "rv",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-DEALER-24",
+   "cat": "NEG-DEALER",
+   "nombre": "Clásicos y proyectos",
+   "status": "on",
+   "tipo": "lux",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-DEALER-25",
+   "cat": "NEG-DEALER",
+   "nombre": "Título salvage y reconstruido",
+   "status": "on",
+   "tipo": "salv",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-DEALER-26",
+   "cat": "NEG-DEALER",
+   "nombre": "Subasta de autos",
+   "status": "on",
+   "tipo": "mayor",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-DEALER-27",
+   "cat": "NEG-DEALER",
+   "nombre": "Distribuidor mayorista",
+   "status": "on",
+   "tipo": "mayor",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-DEALER-28",
+   "cat": "NEG-DEALER",
+   "nombre": "Broker y buscador de autos",
+   "status": "on",
+   "tipo": "broker",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-DEALER-29",
+   "cat": "NEG-DEALER",
+   "nombre": "Venta en consignación",
+   "status": "on",
+   "tipo": "broker",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-DEALER-30",
+   "cat": "NEG-DEALER",
+   "nombre": "Cambio y avalúo",
+   "status": "on",
+   "tipo": "cash",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-DEALER-31",
+   "cat": "NEG-DEALER",
+   "nombre": "Compra de autos en efectivo",
+   "status": "on",
+   "tipo": "cash",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-DEALER-32",
+   "cat": "NEG-DEALER",
+   "nombre": "Venta por dueño",
+   "status": "on",
+   "tipo": "broker",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-DEALER-33",
+   "cat": "NEG-DEALER",
+   "nombre": "Financiamiento del dealer",
+   "status": "on",
+   "tipo": "fin",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-DEALER-34",
+   "cat": "NEG-DEALER",
+   "nombre": "Garantía extendida",
+   "status": "on",
+   "tipo": "fin",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-DEALER-35",
+   "cat": "NEG-DEALER",
+   "nombre": "Seguro y GAP",
+   "status": "on",
+   "tipo": "fin",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-DEALER-36",
+   "cat": "NEG-DEALER",
+   "nombre": "Placas, título y registro",
+   "status": "on",
+   "tipo": "placas",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-DEALER-37",
+   "cat": "NEG-DEALER",
+   "nombre": "Taller del dealer",
+   "status": "on",
+   "tipo": "taller",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-DEALER-38",
+   "cat": "NEG-DEALER",
+   "nombre": "Prueba y entrega a domicilio",
+   "status": "on",
+   "tipo": "lot",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-DEALER-39",
+   "cat": "NEG-DEALER",
+   "nombre": "Exportación y envío de vehículos",
+   "status": "on",
+   "tipo": "envio",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-DEPORTE-01",
+   "cat": "NEG-DEPORTE",
+   "nombre": "Gimnasio",
+   "status": "on",
+   "tipo": "gym",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-DEPORTE-02",
+   "cat": "NEG-DEPORTE",
+   "nombre": "Gimnasio 24 horas",
+   "status": "on",
+   "tipo": "gym",
+   "rango": 1,
+   "empareja": true
+  },
+  {
+   "id": "NEG-DEPORTE-03",
+   "cat": "NEG-DEPORTE",
+   "nombre": "Entrenador personal",
+   "status": "on",
+   "tipo": "trainer",
+   "rango": 4,
+   "empareja": true
+  },
+  {
+   "id": "NEG-DEPORTE-04",
+   "cat": "NEG-DEPORTE",
+   "nombre": "Clases grupales",
+   "status": "on",
+   "tipo": "clase",
+   "rango": 12,
+   "empareja": true
+  },
+  {
+   "id": "NEG-DEPORTE-05",
+   "cat": "NEG-DEPORTE",
+   "nombre": "Zumba y baile fitness",
+   "status": "on",
+   "tipo": "clase",
+   "rango": 11,
+   "empareja": true
+  },
+  {
+   "id": "NEG-DEPORTE-06",
+   "cat": "NEG-DEPORTE",
+   "nombre": "Spinning",
+   "status": "on",
+   "tipo": "clase",
+   "rango": 13,
+   "empareja": true
+  },
+  {
+   "id": "NEG-DEPORTE-07",
+   "cat": "NEG-DEPORTE",
+   "nombre": "CrossFit",
+   "status": "on",
+   "tipo": "gym",
+   "rango": 2,
+   "empareja": true
+  },
+  {
+   "id": "NEG-DEPORTE-08",
+   "cat": "NEG-DEPORTE",
+   "nombre": "Levantamiento de pesas",
+   "status": "on",
+   "tipo": "gym",
+   "rango": 3,
+   "empareja": true
+  },
+  {
+   "id": "NEG-DEPORTE-09",
+   "cat": "NEG-DEPORTE",
+   "nombre": "Gimnasio de boxeo",
+   "status": "on",
+   "tipo": "box",
+   "rango": 5,
+   "empareja": true
+  },
+  {
+   "id": "NEG-DEPORTE-10",
+   "cat": "NEG-DEPORTE",
+   "nombre": "MMA & jiu-jitsu",
+   "status": "on",
+   "tipo": "box",
+   "rango": 7,
+   "empareja": true
+  },
+  {
+   "id": "NEG-DEPORTE-11",
+   "cat": "NEG-DEPORTE",
+   "nombre": "Karate & taekwondo",
+   "status": "on",
+   "tipo": "box",
+   "rango": 9,
+   "empareja": true
+  },
+  {
+   "id": "NEG-DEPORTE-12",
+   "cat": "NEG-DEPORTE",
+   "nombre": "Lucha",
+   "status": "on",
+   "tipo": "box",
+   "rango": 10,
+   "empareja": true
+  },
+  {
+   "id": "NEG-DEPORTE-13",
+   "cat": "NEG-DEPORTE",
+   "nombre": "Yoga",
+   "status": "on",
+   "tipo": "clase",
+   "rango": 14,
+   "empareja": true
+  },
+  {
+   "id": "NEG-DEPORTE-14",
+   "cat": "NEG-DEPORTE",
+   "nombre": "Pilates",
+   "status": "on",
+   "tipo": "clase",
+   "rango": 15,
+   "empareja": true
+  },
+  {
+   "id": "NEG-DEPORTE-15",
+   "cat": "NEG-DEPORTE",
+   "nombre": "Estiramiento y movilidad",
+   "status": "on",
+   "tipo": "clase",
+   "rango": 16,
+   "empareja": true
+  },
+  {
+   "id": "NEG-DEPORTE-16",
+   "cat": "NEG-DEPORTE",
+   "nombre": "Nutrición deportiva",
+   "status": "on",
+   "tipo": "nutri",
+   "rango": 39,
+   "empareja": true
+  },
+  {
+   "id": "NEG-DEPORTE-17",
+   "cat": "NEG-DEPORTE",
+   "nombre": "Liga de fútbol",
+   "status": "on",
+   "tipo": "liga",
+   "rango": 17,
+   "empareja": true
+  },
+  {
+   "id": "NEG-DEPORTE-18",
+   "cat": "NEG-DEPORTE",
+   "nombre": "Fútbol rápido",
+   "status": "on",
+   "tipo": "liga",
+   "rango": 18,
+   "empareja": true
+  },
+  {
+   "id": "NEG-DEPORTE-19",
+   "cat": "NEG-DEPORTE",
+   "nombre": "Renta de canchas",
+   "status": "on",
+   "tipo": "cancha",
+   "rango": 23,
+   "empareja": true
+  },
+  {
+   "id": "NEG-DEPORTE-20",
+   "cat": "NEG-DEPORTE",
+   "nombre": "Liga de básquetbol",
+   "status": "on",
+   "tipo": "liga",
+   "rango": 19,
+   "empareja": true
+  },
+  {
+   "id": "NEG-DEPORTE-21",
+   "cat": "NEG-DEPORTE",
+   "nombre": "Voleibol",
+   "status": "on",
+   "tipo": "liga",
+   "rango": 20,
+   "empareja": true
+  },
+  {
+   "id": "NEG-DEPORTE-22",
+   "cat": "NEG-DEPORTE",
+   "nombre": "Liga de béisbol y softbol",
+   "status": "on",
+   "tipo": "liga",
+   "rango": 21,
+   "empareja": true
+  },
+  {
+   "id": "NEG-DEPORTE-23",
+   "cat": "NEG-DEPORTE",
+   "nombre": "Flag football",
+   "status": "on",
+   "tipo": "liga",
+   "rango": 22,
+   "empareja": true
+  },
+  {
+   "id": "NEG-DEPORTE-24",
+   "cat": "NEG-DEPORTE",
+   "nombre": "Boliche",
+   "status": "on",
+   "tipo": "visita",
+   "rango": 24,
+   "empareja": true
+  },
+  {
+   "id": "NEG-DEPORTE-25",
+   "cat": "NEG-DEPORTE",
+   "nombre": "Golf",
+   "status": "on",
+   "tipo": "visita",
+   "rango": 25,
+   "empareja": true
+  },
+  {
+   "id": "NEG-DEPORTE-26",
+   "cat": "NEG-DEPORTE",
+   "nombre": "Tenis y pickleball",
+   "status": "on",
+   "tipo": "visita",
+   "rango": 26,
+   "empareja": true
+  },
+  {
+   "id": "NEG-DEPORTE-27",
+   "cat": "NEG-DEPORTE",
+   "nombre": "Alberca y clases",
+   "status": "on",
+   "tipo": "alberca",
+   "rango": 38,
+   "empareja": true
+  },
+  {
+   "id": "NEG-DEPORTE-28",
+   "cat": "NEG-DEPORTE",
+   "nombre": "Club de corredores",
+   "status": "on",
+   "tipo": "club",
+   "rango": 33,
+   "empareja": true
+  },
+  {
+   "id": "NEG-DEPORTE-29",
+   "cat": "NEG-DEPORTE",
+   "nombre": "Club ciclista",
+   "status": "on",
+   "tipo": "club",
+   "rango": 34,
+   "empareja": true
+  },
+  {
+   "id": "NEG-DEPORTE-30",
+   "cat": "NEG-DEPORTE",
+   "nombre": "Senderismo y aire libre",
+   "status": "on",
+   "tipo": "club",
+   "rango": 35,
+   "empareja": true
+  },
+  {
+   "id": "NEG-DEPORTE-31",
+   "cat": "NEG-DEPORTE",
+   "nombre": "Pesca",
+   "status": "on",
+   "tipo": "tiro",
+   "rango": 36,
+   "empareja": true
+  },
+  {
+   "id": "NEG-DEPORTE-32",
+   "cat": "NEG-DEPORTE",
+   "nombre": "Cacería y campo de tiro",
+   "status": "on",
+   "tipo": "tiro",
+   "rango": 37,
+   "empareja": true
+  },
+  {
+   "id": "NEG-DEPORTE-33",
+   "cat": "NEG-DEPORTE",
+   "nombre": "Paintball & airsoft",
+   "status": "on",
+   "tipo": "visita",
+   "rango": 31,
+   "empareja": true
+  },
+  {
+   "id": "NEG-DEPORTE-34",
+   "cat": "NEG-DEPORTE",
+   "nombre": "Go-karts",
+   "status": "on",
+   "tipo": "visita",
+   "rango": 27,
+   "empareja": true
+  },
+  {
+   "id": "NEG-DEPORTE-35",
+   "cat": "NEG-DEPORTE",
+   "nombre": "Parque de patinetas",
+   "status": "on",
+   "tipo": "visita",
+   "rango": 29,
+   "empareja": true
+  },
+  {
+   "id": "NEG-DEPORTE-36",
+   "cat": "NEG-DEPORTE",
+   "nombre": "Patinaje sobre hielo",
+   "status": "on",
+   "tipo": "visita",
+   "rango": 28,
+   "empareja": true
+  },
+  {
+   "id": "NEG-DEPORTE-37",
+   "cat": "NEG-DEPORTE",
+   "nombre": "Escalada",
+   "status": "on",
+   "tipo": "visita",
+   "rango": 32,
+   "empareja": true
+  },
+  {
+   "id": "NEG-DEPORTE-38",
+   "cat": "NEG-DEPORTE",
+   "nombre": "Equitación",
+   "status": "on",
+   "tipo": "visita",
+   "rango": 40,
+   "empareja": true
+  },
+  {
+   "id": "NEG-DEPORTE-39",
+   "cat": "NEG-DEPORTE",
+   "nombre": "Charreada y rodeo",
+   "status": "on",
+   "tipo": "visita",
+   "rango": 41,
+   "empareja": true
+  },
+  {
+   "id": "NEG-DEPORTE-40",
+   "cat": "NEG-DEPORTE",
+   "nombre": "Centro recreativo",
+   "status": "on",
+   "tipo": "visita",
+   "rango": 42,
+   "empareja": true
+  },
+  {
+   "id": "NEG-DEPORTE-41",
+   "cat": "NEG-DEPORTE",
+   "nombre": "Entrenadores y árbitros",
+   "status": "on",
+   "tipo": "trainer",
+   "rango": 43,
+   "empareja": true
+  },
+  {
+   "id": "NEG-DEPORTE-42",
+   "cat": "NEG-DEPORTE",
+   "nombre": "Academia deportiva juvenil",
+   "status": "on",
+   "tipo": "clase",
+   "rango": 44,
+   "empareja": true
+  },
+  {
+   "id": "NEG-DEPORTE-43",
+   "cat": "NEG-DEPORTE",
+   "nombre": "Organizador de torneos",
+   "status": "on",
+   "tipo": "liga",
+   "rango": 45,
+   "empareja": true
+  },
+  {
+   "id": "NEG-EDU-01",
+   "cat": "NEG-EDU",
+   "nombre": "Clases de inglés",
+   "status": "on",
+   "tipo": "curso",
+   "rango": 1000,
+   "empareja": false
+  },
+  {
+   "id": "NEG-EDU-02",
+   "cat": "NEG-EDU",
+   "nombre": "Clases de español",
+   "status": "on",
+   "tipo": "curso",
+   "rango": 1000,
+   "empareja": false
+  },
+  {
+   "id": "NEG-EDU-03",
+   "cat": "NEG-EDU",
+   "nombre": "Práctica de conversación en inglés",
+   "status": "on",
+   "tipo": "curso",
+   "rango": 1000,
+   "empareja": false
+  },
+  {
+   "id": "NEG-EDU-04",
+   "cat": "NEG-EDU",
+   "nombre": "Preparación para ciudadanía",
+   "status": "on",
+   "tipo": "curso",
+   "rango": 1000,
+   "empareja": false
+  },
+  {
+   "id": "NEG-EDU-05",
+   "cat": "NEG-EDU",
+   "nombre": "GED y preparatoria abierta",
+   "status": "on",
+   "tipo": "curso",
+   "rango": 1000,
+   "empareja": false
+  },
+  {
+   "id": "NEG-EDU-06",
+   "cat": "NEG-EDU",
+   "nombre": "Educación básica para adultos",
+   "status": "on",
+   "tipo": "curso",
+   "rango": 1000,
+   "empareja": false
+  },
+  {
+   "id": "NEG-EDU-07",
+   "cat": "NEG-EDU",
+   "nombre": "Tutoría de matemáticas",
+   "status": "on",
+   "tipo": "tutor",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-EDU-08",
+   "cat": "NEG-EDU",
+   "nombre": "Tutoría de lectura y escritura",
+   "status": "on",
+   "tipo": "tutor",
+   "rango": 1,
+   "empareja": true
+  },
+  {
+   "id": "NEG-EDU-09",
+   "cat": "NEG-EDU",
+   "nombre": "Ayuda con tareas",
+   "status": "on",
+   "tipo": "tutor",
+   "rango": 2,
+   "empareja": true
+  },
+  {
+   "id": "NEG-EDU-10",
+   "cat": "NEG-EDU",
+   "nombre": "Preparación SAT y ACT",
+   "status": "on",
+   "tipo": "curso",
+   "rango": 1000,
+   "empareja": false
+  },
+  {
+   "id": "NEG-EDU-11",
+   "cat": "NEG-EDU",
+   "nombre": "Asesoría universitaria y FAFSA",
+   "status": "on",
+   "tipo": "curso",
+   "rango": 1000,
+   "empareja": false
+  },
+  {
+   "id": "NEG-EDU-12",
+   "cat": "NEG-EDU",
+   "nombre": "Ayuda con becas",
+   "status": "on",
+   "tipo": "curso",
+   "rango": 1000,
+   "empareja": false
+  },
+  {
+   "id": "NEG-EDU-13",
+   "cat": "NEG-EDU",
+   "nombre": "Educación financiera",
+   "status": "on",
+   "tipo": "curso",
+   "rango": 1000,
+   "empareja": false
+  },
+  {
+   "id": "NEG-EDU-14",
+   "cat": "NEG-EDU",
+   "nombre": "Computación básica",
+   "status": "on",
+   "tipo": "curso",
+   "rango": 1000,
+   "empareja": false
+  },
+  {
+   "id": "NEG-EDU-15",
+   "cat": "NEG-EDU",
+   "nombre": "Programas de oficina",
+   "status": "on",
+   "tipo": "curso",
+   "rango": 1000,
+   "empareja": false
+  },
+  {
+   "id": "NEG-EDU-16",
+   "cat": "NEG-EDU",
+   "nombre": "Programación",
+   "status": "on",
+   "tipo": "curso",
+   "rango": 1000,
+   "empareja": false
+  },
+  {
+   "id": "NEG-EDU-17",
+   "cat": "NEG-EDU",
+   "nombre": "Curso de marketing digital",
+   "status": "on",
+   "tipo": "curso",
+   "rango": 1000,
+   "empareja": false
+  },
+  {
+   "id": "NEG-EDU-18",
+   "cat": "NEG-EDU",
+   "nombre": "Negocios y emprendimiento",
+   "status": "on",
+   "tipo": "curso",
+   "rango": 1000,
+   "empareja": false
+  },
+  {
+   "id": "NEG-EDU-19",
+   "cat": "NEG-EDU",
+   "nombre": "Curso de contabilidad",
+   "status": "on",
+   "tipo": "curso",
+   "rango": 1000,
+   "empareja": false
+  },
+  {
+   "id": "NEG-EDU-20",
+   "cat": "NEG-EDU",
+   "nombre": "Escuela de oficios",
+   "status": "on",
+   "tipo": "curso",
+   "rango": 1000,
+   "empareja": false
+  },
+  {
+   "id": "NEG-EDU-21",
+   "cat": "NEG-EDU",
+   "nombre": "Escuela de CDL",
+   "status": "on",
+   "tipo": "curso",
+   "rango": 1000,
+   "empareja": false
+  },
+  {
+   "id": "NEG-EDU-22",
+   "cat": "NEG-EDU",
+   "nombre": "Escuela de manejo",
+   "status": "on",
+   "tipo": "curso",
+   "rango": 1000,
+   "empareja": false
+  },
+  {
+   "id": "NEG-EDU-23",
+   "cat": "NEG-EDU",
+   "nombre": "Escuela de barbería",
+   "status": "on",
+   "tipo": "curso",
+   "rango": 1000,
+   "empareja": false
+  },
+  {
+   "id": "NEG-EDU-24",
+   "cat": "NEG-EDU",
+   "nombre": "Escuela de cosmetología",
+   "status": "on",
+   "tipo": "curso",
+   "rango": 1000,
+   "empareja": false
+  },
+  {
+   "id": "NEG-EDU-25",
+   "cat": "NEG-EDU",
+   "nombre": "Curso de uñas",
+   "status": "on",
+   "tipo": "curso",
+   "rango": 1000,
+   "empareja": false
+  },
+  {
+   "id": "NEG-EDU-26",
+   "cat": "NEG-EDU",
+   "nombre": "Curso de pestañas y cejas",
+   "status": "on",
+   "tipo": "curso",
+   "rango": 1000,
+   "empareja": false
+  },
+  {
+   "id": "NEG-EDU-27",
+   "cat": "NEG-EDU",
+   "nombre": "Curso de maquillaje",
+   "status": "on",
+   "tipo": "curso",
+   "rango": 1000,
+   "empareja": false
+  },
+  {
+   "id": "NEG-EDU-28",
+   "cat": "NEG-EDU",
+   "nombre": "Curso de soldadura",
+   "status": "on",
+   "tipo": "curso",
+   "rango": 1000,
+   "empareja": false
+  },
+  {
+   "id": "NEG-EDU-29",
+   "cat": "NEG-EDU",
+   "nombre": "Certificación HVAC",
+   "status": "on",
+   "tipo": "curso",
+   "rango": 1000,
+   "empareja": false
+  },
+  {
+   "id": "NEG-EDU-30",
+   "cat": "NEG-EDU",
+   "nombre": "Capacitación en electricidad y plomería",
+   "status": "on",
+   "tipo": "curso",
+   "rango": 1000,
+   "empareja": false
+  },
+  {
+   "id": "NEG-EDU-31",
+   "cat": "NEG-EDU",
+   "nombre": "Seguridad en construcción OSHA",
+   "status": "on",
+   "tipo": "curso",
+   "rango": 1000,
+   "empareja": false
+  },
+  {
+   "id": "NEG-EDU-32",
+   "cat": "NEG-EDU",
+   "nombre": "Manejo de alimentos",
+   "status": "on",
+   "tipo": "curso",
+   "rango": 1000,
+   "empareja": false
+  },
+  {
+   "id": "NEG-EDU-33",
+   "cat": "NEG-EDU",
+   "nombre": "Primeros auxilios y CPR",
+   "status": "on",
+   "tipo": "curso",
+   "rango": 1000,
+   "empareja": false
+  },
+  {
+   "id": "NEG-EDU-34",
+   "cat": "NEG-EDU",
+   "nombre": "Certificación de cuidador",
+   "status": "on",
+   "tipo": "curso",
+   "rango": 1000,
+   "empareja": false
+  },
+  {
+   "id": "NEG-EDU-35",
+   "cat": "NEG-EDU",
+   "nombre": "Curso de asistente médico",
+   "status": "on",
+   "tipo": "curso",
+   "rango": 1000,
+   "empareja": false
+  },
+  {
+   "id": "NEG-EDU-36",
+   "cat": "NEG-EDU",
+   "nombre": "Curso de licencia inmobiliaria",
+   "status": "on",
+   "tipo": "curso",
+   "rango": 1000,
+   "empareja": false
+  },
+  {
+   "id": "NEG-EDU-37",
+   "cat": "NEG-EDU",
+   "nombre": "Curso de licencia de seguros",
+   "status": "on",
+   "tipo": "curso",
+   "rango": 1000,
+   "empareja": false
+  },
+  {
+   "id": "NEG-EDU-38",
+   "cat": "NEG-EDU",
+   "nombre": "Capacitación de notario",
+   "status": "on",
+   "tipo": "curso",
+   "rango": 1000,
+   "empareja": false
+  },
+  {
+   "id": "NEG-EDU-39",
+   "cat": "NEG-EDU",
+   "nombre": "Curso de preparador de impuestos",
+   "status": "on",
+   "tipo": "curso",
+   "rango": 1000,
+   "empareja": false
+  },
+  {
+   "id": "NEG-EDU-40",
+   "cat": "NEG-EDU",
+   "nombre": "Clases de música",
+   "status": "on",
+   "tipo": "arte",
+   "rango": 5,
+   "empareja": true
+  },
+  {
+   "id": "NEG-EDU-41",
+   "cat": "NEG-EDU",
+   "nombre": "Clases de salsa y bachata",
+   "status": "on",
+   "tipo": "arte",
+   "rango": 6,
+   "empareja": true
+  },
+  {
+   "id": "NEG-EDU-42",
+   "cat": "NEG-EDU",
+   "nombre": "Danza folclórica",
+   "status": "on",
+   "tipo": "arte",
+   "rango": 7,
+   "empareja": true
+  },
+  {
+   "id": "NEG-EDU-43",
+   "cat": "NEG-EDU",
+   "nombre": "Clases de arte",
+   "status": "on",
+   "tipo": "arte",
+   "rango": 8,
+   "empareja": true
+  },
+  {
+   "id": "NEG-EDU-44",
+   "cat": "NEG-EDU",
+   "nombre": "Clases de cocina",
+   "status": "on",
+   "tipo": "arte",
+   "rango": 9,
+   "empareja": true
+  },
+  {
+   "id": "NEG-EDU-45",
+   "cat": "NEG-EDU",
+   "nombre": "Clases de costura",
+   "status": "on",
+   "tipo": "arte",
+   "rango": 10,
+   "empareja": true
+  },
+  {
+   "id": "NEG-EDU-46",
+   "cat": "NEG-EDU",
+   "nombre": "Curso de fotografía",
+   "status": "on",
+   "tipo": "arte",
+   "rango": 11,
+   "empareja": true
+  },
+  {
+   "id": "NEG-EDU-47",
+   "cat": "NEG-EDU",
+   "nombre": "Oratoria",
+   "status": "on",
+   "tipo": "coach",
+   "rango": 3,
+   "empareja": true
+  },
+  {
+   "id": "NEG-EDU-48",
+   "cat": "NEG-EDU",
+   "nombre": "Coaching personal y de carrera",
+   "status": "on",
+   "tipo": "coach",
+   "rango": 4,
+   "empareja": true
+  },
+  {
+   "id": "NEG-FE-01",
+   "cat": "NEG-FE",
+   "nombre": "Parroquia católica",
+   "status": "on",
+   "tipo": "misa",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-FE-02",
+   "cat": "NEG-FE",
+   "nombre": "Misa en español",
+   "status": "on",
+   "tipo": "misa",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-FE-03",
+   "cat": "NEG-FE",
+   "nombre": "Iglesia evangélica",
+   "status": "on",
+   "tipo": "culto",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-FE-04",
+   "cat": "NEG-FE",
+   "nombre": "Iglesia pentecostal",
+   "status": "on",
+   "tipo": "culto",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-FE-05",
+   "cat": "NEG-FE",
+   "nombre": "Iglesia bautista",
+   "status": "on",
+   "tipo": "culto",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-FE-06",
+   "cat": "NEG-FE",
+   "nombre": "Iglesia metodista",
+   "status": "on",
+   "tipo": "culto",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-FE-07",
+   "cat": "NEG-FE",
+   "nombre": "Iglesia adventista",
+   "status": "on",
+   "tipo": "culto",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-FE-08",
+   "cat": "NEG-FE",
+   "nombre": "Iglesia no denominacional",
+   "status": "on",
+   "tipo": "culto",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-FE-09",
+   "cat": "NEG-FE",
+   "nombre": "Salón de los Testigos de Jehová",
+   "status": "on",
+   "tipo": "culto",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-FE-10",
+   "cat": "NEG-FE",
+   "nombre": "Capilla de los Santos",
+   "status": "on",
+   "tipo": "culto",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-FE-11",
+   "cat": "NEG-FE",
+   "nombre": "Iglesia ortodoxa",
+   "status": "on",
+   "tipo": "misa",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-FE-12",
+   "cat": "NEG-FE",
+   "nombre": "Mezquita",
+   "status": "on",
+   "tipo": "culto",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-FE-13",
+   "cat": "NEG-FE",
+   "nombre": "Sinagoga",
+   "status": "on",
+   "tipo": "culto",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-FE-14",
+   "cat": "NEG-FE",
+   "nombre": "Ministerio cristiano",
+   "status": "on",
+   "tipo": "grupo",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-FE-15",
+   "cat": "NEG-FE",
+   "nombre": "Ministerio juvenil",
+   "status": "on",
+   "tipo": "grupo",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-FE-16",
+   "cat": "NEG-FE",
+   "nombre": "Ministerio de damas",
+   "status": "on",
+   "tipo": "grupo",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-FE-17",
+   "cat": "NEG-FE",
+   "nombre": "Ministerio de varones",
+   "status": "on",
+   "tipo": "grupo",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-FE-18",
+   "cat": "NEG-FE",
+   "nombre": "Alabanza y coro",
+   "status": "on",
+   "tipo": "grupo",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-FE-19",
+   "cat": "NEG-FE",
+   "nombre": "Estudio bíblico y células",
+   "status": "on",
+   "tipo": "grupo",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-FE-20",
+   "cat": "NEG-FE",
+   "nombre": "Escuela dominical",
+   "status": "on",
+   "tipo": "grupo",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-FE-21",
+   "cat": "NEG-FE",
+   "nombre": "Catecismo y preparación de sacramentos",
+   "status": "on",
+   "tipo": "sacr",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-FE-22",
+   "cat": "NEG-FE",
+   "nombre": "Bautizos",
+   "status": "on",
+   "tipo": "sacr",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-FE-23",
+   "cat": "NEG-FE",
+   "nombre": "Primera comunión y confirmación",
+   "status": "on",
+   "tipo": "sacr",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-FE-24",
+   "cat": "NEG-FE",
+   "nombre": "Misa de quinceañera",
+   "status": "on",
+   "tipo": "sacr",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-FE-25",
+   "cat": "NEG-FE",
+   "nombre": "Bodas religiosas",
+   "status": "on",
+   "tipo": "sacr",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-FE-26",
+   "cat": "NEG-FE",
+   "nombre": "Consejería matrimonial y familiar",
+   "status": "on",
+   "tipo": "consejo",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-FE-27",
+   "cat": "NEG-FE",
+   "nombre": "Consejería cristiana",
+   "status": "on",
+   "tipo": "consejo",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-FE-28",
+   "cat": "NEG-FE",
+   "nombre": "Ministerio de recuperación",
+   "status": "on",
+   "tipo": "consejo",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-FE-29",
+   "cat": "NEG-FE",
+   "nombre": "Servicios funerarios",
+   "status": "on",
+   "tipo": "fun",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-FE-30",
+   "cat": "NEG-FE",
+   "nombre": "Funeraria",
+   "status": "on",
+   "tipo": "fun",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-FE-31",
+   "cat": "NEG-FE",
+   "nombre": "Cremación",
+   "status": "on",
+   "tipo": "fun",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-FE-32",
+   "cat": "NEG-FE",
+   "nombre": "Repatriación de restos",
+   "status": "on",
+   "tipo": "fun",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-FE-33",
+   "cat": "NEG-FE",
+   "nombre": "Servicio memorial y novenario",
+   "status": "on",
+   "tipo": "fun",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-FE-34",
+   "cat": "NEG-FE",
+   "nombre": "Capellanía",
+   "status": "on",
+   "tipo": "oracion",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-FE-35",
+   "cat": "NEG-FE",
+   "nombre": "Línea de oración",
+   "status": "on",
+   "tipo": "oracion",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-FE-36",
+   "cat": "NEG-FE",
+   "nombre": "Despensa de alimentos",
+   "status": "on",
+   "tipo": "ayuda",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-FE-37",
+   "cat": "NEG-FE",
+   "nombre": "Donación de ropa",
+   "status": "on",
+   "tipo": "ayuda",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-FE-38",
+   "cat": "NEG-FE",
+   "nombre": "Refugio y ayuda de emergencia",
+   "status": "on",
+   "tipo": "ayuda",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-FE-39",
+   "cat": "NEG-FE",
+   "nombre": "Ayuda migratoria de la iglesia",
+   "status": "on",
+   "tipo": "ayuda",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-FE-40",
+   "cat": "NEG-FE",
+   "nombre": "Labor comunitaria y misiones",
+   "status": "on",
+   "tipo": "ayuda",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-FE-41",
+   "cat": "NEG-FE",
+   "nombre": "Oportunidades de voluntariado",
+   "status": "on",
+   "tipo": "ayuda",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-FE-42",
+   "cat": "NEG-FE",
+   "nombre": "Tienda de artículos religiosos",
+   "status": "on",
+   "tipo": "tienda",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-FE-43",
+   "cat": "NEG-FE",
+   "nombre": "Tradiciones espirituales y botánica",
+   "status": "on",
+   "tipo": "tienda",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-INMUEBLE-01",
+   "cat": "NEG-INMUEBLE",
+   "nombre": "Agente inmobiliario",
+   "status": "on",
+   "tipo": "venta",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-INMUEBLE-02",
+   "cat": "NEG-INMUEBLE",
+   "nombre": "Agente bilingüe",
+   "status": "on",
+   "tipo": "venta",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-INMUEBLE-03",
+   "cat": "NEG-INMUEBLE",
+   "nombre": "Agente del comprador",
+   "status": "on",
+   "tipo": "venta",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-INMUEBLE-04",
+   "cat": "NEG-INMUEBLE",
+   "nombre": "Agente del vendedor",
+   "status": "on",
+   "tipo": "venta",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-INMUEBLE-05",
+   "cat": "NEG-INMUEBLE",
+   "nombre": "Casas en venta",
+   "status": "on",
+   "tipo": "venta",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-INMUEBLE-06",
+   "cat": "NEG-INMUEBLE",
+   "nombre": "Condominios y townhouses",
+   "status": "on",
+   "tipo": "venta",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-INMUEBLE-07",
+   "cat": "NEG-INMUEBLE",
+   "nombre": "Obra nueva",
+   "status": "on",
+   "tipo": "venta",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-INMUEBLE-08",
+   "cat": "NEG-INMUEBLE",
+   "nombre": "Multifamiliar e inversión",
+   "status": "on",
+   "tipo": "venta",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-INMUEBLE-09",
+   "cat": "NEG-INMUEBLE",
+   "nombre": "Terrenos",
+   "status": "on",
+   "tipo": "venta",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-INMUEBLE-10",
+   "cat": "NEG-INMUEBLE",
+   "nombre": "Propiedad rural",
+   "status": "on",
+   "tipo": "venta",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-INMUEBLE-11",
+   "cat": "NEG-INMUEBLE",
+   "nombre": "Casas móviles",
+   "status": "on",
+   "tipo": "venta",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-INMUEBLE-12",
+   "cat": "NEG-INMUEBLE",
+   "nombre": "Parques de casas móviles",
+   "status": "on",
+   "tipo": "venta",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-INMUEBLE-13",
+   "cat": "NEG-INMUEBLE",
+   "nombre": "Propiedad comercial en venta",
+   "status": "on",
+   "tipo": "comercial",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-INMUEBLE-14",
+   "cat": "NEG-INMUEBLE",
+   "nombre": "Apartamentos en renta",
+   "status": "on",
+   "tipo": "rent",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-INMUEBLE-15",
+   "cat": "NEG-INMUEBLE",
+   "nombre": "Casas en renta",
+   "status": "on",
+   "tipo": "rent",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-INMUEBLE-16",
+   "cat": "NEG-INMUEBLE",
+   "nombre": "Cuartos en renta",
+   "status": "on",
+   "tipo": "cuarto",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-INMUEBLE-17",
+   "cat": "NEG-INMUEBLE",
+   "nombre": "Vivienda compartida",
+   "status": "on",
+   "tipo": "cuarto",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-INMUEBLE-18",
+   "cat": "NEG-INMUEBLE",
+   "nombre": "Renta corta y amueblada",
+   "status": "on",
+   "tipo": "rent",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-INMUEBLE-19",
+   "cat": "NEG-INMUEBLE",
+   "nombre": "Section 8 y vivienda accesible",
+   "status": "on",
+   "tipo": "rent",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-INMUEBLE-20",
+   "cat": "NEG-INMUEBLE",
+   "nombre": "Vivienda para adultos mayores",
+   "status": "on",
+   "tipo": "rent",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-INMUEBLE-21",
+   "cat": "NEG-INMUEBLE",
+   "nombre": "Programas para primer comprador",
+   "status": "on",
+   "tipo": "venta",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-INMUEBLE-22",
+   "cat": "NEG-INMUEBLE",
+   "nombre": "Hipoteca con ITIN o sin crédito",
+   "status": "on",
+   "tipo": "hipo",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-INMUEBLE-23",
+   "cat": "NEG-INMUEBLE",
+   "nombre": "Precalificación hipotecaria",
+   "status": "on",
+   "tipo": "hipo",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-INMUEBLE-24",
+   "cat": "NEG-INMUEBLE",
+   "nombre": "Ayuda con el enganche",
+   "status": "on",
+   "tipo": "hipo",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-INMUEBLE-25",
+   "cat": "NEG-INMUEBLE",
+   "nombre": "Avalúo",
+   "status": "on",
+   "tipo": "serv",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-INMUEBLE-26",
+   "cat": "NEG-INMUEBLE",
+   "nombre": "Inspección de vivienda",
+   "status": "on",
+   "tipo": "serv",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-INMUEBLE-27",
+   "cat": "NEG-INMUEBLE",
+   "nombre": "Título y cierre",
+   "status": "on",
+   "tipo": "serv",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-INMUEBLE-28",
+   "cat": "NEG-INMUEBLE",
+   "nombre": "Administración de propiedades",
+   "status": "on",
+   "tipo": "rent",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-INMUEBLE-29",
+   "cat": "NEG-INMUEBLE",
+   "nombre": "Servicios para propietarios",
+   "status": "on",
+   "tipo": "serv",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-INMUEBLE-30",
+   "cat": "NEG-INMUEBLE",
+   "nombre": "Ayuda y derechos del inquilino",
+   "status": "on",
+   "tipo": "derechos",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-INMUEBLE-31",
+   "cat": "NEG-INMUEBLE",
+   "nombre": "Ayuda con desalojo",
+   "status": "on",
+   "tipo": "derechos",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-INMUEBLE-32",
+   "cat": "NEG-INMUEBLE",
+   "nombre": "Renta con opción a compra",
+   "status": "on",
+   "tipo": "rent",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-INMUEBLE-33",
+   "cat": "NEG-INMUEBLE",
+   "nombre": "Compradores en efectivo",
+   "status": "on",
+   "tipo": "serv",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-INMUEBLE-34",
+   "cat": "NEG-INMUEBLE",
+   "nombre": "Ejecución hipotecaria y venta corta",
+   "status": "on",
+   "tipo": "serv",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-INMUEBLE-35",
+   "cat": "NEG-INMUEBLE",
+   "nombre": "Servicios de HOA",
+   "status": "on",
+   "tipo": "serv",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-INMUEBLE-36",
+   "cat": "NEG-INMUEBLE",
+   "nombre": "Fotografía inmobiliaria",
+   "status": "on",
+   "tipo": "serv",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-INMUEBLE-37",
+   "cat": "NEG-INMUEBLE",
+   "nombre": "Ambientación para venta",
+   "status": "on",
+   "tipo": "serv",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-INMUEBLE-38",
+   "cat": "NEG-INMUEBLE",
+   "nombre": "Oficinas",
+   "status": "on",
+   "tipo": "comercial",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-INMUEBLE-39",
+   "cat": "NEG-INMUEBLE",
+   "nombre": "Local comercial",
+   "status": "on",
+   "tipo": "comercial",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-INMUEBLE-40",
+   "cat": "NEG-INMUEBLE",
+   "nombre": "Bodega industrial",
+   "status": "on",
+   "tipo": "comercial",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-INMUEBLE-41",
+   "cat": "NEG-INMUEBLE",
+   "nombre": "Renta de cocina comercial",
+   "status": "on",
+   "tipo": "comercial",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-INMUEBLE-42",
+   "cat": "NEG-INMUEBLE",
+   "nombre": "Renta de espacio para eventos",
+   "status": "on",
+   "tipo": "comercial",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-INMUEBLE-43",
+   "cat": "NEG-INMUEBLE",
+   "nombre": "Bodegas de almacenamiento",
+   "status": "on",
+   "tipo": "alm",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-INMUEBLE-44",
+   "cat": "NEG-INMUEBLE",
+   "nombre": "Renta de estacionamiento",
+   "status": "on",
+   "tipo": "alm",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-INMUEBLE-45",
+   "cat": "NEG-INMUEBLE",
+   "nombre": "Grupo de inversión inmobiliaria",
+   "status": "on",
+   "tipo": "serv",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-NINOS-01",
+   "cat": "NEG-NINOS",
+   "nombre": "Guardería",
+   "status": "on",
+   "tipo": "guard",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-NINOS-02",
+   "cat": "NEG-NINOS",
+   "nombre": "Cuidado infantil en casa",
+   "status": "on",
+   "tipo": "casa",
+   "rango": 4,
+   "empareja": true
+  },
+  {
+   "id": "NEG-NINOS-03",
+   "cat": "NEG-NINOS",
+   "nombre": "Preescolar",
+   "status": "on",
+   "tipo": "guard",
+   "rango": 1,
+   "empareja": true
+  },
+  {
+   "id": "NEG-NINOS-04",
+   "cat": "NEG-NINOS",
+   "nombre": "Programa Pre-K",
+   "status": "on",
+   "tipo": "guard",
+   "rango": 2,
+   "empareja": true
+  },
+  {
+   "id": "NEG-NINOS-05",
+   "cat": "NEG-NINOS",
+   "nombre": "Programas subsidiados",
+   "status": "on",
+   "tipo": "guard",
+   "rango": 3,
+   "empareja": true
+  },
+  {
+   "id": "NEG-NINOS-06",
+   "cat": "NEG-NINOS",
+   "nombre": "Niñera por horas",
+   "status": "on",
+   "tipo": "ninera",
+   "rango": 6,
+   "empareja": true
+  },
+  {
+   "id": "NEG-NINOS-07",
+   "cat": "NEG-NINOS",
+   "nombre": "Nana de tiempo completo",
+   "status": "on",
+   "tipo": "ninera",
+   "rango": 7,
+   "empareja": true
+  },
+  {
+   "id": "NEG-NINOS-08",
+   "cat": "NEG-NINOS",
+   "nombre": "Cuidado de noche y fin de semana",
+   "status": "on",
+   "tipo": "casa",
+   "rango": 5,
+   "empareja": true
+  },
+  {
+   "id": "NEG-NINOS-09",
+   "cat": "NEG-NINOS",
+   "nombre": "Cuidado después de la escuela",
+   "status": "on",
+   "tipo": "after",
+   "rango": 8,
+   "empareja": true
+  },
+  {
+   "id": "NEG-NINOS-10",
+   "cat": "NEG-NINOS",
+   "nombre": "Campamento de verano",
+   "status": "on",
+   "tipo": "camp",
+   "rango": 11,
+   "empareja": true
+  },
+  {
+   "id": "NEG-NINOS-11",
+   "cat": "NEG-NINOS",
+   "nombre": "Campamento de invierno y primavera",
+   "status": "on",
+   "tipo": "camp",
+   "rango": 12,
+   "empareja": true
+  },
+  {
+   "id": "NEG-NINOS-12",
+   "cat": "NEG-NINOS",
+   "nombre": "Tutoría para niños",
+   "status": "on",
+   "tipo": "after",
+   "rango": 9,
+   "empareja": true
+  },
+  {
+   "id": "NEG-NINOS-13",
+   "cat": "NEG-NINOS",
+   "nombre": "Programas bilingües",
+   "status": "on",
+   "tipo": "after",
+   "rango": 10,
+   "empareja": true
+  },
+  {
+   "id": "NEG-NINOS-14",
+   "cat": "NEG-NINOS",
+   "nombre": "Cortes de cabello para niños",
+   "status": "on",
+   "tipo": "svc",
+   "rango": 23,
+   "empareja": true
+  },
+  {
+   "id": "NEG-NINOS-15",
+   "cat": "NEG-NINOS",
+   "nombre": "Gimnasia para niños",
+   "status": "on",
+   "tipo": "clase",
+   "rango": 1000,
+   "empareja": false
+  },
+  {
+   "id": "NEG-NINOS-16",
+   "cat": "NEG-NINOS",
+   "nombre": "Fútbol infantil",
+   "status": "on",
+   "tipo": "clase",
+   "rango": 1000,
+   "empareja": false
+  },
+  {
+   "id": "NEG-NINOS-17",
+   "cat": "NEG-NINOS",
+   "nombre": "Béisbol infantil",
+   "status": "on",
+   "tipo": "clase",
+   "rango": 1000,
+   "empareja": false
+  },
+  {
+   "id": "NEG-NINOS-18",
+   "cat": "NEG-NINOS",
+   "nombre": "Básquetbol infantil",
+   "status": "on",
+   "tipo": "clase",
+   "rango": 1000,
+   "empareja": false
+  },
+  {
+   "id": "NEG-NINOS-19",
+   "cat": "NEG-NINOS",
+   "nombre": "Artes marciales para niños",
+   "status": "on",
+   "tipo": "clase",
+   "rango": 1000,
+   "empareja": false
+  },
+  {
+   "id": "NEG-NINOS-20",
+   "cat": "NEG-NINOS",
+   "nombre": "Clases de natación",
+   "status": "on",
+   "tipo": "clase",
+   "rango": 1000,
+   "empareja": false
+  },
+  {
+   "id": "NEG-NINOS-21",
+   "cat": "NEG-NINOS",
+   "nombre": "Baile para niños",
+   "status": "on",
+   "tipo": "clase",
+   "rango": 1000,
+   "empareja": false
+  },
+  {
+   "id": "NEG-NINOS-22",
+   "cat": "NEG-NINOS",
+   "nombre": "Música para niños",
+   "status": "on",
+   "tipo": "clase",
+   "rango": 1000,
+   "empareja": false
+  },
+  {
+   "id": "NEG-NINOS-23",
+   "cat": "NEG-NINOS",
+   "nombre": "Arte para niños",
+   "status": "on",
+   "tipo": "clase",
+   "rango": 1000,
+   "empareja": false
+  },
+  {
+   "id": "NEG-NINOS-24",
+   "cat": "NEG-NINOS",
+   "nombre": "Área de juegos techada",
+   "status": "on",
+   "tipo": "juego",
+   "rango": 15,
+   "empareja": true
+  },
+  {
+   "id": "NEG-NINOS-25",
+   "cat": "NEG-NINOS",
+   "nombre": "Parque de trampolines",
+   "status": "on",
+   "tipo": "juego",
+   "rango": 16,
+   "empareja": true
+  },
+  {
+   "id": "NEG-NINOS-26",
+   "cat": "NEG-NINOS",
+   "nombre": "Entretenimiento de fiestas infantiles",
+   "status": "on",
+   "tipo": "fiesta",
+   "rango": 17,
+   "empareja": true
+  },
+  {
+   "id": "NEG-NINOS-27",
+   "cat": "NEG-NINOS",
+   "nombre": "Terapias infantiles",
+   "status": "on",
+   "tipo": "terapia",
+   "rango": 13,
+   "empareja": true
+  },
+  {
+   "id": "NEG-NINOS-28",
+   "cat": "NEG-NINOS",
+   "nombre": "Apoyo a necesidades especiales",
+   "status": "on",
+   "tipo": "terapia",
+   "rango": 14,
+   "empareja": true
+  },
+  {
+   "id": "NEG-NINOS-29",
+   "cat": "NEG-NINOS",
+   "nombre": "Clases para padres",
+   "status": "on",
+   "tipo": "familia",
+   "rango": 19,
+   "empareja": true
+  },
+  {
+   "id": "NEG-NINOS-30",
+   "cat": "NEG-NINOS",
+   "nombre": "Apoyo de lactancia y recién nacido",
+   "status": "on",
+   "tipo": "familia",
+   "rango": 18,
+   "empareja": true
+  },
+  {
+   "id": "NEG-NINOS-31",
+   "cat": "NEG-NINOS",
+   "nombre": "Renta de artículos de bebé",
+   "status": "on",
+   "tipo": "svc",
+   "rango": 25,
+   "empareja": true
+  },
+  {
+   "id": "NEG-NINOS-32",
+   "cat": "NEG-NINOS",
+   "nombre": "Fotografía infantil",
+   "status": "on",
+   "tipo": "svc",
+   "rango": 24,
+   "empareja": true
+  },
+  {
+   "id": "NEG-NINOS-33",
+   "cat": "NEG-NINOS",
+   "nombre": "Ayuda con WIC y asistencia familiar",
+   "status": "on",
+   "tipo": "familia",
+   "rango": 20,
+   "empareja": true
+  },
+  {
+   "id": "NEG-NINOS-34",
+   "cat": "NEG-NINOS",
+   "nombre": "Ayuda con inscripción escolar",
+   "status": "on",
+   "tipo": "familia",
+   "rango": 21,
+   "empareja": true
+  },
+  {
+   "id": "NEG-NINOS-35",
+   "cat": "NEG-NINOS",
+   "nombre": "Recursos de acogida y adopción",
+   "status": "on",
+   "tipo": "familia",
+   "rango": 22,
+   "empareja": true
+  },
+  {
+   "id": "NEG-NOCHE-01",
+   "cat": "NEG-NOCHE",
+   "nombre": "Bar",
+   "status": "on",
+   "tipo": "bar",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-NOCHE-02",
+   "cat": "NEG-NOCHE",
+   "nombre": "Bar deportivo",
+   "status": "on",
+   "tipo": "sport",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-NOCHE-03",
+   "cat": "NEG-NOCHE",
+   "nombre": "Cantina",
+   "status": "on",
+   "tipo": "banda",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-NOCHE-04",
+   "cat": "NEG-NOCHE",
+   "nombre": "Lounge",
+   "status": "on",
+   "tipo": "lounge",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-NOCHE-05",
+   "cat": "NEG-NOCHE",
+   "nombre": "Discoteca",
+   "status": "on",
+   "tipo": "club",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-NOCHE-06",
+   "cat": "NEG-NOCHE",
+   "nombre": "Club de salsa y bachata",
+   "status": "on",
+   "tipo": "salsa",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-NOCHE-07",
+   "cat": "NEG-NOCHE",
+   "nombre": "Noche de banda y norteño",
+   "status": "on",
+   "tipo": "banda",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-NOCHE-08",
+   "cat": "NEG-NOCHE",
+   "nombre": "Noche urbana",
+   "status": "on",
+   "tipo": "urbano",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-NOCHE-09",
+   "cat": "NEG-NOCHE",
+   "nombre": "Local de música en vivo",
+   "status": "on",
+   "tipo": "salsa",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-NOCHE-10",
+   "cat": "NEG-NOCHE",
+   "nombre": "Sala de conciertos",
+   "status": "on",
+   "tipo": "show",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-NOCHE-11",
+   "cat": "NEG-NOCHE",
+   "nombre": "Karaoke",
+   "status": "on",
+   "tipo": "karaoke",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-NOCHE-12",
+   "cat": "NEG-NOCHE",
+   "nombre": "Salón de hookah",
+   "status": "on",
+   "tipo": "lounge",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-NOCHE-13",
+   "cat": "NEG-NOCHE",
+   "nombre": "Billar",
+   "status": "on",
+   "tipo": "billar",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-NOCHE-14",
+   "cat": "NEG-NOCHE",
+   "nombre": "Bar de juegos",
+   "status": "on",
+   "tipo": "billar",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-NOCHE-15",
+   "cat": "NEG-NOCHE",
+   "nombre": "Cervecería",
+   "status": "on",
+   "tipo": "cerve",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-NOCHE-16",
+   "cat": "NEG-NOCHE",
+   "nombre": "Bar de vinos",
+   "status": "on",
+   "tipo": "lounge",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-NOCHE-17",
+   "cat": "NEG-NOCHE",
+   "nombre": "Coctelería",
+   "status": "on",
+   "tipo": "lounge",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-NOCHE-18",
+   "cat": "NEG-NOCHE",
+   "nombre": "Terraza",
+   "status": "on",
+   "tipo": "lounge",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-NOCHE-19",
+   "cat": "NEG-NOCHE",
+   "nombre": "Comedia y espectáculos",
+   "status": "on",
+   "tipo": "show",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-NOCHE-20",
+   "cat": "NEG-NOCHE",
+   "nombre": "Noches temáticas",
+   "status": "on",
+   "tipo": "bar",
+   "rango": 1000,
+   "empareja": false
+  },
+  {
+   "id": "NEG-NOCHE-21",
+   "cat": "NEG-NOCHE",
+   "nombre": "After-hours",
+   "status": "on",
+   "tipo": "urbano",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-NOCHE-22",
+   "cat": "NEG-NOCHE",
+   "nombre": "Promotor de eventos nocturnos",
+   "status": "on",
+   "tipo": "promo",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-NOCHE-23",
+   "cat": "NEG-NOCHE",
+   "nombre": "DJ de discoteca",
+   "status": "on",
+   "tipo": "dj",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-NOCHE-24",
+   "cat": "NEG-NOCHE",
+   "nombre": "Servicio VIP",
+   "status": "on",
+   "tipo": "bar",
+   "rango": 1000,
+   "empareja": false
+  },
+  {
+   "id": "NEG-NOCHE-25",
+   "cat": "NEG-NOCHE",
+   "nombre": "Local para fiestas privadas",
+   "status": "on",
+   "tipo": "salon",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-PRO-01",
+   "cat": "NEG-PRO",
+   "nombre": "Abogado de inmigración",
+   "status": "on",
+   "tipo": "inm",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-PRO-02",
+   "cat": "NEG-PRO",
+   "nombre": "Ayuda con documentos de inmigración",
+   "status": "on",
+   "tipo": "inm",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-PRO-03",
+   "cat": "NEG-PRO",
+   "nombre": "Trámites de consulado y pasaporte",
+   "status": "on",
+   "tipo": "doc",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-PRO-04",
+   "cat": "NEG-PRO",
+   "nombre": "Abogado general",
+   "status": "on",
+   "tipo": "law",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-PRO-05",
+   "cat": "NEG-PRO",
+   "nombre": "Derecho familiar",
+   "status": "on",
+   "tipo": "fam",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-PRO-06",
+   "cat": "NEG-PRO",
+   "nombre": "Divorcio y custodia",
+   "status": "on",
+   "tipo": "fam",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-PRO-07",
+   "cat": "NEG-PRO",
+   "nombre": "Defensa penal",
+   "status": "on",
+   "tipo": "penal",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-PRO-08",
+   "cat": "NEG-PRO",
+   "nombre": "Multas de tránsito y DUI",
+   "status": "on",
+   "tipo": "penal",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-PRO-09",
+   "cat": "NEG-PRO",
+   "nombre": "Accidentes y lesiones",
+   "status": "on",
+   "tipo": "injury",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-PRO-10",
+   "cat": "NEG-PRO",
+   "nombre": "Compensación laboral",
+   "status": "on",
+   "tipo": "injury",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-PRO-11",
+   "cat": "NEG-PRO",
+   "nombre": "Bancarrota",
+   "status": "on",
+   "tipo": "law",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-PRO-12",
+   "cat": "NEG-PRO",
+   "nombre": "Abogado de bienes raíces",
+   "status": "on",
+   "tipo": "law",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-PRO-13",
+   "cat": "NEG-PRO",
+   "nombre": "Testamentos y sucesiones",
+   "status": "on",
+   "tipo": "fam",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-PRO-14",
+   "cat": "NEG-PRO",
+   "nombre": "Fianzas",
+   "status": "on",
+   "tipo": "penal",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-PRO-15",
+   "cat": "NEG-PRO",
+   "nombre": "Notario público",
+   "status": "on",
+   "tipo": "doc",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-PRO-16",
+   "cat": "NEG-PRO",
+   "nombre": "Apostilla y legalización",
+   "status": "on",
+   "tipo": "doc",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-PRO-17",
+   "cat": "NEG-PRO",
+   "nombre": "Traducción e interpretación",
+   "status": "on",
+   "tipo": "doc",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-PRO-18",
+   "cat": "NEG-PRO",
+   "nombre": "Traducción certificada",
+   "status": "on",
+   "tipo": "doc",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-PRO-19",
+   "cat": "NEG-PRO",
+   "nombre": "Contador",
+   "status": "on",
+   "tipo": "tax",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-PRO-20",
+   "cat": "NEG-PRO",
+   "nombre": "Preparación de impuestos",
+   "status": "on",
+   "tipo": "tax",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-PRO-21",
+   "cat": "NEG-PRO",
+   "nombre": "Solicitud de ITIN",
+   "status": "on",
+   "tipo": "tax",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-PRO-22",
+   "cat": "NEG-PRO",
+   "nombre": "Contabilidad y libros",
+   "status": "on",
+   "tipo": "tax",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-PRO-23",
+   "cat": "NEG-PRO",
+   "nombre": "Nómina",
+   "status": "on",
+   "tipo": "tax",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-PRO-24",
+   "cat": "NEG-PRO",
+   "nombre": "Formación de empresa y LLC",
+   "status": "on",
+   "tipo": "tax",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-PRO-25",
+   "cat": "NEG-PRO",
+   "nombre": "Licencias y permisos",
+   "status": "on",
+   "tipo": "biz",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-PRO-26",
+   "cat": "NEG-PRO",
+   "nombre": "Consultoría de negocios",
+   "status": "on",
+   "tipo": "biz",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-PRO-27",
+   "cat": "NEG-PRO",
+   "nombre": "Seguros de auto",
+   "status": "on",
+   "tipo": "seg",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-PRO-28",
+   "cat": "NEG-PRO",
+   "nombre": "Seguros de casa y renta",
+   "status": "on",
+   "tipo": "seg",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-PRO-29",
+   "cat": "NEG-PRO",
+   "nombre": "Seguros de vida y salud",
+   "status": "on",
+   "tipo": "seg",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-PRO-30",
+   "cat": "NEG-PRO",
+   "nombre": "Seguros comerciales",
+   "status": "on",
+   "tipo": "seg",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-PRO-31",
+   "cat": "NEG-PRO",
+   "nombre": "Envío de dinero y remesas",
+   "status": "on",
+   "tipo": "money",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-PRO-32",
+   "cat": "NEG-PRO",
+   "nombre": "Cambio de cheques",
+   "status": "on",
+   "tipo": "money",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-PRO-33",
+   "cat": "NEG-PRO",
+   "nombre": "Pago de servicios",
+   "status": "on",
+   "tipo": "money",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-PRO-34",
+   "cat": "NEG-PRO",
+   "nombre": "Asesor financiero",
+   "status": "on",
+   "tipo": "fin",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-PRO-35",
+   "cat": "NEG-PRO",
+   "nombre": "Reparación de crédito",
+   "status": "on",
+   "tipo": "fin",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-PRO-36",
+   "cat": "NEG-PRO",
+   "nombre": "Préstamos",
+   "status": "on",
+   "tipo": "fin",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-PRO-37",
+   "cat": "NEG-PRO",
+   "nombre": "Broker hipotecario",
+   "status": "on",
+   "tipo": "fin",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-PRO-38",
+   "cat": "NEG-PRO",
+   "nombre": "Diseño web",
+   "status": "on",
+   "tipo": "digital",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-PRO-39",
+   "cat": "NEG-PRO",
+   "nombre": "Diseño gráfico y logotipos",
+   "status": "on",
+   "tipo": "print",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-PRO-40",
+   "cat": "NEG-PRO",
+   "nombre": "Imprenta y rótulos",
+   "status": "on",
+   "tipo": "print",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-PRO-41",
+   "cat": "NEG-PRO",
+   "nombre": "Bordado y serigrafía",
+   "status": "on",
+   "tipo": "print",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-PRO-42",
+   "cat": "NEG-PRO",
+   "nombre": "Mercadeo y redes sociales",
+   "status": "on",
+   "tipo": "digital",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-PRO-43",
+   "cat": "NEG-PRO",
+   "nombre": "Fotografía comercial",
+   "status": "on",
+   "tipo": "digital",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-PRO-44",
+   "cat": "NEG-PRO",
+   "nombre": "Producción de video",
+   "status": "on",
+   "tipo": "digital",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-PRO-45",
+   "cat": "NEG-PRO",
+   "nombre": "Desarrollo de software y apps",
+   "status": "on",
+   "tipo": "digital",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-PRO-46",
+   "cat": "NEG-PRO",
+   "nombre": "Soporte técnico",
+   "status": "on",
+   "tipo": "repair",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-PRO-47",
+   "cat": "NEG-PRO",
+   "nombre": "Reparación de computadoras",
+   "status": "on",
+   "tipo": "repair",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-PRO-48",
+   "cat": "NEG-PRO",
+   "nombre": "Reparación de celulares",
+   "status": "on",
+   "tipo": "repair",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-PRO-49",
+   "cat": "NEG-PRO",
+   "nombre": "Agencia de empleo",
+   "status": "on",
+   "tipo": "biz",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-PRO-50",
+   "cat": "NEG-PRO",
+   "nombre": "Recursos humanos y cumplimiento",
+   "status": "on",
+   "tipo": "biz",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-PRO-51",
+   "cat": "NEG-PRO",
+   "nombre": "Seguridad privada",
+   "status": "on",
+   "tipo": "svc",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-PRO-52",
+   "cat": "NEG-PRO",
+   "nombre": "Investigador privado",
+   "status": "on",
+   "tipo": "svc",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-PRO-53",
+   "cat": "NEG-PRO",
+   "nombre": "Mensajería",
+   "status": "on",
+   "tipo": "svc",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-PRO-54",
+   "cat": "NEG-PRO",
+   "nombre": "Despacho de camiones",
+   "status": "on",
+   "tipo": "biz",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-PRO-55",
+   "cat": "NEG-PRO",
+   "nombre": "Cumplimiento CDL y DOT",
+   "status": "on",
+   "tipo": "biz",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-PRO-56",
+   "cat": "NEG-PRO",
+   "nombre": "Arquitectura",
+   "status": "on",
+   "tipo": "build",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-PRO-57",
+   "cat": "NEG-PRO",
+   "nombre": "Ingeniería",
+   "status": "on",
+   "tipo": "build",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-PRO-58",
+   "cat": "NEG-PRO",
+   "nombre": "Topografía",
+   "status": "on",
+   "tipo": "build",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-PRO-59",
+   "cat": "NEG-PRO",
+   "nombre": "Diseño de interiores",
+   "status": "on",
+   "tipo": "build",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-PRO-60",
+   "cat": "NEG-PRO",
+   "nombre": "Oficiante de bodas y eventos",
+   "status": "on",
+   "tipo": "ofic",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-TRANS-01",
+   "cat": "NEG-TRANS",
+   "nombre": "Viajes locales",
+   "status": "on",
+   "tipo": "taxi",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-TRANS-02",
+   "cat": "NEG-TRANS",
+   "nombre": "Traslado al aeropuerto",
+   "status": "on",
+   "tipo": "air",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-TRANS-03",
+   "cat": "NEG-TRANS",
+   "nombre": "Camioneta de larga distancia",
+   "status": "on",
+   "tipo": "van",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-TRANS-04",
+   "cat": "NEG-TRANS",
+   "nombre": "Shuttle entre ciudades",
+   "status": "on",
+   "tipo": "van",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-TRANS-05",
+   "cat": "NEG-TRANS",
+   "nombre": "Viajes entre estados",
+   "status": "on",
+   "tipo": "van",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-TRANS-06",
+   "cat": "NEG-TRANS",
+   "nombre": "Transporte de empleados",
+   "status": "on",
+   "tipo": "emp",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-TRANS-07",
+   "cat": "NEG-TRANS",
+   "nombre": "Transporte de trabajadores",
+   "status": "on",
+   "tipo": "emp",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-TRANS-08",
+   "cat": "NEG-TRANS",
+   "nombre": "Transporte escolar",
+   "status": "on",
+   "tipo": "escolar",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-TRANS-09",
+   "cat": "NEG-TRANS",
+   "nombre": "Traslados médicos y de adultos mayores",
+   "status": "on",
+   "tipo": "med",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-TRANS-10",
+   "cat": "NEG-TRANS",
+   "nombre": "Conductor designado",
+   "status": "on",
+   "tipo": "taxi",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-TRANS-11",
+   "cat": "NEG-TRANS",
+   "nombre": "Chofer privado",
+   "status": "on",
+   "tipo": "air",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-TRANS-12",
+   "cat": "NEG-TRANS",
+   "nombre": "Limosina y party bus",
+   "status": "on",
+   "tipo": "taxi",
+   "rango": 1000,
+   "empareja": false
+  },
+  {
+   "id": "NEG-TRANS-13",
+   "cat": "NEG-TRANS",
+   "nombre": "Repartidor y mensajería",
+   "status": "on",
+   "tipo": "courier",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-TRANS-14",
+   "cat": "NEG-TRANS",
+   "nombre": "Mensajería el mismo día",
+   "status": "on",
+   "tipo": "courier",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-TRANS-15",
+   "cat": "NEG-TRANS",
+   "nombre": "Repartidor de comida",
+   "status": "on",
+   "tipo": "courier",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-TRANS-16",
+   "cat": "NEG-TRANS",
+   "nombre": "Entrega de compras",
+   "status": "on",
+   "tipo": "courier",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-TRANS-17",
+   "cat": "NEG-TRANS",
+   "nombre": "Envíos a Latinoamérica",
+   "status": "on",
+   "tipo": "caja",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-TRANS-18",
+   "cat": "NEG-TRANS",
+   "nombre": "Carga y flete",
+   "status": "on",
+   "tipo": "mud",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-TRANS-19",
+   "cat": "NEG-TRANS",
+   "nombre": "Camión de caja y hotshot",
+   "status": "on",
+   "tipo": "cdl",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-TRANS-20",
+   "cat": "NEG-TRANS",
+   "nombre": "Tráiler y transporte CDL",
+   "status": "on",
+   "tipo": "cdl",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-TRANS-21",
+   "cat": "NEG-TRANS",
+   "nombre": "Traslado de maquinaria",
+   "status": "on",
+   "tipo": "cdl",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-TRANS-22",
+   "cat": "NEG-TRANS",
+   "nombre": "Traslado de vehículos",
+   "status": "on",
+   "tipo": "cdl",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-TRANS-23",
+   "cat": "NEG-TRANS",
+   "nombre": "Grúas",
+   "status": "on",
+   "tipo": "grua",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-TRANS-24",
+   "cat": "NEG-TRANS",
+   "nombre": "Camión de mudanza con chofer",
+   "status": "on",
+   "tipo": "mud",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-TRANS-25",
+   "cat": "NEG-TRANS",
+   "nombre": "Renta de autos",
+   "status": "on",
+   "tipo": "renta",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-TRANS-26",
+   "cat": "NEG-TRANS",
+   "nombre": "Renta de camionetas",
+   "status": "on",
+   "tipo": "renta",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-TRANS-27",
+   "cat": "NEG-TRANS",
+   "nombre": "Renta de remolques",
+   "status": "on",
+   "tipo": "renta",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-TRANS-28",
+   "cat": "NEG-TRANS",
+   "nombre": "Reparto en moto",
+   "status": "on",
+   "tipo": "courier",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-TRANS-29",
+   "cat": "NEG-TRANS",
+   "nombre": "Mensajería en bicicleta",
+   "status": "on",
+   "tipo": "courier",
+   "rango": 0,
+   "empareja": true
+  },
+  {
+   "id": "NEG-TRANS-30",
+   "cat": "NEG-TRANS",
+   "nombre": "Traslado de botes y casas rodantes",
+   "status": "on",
+   "tipo": "cdl",
+   "rango": 0,
+   "empareja": true
+  }
+ ],
+ "negocios": [
+  {
+   "cat": "NEG-DEALER",
+   "subs": [
+    "NEG-DEALER-01",
+    "NEG-DEALER-08",
+    "NEG-DEALER-38"
+   ],
+   "negocios": 1,
+   "tipo": "new"
+  },
+  {
+   "cat": "NEG-DEALER",
+   "subs": [
+    "NEG-DEALER-02",
+    "NEG-DEALER-06",
+    "NEG-DEALER-04"
+   ],
+   "negocios": 1,
+   "tipo": "lot"
+  },
+  {
+   "cat": "NEG-DEALER",
+   "subs": [
+    "NEG-DEALER-03",
+    "NEG-DEALER-12"
+   ],
+   "negocios": 1,
+   "tipo": "lot"
+  },
+  {
+   "cat": "NEG-DEALER",
+   "subs": [
+    "NEG-DEALER-04",
+    "NEG-DEALER-05"
+   ],
+   "negocios": 1,
+   "tipo": "bhph"
+  },
+  {
+   "cat": "NEG-DEALER",
+   "subs": [
+    "NEG-DEALER-07",
+    "NEG-DEALER-34",
+    "NEG-DEALER-35"
+   ],
+   "negocios": 1,
+   "tipo": "fin"
+  },
+  {
+   "cat": "NEG-DEALER",
+   "subs": [
+    "NEG-DEALER-09",
+    "NEG-DEALER-24",
+    "NEG-DEALER-29"
+   ],
+   "negocios": 1,
+   "tipo": "lux"
+  },
+  {
+   "cat": "NEG-DEALER",
+   "subs": [
+    "NEG-DEALER-10",
+    "NEG-DEALER-11",
+    "NEG-DEALER-33"
+   ],
+   "negocios": 1,
+   "tipo": "lot"
+  },
+  {
+   "cat": "NEG-DEALER",
+   "subs": [
+    "NEG-DEALER-13",
+    "NEG-DEALER-15",
+    "NEG-DEALER-14"
+   ],
+   "negocios": 1,
+   "tipo": "work"
+  },
+  {
+   "cat": "NEG-DEALER",
+   "subs": [
+    "NEG-DEALER-17",
+    "NEG-DEALER-16"
+   ],
+   "negocios": 1,
+   "tipo": "work"
+  },
+  {
+   "cat": "NEG-DEALER",
+   "subs": [
+    "NEG-DEALER-18",
+    "NEG-DEALER-19",
+    "NEG-DEALER-20"
+   ],
+   "negocios": 1,
+   "tipo": "moto"
+  },
+  {
+   "cat": "NEG-DEALER",
+   "subs": [
+    "NEG-DEALER-21",
+    "NEG-DEALER-22",
+    "NEG-DEALER-23"
+   ],
+   "negocios": 1,
+   "tipo": "rv"
+  },
+  {
+   "cat": "NEG-DEALER",
+   "subs": [
+    "NEG-DEALER-26",
+    "NEG-DEALER-27",
+    "NEG-DEALER-25"
+   ],
+   "negocios": 1,
+   "tipo": "mayor"
+  },
+  {
+   "cat": "NEG-DEALER",
+   "subs": [
+    "NEG-DEALER-31"
+   ],
+   "negocios": 1,
+   "tipo": "cash"
+  },
+  {
+   "cat": "NEG-DEALER",
+   "subs": [
+    "NEG-DEALER-32",
+    "NEG-DEALER-28",
+    "NEG-DEALER-30"
+   ],
+   "negocios": 1,
+   "tipo": "broker"
+  },
+  {
+   "cat": "NEG-DEALER",
+   "subs": [
+    "NEG-DEALER-36"
+   ],
+   "negocios": 1,
+   "tipo": "placas"
+  },
+  {
+   "cat": "NEG-DEALER",
+   "subs": [
+    "NEG-DEALER-37"
+   ],
+   "negocios": 1,
+   "tipo": "taller"
+  },
+  {
+   "cat": "NEG-DEALER",
+   "subs": [
+    "NEG-DEALER-39"
+   ],
+   "negocios": 1,
+   "tipo": "envio"
+  },
+  {
+   "cat": "NEG-DEPORTE",
+   "subs": [
+    "NEG-DEPORTE-01",
+    "NEG-DEPORTE-02",
+    "NEG-DEPORTE-03"
+   ],
+   "negocios": 1,
+   "tipo": "gym"
+  },
+  {
+   "cat": "NEG-DEPORTE",
+   "subs": [
+    "NEG-DEPORTE-05",
+    "NEG-DEPORTE-04"
+   ],
+   "negocios": 1,
+   "tipo": "clase"
+  },
+  {
+   "cat": "NEG-DEPORTE",
+   "subs": [
+    "NEG-DEPORTE-06",
+    "NEG-DEPORTE-04"
+   ],
+   "negocios": 1,
+   "tipo": "clase"
+  },
+  {
+   "cat": "NEG-DEPORTE",
+   "subs": [
+    "NEG-DEPORTE-07",
+    "NEG-DEPORTE-08"
+   ],
+   "negocios": 1,
+   "tipo": "gym"
+  },
+  {
+   "cat": "NEG-DEPORTE",
+   "subs": [
+    "NEG-DEPORTE-09",
+    "NEG-DEPORTE-10"
+   ],
+   "negocios": 1,
+   "tipo": "box"
+  },
+  {
+   "cat": "NEG-DEPORTE",
+   "subs": [
+    "NEG-DEPORTE-11",
+    "NEG-DEPORTE-12"
+   ],
+   "negocios": 1,
+   "tipo": "box"
+  },
+  {
+   "cat": "NEG-DEPORTE",
+   "subs": [
+    "NEG-DEPORTE-13",
+    "NEG-DEPORTE-15"
+   ],
+   "negocios": 1,
+   "tipo": "clase"
+  },
+  {
+   "cat": "NEG-DEPORTE",
+   "subs": [
+    "NEG-DEPORTE-14",
+    "NEG-DEPORTE-16",
+    "NEG-DEPORTE-15"
+   ],
+   "negocios": 1,
+   "tipo": "clase"
+  },
+  {
+   "cat": "NEG-DEPORTE",
+   "subs": [
+    "NEG-DEPORTE-17",
+    "NEG-DEPORTE-18",
+    "NEG-DEPORTE-19"
+   ],
+   "negocios": 1,
+   "tipo": "liga"
+  },
+  {
+   "cat": "NEG-DEPORTE",
+   "subs": [
+    "NEG-DEPORTE-20",
+    "NEG-DEPORTE-21",
+    "NEG-DEPORTE-23"
+   ],
+   "negocios": 1,
+   "tipo": "liga"
+  },
+  {
+   "cat": "NEG-DEPORTE",
+   "subs": [
+    "NEG-DEPORTE-22"
+   ],
+   "negocios": 1,
+   "tipo": "liga"
+  },
+  {
+   "cat": "NEG-DEPORTE",
+   "subs": [
+    "NEG-DEPORTE-24"
+   ],
+   "negocios": 1,
+   "tipo": "visita"
+  },
+  {
+   "cat": "NEG-DEPORTE",
+   "subs": [
+    "NEG-DEPORTE-25",
+    "NEG-DEPORTE-26"
+   ],
+   "negocios": 1,
+   "tipo": "visita"
+  },
+  {
+   "cat": "NEG-DEPORTE",
+   "subs": [
+    "NEG-DEPORTE-27"
+   ],
+   "negocios": 1,
+   "tipo": "alberca"
+  },
+  {
+   "cat": "NEG-DEPORTE",
+   "subs": [
+    "NEG-DEPORTE-28"
+   ],
+   "negocios": 1,
+   "tipo": "club"
+  },
+  {
+   "cat": "NEG-DEPORTE",
+   "subs": [
+    "NEG-DEPORTE-29",
+    "NEG-DEPORTE-30"
+   ],
+   "negocios": 1,
+   "tipo": "club"
+  },
+  {
+   "cat": "NEG-DEPORTE",
+   "subs": [
+    "NEG-DEPORTE-31",
+    "NEG-DEPORTE-32"
+   ],
+   "negocios": 1,
+   "tipo": "tiro"
+  },
+  {
+   "cat": "NEG-DEPORTE",
+   "subs": [
+    "NEG-DEPORTE-33",
+    "NEG-DEPORTE-34"
+   ],
+   "negocios": 1,
+   "tipo": "visita"
+  },
+  {
+   "cat": "NEG-DEPORTE",
+   "subs": [
+    "NEG-DEPORTE-36",
+    "NEG-DEPORTE-35"
+   ],
+   "negocios": 1,
+   "tipo": "visita"
+  },
+  {
+   "cat": "NEG-DEPORTE",
+   "subs": [
+    "NEG-DEPORTE-37"
+   ],
+   "negocios": 1,
+   "tipo": "visita"
+  },
+  {
+   "cat": "NEG-EDU",
+   "subs": [
+    "NEG-EDU-01",
+    "NEG-EDU-03",
+    "NEG-EDU-04"
+   ],
+   "negocios": 1,
+   "tipo": "curso"
+  },
+  {
+   "cat": "NEG-EDU",
+   "subs": [
+    "NEG-EDU-05",
+    "NEG-EDU-06",
+    "NEG-EDU-02"
+   ],
+   "negocios": 1,
+   "tipo": "curso"
+  },
+  {
+   "cat": "NEG-EDU",
+   "subs": [
+    "NEG-EDU-07",
+    "NEG-EDU-09",
+    "NEG-EDU-08"
+   ],
+   "negocios": 1,
+   "tipo": "tutor"
+  },
+  {
+   "cat": "NEG-EDU",
+   "subs": [
+    "NEG-EDU-10",
+    "NEG-EDU-11",
+    "NEG-EDU-12"
+   ],
+   "negocios": 1,
+   "tipo": "curso"
+  },
+  {
+   "cat": "NEG-EDU",
+   "subs": [
+    "NEG-EDU-14",
+    "NEG-EDU-15",
+    "NEG-EDU-18"
+   ],
+   "negocios": 1,
+   "tipo": "curso"
+  },
+  {
+   "cat": "NEG-EDU",
+   "subs": [
+    "NEG-EDU-16",
+    "NEG-EDU-17"
+   ],
+   "negocios": 1,
+   "tipo": "curso"
+  },
+  {
+   "cat": "NEG-EDU",
+   "subs": [
+    "NEG-EDU-20",
+    "NEG-EDU-30"
+   ],
+   "negocios": 1,
+   "tipo": "curso"
+  },
+  {
+   "cat": "NEG-EDU",
+   "subs": [
+    "NEG-EDU-21",
+    "NEG-EDU-22"
+   ],
+   "negocios": 1,
+   "tipo": "curso"
+  },
+  {
+   "cat": "NEG-EDU",
+   "subs": [
+    "NEG-EDU-22"
+   ],
+   "negocios": 1,
+   "tipo": "curso"
+  },
+  {
+   "cat": "NEG-EDU",
+   "subs": [
+    "NEG-EDU-23",
+    "NEG-EDU-25"
+   ],
+   "negocios": 1,
+   "tipo": "curso"
+  },
+  {
+   "cat": "NEG-EDU",
+   "subs": [
+    "NEG-EDU-24",
+    "NEG-EDU-27"
+   ],
+   "negocios": 1,
+   "tipo": "curso"
+  },
+  {
+   "cat": "NEG-EDU",
+   "subs": [
+    "NEG-EDU-26",
+    "NEG-EDU-27"
+   ],
+   "negocios": 1,
+   "tipo": "curso"
+  },
+  {
+   "cat": "NEG-EDU",
+   "subs": [
+    "NEG-EDU-28",
+    "NEG-EDU-29",
+    "NEG-EDU-31"
+   ],
+   "negocios": 1,
+   "tipo": "curso"
+  },
+  {
+   "cat": "NEG-EDU",
+   "subs": [
+    "NEG-EDU-32"
+   ],
+   "negocios": 1,
+   "tipo": "curso"
+  },
+  {
+   "cat": "NEG-EDU",
+   "subs": [
+    "NEG-EDU-34",
+    "NEG-EDU-35",
+    "NEG-EDU-33"
+   ],
+   "negocios": 1,
+   "tipo": "curso"
+  },
+  {
+   "cat": "NEG-EDU",
+   "subs": [
+    "NEG-EDU-36",
+    "NEG-EDU-37"
+   ],
+   "negocios": 1,
+   "tipo": "curso"
+  },
+  {
+   "cat": "NEG-EDU",
+   "subs": [
+    "NEG-EDU-39",
+    "NEG-EDU-19",
+    "NEG-EDU-38",
+    "NEG-EDU-13"
+   ],
+   "negocios": 1,
+   "tipo": "curso"
+  },
+  {
+   "cat": "NEG-EDU",
+   "subs": [
+    "NEG-EDU-40"
+   ],
+   "negocios": 1,
+   "tipo": "arte"
+  },
+  {
+   "cat": "NEG-EDU",
+   "subs": [
+    "NEG-EDU-41",
+    "NEG-EDU-42"
+   ],
+   "negocios": 1,
+   "tipo": "arte"
+  },
+  {
+   "cat": "NEG-EDU",
+   "subs": [
+    "NEG-EDU-43",
+    "NEG-EDU-45",
+    "NEG-EDU-46"
+   ],
+   "negocios": 1,
+   "tipo": "arte"
+  },
+  {
+   "cat": "NEG-EDU",
+   "subs": [
+    "NEG-EDU-44"
+   ],
+   "negocios": 1,
+   "tipo": "arte"
+  },
+  {
+   "cat": "NEG-EDU",
+   "subs": [
+    "NEG-EDU-47",
+    "NEG-EDU-48"
+   ],
+   "negocios": 1,
+   "tipo": "coach"
+  },
+  {
+   "cat": "NEG-FE",
+   "subs": [
+    "NEG-FE-01",
+    "NEG-FE-02",
+    "NEG-FE-21"
+   ],
+   "negocios": 1,
+   "tipo": "misa"
+  },
+  {
+   "cat": "NEG-FE",
+   "subs": [
+    "NEG-FE-03",
+    "NEG-FE-15",
+    "NEG-FE-18"
+   ],
+   "negocios": 1,
+   "tipo": "culto"
+  },
+  {
+   "cat": "NEG-FE",
+   "subs": [
+    "NEG-FE-04",
+    "NEG-FE-19"
+   ],
+   "negocios": 1,
+   "tipo": "culto"
+  },
+  {
+   "cat": "NEG-FE",
+   "subs": [
+    "NEG-FE-05"
+   ],
+   "negocios": 1,
+   "tipo": "culto"
+  },
+  {
+   "cat": "NEG-FE",
+   "subs": [
+    "NEG-FE-06",
+    "NEG-FE-16",
+    "NEG-FE-17",
+    "NEG-FE-20"
+   ],
+   "negocios": 1,
+   "tipo": "culto"
+  },
+  {
+   "cat": "NEG-FE",
+   "subs": [
+    "NEG-FE-07"
+   ],
+   "negocios": 1,
+   "tipo": "culto"
+  },
+  {
+   "cat": "NEG-FE",
+   "subs": [
+    "NEG-FE-08",
+    "NEG-FE-14",
+    "NEG-FE-28",
+    "NEG-FE-27"
+   ],
+   "negocios": 1,
+   "tipo": "culto"
+  },
+  {
+   "cat": "NEG-FE",
+   "subs": [
+    "NEG-FE-09"
+   ],
+   "negocios": 1,
+   "tipo": "culto"
+  },
+  {
+   "cat": "NEG-FE",
+   "subs": [
+    "NEG-FE-10"
+   ],
+   "negocios": 1,
+   "tipo": "culto"
+  },
+  {
+   "cat": "NEG-FE",
+   "subs": [
+    "NEG-FE-11"
+   ],
+   "negocios": 1,
+   "tipo": "misa"
+  },
+  {
+   "cat": "NEG-FE",
+   "subs": [
+    "NEG-FE-12"
+   ],
+   "negocios": 1,
+   "tipo": "culto"
+  },
+  {
+   "cat": "NEG-FE",
+   "subs": [
+    "NEG-FE-13"
+   ],
+   "negocios": 1,
+   "tipo": "culto"
+  },
+  {
+   "cat": "NEG-FE",
+   "subs": [
+    "NEG-FE-24",
+    "NEG-FE-25",
+    "NEG-FE-23",
+    "NEG-FE-22"
+   ],
+   "negocios": 1,
+   "tipo": "sacr"
+  },
+  {
+   "cat": "NEG-FE",
+   "subs": [
+    "NEG-FE-26"
+   ],
+   "negocios": 1,
+   "tipo": "consejo"
+  },
+  {
+   "cat": "NEG-FE",
+   "subs": [
+    "NEG-FE-30",
+    "NEG-FE-32",
+    "NEG-FE-33"
+   ],
+   "negocios": 1,
+   "tipo": "fun"
+  },
+  {
+   "cat": "NEG-FE",
+   "subs": [
+    "NEG-FE-31",
+    "NEG-FE-29",
+    "NEG-FE-33"
+   ],
+   "negocios": 1,
+   "tipo": "fun"
+  },
+  {
+   "cat": "NEG-FE",
+   "subs": [
+    "NEG-FE-35",
+    "NEG-FE-34"
+   ],
+   "negocios": 1,
+   "tipo": "oracion"
+  },
+  {
+   "cat": "NEG-FE",
+   "subs": [
+    "NEG-FE-36",
+    "NEG-FE-37",
+    "NEG-FE-38"
+   ],
+   "negocios": 1,
+   "tipo": "ayuda"
+  },
+  {
+   "cat": "NEG-FE",
+   "subs": [
+    "NEG-FE-39",
+    "NEG-FE-40",
+    "NEG-FE-41"
+   ],
+   "negocios": 1,
+   "tipo": "ayuda"
+  },
+  {
+   "cat": "NEG-INMUEBLE",
+   "subs": [
+    "NEG-INMUEBLE-01",
+    "NEG-INMUEBLE-03",
+    "NEG-INMUEBLE-04",
+    "NEG-INMUEBLE-06"
+   ],
+   "negocios": 1,
+   "tipo": "venta"
+  },
+  {
+   "cat": "NEG-INMUEBLE",
+   "subs": [
+    "NEG-INMUEBLE-02",
+    "NEG-INMUEBLE-05",
+    "NEG-INMUEBLE-21"
+   ],
+   "negocios": 1,
+   "tipo": "venta"
+  },
+  {
+   "cat": "NEG-INMUEBLE",
+   "subs": [
+    "NEG-INMUEBLE-07",
+    "NEG-INMUEBLE-09",
+    "NEG-INMUEBLE-10"
+   ],
+   "negocios": 1,
+   "tipo": "venta"
+  },
+  {
+   "cat": "NEG-INMUEBLE",
+   "subs": [
+    "NEG-INMUEBLE-11",
+    "NEG-INMUEBLE-12"
+   ],
+   "negocios": 1,
+   "tipo": "venta"
+  },
+  {
+   "cat": "NEG-INMUEBLE",
+   "subs": [
+    "NEG-INMUEBLE-14",
+    "NEG-INMUEBLE-15",
+    "NEG-INMUEBLE-28"
+   ],
+   "negocios": 1,
+   "tipo": "rent"
+  },
+  {
+   "cat": "NEG-INMUEBLE",
+   "subs": [
+    "NEG-INMUEBLE-16",
+    "NEG-INMUEBLE-17"
+   ],
+   "negocios": 1,
+   "tipo": "cuarto"
+  },
+  {
+   "cat": "NEG-INMUEBLE",
+   "subs": [
+    "NEG-INMUEBLE-18",
+    "NEG-INMUEBLE-32"
+   ],
+   "negocios": 1,
+   "tipo": "rent"
+  },
+  {
+   "cat": "NEG-INMUEBLE",
+   "subs": [
+    "NEG-INMUEBLE-19",
+    "NEG-INMUEBLE-20"
+   ],
+   "negocios": 1,
+   "tipo": "rent"
+  },
+  {
+   "cat": "NEG-INMUEBLE",
+   "subs": [
+    "NEG-INMUEBLE-22",
+    "NEG-INMUEBLE-23",
+    "NEG-INMUEBLE-24"
+   ],
+   "negocios": 1,
+   "tipo": "hipo"
+  },
+  {
+   "cat": "NEG-INMUEBLE",
+   "subs": [
+    "NEG-INMUEBLE-26",
+    "NEG-INMUEBLE-25",
+    "NEG-INMUEBLE-27"
+   ],
+   "negocios": 1,
+   "tipo": "serv"
+  },
+  {
+   "cat": "NEG-INMUEBLE",
+   "subs": [
+    "NEG-INMUEBLE-29",
+    "NEG-INMUEBLE-35"
+   ],
+   "negocios": 1,
+   "tipo": "serv"
+  },
+  {
+   "cat": "NEG-INMUEBLE",
+   "subs": [
+    "NEG-INMUEBLE-30",
+    "NEG-INMUEBLE-31"
+   ],
+   "negocios": 1,
+   "tipo": "derechos"
+  },
+  {
+   "cat": "NEG-INMUEBLE",
+   "subs": [
+    "NEG-INMUEBLE-33",
+    "NEG-INMUEBLE-34",
+    "NEG-INMUEBLE-08",
+    "NEG-INMUEBLE-45"
+   ],
+   "negocios": 1,
+   "tipo": "serv"
+  },
+  {
+   "cat": "NEG-INMUEBLE",
+   "subs": [
+    "NEG-INMUEBLE-36",
+    "NEG-INMUEBLE-37"
+   ],
+   "negocios": 1,
+   "tipo": "serv"
+  },
+  {
+   "cat": "NEG-INMUEBLE",
+   "subs": [
+    "NEG-INMUEBLE-39",
+    "NEG-INMUEBLE-38"
+   ],
+   "negocios": 1,
+   "tipo": "comercial"
+  },
+  {
+   "cat": "NEG-INMUEBLE",
+   "subs": [
+    "NEG-INMUEBLE-40",
+    "NEG-INMUEBLE-41",
+    "NEG-INMUEBLE-42",
+    "NEG-INMUEBLE-13"
+   ],
+   "negocios": 1,
+   "tipo": "comercial"
+  },
+  {
+   "cat": "NEG-INMUEBLE",
+   "subs": [
+    "NEG-INMUEBLE-43",
+    "NEG-INMUEBLE-44"
+   ],
+   "negocios": 1,
+   "tipo": "alm"
+  },
+  {
+   "cat": "NEG-NINOS",
+   "subs": [
+    "NEG-NINOS-01",
+    "NEG-NINOS-03",
+    "NEG-NINOS-04"
+   ],
+   "negocios": 1,
+   "tipo": "guard"
+  },
+  {
+   "cat": "NEG-NINOS",
+   "subs": [
+    "NEG-NINOS-02",
+    "NEG-NINOS-08"
+   ],
+   "negocios": 1,
+   "tipo": "casa"
+  },
+  {
+   "cat": "NEG-NINOS",
+   "subs": [
+    "NEG-NINOS-05",
+    "NEG-NINOS-33",
+    "NEG-NINOS-34"
+   ],
+   "negocios": 1,
+   "tipo": "guard"
+  },
+  {
+   "cat": "NEG-NINOS",
+   "subs": [
+    "NEG-NINOS-06"
+   ],
+   "negocios": 1,
+   "tipo": "ninera"
+  },
+  {
+   "cat": "NEG-NINOS",
+   "subs": [
+    "NEG-NINOS-07"
+   ],
+   "negocios": 1,
+   "tipo": "ninera"
+  },
+  {
+   "cat": "NEG-NINOS",
+   "subs": [
+    "NEG-NINOS-09",
+    "NEG-NINOS-12",
+    "NEG-NINOS-13"
+   ],
+   "negocios": 1,
+   "tipo": "after"
+  },
+  {
+   "cat": "NEG-NINOS",
+   "subs": [
+    "NEG-NINOS-10",
+    "NEG-NINOS-11"
+   ],
+   "negocios": 1,
+   "tipo": "camp"
+  },
+  {
+   "cat": "NEG-NINOS",
+   "subs": [
+    "NEG-NINOS-14"
+   ],
+   "negocios": 1,
+   "tipo": "svc"
+  },
+  {
+   "cat": "NEG-NINOS",
+   "subs": [
+    "NEG-NINOS-16"
+   ],
+   "negocios": 1,
+   "tipo": "clase"
+  },
+  {
+   "cat": "NEG-NINOS",
+   "subs": [
+    "NEG-NINOS-17",
+    "NEG-NINOS-18"
+   ],
+   "negocios": 1,
+   "tipo": "clase"
+  },
+  {
+   "cat": "NEG-NINOS",
+   "subs": [
+    "NEG-NINOS-19",
+    "NEG-NINOS-15"
+   ],
+   "negocios": 1,
+   "tipo": "clase"
+  },
+  {
+   "cat": "NEG-NINOS",
+   "subs": [
+    "NEG-NINOS-20"
+   ],
+   "negocios": 1,
+   "tipo": "clase"
+  },
+  {
+   "cat": "NEG-NINOS",
+   "subs": [
+    "NEG-NINOS-21"
+   ],
+   "negocios": 1,
+   "tipo": "clase"
+  },
+  {
+   "cat": "NEG-NINOS",
+   "subs": [
+    "NEG-NINOS-22",
+    "NEG-NINOS-23"
+   ],
+   "negocios": 1,
+   "tipo": "clase"
+  },
+  {
+   "cat": "NEG-NINOS",
+   "subs": [
+    "NEG-NINOS-24",
+    "NEG-NINOS-25"
+   ],
+   "negocios": 1,
+   "tipo": "juego"
+  },
+  {
+   "cat": "NEG-NINOS",
+   "subs": [
+    "NEG-NINOS-26"
+   ],
+   "negocios": 1,
+   "tipo": "fiesta"
+  },
+  {
+   "cat": "NEG-NINOS",
+   "subs": [
+    "NEG-NINOS-27",
+    "NEG-NINOS-28"
+   ],
+   "negocios": 1,
+   "tipo": "terapia"
+  },
+  {
+   "cat": "NEG-NINOS",
+   "subs": [
+    "NEG-NINOS-30",
+    "NEG-NINOS-29"
+   ],
+   "negocios": 1,
+   "tipo": "familia"
+  },
+  {
+   "cat": "NEG-NINOS",
+   "subs": [
+    "NEG-NINOS-31"
+   ],
+   "negocios": 1,
+   "tipo": "svc"
+  },
+  {
+   "cat": "NEG-NINOS",
+   "subs": [
+    "NEG-NINOS-32"
+   ],
+   "negocios": 1,
+   "tipo": "svc"
+  },
+  {
+   "cat": "NEG-NINOS",
+   "subs": [
+    "NEG-NINOS-35"
+   ],
+   "negocios": 1,
+   "tipo": "familia"
+  },
+  {
+   "cat": "NEG-NOCHE",
+   "subs": [
+    "NEG-NOCHE-01"
+   ],
+   "negocios": 1,
+   "tipo": "bar"
+  },
+  {
+   "cat": "NEG-NOCHE",
+   "subs": [
+    "NEG-NOCHE-02",
+    "NEG-NOCHE-01"
+   ],
+   "negocios": 1,
+   "tipo": "sport"
+  },
+  {
+   "cat": "NEG-NOCHE",
+   "subs": [
+    "NEG-NOCHE-03",
+    "NEG-NOCHE-07"
+   ],
+   "negocios": 2,
+   "tipo": "banda"
+  },
+  {
+   "cat": "NEG-NOCHE",
+   "subs": [
+    "NEG-NOCHE-04",
+    "NEG-NOCHE-17",
+    "NEG-NOCHE-12"
+   ],
+   "negocios": 1,
+   "tipo": "lounge"
+  },
+  {
+   "cat": "NEG-NOCHE",
+   "subs": [
+    "NEG-NOCHE-05",
+    "NEG-NOCHE-06",
+    "NEG-NOCHE-18",
+    "NEG-NOCHE-24"
+   ],
+   "negocios": 1,
+   "tipo": "club"
+  },
+  {
+   "cat": "NEG-NOCHE",
+   "subs": [
+    "NEG-NOCHE-05",
+    "NEG-NOCHE-21"
+   ],
+   "negocios": 1,
+   "tipo": "club"
+  },
+  {
+   "cat": "NEG-NOCHE",
+   "subs": [
+    "NEG-NOCHE-06",
+    "NEG-NOCHE-09"
+   ],
+   "negocios": 1,
+   "tipo": "salsa"
+  },
+  {
+   "cat": "NEG-NOCHE",
+   "subs": [
+    "NEG-NOCHE-08",
+    "NEG-NOCHE-05",
+    "NEG-NOCHE-21"
+   ],
+   "negocios": 1,
+   "tipo": "urbano"
+  },
+  {
+   "cat": "NEG-NOCHE",
+   "subs": [
+    "NEG-NOCHE-11",
+    "NEG-NOCHE-01"
+   ],
+   "negocios": 1,
+   "tipo": "karaoke"
+  },
+  {
+   "cat": "NEG-NOCHE",
+   "subs": [
+    "NEG-NOCHE-12",
+    "NEG-NOCHE-04"
+   ],
+   "negocios": 1,
+   "tipo": "lounge"
+  },
+  {
+   "cat": "NEG-NOCHE",
+   "subs": [
+    "NEG-NOCHE-13",
+    "NEG-NOCHE-14"
+   ],
+   "negocios": 1,
+   "tipo": "billar"
+  },
+  {
+   "cat": "NEG-NOCHE",
+   "subs": [
+    "NEG-NOCHE-14",
+    "NEG-NOCHE-01"
+   ],
+   "negocios": 1,
+   "tipo": "billar"
+  },
+  {
+   "cat": "NEG-NOCHE",
+   "subs": [
+    "NEG-NOCHE-15",
+    "NEG-NOCHE-18"
+   ],
+   "negocios": 1,
+   "tipo": "cerve"
+  },
+  {
+   "cat": "NEG-NOCHE",
+   "subs": [
+    "NEG-NOCHE-16"
+   ],
+   "negocios": 1,
+   "tipo": "lounge"
+  },
+  {
+   "cat": "NEG-NOCHE",
+   "subs": [
+    "NEG-NOCHE-18",
+    "NEG-NOCHE-17",
+    "NEG-NOCHE-16"
+   ],
+   "negocios": 1,
+   "tipo": "lounge"
+  },
+  {
+   "cat": "NEG-NOCHE",
+   "subs": [
+    "NEG-NOCHE-19",
+    "NEG-NOCHE-10"
+   ],
+   "negocios": 1,
+   "tipo": "show"
+  },
+  {
+   "cat": "NEG-NOCHE",
+   "subs": [
+    "NEG-NOCHE-22",
+    "NEG-NOCHE-20"
+   ],
+   "negocios": 2,
+   "tipo": "promo"
+  },
+  {
+   "cat": "NEG-NOCHE",
+   "subs": [
+    "NEG-NOCHE-23"
+   ],
+   "negocios": 1,
+   "tipo": "dj"
+  },
+  {
+   "cat": "NEG-NOCHE",
+   "subs": [
+    "NEG-NOCHE-23",
+    "NEG-NOCHE-20"
+   ],
+   "negocios": 1,
+   "tipo": "dj"
+  },
+  {
+   "cat": "NEG-NOCHE",
+   "subs": [
+    "NEG-NOCHE-25"
+   ],
+   "negocios": 2,
+   "tipo": "salon"
+  },
+  {
+   "cat": "NEG-PRO",
+   "subs": [
+    "NEG-PRO-01",
+    "NEG-PRO-02",
+    "NEG-PRO-06"
+   ],
+   "negocios": 1,
+   "tipo": "inm"
+  },
+  {
+   "cat": "NEG-PRO",
+   "subs": [
+    "NEG-PRO-02",
+    "NEG-PRO-03",
+    "NEG-PRO-17"
+   ],
+   "negocios": 1,
+   "tipo": "inm"
+  },
+  {
+   "cat": "NEG-PRO",
+   "subs": [
+    "NEG-PRO-05",
+    "NEG-PRO-06",
+    "NEG-PRO-13"
+   ],
+   "negocios": 1,
+   "tipo": "fam"
+  },
+  {
+   "cat": "NEG-PRO",
+   "subs": [
+    "NEG-PRO-07",
+    "NEG-PRO-08",
+    "NEG-PRO-14"
+   ],
+   "negocios": 1,
+   "tipo": "penal"
+  },
+  {
+   "cat": "NEG-PRO",
+   "subs": [
+    "NEG-PRO-09",
+    "NEG-PRO-10",
+    "NEG-PRO-04"
+   ],
+   "negocios": 1,
+   "tipo": "injury"
+  },
+  {
+   "cat": "NEG-PRO",
+   "subs": [
+    "NEG-PRO-11",
+    "NEG-PRO-12"
+   ],
+   "negocios": 1,
+   "tipo": "law"
+  },
+  {
+   "cat": "NEG-PRO",
+   "subs": [
+    "NEG-PRO-14"
+   ],
+   "negocios": 1,
+   "tipo": "penal"
+  },
+  {
+   "cat": "NEG-PRO",
+   "subs": [
+    "NEG-PRO-15",
+    "NEG-PRO-18",
+    "NEG-PRO-03",
+    "NEG-PRO-31",
+    "NEG-PRO-33"
+   ],
+   "negocios": 1,
+   "tipo": "doc"
+  },
+  {
+   "cat": "NEG-PRO",
+   "subs": [
+    "NEG-PRO-15",
+    "NEG-PRO-25"
+   ],
+   "negocios": 1,
+   "tipo": "doc"
+  },
+  {
+   "cat": "NEG-PRO",
+   "subs": [
+    "NEG-PRO-18",
+    "NEG-PRO-17",
+    "NEG-PRO-16"
+   ],
+   "negocios": 1,
+   "tipo": "doc"
+  },
+  {
+   "cat": "NEG-PRO",
+   "subs": [
+    "NEG-PRO-19",
+    "NEG-PRO-24",
+    "NEG-PRO-23",
+    "NEG-PRO-22"
+   ],
+   "negocios": 1,
+   "tipo": "tax"
+  },
+  {
+   "cat": "NEG-PRO",
+   "subs": [
+    "NEG-PRO-20",
+    "NEG-PRO-21",
+    "NEG-PRO-22",
+    "NEG-PRO-23"
+   ],
+   "negocios": 1,
+   "tipo": "tax"
+  },
+  {
+   "cat": "NEG-PRO",
+   "subs": [
+    "NEG-PRO-26"
+   ],
+   "negocios": 1,
+   "tipo": "biz"
+  },
+  {
+   "cat": "NEG-PRO",
+   "subs": [
+    "NEG-PRO-27",
+    "NEG-PRO-28",
+    "NEG-PRO-29",
+    "NEG-PRO-30"
+   ],
+   "negocios": 1,
+   "tipo": "seg"
+  },
+  {
+   "cat": "NEG-PRO",
+   "subs": [
+    "NEG-PRO-31",
+    "NEG-PRO-32",
+    "NEG-PRO-33"
+   ],
+   "negocios": 1,
+   "tipo": "money"
+  },
+  {
+   "cat": "NEG-PRO",
+   "subs": [
+    "NEG-PRO-35",
+    "NEG-PRO-34"
+   ],
+   "negocios": 1,
+   "tipo": "fin"
+  },
+  {
+   "cat": "NEG-PRO",
+   "subs": [
+    "NEG-PRO-37",
+    "NEG-PRO-36"
+   ],
+   "negocios": 1,
+   "tipo": "fin"
+  },
+  {
+   "cat": "NEG-PRO",
+   "subs": [
+    "NEG-PRO-38",
+    "NEG-PRO-42",
+    "NEG-PRO-39"
+   ],
+   "negocios": 1,
+   "tipo": "digital"
+  },
+  {
+   "cat": "NEG-PRO",
+   "subs": [
+    "NEG-PRO-40",
+    "NEG-PRO-39",
+    "NEG-PRO-41"
+   ],
+   "negocios": 1,
+   "tipo": "print"
+  },
+  {
+   "cat": "NEG-PRO",
+   "subs": [
+    "NEG-PRO-43",
+    "NEG-PRO-44"
+   ],
+   "negocios": 1,
+   "tipo": "digital"
+  },
+  {
+   "cat": "NEG-PRO",
+   "subs": [
+    "NEG-PRO-45",
+    "NEG-PRO-38"
+   ],
+   "negocios": 1,
+   "tipo": "digital"
+  },
+  {
+   "cat": "NEG-PRO",
+   "subs": [
+    "NEG-PRO-48",
+    "NEG-PRO-47",
+    "NEG-PRO-46"
+   ],
+   "negocios": 1,
+   "tipo": "repair"
+  },
+  {
+   "cat": "NEG-PRO",
+   "subs": [
+    "NEG-PRO-49",
+    "NEG-PRO-50"
+   ],
+   "negocios": 1,
+   "tipo": "biz"
+  },
+  {
+   "cat": "NEG-PRO",
+   "subs": [
+    "NEG-PRO-51",
+    "NEG-PRO-52"
+   ],
+   "negocios": 1,
+   "tipo": "svc"
+  },
+  {
+   "cat": "NEG-PRO",
+   "subs": [
+    "NEG-PRO-53"
+   ],
+   "negocios": 1,
+   "tipo": "svc"
+  },
+  {
+   "cat": "NEG-PRO",
+   "subs": [
+    "NEG-PRO-54",
+    "NEG-PRO-55"
+   ],
+   "negocios": 1,
+   "tipo": "biz"
+  },
+  {
+   "cat": "NEG-PRO",
+   "subs": [
+    "NEG-PRO-56",
+    "NEG-PRO-57",
+    "NEG-PRO-58"
+   ],
+   "negocios": 1,
+   "tipo": "build"
+  },
+  {
+   "cat": "NEG-PRO",
+   "subs": [
+    "NEG-PRO-59"
+   ],
+   "negocios": 1,
+   "tipo": "build"
+  },
+  {
+   "cat": "NEG-PRO",
+   "subs": [
+    "NEG-PRO-60"
+   ],
+   "negocios": 1,
+   "tipo": "ofic"
+  },
+  {
+   "cat": "NEG-TRANS",
+   "subs": [
+    "NEG-TRANS-01",
+    "NEG-TRANS-10"
+   ],
+   "negocios": 1,
+   "tipo": "taxi"
+  },
+  {
+   "cat": "NEG-TRANS",
+   "subs": [
+    "NEG-TRANS-02",
+    "NEG-TRANS-11"
+   ],
+   "negocios": 1,
+   "tipo": "air"
+  },
+  {
+   "cat": "NEG-TRANS",
+   "subs": [
+    "NEG-TRANS-03",
+    "NEG-TRANS-05",
+    "NEG-TRANS-04"
+   ],
+   "negocios": 1,
+   "tipo": "van"
+  },
+  {
+   "cat": "NEG-TRANS",
+   "subs": [
+    "NEG-TRANS-04"
+   ],
+   "negocios": 1,
+   "tipo": "van"
+  },
+  {
+   "cat": "NEG-TRANS",
+   "subs": [
+    "NEG-TRANS-06"
+   ],
+   "negocios": 1,
+   "tipo": "emp"
+  },
+  {
+   "cat": "NEG-TRANS",
+   "subs": [
+    "NEG-TRANS-08",
+    "NEG-TRANS-07"
+   ],
+   "negocios": 1,
+   "tipo": "escolar"
+  },
+  {
+   "cat": "NEG-TRANS",
+   "subs": [
+    "NEG-TRANS-09"
+   ],
+   "negocios": 1,
+   "tipo": "med"
+  },
+  {
+   "cat": "NEG-TRANS",
+   "subs": [
+    "NEG-TRANS-13"
+   ],
+   "negocios": 1,
+   "tipo": "courier"
+  },
+  {
+   "cat": "NEG-TRANS",
+   "subs": [
+    "NEG-TRANS-14",
+    "NEG-TRANS-16"
+   ],
+   "negocios": 1,
+   "tipo": "courier"
+  },
+  {
+   "cat": "NEG-TRANS",
+   "subs": [
+    "NEG-TRANS-15",
+    "NEG-TRANS-28",
+    "NEG-TRANS-29"
+   ],
+   "negocios": 1,
+   "tipo": "courier"
+  },
+  {
+   "cat": "NEG-TRANS",
+   "subs": [
+    "NEG-TRANS-17",
+    "NEG-TRANS-13"
+   ],
+   "negocios": 1,
+   "tipo": "caja"
+  },
+  {
+   "cat": "NEG-TRANS",
+   "subs": [
+    "NEG-TRANS-18",
+    "NEG-TRANS-13"
+   ],
+   "negocios": 1,
+   "tipo": "mud"
+  },
+  {
+   "cat": "NEG-TRANS",
+   "subs": [
+    "NEG-TRANS-19",
+    "NEG-TRANS-20",
+    "NEG-TRANS-21",
+    "NEG-TRANS-22",
+    "NEG-TRANS-30"
+   ],
+   "negocios": 1,
+   "tipo": "cdl"
+  },
+  {
+   "cat": "NEG-TRANS",
+   "subs": [
+    "NEG-TRANS-23"
+   ],
+   "negocios": 1,
+   "tipo": "grua"
+  },
+  {
+   "cat": "NEG-TRANS",
+   "subs": [
+    "NEG-TRANS-24",
+    "NEG-TRANS-18"
+   ],
+   "negocios": 1,
+   "tipo": "mud"
+  },
+  {
+   "cat": "NEG-TRANS",
+   "subs": [
+    "NEG-TRANS-25"
+   ],
+   "negocios": 1,
+   "tipo": "renta"
+  },
+  {
+   "cat": "NEG-TRANS",
+   "subs": [
+    "NEG-TRANS-26",
+    "NEG-TRANS-27"
+   ],
+   "negocios": 1,
+   "tipo": "renta"
+  }
+ ]
+}

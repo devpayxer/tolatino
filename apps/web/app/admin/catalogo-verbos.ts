@@ -7,6 +7,18 @@ export const VERBO_SUB = (E2: EF): Record<string, string> => ({
   "catalogo.sub.fusionar": E2("fusionó la subcategoría", "merged the subcategory"), "catalogo.sub.separar": E2("separó la subcategoría", "split the subcategory"),
   "catalogo.sub.perfil": E2("cambió la experiencia de la subcategoría", "changed the subcategory experience"), "catalogo.sub.perfil_crear": E2("creó la experiencia de la subcategoría", "created the subcategory experience"),
   "catalogo.sub.plantilla_agregar": E2("agregó un servicio sugerido", "added a suggested service"), "catalogo.sub.plantilla_editar": E2("editó un servicio sugerido", "edited a suggested service"),
+  "catalogo.sub.plantilla_control": E2("cambió el control de un servicio sugerido", "changed a suggested service’s control"),
+  "catalogo.sub.control": E2("cambió el permiso que pide la subcategoría", "changed the permit the subcategory needs"),
+  "catalogo.permiso.regla_agregar": E2("agregó una regla de permiso", "added a permit rule"), "catalogo.permiso.regla_encender": E2("encendió una regla de permiso", "turned on a permit rule"), "catalogo.permiso.regla_apagar": E2("apagó una regla de permiso", "turned off a permit rule"),
   "catalogo.sub.plantilla_apagar": E2("apagó un servicio sugerido", "turned off a suggested service"), "catalogo.sub.plantilla_encender": E2("encendió un servicio sugerido", "turned on a suggested service"),
   "catalogo.sub.plantilla_orden": E2("cambió el orden de un servicio", "changed a service’s order"),
+  // CA-4 · La experiencia de la categoría, sus familias y sus tipos de negocio.
+  "catalogo.sub.tipo": E2("cambió el tipo de negocio de la subcategoría", "changed the subcategory’s business type"),
+  "catalogo.cat.experiencia_encender": E2("encendió la experiencia por subcategoría", "turned on the per-subcategory experience"),
+  "catalogo.cat.experiencia_apagar": E2("apagó la experiencia por subcategoría", "turned off the per-subcategory experience"),
+  "catalogo.familia.agregar": E2("agregó una familia", "added a family"), "catalogo.familia.nombre": E2("cambió el nombre de una familia", "renamed a family"),
+  "catalogo.familia.orden": E2("cambió el orden de una familia", "changed a family’s order"), "catalogo.familia.apagar": E2("apagó una familia", "turned off a family"),
+  "catalogo.familia.encender": E2("encendió una familia", "turned on a family"), "catalogo.tipo.nombre": E2("cambió el nombre de un tipo de negocio", "renamed a business type"),
+  "catalogo.tipo.orden": E2("cambió el orden de un tipo de negocio", "changed a business type’s order"), "catalogo.tipo.apagar": E2("apagó un tipo de negocio", "turned off a business type"),
+  "catalogo.tipo.encender": E2("encendió un tipo de negocio", "turned on a business type"),
 });

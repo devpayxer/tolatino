@@ -1,7 +1,7 @@
 # Pedir cita en un taller o un servicio del hogar · Booking for auto shops and home services
 
 _Pantallas: la ficha › **Servicios** (hoja del servicio, **Tu vehículo**, **Tu casa**) y el Booking (`/n/{negocio}/visita`: APP-NEG-AUTO-BOOKING y
-APP-NEG-HOGAR-BOOKING). Versión: 6 nov 2026. Audiencia: vecino. Tema: citas._
+APP-NEG-HOGAR-BOOKING). Versión: 22 dic 2026. Audiencia: vecino. Tema: citas._
 
 ## Qué hace
 - **Tu vehículo (Auto):** marca, modelo, año, millaje y tipo (carro, SUV o pickup, van, moto, camión o diésel). Se guarda
@@ -11,7 +11,7 @@ APP-NEG-HOGAR-BOOKING). Versión: 6 nov 2026. Audiencia: vecino. Tema: citas._
   cuartos, baños, año (aviso de plomo en casas de antes de 1978), mascotas, calefacción, calentador y cómo entrar. La ficha
   te dice si **llegan hasta tu casa** (millas) y si trabajan con inquilinos.
 - **La hoja del servicio:** precio, qué incluye y qué no, tu vehículo o tu casa, las opciones, «¿esperas o lo dejas?»,
-  extras y el depósito si el negocio lo pide. La grúa y las emergencias tienen su propio pedido (ver `emergencia-24-7.md`) y los planes
+  extras y el depósito si el negocio lo pide. Si el servicio se cobra **por llanta**, **por sensor** o **por eje**, también te pregunta cuántas (ver **La cantidad**). La grúa y las emergencias tienen su propio pedido (ver `emergencia-24-7.md`) y los planes
   se empiezan desde su hoja (ver `planes-del-hogar.md`); «solo sin cita» te lleva a Cómo llegar.
 - **El Booking (3 pasos):**
   - Auto: **Tu carro** (luces encendidas, qué le pasa, fotos) → **Día y hora** → **Revisa y envía** (cómo se cobra:
@@ -20,6 +20,16 @@ APP-NEG-HOGAR-BOOKING). Versión: 6 nov 2026. Audiencia: vecino. Tema: citas._
     entrar → **Revisa y envía** (si alquilas, «Tengo el permiso de mi landlord» es obligatorio).
   - Es una solicitud: el negocio confirma (o confirma al instante si lo tiene encendido). El depósito se retiene al
     enviar y se cobra cuando el negocio confirma (se descuenta del total); si no confirman, se libera.
+
+- **La cantidad:** en un servicio por llanta, por sensor o por eje sale **¿CUÁNTAS LLANTAS?** (o **¿CUÁNTOS SENSORES?**, o **¿CUÁNTOS EJES?**) con un selector de uno en uno
+  (**Uno menos** y **Uno más**). Parte de 4 en llantas y sensores y de 1 en ejes; el tope es 6 llantas, 6 sensores o 3 ejes. Debajo ves la cuenta, por
+  ejemplo «4 × $25 = $100». El total es (precio + opciones) × cantidad; los extras se suman una sola vez. El depósito, si lo hay, se calcula sobre ese
+  total. Si la visita es de garantía (sin cargo), es una sola unidad y no sale el selector. La cantidad queda en la cita: en **Revisa y envía**
+  («CANTIDAD»), en la cita que ves después («4 llantas»), en el panel del negocio y en las Transacciones del Super Admin.
+- **¿Cuánto mide? (Hogar, por medida):** si el servicio se cobra por pie², por cuarto o por salida de aire, escribes la medida y ves la cuenta. Si el negocio tiene un mínimo y tu
+  medida da menos, pagas el mínimo y la cuenta lo dice. Si no la sabes, toca **No sé la medida**: reservas con el mínimo y el negocio mide y te manda el precio antes de seguir.
+- **¿Cuántas horas? (Hogar, por hora):** eliges las horas con **Uno menos** y **Uno más**, desde el mínimo del negocio hasta 10. Ves la cuenta y tu visita aparta ese tiempo.
+- En los dos es un estimado: lo final se aprueba en tu casa.
 
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
@@ -30,13 +40,23 @@ APP-NEG-HOGAR-BOOKING). Versión: 6 nov 2026. Audiencia: vecino. Tema: citas._
 | Eres inquilino y el negocio solo trabaja con dueños | No deja seguir. |
 | Alguien tomó la hora mientras enviabas | «Esa hora ya no está libre»: vuelves a elegir. |
 | Tarjeta rechazada | No se crea la cita ni se cobra nada. |
-| Trabajo de Hogar de más de $1,000 | El depósito nunca pasa de un tercio del precio. |
+| Aún no tienes tarjeta y piden depósito | La fila dice «Agregar tarjeta» y el botón de abajo dice **Agregar tarjeta** (no queda apagado): te abre la hoja para agregarla. Con tarjetas guardadas dice **Elegir tarjeta**. Al elegirla vuelve a su rótulo de siempre. |
+| Revisas y envías con depósito (el negocio confirma a mano) | En la barra de abajo el rótulo dice **HOY SE RETIENE**: el depósito se aparta de tu tarjeta al enviar y se cobra cuando el negocio confirma. Si confirma al instante, dice **HOY PAGAS**. |
+| La ley del estado pone un máximo al depósito de un trabajo de Hogar | Solo se retiene hasta ese máximo; ves el monto antes de reservar. |
 | Tienes 3 solicitudes esperando | No deja enviar otra hasta que contesten. |
+| Quieres más del tope de la cantidad | El selector se detiene en el tope (6 llantas, 6 sensores o 3 ejes). |
+| Tu medida pasa del tope (20,000 pie², 20 cuartos o 60 salidas) o el total pasa de $20,000 | No se reserva así: pide un presupuesto. |
+| El negocio cambió el precio mientras reservabas | No se envía ni se retiene nada: «El precio cambió», y ves el nuevo. |
+| Tu depósito es mayor que lo que apruebas al final | Lo que sobre vuelve a tu tarjeta al cerrar la cita (ver `tu-cita.md`). |
 
 ## Preguntas frecuentes
 **¿Me cobran el precio completo al reservar?** No: hoy solo el depósito (si lo pide); lo demás al terminar.
-**¿Quién ve mi dirección?** Solo el negocio de tu visita.
+**¿Quién ve mi dirección?** Solo el negocio de tu visita, y solo mientras está confirmada. Antes de confirmar ve la zona y las millas; cuando la visita
+termina o se cancela, ya no la ve.
+**¿Y lo que escribí para entrar?** Lo ve ese negocio con la visita confirmada, y solo si elegiste que no vas a estar. Se borra de la cita unos 30 días
+después de que termina.
 **¿Puedo tener varios carros o casas?** Sí, hasta 10; eliges cuál usar en la hoja.
+**¿Cuántas llantas puedo pedir?** Hasta 6 (sensores, hasta 6; ejes, hasta 3).
 
 ## English
 
@@ -48,7 +68,7 @@ APP-NEG-HOGAR-BOOKING). Versión: 6 nov 2026. Audiencia: vecino. Tema: citas._
   (lead warning for homes built before 1978), pets, heating, water heater and how to get in. The listing tells you whether they **reach your home** (miles)
   and whether they work with renters.
 - **The service sheet:** price, what is included and what is not, your vehicle or your home, the options, «Wait or drop off?», extras and the deposit if the
-  business asks for one. Towing and emergencies have their own request (see `emergencia-24-7.md`) and plans are started from their sheet (see
+  business asks for one. If the service is charged **per tire**, **per sensor** or **per axle**, it also asks how many (see **The quantity**). Towing and emergencies have their own request (see `emergencia-24-7.md`) and plans are started from their sheet (see
   `planes-del-hogar.md`); «Walk-in only» takes you to Directions.
 - **The Booking (3 steps):**
   - Auto: **Your car** (warning lights on, what is wrong, photos) → **Day and time** → **Review and send** (how it is charged: today the deposit or nothing,
@@ -57,6 +77,16 @@ APP-NEG-HOGAR-BOOKING). Versión: 6 nov 2026. Audiencia: vecino. Tema: citas._
     send** (if you rent, «I have my landlord's permission» is required).
   - It is a request: the business confirms (or confirms instantly if it has that on). The deposit is held when you send and charged when the business confirms
     (it is deducted from the total); if they do not confirm, it is released.
+
+- **The quantity:** on a per-tire, per-sensor or per-axle service, **HOW MANY TIRES?** (or **HOW MANY SENSORS?**, or **HOW MANY AXLES?**) shows with a one-by-one selector (**One less**
+  and **One more**). It starts at 4 for tires and sensors and at 1 for axles; the limit is 6 tires, 6 sensors or 3 axles. Below it you see the math, for
+  example «4 × $25 = $100». The total is (price + options) × quantity; extras are added once. The deposit, if there is one, is worked out on that total.
+  If the visit is a warranty visit (no charge), it is a single unit and the selector does not show. The quantity stays on the appointment: in **Review and
+  send** («QUANTITY»), in the appointment you see afterwards («4 tires»), in the business dashboard and in the Super Admin Transactions.
+- **How big is it? (Home, by size):** if the service is charged per square foot, per room or per air vent, you type the size and see the math. If the business has a minimum and your size
+  comes to less, you pay the minimum and the math says so. If you do not know it, tap **I don't know**: you book with the minimum, and the business measures and sends you the price before going on.
+- **How many hours? (Home, by the hour):** you choose the hours with **One less** and **One more**, from the business's minimum up to 10. You see the math and your visit holds that time.
+- Both are an estimate: you approve the final price at home.
 
 ### What happens in each case
 | Case | What happens |
@@ -67,10 +97,20 @@ APP-NEG-HOGAR-BOOKING). Versión: 6 nov 2026. Audiencia: vecino. Tema: citas._
 | You are a renter and the business only works with owners | It does not let you continue. |
 | Someone took the time while you were sending | «That time is no longer free»: you choose again. |
 | Card declined | The appointment is not created and nothing is charged. |
-| Home job over $1,000 | The deposit never goes over a third of the price. |
+| You have no card yet and a deposit is asked | The row says «Add a card» and the button below says **Add card** (it is not greyed out): it opens the sheet to add one. With saved cards it says **Choose card**. Once chosen it goes back to its usual label. |
+| You review and send with a deposit (the business confirms by hand) | The bottom bar says **HELD TODAY**: the deposit is held on your card when you send and charged when the business confirms. If it confirms instantly, it says **TODAY YOU PAY**. |
+| State law caps the deposit on a home job | Only up to that maximum is held; you see the amount before booking. |
 | You have 3 requests waiting | It does not let you send another until they reply. |
+| You want more than the quantity limit | The selector stops at the limit (6 tires, 6 sensors or 3 axles). |
+| Your size is over the limit (20,000 sq ft, 20 rooms or 60 vents) or the total is over $20,000 | It cannot be booked like this: ask for a quote. |
+| The business changed the price while you were booking | Nothing is sent or held: «The price changed», and you see the new one. |
+| Your deposit is more than what you approve in the end | What is left goes back to your card when the booking closes (see `tu-cita.md`). |
 
 ### FAQ
 **Do they charge me the full price when I book?** No: today only the deposit (if it asks for one); the rest when it is done.
-**Who sees my address?** Only the business of your visit.
+**Who sees my address?** Only the business of your visit, and only while it is confirmed. Before confirming it sees the area and the miles; when the visit
+ends or is canceled, it no longer sees it.
+**And what I wrote about getting in?** That business sees it once the visit is confirmed, and only if you chose that you will not be there. It is deleted
+from the appointment about 30 days after it ends.
 **Can I have several cars or homes?** Yes, up to 10; you choose which one to use on the sheet.
+**How many tires can I ask for?** Up to 6 (sensors, up to 6; axles, up to 3).

@@ -1,5 +1,6 @@
 import "server-only";
 import { db } from "./db";
+import { TIPO_SQL } from "./tipo-negocio";
 import type { Bi } from "./inscripciones-comun";
 import {
   PROP, cuotaTexto, kindInmDe, lineaInm, mudarteTexto, sinPropiedades, soloZona, usd,
@@ -7,6 +8,7 @@ import {
 } from "./inmuebles-comun";
 import type { SelloPub } from "./fe-publico";
 import { dosIdiomas } from "@/lib/dos-idiomas";
+import { CONTROL_OK } from "./visible-publico";
 
 /* La ficha de Bienes Raíces (Fase 4 · 4id · fase4-iglesias-inmuebles-autos.md §1c, §3, §4id; neg-inm-kind.js faq L38–53, metaOf L84–88,
    btnOf L90, tabL L91, post L94–142). Ver una propiedad es gratis; «Para mudarte» y la cuota ESTIMADA los calculó el servidor al guardar
@@ -34,12 +36,12 @@ export type InmPublica = {
 export const TOPE_PROPS_FICHA = 20;
 
 export async function inmPublica(negocio: string): Promise<InmPublica | null> {
-  const b = (await db().query<{ id: string; name: string; phone: string | null; foto: string | null; radio: number | null; ciudad: string; subs: string[]; fv: string[]; ca: Record<string, any> | null; hoy: string; plan: string;
+  const b = (await db().query<{ id: string; name: string; phone: string | null; foto: string | null; radio: number | null; ciudad: string; subs: string[]; tipo: string | null; fv: string[]; ca: Record<string, any> | null; hoy: string; plan: string;
     off: Record<string, unknown> | null; ov: string | null; itin: boolean | null; s8: boolean | null; pets: boolean | null; down: number | null; pre: number | null; soft: boolean | null; com: boolean | null;
     libre: string | null; util: boolean | null; mueb: boolean | null }>(
     `select b.id, b.name, b.phone, b.service_radius_mi as radio, ci.name as ciudad, b.filter_values as fv, b.category_attrs as ca, b.modules_off as off,
             (select m.url from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible' order by m.sort limit 1) as foto,
-            coalesce((select array_agg(sc.name->>'es' order by array_position(b.subcategory_ids, sc.id)) from subcategorias_vivas sc where sc.id = any(b.subcategory_ids)), '{}') as subs,
+            ${TIPO_SQL()} as tipo, coalesce((select array_agg(sc.name->>'es' order by array_position(b.subcategory_ids, sc.id)) from subcategorias_vivas sc where sc.id = any(b.subcategory_ids)), '{}') as subs,
             (now() at time zone ci.timezone)::date::text as hoy, coalesce((select st.plan from business_stats_cache st where st.business_id = b.id), 'free') as plan,
             s.kind_override as ov, s.itin, s.s8, s.pets, s.min_down_pct::float as down, s.prequal_days as pre, s.soft_pull as soft, s.buyer_no_commission as com,
             s.free_from::text as libre, s.util, s.furnished as mueb
@@ -49,17 +51,17 @@ export async function inmPublica(negocio: string): Promise<InmPublica | null> {
   const [P, S, I, L] = await Promise.all([
     // Solo lo que se ve: disponibles o apartadas, a la venta y sin ocultar por el equipo; la zona es el código postal.
     db().query<PropPub>(
-      `select i.id::text, pl.kind, i.svc_kind as deal, i.name, coalesce(i.descr, '{"es":"","en":""}'::jsonb) as desc, i.photos as fotos, pl.beds, pl.baths::float as baths, pl.sqft,
+      `select i.id::text, pl.kind, i.svc_kind as deal, i.name, ('{"es":"","en":""}'::jsonb || coalesce(i.descr, '{}')) as desc, i.photos as fotos, pl.beds, pl.baths::float as baths, pl.sqft,
               pl.rent_cents as rent, pl.price_cents as price, pl.deposit_cents as dep, pl.app_fee_cents as "appFee", pl.fees, pl.move_in_cents as "moveIn", pl.est_payment_cents as cuota,
               pl.est_down_pct::float as "downPct", pl.available_on::text as disponible, pl.furnished, pl.pets, pl.s8, pl.ssn_required as "ssnReq", pl.utilities, pl.parking, pl.laundry,
               pl.papers, pl.lease, pl.zip, not pl.addr_public as "soloZona", pl.status
          from property_listings pl join items i on i.id = pl.item_id
-        where pl.business_id = $1 and pl.status in ('available', 'pending') and i.removed_at is null and i.status = 'live' and i.sell
+        where pl.business_id = $1 and pl.status in ('available', 'pending') and i.removed_at is null and i.status = 'live' and i.sell and ${CONTROL_OK("i")}
         order by (pl.status = 'available') desc, i.sort, i.id limit ${TOPE_PROPS_FICHA}`, [negocio]),
     db().query<{ id: string; name: Bi }>(`select id::text, name from item_sections where business_id = $1 and module = 'svc' and removed_at is null order by sort, item_sections.id`, [negocio]),
     (b.off ?? {}).svc ? Promise.resolve({ rows: [] as SvcInmPub[] }) : db().query<SvcInmPub>(
-      `select i.id::text, i.section_id::text as sec, i.name, coalesce(i.descr, '{"es":"","en":""}'::jsonb) as desc, i.price_cents as cents, coalesce(i.svc_attrs->'no', '[]'::jsonb) as no, i.photos[1] as foto
-         from items i where i.business_id = $1 and i.module = 'svc' and i.removed_at is null and i.sell and i.status = 'live' and not i.is_extra
+      `select i.id::text, i.section_id::text as sec, i.name, ('{"es":"","en":""}'::jsonb || coalesce(i.descr, '{}')) as desc, i.price_cents as cents, coalesce(i.svc_attrs->'no', '[]'::jsonb) as no, i.photos[1] as foto
+         from items i where i.business_id = $1 and i.module = 'svc' and i.removed_at is null and i.sell and i.status = 'live' and not i.is_extra and ${CONTROL_OK("i")}
           and coalesce(i.svc_kind, '') not in ('renta', 'venta', 'auto') order by i.sort, i.id`, [negocio]),
     db().query<SelloPub>(
       `select l.kind, k.title as titulo, l.number as numero, k.number_label as etiqueta from licenses l join license_kinds k on k.key = l.kind
@@ -71,7 +73,7 @@ export async function inmPublica(negocio: string): Promise<InmPublica | null> {
   const usados = new Set(I.rows.map((x) => x.sec));
   return {
     negocio: { id: b.id, nombre: b.name, telefono: b.phone, foto: b.foto, radio: b.radio, ciudad: b.ciudad },
-    kind: kindInmDe(b.subs, b.ov), subs: b.subs, linea: lineaInm(kindInmDe(b.subs, b.ov), b.subs), pro: b.plan === "pro", hoy: b.hoy, esp: fv.includes("esp"),
+    kind: kindInmDe(b.tipo, b.ov), subs: b.subs, linea: lineaInm(kindInmDe(b.tipo, b.ov), b.subs), pro: b.plan === "pro", hoy: b.hoy, esp: fv.includes("esp"),
     props, secciones: S.rows.filter((x) => usados.has(x.id)), servicios: I.rows,
     // Sin fila todavía: lo que dice hoy la página o lo que se dijo en Publica tu negocio (como herramientaInm).
     itin: b.itin ?? (fv.includes("itin") || onb.tool?.itin === true), s8: b.s8 ?? (fv.includes("s8") || acc.includes("s8")), pets: b.pets ?? (fv.includes("mascotas") || onb.tool?.pets === true),

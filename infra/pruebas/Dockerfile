@@ -20,6 +20,7 @@ WORKDIR /repo
 
 FROM base AS deps
 COPY package.json pnpm-workspace.yaml pnpm-lock.yaml .npmrc ./
+COPY patches patches/
 COPY apps/web/package.json apps/web/
 COPY packages/ui/package.json packages/ui/
 RUN --mount=type=cache,id=tolatino-pnpm,target=/pnpm/store,sharing=locked \

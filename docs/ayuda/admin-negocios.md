@@ -144,7 +144,8 @@ La pestaña **Operación** del Negocio 360° dice cómo trabaja el negocio con l
 acepta de lo que le piden, en cuántos minutos responde (promedio) y cuántas se cancelaron o no se dieron; en 30 días, sus vistas, los
 contactos (toques en su ficha: Llamar, WhatsApp, Cómo llegar…), pedidos o citas y la conversión; las vistas de los últimos 7 días; lo que
 tocan en su ficha y, si es Free, cuántos pedidos o citas en línea le quedan este mes. Abajo, sus operaciones de 90 días por tipo (Pedidos,
-Citas, Mesas, Boletos, Apartados), de 8 en 8; tocar una abre Transacciones con su número. Solo la ve quien ve Transacciones (como Dinero).
+Citas, Mesas, Boletos, Apartados), de 8 en 8; tocar una abre Transacciones con su número. Una cita terminada
+dice su total final y, si el negocio lo marcó, cómo le pagaron en persona («según el negocio»): es un dato suyo, no un cobro de To'Latino. Solo la ve quien ve Transacciones (como Dinero).
 
 ## Cancelaciones del negocio (12 dic, BX)
 Cuando un negocio cancela un pedido que **ya había aceptado** (desde su panel, con un motivo de la lista), el cliente recibe todo su dinero de
@@ -164,6 +165,42 @@ cerrar, cierre temporal), ni su ficha, sus fotos, lo que vende o publica, su sel
 pedir que se fusione (tampoco con otro negocio tuyo como pareja de «Posibles duplicados»), que cambie de categoría o de dueño, ni el mensaje al dueño.
 Quien solo sale en la página del negocio (sin panel) no cuenta; si To'Latino te quitó el acceso al panel, sigue contando (lo vuelve a dar el mismo
 Super Admin). Una invitación a su equipo que todavía no aceptaste no cuenta (aún no está ligada a tu cuenta): en cuanto la aceptas, cuenta. Tampoco ocultas ni restauras desde aquí una reseña o un comentario que escribiste tú en otro negocio.
+
+## Negocio suspendido o que se fue: qué deja de hacer y qué termina
+Cuenta para un negocio **suspendido**, cerrado del todo, fusionado o que se quedó sin dueño porque su único dueño pidió borrar la cuenta. Una página oculta, en
+borrador o cerrada por unos días no cuenta: no recibe nada nuevo, pero lo que ya estaba en curso sigue cobrando.
+
+| Deja de hacer | Termina como siempre |
+|---|---|
+| Cobrar cuotas de un plan de pagos (las fechas se corren, sin atraso; si el cliente cancela, sin cargo) | Las operaciones ya aceptadas: se entregan, cambian de hora, se cancelan y se devuelven |
+| Cobrar el mes de un plan del hogar (queda en pausa y sigue solo si el negocio vuelve) | La visita del plan que ya estaba pagada |
+| Renovar el Pro (pasa a Free) y los patrocinios; comprar un patrocinio | La renta que la persona ya recogió, con su depósito |
+| Que se aprueben arreglos o más dinero sobre algo en curso | La puerta de un evento con entradas ya dadas |
+| Entregar una renta que nadie recogió (al tocar «La recogió» se cancela sin cobro) | Un cobro que ya iba en camino |
+
+Al negocio nunca se le dice por qué su cliente ya no está, ni al cliente por qué el negocio no recibe. Al negocio le sale: «Tu página no está recibiendo nada
+nuevo. Termina lo que ya aceptaste; si tienes dudas, escríbele a Soporte.» Suspender no cancela por sí solo lo que está pendiente.
+
+**Lo que recibe el cliente.** En la siguiente pasada del barrido, cada persona con algo vivo recibe **un** aviso por negocio (no uno por pedido), sin el motivo, y ve una franja
+en la página de cada cosa. Lo que esperaba respuesta (solicitud, pre-estimado) dice «Ya no está disponible» y ofrece buscar otro. La renta que nadie recogió se cierra sola, sin
+cobro. Si reactivas el negocio antes de esa pasada, el aviso no sale; después, la franja se quita sola. Nada de esto cancela, cobra ni devuelve. Quien tiene
+algo vivo con él abre su página y ve lo suyo; para los demás no existe. Si se va porque su dueño pidió borrar la cuenta, los demás la siguen viendo
+hasta que se borra. En Doctores y en las inscripciones reservadas el aviso es neutro: no dice el nombre. Una mesa o un viaje que ya pasó y nadie marcó no cuenta.
+
+**Licencias desde el 360° › Lo que vende.** Marcarla **Vencida** o **retirarla** le avisa al negocio, igual que desde Colas › Licencias. Tu nota interna no va en el aviso.
+
+Si un cliente cancela un plan del hogar y su visita pagada ya pasó sin que nadie la marcara como hecha, el equipo recibe una alerta de devolución atascada y decide.
+
+### El interruptor «operaciones.partes_vivas» (Sistema › Interruptores)
+- **Qué gobierna:** solo que no nazcan ni se acepten operaciones nuevas (pedidos, citas, reservas, compras) de un negocio que no recibe o de una cuenta en borrado.
+  Viene **apagado** y se enciende cuando todas las pantallas sepan decirlo.
+- **Lo que rige siempre, también apagado:** dejar de cobrar a favor de quien se fue (cuotas, planes, Pro, patrocinios y lo demás de la tabla) y no empezar lo que
+  no es una operación (decir «Voy», comprar un patrocinio).
+- **Vuelta atrás:** antes de volver a una versión anterior, primero se apaga. Apagarlo no deshace lo ya hecho (un Pro que pasó a Free, un plan en pausa).
+
+### Cuenta borrada con algo en curso
+A los 90 días de pedido el borrado (se cambia en Configuración › Retención, de 30 a 180) los datos salen aunque quede algo sin terminar, y los Admins reciben
+«Cuenta borrada con algo en curso» con cuántas operaciones quedaban.
 
 ## English
 
@@ -309,7 +346,8 @@ The **Operations** tab of the Business 360° shows how the business handles what
 of what is requested it accepts, in how many minutes it replies (average) and how many were cancelled or did not happen; in 30 days, its views,
 contacts (taps on its page: Call, WhatsApp, Directions…), orders or bookings and the conversion; views for the last 7 days; what people tap on its
 page and, if it is Free, how many online orders or bookings it has left this month. Below, its operations from the last 90 days by type (Orders,
-Bookings, Tables, Tickets, Holds), 8 at a time; tapping one opens Transactions with its number. Only people who can see Transactions see it
+Bookings, Tables, Tickets, Holds), 8 at a time; tapping one opens Transactions with its number. A finished booking
+  shows its final total and, if the business marked it, how it was paid in person (“according to the business”): that is their note, not a To'Latino charge. Only people who can see Transactions see it
 (like Money).
 
 ### Business cancellations (Dec 12, BX)
@@ -330,3 +368,39 @@ photos, what it sells or posts, badge or licenses, plan, payouts, events or El C
 «Possible duplicates» pair), change its category or owner, nor the message to the owner. Someone who only shows on the business page (no dashboard)
 doesn't count; if To'Latino removed your dashboard access, it still counts. An invitation to its team you haven't accepted yet doesn't count (it isn't
 tied to your account yet): once you accept it, it counts. You also can't hide or restore here a review or comment you wrote.
+
+### A suspended or departed business: what it stops doing and what it finishes
+Applies to a business that is **suspended**, closed for good, merged, or left without an owner because its only owner asked to delete the account. A page that is
+hidden, in draft or closed for a few days does not count: it takes nothing new, but what was already in progress keeps being charged.
+
+| Stops | Finishes as usual |
+|---|---|
+| Charging layaway installments (dates move, no late mark; if the customer cancels, no fee) | Operations already accepted: delivered, rescheduled, cancelled and refunded |
+| Charging the month of a home plan (paused; continues by itself if the business comes back) | The plan visit already paid |
+| Renewing Pro (moves to Free) and sponsorships; buying a sponsorship | A rental already picked up, with its deposit |
+| Approval of extra work or more money on something in progress | The door of an event with tickets already issued |
+| Handing over a rental nobody picked up (tapping "Picked up" cancels it, no charge) | A charge already on its way |
+
+The business is never told why its customer is gone, nor the customer why the business takes nothing. The business sees: "Your page is not taking anything new.
+Finish what you already accepted; if you have questions, contact Support." Suspending does not by itself cancel what is pending.
+
+**What the customer gets.** On the next sweep, each person with something live gets **one** notice per business (not one per order), without the reason, and sees a strip on the page
+of each thing. What was waiting for a reply (request, pre-estimate) says "No longer available" and offers to find another. A rental nobody picked up closes by itself, with no charge.
+If you reactivate the business before that sweep, the notice does not go out; after it, the strip goes away by itself. None of this cancels, charges or refunds. Someone with
+something live with it opens its page and sees what is theirs; for everyone else it does not exist. If it leaves because its owner asked to delete the account, others keep seeing the page
+until it is deleted. For Doctors and private enrollments the notice is neutral: it does not say the name. A table or a trip that already passed and nobody marked does not count.
+
+**Licenses from the 360° › What it sells.** Marking one **Expired** or **withdrawing** it notifies the business, same as from Queues › Licenses. Your internal note is not in the notice.
+
+If a customer cancels a home plan and its paid visit already passed with nobody marking it done, the team gets a stuck-refund alert and decides.
+
+#### The "operaciones.partes_vivas" switch (System › Switches)
+- **What it governs:** only that no new operations (orders, appointments, reservations, purchases) are created or accepted for a business that takes nothing or an
+  account being deleted. It ships **off** and is turned on when every screen can say so.
+- **What applies always, even when off:** no more charging in favor of whoever left (installments, plans, Pro, sponsorships and the rest of the table) and not
+  starting what is not an operation (tapping "Going", buying a sponsorship).
+- **Rolling back:** turn it off first, before going back to an earlier version. Turning it off does not undo what was done (a Pro moved to Free, a paused plan).
+
+#### Deleted account with something in progress
+90 days after the deletion request (editable in Settings › Retention, 30 to 180) the data goes even if something is unfinished, and the Admins get "Deleted
+account with something in progress" with how many operations were left.

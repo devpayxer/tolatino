@@ -1,5 +1,6 @@
 import "server-only";
 import { db } from "./db";
+import { TIPO_SQL } from "./tipo-negocio";
 import type { Bi } from "./inscripciones-comun";
 import {
   BODY, conInventario, kindAutosDe, lineaAutos, pctBp, usd,
@@ -8,6 +9,7 @@ import {
 import type { SelloPub } from "./fe-publico";
 import { retirosDe, type Retiro } from "./retiros";
 import { dosIdiomas } from "@/lib/dos-idiomas";
+import { CONTROL_OK } from "./visible-publico";
 
 /* La ficha de Venta de Autos (Fase 4 · 4id · fase4-iglesias-inmuebles-autos.md §1c, §3 «Precio en la puerta», §4id; neg-dealer-kind.js
    faq L39–63, metaOf L101–104, btnOf L106, tabL L107, post L110–160).
@@ -35,11 +37,11 @@ type FilaC = Omit<CarroPub, "puerta" | "est" | "bhph"> & { price: number; taxBp:
   ed: number | null; ea: number | null; em: number | null; ep: number | null; et: number | null; bd: number | null; bw: number | null; bk: number | null; bt: number | null; ba: number | null };
 
 export async function autosPublica(negocio: string): Promise<AutosPublica | null> {
-  const b = (await db().query<{ id: string; name: string; phone: string | null; foto: string | null; radio: number | null; casaB: boolean; subs: string[]; fv: string[]; ca: Record<string, any> | null; plan: string;
+  const b = (await db().query<{ id: string; name: string; phone: string | null; foto: string | null; radio: number | null; casaB: boolean; subs: string[]; tipo: string | null; fv: string[]; ca: Record<string, any> | null; plan: string;
     off: Record<string, unknown> | null; ov: string | null; fin: boolean | null; itin: boolean | null; nc: boolean | null; trade: boolean | null; casa: boolean | null; rep: boolean | null; gar: number | null; lot: number | null; tax: number | null }>(
     `select b.id, b.name, b.phone, b.service_radius_mi as radio, b.works_from_home as "casaB", b.filter_values as fv, b.category_attrs as ca, b.modules_off as off,
             (select m.url from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible' order by m.sort limit 1) as foto,
-            coalesce((select array_agg(sc.name->>'es' order by array_position(b.subcategory_ids, sc.id)) from subcategorias_vivas sc where sc.id = any(b.subcategory_ids)), '{}') as subs,
+            ${TIPO_SQL()} as tipo, coalesce((select array_agg(sc.name->>'es' order by array_position(b.subcategory_ids, sc.id)) from subcategorias_vivas sc where sc.id = any(b.subcategory_ids)), '{}') as subs,
             coalesce((select st.plan from business_stats_cache st where st.business_id = b.id), 'free') as plan,
             s.kind_override as ov, s.fin, s.itin, s.no_credit as nc, s.trade, s.home_test as casa, s.reports_credit as rep, s.warranty_default as gar, s.lot_total as lot,
             (select t.parts_bp from tax_rules t where t.city_id = b.city_id and t.category_id = 'NEG-DEALER' and t.effective_from <= now() order by t.effective_from desc, t.id desc limit 1) as tax
@@ -48,18 +50,18 @@ export async function autosPublica(negocio: string): Promise<AutosPublica | null
   const [C, S, I, L] = await Promise.all([
     // Solo lo que se ve: en el lote o apartado en persona, a la venta, sin ocultar por el equipo y con su total en la puerta.
     db().query<FilaC>(
-      `select i.id::text, i.name, coalesce(i.descr, '{"es":"","en":""}'::jsonb) as desc, i.photos as fotos, v.vin, v.year, v.make, v.model, v.trim_level as trim, v.body, v.miles, v.engine_hours as hours,
+      `select i.id::text, i.name, ('{"es":"","en":""}'::jsonb || coalesce(i.descr, '{}')) as desc, i.photos as fotos, v.vin, v.year, v.make, v.model, v.trim_level as trim, v.body, v.miles, v.engine_hours as hours,
               v.transmission as trans, v.fuel, v.drivetrain as drive, v.title, v.history_report as history, v.history_src as "historySrc", v.pa_inspection as inspeccion, v.warranty,
               v.warranty_months as "wMonths", v.warranty_miles as "wMiles", v.street_legal as street, v.cdl, v.price_cents as price, v.tax_bp as "taxBp", v.tax_cents as tax, v.tags_cents as "tagsC",
               v.doc_fee_cents as "feeC", v.otd_cents as otd, v.est_down_cents as ed, v.est_apr_bp as ea, v.est_months as em, v.est_payment_cents as ep, v.est_total_cents as et,
               v.bhph_down_cents as bd, v.bhph_week_cents as bw, v.bhph_weeks as bk, v.bhph_total_cents as bt, v.bhph_apr_bp as ba, v.status
          from vehicle_listings v join items i on i.id = v.item_id
-        where v.business_id = $1 and v.status in ('lot', 'pending') and v.otd_cents is not null and i.removed_at is null and i.status = 'live' and i.sell
+        where v.business_id = $1 and v.status in ('lot', 'pending') and v.otd_cents is not null and i.removed_at is null and i.status = 'live' and i.sell and ${CONTROL_OK("i")}
         order by (v.status = 'lot') desc, i.sort, i.id limit ${TOPE_CARROS_FICHA}`, [negocio]),
     db().query<{ id: string; name: Bi }>(`select id::text, name from item_sections where business_id = $1 and module = 'svc' and removed_at is null order by sort, item_sections.id`, [negocio]),
     (b.off ?? {}).svc ? Promise.resolve({ rows: [] as SvcAutoPub[] }) : db().query<SvcAutoPub>(
-      `select i.id::text, i.section_id::text as sec, i.name, coalesce(i.descr, '{"es":"","en":""}'::jsonb) as desc, i.price_cents as cents, i.photos[1] as foto
-         from items i where i.business_id = $1 and i.module = 'svc' and i.removed_at is null and i.sell and i.status = 'live' and not i.is_extra
+      `select i.id::text, i.section_id::text as sec, i.name, ('{"es":"","en":""}'::jsonb || coalesce(i.descr, '{}')) as desc, i.price_cents as cents, i.photos[1] as foto
+         from items i where i.business_id = $1 and i.module = 'svc' and i.removed_at is null and i.sell and i.status = 'live' and not i.is_extra and ${CONTROL_OK("i")}
           and coalesce(i.svc_kind, '') not in ('renta', 'venta', 'auto') order by i.sort, i.id`, [negocio]),
     db().query<SelloPub>(
       `select l.kind, k.title as titulo, l.number as numero, k.number_label as etiqueta from licenses l join license_kinds k on k.key = l.kind
@@ -77,7 +79,7 @@ export async function autosPublica(negocio: string): Promise<AutosPublica | null
   const RT = await retirosDe(carros.map((x) => ({ id: x.id, make: x.make, model: x.model, year: x.year }))).catch(() => ({ cargados: false, porCarro: {} as Record<string, Retiro[]> }));
   for (const x of carros) x.retiros = RT.porCarro[x.id] ?? [];
   const fv = b.fv ?? [], onb = (b.ca?.onb ?? {}) as { tool?: Record<string, unknown>; own?: Record<string, unknown> };
-  const itin = b.itin ?? (fv.includes("itin") || onb.tool?.itin === true), garOnb = Number(onb.tool?.gar ?? 0), kind = kindAutosDe(b.subs, b.ov), pro = b.plan === "pro";
+  const itin = b.itin ?? (fv.includes("itin") || onb.tool?.itin === true), garOnb = Number(onb.tool?.gar ?? 0), kind = kindAutosDe(b.tipo, b.ov), pro = b.plan === "pro";
   const usados = new Set(I.rows.map((x) => x.sec));
   return {
     negocio: { id: b.id, nombre: b.name, telefono: b.phone, foto: b.foto, radio: b.radio, casa: b.casaB },
@@ -111,9 +113,9 @@ export function faqAutos(p: AutosPublica, es: boolean): { q: string; a: string }
       { q: E2("¿Qué pasa si me atraso?", "What if I fall behind?"), a: E2("El contrato dice cuántos días tienes antes de que recojan el carro: léelo antes de firmar.", "The contract says how many days you have before they pick up the car: read it before signing.") },
       { q: E2("¿Reportan mis pagos al crédito?", "Do you report payments to credit?"), a: p.reporta ? E2("Sí; pagar a tiempo te ayuda a subir tu puntaje.", "Yes; paying on time helps your score.") : E2("No. Si quieres construir crédito, pregúntalo antes de firmar.", "No. If you want to build credit, ask before signing.") }],
     work: [TOT, { q: E2("¿Necesito licencia CDL?", "Do I need a CDL?"), a: E2("Para 26,001 libras o más, sí. Cada vehículo lo dice.", "At 26,001 lbs or more, yes. Each vehicle says it.") }, GAR, TRADE],
-    moto: [TOT, { q: E2("¿Necesito licencia de moto?", "Do I need a motorcycle license?"), a: E2("En PA, sí: clase M o permiso de aprendiz. Las cuatrimotos no van por la calle.", "In PA, yes: class M or a learner’s permit. ATVs are not street legal.") }, ITIN, GAR],
-    rv: [TOT, { q: E2("¿Hay que registrarlo?", "Does it need registration?"), a: E2("Sí: los botes en la PA Fish & Boat Commission y las casas rodantes en PennDOT.", "Yes: boats with the PA Fish & Boat Commission and RVs with PennDOT.") }, { q: E2("¿Lo puedo probar?", "Can I try it?"), a: E2("Sí, con cita; la prueba es gratis.", "Yes, by appointment; the test is free.") }, ITIN],
-    salv: [{ q: E2("¿Qué es un título salvage?", "What is a salvage title?"), a: E2("El seguro lo declaró pérdida total. Título salvage: no se maneja en la calle hasta pasar la inspección de PA. Reconstruido = ya la pasó.", "Insurance declared it a total loss. Salvage title: it cannot be driven on the street until it passes PA inspection. Rebuilt = it already passed.") },
+    moto: [TOT, { q: E2("¿Necesito licencia de moto?", "Do I need a motorcycle license?"), a: E2("Sí: licencia de moto o permiso de aprendiz de tu estado. Las cuatrimotos no van por la calle.", "Yes: your state’s motorcycle license or learner’s permit. ATVs are not street legal.") }, ITIN, GAR],
+    rv: [TOT, { q: E2("¿Hay que registrarlo?", "Does it need registration?"), a: E2("Sí: los botes en la oficina de botes de tu estado y las casas rodantes en la de vehículos (DMV).", "Yes: boats with your state’s boating agency and RVs with its motor vehicle office (DMV).") }, { q: E2("¿Lo puedo probar?", "Can I try it?"), a: E2("Sí, con cita; la prueba es gratis.", "Yes, by appointment; the test is free.") }, ITIN],
+    salv: [{ q: E2("¿Qué es un título salvage?", "What is a salvage title?"), a: E2("El seguro lo declaró pérdida total. Título salvage: no se maneja en la calle hasta pasar la inspección del estado. Reconstruido = ya la pasó.", "Insurance declared it a total loss. Salvage title: it cannot be driven on the street until it passes state inspection. Rebuilt = it already passed.") },
       { q: E2("¿Lo puedo asegurar?", "Can I insure it?"), a: E2("El reconstruido sí; el salvage no se maneja en la calle hasta pasar la inspección.", "Rebuilt yes; salvage cannot be driven until it passes inspection.") }, { q: E2("¿Lo revisa mi mecánico?", "Can my mechanic check it?"), a: E2("Sí, antes de firmar.", "Yes, before signing.") }, TOT],
     mayor: [{ q: E2("¿Puedo comprar sin licencia de dealer?", "Can I buy without a dealer license?"), a: E2("En la subasta pública, sí. La venta mayorista es solo para dealers con licencia.", "At the public auction, yes. Wholesale is for licensed dealers only.") },
       { q: E2("¿Cuánto cobran?", "What do you charge?"), a: E2("La tarifa del comprador se dice antes de pujar.", "The buyer fee is stated before bidding.") }, { q: E2("¿Puedo ver el carro antes?", "Can I see the car first?"), a: E2("Pregunta al llamar; en To’Latino no se puja ni se aparta nada.", "Ask when you call; nothing is bid on or held on To’Latino.") }],
@@ -122,8 +124,8 @@ export function faqAutos(p: AutosPublica, es: boolean): { q: string; a: string }
     cash: [{ q: E2("¿Cuánto me dan?", "How much will you pay?"), a: E2("La oferta es gratis y por escrito, después de ver el carro.", "The offer is free and in writing, after seeing the car.") },
       { q: E2("¿Qué necesito?", "What do I need?"), a: E2("El título a tu nombre y tu identificación, en persona.", "The title in your name and your ID, in person.") },
       { q: E2("¿Lo recogen?", "Do you pick it up?"), a: p.negocio.radio ? E2(`Sí, hasta ${p.negocio.radio} millas; nadie te cobra por la grúa.`, `Yes, up to ${p.negocio.radio} miles; nobody charges you for the tow.`) : E2("Pregunta al llamar.", "Ask when you call.") }],
-    placas: [{ q: E2("¿Qué papeles traigo?", "What papers do I bring?"), a: E2("El título firmado, tu identificación, prueba de seguro de PA y la inspección si aplica.", "Signed title, your ID, PA proof of insurance and inspection if needed.") },
-      { q: E2("¿Cuánto cuesta?", "How much is it?"), a: E2("Lo de PennDOT más la tarifa de la oficina; se dice todo antes.", "PennDOT fees plus the office fee; all stated up front.") }],
+    placas: [{ q: E2("¿Qué papeles traigo?", "What papers do I bring?"), a: E2("El título firmado, tu identificación, prueba de seguro y la inspección si aplica.", "Signed title, your ID, proof of insurance and inspection if needed.") },
+      { q: E2("¿Cuánto cuesta?", "How much is it?"), a: E2("Lo que cobra el estado más la tarifa de la oficina; se dice todo antes.", "State fees plus the office fee; all stated up front.") }],
     fin: [{ q: E2("¿Me garantizan la aprobación?", "Is approval guaranteed?"), a: E2("No. Nadie puede garantizarla antes de ver tus papeles.", "No. No one can guarantee it before seeing your papers.") },
       { q: E2("¿Qué es el GAP?", "What is GAP?"), a: E2("Paga lo que aún debes si chocas y el seguro da menos de lo que vale el préstamo. No es obligatorio.", "It pays what you still owe if you crash and insurance pays less than the loan. Not required.") },
       { q: E2("¿La garantía extendida es obligatoria?", "Is the extended warranty required?"), a: E2("No. Nadie te puede obligar a comprarla para darte el préstamo.", "No. No one can make you buy it to get the loan.") }, ITIN],

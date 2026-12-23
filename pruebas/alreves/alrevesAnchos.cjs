@@ -12,6 +12,7 @@ const R = ENT.RAIZ;
 const casos = [
   ['anchoContraLaVentana', 'pruebas/e2e/din2o.cjs', 'document.documentElement.scrollWidth - window.innerWidth); ok(w <= 0', 'document.documentElement.scrollWidth); ok(w <= 390'],
   ['anchoContraLaVentana', 'pruebas/e2e/vec9m.cjs', 'if (ancho > 1) malas.push', 'if (ancho > w + 1) malas.push'],
+  ['anchoContraLaVentana', 'pruebas/e2e/mis-cotizaciones.cjs', 'p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);', 'p.evaluate((w) => document.documentElement.scrollWidth <= w, V.w);'], // 20 dic: el ancho que pidió la prueba, por parámetro
   ['redireccionRelativa', 'apps/web/app/i/[code]/route.ts', 'const r = irA("/entrar?volver=%2F", 307);', 'const r = NextResponse.redirect(new URL("/entrar?volver=%2F", req.url));'],
   ['redireccionRelativa', 'apps/web/app/api/correo/baja/route.ts', 'return irA("/cuenta/avisos");', 'return NextResponse.redirect(new URL("/cuenta/avisos", req.nextUrl.origin), 303);'],
   ['horaDePosicion', 'apps/web/lib/nativo/ruta.ts', 'const p: P = { t: horaPosicion(g.timestamp), lat:', 'const p: P = { t: g.timestamp || Date.now(), lat:'],

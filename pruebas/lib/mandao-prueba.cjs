@@ -54,7 +54,7 @@ async function montarMandao(X) {
     return ref ? { error: false, lat: ref.lat, lng: ref.lng } : { error: true };
   };
   const PU = cargar('apps/web/lib/llamada-puente.ts', { './db': X.B, './cifrado': X.CIF });
-  const E = cargar('apps/web/lib/reparto-envios.ts', { './db': X.B, './cifrado': X.CIF, './cuenta': { normalizarTelefono: normalizar }, './reparto-tarifas': T, './admin': {}, './ruta-servidor': {},
+  const E = cargar('apps/web/lib/reparto-envios.ts', { './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': X.B }), './db': X.B, './cifrado': X.CIF, './cuenta': { normalizarTelefono: normalizar }, './reparto-tarifas': T, './admin': {}, './ruta-servidor': {},
     './direcciones': { puntoFinal },
     // H.antesDeTras(op): lo que pasa entre el precio del link y la retención (9w-12h2: el tope de «la pone la otra persona» que el precio pasó).
     './mandao-cliente': { __esModule: true, trasLaDireccion: async (op) => { if (H.antesDeTras) await H.antesDeTras(op); return M.trasLaDireccion(op); } } });

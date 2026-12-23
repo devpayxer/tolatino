@@ -19,9 +19,12 @@ const VP = 'apps/web/lib/visible-publico.ts', BP = 'apps/web/lib/buscar-platos.t
 const PG = 'apps/web/app/(app)/buscar/page.tsx', API = 'apps/web/app/api/buscar/route.ts', FPG = 'apps/web/app/(app)/n/[id]/page.tsx';
 const FI = 'apps/web/app/(app)/n/[id]/Ficha.tsx', FN = 'apps/web/app/(app)/n/[id]/FichaNueva.tsx', MC = 'apps/web/app/(app)/n/[id]/MenuCliente.tsx';
 const VZ = 'apps/web/app/(app)/buscar/voz.ts', DP = 'apps/web/app/(app)/buscar/Desplegable.tsx', AS = 'apps/web/app/(app)/AppShell.tsx';
+// La línea de CURSO_INSC como está hoy: sus formas son las de lib/cobro (edu, ninos, deporte) y los carriles las cambian.
+const CI = /^export const CURSO_INSC = .*$/m.exec(fs.readFileSync(path.join(R, VP), 'utf8'))[0];
 const casos = [
   // buscarPlatosComoLaFicha · (1) las reglas de las demás categorías
-  ['buscarPlatosComoLaFicha', VP, "export const CURSO_INSC = (i: string) => `${i}.svc_kind in ('curso', 'mes', 'semana', 'clase', 'hora')`;", "export const CURSO_INSC = (i: string) => `${i}.svc_kind is not null`;"],
+  ['buscarPlatosComoLaFicha', VP, CI, "export const CURSO_INSC = (i: string) => `${i}.svc_kind is not null`;"],
+  ['buscarPlatosComoLaFicha', VP, CI, CI.replace(/'\w+', /, '')], // una forma menos que lib/cobro
   ['buscarPlatosComoLaFicha', VP, "`${i}.svc_kind in ('cover', 'lista', 'mesa', 'vip', 'fecha', 'evento')", "`${i}.svc_kind is not null"],
   ['buscarPlatosComoLaFicha', VP, "ns.business_id = ${i}.business_id and ns.list_on))", "ns.business_id = ${i}.business_id))"],
   ['buscarPlatosComoLaFicha', VP, "d.event_id = e.id and d.listable and d.ends_at > now()", "d.event_id = e.id"],
@@ -37,15 +40,17 @@ const casos = [
   ['buscarPlatosComoLaFicha', BP, ' and ${SERVICIO_VIVO("i")} and ${SERVICIO_NOCHE("i")})', ' and ${SERVICIO_VIVO("i")})'],
   ['buscarPlatosComoLaFicha', BP, ' and ${SERVICIO_VIVO("i")} and ${CURSO_INSC("i")})', ' and ${SERVICIO_VIVO("i")})'],
   // negocioPorLoQueVende
-  ['negocioPorLoQueVende', BP, "    where i.search_doc @@ to_tsquery('simple', ${q}) and i.removed_at is null and i.module in ('menu', 'svc') and ${REGLA}`;", "    where i.search_doc @@ to_tsquery('simple', ${q}) and i.removed_at is null and i.module in ('menu', 'svc')`;"],
+  ['negocioPorLoQueVende', BP, "    where i.search_doc @@ to_tsquery('simple', ${q}) and i.removed_at is null and i.module in ('menu', 'svc') and ${REGLA}\n   union\n", "    where i.search_doc @@ to_tsquery('simple', ${q}) and i.removed_at is null and i.module in ('menu', 'svc')\n   union\n"],
+  ['negocioPorLoQueVende', BP, "    where al.alias_doc @@ to_tsquery('simple', ${q}) and i.removed_at is null and i.module in ('menu', 'svc') and ${REGLA}`;", "    where al.alias_doc @@ to_tsquery('simple', ${q}) and i.removed_at is null and i.module in ('menu', 'svc')`;"], // CA-7a · la rama de los alias sin la regla de la ficha
   ['negocioPorLoQueVende', BP, "     join businesses nb on nb.id = i.business_id and nb.city_id = $1 and nb.status = 'active' and nb.category_id = any(${CATS_SQL})\n     join business_stats_cache nst", "     join businesses nb on nb.id = i.business_id and nb.status = 'active' and nb.category_id = any(${CATS_SQL})\n     join business_stats_cache nst"],
   ['negocioPorLoQueVende', BP, "    where i.search_doc @@ to_tsquery('simple', ${q}) and i.removed_at is null", "    where i.name->>'es' ilike '%' || ${q} || '%' and i.removed_at is null"],
   ['negocioPorLoQueVende', BU, "or b.id in (select id from pp))", "or true)"],
   ['negocioPorLoQueVende', BU, 'pp as (${NEGOCIOS_POR_PLATO(qn)}),', 'pp as (select id from businesses),'],
   ['negocioPorLoQueVende', BU, 'const qn = conTexto ? add(soloNombre(tsq(E.grupos, y, o.vivo))) : null;', 'const qn = conTexto ? add(tsq(E.grupos, y, o.vivo)) : null;'],
   ['negocioPorLoQueVende', BP, 'o.ids.slice(0, 20), soloNombre(tsq(E.grupos, true, o.vivo)),', 'o.ids.slice(0, 20), tsq(E.grupos, true, o.vivo),'],
-  ['negocioPorLoQueVende', BP, "      where i.business_id = any($2::text[]) and i.search_doc @@ to_tsquery('simple', $3) and i.removed_at is null and i.module in ('menu', 'svc') and ${REGLA}", "      where i.business_id = any($2::text[]) and i.search_doc @@ to_tsquery('simple', $3) and i.removed_at is null and i.module in ('menu', 'svc')"],
-  ['negocioPorLoQueVende', BP, 'case when i.module = \'menu\' then coalesce(oferta_precio(i.id, $4::uuid), i.price_cents) end as cents', 'i.price_cents as cents'],
+  ['negocioPorLoQueVende', BP, "      where i.removed_at is null and i.module in ('menu', 'svc') and ${REGLA}\n      order by i.business_id", "      where i.removed_at is null and i.module in ('menu', 'svc')\n      order by i.business_id"],
+  ['buscarPlatosComoLaFicha', BP, "              where al.alias_doc @@ to_tsquery('simple', ${q}) and i.search_doc @@ to_tsquery('simple', ${q}) is not true and ${REGLA})", "              where al.alias_doc @@ to_tsquery('simple', ${q}) and i.search_doc @@ to_tsquery('simple', ${q}) is not true)"], // CA-7a · un alias trae lo que la ficha no muestra
+  ['negocioPorLoQueVende', BP, 'case when i.module = \'menu\' then coalesce(oferta_precio(i.id, $4::uuid), i.price_cents) when i.is_free then 0 end as cents', 'i.price_cents as cents'],
   ['negocioPorLoQueVende', BP, '[o.punto.ciudad, o.ids.slice(0, 20),', '["hzl", o.ids,'],
   ['negocioPorLoQueVende', PG, 'porQue(E, { punto: loc, ids: r.items.map((x) => x.id)', 'porQue(E, { punto: loc, ids: [...r.items.map((x) => x.id), ...PL.items.map((x) => x.biz)]'],
   ['negocioPorLoQueVende', API, 'porQue(E, { punto: loc, ids: r.items.map((b) => b.id)', 'porQue(E, { punto: { ...loc, ciudad: req.nextUrl.searchParams.get("ciudad") ?? loc.ciudad }, ids: r.items.map((b) => b.id)'],
@@ -58,7 +63,8 @@ const casos = [
   ['platoAbreSuHoja', FPG, 'tabInicial={sp.tab} platoInicial={platoInicial} productoInicial={productoInicial} rsvInicial={rsvInicial}', 'tabInicial={sp.tab} productoInicial={productoInicial} rsvInicial={rsvInicial}'],
   ['platoAbreSuHoja', FI, '      if (platoHecho.current) return;\n      platoHecho.current = true;\n', ''],
   ['platoAbreSuHoja', FN, 'mn.abrir(platoInicial, window.innerWidth >= 1024);', 'void 0;'],
-  ['platoAbreSuHoja', MC, 'if (!it || offOf(it) || !canOrd) return false;', 'if (!it) return false;'],
+  ['platoAbreSuHoja', MC, 'if (!it || offOf(it) || !puede(it)) return false;', 'if (!it) return false;'],
+  ['platoAbreSuHoja', MC, 'const puede = (it: PItem) => canOrd || (est.encargos.on && !!it.encargo);', 'const puede = (it: PItem) => !!it;'],
   // vozDelDesplegable
   ['vozDelDesplegable', VZ, '    if (!ok) { setVoz("aviso"); return; }\n', ''],
   ['vozDelDesplegable', VZ, 'if (o.conSesion) void vozGuardar(true).catch(() => undefined); else', 'if (false) void vozGuardar(true).catch(() => undefined); else'],

@@ -26,7 +26,8 @@ const caso = (ok, que, extra = '') => { total++; if (ok) bien++; console.log(`  
 const casos = [
   // (1) F5: alcoholNoSeVende literal; Noche sin botella ni trago.
   [RUN, "if (m && /'(menu|shop|pedidos)'/.test(m[1]))", "if (m && /'(menu|shop)'/.test(m[1]))", 'aflojar alcoholNoSeVende (el alta de Noche con Pedidos)', 'alcoholNoSeVende cambió'],
-  ['apps/web/lib/servicios.ts', 'export const KINDS_NOCHE = ["cover", "lista", "mesa", "vip", "evento", "fecha"];', 'export const KINDS_NOCHE = ["cover", "lista", "mesa", "vip", "evento", "fecha", "botella"];', 'Noche vende botellas', 'KINDS_NOCHE no lleva botella ni trago'],
+  ['apps/web/lib/cobro/noche.ts', '  kinds: ["cover", "lista", "mesa", "vip", "evento", "fecha"],', '  kinds: ["cover", "lista", "mesa", "vip", "evento", "fecha", "botella"],', 'Noche vende botellas', 'KINDS_NOCHE no lleva botella ni trago'],
+  ['apps/web/lib/cobro/noche.ts', '  kinds: ["cover", "lista", "mesa", "vip", "evento", "fecha"],', '  kinds: SEIS,', 'la lista de Noche deja de estar a la vista (el guardián no ve qué vende)', 'no encuentro las formas de cobro de Noche'],
   // (12) sinFechaDeNacimiento y sinImagenDeID no cambian.
   [RUN, 'fecha_nac\\w*|nacimiento|edad|age)\\s+(date', 'fecha_nac\\w*|edad|age)\\s+(date', 'aflojar sinFechaDeNacimiento (sin «nacimiento»)', 'sinFechaDeNacimiento cambió'],
   [RUN, '      if (!/noche|night/i.test(f)) continue;', '      if (!/noche-reservas/i.test(f)) continue;', 'aflojar sinImagenDeID (menos archivos)', 'sinImagenDeID cambió'],

@@ -1,5 +1,6 @@
 import "server-only";
 import { contexto } from "./citas";
+import { textoParte, textoParteFuera } from "./partes-vivas";
 import { descifrar } from "./cifrado";
 import { soloLectura } from "./vista-equipo";
 import { cobrarOperacion, comision, registrarRetencion, soltarSuelta, type Retenida } from "./cobros";
@@ -102,7 +103,7 @@ export async function aceptarPrecio(userId: string, numero: string, version: num
     if (!t.vivo) { await c.query("rollback"); return no("Este precio ya venció. Pide otro.", "This price expired. Ask for another."); }
     if (t.v !== Math.round(Number(version))) { await c.query("rollback"); return no("El negocio mandó un precio nuevo. Míralo antes de aceptar.", "The business sent a new price. Check it before accepting."); }
     const x = await contexto(c, o.biz, ["NEG-TRANS"]);
-    if (!x) { await c.query("rollback"); return no("Este negocio ya no está.", "This business is no longer available."); }
+    if (!x) { await c.query("rollback"); return { ok: false, msg: textoParte("negocio", "cliente") }; } // Decisión DE
     let fee = 0;
     if (x.cuenta) {
       const p = typeof pm === "string" && /^pm_[A-Za-z0-9_]{3,200}$/.test(pm) ? pm : null;
@@ -124,6 +125,7 @@ export async function aceptarPrecio(userId: string, numero: string, version: num
   } catch (err) {
     await c.query("rollback").catch(() => undefined);
     if (retenido) await soltarSuelta(retenido.pi, retenido);
+    const fuera = textoParteFuera(err, "cliente"); if (fuera) return { ok: false, msg: fuera }; // Decisión DE · lo retenido ya se soltó
     throw err;
   } finally {
     c.release();

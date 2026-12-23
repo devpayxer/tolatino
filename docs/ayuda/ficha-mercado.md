@@ -1,13 +1,13 @@
 # La página de un mercado · A market's page
 
-_Pantallas: la página de un mercado (`/n/{negocio}`) › pestaña **Productos**, la hoja de cada producto y «Tu pedido». Versión: 10 nov 2026. Audiencia:
+_Pantallas: la página de un mercado (`/n/{negocio}`) › pestaña **Productos**, la hoja de cada producto y «Tu pedido». Versión: 22 dic 2026. Audiencia:
 vecino. Tema: explorar._
 
 ## Qué hace
 - **Productos** por sección con su precio. Lo que va **por libra** dice «/lb · SE COBRA LO QUE PESE»; lo listo para llevar,
   «LISTO PARA LLEVAR». Lo que se acabó hoy sale atenuado («SE ACABÓ HOY»).
-- Al tocar un producto: **¿Cuánto? · estimado** (1, 2, 3, 5 o 10 lb) o **¿Cuántos?**, y si aplica **¿Cómo lo quieres?** (corte) o
-  **¿De qué punto?**. Por libra es un estimado: se retiene el estimado + 10 % y se cobra lo que pese, con la foto de la balanza.
+- Al tocar un producto: **¿Cuánto? · estimado** (1, 2, 3, 5 o 10 lb) o **¿Cuántos?**, y todas sus opciones (**¿Cómo lo quieres?**,
+  **¿De qué punto?**, grosor, adobado…), con su precio si lo tienen y su **nota para el mostrador** (ver «Pedido del mercado»). Por libra es un estimado: se retiene el estimado + 10 % y se cobra lo que pese, con la foto de la balanza.
 - **Tu pedido** lleva lo que vas agregando y el estimado. **Un mercado a la vez:** si agregas en otro, se reemplaza.
 - **¿Lo pesan delante de ti?** — lo dice el mercado en su herramienta («Sí: la balanza está de frente al cliente» o «Pregunta en el
   mostrador»).
@@ -27,7 +27,7 @@ vecino. Tema: explorar._
 ### What it does
 - **Products** by section with their price. What goes **by the pound** says «/lb · YOU PAY WHAT IT WEIGHS»; what is ready to take away, «READY TO GO». What sold
   out today shows dimmed («SOLD OUT TODAY»).
-- When you tap a product: **How much? · estimate** (1, 2, 3, 5 or 10 lb) or **How many?**, and if it applies **How do you want it?** (cut) or **How done?**. By
+- When you tap a product: **How much? · estimate** (1, 2, 3, 5 or 10 lb) or **How many?**, and all its options (**How do you want it?**, **How ripe?**, thickness, seasoning…), with their price if any, plus a **note for the counter** (see «Market order»). By
   the pound it is an estimate: the estimate + 10 % is held and what it weighs is charged, with the photo of the scale.
 - **Your order** holds what you add and the estimate. **One market at a time:** if you add from another, it replaces the first.
 - **Do they weigh it in front of you?** — the market says so in its tool («Yes: the scale faces the customer» or «Ask at the counter»).

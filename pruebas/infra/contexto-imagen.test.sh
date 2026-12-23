@@ -23,7 +23,7 @@ ok() { total=$((total + 1)); if [ "$2" = "$3" ]; then bien=$((bien + 1)); echo "
 echo "contexto de la imagen (BuildKit):"
 ok "lo que entra es exactamente lo de las rutas «!» del .dockerignore" "$(diff "$T/espera.txt" "$T/out/lista.txt" | grep -c '^[<>]')" 0
 diff "$T/espera.txt" "$T/out/lista.txt" | grep '^[<>]' | head -10 | sed 's/^/      /'
-for f in apps/web/package.json packages/ui/package.json tsconfig.base.json pnpm-lock.yaml apps/mobile/apps.json packages/db/mapa-de-datos.json scripts/ayuda/forma.mjs \
+for f in patches/next@15.5.29.patch apps/web/package.json packages/ui/package.json tsconfig.base.json pnpm-lock.yaml apps/mobile/apps.json packages/db/mapa-de-datos.json scripts/ayuda/forma.mjs \
          scripts/mapas-privados.mjs docs/LAUNCH-CHECKLIST.md; do
   ok "entra $f" "$(grep -cxF "$f" "$T/out/lista.txt")" 1
 done

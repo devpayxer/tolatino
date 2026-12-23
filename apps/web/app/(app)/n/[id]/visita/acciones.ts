@@ -3,18 +3,53 @@
    horas no pide cuenta; enviar sí, y el servidor vuelve a revisar todo (vehículo o casa, opciones, hora, depósito). */
 import { mismoOrigen, yo } from "@/lib/cuenta";
 import { avisarCitaNueva } from "@/lib/citas";
-import { enviarVisita, horasVisita, type PedidoVisita, type VisitaIn } from "@/lib/visitas";
+import { enviarVisita, esTraslado, horasVisita, type PedidoVisita, type VisitaIn } from "@/lib/visitas";
+import { avisarCambioPedido } from "@/lib/citas-flujo";
+import { cambiarVisita, horasCambio, type HorasCambio, type ResCambio } from "@/lib/visitas-cambio";
 import { ENTORNO } from "@/lib/entorno";
+import { entradaLugar, zonaLugar, type ResZona } from "@/lib/lugar-auto";
+import { db } from "@/lib/db";
 
+// pre (C-2b): la reserva trae un pre-estimado o presupuesto (P- o Q-): un servicio con «precio según la medida» solo muestra horas así
+// (el envío lo confirma con usarPre, del mismo servicio).
 // solo lectura
-export async function horasDeVisita(negocio: string, q: PedidoVisita, i: number, tam: string | null) {
-  return horasVisita(String(negocio ?? ""), q, Number(i), typeof tam === "string" && /^[csvmd]$/.test(tam) ? tam : null);
+export async function horasDeVisita(negocio: string, q: PedidoVisita, i: number, tam: string | null, pre?: string | null) {
+  const conPre = typeof pre === "string" && /^[PQ]-\d{1,12}$/.test(pre);
+  // C-2b · Con un traslado suyo (pre de modo «tr»), las horas son franjas de 2 h para recoger el carro.
+  const tr = conPre ? await esTraslado(db(), (await yo())?.id ?? null, pre) : false;
+  return horasVisita(String(negocio ?? ""), q, Number(i), typeof tam === "string" && /^[csvmd]$/.test(tam) ? tam : null, conPre, tr);
 }
 export async function pedirVisita(negocio: string, f: VisitaIn) {
   if (!(await mismoOrigen())) return { ok: false as const, msg: { es: "No se pudo. Recarga la página.", en: "Could not do it. Reload the page." } };
   const u = await yo();
   if (!u) return { ok: false as const, msg: { es: "Entra para enviar.", en: "Sign in to send." }, entrar: true as const };
-  const r = await enviarVisita(u.id, String(negocio ?? ""), f, ENTORNO);
+  // Auto C1 · El lugar del carro (servicio a domicilio) entra con forma cerrada; el servidor lo resuelve y mira la zona.
+  const r = await enviarVisita(u.id, String(negocio ?? ""), { ...f, lugar: entradaLugar(f?.lugar) }, ENTORNO);
   if (r.ok) await avisarCitaNueva(r.numero, u.first_name ?? "").catch(() => undefined);
+  return r;
+}
+
+/* Al ELEGIR el lugar del carro (antes de pagar): ¿queda en la zona de este negocio? Solo lectura; no devuelve el punto ni la dirección. Pide sesión
+   (solo así se leen las direcciones guardadas de esa persona) y el envío lo vuelve a mirar igual. */
+export async function zonaCarro(negocio: string, lugar: unknown): Promise<ResZona> {
+  if (!(await mismoOrigen())) return { ok: false, msg: { es: "No se pudo. Recarga la página.", en: "Could not do it. Reload the page." }, fuera: false };
+  const u = await yo();
+  if (!u) return { ok: false, msg: { es: "Entra para seguir.", en: "Sign in to continue." }, fuera: false };
+  if (typeof negocio !== "string" || !negocio || negocio.length > 64) return { ok: false, msg: { es: "Ese negocio no existe.", en: "That business does not exist." }, fuera: false };
+  return zonaLugar(db(), u.id, entradaLugar(lugar), negocio);
+}
+
+/* 22 dic · Cambiar la hora de una cita ya hecha (?cambiar=C-…): las horas libres para ESA cita y pedir el cambio. Las dos con la sesión: solo la cita propia (lib/visitas-cambio.ts). */
+// solo lectura
+export async function horasDeCambio(negocio: string, numero: string, i: number): Promise<HorasCambio | null> {
+  const u = await yo();
+  return u ? horasCambio(u.id, String(negocio ?? ""), String(numero ?? ""), Number(i)) : null;
+}
+export async function pedirCambio(negocio: string, numero: string, i: number, m: number): Promise<ResCambio & { entrar?: true }> {
+  if (!(await mismoOrigen())) return { ok: false, msg: { es: "No se pudo. Recarga la página.", en: "Could not do it. Reload the page." } };
+  const u = await yo();
+  if (!u) return { ok: false, msg: { es: "Entra para seguir.", en: "Sign in to continue." }, entrar: true };
+  const r = await cambiarVisita(u.id, String(negocio ?? ""), String(numero ?? ""), { i: Number(i), m: Number(m) });
+  if (r.ok && r.cambio) await avisarCambioPedido(r.numero).catch(() => undefined);
   return r;
 }

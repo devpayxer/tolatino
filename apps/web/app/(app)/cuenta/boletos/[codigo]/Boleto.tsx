@@ -7,7 +7,7 @@ import { refrescar } from "@/lib/nativo/senal";
 import { useBrilloQr } from "@/lib/nativo/pantalla";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, type ComponentType } from "react";
+import { useEffect, useState, type ComponentType, type ReactNode } from "react";
 import { filasDe, guardarBoleto, recordarIdioma, registrarSWBoletos } from "@/lib/boletos-sin-conexion";
 import type { BoletoVista, OrdenVista } from "@/lib/boletos";
 import { diaCorto, hora } from "@/lib/evt-comun";
@@ -23,7 +23,7 @@ type N = "Icon" | "Button" | "TicketQR" | "QrCode";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { Icon, Button, TicketQR, QrCode } = UI as unknown as Record<N, ComponentType<any>>;
 
-export function Boleto({ x, es, wallet = { apple: false, google: false }, walletNo = false }: { x: { b: BoletoVista; numero: string; evento: OrdenVista["evento"]; mia: boolean; ventanas: Ventanas }; es: boolean; wallet?: { apple: boolean; google: boolean }; walletNo?: boolean }) {
+export function Boleto({ x, es, wallet = { apple: false, google: false }, walletNo = false, franja = null }: { franja?: ReactNode; x: { b: BoletoVista; numero: string; evento: OrdenVista["evento"]; mia: boolean; ventanas: Ventanas }; es: boolean; wallet?: { apple: boolean; google: boolean }; walletNo?: boolean }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter();
   const [grande, setGrande] = useState(false);
@@ -50,6 +50,7 @@ export function Boleto({ x, es, wallet = { apple: false, google: false }, wallet
           <h1 className="m-0 mt-1.5 font-display text-[26px] font-extrabold leading-[1.08] tracking-[-0.04em]">{ev.title}</h1>
           <div className="mt-1.5 text-[13px] font-semibold text-ink/65">{ev.venue}</div>
         </div>
+        {franja}
         <div role="button" tabIndex={0} aria-label={E2("Ver el código grande", "See the code big")} onClick={() => setGrande(true)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setGrande(true); } }} className="cursor-pointer">
           <TicketQR type={b.mesa ? `${b.tipo} · ${b.admits} ${E2("entradas", "entries")}` : b.vale ? `${b.tipo} · ${b.vale}` : b.tipo} name={(b.nombre || E2("A tu nombre", "In your name")).toUpperCase()} status={t} statusBg={bg} statusColor={fg}
             matrix={b.matriz} qrSize={b.matriz ? 260 : 96} qrLabel={E2(`Código QR del boleto ${b.code}`, `QR code for ticket ${b.code}`)} used={(b.estado !== "valid" && !b.sigue) || !!b.envio} code={b.code} when={cuando} />

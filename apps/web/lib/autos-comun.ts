@@ -5,21 +5,15 @@
    bhph · work · moto · rv · lux · salv · mayor · broker; servicios cash · placas · fin · taller · envio. */
 import type { Bi } from "./inscripciones-comun";
 import { dosIdiomas } from "@/lib/dos-idiomas";
+import { tipoDe } from "./tipo-negocio-comun";
 
 type EF = (es: string, en: string) => string;
 
 export type { Bi };
 export type KindAutos = "lot" | "new" | "bhph" | "work" | "moto" | "rv" | "lux" | "salv" | "mayor" | "broker" | "cash" | "placas" | "fin" | "taller" | "envio";
 export const KINDS_AUTOS: KindAutos[] = ["lot", "new", "bhph", "work", "moto", "rv", "lux", "salv", "mayor", "broker", "cash", "placas", "fin", "taller", "envio"];
-export const KS_AUTOS: [string, KindAutos][] = [["Compre aquí pague aquí", "bhph"], ["Sin crédito", "bhph"], ["Agencia de autos nuevos", "new"], ["Certificados usados", "new"], ["Lote de autos usados", "lot"], ["Lote independiente", "lot"],
-  ["Camionetas y pickups", "lot"], ["SUVs", "lot"], ["Vans y minivans", "lot"], ["Prueba y entrega a domicilio", "lot"], ["Vehículos de trabajo", "work"], ["Venta a flotas", "work"], ["Camiones de caja", "work"], ["Tráileres", "work"], ["Remolques", "work"],
-  ["Motocicletas", "moto"], ["Cuatrimotos", "moto"], ["Scooters", "moto"], ["Botes y motos acuáticas", "rv"], ["Casas rodantes", "rv"], ["Carritos de golf", "rv"], ["Autos de lujo", "lux"], ["Clásicos y proyectos", "lux"],
-  ["Título salvage y reconstruido", "salv"], ["Subasta de autos", "mayor"], ["Distribuidor mayorista", "mayor"], ["Broker y buscador de autos", "broker"], ["Venta en consignación", "broker"], ["Venta por dueño", "broker"],
-  ["Compra de autos en efectivo", "cash"], ["Cambio y avalúo", "cash"], ["Placas, título y registro", "placas"], ["Financiamiento con ITIN", "fin"], ["Financiamiento para primer comprador", "fin"], ["Financiamiento del dealer", "fin"], ["Garantía extendida", "fin"], ["Seguro y GAP", "fin"],
-  ["Taller del dealer", "taller"], ["Exportación y envío de vehículos", "envio"]];
-/* kind(b) del prototipo: el tipo forzado gana; si no, la primera subcategoría (en su orden) que tenga tipo; si ninguna, lot. */
-export const kindAutosDe = (subs: string[], override?: string | null): KindAutos =>
-  override && (KINDS_AUTOS as string[]).includes(override) ? (override as KindAutos) : subs.map((s) => KS_AUTOS.find((k) => k[0] === s)?.[1]).find((k): k is KindAutos => !!k) ?? "lot";
+/* kind(b) del prototipo: el tipo forzado gana; si no, el de sus subcategorías (CA-3: subcategories.business_type, lo lee el servidor); si no, lot. */
+export const kindAutosDe = (tipo: string | null | undefined, override?: string | null): KindAutos => tipoDe(KINDS_AUTOS, tipo, override, "lot");
 /* Los que publican vehículos con su total en la puerta. La subasta y el mayorista quedan en directorio y contacto (§6 #20); compra en
    efectivo, placas, financiamiento, taller y envío van en Servicios (la gente pide cita o llama). */
 export const conInventario = (k: KindAutos) => ["lot", "new", "bhph", "work", "moto", "rv", "lux", "salv", "broker"].includes(k);
@@ -67,7 +61,7 @@ export const LINEA_BHPH: Bi = { es: "El enganche, el pago y el total que pagas a
 export const LINEA_FIN: Bi = { es: "La tasa, los meses y el total que pagas se dan por escrito; nadie garantiza la aprobación.", en: "Rate, term and total paid are put in writing; no one guarantees approval." };
 export const LINEA_BROKER: Bi = { es: "La tarifa es fija y por escrito; nunca pagues antes de ver el carro y el título.", en: "The fee is flat and in writing; never pay before seeing the car and the title." };
 export const LINEA_CASH: Bi = { es: "La oferta es gratis, por escrito y después de ver el carro; nadie te cobra por la grúa.", en: "The offer is free, in writing and after seeing the car; nobody charges you for the tow." };
-export const LINEA_PLACAS: Bi = { es: "Lo de PennDOT y la tarifa de la oficina se dicen antes de empezar.", en: "PennDOT fees and the office fee are stated before starting." };
+export const LINEA_PLACAS: Bi = { es: "Lo que cobra el estado y la tarifa de la oficina se dicen antes de empezar.", en: "State fees and the office fee are stated before starting." };
 export const LINEA_TALLER: Bi = { es: "El precio es el total por escrito antes de empezar.", en: "The price is the written total before starting." };
 export const LINEA_MAYOR: Bi = { es: "La tarifa del comprador y el total se dicen antes de pujar.", en: "The buyer fee and the total are stated before you bid." };
 export function lineaAutos(k: KindAutos, pro: boolean): Bi {
@@ -75,8 +69,8 @@ export function lineaAutos(k: KindAutos, pro: boolean): Bi {
     : k === "broker" && !pro ? LINEA_BROKER : k === "mayor" ? LINEA_MAYOR : LINEA_AUTOS;
 }
 /* Un título salvage dice SIEMPRE esto (faq L55; guardián totalEnLaPuerta/salvage): en el panel, la ficha, la hoja y la revisión. */
-export const SALVAGE: Bi = { es: "Título salvage: no se maneja en la calle hasta pasar la inspección de PA.", en: "Salvage title: it cannot be driven on the street until it passes PA inspection." };
-export const RECONSTRUIDO: Bi = { es: "Título reconstruido: ya pasó la inspección de PA y se puede manejar.", en: "Rebuilt title: it passed PA inspection and can be driven." };
+export const SALVAGE: Bi = { es: "Título salvage: no se maneja en la calle hasta pasar la inspección del estado.", en: "Salvage title: it cannot be driven on the street until it passes state inspection." };
+export const RECONSTRUIDO: Bi = { es: "Título reconstruido: ya pasó la inspección del estado y se puede manejar.", en: "Rebuilt title: it passed state inspection and can be driven." };
 /* La garantía extendida y el GAP (L37–38, faq L60): siempre «No es obligatoria». */
 export const NO_OBLIGATORIA: Bi = { es: "La garantía extendida y el GAP no son obligatorios: nadie te los puede exigir para darte el préstamo.", en: "Extended warranty and GAP are not required: no one can make you buy them to get the loan." };
 export const esExtraFinanciero = (nombre: string) => /garant[ií]a extendida|extended warranty|\bgap\b/i.test(nombre);

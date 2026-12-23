@@ -1,10 +1,13 @@
 import "server-only";
+import { CONTROL_OK, CON_PRECIO_CATALOGO } from "./visible-publico";
+import { textoParteFuera } from "./partes-vivas";
 import { cifrar } from "./cifrado";
 import { contexto, fecha, gente, huecos, ocupadas, type Ctx, type Hueco, type Persona, type Q } from "./citas";
 import { db } from "./db";
 import { ponerAcceso } from "./acceso-db";
 import { aceptan, nombreSeguro, precioSalud, type CatSeguro, type Clinica, type SeguroRef } from "./salud-compat";
 import { herramientaSP } from "./salud-pro";
+import { precioCambio } from "./total-servicio";
 
 /* El Booking de Doctores (Fase 4 · 4j · neg-salud-flow.js APP-NEG-SALUD-BOOKING: 1 Tu seguro + para quién + motivo → 2 Día y
    hora → 3 Revisa y envía). Usa el motor de citas (agenda de cada persona, candado por negocio). Lo propio:
@@ -20,10 +23,10 @@ export { filtroHoy };
 export const MOTIVOS = ["nuevo", "seguimiento", "receta", "papeles", "chequeo"] as const;
 
 async function servicio(c: Q, negocio: string, id: string) {
-  return (await c.query<{ id: string; name: Bi; k: string; cents: number; dur: number; esc: boolean; who: string[] }>(
-    `select i.id::text, i.name, coalesce(i.svc_kind, 'cons') as k, i.price_cents as cents, coalesce(i.duration_min, 30) as dur, coalesce((i.svc_attrs->>'esc')::boolean, false) as esc,
+  return (await c.query<{ id: string; name: Bi; k: string; cents: number; dur: number; esc: boolean; gratis: boolean; who: string[] }>(
+    `select i.id::text, i.name, coalesce(i.svc_kind, 'cons') as k, i.price_cents as cents, coalesce(i.duration_min, 30) as dur, coalesce((i.svc_attrs->>'esc')::boolean, false) as esc, i.is_free as gratis,
             coalesce((select array_agg(s.member_id::text) from staff_services s where s.item_id = i.id), '{}') as who
-       from items i where i.id = $1::bigint and i.business_id = $2 and i.module = 'svc' and i.removed_at is null and i.sell and i.status = 'live' and not i.is_extra`, [id, negocio])).rows[0] ?? null;
+       from items i where i.id = $1::bigint and i.business_id = $2 and i.module = 'svc' and i.removed_at is null and i.sell and i.status = 'live' and not i.is_extra and ${CONTROL_OK("i")} and ${CON_PRECIO_CATALOGO("i")}`, [id, negocio])).rows[0] ?? null;
 }
 async function licenciados(c: Q, negocio: string) {
   return new Set((await c.query<{ id: string }>(`select distinct l.member_id::text as id from licenses l where l.business_id = $1 and l.member_id is not null and l.status = 'valid'`, [negocio])).rows.map((r) => r.id));
@@ -60,9 +63,9 @@ export async function horasSalud(negocio: string, svc: string, con: string, i0: 
   return { dias, sl, sig, dur };
 }
 
-export type CitaSaludIn = { svc: string; con: string; i: number; m: number; seg: string; para: string; why?: string | null; nota?: string; interp?: boolean; sms?: boolean; clave: string };
-type Res = { ok: true; numero: string; st: "pend" | "ok" } | { ok: false; msg: Bi; hora?: true };
-const no = (es: string, en: string, extra?: { hora?: true }): Res => ({ ok: false, msg: { es, en }, ...extra });
+export type CitaSaludIn = { vistoGratis?: boolean; svc: string; con: string; i: number; m: number; seg: string; para: string; why?: string | null; nota?: string; interp?: boolean; sms?: boolean; clave: string };
+type Res = { ok: true; numero: string; st: "pend" | "ok" } | { ok: false; msg: Bi; precio?: true; hora?: true };
+const no = (es: string, en: string, extra?: { hora?: true; precio?: true }): Res => ({ ok: false, msg: { es, en }, ...extra });
 
 export async function enviarCitaSalud(userId: string, negocio: string, f: CitaSaludIn, entorno: string): Promise<Res> {
   if (!UUID.test(String(f?.clave)) || !ID.test(String(f?.svc)) || !(f?.con === "any" || UUID.test(String(f?.con)))) return no("Revisa tu cita y vuelve a intentarlo.", "Check your visit and try again.");
@@ -84,6 +87,8 @@ export async function enviarCitaSalud(userId: string, negocio: string, f: CitaSa
     const P = await preparar(c, negocio, f.svc, f.con);
     if (!P) { await c.query("rollback"); return no("Ese servicio no se reserva en línea.", "That service is not booked online."); }
     const { x, s } = P;
+    const cambio = precioCambio(f.vistoGratis, s);
+    if (cambio) { await c.query("rollback"); return no(cambio.es, cambio.en, { precio: true }); }
     if (!x.mods.includes("citas") || x.off.citas || x.off.svc) { await c.query("rollback"); return no(`${x.name} no toma citas en línea por ahora: llama al consultorio.`, `${x.name} is not taking online visits right now: call the clinic.`); }
     if (x.plan !== "pro") {
       const r = (await c.query<{ cap: number; usados: number }>(`select cfg_int('free_ops_cap') as cap, (select count(*)::int from operations where business_id = $1 and kind <> 'table' and free_quota_month = $2) as usados`, [x.id, x.mes])).rows[0];
@@ -102,7 +107,7 @@ export async function enviarCitaSalud(userId: string, negocio: string, f: CitaSa
     if (!seg) { await c.query("rollback"); return no("Agrega tu seguro o elige «No tengo seguro».", "Add your insurance or choose “No insurance”."); }
     const cat = (await c.query<CatSeguro>(`select key, kind, name, plans from insurers where state = 'PA'`)).rows;
     const cl: Clinica = { ins: H.ins, sin: H.sin, cash: H.cash, escala: H.escala };
-    const acc = aceptan(cl, seg), P0 = precioSalud({ k: s.k, cents: s.cents, esc: s.esc }, cl, seg, true), P1 = precioSalud({ k: s.k, cents: s.cents, esc: s.esc }, cl, seg, false);
+    const acc = aceptan(cl, seg), P0 = precioSalud({ k: s.k, cents: s.cents, esc: s.esc, gratis: s.gratis }, cl, seg, true), P1 = precioSalud({ k: s.k, cents: s.cents, esc: s.esc, gratis: s.gratis }, cl, seg, false);
     if (!acc && !H.sin && seg.kind === "none") { await c.query("rollback"); return no(`${x.name} no atiende sin seguro.`, `${x.name} does not see uninsured patients.`); }
     const dur = Math.max(15, s.dur);
     const h = huecos(x, P.cand, i, dur, 0, P.occ).filter(filtroHoy(x, i, s.k === "tele")).find((z) => z.m === m);
@@ -114,7 +119,7 @@ export async function enviarCitaSalud(userId: string, negocio: string, f: CitaSa
     const total = acc ? 0 : sinSeg, auto = x.pol.auto, ymd = fecha(x.hoy, i);
     const numero = `C-${(await c.query<{ n: string }>(`select nextval('operations_appt_seq')::text as n`)).rows[0]!.n}`;
     const det = {
-      rubro: "salud", svc: s.name, svcId: s.id, k: s.k, tele: s.k === "tele", para, sms: f.sms !== false, cualquiera: f.con === "any",
+      ...(s.gratis ? { gratis: true } : {}), rubro: "salud", svc: s.name, svcId: s.id, k: s.k, tele: s.k === "tele", para, sms: f.sms !== false, cualquiera: f.con === "any",
       seguro: { kind: seg.kind, insurer: seg.insurer, plan: seg.plan, last4: seg.last4, acepta: acc, nombre: { es: nombreSeguro(seg, cat, true), en: nombreSeguro(seg, cat, false) } },
       precio: { es: `${P0.l}${P0.s ? ` · ${P0.s}` : ""}`, en: `${P1.l}${P1.s ? ` · ${P1.s}` : ""}` }, sinSeg,
     };
@@ -134,6 +139,7 @@ export async function enviarCitaSalud(userId: string, negocio: string, f: CitaSa
     return { ok: true, numero, st: auto ? "ok" : "pend" };
   } catch (e) {
     await c.query("rollback").catch(() => undefined);
+    const fuera = textoParteFuera(e, "cliente"); if (fuera) return { ok: false, msg: fuera }; // Decisión DE · lo retenido ya se soltó
     throw e;
   } finally {
     c.release();

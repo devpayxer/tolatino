@@ -1,10 +1,17 @@
 # Pedido del mercado · Market order
 
-_Pantallas: la página de un mercado › Productos › «Tu pedido» (`/n/{negocio}/mercado`) y tu pedido (`/mercado/{M-…}`). Versión: 17 nov 2026.
+_Pantallas: la página de un mercado › Productos › «Tu pedido» (`/n/{negocio}/mercado`) y tu pedido (`/mercado/{M-…}`). Versión: 23 dic 2026.
 Audiencia: vecino. Tema: pedidos._
 
 ## Cómo funciona
 1. Agregas productos en la página del mercado. Lo que va **por libra** es un estimado.
+   - **Cómo lo quieres:** la hoja del producto muestra todas sus opciones (corte, grosor, limpieza, adobado…). Las que dicen **obligatorio**
+     hay que elegirlas; las **opcionales**, si quieres; en algunas puedes marcar varias. Si una cuesta, sale su precio («+$1» o «+$1/lb») y ya
+     va en el total de la línea.
+   - **Nota para el mostrador** (hasta 200 letras, en productos con opciones o por libra): «sin hueso», «en trozos chicos». No van teléfonos,
+     correos ni enlaces.
+   - El mismo producto con otro corte u otra nota es **otra línea**. En **Tu pedido** puedes **Editar** o **Quitar** cada una.
+   - Si el mercado cambió una opción o su precio antes de que envíes, te pide **elegirla otra vez**: nunca se cambia sola.
 2. **Tu pedido:** cómo lo recibes (pickup gratis o envío con su costo y mínimo), **si algo no hay** (Llámame · Uno parecido, con
    mi OK · No sustituir) y una nota.
 3. **Cuándo:** hoy o mañana. Pickup cada 30 min (desde 45 min después); envío en franjas de 1 hora. Las horas llenas no salen.
@@ -26,6 +33,7 @@ Audiencia: vecino. Tema: pedidos._
 - Luego: **Listo para recoger** o **En camino** → **Recogido / Entregado**. Todo sale en Mi cuenta › Pedidos.
 
 ## Para el mercado (Panel › Hoy › Pedidos del mercado)
+Cada producto trae destacado **lo que pidió** (opciones y nota) para preparar y pesar; el sustituto hereda la nota, no las opciones.
 **Aceptar** o **No puedo** (10 min) → por cada artículo por libra: **peso real + foto de la balanza** (obligatoria; el peso no
 puede pasar de 3 veces lo pedido) → **No hay**: quitarlo (no se cobra) o proponer otro producto (por unidad o **por libra**) →
 **Mandar al cliente**. Si el total real pasa lo retenido, sale **Pedir OK por $X más** (o corta menos): el pedido no se marca listo
@@ -33,6 +41,8 @@ hasta que el cliente diga que está bien; si dice que no, corta menos y manda el
 **Lo recogió / Entregado**.
 
 ## FAQ
+- **¿Puedo pedir dos cortes del mismo producto?** Sí: elige uno, agrégalo y vuelve a agregar con el otro. Salen en dos líneas.
+- **¿La nota cambia el precio?** No. Lo que cambia el precio son las opciones que dicen cuánto suman.
 - **¿Me pueden cobrar más de lo retenido?** Solo con tu OK: si pesa más, el mercado te lo pide («Pedir OK por $X más») y tú decides
   si está bien o que corten menos. Sin tu OK nunca.
 - **¿Se cobra dos veces si me piden el OK por más?** No: se retiene solo lo que falta y al final se cobra una vez lo real; lo que sobra
@@ -62,10 +72,34 @@ en el pedido: **Ofrecer a los que están en línea** (cuenta regresiva), **Asign
 recogida encendido, le dices el código al repartidor al darle el pedido (o tocas **Ya se lo di**). Desde que el repartidor lo tiene, ves su
 estado y el mapa; **«Entregado» es suyo** (con la prueba) y ahí se cobra lo real. Si no puede terminarlo, **Quitar** y lo terminas tú.
 
+## Si se cancela o no llega
+| Caso | Qué pasa y cuánto vuelve |
+|---|---|
+| El mercado lo cancela **ya aceptado**, antes de que salga | **Vuelve todo**: lo retenido se suelta, también los $X más que hubieras aprobado, y lo ya cobrado se devuelve entero. Te llega el motivo. |
+| El equipo de To'Latino lo cancela antes de que salga | Lo mismo: vuelve todo, con el motivo. |
+| **El mercado no pudo llevarlo** | **Vuelve todo**, con el envío y la propina. |
+| **Nadie lo recibió** | Se quedan cobrados solo **el envío y la propina**, porque el viaje se hizo. Los productos y su impuesto no los pagas. |
+| **No me llegó** | Sale en tu pedido cuando lleva más de **1 hora** en camino, y si se marcó «Entregado», hasta **7 días** después. Contesta el mercado (24 horas) y, si no, lo revisa To'Latino. |
+
+- **¿Cuándo puede decir el mercado que nadie lo recibió?** Cuando su repartidor esperó 5 minutos en tu puerta, te llamó 2 veces desde la app y dejó una foto.
+  Si falta algo de eso, solo puede cerrarlo como «No pudimos llevarlo», con todo de vuelta.
+- **¿Y si no estoy de acuerdo?** Pide ayuda desde el pedido, hasta 7 días después de que se cerró.
+- **¿Puedo pedir que me lo repongan si no llegó?** Mientras no conste como entregado, no: pide que no te lo cobren o que te lo devuelvan.
+- **¿Me cobran algo si lo cancelan?** No. Si tu tarjeta tarda en soltar lo retenido, tu pedido lo dice.
+
+**Para el mercado:** los pasos están en «Cancelar un pedido ya aceptado» y en «Panel: Entrega» › «No se pudo entregar».
+
 ## English
 
 ### How it works
 1. You add products on the market's page. What is sold **by the pound** is an estimate.
+   - **How you want it:** the product sheet shows all its options (cut, thickness, cleaning, seasoning…). **Required** ones must be chosen;
+     **optional** ones only if you want; some let you check several. If one costs extra, its price shows («+$1» or «+$1/lb») and is already in
+     the line total.
+   - **Note for the counter** (up to 200 characters, on products with options or sold by the pound): «boneless», «small pieces». No phone
+     numbers, emails or links.
+   - The same product with another cut or note is **another line**. In **Your order** you can **Edit** or **Remove** each one.
+   - If the market changed an option or its price before you send, you are asked to **choose it again**: it is never swapped on its own.
 2. **Your order:** how you get it (free pickup or delivery with its cost and minimum), **if something is out** (Call me · A similar one, with my
    OK · Do not substitute) and a note.
 3. **When:** today or tomorrow. Pickup every 30 min (starting 45 min from now); delivery in 1-hour windows. Full times don't show.
@@ -90,12 +124,15 @@ estado y el mapa; **«Entregado» es suyo** (con la prueba) y ahí se cobra lo r
 - Then: **Ready for pickup** or **On the way** → **Picked up / Delivered**. All of it shows in My account › Orders.
 
 ### For the market (Dashboard › Today › Market orders)
+Each product highlights **what they asked for** (options and note) to prepare and weigh; a substitute keeps the note, not the options.
 **Accept** or **Can't** (10 min) → for each by-the-pound item: **real weight + scale photo** (required; the weight can't go over 3 times what was
 asked) → **Out of stock**: remove it (not charged) or offer another product (by the unit or **by the pound**) → **Send to the client**. If the
 real total goes over what was held, **Ask OK for $X more** appears (or cut less): the order isn't marked ready until the customer says it's fine;
 if they say no, cut less and send the weight again → **It's ready / On the way** → **Picked up / Delivered**.
 
 ### FAQ
+- **Can I order two cuts of the same product?** Yes: choose one, add it, then add again with the other. They show as two lines.
+- **Does the note change the price?** No. Only options that say how much they add change the price.
 - **Can they charge me more than what was held?** Only with your OK: if it weighs more, the market asks you («Ask OK for $X more») and you decide
   whether it's fine or they should cut less. Never without your OK.
 - **Am I charged twice if they ask for my OK for more?** No: only what is missing is held and at the end the real amount is charged once; what is
@@ -124,3 +161,20 @@ For the market: with drivers in the app (Dashboard › Delivery › Your drivers
 **Offer to online drivers** (countdown), **Assign** to one, or **On the way · I take it**. With the pickup code on, you tell the driver the code
 when you hand over the order (or tap **Already handed over**). Once the driver has it, you see their status and the map; **"Delivered" is theirs**
 (with proof) and that is when the real total is charged. If they cannot finish, **Remove** them and finish it yourself.
+
+### If it is cancelled or does not arrive
+| Case | What happens and how much comes back |
+|---|---|
+| The market cancels it **after accepting**, before it leaves | **Everything comes back**: the hold is released, including the $X more you may have approved, and anything already charged is refunded in full. You get the reason. |
+| The To'Latino team cancels it before it leaves | The same: everything comes back, with the reason. |
+| **The market could not deliver it** | **Everything comes back**, delivery fee and tip included. |
+| **Nobody received it** | Only **the delivery fee and the tip** stay charged, because the trip was made. You do not pay for the products or their tax. |
+| **It never arrived** | It shows on your order once it has been on its way for more than **1 hour** and, if it was marked "Delivered", up to **7 days** later. The market replies (24 hours) and, if not, To'Latino reviews it. |
+
+- **When can the market say nobody received it?** When its driver waited 5 minutes at your door, called you 2 times from the app and left a photo. If any of
+  that is missing, it can only be closed as "We could not deliver it", with everything back.
+- **What if I disagree?** Ask for help from the order, up to 7 days after it was closed.
+- **Can I ask for a replacement if it did not arrive?** Not until it is marked as delivered: ask not to be charged or to get your money back.
+- **Am I charged anything if it is cancelled?** No. If your card takes a while to release the hold, your order says so.
+
+**For the market:** the steps are in "Cancel an accepted order" and in "Dashboard: Delivery" › "Could not deliver".

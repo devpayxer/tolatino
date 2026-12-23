@@ -197,6 +197,8 @@ const ADM = '5705550199';
     R(`insert into push_tokens (user_id, token_enc, app, platform, provider, token_hash, revoked_at, revoked_reason) select '${UA}', token_enc, app, platform, provider, md5('${RUN}') || md5('${RUN}x'), now(), 'admin' from push_tokens limit 1`);
     R(`insert into support_email_in (sns_message_id, ses_message_id, from_hash, from_domain, spf, dkim, spam, virus, status, reason, city_id, user_id)
        values ('n9u2-${RUN}', 'n9u2-${RUN}', md5('${RUN}') || md5('${RUN}y'), 'ejemplo.com', 'PASS', 'PASS', 'FAIL', 'PASS', 'rechazado', 'spam', 'hzl', '${UA}')`);
+    R(`insert into plan_subscriptions (operation_id, business_id, user_id, city_id, item_id, price_cents, dow, nth, window_m, charge_day, first_visit_on, next_visit_on, next_charge_on, payment_method, status, pause_reason)
+       values (${LEG}, '${NEG.id}', '${UA}', 'hzl', 1, 5000, 1, 1, 600, 1, current_date, current_date, current_date, 'pm_sim_n9u2_${RUN}', 'paused', 'negocio')`);
     // Por fila: el reclamo rechazado (sale) y el aprobado (nota interna del equipo al aplicar: no sale).
     T['claims.reason (rechazado)'] = tag('CRR'); T['claims.reason (aprobado)'] = tag('CRA');
     R(`insert into claims (business_id, user_id, city_id, role, method, call_phone, call_verified_at, status, reason, note, decided_at) values
@@ -209,7 +211,7 @@ const ADM = '5705550199';
       'driver_ledger.note', 'leg_charge_refunds.reason'];
     const SALEN = ['media.removed_note (admin)', 'photo_reports.note', 'recommendations.note', 'claims.reason (rechazado)', 'claims.note'];
     // Cada interna de texto libre del mapa tiene su caso aquí (una nueva sin caso pone esto en rojo).
-    const libres = internas.filter((k) => !['business_members.removed_reason', 'follows.ended_reason', 'business_referrals.reason', 'compa_conversations.handoff_reason', 'push_tokens.revoked_reason', 'support_email_in.reason', 'media.removed_reason'].includes(k));
+    const libres = internas.filter((k) => !['business_members.removed_reason', 'follows.ended_reason', 'business_referrals.reason', 'compa_conversations.handoff_reason', 'push_tokens.revoked_reason', 'support_email_in.reason', 'media.removed_reason', 'plan_subscriptions.pause_reason'].includes(k));
     ok(libres.every((k) => INTERNAS_TEXTO.includes(k)), `cada interna de texto libre tiene su nota única (${libres.length}): ${libres.filter((k) => !INTERNAS_TEXTO.includes(k)).join(', ') || 'todas'}`);
 
     // 18 dic (0483) · Un aviso agrupado de la persona: actor_ids (los ids de OTRAS personas, «internas») no sale; la fila sí.
@@ -241,7 +243,7 @@ const ADM = '5705550199';
     const archivo = (t) => sql(`select exporta from data_map where tabla = '${t}' and exporta is not null and rol = 'persona' limit 1`);
     for (const k of internas) {
       const [t, c] = k.split('.'), f = archivo(t), filas = J(f);
-      if (k === 'media.removed_reason' || k.startsWith('support_email_in') || k.startsWith('compa_conversations') || k.startsWith('push_tokens') || k.startsWith('business_referrals') || k.startsWith('business_members')) ok(filas.length > 0, `${f}.json trae sus filas (${filas.length})`);
+      if (k === 'media.removed_reason' || k.startsWith('support_email_in') || k.startsWith('compa_conversations') || k.startsWith('push_tokens') || k.startsWith('business_referrals') || k.startsWith('plan_subscriptions') || k.startsWith('business_members')) ok(filas.length > 0, `${f}.json trae sus filas (${filas.length})`);
       ok(filas.every((x) => !(c in x)), `la columna ${k} no sale (${f}.json, ${filas.length} filas)`);
       ok(!(z[`${f}.csv`]?.toString('utf8').split('\r\n')[0] ?? '').split(',').includes(c), `ni en la cabecera de ${f}.csv`);
     }

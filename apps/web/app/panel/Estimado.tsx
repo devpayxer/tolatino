@@ -29,13 +29,15 @@ export function estimadoVista(c: Ctx, x: CitaPanel): Bloque[] {
   if (e.estimado) out.push({ type: "rows", k: `${x.rubro === "hogar" ? E2("PRECIO COMPLETO", "FULL PRICE") : E2("ESTIMADO", "ESTIMATE")} · ${E2("VERSIÓN", "VERSION")} ${e.estimado.v}${e.estimado.st === "sent" ? E2(" · ESPERA SU OK", " · AWAITING OK") : ""}`, items: e.estimado.lineas.map(fila) });
   if (e.extras.length) out.push({ type: "rows", k: E2("ALGO MÁS", "SOMETHING ELSE"), items: e.extras.map(fila) });
   const d = e.dinero;
-  if (e.estimado || e.extras.length) out.push({ type: "kv", items: [
+  if (e.estimado || e.extras.length || d.vuelve) out.push({ type: "kv", items: [
     { k: E2("APROBADO", "APPROVED"), v: money(d.aprobado) },
     ...(d.base ? [{ k: x.rubro === "hogar" ? E2("VISITA O SERVICIO", "VISIT OR SERVICE") : E2("SERVICIO O DIAGNÓSTICO", "SERVICE OR DIAGNOSIS"), v: d.credito ? `${money(d.base)} · ${E2("se descuenta", "credited")}` : money(d.base) }] : []),
-    ...(d.dep ? [{ k: E2("DEPÓSITO PAGADO", "DEPOSIT PAID"), v: `−${money(d.dep)}` }] : []),
+    ...(d.dep || d.volvio ? [{ k: E2("DEPÓSITO PAGADO", "DEPOSIT PAID"), v: `−${money(d.dep + d.volvio)}` }] : []),
+    ...(d.volvio ? [{ k: E2("VOLVIÓ A SU TARJETA", "WENT BACK TO THEIR CARD"), v: money(d.volvio) }] : []),
+    ...(d.vuelve > d.volvio ? [{ k: x.st === "done" ? E2("VUELVE A SU TARJETA", "GOES BACK TO THEIR CARD") : E2("VUELVE A SU TARJETA AL CERRAR", "GOES BACK TO THEIR CARD AT CLOSING"), v: money(d.vuelve - d.volvio) }] : []),
     ...(d.retenido ? [{ k: E2("RETENIDO EN SU TARJETA", "HELD ON THEIR CARD"), v: money(d.retenido) }] : []),
     ...(d.cobrado ? [{ k: E2("COBRADO", "CHARGED"), v: money(d.cobrado) }] : []),
-    { k: E2("POR COBRAR EN EL LOCAL", "TO COLLECT IN PERSON"), v: money(d.local) },
+    ...(x.st === "done" ? [] : [{ k: E2("POR COBRAR EN PERSONA", "TO COLLECT IN PERSON"), v: money(d.cierre.local) }]), // con lo final; ya cerrada lo dice pagoCerrada (Citas.tsx), con cómo le pagaron
   ] });
   return out;
 }
@@ -73,9 +75,9 @@ export function estimadoArmar(c: Ctx, x: CitaPanel, xtra = false): Bloque[] {
     const d = L[i]!;
     if (!xtra) out.push({ type: "chips", k: E2("¿QUÉ TAN URGENTE?", "HOW URGENT?"), items: (["now", "soon", "later"] as const).map((u) => ({ l: U[u][0], v: d.urg === u ? "selected" : "filter", onClick: () => set(i, { urg: u }) })) });
     out.push({ type: "field", k: E2("QUÉ ES", "WHAT IT IS"), val: d.t, max: 90, count: `${d.t.length}/90`, ph: x.rubro === "hogar" ? E2("Ej.: Llave de paso del inodoro", "E.g.: Toilet shutoff valve") : E2("Ej.: Pastillas delanteras", "E.g.: Front brake pads"), onChange: (v) => set(i, { t: v.slice(0, 90), tEn: undefined }) });
-    out.push({ type: "field", area: true, rows: 2, max: 240, k: E2("POR QUÉ · LA MEDIDA O EL CÓDIGO", "WHY · THE MEASUREMENT OR THE CODE"), val: d.why, count: `${d.why.length}/240`, ph: E2("Ej.: Quedan 2 mm; el mínimo seguro es 3 mm.", "E.g.: 2 mm left; the safe minimum is 3 mm."), onChange: (v) => set(i, { why: v.slice(0, 240), whyEn: undefined }) });
-    out.push({ type: "field", k: x.rubro === "hogar" ? E2("MATERIAL", "MATERIAL") : E2("PIEZA", "PART"), val: d.pn, max: 60, ph: E2("Ej.: Pastillas de cerámica", "E.g.: Ceramic pads"), onChange: (v) => set(i, { pn: v.slice(0, 60), pnEn: undefined }) });
-    out.push({ type: "field", k: E2("PRECIO DE LA PIEZA · DÓLARES", "PART PRICE · DOLLARS"), val: d.pc, pre: "$", im: "decimal", ph: "0", onChange: (v) => set(i, { pc: v.replace(/[^\d.]/g, "").slice(0, 8) }) });
+    out.push({ type: "field", area: true, rows: 2, max: 240, k: x.rubro === "hogar" ? E2("POR QUÉ HACE FALTA", "WHY IT IS NEEDED") : E2("POR QUÉ · LA MEDIDA O EL CÓDIGO", "WHY · THE MEASUREMENT OR THE CODE"), val: d.why, count: `${d.why.length}/240`, ph: x.rubro === "hogar" ? E2("Ej.: No cierra del todo y sigue goteando.", "E.g.: It does not close all the way and keeps dripping.") : E2("Ej.: Quedan 2 mm; el mínimo seguro es 3 mm.", "E.g.: 2 mm left; the safe minimum is 3 mm."), onChange: (v) => set(i, { why: v.slice(0, 240), whyEn: undefined }) });
+    out.push({ type: "field", k: x.rubro === "hogar" ? E2("MATERIAL", "MATERIAL") : E2("PIEZA", "PART"), val: d.pn, max: 60, ph: x.rubro === "hogar" ? E2("Ej.: Llave de paso de 1/2 pulgada", "E.g.: 1/2 inch shutoff valve") : E2("Ej.: Pastillas de cerámica", "E.g.: Ceramic pads"), onChange: (v) => set(i, { pn: v.slice(0, 60), pnEn: undefined }) });
+    out.push({ type: "field", k: x.rubro === "hogar" ? E2("PRECIO DEL MATERIAL · DÓLARES", "MATERIAL PRICE · DOLLARS") : E2("PRECIO DE LA PIEZA · DÓLARES", "PART PRICE · DOLLARS"), val: d.pc, pre: "$", im: "decimal", ph: "0", onChange: (v) => set(i, { pc: v.replace(/[^\d.]/g, "").slice(0, 8) }) });
     out.push({ type: "step", t: E2("Mano de obra", "Labor"), s: `${E2("Horas", "Hours")} × ${money(x.rate)} ${E2("la hora (Tu herramienta)", "per hour (Your tools)")}`, v: `${d.h} h`, onM: () => set(i, (u) => ({ h: Math.max(0, Math.round((u.h - 0.5) * 10) / 10) })), onP: () => set(i, (u) => ({ h: Math.min(200, Math.round((u.h + 0.5) * 10) / 10) })) });
     out.push({ type: "photos", k: d.urg === "now" || xtra ? E2("FOTO · OBLIGATORIA: EL CLIENTE LA VE", "PHOTO · REQUIRED: THE CLIENT SEES IT") : E2("FOTO · OPCIONAL", "PHOTO · OPTIONAL"), count: `${d.fotoU ? 1 : 0}/1`, cols: 3,
       items: d.fotoU ? [{ key: d.fotoU, bg: `url("${d.fotoU}")`, onClick: () => c.setUi({ [`estF_${d.k}`]: null }) }] : [],

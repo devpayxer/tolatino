@@ -14,13 +14,15 @@ import type { Negocio360 } from "@/lib/admin-negocios";
 import type { ParDup } from "@/lib/admin-negocios-dup";
 import { filasDup } from "./DupFila";
 import { fmtHora } from "@/lib/panel-reglas";
+import { KIND_ETIQ } from "@/lib/catalogo-sub-comun";
 import { KINDS_LOCAL } from "@/lib/noche-comun";
 import { PuntoAdmin } from "./PuntoAdmin";
-import { cambiarEstado, precioCorregir, quienCorregir, tipoNoche, cierreTemporal, editarCampo, especialidadesCambiar, foto, licencia, moduloPausar, nota, novedadOcultar, vacanteOcultar, platoOcultar, propiedadOcultar, mayoresRevisar, carroOcultar, reabrir, resenaOcultar, restaurar, sello, staffPagina, mensajeAlDueno, invitarReclamar, pedirCategoria, pedirTransferencia, accesoPanelEquipo } from "./acciones-negocios";
+import { cambiarEstado, especialidadVerificar, precioCorregir, quienCorregir, tipoForzado, cierreTemporal, editarCampo, especialidadesCambiar, foto, licencia, moduloPausar, nota, novedadOcultar, vacanteOcultar, platoOcultar, propiedadOcultar, mayoresRevisar, carroOcultar, reabrir, resenaOcultar, restaurar, sello, staffPagina, mensajeAlDueno, invitarReclamar, pedirCategoria, pedirTransferencia, accesoPanelEquipo } from "./acciones-negocios";
 import type { ResAdm } from "./acciones-colas";
 import { ConfirmarMotivo, Toast, useAncho, useToast, type Confirmar } from "./Colas";
 import { N360Dinero } from "./N360Dinero";
 import { EspecialidadesNegocio } from "./EspecialidadesNegocio";
+import type { AutoFicha360 } from "@/lib/admin-negocio-auto";
 import { N360Oper } from "./N360Oper";
 import { N360Alcohol, type PuedeAlc } from "./N360Alcohol";
 import type { AlcNegocio } from "@/lib/admin-alcohol";
@@ -75,7 +77,7 @@ const VERBO = (E2: EF): Record<string, string> => ({
   "comentario.mostrar": E2("volvió a mostrar un comentario en", "showed again a comment on"),
   "negocio.modulo.pausar": E2("pausó un módulo de", "paused a module of"),
   "negocio.modulo.reanudar": E2("reanudó un módulo de", "resumed a module of"),
-  "negocio.noche.tipo": E2("ajustó el tipo de local de", "adjusted the venue type of"), "negocio.precio": E2("corrigió el nivel de precio de", "corrected the price level of"), "negocio.quien": E2("corrigió para quién atiende en", "corrected who they serve at"), "negocio.ocultar": E2("ocultó", "hid"),
+  "negocio.noche.tipo": E2("ajustó el tipo de local de", "adjusted the venue type of"), "negocio.tipo": E2("ajustó el tipo de negocio de", "adjusted the business type of"), "negocio.declarado.verificar": E2("verificó lo que declara", "verified what is declared by"), "negocio.declarado.quitar": E2("quitó una verificación a", "removed a verification from"), "negocio.precio": E2("corrigió el nivel de precio de", "corrected the price level of"), "negocio.quien": E2("corrigió para quién atiende en", "corrected who they serve at"), "negocio.ocultar": E2("ocultó", "hid"),
   "negocio.suspender": E2("suspendió", "suspended"), "negocio.cerrar": E2("cerró", "closed"), "negocio.restaurar": E2("restauró", "restored"),
   "negocio.cierre_temporal": E2("cerró temporalmente", "temporarily closed"), "negocio.reabrir": E2("reabrió", "reopened"),
   "negocio.dueno.cambiar": E2("cambió el dueño de", "changed the owner of"),
@@ -107,16 +109,14 @@ const fecha = (iso: string | null, en = false) => (iso ? new Date(iso).toLocaleD
 const hace = (iso: string, ahora: number, en = false) => { const h = (ahora - new Date(iso).getTime()) / 3_600_000; return en ? (h < 1 ? "just now" : h < 24 ? `${Math.floor(h)} h ago` : `${Math.floor(h / 24)} d ago`) : h < 1 ? "hace un momento" : h < 24 ? `hace ${Math.floor(h)} h` : `hace ${Math.floor(h / 24)} d`; };
 const val = (x: unknown) => (x && typeof x === "object" ? Object.values(x as Record<string, unknown>).filter((v) => typeof v === "string" || typeof v === "number").join(" · ") : String(x ?? "—"));
 
-/* Cómo cobra un servicio de Auto u Hogar (4a), para el Super Admin. */
+/* Cómo cobra un servicio, para el Super Admin: el nombre sale de lib/cobro/<categoría>.ts (KIND_ETIQ) y aquí van solo los que esta pantalla dice con las
+   palabras del editor del dueño (4a). */
 const KIND_L = (E2: EF): Record<string, string> => ({
+  ...Object.fromEntries(Object.entries(KIND_ETIQ).map(([k, v]) => [k, E2(v.es, v.en)])),
   fijo: E2("Precio cerrado", "Fixed price"), desde: E2("Desde · estimado", "From · estimate"), cotiza: E2("Se cotiza", "By quote"),
-  diag: E2("Diagnóstico", "Diagnosis"), lav: E2("Por tamaño", "By size"), goma: E2("Por goma", "Per tire"), insp: E2("Inspección", "Inspection"),
-  grua: E2("Grúa · se llama", "Tow · call"), visita: E2("Visita", "Visit"), hora: E2("Por hora", "Hourly"), area: E2("Por medida", "By measurement"),
-  pres: E2("Presupuesto", "Estimate"), emer: E2("Emergencia 24/7", "24/7 emergency"), plan: "Plan", pack: E2("Paquete", "Package"),
-  unid: E2("Por unidad", "Per unit"), asiento: E2("Por asiento", "Per seat"), priv: E2("Vehículo completo", "Whole vehicle"),
-  caja: E2("Caja o envío", "Box or shipping"), cover: E2("Entrada (sigue al cover)", "Entry (follows the cover)"), lista: E2("Lista", "List"),
-  mesa: E2("Mesa", "Table"), vip: "VIP", evento: E2("Noche especial (espera a Eventos)", "Special night (waits for Events)"),
-  fecha: E2("Por fecha", "By date")
+  lav: E2("Por tamaño", "By size"), goma: E2("Por goma", "Per tire"), grua: E2("Grúa · se llama", "Tow · call"), area: E2("Por medida", "By measurement"),
+  emer: E2("Emergencia 24/7", "24/7 emergency"), cover: E2("Entrada (sigue al cover)", "Entry (follows the cover)"),
+  evento: E2("Noche especial (espera a Eventos)", "Special night (waits for Events)")
 });
 /* Iglesias (4ia): la forma de cada servicio (nunca un cobro en la app): gratis · donativo sugerido · precio total · curso. */
 const usdN = (c: number) => `$${Math.round(c / 100).toLocaleString("en-US")}`;
@@ -130,8 +130,8 @@ const COT_CATS = ["NEG-AUTO", "NEG-HOGAR", "NEG-TRANS", "NEG-FIESTA"];
 const VENDE = ["NEG-FOOD", ...VENDE_SVC, ...VENDE_RET];
 /* KINDS_LOCAL (Noche) en los dos idiomas (el texto en español es el mismo de lib/noche-comun.ts). */
 const KL = (E2: EF): Record<string, string> => ({ club: E2("Discoteca", "Nightclub"), salsa: E2("Salsa y bachata", "Salsa and bachata"), urbano: E2("Urbano", "Urban"), banda: E2("Banda y cantina", "Banda and cantina"), bar: E2("Bar", "Bar"), sport: E2("Bar deportivo", "Sports bar"), karaoke: E2("Karaoke", "Karaoke"), billar: E2("Billar", "Pool hall"), cerve: E2("Cervecería", "Brewery"), lounge: E2("Lounge", "Lounge"), show: E2("Espectáculos", "Shows"), dj: E2("DJ (por fecha)", "DJ (by date)"), promo: E2("Promotor (por fecha)", "Promoter (by date)"), salon: E2("Salón (por fecha)", "Venue (by date)") });
-export function N360({ n, tab, din, oper, operK = "all", evts = null, sop, cpa, cambios = [], cats = [], dups = null, alc, alcPuede = { pausar: false, revocar: false } }: { n: Negocio360; tab: string; din?: Dinero | null; oper?: Oper360 | null; operK?: string; evts?: Evts360 | null; sop?: CasoSop[]; cpa?: CompaNegocio | null;
-  alc?: AlcNegocio | null; alcPuede?: PuedeAlc;
+export function N360({ auto = null, n, tab, din, oper, operK = "all", evts = null, sop, cpa, cambios = [], cats = [], dups = null, alc, alcPuede = { pausar: false, revocar: false } }: { n: Negocio360; tab: string; din?: Dinero | null; oper?: Oper360 | null; operK?: string; evts?: Evts360 | null; sop?: CasoSop[]; cpa?: CompaNegocio | null;
+  alc?: AlcNegocio | null; alcPuede?: PuedeAlc; auto?: AutoFicha360 | null;
   cambios?: { id: string; type: string; caso: string | null }[]; cats?: { id: string; l: string }[]; dups?: ParDup[] | null }) {
   const ahora = useAhora(); // 9b-1 · «hace N min»: el mismo ahora en el servidor y en la hidratación (lib/ahora.tsx)
   const router = useRouter(), w = useAncho(), desk = w >= 1024, { E2 } = useE2(), en = E2("", "x") === "x";
@@ -205,6 +205,16 @@ export function N360({ n, tab, din, oper, operK = "all", evts = null, sop, cpa, 
             : [{ label: E2("Restaurar", "Restore"), variant: "secondary", onClick: () => setConf({ titulo: E2("¿Por qué vuelve esta foto?", "Why is this photo coming back?"), plantillas: [E2("No rompe las reglas del barrio", "It doesn’t break the neighborhood rules"), E2("El reporte no trae evidencia", "The report has no evidence")], nota: "interna", hacer: (m) => foto(n.id, f.id, false, m) }) }]) : undefined,
         }))} />
         {vis.length === 1 ? <A.AdminNote tone="info" icon="image">{E2("Es la única foto visible: para quitarla, pide al dueño que suba otra.", "It’s the only visible photo: to remove it, ask the owner to upload another.")}</A.AdminNote> : null}
+        {auto ? <A.AdminList label={E2("AUTO · ATENCIÓN Y ZONA", "AUTO · HOURS AND AREA")} rows={[
+          { icon: "clock", title: E2("Atiende las 24 horas", "Open 24 hours"), sub: auto.h24 ? E2("Sí: recibe emergencias a cualquier hora", "Yes: takes emergencies at any hour") : E2("No: solo en su horario", "No: only in its hours"), tag: auto.h24 ? E2("24 H", "24 H") : undefined },
+          { icon: "pin", title: E2("Zona que cubre", "Area it covers"), sub: auto.zona != null ? E2(`Hasta ${auto.zona} millas`, `Up to ${auto.zona} miles`) : E2("Sin zona puesta", "No area set") },
+          ...auto.declarado.map((x) => ({ icon: "shield", title: en ? x.en : x.es, sub: !x.verificada ? E2("Declarado por el negocio, sin verificar. No sale en su página.", "Declared by the business, not verified. It does not show on its page.") : x.vigente ? E2("Declarado por el negocio y verificado. Sale en su página.", "Declared by the business and verified. It shows on its page.") : E2("Verificado, pero hoy el negocio no lo declara. Sale en su página.", "Verified, but the business does not declare it now. It shows on its page."),
+            tag: x.verificada ? E2("VERIFICADO", "VERIFIED") : E2("DECLARADO", "DECLARED"), tone: x.verificada ? "signal" : undefined,
+            actions: !P.editar ? undefined : [x.verificada
+              ? { label: E2("Quitar", "Remove"), variant: "danger", onClick: () => setConf({ titulo: E2(`Quitar la verificación · ${x.es}`, `Remove the verification · ${x.en}`), sub: E2("Deja de salir en su página y en los filtros. El motivo queda en el historial.", "It stops showing on their page and in the filters. The reason stays in the history."), peligro: true,
+                  plantillas: [E2("El certificado venció", "The certificate expired"), E2("El negocio ya no lo ofrece", "The business no longer offers it"), E2("No se pudo comprobar", "It could not be confirmed")], nota: "interna", hacer: (m) => especialidadVerificar(n.id, x.clave, false, m) }) }
+              : { label: E2("Verificar", "Verify"), variant: "secondary", onClick: () => setConf({ titulo: E2(`Verificar · ${x.es}`, `Verify · ${x.en}`), sub: E2("Compruébalo antes con su certificado o su registro oficial. Al verificarlo sale en su página y en los filtros de Auto.", "Check their certificate or official record first. Once verified it shows on their page and in the Auto filters."),
+                  plantillas: [E2("Vimos su certificado vigente", "We saw their valid certificate"), E2("Está en el registro oficial", "It is in the official registry"), E2("Lo confirmó la aseguradora", "The insurer confirmed it")], nota: "interna", hacer: (m) => especialidadVerificar(n.id, x.clave, true, m) }) }] }))]} /> : null}
         <A.AdminList label={E2("LO QUE VE EL CLIENTE", "WHAT THE CUSTOMER SEES")} rows={[campo("name", E2("Nombre", "Name"), n.name), campo("about", E2("Quiénes somos", "About us"), n.about?.es ?? "", true), { icon: "grid", title: E2("Categoría y especialidades", "Category and specialties"), sub: `${n.cat}${n.esp.actuales.length ? ` · ${n.esp.actuales.map((id) => { const o = n.esp.opciones.find((x) => x.id === id); return o ? (en ? o.en : o.es) : id; }).join(" · ")}` : ""}`,
             actions: P.editar && n.status !== "merged" ? [{ label: E2("Cambiar especialidades", "Change specialties"), variant: "secondary", onClick: () => { setEspSel(n.esp.actuales); setEspQ(""); } }] : undefined }, campo("phone", E2("Teléfono", "Phone"), n.phone), campo("address", E2("Dirección", "Address"), n.address ?? ""),
           // C-018 · Nivel de precio: lo elige el negocio en su panel; aquí se ve y se corrige con motivo (el dueño ve «To’Latino ajustó tu nivel de precio»).
@@ -305,9 +315,12 @@ export function N360({ n, tab, din, oper, operK = "all", evts = null, sop, cpa, 
         {n.herramientaNoche ? <>
           <A.AdminList label={E2("ESTA NOCHE · SOLO LECTURA", "TONIGHT · READ ONLY")} rows={[{ icon: "drink", title: E2("Esta noche", "Tonight"), sub: `${n.herramientaNoche.resumen}${E2(" · tipo ", " · type ")}${kl(n.herramientaNoche.kind, KINDS_LOCAL.find((k) => k[0] === n.herramientaNoche!.kind)?.[1] ?? n.herramientaNoche.kind)}${n.herramientaNoche.forzado ? E2(" (ajustado por To’Latino)", " (adjusted by To’Latino)") : E2(" (por subcategoría)", " (by subcategory)")}` },
             ...n.herramientaNoche.hist.map((p) => ({ icon: "clock", title: p.t, sub: `${new Date(p.at).toLocaleString(en ? "en-US" : "es-US", { weekday: "short", hour: "numeric", minute: "2-digit" })} · ${p.quien ?? "—"}` }))]} />
-          {P.editar ? <PanelBloques bloques={[{ type: "chips", k: E2("TIPO DEL LOCAL · DECIDE LA PESTAÑA, EL BOTÓN Y LAS RESEÑAS", "VENUE TYPE · SETS THE TAB, THE BUTTON AND THE REVIEWS"), items: [{ l: E2("Por subcategoría", "By subcategory"), v: n.herramientaNoche.forzado ? "filter" : "selected", onClick: () => setConf({ titulo: E2("¿Por qué vuelve al tipo de sus subcategorías?", "Why is it going back to its subcategory type?"), nota: "interna", hacer: (m) => tipoNoche(n.id, null, m) }) },
-            ...KINDS_LOCAL.map(([k, l]) => ({ l: kl(k, l), v: n.herramientaNoche!.forzado && n.herramientaNoche!.kind === k ? "selected" : "filter", onClick: () => setConf({ titulo: E2(`Cambiar el tipo a «${l}»`, `Change the type to “${kl(k, l)}”`), sub: E2("El dueño ve «To’Latino ajustó el tipo de tu negocio». Queda en el historial.", "The owner sees “To’Latino adjusted your business type.” It stays in the history."), nota: "interna", hacer: (m) => tipoNoche(n.id, k, m) }) }))] }]} /> : null}
         </> : null}
+        {n.tipoNegocio ? <PanelBloques bloques={[{ type: "chips", k: E2("TIPO DE NEGOCIO · DECIDE SU HERRAMIENTA, LA PESTAÑA Y EL BOTÓN", "BUSINESS TYPE · SETS THEIR TOOL, THE TAB AND THE BUTTON"), items: [
+          { l: `${E2("Por subcategoría", "By subcategory")} · ${bi(n.tipoNegocio.deSubsNombre)}`, v: n.tipoNegocio.forzado ? "filter" : "selected",
+            onClick: P.editar && n.tipoNegocio.puedeForzar && n.tipoNegocio.forzado ? () => setConf({ titulo: E2("¿Por qué vuelve al tipo de sus subcategorías?", "Why is it going back to its subcategory type?"), sub: E2("El dueño recibe «To’Latino ajustó el tipo de tu negocio». Queda en el historial.", "The owner gets “To’Latino adjusted your business type.” It stays in the history."), nota: "interna", hacer: (m) => tipoForzado(n.id, null, m) }) : undefined },
+          ...(n.tipoNegocio.puedeForzar ? n.tipoNegocio.opciones.map((o) => ({ l: `${bi(o.name)}${o.apagado ? E2(" · apagado", " · turned off") : ""}`, v: n.tipoNegocio!.forzado === o.key ? "selected" : "filter",
+            onClick: P.editar && n.tipoNegocio!.forzado !== o.key ? () => setConf({ titulo: E2(`Cambiar el tipo a «${o.name.es}»`, `Change the type to “${o.name.en}”`), sub: E2("El dueño recibe «To’Latino ajustó el tipo de tu negocio». Queda en el historial.", "The owner gets “To’Latino adjusted your business type.” It stays in the history."), nota: "interna", hacer: (m) => tipoForzado(n.id, o.key, m) }) : undefined })) : [])] }]} /> : null}
         {n.herramientaFiesta ? <A.AdminList label={E2("SU HERRAMIENTA · SOLO LECTURA", "THEIR TOOL · READ ONLY")} rows={[{ icon: "calendar", title: E2("Calendario y depósito", "Calendar and deposit"), sub: n.herramientaFiesta.resumen }]} /> : null}
         {n.herramientaSP ? <A.AdminList label={E2("SU HERRAMIENTA · SOLO LECTURA", "THEIR TOOL · READ ONLY")} rows={[{ icon: n.cat_id === "NEG-SALUD" ? "insurance" : "law", title: n.cat_id === "NEG-SALUD" ? E2("Seguros e idiomas", "Insurance and languages") : E2("Licencias y el total por escrito", "Licenses and the total in writing"), sub: n.herramientaSP.resumen + (n.herramientaSP.acepta ? ` · «${n.herramientaSP.acepta}»` : "") },
           ...n.herramientaSP.gov.filter((g) => g.gov > 0).map((g) => ({ icon: "law", title: bi(g.name), sub: E2(`Honorario $${(g.cents / 100).toLocaleString("en-US")} + gobierno $${(g.gov / 100).toLocaleString("en-US")} = total $${((g.cents + g.gov) / 100).toLocaleString("en-US")}`, `Fee $${(g.cents / 100).toLocaleString("en-US")} + government $${(g.gov / 100).toLocaleString("en-US")} = total $${((g.cents + g.gov) / 100).toLocaleString("en-US")}`) }))]} /> : null}

@@ -1,5 +1,6 @@
 import "server-only";
 import type { Pool, PoolClient } from "pg";
+import { TIPO_SQL } from "./tipo-negocio";
 import { db } from "./db";
 import { herramientaEdu } from "./edu";
 import { fechaCorta, precioInsc, type Bi } from "./inscripciones-comun";
@@ -15,14 +16,14 @@ type Q = Pool | PoolClient;
 const HOY_SQL = `(now() at time zone ci.timezone)::date`;
 
 export async function herramientaNinos(negocio: string, c: Q = db()): Promise<HerrNinos | null> {
-  const b = (await c.query<{ subs: string[]; ov: string | null; fv: string[]; edad: [number, number] | null; amin: number | null; amax: number | null; ccis: boolean | null; ext: boolean | null;
+  const b = (await c.query<{ subs: string[]; tipo: string | null; ov: string | null; fv: string[]; edad: [number, number] | null; amin: number | null; amax: number | null; ccis: boolean | null; ext: boolean | null;
     meals: boolean | null; night: boolean | null; tr: boolean | null; med: boolean | null; espera: number | null; semana: number | null; casa: boolean | null; esp: boolean | null }>(
-    `select coalesce((select array_agg(sc.name->>'es') from subcategorias_vivas sc where sc.id = any(b.subcategory_ids)), '{}') as subs, s.kind_override as ov, b.filter_values as fv,
+    `select ${TIPO_SQL()} as tipo, coalesce((select array_agg(sc.name->>'es') from subcategorias_vivas sc where sc.id = any(b.subcategory_ids)), '{}') as subs, s.kind_override as ov, b.filter_values as fv,
             case when jsonb_typeof(b.category_attrs->'edad') = 'array' then array[(b.category_attrs->'edad'->>0)::int, (b.category_attrs->'edad'->>1)::int] end as edad,
             s.age_min as amin, s.age_max as amax, s.ccis, s.extended as ext, s.meals, s.night, s.transport as tr, s.medicaid as med, s.eval_wait_w as espera, s.week_cents as semana, s.home_based as casa, s.esp
        from businesses b left join insc_settings s on s.business_id = b.id where b.id = $1 and b.category_id = 'NEG-NINOS'`, [negocio])).rows[0];
   if (!b) return null;
-  const kind = kindNinosDe(b.subs, b.ov), cuidado = esCuidado(kind), fv = b.fv ?? [];
+  const kind = kindNinosDe(b.tipo, b.ov), cuidado = esCuidado(kind), fv = b.fv ?? [];
   const L = (await c.query<{ status: string; number: string | null; vence: string | null }>(
     `select status, number, next_review::text as vence from licenses where business_id = $1 and kind = 'pa_dhs_childcare' and status not in ('withdrawn', 'not_found', 'revoked') order by (status = 'valid') desc, id desc limit 1`, [negocio])).rows[0];
   const lic: LicNinos = !L ? { estado: "none", numero: null, vence: null } : { estado: L.status === "valid" ? "valid" : L.status === "expired" ? "expired" : "review", numero: L.number, vence: L.vence };

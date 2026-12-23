@@ -9,23 +9,25 @@
 import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
+import { esGratis } from "@/lib/total-servicio";
 import { useRef, useState, type ComponentType } from "react";
 import { subirFoto } from "@/lib/subir-foto";
 import { LINEA_TRANS } from "@/lib/transporte-comun";
 import type { BookingViaje } from "@/lib/viajes";
 import { MetodoPago, marcaB, tarjetaL, type ModoTarjeta, type Tarjeta } from "../../../pago/MetodoPago";
+import { ResumenPago, SalidasDeposito } from "../../../pago/ResumenPago";
 import { useVerificacion } from "../../../pago/Verificacion";
 import { reservarViajeAccion } from "./acciones";
 import { uuid } from "@/lib/uuid";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { fotoFondo } from "@tolatino/ui";
 
-type N = "Icon" | "Button" | "StepHeader" | "DateStrip" | "TimeSlots" | "PaymentSummary" | "DepositOutcomes" | "QtyStepper";
+type N = "Icon" | "Button" | "StepHeader" | "DateStrip" | "TimeSlots" | "QtyStepper";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-const { Icon, Button, StepHeader, DateStrip, TimeSlots, PaymentSummary, DepositOutcomes, QtyStepper } = UI as unknown as Record<N, ComponentType<any>>;
+const { Icon, Button, StepHeader, DateStrip, TimeSlots, QtyStepper } = UI as unknown as Record<N, ComponentType<any>>;
 const K = "font-mono text-[10px] font-bold tracking-[0.2em] text-ink/60";
 const caja = "rounded-[18px] border border-ink/[.07] bg-white";
-import { usd as dinero } from "@/lib/dinero-comun";
+import { usd as dineroB } from "@/lib/dinero-comun";
 const horaL = (m: number) => `${Math.floor(m / 60) % 12 || 12}:${String(m % 60).padStart(2, "0")} ${m < 720 ? "AM" : "PM"}`;
 const DOW = (es: unknown): string[] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [E2("DOM", "SUN"), E2("LUN", "MON"), E2("MAR", "TUE"), E2("MIÉ", "WED"), E2("JUE", "THU"), E2("VIE", "FRI"), E2("SÁB", "SAT")]; };
 const DL = (es: unknown): string[] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [E2("domingo", "Sunday"), E2("lunes", "Monday"), E2("martes", "Tuesday"), E2("miércoles", "Wednesday"), E2("jueves", "Thursday"), E2("viernes", "Friday"), E2("sábado", "Saturday")]; };
@@ -35,6 +37,8 @@ export function ViajeBooking({ b, es, pago, yo }: { b: BookingViaje; es: boolean
   const E2 = (a: string, z: string) => dosIdiomas(es, a, z);
   const router = useRouter();
   const s = b.svc, asiento = s.k === "asiento", esCaja = s.k === "caja", cot = s.k === "cotiza", nm = (x: { es: string; en: string }) => (es ? x.es : x.en || x.es), linea = nm(LINEA_TRANS);
+  // CZ (0536) · Lo marcado «Gratis» se dice «Gratis», nunca «$0».
+  const dinero = (c: number) => (s.gratis && !c ? E2("Gratis", "Free") : dineroB(c));
   const i0 = Math.max(0, b.dias.findIndex((d) => d.salidas.some((z) => z.libre)));
   const [paso, setPaso] = useState(0), [i, setI] = useState(i0), [sel, setSel] = useState<{ run: string; m: number } | null>(null);
   const [adults, setAdults] = useState(1), [kids, setKids] = useState(0), [ninoSeat, setNinoSeat] = useState(false), [extra, setExtra] = useState(0), [nota, setNota] = useState(""), [sms, setSms] = useState(true);
@@ -48,7 +52,7 @@ export function ViajeBooking({ b, es, pago, yo }: { b: BookingViaje; es: boolean
   const V = useVerificacion(es, pago?.modo, pago?.pk);
 
   const seats = adults + kids, child = s.child ?? s.cents;
-  const bagsX = b.aj.extra == null ? 0 : extra;
+  const bagsX = b.aj.extra == null || s.gratis ? 0 : extra;
   const tot = asiento ? adults * s.cents + kids * child + bagsX * (b.aj.extra ?? 0) : esCaja ? boxes * s.cents : cot ? 0 : s.cents;
   const destOk = dest.nombre.trim().length >= 3 && (dest.tel.match(/\d/g) ?? []).length >= 7 && dest.prov.trim().length >= 2 && dest.dir.trim().length >= 6;
   const enApp = b.enApp && tot > 0;
@@ -60,6 +64,9 @@ export function ViajeBooking({ b, es, pago, yo }: { b: BookingViaje; es: boolean
   const falta = !ok0 ? (asiento ? E2("¿Cuántos viajan?", "How many are traveling?") : cot && !fotos.length ? E2("Agrega al menos una foto", "Add at least one photo") : !pickup ? E2("Elige dónde recogen", "Pick the pickup address")
     : esCaja && !destOk ? E2("Completa el destinatario", "Complete the recipient") : esCaja && !prohibido ? E2("Confirma lo que no se puede mandar", "Confirm what can’t be shipped") : cot && drop.trim().length < 6 ? E2("Escribe a dónde va", "Write where it goes") : !pickup ? E2("Elige dónde te recogen", "Pick where they pick you up") : E2(`Caben hasta ${s.pax}`, `Fits up to ${s.pax}`))
     : !sel ? E2("Elige la salida", "Pick the departure") : asiento && quedanSel < seats ? E2(`Quedan ${quedanSel} asientos en esa salida`, `${quedanSel} seats left on that departure`) : enApp && !tarjeta ? E2("Elige la tarjeta", "Choose the card") : "";
+  // Solo falta la tarjeta (con sesión): el botón no se apaga, abre la hoja para agregarla o elegirla.
+  const soloTarjeta = !!yo && !!pago && !!(enApp) && !tarjeta && ok0 && ok1;
+  const sinGuardadas = tarjetas.length === 0, tarjetaL2 = sinGuardadas ? E2("Agregar tarjeta", "Add card") : E2("Elegir tarjeta", "Choose card");
   const okPaso = paso === 0 ? ok0 : paso === 1 ? ok1 : listo;
   const entrar = () => router.push(`/entrar?volver=${encodeURIComponent(location.pathname + location.search)}`);
   const volver = () => router.push(`/n/${b.negocio.id}?tab=svc`);
@@ -67,7 +74,7 @@ export function ViajeBooking({ b, es, pago, yo }: { b: BookingViaje; es: boolean
     if (!listo || ocupado || !sel) return;
     if (!yo) return entrar();
     setOcupado(true); setError(null);
-    const r = await reservarViajeAccion(b.negocio.id, { svc: s.id, day: dia.ymd, m: sel.m, run: sel.run || null, adults, kids, childSeat: ninoSeat, bagsExtra: bagsX, pickup, nota, sms, pm: enApp ? tarjeta?.pm ?? null : null, clave: clave.current,
+    const r = await reservarViajeAccion(b.negocio.id, { svc: s.id, vistoGratis: esGratis(s), day: dia.ymd, m: sel.m, run: sel.run || null, adults, kids, childSeat: ninoSeat, bagsExtra: bagsX, pickup, nota, sms, pm: enApp ? tarjeta?.pm ?? null : null, clave: clave.current,
       ...(esCaja ? { boxes, dest, prohibido } : {}), ...(cot ? { drop, fotos: fotos.map((f) => f.id) } : {}) })
       .catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
     if (r.ok) { router.push(`/viaje/${r.numero}`); return; }
@@ -75,6 +82,7 @@ export function ViajeBooking({ b, es, pago, yo }: { b: BookingViaje; es: boolean
     // 9n-4 · 3-D Secure: el banco pide confirmar → la hoja, y al confirmar se vuelve a enviar lo MISMO (la misma clave: nada se cobra dos veces).
     if (V.pide(r, () => { void enviar(); })) { setOcupado(false); return; }
     setError(es ? r.msg.es : r.msg.en); setOcupado(false);
+    if ("precio" in r && r.precio) refrescar(router);
     if ("tarjeta" in r && r.tarjeta && tarjeta) { setDeclinada(tarjeta.pm); clave.current = uuid(); }
     if ("salida" in r && r.salida) { setSel(null); setPaso(1); refrescar(router); }
   };
@@ -101,13 +109,13 @@ export function ViajeBooking({ b, es, pago, yo }: { b: BookingViaje; es: boolean
       <div className="flex items-center gap-[13px]">
         <span className="h-[54px] w-[54px] flex-none rounded-[15px] bg-photo-bg" style={s.foto ? { backgroundImage: fotoFondo(s.foto, 54), backgroundSize: "cover", backgroundPosition: "center" } : {}} />
         <div className="min-w-0 flex-1"><div className="font-display text-[16px] font-extrabold leading-[1.2] tracking-[-0.02em]">{nm(s.name)}</div>
-          <div className="mt-[5px] font-mono text-[9.5px] font-semibold tracking-[0.06em] text-ink/60">{(esCaja ? `${dinero(s.cents)} ${E2("POR CAJA", "PER BOX")}` : cot ? `${E2("DESDE ", "FROM ")}${dinero(s.cents)} · ${E2("PRECIO CERRADO CON FOTOS", "FIXED PRICE FROM PHOTOS")}` : asiento ? `${dinero(s.cents)} ${E2("POR PERSONA", "PER PERSON")}${s.child ? E2(` · NIÑO ${dinero(s.child)}`, ` · CHILD ${dinero(s.child)}`) : ""}` : `${dinero(s.cents)}${s.pax ? E2(` · HASTA ${s.pax} PERSONAS`, ` · UP TO ${s.pax} PEOPLE`) : ""}`).toUpperCase()}</div></div>
+          <div className="mt-[5px] font-mono text-[9.5px] font-semibold tracking-[0.06em] text-ink/60">{(s.gratis ? E2("GRATIS", "FREE") : esCaja ? `${dinero(s.cents)} ${E2("POR CAJA", "PER BOX")}` : cot ? `${E2("DESDE ", "FROM ")}${dinero(s.cents)} · ${E2("PRECIO CERRADO CON FOTOS", "FIXED PRICE FROM PHOTOS")}` : asiento ? `${dinero(s.cents)} ${E2("POR PERSONA", "PER PERSON")}${s.child ? E2(` · NIÑO ${dinero(s.child)}`, ` · CHILD ${dinero(s.child)}`) : ""}` : `${dinero(s.cents)}${s.pax ? E2(` · HASTA ${s.pax} PERSONAS`, ` · UP TO ${s.pax} PEOPLE`) : ""}`).toUpperCase()}</div></div>
         <button type="button" onClick={volver} className="inline-flex min-h-11 flex-none items-center text-[12px] font-bold text-action">{E2("Cambiar", "Change")}</button>
       </div>
       {!cot && <div className={K}>{esCaja ? E2("¿CUÁNTAS CAJAS?", "HOW MANY BOXES?") : E2("¿CUÁNTOS VIAJAN?", "HOW MANY ARE TRAVELING?")}</div>}
       {asiento ? (<>
-        {fila(E2("Adultos", "Adults"), `${dinero(s.cents)} ${E2("cada uno", "each")}`, adults, () => setAdults(Math.max(1, adults - 1)), () => setAdults(Math.min(14 - kids, adults + 1)))}
-        {fila(E2("Niños", "Children"), `${dinero(child)} ${E2("cada uno", "each")}`, kids, () => setKids(Math.max(0, kids - 1)), () => setKids(Math.min(14 - adults, kids + 1)))}
+        {fila(E2("Adultos", "Adults"), s.gratis ? dinero(0) : `${dinero(s.cents)} ${E2("cada uno", "each")}`, adults, () => setAdults(Math.max(1, adults - 1)), () => setAdults(Math.min(14 - kids, adults + 1)))}
+        {fila(E2("Niños", "Children"), s.gratis ? dinero(0) : `${dinero(child)} ${E2("cada uno", "each")}`, kids, () => setKids(Math.max(0, kids - 1)), () => setKids(Math.min(14 - adults, kids + 1)))}
         {b.aj.nino && kids > 0 && (
           <div role="switch" aria-checked={ninoSeat} aria-label={E2("Asiento de niño", "Child seat")} tabIndex={0} onClick={() => setNinoSeat(!ninoSeat)} onKeyDown={(e) => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); setNinoSeat(!ninoSeat); } }} className="flex cursor-pointer items-center gap-3">
             <div className="min-w-0 flex-1"><div className="text-[13.5px] font-bold">{E2("Asiento de niño", "Child seat")}</div><div className="mt-0.5 text-[12px] font-medium text-ink/60">{E2("Sin costo.", "Free.")}</div></div>
@@ -115,11 +123,11 @@ export function ViajeBooking({ b, es, pago, yo }: { b: BookingViaje; es: boolean
           </div>)}
         <div className="border-t border-ink/[.07] pt-3.5"><div className={K}>{E2("MALETAS", "BAGS")}</div>
           <div className="mt-1.5 text-[12.5px] font-medium text-ink/65">{b.aj.bags ? E2(`${b.aj.bags} incluidas por persona.`, `${b.aj.bags} included per person.`) : E2("No incluye maletas.", "No bags included.")}</div>
-          {b.aj.extra != null && <div className="mt-2.5">{fila(E2("Maletas extra", "Extra bags"), `${dinero(b.aj.extra)} ${E2("cada una · se pagan ahora", "each · paid now")}`, extra, () => setExtra(Math.max(0, extra - 1)), () => setExtra(Math.min(6, extra + 1)))}</div>}
+          {b.aj.extra != null && !s.gratis && <div className="mt-2.5">{fila(E2("Maletas extra", "Extra bags"), `${dinero(b.aj.extra)} ${E2("cada una · se pagan ahora", "each · paid now")}`, extra, () => setExtra(Math.max(0, extra - 1)), () => setExtra(Math.min(6, extra + 1)))}</div>}
         </div>
       </>) : (<>
         {s.k === "priv" && fila(E2("Personas", "People"), s.pax ? E2(`Caben hasta ${s.pax}`, `Fits up to ${s.pax}`) : "", adults, () => setAdults(Math.max(1, adults - 1)), () => setAdults(Math.min(s.pax ?? 56, adults + 1)))}
-        {esCaja && fila(E2("Cajas", "Boxes"), `${dinero(s.cents)} ${E2("cada una · hasta 4", "each · up to 4")}`, boxes, () => setBoxes(Math.max(1, boxes - 1)), () => setBoxes(Math.min(4, boxes + 1)))}
+        {esCaja && fila(E2("Cajas", "Boxes"), s.gratis ? E2("Gratis · hasta 4", "Free · up to 4") : `${dinero(s.cents)} ${E2("cada una · hasta 4", "each · up to 4")}`, boxes, () => setBoxes(Math.max(1, boxes - 1)), () => setBoxes(Math.min(4, boxes + 1)))}
         {cot && (
           <div className="flex flex-col gap-2.5">
             <div className="flex items-baseline justify-between gap-2.5"><span className={K}>{E2("FOTOS", "PHOTOS")}</span><span className="font-mono text-[9.5px] font-semibold text-ink/60">{fotos.length} / 6</span></div>
@@ -189,8 +197,8 @@ export function ViajeBooking({ b, es, pago, yo }: { b: BookingViaje; es: boolean
       <div className="px-[15px] py-0.5">{filas.map(([k, v2], n) => <div key={k} className={`flex justify-between gap-3.5 py-[11px] ${n ? "border-t border-ink/[.06]" : ""}`}><span className="flex-none pt-0.5 font-mono text-[9px] font-bold tracking-[0.14em] text-ink/60">{k}</span><span className="text-right text-[12.5px] font-bold leading-[1.45]">{v2}</span></div>)}</div>
     </div>
   );
-  const lines = asiento ? [{ label: `${E2("Adultos", "Adults")} · ${adults} × ${dinero(s.cents)}`, value: dinero(adults * s.cents) }, ...(kids ? [{ label: `${E2("Niños", "Children")} · ${kids} × ${dinero(child)}`, value: dinero(kids * child) }] : []), ...(bagsX ? [{ label: `${E2("Maletas extra", "Extra bags")} · ${bagsX} × ${dinero(b.aj.extra ?? 0)}`, value: dinero(bagsX * (b.aj.extra ?? 0)) }] : [])]
-    : esCaja ? [{ label: `${E2("Cajas", "Boxes")} · ${boxes} × ${dinero(s.cents)}`, value: dinero(tot) }] : cot ? [{ label: nm(s.name), value: `${E2("Desde ", "From ")}${dinero(s.cents)}` }] : [{ label: nm(s.name), value: dinero(s.cents) }];
+  const lines = asiento ? [{ label: `${E2("Adultos", "Adults")} · ${adults}${s.gratis ? "" : ` × ${dinero(s.cents)}`}`, value: dinero(adults * s.cents) }, ...(kids ? [{ label: `${E2("Niños", "Children")} · ${kids}${s.gratis ? "" : ` × ${dinero(child)}`}`, value: dinero(kids * child) }] : []), ...(bagsX ? [{ label: `${E2("Maletas extra", "Extra bags")} · ${bagsX} × ${dinero(b.aj.extra ?? 0)}`, value: dinero(bagsX * (b.aj.extra ?? 0)) }] : [])]
+    : esCaja ? [{ label: `${E2("Cajas", "Boxes")} · ${boxes}${s.gratis ? "" : ` × ${dinero(s.cents)}`}`, value: dinero(tot) }] : cot ? [{ label: nm(s.name), value: `${E2("Desde ", "From ")}${dinero(s.cents)}` }] : [{ label: nm(s.name), value: dinero(s.cents) }];
   const pay = {
     screenLabel: "Reserva · pago", priceLabel: E2("PRECIO CERRADO", "FIXED PRICE"), lines, totalLabel: cot ? E2("HOY", "TODAY") : "TOTAL", total: dinero(tot), howLabel: E2("CÓMO SE PAGA", "HOW YOU PAY"), bar: null,
     rows: enApp ? [{ label: E2("Hoy, al reservar · se retiene", "Today, when booking · held"), sub: E2("No se cobra todavía.", "Not charged yet."), value: dinero(tot), dot: "var(--tl-ink)", color: "var(--tl-ink)" },
@@ -198,9 +206,9 @@ export function ViajeBooking({ b, es, pago, yo }: { b: BookingViaje; es: boolean
       : cot ? [{ label: E2("Hoy, al pedir", "Today, when asking"), sub: E2("No se cobra nada.", "Nothing is charged."), value: "$0", dot: "var(--tl-ink)", color: "var(--tl-ink)" },
         { label: E2("Al aceptar el precio cerrado", "When you accept the fixed price"), sub: E2("Se cobra el precio que aceptas. Nada se agrega el día de la mudanza.", "The price you accept is charged. Nothing is added on moving day."), value: E2("Precio cerrado", "Fixed price"), dot: "rgba(11,14,18,.18)", color: "var(--tl-ink)" }]
       : [{ label: E2("Pagas al negocio", "You pay the business"), sub: E2("No se cobra nada en la app.", "Nothing is charged in the app."), value: dinero(tot), dot: "rgba(11,14,18,.18)", color: "var(--tl-ink)" }],
-    card: enApp ? { screenLabel: "Reserva · método de pago", kind: yo && tarjeta ? "brand" : "none", brand: tarjeta ? marcaB(tarjeta.marca) : "", label: yo && tarjeta ? tarjetaL(tarjeta) : E2("Tu tarjeta", "Your card"),
-      sub: !yo ? E2("ENTRA PARA ELEGIRLA", "SIGN IN TO CHOOSE IT") : declinada && tarjeta?.pm === declinada ? E2("TU BANCO LA RECHAZÓ · CAMBIA DE TARJETA", "YOUR BANK DECLINED IT · CHANGE CARD") : E2("SE RETIENE AL RESERVAR · SE COBRA AL CONFIRMAR", "HELD WHEN BOOKING · CHARGED ON CONFIRMATION"),
-      change: yo && tarjeta ? E2("Cambiar", "Change") : E2("Elegir", "Choose"), onClick: () => (yo ? setHoja(true) : entrar()) } : null,
+    card: enApp ? { screenLabel: "Reserva · método de pago", kind: (yo && tarjeta ? "brand" : "none") as "brand" | "none", brand: tarjeta ? marcaB(tarjeta.marca) : "", label: yo && tarjeta ? tarjetaL(tarjeta) : !yo ? E2("Tu tarjeta", "Your card") : tarjetas.length === 0 ? E2("Agregar tarjeta", "Add a card") : E2("Elegir tarjeta", "Choose a card"),
+      sub: !yo ? E2("Entra para elegir tu tarjeta", "Sign in to choose your card") : declinada && tarjeta?.pm === declinada ? E2("Tu banco la rechazó. Cambia de tarjeta.", "Your bank declined it. Change card.") : tarjeta ? E2("Se retiene al reservar y se cobra al confirmar", "Held when booking, charged on confirmation") : E2("Crédito o débito. Se retiene al reservar y se cobra al confirmar.", "Credit or debit. Held when booking, charged on confirmation."),
+      change: yo && tarjeta ? E2("Cambiar", "Change") : yo && tarjetas.length === 0 ? E2("Agregar", "Add") : E2("Elegir", "Choose"), onClick: () => (yo ? setHoja(true) : entrar()) } : null,
   };
   const GR = "var(--tl-open-text)", rel = `${E2("Se libera ", "Released ")}${dinero(tot)}`;
   const salidas = enApp ? { screenLabel: "Reserva · tu dinero", title: `${E2("Tus ", "Your ")}${dinero(tot)}`.toUpperCase(),
@@ -227,15 +235,15 @@ export function ViajeBooking({ b, es, pago, yo }: { b: BookingViaje; es: boolean
         <div className="flex flex-col gap-3 px-4 pt-4">
           {paso === 0 && bloqueViaje}
           {paso === 1 && bloqueHora}
-          {paso === 2 && <>{resumen}<PaymentSummary {...pay} />{salidas && <DepositOutcomes {...salidas} />}{extras}</>}
+          {paso === 2 && <>{resumen}<ResumenPago {...pay} />{salidas && <SalidasDeposito {...salidas} />}{extras}</>}
           {errorBox}
         </div>
         <div data-screen-label="Reserva · barra" className="fixed inset-x-0 bottom-0 z-30 border-t border-ink/[.08] bg-paper/[.96] px-4 pb-5 pt-3 backdrop-blur-[14px]">
           <div className="flex items-center gap-3.5">
             <div className="min-w-0 flex-none pl-1"><div className="font-mono text-[9px] font-semibold tracking-[0.12em] text-ink/60">{payK}</div><div className="mt-1 font-display text-[19px] font-extrabold leading-none tracking-[-0.02em]">{dinero(tot)}</div><div className="mt-1 font-mono text-[8.5px] font-semibold tracking-[0.06em] text-ink/60">{cot ? E2("NO SE COBRA NADA", "NOTHING CHARGED") : E2("PRECIO CERRADO", "FIXED PRICE")}</div></div>
-            <div className="flex min-w-0 flex-1"><Button block disabled={!okPaso || ocupado} onClick={sigue}>{paso === 2 ? (ocupado ? E2("Enviando…", "Sending…") : cta) : E2("Continuar", "Continue")}</Button></div>
+            <div className="flex min-w-0 flex-1"><Button block disabled={(!okPaso && !(paso === 2 && soloTarjeta)) || ocupado} onClick={paso === 2 && soloTarjeta ? () => setHoja(true) : sigue}>{paso === 2 ? (ocupado ? E2("Enviando…", "Sending…") : soloTarjeta ? tarjetaL2 : cta) : E2("Continuar", "Continue")}</Button></div>
           </div>
-          {!okPaso && falta && <div className="mt-[9px] text-center font-mono text-[9.5px] font-semibold tracking-[0.1em] text-pro-ink">{falta.toUpperCase()}</div>}
+          {!okPaso && falta && !(paso === 2 && soloTarjeta) && <div className="mt-[9px] text-center font-mono text-[9.5px] font-semibold tracking-[0.1em] text-pro-ink">{falta.toUpperCase()}</div>}
         </div>
       </div>
       <div data-screen-label="APP-NEG-TRANS-RESERVA · desktop" className="mx-auto hidden max-w-[1180px] px-[30px] pb-[60px] pt-[22px] lg:block">
@@ -245,15 +253,15 @@ export function ViajeBooking({ b, es, pago, yo }: { b: BookingViaje; es: boolean
           <div className="flex min-w-0 flex-col gap-[26px]">
             <div><div className="mb-3 font-display text-[20px] font-extrabold leading-[1.1] tracking-[-0.03em]">{TT[0]}</div>{bloqueViaje}</div>
             <div><div className="mb-3 font-display text-[20px] font-extrabold leading-[1.1] tracking-[-0.03em]">{TT[1]}</div>{bloqueHora}</div>
-            <div><div className="mb-3 font-display text-[20px] font-extrabold leading-[1.1] tracking-[-0.03em]">{E2("Antes de reservar", "Before you book")}</div><div className="flex flex-col gap-3">{salidas && <DepositOutcomes {...salidas} />}{extras}</div></div>
+            <div><div className="mb-3 font-display text-[20px] font-extrabold leading-[1.1] tracking-[-0.03em]">{E2("Antes de reservar", "Before you book")}</div><div className="flex flex-col gap-3">{salidas && <SalidasDeposito {...salidas} />}{extras}</div></div>
           </div>
           <aside className="sticky top-[96px] flex flex-col gap-3">
-            {resumen}<PaymentSummary {...pay} />
+            {resumen}<ResumenPago {...pay} />
             <div className="flex flex-col gap-3 rounded-[22px] border border-ink/10 bg-white px-5 py-[18px] shadow-[var(--shadow-float)]">
-              {!listo && <div className="text-center text-[12px] font-bold text-pro-ink">{falta}</div>}
+              {!listo && !soloTarjeta && <div className="text-center text-[12px] font-bold text-pro-ink">{falta}</div>}
               <div className="flex items-center gap-3.5">
                 <div className="flex-none pl-0.5"><div className="font-mono text-[9px] font-semibold tracking-[0.12em] text-ink/60">{payK}</div><div className="mt-1 font-display text-[21px] font-extrabold leading-none tracking-[-0.02em]">{dinero(tot)}</div></div>
-                <div className="flex min-w-0 flex-1"><Button variant="primary" block disabled={!listo || ocupado} onClick={() => void enviar()}>{ocupado ? E2("Enviando…", "Sending…") : cta}</Button></div>
+                <div className="flex min-w-0 flex-1"><Button variant="primary" block disabled={(!listo && !soloTarjeta) || ocupado} onClick={() => (soloTarjeta ? setHoja(true) : void enviar())}>{ocupado ? E2("Enviando…", "Sending…") : soloTarjeta ? tarjetaL2 : cta}</Button></div>
               </div>
               {errorBox}
             </div>
@@ -263,7 +271,7 @@ export function ViajeBooking({ b, es, pago, yo }: { b: BookingViaje; es: boolean
       {V.hoja}
       {hoja && pago && (
         <MetodoPago es={es} tarjetas={tarjetas} sel={tarjeta?.pm ?? null} declinada={declinada} modo={pago.modo} pk={pago.pk}
-          nota={`${E2("PARA TU VIAJE DE ", "FOR YOUR TRIP OF ")}${dinero(tot)} · ${E2("SE RETIENE AL RESERVAR · SE COBRA AL CONFIRMAR", "HELD WHEN BOOKING · CHARGED ON CONFIRMATION")}`}
+          nota={`${E2("Para tu viaje de ", "For your trip of ")}${dinero(tot)}. ${E2("Se retiene al reservar y se cobra al confirmar.", "Held when booking and charged on confirmation.")}`}
           onClose={() => setHoja(false)}
           onUsar={(t, nueva) => { if (nueva && !tarjetas.some((x) => x.pm === nueva.pm)) setTarjetas((L) => [nueva, ...L]); setTarjeta(t); setHoja(false); if (declinada && t.pm !== declinada) setError(null); }} />
       )}

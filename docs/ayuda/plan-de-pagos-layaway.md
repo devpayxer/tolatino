@@ -39,12 +39,17 @@ un **abono** y lo pagas en partes, **sin intereses**. Te lo entregan cuando term
 | 14 días de atraso | La tienda puede cancelar el plan con la misma regla de devolución. |
 | Tu banco pide verificación extra | Por ahora esa tarjeta no sirve para el plan: usa otra o paga en la tienda. |
 | Terminaste de pagar | «Listo para recoger». La tienda te lo entrega. |
+| La tienda deja de dar servicio (suspendida, cerrada del todo, unida a otra o sin dueño) | No puedes pagar más cuotas en la app y no se te marca atraso: las fechas se corren por semanas. Si la tienda vuelve, sigues pagando. |
+| Cancelas y la tienda ya no da servicio | Sin cargo: recuperas todo lo que pagaste. Lo pagado en la app vuelve a tu tarjeta; lo pagado en la tienda te lo devuelve la tienda. |
+| Cancelas y una parte de lo que pagaste está reclamada a tu banco | Esa parte la decide tu banco. La pantalla dice cuánto volvió, cuánto falta (se sigue mandando solo) y cuánto está en tu banco. |
+| Pediste borrar tu cuenta | Puedes seguir pagando las cuotas de este plan y terminarlo. No puedes empezar otro. |
 
 ## FAQ
 - **¿Cobran intereses?** No. El total es el precio del artículo.
 - **¿Me cobran solos los pagos?** No. Tú tocas «Pagar» en la app o pagas en la tienda.
 - **¿Puedo pagar antes?** Sí: «Pagar $X» paga el que sigue; puedes pagar varios seguidos.
 - **¿Dónde está lo que acepté?** En tu apartado, «El acuerdo que aceptaste», con la fecha.
+- **¿Qué pasa con mi plan si la tienda deja de dar servicio?** No se te cobra ni se te atrasa, y si cancelas no pagas cargo.
 
 ## English
 
@@ -84,9 +89,14 @@ pay for it in parts, **with no interest**. They hand it to you when you finish p
 | 14 days late | The store can cancel the plan with the same refund rule. |
 | Your bank asks for extra verification | For now that card does not work for the plan: use another one or pay at the store. |
 | You finished paying | "Ready for pickup." The store hands it to you. |
+| The store stops giving service (suspended, closed for good, merged or left without an owner) | You cannot pay more installments in the app and you are not marked late: the dates move forward by weeks. If the store comes back, you keep paying. |
+| You cancel and the store no longer gives service | No fee: you get back everything you paid. What was paid in the app goes back to your card; what was paid at the store is refunded by the store. |
+| You cancel and part of what you paid is disputed with your bank | Your bank decides that part. The screen says how much went back, how much is pending (it keeps being sent automatically) and how much is with your bank. |
+| You asked to delete your account | You can keep paying this plan's installments and finish it. You cannot start another one. |
 
 ### FAQ
 - **Do they charge interest?** No. The total is the item's price.
 - **Are the payments charged automatically?** No. You tap "Pay" in the app or pay at the store.
 - **Can I pay early?** Yes: "Pay $X" pays the next one; you can pay several in a row.
 - **Where is what I accepted?** In your hold, "The agreement you accepted," with the date.
+- **What happens to my plan if the store stops giving service?** You are not charged or marked late, and if you cancel there is no fee.

@@ -1,9 +1,15 @@
 import "server-only";
 import { db } from "./db";
-import { KINDS_INSC, PLANES, type KindInsc } from "./inscripciones-comun";
+import { KINDS_INSC_RUB, PLANES } from "./inscripciones-comun";
 import { herramientaSP } from "./salud-pro";
 import type { HerrSP } from "./salud-pro-comun";
 import { qAcceso } from "./acceso-db";
+import { BELL } from "./cobro/bell";
+import { FIESTA } from "./cobro/fiesta";
+import { NOCHE } from "./cobro/noche";
+import { PRO } from "./cobro/pro";
+import { SALUD } from "./cobro/salud";
+import { TRANS } from "./cobro/trans";
 
 /* Servicios y reglas de citas (Fase 3 · 3a). Los servicios son `items` con module 'svc' (como el menú): categoría en
    item_sections, duración, tiempo entre citas (el cliente no lo ve), «desde · varía», opciones que cambian precio y
@@ -19,7 +25,8 @@ export type OpcionSvc = { t: Bi; o: { n: Bi; p: number; m: number }[] };
    se cotiza. rem = por video o teléfono. no = «IMPORTANTE» / lo que no hacen (hasta 2 líneas). Se valida AQUÍ. */
 export type RubroSP = "salud" | "pro";
 export const rubroSP = (cat: string): RubroSP | null => (cat === "NEG-SALUD" ? "salud" : cat === "NEG-PRO" ? "pro" : null);
-export const KINDS_SP: Record<RubroSP, string[]> = { salud: ["cons", "tele", "walk", "free", "proc"], pro: ["cons", "fijo", "hora", "pct", "walk", "cotiza"] };
+/* Las formas de cobro de cada motor viven en lib/cobro/<categoría>.ts (guardián formaConMotor); una nueva trae su regla de precio al validador de abajo. */
+export const KINDS_SP: Record<RubroSP, readonly string[]> = { salud: SALUD.kinds, pro: PRO.kinds };
 export type AttrsSP = { esc?: boolean; gov?: number; cred?: boolean; rem?: boolean; hrs?: string; mes?: boolean; unit?: "cheque" | "fianza" | "carga" | "caso"; no?: Bi[];
   // Fiestas (4t · neg-fiesta-listing.js): horas del paquete, lo que incluye, invitados, montaje incluido, unidad e invitados por
   // unidad, mínimo (horas o unidades).
@@ -76,7 +83,7 @@ export function limpiarFe(forma0: unknown, cents: number, a0: unknown, funeraria
    items.deposit_cents (la copia a.dep). El servidor valida; lo que no cuadra no se guarda. */
 export function limpiarInsc(k0: unknown, cents: number, a0: unknown, rub: "edu" | "ninos" | "dep" = "edu"): { ok: true; k: string; a: AttrsSP; cents: number } | { ok: false; es: string; en: string } {
   const k = String(k0 ?? ""), x = (a0 && typeof a0 === "object" ? a0 : {}) as Record<string, unknown>, a: AttrsSP = {};
-  if (!KINDS_INSC.includes(k as KindInsc)) return { ok: false, es: "Elige cómo lo cobras.", en: "Pick how you charge for it." };
+  if (!KINDS_INSC_RUB[rub].includes(k)) return { ok: false, es: "Elige cómo lo cobras.", en: "Pick how you charge for it." };
   const t = (v: unknown, n: number) => (typeof v === "string" ? v.replace(/[\u0000-\u001F\u007F]/g, "").replace(/\s+/g, " ").trim().slice(0, n) : "");
   const n = (v: unknown, lo: number, hi: number) => { const z = Math.round(Number(v)); return Number.isFinite(z) && z >= lo && z <= hi ? z : null; };
   const bi = (v: unknown, m: number): Bi | null => { const es = t((v as Bi)?.es, m); return es.length >= 2 ? { es, en: t((v as Bi)?.en, m) || es } : null; };
@@ -113,7 +120,7 @@ export function limpiarInsc(k0: unknown, cents: number, a0: unknown, rub: "edu" 
    consumo, depósito ≤ mínimo, o por hora), el VIP (lo mismo + lo que incluye), la noche especial (boleto: se vende en Eventos, no
    sale hasta que abra) y por fecha (DJ, promotor, salón: «desde»). La app no vende tragos, botellas ni hookah: aquí no hay
    forma de cobrar un trago (guardián alcoholNoSeVende). El servidor valida; un precio que no cuadra no se guarda. */
-export const KINDS_NOCHE = ["cover", "lista", "mesa", "vip", "evento", "fecha"];
+export const KINDS_NOCHE: readonly string[] = NOCHE.kinds;
 export function limpiarNoche(k0: unknown, cents: number, a0: unknown): { ok: true; k: string; a: AttrsSP; cents: number } | { ok: false; es: string; en: string } {
   const k = String(k0 ?? ""), x = (a0 && typeof a0 === "object" ? a0 : {}) as Record<string, unknown>, a: AttrsSP = {};
   if (!KINDS_NOCHE.includes(k)) return { ok: false, es: "Elige qué es.", en: "Pick what it is." };
@@ -149,7 +156,7 @@ export function limpiarNoche(k0: unknown, cents: number, a0: unknown): { ok: tru
 }
 /* Transporte (4w · neg-trans-listing.js k): por asiento con salidas fijas, vehículo completo, caja o envío, precio cerrado con
    fotos. El servidor valida: un asiento sin salidas o sin asientos no se guarda. */
-export const KINDS_TRANS = ["asiento", "priv", "caja", "cotiza"];
+export const KINDS_TRANS: readonly string[] = TRANS.kinds;
 export function limpiarTrans(k0: unknown, cents: number, a0: unknown): { ok: true; k: string; a: AttrsSP; cents: number } | { ok: false; es: string; en: string } {
   const k = String(k0 ?? ""), x = (a0 && typeof a0 === "object" ? a0 : {}) as Record<string, unknown>, a: AttrsSP = {};
   if (!KINDS_TRANS.includes(k)) return { ok: false, es: "Elige cómo lo vendes.", en: "Pick how you sell it." };
@@ -179,7 +186,7 @@ export function limpiarTrans(k0: unknown, cents: number, a0: unknown): { ok: tru
   }
   return { ok: true, k, a, cents };
 }
-export const KINDS_FIESTA = ["pack", "hora", "unid", "fijo", "visita", "cotiza"];
+export const KINDS_FIESTA: readonly string[] = FIESTA.kinds;
 export function limpiarFiesta(k0: unknown, cents: number, a0: unknown): { ok: true; k: string; a: AttrsSP; cents: number } | { ok: false; es: string; en: string } {
   const k = String(k0 ?? ""), x = (a0 && typeof a0 === "object" ? a0 : {}) as Record<string, unknown>, a: AttrsSP = {};
   if (!KINDS_FIESTA.includes(k)) return { ok: false, es: "Elige cómo lo cobras.", en: "Pick how you charge." };
@@ -203,6 +210,15 @@ export function limpiarFiesta(k0: unknown, cents: number, a0: unknown): { ok: tr
   if (k === "visita") cents = 0;
   if (k === "cotiza" && cents < 0) cents = 0;
   return { ok: true, k, a, cents };
+}
+/* Belleza (S-1) · Su motor (lib/citas.ts) cobra el precio del servicio, por persona si hay sillas, más opciones y extras: aquí solo se decide la forma y que lleve
+   precio. «desde» es un rótulo (items.price_from), «extra» se suma a otro servicio (items.is_extra) y la consulta es una cita con su precio. Sin datos propios. */
+export const KINDS_BELL: readonly string[] = BELL.kinds;
+export function limpiarBell(k0: unknown, cents: number, _a0: unknown): { ok: true; k: string; a: AttrsSP; cents: number } | { ok: false; es: string; en: string } {
+  const k = String(k0 ?? "");
+  if (!KINDS_BELL.includes(k)) return { ok: false, es: "Elige cómo lo cobras.", en: "Pick how you charge." };
+  if (!(cents > 0)) return { ok: false, es: "Ponle precio.", en: "Set a price." };
+  return { ok: true, k, a: {}, cents };
 }
 export function limpiarSP(rubro: RubroSP, k0: unknown, cents: number, a0: unknown): { ok: true; k: string; a: AttrsSP; cents: number } | { ok: false; es: string; en: string } {
   const k = String(k0 ?? ""), x = (a0 && typeof a0 === "object" ? a0 : {}) as Record<string, unknown>, a: AttrsSP = {};
@@ -229,14 +245,19 @@ export function limpiarSP(rubro: RubroSP, k0: unknown, cents: number, a0: unknow
       if (x.gov) return { ok: false, es: "Un servicio por porcentaje no lleva tarifa del gobierno.", en: "A percentage service has no government fee." };
       a.unit = (["cheque", "fianza", "carga", "caso"] as const).find((u) => u === x.unit) ?? "caso";
     }
-    if (k === "cotiza" && cents < 0) cents = 0;
+    if (k === "cotiza") {
+      if (cents < 0) cents = 0;
+      // S-2 · «Desde $X por página»: la unidad es un rótulo del «desde» (el total sigue yendo por escrito); sin precio se guarda (el alta) y no se enseña.
+      const u = x.u as Bi | undefined, ue = t(u?.es, 20);
+      if (ue.length >= 2) a.u = { es: ue, en: t(u?.en, 20) || ue };
+    }
   }
   return { ok: true, k, a, cents };
 }
 
 export type Servicio = {
   id: string; sec: string | null; name: Bi; desc: Bi; cents: number; dur: number; buf: number; desde: boolean; opts: OpcionSvc[]; k: string | null; a: AttrsSP;
-  extra: boolean; foto: string | null; oculto: boolean; adm: string | null; sort: number; hacen: { id: string; cents: number | null }[];
+  extra: boolean; /* 0536 · el negocio lo marcó «Gratis» */ gratis: boolean; foto: string | null; oculto: boolean; adm: string | null; sort: number; hacen: { id: string; cents: number | null }[];
 };
 export type Persona = { id: string; nombre: string; kind: "owner" | "staff" | "renter"; silla: number | null; auto: boolean; resp: number | null; dep: number | null; recibe: boolean; mostrar: boolean; foto: string | null;
   cobro: "none" | "pending" | "restricted" | "enabled"; banco: string | null; invitado: boolean; usuario: boolean }; // cuenta de cobro propia (sillas rentadas, 3d)
@@ -258,6 +279,7 @@ export type SvcPanel = {
   inm: import("./inmuebles-comun").HerrInm | null; // «Propiedades y visitas» y sus variantes (4ib)
   autos: import("./autos-comun").HerrAutos | null; // «Inventario del lote» (4ic)
   eventos?: { id: string; t: Bi; dia: string; vivo: boolean }[]; // 6b · Noche especial → su evento
+  sug?: import("./onb/alta-catalogo").SugPanel | null; // CA-5 · «Sugeridos para tu negocio» de una categoría con catalog_on (no Auto ni Hogar)
 };
 export const POL_DEF: Politica = { auto: false, resp: 30, dep: 0, cxh: 2, tol: 15, pick: true, exp: 2, corte: 0 };
 
@@ -267,8 +289,8 @@ export async function serviciosPanel(negocio: string): Promise<SvcPanel> {
       `select svc_model as model, svc_rent_cents as rent, svc_comm_pct as comm, modules_on as mods, modules_off as off, category_id as cat from businesses where id = $1`, [negocio]),
     db().query<{ id: string; name: Bi; sort: number }>(`select id::text, name, sort from item_sections where business_id = $1 and module = 'svc' and removed_at is null order by sort, item_sections.id`, [negocio]),
     db().query<Omit<Servicio, "hacen">>(
-      `select i.id::text, i.section_id::text as sec, i.name, coalesce(i.descr, '{"es":"","en":""}'::jsonb) as desc, i.price_cents as cents, coalesce(i.duration_min, 30) as dur, i.buffer_min as buf,
-              i.price_from as desde, i.svc_opts as opts, i.svc_kind as k, coalesce(i.svc_attrs, '{}'::jsonb) as a, i.is_extra as extra, i.photos[1] as foto, not i.sell as oculto, case when i.status = 'hidden' then coalesce(i.hidden_reason, '') end as adm, i.sort
+      `select i.id::text, i.section_id::text as sec, i.name, ('{"es":"","en":""}'::jsonb || coalesce(i.descr, '{}')) as desc, i.price_cents as cents, coalesce(i.duration_min, 30) as dur, i.buffer_min as buf,
+              i.price_from as desde, i.svc_opts as opts, i.svc_kind as k, coalesce(i.svc_attrs, '{}'::jsonb) as a, i.is_extra as extra, i.is_free as gratis, i.photos[1] as foto, not i.sell as oculto, case when i.status = 'hidden' then coalesce(i.hidden_reason, '') end as adm, i.sort
          from items i where i.business_id = $1 and i.module = 'svc' and i.removed_at is null and coalesce(i.svc_kind, '') not in ('renta', 'venta', 'auto') order by i.is_extra, i.sort, i.id`, [negocio]),
     db().query<{ item: string; member: string; cents: number | null }>(
       `select s.item_id::text as item, s.member_id::text as member, s.price_cents as cents from staff_services s join items i on i.id = s.item_id where i.business_id = $1`, [negocio]),
@@ -298,12 +320,7 @@ export async function serviciosPanel(negocio: string): Promise<SvcPanel> {
       `select e.id::text, e.title as t, e.start_date::text as dia, exists (select 1 from event_dates d where d.event_id = e.id and d.listable) as vivo
          from events e where e.business_id = $1 and e.status not in ('cancelled', 'rejected', 'done') order by e.start_date, e.id limit 60`, [negocio])).rows : [],
     off: { svc: off.svc ? off.svc.reason ?? "" : null, citas: off.citas ? off.citas.reason ?? "" : null },
+    sug: await (await import("./onb/alta-catalogo")).sugeridosPanel(negocio, "svc"),
   };
 }
 
-/* Duración y precio con las opciones elegidas (el cliente lo ve; el tiempo entre citas no). */
-export function conOpciones(s: Pick<Servicio, "cents" | "dur" | "opts">, elegidas: Record<number, number>) {
-  let c = s.cents, m = s.dur;
-  s.opts.forEach((g, gi) => { const o = g.o[elegidas[gi] ?? -1]; if (o) { c += o.p; m += o.m; } });
-  return { cents: Math.max(0, c), dur: Math.max(5, m) };
-}

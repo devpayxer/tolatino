@@ -18,7 +18,7 @@ El dueño (o quien tenga acceso a «Lo que vendes») arma su carta:
 - **Horarios:** pausar pedidos en línea (15 min, 30 min, 1 hora, resto del día), tiempo extra de cocina, último pedido
   antes de cerrar y lo que tiene horario propio.
 - **Cada plato:** vista previa «Así se ve en tu menú», hasta 5 fotos (subir o elegir de la galería), nombre y
-  descripción en español e inglés, categoría, precio, impuesto (6 % comida preparada o exento), opciones,
+  descripción en español e inglés, categoría, precio, impuesto (con la tasa de tu ciudad o exento; si tu categoría ya tiene sugeridos, eliges **qué es** y sale su tasa), opciones,
   disponibilidad, inventario, máximo por pedido, delivery / pickup, alergias (picante, vegetariano, sin gluten,
   pescado o mariscos, lácteos, huevo, maní o nueces), tiempo extra de cocina y «Fijar en Populares». Duplicar o quitar.
 
@@ -62,7 +62,7 @@ The owner (or whoever has access to «What you sell») builds their menu:
 - **Hours:** pause online orders (15 min, 30 min, 1 hour, rest of the day), extra kitchen time, last order before closing and whatever has its own
   hours.
 - **Each item:** a «This is how it looks on your menu» preview, up to 5 photos (upload or pick from the gallery), name and description in Spanish
-  and English, category, price, tax (6 % prepared food or exempt), options, availability, stock, maximum per order, delivery / pickup, allergens
+  and English, category, price, tax (your city’s rate or exempt; once your category has suggestions, you choose **what it is** and its rate shows), options, availability, stock, maximum per order, delivery / pickup, allergens
   (spicy, vegetarian, gluten-free, fish or shellfish, dairy, egg, peanuts or tree nuts), extra kitchen time and «Pin to Popular». Duplicate or
   remove.
 

@@ -116,6 +116,18 @@ export function Muro({ es, yo, ciudad, ciudadId, abierta, filtros, inicial, hoy 
      Facebook). «Ver» sube al principio (suave; sin animación si pidió reducir movimiento) y las pone arriba. Si la persona vuelve sola hasta arriba
      después de haber bajado, entran ahí mismo y la píldora se va (ya está arriba y las ve). */
   const verNuevas = () => {
+    // Lo nuevo entra ARRIBA de donde está la persona: sin esto el navegador (ancla de desplazamiento) corrige la posición al crecer la página y corta
+    // el desplazamiento suave a medias. Se suelta al terminar de subir.
+    const raiz = document.documentElement; raiz.style.overflowAnchor = "none";
+    const soltar = () => { raiz.style.overflowAnchor = ""; window.removeEventListener("scrollend", soltar); };
+    window.addEventListener("scrollend", soltar);
+    // Si algo cortó el desplazamiento suave, sube igual; pero nunca a quien ya volvió a mover la pantalla por su cuenta (dedo o rueda).
+    let mano = false; const tomo = () => { mano = true; };
+    window.addEventListener("touchstart", tomo, { passive: true, once: true }); window.addEventListener("wheel", tomo, { passive: true, once: true });
+    setTimeout(() => {
+      soltar(); window.removeEventListener("touchstart", tomo); window.removeEventListener("wheel", tomo);
+      if (!mano && window.scrollY > 4) window.scrollTo({ top: 0, behavior: "auto" });
+    }, 2000);
     setPubs((L) => [...nuevas, ...L.filter((p) => !nuevas.some((n) => n.id === p.id))]); setNuevas([]);
     const quieto = typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
     window.scrollTo({ top: 0, behavior: quieto ? "auto" : "smooth" });

@@ -123,7 +123,7 @@ const DUENO_L = 'Eso lo ve el dueño del negocio: tu parte del panel no lo inclu
   const sm = await recibido(pm);
   const dm = JSON.parse(sm.bloques[0].replace(/^<datos_de_la_cuenta>\n/, '').replace(/\n<\/datos_de_la_cuenta>$/, '').replace(/‹/g, '<').replace(/›/g, '>'));
   const codigos = dm.puedes_abrir.map((x) => x.codigo).sort().join(',');
-  ok(codigos === 'clientes,compa,hoy,mas', `el modelo solo recibió SUS secciones: ${codigos}`);
+  ok(codigos === 'clientes,compa,encargos,hoy,mas', `el modelo solo recibió SUS secciones: ${codigos}`);
   ok(!('plan' in dm) && !('conversaciones_sin_leer' in dm.cifras) && 'solicitudes_por_aprobar' in dm.cifras && /solo Hoy y pedidos/.test(dm.tu_rol), 'cifras solo de su parte (solicitudes; sin mensajes ni plan) y su rol');
   // Los DATOS de la cuenta: ninguna sección suya que no pueda abrir. La AYUDA: ningún artículo de una sección que no puede abrir (la ayuda
   // general de vecinos puede nombrar el panel, pero no es de su negocio).

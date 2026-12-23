@@ -1,27 +1,16 @@
 /* Iglesias y Religión (Fase 4 · 4ia · fase4-iglesias-inmuebles-autos.md §1c, §2, §4ia y §5). Tipos y textos que también usa el
-   navegador (sin consultas). Tipos por subcategoría (neg-fe-kind.js KS L11–20; el prototipo recorre las subcategorías en su orden):
+   navegador (sin consultas). Tipos (neg-fe-kind.js; desde CA-3 salen de la base, subcategories.business_type):
    misa · culto → «Horarios y ayuda» (MISA EN ESPAÑOL / TUS CULTOS DE LA SEMANA); ayuda → «La ayuda de hoy»; fun → «Precios y
    repatriación»; grupo, sacramentos, consejería y oración usan los horarios como el culto; tienda va por contacto (§6 #19).
    Iglesias no cobra nada en la app: el donativo es sugerido y la funeraria dice el total por escrito (§3, §6 #1). */
 import { horaInsc, type Bi } from "./inscripciones-comun";
 import { dosIdiomas } from "@/lib/dos-idiomas";
+import { tipoDe } from "./tipo-negocio-comun";
 
 export type KindFe = "misa" | "culto" | "grupo" | "sacr" | "consejo" | "fun" | "oracion" | "ayuda" | "tienda";
 export const KINDS_FE: KindFe[] = ["misa", "culto", "grupo", "sacr", "consejo", "fun", "oracion", "ayuda", "tienda"];
-export const KS_FE: [string, KindFe][] = [["Parroquia católica", "misa"], ["Misa en español", "misa"], ["Iglesia ortodoxa", "misa"],
-  ["Iglesia evangélica", "culto"], ["Iglesia pentecostal", "culto"], ["Iglesia bautista", "culto"], ["Iglesia metodista", "culto"], ["Iglesia adventista", "culto"], ["Iglesia no denominacional", "culto"],
-  ["Salón de los Testigos de Jehová", "culto"], ["Capilla de los Santos", "culto"], ["Mezquita", "culto"], ["Sinagoga", "culto"],
-  ["Funeraria", "fun"], ["Servicios funerarios", "fun"], ["Cremación", "fun"], ["Repatriación de restos", "fun"], ["Servicio memorial y novenario", "fun"],
-  ["Despensa de alimentos", "ayuda"], ["Donación de ropa", "ayuda"], ["Refugio y ayuda de emergencia", "ayuda"], ["Ayuda migratoria de la iglesia", "ayuda"], ["Labor comunitaria y misiones", "ayuda"], ["Oportunidades de voluntariado", "ayuda"],
-  ["Consejería matrimonial y familiar", "consejo"], ["Consejería cristiana", "consejo"], ["Ministerio de recuperación", "consejo"],
-  ["Capellanía", "oracion"], ["Línea de oración", "oracion"],
-  ["Bautizos", "sacr"], ["Primera comunión y confirmación", "sacr"], ["Misa de quinceañera", "sacr"], ["Bodas religiosas", "sacr"], ["Catecismo y preparación de sacramentos", "sacr"],
-  ["Ministerio cristiano", "grupo"], ["Ministerio juvenil", "grupo"], ["Ministerio de damas", "grupo"], ["Ministerio de varones", "grupo"], ["Alabanza y coro", "grupo"], ["Estudio bíblico y células", "grupo"], ["Escuela dominical", "grupo"],
-  // Subcategorías del catálogo que el prototipo no trae en SUBG (§6 #19): tienda = precios de la caja; botánica = solo directorio y contacto.
-  ["Tienda de artículos religiosos", "tienda"], ["Tradiciones espirituales y botánica", "tienda"]];
-/* kind(b) del prototipo: el tipo forzado gana; si no, la primera subcategoría (en su orden) que tenga tipo; si ninguna, culto. */
-export const kindFeDe = (subs: string[], override?: string | null): KindFe =>
-  override && (KINDS_FE as string[]).includes(override) ? (override as KindFe) : subs.map((s) => KS_FE.find((k) => k[0] === s)?.[1]).find((k): k is KindFe => !!k) ?? "culto";
+/* kind(b) del prototipo: el tipo forzado gana; si no, el de sus subcategorías (CA-3: subcategories.business_type, lo lee el servidor); si no, culto. */
+export const kindFeDe = (tipo: string | null | undefined, override?: string | null): KindFe => tipoDe(KINDS_FE, tipo, override, "culto");
 export const conHorarios = (k: KindFe) => k !== "ayuda" && k !== "fun" && k !== "tienda";
 export const pideUnHorario = (k: KindFe) => k === "misa" || k === "culto"; // onboarding min 1 (L268): al menos una misa o un culto
 

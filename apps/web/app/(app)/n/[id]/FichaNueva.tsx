@@ -105,7 +105,7 @@ export function FichaNueva({ f: f0, t, svc, menu, rsv, ofi, salud, prof, merc, f
   const mn = useMenu(menu && !menu.vacio ? menu : null, es, { onPay: pagar, sesion });
   const rv = useRsv(rsv ?? null, es, sesion, rsvInicial?.editar ?? null, rsvInicial ?? {});
   // Mandato B · el rótulo del equipo sale del perfil de la especialidad principal cuando existe (si no, el de siempre).
-  const ov = useOficio(ofi ?? null, es, sesion, tienda && f.cat !== "NEG-TIENDA" && (tienda.L.length || tienda.V.length) ? () => (typeof window !== "undefined" && window.innerWidth >= 1024 ? ir("shop") : setTab("shop")) : undefined);
+  const ov = useOficio(ofi ?? null, es, sesion, tienda && f.cat !== "NEG-TIENDA" && (tienda.L.length || tienda.V.length) ? () => (typeof window !== "undefined" && window.innerWidth >= 1024 ? ir("shop") : setTab("shop")) : undefined, !!tienda?.V.some((x) => x.size));
   const eq = ov?.op.equipo ?? null;
   const cfg: Cfg = eq ? { ...cfg0, label: [eq.es.toUpperCase(), (eq.en || eq.es).toUpperCase()], s1: [`Servicio y ${eq.es.toLowerCase()}`, `Service and ${(eq.en || eq.es).toLowerCase()}`] } : cfg0;
   const sa = useSalud(salud ?? null, es);
@@ -782,7 +782,7 @@ function HojaCita({ v, bk, setBk, cfg, es }: { v: Svc; bk: Bk; setBk: (b: Bk | n
   const { H, cargando, s, listo } = useHoras(v, bk, bk.step === 2);
   const own = bk.who && bk.who !== "any" ? bk.who : null;
   const P = s ? precio(s, v.cp.extras, { opts: bk.opts, adds: [] }, own) : null;
-  const falta1 = !s ? E2("Elige un servicio", "Choose a service") : v.silla && !bk.who ? E2("Elige con quién", "Choose who") : !listo ? E2("Elige las opciones", "Choose the options") : "";
+  const falta1 = !s ? E2("Elige un servicio", "Choose a service") : v.silla && !bk.who ? E2("Elige con quién", "Choose who") : !listo ? E2("Elige las opciones", "Choose the options") : P && !P.ok ? E2("Elige otra opción", "Choose another option") : "";
   const conExtras = v.cp.extras.length > 0;
   const seguir = () => {
     if (bk.step === 1) {
@@ -833,7 +833,7 @@ function TarjetaCita({ v, cfg, es, dsk, setDsk, pulso, staffBook, grupos, onVer 
       <div className="mt-2 text-[13px] font-medium leading-[1.55] text-ink/60">{v.nota}</div>
     </div>
   );
-  const falta = !s ? E2("Elige un servicio", "Choose a service") : v.silla && !dsk.who ? E2("Elige con quién", "Choose who") : !listo ? E2("Elige las opciones", "Choose the options") : dsk.h == null ? E2("Elige una hora", "Choose a time") : "";
+  const falta = !s ? E2("Elige un servicio", "Choose a service") : v.silla && !dsk.who ? E2("Elige con quién", "Choose who") : !listo ? E2("Elige las opciones", "Choose the options") : P && !P.ok ? E2("Elige otra opción", "Choose another option") : dsk.h == null ? E2("Elige una hora", "Choose a time") : "";
   const conExtras = v.cp.extras.length > 0;
   const enviar = () => {
     if (!s) return;

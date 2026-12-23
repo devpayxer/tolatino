@@ -41,6 +41,22 @@ export async function marcarPurgadas(tanda = MARCA_TANDA): Promise<number> {
       where u.id = x.id and u.purged_at is null`, [tanda])).rowCount ?? 0;
 }
 
+/* 22 dic (0556; decisión DE, 7) · Lo que está en curso. A los 30 días sale todo menos los datos de una operación aceptada que no ha terminado (operacion_viva:
+   cada tipo con su tope): la base no cambia esas filas (purga_espera_vivo), la corrida queda incompleta y aquí se repite una vez al día (cuenta_con_vivo); al
+   terminar, la siguiente vuelta la completa. Pasados vivo_tope_dias DESDE QUE SE PIDIÓ el borrado sale igual y los Admins reciben un aviso (una vez por
+   cuenta) con cuántas seguían sin terminar, sin decir cuáles ni de quién. Una disputa abierta no detiene nada (DE, 6). Guardián parteQueSeVa. */
+export async function avisarAlTope(cuenta: string): Promise<number> {
+  const r = (await db().query<{ n: number; dias: number }>(`select vivo_al_tope($1::uuid) as n, cfg_int('vivo_tope_dias') as dias`, [cuenta])).rows[0]!;
+  if (!r.n) return 0;
+  const equipo = (await db().query<{ id: string }>(`select user_id::text as id from staff_members where role = 'admin' and status = 'active' order by user_id`)).rows;
+  const { avisar } = await import("../avisos");
+  let malos = equipo.length ? 0 : 1;
+  for (const u of equipo) if ((await avisar(u.id, "purga_vivo_tope", { dias: String(r.dias), n: { es: r.n === 1 ? "1 operación" : `${r.n} operaciones`, en: r.n === 1 ? "1 operation" : `${r.n} operations` } },
+    { href: `/admin/usuarios/${cuenta}?tab=privacidad`, ref: ["user", cuenta], unaVez: `purga_vivo_tope:${cuenta}` })) === false) malos++;
+  if (malos) throw new Error(`purga_vivo_tope: el aviso al equipo no quedó (${malos})`);
+  return r.n;
+}
+
 /* Las cuentas vencidas: el pedido + 30 días (la persona o el equipo) ya pasó, sin purga completa (sin la marca purged_at); una que falló espera una
    hora. Nunca alguien del equipo activo (se le quita el rol antes, en Sistema › Equipo). */
 export async function purgarVencidas(max = 5): Promise<ResPurga[]> {
@@ -59,11 +75,14 @@ export async function purgarVencidas(max = 5): Promise<ResPurga[]> {
   await B.uno("fotos", async () => { const r = await sacarAnotadas(null); if (r.fallidas) throw new Error(`${r.fallidas} foto(s) no salieron del almacén: se reintentan solas`); return r.hechas; });
   // 29 nov (0248) · La que pasa de purga_foto_alerta_intentos intentos avisa al equipo (una vez por foto) y su alerta se cierra sola cuando sale.
   await B.uno("fotosAlerta", () => alertarFotosAtascadas());
+  // 19 dic (0489) · Las cuentas ya purgadas, con las reglas del mapa que cambiaron desde su purga (repasarPurgadas).
+  await B.uno("repaso", () => repasarPurgadas());
   const out: ResPurga[] = [];
   await U.porTandas(B, max, async (vistos) => out.length >= max ? [] : (await db().query<{ id: string }>(
     `select u.id::text from users u
       where u.delete_at is not null and u.delete_at <= now() and u.purged_at is null and u.status <> 'merged'
         and not exists (select 1 from purge_runs p where p.user_id = u.id and (p.ok or p.finished_at > now() - interval '1 hour'))
+        and not (exists (select 1 from purge_runs p where p.user_id = u.id and p.finished_at > now() - interval '1 day') and cuenta_con_vivo(u.id))
         and not exists (select 1 from staff_members s where s.user_id = u.id and s.status = 'active')
         and not (u.id = any($2::uuid[]))
       order by u.delete_at, u.id limit $1`, [max, vistos])).rows, (x) => `cuenta ${x.id}`, async (x) => {
@@ -71,6 +90,7 @@ export async function purgarVencidas(max = 5): Promise<ResPurga[]> {
     // 9l · «Tu cuenta se borró» (L1547): después de la purga la cuenta ya no tiene teléfono; el aviso va al número de ANTES como SMS a un teléfono (cifrado
     // en phone_messages, que ahora se vacía a retener_sms_dias). Una vez: solo cuando esta corrida dejó la purga completa.
     const a = (await db().query<{ tel: string | null; city: string | null; lang: string }>(`select phone as tel, home_city_id as city, coalesce(lang, 'es') as lang from users where id = $1::uuid`, [x.id])).rows[0];
+    await B.uno(`tope ${x.id}`, () => avisarAlTope(x.id)); // si el aviso falla, la tarea lo dice y la purga sigue
     const r = await purgarCuenta(x.id);
     out.push(r);
     if (r.ok && a?.tel) await (await import("../avisos")).avisarTelefono(a.tel, "cuenta_borrada", {}, { ref: ["user", x.id], city: a.city, en: a.lang === "en" }).catch(() => undefined);
@@ -88,12 +108,14 @@ export type FotoFuera = { url: string; w: number | null; var_widths: number[] | 
    archivo; la fila la vacía el mapa). Las del negocio no: el negocio sigue (sin reclamar) con sus fotos. Se leen DENTRO de la transacción de la purga,
    bajo su candado y con la cuenta todavía vencida, antes de vaciar sus filas (purgarUna); se anotan en media_deletions con su corrida y salen del
    almacén DESPUÉS del commit (sacarAnotadas › fotosFuera). Antes salían antes de la transacción: si la persona restauraba su cuenta entre la
-   comprobación previa y el candado, perdía sus fotos (y las de sus fusionadas) sin purga. Guardián fotosDespuesDelCommit. */
+   comprobación previa y el candado, perdía sus fotos (y las de sus fusionadas) sin purga. Guardián fotosDespuesDelCommit.
+   22 dic (P-2, 0543) · La foto de un encargo vivo no sale: espera a que termine (su fila tampoco se vacía: media_encargo_purga) y la purga se repite. */
 export async function fotosDe(c: Q, cuenta: string, donde: string | null): Promise<(FotoFuera & { id: string })[]> {
   return (await c.query<FotoFuera & { id: string }>(
     // nosemgrep: tolatino-sql-con-texto-interpolado — fragmentos de data_map: solo los escribe la semilla, validados por scripts/datos/mapa.mjs y mapa(); nombres por ident()
     `select x.id::text, x.url, x.w, x.var_widths, x.rev_llave from media x
       where x.purged_at is null and x.url not in ('borrada', 'privado/borrada') and x.url !~ '^https?://'
+        and not (x.owner_kind = 'line' and exists (select 1 from operation_line_encargo_fotos_vivas(x.id)))
         and ((x.uploaded_by = $1::uuid and (${donde ?? "true"}))
           or (x.owner_kind = 'com_post' and x.owner_id = any (array(select p.id::text from com_posts p where p.author_user_id = $1::uuid)))
           or (x.owner_kind = 'user' and x.owner_id = $1::text))
@@ -266,6 +288,7 @@ export async function alertarFotosAtascadas(tanda = ALERTA_TANDA): Promise<{ abi
 
 /* Un paso del mapa, por partes de purga_lote filas (ctid) hasta terminar. Devuelve cuántas filas tocó. */
 async function paso(c: PoolClient, f: FilaMapa, cuenta: string, tel: string | null, lote: number): Promise<number> {
+  if (f.por_sql) return pasoPorPadre(c, f, cuenta, lote);
   const T = ident(f.tabla), K = ident(f.columna), donde = f.donde_sql ?? "true";
   const valor = f.rol === "telefono" ? tel : cuenta;
   if (valor == null) return 0;
@@ -283,6 +306,72 @@ async function paso(c: PoolClient, f: FilaMapa, cuenta: string, tel: string | nu
     if ((r.rowCount ?? 0) < lote || !f.pendiente_sql && f.accion !== "borrar") break;
   }
   return total;
+}
+
+/* 19 dic (0490) · Una regla «por padre» (la tabla no tiene columna de persona; mapa.ts › POR_SQL): vacía lo que dice su set en las filas cuyo padre es
+   de la cuenta, por partes de purga_lote filas (ctid), hasta que no quede nada pendiente. La fila se queda. */
+async function pasoPorPadre(c: PoolClient, f: FilaMapa, cuenta: string, lote: number): Promise<number> {
+  const T = ident(f.tabla);
+  if (!f.por_sql || f.accion !== "vaciar" || !f.set_sql || !f.pendiente_sql) throw new Error(`purga: ${f.tabla}.${f.columna} no es una regla «por padre»`);
+  let total = 0;
+  for (;;) {
+    // nosemgrep: tolatino-sql-con-texto-interpolado — fragmentos de data_map: solo los escribe la semilla, validados por scripts/datos/mapa.mjs y mapa() (POR_SQL); nombres por ident()
+    const r = await c.query(`update ${T} set ${f.set_sql} where ctid in (select ctid from ${T} where (${f.por_sql}) and (${f.pendiente_sql}) limit $2::int)`, [cuenta, lote]);
+    total += r.rowCount ?? 0;
+    if ((r.rowCount ?? 0) < lote) break;
+  }
+  return total;
+}
+
+/* 19 dic (0489) · El repaso de las cuentas YA purgadas cuando cambia lo que una regla del mapa escribe (p. ej. las claves «quita:» de
+   operations.details y service_requests.form). Esas cuentas tienen purged_at y su corrida completa, así que purgarCuenta no vuelve a pasar por ellas.
+   Por regla (tabla.columna) se guarda en purga_repaso la huella de su set_sql y pendiente_sql; las que cambiaron (o no tienen fila) se repasan desde
+   el principio, en orden de id, REPASO_TANDA cuentas por vuelta del barrido. Cada cuenta va en su transacción corta, con el mismo candado que la purga
+   («purga:<id>»), tl.purga, acceso de sistema y lock_timeout de 2 s; aplica paso() (idempotente: solo filas suyas con algo pendiente, por user_id y
+   ctid). Solo las reglas de persona que vacían o seudonimizan columnas: nunca las del teléfono, los derivados, fotos, El Compa, traducciones ni users
+   (esas siguen su propio camino). Un candado que vence termina la vuelta: esa cuenta se repite en la siguiente. Al llegar al final, hecho_at. */
+export const REPASO_TANDA = 50;
+const REPASABLE = (f: FilaMapa) => f.rol === "persona" && (f.accion === "vaciar" || f.accion === "seudonimizar") && !!f.set_sql && !!f.pendiente_sql
+  && !f.derivados && f.fn !== "fotos" && f.fn !== "compa" && f.fn !== "traducciones" && f.tabla !== "users";
+export async function repasarPurgadas(tanda = REPASO_TANDA): Promise<number> {
+  const M = (await mapa()).filter(REPASABLE);
+  if (!M.length) return 0;
+  const claves = M.map((f) => `${f.tabla}.${f.columna}`);
+  // Las reglas que cambiaron vuelven a empezar (su huella nueva, sin avance).
+  await db().query(
+    `insert into purga_repaso (regla, version, desde, hecho_at)
+     select d.tabla || '.' || d.columna, md5(coalesce(d.set_sql, '') || '|' || coalesce(d.pendiente_sql, '') || coalesce('|' || d.por_sql, '')), null, null from data_map d
+      where d.tabla || '.' || d.columna = any($1::text[])
+     on conflict (regla) do update set version = excluded.version, desde = null, hecho_at = null, updated_at = now()
+      where purga_repaso.version is distinct from excluded.version`, [claves]);
+  const P = (await db().query<{ regla: string; desde: string | null }>(
+    `select regla, desde::text from purga_repaso where regla = any($1::text[]) and hecho_at is null`, [claves])).rows;
+  if (!P.length) return 0;
+  const enRepaso = new Set(P.map((x) => x.regla)), R = M.filter((f) => enRepaso.has(`${f.tabla}.${f.columna}`));
+  // Todas las reglas en repaso avanzan juntas desde la más atrasada (paso() no toca lo que ya no tiene pendiente).
+  const desde = P.some((x) => x.desde == null) ? null : P.map((x) => x.desde!).sort()[0]!;
+  const U = (await db().query<{ id: string }>(
+    `select u.id::text from users u where u.purged_at is not null and ($1::uuid is null or u.id > $1::uuid) order by u.id limit $2::int`, [desde, tanda])).rows;
+  let hechas = 0;
+  for (const u of U) {
+    try {
+      await tx(async (c) => {
+        await c.query(`set local lock_timeout = '2s'`);
+        await c.query(`select pg_advisory_xact_lock(hashtextextended($1, 0))`, [`purga:${u.id}`]);
+        await ponerAcceso(c, { sistema: "purga" });
+        await c.query(`select set_config('tl.purga', 'si', true)`);
+        const lote = (await c.query<{ n: number }>(`select cfg_int('purga_lote') as n`)).rows[0]!.n;
+        for (const f of R) await paso(c, f, u.id, null, lote);
+        await c.query(`update purga_repaso set desde = $2::uuid, updated_at = now() where regla = any($1::text[])`, [[...enRepaso], u.id]);
+      });
+      hechas++;
+    } catch (e) {
+      if ((e as { code?: string })?.code === "55P03") break; // el candado venció: la cuenta se repite en la siguiente vuelta
+      throw e;
+    }
+  }
+  if (U.length < tanda && hechas === U.length) await db().query(`update purga_repaso set hecho_at = now(), updated_at = now() where regla = any($1::text[]) and hecho_at is null`, [[...enRepaso]]);
+  return hechas;
 }
 
 /* Sus negocios: si tiene otro dueño activo, solo sale ella; si no, el negocio queda sin dueño («sin reclamar», L188): nadie entra a su panel
@@ -405,7 +494,9 @@ async function purgarUna(c: PoolClient, M: FilaMapa[], lote: number, cuenta: str
     items.push({ tabla: f.tabla, columna: f.columna, accion: "seudonimizar", filas: n });
   }
   // Comprobación: lo que el mapa dice que se borra o se vacía y todavía está (con su teléfono de antes).
-  const pend = (await c.query<{ tabla: string; columna: string; n: string }>(`select tabla, columna, n::text from datos_purga_pendiente($1::uuid, $2::text)`, [cuenta, u.phone])).rows;
+  // 19 dic (0490) · Y lo de las reglas «por padre» (datos_purga_pendiente_hijas).
+  const pend = [...(await c.query<{ tabla: string; columna: string; n: string }>(`select tabla, columna, n::text from datos_purga_pendiente($1::uuid, $2::text)`, [cuenta, u.phone])).rows,
+    ...(await c.query<{ tabla: string; columna: string; n: string }>(`select tabla, columna, n::text from datos_purga_pendiente_hijas($1::uuid)`, [cuenta])).rows];
   const pendientes = pend.reduce((a, x) => a + Number(x.n), 0) + otras;
   const run = (await c.query<{ id: string }>(
     `insert into purge_runs (user_id, city_id, delete_at, started_at, tables_n, rows_n, pending_n, businesses_n, media_n, ok, is_test)

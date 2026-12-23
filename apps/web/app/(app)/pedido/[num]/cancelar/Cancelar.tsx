@@ -22,10 +22,18 @@ export function Cancelar({ p, es }: { p: PedidoVista; es: boolean }) {
   const [motivo, setMotivo] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
-  const libre = p.status === "pending" && !p.sinRespuesta;
+  // P-2 · Un encargo se cancela gratis hasta su hora límite, también ya aceptado: lo dice el servidor.
+  const E = p.encargo;
+  const libre = E ? E.cancela.puede && ["pending", "confirmed"].includes(p.status) && !p.sinRespuesta : p.status === "pending" && !p.sinRespuesta;
+  const g = p.pago;
+  const conE = E?.entrega ? E2(" Incluye el envío y la propina.", " Delivery fee and tip included.") : ""; // P-2b · lo que vuelve
+  const devuelve0 = !E ? "" : g?.estado === "held" ? E2(`Se libera lo retenido en tu tarjeta (${g.monto}). No se te cobra nada.`, `The hold on your card (${g.monto}) is released. You are not charged.`)
+    : g && ["captured", "partially_refunded"].includes(g.estado) ? E2(`Te devolvemos ${g.monto} completos a tu tarjeta.`, `We refund the full ${g.monto} to your card.`)
+    : E2("No has pagado nada: no se te cobra.", "You haven’t paid anything: you are not charged.");
+  const devuelve = devuelve0 && g ? devuelve0 + conE : devuelve0;
   const volver = () => router.push(`/pedido/${p.numero}`);
   const MOT: [string, string, string][] = [["error", "Pedí algo equivocado", "I ordered the wrong thing"], ["tarda", "Tarda mucho", "It takes too long"], ["ya", "Ya no lo necesito", "I don't need it anymore"], ["otra", "Otro motivo", "Other reason"]];
-  const box = libre ? null : {
+  const box = libre ? null : E && ["pending", "confirmed"].includes(p.status) && !p.sinRespuesta ? { t: E2("La preparación ya empezó.", "Preparation has started."), s: E2(`Para cancelarlo, habla con ${p.negocio.nombre}.`, `To cancel, talk to ${p.negocio.nombre}.`) } : {
     t: ["cancelled", "declined", "expired"].includes(p.status) || p.sinRespuesta ? E2("Este pedido ya está cancelado.", "This order is already cancelled.")
       : p.status === "done" ? E2("Este pedido ya se entregó.", "This order was already delivered.")
         : p.stage === "on_the_way" ? E2("Tu pedido ya va en camino.", "Your order is on the way.")
@@ -53,8 +61,9 @@ export function Cancelar({ p, es }: { p: PedidoVista; es: boolean }) {
       </div>
       <div className="mx-auto flex max-w-[720px] flex-col gap-3 px-4 pt-4">
         <div className="px-1 pb-0.5 pt-1">
-          <div className="text-pretty font-display text-[22px] font-extrabold leading-[1.15] tracking-[-0.035em]">{libre ? E2("¿Cancelar el pedido?", "Cancel this order?") : E2("Ya no se puede cancelar", "It can no longer be cancelled")}</div>
-          {libre && <div className="mt-1.5 text-pretty text-[13px] font-medium leading-[1.5] text-ink/60">{E2("Gratis: aún no lo aceptan.", "Free: not accepted yet.")}</div>}
+          <div className="text-pretty font-display text-[22px] font-extrabold leading-[1.15] tracking-[-0.035em]">{libre ? (E ? E2("¿Cancelar el encargo?", "Cancel this special order?") : E2("¿Cancelar el pedido?", "Cancel this order?")) : E2("Ya no se puede cancelar", "It can no longer be cancelled")}</div>
+          {libre && <div className="mt-1.5 text-pretty text-[13px] font-medium leading-[1.5] text-ink/60">{E ? E2(`Para el ${E.para}. Gratis hasta el ${E.cancela.hasta}.`, `For ${E.para}. Free until ${E.cancela.hasta}.`) : E2("Gratis: aún no lo aceptan.", "Free: not accepted yet.")}</div>}
+          {libre && devuelve && <div data-que-devuelve className="mt-2 text-pretty text-[13px] font-bold leading-[1.5]">{devuelve}</div>}
         </div>
         {error && <div role="alert" className="flex items-start gap-[11px] rounded-2xl border border-danger/25 bg-danger/[.08] px-[15px] py-3.5"><span className="grid flex-none pt-px"><Icon name="warning" size={17} color="var(--tl-danger)" /></span><span className="text-[13.5px] font-bold leading-[1.4] text-danger">{error}</span></div>}
         {box && (
@@ -72,10 +81,15 @@ export function Cancelar({ p, es }: { p: PedidoVista; es: boolean }) {
             <div className={caja}>
               <div className="flex flex-col gap-[9px] text-[12.5px] font-medium text-ink/60">
                 <div className="flex justify-between gap-3"><span className="min-w-0">Subtotal</span><span className="flex-none font-mono text-ink">{p.sub}</span></div>
+                {E?.entrega && p.envio && <div className="flex justify-between gap-3"><span className="min-w-0">{E2("Envío", "Delivery")}</span><span className="flex-none font-mono text-ink">{p.envio}</span></div>}
+                {E?.entrega && p.propina && <div className="flex justify-between gap-3"><span className="min-w-0">{E2("Propina", "Tip")}</span><span className="flex-none font-mono text-ink">{p.propina}</span></div>}
                 <div className="flex justify-between gap-3"><span className="min-w-0">{p.taxL}</span><span className="flex-none font-mono text-ink">{p.tax}</span></div>
+                {/* P-2 · Lo que se devuelve incluye los cargos: van en la cuenta para que sume. */}
+                {E && p.servicio && <div className="flex justify-between gap-3"><span className="min-w-0">{p.servicioL}</span><span className="flex-none font-mono text-ink">{p.servicio}</span></div>}
+                {E && p.pequeno && <div className="flex justify-between gap-3"><span className="min-w-0">{p.pequenoL}</span><span className="flex-none font-mono text-ink">{p.pequeno}</span></div>}
               </div>
               <div className="mt-3 flex items-baseline justify-between gap-3 border-t border-line pt-3">
-                <span className="font-mono text-[9.5px] font-bold tracking-[0.14em] text-ink/60">{E2("NO PAGAS NADA", "YOU PAY NOTHING")}</span>
+                <span className="font-mono text-[9.5px] font-bold tracking-[0.14em] text-ink/60">{E && g && ["captured", "partially_refunded"].includes(g.estado) ? E2("TE DEVOLVEMOS", "WE REFUND") : g?.estado === "held" ? E2("SE LIBERA", "RELEASED") : E2("NO PAGAS NADA", "YOU PAY NOTHING")}</span>
                 <span className="font-display text-[20px] font-extrabold leading-none tracking-[-0.02em]">{p.total}</span>
               </div>
             </div>
@@ -84,8 +98,8 @@ export function Cancelar({ p, es }: { p: PedidoVista; es: boolean }) {
         <div data-screen-label="Ayuda · barra" className="fixed inset-x-0 bottom-0 z-30 flex flex-col gap-2 border-t border-line bg-paper/95 px-4 pb-5 pt-3 backdrop-blur-[14px] lg:static lg:border-none lg:bg-transparent lg:px-0 lg:pt-2">
           {libre ? (
             <>
-              <div className="flex"><Button variant="primary" block disabled={enviando} onClick={si}>{enviando ? E2("Cancelando…", "Cancelling…") : E2("Sí, cancelar el pedido", "Yes, cancel order")}</Button></div>
-              <div className="flex"><Button variant="secondary" block onClick={volver}>{E2("No, seguir con el pedido", "No, keep my order")}</Button></div>
+              <div className="flex"><Button variant="primary" block disabled={enviando} onClick={si}>{enviando ? E2("Cancelando…", "Cancelling…") : E ? E2("Sí, cancelar el encargo", "Yes, cancel it") : E2("Sí, cancelar el pedido", "Yes, cancel order")}</Button></div>
+              <div className="flex"><Button variant="secondary" block onClick={volver}>{E ? E2("No, seguir con el encargo", "No, keep it") : E2("No, seguir con el pedido", "No, keep my order")}</Button></div>
             </>
           ) : <div className="flex"><Button variant="secondary" block onClick={volver}>{E2("Volver al pedido", "Back to order")}</Button></div>}
         </div>

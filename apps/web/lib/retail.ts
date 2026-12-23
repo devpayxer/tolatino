@@ -16,7 +16,7 @@ export async function herramientaRetail(negocio: string, c: Q = db()): Promise<H
   const rub = b ? rubroRetail(b.cat) : null;
   if (!b || !rub) return null;
   const r = (await c.query<{ ebt: boolean; cash: boolean; weighs_front: boolean; sub_default: HerrMerc["sub"]; slot_cap: number; hold_hours: number; returns_days: number; layaway: boolean;
-    lay_down_pct: number; lay_payments: number; lay_every_days: number; lay_cancel_pct: number }>(`select * from retail_settings where business_id = $1`, [negocio])).rows[0];
+    lay_down_pct: number; lay_payments: number; lay_every_days: number; lay_cancel_pct: number; pay_pickup: boolean }>(`select * from retail_settings where business_id = $1`, [negocio])).rows[0];
   const fv = new Set(b.fv ?? []);
   if (rub === "merc") {
     const d = (await c.query<{ pickup: boolean; delivery: boolean; fee_cents: number; min_order_cents: number }>(`select pickup, delivery, fee_cents, min_order_cents from delivery_settings where business_id = $1`, [negocio])).rows[0];
@@ -36,7 +36,11 @@ export async function herramientaRetail(negocio: string, c: Q = db()): Promise<H
     it.tallas.push({ id: x.id, label: x.v, stock: x.stock });
   }
   const sd = (await c.query<{ ship: boolean; ship_fee_cents: number; ship_free_over_cents: number; ship_days: "1-2" | "3-5" | "5-7" }>(`select ship, ship_fee_cents, ship_free_over_cents, ship_days from delivery_settings where business_id = $1`, [negocio])).rows[0];
-  return { ship: sd?.ship ?? false, shipFee: sd?.ship_fee_cents ?? 0, shipFree: sd?.ship_free_over_cents ?? 0, shipDays: sd?.ship_days ?? "3-5", rubro: "tienda", hold: ((r?.hold_hours ?? 48) as 24 | 48 | 72), lay: r ? r.layaway : fv.has("layaway"), down: r?.lay_down_pct ?? 20, pagos: r?.lay_payments ?? 4, cada: ((r?.lay_every_days ?? 14) as 7 | 14 | 30),
+  // P-1 · Lo mismo que mira pagoRecogerDe (lib/apartados.ts): su cuenta de cobro con la tarjeta encendida y el interruptor de su ciudad.
+  const pr = (await c.query<{ acct: string | null; cobra: boolean; ciudad: boolean }>(`select a.cuenta as acct, coalesce(a.cobra and d.pay_card, false) as cobra, flag_en_ciudad('tiendas.pago_recoger', b.city_id) as ciudad
+     from businesses b left join negocio_cuenta_cobro(b.id) a on true left join delivery_settings d on d.business_id = b.id where b.id = $1`, [negocio])).rows[0];
+  const falta = !pr?.ciudad ? "ciudad" as const : !(pr.cobra && pr.acct && (await import("./pagos/pasarela")).pasarela.cuentaUsable(pr.acct)) ? "tarjeta" as const : null;
+  return { payPickup: r?.pay_pickup ?? false, payPickupPuede: !falta, payPickupFalta: falta, ship: sd?.ship ?? false, shipFee: sd?.ship_fee_cents ?? 0, shipFree: sd?.ship_free_over_cents ?? 0, shipDays: sd?.ship_days ?? "3-5", rubro: "tienda", hold: ((r?.hold_hours ?? 48) as 24 | 48 | 72), lay: r ? r.layaway : fv.has("layaway"), down: r?.lay_down_pct ?? 20, pagos: r?.lay_payments ?? 4, cada: ((r?.lay_every_days ?? 14) as 7 | 14 | 30),
     cargo: r?.lay_cancel_pct ?? 10, dev: r?.returns_days ?? 0, cash: r ? r.cash : fv.has("efectivo"), inv, cambiado: !!r } satisfies HerrTienda;
 }
 

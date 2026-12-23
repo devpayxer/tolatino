@@ -22,8 +22,7 @@ const limpiar = () => {
   sql(`insert into user_vehicles (user_id, year, make, model, mileage, veh_type, size, tire_size, is_default) values (${MARISOL}, 2016, 'honda', 'CR-V', 84200, 's', 's', '225/65R17', true)`);
   sql(`insert into user_addresses (user_id, label, street, zip, geo, geo_quality, city_id, is_default) select ${MARISOL}, 'casa', '112 W Oak St', '18201', ST_SetSRID(ST_MakePoint(-75.9775, 40.9584), 4326)::geography, 'numero', 'hzl', false where not exists (select 1 from user_addresses where user_id = ${MARISOL} and street = '112 W Oak St' and removed_at is null)`);
   sql(`insert into user_homes (user_id, address_id, kind, tenure, is_default) select ${MARISOL}, id, 'casa', 'inq', true from user_addresses where user_id = ${MARISOL} and street = '112 W Oak St' and removed_at is null limit 1`);
-  sql(`insert into payment_methods (user_id, stripe_pm_id, brand, last4, exp, is_default, simulated) select ${MARISOL}, 'pm_sim_visa_4242_c13c3c00', 'visa', '4242', '12/30', true, true where not exists (select 1 from payment_methods where stripe_pm_id = 'pm_sim_visa_4242_c13c3c00')`);
-  sql(`update payment_methods set status = 'active' where stripe_pm_id = 'pm_sim_visa_4242_c13c3c00'`);
+  require('../lib/negocio-nuevo.cjs').tarjeta('5705550122'); // la 4242 de Marisol; si ese id ya es de otra cuenta, el helper le da el suyo
   sql(`insert into stripe_accounts (business_id, stripe_account_id, status, charges_enabled, payouts_enabled, requirements, bank_last4, simulated) values ('${H}', 'acct_sim_${H}', 'enabled', true, true, '[]'::jsonb, '7788', true) on conflict (business_id) do nothing`);
   const b = await chromium.launch(); const err = [];
   const m = await (await b.newContext({ ...devices['iPhone 13'] })).newPage(); globalThis.__p = [m]; await entrar(m, '5705550122');
@@ -47,7 +46,7 @@ const limpiar = () => {
   await m.screenshot({ path: OUT + 'v3-auto-revisa-m.png', fullPage: true });
   await barra.getByRole('button', { name: /Enviar solicitud|Confirmar cita/ }).click(); await m.waitForURL(/\/cita\/C-\d+/);
   const A = m.url().split('/').pop();
-  ok(sql(`select status || '|' || (details->'veh'->>'t') || '|' || (details->>'piezas') || '|' || total_cents from operations where number = '${A}'`) === 'pending|2016 honda CR-V|true|5500', `${A}: solicitud pendiente con su CR-V, piezas viejas, $55 (aceite + mezcla)`);
+  ok(sql(`select status || '|' || (details->'veh'->>'t') || '|' || (details->>'piezas') || '|' || total_cents from operations where number = '${A}'`) === 'pending|2016 Honda CR-V|true|5500', `${A}: solicitud pendiente con su CR-V, piezas viejas, $55 (aceite + mezcla)`);
   ok(sql(`select to_char(scheduled_at at time zone 'America/New_York', 'FMHH12:MI AM') from operations where number = '${A}'`) === hora, `a la hora elegida (${hora})`);
   ok(sql(`select count(*) from notifications where tpl = 'biz_cita' and ref_id = '${A}'`) === '1', 'aviso al taller: nueva solicitud');
   // ── Panel del taller: Hoy y Confirmar ──

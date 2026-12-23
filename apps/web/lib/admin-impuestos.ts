@@ -4,6 +4,7 @@ import "server-only";
    s.cities: las ciudades de su rol (vacío = todas) o la elegida en el selector. */
 import type { Staff } from "./admin";
 import { db } from "./db";
+import { CLASES_CON_TASA, type ClaseConTasa } from "./impuesto-clases";
 
 export type ReglaImpuesto = { id: string; ciudadId: string; ciudad: string; cat: string; partes: number; mano: number; desde: string; vigente: boolean; motivo: string | null };
 
@@ -15,4 +16,48 @@ export async function reglasImpuesto(s: Staff): Promise<ReglaImpuesto[]> {
       where (t.id in (select id from v) or t.effective_from > now()) and (cardinality($1::text[]) = 0 or t.city_id = any($1::text[]))
       order by c.sort, c.name, t.category_id, t.effective_from`, [s.cities]);
   return r.rows.map((x) => ({ id: x.id, ciudadId: x.city_id, ciudad: x.ciudad, cat: x.cat, partes: x.parts_bp, mano: x.labor_bp, desde: x.desde, vigente: x.vigente, motivo: x.reason }));
+}
+
+/* C-b1 (0572) · Las reglas por clase de artículo (tax_class_rules), por estado y por ciudad: la vigente y las programadas de cada clase. Solo para verlas y programarlas:
+   la tasa que se cobra la da tasa_articulo en la base, nadie más (guardián impuestoPorClase). Los estados salen de las ciudades que hay, con el alcance de s.cities.
+   sinTasa: las ciudades de ese ámbito que hoy no tienen tasa para esa clase, ni propia ni de su estado (lo de esa clase no se vende ahí). */
+export type ReglaClase = { id: string; tasa: number; desde: string; motivo: string; fuente: string | null };
+export type ClaseAmbito = { clase: ClaseConTasa; vigente: ReglaClase | null; programadas: ReglaClase[]; delEstado: number | null; sinTasa: string[] };
+export type AmbitoClase = { k: string; tipo: "estado" | "ciudad"; estado: string; ciudad: string | null; clases: ClaseAmbito[] };
+
+export async function reglasPorClase(s: Staff): Promise<AmbitoClase[]> {
+  const [C, R] = await Promise.all([
+    db().query<{ id: string; name: string; state: string; mia: boolean }>(
+      `select c.id, c.name, c.state, (cardinality($1::text[]) = 0 or c.id = any($1::text[])) as mia from cities c
+        where c.state in (select x.state from cities x where cardinality($1::text[]) = 0 or x.id = any($1::text[])) order by c.state, c.sort, c.name`, [s.cities]),
+    db().query<{ id: string; k: string; clase: ClaseConTasa; tasa: number; desde: string; motivo: string; fuente: string | null; vigente: boolean }>(
+      `with r as (select t.*, coalesce('e:' || t.state, 'c:' || t.city_id) as k from tax_class_rules t),
+            v as (select distinct on (k, tax_class) id from r where effective_from <= now() order by k, tax_class, effective_from desc, id desc)
+       select r.id::text, r.k, r.tax_class as clase, r.rate_pct::float8 as tasa, r.effective_from::text as desde, r.reason as motivo, r.source as fuente, (r.id in (select id from v)) as vigente
+         from r where r.id in (select id from v) or r.effective_from > now() order by r.effective_from, r.id`),
+  ]);
+  const de = (k: string, clase: ClaseConTasa) => R.rows.filter((r) => r.k === k && r.clase === clase);
+  const vig = (k: string, clase: ClaseConTasa) => de(k, clase).find((r) => r.vigente) ?? null;
+  const regla = (r: (typeof R.rows)[number]): ReglaClase => ({ id: r.id, tasa: r.tasa, desde: r.desde, motivo: r.motivo, fuente: r.fuente });
+  const clases = (k: string, estado: string, ciudades: typeof C.rows): ClaseAmbito[] => CLASES_CON_TASA.map((clase) => {
+    const v = vig(k, clase), e = vig(`e:${estado}`, clase);
+    return { clase, vigente: v ? regla(v) : null, programadas: de(k, clase).filter((r) => !r.vigente).map(regla), delEstado: e ? e.tasa : null,
+      sinTasa: e ? [] : ciudades.filter((c) => !vig(`c:${c.id}`, clase)).map((c) => c.name) };
+  });
+  return [...new Set(C.rows.map((c) => c.state))].flatMap((estado) => {
+    const mias = C.rows.filter((c) => c.state === estado && c.mia);
+    return [{ k: `e:${estado}`, tipo: "estado" as const, estado, ciudad: null, clases: clases(`e:${estado}`, estado, mias) },
+      ...mias.map((c) => ({ k: `c:${c.id}`, tipo: "ciudad" as const, estado, ciudad: c.name, clases: clases(`c:${c.id}`, estado, [c]) }))];
+  });
+}
+
+/* Porción C · Lo que se le enseña al dueño en el editor de un artículo: la tasa de cada clase en su ciudad (la de la ciudad; si no hay, la de su estado; null = sin tasa
+   todavía) y la de su ciudad para lo que no tiene clase. Solo para enseñarla: lo que se cobra lo da tasa_articulo (pruebas/e2e/impuesto-cobro.cjs compara las dos). */
+export async function tasasDelLugar(ciudad: string): Promise<{ clases: Record<string, number | null>; ciudad: number }> {
+  const r = await db().query<{ clase: ClaseConTasa; tasa: number }>(
+    `select distinct on (t.tax_class) t.tax_class as clase, t.rate_pct::float8 as tasa
+       from tax_class_rules t join cities c on c.id = $1::text and (t.city_id = c.id or t.state = c.state)
+      where t.effective_from <= now() order by t.tax_class, (t.city_id is not null) desc, t.effective_from desc, t.id desc`, [ciudad]);
+  const c = await db().query<{ pct: number }>(`select round(tax_rate * 100, 3)::float8 as pct from cities where id = $1::text`, [ciudad]);
+  return { clases: { exento: 0, ...Object.fromEntries(CLASES_CON_TASA.map((k) => [k, r.rows.find((x) => x.clase === k)?.tasa ?? null])) }, ciudad: c.rows[0]!.pct };
 }

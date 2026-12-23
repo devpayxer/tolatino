@@ -2,6 +2,8 @@
 /* Publica tu negocio v2 · paso 5 (ONB-NEG-F1 · tu foto y tu página) y «publicada» (ONB-NEG-H1). Tal cual el diseño.
    Las fotos son reales: se toman o se eligen del teléfono, se reducen aquí y el servidor las limpia y las guarda
    (/api/medios). «Elegir de tus fotos» abre las fotos del teléfono (el prototipo mostraba un carrete de ejemplo). */
+import { SigueAuto } from "./PasosAuto";
+import type { Sigue } from "@/lib/onb/alta-auto-comun";
 import { compartir as compartirNativo } from "@/lib/nativo/compartir";
 import { subirFoto } from "@/lib/subir-foto";
 import * as UI from "@tolatino/ui";
@@ -17,7 +19,7 @@ type N = "Icon" | "Button" | "Chip" | "Tag" | "BusinessPreview";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { Icon, Button, Chip, Tag, BusinessPreview } = UI as unknown as Record<N, ComponentType<any>>;
 type Up = (p: Partial<Borrador> | ((d: Borrador) => Partial<Borrador>)) => void;
-export type Publicado = { id: string; nombre: string; minutos: number; hasta: string; items: number; fotos: number };
+export type Publicado = { id: string; nombre: string; minutos: number; hasta: string; items: number; fotos: number; sigue?: Sigue[] };
 
 /* URL pública de una foto subida (nginx /medios → el bucket). */
 export const foto = (id: string, _h?: number) => (/^[0-9a-f-]{36}$/.test(id) ? `/medios/n/${id}.jpg` : id);
@@ -179,6 +181,7 @@ export function PasoH1({ p, d, es, pv, toast }: { p: Publicado; d: Borrador; es:
         <div style={{ flex: 1, minWidth: 0, display: "flex" }}><Button variant="secondary" size="md" icon="store" block onClick={ver}>{E2("Ver como cliente", "View as client")}</Button></div>
         <div style={{ flex: 1, minWidth: 0, display: "flex" }}><Button variant="secondary" size="md" icon="share" block onClick={() => void compartir()}>{E2("Compartir", "Share")}</Button></div>
       </div>
+      {p.sigue?.length ? <SigueAuto sigue={p.sigue} es={es} /> : null}
       <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 10, marginTop: 8 }}><span style={K}>{E2("LO QUE SIGUE EN TU PANEL", "WHAT’S NEXT IN YOUR DASHBOARD")}</span><span style={{ font: "800 16px Sora,sans-serif", letterSpacing: "-.02em" }}>{S.sc} %</span></div>
       <div style={{ height: 6, borderRadius: 99, background: "rgba(11,14,18,.08)", overflow: "hidden" }}><div style={{ width: `${S.sc}%`, height: "100%", borderRadius: 99, background: "var(--tl-action)" }} /></div>
       <div>

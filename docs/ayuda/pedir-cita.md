@@ -1,7 +1,7 @@
 # Pedir una cita · Booking an appointment
 
 _Pantallas: página del negocio › **Servicios** (por servicio / por barbero), la hoja del servicio, **Booking** (`/n/{negocio}/cita`: Día y hora →
-Detalles → Revisa y envía) y **Tu cita** (`/cita/C-xxxx`). Versión: 6 nov 2026. Audiencia: vecino. Tema: citas._
+Detalles → Revisa y envía) y **Tu cita** (`/cita/C-xxxx`). Versión: 22 dic 2026. Audiencia: vecino. Tema: citas._
 
 ## Qué hace
 - **Servicios:** cada servicio con su tiempo y su precio. Si el local renta sillas, ves el rango («$22–$28») y cuántos
@@ -23,15 +23,22 @@ Detalles → Revisa y envía) y **Tu cita** (`/cita/C-xxxx`). Versión: 6 nov 20
 | Pide depósito | Se retiene en tu tarjeta al enviar, se cobra cuando confirman y se descuenta del total. Si no confirman o no contestan en 2 h, se libera. |
 | Confirma al instante | La cita queda confirmada y el depósito se cobra en ese momento. |
 | Tu banco rechaza la tarjeta | No hay cita ni cobro: «Tu tarjeta fue rechazada». Usa otra. |
+| Aún no tienes tarjeta y piden depósito | La fila dice «Agregar tarjeta» y el botón de abajo dice **Agregar tarjeta** (no queda apagado): te abre la hoja para agregarla. Con tarjetas guardadas dice **Elegir tarjeta**. Al elegirla vuelve a su rótulo de siempre. |
+| Revisas y envías con depósito (el negocio confirma a mano) | En la barra de abajo el rótulo dice **HOY SE RETIENE**: el depósito se aparta de tu tarjeta al enviar y se cobra cuando el negocio confirma. Si confirma al instante, dice **HOY PAGAS**. |
 | Otra persona tomó esa hora mientras elegías | «Esa hora ya no está libre. Elige otra.» y vuelves a Día y hora. |
 | No quedan horas en 14 días | «Avísame si se libera una hora»: te avisamos en Avisos y por SMS si lo tienes encendido. |
 | Tienes 3 solicitudes sin respuesta | No se puede pedir otra hasta que te contesten. |
 | El negocio no toma citas en línea (pausado, sin cupo del plan) | No sale Booking: «llama o pasa por el local». |
+| Tatuajes y perforaciones (cuando su lista está encendida) | Marcas que tienes 18 años o más (o que los tiene la persona para quien es); no se puede reservar para un niño. El negocio puede pedir identificación. |
+| Alergias, embarazo o medicinas | La app no te lo pregunta. En algunos servicios de belleza sale un aviso: háblalo con el negocio antes de tu servicio. |
+| El servicio trae preguntas o pide una foto | Las contestas en Detalles, sin teléfonos. Si la foto es obligatoria, lo dice y no se envía sin ella. El negocio ve lo que contestaste. |
 | Silla rentada | El depósito va a la cuenta de cobro de esa silla; si la silla no la conectó, no pide depósito en línea (ver `silla-propia.md`). |
 
 ## Preguntas frecuentes
 **¿Cuándo me cobran el depósito?** Al enviar la solicitud; se descuenta del total. Si no se confirma, vuelve a tu tarjeta.
 **¿Ve el negocio mi teléfono?** No. Ve tu nombre, el servicio, la nota y las fotos que mandes.
+**¿Qué quiere decir «Desde $80»?** Que ese es el precio más bajo del servicio. Se ve así en el resumen y en el total, y el negocio te confirma el precio
+final.
 **¿Puedo cambiar o cancelar?** Desde Tu cita (ver `tu-cita.md`): gratis hasta las horas que diga el negocio.
 
 ## English
@@ -55,13 +62,19 @@ Detalles → Revisa y envía) y **Tu cita** (`/cita/C-xxxx`). Versión: 6 nov 20
 | It asks for a deposit | It is held on your card when you send, charged when they confirm and deducted from the total. If they don't confirm or don't reply within 2 h, it is released. |
 | It confirms instantly | The appointment is confirmed and the deposit is charged at that moment. |
 | Your bank declines the card | There is no appointment or charge: «Your card was declined». Use another one. |
+| You have no card yet and a deposit is asked | The row says «Add a card» and the button below says **Add card** (it is not greyed out): it opens the sheet to add one. With saved cards it says **Choose card**. Once chosen it goes back to its usual label. |
+| You review and send with a deposit (the business confirms by hand) | The bottom bar says **HELD TODAY**: the deposit is held on your card when you send and charged when the business confirms. If it confirms instantly, it says **TODAY YOU PAY**. |
 | Someone else took that time while you were choosing | «That time is no longer free. Choose another.» and you go back to Day and time. |
 | No times left in 14 days | «Tell me if a time opens up»: we notify you in Alerts and by SMS if you have it turned on. |
 | You have 3 requests without a reply | You can't request another until they reply. |
 | The business doesn't take online appointments (paused, no spot in the plan) | Booking doesn't show: «call or stop by the shop». |
+| Tattoos and piercings (once their list is on) | You check that you are 18 or older (or that the person it is for is); it can't be booked for a child. The business may ask for ID. |
+| The service has questions or asks for a photo | You answer them in Details, without phone numbers. If the photo is required, it says so and the request isn't sent without it. The business sees your answers. |
 | Rented chair | The deposit goes to that chair's payout account; if the chair didn't connect one, it doesn't ask for an online deposit (see `silla-propia.md`). |
 
 ### FAQ
 **When is my deposit charged?** When you send the request; it is deducted from the total. If it isn't confirmed, it goes back to your card.
 **Does the business see my phone number?** No. It sees your name, the service, the note and the photos you send.
+**What does “From $80” mean?** That is the lowest price for the service. It shows that way in the summary and the total, and the business confirms the final
+price.
 **Can I change or cancel?** From Your appointment (see `tu-cita.md`): free up to the number of hours the business states.

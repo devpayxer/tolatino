@@ -15,7 +15,7 @@ const VP = 'apps/web/lib/visible-publico.ts', BP = 'apps/web/lib/buscar-platos.t
 const AP = 'apps/web/lib/apartados.ts', PED = 'apps/web/app/(app)/cuenta/pedidos/page.tsx', ACC = 'apps/web/app/(app)/cuenta/acciones-perfil.ts';
 const casos = [
   // buscarPlatosComoLaFicha · (1) la regla única
-  ['buscarPlatosComoLaFicha', VP, "export const PLATO_VIVO = (i: string) => `${i}.module = 'menu' and ${i}.removed_at is null and ${i}.status = 'live'`;", "export const PLATO_VIVO = (i: string) => `${i}.module = 'menu' and ${i}.removed_at is null`;"],
+  ['buscarPlatosComoLaFicha', VP, " and ${i}.removed_at is null and ${i}.status = 'live' and not ((${i}.template_id is not null or ${i}.subcategory_id is not null) and ${i}.price_cents <= 0)`;", " and ${i}.removed_at is null and not ((${i}.template_id is not null or ${i}.subcategory_id is not null) and ${i}.price_cents <= 0)`;"],
   ['buscarPlatosComoLaFicha', VP, "${s}.removed_at is null and ${s}.visible`;", "${s}.removed_at is null`;"],
   ['buscarPlatosComoLaFicha', VP, "${i}.sell and ${i}.status = 'live' and not ${i}.is_extra`;", "${i}.sell and not ${i}.is_extra`;"],
   ['buscarPlatosComoLaFicha', VP, "${i}.status <> 'hidden' and coalesce", "${i}.status is not null and coalesce"],
@@ -46,7 +46,7 @@ const casos = [
   ['letraGrandeDelServidor', ACC, 'export async function letraGrande(on: boolean): Promise<ResP> {\n  const u = await quien();\n  if (!u) return NO;', 'export async function letraGrande(on: boolean): Promise<ResP> {\n  const u = await yo();\n  if (!u) return NO;'],
   ['letraGrandeDelServidor', ACC, 'update users set big_text = $2 where id = $1`, [u.id, on === true]', 'update users set big_text = $2 where id = $1`, [u.id, !!on || true]'],
   // apartadosEnMiCuenta
-  ['apartadosEnMiCuenta', AP, '  await barrerApartados({ userId });\n  return (await db().query<ApartadoCuenta>(', '  return (await db().query<ApartadoCuenta>('],
+  ['apartadosEnMiCuenta', AP, '  await barrerApartados({ userId });\n  return (await db().query<Omit<ApartadoCuenta, "encargo"> & { enc: { f: string; p: string; r: string | null; futuro: boolean } | null }>(', '  return (await db().query<Omit<ApartadoCuenta, "encargo"> & { enc: { f: string; p: string; r: string | null; futuro: boolean } | null }>('],
   ['apartadosEnMiCuenta', AP, "where o.user_id = $1 and o.kind = 'hold' and o.status in ('pending', 'change_proposed', 'confirmed')", "where o.kind = 'hold' and o.status in ('pending', 'change_proposed', 'confirmed', 'done')"],
   ['apartadosEnMiCuenta', AP, 'case when b.works_from_home then null else b.address end as dir', 'b.address as dir'],
   ['apartadosEnMiCuenta', PED, 'apartadosActivos(u.id, lang)', 'Promise.resolve([])'],
