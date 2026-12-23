@@ -7,6 +7,9 @@ Cuentas de prueba: vecino Marisol (570) 555-0122 · dueño de Sabor Dominicano P
 
 Marca cada punto: ✅ bien · ✏️ cambiar (con lo que quieras) · ❓ duda.
 
+## 23 dic · Seguridad · S-45 (carril Arreglos; sin servir todavía)
+Seguridad · S-45 · hecho.
+
 ## 23 dic · C-6, el menú completo (carril Comida 2; decisión GF; interruptores menu_completo y carta_foto apagados; sin servir todavía)
 Alérgenos en tres estados, combos, opciones en dos pasos, libra y media, y leer el menú de una foto como borrador oculto. Migraciones 0850 a 0854 y 0856 (la 0855 va después, sola). La pieza de libra y media no cobra nada todavía. Los textos de Apertura hacen falta para encender carta_foto.
 

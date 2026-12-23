@@ -47,6 +47,7 @@
    "qa3-eventos",
    "rec",
    "reserva-no-llego",
+   "s45-respuestas",
    "tarjeta-fila",
    "vi-auto-ask"
   ],
@@ -1169,6 +1170,7 @@
   "s28-rutas-en-vivo": 60,
   "s40-anuncio-oculto": 3,
   "s41-anuncio-vivienda": 60,
+  "s45-respuestas": 60,
   "s46-motivo-al-ocultar": 60,
   "seg10": 60,
   "sqlalcohol-dinero": 3,

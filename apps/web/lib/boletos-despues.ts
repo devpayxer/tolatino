@@ -95,9 +95,10 @@ export async function transferir(userId: string, code: string, telRaw: unknown):
   } catch (e) { return atrapa(e); }
   // 8g · El pase de Wallet ya quedó tocado en la transacción (trigger de 0129): que salga ya.
   pasesPronto();
-  const { avisarTelefono } = await import("./avisos");
-  await avisarTelefono(tel, "bol_transfer_in", { de: r.de ?? { es: "Vecino", en: "Neighbor" }, cuantos: cuantosL(1, r.mesa, r.admits), evento: r.title, cuando: cuandoBi(r.dia, r.h0), enlace: `${await base()}/eventos/recibir/${token}` },
-    { href: `/eventos/recibir/${token}`, ref: ["ticket_transfer", r.id], city: r.city });
+  // Seguridad · S-45 · El aviso sale después de responder: contesta y tarda igual tenga o no cuenta ese teléfono.
+  const { avisarTelefono } = await import("./avisos"), url = `${await base()}/eventos/recibir/${token}`;
+  await (await import("./tras-responder")).trasResponder("aviso bol_transfer_in", () => avisarTelefono(tel, "bol_transfer_in", { de: r.de ?? { es: "Vecino", en: "Neighbor" }, cuantos: cuantosL(1, r.mesa, r.admits), evento: r.title, cuando: cuandoBi(r.dia, r.h0), enlace: url },
+    { href: `/eventos/recibir/${token}`, ref: ["ticket_transfer", r.id], city: r.city }));
   return { ok: true, a: `••${tel.slice(-2)}` };
 }
 
@@ -657,9 +658,9 @@ export async function darCortesia(negocio: string, actorId: string, eventoId: st
     });
   } catch (e) { return atrapa(e); }
   if (tel && r.xid) {
-    const { avisarTelefono } = await import("./avisos");
-    await avisarTelefono(tel, "bol_cortesia", { negocio: r.org, cuantos: q === 1 ? { es: "1 entrada", en: "1 entry" } : { es: `${q} entradas`, en: `${q} entries` }, evento: r.title, cuando: cuandoBi(r.dia, r.h0), enlace: `${await base()}/eventos/recibir/${token}` },
-      { href: `/eventos/recibir/${token}`, ref: ["ticket_transfer", r.xid], city: r.city });
+    const { avisarTelefono } = await import("./avisos"), url = `${await base()}/eventos/recibir/${token}`, ref: [string, string] = ["ticket_transfer", r.xid];
+    await (await import("./tras-responder")).trasResponder("aviso bol_cortesia", () => avisarTelefono(tel, "bol_cortesia", { negocio: r.org, cuantos: q === 1 ? { es: "1 entrada", en: "1 entry" } : { es: `${q} entradas`, en: `${q} entries` }, evento: r.title, cuando: cuandoBi(r.dia, r.h0), enlace: url },
+      { href: `/eventos/recibir/${token}`, ref, city: r.city }));
   }
   return { ok: true, numero: r.numero, sms: !!tel };
 }

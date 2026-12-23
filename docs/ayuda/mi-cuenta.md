@@ -57,10 +57,10 @@ cuenta._
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
 |---|---|
-| Cambiar el número a uno con cuenta | No deja: «Ese número ya tiene una cuenta». Tampoco al mismo número. |
+| Cambiar el número a uno con cuenta | Le mandamos el código igual que a cualquier otro; al confirmarlo dice «Ese número ya tiene una cuenta» y no cambia nada. El mismo número que ya tienes no se acepta. |
 | Código malo | No cambia nada; después de varios intentos hay que pedir otro. |
 | Número cambiado | Entras con el nuevo; pedidos, reservas, reseñas y guardados siguen igual. Queda en el historial. |
-| Correo con formato malo, o de otra cuenta | No se guarda y dice por qué. |
+| Correo con formato malo, o de otra cuenta | No se guarda y dice por qué. Después de 5 cambios de correo seguidos hay que esperar unos minutos; son 10 al día. |
 | Cambiar de ciudad antes de 30 días | No deja; dice desde qué fecha. Solo ciudades abiertas. |
 | Borrar mi cuenta | 3 pasos con código a tu teléfono. Queda programado a 30 días; arriba en Mi cuenta sale la fecha. |
 | Entrar antes de los 30 días, o «Cancelar el borrado» | Se cancela. Si el borrado lo programó To'Latino, solo Soporte lo cancela. |
@@ -190,10 +190,10 @@ En el archivo de datos, los platos guardados van como `platos_guardados`.
 ### What happens in each case
 | Case | What happens |
 |---|---|
-| Changing the number to one that has an account | It does not allow it: «That number already has an account». Nor to the same number. |
+| Changing the number to one that has an account | We text the code just like for any other number; when you confirm it, it says «That number already has an account» and nothing changes. The number you already have is not accepted. |
 | Wrong code | Nothing changes; after several tries you have to ask for another. |
 | Number changed | You sign in with the new one; orders, bookings, reviews and saved items stay the same. It goes in the history. |
-| Email with a bad format, or from another account | It is not saved and it says why. |
+| Email with a bad format, or from another account | It is not saved and it says why. After 5 email changes in a row you have to wait a few minutes; the limit is 10 a day. |
 | Changing city before 30 days | It does not allow it; it says from what date. Only open cities. |
 | Delete my account | 3 steps with a code to your phone. It is scheduled 30 days out; the date shows at the top of My account. |
 | Signing in before the 30 days, or «Cancel deletion» | It is canceled. If To'Latino scheduled the deletion, only Support cancels it. |

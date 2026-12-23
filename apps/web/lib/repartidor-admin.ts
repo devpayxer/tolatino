@@ -65,6 +65,7 @@ export async function listaRepartidores(s: Staff, f: FiltroDlv): Promise<{ filas
              or ($4 = 'incid' and exists (select 1 from delivery_incidents i where i.driver_user = u.id and i.status = 'open')))
         and ($5::timestamptz is null or (p.desde, u.id) < ($5::timestamptz, $6::uuid))
       order by p.desde desc, u.id desc limit ${POR_PAGINA_DLV + 1}`, [C, q, dig.length >= 3 ? dig : "", f.est, ca, cid]);
+  if (f.q && !r.rows.length) await (await import("./admin-busqueda-rastro")).rastroSinResultado(s, { tel: dig, texto: f.q }, "repartidores.lista", { alEscribir: true }); // S-45
   const filas = r.rows.slice(0, POR_PAGINA_DLV).map(({ desde_ts, ...x }) => ({ ...x, tel: telDe(s, x.tel), cursor: `${desde_ts}|${x.id}` }));
   const cab = (await db().query<{ total: number; linea: number; sancion: number; incid: number }>(
     `select count(distinct d.user_id)::int as total, count(distinct d.user_id) filter (where d.online and d.status = 'active')::int as linea,
