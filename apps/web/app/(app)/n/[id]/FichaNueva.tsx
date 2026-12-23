@@ -187,11 +187,14 @@ export function FichaNueva({ f: f0, t, svc, menu, rsv, ofi, salud, prof, merc, f
     if (dv) return X(dv, { resumen: (d) => <DlResumen v={dv} desk={d} onAll={irCat} />, tab: (d) => <DlTab v={dv} desk={d} />, riel: <DlRiel v={dv} />, barra: <DlBarra v={dv} />, capas: <DlHoja v={dv} />, pick: (id) => dv.abrir(id), hoy: deTd(dv.td, f.hoy.sub || dv.linea) });
     if (me) return { resumen: (d) => <MeResumen v={me} desk={d} onAll={irCat} />, tab: (d) => <MeMenu v={me} desk={d} />, riel: <MeRiel v={me} onCta={irCat} />, barra: me.mio && me.tot.n ? <MeOrderBar v={me} /> : <MeBarra v={me} onCta={irCat} />, capas: <MeHoja v={me} />,
       top: me.top.slice(0, 3).map((x) => ({ id: x.id, name: me.nm(x.name), meta: me.precio(x).s, price: me.precio(x).l })), n: me.secs.reduce((a, g) => a + g.items.length, 0), pick: (id) => me.abrir(id), hoy: deRiel(me.riel) };
+    // C-1 · Sin pedidos en línea (ni encargos) la barra no ofrece «Ordenar»: ofrece llamar.
+    const sePide = !!mn && (mn.m.pide || mn.est.encargos.on);
     if (mn) return { tab: (d) => (d ? <MenuDesk mn={mn} unaColumna={false} pegaEn={CAB_DESK + NOMBRE_DESK + 76} /> : <MenuMovil mn={mn} card />), riel: <PedidoTarjeta mn={mn} />,
       barra: !mn.has ? (
         <div data-screen-label="Ficha · barra de pedido" className="fixed inset-x-0 bottom-0 z-30 flex items-center gap-3 border-t border-ink/[.08] bg-paper/95 px-5 pb-[calc(22px+env(safe-area-inset-bottom))] pt-3 backdrop-blur-[14px] lg:hidden">
-          <div className="min-w-0 flex-1"><div className="font-display text-[17px] font-extrabold leading-[1.1] tracking-[-0.03em]">{E2("Desde", "From")} {usd(mn.m.desde)}</div><div className="mt-1 truncate font-mono text-[9px] font-bold tracking-[0.08em] text-open-text">{mn.etaCaps}</div></div>
-          <Button variant="primary" size="lg" onClick={() => setTab("cat")}>{E2("Ordenar", "Order")}</Button>
+          <div className="min-w-0 flex-1"><div className="font-display text-[17px] font-extrabold leading-[1.1] tracking-[-0.03em]">{E2("Desde", "From")} {usd(mn.m.desde)}</div><div className="mt-1 truncate font-mono text-[9px] font-bold tracking-[0.08em] text-open-text">{sePide ? mn.etaCaps : f.telefono ? E2("PIDE LLAMANDO", "CALL TO ORDER") : E2("PAGO EN EL LOCAL", "PAY IN STORE")}</div></div>
+          {sePide ? <Button variant="primary" size="lg" onClick={() => setTab("cat")}>{E2("Ordenar", "Order")}</Button>
+            : f.telefono ? <Button variant="primary" size="lg" icon="phone" onClick={accFn.llamar}>{E2("Llamar", "Call")}</Button> : null}
         </div>) : null,
       capas: <><MenuCapas mn={mn} nombre={f.nombre} />{entrar ? <HojaEntrar es={es} destino={`/n/${f.id}/pagar`} onClose={() => setEntrar(false)} /> : null}</>,
       top: [], n: 1, pick: () => setTab("cat"), hoy: null };
