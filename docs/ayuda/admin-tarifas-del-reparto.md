@@ -8,6 +8,7 @@ _Pantallas: Super Admin › Repartidores › Tarifas (y el 360° de un repartido
 - **Guardar** pide revisar los cambios y un **motivo** (de 3 a 200 letras). Queda una versión nueva de la tarifa y una línea en la auditoría; el mensaje dice «Tarifa guardada · ya la ven los repartidores».
 - **Historial**: cada versión, quién la guardó, cuándo y por qué.
 - **Mal tiempo**: se prende por 1 a 24 horas, con motivo; se apaga igual.
+- **Quién paga el viaje del independiente** (el cliente, el negocio, o el negocio hasta un monto) ya se puede elegir, pero se aplica cuando los pedidos de comida y del mercado los lleven repartidores independientes. Hoy no se cobra ni se resta nada.
 - **Pausar o reanudar pagos** de un repartidor (Repartidor 360° › Dinero), con motivo.
 
 ## Qué pasa en cada caso
@@ -48,6 +49,7 @@ _Pantallas: Super Admin › Repartidores › Tarifas (y el 360° de un repartido
 - **Saving** asks you to review the changes and give a **reason** (3 to 200 characters). A new version of the rate is stored, with an audit entry; the message says "Rate saved · drivers see it now".
 - **History**: every version, who saved it, when and why.
 - **Bad weather**: on for 1 to 24 hours, with a reason; off the same way.
+- **Who pays for the independent's trip** (the customer, the business, or the business up to an amount) can already be chosen, but it applies once food and market orders are carried by independent drivers. Today nothing is charged or deducted.
 - **Pause or resume payouts** for a driver (Driver 360° › Money), with a reason.
 
 ### What happens in each case
