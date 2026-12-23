@@ -7,6 +7,9 @@ Cuentas de prueba: vecino Marisol (570) 555-0122 · dueño de Sabor Dominicano P
 
 Marca cada punto: ✅ bien · ✏️ cambiar (con lo que quieras) · ❓ duda.
 
+## 23 dic · CAT-2 y CAT-5: tu cita se pone al día sola (carril Servicios; sin servir todavía)
+«Tu cita», abierta en Cancelar mientras el negocio la cancela: al tocar «Sí, cancelar», la pantalla cambia sola a cancelada.
+
 ## 23 dic · DO-1 · Doctores: precio y seguro (decisión IF; sin servir todavía)
 La página dice solo lo que dijo el consultorio: sin precio puesto, «Pregunta el precio» (antes salía $85 de fábrica); la app no calcula el copago; «Sin costo» sale solo en lo que el consultorio marcó gratis con tu seguro, y lo confirma él. Si no aceptan tu seguro se dice antes de pedir la cita, y «Seguir sin seguro» no vale donde no atienden sin seguro. Una cita con seguro por revisar espera al consultorio aunque confirme solo. El alta guarda sus seguros y su precio, sin nada premarcado. Sin tope de citas en Gratis. El seguro elegido para una cita no cambia el principal de la cuenta.
 
