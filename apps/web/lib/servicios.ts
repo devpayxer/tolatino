@@ -279,7 +279,7 @@ export type SvcPanel = {
   on: boolean; off: { svc: string | null; citas: string | null };
   sp: HerrSP | null; // Tu herramienta de Doctores y Profesionales (4h-2)
   fiesta: import("./fiestas-comun").HerrFiesta | null; // Tu herramienta de Fiestas (4t)
-  trans: import("./transporte-comun").HerrTrans | null; // Tu herramienta de Transporte (4w)
+  trans: (import("./transporte-comun").HerrTrans & { falta: import("./onb/alta-auto-comun").Sigue[] }) | null; // Tu herramienta de Transporte (4w)
   viaje?: { st: string; subs: { id: string; name: Bi }[]; formas: string[] } | null; // S-37 · Transporte: el estado del negocio y lo que hace (sus subcategorías)
   noche: import("./noche-comun").HerrNoche | null; // «Esta noche» (4na)
   edu: import("./inscripciones-comun").HerrEdu | null; // «Grupos y cupos» (4ea)
@@ -316,7 +316,7 @@ export async function serviciosPanel(negocio: string): Promise<SvcPanel> {
   ]);
   const x = b.rows[0]!, off = x.off ?? {}, rub = rubroSP(x.cat);
   return {
-    rubro: rubroSvc(x.cat), sp: rub ? await herramientaSP(negocio, rub) : null, fiesta: x.cat === "NEG-FIESTA" ? await (await import("./fiestas")).herramientaFiesta(negocio) : null, trans: x.cat === "NEG-TRANS" ? await (await import("./transporte")).herramientaTrans(negocio) : null,
+    rubro: rubroSvc(x.cat), sp: rub ? await herramientaSP(negocio, rub) : null, fiesta: x.cat === "NEG-FIESTA" ? await (await import("./fiestas")).herramientaFiesta(negocio) : null, trans: x.cat === "NEG-TRANS" ? await (async () => { const h = await (await import("./transporte")).herramientaTrans(negocio); return h && { ...h, falta: (await (await import("./viajes-falta")).faltaViajes(negocio)) ?? [] }; })() : null,
     viaje: x.cat === "NEG-TRANS" ? (await db().query<{ st: string; subs: { id: string; name: Bi }[]; formas: string[] }>(
       `select c.state as st, coalesce((select jsonb_agg(jsonb_build_object('id', s.id, 'name', s.name) order by array_position(b.subcategory_ids, s.id)) from subcategorias_vivas s where s.id = any (b.subcategory_ids) and s.category_id = 'NEG-TRANS'), '[]') as subs,
               array(select distinct k from subcategory_profiles p, unnest(p.kinds) k where p.subcategory_id = any (b.subcategory_ids) order by k) as formas

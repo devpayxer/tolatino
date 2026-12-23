@@ -47,7 +47,7 @@ export const familias = (s: readonly SubAlta[]) => new Set(s.map((x) => x.famili
 
 /* «Lo que sigue» de un taller recién publicado, por familia (cambio 10): lo calcula el servidor (lib/onb/alta-auto.ts loQueSigue) y la pantalla
    solo lo pinta. Cada paso dice si ya está y a qué parte del panel lleva. */
-export type Sigue = { que?: [string, string]; k: "permiso" | "precio" | "h24" | "pro" | "punto" | "grua" | "cotiza" | "medida"; ok: boolean; n?: number; href: string };
+export type Sigue = { que?: [string, string]; k: "permiso" | "precio" | "h24" | "pro" | "punto" | "grua" | "cotiza" | "medida" | "destino" | "salidas" | "asientos" | "muestra" | "citas" | "foto"; ok: boolean; n?: number; vence?: string | null; rev?: boolean; href: string };
 export const SIGUE_T: Record<Sigue["k"], { t: [string, string]; s: [string, string] }> = {
   permiso: { t: ["Manda tu permiso a verificar", "Send your permit for verification"], s: ["Hasta que esté verificado, lo que lo pide no sale en tu página ni se vende.", "Until it is verified, what needs it does not show on your page or get sold."] },
   precio: { t: ["Pon el precio a tus servicios", "Set the price of your services"], s: ["Sin precio no salen en tu página ni se reservan.", "Without a price they do not show on your page or get booked."] },
@@ -57,4 +57,11 @@ export const SIGUE_T: Record<Sigue["k"], { t: [string, string]; s: [string, stri
   grua: { t: ["Ponle precio a tu servicio de grúa", "Set the price of your tow service"], s: ["Sin precio de salida no se manda ninguna urgencia.", "Without a call-out price no emergency is sent."] },
   cotiza: { t: ["Muestra un servicio que se cotiza", "Show a quoted service"], s: ["Así te llegan las solicitudes de precio de tu especialidad.", "So price requests for your specialty reach you."] },
   medida: { t: ["Marca tus llantas por medida", "Mark your tires by size"], s: ["En el servicio de llantas: «el precio depende de la medida».", "In the tire service: “price depends on the size”."] },
+  // Transporte (TR-2, regla 5): lib/viajes-falta.ts
+  destino: { t: ["Marca a dónde va cada servicio", "Mark where each service goes"], s: ["En tu estado, a otro estado o a otro país: de eso sale el permiso que pide.", "Within your state, to another state or to another country: that decides the permit it needs."] },
+  salidas: { t: ["Marca a qué hora sales", "Mark your departure times"], s: ["Sin hora de salida nadie puede apartar un asiento.", "Without a departure time nobody can book a seat."] },
+  asientos: { t: ["Di cuántos asientos tienes", "Say how many seats you have"], s: ["Así nunca se venden más de los que caben.", "So you never sell more than fit."] },
+  muestra: { t: ["Muestra al menos un servicio", "Show at least one service"], s: ["Todavía no hay ninguno en tu página.", "There are none on your page yet."] },
+  citas: { t: ["Enciende las reservas", "Turn on bookings"], s: ["Apagadas, tu página solo dice que te llamen.", "While off, your page only says to call you."] },
+  foto: { t: ["Pon una foto a tus servicios", "Add a photo to your services"], s: ["Se ve en tu lista, junto al precio.", "It shows in your list, next to the price."] },
 };

@@ -39,7 +39,7 @@ export function useViaje(tp: TransPublico | null, es: boolean, esPro: boolean) {
   const precios = tp.servicios.filter((s) => s.cents > 0).map((s) => s.cents);
   const desde = !pro ? (tp.h24 ? E2("Abierto 24 horas", "Open 24 hours") : E2("Llama para tu viaje", "Call about your trip")) : precios.length ? `${E2("Desde ", "From ")}${usd(Math.min(...precios))}` : E2("Servicios", "Services");
   const disp = tp.h24 ? "24/7" : h?.hoy ? E2("Hoy", "Today") : E2("Con reserva", "By booking");
-  const riel: { k: string; v: string }[] = h?.kind === "caja" && h.shipDay
+  const riel: { k: string; v: string }[] = h && h.kind === "caja" && h.shipDay
     ? [{ k: E2("PRECIO", "PRICE"), v: E2("Cerrado", "Fixed") }, { k: E2("SALE", "SHIPS"), v: SALE(es)[h.shipDay]! }, { k: E2("LLEGA EN", "ARRIVES IN"), v: h.shipWeeks ? E2(`${h.shipWeeks.replace("-", " a ")} semanas`, `${h.shipWeeks.replace("-", " to ")} weeks`) : "—" }]
     : [{ k: E2("PRECIO", "PRICE"), v: E2("Cerrado", "Fixed") }, { k: E2("DISPONIBLE", "AVAILABLE"), v: disp }, h?.rampa ? { k: E2("RAMPA", "RAMP"), v: E2("Sí", "Yes") } : { k: E2("CRUZA ESTADOS", "CROSSES STATES"), v: tp.tags.includes("estados") ? E2("Sí", "Yes") : E2("No", "No") }];
   const llamar = () => { if (tp.negocio.telefono) location.href = `tel:${tp.negocio.telefono}`; };

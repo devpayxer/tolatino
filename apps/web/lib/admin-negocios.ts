@@ -8,7 +8,7 @@ import { resumenRetail } from "./retail-comun";
 import { herramientaFiesta } from "./fiestas";
 import { resumenFiesta } from "./fiestas-comun";
 import { herramientaTrans } from "./transporte";
-import { resumenTrans, tituloTrans } from "./transporte-comun";
+import { resumenTrans, tituloHerrTrans } from "./transporte-comun";
 import { herramientaNoche, historialNoche } from "./noche";
 import { postTexto, resumenNoche } from "./noche-comun";
 import { db } from "./db";
@@ -233,7 +233,7 @@ export async function negocio360(s: Staff, id: string) {
     // Tu herramienta de Doctores y Profesionales (4h-2): el mismo resumen que ve el dueño, en solo lectura.
     // Mercados y Tiendas (4n): Tu herramienta en solo lectura.
     herramientaRetail: rubroRetail(b.cat_id) ? await (async () => { const h = await herramientaRetail(id); return h ? { titulo: h.rubro === "merc" ? "Balanza y pedidos" : "Tallas y apartados", resumen: resumenRetail(h, true) } : null; })() : null,
-    herramientaTrans: b.cat_id === "NEG-TRANS" ? await (async () => { const h = await herramientaTrans(id); return h ? { titulo: tituloTrans(h.kind, true), resumen: resumenTrans(h, true), kind: h.kind, forzado: h.forzado } : null; })() : null,
+    herramientaTrans: b.cat_id === "NEG-TRANS" ? await (async () => { const h = await herramientaTrans(id); return h ? { titulo: tituloHerrTrans(h, true), resumen: resumenTrans(h, true), kind: h.kind, forzado: h.forzado } : null; })() : null,
     // Noche (4na · MEM 164 «Super Admin ve "Esta noche" siempre»): el resumen, el tipo y lo que publicó (historial).
     // Educación (4ea): «Grupos y cupos» siempre en solo lectura (summary L306) y cada curso con sus grupos.
     herramientaEdu: b.cat_id === "NEG-EDU" ? await (async () => { const h = await (await import("./edu")).herramientaEdu(id); if (!h) return null;

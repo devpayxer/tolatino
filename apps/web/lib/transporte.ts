@@ -15,13 +15,15 @@ import { CONTROL_OK, DE_LA_OPERACION } from "./visible-publico";
      aquí y de los servicios; «Disponible hoy» vence a medianoche de la ciudad. */
 type Q = Pool | PoolClient;
 
-export async function kindTrans(negocio: string, c: Q = db()): Promise<{ kind: KindTrans; forzado: boolean } | null> {
-  const r = (await c.query<{ cat: string; ov: KindTrans | null; tipo: string | null }>(
-    `select b.category_id as cat, s.kind_override as ov, ${TIPO_SQL()} as tipo
+export async function kindTrans(negocio: string, c: Q = db()): Promise<{ kind: KindTrans; tipos: KindTrans[]; forzado: boolean } | null> {
+  const r = (await c.query<{ cat: string; ov: KindTrans | null; tipo: string | null; tipos: string[] }>(
+    `select b.category_id as cat, s.kind_override as ov, ${TIPO_SQL()} as tipo,
+            array(select v.business_type from subcategorias_vivas v where v.id = any (b.subcategory_ids) and v.category_id = b.category_id and v.business_type is not null order by array_position(b.subcategory_ids, v.id)) as tipos
        from businesses b left join trans_settings s on s.business_id = b.id where b.id = $1`, [negocio])).rows[0];
   if (!r || r.cat !== "NEG-TRANS") return null;
   const kind = tipoDe(KINDS_TRANS, r.tipo, r.ov, "taxi");
-  return { kind, forzado: !!r.ov && kind === r.ov };
+  const forzado = !!r.ov && kind === r.ov;
+  return { kind, tipos: forzado ? [kind] : [...new Set([kind, ...KINDS_TRANS.filter((k) => r.tipos.includes(k))])], forzado };
 }
 
 /* Las salidas de un día de los servicios por asiento (se crean si faltan; nunca se borran). C-0a · `op`: el viaje ya pedido al que se le propone otra salida; las de
@@ -54,10 +56,11 @@ export async function herramientaTrans(negocio: string, c: Q = db()): Promise<He
             s.ship_day, s.ship_weeks
        from trans_settings s join businesses b on b.id = s.business_id join cities ci on ci.id = b.city_id where s.business_id = $1`, [negocio])).rows[0];
   const asiento = (await c.query(`select 1 from items where business_id = $1 and module = 'svc' and svc_kind = 'asiento' and removed_at is null and sell and status = 'live' limit 1`, [negocio])).rowCount! > 0;
+  const tieneCaja = (await c.query(`select 1 from items where business_id = $1 and module = 'svc' and svc_kind = 'caja' and removed_at is null and sell and status = 'live' limit 1`, [negocio])).rowCount! > 0;
   const fecha = (await c.query<{ d: string }>(`select (now() at time zone ci.timezone)::date::text as d from businesses b join cities ci on ci.id = b.city_id where b.id = $1`, [negocio])).rows[0]!.d;
   let salidas = asiento ? (await salidasDe(negocio, null, c)).filter((x) => x.futura) : [], cuando: HerrTrans["cuando"] = "hoy";
   if (asiento && !salidas.length) { const man = (await c.query<{ d: string }>(`select ($1::date + 1)::text as d`, [fecha])).rows[0]!.d; salidas = await salidasDe(negocio, man, c); cuando = "manana"; }
-  return { kind: k.kind, forzado: k.forzado, bags: s?.bags ?? 2, extraBag: s?.extra ?? null, hoy: !!s?.hoy, nino: !!s?.nino, rampa: !!s?.rampa, shipDay: s?.ship_day ?? null, shipWeeks: s?.ship_weeks ?? null,
+  return { kind: k.kind, tipos: k.tipos, tieneCaja, forzado: k.forzado, bags: s?.bags ?? 2, extraBag: s?.extra ?? null, hoy: !!s?.hoy, nino: !!s?.nino, rampa: !!s?.rampa, shipDay: s?.ship_day ?? null, shipWeeks: s?.ship_weeks ?? null,
     salidas, tieneAsiento: asiento, fecha, cuando };
 }
 

@@ -300,7 +300,7 @@ const window = {};
       ops: [O('casa', 'car', 'Recojo donde estén', 'I pick people up', 'Sales en la zona que elijas.', 'You cover the area you pick.'), O('local', 'store', 'Tengo oficina o parada', 'I have an office or stop', 'La gente sale o deja sus cajas ahí.', 'People leave or drop off boxes there.')], opDef: 'casa',
       opOf: o => o.kind === 'caja' ? 'local' : null,
       hours: W7(() => H(1, 6, 22)),
-      map: o => ({ amen: [o.silla && 'Asiento de niño', o.h24 && '24/7', o.kind === 'van' && 'Equipaje', o.kind === 'van' && 'Cruza estados'], tags: [o.h24 && '24h', o.silla && 'silla'], cx: { seats: o.kind === 'van' || o.kind === 'priv' ? o.seats || 12 : 0 }, tool: { h24: !!o.h24, silla: !!o.silla }, h24: !!o.h24 }),
+      map: o => ({ amen: [o.silla && 'Asiento de niño', o.h24 && '24/7', o.kind === 'van' && 'Equipaje', o.kind === 'van' && 'Cruza estados'], tags: [o.h24 && '24h', o.silla && 'nino'], cx: { seats: o.kind === 'van' || o.kind === 'priv' ? o.seats || 12 : 0 }, tool: { h24: !!o.h24, silla: !!o.silla }, h24: !!o.h24 }),
       sum: (o, es) => ({ van: es ? 'RUTAS' : 'ROUTES', priv: es ? 'PRIVADOS' : 'PRIVATE', caja: es ? 'CAJAS' : 'BOXES', mud: es ? 'MUDANZAS' : 'MOVING' }[o.kind] || '') + (o.h24 ? ' · 24 H' : '')
     },
     'NEG-EDU': {

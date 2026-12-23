@@ -12,6 +12,8 @@ import { evento } from "@/lib/eventos";
 import { ACEPTABLES, aceptarEn, contextoAceptar } from "@/lib/legal";
 import { altaAuto, AltaAutoNo, datosAlta, loQueSigue } from "@/lib/onb/alta-auto";
 import { asegurarTarifa } from "@/lib/tarifa";
+import { faltaViajes } from "@/lib/viajes-falta";
+import { guardarTrans, recalcularFiltrosTrans } from "@/lib/transporte";
 import { altaCatalogo, AltaCatNo, catalogoOn, datosAltaCat, sigueCatalogo, siguePermiso } from "@/lib/onb/alta-catalogo";
 import { CHIP_ESP, zonaAuto, type Sigue } from "@/lib/onb/alta-auto-comun";
 import { SERVICIOS_CONTADOS } from "@/lib/visible-publico";
@@ -137,6 +139,8 @@ async function publicadoDe(userId: string): Promise<RespPublicar> {
 }
 /* «Lo que sigue»: Auto por familia (loQueSigue); otra categoría con catalog_on, poner el precio a lo que creó el alta (CA-5). */
 async function sigueDe(negocio: string): Promise<Sigue[]> {
+  const v = await faltaViajes(negocio); // TR-2 · Transporte tiene su lista entera (permisos, precio, horas, asientos)
+  if (v) return v;
   const a = await loQueSigue(negocio), p = await siguePermiso(negocio); // CA-7a · el permiso que falte, arriba
   return [...p, ...(a.length ? a : await sigueCatalogo(negocio))];
 }
@@ -159,7 +163,7 @@ export async function publicar(dIn: Borrador): Promise<RespPublicar> {
   const kc = d.cat ? (await db().query<{ ok: boolean; h: PlantillaCat["horario"] }>(
     `select status = 'on' and not ($2 = any(off_cities)) as ok, onb->'horario' as h from categories where id = $1`, [d.cat, loc.ciudad])).rows[0] : null;
   if (d.cat && !kc?.ok) return no("Esa categoría no está disponible en tu ciudad. Elige otra.", "That category isn’t available in your city. Pick another one.", "B1");
-  if (!Array.isArray(d.days) && d.cat && d.cat !== "NEG-FE") d.days = plantillaHoras(kc?.h) ?? null;
+  if (!Array.isArray(d.days) && d.cat && d.cat !== "NEG-FE" && !(d.cat === "NEG-TRANS" && d.own?.h24)) d.days = plantillaHoras(kc?.h) ?? null;
   // CA-5 · Una categoría (que no es Auto) con el catálogo encendido: sus artículos son filas reales de items (lib/onb/alta-catalogo.ts), no la lista de
   // datos.ts; D1 lo revisa el alta común con las plantillas de la base. Dentro de la transacción se vuelve a leer «for share»: si cambió, no se publica.
   const catOn = !!d.cat && d.cat !== "NEG-AUTO" && (await catalogoOn(db(), d.cat));
@@ -292,6 +296,11 @@ export async function publicar(dIn: Borrador): Promise<RespPublicar> {
     }
     // CA-5 · Otra categoría encendida: sus sugeridos y lo que agregó, filas reales sin precio y sin vender (el mismo alta común).
     if (catOn) creados = await altaCatalogo(c, { cat: d.cat!, negocio: slug, ciudad: loc.ciudad, actor: me.id, op: op ?? "local", tpls: dIn.tpls, cust: d.cust.map((x) => ({ n: x.n, p: Number(x.p) || 0 })) });
+    // TR-2 (regla 6) · «Asiento de niño» del alta queda encendido de verdad (Tu herramienta, la reserva y el filtro), y los filtros salen de lo guardado.
+    if (d.cat === "NEG-TRANS") {
+      if ((o as Record<string, unknown> | null)?.silla === true && ["van", "priv"].includes(String((o as Record<string, unknown>).kind))) await guardarTrans(c, slug, { nino: true }, me.id);
+      await recalcularFiltrosTrans(c, slug);
+    }
     if (op === "rento" && d.join)
       await c.query(`insert into business_members (business_id, user_id, kind, display_name, status, phone) select $1, $2, 'renter', $3, 'requested', $4 where exists (select 1 from businesses where id = $1 and status = 'active')`, [d.join, me.id, d.name, tel]);
     await c.query(

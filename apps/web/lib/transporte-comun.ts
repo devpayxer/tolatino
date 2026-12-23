@@ -5,10 +5,16 @@ export type KindTrans = "van" | "air" | "caja" | "mud" | "med" | "emp" | "taxi" 
 export const KINDS_TRANS: KindTrans[] = ["van", "air", "caja", "mud", "med", "emp", "taxi", "courier", "cdl", "grua", "renta", "escolar"];
 export type SalidaHoy = { run: string; item: string; svc: { es: string; en: string }; m: number; total: number; fuera: number; reservados: number; quedan: number; cancelada: boolean; futura: boolean };
 export type HerrTrans = {
-  kind: KindTrans; forzado: boolean; bags: number; extraBag: number | null; hoy: boolean; nino: boolean; rampa: boolean;
+  kind: KindTrans; tipos: KindTrans[]; tieneCaja: boolean; forzado: boolean; bags: number; extraBag: number | null; hoy: boolean; nino: boolean; rampa: boolean;
   shipDay: "sab" | "mie" | "15d" | null; shipWeeks: "2-3" | "3-4" | "4-6" | null; salidas: SalidaHoy[]; tieneAsiento: boolean; fecha: string;
   // Las próximas salidas: las de hoy que faltan; si ya salieron todas, las de mañana.
   cuando: "hoy" | "manana";
+};
+/* TR-2 · Un negocio puede hacer varias cosas (rutas, privados y cajas): ve los ajustes de todas. Si el equipo le forzó un tipo, manda ese, más lo que ya vende. */
+export const haceCaja = (h: Pick<HerrTrans, "tipos" | "tieneCaja">) => h.tieneCaja || h.tipos.includes("caja");
+export const tituloHerrTrans = (h: Pick<HerrTrans, "kind" | "tipos" | "tieneCaja" | "tieneAsiento">, es: boolean) => {
+  const n = [h.tieneAsiento || h.tipos.includes("van"), haceCaja(h), h.tipos.some((k) => k !== "van" && k !== "caja")].filter(Boolean).length;
+  return n > 1 ? (es ? "Salidas y servicio" : "Departures and service") : tituloTrans(h.kind, es);
 };
 /* El título de Tu herramienta según el tipo (tT): van «Salidas y asientos», caja «Salidas de la caja», el resto «Disponibilidad y servicio». */
 export const tituloTrans = (k: KindTrans, es: boolean) => (k === "van" ? (es ? "Salidas y asientos" : "Departures and seats") : k === "caja" ? (es ? "Salidas de la caja" : "Box departures") : es ? "Disponibilidad y servicio" : "Availability and service");
@@ -16,12 +22,13 @@ const SALE = (es: unknown): Record<string, string> => { const E2 = (a: string, b
 /* La línea de Lo que vendes y del 360 del Super Admin (summary L324–325). */
 export function resumenTrans(h: HerrTrans, es: boolean): string {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  const caja = haceCaja(h) && h.shipDay ? `${E2("Sale ", "Ships ")}${SALE(es)[h.shipDay]!}${h.shipWeeks ? E2(` · llega en ${h.shipWeeks.replace("-", " a ")} semanas`, ` · arrives in ${h.shipWeeks.replace("-", " to ")} weeks`) : ""}` : "";
   if (h.kind === "van" || h.tieneAsiento) {
     const vivas = h.salidas.filter((s) => !s.cancelada), quedan = vivas.reduce((n, s) => n + s.quedan, 0);
     const H = h.cuando === "hoy";
     return [H ? E2(`${vivas.length} salidas más hoy`, `${vivas.length} more departures today`) : E2(`${vivas.length} salidas mañana`, `${vivas.length} departures tomorrow`), H ? E2(`${quedan} asientos libres hoy`, `${quedan} seats left today`) : E2(`${quedan} asientos libres mañana`, `${quedan} seats left tomorrow`), h.bags ? E2(`${h.bags} maletas incluidas`, `${h.bags} bags included`) : ""].filter(Boolean).join(" · ");
   }
-  return [h.kind === "caja" && h.shipDay ? `${E2("Sale ", "Ships ")}${SALE(es)[h.shipDay]!}${h.shipWeeks ? E2(` · llega en ${h.shipWeeks.replace("-", " a ")} semanas`, ` · arrives in ${h.shipWeeks.replace("-", " to ")} weeks`) : ""}` : "",
+  return [caja,
     h.hoy ? E2("disponible hoy", "available today") : "", h.nino ? E2("asiento de niño", "child seat") : "", h.rampa ? E2("rampa", "ramp") : ""].filter(Boolean).join(" · ") || E2("Sin ajustes todavía", "No settings yet");
 }
 

@@ -26,13 +26,17 @@ export const permisoNombre = (clase: string): Bi => PERMISO_ETIQ[clase] ?? { es:
 
 /* Los artículos del negocio que piden un permiso, con la clase que piden (la de su plantilla y la de su subcategoría) y si hoy lo tienen. Casi siempre vacío: el
    cortocircuito es el mismo de CONTROL_OK (plantillas_con_control y subcategorias_en_permiso). */
-const ITEMS_PIDEN = `select i.id::text, i.name, z.clase, articulo_permitido(i.business_id, i.template_id, i.subcategory_id, i.created_at) as sale
+const ITEMS_PIDEN = `select i.id::text, i.name, z.clase, articulo_permitido(i.business_id, i.template_id, i.subcategory_id, i.created_at) and coalesce(z.viaje, true) as sale
    from items i join lateral (
-     select t.license_need as clase from service_templates t where t.id = i.template_id and t.control = 'permiso'
+     select t.license_need as clase, null::boolean as viaje from service_templates t where t.id = i.template_id and t.control = 'permiso'
      union
-     select p.license_need from subcategorias_piden_permiso p join businesses b on b.id = i.business_id
-      where (p.subcategory_id = i.subcategory_id or (i.subcategory_id is null and (select negocio_en_permiso($1)) and p.subcategory_id = any (b.subcategory_ids)))) z on true
-  where i.business_id = $1 and i.removed_at is null and (i.template_id = any (plantillas_con_control()) or cardinality(subcategorias_en_permiso()) > 0)
+     select p.license_need, null from subcategorias_piden_permiso p join businesses b on b.id = i.business_id
+      where (p.subcategory_id = i.subcategory_id or (i.subcategory_id is null and (select negocio_en_permiso($1)) and p.subcategory_id = any (b.subcategory_ids)))
+     union
+     -- Transporte (TR-2): lo que pide el viaje por lo que vende y a dónde va (viaje_clases, 0870), ya marcado su estado.
+     select k, viaje_permiso(i.id) <> 'no' from viaje_clases(i.id) k where i.svc_attrs->>'st' is not null and k not in ('por_telefono', 'sin_regla')) z on true
+  where i.business_id = $1 and i.removed_at is null and (i.template_id = any (plantillas_con_control()) or cardinality(subcategorias_en_permiso()) > 0
+         or (i.module = 'svc' and i.svc_kind is not null and exists (select 1 from businesses b where b.id = i.business_id and b.category_id = 'NEG-TRANS')))
   order by i.sort, i.id limit 500`;
 
 /* De esas clases, cuáles tiene vigentes hoy en su estado. */
