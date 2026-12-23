@@ -50,7 +50,10 @@ const cobros = cargar('apps/web/lib/cobros.ts', { './db': D, './pagos/pasarela':
 const DR = cargar('apps/web/lib/drive-dinero.ts', { './db': D, './cobros': cobros, './dinero-alertas': alertas, './pagos/pasarela': { pasarela: P }, './admin': { auditar: async () => undefined } });
 const K = cargar('apps/web/lib/drive-dinero-calculo.ts');
 const TOP = cargar('apps/web/lib/topes.ts', { './db': D, './cifrado': { huella: (s) => crypto.createHash('sha256').update(String(s)).digest('hex') } });
-const DP = cargar('apps/web/lib/drive-proveedor.ts', { './db': D, './topes': TOP, './entorno': { ENTORNO: 'pruebas' } });
+const DPR = cargar('apps/web/lib/drive-proveedor.ts', { './db': D, './topes': TOP, './entorno': { ENTORNO: 'pruebas' } });
+// Solo las cotizaciones de los negocios de ESTA corrida: el barrido es de todos y también despacha los pedidos vivos que dejaron otras pruebas (din9dd2, adm9dd8).
+let COT = 0;
+const DP = { ...DPR, cotizarDrive: async (p) => { if (p.negocio.nombre.startsWith('Prueba dd10 ') && !p.negocio.nombre.includes(' ajeno ') && p.negocio.nombre.endsWith(` ${RUN}`)) COT++; return DPR.cotizarDrive(p); } };
 const RC = cargar('apps/web/lib/reparto-comun.ts');
 // El despacho y el mercado se llaman el uno al otro (el despacho cierra el pedido del mercado; «Está listo» llama al despacho): el mercado entra por su nombre.
 let MER = null, caeUnaVez = false;
@@ -136,7 +139,7 @@ async function mercado(B, u, franja) {
 const entregas = async (op) => q(`select id::text, status, external_delivery_id as ext, dispatch_reason as razon, cancel_reason as motivo from drive_deliveries where operation_id = $1::bigint order by drive_deliveries.id`, [op]);
 const nadie = (num) => avisados.includes(`biz_reparto_nadie:${num}`);
 let SIM;
-const cotizaciones = () => SIM.registro.filter((r) => r.prov === 'doordash' && r.metodo === 'POST' && r.ruta === '/drive/v2/quotes').length;
+const cotizaciones = () => COT;
 const libro = async (op) => (await q1(`select coalesce(string_agg(l.kind || ':' || l.amount_cents, ' ' order by l.id), '') as l from drive_ledger l join drive_deliveries d on d.id = l.delivery_id where d.operation_id = $1::bigint`, [op])).l;
 const recobros = async (op) => (await q1(`select count(*)::int as n from drive_recoveries where operation_id = $1::bigint`, [op])).n;
 // «Pasa el tiempo»: el pedido queda a `min` minutos de estar listo (la hora la manda la base; aquí solo se acerca).
@@ -157,9 +160,12 @@ async function main() {
     console.log('1 · Pedido programado con DoorDash: a su hora, ni antes ni sin dinero');
     const B1 = await negocio('pr'); await regla(B1.id, dueno);
     const A = await comida(B1, u, { prog: 75, listo: 60 });
+    // Uno de otro negocio, ya a su hora, en el mismo barrido (lo que dejan otras pruebas): sale a DoorDash y no cambia la cuenta de aquí.
+    const BX = await negocio('ajeno'); await regla(BX.id, dueno); const X = await comida(BX, u, { prog: 25, listo: 10 });
     const c0 = cotizaciones();
     await DD.barridoDrive();
     ok((await entregas(A.op)).length === 0 && cotizaciones() === c0, 'programado a 60 min de estar listo: el barrido no lo manda ni lo cotiza');
+    ok((await entregas(X.op)).length === 1, 'el de otro negocio, a su hora, sí sale en ese barrido');
     await aMinutos(A.op, 21);
     await DD.barridoDrive();
     ok((await entregas(A.op)).length === 0 && cotizaciones() === c0, 'a 21 min: todavía no');

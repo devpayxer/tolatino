@@ -46,6 +46,7 @@ Costo estimado: 6 a 8 horas, 15 % de los tokens de una semana. Todo pedido acept
 6. Alcohol: «no pudimos» se permite, con todo de vuelta.
 
 ## Estado (23 dic)
-- **Hechas:** 1 (avisos e índices, 0560 a 0564), 2 (Mercados sin carreras), 3 (cancelar: negocio y equipo; «Cancelar en DoorDash y el pedido» ya cancela el pedido), 4 (motor único y «Nadie abre»), 5 («no me llegó»), 6 (alarma), 7 (panel y repartidor) y 8 (cliente y Super Admin).
-- **Faltan:** recompilar y repetir `a1-ui-cliente` y `a1-ui-panel`; la ayuda de Mercados y Tiendas con pago retenido todavía dice «pagado en el local» y ofrece «Que me devuelvan»; `pcx9bx` roja en la base de trabajo (repetir en base limpia); 9 (guardián `pedidoSinCallejon`, ayuda y capturas); la revisión de otro modelo; las pruebas nuevas en base recién sembrada; las de navegador (`pcx9bx`, `pan9dd6`, `adm9dd8`) y `alrevesDriveAdmin`.
+- **Hechas las nueve piezas** y los arreglos de la revisión de otro modelo (0565 a 0567): qué llamada cuenta como prueba, lo que DoorDash ya recogió no se cancela y, si nadie abre en Mercados, el viaje queda sin comisión para el negocio también cuando ya estaba cobrado.
+- **Comprobado:** tipos, guardianes, «al revés» y las pruebas de A-1 en base recién sembrada. `pcx9bx` solo fallaba por datos acumulados. `dlv9dd10` contaba las cotizaciones de todos los negocios y fallaba según lo que dejara la prueba anterior: ahora cuenta las suyas.
+- **Falta:** traer B, repetir lo tocado y subir.
 - **Antes de abrir:** las dos llamadas de «nadie abre» solo constan con la llamada de número oculto encendida (`reparto.llamada_oculta`). Apagada, solo queda «no pudimos llevarlo», con todo de vuelta.
