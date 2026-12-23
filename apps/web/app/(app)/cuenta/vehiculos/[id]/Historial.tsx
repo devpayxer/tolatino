@@ -47,7 +47,7 @@ export function Historial({ es, yo, v, hist, serv, sols, retiros, cruza, recs }:
     setAnotar(false); setF({ fecha: hoyYmd(), mi: "", que: "", nota: "" }); setMasS([]); setSigS(undefined); ui.toast(E2("Anotado en el historial.", "Added to the history.")); refrescar(router);
   });
   const quitarServ = (s: ServicioPropio) => ui.setHoja({ title: E2("¿Quitar lo que anotaste?", "Remove this entry?"), sub: s.que, yes: E2("Quitar", "Remove"), peligro: true,
-    onYes: () => start(async () => { const r = await servQuitar(s.id).catch(() => null); if (r?.ok) { setMasS((x) => x.filter((z) => z.id !== s.id)); ui.toast(E2("Quitado del historial.", "Removed from the history.")); refrescar(router); } }) });
+    onYes: () => start(async () => { const r = await servQuitar(s.id).catch(() => null); if (r?.ok) { setMasS((x) => x.filter((z) => z.id !== s.id)); ui.toast(E2("Quitado del historial.", "Removed from the history.")); refrescar(router); } else ui.toast(r ? E2("No se pudo. Recarga la página.", "Could not do it. Reload the page.") : E2("No se pudo. Revisa tu conexión.", "Could not do it. Check your connection.")); }) });
   const guardarMi = () => { if (!mi || ocupado) return; start(async () => { const r = await vehMillaje(v.id, Number(mi)).catch(() => null);
     if (r?.ok) { setHojaMi(false); ui.toast(E2("Millaje al día.", "Mileage updated.")); refrescar(router); } else ui.toast(E2("Revisa el millaje.", "Check the mileage.")); }); };
 
@@ -68,10 +68,11 @@ export function Historial({ es, yo, v, hist, serv, sols, retiros, cruza, recs }:
     if (r && q.get("hecho") === "1") { setMi(""); setHecho(r); } }, [recs]);
   const recYa = (r: Recordatorio) => { setMi(""); setHecho(r); };
   const guardarHecho = () => { if (!hecho || ocupado) return; const r0 = hecho; start(async () => { const r = await recHecho(r0.id, r0.ciclo, mi ? Number(mi) : null).catch(() => null);
+    if (!r) { ui.toast(E2("No se pudo. Revisa tu conexión.", "Could not do it. Check your connection.")); return; }
     setHecho(null); ui.toast(r?.ok ? E2("Listo: empieza de nuevo desde hoy.", "Done: it starts again from today.") : E2("Ya estaba al día.", "It was already up to date.")); refrescar(router); }); };
   const recOtra = (r: Recordatorio) => start(async () => { const x = await recAplazar(r.id, r.ciclo).catch(() => null); ui.toast(x?.ok ? E2("Te lo recordamos en 2 semanas.", "We will remind you in 2 weeks.") : E2("No se pudo. Recarga la página.", "Could not do it. Reload the page.")); refrescar(router); });
   const recNo = (r: Recordatorio) => ui.setHoja({ title: E2("¿No te avisamos de esto?", "Stop this reminder?"), sub: nm(r.titulo), yes: E2("No me avises", "Stop reminding me"), peligro: true,
-    onYes: () => start(async () => { const x = await recApagar(r.id).catch(() => null); if (x?.ok) { ui.toast(E2("No te avisamos más de esto.", "We will not remind you about this anymore.")); refrescar(router); } }) });
+    onYes: () => start(async () => { const x = await recApagar(r.id).catch(() => null); if (x?.ok) { ui.toast(E2("No te avisamos más de esto.", "We will not remind you about this anymore.")); refrescar(router); } else ui.toast(x ? E2("No se pudo. Recarga la página.", "Could not do it. Reload the page.") : E2("No se pudo. Revisa tu conexión.", "Could not do it. Check your connection.")); }) });
   const recRes = (r: Recordatorio) => start(async () => { const x = await recReservar(r.id).catch(() => null); if (x?.ok && x.href) router.push(x.href); else ui.toast(E2("No se pudo. Recarga la página.", "Could not do it. Reload the page.")); });
   const crearRec = () => start(async () => {
     const r = await recCrear(v.id, { que: fr.que, fecha: fr.fecha || null, millas: fr.mi ? Number(fr.mi) : null, cadaMeses: fr.cada ? Number(fr.cada) : null }).catch(() => null);

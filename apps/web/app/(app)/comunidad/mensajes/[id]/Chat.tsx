@@ -98,6 +98,7 @@ export function Chat({ es, yo, ciudad, c }: { es: boolean; yo: YoCom; ciudad: st
     if (!mas || busy) return; setBusy(true);
     const r = await dmAnteriores(o.id, mas).catch(() => null); setBusy(false);
     if (r && r.ok && "msjs" in r) { setMsjs((L) => [...r.msjs.filter((m) => !L.some((x) => x.id === m.id)), ...L]); setMas(r.mas); }
+    else ui.setAviso({ t: E2("No se pudo cargar. Revisa tu conexión.", "Could not load. Check your connection.") });
   };
   const menu = () => ui.setHoja({ title: o.nombre, rows: [
     { t: E2("Ver perfil", "See profile"), ic: "users", on: () => { ui.setHoja(null); router.push(`/comunidad/v/${o.id}`); } },

@@ -31,16 +31,17 @@ export function Bandeja({ d, es, yo, pagina }: { d: D; es: boolean; yo: Yo; pagi
     setLeidos((L) => new Set(L).add(x.id));
     void avisoAbrir(x.id).then((r) => { const h = r.ok ? r.href : x.href; if (h) router.push(h); }).catch(() => { if (x.href) router.push(x.href); });
   };
+  const sinSenal = () => ui.toast(E2("No se pudo. Revisa tu conexión.", "Could not do it. Check your connection."));
   const rec = (x: D["filas"][number]): [string, string, () => void][] | undefined => {
     const m = x.tpl === "veh_recordatorio" && x.href ? REC.exec(x.href) : null;
     if (!m) return undefined;
     const id = m[2]!, ciclo = Number(m[3]), hecho = (ok: boolean, si: string, siEn: string) => { setLeidos((L) => new Set(L).add(x.id)); void avisoAbrir(x.id); ui.toast(ok ? E2(si, siEn) : E2("Ese recordatorio ya cambió.", "That reminder already changed.")); refrescar(router); };
-    return [[E2("Reservar", "Book"), "primary", () => { void recReservar(id).then((r) => { if (r.ok && r.href) router.push(r.href); else hecho(false, "", ""); }); }],
+    return [[E2("Reservar", "Book"), "primary", () => { void recReservar(id).then((r) => { if (r.ok && r.href) router.push(r.href); else hecho(false, "", ""); }).catch(sinSenal); }],
       [E2("Ya lo hice", "Done"), "secondary", () => { setLeidos((L) => new Set(L).add(x.id)); void avisoAbrir(x.id); router.push(`${x.href}&hecho=1`); }],
-      [E2("En 2 semanas", "In 2 weeks"), "secondary", () => { void recAplazar(id, ciclo).then((r) => hecho(r.ok, "Te lo recordamos en 2 semanas.", "We will remind you in 2 weeks.")); }],
-      [E2("No me avises", "Stop"), "secondary", () => { void recApagar(id).then((r) => hecho(r.ok, "No te avisamos más de esto.", "We will not remind you about this anymore.")); }]];
+      [E2("En 2 semanas", "In 2 weeks"), "secondary", () => { void recAplazar(id, ciclo).then((r) => hecho(r.ok, "Te lo recordamos en 2 semanas.", "We will remind you in 2 weeks.")).catch(sinSenal); }],
+      [E2("No me avises", "Stop"), "secondary", () => { void recApagar(id).then((r) => hecho(r.ok, "No te avisamos más de esto.", "We will not remind you about this anymore.")).catch(sinSenal); }]];
   };
-  const todo = () => { setLeidos(new Set(d.filas.map((x) => x.id))); void avisosLeerTodo().then((r) => { if (!r.ok) ui.toast(E2("No se pudo. Prueba de nuevo.", "Could not do it. Try again.")); else refrescar(router); }); };
+  const todo = () => { setLeidos(new Set(d.filas.map((x) => x.id))); void avisosLeerTodo().then((r) => { if (!r.ok) ui.toast(E2("No se pudo. Prueba de nuevo.", "Could not do it. Try again.")); else refrescar(router); }).catch(() => { setLeidos(new Set()); sinSenal(); }); };
   const fila = (x: D["filas"][number]) => { const leido = x.leido || leidos.has(x.id); return { key: x.id, ic: IC[x.tpl] ?? "bell", ibg: leido ? "rgba(11,14,18,.05)" : undefined, ifg: leido ? "rgba(11,14,18,.6)" : undefined, al: "flex-start" as const,
     t: x.title, tag: leido ? null : [E2("NUEVA", "NEW"), "action"] as [string, string], s: hace(x.at), x: x.body, chev: !!x.href, on: () => abrir(x), acts: rec(x) }; };
   const B: Bloque[] = [];

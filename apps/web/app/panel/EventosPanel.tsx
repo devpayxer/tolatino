@@ -232,7 +232,7 @@ function ventaBloques(c: Ctx, e: EvtPanel): (Bloque | null)[] {
   // Compradores (nombre + inicial; nunca teléfono ni correo).
   // 6d · «Devolver» (total o por boleto, 100 %; pide la parte de Cobros): se cargan los boletos de la orden y se confirma lo que vuelve.
   const puedeDev = c.d.kind === "owner" || c.d.partes.includes("all") || c.d.partes.includes("pay");
-  const abrirDev = async (num: string) => { const L = await evtBoletosOrden(c.d.id, num).catch(() => []); const vivos = L.filter((x) => x.estado === "valid");
+  const abrirDev = async (num: string) => { const L = await evtBoletosOrden(c.d.id, num).catch(() => null); if (!L) { c.toast(E2("No se pudo cargar. Revisa tu conexión.", "Could not load. Check your connection.")); return; } const vivos = L.filter((x) => x.estado === "valid");
     c.setUi({ evDev: { num, L, sel: vivos.map((x) => x.code), k: uuid() } }); };
   const fil = (c.ui.evBuy as string) ?? "all", q = String(c.ui.evBuyQ ?? "").toLowerCase();
   const L = V.compradores.filter((b) => (fil === "mesa" ? b.mesa : fil === "extras" ? b.extras : true) && (!q || b.quien.toLowerCase().includes(q) || b.num.toLowerCase().includes(q)));
