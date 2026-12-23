@@ -568,7 +568,6 @@
    "pednull",
    "plantilla-producto",
    "prd2-comida-ui",
-   "retenido-se-conserva",
    "rsvpanel",
    "veh-base",
    "vi-auto-dom"
@@ -1083,7 +1082,6 @@
   "react-hidrata": 60,
   "rec": 4,
   "rec2": 2,
-  "retenido-se-conserva": 60,
   "rev1": 14,
   "rsvadmin": 3,
   "rsvpanel": 11,
