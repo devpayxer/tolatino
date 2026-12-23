@@ -38,7 +38,7 @@ export function Consulta({ sa, svcId, con0, seg0, notaDias, es, yo }: { sa: Salu
   const [segSel, setSegSel] = useState<string | null>(sa.segs.find((x) => x.id === seg0)?.kind === "none" ? "none" : seg0 ?? principal);
   // Lo elegido no se vuelve a calcular: solo lo cambia la persona (aquí o en la hoja «Tu seguro»; el nuevo queda elegido).
   // DO-1 · y con otro seguro se vuelve a decidir si se paga el precio sin seguro.
-  const [pagoSin, setPagoSin] = useState(false), elegirSeg = (id: string) => { if (id !== segSel) setPagoSin(false); setSegSel(id); };
+  const [pagoSin, setPagoSin] = useState(false), elegirSeg = (x: string) => { const id = sa.segs.find((z) => z.id === x)?.kind === "none" ? "none" : x; if (id !== segSel) setPagoSin(false); setSegSel(id); };
   const v = useSalud(sa, es, elegirSeg)!;
   const [para, setPara] = useState<string>(""), [why, setWhy] = useState<string | null>(null), [nota, setNota] = useState("");
   const [con, setCon] = useState(con0), [paso, setPaso] = useState(0), [i, setI] = useState(0), [hSel, setH] = useState<number | null>(null), [H, setHoras] = useState<HorasSalud | null>(null), [cargando, setCargando] = useState(true);
