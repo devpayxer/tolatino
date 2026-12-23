@@ -1,4 +1,4 @@
-# La ayuda pública sin notas del equipo: endurecer el guardián (propuesta, 23 dic)
+# La ayuda pública sin notas del equipo: el guardián más estricto y las 224 líneas corregidas (23 dic)
 
 **Qué pasa hoy:** el Centro de ayuda y El Compa enseñan a vecinos y negocios frases que solo debería leer el equipo. El guardián
 `ayudaSinFaseInterna` usa la lista `FASE_INTERNA` de `scripts/ayuda/forma.mjs`, y esa lista solo caza «Fase N», «bloque N», los códigos
@@ -57,14 +57,16 @@ export function notaInterna(texto, archivo = "") {
 }
 ```
 
-**2. `guardianes/run.mjs`, en `ayudaSinFaseInterna` (≈ :6906).** Importar `notaInterna` y, en el mismo recorrido de `docs/ayuda/*.md`, añadir:
+**2. `guardianes/run.mjs`, en `ayudaSinFaseInterna` (≈ :6906).** Se importa `notaInterna` y el recorrido de `docs/ayuda/*.md` pasa a
+llevar llaves, porque hoy es un `for` de una sola línea:
 
 ```js
-      for (const [l, que] of notaInterna(readFileSync(f, "utf8"), f)) falla(G, f, l, `nota del equipo para quien lee la ayuda: ${que} (dilo para quien lee, o va en una sección <!-- solo-equipo -->)`);
+    for (const f of archivos.filter((x) => /^docs\/ayuda\/[^/]+\.md$/.test(x))) {
+      const t = readFileSync(f, "utf8");
+      for (const [l, que] of faseInterna(t, f)) falla(G, f, l, `lenguaje interno para quien lee la ayuda: ${que} (dilo como es hoy, o va en una sección <!-- solo-equipo -->)`);
+      for (const [l, que] of notaInterna(t, f)) falla(G, f, l, `nota del equipo para quien lee la ayuda: ${que} (dilo para quien lee, o va en una sección <!-- solo-equipo -->)`);
+    }
 ```
-
-y sumar al comentario del guardián: «ni notas del equipo (códigos de tarea, decisiones, documentos internos, sandbox, claves, archivos,
-`{n}`, rutas: NOTA_INTERNA)».
 
 **3. Al revés, en `pruebas/alreves/alreves7a.cjs`.** Un caso por clase sobre un artículo de vecinos que la limpieza no toca (`P2`,
 `cuenta-entrar.md`). Dos casos más prueban que no se cuela por los lados: lo mismo en un artículo de negocio (`P4`) y en el inglés.
@@ -88,25 +90,43 @@ donde acaba esa línea. Si `pruebas/reparto-alreves.json` reparte `alreves7a` po
 
 ## Cómo entra
 
-- **En un solo commit**, como pide la regla de las subidas juntas (CC): la regla que endurece va con el arreglo que la deja en verde. Ese
-  commit lleva `forma.mjs`, el guardián, el «al revés» y las 224 líneas corregidas.
-- **El texto de cada línea** lo prepara el carril de la ayuda y va por mensaje a cada dueño.
-- **Las 130 de nombres de archivo son mecánicas:** \`slug.md\` pasa a «Título» con el título en el idioma de la línea, sacado del
-  `# Español · English` del artículo. Las hace un script, no un modelo.
-- **Las otras 94 llevan una frase escrita:**
-  - un número sin llenar lleva el valor de Configuración, o «el tope del día» cuando cambia;
-  - una ruta lleva el nombre de la pantalla;
-  - una fila del sandbox se marca solo-equipo o se quita;
-  - una clave lleva su valor y «Super Admin › Configuración».
-- **Lo recoge** Integración en el Paquete 5, con Confianza y El Compa, que llevan el indexador y la pantalla de ayuda.
-- **Costo:** de 1 a 2 h para el código, el «al revés» y el script, y cerca del 1 % de los tokens de la semana. Pegar las 94 frases va
-  aparte, con cada dueño.
+Todo está listo en dos parches, junto a esta página, hechos sobre `main` 73d51a16:
 
-**Cómo se comprueba:**
-1. `node guardianes/run.mjs --solo ayudaSinFaseInterna` sale en verde con las 224 corregidas.
-2. `node pruebas/alreves/alreves7a.cjs` caza los 10 casos nuevos.
-3. Repetir la medida de esta página da 0.
-4. Un artículo `admin-*` con una tabla del sandbox sigue en verde.
+- **`ayuda-sin-notas-internas-ayuda.patch`:** las 224 líneas corregidas, en 73 artículos de `docs/ayuda` (370 líneas nuevas, 407 quitadas).
+- **`ayuda-sin-notas-internas-codigo.patch`:** el código de arriba, ya puesto en `scripts/ayuda/forma.mjs`, `guardianes/run.mjs` y
+  `pruebas/alreves/alreves7a.cjs`.
+
+**Cómo se aplica:**
+
+```sh
+git apply -3 docs/diseno/plan/ayuda-sin-notas-internas-ayuda.patch
+git apply -3 docs/diseno/plan/ayuda-sin-notas-internas-codigo.patch
+git rm docs/diseno/plan/ayuda-sin-notas-internas-*.patch   # no hacen falta después
+```
+
+Entra **en un solo commit**, como pide la regla de las subidas juntas (CC): la regla que endurece va con el arreglo que la deja en verde.
+
+**Qué lleva el parche de la ayuda:**
+- **Los nombres de archivo:** se cambiaron por «Título» con un script, en el idioma de la línea y con el título del `# Español · English`.
+- **Lo demás:** lo reescribió Sonnet. Opus revisó cada línea contra el código y corrigió 71.
+  - Lo que corrigió: los valores puestos en lugar de `{n}` o de una clave (con «hoy» cuando se pueden cambiar), los nombres de pantalla,
+    las frases que quedaron partidas, un caso de la tabla que se había borrado y los títulos repetidos.
+- **Seis frases del cotejo de cuentas y privacidad** caen en las mismas líneas y van incluidas, para no chocar con los lotes de los dueños.
+- **Lo que no toca:**
+  - `vivienda-justa.md` ni `accesibilidad.md`: los corrigió Apertura en su carril. La versión de `vivienda-justa` de ese carril ya pasa la regla nueva.
+  - La línea `_Pantallas: …_`.
+  - Las menciones a «Configuración» que no son una clave. Esas no son de las 8 clases; quedan anotadas para cada dueño.
+
+**Comprobado sobre una copia de `main` con los dos parches puestos:**
+- Los dos aplican limpios sobre `main` 73d51a16. Sobre el carril de Apertura, solo falla un archivo que esa rama todavía no tiene.
+- `node guardianes/run.mjs` pasa entero, sin fallos.
+- `node pruebas/alreves/alreves7a.cjs` da 47/47: los 37 de antes y los 10 nuevos.
+- `node scripts/ayuda/indexar.mjs --revisar` da 308 artículos con la forma única.
+- El indexador, corrido contra la base local en una transacción que se deshace, deja 74 cambiados y ningún error.
+
+**Lo recoge** Integración en el Paquete 5. Lo dejan en verde Confianza y El Compa, que llevan el indexador y la pantalla de ayuda.
+
+**Costo:** el commit es pegar dos parches, de 15 a 30 minutos con la verificación.
 
 ## Cómo se hizo
 
