@@ -138,7 +138,7 @@ invitaciones con respuesta, plano de mesas y una garantía con dinero de la plat
 - **Política a elegir** por el negocio, tres nombres y ninguna otra: Flexible (gratis hasta 7 días antes), Normal (30 días) y Firme (60 días). Dentro del plazo se pierde el depósito, nunca más que eso, **si la regla de su estado lo permite; sin regla cargada, rige Flexible**. Cambiar la política no toca lo ya pedido.
 - **El depósito sirve al negocio para comprar: se le entrega al confirmar, como hoy. Lo demás pagado en la app se le entrega después de la fiesta** (decisión 2). Hoy todo cobro entra directo a la cuenta del negocio: tener quieto lo demás pide otra forma de cobrar. Stripe y el abogado lo
   confirman **antes de FI-3**. Si no se puede, ninguna parte que no sea el depósito se cobra antes de los días que se fijen (dato).
-- **Una devolución sale del negocio.** Si su saldo no alcanza, queda como deuda suya contra sus próximos pagos, y el cliente cobra igual (decisión 3). El costo del procesador de una devolución por culpa del negocio se le descuenta a él.
+- **Una devolución sale del negocio.** Si su saldo no alcanza, queda como deuda suya contra sus próximos pagos, y el cliente cobra igual, con el tope de la decisión 3. El costo del procesador de una devolución por culpa del negocio se le descuenta a él.
 - Disputa perdida: la paga el negocio que cobró, con las excepciones de EA-3. La comisión vuelve con cada devolución.
 - Depósito de **daños** en rentas: retención aparte, en la semana de la renta, con el interruptor de DI. Se toma solo de la retención que aceptaste al rentar y nunca por encima de ella. No es el depósito de la fecha.
 - Todos los plazos y topes de este plan son datos de Configuración; los que un estado limite, por estado.
@@ -194,18 +194,34 @@ licencias (728, 1147) → antes de encender inflables. S-6, S-7 y S-10 del carri
 **Las ocho dudas del catálogo siguen pendientes del fundador. Mientras, rige lo más conservador:** bartender y barra con licor, apagados hasta el abogado · algodón de azúcar, palomitas y raspados siguen pidiendo lo que piden hoy · pirotecnia y chispas frías, apagadas · toro mecánico, apagado hasta tener la regla
 de su estado · la hora loca no reparte licor; Chambelanes sí ofrece damas · personajes con nombre genérico, nunca de marca · micheladas, solo en Comida y apagadas · bizcocho y taquiza por persona o por unidad, sin forma por libra.
 
+**Cuáles cambian lo que ve el cliente:** siete de las ocho. Lo que **no encontrará** en Fiestas: bartender o barra con licor, fuegos artificiales y chispas frías, toro mecánico (hasta la regla de su estado) y barra de micheladas. Lo que **verá distinto:** la hora loca sin tragos y Chambelanes con damas, personajes
+sin nombre de marca, y bizcocho y taquiza sin precio por libra. La del algodón de azúcar y las palomitas no la ve: es un papel que se le pide al negocio.
+
 ## 9. Decisiones del fundador
 | # | Pregunta | Recomendación |
 |---|---|---|
 | 1 | Si el proveedor no llega, ¿cuándo recupera el cliente su dinero? | A los 60 minutos, o en cuanto el negocio diga que no va: vuelve **todo**, sin importar la política. Si el negocio marcó que llegó, decide el equipo |
 | 2 | ¿Cuándo recibe el negocio el dinero? | El depósito, al confirmar, como hoy. El resto pagado en la app, **dos días después de la fiesta**, si Stripe y el abogado lo permiten; si no, se cobra cerca de la fecha |
-| 3 | Si el negocio ya gastó el depósito y toca devolverlo, ¿To'Latino lo adelanta al cliente? | Sí, con un tope por negocio, y se le descuenta de sus próximos pagos. Puede costarnos dinero si no vuelve a vender |
+| 3 | Si el negocio ya gastó el depósito y toca devolverlo, ¿To'Latino lo adelanta al cliente? | Sí, con tope: hasta **$500 por reserva y $1,500 pendientes por negocio**, y se le descuenta de sus próximos pagos (cuentas abajo). Es dinero nuestro que ninguna decisión anterior cubre |
 | 4 | ¿Qué comisión? | Se propone el mismo **8 %**, también sobre el resto si lo pagan en la app. Comida y barra, el **10 %** ya decidido |
 | 5 | ¿Cómo se cancela? | Tres políticas para elegir (7, 30 o 60 días), nunca se pierde más que el depósito, y 24 horas para arrepentirse |
 | 6 | ¿Cambio de fecha y lluvia? | Un cambio gratis por reserva; con lluvia al aire libre se mueve si se decide 24 horas antes. Mover no revive un depósito ya perdido |
 | 7 | ¿To'Latino consigue y paga un reemplazo si el proveedor falla? | **No al abrir:** enseña quién está libre ese día (igual que DR) |
 | 8 | ¿El negocio que cancela varias confirmadas baja en la lista? | Sí, y lo revisa el equipo antes de suspenderlo |
 | 9 | ¿Qué es gratis y qué es Pro? | «Mi fiesta» y todo lo que protege al cliente, gratis. Pro: sin tope, cobro automático de partes, turnos, equipos e inventario con juegos |
+
+**La decisión 3, con números.** ¿Cuadra con lo ya decidido? A medias. DR-4 dice que To'Latino no pone dinero para garantías, y aquí tampoco: esto no arregla la fiesta ni paga un reemplazo. EA-3 sí pone dinero nuestro cuando se pierde una disputa y el negocio no tiene saldo. Adelantar es **nuevo**: usa la misma
+excepción antes de que haya disputa. Sin adelanto, el cliente puede ir a su banco, y si gana y el negocio sigue sin saldo pagamos lo mismo más el cargo del banco.
+- **Reglas:** solo si falló o canceló el negocio, y solo el depósito pagado en la app. Lo que pase de $500 vuelve cuando se recupere del negocio, y se le dice al cliente. Desde que debe algo, el negocio no recibe depósitos nuevos por adelantado: se le entregan después de cada fiesta hasta saldar. Al llegar a $1,500, no toma
+  fechas nuevas. Un tope del mes para toda la app ($2,000) avisa al equipo antes de seguir. Todo es dato de Configuración.
+- **Ejemplo inventado, no medido** (200 depósitos al mes de $200; la comisión del 8 % de esos depósitos serían $3,200, antes del costo del banco):
+
+| | Falla el negocio | Sin saldo | Adelantamos al mes | Se recupera | Nos cuesta al mes |
+|---|---|---|---|---|---|
+| Mes normal | 2 % (4 fiestas) | la mitad (2) | $400 | 70 % | **$120** |
+| Mes malo | 5 % (10 fiestas) | 60 % (6) | $1,200 | 40 % | **$720** |
+
+- **Si la respuesta es no:** la devolución espera a que el negocio tenga saldo, y la app se lo dice al cliente. Otra salida, sin dinero nuestro: no entregar ningún depósito hasta después de la fiesta; el negocio pierde el adelanto con el que compra.
 
 Tomado por Claude, se puede cambiar: quinceañera, boda y bautizo como entrada principal; de chambelanes y damas menores no se publica nombre ni foto; el costo del procesador lo paga quien causó la devolución.
 
