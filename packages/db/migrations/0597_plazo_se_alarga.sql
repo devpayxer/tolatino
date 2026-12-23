@@ -61,6 +61,7 @@ end $$;
 
 -- Analítica mide lo que tarda en contestar desde answer_from (0596): su rol lee esa columna.
 comment on column operations.answer_from is 'Desde cuándo corre el tiempo de respuesta del negocio: la hora en que abre, si pidieron con el local cerrado. Nulo: desde sent_at.';
+comment on column operations.answer_h is 'Con cuántas horas para contestar se envió la solicitud de cita (plazo_cita.horas). Nulo: las de la política del negocio.';
 grant select (answer_from) on operations to tolatino_lectura;
 
 select tolatino_privilegios();

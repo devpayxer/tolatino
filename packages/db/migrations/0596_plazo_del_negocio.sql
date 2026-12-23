@@ -57,7 +57,6 @@ $$;
 
 create or replace function cita_tope_envio(p_envio timestamptz) returns timestamptz language sql stable as $$ select p_envio + interval '144 hours' $$;
 
-drop function if exists plazo_cita(text, timestamptz, timestamptz, timestamptz, timestamptz); -- contraer: la primera forma, sin p_h, nunca se sirvió (solo está en bases de trabajo); con las dos, la llamada sería ambigua
 create or replace function plazo_cita(p_biz text, p_hora timestamptz, p_envio timestamptz default now(), p_desde timestamptz default now(), p_pide timestamptz default now(), p_h int default null)
 returns table (vence timestamptz, abre timestamptz, abiertos_min int, con_horario boolean, tope timestamptz, horas int) language sql stable as $$
   select z.vence, z.abre, z.abiertos_min, z.con_horario, t.tope, h.h
@@ -72,7 +71,6 @@ insert into config_keys (key, min, max, def, unit, section, label, help, sort) v
 on conflict (key) do nothing;
 
 alter table operations add column if not exists answer_from timestamptz, add column if not exists answer_h smallint;
-comment on column operations.answer_h is 'Con cuántas horas para contestar se envió la solicitud de cita (plazo_cita.horas). Nulo: las de la política del negocio.';
 
 select tolatino_privilegios();
 commit;
