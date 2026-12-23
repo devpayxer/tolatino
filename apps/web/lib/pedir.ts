@@ -231,7 +231,7 @@ async function filas(c: Q, negocio: string, tz: string, lock = false, userId: st
               i.featured as feat, i.avail, i.av, array(select x::text from unnest(i.group_ids) x) as grp, s.avail as sec_avail, s.av as sec_av,
               i.age_min as edad, i.in_store_only as tienda, i.alcohol_class as alc, ${esAlcoholSql("i")} as es_alc, ${alcoholOkSql("i")} as alc_ok,
               (exists (select 1 from combo_slots cs where cs.item_id = i.id and cs.removed_at is null)
-               or exists (select 1 from option_groups og where og.id = any(i.group_ids) and og.removed_at is null and jsonb_path_exists(og.options, '$[*].sub'))) as sin_cobro
+               or exists (select 1 from option_groups og where og.id = any(i.group_ids) and og.business_id = i.business_id and og.removed_at is null and jsonb_path_exists(og.options, '$[*].sub'))) as sin_cobro
          from items i join item_sections s on s.id = i.section_id and s.removed_at is null and s.visible ${VENTA_NEGOCIO_SQL("$1")}
         where i.business_id = $1 and ${PLATO_VIVO("i")}
         order by s.sort, s.id, i.sort, i.id${lock ? " for update of i" : ""}`, [negocio, userId]);
