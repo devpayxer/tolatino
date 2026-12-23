@@ -72,6 +72,96 @@ Dónde: pago de boletos, teléfono, ES, 5705550122. Pasos: 1) sin tarjetas, agre
 
 **Comprobación:** Comprobado y acotado: la regla es que la última que pagó quede predeterminada (docs/ayuda/pagar-con-tarjeta.md:56; la aplica `registrarRetencion`, cobros.ts:134). boletos.ts:526 inserta su propio cobro y no la aplica. En la base, tras dos compras con la 4242, sigue predeterminada la 0002. layaway, planes, rentas y estimados tampoco la aplican (solo leído en el código).
 
+## Eventos (segunda parte)
+
+Sin probar: evento de varios días, RSVP con cupo lleno, atrás desde la orden, escaneo con cámara y quitar a un portero.
+
+### EVT-12 · El aforo por puerta se salta si el portero tiene el teléfono en inglés: «Principal» y «Main» son dos puertas distintas · se nota
+
+Dónde: /panel/la-terraza-night/eventos?det=evt:15 (organizador ES, teléfono) + /puerta (portero 5705550710, EN, teléfono). Pasos: 1) «Aforo por puerta»: Principal = 2; 2) entran 2 por «Principal» (teléfono en español); 3) portero con la app en inglés toca el botón sugerido «Main», abre y deja entrar. Se ve: «Principal · LLENA 2 de 2» rechaza («AFORO LLENO») y a la vez «Main» deja entrar 2 más; el Monitor muestra dos puertas. Debería verse: la puerta sugerida es la misma en los dos idiomas (mismo aforo y cuenta). También pasa con Terraza/Terrace y Lateral/Side (ayuda panel-porteros: «Llena, esa puerta no deja entrar a más»). Código: apps/web/lib/puerta-comun.ts:108 (PUERTAS_SUGERIDAS; se guarda el texto del idioma) + packages/db/migrations/0112_puerta.sql:346 (door_caps ->> door_name). Repetido: dos boletos distintos (··2838 y la cortesía ··2446) entraron por «Main» con «Principal» llena.
+
+**Comprobación:** Comprobado en código: `Inicio.tsx:40` guarda el texto del idioma (`bi(p)`) y `0112_puerta.sql:346` compara el aforo por ese texto. Con el aforo total del día puesto, ese sí sigue mandando.
+
+### EVT-13 · Puerta › Incidencias: el «código del boleto» que no coincide (o solo los 4 dígitos, lo único que ve el portero) se descarta en silencio y dice «Listo» · menor
+
+Dónde: /puerta/s/2 › Más › Incidencias, portero 5705550710, teléfono, EN. Pasos: 1) escribir «ZZZZ» (o «2446») en TICKET CODE; 2) «Tell the organizer». Se ve: «Done: the organizer knows.» y la incidencia queda sin boleto (ticket_id vacío); en la puerta y en Buscar solo se muestran los últimos 4 («··2446»), y el campo exige TL-XXX-NNNN entero. Debería verse: aceptar los 4 o avisar «No encontramos ese código». Código: apps/web/lib/puerta.ts:464-467. Repetido: con «ZZZZ» y con «2446» (ambas sin boleto).
+
+**Comprobación:** Comprobado en puerta.ts:464-468: lo que no cumple el formato entero queda en null y se guarda igual, con «ok».
+
+### EVT-14 · Las incidencias y el saludo del portero dicen «Vecino» aunque el organizador lo invitó como «Lucho Prueba» · menor
+
+Dónde: /puerta y /panel/la-terraza-night/eventos?det=door:15@30, teléfono. Pasos: invitar a un teléfono sin nombre en su cuenta como «Lucho Prueba»; entra y reporta una incidencia. Se ve: «Hi, Vecino»; el organizador lee «Guy arguing at the door · Vecino · Main» mientras «POR PORTERO» dice «Lucho Prueba». Debería verse: el nombre que puso el organizador. Captura: texto del panel. Código: apps/web/lib/puerta.ts:473 (users.first_name). Repetido: dos incidencias.
+
+**Comprobación:** Comprobado en código que el nombre sale de `users.first_name`, no de la invitación.
+
+### EVT-15 · Sesión vencida con la hoja «Agregar tarjeta» abierta: «Sign in to save your card.» sin botón ni salto para entrar · menor
+
+Dónde: /eventos/pagar/{apartado} › Add card, computadora, EN, 5705550299. Pasos: 1) apartar y llegar a pagar; 2) se vence la sesión (borré la cookie); 3) Add card, llenar y «Use this card». Se ve: el texto rojo «Sign in to save your card.» dentro de la hoja; no hay cómo entrar desde ahí (hay que cerrar y recargar, y entonces sí manda a /entrar?volver= y regresa con el apartado vivo). Debería verse: mandar a entrar y volver, como hace «Pay $15». Repetido: dos veces seguidas en el mismo apartado.
+
+**Comprobación:** Comprobado en parte: el texto sale de pago/acciones.ts:18, que no manda a entrar. En pantalla solo lo vio quien lo encontró.
+
+### EVT-16 · El recibo en inglés trae el encabezado «MOVIMIENTOS» en español · se nota
+
+Dónde: /eventos/orden/B-9410 › Receipt, computadora, EN, 5705550299 (el mismo componente sirve los recibos de otros módulos). Pasos: comprar en inglés; abrir Receipt. Se ve: «MOVIMIENTOS / Charged …». Debería verse: «ACTIVITY». Código: packages/ui/src/ds/order/DeliveryPrefs.js:897 (texto fijo en ReceiptCard). Repetido: dos aperturas del recibo.
+
+**Comprobación:** Comprobado: DeliveryPrefs.js:897, texto fijo.
+
+### EVT-17 · La ayuda de pago de una orden de boletos usa textos de citas: «Volver a la cita» y «revisamos la ficha, lo que viste al pedir y tus fotos» · se nota
+
+Dónde: /eventos/orden/B-9410/ayuda tras enviar (solicitud H-5001), computadora, EN y ES, 5705550299. Pasos: orden › Ayuda con esta orden › (El Compa) A payment problem › enviar. Se ve: enlace superior «Back to the appointment» (vuelve a la orden de boletos) y «We do not wait for the business: we check the listing, what you saw when you asked and your photos.» Debería verse: «Volver a mi orden» y que se revisa la orden y el cobro (docs/ayuda/ayuda-con-la-orden-de-boletos). Código: apps/web/app/(app)/cita/[num]/ayuda/AyudaCita.tsx:157 (v.a sin distinguir rub evt). Repetido: al enviar y al recargar.
+
+**Comprobación:** Comprobado en AyudaCita.tsx:157: el enlace no distingue la orden de boletos. La segunda frase no se siguió en el código.
+
+### EVT-18 · Super Admin › Ayuda de boletos › «Resolver y devolver»: las plantillas son de citas («te dan otra cita», «el servicio fue el publicado») y en español para un cliente en inglés · menor
+
+Dónde: /admin/colas?caso=25 (H-5001), computadora, ES, 5705550199. Pasos: abrir el caso de la orden de boletos › Resolver y devolver. Se ve: «Revisamos la cita y tus fotos: tienes razón…», «…te dan otra cita para arreglarlo sin cargo», «Revisamos la cita: el servicio fue el publicado». Debería verse: plantillas de boletos (cobro, orden). Repetido: al abrir la hoja dos veces.
+
+**Comprobación:** Comprobado en apps/web/app/admin/Colas.tsx:400: una sola lista de plantillas, de citas.
+
+### EVT-19 · «Cancel my tickets» en inglés muestra los nombres de los boletos en español («Entrada general») si el idioma se cambió con el botón EN de arriba · menor
+
+Dónde: /eventos/orden/B-9411 › Help with this order › Cancel my tickets, teléfono, EN (cookie), 5705550433. Pasos: con la cuenta en español y la app en inglés (botón EN de la cabecera, que solo guarda la cookie), abrir la hoja. Se ve: «Entrada general · TL-V23-5843» mientras la orden dice «General admission». Debería verse: «General admission». Código: apps/web/app/(app)/eventos/acciones-despues.ts:34 (usa u.lang, no el idioma de la interfaz; acciones.ts:9 cambiarIdioma no toca users.lang). Repetido: dos aperturas de la hoja.
+
+**Comprobación:** Comprobado en acciones-despues.ts:34 (`u.lang`).
+
+### EVT-20 · La lista de espera deja anotarse con un grupo mayor que todo el cupo (3 en una fecha de 2 boletos): queda «#1» y nunca le llega · menor
+
+Dónde: /eventos/rev-serie-semanal-16?fecha=31, teléfono, EN, 5705550811. Pasos: tipo con 2 boletos agotados; anotarse «3»; anotar a otros con «1»; cancelar un boleto. Se ve: «On the list · #1»; la oferta salta al #2 y la persona del 3 sigue «#1» para siempre (el selector llega hasta 10). Debería verse: tope = cupo del evento o aviso de que no habrá tantos. Repetido: dos liberaciones (cancelación y oferta vencida) saltaron a #1.
+
+**Comprobación:** Comprobado en apps/web/lib/espera.ts:107-108: el tope sale de los límites por persona y por orden, no del cupo.
+
+### EVT-21 · Panel: justo después de cancelar UNA fecha de la serie, la ficha muestra la siguiente fecha con los datos de la cancelada: «vie 25 dic · 0 de 2 vendidos · SIN VENTA · $0» (en realidad 2 de 2 vendidos) · se nota
+
+Dónde: /panel/la-terraza-night/eventos?det=evt:16@32, computadora, ES, 5705550366. Pasos: serie con ventas el 25 dic y el 1 ene; elegir 1 ene › Cancelar una fecha › Solo el vie 1 ene. Se ve: desaparece el chip 1 ene, el título pasa a «vie 25 dic» pero VENDIDO 0 de 2, ÓRDENES 0, «SIN VENTA»; la URL sigue en @32. Debería verse: la fecha 25 dic con sus cifras (2 de 2, Vendiendo), como al entrar sin @32. Repetido: tras cancelar + recargar, y abriendo de nuevo la URL @32. Código probable: apps/web/app/panel/EventosPanel.tsx (la fecha elegida ya no está en la lista y el título cae a la primera, las cifras no).
+
+**Comprobación:** Comprobado en la captura: a la izquierda «2 de 2 boletos vendidos», a la derecha la misma fecha con «0 de 2 · SIN VENTA». La causa en el código no se siguió.
+
+### EVT-22 · Orden de un evento cancelado, en inglés: el motivo sale en español («El artista no puede venir. We refunded $10…») · se nota
+
+Dónde: /eventos/orden/B-9413, teléfono, EN, 5705550433. Pasos: comprar; el organizador cancela la fecha con un motivo de la lista; abrir la orden en inglés. Se ve: la tarjeta «This event was cancelled by the organizer / El artista no puede venir. We refunded…». Debería verse: «The artist cannot come». Código: apps/web/lib/evt-cambios.ts:564 (MOTIVOS_CX[...].es fijo). Repetido: pantalla vista + código; es la misma línea para todos los motivos.
+
+**Comprobación:** Comprobado en evt-cambios.ts:564 (`.es` fijo). Es la misma función que EVT-6: arreglar juntos.
+
+### EVT-23 · «My tickets & RSVPs · 1 ticket · 1 RSVP» lleva a una pantalla que no muestra ningún RSVP · se nota
+
+Dónde: /eventos › My tickets & RSVPs → /cuenta/boletos, teléfono, EN, 5705550433. Pasos: apuntarse a «Latin karaoke»; tocar la tarjeta. Se ve: solo los boletos (REV Serie); el RSVP no está en ninguna pestaña. Debería verse: el RSVP listado (docs/ayuda/rsvp-gratis: «Tus RSVP están… en Mis boletos y RSVP»). Repetido: dos entradas con RSVP activo (una tras cancelarlo y volver a hacerlo).
+
+**Comprobación:** Comprobado: /cuenta/boletos no lee RSVP, y docs/ayuda/rsvp-gratis.md:16 promete que están ahí.
+
+### EVT-24 · Mi cuenta › Boletos sigue diciendo «2 tickets» de una orden con uno ya devuelto · menor
+
+Dónde: /cuenta/boletos, teléfono, EN, 5705550433, orden B-9411 (1 devuelto + 1 válido; /eventos dice «1 ticket»). Debería verse: «1 ticket». Repetido: dos visitas.
+
+**Comprobación:** Comprobado en MisBoletos.tsx:38: cuenta todos los de la orden; de los transferidos avisa, de los devueltos no.
+
+### EVT-25 · «Atrás» desde pagar con los últimos boletos: la app le dice a la misma persona AGOTADO y le ofrece la lista de espera (su propio apartado) · se nota
+
+Dónde: /eventos/pagar/{apartado} → atrás, teléfono, ES, 5705550812 (y EN computadora 5705550299, «ONLY 15 LEFT» en vez de 16). Pasos: 1) fecha con 2 boletos; elegir 2 › Continuar; 2) tocar atrás. Se ve: «Entrada general · AGOTADO», contador en 0, sin enlace para volver al pago; en la ficha «Se agotó. Anótate…» durante los 8 min del apartado. Debería verse: los boletos suyos ya elegidos (o «Tienes 2 apartados · Volver a pagar»). Repetido: atrás, y recargando la ficha después.
+
+**Comprobación:** Comprobado en la captura: AGOTADO, sin camino de vuelta al pago.
+
+**Para decidir (no se cuenta):** cuando el equipo devuelve un cobro por «me cobraron dos veces», el dinero sale del pago del organizador, el boleto sigue valiendo y la hoja del Super Admin no lo dice. Solo visto en pantalla.
+
 ## Comunidad y Mi cuenta
 
 ### CTA-1 · Quien elige «English» al registrarse queda en español al terminar (app y avisos) · se nota
