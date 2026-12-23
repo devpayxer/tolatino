@@ -6569,7 +6569,7 @@ const guardianes = {
       const ls = cuerpoFn(l, fn).split("\n").filter((x) => x.trim()), k = ls.findIndex((x) => /\{\s*$/.test(x)), primera = k < 0 ? "" : ls[k + 1] ?? "";
       if (!/^\s*if \(!s\.puede\("evt", "(ver|aprobar|exportar)"\)/.test(primera)) falla(G, L, 0, `«${fn}» (Super Admin) pregunta s.puede("evt", …) en su primera línea`);
     }
-    const NEG = ["ponerReglasAforo", "subirAforo", "revocarSesion", "ponerEntrega", "responderIncidencia", "subirIncidenciaATolatino", "exportarNegocio", "incidenciaNegocio", "reglasAforo", "entregasDe", "monitorPuerta", "mesasEntregas", "historial", "llegadaMesa", "deshacerLlegada", "entregar", "notaMesa"];
+    const NEG = ["ponerReglasAforo", "cambiarReglasAforo", "subirAforo", "revocarSesion", "ponerEntrega", "responderIncidencia", "subirIncidenciaATolatino", "exportarNegocio", "incidenciaNegocio", "reglasAforo", "entregasDe", "monitorPuerta", "mesasEntregas", "historial", "llegadaMesa", "deshacerLlegada", "entregar", "notaMesa"];
     for (const f of codigo) {
       if (!/^apps\/web\/app\/(panel|admin)\/.*\.tsx?$/.test(f)) continue;
       const t = sinComent(f);
