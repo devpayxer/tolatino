@@ -19,7 +19,7 @@ const ST_V = (c: Ctx): Record<string, [string, string]> => ({
 });
 const ST_A = (c: Ctx, ivOk = false): Record<string, [string, string]> => ({
   sent: [c.E2("NUEVA", "NEW"), "action"], seen: [c.E2("VISTA", "SEEN"), "neutral"], contact: [c.E2("LE VAS A LLAMAR", "YOU WILL CALL"), "signal"],
-  interview: [ivOk ? c.E2("ENTREVISTA CONFIRMADA", "INTERVIEW CONFIRMED") : c.E2("ENTREVISTA", "INTERVIEW"), "signal"], not_selected: [c.E2("NO SELECCIONADO", "NOT SELECTED"), "neutral"], withdrawn: [c.E2("LA RETIRÓ", "WITHDRAWN"), "neutral"],
+  interview: [ivOk ? c.E2("ENTREVISTA CONFIRMADA", "INTERVIEW CONFIRMED") : c.E2("ENTREVISTA", "INTERVIEW"), "signal"], not_selected: [c.E2("NO SELECCIONADO", "NOT SELECTED"), "neutral"], withdrawn: [c.E2("LA RETIRÓ", "WITHDRAWN"), "neutral"], cut: [c.E2("CERRADA", "CLOSED"), "neutral"],
 });
 const SIEMPRE = (c: Ctx): Bloque => ({ type: "note", tone: "ink", icon: "shield", t: c.E2("Siempre igual: el pago por hora se ve completo, la gente aplica sin CV y nunca se pide estatus migratorio, SSN ni pago para aplicar.", "Always the same: hourly pay is shown in full, people apply without a resume, and immigration status, SSN or a fee to apply are never asked.") });
 const fechaL = (c: Ctx, iso: string, tz?: string) => new Intl.DateTimeFormat(c.es ? "es-US" : "en-US", { ...(tz ? { timeZone: tz } : {}), weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(iso)).replace(/\./g, "");
@@ -131,6 +131,7 @@ function solicitud(c: Ctx): Sec {
   if (j.days.length && fit < j.days.length) out.push({ type: "note", tone: "info", icon: "calendar", t: E2(`Puede ${fit} de los ${j.days.length} días que pides.`, `Can work ${fit} of the ${j.days.length} days you need.`) });
   if (a.st === "interview" && a.iv) out.push({ type: "note", tone: a.ivOk ? "ok" : "info", icon: "calendar", t: `${E2("Entrevista: ", "Interview: ")}${fechaL(c, a.iv, j.tz)}${a.ivOk ? E2(`. ${fn} la confirmó.`, `. ${fn} confirmed it.`) : E2(`. Falta que ${fn} la confirme en su solicitud.`, `. Waiting for ${fn} to confirm in their application.`)}` });
   if (a.st === "withdrawn") out.push({ type: "note", tone: "info", t: E2(`${fn} retiró su solicitud.`, `${fn} withdrew the application.`) });
+  if (a.st === "cut") out.push({ type: "note", tone: "info", icon: "shield", t: E2("To’Latino cerró esta solicitud.", "To’Latino closed this application.") });
   // S-42 · Lo que ya no llega lo decide el servidor (lib/solicitante.ts): sin teléfono no hay fila ni «Llamar», y vencida no se contesta.
   if (!a.phone) out.push({ type: "note", tone: "info", icon: "shield", t: E2("Por privacidad, su teléfono y su nota ya no salen aquí.", "For privacy, their phone and note no longer show here.") });
   const pick = !a.vencida && ui.jbIv === a.id, no = !a.vencida && ui.jbNo === a.id, tel = (a.phone ?? "").replace(/\D/g, "");

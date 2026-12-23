@@ -24,7 +24,7 @@ let malos = 0; const ok = (c, m) => { console.log(`  ${c ? '✓' : '✗'}`, m); 
   const tx = async (fn) => { const c = cx(); await c.query('begin'); try { const r = await fn(c); await c.query('commit'); return r; } catch (e) { await c.query('rollback'); throw e; } };
   const DB = { db: () => pool, tx, enTx: (c, fn) => (c ? fn(c) : tx(fn)), txAuditada: (_g, fn) => tx(fn) };
   let equipo = false;
-  const VISTA = { soloLectura: () => equipo, marcarSoloLectura: () => { equipo = true; } }, AVISOS = { avisar: async () => {}, avisarNegocio: async (...a) => { avisos.push(a); } }, avisos = [];
+  const VISTA = { soloLectura: () => equipo, marcarSoloLectura: () => { equipo = true; } }, AVISOS = { avisar: async (...a) => { avisosP.push(a); }, avisarNegocio: async (...a) => { avisos.push(a); } }, avisos = [], avisosP = [];
   const app = (rel) => cargarApp(rel, { 'apps/web/lib/db.ts': DB, 'apps/web/lib/vista-equipo.ts': VISTA, 'apps/web/lib/avisos.ts': AVISOS }, O);
   const q1 = async (q, v) => Object.values((await cli.query(q, v)).rows[0] ?? {})[0];
   await cli.query('begin');
@@ -75,6 +75,26 @@ let malos = 0; const ok = (c, m) => { console.log(`  ${c ? '✓' : '✗'}`, m); 
     ok((await J.pasoVacante(B, c31.job, 'publicar')).ok === true && soloNombre(await ve(c31)), 'volver a publicarla tampoco');
     ok(entera(await ve(await sol(c31.job, 'sent', { hace: 0 }))), 'quien aplica a la nueva ronda: entera');
     ok((await J.pasoVacante(B, c29.job, 'publicar')).ok === true && entera(await ve(c29)), 'republicada dentro del plazo: siguen vivas');
+
+    console.log('2b · La cierra el equipo (S-46)');
+    const vs = await vacante(), otra = await sol(await vacante(), 'interview'), C = {}, cxt = cx();
+    for (const st of ['sent', 'seen', 'contact', 'interview']) C[st] = await sol(vs, st);
+    const ret = await sol(vs, 'withdrawn', { ret: 3 }), nos = await sol(vs, 'not_selected', { resp: 2 });
+    const ids = await J.cortarSolicitudes(cxt, B, vs), abiertas = Object.values(C).map((x) => x.id);
+    ok(JSON.stringify([...ids].sort()) === JSON.stringify([...abiertas].sort()), 'devuelve las cuatro abiertas, para avisarles');
+    for (const st in C) { const x = await ve(C[st]); ok(corta(x) && x.st === 'cut' && x.vencida, `${st}: cerrada, nombre e inicial`); }
+    ok(corta(await ve(nos)) && (await est(nos)) === 'not_selected', 'no seleccionada hace 2 días: se queda así y el negocio deja de ver sus datos');
+    ok((await ve(ret)).st === 'withdrawn' && (await q1('select cut_at is null from job_applications where id = $1', [ret.id])) === true, 'la que retiró la persona no se toca');
+    ok(entera(await ve(otra)) && (await est(otra)) === 'interview', 'la de otra vacante sigue igual');
+    ok((await J.responderSolicitud(B, C.interview.id, 'contact')).ok === false && (await est(C.interview)) === 'withdrawn', 'el negocio no la puede contestar');
+    ok((await J.cortarSolicitudes(cxt, B, vs)).length === 0, 'repetirla no avisa otra vez');
+    const numC = await q1('select number from job_applications where id = $1', [C.interview.id]), mC = await J.miSolicitud(numC, C.interview.u);
+    ok(mC.status === 'cut' && entera(mC), 'la persona lee que se cerró y sigue viendo lo suyo');
+    ok((await J.confirmarEntrevista(C.interview.u, numC)).ok === false, 'la entrevista ya no se confirma');
+    avisosP.length = 0; await J.avisarSolicitud(C.interview.id, 'cut');
+    ok(avisosP.length === 1 && avisosP[0][1] === 'job_reply' && /no es culpa tuya/.test(JSON.stringify(avisosP)) && !/estafa|fraude|seguridad|denuncia|scam|fraud|safety/i.test(JSON.stringify(avisosP)), 'el aviso no acusa a nadie');
+    ok(await q1(`insert into job_applications (number, job_id, business_id, city_id, user_id, name, phone, experience, days, languages) values ('J-' || nextval('job_app_number_seq'), $1::bigint, $2, 'hzl', $3, 'Nora Isabel Quintana', '+15705550199', 1, '{1}', '{es}') returning true`, [vs, B, C.sent.u]) === true, 'si la vacante vuelve, la persona puede aplicar otra vez');
+    const fil = await sol(await vacante('filled', 5), 'interview'); ok((await J.cortarSolicitudes(cxt, B)).includes(otra.id) && corta(await ve(fil)), 'el negocio entero: se cierran todas, también la de quien contrató');
 
     console.log('3 · El carro a cambio');
     const D = await q1(`select id from businesses where category_id = 'NEG-DEALER' and status = 'active' order by id limit 1`), P = await q1(`select value::text from (select ${app('apps/web/lib/config.ts').cfgSql('vis_purga_dias')} as value) z`), dias = Number(P);
