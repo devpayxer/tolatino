@@ -2,6 +2,7 @@
 // 1 · «vacantes», «empleos» y «jobs» traen las vacantes y nunca «No encontramos» encima; una palabra que no existe sí lo dice.
 // 2 · «ebt», «snap», «food stamps» y «cupones de alimentos» traen los negocios que aceptan EBT (los mismos que cuenta la base), con su filtro.
 // 3 · «church» trae iglesias, no lo que está en Church St: ninguno sale solo por su dirección. Una calle que no es otra cosa se sigue encontrando.
+// 4 · POR-3 · Una palabra larguísima no ensancha la página ni se corta.
 // Solo lee: no cambia nada de la base. Teléfono y computadora, ES y EN.
 const ENT = require('../lib/entorno.cjs');
 const { chromium, devices } = require('playwright'); const { execSync } = require('child_process');
@@ -33,6 +34,14 @@ const texto = async (p) => (await p.innerText('body')).replace(/\s+/g, ' ');
       const m = t.match(/(?:Ver los|See all) (\d+)/), dice = m ? Number(m[1]) : (t.match(/IGLESIA|CHURCH/g) || []).length;
       const calle = Number(sql(`select count(*) from businesses where city_id = 'hzl' and status = 'active' and address ilike '%church%'`));
       ok(calle > 20 && dice > 0 && dice < calle, `${T} · «church»: ${dice}, no los ${calle} de Church St`);
+      // POR-3 · Una palabra larguísima se parte dentro de la pantalla: nunca la ensancha ni se corta por los lados.
+      const larga = 'supercalifragilisticoespialidosoextraordinario';
+      for (const q of [larga, `ebt ${larga}`]) {
+        await ir(q, q === larga ? 'larga' : null);
+        const w = await p.evaluate(() => [document.documentElement.scrollWidth, innerWidth]); w[1] = op.viewport.width;
+        const fuera = await p.evaluate((x) => [...document.querySelectorAll('main span, main button, span, button')].filter((e) => !e.children.length && e.textContent.includes(x.t.slice(0, 20)) && e.getClientRects().length && [...e.getClientRects()].some((r) => r.left < 0 || r.right > x.w + 0.5)).length, { t: larga, w: op.viewport.width });
+        ok(w[0] <= w[1] && !fuera, `${T} · «${q.slice(0, 14)}…»: cabe (${w[0]} de ${w[1]}, ${fuera} fuera)`);
+      }
       await c.close();
     }
   // La calle sigue siendo un camino cuando la palabra no es otra cosa.
