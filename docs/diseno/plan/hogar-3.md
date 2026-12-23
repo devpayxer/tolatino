@@ -1,0 +1,67 @@
+# H-3 de Hogar · Confianza y alta (plan de una página, 23 dic)
+
+Aprobado en `hogar-completa.md` §5 y §6 (DR). Lo construye el carril Hogar 2 (`claude/carril-hogar2`), a la vez que Auto y Hogar hace el plazo del negocio y H-2 (`claude/keen-mccarthy-tnz3yq`). Migraciones **0830-0839**
+(0840-0849 quedan para H-7). Costo aprobado: 19 % de los tokens de la semana. Leído sobre 204bd03; nada recorrido en pantalla todavía.
+
+**Comparado:** **Angi** (la ficha separa lo que revisó Angi de lo que dice el negocio) y **Thumbtack** (licencia por oficio y estado; garantía con qué cubre y hasta cuándo reclamar). Se toma: una sola tarjeta de confianza en la ficha,
+cada dato con su procedencia, y la garantía con plazo y cobertura escritos. No se toma: «antecedentes revisados», porque no los revisamos nosotros. Las dos se vuelven a leer, con su enlace, antes de dibujar.
+
+## Lo que hay y lo que falta
+- Hay: `licenses`, `license_kinds`, `license_rules`, `permiso_vigente`, la pantalla «Tus licencias», la cola «Licencias» y los avisos de vencimiento. Ninguna clase es de Hogar. El JSON de Hogar ya dice qué dato pide cada subcategoría (`fuera.datos_negocio`) y nadie lo lee.
+- Hay: `trade_settings.warranty_months` (Auto, con millas). En Hogar no se puede poner.
+- Hay: Soporte ya tiene el tema `seguridad`, que entra con prioridad alta; y cambiar a la persona de una cita ya deja el evento `reassigned`.
+- Falta: dónde declarar licencia, seguro y garantía; enseñarlo; filtrarlo; y el botón de seguridad.
+
+## Reglas (cada una es una prueba)
+| # | Regla |
+|---|---|
+| 1 | Tres palabras y ninguna más: **verificada** (una licencia que el equipo encontró en el registro, vigente), **declarada** (lo dice el negocio) y **sin declarar**. Declarar nunca verifica, ni abre uno de los 7 sugeridos con permiso |
+| 2 | Seguro, fianza, compensación laboral y antecedentes: siempre «declarado», aunque el equipo los mire |
+| 3 | Una declaración con fecha vencida vuelve a «sin declarar» en la consulta misma, sin esperar a ningún barrido |
+| 4 | Qué oficio pide qué licencia y en qué estado es dato. Un estado sin regla no dice «hace falta»; dice «declarada» o nada. Ningún texto nombra un estado |
+| 5 | Garantía por negocio o por subcategoría: meses, qué cubre y qué no (listas cerradas, ES/EN). «Sin garantía» también se puede decir. La de la subcategoría manda sobre la general |
+| 6 | La garantía de un trabajo es la que se veía **al reservar**: se guarda con la cita y cambiarla después no toca las ya pedidas |
+| 7 | El número de la licencia y de la póliza lo ven el negocio y el equipo. El público ve la clase, el estado y su procedencia |
+| 8 | Filtros: «Licencia verificada», «Con seguro (declarado)» y «Garantía del trabajo», puestos por la base, nunca a mano |
+| 9 | «No me siento seguro»: solo las dos partes de esa cita, desde «en camino» hasta 24 h después. Primero el 911; el caso se abre con un toque, sin escribir. A la otra parte no se le dice nada. Dos toques, un caso |
+| 10 | Quién va: nombre y foto de la persona asignada, y un aviso si cambia. Sin apellido completo ni teléfono |
+| 11 | Todo cambio exige permiso «Tu página» en el servidor, deja auditoría y se ve en el 360 del Super Admin, que puede retirar una declaración falsa con motivo |
+
+## Base (0830-0839)
+| Migración | Qué |
+|---|---|
+| 0830 | `trust_classes` (clase, nombre ES/EN, tipo licencia/registro/seguro/fianza/antecedentes), `trust_class_subs` (qué subcategoría la pide), `trust_class_rules` (clase × estado, fuente, encendida o no); `business_declarations` (negocio, ciudad, clase, estado, número, monto, vence, retirada por y motivo) |
+| 0831 | `work_warranties` (negocio, subcategoría o general, meses, cubre, no cubre) y `operation_warranties` (copia por cita, con un disparador al nacer la cita) |
+| 0832 | Función `confianza_de(negocios[], subcategoría)`: la única lectura pública. `filtros_derivados` suma los tres filtros de Hogar |
+| 0833 | Clases, fuentes y `license_kinds` de Hogar. **Las reglas de los 7 con permiso entran apagadas** hasta que las confirme el abogado (9s): hoy no se ofrecen y así siguen |
+| 0834 | `safety_reports` (cita, quién, caso de soporte), con acceso solo del equipo y de quien reporta; plantilla de aviso «cambió quién va» |
+
+Todo con `city_id`, nada se borra, y entra en `mapa-de-datos.json` (borrar, exportar y fusionar cuentas).
+
+## Archivos míos (nuevos: nadie más los abre)
+`lib/confianza.ts`, `lib/confianza-comun.ts`, `lib/seguridad-cita.ts` · `app/panel/Confianza.tsx`, `app/panel/acciones-confianza.ts` · `app/(app)/n/[id]/Confianza.tsx` · `app/(app)/publica/PasoConfianza.tsx` ·
+`app/(app)/cita/[num]/NoMeSientoSeguro.tsx` y su acción · `app/admin/N360Confianza.tsx`, `app/admin/acciones-confianza.ts` · pruebas `hogar-confianza`, `hogar-garantia`, `hogar-seguridad`, `hogar-alta-confianza` · 3 guardianes
+(`declaradoNoEsVerificado`, `garantiaCongelada`, `reporteSeguridadPrivado`) · ayuda ES/EN.
+
+## Archivos que ya existen y pido tocar yo
+`lib/licencias*.ts`, `lib/permisos-negocio.ts`, `app/panel/Licencias.tsx` (enlaza a Confianza) · `lib/categoria-vista.ts` (solo el grupo «Confianza» de Hogar) · `lib/ficha.ts`, `n/[id]/Ficha.tsx` y `FichaNueva.tsx` (una línea, en el sitio de la tarjeta de
+la ley, con su mismo diseño) · `publica/acciones.ts`, `logica.ts`, `Publica.tsx` · `app/admin/N360.tsx` (una línea).
+
+## Lo que es de Auto: yo dejo la pieza, el enganche va al final
+| Enganche | Archivo | Qué se pone |
+|---|---|---|
+| Comparador | `presupuestos/Presupuestos.tsx`, `pre/[num]/Solicitud.tsx`, `lib/solicitudes.ts` | `confianzaDe(ids, sub)` en la lectura y `<ConfianzaFila>` por negocio |
+| Seguridad del cliente | `cita/[num]/Estado.tsx` | `<NoMeSientoSeguro num>` |
+| Seguridad del técnico | `app/panel/Citas.tsx` | lo mismo, lado negocio |
+| Cambió quién va | `lib/citas-negocio.ts` (reasignar) | `avisarQuienVa(c, opId)` después del evento |
+| Tu herramienta de Hogar | `app/panel/Oficios.tsx` | una fila que abre Confianza |
+| Mudanza (H-2, pieza 9) | `lib/solicitudes.ts` | `declaro(c, negocio, "transporte_mudanza")`, entregada pronto para que H-2 no espere |
+
+No toco: `lib/oficios*.ts`, `lib/onb/alta-catalogo.ts`, `packages/db/catalogo/hogar.json`, `lib/catalogo-kinds.ts`, `n/[id]/Oficios.tsx`, `CatalogoSub.tsx`, `acciones-catalogo-sub.ts` ni el bloque de Hogar de `contenido.sql`.
+Los comunes (`guardianes/run.mjs`, `mapa-de-datos.json`, `reparto.json`, cadenas del CMS): cada quien añade su bloque y el generado se vuelve a generar al juntar.
+
+## Piezas
+1. Base y `lib/confianza.ts` (Opus; revisión de otro modelo en dos miradas: permisos y datos; garantía y carreras) · 2. Panel · 3. Ficha y filtros · 4. Alta · 5. Seguridad y quién va (Opus, revisada) · 6. Super Admin y ayuda · 7. Enganches con Auto, capturas y una
+verificación. De la 2 a la 4 pueden ir a la vez, con 3 ayudantes como mucho.
+
+**Lo elegido por ser lo más seguro y reversible (va a REVISION):** las licencias declaradas viven en su propia tabla y no en `licenses`, para que ninguna consulta de permiso pueda contarlas; y el filtro dice «verificada», no «con licencia».
