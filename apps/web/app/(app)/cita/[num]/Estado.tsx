@@ -218,7 +218,7 @@ export function Estado({ c, yo, es, cambio, pago = null }: { c: CitaVista; yo: s
   const foto = silla && c.con?.foto ? c.con.foto : c.negocio.foto;
   const llamar = () => { if (c.negocio.telefono) location.href = `tel:${c.negocio.telefono}`; };
   const DLs = (i: number, ymd: string) => { const z = new Date(`${ymd}T12:00:00Z`); return i === 0 ? E2("hoy", "today") : i === 1 ? E2("mañana", "tomorrow") : `${(DS(es)[z.getUTCDay()] ?? "").toLowerCase()} ${z.getUTCDate()}`; };
-  const otra = prof ? `/n/${c.negocio.id}/tramite?s=${c.svcId ?? ""}` : sal ? `/n/${c.negocio.id}/consulta?s=${c.svcId ?? ""}` : c.rubro ? `/n/${c.negocio.id}/visita?${new URLSearchParams({ s: c.svcId ?? "", ...(c.optIdx ? { o: c.optIdx } : {}), ...(c.w === "espera" || c.w === "deja" ? { w: c.w } : {}), ...(c.cant.u ? { n: String(c.cant.n) } : {}) })}` : `/n/${c.negocio.id}/cita?${new URLSearchParams({ s: c.svcId ?? "", ...(c.optIdx ? { o: c.optIdx } : {}), ...(c.addIds.length ? { a: c.addIds.join(",") } : {}), con: c.mid ?? "any" })}`;
+  const otra = prof ? `/n/${c.negocio.id}/tramite?s=${c.svcId ?? ""}` : sal ? `/n/${c.negocio.id}/consulta?s=${c.svcId ?? ""}` : c.rubro ? `/n/${c.negocio.id}/visita?${new URLSearchParams({ s: c.svcId ?? "", ...(c.optIdx ? { o: c.optIdx } : {}), ...(c.w === "espera" || c.w === "deja" ? { w: c.w } : {}), ...(c.cant.u && !c.cant.nose ? { n: String(c.cant.n) } : {}) })}` : `/n/${c.negocio.id}/cita?${new URLSearchParams({ s: c.svcId ?? "", ...(c.optIdx ? { o: c.optIdx } : {}), ...(c.addIds.length ? { a: c.addIds.join(",") } : {}), con: c.mid ?? "any" })}`;
   const lateOk = ok && !c.late && c.mins <= 120 && c.mins > -15;
   // «Al calendario»: un .ics con la hora de la cita (hora local del negocio).
   const ics = () => {

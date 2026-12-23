@@ -533,7 +533,7 @@ export type CitaVista = {
   // 4d: el estimado, «algo más» y el dinero (lo calcula el servidor).
   est: EstadoEstimado | null; garantia: string | null;
   enPersona: import("./pago-local").EnPersona | null; // 22 dic (D5) · ya cerrada: lo que se le paga al negocio en persona y cómo dijo que le pagaron (null = no aplica)
-  cant: { n: number; u: import("./oficios-texto").Unidad | null; m: string | null }; // Cierre de Auto (CT) · cuántas unidades (por goma, sensor o eje); sin unidad o de antes, 1
+  cant: import("./oficios-texto").CantMedida; // Cierre de Auto (CT) · cuántas unidades (por goma, sensor o eje); sin unidad o de antes, 1
   pre: { num: string; lo: number; hi: number } | null; // 4e: el pre-estimado o presupuesto con que reservó
   // Doctores (4j): el seguro copiado a la cita, si lo aceptan, el precio en la consulta, para quién y si es por video.
   pro: { modo: string; precio: Bi; legal: boolean; total: import("./total-escrito").TotalVista | null } | null; // Profesionales (4l): la consulta y el total por escrito

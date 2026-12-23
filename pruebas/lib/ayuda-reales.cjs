@@ -4,6 +4,6 @@ const { cargar } = require('./ts-servidor.cjs');
 const config = { cfgSql: (k) => `cfg_int('${k}')`, valor: async () => 30 };
 const etapa = () => cargar('apps/web/lib/ayuda-etapa.ts', { './config': config });
 const cancelar = () => cargar('apps/web/lib/devolucion-cancelar.ts', {});
-const acuerdo = (db, cobros) => cargar('apps/web/lib/ayuda-acuerdo.ts', { './db': db, './cobros': cobros });
+const acuerdo = (db, cobros) => cargar('apps/web/lib/ayuda-acuerdo.ts', { './db': db, './cobros': cobros, './colas': cargar('apps/web/lib/colas.ts', {}) });
 const noAtendida = (db, cobros) => cargar('apps/web/lib/citas-no-atendida.ts', { './ayuda-etapa': etapa(), './cobros': cobros, './config': config, './db': db, './devolucion-cancelar': cancelar() });
 module.exports = { etapa, cancelar, acuerdo, noAtendida };
