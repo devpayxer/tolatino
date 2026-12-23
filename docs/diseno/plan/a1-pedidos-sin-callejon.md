@@ -46,6 +46,6 @@ Costo estimado: 6 a 8 horas, 15 % de los tokens de una semana. Todo pedido acept
 6. Alcohol: «no pudimos» se permite, con todo de vuelta.
 
 ## Estado (23 dic)
-- **Hechas:** 1 (avisos e índices, 0560 a 0564), 2 (Mercados sin carreras), 3 (cancelar: negocio y equipo; «Cancelar en DoorDash y el pedido» ya cancela el pedido), 4 (motor único y «Nadie abre»), 5 («no me llegó») y 6 (alarma).
-- **Faltan:** 7 y 8 (pantallas), 9 (guardián `pedidoSinCallejon`, ayuda y capturas); la revisión de otro modelo; las pruebas nuevas en base recién sembrada; las de navegador (`pcx9bx`, `pan9dd6`, `adm9dd8`) y `alrevesDriveAdmin`.
+- **Hechas:** 1 (avisos e índices, 0560 a 0564), 2 (Mercados sin carreras), 3 (cancelar: negocio y equipo; «Cancelar en DoorDash y el pedido» ya cancela el pedido), 4 (motor único y «Nadie abre»), 5 («no me llegó»), 6 (alarma) y 7 (pantallas del panel y del repartidor).
+- **Faltan:** 8 (página del cliente y Super Admin; de paso, recompilar y repetir `a1-ui-panel`, `consultasSinComprobar` en `ayuda.ts` y `entrega-tarde.ts`, y mirar `merc4p`, roja dos veces y verde tres sin causa vista), 9 (guardián `pedidoSinCallejon`, ayuda y capturas); la revisión de otro modelo; las pruebas nuevas en base recién sembrada; las de navegador (`pcx9bx`, `pan9dd6`, `adm9dd8`) y `alrevesDriveAdmin`.
 - **Antes de abrir:** las dos llamadas de «nadie abre» solo constan con la llamada de número oculto encendida (`reparto.llamada_oculta`). Apagada, solo queda «no pudimos llevarlo», con todo de vuelta.

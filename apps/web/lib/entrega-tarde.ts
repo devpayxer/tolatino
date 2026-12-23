@@ -7,7 +7,8 @@ import { diasTxt, horasTxt } from "./plazo-txt";
 
 type Bi = { es: string; en: string };
 
-/* A-1, pieza 5 · Cómo va la entrega de un pedido del mercado (M-…) o de un envío de la tienda (A-…), para su ayuda (lib/ayuda-cita.ts).
+/* A-1, pieza 5 · Cómo va la entrega de un pedido del mercado (M-…) o de un envío de la tienda (A-…), para su ayuda (lib/ayuda-cita.ts); vaTarde la usa también
+   en Comida.
    envio: lo lleva el negocio (no DoorDash) · sinLlegar: en camino y pasado su plazo · noEntregado: cerrado sin entregarse hace menos de 7 días ·
    cerrado: lo mismo, haga cuanto haga · camino: sigue en camino, con plazo o sin él. */
 export type EntregaDe = { envio: boolean; sinLlegar: boolean; noEntregado: boolean; cerrado: boolean; camino: boolean };
@@ -15,7 +16,12 @@ export async function entregaDe(c: Pick<Pool | PoolClient, "query">, op: string)
   return (await c.query<EntregaDe>(
     `select coalesce(o.mode, 'pickup') = 'delivery' and not ${CON_DOORDASH_SQL} as envio, ${SIN_LLEGAR_SQL} as "sinLlegar", ${NO_ENTREGADO_SQL} as "noEntregado",
             coalesce(o.status = 'cancelled' and o.cancel_reason in ${NO_ENTREGA_SQL}, false) as cerrado, coalesce(o.status = 'confirmed' and o.stage = 'on_the_way', false) as camino
-       from operations o where o.id = $1::bigint and o.kind in ('market_order', 'hold')`, [op])).rows[0] ?? { envio: false, sinLlegar: false, noEntregado: false, cerrado: false, camino: false };
+       from operations o where o.id = $1::bigint and o.kind in ('order', 'market_order', 'hold')`, [op])).rows[0] ?? { envio: false, sinLlegar: false, noEntregado: false, cerrado: false, camino: false };
+}
+
+/* Para el detalle del panel: ¿este pedido con envío lleva en camino más que su plazo? */
+export async function vaTarde(negocio: string, op: string): Promise<boolean> {
+  return (await (await import("./acceso-db")).txAcceso({ negocio }, (c) => entregaDe(c, op))).sinLlegar;
 }
 
 /* A-1, pieza 6 (regla 14) · Un pedido con envío que sigue «En camino» demasiado: al negocio, una vez, al pasar su plazo; al equipo, una alerta entrega_stuck

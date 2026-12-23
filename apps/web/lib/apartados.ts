@@ -444,7 +444,9 @@ export type ApartadoVista = { numero: string; st: St; detalle: string | null; bi
 export type ApartadoCliente = ApartadoVista & { codigo: string | null; codigoCerrado: boolean };
 /* P-1 · Lo del panel para entregar un pagado en línea: cuántos intentos le quedan al código y desde cuándo vale «Revisé su identificación». Nunca el código. */
 export type RecogerPanel = { quedan: number; agotado: boolean; idDesde: string; idYa: boolean };
-export type ApartadoPanelVista = ApartadoVista & { recoger: RecogerPanel | null };
+export type ApartadoPanelVista = ApartadoVista & { recoger: RecogerPanel | null;
+  // A-1 · Un envío en camino: cuánto vuelve si no se pudo entregar y si ya pasó su plazo; uno cerrado así, con qué motivo.
+  noEntrega: import("./encargo-no-entregado").VistaNoEntrega | null; tarde: boolean; noEntregado: import("./encargo-no-entregado-comun").NoEntrega | null };
 type FilaApt = Omit<ApartadoVista, "cliente"> & { cliente: string | null; op: string; uid: string };
 /* Seguridad · S-02 · quien: la persona (lo suyo) o el panel del negocio; lo retenido, lo cobrado y la tarjeta salen de los cobros, con RLS. */
 async function leerApartado(quien: { usuario: string } | { negocio: string }, where: string, args: unknown[], soloVer = false): Promise<FilaApt | null> {
@@ -501,7 +503,12 @@ export async function apartadoPanel(negocio: string, numero: string, soloVer = f
     recoger = { quedan: Math.max(0, max - k.n), agotado: k.n >= max, idDesde: k.de, idYa: k.ya };
   }
   // A dónde se manda: con el apartado confirmado (en curso) y nunca en la vista del equipo, como las citas a domicilio.
-  return { ...v, to: x.st === "confirmed" && !soloLectura() ? x.to : null, cliente: x.cliente ?? "Cliente", recoger };
+  const camino = x.ship && x.st === "confirmed" && x.etapa === "on_the_way";
+  const cxr = x.ship && x.st === "cancelled" ? (await qAcceso<{ m: string | null }>({ negocio }, `select o.cancel_reason as m from operations o where o.id = $1::bigint and o.business_id = $2`, [x.op, negocio])).rows[0]?.m : null;
+  const { esNoEntrega } = await import("./encargo-no-entregado-comun");
+  const extra = { noEntrega: camino ? await (await import("./encargo-no-entregado")).vistaNoEntrega(x.op, negocio) : null, tarde: camino ? await (await import("./entrega-tarde")).vaTarde(negocio, x.op) : false,
+    noEntregado: esNoEntrega(cxr) ? cxr : null };
+  return { ...v, ...extra, to: x.st === "confirmed" && !soloLectura() ? x.to : null, cliente: x.cliente ?? "Cliente", recoger };
 }
 export type ApartadoFila = { numero: string; st: St; cliente: string; tot: number; n: number; dia: string; hora: number; hasta: string; responde: string; ship: boolean; etapa: string; plan: string | null; pagado: boolean; caja: boolean;
   encargo: string | null }; // P-2 · la fecha de un encargo (AAAA-MM-DD). Aquí solo sale el que ya se prepara; los que esperan y los de otro día, en su agenda (lib/encargos-panel.ts)
