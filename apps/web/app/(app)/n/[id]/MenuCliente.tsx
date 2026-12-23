@@ -405,6 +405,19 @@ export function useMenu(m: MenuFicha | null, es: boolean, opts: { onPay: () => v
     } else if (open(p.id, desk) && p.otra) setOtraVez(true);
   };
 
+  // A-2 · D3 · Lo que se suma al pagar con tarjeta: se nombra, sin montos (los calcula el pago; la propina la elige la persona ahí).
+  const R = m.cargos, conSvc = R.max > 0 && (R.bp > 0 || R.min > 0), conPeq = R.pequeno > 0 && R.bajo > 0;
+  const cargos = [conSvc && conPeq ? E2("Con tarjeta se suman el cargo de servicio y, en pedidos chicos, el de pedido pequeño.", "By card, a service fee is added, plus a small order fee on small orders.")
+    : conSvc ? E2("Con tarjeta se suma el cargo de servicio.", "By card, a service fee is added.") : conPeq ? E2("Con tarjeta, los pedidos chicos llevan el cargo de pedido pequeño.", "By card, small orders carry a small order fee.") : "",
+    dl && est.dlv?.tip ? E2("Ahí eliges la propina.", "You choose the tip there.") : ""].filter(Boolean).join(" ");
+
+  // Con encargo o alcohol se paga como dice su texto; lo demás, lo que viene puesto al pagar: la tarjeta si el negocio cobra con ella, o efectivo.
+  const especial = hayEnc ? (est.encargos.entrega ? E2("Por encargo: al pagar eliges el día, la hora y si lo recoges o te lo llevan. Con tarjeta, el total se retiene al enviar y se cobra cuando el negocio acepta.", "Made to order: at checkout you pick the day, the time, and pickup or delivery. By card, the total is held when you send it and charged when the business accepts.") : E2("Por encargo: eliges el día y la hora al pagar, y lo recoges en el negocio. Con tarjeta, el total se retiene al enviar y se cobra cuando el negocio acepta.", "Made to order: you pick the day and time at checkout and pick it up at the business. By card, the total is held when you send it and charged when the business accepts."))
+    : cart.some((l) => (m.items[l.id]?.edad ?? 0) > 0) ? E2("Tu pedido lleva alcohol: se paga con tarjeta en la app y la identificación se revisa al entregar.", "Your order has alcohol: it is paid by card in the app and ID is checked at handover.") : "";
+  const payNote = especial ? [especial, m.tarjeta ? cargos : ""].filter(Boolean).join(" ")
+    : m.tarjeta ? [E2("Al pagar viene puesta la tarjeta. El impuesto ya está en el total.", "At checkout your card comes selected. Tax is already in the total."), cargos].filter(Boolean).join(" ")
+    : dl ? E2("Pagas en efectivo al recibir: no se cobra nada en la app.", "You pay cash on delivery: nothing is charged in the app.") : E2("Pagas en el local al recoger: no se cobra nada en la app.", "You pay at the store when you pick up: nothing is charged in the app.");
+
   return {
     // Abrir un plato desde fuera del menú (Novedades · «Pedir · $X»).
     abrir: open,
@@ -424,7 +437,7 @@ export function useMenu(m: MenuFicha | null, es: boolean, opts: { onPay: () => v
       order: E2("Tu pedido", "Your order"), sub: "Subtotal", total: "Total", fee: E2("Envío", "Delivery"), pop: E2("Populares", "Popular"), req: E2("OBLIGATORIO", "REQUIRED"), ready: E2("LISTO", "DONE"),
       kitchen: E2("Instrucciones para la cocina", "Kitchen instructions"), kitchenPh: E2("Ej.: sin cebolla, la salsa aparte", "E.g. no onion, sauce on the side"),
       undo: E2("Deshacer", "Undo"), empty: E2("Tu pedido está vacío", "Your order is empty"), emptySub: E2("Agrega platos del menú.", "Add dishes from the menu."),
-      payNote: hayEnc ? (est.encargos.entrega ? E2("Por encargo: al pagar eliges el día, la hora y si lo recoges o te lo llevan. Con tarjeta, el total se retiene al enviar y se cobra cuando el negocio acepta.", "Made to order: at checkout you pick the day, the time, and pickup or delivery. By card, the total is held when you send it and charged when the business accepts.") : E2("Por encargo: eliges el día y la hora al pagar, y lo recoges en el negocio. Con tarjeta, el total se retiene al enviar y se cobra cuando el negocio acepta.", "Made to order: you pick the day and time at checkout and pick it up at the business. By card, the total is held when you send it and charged when the business accepts.")) : cart.some((l) => (m.items[l.id]?.edad ?? 0) > 0) ? E2("Tu pedido lleva alcohol: se paga con tarjeta en la app y la identificación se revisa al entregar.", "Your order has alcohol: it is paid by card in the app and ID is checked at handover.") : dl ? E2("Pagas en efectivo al recibir: no se cobra nada en la app.", "You pay cash on delivery: nothing is charged in the app.") : E2("Pagas en el local al recoger: no se cobra nada en la app.", "You pay at the store when you pick up: nothing is charged in the app."),
+      payNote,
       edit: E2("Editar", "Edit"), customT: E2("Otra, con cambios", "Another, with changes"), customS: E2("Empieza con lo de la última y cambia lo que quieras.", "Starts from your last one; change what you want."),
       noAsk: E2("Repetir la última sin preguntar en este pedido", "Repeat the last one without asking in this order"), done: E2("Listo", "Done"), close: E2("Cerrar", "Close"),
     },
