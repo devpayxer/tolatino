@@ -21,9 +21,9 @@ export const limpiar = (s: unknown, max: number) => String(s ?? "").normalize("N
 export const fechaOk = (s: unknown): s is string => { const f = String(s ?? ""), t = Date.parse(`${f}T12:00:00Z`); return /^\d{4}-\d{2}-\d{2}$/.test(f) && Number.isFinite(t) && new Date(t).toISOString().slice(0, 10) === f && f >= "1950-01-01" && f < "2100-01-01"; };
 
 /* ── Las casas ── */
-export type MiCasa = { id: string; address: string; dir: string; label: string | null; kind: string; tenure: string; beds: number | null; baths: number | null; sqft: number | null; year: string | null; pets: string | null; heat: string | null; heatAge: string | null; wh: string | null; whAge: string | null; access: string | null; def: boolean; equipos: number; tocan: number };
+export type MiCasa = { id: string; address: string; dir: string; kind: string; tenure: string; beds: number | null; baths: number | null; sqft: number | null; year: string | null; pets: string | null; heat: string | null; heatAge: string | null; wh: string | null; whAge: string | null; access: string | null; def: boolean; equipos: number; tocan: number };
 const DIR = `concat_ws(', ', a.street || coalesce(' ' || nullif(a.apt, ''), ''), a.zip)`;
-const LISTA = (una: boolean) => `select h.id::text, h.address_id::text as address, ${DIR} as dir, a.label, h.kind, h.tenure, h.beds, h.baths::float as baths, h.sqft, h.year_band as year, h.pets, h.heat, h.heat_age as "heatAge", h.water_heater as wh, h.wh_age as "whAge", h.access_note as access, h.is_default as def,
+const LISTA = (una: boolean) => `select h.id::text, h.address_id::text as address, ${DIR} as dir, h.kind, h.tenure, h.beds, h.baths::float as baths, h.sqft, h.year_band as year, h.pets, h.heat, h.heat_age as "heatAge", h.water_heater as wh, h.wh_age as "whAge", h.access_note as access, h.is_default as def,
          (select count(*)::int from home_equipment e where e.home_id = h.id and e.user_id = $1 and e.removed_at is null) as equipos,
          (select count(*)::int from home_reminders r where r.home_id = h.id and r.user_id = $1 and r.status = 'activo' and r.removed_at is null and coalesce(r.snooze_until, r.due_on) <= hoy_de_persona($1)) as tocan
     from user_homes h join user_addresses a on a.id = h.address_id
@@ -164,4 +164,15 @@ export async function historialCasa(userId: string, casa: string, cursor: string
 export async function garantiasVivas(userId: string, casa: string): Promise<CitaCasa[]> {
   if (!(await miCasa(userId, casa))) return [];
   return (await db().query<CitaCasa>(`select x.numero, x.negocio, x.svc, x.ymd, x.st, x.total, x.garantia from (${CITA}) x where (x.garantia->>'vigente')::boolean order by x.garantia->>'hasta', x.numero limit 20`, [userId, casa])).rows;
+}
+
+/* ── Super Admin › Usuarios 360°: sus casas ── Solo después de usuario360() (permiso usr:ver y su ciudad). Sin la calle, sin las notas y sin lo que anotó: para ayudar basta con qué casa es, cuántos equipos y qué recordatorios tiene. */
+export type Casa360 = { id: string; zip: string | null; kind: string; tenure: string; beds: number | null; baths: number | null; def: boolean; equipos: number; recs: number; quitada: string | null };
+export async function casas360(userId: string): Promise<Casa360[]> {
+  if (!esId(userId)) return [];
+  return (await db().query<Casa360>(
+    `select h.id::text, a.zip, h.kind, h.tenure, h.beds, h.baths::float as baths, h.is_default as def, h.removed_at::text as quitada,
+            (select count(*)::int from home_equipment e where e.home_id = h.id and e.user_id = $1 and e.removed_at is null) as equipos,
+            (select count(*)::int from home_reminders r where r.home_id = h.id and r.user_id = $1 and r.status = 'activo' and r.removed_at is null) as recs
+       from user_homes h left join user_addresses a on a.id = h.address_id where h.user_id = $1 order by h.removed_at is not null, h.is_default desc, h.created_at desc, h.id limit 30`, [userId])).rows;
 }

@@ -66,7 +66,7 @@ export async function apagar(userId: string, id: string): Promise<boolean> {
 /* «Buscar quien lo haga»: el buscador con la palabra de ese equipo (dato, 0840) o con lo que la persona escribió. */
 export async function buscarQuien(userId: string, id: string): Promise<string | null> {
   if (!esId(userId) || !esId(id)) return null;
-  const q = (await db().query<{ q: string }>(`select coalesce(k.busca, r.title->>'es') as q from home_reminders r left join home_equipment e on e.id = r.equipment_id left join home_equipment_kinds k on k.key = e.kind
+  const q = (await db().query<{ q: string }>(`select coalesce(k.busca, r.title->>'es') as q from home_reminders r left join home_equipment e on e.id = r.equipment_id and e.user_id = r.user_id left join home_equipment_kinds k on k.key = e.kind
       where r.id = $1::uuid and r.user_id = $2 and r.removed_at is null`, [id, userId])).rows[0]?.q;
   return q ? `/buscar?q=${encodeURIComponent(q)}` : null;
 }

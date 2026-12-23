@@ -17,7 +17,14 @@ export function casaSoloSuya({ readFileSync, existsSync, falla, sinComent, codig
   for (const f of [MC, RC, AC, PG, MAPA, M0]) if (!existsSync(f)) return falla(G, f, 0, "falta una pieza de Mi casa");
   const mc = sinComent(MC), rc = sinComent(RC), ac = sinComent(AC), pg = u(sinComent(PG));
   for (const f of codigo.filter((x) => /^apps\/web\/(lib|app)\/.+\.tsx?$/.test(x) && x !== MC && x !== RC && !x.startsWith("apps/web/lib/datos/"))) if (T3.test(sinComent(f))) falla(G, f, 0, "los equipos, los apuntes y los recordatorios de la casa se leen y escriben solo en lib/mi-casa.ts y lib/recordatorios-casa.ts");
-  for (const [f, t] of [[MC, mc], [RC, rc]]) for (const m of t.matchAll(/`[^`]*`/g)) if ((T3.test(m[0]) || /\b(from|join|update) user_homes\b/.test(m[0])) && !/\buser_id\b/.test(m[0])) falla(G, f, 0, `una consulta a la casa sin user_id: ${u(m[0]).slice(0, 90)}`);
+  // Cada tabla de la casa que aparece en una consulta va comparada con la persona: su propio user_id = algo (no basta con que otra tabla lo lleve). El reclamo del barrido lee de todos: lo mira (5).
+  for (const [f, t] of [[MC, mc], [RC, rc]]) for (const m of t.matchAll(/`[^`]*`/g)) {
+    const q = u(m[0]); if (q.startsWith("`update home_reminders x set notified_cycle")) continue;
+    for (const x of q.matchAll(/\b(?:from|join|update) (home_equipment|home_services|home_reminders|user_homes)\b(?: (?!set\b|where\b|on\b|join\b|left\b|order\b)(\w+))?/g)) {
+      const c = x[2] ? `\\b${x[2]}\\.user_id` : "(?<![\\w.])user_id";
+      if (!new RegExp(`${c} = |= ${c}\\b`).test(q)) falla(G, f, 0, `${x[1]} se lee o se cambia sin comparar su user_id: ${q.slice(0, 90)}`);
+    }
+  }
   if (/delete from/.test(mc + rc)) falla(G, MC, 0, "quitar no borra: se marca removed_at");
   // Una consulta que cambia o lee UNA fila por su id lleva además la persona en la misma condición.
   for (const [f, t] of [[MC, mc], [RC, rc]]) for (const m of t.matchAll(/`[^`]*where (?:r\.|h\.|e\.)?id = \$1::uuid[^`]*`/g)) if (!/user_id = \$2/.test(m[0])) falla(G, f, 0, `se busca una fila por su id sin la persona: ${u(m[0]).slice(0, 90)}`);

@@ -58,7 +58,7 @@ export function Casas({ es, yo, casas, dirs }: { es: boolean; yo: Yo; casas: MiC
     { type: "acts", btns: [[E2("Guardar casa", "Save home"), "primary", "check", guardar, ocupado || !f.address || !f.kind || !f.tenure], [E2("Volver", "Back"), "secondary", "chevronLeft", cerrar]], cols: "repeat(2,minmax(0,220px))" },
   ] : [];
   const lista: (Bloque | false)[] = [
-    casas.length ? { type: "rows", rows: casas.map((c) => ({ key: c.id, ic: "home", al: "flex-start" as const, t: c.label ? `${c.label} · ${c.dir}` : c.dir, chev: true, on: () => router.push(`/cuenta/casas/${c.id}`),
+    casas.length ? { type: "rows", rows: casas.map((c) => ({ key: c.id, ic: "home", al: "flex-start" as const, t: c.dir, chev: true, on: () => router.push(`/cuenta/casas/${c.id}`),
       tag: c.tocan ? [E2(`${c.tocan} ${c.tocan === 1 ? "YA TOCA" : "YA TOCAN"}`, `${c.tocan} DUE NOW`), "action"] as [string, string] : c.def ? [E2("PRINCIPAL", "MAIN"), "neutral"] as [string, string] : null,
       s: metaCasa(c, es), x: c.equipos ? E2(`${c.equipos} ${c.equipos === 1 ? "equipo guardado" : "equipos guardados"}.`, `${c.equipos} ${c.equipos === 1 ? "item" : "items"} saved.`) : undefined,
       acts: [[E2("Editar", "Edit"), "secondary", () => abrir(c)], ...(c.def ? [] : [[E2("Usar esta", "Use this one"), "secondary", () => usar(c)] as [string, string, () => void]]), [E2("Quitar", "Remove"), "secondary", () => quitar(c)]] as [string, string, () => void][] })) }

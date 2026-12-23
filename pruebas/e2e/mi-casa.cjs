@@ -107,6 +107,8 @@ const ok = (c, m) => { if (!c) throw new Error('ASSERT ' + m); console.log('  âœ
     ok(!conPlan.ok && /plan activo/.test(conPlan.msg.es), 'una casa con plan activo no se quita');
     ok((await MC.quitarCasa(A, cA)).ok && !(await q(`select 1 from home_reminders where home_id = $1 and status = 'activo'`, [cA])).rowCount && (await MC.misCasas(A))[0].def, 'quitar la casa apaga sus recordatorios y la otra queda de principal');
     ok(!(await MC.guardarEquipo(A, cA, null, { kind: 'aire' })).ok && !(await RC.crearRecordatorio(A, cA, { que: 'Nada', fecha: hoy })).ok && !(await MC.quitarCasa(A, cA)).ok, 'en una casa quitada ya no se guarda nada');
+    const c360 = await MC.casas360(A);
+    ok(c360.length === 2 && c360.some((x) => x.quitada) && !/Broad|Rheem/.test(JSON.stringify(c360)), 'el 360 del Super Admin: sus casas, sin la calle ni los equipos uno por uno');
     ok((await cod(`set local role tolatino_app`)) !== 'pasÃ³' || (await cod(`delete from home_equipment where user_id = $1`, [A])) === '42501', 'la app no puede borrar filas');
     console.log('MI-CASA: TODO VERDE');
   } catch (e) { console.error(e.message, e.stack?.split('\n')[1] ?? ''); process.exitCode = 1; } finally { await C.query('rollback').catch(() => {}); await C.end(); }
