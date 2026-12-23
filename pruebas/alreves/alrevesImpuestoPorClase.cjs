@@ -32,6 +32,32 @@ const casos = [
   // La cuenta entera: una nula como 0.
   [G, D, 'return e === null ? null : redondearImpuesto(e);', 'return redondearImpuesto(e ?? 0);'],
   [G, D, 'return m === null || ', 'return '],
+  // La tasa de la línea, el rechazo sin tasa en cada canal, lo visto en Mercado, las pantallas y el panel (porción C, cobro).
+  [G, "apps/web/lib/pedir.ts", "tasa_de_linea(l)::float as tax", "l.tax_pct::float as tax"],
+  [G, "apps/web/lib/pedir.ts", "round($7::numeric, 2), $7::numeric, $8::jsonb", "round($7::numeric, 2), null, $8::jsonb"],
+  [G, "apps/web/lib/mercado.ts", "line_total_cents, tax_pct, tax_pct_exact, options, weight_est, instructions) values ($1, $2, $3::jsonb, $4, $5, $6, round($7::numeric, 2), $7::numeric, $8::jsonb, $9, $10)", "line_total_cents, tax_pct, options, weight_est, instructions) values ($1, $2, $3::jsonb, $4, $5, $6, $7, $8::jsonb, $9, $10)"],
+  [G, "apps/web/lib/apartados.ts", "l.line_total_cents * tasa_de_linea(l) / 100", "l.line_total_cents * l.tax_pct_exact / 100"],
+  [G, "packages/db/migrations/0585_tasa_de_la_linea.sql", "coalesce(l.tax_pct_exact, l.tax_pct)", "l.tax_pct"],
+  [G, "packages/db/migrations/0585_tasa_de_la_linea.sql", "tax_pct = round(tax_pct_exact, 2)", "true"],
+  [G, "apps/web/lib/dinero-comun.ts", "export const redondearImpuesto", "export const impuestoDe = (c: number, p: number) => Math.round((c * (p || 0)) / 100);\nexport const redondearImpuesto"],
+  [G, "apps/web/lib/pedir.ts", " || i.tax === null", ""],
+  [G, "apps/web/lib/pedir.ts", "if (fila.tax === null) {", "if (false) {"],
+  [G, "apps/web/lib/mercado.ts", "puede: x.puede && x.tax !== null &&", "puede: x.puede &&"],
+  [G, "apps/web/lib/mercado.ts", "if (it.tax === null) {", "if (false) {"],
+  [G, "apps/web/lib/mercado.ts", "if (V !== undefined && !(precioVistoVale(", "if (false && !(precioVistoVale("],
+  [G, "apps/web/lib/mercado.ts", " && (V as VistoMerc).retener === retener)", ")"],
+  [G, "apps/web/lib/mercado.ts", "      await marcar();\n", "      await marcar(); await c.query(`update operation_lines set status = 'out' where id = $1::bigint`, [linea]);\n"],
+  [G, "apps/web/lib/mercado.ts", "if (s.tax === null) return no(", "if (false) return no("],
+  [G, "apps/web/lib/apartados.ts", "if (sin) return { ok: false, msg: sinTasa(sin.n) };", ""],
+  [G, "apps/web/lib/apartados.ts", "if (x === null) throw new SinTasa();", ""],
+  [G, "apps/web/lib/apartados-encargo.ts", "if (sin) { const t = sinTasa(sin.n); return", "if (!sin) { const t = sinTasa({ es: \"\" }); return"],
+  [G, "apps/web/app/(app)/n/[id]/MenuCliente.tsx", "if (it.tax === null) { sin ??= it; continue; }", "if (it.tax === null) continue;"],
+  [G, "apps/web/app/(app)/n/[id]/MenuCliente.tsx", "taxAlc = impuestoDeGrupo(A) ?? 0", "taxAlc = Math.round(A.reduce((a, x) => a + (x.c * x.pct) / 100, 0))"],
+  [G, "apps/web/app/(app)/n/[id]/pagar/Pagar.tsx", "cuponPago(biz, cupIn, C.subCupon)", "cuponPago(biz, cupIn, C.sub)"],
+  [G, "apps/web/app/(app)/n/[id]/mercado/PedidoMercado.tsx", "visto: { envio, total, retener },", ""],
+  [G, "apps/web/app/panel/Menu.tsx", "  } else out.push({ type: \"chips\", k: E2(\"IMPUESTO\", \"TAX\")", "  }\n  out.push({ type: \"chips\", k: E2(\"IMPUESTO\", \"TAX\")"],
+  [G, "apps/web/app/panel/Menu.tsx", "`Con impuesto · ${pct(M.tasaCiudad)}`, `Taxed", "`6 % · comida preparada`, `Taxed"],
+  [G, "apps/web/app/panel/acciones-menu.ts", "if (clase === null && !tienda && !prev?.tpl", "if (false && !tienda && !prev?.tpl"],
 ];
 let bien = 0, total = 0;
 const correr = (g) => {

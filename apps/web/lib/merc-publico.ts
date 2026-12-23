@@ -45,7 +45,8 @@ export async function mercPublico(negocio: string, userId: string | null = null)
       `select i.id::text, i.section_id::text as sec, i.name, ('{"es":"","en":""}'::jsonb || coalesce(i.descr, '{}')) as desc, i.photos[1] as foto,
               coalesce(oferta_precio(i.id, $3::uuid), i.price_cents) as cents, i.price_cents as base,
               coalesce(i.shop_kind, 'unid') as k, i.ebt, i.age_min as edad, (${esAlcoholSql("i")} and ao.ok) as alcohol,
-              i.in_store_only or not i.sell or not ao.ok as tienda, ${AGOTADO_SQL("i", "$2")} as ago,
+              i.in_store_only or not i.sell or not ao.ok or tasa_articulo_o_nula(i.id, (select nb.city_id from businesses nb where nb.id = i.business_id)) is null as tienda, -- sin tasa se ve y no se pide (porción C)
+              ${AGOTADO_SQL("i", "$2")} as ago,
               case when i.template_id is not null or (select k.catalog_on from categories k where k.id = 'NEG-MERC') then i.tags else '{}'::text[] end as tags,
               ${GRUPOS_MERC_SQL("i")} as g
          from items i ${VENTA_NEGOCIO_SQL("$1")} cross join lateral (select ${alcoholOkSql("i")} as ok offset 0) ao
