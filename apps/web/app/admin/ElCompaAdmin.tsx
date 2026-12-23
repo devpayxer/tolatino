@@ -258,7 +258,7 @@ export function ElCompaAdmin({ d, tab, uso, res, canal = null, buscar = null, an
   } else if (tab === "neg") {
     // 7f · Respuestas automáticas por negocio (secCompa · Negocios): cifras de 30 días, sin texto ni personas. «Apagar El Compa aquí» está en la
     // ficha del negocio (Negocios 360° › El Compa), con motivo y aviso al dueño.
-    B.push({ type: "note", tone: "info", icon: "help", t: E2("Cada dueño Pro enciende sus respuestas automáticas en su panel; solo contestan fuera de su horario, con lo que dice su página. Aquí ves dónde están encendidas y dónde las apagó To'Latino.", "Each Pro owner turns on their auto-replies in their dashboard; they only reply outside business hours, with what their page says. Here you see where they’re on and where To'Latino turned them off.") });
+    B.push({ type: "note", tone: "info", icon: "help", t: E2("Cada dueño Pro enciende sus respuestas automáticas en su panel; solo contestan fuera de su horario, con lo que dice su página. Aquí ves dónde están encendidas y dónde las apagó To'Latino. En Doctores y Medicina están siempre apagadas: El Compa no lee los mensajes con pacientes.", "Each Pro owner turns on their auto-replies in their dashboard; they only reply outside business hours, with what their page says. Here you see where they’re on and where To'Latino turned them off. In Doctors and Medicine they are always off: El Compa does not read messages with patients.") });
   } else {
     B.push(
       // 7e · Cuántas por nivel en 7 días (vecinos, panel del negocio…): tocar uno filtra DÓNDE. (Las cifras completas y el copiloto: Resumen.)
@@ -287,7 +287,7 @@ export function ElCompaAdmin({ d, tab, uso, res, canal = null, buscar = null, an
       {tab === "neg" ? (negocios.length
         ? <A.AdminList label={`${negocios.length} ${E2("NEGOCIOS", "BUSINESSES")}`} rows={negocios.map((x) => ({ icon: x.pausa ? "ban" : "store", chevron: true, onClick: () => router.push(`/admin/negocios/${x.id}?tab=compa`),
             title: `${x.nombre} · ${x.ciudad}`, sub: E2(`30 días: ${x.contesto30} respuestas · ${x.paso30} pasadas al negocio${x.reportes ? ` · ${x.reportes} reportes` : ""}${x.pausa ? ` · apagadas por To'Latino: ${x.pausa.motivo}` : ""}`, `30 days: ${x.contesto30} replies · ${x.paso30} passed to the business${x.reportes ? ` · ${x.reportes} reports` : ""}${x.pausa ? ` · turned off by To'Latino: ${x.pausa.motivo}` : ""}`),
-            tag: x.pausa ? E2("APAGADAS POR TO'LATINO", "OFF BY TO'LATINO") : !x.pro ? E2("SIN PRO", "NO PRO") : x.enabled ? E2("ENCENDIDAS", "ON") : E2("APAGADAS", "OFF"), tone: x.pausa ? "danger" : x.enabled && x.pro ? "signal" : "neutral" }))} />
+            tag: x.salud ? E2("APAGADAS · DOCTORES", "OFF · DOCTORS") : x.pausa ? E2("APAGADAS POR TO'LATINO", "OFF BY TO'LATINO") : !x.pro ? E2("SIN PRO", "NO PRO") : x.enabled ? E2("ENCENDIDAS", "ON") : E2("APAGADAS", "OFF"), tone: x.salud ? "neutral" : x.pausa ? "danger" : x.enabled && x.pro ? "signal" : "neutral" }))} />
         : <PanelBloques bloques={[{ type: "empty", icon: "store", t: E2("Ningún negocio tiene respuestas automáticas", "No business has auto-replies"), s: E2("Cuando un dueño Pro las encienda en su panel, sale aquí.", "When a Pro owner turns them on in their dashboard, it shows here.") }]} />) : null}
       {tab === "conv" ? (d.conv.filas.length
         ? <A.AdminList label={`${d.conv.filas.length}${d.conv.sig ? "+" : ""} ${E2("CONVERSACIONES", "CONVERSATIONS")}`} rows={d.conv.filas.map((x) => ({ icon: x.ai ? "chat" : "lock",

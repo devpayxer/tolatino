@@ -22,6 +22,7 @@ de caso, A-number, documentos ni estatus migratorio.
 
 ## Qué nunca pasa
 - Tu nota, tu motivo y tu seguro no salen en búsquedas, analítica, exportaciones ni en El Compa.
+- En los mensajes con un negocio de Doctores y Medicina, El Compa no lee ni contesta: te contesta el consultorio.
 - Nadie del equipo de To'Latino ve tu nota o tus fotos sin abrir un caso de Ayuda, y eso queda registrado.
 
 ## English
@@ -45,4 +46,5 @@ A-numbers, documents or immigration status.
 
 ### What never happens
 - Your note, your reason and your insurance don't appear in searches, analytics, exports or in El Compa.
+- In messages with a Doctors and Medicine business, El Compa does not read or reply: the office replies to you.
 - Nobody on the To'Latino team sees your note or your photos without opening a Help case, and that is logged.

@@ -78,6 +78,11 @@ function autoBloques(c: Ctx): Bloque[] {
   const { E2, d, es } = c, a = c.cpaAuto;
   if (!a || !a.puede) return [];
   const out: Bloque[] = [{ type: "group", k: E2("RESPUESTAS AUTOMÁTICAS", "AUTO-REPLIES") }];
+  // Doctores y Medicina: no hay nada que encender (el servidor tampoco deja). Una línea y lo de Mensajes de siempre.
+  if (a.salud) {
+    out.push({ type: "note", tone: "info", icon: "shield", t: E2("En Doctores y Medicina, El Compa no lee ni contesta los mensajes de tus pacientes: contestas tú.", "In Doctors and Medicine, El Compa does not read or reply to your patients’ messages: you reply yourself.") });
+    return out;
+  }
   if (!a.pro) {
     out.push({ type: "lock", t: E2("El Compa contesta a tus clientes cuando tú no puedes", "El Compa replies to your clients when you can’t"),
       s: E2("Horario, dirección, menú y cómo pedir, con los datos de tu página. Siempre dice que es IA y lo que no sabe te lo pasa.", "Hours, address, menu and how to order, from your page. It always says it’s AI and passes on what it doesn’t know."),

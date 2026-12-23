@@ -6,7 +6,7 @@ const R = ENT.RAIZ, G = 'tapadoUnaSolaLista', T = 'apps/web/lib/compa/tapar.ts',
 // [guardián, archivo, texto, defecto, mensaje que tiene que salir, varias]
 const casos = [
   [G, T, 'tarjetas(enPalabras(base))', 'tarjetas(base)', 'deja pasar una forma de la lista'],
-  [G, T, 'if (DICHO.test(a)) return false;', '', 'tapa de más'],
+  [G, T, 'if (DICHO.test(a) || REFERENCIA.test(a) ||', 'if (', 'tapa de más'],
   [G, 'pruebas/lib/casos-tapado.cjs', "['mi social es uno dos tres cuatro cinco seis siete ocho nueve', 'siete'], ['my social is one two three four five six seven eight nine', 'seven'], ['mi seguro", "['mi seguro", 'la lista se encogió'],
   [G, P, 'where not texto_con_secretos(x)', 'where false', 'ya no pasa la lista entera por la base'],
   [G, P, "&& base(NO) === ''", '', 'acepte lo ya tapado y lo que no se tapa'],

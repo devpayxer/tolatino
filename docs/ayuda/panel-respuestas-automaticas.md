@@ -57,6 +57,7 @@ Mensajes en el equipo. Teléfono y escritorio. Versión: 23 nov 2026. Audiencia:
 | Un cliente te escribe por WhatsApp o SMS a tu número conectado y estás cerrado | Con ese canal encendido en Por dónde, contesta El Compa con tu página (la primera vez se presenta). Nunca usa la cuenta de To'Latino del cliente. |
 | Ese canal está apagado en Por dónde o estás abierto | El Compa no contesta: lo ves y contestas tú, como siempre. |
 | El cliente responde STOP | No le vuelve a escribir por ese número hasta que responda START. |
+| Tu negocio es de Doctores y Medicina | El Compa no lee ni contesta los mensajes de tus pacientes, y tampoco sale «Sugerir respuesta»: contestas tú. No se puede encender. |
 | Eres del equipo sin la parte Mensajes | No ves ni cambias las respuestas automáticas ni Sugerir respuesta. |
 
 ## Preguntas frecuentes
@@ -124,6 +125,7 @@ Mensajes en el equipo. Teléfono y escritorio. Versión: 23 nov 2026. Audiencia:
 | A customer writes to you on WhatsApp or SMS at your connected number and you are closed | With that channel on in Where, El Compa replies with your page (the first time it introduces itself). It never uses the customer's To'Latino account. |
 | That channel is off in Where or you are open | El Compa does not reply: you see it and reply, as always. |
 | The customer replies STOP | It does not write to them again at that number until they reply START. |
+| Your business is in Doctors and Medicine | El Compa does not read or reply to your patients' messages, and «Suggest a reply» does not show either: you reply yourself. It cannot be turned on. |
 | You are on the team without the Messages part | You do not see or change the auto-replies or Suggest a reply. |
 
 ### FAQ

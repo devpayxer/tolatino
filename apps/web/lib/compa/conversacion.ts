@@ -11,7 +11,7 @@ import { contextoNegocio, TEMAS, type ContextoNegocio, type Tema } from "./conte
 import { contextoPanel, seccionPedida } from "./contexto-panel";
 import { contextoVecino, type ContextoVecino, type OpRef } from "./contexto-vecino";
 import { opVecino, razonesDe, type RazonK } from "./hoja";
-import { disponible, hiloApagado } from "./interruptores";
+import { disponible, hiloApagado, sinCompaEnMensajes } from "./interruptores";
 import { ErrorModelo, ESQUEMA_COPILOTO, modelo, motorActivo, type Canal, type Lang, type MensajeModelo, type Motor, type Salida, type TrozoModelo, type Uso } from "./modelo";
 import { borradorCopilotoConReglas, ordenConReferencia, responderAutoConReglas, responderConReglas, responderPanelConReglas, soloReferencia, verboPreguntado, type OpCtx } from "./modelo-reglas";
 import { pasarAPersona, type Motivo } from "./persona";
@@ -655,9 +655,12 @@ export async function debeContestarAuto(negocio: string, hilo: string | null, us
   return d.ok && !tope && !off && r.hoy < lim.compa_auto_dia_negocio && (n.rows[0]?.h ?? 0) < lim.compa_msgs_hora && (n.rows[0]?.d ?? 0) < lim.compa_msgs_dia;
 }
 
+const NO_EN_SALUD: Bi = { es: "En Doctores y Medicina, El Compa no entra en los mensajes con tus pacientes: contestas tú.", en: "In Doctors and Medicine, El Compa stays out of the messages with your patients: you reply yourself." };
 // Exportada para la batería de El Compa (scripts/compa/bateria/servidor.mjs): es el camino de las respuestas automáticas y de «Sugerir respuesta».
 export async function respuestaAuto(q: { userId: string | null }, x: { borrador: boolean; convId: number; ciudad: string; negocio: { id: string; nombre: string }; lang: Lang; ultimo: string;
   historial: MensajeModelo[] | null; ctx: ContextoNegocio; canal?: Canal }): Promise<Auto | { off: true; porque: string }> {
+  // Doctores y Medicina: los mensajes con un consultorio no pasan por El Compa (ni la respuesta ni el borrador). Última puerta, antes de leer nada.
+  if (await sinCompaEnMensajes(x.negocio.id)) return { off: true, porque: "salud" };
   const lang = x.lang, N = x.negocio.nombre;
   const pasar = (l: Bi, porque: string): Auto => (x.borrador ? { texto: LINEAS_AUTO.borradorRevisar[lang], pasar: false, motor: "reglas", fuente: null, porque: `borrador:${porque}` }
     : { texto: l[lang], pasar: true, motor: "reglas", fuente: null, porque });
@@ -887,6 +890,7 @@ export async function probarAuto(q: { userId: string }, x: { negocio: string; te
   if (!b.pro) return { ok: false, msg: { es: "Las respuestas automáticas de El Compa son de Pro.", en: "El Compa auto-replies are a Pro feature." } };
   const ciudad = b.ciudad, negocio = String(x.negocio);
   const d = await disponible({ uso: "auto_reply", canal: "app", ciudad, negocio });
+  if (!d.ok && d.por === "salud") return { ok: false, msg: NO_EN_SALUD };
   if (!d.ok || (await alTope())) return { ok: false, apagado: true, msg: { es: "El Compa no está contestando ahora. Mientras tanto, tus clientes reciben tu respuesta de siempre.", en: "El Compa is not replying right now. Meanwhile, your clients get your usual reply." } };
   const t = tapar(crudo), lang = idiomaDe(t.texto, x.lang), lim = await valores("compa_msgs_hora", "compa_msgs_dia", "compa_turnos_max");
   type Conv = { id: number; number: string; turns: number };
@@ -934,7 +938,8 @@ export async function borradorNegocio(q: { userId: string }, x: { negocio: strin
   if (!b || !b.hilo) return { ok: false, msg: { es: "No encontramos esa conversación.", en: "We could not find that conversation." } };
   if (!b.pro) return { ok: false, msg: { es: "Sugerir respuesta con El Compa es de Pro.", en: "Suggest a reply with El Compa is a Pro feature." } };
   const ciudad = b.ciudad, NO_DISP: Bi = { es: "El Compa no está disponible ahora. Escribe tu respuesta.", en: "El Compa is not available right now. Write your reply." };
-  const d = await disponible({ uso: "owner", canal: "app", ciudad, negocio });
+  const d = await disponible({ uso: "owner", canal: "app", ciudad, negocio, mensajes: true });
+  if (!d.ok && d.por === "salud") return { ok: false, msg: NO_EN_SALUD };
   if (!d.ok || (await alTope())) return { ok: false, msg: NO_DISP };
   const M = (await qAcceso<{ sender: string; body: string }>({ negocio },
     `select sender, case when body = '' and media_id is not null then '[foto]' else body end as body from (select * from chat_messages where thread_id = $1 and hidden_at is null and sender in ('user', 'business', 'auto') order by id desc limit 10) x order by id`, [b.hilo])).rows;

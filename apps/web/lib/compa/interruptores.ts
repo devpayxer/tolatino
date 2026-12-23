@@ -23,9 +23,19 @@ export const flagUso = (u: Uso) => `compa.use.${u}`;
 export const flagCanal = (c: Canal) => `compa.channel.${c === "web" ? "app" : c}`;
 export const candadoProduccion = () => ENTORNO === "produccion" && process.env.TOLATINO_COMPA !== "encendido";
 
-export type Disponible = { ok: true } | { ok: false; por: "produccion" | "nivel" | "canal" | "ciudad" | "negocio" };
-export async function disponible(x: { uso: Uso; canal: Canal; ciudad: string | null; negocio?: string | null }): Promise<Disponible> {
+/* 23 dic · Las categorías donde El Compa NO entra en los mensajes entre el negocio y su cliente: Doctores y Medicina. Ni contesta solo ni redacta un
+   borrador, así que lo que un paciente le escribe a su consultorio no va al proveedor de IA. No es un interruptor: nadie lo enciende, ni el negocio
+   ni el equipo. El asistente del panel (que no lee esos mensajes) sigue. Guardián compaFueraDeSalud. */
+export const SIN_COMPA_EN_MENSAJES = ["NEG-SALUD"];
+export async function sinCompaEnMensajes(negocio: string): Promise<boolean> {
+  return !!(await db().query(`select 1 from businesses where id = $1 and category_id = any ($2::text[])`, [String(negocio ?? ""), SIN_COMPA_EN_MENSAJES])).rowCount;
+}
+
+export type Disponible = { ok: true } | { ok: false; por: "produccion" | "nivel" | "canal" | "ciudad" | "negocio" | "salud" };
+/* `mensajes`: lo que se pide lee los mensajes del negocio con su cliente (el borrador de «Sugerir respuesta»); auto_reply siempre los lee. */
+export async function disponible(x: { uso: Uso; canal: Canal; ciudad: string | null; negocio?: string | null; mensajes?: boolean }): Promise<Disponible> {
   if (candadoProduccion()) return { ok: false, por: "produccion" };
+  if ((x.uso === "auto_reply" || x.mensajes) && x.negocio && (await sinCompaEnMensajes(x.negocio))) return { ok: false, por: "salud" };
   const r = (await db().query<{ nivel: boolean | null; canal: boolean | null; ciudad: boolean; negocio: boolean }>(
     `select (select enabled from feature_flags where key = $1) as nivel, (select enabled from feature_flags where key = $2) as canal,
             exists (select 1 from compa_pauses where scope = 'city' and city_id = $3 and lifted_at is null and (use is null or use = $5)) as ciudad,
