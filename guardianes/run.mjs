@@ -9804,7 +9804,7 @@ const guardianes = {
       const r = sinComent(f);
       if (!/export const dynamic = "force-dynamic";/.test(r)) falla(G, f, 0, "las rutas de la tubería no se guardan en caché");
       if (/export async function (GET|HEAD|DELETE|PATCH|OPTIONS)\b/.test(r)) falla(G, f, 0, "la tubería solo recibe POST o PUT");
-      for (const m of r.matchAll(/export async function (POST|PUT)\(req: Request\) \{\n([^\n]*)\n([^\n]*)/g)) if (!/^\s*const a = await autenticar\(req, "(llaves|build|archivo)"\);$/.test(m[2]) || !/if \(!a\.ok\) return/.test(m[3])) falla(G, f, 0, `${m[1]}: lo primero es autenticar() y, si no, fuera`);
+      for (const m of r.matchAll(/export async function (POST|PUT)\(req: Request\) \{\n([^\n]*)\n([^\n]*)/g)) if (!/^\s*const a = await autenticar\(req, "(llaves|build|archivo|llave)"\);$/.test(m[2]) || !/if \(!a\.ok\) return/.test(m[3])) falla(G, f, 0, `${m[1]}: lo primero es autenticar() y, si no, fuera`);
       if (!/export async function (POST|PUT)\(req: Request\) \{\n\s*const a = await autenticar/.test(r)) falla(G, f, 0, "toda ruta de la tubería autentica primero");
     }
     for (const f of codigo) {

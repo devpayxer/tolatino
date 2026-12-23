@@ -4507,7 +4507,6 @@
   {"id":"ADM-INTEGRACIONES.e2-3018f6dbe37a","es":"RETIRADAS · 180 DÍAS","en":"WITHDRAWN · 180 DAYS","max_len":40,"locked":false,"n":2,"donde":["app/admin/Integraciones.tsx","app/admin/IntegracionesProveedores.tsx"]},
   {"id":"ADM-INTEGRACIONES.e2-37eed3afd62e","es":"lectura","en":"read","max_len":40,"locked":false,"n":1,"donde":["app/admin/Integraciones.tsx"]},
   {"id":"ADM-INTEGRACIONES.e2-3836065447c5","es":"Reemplazar","en":"Replace","max_len":40,"locked":false,"n":3,"donde":["app/admin/Integraciones.tsx","app/admin/IntegracionesWallet.tsx","app/repartidor/alta-bloques.ts"]},
-  {"id":"ADM-INTEGRACIONES.e2-3ba35cb05d87","es":"ALIAS DE LA LLAVE","en":"KEY ALIAS","max_len":40,"locked":false,"n":1,"donde":["app/admin/Integraciones.tsx"]},
   {"id":"ADM-INTEGRACIONES.e2-3d616b7e465d","es":"Otro repositorio","en":"Other repository","max_len":40,"locked":false,"n":1,"donde":["app/admin/Integraciones.tsx"]},
   {"id":"ADM-INTEGRACIONES.e2-418969cee8f2","es":"Elige el archivo.","en":"Choose the file.","max_len":40,"locked":false,"n":1,"donde":["app/admin/Integraciones.tsx"]},
   {"id":"ADM-INTEGRACIONES.e2-4256a9de405a","es":"Sin conexión.","en":"No connection.","max_len":40,"locked":false,"n":11,"donde":["app/admin/Contenido.tsx","app/admin/Integraciones.tsx","app/admin/IntegracionesProveedores.tsx","app/admin/IntegracionesWallet.tsx"]},
