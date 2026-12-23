@@ -72,3 +72,8 @@ export async function partesAlAceptar(c: PoolClient, miembro: string): Promise<s
 export async function partesDelEquipo(negocio: string): Promise<Map<string, { partes: string[]; dicho: boolean; fuera: boolean }>> {
   return new Map((await db().query<{ id: string; partes: string[]; dicho: boolean; fuera: boolean }>(`select id::text, panel_access as partes, panel_said_at is not null as dicho, panel_off_at is not null as fuera from business_members where business_id = $1 and status <> 'removed'`, [negocio])).rows.map((x) => [x.id, x]));
 }
+
+/* ¿Esta cuenta ya es de ese equipo, aunque To'Latino le tenga quitado el panel? (Al aceptar a quien pide unirse: no entra dos veces.) */
+export async function yaEsDelEquipo(c: PoolClient, negocio: string, persona: string): Promise<boolean> {
+  return !!(await c.query(`select 1 from business_members where business_id = $1 and user_id = $2::uuid and status = 'active'`, [negocio, persona])).rowCount;
+}

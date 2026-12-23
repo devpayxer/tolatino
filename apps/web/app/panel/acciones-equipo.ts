@@ -5,7 +5,8 @@ import { mismoOrigen, normalizarTelefono } from "@/lib/cuenta";
 import { db, tx } from "@/lib/db";
 import { accesoPanel, type Acceso } from "@/lib/panel";
 import { dichas } from "@/lib/equipo-partes";
-import { partesPedidas, ponerPartes, puedeInvitar, puedeTocar, type Veredicto } from "@/lib/equipo-permisos";
+import { dosIdiomas } from "@/lib/dos-idiomas";
+import { partesPedidas, ponerPartes, puedeInvitar, puedeTocar, yaEsDelEquipo, type Veredicto } from "@/lib/equipo-permisos";
 import { semanaValida } from "@/lib/panel-reglas";
 import { recalcularFiltrosSP } from "@/lib/salud-pro";
 
@@ -125,7 +126,7 @@ export async function equipoResponder(id: string, mid: string, aceptar: boolean)
   if (!m || m.status !== "requested") return no("Esa solicitud ya no está.", "That request is gone.");
   const r = await cambio(async (c) => {
     const hoy = exige(await puedeTocar(c, a, m.id, undefined, ["requested"]));
-    if (aceptar && hoy.user_id && (await c.query(`select 1 from business_members where business_id = $1 and user_id = $2::uuid and status = 'active'`, [a.negocio.id, hoy.user_id])).rowCount) throw new NoToca({ es: "Esa persona ya está en tu equipo.", en: "That person is already on your team." });
+    if (aceptar && hoy.user_id && (await yaEsDelEquipo(c, a.negocio.id, hoy.user_id))) throw new NoToca({ es: "Esa persona ya está en tu equipo.", en: "That person is already on your team." });
     if (aceptar) await c.query(`update business_members set status = 'active', show_on_page = true, same_as_business_hours = true, accepted_at = now(), updated_at = now() where id = $1`, [m.id]);
     else await c.query(`update business_members set status = 'removed', removed_reason = 'declined', removed_at = now(), updated_at = now() where id = $1`, [m.id]);
     await auditar(c, a, aceptar ? "panel.equipo_aceptar" : "panel.equipo_no_aceptar", m.id, null);
@@ -164,7 +165,7 @@ export async function equipoPermisos(id: string, mid: string, pedidas: string[])
     await auditar(c, a, "panel.equipo_permisos", m.id, { antes, partes });
     avisa = !igual && m.status === "active" && !!m.user_id && !m.fuera; // a quien To’Latino le quitó el acceso no se le dice que ya puede abrir
   });
-  if (r.ok && avisa) await (await import("@/lib/equipo-invitacion")).avisarPersonaEquipo(mid, partes.length ? "equipo_permisos" : "equipo_sin_panel", { partes: { es: dichas(partes, true), en: dichas(partes, false) } });
+  if (r.ok && avisa) await (await import("@/lib/equipo-invitacion")).avisarPersonaEquipo(mid, partes.length ? "equipo_permisos" : "equipo_sin_panel", { partes: { es: dichas(partes, (x, y) => dosIdiomas(true, x, y)), en: dichas(partes, (x, y) => dosIdiomas(false, x, y)) } });
   return r;
 }
 
@@ -231,6 +232,6 @@ export async function equipoGuardar(id: string, mid: string, x: {
     }
     await recalcularFiltrosSP(c, a.negocio.id); // sus idiomas cuentan para «El médico habla español»
     await auditar(c, a, "panel.equipo_guardar", m.id, { role, y, sp, same });
-  }); } catch (e) { if (e instanceof NoToca) return { ok: false, mensaje: e.mensaje }; if (e instanceof FotoNoAdjunta) return no("Esa foto no existe.", "That photo doesn’t exist."); throw e; }
+  }); } catch (e) { if (e instanceof FotoNoAdjunta) return no("Esa foto no existe.", "That photo doesn’t exist."); if (e instanceof NoToca) return { ok: false, mensaje: e.mensaje }; throw e; }
   return { ok: true };
 }
