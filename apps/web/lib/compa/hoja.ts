@@ -32,10 +32,11 @@ const BASE: Record<string, string> = { appointment: "/cita", table: "/reserva", 
 const AYUDA: Record<string, string> = { order: "/pedido", market_order: "/mercado", hold: "/apartado", party: "/fiesta", trip: "/viaje", night: "/noche", enrollment: "/insc",
   visit: "/vis", tickets: "/eventos/orden", private_event: "/privado", appointment: "/cita" };
 const NOMBRE: Record<string, [string, string, boolean]> = {   // es, en, femenino
-  order: ["Pedido", "Order", false], market_order: ["Pedido del mercado", "Market order", false], hold: ["Apartado", "Layaway", false], appointment: ["Cita", "Appointment", true],
+  order: ["Pedido", "Order", false], market_order: ["Pedido del mercado", "Market order", false], hold: ["Apartado", "Hold", false], appointment: ["Cita", "Appointment", true],
   table: ["Reservación", "Reservation", true], visit: ["Visita", "Visit", true], party: ["Fiesta", "Party", true], trip: ["Viaje", "Trip", false], night: ["Noche", "Night out", true],
   enrollment: ["Inscripción", "Enrollment", true], rental: ["Renta", "Rental", true], tickets: ["Orden de boletos", "Ticket order", true], private_event: ["Evento privado", "Private event", false],
 };
+const EN_PLAN: [string, string, boolean] = ["Plan de pagos", "Layaway", false]; // TIE-0 · un apartado normal es «Hold»; solo el que va en plan es «Layaway»
 /* Solicitudes que El Compa puede PREPARAR para cancelar (las de acciones.ts CANCELABLES): pendientes, sin cobro. */
 const CANCELABLES = new Set(["appointment", "table"]);
 const VIVO = new Set(["pending", "change_proposed", "confirmed"]);
@@ -59,14 +60,15 @@ const fecha = (iso: string, tz: string, es: boolean) => {
   return `${dia} · ${h}`;
 };
 
-type Fila = { id: string; number: string; kind: string; status: string; detail: string | null; pago: string | null; negocio: string; nid: string; ciudad: string; at: string; tz: string; ayuda: boolean; vigentes: number | null; momento: OpHoja["momento"] };
+type Fila = { id: string; number: string; kind: string; status: string; detail: string | null; pago: string | null; negocio: string; nid: string; ciudad: string; at: string; tz: string; ayuda: boolean; vigentes: number | null; momento: OpHoja["momento"]; enPlan: boolean };
 /* Las operaciones que El Compa puede tocar con esta persona: suyas y no sensibles. `extra` = más condiciones sobre «o». */
 const SQL_OPS = (extra: string) => `
   select o.id::text, o.number, o.kind, o.status, o.status_detail as detail, o.pay_status as pago, b.name as negocio, b.id as nid, o.city_id as ciudad,
          to_char(coalesce(o.scheduled_at, o.sent_at) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, coalesce(ci.timezone, 'America/New_York') as tz,
          exists (select 1 from help_requests h where h.operation_id = o.id) as ayuda,
          case when o.kind = 'tickets' then (select count(*)::int from tickets t where t.operation_id = o.id and t.status = 'valid') end as vigentes,
-         case when ${CITA_A_MEDIAS} then 'media' when ${PUEDE_NO_ATENDIDA} then 'noatendio' end as momento
+         case when ${CITA_A_MEDIAS} then 'media' when ${PUEDE_NO_ATENDIDA} then 'noatendio' end as momento,
+         o.kind = 'hold' and exists (select 1 from layaway_plans lp where lp.operation_id = o.id) as "enPlan"
     from operations o join businesses b on b.id = o.business_id left join cities ci on ci.id = o.city_id
    where o.user_id = $1 and o.kind <> 'plan' and o.kind <> 'quote'
      and not (o.kind = 'appointment' and (coalesce(o.details->>'rubro', '') in ('salud', 'pro') or b.category_id in ('NEG-SALUD', 'NEG-PRO')))
@@ -75,7 +77,7 @@ const SQL_OPS = (extra: string) => `
      ${extra}`;
 
 function vista(x: Fila): OpHoja {
-  const n = NOMBRE[x.kind] ?? ["Operación", "Operation", true], num = /^\d/.test(x.number) ? `#${x.number}` : x.number;
+  const n = (x.enPlan ? EN_PLAN : NOMBRE[x.kind]) ?? ["Operación", "Operation", true], num = /^\d/.test(x.number) ? `#${x.number}` : x.number;
   // Boletos: la orden queda «confirmed» para siempre; lo que vale es si le quedan boletos vigentes (un evento cancelado los anula).
   const sinBoletos = x.kind === "tickets" && !x.vigentes;
   const vivo = VIVO.has(x.status) && !sinBoletos;

@@ -79,6 +79,10 @@ const LAT = 41.9, LNG = -76.9, MI = 0.01449;
     const PLc = cargarApp('apps/web/lib/planes.ts', { ...base, 'apps/web/lib/db.ts': { ...D, tx: async (f) => { await q(`update items set svc_attrs = '{"fr":"semana"}' where id = $1::bigint`, [plan.sinDecir]); return tx(f); } } });
     const rc = await PLc.empezarPlan(yo, { negocio: lp, svc: plan.sinDecir, fecha, pm: PM, clave: id() }, 'pruebas'); ok(!rc.ok && J(await cuantos()) === J(a0), 'si cambia mientras se contrata, tampoco', rc);
 
+    // H-7 (0840) · quita la casa en otra pestaña justo antes de que nazca el plan.
+    const PLq = cargarApp('apps/web/lib/planes.ts', { ...base, 'apps/web/lib/db.ts': { ...D, tx: (f) => tx((c) => f({ ...c, query: async (t, p) => { if (/insert into plan_subscriptions/.test(String(t))) await c.query(`update user_homes set removed_at = now(), is_default = false where id = $1`, [casa]); return c.query(t, p); } })) } });
+    const av0 = avisados.length, rq = await PLq.empezarPlan(yo, { negocio: lp, svc: plan.mes, fecha, pm: PM, clave: id() }, 'pruebas'); ok(!rq.ok && rq.msg.es === 'Esa casa ya no está. Elige otra.' && J(await cuantos()) === J(a0) && avisados.length === av0, 'si quita la casa mientras contrata, se lo dice, y no queda ni plan, ni visita, ni aviso', rq);
+
     const rm = await contrata(plan.mes, fecha); ok(rm.ok, 'el de cada mes se contrata', rm);
     const sub = () => v1(`select s.status as st, s.next_visit_on::text as visita, s.next_charge_on::text as cobro, s.price_cents as cents, o.status as op, (select count(*)::int from operations v where v.kind = 'appointment' and v.details->>'plan' = o.number) as visitas from plan_subscriptions s join operations o on o.id = s.operation_id where o.number = $1`, [rm.numero]);
     const s0 = await sub(); await q(`update items set svc_attrs = '{"fr":"semana"}' where id = $1::bigint`, [plan.mes]);

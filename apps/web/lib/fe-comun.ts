@@ -3,7 +3,7 @@
    misa · culto → «Horarios y ayuda» (MISA EN ESPAÑOL / TUS CULTOS DE LA SEMANA); ayuda → «La ayuda de hoy»; fun → «Precios y
    repatriación»; grupo, sacramentos, consejería y oración usan los horarios como el culto; tienda va por contacto (§6 #19).
    Iglesias no cobra nada en la app: el donativo es sugerido y la funeraria dice el total por escrito (§3, §6 #1). */
-import { horaInsc, type Bi } from "./inscripciones-comun";
+import { fechaCorta, horaInsc, type Bi } from "./inscripciones-comun";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { tipoDe } from "./tipo-negocio-comun";
 
@@ -40,7 +40,7 @@ export const HELP = (es: unknown): [string, string][] => { const E2 = (a: string
 
 /* Líneas fijas (§1c, verbatim; nunca se suavizan). */
 export const LINEA_FE: Bi = { es: "La ayuda de la iglesia es gratis; nunca se cobra por despensa, ropa ni oración.", en: "Church help is free; food, clothing and prayer are never charged." };
-export const LINEA_FUN: Bi = { es: "El precio es el total por escrito antes de firmar: nada se agrega después.", en: "The price is the written total before you sign: nothing is added later." };
+export const LINEA_FUN: Bi = { es: "El precio total va por escrito antes de firmar, con todo lo que va aparte.", en: "The total price is in writing before you sign, including anything extra." };
 export const LINEA_TIENDA: Bi = { es: "El precio de aquí es el de la caja.", en: "The price here is the price at the register." };
 export const LINEA_AYUDA: Bi = { es: "La ayuda aquí es gratis; nunca se cobra por comida, ropa ni oración.", en: "Help here is free; food, clothing and prayer are never charged." };
 /* LINE (kind L40–41): «otra» = mezquita o sinagoga. */
@@ -53,7 +53,7 @@ export const DONATIVO: Bi = { es: "Donativo sugerido · si no puedes, no se cobr
 /* REGLAS · NO SE APAGAN (L488 y L501). */
 export const REGLAS_FE: [Bi, Bi][] = [[{ es: "La ayuda es gratis", en: "Help is free" }, { es: "El donativo siempre es sugerido; si no puedes, no se cobra.", en: "Donations are always suggested; if you cannot, there is no charge." }],
   [{ es: "Nadie pregunta tu estatus", en: "Nobody asks your status" }, { es: "Ni para la despensa ni para los sacramentos.", en: "Not for the pantry nor for sacraments." }]];
-export const REGLAS_FUN: [Bi, Bi][] = [[{ es: "El precio es el total", en: "The price is the total" }, { es: "Por escrito antes de firmar; nada se agrega después.", en: "In writing before signing; nothing is added later." }],
+export const REGLAS_FUN: [Bi, Bi][] = [[{ es: "El precio es el total", en: "The price is the total" }, { es: "Por escrito antes de firmar, con todo lo que va aparte.", en: "In writing before signing, including anything extra." }],
   [{ es: "Sin presión", en: "No pressure" }, { es: "La familia decide con calma; no se cobra por preguntar.", en: "The family decides calmly; asking is free." }]];
 
 /* Formas de un servicio de Iglesias (neg-fe-listing.js fe; §4ia): gratis · donativo sugerido · precio total (solo funeraria) ·
@@ -69,10 +69,109 @@ export const largoFe = (dow: number, min: number, es: boolean) => `${DIA_FE(es)[
 export const LANG_FE: Record<"es" | "en" | "bil" | "otro", Bi> = { es: { es: "Español", en: "Spanish" }, bil: { es: "Español e inglés", en: "Spanish and English" }, en: { es: "Inglés", en: "English" }, otro: { es: "Otro idioma", en: "Other language" } };
 export const QUE_FE: Record<"misa" | "culto" | "grupo" | "oracion", Bi> = { misa: { es: "Misa", en: "Mass" }, culto: { es: "Culto o servicio", en: "Service" }, grupo: { es: "Grupo", en: "Group" }, oracion: { es: "Oración", en: "Prayer" } };
 
-export type HorarioFe = { id: string; dow: number; min: number; label: Bi; lang: "es" | "en" | "bil" | "otro"; kind: "misa" | "culto" | "grupo" | "oracion" };
+export type HorarioFe = { id: string; dow: number; min: number; fin: number | null; label: Bi; lang: "es" | "en" | "bil" | "otro"; kind: "misa" | "culto" | "grupo" | "oracion" };
+/* Ig-4 · Lo de una fecha (Semana Santa, Navidad): se suma a lo de siempre, lo reemplaza («solo») o dice que ese día no hay («sin»). */
+export type ModoFechaFe = "suma" | "solo" | "sin";
+export type FechaFe = { id: string; ymd: string; modo: ModoFechaFe; min: number | null; fin: number | null; label: Bi; lang: HorarioFe["lang"]; kind: HorarioFe["kind"] };
+export const MODO_FE: Record<ModoFechaFe, Bi> = { suma: { es: "Además de lo de siempre", en: "On top of the usual" }, solo: { es: "Solo esto ese día", en: "Only this that day" }, sin: { es: "Ese día no hay", en: "None that day" } };
+/* Cuándo se da la ayuda (despensa, ropa). Sin filas, un lugar de solo ayuda usa su horario de siempre. */
+export type AyudaHorFe = { id: string; que: "despensa" | "ropa"; dow: number; min: number; fin: number };
+/* La ayuda de hoy, por el día (no por la hora): «pregunta» = el lugar no ha dicho su horario. */
+export type AyudaDiaFe = { hoy: [number, number][]; proxima: { ymd: string; dias: number; min: number; fin: number } | null; pregunta: boolean };
+export type ServicioFe = { ymd: string; dias: number; dow: number; min: number; fin: number | null; label: Bi; lang: HorarioFe["lang"]; kind: HorarioFe["kind"]; especial: boolean };
+export const masDias = (ymd: string, n: number) => { const d = new Date(`${ymd}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+export const DIAS_FECHAS_FE = 60; // hasta dónde se miran los próximos servicios
+/* Los próximos servicios ya resueltos por fecha: lo de la semana, menos los días que no hay, más lo de cada fecha. `ahora` = minuto de la ciudad (lo de
+   hoy que ya empezó no sale). `cerradoHasta` = el lugar está cerrado temporalmente; `sinCulto` = vacaciones o fuera de temporada. */
+export function serviciosPorFecha(H: HorarioFe[], F: FechaFe[], hoy: string, ahora: number, cerradoHasta: string | null = null, dias = DIAS_FECHAS_FE, sinCulto: string[] = []): ServicioFe[] {
+  const out: ServicioFe[] = [], dow0 = new Date(`${hoy}T12:00:00Z`).getUTCDay();
+  for (let i = 0; i <= dias; i++) {
+    const ymd = masDias(hoy, i), dow = (dow0 + i) % 7, E = F.filter((x) => x.ymd === ymd), dia: ServicioFe[] = [];
+    if ((cerradoHasta && ymd <= cerradoHasta) || sinCulto.includes(ymd)) continue;
+    if (!E.some((x) => x.modo !== "suma")) for (const x of H) if (x.dow === dow) dia.push({ ymd, dias: i, dow, min: x.min, fin: x.fin, label: x.label, lang: x.lang, kind: x.kind, especial: false });
+    if (!E.some((x) => x.modo === "sin")) for (const x of E) if (x.min !== null) dia.push({ ymd, dias: i, dow, min: x.min, fin: x.fin, label: x.label, lang: x.lang, kind: x.kind, especial: true });
+    out.push(...dia.filter((x) => i > 0 || x.min > ahora).sort((a, b) => a.min - b.min));
+  }
+  return out;
+}
+/* Las fechas grandes del año (cristianas), para ponerlas con un toque: [clave, nombre, fecha que viene]. La Pascua, por el cómputo gregoriano. */
+export function pascua(a: number) {
+  const g = a % 19, c = Math.floor(a / 100), h = (c - Math.floor(c / 4) - Math.floor((8 * c + 13) / 25) + 19 * g + 15) % 30;
+  const i = h - Math.floor(h / 28) * (1 - Math.floor(29 / (h + 1)) * Math.floor((21 - g) / 11)), j = (a + Math.floor(a / 4) + i + 2 - c + Math.floor(c / 4)) % 7, l = i - j;
+  const m = 3 + Math.floor((l + 40) / 44), d = l + 28 - 31 * Math.floor(m / 4);
+  return `${a}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+}
+export function fechasGrandes(hoy: string): { ymd: string; n: Bi }[] {
+  const L = [0, 1].flatMap((k) => { const a = Number(hoy.slice(0, 4)) + k, P = pascua(a); return [
+    { ymd: `${a}-01-01`, n: { es: "Año Nuevo", en: "New Year" } }, { ymd: masDias(P, -46), n: { es: "Miércoles de Ceniza", en: "Ash Wednesday" } }, { ymd: masDias(P, -7), n: { es: "Domingo de Ramos", en: "Palm Sunday" } },
+    { ymd: masDias(P, -3), n: { es: "Jueves Santo", en: "Holy Thursday" } }, { ymd: masDias(P, -2), n: { es: "Viernes Santo", en: "Good Friday" } }, { ymd: P, n: { es: "Pascua", en: "Easter" } },
+    { ymd: `${a}-12-12`, n: { es: "Virgen de Guadalupe", en: "Our Lady of Guadalupe" } }, { ymd: `${a}-12-24`, n: { es: "Nochebuena", en: "Christmas Eve" } }, { ymd: `${a}-12-25`, n: { es: "Navidad", en: "Christmas" } }]; });
+  return L.filter((x) => x.ymd >= hoy && x.ymd <= masDias(hoy, 365)).sort((a, b) => a.ymd.localeCompare(b.ymd)).slice(0, 9);
+}
+
+/* Ig-1 · LO QUE LA GENTE PREGUNTA. La página contesta SOLO lo que el lugar contestó aquí; lo demás dice «Pregúntales» (guardián respuestaSoloSiContesto).
+   Cada opción trae la frase exacta que sale en la página. */
+export type PregFe = "papeles" | "freq" | "miembro" | "registro" | "charla" | "ninos" | "estatus" | "privado" | "visitas" | "voluntarios";
+export type RespFe = Partial<Record<PregFe, string>>;
+export const PREGUNTAS_FE: { k: PregFe; de: KindFe[]; despensa?: true; q: Bi; op: { v: string; l: Bi; a: Bi }[] }[] = [
+  { k: "papeles", de: ["ayuda"], despensa: true, q: { es: "¿Piden papeles para la ayuda?", en: "Do you ask for papers for the help?" }, op: [
+    { v: "no", l: { es: "No pedimos", en: "We don’t ask" }, a: { es: "No piden papeles ni seguro social.", en: "They don’t ask for papers or SSN." } },
+    { v: "id", l: { es: "Una identificación", en: "An ID" }, a: { es: "Piden una identificación.", en: "They ask for an ID." } }] },
+  { k: "freq", de: ["ayuda"], despensa: true, q: { es: "¿Cada cuánto puede venir una familia?", en: "How often can a family come?" }, op: FREQ.map((f) => ({ v: f[0], l: { es: f[1], en: f[2] }, a: { es: f[3], en: f[4] } })) },
+  { k: "miembro", de: ["misa", "culto", "grupo", "consejo", "ayuda"], q: { es: "¿Hay que ser miembro?", en: "Do people have to be members?" }, op: [
+    { v: "no", l: { es: "No hace falta", en: "Not needed" }, a: { es: "No. Puedes venir sin ser miembro.", en: "No. You can come without being a member." } },
+    { v: "si", l: { es: "Sí", en: "Yes" }, a: { es: "Sí, es para miembros. Pregúntales cómo serlo.", en: "Yes, it is for members. Ask them how to become one." } }] },
+  { k: "registro", de: ["misa"], q: { es: "¿Hay que estar registrado para bautizos y bodas?", en: "Must people be registered for baptisms and weddings?" }, op: [
+    { v: "no", l: { es: "No", en: "No" }, a: { es: "No, tampoco para bautizos y bodas.", en: "No, not for baptisms and weddings either." } },
+    { v: "si", l: { es: "Sí", en: "Yes" }, a: { es: "Para bautizos y bodas piden que te registres en la parroquia.", en: "For baptisms and weddings they ask you to register at the parish." } }] },
+  { k: "charla", de: ["misa", "sacr"], q: { es: "¿Hay charla antes del bautizo?", en: "Is there a talk before baptism?" }, op: [
+    { v: "si", l: { es: "Sí", en: "Yes" }, a: { es: "Padres y padrinos van a una charla antes.", en: "Parents and godparents attend a talk first." } },
+    { v: "no", l: { es: "No", en: "No" }, a: { es: "No piden una charla antes.", en: "No talk is required first." } }] },
+  { k: "ninos", de: ["misa", "culto", "grupo"], q: { es: "¿Hay algo para los niños durante el servicio?", en: "Is there something for kids during the service?" }, op: [
+    { v: "si", l: { es: "Sí", en: "Yes" }, a: { es: "Sí, durante el servicio hay algo para los niños.", en: "Yes, there is something for kids during the service." } },
+    { v: "no", l: { es: "No", en: "No" }, a: { es: "No; los niños se quedan con su familia.", en: "No; kids stay with their family." } }] },
+  { k: "estatus", de: ["misa", "culto", "grupo", "sacr", "consejo", "oracion", "ayuda"], q: { es: "¿Quieres que tu página diga que no preguntan el estatus?", en: "Should your page say you don’t ask about status?" }, op: [
+    { v: "no", l: { es: "Sí, que lo diga", en: "Yes, say it" }, a: { es: "Aquí nadie pregunta tu estatus migratorio.", en: "Nobody here asks about your immigration status." } }] },
+  { k: "privado", de: ["consejo"], q: { es: "¿Lo que se habla es privado?", en: "Is what people say private?" }, op: [
+    { v: "si", l: { es: "Sí", en: "Yes" }, a: { es: "Sí. La excepción: si alguien corre peligro o hay abuso de un menor, pueden tener que avisar.", en: "Yes. The exception: if someone is in danger or a child is being abused, they may have to report it." } },
+    { v: "no", l: { es: "No del todo", en: "Not entirely" }, a: { es: "No del todo. Pregúntales con quién lo comparten antes de contar algo.", en: "Not entirely. Ask who they share it with before telling them something." } }] },
+  { k: "visitas", de: ["oracion"], q: { es: "¿Visitan el hospital o la cárcel?", en: "Do you visit hospitals or jail?" }, op: [
+    { v: "si", l: { es: "Sí", en: "Yes" }, a: { es: "Sí. Pídelo con tiempo y ponte de acuerdo con ellos.", en: "Yes. Ask ahead and arrange it with them." } },
+    { v: "no", l: { es: "No", en: "No" }, a: { es: "No hacen visitas.", en: "They don’t do visits." } }] },
+  { k: "voluntarios", de: ["ayuda"], q: { es: "¿Reciben voluntarios?", en: "Do you take volunteers?" }, op: [
+    { v: "si", l: { es: "Sí", en: "Yes" }, a: { es: "Sí. Llámales o escríbeles para ayudar.", en: "Yes. Call or message them to help." } },
+    { v: "no", l: { es: "Ahora no", en: "Not now" }, a: { es: "Ahora no.", en: "Not right now." } }] },
+];
+const daDespensa = (h: { kind: KindFe; help: HelpFe[] }) => h.kind === "ayuda" || (conHorarios(h.kind) && h.help.includes("despensa"));
+export const llevaDespensa = daDespensa;
+/* Las preguntas que le tocan a un lugar (una iglesia con despensa contesta también las de la ayuda). */
+export const preguntasDe = (h: { kind: KindFe; help: HelpFe[] }) => PREGUNTAS_FE.filter((p) => p.de.includes(h.kind) || (p.despensa && daDespensa(h)));
+/* La frase que sale en la página; null = el lugar no lo contestó. */
+export function respuestaFe(r: RespFe, k: PregFe, es: boolean): string | null {
+  const o = PREGUNTAS_FE.find((p) => p.k === k)?.op.find((x) => x.v === r[k]);
+  return o ? (es ? o.a.es : o.a.en) : null;
+}
+
+/* Ig-4 · El enlace a la transmisión: solo sitios de video, por https y nunca una página para dar dinero (GV 1). Devuelve la dirección limpia o null. */
+const SITIOS_VIDEO = ["youtube.com", "youtu.be", "facebook.com", "fb.watch", "fb.com", "instagram.com", "twitch.tv", "tiktok.com", "vimeo.com"];
+const PARA_DAR = /donat(e|ion|ivo)|donar|donac|ofrend|diezm|tith|(^|[^a-z])giv(e|ing)([^a-z]|$)|fundrais|recauda|offering|\/(redirect|l\.php|flx\/warn|link\/v2)/i;
+export function enlaceTransmision(v: unknown): string | null {
+  const t = typeof v === "string" ? v.trim() : "";
+  if (!t || t.length > 300) return null;
+  let u: URL;
+  try { u = new URL(/^https?:\/\//i.test(t) ? t : `https://${t}`); } catch { return null; }
+  const host = u.hostname.toLowerCase().replace(/^(www|m)\./, "");
+  if (u.username || u.password || u.port || !SITIOS_VIDEO.includes(host)) return null;
+  if ([...u.searchParams.values()].some((x) => /^\s*(https?:|\/\/)/i.test(x))) return null; // una dirección dentro de otra: redirige fuera del sitio de video
+  u.protocol = "https:";
+  let claro = u.href; try { claro = decodeURIComponent(u.href); } catch { return null; }
+  return PARA_DAR.test(claro) || u.href.length > 300 ? null : u.href;
+}
+
 export type HerrFe = {
   kind: KindFe; forzado: boolean; subs: string[]; horarios: HorarioFe[];
-  bil: boolean; help: HelpFe[]; sinid: boolean; freq: FreqFe; agotado: boolean; catequesis: boolean; hayCurso: boolean;
+  bil: boolean; help: HelpFe[]; sinid: boolean; agotado: boolean; catequesis: boolean; hayCurso: boolean;
+  resp: RespFe; fechas: FechaFe[]; ayudaHor: AyudaHorFe[]; ayudaViva: AyudaHorFe[]; sinCulto: string[]; ayudaDia: AyudaDiaFe | null; confirmado: string | null; transmision: string | null; cerradoHasta: string | null; ahora: number;
   h24: boolean; plan: boolean; rep: RepFe; repatria: boolean; totales: { id: string; name: Bi; cents: number }[]; hoy: string;
 };
 
@@ -91,12 +190,42 @@ export function etaHorarios(H: HorarioFe[], es: boolean) {
   return G.slice(0, 2).map((g) => `${g.l}: ${lst(g.d.slice(0, 3), es ? "y" : "and")}`).join(" · ");
 }
 const usd = (c: number) => `$${Math.round(c / 100).toLocaleString("en-US")}`;
+/* Un día: «jueves 9 AM» y sus horas «de 9 AM a 12 PM». */
+export const rangoFe = (min: number, fin: number, es: boolean) => fin - min >= 1440 ? (es ? "todo el día" : "all day") : (es ? `de ${horaFe(min)} a ${horaFe(fin % 1440)}` : `${horaFe(min)} to ${horaFe(fin % 1440)}`);
+/* La ayuda de hoy en una frase corta (la tarjeta y la ficha). Por el día: `ahora` solo quita lo que ya cerró. */
+export function ayudaHoyTexto(h: { agotado: boolean; ayudaDia: AyudaDiaFe | null }, es: boolean, ahora = -1): { v: string; s: string } {
+  const d = h.ayudaDia, px = d?.proxima ? `${es ? "Próxima" : "Next"}: ${d.proxima.dias === 1 ? (es ? "mañana" : "tomorrow") : DIA_FE(es)[new Date(`${d.proxima.ymd}T12:00:00Z`).getUTCDay()]![1]} ${horaFe(d.proxima.min)}` : "";
+  if (h.agotado) return { v: es ? "Se acabó por hoy" : "Out for today", s: px };
+  if (!d || d.pregunta) return { v: es ? "Pregunta el horario" : "Ask for the hours", s: "" };
+  const L = d.hoy.filter((x) => x[1] > ahora);
+  if (L.length) return { v: `${es ? "Hoy" : "Today"} ${L.map((x) => rangoFe(x[0], x[1], es)).join(es ? " y " : " and ")}`, s: "" };
+  return { v: d.hoy.length ? (es ? "Hoy ya cerró" : "Closed for today") : es ? "Hoy no abre" : "Not open today", s: px };
+}
 /* summary L315–317 (la fila de Tu herramienta y el Super Admin). */
 export function resumenFe(h: HerrFe, es: boolean) {
   if (h.kind === "tienda") return es ? "Por contacto: la gente llama o escribe" : "By contact: people call or message";
-  if (h.kind === "ayuda") { const f = FREQ.find((x) => x[0] === h.freq) ?? FREQ[0]!; return `${h.agotado ? (es ? "Se acabó por hoy · " : "Out for today · ") : ""}${h.sinid ? (es ? "sin papeles" : "no papers") : es ? "piden ID" : "ID required"} · ${f[es ? 1 : 2].toLowerCase()}`; }
+  if (h.kind === "ayuda") {
+    const f = FREQ.find((x) => x[0] === h.resp.freq), pap = h.resp.papeles === "no" ? (es ? "sin papeles" : "no papers") : h.resp.papeles === "id" ? (es ? "piden ID" : "ID required") : es ? "falta decir si piden papeles" : "papers not answered";
+    return `${h.agotado ? (es ? "Se acabó por hoy · " : "Out for today · ") : ""}${pap} · ${f ? f[es ? 1 : 2].toLowerCase() : es ? "falta decir cada cuánto" : "how often not answered"}`;
+  }
   if (h.kind === "fun") return [h.h24 ? (es ? "24 horas" : "24 hours") : es ? "Con horario" : "Set hours", h.totales.length ? h.totales.map((t) => usd(t.cents)).join(" / ") : es ? "sin precios totales" : "no total prices",
-    h.plan ? (es ? "plan de pagos" : "payment plan") : "", h.repatria ? (es ? `repatriación ${h.rep} días` : `repatriation ${h.rep} days`) : ""].filter(Boolean).join(" · ");
+    h.repatria ? (es ? `repatriación ${h.rep} días` : `repatriation ${h.rep} days`) : ""].filter(Boolean).join(" · ");
   const cl = h.horarios.map((x) => cortoFe(x.dow, x.min, es));
   return `${h.kind === "misa" ? (es ? "Misa en español: " : "Spanish mass: ") : es ? "Servicios: " : "Services: "}${cl.join(" · ") || (es ? "sin horario" : "no schedule")}${h.bil ? (es ? " · también en inglés" : " · also in English") : ""} · ${h.help.length}${h.help.length === 1 ? (es ? " ayuda gratis" : " free help program") : es ? " ayudas gratis" : " free help programs"}`;
 }
+
+/* D3 · «¿Cuesta?» sale de los servicios publicados: si alguno lleva donativo sugerido, se dice. */
+export function costoFe(p: { servicios: { don: boolean; cents: number }[] }, es: boolean): { v: string; a: string; si: boolean } {
+  const don = p.servicios.some((s) => s.don), gra = p.servicios.some((s) => !s.don && !s.cents);
+  if (don) return { v: gra ? (es ? "Gratis o donativo sugerido" : "Free or suggested donation") : es ? "Donativo sugerido" : "Suggested donation", si: true,
+    a: es ? "Cada servicio dice si es gratis o el donativo sugerido. Si no puedes, no se cobra." : "Each service says if it is free or the suggested donation. If you cannot, there is no charge." };
+  if (gra) return { v: es ? "Gratis" : "Free", a: es ? "No. Es gratis." : "No. It is free.", si: true };
+  return { v: es ? "Pregúntales" : "Ask them", a: es ? "No lo dice en su página. Pregúntales." : "Their page does not say. Ask them.", si: false };
+}
+/* Los días de la ayuda: su horario de ayuda, «lunes de 9 AM a 12 PM». */
+export const ayudaDiasTexto = (p: { ayudaHor: AyudaHorFe[] }, que: "despensa" | "ropa", es: boolean) =>
+  lst(p.ayudaHor.filter((x) => x.que === que).map((x) => `${DIA_FE(es)[x.dow]![1]} ${rangoFe(x.min, x.fin, es)}`), es ? "y" : "and");
+
+export const papelesFe = (p: { resp: RespFe }, es: boolean) => (p.resp.papeles === "no" ? (es ? "No piden" : "Not asked") : p.resp.papeles === "id" ? (es ? "Una identificación" : "An ID") : es ? "Pregúntales" : "Ask them");
+/* Lo de cada fecha, para la ficha: «Navidad · 25 dic · 10 AM» o «Ese día no hay». */
+export const fechaFeTexto = (x: FechaFe, es: boolean) => `${es ? x.label.es : x.label.en || x.label.es} · ${fechaCorta(x.ymd, es)} · ${x.min === null ? (es ? MODO_FE.sin.es : MODO_FE.sin.en) : `${horaFe(x.min)}${x.fin ? ` ${es ? "a" : "to"} ${horaFe(x.fin % 1440)}` : ""}`}`;

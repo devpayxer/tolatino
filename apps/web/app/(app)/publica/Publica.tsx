@@ -333,7 +333,7 @@ export function Publica({ v }: { v: VistaPublica }) {
               ) : null}
               {usuario && !ui.back ? (
                 <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-                  <div style={{ display: "grid" }}><BusinessPreview pv={pv} mode="mini" view="pro" lang={v.lang} onOpen={() => publicado ? router.push(`/n/${publicado.id}`) : go((SEQ as readonly string[]).includes(d.last) ? (d.last as Paso) : "B1")} /></div>
+                  <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr)" }}><BusinessPreview pv={pv} mode="mini" view="pro" lang={v.lang} onOpen={() => publicado ? router.push(`/n/${publicado.id}`) : go((SEQ as readonly string[]).includes(d.last) ? (d.last as Paso) : "B1")} /></div>
                   {!publicado ? (
                     <div style={{ display: "flex", flexDirection: "column", padding: "4px 14px", borderRadius: 16, border: "1px solid rgba(11,14,18,.1)" }}>
                       <div style={{ display: "flex", alignItems: "center", gap: 11, padding: "10px 0" }}>

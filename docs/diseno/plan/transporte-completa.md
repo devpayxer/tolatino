@@ -1,6 +1,6 @@
 # Transporte, completa — plan del 23 dic (carril Planes, decisión DQ)
 
-**No se construye hasta el OK del fundador.** Sale de leer el código de las tres puntas (main 204bd03). **Todo está leído en el código, no visto en pantalla:** el recorrido en teléfono va antes de TR-1 y lo que cambie se corrige aquí.
+**No se construye hasta el OK del fundador.** Sale de leer el código de las tres puntas (main 204bd03). **[V] = además visto en la app, en teléfono (23 dic); [v] = visto en parte.** Lo demás está leído. Sin recorrer: catálogo apagado, renta, reparto y grúa por dentro, inglés, computadora y Super Admin.
 Rutas desde `apps/web/`. Lo de datos y permisos va en el documento privado, en su propia subida (TR-0), exigida antes de encender.
 
 ## En corto
@@ -16,30 +16,33 @@ Rutas desde `apps/web/`. Lo de datos y permisos va en el documento privado, en s
 ### Dinero
 | # | Qué pasa | Dónde |
 |---|---|---|
-| D1 | Se daña el carro: el negocio no puede cancelar un viaje privado, una caja ni una mudanza ya cobrados (una salida por asiento, sí). Si cancela el cliente a menos de 24 horas, o pasada la hora, **paga la mitad** de lo cobrado en la app aunque el que falló fue el negocio | `lib/viajes.ts:305,361-363,495`; `app/panel/ViajesPanel.tsx:128-145` |
-| D2 | Un viaje que nadie marcó «Llegó» queda confirmado y cobrado para siempre, sin alerta ni reseña | `lib/viajes.ts:561-577` |
-| D3 | Un precio de mudanza se puede aceptar, y cobrar entero, **después** del día de la mudanza | `lib/envios.ts:82,100-104` |
-| D4 | Aceptar ese precio a menos de 24 horas deja al cliente pagando la mitad desde el primer segundo si se arrepiente | `lib/viajes.ts:361-363` |
-| D5 | «Precio cerrado con peajes y lo que incluye» se dice de todos, aunque el negocio no haya escrito qué incluye; «se retiene en tu tarjeta», también de quien no puede cobrar | `n/[id]/Viaje.tsx:103,147,155` |
+| D1 [V] | Se daña el carro: el negocio no puede cancelar un viaje privado, una caja ni una mudanza ya cobrados (una salida por asiento, sí). Si cancela el cliente a menos de 24 horas, o pasada la hora, **paga la mitad** de lo cobrado en la app aunque el que falló fue el negocio | `lib/viajes.ts:305,361-363,495`; `app/panel/ViajesPanel.tsx:128-145` |
+| D2 [v] | Un viaje que nadie marcó «Llegó» queda confirmado y cobrado para siempre, sin alerta ni reseña | `lib/viajes.ts:561-577` |
+| D3 [V] | Un precio de mudanza se puede aceptar, y cobrar entero, **después** del día de la mudanza | `lib/envios.ts:82,100-104` |
+| D4 [V] | Aceptar ese precio a menos de 24 horas deja al cliente pagando la mitad desde el primer segundo si se arrepiente | `lib/viajes.ts:361-363` |
+| D5 [V] | «Precio cerrado con peajes y lo que incluye» se dice de todos, aunque el negocio no haya escrito qué incluye; «se retiene en tu tarjeta», también de quien no puede cobrar | `n/[id]/Viaje.tsx:103,147,155` |
 
 ### Callejones sin salida
 | # | Qué pasa | Dónde |
 |---|---|---|
-| S1 | **No llegó el chofer:** no hay botón de ayuda, y por su dirección la ayuda contesta «aún no» | `ViajeEstado.tsx:170`; `lib/ayuda-cita.ts:183`; `lib/ayuda-etapa.ts:13-19` |
-| S2 | Una salida que lleva más de 2 horas sin salir ya no se puede cancelar: los pasajeros quedan cobrados | `lib/viajes.ts:502` |
-| S3 | La caja en camino, que dura semanas, le quita al cliente llamar, cancelar y pedir ayuda. No existe «perdida», «dañada» ni «retenida en aduana» | `ViajeEstado.tsx:167`; `lib/puede-cancelar.ts:29`; `lib/envios.ts:172` |
-| S4 | Lo confirmado para dentro de más de 2 días no sale en el panel | `lib/viajes.ts:659` |
-| S5 | Dos personas pueden reservar el mismo carro a la misma hora, y las dos se confirman | `lib/viajes.ts:178-181` |
-| S6 | Las salidas se venden todos los días, también cuando el negocio cierra o es feriado | `lib/transporte.ts:35-39` |
-| S7 | Un viaje privado solo entre 5 AM y 10 PM, aunque la ficha diga «24/7»: el vuelo de las 4 no se puede pedir | `lib/viajes.ts:40,179` |
-| S8 | «No sale hoy» manda a cancelar desde la salida, y la salida no aparece si nadie está confirmado | `lib/transporte.ts:96`; `lib/viajes.ts:661` |
-| S9 | El transportista publica y nace sin nada que reservar, sin salidas. No se halló ningún aviso que le diga qué le falta (por ver en pantalla) | `publica/acciones.ts:165,198-200` |
+| S1 [V] | **No llegó el chofer:** solo quedan Llamar y Cancelar, y cancelar cuesta la mitad. Por su dirección, la ayuda abre El Compa, que ofrece cancelar y no tiene «no llegó» | `ViajeEstado.tsx:170`; `lib/ayuda-cita.ts:183`; `lib/ayuda-etapa.ts:13-19` |
+| S2 [V] | Una salida que lleva más de 2 horas sin salir ya no se puede cancelar: los pasajeros quedan cobrados | `lib/viajes.ts:502` |
+| S3 [V] | La caja en camino, que dura semanas, le quita al cliente llamar, cancelar y pedir ayuda. No existe «perdida», «dañada» ni «retenida en aduana» | `ViajeEstado.tsx:167`; `lib/puede-cancelar.ts:29`; `lib/envios.ts:172` |
+| S4 [V] | Lo confirmado para dentro de más de 2 días no sale en el panel | `lib/viajes.ts:659` |
+| S5 [V] | Dos personas pueden reservar el mismo carro a la misma hora, y las dos se confirman | `lib/viajes.ts:178-181` |
+| S6 [v] | Las salidas se venden todos los días, también cuando el negocio cierra o es feriado | `lib/transporte.ts:35-39` |
+| S7 [V] | Un viaje privado solo entre 5 AM y 10 PM, aunque la ficha diga «24/7»: el vuelo de las 4 no se puede pedir | `lib/viajes.ts:40,179` |
+| S8 [v] | «No sale hoy» manda a cancelar desde la salida, y la salida no aparece si nadie está confirmado | `lib/transporte.ts:96`; `lib/viajes.ts:661` |
+| S9 [V] | El transportista publica y nace sin nada que reservar, sin salidas. Lee «ya sale en» su ciudad y ningún aviso le dice qué le falta | `publica/acciones.ts:165,198-200` |
 | S10 | La grúa de Transporte no recibe auxilios: solo se buscan grúas de Auto. Puede «pedir precio», con 24 horas para contestar | `lib/solicitudes.ts:1167`; `lib/servicios.ts:162` |
-| S11 | En cuanto el chofer de un viaje privado o de una mudanza marca «Salió», el cliente que lo espera pierde Llamar, Cancelar y Ayuda | `ViajeEstado.tsx:115,167,170`; `lib/puede-cancelar.ts:29` |
+| S11 [V] | En cuanto el chofer de un viaje privado o de una mudanza marca «Salió», el cliente que lo espera pierde Llamar, Cancelar y Ayuda | `ViajeEstado.tsx:115,167,170`; `lib/puede-cancelar.ts:29` |
+
+| S12 [V] | La caja y la mudanza ofrecen recogida de 5 AM a 10 PM, también si el negocio cierra a las 7 | `lib/viajes.ts:40,179` |
+| S13 [V] | El tope de 3 reservas esperando se lee al final, después de llenar los tres pasos | `ViajeBooking.tsx` |
 
 ### Promesas que nadie cumple
 «No recogen tu caja: te devolvemos» y «si el negocio no sale, te devolvemos todo» (nada lo hace fuera de las salidas por asiento: `ViajeBooking.tsx:217`; `n/[id]/page.tsx:202`) · el interruptor «Recordatorio», que nadie lee (`ViajeBooking.tsx:223`) · «asiento de niño», que el alta guarda
-con la etiqueta «silla» y no enciende: el negocio nuevo no lo ofrece hasta activarlo en su herramienta (`lib/onb/datos.ts:296,303`; `lib/viajes.ts:76`) · «24/7».
+con la etiqueta «silla» y no enciende: el negocio nuevo no lo ofrece hasta activarlo en su herramienta (`lib/onb/datos.ts:296,303`; `lib/viajes.ts:76`) · «24/7» · «Llega en ~8 min», que Buscar dice de un taxi de ejemplo que no se puede pedir al momento [V].
 
 **Pantallas prestadas:** quien manda un sobre al otro lado de la ciudad llena «provincia, ej.: Santiago» y lee que no puede mandar comida fresca, también en el reparto de comida (`ViajeBooking.tsx:157-161`).
 **Un solo estado:** permiso de Pensilvania para taxi, aeropuerto, médico y empleados; la van y la mudanza se salvan solo con el federal (`lib/transporte-comun.ts:56`; migración 0074:56-69); rutas de ejemplo desde Hazleton en cualquier ciudad (`datos.ts:299`); «cruza estados» sale del permiso federal o de nombres de Nueva York y Nueva Jersey escritos en el código
@@ -182,9 +185,9 @@ corta un viaje ya vendido.
 
 | | Mandato | Qué deja hecho | Se puede encender | Horas | % tokens |
 |---|---|---|---|---|---|
-| **TR-1** | Dinero y salidas | D1 a D4, S1, S2, S4, S8, S11 y lo de S3 que es llamar y pedir ayuda con la caja en camino: el negocio cancela, «no ha llegado», todo viaje se cierra, calendario de confirmados, cambiar hora o precio con OK; el equipo cancela o cierra con motivo y ve los viajes con la fecha pasada. Ya lee el camino del servicio, no el del negocio |  | 10 a 12 | 25 |
+| **TR-1** | Dinero y salidas | D1 a D4, S1, S2, S4, S8, S11, S13 y lo de S3 que es llamar y pedir ayuda con la caja en camino: el negocio cancela, «no ha llegado», todo viaje se cierra, calendario de confirmados, cambiar hora o precio con OK; el equipo cancela o cierra con motivo y ve los viajes con la fecha pasada. Ya lee el camino del servicio, no el del negocio |  | 10 a 12 | 25 |
 | **TR-2** | Alta y catálogo | D5, S9; las 9 familias cargadas **y apagadas**, con sus formas de cobro; varios caminos por negocio; su tabla de permisos; rutas y textos de cada ciudad; buscar por origen, destino y día; fotos del vehículo; asiento de niño; Gratis y Pro; cada promesa se cumple o se quita |  | 10 a 12 | 25 |
-| **TR-3** | Rutas con salidas | S6; días, feriados, paradas, cupo mínimo, regreso, cambiar y cancelar parte, recordatorio, pases (S-4); repetir un viaje y direcciones en Mi cuenta; salidas de hoy con riesgo | Rutas con salidas | 8 a 9 | 19 |
+| **TR-3** | Rutas con salidas | S6, S12; días, feriados, paradas, cupo mínimo, regreso, cambiar y cancelar parte, recordatorio, pases (S-4); repetir un viaje y direcciones en Mi cuenta; salidas de hoy con riesgo | Rutas con salidas | 8 a 9 | 19 |
 | **TR-4** | Viaje privado | S5, S7; vehículos y duración, vuelo, espera, paradas, extras, propina, viaje de noche; quién maneja, compartir el viaje, «No me siento seguro»; limosina para Fiestas | Privados y chofer | 8 a 10 | 20 |
 | **TR-5** | La caja | el resto de S3: aduana, perdida, dañada; contenido, valor, foto, prohibidos por país, lotes, comprobante, reclamo, libreta y aviso al que recibe; cajas detenidas en el Super Admin | Envíos a Latinoamérica | 9 a 10 | 21 |
 | **TR-6** | Mudanza y carga | D3 y D4 en su pantalla; inventario y dos lugares de H-2 y Auto; precio cerrado que cambia con OK; depósito y resto; hasta 3, sin costo para el negocio (DL-2); fotos y seguro de carga | Mudanza y flete; carga pesada | 6 a 8 | 16 |

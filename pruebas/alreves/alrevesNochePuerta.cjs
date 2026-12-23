@@ -18,6 +18,12 @@ const casos = [
   ['apps/web/lib/noche-reservas.ts', '    despues = async () => { await avisarCliente(numero, que === "noid"', '    void 0; const _n = async () => { await avisarCliente("", que === "noid"'],
   // el aviso no sale
   ['apps/web/lib/noche-reservas.ts', '  if (r.ok && despues) await (despues as () => Promise<void>)().catch((e) => console.error("[noche] aviso de la puerta", numero, e instanceof Error ? e.message : e));\n  return r;\n}\nconst YA_ENTRO', '  return r;\n}\nconst YA_ENTRO'],
+  // restaurante: «No llegaron» sin mirar la hora
+  ['apps/web/lib/reservas.ts', '    if (paso === "nollegaron" && !o.detail && !o.yaPaso) {', '    if (false) {'],
+  // restaurante: sin contar lo que se guarda la mesa
+  ['apps/web/lib/reservas.ts', 'coalesce(now() >= o.scheduled_at + make_interval(mins => coalesce(rs.hold_min, 15)), false) as "yaPaso"', 'true as "yaPaso"'],
+  // restaurante: «Llegaron» cualquier día
+  ['apps/web/lib/reservas.ts', '    if (paso === "llegaron" && !o.esDia) return', '    if (false) return'],
 ];
 let bien = 0, total = 0;
 const correr = (g) => {

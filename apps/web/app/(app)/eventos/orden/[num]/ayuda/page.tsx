@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { ayudaDeCita } from "@/lib/ayuda-cita";
 import { cabezaAyudaBoletos } from "@/lib/ayuda-compra";
@@ -7,9 +6,10 @@ import { idioma } from "@/lib/idioma";
 import { AyudaCita } from "../../../../cita/[num]/ayuda/AyudaCita";
 import { hojaAyuda } from "@/app/(app)/soporte/compa/hoja-ayuda";
 import Operacion from "../page";
+import { titulo } from "@/lib/titulo";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Ayuda con la orden · To'Latino", robots: { index: false } };
+export const generateMetadata = titulo("Ayuda con la orden · To'Latino", "Order help · To'Latino", { robots: { index: false } });
 
 /* APP-EVT-AYUDA-PAGO (hueco #3 del plan 6d, compuesto con la ayuda con el pedido 2h / la cita 3e): «Un problema con el pago» de una orden de
    boletos B-…. El mismo motor y la misma pantalla (help_requests, una por orden), con los motivos de boletos; va directo a To'Latino (cola

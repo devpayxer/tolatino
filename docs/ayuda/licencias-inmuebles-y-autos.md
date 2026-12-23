@@ -1,7 +1,7 @@
 # Licencias de Iglesias, Bienes Raíces y Venta de Autos · Licenses for churches, real estate and car dealers
 
 _Pantallas: Panel › Tu página › Tus licencias; la página del negocio (sellos y «Licencia», `/n/{negocio}/licencia`); Super Admin › Colas › Licencias y
-Negocios 360° › Licencias. Para el negocio y el equipo. Cómo se ve una licencia en general: `licencia`. Versión: 7 nov 2026. Audiencia: negocio. Tema:
+Negocios 360° › Licencias. Para el negocio y el equipo. Cómo se ve una licencia en general: `licencia`. Versión: 23 dic 2026. Audiencia: negocio. Tema:
 panel._
 
 ## Qué hace
@@ -16,7 +16,7 @@ de poner el **sello**; sin licencia verificada no hay sello. Las de este grupo:
 ## Cómo se usa
 1. **Tu página › Tus licencias › Agregar:** eliges el tipo y escribes el número tal como sale en el registro. Lo que permite, quién la
    emite y el enlace al registro salen del catálogo de To'Latino (no los escribes tú).
-2. Queda **«en revisión»** y entra a Super Admin › Colas › Licencias. Una persona del equipo la busca en el registro y decide:
+2. Queda **«en revisión»** y entra a la revisión de licencias. Una persona del equipo la busca en el registro y decide:
    **Verificada**, **Vencida** o **No aparece** (con motivo).
 3. **Verificada:** sale el sello en tu página y en la tarjeta (p. ej. el dealer de PA arriba de la página: «Verificada por To'Latino con el
    registro público»). Se vuelve a revisar **cada 3 meses**.
@@ -39,6 +39,10 @@ de poner el **sello**; sin licencia verificada no hay sello. Las de este grupo:
 - **¿Qué pasa si mi licencia vence?** Renuévala en el estado y vuelve a agregarla; el equipo la verifica otra vez.
 - **¿El tope del cargo del dealer está aquí?** No: está en `inventario-del-lote` (y lo cambia el equipo en Catálogo › Cargo del dealer).
 
+## Ajustes del equipo
+<!-- solo-equipo -->
+La licencia en revisión cae en Super Admin › Colas › Licencias.
+
 ## English
 
 ### What it does
@@ -52,7 +56,7 @@ without a verified license there is no seal. The ones in this group:
 ### How to use it
 1. **Your page › Your licenses › Add:** you choose the type and type the number exactly as it appears in the registry. What it allows, who
    issues it and the link to the registry come from To'Latino's catalog (you do not type them).
-2. It stays **«under review»** and goes to Super Admin › Queues › Licenses. A person on the team looks it up in the registry and decides:
+2. It stays **«under review»** and goes into the license review. A person on the team looks it up in the registry and decides:
    **Verified**, **Expired** or **Not found** (with a reason).
 3. **Verified:** the seal appears on your page and on the card (e.g. the PA dealer at the top of the page: «Verified by To'Latino with the
    public registry»). It is checked again **every 3 months**.
@@ -76,3 +80,7 @@ Settings and the screen always shows the one in force at that moment.
 - **Does To'Latino guarantee the business?** No: it confirms that the license exists in the official registry.
 - **What happens if my license expires?** Renew it with the state and add it again; the team verifies it again.
 - **Is the dealer fee cap here?** No: it is in `inventario-del-lote` (and the team changes it in Catalog › Dealer fee).
+
+### Team settings
+<!-- solo-equipo -->
+A license under review lands in Super Admin › Queues › Licenses.

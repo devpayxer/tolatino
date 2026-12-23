@@ -1,0 +1,29 @@
+import "server-only";
+import { esAlcoholSql } from "./alcohol-comun";
+import { db } from "./db";
+import { ARTICULO_TIENDA_VIVO, PRODUCTO_MERCADO_VIVO } from "./visible-publico";
+
+/* TIE-0 (S2, S5 y S6 de docs/diseno/plan/tiendas-completa.md; decisión FL) · Lo que la página de una tienda enseña y NO se aparta: lo de 21+, lo de «solo en la
+   tienda», lo que el dueño dejó como catálogo («Se pide en línea» apagado) y lo que va en plan con el plan de pagos apagado. Sale con su precio y «se compra en la
+   tienda», que es lo que el editor promete. Va aparte de tiendaVenta (lib/apartados.ts) a propósito: de aquella lista se aparta y se paga; de esta, nunca. Es justo
+   lo que PRODUCTO_MERCADO_VIVO enseña y ARTICULO_TIENDA_VIVO no vende: un artículo no puede estar en las dos. Guardián tiendaSeVeComoEs. */
+type Bi = { es: string; en: string };
+export type ArticuloLocal = { id: string; n: Bi; d: Bi; precio: number; foto: string | null; edad: boolean };
+export type VitrinaTienda = { arts: ArticuloLocal[]; cambios: number | null };
+
+/* cambios: los días de cambio con el recibo que puso la tienda ; null si nunca abrió Tu herramienta. El 0 es también lo que queda al guardar cualquier otro ajuste, así que no prueba que la tienda no
+   acepte cambios: la página manda a preguntar, nunca dice «no acepta» en su nombre. */
+export async function vitrinaTienda(negocio: string, conPlan: boolean): Promise<VitrinaTienda> {
+  const [A, R] = await Promise.all([
+    db().query<ArticuloLocal>(
+      `select i.id::text, i.name as n, i.descr as d, i.price_cents as precio, i.photos[1] as foto,
+              coalesce(i.age_min > 0 or ${esAlcoholSql("i")} or i.restricted = 'tabaco', false) as edad
+         from items i join businesses b on b.id = i.business_id
+        where i.business_id = $1 and ${PRODUCTO_MERCADO_VIVO("i")} and i.price_cents > 0
+          and not coalesce(${ARTICULO_TIENDA_VIVO("i")} and ($2::boolean or i.shop_kind is distinct from 'plan'), false)
+          and b.status = 'active' and b.category_id = 'NEG-TIENDA' and 'shop' = any(b.modules_on) and not (coalesce(b.modules_off, '{}'::jsonb) ? 'shop')
+        order by i.sort, i.id limit 120`, [negocio, conPlan]),
+    db().query<{ d: number }>(`select returns_days::int as d from retail_settings where business_id = $1`, [negocio]),
+  ]);
+  return { arts: A.rows.map((x) => ({ ...x, d: { es: x.d?.es ?? "", en: x.d?.en ?? "" } })), cambios: R.rows[0]?.d ?? null };
+}

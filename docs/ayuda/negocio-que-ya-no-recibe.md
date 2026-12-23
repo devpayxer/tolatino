@@ -6,7 +6,7 @@ privado, plan y boletos), la página del negocio (`/n/{negocio}`) y la solicitud
 ## Qué hace
 A veces un negocio deja de recibir cosas nuevas en To'Latino. Si tienes algo en curso con él:
 
-- Te llega **un solo aviso** por negocio, aunque tengas varias cosas: «{Negocio} no está recibiendo nada nuevo por ahora. Lo que ya te aceptó sigue igual. Si prefieres no
+- Te llega **un solo aviso** por negocio, aunque tengas varias cosas: «*El negocio* no está recibiendo nada nuevo por ahora. Lo que ya te aceptó sigue igual. Si prefieres no
   esperar, abre lo tuyo y míralo ahí: te dice qué puedes hacer.» Con un consultorio, o en una inscripción reservada, el aviso no dice el nombre del lugar.
   Llega a la app, no por SMS.
 - En la página de cada cosa sale una franja que dice lo mismo. Solo menciona cancelar si en ese momento se puede; si no (ya están trabajando, el carro ya está en el taller, el
@@ -41,7 +41,7 @@ To'Latino no dice por qué el negocio dejó de recibir.
 ### What it does
 Sometimes a business stops taking new things on To'Latino. If you have something in progress with it:
 
-- You get **one notice** per business, even if you have several things: «{Business} is not taking anything new right now. What it already accepted stays the same. If you would
+- You get **one notice** per business, even if you have several things: «*The business* is not taking anything new right now. What it already accepted stays the same. If you would
   rather not wait, open what is yours and check there: it tells you what you can do.» With a medical office, or a private enrollment, the notice does not name the place.
   It arrives in the app, not by SMS.
 - The page of each thing shows a strip that says the same. It only mentions cancelling if you can cancel at that moment; if not (they are already working, the car is already at the
