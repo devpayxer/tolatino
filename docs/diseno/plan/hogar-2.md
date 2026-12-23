@@ -157,6 +157,8 @@ Comprobaciones:
 - La consulta usa índice y queda en el presupuesto de velocidad
 - Nada apagado por el control de subcategoría sale por un alias
 
+Cómo quedó: las palabras y las reglas viven en `packages/taxonomy/problemas-hogar.json` → `scripts/catalogo/generar-problemas.mjs` → migración 0754 (`search_problem_words`, `search_problems`); las lee `lib/buscar-problema.ts` en una consulta. No se tocaron los alias de las plantillas (solo cuentan con un servicio ligado). Manda el oficio solo si lo escrito no encuentra entero algo de otra categoría y con el catálogo de Hogar encendido; la línea del 911 sale siempre. Prueba: `hogar-buscar-problema`.
+
 ### 7. «No se puede hacer», con el técnico ya en la casa
 **Sensible** · unas 0.75 h
 
@@ -227,6 +229,7 @@ Archivos: `apps/web/lib/admin-cotizaciones.ts`, `apps/web/app/admin/CatalogoSub.
 
 Comprobaciones:
 - Cada acción exige el permiso del Catálogo, valida en el servidor y deja auditoría con motivo (catalogoPorSubcategoria)
+- Del problema al oficio (pieza 6): ver y apagar una regla o una palabra en el Super Admin (`active` ya está en la base; hoy solo se cambia por migración)
 - Una plantilla nunca guarda precio, tampoco en sus opciones
 - Un rol de una ciudad ve solo su ciudad en el filtro de Hogar
 - Los filtros de Auto siguen iguales
