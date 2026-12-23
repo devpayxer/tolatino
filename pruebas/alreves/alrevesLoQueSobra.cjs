@@ -10,6 +10,8 @@ const casos = [
   [M, 'greatest(0, greatest(0, v_vuelve) - v_rebaja)', 'greatest(0, v_vuelve)', 'no cuenta la parte de la rebaja'],
   [M, "r.payment_id = p.id and r.status = 'pending'", "r.payment_id = p.id and r.status = 'done'", 'ni lo que ya va de vuelta'],
   [M, "and old.status is distinct from 'done' and coalesce", 'and coalesce', 'se anota una vez, al cerrar'],
+  [L + 'ayuda-acuerdo.ts', "('deposit', 'estimate', 'extra') and r.status = 'pending'), 0)))::integer", "('deposit', 'estimate', 'extra') and r.status = 'nunca'), 0)))::integer", 'la rebaja descuenta lo que ya va en camino'],
+  [E, 'v.perdida ? volvio : ', '', 'no prometen nada'],
   [L + 'cita-cierre.ts', "set status = 'done', status_detail = 'done', done_at", "set surplus_cents = 0, status = 'done', status_detail = 'done', done_at", 'la escribe solo la base'],
   [D, 'Math.min(o.sobra, o.ya + Math.max(0, o.libre))', 'o.sobra', 'nunca más de lo que queda cobrado'],
   [D, 'idem: `dsb-${opId}`', 'idem: `dsb-${opId}-${n}`', 'con la llave de la cita'],

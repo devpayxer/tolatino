@@ -160,8 +160,8 @@ export function EstimadoCliente({ c, es, pago, aviso }: { c: CitaVista; es: bool
             {[...(base ? [[auto ? E2("Diagnóstico o servicio", "Diagnosis or service") : E2("Visita o servicio", "Visit or service"), dinero(base)]] : []),
               ...[...(est?.lineas ?? []), ...e.extras].filter((l) => l.dec === "ok").map((l) => [nm(l.t), dinero(l.final ?? l.tot)]),
               ...(d.credito ? [[auto ? E2("Se descuenta el diagnóstico", "Diagnosis credited") : E2("La visita se descuenta", "Visit credited"), `−${dinero(d.credito)}`]] : []),
-              ...(d.dep || d.vuelve ? [[E2("Depósito pagado al reservar", "Deposit paid at booking"), `−${dinero(c.st === "done" && d.vuelve ? c.cobro : d.dep)}`]] : []),
-              ...(d.vuelve ? [[E2("Vuelve a tu tarjeta", "Goes back to your card"), dinero(d.vuelve)]] : [])].map(([k, v], i) => (
+              ...(d.dep || d.vuelve ? [[E2("Depósito pagado al reservar", "Deposit paid at booking"), `−${dinero(d.dep + d.volvio)}`]] : []),
+              ...(d.vuelve ? [[d.volvio >= d.vuelve ? E2("Volvió a tu tarjeta", "Back on your card") : E2("Vuelve a tu tarjeta", "Goes back to your card"), dinero(d.vuelve)]] : [])].map(([k, v], i) => (
               <div key={`${k}${i}`} className="flex gap-2.5"><span className="min-w-0 flex-1 text-[12.5px] font-semibold leading-[1.45] text-ink/65">{k}</span><span className="text-[13px] font-bold">{v}</span></div>))}
           </div>
           <div className="mt-3 flex items-baseline gap-2.5 border-t border-ink/[.08] pt-3">

@@ -74,7 +74,7 @@ export function Estado({ c, yo, es, cambio, pago = null }: { c: CitaVista; yo: s
   // «dev» después (cobros › devolverAlCancelar / soltarRetencion). Guardián devueltoSoloSiSalio (13).
   const cobrado = c.pago === "captured" || c.pago === "partially_refunded", alCerrar = c.est?.dinero.cierre ?? { tarjeta: 0, local: 0 };
   // 23 dic (DS) · Auto y Hogar: lo que sobra del depósito vuelve al cerrar (lib/deposito-sobra.ts). Lo que ya salió lo dice c.devuelto; antes, «vuelven», nunca «te devolvimos».
-  const vuelve = c.est?.dinero.vuelve ?? 0;
+  const vuelve = c.est?.dinero.vuelve ?? 0, volvio = Math.min(vuelve, c.est?.dinero.volvio ?? 0);
   const pideCx = !c.dep ? "" : c.pago === "held" ? E2(`Pedimos que se suelte la retención de ${dinero(c.cobro)} de tu tarjeta; aquí ves cuando se suelte.`, `We ask for the ${dinero(c.cobro)} hold to come off your card; you see here when it does.`)
     : cobrado && queda > 0 ? E2(`Pedimos la devolución de ${dinero(queda)} a tu tarjeta; aquí ves cuando salga.`, `We request a refund of ${dinero(queda)} to your card; you see here when it goes through.`) : "";
   // «No, gracias» y la otra hora que vence solo sueltan la retención (citas-flujo › soltarRetencion): con la otra hora no se promete ninguna devolución.
@@ -199,9 +199,9 @@ export function Estado({ c, yo, es, cambio, pago = null }: { c: CitaVista; yo: s
       if (cobrado) plata.push(["check", E2("Depósito pagado", "Deposit paid"), dinero(c.cobro), "var(--tl-open-text)", `${tarjeta}${E2(" · se descuenta del total", " · taken off the total")}`]);
       else if (c.pago === "held") plata.push(["clock", E2("Depósito retenido", "Deposit held"), dinero(c.cobro), "var(--tl-pro-ink)", `${tarjeta}${E2(" · todavía no se cobró", " · not charged yet")}`]);
       else if (c.pago === "refunded") plata.push(["check", E2("Depósito devuelto", "Deposit refunded"), dinero(c.devuelto), "var(--tl-open-text)", tarjeta]);
-      if (done && vuelve > 0 && cobrado) plata.push(c.devuelto > 0 && !camino && !fallida ? ["check", E2("Volvió a tu tarjeta", "Back on your card"), dinero(c.devuelto), "var(--tl-open-text)", `${tarjeta}${E2(" · 3 a 5 días hábiles", " · 3 to 5 business days")}`]
-        : fallida ? ["warning", E2("La devolución no salió", "The refund did not go through"), dinero(fallida), "var(--tl-danger)", E2("Escríbenos en Soporte", "Write to us in Support")]
-          : ["clock", E2("Vuelve a tu tarjeta", "Goes back to your card"), dinero(vuelve), "var(--tl-pro-ink)", `${tarjeta}${E2(" · se manda sola", " · sent automatically")}`]);
+      if (done && volvio > 0 && cobrado) plata.push(["check", E2("Volvió a tu tarjeta", "Back on your card"), dinero(volvio), "var(--tl-open-text)", `${tarjeta}${E2(" · 3 a 5 días hábiles", " · 3 to 5 business days")}`]);
+      if (done && vuelve > volvio && cobrado) plata.push(fallida ? ["warning", E2("La devolución no salió", "The refund did not go through"), dinero(fallida), "var(--tl-danger)", E2("Escríbenos en Soporte", "Write to us in Support")]
+          : ["clock", E2("Vuelve a tu tarjeta", "Goes back to your card"), dinero(vuelve - volvio), "var(--tl-pro-ink)", `${tarjeta}${E2(" · se manda sola", " · sent automatically")}`]);
     }
     // 9v (sexta tanda) · Cada fila con lo que está en la base: nunca «Depósito devuelto» por una retención, ni «Se queda» por una devolución que no salió.
     else if (c.perdio) plata.push(["warning", `${E2("Se queda con ", "Kept by ")}${who1}`, dinero(queda), "var(--tl-danger)", E2("Cancelación tardía", "Late cancellation")]);
