@@ -8,7 +8,7 @@ import { agregar, elegir, mios, type Vehiculo, type VehiculoIn } from "./vehicul
 import type { Ask, Cta, Pide } from "./catalogo-sub";
 import type { Attrs, Bi } from "./oficios";
 import { TARIFA_FABRICA } from "./oficios-texto";
-import { EMER_AUTO } from "./solicitudes";
+import { EMER, EMER_AUTO } from "./solicitudes";
 import { valor } from "./config";
 import { topesDe, type ReglaDeposito, type Topes } from "./total-servicio";
 
@@ -26,7 +26,8 @@ export type OficioPub = { id: string; sec: string | null; name: Bi; desc: Bi; k:
   ask?: AskPub;
   /* Auto C1 · Grúa: true si el despacho de urgencias de Auto (lib/solicitudes.ts candEm) puede elegir este servicio: negocio activo, Pro, 24/7
      encendido, con ubicación y la grúa viva; atiende los tipos de sus claves «u:» o, sin ninguna, los de las subcategorías del negocio. Lo decide el
-     servidor con la misma condición del motor; la pantalla solo lo muestra («Pedir ahora»). */
+     servidor con la misma condición del motor; la pantalla solo lo muestra («Pedir ahora»). H-1b: igual para la emergencia de Hogar (k «emer»): activo,
+     Pro, 24/7 y un tipo de EMER que atiende su subcategoría y, si el servicio marca tipos, el servicio. */
   desp?: boolean };
 export type AskPub = { veh: Pide; vin: Pide; fotos: Pide; ubic: Pide | null; sintomas: boolean; seguro: boolean };
 const askPub = (a: Ask | null): AskPub => ({ veh: a?.veh ?? "req", vin: a?.vin ?? "no", fotos: a?.fotos ?? "opt", ubic: a?.ubic ?? null, sintomas: a?.sintomas !== false, seguro: a?.seguro === true });
@@ -48,6 +49,8 @@ export type OficiosPublico = {
   vehiculos: Vehiculo[]; casas: Casa[]; dirs: { id: string; t: string }[]; hoy: string;
   /* Mandato B · especialidades VIVAS del negocio en su orden (la primera es la principal), solo si alguna tiene perfil (si no, []); cómo se llama su equipo
      (staff_label del perfil de la principal, o null); y «Datos de tu especialidad» (category_attrs.esp, solo las claves que se guardan: ESP_GUARDA). */
+  /* H-1b · Las subcategorías del negocio (el pre-estimado de Hogar las usa para un servicio escrito a mano). */
+  subs: string[];
   espec: { id: string; name: Bi }[]; equipo: Bi | null; esp: Record<string, boolean | string[]>;
   /* Revisión E · Las etiquetas que To’Latino verificó (ASE, inspector de PA, seguros; filter_values) con el rótulo vigente de Catálogo › Etiquetas de Auto. */
   etq: Bi[];
@@ -89,6 +92,10 @@ export async function oficiosPublico(negocio: string, userId: string | null): Pr
   // La grúa que el despacho puede elegir (la misma condición que candEm, con precio de salida, salvo la zona y la ciudad, que dependen de dónde está el carro).
   const h24 = !!T.rows[0]?.h24, subs = b.subs ?? [], tiposSub = Object.values(EMER_AUTO).some((t) => t[2].some((x) => subs.includes(x)));
   const despacha = (s: { k: string; a: Attrs | null; cents: number }) => {
+    if (rubro === "hogar" && s.k === "emer") {
+      const marca = (s.a as { sym?: unknown } | null)?.sym;
+      return b.plan === "pro" && h24 && Object.entries(EMER).some(([ek, t]) => t[2].some((x) => subs.includes(x)) && (marca === undefined || (Array.isArray(marca) && marca.includes(ek))));
+    }
     if (rubro !== "auto" || s.k !== "grua" || !(s.cents > 0) || b.plan !== "pro" || !h24 || !b.ubic) return false;
     const sym = Array.isArray((s.a as { sym?: unknown } | null)?.sym) ? ((s.a as { sym: unknown[] }).sym).map(String) : [];
     return sym.some((z) => z.startsWith("u:")) ? sym.some((z) => !!EMER_AUTO[z]) : tiposSub;
@@ -101,12 +108,13 @@ export async function oficiosPublico(negocio: string, userId: string | null): Pr
   // Con quién trabaja (Hogar): si el negocio marca solo dueños o landlords, el inquilino no puede pedir.
   const tenure = rubro === "hogar" && (fv.includes("dueno") || fv.includes("land") || fv.includes("inq")) ? ["inq", "dueno", "land"].filter((x) => fv.includes(x)) : null;
   return {
-    rubro, negocio: { id: b.id, nombre: b.name, direccion: b.address, alConfirmar: b.alConfirmar, telefono: b.phone, foto: b.foto }, secciones: S.rows, servicios: I.rows.map(({ cta, perfil, ask, ...s }) => ({ ...s, opts: Array.isArray(s.opts) ? s.opts : [], ...(cta ? { cta } : {}), ...(perfil ? { ask: askPub(ask) } : {}), ...(s.k === "grua" ? { desp: despacha(s) } : {}) })),
+    rubro, negocio: { id: b.id, nombre: b.name, direccion: b.address, alConfirmar: b.alConfirmar, telefono: b.phone, foto: b.foto }, secciones: S.rows, servicios: I.rows.map(({ cta, perfil, ask, ...s }) => ({ ...s, opts: Array.isArray(s.opts) ? s.opts : [], ...(cta ? { cta } : {}), ...(perfil ? { ask: askPub(ask) } : {}), ...(s.k === "grua" || s.k === "emer" ? { desp: despacha(s) } : {}) })),
     pol: P.rows[0] ?? { auto: false, resp: 30, dep: 0, cxh: 2, exp: 2, kinds: [], bigOver: null, big: null, min: null }, topes: await topesDeposito(db(), negocio, null), can: offC === null, off: offC, atiende: b.atiende, cotOff: enPausa(off, "cot"), solOff: { pq: (await valor("sol_pq_auto")) !== 1, pz: (await valor("sol_pz")) !== 1 },
     tool: { ...(T.rows[0] ?? { rate: TARIFA_FABRICA, warrM: null, warrMi: null, cut: null, h24: false, eta: 60 }), zone: b.zone },
     compat: { veh: Array.isArray(at.veh) ? (at.veh as string[]) : null, mk: Array.isArray(at.mk) ? (at.mk as string[]) : null, tenure },
     vehiculos: userId && rubro === "auto" ? await misVehiculos(userId) : [], casas: userId && rubro === "hogar" ? await misCasas(userId, negocio) : [],
     dirs: userId && rubro === "hogar" ? (await db().query<{ id: string; t: string }>(`select id::text, concat_ws(', ', street || coalesce(' ' || nullif(apt, ''), ''), zip) as t from user_addresses where user_id = $1 and removed_at is null order by is_default desc, created_at limit 20`, [userId])).rows : [], hoy: b.hoy,
+    subs: b.subs ?? [],
     espec: conPerfil ? E.rows.map(({ id, name }) => ({ id, name })) : [], equipo: (conPerfil && E.rows[0]?.equipo) || null, esp: conPerfil ? esp : {},
     etq: rubro === "auto" ? await etiquetasDeNegocio(fv) : [],
   };

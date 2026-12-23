@@ -7,7 +7,7 @@ Controla los recordatorios que reciben los dueños de vehículos y te deja ver l
 
 **Configuración.**
 - **Interruptor Recordatorios de tu carro.** Encendido, el barrido central manda recordatorios de servicio y avisos de retiros nuevos. Apagado, no sale ninguno, aunque la persona lo tenga encendido. Se lee antes de reclamar cada recordatorio.
-- **Intervalos por omisión:** aceite (meses y millas), rotación (meses y millas) e inspección de PA (meses). Cada valor tiene límites; fuera de ellos no se guarda. Al cambiar un intervalo valen para ciclos nuevos; los ciclos en curso no se mueven.
+- **Intervalos por omisión:** aceite (meses y millas), rotación (meses y millas) e inspección del estado (meses). Cada valor tiene límites; fuera de ellos no se guarda. Al cambiar un intervalo valen para ciclos nuevos; los ciclos en curso no se mueven.
 - **Hora de los avisos:** los recordatorios salen solo dentro de una ventana de hora local de la ciudad, nunca fuera de las 7 AM y las 9 PM.
 
 **Ficha de la persona.** Lista sus vehículos con año, marca, modelo, tipo, millaje y predeterminado. **Placa y VIN salen enmascarados: solo los últimos 4 caracteres**, y solo con el permiso de la sección que ya ve datos personales de esa persona. En modo solo lectura («ver como») no aparecen.
@@ -44,7 +44,7 @@ It controls the reminders that vehicle owners receive and lets you see a person'
 
 **Settings.**
 - **Reminders for your car switch.** On, the central sweep sends service reminders and new recall notices. Off, none go out, even if the person has it on. It is read before each reminder is claimed.
-- **Default intervals:** oil (months and miles), rotation (months and miles) and PA inspection (months). Each value has limits; outside them it is not saved. Changing an interval applies to new cycles; cycles in progress do not move.
+- **Default intervals:** oil (months and miles), rotation (months and miles) and state inspection (months). Each value has limits; outside them it is not saved. Changing an interval applies to new cycles; cycles in progress do not move.
 - **Notice hour:** reminders go out only within a local-time window of the city, never outside 7 AM and 9 PM.
 
 **The person's record.** It lists their vehicles with year, make, model, type, mileage and default. **Plate and VIN are masked: last 4 characters only**, and only with the permission of the section that already sees that person's personal data. In read-only mode («view as») they do not show.

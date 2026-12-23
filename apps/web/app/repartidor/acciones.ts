@@ -20,6 +20,8 @@ import { dentroDelTope } from "@/lib/topes";
 import { revisarId, type EntradaRevision, type ResultadoId } from "@/lib/alcohol-id";
 import { errorDeBaseAlcohol } from "@/lib/alcohol-pantallas";
 import { NUM_REPARTO } from "@/lib/reparto-comun";
+import { nadieAbre, pruebasDelRepartidor, type PruebasNadie } from "@/lib/nadie-abre";
+import type { PruebaNadie } from "@/lib/encargo-no-entregado-comun";
 
 /* App To'Latino Repartidor: cada acción la hace el repartidor con su cuenta, sobre lo que el negocio le asignó. */
 type Bi = { es: string; en: string };
@@ -76,6 +78,19 @@ export async function repProblema(numero: string, motivo: string, nota: string):
   // 9al-8 · El aviso es el que dice la lógica: «biz_alc_vuelve» cuando el alcohol vuelve a la tienda (antes siempre «biz_dlv_issue»).
   if (r.ok && r.aviso) await (await import("@/lib/avisos")).avisarNegocio(r.aviso.negocio, r.tpl ?? "biz_dlv_issue", r.aviso.vars, { href: `/panel/${r.aviso.negocio}/hoy?det=${detPanel(String(numero))}`, ref: ["order", String(numero)] });
   return r.ok ? { ok: true } : r;
+}
+/* A-1 · «Nadie abre»: el repartidor avisa con sus tres pruebas (esperó, llamó, la foto que subió); no cierra el pedido, lo cierra el negocio. Si falta una,
+   dice cuáles (lib/nadie-abre.ts). repPruebasNadie: lo que lleva hecho, para enseñárselo mientras espera. */
+export async function repNadieAbre(numero: string, foto: string): Promise<R & { faltan?: PruebaNadie[] }> {
+  const u = await quien();
+  if (!u) return NO;
+  const num = String(numero ?? ""), r = await nadieAbre(u.id, num, String(foto ?? ""));
+  if (r.ok && r.aviso) await (await import("@/lib/avisos")).avisarNegocio(r.aviso.negocio, "biz_dlv_issue", r.aviso.vars, { href: `/panel/${r.aviso.negocio}/hoy?det=${detPanel(num)}`, ref: ["order", num] });
+  return r.ok ? { ok: true } : { ok: false, msg: r.msg, ...(r.pruebas ? { faltan: r.pruebas.faltan } : {}) };
+}
+export async function repPruebasNadie(numero: string): Promise<PruebasNadie | null> {
+  const u = await quien();
+  return u ? pruebasDelRepartidor(u.id, String(numero ?? "")) : null;
 }
 /* 9al-8 · La revisión de la identificación en la puerta (pedido con alcohol): el repartidor la registra con su ubicación y solo con «ok» se puede entregar.
    El servidor decide (lib/alcohol-id.ts); aquí solo se resuelve el pedido DE ESTE repartidor y se dice el error en palabras. */

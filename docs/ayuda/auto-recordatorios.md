@@ -8,7 +8,7 @@ Te avisa cuándo toca el siguiente servicio de tu vehículo. Cada recordatorio v
 **De dónde nacen.** Al entregarse una cita de un servicio con intervalo:
 - **Cambio de aceite:** 6 meses o 5,000 mi.
 - **Rotación de llantas:** 6 meses o 6,000 mi.
-- **Inspección de PA:** 12 meses.
+- **Inspección del estado:** 12 meses.
 
 También nacen de lo que **rechazaste en un estimado**: la línea necesaria ahora vuelve a avisarte en unos días, la que era pronto en 30 días y la que podía esperar en 90. Y puedes crear los tuyos desde el vehículo. Si anotas un servicio con **Lo hice yo**, el ciclo se reinicia.
 
@@ -53,7 +53,7 @@ It tells you when your vehicle's next service is due. Each reminder falls due **
 **Where they come from.** When an appointment for a service with an interval is delivered:
 - **Oil change:** 6 months or 5,000 mi.
 - **Tire rotation:** 6 months or 6,000 mi.
-- **PA inspection:** 12 months.
+- **State inspection:** 12 months.
 
 They also come from what you **declined on an estimate**: a line that was needed now reminds you again in a few days, one that was soon in 30 days, and one that could wait in 90. And you can create your own from the vehicle. If you log a service with **I did it myself**, the cycle restarts.
 

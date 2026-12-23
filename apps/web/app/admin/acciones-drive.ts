@@ -9,6 +9,8 @@ import { liberarSoporteDrive } from "@/lib/drive-liberar";
 import { nuevosLimitesDrive, type LimitesDrive } from "@/lib/drive-dinero";
 import { cancelarEntregaDriveStaff, mandarDriveStaff, recobrosDeStaff } from "@/lib/drive-staff";
 import { anularCargaDrive, conciliarDriveOtraVez, notaDriveDif, subirReporteDrive, type AccionCarga, type AccionDif } from "@/lib/drive-conciliacion";
+import { antesDeCancelarEquipo, avisarCierreSinCancelar, cancelarAceptadoEquipo } from "@/lib/pedido-cancelar";
+import { textoPanelCancelar } from "@/lib/devolucion-cancelar";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { idioma } from "@/lib/idioma";
 import type { ResAdm } from "./acciones-colas";
@@ -63,14 +65,20 @@ export async function driveCancelar(opId: string, conPedido: boolean, motivo: st
   const op = num(opId);
   if (!op) return { ok: false, mensaje: E2("Ese pedido no existe.", "That order does not exist.") };
   const m = String(motivo ?? "").trim();
+  // A-1 · «Con el pedido»: antes de tocar el viaje se mira que el pedido se pueda cancelar; con el viaje cancelado se cancela de verdad (antes seguía vivo).
+  const P = conPedido === true && m.length >= 3 ? await antesDeCancelarEquipo(s, op) : null;
+  if (P && !P.ok) return { ok: false, mensaje: E2(P.msg.es, P.msg.en) };
   if (m.length < 3) return { ok: false, mensaje: E2("Escribe el motivo.", "Write the reason.") };
   const ajeno = await pedidoDeSuNegocio(s, op);
   if (ajeno) return { ok: false, mensaje: E2(ajeno.es, ajeno.en) };
   const r = await cancelarEntregaDriveStaff(s, { opId: op, cancelaPedido: conPedido === true, motivo: m.slice(0, 200) });
+  const c = P?.ok && (r.ok || !("soporte" in r && r.soporte)) ? await cancelarAceptadoEquipo(s, { numero: P.numero, motivo: "otro", interno: m.slice(0, 200) }) : null;
+  if (P?.ok && !c?.ok) await avisarCierreSinCancelar(op).catch(() => undefined); // A-1 · el barrido la repite si esta no sale
   listo();
+  if (c?.ok) { const d = textoPanelCancelar(c.devolucion); return { ok: true, mensaje: E2(`Cancelada en DoorDash y el pedido también. ${d.es} Quedó en la auditoría.`, `Canceled at DoorDash and the order too. ${d.en} It's in the audit log.`) }; }
   if (!r.ok) return { ok: false, mensaje: es ? r.msg.es : r.msg.en };
-  return { ok: true, mensaje: conPedido === true ? E2("Cancelada en DoorDash y el pedido también. Se devuelve al cliente. Quedó en la auditoría.", "Canceled at DoorDash and the order too. The customer is refunded. It's in the audit log.")
-    : E2("Cancelada en DoorDash. Quedó en la auditoría.", "Canceled at DoorDash. It's in the audit log.") };
+  if (c) return { ok: false, mensaje: E2(`DoorDash quedó cancelado, pero el pedido no: ${c.msg.es}`, `DoorDash was canceled, but the order was not: ${c.msg.en}`) };
+  return { ok: true, mensaje: E2("Cancelada en DoorDash. Quedó en la auditoría.", "Canceled at DoorDash. It's in the audit log.") };
 }
 
 /* «Volver a pedir Dasher»: manda el pedido otra vez a DoorDash (la misma función del despacho, a mano). */

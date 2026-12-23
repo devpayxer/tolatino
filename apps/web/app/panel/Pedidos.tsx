@@ -12,7 +12,7 @@ import { repAsignar, repOfertaCancelar, repOfrecer, repRecogido } from "./accion
 import { rutaBloque, type RutaUi } from "./RutaPanel";
 import { driveCancelar } from "./acciones-drive";
 import type { DriveVista } from "@/lib/drive-panel";
-import { ayudaReponer, ayudaResponder, encargoNoEntregado, pedidoCancelar, pedidoDevolver, pedidoPaso, pedidoPedirResena, pedidoSeguimiento, pedidosAjustes, pedidosModulo } from "./acciones-pedidos";
+import { ayudaReponer, ayudaResponder, encargoNoEntregado, pedidoCancelar, pedidoNoEntregado, pedidoDevolver, pedidoPaso, pedidoPedirResena, pedidoSeguimiento, pedidosAjustes, pedidosModulo } from "./acciones-pedidos";
 import { nombreUnidad } from "@/lib/unidad-venta";
 import type { Ctx, Editor } from "./Panel";
 import { clientesTabs, hoyMesas } from "./Reservas";
@@ -33,7 +33,8 @@ export type PedPanel = {
 };
 type Sec = { blocks: (Bloque | null)[]; ed: Editor | null; tail?: (Bloque | null)[] };
 import { usd as money } from "@/lib/dinero-comun";
-import { esNoEntrega, NO_ENTREGA, type NoEntrega } from "@/lib/encargo-no-entregado-comun";
+import { esNoEntrega } from "@/lib/encargo-no-entregado-comun";
+import { avisoTarde, noEntregaBloques } from "./NoEntrega";
 import { dineroAlNegocio, notaAlSoltar, textoPanelCancelar, type DevCancelar, type DevCuenta } from "@/lib/devolucion-cancelar";
 import { MOTIVOS_CX_NEG, MOTIVO_CX_NEG_L, OTRO_MAX, OTRO_MIN, motivoCxNegTexto, type MotivoCxNeg } from "@/lib/pedido-cancelar-comun";
 const PAGO_L = (es: unknown): Record<string, string> => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return { held: E2("retenido", "held"), captured: E2("cobrado", "charged"), released: E2("liberado", "released"), refunded: E2("devuelto", "refunded"), partially_refunded: E2("devuelto en parte", "partly refunded"), failed: E2("falló", "failed") }; };
@@ -229,6 +230,7 @@ export function pedidoDetalle(c: Ctx): Sec {
     { type: "head", eye: `${enc ? E2("ENCARGO", "SPECIAL ORDER") : E2("PEDIDO", "ORDER")} · ${nombreVisible(x.who, es).toUpperCase()}`, t: enc ? `${E2("Encargo", "Special order")} #${x.numero}` : `${E2("Pedido", "Order")} #${x.numero} · ${x.modo}`, s: es ? x.s.es : x.s.en, onBack: c.closeDet },
     { type: "kv", items: [{ k: E2("CLIENTE", "CLIENT"), v: nombreVisible(x.who, es) }, enc ? { k: E2("PARA", "FOR"), v: `${fecha} · ${enc.entrega ? E2("entrega", "delivery") : E2("recoge", "pickup")}` } : { k: E2("PROMETIDO", "PROMISED"), v: x.entrega?.llega ?? x.listo }, { k: E2("PAGO", "PAYMENT"), v: x.pago ? `${E2("Tarjeta", "Card")}${x.pago.ultimos4 ? ` ·· ${x.pago.ultimos4}` : ""} · ${(PAGO_L(es)[x.pago.estado] ?? x.pago.estado)}` : x.entrega ? E2("Efectivo al entregar", "Cash on delivery") : enc ? E2("Efectivo al recoger", "Cash at pickup") : E2("En el local", "At the store") }] },
   ];
+  out.push(avisoTarde(c, x.tarde));
   if (enc && (x.st === "pend" || x.st === "ok" || x.st === "ready" || x.st === "out")) {
     if (ev?.noSalio) out.push({ type: "note", tone: "danger", icon: "warning", t: E2("La franja ya pasó y no ha salido. Llama o escribe al cliente: llévalo hoy, entrégalo en tu local o cancélalo y se le devuelve todo.", "The window has passed and it has not left. Call or message the client: take it today, hand it over at your store, or cancel it and they get everything back.") });
     out.push({ type: "note", tone: "ink", icon: "calendar", t: (enc.entrega ? E2(`Entrega el ${fecha}. Lo lleva tu equipo y se entrega en la mano.${ev?.sale ? ` Sale a las ${ev.sale}.` : ""}`, `Delivery on ${fecha}. Your team takes it and hands it over in person.${ev?.sale ? ` Leaves at ${ev.sale}.` : ""}`) : E2(`Se entrega el ${fecha}.`, `Hand it over on ${fecha}.`)) + (enc.futuro && x.st === "ok" && ev ? E2(` La preparación empieza el ${ev.empieza.es}.`, ` Preparation starts ${ev.empieza.en}.`) : "") });
@@ -376,30 +378,10 @@ export function pedidoDetalle(c: Ctx): Sec {
       help: ENT.seguimiento ? E2("El cliente ya lo ve en su pedido.", "The client already sees it in their order.") : E2("Pega el enlace de la app externa: el cliente lo ve en su pedido.", "Paste the external app's link: the client sees it in their order.") },
       { type: "acts", items: [{ l: E2("Guardar enlace", "Save link"), v: "secondary", icon: "check", off: c.pending || !val.trim() || val === ENT.seguimiento, onClick: () => c.run(() => pedidoSeguimiento(c.d.id, x.numero, val), E2("Enlace guardado: el cliente ya lo ve.", "Link saved: the client sees it now.")) }] });
   }
-  out.push(...noEntregaBloques(c, x));
+  out.push(...noEntregaBloques(c, { numero: x.numero, v: x.noEntrega, cosa: x.encargo ? "encargo" : "pedido", accion: (m, visto) => (x.encargo ? encargoNoEntregado : pedidoNoEntregado)(c.d.id, x.numero, m, visto) }));
   out.push(...cancelarBloques(c, x));
   out.push(...ayudaBloques(c, x.numero));
   return { blocks: out, ed: null };
-}
-
-/* P-2b · «No se pudo entregar» de un encargo en camino: dos motivos, cuánto vuelve con cada uno (lo calcula el servidor) y a confirmar. Como DoorDash y Uber
-   Eats («customer unavailable»). Lo ve quien puede cancelar un pedido aceptado (acciones-pedidos › encargoNoEntregado lo decide otra vez). */
-function noEntregaBloques(c: Ctx, x: DetallePed): (Bloque | null)[] {
-  const { E2, es } = c, v = x.noEntrega;
-  if (!v || !(c.d.kind === "owner" || c.d.partes.includes("all") || (c.d.partes.includes("ord") && c.d.partes.includes("pay")))) return [];
-  const key = `noent:${x.numero}`, h = c.ui[key] as { m: NoEntrega | null } | null | undefined;
-  if (!h) return [{ type: "acts", pt: "4px", items: [{ l: E2("No se pudo entregar", "Could not deliver"), v: "secondary", icon: "close", off: c.pending, onClick: () => c.setUi({ [key]: { m: null } }) }] }];
-  const cents = h.m === "enc_nadie" ? v.nadie : v.negocio, falta = h.m === "enc_nadie" && !v.empezo;
-  const out: (Bloque | null)[] = [{ type: "group", k: E2("NO SE PUDO ENTREGAR", "COULD NOT DELIVER") },
-    { type: "chips", k: E2("¿QUÉ PASÓ? · LO VE EL CLIENTE", "WHAT HAPPENED? · THE CLIENT SEES IT"), items: NO_ENTREGA.map((m) => ({ l: m === "enc_nadie" ? E2("Nadie lo recibió", "Nobody received it") : E2("No pudimos llevarlo", "We could not deliver it"), v: h.m === m ? "selected" : "filter", onClick: () => c.setUi({ [key]: { m } }) })) }];
-  if (falta) out.push({ type: "note", tone: "info", icon: "clock", t: E2("Su franja todavía no empieza: esto se marca desde esa hora.", "Its time window has not started: this can be marked from then on.") });
-  else if (h.m) out.push({ type: "note", tone: "danger", icon: "warning", t: `${cents > 0 ? E2(`Se devuelven ${money(cents)} a la tarjeta del cliente.`, `${money(cents)} goes back to the client's card.`) : E2("No queda nada por devolver.", "There is nothing left to refund.")} ${h.m === "enc_nadie"
-    ? E2("Es todo menos el envío y la propina, porque el viaje se hizo. Queda anotado que lo dices tú, y el cliente puede pedir ayuda si no está de acuerdo.", "That is everything except the delivery fee and tip, because the trip was made. It is recorded that you said so, and the client can ask for help if they disagree.")
-    : E2("Es todo lo que pagó, con el envío y la propina: un accidente, se dañó u otra causa del negocio.", "That is everything they paid, delivery fee and tip included: an accident, damage or another cause on your side.")} ${E2("El encargo queda cancelado y no se puede deshacer.", "The special order is cancelled and this cannot be undone.")}` });
-  out.push({ type: "acts", items: [{ l: h.m && !falta && cents > 0 ? E2(`Confirmar y devolver ${money(cents)}`, `Confirm and refund ${money(cents)}`) : E2("Confirmar", "Confirm"), v: "primary", icon: "check", off: c.pending || !h.m || falta,
-    onClick: () => c.run(() => encargoNoEntregado(c.d.id, x.numero, h.m ?? "", cents), (r: { devolucion?: DevCancelar }) => { const t = r?.devolucion ? dineroAlNegocio(r.devolucion) : { es: "", en: "" }; return `${E2("Encargo cerrado.", "Special order closed.")}${es ? t.es : t.en}`; }, () => c.setUi({ [key]: null })) },
-    { l: E2("Volver", "Go back"), v: "ghost", off: c.pending, onClick: () => c.setUi({ [key]: null }) }] });
-  return out;
 }
 
 /* BX (12 dic) · «Cancelar pedido» de un pedido YA aceptado (aceptado, en cocina o listo), con motivo. Como DoorDash Merchant (Issue with order › cancelar con
@@ -423,7 +405,7 @@ function cancelarBloques(c: Ctx, x: DetallePed): (Bloque | null)[] {
     // P-2b · Un encargo que salió y no se entregó: cuánto volvió y, si nadie lo recibió, que el envío y la propina se quedaron.
     if (esNoEntrega(x.cxNeg.m)) {
       const t = dineroAlNegocio({ e: x.cxNeg.monto ? x.cxNeg.dinero as "hecha" | "en_camino" | "fallida" : "nada", monto: x.cxNeg.monto ?? 0 }), nadie = x.cxNeg.m === "enc_nadie";
-      out.push({ type: "note", tone: x.cxNeg.dinero === "fallida" ? "warn" : "ink", icon: "close", t: `${E2("No se pudo entregar", "Could not deliver")}: ${es ? m.es : m.en}.${es ? t.es : t.en}${nadie ? E2(" El envío y la propina no se devolvieron.", " The delivery fee and the tip were not refunded.") : ""} ${E2("El cliente recibió el aviso.", "The client was notified.")}` });
+      out.push({ type: "note", tone: x.cxNeg.dinero === "fallida" ? "warn" : "ink", icon: "close", t: `${E2("No se pudo entregar", "Could not deliver")}: ${es ? m.es : m.en}.${es ? t.es : t.en}${!nadie ? "" : x.cxNeg.monto ? E2(" El envío y la propina no se devolvieron.", " The delivery fee and the tip were not refunded.") : E2(" No se devolvió nada: el pedido se preparó y el viaje se hizo.", " Nothing was refunded: the order was prepared and the trip was made.")} ${E2("El cliente recibió el aviso.", "The client was notified.")}` });
       return out;
     }
     const dn = DIN[x.cxNeg.dinero] ?? DIN.en_camino!;

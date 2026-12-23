@@ -41,9 +41,42 @@ reclamo y después se borran.
 | Lo lleva una app externa | No hay mapa de To'Latino: el cliente sigue el enlace de esa app. |
 | Pedidos en línea apagado | Se guarda igual; se aplica cuando lo enciendas. |
 
+## No se pudo entregar
+En el detalle de un pedido **en camino** que lleva tu equipo sale **No se pudo entregar**. Eliges qué pasó y, antes de confirmar, ves cuánto vuelve.
+
+| | No pudimos llevarlo | Nadie lo recibió |
+|---|---|---|
+| **Comida** | Vuelve todo | No vuelve nada: se preparó y el viaje se hizo |
+| **Mercado** | Vuelve todo | Vuelve todo menos el envío y la propina |
+| **Envío de una tienda** | Vuelve todo | No existe |
+
+- **Nadie lo recibió** se enciende cuando tu repartidor esperó **5 minutos** desde que llegó, llamó **2 veces** al cliente desde la app (que contesten o que suene al menos 20 segundos, con 1 minuto entre una y otra) y dejó la foto de la puerta.
+  Si falta algo, la pantalla dice qué. Sin eso (o si lo llevas tú, sin la app del repartidor), usa **No pudimos llevarlo**.
+- **Quién puede:** el dueño, quien tiene todo el panel, o quien tiene **Hoy y pedidos** y además **Cobros**.
+- El pedido queda cancelado y no se puede deshacer. Queda anotado quién lo dijo y por qué, y el cliente recibe el aviso con lo que pasó con su dinero.
+- Las existencias no vuelven solas. No cuenta en tu tasa de cancelaciones.
+
+| Caso | Qué pasa |
+|---|---|
+| Lleva **1 hora** en camino (comida y mercado) | Te llega un aviso, una vez. El cliente ya puede decir **No me llegó**. |
+| Lleva **3 horas** en camino | Lo ve el equipo de To'Latino. |
+| Un envío de tienda | Los plazos son el máximo de días que ofreces **más 2** y, para el equipo, **7 días** después. |
+| El cliente dice «No me llegó» | Respóndele en 24 horas. Si el pago solo está retenido, cierra el pedido con **No pudimos llevarlo** y no se le cobra nada. Si no contestas, lo revisa To'Latino. |
+| El monto cambió mientras lo veías | No se cierra: te dice el nuevo y confirmas otra vez. |
+| Lo lleva DoorDash | No se cierra desde aquí: se cierra con lo que DoorDash reporte. |
+| Lleva alcohol | «Nadie lo recibió» sigue el camino del repartidor con la identificación. **No pudimos llevarlo** sí se puede, con todo de vuelta. |
+| El cliente reclamó el cobro a su banco | No se cierra desde aquí: escríbenos. |
+| Pagaba en efectivo | Se cierra igual; no hay nada que devolver. |
+
+Los encargos con fecha tienen su regla en `panel-encargos.md`.
+
 ## Preguntas frecuentes
 **¿Dónde invito a mis repartidores?** En **Entrega › Tus repartidores**: nombre y teléfono, y la persona entra con su código a
 To’Latino Repartidor (ver `repartidor.md`). Si no tienes repartidores, marcas tú los pedidos en el panel («Salió en camino» y «Entregado»).
+
+**Nadie abrió, pero mi repartidor llamó desde su propio teléfono. ¿Qué uso?** **No pudimos llevarlo**: esa llamada no queda registrada, así que al cliente le vuelve todo.
+
+**¿Mi repartidor puede cerrar el pedido?** No. Él avisa; lo cierras tú.
 
 ## Ofrecer solo y los pedidos programados
 En **Entrega › Al recoger y al entregar**, **Ofrecer solo a los repartidores**: cuando aceptas un delivery que no tiene
@@ -113,9 +146,42 @@ Positions are kept for 14 days to clear up a claim and are then deleted.
 | An external app carries it | There is no To'Latino map: the customer follows that app's link. |
 | Online orders off | It is saved anyway; it applies when you turn it on. |
 
+### Could not deliver
+On the detail of an order **on its way** with your team you see **Could not deliver**. You choose what happened and, before confirming, you see how much is refunded.
+
+| | We could not deliver it | Nobody received it |
+|---|---|---|
+| **Food** | Everything goes back | Nothing goes back: it was prepared and the trip was made |
+| **Market** | Everything goes back | Everything except the delivery fee and the tip |
+| **Store shipment** | Everything goes back | Does not exist |
+
+- **Nobody received it** turns on when your driver waited **5 minutes** after arriving, called the customer **2 times** from the app (answered, or ringing for at least 20 seconds, 1 minute apart) and left the photo of the door. If
+  something is missing, the screen says what. Without that (or if you deliver it yourself, without the driver app), use **We could not deliver it**.
+- **Who can:** the owner, someone with the whole dashboard, or someone with **Today and orders** plus **Payouts**.
+- The order is cancelled and it cannot be undone. Who said so and why is recorded, and the customer gets the notice with what happened to their money.
+- Stock does not come back by itself. It does not count in your cancellation rate.
+
+| Case | What happens |
+|---|---|
+| **1 hour** on its way (food and market) | You get a notice, once. The customer can now say **It never arrived**. |
+| **3 hours** on its way | The To'Latino team sees it. |
+| A store shipment | The limits are the maximum number of days you offer **plus 2** and, for the team, **7 days** later. |
+| The customer says "It never arrived" | Reply within 24 hours. If the payment is only on hold, close the order with **We could not deliver it** and they are charged nothing. If you do not reply, To'Latino reviews it. |
+| The amount changed while you were looking | It is not closed: you see the new one and confirm again. |
+| DoorDash has it | It is not closed from here: it closes with what DoorDash reports. |
+| It has alcohol | "Nobody received it" follows the driver's path with the ID check. **We could not deliver it** is allowed, with everything back. |
+| The customer disputed the charge with their bank | It is not closed from here: contact us. |
+| They were paying cash | It is closed the same way; there is nothing to refund. |
+
+Special orders by date have their own rule in `panel-encargos.md`.
+
 ### FAQ
 **Where do I invite my drivers?** In **Delivery › Your drivers**: name and phone, and the person signs in with their code to To'Latino Driver
 (see `repartidor.md`). If you have no drivers, you mark the orders yourself in the dashboard («Out for delivery» and «Delivered»).
+
+**Nobody answered, but my driver called from their own phone. What do I use?** **We could not deliver it**: that call is not recorded, so the customer gets everything back.
+
+**Can my driver close the order?** No. They report it; you close it.
 
 ### Offer automatically and scheduled orders
 In **Delivery › At pickup and delivery**, **Offer to drivers automatically**: when you accept a delivery that has no driver, it is offered

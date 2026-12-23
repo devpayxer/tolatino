@@ -4,6 +4,8 @@ import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
 import { fiestaVista } from "@/lib/fiestas-reservas";
 import { FiestaEstado } from "./FiestaEstado";
+import { FranjaSeFue } from "@/app/(app)/FranjaSeFue";
+import { cancelaFiesta } from "@/lib/puede-cancelar";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Tu fiesta · To'Latino" };
@@ -14,5 +16,5 @@ export default async function Page({ params }: { params: Promise<{ num: string }
   if (!u) redirect(`/entrar?volver=${encodeURIComponent(`/fiesta/${num}`)}`);
   const x = await fiestaVista(u.id, num);
   if (!x) notFound();
-  return <FiestaEstado x={x} es={lang === "es"} />;
+  return <FiestaEstado franja={<FranjaSeFue persona={u.id} numero={num} cancela={cancelaFiesta(x)} es={lang === "es"} />} x={x} es={lang === "es"} />;
 }

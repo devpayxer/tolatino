@@ -112,7 +112,7 @@ async function unaCancelacion<T>(opId: string, fn: () => Promise<T>): Promise<{ 
   finally { await db().query(`update operations set details = details - 'drive_cx' where id = $1::bigint and details->'drive_cx'->>'m' = $2`, [opId, marca]).catch(() => undefined); }
 }
 export async function cancelarEntregaDriveNegocio(x: { negocio: string; numero: string; userId: string; motivo: string }): Promise<{ ok: true; opId: string } | { ok: false; msg: Bi; soporte?: boolean }> {
-  if (typeof x.negocio !== "string" || !/^\d{1,12}$/.test(String(x.numero))) return no("Ese pedido no existe.", "That order does not exist.");
+  if (typeof x.negocio !== "string" || !/^(?:M-)?\d{1,12}$/.test(String(x.numero))) return no("Ese pedido no existe.", "That order does not exist.");
   const o = (await db().query<{ id: string; ciudad: string }>(
     `select id::text, city_id as ciudad from operations where business_id = $1 and number = $2 and kind in ('order', 'market_order')`, [x.negocio, String(x.numero)])).rows[0];
   if (!o) return no("Ese pedido no existe.", "That order does not exist.");

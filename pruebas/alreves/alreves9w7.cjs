@@ -18,7 +18,7 @@ const casos = [
   // [guardián, qué se siembra, archivo, texto a cambiar, por qué, debe caer]
   ['ofertaDiceCuantoPaga', 'la oferta sin el pago', T, KP, '', true],
   ['ofertaDiceCuantoPaga', 'la oferta sin las millas', T, '{ k: E2("MILLAS", "MILES"), v: o.millas }', '', true],
-  ['ofertaDiceCuantoPaga', 'la oferta sin la zona', T, '{ k: E2("ZONA", "AREA"), v: o.zona }, ', '', true],
+  ['ofertaDiceCuantoPaga', 'la oferta sin la zona', T, '...(o.zona !== o.llevas ? [{ k: E2("ZONA", "AREA"), v: o.zona }] : []), ', '', true],
   ['ofertaDiceCuantoPaga', 'el pago se muestra después de «Aceptar»', T, KP, '', true, 'onClick: a.pedirRechazo }] });\n', `onClick: a.pedirRechazo }] });\n    B.push({ type: "kpis", items: [${KP.replace(/, $/, '')}] });\n`],
   ['ofertaDiceCuantoPaga', 'la pantalla calcula el pago del viaje', T, 'o.pago.cents != null ? money(o.pago.cents) :', 'o.pago.cents != null ? money(Math.round(o.pago.cents * 0.8)) :', true],
   ['ofertaDiceCuantoPaga', 'el pedido del negocio sin lo acordado', T, 'const acordado = o.acordado;', 'const acordado = undefined as number | undefined;', true],
