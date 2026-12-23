@@ -13,6 +13,7 @@
 // Uso: DATABASE_URL=… node pruebas/e2e/din9t2.cjs   (por defecto lee la de $PRUEBAS_SECRETOS, como las demás pruebas)
 const ENT = require('../lib/entorno.cjs');
 const { cargar } = require('../lib/ts-servidor.cjs');
+const REALES = require('../lib/ayuda-reales.cjs');
 const { completarPasarela } = require('../lib/pasarela-mentira.cjs');
 const crypto = require('crypto');
 if (!ENT.DBURL) { console.error('✗ falta DATABASE_URL (corre pruebas/servir/base.sh o pásala)'); process.exit(1); }
@@ -175,10 +176,11 @@ const alertasDe = (kind, sujeto) => n1(`select count(*)::int as n from money_ale
 
   console.log('3 · Ayuda de la cita: llave del caso y lo devuelto una vez');
   const XB = await datos('NEG-BELL');
-  const AY = cargar('apps/web/lib/ayuda-cita.ts', { './config': { cfgSql: () => '24', valor: async () => 24 }, './plazo-txt': { horasTxt: () => '' }, './colas': { COLA_AYUDA_SQL: "'sop'" }, './db': D, './cobros': cobros,
+  const AY = cargar('apps/web/lib/ayuda-cita.ts', { './ayuda-acuerdo': REALES.acuerdo(D, cobros), './ayuda-etapa': REALES.etapa(), './devolucion-cancelar': REALES.cancelar(), './config': { cfgSql: () => '24', valor: async () => 24 }, './plazo-txt': { horasTxt: () => '' }, './colas': { COLA_AYUDA_SQL: "'sop'" }, './db': D, './cobros': cobros,
     './ayuda': { escalarVencidas: async () => undefined }, './ayuda-estafa': { esEstafa: () => false, pausarPorAyuda: async () => undefined }, './avisos': avisos });
   async function ayuda() {
     const c = await cobro(XB, 3000, { num: `C-${++NUM}`, kind: 'appointment', pkind: 'deposit' });
+    await db.query(`update operations set status = 'done', done_at = now() where id = $1::bigint`, [c.op]); // 22 dic (S4): con la cita abierta la Ayuda ya no devuelve
     const h = (await q1(`insert into help_requests (number, operation_id, business_id, city_id, user_id, reason, wants, amount_cents, status) values ($1, $2::bigint, $3, 'hzl', $4, 'cobro', 'devolver', 2000, 'open') returning id::text`, [`H-${c.num}`, c.op, XB.b, XB.u])).id;
     return { ...c, h };
   }

@@ -10,6 +10,7 @@
 const path = require('path');
 const ENT = require('../lib/entorno.cjs');
 const { cargar } = require('../lib/ts-servidor.cjs');
+const REALES = require('../lib/ayuda-reales.cjs');
 const tel = require('../lib/telefono-libre.cjs');
 const { Client } = require(path.join(__dirname, '..', '..', 'apps/web/node_modules/pg'));
 
@@ -45,7 +46,7 @@ const parte = (m) => console.log(`\n${m}`);
   const OT = cargar('apps/web/lib/oficios-texto.ts');
   const comunSub = cargar('apps/web/lib/catalogo-auto-comun.ts');
   const VH = cargar('apps/web/lib/vehiculos.ts', { './db': B, './catalogo-auto-comun': comunSub, './autos-comun': cargar('apps/web/lib/autos-comun.ts') });
-  const EST = cargar('apps/web/lib/estimados.ts', { './tarifa': cargar('apps/web/lib/tarifa.ts', { './oficios-texto': cargar('apps/web/lib/oficios-texto.ts') }), './oficios-texto': cargar('apps/web/lib/oficios-texto.ts'), './db': B, './acceso-db': ACC, './cobros': COB, './pagos/pasarela': PAS, './pagos/verificacion': VER, './vista-equipo': { soloLectura: () => false }, './avisos': AV,
+  const EST = cargar('apps/web/lib/estimados.ts', { './ayuda-acuerdo': REALES.acuerdo(B, COB), './tarifa': cargar('apps/web/lib/tarifa.ts', { './oficios-texto': cargar('apps/web/lib/oficios-texto.ts') }), './oficios-texto': cargar('apps/web/lib/oficios-texto.ts'), './db': B, './acceso-db': ACC, './cobros': COB, './pagos/pasarela': PAS, './pagos/verificacion': VER, './vista-equipo': { soloLectura: () => false }, './avisos': AV,
     './dinero-alertas': { alertarOtroMontoPago: async () => undefined } });
   const CIT = cargar('apps/web/lib/citas.ts', { './cambio-cita': cargar('apps/web/lib/cambio-cita.ts'), './total-servicio': cargar('apps/web/lib/total-servicio.ts'), './catalogo-sub': cargar('apps/web/lib/catalogo-sub.ts', { './attrs-plantilla': cargar('apps/web/lib/attrs-plantilla.ts'), './db': B, './catalogo-auto-comun': cargar('apps/web/lib/catalogo-auto-comun.ts') }),
     './dias-especiales': cargar('apps/web/lib/dias-especiales.ts'), './visible-publico': cargar('apps/web/lib/visible-publico.ts'),

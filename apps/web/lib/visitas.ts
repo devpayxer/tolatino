@@ -316,12 +316,13 @@ export async function enviarVisita(userId: string, negocio: string, f: VisitaIn,
     c.release();
   }
 }
-/* 9n-4 · La garantía de una ayuda: suya, de este negocio, del mismo servicio, «que vuelva sin cargo» aceptado por el negocio y sin usar (se bloquea). */
+/* 9n-4 · La garantía de una ayuda: suya, de este negocio, del mismo servicio, «que vuelva sin cargo» aceptado por el negocio y sin usar (se bloquea).
+   22 dic (S4) · Aceptada a media cita, vale cuando la cita ya cerró. */
 async function garantiaPara(c: Q, userId: string, negocio: string, num: string, svc: string): Promise<{ id: string; h: string; de: string } | null> {
   if (!/^H-\d{1,12}$/.test(num)) return null;
   return (await c.query<{ id: string; h: string; de: string }>(
     `select h.id::text, h.number as h, o.number as de from help_requests h join operations o on o.id = h.operation_id
-      where h.number = $1 and h.user_id = $2 and h.business_id = $3 and o.details->>'svcId' = $4 and h.wants = 'reponer' and h.decision = 'ok'
+      where h.number = $1 and h.user_id = $2 and h.business_id = $3 and o.details->>'svcId' = $4 and h.wants = 'reponer' and h.decision = 'ok' and o.status = 'done'
         and h.status in ('answered', 'resolved') and h.warranty_op_id is null and o.details->>'rubro' in ('auto', 'hogar') for update of h`, [num, userId, negocio, svc])).rows[0] ?? null;
 }
 export async function puedeVisita(c: Q, x: Ctx): Promise<"pausa" | "tope" | "apagado" | null> {
