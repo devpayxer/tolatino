@@ -166,7 +166,7 @@ const devolverOfertas = () => { for (const x of ofertas0.split(';').filter(Boole
   await shot(m, 'b19-free-m.png', true);
   sql(`update platform_config set value='0' where key='free_ops_cap'`);
   await m.reload(); await m.locator('[data-screen-label="Resumen · menú"]').waitFor();
-  ok(/PAGO EN EL LOCAL/.test(await m.locator('[data-screen-label="Ficha · barra de pedido"]').innerText()), 'Free sin pedidos: lista y Llamar');
+  ok(/PIDE LLAMANDO/.test(await m.locator('[data-screen-label="Ficha · barra de pedido"]').innerText()), 'Free sin pedidos: lista y Llamar');
   await shot(m, 'b20-free-tope-m.png', true);
   sql(`update platform_config set value='10' where key='free_ops_cap'`); sql(`update business_stats_cache set plan='pro' where business_id='${BIZ}'`);
 
