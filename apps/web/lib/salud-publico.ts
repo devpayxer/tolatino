@@ -10,7 +10,7 @@ import type { HerrSalud } from "./salud-pro-comun";
    licencia VERIFICADA), los seguros que acepta, el precio sin seguro, la espera sin cita y «Tu seguro» de la persona.
    Lo calcula el servidor; el cliente solo muestra (la compatibilidad se recalcula al pedir la cita). */
 type Bi = { es: string; en: string };
-export type SvcPub = { id: string; sec: string | null; name: Bi; desc: Bi; cents: number; gratis: boolean; dur: number; k: string; esc: boolean; ses: number | null; rem: boolean; no: Bi[]; foto: string | null; who: string[] };
+export type SvcPub = { id: string; sec: string | null; name: Bi; desc: Bi; cents: number; gratis: boolean; dur: number; k: string; esc: boolean; ses: number | null; seg: string[]; rem: boolean; no: Bi[]; foto: string | null; who: string[] };
 export type ProfPub = { id: string; nombre: string; rol: Bi | null; foto: string | null; langs: string[]; lic: Bi };
 export type SaludPublico = {
   negocio: { id: string; nombre: string; direccion: string | null; alConfirmar: boolean; telefono: string | null; foto: string | null };
@@ -31,7 +31,7 @@ export async function saludPublico(negocio: string, userId: string | null): Prom
     db().query<{ id: string; name: Bi }>(`select id::text, name from item_sections where business_id = $1 and module = 'svc' and removed_at is null order by sort, item_sections.id`, [negocio]),
     db().query<SvcPub>(
       `select i.id::text, i.section_id::text as sec, i.name, ('{"es":"","en":""}'::jsonb || coalesce(i.descr, '{}')) as desc, i.price_cents as cents, i.is_free as gratis, coalesce(i.duration_min, 30) as dur,
-              coalesce(i.svc_kind, 'cons') as k, coalesce((i.svc_attrs->>'esc')::boolean, false) as esc, (i.svc_attrs->>'ses')::int as ses, coalesce((i.svc_attrs->>'rem')::boolean, false) as rem,
+              coalesce(i.svc_kind, 'cons') as k, coalesce((i.svc_attrs->>'esc')::boolean, false) as esc, (i.svc_attrs->>'ses')::int as ses, coalesce(array(select jsonb_array_elements_text(i.svc_attrs->'seg')), '{}') as seg, coalesce((i.svc_attrs->>'rem')::boolean, false) as rem,
               coalesce(i.svc_attrs->'no', '[]'::jsonb) as no, i.photos[1] as foto,
               coalesce((select array_agg(s.member_id::text) from staff_services s where s.item_id = i.id), '{}') as who
          from items i where i.business_id = $1 and ${SERVICIO_VIVO("i")} order by i.sort, i.id`, [negocio]),

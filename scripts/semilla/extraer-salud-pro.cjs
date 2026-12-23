@@ -81,6 +81,9 @@ out.push(`insert into pro_settings (business_id, days, warranty_days, estimate_f
    where b.is_demo and b.category_id = 'NEG-PRO'
   on conflict (business_id) do update set days = excluded.days, warranty_days = excluded.warranty_days, estimate_first = excluded.estimate_first, insurers_n = excluded.insurers_n,
      compares = excluded.compares, payment_plan = excluded.payment_plan, urgent = excluded.urgent where pro_settings.updated_by is null;`);
+out.push(`-- DO-2 · con qué seguros no cuesta cada servicio «gratis con tu seguro» (la misma regla de la 1074)
+update items i set svc_attrs = coalesce(i.svc_attrs, '{}'::jsonb) || jsonb_build_object('seg', to_jsonb(h.insurers))
+  from health_settings h where h.business_id = i.business_id and i.module = 'svc' and i.svc_kind = 'free' and cardinality(h.insurers) > 0 and i.business_id in (select id from businesses where is_demo) and not coalesce(i.svc_attrs, '{}'::jsonb) ? 'seg';`);
 out.push("commit;");
 process.stdout.write(out.join("\n") + "\n");
 process.stderr.write(`servicios: ${n}\n`);

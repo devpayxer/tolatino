@@ -8,7 +8,7 @@ import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition, type ComponentType, type MouseEvent } from "react";
 import type { Seguro } from "@/lib/mis-seguros";
-import { compat, nombreSeguro, precioSalud, type SeguroRef } from "@/lib/salud-compat";
+import { compat, nombreSeguro, precioSalud, sinCostoCon, type SeguroRef } from "@/lib/salud-compat";
 import type { SaludPublico, SvcPub } from "@/lib/salud-publico";
 import { seguroGuardar, seguroUsar } from "../../cuenta/seguros/acciones";
 import { abrirComoLlegar } from "@/lib/como-llegar";
@@ -44,7 +44,7 @@ export function useSalud(sp: SaludPublico | null, es: boolean, alElegir?: (id: s
   const cp = compat(sp.clinica, seg, sp.cat, es);
   const tg = (k: string) => sp.tags.includes(k);
   const soloSinCita = sp.servicios.every((s) => s.k === "walk");
-  const meta = (s: SvcPub) => [{ cons: E2("CONSULTA", "VISIT"), tele: E2("POR VIDEO", "VIDEO"), walk: E2("SIN CITA", "WALK-IN"), free: E2("GRATIS CON TU SEGURO", "FREE WITH INSURANCE"), proc: E2("PRECIO FIJO", "FLAT PRICE"), desde: E2("CON CITA", "BY APPOINTMENT"), cotiza: E2("CON CITA", "BY APPOINTMENT"), pack: E2("PAQUETE", "PACKAGE") }[s.k] ?? "",
+  const meta = (s: SvcPub) => [{ cons: E2("CONSULTA", "VISIT"), tele: E2("POR VIDEO", "VIDEO"), walk: E2("SIN CITA", "WALK-IN"), free: sinCostoCon(s, seg) ? E2("GRATIS CON TU SEGURO", "FREE WITH YOUR INSURANCE") : s.seg.length ? E2("GRATIS CON ALGUNOS SEGUROS", "FREE WITH SOME INSURANCE") : E2("CON CITA", "BY APPOINTMENT"), proc: E2("PRECIO FIJO", "FLAT PRICE"), desde: E2("CON CITA", "BY APPOINTMENT"), cotiza: E2("CON CITA", "BY APPOINTMENT"), pack: E2("PAQUETE", "PACKAGE") }[s.k] ?? "",
     s.k !== "walk" ? `${s.dur} MIN` : "", s.k === "walk" && sp.espera ? E2(`ESPERA ~${sp.espera.min} MIN AHORA`, `~${sp.espera.min} MIN WAIT NOW`) : ""].filter(Boolean).join(" · ");
   const item = (s: SvcPub) => { const P = precioSalud(s, sp.clinica, seg, es); return { id: s.id, name: nm(s.name), foto: s.foto, meta: `${meta(s)}${P.s ? ` · ${P.s}` : ""}`, price: P.l, walk: s.k === "walk" }; };
   const secs = [...sp.secciones.map((sc) => ({ title: nm(sc.name).toUpperCase(), items: sp.servicios.filter((s) => s.sec === sc.id).map(item) })),
@@ -168,6 +168,7 @@ export function SaHoja({ v }: { v: Sa }) {
             <div>
               <div className="font-display text-[22px] font-extrabold leading-[1.15] tracking-[-0.035em]">{nm(s.name)}</div>
               <div className="mt-[9px] flex flex-wrap items-center gap-2.5"><span className="font-display text-[17px] font-extrabold leading-none tracking-[-0.02em]">{P.l}</span>{P.s && <span className="font-mono text-[10px] font-semibold tracking-[0.06em] text-ink/60">{P.s}</span>}</div>
+              {s.k === "free" && s.seg.length > 0 && !s.gratis && <div className="mt-2 text-pretty text-[12px] font-semibold leading-[1.5] text-ink/70">{`${E2("El consultorio dice que no cuesta con: ", "The clinic says it costs nothing with: ")}${sp.cat.filter((x) => s.seg.includes(x.key) && sp.clinica.ins.includes(x.key)).map((x) => nm(x.name)).join(", ")}.`}</div>}
               {nm(s.desc) && <p className="mt-2.5 text-pretty text-[13px] leading-[1.6] text-ink/65">{nm(s.desc)}</p>}
             </div>
             {s.no.length > 0 && (
