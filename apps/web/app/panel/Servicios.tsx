@@ -26,7 +26,7 @@ import { filaHerramientaDeporte } from "./Deporte";
 import { filaHerramientaFe } from "./Fe";
 import { filaHerramientaInm, filaPropiedades } from "./Inmuebles";
 import { filaHerramientaAutos, filaInventario } from "./Autos";
-import { DONATIVO, FE_DE_ITEM, LINEA_FE, LINEA_FUN } from "@/lib/fe-comun";
+import { DONATIVO, FE_DE_ITEM, LINEA_FE, LINEA_FUN, PAGO_ALLA, nombreSacro } from "@/lib/fe-comun";
 import { hNoche } from "@/lib/noche-comun";
 
 import { usd as fp } from "@/lib/dinero-comun";
@@ -141,8 +141,8 @@ function filaNoche(c: Ctx, s: Servicio, j: number, n: number): Fila {
 /* Iglesias (4ia): la fila dice la forma (gratis · donativo sugerido · total por escrito · curso) y cuándo; nunca un cobro en la app. */
 function filaFe(c: Ctx, s: Servicio, j: number, n: number): Fila {
   const { E2 } = c, f = FE_DE_ITEM(s.k, s.a?.fe), a = s.a ?? {};
-  const r = f === "tot" ? E2(`Total ${fp(s.cents)}`, `Total ${fp(s.cents)}`) : s.cents ? E2(`Donativo ${fp(s.cents)}`, `Donation ${fp(s.cents)}`) : E2("Gratis", "Free");
-  const m = [f === "curso" ? E2(`CURSO · ${a.sem ?? 0} SEMANAS`, `COURSE · ${a.sem ?? 0} WEEKS`) : f === "tot" ? E2("PRECIO TOTAL POR ESCRITO", "WRITTEN TOTAL PRICE") : f === "don" ? E2("DONATIVO SUGERIDO · SI NO PUEDEN, NO SE COBRA", "SUGGESTED DONATION · IF THEY CANNOT, NO CHARGE") : E2("GRATIS · LLEGAN A LA HORA", "FREE · THEY COME AT THE TIME"),
+  const conP = f === "pcaja" || f === "pieza", r = conP ? (s.cents ? fp(s.cents) : E2("Sin precio", "No price")) : f === "tot" ? E2(`Total ${fp(s.cents)}`, `Total ${fp(s.cents)}`) : s.cents ? E2(`Donativo ${fp(s.cents)}`, `Donation ${fp(s.cents)}`) : E2("Gratis", "Free");
+  const m = [f === "curso" ? E2(`CURSO · ${a.sem ?? 0} SEMANAS`, `COURSE · ${a.sem ?? 0} WEEKS`) : f === "tot" ? E2("PRECIO TOTAL POR ESCRITO", "WRITTEN TOTAL PRICE") : f === "pcaja" ? E2("PRECIO DE CAJA · SE PAGA ALLÁ", "REGISTER PRICE · PAID THERE") : f === "pieza" ? E2("PIEZA SUELTA · SE PAGA ALLÁ", "SINGLE ITEM · PAID THERE") : f === "don" ? E2("DONATIVO SUGERIDO · SI NO PUEDEN, NO SE COBRA", "SUGGESTED DONATION · IF THEY CANNOT, NO CHARGE") : E2("GRATIS · LLEGAN A LA HORA", "FREE · THEY COME AT THE TIME"),
     a.dur ? (c.es ? a.dur.es : a.dur.en || a.dur.es).toUpperCase() : ""].filter(Boolean).join(" · ");
   return { key: s.id, img: s.foto ? `url("${s.foto}")` : undefined, imgIni: s.foto ? undefined : s.name.es.slice(0, 1), imgW: "52px", t: s.name.es, s: s.desc.es || undefined, m, r,
     tag: s.adm != null ? E2("OCULTO POR TO’LATINO", "HIDDEN BY TO’LATINO") : s.oculto ? E2("OCULTO", "HIDDEN") : null, tone: s.adm != null ? "danger" : "neutral", dim: s.oculto || s.adm != null, onClick: () => c.det(`svc:${s.id}`),
@@ -176,7 +176,7 @@ export function servicioDetalle(c: Ctx, id: string): Sec {
     tsal: s0?.a?.sal ?? [], tfrom: s0?.a?.from?.es ?? "", tto: s0?.a?.to?.es ?? "", tdmin: s0?.a?.dmin ?? 120, tpax: s0?.a?.pax ?? (s0?.k === "priv" ? 4 : 14), tchild: s0?.a?.child ? String(s0.a.child / 100) : "", twait: s0?.a?.wait ?? 0,
     fh: s0?.a?.h ?? 4, fcap: s0?.a?.cap ? String(s0.a.cap) : "", fmont: !!s0?.a?.mont, finc: (s0?.a?.inc ?? []).map((z) => z.es).join("\n"), fu: s0?.a?.u?.es ?? "", fper: s0?.a?.per ? String(s0.a.per) : "", fmin: s0?.a?.min ?? 1, esc: !!s0?.a?.esc, gov: s0?.a?.gov ? String(s0.a.gov / 100) : "", cred: !!s0?.a?.cred, rem: !!s0?.a?.rem, hrs: s0?.a?.hrs ?? "", mes: !!s0?.a?.mes,
     unit: s0?.a?.unit ?? "caso", no: s0?.a?.no?.[0]?.es ?? "", noEn: s0?.a?.no?.[0]?.en ?? "" };
-  if (rub === "fe") sp0.k = s0 ? FE_DE_ITEM(s0.k, s0.a?.fe) : "gratis";
+  if (rub === "fe") sp0.k = s0 ? FE_DE_ITEM(s0.k, s0.a?.fe) : X.fe?.kind === "tienda" ? "pcaja" : "gratis";
   const base: FSvc = s0 ? { ...sp0, price: s0.k === "pct" ? String(s0.cents / 100) : String(s0.cents / 100), name: s0.name.es, en: s0.name.en, desc: s0.desc.es ?? "", descEn: s0.desc.en ?? "", sec: s0.sec ?? "", newSec: "", desde: s0.desde, dur: s0.dur, buf: s0.buf, foto: s0.foto, visible: !s0.oculto,
       hacen: Object.fromEntries(X.gente.map((p) => { const h = s0.hacen.find((z) => z.id === p.id); return [p.id, h ? (h.cents == null ? "" : String(h.cents / 100)) : null]; })),
       opts: s0.opts.map((g) => ({ t: g.t.es, tEn: g.t.en, o: g.o.map((o) => ({ n: o.n.es, nEn: o.n.en, p: o.p / 100, m: o.m })) })) }
@@ -335,17 +335,22 @@ export function servicioDetalle(c: Ctx, id: string): Sec {
   }
   if (rub === "fe" && !ex) {
     // Iglesias (neg-fe-listing.js fe; §4ia): gratis · donativo sugerido · precio total (solo funerarias) · curso con grupos (catecismo).
-    const KF: [string, string, string][] = [["gratis", E2("Gratis", "Free"), E2("MISAS, CULTOS, GRUPOS, DESPENSA, ORACIÓN Y CONSEJERÍA · LLEGAN A LA HORA", "MASSES, SERVICES, GROUPS, PANTRY, PRAYER AND COUNSELING · THEY COME AT THE TIME")],
+    // Ig-2 · precio de caja (solo tienda religiosa y botánica) y pieza suelta (solo funeraria); lo decide la subcategoría, también en una iglesia que además es tienda. El servidor lo revisa.
+    const cajaF = d.k === "pcaja", piezaF = d.k === "pieza", sacroF = nombreSacro({ es: d.name, en: d.en }), soloTienda = X.fe?.kind === "tienda" && !X.fe.mixta;
+    const KF0: [string, string, string][] = [["gratis", E2("Gratis", "Free"), E2("MISAS, CULTOS, GRUPOS, DESPENSA, ORACIÓN Y CONSEJERÍA · LLEGAN A LA HORA", "MASSES, SERVICES, GROUPS, PANTRY, PRAYER AND COUNSELING · THEY COME AT THE TIME")],
       ["don", E2("Donativo sugerido", "Suggested donation"), E2("SACRAMENTOS Y CELEBRACIONES · SI NO PUEDEN, NO SE COBRA", "SACRAMENTS AND CELEBRATIONS · IF THEY CANNOT, THERE IS NO CHARGE")],
-      ...(X.fe?.kind === "fun" ? [["tot", E2("Precio total por escrito", "Written total price"), E2("EL TOTAL ANTES DE FIRMAR · NADA SE AGREGA DESPUÉS", "THE TOTAL BEFORE SIGNING · NOTHING IS ADDED LATER")] as [string, string, string]] : []),
-      ["curso", E2("Curso con grupos", "Course with groups"), E2("CATECISMO O PREPARACIÓN · CON FECHA DE INICIO Y CUPO · SIN MATRÍCULA EN LA APP", "CATECHISM OR PREPARATION · WITH START DATE AND SPOTS · NO FEE IN THE APP")]];
+      ...(X.fe?.kind === "fun" ? [["tot", E2("Precio total por escrito", "Written total price"), E2("EL TOTAL ANTES DE FIRMAR · LO QUE VA APARTE SE DICE", "THE TOTAL BEFORE SIGNING · ANYTHING EXTRA IS STATED")] as [string, string, string]] : []),
+      ...(X.fe?.conPieza || piezaF ? [["pieza", E2("Pieza suelta", "Single item"), E2("URNA, COPIA DE UN CERTIFICADO, FLORES · SE PAGA ALLÁ", "URN, CERTIFICATE COPY, FLOWERS · PAID THERE")] as [string, string, string]] : []),
+      ...(X.fe?.conCaja || cajaF ? [["pcaja", E2("Precio de caja", "Register price"), E2("LO QUE VENDES EN TU TIENDA · SE PAGA ALLÁ", "WHAT YOU SELL IN YOUR STORE · PAID THERE")] as [string, string, string]] : []),
+      ["curso", E2("Curso con grupos", "Course with groups"), E2("CATECISMO O PREPARACIÓN · CON FECHA DE INICIO Y CUPO · SIN MATRÍCULA EN LA APP", "CATECHISM OR PREPARATION · WITH START DATE AND SPOTS · NO FEE IN THE APP")]], // Solo tienda: precio de caja o gratis; «Donativo sugerido» sale si lo que escribe es un sacramento o una ayuda.
+      KF = soloTienda ? KF0.filter((x) => x[0] === "pcaja" || x[0] === "gratis" || x[0] === d.k || (x[0] === "don" && sacroF)).reverse() : KF0;
     out.push({ type: "chips", k: E2("CÓMO SE DA", "HOW IT IS OFFERED"), help: KF.find((x) => x[0] === d.k)?.[2], items: KF.map(([k, l]) => ({ l, v: d.k === k ? "selected" : "filter", onClick: () => setF({ k, price: k === "gratis" ? "" : d.price }) })) });
     if (d.k === "curso") out.push({ type: "step", t: E2("Semanas", "Weeks"), s: E2("Cuánto dura, por ejemplo 40 semanas.", "How long it lasts, for example 40 weeks."), v: String(d.esem), onM: () => setF({ esem: Math.max(1, d.esem - 1) }), onP: () => setF({ esem: Math.min(104, d.esem + 1) }) });
-    out.push({ type: "field", k: E2("CUÁNDO Y CUÁNTO DURA · OPCIONAL", "WHEN AND HOW LONG · OPTIONAL"), val: d.fdur, max: 40, count: `${d.fdur.length}/40`, ph: E2("Ej. Con cita · 1 hora", "e.g. By appointment · 1 hour"), onChange: (v) => setF({ fdur: v.slice(0, 40) }) });
-    out.push({ type: "field", k: E2("LO QUE INCLUYE · UNO POR LÍNEA · OPCIONAL", "WHAT IS INCLUDED · ONE PER LINE · OPTIONAL"), val: d.finc, area: true, rows: 3, max: 360, ph: E2("Velorio 4 horas\nTraslado", "4-hour wake\nTransport"), onChange: (v) => setF({ finc: v.slice(0, 360) }) });
-    out.push({ type: "field", k: E2("LO QUE VA APARTE · UNO POR LÍNEA · OPCIONAL", "WHAT IS EXTRA · ONE PER LINE · OPTIONAL"), val: d.eno, area: true, rows: 2, max: 360, ph: E2("El terreno del cementerio va aparte.", "The cemetery plot is extra."), onChange: (v) => setF({ eno: v.slice(0, 360) }) });
+    if (!cajaF && !piezaF) out.push({ type: "field", k: E2("CUÁNDO Y CUÁNTO DURA · OPCIONAL", "WHEN AND HOW LONG · OPTIONAL"), val: d.fdur, max: 40, count: `${d.fdur.length}/40`, ph: E2("Ej. Con cita · 1 hora", "e.g. By appointment · 1 hour"), onChange: (v) => setF({ fdur: v.slice(0, 40) }) });
+    if (!cajaF) out.push({ type: "field", k: E2("LO QUE INCLUYE · UNO POR LÍNEA · OPCIONAL", "WHAT IS INCLUDED · ONE PER LINE · OPTIONAL"), val: d.finc, area: true, rows: 3, max: 360, ph: E2("Velorio 4 horas\nTraslado", "4-hour wake\nTransport"), onChange: (v) => setF({ finc: v.slice(0, 360) }) });
+    if (!cajaF && !piezaF) out.push({ type: "field", k: E2("LO QUE VA APARTE · UNO POR LÍNEA · OPCIONAL", "WHAT IS EXTRA · ONE PER LINE · OPTIONAL"), val: d.eno, area: true, rows: 2, max: 360, ph: E2("El terreno del cementerio va aparte.", "The cemetery plot is extra."), onChange: (v) => setF({ eno: v.slice(0, 360) }) });
     if (d.k === "curso" && s0?.k === "curso") out.push({ type: "acts", items: [{ l: E2("Abrir un grupo", "Open a group"), icon: "calendar", onClick: () => c.det(`grp:new:${s0.id}`) }, { l: E2("Ver los grupos", "See the groups"), v: "ghost", onClick: () => c.det(`grp:list:${s0.id}`) }] });
-    out.push({ type: "note", tone: "ink", icon: "lock", t: d.k === "tot" ? (c.es ? LINEA_FUN.es : LINEA_FUN.en) : d.k === "don" || (d.k === "curso" && (parseFloat(d.price) || 0) > 0) ? (c.es ? DONATIVO.es : DONATIVO.en) : (c.es ? LINEA_FE.es : LINEA_FE.en) });
+    out.push({ type: "note", tone: "ink", icon: "lock", t: cajaF || piezaF ? (c.es ? PAGO_ALLA.es : PAGO_ALLA.en) : d.k === "tot" ? (c.es ? LINEA_FUN.es : LINEA_FUN.en) : d.k === "don" || (d.k === "curso" && (parseFloat(d.price) || 0) > 0) ? (c.es ? DONATIVO.es : DONATIVO.en) : (c.es ? LINEA_FE.es : LINEA_FE.en) });
   }
   if (chair && !ex && !gratis) {
     out.push({ type: "note", tone: "info", icon: "info", t: E2("Cada silla pone su precio. Déjalo vacío si esa silla no lo hace.", "Each chair sets its price. Leave it empty if that chair does not do it.") });
@@ -353,6 +358,8 @@ export function servicioDetalle(c: Ctx, id: string): Sec {
     filaG();
   } else {
     if (gratis) { /* sin precio que poner */ }
+    else if (rub === "fe" && !ex && (d.k === "pcaja" || d.k === "pieza")) out.push({ type: "field", k: d.k === "pcaja" ? E2("PRECIO DE CAJA", "REGISTER PRICE") : E2("PRECIO DE LA PIEZA", "ITEM PRICE"), val: d.price, pre: "$", im: "decimal", max: 8, ph: "0",
+      help: d.k === "pcaja" ? E2("El mismo que en tu caja, con centavos si los lleva.", "The same as at your register, with cents if it has them.") : E2("Lo que cuesta esa pieza sola. Sale en tu lista de precios.", "What that item costs on its own. It shows on your price list."), onChange: (v) => setF({ price: num(v) }) });
     else if (rub === "fe" && !ex) { if (d.k !== "gratis") out.push({ type: "field", k: d.k === "tot" ? E2("PRECIO TOTAL POR ESCRITO", "WRITTEN TOTAL PRICE") : d.k === "curso" ? E2("DONATIVO SUGERIDO · 0 = GRATIS", "SUGGESTED DONATION · 0 = FREE") : E2("DONATIVO SUGERIDO", "SUGGESTED DONATION"),
       val: d.price, pre: "$", im: "numeric", max: 5, ph: "0", help: d.k === "tot" ? E2("De $500 a $30,000. Lo que va aparte se dice.", "From $500 to $30,000. Anything extra is stated.") : E2("Si no pueden, no se cobra: tu página lo dice. Nada se cobra en la app.", "If they cannot, there is no charge: your page says so. Nothing is charged in the app."),
       onChange: (v) => setF({ price: v.replace(/\D/g, "").slice(0, 5) }) }); }
