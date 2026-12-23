@@ -675,7 +675,7 @@ const SANC_CONTENIDO = ["adv", "mute7", "nopub", "susp14"] as const;
    (3) con el caso bloqueado otra vez: el caso se cierra y help_requests.refunded_cents suma lo que de verdad salió (la devolución del caso, hecha),
        una sola vez (quien cierra el caso). Si el proceso muere entre (1) y (3), el caso sigue abierto en la cola y la devolución la termina el
        barrido; al decidirlo otra vez se usa ESA devolución (con su monto), nunca otra. */
-export async function decidirSop(id: string, mensaje: string, monto?: string | null, clave?: string | null, borrador?: string | null): Promise<ResAdm> {
+export async function decidirSop(id: string, mensaje: string, monto?: string | null, clave?: string | null, borrador?: string | null, destino?: "cliente" | "local" | null): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await quien();
   if (!s) return no(E2("Tu rol solo puede ver esta cola.", "Your role can only view this queue."));
@@ -695,7 +695,7 @@ export async function decidirSop(id: string, mensaje: string, monto?: string | n
   const usd = (n: number) => `$${(n / 100).toFixed(2)}`, idem = `sop-q${id}`; /* dinero fijo: super admin */
   const COLA = `q.queue in ('sop', 'cuidado', 'salir') and q.status = 'open' and (cardinality($2::text[]) = 0 or q.city_id = any($2::text[]))`;
   const cobros = await import("@/lib/cobros");
-  const noche: { suelta?: { op: string; monto: number } } = {}; // No-1 · la retención que se suelta después de guardar
+  const noche: { op?: string; a?: "cliente" | "local"; monto: number } = { monto: 0 }; // No-1 · el depósito retenido de una mesa en revisión: se suelta o se cobra después de guardar
   // (1) La intención: el caso bloqueado, la devolución del caso (la que ya tenga o una nueva) y su auditoría, juntas.
   const a = await tx(async (c): Promise<string | { rf: string | null; estado: "pending" | "done" | "manual" | null; acordado?: number; cancelada?: string }> => {
     await ponerAcceso(c, { equipo: s.id });
@@ -721,6 +721,26 @@ export async function decidirSop(id: string, mensaje: string, monto?: string | n
       if (cents > 0 && cents !== ya.amt) return E2(`En este caso ya hay una devolución de ${usd(ya.amt)} ${ya.st === "done" || ya.mano ? "hecha" : "en camino"}. Resuélvelo con ese monto (o sin monto); si hace falta más, usa Transacciones.`, `This case already has a refund of ${usd(ya.amt)} ${ya.st === "done" || ya.mano ? "done" : "on the way"}. Resolve it with that amount (or without an amount); if more is needed, use Transactions.`);
       return { rf: ya.id, estado: ya.mano ? "manual" : ya.st === "done" ? "done" : "pending" };
     }
+    // No-1 (Noche) · Una mesa en revisión con el depósito solo retenido: cualquier resolución mueve dinero (se suelta o se cobra), así que pide su permiso y se dice a quién va. La decisión
+    // queda escrita con su caso (a_favor_caso): si lo de después falla, repetirla la termina, y nadie la cambia a mitad.
+    const mesa = (await c.query<{ cents: number; det: string | null; st: string; favor: string | null; caso: string | null }>(
+      `select p.amount_cents as cents, p.status as st, o.status_detail as det, o.details->>'a_favor' as favor, o.details->>'a_favor_caso' as caso from operations o join payments p on p.operation_id = o.id and p.kind = 'deposit'
+        where o.id = $1::bigint and o.kind = 'night' and o.status = 'done' for update of o, p`, [q.op])).rows[0];
+    const decidido = !!mesa && mesa.det === "resuelta" && mesa.caso === String(id);
+    if (mesa && (decidido || (mesa.det === "en_ayuda" && mesa.st === "held"))) {
+      if (!s.puede("tx", "aprobar")) return E2("El depósito de esta mesa está retenido: resolverla mueve dinero y tu rol no lo hace.", "This table's deposit is on hold: resolving it moves money and your role does not do that.");
+      if (destino !== "cliente" && destino !== "local") return E2(`Elige a quién va el depósito de ${usd(mesa.cents)}: vuelve al cliente o se cobra para el local.`, `Choose where the ${usd(mesa.cents)} deposit goes: back to the customer or charged for the venue.`);
+      if (cents > 0) return E2("Aquí no se escribe un monto: el depósito va entero al cliente o al local.", "No amount is entered here: the whole deposit goes to the customer or to the venue.");
+      if (decidido && mesa.favor !== destino) return E2(`Este caso ya se decidió: el depósito ${mesa.favor === "cliente" ? "vuelve al cliente" : "se cobra para el local"}. Elige eso para terminarlo.`, `This case was already decided: the deposit ${mesa.favor === "cliente" ? "goes back to the customer" : "is charged for the venue"}. Choose that to finish it.`);
+      if (!decidido) {
+        await c.query(`update operations set status_detail = 'resuelta', details = details || $2::jsonb, updated_at = now() where id = $1::bigint`, [q.op, JSON.stringify({ a_favor: destino, a_favor_caso: String(id) })]);
+        await auditar(c, { actor: s.id, action: destino === "cliente" ? "transacciones.devolver" : "transacciones.cobrar", targetKind: "operation", targetId: q.op, city: q.city, before: { deposito: "Retenido", monto: usd(mesa.cents) },
+          after: { solicitud: q.num, monto: usd(mesa.cents), para: destino === "cliente" ? "Cliente: se suelta entera" : "Local: se cobra", desde: "Colas › Ayuda" }, reason: m });
+      }
+      Object.assign(noche, { op: q.op, a: destino, monto: mesa.cents });
+      return { rf: null, estado: null };
+    }
+    if (destino) return E2("Este depósito ya cambió. Actualiza la pantalla.", "This deposit already changed. Refresh the screen.");
     if (!(cents > 0)) return { rf: null, estado: null };
     // 22 dic (S4 de docs/diseno/plan/citas-dinero-salidas.md) · La misma regla que el negocio: con la cita abierta la Ayuda no devuelve (el cobro final lo volvería a tomar). En marcha,
     // queda acordado y se aplica al cerrar; en «No me atendieron», la cita se cancela y vuelve todo lo pagado. Con el candado de la cita. Guardián ayudaMediaCitaSinDevolver.
@@ -741,15 +761,6 @@ export async function decidirSop(id: string, mensaje: string, monto?: string | n
     }
     if (etapa !== "fuera") return E2("La cita sigue abierta: el dinero se ve cuando termine. Resuélvelo con un mensaje o espera a que cierre.", "The booking is still open: money is handled when it ends. Resolve it with a message or wait until it closes.");
     const p = (await c.query<{ pid: string }>(`select p.id::text as pid from payments p where p.operation_id = $1::bigint and p.status in ('captured', 'partially_refunded') order by p.id desc limit 1`, [q.op])).rows[0];
-    // No-1 (Noche) · El depósito de una mesa en revisión puede estar solo retenido: a favor del cliente se suelta entero (cobros › soltarRetencion, abajo); sin monto, se cobra para el local.
-    const ret = p ? null : (await c.query<{ cents: number }>(`select p.amount_cents as cents from operations o join payments p on p.operation_id = o.id where o.id = $1::bigint and o.kind = 'night' and o.status = 'done' and o.status_detail = 'en_ayuda' and p.kind = 'deposit' and p.status = 'held' for update of o`, [q.op])).rows[0];
-    if (ret) {
-      if (cents !== ret.cents) return E2(`El depósito está solo retenido (${usd(ret.cents)}): escribe ese monto y se suelta entero, o resuelve sin monto y se cobra para el local.`, `The deposit is only on hold (${usd(ret.cents)}): enter that amount to release all of it, or resolve without an amount and it is charged for the venue.`);
-      await c.query(`update operations set status_detail = 'resuelta', details = details || '{"a_favor":"cliente"}'::jsonb, updated_at = now() where id = $1::bigint`, [q.op]);
-      await auditar(c, { actor: s.id, action: "transacciones.devolver", targetKind: "operation", targetId: q.op, city: q.city, after: { solicitud: q.num, monto: usd(ret.cents), retencion: "Se suelta entera", desde: "Colas › Ayuda" }, reason: m });
-      noche.suelta = { op: q.op, monto: ret.cents };
-      return { rf: null, estado: null };
-    }
     // A-1 · En camino y con el pago solo retenido: no hay cobro que devolver; la salida es cerrarlo como no entregado, y la retención se suelta.
     if (!p) return (await c.query(`select 1 from operations o join payments p on p.operation_id = o.id where o.id = $1::bigint and o.status = 'confirmed' and o.stage = 'on_the_way' and p.status = 'held' limit 1`, [q.op])).rowCount
       ? E2("El pago de este pedido está solo retenido y sigue en camino: no hay nada cobrado que devolver. Lo cierra el negocio con «No se pudo entregar» › «No pudimos llevarlo», y la retención se suelta.", "This order's payment is only on hold and it is still on its way: there is no charge to refund. The business closes it with “Could not deliver” › “We could not deliver it”, and the hold is released.")
@@ -768,8 +779,10 @@ export async function decidirSop(id: string, mensaje: string, monto?: string | n
   }
   // «No me atendieron»: lo pagado vuelve por la cancelación, con la llave de la solicitud (lo suma su cierre). Si el proceso muere aquí, lo termina barrerNoAtendidas.
   if (a.cancelada) await devolverNoAtendida(a.cancelada, s.id);
-  // No-1 (Noche) · Si la pasarela no la suelta ahora, el barrido la sigue soltando (a_favor) y el equipo de dinero ya tiene su alerta.
-  const soltada = noche.suelta ? await cobros.soltarRetencion(noche.suelta.op, { es: "La Ayuda se resolvió a favor del cliente", en: "The help request was resolved for the customer" }) : null;
+  // No-1 (Noche) · Si la pasarela no contesta ahora, el barrido termina lo decidido (cobros › repararPagos). El mensaje dice lo que de verdad pasó, leído del cobro.
+  const soltada = noche.op && noche.a === "cliente" ? await cobros.soltarRetencion(noche.op, { es: "La Ayuda se resolvió a favor del cliente", en: "The help request was resolved for the customer" }) : null;
+  if (noche.op && noche.a === "local") await cobros.cobrarOperacion(noche.op);
+  const quedo = noche.op ? (await qAcceso<{ st: string; cents: number; codigo: string | null }>({ equipo: s.id }, `select status as st, amount_cents as cents, failure_code as codigo from payments where operation_id = $1::bigint and kind = 'deposit'`, [noche.op])).rows[0] : null;
   // (3) El cierre del caso con lo que de verdad salió.
   return tx(async (c) => {
     const q = (await c.query<{ subject_id: string; business_id: string | null; city_id: string }>(
@@ -798,8 +811,13 @@ export async function decidirSop(id: string, mensaje: string, monto?: string | n
                       where id = $1::uuid and help_request_id = $2::bigint and staff_id = $3 and used is null`, [borrador, q.subject_id, s.id, m]);
     await auditar(c, { actor: s.id, action: "soporte.resolver", targetKind: "business", targetId: q.business_id ?? "", city: q.city_id, before: { solicitud: (h.rows[0] as { number: string }).number, estado: "abierta" }, after: { estado: "resuelta", ...(devuelto ? { devuelto: `$${(devuelto / 100).toFixed(2)}` } : {}) }, reason: m }); /* dinero fijo: super admin */
     if (a.acordado) return { ok: true as const, mensaje: E2(`Resuelta. Quedó acordado: ${usd(a.acordado)} menos, que se aplican al cerrar la cita.`, `Resolved. Agreed: ${usd(a.acordado)} off, applied when the booking closes.`), caso: q.subject_id };
-    if (soltada) return { ok: true as const, mensaje: soltada.e === "retenida" ? E2("Resuelta. La retención todavía no se soltó: el barrido la sigue soltando.", "Resolved. The hold has not come off yet: the sweep keeps releasing it.")
-      : soltada.e === "cobrada" ? E2("Resuelta, pero el depósito ya estaba cobrado: devuélvelo desde Transacciones.", "Resolved, but the deposit had already been charged: refund it from Transactions.") : E2(`Resuelta. Se soltó la retención de ${usd(noche.suelta!.monto)}: no se cobró nada.`, `Resolved. The ${usd(noche.suelta!.monto)} hold was released: nothing was charged.`), caso: q.subject_id };
+    if (noche.op) {
+      const x = usd(noche.monto), en = noche.a === "cliente" ? soltada?.e === "retenida" ? E2(`El depósito de ${x} vuelve al cliente, pero la retención todavía no se soltó: el barrido la sigue soltando.`, `The ${x} deposit goes back to the customer, but the hold has not come off yet: the sweep keeps releasing it.`)
+        : soltada?.e === "cobrada" || quedo?.st === "captured" ? E2(`El depósito de ${x} vuelve al cliente, pero ya estaba cobrado: devuélvelo desde Transacciones.`, `The ${x} deposit goes back to the customer, but it had already been charged: refund it from Transactions.`) : E2(`El depósito de ${x} volvió al cliente: se soltó la retención y no se cobró nada.`, `The ${x} deposit went back to the customer: the hold was released and nothing was charged.`)
+        : quedo?.st === "captured" ? E2(`Se cobró el depósito de ${usd(quedo.cents)} para el local.`, `The ${usd(quedo.cents)} deposit was charged for the venue.`)
+          : quedo?.st === "held" && !cobros.CAPTURA_TERMINAL.has(quedo.codigo ?? "") ? E2(`El depósito de ${x} es para el local, pero todavía no se cobró: el barrido lo sigue intentando.`, `The ${x} deposit is for the venue, but it has not been charged yet: the sweep keeps trying.`) : E2(`El depósito de ${x} era para el local, pero ya no se pudo cobrar: el equipo de dinero lo ve en sus alertas.`, `The ${x} deposit was for the venue, but it could no longer be charged: the money team sees it in its alerts.`);
+      return { ok: true as const, mensaje: `${E2("Resuelta.", "Resolved.")} ${en}`, caso: q.subject_id };
+    }
     if (a.cancelada) return { ok: true as const, mensaje: E2("Resuelta. La cita quedó cancelada y se devuelve todo lo pagado.", "Resolved. The booking was cancelled and everything paid is refunded."), caso: q.subject_id };
     return { ok: true as const, mensaje: E2(`Resuelta${devuelto ? ` y devueltos $${(devuelto / 100).toFixed(2)}` : ""}. El cliente la ve en su pedido o su cita.`, `Resolved${devuelto ? ` and refunded $${(devuelto / 100).toFixed(2)}` : ""}. The customer sees it in their order or booking.`), caso: q.subject_id }; /* dinero fijo: super admin */
   }).then(async (r) => {

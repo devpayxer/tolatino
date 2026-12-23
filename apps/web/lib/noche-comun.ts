@@ -193,3 +193,16 @@ export function coverSube(antes: CoverDe, ahora: CoverDe): boolean {
 }
 /* «$15 · $20 después de las 11 PM» de cualquier noche. */
 export const coverDeL = (c: CoverDe, es: boolean): string => `${c.cover ? usdN(c.cover) : es ? "gratis" : "free"}${c.after ? (es ? ` · ${usdN(c.after.cents)} después de las ${hNoche(c.after.min)}` : ` · ${usdN(c.after.cents)} after ${hNoche(c.after.min)}`) : ""}`;
+
+/* Seguridad · S-48 · Lo que la pantalla enseña antes de enviar, en montos: la usan la pantalla (que lo manda) y el servidor (que lo compara, lib/monto-visto.ts).
+   `total`: el de «La cuenta» (mínimo + cover si va aparte); por hora, el precio de la hora; en la lista, lo de la puerta por las personas que van. `cover`: el de cada persona a su hora
+   (0 si va incluido); en la lista, el de «después». `hr`: si es por hora (otra unidad no se compara). */
+export type VistoNoche = { total: number; deposito: number; cover: number; hr: boolean };
+export const coverDespues = (cover: number, after: Despues, hasta: number | null): number => (after && hasta != null && after.min <= hasta ? after.cents : cover);
+export function montosNoche(m: MesaCuenta, dep: number, lista?: { hasta: number | null }): VistoNoche {
+  if (lista) return { total: (m.cents ?? 0) * m.pax, deposito: 0, cover: coverDespues(m.cover, m.after, lista.hasta), hr: false };
+  return { total: m.hr ? m.cents ?? 0 : cuentaNoche(m, 0).total ?? 0, deposito: dep, cover: m.cov === true ? 0 : coverAl(m.cover, m.after, m.llega), hr: m.hr };
+}
+/* Seguridad · S-62 · Lo que se pierde al cancelar: solo una mesa confirmada, después del corte, y lo que queda de lo cobrado. Lo retenido se suelta. */
+export const pierdeAlCancelar = (x: { lista: boolean; confirmada: boolean; ahora: number; corte: number; cobrado: boolean; queda: number }): number =>
+  !x.lista && x.confirmada && x.ahora >= x.corte && x.cobrado ? Math.max(0, x.queda) : 0;

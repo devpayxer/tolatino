@@ -47,6 +47,9 @@ export const FUSIONADA = "cuenta-fusionada-";
 
 /* Una fila legible: fechas en ISO, sin binarios, sin lo que nunca sale ni lo de otra persona, y sin las notas internas del equipo (9u-2: una nota
    «interna» o sin clasificar no sale; una que sale solo en ciertas filas va vacía en las demás: la bandera «__sale__<col>» la pone la consulta). */
+/* Noche · Mientras falta aclarar una mesa, lo que contestó el local no sale en el archivo del cliente (la pantalla tampoco lo enseña: noche-reservas › lineaDe). Después, sí. */
+const DEL_LOCAL = new Set(["fue_neg", "fue_neg_at"]);
+const sinLoDelLocal = (d: unknown): unknown => (d && typeof d === "object" ? Object.fromEntries(Object.entries(d).filter(([k]) => !DEL_LOCAL.has(k))) : d);
 function limpiar(f: Fila, fuera: Set<string>, tabla?: string): Fila {
   const o: Fila = {};
   for (const [k, v] of Object.entries(f)) {
@@ -57,7 +60,7 @@ function limpiar(f: Fila, fuera: Set<string>, tabla?: string): Fila {
     const s = tabla ? notaSale(tabla, k) : true;
     if (s === false) continue;
     if (typeof s === "string" && f[`__sale__${k}`] !== true) { o[k] = null; continue; }
-    o[k] = v instanceof Date ? v.toISOString() : v;
+    o[k] = v instanceof Date ? v.toISOString() : tabla === "operations" && k === "details" && f.status_detail === "por_aclarar" ? sinLoDelLocal(v) : v;
   }
   return o;
 }

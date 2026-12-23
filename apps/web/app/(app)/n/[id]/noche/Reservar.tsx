@@ -9,7 +9,7 @@ import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { esGratis } from "@/lib/total-servicio";
 import { useRef, useState, type ComponentType } from "react";
-import { ARREPENTIRSE_MIN, coverAl, coverTexto, cuentaNoche, diaNoche, hNoche, LINEA_NOCHE, mesaPuertaL, type MesaCuenta, precioNoche, usdN as usdB } from "@/lib/noche-comun";
+import { ARREPENTIRSE_MIN, coverAl, coverTexto, cuentaNoche, diaNoche, hNoche, LINEA_NOCHE, mesaPuertaL, type MesaCuenta, precioNoche, usdN as usdB, coverDespues, montosNoche } from "@/lib/noche-comun";
 import type { BookingNoche } from "@/lib/noche-reservas";
 import { MetodoPago, marcaB, tarjetaL, type ModoTarjeta, type Tarjeta } from "../../../pago/MetodoPago";
 import { ResumenPago, SalidasDeposito } from "../../../pago/ResumenPago";
@@ -47,7 +47,7 @@ export function ReservarNoche({ b, es, pago, yo, pax0 }: { b: BookingNoche; es: 
   const ya = lista && b.mias.some((m) => m.fecha === noche);
   const mesa: MesaCuenta = { gratis: s.gratis, hr: s.hr, cents: s.cents, cover: N?.cover ?? 0, after: N?.after ?? null, llega, ...(s.cov == null ? {} : { cov: s.cov }), pax };
   // Lo de la puerta (la vista; el servidor lo copia al enviar).
-  const despues = N ? (N.after && b.listaHasta != null && N.after.min <= b.listaHasta ? N.after.cents : N.cover) : 0;
+  const despues = N ? coverDespues(N.cover, N.after, b.listaHasta) : 0;
   const puerta = lista ? `${s.cents ? E2(`${usdN(s.cents)} por persona`, `${usdN(s.cents)} per person`) : E2("Gratis", "Free")}${b.listaHasta != null ? E2(` antes de las ${hNoche(b.listaHasta)}`, ` before ${hNoche(b.listaHasta)}`) : ""}${N ? E2(`; después, ${despues ? `cover ${usdN(despues)}` : "sin cover"}`, `; after that, ${despues ? `${usdN(despues)} cover` : "no cover"}`) : ""}`
     : mesaPuertaL(mesa, es);
   const ok0 = pax >= 1 && pax <= maxP;
@@ -65,7 +65,7 @@ export function ReservarNoche({ b, es, pago, yo, pax0 }: { b: BookingNoche; es: 
     if (!listo || ocupado || llega == null) return;
     if (!yo) return entrar();
     setOcupado(true); setError(null);
-    const r = await reservarNocheAccion(b.negocio.id, { svc: s.id, vistoGratis: esGratis(s), noche, llega, pax, ocasion: occ || null, nota, sms, pm: dep ? tarjeta?.pm ?? null : null, clave: clave.current })
+    const r = await reservarNocheAccion(b.negocio.id, { svc: s.id, vistoGratis: esGratis(s), visto: montosNoche(mesa, dep, lista ? { hasta: b.listaHasta } : undefined), noche, llega, pax, ocasion: occ || null, nota, sms, pm: dep ? tarjeta?.pm ?? null : null, clave: clave.current })
       .catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
     if (r.ok) { router.push(`/noche/${r.numero}`); return; }
     if ("entrar" in r && r.entrar) return entrar();
