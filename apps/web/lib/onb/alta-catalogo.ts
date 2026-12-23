@@ -95,7 +95,7 @@ export function dondeOficio(p: Perfil | undefined, op: string, k: string, a0: At
    gratis o con donativo, así que sin forma, o con una que se guarda de otra manera, no se adivina: no vale. */
 const MUESTRA = [1000, 10000, 100000];
 type VerMotor = (cents: number) => { ok: true; k: string; a: unknown; cents: number } | { ok: false; es: string; en: string };
-function verMotor(cat: string, k: string, a0: AttrsPlantilla, forma: string | null): VerMotor | null {
+export function verMotor(cat: string, k: string, a0: AttrsPlantilla, forma: string | null): VerMotor | null {
   if (cat === "NEG-BELL") return (cents: number) => limpiarBell(k, cents, a0 as Attrs);
   const rub = rubroSvc(cat);
   if (!rub || (rub === "fe" && (FE.formas as Record<string, string>)[forma ?? ""] !== k)) return null;

@@ -66,7 +66,6 @@ async function mercado({ c, id, yo, r }: Ctx) {
 async function tienda({ c, id, yo, r }: Ctx) {
   await c.query(`insert into delivery_settings (business_id, pickup, delivery, ship, ship_fee_cents) values ($1, true, false, $2, $3) on conflict (business_id) do nothing`, [id, r.env === true, r.efee != null ? cents(r.efee) : 0]);
   await c.query(`insert into retail_settings (business_id, hold_hours, returns_days, cash, updated_by) values ($1, 48, $2, false, $3) on conflict (business_id) do nothing`, [id, r.dev != null ? Number(r.dev) : 0, yo]);
-  await c.query(`update businesses set category_attrs = jsonb_set(category_attrs, '{hold_hours}', '48'::jsonb) where id = $1`, [id]);
   await recalcularFiltrosRetail(c, id);
 }
 async function fiesta({ c, id, yo, r }: Ctx) {

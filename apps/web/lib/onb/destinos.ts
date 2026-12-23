@@ -60,7 +60,7 @@ export const DESTINOS: Record<string, Record<string, Destino>> = {
     video: d("businesses.amenities", F, CAR, EDITA),
   },
   "NEG-TIENDA": {
-    hold: d("retail_settings.hold_hours", R + "tienda", "Apartar", HERR, "Filtro Apartado"),
+    hold: d("businesses.modules_on", F, "Apartar", HERR, "Filtro Apartado"),
     env: d("delivery_settings.ship", R + "tienda", "Envío", HERR, "Filtro Envío"),
     efee: d("delivery_settings.ship_fee_cents", R + "tienda", "Costo del envío", HERR),
     dev: d("retail_settings.returns_days", R + "tienda", "Cambios y devoluciones", HERR),

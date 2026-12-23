@@ -137,8 +137,11 @@ export function rows(d: Borrador): Fila[] {
 export const items = (d: Borrador): Fila[] => rows(d).filter((r) => r.on).concat((d.cust || []).map((c, i) => ({ key: "c:" + i, n: [c.n, c.n] as [string, string], u: c.u || "fijo", dur: Number(c.dur) || 0, p: Number(c.p) || 0, lo: 0, hi: 0, on: true, cust: 1 as const })));
 // 26 nov · p está en DÓLARES (lo que se teclea en Publica); usd recibe centavos: × 100 explícito.
 export const money = (p: number | string) => usd(Math.round((Number(p) || 0) * 100));
+/* Bienes Raíces y Venta de Autos: aquí no se marca nada; cada propiedad o carro se agrega en su panel, con sus fotos y su precio (el texto va en la config). */
+export const panelDe = (d: Pick<Borrador, "cat">): { t: [string, string]; s: [string, string] } | null => (d.cat ? Fl.FLOW[d.cat]?.panel ?? null : null);
 export function priceL(it: Fila, es: boolean) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), p = money(it.p);
+  if (!(Number(it.p) > 0) && it.u !== "gratis") return E2("Sin precio", "No price"); // marcado y todavía sin precio: se lo pone en su panel, nunca «$0»
   return ({ pon: E2("Sin precio", "No price"), gratis: E2("Gratis", "Free"), desde: E2("Desde ", "From ") + p, lb: p + "/lb", hora: p + E2("/hora", "/hr"), visita: E2("Visita ", "Visit ") + p, mes: p + E2("/mes", "/mo"), semana: p + E2("/semana", "/wk"), dia: p + E2("/día", "/day"), clase: p + E2("/clase", "/class"), asiento: p + E2("/asiento", "/seat"), don: E2("Donativo ", "Donation ") + p } as Record<string, string>)[it.u] || p;
 }
 export const durL = (m: number) => { if (!m) return ""; if (m < 60) return m + " MIN"; const h = Math.floor(m / 60), r = m % 60; return h + " H" + (r ? " " + r : ""); };
@@ -169,7 +172,7 @@ export function locOk(d: Borrador) {
 export function ok(st: string, d: Borrador, dupPendiente = false) {
   if (st === "B1") return !!d.cat && (d.subs || []).length > 0 && (d.name || "").trim().length >= 2 && !dupPendiente;
   if (st === "C1") return Fl.valid(d.cat, d.own, d);
-  if (st === "D1") return altaCat(d) ? okAuto(d) : items(d).length > 0;
+  if (st === "D1") return altaCat(d) ? okAuto(d) : !!panelDe(d) || items(d).length > 0;
   if (st === "E1") return locOk(d) && daysOf(d).some((x) => x.on);
   if (st === "F1") return !!d.cover;
   return true;
