@@ -70,6 +70,7 @@ export type DineroCita = {
   base: number; credito: number; aprobado: number; final: number; dep: number;
   objetivo: number;          // lo aprobado que falta pagar (base + aprobado − crédito − depósito)
   vuelve: number;            // 23 dic (DS) · Auto y Hogar: lo que vuelve a la tarjeta por haber pagado de más (abierta, lo que volvería al cerrar así)
+  volvio: number;            // de eso, lo que ya salió (devoluciones hechas de la sobra y de la rebaja)
   rebaja: number;            // 22 dic (S4) · lo acordado en la Ayuda a media cita: «final» ya viene rebajado
   retenido: number; cobrado: number; liberado: number; local: number; pagos: PagoCita[];
   cierre: { tarjeta: number; local: number }; // al cerrar: lo que se cobra de lo retenido y lo que se le paga al negocio en persona
@@ -124,9 +125,15 @@ async function dineroDe(c: Q, o: Op, r: { base: number; credit: number }, L: Lin
   const local = o.status === "done" ? Number((await c.query<{ n: number | null }>(`select cita_en_persona($1::bigint) as n`, [o.id])).rows[0]?.n ?? 0) : Math.max(0, objetivo - rebaja - retenido - cobrado);
   const falta = Math.max(0, neto - dep - cobrado), enTarjeta = Math.min(falta, vivos.filter((p) => p.st === "held" && !p.vieja).reduce((n, p) => n + (p.held ?? p.amount), 0));
   // Lo que vuelve a la tarjeta por haber pagado de más. Abierta: lo que volvería si se cerrara así. Cerrada: lo que quedó anotado al cerrar, con la parte de la rebaja.
-  const vuelve = !oficio ? 0 : o.status !== "done" ? Math.max(0, dep + cobrado - neto) : o.detail !== "done" ? 0 : (o.sobra ?? 0)
-    + Number((await c.query<{ n: number }>(`select coalesce(sum(agreed_due_cents), 0)::int as n from help_requests where operation_id = $1::bigint and agreed_state = 'applied'`, [o.id])).rows[0]?.n ?? 0);
-  return { tarjeta, base: r.base, credito, aprobado, final: neto, rebaja, vuelve, dep, objetivo, retenido, cobrado, liberado, local, cierre: { tarjeta: enTarjeta, local: falta - enTarjeta },
+  // Una cancelada o vencida sigue su propia regla (el depósito puede quedarse con el negocio): aquí no promete nada. Con la disputa perdida, el banco ya lo devolvió: solo lo que salió.
+  const cerrada = oficio && o.status === "done" && o.detail === "done";
+  const v = cerrada ? (await c.query<{ due: number; volvio: number; perdida: boolean }>(
+    `select coalesce((select sum(h.agreed_due_cents) from help_requests h where h.operation_id = $1::bigint and h.agreed_state = 'applied'), 0)::int as due,
+            coalesce((select sum(r.amount_cents) from refunds r join payments p on p.id = r.payment_id where p.operation_id = $1::bigint and r.status = 'done'
+              and (r.idem_key like 'dsb-' || $1::text || '-p%' or exists (select 1 from help_requests h where h.operation_id = $1::bigint and r.idem_key like 'ayr-' || h.id::text || '-p%'))), 0)::int as volvio,
+            exists (select 1 from disputes d join payments p on p.id = d.payment_id where p.operation_id = $1::bigint and d.status = 'lost') as perdida`, [o.id])).rows[0]! : null;
+  const volvio = v?.volvio ?? 0, vuelve = v ? (v.perdida ? volvio : (o.sobra ?? 0) + v.due) : oficio && ["pending", "change_proposed", "confirmed"].includes(o.status) ? Math.max(0, dep + cobrado - neto) : 0;
+  return { tarjeta, base: r.base, credito, aprobado, final: neto, rebaja, vuelve, volvio, dep, objetivo, retenido, cobrado, liberado, local, cierre: { tarjeta: enTarjeta, local: falta - enTarjeta },
     pagos: P.map((p) => ({ kind: p.kind, seq: p.seq, st: p.st, retenido: p.held ?? p.amount, cobrado: ["captured", "partially_refunded", "refunded"].includes(p.st) ? p.amount : 0, tarjeta: p.l4 ? `${p.brand ?? ""} ·· ${p.l4}` : null })) };
 }
 

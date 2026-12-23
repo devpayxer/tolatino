@@ -101,7 +101,7 @@ export function cantidadDe(det: unknown): { n: number; u: Unidad | null } {
 export const sinMedida = (det: unknown): boolean => (det as { nose?: unknown } | null)?.nose === true && puedeNoSaber(cantidadDe(det).u);
 
 /* H-1a · La misma puerta para una visita: sin cantidad (undefined, una pantalla de antes) o «no sé» (null) pasan como tales; cuantasUnidades dice qué valen. */
-export const cantidadPedida = (x: unknown): number | null | undefined => (x == null ? (x as null | undefined) : cantidadEntrada(x));
+export const cantidadPedida = (x: unknown): number | null | undefined => (x == null ? (x as null | undefined) : Number.isInteger(Number(x)) ? cantidadEntrada(x) : NaN); // 500.9 no es 500: no vale
 /* La cantidad con la que se calcula: la pedida; sin cantidad, el mínimo de su unidad; «no sé» (null) solo vale por medida o por hora. */
 export const cuantasUnidades = (s: Pick<S, "k" | "a">, n: number | null | undefined): number | null => (n === undefined || (n === null && puedeNoSaber(unidadDe(s))) ? minimoUnidad(s) : n);
 /* C-2b · La cantidad que manda una pantalla: Number() y Math.trunc, nunca el objeto crudo (sin cantidad, 1). Luego cantidadValida decide si vale

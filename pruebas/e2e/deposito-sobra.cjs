@@ -107,6 +107,10 @@ const hace = (num, h) => sql(`set session_replication_role = replica; update ope
     const r2 = cita(H.id, 'hogar', gratis, 0, { k: 'pres', dep: 5000, paso: 'in' }); await aprobar(H, r2, true, chica); const t0 = Number(sql(`select total from cita_total_final(${deOp(r2)})`));
     bien(await accion(c, PEDIR, [r2, { reason: 'medias', wants: 'rev', body: CUENTO, amount: '10', fotos: [] }]), 'pedir'); bien(await accion(H.p, NEG, [H.id, r2, 'ok', 'Tienes razón, disculpa.', '10', uuid()]), 'aceptar'); await cerrar(H, r2); await barrido('depositoSobra', 'ayudaRebajas');
     ok(op(r2, 'total_cents') === String(t0 - 1000) && acuerdo(r2) === '1000|applied|1000' && sobra(r2) === String(5000 - t0) && salio(r2) === `2|${6000 - t0}` && libro(r2) === `5000|${6000 - t0}`, `sobra y rebaja a la vez: cada una su parte, y entre las dos lo cobrado de más (${salio(r2)})`);
+    // Revisión (23 dic): con $10 ya en camino, la rebaja solo se lleva lo que queda de más (antes salían $31 y el cliente pagaba $19 en vez de $29).
+    const r3 = cita(H.id, 'hogar', vis, 8900, { k: 'visita', dep: 5000, paso: 'work' }); sql(`insert into refunds (payment_id, amount_cents, status, idem_key, initiated_by, reason, sent_at, last_sent_at, created_at) select id, 1000, 'pending', 'prueba-ds-${r3}', 'admin', 'prueba', now() + interval '1 hour', now() + interval '1 hour', now() from payments where operation_id = ${deOp(r3)}`);
+    bien(await accion(c, PEDIR, [r3, { reason: 'medias', wants: 'rev', body: CUENTO, amount: '60', fotos: [] }]), 'pedir'); bien(await accion(H.p, NEG, [H.id, r3, 'ok', 'Tienes razón, disculpa.', '60', uuid()]), 'aceptar'); await cerrar(H, r3);
+    ok(op(r3, 'total_cents') === '2900' && acuerdo(r3) === '6000|applied|1100' && sobra(r3) === '0', `con $10 en camino, la rebaja devuelve $11 y no $21 (${acuerdo(r3)})`); sql(`delete from refunds where idem_key = 'prueba-ds-${r3}'`);
 
     console.log('3 · Lo devuelto antes y después');
     const d1 = cita(H.id, 'hogar', gratis, 0, { k: 'pres', dep: 5000 }); await aprobar(H, d1, false); sql(`update payments set refunded_cents = 1000, status = 'partially_refunded' where operation_id = ${deOp(d1)}; insert into refunds (payment_id, amount_cents, status, idem_key, initiated_by, reason, done_at) select id, 1000, 'done', 'prueba-ds-' || id, 'business', 'prueba', now() from payments where operation_id = ${deOp(d1)}`); await cerrar(H, d1);
@@ -122,6 +126,8 @@ const hace = (num, h) => sql(`set session_replication_role = replica; update ope
     await barrido('depositoSobra'); ok([g, p].every((n) => sobra(n) === '5000' && salio(n) === '0|0'), 'en disputa: espera');
     sql(`update disputes set status = 'won' where operation_id = ${deOp(g)}; update disputes set status = 'lost' where operation_id = ${deOp(p)}`); await barrido('depositoSobra'); await barrido('depositoSobra');
     ok(salio(g) === '1|5000' && salio(p) === '0|0', 'la gana el negocio: vuelve; la gana el cliente: el banco ya se lo devolvió, no sale otra vez');
+    const lee = async (n) => { await c.goto(B + `/cita/${n}`); await c.waitForLoadState('networkidle'); return (await c.locator('body').innerText()).replace(/\s+/g, ' '); }, [tg, tp] = [await lee(g), await lee(p)];
+    ok(/Volvió a tu tarjeta|Depósito devuelto/.test(tg) && !/Vuelve a tu tarjeta/.test(tg) && !/(Vuelve|Volvió) a tu tarjeta/.test(tp), 'Tu cita solo dice «volvió» cuando salió, y con la disputa que ganó el cliente no promete nada');
 
     console.log('5 · La cerró la versión anterior, o se cortó');
     const v1 = cita(H.id, 'hogar', gratis, 0, { k: 'pres', dep: 5000, paso: 'ready' });
