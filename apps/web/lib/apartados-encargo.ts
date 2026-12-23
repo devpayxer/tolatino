@@ -6,7 +6,7 @@ import { cuentaDe, MAX_LINEAS, NO_TASA, SinTasa, tasasDe, type ApartadoVista, ty
 import { valor } from "./config";
 import { db, tx, type AlGuardar } from "./db";
 import type { DevCancelar } from "./devolucion-cancelar";
-import { usd } from "./dinero-comun";
+import { sinTasa, usd } from "./dinero-comun";
 import { cancelarEncargoNegocio, errorEncargo, fechasPosibles, guardarEncargo, leerPersonalizado, negocioEncargo, puedeCancelar, reservarEncargo, type LineaEncargo, type Personalizado } from "./encargos";
 import { avisarEncargoCanceladoNegocio, avisarEncargoNuevo, avisarEncargoRecogido, avisarEncargoVencido, avisarPasoEncargo, cancelarEncargoCliente, terminarAceptar } from "./encargos-ciclo";
 import { diaTexto, momentoTexto } from "./encargos-comun";
@@ -75,12 +75,14 @@ export async function encargar(userId: string, f: ApartarIn, entorno: string): P
       const res = await reservarEncargo(c, { negocio: f.negocio, userId, modo: "pickup", fecha: f.encargo?.fecha, hora: f.encargo?.hora, lineas: L.map((l) => ({ item: l.item, q: l.qty, campos: l.campos })) });
       if (!res.ok) return { ok: false, msg: res.msg, encargo: { ...(res.fecha ? { fecha: true as const } : {}), ...(res.item ? { item: res.item } : {}), ...(res.campo ? { campo: res.campo } : {}) } };
       const plan = res.plan, ids = [...new Set(L.map((l) => l.item))];
-      const I = new Map((await c.query<{ id: string; n: Bi; p: number }>(
-        `select id::text, name as n, coalesce(oferta_precio(id, $3::uuid), price_cents) as p from items
+      const I = new Map((await c.query<{ id: string; n: Bi; p: number; sin: boolean }>(
+        `select id::text, tasa_articulo_o_nula(items.id, (select nb.city_id from businesses nb where nb.id = items.business_id)) is null as sin, name as n, coalesce(oferta_precio(id, $3::uuid), price_cents) as p from items
           where business_id = $1 and id = any($2::bigint[]) and module = 'shop' and removed_at is null and sell and not in_store_only and age_min = 0 and not ${esAlcoholSql("items")} and status = 'live' and shop_kind is distinct from 'plan' and ${CONTROL_OK("items")}`,
         [f.negocio, ids, userId])).rows.map((x) => [x.id, x]));
       const falta = ids.find((x) => !I.has(x));
       if (falta) return { ...no("Algo de tu encargo ya no está en la tienda. Revísalo.", "Something in your special order is no longer in the store. Check it."), encargo: { item: falta } };
+      const sin = ids.map((x) => I.get(x)!).find((x) => x.sin); // porción C (regla 12) · sin tasa no se vende
+      if (sin) { const t = sinTasa(sin.n); return { ...no(t.es, t.en), encargo: { item: sin.id } }; }
       // La talla o el color se elige igual que en un apartado; lo que queda hoy no cuenta: se hace para su día.
       const V = (await c.query<{ id: string; item: string; label: string }>(`select id::text, item_id::text as item, label from item_variants where item_id = any($1::bigint[]) and removed_at is null order by item_variants.id`, [ids])).rows;
       for (const l of L) {
@@ -110,7 +112,7 @@ export async function encargar(userId: string, f: ApartarIn, entorno: string): P
       const lineas: string[] = [];
       for (const l of L) {
         const it = I.get(l.item)!, v = V.find((z) => z.id === l.v);
-        lineas.push((await c.query<{ id: string }>(`insert into operation_lines (operation_id, item_id, name, qty, unit_price_cents, line_total_cents, tax_pct, variant_id, variant_label) values ($1::bigint, $2::bigint, $3::jsonb, $4, $5, $6, $7, $8::bigint, $9) returning id::text`,
+        lineas.push((await c.query<{ id: string }>(`insert into operation_lines (operation_id, item_id, name, qty, unit_price_cents, line_total_cents, tax_pct, tax_pct_exact, variant_id, variant_label) values ($1::bigint, $2::bigint, $3::jsonb, $4, $5, $6, round($7::numeric, 2), $7::numeric, $8::bigint, $9) returning id::text`,
           [op, l.item, JSON.stringify(it.n), l.qty, it.p, it.p * l.qty, tasa.get(l.item)!, v?.id ?? null, v?.label ?? null])).rows[0]!.id);
       }
       await guardarEncargo(c, { opId: op, userId, plan, lineas });

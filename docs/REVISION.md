@@ -7,6 +7,15 @@ Cuentas de prueba: vecino Marisol (570) 555-0122 · dueño de Sabor Dominicano P
 
 Marca cada punto: ✅ bien · ✏️ cambiar (con lo que quieras) · ❓ duda.
 
+## 23 dic · Impuesto por tipo de artículo, al cobrar (C-b; lista para subir, sin servir todavía)
+**Aprobado el 23 dic (sandbox):** los dos cierres anteriores, dinero de las citas y la porción C. No es OK para encender categorías ni para producción; un contador confirma las tasas antes de cobrar de verdad.
+**Qué hace:** comida, mercados, apartados y encargos cobran la tasa que toca a cada artículo en su ciudad, con hasta tres decimales. Lo que no tiene tasa se ve y no se vende. Lo que un negocio ya tenía sin clase cobra igual que antes hasta que su dueño elija.
+**Revisión de dos miradas (otro modelo, 23 dic):** 4 hallazgos, los 4 reales y arreglados: un segundo pedido si se caía la señal al enviar y se cambiaba el carrito (comida ya lo tenía; guardián `unPedidoPorEnvio`), el selector que no cambiaba nada con la categoría apagada, la lista del panel sin marca de «sin impuesto», y «Exento» sin auditoría.
+**Qué mirar (sandbox):**
+- Panel del negocio › Lo que vendes › un artículo: «Qué es, para el impuesto», con la tasa de su ciudad (sale solo en categorías con el catálogo encendido o en un sugerido).
+- La lista del panel: lo que no tiene tasa dice «SIN IMPUESTO · NO SE VENDE».
+- Super Admin › Planes › Impuestos: «Ver la fuente» en vez de la dirección larga.
+
 ## Para revisar — lista corta (4 dic)
 Resumen para el teléfono: solo lo que sigue abierto, con la opción que se tomó mientras tanto. El detalle está en las secciones largas de abajo. Nada de esto frena el trabajo.
 

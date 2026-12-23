@@ -14,7 +14,7 @@ import { ponerAcceso, qAcceso } from "./acceso-db";
 import type { Lang } from "./idioma";
 import { AGOTADO_SQL, QUEDAN_SQL, type Av } from "./menu";
 import { vencer } from "./pedidos";
-import { cobrarOperacion, registrarRetencion, retenerPedido, soltarSuelta, soltarVerificacionVieja, tarjetaDe, type Retenida } from "./cobros";
+import { cobrarOperacion, registrarRetencion, retenerPedido, soltarSuelta, pedidoDeOtroIntento, soltarVerificacionVieja, tarjetaDe, type Retenida } from "./cobros";
 import { cuponDe, impuestoConDescuento } from "./cupon-seguidores";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { reglaCargos } from "./margenes";
@@ -55,7 +55,7 @@ function ventana(av: Av | null, dow: number, now: number, es: boolean): { off: b
 }
 
 export type PItem = {
-  id: string; sec: string; name: string; desc: string; cents: number; tax: number; img: string | null; tags: string[]; grp: string[];
+  id: string; sec: string; name: string; desc: string; cents: number; tax: number | null /* porción C · su tasa en %; null = sin tasa: se ve y no se pide */; alc: boolean /* es alcohol: su impuesto va aparte y el cupón no lo toca */; img: string | null; tags: string[]; grp: string[];
   ago: boolean; left: number | null; maxQ: number; extra: number; nosell: boolean; hrsOff: boolean; hrsL: string | null; hasta: number | null;
   pick: boolean; dlv: boolean; // se pide para pickup / para delivery (Panel · Menú › Se piden)
   was: number | null; // C-008 · el precio del menú cuando una oferta en vivo (Novedades) lo baja: sale tachado. Nunca un número escrito a mano.
@@ -201,7 +201,7 @@ export async function topeFree(c: Q, negocio: string, mes: string) {
 }
 
 type FilaItem = {
-  id: string; sec: string; name: Bi; desc: Bi; cents: number; base: number; tax: number; photos: string[]; sell: boolean; ch: string[]; agotado: boolean; stk: string; quedan: number;
+  id: string; sec: string; name: Bi; desc: Bi; cents: number; base: number; tax: number | null; photos: string[]; sell: boolean; ch: string[]; agotado: boolean; stk: string; quedan: number;
   maxQ: number; tags: string[]; extra: number; feat: boolean; avail: string; av: Av | null; grp: string[]; sec_avail: string; sec_av: Av | null;
   /* 9al-5 · 21+ y «solo en la tienda»: antes el menú de Comida no los miraba (un plato marcado solo en la tienda o de 21+ se podía pedir). Ahora no se
      pide nada que sea solo en la tienda, y lo que es alcohol (es_alc: el predicado de la base, lib/alcohol-venta.ts › esAlcoholSql) solo si la base lo
@@ -214,7 +214,7 @@ async function filas(c: Q, negocio: string, tz: string, lock = false, userId: st
   const qS = () => c.query<{ id: string; name: Bi; avail: string; av: Av | null }>(
       `select id::text, name, avail, av from item_sections where business_id = $1 and ${SECCION_MENU_VISIBLE("item_sections")} order by sort, item_sections.id`, [negocio]);
   const qI = () => c.query<FilaItem>(
-      `select i.id::text, i.section_id::text as sec, i.name, i.descr as "desc", coalesce(oferta_precio(i.id, $2::uuid), i.price_cents) as cents, i.price_cents as base, tasa_articulo(i.id, (select nb.city_id from businesses nb where nb.id = i.business_id))::float as tax, i.photos, i.sell, i.channels as ch,
+      `select i.id::text, i.section_id::text as sec, i.name, i.descr as "desc", coalesce(oferta_precio(i.id, $2::uuid), i.price_cents) as cents, i.price_cents as base, tasa_articulo_o_nula(i.id, (select nb.city_id from businesses nb where nb.id = i.business_id))::float as tax, i.photos, i.sell, i.channels as ch,
               ${AGOTADO_SQL("i", tzq)} as agotado, i.stock_mode as stk, ${QUEDAN_SQL("i", tzq)} as quedan, i.max_qty as "maxQ", i.tags, i.extra_min as extra,
               i.featured as feat, i.avail, i.av, array(select x::text from unnest(i.group_ids) x) as grp, s.avail as sec_avail, s.av as sec_av,
               i.age_min as edad, i.in_store_only as tienda, i.alcohol_class as alc, ${esAlcoholSql("i")} as es_alc, ${alcoholOkSql("i")} as alc_ok
@@ -253,9 +253,9 @@ function armar(b: Base, F: Awaited<ReturnType<typeof filas>>, est: PEstado, es: 
     const grp = i.grp.filter((k) => grps[k]);
     const reqAgotado = grp.some((k) => grps[k]!.req && grps[k]!.o.every((o) => o.off));
     items[i.id] = {
-      id: i.id, sec: i.sec, name: tx(i.name, es), desc: tx(i.desc, es), cents: i.cents, tax: i.tax, img: i.photos[0] ?? null, tags: i.tags, grp,
+      id: i.id, sec: i.sec, name: tx(i.name, es), desc: tx(i.desc, es), cents: i.cents, tax: i.tax, alc: i.es_alc, img: i.photos[0] ?? null, tags: i.tags, grp,
       ago: i.agotado || (i.stk !== "none" && i.quedan <= 0) || reqAgotado, left: i.stk !== "none" ? Math.max(0, i.quedan) : null, maxQ: i.maxQ, extra: i.extra,
-      nosell: !i.sell || i.tienda || !i.alc_ok, edad: i.edad, hrsOff: !!own?.off, hrsL: i.avail === "own" ? own?.l ?? null : null, hasta: own?.hasta ?? null, encargo: null, pick: i.ch.includes("pick"), dlv: i.ch.includes("dlv"),
+      nosell: !i.sell || i.tienda || !i.alc_ok || i.tax === null, edad: i.edad, hrsOff: !!own?.off, hrsL: i.avail === "own" ? own?.l ?? null : null, hasta: own?.hasta ?? null, encargo: null, pick: i.ch.includes("pick"), dlv: i.ch.includes("dlv"),
       was: i.base > i.cents ? i.base : null,
     };
     sec.items.push(i.id);
@@ -383,6 +383,7 @@ export type PedidoIn = {
   avisosDrive?: boolean;                                    // 9dd-7 · aceptó los avisos de DoorDash y de quien lleve el pedido (TCPA, plan §2.6); con la regla de Drive es obligatorio
   reglaEntrega?: string | null;                             // 9dd-2 · qué regla de DoorDash vio (claveDrive: regla del negocio y límites de la ciudad; null o sin ella = el envío del negocio). Ningún monto: si no es la que rige, no se envía
   visto: PrecioVisto;                                       // 9dd-10 · el envío, la propina y el total que la pantalla mostró. Solo se COMPARA (precioVistoVale): lo que se cobra lo calcula el servidor
+  anteriores?: string[];                                    // 23 dic · las claves de los envíos que se quedaron sin respuesta: si uno ya es un pedido, se va a ese
   anterior?: string;                                        // 9dd-10 · la clave del intento anterior cuando el monto cambió (la pantalla manda otra clave): su verificación del banco se suelta
   edad?: string;                                            // 9al-5 · la fecha de nacimiento, SOLO «AAAA-MM-DD», cuando la respuesta pidió la edad (edad: true). No se guarda (F3)
 };
@@ -429,6 +430,9 @@ export async function crearPedido(userId: string, p: PedidoIn, entorno: string):
     await c.query(`select pg_advisory_xact_lock(hashtext('pedido:' || $1))`, [p.negocio]);
     const ya = await c.query<{ number: string }>(`select number from operations where user_id = $1 and client_key = $2`, [userId, p.clave]);
     if (ya.rows[0]) { await c.query("rollback"); return { ok: true, numero: ya.rows[0].number }; }
+    // 23 dic · Un envío anterior que se quedó sin respuesta (sin señal) sí pudo ser un pedido: si lo fue, la persona va a ese; nunca nace un segundo con otro monto.
+    const antes = await pedidoDeOtroIntento(c, userId, p.clave, p.anteriores);
+    if (antes) { await c.query("rollback"); return { ok: true, numero: antes }; }
     // 9dd-10 · El monto cambió y la pantalla manda otra clave: la verificación del banco del intento anterior (3-D Secure, retenida a su nombre) se suelta
     // ya, con el candado del negocio puesto (un envío con la clave vieja espera detrás), y queda anotada (cobros › soltarVerificacionVieja). Antes quedaba
     // retenida hasta que la soltaba el barrido.
@@ -479,7 +483,7 @@ export async function crearPedido(userId: string, p: PedidoIn, entorno: string):
     const m = armar(b, F, { ...est, later: false, now: refMin }, true);
     const filasPorId = new Map(F.i.map((i) => [i.id, i]));
     const cuenta = new Map<string, number>(), pocos: { id: string; antes: number; despues: number; nombre: string }[] = [];
-    const L: { it: FilaItem; name: Bi; q: number; unit: number; tax: number; ops: { g: Bi; o: Bi; cents: number; gid: string; ix: number }[]; nota: string }[] = [];
+    const L: { it: FilaItem; name: Bi; q: number; unit: number; tax: number /* nunca nula: sin tasa ya se rechazó */; ops: { g: Bi; o: Bi; cents: number; gid: string; ix: number }[]; nota: string }[] = [];
     let extra = 0;
     for (const l of lineas) {
       const id = String(l?.item ?? "");
@@ -489,6 +493,8 @@ export async function crearPedido(userId: string, p: PedidoIn, entorno: string):
       const q = Math.floor(+l.q);
       if (!(q >= 1 && q <= 20)) { await c.query("rollback"); return no(`Revisa la cantidad de «${nom}».`, `Check the quantity of “${fila.name.en || nom}”.`); }
       if (modo === "pickup" ? !it.pick : !it.dlv) { await c.query("rollback"); return no(`«${nom}» es solo ${modo === "pickup" ? "delivery" : "pickup"}: cambia a ${modo === "pickup" ? "Delivery" : "Pickup"} o quítalo.`, `“${fila.name.en || nom}” is ${modo === "pickup" ? "delivery" : "pickup"} only: switch to ${modo === "pickup" ? "Delivery" : "Pickup"} or remove it.`, { menu: true }); }
+      // Porción C (regla 12) · Sin tasa no se vende: se dice cuál, y nunca se cuenta como 0.
+      if (fila.tax === null) { await c.query("rollback"); const t = sinTasa(fila.name); return no(t.es, t.en, { menu: true }); }
       // P-2 · En un encargo, lo agotado y los horarios se miran para SU día (reglasCarrito y reservarEncargo), no para hoy.
       if ((!E && (it.ago || it.hrsOff)) || it.nosell) { await c.query("rollback"); return no(`«${nom}» no está disponible ${programado != null ? "a esa hora" : "ahora"}. Quítalo de tu pedido.`, `“${fila.name.en || nom}” is not available ${programado != null ? "at that time" : "now"}. Remove it from your order.`, { menu: true }); }
       const ch = l.ch && typeof l.ch === "object" ? l.ch : {};
@@ -532,8 +538,10 @@ export async function crearPedido(userId: string, p: PedidoIn, entorno: string):
       if (!r.ok) { await c.query("rollback"); return no(r.msg.es, r.msg.en, { cupon: true }); }
       cup = r; desc = r.off;
     }
-    const impNoAlcohol = Math.round(L.filter((x) => !x.it.es_alc).reduce((a, x) => a + (x.unit * x.q * x.tax) / 100, 0));
-    const impAlcohol = Math.round(L.filter((x) => x.it.es_alc).reduce((a, x) => a + (x.unit * x.q * x.tax) / 100, 0));
+    // Porción C (regla 13) · La cuenta entera: se suma sin redondear y se redondea una vez por grupo (sin alcohol y alcohol). La misma que enseña la pantalla (calc).
+    const impNoAlcohol = impuestoDeGrupo(L.filter((x) => !x.it.es_alc).map((x) => ({ c: x.unit * x.q, pct: x.tax })));
+    const impAlcohol = impuestoDeGrupo(L.filter((x) => x.it.es_alc).map((x) => ({ c: x.unit * x.q, pct: x.tax })));
+    if (impNoAlcohol === null || impAlcohol === null) throw new Error("pedir: una línea sin tasa llegó a la cuenta"); // no pasa: se rechazó arriba
     const tax = impuestoConDescuento(impNoAlcohol, baseCupon, desc) + impAlcohol;
     // Delivery: la dirección de la persona dentro de la zona, el mínimo, el envío (gratis desde) y la propina.
     let envio = 0, propina = 0, dir: DirEntrega | null = null;
@@ -645,8 +653,8 @@ export async function crearPedido(userId: string, p: PedidoIn, entorno: string):
     const lineasId: string[] = [];
     for (const x of L) {
       const ln = await c.query<{ id: string }>(
-        `insert into operation_lines (operation_id, item_id, name, qty, unit_price_cents, line_total_cents, tax_pct, options, instructions)
-         values ($1, $2, $3::jsonb, $4, $5, $6, $7, $8::jsonb, nullif($9, '')) returning id::text`,
+        `insert into operation_lines (operation_id, item_id, name, qty, unit_price_cents, line_total_cents, tax_pct, tax_pct_exact, options, instructions)
+         values ($1, $2, $3::jsonb, $4, $5, $6, round($7::numeric, 2), $7::numeric, $8::jsonb, nullif($9, '')) returning id::text`,
         [opId, x.it.id, JSON.stringify(x.name), x.q, x.unit, x.unit * x.q, x.tax, JSON.stringify(x.ops), x.nota]);
       lineasId.push(ln.rows[0]!.id);
     }
@@ -722,6 +730,7 @@ export type PedidoVista = {
   rep9n: { codigo: string | null; foto: string | null; mensajes: { t: string; at: string }[] } | null; // 9n · código del cliente, foto de la entrega, mensajes del repartidor
 };
 
+import { impuestoDeGrupo, sinTasa } from "./dinero-comun";
 import { usd as money } from "./dinero-comun";
 import { motivoCxNegTexto } from "./pedido-cancelar-comun";
 export async function pedidoDe(userId: string, numero: string, lang: Lang): Promise<PedidoVista | null> {
@@ -752,7 +761,7 @@ export async function pedidoDe(userId: string, numero: string, lang: Lang): Prom
   // Un pedido viejo o de la semilla puede no tener hora de listo o de respuesta (null en la base): la pantalla no se cae, muestra sin hora.
   const horaO = (x: string | null) => (x ? hora(hm2m(x)) : null);
   const ls = await db().query<{ q: number; name: Bi; options: { g: Bi; o: Bi }[]; instructions: string | null; total: number; img: string | null; tax: number }>(
-    `select l.qty as q, l.name, l.options, l.instructions, l.line_total_cents as total, (select i.photos[1] from items i where i.id = l.item_id) as img, l.tax_pct::float as tax
+    `select l.qty as q, l.name, l.options, l.instructions, l.line_total_cents as total, (select i.photos[1] from items i where i.id = l.item_id) as img, tasa_de_linea(l)::float as tax
        from operation_lines l where l.operation_id = $1 order by l.id`, [o.id]);
   const taxes = [...new Set(ls.rows.filter((l) => l.tax > 0).map((l) => l.tax))];
   // A qué hora pasó cada etapa (línea de tiempo del pedido).

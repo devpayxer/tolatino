@@ -17,7 +17,10 @@ productos con nombre, descripción, fotos (hasta 5), precio e impuesto. Es el mi
 - **Es de 21+** (licor, tabaco, vape): sale con su precio pero **solo se compra en la tienda con ID**; nunca se pide ni se aparta
   en la app, y no lleva EBT.
 - **Solo en la tienda:** sale en tu página con su precio, pero no se pide ni se aparta.
-- **Impuesto:** exento (comida para la casa, ropa) o 6 % (comida lista, lo que no es comida). Validar con tu contador.
+- **Impuesto:** eliges **Con impuesto** (sale la tasa de tu ciudad) o **Exento**. Valida con tu contador.
+- **Qué es, para el impuesto:** sale en vez de lo anterior cuando tu categoría ya tiene sugeridos, o en un producto que agregaste de un sugerido: comida lista para comer,
+  comida para la casa, refrescos y bebidas con azúcar, ropa y calzado, otros productos o no paga impuesto, cada uno con la tasa de tu ciudad. En un producto nuevo hay que elegirlo para venderlo. Lo
+  que ya tenías sigue cobrando igual hasta que elijas. Si dice «sin tasa todavía», el producto sale con su precio y no se vende en la app hasta que To’Latino la ponga.
 
 ## Opciones para quien pide (solo mercados)
 En **Productos › Opciones** armas un grupo una vez (Corte, Grosor, Limpieza, Adobado…): obligatorio u opcional, cuántas se pueden marcar, y
@@ -45,7 +48,10 @@ description, photos (up to 5), price and tax. It is the same builder as the rest
 - **It is 21+** (liquor, tobacco, vape): it shows with its price but **can only be bought in the store with ID**; it is never ordered or put on hold in the
   app, and it does not take EBT.
 - **In-store only:** it shows on your page with its price, but it is not ordered or put on hold.
-- **Tax:** exempt (food for the home, clothing) or 6 % (ready food, what is not food). Check with your accountant.
+- **Tax:** choose **Taxed** (it shows your city’s rate) or **Exempt**. Check with your accountant.
+- **What it is, for tax:** it replaces the option above once your category has suggestions, or on a product you added from a suggestion: ready-to-eat food,
+  groceries, soda and sugary drinks, clothing and shoes, other products or not taxed, each with your city’s rate. A new product needs it to be sold. What you already had keeps charging the same until you
+  choose. If it says “no rate yet”, the product shows with its price and is not sold in the app until To’Latino sets it.
 
 ### Options for the customer (markets only)
 In **Products › Options** you build a group once (Cut, Thickness, Cleaning, Seasoning…): required or optional, how many can be checked, and each
