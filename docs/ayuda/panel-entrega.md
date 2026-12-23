@@ -59,7 +59,7 @@ repartidor, si ya lo tiene). Apagado de fábrica; queda en la auditoría.
 | El pedido ya tiene repartidor u oferta abierta | No se ofrece otra vez. |
 | Nadie lo toma | Un solo aviso y deja de ofrecerse solo para ese pedido. |
 
-**¿Le llega al repartidor el teléfono del cliente?** No: la oferta es la de siempre (calle, millas y total).
+**¿Le llega al repartidor el teléfono del cliente?** No: la oferta es la de siempre (calle sin número, millas y total); la dirección completa la ve al aceptar.
 
 ## Entrega en el mercado
 Los mercados también tienen **Panel › Entrega**: **Tus repartidores** (invitar con código, quitar, quién está en línea), el **código de
@@ -130,7 +130,7 @@ and at that time you get the reminder «The order is for …» (also the driver,
 | The order already has a driver or an open offer | It isn't offered again. |
 | Nobody takes it | One notice, and it stops being offered automatically for that order. |
 
-**Does the driver get the customer's phone number?** No: the offer is the usual one (street, miles and total).
+**Does the driver get the customer's phone number?** No: the offer is the usual one (street without the number, miles and total); they see the full address once they accept.
 
 ### Delivery for markets
 Markets also have **Dashboard › Delivery**: **Your drivers** (invite with a code, remove, who is online), the **pickup code** and **Offer

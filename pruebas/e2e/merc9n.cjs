@@ -136,7 +136,7 @@ const money = require('../lib/usd.cjs'); // la regla real del dinero (lib/dinero
     // 9w-7 · La oferta es la pantalla «Nuevo pedido» (bloquesOferta): el mercado arriba («<MERCADO> · MERCADO»), cuánto gana, millas, a dónde y la cuenta regresiva.
     await r.goto(B + '/repartidor'); await verV(r.getByText(`${NOMBRE.toUpperCase()} · MERCADO`, { exact: true }));
     const tr = await texto(r);
-    ok(/Nuevo pedido/.test(tr) && /Quedan \d+ s para aceptar/.test(tr) && /GANAS/.test(tr) && /MILLAS/.test(tr) && /LLEVAS A/.test(tr) && /3 artículos/.test(tr) && /Pagado/.test(tr) && tr.includes('420 N Wyoming St'), 'la oferta dice el mercado, cuánto gana, a dónde, cuántos artículos, «Pagado» y cuánto queda para aceptar');
+    ok(/Nuevo pedido/.test(tr) && /Quedan \d+ s para aceptar/.test(tr) && /GANAS/.test(tr) && /MILLAS/.test(tr) && /LLEVAS A/.test(tr) && /3 artículos/.test(tr) && /Pagado/.test(tr) && tr.includes('N Wyoming St') && !tr.includes('420 N Wyoming'), 'la oferta dice el mercado, cuánto gana, a dónde, cuántos artículos, «Pagado» y cuánto queda para aceptar');
     ok(!tr.includes(CLI.slice(-4)) && !tr.includes(CLI.slice(3, 6) + '-' + CLI.slice(6)), 'el repartidor nunca ve el teléfono del cliente');
     await r.screenshot({ path: OUT + 'merc9n-a2-oferta-repartidor-390.png', fullPage: true });
     await clic(r.getByRole('button', { name: 'Aceptar', exact: true })); await r.waitForURL(new RegExp(`/repartidor\\?p=${NA}`), { timeout: 20000 });

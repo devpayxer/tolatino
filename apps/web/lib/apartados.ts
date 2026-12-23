@@ -1,5 +1,8 @@
+import { notaLinea } from "./nota-linea";
+import { VE_AL_CLIENTE, VE_LA_CASA } from "./lugar-pedido";
 import "server-only";
 import { diasEspeciales, rangosDia } from "./dias-especiales";
+import { sinParte, textoParteFuera } from "./partes-vivas";
 import type { PoolClient } from "pg";
 import { cfgSql, valor } from "./config";
 import { esAlcoholSql } from "./alcohol-comun";
@@ -207,6 +210,7 @@ export async function apartar(userId: string, f: ApartarIn, entorno: string, ip:
   if (!L.length || L.length !== f.lineas.length || L.length > MAX_LINEAS || new Set(L.map((l) => `${l.item}:${l.v ?? ""}`)).size !== L.length) return no("Revisa los artículos de tu apartado.", "Check the items in your hold.");
   const nota = String(f.nota ?? "").replace(/\s+/g, " ").trim().slice(0, 200);
   if (/(\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}/.test(nota)) return no("Por seguridad, sin teléfonos en la nota.", "For safety, no phone numbers in the note.");
+  const nx = notaLinea(nota); if (!nx.ok) return nx; // tampoco correos ni enlaces
   const o = await opcionesApartar(f.negocio, userId);
   if (!o) return no("Esta tienda no aparta en la app ahora.", "This store is not taking holds in the app right now.");
   const dia = o.dias.find((d) => d.f === f.dia);
@@ -333,6 +337,7 @@ export async function apartar(userId: string, f: ApartarIn, entorno: string, ip:
   } catch (e) {
     if (retenido) await (await import("./cobros")).soltarSuelta(retenido.pi, retenido);
     if (e instanceof SinTasa) return NO_TASA;
+    const fuera = textoParteFuera(e, "cliente"); if (fuera) return { ok: false, msg: fuera }; // Decisión DE · lo retenido ya se soltó
     throw e;
   }
 }
@@ -376,6 +381,7 @@ export async function apartarPieza(userId: string, f: ApartarPiezaIn, entorno: s
   // El filtro de teléfonos mira la nota entera, antes de recortarla.
   const nota0 = String(f.nota ?? "").replace(/\s+/g, " ").trim();
   if (/(\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}/.test(nota0)) return no("Por seguridad, sin teléfonos en la nota.", "For safety, no phone numbers in the note.");
+  const nx = notaLinea(nota0.slice(0, 200)); if (!nx.ok) return nx; // tampoco correos ni enlaces
   const nota = nota0.slice(0, 200);
   // Doble toque: el apartado que ya salió con esta clave.
   const ya0 = (await db().query<{ number: string }>(`select number from operations where user_id = $1 and client_key = $2::uuid`, [userId, f.clave])).rows[0];
@@ -415,7 +421,7 @@ export async function apartarPieza(userId: string, f: ApartarPiezaIn, entorno: s
     const cerrados = (await c.query<{ b: string }>(`update request_targets set status = 'closed' where request_id = $1::bigint and id <> $2::bigint and status in ('sent', 'ten', 'con') returning business_id as b`, [v.rid, v.tid])).rows.map((x) => x.b);
     aviso = { cliente: (await c.query<{ n: string }>(`select coalesce(nullif(first_name, ''), '') as n from users where id = $1`, [userId])).rows[0]?.n || { es: "Un cliente", en: "A customer" }, cerrados };
     return { ok: true, numero };
-  });
+  }).catch(sinParte("cliente")); // Decisión DE
   if (r.ok && aviso) {
     const a = aviso as { cliente: string | Bi; cerrados: string[] }, av = await import("./avisos"), d = s2d(f.dia);
     await av.avisarNegocio(f.negocio, "biz_apartado", { cliente: a.cliente, que: { es: `apartó una pieza de la solicitud ${f.numero} para el ${DIA[d.getUTCDay()]} ${d.getUTCDate()} a las ${horaL(f.hora)} · confirma que la tienes`, en: `put a part from request ${f.numero} on hold for ${DIA_EN[d.getUTCDay()]} ${d.getUTCDate()} at ${horaL(f.hora)} · confirm you have it` } }, { href: `/panel/${f.negocio}/hoy?det=apt:${r.numero}`, ref: ["apartado", r.numero] });
@@ -447,13 +453,14 @@ export type RecogerPanel = { quedan: number; agotado: boolean; idDesde: string; 
 export type ApartadoPanelVista = ApartadoVista & { recoger: RecogerPanel | null };
 type FilaApt = Omit<ApartadoVista, "cliente"> & { cliente: string | null; op: string; uid: string };
 /* Seguridad · S-02 · quien: la persona (lo suyo) o el panel del negocio; lo retenido, lo cobrado y la tarjeta salen de los cobros, con RLS. */
-async function leerApartado(quien: { usuario: string } | { negocio: string }, where: string, args: unknown[]): Promise<FilaApt | null> {
+async function leerApartado(quien: { usuario: string } | { negocio: string }, where: string, args: unknown[], soloVer = false): Promise<FilaApt | null> {
+  const VE = "usuario" in quien ? "true" : soloVer ? "false" : VE_AL_CLIENTE("o"); // lib/lugar-pedido.ts · la calle, a quien apartó y a la tienda cuando toca
   const x = (await qAcceso<FilaApt>(quien,
     // nosemgrep: tolatino-sql-con-texto-interpolado — leerApartado() es privada y cada llamada de este archivo pasa una condición fija con $1/$2
-    `select o.id::text as op, o.user_id::text as uid, o.number as numero, o.status as st, o.status_detail as detalle, o.business_id as biz, b.name as bname, coalesce(case when b.works_from_home and o.status not in ('confirmed', 'done') then null else b.address end, '') as dir, (b.works_from_home and b.address is not null and o.status not in ('confirmed', 'done')) as "alConfirmar", b.phone as tel, b.logo_url as foto,
+    `select o.id::text as op, o.user_id::text as uid, o.number as numero, o.status as st, o.status_detail as detalle, o.business_id as biz, b.name as bname, coalesce(case when b.works_from_home and not ${VE_LA_CASA("o")} then null else b.address end, '') as dir, (b.works_from_home and b.address is not null and o.status not in ('confirmed', 'done')) as "alConfirmar", b.phone as tel, b.logo_url as foto,
             nullif(u.first_name, '') || coalesce(' ' || left(nullif(u.last_name, ''), 1) || '.', '') as cliente, o.total_cents as tot,
-            o.details->>'dia' as dia, (o.details->>'hora')::int as hora, coalesce((o.details->>'sms')::boolean, true) as sms, o.ready_at as hasta, o.respond_by as responde, greatest(0, round(extract(epoch from o.respond_by - now()) / 60))::int as faltan, o.customer_note as nota, o.sent_at as enviado, o.confirmed_at as guardado, o.done_at as recogido, o.cancelled_by as "cxBy", coalesce((o.details->>'hold_hours')::int, 48) as horas,
-            o.mode = 'delivery' as ship, coalesce(o.delivery_cents, 0) as envio, nullif(concat_ws(' · ', o.details->'to'->>'label', o.details->'to'->>'street'), '') as "to", coalesce(o.details->>'ship_days', '3-5') as dias,
+            o.details->>'dia' as dia, (o.details->>'hora')::int as hora, coalesce((o.details->>'sms')::boolean, true) as sms, o.ready_at as hasta, o.respond_by as responde, greatest(0, round(extract(epoch from o.respond_by - now()) / 60))::int as faltan, ${soloVer ? "null::text" : "o.customer_note"} as nota, o.sent_at as enviado, o.confirmed_at as guardado, o.done_at as recogido, o.cancelled_by as "cxBy", coalesce((o.details->>'hold_hours')::int, 48) as horas,
+            o.mode = 'delivery' as ship, coalesce(o.delivery_cents, 0) as envio, nullif(case when ${VE} then concat_ws(' · ', ${"usuario" in quien ? "o.details->'to'->>'label'" : "null"}, concat_ws(', ', o.details->'to'->>'street', nullif(o.details->'to'->>'apt', '')), o.details->'to'->>'zip') else o.details->'to'->>'zip' end, '') as "to", coalesce(o.details->>'ship_days', '3-5') as dias,
             (o.details->>'como' = 'pagado' and o.pay_mode = 'app') is true as pagado, (o.details->>'como' = 'pagado' and o.pay_mode = 'local') is true as caja, coalesce(o.tax_cents, 0) as imp, o.details->>'recogido_con' as "recogidoCon",
             o.details->>'tracking' as track, o.details->>'shipped_at' as salio, o.stage as etapa,
             (select p.held_cents from payments p where p.operation_id = o.id and p.kind = 'full' order by p.id desc limit 1) as retenido,
@@ -487,10 +494,10 @@ async function codigoDelCliente(op: string, userId: string): Promise<{ codigo: s
   const cerrado = !!k && k.n >= (await valor("entrega_codigo_intentos"));
   return { codigo: k && !cerrado ? k.k : null, codigoCerrado: cerrado };
 }
-export async function apartadoPanel(negocio: string, numero: string): Promise<ApartadoPanelVista | null> {
+export async function apartadoPanel(negocio: string, numero: string, soloVer = false): Promise<ApartadoPanelVista | null> {
   if (!NUM.test(String(numero))) return null;
   await barrerApartados({ numero });
-  const x = await leerApartado({ negocio }, "o.number = $1 and o.business_id = $2", [numero, negocio]);
+  const x = await leerApartado({ negocio }, "o.number = $1 and o.business_id = $2", [numero, negocio], soloVer);
   if (!x) return null;
   const { op: _o, uid: _u, ...v } = x;
   let recoger: RecogerPanel | null = null;
@@ -591,7 +598,8 @@ export async function apartadoCliente(userId: string, numero: string, a: QueClie
       await recalcular(c, x.op);
       await ev(c, x.op, "accepted", "user", userId, { es: "Quitó lo que faltaba y siguió con lo demás", en: "Removed the missing item and kept the rest" });
       return true;
-    });
+    }).catch(sinParte("cliente")); // Decisión DE
+    if (typeof ok === "object") return ok;
     if (!ok) return no("Eso ya se decidió.", "That was already decided.");
     await av.avisarNegocio(x.biz, "biz_apartado", { cliente: x.cliente ?? { es: "Cliente", en: "Customer" }, que: { es: "quitó lo que faltaba · guárdale lo demás", en: "removed what was missing · keep the rest for them" } }, href);
     return { ok: true };
@@ -616,7 +624,7 @@ export async function apartadoCliente(userId: string, numero: string, a: QueClie
       await c.query(`update operations set status = 'confirmed', confirmed_at = coalesce(confirmed_at, now()), answered_at = coalesce(answered_at, now()), stage = 'accepted', updated_at = now() where id = $1::bigint`, [x.op]);
       await ev(c, x.op, "accepted", "user", userId, { es: `Aceptó la otra talla (${P.map((p) => p.label).join(", ")})`, en: `Accepted the other size (${P.map((p) => p.label).join(", ")})` });
       return { ok: true };
-    });
+    }).catch(sinParte("cliente")); // Decisión DE
     if (r.ok) await av.avisarNegocio(x.biz, "biz_apartado", { cliente: x.cliente ?? { es: "Cliente", en: "Customer" }, que: { es: "aceptó la otra talla · guárdasela", en: "accepted the other size · set it aside for them" } }, href);
     return r;
   }
@@ -643,7 +651,8 @@ export async function apartadoNegocio(negocio: string, numero: string, a: QueNeg
       await ev(c, x.op, "accepted", "business", actorId, x.ship ? { es: "La tienda lo tiene: lo prepara para enviar", en: "The store has it: preparing to ship" } : { es: "La tienda lo tiene: se lo guarda", en: "The store has it: held" });
       await alGuardar?.(c);
       return u;
-    });
+    }).catch(sinParte("negocio")); // Decisión DE
+    if ("msg" in u) return u;
     if (!u.rowCount) return no("Este apartado ya se respondió.", "This hold was already answered.");
     if (x.plan) await (await import("./layaway")).activarPlan(x.op, { negocio });  // cobra el abono y empieza el calendario (avisa lay_abono)
     else if (x.ship) await av.avisar(x.uid, "apt_prepara", { negocio: x.bname, dias: x.dias }, href);

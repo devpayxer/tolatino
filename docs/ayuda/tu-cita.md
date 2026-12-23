@@ -1,7 +1,7 @@
 # Tu cita y Panel › Citas · Your booking and Panel › Bookings
 
 _Pantallas: **Tu cita** (`/cita/C-xxxx`), Mi cuenta › **Citas y reservas**; Panel › **Hoy** (esperan tu respuesta y la agenda de hoy), el **detalle de
-la cita** y **Clientes** (todas las citas con filtros). Versión: 22 dic 2026. Audiencia: vecino. Tema: citas._
+la cita** y **Clientes** (todas las citas con filtros). Versión: 23 dic 2026. Audiencia: vecino. Tema: citas._
 
 ## Qué hace
 - **El negocio (o la silla) responde:** **Confirmar** (si hubo depósito, se cobra), **Otra hora** (el sistema propone la
@@ -30,6 +30,9 @@ la cita** y **Clientes** (todas las citas con filtros). Versión: 22 dic 2026. A
 | Cancelas una solicitud | Gratis; se libera. |
 | Cancelas una cita confirmada con tiempo (≥ las horas que pone el negocio) | Se devuelve completo (3 a 5 días hábiles). |
 | Cancelas tarde o no llegas | Se queda con el negocio (o con la silla). |
+| Cancelas cuando el negocio ya va en camino | El depósito se queda con el negocio. La hoja lo dice antes de confirmar. |
+| Nadie llega a tu casa (botón **No llegó**, pasada tu franja) | La visita se cancela y vuelve todo lo que pagaste en la app. El mismo día, antes de esa hora, tu cita dice desde cuándo podrás marcarlo. Una visita de tu plan se repone. |
+| Nadie marca cómo terminó | Tu cita queda «sin marcar». No se cobra nada nuevo. Si algo no salió bien, pide ayuda desde la cita. |
 | Cambias la hora | Pasa a la nueva; si el negocio no acepta el cambio, sigues con tu cita actual. |
 | Cambias la hora de una cita de Auto o de Hogar | Igual: eliges solo el día y la hora (o la franja de llegada de 2 horas, si van a donde estás). El precio, el depósito, el vehículo o la casa y lo que ya dijiste no se tocan. |
 | El negocio cancela tu cita confirmada | Vuelve todo lo que pagaste en la app, aunque falte poco o ya vaya en camino. Te llega un aviso y tu cita dice el motivo. Una visita de tu plan se repone una semana después. |
@@ -45,6 +48,8 @@ la cita** y **Clientes** (todas las citas con filtros). Versión: 22 dic 2026. A
 | El negocio responde una solicitud que ya venció | El panel le dice lo que pasó con el depósito (se soltó la retención, o todavía no), nunca «se devolvió» sin mirar. |
 
 ## Preguntas frecuentes
+**¿Cómo pasa, mueve o cancela el negocio una cita confirmada?** En el detalle de la cita: **Pasarla** (elige a quién, de quienes pueden; si nadie puede, dice por qué), **Proponer otra hora** (elige día y hora libre; tu cita sigue a la suya hasta que contestes) y **Cancelar cita** (con motivo; antes de tocar dice cuánto vuelve al cliente). Cancelar con dinero de por medio pide el permiso de Cobros.
+**¿Desde cuándo puede marcar «Voy en camino» y «Llegué»?** El panel lo dice en la cita. «Llegué» desde 1 hora antes; «Voy en camino» desde los minutos que fija To'Latino.
 **¿Se puede confirmar sola una cita?** Solo si el negocio (o la silla) activó «confirmar al instante». Si no, hasta que
 responda el cliente ve «Solicitud enviada».
 **¿El negocio puede cambiar cómo pagué?** Se marca una vez. Solo «Todavía no me pagó» se puede cambiar después, a pagado.
@@ -85,6 +90,9 @@ Lo que pasó de verdad lo ves en Tu cita y en Avisos.
 | You cancel a request | Free; it is released. |
 | You cancel a confirmed appointment in good time (≥ the hours the business sets) | It is refunded in full (3 to 5 business days). |
 | You cancel late or do not show | It stays with the business (or the chair). |
+| You cancel when the business is already on the way | The deposit stays with the business. The sheet says so before you confirm. |
+| Nobody shows up at your home (**Nobody came** button, after your window) | The visit is cancelled and everything you paid in the app comes back. The same day, before that time, your booking says from when you can mark it. A visit from your plan is made up. |
+| Nobody marks how it ended | Your booking is left «unmarked». Nothing new is charged. If something went wrong, ask for help from the booking. |
 | You change the time | It moves to the new one; if the business does not accept the change, you keep your current appointment. |
 | You change the time of an Auto or Home booking | The same: you pick only the day and the time (or the 2-hour arrival window, if they come to you). The price, the deposit, the vehicle or home and what you already told them stay as they are. |
 | The business cancels your confirmed appointment | Everything you paid in the app comes back, even at the last minute or if they were on the way. You get a notification and your booking shows the reason. A visit from your plan is replaced one week later. |
@@ -100,6 +108,8 @@ Lo que pasó de verdad lo ves en Tu cita y en Avisos.
 | The business answers a request that already expired | The dashboard tells them what happened to the deposit (the hold was released, or not yet), never «it was refunded» without checking. |
 
 ### FAQ
+**How does the business reassign, move or cancel a confirmed appointment?** In the appointment details: **Reassign** (pick who, among those who can; if nobody can, it says why), **Propose another time** (pick an open day and time; your booking stays at its time until you answer) and **Cancel booking** (with a reason; before tapping it says how much goes back to the client). Cancelling with money involved needs the Payouts permission.
+**From when can they mark «On my way» and «I arrived»?** The dashboard says it on the appointment. «I arrived» from 1 hour before; «On my way» from the minutes set by To'Latino.
 **Can an appointment confirm itself?** Only if the business (or the chair) turned on «confirm instantly». If not, until it responds the
 customer sees «Request sent».
 **Can the business change how I paid?** It is marked once. Only «Not paid yet» can be changed later, to paid.

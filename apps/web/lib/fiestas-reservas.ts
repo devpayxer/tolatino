@@ -1,5 +1,7 @@
 import "server-only";
+import { VE_LA_CASA } from "./lugar-pedido";
 import { CONTROL_OK, CON_PRECIO_CATALOGO } from "./visible-publico";
+import { sinParte, textoParte, textoParteFuera } from "./partes-vivas";
 import { atiendeEnDestino, SIN_PERMISO_AHI } from "./estado-cliente";
 import type { PoolClient } from "pg";
 import { contexto, type Ctx } from "./citas";
@@ -206,6 +208,7 @@ export async function pedirFecha(userId: string, negocio: string, f: FiestaIn, e
   } catch (err) {
     await c.query("rollback").catch(() => undefined);
     if (retenido) await soltarSuelta(retenido.pi, retenido);
+    const fuera = textoParteFuera(err, "cliente"); if (fuera) return { ok: false, msg: fuera }; // Decisión DE · lo retenido ya se soltó
     throw err;
   } finally {
     c.release();
@@ -284,7 +287,8 @@ export async function responderFecha(negocio: string, numero: string, paso: Paso
       };
       return { ok: true };
     }
-    const aj = await ajustes(c, negocio), x = (await contexto(c, negocio, ["NEG-FIESTA"]))!;
+    const aj = await ajustes(c, negocio), x = await contexto(c, negocio, ["NEG-FIESTA"]);
+    if (!x) return { ok: false, msg: textoParte("negocio", "negocio") }; // Decisión DE
     if (paso === "otra") {
       if (vis ? !HORAS_V.includes(Number(alt)) : !HORAS_F.includes(Number(alt))) return no("Elige la otra hora.", "Pick the other time.");
       if (Number(alt) === o.m) return no("Esa es la misma hora que pidieron.", "That is the same time they asked for.");
@@ -337,7 +341,7 @@ export async function responderFecha(negocio: string, numero: string, paso: Paso
       await recalcularFiltrosFiesta(db(), negocio);
     };
     return { ok: true };
-  });
+  }).catch(sinParte("negocio")); // Decisión DE
   if (r.ok && despues) await (despues as () => Promise<void>)();
   return r.ok && soltada ? { ok: true, soltada } : r;
 }
@@ -416,7 +420,7 @@ export async function fiestaCliente(userId: string, numero: string, que: QueFies
     }
     despues = async () => { await cobrarOperacion(o.id); await avisarNeg(numero, "biz_fiesta_alt_ok", { hora: hora(p.m) }); await recalcularFiltrosFiesta(db(), o.biz); };
     return { ok: true };
-  });
+  }).catch(sinParte("cliente")); // Decisión DE
   if (r.ok && despues) await (despues as () => Promise<void>)();
   return r.ok && soltada ? { ok: true, soltada } : r;
 }
@@ -523,7 +527,7 @@ export async function fiestaVista(userId: string, numero: string): Promise<Fiest
   await barrerFiestas({ userId, numero });
   const o = (await qAcceso<{ id: string; status: string; detail: string | null; biz: string; nombre: string; phone: string | null; foto: string | null; address: string | null; alConfirmar: boolean; det: Record<string, unknown>;
     ymd: string; m: number; dur: number; tot: number; dep: number; pst: string | null; amt: number | null; dev: number | null; marca: string | null; l4: string | null; days_to: number; past: boolean; nota: string | null; hoy: string; tz: string; resena: boolean }>({ usuario: userId },
-    `select o.id::text, o.status, o.status_detail as detail, o.business_id as biz, b.name as nombre, b.phone, b.logo_url as foto, case when b.works_from_home and o.status not in ('confirmed', 'done') then null else b.address end as address, (b.works_from_home and b.address is not null and o.status not in ('confirmed', 'done')) as "alConfirmar", o.details as det,
+    `select o.id::text, o.status, o.status_detail as detail, o.business_id as biz, b.name as nombre, b.phone, b.logo_url as foto, case when b.works_from_home and not ${VE_LA_CASA("o")} then null else b.address end as address, (b.works_from_home and b.address is not null and o.status not in ('confirmed', 'done')) as "alConfirmar", o.details as det,
             (o.scheduled_at at time zone c.timezone)::date::text as ymd, (extract(hour from o.scheduled_at at time zone c.timezone) * 60 + extract(minute from o.scheduled_at at time zone c.timezone))::int as m,
             o.duration_min as dur, o.total_cents as tot, o.deposit_cents as dep, p.status as pst, p.amount_cents as amt, p.refunded_cents as dev, p.card_brand as marca, p.card_last4 as l4,
             ((o.scheduled_at at time zone c.timezone)::date - (now() at time zone c.timezone)::date)::int as days_to, o.scheduled_at < now() as past, o.customer_note as nota,
@@ -590,7 +594,8 @@ export async function fiestaPanel(negocio: string, numero: string): Promise<Fies
   const o = await leerFiestaComo({ negocio }, "o.business_id = $1 and o.number = $2", [negocio, numero]);
   if (!o) return null;
   const base: FilaFiesta = L ?? { numero, st: o.status, who: o.cliente ?? "Cliente", svc: o.det.svc as Bi, ymd: o.ymd, m: o.m, g: (o.det.g as number | null) ?? null, e: (o.det.e as string | null) ?? null, dep: o.dep, visita: !!o.det.visit, resp: null, mismoDia: 0, pasada: o.past };
-  const x = (await contexto(db(), negocio, ["NEG-FIESTA"]))!, aj = await ajustes(db(), negocio);
+  const x = await contexto(db(), negocio, ["NEG-FIESTA"], { loAceptado: true }), aj = await ajustes(db(), negocio); // Decisión DE · la ficha se ve hasta terminarla
+  if (!x) return null;
   const [O, E, P, W, D, N] = await Promise.all([
     db().query<{ numero: string; st: string; who: string; m: number }>(
       `select /* pantalla */ z.number as numero, z.status as st, coalesce(nullif(u.first_name, ''), 'Cliente') as who, (extract(hour from z.scheduled_at at time zone $3) * 60 + extract(minute from z.scheduled_at at time zone $3))::int as m

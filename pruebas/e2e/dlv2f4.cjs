@@ -72,7 +72,7 @@ const op = (n, c) => sql(`select ${c} from operations where number='${n}'`);
   // Panel: aceptar, salió en camino, entregado
   const d = await (await b.newContext({ viewport: { width: 1440, height: 900 } })).newPage(); watch(d, 'panel');
   await entrar(d, '5705550133'); await d.goto(B + P + `/hoy?det=ped:${n1}`); await d.getByText('ENTREGA', { exact: true }).first().waitFor();
-  ok(await d.getByText('420 N Wyoming St, Apt 2').first().isVisible() && await d.getByText('Dejar en la puerta').first().isVisible(), 'panel: a dónde y «Dejar en la puerta»');
+  ok(await d.getByText('La dirección completa se ve al aceptar.').first().isVisible() && await d.getByText('420 N Wyoming').count() === 0, 'panel, sin aceptar: código postal y millas, no la calle');
   // 19 nov · En el iPad (WebKit) otra pieza tapaba «Aceptar» (30 s). Si pasa otra vez, dice cuál: el elemento que está encima del centro del botón.
   { const ac = detalle(d).getByText('Aceptar', { exact: true }).last();
     // 21 nov · Sonda (ventana del detalle entre 1024 y 1199, el iPad en horizontal): el toque que «no entra» pasa una vez de muchas y solo en
@@ -117,6 +117,8 @@ const op = (n, c) => sql(`select ${c} from operations where number='${n}'`);
       const porque = String(e.message).split('\n').filter((l) => /intercepts|not stable|outside of the viewport|not visible|not enabled|detached/.test(l)).slice(-3).map((l) => l.trim().slice(0, 160)).join(' | ');
       throw new Error(`«Aceptar» tapado: ${encima} · ${hoja} · ${porque}`); } }
   await d.getByText(/ya lo ve en su pedido/).waitFor();
+  await detalle(d).getByText('Salió en camino').last().waitFor();
+  ok(await d.getByText('420 N Wyoming St, Apt 2').first().isVisible() && await d.getByText('Dejar en la puerta').first().isVisible(), 'panel, aceptado: a dónde y «Dejar en la puerta»');
   await detalle(d).getByText('Salió en camino').last().click(); await d.getByText(/ya ve que va en camino/).waitFor();
   ok(await espera(() => op(n1, "status||'|'||stage"), 'confirmed|on_the_way') === 'confirmed|on_the_way', 'Salió en camino → on_the_way');
   await shot(d, 'd4-panel-encamino.png');

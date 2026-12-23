@@ -37,6 +37,7 @@
    "cat-familias-icono",
    "cat019",
    "cita-negocio-salidas",
+   "direccion-pedido",
    "hogar-catalogo",
    "prd1-corte",
    "purga-hijas",
@@ -179,6 +180,7 @@
    "prd2-comida",
    "qa5-repartidor",
    "qa6-admin-inicio-colas",
+   "react-hidrata",
    "rev1",
    "sqlsq2-autos",
    "sqlsq2-puerta",
@@ -274,7 +276,8 @@
    "publica",
    "punto-publico-casa",
    "qa4-mandao",
-   "tarAK"
+   "tarAK",
+   "vivo-regla"
   ],
   [
    "c2a-admin",
@@ -405,6 +408,7 @@
    "alta-catalogo",
    "altfin-viajes",
    "cat-auto-fam",
+   "cita-salidas-ui",
    "control-permisos-base",
    "lic",
    "mis-cotizaciones",
@@ -463,7 +467,8 @@
    "prd2-panel-ui",
    "pre-auto-dom",
    "sqlalcohol-dinero",
-   "veh-recordatorios-ui"
+   "veh-recordatorios-ui",
+   "vivo-motores"
   ],
   [
    "cuenta2h",
@@ -960,6 +965,7 @@
   "cit-auto-dom": 60,
   "cita-negocio-salidas": 60,
   "cita-salidas-cierre": 60,
+  "cita-salidas-ui": 60,
   "cita-salidas": 60,
   "cita-total-final": 60,
   "ciudad": 16,
@@ -971,6 +977,7 @@
   "control-subcategoria": 60,
   "deposito-estado": 60,
   "direccion-cliente": 60,
+  "direccion-pedido": 60,
   "dlvsrv": 4,
   "em-auto-ui": 60,
   "em-auto": 60,
@@ -1047,6 +1054,7 @@
   "qa5-repartidor": 13,
   "qa6-admin-inicio-colas": 4,
   "qa6-dinero-estricto": 3,
+  "react-hidrata": 60,
   "rec": 4,
   "rec2": 2,
   "rev1": 14,
@@ -1080,6 +1088,8 @@
   "vi-auto-pantalla": 60,
   "vid001": 14,
   "visita-cambiar": 60,
+  "vivo-motores": 60,
+  "vivo-regla": 60,
   "zona-al-elegir": 60
  }
 }

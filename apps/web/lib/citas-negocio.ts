@@ -45,7 +45,7 @@ async function aQuien(c: Q, o: Op): Promise<{ no: Bi | null; L: Persona[] }> {
   const nadie = (es: string, en: string) => ({ no: { es, en }, L: [] });
   if (o.fin >= 0) return nadie("Esta cita ya pasó.", "This booking is already over.");
   if (await propuestaAbierta(c, o.id)) return { no: HAY_CAMBIO, L: [] };
-  const x = await contexto(c, o.biz, CATS);
+  const x = await contexto(c, o.biz, CATS, { loAceptado: true });
   if (!x) return { no: CERRADO, L: [] };
   const i = diaDe(x, o.ymd), m = hm2m(o.hm);
   if (i >= DIAS) return nadie(`Podrás pasarla cuando falten menos de ${DIAS} días.`, `You can hand it over once it is less than ${DIAS} days away.`);
@@ -112,7 +112,7 @@ async function agenda(c: Q, o: Op): Promise<{ no: Bi } | { no: null; x: Ctx; lib
     [(o.det?.pre as { num?: string } | undefined)?.num ?? null, o.uid])).rows[0]!;
   const K = noCambia(o.det, f);
   if (K) return { no: NO_MUEVE[K] };
-  const x = await contexto(c, o.biz, CATS);
+  const x = await contexto(c, o.biz, CATS, { loAceptado: true });
   if (!x) return { no: CERRADO };
   const per = (await gente(c, x)).find((p) => p.id === o.mid && p.recibe);
   if (!per) return { no: bi("Quien tiene esta cita ya no recibe citas. Pásala a otra persona primero.", "Whoever has this booking no longer takes bookings. Hand it over first.") };

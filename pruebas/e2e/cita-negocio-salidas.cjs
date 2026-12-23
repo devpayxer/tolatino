@@ -84,6 +84,10 @@ const quien = (n) => op(n, 'member_id');
     // Mientras tanto, otra cita tomó esa hora: aceptar lo revisa otra vez.
     cita(N.bell.id, Eva, '', { d: 4, h: 12 }); malo(await yo(p2, 'aceptar'), /ya no está libre/, 'si otra persona tomó esa hora, no se acepta'); ok(hora(p2) === h2 && est(p2) === 'confirmed||', 'y la cita sigue como estaba');
     // Del lado del cliente: con una propuesta abierta no pide otro cambio, y con un cambio pedido el negocio no propone.
+    // Decisión DE · con la página oculta, lo ya aceptado se termina: el negocio propone y pasa, y el cliente acepta.
+    const ph = cita(N.bell.id, Ana, '', { d: 4, h: 18 }); sql(`update businesses set status = 'hidden' where id = '${N.bell.id}'`);
+    ok(Array.isArray((await horas(N.bell, ph, 4))?.dias), 'página oculta: el negocio ve sus horas para lo aceptado'); bien(await prop(N.bell, ph, 4, 1200), 'página oculta: propone'); bien(await yo(ph, 'aceptar'), 'página oculta: el cliente acepta'); ok(/^20:00/.test(hora(ph)), 'página oculta: la cita se movió');
+    sql(`update businesses set status = 'active' where id = '${N.bell.id}'`);
     const VIS = idDe('pedirCambio', 'visita/acciones'), p3 = cita(N.hogar.id, Ana, 'hogar', { d: 5, h: 10 }); bien(await prop(N.hogar, p3, 5, 960), 'proponer'); await Ana.p.goto(B + `/cita/${p3}`);
     malo(await accion(Ana.p, VIS, [N.hogar.id, p3, 5, 1080]), /contesta esa primero/, 'el cliente contesta esa antes de pedir otra'); bien(await yo(p3, 'nogracias'), 'no'); bien(await accion(Ana.p, VIS, [N.hogar.id, p3, 5, 1080]), 'pide un cambio');
     malo(await prop(N.hogar, p3, 5, 960), /sin responder/, 'con el cambio del cliente abierto, el negocio no propone'); ok(abiertas(p3) === '1', 'nunca dos'); bien(await accion(Dora.p, CAMBIO, [N.hogar.id, p3, 'aceptar']), 'cambio'); ok(hora(p3).startsWith('18:00') && op(p3, `details->>'win'`) === '1200', 'la del cliente se acepta y mueve la franja');

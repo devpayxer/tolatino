@@ -36,7 +36,7 @@ const aDom = (o: Fila) => o.det.rubro === "hogar" || o.det.dom === true;
 
 /* El negocio de esa cita puede mover horas y la persona que la tiene sigue recibiendo. El tope del mes de Free no cuenta: la cita ya se contó al reservarla. */
 async function agenda(c: Q, o: Fila): Promise<{ ok: true; x: Ctx; per: Persona; libres: (k: number) => Hueco[] } | { ok: false; msg: Bi }> {
-  const x = await contexto(c, o.biz, ["NEG-AUTO", "NEG-HOGAR"]);
+  const x = await contexto(c, o.biz, ["NEG-AUTO", "NEG-HOGAR"], { loAceptado: o.status === "confirmed" }); // Decisión DE · lo aceptado se termina
   const off = x ? await puedeVisita(c, x) : "apagado";
   if (!x || (off && off !== "tope")) return { ok: false, msg: { es: "Este negocio no cambia citas en línea por ahora. Llama o escríbele.", en: "This business is not changing bookings online right now. Call or message them." } };
   const per = (await gente(c, x)).find((p) => p.id === o.mid && p.recibe);

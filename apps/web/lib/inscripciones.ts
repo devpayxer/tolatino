@@ -1,6 +1,8 @@
 import "server-only";
+import { VE_LA_CASA } from "./lugar-pedido";
 import { CONTROL_OK, CON_PRECIO_CATALOGO, DE_LA_OPERACION } from "./visible-publico";
 import { cfgSql, valores } from "./config";
+import { sinParte, textoParte, textoParteFuera } from "./partes-vivas";
 import type { Pool, PoolClient } from "pg";
 import { cobrarOperacion, comision, devolucionesDe, devolverAlCancelar, registrarRetencion, soltarRetencion, soltarSuelta, type Retenida } from "./cobros";
 import { contar, dineroAlCancelar, dineroAlCancelarCliente, dineroAlNegocio, sinDevoluciones, soltadaO, vistaSoltada, type DevCancelar, type DevCuenta, type SoltadaVista } from "./devolucion-cancelar";
@@ -76,6 +78,7 @@ async function servicio(c: Q, negocio: string, id: string, op: string | null = n
 /* Los grupos del servicio que todavía se pueden pedir, con sus cupos libres (menos las ofertas vivas de la lista de espera). */
 export type GrupoB = { id: string; label: Bi; inicio: string; fin: string | null; dows: number[]; min: number | null; libres: number; empezo: boolean; mia: boolean };
 async function grupos(c: Q, x: Ctx, s: Svc, userId: string | null): Promise<GrupoB[]> {
+  if (!x) return []; // Decisión DE · la ficha de lo ya aceptado se abre aunque el negocio no esté publicado: no hay nada que ofrecer
   const sigue = s.k === "mes" || s.k === "semana"; // una clase que sigue cada mes o semana admite gente después de empezar
   return (await c.query<GrupoB>(
     `select g.id::text, g.label, g.starts_on::text as inicio, g.ends_on::text as fin, g.dows, g.start_min as min, g.starts_on <= $2::date as empezo,
@@ -313,6 +316,7 @@ export async function inscribirme(userId: string, negocio: string, f: InscIn, en
   } catch (err) {
     await c.query("rollback").catch(() => undefined);
     if (retenido) await soltarSuelta(retenido.pi, retenido);
+    const fuera = textoParteFuera(err, "cliente"); if (fuera) return { ok: false, msg: fuera }; // Decisión DE · lo retenido ya se soltó
     throw err;
   } finally {
     c.release();
@@ -427,6 +431,7 @@ export async function responderInsc(negocio: string, numero: string, paso: PasoI
       despues = async () => { await avisarCliente(numero, "insc_alt", { grupo: label }); };
       return { ok: true };
     }
+    if (paso === "otro" && !(await contexto(c, negocio))) return { ok: false, msg: textoParte("negocio", "negocio") }; // Decisión DE
     if (paso === "otro") {
       if (!ID.test(String(alt))) return no("Elige el otro grupo.", "Pick the other group.");
       if (String(alt) === String(o.det.group_id ?? "")) return no("Ese es el mismo grupo que pidieron.", "That is the same group they asked for.");
@@ -453,7 +458,7 @@ export async function responderInsc(negocio: string, numero: string, paso: PasoI
     await ev(c, o.id, "insc_ok", "member", actorId);
     despues = async () => { await cobrarOperacion(o.id); await avisarCliente(numero, "insc_ok", { mat: o.mat ? { es: ` Se cobró la matrícula de ${usdI(o.mat)}; se descuenta del total.`, en: ` The ${usdI(o.mat)} fee was charged; it comes off the total.` } : "" }); };
     return { ok: true };
-  });
+  }).catch(sinParte("negocio")); // Decisión DE
   if (r.ok && despues) await (despues as () => Promise<void>)();
   return r.ok && soltada ? { ok: true, soltada } : r;
 }
@@ -528,7 +533,7 @@ export async function inscCliente(userId: string, numero: string, que: QueInsc):
     await ev(c, o.id, "alt_accepted", "user", userId);
     despues = async () => { await cobrarOperacion(o.id); const lb = v.label as Bi | undefined; await avisarNeg(numero, "biz_insc_alt_ok", { grupo: lb?.es ? { es: lb.es, en: lb.en || lb.es } : "" }); };
     return { ok: true };
-  });
+  }).catch(sinParte("cliente")); // Decisión DE
   if (r.ok && despues) await (despues as () => Promise<void>)();
   return r.ok ? { ok: true, quedo, baja, ...(soltada ? { soltada } : {}) } : r;
 }
@@ -805,7 +810,7 @@ export async function inscVista(userId: string, numero: string): Promise<InscVis
 }
 async function vista(o: Op, cliente: boolean): Promise<InscVista> {
   const x = (await db().query<{ foto: string | null; phone: string | null; address: string | null; alConfirmar: boolean; vence: string | null; cxr: string | null; mn: string | null; resena: boolean }>(
-    `select (select m.url from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible' order by m.sort limit 1) as foto, b.phone, case when b.works_from_home and o.status not in ('confirmed', 'done') then null else b.address end as address, (b.works_from_home and b.address is not null and o.status not in ('confirmed', 'done')) as "alConfirmar",
+    `select (select m.url from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible' order by m.sort limit 1) as foto, b.phone, case when b.works_from_home and not ${VE_LA_CASA("o")} then null else b.address end as address, (b.works_from_home and b.address is not null and o.status not in ('confirmed', 'done')) as "alConfirmar",
             o.respond_by::text as vence, o.cancel_reason as cxr, o.details->>'motivoNeg' as mn,
             exists (select 1 from reviews r where r.operation_id = o.id) as resena
        from operations o join businesses b on b.id = o.business_id where o.id = $1::bigint`, [o.id])).rows[0]!;
