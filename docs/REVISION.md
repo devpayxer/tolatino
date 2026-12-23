@@ -7,6 +7,10 @@ Cuentas de prueba: vecino Marisol (570) 555-0122 · dueño de Sabor Dominicano P
 
 Marca cada punto: ✅ bien · ✏️ cambiar (con lo que quieras) · ❓ duda.
 
+## 23 dic · El plazo del negocio, lo que se lee y el aviso al abrir (H-1b; sin servir todavía)
+
+- **23 dic · El plazo del negocio cuenta solo con el local abierto (Hogar H-1b, plan `docs/diseno/plan/plazo-del-negocio.md`).** Migraciones 0596 a 0599. **Qué mirar:** (1) pedir una cita fuera del horario del negocio: antes de enviar dice desde cuándo cuenta y hasta cuándo contesta; (2) la cita pendiente; (3) una hora muy cercana a la apertura: avisa que quizá no alcancen; (4) panel › Citas: «Plazo para contestar una cita»; (5) una cita cerrada: «Pagaste en total». **Elecciones que se pueden cambiar:** plazos de 24 y 48 h con al menos 4 h abiertas; de 22:00 a 7:00 no cuenta en citas; hasta 2 solicitudes pendientes por persona en el mismo negocio (3 en total); cancelar sin costo si el negocio confirmó tarde; tope de 7 días en la Ayuda; el plazo de una cita termina 60 minutos antes de su hora; aviso de poco margen con menos de 30 minutos abiertos; el aviso al abrir cuenta solo solicitudes nuevas (no los cambios de hora pedidos).
+
 ## 23 dic · El tiempo del cliente para contestar otra hora (H-1b, P5; sin servir todavía)
 Antes: 2 horas en una solicitud nueva (de noche se perdía la cita dormido) y el plazo del negocio en una confirmada. **Comparado:** Airbnb (si no contestan un cambio, la reserva sigue igual) y Fresha (el negocio mueve y avisa).
 **Elegido mientras tanto (se puede cambiar):** una sola cuenta para las dos: 24 horas, de 2 a 72 en Super Admin › Configuración › Negocios, y nunca después de la hora propuesta ni, en la confirmada, de la hora de la cita. Lo ya propuesto conserva su plazo.
@@ -15,7 +19,6 @@ Antes: 2 horas en una solicitud nueva (de noche se perdía la cita dormido) y el
 
 ## 23 dic · Hogar H-1b: lo que encontró la revisión de dos miradas (P7; sin servir todavía)
 **Arreglado:** «Pedirlo otra vez» ya no puede revivir el precio viejo de un negocio que quedó fuera, y la respuesta anterior queda guardada en la auditoría; el aviso del negocio que se fue es neutro en Doctores y en lo reservado; una mesa o un viaje que ya pasó no cuenta; quien tiene varias cosas con un negocio cuyo dueño borra su cuenta ve lo suyo al abrir su página; «Llama directo» no enseña a quien hoy está cerrado o ya no recibe; el plan enseña la franja sin repetirse; el filtro «Planes» se quita a quien no vende uno de cada mes.
-**Fotos de referencia de `/c/hogar`:** renovadas en los 9 dispositivos (corrida 51352030581, vistas). Cambió solo lo del plan: «10 negocios atienden 24/7» en vez de «10 técnicos llegan a cualquier hora, hoy mismo», y sin los filtros que no tenían un dato real detrás (fines de semana, financiamiento, con seguro, garantía del trabajo) hasta H-3.
 **Elegido mientras tanto (se puede cambiar):** el aviso del negocio que se fue llega a la app, sin SMS. Una mesa deja de contar a las 3 horas y un viaje, al día.
 **Qué mirar:** panel › Hoy › una solicitud a la que propusiste otra hora: «No puedo».
 

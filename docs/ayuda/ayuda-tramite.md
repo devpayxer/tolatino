@@ -5,7 +5,7 @@ Super Admin › Colas › Ayuda con pedidos y citas. Versión: 10 nov 2026. Audi
 
 ## Qué es
 Si algo salió mal con una oficina (abogado, contador, notario, gestor…) que contrataste por To'Latino, pides ayuda desde tu
-consulta: **Ayuda con el trámite**. La oficina responde en 24 horas; si no, o si no estás de acuerdo, To'Latino lo revisa en
+consulta: **Ayuda con el trámite**. La oficina responde en 24 horas (o más si estaba cerrado); si no, o si no estás de acuerdo, To'Latino lo revisa en
 48 horas.
 
 ## Cuándo se puede
@@ -39,7 +39,7 @@ documento · No me contesta · Mal trato · Otra cosa.
 
 ### What it is
 If something went wrong with an office (lawyer, accountant, notary, filing agent…) that you hired through To'Latino, you ask for help from your
-consultation: **Case help**. The office replies within 24 hours; if it does not, or if you do not agree, To'Latino reviews it within 48
+consultation: **Case help**. The office replies within 24 hours (or longer if it was closed); if it does not, or if you do not agree, To'Latino reviews it within 48
 hours.
 
 ### When you can

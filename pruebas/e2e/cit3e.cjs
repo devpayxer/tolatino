@@ -90,8 +90,8 @@ const terminar = (n) => sql(`update operations set status = 'done', status_detai
   ok(sql(`select count(*) from notifications where tpl = 'biz_help_cita'`) !== '0', 'aviso al negocio: pide ayuda con una cita');
   await m.screenshot({ path: OUT + 'e3-estado-pend.png', fullPage: true });
   // ── 2. Panel: Hoy › Ayuda con citas; el detalle propone devolver $6 ──
-  await d.goto(B + `/panel/${BIZ}/hoy`); await d.getByText('AYUDA QUE ESPERA TU RESPUESTA · 24 H').first().waitFor();
-  ok(true, 'Hoy: «Ayuda con citas · responde en 24 h»');
+  await d.goto(B + `/panel/${BIZ}/hoy`); await d.getByText('AYUDA QUE ESPERA TU RESPUESTA').first().waitFor();
+  ok(true, 'Hoy: «Ayuda que espera tu respuesta»');
   await clic(d.getByText(`Cita #${A.numero}`).filter({ hasText: 'Marisol' }));
   await det.getByText(/AYUDA CON LA CITA · H-/).first().waitFor();
   ok(!!(await vis(det.getByText('SUS FOTOS'))), 'detalle: su motivo, su nota y sus fotos');
@@ -141,9 +141,9 @@ const terminar = (n) => sql(`update operations set status = 'done', status_detai
   await clic(f3.getByRole('radio', { name: /Que me devuelvan/ })); await (await vis(f3.getByLabel('Cuánto'))).fill('7');
   await m.locator('[data-screen-label="Ayuda con la cita · barra"]').getByRole('button', { name: 'Enviar solicitud' }).click(); await m.getByText('PENDIENTE').first().waitFor();
   ok(ayuda(E.numero, "h.reason || '|' || h.amount_cents") === 'cobro|700', 'cobraron más: pide $7');
-  sql(`update help_requests set created_at = now() - interval '25 hours' where operation_id = (select id from operations where number = '${E.numero}')`);
+  sql(`update help_requests set created_at = now() - interval '25 hours', respond_by = now() - interval '1 minute' where operation_id = (select id from operations where number = '${E.numero}')`);
   await m.goto(B + `/cita/${E.numero}/ayuda?de=compa`); await m.getByText('EN REVISIÓN DE TO’LATINO').first().waitFor();
-  ok(ayuda(E.numero, "h.status || '|' || h.escalated_by") === 'escalated|system', 'sin respuesta en 24 h → To’Latino');
+  ok(ayuda(E.numero, "h.status || '|' || h.escalated_by") === 'escalated|system', 'sin respuesta en su plazo → To’Latino');
   const a = await (await b.newContext({ viewport: { width: 1440, height: 900 } })).newPage(); globalThis.__p.push(a); a.on('pageerror', e => err.push('admin ' + e.message));
   await entrar(a, '5705550199');
   const caso = sql(`select q.id from queue_items q join help_requests h on q.subject_kind = 'help_request' and h.id::text = q.subject_id join operations o on o.id = h.operation_id where q.queue = 'sop' and q.status = 'open' and o.number = '${E.numero}' order by q.id desc limit 1`); // 9a: subject_id se repite en otras colas

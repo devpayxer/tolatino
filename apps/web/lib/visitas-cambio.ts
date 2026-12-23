@@ -4,6 +4,7 @@ import { contexto, fecha, gente, hm2m, horaL, huecos, ocupadas, type Ctx, type H
 import { vencerCitas } from "./citas-flujo";
 import { moverHora, propuestaAbierta, YA_HAY_PROPUESTA } from "./citas-salidas";
 import { armarDias, DIAS_V, franjas, puedeVisita, type HorasVisita } from "./visitas";
+import { EN, noCabeMover, PLAZO_CAMBIO } from "./plazo-negocio";
 import { cambioTarde, noCambia, noCambiaTxt, type NoCambia } from "./cambio-cita";
 
 /* 22 dic · Cambiar la hora de una cita de Auto o Hogar ya hecha, con las mismas reglas que Belleza (lib/citas.ts enviarCita con `cambiar`):
@@ -77,15 +78,17 @@ export async function cambiarVisita(userId: string, negocio: string, numero: str
     const ymd = fecha(A.x.hoy, i), dom = aDom(o);
     if (ymd === o.ymd && m === hm2m(o.hm)) return await mal(no("Esa es la hora que ya tienes. Elige otra.", "That is the time you already have. Pick another."));
     if (!A.libres(i).some((h) => h.m === m && h.free)) return await mal(no(dom ? "Esa franja ya no está libre. Elige otra." : "Esa hora ya no está libre. Elige otra.", dom ? "That window is no longer open. Pick another." : "That time is no longer open. Pick another.", { hora: true }));
+    const tarde = await noCabeMover(c, o.id);
+    if (tarde) return await mal({ ok: false, msg: tarde });
     if (o.status === "pending" || (A.x.pol.auto && !cambioTarde(o, A.x.pol.cxh))) {
-      if (!(await moverHora(c, { id: o.id, ymd, m, tz: A.x.tz, exp: A.x.pol.exp, por: { evento: "changed", actor: "user", id: userId, nota: { es: `Cambió a ${horaL(m)}`, en: `Moved to ${horaL(m)}` } } }))) return await mal(YA);
+      if (!(await moverHora(c, { id: o.id, ymd, m, tz: A.x.tz, por: { evento: "changed", actor: "user", id: userId, nota: { es: `Cambió a ${horaL(m)}`, en: `Moved to ${horaL(m)}` } } }))) return await mal(YA);
       await c.query("commit");
       return { ok: true, numero, st: o.status === "pending" ? "pend" : "ok" };
     }
-    // Confirmada: la petición vence con el plazo del negocio, y nunca después de la hora de antes ni de la nueva.
+    // Confirmada: la petición vence con el plazo del negocio (con el local abierto), siempre antes de la hora de antes y de la nueva.
     await c.query(`insert into change_proposals (operation_id, kind, proposed, created_by, side, respond_by)
-                   values ($1::bigint, 'time', $2::jsonb, $3, 'customer', least(now() + make_interval(hours => $4::int), $5::timestamptz, (($6::date + make_interval(mins => $7::int)) at time zone $8)))`,
-      [o.id, JSON.stringify({ ymd, m, member: o.mid }), userId, A.x.pol.exp, o.start, ymd, m, A.x.tz]);
+                   values ($1::bigint, 'time', $2::jsonb, $3, 'customer', ${PLAZO_CAMBIO("$8", "$4::timestamptz", EN("$5", "$6", "$7"))})`,
+      [o.id, JSON.stringify({ ymd, m, member: o.mid }), userId, o.start, ymd, m, A.x.tz, negocio]);
     await c.query(`insert into operation_events (operation_id, kind, actor, actor_id) values ($1::bigint, 'change_requested', 'user', $2)`, [o.id, userId]);
     await c.query("commit");
     return { ok: true, numero, st: "ok", cambio: "pend" };

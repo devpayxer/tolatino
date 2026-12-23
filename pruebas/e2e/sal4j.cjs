@@ -37,7 +37,8 @@ const verV = async (l) => { for (let i = 0; i < 60; i++) { if (await vis(l)) ret
   await m.screenshot({ path: OUT + 'j3-salud-booking-3-m.png', fullPage: true });
   await clic(m.getByRole('button', { name: 'Enviar solicitud' }));
   await m.waitForURL(/\/cita\/C-\d+/); const num = m.url().match(/C-\d+/)[0];
-  await verV(m.getByText(/Revisan tu seguro y confirman/)); ok(true, `${num}: «Revisan tu seguro y confirman… No se ha cobrado nada.»`);
+  /* 23 dic (H-1b) · Ya no dice en cuántos minutos: dice hasta cuándo contesta, según la hora del día. */
+  await verV(m.getByText(/Revisan tu seguro\..*te contesta (antes|a partir).*No se ha cobrado nada/)); ok(true, `${num}: «Revisan tu seguro… No se ha cobrado nada.»`);
   await m.screenshot({ path: OUT + 'j4-salud-cita-pend-m.png', fullPage: true });
   const op = sql(`select id from operations where number = '${num}'`);
   ok(sql(`select coalesce(customer_note, '') || '|' || (details::text like '%tos%')::text || '|' || pay_mode || '|' || deposit_cents from operations where id = ${op}`) === '|false|local|0', 'operations: sin nota, sin texto de la nota, pago en el consultorio, depósito 0');
