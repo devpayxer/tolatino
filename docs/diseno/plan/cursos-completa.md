@@ -31,7 +31,7 @@ Las letras sueltas (DE, DG, DH, DI, DL, DR, EA, EB) son decisiones de `docs/DECI
 | S1 | **Un grupo por mes o por semana dura un día.** Se guarda sin fecha de fin; el barrido lo pasa a «empezó» el día de inicio y a «terminado» al siguiente. Desde ahí la gente se inscribe sin grupo y **sin tope de cupo** [C] | `lib/edu.ts:136`; `lib/inscripciones.ts:215-226,757,773` |
 | S2 | **Lo que el dueño elige en el alta no llega al motor:** sus servicios quedan en un dato que solo se cuenta, y tiene que volver a crearlos en el panel [C]. El alta ofrece además formas que el motor no tiene («fijo», «desde») [C] | `app/(app)/publica/acciones.ts:199-200`; `lib/onb/datos.ts:311-317` |
 | S3 | Una clase que se repite («todos los lunes») hay que abrirla fecha por fecha: la clase suelta termina el mismo día que empieza, aunque el formulario pide días de la semana [C] | `lib/edu.ts:136` |
-| S4 | Tutoría, manejo y música de una hora: si la escuela no abrió un grupo de ese día, «todavía no hay grupos con fecha» [C] | `lib/inscripciones.ts:226-228` |
+| S4 | Tutoría, manejo y música de una hora: si la escuela no abrió un grupo de ese día, «todavía no hay grupos con fecha» [C] | `lib/inscripciones.ts:222-224` |
 | S5 | La escuela no puede mover a un inscrito a otro grupo, ni retirar el grupo que propuso, ni cancelar mientras espera respuesta (hasta 48 h) [L] | `lib/inscripciones.ts:408,577` |
 | S6 | No puede corregir la fecha, la hora, el nombre ni el enlace de un grupo abierto [L] | `lib/edu.ts:64,143-151` |
 | S7 | «El grupo no abre» deja de poderse decir el mismo día de inicio: hay que cancelar uno por uno [L] | `lib/inscripciones.ts:598,757` |
