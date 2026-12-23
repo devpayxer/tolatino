@@ -38,10 +38,18 @@ export function Inicio({ es, yo, r, dirs, ciudad, nick, nombre, negocio, sancion
   const hechos = cp.filter((x) => x[1]).length;
   if (hechos < cp.length) B.push({ type: "prog", k: E2("COMPLETA TU CUENTA", "COMPLETE YOUR ACCOUNT"), al: E2("Agregar", "Add"), t: E2(`Te faltan ${cp.length - hechos} cosas para que los vecinos y negocios te conozcan.`, `${cp.length - hechos} things left so neighbors and businesses know you.`),
     items: cp.map(([label, done, href]) => ({ label, done, onClick: !done && href ? () => ir(href) : undefined })) });
+  // 21 dic (Auto D-3, cambio 23) · Tu carro en el taller: mientras dure (en el taller, espera tu OK o listo para recoger), con la hora «Listo aprox.» si el taller la puso.
+  if (r.taller.length) B.push({ type: "sec", t: E2("Tu carro en el taller", "Your car at the shop"), s: E2("SIGUE EL PROGRESO EN VIVO", "FOLLOW THE PROGRESS LIVE") }, { type: "rows", rows: r.taller.map((x): Fila => {
+    const tg = tagMesa((x.st === "ready" ? "listo" : x.st === "est" || x.st === "xtra" ? "espera" : "taller") as never, es);
+    return { ic: "wrench", ibg: "rgba(75,55,245,.1)", t: x.t, x: x.st === "ready" ? E2("Pasa por tu carro.", "Come pick up your car.") : x.st === "est" || x.st === "xtra" ? E2("Revisa lo que encontraron: nada se hace sin tu OK.", "Review what they found: nothing is done without your OK.")
+      : x.eta && x.st !== "ready" ? E2(`Listo aprox. ${x.dia === 0 ? "" : `${diaRel(x.dia, x.eta, x.tz, es)} `}${horaDe(x.eta, x.tz, es)}`, `Ready about ${x.dia === 0 ? "" : `${diaRel(x.dia, x.eta, x.tz, es)} `}${horaDe(x.eta, x.tz, es)}`) : E2("Trabajando en tu carro.", "Working on your car."),
+      tag: tg, onClick: () => ir(`/cita/${x.num}`) } as Fila; }) });
   // Tu semana.
   B.push({ type: "sec", t: E2("Tu semana", "Your week"), s: E2("PEDIDOS, RESERVAS, EVENTOS Y ENTREVISTAS EN ORDEN", "ORDERS, BOOKINGS, EVENTS AND INTERVIEWS IN ORDER"), a: r.agenda.some((x) => x.kind === "mesa") ? E2("Ver reservas", "See bookings") : undefined, onA: () => ir("/cuenta/citas") });
   B.push(r.agenda.length ? { type: "agenda", items: r.agenda.slice(0, 6).map((x) => {
-    if (x.kind === "ped") { const tg = tagPed(x.st as never, "pickup", es); return { day: E2("HOY", "TODAY"), today: true, time: E2("AHORA", "NOW"), title: `${x.t}${E2(" · tu pedido", " · your order")}`, meta: E2("SIGUE EL ESTADO EN VIVO", "TRACK IT LIVE"), tag: tg[0], tone: tg[1], dot: "var(--tl-action)", onClick: () => ir(x.href) }; }
+    if (x.kind === "ped") { const tg = tagPed(x.st as never, "pickup", es);
+      // P-2 · Un encargo futuro sale con su día y su hora, nunca «ahora».
+      const despues = x.dia > 0 || Date.parse(x.at) > Date.now(); return { day: despues ? diaRel(x.dia, x.at, x.tz, es) : E2("HOY", "TODAY"), today: x.dia === 0, time: despues ? horaDe(x.at, x.tz, es) : E2("AHORA", "NOW"), title: `${x.t}${despues ? E2(" · tu encargo", " · your special order") : E2(" · tu pedido", " · your order")}`, meta: E2("SIGUE EL ESTADO EN VIVO", "TRACK IT LIVE"), tag: tg[0], tone: tg[1], dot: "var(--tl-action)", onClick: () => ir(x.href) }; }
     // 6j · Tus boletos (por fecha), tus RSVP y tu evento privado confirmado de los próximos 7 días.
     if (x.kind === "bol") return { day: diaRel(x.dia, x.at, x.tz, es), today: x.dia === 0, time: horaDe(x.at, x.tz, es), title: `${(!es && x.ten) || x.t}${E2(` · ${x.extra} ${x.extra === 1 ? "boleto" : "boletos"}`, ` · ${x.extra} ${x.extra === 1 ? "ticket" : "tickets"}`)}`,
       meta: E2("TU QR ESTÁ EN BOLETOS · FUNCIONA SIN SEÑAL", "YOUR QR IS IN TICKETS · WORKS WITHOUT SIGNAL"), tag: E2("BOLETOS", "TICKETS"), tone: "signal", dot: "var(--tl-open)", onClick: () => ir(x.href) };

@@ -1,14 +1,19 @@
 import "server-only";
 import { ligarCita, usarPre } from "./solicitudes";
+import { textoParteFuera } from "./partes-vivas";
 import { db } from "./db";
+import { CONTROL_OK, CON_PRECIO_CATALOGO } from "./visible-publico";
 import { comision, cobrarOperacion, registrarRetencion, soltarSuelta, type Retenida } from "./cobros";
 import { contexto, fecha, gente, horaL, huecos, ocupadas, type Ctx, type Hueco, type Persona, type Q } from "./citas";
-import { depositoDe, type OficioPub, type PolPub } from "./oficios-publico";
+import { topesDeposito, type OficioPub, type PolPub } from "./oficios-publico";
 import { pasarela } from "./pagos/pasarela";
 import { bancoPide } from "./pagos/verificacion";
 import { askServicio, pidePlacaVin, respuestasDe, vehiculoTexto } from "./catalogo-sub";
 import { lugarDe, type EntradaLugar, type Lugar } from "./lugar-auto";
-import { cantidadValida, unidadDe } from "./oficios-texto";
+import { depositoDe, faltaZip, precioCambio, REVISA_ZIP, totalSinRecorte } from "./total-servicio";
+import { atiendeEnDestino, SIN_PERMISO_AHI } from "./estado-cliente";
+import { usd } from "./dinero-comun";
+import { cantidadPedida, cantidadValida, cobroMinimo, cuantasUnidades, normalizarMedida, porMedida, puedeNoSaber, TOTAL_MAX, unidadDe } from "./oficios-texto";
 
 /* El Booking de un taller (Auto) o un servicio del hogar (Hogar) — Fase 4 · 4b. Diseño: neg-auto-flow.js (TLAutoFlow,
    APP-NEG-AUTO-BOOKING: Tu carro → Día y hora + cómo te lo devuelven → Revisa y envía) y neg-hogar-flow.js (TLHogarFlow,
@@ -18,15 +23,19 @@ import { cantidadValida, unidadDe } from "./oficios-texto";
 type Bi = { es: string; en: string };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/, ID = /^\d{1,18}$/;
 export const DIAS_V = 14;
-/* n · la cantidad de un servicio por unidad (por goma, por sensor, por eje: unidadDe de lib/oficios-texto.ts); sin unidad, 1. */
-export type PedidoVisita = { svc: string; opts: Record<string, number>; adds: number[]; z: number | null; w: string | null; n: number };
+/* n · la cantidad de un servicio por unidad (por goma, por sensor, por eje: unidadDe de lib/oficios-texto.ts); sin unidad, 1. null = no la dijo:
+   por medida o por hora vale como «no sé» (el mínimo) y lo final sale del estimado; en lo demás es 1.
+   medida · C-2b: la medida de las llantas (normalizarMedida; null = «No la sé»), solo en un servicio por llanta. */
+export type PedidoVisita = { svc: string; opts: Record<string, number>; adds: number[]; z: number | null; w: string | null; n?: number | null; medida?: string | null };
 
-async function servicio(c: Q, negocio: string, id: string) {
+/* conPre · E (revisión): con un pre-estimado, presupuesto o visita de garantía (enviarVisita los confirma con usarPre y garantiaPara, del mismo servicio y
+   en la misma transacción) el precio sale de ahí: el servicio de Auto sin precio propio («cotiza» o por medida) sí se reserva. Sin ellos, CON_PRECIO_CATALOGO (CA-2a: toda categoría con catalog_on). */
+async function servicio(c: Q, negocio: string, id: string, conPre = false) {
   return (await c.query<OficioPub & { cat: string }>(
-    `select i.id::text, i.section_id::text as sec, i.name, coalesce(i.descr, '{"es":"","en":""}'::jsonb) as desc, coalesce(i.svc_kind, 'fijo') as k, i.price_cents as cents, i.duration_min as dur,
-            i.svc_attrs as a, i.svc_opts as opts, i.photos[1] as foto, b.category_id as cat
+    `select i.id::text, i.section_id::text as sec, i.name, ('{"es":"","en":""}'::jsonb || coalesce(i.descr, '{}')) as desc, coalesce(i.svc_kind, 'fijo') as k, i.price_cents as cents, i.duration_min as dur,
+            i.svc_attrs as a, i.svc_opts as opts, i.photos[1] as foto, i.is_free as gratis, b.category_id as cat
        from items i join businesses b on b.id = i.business_id
-      where i.id = $1::bigint and i.business_id = $2 and i.module = 'svc' and i.removed_at is null and i.sell and i.status = 'live' and not i.is_extra`, [id, negocio])).rows[0] ?? null;
+      where i.id = $1::bigint and i.business_id = $2 and ${CONTROL_OK("i")} and i.module = 'svc' and i.removed_at is null and i.sell and i.status = 'live' and not i.is_extra and (${conPre ? "true" : CON_PRECIO_CATALOGO("i")})`, [id, negocio])).rows[0] ?? null;
 }
 async function politica(c: Q, negocio: string): Promise<PolPub> {
   return (await c.query<PolPub>(`select auto_approve as auto, response_min as resp, deposit_cents as dep, cancel_free_h as cxh, expires_h as exp, deposit_kinds as kinds, deposit_big_over_cents as "bigOver", deposit_big_cents as big, deposit_min_price_cents as min from booking_policies where business_id = $1`, [negocio])).rows[0]
@@ -36,62 +45,99 @@ async function politica(c: Q, negocio: string): Promise<PolPub> {
 /* Precio y tiempo de lo elegido (el mismo cálculo al mostrar y al enviar). Cada grupo de opciones es obligatorio.
    Cierre de Auto (CT) · La cantidad se valida AQUÍ (la pantalla y el envío pasan por esta función): entero dentro del tope de su unidad, 1 sin unidad;
    si no, no calcula. Cobra (precio + opciones) por unidad × cantidad y los extras una sola vez; la duración no se multiplica. Sin n (una pantalla de
-   antes) vale 1. */
+   antes) vale 1.
+   H-1a · Por medida cobra el mayor entre eso y el mínimo del servicio, y la línea de la cita es una sola con ese total; por hora, la cita ocupa las horas elegidas. Sin
+   cantidad, el mínimo (nose). Un total sobre TOTAL_MAX no calcula: se pide como presupuesto. */
 export function calcularVisita(s: OficioPub, q: PedidoVisita, tam: string | null) {
-  const a = s.a ?? {}, u = unidadDe(s), n: unknown = q.n === undefined ? 1 : q.n;
+  const a = s.a ?? {}, u = unidadDe(s), nose = q.n == null && puedeNoSaber(u), n: unknown = cuantasUnidades(s, q.n);
   if (!cantidadValida(s, n)) return null;
   let cents = s.cents, dur = s.dur ?? 60;
+  const cambios: number[] = [];
   if (a.sz) { const i = tam ? (tam === "c" ? 0 : tam === "v" ? 2 : 1) : q.z; if (i == null || !a.sz[i]) return null; cents = a.sz[i]!; }
   const ol: { g: Bi; o: Bi; p: number }[] = [];
-  for (const [gi, g] of (s.opts ?? []).entries()) { const o = g.o[q.opts[String(gi)] ?? -1]; if (!o) return null; cents += o.p; dur += o.m; ol.push({ g: g.t, o: o.n, p: o.p }); }
-  const unit = Math.max(0, cents);
-  let ext = 0;
+  for (const [gi, g] of (s.opts ?? []).entries()) { const o = g.o[q.opts[String(gi)] ?? -1]; if (!o) return null; cambios.push(o.p); dur += o.m; ol.push({ g: g.t, o: o.n, p: o.p }); }
+  // Ningún total se recorta a $0 (lib/total-servicio.ts): si las opciones restan el precio entero o más, no hay total y no se reserva.
+  const unit = totalSinRecorte(cents, cambios);
+  if (unit === null) return null;
   const al: { n: Bi; cents: number; m: number }[] = [];
-  for (const i of [...new Set(q.adds)]) { const x = a.x?.[i]; if (!x) return null; ext += x.p; dur += x.m; al.push({ n: x.n, cents: x.p, m: x.m }); }
-  return { cents: Math.max(0, unit * n + ext), unit, n, u, dur: Math.max(15, Math.min(600, dur)), ol, al };
+  for (const i of [...new Set(q.adds)]) { const x = a.x?.[i]; if (!x) return null; dur += x.m; al.push({ n: x.n, cents: x.p, m: x.m }); }
+  if (u === "hora") dur += n * 60 - (s.dur ?? 60);
+  const base = Math.max(unit * n, cobroMinimo(s)), linea = porMedida(u) ? { n: 1, unit: base } : { n, unit };
+  if (al.reduce((t, x) => t + x.cents, base) > TOTAL_MAX) return null;
+  const total = totalSinRecorte(base, al.map((x) => x.cents));
+  if (total === null) return null;
+  return { cents: total, unit, n, u, nose, min: base > unit * n, linea, dur: Math.max(15, Math.min(600, dur)), ol, al };
 }
+
+/* Se mira cuando calcularVisita no dio total: ya eligió todo (opciones, tamaño y extras), así que el precio del servicio está mal puesto, no le falta nada a quien reserva. */
+const valeN = (s: OficioPub, q: PedidoVisita) => cantidadValida(s, cuantasUnidades(s, q.n));
+const sinTotal = (s: OficioPub, q: PedidoVisita, tam: string | null) => valeN(s, q) && (s.opts ?? []).every((g, gi) => !!g.o[q.opts[String(gi)] ?? -1]) && (!s.a?.sz || !!tam || q.z != null) && q.adds.every((i) => !!s.a?.x?.[i]);
+const MUY_GRANDE = ["Para un trabajo de ese tamaño, pide un presupuesto.", "For a job that size, request a quote."] as const;
+/* Con garantía, pre-estimado o presupuesto la cantidad por medida o por hora no la pone la persona: sale de la visita. */
+const sinCantidad = (s: OficioPub, q: PedidoVisita, ya: boolean): PedidoVisita => (ya && puedeNoSaber(unidadDe(s)) ? { ...q, n: null } : q);
+/* La garantía es por una unidad: también en un servicio por hora con mínimo (va a $0 y no espera un estimado). */
+const deGarantia = (s: OficioPub): OficioPub => (unidadDe(s) === "hora" ? { ...s, a: { ...s.a, mh: 1 } } : s);
+const SIN_TOTAL = ["Con esas opciones este servicio no tiene un precio válido. Elige otra o pregúntale al negocio.", "With those options this service has no valid price. Pick another one or ask the business."] as const;
 
 /* Auto C1 · A domicilio: Hogar siempre, y Auto cuando el SERVICIO se hace donde está el carro (svc_attrs.w = 'dom'). Una sola regla para la franja
    de 2 h, la agenda y el «elige otra franja», en la pantalla (horasVisita) y al enviar (enviarVisita). */
 const aDomicilio = (rubro: "auto" | "hogar", s: OficioPub) => rubro === "hogar" || (rubro === "auto" && s.a?.w === "dom");
 /* La franja que ocupa en la agenda: a domicilio = franja de 2 h (llega dentro); Auto en el taller = lo que dura (si lo deja o tarda días,
    se reserva la hora de entrega de 30 min y el trabajo sigue en el taller — decisión reversible, plan 4b, pregunta #4). */
-function ocupa(rubro: "auto" | "hogar", s: OficioPub, dur: number, w: string | null) {
-  if (aDomicilio(rubro, s)) return 120;
+function ocupa(rubro: "auto" | "hogar", s: OficioPub, dur: number, w: string | null, tr = false) {
+  if (!tr && aDomicilio(rubro, s) && s.k === "hora") return Math.max(120, dur); // H-1a · por hora, la agenda guarda las horas pedidas
+  if (tr || aDomicilio(rubro, s)) return 120;
   if (s.a?.days || w === "deja" || s.a?.w === "deja") return 30;
   return dur;
 }
-async function preparar(c: Q, negocio: string, q: PedidoVisita) {
+/* C-2b · Un servicio con «precio según la medida» (svc_attrs.pm) no se reserva directo: se pregunta el precio primero (llantas por medida, lib/solicitudes.ts).
+   Solo entra con un pre-estimado o presupuesto (conPre); enviarVisita lo confirma con usarPre, del mismo servicio. */
+const PM = "pm" as const;
+async function preparar(c: Q, negocio: string, q: PedidoVisita, conPre: boolean) {
   const x = await contexto(c, negocio, ["NEG-AUTO", "NEG-HOGAR"]);
   if (!x || !ID.test(q.svc)) return null;
-  const s = await servicio(c, negocio, q.svc);
+  const s = await servicio(c, negocio, q.svc, conPre);
   if (!s || s.a?.walk || ["grua", "emer", "plan"].includes(s.k)) return null;
+  if (s.a?.pm && !conPre) return PM;
   const rubro = s.cat === "NEG-AUTO" ? "auto" as const : "hogar" as const;
   const G = (await gente(c, x)).filter((p) => p.recibe);
   return { x, s, rubro, G, occ: await ocupadas(c, x) };
 }
 /* Hogar: franjas de 2 h que empiezan en hora par (8–10, 10–12…), como el diseño (nextWin). */
-const franjas = (L: Hueco[]) => L.filter((h) => h.m % 120 === 0);
-
-export type HorasVisita = { dias: { i: number; ymd: string; dow: number; num: string; off: boolean }[]; sl: Hueco[]; sig: { i: number; m: number } | null; dur: number; cents: number | null; rubro: "auto" | "hogar";
-  dom: boolean }; // Auto C1 · franjas de 2 h (a domicilio: Hogar o Auto donde está el carro)
-export async function horasVisita(negocio: string, q: PedidoVisita, i0: number, tam: string | null): Promise<HorasVisita | null> {
-  const c = db(), P = await preparar(c, negocio, q);
-  if (!P || !P.G.length) return null;
-  const calc = calcularVisita(P.s, q, tam);
-  if (!calc && !cantidadValida(P.s, q.n)) return null; // una cantidad que no vale no trae horas ni total (como un pedido que no vale)
-  const dur = ocupa(P.rubro, P.s, calc?.dur ?? 60, q.w);
-  const dom = aDomicilio(P.rubro, P.s), L = (k: number) => { const h = huecos(P.x, P.G, k, dur, 0, P.occ); return dom ? franjas(h) : h; };
+export const franjas = (L: Hueco[]) => L.filter((h) => h.m % 120 === 0);
+/* Los 14 días, las horas del día elegido y, si no le queda ninguna, el siguiente día con una libre. La misma cuenta al reservar y al cambiar de hora (lib/visitas-cambio.ts). */
+export function armarDias(hoy: string, L: (k: number) => Hueco[], i0: number): Pick<HorasVisita, "dias" | "sl" | "sig"> {
   const i = Math.max(0, Math.min(DIAS_V - 1, Math.floor(i0) || 0));
-  const dias = Array.from({ length: DIAS_V }, (_, k) => { const ymd = fecha(P.x.hoy, k); return { i: k, ymd, dow: new Date(`${ymd}T12:00:00Z`).getUTCDay(), num: String(Number(ymd.slice(8))), off: !L(k).some((h) => h.free) }; });
+  const dias = Array.from({ length: DIAS_V }, (_, k) => { const ymd = fecha(hoy, k); return { i: k, ymd, dow: new Date(`${ymd}T12:00:00Z`).getUTCDay(), num: String(Number(ymd.slice(8))), off: !L(k).some((h) => h.free) }; });
   const sl = L(i).map((h) => ({ ...h, who: undefined }));
   let sig: HorasVisita["sig"] = null;
   if (!sl.some((h) => h.free)) for (let k = i + 1; k < DIAS_V && !sig; k++) { const h = L(k).find((z) => z.free); if (h) sig = { i: k, m: h.m }; }
-  return { dias, sl, sig, dur: calc?.dur ?? dur, cents: calc?.cents ?? null, rubro: P.rubro, dom };
+  return { dias, sl, sig };
+}
+
+export type HorasVisita = { dias: { i: number; ymd: string; dow: number; num: string; off: boolean }[]; sl: Hueco[]; sig: { i: number; m: number } | null; dur: number; cents: number | null; rubro: "auto" | "hogar";
+  dom: boolean }; // Auto C1 · franjas de 2 h (a domicilio: Hogar o Auto donde está el carro)
+/* C-2b · ¿El pre que trae la persona es un traslado SUYO (modo «tr»)? Su cita va a recoger el carro: franja de 2 h y los dos lugares de la solicitud. */
+export async function esTraslado(c: Q, userId: string | null, pre: string | null | undefined): Promise<boolean> {
+  if (!userId || typeof pre !== "string" || !/^Q-\d{1,10}$/.test(pre)) return false;
+  return !!(await c.query(`select 1 from service_requests where user_id = $1 and number = $2 and mode = 'tr' and rubro = 'auto'`, [userId, pre])).rowCount;
+}
+export async function horasVisita(negocio: string, q0: PedidoVisita, i0: number, tam: string | null, conPre = false, tr = false): Promise<HorasVisita | null> {
+  // La cantidad, con Number() y Math.trunc (nunca el objeto crudo); calcularVisita decide si vale.
+  const q1: PedidoVisita = { ...q0, n: cantidadPedida(q0?.n) };
+  const c = db(), P = await preparar(c, negocio, q1, conPre);
+  if (!P || P === PM || !P.G.length) return null;
+  const q = sinCantidad(P.s, q1, conPre);
+  const calc = calcularVisita(P.s, q, tam);
+  if (!calc && !valeN(P.s, q)) return null; // una cantidad que no vale no trae horas ni total (como un pedido que no vale)
+  if (!calc && sinTotal(P.s, q, tam)) return null;
+  const dur = ocupa(P.rubro, P.s, calc?.dur ?? 60, q.w, tr && P.rubro === "auto");
+  const dom = aDomicilio(P.rubro, P.s) || (tr && P.rubro === "auto"), L = (k: number) => { const h = huecos(P.x, P.G, k, dur, 0, P.occ); return dom ? franjas(h) : h; };
+  return { ...armarDias(P.x.hoy, L, i0), dur: calc?.dur ?? dur, cents: calc?.cents ?? null, rubro: P.rubro, dom };
 }
 
 /* ── Enviar ── */
-export type VisitaIn = PedidoVisita & {
+export type VisitaIn = PedidoVisita & { vistoGratis?: boolean; visto?: { total: number; dep: number } | null; // H-1a · lo que la pantalla enseñó
   i: number; m: number; nota?: string; sms?: boolean; pm?: string | null; clave: string; fotos?: string[];
   luces?: string[]; area?: string | null; acceso?: "casa" | "llave" | null; accesoNota?: string; landlord?: boolean; piezas?: boolean;
   pre?: string | null; // 4e: reservar con un pre-estimado o un presupuesto (P-/Q-)
@@ -101,16 +147,19 @@ export type VisitaIn = PedidoVisita & {
   // Auto C1 · Servicio a domicilio: dónde está el carro (una dirección guardada suya o una nueva). El servidor la resuelve y mira la zona del negocio.
   lugar?: EntradaLugar | null;
 };
-type Res = { ok: true; numero: string; st: "pend" | "ok" } | { ok: false; msg: Bi; tarjeta?: true; hora?: true; verificar?: import("./pagos/pasarela").Verificar };
-const no = (es: string, en: string, extra?: { tarjeta?: true; hora?: true }): Res => ({ ok: false, msg: { es, en }, ...extra });
+type Res = { ok: true; numero: string; st: "pend" | "ok" } | { ok: false; msg: Bi; tarjeta?: true; hora?: true; precio?: true; verificar?: import("./pagos/pasarela").Verificar };
+const no = (es: string, en: string, extra?: { tarjeta?: true; hora?: true; precio?: true }): Res => ({ ok: false, msg: { es, en }, ...extra });
 const LUCES = ["ce", "bat", "temp", "abs", "oil", "tpms"]; // diseño LIGHTS
 const AREAS = ["cocina", "bano", "sotano", "cuarto", "sala", "afuera", "toda"]; // diseño AREAS
 
 export async function enviarVisita(userId: string, negocio: string, f: VisitaIn, entorno: string): Promise<Res> {
   if (!UUID.test(String(f?.clave)) || !ID.test(String(f?.svc))) return no("Revisa tu cita y vuelve a intentarlo.", "Check your booking and try again.");
   const q: PedidoVisita = { svc: String(f.svc), opts: {}, adds: (Array.isArray(f.adds) ? f.adds : []).map(Number).filter((n) => Number.isInteger(n) && n >= 0 && n < 6), z: f.z == null ? null : Math.round(Number(f.z)), w: ["espera", "deja"].includes(String(f.w)) ? String(f.w) : null,
-    // La cantidad pasa tal cual: calcularVisita la valida (un texto, un decimal o una fuera del tope no calculan).
-    n: f.n === undefined ? 1 : f.n };
+    // La cantidad sale de Number() con Math.trunc (nunca del objeto crudo); calcularVisita la valida (NaN, 0 o una fuera del tope no calculan).
+    n: cantidadPedida(f.n) };
+  // C-2b · La medida de las llantas, normalizada a NNN/NNRNN (la regla de la base); vacía o «No la sé» = null; otra cosa se rechaza.
+  const medida = normalizarMedida(f.medida);
+  if (medida === false) return no("Revisa la medida de tus llantas: está en el costado (por ejemplo, 225/65R17).", "Check your tire size: it is on the sidewall (for example, 225/65R17).");
   for (const [k, v] of Object.entries(f.opts && typeof f.opts === "object" ? f.opts : {})) if (/^[0-2]$/.test(k) && Number.isInteger(v) && v >= 0 && v < 6) q.opts[k] = v;
   const nota = String(f.nota ?? "").trim().slice(0, 400);
   if (/(\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}/.test(nota)) return no("Por seguridad, sin teléfonos en la nota.", "For safety, no phone numbers in the note.");
@@ -125,10 +174,16 @@ export async function enviarVisita(userId: string, negocio: string, f: VisitaIn,
     const ya = (await c.query<{ number: string; status: string }>(`select number, status from operations where user_id = $1 and client_key = $2`, [userId, f.clave])).rows[0];
     if (ya) { await c.query("rollback"); return { ok: true, numero: ya.number, st: ya.status === "confirmed" ? "ok" : "pend" }; }
     await c.query(`select pg_advisory_xact_lock(hashtext('cita:' || $1))`, [negocio]);
-    const P = await preparar(c, negocio, q);
+    // Un servicio pm entra solo con un pre-estimado o presupuesto (usarPre lo confirma, del mismo servicio) o con la visita de garantía a $0 (garantiaPara).
+    const P = await preparar(c, negocio, q, !!f.pre || !!f.warr);
+    if (P === PM) { await c.query("rollback"); return no("Pregunta el precio primero: depende de la medida de tus llantas.", "Ask for the price first: it depends on your tire size."); }
     if (!P) { await c.query("rollback"); return no("Ese servicio no se reserva en línea.", "That service is not booked online."); }
     const { x, s, rubro } = P;
-    const dom = rubro === "auto" && s.a?.w === "dom";
+    const cambio = precioCambio(f.vistoGratis, s);
+    if (cambio) { await c.query("rollback"); return no(cambio.es, cambio.en, { precio: true }); }
+    // C-2b · Con un traslado (pre de modo «tr»), la cita va a recoger el carro: franja de 2 h y los dos lugares SOLO de la solicitud (cambio 9).
+    const trPre = rubro === "auto" && (await esTraslado(c, userId, f.pre));
+    const dom = (rubro === "auto" && s.a?.w === "dom") || trPre;
     // 9n-4 · La garantía (L458): la solicitud de ayuda es suya, de este negocio y de este servicio, el negocio aceptó «que vuelva sin cargo» y no se usó.
     // Sin depósito ni retención y en $0; no cuenta para el tope de Free (es el mismo trabajo). Se vuelve a mirar todo aquí: la pantalla no decide.
     const warr = f.warr ? await garantiaPara(c, userId, negocio, String(f.warr), s.id) : null;
@@ -172,21 +227,29 @@ export async function enviarVisita(userId: string, negocio: string, f: VisitaIn,
     }
     // La copia de placa y VIN va en la cita solo si el perfil del servicio los pide y el vehículo los tiene (el negocio no lee el vehículo en vivo).
     const pv = veh && pidePlacaVin(A) ? { plate: veh.plate, vin: veh.vin } : { plate: null, vin: null };
-    const calc = calcularVisita(s, q, veh?.size ?? null);
-    if (!calc) { await c.query("rollback"); return no(cantidadValida(s, q.n) ? "Elige las opciones del servicio." : "Revisa la cantidad.", cantidadValida(s, q.n) ? "Choose the service options." : "Check the quantity."); }
+    const qc = sinCantidad(s, q, !!warr || !!f.pre), calc = calcularVisita(warr ? deGarantia(s) : s, qc, veh?.size ?? null);
+    if (!calc && sinTotal(s, qc, veh?.size ?? null)) { const m2 = puedeNoSaber(unidadDe(s)) ? MUY_GRANDE : SIN_TOTAL; await c.query("rollback"); return no(m2[0], m2[1]); }
+    if (!calc) { await c.query("rollback"); return no(valeN(s, qc) ? "Elige las opciones del servicio." : "Revisa la cantidad.", valeN(s, qc) ? "Choose the service options." : "Check the quantity."); }
     // La visita sin cargo de una garantía es por el mismo trabajo: una sola unidad.
     if (warr && calc.n !== 1) { await c.query("rollback"); return no("La visita sin cargo es por una sola unidad.", "The free visit covers a single unit."); }
     if (rubro === "auto" && s.a?.w === "ambos" && !q.w) { await c.query("rollback"); return no("Elige si esperas o lo dejas.", "Choose whether you wait or drop it off."); }
-    const dur = ocupa(rubro, s, calc.dur, q.w);
-    const enFranja = aDomicilio(rubro, s), L = huecos(x, P.G, i, dur, 0, P.occ), h = (enFranja ? franjas(L) : L).find((z) => z.m === m);
+    const dur = ocupa(rubro, s, calc.dur, q.w, trPre);
+    const enFranja = aDomicilio(rubro, s) || trPre, L = huecos(x, P.G, i, dur, 0, P.occ), h = (enFranja ? franjas(L) : L).find((z) => z.m === m);
     if (!h?.free || !h.who) { await c.query("rollback"); return no(enFranja ? "Esa franja ya no está libre. Elige otra." : "Esa hora ya no está libre. Elige otra.", enFranja ? "That window is no longer open. Pick another." : "That time is no longer open. Pick another.", { hora: true }); }
     const quien: Persona = P.G.find((p) => p.id === h.who)!;
     const pend = (await c.query<{ n: number }>(`select count(*)::int as n from operations where user_id = $1 and kind = 'appointment' and status = 'pending'`, [userId])).rows[0]?.n ?? 0;
     if (pend >= 3) { await c.query("rollback"); return no("Tienes 3 solicitudes esperando respuesta. Espera a que te contesten.", "You have 3 requests waiting for a reply. Wait for an answer."); }
     const pol = await politica(c, negocio);
-    let dep = quien.cuenta && !warr ? depositoDe(pol, s, calc.cents) : 0;
-    // Hogar · trabajos de más de $1,000: el depósito nunca pasa de un tercio (regla de PA para contratistas, no se muestra).
-    if (rubro === "hogar" && calc.cents > 100000) dep = Math.min(dep, Math.floor(calc.cents / 3));
+    // DG · El tope del depósito en el estado del negocio y en el de la casa (deposit_rules): la misma cuenta que vio el cliente.
+    const topes = await topesDeposito(c, negocio, casa?.id ?? null);
+    if (quien.cuenta && !warr && faltaZip(pol, s, calc.cents, topes)) { await c.query("rollback"); return no(REVISA_ZIP.es, REVISA_ZIP.en); }
+    const dep = quien.cuenta && !warr ? depositoDe(pol, s, calc.cents, topes) : 0;
+    // H-1a · Se reserva lo que la persona vio: otro total, o más depósito, y no se reserva (la pantalla enseña el nuevo). Por medida o por hora, una pantalla que no lo manda es vieja.
+    const monto = warr ? 0 : calc.cents, visto = f.visto && Number.isInteger(f.visto.total) && Number.isInteger(f.visto.dep) ? f.visto : null;
+    if (visto ? visto.total !== monto || dep > visto.dep : puedeNoSaber(calc.u) && !warr) {
+      await c.query("rollback");
+      return no(`El precio cambió: ahora es ${usd(monto)}${dep ? `, con ${usd(dep)} de depósito` : ""}. Revísalo y vuelve a enviar.`, `The price changed: it is now ${usd(monto)}${dep ? `, with a ${usd(dep)} deposit` : ""}. Check it and send again.`, { precio: true });
+    }
     const auto = pol.auto, ymd = fecha(x.hoy, i);
     const numero = `C-${(await c.query<{ n: string }>(`select nextval('operations_appt_seq')::text as n`)).rows[0]!.n}`;
     // Lo que puede rechazar la cita va ANTES de retener la tarjeta (B3): respuestas, fotos obligatorias y el pre-estimado. Si una foto desaparece entre
@@ -198,10 +261,15 @@ export async function enviarVisita(userId: string, negocio: string, f: VisitaIn,
     // de la cita, nunca dentro de details.
     let lugar: Lugar | null = null;
     if (dom) {
-      if (f.lugar) { const l = await lugarDe(c, userId, f.lugar, negocio); if (!l.ok) { await c.query("rollback"); return { ok: false, msg: l.msg }; } lugar = l.lugar; }
+      // Un traslado: origen y destino salen solo de la solicitud (lo que mande la pantalla en f.lugar se ignora). Cambiar el origen = pedir otra solicitud.
+      if (trPre) { if (!pre?.tr || !pre.lugar?.dest) { await c.query("rollback"); return no("Ese traslado ya no está vigente. Pídelo otra vez.", "That transport request is no longer valid. Ask again."); } lugar = pre.lugar; }
+      else if (f.lugar) { const l = await lugarDe(c, userId, f.lugar, negocio); if (!l.ok) { await c.query("rollback"); return { ok: false, msg: l.msg }; } lugar = l.lugar; }
       else if (pre?.lugar) lugar = pre.lugar;
       else { await c.query("rollback"); return no("Dinos dónde está tu carro.", "Tell us where your car is."); }
     }
+    // CA-7a (P4) · El servicio va a la dirección del cliente: si pide permiso, también lo pide el estado de esa dirección. Antes de retener la tarjeta.
+    const destino = casa ? { casa: casa.id } : lugar ? { texto: lugar.texto } : null;
+    if (destino && !(await atiendeEnDestino(c, s.id, destino))) { await c.query("rollback"); return no(SIN_PERMISO_AHI.es, SIN_PERMISO_AHI.en); }
     let ret: Awaited<ReturnType<typeof pasarela.retener>> | null = null, fee = 0;
     if (dep > 0) {
       const pm = typeof f.pm === "string" && /^pm_[A-Za-z0-9_]{3,200}$/.test(f.pm) ? f.pm : null;
@@ -218,29 +286,31 @@ export async function enviarVisita(userId: string, negocio: string, f: VisitaIn,
     const area = AREAS.includes(String(f.area)) ? String(f.area) : null;
     const det = {
       ...(warr ? { warr: warr.h, garantiaDe: warr.de } : {}),
+      ...(s.gratis && !calc.cents && !pre ? { gratis: true } : {}), // CZ · el negocio lo marcó «Gratis»: la cita, el panel y Transacciones lo dicen así
       ...(pre ? { pre: { num: pre.num, lo: pre.lo, hi: pre.hi }, preFotos: pre.fotos } : {}),
-      svc: s.name, svcId: s.id, k: s.k, ...(calc.u ? { n: calc.n, u: calc.u } : {}), opts: calc.ol, adds: calc.al.map((a) => ({ name: a.n, cents: a.cents })), sel: q.opts, rubro, sms: f.sms !== false,
+      svc: s.name, svcId: s.id, k: s.k, ...(calc.u ? { n: calc.n, u: calc.u } : {}), ...(calc.nose && !warr ? { nose: true } : {}), ...(calc.min && !warr ? { min: true } : {}), ...(calc.u === "goma" && medida ? { medida } : {}), opts: calc.ol, adds: calc.al.map((a) => ({ name: a.n, cents: a.cents })), sel: q.opts, rubro, sms: f.sms !== false,
       ...(veh ? { veh: { id: veh.id, t: veh.t, size: veh.size, mi: veh.mileage } } : {}),
       ...(rubro === "auto" ? { w: dom ? "dom" : q.w ?? s.a?.w ?? "espera", luces, piezas: !!f.piezas } : {}),
       ...(dom ? { dom: true } : {}),
       ...(A?.ask.seguro && typeof f.seguro === "boolean" ? { seguro: f.seguro } : {}),
-      ...(casa ? { casa: { id: casa.id, dir: casa.dir, tenure: casa.tenure }, win: m + 120, area, acceso: f.acceso === "llave" ? "llave" : "casa", accesoNota: String(f.accesoNota ?? casa.access ?? "").slice(0, 120) || null, landlord: casa.tenure === "inq" ? true : null, piezas: !!f.piezas } : {}),
+      ...(casa ? { casa: { id: casa.id, dir: casa.dir, tenure: casa.tenure }, win: m + 120, area, acceso: f.acceso === "llave" ? "llave" : "casa", accesoNota: f.acceso === "llave" ? String(f.accesoNota ?? casa.access ?? "").slice(0, 120) || null : null, /* si va a estar, no se copia cómo entrar */ landlord: casa.tenure === "inq" ? true : null, piezas: !!f.piezas } : {}),
     };
     const op = (await c.query<{ id: string }>(
       `insert into operations (number, kind, city_id, business_id, user_id, member_id, status, scheduled_at, duration_min, buffer_min, customer_note, details,
                                subtotal_cents, total_cents, deposit_cents, pay_mode, respond_by, confirmed_at, answered_at, free_quota_month, client_key, is_test, customer_answers, customer_plate, customer_vin,
-                               address_text, address_ref, address_geom)
+                               address_text, address_ref, address_geom, tow_dest, dest_geom)
        values ($1, 'appointment', $2, $3, $4, $5, $6, ($7::date + make_interval(mins => $8::int)) at time zone $9, $10, 0, nullif($11, ''), $12::jsonb,
                $13, $13, $14, $15, case when $6 = 'pending' then least(now() + make_interval(hours => $16::int), ($7::date + make_interval(mins => $8::int)) at time zone $9) end,
                case when $6 = 'confirmed' then now() end, case when $6 = 'confirmed' then now() end, $17, $18, $19, $20::jsonb, $21, $22,
-               $23, $24, case when $25::float8 is not null then st_setsrid(st_point($25::float8, $26::float8), 4326)::geography end) returning id::text`,
+               $23, $24, case when $25::float8 is not null then st_setsrid(st_point($25::float8, $26::float8), 4326)::geography end,
+               $27, case when $28::float8 is not null then st_setsrid(st_point($28::float8, $29::float8), 4326)::geography end) returning id::text`,
       [numero, x.city, x.id, userId, quien.id, auto ? "confirmed" : "pending", ymd, m, x.tz, dur, nota, JSON.stringify(det), warr ? 0 : calc.cents, dep, warr ? "none" : dep > 0 ? "app" : "local", pol.exp, x.plan === "pro" || warr ? null : x.mes, f.clave, entorno !== "produccion", R.v ? JSON.stringify(R.v) : null, pv.plate, pv.vin,
-       lugar?.texto ?? null, lugar?.ref ?? null, lugar?.lng ?? null, lugar?.lat ?? null])).rows[0]!.id;
+       lugar?.texto ?? null, lugar?.ref ?? null, lugar?.lng ?? null, lugar?.lat ?? null, lugar?.dest?.texto ?? null, lugar?.dest?.lng ?? null, lugar?.dest?.lat ?? null])).rows[0]!.id;
     await c.query(`insert into operation_lines (operation_id, item_id, name, qty, unit_price_cents, line_total_cents, tax_pct, options) values ($1, $2, $3::jsonb, $6::int, $4::int, $4::int * $6::int, 0, $5::jsonb)`,
-      [op, s.id, JSON.stringify(s.name), warr ? 0 : calc.unit, JSON.stringify(calc.ol.map((o) => ({ g: o.g, o: o.o, cents: warr ? 0 : o.p }))), calc.n]);
+      [op, s.id, JSON.stringify(s.name), warr ? 0 : calc.linea.unit, JSON.stringify(calc.ol.map((o) => ({ g: o.g, o: o.o, cents: warr ? 0 : o.p }))), calc.linea.n]);
     for (const a of calc.al) await c.query(`insert into operation_lines (operation_id, name, qty, unit_price_cents, line_total_cents, tax_pct, options) values ($1, $2::jsonb, 1, $3, $3, 0, '[]'::jsonb)`, [op, JSON.stringify(a.n), warr ? 0 : a.cents]);
     // La garantía queda usada (una sola por solicitud: la base lo impone con warranty_op_id único).
-    if (warr && !(await c.query(`update help_requests set warranty_op_id = $2::bigint, updated_at = now() where id = $1::bigint and warranty_op_id is null`, [warr.id, op])).rowCount) {
+    if (warr && !(await c.query(`update help_requests set warranty_op_id = $2::bigint, updated_at = now() where id = $1::bigint and (warranty_op_id is null or garantia_perdida(warranty_op_id))`, [warr.id, op])).rowCount) {
       await c.query("rollback"); return no("Esa visita sin cargo ya la reservaste.", "You already booked that free visit.");
     }
     if (ret?.ok) await registrarRetencion(c, { opId: op, userId, negocio: x.id, city: x.city, total: dep, comision: fee, r: ret, pm: f.pm ?? undefined, kind: "deposit" });
@@ -249,6 +319,10 @@ export async function enviarVisita(userId: string, negocio: string, f: VisitaIn,
                                  where id = any($3::uuid[]) and uploaded_by = $2 and owner_kind = 'user' and status = 'visible'`, [op, userId, fotos]);
       if (ok.rowCount !== fotos.length) { await c.query("rollback"); if (retenido) { await soltarSuelta(retenido.pi, retenido); retenido = null; } return no("Una de las fotos ya no está. Súbela otra vez.", "One of the photos is gone. Upload it again."); }
     }
+    // C-2b · La medida queda también en SU vehículo (el de esta cita, de esta persona), en la misma transacción.
+    if (veh && calc.u === "goma" && medida) await c.query(`update user_vehicles set tire_size = $3, updated_at = now() where id = $1::uuid and user_id = $2 and removed_at is null`, [veh.id, userId, medida]);
+    // 21 dic (mandato D, cambio 3) · La cita guarda SU vehículo (operations.vehicle_id): solo si ese id es de esta persona, comprobado en la misma consulta.
+    if (veh) await c.query(`update operations o set vehicle_id = v.id from user_vehicles v where o.id = $1::bigint and v.id = $2::uuid and v.user_id = $3 and v.removed_at is null`, [op, veh.id, userId]);
     await c.query(`insert into operation_events (operation_id, kind, actor, actor_id) values ($1, 'sent', 'user', $2)`, [op, userId]);
     if (auto) await c.query(`insert into operation_events (operation_id, kind, actor, note) values ($1, 'accepted', 'system', $2::jsonb)`, [op, JSON.stringify({ es: "Confirmada al instante", en: "Confirmed instantly" })]);
     await c.query("commit");
@@ -259,20 +333,22 @@ export async function enviarVisita(userId: string, negocio: string, f: VisitaIn,
   } catch (e) {
     await c.query("rollback").catch(() => undefined);
     if (retenido) await soltarSuelta(retenido.pi, retenido);
+    const fuera = textoParteFuera(e, "cliente"); if (fuera) return { ok: false, msg: fuera }; // Decisión DE · lo retenido ya se soltó
     throw e;
   } finally {
     c.release();
   }
 }
-/* 9n-4 · La garantía de una ayuda: suya, de este negocio, del mismo servicio, «que vuelva sin cargo» aceptado por el negocio y sin usar (se bloquea). */
+/* 9n-4 · La garantía de una ayuda: suya, de este negocio, del mismo servicio, «que vuelva sin cargo» aceptado por el negocio y sin usar (se bloquea).
+   22 dic (S4) · Aceptada a media cita, vale cuando la cita ya cerró. 23 dic · La que no se dio por el negocio se puede reservar otra vez (0586, garantia_perdida). */
 async function garantiaPara(c: Q, userId: string, negocio: string, num: string, svc: string): Promise<{ id: string; h: string; de: string } | null> {
   if (!/^H-\d{1,12}$/.test(num)) return null;
   return (await c.query<{ id: string; h: string; de: string }>(
     `select h.id::text, h.number as h, o.number as de from help_requests h join operations o on o.id = h.operation_id
-      where h.number = $1 and h.user_id = $2 and h.business_id = $3 and o.details->>'svcId' = $4 and h.wants = 'reponer' and h.decision = 'ok'
-        and h.status in ('answered', 'resolved') and h.warranty_op_id is null and o.details->>'rubro' in ('auto', 'hogar') for update of h`, [num, userId, negocio, svc])).rows[0] ?? null;
+      where h.number = $1 and h.user_id = $2 and h.business_id = $3 and o.details->>'svcId' = $4 and h.wants = 'reponer' and h.decision = 'ok' and o.status = 'done'
+        and h.status in ('answered', 'resolved') and (h.warranty_op_id is null or garantia_perdida(h.warranty_op_id)) and o.details->>'rubro' in ('auto', 'hogar') for update of h`, [num, userId, negocio, svc])).rows[0] ?? null;
 }
-async function puedeVisita(c: Q, x: Ctx): Promise<"pausa" | "tope" | "apagado" | null> {
+export async function puedeVisita(c: Q, x: Ctx): Promise<"pausa" | "tope" | "apagado" | null> {
   if (!x.mods.includes("citas")) return "apagado";
   if (x.off.citas || x.off.svc) return "pausa";
   if (x.plan === "pro") return null;

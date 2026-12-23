@@ -1,6 +1,7 @@
 import "server-only";
 import type { PoolClient } from "pg";
 import { db } from "./db";
+import { TIPO_SQL } from "./tipo-negocio";
 import { PRO_DEF, PRO_LEGAL, proKind, type Aseguradora, type Bi, type HerrPro, type HerrSalud, type HerrSP } from "./salud-pro-comun";
 
 /* Tu herramienta de Doctores (health_settings) y de Profesionales (pro_settings) · 4h-2 (fase4-salud-pro.md §6).
@@ -12,7 +13,7 @@ export async function catalogoSeguros(c?: PoolClient): Promise<Aseguradora[]> {
 
 export async function herramientaSP(negocio: string, rubro: "salud" | "pro", c?: PoolClient): Promise<HerrSP | null> {
   const q = c ?? db();
-  const b = (await q.query<{ subs: string[]; fv: string[]; attrs: Record<string, unknown> }>(`select subcategory_ids as subs, filter_values as fv, category_attrs as attrs from businesses where id = $1`, [negocio])).rows[0];
+  const b = (await q.query<{ subs: string[]; tipo: string | null; fv: string[]; attrs: Record<string, unknown> }>(`select b.subcategory_ids as subs, ${TIPO_SQL()} as tipo, b.filter_values as fv, b.category_attrs as attrs from businesses b where b.id = $1`, [negocio])).rows[0];
   if (!b) return null;
   const svc = (await q.query<{ k: string; c: number; a: Record<string, unknown> }>(
     `select svc_kind as k, price_cents as c, coalesce(svc_attrs, '{}'::jsonb) as a from items where business_id = $1 and module = 'svc' and removed_at is null and sell and status = 'live'`, [negocio])).rows;
@@ -28,7 +29,7 @@ export async function herramientaSP(negocio: string, rubro: "salud" | "pro", c?:
     return { rubro, ins: ins0, sin: fv.has("sinseguro") || !ins0.length, cash: Math.max(2000, Math.min(40000, Math.round(cash0 / 500) * 500)), langs: ["es", "en"], tele: fv.has("tele"),
       nuevos: true, walk, wait: Math.max(0, Math.min(180, Number(b.attrs?.wait ?? 20) || 20)), escala: fv.has("escala"), sinid: fv.has("sinid"), interp: fv.has("interp"), cat };
   }
-  const kind = proKind(b.subs), legal = PRO_LEGAL.includes(kind), D = PRO_DEF[kind] ?? { days: 2, warr: 0, est: true };
+  const kind = proKind(b.tipo), legal = PRO_LEGAL.includes(kind), D = PRO_DEF[kind] ?? { days: 2, warr: 0, est: true };
   const p = (await q.query<{ days: number; warr: number; est: boolean; cos: number | null; cmp: boolean; plan: boolean; urgente: boolean }>(
     `select days, warranty_days as warr, estimate_first as est, insurers_n as cos, compares as cmp, payment_plan as plan, urgent as urgente from pro_settings where business_id = $1`, [negocio])).rows[0];
   const gov = legal ? (await q.query<{ id: string; name: Bi; cents: number; gov: number }>(

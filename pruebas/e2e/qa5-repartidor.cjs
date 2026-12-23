@@ -121,7 +121,11 @@ async function parteC() {
   }
   const op = OPID ? NUM : '';
   ok(!!op, `la prueba prepara un pedido de Sabor Dominicano en camino con repartidor (${op || 'ninguno'})`);
-  const limpiar = () => { if (OPID) sql(`update operations set status = 'cancelled' where id = ${OPID}`); };
+  // La fila «REPARTIDOR» solo sale si el negocio entrega con su equipo (delivery_settings.who): otra prueba pudo dejarlo con app externa (la nocturna del
+  // 22 dic, 50953547010). Se pone aquí y se devuelve como estaba.
+  const QUIEN = sql(`select who from delivery_settings where business_id = 'sabor-dominicano'`);
+  if (QUIEN && QUIEN !== 'team') sql(`update delivery_settings set who = 'team' where business_id = 'sabor-dominicano'`);
+  const limpiar = () => { if (OPID) sql(`update operations set status = 'cancelled' where id = ${OPID}`); if (QUIEN && QUIEN !== 'team') sql(`update delivery_settings set who = '${QUIEN}' where business_id = 'sabor-dominicano'`); };
   if (!op) return;
   try { await panelC(op); } finally { limpiar(); }
 }
@@ -141,9 +145,12 @@ async function panelC(op) {
     // 11 dic · Hoy va por pestañas: el pedido en camino está en «En camino» (con el buscador por su número, aunque haya más de 20).
     await pg.goto(ENT.B + `/panel/sabor-dominicano/hoy?h=camino&q=${op}`);
     await pg.getByText(`Pedido #${op}`).first().click({ timeout: 30000 });
-    await pg.getByText('REPARTIDOR').first().waitFor({ timeout: 30000 }).catch(() => {});
-    const t = (await pg.locator('body').innerText()).replace(/\s+/g, ' ');
-    ok(/REPARTIDOR/.test(t) && /Va en camino/.test(t), 'el detalle muestra al repartidor «Va en camino»');
+    // «REPARTIDOR» también sale en la lista de Hoy: se espera el estado del repartidor DENTRO del detalle, no la palabra en cualquier parte.
+    const det = pg.locator('[data-screen-label="Panel v2 · detalle"], [role="dialog"]');
+    await pg.getByText('Va en camino', { exact: false }).last().waitFor({ timeout: 30000 }).catch(() => {});
+    const t = (await pg.locator('body').innerText()).replace(/\s+/g, ' '), bien = /REPARTIDOR/.test(t) && /Va en camino/.test(t);
+    ok(bien, 'el detalle muestra al repartidor «Va en camino»');
+    if (!bien) console.log('  · en el detalle: ' + (await det.first().innerText().catch(() => t)).replace(/\s+/g, ' ').slice(0, 700));
     ok(!/Sin repartidores en la app/.test(t), 'y no dice «Sin repartidores en la app»');
   } finally { await br.close(); }
 }

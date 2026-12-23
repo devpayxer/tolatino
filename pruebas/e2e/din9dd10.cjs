@@ -65,10 +65,10 @@ function cargarPedidos() {
   const DR = cargar('apps/web/lib/drive-dinero.ts', { './db': D, './cobros': cobros, './dinero-alertas': alertas, './pagos/pasarela': { pasarela: PAS }, './admin': { auditar: async () => undefined } });
   const K = cargar('apps/web/lib/drive-dinero-calculo.ts');
   const DD = { driveSePuede: async () => ({ ok: false }), soloPickupDrive: async () => null };
-  const PEDIR = cargar('apps/web/lib/pedir.ts', { './punto': cargar('apps/web/lib/punto.ts'), './alcohol-venta': cargar('apps/web/lib/alcohol-venta.ts', { './db': D, './alcohol-comun': cargar('apps/web/lib/alcohol-comun.ts'), './alcohol-edad': { declararEdad: async () => ({ ok: false, error: 'sin-edad' }) } }), './dias-especiales': DE, './menu-ventas': MV, './visible-publico': VP, './platos-guardados': {}, './config': config, './db': D, './menu': MENU,
+  const PEDIR = cargar('apps/web/lib/pedir.ts', { './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': D }), './encargos': { errorEncargo: () => null }, './encargos-comun': {}, './encargo-no-entregado-comun': cargar('apps/web/lib/encargo-no-entregado-comun.ts'), './nota-linea': cargar('apps/web/lib/nota-linea.ts', { './resenas-filtro': cargar('apps/web/lib/resenas-filtro.ts'), './texto-datos': cargar('apps/web/lib/texto-datos.ts') }), './punto': cargar('apps/web/lib/punto.ts'), './alcohol-venta': cargar('apps/web/lib/alcohol-venta.ts', { './db': D, './alcohol-comun': cargar('apps/web/lib/alcohol-comun.ts'), './alcohol-edad': { declararEdad: async () => ({ ok: false, error: 'sin-edad' }) } }), './dias-especiales': DE, './menu-ventas': MV, './visible-publico': VP, './platos-guardados': {}, './config': config, './db': D, './menu': MENU,
     './pedidos': { vencer: async () => undefined }, './cobros': cobros, './cupon-seguidores': cargar('apps/web/lib/cupon-seguidores.ts', { './db': D }), '@/lib/dos-idiomas': cargar('apps/web/lib/dos-idiomas.ts'), './margenes': MARG,
-    './pedido-cancelar-comun': cargar('apps/web/lib/pedido-cancelar-comun.ts'), './drive-dinero': DR, './drive-dinero-calculo': K, './drive-despacho': DD, './pagos/verificacion': VER, './avisos': avisos });
-  const MER = cargar('apps/web/lib/mercado.ts', { './alcohol-venta': cargar('apps/web/lib/alcohol-venta.ts', { './db': D, './alcohol-comun': cargar('apps/web/lib/alcohol-comun.ts'), './alcohol-edad': { declararEdad: async () => ({ ok: false, error: 'sin-edad' }) } }), './dias-especiales': DE, './cobros': cobros, './devolucion-cancelar': cargar('apps/web/lib/devolucion-cancelar.ts'), './db': D, './menu': MENU,
+    './pedido-cancelar-comun': cargar('apps/web/lib/pedido-cancelar-comun.ts', { './encargo-no-entregado-comun': cargar('apps/web/lib/encargo-no-entregado-comun.ts') }), './drive-dinero': DR, './drive-dinero-calculo': K, './drive-despacho': DD, './pagos/verificacion': VER, './avisos': avisos });
+  const MER = cargar('apps/web/lib/mercado.ts', { './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': D }), './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './merc-opciones': cargar('apps/web/lib/merc-opciones.ts'), './nota-linea': cargar('apps/web/lib/nota-linea.ts', { './resenas-filtro': cargar('apps/web/lib/resenas-filtro.ts'), './texto-datos': cargar('apps/web/lib/texto-datos.ts') }), './alcohol-venta': cargar('apps/web/lib/alcohol-venta.ts', { './db': D, './alcohol-comun': cargar('apps/web/lib/alcohol-comun.ts'), './alcohol-edad': { declararEdad: async () => ({ ok: false, error: 'sin-edad' }) } }), './dias-especiales': DE, './cobros': cobros, './devolucion-cancelar': cargar('apps/web/lib/devolucion-cancelar.ts'), './db': D, './menu': MENU,
     './pagos/pasarela': { pasarela: PAS }, './pagos/verificacion': VER, './pedir': PEDIR, './avisos': avisos, './dinero-alertas': alertas, './margenes': MARG,
     './drive-dinero': DR, './drive-dinero-calculo': K, './drive-despacho': DD });
   return { PEDIR, MER };
@@ -224,6 +224,10 @@ const pedidosDe = async (u) => Number((await q1(`select count(*)::int as n from 
     r = await PEDIR.crearPedido(U2, base(k3, P3, { anterior: k1 }), 'pruebas');   // «anterior» = la clave de un pedido que YA existe
     ok((await q1(`select p.status from payments p where p.stripe_payment_intent = $1`, [PI2])).status === 'held', 'una clave anterior que ya es un pedido no suelta nada (su retención sigue)');
     const PI4 = r.verificar?.pi;
+    // 23 dic · El primer envío SÍ fue un pedido y su respuesta se perdió (sin señal); la persona cambia el monto y envía con otra clave: va a ese pedido, sin otro ni otra retención.
+    const cuantos = async () => (await q1(`select (select count(*) from operations where user_id = $1::uuid)::int as o, (select count(*) from payment_actions where user_id = $1::uuid)::int as a`, [U2]));
+    const cu0 = await cuantos(); r = await PEDIR.crearPedido(U2, base(crypto.randomUUID(), P3, { anterior: k2, anteriores: ['no-es-clave', k1, k2] }), 'pruebas'); const cu1 = await cuantos();
+    ok(r.ok && r.numero === o3.number && cu1.o === cu0.o && cu1.a === cu0.a, `comida: el envío sin respuesta ya era un pedido: se va a ese (${r.numero ?? r.msg?.es}), sin otro pedido ni otra retención`);
     r = await PEDIR.crearPedido(U2, base(k3, P3, { anterior: k2 }), 'pruebas');
     const s3 = await pa(PI3);
     ok(s3.status === 'soltada' && s3.sim === 'canceled', `la clave anterior sin pedido: su verificación (${money(P3.total)}) se suelta al enviar con la nueva (${s3.status}, ${s3.sim})`);
@@ -261,6 +265,18 @@ const pedidosDe = async (u) => Number((await q1(`select count(*)::int as n from 
     const rm = await MER.crearPedidoMercado(U2, { negocio: NM, clave: km, lineas: [{ item: CARNE, q: 2, o: null }], modo: 'pickup', sub: 'call', dia: 'man', hora: horaM, pago: { tipo: 'tarjeta', pm: PM4 }, regla }, 'pruebas');
     const om = await q1(`select id::text, number, margin_rule_id::text as regla, details from operations where user_id = $1::uuid and client_key = $2`, [U2, km]);
     ok(rm.ok && om, `el pedido del mercado: 2 lb de carne con tarjeta (${om?.number ?? rm.msg?.es})`);
+    // Porción C (regla 13b) · El monto cambió con la verificación del banco pendiente: la pantalla manda otra clave y la anterior, y lo del intento viejo se suelta.
+    const P8 = tarjeta(VEC2, '3184'), pideM = (clave, x) => MER.crearPedidoMercado(U2, { negocio: NM, clave, lineas: [{ item: CARNE, q: 2, o: null }], modo: 'pickup', sub: 'call', dia: 'man', hora: horaM, pago: { tipo: 'tarjeta', pm: P8 }, regla, ...x }, 'pruebas');
+    const kv1 = crypto.randomUUID(), kv2 = crypto.randomUUID(), rv1 = await pideM(kv1, {}), accion = async (k) => (await q1(`select status from payment_actions where user_id = $1::uuid and left(base_idem, 41) = $2 order by created_at desc limit 1`, [U2, `ord-${k}-`]))?.status;
+    ok(!rv1.ok && rv1.verificar?.pi && await accion(kv1) === 'pendiente', 'mercado con la tarjeta ·· 3184: el banco pide confirmar', rv1);
+    await q(`update items set price_cents = 600 where id = $1::bigint`, [CARNE]);
+    const rv2 = await pideM(kv2, { anterior: kv1 });
+    ok(!rv2.ok && rv2.verificar?.pi && rv2.verificar.pi !== rv1.verificar?.pi && await accion(kv1) === 'soltada' && await accion(kv2) === 'pendiente', '…con otro monto y otra clave: la verificación vieja se suelta y el banco pide la nueva', { rv2, v: await accion(kv1) });
+    if (om) { // 23 dic · lo mismo en el mercado: el envío sin respuesta (km) ya era un pedido
+      const n = async () => (await q1(`select count(*)::int as n from operations where user_id = $1::uuid`, [U2])).n, a = await n(), rs = await pideM(crypto.randomUUID(), { anterior: kv2, anteriores: [km, kv2] });
+      ok(rs.ok && rs.numero === om.number && (await n()) === a, `mercado: el envío sin respuesta ya era un pedido: se va a ese (${rs.numero ?? rs.msg?.es}), sin otro`);
+    }
+    await q(`update items set price_cents = 500 where id = $1::bigint`, [CARNE]);
     if (om) {
       const hold = Number(om.details.hold_est_cents);
       // El mercado lo pesa con el camino real (pesarLinea, con la foto de la balanza): 3 lb de las 2 pedidas; pide el OK por lo de más.

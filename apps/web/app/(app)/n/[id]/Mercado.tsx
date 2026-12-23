@@ -1,36 +1,50 @@
 "use client";
 /* Ficha de Mercados (4o · prototipo neg-merc-listing.js: listingAdd, sheetVals, resAdd). La pestaña Productos por sección con su
-   precio (por libra «/lb · SE COBRA LO QUE PESE»), la hoja con «¿Cuánto? · estimado» y el corte o el punto, el carrito de UN
+   precio (por libra «/lb · SE COBRA LO QUE PESE»), la hoja con «¿Cuánto? · estimado», sus grupos de opciones y la nota (P-1), el carrito de UN
    mercado a la vez (en el teléfono; el servidor lo vuelve a revisar todo al pedir), «¿Lo pesan delante de ti?», cómo se cobra
    lo que va por peso en 4 pasos, el riel y la barra. Lo de 21+ o solo en la tienda sale con su precio y «Cómo llegar».
    Compuesto con el sistema de diseño (Button, Icon). */
 import * as UI from "@tolatino/ui";
+import { Lleva } from "./Lleva";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, type ComponentType, type MouseEvent } from "react";
+import { useEffect, useState, type ComponentType, type MouseEvent, type ReactNode } from "react";
 import type { MercPublico, ProdMerc } from "@/lib/merc-publico";
+import { elegirOpciones, type GrupoMerc, type MercLineaIn } from "@/lib/merc-opciones";
+import { notaLinea, NOTA_LINEA_MAX } from "@/lib/nota-linea";
+import { masOpcion } from "@/lib/merc-texto";
 import { abrirComoLlegar } from "@/lib/como-llegar";
 import { PrecioAntes } from "./PrecioAntes";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { CorazonGuardar, useGuardados } from "./Corazon";
 import { fotoFondo } from "@tolatino/ui";
 
-type N = "Icon" | "Button";
+type N = "Icon" | "Button" | "OptionGroup";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-const { Icon, Button, Chip, MenuTile, MenuItemRow, OrderBar } = UI as unknown as Record<N | "Chip" | "MenuTile" | "MenuItemRow" | "OrderBar", ComponentType<any>>;
+const { Icon, Button, OptionGroup, Chip, MenuTile, MenuItemRow, OrderBar } = UI as unknown as Record<N | "Chip" | "MenuTile" | "MenuItemRow" | "OrderBar", ComponentType<any>>;
 const fondo = (u: string | null, w: number) => (u ? { backgroundImage: fotoFondo(u, w), backgroundSize: "cover", backgroundPosition: "center" } : {});
 const stop = (e?: MouseEvent) => e?.stopPropagation();
 import { usd as money } from "@/lib/dinero-comun";
 const K = "font-mono text-[10px] font-bold tracking-[0.18em] text-ink/60";
 const QTY: Record<ProdMerc["k"], number[]> = { peso: [1, 2, 3, 5, 10], unid: [1, 2, 3, 6, 12], plato: [1, 2, 3, 4] };
 
-/* El carrito del mercado: uno a la vez en el teléfono. */
-export type LineaMerc = { item: string; q: number; o: number | null };
+/* El carrito del mercado: uno a la vez en el teléfono. Una línea = producto + lo elegido (ch: posiciones; k y c: etiqueta y centavos que se vieron; el
+   servidor los compara) + su nota. Un carrito de antes trae `o` (una sola opción): se manda igual y, si ya no alcanza, se pide elegir otra vez. */
+export type LineaMerc = MercLineaIn;
 export type CarritoMerc = { biz: string; lines: LineaMerc[] };
 const CLAVE = "tl-mercado";
 export function leerCarritoMerc(): CarritoMerc | null {
   try { const x = JSON.parse(localStorage.getItem(CLAVE) ?? "null"); return x && typeof x.biz === "string" && Array.isArray(x.lines) ? { biz: x.biz, lines: x.lines.filter((l: LineaMerc) => typeof l?.item === "string" && Number(l?.q) > 0).slice(0, 30) } : null; } catch { return null; }
 }
 export function guardarCarritoMerc(c: CarritoMerc | null) { try { if (c && c.lines.length) localStorage.setItem(CLAVE, JSON.stringify(c)); else localStorage.removeItem(CLAVE); } catch { /* sin almacenamiento: vive en la pantalla */ } }
+
+// Sin opciones elegidas es lo mismo venga de la hoja (ch: {}) o del «+» del menú (sin ch): una sola línea.
+const llave = (l: LineaMerc) => JSON.stringify([l.item, l.o ?? null, l.ch && Object.keys(l.ch).length ? Object.entries(l.ch).sort(([a], [b]) => (a < b ? -1 : 1)) : null, l.nota ?? ""]);
+type ConOpciones = { name: { es: string; en: string }; cents: number; grp: GrupoMerc[] };
+/* Lo que dice la línea contra los grupos de hoy (la misma función que corre el servidor) y su precio por unidad o libra para mostrar. */
+export function lineaMerc(p: ConOpciones, l: LineaMerc) {
+  const E = elegirOpciones(p.name, p.grp, l);
+  return { E, unit: p.cents + (E.ok ? E.extra : 0) };
+}
 
 export function useMerc(mp: MercPublico | null, es: boolean, sesion = false) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
@@ -45,8 +59,7 @@ export function useMerc(mp: MercPublico | null, es: boolean, sesion = false) {
   const nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es), h = mp.h, ord = mp.ord;
   const mio = cart && cart.biz === mp.negocio.id ? cart : null;
   const pod = (p: ProdMerc) => ord && !p.tienda && (!p.edad || p.alcohol) && !p.ago; // 9al-8 · el alcohol que la base deja vender se pide (con la edad al pagar); tabaco, vape y el resto de 21+ siguen en la tienda
-  const est = (p: ProdMerc, q: number) => p.cents * q;
-  const tot = (mio?.lines ?? []).reduce((a, l) => { const p = mp.prods.find((x) => x.id === l.item); if (!p) return a; const v = est(p, l.q); return { est: a.est + v, lb: a.lb + (p.k === "peso" ? v : 0), n: a.n + 1 }; }, { est: 0, lb: 0, n: 0 });
+  const tot = (mio?.lines ?? []).reduce((a, l) => { const p = mp.prods.find((x) => x.id === l.item); if (!p) return a; const v = lineaMerc(p, l).unit * l.q; return { est: a.est + v, lb: a.lb + (p.k === "peso" ? v : 0), n: a.n + 1 }; }, { est: 0, lb: 0, n: 0 });
   const enPedido = (id: string) => (mio?.lines ?? []).filter((l) => l.item === id).reduce((a, l) => a + l.q, 0);
   // 9n · Con una oferta en vivo de Novedades, `cents` ya es el de la oferta (el que se cobra) y `was` el de siempre: sale tachado (por libra, si va por libra).
   const antes = (p: ProdMerc) => (p.was != null ? `${money(p.was)}${p.k === "peso" ? "/lb" : ""}` : "");
@@ -61,14 +74,15 @@ export function useMerc(mp: MercPublico | null, es: boolean, sesion = false) {
   if (mp.edad21) notes.push(["shield", mp.prods.some((p) => p.alcohol) ? E2("El alcohol es 21+: confirmas tu edad al pagar, se paga con tarjeta y se entrega en la mano a quien muestre su identificación. El tabaco y el vape son 21+ en la tienda.", "Alcohol is 21+: you confirm your age when you pay, it is paid by card and handed to whoever shows ID. Tobacco and vape are 21+ in store.") : E2("21+ con ID; no hay envío de alcohol ni tabaco.", "21+ with ID; no delivery of alcohol or tobacco.")]);
   const riel: { k: string; v: string }[] = [{ k: "PICKUP", v: h.pk ? E2("En 30–45 min", "In 30–45 min") : "No" }, { k: E2("ENVÍO", "DELIVERY"), v: h.env ? `${h.fee ? money(h.fee) : E2("Gratis", "Free")}${h.min ? E2(` · mín. ${money(h.min)}`, ` · min ${money(h.min)}`) : ""}` : "No" },
     { k: E2("PAGO", "PAYMENT"), v: [h.ebt ? "EBT" : "", E2("tarjeta", "card"), h.cash ? E2("efectivo", "cash") : ""].filter(Boolean).join(" · ") }];
-  const agregar = (p: ProdMerc, q: number, o: number | null) => {
+  const agregar = (p: ProdMerc, x: Omit<LineaMerc, "item">) => {
     const otro = !!cart && cart.biz !== mp.negocio.id && cart.lines.length > 0;
-    const base = mio?.lines ?? [], lines = [...base.filter((l) => !(l.item === p.id && l.o === o)), { item: p.id, q, o }];
+    // Lo mismo (opciones y nota) cambia su cantidad; con otro corte u otra nota es otra línea.
+    const nueva: LineaMerc = { item: p.id, ...x }, base = mio?.lines ?? [], lines = [...base.filter((l) => llave(l) !== llave(nueva)), nueva];
     const nuevo = { biz: mp.negocio.id, lines }; guardarCarritoMerc(nuevo); setCart(nuevo); setHoja(null);
     setAviso(otro ? E2("Se reemplazó tu pedido del otro mercado.", "Your order at the other market was replaced.") : E2("Agregado a tu pedido.", "Added to your order."));
     setTimeout(() => setAviso(null), 2600);
   };
-  const quitar = (item: string, o: number | null) => { if (!mio) return; const nuevo = { ...mio, lines: mio.lines.filter((l) => !(l.item === item && l.o === o)) }; guardarCarritoMerc(nuevo); setCart(nuevo.lines.length ? nuevo : null); };
+  const quitar = (item: string) => { if (!mio) return; const nuevo = { ...mio, lines: mio.lines.filter((l) => l.item !== item) }; guardarCarritoMerc(nuevo); setCart(nuevo.lines.length ? nuevo : null); };
   const verPedido = () => router.push(`/n/${mp.negocio.id}/mercado`);
   const llegar = () => abrirComoLlegar({ dir: mp.negocio.direccion ?? mp.negocio.nombre });
   const llamar = () => { if (mp.negocio.telefono) location.href = `tel:${mp.negocio.telefono}`; };
@@ -143,9 +157,10 @@ export function MeMenu({ v, desk }: { v: Me; desk: boolean }) {
   const { E2 } = v;
   const lang = v.es ? "ES" : "EN";
   const enPedido = (id: string) => (v.mio?.lines ?? []).filter((l) => l.item === id).reduce((a, l) => a + l.q, 0);
-  const directo = (p: ProdMerc) => v.pod(p) && p.k !== "peso" && !p.opc && !v.otroMercado;
-  const mas = (p: ProdMerc) => { if (!v.pod(p)) return; const q = enPedido(p.id); if (directo(p)) v.agregar(p, q + 1, null); else v.abrir(p.id); };
-  const menos = (p: ProdMerc) => { const q = enPedido(p.id); if (q > 1 && directo(p)) v.agregar(p, q - 1, null); else v.quitar(p.id, null); };
+  const directo = (p: ProdMerc) => v.pod(p) && p.k !== "peso" && !p.grp.length && !v.otroMercado;
+  const mas = (p: ProdMerc) => { if (!v.pod(p)) return; const q = enPedido(p.id); if (directo(p)) v.agregar(p, { q: q + 1 }); else v.abrir(p.id); };
+  // Con dos líneas del mismo producto (dos cortes) no se adivina cuál: se abre «Tu pedido», donde se quita o se edita cada una.
+  const menos = (p: ProdMerc) => { const q = enPedido(p.id); if ((v.mio?.lines ?? []).filter((l) => l.item === p.id).length > 1) v.verPedido(); else if (q > 1 && directo(p)) v.agregar(p, { q: q - 1 }); else v.quitar(p.id); };
   const tags = (p: ProdMerc) => [p.ago ? { label: E2("SE ACABÓ HOY", "SOLD OUT TODAY"), tone: "neutral" } : null,
     p.edad ? { label: p.alcohol ? "21+" : E2("21+ · SOLO EN LA TIENDA", "21+ · IN STORE ONLY"), tone: p.alcohol ? "ink" : "neutral" } : p.tienda ? { label: E2("SOLO EN LA TIENDA", "IN STORE ONLY"), tone: "neutral" } : null,
     !p.ago && v.precio(p).s ? { label: v.precio(p).s, tone: p.k === "peso" ? "signal" : "neutral" } : null, p.ebt && !p.edad ? { label: "EBT", tone: "neutral" } : null].filter(Boolean);
@@ -196,59 +211,116 @@ export function MeOrderBar({ v }: { v: Me }) {
   );
 }
 
-/* La hoja del producto: ¿cuánto? (estimado por libra) o ¿cuántos?, corte o punto, lo que se retiene y la CTA. */
-export function MeHoja({ v }: { v: Me }) {
-  const { mp, E2, nm } = v;
-  const [qi, setQi] = useState(0), [oi, setOi] = useState(0);
-  useEffect(() => { setQi(0); setOi(0); }, [v.hoja]);
-  if (!v.hoja) return null;
-  const p = mp.prods.find((x) => x.id === v.hoja);
-  if (!p) return null;
-  const P = v.precio(p), QS = QTY[p.k], q = QS[qi] ?? QS[0]!, est = p.cents * q, puede = v.pod(p);
-  const pay = p.k === "peso" ? E2(`Es un estimado: pesa distinto cada pieza. Se retiene ${money(Math.round(est * 1.1))} y se cobra lo que pese, con la foto de la balanza.`, `This is an estimate: each piece weighs differently. ${money(Math.round(est * 1.1))} is held and you pay what it weighs, with the scale photo.`)
+/* Lo elegido al abrir la hoja. Producto nuevo: en cada grupo obligatorio de una sola opción va marcada la primera si no cuesta más (como siempre). Al
+   editar una línea: solo lo que sigue igual (misma etiqueta y precio); lo demás se vuelve a elegir, nunca se marca otra cosa sola. */
+function inicial(p: ConOpciones, l: LineaMerc | null): Record<string, number[]> {
+  if (!l) return Object.fromEntries(p.grp.flatMap((g) => { const ix = g.o.findIndex((o) => !o.off); return g.req && g.max === 1 && ix >= 0 && !g.o[ix]!.cents ? [[g.id, [ix]]] : []; }));
+  if (l.ch == null) { const E = elegirOpciones(p.name, p.grp, l); return E.ok ? Object.fromEntries(E.ops.map((o) => [o.gid, [o.ix]])) : {}; }
+  return Object.fromEntries(p.grp.map((g) => [g.id, (l.ch?.[g.id] ?? []).filter((ix, i) => { const o = g.o[ix]; return !!o && !o.off && l.k?.[g.id]?.[i] === o.es && l.c?.[g.id]?.[i] === o.cents; }).slice(0, g.max)]));
+}
+
+type ProdHoja = ConOpciones & { k: string; nota: boolean; foto: string | null };
+/* La hoja del producto (la ficha la abre para agregar; «Tu pedido», para editar una línea): ¿cuánto? (estimado por libra) o ¿cuántos?, sus grupos,
+   la nota para el mostrador, lo que se retiene y la CTA. */
+export function HojaMerc({ es, p, linea, puede, foto, precio, descr, tags, noPuede, pieIzq, pieNo, aviso, avisoCaja, otro, cta, onOk, onClose }: {
+  es: boolean; p: ProdHoja; linea: LineaMerc | null; puede: boolean; foto: string | null; precio: ReactNode; descr?: string; tags?: string[]; noPuede?: ReactNode; pieIzq?: ReactNode; pieNo?: ReactNode;
+  aviso?: string | null; avisoCaja?: string | null; otro?: boolean; cta: string; onOk: (x: Omit<LineaMerc, "item">) => void; onClose: () => void;
+}) {
+  const E2 = (a: string, b: string) => dosIdiomas(es, a, b), nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es);
+  const peso = p.k === "peso", base = QTY[p.k as ProdMerc["k"]] ?? QTY.unid, QS = linea && !base.includes(linea.q) ? [...base, linea.q].sort((a, b) => a - b) : base;
+  const [q, setQ] = useState(linea?.q ?? QS[0]!), [sel, setSel] = useState(() => inicial(p, linea)), [nota, setNota] = useState(linea?.nota ?? "");
+  const grupos = p.grp.filter((g) => g.o.some((o) => !o.off));
+  const unit = p.cents + p.grp.reduce((a, g) => a + (sel[g.id] ?? []).reduce((x, i) => x + (g.o[i]?.cents ?? 0), 0), 0), total = unit * q;
+  const titulo = (g: GrupoMerc) => (/^corte$/i.test(g.name.es) ? E2("¿Cómo lo quieres?", "How do you want it?") : /^punto$/i.test(g.name.es) ? E2("¿De qué punto?", "How ripe?") : nm(g.name));
+  const faltan = grupos.filter((g) => g.req && !(sel[g.id] ?? []).length);
+  const n = p.nota ? notaLinea(nota) : null;
+  const elegir = (g: GrupoMerc, ix: number) => setSel((s) => { const c = s[g.id] ?? []; const nx = c.includes(ix) ? (g.req && g.max === 1 ? c : c.filter((x) => x !== ix)) : g.max === 1 ? [ix] : c.length < g.max ? [...c, ix] : c; return { ...s, [g.id]: nx }; });
+  const ok = () => {
+    const ch = Object.fromEntries(p.grp.flatMap((g) => (sel[g.id]?.length ? [[g.id, [...sel[g.id]!].sort((a, b) => a - b)]] : [])));
+    const de = <T,>(f: (o: GrupoMerc["o"][number]) => T) => Object.fromEntries(p.grp.flatMap((g) => (ch[g.id] ? [[g.id, ch[g.id]!.map((i) => f(g.o[i]!))]] : [])));
+    onOk({ q, ch, k: de((o) => o.es), c: de((o) => o.cents), ...(n?.ok && n.nota ? { nota: n.nota } : {}) });
+  };
+  const pay = peso ? E2(`Es un estimado: pesa distinto cada pieza. Se retiene ${money(Math.round(total * 1.1))} y se cobra lo que pese, con la foto de la balanza.`, `This is an estimate: each piece weighs differently. ${money(Math.round(total * 1.1))} is held and you pay what it weighs, with the scale photo.`)
     : E2("Precio del estante. Si no hay, te preguntan antes de cambiarlo.", "Shelf price. If it is out, they ask before swapping.");
-  const grupos: { t: string; ops: { l: string; s: string }[]; sel: number; set: (i: number) => void }[] = [
-    { t: p.k === "peso" ? E2("¿Cuánto? · estimado", "How much? · estimate") : E2("¿Cuántos?", "How many?"), ops: QS.map((n) => ({ l: p.k === "peso" ? `${n} lb` : String(n), s: `${money(p.cents * n)}${p.k === "peso" ? E2(" aprox.", " approx.") : ""}` })), sel: qi, set: setQi },
-    ...(p.opc && p.opc.o.length ? [{ t: /^corte$/i.test(p.opc.t.es) ? E2("¿Cómo lo quieres?", "How do you want it?") : /^punto$/i.test(p.opc.t.es) ? E2("¿De qué punto?", "How ripe?") : nm(p.opc.t), ops: p.opc.o.map((o) => ({ l: nm(o), s: "" })), sel: oi, set: setOi }] : []),
-  ];
+  const tCuanto = peso ? E2("¿Cuánto? · estimado", "How much? · estimate") : E2("¿Cuántos?", "How many?");
   return (
     <div data-screen-label="Producto · Mercados" className="fixed inset-0 z-[60]">
-      <div onClick={v.cerrar} className="absolute inset-0 bg-ink/50" />
+      <div onClick={onClose} className="absolute inset-0 bg-ink/50" />
       <div role="dialog" aria-modal="true" aria-label={nm(p.name)} className="absolute inset-x-0 bottom-0 top-[60px] flex flex-col overflow-hidden rounded-t-[26px] bg-white lg:inset-auto lg:left-1/2 lg:top-1/2 lg:max-h-[86vh] lg:w-[560px] lg:-translate-x-1/2 lg:-translate-y-1/2 lg:rounded-[26px]">
         <div className="flex-1 overflow-y-auto">
-          <div className="relative h-[190px] flex-none bg-photo-bg" style={fondo(p.foto ?? mp.negocio.foto, 540)}>
-            <button type="button" aria-label={E2("Cerrar", "Close")} onClick={v.cerrar} className="absolute right-3.5 top-3.5 grid h-9 w-9 place-items-center rounded-xl bg-white/[.94]"><Icon name="close" size={15} strokeWidth={2.4} /></button>
+          {/* Sin foto no se deja un bloque gris: solo el botón de cerrar. */}
+          <div className={foto ? "relative h-[190px] flex-none bg-photo-bg" : "relative h-[50px] flex-none"} style={foto ? fondo(foto, 540) : undefined}>
+            <button type="button" aria-label={E2("Cerrar", "Close")} onClick={onClose} className={`absolute right-3.5 top-3.5 grid h-9 w-9 place-items-center rounded-xl ${foto ? "bg-white/[.94]" : "bg-ink/[.06]"}`}><Icon name="close" size={15} strokeWidth={2.4} /></button>
           </div>
           <div className="flex flex-col gap-4 px-5 pb-6 pt-[18px]">
             <div>
               <div className="font-display text-[22px] font-extrabold leading-[1.15] tracking-[-0.035em]">{nm(p.name)}</div>
-              <div className="mt-[9px] flex flex-wrap items-center gap-2.5"><span className="font-display text-[17px] font-extrabold leading-none tracking-[-0.02em]">{P.l}</span>{p.was != null && <PrecioAntes t={v.antes(p)} es={v.es} tachado />}{P.s && <span className="font-mono text-[10px] font-semibold tracking-[0.06em] text-ink/60">{P.s}</span>}</div>
-              {nm(p.desc) && <p className="mt-2.5 text-pretty text-[13px] leading-[1.6] text-ink/65">{nm(p.desc)}</p>}
+              <div className="mt-[9px] flex flex-wrap items-center gap-2.5">{precio}</div>
+              {descr && <p className="mt-2.5 text-pretty text-[13px] leading-[1.6] text-ink/65">{descr}</p>}
+              {tags && <Lleva tags={tags} contiene es={es} />}
             </div>
-            {puede ? grupos.map((g) => (
-              <div key={g.t}>
-                <div className="flex items-baseline justify-between"><div className="text-[14.5px] font-extrabold">{g.t}</div><div className={K}>{E2("ELIGE 1", "CHOOSE 1")}</div></div>
-                <div role="radiogroup" aria-label={g.t} className="mt-2 flex flex-col gap-2">
-                  {g.ops.map((o, i) => (
-                    <button key={o.l} type="button" role="radio" aria-checked={g.sel === i} onClick={() => g.set(i)} className={`flex items-center gap-3 rounded-[14px] px-3.5 py-3 text-left ${g.sel === i ? "border-[1.5px] border-ink" : "border border-ink/10"}`}>
-                      <span className={`box-border h-5 w-5 flex-none rounded-full ${g.sel === i ? "border-[6px] border-ink" : "border-[1.5px] border-ink/25"}`} />
-                      <span className="min-w-0 flex-1 text-[13.5px] font-bold">{o.l}</span>{o.s && <span className="text-[12.5px] font-semibold text-ink/60">{o.s}</span>}
+            {avisoCaja && <div role="alert" className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{avisoCaja}</div>}
+            {puede ? <>
+              <div>
+                <div className="flex items-baseline justify-between"><div className="text-[14.5px] font-extrabold">{tCuanto}</div><div className={K}>{E2("ELIGE 1", "CHOOSE 1")}</div></div>
+                <div role="radiogroup" aria-label={tCuanto} className="mt-2 flex flex-col gap-2">
+                  {QS.map((x) => (
+                    <button key={x} type="button" role="radio" aria-checked={q === x} onClick={() => setQ(x)} className={`flex items-center gap-3 rounded-[14px] px-3.5 py-3 text-left ${q === x ? "border-[1.5px] border-ink" : "border border-ink/10"}`}>
+                      <span className={`box-border h-5 w-5 flex-none rounded-full ${q === x ? "border-[6px] border-ink" : "border-[1.5px] border-ink/25"}`} />
+                      <span className="min-w-0 flex-1 text-[13.5px] font-bold">{peso ? `${x} lb` : String(x)}</span><span className="text-[12.5px] font-semibold text-ink/60">{`${money(unit * x)}${peso ? E2(" aprox.", " approx.") : ""}`}</span>
                     </button>))}
                 </div>
-              </div>)) : (
-              <Nota ic={p.edad ? "shield" : "store"} t={p.ago ? E2("Se acabó hoy. Vuelve mañana.", "Sold out today. Back tomorrow.") : p.edad && !p.alcohol ? E2("21+ con ID: se compra en la tienda. No se pide por la app.", "21+ with ID: bought in store. Not ordered in the app.") : !v.ord ? E2("Este mercado no toma pedidos en To’Latino: ve directo.", "This market does not take To’Latino orders: walk in.") : E2("Solo en la tienda: no se pide por la app.", "In store only: not ordered in the app.")} />)}
-            {puede && <div className="rounded-2xl bg-paper px-3.5 py-3 text-pretty text-[12.5px] font-medium leading-[1.55] text-ink/75">{pay}{v.otroMercado ? E2(" Tienes un pedido en otro mercado; si agregas aquí, se reemplaza.", " You have an order at another market; adding here replaces it.") : ""}</div>}
+              </div>
+              {grupos.map((g) => {
+                const cur = sel[g.id] ?? [], vivas = g.o.map((o, i) => [o, i] as const).filter(([o]) => !o.off), multi = g.max > 1 || !g.req;
+                return (
+                  <div key={g.id} role="group" aria-label={titulo(g)} className="grid">
+                    <OptionGroup title={titulo(g)} multi={multi} required={g.req} done={g.req && cur.length > 0} reqLabel={E2("OBLIGATORIO", "REQUIRED")} doneLabel={E2("LISTO", "DONE")}
+                      meta={g.req ? (g.max > 1 ? E2(`ELIGE HASTA ${g.max}`, `CHOOSE UP TO ${g.max}`) : E2("ELIGE 1", "CHOOSE 1")) : E2(`OPCIONAL · HASTA ${g.max}`, `OPTIONAL · UP TO ${g.max}`)}
+                      options={vivas.map(([o, i]) => ({ label: nm(o), price: masOpcion(o.cents, peso), selected: cur.includes(i), disabled: g.max > 1 && !cur.includes(i) && cur.length >= g.max }))}
+                      onToggle={(j: number) => elegir(g, vivas[j]![1])} />
+                  </div>);
+              })}
+              {p.nota && (
+                <div className="border-t border-ink/[.08] pt-[18px]">
+                  <div className="text-[15px] font-bold">{E2("Nota para el mostrador", "Note for the counter")}</div>
+                  <textarea value={nota} onChange={(e) => setNota(e.target.value)} rows={2} maxLength={NOTA_LINEA_MAX} aria-label={E2("Nota para el mostrador", "Note for the counter")} placeholder={E2("Ej.: sin hueso, en trozos chicos", "E.g. boneless, in small pieces")}
+                    className="mt-2.5 box-border w-full resize-none rounded-[14px] border border-ink/[.12] bg-white px-3.5 py-3 text-[13px] font-medium leading-[1.5] text-ink outline-none" />
+                  <div className="mt-1 flex items-start justify-between gap-3">
+                    <span role="status" className="text-[12px] font-semibold text-danger">{n && !n.ok ? nm(n.msg) : ""}</span>
+                    <span className="flex-none font-mono text-[9.5px] font-semibold text-ink/60">{nota.length} / {NOTA_LINEA_MAX}</span>
+                  </div>
+                </div>)}
+              <div className="rounded-2xl bg-paper px-3.5 py-3 text-pretty text-[12.5px] font-medium leading-[1.55] text-ink/75">{pay}{otro ? E2(" Tienes un pedido en otro mercado; si agregas aquí, se reemplaza.", " You have an order at another market; adding here replaces it.") : ""}</div>
+            </> : noPuede}
           </div>
         </div>
-        {v.avisoG && <div role="status" className="mx-4 mb-2 rounded-[13px] bg-ink px-3.5 py-[11px] text-[12.5px] font-bold text-white">{v.avisoG}</div>}
+        {aviso && <div role="status" className="mx-4 mb-2 rounded-[13px] bg-ink px-3.5 py-[11px] text-[12.5px] font-bold text-white">{aviso}</div>}
         {/* 9t · Con el corazón, la cifra va sin «aprox.» (ya dice ESTIMADO arriba): así «Agregar al pedido» cabe a 390. */}
         <div className="flex flex-none items-center gap-3 border-t border-ink/[.08] bg-white px-4 pb-[22px] pt-3 lg:pb-4">
-          <CorazonGuardar etiqueta={E2("Guardar producto", "Save product")} guardado={v.guardado(p.id)} onClick={() => v.guardar(p.id)} />
-          {puede && <div className="flex-none pl-1"><div className="font-mono text-[9px] font-semibold tracking-[0.12em] text-ink/60">{p.k === "peso" ? E2("ESTIMADO", "ESTIMATE") : "TOTAL"}</div><div className="mt-1 font-display text-[19px] font-extrabold leading-none tracking-[-0.02em]">{money(est)}</div></div>}
-          <div className="flex min-w-0 flex-1">{puede ? <Button block icon="bag" onClick={() => v.agregar(p, q, p.opc && p.opc.o.length ? oi : null)}>{E2("Agregar al pedido", "Add to order")}</Button> : <Button block icon="pin" onClick={v.llegar}>{E2("Cómo llegar", "Directions")}</Button>}</div>
+          {pieIzq}
+          {puede && <div className="flex-none pl-1"><div className="font-mono text-[9px] font-semibold tracking-[0.12em] text-ink/60">{peso ? E2("ESTIMADO", "ESTIMATE") : "TOTAL"}</div><div data-total-linea className="mt-1 font-display text-[19px] font-extrabold leading-none tracking-[-0.02em]">{money(total)}</div></div>}
+          <div className="flex min-w-0 flex-1">{puede ? <Button block icon="bag" disabled={faltan.length > 0 || (!!n && !n.ok)} onClick={ok}>{faltan.length === 1 ? `${E2("Elige: ", "Choose: ")}${nm(faltan[0]!.name).toLowerCase()}` : faltan.length ? E2(`Elige ${faltan.length} opciones`, `Choose ${faltan.length} options`) : cta}</Button> : pieNo}</div>
         </div>
       </div>
     </div>
+  );
+}
+
+export function MeHoja({ v }: { v: Me }) {
+  const { mp, E2, nm } = v;
+  const p = v.hoja ? mp.prods.find((x) => x.id === v.hoja) : undefined;
+  if (!p) return null;
+  const P = v.precio(p), puede = v.pod(p);
+  const corazon = (
+          <CorazonGuardar etiqueta={E2("Guardar producto", "Save product")} guardado={v.guardado(p.id)} onClick={() => v.guardar(p.id)} />
+  );
+  return (
+    <HojaMerc key={p.id} es={v.es} p={p} linea={null} puede={puede} foto={p.foto ?? mp.negocio.foto} descr={nm(p.desc)} tags={p.tags} onClose={v.cerrar} onOk={(x) => v.agregar(p, x)} cta={E2("Agregar al pedido", "Add to order")}
+      precio={<><span className="font-display text-[17px] font-extrabold leading-none tracking-[-0.02em]">{P.l}</span>{p.was != null && <PrecioAntes t={v.antes(p)} es={v.es} tachado />}{P.s && <span className="font-mono text-[10px] font-semibold tracking-[0.06em] text-ink/60">{P.s}</span>}</>}
+      noPuede={<Nota ic={p.edad ? "shield" : "store"} t={p.ago ? E2("Se acabó hoy. Vuelve mañana.", "Sold out today. Back tomorrow.") : p.edad && !p.alcohol ? E2("21+ con ID: se compra en la tienda. No se pide por la app.", "21+ with ID: bought in store. Not ordered in the app.") : !v.ord ? E2("Este mercado no toma pedidos en To’Latino: ve directo.", "This market does not take To’Latino orders: walk in.") : E2("Solo en la tienda: no se pide por la app.", "In store only: not ordered in the app.")} />}
+      otro={v.otroMercado} aviso={v.avisoG} pieIzq={corazon}
+      pieNo={<Button block icon="pin" onClick={v.llegar}>{E2("Cómo llegar", "Directions")}</Button>} />
   );
 }
 

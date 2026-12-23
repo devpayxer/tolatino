@@ -56,8 +56,8 @@ export const NOTAS = {
   clasico: [P("Carrocería firme y motor que arranca. Fotos de abajo y de adentro a pedido.", "Solid body and a running engine. Underside and interior photos on request."), P("Restaurado por etapas, con recibos disponibles.", "Restored in stages, with receipts available."), P("Papeles y título en regla. Se vende como está.", "Papers and title in order. Sold as is.")],
 };
 export const NOTA_PROYECTO = P("Proyecto: lo restauras tú. Carrocería y mecánica por revisar, a un precio que lo refleja.", "Project: you restore it. Body and mechanicals to be checked, priced accordingly.");
-export const NOTA_SALV = P("Título salvage: se vende para reparar. No se maneja en la calle hasta pasar la inspección de PA.", "Salvage title: sold to be repaired. It cannot be driven on the street until it passes PA inspection.");
-export const NOTA_RECO = P("Título reconstruido: ya pasó la inspección de PA. Pregunta por el informe de reparación.", "Rebuilt title: it passed PA inspection. Ask for the repair report.");
+export const NOTA_SALV = P("Título salvage: se vende para reparar. No se maneja en la calle hasta pasar la inspección del estado.", "Salvage title: sold to be repaired. It cannot be driven on the street until it passes state inspection.");
+export const NOTA_RECO = P("Título reconstruido: ya pasó la inspección del estado. Pregunta por el informe de reparación.", "Rebuilt title: it passed state inspection. Ask for the repair report.");
 export const NOTA_CERT = P("Certificado: pasó la inspección del programa, con garantía por escrito.", "Certified: passed the program inspection, with a written warranty.");
 
 /* ── Reseñas ── {n} el nombre del vehículo, {v} "el carro"/"la moto", {d} dueño, {s} servicio, {V} Mayúscula ── */

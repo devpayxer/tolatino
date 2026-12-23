@@ -16,7 +16,7 @@ export const MONO = "'JetBrains Mono',monospace";
 
 /* La etiqueta de la tarjeta (bqVals card): VAS = Signal, HOY / ESTA NOCHE = Eventos, QUEDAN = Pro, GRATIS = blanco. */
 export const TAG_COLOR: Record<TagEvt["k"], [string, string]> = {
-  vas: ["var(--tl-signal)", "var(--tl-signal-ink)"], hoy: ["var(--tl-mod-events)", "var(--tl-white)"],
+  vas: ["var(--tl-signal)", "var(--tl-signal-ink)"], hoy: ["var(--tl-mod-events)", "var(--tl-ink)"],
   quedan: ["var(--tl-pro)", "var(--tl-pro-ink)"], gratis: ["var(--tl-white)", "var(--tl-ink)"],
 };
 

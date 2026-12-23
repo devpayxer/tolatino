@@ -10,6 +10,7 @@ import { pasarela } from "./pagos/pasarela";
    entrega, los mensajes) o acepta la devolución. Estados: needs_response → under_review → won | lost | accepted. */
 type Bi = { es: string; en: string };
 import { usd as money } from "./dinero-comun";
+import type { ComoPago } from "./pago-local";
 export const MOTIVO: Record<string, Bi> = {
   fraudulent: { es: "Dice que no hizo la compra", en: "Says they did not make the purchase" },
   product_not_received: { es: "Dice que no recibió el pedido", en: "Says the order never arrived" },
@@ -156,13 +157,13 @@ export async function avisarCierreDisputa(d: { id: string; biz: string | null; o
 }
 
 /* La evidencia que ya tenemos del pedido (diseño «EVIDENCIA QUE TENEMOS»). */
-export type Evidencia = { lineas: string[]; resumen: string; producto: string; cliente: string; fecha: string; envio: string | null };
+export type Evidencia = { comprado?: string; /* P-2 · el día de la compra, si no es el del servicio (un encargo) */ lineas: string[]; resumen: string; producto: string; cliente: string; fecha: string; envio: string | null };
 /* Seguridad · S-02 (revisión de 0470, B1) · Quién lee los mensajes del chat de la evidencia: la persona del equipo que mira o responde la disputa
    (equipo); el sistema solo en el barrido (sin persona del equipo). */
 const quienDisp = (staffId: string | null | undefined): Acceso => (staffId ? { equipo: staffId } : { sistema: "disputas" });
 export async function evidenciaDe(disputa: string, staffId?: string | null): Promise<Evidencia | null> {
-  const o = (await qAcceso<{ op: string; num: string; mode: string; total: number; cliente: string; negocio: string; enviado: string; dir: string | null; tz: string; tarjeta: string | null; devuelto: number }>(quienDisp(staffId), 
-    `select /* pantalla */ o.id::text as op, o.number as num, case when o.kind = 'tickets' then 'tickets_evt' else o.mode end as mode, o.total_cents as total, b.name as negocio,
+  const o = (await qAcceso<{ op: string; num: string; mode: string; total: number; cliente: string; negocio: string; enviado: string; dir: string | null; tz: string; tarjeta: string | null; devuelto: number; con: string | null; para: string | null; cita: boolean; app: number }>(quienDisp(staffId), 
+    `select /* pantalla */ o.kind = 'appointment' as cita, coalesce((select sum(q.amount_cents) from payments q where q.operation_id = o.id and q.status in ('captured', 'partially_refunded', 'refunded')), 0)::int as app, (select e.fecha::text || ' ' || to_char(o.scheduled_at at time zone c.timezone, 'HH24:MI') from operation_encargos e where e.operation_id = o.id) as para, o.details->>'recogido_con' as con, o.id::text as op, o.number as num, case when o.kind = 'tickets' then 'tickets_evt' else o.mode end as mode, o.total_cents as total, b.name as negocio,
             coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || coalesce(u.last_name, '')), ''), 'Cliente') as cliente,
             to_char(coalesce(o.sent_at, o.confirmed_at) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as enviado, c.timezone as tz,
             case when o.mode = 'delivery' then concat_ws(', ', o.details #>> '{to,street}', o.details #>> '{to,zip}') end as dir,
@@ -174,11 +175,11 @@ export async function evidenciaDe(disputa: string, staffId?: string | null): Pro
   // 9n · La prueba de la entrega (foto privada o el código del cliente), con su hora: va en la constancia.
   const PE = (await db().query<{ kind: string; at: string }>(`select kind, to_char(at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at from delivery_proofs where operation_id = (select operation_id from disputes where id = $1::bigint) order by at`, [disputa]).catch(() => ({ rows: [] as { kind: string; at: string }[] }))).rows;
   const [L, E, M] = await Promise.all([
-    db().query<{ q: number; n: string }>(`select qty as q, coalesce(name ->> 'es', name::text, '') as n from operation_lines where operation_id = $1::bigint order by id`, [o.op]).catch(() => ({ rows: [] as { q: number; n: string }[] })),
+    db().query<{ q: number; n: string }>(`select qty as q, coalesce(linea_nombre(item_id, name, operation_id) ->> 'es', name::text, '') as n from operation_lines where operation_id = $1::bigint order by id`, [o.op]).catch(() => ({ rows: [] as { q: number; n: string }[] })),
     db().query<{ kind: string; at: string }>(`select kind, to_char(at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at from operation_events where operation_id = $1::bigint order by id`, [o.op]).catch(() => ({ rows: [] as { kind: string; at: string }[] })),
     qAcceso<{ n: number }>(quienDisp(staffId), `select count(*)::int as n from chat_messages m join chat_threads t on t.id = m.thread_id where t.operation_id = $1::bigint`, [o.op]).catch(() => ({ rows: [{ n: 0 }] })),
   ]);
-  const EV: Record<string, string> = { sent: "El cliente hizo el pedido", accepted: "El negocio lo aceptó", ready: "Listo para recoger", on_the_way: "Salió en camino", driver_picked: "El repartidor lo recogió",
+  const EV: Record<string, string> = { sent: "El cliente hizo el pedido", accepted: "El negocio lo aceptó", preparing: "Empezó la preparación", ready: "Listo para recoger", on_the_way: "Salió en camino", driver_picked: "El repartidor lo recogió",
     driver_arrived: "El repartidor llegó", delivered: "Entregado", picked_up: "El cliente lo recogió", cancelled: "Cancelado", declined: "Rechazado" };
   // 6e · Boletos (DP-121): la evidencia sale del boleto: para qué evento y fecha, cada boleto con su estado y si entró por la puerta (la hora
   // y la puerta del escaneo llegan con 6g; hoy, «usado»), transferencias y lo ya devuelto. Nunca el teléfono de nadie.
@@ -200,21 +201,47 @@ export async function evidenciaDe(disputa: string, staffId?: string | null): Pro
     return { lineas: lineasB, resumen: lineasB.join("\n"), producto: `Boletos ${o.num}${ev ? ` · ${ev.t}` : ""}`, cliente: o.cliente, fecha: (ev?.dia ?? o.enviado.slice(0, 10)), envio: null };
   }
   const lineas = [
-    `Pedido #${o.num} en ${o.negocio} · ${money(o.total)}${o.tarjeta ? ` · ${o.tarjeta}` : ""}`,
+    // 22 dic (D4) · El total de una cita incluye lo que se paga en persona: se dice aparte lo que pasó por la tarjeta.
+    o.cita ? `Cita #${o.num} en ${o.negocio} · total ${money(o.total)} · en la tarjeta ${money(o.app)}${o.tarjeta ? ` · ${o.tarjeta}` : ""}` : `Pedido #${o.num} en ${o.negocio} · ${money(o.total)}${o.tarjeta ? ` · ${o.tarjeta}` : ""}`,
     ...(L.rows.length ? [`Lo que pidió: ${L.rows.map((x) => `${x.q} × ${x.n}`).join(", ")}`] : []),
     `Hecho por ${o.cliente} desde su cuenta (teléfono verificado) el ${hora(o.enviado)}`,
+    // P-2 · Un encargo se cobra al aceptar y se entrega otro día: la fecha prometida, que la persona eligió antes de pagar.
+    ...(o.para ? [`Encargo con fecha prometida: ${(await import("./encargos-comun")).momentoTexto(o.para).es} (la eligió el cliente antes de pagar)`] : []),
     ...E.rows.filter((x) => EV[x.kind]).map((x) => `${EV[x.kind]} · ${hora(x.at)}`),
+    // P-1 · Pagado en línea y recogido en la tienda: cómo se comprobó quién lo recogió.
+    ...(o.con === "codigo" ? ["Prueba de entrega: el cliente dio en la tienda el código de 4 cifras de su cuenta"] : o.con === "identificacion" ? ["Prueba de entrega: la tienda revisó la identificación de quien lo recogió"] : []),
     ...(o.dir ? [`Entrega en ${o.dir}`] : []),
     ...PE.map((p) => `${p.kind === "foto" ? "Prueba de entrega: foto tomada por el repartidor en la entrega (adjunta)" : p.kind === "codigo" ? "Prueba de entrega: el cliente le dio su código de 4 cifras al repartidor" : "Entrega marcada por el negocio"} · ${hora(p.at)}`),
     ...(M.rows[0]?.n ? [`${M.rows[0].n} mensajes entre el cliente y el negocio`] : []),
     ...(o.devuelto ? [`Ya se devolvió ${money(o.devuelto)}`] : []),
   ];
-  return { lineas, resumen: lineas.join("\n"), producto: L.rows.map((x) => `${x.q} x ${x.n}`).join(", ") || `Pedido #${o.num}`, cliente: o.cliente, fecha: o.enviado.slice(0, 10), envio: o.dir };
+  return { lineas, resumen: lineas.join("\n"), producto: L.rows.map((x) => `${x.q} x ${x.n}`).join(", ") || `Pedido #${o.num}`, cliente: o.cliente, fecha: o.para?.slice(0, 10) ?? o.enviado.slice(0, 10), comprado: o.enviado.slice(0, 10), envio: o.dir };
 }
 
 /* 9k · Los archivos de la evidencia (L357, L393): el recibo en PDF, la conversación con el cliente (sin teléfonos) y la constancia de entrega (la línea
    de tiempo y la dirección). La foto de la entrega se suma cuando el Repartidor la tome (no existe todavía: LAUNCH). Cada archivo queda en
    dispute_evidence (sha256, bytes) y, si el almacén está, en el privado (privado/disputas/…; nunca por /medios). Idempotente por su sha256. */
+/* 22 dic (D4) · Las líneas del recibo de una cita: lo reservado (si el estimado no lo reemplazó), cada línea aprobada en lo final y sin su impuesto, y el descuento del
+   diagnóstico o la visita. Subtotal = total − impuesto, siempre; si algo no se explica con las líneas (el precio final de un «desde»), va dicho como ajuste. */
+async function reciboCita(op: string, L: { q: number; n: string; t: number }[], staffId: string | null | undefined): Promise<{ lineas: string[]; sub: number; pie: string[] } | null> {
+  const o = (await qAcceso<{ total: number; tax: number; base: number | null; credit: number; cierra: boolean; app: number; falta: number | null; como: ComoPago | null; dep: number }>(quienDisp(staffId),
+    `select o.total_cents as total, o.tax_cents as tax, e.base_cents as base, coalesce(e.credit_cents, 0) as credit, o.status = 'done' and o.status_detail = 'done' as cierra, cita_en_persona(o.id) as falta, o.local_paid as como,
+            case when o.details->>'rubro' in ('auto', 'hogar') then cita_deposito(o.id) else 0 end as dep,
+            coalesce((select sum(p.amount_cents) from payments p where p.operation_id = o.id and p.status in ('captured', 'partially_refunded', 'refunded')), 0)::int as app
+       from operations o left join lateral (select x.base_cents, x.credit_cents from estimates x where x.operation_id = o.id and x.status <> 'superseded' order by x.version desc limit 1) e on true
+      where o.id = $1::bigint and o.kind = 'appointment'`, [op])).rows[0];
+  if (!o) return null;
+  const E = o.cierra ? (await db().query<{ n: string; t: number; extra: boolean }>(
+    `select l.title->>'es' as n, l.is_extra as extra, (coalesce(l.final_cents, l.line_total_cents) - case when l.line_total_cents > 0 then round(l.tax_cents::numeric * coalesce(l.final_cents, l.line_total_cents) / l.line_total_cents) else 0 end)::int as t
+       from estimate_lines l where l.operation_id = $1::bigint and l.decision = 'ok' and (l.is_extra or l.estimate_id = (select x.id from estimates x where x.operation_id = $1::bigint and x.status <> 'superseded' order by x.version desc limit 1)) order by l.is_extra, l.sort, l.id`, [op])).rows : [];
+  const reemplaza = o.cierra && o.base === 0, F: [string, number][] = [...(reemplaza ? [] : L.map((x): [string, number] => [`${x.q} x ${x.n}`, x.t])), ...E.map((x): [string, number] => [`1 x ${x.n} (${x.extra ? "approved extra / extra aprobado" : "approved / aprobado"})`, x.t])];
+  if (o.credit && E.some((x) => !x.extra)) F.push(["Visit or diagnosis credited / Se descuenta la visita o el diagnóstico", -o.credit]);
+  const sub = o.total - o.tax, dif = sub - F.reduce((n, [, t]) => n + t, 0);
+  if (dif && !L.length && !reemplaza) F.unshift(["Booked service / Servicio reservado", dif]);
+  else if (dif) F.push([dif > 0 && o.cierra && o.dep === o.total ? "Deposit kept by the business / Depósito que se queda el negocio" : "Adjustment to the final price / Ajuste al precio final", dif]);
+  const m = (n: number) => (n < 0 ? `-${money(-n)}` : money(n));
+  return { lineas: F.map(([n, t]) => `${n}  ${m(t)}`), sub, pie: [`Card payments in the app / Tarjeta en la app: ${money(o.app)}`, ...(o.falta ? [`${!o.como ? "Payable to the business in person / Se le paga al negocio en persona" : o.como === "unpaid" ? "Not paid yet, according to the business / Sin pagar todavía, según el negocio" : "Paid to the business in person, according to the business / Pagado al negocio en persona, según el negocio"}: ${money(o.falta)}`] : [])] };
+}
 type Archivo = { kind: "recibo" | "conversacion" | "entrega" | "foto_entrega"; cuerpo: Buffer; nombre: string; mime?: "application/pdf" | "image/jpeg" };
 const TEL = /\+?1?\s*\(?\d{3}\)?[\s.-]*\d{3}[\s.-]*\d{4}/g;
 export async function archivosEvidencia(disputa: string, staffId?: string | null): Promise<Archivo[]> {
@@ -226,17 +253,19 @@ export async function archivosEvidencia(disputa: string, staffId?: string | null
             b.name as negocio, b.address as dir
        from disputes d join operations o on o.id = d.operation_id join businesses b on b.id = o.business_id where d.id = $1::bigint`, [disputa])).rows[0];
   if (!o) return [];
-  const L = (await db().query<{ q: number; n: string; t: number }>(`select qty as q, coalesce(name ->> 'es', name::text, '') as n, line_total_cents as t from operation_lines where operation_id = $1::bigint order by id`, [o.op]).catch(() => ({ rows: [] as { q: number; n: string; t: number }[] }))).rows;
+  const L = (await db().query<{ q: number; n: string; t: number }>(`select qty as q, coalesce(linea_nombre(item_id, name, operation_id) ->> 'es', name::text, '') as n, line_total_cents as t from operation_lines where operation_id = $1::bigint order by id`, [o.op]).catch(() => ({ rows: [] as { q: number; n: string; t: number }[] }))).rows;
+  // 22 dic (D4) · Una cita cobra lo reservado, lo aprobado del estimado y de «algo más», menos el descuento: el recibo lleva esas líneas y cuadra con su total final.
+  const cita = await reciboCita(o.op, L, staffId);
   const M = (await qAcceso<{ quien: string; t: string; at: string }>(quienDisp(staffId), 
     `select case when m.sender = 'user' then 'Cliente' when m.compa then 'Asistente del negocio' else 'Negocio' end as quien, coalesce(m.body, '') as t,
             to_char(m.created_at at time zone 'UTC', 'YYYY-MM-DD HH24:MI "UTC"') as at
        from chat_messages m join chat_threads t on t.id = m.thread_id where t.operation_id = $1::bigint and m.hidden_at is null order by m.id limit 400`, [o.op]).catch(() => ({ rows: [] as { quien: string; t: string; at: string }[] }))).rows;
   const usd = money;
   const recibo = pdfTexto(`Receipt / Recibo · ${o.negocio} · #${o.num}`, [
-    `Customer / Cliente: ${e.cliente}`, `Date / Fecha: ${e.fecha}`, "",
-    ...(L.length ? L.map((x) => `${x.q} x ${x.n}  ${usd(x.t)}`) : [e.producto]), "",
-    `Subtotal: ${usd(o.sub)}`, ...(o.tax ? [`Tax / Impuesto: ${usd(o.tax)}`] : []), ...(o.env ? [`Delivery / Envío: ${usd(o.env)}`] : []), ...(o.tip ? [`Tip / Propina: ${usd(o.tip)}`] : []),
-    `Total: ${usd(o.total)}`, "", `${o.negocio}${o.dir ? ` · ${o.dir}` : ""}`, "Paid through To'Latino (card processed by Stripe).",
+    `Customer / Cliente: ${e.cliente}`, `Date / Fecha: ${e.comprado ?? e.fecha}`, "",
+    ...(cita ? cita.lineas : L.length ? L.map((x) => `${x.q} x ${x.n}  ${usd(x.t)}`) : [e.producto]), "",
+    `Subtotal: ${usd(cita ? cita.sub : o.sub)}`, ...(o.tax ? [`Tax / Impuesto: ${usd(o.tax)}`] : []), ...(o.env ? [`Delivery / Envío: ${usd(o.env)}`] : []), ...(o.tip ? [`Tip / Propina: ${usd(o.tip)}`] : []),
+    `Total: ${usd(o.total)}`, ...(cita ? cita.pie : []), "", `${o.negocio}${o.dir ? ` · ${o.dir}` : ""}`, cita ? "Card payments processed by Stripe through To'Latino." : "Paid through To'Latino (card processed by Stripe).",
   ]);
   const conversacion = pdfTexto(`Customer communication / Conversación · #${o.num}`, M.length ? M.map((m) => `[${m.at}] ${m.quien}: ${m.t.replace(TEL, "[teléfono]")}`)
     : ["No messages between the customer and the business for this order. / Sin mensajes entre el cliente y el negocio en este pedido."]);

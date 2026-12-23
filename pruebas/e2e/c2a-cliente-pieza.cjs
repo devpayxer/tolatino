@@ -38,8 +38,8 @@ const VIN = '1HGCM82633A004352';
   const cfg0 = COL(`select coalesce(jsonb_agg(jsonb_build_object('key', key, 'value', value)), '[]') from platform_config where key in ('sol_pz', 'sol_pz_h', 'sol_pz_vale_h', 'sol_pq_n', 'sol_pq_abiertas', 'sol_pq_dia', 'sol_pq_max_neg')`);
   // Su servicio de piezas de la ficha (la semilla no trae servicios con subcategoría): se retira al terminar; su nombre propio se afirma en la hoja.
   const svcN = 'Prueba C-2a piezas la ficha';
-  const svc = sql(`insert into items (business_id, module, name, price_cents, svc_kind, subcategory_id, sell, status) values ('${FICHA}', 'svc', '{"es":"${svcN}","en":"C-2a parts test (listing)"}'::jsonb, 0, 'cotiza', 'NEG-AUTO-37', true, 'live') returning id`).split('\n')[0];
-  const nuevo = sql(`insert into items (business_id, module, name, price_cents, svc_kind, subcategory_id, sell, status) values ('${P1}', 'svc', '{"es":"Prueba de piezas C-2a","en":"C-2a parts test"}'::jsonb, 0, 'cotiza', 'NEG-AUTO-37', true, 'live') returning id`).split('\n')[0];
+  const svc = sql(`insert into items (business_id, module, name, price_cents, svc_kind, subcategory_id, sell, status) values ('${FICHA}', 'svc', '{"es":"${svcN}","en":"C-2a parts test (listing)"}'::jsonb, 5000, 'cotiza', 'NEG-AUTO-37', true, 'live') returning id`).split('\n')[0];
+  const nuevo = sql(`insert into items (business_id, module, name, price_cents, svc_kind, subcategory_id, sell, status) values ('${P1}', 'svc', '{"es":"Prueba de piezas C-2a","en":"C-2a parts test"}'::jsonb, 5000, 'cotiza', 'NEG-AUTO-37', true, 'live') returning id`).split('\n')[0];
   for (const b of [FICHA, P1]) sql(`update businesses set status = 'active', city_id = 'hzl', modules_off = coalesce(modules_off, '{}'::jsonb) - 'cot' where id = '${b}'`);
   sql(`update businesses set category_attrs = jsonb_set(jsonb_set(coalesce(category_attrs, '{}'::jsonb), '{veh}', '["c","s"]'::jsonb), '{mk}', '["honda","toyota"]'::jsonb) where id = '${P1}';
        insert into business_stats_cache (business_id, plan) values ('${P1}', 'pro') on conflict (business_id) do update set plan = 'pro';
@@ -71,12 +71,12 @@ const VIN = '1HGCM82633A004352';
   const DB = { db: () => ({ query: q, connect: async () => ({ query: q, release() {} }) }), tx, txAuditada: (al, f) => tx(async (c) => { const r = await f(c); if (r.ok && al) await al(c, r); return r; }) };
   const CFG = { cfgSql: (k) => `cfg_int('${k}')`, valor: async (k) => Number((await q(`select cfg_int($1) as v`, [k])).rows[0].v), valores: async (...ks) => { const o = {}; for (const k of ks) o[k] = Number((await q(`select cfg_int($1) as v`, [k])).rows[0].v); return o; } };
   const AV = { avisarNegocio: async () => {}, avisar: async () => {} };
-  const S = cargar('apps/web/lib/solicitudes.ts', {
+  const S = cargar('apps/web/lib/solicitudes.ts', { './directorio': { slugCat: (x) => x.toLowerCase() }, './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': DB }), './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './estado-cliente': cargar('apps/web/lib/estado-cliente.ts'),
     './config': CFG, './db': DB, './modulo-pausa': cargar('apps/web/lib/modulo-pausa.ts'), './plazo-txt': cargar('apps/web/lib/plazo-txt.ts'),
-    './vista-equipo': { soloLectura: () => false }, './catalogo-sub': cargar('apps/web/lib/catalogo-sub.ts', { './db': DB, './catalogo-sub-comun': cargar('apps/web/lib/catalogo-sub-comun.ts') }),
+    './vista-equipo': { soloLectura: () => false }, './catalogo-sub': cargar('apps/web/lib/catalogo-sub.ts', { './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './attrs-plantilla': cargar('apps/web/lib/attrs-plantilla.ts'), './db': DB, './catalogo-auto-comun': cargar('apps/web/lib/catalogo-auto-comun.ts') }),
     './oficios-texto': cargar('apps/web/lib/oficios-texto.ts'), './solicitudes-comun': cargar('apps/web/lib/solicitudes-comun.ts'),
     './fotos-privadas': cargar('apps/web/lib/fotos-privadas.ts', { './db': {}, './medios': {}, './fotos-variantes': {} }),
-    './lugar-auto': { lugarCita: async () => null, lugarDe: async () => ({ ok: false, msg: { es: '-', en: '-' } }), lugarMio: async () => null, entradaLugar: () => null },
+    './lugar-auto': { lugarCita: async () => null, lugarDe: async () => ({ ok: false, msg: { es: '-', en: '-' } }), lugarMio: async () => null, entradaLugar: () => null, direccionCita: async () => null, millasCasa: () => 'null::float8' },
     './punto': { ZONA_GRADOS: 0.005 }, './avisos': AV,
   });
   const png = path.join(os.tmpdir(), `c2a-pieza-${process.pid}.png`);

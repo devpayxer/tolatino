@@ -33,7 +33,7 @@ export async function cotizacionCerrar(numero: string, motivo: string, nota: str
     const q = (await c.query<{ id: string; st: string; ciudad: string; uid: string; mode: string; negocios: string[] }>(
       `select r.id::text, r.status as st, r.city_id as ciudad, r.user_id::text as uid, r.mode,
               array(select t.business_id from request_targets t where t.request_id = r.id order by t.sort, t.id) as negocios
-         from service_requests r where r.number = $1 and r.mode in ('pq', 'pz') for update of r`, [numero])).rows[0];
+         from service_requests r where r.number = $1 and r.mode in ('pq', 'pz', 'tr') for update of r`, [numero])).rows[0];
     if (!q || (s.cities.length > 0 && !s.cities.includes(q.ciudad))) return { error: E2("Esa solicitud ya no está.", "That request is no longer there.") };
     if (await esSuPersona(c, s.id, q.uid)) return { error: E2("Esta solicitud es tuya (de tu cuenta o de una que se juntó con la tuya): lo decide otra persona del equipo.", "This request is yours (from your account or one merged with yours): another team member decides it.") };
     if (await esSuNegocio(c, s.id, ...q.negocios)) return { error: E2("Esta solicitud va a un negocio tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): lo decide otra persona del equipo.", "This request goes to a business of yours (you’re its owner or on its team, or an account merged with yours is): another team member decides it.") };

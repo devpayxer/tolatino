@@ -1,5 +1,7 @@
 import "server-only";
+import { marcarDerivados } from "./tipo-cambio";
 import type { PoolClient } from "pg";
+import { asegurarTarifa } from "./tarifa";
 
 /* 9n-8 · Cambios sensibles de un NEGOCIO (sensitive_changes mergeBiz · changeCategory · transferOwner, 0019): los pide una persona del
    equipo desde el 360° o desde «Posibles duplicados» y los aplica OTRA en Colas › Cambios sensibles (acciones-colas.ts decidirCambio). Aquí
@@ -71,6 +73,8 @@ export async function aplicarCategoria(c: PoolClient, x: { id: string; a: string
   await c.query(`update businesses set category_id = $2, subcategory_ids = '{}',
                    filter_values = array(select v from unnest(filter_values) v where v in (select f.key from filter_options f where f.active and (f.category_id = $2 or f.category_id is null))),
                    updated_at = now() where id = $1`, [x.id, x.a]);
+  await asegurarTarifa(c, x.id); // si pasa a Auto u Hogar: su tarifa por hora, la de fábrica (si ya la tuvo, la suya)
+  await marcarDerivados(c, x.id); // si ya tuvo la herramienta de esa categoría, el barrido rehace su tarjeta y sus filtros
   const avisos: Aviso[] = b.owner ? [{ uid: b.owner, tpl: "biz_categoria_cambio", vars: { negocio: b.name, categoria: cat.es, categoria_en: cat.en }, href: `/panel/${x.id}`, ref: ["business", x.id] }] : [];
   return { ok: true, avisos, antes: { categoria: cat.antes }, despues: { categoria: cat.es, subcategorias: "las elige el dueño" } };
 }

@@ -8,6 +8,47 @@ export const usd = (c: number): string => {
   return `${r < 0 ? "-" : ""}$${(a / 100).toLocaleString("en-US", { minimumFractionDigits: a % 100 ? 2 : 0, maximumFractionDigits: 2 })}`;
 };
 
+/* C-b1 (22 dic, 0572) · El impuesto en ENTEROS con una tasa de hasta tres decimales (8.875 %): la misma cuenta que round(centavos × tasa / 100) de la base, sin
+   coma flotante. No dice dónde se redondea: eso lo decide quien llama, como hoy.
+   · tasaEnMilesimas: 8.875 → 8875. Sin tasa (null, undefined), un texto vacío, negativa, de más de 100 o con más de tres decimales → null.
+   · impuestoExacto: el impuesto de una línea SIN redondear, en cienmilésimas de centavo (se suman y se redondean una vez: comida, por grupo).
+   · redondearImpuesto: de ahí a centavos (la mitad sube).
+   · impuestoDeLinea: las dos juntas (mercado, apartados y encargos redondean por línea).
+   · impuestoDeGrupo: varias líneas que se redondean juntas (comida: lo que no es alcohol, y el alcohol). Una sola sin tasa → null.
+   Sin tasa el resultado es null, NUNCA 0: quien llama lo rechaza con su mensaje. Guardián impuestoPorClase. */
+export const tasaEnMilesimas = (pct: number | string | null | undefined): number | null => {
+  if (pct === null || pct === undefined || (typeof pct === "string" && !pct.trim())) return null;
+  const x = Number(pct) * 1000, m = Math.round(x);
+  return Number.isFinite(x) && Math.abs(x - m) < 1e-6 && m >= 0 && m <= 100_000 ? m : null;
+};
+export const impuestoExacto = (centavos: number, pct: number | string | null | undefined): number | null => {
+  const m = tasaEnMilesimas(pct);
+  return m === null || !Number.isSafeInteger(centavos) || centavos < 0 || !Number.isSafeInteger(centavos * m) ? null : centavos * m;
+};
+export const redondearImpuesto = (exacto: number): number => { const resto = exacto % 100_000; return (exacto - resto) / 100_000 + (resto >= 50_000 ? 1 : 0); };
+export const impuestoDeLinea = (centavos: number, pct: number | string | null | undefined): number | null => {
+  const e = impuestoExacto(centavos, pct);
+  return e === null ? null : redondearImpuesto(e);
+};
+export const impuestoDeGrupo = (L: readonly { c: number; pct: number | string | null | undefined }[]): number | null => {
+  let suma = 0;
+  for (const x of L) { const e = impuestoExacto(x.c, x.pct); if (e === null) return null; suma += e; }
+  return redondearImpuesto(suma);
+};
+/* Regla 12 · Lo que se le dice al cliente cuando un artículo no tiene tasa (a la app le falta saber qué impuesto le toca en ese lugar): se ve, y no se pide. La
+   misma frase en comida, mercado, sustituto, apartado (en línea y en la caja) y encargo. */
+export const sinTasa = (n: { es: string; en?: string }): { es: string; en: string } => ({
+  es: `«${n.es}» todavía no se puede pedir en la app. Quítalo para seguir; en el negocio te dicen cómo comprarlo.`,
+  en: `“${n.en || n.es}” cannot be ordered in the app yet. Remove it to continue; the business can tell you how to buy it.` });
+/* Con un cupón, el impuesto va sobre lo que queda: el de lo que el cupón rebaja (nunca el alcohol), en la proporción que deja el descuento. La usan el servidor
+   (lib/pedir.ts) y la pantalla de pago (Pagar.tsx). */
+export const impuestoConDescuento = (impuesto: number, sub: number, desc: number): number => (sub > 0 && desc > 0 ? Math.round((impuesto * (sub - desc)) / sub) : impuesto);
+/* Lo que el equipo escribe como tasa: «8.875» → 8875 milésimas; «0» → 0. Estricto como centesimasDeTexto: «-5», «5 %», «8.8755», «1e1», «8,5» o vacío → null. */
+export const milesimasDeTexto = (t: unknown): number | null => {
+  const m = typeof t === "string" ? /^(\d{1,3})(?:\.(\d{1,3}))?$/.exec(t.trim()) : null;
+  return m ? Number(m[1]) * 1000 + Number((m[2] ?? "").padEnd(3, "0") || "0") : null;
+};
+
 /* BJ (0317) · «Cobrar ahora» sin pérdida, lo que comparten Configuración (config.ts) y Tarifas (reparto-tarifas.ts): el «no» de la base (los triggers
    delivery_rates_sin_perdida, delivery_rate_voids_sin_perdida y platform_config_cobrar_ahora) lleva hint = 'cobrar_ahora_sin_perdida'; pctBp dice
    «3.5 %» desde centésimas de punto. Guardián cobrarAhoraSinPerdida. */

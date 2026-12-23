@@ -64,11 +64,11 @@ export function dispoFiesta(c: CalFiesta, fe: TuFecha | null, es: boolean, cap?:
 }
 
 /* Precio y rótulo de un servicio de fiesta (priceFor / metaOf). */
-export type SvcFiesta = { id: string; sec: string | null; name: Bi; desc: Bi; cents: number; k: string; h: number | null; cap: number | null; mont: boolean; inc: Bi[]; u: Bi | null; per: number | null; min: number | null; foto: string | null };
+export type SvcFiesta = { id: string; sec: string | null; name: Bi; desc: Bi; cents: number; gratis?: boolean; k: string; h: number | null; cap: number | null; mont: boolean; inc: Bi[]; u: Bi | null; per: number | null; min: number | null; foto: string | null };
 import { usd as m$ } from "./dinero-comun";
 export function precioFiesta(s: SvcFiesta, es: boolean): { l: string; s: string } {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
-  if (s.k === "visita") return { l: E2("Gratis", "Free"), s: "" };
+  if (s.k === "visita" || s.gratis) return { l: E2("Gratis", "Free"), s: "" };
   if (s.k === "hora") return { l: `${m$(s.cents)}${E2("/hora", "/hr")}`, s: s.min ? `${E2("MÍNIMO ", "MIN ")}${s.min} H` : "" };
   if (s.k === "unid") return { l: `${m$(s.cents)}${E2(" por ", " per ")}${s.u ? (es ? s.u.es : s.u.en || s.u.es) : E2("unidad", "unit")}`, s: s.min ? `${E2("MÍNIMO ", "MIN ")}${s.min}` : "" };
   if (s.k === "cotiza") return { l: `${E2("Desde ", "From ")}${m$(s.cents)}`, s: E2("TOTAL POR ESCRITO", "WRITTEN TOTAL") };

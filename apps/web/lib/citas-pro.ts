@@ -1,11 +1,13 @@
 import "server-only";
 import { cifrar } from "./cifrado";
+import { textoParteFuera } from "./partes-vivas";
 import { fecha, huecos } from "./citas";
 import { DIAS_S, filtroHoy, prepararSP } from "./citas-salud";
 import { db } from "./db";
 import { ponerAcceso } from "./acceso-db";
 import { precioPro } from "./pro-comun";
 import { herramientaSP } from "./salud-pro";
+import { precioCambio } from "./total-servicio";
 
 /* La consulta con un profesional (Fase 4 · 4l-1 · neg-pro-flow.js APP-NEG-PRO-BOOKING: 1 Tu trámite (quién puede por ley,
    cómo quieres la consulta, tu situación, nota) → 2 Día y hora → 3 Revisa y envía). Mismo motor que Doctores (agenda de quien
@@ -15,14 +17,14 @@ type Bi = { es: string; en: string };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/, ID = /^\d{1,18}$/;
 export const SITUACION = ["primera", "caso", "carta", "fecha"] as const;
 export const MODOS = ["oficina", "video", "telefono"] as const;
-export type CitaProIn = { svc: string; con: string; i: number; m: number; modo: string; sit?: string | null; nota?: string; sms?: boolean; clave: string };
-type Res = { ok: true; numero: string; st: "pend" | "ok" } | { ok: false; msg: Bi; hora?: true };
-const no = (es: string, en: string, extra?: { hora?: true }): Res => ({ ok: false, msg: { es, en }, ...extra });
+export type CitaProIn = { vistoGratis?: boolean; svc: string; con: string; i: number; m: number; modo: string; sit?: string | null; nota?: string; sms?: boolean; clave: string };
+type Res = { ok: true; numero: string; st: "pend" | "ok" } | { ok: false; msg: Bi; precio?: true; hora?: true };
+const no = (es: string, en: string, extra?: { hora?: true; precio?: true }): Res => ({ ok: false, msg: { es, en }, ...extra });
 
 async function attrs(negocio: string, svc: string) {
-  return (await db().query<{ rem: boolean; gov: number; mes: boolean; hrs: string | null; unit: string | null; cred: boolean }>(
+  return (await db().query<{ rem: boolean; gov: number; mes: boolean; hrs: string | null; unit: string | null; cred: boolean; u: Bi | null }>(
     `select coalesce((svc_attrs->>'rem')::boolean, false) as rem, coalesce((svc_attrs->>'gov')::int, 0) as gov, coalesce((svc_attrs->>'mes')::boolean, false) as mes,
-            svc_attrs->>'hrs' as hrs, svc_attrs->>'unit' as unit, coalesce((svc_attrs->>'cred')::boolean, false) as cred
+            svc_attrs->>'hrs' as hrs, svc_attrs->>'unit' as unit, svc_attrs->'u' as u, coalesce((svc_attrs->>'cred')::boolean, false) as cred
        from items where id = $1::bigint and business_id = $2`, [svc, negocio])).rows[0] ?? null;
 }
 
@@ -49,6 +51,8 @@ export async function enviarCitaPro(userId: string, negocio: string, f: CitaProI
     const P = await prepararSP(c, negocio, f.svc, f.con, "NEG-PRO");
     if (!P || !P.cand.length) { await c.query("rollback"); return no("Ese servicio no se pide en línea.", "That service is not booked online."); }
     const { x, s } = P;
+    const cambio = precioCambio(f.vistoGratis, s);
+    if (cambio) { await c.query("rollback"); return no(cambio.es, cambio.en, { precio: true }); }
     if (!x.mods.includes("citas") || x.off.citas || x.off.svc) { await c.query("rollback"); return no(`${x.name} no toma consultas en línea por ahora: llama a la oficina.`, `${x.name} is not taking online consultations right now: call the office.`); }
     if (x.plan !== "pro") {
       const r = (await c.query<{ cap: number; usados: number }>(`select cfg_int('free_ops_cap') as cap, (select count(*)::int from operations where business_id = $1 and kind <> 'table' and free_quota_month = $2) as usados`, [x.id, x.mes])).rows[0];
@@ -60,13 +64,13 @@ export async function enviarCitaPro(userId: string, negocio: string, f: CitaProI
     if (!h?.free || !h.who) { await c.query("rollback"); return no("Esa hora ya no está libre. Elige otra.", "That time is no longer open. Pick another.", { hora: true }); }
     const pend = (await c.query<{ n: number }>(`select count(*)::int as n from operations where user_id = $1 and kind = 'appointment' and status = 'pending'`, [userId])).rows[0]?.n ?? 0;
     if (pend >= 3) { await c.query("rollback"); return no("Tienes 3 solicitudes esperando respuesta. Espera a que te contesten.", "You have 3 requests waiting for a reply. Wait for an answer."); }
-    const pr = { k: s.k, cents: s.cents, gov: A.gov, mes: A.mes, hrs: A.hrs, unit: A.unit, cred: A.cred };
+    const pr = { k: s.k, cents: s.cents, gratis: s.gratis, gov: A.gov, mes: A.mes, hrs: A.hrs, unit: A.unit, cred: A.cred, u: A.u };
     const P0 = precioPro(pr, true), P1 = precioPro(pr, false);
     // Lo de la consulta: si es una consulta con precio, ese precio (se paga en la oficina); lo demás llega por escrito (4l-2).
     const total = s.k === "cons" || s.k === "walk" ? s.cents : 0, auto = x.pol.auto, ymd = fecha(x.hoy, i);
     const numero = `C-${(await c.query<{ n: string }>(`select nextval('operations_appt_seq')::text as n`)).rows[0]!.n}`;
     const det = {
-      rubro: "pro", legal: !!(H && H.rubro === "pro" && H.legal), svc: s.name, svcId: s.id, k: s.k, modo, sms: f.sms !== false, cualquiera: f.con === "any",
+      ...(s.gratis ? { gratis: true } : {}), rubro: "pro", legal: !!(H && H.rubro === "pro" && H.legal), svc: s.name, svcId: s.id, k: s.k, modo, sms: f.sms !== false, cualquiera: f.con === "any",
       precio: { es: `${P0.l}${P0.s ? ` · ${P0.s}` : ""}`, en: `${P1.l}${P1.s ? ` · ${P1.s}` : ""}` }, honorario: s.cents, gov: A.gov, cred: A.cred, hrs: A.hrs,
     };
     const op = (await c.query<{ id: string }>(
@@ -85,6 +89,7 @@ export async function enviarCitaPro(userId: string, negocio: string, f: CitaProI
     return { ok: true, numero, st: auto ? "ok" : "pend" };
   } catch (e) {
     await c.query("rollback").catch(() => undefined);
+    const fuera = textoParteFuera(e, "cliente"); if (fuera) return { ok: false, msg: fuera }; // Decisión DE · lo retenido ya se soltó
     throw e;
   } finally {
     c.release();

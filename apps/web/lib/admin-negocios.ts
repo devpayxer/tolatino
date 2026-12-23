@@ -1,6 +1,7 @@
 import "server-only";
 import type { Staff } from "./admin";
 import { herramientaSP } from "./salud-pro";
+import { SERVICIOS_CONTADOS } from "./visible-publico";
 import { aceptaTexto, resumenSP } from "./salud-pro-comun";
 import { herramientaRetail, rubroRetail } from "./retail";
 import { resumenRetail } from "./retail-comun";
@@ -165,7 +166,7 @@ export async function negocio360(s: Staff, id: string) {
             st_y(b.geo::geometry) as lat, st_x(b.geo::geometry) as lng, st_y(ci.center::geometry) as clat, st_x(ci.center::geometry) as clng,
             to_char(b.geo_fixed_at at time zone ci.timezone, 'MM/DD/YYYY') as geo_fixed, b.geo_fixed_reason,
             b.admin_edits, b.price_level as precio, b.founded_year as fundado, b.category_attrs->'who' as who, b.staff_hidden, b.operation as op, b.works_from_home as from_home, b.merged_into, (select m.name from businesses m where m.id = b.merged_into) as merged_name,
-            case when jsonb_typeof(b.category_attrs->'items') = 'array' then jsonb_array_length(b.category_attrs->'items') else 0 end as items,
+            ${SERVICIOS_CONTADOS("b")} as items,
             coalesce(u.email_verified, false) as email_ok, (select count(*)::int from faqs f where f.business_id = b.id) as faqs,
             (select count(*)::int from reviews rv where rv.business_id = b.id and rv.status = 'visible' and rv.reply is null and rv.stars <= 3) as crit, null as itemsw
        from businesses b join categories c on c.id = b.category_id join cities ci on ci.id = b.city_id
@@ -225,6 +226,8 @@ export async function negocio360(s: Staff, id: string) {
     fotos: fotos.rows, horas: dias, equipo: equipo.rows.map((m) => ({ ...m, phone: telefonoBonito(m.phone) })), notas: notas.rows, historial: historial.rows,
     casos: casos.rows, sello: sello.rows[0] ?? null, licencias: lic, cifras: cifras.rows[0] ?? { v30: 0, c30: 0 },
     menu: menu.rows.filter((x) => x.module === 'menu'), servicios: menu.rows.filter((x) => x.module === 'svc' && x.k !== 'renta' && x.k !== 'venta' && x.k !== 'auto'), productos: menu.rows.filter((x) => x.module === 'shop'), modsOff: mods.rows[0]?.off ?? {}, pedidosMes: mods.rows[0]?.mes ?? 0, pedidosFree: mods.rows[0]?.free ?? 0, pedidosCap: mods.rows[0]?.cap ?? 10,
+    // CA-3 · El tipo de negocio (las 9 categorías con tipos): el que vale, el de sus subcategorías, el forzado y los tipos encendidos de su categoría.
+    tipoNegocio: await (await import("./tipo-negocio")).tipoDelNegocio(id),
     // Tu herramienta (Auto y Hogar, 4a): solo lectura en el Super Admin.
     herramienta: (await db().query<{ rate: number; warrM: number | null; warrMi: number | null; cut: number | null; h24: boolean; zone: number | null }>(`select t.labor_rate_cents as rate, t.warranty_months as "warrM", t.warranty_miles as "warrMi", t.same_day_cutoff_h as cut, t.h24, b.service_radius_mi as zone from trade_settings t join businesses b on b.id = t.business_id where t.business_id = $1`, [id])).rows[0] ?? null,
     // Tu herramienta de Doctores y Profesionales (4h-2): el mismo resumen que ve el dueño, en solo lectura.
@@ -264,7 +267,7 @@ export async function negocio360(s: Staff, id: string) {
     herramientaAutos: b.cat_id === "NEG-DEALER" ? await (async () => { const h = await (await import("./autos")).herramientaAutos(id); if (!h) return null;
       const C = await import("./autos-comun");
       return { titulo: C.conInventario(h.kind) ? C.tituloAutos(h, true) : "Por servicios", resumen: C.resumenAutos(h, true), kind: h.kind, forzado: h.forzado, linea: C.lineaAutos(h.kind, h.pro).es,
-        cargo: `Cargo del dealer ${C.usd(h.fee)} · tope de PA ${C.usd(h.tope)} · placas y título ${C.usd(h.tags)}${h.taxBp != null ? ` · impuesto ${C.pctBp(h.taxBp)}` : " · falta el impuesto de la ciudad"}`,
+        cargo: `Cargo del dealer ${C.usd(h.fee)} · tope del estado ${C.usd(h.tope)} · placas y título ${C.usd(h.tags)}${h.taxBp != null ? ` · impuesto ${C.pctBp(h.taxBp)}` : " · falta el impuesto de la ciudad"}`,
         carros: h.carros.map((x) => ({ id: x.id, name: x.name.es, adm: x.adm, sub: [C.BODY[x.body].es, x.vin ? `VIN ${x.vin}` : "sin VIN", C.TITULO(ES)[x.title], x.miles != null ? `${x.miles.toLocaleString("en-US")} millas` : "",
           C.puertaTexto(x.puerta, true), x.est ? C.pagoTexto(x.est, true) : "", x.bhph ? C.bhphTexto(x.bhph, true) : "", x.title === "salvage" ? C.SALVAGE.es : "", C.ESTADO_CARRO(ES)[x.status]].filter(Boolean).join(" · ") })) }; })() : null,
     herramientaDep: b.cat_id === "NEG-DEPORTE" ? await (async () => { const h = await (await import("./deporte")).herramientaDeporte(id); if (!h) return null;

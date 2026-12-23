@@ -1,12 +1,16 @@
 import type { Metadata } from "next";
 import { yo } from "@/lib/cuenta";
+import { SIN_ABOGADO } from "@/lib/catalogo-sub";
 import { db } from "@/lib/db";
 import { ENTORNO } from "@/lib/entorno";
 import { idioma } from "@/lib/idioma";
 import { ubicacion } from "@/lib/ubicacion";
 import type { Borrador, CatalogoPublica, PlantillaCat } from "./logica";
 import { valores } from "@/lib/config";
+import { SERVICIOS_CONTADOS } from "@/lib/visible-publico";
 import { Publica } from "./Publica";
+import { loQueSigue } from "@/lib/onb/alta-auto";
+import { siguePermiso } from "@/lib/onb/alta-catalogo";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Publica tu negocio · To'Latino" };
@@ -17,7 +21,7 @@ export default async function Page() {
   const loc = await ubicacion(u);
   const r = u ? (await db().query<{ step: string; answers: Partial<Borrador>; business_id: string | null; name: string | null; items: number; fotos: number; hasta: string | null; minutos: number | null }>(
     `select o.step, o.answers, o.business_id, b.name,
-            coalesce(jsonb_array_length(b.category_attrs->'items'), 0) as items, coalesce(s.photo_count, 0) as fotos,
+            ${SERVICIOS_CONTADOS("b")} as items, coalesce(s.photo_count, 0) as fotos,
             to_char((b.category_attrs->'onb'->'trial'->>'until')::timestamptz at time zone 'America/New_York', 'FMDD Mon') as hasta,
             extract(epoch from (o.completed_at - o.started_at))::int / 60 as minutos
        from onboarding_drafts o left join businesses b on b.id = o.business_id left join business_stats_cache s on s.business_id = b.id
@@ -25,7 +29,7 @@ export default async function Page() {
   // 9n · Las subcategorías vivas del Catálogo (lo que el servidor guarda al publicar): Publica las ofrece en vez de la lista fija del diseño.
   const subs: Record<string, [string, string][]> = {};
   for (const x of (await db().query<{ cat: string; es: string; en: string }>(
-    `select category_id as cat, name->>'es' as es, coalesce(nullif(name->>'en', ''), name->>'es') as en from subcategorias_vivas order by category_id, sort`)).rows) (subs[x.cat] ??= []).push([x.es, x.en]);
+    `select category_id as cat, name->>'es' as es, coalesce(nullif(name->>'en', ''), name->>'es') as en from subcategorias_vivas v where ${SIN_ABOGADO("v.id")} order by category_id, sort`)).rows) (subs[x.cat] ??= []).push([x.es, x.en]);
   // 9n · Lo que el Catálogo decide para Publica: las categorías apagadas en esta ciudad, la plantilla de horario y los ejemplos de cada
   // categoría, y los límites del plan (Configuración).
   const [cats, lim] = await Promise.all([
@@ -34,12 +38,13 @@ export default async function Page() {
   ]);
   const catalogo: CatalogoPublica = { plantillas: Object.fromEntries(cats.rows.map((x) => [x.id, x.onb ?? {}])), limites: { items: lim.free_items, fotos: lim.free_fotos, ops: lim.free_ops_cap } };
   const nombre = u ? { nombre: [u.first_name, u.last_name?.[0] ? `${u.last_name[0]}.` : ""].filter(Boolean).join(" ") || u.nick || "", primero: u.first_name ?? "" } : null;
+  const sigue = r?.business_id ? [...await siguePermiso(r.business_id), ...await loQueSigue(r.business_id)] : []; // E-1 · «Lo que sigue» de un taller de Auto (vacío en lo demás)
   const mes = (s: string | null) => (s && lang === "es" ? s.replace(/Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec/, (m) => ({ Jan: "ene", Feb: "feb", Mar: "mar", Apr: "abr", May: "may", Jun: "jun", Jul: "jul", Aug: "ago", Sep: "sep", Oct: "oct", Nov: "nov", Dec: "dic" })[m]!) : s ?? "");
   return (
     <Publica v={{
       lang, subs, catsOff: cats.rows.filter((x) => x.off).map((x) => x.id), catalogo, ciudad: loc.c.name, ciudadId: loc.ciudad, usuario: nombre, prueba: ENTORNO !== "produccion",
       inicial: r && !r.business_id ? { paso: r.step, d: r.answers } : null,
-      publicado: r?.business_id ? { id: r.business_id, nombre: r.name ?? "", minutos: r.minutos ?? 0, hasta: mes(r.hasta), items: r.items, fotos: r.fotos } : null,
+      publicado: r?.business_id ? { id: r.business_id, nombre: r.name ?? "", minutos: r.minutos ?? 0, hasta: mes(r.hasta), items: r.items, fotos: r.fotos, sigue } : null,
     }} />
   );
 }

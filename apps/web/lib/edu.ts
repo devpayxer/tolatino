@@ -1,11 +1,11 @@
 import "server-only";
 import type { Pool, PoolClient } from "pg";
 import { db } from "./db";
-import { etiquetaGrupo, fechaCorta, PLANES, precioInsc, usdI, type Bi, type CursoH, type GrupoH, type HerrEdu, type KindInsc } from "./inscripciones-comun";
+import { etiquetaGrupo, fechaCorta, KINDS_INSC, PLANES, precioInsc, usdI, type Bi, type CursoH, type GrupoH, type HerrEdu, type KindInsc } from "./inscripciones-comun";
 
 /* Educación (Fase 4 · bloque 4ea). Plan: docs/diseno/plan/fase4-edu-ninos-deporte.md §2, §4ea y §5. Diseño: dash2-cat.js blocksE
    L449–464 (Tu herramienta «Grupos y cupos»), apply L225–231 (lo que sale en la tarjeta y en Buscar), summary L306.
-   - Los cursos son items (module 'svc', svc_kind curso · mes · semana · clase · hora); cada uno con sus grupos (class_groups).
+   - Los cursos son items (module 'svc', svc_kind de KINDS_INSC, que sale de lib/cobro); cada uno con sus grupos (class_groups).
    - La herramienta cuenta CUPOS LIBRES: el servidor guarda el total = inscritos en la app + inscritos fuera + libres, así nunca
      baja de lo ya ocupado (guardián gruposSinSobreventa). Cada toque deja su línea en la auditoría.
    - La tarjeta (attrs.tarjeta.eta/fee) y los filtros de Buscar se derivan de aquí; nunca se editan a mano. El barrido los rehace
@@ -21,8 +21,8 @@ export async function herramientaEdu(negocio: string, c: Q = db()): Promise<Herr
   if (!s) return null;
   const I = (await c.query<{ id: string; name: Bi; k: KindInsc; cents: number; mat: number; a: Record<string, unknown>; vende: boolean }>(
     `select i.id::text, i.name, i.svc_kind as k, i.price_cents as cents, coalesce(i.deposit_cents, 0) as mat, coalesce(i.svc_attrs, '{}'::jsonb) as a, i.sell and i.status = 'live' as vende
-       from items i where i.business_id = $1 and i.module = 'svc' and i.removed_at is null and not i.is_extra and i.svc_kind in ('curso', 'mes', 'semana', 'clase', 'hora')
-      order by i.sort, i.id`, [negocio])).rows;
+       from items i where i.business_id = $1 and i.module = 'svc' and i.removed_at is null and not i.is_extra and i.svc_kind = any($2::text[])
+      order by i.sort, i.id`, [negocio, KINDS_INSC])).rows;
   const G = (await c.query<GrupoH & { item: string }>(
     `select g.id::text, g.item_id::text as item, g.label, g.starts_on::text as inicio, g.ends_on::text as fin, g.dows, g.start_min as min, g.seats_total as total,
             g.seats_outside as fuera, g.seats_booked as ocupados, greatest(0, g.seats_total - g.seats_outside - g.seats_booked) as libres, g.status as estado, g.join_url is not null as "enLinea"
@@ -74,7 +74,7 @@ export async function guardarEdu(c: PoolClient, negocio: string, p: EduIn, actor
   if (!ID.test(String(p.item ?? ""))) return err("Ese curso no existe.", "That course does not exist.");
   const it = (await c.query<{ k: KindInsc; cents: number; mat: number; a: Record<string, unknown> }>(
     `select svc_kind as k, price_cents as cents, coalesce(deposit_cents, 0) as mat, coalesce(svc_attrs, '{}'::jsonb) as a from items
-      where id = $1 and business_id = $2 and module = 'svc' and removed_at is null and svc_kind in ('curso', 'mes', 'semana', 'clase', 'hora') for update`, [p.item, negocio])).rows[0];
+      where id = $1 and business_id = $2 and module = 'svc' and removed_at is null and svc_kind = any($3::text[]) for update`, [p.item, negocio, KINDS_INSC])).rows[0];
   if (!it) return err("Ese curso no existe.", "That course does not exist.");
   if (p.precio !== undefined) {
     const v = Math.round(Number(p.precio));
@@ -114,7 +114,7 @@ export async function abrirGrupo(c: PoolClient, negocio: string, p: GrupoIn): Pr
   if (!ID.test(String(p?.item ?? ""))) return err("Ese curso no existe.", "That course does not exist.");
   const it = (await c.query<{ city: string; k: KindInsc; sem: number | null; hoy: string }>(
     `select b.city_id as city, i.svc_kind as k, (i.svc_attrs->>'sem')::int as sem, ${HOY_SQL}::text as hoy from items i join businesses b on b.id = i.business_id join cities ci on ci.id = b.city_id
-      where i.id = $1 and i.business_id = $2 and i.module = 'svc' and i.removed_at is null and i.svc_kind in ('curso', 'mes', 'semana', 'clase', 'hora') and b.category_id in ('NEG-EDU', 'NEG-NINOS', 'NEG-DEPORTE', 'NEG-FE')`, [p.item, negocio])).rows[0];
+      where i.id = $1 and i.business_id = $2 and i.module = 'svc' and i.removed_at is null and i.svc_kind = any($3::text[]) and b.category_id in ('NEG-EDU', 'NEG-NINOS', 'NEG-DEPORTE', 'NEG-FE')`, [p.item, negocio, KINDS_INSC])).rows[0];
   if (!it) return err("Ese curso no existe.", "That course does not exist.");
   const ini = String(p.inicio ?? "");
   if (!/^\d{4}-\d{2}-\d{2}$/.test(ini) || ini < it.hoy) return err("Elige el día en que empieza (hoy o después).", "Pick the start day (today or later).");
@@ -159,7 +159,7 @@ export async function recalcularFiltrosEdu(c: Q, negocio: string) {
   if (!b) return;
   if (!b.hay) {
     // La primera vez que la escuela tiene un curso, su herramienta nace con lo que ya decía su página (presencial, en línea, español).
-    if (!(await c.query(`select 1 from items where business_id = $1 and module = 'svc' and removed_at is null and svc_kind in ('curso', 'mes', 'semana', 'clase', 'hora') limit 1`, [negocio])).rowCount) return;
+    if (!(await c.query(`select 1 from items where business_id = $1 and module = 'svc' and removed_at is null and svc_kind = any($2::text[]) limit 1`, [negocio, KINDS_INSC])).rowCount) return;
     const fv = b.fv ?? [], L = fv.includes("linea"), H = fv.includes("hibrido");
     await c.query(`insert into insc_settings (business_id, city_id, rubro, how_presencial, how_linea, how_hibrido, esp) select id, city_id, 'edu', $2, $3, $4, $5 from businesses where id = $1 on conflict (business_id) do nothing`,
       [negocio, fv.includes("presencial") || (!L && !H), L, H, fv.includes("esp")]);

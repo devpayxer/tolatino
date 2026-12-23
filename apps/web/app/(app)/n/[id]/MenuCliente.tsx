@@ -9,18 +9,21 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType, 
 import type { MenuPublico, PItem } from "@/lib/pedir";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { CorazonGuardar, useGuardados } from "./Corazon";
+import { CamposEncargo, diasAntes, etiquetasEncargo, minimoTexto, tomarAbrir, unidad } from "./encargo";
+import { leerCampos } from "@/lib/encargos-comun";
 import { fotoFondo } from "@tolatino/ui";
 
 type N = "Icon" | "Button" | "Tag" | "Chip" | "MenuItemRow" | "MenuTile" | "OptionGroup" | "QtyStepper" | "CartLine" | "OrderBar";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { Icon, Button, Tag, Chip, MenuItemRow, MenuTile, OptionGroup, QtyStepper, CartLine, OrderBar } = UI as unknown as Record<N, ComponentType<any>>;
 
-export type Linea = { id: string; ch: Record<string, number[]>; q: number; nt: string; k: Record<string, string[]> };
+export type Linea = { id: string; ch: Record<string, number[]>; q: number; nt: string; k: Record<string, string[]>;
+  c?: Record<string, string> }; // P-2 · lo personalizado de un producto por encargo, por campo (el texto, o el id de la foto)
 const CLAVE = "tl-carrito-v1", VIDA = 24 * 3600 * 1000;
-import { usd as money } from "@/lib/dinero-comun";
-// 9m · Lo que el panel marca en «Lleva o es» (Menú › Para el cliente; las mismas claves que app/panel/Menu.tsx MTAGS).
-// 25 nov · Cada texto va como E2("…", "…") dentro de la lista (la recibe de la pantalla): así el extractor del CMS lo ve y se edita en Super Admin › Cadenas.
-const LLEVA = <T,>(E2: (a: string, b: string) => T): [string, T][] => [["pica", E2("Picante", "Spicy")], ["veg", E2("Vegetariano", "Vegetarian")], ["sg", E2("Sin gluten", "Gluten-free")], ["mar", E2("Pescado o mariscos", "Fish or shellfish")], ["lac", E2("Lácteos", "Dairy")], ["hue", E2("Huevo", "Egg")], ["nuez", E2("Maní o nueces", "Peanuts or nuts")]];
+import { impuestoDeGrupo, sinTasa, usd as money } from "@/lib/dinero-comun";
+import { nombreUnidad, porUnidad } from "@/lib/unidad-venta";
+import type { MenuFicha } from "@/lib/unidades-menu";
+import { Lleva } from "./Lleva";
 const hora = (m: number) => { m = ((Math.round(m) % 1440) + 1440) % 1440; const h = Math.floor(m / 60), mm = m % 60; return `${h % 12 || 12}:${String(mm).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
 const foto = (u: string | null, w: number): CSSProperties => (u ? { backgroundImage: fotoFondo(u, w), backgroundSize: "cover", backgroundPosition: "center" } : {});
 const stop = (e?: { stopPropagation?: () => void }) => e?.stopPropagation?.();
@@ -60,10 +63,14 @@ export function entrega(m: MenuPublico, lines: Linea[], modo: Modo, es: boolean)
   const bad = lines.map((l) => m.items[l.id]).find((it) => it && (dl ? !it.dlv : !it.pick));
   const minMiss = dl && D!.min && C.sub > 0 && C.sub < D!.min ? D!.min - C.sub : 0;
   const fuera = dl && m.dir && m.dir.mi != null && !m.dir.dentro;
-  const blk = !lines.length ? "" : fuera ? E2(`Tu dirección queda a ${m.dir!.mi} mi y ${m.negocio.nombre} lleva hasta ${D!.zone} mi. Pide pickup.`, `Your address is ${m.dir!.mi} mi away and ${m.negocio.nombre} delivers up to ${D!.zone} mi. Order pickup.`)
+  // P-2 · El mínimo de un producto por encargo se cuenta en paquetes, sumando sus líneas.
+  const corto = lines.map((l) => m.items[l.id]).find((it) => it?.encargo && lines.filter((x) => x.id === it.id).reduce((a, x) => a + x.q, 0) < it.encargo.min);
+  const cortoT = corto?.encargo ? E2(`«${corto.name}» se encarga desde ${corto.encargo.min}${corto.encargo.pack > 1 ? ` ${unidad(E2, corto.encargo.pack, corto.encargo.min)}` : ""}.`, `“${corto.name}” starts at ${corto.encargo.min}${corto.encargo.pack > 1 ? ` ${unidad(E2, corto.encargo.pack, corto.encargo.min)}` : ""}.`) : "";
+  const sinT = C.sin ? sinTasa({ es: C.sin.name, en: C.sin.name })[es ? "es" : "en"] : "";
+  const blk = !lines.length ? "" : sinT ? sinT : cortoT ? cortoT : fuera ? E2(`Tu dirección queda a ${m.dir!.mi} mi y ${m.negocio.nombre} lleva hasta ${D!.zone} mi. Pide pickup.`, `Your address is ${m.dir!.mi} mi away and ${m.negocio.nombre} delivers up to ${D!.zone} mi. Order pickup.`)
     : bad ? E2(`«${bad.name}» es solo ${dl ? "pickup" : "delivery"}: cambia a ${dl ? "Pickup" : "Delivery"} o quítalo.`, `“${bad.name}” is ${dl ? "pickup" : "delivery"} only: switch to ${dl ? "Pickup" : "Delivery"} or remove it.`)
     : minMiss ? E2(`Delivery desde ${money(D!.min)}: agrega ${money(minMiss)} más.`, `Delivery from ${money(D!.min)}: add ${money(minMiss)} more.`) : "";
-  const blkS = !blk ? "" : fuera ? E2("No llega a tu dirección", "Does not reach your address") : bad ? E2("Revisa tu pedido", "Check your order") : `${E2("Mínimo ", "Minimum ")}${money(D!.min)}${E2(" · faltan ", " · add ")}${money(minMiss)}`;
+  const blkS = !blk ? "" : sinT || cortoT ? E2("Revisa tu pedido", "Check your order") : fuera ? E2("No llega a tu dirección", "Does not reach your address") : bad ? E2("Revisa tu pedido", "Check your order") : `${E2("Mínimo ", "Minimum ")}${money(D!.min)}${E2(" · faltan ", " · add ")}${money(minMiss)}`;
   const hasFree = !!blk || (dl && C.sub > 0 && !!D!.free);
   const freeNote = blk || (D?.free && C.sub >= D.free ? E2(`Envío gratis: tu pedido pasa de ${money(D.free)}.`, `Free delivery: your order is over ${money(D.free)}.`) : D?.free ? E2(`Te faltan ${money(Math.max(0, D.free - C.sub))} para envío gratis.`, `${money(Math.max(0, D.free - C.sub))} more for free delivery.`) : "");
   const freePct = blk ? (minMiss ? `${Math.round((C.sub / D!.min) * 100)}%` : "0%") : D?.free ? `${Math.min(100, Math.round((C.sub / D.free) * 100))}%` : "0%";
@@ -83,23 +90,33 @@ export function limpiar(m: MenuPublico, lines: Linea[]) {
 /* ── Cálculos del pedido (los mismos del servidor, solo para mostrar) ── */
 export function calc(m: MenuPublico, lines: Linea[]) {
   const unit = (it: PItem, ch: Record<string, number[]>) => it.cents + it.grp.reduce((a, gk) => a + (ch[gk] || []).reduce((x, i) => x + (m.grps[gk]?.o[i]?.cents ?? 0), 0), 0);
-  let sub = 0, tax = 0, count = 0, extra = 0;
-  const pcts = new Set<number>();
+  let sub = 0, count = 0, extra = 0, subAlc = 0, sin: PItem | null = null;
+  const pcts = new Set<number>(), G: { c: number; pct: number }[] = [], A: { c: number; pct: number }[] = [];
   for (const l of lines) {
     const it = m.items[l.id];
     if (!it) continue;
     const t = unit(it, l.ch) * l.q;
-    sub += t; tax += (t * it.tax) / 100; count += l.q; extra = Math.max(extra, it.extra);
+    sub += t; count += l.q; extra = Math.max(extra, it.extra);
+    // Porción C (regla 12) · Sin tasa no entra a la cuenta como 0: `sin` lo dice y el pedido no se envía hasta quitarlo.
+    if (it.tax === null) { sin ??= it; continue; }
+    if (it.alc) { A.push({ c: t, pct: it.tax }); subAlc += t; } else G.push({ c: t, pct: it.tax });
     if (it.tax > 0) pcts.add(it.tax);
   }
-  tax = Math.round(tax);
-  return { sub, tax, total: sub + tax, count, extra, unit, taxPct: pcts.size === 1 ? [...pcts][0]! : null };
+  // La cuenta entera, con los dos grupos del servidor (lib/pedir.ts): lo que no es alcohol y el alcohol, cada uno redondeado una vez. El cupón solo toca lo primero.
+  const taxBase = impuestoDeGrupo(G) ?? 0, taxAlc = impuestoDeGrupo(A) ?? 0, tax = taxBase + taxAlc;
+  return { sub, tax, taxBase, taxAlc, subCupon: sub - subAlc, sin: sin as PItem | null, total: sub + tax, count, extra, unit, taxPct: pcts.size === 1 ? [...pcts][0]! : null };
+}
+
+/* Lo personalizado de una línea, en una frase: los textos entre comillas y si lleva foto. */
+export function resumenCampos(es: boolean, campos: { k: string; tipo: string }[], c?: Record<string, string>) {
+  const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  return campos.filter((x) => c?.[x.k]).map((x) => (x.tipo === "foto" ? E2("con foto", "with photo") : `“${c![x.k]}”`)).join(" · ");
 }
 
 type Ask = { kind: "again" | "which"; id: string; desk: boolean } | null;
 
 /* El controlador del menú (menuVals): lo usan la pestaña, el Resumen, la barra y el carrito. */
-export function useMenu(m: MenuPublico | null, es: boolean, opts: { onPay: () => void; sesion: boolean }) {
+export function useMenu(m: MenuFicha | null, es: boolean, opts: { onPay: () => void; sesion: boolean }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const biz = m?.negocio.id ?? "";
   const [cart, setCartS] = useState<Linea[]>([]);
@@ -119,6 +136,10 @@ export function useMenu(m: MenuPublico | null, es: boolean, opts: { onPay: () =>
   const [noAsk, setNoAsk] = useState(false);
   const [cat, setCat] = useState<string | null>(null);
   const [modoG, setModoG] = useState<Modo | null>(null);
+  const [campos, setCampos] = useState<Record<string, string>>({});
+  const [campoErr, setCampoErr] = useState<{ campo: string; msg: string } | null>(null);
+  const [subiendo, setSubiendo] = useState(false);
+  const [otraVez, setOtraVez] = useState(false);
   // 9t · Platos guardados (./Corazon): lo que la persona ya guardó de este menú lo trae el servidor; sin sesión, a entrar y de vuelta a la hoja (?plato=).
   const gd = useGuardados(m?.guardados, opts.sesion, (id) => `/n/${biz}?${m?.negocio.pro ? "tab=menu&" : ""}plato=${id}`, es);
   const tt = useRef<ReturnType<typeof setTimeout> | undefined>(undefined), to = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -172,11 +193,20 @@ export function useMenu(m: MenuPublico | null, es: boolean, opts: { onPay: () =>
     anim.current = requestAnimationFrame(paso);
     return () => cancelAnimationFrame(anim.current);
   }, [cat]);
+  // P-2 · Lo que el pago o «Volver a pedir» dejaron para abrir: una línea con su error, o el producto para personalizarlo otra vez.
+  const pendiente = useRef<() => void>(() => undefined);
+  useEffect(() => { if (listo) pendiente.current(); }, [listo]);
   if (!m) return null;
-  const est = m.estado, canOrd = est.canOrd;
-  const modo = modoDe(m, modoG), dl = modo === "delivery";
+  const est = m.estado;
+  // P-2 · Un encargo es para otro día: se pide aunque hoy esté cerrado, y con él el pedido entero sale para esa fecha, solo para recoger.
+  const hayEnc = cart.some((l) => !!m.items[l.id]?.encargo);
+  const canOrd = est.canOrd || (est.encargos.on && hayEnc);
+  const puede = (it: PItem) => canOrd || (est.encargos.on && !!it.encargo);
+  // P-2b · Recoger o entrega se elige al pagar; aquí «delivery» solo cuando lo del encargo no se puede recoger.
+  const soloLleva = hayEnc && est.encargos.entrega && cart.some((l) => !m.items[l.id]?.pick) && cart.every((l) => m.items[l.id]?.dlv);
+  const modo: Modo = hayEnc ? (soloLleva ? "delivery" : "pickup") : modoDe(m, modoG), dl = modo === "delivery";
   // Un plato que es solo pickup no se pide en delivery (y al revés): sale atenuado con su etiqueta.
-  const offOf = (it: PItem) => (dl ? !it.dlv : !it.pick) || it.ago || it.nosell || it.hrsOff;
+  const offOf = (it: PItem) => (it.encargo ? !it.pick && !(est.encargos.entrega && it.dlv) : dl ? !it.dlv : !it.pick) || it.ago || it.nosell || it.hrsOff;
   const { unit } = calc(m, []);
   const miss = (it: PItem, c: Record<string, number[]>) => it.grp.filter((gk) => m.grps[gk]!.req && !(c[gk] || []).length);
   const sumTxt = (it: PItem, c: Record<string, number[]>) => it.grp.flatMap((gk) => (c[gk] || []).map((i) => m.grps[gk]!.o[i]?.l ?? "")).join(" · ");
@@ -184,26 +214,30 @@ export function useMenu(m: MenuPublico | null, es: boolean, opts: { onPay: () =>
   const qOf = (id: string) => cart.filter((l) => l.id === id).reduce((a, l) => a + l.q, 0);
   const linesOf = (id: string) => cart.map((l, i) => [l, i] as const).filter(([l]) => l.id === id);
   const keysOf = (c: Record<string, number[]>) => Object.fromEntries(Object.entries(c).map(([gk, ix]) => [gk, ix.map((i) => m.grps[gk]?.o[i]?.k ?? "")]));
-  const push = (c0: Linea[], id: string, c: Record<string, number[]>, q: number, nt = "") => {
+  const push = (c0: Linea[], id: string, c: Record<string, number[]>, q: number, nt = "", cp?: Record<string, string>) => {
     const it = m.items[id]!, cap = capOf(it), had = c0.filter((l) => l.id === id).reduce((a, l) => a + l.q, 0);
     if (had + q > cap) {
       setTimeout(() => flash(it.maxQ && it.maxQ <= (it.left ?? 99) ? E2(`Máximo ${it.maxQ} por pedido.`, `Up to ${it.maxQ} per order.`) : E2(`Solo quedan ${cap}.`, `Only ${cap} left.`)), 0);
       q = cap - had; if (q <= 0) return c0;
     }
-    const key = id + JSON.stringify(c) + nt, c1 = c0.map((l) => ({ ...l })), f = c1.find((l) => l.id + JSON.stringify(l.ch) + l.nt === key);
-    if (f) f.q += q; else c1.push({ id, ch: c, q, nt, k: keysOf(c) });
+    const clave = (l: { id: string; ch: Record<string, number[]>; nt: string; c?: Record<string, string> }) => l.id + JSON.stringify(l.ch) + l.nt + JSON.stringify(l.c ?? {});
+    const key = clave({ id, ch: c, nt, c: cp }), c1 = c0.map((l) => ({ ...l })), f = c1.find((l) => clave(l) === key);
+    if (f) f.q += q; else c1.push({ id, ch: c, q, nt, k: keysOf(c), ...(cp && Object.keys(cp).length ? { c: cp } : {}) });
     return c1;
   };
   const expand = (id: string, desk = false) => { setAbierto(id); if (desk) return; clearTimeout(to.current); to.current = setTimeout(() => setAbierto(null), 3500); };
   // 9t-2 · Dice si la abrió: desde Buscar (?plato=), un plato que no se puede pedir ahora deja la ficha en su menú.
   const open = (id: string, desk = false): boolean => {
-    const it = m.items[id]; if (!it || offOf(it) || !canOrd) return false;
-    setSel(id); setCh({}); setQty(1); setNote(""); setEdit(null); setCustom(false); setAsk(null); setCartOpen(false); setVista(desk ? "dlg" : "sheet");
+    const it = m.items[id]; if (!it || offOf(it) || !puede(it)) return false;
+    setSel(id); setCh({}); setQty(Math.max(1, (it.encargo?.min ?? 1) - qOf(id))); setNote(""); setEdit(null); setCustom(false); setAsk(null); setCartOpen(false); setVista(desk ? "dlg" : "sheet");
+    setCampos({}); setCampoErr(null); setSubiendo(false); setOtraVez(false);
     return true;
   };
   const quick = (id: string, desk = false) => {
-    const it = m.items[id]; if (!it || offOf(it) || !canOrd) return;
+    const it = m.items[id]; if (!it || offOf(it) || !puede(it)) return;
     const q = qOf(id);
+    // P-2 · Lo que se personaliza se pide siempre por su hoja (cada uno con lo suyo); el primero de un encargo, también (su mínimo).
+    if (it.encargo && (!q || it.encargo.campos.length)) return open(id, desk);
     if (!it.grp.length) { setCart(push(cart, id, {}, 1)); expand(id, desk); return; }
     if (!q) return open(id, desk);
     const LL = linesOf(id), last = LL[LL.length - 1]![0];
@@ -212,12 +246,13 @@ export function useMenu(m: MenuPublico | null, es: boolean, opts: { onPay: () =>
   };
   const minus = (id: string, desk = false) => {
     const it = m.items[id]!, LL = linesOf(id), q = qOf(id); if (!q) return;
-    if (q === 1) { const antes = cart; setCart(cart.filter((l) => l.id !== id)); setAbierto(null); flash(E2(`Quitaste ${it.name}`, `Removed ${it.name}`), antes); return; }
+    if (q === 1 || (it.encargo && q <= it.encargo.min)) { const antes = cart; setCart(cart.filter((l) => l.id !== id)); setAbierto(null); flash(E2(`Quitaste ${it.name}`, `Removed ${it.name}`), antes); return; }
     if (LL.length > 1) return setAsk({ kind: "which", id, desk });
     const c = cart.map((l) => ({ ...l })); c[LL[0]![1]]!.q -= 1; setCart(c); expand(id, desk);
   };
   const tagsOf = (it: PItem) => [
-    est.modes.length > 1 && it.pick !== it.dlv && !it.ago ? { label: it.pick ? E2("SOLO PICKUP", "PICKUP ONLY") : E2("SOLO DELIVERY", "DELIVERY ONLY"), tone: "neutral" } : null,
+    est.modes.length > 1 && it.pick !== it.dlv && !it.ago && !it.encargo ? { label: it.pick ? E2("SOLO PICKUP", "PICKUP ONLY") : E2("SOLO DELIVERY", "DELIVERY ONLY"), tone: "neutral" } : null,
+    ...(it.encargo ? etiquetasEncargo(E2, it.encargo) : []),
     it.ago ? { label: E2("AGOTADO HOY", "SOLD OUT TODAY"), tone: "danger" } : null,
     it.nosell && !it.ago ? { label: E2("SOLO EN EL LOCAL", "IN STORE ONLY"), tone: "neutral" } : null,
     it.edad > 0 && !it.nosell ? { label: "21+", tone: "ink" } : null, // 9al-8 · el alcohol que la base deja vender: se confirma la edad al pagar
@@ -226,10 +261,11 @@ export function useMenu(m: MenuPublico | null, es: boolean, opts: { onPay: () =>
     it.hrsL ? { label: it.hrsL, tone: "neutral" } : null,
     it.extra ? { label: E2(`TARDA ${it.extra} MIN`, `TAKES ${it.extra} MIN`), tone: "neutral" } : null,
   ].filter(Boolean) as { label: string; tone: string }[];
+  const precioDe = (it: PItem) => `${money(it.cents)}${it.encargo && it.encargo.pack > 1 ? ` / ${unidad(E2, it.encargo.pack)}` : porUnidad(E2, m.mas?.[it.id]?.u)}`; // porción C · «$12.00 por persona»
   const card = (it: PItem) => {
-    const q = qOf(it.id), off = offOf(it) || !canOrd, nF = cart.filter((l) => l.id === it.id).length;
+    const q = qOf(it.id), off = offOf(it) || !puede(it), nF = cart.filter((l) => l.id === it.id).length;
     return {
-      id: it.id, name: it.name, desc: it.desc, price: money(it.cents), image: it.img, tags: tagsOf(it), qty: q, off, open: q > 0 && abierto === it.id,
+      id: it.id, name: it.name, desc: it.desc, price: precioDe(it), image: it.img, tags: tagsOf(it), qty: q, off, open: q > 0 && abierto === it.id,
       // C-008 · el precio de siempre, tachado, solo cuando una oferta en vivo (Novedades) lo baja; el lector de pantalla oye «Antes».
       was: it.was != null ? <><span className="sr-only">{E2("Antes ", "Was ")}</span><span data-precio-antes>{money(it.was)}</span></> : null,
       selected: sel === it.id && !!vista && !off, forms: nF > 1 ? E2(`${nF} FORMAS`, `${nF} WAYS`) : "",
@@ -259,22 +295,38 @@ export function useMenu(m: MenuPublico | null, es: boolean, opts: { onPay: () =>
   const ms = it ? miss(it, ch) : [], u = it ? unit(it, ch) : 0;
   const shortN = (gk: string) => m.grps[gk]!.name.replace(/^(Elige (la |el )?|Choose (the )?)/i, "").toLowerCase();
   const add = () => {
-    if (!it || ms.length) return;
+    if (!it || ms.length || subiendo) return;
     const nt = note.trim();
+    let cp: Record<string, string> | undefined;
+    if (it.encargo) {
+      const v = leerCampos(it.encargo.campos, campos);
+      if (!v.ok) {
+        setCampoErr({ campo: v.campo, msg: es ? v.msg.es : v.msg.en });
+        setTimeout(() => [...document.querySelectorAll<HTMLElement>(`[data-campo="${CSS.escape(v.campo)}"]`)].forEach((e) => e.scrollIntoView({ block: "center", behavior: "smooth" })), 0);
+        return;
+      }
+      cp = Object.fromEntries(v.campos.map((x) => [x.k, x.texto ?? x.foto ?? ""]));
+    }
     if (edit != null && cart[edit]) {
-      const c = cart.map((l) => ({ ...l })); c[edit] = { id: it.id, ch, q: qty, nt, k: keysOf(ch) }; setCart(c);
+      const c = cart.map((l) => ({ ...l })); c[edit] = { id: it.id, ch, q: qty, nt, k: keysOf(ch), ...(cp && Object.keys(cp).length ? { c: cp } : {}) }; setCart(c);
       setVista(""); setEdit(null); setCartOpen(backCart); flash(E2("Plato actualizado", "Dish updated")); return;
     }
-    const had = qOf(it.id); setCart(push(cart, it.id, ch, qty, nt)); setVista(""); setCustom(false);
+    const had = qOf(it.id); setCart(push(cart, it.id, ch, qty, nt, cp)); setVista(""); setCustom(false);
     flash(had ? `${custom ? E2("Otra con cambios · ", "One more, changed · ") : E2("Agregado · ", "Added · ")}${had + qty}${E2(" en tu pedido", " in your order")}` : `${E2("Agregado: ", "Added: ")}${it.name}`);
     expand(it.id, vista === "dlg");
   };
   const sh = it && vista ? {
-    it, desk: vista === "dlg", name: it.name, desc: it.desc, price: money(it.cents), tags: tagsOf(it), img: it.img, isCustom: custom, qty, note,
+    it, desk: vista === "dlg", name: it.name, desc: it.desc, price: precioDe(it),
+    enc: it.encargo ? {
+      campos: it.encargo.campos, valores: campos, error: campoErr, otraVez,
+      onValor: (k: string, v: string) => { setCampos((s) => ({ ...s, [k]: v })); setCampoErr((x) => (x?.campo === k ? null : x)); },
+      nota: [est.encargos.entrega && it.dlv ? E2(`Se hace por encargo: pídelo ${diasAntes(E2, it.encargo.lead)}. Al pagar eliges el día y cómo te llega.`, `Made to order: order ${diasAntes(E2, it.encargo.lead)}. At checkout you pick the day and how you get it.`) : E2(`Se hace por encargo: pídelo ${diasAntes(E2, it.encargo.lead)}. Eliges el día al pagar y lo recoges en el negocio.`, `Made to order: order ${diasAntes(E2, it.encargo.lead)}. You pick the day at checkout and pick it up at the business.`),
+        it.encargo.pack > 1 ? E2(`Se vende por ${unidad(E2, it.encargo.pack)}.`, `Sold by the ${unidad(E2, it.encargo.pack)}.`) : "", it.encargo.min > 1 ? `${minimoTexto(E2, it.encargo).replace(/^./, (x) => x.toUpperCase())}.` : ""].filter(Boolean).join(" "),
+    } : null, tags: tagsOf(it), img: it.img, isCustom: custom, qty, note,
     // 9m · «Lleva o es» (L246): lo que el negocio marcó en su panel (Menú › Para el cliente), como etiquetas; ayuda con las alergias.
-    lleva: LLEVA(E2).filter(([k]) => it.tags.includes(k)).map(([, l]) => l.toUpperCase()),
+    lleva: it.tags, contiene: m.mas?.[it.id]?.sug === true,
     customNote: E2("Empezamos con lo de la anterior. Cambia lo que quieras; se agrega aparte.", "We started from your last one. Change anything; it is added separately."),
-    tNote: it.extra ? E2(`Se hace al momento: tarda unos ${it.extra} minutos.`, `Made to order: takes about ${it.extra} minutes.`) : "",
+    tNote: it.extra && !it.encargo ? E2(`Se hace al momento: tarda unos ${it.extra} minutos.`, `Made to order: takes about ${it.extra} minutes.`) : "",
     groups: it.grp.map((gk) => {
       const g = m.grps[gk]!, cur = ch[gk] || [], multi = g.max > 1;
       return {
@@ -290,11 +342,11 @@ export function useMenu(m: MenuPublico | null, es: boolean, opts: { onPay: () =>
         },
       };
     }),
-    disabled: ms.length > 0,
+    disabled: ms.length > 0 || subiendo,
     cta: ms.length === 1 ? `${E2("Elige: ", "Choose: ")}${shortN(ms[0]!)}` : ms.length ? E2(`Elige ${ms.length} opciones`, `Choose ${ms.length} options`) : `${edit != null ? E2("Guardar cambios · ", "Save changes · ") : E2("Agregar · ", "Add · ")}${money(u * qty)}`,
     onNote: (v: string) => setNote(v.slice(0, 200)),
     onInc: () => { const c2 = Math.min(20, capOf(it)); if (qty + 1 > c2) { flash(it.maxQ && it.maxQ === c2 ? E2(`Máximo ${c2} por pedido.`, `Up to ${c2} per order.`) : E2(`Solo quedan ${c2}.`, `Only ${c2} left.`)); return; } setQty(qty + 1); },
-    onDec: () => setQty(Math.max(1, qty - 1)), onAdd: add,
+    onDec: () => setQty(Math.max(1, (it.encargo?.min ?? 1) - (qOf(it.id) - (edit != null ? cart[edit]?.q ?? 0 : 0)), qty - 1)), onAdd: add,
     saved: gd.guardado(it.id), onSave: () => { void gd.cambiar(it.id).then((x) => { if (x) flash(x); }); },
     onClose: () => { setVista(""); if (edit != null && backCart) setCartOpen(true); setEdit(null); },
   } : null;
@@ -304,18 +356,22 @@ export function useMenu(m: MenuPublico | null, es: boolean, opts: { onPay: () =>
   const lines = cart.map((l, i) => {
     const li = m.items[l.id]; if (!li) return null;
     return {
-      i, name: li.name, img: li.img, q: l.q, price: money(unit(li, l.ch) * l.q), sum: [sumTxt(li, l.ch), l.nt ? `“${l.nt}”` : ""].filter(Boolean).join(" · "),
-      onEdit: (desk = false) => { setSel(l.id); setCh(l.ch); setQty(l.q); setNote(l.nt); setEdit(i); setBackCart(cartOpen); setCartOpen(false); setVista(desk ? "dlg" : "sheet"); },
+      i, name: li.name, img: li.img, q: l.q, price: money(unit(li, l.ch) * l.q), sum: [nombreUnidad(E2, m.mas?.[l.id]?.u), sumTxt(li, l.ch), li.encargo ? resumenCampos(es, li.encargo.campos, l.c) : "", l.nt ? `“${l.nt}”` : ""].filter(Boolean).join(" · "),
+      onEdit: (desk = false) => { setSel(l.id); setCh(l.ch); setQty(l.q); setNote(l.nt); setCampos(l.c ?? {}); setCampoErr(null); setSubiendo(false); setOtraVez(false); setEdit(i); setBackCart(cartOpen); setCartOpen(false); setVista(desk ? "dlg" : "sheet"); },
       onInc: () => { const it2 = m.items[l.id]!; if (qOf(l.id) + 1 > capOf(it2)) return flash(E2(`Solo quedan ${capOf(it2)}.`, `Only ${capOf(it2)} left.`)); setCart(cart.map((x, j) => (j === i ? { ...x, q: x.q + 1 } : x))); },
-      onDec: () => setCart(cart.map((x, j) => (j === i ? { ...x, q: x.q - 1 } : x)).filter((x) => x.q > 0)),
+      // P-2 · Por debajo del mínimo no se queda: se quita la línea (con «Deshacer»).
+      onDec: () => {
+        if (li.encargo && qOf(l.id) <= li.encargo.min && linesOf(l.id).length === 1) { setCart(cart.filter((_, j) => j !== i)); flash(E2(`Quitaste ${li.name}`, `Removed ${li.name}`), cart); return; }
+        setCart(cart.map((x, j) => (j === i ? { ...x, q: x.q - 1 } : x)).filter((x) => x.q > 0));
+      },
     };
   }).filter(Boolean) as { i: number; name: string; img: string | null; q: number; price: string; sum: string; onEdit: (d?: boolean) => void; onInc: () => void; onDec: () => void }[];
   const items = (n: number) => `${n} ${es ? (n === 1 ? "artículo" : "artículos") : n === 1 ? "item" : "items"}`;
   const listoA = est.now + est.readyMin + C.extra, D = est.dlv;
   const llega = dl && D ? [est.now + D.d1 + C.extra, est.now + D.d2 + C.extra] : null;
-  const etaL = est.later && est.openAt != null ? E2(`Abre a las ${hora(est.openAt)}`, `Opens at ${hora(est.openAt)}`)
+  const etaL = hayEnc ? E2("Por encargo · eliges el día al pagar", "Made to order · pick the day at checkout") : est.later && est.openAt != null ? E2(`Abre a las ${hora(est.openAt)}`, `Opens at ${hora(est.openAt)}`)
     : llega ? E2(`Llega entre ${hora(llega[0]!)} y ${hora(llega[1]!)}`, `Arrives ${hora(llega[0]!)}–${hora(llega[1]!)}`) : E2(`Listo a las ${hora(listoA)}`, `Ready at ${hora(listoA)}`);
-  const etaCaps = est.later && est.openAt != null ? E2(`ABRE A LAS ${hora(est.openAt)} · PROGRAMA TU PEDIDO`, `OPENS AT ${hora(est.openAt)} · SCHEDULE YOUR ORDER`) : etaL.toUpperCase();
+  const etaCaps = !hayEnc && est.later && est.openAt != null ? E2(`ABRE A LAS ${hora(est.openAt)} · PROGRAMA TU PEDIDO`, `OPENS AT ${hora(est.openAt)} · SCHEDULE YOUR ORDER`) : etaL.toUpperCase();
   const ENT = entrega(m, cart, modo, es);
 
   /* Preguntas «otra igual o con cambios» y «cuál quitas» */
@@ -340,13 +396,23 @@ export function useMenu(m: MenuPublico | null, es: boolean, opts: { onPay: () =>
     };
   })() : null;
 
+  pendiente.current = () => {
+    const p = tomarAbrir(biz); if (!p) return;
+    const desk = window.innerWidth >= 1024, l = p.i != null ? cart[p.i] : undefined;
+    if (l && l.id === p.id && m.items[l.id]) {
+      setSel(l.id); setCh(l.ch); setQty(l.q); setNote(l.nt); setEdit(p.i!); setBackCart(false); setCampos(l.c ?? {}); setVista(desk ? "dlg" : "sheet");
+      if (p.campo && p.msg) setCampoErr({ campo: p.campo, msg: es ? p.msg.es : p.msg.en });
+    } else if (open(p.id, desk) && p.otra) setOtraVez(true);
+  };
+
   return {
     // Abrir un plato desde fuera del menú (Novedades · «Pedir · $X»).
     abrir: open,
-    m, es, E2, est, canOrd, listo, cart, pop, cats, chips, sh, lines, has: lines.length > 0, empty: !lines.length, count: C.count,
+    m, es, E2, est, canOrd, listo, sesion: opts.sesion, onSubiendo: setSubiendo, cart, pop, cats, chips, sh, lines, has: lines.length > 0, empty: !lines.length, count: C.count,
     countL: items(C.count), countCaps: items(C.count).toUpperCase(), sub: money(C.sub), tax: money(C.tax), total: money(ENT.total), totalC: ENT.total,
     modo, dl, fee: ENT.fee ? money(ENT.fee) : E2("Gratis", "Free"), ENT,
-    modes: est.modes.map((k) => ({ k, l: k === "delivery" ? "Delivery" : "Pickup", icon: k === "delivery" ? "truck" : "bag", on: k === modo, onClick: () => { setModoG(k); guardarModo(biz, k); } })),
+    hayEnc, encargos: est.encargos,
+    modes: (hayEnc ? ([] as Modo[]) : est.modes).map((k) => ({ k, l: k === "delivery" ? "Delivery" : "Pickup", icon: k === "delivery" ? "truck" : "bag", on: k === modo, onClick: () => { setModoG(k); guardarModo(biz, k); } })),
     taxL: C.taxPct != null ? E2(`Impuestos (${C.taxPct}%)`, `Taxes (${C.taxPct}%)`) : E2("Impuestos", "Taxes"), etaCaps, etaL, listoA,
     cta: lines.length ? (ENT.blk ? ENT.blkS : `${E2("Ir a pagar · ", "Go to checkout · ")}${money(ENT.total)}`) : E2("Agrega platos para pedir", "Add dishes to order"),
     onPay: () => { if (!lines.length) return; if (ENT.blk) { flash(ENT.blk); return; } setCartOpen(false); setVista(""); opts.onPay(); },
@@ -358,7 +424,7 @@ export function useMenu(m: MenuPublico | null, es: boolean, opts: { onPay: () =>
       order: E2("Tu pedido", "Your order"), sub: "Subtotal", total: "Total", fee: E2("Envío", "Delivery"), pop: E2("Populares", "Popular"), req: E2("OBLIGATORIO", "REQUIRED"), ready: E2("LISTO", "DONE"),
       kitchen: E2("Instrucciones para la cocina", "Kitchen instructions"), kitchenPh: E2("Ej.: sin cebolla, la salsa aparte", "E.g. no onion, sauce on the side"),
       undo: E2("Deshacer", "Undo"), empty: E2("Tu pedido está vacío", "Your order is empty"), emptySub: E2("Agrega platos del menú.", "Add dishes from the menu."),
-      payNote: cart.some((l) => (m.items[l.id]?.edad ?? 0) > 0) ? E2("Tu pedido lleva alcohol: se paga con tarjeta en la app y la identificación se revisa al entregar.", "Your order has alcohol: it is paid by card in the app and ID is checked at handover.") : dl ? E2("Pagas en efectivo al recibir: no se cobra nada en la app.", "You pay cash on delivery: nothing is charged in the app.") : E2("Pagas en el local al recoger: no se cobra nada en la app.", "You pay at the store when you pick up: nothing is charged in the app."),
+      payNote: hayEnc ? (est.encargos.entrega ? E2("Por encargo: al pagar eliges el día, la hora y si lo recoges o te lo llevan. Con tarjeta, el total se retiene al enviar y se cobra cuando el negocio acepta.", "Made to order: at checkout you pick the day, the time, and pickup or delivery. By card, the total is held when you send it and charged when the business accepts.") : E2("Por encargo: eliges el día y la hora al pagar, y lo recoges en el negocio. Con tarjeta, el total se retiene al enviar y se cobra cuando el negocio acepta.", "Made to order: you pick the day and time at checkout and pick it up at the business. By card, the total is held when you send it and charged when the business accepts.")) : cart.some((l) => (m.items[l.id]?.edad ?? 0) > 0) ? E2("Tu pedido lleva alcohol: se paga con tarjeta en la app y la identificación se revisa al entregar.", "Your order has alcohol: it is paid by card in the app and ID is checked at handover.") : dl ? E2("Pagas en efectivo al recibir: no se cobra nada en la app.", "You pay cash on delivery: nothing is charged in the app.") : E2("Pagas en el local al recoger: no se cobra nada en la app.", "You pay at the store when you pick up: nothing is charged in the app."),
       edit: E2("Editar", "Edit"), customT: E2("Otra, con cambios", "Another, with changes"), customS: E2("Empieza con lo de la última y cambia lo que quieras.", "Starts from your last one; change what you want."),
       noAsk: E2("Repetir la última sin preguntar en este pedido", "Repeat the last one without asking in this order"), done: E2("Listo", "Done"), close: E2("Cerrar", "Close"),
     },
@@ -384,8 +450,17 @@ export function Modos({ modes }: { modes: { k: string; l: string; icon: string; 
 function Modo({ mn, card }: { mn: Mn; card?: boolean }) {
   return (
     <div className={card ? "rounded-[17px] border border-line bg-white p-3.5" : ""}>
-      <Modos modes={mn.modes} />
+      {mn.hayEnc ? (mn.encargos.entrega ? <div data-encargo-como className="rounded-[14px] bg-ink/5 px-3.5 py-3 text-[12.5px] font-semibold leading-[1.45] text-ink/75">{mn.E2("Lleva algo por encargo: al pagar eliges el día y si lo recoges o te lo llevan.", "Has something made to order: at checkout you pick the day, and pickup or delivery.")}</div> : <SoloRecoger es={mn.es} />) : <Modos modes={mn.modes} />}
       <div className={`mt-[9px] flex items-center gap-[7px] ${k10}`}><Icon name="clock" size={13} color="var(--tl-open)" />{mn.etaCaps}</div>
+    </div>
+  );
+}
+
+export function SoloRecoger({ es }: { es: boolean }) {
+  const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  return (
+    <div data-solo-recoger className="flex items-start gap-[9px] rounded-[14px] bg-ink/5 px-3.5 py-3 text-[12.5px] font-semibold leading-[1.45] text-ink/75">
+      <span className="grid flex-none pt-px"><Icon name="bag" size={15} /></span>{E2("Lleva algo por encargo: solo para recoger en el negocio.", "Has something made to order: pickup at the business only.")}
     </div>
   );
 }
@@ -398,6 +473,7 @@ function Cerrado({ mn, className = "" }: { mn: Mn; className?: string }) {
       <div className="min-w-0">
         <div className="text-[13.5px] font-bold leading-[1.35]">{mn.est.closedT}</div>
         <div className="mt-[3px] text-pretty text-[12.5px] font-medium leading-[1.5] text-ink/65">{mn.est.closedS}</div>
+        {mn.encargos.on && <div data-encargos-abiertos className="mt-1.5 text-pretty text-[12.5px] font-bold leading-[1.5]">{mn.E2("Los encargos sí se pueden pedir.", "You can still place special orders.")}</div>}
       </div>
     </div>
   );
@@ -576,13 +652,7 @@ function Plato({ mn }: { mn: Mn }) {
           {sh.tags.map((t) => <Tag key={t.label} tone={t.tone}>{t.label}</Tag>)}
         </div>
         {sh.desc && <p className="mt-2.5 text-pretty text-[13px] leading-[1.6] text-ink/65">{sh.desc}</p>}
-        {sh.lleva.length > 0 && (
-          <div data-bloque="lleva" className="mt-3">
-            <div className="font-mono text-[9.5px] font-bold tracking-[0.14em] text-ink/60">{E2("LLEVA O ES · LO MARCÓ EL NEGOCIO", "CONTAINS OR IS · MARKED BY THE BUSINESS")}</div>
-            <div className="mt-1.5 flex flex-wrap gap-1.5">{sh.lleva.map((x) => <Tag key={x} tone="neutral">{x}</Tag>)}</div>
-            <div className="mt-1.5 text-pretty text-[11.5px] leading-[1.45] text-ink/60">{E2("Si tienes una alergia, pregúntale al negocio antes de pedir.", "If you have an allergy, ask the business before ordering.")}</div>
-          </div>
-        )}
+        <Lleva tags={sh.lleva} contiene={sh.contiene} es={mn.es} />
         {sh.isCustom && (
           <div className="mt-3 flex items-start gap-[9px] rounded-[13px] bg-action/[.07] px-[13px] py-[11px]">
             <span className="grid flex-none pt-px"><Icon name="edit" size={15} color="var(--tl-action)" /></span>
@@ -590,11 +660,14 @@ function Plato({ mn }: { mn: Mn }) {
           </div>
         )}
         {sh.tNote && <div className="mt-3 flex items-center gap-[9px] rounded-[14px] bg-ink/[.04] px-[13px] py-[11px] text-[12px] font-medium leading-[1.45] text-ink/70"><Icon name="clock" size={15} />{sh.tNote}</div>}
+        {sh.enc?.otraVez && <div data-personaliza-otra className="mt-3 rounded-[13px] bg-action/[.07] px-[13px] py-[11px] text-[12.5px] font-semibold leading-[1.5] text-action-hover">{E2("Vuelve a personalizarlo: lo que escribiste y la foto de la otra vez no se copian.", "Personalize it again: last time’s text and photo are not copied.")}</div>}
+        {sh.enc && <div data-nota-encargo className="mt-3 flex items-start gap-[9px] rounded-[14px] bg-ink/[.04] px-[13px] py-[11px] text-[12px] font-medium leading-[1.45] text-ink/70"><span className="grid flex-none pt-px"><Icon name="calendar" size={15} /></span><span className="text-pretty">{sh.enc.nota}</span></div>}
         {sh.groups.map((g) => (
           <div key={g.k} className="mt-5 grid">
             <OptionGroup title={g.title} meta={g.meta} required={g.required} done={g.done} reqLabel={mn.lbl.req} doneLabel={mn.lbl.ready} options={g.options} multi={g.multi} onToggle={g.onToggle} />
           </div>
         ))}
+        {sh.enc && <CamposEncargo campos={sh.enc.campos} valores={sh.enc.valores} onValor={sh.enc.onValor} error={sh.enc.error} es={mn.es} sesion={mn.sesion} volver={`/n/${mn.m.negocio.id}?tab=menu`} onSubiendo={mn.onSubiendo} />}
         <div className="mt-[22px] border-t border-line pt-[18px]">
           <div className="text-[15px] font-bold">{mn.lbl.kitchen}</div>
           <textarea value={sh.note} onChange={(e) => sh.onNote(e.target.value)} placeholder={mn.lbl.kitchenPh} maxLength={200}

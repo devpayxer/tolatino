@@ -1,11 +1,13 @@
 import { notFound } from "next/navigation";
 import { requerir } from "@/lib/admin";
+import { autoPorSub } from "@/lib/admin-analitica";
 import { categoriaAdmin, categoriasAdmin, subExperiencia, filtrosAdmin, frasesViviendaJusta, cargoDealer, historial, historialModulos, limitesPlan, moduloAdmin, modulosAdmin, segurosAdmin, SIN_POR_PAGINA, sinOferta, sinonimos } from "@/lib/admin-catalogo";
+import { permisosAdmin } from "@/lib/admin-permisos";
 import { alcoholCatalogo } from "@/lib/admin-alcohol";
 import { Catalogo, type DatosCatalogo } from "../Catalogo";
 
-/* ADM-CAT · Catálogo. ?tab= cats | syn | nosup | filt | mod | seg | vj | dealer | alc · ?c= detalle de una categoría · ?s= la experiencia y los servicios de una subcategoría · ?f= sus filtros · ?m= un módulo. */
-const TABS = new Set(["cats", "syn", "nosup", "filt", "mod", "seg", "vj", "dealer", "alc"]);
+/* ADM-CAT · Catálogo. ?tab= cats | syn | nosup | filt | mod | seg | vj | dealer | alc | perm · ?c= detalle de una categoría · ?s= la experiencia y los servicios de una subcategoría · ?f= sus filtros · ?m= un módulo. */
+const TABS = new Set(["cats", "syn", "nosup", "filt", "mod", "seg", "vj", "dealer", "etq", "alc", "perm"]);
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const s = await requerir("cat", "ver");
   const sp = await searchParams;
@@ -14,12 +16,19 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   if (sp.s) {
     const sub = await subExperiencia(sp.s);
     if (!sub) notFound();
-    return <Catalogo d={{ tab: "cats", puede, sub }} />;
+    // E-2 · Su actividad de 30 días (la misma consulta agrupada de Analítica › Hogar y Auto, por la base de análisis y con el mínimo de casos), solo para
+    // quien ve Analítica; con enlaces a la analítica y a las colas filtradas.
+    if (sub.cat === "NEG-AUTO" && s.puede("analit", "ver")) {
+      const a = await autoPorSub(s, 30);
+      return <Catalogo d={{ tab: "cats", puede, encender: puede && s.puede("cat", "encender"), sub: { ...sub, actividad: a.filas.find((x) => x.sub === sub.id) ?? null, minCasos: a.min } }} />;
+    }
+    return <Catalogo d={{ tab: "cats", puede, encender: puede && s.puede("cat", "encender"), sub }} />;
   }
   if (sp.c) {
     const cat = await categoriaAdmin(sp.c);
     if (!cat) notFound();
-    return <Catalogo d={{ tab: "cats", puede, cat }} />;
+    // CA-4 · cat:encender (0523, solo Admin): el interruptor de la experiencia y el tipo de cada subcategoría.
+    return <Catalogo d={{ tab: "cats", puede, encender: puede && s.puede("cat", "encender"), cat }} />;
   }
   if (sp.f) {
     const filt = await filtrosAdmin(sp.f);
@@ -52,6 +61,10 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   if (tab === "dealer") d.dealer = { ...(await cargoDealer()), admin: s.role === "admin" };
   // 9al-7 · Alcohol: reglas por licencia y direcciones sin alcohol; cada cambio lo confirma otra persona del equipo.
   if (tab === "alc") { const [a, h] = await Promise.all([alcoholCatalogo(s), historial(["alcohol_rule", "alcohol_area"], null)]); d.alc = { ...a, historial: h }; }
+  // CA-7a · Permisos por estado: quien ve el Catálogo las ve; solo quien enciende categorías (cat:encender) las cambia.
+  if (tab === "perm") { const [p, h] = await Promise.all([permisosAdmin(puede && s.puede("cat", "encender")), historial(["license_rule"], null)]); d.perm = { ...p, historial: h }; }
+  // E-3 · Etiquetas de Auto (ASE, inspector de PA, seguros): quien ve el Catálogo las ve; quien tiene cat:editar las cambia.
+  if (tab === "etq") d.etq = { filas: await (await import("@/lib/esp-etiquetas")).etiquetasEsp(), historial: await historial(["esp_label"], null) };
   if (tab === "seg") { const [seg, h] = await Promise.all([segurosAdmin(s.id), historial(["insurer"], null)]); d.seg = { filas: seg, historial: h }; }
   return <Catalogo d={d} />;
 }

@@ -8,13 +8,14 @@ import { guardados } from "@/lib/categoria";
 import { contexto, evento } from "@/lib/eventos";
 import { ficha, fusionadoEn, registrarVista } from "@/lib/ficha";
 import { menuPublico } from "@/lib/pedir";
+import { conUnidades } from "@/lib/unidades-menu";
 import { rsvPublica } from "@/lib/reservas";
 import { citasPublica } from "@/lib/citas";
 import { oficiosPublico } from "@/lib/oficios-publico";
 import { saludPublico } from "@/lib/salud-publico";
 import { proPublico } from "@/lib/pro-publico";
 import { tiendaPublica } from "@/lib/rentas";
-import { horasApartado, tiendaMia, tiendaPopulares, tiendaVenta } from "@/lib/apartados";
+import { horasApartado, pagoRecogerDe, tiendaMia, tiendaPopulares, tiendaVenta } from "@/lib/apartados";
 import { reglaPlan } from "@/lib/layaway";
 import { mercPublico } from "@/lib/merc-publico";
 import { platosGuardadosDe } from "@/lib/platos-guardados";
@@ -44,6 +45,8 @@ import { BASE_URL } from "@/lib/correo";
 import { auditar, staff } from "@/lib/admin";
 import { tx } from "@/lib/db";
 import { AvisoEquipo } from "./AvisoEquipo";
+import { PaginaSeFue } from "../../NegocioSeFue";
+import { negocioIdo } from "@/lib/negocio-se-fue";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { usd as usdC } from "@/lib/dinero-comun";
 
@@ -81,8 +84,14 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     // 9n-8 · La página de un negocio fusionado lleva al que quedó (enlaces viejos, guardados y buscadores).
     const into = await fusionadoEn(id);
     if (into) permanentRedirect(`/n/${into}`);
-    notFound();
   }
+  // H-1b (P2) · Un negocio que dejó de dar servicio: quien tiene algo vivo con él ve su aviso y lo suyo, también cuando su página sigue abierta para los demás (su dueño
+  // pidió borrar la cuenta). Un negocio que sigue da null.
+  if (!vistaEquipo) {
+    const ido = u ? await negocioIdo(u.id, id) : null;
+    if (ido) return <PaginaSeFue x={ido} es={lang === "es"} />;
+  }
+  if (!f) notFound();
   const [ua, ctx] = [(await headers()).get("user-agent"), await contexto()];
   const fid = f.id;
   if (!vistaEquipo) {
@@ -93,7 +102,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     // 6b · Ficha › Eventos: solo réplica de sus fechas vivas, en Pro.
     f.pro ? eventosDelOrganizador(f.id, u?.id ?? null, lang === "es") : Promise.resolve([]),
     guardados(u?.id ?? null, [f.id]),
-    f.cat === "NEG-FOOD" ? menuPublico(f.id, lang, u?.id ?? null) : Promise.resolve(null),
+    f.cat === "NEG-FOOD" ? menuPublico(f.id, lang, u?.id ?? null).then(conUnidades) : Promise.resolve(null),
     f.cat === "NEG-FOOD" ? rsvPublica(f.id, u?.id ?? null) : Promise.resolve(null),
     resumenResenas(f.id, u?.id ?? null),
     f.pro ? novedadesFicha(f.id, u?.id ?? null) : Promise.resolve(null),
@@ -101,7 +110,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     f.cat === "NEG-BELL" ? citasPublica(f.id, u?.id ?? null) : Promise.resolve(null),
     f.cat === "NEG-AUTO" || f.cat === "NEG-HOGAR" ? oficiosPublico(f.id, u?.id ?? null) : Promise.resolve(null),
     // Tiendas (4q): lo mismo que la Tienda de Auto y Hogar, con tallas y las horas que guarda la tienda (24/48/72).
-    f.cat === "NEG-AUTO" || f.cat === "NEG-HOGAR" || f.cat === "NEG-TIENDA" || f.cat === "NEG-TRANS" ? Promise.all([tiendaPublica(f.id), tiendaVenta(f.id, u?.id ?? null), tiendaMia(u?.id ?? null, f.id), horasApartado(f.id), f.cat === "NEG-TIENDA" ? reglaPlan(f.id) : null, platosGuardadosDe(u?.id ?? null, f.id)]).then(async ([L, V, mia, horas, plan, g]) => ({ L, V, mia, horas, plan, g, pop: f.cat === "NEG-TIENDA" ? await tiendaPopulares(f.id, V) : [] })) : Promise.resolve(null),
+    f.cat === "NEG-AUTO" || f.cat === "NEG-HOGAR" || f.cat === "NEG-TIENDA" || f.cat === "NEG-TRANS" ? Promise.all([tiendaPublica(f.id), tiendaVenta(f.id, u?.id ?? null), tiendaMia(u?.id ?? null, f.id), horasApartado(f.id), f.cat === "NEG-TIENDA" ? reglaPlan(f.id) : null, platosGuardadosDe(u?.id ?? null, f.id)]).then(async ([L, V, mia, horas, plan, g]) => ({ L, V, mia: { ...mia, pagoLinea: f.cat === "NEG-TIENDA" && await pagoRecogerDe(f.id), encargos: f.cat === "NEG-TIENDA" && V.some((x) => x.encargo) && await (await import("@/lib/apartados-encargo")).tomaEncargos(f.id) }, horas, plan, g, pop: f.cat === "NEG-TIENDA" ? await tiendaPopulares(f.id, V) : [] })) : Promise.resolve(null),
     // Doctores (4i): servicios con el precio según tu seguro, quién atiende y «Tu seguro».
     f.cat === "NEG-SALUD" ? saludPublico(f.id, u?.id ?? null) : Promise.resolve(null),
     // Profesionales (4k): el total (honorario + gobierno), la licencia y lo que no puede.

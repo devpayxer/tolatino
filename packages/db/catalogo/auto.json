@@ -1,6 +1,6 @@
 {
  "categoria": "NEG-AUTO",
- "version": 2,
+ "version": 3,
  "subcategorias": [
   {
    "id": "NEG-AUTO-01",
@@ -2935,7 +2935,8 @@
      "kind": "goma",
      "dur": 60,
      "attrs": {
-      "w": "espera"
+      "w": "espera",
+      "pm": true
      },
      "preguntas": [
       {
@@ -3027,7 +3028,8 @@
      "kind": "goma",
      "dur": 45,
      "attrs": {
-      "w": "espera"
+      "w": "espera",
+      "pm": true
      },
      "preguntas": [
       {
@@ -6784,12 +6786,13 @@
     "fijo"
    ],
    "ask": {
-    "veh": "opt",
+    "veh": "no",
     "vin": "no",
     "fotos": "opt",
     "ubic": "opt",
     "sintomas": false,
-    "seguro": false
+    "seguro": false,
+    "pq": "flota"
    },
    "biz_fields": [
     "tipos_veh",
@@ -6817,16 +6820,7 @@
       "w": "deja"
      },
      "coordina": true,
-     "preguntas": [
-      {
-       "es": "¿Cuántos vehículos tiene la flota?",
-       "en": "How many vehicles are in the fleet?"
-      },
-      {
-       "es": "¿Qué tipo de vehículos son?",
-       "en": "What types of vehicles are they?"
-      }
-     ]
+     "preguntas": []
     },
     {
      "key": "cambio_de_aceite_para_flotas",
@@ -6909,12 +6903,7 @@
      "attrs": {
       "w": "dom"
      },
-     "preguntas": [
-      {
-       "es": "¿En qué ciudad están los vehículos?",
-       "en": "Which city are the vehicles in?"
-      }
-     ]
+     "preguntas": []
     },
     {
      "key": "diag_de_vehiculos_de_la_flota",
@@ -8761,7 +8750,8 @@
     "fotos": "opt",
     "ubic": "req",
     "sintomas": false,
-    "seguro": false
+    "seguro": false,
+    "pq": "traslado"
    },
    "biz_fields": [
     "tipos_veh",
@@ -8784,16 +8774,7 @@
       "w": "deja"
      },
      "coordina": true,
-     "preguntas": [
-      {
-       "es": "¿De qué ciudad a qué ciudad?",
-       "en": "From which city to which city?"
-      },
-      {
-       "es": "¿El vehículo enciende y rueda?",
-       "en": "Does it start and roll?"
-      }
-     ]
+     "preguntas": []
     },
     {
      "key": "traslado_entre_estados",
@@ -8913,8 +8894,8 @@
      "coordina": true,
      "preguntas": [
       {
-       "es": "¿Qué subasta y en qué ciudad?",
-       "en": "Which auction, and in which city?"
+       "es": "¿Qué subasta?",
+       "en": "Which auction?"
       }
      ]
     },
@@ -8932,12 +8913,7 @@
       "w": "deja"
      },
      "coordina": true,
-     "preguntas": [
-      {
-       "es": "¿A qué puerto?",
-       "en": "Which port?"
-      }
-     ]
+     "preguntas": []
     },
     {
      "key": "conductor_para_entrega_de_vehiculo",

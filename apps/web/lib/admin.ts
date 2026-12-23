@@ -10,7 +10,7 @@ import { estadoDosPasos, type Dos } from "./equipo/dos-pasos";
 /* Super Admin: quién es del equipo, qué puede hacer y el rastro de cada acción.
    Regla: el permiso se revisa SIEMPRE aquí (servidor). La pantalla solo esconde lo que no puedes. */
 
-export type Accion = "ver" | "editar" | "aprobar" | "retirar" | "exportar";
+export type Accion = "ver" | "editar" | "aprobar" | "retirar" | "exportar" | "encender"; // «encender»: solo cat (0523, CA-4): encender el catálogo de una categoría y cambiar el tipo de una subcategoría
 /* `cities` = las ciudades que ve ESTA vista (vacío = todas): las del rol, o la UNA que la persona eligió en el selector del encabezado (9n-3).
    Casi 270 consultas filtran con `s.cities`, así que el selector filtra todas las secciones a la vez sin tocar ninguna. Una ciudad elegida NUNCA da más
    alcance que el rol: debe estar entre las del rol. `ciudadesRol` son las del rol (vacío = todas) y `ciudadVista` la elegida (null = «Todas»).

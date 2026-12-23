@@ -3,17 +3,19 @@
    (TLAutoBook / TLHogarBook: Servicios, hoja del servicio con Tu vehículo o Tu casa y su compatibilidad, opciones, ¿esperas o
    lo dejas?, extras, depósito; hojas «Tu vehículo» (vhs) y «Tu casa» (hcs)). La misma pestaña y la misma hoja que Belleza
    (Ficha · servicios / Servicio · opciones), compuestas con el sistema de diseño. El servidor recalcula todo al enviar. */
+import { depositoDe, faltaZip, REVISA_ZIP, totalSinRecorte } from "@/lib/total-servicio";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useState, type ComponentType, type MouseEvent } from "react";
 import type { Casa, OficioPub, OficiosPublico, Vehiculo } from "@/lib/oficios-publico";
 import type { AskServicio } from "@/lib/catalogo-sub";
-import { PRE_K, desdeDe, detalleL, precioL, puedePre } from "@/lib/oficios-texto";
-import { admitePq, admitePz } from "@/lib/solicitudes-comun";
+import { PRE_K, cobroMinimo, desdeDe, detalleL, minimoUnidad, precioL, puedeNoSaber, puedePre, unidadDe } from "@/lib/oficios-texto";
+import { admiteLlanta, admitePq, admitePz } from "@/lib/solicitudes-comun";
 import { casaElegir, casaGuardar, vehiculoElegir, vehiculoGuardar } from "./acciones-oficio";
 import { abrirComoLlegar } from "@/lib/como-llegar";
 import { dosIdiomas } from "@/lib/dos-idiomas";
-import { ctaEtiqueta, espPublica } from "@/lib/catalogo-sub-comun";
+import { ctaEtiqueta } from "@/lib/catalogo-sub-comun";
+import { espPublica } from "@/lib/catalogo-auto-comun";
 import { fotoFondo } from "@tolatino/ui";
 
 type N = "Icon" | "Button" | "Chip" | "OptionGroup" | "AddOnRow" | "DepositNote" | "ReservationCard";
@@ -24,7 +26,7 @@ const fondo = (u: string | null, w: number) => (u ? { backgroundImage: fotoFondo
 const stop = (e?: MouseEvent) => e?.stopPropagation();
 const K = "font-mono text-[10px] font-bold tracking-[0.18em] text-ink/60";
 
-export const SZ = (es: unknown): Record<string, string> => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return { c: E2("Carro", "Car"), s: E2("SUV o pickup", "SUV or pickup"), v: E2("Van o 3 filas", "Van or 3 rows"), m: E2("Moto", "Motorcycle"), d: E2("Camión o diésel", "Truck or diesel") }; };
+export const SZ = (es: unknown): Record<string, string> => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return { c: E2("Carro", "Car"), s: E2("SUV o pickup", "SUV or pickup"), v: E2("Van o 3 filas", "Van or 3 rows"), m: E2("Moto", "Motorcycle"), d: E2("Camión o diésel", "Truck or diesel"), r: E2("Casa rodante", "RV"), t: E2("Tráiler", "Trailer") }; };
 const TOPV = ["toyota", "honda", "nissan", "ford", "chevy", "hyundai", "kia", "jeep"];
 const MARCAS: [string, string][] = [["acura", "Acura"], ["alfa", "Alfa Romeo"], ["audi", "Audi"], ["bmw", "BMW"], ["buick", "Buick"], ["cadillac", "Cadillac"], ["chevy", "Chevrolet"], ["chrysler", "Chrysler"], ["dodge", "Dodge"], ["fiat", "Fiat"],
   ["ford", "Ford"], ["freightliner", "Freightliner"], ["genesis", "Genesis"], ["gmc", "GMC"], ["hino", "Hino"], ["honda", "Honda"], ["hyundai", "Hyundai"], ["infiniti", "Infiniti"], ["international", "International"], ["isuzu", "Isuzu"], ["jaguar", "Jaguar"], ["jeep", "Jeep"],
@@ -68,14 +70,10 @@ export function compatCasa(op: OficiosPublico, c: Casa | null, es: boolean) {
   return { ok: true, warn: false, t: E2(`Llega a tu casa${d != null ? ` · ${d} mi` : ""}`, `They reach your home${d != null ? ` · ${d} mi` : ""}`) };
 }
 /* El depósito que verá el cliente (diseño depOf; el servidor decide el de verdad). */
-export function depositoVer(op: OficiosPublico, s: OficioPub, precio: number) {
-  const pol = op.pol;
-  if (!pol.dep || s.a?.walk || ["grua", "emer", "plan"].includes(s.k)) return 0;
-  if (pol.kinds?.length && !pol.kinds.includes(s.k)) return 0;
-  if (pol.min && precio < pol.min) return 0;
-  const amt = pol.big && pol.bigOver && precio >= pol.bigOver ? pol.big : pol.dep;
-  return precio > 0 && !["desde", "cotiza", "pres"].includes(s.k) ? Math.min(amt, precio) : amt;
-}
+/* La misma cuenta que retiene el servidor (depositoDe); con la casa elegida, también el tope de su estado. */
+export const depositoVer = (op: OficiosPublico, s: OficioPub, precio: number, casa?: Casa | null) => depositoDe(op.pol, s, precio, casa?.topes ?? op.topes);
+/* La casa elegida tiene un código postal de ningún estado y este servicio pide depósito: el mismo aviso que da el servidor, donde se elige la casa. */
+export const zipMalo = (op: OficiosPublico, s: OficioPub, precio: number, casa: Casa | null, es: boolean) => (casa && casa.enZona && faltaZip(op.pol, s, precio, casa.topes) ? { ok: false, warn: false, t: es ? REVISA_ZIP.es : REVISA_ZIP.en } : null);
 
 type Hoja = { svc: string; opts: Record<string, number>; adds: number[]; sz: number | null; wm: string | null };
 /* La acción de un servicio según el botón de SU subcategoría (cta). null = la reserva de siempre: la grúa, «sin cita», el negocio que no toma citas, la emergencia y los planes mandan por encima,
@@ -90,22 +88,29 @@ export function accionDe(op: OficiosPublico, s: OficioPub, tienda = false): Acci
   return op.negocio.telefono ? (s.cta === "piezas" ? "piezas" : "llamar") : null;
 }
 /* Qué hace el botón principal de un servicio: la hoja y la fila de la lista leen ESTA misma función (así no dicen cosas distintas). */
-export function modoDe(op: OficiosPublico, s: OficioPub, tienda: boolean) {
+export function modoDe(op: OficiosPublico, s: OficioPub, tienda: boolean, pre = false) {
   const auto = op.rubro === "auto", a = s.a ?? {}, acc = accionDe(op, s, tienda);
   const tiendaGo = acc === "piezas" && tienda, cotizarSolo = acc === "cotizar";
-  const emer = s.k === "emer" && op.tool.h24, plan = s.k === "plan" && (!a.fr || a.fr === "mes") && !auto;
+  // H-1b · La emergencia solo se pide aquí si el despacho puede elegir a ESTE negocio (s.desp, del servidor); si no, se llama.
+  const emer = s.k === "emer" && s.desp === true, plan = s.k === "plan" && (!a.fr || a.fr === "mes") && !auto;
   // Auto C1 · Una grúa que el despacho de urgencias puede elegir (s.desp: lo calcula el servidor con la misma condición del motor) se pide ahora en
   // /emergencia?r=auto; el servidor decide quién llega (Pro, zona, 24/7).
   const desp = auto && s.k === "grua" && op.can && s.desp === true;
-  const llamar = (s.k === "grua" && !desp) || (s.k === "emer" && !emer) || (s.k === "plan" && !plan) || !op.can || acc === "llamar" || (acc === "piezas" && !tiendaGo);
-  return { acc, tiendaGo, cotizarSolo, emer, desp, plan, llamar };
+  // C-2b · Un servicio por llanta con «precio según la medida» (a.pm) no se reserva: se pregunta el precio (la página de pieza). Con un pre-estimado o
+  // presupuesto de ese servicio (?pre=) sí se reserva. Sin Preguntar precio disponible (cotizaciones o piezas apagadas), se llama.
+  const pm = auto && admiteLlanta(a) && !pre && !a.walk && op.can, pmGo = pm && !op.cotOff && !op.solOff.pz;
+  const llamar = (s.k === "grua" && !desp) || (s.k === "emer" && !emer) || (s.k === "plan" && !plan) || !op.can || acc === "llamar" || (acc === "piezas" && !tiendaGo) || (pm && !pmGo)
+    // 22 dic · Lo que se reserva con día y hora necesita a alguien del equipo que reciba visitas (op.atiende): sin nadie, se llama (antes la reserva moría en un paso sin días).
+    || (!op.atiende && !a.walk && !desp && !emer && !plan && !pm && !tiendaGo && !cotizarSolo);
+  return { acc, tiendaGo, cotizarSolo, emer, desp, plan, llamar, pm, pmGo };
 }
 /* La etiqueta de ese botón cuando no depende de lo que la persona vaya eligiendo (null = reserva normal). `corto` quita el precio del plan (la fila ya lo muestra). */
-export function etiquetaBase(op: OficiosPublico, s: OficioPub, es: boolean, tienda: boolean, corto = false): string | null {
-  const E2 = (x: string, y: string) => dosIdiomas(es, x, y), m = modoDe(op, s, tienda);
-  if (m.emer) return E2("Pedir ayuda ahora", "Get help now");
+export function etiquetaBase(op: OficiosPublico, s: OficioPub, es: boolean, tienda: boolean, corto = false, pre = false): string | null {
+  const E2 = (x: string, y: string) => dosIdiomas(es, x, y), m = modoDe(op, s, tienda, pre);
+  if (m.emer) return corto ? E2("Pedir ahora", "Request now") : E2("Pedir ayuda ahora", "Get help now");
   if (m.desp) return E2("Pedir ahora", "Request now");
   if (m.plan && !m.llamar) return corto ? E2("Empezar el plan", "Start the plan") : `${E2("Empezar el plan · ", "Start the plan · ")}${dinero(s.cents)}${E2("/mes", "/mo")}`;
+  if (m.pmGo) return E2("Preguntar precio", "Ask for the price");
   if (m.tiendaGo) return ctaEtiqueta("piezas", !es);
   if (m.cotizarSolo) return ctaEtiqueta("cotizar", !es);
   if (m.llamar) return m.acc === "llamar" || m.acc === "piezas" ? ctaEtiqueta("llamar", !es) : E2("Llamar al negocio", "Call the business");
@@ -114,7 +119,7 @@ export function etiquetaBase(op: OficiosPublico, s: OficioPub, es: boolean, tien
 }
 /* Datos de la especialidad que se cuentan como nota (marcas y tipos de vehículo ya alimentan «Trabaja con tu vehículo»). */
 const ESP_NOTA = ["espera_sala", "transporte_cortesia", "pago_plazos", "vende_piezas", "instala"];
-export function useOficio(op: OficiosPublico | null, es: boolean, sesion: boolean, tienda?: () => void) {
+export function useOficio(op: OficiosPublico | null, es: boolean, sesion: boolean, tienda?: () => void, gomas = false) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter();
   const [hoja, setHoja] = useState<Hoja | null>(null);
@@ -133,7 +138,7 @@ export function useOficio(op: OficiosPublico | null, es: boolean, sesion: boolea
   const veh = vehs.find((v) => v.def) ?? vehs[0] ?? null, casa = casas.find((c) => c.def) ?? casas[0] ?? null;
   const cp = auto ? compatVeh(op, veh, es) : compatCasa(op, casa, es);
   const abrir = (svc: string, e?: MouseEvent) => { stop(e); setHoja({ svc, opts: {}, adds: [], sz: null, wm: null }); };
-  const item = (s: OficioPub) => ({ id: s.id, name: nm(s.name), foto: s.foto, meta: detalleL(op.rubro, s, es).toUpperCase(), price: precioL(s, es), k: s.k, walk: !!s.a?.walk, lbl: auto ? etiquetaBase(op, s, es, !!tienda, true) : null, desp: modoDe(op, s, !!tienda).desp });
+  const item = (s: OficioPub) => ({ id: s.id, name: nm(s.name), foto: s.foto, meta: detalleL(op.rubro, s, es).toUpperCase(), price: precioL(s, es), k: s.k, walk: !!s.a?.walk, lbl: auto || s.k === "emer" ? etiquetaBase(op, s, es, !!tienda, true, !!pre) : null, emer: modoDe(op, s, !!tienda, !!pre).emer, desp: modoDe(op, s, !!tienda, !!pre).desp, llama: !op.atiende && modoDe(op, s, !!tienda, !!pre).llamar, pm: modoDe(op, s, !!tienda, !!pre).pm });
   const seccionesDe = (L: OficioPub[]) => [...op.secciones.map((sc) => ({ title: nm(sc.name).toUpperCase(), items: L.filter((s) => s.sec === sc.id).map(item) })),
     { title: E2("OTROS", "OTHER"), items: L.filter((s) => !op.secciones.some((sc) => sc.id === s.sec)).map(item) }].filter((x) => x.items.length);
   // Con servicios en 2 o más especialidades, primero por especialidad (en el orden del negocio) y dentro las secciones de siempre; sin especialidad, al final. Con 0 o 1, la lista de hoy.
@@ -148,7 +153,9 @@ export function useOficio(op: OficiosPublico | null, es: boolean, sesion: boolea
   notes.push(auto ? ["shield", E2("Nada se hace ni se cobra sin tu OK. El taller te da el estimado antes de tocar el carro.", "Nothing is done or charged without your OK. The shop gives you the estimate before touching the car.")]
     : ["shield", E2("Precio completo antes de empezar. Si algo cambia, te pregunta primero.", "Full price before starting. If something changes, they ask you first.")]);
   for (const k of ESP_NOTA) if (op.esp[k] === true) notes.push(["check", espPublica(k, !es)]);
-  if (!op.can) notes.push(["clock", op.off === "tope" ? E2("Llama para pedir tu cita o pasa por el negocio.", "Call to book or stop by.") : E2("Por ahora no toma citas en línea: llama al negocio.", "Not taking online bookings right now: call the business.")]);
+  for (const x of op.etq ?? []) notes.push(["check", nm(x)]); // ASE, inspector de PA, seguros: el rótulo vigente del Super Admin
+  const reserva = op.can && op.atiende; // se puede reservar en línea: el negocio toma citas y hay quien las reciba
+  if (!reserva) notes.push(["clock", op.off === "tope" ? E2("Llama para pedir tu cita o pasa por el negocio.", "Call to book or stop by.") : E2("Por ahora no toma citas en línea: llama al negocio.", "Not taking online bookings right now: call the business.")]);
   // «Desde $N»: la misma regla que la tarjeta de la categoría (lib/oficios-texto.ts desdeDe).
   const precios = op.servicios.map(desdeDe).filter((n): n is number => n != null);
   const desde = precios.length ? Math.min(...precios) : 0;
@@ -162,18 +169,18 @@ export function useOficio(op: OficiosPublico | null, es: boolean, sesion: boolea
     { k: E2("EMERGENCIAS", "EMERGENCIES"), v: op.tool.h24 ? "24/7" : E2("No", "No") },
     { k: E2("DEPÓSITO", "DEPOSIT"), v: dep ? dinero(dep) : E2("No pide", "None") },
   ];
-  const nota = !op.can ? notes.find((n) => n[0] === "clock")?.[1] ?? "" : op.pol.auto ? E2("Confirma al instante: si ves la hora libre, es tuya.", "Confirms instantly: if the time is open, it is yours.")
+  const nota = !reserva ? notes.find((n) => n[0] === "clock")?.[1] ?? "" : op.pol.auto ? E2("Confirma al instante: si ves la hora libre, es tuya.", "Confirms instantly: if the time is open, it is yours.")
     : E2(`Booking es una solicitud: el negocio confirma en ~${op.pol.resp} min.`, `Booking is a request: the business confirms in ~${op.pol.resp} min.`);
   return {
-    op, es, E2, auto, nm, secs, notes, top: op.servicios.slice(0, 4).map(item), desde, riel, nota, abrir, hoja, setHoja, cerrar: () => setHoja(null),
+    op, es, E2, auto, nm, reserva, secs, notes, top: op.servicios.slice(0, 4).map(item), desde, riel, nota, abrir, hoja, setHoja, cerrar: () => setHoja(null),
     veh, casa, vehs, casas, setVehs, setCasas, cp, sheet, setSheet: (x: null | "veh" | "casa") => { if (x && !sesion) { router.push(`/entrar?volver=${encodeURIComponent(location.pathname + location.search)}`); return; } setSheet(x); },
-    llamar: () => { if (op.negocio.telefono) location.href = `tel:${op.negocio.telefono}`; }, pre, tienda, accion: (s: OficioPub) => accionDe(op, s, !!tienda),
+    llamar: () => { if (op.negocio.telefono) location.href = `tel:${op.negocio.telefono}`; }, pre, tienda, gomas: gomas && !!tienda, accion: (s: OficioPub) => accionDe(op, s, !!tienda),
   };
 }
 export type Of = NonNullable<ReturnType<typeof useOficio>>;
 
 function Fila({ v, it, tarjeta }: { v: Of; it: Of["top"][number]; tarjeta?: boolean }) {
-  const cta = !v.op.can || (it.k === "grua" && !it.desp) ? v.E2("Llamar", "Call") : it.walk ? v.E2("Ver", "See") : it.lbl ?? (v.auto ? v.E2("Reservar", "Book") : "Booking");
+  const cta = it.emer && it.lbl ? it.lbl : !v.op.can || it.llama || (it.k === "grua" && !it.desp) || it.k === "emer" ? v.E2("Llamar", "Call") : it.walk ? v.E2("Ver", "See") : it.lbl ?? v.E2("Reservar", "Book");
   return (
     <div className={tarjeta ? "flex items-center gap-[13px] rounded-[18px] border border-ink/[.08] bg-white p-3.5" : "flex items-center gap-[13px] border-b border-ink/[.07] py-3.5"}>
       <button type="button" onClick={(e) => v.abrir(it.id, e)} className="flex min-w-0 flex-1 cursor-pointer items-center gap-[13px] text-left">
@@ -181,7 +188,8 @@ function Fila({ v, it, tarjeta }: { v: Of; it: Of["top"][number]; tarjeta?: bool
         <div className="min-w-0 flex-1">
           <div className="text-[14.5px] font-bold leading-[1.3]">{it.name}</div>
           <div className="mt-1 font-mono text-[10px] font-semibold leading-[1.4] tracking-[0.04em] text-ink/60">{it.meta}</div>
-          <div className="mt-1.5 font-display text-[16px] font-extrabold leading-none tracking-[-0.02em]">{it.price}</div>
+          <div className="mt-1.5 font-display text-[16px] font-extrabold leading-none tracking-[-0.02em]">{it.pm ? v.E2("Pregunta el precio", "Ask for the price") : it.price}</div>
+          {it.pm && <div data-pm className="mt-1.5 text-[11.5px] font-semibold leading-[1.3] text-ink/60">{v.E2("El precio depende de la medida", "The price depends on the tire size")}</div>}
         </div>
       </button>
       <Button variant="soft" size="md" onClick={(e: MouseEvent) => v.abrir(it.id, e)}>{cta}</Button>
@@ -255,29 +263,37 @@ export function OfHoja({ v }: { v: Of }) {
     onToggle: (i) => up({ wm: ((s.dur ?? 0) <= 120 ? ["espera", "deja"] : ["deja"])[i] ?? null }) });
   const extras = a.x ?? [];
   const base = a.sz && szIdx != null ? a.sz[szIdx]! : s.cents;
-  let total = base, dur = s.dur ?? 0;
-  s.opts.forEach((g, gi) => { const o = g.o[q.opts[String(gi)] ?? -1]; if (o) { total += o.p; dur += o.m; } });
+  let dur = s.dur ?? 0;
+  const cambios: number[] = [];
+  s.opts.forEach((g, gi) => { const o = g.o[q.opts[String(gi)] ?? -1]; if (o) { cambios.push(o.p); dur += o.m; } });
+  // La misma regla que el servidor (lib/total-servicio.ts): un total que las opciones dejan en $0 o menos no vale; nunca se dice «Gratis».
+  const conOp = totalSinRecorte(base, cambios), sinTotal = conOp === null;
+  let total = conOp ?? 0;
+  // H-1a · Por medida o por hora, aquí se dice desde cuánto (el mínimo del servicio): cuánto mide o cuántas horas se elige al reservar.
+  const libre = puedeNoSaber(unidadDe(s));
+  if (libre) total = Math.max(total * minimoUnidad(s), cobroMinimo(s));
   q.adds.forEach((i) => { const x = extras[i]; if (x) { total += x.p; dur += x.m; } });
   const precioOk = !a.sz || szIdx != null;
-  const totalL = s.k === "cotiza" ? E2("Se cotiza", "Quoted") : precioOk ? `${["desde", "pres"].includes(s.k) ? E2("Desde ", "From ") : ""}${s.k === "hora" ? `${dinero(total)}/h` : s.k === "plan" ? precioL({ ...s, cents: total }, es) : total ? dinero(total) : E2("Gratis", "Free")}` : `${E2("Desde ", "From ")}${dinero(a.sz![0]!)}`;
-  const dep = depositoVer(op, s, total);
-  const pend = groups.find((g) => !g.done), bad = !!cpU && !cpU.ok, sinDato = auto ? vehM === "req" && !v.veh : !v.casa;
+  const totalL = sinTotal ? E2("No disponible", "Not available") : s.k === "cotiza" ? E2("Se cotiza", "Quoted") : precioOk ? `${(["desde", "pres"].includes(s.k) || libre) && total > 0 ? E2("Desde ", "From ") : ""}${s.gratis && !total ? E2("Gratis", "Free") : s.k === "plan" ? precioL({ ...s, cents: total }, es) : total ? dinero(total) : E2("Gratis", "Free")}` : `${E2("Desde ", "From ")}${dinero(a.sz![0]!)}`;
+  const dep = depositoVer(op, s, total, auto ? null : v.casa), zipM = auto ? null : zipMalo(op, s, total, v.casa, es);
+  const pend = groups.find((g) => !g.done), bad = (!!cpU && !cpU.ok) || !!zipM, sinDato = auto ? vehM === "req" && !v.veh : !v.casa;
   // Lo que no tiene Booking en este bloque: la grúa y «solo sin cita» se llaman o se visitan; emergencia, presupuesto a
   // varios y planes llegan con sus bloques (4e y 4f): por ahora se llama al negocio.
-  // 4e: la emergencia se pide a todos los 24/7 que llegan a tu casa (/emergencia); la grúa y los planes, todavía llamando.
-  const { acc, tiendaGo, cotizarSolo, emer, desp, plan, llamar } = modoDe(op, s, !!v.tienda);
-  const cta = etiquetaBase(op, s, es, !!v.tienda) ?? (sinDato ? (auto ? E2("Agrega tu vehículo", "Add your vehicle") : E2("Agrega tu casa", "Add your home"))
-    : bad ? E2("No se puede con este", "Not possible with this one") : pend ? `${E2("Elige: ", "Choose: ")}${pend.title.toLowerCase()}` : acc === "reservar" ? ctaEtiqueta("reservar", !es) : auto ? E2("Elegir día y hora", "Choose day and time") : E2("Elegir franja", "Choose a time window"));
+  // 4e: la emergencia se pide a los Pro 24/7 que llegan a tu casa (/emergencia); la grúa y los planes, todavía llamando.
+  const { acc, tiendaGo, cotizarSolo, emer, desp, plan, llamar, pm, pmGo } = modoDe(op, s, !!v.tienda, !!v.pre);
+  const cta = etiquetaBase(op, s, es, !!v.tienda, false, !!v.pre) ?? (sinDato ? (auto ? E2("Agrega tu vehículo", "Add your vehicle") : E2("Agrega tu casa", "Add your home"))
+    : bad ? E2("No se puede con este", "Not possible with this one") : pend ? `${E2("Elige: ", "Choose: ")}${pend.title.toLowerCase()}` : sinTotal ? E2("Elige otra opción", "Choose another option") : acc === "reservar" ? ctaEtiqueta("reservar", !es) : auto ? E2("Elegir día y hora", "Choose day and time") : E2("Elegir franja", "Choose a time window"));
   const go = () => {
     if (desp) return router.push(`/emergencia?r=auto&b=${op.negocio.id}${a.sym?.find((k) => k.startsWith("u:")) ? `&ek=${encodeURIComponent(a.sym.find((k) => k.startsWith("u:"))!)}` : ""}`);
     if (emer) return router.push(`/emergencia?b=${op.negocio.id}${a.sym?.[0] ? `&ek=${encodeURIComponent(a.sym[0])}` : ""}`);
     if (plan && !llamar) return router.push(`/n/${op.negocio.id}/plan?s=${s.id}`);
+    if (pmGo) return router.push(`/n/${op.negocio.id}/pieza?s=${s.id}`);
     if (tiendaGo) { v.cerrar(); return v.tienda?.(); }
     if (cotizarSolo) return router.push(`/n/${op.negocio.id}/preestimado?s=${s.id}`);
     if (llamar) return v.llamar();
     if (a.walk) return void abrirComoLlegar({ dir: op.negocio.direccion ?? op.negocio.nombre });
     if (sinDato) return v.setSheet(auto ? "veh" : "casa");
-    if (bad || pend) return;
+    if (bad || pend || sinTotal) return;
     const p = new URLSearchParams({ s: s.id });
     const o = Object.entries(q.opts).map(([g, k]) => `${g}-${k}`).join(","); if (o) p.set("o", o);
     if (q.adds.length) p.set("a", q.adds.join(","));
@@ -296,14 +312,24 @@ export function OfHoja({ v }: { v: Of }) {
       </div>
       <div className="px-5 pb-6 pt-[18px]">
         <div className="font-display text-[22px] font-extrabold leading-[1.15] tracking-[-0.035em]">{v.nm(s.name)}</div>
-        <div className="mt-[9px] flex flex-wrap items-center gap-2.5"><span className="font-display text-[17px] font-extrabold leading-none tracking-[-0.02em]">{totalL}</span><span className="font-mono text-[10px] font-semibold tracking-[0.06em] text-ink/60">{detalleL(op.rubro, { ...s, dur: dur || s.dur }, es).toUpperCase()}</span></div>
+        <div className="mt-[9px] flex flex-wrap items-center gap-2.5"><span className="font-display text-[17px] font-extrabold leading-none tracking-[-0.02em]">{pm ? E2("Pregunta el precio", "Ask for the price") : totalL}</span>{pm ? <span data-por-llanta className="font-mono text-[10px] font-semibold tracking-[0.06em] text-ink/60">{E2("POR LLANTA", "PER TIRE")}</span> : null}<span className="font-mono text-[10px] font-semibold tracking-[0.06em] text-ink/60">{detalleL(op.rubro, { ...s, dur: dur || s.dur }, es).toUpperCase()}</span></div>
         {v.nm(s.desc) && <p className="mt-2.5 text-pretty text-[13px] leading-[1.6] text-ink/65">{v.nm(s.desc)}</p>}
         {(a.inc?.length || a.no?.length) ? (
           <div className="mt-3 flex flex-col gap-1.5">
             {(a.inc ?? []).map((z) => <div key={z.es} className="flex items-start gap-2 text-[12.5px] font-medium leading-[1.45] text-ink/75"><span className="grid flex-none pt-0.5"><Icon name="check" size={13} color="var(--tl-open)" strokeWidth={2.2} /></span>{v.nm(z)}</div>)}
             {(a.no ?? []).map((z) => <div key={z.es} className="flex items-start gap-2 text-[12.5px] font-medium leading-[1.45] text-ink/60"><span className="grid flex-none pt-0.5"><Icon name="info" size={13} color="rgba(11,14,18,.6)" /></span>{v.nm(z)}</div>)}
           </div>) : null}
-        {!llamar && !desp && !a.walk && !(auto && vehM === "no") && <div className="mt-5"><Bloque v={v} sz={!!a.sz} /></div>}
+        {!llamar && !desp && !pm && !a.walk && !(auto && vehM === "no") && <div className="mt-5"><Bloque v={zipM ? { ...v, cp: zipM } : v} sz={!!a.sz} /></div>}
+        {pm && (
+          <div data-screen-label="Servicio · el precio depende de la medida" className="mt-5 rounded-2xl bg-paper p-3.5">
+            <div className="flex items-start gap-[11px]">
+              <span className="grid h-9 w-9 flex-none place-items-center rounded-[11px] bg-action/[.12]"><Icon name="info" size={18} color="var(--tl-action)" /></span>
+              <div className="min-w-0 flex-1"><div data-pm className="text-[14px] font-extrabold leading-[1.3]">{E2("El precio depende de la medida", "The price depends on the tire size")}</div>
+                <div className="mt-[3px] text-pretty text-[12px] font-medium leading-[1.5] text-ink/65">{E2("Dinos la medida y cuántas llantas. El negocio te responde el precio por llanta ya instalada.", "Tell us the size and how many tires. The business replies with the price per installed tire.")}</div></div>
+            </div>
+            {v.gomas && v.tienda && <div className="mt-3 flex"><Button variant="secondary" size="md" block onClick={() => { v.cerrar(); v.tienda?.(); }}>{E2("Ver las de tu medida", "See the ones in your size")}</Button></div>}
+          </div>
+        )}
         {groups.map((g, gi) => <div key={gi} className="mt-5 grid"><OptionGroup title={g.title} meta={g.meta} required done={g.done} reqLabel={lbl.req} doneLabel={lbl.ready} options={g.opts} onToggle={g.onToggle} /></div>)}
         {extras.length > 0 && !llamar && !desp && (
           <div className="mt-5 border-t border-ink/[.08] pt-[18px]">
@@ -348,8 +374,8 @@ export function OfHoja({ v }: { v: Of }) {
   );
   const pie = (
     <div className="flex flex-none items-center gap-3.5 border-t border-ink/[.08] bg-white px-4 pb-[22px] pt-3 lg:pb-4">
-      <div className="flex-none pl-1"><div className="font-mono text-[9px] font-semibold tracking-[0.12em] text-ink/60">{E2("TOTAL", "TOTAL")}</div><div className="mt-1 font-display text-[19px] font-extrabold leading-none tracking-[-0.02em]">{totalL}</div></div>
-      <div className="flex min-w-0 flex-1"><Button block icon={emer || desp ? "warning" : llamar ? "phone" : cotizarSolo ? "image" : undefined} variant={emer || desp ? "danger" : undefined} disabled={!emer && !desp && !plan && !llamar && !a.walk && !tiendaGo && !cotizarSolo && !sinDato && (bad || !!pend)} onClick={go}>{cta}</Button></div>
+      <div className="flex-none pl-1"><div className="font-mono text-[9px] font-semibold tracking-[0.12em] text-ink/60">{E2("TOTAL", "TOTAL")}</div><div className="mt-1 font-display text-[19px] font-extrabold leading-none tracking-[-0.02em]">{pm ? E2("Pregunta el precio", "Ask for the price") : totalL}</div></div>
+      <div className="flex min-w-0 flex-1"><Button block icon={emer || desp ? "warning" : llamar ? "phone" : cotizarSolo ? "image" : pmGo ? "search" : undefined} variant={emer || desp ? "danger" : undefined} disabled={!emer && !desp && !plan && !llamar && !a.walk && !tiendaGo && !cotizarSolo && !pmGo && !sinDato && (bad || !!pend)} onClick={go}>{cta}</Button></div>
     </div>
   );
   return (
@@ -365,13 +391,18 @@ export function OfHoja({ v }: { v: Of }) {
 
 /* Hojas «Tu vehículo» y «Tu casa» (diseño vehVals / casaVals). */
 function Marco({ v, titulo, sub, children, pie }: { v: Of; titulo: string; sub: string; children: React.ReactNode; pie: React.ReactNode }) {
+  return <HojaVeh etiqueta={v.auto ? "Mi vehículo" : "Mi casa"} titulo={titulo} sub={sub} cerrar={() => v.setSheet(null)} cerrarL={v.E2("Cerrar", "Close")} pie={pie}>{children}</HojaVeh>;
+}
+/* La hoja de abajo (teléfono) o centrada (escritorio) de «Tu vehículo» y «Tu casa». D-2: la usa también Mi cuenta › Mis vehículos (agregar, editar,
+   millaje y «Lo hice yo»), para que sea la MISMA hoja en los dos lados. */
+export function HojaVeh({ etiqueta, titulo, sub, cerrar, cerrarL, children, pie }: { etiqueta: string; titulo: string; sub: string; cerrar: () => void; cerrarL: string; children: React.ReactNode; pie: React.ReactNode }) {
   return (
-    <div data-screen-label={v.auto ? "Mi vehículo" : "Mi casa"} className="fixed inset-0 z-[70]">
-      <div onClick={() => v.setSheet(null)} className="absolute inset-0 bg-ink/50" />
+    <div data-screen-label={etiqueta} className="fixed inset-0 z-[70]">
+      <div onClick={cerrar} className="absolute inset-0 bg-ink/50" />
       <div role="dialog" aria-modal="true" aria-label={titulo} className="absolute inset-x-0 bottom-0 top-[60px] flex flex-col overflow-hidden rounded-t-[26px] bg-white lg:inset-auto lg:left-1/2 lg:top-1/2 lg:max-h-[86vh] lg:w-[560px] lg:-translate-x-1/2 lg:-translate-y-1/2 lg:rounded-[26px]">
         <div className="flex items-start gap-3 border-b border-ink/[.07] px-5 pb-3.5 pt-5">
           <div className="min-w-0 flex-1"><div className="font-display text-[20px] font-extrabold tracking-[-0.03em]">{titulo}</div><div className="mt-1 text-pretty text-[12.5px] font-medium leading-[1.5] text-ink/60">{sub}</div></div>
-          <button type="button" aria-label={v.E2("Cerrar", "Close")} onClick={() => v.setSheet(null)} className="grid h-9 w-9 flex-none place-items-center rounded-xl bg-ink/5"><Icon name="close" size={15} strokeWidth={2.4} /></button>
+          <button type="button" aria-label={cerrarL} onClick={cerrar} className="grid h-9 w-9 flex-none place-items-center rounded-xl bg-ink/5"><Icon name="close" size={15} strokeWidth={2.4} /></button>
         </div>
         <div className="flex flex-1 flex-col gap-4 overflow-y-auto px-5 py-4">{children}</div>
         <div className="flex-none border-t border-ink/[.08] px-4 pb-[22px] pt-3 lg:pb-4">{pie}</div>
@@ -410,18 +441,53 @@ export function PreguntasServicio({ es, pide, resp, setResp, seguro, setSeguro }
   );
 }
 
+/* El formulario del vehículo (marca, modelo, año, millaje, tipo, y placa y VIN si se piden). D-2: lo comparten la hoja de la ficha y Mi cuenta ›
+   Mis vehículos (agregar y editar): la MISMA forma en los dos lados; el servidor valida con una sola función (validarVehiculo). */
+export type FormVeh = { mk: string; model: string; other: string; y: number | null; mi: string; sz: string; tire: string; mkOpen: boolean; placa: string; vin: string };
+export const formVacio = (): FormVeh => ({ mk: "", model: "", other: "", y: null, mi: "", sz: "", tire: "", mkOpen: false, placa: "", vin: "" });
+export const formDe = (v: Vehiculo): FormVeh => ({ mk: v.make, model: MODELOS[v.make] ? v.model : "", other: MODELOS[v.make] ? "" : v.model, y: v.year, mi: v.mileage != null ? String(v.mileage) : "", sz: v.size, tire: v.tire ?? "", mkOpen: false, placa: v.placa ?? "", vin: v.vin ?? "" });
+export const modeloDe = (f: FormVeh) => (MODELOS[f.mk] ? f.model : f.other.trim());
+export const formListo = (f: FormVeh) => !!(f.mk && f.y && f.sz && modeloDe(f).length >= 1);
+export const datosDe = (f: FormVeh, vin: boolean) => ({ year: f.y!, make: f.mk, model: modeloDe(f), mileage: f.mi ? Number(f.mi) : null, size: f.sz, tire: f.tire || null, ...(vin ? { placa: f.placa || null, vin: f.vin || null } : {}) });
+export function FormVehiculo({ es, f, setF, vin, errC }: { es: boolean; f: FormVeh; setF: (f: FormVeh) => void; vin: boolean; errC: { placa?: string; vin?: string } }) {
+  const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  const M = MODELOS[f.mk];
+  const anios = Array.from({ length: 27 }, (_, i) => new Date().getFullYear() - i);
+  if (f.y && !anios.includes(f.y)) anios.push(f.y);
+  return (<>
+    <Chips k={E2("MARCA", "MAKE")} items={[...TOPV.map((k) => ({ l: mkName(k, es), on: f.mk === k, onClick: () => setF({ ...f, mk: k, model: "", other: "", tire: "", mkOpen: false }) })),
+      { l: f.mk && !TOPV.includes(f.mk) ? `${mkName(f.mk, es)} ▾` : E2("Otra marca ▾", "Other make ▾"), on: !!f.mk && !TOPV.includes(f.mk), onClick: () => setF({ ...f, mkOpen: !f.mkOpen }) }]} />
+    {f.mkOpen && <select aria-label={E2("Marca", "Make")} value={f.mk} onChange={(e) => setF({ ...f, mk: e.target.value, model: "", other: "", tire: "", mkOpen: false })} className="h-11 rounded-[13px] border border-ink/[.12] bg-white px-3 text-[13.5px] font-semibold">
+      <option value="">{E2("Elige la marca", "Pick the make")}</option>{MARCAS.filter((m) => !TOPV.includes(m[0])).map(([k, l]) => <option key={k} value={k}>{k === "otra" ? E2("Otra marca", "Other make") : l}</option>)}</select>}
+    {M ? <Chips k={E2("MODELO", "MODEL")} items={[...M.map(([n, sz, tire]) => ({ l: n, on: f.model === n, onClick: () => setF({ ...f, model: n, sz, tire }) })), ...(f.model && !M.some((m) => m[0] === f.model) ? [{ l: f.model, on: true, onClick: () => setF({ ...f, model: f.model }) }] : [])]} />
+      : f.mk ? <div><div className={K}>{f.mk === "otra" ? E2("MARCA Y MODELO", "MAKE AND MODEL") : E2("MODELO", "MODEL")}</div><input aria-label={E2("Modelo", "Model")} value={f.other} onChange={(e) => setF({ ...f, other: e.target.value.slice(0, 40) })} placeholder={f.mk === "otra" ? E2("Ej.: Suzuki Grand Vitara", "E.g. Suzuki Grand Vitara") : E2("Escríbelo", "Type it")} className="mt-2 box-border h-11 w-full rounded-[13px] border border-ink/[.12] px-3.5 text-[13.5px] font-semibold outline-none" /></div> : null}
+    <Chips k={E2("AÑO", "YEAR")} items={anios.map((y) => ({ l: String(y), on: f.y === y, onClick: () => setF({ ...f, y }) }))} />
+    <div><div className={K}>{E2("MILLAJE · OPCIONAL", "MILEAGE · OPTIONAL")}</div><input aria-label={E2("Millaje", "Mileage")} inputMode="numeric" value={f.mi} onChange={(e) => setF({ ...f, mi: e.target.value.replace(/\D/g, "").slice(0, 7) })} placeholder={E2("Ej.: 84200", "E.g. 84200")} className="mt-2 box-border h-11 w-full rounded-[13px] border border-ink/[.12] px-3.5 font-mono text-[13.5px] font-bold outline-none" /></div>
+    <Chips k={E2("TIPO", "TYPE")} items={(["c", "s", "v", "m", "d", "r", "t"] as const).map((k) => ({ l: SZ(es)[k]!, on: f.sz === k, onClick: () => setF({ ...f, sz: k }) }))} />
+    {vin && <>
+      <div><label htmlFor="veh-placa" className={K}>{E2("PLACA · OPCIONAL", "PLATE · OPTIONAL")}</label><input id="veh-placa" value={f.placa} aria-invalid={!!errC.placa} aria-describedby={errC.placa ? "veh-placa-e" : undefined} onChange={(e) => setF({ ...f, placa: e.target.value.toUpperCase().replace(/[^A-Z0-9 -]/g, "").slice(0, 12) })} placeholder={E2("Ej.: ABC1234", "E.g. ABC1234")} className="mt-2 box-border h-11 w-full rounded-[13px] border border-ink/[.12] px-3.5 font-mono text-[13.5px] font-bold outline-none" />
+        {errC.placa && <div id="veh-placa-e" role="alert" className="mt-1.5 text-[12px] font-semibold text-danger">{errC.placa}</div>}</div>
+      <div><label htmlFor="veh-vin" className={K}>{E2("VIN (17 CARACTERES) · OPCIONAL", "VIN (17 CHARACTERS) · OPTIONAL")}</label><input id="veh-vin" value={f.vin} aria-invalid={!!errC.vin} aria-describedby={errC.vin ? "veh-vin-e" : undefined} onChange={(e) => setF({ ...f, vin: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 17) })} placeholder="1HGCM82633A004352" className="mt-2 box-border h-11 w-full rounded-[13px] border border-ink/[.12] px-3.5 font-mono text-[13.5px] font-bold outline-none" />
+        {errC.vin && <div id="veh-vin-e" role="alert" className="mt-1.5 text-[12px] font-semibold text-danger">{errC.vin}</div>}
+        <div className="mt-1.5 text-pretty text-[12px] font-medium leading-[1.5] text-ink/60">{E2("Con la placa o el VIN, el taller da con la pieza exacta.", "With the plate or VIN, the shop finds the exact part.")}</div></div>
+    </>}
+  </>);
+}
+/* Qué campo nombra el error del servidor (para ponerlo debajo de ese campo). */
+export const campoDelError = (msgEs: string, vin: boolean): "placa" | "vin" | null => (vin && /VIN/.test(msgEs) ? "vin" : vin && /placa/i.test(msgEs) ? "placa" : null);
+
 export function HojaVehiculo({ v, vin = false }: { v: Of; vin?: boolean }) {
   const { E2, es } = v;
   const [modo, setModo] = useState<"list" | "form">(v.vehs.length ? "list" : "form");
-  const [f, setF] = useState<{ mk: string; model: string; other: string; y: number | null; mi: string; sz: string; tire: string; mkOpen: boolean; placa: string; vin: string }>({ mk: "", model: "", other: "", y: null, mi: "", sz: "", tire: "", mkOpen: false, placa: "", vin: "" });
+  const [f, setF] = useState<FormVeh>(formVacio());
   const [err, setErr] = useState(""), [errC, setErrC] = useState<{ placa?: string; vin?: string }>({}), [busy, setBusy] = useState(false);
   if (v.sheet !== "veh") return null;
-  const M = MODELOS[f.mk], modelo = M ? f.model : f.other.trim(), can = !!(f.mk && f.y && f.sz && modelo.length >= 1);
+  const can = formListo(f);
   const guardar = async () => { if (!can || busy) return; setBusy(true); setErr(""); setErrC({});
-    const r = await vehiculoGuardar({ year: f.y!, make: f.mk, model: modelo, mileage: f.mi ? Number(f.mi) : null, size: f.sz, tire: f.tire || null, ...(vin ? { placa: f.placa || null, vin: f.vin || null } : {}) }).catch(() => null); setBusy(false);
+    const r = await vehiculoGuardar(datosDe(f, vin)).catch(() => null); setBusy(false);
     if (r?.ok) { v.setVehs(r.lista); v.setSheet(null); } else if (r && !r.ok) {
       const m = es ? r.msg.es : r.msg.en;
-      const campo = vin && /VIN/.test(r.msg.es) ? "vin" : vin && /placa/i.test(r.msg.es) ? "placa" : null;
+      const campo = campoDelError(r.msg.es, vin);
       if (campo) { setErrC({ [campo]: m }); setTimeout(() => document.getElementById(`veh-${campo}-e`)?.scrollIntoView({ block: "center", behavior: "smooth" }), 60); } else setErr(m);
     } else setErr(E2("No se pudo guardar.", "Could not save.")); };
   const elegir = async (id: string) => { const r = await vehiculoElegir(id).catch(() => null); if (r?.ok) v.setVehs(r.lista); };
@@ -435,22 +501,7 @@ export function HojaVehiculo({ v, vin = false }: { v: Of; vin?: boolean }) {
         <div className="flex"><Button variant="secondary" icon="plus" onClick={() => setModo("form")}>{E2("Agregar otro vehículo", "Add another vehicle")}</Button></div>
       </>) : (<>
         {v.vehs.length > 0 && <button type="button" onClick={() => setModo("list")} className="inline-flex min-h-11 items-center gap-1.5 self-start text-[12.5px] font-bold text-action"><Icon name="chevronLeft" size={14} />{E2("Tus vehículos", "Your vehicles")}</button>}
-        <Chips k={E2("MARCA", "MAKE")} items={[...TOPV.map((k) => ({ l: mkName(k, es), on: f.mk === k, onClick: () => setF({ ...f, mk: k, model: "", other: "", tire: "", mkOpen: false }) })),
-          { l: f.mk && !TOPV.includes(f.mk) ? `${mkName(f.mk, es)} ▾` : E2("Otra marca ▾", "Other make ▾"), on: !!f.mk && !TOPV.includes(f.mk), onClick: () => setF({ ...f, mkOpen: !f.mkOpen }) }]} />
-        {f.mkOpen && <select aria-label={E2("Marca", "Make")} value={f.mk} onChange={(e) => setF({ ...f, mk: e.target.value, model: "", other: "", tire: "", mkOpen: false })} className="h-11 rounded-[13px] border border-ink/[.12] bg-white px-3 text-[13.5px] font-semibold">
-          <option value="">{E2("Elige la marca", "Pick the make")}</option>{MARCAS.filter((m) => !TOPV.includes(m[0])).map(([k, l]) => <option key={k} value={k}>{k === "otra" ? E2("Otra marca", "Other make") : l}</option>)}</select>}
-        {M ? <Chips k={E2("MODELO", "MODEL")} items={M.map(([n, sz, tire]) => ({ l: n, on: f.model === n, onClick: () => setF({ ...f, model: n, sz, tire }) }))} />
-          : f.mk ? <div><div className={K}>{f.mk === "otra" ? E2("MARCA Y MODELO", "MAKE AND MODEL") : E2("MODELO", "MODEL")}</div><input aria-label={E2("Modelo", "Model")} value={f.other} onChange={(e) => setF({ ...f, other: e.target.value.slice(0, 40) })} placeholder={f.mk === "otra" ? E2("Ej.: Suzuki Grand Vitara", "E.g. Suzuki Grand Vitara") : E2("Escríbelo", "Type it")} className="mt-2 box-border h-11 w-full rounded-[13px] border border-ink/[.12] px-3.5 text-[13.5px] font-semibold outline-none" /></div> : null}
-        <Chips k={E2("AÑO", "YEAR")} items={Array.from({ length: 27 }, (_, i) => new Date().getFullYear() - i).map((y) => ({ l: String(y), on: f.y === y, onClick: () => setF({ ...f, y }) }))} />
-        <div><div className={K}>{E2("MILLAJE · OPCIONAL", "MILEAGE · OPTIONAL")}</div><input aria-label={E2("Millaje", "Mileage")} inputMode="numeric" value={f.mi} onChange={(e) => setF({ ...f, mi: e.target.value.replace(/\D/g, "").slice(0, 7) })} placeholder={E2("Ej.: 84200", "E.g. 84200")} className="mt-2 box-border h-11 w-full rounded-[13px] border border-ink/[.12] px-3.5 font-mono text-[13.5px] font-bold outline-none" /></div>
-        <Chips k={E2("TIPO", "TYPE")} items={(["c", "s", "v", "m", "d"] as const).map((k) => ({ l: SZ(es)[k]!, on: f.sz === k, onClick: () => setF({ ...f, sz: k }) }))} />
-        {vin && <>
-          <div><label htmlFor="veh-placa" className={K}>{E2("PLACA · OPCIONAL", "PLATE · OPTIONAL")}</label><input id="veh-placa" value={f.placa} aria-invalid={!!errC.placa} aria-describedby={errC.placa ? "veh-placa-e" : undefined} onChange={(e) => setF({ ...f, placa: e.target.value.toUpperCase().replace(/[^A-Z0-9 -]/g, "").slice(0, 12) })} placeholder={E2("Ej.: ABC1234", "E.g. ABC1234")} className="mt-2 box-border h-11 w-full rounded-[13px] border border-ink/[.12] px-3.5 font-mono text-[13.5px] font-bold outline-none" />
-            {errC.placa && <div id="veh-placa-e" role="alert" className="mt-1.5 text-[12px] font-semibold text-danger">{errC.placa}</div>}</div>
-          <div><label htmlFor="veh-vin" className={K}>{E2("VIN (17 CARACTERES) · OPCIONAL", "VIN (17 CHARACTERS) · OPTIONAL")}</label><input id="veh-vin" value={f.vin} aria-invalid={!!errC.vin} aria-describedby={errC.vin ? "veh-vin-e" : undefined} onChange={(e) => setF({ ...f, vin: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 17) })} placeholder="1HGCM82633A004352" className="mt-2 box-border h-11 w-full rounded-[13px] border border-ink/[.12] px-3.5 font-mono text-[13.5px] font-bold outline-none" />
-            {errC.vin && <div id="veh-vin-e" role="alert" className="mt-1.5 text-[12px] font-semibold text-danger">{errC.vin}</div>}
-            <div className="mt-1.5 text-pretty text-[12px] font-medium leading-[1.5] text-ink/60">{E2("Con la placa o el VIN, el taller da con la pieza exacta.", "With the plate or VIN, the shop finds the exact part.")}</div></div>
-        </>}
+        <FormVehiculo es={es} f={f} setF={setF} vin={vin} errC={errC} />
         <div className="text-pretty text-[12px] font-medium leading-[1.5] text-ink/60">{E2("Se guarda en tu cuenta. El precio, el estimado y la garantía van con tu vehículo.", "Saved to your account. The price, estimate and warranty go with your vehicle.")}</div>
       </>)}
     </Marco>
@@ -524,13 +575,13 @@ export function OfRiel({ v, onCta }: { v: Of; onCta: () => void }) {
         {v.riel.map((m) => <div key={m.k} className="min-w-0 rounded-[14px] bg-paper px-2.5 py-[11px]"><div className="font-mono text-[8.5px] font-bold tracking-[0.1em] text-ink/60">{m.k}</div><div className="mt-1.5 text-[13px] font-bold leading-[1.3]">{m.v}</div></div>)}
       </div>
       <div className="text-pretty text-[12.5px] font-medium leading-[1.55] text-ink/60">{v.nota}</div>
-      {v.op.can && <div className="flex"><Button icon="calendar" block onClick={onCta}>Booking</Button></div>}
+      {v.reserva && <div className="flex"><Button icon="calendar" block onClick={onCta}>Booking</Button></div>}
     </div>
   );
 }
 export function OfBarra({ v, onCta }: { v: Of; onCta: () => void }) {
   const { E2 } = v;
-  if (v.hoja || v.sheet || !v.op.can) return null;
+  if (v.hoja || v.sheet || !v.reserva) return null;
   return (
     <div data-screen-label="Ficha · barra de citas" className="fixed inset-x-0 bottom-0 z-30 flex items-center gap-3 border-t border-line bg-paper/95 px-5 pb-[22px] pt-[13px] backdrop-blur-[14px] lg:hidden">
       <div className="min-w-0 flex-1">

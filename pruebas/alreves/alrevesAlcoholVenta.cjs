@@ -92,7 +92,7 @@ const casos = [
   [CM, "`coalesce(${a}.age_min > 0 or ${a}.alcohol_class is not null or ${a}.restricted = 'alcohol', false)`", "`(${a}.age_min > 0 or ${a}.alcohol_class is not null or ${a}.restricted = 'alcohol')`", "«es alcohol» que puede ser null (esconde el pan)", "esAlcoholSql no es EL predicado"],
   [AV, "(av.regla is not null and alcohol_articulo_ok(${a}.id, ${a}.business_id, av.regla, av.vino, av.rtd))", "(av.regla is not null)", "el catálogo sin alcohol_articulo_ok", "alcoholOkSql y VENTA_NEGOCIO_SQL"],
   [P, "i.age_min as edad,", "i.age_min as edad, i.age_min = 0 as sin_edad,", "otro filtro de edad en el menú", "un filtro de alcohol que no pasa por esAlcoholSql"],
-  [P, "nosell: !i.sell || i.tienda || !i.alc_ok,", "nosell: !i.sell || i.tienda,", "el menú deja pedir el alcohol que no se vende", "el menú (menuPublico y crearPedido)"],
+  [P, "nosell: !i.sell || i.tienda || !i.alc_ok || i.tax === null,", "nosell: !i.sell || i.tienda || i.tax === null,", "el menú deja pedir el alcohol que no se vende", "el menú (menuPublico y crearPedido)"],
   // El cupón.
   [P, "const baseCupon = L.filter((x) => !x.it.es_alc).reduce(", "const baseCupon = L.filter(() => true).reduce(", "filtro () => true", "el cupón toma solo lo que no es alcohol"],
   [P, "cuponDe(c, b.id, p.cupon, userId, baseCupon)", "cuponDe(c, b.id, p.cupon, userId, sub)", "el cupón toma el subtotal con alcohol", "el cupón toma solo lo que no es alcohol"],
@@ -113,7 +113,7 @@ const casos = [
   [MER, "      if (!A.ok) throw new SinAlcohol(A.msg);\n", "", "el sustituto sin volver a decidir", "aceptar un sustituto de alcohol vuelve a decidir"],
   [MER, "      ...(aNombreDe ? { aNombreDe } : {}) });\n", "      });\n", "el extra por peso a otro vendedor", "el extra por peso se retiene a nombre del mismo vendedor"],
   [MER, "    const A = errorAlcohol(e);\n    if (A) return { ...no(A.es, A.en), alcohol: { motivo: A.motivo, items: [] } };\n", "", "el mercado: lo que la base rechaza al confirmar es un 500", "crearPedidoMercado: lo que la base rechaza al confirmar"],
-  [PUB, "i.in_store_only or not i.sell or not ao.ok as tienda", "i.in_store_only or not i.sell as tienda", "la tienda pública vende el alcohol que no se vende", "la tienda pública pinta el alcohol"],
+  [PUB, "i.in_store_only or not i.sell or not ao.ok or ", "i.in_store_only or not i.sell or ", "la tienda pública vende el alcohol que no se vende", "la tienda pública pinta el alcohol"],
   // decidirAlcohol, leer() y la edad.
   [AV, "JSON.stringify(lineas), p.modo", "JSON.stringify([]), p.modo", "decidirAlcohol manda []", "decidirAlcohol manda a la base las líneas tal como vienen"],
   [AV, "&& Number.isFinite(l.q)).map(", "&& Number.isInteger(l.q) && l.q > 0).map(", "decidirAlcohol se calla la media cerveza", "decidirAlcohol manda a la base las líneas tal como vienen"],

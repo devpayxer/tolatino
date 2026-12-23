@@ -31,6 +31,10 @@ const ALCOHOL = (E2: (a: string, b: string) => string): Record<string, { t: stri
   "alcohol.noche": { t: E2("Vida nocturna con alcohol", "Nightlife with alcohol"), n: E2("Bebidas de bares y discotecas, siempre consumo en el local.", "Drinks from bars and clubs, always consumed on site.") },
   "alcohol.drive": { t: E2("Alcohol por DoorDash Drive", "Alcohol through DoorDash Drive"), n: E2("Solo con la adenda de alcohol, el permiso del Super Admin y el consentimiento del cliente.", "Only with the alcohol addendum, Super Admin approval and customer consent.") },
 });
+/* P-1 · Los interruptores de Tiendas con su nombre en ES/EN. */
+const TIENDAS = (E2: (a: string, b: string) => string): Record<string, { t: string; n: string }> => ({
+  "tiendas.pago_recoger": { t: E2("Pagar en línea lo que se recoge", "Pay online for pickup"), n: E2("Las tiendas pueden cobrar con tarjeta los apartados que se recogen; se cobra al entregar.", "Stores can charge pickup holds by card; charged at handover.") },
+});
 export function SistemaFlags({ flags, ciudades, l, editar }: { flags: FlagAdm[]; ciudades: CiudadFlag[]; l: L; editar: boolean }) {
   const { E2 } = par(l), cuando = cuandoL(l), router = useRouter(), w = useAncho(), desk = w >= 1024;
   const [conf, setConf] = useState<Confirmar | null>(null), [toast, setToast] = useToast();
@@ -72,6 +76,7 @@ export function SistemaFlags({ flags, ciudades, l, editar }: { flags: FlagAdm[];
     return <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 720 }}><PanelBloques bloques={B} /><Toast t={toast} desk={desk} /></div>;
   }
   const RP = { ...REPARTO(E2), ...ALCOHOL(E2) }, reparto = flags.filter((f) => REPARTO(E2)[f.key]), alcohol = flags.filter((f) => f.key.startsWith("alcohol."));
+  const NOM = { ...RP, ...TIENDAS(E2) };
   const grupos = [reparto, alcohol, flags.filter((f) => !RP[f.key] && !f.key.startsWith("alcohol."))].filter((g) => g.length);
   const abrir = (f: FlagAdm) => { setSel(f); setOn(f.enabled); setScope(f.scope); setCities(f.cities); setPct(String(f.scope === "percent" ? f.percent : 10)); };
   return (
@@ -81,8 +86,8 @@ export function SistemaFlags({ flags, ciudades, l, editar }: { flags: FlagAdm[];
       <PanelBloques bloques={[
         { type: "note", tone: "info", icon: "info", t: E2("Los que tienen su pantalla (El Compa, las apps, Push, las fichas, el pie de la web) se cambian ahí. Por ciudad o por porcentaje solo los que el código lee persona por persona.", "Those with their own screen (El Compa, the apps, Push, the listings, the web footer) are changed there. By city or percentage only those the code reads person by person.") },
         ...grupos.map((g) => ({ type: "rows" as const, k: g === reparto ? E2("REPARTIDOR INDEPENDIENTE, ENVÍOS Y MANDAO", "INDEPENDENT DRIVERS, SHIPMENTS AND MANDAO") : g === alcohol ? E2("ALCOHOL · APAGADO EN PRODUCCIÓN HASTA QUITAR EL CANDADO", "ALCOHOL · OFF IN PRODUCTION UNTIL THE LOCK IS REMOVED") : E2(`${g.length} INTERRUPTORES`, `${g.length} FLAGS`), cols: desk ? "repeat(auto-fill,minmax(360px,1fr))" : undefined, items: g.map((f) => ({
-          key: f.key, icon: "bolt", t: RP[f.key] ? `${RP[f.key]!.t} · ${f.key}` : f.key,
-          s: f.segundaEtapa ? `${RP[f.key] ? RP[f.key]!.n + " · " : ""}${E2("Segunda etapa: no se enciende mientras el reparto esté en la etapa 1 (repartidor del negocio y DoorDash Drive). Lo cambia una migración con la decisión del fundador.", "Second stage: it cannot be turned on while delivery is in stage 1 (the business's own driver and DoorDash Drive). A migration changes it, on the founder's decision.")}` : `${RP[f.key] ? RP[f.key]!.n : f.note ?? ""}${RP[f.key] || f.note ? " · " : ""}${f.duenio ? `${E2("Se cambia en", "Changed in")} ${E2(f.duenio.t.es, f.duenio.t.en)}` : alcance(f)}${f.por ? ` · ${f.por} · ${cuando(f.at)}` : ""}`,
+          key: f.key, icon: "bolt", t: NOM[f.key] ? `${NOM[f.key]!.t} · ${f.key}` : f.key,
+          s: f.segundaEtapa ? `${NOM[f.key] ? NOM[f.key]!.n + " · " : ""}${E2("Segunda etapa: no se enciende mientras el reparto esté en la etapa 1 (repartidor del negocio y DoorDash Drive). Lo cambia una migración con la decisión del fundador.", "Second stage: it cannot be turned on while delivery is in stage 1 (the business's own driver and DoorDash Drive). A migration changes it, on the founder's decision.")}` : `${NOM[f.key] ? NOM[f.key]!.n : f.note ?? ""}${NOM[f.key] || f.note ? " · " : ""}${f.duenio ? `${E2("Se cambia en", "Changed in")} ${E2(f.duenio.t.es, f.duenio.t.en)}` : alcance(f)}${f.por ? ` · ${f.por} · ${cuando(f.at)}` : ""}`,
           tag: f.segundaEtapa ? E2("SEGUNDA ETAPA", "SECOND STAGE") : !f.enabled ? E2("APAGADO", "OFF") : f.scope === "all" ? E2("ENCENDIDO", "ON") : f.scope === "city" ? E2("POR CIUDAD", "BY CITY") : `${f.percent} %`,
           tone: !f.enabled ? "neutral" : f.scope === "all" ? "signal" : "action",
           dim: f.segundaEtapa || undefined,

@@ -3,10 +3,11 @@
    CAMBIO · NO PUDIERON (con sus fechas libres) · SIN RESPUESTA · CANCELADA · FIESTA TERMINADA. La línea fija «La fecha no es tuya
    hasta que te la confirmen.» va mientras no esté confirmada. Pasos, tu fiesta, tu dinero (depósito · resto el día del evento ·
    total) y las acciones: Llamar · Cancelar (con la regla que aplica) · Aceptar esta hora / No me sirve · Pedir esta. */
+import { cancelaFiesta } from "@/lib/puede-cancelar";
 import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
-import { useState, type ComponentType } from "react";
+import { useState, type ComponentType, type ReactNode } from "react";
 import { diaFiesta, EVT, LINEA_FIESTA } from "@/lib/fiestas-comun";
 import type { FiestaVista } from "@/lib/fiestas-reservas";
 import { fiestaAccion } from "./acciones";
@@ -21,7 +22,7 @@ const horaL = (m: number) => `${Math.floor(m / 60) % 12 || 12}:${String(m % 60).
 const hora = (t: number | undefined) => (t ? new Date(t).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: "America/New_York" }) : "");
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-export function FiestaEstado({ x, es }: { x: FiestaVista; es: boolean }) {
+export function FiestaEstado({ x, es, franja = null }: { franja?: ReactNode; x: FiestaVista; es: boolean }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter(), nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es), linea = nm(LINEA_FIESTA);
   const [ocupado, setOcupado] = useState(false), [error, setError] = useState<string | null>(null), [flash, setFlash] = useState<string | null>(null), [confirmar, setConfirmar] = useState(false);
   const hacer = async (que: "cancelar" | "aceptar" | "nogracias", ok: string) => {
@@ -51,7 +52,7 @@ export function FiestaEstado({ x, es }: { x: FiestaVista; es: boolean }) {
     expired: ["clock", "bg-ink/[.06]", "rgba(11,14,18,.6)", E2("SIN RESPUESTA", "NO REPLY"), E2("No contestaron en 24 h", "No reply within 24 h"), `${devT} ${E2("Mira abajo sus fechas libres.", "See their free dates below.")}`.trim()],
     cancelled: ["close", "bg-ink/[.06]", "rgba(11,14,18,.6)", E2("CANCELADA", "CANCELLED"), x.motivoNeg ? E2(`${B} canceló la fecha`, `${B} cancelled the date`) : E2("Cancelaste la fecha", "You cancelled the date"),
       x.motivoNeg ? `«${x.motivoNeg}». ${devT || (cobrado ? E2("La devolución todavía no sale: escríbenos en Soporte y lo resolvemos.", "The refund has not gone out yet: write to us in Support and we will sort it out.") : E2("No se cobró nada.", "Nothing was charged."))}` : x.perdio ? (queda > 0 && queda !== dep ? E2(`Lo que quedaba del depósito (${dinero(queda)}) se quedó con ${B}.`, `${B} kept what was left of the deposit (${dinero(queda)}).`) : E2(`El depósito de ${dinero(dep)} se quedó con ${B}.`, `The ${dinero(dep)} deposit was kept by ${B}.`)) : devT || E2("No se cobró nada.", "Nothing was charged.")],
-    done: ["check", "bg-signal/[.18]", "var(--tl-open-text)", vis ? E2("VISITA HECHA", "TOUR DONE") : E2("FIESTA TERMINADA", "PARTY DONE"), cuando, vis ? E2("Si te gustó, pide la fecha.", "If you liked it, request the date.") : E2(`Pagaste ${dinero(x.acuerdo?.fee ?? x.tot)} en total, como dice el acuerdo.`, `You paid ${dinero(x.acuerdo?.fee ?? x.tot)} in total, per the agreement.`)],
+    done: ["check", "bg-signal/[.18]", "var(--tl-open-text)", vis ? E2("VISITA HECHA", "TOUR DONE") : E2("FIESTA TERMINADA", "PARTY DONE"), cuando, vis ? E2("Si te gustó, pide la fecha.", "If you liked it, request the date.") : x.k !== "cotiza" && !(x.acuerdo?.fee ?? x.tot) ? E2("Fue gratis: no pagaste nada.", "It was free: you paid nothing.") : E2(`Pagaste ${dinero(x.acuerdo?.fee ?? x.tot)} en total, como dice el acuerdo.`, `You paid ${dinero(x.acuerdo?.fee ?? x.tot)} in total, per the agreement.`)],
   };
   const h = H[x.status] ?? H.pending!;
   const ev = (k: string) => x.linea.find((z) => z.kind === k)?.at;
@@ -64,7 +65,7 @@ export function FiestaEstado({ x, es }: { x: FiestaVista; es: boolean }) {
     [E2("DÓNDE", "WHERE"), x.donde && x.donde.k !== "local" ? `${x.donde.t ?? E2("Dirección borrada", "Address erased")}${x.donde.mi != null ? ` · ${x.donde.mi} mi` : ""}` : (x.negocio.direccion ?? (x.negocio.alConfirmar ? E2("La dirección se ve al confirmar", "The address shows once confirmed") : B))], ...(x.nota ? [[E2("TU NOTA", "YOUR NOTE"), `«${x.nota}»`] as [string, string]] : [])];
   const resto = Math.max(0, x.tot - dep), cotiza = x.k === "cotiza";
   const depEstado = !dep ? "" : x.pago.st === "held" ? E2("RETENIDO", "HELD") : x.pago.st === "captured" ? E2("COBRADO", "CHARGED") : liberado ? E2("LIBERADO", "RELEASED") : devuelto ? E2("DEVUELTO", "REFUNDED") : x.perdio ? E2("SE QUEDÓ", "KEPT") : "";
-  const vivo = ["pending", "change_proposed", "confirmed"].includes(x.status) && !(x.status === "confirmed" && x.pasada);
+  const vivo = cancelaFiesta(x);
   const reglaCx = x.status !== "confirmed" ? `${E2("Aún no confirman: es gratis.", "Not confirmed yet: it is free.")} ${pideCx || sinCargo}`
     : !dep ? E2("No pagaste depósito: no se cobra nada.", "You paid no deposit: nothing is charged.")
     : x.diasFaltan >= x.cancelDias ? `${E2(`Faltan ${x.diasFaltan} días (${x.cancelDias} o más): es gratis.`, `${x.diasFaltan} days left (${x.cancelDias} or more): it is free.`)} ${pideCx || sinCargo}`
@@ -80,6 +81,7 @@ export function FiestaEstado({ x, es }: { x: FiestaVista; es: boolean }) {
           <div className="mt-[5px] truncate font-mono text-[9.5px] font-semibold tracking-[0.06em] text-ink/60">{`${E2("FIESTA #", "PARTY #")}${x.numero} · ${B}`.toUpperCase()}</div></div>
       </div>
       <div className="mx-auto flex max-w-[560px] flex-col gap-3 px-4 pt-4">
+        {franja}
         {flash && <div role="status" className="flex items-center gap-[9px] rounded-[14px] bg-signal/[.16] px-3.5 py-[11px]"><Icon name="check" size={15} color="var(--tl-open-text)" strokeWidth={2.4} /><span className="text-[12.5px] font-bold text-open-text">{flash}</span></div>}
         {error && <div role="alert" className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}
         <div data-screen-label="Fiesta · estado" className="rounded-[20px] border border-ink/[.07] bg-white px-[18px] pb-5 pt-6 text-center">
@@ -104,8 +106,8 @@ export function FiestaEstado({ x, es }: { x: FiestaVista; es: boolean }) {
             <div className="border-b border-ink/[.07] px-[15px] py-3"><span className="font-mono text-[10px] font-bold tracking-[0.2em] text-ink/60">{E2("TU DINERO", "YOUR MONEY")}</span></div>
             <div className="px-[15px] py-0.5">
               <div className="flex justify-between gap-3 py-[11px]"><span className="text-[12.5px] font-semibold">{E2("Depósito", "Deposit")}{x.pago.l4 ? <span className="ml-1.5 font-mono text-[9.5px] text-ink/60">{`${(x.pago.marca ?? "").toUpperCase()} ·· ${x.pago.l4}`}</span> : null}</span><span className="text-[12.5px] font-bold">{dep ? `${dinero(dep)}${depEstado ? ` · ${depEstado}` : ""}` : E2("No pidió", "None")}</span></div>
-              <div className="flex justify-between gap-3 border-t border-ink/[.06] py-[11px]"><span className="text-[12.5px] font-semibold">{E2("Resto, el día del evento", "Rest, on the event day")}</span><span className="text-[12.5px] font-bold">{["declined", "expired", "cancelled"].includes(x.status) ? E2("No se cobra", "Not charged") : cotiza ? E2("Según el acuerdo", "Per the agreement") : `${dinero(resto)} · ${E2("a ", "to ")}${B}`}</span></div>
-              <div className="flex justify-between gap-3 border-t border-ink/[.06] py-3 text-[14px] font-extrabold"><span>TOTAL</span><span>{cotiza ? `${E2("Desde ", "From ")}${dinero(x.tot)}` : dinero(x.tot)}</span></div>
+              <div className="flex justify-between gap-3 border-t border-ink/[.06] py-[11px]"><span className="text-[12.5px] font-semibold">{E2("Resto, el día del evento", "Rest, on the event day")}</span><span className="text-[12.5px] font-bold">{["declined", "expired", "cancelled"].includes(x.status) ? E2("No se cobra", "Not charged") : cotiza ? E2("Según el acuerdo", "Per the agreement") : !x.tot ? E2("Nada", "Nothing") : `${dinero(resto)} · ${E2("a ", "to ")}${B}`}</span></div>
+              <div className="flex justify-between gap-3 border-t border-ink/[.06] py-3 text-[14px] font-extrabold"><span>TOTAL</span><span>{cotiza ? `${E2("Desde ", "From ")}${dinero(x.tot)}` : x.tot ? dinero(x.tot) : E2("Gratis", "Free")}</span></div>
             </div>
             {x.acuerdo && (
               <details className="border-t border-ink/[.06] px-[15px] py-3"><summary className="cursor-pointer text-[12.5px] font-bold text-action">{E2(`El acuerdo por escrito · versión ${x.acuerdo.v}`, `The written agreement · version ${x.acuerdo.v}`)}</summary>

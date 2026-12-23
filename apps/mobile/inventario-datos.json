@@ -59,7 +59,7 @@
       "propositos": ["funcionamiento"],
       "ligado": true, "opcional": true,
       "apps": ["cliente", "delivery"],
-      "tablas": ["user_addresses.street", "user_homes.address_id", "shipment_parties.street", "mandao_contacts.street", "operations.address_text", "operations.address_ref", "operations.address_geom", "service_requests.address_text", "service_requests.address_ref", "service_requests.address_geom", "operations.tow_dest", "service_requests.tow_dest"],
+      "tablas": ["user_addresses.street", "user_homes.address_id", "shipment_parties.street", "mandao_contacts.street", "operations.address_text", "operations.address_ref", "operations.address_geom", "service_requests.address_text", "service_requests.address_ref", "service_requests.address_geom", "operations.tow_dest", "service_requests.tow_dest", "operations.dest_geom", "service_requests.dest_geom"],
       "guarda": { "es": "Mientras las tengas guardadas; las borras en Mi cuenta › Direcciones. La de un Envío, un Mandao o un servicio de Auto queda con ese viaje o esa cita (recibos y reclamos) y se vacía, con sus puntos, al borrar tu cuenta.", "en": "While you keep them saved; delete them in My account › Addresses. The one on a Delivery, a Mandao or an Auto service stays with that trip or booking (receipts and claims) and is erased, along with its points, when you delete your account." }
     },
     {
@@ -269,6 +269,10 @@
   ],
   "$noPersonales": "Columnas que el guardián privacidadCoherente encuentra por su nombre (teléfono, correo, geom, fotos, mensajes…) y que NO son datos personales de la persona que usa la app, con su porqué. Cada una nueva se clasifica aquí o en una categoría de arriba.",
   "noPersonales": {
+    "subcategory_controls.license_need": "La clase de permiso que pide una subcategoría entera (0570, C-0a): una clave de una lista, no la licencia ni la identificación de una persona.",
+    "subcategory_profiles.license_need": "La misma clase en su sitio de antes (0533, CA-7a): desde la 0570 no se lee ni se escribe.",
+    "license_rules.license_class": "La clase de permiso que cumple una licencia en un estado (0532, CA-7a): una clave de una lista («licor»), no la licencia de nadie.",
+    "service_templates.license_need": "La clase de permiso que pide un servicio sugerido del catálogo (0528, CA-7a): una clave de una lista («certificacion_epa_608»), no la licencia ni la identificación de una persona.",
     "alcohol_licenses.license_id": "La licencia de licor del NEGOCIO (licenses.id, 9al-1): un número del catálogo de licencias del negocio, no la licencia de conducir ni una identificación de una persona.",
     "alcohol_license_events.license_id": "La historia de la licencia de licor del NEGOCIO (licenses.id, 9al-1): no es la licencia de conducir ni una identificación de una persona.",
     "alcohol_zonas_sin_entrega.geom": "Una zona donde no se entrega alcohol (municipio, campus, otro local con licencia; 9al-1): un polígono que pone el equipo, no la ubicación de una persona.",

@@ -1,4 +1,8 @@
 import "server-only";
+import { VE_LA_CASA } from "./lugar-pedido";
+import { CONTROL_OK, CON_PRECIO_CATALOGO } from "./visible-publico";
+import { sinParte, textoParte, textoParteFuera } from "./partes-vivas";
+import { atiendeEnDestino, SIN_PERMISO_AHI } from "./estado-cliente";
 import type { PoolClient } from "pg";
 import { contexto, type Ctx } from "./citas";
 import { cobrarOperacion, comision, devolucionesDe, devolverAlCancelar, registrarRetencion, soltarRetencion, soltarSuelta, SWEEP, type Retenida } from "./cobros";
@@ -27,6 +31,8 @@ export const HORAS_F = [600, 660, 720, 780, 840, 900, 960, 1020, 1080, 1140, 120
 export const HORAS_V = [600, 660, 780, 840, 900, 960]; // visita al salón 10 AM – 4 PM
 import { usd as money } from "./dinero-comun";
 import { uuidONulo } from "./llave-sql";
+import { precioCambio } from "./total-servicio";
+import { direccionCita, type DirVista } from "./lugar-auto";
 const no = (es: string, en: string, extra?: Record<string, true>) => ({ ok: false as const, msg: { es, en } as Bi, ...extra });
 
 /* Lo que se cobra por lo elegido (el servidor; la pantalla muestra lo mismo con la misma función). */
@@ -43,10 +49,10 @@ type Svc = SvcFiesta & { dur: number };
 async function servicio(c: PoolClient | ReturnType<typeof db>, negocio: string, id: string): Promise<Svc | null> {
   if (!ID.test(id)) return null;
   return (await c.query<Svc>(
-    `select i.id::text, i.section_id::text as sec, i.name, coalesce(i.descr, '{"es":"","en":""}'::jsonb) as desc, i.price_cents as cents, coalesce(i.svc_kind, 'fijo') as k,
+    `select i.id::text, i.section_id::text as sec, i.name, ('{"es":"","en":""}'::jsonb || coalesce(i.descr, '{}')) as desc, i.price_cents as cents, i.is_free as gratis, coalesce(i.svc_kind, 'fijo') as k,
             (i.svc_attrs->>'h')::float8 as h, (i.svc_attrs->>'cap')::int as cap, coalesce((i.svc_attrs->>'mont')::boolean, false) as mont,
             coalesce(i.svc_attrs->'inc', '[]'::jsonb) as inc, i.svc_attrs->'u' as u, (i.svc_attrs->>'per')::int as per, (i.svc_attrs->>'min')::int as min, i.photos[1] as foto, coalesce(i.duration_min, 120) as dur
-       from items i where i.id = $1::bigint and i.business_id = $2 and i.module = 'svc' and i.removed_at is null and i.sell and i.status = 'live' and not i.is_extra`, [id, negocio])).rows[0] ?? null;
+       from items i where i.id = $1::bigint and i.business_id = $2 and i.module = 'svc' and i.removed_at is null and i.sell and i.status = 'live' and not i.is_extra and ${CONTROL_OK("i")} and ${CON_PRECIO_CATALOGO("i")}`, [id, negocio])).rows[0] ?? null;
 }
 type Ajustes = { dep: number; guests: number | null; perDay: number; ahead: number; cancel: number };
 async function ajustes(c: PoolClient | ReturnType<typeof db>, negocio: string): Promise<Ajustes> {
@@ -100,11 +106,11 @@ export async function bookingFiesta(negocio: string, svcId: string, userId: stri
 }
 
 /* ── Enviar la solicitud ── */
-export type FiestaIn = {
+export type FiestaIn = { vistoGratis?: boolean;
   svc: string; day: string; m: number; e?: string; g?: number | null; qty?: number | null; horas?: number | null;
   donde?: { k: "local" | "casa" | "salon"; id?: string } | null; nota?: string; sms?: boolean; pm?: string | null; clave: string;
 };
-type Res = { ok: true; numero: string } | { ok: false; msg: Bi; tarjeta?: true; fecha?: true; verificar?: import("./pagos/pasarela").Verificar };
+type Res = { ok: true; numero: string } | { ok: false; msg: Bi; precio?: true; tarjeta?: true; fecha?: true; verificar?: import("./pagos/pasarela").Verificar };
 export async function pedirFecha(userId: string, negocio: string, f: FiestaIn, entorno: string, ip: string | null): Promise<Res> {
   if (!UUID.test(String(f?.clave)) || !ID.test(String(f?.svc)) || !YMD.test(String(f?.day))) return no("Revisa tu solicitud y vuelve a intentarlo.", "Check your request and try again.");
   const nota = String(f.nota ?? "").replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").trim().slice(0, 300);
@@ -121,6 +127,8 @@ export async function pedirFecha(userId: string, negocio: string, f: FiestaIn, e
     const x = await contexto(c, negocio, ["NEG-FIESTA"]);
     const s = x ? await servicio(c, negocio, String(f.svc)) : null;
     if (!x || !s) { await c.query("rollback"); return no("Ese servicio no se pide en línea.", "That service is not requested online."); }
+    const cambio = precioCambio(f.vistoGratis, s);
+    if (cambio) { await c.query("rollback"); return no(cambio.es, cambio.en, { precio: true }); }
     if (!x.mods.includes("citas") || x.off.citas || x.off.svc) { await c.query("rollback"); return no(`${x.name} no toma fechas en línea por ahora: llama al negocio.`, `${x.name} is not taking dates online right now: call the business.`); }
     // 9n · «Total por escrito» (servicio que se cotiza) es de Cotizaciones: en pausa el servidor no la recibe (modules_off.cot).
     if (s.k === "cotiza" && x.off.cot) { await c.query("rollback"); return no(PAUSA_COT.es, PAUSA_COT.en); }
@@ -159,6 +167,8 @@ export async function pedirFecha(userId: string, negocio: string, f: FiestaIn, e
              from businesses v, businesses b where v.id = $1 and v.status = 'active' and v.category_id = 'NEG-FIESTA' and b.id = $3`, [d.id, zone, negocio])).rows[0];
       if (!r) { await c.query("rollback"); return no("Esa dirección ya no está. Elige otra.", "That address is gone. Pick another."); }
       if (!r.ok) { await c.query("rollback"); return no(`Queda fuera de la zona de ${x.name} (hasta ${zone} millas).`, `It is outside ${x.name}'s area (up to ${zone} miles).`); }
+      // CA-7a (P4) · La fiesta es donde diga el cliente: lo que pide permiso lo pide también en ese estado.
+      if (!(await atiendeEnDestino(c, s.id, d.k === "casa" ? { dir: d.id } : { negocio: d.id }))) { await c.query("rollback"); return no(SIN_PERMISO_AHI.es, SIN_PERMISO_AHI.en); }
       donde = { k: d.k, id: d.id, t: r.t, mi: r.mi };
     }
     const pend = (await c.query<{ n: number }>(`select count(*)::int as n from operations where user_id = $1 and kind = 'party' and status in ('pending', 'change_proposed')`, [userId])).rows[0]?.n ?? 0;
@@ -179,7 +189,7 @@ export async function pedirFecha(userId: string, negocio: string, f: FiestaIn, e
     }
     // El paquete se copia al enviar: si el negocio cambia el precio o lo que incluye después, lo pedido no cambia.
     const det = {
-      svc: s.name, svcId: s.id, k: s.k, qty: calc.qty, horas: calc.horas, unit: s.cents, u: s.u, inc: s.inc, h: s.h, cap: s.cap, mont: s.mont, visit: vis,
+      ...(s.gratis ? { gratis: true } : {}), svc: s.name, svcId: s.id, k: s.k, qty: calc.qty, horas: calc.horas, unit: s.cents, u: s.u, inc: s.inc, h: s.h, cap: s.cap, mont: s.mont, visit: vis,
       e: vis ? null : e, g: vis ? null : g, donde, sms: f.sms !== false, terms: { v: 1, cancel: aj.cancel, dep, ip: ip ? ip.slice(0, 64) : null },
     };
     const op = (await c.query<{ id: string }>(
@@ -198,6 +208,7 @@ export async function pedirFecha(userId: string, negocio: string, f: FiestaIn, e
   } catch (err) {
     await c.query("rollback").catch(() => undefined);
     if (retenido) await soltarSuelta(retenido.pi, retenido);
+    const fuera = textoParteFuera(err, "cliente"); if (fuera) return { ok: false, msg: fuera }; // Decisión DE · lo retenido ya se soltó
     throw err;
   } finally {
     c.release();
@@ -276,7 +287,8 @@ export async function responderFecha(negocio: string, numero: string, paso: Paso
       };
       return { ok: true };
     }
-    const aj = await ajustes(c, negocio), x = (await contexto(c, negocio, ["NEG-FIESTA"]))!;
+    const aj = await ajustes(c, negocio), x = await contexto(c, negocio, ["NEG-FIESTA"]);
+    if (!x) return { ok: false, msg: textoParte("negocio", "negocio") }; // Decisión DE
     if (paso === "otra") {
       if (vis ? !HORAS_V.includes(Number(alt)) : !HORAS_F.includes(Number(alt))) return no("Elige la otra hora.", "Pick the other time.");
       if (Number(alt) === o.m) return no("Esa es la misma hora que pidieron.", "That is the same time they asked for.");
@@ -329,7 +341,7 @@ export async function responderFecha(negocio: string, numero: string, paso: Paso
       await recalcularFiltrosFiesta(db(), negocio);
     };
     return { ok: true };
-  });
+  }).catch(sinParte("negocio")); // Decisión DE
   if (r.ok && despues) await (despues as () => Promise<void>)();
   return r.ok && soltada ? { ok: true, soltada } : r;
 }
@@ -408,7 +420,7 @@ export async function fiestaCliente(userId: string, numero: string, que: QueFies
     }
     despues = async () => { await cobrarOperacion(o.id); await avisarNeg(numero, "biz_fiesta_alt_ok", { hora: hora(p.m) }); await recalcularFiltrosFiesta(db(), o.biz); };
     return { ok: true };
-  });
+  }).catch(sinParte("cliente")); // Decisión DE
   if (r.ok && despues) await (despues as () => Promise<void>)();
   return r.ok && soltada ? { ok: true, soltada } : r;
 }
@@ -515,7 +527,7 @@ export async function fiestaVista(userId: string, numero: string): Promise<Fiest
   await barrerFiestas({ userId, numero });
   const o = (await qAcceso<{ id: string; status: string; detail: string | null; biz: string; nombre: string; phone: string | null; foto: string | null; address: string | null; alConfirmar: boolean; det: Record<string, unknown>;
     ymd: string; m: number; dur: number; tot: number; dep: number; pst: string | null; amt: number | null; dev: number | null; marca: string | null; l4: string | null; days_to: number; past: boolean; nota: string | null; hoy: string; tz: string; resena: boolean }>({ usuario: userId },
-    `select o.id::text, o.status, o.status_detail as detail, o.business_id as biz, b.name as nombre, b.phone, b.logo_url as foto, case when b.works_from_home and o.status not in ('confirmed', 'done') then null else b.address end as address, (b.works_from_home and b.address is not null and o.status not in ('confirmed', 'done')) as "alConfirmar", o.details as det,
+    `select o.id::text, o.status, o.status_detail as detail, o.business_id as biz, b.name as nombre, b.phone, b.logo_url as foto, case when b.works_from_home and not ${VE_LA_CASA("o")} then null else b.address end as address, (b.works_from_home and b.address is not null and o.status not in ('confirmed', 'done')) as "alConfirmar", o.details as det,
             (o.scheduled_at at time zone c.timezone)::date::text as ymd, (extract(hour from o.scheduled_at at time zone c.timezone) * 60 + extract(minute from o.scheduled_at at time zone c.timezone))::int as m,
             o.duration_min as dur, o.total_cents as tot, o.deposit_cents as dep, p.status as pst, p.amount_cents as amt, p.refunded_cents as dev, p.card_brand as marca, p.card_last4 as l4,
             ((o.scheduled_at at time zone c.timezone)::date - (now() at time zone c.timezone)::date)::int as days_to, o.scheduled_at < now() as past, o.customer_note as nota,
@@ -563,10 +575,18 @@ export async function fiestasHoy(negocio: string): Promise<FilaFiesta[]> {
       order by (o.status = 'pending') desc, o.scheduled_at limit 60`, [negocio])).rows;
 }
 export type FiestaPanelV = FilaFiesta & {
-  dur: number; tot: number; qty: number; horas: number | null; k: string; donde: { k: string; t: string; mi: number | null } | null; nota: string | null; pay: string | null; alt: number | null;
+  dur: number; tot: number; qty: number; horas: number | null; k: string; donde: { k: string; t: string | null; mi: number | null; borrada?: boolean } | null; nota: string | null; pay: string | null; alt: number | null;
   otras: { numero: string; st: string; who: string; m: number }[]; ocupadoManual: boolean; libreHoras: number[]; acuerdo: { v: number; fee: number; credit: number; total: number } | null;
   eventos: { at: number; kind: string; note: Bi | null }[]; cancel: number; motivoNeg: string | null;
 };
+/* Dónde es, para el negocio. En casa del cliente: la dirección solo con la fiesta confirmada (lib/lugar-auto.ts direccionCita); antes, las millas de la zona;
+   después, nada. En el local del negocio o en un salón del directorio (un negocio público), tal cual. */
+type DondeFiesta = { k: string; t?: string | null; mi?: number | null };
+function dondePanel(d: DondeFiesta | null | undefined, casa: DirVista | null): FiestaPanelV["donde"] {
+  if (!d) return null;
+  if (d.k !== "casa") return { k: d.k, t: d.t ?? null, mi: d.mi ?? null };
+  return { k: "casa", t: casa?.exacto ? casa.dir : null, mi: casa?.millas ?? null, borrada: !d.t };
+}
 export async function fiestaPanel(negocio: string, numero: string): Promise<FiestaPanelV | null> {
   if (!NUM_F.test(numero)) return null;
   await barrerFiestas({ negocio, numero });
@@ -574,7 +594,8 @@ export async function fiestaPanel(negocio: string, numero: string): Promise<Fies
   const o = await leerFiestaComo({ negocio }, "o.business_id = $1 and o.number = $2", [negocio, numero]);
   if (!o) return null;
   const base: FilaFiesta = L ?? { numero, st: o.status, who: o.cliente ?? "Cliente", svc: o.det.svc as Bi, ymd: o.ymd, m: o.m, g: (o.det.g as number | null) ?? null, e: (o.det.e as string | null) ?? null, dep: o.dep, visita: !!o.det.visit, resp: null, mismoDia: 0, pasada: o.past };
-  const x = (await contexto(db(), negocio, ["NEG-FIESTA"]))!, aj = await ajustes(db(), negocio);
+  const x = await contexto(db(), negocio, ["NEG-FIESTA"], { loAceptado: true }), aj = await ajustes(db(), negocio); // Decisión DE · la ficha se ve hasta terminarla
+  if (!x) return null;
   const [O, E, P, W, D, N] = await Promise.all([
     db().query<{ numero: string; st: string; who: string; m: number }>(
       `select /* pantalla */ z.number as numero, z.status as st, coalesce(nullif(u.first_name, ''), 'Cliente') as who, (extract(hour from z.scheduled_at at time zone $3) * 60 + extract(minute from z.scheduled_at at time zone $3))::int as m
@@ -586,10 +607,10 @@ export async function fiestaPanel(negocio: string, numero: string): Promise<Fies
     diasOcupados(negocio, o.ymd, o.ymd),
     db().query<{ nota: string | null }>(`select customer_note as nota from operations where id = $1::bigint`, [o.id]),
   ]);
-  const T = await tomadas(db(), x, o.ymd, o.id), vis = !!o.det.visit;
+  const T = await tomadas(db(), x, o.ymd, o.id), vis = !!o.det.visit, casa = await direccionCita(db(), { negocio, opId: o.id });
   const libreHoras = (vis ? HORAS_V : HORAS_F).filter((m) => m !== o.m && (vis || !choca(m, o.dur, T, aj.perDay)));
   return {
-    ...base, dur: o.dur, tot: o.tot, qty: Number(o.det.qty ?? 1), horas: (o.det.horas as number | null) ?? null, k: String(o.det.k ?? ""), donde: (o.det.donde as FiestaPanelV["donde"]) ?? null,
+    ...base, dur: o.dur, tot: o.tot, qty: Number(o.det.qty ?? 1), horas: (o.det.horas as number | null) ?? null, k: String(o.det.k ?? ""), donde: dondePanel(o.det.donde as DondeFiesta | null | undefined, casa),
     nota: N.rows[0]?.nota ?? null, pay: o.pay, alt: P.rows[0]?.m ?? null, otras: O.rows, ocupadoManual: !!D[0]?.manual, libreHoras, acuerdo: W.rows[0] ?? null, eventos: E.rows,
     cancel: Number((o.det.terms as { cancel?: number } | undefined)?.cancel ?? aj.cancel), motivoNeg: (o.det.motivoNeg as string | undefined) ?? null,
   };

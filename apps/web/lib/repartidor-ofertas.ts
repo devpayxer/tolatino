@@ -4,7 +4,7 @@ import { auditar, type Staff } from "./admin";
 import { valor } from "./config";
 import { ponerAcceso, qAcceso, txAcceso, type Acceso } from "./acceso-db";
 import { db, tx, txAuditada, type AlGuardar } from "./db";
-import { detPanel, KIND_REPARTO, listoParaRepartoSql, NUM_REPARTO } from "./reparto-comun";
+import { detPanel, encargoEnSuDiaSql, KIND_REPARTO, listoParaRepartoSql, NUM_REPARTO } from "./reparto-comun";
 import { empezar as empezarRuta, type RutaToken } from "./ruta";
 import { puntoValido } from "./ruta-servidor";
 import { esSuNegocio, esSuPersona } from "./su-persona";
@@ -30,13 +30,16 @@ export async function ofrecer(negocio: string, numero: string, actorId: string |
   if (!NUM_REPARTO.test(numero) || (driverId !== null && !ID.test(driverId))) return no("Ese pedido no existe.", "That order does not exist.");
   const seg = await valor("oferta_seg");
   return txAuditada(alGuardar, async (c) => {
-    const o = (await c.query<{ id: string; status: string; mode: string; stage: string | null; driver: string | null; who: string; city: string; calle: string | null; negocio: string; listo: boolean; alcohol: boolean }>(
+    const o = (await c.query<{ id: string; status: string; mode: string; stage: string | null; driver: string | null; who: string; city: string; calle: string | null; negocio: string; listo: boolean; futuro: boolean; enc: boolean; alcohol: boolean }>(
       `select o.id::text, o.status, coalesce(o.mode, 'pickup') as mode, o.stage, o.driver_id::text as driver, coalesce(d.who, 'team') as who, o.city_id as city,
-              o.details->'to'->>'street' as calle, b.name as negocio, ${listoParaRepartoSql("o")} as listo, o.alcohol
+              calle_sin_numero(o.details->'to'->>'street') as calle, b.name as negocio, ${listoParaRepartoSql("o")} as listo, not (${encargoEnSuDiaSql("o")}) as futuro, exists (select 1 from operation_encargos ee where ee.operation_id = o.id) as enc, o.alcohol
          from operations o join businesses b on b.id = o.business_id left join delivery_settings d on d.business_id = o.business_id
         where o.business_id = $1 and o.number = $2 and o.kind in ${KIND_REPARTO} for update of o`, [negocio, numero])).rows[0];
     if (!o || o.mode !== "delivery" || o.status !== "confirmed" || o.stage === "delivered") return no("Solo se ofrece un delivery aceptado que no se ha entregado.", "Only an accepted, undelivered delivery can be offered.");
     if (!o.listo) return no("El pedido del mercado se ofrece cuando está listo: pesado y con el OK del cliente si hacía falta.", "A market order is offered once it is ready: weighed and with the customer's OK if needed.");
+    // P-2b · Un encargo: su día, «Listo» y el cobro hecho (lo mismo que después exige «Recogí»).
+    const sale = o.enc ? await (await import("./encargo-salida")).noSaleAun(c, o.id, o.futuro) : null;
+    if (sale) return { ok: false, msg: sale };
     if (o.who === "external") return no("Este negocio entrega con una app externa.", "This business delivers with an external app.");
     if (o.driver) return no("Ese pedido ya tiene repartidor.", "That order already has a driver.");
     // 9dd-3 · Un solo reparto: el pedido que ya va por el respaldo (con el pedido bloqueado, como lo bloquea quien lo manda) no se ofrece al equipo.
@@ -82,20 +85,20 @@ export type OfertaRep = { id: string; numero: string; negocio: { nombre: string;
 export async function misOfertas(userId: string): Promise<OfertaRep[]> {
   if (!(await db().query(`select 1 from delivery_drivers where user_id = $1 and status = 'active' limit 1`, [userId])).rowCount) return [];
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const r = await db().query<{ id: string; numero: string; bname: string; baddr: string | null; det: Record<string, any>; seg: number; total: number; tip: number; pay: string; items: number; para: boolean; merc: boolean; acordado: number | null }>(
-    `select f.id::text, o.number as numero, b.name as bname, b.address as baddr, o.details as det, ceil(extract(epoch from f.expires_at - now()))::int as seg,
+  const r = await db().query<{ id: string; numero: string; bname: string; baddr: string | null; calle: string | null; mi: number | null; seg: number; total: number; tip: number; pay: string; items: number; para: boolean; merc: boolean; acordado: number | null }>(
+    `select f.id::text, o.number as numero, b.name as bname, b.address as baddr, calle_sin_numero(o.details->'to'->>'street') as calle, (o.details->'to'->>'mi')::float8 as mi, ceil(extract(epoch from f.expires_at - now()))::int as seg,
             (select k.pay_per_delivery_cents from driver_terms k where k.driver_id = d.id and k.accepted_at is not null and k.ended_at is null) as acordado,
             o.total_cents as total, o.tip_cents as tip, o.pay_mode as pay, o.kind = 'market_order' as merc,
             (select coalesce(sum(l.qty), 0)::int from operation_lines l where l.operation_id = o.id and (o.kind = 'order' or l.status = 'ok')) as items,
             f.driver_id is not null as para
        from delivery_offers f join delivery_drivers d on d.business_id = f.business_id and d.user_id = $1 and d.status = 'active'
        join operations o on o.id = f.operation_id join businesses b on b.id = f.business_id
-      where f.leg_id is null and f.status = 'open' and f.expires_at > now() and o.driver_id is null and repartidor_sancionado($1::uuid) is null and ${listoParaRepartoSql("o")}
+      where f.leg_id is null and f.status = 'open' and f.expires_at > now() and o.driver_id is null and repartidor_sancionado($1::uuid) is null and ${listoParaRepartoSql("o")} and ${encargoEnSuDiaSql("o")}
         and (f.driver_id = d.id or (f.driver_id is null and d.online))
         and not exists (select 1 from delivery_offer_replies x where x.offer_id = f.id and x.driver_id = d.id)
         and (not o.alcohol or repartidor_puede_alcohol($1::uuid, f.business_id))
       order by f.expires_at limit 10`, [userId]);
-  return r.rows.map((x) => ({ id: x.id, numero: x.numero, negocio: { nombre: x.bname, direccion: x.baddr }, acordado: x.acordado ?? null, calle: x.det?.to?.street ?? null, mi: x.det?.to?.mi ?? null, seg: Math.max(0, x.seg),
+  return r.rows.map((x) => ({ id: x.id, numero: x.numero, negocio: { nombre: x.bname, direccion: x.baddr }, acordado: x.acordado ?? null, calle: x.calle || null, mi: x.mi, seg: Math.max(0, x.seg),
     total: x.total, propina: x.tip, efectivo: x.pay === "entrega" ? x.total : null, items: x.items, paraTi: x.para, mercado: x.merc }));
 }
 
@@ -122,8 +125,9 @@ export async function aceptarOferta(userId: string, ofertaId: string): Promise<R
     await c.query(`select pg_advisory_xact_lock(hashtextextended('despacho:' || $1::uuid::text, 0))`, [userId]);
     const op = (await c.query<{ op: string }>(`select operation_id::text as op from delivery_offers where id = $1::bigint and leg_id is null`, [ofertaId])).rows[0]?.op;
     if (!op) return no("Esa oferta no existe.", "That offer does not exist.");
-    const o = (await c.query<{ numero: string; driver: string | null; status: string; stage: string | null; listo: boolean; alcohol: boolean }>(
-      `select number as numero, driver_id::text as driver, status, stage, ${listoParaRepartoSql("operations")} as listo, alcohol from operations where id = $1::bigint for update`, [op])).rows[0];
+    const o = (await c.query<{ numero: string; driver: string | null; status: string; stage: string | null; listo: boolean; futuro: boolean; enc: boolean; alcohol: boolean }>(
+      `select number as numero, driver_id::text as driver, status, stage, ${listoParaRepartoSql("operations")} as listo, not (${encargoEnSuDiaSql("operations")}) as futuro,
+              exists (select 1 from operation_encargos ee where ee.operation_id = operations.id) as enc, alcohol from operations where id = $1::bigint for update`, [op])).rows[0];
     const f = (await c.query<{ id: string; op: string; negocio: string; driver: string | null; vivo: boolean; status: string }>(
       `select id::text, operation_id::text as op, business_id as negocio, driver_id::text as driver, expires_at > now() as vivo, status from delivery_offers where id = $1::bigint and leg_id is null for update`, [ofertaId])).rows[0];
     if (!f) return no("Esa oferta no existe.", "That offer does not exist.");
@@ -139,6 +143,8 @@ export async function aceptarOferta(userId: string, ofertaId: string): Promise<R
     // 9al-6 · Con alcohol, solo quien tiene su constancia RAMP vigente HOY (pudo vencer desde que se ofreció). Antes de escribir nada.
     if (o?.alcohol && !(await c.query<{ x: boolean }>(`select repartidor_puede_alcohol($1::uuid, $2) as x`, [userId, f.negocio])).rows[0]?.x)
       return no("Este pedido lleva alcohol y tu constancia RAMP no está vigente.", "This order has alcohol and your RAMP certificate is not current.");
+    const sale = o?.enc && o.status === "confirmed" ? await (await import("./encargo-salida")).noSaleAun(c, op, o.futuro) : null; // P-2b
+    if (sale) return { ok: false, msg: sale };
     if (!o || o.status !== "confirmed" || o.stage === "delivered" || !o.listo) { await c.query(`update delivery_offers set status = 'cancelled' where id = $1::bigint`, [f.id]); return no("Ese pedido ya no está activo.", "That order is no longer active."); }
     if (o.driver) { await c.query(`update delivery_offers set status = 'cancelled' where id = $1::bigint`, [f.id]); return no("Ya la tomó otro repartidor.", "Another driver already took it."); }
     await c.query(`update delivery_offers set status = 'accepted', accepted_driver = $2::bigint where id = $1::bigint`, [f.id, d.id]);

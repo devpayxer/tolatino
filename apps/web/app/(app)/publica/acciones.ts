@@ -1,6 +1,7 @@
 "use server";
 import { TOPE_SUBS } from "@/lib/especialidades-comun";
 import { claveAmenidad } from "@/lib/amenidades";
+import { SIN_ABOGADO } from "@/lib/catalogo-sub";
 import { db, tx } from "@/lib/db";
 import { puntoFinal, sugerir } from "@/lib/direcciones";
 import { dispositivo, mismoOrigen, yo } from "@/lib/cuenta";
@@ -9,6 +10,11 @@ import { ubicacion } from "@/lib/ubicacion";
 import { cocinaCasa, daysOf, derive, descEs, items as itemsDe, needZone, ok as okPaso, opOf, own as ownDe, plantillaHoras, SEQ, zoneOf, type Borrador, type PlantillaCat } from "./logica";
 import { evento } from "@/lib/eventos";
 import { ACEPTABLES, aceptarEn, contextoAceptar } from "@/lib/legal";
+import { altaAuto, AltaAutoNo, datosAlta, loQueSigue } from "@/lib/onb/alta-auto";
+import { asegurarTarifa } from "@/lib/tarifa";
+import { altaCatalogo, AltaCatNo, catalogoOn, datosAltaCat, sigueCatalogo, siguePermiso } from "@/lib/onb/alta-catalogo";
+import { CHIP_ESP, zonaAuto, type Sigue } from "@/lib/onb/alta-auto-comun";
+import { SERVICIOS_CONTADOS } from "@/lib/visible-publico";
 
 /* Publica tu negocio v2: el borrador vive en el servidor (onboarding_drafts) para seguir desde otro teléfono. La
    pantalla lo guarda solo, con pausas; el servidor valida tamaño y forma. Las fotos nunca van aquí (son media). */
@@ -111,17 +117,36 @@ const NN = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toL
 const hhmm = (h: number) => { const H = ((Math.round(h * 2) / 2) % 24 + 24) % 24; return `${String(Math.floor(H)).padStart(2, "0")}:${H % 1 ? "30" : "00"}`; };
 
 export type RespPublicar =
-  | { ok: true; negocio: { id: string; nombre: string; minutos: number; hasta: string; items: number; fotos: number } }
+  | { ok: true; negocio: { id: string; nombre: string; minutos: number; hasta: string; items: number; fotos: number; sigue?: Sigue[] } }
   | { ok: false; mensaje: { es: string; en: string }; paso?: string; campo?: "promo" };
 
 class FotoNoAdjunta extends Error {} // lanzada dentro de la transacción: deshace todo el pedido (ni negocio ni plan ni nada)
+// E-1 (cambio 11) · Otro toque ya lo publicó (se vio dentro de la transacción, con el candado de la persona): se devuelve ese negocio, no un error.
+class YaPublicado extends Error {}
+/* Lo que muestra «PUBLICADA» de un negocio ya publicado por esta persona (el mismo cálculo que page.tsx). */
+async function publicadoDe(userId: string): Promise<RespPublicar> {
+  const r = (await db().query<{ id: string; name: string; items: number; fotos: number; hasta: string | null; minutos: number | null }>(
+    `select b.id, b.name, ${SERVICIOS_CONTADOS("b")} as items, coalesce(s.photo_count, 0) as fotos, b.category_attrs->'onb'->'trial'->>'until' as hasta,
+            extract(epoch from (o.completed_at - o.started_at))::int / 60 as minutos
+       from onboarding_drafts o join businesses b on b.id = o.business_id left join business_stats_cache s on s.business_id = b.id
+      where o.user_id = $1 and o.completed_at is not null`, [userId])).rows[0];
+  if (!r) return { ok: false, mensaje: { es: "No se pudo publicar.", en: "Couldn’t publish." } };
+  // La fecha como la escribe publicar() (en español, sin to_char: saldría en inglés).
+  const hasta = r.hasta ? new Date(r.hasta).toLocaleDateString("es-US", { day: "numeric", month: "short", timeZone: "America/New_York" }).replace(".", "") : "";
+  return { ok: true, negocio: { id: r.id, nombre: r.name, minutos: r.minutos ?? 0, hasta, items: r.items, fotos: r.fotos, sigue: await sigueDe(r.id) } };
+}
+/* «Lo que sigue»: Auto por familia (loQueSigue); otra categoría con catalog_on, poner el precio a lo que creó el alta (CA-5). */
+async function sigueDe(negocio: string): Promise<Sigue[]> {
+  const a = await loQueSigue(negocio), p = await siguePermiso(negocio); // CA-7a · el permiso que falte, arriba
+  return [...p, ...(a.length ? a : await sigueCatalogo(negocio))];
+}
 export async function publicar(dIn: Borrador): Promise<RespPublicar> {
   const no = (es: string, en: string, paso?: string, campo?: "promo"): RespPublicar => ({ ok: false, mensaje: { es, en }, paso, ...(campo ? { campo } : {}) });
   if (!(await mismoOrigen())) return no("No permitido.", "Not allowed.");
   const me = await yo();
   if (!me) return no("Entra para publicar.", "Sign in to publish.", "A1");
   const prev = (await db().query<{ business_id: string | null }>(`select business_id from onboarding_drafts where user_id = $1 and completed_at is not null`, [me.id])).rows[0];
-  if (prev?.business_id) return no("Este negocio ya está publicado.", "This business is already live.", "H1");
+  if (prev?.business_id) return publicadoDe(me.id); // E-1 (cambio 11) · el segundo toque recibe el negocio ya publicado, no un error
   if (!dIn || typeof dIn !== "object" || JSON.stringify(dIn).length > MAX) return no("No se pudo publicar.", "Couldn’t publish.");
   const corto = (s: unknown, n: number) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, n);
   const d = { ...dIn, name: corto(dIn.name, 48), addr: corto(dIn.addr, 120), ref: corto(dIn.ref, 50), joinName: corto(dIn.joinName, 60),
@@ -135,6 +160,10 @@ export async function publicar(dIn: Borrador): Promise<RespPublicar> {
     `select status = 'on' and not ($2 = any(off_cities)) as ok, onb->'horario' as h from categories where id = $1`, [d.cat, loc.ciudad])).rows[0] : null;
   if (d.cat && !kc?.ok) return no("Esa categoría no está disponible en tu ciudad. Elige otra.", "That category isn’t available in your city. Pick another one.", "B1");
   if (!Array.isArray(d.days) && d.cat && d.cat !== "NEG-FE") d.days = plantillaHoras(kc?.h) ?? null;
+  // CA-5 · Una categoría (que no es Auto) con el catálogo encendido: sus artículos son filas reales de items (lib/onb/alta-catalogo.ts), no la lista de
+  // datos.ts; D1 lo revisa el alta común con las plantillas de la base. Dentro de la transacción se vuelve a leer «for share»: si cambió, no se publica.
+  const catOn = !!d.cat && d.cat !== "NEG-AUTO" && (await catalogoOn(db(), d.cat));
+  d.altaCat = catOn; // lo decide el servidor (nunca lo que mande la pantalla): D1 lo revisa okAuto y, al publicar, altaCatalogo con la base
   for (const p of SEQ) if (!okPaso(p, d)) return no("Falta algo en este paso.", "Something is missing in this step.", p);
   const op = opOf(d), dv = derive(d), o = ownDe(d), its = itemsDe(d);
   // Fotos: tienen que ser de esta persona, subidas por ella y visibles.
@@ -147,8 +176,11 @@ export async function publicar(dIn: Borrador): Promise<RespPublicar> {
   if (!mias.includes(d.cover!)) return no("Vuelve a subir tu foto.", "Upload your photo again.", "F1");
   // Todo o nada: si alguna de las otras no se puede adjuntar (no es suya, no está visible, es privada o está en revisión) no se publica nada; la persona queda en este paso con lo demás.
   if (mias.length !== fotos.length) return no("Una de las fotos ya no está. Súbela otra vez.", "One of the photos is gone. Upload it again.", "F1");
-  const subs = (await db().query<{ id: string; es: string }>(`select id, name->>'es' as es from subcategorias_vivas where category_id = $1`, [d.cat])).rows;
+  const subs = (await db().query<{ id: string; es: string }>(`select id, name->>'es' as es from subcategorias_vivas v where category_id = $1 and ${SIN_ABOGADO("v.id")}`, [d.cat])).rows;
   const subIds = d.subs.map((s) => subs.find((x) => NN(x.es) === NN(s))?.id).filter((x): x is string => !!x);
+  // E-1 (cambio 3) · Un taller de Auto que no resuelve ninguna especialidad viva no se publica (quedaría sin servicios).
+  const auto = d.cat === "NEG-AUTO", autoCasa = auto && op === "casa";
+  if (auto && !subIds.length) return no("Elige qué hace tu taller.", "Pick what your shop does.", "B1");
   // 9h · El código (si lo trae): sus días de prueba; el de un promotor no vale para su propia cuenta ni para alguien de su mismo dispositivo (antiabuso 5d).
   const dev = await dispositivo(false);
   // 21 nov · Lo ESCRITO manda, aplicado o no (antes solo contaba si la pantalla decía «aplicado»: quien escribía su código y tocaba «Publicar» sin
@@ -163,14 +195,22 @@ export async function publicar(dIn: Borrador): Promise<RespPublicar> {
   const hasta = fin.toLocaleDateString("es-US", { day: "numeric", month: "short", timeZone: "America/New_York" }).replace(".", "");
   const tel = (await db().query<{ phone: string }>(`select phone from users where id = $1`, [me.id])).rows[0]?.phone ?? null;
   const operacion = op === "casa" ? "casa" : op === "ambos" ? "ambos" : op === "rento" ? "rento" : "local";
-  const productos = its.map((it) => ({ name: it.n[0], ne: it.n[1], price: Number(it.p) || 0, unit: it.u || "fijo", dur: Number(it.dur) || 0, desc: descEs(it) }));
-  const attrs = { onb: { op, own: o, tool: dv.tool ?? {}, cx: dv.cx ?? {}, mods: dv.mods ?? {}, via: d.via, trial: { until: fin.toISOString(), days: dias, promo: promoOk ? promo!.code : null } }, items: productos };
+  // E-1 (cambio 5) · Auto ya no escribe category_attrs.items: sus servicios son filas reales de items (lib/onb/alta-auto.ts).
+  const productos = auto || catOn ? [] : its.map((it) => ({ name: it.n[0], ne: it.n[1], price: Number(it.p) || 0, unit: it.u || "fijo", dur: Number(it.dur) || 0, desc: descEs(it) }));
+  const attrs = { onb: { op, own: o, tool: dv.tool ?? {}, cx: dv.cx ?? {}, mods: dv.mods ?? {}, via: d.via, trial: { until: fin.toISOString(), days: dias, promo: promoOk ? promo!.code : null } }, ...(auto || catOn ? {} : { items: productos }) };
+  // E-1 · La zona de un taller va de 10 a 30 millas (las del panel, Tu herramienta).
+  const zona = needZone(op) ? (auto ? zonaAuto(zoneOf(d)) : Math.max(1, Math.min(100, zoneOf(d)))) : null;
   const base = NN(d.name).replace(/ /g, "-").slice(0, 60) || "negocio";
   const nombreYo = [me.first_name, me.last_name].filter(Boolean).join(" ") || me.nick || "Dueño";
   const minutos = d.t0 ? Math.max(1, Math.round((Date.now() - Number(d.t0)) / 60000)) : 0;
   const acepta = await contextoAceptar();
-  let id: string;
+  let id: string, creados = 0;
+  try { // E-1 · fuera del de las fotos: «ya publicado» (otro toque) y el alta de Auto que no se pudo hacer (todo se deshizo)
   try { id = await tx(async (c) => {
+    // E-1 (cambio 11) · Un candado por persona: dos toques de «Publicar» no crean dos negocios; el segundo ve el primero y lo devuelve.
+    await c.query(`select pg_advisory_xact_lock(hashtext('publicar:' || $1::text))`, [me.id]);
+    if ((await c.query(`select 1 from onboarding_drafts where user_id = $1 and completed_at is not null and business_id is not null for update`, [me.id])).rowCount) throw new YaPublicado();
+    if (d.cat && !auto && (await catalogoOn(c, d.cat, true)) !== catOn) throw new AltaCatNo("Tu categoría cambió mientras publicabas. Revisa lo que vendes.", "Your category changed while you were publishing. Check what you sell.", "D1");
     let slug = base;
     for (let i = 2; (await c.query(`select 1 from businesses where id = $1`, [slug])).rowCount; i++) slug = `${base}-${i}`;
     await c.query(
@@ -179,14 +219,17 @@ export async function publicar(dIn: Borrador): Promise<RespPublicar> {
        values ($1, $2, $3, $4, $5, 'active', 'self', $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17::jsonb)`,
       [slug, loc.ciudad, d.cat, subIds, d.name, me.id, operacion, op === "rento" && d.join ? d.join : null,
         op === "casa" ? null : d.addr.trim() || null, op === "rento" && d.joinName && !d.join ? `Dentro de ${d.joinName}` : d.ref?.trim() || null,
-        op === "home", needZone(op) ? Math.max(1, Math.min(100, zoneOf(d))) : null, tel,
-        (dv.tags ?? []) as string[], ((dv.amen ?? []) as string[]).map(claveAmenidad), Object.keys(dv.mods ?? {}), JSON.stringify(attrs)]);
+        // E-1 (cambio 1) · Un taller que va a domicilio no tiene local: su punto base es su casa. Se guarda como «desde casa» (works_from_home): sin
+        // dirección, su punto público sale redondeado a la celda de ~500 m (0491) en la ficha, el mapa y las millas, también si después lo cambia en el panel.
+        op === "home" || autoCasa, zona, tel,
+        (dv.tags ?? []) as string[], ((dv.amen ?? []) as string[]).filter((x) => !(auto && Object.hasOwn(CHIP_ESP, x))).map(claveAmenidad), Object.keys(dv.mods ?? {}), JSON.stringify(attrs)]);
+    await asegurarTarifa(c, slug); // Auto y Hogar, con o sin catálogo encendido: su tarifa por hora nace guardada (la de fábrica); otra categoría, nada
     // 9dd-6 (BP) · Quien cocina en casa aceptó la línea «cumplo las leyes de comida de mi estado»: queda en la auditoría (solo inserción), con el negocio.
     if (cocinaCasa(d)) await c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, after) values ('user', $1, 'negocio.leyes_comida', 'business', $2, $3, $4::jsonb)`,
       [me.id, slug, loc.ciudad, JSON.stringify({ linea: "cumplo las leyes de comida de mi estado", via: "publica" })]);
     // 9m · El punto del negocio (L49 (1), decisión AC): la dirección elegida con su código postal (la casa, el tramo o la calle) y el pin que ajustó;
     // sin código postal, la primera sugerencia con número de su estado cerca del centro de su ciudad. Sin punto, no sale como pin (como antes).
-    if (op !== "casa" && op !== "truck" && d.addr.trim().length >= 4) {
+    if ((op !== "casa" || autoCasa) && op !== "truck" && d.addr.trim().length >= 4) {
       const zip = /^\d{5}$/.test(String(dIn.zip ?? "")) ? String(dIn.zip) : null;
       const pin = Array.isArray(dIn.pin) && dIn.pin.length === 2 ? { lat: Number(dIn.pin[0]), lng: Number(dIn.pin[1]) } : null;
       let pt: { lat: number; lng: number } | null = null;
@@ -221,7 +264,7 @@ export async function publicar(dIn: Borrador): Promise<RespPublicar> {
         `with ins as (
            insert into licenses (business_id, city_id, kind, title, can, cannot, issuer, registry_url, status, source, sort)
            select $1, $2, k.key, k.title, k.can, coalesce(k.cannot, '[]'::jsonb), k.issuer->>'es', k.registry_url, 'review', 'publica', o.n
-             from unnest($3::text[]) with ordinality o(key, n) join license_kinds k on k.key = o.key and k.category_id = $4
+             from unnest($3::text[]) with ordinality o(key, n) join license_kinds k on k.key = o.key and exists (select 1 from license_kind_categories kc where kc.kind = k.key and kc.category_id = $4)
            on conflict do nothing returning id, business_id, city_id)
          insert into queue_items (queue, subject_kind, subject_id, business_id, city_id) select 'lic', 'license', id::text, business_id, city_id from ins`,
         [slug, loc.ciudad, lics, d.cat]);
@@ -240,6 +283,15 @@ export async function publicar(dIn: Borrador): Promise<RespPublicar> {
     for (let i = 0; i < fotos.length; i++)
       puestas += (await c.query(`update media set owner_kind = 'business', owner_id = $1, sort = $2 where id = $3::uuid and owner_kind = 'user' and owner_id = $4 and status = 'visible' and not rev_sin_c2 and not private`, [slug, i, fotos[i], me.id])).rowCount ?? 0;
     if (puestas !== fotos.length) throw new FotoNoAdjunta();
+    // E-1 · Auto: los servicios reales (sin precio y sin vender), su sección, trade_settings, booking_policies y las preguntas del perfil.
+    // «Sala de espera» y «Te llevan» (chips de C1) van a esp si su especialidad los pide, nunca a amenities (cambio 4; el filtro está en el insert).
+    if (auto) {
+      const own0 = (o ?? {}) as Record<string, unknown>;
+      await altaAuto(c, { negocio: slug, ciudad: loc.ciudad, actor: me.id, op, zona, tpls: dIn.tpls, cust: d.cust.map((x) => ({ n: x.n })), esp: dIn.esp, tool: dIn.tool,
+        tiene: Array.isArray(own0.has) ? (own0.has as unknown[]).map(String) : [] });
+    }
+    // CA-5 · Otra categoría encendida: sus sugeridos y lo que agregó, filas reales sin precio y sin vender (el mismo alta común).
+    if (catOn) creados = await altaCatalogo(c, { cat: d.cat!, negocio: slug, ciudad: loc.ciudad, actor: me.id, op: op ?? "local", tpls: dIn.tpls, cust: d.cust.map((x) => ({ n: x.n, p: Number(x.p) || 0 })) });
     if (op === "rento" && d.join)
       await c.query(`insert into business_members (business_id, user_id, kind, display_name, status, phone) select $1, $2, 'renter', $3, 'requested', $4 where exists (select 1 from businesses where id = $1 and status = 'active')`, [d.join, me.id, d.name, tel]);
     await c.query(
@@ -248,10 +300,23 @@ export async function publicar(dIn: Borrador): Promise<RespPublicar> {
       [me.id, JSON.stringify({ ...d, cover: null, gallery: [] }), promoOk ? promo!.code : null, slug]);
     return slug;
   }); } catch (e) { if (e instanceof FotoNoAdjunta) return no("Una de las fotos ya no está. Súbela otra vez.", "One of the photos is gone. Upload it again.", "F1"); throw e; }
+  } catch (e) { if (e instanceof YaPublicado) return publicadoDe(me.id); if (e instanceof AltaAutoNo || e instanceof AltaCatNo) return no(e.es, e.en, e.paso); throw e; }
   await evento("publicar_negocio", { ref: id, ciudad: loc.ciudad, userId: me.id, props: { cat: d.cat } });
   // 9n-2 · Quien pidió rentar un espacio: el dueño se entera (Lo que te avisamos › Equipo) para aceptarlo o no desde Tu página › Equipo.
   if (op === "rento" && d.join) await (await import("@/lib/avisos")).avisarNegocio(d.join, "biz_equipo_pide", { nombre: d.name }, { href: `/panel/${d.join}/pagina/equipo`, ref: ["business", d.join] });
-  return { ok: true, negocio: { id, nombre: d.name, minutos, hasta, items: productos.length, fotos: fotos.length } };
+  return { ok: true, negocio: { id, nombre: d.name, minutos, hasta, items: catOn ? creados : productos.length, fotos: fotos.length, ...(auto || catOn ? { sigue: await sigueDe(id) } : {}) } };
+}
+
+/* E-1 · Las especialidades de Auto con su perfil y sus servicios sugeridos (Catálogo › Experiencia y servicios): la pantalla los pide al elegir Auto. */
+// solo lectura
+export async function sugeridosAuto() {
+  return datosAlta();
+}
+/* CA-5 · Lo mismo para cualquier categoría: null si no tiene el catálogo encendido (la pantalla sigue con la lista de siempre). */
+// solo lectura
+export async function sugeridosCatalogo(cat: string) {
+  if (typeof cat !== "string" || !/^NEG-[A-Z]+$/.test(cat)) return null;
+  return datosAltaCat(cat);
 }
 
 /* Código de promotor (F1): lo valida el servidor (promo_codes, 9h). El de un promotor no vale para su propia cuenta. */

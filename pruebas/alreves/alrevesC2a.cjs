@@ -16,10 +16,10 @@ const casos = [
   [V, FP, " and r.status in ('sent', 'answered') and r.respond_by > now())", " and r.status in ('sent', 'answered'))"], // el aviso sin responder, vivo fuera de su plazo
   [V, FP, "  or t.status in ('used', 'taken'))`;", "  or t.status in ('used', 'taken', 'closed'))`;"], // un destino cerrado cuenta como vivo
   [V, FP, "join request_targets t on t.request_id = r.id\n      where ${DESTINO_VIVO})`;", "join request_targets t on t.request_id = r.id)`;"], // la foto a cualquier destino
-  [V, FP, "where x.id = $1::uuid and r.mode in ('pq', 'pz')`", "where x.id = $1::uuid`"], // el equipo ve las fotos de cualquier solicitud
+  [V, FP, "where x.id = $1::uuid and r.mode in ('pq', 'pz', 'tr')`", "where x.id = $1::uuid`"], // el equipo ve las fotos de cualquier solicitud
   [V, FP, 'if (S) return !e.ciudades.length || e.ciudades.includes(S.ciudad)', 'if (S) return true'], // el equipo de otra ciudad
   [V, S, "case when x.vivo then r.customer_answers end as resp", "r.customer_answers as resp"], // las respuestas con el destino cerrado
-  [V, S, "case when x.vivo then r.form end as form", "r.form as form"], // la nota y lo demás del formulario
+  [V, S, "case when x.vivo then r.form - 'casa' - 'acceso' end as form", "r.form as form"], // la nota y lo demás del formulario
   [V, S, "case when x.vivo then coalesce(nullif(u.first_name, ''), 'Cliente') || coalesce(' ' || left(nullif(u.last_name, ''), 1) || '.', '') else '' end as quien", "coalesce(nullif(u.first_name, ''), 'Cliente') as quien"], // el nombre
   [V, S, 'const fotos = r.vivo ? (await db()', 'const fotos = true ? (await db()'], // las fotos en el detalle
   [V, S, "cross join lateral (select ${DESTINO_VIVO} as vivo) x", "cross join lateral (select t.status <> 'closed' as vivo) x"], // el detalle con su propia idea de «vivo»
@@ -46,9 +46,9 @@ const casos = [
   [F, A, " and (t.reply->>'hasta')::timestamptz > now() and b.status = 'active'", " and b.status = 'active'"], // se aparta con el precio vencido
   [F, A, '${bloquear ? "for update of r, t" : ""}', '${bloquear ? "" : ""}'], // se aparta sin candado
   [F, A, "and t.status in ('ten', 'con')\n        and (t.reply", "and t.status in ('ten', 'con', 'no')\n        and (t.reply"], // se aparta un «no la tengo»
-  [F, A, '[op, JSON.stringify(LINEA_PIEZA), v.precio]);', '[op, JSON.stringify({ es: v.pieza, en: v.pieza }), v.precio]);'], // el texto de la persona en la línea del apartado
+  [F, A, '[op, JSON.stringify(LINEA_PIEZA), v.precio, v.n]);', '[op, JSON.stringify({ es: v.pieza, en: v.pieza }), v.precio, v.n]);'], // el texto de la persona en la línea del apartado
   [F, A, 'export type ApartarPiezaIn = { numero: string;', 'export type ApartarPiezaIn = { precio?: number; numero: string;'], // el cliente manda el precio
-  [F, A, '    if (v.precio !== o.precio || v.dias !== o.desde) return NO_PIEZA;\n', ''], // la respuesta cambió entre mirar y apartar
+  [F, A, '    if (v.precio !== o.precio || v.dias !== o.desde || v.n !== o.n) return NO_PIEZA;\n', ''], // la respuesta cambió entre mirar y apartar
   // ── pqTopesYUnaAbierta ──
   [T, S, CAND, 'void 0;'], // una puerta sin el candado de la persona
   [T, S, '    if (cuenta.hoy >= T.sol_pq_dia) return topePqDia(T.sol_pq_dia);\n', ''], // la cotización sin tope por día
@@ -66,8 +66,8 @@ const casos = [
   [T, M, "('sol_pz', 0, 1, 1,", "('sol_pz', 0, 9, 1,"], // un interruptor que no es 0 o 1
   [T, MI, 'create unique index concurrently if not exists service_requests_clave_uidx', 'create index concurrently if not exists service_requests_clave_uidx'], // la clave deja de ser única
   // ── purgaDentroDeJson: lo nuevo del mandato ──
-  [J, MAPA, 'seguro.nombre,pieza"', 'seguro.nombre"'], // la pieza que escribió la persona queda en el apartado
-  [J, MAPA, 'casa.dir,pieza,parte,lado"', 'casa.dir,pieza,lado"'], // el número de parte queda en la solicitud
+  [J, MAPA, 'seguro.nombre,pieza,medida"', 'seguro.nombre,medida"'], // la pieza que escribió la persona queda en el apartado
+  [J, MAPA, 'casa.dir,pieza,parte,lado,medida"', 'casa.dir,pieza,lado,medida"'], // el número de parte queda en la solicitud
 ];
 let bien = 0;
 for (const [g, f, a, b, debeCaer = true] of casos) {

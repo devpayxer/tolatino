@@ -12,6 +12,7 @@
 // Uso: DATABASE_URL=… node pruebas/e2e/din9t.cjs   (por defecto lee la de $PRUEBAS_SECRETOS, como las demás pruebas)
 const ENT = require('../lib/entorno.cjs');
 const { cargar } = require('../lib/ts-servidor.cjs');
+const REALES = require('../lib/ayuda-reales.cjs');
 const { completarPasarela } = require('../lib/pasarela-mentira.cjs');
 const crypto = require('crypto');
 if (!ENT.DBURL) { console.error('✗ falta DATABASE_URL (corre pruebas/servir/base.sh o pásala)'); process.exit(1); }
@@ -206,7 +207,7 @@ const atrasar = (id, min) => db.query(`update refunds set created_at = created_a
   const S = { id: staffU, role: 'admin', cities: [], puede: () => true };
   const auditar = async (c, a) => c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, before, after, reason) values ('staff', $1, $2, $3, $4, $5, $6, $7, $8)`,
     [a.actor, a.action, a.targetKind, a.targetId ?? null, a.city ?? null, a.before === undefined ? null : JSON.stringify(a.before), a.after === undefined ? null : JSON.stringify(a.after), a.reason ?? null]);
-  const AC = cargar('apps/web/app/admin/acciones-colas.ts', {
+  const AC = cargar('apps/web/app/admin/acciones-colas.ts', { '@/lib/ayuda-acuerdo': REALES.acuerdo(D, cobros), '@/lib/ayuda-etapa': REALES.etapa(), '@/lib/citas-no-atendida': REALES.noAtendida(D, cobros), '@/lib/admin-alcohol-comun': cargar('apps/web/lib/admin-alcohol-comun.ts', {}), '@/lib/licencias-comun': cargar('apps/web/lib/licencias-comun.ts', {}),
     'next/cache': { revalidatePath: () => undefined }, '@/lib/salud-pro': { recalcularFiltrosSP: async () => undefined }, '@/lib/admin': { auditar, staff: async () => S },
     '@/lib/admin-colas': { colasVisibles: () => ['sop'] }, '@/lib/db': D, '@/lib/avisos': avisos, '@/lib/cobros': cobros,
     '@/lib/ayuda': { avisarAyuda: async () => undefined }, '@/lib/ayuda-cita': { avisarAyudaCita: async () => undefined },
@@ -245,7 +246,7 @@ const atrasar = (id, min) => db.query(`update refunds set created_at = created_a
   console.log('3 · Planes › Anular con cobro fallido');
   const verif = { estado: 'requires_action' };
   const PS = completarPasarela({ ...P, intento: async () => verif, liberar: async () => ({ ok: true }) }, D);
-  const SU = cargar('apps/web/lib/suscripcion.ts', { './db': D, './pagos/pasarela': { pasarela: PS, registrarAccion: async () => undefined }, './plan': { PRECIO_PRO: 30 }, './avisos': avisos, './correo/recibos': { reciboPro: async () => undefined } });
+  const SU = cargar('apps/web/lib/suscripcion.ts', { './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': D }), './db': D, './pagos/pasarela': { pasarela: PS, registrarAccion: async () => undefined }, './plan': { PRECIO_PRO: 30 }, './avisos': avisos, './correo/recibos': { reciboPro: async () => undefined } });
   async function plan() {
     const b = (await q1(`insert into businesses (id, city_id, category_id, name) values ($1, 'hzl', 'NEG-FOOD', 'Plan 9t') returning id`, [`p9t-${crypto.randomBytes(4).toString('hex')}`])).id;
     await db.query(`insert into subscriptions (business_id, status, cycle, payer_user_id, card_pm, failed_attempts, next_attempt_at, current_period_end) values ($1, 'past_due', 'month', $2, 'pm_fake_9t', 1, now() + interval '2 days', now() - interval '1 day')`, [b, X.u]);

@@ -11,7 +11,7 @@ if ! command -v nginx >/dev/null; then
   echo "· mantenimiento: nginx no está (no corrió)"; exit 0
 fi
 T=$(mktemp -d); chmod 755 "$T"
-PN=$((20000 + RANDOM % 20000)); PA=$((PN + 1))
+. pruebas/infra/puertos-libres.sh; read -r PN PA < <(puertos_libres 2)
 APP=""
 parar() { [ -f "$T/nginx.pid" ] && kill "$(cat "$T/nginx.pid")" 2>/dev/null; [ -n "$APP" ] && kill "$APP" 2>/dev/null; rm -rf "$T"; }
 trap parar EXIT

@@ -22,6 +22,7 @@
 const ENT = require('../lib/entorno.cjs');
 const path = require('path'), { randomUUID } = require('crypto');
 const { cargar, RAIZ } = require('../lib/ts-servidor.cjs');
+const REALES = require('../lib/ayuda-reales.cjs');
 const { Client } = require(path.join(RAIZ, 'apps/web/node_modules/pg'));
 const sharp = require(path.join(RAIZ, 'apps/web/node_modules/sharp'));
 let n = 0, malas = 0;
@@ -53,8 +54,8 @@ const ok = (x, m) => { if (x) { n++; console.log('  ✓', m); } else { malas++; 
   const V = cargar('apps/web/lib/fotos-variantes.ts', { './db': base, './medios': medios });
   const F = cargar('apps/web/lib/fotos-privadas.ts', { './db': base, './medios': medios, './fotos-variantes': V });
   const CAT = cargar('apps/web/lib/fotos-catalogo.ts', {});
-  const AY = cargar('apps/web/lib/ayuda-cita.ts', { './config': { cfgSql: (k) => `cfg_int('${k}')`, valor: async () => 0 }, './plazo-txt': { horasTxt: () => '' }, './colas': { COLA_AYUDA_SQL: "'sop'" },
-    './db': base, './cobros': {}, './ayuda': {}, './ayuda-estafa': {}, './medios': medios, './fotos-privadas': F });
+  const AY = cargar('apps/web/lib/ayuda-cita.ts', { './ayuda-acuerdo': REALES.acuerdo(base, {}), './ayuda-etapa': REALES.etapa(), './devolucion-cancelar': REALES.cancelar(), './config': { cfgSql: (k) => `cfg_int('${k}')`, valor: async () => 0 }, './plazo-txt': { horasTxt: () => '' }, './colas': { COLA_AYUDA_SQL: "'sop'" },
+    './db': base, './cobros': {}, './ayuda': {}, './ayuda-estafa': {}, './medios': medios, './fotos-privadas': F, './fotos-variantes': V });
   const REV = cargar('apps/web/lib/fotos-revision.ts', { './db': base, './medios': medios, './fotos-privadas': F, './fotos-variantes': V, './avisos': {}, './fotos-decision': {},
     './fotos-segunda-opinion': {}, './moderacion': {}, './moderacion-img': {},
     './fotos-revision-copia': cargar('apps/web/lib/fotos-revision-copia.ts', { './db': base, './medios': medios, './fotos-privadas': F, './fotos-variantes': V }) });
@@ -197,6 +198,20 @@ const ok = (x, m) => { if (x) { n++; console.log('  ✓', m); } else { malas++; 
     const fa = async (hid, url) => { const id = randomUUID(); await foto({ id, kind: 'help', owner: hid, url: url(id), privada: true, sinC2: false }); G.set(url(id), Buffer.from('x')); return id; };
     const enA = (id) => `privado/a/${id}.jpg`;
     const P1 = await fa(hVieja, enA), P2 = await fa(hReciente, enA), P3 = await fa(hAbierta, enA), P4 = await fa(hVieja, (id) => F.urlPrivada(id));
+    // P-2b · La ayuda de un encargo une una foto con ruta de permiso (su archivo en privado/o/). E1: sale en el plazo; E2: otra foto viva apunta a la misma
+    // dirección; E3: el pedido tiene una disputa del banco abierta. P4 (arriba): la misma ruta en una ayuda que no es de un encargo.
+    const encargo = async () => { const b = await q1(`select id, city_id from businesses where status = 'active' order by id limit 1`), u = await q1(`select u.id::text from users u where u.purged_at is null order by u.created_at, u.id limit 1`);
+      const o = (await q1(`insert into operations (number, kind, mode, city_id, business_id, user_id, status, pay_mode, client_key, subtotal_cents, total_cents, details, scheduled_at)
+        values ('9' || (1000000 + floor(random() * 8999999))::int, 'order', 'pickup', $1, $2, $3::uuid, 'done', 'local', gen_random_uuid(), 1000, 1000, '{}'::jsonb, now() - interval '130 days') returning id::text`, [b.city_id, b.id, u.id])).id;
+      await c.query(`set local session_replication_role = replica`);
+      await c.query(`insert into operation_encargos (operation_id, business_id, city_id, fecha, prep_from, cancel_until) values ($1::bigint, $2, $3, current_date - 130, now() - interval '132 days', now() - interval '133 days')`, [o, b.id, b.city_id]);
+      await c.query(`set local session_replication_role = origin`);
+      return { o, h: (await q1(`insert into help_requests (number, operation_id, business_id, city_id, user_id, reason, status, resolved_at)
+        values ('H-' || (900000 + floor(random() * 99999))::int, $1::bigint, $2, $3, $4::uuid, 'otro', 'resolved', now() - interval '120 days') returning id::text`, [o, b.id, b.city_id, u.id])).id }; };
+    const e1 = await encargo(), e3 = await encargo(), E1 = await fa(e1.h, (id) => F.urlPrivada(id)), E2 = await fa(e1.h, (id) => F.urlPrivada(id)), E3 = await fa(e3.h, (id) => F.urlPrivada(id));
+    for (const id of [P4, E1, E2, E3]) { G.delete(F.urlPrivada(id)); G.set(F.llaveDeUrl(F.urlPrivada(id)), JPG); }
+    await foto({ id: randomUUID(), kind: 'help', owner: hAbierta, url: F.urlPrivada(E2), privada: true, sinC2: false });
+    await c.query(`insert into disputes (stripe_dispute_id, operation_id, amount_cents, status, simulated) values ('dp_' || gen_random_uuid(), $1::bigint, 1000, 'under_review', true)`, [e3.o]);
     // F3b · La de la ayuda vieja con sus variantes (como las sube /api/ayuda/foto): la purga se las lleva con ella.
     G.set(enA(P1), JPG);
     ok(await F.guardarVariantesEn(enA(P1), JPG) === 'ok' && G.has(`privado/a/${P1}.w640.webp`), 'F3b: la foto privada de la ayuda tiene sus variantes al lado (privado/a/<id>.w<ancho>.webp)');
@@ -210,7 +225,13 @@ const ok = (x, m) => { if (x) { n++; console.log('  ✓', m); } else { malas++; 
     ok(![320, 640, 900].some((w) => G.has(`privado/a/${P1}.w${w}.webp`)), 'F3b: purgarFotosAyuda se lleva también sus variantes');
     ok(await st(P2) === `visible:false:${enA(P2)}` && G.has(enA(P2)), 'purgarFotosAyuda no toca una ayuda cerrada hace poco');
     ok(await st(P3) === `visible:false:${enA(P3)}`, 'ni una ayuda que no está cerrada');
-    ok(await st(P4) === `visible:false:${F.urlPrivada(P4)}`, 'ni una foto de destino «privado» de /api/medios (no promete ese plazo)');
+    const vive = async (id) => await st(id) === `visible:false:${F.urlPrivada(id)}` && G.has(F.llaveDeUrl(F.urlPrivada(id)));
+    ok(await vive(P4), 'ni una foto con ruta de permiso de una ayuda que no es de un encargo (ahí no se promete ese plazo)');
+    ok(await st(E1) === 'removed:true:privado/borrada' && !G.has(F.llaveDeUrl(F.urlPrivada(E1))), 'P-2b: la de un encargo que llegó mal sale en el plazo, con su archivo');
+    ok(await vive(E2), 'P-2b: si otra cosa viva usa esa misma foto, no se toca');
+    ok(await vive(E3), 'P-2b: con una disputa del banco abierta, se queda');
+    await c.query(`update disputes set status = 'won', closed_at = now() where operation_id = $1::bigint`, [e3.o]); await AY.purgarFotosAyuda();
+    ok(await st(E3) === 'removed:true:privado/borrada', 'P-2b: cerrada la disputa, sale en la vuelta siguiente');
 
     // ── 5. El tope por hora ──
     const R4 = { c4: { nuevaDias: 7, nuevaHora: 10 } };

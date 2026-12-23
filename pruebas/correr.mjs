@@ -71,6 +71,10 @@ for (const [dir, carril] of [["e2e", "e2e"], ["alreves", "alreves"]]) {
     catalogo.push({ nombre, archivo: join(RAIZ, "pruebas", dir, f), tipo: m[2], carril, grupo });
   }
 }
+/* E-4 · «auto-familias»: las 10 pruebas por familia de Auto (auto-fam-*) juntas, para correrlas con un solo nombre (`--grupo auto-familias`). Es un atajo por NOMBRE:
+   cada una sigue en «varios» (el CI corre `--grupo …,varios`), así que ninguna deja de correr allí ni cambia el orden del reparto. */
+const ALIAS = { "auto-familias": (t) => /^auto-fam-/.test(t.nombre) };
+const delGrupo = (g) => (ALIAS[g] ? catalogo.filter(ALIAS[g]) : catalogo.filter((t) => t.grupo === g));
 const grupos = [...new Set(catalogo.map((t) => t.grupo))].sort((a, b) => (a === "alreves" ? -1 : b === "alreves" ? 1 : a.localeCompare(b)));
 
 /* 22 nov · --cerrar-diario: después de mirar los archivos que el diario de una corrida muerta no quiso tocar, se cierra (se guarda aparte, no se borra). */
@@ -83,7 +87,7 @@ if (flag("--cerrar-diario")) {
 /* 29 nov · --limpiar: lo único que este corredor borra a petición. Solo copias de referencia sin proceso vivo y carpetas «alparar» viejas del tmpdir. */
 if (flag("--limpiar")) { for (const l of DISCO.limpiar().lineas) console.log(l); process.exit(0); }
 if (flag("--lista") || !args.length) {
-  for (const g of grupos) { const ts = catalogo.filter((t) => t.grupo === g); console.log(`${g} (${ts.length}): ${ts.map((t) => t.nombre).join(" ")}`); }
+  for (const g of [...grupos, ...Object.keys(ALIAS)]) { const ts = delGrupo(g); console.log(`${g} (${ts.length}): ${ts.map((t) => t.nombre).join(" ")}`); }
   console.log(`\n${catalogo.length} pruebas. Uso: node pruebas/correr.mjs <nombre…> | --grupo <g> | --todas`);
   process.exit(0);
 }
@@ -93,7 +97,7 @@ let sel;
    demás (adm4eg el caso de ayu4f, adm4ne las colas de noc4c), como cuando se construyeron. */
 const enOrden = (ts) => [...ts.filter((t) => !/^(adm|ana|tx)\d/.test(t.nombre)), ...ts.filter((t) => /^(adm|ana|tx)\d/.test(t.nombre))];
 if (flag("--todas")) sel = grupos.flatMap((g) => enOrden(catalogo.filter((t) => t.grupo === g)));
-else if (opt("--grupo")) { const gs = opt("--grupo").split(","); for (const g of gs) if (!grupos.includes(g)) { console.error(`grupo desconocido: ${g} (${grupos.join(", ")})`); process.exit(2); } sel = gs.flatMap((g) => enOrden(catalogo.filter((t) => t.grupo === g))); }
+else if (opt("--grupo")) { const gs = opt("--grupo").split(","); for (const g of gs) if (!grupos.includes(g) && !ALIAS[g]) { console.error(`grupo desconocido: ${g} (${grupos.join(", ")})`); process.exit(2); } sel = gs.flatMap((g) => enOrden(delGrupo(g))); }
 else {
   const nombres = args.filter((a, i) => !a.startsWith("--") && !["--desde", "--saltar", "--tiempo", "--barajar", "--dispositivo", "--parte"].includes(args[i - 1]));
   sel = nombres.map((n) => catalogo.find((t) => t.nombre === n.replace(/\.(cjs|mjs|sh)$/, "")) ?? (console.error(`no existe: ${n}`), process.exit(2)));

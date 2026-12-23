@@ -9,7 +9,7 @@ RAIZ=$(cd "$(dirname "$0")/../.." && pwd)
 . "$RAIZ/pruebas/infra/aislar.sh"
 T=$(mktemp -d)
 # Algo que escucha en esta máquina (127.0.0.1): desde dentro no se tiene que poder llegar.
-PU=$((20000 + RANDOM % 20000)); python3 -m http.server "$PU" --bind 127.0.0.1 --directory "$T" >/dev/null 2>&1 & ESCUCHA=$!
+. "$RAIZ/pruebas/infra/puertos-libres.sh"; PU=$(puertos_libres 1); python3 -m http.server "$PU" --bind 127.0.0.1 --directory "$T" >/dev/null 2>&1 & ESCUCHA=$!
 trap 'kill "$ESCUCHA" 2>/dev/null; rm -rf "$T"' EXIT
 for _ in $(seq 1 50); do (exec 3<>"/dev/tcp/127.0.0.1/$PU") 2>/dev/null && break; sleep 0.1; done
 M="tl-aislar-$$"

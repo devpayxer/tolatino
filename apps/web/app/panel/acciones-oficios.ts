@@ -7,9 +7,12 @@ import type { PoolClient } from "pg";
 import { mismoOrigen } from "@/lib/cuenta";
 import { tx } from "@/lib/db";
 import { fotosDeCatalogoOk } from "@/lib/fotos-catalogo";
-import { especialidadesVivas, limpiarOficio, recalcularFiltros, rubroDe, wPorPerfil, type Attrs } from "@/lib/oficios";
-import { perfilesDe } from "@/lib/catalogo-sub";
-import { ESP, ESP_GUARDA, MARCAS_TALLER, TIPOS_VEH_IDS, VEH_COMPAT } from "@/lib/catalogo-sub-comun";
+import { espAplicar, especialidadesVivas, herramientaAplicar, limpiarOficio, recalcularFiltros, rubroDe, tienePrecio, wPorPerfil, type Attrs, type HerramientaIn } from "@/lib/oficios";
+import { perfilesDe, perfilesEncendidosDe, sinAbogado } from "@/lib/catalogo-sub";
+import { ETIQUETAS_EDITABLES } from "@/lib/esp-etiquetas-comun";
+import { puedeGratis } from "@/lib/oficios-texto";
+import { GRATIS_NO_COBRA, gratisCobra, peorCombinacion, sinCobros } from "@/lib/total-servicio";
+import type { OpcionSvc } from "@/lib/servicios";
 import { accesoPanel, type Acceso } from "@/lib/panel";
 import type { Res } from "./acciones";
 
@@ -18,6 +21,7 @@ const SIN_ACCESO = no("No tienes acceso a esta parte del panel.", "You don’t h
 const ID = /^\d{1,18}$/;
 const txt = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").replace(/\s+/g, " ").trim().slice(0, max) : "");
 import { usd } from "@/lib/dinero-comun";
+import { PLANTILLA_MENSUAL } from "@/lib/visible-publico";
 
 async function hacer(id: string, fn: (c: PoolClient, a: Acceso, cat: string) => Promise<Res | null>): Promise<Res & { id?: string }> {
   if (!(await mismoOrigen())) return SIN_ACCESO;
@@ -39,20 +43,31 @@ async function auditar(c: PoolClient, a: Acceso, action: string, before: unknown
 /* ── Un servicio (dash2-asv asvDet · Hogar con sus formas de cobrar) ── */
 export type OficioForm = { name: string; en: string; desc: string; descEn: string; sec: string; newSec: string; k: string; cents: number; dur: number | null; a: Attrs; foto: string | null; visible: boolean;
   /* De qué subcategoría del negocio y de qué servicio sugerido sale (0484). Sin el campo, al editar se conserva lo que tenía; null lo quita. */
-  subcategory_id?: string | null; template_id?: string | null };
+  subcategory_id?: string | null; template_id?: string | null;
+  /* CZ (0531, 0536) · El dueño lo marcó «Gratis» (las formas de GRATIS_K). Sin el campo, al editar se conserva. */
+  gratis?: boolean };
 export async function oficioGuardar(negocio: string, itemId: string, p: OficioForm): Promise<Res & { id?: string }> {
   let nuevoId: string | undefined;
   const r = await hacer(negocio, async (c, a, cat) => {
     const name = txt(p?.name, 50), en = txt(p?.en, 50), desc = txt(p?.desc, 140), descEn = txt(p?.descEn, 140);
     if (name.length < 2) return no("Escribe el nombre del servicio.", "Type the service name.");
-    const v = limpiarOficio(rubroDe(cat)!, { k: p?.k, cents: p?.cents, dur: p?.dur, a: p?.a });
+    // CA-2b · El motor de oficios es de Auto y Hogar (hacer() ya rechaza las demás); sin «!»: otra categoría con la experiencia encendida no truena aquí.
+    const rub = rubroDe(cat);
+    if (!rub) return no("Esto es para talleres y servicios del hogar.", "This is for auto shops and home services.");
+    // Marcado «Gratis»: se revisa como los demás con un precio de paso de $1 que nunca se guarda (abajo queda en $0) y sin lo que cobra.
+    const pideG = p?.gratis === true && Number(p?.cents) === 0 && puedeGratis(rub, String(p?.k ?? ""));
+    if (pideG && gratisCobra(p?.a)) return no(GRATIS_NO_COBRA.es, GRATIS_NO_COBRA.en);
+    const v = limpiarOficio(rub, { k: p?.k, cents: pideG ? 100 : p?.cents, dur: p?.dur, a: pideG ? sinCobros(p?.a) : p?.a });
     if (!v.ok) return no(v.es, v.en);
+    if (pideG) v.v.cents = 0;
     // De qué subcategoría y plantilla sale: la subcategoría es del negocio y la plantilla, de esa subcategoría (y encendida si es nueva).
     const SUBID = /^NEG-[A-Z]+-\d{2,3}$/;
     const antes = itemId === "new" ? null : ID.test(itemId)
-      ? (await c.query<{ k: string | null; sub: string | null; tpl: string | null; w: string | null }>(`select svc_kind as k, subcategory_id as sub, template_id::text as tpl, svc_attrs->>'w' as w from items where id = $1 and business_id = $2 and module = 'svc' and removed_at is null for update`, [itemId, a.negocio.id])).rows[0] ?? null
+      ? (await c.query<{ k: string | null; sub: string | null; tpl: string | null; w: string | null; fr: string | null; gratis: boolean; opts: OpcionSvc[] }>(`select is_free as gratis, coalesce(svc_opts, '[]'::jsonb) as opts, svc_kind as k, subcategory_id as sub, template_id::text as tpl, svc_attrs->>'w' as w, case when svc_kind = 'plan' then coalesce(svc_attrs->>'fr', 'mes') end as fr from items where id = $1 and business_id = $2 and module = 'svc' and removed_at is null for update`, [itemId, a.negocio.id])).rows[0] ?? null
       : null;
     if (itemId !== "new" && !antes) return no("Ese servicio ya no está.", "That service is gone.");
+    // H-1b (P3) · Un plan nuevo es de cada mes. «Por temporada» y los demás solo se conservan en el plan que ya los tenía.
+    if (v.v.k === "plan" && v.v.a.fr !== "mes" && v.v.a.fr !== antes?.fr) return no("Por ahora un plan es de una visita y un cobro cada mes.", "For now a plan is one visit and one charge a month.");
     let sub: string | null = p?.subcategory_id === undefined ? antes?.sub ?? null : p.subcategory_id === null ? null : String(p.subcategory_id);
     let tpl: string | null = p?.template_id === undefined ? antes?.tpl ?? null : p.template_id === null ? null : String(p.template_id);
     if (sub !== null && !SUBID.test(sub)) return no("Esa subcategoría no existe.", "That subcategory does not exist.");
@@ -61,22 +76,29 @@ export async function oficioGuardar(negocio: string, itemId: string, p: OficioFo
       // Una plantilla NUEVA tiene que estar encendida y ser de la especialidad elegida o de una fusionada en ella. La que el servicio ya tenía se conserva
       // tal cual (aunque el Super Admin la haya apagado o su subcategoría se haya fusionado en otra después): no se vuelve a comparar.
       const t = (await c.query<{ sub: string; on: boolean; fusionada: boolean }>(
-        `select t.subcategory_id as sub, t.status = 'on' as on,
+        `select t.subcategory_id as sub, t.status = 'on' and ${PLANTILLA_MENSUAL("t")} as on,
                 exists (select 1 from subcategory_merges m where m.from_id = t.subcategory_id and m.into_id = $2 and m.undone_at is null) as fusionada
            from service_templates t where t.id = $1`, [tpl, sub])).rows[0];
       if (!t || !t.on || (p?.subcategory_id != null && t.sub !== sub && !t.fusionada)) return no("Ese servicio sugerido no es de esta especialidad.", "That suggested service is not from this specialty.");
+      // CA-7a (H2) · Con la experiencia de la categoría apagada no se sugiere nada: tampoco se liga con la petición a mano.
+      if (!(await perfilesEncendidosDe(cat, [t.sub], c)).size) return no("Ese servicio sugerido ya no está.", "That suggested service is gone.");
       if (p?.subcategory_id == null) sub = t.sub;
     }
+    // CA-7a, P2 · La especialidad y el sugerido de un servicio no se quitan ni se cambian: de ahí sale su control. La base también lo rechaza (items_origen_fijo, 0534).
+    if ((antes?.sub && sub !== antes.sub) || (antes?.tpl && tpl !== antes.tpl)) return no("La especialidad de un servicio no se cambia. Si es otro servicio, créalo aparte y quita este.", "A service’s specialty can’t be changed. If it is a different service, create it separately and remove this one.");
     if (sub !== null && sub !== antes?.sub) {
       const es = (await c.query(`select 1 from businesses where id = $1 and subcategory_ids @> array[$2]`, [a.negocio.id, sub])).rowCount;
       if (!es) return no("Tu negocio no tiene esa especialidad.", "Your business does not have that specialty.");
       // Y que siga encendida en el catálogo (se lee «for share»: nadie la apaga ni la fusiona mientras se guarda).
       if (!(await c.query(`select 1 from subcategorias_vivas where id = $1 for share`, [sub])).rowCount) return no("Esa especialidad ya no está disponible.", "That specialty is no longer available.");
     }
-    if (tpl !== null && sub === null) tpl = null;
+    // C-0a · Una especialidad que revisa un abogado no recibe nada nuevo, ni sus sugeridos (lo que ya estaba publicado ahí se sigue editando).
+    if (sub !== null && (sub !== antes?.sub || tpl !== (antes?.tpl ?? null)) && !(await sinAbogado([sub], c)).length)
+      return no("Esa especialidad está en revisión: por ahora no se agregan servicios ahí.", "That specialty is under review: services can’t be added there for now.");
+    if (tpl !== null && sub === null && !antes?.tpl) tpl = null;
     // La forma de cobrar sale de las de la subcategoría, solo al crear o al cambiarla y solo si la subcategoría tiene perfil (Hogar y lo ya creado siguen igual).
     if (sub !== null && (itemId === "new" || antes?.k !== v.v.k)) {
-      const perfil = (await perfilesDe([sub], c)).get(sub);
+      const perfil = (await perfilesEncendidosDe(cat, [sub], c)).get(sub); // apagada la categoría, como antes de cargarla: cualquier forma de su rubro
       if (perfil && !perfil.kinds.includes(v.v.k)) return no("Esa forma de cobrar no va con esta especialidad.", "That way to charge does not fit this specialty.");
     }
     // Auto C1 · Dónde se hace (a domicilio o no) lo manda el perfil de la subcategoría, al crear el servicio o al cambiar dónde se hace (lib/oficios.ts wPorPerfil).
@@ -85,7 +107,21 @@ export async function oficioGuardar(negocio: string, itemId: string, p: OficioFo
       if (!w.ok) return no(w.es, w.en);
     }
     // Un servicio que nace de un servicio sugerido trae su precio (el sugerido no lo tiene: lo pone el negocio).
-    if (itemId === "new" && tpl !== null && ["fijo", "insp", "goma", "grua"].includes(v.v.k) && !(v.v.cents > 0)) return no("Ponle tu precio.", "Set your price.");
+    if (itemId === "new" && tpl !== null && !pideG && ["fijo", "insp", "goma", "grua"].includes(v.v.k) && !(v.v.cents > 0)) return no("Ponle tu precio.", "Set your price.");
+    // E-1 (cambio 2), CA-2a · Un servicio ligado a una subcategoría del catálogo no se guarda como visible sin precio (el alta lo crea sin
+    // precio y oculto): ni «Mostrar» ni editarlo lo dejan reservable a $0. Oculto sí se guarda (el dueño completa sus datos y lo muestra al poner el precio).
+    // La misma regla que CON_PRECIO_CATALOGO (lib/visible-publico.ts), esté o no encendida la categoría (22 dic, hallazgo E).
+    // CZ (0531) · «Gratis» es lo que el dueño marca, nunca un $0: solo en las formas que lo admiten (puedeGratis), ligado al catálogo o propio (lo propio de antes a $0
+    // sin marcar sigue como estaba). Un precio mayor que $0 lo apaga; no lleva extras ni opciones con precio, y no retiene depósito (depositoDe).
+    const marca = p?.gratis === undefined ? antes?.gratis === true : p.gratis === true, gratis = marca && v.v.cents === 0 && puedeGratis(rub, v.v.k);
+    if (p?.gratis === true && !puedeGratis(rub, v.v.k)) return no("Esa forma de cobrar no puede ser gratis.", "That way to charge can’t be free.");
+    if (gratis && gratisCobra(v.v.a, antes?.opts)) return no(GRATIS_NO_COBRA.es, GRATIS_NO_COBRA.en);
+    if (gratis) v.v.a = sinCobros(v.v.a);
+    // Al bajar el precio también se mira la peor combinación con las opciones que el servicio ya tenía: nunca queda en $0 o menos.
+    const mal = peorCombinacion(v.v.a.sz ?? [v.v.cents], antes?.opts);
+    if (mal) return no(mal.es, mal.en);
+    if (sub !== null && p?.visible !== false && !tienePrecio(cat, v.v.k, v.v.cents, v.v.dur, v.v.a, gratis))
+      return no("Ponle tu precio para que salga en tu página.", "Set your price so it shows on your page.");
     const foto = typeof p?.foto === "string" && /^(https?:\/\/|\/)[^\s"']{1,500}$/.test(p.foto) ? p.foto : null;
     // F3 · Una foto nueva: de media, visible, no privada (lib/fotos-catalogo.ts; el mismo criterio que los demás destinos públicos).
     if (!(await fotosDeCatalogoOk(c, { negocio: a.negocio.id, userId: a.yo.id, itemId: itemId === "new" ? null : itemId, fotos: foto ? [foto] : [] }))) return no("Vuelve a subir la foto.", "Upload the photo again.");
@@ -95,48 +131,30 @@ export async function oficioGuardar(negocio: string, itemId: string, p: OficioFo
     if (!sec && nueva) sec = (await c.query<{ id: string }>(`insert into item_sections (business_id, module, name, sort) values ($1, 'svc', $2::jsonb, (select coalesce(max(sort), -1) + 1 from item_sections where business_id = $1 and module = 'svc')) returning id::text`,
       [a.negocio.id, JSON.stringify({ es: nueva, en: nueva })])).rows[0]!.id;
     if (!sec) return no("Elige la sección.", "Pick the section.");
-    const x = v.v, vals = [a.negocio.id, sec, JSON.stringify({ es: name, en }), JSON.stringify({ es: desc, en: descEn }), x.cents, x.dur, ["desde", "cotiza", "pres"].includes(x.k), x.k, JSON.stringify(x.a), foto ? [foto] : [], p?.visible !== false];
+    const x = v.v, vals = [a.negocio.id, sec, JSON.stringify({ es: name, en }), JSON.stringify({ es: desc, en: descEn }), x.cents, x.dur, !gratis && ["desde", "cotiza", "pres"].includes(x.k), x.k, JSON.stringify(x.a), foto ? [foto] : [], p?.visible !== false, gratis];
     if (itemId === "new") {
       nuevoId = (await c.query<{ id: string }>(
-        `insert into items (business_id, module, section_id, name, descr, price_cents, duration_min, price_from, svc_kind, svc_attrs, photos, sell, sort, subcategory_id, template_id)
-         values ($1, 'svc', $2, $3::jsonb, $4::jsonb, $5, $6, $7, $8, $9::jsonb, $10, $11, (select coalesce(max(sort), -1) + 1 from items where business_id = $1 and module = 'svc'), $12, $13) returning id::text`, [...vals, sub, tpl])).rows[0]!.id;
+        `insert into items (business_id, module, section_id, name, descr, price_cents, duration_min, price_from, svc_kind, svc_attrs, photos, sell, is_free, sort, subcategory_id, template_id)
+         values ($1, 'svc', $2, $3::jsonb, $4::jsonb, $5, $6, $7, $8, $9::jsonb, $10, $11, $12, (select coalesce(max(sort), -1) + 1 from items where business_id = $1 and module = 'svc'), $13, $14) returning id::text`, [...vals, sub, tpl])).rows[0]!.id;
     } else {
-      const u = await c.query(`update items set section_id = $2, name = $3::jsonb, descr = $4::jsonb, price_cents = $5, duration_min = $6, price_from = $7, svc_kind = $8, svc_attrs = $9::jsonb, photos = $10, sell = $11,
-                                 subcategory_id = $13, template_id = $14, updated_at = now()
-                               where id = $12 and business_id = $1 and module = 'svc' and removed_at is null`, [...vals, itemId, sub, tpl]);
+      const u = await c.query(`update items set section_id = $2, name = $3::jsonb, descr = $4::jsonb, price_cents = $5, duration_min = $6, price_from = $7, svc_kind = $8, svc_attrs = $9::jsonb, photos = $10, sell = $11, is_free = $12,
+                                 subcategory_id = $14, template_id = $15, updated_at = now()
+                               where id = $13 and business_id = $1 and module = 'svc' and removed_at is null`, [...vals, itemId, sub, tpl]);
       if (!u.rowCount) return no("Ese servicio ya no está.", "That service is gone.");
     }
-    await auditar(c, a, itemId === "new" ? "servicio.crear" : "servicio.editar", null, { servicio: name, cobra: x.k, precio: usd(x.cents), dura: x.a.days ? `${x.a.days[0]}–${x.a.days[1]} días` : x.dur ? `${x.dur} min` : "—", ...(sub ? { especialidad: sub } : {}) });
+    await auditar(c, a, itemId === "new" ? "servicio.crear" : "servicio.editar", null, { servicio: name, cobra: x.k, precio: usd(x.cents), ...(gratis ? { gratis: true } : {}), dura: x.a.days ? `${x.a.days[0]}–${x.a.days[1]} días` : x.dur ? `${x.dur} min` : "—", ...(sub ? { especialidad: sub } : {}) });
     return null;
   });
   return { ...r, id: nuevoId };
 }
 
 /* ── Tu herramienta (dash2-cat.js blocksB): cada toque se guarda (como el diseño). ── */
-export type HerramientaIn = { rate?: number; warr?: [number, number]; cut?: number; zone?: number; h24?: boolean };
 export async function herramientaGuardar(negocio: string, p: HerramientaIn): Promise<Res> {
   return hacer(negocio, async (c, a, cat) => {
-    const auto = cat === "NEG-AUTO", set: string[] = [], vals: unknown[] = [a.negocio.id], after: Record<string, string> = {};
-    // Auto: la zona y las 24 horas solo se aceptan si alguna especialidad viva del negocio las pide (biz_fields). Hogar sigue igual.
-    if (auto && (p?.zone !== undefined || p?.h24 !== undefined)) {
-      const pide = new Set([...(await perfilesDe((await especialidadesVivas(a.negocio.id, c)).map((e) => e.id), c)).values()].flatMap((x) => x.biz));
-      if (p?.zone !== undefined && !pide.has("zona")) return no("Tu especialidad no pide la zona que cubres.", "Your specialty does not ask for the area you cover.");
-      if (p?.h24 !== undefined && !pide.has("h24")) return no("Tu especialidad no pide si atiendes las 24 horas.", "Your specialty does not ask whether you are open 24 hours.");
-    }
-    const put = (col: string, v: unknown, l: string, txtV: string) => { vals.push(v); set.push(`${col} = $${vals.length}`); after[l] = txtV; };
-    if (p?.rate !== undefined) { const r = Math.round(Number(p.rate)); if (!(r >= 4000 && r <= 25000 && r % 500 === 0)) return no("La tarifa va de $40 a $250, de 5 en 5.", "The rate goes from $40 to $250, in steps of 5."); put("labor_rate_cents", r, "tarifa", `$${r / 100}/h`); }
-    if (auto && p?.warr !== undefined) { const w = Array.isArray(p.warr) ? [Number(p.warr[0]), Number(p.warr[1])] : []; if (![[3, 3000], [12, 12000], [24, 24000]].some((x) => x[0] === w[0] && x[1] === w[1])) return no("Elige la garantía.", "Pick the warranty."); put("warranty_months", w[0], "garantia", `${w[0]} meses · ${w[1]} mi`); vals.push(w[1]); set.push(`warranty_miles = $${vals.length}`); }
-    if (auto && p?.cut !== undefined) { const h = Number(p.cut); if (![11, 12, 14, 15].includes(h)) return no("Elige la hora.", "Pick the time."); put("same_day_cutoff_h", h, "mismo_dia_antes_de", `${h % 12 || 12} ${h < 12 ? "AM" : "PM"}`); }
-    if (p?.h24 !== undefined) put("h24", !!p.h24, "emergencias_24h", p.h24 ? "sí" : "no");
-    if (p?.zone !== undefined) {
-      const z = Number(p.zone); if (![10, 15, 20, 30].includes(z)) return no("Elige hasta dónde vas.", "Pick how far you go.");
-      await c.query(`update businesses set service_radius_mi = $2, updated_at = now() where id = $1`, [a.negocio.id, z]); after.zona = `${z} mi`;
-    }
-    await c.query(`insert into trade_settings (business_id) values ($1) on conflict (business_id) do nothing`, [a.negocio.id]);
-    // nosemgrep: tolatino-sql-con-texto-interpolado — set lo arma put() con columnas fijas de esta función; los valores van como $n
-    if (set.length) await c.query(`update trade_settings set ${set.join(", ")}, updated_by = $${vals.length + 1}, updated_at = now() where business_id = $1`, [...vals, a.yo.id]);
-    if (!Object.keys(after).length) return no("Nada que guardar.", "Nothing to save.");
-    await auditar(c, a, "herramienta.guardar", null, after);
+    // E-1 (cambio 4) · La misma regla que el alta (lib/oficios.ts herramientaAplicar).
+    const r = await herramientaAplicar(c, a.negocio.id, cat, p, a.yo.id);
+    if (!r.ok) return no(r.es, r.en);
+    await auditar(c, a, "herramienta.guardar", null, r.after);
     return null;
   });
 }
@@ -145,32 +163,38 @@ export async function herramientaGuardar(negocio: string, p: HerramientaIn): Pro
    Las que ya viven en otro lado (zona, 24 h, garantía) se editan en su sitio (Tu herramienta) y aquí se rechazan. No pisa otras claves de category_attrs. ── */
 export async function especialidadGuardar(negocio: string, esp: Record<string, unknown>): Promise<Res> {
   return hacer(negocio, async (c, a) => {
-    const e = esp && typeof esp === "object" && !Array.isArray(esp) ? esp : null, ks = e ? Object.keys(e) : [];
-    if (!e || !ks.length || ks.length > ESP_GUARDA.length) return no("No hay nada que guardar.", "Nothing to save.");
-    // Solo las especialidades vivas: una apagada en el catálogo no pide ni acepta datos.
-    const subs = (await especialidadesVivas(a.negocio.id, c)).map((x) => x.id);
-    const pedidas = new Set([...(await perfilesDe(subs, c)).values()].flatMap((x) => x.biz));
-    const previo = (await c.query<{ e: Record<string, unknown> | null }>(`select category_attrs->'esp' as e from businesses where id = $1`, [a.negocio.id])).rows[0]?.e ?? {};
-    const out: Record<string, boolean | string[]> = {};
-    for (const k of ks) {
-      const x = ESP[k], v = e[k];
-      if (!x || x.tipo === "otro" || !ESP_GUARDA.includes(k)) return no("Ese dato no se guarda aquí.", "That field is not saved here.");
-      if (!pedidas.has(k)) return no("Tu especialidad no pide ese dato.", "Your specialty does not ask for that field.");
-      if (x.tipo === "interruptor") { if (typeof v !== "boolean") return no("Ese dato es sí o no.", "That field is yes or no."); out[k] = v; continue; }
-      const ok = k === "marcas" ? MARCAS_TALLER.map((m) => m[0]) : TIPOS_VEH_IDS;
-      const l = Array.isArray(v) ? [...new Set(v.map(String))] : null;
-      if (!l || l.length > ok.length || l.some((y) => !ok.includes(y))) return no("Elige solo de la lista.", "Pick only from the list.");
-      out[k] = ok.filter((y) => l.includes(y));
-    }
-    /* Una sola regla de compatibilidad: lo que se marca aquí es lo que la ficha y el Booking leen (category_attrs.mk y .veh, lib/visitas.ts y
-       lib/solicitudes.ts). Solo si la lista vino en este guardado; vacía = atiende todas (se quita la llave). «rodante» no tiene código: solo en esp. */
-    const quitar: string[] = [], poner: Record<string, string[]> = {};
-    if (Array.isArray(out.marcas)) { if (out.marcas.length) poner.mk = out.marcas; else quitar.push("mk"); }
-    if (Array.isArray(out.tipos_veh)) { const v = [...new Set(out.tipos_veh.map((t) => VEH_COMPAT[t]).filter((t): t is string => !!t))]; if (v.length) poner.veh = v; else quitar.push("veh"); }
-    await c.query(`update businesses set category_attrs = (jsonb_set(coalesce(category_attrs, '{}'::jsonb), '{esp}', coalesce(category_attrs->'esp', '{}'::jsonb) || $2::jsonb, true) - $3::text[]) || $4::jsonb, updated_at = now() where id = $1`,
-      [a.negocio.id, JSON.stringify(out), quitar, JSON.stringify(poner)]);
+    // E-1 (cambio 4) · La misma regla que el alta (lib/oficios.ts espAplicar): claves que piden sus especialidades vivas, listas cerradas, mk/veh derivados.
+    const r = await espAplicar(c, a.negocio.id, esp);
+    if (!r.ok) return no(r.es, r.en);
     const claro = (v: unknown) => (v === undefined || v === null ? "—" : Array.isArray(v) ? v.join(", ") || "—" : v === true ? "sí" : v === false ? "no" : String(v));
-    await auditar(c, a, "especialidad.datos", Object.fromEntries(Object.keys(out).map((k) => [k, claro(previo[k])])), Object.fromEntries(Object.entries(out).map(([k, v]) => [k, claro(v)])));
+    await auditar(c, a, "especialidad.datos", Object.fromEntries(Object.keys(r.out).map((k) => [k, claro(r.antes[k])])), Object.fromEntries(Object.entries(r.out).map(([k, v]) => [k, claro(v)])));
+    return null;
+  });
+}
+
+/* Marcas y tipos de vehículo: cada toque manda SOLO lo que se tocó. La lista se arma aquí, con el candado del negocio, para que dos toques seguidos
+   (o dos teléfonos) no se pisen; la regla de qué se acepta sigue siendo la de espAplicar. */
+export async function especialidadTocar(negocio: string, clave: "marcas" | "tipos_veh", valor: string, poner: boolean): Promise<Res> {
+  return hacer(negocio, async (c, a) => {
+    if ((clave !== "marcas" && clave !== "tipos_veh") || typeof valor !== "string" || typeof poner !== "boolean") return no("No hay nada que guardar.", "Nothing to save.");
+    const e = (await c.query<{ l: unknown }>(`select category_attrs->'esp'->$2::text as l from businesses where id = $1 for update`, [a.negocio.id, clave])).rows[0]?.l;
+    const antes = Array.isArray(e) ? e.map(String) : [], lista = poner ? [...new Set([...antes, valor])] : antes.filter((x) => x !== valor);
+    const r = await espAplicar(c, a.negocio.id, { [clave]: lista });
+    if (!r.ok) return no(r.es, r.en);
+    await auditar(c, a, "especialidad.datos", { [clave]: antes.join(", ") || "—" }, { [clave]: (r.out[clave] as string[]).join(", ") || "—" });
+    return null;
+  });
+}
+
+/* ASE, inspector y seguros: lo que el negocio DECLARA (category_attrs.declarado). Nunca toca filter_values: la etiqueta verificada la pone To’Latino. */
+export async function especialidadDeclarar(negocio: string, clave: string, si: boolean): Promise<Res> {
+  return hacer(negocio, async (c, a) => {
+    if (!(ETIQUETAS_EDITABLES as readonly string[]).includes(clave) || typeof si !== "boolean") return no("Ese dato no se guarda aquí.", "That field is not saved here.");
+    const subs = (await especialidadesVivas(a.negocio.id, c)).map((x) => x.id);
+    if (![...(await perfilesDe(subs, c)).values()].some((x) => x.biz.includes(clave))) return no("Tu especialidad no pide ese dato.", "Your specialty does not ask for that field.");
+    const antes = (await c.query<{ v: boolean | null }>(`select (category_attrs->'declarado'->>$2::text)::boolean as v from businesses where id = $1 for update`, [a.negocio.id, clave])).rows[0]?.v === true;
+    await c.query(`update businesses set category_attrs = jsonb_set(coalesce(category_attrs, '{}'::jsonb), '{declarado}', coalesce(category_attrs->'declarado', '{}'::jsonb) || jsonb_build_object($2::text, $3::boolean), true), updated_at = now() where id = $1`, [a.negocio.id, clave, si]);
+    await auditar(c, a, "especialidad.declarado", { [clave]: antes ? "sí" : "no" }, { [clave]: si ? "sí" : "no" });
     return null;
   });
 }

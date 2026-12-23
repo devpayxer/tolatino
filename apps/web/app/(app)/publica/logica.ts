@@ -4,6 +4,7 @@
 import { TLOnbFlow as Fl, TLOnbNeg as X } from "@/lib/onb/datos";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { usd } from "@/lib/dinero-comun";
+import { marcadas, sugeridosDe, type AutoAlta } from "@/lib/onb/alta-auto-comun";
 
 export const SEQ = ["B1", "C1", "D1", "E1", "F1"] as const;
 export type Paso = "A1" | (typeof SEQ)[number] | "H1";
@@ -19,6 +20,10 @@ export type Borrador = {
   zip?: string; dirOrigen?: [number, number] | null; pin?: [number, number] | null; dirLugar?: string | null; dirEstado?: string | null;
   // 9dd-6 (BP) · Quien cocina en casa acepta, al publicar, la línea «cumplo las leyes de comida de mi estado» (queda en la auditoría al publicar).
   leyes?: boolean;
+  // E-1 · Auto: los servicios sugeridos marcados (ids de service_templates; sin tocar = los de fábrica), las preguntas del perfil (esp: listas e
+  // interruptores; tool: 24 horas, zona y garantía). El servidor las vuelve a pasar por las reglas del panel; nunca toma lo que dice aquí.
+  altaCat?: boolean; // CA-5 · solo el servidor lo pone (categoría con catalog_on): D1 va por el alta del catálogo
+  tpls?: string[]; esp?: Record<string, boolean | string[]>; tool?: { h24?: boolean; zone?: number; warr?: [number, number] };
 };
 export const D0 = (): Borrador => ({ v: 2, last: "B1", reach: 0, started: false, t0: 0, name: "", cat: null, subs: [], own: {}, sel: {}, cust: [], via: "list", op: null, addr: "", ref: "", zone: 10, join: null, joinName: "", days: null, tpl: null, cita: false, cover: null, gallery: [], promo: "", promoOk: false });
 export const DAYS = [["Lun", "Mon", "Lunes", "Monday"], ["Mar", "Tue", "Martes", "Tuesday"], ["Mié", "Wed", "Miércoles", "Wednesday"], ["Jue", "Thu", "Jueves", "Thursday"], ["Vie", "Fri", "Viernes", "Friday"], ["Sáb", "Sat", "Sábado", "Saturday"], ["Dom", "Sun", "Domingo", "Sunday"]] as const;
@@ -96,8 +101,19 @@ export function status(d: Borrador, es: boolean, days = daysOf(d), t = ahora()) 
 }
 
 export type Fila = { key: string; n: [string, string]; u: string; dur: number; lo: number; hi: number; p: number; on: boolean; m?: [string, string]; praw?: string | null; flag?: boolean; alt?: number | null; cust?: 1 };
+/* E-1 · Lo que el Catálogo tiene para el alta de Auto (subcategorías con perfil y sus sugeridos): Publica lo pide al elegir Auto (sugeridosAuto). En el
+   servidor no hay copia: publicar() vuelve a leer las plantillas. */
+let AUTO: AutoAlta | null = null;
+export function autoVivo(a: AutoAlta | null) { AUTO = a; }
+export const autoDatos = () => AUTO;
+/* CA-5 · ¿Esta categoría va por el alta del catálogo (Auto, o una con catalog_on cuyos datos ya llegaron)? Sin los datos, la lista de siempre. */
+export const altaCat = (d: Pick<Borrador, "cat" | "altaCat">) => !!d.cat && (d.cat === "NEG-AUTO" || d.altaCat === true || (!!AUTO && AUTO.cat === d.cat));
 export function rows(d: Borrador): Fila[] {
   if (!d.cat) return [];
+  if (AUTO && (AUTO.cat ?? "NEG-AUTO") === d.cat) {
+    const on = new Set(marcadas(AUTO, d.subs, d.tpls));
+    return sugeridosDe(AUTO, d.subs).map((t) => ({ key: "t:" + t.id, n: t.n, u: "pon", dur: t.dur ?? 0, lo: 0, hi: 0, p: 0, on: on.has(t.id) }));
+  }
   const S = d.sel || {};
   return Fl.list(d.cat, d.subs, d.own).map((it: Fila) => { const s = S[it.key]; return { ...it, on: s && s.on != null ? !!s.on : it.on, p: s && s.p != null ? Number(s.p) || 0 : it.p, praw: s && typeof s.p === "string" ? s.p : null, flag: !!(s && s.flag), alt: s && s.alt }; });
 }
@@ -106,7 +122,7 @@ export const items = (d: Borrador): Fila[] => rows(d).filter((r) => r.on).concat
 export const money = (p: number | string) => usd(Math.round((Number(p) || 0) * 100));
 export function priceL(it: Fila, es: boolean) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), p = money(it.p);
-  return ({ gratis: E2("Gratis", "Free"), desde: E2("Desde ", "From ") + p, lb: p + "/lb", hora: p + E2("/hora", "/hr"), visita: E2("Visita ", "Visit ") + p, mes: p + E2("/mes", "/mo"), semana: p + E2("/semana", "/wk"), dia: p + E2("/día", "/day"), clase: p + E2("/clase", "/class"), asiento: p + E2("/asiento", "/seat"), don: E2("Donativo ", "Donation ") + p } as Record<string, string>)[it.u] || p;
+  return ({ pon: E2("Sin precio", "No price"), gratis: E2("Gratis", "Free"), desde: E2("Desde ", "From ") + p, lb: p + "/lb", hora: p + E2("/hora", "/hr"), visita: E2("Visita ", "Visit ") + p, mes: p + E2("/mes", "/mo"), semana: p + E2("/semana", "/wk"), dia: p + E2("/día", "/day"), clase: p + E2("/clase", "/class"), asiento: p + E2("/asiento", "/seat"), don: E2("Donativo ", "Donation ") + p } as Record<string, string>)[it.u] || p;
 }
 export const durL = (m: number) => { if (!m) return ""; if (m < 60) return m + " MIN"; const h = Math.floor(m / 60), r = m % 60; return h + " H" + (r ? " " + r : ""); };
 export function uL(u: string, es: boolean) {
@@ -127,7 +143,7 @@ export function descEs(it: Fila) {
 /* 9dd-6 (BP) · ¿Cocina en casa? (Comida con «Cocino en mi casa»: lo que luego guarda businesses.works_from_home.) Esa persona acepta la línea de las leyes de comida. */
 export const cocinaCasa = (d: Borrador) => d.cat === "NEG-FOOD" && opOf(d) === "home";
 export function locOk(d: Borrador) {
-  const op = opOf(d); if (op === "casa") return true;
+  const op = opOf(d); if (op === "casa") return d.cat !== "NEG-AUTO" || (d.addr || "").trim().length >= 4; // E-1 (cambio 1) · el taller a domicilio pone su punto base
   if (cocinaCasa(d) && d.leyes !== true) return false;
   if (op === "rento") return !!(d.join || (d.joinName || "").trim().length >= 2) && (d.addr || "").trim().length >= 4;
   return (d.addr || "").trim().length >= 4;
@@ -136,10 +152,16 @@ export function locOk(d: Borrador) {
 export function ok(st: string, d: Borrador, dupPendiente = false) {
   if (st === "B1") return !!d.cat && (d.subs || []).length > 0 && (d.name || "").trim().length >= 2 && !dupPendiente;
   if (st === "C1") return Fl.valid(d.cat, d.own, d);
-  if (st === "D1") return items(d).length > 0;
+  if (st === "D1") return altaCat(d) ? okAuto(d) : items(d).length > 0;
   if (st === "E1") return locOk(d) && daysOf(d).some((x) => x.on);
   if (st === "F1") return !!d.cover;
   return true;
+}
+/* E-1 · D1 de Auto: algún sugerido marcado o algo propio (una especialidad sin sugeridos encendidos no deja atascado: se agrega lo suyo). Sin los datos
+   del Catálogo (el servidor), basta con que no haya desmarcado todo: publicar() vuelve a resolver las plantillas y rechaza un alta sin servicios. */
+function okAuto(d: Borrador) {
+  const propios = (d.cust || []).length;
+  return AUTO ? marcadas(AUTO, d.subs, d.tpls).length + propios > 0 : !Array.isArray(d.tpls) || d.tpls.length > 0 || propios > 0;
 }
 export const derive = (d: Borrador) => (d.cat ? Fl.derive({ ...d, op: opOf(d) }) : { mods: {}, amen: [], tags: [], cx: {}, tool: {} });
 export { Fl, X };

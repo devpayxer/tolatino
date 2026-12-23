@@ -82,6 +82,11 @@ const CASOS = {
   'user_addresses.user_id': async (x) => [{ donde: `id = '${x.dir}'` }],
   'user_homes.user_id': async (x) => [{ donde: `id = '${(await x.q1(`insert into user_homes (user_id, address_id) values ($1, $2) returning id`, [x.D, x.dir])).id}'` }],
   'user_vehicles.user_id': async (x) => [{ donde: `id = '${x.carro}'` }],
+  // 21 dic (mandato D, 0503) · El millaje, «Lo hice yo» y los recordatorios del carro se mueven con su vehículo.
+  'vehicle_odometer.user_id': async (x) => [{ donde: `id = ${(await x.q1(`insert into vehicle_odometer (user_id, vehicle_id, city_id, miles, source, operation_id) values ($1, $2, 'hzl', 52000, 'taller', $3) returning id`, [x.D, x.carro, x.op])).id}` }],
+  'vehicle_services.user_id': async (x) => [{ donde: `id = '${(await x.q1(`insert into vehicle_services (user_id, vehicle_id, city_id, done_on, miles, what, note) values ($1, $2, 'hzl', current_date, 52000, '{"es":"Cambio de aceite","en":"Oil change"}', 'Lo hice yo') returning id`, [x.D, x.carro])).id}'` }],
+  'vehicle_recall_seen.user_id': async (x) => [{ donde: `vehicle_id = '${x.carro}' and campaign = '${(await x.q1(`insert into vehicle_recall_seen (vehicle_id, campaign, user_id, city_id) values ($2, '24V-F9B', $1, 'hzl') returning campaign`, [x.D, x.carro])).campaign}'` }],
+  'vehicle_reminders.user_id': async (x) => [{ donde: `id = '${(await x.q1(`insert into vehicle_reminders (user_id, vehicle_id, city_id, kind, title, due_on, every_months, operation_id) values ($1, $2, 'hzl', 'aceite', '{"es":"Cambio de aceite","en":"Oil change"}', current_date + 180, 6, $3) returning id`, [x.D, x.carro, x.op])).id}'` }],
   'user_insurances.user_id': async (x) => [{ donde: `id = '${(await x.q1(`insert into user_insurances (user_id, kind) values ($1, 'medicaid') returning id`, [x.D])).id}'` }],
   'favorites.user_id': async (x) => {
     await x.q(`insert into favorites (user_id, kind, target_id) values ($1, 'business', $2), ($1, 'business', $3), ($4, 'business', $3)`, [x.D, x.biz, x.biz2, x.H]);

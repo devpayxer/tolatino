@@ -37,8 +37,10 @@ const huella = (t) => createHash("sha256").update(t).digest("hex");
 
 // Las huellas (sha256 del método entero en guardianes/run.mjs, desde «  nombre() {» hasta su «  },»). Cambiar uno de esos guardianes exige cambiar aquí su
 // huella, en el mismo commit y con su motivo: así nadie los afloja sin que se vea (CLAUDE.md, «Lo que no se vuelve atrás»; plan §9.3: «Ninguno»).
+// 22 dic · alcoholNoSeVende, huella nueva: la lista de Noche se mudó a lib/cobro/noche.ts (contrato de formas de cobro). Los mismos seis valores, y ahora
+// falla también si no encuentra la lista o si limpiarNoche no valida contra ella. Lo demás del método no cambió.
 export const HUELLAS = {
-  alcoholNoSeVende: "5956aa63ac95ece2064b40699af6b601be6bc74ae0c3b6fc38e080bca4bb2425",
+  alcoholNoSeVende: "23c2b44bb92dd740c4fa939f81bfcd0b2004cb3acb5e6229c5411527e6bffa90",
   sinFechaDeNacimiento: "5e8883b18bd3d0a624618345cbb2adfbbeeea2988c0fe5bdcda9337aa06acc85",
   sinImagenDeID: "ffc60dbc479a3d86d4476ccf9bdef28c629e84e4bbc027082b6f04c623e1385e",
 };
@@ -100,9 +102,10 @@ export function alcoholFinal({ readFileSync, readdirSync, existsSync, falla, ult
         ? "(final) alcoholNoSeVende cambió: F5 deja Noche para después de abrir, KINDS_NOCHE sigue en los seis y (b)–(e) se conservan literalmente (si es para endurecer, su huella nueva aquí con su motivo)"
         : `(final) ${n} cambió: el alcohol no lo toca (plan §9.3); si es para endurecer, su huella nueva aquí con su motivo`);
   }
-  const S = "apps/web/lib/servicios.ts";
-  const kn = existsSync(S) ? (/export const KINDS_NOCHE = \[([^\]]*)\]/.exec(readFileSync(S, "utf8"))?.[1] ?? "") : "";
-  if (/"(botella|trago|bottle|drink|alcohol)"/.test(kn)) falla(G, S, 0, "(final) KINDS_NOCHE no lleva botella ni trago: Noche con alcohol es F5, después de abrir");
+  const S = "apps/web/lib/cobro/noche.ts";
+  const kn = existsSync(S) ? (/^ {2}kinds: \[([^\]]*)\]/m.exec(readFileSync(S, "utf8"))?.[1] ?? "") : "";
+  if (!kn.trim()) falla(G, S, 0, "(final) no encuentro las formas de cobro de Noche (kinds: [...]): sin esa lista no se sabe si vende botellas");
+  if (/["'`](botella|trago|bottle|drink|alcohol)["'`]/.test(kn)) falla(G, S, 0, "(final) KINDS_NOCHE no lleva botella ni trago: Noche con alcohol es F5, después de abrir");
 
   // ── (4) La llave del abogado ──
   const quitarFns = (t, nombres) => t.replace(new RegExp(`create or replace function (?:${nombres.join("|")})\\([\\s\\S]*?\\$\\$[\\s\\S]*?\\$\\$`, "g"), "");

@@ -1,0 +1,50 @@
+{
+ "categoria": "NEG-SALUD",
+ "version": 1,
+ "familias": [
+  { "key": "consulta", "es": "Consulta", "en": "Visit" },
+  { "key": "sin_cita", "es": "Sin cita", "en": "Walk-in" },
+  { "key": "optica", "es": "Óptica", "en": "Optical" }
+ ],
+ "subcategorias": [
+  {
+   "id": "NEG-SALUD-01",
+   "nombre": "Medicina general",
+   "familia": "consulta",
+   "cta": "reservar",
+   "kinds": ["cons", "tele"],
+   "ask": { "fotos": "opt", "ubic": "no" },
+   "biz_fields": [],
+   "equipo": { "es": "Doctor", "en": "Doctor" },
+   "servicios": [
+    { "key": "consulta_general", "es": "Consulta general", "en": "General visit", "desc": { "es": "Revisión con el médico.", "en": "Check-up with the doctor." }, "kind": "cons", "dur": 30,
+      "preguntas": [{ "es": "¿Qué síntomas tiene?", "en": "What symptoms do you have?" }] },
+    { "key": "consulta_por_video", "es": "Consulta por video", "en": "Video visit", "kind": "tele", "dur": 20 }
+   ]
+  },
+  {
+   "id": "NEG-SALUD-02",
+   "nombre": "Clínica sin cita y urgencias",
+   "familia": "sin_cita",
+   "cta": "llamar",
+   "kinds": ["walk"],
+   "ask": {},
+   "biz_fields": [],
+   "servicios": [
+    { "key": "atencion_sin_cita", "es": "Atención sin cita", "en": "Walk-in care", "kind": "walk" }
+   ]
+  },
+  {
+   "id": "NEG-SALUD-16",
+   "nombre": "Óptica y lentes",
+   "familia": "optica",
+   "cta": "reservar",
+   "kinds": ["cons"],
+   "ask": {},
+   "biz_fields": [],
+   "servicios": [
+    { "key": "examen_de_la_vista", "es": "Examen de la vista", "en": "Eye exam", "kind": "cons", "dur": 30 }
+   ]
+  }
+ ]
+}

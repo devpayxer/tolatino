@@ -43,7 +43,9 @@ const casos = [
   // El pendiente: volver al «like» que recorre notif_once, o pedirle a una dueña sin cuenta.
   ['apps/web/lib/licencias.ts', "      where not exists (select 1 from notif_once n where n.key = 'alc_lic:' || e.license_id || ':' || e.expires_on || ':' || e.marca || ':' || m.user_id)\n",
     "      where not exists (select 1 from notif_once n where n.key like 'alc_lic:' || e.license_id || ':' || e.expires_on || ':' || e.marca || ':%')\n", 'marca con like', 'por igualdad sobre la clave de notif_once'],
-  ['apps/web/lib/licencias.ts', " and m.kind = 'owner' and m.user_id is not null\n", " and m.kind = 'owner'\n", 'dueña sin cuenta', 'reintenta por dueña (activa, con cuenta)'],
+  ['apps/web/lib/licencias.ts', " and m.kind = 'owner' and m.user_id is not null\n      where not exists (select 1 from notif_once n where n.key = 'alc_lic:'", " and m.kind = 'owner'\n      where not exists (select 1 from notif_once n where n.key = 'alc_lic:'", 'dueña sin cuenta', 'reintenta por dueña (activa, con cuenta)'],
+  // Lo mismo en el aviso de las demás licencias (22 dic, permisos por estado).
+  ['apps/web/lib/licencias.ts', " and m.kind = 'owner' and m.user_id is not null\n      where not exists (select 1 from notif_once n where n.key = 'lic:'", " and m.kind = 'owner'\n      where not exists (select 1 from notif_once n where n.key = 'lic:'", 'dueña sin cuenta, en las demás licencias', 'barrerLicenciasFecha avisa por dueña'],
   ['apps/web/lib/barrido.ts', '        ["licenciasAlcohol", () => lic.barrerLicenciasAlcohol()],\n', '', 'sacarlo del barrido central', 'el barrido central corre el de la licencia de licor'],
 ];
 const correr = () => {

@@ -31,12 +31,12 @@ const api = (p, u, b) => p.evaluate(async ([u, b]) => (await fetch(u, { method: 
   const AV = { avisarNegocio: async () => {}, avisar: async () => {} };
   const CFG = { cfgSql: (k) => `cfg_int('${k}')`, valor: async (k) => Number((await v1(`select cfg_int($1) as v`, [k])).v),
     valores: async (...ks) => { const o = {}; for (const k of ks) o[k] = Number((await v1(`select cfg_int($1) as v`, [k])).v); return o; } };
-  const S = cargar('apps/web/lib/solicitudes.ts', {
+  const S = cargar('apps/web/lib/solicitudes.ts', { './directorio': { slugCat: (x) => x.toLowerCase() }, './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': B }), './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './estado-cliente': cargar('apps/web/lib/estado-cliente.ts'),
     './config': CFG, './db': B, './modulo-pausa': cargar('apps/web/lib/modulo-pausa.ts'), './plazo-txt': cargar('apps/web/lib/plazo-txt.ts'),
-    './vista-equipo': { soloLectura: () => false }, './catalogo-sub': cargar('apps/web/lib/catalogo-sub.ts', { './db': B, './catalogo-sub-comun': cargar('apps/web/lib/catalogo-sub-comun.ts') }),
+    './vista-equipo': { soloLectura: () => false }, './catalogo-sub': cargar('apps/web/lib/catalogo-sub.ts', { './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './attrs-plantilla': cargar('apps/web/lib/attrs-plantilla.ts'), './db': B, './catalogo-auto-comun': cargar('apps/web/lib/catalogo-auto-comun.ts') }),
     './oficios-texto': cargar('apps/web/lib/oficios-texto.ts'), './solicitudes-comun': cargar('apps/web/lib/solicitudes-comun.ts'),
     './fotos-privadas': cargar('apps/web/lib/fotos-privadas.ts', { './db': {}, './medios': {}, './fotos-variantes': {} }),
-    './lugar-auto': { lugarCita: async () => null, lugarDe: async () => ({ ok: false, msg: { es: '-', en: '-' } }), lugarMio: async () => null, entradaLugar: () => null },
+    './lugar-auto': { lugarCita: async () => null, lugarDe: async () => ({ ok: false, msg: { es: '-', en: '-' } }), lugarMio: async () => null, entradaLugar: () => null, direccionCita: async () => null, millasCasa: () => 'null::float8' },
     './punto': { ZONA_GRADOS: 0.005 }, './avisos': AV,
   });
   const dueno = async (n) => (await v1(`select user_id::text as u from business_members where business_id = $1 and status = 'active' and kind = 'owner' order by user_id limit 1`, [n]))?.u;
@@ -60,7 +60,7 @@ const api = (p, u, b) => p.evaluate(async ([u, b]) => (await fetch(u, { method: 
     // El taller de cristales (semilla, Pro) para la cotización y el negocio de piezas (semilla, ficha Free) para la pieza.
     const TALLER = 'cristales-hazleton', PIEZAS = 'autopartes-yonke-el-cibaeno';
     // Sus dos servicios (la semilla no trae servicios con subcategoría): uno de cotizar en el taller de cristales (NEG-AUTO-19) y uno de piezas (NEG-AUTO-37); se retiran al terminar.
-    const nuevo = async (neg, sub, nom) => { const id = (await v1(`insert into items (business_id, module, name, price_cents, svc_kind, subcategory_id, sell, status) values ($1, 'svc', $2::jsonb, 0, 'cotiza', $3, true, 'live') returning id::text as id`, [neg, JSON.stringify({ es: nom, en: nom }), sub])).id; hechos.items.push(id); return id; };
+    const nuevo = async (neg, sub, nom) => { const id = (await v1(`insert into items (business_id, module, name, price_cents, svc_kind, subcategory_id, sell, status) values ($1, 'svc', $2::jsonb, 15000, 'cotiza', $3, true, 'live') returning id::text as id`, [neg, JSON.stringify({ es: nom, en: nom }), sub])).id; hechos.items.push(id); return id; };
     const svT = await nuevo(TALLER, 'NEG-AUTO-19', 'Prueba C-2a admin cotizar'), svP = await nuevo(PIEZAS, 'NEG-AUTO-37', 'Prueba C-2a admin piezas');
     const rq = await S.pedirPq(ana.id, { negocio: TALLER, svc: svT, negocios: [TALLER], nota: 'El parabrisas tiene una grieta larga del lado del chofer.', fotos: [await foto(ana.id)], clave: UUID(), resp: [] });
     ok(rq.ok && /^Q-/.test(rq.numero), `el servidor crea la cotización (${rq.ok ? rq.numero : rq.msg.es})`);
@@ -209,6 +209,61 @@ const api = (p, u, b) => p.evaluate(async ([u, b]) => (await fetch(u, { method: 
     ok(/La cerró el equipo de To'Latino/.test(t3) && /Motivo: Está repetida/.test(t3) && !/Ya no la necesitas/.test(t3), '/pre/Q-…: «La cerró el equipo de To\'Latino» con el motivo, no «Ya no la necesitas»');
     await p3.screenshot({ path: path.join(ENT.S, 'cap', 'pre-cerrada-por-el-equipo-movil.png') });
     await ctx3.close();
+
+    parte('C-2b · Traslado y flota en la moderación (solo la ciudad, nunca los lugares) y ask.pq del perfil');
+    const CAPS = process.argv[2] || process.env.PRUEBAS_CAPTURAS || '';
+    const mkTr = async (numero, form, extra) => {
+      const id = (await v1(`insert into service_requests (number, mode, user_id, city_id, category_id, rubro, form, respond_by ${extra.cols}) values ($1::text, $2::text, $3::uuid, 'hzl', 'NEG-AUTO', 'auto', $4::jsonb, now() + interval '2 days' ${extra.vals}) returning id::text as id`, [numero, extra.mode, ana.id, JSON.stringify(form)])).id;
+      await q(`insert into request_targets (request_id, business_id, item_id, status) values ($1::bigint, $2, $3::bigint, 'sent')`, [id, TALLER, svT]);
+      hechos.reqs.push(numero);
+      return id;
+    };
+    const nTr = 'Q-9' + String(Date.now()).slice(-8), nFl = 'Q-8' + String(Date.now()).slice(-8);
+    await mkTr(nTr, { svc: { es: 'Traslado de prueba', en: 'Transport test' }, nota: 'Llevarlo a la casa nueva de mi hermano.', tr: { fecha: '2027-01-15', enc: true, rueda: false } },
+      { mode: 'tr', cols: ', address_text, address_geom, tow_dest, dest_geom', vals: ", '777 Calle Secreta, 18201', st_setsrid(st_point(-75.9746, 40.9584), 4326)::geography, '888 Calle Destino, 07102', st_setsrid(st_point(-74.1724, 40.7357), 4326)::geography" });
+    await mkTr(nFl, { svc: { es: 'Flota de prueba', en: 'Fleet test' }, nota: 'Revisión de toda la flota.', flota: { n: 12, tipos: ['c', 's'], cada: 'mes' } }, { mode: 'pq', cols: '', vals: '' });
+    await p.goto(B0 + '/admin/colas/cotizaciones', { timeout: 180000 });
+    await p.getByText(nTr).first().waitFor({ timeout: 60000 });
+    txt = await p.locator('body').innerText();
+    ok(txt.includes(nTr) && /Traslado/.test(txt) && txt.includes(nFl) && /Flota/.test(txt), 'la cola lista el traslado (tr) y la flota');
+    ok(!/Calle Secreta|Calle Destino|18201|07102/.test(txt), 'la lista no trae ningún lugar');
+    if (CAPS) await p.screenshot({ path: path.join(CAPS, 'adm-moderacion-lista.png'), fullPage: true });
+    await p.getByText(nTr).first().click();
+    await p.getByText('LO QUE RESPONDIÓ CADA NEGOCIO').waitFor({ timeout: 20000 });
+    txt = await p.locator('body').innerText();
+    ok(/FECHA DESEADA/.test(txt) && /2027-01-15/.test(txt) && /¿ENCIENDE\?\s*Sí/.test(txt) && /¿RUEDA\?\s*No/.test(txt), 'el detalle del traslado: fecha, si enciende y si rueda');
+    ok(/LUGARES\s*Solo la ciudad: Hazleton/.test(txt), 'los lugares: solo la ciudad');
+    ok(!/Calle Secreta|Calle Destino|18201|07102/.test(txt) && !/Llevarlo a 777/.test(txt), 'ni el texto, ni el código postal, ni los puntos de recogida y entrega');
+    if (CAPS) await p.screenshot({ path: path.join(CAPS, 'adm-moderacion-traslado.png'), fullPage: true });
+    await p.goto(B0 + '/admin/colas/cotizaciones', { timeout: 180000 }); await p.getByText(nFl).first().waitFor({ timeout: 60000 });
+    await p.getByText(nFl).first().click();
+    await p.getByText('LO QUE RESPONDIÓ CADA NEGOCIO').waitFor({ timeout: 20000 });
+    txt = await p.locator('body').innerText();
+    ok(/VEHÍCULOS\s*12/.test(txt) && /TIPOS\s*Carros, SUV o pickup/.test(txt) && /CADA CUÁNTO\s*Cada mes/.test(txt), 'el detalle de la flota: cuántos, tipos y cada cuánto');
+    // CatalogoSub: el perfil del traslado muestra ask.pq y lo CONSERVA al guardar otro cambio.
+    const perfil0 = await v1(`select family, cta, kinds, ask, biz_fields, staff_label from subcategory_profiles where subcategory_id = 'NEG-AUTO-39'`);
+    try {
+      await p.goto(B0 + '/admin/catalogo?s=NEG-AUTO-39', { timeout: 180000 });
+      await p.getByText('Forma de cotizar: traslado').first().waitFor({ timeout: 60000 });
+      ok(true, 'el perfil de Traslado muestra «Forma de cotizar: traslado» a la vista');
+      if (CAPS) await p.screenshot({ path: path.join(CAPS, 'adm-catalogosub-perfil.png'), fullPage: true });
+      await p.getByRole('button', { name: 'Editar cómo se comporta', exact: true }).click();
+      await p.getByText('FORMA DE COTIZAR').first().waitFor({ timeout: 20000 });
+      ok(await p.getByRole('button', { name: 'Traslado', exact: true }).count() > 0 && await p.getByRole('button', { name: 'Flota', exact: true }).count() > 0, 'el editor ofrece Ninguna, Flota y Traslado');
+      if (CAPS) await p.screenshot({ path: path.join(CAPS, 'adm-catalogosub-editar.png'), fullPage: true });
+      await p.getByRole('textbox').filter({ hasText: '' }).nth(0).waitFor().catch(() => {});
+      await p.getByPlaceholder('Mecánicos').fill('Transportistas de prueba');
+      await p.getByRole('button', { name: 'Guardar', exact: true }).first().click();
+      await p.getByRole('textbox').last().fill('Prueba: ask.pq se conserva al guardar');
+      await p.getByRole('button', { name: /^Guardar$/ }).last().click();
+      await p.waitForTimeout(2500);
+      const d1 = await v1(`select ask->>'pq' as pq, staff_label->>'es' as eq from subcategory_profiles where subcategory_id = 'NEG-AUTO-39'`);
+      ok(d1.eq === 'Transportistas de prueba', `el guardado entró (${d1.eq})`);
+      ok(d1.pq === 'traslado', `ask.pq se CONSERVA al guardar (${d1.pq})`);
+    } finally {
+      await q(`update subcategory_profiles set family = $1, cta = $2, kinds = $3::text[], ask = $4::jsonb, biz_fields = $5::text[], staff_label = $6::jsonb where subcategory_id = 'NEG-AUTO-39'`,
+        [perfil0.family, perfil0.cta, perfil0.kinds, JSON.stringify(perfil0.ask), perfil0.biz_fields, perfil0.staff_label ? JSON.stringify(perfil0.staff_label) : null]);
+    }
 
     parte('Interruptor de piezas');
     await q(`insert into platform_config (key, value) values ('sol_pz', to_jsonb(0)) on conflict (key) do update set value = excluded.value`);

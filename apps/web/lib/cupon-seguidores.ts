@@ -43,5 +43,5 @@ export async function revisarCupon(negocio: string, codigo: string, userId: stri
   return cuponDe(db(), negocio, codigo, userId, Math.max(0, Math.min(10_000_000, Math.round(Number(sub) || 0))));
 }
 
-/* El impuesto sobre lo que queda: el de cada línea, en la proporción que deja el descuento. */
-export const impuestoConDescuento = (impuesto: number, sub: number, desc: number) => (sub > 0 && desc > 0 ? Math.round((impuesto * (sub - desc)) / sub) : impuesto);
+/* El impuesto sobre lo que queda (en dinero-comun.ts: la pantalla de pago hace la misma cuenta). */
+export { impuestoConDescuento } from "./dinero-comun";

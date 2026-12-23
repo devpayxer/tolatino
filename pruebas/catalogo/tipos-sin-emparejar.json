@@ -1,0 +1,338 @@
+[
+ {
+  "id": "NEG-EDU-01",
+  "cat": "NEG-EDU",
+  "nombre": "Clases de inglés",
+  "status": "on",
+  "tipo": "curso"
+ },
+ {
+  "id": "NEG-EDU-02",
+  "cat": "NEG-EDU",
+  "nombre": "Clases de español",
+  "status": "on",
+  "tipo": "curso"
+ },
+ {
+  "id": "NEG-EDU-03",
+  "cat": "NEG-EDU",
+  "nombre": "Práctica de conversación en inglés",
+  "status": "on",
+  "tipo": "curso"
+ },
+ {
+  "id": "NEG-EDU-04",
+  "cat": "NEG-EDU",
+  "nombre": "Preparación para ciudadanía",
+  "status": "on",
+  "tipo": "curso"
+ },
+ {
+  "id": "NEG-EDU-05",
+  "cat": "NEG-EDU",
+  "nombre": "GED y preparatoria abierta",
+  "status": "on",
+  "tipo": "curso"
+ },
+ {
+  "id": "NEG-EDU-06",
+  "cat": "NEG-EDU",
+  "nombre": "Educación básica para adultos",
+  "status": "on",
+  "tipo": "curso"
+ },
+ {
+  "id": "NEG-EDU-10",
+  "cat": "NEG-EDU",
+  "nombre": "Preparación SAT y ACT",
+  "status": "on",
+  "tipo": "curso"
+ },
+ {
+  "id": "NEG-EDU-11",
+  "cat": "NEG-EDU",
+  "nombre": "Asesoría universitaria y FAFSA",
+  "status": "on",
+  "tipo": "curso"
+ },
+ {
+  "id": "NEG-EDU-12",
+  "cat": "NEG-EDU",
+  "nombre": "Ayuda con becas",
+  "status": "on",
+  "tipo": "curso"
+ },
+ {
+  "id": "NEG-EDU-13",
+  "cat": "NEG-EDU",
+  "nombre": "Educación financiera",
+  "status": "on",
+  "tipo": "curso"
+ },
+ {
+  "id": "NEG-EDU-14",
+  "cat": "NEG-EDU",
+  "nombre": "Computación básica",
+  "status": "on",
+  "tipo": "curso"
+ },
+ {
+  "id": "NEG-EDU-15",
+  "cat": "NEG-EDU",
+  "nombre": "Programas de oficina",
+  "status": "on",
+  "tipo": "curso"
+ },
+ {
+  "id": "NEG-EDU-16",
+  "cat": "NEG-EDU",
+  "nombre": "Programación",
+  "status": "on",
+  "tipo": "curso"
+ },
+ {
+  "id": "NEG-EDU-17",
+  "cat": "NEG-EDU",
+  "nombre": "Curso de marketing digital",
+  "status": "on",
+  "tipo": "curso"
+ },
+ {
+  "id": "NEG-EDU-18",
+  "cat": "NEG-EDU",
+  "nombre": "Negocios y emprendimiento",
+  "status": "on",
+  "tipo": "curso"
+ },
+ {
+  "id": "NEG-EDU-19",
+  "cat": "NEG-EDU",
+  "nombre": "Curso de contabilidad",
+  "status": "on",
+  "tipo": "curso"
+ },
+ {
+  "id": "NEG-EDU-20",
+  "cat": "NEG-EDU",
+  "nombre": "Escuela de oficios",
+  "status": "on",
+  "tipo": "curso"
+ },
+ {
+  "id": "NEG-EDU-21",
+  "cat": "NEG-EDU",
+  "nombre": "Escuela de CDL",
+  "status": "on",
+  "tipo": "curso"
+ },
+ {
+  "id": "NEG-EDU-22",
+  "cat": "NEG-EDU",
+  "nombre": "Escuela de manejo",
+  "status": "on",
+  "tipo": "curso"
+ },
+ {
+  "id": "NEG-EDU-23",
+  "cat": "NEG-EDU",
+  "nombre": "Escuela de barbería",
+  "status": "on",
+  "tipo": "curso"
+ },
+ {
+  "id": "NEG-EDU-24",
+  "cat": "NEG-EDU",
+  "nombre": "Escuela de cosmetología",
+  "status": "on",
+  "tipo": "curso"
+ },
+ {
+  "id": "NEG-EDU-25",
+  "cat": "NEG-EDU",
+  "nombre": "Curso de uñas",
+  "status": "on",
+  "tipo": "curso"
+ },
+ {
+  "id": "NEG-EDU-26",
+  "cat": "NEG-EDU",
+  "nombre": "Curso de pestañas y cejas",
+  "status": "on",
+  "tipo": "curso"
+ },
+ {
+  "id": "NEG-EDU-27",
+  "cat": "NEG-EDU",
+  "nombre": "Curso de maquillaje",
+  "status": "on",
+  "tipo": "curso"
+ },
+ {
+  "id": "NEG-EDU-28",
+  "cat": "NEG-EDU",
+  "nombre": "Curso de soldadura",
+  "status": "on",
+  "tipo": "curso"
+ },
+ {
+  "id": "NEG-EDU-29",
+  "cat": "NEG-EDU",
+  "nombre": "Certificación HVAC",
+  "status": "on",
+  "tipo": "curso"
+ },
+ {
+  "id": "NEG-EDU-30",
+  "cat": "NEG-EDU",
+  "nombre": "Capacitación en electricidad y plomería",
+  "status": "on",
+  "tipo": "curso"
+ },
+ {
+  "id": "NEG-EDU-31",
+  "cat": "NEG-EDU",
+  "nombre": "Seguridad en construcción OSHA",
+  "status": "on",
+  "tipo": "curso"
+ },
+ {
+  "id": "NEG-EDU-32",
+  "cat": "NEG-EDU",
+  "nombre": "Manejo de alimentos",
+  "status": "on",
+  "tipo": "curso"
+ },
+ {
+  "id": "NEG-EDU-33",
+  "cat": "NEG-EDU",
+  "nombre": "Primeros auxilios y CPR",
+  "status": "on",
+  "tipo": "curso"
+ },
+ {
+  "id": "NEG-EDU-34",
+  "cat": "NEG-EDU",
+  "nombre": "Certificación de cuidador",
+  "status": "on",
+  "tipo": "curso"
+ },
+ {
+  "id": "NEG-EDU-35",
+  "cat": "NEG-EDU",
+  "nombre": "Curso de asistente médico",
+  "status": "on",
+  "tipo": "curso"
+ },
+ {
+  "id": "NEG-EDU-36",
+  "cat": "NEG-EDU",
+  "nombre": "Curso de licencia inmobiliaria",
+  "status": "on",
+  "tipo": "curso"
+ },
+ {
+  "id": "NEG-EDU-37",
+  "cat": "NEG-EDU",
+  "nombre": "Curso de licencia de seguros",
+  "status": "on",
+  "tipo": "curso"
+ },
+ {
+  "id": "NEG-EDU-38",
+  "cat": "NEG-EDU",
+  "nombre": "Capacitación de notario",
+  "status": "on",
+  "tipo": "curso"
+ },
+ {
+  "id": "NEG-EDU-39",
+  "cat": "NEG-EDU",
+  "nombre": "Curso de preparador de impuestos",
+  "status": "on",
+  "tipo": "curso"
+ },
+ {
+  "id": "NEG-NINOS-15",
+  "cat": "NEG-NINOS",
+  "nombre": "Gimnasia para niños",
+  "status": "on",
+  "tipo": "clase"
+ },
+ {
+  "id": "NEG-NINOS-16",
+  "cat": "NEG-NINOS",
+  "nombre": "Fútbol infantil",
+  "status": "on",
+  "tipo": "clase"
+ },
+ {
+  "id": "NEG-NINOS-17",
+  "cat": "NEG-NINOS",
+  "nombre": "Béisbol infantil",
+  "status": "on",
+  "tipo": "clase"
+ },
+ {
+  "id": "NEG-NINOS-18",
+  "cat": "NEG-NINOS",
+  "nombre": "Básquetbol infantil",
+  "status": "on",
+  "tipo": "clase"
+ },
+ {
+  "id": "NEG-NINOS-19",
+  "cat": "NEG-NINOS",
+  "nombre": "Artes marciales para niños",
+  "status": "on",
+  "tipo": "clase"
+ },
+ {
+  "id": "NEG-NINOS-20",
+  "cat": "NEG-NINOS",
+  "nombre": "Clases de natación",
+  "status": "on",
+  "tipo": "clase"
+ },
+ {
+  "id": "NEG-NINOS-21",
+  "cat": "NEG-NINOS",
+  "nombre": "Baile para niños",
+  "status": "on",
+  "tipo": "clase"
+ },
+ {
+  "id": "NEG-NINOS-22",
+  "cat": "NEG-NINOS",
+  "nombre": "Música para niños",
+  "status": "on",
+  "tipo": "clase"
+ },
+ {
+  "id": "NEG-NINOS-23",
+  "cat": "NEG-NINOS",
+  "nombre": "Arte para niños",
+  "status": "on",
+  "tipo": "clase"
+ },
+ {
+  "id": "NEG-NOCHE-20",
+  "cat": "NEG-NOCHE",
+  "nombre": "Noches temáticas",
+  "status": "on",
+  "tipo": "bar"
+ },
+ {
+  "id": "NEG-NOCHE-24",
+  "cat": "NEG-NOCHE",
+  "nombre": "Servicio VIP",
+  "status": "on",
+  "tipo": "bar"
+ },
+ {
+  "id": "NEG-TRANS-12",
+  "cat": "NEG-TRANS",
+  "nombre": "Limosina y party bus",
+  "status": "on",
+  "tipo": "taxi"
+ }
+]

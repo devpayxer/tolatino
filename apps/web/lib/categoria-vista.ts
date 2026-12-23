@@ -4,7 +4,6 @@ import { CTE, DESDE, condicionClave, condiciones, type Cond, type Filtro, type R
 import type { Punto } from "./punto";
 import { QUIEN_BELLEZA } from "./quien-belleza";
 import type { Familia } from "./catalogo-sub";
-import { familiaPub } from "./catalogo-sub-comun";
 
 /* C-019 → C-021 · EL MOTOR de la página de categoría (Prototipo TLBEL, TLHOG y TLCAT; Comida, C-018, comparte la carcasa visual: Armazon.tsx).
    Cada categoría es UNA configuración (CFGS): sus grupos de filtros —con su forma de sumar: «o» dentro del grupo, «y» entre grupos—, las filas de iconos
@@ -31,8 +30,11 @@ export type Cfg = {
   ocultarEnCero?: boolean;
 };
 export type Ctx = { lang: "es" | "en"; L: (a: string, b: string) => string; fs: Filtro[]; nombre: Map<string, string>; subs: Map<string, string[]>; /* id de cada subcategoría viva por su nombre en español */ activo: (k: string) => boolean;
-  /* Familia de experiencia (subcategory_profiles.family) → ids de sus subcategorías VIVAS, en el orden del catálogo. Vacío en las categorías sin perfiles. */
-  familias: Map<Familia, string[]> };
+  /* Familia de experiencia (subcategory_profiles.family) → ids de sus subcategorías VIVAS, en el orden del catálogo. Vacío en las categorías sin la
+     experiencia encendida (categories.catalog_on) o sin perfiles. */
+  familias: Map<Familia, string[]>;
+  /* CA-2b · Las familias ENCENDIDAS de la categoría (catalog_families) en su orden, con su nombre público; vacío si la experiencia está apagada. */
+  famLista?: { key: string; name: Bi }[] };
 
 /* ── Piezas de condición ── */
 export const etiqueta = (k: string): Cond => (add) => condicionClave(k, add);
@@ -120,10 +122,11 @@ const HOG_NEED: [string, string, string, string[]][] = [
 const HOGAR: Cfg = {
   cat: "NEG-HOGAR", boton: { es: "Cotizar", en: "Get a quote" }, emergencia: true, tipoTitulo: { es: "Servicio", en: "Service" },
   pestanas: (c) => [{ id: "need", titulo: c.L("Qué necesitas", "What do you need"), grupo: "need" }],
+  // H-1b (P3) · Sin «Fines de semana», «Financiamiento», «Con seguro» ni «Garantía del trabajo» hasta H-3: en Hogar ningún dato del negocio los pone todavía.
   grupos: (c) => [
-    lista("cuando", c.L("Cuándo llega", "When they arrive"), "or", [["sameday", c.L("Llega hoy", "Arrives today")], ["h24", c.L("Emergencia 24/7", "24/7 emergency")], ["finde", c.L("Fines de semana", "Weekends")]], c),
-    lista("cobra", c.L("Cómo cobra", "How they charge"), "or", [["presfree", c.L("Presupuesto gratis", "Free estimate")], ["hora", c.L("Por hora", "By the hour")], ["trabajo", c.L("Por trabajo", "By the job")], ["online", c.L("Tarjeta en la app", "Card in the app")], ["financia", c.L("Financiamiento", "Financing")]], c),
-    lista("confianza", c.L("Confianza", "Trust"), "and", [["lic", c.L("Con licencia", "Licensed")], ["seguro", c.L("Con seguro", "Insured")], ["garantia", c.L("Garantía del trabajo", "Work warranty")], ["y10", c.L("10 años o más", "10+ years")]], c),
+    lista("cuando", c.L("Cuándo llega", "When they arrive"), "or", [["sameday", c.L("Llega hoy", "Arrives today")], ["h24", c.L("Emergencia 24/7", "24/7 emergency")]], c),
+    lista("cobra", c.L("Cómo cobra", "How they charge"), "or", [["presfree", c.L("Presupuesto gratis", "Free estimate")], ["hora", c.L("Por hora", "By the hour")], ["trabajo", c.L("Por trabajo", "By the job")], ["online", c.L("Tarjeta en la app", "Card in the app")]], c),
+    lista("confianza", c.L("Confianza", "Trust"), "and", [["lic", c.L("Con licencia", "Licensed")], ["y10", c.L("10 años o más", "10+ years")]], c),
     lista("tamano", c.L("Tamaño del trabajo", "Job size"), "or", [["tp", c.L("Pequeño", "Small")], ["tm", c.L("Mediano", "Medium")], ["tg", c.L("Grande", "Large")]], c),
     ahora(c, []), calif(c), tipo(c, HOGAR),
     { id: "need", param: "need", titulo: c.L("Qué necesitas", "What do you need"), mult: "or", columna: false, opciones: HOG_NEED.map(([k, es, en, nombres]) => o(k, c.L(es, en), deSubs(sin(c, nombres)), { icono: `hc-${k}` })) },
@@ -170,36 +173,69 @@ function catorce(cat: string, d: { boton: Bi; top: string[]; quick: string[] } =
   return cfg;
 }
 
-/* ── Auto (B1): como las 14, más «Qué necesitas» al frente: una opción por FAMILIA de experiencia con negocios (Ctx.familias, leído de la base; nunca una lista a mano).
-   Yelp y Thumbtack eligen primero la necesidad; el rótulo es el público de la familia (familiaPub). Los íconos «ac-<familia>» son provisionales (alias en el paquete de íconos). ── */
-const AUTO_FAMILIAS = ["taller", "rapido", "domicilio", "llantas", "estetica", "cotiza", "cristales", "urgencia", "piezas", "flota"] as const;
+/* ── «Qué necesitas» (B1 en Auto; CA-2b en toda categoría con la experiencia encendida): una opción por FAMILIA de experiencia con negocios, en el
+   orden y con el nombre de catalog_families (Ctx.famLista y Ctx.familias, leídos de la base; nunca una lista a mano). Yelp y Thumbtack eligen primero
+   la necesidad. Los íconos «ac-<familia>» son de Auto y provisionales (alias en el paquete de íconos); las demás van sin ícono hasta tener los suyos. ── */
+const necesidad = (c: Ctx, icono: (f: string) => string | undefined): Grupo => ({ id: "need", param: "need", titulo: c.L("Qué necesitas", "What do you need"), mult: "or", columna: false,
+  opciones: (c.famLista ?? []).filter((f) => (c.familias.get(f.key) ?? []).length > 0)
+    .map((f) => o(f.key, c.lang === "en" ? f.name.en || f.name.es : f.name.es, deSubs(c.familias.get(f.key)!), icono(f.key) ? { icono: icono(f.key) } : {})) });
+const pestanaNecesidad = (c: Ctx) => ({ id: "need", titulo: c.L("Qué necesitas", "What do you need"), grupo: "need" });
+/* Una categoría que no es Auto gana la fila solo con la experiencia encendida y alguna familia con negocios; apagada, queda exactamente como antes. */
+/* CA-7a, porción H (H4) · La que ya traía su propia fila «Qué necesitas» (Hogar, C-020: mismo id y mismo parámetro) la cambia por la de familias: nunca las dos. */
+/* S-1b · «sustituye»: las filas que la de familias reemplaza en la pantalla (en Belleza, «Qué buscas» y «Tipo de lugar», que ya es filtro de la columna; en
+   las 14, «Tipo de negocio», que sigue en la columna y en la hoja). Sus grupos siguen: un enlace guardado con ?serv=, ?lugar= o ?tipo= filtra igual y se ve como chip. */
+function conNecesidad(cfg: Cfg, icono: (f: string) => string | undefined = () => undefined, sustituye: string[] = []): Cfg {
+  const hay = (c: Ctx) => necesidad(c, icono).opciones.length > 0, sinVieja = <X extends { id: string }>(L: X[]) => L.filter((x) => x.id !== "need");
+  return { ...cfg, pestanas: (c) => (hay(c) ? [pestanaNecesidad(c), ...sinVieja(cfg.pestanas(c)).filter((x) => !sustituye.includes(x.id))] : cfg.pestanas(c)),
+    grupos: (c) => (hay(c) ? [...sinVieja(cfg.grupos(c)), necesidad(c, icono)] : cfg.grupos(c)) };
+}
+/* Las familias de Hogar con los íconos que ya tenía su fila (C-020). Una familia sin el suyo sale con el de siempre. */
+const HOG_ICONO: Record<string, string> = { oficios: "hc-plom", arreglos: "hc-handy", obra: "hc-remo", acabados: "hc-pint", exterior: "hc-techo", jardin: "hc-jard", plagas: "hc-plaga", limpieza: "hc-limp", mudanza: "hc-mud", tecnologia: "hc-electro" };
+/* 22 dic · Fiestas, Iglesias, Comida, Mercados y Tiendas: los dibujos que ya tiene el paquete, uno distinto por familia; provisionales, como los de Auto. */
+const FAM_ICONO: Record<string, Record<string, string>> = {
+  "NEG-FIESTA": { planea: "bunting", lugar: "casapatio", renta: "armchair", deco: "vase", juegos: "carousel", comida: "cake", musica: "notes", anima: "mic", foto: "phone", corte: "dress" },
+  "NEG-FE": { misa: "candle", culto: "atril", grupo: "chat", sacr: "dress", consejo: "consejo", fun: "vase", oracion: "librabierto", ayuda: "crate", tienda: "store" },
+  "NEG-FOOD": { mesa: "fc-lugar-rest", mostrador: "fc-taco", encargo: "cake", casera: "bowl", evento: "cocktail", calle: "truck" },
+  "NEG-MERC": { despensa: "cart", fresco: "banana", mayoreo: "forklift", edad: "champagne", especial: "candle" },
+  "NEG-TIENDA": { ropa: "sneakers", medida: "dress", mostrador: "parcel", unico: "chain", hogar: "armchair", tecnologia: "phone", obra: "hammer", general: "toyblock" },
+};
+/* S-1b · Las de Belleza, con los íconos que ya tenían «Qué buscas» y «Tipo de lugar» (C-019, el mismo estilo). */
+const BELL_ICONO: Record<string, string> = { barberia: "bc-corte", cabello: "bc-peinado", rostro: "bc-cejas", unas: "bc-unas", piel: "bc-piel", masaje: "bc-masajes", regulado: "bc-tatuajes", bienestar: "bc-bien", domicilio: "bc-lugar-dom" };
+/* S-2 · Las de Profesionales, con los íconos que ya usaban sus subcategorías principales. */
+const PRO_ICONO: Record<string, string> = { inmig: "passport", legal: "document", docs: "diploma", impuestos: "calculator", finanzas: "shield", creativo: "pencil", tecno: "laptop", empresa: "parcel", obra: "hammer", ceremonia: "candle" };
+/* El ícono de cada familia por categoría. Una categoría con catálogo cargado las trae todas (prueba cat-familias-icono): ninguna sale con el de reserva. */
+export const ICONO_FAMILIA: Record<string, (f: string) => string | undefined> = { "NEG-AUTO": (f) => `ac-${f}`, "NEG-HOGAR": (f) => HOG_ICONO[f], "NEG-BELL": (f) => BELL_ICONO[f],
+  ...Object.fromEntries(Object.keys(FAM_ICONO).map((c) => [c, (f: string) => FAM_ICONO[c]?.[f]])), "NEG-PRO": (f) => PRO_ICONO[f] };
 const AUTO_TOP = ["Mecánico general", "Diagnóstico y escáner", "Frenos", "Cambio de aceite", "Llantas y rines", "Inspección estatal y emisiones", "Mecánico a domicilio", "Transmisión"];
 function auto(): Cfg {
   const base = catorce("NEG-AUTO", { boton: { es: "Cotizar", en: "Get a quote" }, top: AUTO_TOP, quick: ["walkin", "sameday", "open"] });
   return {
     ...base, boton: { es: "Cotizar", en: "Get a quote" }, tipoTop: AUTO_TOP, quick: ["walkin", "sameday", "open"], ocultarEnCero: true,
-    pestanas: (c) => [{ id: "need", titulo: c.L("Qué necesitas", "What do you need"), grupo: "need" }, ...base.pestanas(c)],
-    grupos: (c) => [...base.grupos(c), { id: "need", param: "need", titulo: c.L("Qué necesitas", "What do you need"), mult: "or", columna: false,
-      opciones: AUTO_FAMILIAS.filter((f) => (c.familias.get(f) ?? []).length > 0).map((f) => o(f, familiaPub(f, c.lang === "en"), deSubs(c.familias.get(f)!), { icono: `ac-${f}` })) }],
+    pestanas: (c) => [pestanaNecesidad(c), ...base.pestanas(c)],
+    grupos: (c) => [...base.grupos(c), necesidad(c, ICONO_FAMILIA["NEG-AUTO"]!)],
   };
 }
 
-export const CFGS: Record<string, Cfg> = { "NEG-BELL": BELLEZA, "NEG-HOGAR": HOGAR, "NEG-AUTO": auto(), ...Object.fromEntries(Object.keys(CATORCE).map((k) => [k, catorce(k)])) };
+export const CFGS: Record<string, Cfg> = { "NEG-BELL": conNecesidad(BELLEZA, ICONO_FAMILIA["NEG-BELL"], ["serv", "lugar"]), "NEG-HOGAR": conNecesidad(HOGAR, ICONO_FAMILIA["NEG-HOGAR"]), "NEG-AUTO": auto(),
+  ...Object.fromEntries(Object.keys(CATORCE).map((k) => [k, conNecesidad(catorce(k), ICONO_FAMILIA[k], ["tipo"])])) };
 export const tieneVista = (cat: string) => cat === "NEG-FOOD" || cat in CFGS;
 
 /* ── Contexto: filter_options activos (en el idioma pedido) y las subcategorías vivas por nombre ── */
 export async function contextoVista(cat: string, lang: "es" | "en", fs: Filtro[]): Promise<Ctx> {
   /* La familia de cada subcategoría viene en la MISMA consulta (left join a subcategory_profiles por su llave): sin perfiles, no cuesta nada más. */
-  const r = await db().query<{ id: string; es: string; n: string; fam: Familia | null }>(
-    `select v.id, v.name->>'es' as es, v.name->>$2 as n, p.family as fam from subcategorias_vivas v left join subcategory_profiles p on p.subcategory_id = v.id where v.category_id = $1 order by v.id`, [cat, lang]);
+  const [r, fl] = await Promise.all([db().query<{ id: string; es: string; n: string; fam: Familia | null }>(
+    `select v.id, v.name->>'es' as es, v.name->>$2 as n, p.family as fam from subcategorias_vivas v left join subcategory_profiles p on p.subcategory_id = v.id where v.category_id = $1 order by v.id`, [cat, lang]),
+    /* CA-2b · Las familias encendidas de la categoría, solo si su experiencia está encendida (catalog_on): una consulta por la llave de catalog_families. */
+    db().query<{ key: string; name: Bi }>(`select f.key, f.name from categories k join catalog_families f on f.category_id = k.id and f.status = 'on' where k.id = $1 and k.catalog_on order by f.sort, f.key`, [cat])]);
+  const famLista = fl.rows.map((f) => ({ key: f.key, name: { es: f.name.es, en: f.name.en || f.name.es } })), enLista = new Set(famLista.map((f) => f.key));
   const subs = new Map<string, string[]>(), nombre = new Map<string, string>(), familias = new Map<Familia, string[]>();
   for (const x of r.rows) {
     (subs.get(x.es) ?? subs.set(x.es, []).get(x.es)!).push(x.id); nombre.set(x.id, x.n);
-    if (x.fam) (familias.get(x.fam) ?? familias.set(x.fam, []).get(x.fam)!).push(x.id);
+    if (x.fam && enLista.has(x.fam)) (familias.get(x.fam) ?? familias.set(x.fam, []).get(x.fam)!).push(x.id);
   }
   /* Lo que el Super Admin apagó en filter_options (active = false) no se ofrece ni se acepta; lo que no está en esa tabla (oferta, r40) siempre se acepta. */
   const apagados = new Set((await db().query<{ key: string }>(`select key from filter_options where category_id = $1 and not active`, [cat])).rows.map((x) => x.key));
-  return { lang, L: (a, b) => (lang === "es" ? a : b), fs, nombre, subs, activo: (k) => !apagados.has(k), familias };
+  return { lang, L: (a, b) => (lang === "es" ? a : b), fs, nombre, subs, activo: (k) => !apagados.has(k), familias, famLista };
 }
 /* ── Estado de la URL, validado ── */
 export type Sel = Record<string, string[]>;

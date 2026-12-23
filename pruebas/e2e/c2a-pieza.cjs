@@ -51,19 +51,19 @@ const UUID = () => require('crypto').randomUUID();
   const AV = { avisarNegocio: async (b, k, d, o) => { avisos.push({ b, k, d, o }); }, avisar: async (u, k, d, o) => { avisos.push({ u, k, d, o }); } };
   const CFG = { cfgSql: (k) => `cfg_int('${k}')`, valor: async (k) => Number((await v1(`select cfg_int($1) as v`, [k])).v),
     valores: async (...ks) => { const o = {}; for (const k of ks) o[k] = Number((await v1(`select cfg_int($1) as v`, [k])).v); return o; } };
-  const S = cargar('apps/web/lib/solicitudes.ts', {
+  const S = cargar('apps/web/lib/solicitudes.ts', { './directorio': { slugCat: (x) => x.toLowerCase() }, './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': B }), './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './estado-cliente': cargar('apps/web/lib/estado-cliente.ts'),
     './config': CFG, './db': B, './modulo-pausa': cargar('apps/web/lib/modulo-pausa.ts'), './plazo-txt': cargar('apps/web/lib/plazo-txt.ts'),
-    './vista-equipo': { soloLectura: () => false }, './catalogo-sub': cargar('apps/web/lib/catalogo-sub.ts', { './db': B, './catalogo-sub-comun': cargar('apps/web/lib/catalogo-sub-comun.ts') }),
+    './vista-equipo': { soloLectura: () => false }, './catalogo-sub': cargar('apps/web/lib/catalogo-sub.ts', { './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './attrs-plantilla': cargar('apps/web/lib/attrs-plantilla.ts'), './db': B, './catalogo-auto-comun': cargar('apps/web/lib/catalogo-auto-comun.ts') }),
     './oficios-texto': cargar('apps/web/lib/oficios-texto.ts'), './solicitudes-comun': cargar('apps/web/lib/solicitudes-comun.ts'),
     './fotos-privadas': cargar('apps/web/lib/fotos-privadas.ts', { './db': {}, './medios': {}, './fotos-variantes': {} }),
-    './lugar-auto': { lugarCita: async () => null, lugarDe: async () => ({ ok: false, msg: { es: '-', en: '-' } }), lugarMio: async () => null, entradaLugar: () => null },
+    './lugar-auto': { lugarCita: async () => null, lugarDe: async () => ({ ok: false, msg: { es: '-', en: '-' } }), lugarMio: async () => null, entradaLugar: () => null, direccionCita: async () => null, millasCasa: () => 'null::float8' },
     './punto': { ZONA_GRADOS: 0.005 }, './avisos': AV,
   });
   const LAY = { planDe: async () => null, barrerPlanes: async () => {}, cerrarPlanPendiente: async () => {}, reglaPlan: async () => null, repararPlanes: async () => {} };
-  const AP = cargar('apps/web/lib/apartados.ts', {
+  const AP = cargar('apps/web/lib/apartados.ts', { './encargo-no-entregado-comun': cargar('apps/web/lib/encargo-no-entregado-comun.ts'), './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': B }), './vista-equipo': { soloLectura: () => false },
     './config': CFG, './db': B, './dias-especiales': cargar('apps/web/lib/dias-especiales.ts'), './alcohol-comun': cargar('apps/web/lib/alcohol-comun.ts'),
     './acceso-db': { qAcceso: (_a, t, p) => q(t, p), txAcceso: (_a, f) => tx(f) }, './menu-ventas': { populares: () => [], ventasSqlDe: () => 'select 1' },
-    './punto': cargar('apps/web/lib/punto.ts'), './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './avisos': AV, './layaway': LAY,
+    './punto': cargar('apps/web/lib/punto.ts'), './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './avisos': AV, './layaway': LAY, './encargos-comun': cargar('apps/web/lib/encargos-comun.ts', { './nota-linea': cargar('apps/web/lib/nota-linea.ts', { './resenas-filtro': cargar('apps/web/lib/resenas-filtro.ts'), './texto-datos': cargar('apps/web/lib/texto-datos.ts') }) }), './apartados-encargo': { encargoDe: async () => null }, // P-2 · aquí no hay encargos
   });
   const pon = (k, v) => q(`insert into platform_config (key, value) values ($1, to_jsonb($2::int)) on conflict (key) do update set value = excluded.value`, [k, v]);
   const quita = (k) => q(`delete from platform_config where key = $1`, [k]);
@@ -85,14 +85,14 @@ const UUID = () => require('crypto').randomUUID();
     const F = 'autopartes-yonke-el-cibaeno';
     // Sus tres servicios de piezas (la transacción se deshace): la semilla no trae servicios con subcategoría.
     const sv = [];
-    for (const L of ['A', 'B', 'C']) sv.push((await v1(`insert into items (business_id, module, name, price_cents, svc_kind, subcategory_id, sell, status) values ($1, 'svc', $2::jsonb, 0, 'cotiza', 'NEG-AUTO-37', true, 'live') returning id::text as id`, [F, JSON.stringify({ es: `Prueba de piezas ${L}`, en: `Parts test ${L}` })])).id);
+    for (const L of ['A', 'B', 'C']) sv.push((await v1(`insert into items (business_id, module, name, price_cents, svc_kind, subcategory_id, sell, status) values ($1, 'svc', $2::jsonb, 5000, 'cotiza', 'NEG-AUTO-37', true, 'live') returning id::text as id`, [F, JSON.stringify({ es: `Prueba de piezas ${L}`, en: `Parts test ${L}` })])).id);
     await q(`update businesses set status = 'active', city_id = 'hzl', modules_off = coalesce(modules_off, '{}'::jsonb) - 'cot' where id = $1`, [F]);
     await q(`insert into business_stats_cache (business_id, plan) values ($1, 'free') on conflict (business_id) do update set plan = 'free'`, [F]);
     // Tres negocios de la semilla con un servicio de repuestos (estado de la prueba): Pro, activos, de Hazleton, para carros Honda y con horario todo el día.
     const P1 = 'taller-hermanos-pena', P2 = 'llantera-el-cibao', P3 = 'lube-express-hazleton';
     console.log('  (la semilla trae un solo negocio de piezas: la prueba prepara P1, P2 y P3 con un servicio NEG-AUTO-37)');
     for (const b of [P1, P2, P3, F]) {
-      if (b !== F) await q(`insert into items (business_id, module, name, price_cents, svc_kind, subcategory_id, sell, status) values ($1, 'svc', '{"es":"Prueba de piezas","en":"Parts test"}'::jsonb, 0, 'cotiza', 'NEG-AUTO-37', true, 'live')`, [b]);
+      if (b !== F) await q(`insert into items (business_id, module, name, price_cents, svc_kind, subcategory_id, sell, status) values ($1, 'svc', '{"es":"Prueba de piezas","en":"Parts test"}'::jsonb, 5000, 'cotiza', 'NEG-AUTO-37', true, 'live')`, [b]);
       if (b !== F) await q(`insert into business_stats_cache (business_id, plan) values ($1, 'pro') on conflict (business_id) do update set plan = 'pro'`, [b]);
       await q(`update businesses set status = 'active', city_id = 'hzl', modules_off = coalesce(modules_off, '{}'::jsonb) - 'cot',
                  category_attrs = jsonb_set(jsonb_set(coalesce(category_attrs, '{}'::jsonb), '{veh}', '["c","s"]'::jsonb), '{mk}', '["honda","toyota"]'::jsonb) where id = $1`, [b]);
@@ -216,7 +216,7 @@ const UUID = () => require('crypto').randomUUID();
     const dNo = await S.solicitudPanel(P3, Z1);
     ok(dNo && !dNo.vivo && dNo.quien === '' && dNo.pieza == null && dNo.form.pieza == null && dNo.form.veh == null && dNo.fotos.length === 0 && dNo.form.vin == null && dNo.reply?.nota === 'No trabajamos esa marca.', '«no la tengo»: su respuesta, nada de la persona');
     ok(dV && dV.form.vin === VIN, 'el negocio vivo («la tengo») ve el VIN que escribió la persona');
-    ok((await S.solicitudesRespondidas(P3)).filas.find((x) => x.numero === Z1)?.estado === 'cerrada', '«Respondidas»: la que respondió «no la tengo» sale cerrada, no vista');
+    ok((await S.solicitudesRespondidas(P3)).filas.find((x) => x.numero === Z1)?.estado === 'no', '«Respondidas»: la que respondió «no la tengo» sale «no» (E-3), no vista');
     const otraR = await resp(P1, { que: 'no' });
     ok(!otraR.ok, 'responder dos veces se niega');
 

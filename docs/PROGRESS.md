@@ -1,8 +1,52 @@
 # To'Latino v2 — Dónde estamos / cómo retomar
 
-_Actualizado: 13 dic 2026 (noche; ver «Ahora»). Antes: 11 dic 2026 (noche). Antes: 6 dic 2026. Antes: 4 dic 2026. Antes: 30 nov 2026 (tarde). Antes: 28 nov 2026 (noche). Antes: 28 nov 2026 (tarde). Antes: 27 nov 2026 (05:00 UTC). Antes: 26 nov 2026 (09:40 UTC). Antes: 24 nov 2026 (tarde). Antes: 21 nov 2026 (media mañana). Antes: 20 nov 2026 (tarde). Antes: 14 nov 2026 (9o hecho en su rama: producción como código y ensayada —el ensayo en máquinas no corrió—; ver «Fase 9 · 9o» al final. Antes: 9g). Plan de la Fase 9: `docs/diseno/plan/fase9-apertura.md`._
+_Actualizado: 23 dic 2026 (ver «Ahora»). Antes: 11 dic 2026 (noche). Antes: 6 dic 2026. Antes: 4 dic 2026. Antes: 30 nov 2026 (tarde). Antes: 28 nov 2026 (noche). Antes: 28 nov 2026 (tarde). Antes: 27 nov 2026 (05:00 UTC). Antes: 26 nov 2026 (09:40 UTC). Antes: 24 nov 2026 (tarde). Antes: 21 nov 2026 (media mañana). Antes: 20 nov 2026 (tarde). Antes: 14 nov 2026 (9o hecho en su rama: producción como código y ensayada —el ensayo en máquinas no corrió—; ver «Fase 9 · 9o» al final. Antes: 9g). Plan de la Fase 9: `docs/diseno/plan/fase9-apertura.md`._
 
 ## Ahora (léelo primero: ≤60 líneas; lo de abajo de «Ramas» es historia y no hace falta leerla)
+- **23 dic (léelo primero; Auto y Hogar):** se sigue sin pausa. Las ramas son locales, con respaldo en `claude/keen-mccarthy-tnz3yq` (cada una es un padre del último commit). La porción C está **SERVIDA** (28a9a15d).
+  (1) **C-b, impuesto por clase al cobro**: **SERVIDA** (e8032582, 473 migraciones; corrida de `main` 51266268977 en verde). El contador confirma las tasas antes de cobrar de verdad.
+  (2) **B, «salidas»** (0583, 0584, 0586): **SERVIDA** (70e320c2, 476 migraciones; dirigida 51279074300 con su repaso 51288890497; corrida de `main` 51296653549 en verde). Recorrida en un taller: faltaba la entrada a «No me atendieron» en El Compa; va en H-1a.
+  (3) **H-1a de Hogar** (0587-0589): **SERVIDA** (b7abeb3b, 479 migraciones; dirigida 51314677134) y aprobada en el sandbox (EE). El taller se recorrió entero; Autos **no** se cierra hasta (5).
+  (4) **H-1b de Hogar** (rama local `hogar-1b`; plan `docs/diseno/plan/hogar-1b.md`; 0590-0594): urgencias con a quién llamar, negocio que deja de atender, «Pedirlo otra vez», planes con su frecuencia, textos sin estado, y 24 h para que el cliente
+  conteste otra hora. Revisada de dos miradas; sube con este turno, detrás de A-1 de Productos (e21112fb).
+  (5) **Le sigue el plazo del negocio según su horario** (función `plazo_negocio`, 0596-0599; la segunda parte usa 0720-0749): 22 plazos se cuentan por reloj y vencen con el local cerrado. Primero citas, Ayuda y «Pagaste en total» en una cita cerrada: con eso se cierra
+  Autos. Después mesas, noche, fiestas, inscripciones, apartados, encargos, viajes y presupuestos. Comida programada y Mercado los lleva Productos con la misma función. Luego H-2.
+- **22 dic, tarde (léelo primero al abrir sesión):** **una categoría entera cada vez, de dos en dos (DQ): Comida (carril Productos) y Hogar (esta rama).** Hogar: primero su plan completo, `docs/diseno/plan/hogar-completa.md`;
+  **aprobado (DR)**, diez mandatos en serie sin pedir otro OK. Orden de subidas de esta rama: 0570 + 0573 **SERVIDA** (42603485) → «dinero de las citas» A (`docs/diseno/plan/citas-dinero-salidas.md`; 0579, 0581, 0582 y S-26; dirigida 51142181601 con
+  su repaso 51150143205) → porción C **SERVIDA** (28a9a15d; dirigida 51170642020 con su repaso 51182192746; Comida, Mercados y Tiendas cargadas y APAGADAS hasta C-b; los alérgenos se le sugieren al dueño y no salen hasta que él los marca) → «salidas» B (0583; en construcción
+  en la rama local `salidas`, con «Cambiar hora» ya junta; espera a que «datos» de Productos esté en `main`: usa `VE_LA_CASA` de `lib/lugar-pedido.ts`) → C-b (impuesto por clase, y el 6 % escrito a mano en `Menu.tsx` y `Oficios.tsx`) →
+  H-1a … H-8 (con la semana nueva, desde el 23 dic ~20:00 UTC). H-5: el momento del cobro de un plan es un dato. H-6 hereda el refresco y el sonido de Productos. El depósito cuando el cliente no aprueba nada ya está decidido (DS: vuelve lo que sobre) y se construye en H-1a. La subida A está servida (53dcbb3c) y su corrida de `main`, 51158736825, en verde.
+- **22 dic · carril Servicios (rama `claude/carril-servicios`; plan `docs/diseno/plan/carril-servicios.md`; migraciones 0600-0629, letras DK a DP):** **S-1** (Belleza cargada
+  y APAGADA, con su motor de citas; 0600-0601) **SERVIDA** (36e57fcb; dirigida 51031061820). No pregunta por la salud de nadie: aviso fijo ES/EN. Lo que falta para encenderla, en LAUNCH.
+  **S-1b** (íconos por familia, una sola fila, ejemplo de la nota, precio con opciones) **SERVIDA** (2a98e73d; dirigida 51054471452).
+  **S-2** (Profesionales, 509 sugeridos y 11 subcategorías con control, 0602; edad por servicio y marcas de Belleza, 0603; decisión DN) **SERVIDA y APAGADA** (6b7c1900, 459 migraciones; dirigida 51123331576, verde a la
+  primera). Con ella fue `infra/pruebas/contenido.sql` por partes: Hogar quedó encendida en el sandbox. La próxima hora de la tarjeta sale de la agenda y solo donde alguien del equipo recibe citas (en los datos de ejemplo, 2 oficinas).
+  **Cerrada con el OK del fundador** (22 dic: «OK a Profesionales», transmitido por la sesión coordinadora; queda apagada). **Condición para encenderla:** el alta y la reserva completa de cada forma de cobro probadas en pantalla con la categoría encendida, y el enlace de las citas por video. Productos unirá `./partes-vivas` en `citas.ts`, `citas-pro.ts`, `citas-flujo.ts` y `planes.ts`.
+  **Después de S-2 este carril no abre nada** (dos categorías a la vez: Comida y Hogar, luego Mercados y Belleza, luego Tiendas y Profesionales). Relevo de Belleza y Profesionales: tabla «Relevo» al final del plan.
+  **S-3** (Doctores): «abogado» en SALUD-38, 40 y 57; la 53 no trae sugeridos; ahí se decide la nota libre y los datos de salud, y `CATS_PROXIMA` suma Salud (23 tarjetas de la semilla con hora fija).
+- **22 dic, mañana (léelo primero al abrir sesión):** **contrato de formas de cobro** (0525-0527; `apps/web/lib/cobro/`, receta en `docs/mapas/catalogo-por-subcategoria.md` §8, guardián `formaConMotor`) y **Hogar cargada y APAGADA**, servidas en 1b7128fa con 436 migraciones (0528-0531;
+  porción H de `docs/diseno/plan/ca7a.md`; REVISION «22 dic · Hogar cargada»). **Sigue:** OK del fundador para encender Hogar (se enciende en el Super Admin, no con migración); porción P (permisos por estado, Gratis en lo demás, Fiestas e Iglesias) y porción C
+  (Comida, Mercados, Tiendas: edad, alérgenos, impuesto por clase en 0570-0579). Los carriles Servicios, Horarios e Inventario siguen la receta §8.
+  **Porción P, SERVIDA (5d9dc220, 452 migraciones; 0532-0539):** permisos por estado y control por sugerido o subcategoría (`CONTROL_OK`, guardián `controlEnTodoLector`), «Gratis» en todos los motores con un solo cálculo del total (`lib/total-servicio.ts`), tope del depósito como
+  dato por estado (`deposit_rules`), licencias en el panel y el Super Admin, y Fiestas (540) e Iglesias (360) cargadas y APAGADAS. **Sigue:** el control «abogado» para subcategorías enteras (30; antes de cargar otra lista o encender Belleza) y la porción C. Rangos: esta rama 0532-0539 y 0570-0599; Servicios 0600-0629; Horarios 0630-0659 (se abre con la 0535 en main); Inventario 0660-0689.
+- **22 dic:** mandato **«Catálogo abierto»** (base para que toda categoría trabaje por subcategoría; migraciones 0519-0524; plan
+  `docs/diseno/plan/catalogo-abierto.md`) **servido** (sandbox c842e045, 426 migraciones); solo Auto encendida. Mandato E de Auto servido y cerrado (OK del fundador). Las 16 listas, aprobadas y convertidas por la
+  sesión de Catálogo (rama `claude/sweet-hamilton-691dvp`, `docs/diseno/plan/carga/`). **Sigue:** (1) contrato de formas de cobro (tabla por categoría) y nocturna en verde (`qa5-repartidor`); (2) CA-7a y CA-7b; (3) cargar y encender por
+  categoría; (4) mandato propio **«Reglas por estado»** (DG): barrido de lo que nombra PA en código y textos, y un guardián que impida añadir más. Incluye los cinco interruptores de DI (bloquean abrir). Carriles: esta
+  rama 0519-0539; Productos 0540-0569. Subidas de una en una, avisando a las demás sesiones.
+- **22 dic · carril Productos (rama `claude/carril-comercio`, en paralelo con Auto):** flujos propios de Comida, Mercados y Tiendas, P-1 a P-5, sin parar entre mandatos (CX).
+  **P-1** (pagar en línea para recoger; corte, punto y nota por línea) servido (81b34062; REVISION «22 dic · Productos P-1»; migraciones 0540-0542). **P-2** (encargos con
+  fecha en Comida y Tiendas, para recoger; DB; REVISION «22 dic · Productos P-2»; migraciones 0543-0545, 0549-0551) servido (3126aa97) y cerrado en el sandbox («OK a los encargos»). **P-2b** (entrega de encargos de Comida con el
+  equipo propio; DD; REVISION «22 dic · Productos P-2b»; 0552-0554) sube. **En curso P-3** (mayoreo y mercado de agricultores; plan `docs/diseno/plan/productos-p3.md`, 0557-0558), terminada y a la espera de turno. **Comida completa APROBADA (EA):** plan `docs/diseno/plan/comida-completa.md`; P-4 va dentro (C-9 y C-10). Orden: «lo vivo» 1 → error 418 → datos de pedidos → A-1 → A-2 → C-1 (C-2 espera a la porción C).
+- **21 dic, noche (léelo primero al abrir sesión):** **mandato E de Auto (cierre de las tres puntas: alta del taller por subcategoría, Super Admin
+  por subcategoría, panel y ficha, una prueba por familia, ayuda)** servido (sandbox 5f1736ff, 420 migraciones; REVISION «21 dic · Mandato E de Auto»; migraciones
+  0509, 0512-0518; plan `docs/diseno/plan/auto-e.md`; lo que queda en LAUNCH «mandato E»). Con eso Auto queda completo. **En curso (CX):** (3) abrir la base del catálogo a cualquier categoría (`docs/mapas/catalogo-por-subcategoria.md`); (4) catálogo de las 16 categorías (tres a la
+  vez, el fundador aprueba cada lista); (5) los cuatro flujos compartidos; (6) los flujos propios de cada categoría.
+- **21 dic, tarde (léelo primero al abrir sesión):** **mandato D de Auto (Mis vehículos, historial, progreso del taller, recordatorios) servido**
+  (sandbox 375671dc, 412 migraciones), cerrado con el OK del fundador (REVISION «21 dic · Mandato D de Auto»; migraciones 0503-0508; plan `docs/diseno/plan/auto-d.md`). **Sigue sin parar (CX):** mandato E (cierre de las tres puntas de Auto).
+- **21 dic (léelo primero al abrir sesión):** **C-2b, segunda parte (llantas por medida, traslado y flotas), servida y cerrada con el OK del fundador** (sandbox 69b78e27, migraciones
+  406: 0498-0502; REVISION «21 dic · C-2b, segunda parte»). Lo menor que queda, en LAUNCH «C-2b segunda parte».
+  **Sigue (decisión CW):** mandato D de Auto (Mis vehículos, progreso del taller, historial por vehículo, recordatorios) y luego E, en sesión nueva.
 - **20 dic (léelo primero al abrir sesión):** servido el mandato **C-2a** de Auto (cotizar a hasta 3 talleres y preguntar por una pieza; sandbox
   02df558c, migraciones 399; OK del fundador). **Decisión CT: se hace TODO y se adelanta mejorando el procedimiento; decisión CU: nueve cambios**
   (CLAUDE.md reglas 14-16 y `docs/VELOCIDAD.md` «Diagnóstico del 20 dic»): una sesión por mandato, pruebas nuevas en la base limpia
@@ -16,7 +60,7 @@ _Actualizado: 13 dic 2026 (noche; ver «Ahora»). Antes: 11 dic 2026 (noche). An
   zona se avisa al elegir») y la nocturna de anchos corregida. **Después, esta sesión arranca con el mandato (1) de abajo.**
   **Sigue, en este orden:** (1) **C-2b, segunda parte, completa** (llantas por medida con «Preguntar precio», traslado con dos lugares, flotas con
   formulario: el plan revisado y sus 14 cambios están en `auto-c2b.md`; migraciones desde la 0498; antes de construir, comprobar que la base resuelve direcciones fuera de
-  PA); (2) cierre de las tres puntas de Auto (mandato E); (3) abrir la base del catálogo a cualquier categoría (mapa en
+  PA); (2) **mandato D de Auto, cuenta del usuario** (decisión CW: antes del E; Mis vehículos, progreso del taller, historial por vehículo, recordatorios); (2b) cierre de las tres puntas de Auto (mandato E); (3) abrir la base del catálogo a cualquier categoría (mapa en
   `docs/mapas/catalogo-por-subcategoria.md`); (4) catálogo de las 16 categorías (datos, tres a la vez, el fundador aprueba cada lista); (5) los
   cuatro flujos compartidos; (6) los flujos propios de cada categoría (`docs/diseno/plan/categorias-por-subcategoria.md`). **Pendiente del
   fundador:** confirmar el alcance de CS (solo los Mandaos) y las cuatro

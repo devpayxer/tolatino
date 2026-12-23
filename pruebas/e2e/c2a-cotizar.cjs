@@ -43,12 +43,14 @@ const UUID = () => require('crypto').randomUUID();
   const comun = cargar('apps/web/lib/solicitudes-comun.ts');
   // Las fotos privadas (el permiso de /api/medios/privada) y la regla del destino vivo, la real.
   const FP = cargar('apps/web/lib/fotos-privadas.ts', { './db': {}, './medios': {}, './fotos-variantes': {} });
-  const S = cargar('apps/web/lib/solicitudes.ts', {
+  // La casa de una solicitud de Hogar: la regla real (direccionCita y millasCasa).
+  const LAR = cargar('apps/web/lib/lugar-auto.ts', { './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './direcciones': {}, './punto': { ZONA_GRADOS: 0.005 }, './vista-equipo': { soloLectura: () => SOLO } });
+  const S = cargar('apps/web/lib/solicitudes.ts', { './directorio': { slugCat: (x) => x.toLowerCase() }, './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': B }), './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './estado-cliente': cargar('apps/web/lib/estado-cliente.ts'),
     './config': CFG, './db': B, './modulo-pausa': cargar('apps/web/lib/modulo-pausa.ts'), './plazo-txt': cargar('apps/web/lib/plazo-txt.ts'),
-    './vista-equipo': { soloLectura: () => SOLO }, './catalogo-sub': cargar('apps/web/lib/catalogo-sub.ts', { './db': B, './catalogo-sub-comun': cargar('apps/web/lib/catalogo-sub-comun.ts') }),
+    './vista-equipo': { soloLectura: () => SOLO }, './catalogo-sub': cargar('apps/web/lib/catalogo-sub.ts', { './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './attrs-plantilla': cargar('apps/web/lib/attrs-plantilla.ts'), './db': B, './catalogo-auto-comun': cargar('apps/web/lib/catalogo-auto-comun.ts') }),
     './oficios-texto': cargar('apps/web/lib/oficios-texto.ts'), './solicitudes-comun': comun,
     './fotos-privadas': FP,
-    './lugar-auto': { lugarCita: async () => null, lugarDe: async () => ({ ok: false, msg: { es: '-', en: '-' } }), lugarMio: async () => null, entradaLugar: () => null },
+    './lugar-auto': { lugarCita: async () => null, lugarDe: async () => ({ ok: false, msg: { es: '-', en: '-' } }), lugarMio: async () => null, entradaLugar: () => null, direccionCita: LAR.direccionCita, millasCasa: LAR.millasCasa },
     './punto': { ZONA_GRADOS: 0.005 }, './avisos': AV,
   });
   const ADM = cargar('apps/web/lib/admin-cotizaciones.ts', { './acceso-db': { qAcceso: (_a, t, p) => q(t, p) } });
@@ -74,13 +76,13 @@ const UUID = () => require('crypto').randomUUID();
     // La ficha: un servicio que se cotiza (perfil «cotizar») de un taller Free de la semilla, de la subcategoría NEG-AUTO-17 (el perfil pide el VIN como opcional).
     const FICHA = 'hojalateria-el-chino';
     // Sus servicios propios (la transacción se deshace): la semilla no trae servicios con subcategoría; cada uno con la plantilla de su subcategoría que trae UNA pregunta (la de «Bumper trasero»).
-    const nuevoFicha = async (sub) => (await v1(`insert into items (business_id, module, name, price_cents, svc_kind, subcategory_id, template_id, sell, status) values ($1, 'svc', $2::jsonb, 0, 'cotiza', $3, (select t.id from service_templates t where t.subcategory_id = $3 and t.status = 'on' and jsonb_array_length(t.questions) = 1 order by t.id limit 1), true, 'live') returning id::text as id`, [FICHA, JSON.stringify({ es: `Prueba C-2a ficha ${sub}`, en: `C-2a test ${sub}` }), sub])).id;
+    const nuevoFicha = async (sub) => (await v1(`insert into items (business_id, module, name, price_cents, svc_kind, subcategory_id, template_id, sell, status) values ($1, 'svc', $2::jsonb, 5000, 'cotiza', $3, (select t.id from service_templates t where t.subcategory_id = $3 and t.status = 'on' and jsonb_array_length(t.questions) = 1 order by t.id limit 1), true, 'live') returning id::text as id`, [FICHA, JSON.stringify({ es: `Prueba C-2a ficha ${sub}`, en: `C-2a test ${sub}` }), sub])).id;
     const svc17 = await nuevoFicha('NEG-AUTO-17'), svc16 = await nuevoFicha('NEG-AUTO-16'), svc18 = await nuevoFicha('NEG-AUTO-18');
     ok((await v1(`select count(*)::int as n from subcategory_profiles where subcategory_id = 'NEG-AUTO-17' and cta = 'cotizar'`)).n === 1, 'la subcategoría 17 tiene el perfil «cotizar»');
     // Talleres de la semilla con un servicio de prueba de la MISMA subcategoría (17). Los tres primeros, Pro y para carros Honda: candidatos.
     const T = { A: 'taller-hermanos-pena', Bz: 'lube-express-hazleton', Cq: 'quisqueya-auto-repair', D: 'frenos-jimenez', E: 'mecanica-los-compadres', F: 'llantera-el-cibao', G: 'radiadores-don-nelson', H: 'auto-taller-la-familia', X: 'electro-auto-diagnostico' };
     for (const b of Object.values(T)) {
-      await q(`insert into items (business_id, module, name, price_cents, svc_kind, subcategory_id, sell, status) values ($1, 'svc', '{"es":"Prueba C-2a","en":"C-2a test"}'::jsonb, 0, 'cotiza', 'NEG-AUTO-17', true, 'live')`, [b]);
+      await q(`insert into items (business_id, module, name, price_cents, svc_kind, subcategory_id, sell, status) values ($1, 'svc', '{"es":"Prueba C-2a","en":"C-2a test"}'::jsonb, 5000, 'cotiza', 'NEG-AUTO-17', true, 'live')`, [b]);
       await q(`update businesses set status = 'active', city_id = 'hzl', modules_off = coalesce(modules_off, '{}'::jsonb) - 'cot',
                  category_attrs = jsonb_set(jsonb_set(coalesce(category_attrs, '{}'::jsonb), '{veh}', '["c","s"]'::jsonb), '{mk}', '["honda","toyota"]'::jsonb) where id = $1`, [b]);
       await q(`insert into business_stats_cache (business_id, plan) values ($1, 'pro') on conflict (business_id) do update set plan = 'pro'`, [b]);
@@ -195,7 +197,7 @@ const UUID = () => require('crypto').randomUUID();
     ok(dEq && dEq.form.vin == null && dEq.form.placa == null && dEq.form.resp.length === 0, 'la vista del equipo: sin placa, VIN ni respuestas');
     ok((await S.solicitudPanel(T.D, Q1)) === null, 'un taller al que no le tocó no la abre');
     const rC2 = await S.solicitudesRespondidas(T.Cq);
-    ok(rC2.filas.find((x) => x.numero === Q1)?.estado === 'cerrada', '«Respondidas»: la que respondió «no lo hacemos» sale cerrada, no vista');
+    ok(rC2.filas.find((x) => x.numero === Q1)?.estado === 'no', '«Respondidas»: la que respondió «no lo hacemos» sale «no» (E-3), no vista');
     // Las fotos de la solicitud por /api/medios/privada: quien la pidió siempre; cada negocio con su destino vivo; el equipo de Colas en su ciudad.
     await q(`update media set private = true, url = '/api/medios/privada/' || id::text where id = $1::uuid`, [f1]);
     const miembro = async (b) => { const u = await usuario('Miembro'); await q(`insert into business_members (business_id, user_id, kind, display_name, panel_access, status) values ($1, $2::uuid, 'staff', 'Prueba', '{ord}', 'active')`, [b, u.id]); return u.id; };
@@ -286,7 +288,7 @@ const UUID = () => require('crypto').randomUUID();
     const fh = rh.ok ? await v1(`select rubro, category_id as cat, home_id is not null as casa, form->'casa'->>'dir' as dir, form->>'k' as k from service_requests where number = $1`, [rh.numero]) : null;
     ok(rh.ok && fh.rubro === 'hogar' && fh.cat === 'NEG-HOGAR' && fh.casa && /Calle Hogar/.test(fh.dir) && fh.k === 'pres', `presupuesto de Hogar como antes (${rh.ok ? rh.numero : rh.msg.es})`);
     const dh = rh.ok ? await S.solicitudPanel(hog.b, rh.numero) : null;
-    ok(dh && dh.vivo && /Calle Hogar/.test(dh.casa ?? ''), 'Hogar vivo: el negocio ve la casa (como antes)');
+    ok(dh && dh.vivo && dh.hogar && dh.casa && dh.casa.exacto === false && !JSON.stringify(dh).includes('Calle Hogar'), 'Hogar vivo: el negocio sabe que es para una casa y su zona; la dirección sale con la cita confirmada');
     const cx = rh.ok ? await S.solicitudCliente(cris.id, rh.numero, 'cancelar') : { ok: false };
     const dh2 = rh.ok ? await S.solicitudPanel(hog.b, rh.numero) : null;
     ok(cx.ok && dh2 && !dh2.vivo && dh2.casa == null && dh2.fotos.length === 0 && dh2.quien === '', 'Hogar cancelado: su detalle ya no trae nada de la persona');

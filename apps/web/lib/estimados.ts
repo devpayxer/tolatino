@@ -6,6 +6,8 @@ import { comision, soltarSuelta } from "./cobros";
 import { pasarela } from "./pagos/pasarela";
 import { bancoPide } from "./pagos/verificacion";
 import { soloLectura } from "./vista-equipo";
+import { tarifaDe } from "./tarifa";
+import { seDescuenta } from "./oficios-texto";
 
 /* Estimado / precio completo línea por línea y «algo más» (Fase 4 · bloque 4d). Diseño: neg-auto-flow.js y
    neg-hogar-flow.js (citaVals › est, xtra, ready, done; totals). Plan: docs/diseno/plan/fase4-hogar-auto.md §3 y §4d.
@@ -22,6 +24,9 @@ type Res<T = object> = ({ ok: true } & T) | { ok: false; msg: Bi; tarjeta?: bool
 const no = (es: string, en: string, x: { tarjeta?: boolean } = {}): { ok: false; msg: Bi; tarjeta?: boolean } => ({ ok: false, msg: { es, en }, ...x });
 const NUM = /^C-\d{1,10}$/;
 import { usd as money } from "./dinero-comun";
+import { aplicarRebaja, devolverRebaja } from "./ayuda-acuerdo";
+import { devolverSobra, PERDIDO } from "./deposito-sobra";
+import { puedeCobrarNuevo, textoParte } from "./partes-vivas";
 const ev = (c: Q, op: string, kind: string, actor: "user" | "member" | "system", actorId: string | null, note?: Bi) =>
   c.query(`insert into operation_events (operation_id, kind, actor, actor_id, note) values ($1::bigint, $2, $3, $4, $5::jsonb)`, [op, kind, actor, actorId, note ? JSON.stringify(note) : null]);
 
@@ -37,20 +42,22 @@ async function tarjetaDe(negocio: string): Promise<{ on: boolean; cuenta: string
 const EST_K: Record<string, string[]> = { auto: ["diag", "desde", "cotiza"], hogar: ["visita", "pres", "hora", "area"] };
 export const conEstimado = (rubro: string | null | undefined, k: string | null | undefined) => !!rubro && !!k && (EST_K[rubro] ?? []).includes(k);
 
-type Op = { id: string; numero: string; biz: string; city: string; cat: string; uid: string; status: string; detail: string | null; det: { rubro?: string; svcId?: string; emer?: unknown } | null; sub: number; k: string | null; a: { cred?: boolean; free?: boolean } | null };
+type Op = { id: string; numero: string; biz: string; city: string; cat: string; uid: string; status: string; detail: string | null; det: { rubro?: string; svcId?: string; emer?: unknown; k?: string; adds?: { cents?: number }[] } | null; sub: number; sobra: number | null; k: string | null };
 const SEL = `select o.id::text, o.number as numero, o.business_id as biz, o.city_id as city, b.category_id as cat, o.user_id::text as uid, o.status, o.status_detail as detail, o.details as det,
-                    o.subtotal_cents as sub, i.svc_kind as k, i.svc_attrs as a
+                    o.subtotal_cents as sub, o.surplus_cents as sobra, i.svc_kind as k
                from operations o join businesses b on b.id = o.business_id left join items i on i.id = entero_o_nulo(o.details->>'svcId')
               where o.kind = 'appointment'`;
 
-/* Lo reservado que cuenta y lo que se descuenta si aprueba algo (diseño totals): diagnóstico y visita se cobran (y se
-   descuentan si el servicio lo dice); «desde», «se cotiza», por hora y por medida los reemplaza el estimado; un precio
-   cerrado cuenta completo. */
+/* Lo reservado que cuenta y lo que se descuenta si aprueba algo (diseño totals): diagnóstico y visita se cobran y se descuentan
+   SIEMPRE (seDescuenta, 22 dic); «desde», «se cotiza», por hora y por medida los reemplaza el estimado; un precio cerrado cuenta
+   completo. La forma de cobrar es la que se copió al reservar (details.k): si el negocio la cambia después, esa cita no cambia. Se
+   descuenta el diagnóstico o la visita, no los extras que el cliente sumó al reservar (details.adds). Un estimado ya creado conserva
+   su credit_cents: esto solo corre al crear uno. */
 function regla(o: Op): { base: number; credit: number } {
-  const r = o.det?.rubro, k = o.k ?? "fijo", a = o.a ?? {};
+  const r = o.det?.rubro, k = o.det?.k ?? o.k ?? "fijo";
   if (r === "auto" && (k === "desde" || k === "cotiza")) return { base: 0, credit: 0 };
   if (r === "hogar" && (k === "hora" || k === "area")) return { base: 0, credit: 0 };
-  if (k === "diag" || k === "visita") return { base: o.sub, credit: a.cred || a.free ? o.sub : 0 };
+  if (seDescuenta(k)) return { base: o.sub, credit: Math.max(0, o.sub - (o.det?.adds ?? []).reduce((n, x) => n + (Number(x?.cents) || 0), 0)) };
   return { base: o.sub, credit: 0 };
 }
 
@@ -62,7 +69,11 @@ export type DineroCita = {
   tarjeta: boolean;          // el negocio cobra con tarjeta en la app (si no, todo se paga en el local)
   base: number; credito: number; aprobado: number; final: number; dep: number;
   objetivo: number;          // lo aprobado que falta pagar (base + aprobado − crédito − depósito)
+  vuelve: number;            // 23 dic (DS) · Auto y Hogar: lo que vuelve a la tarjeta por haber pagado de más (abierta, lo que volvería al cerrar así)
+  volvio: number;            // de eso, lo que ya salió (devoluciones hechas de la sobra y de la rebaja)
+  rebaja: number;            // 22 dic (S4) · lo acordado en la Ayuda a media cita: «final» ya viene rebajado
   retenido: number; cobrado: number; liberado: number; local: number; pagos: PagoCita[];
+  cierre: { tarjeta: number; local: number }; // al cerrar: lo que se cobra de lo retenido y lo que se le paga al negocio en persona
 };
 export type EstadoEstimado = { estimado: Estimado | null; extras: LineaEst[]; dinero: DineroCita; conEst: boolean };
 
@@ -85,17 +96,24 @@ export async function estadoEstimado(c: Q, opId: string): Promise<EstadoEstimado
       where e.operation_id = $1::bigint and e.status <> 'superseded' order by e.version desc limit 1`, [opId])).rows[0];
   const L = e ? await lineas(c, opId, e.id) : [];
   const X = await lineas(c, opId, null);
+  // Sin estimado cuenta lo reservado, sea cual sea la forma de cobrar (lo mismo que cita_total_final, 0582): regla() es para crear uno.
   const est: Estimado | null = e && L.length ? { v: e.v, st: e.st, rate: e.rate, partsBp: e.pbp, base: e.base, credit: e.credit, at: e.at, by: e.by, lineas: L, versiones: e.n } : null;
-  return { estimado: est, extras: X, dinero: await dineroDe(c, o, e ? { base: e.base, credit: e.credit } : regla(o), [...L, ...X]), conEst: conEstimado(o.det?.rubro, o.k) };
+  return { estimado: est, extras: X, dinero: await dineroDe(c, o, e ? { base: e.base, credit: e.credit } : { base: o.sub, credit: 0 }, [...L, ...X]), conEst: conEstimado(o.det?.rubro, o.det?.k ?? o.k) }; // la forma que se copió al reservar, como regla()
 }
 
 async function dineroDe(c: Q, o: Op, r: { base: number; credit: number }, L: LineaEst[]): Promise<DineroCita> {
-  const P = (await c.query<{ kind: string; seq: number; st: string; held: number | null; amount: number; refunded: number; l4: string | null; brand: string | null }>(
-    `select kind, seq, status as st, held_cents as held, amount_cents as amount, refunded_cents as refunded, card_last4 as l4, card_brand as brand
+  const P = (await c.query<{ kind: string; seq: number; st: string; held: number | null; amount: number; refunded: number; l4: string | null; brand: string | null; vieja: boolean }>(
+    `select kind, seq, status as st, held_cents as held, amount_cents as amount, refunded_cents as refunded, card_last4 as l4, card_brand as brand,
+            exists (select 1 from hold_renewals h where h.payment_id = payments.id and h.status in ('done', 'failed')) as vieja
        from payments where operation_id = $1::bigint order by created_at, id`, [o.id])).rows;
   const ap = L.filter((l) => l.dec === "ok"), regulares = ap.filter((l) => !l.extra);
   const credito = regulares.length ? r.credit : 0;
-  const aprobado = ap.reduce((n, l) => n + l.tot, 0), final = r.base - credito + ap.reduce((n, l) => n + (l.final ?? l.tot), 0);
+  // DS (23 dic) · En Auto y Hogar el total es lo aprobado, aunque sea menos que el depósito: la diferencia vuelve (lib/deposito-sobra.ts). En lo demás, nunca menos que el depósito
+  // cobrado. El mismo piso que cita_total_final (0587).
+  const oficio = ["auto", "hogar"].includes(o.det?.rubro ?? ""), piso = oficio ? 0 : Number((await c.query<{ n: number | null }>(`select cita_deposito($1::bigint) as n`, [o.id])).rows[0]?.n ?? 0);
+  const aprobado = ap.reduce((n, l) => n + l.tot, 0), final = Math.max(piso, r.base - credito + ap.reduce((n, l) => n + (l.final ?? l.tot), 0));
+  // 22 dic (S4) · La rebaja acordada en la Ayuda se resta después del piso, como en cita_total_final (0584): si el depósito ya la pasa, la diferencia se devuelve al cerrar.
+  const rebaja = Number((await c.query<{ n: number }>(`select coalesce(sum(agreed_cents), 0)::int as n from help_requests where operation_id = $1::bigint and agreed_state in ('agreed', 'applied')`, [o.id])).rows[0]?.n ?? 0), neto = Math.max(0, final - rebaja);
   const dep = P.filter((p) => p.kind === "deposit" && ["captured", "partially_refunded"].includes(p.st)).reduce((n, p) => n + p.amount - p.refunded, 0);
   const vivos = P.filter((p) => ["estimate", "extra"].includes(p.kind));
   const retenido = vivos.filter((p) => p.st === "held").reduce((n, p) => n + (p.held ?? p.amount), 0);
@@ -103,8 +121,19 @@ async function dineroDe(c: Q, o: Op, r: { base: number; credit: number }, L: Lin
   const liberado = vivos.reduce((n, p) => n + (p.st === "released" ? p.held ?? p.amount : ["captured", "partially_refunded", "refunded"].includes(p.st) ? Math.max(0, (p.held ?? p.amount) - p.amount) : 0), 0);
   const tarjeta = (await tarjetaDe(o.biz)).on;
   const objetivo = Math.max(0, r.base - credito + aprobado - dep);
-  const local = o.status === "done" ? Math.max(0, final - dep - cobrado) : Math.max(0, objetivo - retenido - cobrado);
-  return { tarjeta, base: r.base, credito, aprobado, final, dep, objetivo, retenido, cobrado, liberado, local,
+  // Cerrada: la cuenta de cita_en_persona (0582), la misma que leen el cliente, el panel y el Super Admin.
+  const local = o.status === "done" ? Number((await c.query<{ n: number | null }>(`select cita_en_persona($1::bigint) as n`, [o.id])).rows[0]?.n ?? 0) : Math.max(0, objetivo - rebaja - retenido - cobrado);
+  const falta = Math.max(0, neto - dep - cobrado), enTarjeta = Math.min(falta, vivos.filter((p) => p.st === "held" && !p.vieja).reduce((n, p) => n + (p.held ?? p.amount), 0));
+  // Lo que vuelve a la tarjeta por haber pagado de más. Abierta: lo que volvería si se cerrara así. Cerrada: lo que quedó anotado al cerrar, con la parte de la rebaja.
+  // Una cancelada o vencida sigue su propia regla (el depósito puede quedarse con el negocio): aquí no promete nada. Lo que el banco devolvió por una disputa perdida se descuenta.
+  const cerrada = oficio && o.status === "done" && o.detail === "done";
+  const v = cerrada ? (await c.query<{ due: number; volvio: number; perdido: number }>(
+    `select coalesce((select sum(h.agreed_due_cents) from help_requests h where h.operation_id = $1::bigint and h.agreed_state = 'applied'), 0)::int as due,
+            coalesce((select sum(r.amount_cents) from refunds r join payments p on p.id = r.payment_id where p.operation_id = $1::bigint and r.status = 'done'
+              and (r.idem_key like 'dsb-' || $1::text || '-p%' or exists (select 1 from help_requests h where h.operation_id = $1::bigint and r.idem_key like 'ayr-' || h.id::text || '-p%'))), 0)::int as volvio,
+            (select ${PERDIDO} from operations o where o.id = $1::bigint) as perdido`, [o.id])).rows[0]! : null;
+  const volvio = v?.volvio ?? 0, vuelve = v ? Math.max(volvio, (o.sobra ?? 0) + v.due - v.perdido) : oficio && ["pending", "change_proposed", "confirmed"].includes(o.status) ? Math.max(0, dep + cobrado - neto) : 0;
+  return { tarjeta, base: r.base, credito, aprobado, final: neto, rebaja, vuelve, volvio, dep, objetivo, retenido, cobrado, liberado, local, cierre: { tarjeta: enTarjeta, local: falta - enTarjeta },
     pagos: P.map((p) => ({ kind: p.kind, seq: p.seq, st: p.st, retenido: p.held ?? p.amount, cobrado: ["captured", "partially_refunded", "refunded"].includes(p.st) ? p.amount : 0, tarjeta: p.l4 ? `${p.brand ?? ""} ·· ${p.l4}` : null })) };
 }
 
@@ -147,15 +176,15 @@ function limpiar(L: unknown, extra: boolean): LineaOk[] | Bi {
     if (!["now", "soon", "later"].includes(urg)) return { es: "Cada línea dice si es necesaria ahora, recomendada o puede esperar.", en: "Each line says if it is needed now, recommended or can wait." };
     const t = String(x.t ?? "").trim().replace(/\s+/g, " "), why = String(x.why ?? "").trim().replace(/\s+/g, " ");
     if (t.length < 2 || t.length > 90) return { es: "Cada línea lleva qué es (2 a 90 letras).", en: "Each line needs what it is (2 to 90 characters)." };
-    if (why.length < 2 || why.length > 240) return { es: `«${t}»: di por qué hace falta (la medida o el código).`, en: `“${t}”: say why it is needed (the measurement or the code).` };
+    if (why.length < 2 || why.length > 240) return { es: `«${t}»: di por qué hace falta.`, en: `“${t}”: say why it is needed.` };
     const P = Array.isArray(x.piezas) ? x.piezas : [];
     if (P.length > 6) return { es: "Hasta 6 piezas o materiales por línea.", en: "Up to 6 parts or materials per line." };
     const parts = P.map((p, j) => ({ n: { es: String(p?.n ?? "").trim().slice(0, 60), en: String(x.piezasEn?.[j] ?? p?.n ?? "").trim().slice(0, 60) }, cents: Math.round(Number(p?.cents)) }));
-    if (parts.some((p) => !p.n.es || !(p.cents >= 0) || p.cents > 2000000)) return { es: `«${t}»: cada pieza lleva nombre y precio.`, en: `“${t}”: each part needs a name and a price.` };
+    if (parts.some((p) => !p.n.es || !(p.cents >= 0) || p.cents > 2000000)) return { es: `«${t}»: cada pieza o material lleva nombre y precio.`, en: `“${t}”: each part or material needs a name and a price.` };
     const horas = Math.round(Number(x.horas) * 10) / 10;
     if (!(horas >= 0) || horas > 200) return { es: `«${t}»: las horas van de 0 a 200.`, en: `“${t}”: hours go from 0 to 200.` };
     const partsC = parts.reduce((n, p) => n + p.cents, 0);
-    if (partsC + horas <= 0) return { es: `«${t}»: ponle precio (pieza o mano de obra).`, en: `“${t}”: give it a price (part or labor).` };
+    if (partsC + horas <= 0) return { es: `«${t}»: ponle precio (pieza, material o mano de obra).`, en: `“${t}”: give it a price (part, material or labor).` };
     const foto = typeof x.foto === "string" && UUID.test(x.foto) ? x.foto : null;
     if ((urg === "now" || extra) && !foto) return { es: `«${t}»: lo necesario ahora va con foto (el cliente la ve).`, en: `“${t}”: what is needed now goes with a photo (the client sees it).` };
     out.push({ urg: urg as LineaOk["urg"], t: { es: t, en: String(x.tEn ?? t).trim().slice(0, 90) || t }, why: { es: why, en: String(x.whyEn ?? why).trim().slice(0, 240) || why }, parts, partsC, horas, foto });
@@ -193,16 +222,23 @@ async function abrirEstimado(c: PoolClient, negocio: string, numero: string, por
 const YA = no("Esta cita ya cambió. Actualiza la pantalla.", "This booking already changed. Refresh the screen.");
 const negocioDe = async (numero: string, userId: string) => (await db().query<{ b: string }>(`select business_id as b from operations where number = $1 and user_id = $2 and kind = 'appointment'`, [numero, userId])).rows[0]?.b ?? null;
 
-async function avisarC(numero: string, tpl: string, v: Record<string, string | { es: string; en: string }>) {
+/* 21 dic (Auto D-3, cambio 21) · unaVez: la llave de los avisos de progreso (cita_trabajando:<opId>, cita_entregada:<opId>, est_espera:<opId>): se llega a
+   ellos por más de un camino y se vuelve a entrar (xtra → work); la marca por persona (notif_once) los deja salir una sola vez. */
+async function avisarC(numero: string, tpl: string, v: Record<string, string | { es: string; en: string }>, o: { unaVez?: string } = {}) {
   const d = (await db().query<{ uid: string; negocio: string }>(`select o.user_id::text as uid, b.name as negocio from operations o join businesses b on b.id = o.business_id where o.number = $1`, [numero])).rows[0];
   if (!d) return;
-  await (await import("./avisos")).avisar(d.uid, tpl, { negocio: d.negocio, num: numero, ...v }, { href: `/cita/${numero}`, ref: ["appointment", numero] });
+  await (await import("./avisos")).avisar(d.uid, tpl, { negocio: d.negocio, num: numero, ...v }, { href: `/cita/${numero}`, ref: ["appointment", numero], ...(o.unaVez ? { unaVez: o.unaVez } : {}) });
 }
 async function avisarN(numero: string, tpl: string, v: Record<string, string | { es: string; en: string }>) {
   const d = (await db().query<{ biz: string; cliente: string }>(`select o.business_id as biz, coalesce(u.first_name, '') as cliente from operations o join users u on u.id = o.user_id where o.number = $1`, [numero])).rows[0];
   if (!d) return;
   await (await import("./avisos")).avisarNegocio(d.biz, tpl, { cliente: d.cliente, num: numero, ...v }, { href: `/panel/${d.biz}/hoy?det=cita:${numero}`, ref: ["appointment", numero] });
 }
+
+/* 22 dic (D1) · Horas a $0 no se mandan. tarifaDe nunca da 0: esto frena «algo más» sobre un estimado viejo que se guardó con tarifa 0 (cambiársela cambiaría
+   las líneas que el cliente ya aprobó). */
+const sinTarifa = (rate: number, L: LineaOk[]) => rate <= 0 && L.some((l) => l.horas > 0);
+const SIN_TARIFA = no("Este estimado no tiene tarifa por hora. Quita las horas y pon la mano de obra con su precio.", "This estimate has no hourly rate. Remove the hours and enter the labor with its price.");
 
 /* ── El negocio manda el estimado (o una versión nueva mientras el cliente no responde) ── */
 export async function mandarEstimado(negocio: string, numero: string, actorId: string, L: unknown, alGuardar?: AlGuardar): Promise<Res> {
@@ -215,11 +251,12 @@ export async function mandarEstimado(negocio: string, numero: string, actorId: s
     if (!o) return no("Esa cita no existe.", "That booking does not exist.");
     if ("msg" in o) return o;
     if (o.status !== "confirmed" || !["in", "est"].includes(o.detail ?? "")) return YA;
-    if (!conEstimado(o.det?.rubro, o.k)) return no("Este servicio tiene precio cerrado: lo que encuentres va como «Algo más».", "This service has a set price: anything you find goes as “Something else”.");
+    if (!conEstimado(o.det?.rubro, o.det?.k ?? o.k)) return no("Este servicio tiene precio cerrado: lo que encuentres va como «Algo más».", "This service has a set price: anything you find goes as “Something else”.");
     if ((await c.query(`select 1 from estimates where operation_id = $1::bigint and status = 'answered'`, [o.id])).rowCount) return no("Ya respondió el estimado: lo nuevo va como «Algo más».", "They already answered: anything new goes as “Something else”.");
     const prev = (await c.query<{ v: number }>(`update estimates set status = 'superseded' where operation_id = $1::bigint and status = 'sent' returning version as v`, [o.id])).rows[0];
     const mem = (await c.query<{ id: string }>(`select id::text from business_members where business_id = $1 and user_id = $2 and status = 'active' order by (kind = 'owner') desc limit 1`, [negocio, actorId])).rows[0]?.id ?? null;
-    const rate = Number((await c.query<{ r: number }>(`select labor_rate_cents as r from trade_settings where business_id = $1`, [negocio])).rows[0]?.r ?? 0);
+    const rate = await tarifaDe(c, negocio);
+    if (sinTarifa(rate, lin)) { await c.query("rollback"); return SIN_TARIFA; }
     const tax = (await c.query<{ p: number; l: number }>(`select parts_bp as p, labor_bp as l from tax_rules where city_id = $1 and category_id = $2 and effective_from <= now() order by effective_from desc, id desc limit 1`, [o.city, o.cat])).rows[0] ?? { p: 0, l: 0 };
     const rg = regla(o), v = (await c.query<{ v: number }>(`select coalesce(max(version), 0)::int + 1 as v from estimates where operation_id = $1::bigint`, [o.id])).rows[0]!.v;
     const est = (await c.query<{ id: string }>(
@@ -229,8 +266,8 @@ export async function mandarEstimado(negocio: string, numero: string, actorId: s
     const tot = Number((await c.query<{ n: number }>(`select coalesce(sum(line_total_cents), 0)::int as n from estimate_lines where estimate_id = $1::bigint`, [est])).rows[0]!.n);
     await c.query(`update operations set status_detail = 'est', updated_at = now() where id = $1::bigint`, [o.id]);
     await ev(c, o.id, "estimate_sent", "member", actorId, prev
-      ? { es: `Mandaste la versión ${v} del estimado · ${lin.length} líneas · ${money(tot)}`, en: `You sent estimate version ${v} · ${lin.length} lines · ${money(tot)}` }
-      : { es: `Mandaste el estimado · ${lin.length} líneas · ${money(tot)}`, en: `You sent the estimate · ${lin.length} lines · ${money(tot)}` });
+      ? { es: `Mandaste la versión ${v} del estimado · ${lin.length} ${lin.length === 1 ? "línea" : "líneas"} · ${money(tot)}`, en: `You sent estimate version ${v} · ${lin.length} ${lin.length === 1 ? "line" : "lines"} · ${money(tot)}` }
+      : { es: `Mandaste el estimado · ${lin.length} ${lin.length === 1 ? "línea" : "líneas"} · ${money(tot)}`, en: `You sent the estimate · ${lin.length} ${lin.length === 1 ? "line" : "lines"} · ${money(tot)}` });
     tpl = o.det?.rubro === "hogar" ? "est_listo_h" : "est_listo";
     return { ok: true };
   });
@@ -244,7 +281,7 @@ export async function decidirEstimado(userId: string, numero: string, ids: unkno
   const biz = await negocioDe(numero, userId);
   if (!biz) return no("Esa cita no existe.", "That booking does not exist.");
   const sel = Array.isArray(ids) ? [...new Set(ids.map(String).filter((x) => /^\d{1,18}$/.test(x)))] : [];
-  let aviso: Record<string, string> | null = null, retenido = 0;
+  let aviso: Record<string, string> | null = null, retenido = 0, trabaja: string | null = null;
   const r = await tx(async (c): Promise<Res<{ retenido: number }>> => {
     if (!(await hayAcceso(c as PoolClient))) await ponerAcceso(c as PoolClient, { usuario: userId }); // Seguridad · S-02 (0471)
     const o = await abrirEstimado(c, biz, numero, userId);
@@ -255,6 +292,8 @@ export async function decidirEstimado(userId: string, numero: string, ids: unkno
     if (!e) return YA;
     const L = (await c.query<{ id: string; tot: number }>(`select id::text, line_total_cents as tot from estimate_lines where estimate_id = $1::bigint and not is_extra`, [e.id])).rows;
     if (sel.some((x) => !L.some((l) => l.id === x))) return no("El estimado cambió. Revísalo otra vez.", "The estimate changed. Review it again.");
+    // Decisión DE · Aprobar un arreglo es comprometer algo nuevo; no aprobar ninguno (pagar solo lo ya aceptado) siempre se puede.
+    if (sel.length) { const pn = await puedeCobrarNuevo({ negocio: biz, persona: userId }, c); if (!pn.ok) return { ok: false, msg: textoParte(pn.parte, "cliente") }; }
     await c.query(`update estimate_lines set decision = case when id = any($2::bigint[]) then 'ok' else 'no' end, decided_at = now() where estimate_id = $1::bigint`, [e.id, sel]);
     await c.query(`update estimates set status = 'answered', answered_at = now() where id = $1::bigint`, [e.id]);
     const st = await estadoEstimado(c, o.id);
@@ -268,9 +307,11 @@ export async function decidirEstimado(userId: string, numero: string, ids: unkno
       ? { es: `Aprobó ${n} de ${L.length} · ${money(apr)}`, en: `Approved ${n} of ${L.length} · ${money(apr)}` }
       : { es: "No aprobó arreglos", en: "Approved no repairs" });
     aviso = { n: String(n), de: String(L.length), monto: money(apr) };
+    if (n > 0 && o.det?.rubro === "auto") trabaja = o.id; // cambio 21: «Empezaron con tu carro» solo si aprobó algo (con nada, pasa a «listo»)
     return { ok: true, retenido };
   });
   if (r.ok && aviso) await avisarN(numero, "biz_est_ok", aviso);
+  if (r.ok && trabaja) await avisarC(numero, "cita_trabajando", {}, { unaVez: `cita_trabajando:${trabaja}` }); // NO en decidirExtra: work se vuelve a entrar tras cada «Algo más»
   return r;
 }
 
@@ -284,12 +325,16 @@ export async function pedirExtra(negocio: string, numero: string, actorId: strin
     const o = await abrirEstimado(c, negocio, numero, null);
     if (!o) return no("Esa cita no existe.", "That booking does not exist.");
     if ("msg" in o) return o;
+    const pn = await puedeCobrarNuevo({ negocio }, c); // Decisión DE · preguntar por algo más es empezar algo nuevo
+    if (!pn.ok) return { ok: false, msg: textoParte(pn.parte, "negocio") };
     if (o.status !== "confirmed" || o.detail !== "work") return no("«Algo más» se pide mientras trabajas.", "“Something else” is asked while working.");
     if ((await c.query(`select 1 from estimate_lines where operation_id = $1::bigint and is_extra and decision is null`, [o.id])).rowCount) return no("Ya hay una pregunta esperando al cliente.", "A question is already waiting for the client.");
     // Un precio cerrado no trae estimado: «algo más» cuelga de un estimado sin líneas propias (con su tarifa e impuesto).
-    let e = (await c.query<{ id: string }>(`select id::text from estimates where operation_id = $1::bigint and status = 'answered' order by version desc limit 1`, [o.id])).rows[0]?.id;
+    const ya = (await c.query<{ id: string; r: number }>(`select id::text, labor_rate_cents as r from estimates where operation_id = $1::bigint and status = 'answered' order by version desc limit 1`, [o.id])).rows[0];
+    const rate = ya ? ya.r : await tarifaDe(c, negocio);
+    if (sinTarifa(rate, lin)) return SIN_TARIFA;
+    let e = ya?.id;
     if (!e) {
-      const rate = Number((await c.query<{ r: number }>(`select labor_rate_cents as r from trade_settings where business_id = $1`, [negocio])).rows[0]?.r ?? 0);
       const tax = (await c.query<{ p: number; l: number }>(`select parts_bp as p, labor_bp as l from tax_rules where city_id = $1 and category_id = $2 and effective_from <= now() order by effective_from desc, id desc limit 1`, [o.city, o.cat])).rows[0] ?? { p: 0, l: 0 };
       const rg = regla(o);
       e = (await c.query<{ id: string }>(`insert into estimates (operation_id, city_id, version, status, labor_rate_cents, parts_tax_bp, labor_tax_bp, base_cents, credit_cents, answered_at) values ($1::bigint, $2, 1, 'answered', $3, $4, $5, $6, 0, now()) returning id::text`,
@@ -319,6 +364,7 @@ export async function decidirExtra(userId: string, numero: string, si: boolean, 
     if (o.status !== "confirmed" || o.detail !== "xtra") return YA;
     const l = (await c.query<{ id: string; t: Bi; tot: number }>(`select id::text, title as t, line_total_cents as tot from estimate_lines where operation_id = $1::bigint and is_extra and decision is null`, [o.id])).rows[0];
     if (!l) return YA;
+    if (si) { const pn = await puedeCobrarNuevo({ negocio: biz, persona: userId }, c); if (!pn.ok) return { ok: false, msg: textoParte(pn.parte, "cliente") }; }
     await c.query(`update estimate_lines set decision = $2, decided_at = now() where id = $1::bigint`, [l.id, si ? "ok" : "no"]);
     if (si) {
       const st = await estadoEstimado(c, o.id);
@@ -362,21 +408,30 @@ export async function ajustarFinal(negocio: string, numero: string, actorId: str
 
 /* ── Liquidar (dentro de la transacción que cierra la cita): fija cuánto se cobra de cada retención. Después de
    confirmar la transacción, `cobrarLiquidacion` hace las llamadas a la pasarela (idempotentes; repararPagos reintenta). ── */
-export async function planLiquidar(c: PoolClient, opId: string, actor: "user" | "member", actorId: string): Promise<void> {
+export async function planLiquidar(c: PoolClient, opId: string, actor: "user" | "member" | "system", actorId: string | null): Promise<void> {
   const st = await estadoEstimado(c, opId), d = st.dinero;
   const P = (await c.query<{ id: string; held: number }>(
     `select id::text, held_cents as held from payments where operation_id = $1::bigint and kind in ('estimate', 'extra') and status = 'held'
         and not exists (select 1 from hold_renewals h where h.payment_id = payments.id and h.status in ('done', 'failed')) order by case kind when 'estimate' then 0 else 1 end, seq`, [opId])).rows;
   let resto = Math.max(0, d.final - d.dep);
   for (const p of P) { const t = Math.min(resto, p.held); resto -= t; await c.query(`update payments set capture_target_cents = $2, updated_at = now() where id = $1::bigint`, [p.id, t]); }
-  if (!st.estimado && !st.extras.length) return;
+  await aplicarRebaja(c, opId); // 22 dic (S4) · lo acordado en la Ayuda queda aplicado aquí, una vez: d.final ya viene rebajado
+  // La sobra la anotó la base al cerrar (0587); d.vuelve la trae junto con la parte de la rebaja, que ya tiene su línea.
+  const sobra = Number((await c.query<{ n: number | null }>(`select surplus_cents as n from operations where id = $1::bigint`, [opId])).rows[0]?.n ?? 0);
+  if (!st.estimado && !st.extras.length && !sobra) return;
   const tarj = Math.max(0, d.final - d.dep) - resto;
-  await ev(c, opId, "settled", actor, actorId, tarj > 0
+  await ev(c, opId, "settled", actor, actorId, sobra > 0
+    ? { es: `Lo final: ${money(d.final)} · vuelven ${money(sobra)} a la tarjeta: es lo que sobró del depósito`, en: `Final: ${money(d.final)} · ${money(sobra)} goes back to the card: what was left of the deposit` }
+    : tarj > 0
     ? { es: `Lo final: ${money(d.final)} · en tarjeta ${money(tarj)}${resto ? ` · en el local ${money(resto)}` : ""}`, en: `Final: ${money(d.final)} · on card ${money(tarj)}${resto ? ` · in person ${money(resto)}` : ""}` }
     : { es: `Lo final: ${money(d.final)} · se paga en el local${d.dep ? ` (menos el depósito de ${money(d.dep)})` : ""}`, en: `Final: ${money(d.final)} · paid in person${d.dep ? ` (minus the ${money(d.dep)} deposit)` : ""}` });
 }
 
 export async function cobrarLiquidacion(opId: string): Promise<void> {
+  // 22 dic (S4) · Lo que la rebaja acordada pasa de lo que faltaba por cobrar vuelve de lo ya pagado. Un error aquí no detiene los cobros: lo termina barrerRebajas.
+  await devolverRebaja(opId).catch((e) => { console.error(`[ayuda] rebaja de la operación ${opId}: ${String((e as Error)?.message ?? e).slice(0, 200)}`); });
+  // DS (23 dic) · Lo que sobró del depósito vuelve aquí, después de la rebaja. Lo que no salga lo termina barrerSobras.
+  await devolverSobra(opId).catch((e) => { console.error(`[depósito] sobra de la operación ${opId}: ${String((e as Error)?.message ?? e).slice(0, 200)}`); });
   const P = (await qAcceso<{ id: string; pi: string; held: number; t: number; num: string; uid: string; biz: string; city: string }>({ sistema: "estimados" }, 
     `select p.id::text, p.stripe_payment_intent as pi, p.held_cents as held, p.capture_target_cents as t, o.number as num, p.user_id::text as uid, p.business_id as biz, p.city_id as city from payments p join operations o on o.id = p.operation_id
       where p.operation_id = $1::bigint and p.kind in ('estimate', 'extra') and p.status = 'held' and p.capture_target_cents is not null`, [opId])).rows;
@@ -408,7 +463,13 @@ export async function cobrarLiquidacion(opId: string): Promise<void> {
   }
   await qAcceso({ sistema: "estimados" }, `update operations set pay_status = (select case when bool_or(status = 'held') then 'held' when bool_or(status = 'captured') then 'captured' else pay_status end from payments where operation_id = $1::bigint) where id = $1::bigint`, [opId]);
   const num = P[0]!.num;
-  if (cob > 0) { await avisarC(num, "cita_pagada", { monto: money(cob), libre: lib > 0 ? { es: ` · liberado ${money(lib)}`, en: ` · ${money(lib)} released` } : "" }); await avisarN(num, "biz_cita_pagada", { monto: money(cob) }); }
+  if (cob > 0) {
+    // 21 dic (Auto D-3, cambio 21) · Una cita de Auto que se entrega: el aviso de la entrega trae el monto cobrado y REEMPLAZA a «Pagado» (no se suman dos push por la misma entrega).
+    const auto = (await db().query<{ id: string }>(`select id::text from operations where id = $1::bigint and details->>'rubro' = 'auto'`, [opId])).rows[0];
+    if (auto) await avisarC(num, "cita_entregada", { monto: { es: `se cobró ${money(cob)}${lib > 0 ? ` y se liberó ${money(lib)}` : ""}`, en: `${money(cob)} charged${lib > 0 ? ` and ${money(lib)} released` : ""}` } }, { unaVez: `cita_entregada:${opId}` });
+    else await avisarC(num, "cita_pagada", { monto: money(cob), libre: lib > 0 ? { es: ` · liberado ${money(lib)}`, en: ` · ${money(lib)} released` } : "" });
+    await avisarN(num, "biz_cita_pagada", { monto: money(cob) });
+  }
 }
 
 /* ── Retenciones de más de 7 días (la tarjeta suelta una autorización a los 7 días): a los 6 días y 20 horas se libera y se
@@ -500,4 +561,23 @@ export type Plantilla = { cls: string; clsName: Bi; urg: "now" | "soon" | "later
 export async function plantillas(cat: string): Promise<Plantilla[]> {
   return (await db().query<Plantilla>(
     `select cls, cls_name as "clsName", urgency as urg, title as t, why, parts, labor_hours::float as horas, is_extra as extra from estimate_templates where category_id = $1 and status = 'active' order by cls, sort, id limit 300`, [cat])).rows;
+}
+
+/* 21 dic (Auto D-3, cambios 16, 21 y 24b) · «Te espera tu OK»: el estimado (o «algo más») que lleva 4 h sin respuesta avisa UNA vez por cita (llave
+   est_espera:<opId>, marca en notif_once; el barrido no la repite porque la excluye con la misma marca), solo dentro de las 7-21 h locales de la ciudad:
+   un estimado mandado a las 6 PM espera a las 7 AM, nunca llama a avisar() en las horas de silencio (donde el push se perdería con la marca gastada).
+   Va por estimates_espera_idx y estimate_lines_espera_idx (0506, 0507); tope por corrida; las cuentas fusionadas no. */
+export const ESPERA_H = 4, ESPERA_TOPE = 100;
+export async function avisarEsperaEstimado(tope = ESPERA_TOPE): Promise<number> {
+  const L = (await db().query<{ num: string; id: string }>(
+    `select o.number as num, o.id::text as id
+       from (select operation_id from estimates where status = 'sent' and created_at < now() - make_interval(hours => $1::int) and created_at > now() - interval '14 days'
+             union select operation_id from estimate_lines where is_extra and decision is null and created_at < now() - make_interval(hours => $1::int) and created_at > now() - interval '14 days') e
+       join operations o on o.id = e.operation_id join cities c on c.id = o.city_id join users u on u.id = o.user_id
+      where o.kind = 'appointment' and o.status = 'confirmed' and o.status_detail in ('est', 'xtra') and u.merged_into is null
+        and extract(hour from now() at time zone c.timezone) >= 7 and extract(hour from now() at time zone c.timezone) < 21
+        and not exists (select 1 from notif_once k where k.key = 'est_espera:' || o.id::text || ':' || o.user_id::text)
+      limit $2::int`, [ESPERA_H, tope])).rows;
+  for (const x of L) await avisarC(x.num, "est_espera", {}, { unaVez: `est_espera:${x.id}` });
+  return L.length;
 }

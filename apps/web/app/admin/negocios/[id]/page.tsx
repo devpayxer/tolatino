@@ -37,5 +37,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const alc = !vendeAlcohol(n.cat_id) ? undefined : tab === "alc" ? await (await import("@/lib/admin-alcohol")).alcoholDeNegocio(s, n.id, { art: typeof sp.art === "string" ? sp.art : null }) : null;
   // Las mismas reglas que las acciones (app/admin/acciones-alcohol.ts › NEGOCIOS y LICENCIAS: la cola «Licencias» que su rol ve de verdad).
   const alcPuede = { pausar: s.puede("neg", "editar"), revocar: s.puede("colas", "aprobar") && colasVisibles(s).includes("lic") };
-  return <N360 n={n} tab={tab} din={din} oper={oper} operK={operK} evts={evts} sop={sop} cpa={cpa} cambios={cambios} cats={cats} dups={dups} alc={alc} alcPuede={alcPuede} />;
+  // E-3 · Auto: «24 horas» y la zona en la ficha 360 (admin-negocio-auto.ts).
+  const auto = n.cat_id === "NEG-AUTO" ? await (await import("@/lib/admin-negocio-auto")).autoFicha360(n.id) : null;
+  return <N360 auto={auto} n={n} tab={tab} din={din} oper={oper} operK={operK} evts={evts} sop={sop} cpa={cpa} cambios={cambios} cats={cats} dups={dups} alc={alc} alcPuede={alcPuede} />;
 }

@@ -6,6 +6,7 @@ import { sinBloqueos } from "./comunidad";
 import { misPlatosGuardados } from "./platos-guardados";
 import { vencer } from "./pedidos";
 import { vencerMesas } from "./reservas";
+import { NOVEDAD_CONTROL_OK } from "./visible-publico";
 
 /* Mi cuenta (diseño «To'Latino Mi cuenta»: homeV, ordersV, citasV): lo de la persona, del servidor. Fechas al navegador en
    ISO con Z y la zona de la ciudad para mostrarlas. Listas con cursor (sent_at, id). Solo lo de quien pregunta. */
@@ -16,7 +17,7 @@ const FOTO = `(select m.url from media m where m.owner_kind = 'business' and m.o
 /* ── Pedidos ── */
 export type FiltroPed = "todo" | "curso" | "hechos" | "cx";
 export type EstPed = "curso" | "camino" | "hecho" | "dev" | "cx" | "no" | "exp";
-export type MiPedido = { num: string; biz: string; bname: string; foto: string | null; mode: "pickup" | "delivery"; st: EstPed; total: number; at: string; tz: string; mes: string; items: string[]; nItems: number; rev: boolean; merc: boolean };
+export type MiPedido = { num: string; biz: string; bname: string; foto: string | null; mode: "pickup" | "delivery"; st: EstPed; total: number; at: string; tz: string; mes: string; items: string[]; nItems: number; rev: boolean; merc: boolean; para: string | null /* P-2 · la fecha de un encargo (AAAA-MM-DD) */ };
 const EST_PED = `case when o.status in ('pending', 'confirmed') and coalesce(o.stage, '') not in ('delivered', 'picked_up') then (case when o.stage = 'on_the_way' then 'camino' else 'curso' end)
   when o.status = 'done' and o.status_detail = 'devuelto' then 'dev' when o.status = 'done' or o.stage in ('delivered', 'picked_up') then 'hecho' when o.status = 'declined' then 'no' when o.status = 'expired' then 'exp' else 'cx' end`;
 const F_PED: Record<FiltroPed, string> = {
@@ -29,9 +30,10 @@ export async function misPedidos(userId: string, f: FiltroPed, antes: string | n
     db().query<MiPedido>(
       `select o.number as num, o.business_id as biz, b.name as bname, ${FOTO} as foto, coalesce(o.mode, 'pickup') as mode, ${EST_PED} as st, o.total_cents as total,
               ${ISO("o.sent_at")} as at, c.timezone as tz, to_char(o.sent_at at time zone c.timezone, 'YYYY-MM') as mes,
-              coalesce((select array_agg(case when l.qty > 1 then l.qty || ' × ' else '' end || coalesce(l.name->>$4, l.name->>'es') order by l.id) from operation_lines l where l.operation_id = o.id), '{}') as items,
+              coalesce((select array_agg(case when l.qty > 1 then l.qty || ' × ' else '' end || coalesce(linea_nombre(l.item_id, l.name, l.operation_id)->>$4, linea_nombre(l.item_id, l.name, l.operation_id)->>'es') order by l.id) from operation_lines l where l.operation_id = o.id), '{}') as items,
               (select coalesce(sum(l.qty), 0)::int from operation_lines l where l.operation_id = o.id) as "nItems",
-              exists (select 1 from reviews r where r.business_id = o.business_id and r.user_id = o.user_id and r.status <> 'removed') as rev, o.id::text as k, o.kind = 'market_order' as merc
+              exists (select 1 from reviews r where r.business_id = o.business_id and r.user_id = o.user_id and r.status <> 'removed') as rev, o.id::text as k, o.kind = 'market_order' as merc,
+              (select e.fecha::text from operation_encargos e where e.operation_id = o.id) as para
          from operations o join businesses b on b.id = o.business_id join cities c on c.id = o.city_id
         where o.user_id = $1 and o.kind in ('order', 'market_order') and ${F_PED[f]} and ($2::bigint is null or o.id < $2::bigint)
         order by o.id desc limit $3`, [userId, cur, 31, lang]),
@@ -45,12 +47,15 @@ export async function misPedidos(userId: string, f: FiltroPed, antes: string | n
 export type MisPedidos = Awaited<ReturnType<typeof misPedidos>>;
 
 /* ── Citas y reservas (hoy: mesas; las citas de belleza, salud y autos llegan con sus fases) ── */
-export type EstMesa = "pend" | "alt" | "ok" | "in" | "done" | "nos" | "no" | "exp" | "cx";
+export type EstMesa = "pend" | "alt" | "ok" | "in" | "taller" | "espera" | "listo" | "done" | "nos" | "no" | "exp" | "sm" | "cx"; // sm (22 dic): una cita que se cerró sin que nadie la marcara · 21 dic (Auto D-3, cambio 23): taller · espera · listo = el carro en el taller
 export type MiReserva = { num: string; biz: string; bname: string; foto: string | null; st: EstMesa; at: string; tz: string; dia: number; p: number; area: string; rev: boolean; up: boolean;
   cita: boolean; svc: { es: string; en: string } | null; con: string | null; fiesta: boolean; viaje: boolean; noche: boolean; privado: boolean }; // noche (4nc): N-… · cita (Belleza): el servicio y con quién · fiesta (4v): F-… · viaje (4y): V-…
-const EST_MESA = `case when o.status = 'pending' then 'pend' when o.status = 'change_proposed' then 'alt' when o.status = 'confirmed' then (case when o.status_detail in ('seated', 'live') then 'in' else 'ok' end)
-  when o.status = 'done' then (case when o.status_detail = 'noshow' then 'nos' else 'done' end) when o.status = 'declined' then 'no' when o.status = 'expired' then 'exp' else 'cx' end`;
-const UP_MESA = `(o.status in ('pending', 'change_proposed', 'confirmed') and (o.scheduled_at at time zone c.timezone)::date >= (now() at time zone c.timezone)::date)`;
+const EST_MESA = `case when o.status = 'pending' then 'pend' when o.status = 'change_proposed' then 'alt' when o.status = 'confirmed' then (case when o.status_detail in ('seated', 'live') then 'in' when o.kind = 'appointment' and o.status_detail in ('in', 'work') then 'taller' when o.kind = 'appointment' and o.status_detail in ('est', 'xtra') then 'espera' when o.kind = 'appointment' and o.status_detail = 'ready' then 'listo' else 'ok' end)
+  when o.status = 'done' then (case when o.status_detail = 'noshow' then 'nos' else 'done' end) when o.status = 'declined' then 'no' when o.status = 'expired' and o.status_detail = 'sinmarcar' then 'sm' when o.status = 'expired' then 'exp' else 'cx' end`;
+/* 21 dic (Auto D-3, cambio 23) · Un carro que duerme en el taller (cita de ayer, hoy en trabajo) sigue en «próximas» mientras esté en el taller, no cae a «pasadas». */
+const UP_MESA = `(o.status in ('pending', 'change_proposed', 'confirmed') and ((o.scheduled_at at time zone c.timezone)::date >= (now() at time zone c.timezone)::date
+  or (o.kind = 'appointment' and o.status = 'change_proposed') -- espera su respuesta a otra hora, aunque el día pedido ya pasó
+  or (o.kind = 'appointment' and o.status = 'confirmed' and o.status_detail in ('in', 'est', 'work', 'xtra', 'ready'))))`;
 export async function misReservas(userId: string, f: "up" | "past", antes: string | null) {
   await Promise.all([vencerMesas({ userId }), vencerCitas({ userId }), import("./fiestas-reservas").then((F) => F.barrerFiestas({ userId })), import("./viajes").then((V) => V.barrerViajes({ userId })), import("./noche-reservas").then((N) => N.vencerNoche({ userId })), import("./inscripciones").then((I) => I.vencerInsc({ userId })), import("./visitas-inm").then((V) => V.barrerVisitas({ userId })), import("./evento-privado").then((E) => E.vencerEvp({ userId }))]);
   const cur = antes && /^\d{1,18}$/.test(antes) ? antes : null;
@@ -79,12 +84,13 @@ export type Agenda = { kind: "ped" | "mesa" | "iv" | "bol" | "rsvp" | "evp"; at:
 export async function resumen(userId: string) {
   await Promise.all([vencer({ userId }), vencerMesas({ userId })]);
   const q = db();
-  const [ag, pend, mes, cnt] = await Promise.all([
+  const [ag, pend, mes, cnt, taller] = await Promise.all([
     // Tu semana: pedidos en curso, reservaciones de los próximos 7 días y entrevistas.
     q.query<Agenda>(
-      `(select 'ped' as kind, ${ISO("o.sent_at")} as at, c.timezone as tz, 0 as dia, b.name as t, null::text as ten, o.business_id as biz, ${EST_PED} as st, case when o.kind = 'market_order' then '/mercado/' else '/pedido/' end || o.number as href, 0 as extra
-          from operations o join businesses b on b.id = o.business_id join cities c on c.id = o.city_id
-         where o.user_id = $1 and o.kind in ('order', 'market_order') and o.status in ('pending', 'confirmed') and coalesce(o.stage, '') not in ('delivered', 'picked_up') order by o.id desc limit 3)
+      `(select 'ped' as kind, case when e.fecha is null then ${ISO("o.sent_at")} else ${ISO("o.scheduled_at")} end as at, c.timezone as tz, coalesce(e.fecha - (now() at time zone c.timezone)::date, 0)::int as dia, b.name as t, null::text as ten, o.business_id as biz, ${EST_PED} as st, case o.kind when 'market_order' then '/mercado/' when 'hold' then '/apartado/' else '/pedido/' end || o.number as href, 0 as extra
+          from operations o join businesses b on b.id = o.business_id join cities c on c.id = o.city_id left join operation_encargos e on e.operation_id = o.id
+         where o.user_id = $1 and (o.kind in ('order', 'market_order') or o.kind = 'hold' and e.fecha is not null) and o.status in ('pending', 'confirmed') and coalesce(o.stage, '') not in ('delivered', 'picked_up')
+           and (e.fecha is null or e.fecha < (now() at time zone c.timezone)::date + 8) order by o.id desc limit 3)
        union all
        (select 'mesa', ${ISO("o.scheduled_at")}, c.timezone, ((o.scheduled_at at time zone c.timezone)::date - (now() at time zone c.timezone)::date)::int, b.name, null, o.business_id, ${EST_MESA},
                '/reserva/' || o.number, o.party_size
@@ -148,9 +154,15 @@ export async function resumen(userId: string) {
               (select count(*)::int from operations o join cities c on c.id = o.city_id where o.user_id = $1 and o.kind = 'table' and ${UP_MESA}) as proximas,
               (select count(*)::int from job_applications where user_id = $1 and status in ('sent', 'seen', 'contact', 'interview')) as solicitudes,
               (select photo_url from users where id = $1) as foto, (select email::text from users where id = $1) as email`, [userId]),
+    // 21 dic (Auto D-3, cambio 23) · «Tu carro en el taller»: las citas de Auto que están en el taller (y la hora «Listo aprox.» si el taller la puso).
+    q.query<{ num: string; biz: string; t: string; st: string; eta: string | null; tz: string; dia: number }>(
+      `select o.number as num, o.business_id as biz, b.name as t, o.status_detail as st, ${ISO("o.ready_at")} as eta, c.timezone as tz,
+              ((o.ready_at at time zone c.timezone)::date - (now() at time zone c.timezone)::date)::int as dia
+         from operations o join businesses b on b.id = o.business_id join cities c on c.id = o.city_id
+        where o.user_id = $1 and o.kind = 'appointment' and o.status = 'confirmed' and o.status_detail in ('in', 'est', 'work', 'xtra', 'ready') and o.details->>'rubro' = 'auto' order by o.id desc limit 3`, [userId]),
   ]);
   const agenda = ag.rows.sort((a, b) => (a.kind === "ped" ? -1 : 0) - (b.kind === "ped" ? -1 : 0) || a.at.localeCompare(b.at));
-  return { agenda, pend: pend.rows, mes: mes.rows[0]!, cnt: cnt.rows[0]! };
+  return { agenda, pend: pend.rows, mes: mes.rows[0]!, cnt: cnt.rows[0]!, taller: taller.rows };
 }
 export type Resumen = Awaited<ReturnType<typeof resumen>>;
 export type { Bi };
@@ -177,7 +189,7 @@ export async function misGuardados(userId: string) {
     db().query<{ id: string; biz: string; bname: string; title: string; kind: string; foto: string | null }>(
       `select p.id::text, p.business_id as biz, b.name as bname, p.title, p.kind, ${FOTO} as foto
          from post_saves s join business_posts p on p.id = s.post_id join businesses b on b.id = p.business_id
-        where s.user_id = $1 and post_en_vivo(p) order by s.created_at desc limit 100`, [userId]),
+        where s.user_id = $1 and post_en_vivo(p) and ${NOVEDAD_CONTROL_OK("p")} order by s.created_at desc limit 100`, [userId]),
     misPlatosGuardados(userId),
     // 11 dic (QA1) · Las publicaciones de la Comunidad que guardaste («Guardada en Mi cuenta.» tiene que llevar a algún lado): solo las que siguen visibles y
     // de personas que no bloqueaste ni te bloquearon, con las mismas reglas del muro (sinBloqueos).
@@ -223,7 +235,7 @@ export type MisSolicitudes = Awaited<ReturnType<typeof misSolicitudes>>;
 
 /* Mi cuenta › Citas y reservas (4g-3): tus planes, rentas y apartados, y tus inscripciones (4ee) (abiertos en «Próximas», cerrados en «Pasadas»).
    Cada uno abre su página; los barridos corren al abrirla. */
-export type MiOtro = { kind: "plan" | "rental" | "hold" | "enrollment" | "visit"; num: string; biz: string; bname: string; foto: string | null; st: string; abierto: boolean; svc: { es: string; en: string } | null; tot: number; at: string };
+export type MiOtro = { kind: "plan" | "rental" | "hold" | "enrollment" | "visit"; num: string; biz: string; bname: string; foto: string | null; st: string; abierto: boolean; svc: { es: string; en: string } | null; tot: number; at: string; para: string | null };
 export async function misPlanesRentas(userId: string): Promise<MiOtro[]> {
   return (await db().query<MiOtro>(
     `select o.kind, o.number as num, o.business_id as biz, b.name as bname, ${FOTO} as foto,
@@ -233,7 +245,7 @@ export async function misPlanesRentas(userId: string): Promise<MiOtro[]> {
             case o.kind when 'rental' then exists (select 1 from rentals r where r.operation_id = o.id and r.status in ('held', 'out'))
                         when 'plan' then exists (select 1 from plan_subscriptions s where s.operation_id = o.id and s.status <> 'cancelled')
                         else o.status in ('pending', 'change_proposed', 'confirmed') end as abierto,
-            coalesce(o.details->'svc', o.details->'art', o.details->'item') as svc, o.total_cents as tot, ${ISO("o.sent_at")} as at
+            coalesce(o.details->'svc', o.details->'art', o.details->'item') as svc, o.total_cents as tot, ${ISO("o.sent_at")} as at, (select e.fecha::text from operation_encargos e where e.operation_id = o.id) as para
        from operations o join businesses b on b.id = o.business_id where o.user_id = $1 and o.kind in ('plan', 'rental', 'hold', 'enrollment', 'visit') order by o.id desc limit 30`, [userId])).rows;
 }
 

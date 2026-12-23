@@ -10,7 +10,8 @@ import { cambiarPaso, guardarSeguimiento, type Paso } from "@/lib/pedidos";
 import { responderAyuda } from "@/lib/ayuda";
 import type { Res } from "./acciones";
 import { centavosEnteros, MONTO_MAL, motivoDinero, MOTIVO_DEVOLUCION_MAX, usd } from "@/lib/dinero-comun";
-import type { DevCuenta, SoltadaVista } from "@/lib/devolucion-cancelar";
+import type { DevCancelar, DevCuenta, SoltadaVista } from "@/lib/devolucion-cancelar";
+import type { PruebaNadie } from "@/lib/encargo-no-entregado-comun";
 
 /* Pedidos desde el panel (Panel v2 · Hoy, Clientes y Lo que vendes › Pedidos en línea). Responder y mover un pedido
    pide acceso a «Hoy y pedidos» (ord); los ajustes de Pedidos en línea, a «Lo que vendes» (cat). Cada paso queda en la
@@ -33,7 +34,7 @@ async function auditar(c: PoolClient, a: Acceso, action: string, before: unknown
 }
 
 /* Aceptar · Rechazar · Listo para recoger · Entregado. */
-export async function pedidoPaso(id: string, numero: string, paso: Paso): Promise<Res & { soltada?: SoltadaVista }> {
+export async function pedidoPaso(id: string, numero: string, paso: Paso): Promise<Res & { soltada?: SoltadaVista; cobro?: "cobrado" | "pendiente" | "efectivo" }> {
   const a = await entrar(id, "ord");
   if (!a) return SIN_ACCESO;
   if (!PASOS.has(paso)) return no("Esa acción no existe.", "That action does not exist.");
@@ -47,6 +48,8 @@ export async function pedidoPaso(id: string, numero: string, paso: Paso): Promis
   if (paso in AV) await avisarPedido(String(numero), AV[paso as keyof typeof AV]);
   // 9v (sexta tanda) · retenida: la pasarela no soltó todavía la retención de «Rechazar» (cobros › soltarRetencion): el panel no dice «se liberó».
   // 26 nov (LAUNCH (2)) · soltada: también la que Stripe ya había cobrado (devolucion-cancelar › vistaSoltada); el panel la dice con notaAlSoltar.
+  // P-2 · cobro: solo al aceptar un encargo (cobrado, pendiente porque el banco no contestó, o en efectivo al recoger).
+  if (r.cobro) return { ok: true, cobro: r.cobro };
   const r2 = (r.soltada ? { ok: true, soltada: r.soltada } : { ok: true }) satisfies Res & { soltada?: SoltadaVista };
   return r2;
 }
@@ -62,6 +65,28 @@ export async function pedidoCancelar(id: string, numero: string, motivo: string,
   const r = await (await import("@/lib/pedido-cancelar")).cancelarAceptadoNegocio({ negocio: a.negocio.id, numero: String(numero ?? ""), userId: a.yo.id, motivo, texto, puedeDrive: dueno });
   if (!r.ok) return { ok: false, mensaje: r.msg, ...(r.soporte ? { soporte: true } : {}) };
   return { ok: true, devolucion: r.devolucion };
+}
+
+/* P-2b · «No se pudo entregar»: cierra un encargo con entrega que ya salió (lib/encargo-no-entregado.ts decide si se puede y cuánto vuelve). Mueve dinero: el
+   mismo permiso que cancelar un pedido aceptado. visto: el monto que se confirmó en la pantalla. */
+export async function encargoNoEntregado(id: string, numero: string, motivo: string, visto: number): Promise<Res & { devolucion?: DevCancelar; cambio?: number }> {
+  const a = await entrar(id, "ord");
+  if (!a) return SIN_ACCESO;
+  if (a.kind !== "owner" && !a.partes.includes("all") && !a.partes.includes("pay")) return no("Cerrar un encargo que no se entregó devuelve dinero: lo hace el dueño o quien tiene «Cobros».", "Closing an undelivered special order refunds money: the owner or someone with “Payouts” does it.");
+  const r = await (await import("@/lib/encargo-no-entregado")).noEntregado({ negocio: a.negocio.id, numero: String(numero ?? ""), userId: a.yo.id, motivo, visto });
+  return r.ok ? { ok: true, devolucion: r.devolucion } : { ok: false, mensaje: r.msg, ...(r.cambio != null ? { cambio: r.cambio } : {}) };
+}
+
+/* A-1 · Lo mismo en un pedido de comida normal: «No pudimos llevarlo» (vuelve todo) o «Nadie lo recibió» (con las tres pruebas del repartidor; faltan dice
+   cuáles no están). dinero: la frase de lo que pasó, ya escrita por el servidor. */
+export type ResNoEntregadoPanel = Res & { devolucion?: DevCancelar; dinero?: { es: string; en: string }; cambio?: number; faltan?: PruebaNadie[] };
+export async function pedidoNoEntregado(id: string, numero: string, motivo: string, visto: number): Promise<ResNoEntregadoPanel> {
+  const a = await entrar(id, "ord");
+  if (!a) return SIN_ACCESO;
+  if (a.kind !== "owner" && !a.partes.includes("all") && !a.partes.includes("pay")) return no("Cerrar un pedido que no se entregó mueve dinero: lo hace el dueño o quien tiene «Cobros».", "Closing an undelivered order moves money: the owner or someone with “Payouts” does it.");
+  if (!/^\d{1,12}$/.test(String(numero ?? ""))) return no("Ese pedido no existe.", "That order does not exist.");
+  const r = await (await import("@/lib/encargo-no-entregado")).noEntregado({ negocio: a.negocio.id, numero: String(numero), userId: a.yo.id, motivo, visto });
+  return r.ok ? { ok: true, devolucion: r.devolucion, dinero: r.dinero } : { ok: false, mensaje: r.msg, ...(r.cambio != null ? { cambio: r.cambio } : {}), ...(r.faltan ? { faltan: r.faltan } : {}) };
 }
 
 /* 9n-2 · «Pedir reseña» (L248) en un pedido entregado: el cliente recibe «¿Cómo estuvo?» (campana y, si no abre la app, SMS). Una vez por pedido. */
@@ -190,9 +215,11 @@ export async function pedidoDevolver(id: string, numero: string, centavos: numbe
   if (!mo.ok) return no(mo.msg.es, mo.msg.en);
   const m = mo.m, cents = centavosEnteros(centavos);
   if (cents === null) return no(MONTO_MAL.es, MONTO_MAL.en);
-  const p = (await qAcceso<{ id: string }>({ negocio: a.negocio.id },
-    `select p.id::text from payments p join operations o on o.id = p.operation_id where o.business_id = $1 and o.number = $2 and o.kind = 'order' and p.kind = 'full'`, [a.negocio.id, String(numero)])).rows[0];
+  const p = (await qAcceso<{ id: string; vivo: boolean; queda: number }>({ negocio: a.negocio.id },
+    `select p.id::text, encargo_vivo(o.id) as vivo, (p.amount_cents - p.refunded_cents)::int as queda from payments p join operations o on o.id = p.operation_id where o.business_id = $1 and o.number = $2 and o.kind = 'order' and p.kind = 'full'`, [a.negocio.id, String(numero)])).rows[0];
   if (!p) return no("Este pedido no se pagó con tarjeta.", "This order was not paid by card.");
+  // P-2 · Devolver todo un encargo que sigue en pie es cancelarlo: por ahí se devuelve completo, se avisa con su fecha y se libera su lugar.
+  if (p.vivo && cents >= p.queda) return no("Este encargo sigue en pie. Para devolver todo, cancélalo.", "This special order is still on. To refund everything, cancel it.");
   const { devolverPago } = await import("@/lib/cobros");
   // La devolución va a Stripe; lo devuelto y esta auditoría entran juntos en la transacción que lo anota.
   const r = await devolverPago({ paymentId: p.id, centavos: cents, por: "business", actorId: a.yo.id, motivo: m, idem: `neg-${clave}` },

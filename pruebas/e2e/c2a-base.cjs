@@ -118,9 +118,9 @@ const parte = (m) => console.log(`\n${m}`);
     const ix = await v1(`select x.indisunique as u, x.indisvalid as v from pg_index x join pg_class c on c.oid = x.indexrelid where c.relname = 'service_requests_clave_uidx'`);
     ok(ix && ix.u && ix.v, 'el índice existe, es único y está válido');
 
-    // La cola del equipo (cotizaciones y piezas, por cursor created_at, id) tiene su índice parcial.
+    // La cola del equipo (cotizaciones, piezas y traslados —MODOS_AUTO, 0500—, por cursor created_at, id) tiene su índice parcial.
     const cola = await v1(`select indexdef as d from pg_indexes where tablename = 'service_requests' and indexname = 'service_requests_cola_cot_idx'`);
-    ok(cola && /\(created_at DESC, id DESC\)/.test(cola.d) && /mode = ANY \(ARRAY\['pq'::text, 'pz'::text\]\)/.test(cola.d), `la cola del equipo tiene su índice (${cola?.d ?? 'no está'})`);
+    ok(cola && /\(created_at DESC, id DESC\)/.test(cola.d) && /mode = ANY \(ARRAY\['pq'::text, 'pz'::text, 'tr'::text\]\)/.test(cola.d), `la cola del equipo tiene su índice (${cola?.d ?? 'no está'})`);
 
     parte('4. Configuración: topes en la base y su texto');
     const llaves = (await C.query(`select key, min::int, max::int, def::int, label ? 'es' and label ? 'en' and help ? 'es' and help ? 'en' as bi from config_keys

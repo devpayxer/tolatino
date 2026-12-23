@@ -3,6 +3,7 @@ import type { PoolClient } from "pg";
 import { puntoFinal, PIN_MAX_M } from "./direcciones";
 import { ZONA_GRADOS } from "./punto";
 import { soloLectura } from "./vista-equipo";
+import { CON_PRECIO_CATALOGO, CONTROL_OK } from "./visible-publico";
 
 /* Servicios de Auto a domicilio y urgencias en carretera (mandato C, migración 0488): el lugar donde está el carro. ÚNICA puerta que lee
    operations.address_text / address_ref / address_geom y sus hermanas de service_requests (además de quien escribe la cita o la solicitud).
@@ -15,7 +16,10 @@ type Q = { query: PoolClient["query"] };
 type Bi = { es: string; en: string };
 
 export type EntradaLugar = ({ dir: string } | { street: string; zip: string; pin?: { lat: number; lng: number } | null }) & { ref?: string | null };
-export type Lugar = { texto: string; ref: string | null; lat: number; lng: number; ciudad: string | null };
+export type Lugar = { texto: string; ref: string | null; lat: number; lng: number; ciudad: string | null;
+  /* C-2b · Traslado (modo «tr»): el destino (tow_dest y dest_geom). Solo lo llevan lugarMio (la persona dueña) y usarPre (la cita que nace del traslado). */
+  dest?: LugarDestino | null };
+export type LugarDestino = { texto: string; lat: number; lng: number };
 /* Las direcciones guardadas que la pantalla ofrece para «dónde está tu carro»: sin el punto (el punto no sale del servidor; lugarDe lo lee al enviar). */
 export type DirGuardada = { id: string; label: "casa" | "trabajo" | "otra"; street: string; apt: string | null; zip: string; conPunto: boolean; enZona?: boolean };
 export type ResLugar = { ok: true; lugar: Lugar } | { ok: false; msg: Bi };
@@ -50,8 +54,11 @@ export function entradaLugar(v: unknown): EntradaLugar | null {
 }
 
 /* El lugar del carro que manda el cliente: una dirección guardada SUYA (con punto) o una nueva (calle, código postal y, si movió el pin, el pin),
-   resuelta en el servidor. Si llega el negocio, el punto tiene que quedar dentro de su zona (estricto: sin punto del negocio, no atiende ahí). */
-export async function lugarDe(c: Q, userId: string, entrada: EntradaLugar, negocio?: string): Promise<ResLugar> {
+   resuelta en el servidor. Si llega el negocio, el punto tiene que quedar dentro de su zona (estricto: sin punto del negocio, no atiende ahí).
+   C-2b · zipCentro (solo el DESTINO de un traslado, que se llama sin negocio): nuestra base de calles es de Pensilvania y la de códigos postales del país
+   (decisión del 21 dic, cambio 14). Si la calle nueva no se ubica pero su código postal existe (geo_zips), vale el centro del código postal: el texto
+   se guarda tal cual y solo las millas salen de ese centro. Un código postal que no existe se rechaza igual. El ORIGEN sigue la regla estricta. */
+export async function lugarDe(c: Q, userId: string, entrada: EntradaLugar, negocio?: string, o?: { zipCentro?: boolean }): Promise<ResLugar> {
   const ref = limpio(entrada?.ref, MAX_REF) || null;
   let texto: string, lat: number, lng: number, ciudad: string | null;
   if (entrada && "dir" in entrada) {
@@ -71,8 +78,13 @@ export async function lugarDe(c: Q, userId: string, entrada: EntradaLugar, negoc
     if (p && !enRango(p.lat, p.lng)) return { ok: false, msg: SIN_LUGAR };
     const u = await puntoFinal(c, street, zip, p);
     if (u.error) return { ok: false, msg: { es: `El pin quedó muy lejos de esa dirección. Ponlo donde está tu carro (hasta ${PIN_MAX_M} m de la dirección).`, en: `The pin is too far from that address. Put it where your car is (within ${PIN_MAX_M} m of the address).` } };
-    if (u.lat == null || u.lng == null) return { ok: false, msg: NO_EXISTE };
-    texto = limpio(`${street}, ${zip}`, MAX_TEXTO); lat = u.lat; lng = u.lng;
+    let ulat = u.lat, ulng = u.lng;
+    if ((ulat == null || ulng == null) && o?.zipCentro && negocio === undefined) {
+      const z = (await c.query<{ lat: number; lng: number }>(`select st_y(geom) as lat, st_x(geom) as lng from geo_zips where zip = $1`, [zip])).rows[0];
+      if (z) { ulat = Number(z.lat); ulng = Number(z.lng); }
+    }
+    if (ulat == null || ulng == null) return { ok: false, msg: NO_EXISTE };
+    texto = limpio(`${street}, ${zip}`, MAX_TEXTO); lat = ulat; lng = ulng;
     ciudad = (await c.query<{ id: string }>(`select id from cities where $1 = any(zips) limit 1`, [zip])).rows[0]?.id ?? null;
   }
   if (!enRango(lat, lng)) return { ok: false, msg: SIN_LUGAR };
@@ -81,7 +93,7 @@ export async function lugarDe(c: Q, userId: string, entrada: EntradaLugar, negoc
 }
 
 /* LA regla de la zona del negocio (estricta: sin punto del negocio, no atiende ahí). La usan lugarDe al enviar y zonaLugar al elegir: una sola regla. */
-async function zonaNegocio(c: Q, negocio: string, lat: number, lng: number): Promise<{ ok: true } | { ok: false; msg: Bi; fuera?: false }> {
+export async function zonaNegocio(c: Q, negocio: string, lat: number, lng: number): Promise<{ ok: true } | { ok: false; msg: Bi; fuera?: false }> {
   // Sin «fuera: false» = el negocio existe y el punto queda fuera de su zona.
     const b = (await c.query<{ name: string; dentro: boolean }>(
       `select b.name, (b.geo is not null and st_dwithin(st_setsrid(st_point($2::float8, $3::float8), 4326)::geography, b.geo_publico, coalesce(b.service_radius_mi, ${RADIO_DEF_MI}) * ${MILLA_M})) as dentro
@@ -101,7 +113,7 @@ export async function zonaLugar(c: Q, userId: string, entrada: EntradaLugar | nu
   // (la misma respuesta que si no existiera). El envío ya lo exige por su lado (el servicio vivo de ese negocio).
   const publico = (await c.query(
     `select 1 from businesses b where b.id = $1 and b.status = 'active' and b.category_id in ('NEG-AUTO', 'NEG-HOGAR')
-        and exists (select 1 from items i where i.business_id = b.id and i.module = 'svc' and i.removed_at is null and i.sell and i.status = 'live')`, [negocio])).rowCount;
+        and exists (select 1 from items i where i.business_id = b.id and i.module = 'svc' and i.removed_at is null and i.sell and i.status = 'live' and ${CONTROL_OK("i")} and ${CON_PRECIO_CATALOGO("i")})`, [negocio])).rowCount;
   if (!publico) return { ok: false, msg: NO_NEGOCIO, fuera: false };
   const l = await lugarDe(c, userId, entrada);
   if (!l.ok) return { ok: false, msg: l.msg, fuera: false };
@@ -125,11 +137,23 @@ export async function dirsCarro(c: Q, userId: string, negocio: string, dirs: { i
    de esa cita mientras está confirmada (o en curso), o el de la cita confirmada que nació de esa urgencia o de ese pre-estimado, y no es la vista de
    solo lectura del equipo. Cuando la cita termina o se cancela, lo exacto deja de salir. Si no: la zona aproximada y las millas.
    Un negocio que no es de esa cita ni recibió esa solicitud no ve nada (null). La condición vive en la consulta: lo exacto no sale de la base
-   si no toca. */
+   si no toca.
+   C-2b · Traslado (modo «tr», cambio 2 de la revisión): el destino también tiene su zona aproximada (destZona) y las millas del recorrido origen →
+   destino en línea recta (ruta), medidas entre las dos zonas (entre los dos puntos solo con lo exacto). La zona del origen de un traslado la ve el
+   candidato mientras su aviso sigue vivo (solicitud 'sent' o 'answered' y su destino 'sent', 'rng' o 'see') o el elegido (accepted_business_id o su
+   destino 'used'); destZona y ruta, solo el candidato vivo o con la cita (pendiente o confirmada). Al terminar su cita, el elegido conserva solo la zona
+   del origen y nada del destino. Un destino 'closed' o una solicitud 'used' o 'cancelled' no devuelve zona. */
 export type LugarVista =
-  | { exacto: true; texto: string; ref: string | null; dest: string | null; lat: number; lng: number; millas: number | null }
-  | { exacto: false; zona: { lat: number; lng: number }; millas: number | null };
-type FilaVista = { ok: boolean; texto: string | null; ref: string | null; dest: string | null; lat: number | null; lng: number | null; zona_lat: number | null; zona_lng: number | null; millas: string | null };
+  | { exacto: true; texto: string; ref: string | null; dest: string | null; lat: number; lng: number; millas: number | null; destPt: { lat: number; lng: number } | null; ruta: number | null }
+  | { exacto: false; zona: { lat: number; lng: number }; millas: number | null; destZona: { lat: number; lng: number } | null; ruta: number | null };
+type FilaVista = { ok: boolean; texto: string | null; ref: string | null; dest: string | null; lat: number | null; lng: number | null; zona_lat: number | null; zona_lng: number | null; millas: string | null;
+  dlat: number | null; dlng: number | null; dzona_lat: number | null; dzona_lng: number | null; ruta: string | null };
+/* La zona aproximada del destino (el mismo redondeo) y su centro, para destZona y la ruta. Solo con «vd» (ver el destino). */
+const ZONA_D = `case when x.vd and x.dest_geom is not null then round(st_y(x.dest_geom::geometry) / ${ZONA_GRADOS}) * ${ZONA_GRADOS} end as dzona_lat,
+   case when x.vd and x.dest_geom is not null then round(st_x(x.dest_geom::geometry) / ${ZONA_GRADOS}) * ${ZONA_GRADOS} end as dzona_lng`;
+const ZONA_D_GEO = `st_setsrid(st_makepoint(round(st_x(x.dest_geom::geometry) / ${ZONA_GRADOS}) * ${ZONA_GRADOS}, round(st_y(x.dest_geom::geometry) / ${ZONA_GRADOS}) * ${ZONA_GRADOS}), 4326)::geography`;
+const DEST_X = `case when x.ok then st_y(x.dest_geom::geometry) end as dlat, case when x.ok then st_x(x.dest_geom::geometry) end as dlng, ${ZONA_D},
+   case when x.vd and x.dest_geom is not null then round((st_distance(case when x.ok then x.address_geom else ${ZONA_X_GEO} end, case when x.ok then x.dest_geom else ${ZONA_D_GEO} end) / ${MILLA_M})::numeric, 1) end as ruta`;
 
 export async function lugarCita(c: Q, q: { negocio: string; opId: string | number } | { negocio: string; solicitudId: string | number }): Promise<LugarVista | null> {
   const puede = !soloLectura();
@@ -137,42 +161,92 @@ export async function lugarCita(c: Q, q: { negocio: string; opId: string | numbe
   if ("opId" in q) {
     if (!ID.test(String(q.opId))) return null;
     f = (await c.query<FilaVista>(
-      `with x as (select o.address_text, o.address_ref, o.address_geom, o.tow_dest, b.geo as bgeo, ($3::boolean and o.status = 'confirmed') as ok
+      `with x as (select o.address_text, o.address_ref, o.address_geom, o.tow_dest, o.dest_geom, b.geo as bgeo, ($3::boolean and o.status = 'confirmed') as ok,
+                         o.status in ('pending', 'confirmed') as vd
                     from operations o join businesses b on b.id = o.business_id
                    where o.id = $1::bigint and o.business_id = $2 and o.address_geom is not null)
        select x.ok, case when x.ok then x.address_text end as texto, case when x.ok then x.address_ref end as ref, case when x.ok then x.tow_dest end as dest,
               case when x.ok then st_y(x.address_geom::geometry) end as lat, case when x.ok then st_x(x.address_geom::geometry) end as lng,
-              ${ZONA_X}, round((st_distance(case when x.ok then x.address_geom else ${ZONA_X_GEO} end, x.bgeo) / ${MILLA_M})::numeric, 1) as millas from x`,
+              ${ZONA_X}, round((st_distance(case when x.ok then x.address_geom else ${ZONA_X_GEO} end, x.bgeo) / ${MILLA_M})::numeric, 1) as millas, ${DEST_X} from x`,
       [String(q.opId), q.negocio, puede])).rows[0];
   } else {
     if (!ID.test(String(q.solicitudId))) return null;
     f = (await c.query<FilaVista>(
-      `with x as (select sr.address_text, sr.address_ref, sr.address_geom, sr.tow_dest, b.geo as bgeo,
-                         ($3::boolean and exists (select 1 from operations o where o.id = sr.operation_id and o.business_id = $2 and o.status = 'confirmed')) as ok
+      `with x as (select sr.address_text, sr.address_ref, sr.address_geom, sr.tow_dest, sr.dest_geom, b.geo as bgeo,
+                         ($3::boolean and exists (select 1 from operations o where o.id = sr.operation_id and o.business_id = $2 and o.status = 'confirmed')) as ok,
+                         (sr.status in ('sent', 'answered') and t.status in ('sent', 'rng', 'see')) or exists (select 1 from operations o where o.id = sr.operation_id and o.business_id = $2 and o.status in ('pending', 'confirmed')) as vd
                     from service_requests sr join businesses b on b.id = $2
+                    left join lateral (select t.status from request_targets t where t.request_id = sr.id and t.business_id = $2 order by t.id limit 1) t on true
                    where sr.id = $1::bigint and sr.address_geom is not null
-                     and (sr.accepted_business_id = $2 or exists (select 1 from request_targets t where t.request_id = sr.id and t.business_id = $2)))
+                     and (sr.accepted_business_id = $2 or t.status is not null)
+                     and (sr.mode <> 'tr' or sr.accepted_business_id = $2 or t.status = 'used' or (sr.status in ('sent', 'answered') and t.status in ('sent', 'rng', 'see'))))
        select x.ok, case when x.ok then x.address_text end as texto, case when x.ok then x.address_ref end as ref, case when x.ok then x.tow_dest end as dest,
               case when x.ok then st_y(x.address_geom::geometry) end as lat, case when x.ok then st_x(x.address_geom::geometry) end as lng,
-              ${ZONA_X}, round((st_distance(case when x.ok then x.address_geom else ${ZONA_X_GEO} end, x.bgeo) / ${MILLA_M})::numeric, 1) as millas from x`,
+              ${ZONA_X}, round((st_distance(case when x.ok then x.address_geom else ${ZONA_X_GEO} end, x.bgeo) / ${MILLA_M})::numeric, 1) as millas, ${DEST_X} from x`,
       [String(q.solicitudId), q.negocio, puede])).rows[0];
   }
   if (!f) return null;
-  const millas = f.millas == null ? null : Number(f.millas);
-  if (f.ok && f.texto != null && f.lat != null && f.lng != null) return { exacto: true, texto: f.texto, ref: f.ref, dest: f.dest, lat: Number(f.lat), lng: Number(f.lng), millas };
+  const millas = f.millas == null ? null : Number(f.millas), ruta = f.ruta == null ? null : Number(f.ruta);
+  if (f.ok && f.texto != null && f.lat != null && f.lng != null)
+    return { exacto: true, texto: f.texto, ref: f.ref, dest: f.dest, lat: Number(f.lat), lng: Number(f.lng), millas, destPt: f.dlat != null && f.dlng != null ? { lat: Number(f.dlat), lng: Number(f.dlng) } : null, ruta };
   if (f.zona_lat == null || f.zona_lng == null) return null;
-  return { exacto: false, zona: { lat: Number(f.zona_lat), lng: Number(f.zona_lng) }, millas };
+  return { exacto: false, zona: { lat: Number(f.zona_lat), lng: Number(f.zona_lng) }, millas, destZona: f.dzona_lat != null && f.dzona_lng != null ? { lat: Number(f.dzona_lat), lng: Number(f.dzona_lng) } : null, ruta };
+}
+
+/* ── La dirección que la persona copió en su cita o en su solicitud (Hogar, la visita de un plan, la urgencia de Hogar, la fiesta en su casa y la recogida de
+   un viaje): details.casa, details.donde y details.pickup, y form.casa. La MISMA regla que lugarCita, decidida aquí: la dirección completa y cómo entrar
+   salen solo para el negocio de esa cita, mientras está confirmada, y nunca en la vista de solo lectura del equipo. Mientras espera respuesta: las millas
+   desde el centro de su zona aproximada (~500 m). Cuando termina, se cancela, vence o no llegó: nada (null). La condición vive en la consulta: lo exacto
+   no sale de la base si no toca. «ok» es la misma decisión para lo demás que va con la dirección (el destino de una mudanza, el destinatario de una caja).
+   El punto sale de su dirección guardada solo si sigue siendo la misma que se copió (cambiarla después no mueve las millas de una cita). */
+export type DirVista = { exacto: true; dir: string; millas: number | null; llave: boolean | null; entrada: string | null } | { exacto: false; millas: number | null };
+type FilaDir = { ok: boolean; dir: string | null; llave: boolean | null; entrada: string | null; millas: string | null };
+const TEXTO_DIR = `concat_ws(', ', a.street || coalesce(' ' || nullif(a.apt, ''), ''), a.zip)`;
+/* Las millas desde el centro de la zona aproximada de un punto (g) hasta el del negocio (bg). */
+const MILLAS_ZONA = (g: string, bg: string) => `round((st_distance(st_setsrid(st_makepoint(round(st_x(${g}::geometry) / ${ZONA_GRADOS}) * ${ZONA_GRADOS}, round(st_y(${g}::geometry) / ${ZONA_GRADOS}) * ${ZONA_GRADOS}), 4326)::geography, ${bg}) / ${MILLA_M})::numeric, 1)`;
+/* Para una lista de solicitudes de Hogar (r = service_requests), sin una consulta por fila: las millas de la zona de su casa hasta el negocio que la
+   mira (n: el número de su parámetro). Es el punto del propio negocio, en su panel. */
+export const millasCasa = (n: 1 | 2) => `(select ${MILLAS_ZONA("a.geo", "y.bgeo")}::float8 from user_homes h join user_addresses a on a.id = h.address_id cross join (select b.geo as bgeo from businesses b where b.id = $${n}) y
+   where h.id = r.home_id and h.user_id = r.user_id and ${TEXTO_DIR} = r.form#>>'{casa,dir}')`;
+
+export async function direccionCita(c: Q, q: { negocio: string; opId: string | number } | { negocio: string; solicitudId: string | number }): Promise<DirVista | null> {
+  const puede = !soloLectura(), id = String("opId" in q ? q.opId : q.solicitudId);
+  if (!ID.test(id)) return null;
+  const f = ("opId" in q
+    ? await c.query<FilaDir>(
+      `with o as (select o.user_id, o.details as d, ($3::boolean and o.status = 'confirmed') as ok, b.geo as bgeo,
+                         coalesce(o.details#>>'{casa,dir}', case when o.details#>>'{donde,k}' = 'casa' then o.details#>>'{donde,t}' end, o.details#>>'{pickup,t}') as dir
+                    from operations o join businesses b on b.id = o.business_id
+                   where o.id = $1::bigint and o.business_id = $2 and o.status in ('pending', 'change_proposed', 'confirmed')),
+            x as (select o.*, (select a.geo from user_addresses a where a.user_id = o.user_id and ${TEXTO_DIR} = o.dir
+                                  and (a.id in (uuid_o_nulo(o.d#>>'{donde,id}'), uuid_o_nulo(o.d#>>'{pickup,id}')) or a.id = (select h.address_id from user_homes h where h.id = uuid_o_nulo(o.d#>>'{casa,id}') and h.user_id = o.user_id)) limit 1) as g from o)
+       select x.ok, case when x.ok then x.dir end as dir, case when x.ok and x.d ? 'casa' then x.d->>'acceso' = 'llave' end as llave, case when x.ok and x.d->>'acceso' = 'llave' then x.d->>'accesoNota' end as entrada,
+              ${MILLAS_ZONA("x.g", "x.bgeo")} as millas from x where x.dir is not null`, [id, q.negocio, puede])
+    : await c.query<FilaDir>(
+      `with x as (select r.form#>>'{casa,dir}' as dir, ($3::boolean and o.id is not null and o.status = 'confirmed') as ok, ${millasCasa(2)} as millas
+                    from service_requests r left join operations o on o.id = r.operation_id and o.business_id = $2
+                   where r.id = $1::bigint and exists (select 1 from request_targets t where t.request_id = r.id and t.business_id = $2)
+                     and (r.operation_id is null or o.status in ('pending', 'change_proposed', 'confirmed')))
+       select x.ok, case when x.ok then x.dir end as dir, null::boolean as llave, null::text as entrada, x.millas from x where x.dir is not null`, [id, q.negocio, puede])).rows[0];
+  if (!f) return null;
+  const millas = f.millas == null ? null : Number(f.millas);
+  return f.ok && f.dir != null ? { exacto: true, dir: f.dir, millas, llave: f.llave, entrada: f.entrada } : { exacto: false, millas };
 }
 
 /* El cliente dueño siempre ve lo suyo, completo. */
 export async function lugarMio(c: Q, userId: string, q: { opId: string | number } | { solicitudId: string | number }): Promise<Lugar | null> {
   const id = String("opId" in q ? q.opId : q.solicitudId);
   if (!ID.test(id)) return null;
-  type F = { texto: string; ref: string | null; lat: number; lng: number; ciudad: string | null };
+  // C-2b · Con el destino de un traslado (tow_dest y dest_geom), también solo de la persona dueña.
+  type F = { texto: string; ref: string | null; lat: number; lng: number; ciudad: string | null; dt: string | null; dlat: number | null; dlng: number | null };
   const r = ("opId" in q
-    ? await c.query<F>(`select o.address_text as texto, o.address_ref as ref, st_y(o.address_geom::geometry) as lat, st_x(o.address_geom::geometry) as lng, o.city_id as ciudad
+    ? await c.query<F>(`select o.address_text as texto, o.address_ref as ref, st_y(o.address_geom::geometry) as lat, st_x(o.address_geom::geometry) as lng, o.city_id as ciudad,
+                               o.tow_dest as dt, st_y(o.dest_geom::geometry) as dlat, st_x(o.dest_geom::geometry) as dlng
                           from operations o where o.id = $1::bigint and o.user_id = $2::uuid and o.address_geom is not null`, [id, userId])
-    : await c.query<F>(`select s.address_text as texto, s.address_ref as ref, st_y(s.address_geom::geometry) as lat, st_x(s.address_geom::geometry) as lng, s.city_id as ciudad
+    : await c.query<F>(`select s.address_text as texto, s.address_ref as ref, st_y(s.address_geom::geometry) as lat, st_x(s.address_geom::geometry) as lng, s.city_id as ciudad,
+                               s.tow_dest as dt, st_y(s.dest_geom::geometry) as dlat, st_x(s.dest_geom::geometry) as dlng
                           from service_requests s where s.id = $1::bigint and s.user_id = $2::uuid and s.address_geom is not null`, [id, userId])).rows[0];
-  return r ? { texto: r.texto, ref: r.ref, lat: Number(r.lat), lng: Number(r.lng), ciudad: r.ciudad } : null;
+  if (!r) return null;
+  const dest = r.dt != null && r.dlat != null && r.dlng != null ? { texto: r.dt, lat: Number(r.dlat), lng: Number(r.dlng) } : null;
+  return { texto: r.texto, ref: r.ref, lat: Number(r.lat), lng: Number(r.lng), ciudad: r.ciudad, ...(dest ? { dest } : {}) };
 }

@@ -1,10 +1,12 @@
 import "server-only";
 import { db } from "./db";
+import { TIPO_SQL } from "./tipo-negocio";
+import { tipoDe } from "./tipo-negocio-comun";
 import { herramientaDeporte } from "./deporte";
 import { esLiga, esMembresia, type KindDep } from "./deporte-comun";
 import { herramientaNinos } from "./ninos";
 import { esCuidado, type KindNinos, type LicNinos } from "./ninos-comun";
-import { rubroInsc, type Bi, type KindInsc, type RubroInsc } from "./inscripciones-comun";
+import { KINDS_EDU, rubroInsc, type Bi, type KindInsc, type RubroInsc } from "./inscripciones-comun";
 import { CURSO_INSC, SERVICIO_VIVO } from "./visible-publico";
 
 /* La ficha de Educación, Niños y Deporte (4ed · fase4-edu-ninos-deporte.md §4ed · neg-edu-listing.js priceFor L60–65, metaOf L94–99,
@@ -12,7 +14,7 @@ import { CURSO_INSC, SERVICIO_VIVO } from "./visible-publico";
    y Tu herramienta; el servidor decide. NUNCA sale aquí: el enlace de una clase en línea (solo a inscritos confirmados, §6 #21), quién
    está inscrito ni dato alguno de un niño. Inscribirse en la app (4ee, booking) solo con un negocio Pro. */
 export type GrupoPub = { id: string; label: Bi; inicio: string; fin: string | null; libres: number; min: number | null; dows: number[] };
-export type CursoPub = { id: string; sec: string | null; name: Bi; desc: Bi; k: KindInsc; cents: number; mat: number; plan: number; g1: boolean; sem: number | null; horas: number | null;
+export type CursoPub = { id: string; sec: string | null; name: Bi; desc: Bi; k: KindInsc; cents: number; gratis: boolean; mat: number; plan: number; g1: boolean; sem: number | null; horas: number | null;
   cert: Bi | null; certBy: Bi | null; oficial: boolean; inc: Bi[]; no: Bi[]; team: boolean; porCancha: boolean; foto: string | null; grupos: GrupoPub[] };
 export type InscPublica = {
   negocio: { id: string; nombre: string; telefono: string | null; foto: string | null };
@@ -23,24 +25,21 @@ export type InscPublica = {
   dep: { memb: boolean; liga: boolean; contrato: number; salir: number; inscripcion: number; guarderia: boolean; hasta: string | null; sueltos: boolean } | null;
   booking: boolean; // inscribirse en la app (4ee): solo Pro
 };
-// Tipos de Educación (neg-edu-kind.js KS L10–16) que cambian la pregunta de arriba.
-const KS_EDU: [string, string][] = [["Tutoría de matemáticas", "tutor"], ["Tutoría de lectura y escritura", "tutor"], ["Ayuda con tareas", "tutor"], ["Oratoria", "coach"], ["Coaching personal y de carrera", "coach"],
-  ["Clases de música", "arte"], ["Clases de salsa y bachata", "arte"], ["Danza folclórica", "arte"], ["Clases de arte", "arte"], ["Clases de cocina", "arte"], ["Clases de costura", "arte"], ["Curso de fotografía", "arte"]];
 
 export async function inscPublica(negocio: string): Promise<InscPublica | null> {
-  const b = (await db().query<{ id: string; name: string; phone: string | null; foto: string | null; off: Record<string, unknown> | null; fv: string[]; cat: string; mods: string[]; subs: string[]; hoy: string;
+  const b = (await db().query<{ id: string; name: string; phone: string | null; foto: string | null; off: Record<string, unknown> | null; fv: string[]; cat: string; mods: string[]; subs: string[]; tipo: string | null; ov: string | null; hoy: string;
     p: boolean | null; l: boolean | null; h: boolean | null; esp: boolean | null; plan: string }>(
     `select b.id, b.name, b.phone, (select m.url from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible' order by m.sort limit 1) as foto,
             b.modules_off as off, b.filter_values as fv, b.category_id as cat, b.modules_on as mods, (now() at time zone ci.timezone)::date::text as hoy,
-            coalesce((select array_agg(sc.name->>'es') from subcategorias_vivas sc where sc.id = any(b.subcategory_ids)), '{}') as subs,
-            s.how_presencial as p, s.how_linea as l, s.how_hibrido as h, s.esp, coalesce((select st.plan from business_stats_cache st where st.business_id = b.id), 'free') as plan
+            ${TIPO_SQL()} as tipo, coalesce((select array_agg(sc.name->>'es') from subcategorias_vivas sc where sc.id = any(b.subcategory_ids)), '{}') as subs,
+            s.kind_override as ov, s.how_presencial as p, s.how_linea as l, s.how_hibrido as h, s.esp, coalesce((select st.plan from business_stats_cache st where st.business_id = b.id), 'free') as plan
        from businesses b join cities ci on ci.id = b.city_id left join insc_settings s on s.business_id = b.id where b.id = $1 and b.status = 'active'`, [negocio])).rows[0];
   const rubro = b ? rubroInsc(b.cat) : null;
   if (!b || !rubro) return null;
   const fv = b.fv ?? [];
   const S = await db().query<{ id: string; name: Bi }>(`select id::text, name from item_sections where business_id = $1 and module = 'svc' and removed_at is null order by sort, item_sections.id`, [negocio]);
   const I = (b.off ?? {}).svc ? [] : (await db().query<Omit<CursoPub, "grupos">>(
-    `select i.id::text, i.section_id::text as sec, i.name, coalesce(i.descr, '{"es":"","en":""}'::jsonb) as desc, i.svc_kind as k, i.price_cents as cents, coalesce(i.deposit_cents, 0) as mat,
+    `select i.id::text, i.section_id::text as sec, i.name, ('{"es":"","en":""}'::jsonb || coalesce(i.descr, '{}')) as desc, i.svc_kind as k, i.price_cents as cents, i.is_free as gratis, coalesce(i.deposit_cents, 0) as mat,
             coalesce((i.svc_attrs->>'plan_n')::int, 0) as plan, coalesce((i.svc_attrs->>'g1')::boolean, false) as g1, (i.svc_attrs->>'sem')::int as sem, (i.svc_attrs->>'horas')::int as horas,
             i.svc_attrs->'cert' as cert, i.svc_attrs->'certBy' as "certBy", coalesce((i.svc_attrs->>'oficial')::boolean, false) as oficial,
             coalesce(i.svc_attrs->'inc', '[]'::jsonb) as inc, coalesce(i.svc_attrs->'no', '[]'::jsonb) as no, coalesce((i.svc_attrs->>'team')::boolean, false) as team,
@@ -54,7 +53,7 @@ export async function inscPublica(negocio: string): Promise<InscPublica | null> 
   const cursos: CursoPub[] = I.map((x) => ({ ...x, grupos: G.filter((g) => g.item === x.id).map(({ item: _i, ...g }) => g) }));
   const usados = new Set(cursos.map((x) => x.sec));
   let tipo = "", ninos: InscPublica["ninos"] = null, dep: InscPublica["dep"] = null;
-  if (rubro === "edu") tipo = KS_EDU.find((k) => b.subs.includes(k[0]))?.[1] ?? "curso";
+  if (rubro === "edu") tipo = tipoDe(KINDS_EDU, b.tipo, b.ov, "curso");
   if (rubro === "ninos") {
     const h = (await herramientaNinos(negocio))!;
     tipo = h.kind as KindNinos;

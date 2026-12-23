@@ -1,5 +1,6 @@
 import "server-only";
 import type { Pool, PoolClient } from "pg";
+import { TIPO_SQL } from "./tipo-negocio";
 import { db } from "./db";
 import type { Bi } from "./inscripciones-comun";
 import {
@@ -15,12 +16,12 @@ import {
      items_fe_sin_deposito), el plan de pagos es texto. */
 type Q = Pool | PoolClient;
 const HOY_SQL = `(now() at time zone ci.timezone)::date`;
-type Fila = { subs: string[]; fv: string[]; ov: string | null; hay: boolean; bil: boolean | null; help: string[] | null; sinid: boolean | null; freq: FreqFe | null; agot: string | null;
+type Fila = { subs: string[]; tipo: string | null; fv: string[]; ov: string | null; hay: boolean; bil: boolean | null; help: string[] | null; sinid: boolean | null; freq: FreqFe | null; agot: string | null;
   cat: boolean | null; h24: boolean | null; plan_n: number | null; rep: RepFe | null; hoy: string; rep0: string | null };
 
 export async function herramientaFe(negocio: string, c: Q = db()): Promise<HerrFe | null> {
   const b = (await c.query<Fila>(
-    `select coalesce((select array_agg(sc.name->>'es' order by array_position(b.subcategory_ids, sc.id)) from subcategorias_vivas sc where sc.id = any(b.subcategory_ids)), '{}') as subs,
+    `select ${TIPO_SQL()} as tipo, coalesce((select array_agg(sc.name->>'es' order by array_position(b.subcategory_ids, sc.id)) from subcategorias_vivas sc where sc.id = any(b.subcategory_ids)), '{}') as subs,
             b.filter_values as fv, s.kind_override as ov, s.business_id is not null as hay, s.bil, s.help, s.sinid, s.freq, s.out_today_on::text as agot, s.catequesis_open as cat,
             s.h24, s.plan_n, s.rep_days as rep, ${HOY_SQL}::text as hoy, b.category_attrs->>'rep' as rep0
        from businesses b join cities ci on ci.id = b.city_id left join fe_settings s on s.business_id = b.id where b.id = $1 and b.category_id = 'NEG-FE'`, [negocio])).rows[0];
@@ -30,7 +31,7 @@ export async function herramientaFe(negocio: string, c: Q = db()): Promise<HerrF
   const I = await c.query<{ id: string; name: Bi; k: string | null; cents: number; fe: string | null; vende: boolean }>(
     `select id::text, name, svc_kind as k, price_cents as cents, svc_attrs->>'fe' as fe, sell and status = 'live' as vende from items
       where business_id = $1 and module = 'svc' and removed_at is null and not is_extra order by sort, items.id`, [negocio]);
-  const fv = b.fv ?? [], kind = kindFeDe(b.subs, b.ov);
+  const fv = b.fv ?? [], kind = kindFeDe(b.tipo, b.ov);
   return {
     kind, forzado: !!b.ov, subs: b.subs, horarios: H.rows,
     // Sin fila todavía: lo que dice hoy la página (los tags del prototipo), como state() L183–184.

@@ -5,7 +5,8 @@
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import { usd } from "@/lib/dinero-comun";
 import type { EmFila, SolFila, SolRespondida } from "@/lib/solicitudes";
-import { PZ_COND, PZ_COND_ETIQ, PZ_DIAS, PZ_GAR_MAX, PZ_LADO_ETIQ, PZ_NOTA_MAX, PZ_PRECIO_MAX, formaPz, type PzCond, type PzLado } from "@/lib/solicitudes-comun";
+import type { DirVista, LugarVista } from "@/lib/lugar-auto";
+import { LL_PREF_ETIQ, type LlPref, PZ_COND, PZ_COND_ETIQ, PZ_DIAS, PZ_GAR_MAX, PZ_LADO_ETIQ, PZ_NOTA_MAX, PZ_PRECIO_MAX, FLOTA_CADA_ETIQ, FLOTA_TIPO_ETIQ, formaPz, type PzCond, type PzLado } from "@/lib/solicitudes-comun";
 import { emergenciaAceptar, solicitudResponder, solicitudesRespondidasMas } from "./acciones-solicitudes";
 import type { Ctx, Editor } from "./Panel";
 import { dosIdiomas } from "@/lib/dos-idiomas";
@@ -21,10 +22,15 @@ const money2 = (c: number) => usd(c);
 const centsExact = (s: string) => { const n = Number(String(s).replace(/[^\d.]/g, "")); return Number.isFinite(n) ? Math.round(n * 100) : 0; };
 const entero = (s: string) => (/^\d{1,5}$/.test(s) ? Number(s) : null);
 
+/* La casa de una cita o de una solicitud, como la mandó el servidor (lib/lugar-auto.ts direccionCita): completa, o la zona y las millas. */
+export function dirTexto(c: Ctx, d: DirVista): string {
+  const { E2 } = c;
+  return d.exacto ? `${d.dir}${d.millas != null ? ` · ${d.millas} mi` : ""}` : d.millas != null ? `${E2("Zona aproximada", "Approximate area")} · ${d.millas} mi` : E2("La dirección se ve al confirmar", "The address shows once you confirm");
+}
 export function solicitudFila(c: Ctx, x: SolFila): Fila {
   const { E2, es } = c, pz = x.mode === "pz";
-  const detalle = pz ? [x.pieza, x.veh].filter(Boolean).join(" · ") : `${es ? x.svc.es : x.svc.en || x.svc.es}${x.veh ? ` · ${x.veh}` : x.casa ? ` · ${x.casa}` : ""}`;
-  return { key: x.numero, icon: pz ? "bag" : x.mode === "pq" ? "dollar" : "image", t: `${pz ? E2("Pieza", "Part") : x.mode === "pq" ? E2("Presupuesto", "Quote") : E2("Pre-estimado", "Pre-estimate")} #${x.numero}`,
+  const detalle = pz ? [x.pieza ? (x.n && x.n > 1 ? `${x.n} × ${x.pieza}` : x.pieza) : x.pieza, x.veh].filter(Boolean).join(" · ") : `${es ? x.svc.es : x.svc.en || x.svc.es}${x.veh ? ` · ${x.veh}` : x.hogar && x.millas != null ? ` · ${E2("Zona aproximada", "Approximate area")} · ${x.millas} mi` : ""}`;
+  return { key: x.numero, icon: pz ? "bag" : x.mode === "tr" ? "truck" : x.mode === "pq" ? "dollar" : "image", t: `${pz ? E2("Pieza", "Part") : x.mode === "tr" ? E2("Traslado", "Transport") : x.mode === "pq" ? E2("Presupuesto", "Quote") : E2("Pre-estimado", "Pre-estimate")} #${x.numero}`,
     s: `${x.quien} · ${detalle} · ${E2("responde antes del ", "reply by ")}${es ? x.vence.es : x.vence.en}`,
     tag: pz ? E2("ESPERA TU RESPUESTA", "AWAITING YOUR REPLY") : E2("ESPERA TU RANGO", "AWAITING RANGE"), tone: "action", chev: true, onClick: () => c.det(`sol:${x.numero}`) };
 }
@@ -42,12 +48,27 @@ const partesReply = (c: Ctx, st: string, r: Reply | null): string[] => {
 };
 const resumenReply = (c: Ctx, st: string, r: Reply | null): string => partesReply(c, st, r).join(" · ");
 
+/* C-2b · Las filas de un traslado para el negocio. Sin cita confirmada: la zona aproximada del origen y las millas hasta ella, la zona aproximada del destino y las
+   millas del recorrido «en línea recta»; nunca la dirección. Con la cita confirmada (lugar exacto): los dos lugares tal cual. */
+function trFilas(c: Ctx, l: LugarVista, t: { fecha: string; enc: boolean; rueda: boolean } | null): { k: string; v: string }[] {
+  const { E2, es } = c, mi = (n: number | null) => (n != null ? `${n} mi` : "");
+  const si = E2("Sí", "Yes"), no = E2("No", "No"), aprox = E2("Zona aproximada", "Approximate area"), recto = (n: number | null) => (n != null ? E2(`${n} mi en línea recta`, `${n} mi in a straight line`) : "");
+  const filas: { k: string; v: string }[] = l.exacto
+    ? [{ k: E2("RECOGER", "PICK UP"), v: `${l.texto}${l.ref ? ` · ${l.ref}` : ""}` }, ...(l.dest ? [{ k: E2("ENTREGAR", "DELIVER"), v: l.dest }] : []), ...(l.ruta != null ? [{ k: E2("RECORRIDO", "DISTANCE"), v: recto(l.ruta) }] : [])]
+    : [{ k: E2("RECOGER", "PICK UP"), v: l.millas != null ? `${aprox} · ${E2(`${mi(l.millas)} hasta ahí`, `${mi(l.millas)} away`)}` : E2("La dirección se ve al confirmar", "The address shows once you confirm") },
+      ...(l.destZona ? [{ k: E2("ENTREGAR", "DELIVER"), v: `${aprox} · ${E2("la dirección se ve al confirmar", "the address shows once you confirm")}` }] : []),
+      ...(l.ruta != null ? [{ k: E2("RECORRIDO", "DISTANCE"), v: recto(l.ruta) }] : [])];
+  if (t) filas.push({ k: E2("FECHA DESEADA", "WANTED DATE"), v: new Date(`${t.fecha}T12:00:00Z`).toLocaleDateString(es ? "es-US" : "en-US", { timeZone: "UTC", weekday: "short", month: "short", day: "numeric", year: "numeric" }) },
+    { k: E2("¿ENCIENDE?", "DOES IT START?"), v: t.enc ? si : no }, { k: E2("¿RUEDA?", "DOES IT ROLL?"), v: t.rueda ? si : no });
+  return filas;
+}
+
 export function solicitudDetalle(c: Ctx): Sec {
   if (c.ruta.det?.startsWith("sol:E-")) return emergenciaDetalle(c);
   const { E2, es } = c, x = c.citas?.solDet;
   if (!x) return { blocks: [{ type: "head", t: E2("Solicitud no encontrada", "Request not found"), onBack: c.closeDet }, { type: "empty", icon: "image", t: E2("Esa solicitud no existe", "That request does not exist"), s: E2("Puede ser de otro negocio.", "It may belong to another business.") }], ed: null };
-  const nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es), f = x.form, pq = x.mode === "pq", pz = x.mode === "pz", auto = c.d.cat === "NEG-AUTO";
-  const tipo = pz ? E2("PIEZA", "PART") : pq ? E2("PRESUPUESTO", "QUOTE") : E2("PRE-ESTIMADO CON FOTOS", "PRE-ESTIMATE FROM PHOTOS");
+  const nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es), f = x.form, tr = x.mode === "tr", pq = x.mode === "pq" || tr, pz = x.mode === "pz", auto = c.d.cat === "NEG-AUTO";
+  const tipo = pz ? E2("PIEZA", "PART") : tr ? E2("TRASLADO", "TRANSPORT") : f.flota ? E2("FLOTA", "FLEET") : pq ? E2("PRESUPUESTO", "QUOTE") : E2("PRE-ESTIMADO CON FOTOS", "PRE-ESTIMATE FROM PHOTOS");
   const r = x.reply ?? null;
   // Lo que el negocio respondió (su propia respuesta), igual con el destino vivo o cerrado.
   const mia: Bloque | null = x.st === "sent" ? null : { type: "note", tone: x.st === "no" || x.st === "closed" || x.st === "lost" || x.st === "cancelled" || x.st === "expired" ? "info" : "ok", icon: "check",
@@ -73,27 +94,33 @@ export function solicitudDetalle(c: Ctx): Sec {
     { type: "kv", items: [
       { k: E2("CLIENTE", "CLIENT"), v: x.quien },
       ...(f.veh ? [{ k: E2("VEHÍCULO", "VEHICLE"), v: `${f.veh.t}${f.veh.mi ? ` · ${f.veh.mi.toLocaleString("en-US")} mi` : ""}` }] : []),
-      ...(pz && f.pieza ? [{ k: E2("PIEZA", "PART"), v: f.pieza }] : []), ...(pz && f.parte ? [{ k: E2("NÚMERO DE PARTE", "PART NUMBER"), v: f.parte }] : []),
+      // C-2b · Llantas por medida: «4 llantas · 225/65R17 · Nueva» (la medida y la cantidad las validó el servidor al guardar la solicitud).
+      ...(pz && f.llanta ? [{ k: E2("LLANTAS", "TIRES"), v: `${E2(`${f.llanta.n} ${f.llanta.n === 1 ? "llanta" : "llantas"}`, `${f.llanta.n} ${f.llanta.n === 1 ? "tire" : "tires"}`)} · ${f.llanta.medida} · ${nm(LL_PREF_ETIQ[f.llanta.pref as LlPref] ?? LL_PREF_ETIQ.cualquiera)}` }] : []),
+      ...(pz && f.pieza && !f.llanta ? [{ k: E2("PIEZA", "PART"), v: f.pieza }] : []), ...(pz && f.parte ? [{ k: E2("NÚMERO DE PARTE", "PART NUMBER"), v: f.parte }] : []),
       ...(pz && lado ? [{ k: E2("LADO", "SIDE"), v: nm(lado) }] : []),
       // B3 · placa y VIN del vehículo ligado (solo si el perfil los pide y el destino sigue vivo), «va por seguro» y las respuestas a las preguntas del servicio.
       ...(f.placa ? [{ k: E2("PLACA", "PLATE"), v: f.placa }] : []), ...(f.vin ? [{ k: "VIN", v: f.vin }] : []),
       ...(f.seguro != null ? [{ k: E2("VA POR SEGURO", "INSURANCE CLAIM"), v: f.seguro ? E2("Sí", "Yes") : E2("No", "No") }] : []),
       ...(f.resp ?? []).map((r) => ({ k: nm(r.q), v: r.a })),
-      ...(f.casa?.dir ? [{ k: E2("CASA", "HOME"), v: f.casa.dir }] : []),
+      ...(x.casa ? [{ k: E2("CASA", "HOME"), v: dirTexto(c, x.casa) }] : []),
       // Auto C1 · A domicilio: dónde está el carro, como en la cita (exacto con la cita confirmada; antes, la zona y las millas).
-      ...(x.lugar ? [{ k: E2("DÓNDE ESTÁ EL CARRO", "WHERE THE CAR IS"), v: x.lugar.exacto ? `${x.lugar.texto}${x.lugar.ref ? ` · ${x.lugar.ref}` : ""}` : x.lugar.millas != null ? `${E2("Zona aproximada", "Approximate area")} · ${x.lugar.millas} mi` : E2("La dirección se ve al confirmar", "The address shows once you confirm") }] : []),
+      // C-2b · Traslado: recoger y entregar (zona aproximada y millas antes de la cita confirmada; los dos lugares exactos con ella), el recorrido en línea recta,
+      // la fecha deseada, si enciende y si rueda. Una flota: cuántos vehículos, de qué tipos y cada cuánto.
+      ...(tr && x.lugar ? trFilas(c, x.lugar, f.tr ?? null) : []),
+      ...(f.flota ? [{ k: E2("VEHÍCULOS", "VEHICLES"), v: String(f.flota.n) }, { k: E2("TIPOS", "TYPES"), v: f.flota.tipos.map((t) => nm(FLOTA_TIPO_ETIQ[t])).join(", ") }, { k: E2("CADA CUÁNTO", "HOW OFTEN"), v: nm(FLOTA_CADA_ETIQ[f.flota.cada]) }] : []),
+      ...(x.lugar && !tr ? [{ k: E2("DÓNDE ESTÁ EL CARRO", "WHERE THE CAR IS"), v: x.lugar.exacto ? `${x.lugar.texto}${x.lugar.ref ? ` · ${x.lugar.ref}` : ""}` : x.lugar.millas != null ? `${E2("Zona aproximada", "Approximate area")} · ${x.lugar.millas} mi` : E2("La dirección se ve al confirmar", "The address shows once you confirm") }] : []),
       ...(f.area ? [{ k: E2("DÓNDE", "WHERE"), v: (AREAS(es)[f.area] ?? f.area) }] : []),
       ...(f.luces.length ? [{ k: E2("LUCES", "LIGHTS"), v: f.luces.map((k) => (LIGHTS(es)[k] ?? k)).join(" · ") }] : []),
       ...(f.code ? [{ k: E2("CÓDIGO", "CODE"), v: f.code }] : []),
       ...(f.marca || f.edad ? [{ k: E2("EQUIPO", "EQUIPMENT"), v: [f.marca, f.edad].filter(Boolean).join(" · ") }] : []),
-      ...(pz ? [] : [{ k: E2("PARA", "NEEDED"), v: f.cuando === "hoy" ? E2("Hoy", "Today") : f.cuando === "nada" ? E2("Sin prisa", "No rush") : E2("Esta semana", "This week") }]),
+      ...(pz || tr ? [] : [{ k: E2("PARA", "NEEDED"), v: f.cuando === "hoy" ? E2("Hoy", "Today") : f.cuando === "nada" ? E2("Sin prisa", "No rush") : E2("Esta semana", "This week") }]),
       { k: E2("RESPONDE ANTES DE", "REPLY BY"), v: es ? x.vence.es : x.vence.en },
     ] },
     f.nota ? { type: "note", tone: "ink", icon: "bubble", t: `«${f.nota}»` } : null,
     x.fotos.length ? { type: "photos", k: pz ? E2("FOTOS DE LA PIEZA", "PART PHOTOS") : E2("FOTOS DEL CLIENTE", "CLIENT PHOTOS"), cols: 3, items: x.fotos.map((u) => ({ bg: `url(${u})`, key: u, onClick: () => window.open(u, "_blank", "noopener") })) } : null,
   ];
   if (x.st !== "sent") { out.push(mia); return { blocks: out, ed: null }; }
-  if (pz) return { blocks: [...out, ...respuestaPieza(c, x.numero, x.quien)], ed: null };
+  if (pz) return { blocks: [...out, ...respuestaPieza(c, x.numero, x.quien, !!f.llanta)], ed: null };
   const ui = c.ui, que = (ui.solQ as string | undefined) ?? "rng", lo = (ui.solLo as string | undefined) ?? "", hi = (ui.solHi as string | undefined) ?? "";
   const inc = (ui.solInc as string | undefined) ?? "", chg = (ui.solChg as string | undefined) ?? "", nota = (ui.solN as string | undefined) ?? "", vis = (ui.solV as string | undefined) ?? "", dias = (ui.solD as string | undefined) ?? "";
   // La visita para medir es de Hogar: un negocio de Auto no la ve ni la manda (su cotización va al taller).
@@ -103,17 +130,18 @@ export function solicitudDetalle(c: Ctx): Sec {
   if (que !== "no") {
     out.push({ type: "field", k: E2("DESDE · DÓLARES", "FROM · DOLLARS"), val: lo, pre: "$", im: "decimal", ph: "180", onChange: (v) => c.setUi({ solLo: v.replace(/[^\d.]/g, "").slice(0, 8), solT: true }) });
     out.push({ type: "field", k: E2("HASTA · DÓLARES", "TO · DOLLARS"), val: hi, pre: "$", im: "decimal", ph: "260", onChange: (v) => c.setUi({ solHi: v.replace(/[^\d.]/g, "").slice(0, 8), solT: true }) });
-    if (que === "rng") out.push({ type: "field", area: true, rows: 3, max: 600, k: E2("LO QUE INCLUYE · UNA COSA POR LÍNEA", "WHAT IT COVERS · ONE PER LINE"), val: inc, ph: E2("Pastillas delanteras\nMano de obra", "Front pads\nLabor"), onChange: (v) => c.setUi({ solInc: v.slice(0, 600) }) });
-    out.push({ type: "field", area: true, rows: 3, max: 600, k: E2("LO QUE PUEDE CAMBIARLO · UNA POR LÍNEA", "WHAT CAN CHANGE IT · ONE PER LINE"), val: chg, ph: E2("Si los discos están bajo la medida mínima", "If the rotors are under minimum thickness"), onChange: (v) => c.setUi({ solChg: v.slice(0, 600) }) });
+    if (que === "rng") out.push({ type: "field", area: true, rows: 3, max: 600, k: E2("LO QUE INCLUYE · UNA COSA POR LÍNEA", "WHAT IT COVERS · ONE PER LINE"), val: inc, ph: tr ? E2("Grúa de plataforma\nSeguro durante el traslado", "Flatbed truck\nInsurance during transport") : f.flota ? E2("Cambio de aceite y filtro\nRevisión de 21 puntos", "Oil and filter change\n21-point inspection") : E2("Pastillas delanteras\nMano de obra", "Front pads\nLabor"), onChange: (v) => c.setUi({ solInc: v.slice(0, 600) }) });
+    out.push({ type: "field", area: true, rows: 3, max: 600, k: E2("LO QUE PUEDE CAMBIARLO · UNA POR LÍNEA", "WHAT CAN CHANGE IT · ONE PER LINE"), val: chg, ph: tr ? E2("Si el carro no rueda al recogerlo", "If the car does not roll at pickup") : f.flota ? E2("Si algún vehículo necesita más que el servicio básico", "If a vehicle needs more than the basic service") : E2("Si los discos están bajo la medida mínima", "If the rotors are under minimum thickness"), onChange: (v) => c.setUi({ solChg: v.slice(0, 600) }) });
     if (conVisita) out.push({ type: "field", k: E2("VISITA PARA MEDIR · DÓLARES (0 = GRATIS)", "MEASURING VISIT · DOLLARS (0 = FREE)"), val: vis, pre: "$", im: "decimal", ph: "0", onChange: (v) => c.setUi({ solV: v.replace(/[^\d.]/g, "").slice(0, 7) }) });
-    out.push({ type: "field", k: E2("CUÁNTO TARDA · OPCIONAL", "HOW LONG IT TAKES · OPTIONAL"), val: dias, ph: E2("Ej.: 2–3 horas o 3–5 días", "E.g. 2–3 hours or 3–5 days"), max: 20, onChange: (v) => c.setUi({ solD: v.slice(0, 20) }) });
+    out.push({ type: "field", k: E2("CUÁNTO TARDA · OPCIONAL", "HOW LONG IT TAKES · OPTIONAL"), val: dias, ph: tr ? E2("Ej.: 1–2 días", "E.g. 1–2 days") : E2("Ej.: 2–3 horas o 3–5 días", "E.g. 2–3 hours or 3–5 days"), max: 20, onChange: (v) => c.setUi({ solD: v.slice(0, 20) }) });
   }
-  out.push({ type: "field", area: true, rows: 3, max: 300, k: E2("TU MENSAJE · OPCIONAL", "YOUR MESSAGE · OPTIONAL"), val: nota, count: `${nota.length}/300`, ph: que === "see" ? E2("Con las fotos no puedo decirte bien. Hay que ponerlo en el elevador.", "I cannot tell from the photos. It needs to go on the lift.") : que === "no" ? E2("No hacemos ese trabajo.", "We don’t do that job.") : E2("Por las fotos, sale en ese rango. Te lo confirmo antes de tocar nada.", "From the photos it falls in that range. I confirm before touching anything."), onChange: (v) => c.setUi({ solN: v.slice(0, 300) }) });
+  out.push({ type: "field", area: true, rows: 3, max: 300, k: E2("TU MENSAJE · OPCIONAL", "YOUR MESSAGE · OPTIONAL"), val: nota, count: `${nota.length}/300`, ph: que === "see" ? E2("Con las fotos no puedo decirte bien. Hay que ponerlo en el elevador.", "I cannot tell from the photos. It needs to go on the lift.") : que === "no" ? E2("No hacemos ese trabajo.", "We don’t do that job.") : tr ? E2("Lo recojo en la fecha que pediste. Si pones el mismo número arriba y abajo, es precio cerrado.", "I pick it up on the date you asked. Same amount in both fields means a fixed price.") : f.flota ? E2("Ese rango es para lo que pediste. Te confirmo el precio al ver los vehículos.", "That range covers what you asked for. I confirm the price once I see the vehicles.") : E2("Por las fotos, sale en ese rango. Te lo confirmo antes de tocar nada.", "From the photos it falls in that range. I confirm before touching anything."), onChange: (v) => c.setUi({ solN: v.slice(0, 300) }) });
   const L = (t: string) => t.split("\n").map((z) => z.trim()).filter(Boolean);
   const malo = que !== "no" && (!cents(lo) || cents(hi) < cents(lo));
   // El aviso sale al intentar mandar o cuando ya se tocó el desde o el hasta; el formulario vacío no empieza con un aviso.
   const avisa = malo && (!!ui.solI || !!ui.solT);
   out.push({ type: "note", tone: avisa ? "warn" : "info", t: avisa ? E2("Pon desde y hasta (el «hasta» no puede ser menor).", "Enter from and to (“to” cannot be lower).")
+    : que === "rng" && tr ? E2("Pon un rango, o el mismo número arriba y abajo para un precio cerrado. La dirección exacta la ves cuando el cliente confirme.", "Enter a range, or the same amount in both for a fixed price. You see the exact address when the client confirms.")
     : que === "rng" ? E2("Es un rango, no un precio final. El precio real va en el estimado, después de verlo; nada se hace ni se cobra sin su OK.", "It is a range, not a final price. The real price goes in the estimate after you see it; nothing is done or charged without their OK.")
       : que === "see" ? (auto ? E2("El cliente ve el rango amplio y puede reservar el diagnóstico en tu taller.", "The client sees the wide range and can book the diagnosis at your shop.") : E2("El cliente ve el rango amplio y puede reservar el diagnóstico o la visita.", "The client sees the wide range and can book the diagnosis or visit.")) : E2("El cliente ve otros negocios de la ciudad que sí lo hacen.", "The client sees other businesses in the city that do it.") });
   out.push({ type: "acts", items: [{ l: E2("Mandar respuesta", "Send reply"), v: "primary", icon: "check", off: c.pending,
@@ -124,7 +152,7 @@ export function solicitudDetalle(c: Ctx): Sec {
 
 /* C-2a · Responder una pieza: «la tengo», «la consigo en N días» o «no la tengo». Precio exacto, condición, garantía en días y nota, con los mismos
    topes de la regla única (lib/solicitudes-comun.ts); el servidor y la base los revisan otra vez y su mensaje sale en pantalla. */
-function respuestaPieza(c: Ctx, numero: string, quien: string): Bloque[] {
+function respuestaPieza(c: Ctx, numero: string, quien: string, llanta = false): Bloque[] {
   const { E2, es } = c, ui = c.ui;
   const que = (ui.pzQ as string | undefined) ?? "ten", precioT = (ui.pzP as string | undefined) ?? "", cond = ((ui.pzC as string | undefined) ?? "nueva") as PzCond;
   const garT = (ui.pzG as string | undefined) ?? "", diasT = (ui.pzD as string | undefined) ?? "", nota = (ui.pzN as string | undefined) ?? "";
@@ -143,7 +171,7 @@ function respuestaPieza(c: Ctx, numero: string, quien: string): Bloque[] {
     { type: "chips", items: ([["ten", E2("La tengo", "I have it")], ["con", E2("La consigo", "I can get it")], ["no", E2("No la tengo", "I don’t have it")]] as const).map(([k, l]) => ({ l, v: que === k ? "selected" : "filter", onClick: () => c.setUi({ pzQ: k }) })) },
   ];
   if (!sin) {
-    out.push({ type: "field", k: E2("PRECIO EXACTO · DÓLARES", "EXACT PRICE · DOLLARS"), val: precioT, pre: "$", im: "decimal", ph: "85.00", onChange: (v) => c.setUi({ pzP: v.replace(/[^\d.]/g, "").slice(0, 8), pzT: tocados.includes("P") ? tocados : `${tocados}P` }) });
+    out.push({ type: "field", k: llanta ? E2("PRECIO POR LLANTA INSTALADA · DÓLARES", "PRICE PER INSTALLED TIRE · DOLLARS") : E2("PRECIO EXACTO · DÓLARES", "EXACT PRICE · DOLLARS"), val: precioT, pre: "$", im: "decimal", ph: "85.00", onChange: (v) => c.setUi({ pzP: v.replace(/[^\d.]/g, "").slice(0, 8), pzT: tocados.includes("P") ? tocados : `${tocados}P` }) });
     out.push({ type: "chips", k: E2("CONDICIÓN", "CONDITION"), items: PZ_COND.map((k) => ({ l: es ? PZ_COND_ETIQ[k].es : PZ_COND_ETIQ[k].en, v: cond === k ? "selected" : "filter", onClick: () => c.setUi({ pzC: k }) })) });
     out.push({ type: "field", k: E2("GARANTÍA · DÍAS", "WARRANTY · DAYS"), val: garT, im: "numeric", ph: "30", max: 4, onChange: (v) => c.setUi({ pzG: v.replace(/\D/g, "").slice(0, 4), pzT: tocados.includes("G") ? tocados : `${tocados}G` }) });
     if (con) out.push({ type: "field", k: E2("DÍAS PARA CONSEGUIRLA", "DAYS TO GET IT"), val: diasT, im: "numeric", ph: "3", max: 2, onChange: (v) => c.setUi({ pzD: v.replace(/\D/g, "").slice(0, 2), pzT: tocados.includes("D") ? tocados : `${tocados}D` }) });
@@ -165,14 +193,16 @@ export function hoyRespondidas(c: Ctx): Bloque[] {
   for (const x of [...R.filas, ...(((c.ui.respMas as SolRespondida[] | undefined) ?? []))]) if (!vistas.has(x.numero)) vistas.set(x.numero, x);
   const filas = [...vistas.values()], sigue = c.ui.respSig !== undefined ? (c.ui.respSig as string | null) : R.sigue;
   if (!filas.length) return [];
-  const EST = { vista: E2("VISTA", "SEEN"), elegida: E2("ELEGIDA", "CHOSEN"), vencida: E2("VENCIDA", "EXPIRED"), cerrada: E2("CERRADA", "CLOSED") };
+  const EST = { vista: E2("VISTA", "SEEN"), elegida: E2("ELEGIDA", "CHOSEN"), vencida: E2("VENCIDA", "EXPIRED"), cerrada: E2("CERRADA", "CLOSED"), no: E2("NO", "NO") };
   // Lo que el negocio respondió «no» tiene su propio rótulo (el servidor puede mandarlo como estado propio o como «cerrada» con el estado «no» del destino).
   const etiqueta = (x: SolRespondida) => ((x.estado as string) === "no" || x.st === "no" ? (x.mode === "pz" ? E2("NO LA TIENES", "YOU DON’T HAVE IT") : E2("NO LO HACES", "YOU DON’T DO IT")) : EST[x.estado]);
-  const out: Bloque[] = [{ type: "group", k: E2("RESPONDIDAS", "ANSWERED") }, { type: "rows", items: filas.map((x): Fila => ({ key: `r${x.numero}`, icon: x.mode === "pz" ? "bag" : x.mode === "pq" ? "dollar" : "image",
-    t: `${x.mode === "pz" ? E2("Pieza", "Part") : x.mode === "pq" ? E2("Presupuesto", "Quote") : E2("Pre-estimado", "Pre-estimate")} #${x.numero}`,
+  const out: Bloque[] = [{ type: "group", k: E2("RESPONDIDAS", "ANSWERED") }, { type: "rows", items: filas.map((x): Fila => ({ key: `r${x.numero}`, icon: x.mode === "pz" ? "bag" : x.mode === "tr" ? "truck" : x.mode === "pq" ? "dollar" : "image",
+    t: `${x.mode === "pz" ? E2("Pieza", "Part") : x.mode === "tr" ? E2("Traslado", "Transport") : x.mode === "pq" ? E2("Presupuesto", "Quote") : E2("Pre-estimado", "Pre-estimate")} #${x.numero}`,
     // Precio o rango a la derecha (corto); condición, garantía y días en el renglón de abajo, que sí baja de línea.
     s: [x.quien, es ? x.svc.es : x.svc.en || x.svc.es, es ? x.at.es : x.at.en, ...partesReply(c, x.st, x.reply).slice(1)].filter(Boolean).join(" · "), r: partesReply(c, x.st, x.reply)[0],
-    tag: etiqueta(x), tone: x.estado === "elegida" ? "signal" : "neutral", chev: true, onClick: () => c.det(`sol:${x.numero}`) })) }];
+    chev: true,
+    // 23 dic · En teléfono, el precio y la etiqueta van en su renglón, debajo: a la derecha le quitaban el ancho al título y lo partían a media palabra.
+    ...(c.desk ? { tag: etiqueta(x), tone: x.estado === "elegida" ? "signal" : "neutral" } : { r: undefined, m: [partesReply(c, x.st, x.reply)[0], etiqueta(x)].filter(Boolean).join(" · "), mFg: x.estado === "elegida" ? "var(--tl-open-text)" : undefined }), onClick: () => c.det(`sol:${x.numero}`) })) }];
   if (sigue) out.push({ type: "acts", items: [{ l: E2("Ver más", "Show more"), v: "secondary", icon: "plus", off: c.pending,
     onClick: () => c.run(() => solicitudesRespondidasMas(c.d.id, sigue), undefined, (r: { filas?: SolRespondida[]; sigue?: string | null }) => c.setUi({ respMas: [...filas.filter((z) => !R.filas.some((q) => q.numero === z.numero)), ...(r?.filas ?? [])], respSig: r?.sigue ?? null })) }] });
   return out;

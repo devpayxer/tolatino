@@ -84,8 +84,8 @@ const foto = async (p, boton) => { const fc = p.waitForEvent('filechooser'); awa
   const final = Number(sql(`select sum(coalesce(final_cents, line_total_cents)) from estimate_lines l join operations o on o.id = l.operation_id where o.number = '${A}' and decision = 'ok'`));
   const pagar = '$' + ((final) / 100).toFixed(2).replace(/\.00$/, '');
   await m.screenshot({ path: OUT + 'h4-cliente-al-recogerlo-m.png', fullPage: true });
-  ok(!!(await vis(m.getByRole('button', { name: `Ya lo recogí · pagar ${pagar}` }))), `al recogerlo paga ${pagar} (lo aprobado, el diagnóstico se descuenta, menos los $10)`);
-  await clic(m.getByRole('button', { name: /Ya lo recogí · pagar/ }));
+  ok(!!(await vis(m.getByRole('button', { name: 'Ya lo recogí', exact: true }))) && !!(await vis(m.getByText(`Los ${pagar} se los pagas a`, { exact: false }))), `al recogerlo paga ${pagar} (lo aprobado, el diagnóstico se descuenta, menos los $10)`);
+  await clic(m.getByRole('button', { name: 'Ya lo recogí', exact: true }));
   ok(await espera(() => det(A), 'done|done') === 'done|done', 'recogido → terminada');
   ok(/se paga en el local/.test(sql(`select note->>'es' from operation_events e join operations o on o.id = e.operation_id where o.number = '${A}' and e.kind = 'settled'`)), 'liquidado: se paga en el local');
   // ── Plomería (con tarjeta): visita → precio completo escrito a mano → aprueba con tarjeta → algo más (sí) → lo final → todo bien ──
@@ -95,9 +95,9 @@ const foto = async (p, boton) => { const fc = p.waitForEvent('filechooser'); awa
   ok(await espera(() => det(C), 'confirmed|in') === 'confirmed|in', 'llegó a la casa');
   await h.goto(B + `/panel/${H}/hoy?det=cita:${C}`); await clic(ht.getByRole('button', { name: 'Armar el precio completo' }));
   await ht.getByLabel('QUÉ ES', { exact: true }).fill('Cambiar la válvula de la ducha');
-  await ht.getByLabel('POR QUÉ · LA MEDIDA O EL CÓDIGO', { exact: true }).fill('La válvula gotea por dentro y no cierra del todo.');
+  await ht.getByLabel('POR QUÉ HACE FALTA', { exact: true }).fill('La válvula gotea por dentro y no cierra del todo.');
   await ht.getByLabel('MATERIAL', { exact: true }).fill('Válvula Moen');
-  await ht.getByLabel('PRECIO DE LA PIEZA · DÓLARES', { exact: true }).fill('120');
+  await ht.getByLabel('PRECIO DEL MATERIAL · DÓLARES', { exact: true }).fill('120');
   for (let i = 0; i < 3; i++) await clic(ht.getByRole('button', { name: 'Mano de obra +' }));
   await foto(h, ht.getByText('Tomar o subir foto'));
   // 9b-1 · Antes de mandar: la foto subida (1/1) y el total con la pieza, la mano de obra y el impuesto que se escribieron (con la máquina
@@ -137,7 +137,7 @@ const foto = async (p, boton) => { const fc = p.waitForEvent('filechooser'); awa
   await h.goto(B + `/panel/${H}/hoy?det=cita:${C}`); await clic(ht.getByRole('button', { name: 'Terminé' }));
   ok(await espera(() => det(C), 'confirmed|ready') === 'confirmed|ready', 'terminó');
   await m.goto(B + `/cita/${C}`); await m.getByText('Al terminar').first().waitFor();
-  await clic(m.getByRole('button', { name: /Todo bien · pagar/ }));
+  await clic(m.getByRole('button', { name: /Todo bien · se cobran/ }));
   ok(await espera(() => det(C), 'done|done') === 'done|done', 'todo bien → terminada');
   const fin = linea - 1500 + xt;
   const cap = await espera(() => sql(`select coalesce(sum(amount_cents), 0) from payments p join operations o on o.id = p.operation_id where o.number = '${C}' and p.status = 'captured'`), String(fin));

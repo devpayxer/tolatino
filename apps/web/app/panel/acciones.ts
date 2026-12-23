@@ -7,6 +7,7 @@ import { recalcularFiltrosSP } from "@/lib/salud-pro";
 import { LIC_LEGAL, NO_HAGO } from "@/lib/no-hago";
 import type { PoolClient } from "pg";
 import { mismoOrigen } from "@/lib/cuenta";
+import { RENUEVA_DIAS } from "@/lib/licencias-comun";
 import { db, tx } from "@/lib/db";
 import { accesoPanel, type Acceso } from "@/lib/panel";
 import { aBase, diaValido, type DiaPanel } from "@/lib/panel-reglas";
@@ -332,22 +333,27 @@ export async function licenciaAgregar(id: string, kind: string, miembro?: string
   const mid = miembro == null ? null : String(miembro), num = typeof numero === "string" ? numero.trim().slice(0, 40) : "";
   if (mid !== null && !/^[0-9a-f-]{36}$/.test(mid)) return no("Esa persona ya no está en tu equipo.", "That person is no longer on your team.");
   if (mid !== null && !(a.negocio.category_id === "NEG-SALUD" || a.negocio.category_id === "NEG-PRO")) return no("Esa licencia no existe.", "That license doesn’t exist.");
+  if (mid === null && num && !/^[A-Za-z0-9 #./-]+$/.test(num)) return no("Escribe el número como sale en tu licencia.", "Type the number as it appears on your license.");
   if (mid !== null && (!num || !/^[A-Za-z0-9 #./-]+$/.test(num))) return no("Escribe el número como sale en su licencia.", "Type the number as it appears on their license.");
   const r = await tx(async (c) => {
     const n = (await c.query<{ n: number }>(`select count(*)::int as n from licenses where business_id = $1 and created_at > now() - interval '1 day'`, [a.negocio.id])).rows[0]!.n;
     if (n >= 10) return "muchas";
     if (mid !== null && !(await c.query(`select 1 from business_members where id = $1::uuid and business_id = $2 and status = 'active'`, [mid, a.negocio.id])).rowCount) return "persona";
+    // CA-7a (P5) · La del negocio: de su categoría o de un permiso que piden sus servicios; el estado sale de la regla, nunca de la pantalla. El licor va por su motor.
+    const adm = mid === null ? await (await import("@/lib/permisos-negocio")).licenciaAdmitida(c, a.negocio.id, a.negocio.category_id, kind) : { estado: null };
+    if (!adm) return "kind";
     const ins = (await c.query<{ id: string }>(
-      `insert into licenses (business_id, city_id, kind, title, can, cannot, issuer, registry_url, status, source, sort, member_id, number)
+      `insert into licenses (business_id, city_id, kind, title, can, cannot, issuer, registry_url, status, source, sort, member_id, number, state)
        select $1, $2, k.key, k.title, k.can, coalesce(k.cannot, '[]'::jsonb), k.issuer->>'es', k.registry_url, 'review', 'panel',
-              (select coalesce(max(sort), 0) + 1 from licenses where business_id = $1), $5::uuid, nullif($6, '')
-         from license_kinds k where k.key = $3 and k.category_id = $4
-       on conflict do nothing returning id::text`, [a.negocio.id, a.negocio.city_id, kind, a.negocio.category_id, mid, num])).rows[0];
+              (select coalesce(max(sort), 0) + 1 from licenses where business_id = $1), $5::uuid, nullif($6, ''), $7
+         from license_kinds k where k.key = $3 and not k.alcohol and ($5::uuid is null or exists (select 1 from license_kind_categories kc where kc.kind = k.key and kc.category_id = $4))
+       on conflict do nothing returning id::text`, [a.negocio.id, a.negocio.city_id, kind, a.negocio.category_id, mid, num, adm.estado])).rows[0];
     if (!ins) return "ya";
     await c.query(`insert into queue_items (queue, subject_kind, subject_id, business_id, city_id) values ('lic', 'license', $1, $2, $3)`, [ins.id, a.negocio.id, a.negocio.city_id]);
-    await auditar(c, a, "panel.licencia_agregar", null, mid ? { kind, persona: mid } : { kind });
+    await auditar(c, a, "panel.licencia_agregar", null, { kind, ...(mid ? { persona: mid } : {}), ...(adm.estado ? { estado: adm.estado } : {}) });
     return null;
   });
+  if (r === "kind") return no("Esa licencia no existe.", "That license doesn’t exist.");
   if (r === "ya") return mid ? no("Esa persona ya tiene esa licencia.", "That person already has that license.") : no("Ya tienes esa licencia.", "You already have that license.");
   if (r === "persona") return no("Esa persona ya no está en tu equipo.", "That person is no longer on your team.");
   if (r === "muchas") return no("Agregaste muchas licencias hoy. Prueba mañana.", "You added many licenses today. Try tomorrow.");
@@ -364,7 +370,7 @@ export async function licenciaNumero(id: string, licId: string, numero: string):
     if (!l) return "no";
     if (l.number === n) { await auditar(c, a, "panel.licencia_numero", null, { licencia: licId }); return null; }
     // Un número nuevo se vuelve a revisar: sale «en revisión» hasta que el equipo lo confirme en el registro.
-    await c.query(`update licenses set number = $2, status = 'review', updated_at = now() where id = $1::bigint`, [licId, n]);
+    await c.query(`update licenses set number = $2, status = 'review', biz_reason = null, updated_at = now() where id = $1::bigint`, [licId, n]);
     await c.query(`select licencias_refrescar($1)`, [a.negocio.id]); await (await import("@/lib/ninos")).recalcularFiltrosNinos(c, a.negocio.id); // Niños: la tarjeta sigue a la licencia del DHS (4eb)
     await recalcularFiltrosSP(c, a.negocio.id); // «El médico habla español» sale de las licencias verificadas del equipo
     await c.query(`insert into queue_items (queue, subject_kind, subject_id, business_id, city_id) values ('lic', 'license', $1, $2, $3) on conflict do nothing`, [l.id, a.negocio.id, a.negocio.city_id]);
@@ -374,15 +380,45 @@ export async function licenciaNumero(id: string, licId: string, numero: string):
   if (r) return no("Esa licencia no existe.", "That license doesn’t exist.");
   return { ok: true };
 }
+/* CA-7a (P5) · «Ya la renové»: muchas se renuevan con el mismo número. La que venció o no se pudo verificar vuelve a revisión; la que sigue vigente y vence pronto
+   (RENUEVA_DIAS) solo abre su caso: sus servicios no dejan de salir mientras el equipo la mira. La fecha nueva la pone el equipo, nunca el negocio. */
+export async function licenciaRenovada(id: string, licId: string): Promise<Res> {
+  const a = await entrar(id, "page");
+  if (!a) return SIN_ACCESO;
+  if (!/^\d{1,18}$/.test(String(licId))) return no("Esa licencia no existe.", "That license doesn’t exist.");
+  const r = await tx(async (c) => {
+    const l = (await c.query<{ id: string; numero: string | null; vigente: boolean; pronto: boolean; est: string }>(
+      `select l.id::text, l.number as numero, l.status as est, l.status = 'valid' and (l.expires_on is null or l.expires_on >= fecha_en_ciudad(l.city_id, now())) as vigente,
+              coalesce(l.expires_on <= fecha_en_ciudad(l.city_id, now()) + $3::int, false) as pronto
+         from licenses l join license_kinds k on k.key = l.kind and not k.alcohol where l.id = $1::bigint and l.business_id = $2 and l.status <> 'withdrawn' for update of l`, [licId, a.negocio.id, RENUEVA_DIAS])).rows[0];
+    if (!l) return "no";
+    if (!l.numero) return "numero";
+    if (l.est === "review") return null; // ya está en revisión
+    if (l.vigente && !l.pronto) return "lejos";
+    if (!l.vigente) {
+      await c.query(`update licenses set status = 'review', biz_reason = null, updated_at = now() where id = $1::bigint`, [licId]);
+      await c.query(`select licencias_refrescar($1)`, [a.negocio.id]); await (await import("@/lib/ninos")).recalcularFiltrosNinos(c, a.negocio.id);
+      await recalcularFiltrosSP(c, a.negocio.id);
+    }
+    await c.query(`insert into queue_items (queue, subject_kind, subject_id, business_id, city_id) values ('lic', 'license', $1, $2, $3) on conflict do nothing`, [l.id, a.negocio.id, a.negocio.city_id]);
+    await auditar(c, a, "panel.licencia_renovada", null, { licencia: licId, vigente: l.vigente });
+    return null;
+  });
+  if (r === "numero") return no("Primero escribe el número de tu licencia.", "First enter your license number.");
+  if (r === "lejos") return no("Todavía le queda tiempo: avísanos cuando falten 60 días o menos.", "It still has time: let us know when 60 days or fewer are left.");
+  if (r) return no("Esa licencia no existe.", "That license doesn’t exist.");
+  return { ok: true };
+}
 export async function licenciaQuitar(id: string, licId: string): Promise<Res> {
   const a = await entrar(id, "page"); // PERM · las licencias son de Tu página › Tus licencias (y de la hoja de cada persona del equipo)
   if (!a) return SIN_ACCESO;
   if (!/^\d{1,18}$/.test(String(licId))) return no("Esa licencia no existe.", "That license doesn’t exist.");
   const r = await tx(async (c) => {
-    const deP = (await c.query<{ m: string | null }>(`select member_id::text as m from licenses where id = $1::bigint and business_id = $2`, [licId, a.negocio.id])).rows[0];
+    const deP = (await c.query<{ m: string | null; cat: boolean }>(`select member_id::text as m, exists (select 1 from license_kind_categories kc where kc.kind = licenses.kind and kc.category_id = $3) as cat from licenses where id = $1::bigint and business_id = $2`, [licId, a.negocio.id, a.negocio.category_id])).rows[0];
     if (!deP) return "no";
-    const vivas = (await c.query<{ n: number }>(`select count(*)::int as n from licenses where business_id = $1 and member_id is null and status <> 'withdrawn'`, [a.negocio.id])).rows[0]!.n;
-    if (deP.m === null && vivas <= 1) return "una";
+    // CA-7a · La que piden unos servicios (de otra categoría o ninguna) sí se puede quitar aunque sea la única: esos servicios dejan de salir.
+    const vivas = (await c.query<{ n: number }>(`select count(*)::int as n from licenses where business_id = $1 and member_id is null and status <> 'withdrawn' and exists (select 1 from license_kind_categories kc where kc.kind = licenses.kind and kc.category_id = $2)`, [a.negocio.id, a.negocio.category_id])).rows[0]!.n;
+    if (deP.m === null && deP.cat && vivas <= 1) return "una";
     const u = await c.query(`update licenses set status = 'withdrawn', updated_at = now() where id = $1::bigint and business_id = $2 and status <> 'withdrawn'`, [licId, a.negocio.id]);
     if (!u.rowCount) return "no";
     await c.query(`update queue_items set status = 'decided', decision = 'withdrawn', reason = 'El dueño la quitó', decided_at = now() where queue = 'lic' and subject_id = $1 and status = 'open'`, [String(licId)]);

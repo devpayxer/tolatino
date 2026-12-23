@@ -61,8 +61,8 @@ export function TarjetaCategoria({ href, nombre, foto, verificado, verificadoEti
         {pildoras.length > 0 && (
           <span style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: compacta ? 3 : 4 }}>
             {pildoras.slice(0, 3).map((p, i) => (
-              <span key={i} style={{ height: compacta ? 22 : 24, padding: compacta ? "0 8px" : "0 9px", borderRadius: compacta ? 6 : 7, background: TONO[p.tono].bg, color: TONO[p.tono].fg, display: "inline-flex", alignItems: "center",
-                font: `700 ${compacta ? 11 : 11.5}px var(--font-body)`, maxWidth: "100%", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{p.texto}</span>))}
+              <span key={i} style={{ height: compacta ? 22 : 24, padding: compacta ? "0 8px" : "0 9px", borderRadius: compacta ? 6 : 7, background: TONO[p.tono].bg, color: TONO[p.tono].fg, display: "inline-block",
+                font: `700 ${compacta ? "11px/22px" : "11.5px/24px"} var(--font-body)`, maxWidth: "100%", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{p.texto}</span>))}
           </span>)}
       </span>
     </L>
