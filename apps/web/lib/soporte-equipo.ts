@@ -147,7 +147,7 @@ export async function casoEquipo(s: Staff, numero: string): Promise<CasoEquipo |
   const [lecturas, M, P, R, H, mac, U, tope, hs] = await Promise.all([
     lecturasDe("support_case", c.num),
     qAcceso<MsjEquipo>({ equipo: s.id }, 
-      `select m.id::text, m.sender, case when m.purged_at is not null and exists (select 1 from support_cases k join users u on u.id = k.user_id where k.id = m.case_id and u.delete_at is null) then '(Se borró: traía un dato que no se guarda.)' when m.purged_at is not null then '(Se borró: la cuenta se cerró hace más de 30 días.)' else m.body end as body, m.hidden_at is not null as oculto, m.hidden_reason as "motivoOculto",
+      `select m.id::text, m.sender, case when m.purged_at is not null and exists (select 1 from support_cases k join users u on u.id = k.user_id where k.id = m.case_id and u.status <> 'deleted') then '(Se borró: traía un dato que no se guarda.)' when m.purged_at is not null then '(Se borró: la cuenta se cerró hace más de 30 días.)' else m.body end as body, m.hidden_at is not null as oculto, m.hidden_reason as "motivoOculto",
               case when m.photo_media_id is not null then '/api/ayuda/foto/' || m.photo_media_id::text end as foto, m.internal, m.sys_key, m.vars, ${ISO("m.at")} as at,
               coalesce(st.first_name, us.first_name) as quien, m.macro_key as macro
          from support_messages m left join users st on st.id = m.staff_id left join users us on us.id = m.user_id where m.case_id = $1 order by m.at, m.id`, [c.id]),
