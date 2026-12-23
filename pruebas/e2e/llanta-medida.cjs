@@ -2,7 +2,7 @@
 // solicitudes-comun.ts), cargado con pruebas/lib/ts-servidor.cjs, y todo en UNA transacción que se deshace al final (la base queda como estaba). Crea sus
 // cuentas, sus vehículos y sus servicios en talleres de la semilla.
 //   1. La medida se normaliza (P225/65R17, 225 65 17, 225/65r17) a la regla de la base; lo que no es medida, no.
-//   2. La cita: 4 llantas de $25 = $100 y el depósito sale de $100; la cantidad con Number() y Math.trunc ('4' y 4.5 son 4; NaN, 0 y 7 no) por
+//   2. La cita: 4 llantas de $25 = $100 y el depósito sale de $100; la cantidad con Number() y Math.trunc ('4' es 4; 4.5, NaN, 0 y 7 no) por
 //      horasVisita y por enviarVisita; n = 2 sin unidad se rechaza; la medida queda en la cita y en SU vehículo (no en el de otro ni en su otro carro);
 //      «No la sé» vale; una medida mala se rechaza; la base niega n = 7 y una medida mala en details.
 //   3. «Precio según la medida» (pm): sin pre-estimado no hay horas ni se envía («Pregunta el precio primero»); con uno, sí.
@@ -153,11 +153,11 @@ const UUID = () => require('crypto').randomUUID();
     ok(!eMal.r.ok && /medida/.test(eMal.r.msg.es), `una medida que no es medida se rechaza (${eMal.r.ok ? 'ENTRÓ' : eMal.r.msg.es})`);
     const eS = await enviar(ana, sensorId, 2, { medida: '205/55R16' }), cS = eS.r.ok ? await cita(eS.r.numero) : null;
     ok(cS?.det && !('medida' in cS.det) && await llanta(anaV) === '225/65R17', 'en un servicio que no es por llanta la medida no se guarda');
-    for (const [n, esperado, que] of [['4', 10000, "'4' (texto) → 4"], [4.5, 10000, '4.5 → 4']]) {
+    for (const [n, esperado, que] of [['4', 10000, "'4' (texto) → 4"]]) {
       const h = await V.horasVisita(NEG, pedir(gomaId, n), DIA, 'c'), e = await enviar(ana, gomaId, n), ce = e.r.ok ? await cita(e.r.numero) : null;
       ok(h?.cents === esperado && ce?.total === esperado && ce?.det?.n === 4, `n = ${que}: la pantalla y el envío cobran 4 llantas (${h?.cents}, ${e.r.ok ? ce?.total : e.r.msg.es})`);
     }
-    for (const [n, que] of [[NaN, 'NaN'], [0, '0'], [7, '7 (tope 6)'], ['siete', "'siete'"], [{}, 'un objeto']]) {
+    for (const [n, que] of [[NaN, 'NaN'], [0, '0'], [7, '7 (tope 6)'], [4.5, '4.5 (H-1a: una cantidad que no es entera no vale)'], ['siete', "'siete'"], [{}, 'un objeto']]) {
       const h = await V.horasVisita(NEG, pedir(gomaId, n), DIA, 'c'), e = await enviar(ana, gomaId, n);
       ok(h === null && !e.r.ok && !(await v1(`select count(*)::int as n from operations where client_key = $1`, [e.clave])).n, `n = ${que}: ni horas ni cita${e.r.ok ? '' : ` («${e.r.msg.es}»)`}`);
     }

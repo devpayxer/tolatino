@@ -39,6 +39,8 @@ Negocios › Lo que vende. Versión: 22 dic 2026. Audiencia: negocio. Tema: pane
 | Hogar: tu depósito es más alto que lo que permite tu estado o el de la casa del cliente | Se retiene solo hasta el máximo; en Pensilvania, un tercio del total en trabajos de más de $1,000. El cliente ve ese mismo monto antes de reservar. |
 | Hogar: tu estado o el de la casa del cliente todavía no tiene su regla en To'Latino | La cita se reserva sin depósito. |
 | Hogar: pides depósito y el código postal de la casa del cliente no es de ningún estado | No se reserva ni se retiene nada: al elegir esa casa le sale «Revisa el código postal de tu dirección.» |
+| El cliente aprueba menos que su depósito, o nada | Al cerrar, lo que sobra vuelve a su tarjeta. Para cobrar la ida, pon un cargo de visita (en Auto, ponle precio al diagnóstico). |
+| Reservó con «No sé la medida» | No puedes marcar «Terminé» hasta que mandes el precio y lo conteste. |
 | Le pones precio a un servicio marcado **Gratis** | Manda el precio y la marca se apaga. |
 | Un servicio **Gratis** con algo que cobra | No deja guardar: «Un servicio gratis no lleva opciones, extras, depósito ni precios por persona. Quítalos o ponle precio.» |
 | Una opción que resta todo el precio, o bajas el precio hasta que la opción lo deja en $0 | No deja guardar y nombra la opción: sube el precio o baja lo que resta. |
@@ -86,6 +88,8 @@ Negocios › Lo que vende. Versión: 22 dic 2026. Audiencia: negocio. Tema: pane
 | «Quoted» with no range, or the «to» lower than the «from» | It doesn't let you save: «Set the range: from and to.» |
 | Wash without the price for one of the sizes | It doesn't let you save. |
 | Free diagnosis without saying how much it costs if they don't fix it | It doesn't let you save. |
+| The client approves less than their deposit, or nothing | At closing, what is left goes back to their card. To charge for the trip, set a visit fee (in Auto, set a price on the diagnosis). |
+| They booked with «I don't know» for the size | You cannot mark it «Done» until you send the price and they answer. |
 | Home: you leave a visit or estimate from your specialty with no price and without marking **Free** | It can’t be saved as visible: “To save, add: the price, or mark “Free””. Hidden, it can be saved. |
 | Home: your deposit is higher than your state, or the client's home state, allows | Only up to the maximum is held; in Pennsylvania, one third of the total on jobs over $1,000. The client sees that same amount before booking. |
 | Home: your state, or the client's home state, does not have its rule in To'Latino yet | The appointment is booked with no deposit. |

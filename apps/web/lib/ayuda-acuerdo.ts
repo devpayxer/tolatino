@@ -41,7 +41,8 @@ export async function aplicarRebaja(c: PoolClient, opId: string): Promise<void> 
   const h = (await c.query<{ rebaja: number; due: number }>(
     `update help_requests h set agreed_state = 'applied', updated_at = now(),
             agreed_due_cents = least(h.agreed_cents, greatest(0, cita_deposito(o.id) - o.total_cents
-              + coalesce((select sum(p.amount_cents - p.refunded_cents) from payments p where p.operation_id = o.id and p.kind in ('estimate', 'extra') and p.status in ('captured', 'partially_refunded')), 0)))::integer
+              + coalesce((select sum(p.amount_cents - p.refunded_cents) from payments p where p.operation_id = o.id and p.kind in ('estimate', 'extra') and p.status in ('captured', 'partially_refunded')), 0)
+              - coalesce((select sum(r.amount_cents) from refunds r join payments p on p.id = r.payment_id where p.operation_id = o.id and p.kind in ('deposit', 'estimate', 'extra') and r.status = 'pending'), 0)))::integer
        from operations o where o.id = $1::bigint and h.operation_id = o.id and h.agreed_state = 'agreed' and o.status = 'done' and o.status_detail = 'done'
       returning h.agreed_cents as rebaja, h.agreed_due_cents as due`, [opId])).rows[0];
   if (!h) return;

@@ -12,7 +12,7 @@ const L = 'llantaPorCantidad', W = 'garantiaSinCargo', F = 'piezaRespuestaForma'
 const casos = [
   // ── llantaPorCantidad ──
   [L, OT, '(x === undefined ? 1 : Math.trunc(Number(x)))', '(x === undefined ? 1 : (x as number))'], // la cantidad cruda
-  [L, V, 'const q: PedidoVisita = { ...q0, n: cantidadEntrada(q0?.n) };', 'const q: PedidoVisita = q0;'], // horasVisita con la cantidad cruda
+  [L, V, 'const q1: PedidoVisita = { ...q0, n: cantidadPedida(q0?.n) };', 'const q1: PedidoVisita = q0;'], // horasVisita con la cantidad cruda
   [L, OT, 'export const MEDIDA_RE = /^[0-9]{3}\\/[0-9]{2}R[0-9]{2}$/;', 'export const MEDIDA_RE = /^.{3,20}$/;'], // una medida que la base no acepta
   [L, V, '  if (medida === false) return no(', '  if (medida === null) return no('], // lo que no es medida pasa
   [L, V, 'where id = $1::uuid and user_id = $2 and removed_at is null`, [veh.id, userId, medida]', 'where id = $1::uuid and removed_at is null`, [veh.id, userId, medida]'], // la medida en el vehículo de otro
@@ -20,8 +20,8 @@ const casos = [
   [L, V, '...(calc.u === "goma" && medida ? { medida } : {}),', '...(medida ? { medida } : {}),'], // la medida en un servicio que no es por llanta
   [L, V, '  if (s.a?.pm && !conPre) return PM;\n', ''], // un servicio pm se reserva directo
   [L, V, 'const P = await preparar(c, negocio, q, !!f.pre || !!f.warr);', 'const P = await preparar(c, negocio, q, true);'], // enviarVisita sin mirar el pre
-  [L, V, 'const c = db(), P = await preparar(c, negocio, q, conPre);', 'const c = db(), P = await preparar(c, negocio, q, true);'], // horasVisita da horas a un pm
-  [L, OT, '({ ...cantidadDe(det), m: medidaCita(det) })', '({ n: Number((det as { n?: number })?.n ?? 1), u: null, m: medidaCita(det) })'], // la vista lee la cantidad cruda
+  [L, V, 'const c = db(), P = await preparar(c, negocio, q1, conPre);', 'const c = db(), P = await preparar(c, negocio, q1, true);'], // horasVisita da horas a un pm
+  [L, OT, '({ ...cantidadDe(det), m: medidaCita(det),', '({ n: Number((det as { n?: number })?.n ?? 1), u: null, m: medidaCita(det),'], // la vista lee la cantidad cruda
   // ── garantiaSinCargo ──
   [W, V, 'if (warr && calc.n !== 1) {', 'if (warr && calc.n > 6) {'], // garantía por varias llantas
   [W, V, 'if (f.warr && !warr) { await c.query("rollback");', 'if (false) { await c.query("rollback");'], // una garantía inventada abre un servicio pm sin pre
