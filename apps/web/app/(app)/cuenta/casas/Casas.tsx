@@ -42,7 +42,7 @@ export function Casas({ es, yo, casas, dirs }: { es: boolean; yo: Yo; casas: MiC
   const form: (Bloque | false)[] = f ? [
     !!err && { type: "note", tone: "danger", ic: "warning", s: err },
     { type: "form", fields: [
-      { k: E2("DIRECCIÓN", "ADDRESS"), v: "", onV: () => undefined, chips: edita ? [{ l: edita.dir, on: true, onClick: () => undefined }] : libres.map((d) => ({ l: d.t, on: f.address === d.id, onClick: () => pon("address", d.id) })),
+      { k: E2("DIRECCIÓN", "ADDRESS"), v: "", onV: () => undefined, chips: edita ? [{ l: edita.dir, on: true, onClick: () => pon("address", edita.address) }] : libres.map((d) => ({ l: d.t, on: f.address === d.id, onClick: () => pon("address", d.id) })),
         h: edita ? E2("Para otra dirección, agrega otra casa.", "For another address, add another home.") : undefined },
       campo("kind", E2("TIPO", "TYPE"), TIPO, false), campo("tenure", E2("¿ERES DUEÑO?", "DO YOU OWN IT?"), DUENO, false),
       campo("beds", E2("CUARTOS", "BEDROOMS"), n(["1", "2", "3", "4", "5+"])), campo("baths", E2("BAÑOS", "BATHROOMS"), n(["1", "1.5", "2", "3+"])),

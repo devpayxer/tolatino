@@ -30,7 +30,7 @@ export function casaSoloSuya({ readFileSync, existsSync, falla, sinComent, codig
   // Una consulta que cambia o lee UNA fila por su id lleva además la persona en la misma condición.
   for (const [f, t] of [[MC, mc], [RC, rc]]) for (const m of t.matchAll(/`[^`]*where (?:r\.|h\.|e\.)?id = \$1::uuid[^`]*`/g)) if (!/user_id = \$2/.test(m[0])) falla(G, f, 0, `se busca una fila por su id sin la persona: ${u(m[0]).slice(0, 90)}`);
   const acU = u(ac);
-  if (!acU.includes("const quien = async () => ((await mismoOrigen()) ? await yo() : null);")) falla(G, AC, 0, "quién es no sale de la sesión o no se mira que venga de la misma app");
+  if (!acU.includes("async function quien() { if (!(await mismoOrigen())) return null; return yo(); }")) falla(G, AC, 0, "quién es no sale de la sesión o no se mira que venga de la misma app");
   for (const m of ac.matchAll(/export async function (\w+)\(([^)]*)\)/g)) if (!fn(ac, m[1]).includes("await quien()")) falla(G, AC, 0, `${m[1]} no pregunta quién es`);
   if (/\buser(Id|_id)\b/.test(ac)) falla(G, AC, 0, "una acción recibe la persona de afuera");
   if (!pg.includes("const c = await miCasa(u.id, id); if (!c) notFound();")) falla(G, PG, 0, "la página no comprueba que la casa sea de la persona");

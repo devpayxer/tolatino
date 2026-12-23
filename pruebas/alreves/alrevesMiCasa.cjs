@@ -20,7 +20,7 @@ const casos = [
   [G, RC, 'for update of r skip locked', 'for update of r'], // dos barridos chocan
   [G, RC, ', unaVez: `casa_rec:${x.id}:${x.ciclo}:${x.snz ?? 0}`', ''], // puede salir dos veces
   [G, RC, 'removed_at is null and cycle = $3`', 'removed_at is null and $3::int >= 0`'], // dos toques = dos ciclos
-  [G, D + 'acciones.ts', '(await mismoOrigen()) ? await yo() : null', 'await yo()'], // otro origen
+  [G, D + 'acciones.ts', '  if (!(await mismoOrigen())) return null;\n', ''], // otro origen
   [G, D + 'acciones.ts', 'export async function equipoQuitar(id: string) { const u = await quien();', 'export async function equipoQuitar(id: string, u?: { id: string }) {'], // la persona llega de afuera
   [G, D + '[id]/page.tsx', 'if (!c) notFound();', 'if (!c) redirect("/cuenta/casas");'], // la página no contesta 404
   [G, MAPA, '"exporta": "casas_equipos", ', ''], // no se exporta

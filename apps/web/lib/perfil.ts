@@ -98,7 +98,7 @@ export async function cambiarTelefono(u: Yo, entrada: string, codigo: string): P
 // 18 dic (0483) · Comunidad por tipo: comentarios (comcm), respuestas y menciones (comrs), Me gusta y votos (comrx), «al teléfono» (compush); «com» = lo demás.
 // 21 dic (0503, mandato D de Auto) · veh = «Recordatorios de tu carro» (veh_recordatorio y veh_retiro; el progreso del taller no depende de esto: cambio 22).
 // 23 dic (0841, Hogar H-7) · casa = «Recordatorios de tu casa» (casa_recordatorio).
-export const AVISOS = ["ord", "cit", "emp", "com", "comcm", "comrs", "comrx", "compush", "dig", "msg", "evt", "evtR", "evtG", "hoy", "of", "mailR", "mailW", "quiet", "cpa", "mkt", "veh", "casa"] as const;
+export const AVISOS = ["ord", "cit", "emp", "com", "comcm", "comrs", "comrx", "compush", "dig", "msg", "evt", "evtR", "evtG", "hoy", "of", "mailR", "mailW", "quiet", "cpa", "mkt", "casa", "veh"] as const;
 export const AVISOS_DEF: Record<(typeof AVISOS)[number], boolean> = { ord: true, cit: true, emp: true, com: true, comcm: true, comrs: true, comrx: true, compush: true, dig: false, msg: true, evt: true, evtR: true, evtG: true, hoy: true, of: false, mailR: true, mailW: false, quiet: true, veh: true, casa: true, cpa: false, mkt: false };
 export async function avisosDe(userId: string) {
   const p = (await db().query<{ p: Record<string, boolean> }>(`select notif_prefs as p from users where id = $1`, [userId])).rows[0]?.p ?? {};

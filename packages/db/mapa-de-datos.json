@@ -461,6 +461,8 @@
     "driver_profiles.indep_status_reason": {"sale": false, "ve": "la escribe el equipo o el sistema al pausar o suspender a un independiente (9w-5): la app se lo dice con su propio texto, no con la nota"},
     "mandao_recurrences.ended_reason": {"sale": true, "ve": "la pone el servidor al quitar el «cada semana» (lib/reparto-envios.ts cambiarRepeticion: «Quitado por quien lo pidió»)"},
     "vehicle_services.note": {"sale": true, "ve": "la escribe la persona en «Lo hice yo» (Mis vehículos): es suya"},
+    "home_services.note": {"sale": true, "ve": "la escribe la persona en «Lo hice yo» (Mi casa): es suya"},
+    "home_equipment.note": {"sale": true, "ve": "la escribe la persona en su equipo (Mi casa): es suya"},
     "driver_ledger.note":{"sale": false, "ve": "la escribe el equipo al ajustar o reclamar (9w-2): es su porqué interno; el asiento y su monto sí salen"},
     "driver_stripe_accounts.paused_reason":{"sale": false, "ve": "la escribe el equipo al pausar los pagos de un repartidor (9w-2); la app le dice que sus pagos están en pausa con su propio texto"},
     "leg_charge_refunds.reason":{"sale": false, "ve": "la escribe el equipo al devolver lo de un envío (9w-2); quien pagó ve la devolución en su recibo"},

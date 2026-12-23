@@ -17,7 +17,7 @@ const cargarOP = (DB) => cargar('apps/web/lib/oficios-publico.ts', new Proxy({ '
 async function carreras() {
   const { Pool } = require(path.join(__dirname, '..', '..', 'apps/web/node_modules/pg')), P = new Pool({ connectionString: ENT.DBURL, max: 4 });
   const DB = { db: () => P, tx: async (f) => { const c = await P.connect(); try { await c.query('begin'); const r = await f(c); await c.query('commit'); return r; } catch (e) { await c.query('rollback'); throw e; } finally { c.release(); } } };
-  const MC = cargar('apps/web/lib/mi-casa.ts', { './db': DB }), OP = cargarOP(DB), U = (await P.query(`insert into users (phone, first_name) values ('+1570555' || lpad((random() * 9999)::int::text, 4, '0'), 'Carrera') returning id::text`)).rows[0].id;
+  const MC = cargar('apps/web/lib/mi-casa.ts', { './db': DB }), OP = cargarOP(DB), U = (await P.query(`insert into users (phone, first_name) values ($1, 'Carrera') returning id::text`, [await require('../lib/telefono-libre.cjs').telNuevo(async (t, p) => (await P.query(t, p)).rows[0])])).rows[0].id;
   try {
     const D = (await P.query(`insert into user_addresses (user_id, street, zip) select $1, g || ' Race St', '18201' from generate_series(1, 2) g returning id::text`, [U])).rows.map((x) => x.id), b = { kind: 'casa', tenure: 'dueno' };
     const vivas = async () => (await P.query(`select id::text, is_default as def from user_homes where user_id = $1 and removed_at is null`, [U])).rows;
@@ -40,7 +40,7 @@ async function carreras() {
     await C.query('begin');
     const MC = cargar('apps/web/lib/mi-casa.ts', { './db': DB });
     const RC = cargar('apps/web/lib/recordatorios-casa.ts', { './db': DB, './mi-casa': MC, './config': { valor: async () => prendido, cfgSql: () => '10' }, './avisos': { avisar: async (u, tpl, vars, o) => { if (falla) return false; avisos.push({ u, tpl, vars, ...o }); } } });
-    const [A, B] = (await q(`select id::text from users where not exists (select 1 from user_homes h where h.user_id = users.id) and status = 'active' and purged_at is null order by created_at, id limit 2`)).rows.map((x) => x.id);
+    const [A, B] = (await q(`select id::text from users where not exists (select 1 from user_homes h where h.user_id = users.id) and status = 'active' and purged_at is null order by users.created_at, users.id limit 2`)).rows.map((x) => x.id);
     // El mediodía donde vive Ana (y la fecha de allá), a cualquier hora que corra la prueba.
     const pon = async (hora) => { const h = new Date().getUTCHours(), d = ((hora - h + 36) % 24) - 12; await q(`update cities set timezone = $1 where id = 'hzl'`, [d === 0 ? 'Etc/GMT' : `Etc/GMT${d > 0 ? '-' : '+'}${Math.abs(d)}`]); };
     await pon(13); await q(`update users set home_city_id = 'hzl', notif_prefs = '{}' where id = any($1::uuid[])`, [[A, B]]);
@@ -78,7 +78,7 @@ async function carreras() {
 
     // 2 · Entradas malas y topes.
     for (const [p, m] of [[{ kind: 'nave' }, 'un tipo que no existe'], [{ kind: 'otro' }, '«Otro» sin nombre'], [{ kind: 'aire', anio: 1800 }, 'un año imposible'], [{ kind: 'aire', garantia: '2026-02-31' }, 'una fecha que no existe'], [{ kind: "x'--" }, 'un tipo con otra forma'], [{}, 'nada']]) if ((await MC.guardarEquipo(A, cA, null, p)).ok) throw new Error('ASSERT entra ' + m);
-    for (const [p, m] of [[{ fecha: await mas(1), que: 'Futuro' }, 'mañana'], [{ fecha: hoy, que: ' ' }, 'sin texto'], [{ fecha: hoy, que: 'Caro', costo: '9999999999' }, 'un costo imposible'], [{ fecha: hoy, que: 'Raro', costo: '1.2.3' }, 'un costo que no es número'], [{ fecha: hoy, que: 'Ajeno', equipo: cB }, 'un equipo que no es de la casa']]) if ((await MC.anotar(A, cA, p)).ok) throw new Error('ASSERT entra ' + m);
+    for (const [p, m] of [[{ fecha: await mas(1), que: 'Futuro' }, 'mañana'], [{ fecha: hoy, que: ' ' }, 'sin texto'], [{ fecha: hoy, que: 'Caro', costo: '9999999.99' }, 'un costo imposible'], [{ fecha: hoy, que: 'Raro', costo: '1.2.3' }, 'un costo que no es número'], [{ fecha: hoy, que: 'Ajeno', equipo: cB }, 'un equipo que no es de la casa']]) if ((await MC.anotar(A, cA, p)).ok) throw new Error('ASSERT entra ' + m);
     ok(true, 'lo que no vale se rechaza con su mensaje (11 casos)');
     const s1 = await MC.anotar(A, cA, { fecha: hoy, que: 'Cambié\u202e el filtro', costo: '24,99', equipo: e1.id });
     const ap = await MC.apuntes(A, cA);

@@ -23,16 +23,16 @@ export const fechaOk = (s: unknown): s is string => { const f = String(s ?? ""),
 /* ── Las casas ── */
 export type MiCasa = { id: string; address: string; dir: string; kind: string; tenure: string; beds: number | null; baths: number | null; sqft: number | null; year: string | null; pets: string | null; heat: string | null; heatAge: string | null; wh: string | null; whAge: string | null; access: string | null; def: boolean; viva: boolean; /* false: la persona borró esa dirección; la reserva ya no usa esta casa */ equipos: number; tocan: number };
 const DIR = `concat_ws(', ', a.street || coalesce(' ' || nullif(a.apt, ''), ''), a.zip)`;
-const LISTA = (una: boolean) => `select h.id::text, h.address_id::text as address, ${DIR} as dir, h.kind, h.tenure, h.beds, h.baths::float as baths, h.sqft, h.year_band as year, h.pets, h.heat, h.heat_age as "heatAge", h.water_heater as wh, h.wh_age as "whAge", h.access_note as access, h.is_default as def, a.removed_at is null as viva,
+const LISTA = `select h.id::text, h.address_id::text as address, ${DIR} as dir, h.kind, h.tenure, h.beds, h.baths::float as baths, h.sqft, h.year_band as year, h.pets, h.heat, h.heat_age as "heatAge", h.water_heater as wh, h.wh_age as "whAge", h.access_note as access, h.is_default as def, a.removed_at is null as viva,
          (select count(*)::int from home_equipment e where e.home_id = h.id and e.user_id = $1 and e.removed_at is null) as equipos,
          (select count(*)::int from home_reminders r where r.home_id = h.id and r.user_id = $1 and r.status = 'activo' and r.removed_at is null and coalesce(r.snooze_until, r.due_on) <= hoy_de_persona($1)) as tocan
     from user_homes h join user_addresses a on a.id = h.address_id
-   where h.user_id = $1 and h.removed_at is null${una ? " and h.id = $2::uuid" : ""} order by h.is_default desc, h.created_at desc, h.id limit 20`;
+   where h.user_id = $1 and h.removed_at is null`;
 export async function misCasas(userId: string): Promise<MiCasa[]> {
-  return esId(userId) ? (await db().query<MiCasa>(LISTA(false), [userId])).rows : [];
+  return esId(userId) ? (await db().query<MiCasa>(`${LISTA} order by h.is_default desc, h.created_at desc, h.id limit 20`, [userId])).rows : [];
 }
 export async function miCasa(userId: string, id: string): Promise<MiCasa | null> {
-  return esId(userId) && esId(id) ? (await db().query<MiCasa>(LISTA(true), [userId, id])).rows[0] ?? null : null;
+  return esId(userId) && esId(id) ? (await db().query<MiCasa>(`${LISTA} and h.id = $2::uuid`, [userId, id])).rows[0] ?? null : null;
 }
 export async function quitarCasa(userId: string, id: string): Promise<Res> {
   if (!esId(userId) || !esId(id)) return { ok: false, msg: NO };
@@ -61,7 +61,7 @@ export async function equiposDe(userId: string, casa: string): Promise<Equipo[]>
     `select e.id::text, e.kind, k.name as t, e.name as nombre, e.brand as marca, e.model as modelo, e.year::int as anio, e.warranty_until::text as garantia, coalesce(e.warranty_until >= hoy_de_persona($1), false) as "garantiaViva", e.note as nota, k.task as tarea, k.every_months::int as cada,
             exists (select 1 from home_reminders r where r.equipment_id = e.id and r.user_id = $1 and r.status = 'activo' and r.removed_at is null) as recordatorio
        from home_equipment e join home_equipment_kinds k on k.key = e.kind
-      where e.user_id = $1 and e.home_id = $2::uuid and e.removed_at is null order by k.sort, e.created_at, e.id limit ${MAX_EQUIPOS * 2}`, [userId, casa])).rows;
+      where e.user_id = $1 and e.home_id = $2::uuid and e.removed_at is null order by k.sort, e.created_at, e.id limit 80`, [userId, casa])).rows;
 }
 export type EquipoIn = { kind: string; nombre?: string | null; marca?: string | null; modelo?: string | null; anio?: number | null; garantia?: string | null; nota?: string | null };
 type EquipoLimpio = { kind: string; nombre: string | null; marca: string | null; modelo: string | null; anio: number | null; garantia: string | null; nota: string | null };

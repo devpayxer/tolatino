@@ -37,19 +37,19 @@ Guardas tu casa una vez y ahí queda todo: sus **equipos**, lo que **toca** hace
 
 ---
 
-# English
+## English
 
-## What it does
+### What it does
 You save your home once and everything stays there: its **equipment**, what is **due**, **active warranties**, the jobs you booked on To'Latino and what you did yourself. It is private: a business only sees the home for its own visit.
 
-## How to use it
+### How to use it
 1. Go to **My account › My home** and tap **Add home**. Pick your address, the home type and whether you own or rent. The rest is optional.
 2. Tap the home to open it, then **Add item**: heating, water heater, refrigerator and others. Save the brand, the model and when the manufacturer warranty ends.
 3. On an item, tap **Remind me**. We suggest what it usually needs and how often; you pick the date.
 4. With **New** you create your own reminder, without an item.
 5. Under **I did it myself**, tap **Add** to log what you or someone else fixed, with its cost.
 
-## What happens in each case
+### What happens in each case
 | Case | What happens |
 |---|---|
 | A reminder's date arrives | We notify you once, at your city's time. |
@@ -63,7 +63,7 @@ You save your home once and everything stays there: its **equipment**, what is *
 | The home has an active or paused plan | It cannot be removed. Cancel the plan first. |
 | You delete your account | Your items, entries and reminders are emptied. |
 
-## FAQ
+### FAQ
 **Does To'Latino notify me without my asking?** No. We only remind you about what you turn on.
 
 **How often should I check my equipment?** Our suggestion is the usual interval. If your manual says otherwise, change the months.

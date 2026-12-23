@@ -6,7 +6,10 @@ import { anotar, apuntes, guardarEquipo, historialCasa, NO, quitarApunte, quitar
 import { elegirCasa, guardarCasa, type CasaIn } from "@/lib/oficios-publico";
 import { apagar, aplazar, buscarQuien, crearRecordatorio, yaLoHice, type RecIn } from "@/lib/recordatorios-casa";
 
-const quien = async () => ((await mismoOrigen()) ? await yo() : null);
+async function quien() {
+  if (!(await mismoOrigen())) return null;
+  return yo();
+}
 const obj = <T,>(p: T): T => (p && typeof p === "object" ? p : ({} as T));
 const no = { ok: false as const, msg: NO };
 

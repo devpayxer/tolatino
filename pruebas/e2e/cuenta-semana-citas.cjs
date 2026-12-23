@@ -21,7 +21,7 @@ const ok = (c, m) => { if (!c) throw new Error('ASSERT ' + m); console.log('  �
     await C.query('begin');
     const [A, B, D] = (await q(`select id::text from users u where status = 'active' and purged_at is null and first_name is not null
       and not exists (select 1 from operations o where o.user_id = u.id) and not exists (select 1 from onboarding_drafts d where d.user_id = u.id)
-      and not exists (select 1 from reviews r where r.user_id = u.id) and not exists (select 1 from businesses b where b.owner_user_id = u.id) order by created_at, id limit 3`)).rows.map((x) => x.id);
+      and not exists (select 1 from reviews r where r.user_id = u.id) and not exists (select 1 from businesses b where b.owner_user_id = u.id) order by created_at, u.id limit 3`)).rows.map((x) => x.id);
     ok(A && B && D, 'tres personas sin nada de antes');
     await q(`update users set home_city_id = 'hzl' where id = any($1::uuid[])`, [[A, B, D]]);
     const NEG = 'plomeria-rodriguez';
@@ -42,13 +42,16 @@ const ok = (c, m) => { if (!c) throw new Error('ASSERT ' + m); console.log('  �
     ok(de('esp').length === 1 && de('esp')[0].href === `/cita/${esp}` && de('esp')[0].extra === null, 'la que espera respuesta, también');
     ok(de('rev').length === 1 && de('rev')[0].href === `/cita/${hecha}` && de('rev')[0].extra === 'appointment', 'la terminada pide su reseña');
     ok(r.mes.reservas >= 3 && r.mes.negocios <= 1, `el mes cuenta las citas (${r.mes.reservas} reservas)`);
+    await q(`update operations set status_detail = 'seg' where number = $1`, [esp]); const rs = await MC.resumen(A);
+    ok(!rs.pend.some((x) => x.kind === 'esp') && rs.pend.some((x) => x.kind === 'alt' && x.extra === 'seg' && x.href === `/cita/${esp}`) && rs.agenda.find((x) => x.href === `/cita/${esp}`).extra === 1, 'si no aceptan su seguro, le toca decidir: no dice que esperan respuesta');
+    await q(`update operations set status_detail = null where number = $1`, [esp]);
     ok(![...hrefs, ...r.pend.map((z) => z.href)].includes(`/cita/${ajena}`), 'la de otra persona no sale en Tu semana ni en lo pendiente');
     const rb = await MC.resumen(B);
     ok(rb.cnt.proximas === 1 && rb.agenda.length === 1 && rb.agenda[0].href === `/cita/${ajena}` && !rb.pend.length, 'y esa persona solo ve la suya');
 
     const MS = cargarApp('apps/web/lib/mis-solicitudes.ts', { ...base, 'apps/web/lib/solicitudes.ts': { vencerSolicitudes: async () => {}, vencerEmergencias: async () => {} } });
     // La base sembrada puede no traer ninguna con respuesta: a una se le pone (dentro de la transacción).
-    const una = await v1(`update service_requests set status = 'answered', valid_until = now() + interval '1 day' where id = (select id from service_requests where user_id is not null and mode in ('pre', 'pq', 'pz') order by id desc limit 1) returning user_id::text as u`);
+    const una = await v1(`update service_requests set status = 'answered', valid_until = now() + interval '1 day' where id = (select r.id from service_requests r where r.user_id is not null and r.mode in ('pre', 'pq', 'pz') order by r.id desc limit 1) returning user_id::text as u`);
     if (una) ok((await MC.resumen(una.u)).cnt.cotizadas >= 1, 'una cotización con respuesta se cuenta');
     const con = (await q(`select user_id::text as u from service_requests where user_id is not null group by user_id having count(*) <= 10 order by max(id) desc limit 25`)).rows;
     let dif = 0, tot = 0;

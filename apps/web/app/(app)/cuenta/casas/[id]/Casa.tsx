@@ -17,7 +17,9 @@ import { apunteGuardar, apunteQuitar, apuntesMas, equipoGuardar, equipoQuitar, h
 const caja = (ymd: string, es: boolean) => cajaFecha(`${ymd}T12:00:00Z`, "UTC", es);
 const fechaL = (ymd: string, es: boolean) => { const c = caja(ymd, es); return es ? `${c.dd} ${c.mo} ${ymd.slice(0, 4)}` : `${c.mo} ${c.dd}, ${ymd.slice(0, 4)}`; };
 const ymdDe = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-const enMeses = (n: number) => { const d = new Date(), dia = d.getDate(); d.setDate(1); d.setMonth(d.getMonth() + n); d.setDate(Math.min(dia, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate())); return ymdDe(d); };
+/* Dentro de n meses, el mismo día (o el último del mes): solo la fecha que se propone en el campo; la persona la cambia. */
+const enMeses = (n: number) => { const [y, m, d] = ymdDe(new Date()).split("-").map(Number) as [number, number, number], k = m - 1 + n, Y = y + Math.floor(k / 12), M = k % 12;
+  return `${Y}-${String(M + 1).padStart(2, "0")}-${String(Math.min(d, new Date(Date.UTC(Y, M + 1, 0)).getUTCDate())).padStart(2, "0")}`; };
 type Modo = null | { k: "equipo"; id: string | null } | { k: "anotar" } | { k: "rec"; equipo: Equipo | null };
 const EQ0 = { kind: "", nombre: "", marca: "", modelo: "", anio: "", garantia: "", nota: "" };
 

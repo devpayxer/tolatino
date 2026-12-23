@@ -100,7 +100,7 @@ export async function resumen(userId: string) {
        union all
        (select 'cita', ${ISO("o.scheduled_at")}, c.timezone, ((o.scheduled_at at time zone c.timezone)::date - (now() at time zone c.timezone)::date)::int,
                concat_ws(' · ', b.name, o.details->'svc'->>'es'), concat_ws(' · ', b.name, coalesce(nullif(o.details->'svc'->>'en', ''), o.details->'svc'->>'es')), o.business_id, ${EST_MESA},
-               '/cita/' || o.number, 0
+               '/cita/' || o.number, (o.status = 'pending' and coalesce(o.status_detail, '') = 'seg')::int
           from operations o join businesses b on b.id = o.business_id join cities c on c.id = o.city_id
          where o.user_id = $1 and o.kind = 'appointment' and ${UP_MESA} and o.scheduled_at < now() + interval '8 days' order by o.scheduled_at limit 6)
        union all
@@ -124,8 +124,8 @@ export async function resumen(userId: string) {
     // Pendiente de ti: respuestas que esperan a la persona y reseñas por escribir (lo terminado en 14 días, sin reseña).
     // Seguridad · S-02 · chat_threads tiene RLS: la persona, lo suyo.
     qAcceso<{ kind: "alt" | "iv" | "esp" | "rev" | "msg"; t: string; biz: string; href: string; at: string; tz: string; extra: string | null }>({ usuario: userId },
-      `(select 'alt' as kind, b.name as t, o.business_id as biz, case o.kind when 'appointment' then '/cita/' else '/reserva/' end || o.number as href, ${ISO("o.scheduled_at")} as at, c.timezone as tz, null::text as extra
-          from operations o join businesses b on b.id = o.business_id join cities c on c.id = o.city_id where o.user_id = $1 and o.kind in ('table', 'appointment') and o.status = 'change_proposed' order by o.scheduled_at limit 3)
+      `(select 'alt' as kind, b.name as t, o.business_id as biz, case o.kind when 'appointment' then '/cita/' else '/reserva/' end || o.number as href, ${ISO("o.scheduled_at")} as at, c.timezone as tz, case when o.status = 'pending' then 'seg' end as extra
+          from operations o join businesses b on b.id = o.business_id join cities c on c.id = o.city_id where o.user_id = $1 and o.kind in ('table', 'appointment') and (o.status = 'change_proposed' or o.kind = 'appointment' and o.status = 'pending' and o.status_detail = 'seg') order by o.scheduled_at limit 3)
        union all
        (select 'iv', b.name, a.business_id, '/solicitud/' || a.number, ${ISO("a.interview_at")}, c.timezone, j.title->>'es'
           from job_applications a join businesses b on b.id = a.business_id join cities c on c.id = a.city_id join job_postings j on j.id = a.job_id
@@ -136,7 +136,7 @@ export async function resumen(userId: string) {
           from chat_threads t join businesses b on b.id = t.business_id join cities c on c.id = b.city_id where t.user_id = $1 and t.user_unread > 0 order by t.last_at desc limit 3)
        union all
        (select 'esp', b.name, o.business_id, case o.kind when 'appointment' then '/cita/' else '/reserva/' end || o.number, ${ISO("o.scheduled_at")}, c.timezone, case when o.kind = 'table' then o.party_size::text end
-          from operations o join businesses b on b.id = o.business_id join cities c on c.id = o.city_id where o.user_id = $1 and o.kind in ('table', 'appointment') and o.status = 'pending' order by o.scheduled_at limit 3)
+          from operations o join businesses b on b.id = o.business_id join cities c on c.id = o.city_id where o.user_id = $1 and o.kind in ('table', 'appointment') and o.status = 'pending' and coalesce(o.status_detail, '') <> 'seg' order by o.scheduled_at limit 3)
        union all
        (select distinct on (o.business_id) 'rev', b.name, o.business_id, case o.kind when 'appointment' then '/cita/' || o.number else '/n/' || o.business_id || '/resena' end, ${ISO("coalesce(o.done_at, o.updated_at)")}, c.timezone, o.kind
           from operations o join businesses b on b.id = o.business_id join cities c on c.id = o.city_id

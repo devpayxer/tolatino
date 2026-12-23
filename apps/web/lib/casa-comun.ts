@@ -1,5 +1,5 @@
 /* 23 dic · Hogar H-7 · Las opciones de una casa (las mismas de «Tu casa» al pedir un servicio, n/[id]/Oficios.tsx) y cómo se leen. Sin servidor. */
-import { dosIdiomas } from "./dos-idiomas";
+import { dosIdiomas } from "@/lib/dos-idiomas";
 type L = [string, string, string][];
 export const TIPO: L = [["casa", "Casa", "House"], ["apto", "Apartamento", "Apartment"], ["duplex", "Dúplex o twin", "Duplex or twin"], ["movil", "Casa móvil", "Mobile home"]];
 export const DUENO: L = [["dueno", "Soy dueño", "I own"], ["inq", "Soy inquilino", "I rent"], ["land", "Tengo propiedades de renta", "I have rental properties"]];
