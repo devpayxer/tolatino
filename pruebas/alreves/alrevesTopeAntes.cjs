@@ -11,14 +11,17 @@ const casos = [
   [G, C, 'T > r.over', 'T > 100000'], // el monto escrito en el código
   [G, D, 'if (!o || o.rubro !== "hogar") return [];', 'if (!o) return [];'], // alcanza a Auto
   [G, D, 'L.some((r) => !r) ? "cero"', 'L.some((r) => !r) ? []'], // un estado sin regla queda sin tope
-  [G, D, 'coalesce(cap_excess_cents, 0) + $2::int', '$2::int'], // la segunda borra la primera
-  [G, D, "and o.status = 'confirmed' and", 'and'], // devuelve con la cita cerrada
+  [G, D, "coalesce(o.details#>>'{estados,neg}', ci.state)", 'ci.state'], // el estado de hoy, no el de la reserva
+  [G, C, 'x.viejo ? 0', 'false ? 0'], // toca lo que se aprobó antes
+  [G, D, 'if (t.viejo) return;', ''],
+  [G, D, "and o.status = 'confirmed' for update", "and o.status = 'confirmed'"], // se cierra entre mirar y anotar
   [G, D, "d.status in ('needs_response', 'under_review')", 'false'], // no espera la disputa
-  [G, D, "- coalesce((select sum(d.amount_cents) from disputes d", "- 0 * coalesce((select sum(d.amount_cents) from disputes d"], // sale otra vez lo que devolvió el banco
+  [G, D, "d.status in ('lost', 'accepted')", 'false'], // sale otra vez lo que devolvió el banco
+  [G, D, "(r.idem_key like 'dtp-%' or", '('], // la que Stripe rechazó sale otra vez
   [G, D, 'kinds: ["deposit"]', 'kinds: ["deposit", "estimate"]'],
-  [G, D, '`dtp-${opId}-${o.n}`', '`dtp-${opId}-${n}`'], // dos a la vez salen las dos
+  [G, D, '`dtp-${opId}-${o.n}`', '`dtp-${opId}`'], // la segunda se confunde con la primera
   [G, 'apps/web/lib/barrido.ts', '["depositoTope", async', '["depositoTopeNo", async'],
-  [G, 'apps/web/lib/deposito-sobra.ts', 'export async function barrerSobras', 'const mal = `update operations set cap_excess_cents = 0`;\nexport async function barrerSobras'], // lo escribe otro
+  [G, 'apps/web/lib/deposito-sobra.ts', 'export async function barrerSobras', 'const mal = `update operations set deposit_max_cents = 0`;\nexport async function barrerSobras'], // lo escribe otro
   [G, M, 'default true', 'default false'],
   [G, D, '/* Los estados que tocan', '/* Los estados que tocan hoy', false], // control: un comentario
 ];

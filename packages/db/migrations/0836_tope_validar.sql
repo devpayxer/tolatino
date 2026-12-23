@@ -4,5 +4,5 @@
 begin;
 set local lock_timeout = '5s';
 set local statement_timeout = '5min';
-alter table operations validate constraint operations_cap_excess_check;
+alter table operations validate constraint operations_deposit_max_check;
 commit;

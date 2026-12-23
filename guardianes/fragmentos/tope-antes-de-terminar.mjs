@@ -1,7 +1,7 @@
 // 23 dic (Hogar) · Guardián topeAntesDeTerminar: en un trabajo de Hogar, lo cobrado y lo retenido antes de terminar se compara con el tope del estado también al aprobar el presupuesto.
 //   (1) la cuenta mira cada regla por separado, con lo retenido si ese estado lo cuenta, y no lleva ningún monto ni estado escrito;
-//   (2) lo que hay que devolver se anota en la transacción que aprueba, y solo lo escribe anotarTope;
-//   (3) se devuelve por devolverOperacion, solo del depósito, con la cita abierta, esperando otra devolución en camino o una disputa, sin pasar de lo que queda;
+//   (2) el depósito que se permite se anota en la transacción que aprueba, y solo lo escribe anotarTope; una cita aprobada antes de esta regla no se toca;
+//   (3) lo que sobra se calcula contra lo que el negocio tiene ahora y se anota con la cita tomada, abierta, sin otra devolución en camino ni una disputa;
 //   (4) la llave sale del libro (dos a la vez chocan y sale una) y el barrido termina lo cortado;  (5) lo retenido cuenta de fábrica.
 // Al revés: pruebas/alreves/alrevesTopeAntes.cjs. Lo que pasa de verdad: pruebas/e2e/deposito-tope.cjs y deposito-tope-cuenta.cjs.
 const G = "topeAntesDeTerminar";
@@ -15,17 +15,19 @@ export function topeAntesDeTerminar({ existsSync, readFileSync, falla, sinComent
   if (!si(c, "x.reglas.filter((r) => T > r.over)", "Math.floor((T * r.num) / r.den)", "tocan.filter((r) => r.cuenta).map((r) => Math.max(0, r.max - queda))", "Math.min(quiere, ...cuentan)", "cuentan.length > 0 && R > cabe")) falla(G, C, 0, "la cuenta no aplica cada regla al depósito y a lo retenido");
   if (/\b\d{4,}\b|["'`][A-Z]{2}["'`]/.test(c)) falla(G, C, 0, "un monto o un estado escrito en el código: el tope es un dato (deposit_rules)");
   if (!si(d, 'if (!o || o.rubro !== "hogar") return [];', 'return L.some((r) => !r) ? "cero"', "r.on && !!e && r.scope === e", "r.holds_count as cuenta")) falla(G, D, 0, "las reglas no salen de deposit_rules, o un estado sin la suya deja retener");
+  if (!si(d, "coalesce(o.details#>>'{estados,neg}', ci.state)", "when o.details ? 'estados' then o.details#>>'{estados,casa}'")) falla(G, D, 0, "no mandan los estados guardados al reservar");
+  if (!si(c, "x.viejo ? 0", "!x.viejo && cuentan.length > 0")) falla(G, C, 0, "una cita aprobada antes de esta regla cambia sola");
   // (2)
-  if (!si(d, "cap_excess_cents = coalesce(cap_excess_cents, 0) + $2::int")) falla(G, D, 0, "anotarTope no acumula lo que hay que devolver");
-  for (const f of archivos.filter((x) => x !== D && /^(apps\/web|packages|services)\/.*\.(tsx?|mjs|js)$/.test(x) && existsSync(x))) if (/\bcap_excess_cents\s*=(?!=)/.test(sinComent(f))) falla(G, f, 0, "lo que pasa del tope lo escribe solo anotarTope");
+  if (!si(d, "if (t.viejo) return;", "set deposit_max_cents = $2::int", "permitido: t.tope ?? Math.max(total, p.deposito)")) falla(G, D, 0, "anotarTope no deja el depósito que se permite");
+  for (const f of archivos.filter((x) => x !== D && /^(apps\/web|packages|services)\/.*\.(tsx?|mjs|js)$/.test(x) && existsSync(x))) if (/\bdeposit_max_cents\s*=(?!=)/.test(sinComent(f))) falla(G, f, 0, "el depósito permitido lo escribe solo anotarTope");
   // (3)
-  const listo = d.slice(d.indexOf("const LISTO"), d.indexOf("async function reglasDe("));
-  if (!si(listo, "o.status = 'confirmed'", "r.status = 'pending'", "d.status in ('needs_response', 'under_review')", "${DEBE} > 0")) falla(G, D, 0, "se devuelve con la cita cerrada, otra devolución en camino o una disputa abierta");
-  if (!(/least\( coalesce\(o\.cap_excess_cents, 0\) - coalesce\(\(select sum\(r\.amount_cents\)[^;]*? 'dtp-'[^;]*?sum\(p\.amount_cents - p\.refunded_cents\)[^;]*?- coalesce\(\(select sum\(d\.amount_cents\)[^;]*?'lost', 'accepted'/).test(d)) falla(G, D, 0, "lo que falta no descuenta lo que ya salió o lo que devolvió el banco");
-  if (!si(d, 'kinds: ["deposit"], por: "policy"') || (d.match(/\$\{LISTO\}/g) ?? []).length !== 2) falla(G, D, 0, "el exceso sale solo del depósito y solo cuando está listo");
+  const tiene = d.slice(d.indexOf("const TIENE"), d.indexOf("const LISTO")), listo = d.slice(d.indexOf("const LISTO"), d.indexOf("async function reglasDe(")), dev = d.slice(d.indexOf("export async function devolverExceso("), d.indexOf("export async function barrerTopes("));
+  if (!si(tiene, "p.amount_cents - p.refunded_cents", "r.status = 'pending' or (r.status = 'failed'", "r.idem_key like 'dtp-%'", "sum(d.amount_cents)", "d.status in ('lost', 'accepted')")) falla(G, D, 0, "lo que tiene el negocio no descuenta lo que ya salió o lo que le quitó el banco");
+  if (!si(listo, "o.status = 'confirmed'", "r.status = 'pending' and r.manual_at is null", "d.status in ('needs_response', 'under_review')")) falla(G, D, 0, "se devuelve con la cita cerrada, otra devolución en camino o una disputa abierta");
+  if (!si(dev, "txAcceso(", "o.status = 'confirmed' for update", "${LISTO}", "anotarDevolucionOperacion(c,", 'kinds: ["deposit"], por: "policy"') || dev.indexOf("for update") > dev.indexOf("${LISTO}")) falla(G, D, 0, "la devolución se anota sin la cita tomada en la misma transacción, o no sale solo del depósito");
   // (4)
-  if (!si(d, "idem: `dtp-${opId}-${o.n}`", "r.idem_key like 'dtp-' || o.id::text || '-%') as n")) falla(G, D, 0, "la llave no sale de las devoluciones que ya hay en el libro");
-  if (!plano(B).includes('["depositoTope", async () => (await import("./deposito-tope")).barrerTopes()]')) falla(G, B, 0, "el barrido no termina lo que se cortó");
+  if (!si(dev, "idem: `dtp-${opId}-${o.n}`", "r.idem_key like 'dtp-%') as n")) falla(G, D, 0, "la llave no sale de las devoluciones que ya hay en el libro");
+  if (!plano(B).includes('["depositoTope", async () => (await import("./deposito-tope")).barrerTopes()]') || !si(d, "${LISTO} and ${TIENE} > o.deposit_max_cents")) falla(G, B, 0, "el barrido no termina lo que se cortó");
   // (5)
   if (!/holds_count boolean not null default true/.test(readFileSync(M, "utf8"))) falla(G, M, 0, "lo retenido cuenta de fábrica");
 }
