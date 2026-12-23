@@ -39,6 +39,9 @@ Comprobaciones:
 - trasladoDosLugares y cotizaAutoSinLugar en verde sin editarlos
 - La semilla no corre fuera del sandbox (candado legal_entorno)
 
+De la revisión previa (comprobado en el código):
+- `subcategory_id` lo llenan en Hogar «hasta 3» y pre-estimado (del servicio pedido); la urgencia no la lleva. La analítica de Auto no cambia.
+
 ### 2. Hasta 3 presupuestos de Hogar por el mismo trabajo
 **Sensible** · unas 1.5 h
 
@@ -58,6 +61,12 @@ Comprobaciones:
 - Si vence sin respuesta, el cliente recibe el aviso una vez
 - Un solo candidato: la pantalla lo dice, no promete tres
 
+De la revisión previa (comprobado en el código):
+- «Mandar otra vez» pasa por las mismas reglas que pedir, también en Hogar: interruptor, zona, servicio vivo, una abierta y topes; el reenvío se anota en `form.re` y cuenta en el día. `cuentaPq` y `abiertaDe` reciben el rubro. Prueba: reenviar hasta llegar al tope.
+- «Una abierta» en Hogar se mira por la subcategoría del servicio pedido, no por el id del servicio: el mismo trabajo pedido desde la ficha de otro negocio es el mismo.
+- El aviso de vencido de «hasta 3» es solo de Hogar (`r.rubro`); Auto queda como hoy, con su prueba.
+- Una empresa de mudanza (NEG-HOGAR-47) sin licencia declarada no entra en los candidatos ni al pedir ni al mandar otra vez, y su panel se lo dice (lo elegido 5). Falta decir en el plan qué pasa con su reserva directa: por ahora sigue como hoy.
+
 ### 3. Unidades: pie lineal, cuadro de techo, yarda y punto eléctrico
 **Sensible** · unas 1 h
 
@@ -74,6 +83,27 @@ Comprobaciones:
 - «No sé la medida» sigue pidiendo estimado antes de cerrar (sinMedida)
 - Ficha, visita, panel, cita y Super Admin dicen la misma unidad
 - llantaPorCantidad ampliado con su «al revés»; hogar-medida en verde
+
+**Las unidades (claves, topes por reserva y cómo se leen).** `salida` no cambia: sigue siendo salida de aire.
+
+| Clave | Junto al precio | Tope | Al cliente se le dice |
+|---|---|---|---|
+| `pie2` | pie² | 20,000 | |
+| `pie` | pie lineal | 5,000 | Se mide el largo, no el ancho |
+| `cuarto` | cuarto | 20 | |
+| `cuadro` | cuadro | 200 | 1 cuadro = 100 pies cuadrados de techo |
+| `yarda` | yarda cúbica | 200 | 1 yarda cúbica cubre unos 100 pies cuadrados con 3 pulgadas |
+| `punto` | punto | 100 | 1 punto = una toma, una luz o una salida de pared |
+| `salida` | salida | 60 | |
+
+**Qué plantilla usa cada una:** `punto`, luces empotradas (05 y 20) y las dos de cableado (55); `pie`, zócalos (09 y 12); `cuarto`, pintura (14), alfombra (13) y empaque (48); `pie2`, las demás. `cuadro` y `yarda` no tienen plantilla todavía: las pone el negocio en techos (23) y jardinería (34), que desde ahora admiten «por medida», igual que carpintería (09), canaletas (24) y cercas (31).
+
+De la revisión previa (comprobado en el código):
+- La migración copia la unidad de la plantilla a los borradores del alta (sin precio, sin vender y sin unidad). Los que ya tenían precio sin unidad quedan escritos en pie². Los que cobran por otra unidad que la de su plantilla no se cambian: salen en el registro de la migración.
+- El editor no trae unidad puesta: la pide, y el servidor rechaza la que falta o no existe.
+- «Reservar otra vez» lleva la unidad; si el negocio la cambió, el número de antes se descarta y se pregunta de nuevo.
+- «Lo que el cliente vio» incluye la unidad: si cambió, no se reserva aunque el total dé igual.
+- Vuelta atrás: la app anterior leería una unidad nueva como pie². Antes de volver, se dejan de vender esos servicios (cabecera de la 0753).
 
 ### 4. Opciones con precio y secciones
 **Sensible** · unas 1.5 h
@@ -92,6 +122,11 @@ Comprobaciones:
 - Editar un servicio de Auto no borra sus opciones
 - Cambiar la plantilla no cambia lo ya publicado
 - Desaparece «escríbenos» del panel
+
+De la revisión previa (comprobado en el código):
+- En un servicio por medida o por hora, el precio de una opción se suma al de la unidad y se multiplica por la cantidad (`calcularVisita`). El editor dice «por pie²» o «por hora» junto al precio de cada opción y enseña un total de ejemplo; lo que se cobra una vez va como extra. Prueba de dinero con medida, opción y mínimo.
+- La elección viaja por posición. «Lo que el cliente vio» lleva también los nombres de las opciones elegidas y el servidor los compara: reordenarlas o reemplazarlas con el mismo precio no reserva otra cosa.
+- Las opciones sugeridas sin precio no se guardan en `svc_opts`: el editor las lee de la plantilla y solo entran al guardar con el precio confirmado. Un +$0 confirmado sí vale.
 
 ### 5. Avisos y marcas a la vista
 **No sensible** · unas 0.5 h
@@ -138,6 +173,11 @@ Comprobaciones:
 - No cuenta como «no llegó» de ninguno de los dos
 - Queda en la auditoría y en Super Admin
 
+De la revisión previa (comprobado en el código):
+- Necesita su propio cierre: `cerrarCita` totaliza lo reservado, y el disparador de la sobra y `cita_en_persona` solo miran `status_detail = 'done'`. La base calcula la sobra y el resto en persona también para este detalle; el depósito aún retenido se cobra o se suelta antes; un estimado enviado sin respuesta pasa a `superseded`. Se amplía `citaCierraConTotal`.
+- Antes de construir, este plan lleva una tabla de qué se cobra por cada forma (visita, visita gratis si lo arreglan, fijo, por hora, por medida, presupuesto, emergencia, gratis y plan), leída de lo copiado en la cita (`details.k` y lo reservado), nunca del servicio de hoy. Cada fila es una prueba.
+- Un detalle nuevo se leería como «Terminada»: se decide y se prueba qué hace cada lector (panel, reseñas, Mis actividades, Ayuda, visita del plan y analítica). La Ayuda deja disputar el cobro.
+
 ### 8. Llevarlo al local (puede quedar fuera)
 **Sensible** · unas 1.25 h
 
@@ -152,6 +192,9 @@ Comprobaciones:
 - Regla de cancelar y depósito, la de un taller
 - Ninguna copia suelta de «rubro hogar = domicilio» (buscar la clase)
 - Los textos nombran el aparato, no «tu carro»
+
+De la revisión previa (comprobado en el código):
+- `limpiarOficio` no guarda `w` en Hogar: tiene que conservar «deja». Prueba: guardar el precio dos veces y sigue siendo de mostrador. El «espera» que escribe el alta no convierte nada.
 
 ### 9. Mudanza con dos lugares (puede quedar fuera, entera)
 **Sensible** · unas 2 h
@@ -170,6 +213,10 @@ Comprobaciones:
 - traslado y traslado-ui de Auto en verde sin cambios
 - Ningún texto dice «vehículo» o «carro»
 - La mudanza de Transporte sigue igual
+
+De la revisión previa (comprobado en el código):
+- El destino pasa por `lugarCita`, que hoy solo se pide en los modos `pre` y `tr`: zona antes, exacto solo con la cita confirmada. El inventario es de claves cerradas y ninguna clave de `form` admite el texto de un lugar.
+- El candado de la licencia (lo elegido 5) va en la pieza 2, no aquí.
 
 ### 10. Super Admin, ayuda y cierre
 **Sensible** · unas 1.25 h

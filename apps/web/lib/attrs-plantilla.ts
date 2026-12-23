@@ -16,6 +16,10 @@ export const CLAVES_ATTRS = ["rng", "sz", "days", "w", "walk", "per", "cred", "a
 /* Una clave del tipo que no está en la lista no compila (al revés lo cuida el satisfies). */
 export const CLAVES_COMPLETAS: Exclude<keyof AttrsPlantilla, (typeof CLAVES_ATTRS)[number]> extends never ? true : never = true;
 
+/* Las unidades de «por medida» de Hogar: las de lib/cobro/hogar.ts (este archivo no importa nada que corra). Una de más o de menos no compila; la base repite las claves (0750). */
+export const UNIDADES_U = ["pie2", "pie", "cuarto", "cuadro", "yarda", "punto", "salida"] as const satisfies readonly NonNullable<Attrs["u"]>[];
+export const UNIDADES_COMPLETAS: Exclude<NonNullable<Attrs["u"]>, (typeof UNIDADES_U)[number]> extends never ? true : never = true;
+
 const ent = (v: unknown, lo: number, hi: number): boolean => typeof v === "number" && Number.isInteger(v) && v >= lo && v <= hi;
 const bi = (v: unknown, max: number): boolean => {
   if (!v || typeof v !== "object" || Array.isArray(v) || Object.keys(v).some((k) => k !== "es" && k !== "en")) return false;
@@ -24,7 +28,7 @@ const bi = (v: unknown, max: number): boolean => {
 /* clave → [vale(valor, forma de cobrar), cómo va]. Las de siempre (Auto y Hogar) que no están aquí las valida su motor. */
 const REGLAS: Record<string, readonly [(v: unknown, k: string) => boolean, string]> = {
   pm: [(v) => v === true, "solo true"],
-  u: [(v, k) => (k === "unid" || (k === "cotiza" && typeof v === "object") ? bi(v, 20) : ["pie2", "cuarto", "salida"].includes(v as string)), "por unidad, {es, en} de 2 a 20 letras; en cotiza, eso o pie2, cuarto o salida; en las demás, pie2, cuarto o salida"],
+  u: [(v, k) => (k === "unid" || (k === "cotiza" && typeof v === "object") ? bi(v, 20) : (UNIDADES_U as readonly unknown[]).includes(v)), `por unidad, {es, en} de 2 a 20 letras; en cotiza, eso o una de estas; en las demás, una de estas: ${UNIDADES_U.join(", ")}`],
   dep: [(v) => v === 0, "solo 0: el depósito lo pone el negocio"],
   plan_n: [(v) => v === 0, "solo 0: los pagos los pone el negocio"],
   sem: [(v) => ent(v, 1, 104), "semanas, de 1 a 104"],
