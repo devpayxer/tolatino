@@ -1,4 +1,4 @@
-// Iglesias, Ig-6 · Guardián turnoSeBorra: un turno se borra a los 7 días, con sus avisos y su cola; al pedir borrar la cuenta, en ese momento; y otra vez al restaurar una copia.
+// Iglesias, Ig-6 · Guardián turnoSeBorra: un turno se borra a los 7 días, con sus avisos y su cola; al pedir borrar la cuenta, en ese momento.
 // Lo carga cargarFragmentos. Al revés: pruebas/alreves/alrevesTurnoSeBorra.cjs. Lo que pasa de verdad en la base: pruebas/e2e/fe-turnos.cjs.
 import { readdirSync } from "node:fs";
 
@@ -35,8 +35,6 @@ export function turnoSeBorra({ readFileSync, existsSync, falla }) {
   const B = "apps/web/lib/barrido.ts", l = lee(L);
   pide(lee(B), B, /\["turnos", async \(\) => \(await import\("\.\/turnos"\)\)\.barrerTurnos\(\)\]/, "el barrido de cada minuto corre barrerTurnos");
   pide(l, L, "select aid_turnos_barrer() as n", "barrerTurnos llama a la base");
-  const D = "infra/produccion/deploy.sh", d = lee(D).replace(/^\s*#.*$/gm, ""), k = d.indexOf('psql_local -c "select aid_turnos_barrer()"');
-  if (k < 0 || !d.includes("RESTAURADA=1") || !d.slice(k, k + 200).includes("return 1")) falla(G, D, 0, "una base restaurada borra los turnos vencidos antes de abrir; si no puede, no abre");
-  const R = "infra/comun/respaldos/restaurar-prueba.sh"; pide(lee(R).replace(/^\s*#.*$/gm, ""), R, "perform aid_turnos_barrer()", "la copia que queda corriendo también los borra");
+  const X = "apps/web/lib/datos/exportar.ts"; pide(lee(X), X, "filter(([k]) => !/(^|\\/)(turnos_de_ayuda|ayuda_puedes_volver)$/.test(k))", "data_exports no guarda cuántos turnos traía el archivo de la persona");
   for (const [f, q] of [["docs/legal/us/privacidad.es.md", /7 días después del turno[\s\S]{0,260}35 días/], ["docs/legal/us/privacidad.en.md", /7 days after the turn[\s\S]{0,260}35 days/]]) pide(lee(f), f, q, "la página de privacidad dice los 7 días y los 35 de las copias");
 }

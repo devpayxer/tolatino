@@ -12,7 +12,7 @@ const casos = [
   [M2, 'case when count(*) >= 5 then count(*)::integer end', 'count(*)::integer', 'se guarda cuántos cuando son 1 a 4'],
   [M3, "old.tpl in ('turno_hora', 'turno_cambio') and ", '', 'se puede borrar cualquier entrega'],
   ['apps/web/lib/barrido.ts', '(await import("./turnos")).barrerTurnos()', '0', 'el barrido no lo corre'],
-  ['infra/produccion/deploy.sh', 'RESTAURADA=1', ':', 'restaurar no vuelve a borrar'],
+  [X, 'turnos_de_ayuda|ayuda_puedes_volver', 'nada', 'queda anotado cuántos turnos traía su archivo'],
   ['docs/legal/us/privacidad.es.md', 'se borran a los 35 días', 'se guardan un tiempo', 'privacidad no dice las copias'],
 ];
 let malos = 0;

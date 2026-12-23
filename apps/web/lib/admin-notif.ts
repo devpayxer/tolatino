@@ -6,7 +6,7 @@ import { usd } from "./dinero-comun";
 /* ADM-NOTIF · Notificaciones (Super Admin.dc.html secNotif): plantillas por evento (ES/EN, editables con auditoría), los
    envíos de tus ciudades con su estado de SMS, y las reglas. Las cifras salen de `notifications`, nunca inventadas. */
 export type GrupoNotif = "crit" | "tx" | "support" | "events" | "community" | "mod" | "biz" | "mkt";
-export type Plantilla = { key: string; grp: GrupoNotif; pref: string | null; sms: boolean; title: { es: string; en: string }; body: { es: string; en: string }; editada: boolean; n7: number;
+export type Plantilla = { key: string; grp: GrupoNotif; pref: string | null; sms: boolean; title: { es: string; en: string }; body: { es: string; en: string }; editada: boolean; n7: number | null; /* Ig-6 · nulo en los avisos de turno: ahí no se cuenta */
   // 8c · push: va por push; priv: texto genérico por Apple y Google; app: qué app lo abre; sms_mode: siempre (crit) / sin_push (respaldo) / nunca.
   push: boolean; priv: boolean; app: "cliente" | "negocio" | "delivery" | "checkin"; sms_mode: "siempre" | "sin_push" | "nunca"; fija: boolean };
 export type Envio = { id: string; tpl: string; title: string; body: string; uid: string; quien: string; at: string; sms: string; leido: boolean; push: string; abierto: boolean };
@@ -33,11 +33,11 @@ export async function datosNotif(s: Staff, tab: "tpl" | "log" | "rules" | "mail"
               count(*) filter (where n.sms_status in ('apagado', 'silencio', 'baja', 'sin_promo'))::int as frenados, count(*) filter (where n.sms_status in ('fallo', 'sin_proveedor'))::int as fallos,
               count(*) filter (where n.read_at is not null)::int as leidos,
               count(*) filter (where n.push_status in ('enviado', 'pruebas'))::int as push, count(*) filter (where n.sms_status = 'ahorrado')::int as ahorrados
-         from notifications n where n.created_at > now() - interval '1 day' and ${CIUD}`, [s.cities]),
+         from notifications n where n.created_at > now() - interval '1 day' and n.tpl not in ('turno_hora', 'turno_cambio') and ${CIUD}`, [s.cities]),
     db().query<Plantilla>(
       `select t.key, t.grp, t.pref, t.sms, t.title, t.body, t.edited_by is not null as editada, t.push, t.push_private as priv, t.app, t.sms_mode,
               (t.key ~ '^(sal_|biz_sal_|nin_|ninos_|cuenta_)' or t.grp in ('support', 'mod')) as fija,
-              (select count(*)::int from notifications n where n.tpl = t.key and n.created_at > now() - interval '7 days' and ${CIUD}) as n7
+              case when t.key not in ('turno_hora', 'turno_cambio') then (select count(*)::int from notifications n where n.tpl = t.key and n.tpl not in ('turno_hora', 'turno_cambio') and n.created_at > now() - interval '7 days' and ${CIUD}) end as n7
          from notif_templates t order by array_position(array['crit', 'tx', 'support', 'events', 'community', 'mod', 'biz', 'mkt'], t.grp), coalesce(array_position(array['ord_ok', 'ord_ready', 'ord_way', 'ord_no', 'rsv_ok', 'rsv_alt', 'rsv_no', 'job_reply', 'help_reply', 'help_done', 'mod_hide', 'biz_req', 'biz_help', 'biz_job'], t.key), 99), t.key`, [s.cities]),
     tab === "log" ? db().query<Envio>(
       `select n.id::text, n.tpl, n.title, n.body, u.id::text as uid, coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || coalesce(u.last_name, '')), ''), u.phone) as quien,

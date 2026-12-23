@@ -12,7 +12,6 @@ _Manual interno de incidentes (9o; fase9-apertura.md §3.4). No es ayuda de El C
 
 ## Qué hace Claude
 - **Nunca restaurar encima.** PITR a OTRA base: en la réplica, `RESTAURAR_COPIA=nombre bash infra/comun/respaldos/restaurar-prueba.sh 'AAAA-MM-DD HH:MM:SS+00'` (el instante de antes) deja la copia corriendo; se lee lo puntual y se vuelve a escribir en la de verdad con una migración o una acción con auditoría; después se borra la copia.
-- **Los turnos de una ayuda no se recuperan nunca** (Iglesias, Ig-6): se borran a los 7 días a propósito. El guion los vuelve a borrar en la copia antes de dejarla corriendo; si no puede, la para.
 - Probado en local con la plantilla de producción (`pruebas/infra/pitr-local.sh`) y en el ensayo.
 
 ## Qué se le dice al fundador

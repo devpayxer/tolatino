@@ -44,7 +44,13 @@ export function turnoSinDatos({ readFileSync, existsSync, falla }) {
   pide(t3, M3, "check (key not in ('turno_hora', 'turno_cambio') or (push_private and not sms and sms_mode = 'nunca' and not sms_enlace))", "nadie puede volver SMS ni quitar lo privado a los avisos de turno");
   const av = [...l.matchAll(/avisar\(([^;]*?)\)(?: :|;)/g)].map((x) => x[1]);
   if (av.length !== 2 || av.some((x) => !x.includes('href: "/cuenta/turnos", sinSms: true') || /[ {]ref:|deNegocio|actor|unaVez/.test(x))) falla(G, L, 0, "los avisos de turno abren «Mis turnos», sin decir de qué negocio ni de qué turno");
-  // Ni los registros ni la auditoría.
+  // Ni los registros ni la auditoría. Conducta: la línea de avisar() que se escribe cuando un aviso falla.
+  const AV = "apps/web/lib/avisos.ts", L0 = lee(AV).split("\n"), k0 = L0.findIndex((x) => x.includes("console.error(") && x.includes("${userId}")), linea = k0 > 0 ? `${L0[k0 - 1]}\n${L0[k0]}` : "";
+  if (!linea) falla(G, AV, 0, "no encuentro la línea del aviso que no quedó");
+  else for (const tpl of ["turno_hora", "turno_cambio", "ord_ok"]) {
+    let dicho = ""; correr(`const e: unknown = err;\n${linea}`, "0", { tpl, userId: "LA-PERSONA", err: new Error("Key (user_id)=(DETALLE)"), console: { error: (...a) => { dicho = a.join(" "); } } });
+    if (tpl === "ord_ok" ? !dicho.includes("LA-PERSONA") : !dicho.includes(tpl) || /LA-PERSONA|DETALLE/.test(dicho)) falla(G, AV, 0, `${tpl}: si el aviso falla, el registro dice «${dicho}» (el de un turno, sin la persona ni el detalle; los demás, como siempre)`);
+  }
   if ((l.match(/console\./g) ?? []).length !== 1 || !/console\.error\(`\[turnos\] \$\{que\}: \$\{typeof code === "string" && \/\^\[0-9A-Z\]\{5\}\$\/\.test\(code\) \? code : "error"\}`\)/.test(l)) falla(G, L, 0, "un error de turnos deja solo su código en el registro, nunca su detalle (la llave del índice trae a la persona)");
   for (const m of l.matchAll(/await auditarTurnos\(([^;]*)\);/g)) if (/apodo|turno\b|usuario|min\b/.test(m[1])) falla(G, L, 0, "la auditoría del personal no lleva el turno, la hora ni el apodo");
   if (/audit_entries/.test(l.slice(l.indexOf("export async function apartarTurno"), l.indexOf("export async function misTurnos")))) falla(G, L, 0, "lo que hace la persona no se audita");

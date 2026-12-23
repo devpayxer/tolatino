@@ -46,6 +46,11 @@ export function equipoNoVeTurno({ readFileSync, existsSync, falla }) {
   const V = "apps/web/app/admin/acciones-usuarios.ts"; pide(lee(V), V, "paraElEquipo(", "«Ver como» pasa por paraElEquipo");
   const N = "apps/web/lib/admin-notif.ts", n = lee(N);
   for (const m of n.matchAll(/from notifications n join users[^`]*`/g)) if (!m[0].includes("n.tpl not in ('turno_hora', 'turno_cambio')")) falla(G, N, 0, "Notificaciones › Envíos no lista los avisos de turno con su persona");
+  // Ninguna cifra de avisos del Super Admin cuenta los de turno, ni por plantilla ni en un total (la resta diría cuántos fueron).
+  const ADM = readdirSync("apps/web/lib").filter((y) => /^(admin|reporte|analitica)[\w-]*\.ts$/.test(y)).map((y) => `apps/web/lib/${y}`).concat("apps/web/lib/push/admin.ts");
+  let vistos = 0;
+  for (const f of ADM) for (const m of lee(f).matchAll(/from (notifications|push_cifras_dia|push_deliveries)\b(.*?)(?=\bfrom\b|`)/gs)) { vistos++; if (!m[2].includes("tpl not in ('turno_hora', 'turno_cambio')") && !/\btpl = '(?!turno_)/.test(m[2])) falla(G, f, 0, `una cifra de ${m[1]} cuenta los avisos de turno`); }
+  if (vistos < 8) falla(G, "apps/web/lib/push/admin.ts", 0, `solo encuentro ${vistos} consultas de avisos en el Super Admin: el guardián dejó de verlas`);
   const FU = "apps/web/lib/datos/fusionar.ts"; pide(lee(FU), FU, "select aid_turnos_fusionar($1, $2)", "fusionar mueve los turnos por su función, sin anotarlos en account_merges");
   const l = lee(L), ct = l.slice(l.indexOf("export async function conteoTurnos"), l.indexOf("/* ── El barrido"));
   if (!/from aid_turn_counts/.test(ct) || /aid_turns|user_id/.test(ct)) falla(G, L, 0, "el Super Admin solo lee el conteo por día");

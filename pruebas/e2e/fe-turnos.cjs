@@ -1,7 +1,7 @@
 // Ig-6 · Iglesias: el turno de la despensa. Una comprobación por regla del plan y sus casos límite. Comparado con Plentiful (el turno desde el teléfono, sin su
 // perfil de familia) y Church Center (apuntarse en un paso). Todo lo que se crea aquí (negocio, personas, turnos) es de esta corrida; el interruptor vuelve a como estaba.
 const ENT = require('../lib/entorno.cjs');
-const { chromium } = require('playwright'); const { execSync, exec } = require('child_process');
+const { chromium } = require('playwright'); const { execSync, exec } = require('child_process'); const { cargarApp } = require('../lib/ts-servidor.cjs');
 const { panelAcciones } = require('../lib/panel-acciones.cjs');
 const OUT = ENT.S + '/cap/', B = ENT.B, F = 'iglesias.turnos';
 const PSQL = `docker exec -i ${ENT.DB} psql -v ON_ERROR_STOP=1 -U tolatino -d tolatino -qAt`;
@@ -62,6 +62,22 @@ const HOY = `hoy_en_ciudad('hzl')`;
     ok(sql(`begin; insert into aid_turns (business_id, city_id, on_date, at_min, nick, people, purge_at) select '${N}', 'hzl', x::date, extract(hour from x) * 60 + extract(minute from x), 'Tarde', 1, x::date + 7 from (select now() at time zone 'America/New_York' - interval '21 minutes' as x) z;
       select aid_tomados('${N}', 'hzl', on_date, at_min) from aid_turns where business_id = '${N}'; rollback;`) === '0', 'a los 21 minutos cuenta como libre sin que corra el barrido');
 
+    sql(`delete from aid_turns where business_id = '${N}'`); const pasado = mete(ana, -1, 600);
+    ok(como(`usuario:${ana}`, `select aid_turno_cancelar('${ana}', '${pasado}')`) === 'f' && turno(ana, 'status') === 'vivo', 'un turno que ya pasó no se cancela');
+    como('sistema:turnos', `select aid_turnos_barrer()`); ok(sql(`select n is null from aid_turn_counts where business_id = '${N}' and on_date = ${HOY} - 1`) === 't', 'y cuenta en su día');
+    sql(`delete from aid_turns where business_id = '${N}'; delete from aid_turn_counts where business_id = '${N}'`);
+
+    console.log('En la puerta · un cupo se apunta hasta que termina, no hasta el siguiente');
+    const m0 = Number(sql(`select extract(hour from x) * 60 + extract(minute from x) from (select now() at time zone 'America/New_York' as x) z`)), a0 = Math.floor(m0 / 15) * 15 - 30;
+    if (a0 < 0 || m0 >= 1420) throw new Error('esta comprobación necesita dos ventanas en el mismo día: no se corre de 11:40 PM a 12:30 AM (hora de Pensilvania)');
+    const { id: N2 } = await P.negocio('NEG-FE', dueno, 'Dos ventanas Ig-6');
+    sql(`insert into fe_settings (business_id, city_id, kind_override, help) values ('${N2}', 'hzl', 'ayuda', '{despensa}');
+      insert into aid_times (business_id, city_id, what, dow, start_min, end_min) select '${N2}', 'hzl', 'despensa', extract(dow from ${HOY}), v.a, v.z from (values (${a0}, ${a0 + 15}), (1425, 1440)) v (a, z);
+      insert into aid_slots (aid_time_id, business_id, city_id, slot_min, per_hour) select id, business_id, city_id, 15, 4 from aid_times where business_id = '${N2}'`);
+    ok(sql(`select string_agg(hora::text, ',') from aid_cupos('${N2}', ${HOY}, true)`) === '1425', 'entre las dos ventanas, la primera ya no admite a nadie');
+    ok(sql(`select count(*) from aid_cupos('${N}', ${HOY}, true) where hora = ${Math.floor(m0 / 60) * 60}`) === '1', 'y la hora en curso sí');
+    sql(`update aid_slots set active = false where business_id = '${N2}'; update businesses set status = 'closed' where id = '${N2}'`);
+
     console.log('Quién lee · la lista, solo hoy y solo con el permiso');
     const hoyId = mete(ana, 0, 0, 'vivo', 'Anita'); mete(null, 0, 60, 'vivo', 'Don Beto'); mete(beto, -1, 600, 'vencido', 'Ayer'); mete(caro, 1, 600, 'vivo', 'Futuro');
     ok(/sin permiso/.test(falla(`usuario:${dueno}`, `select * from aid_turnos_hoy('${N}', '${dueno}')`)), 'apagado de fábrica, también para el dueño');
@@ -121,10 +137,30 @@ const HOY = `hoy_en_ciudad('hzl')`;
       if (u === ana) ok(aparta(ana, 3, 600) === 'cuenta', 'borrándose no aparta');
       sql(`update users set ${vuelve} where id = '${u}'`); ok(sql(`select count(*) from aid_turns where user_id = '${u}'`) === '0', 'arrepentirse no los devuelve');
     }
-    console.log('9 · Restaurar una copia y barrer');
-    mete(caro, -20, 600, 'llego', 'Copia'); ok(Number(sql(`select aid_turnos_barrer()`)) >= 1 && sql(`select count(*) from aid_turns where user_id = '${caro}' and on_date < ${HOY} - 7`) === '0', 'lo que trae la copia se borra antes de abrir (corre como dueño de la base, como el despliegue)');
+    console.log('9 · Lo que trae una copia, al primer barrido');
+    mete(caro, -20, 600, 'llego', 'Copia'); ok(Number(sql(`select aid_turnos_barrer()`)) >= 1 && sql(`select count(*) from aid_turns where user_id = '${caro}' and on_date < ${HOY} - 7`) === '0', 'un turno vencido que vuelve con una copia se borra al primer barrido');
+
+    console.log('Aviso de dos horas antes');
+    const en = (u, min) => sql(`insert into aid_turns (business_id, city_id, on_date, at_min, user_id, nick, people, purge_at, created_at) select '${N}', 'hzl', x::date, extract(hour from x) * 60 + extract(minute from x), '${u}', 'Aviso', 1, x::date + 7, now() - interval '1 day' from (select now() at time zone 'America/New_York' + interval '${min} minutes' as x) z returning at_min`);
+    sql(`delete from aid_turns where user_id in ('${ana}', '${beto}'); delete from notifications where user_id in ('${ana}', '${beto}') and tpl = 'turno_hora'`);
+    const hm = Number(en(ana, 90)); en(beto, 180); barrer();
+    const esperado = `Tu turno es ${Math.floor(hm / 60) % 12 === 1 ? 'a la' : 'a las'} ${Math.floor(hm / 60) % 12 || 12}`;
+    ok(await espera(() => sql(`select count(*) from notifications where user_id = '${ana}' and tpl = 'turno_hora'`) === '1'), 'a hora y media, sale');
+    const av = sql(`select title || '|' || coalesce(href, '') || '|' || coalesce(ref_kind, '') || '|' || sms_status from notifications where user_id = '${ana}' and tpl = 'turno_hora'`);
+    ok(av.startsWith(esperado) && av.endsWith('|/cuenta/turnos||no'), `dice solo la hora, sin el lugar ni SMS («${av}»)`);
+    barrer(); ok(sql(`select count(*) from notifications where user_id = '${ana}' and tpl = 'turno_hora'`) === '1' && sql(`select count(*) from notifications where user_id = '${beto}' and tpl = 'turno_hora'`) === '0', 'una sola vez, y a tres horas todavía no');
+
+    console.log('Las cifras del Super Admin no cuentan estos avisos');
+    const AN = P.accion('lib/admin-notif'), cifras = async () => { const x = await AN.datosNotif({ cities: [] }, 'push', null); return { hoy: x.kpi.hoy, dia: x.push.dia, tpl: x.push.plantillas.map((y) => y.tpl), n7: x.plantillas.filter((y) => /^turno_/.test(y.key)).map((y) => y.n7) }; };
+    const c1 = await cifras(); sql(`insert into notifications (user_id, tpl, title, body, push_status, opened_via) select '${ana}', 'turno_hora', 'x', 'x', 'enviado', 'push' from generate_series(1, 7)`); const c2 = await cifras();
+    ok(c1.hoy === c2.hoy && JSON.stringify(c1.dia) === JSON.stringify(c2.dia), 'siete avisos de turno no mueven ningún total');
+    ok(!c2.tpl.some((x) => /^turno_/.test(x)) && c2.n7.length === 2 && c2.n7.every((x) => x === null), 'ni salen por plantilla');
+    sql(`delete from notifications where user_id = '${ana}' and tpl = 'turno_hora'; delete from aid_turns where user_id in ('${ana}', '${beto}')`);
 
     console.log('10 · Auditoría y registros');
+    { const dicho = [], ce = console.error; console.error = (...a) => dicho.push(a.join(' '));
+      try { const AV = cargarApp('apps/web/lib/avisos.ts', { 'apps/web/lib/db.ts': { db: () => ({ query: async () => { throw new Error(`Key (user_id)=(${ana})`); } }), tx: async () => { throw new Error('sin base'); } } }); ok((await AV.avisar(ana, 'turno_hora', { hora: 'x' })) === false, 'un aviso de turno que falla'); } finally { console.error = ce; }
+      ok(dicho.length > 0 && dicho.some((x) => x.includes('turno_hora')) && !dicho.some((x) => x.includes(ana)), 'deja su rastro sin decir de quién era'); }
     const D = P.accion('app/panel/[id]/turnos/acciones'), X = P.accion('app/(app)/n/[id]/turno/acciones');
     await P.sesion(dueno); ok((await D.turnosPermiso(N, mDueno, true)).ok && (await D.turnosLista(N, 'lista')).ok, 'el panel, por sus acciones de verdad');
     const cupo = sql(`select hora from aid_cupos('${N}', ${HOY}, true) where quedan > 0 order by hora limit 1`);
@@ -145,6 +181,7 @@ const HOY = `hoy_en_ciudad('hzl')`;
     const E = P.accion('lib/datos/exportar'), q = [{ nombre: 'avisos', tabla: 'notifications', args: [beto], fuera: new Set(), sql: `select * from "notifications" where "user_id" = $1::uuid order by id` }, { nombre: 'turnos', tabla: 'aid_turns', args: [beto], fuera: new Set(), sql: `select * from "aid_turns" where "user_id" = $1::uuid order by id` }];
     sql(`insert into notifications (user_id, tpl, title, body) values ('${beto}', 'turno_hora', 'x', 'x')`);
     const Q = E.paraElEquipo(q); ok(Q.length === 1 && (await P.db.query(Q[0].sql, Q[0].args)).rows.every((x) => !/^turno_/.test(x.tpl)), 'el archivo del equipo no trae turnos ni sus avisos');
+    ok((await E.datosDeCuenta(beto)).some((x) => x.tabla === 'aid_turns'), 'el que pide la propia persona sí los trae');
 
     console.log('Pantallas');
     sql(`delete from aid_turns where user_id in ('${ana}', '${beto}', '${caro}')`); await entrar(p, tel(ana)); await p.goto(`${B}/n/${N}/turno`);
@@ -162,6 +199,20 @@ const HOY = `hoy_en_ciudad('hzl')`;
     ok(sql(`select count(*) from aid_turn_opens where business_id = '${N}' and what = 'imprimir'`) === '1', 'imprimir queda anotado');
     await entrar(d, '+15705550199'); ok((await d.goto(`${B}/panel/${N}/turnos`)).status() === 404, 'el equipo no abre esta pantalla');
     await d.emulateMedia({ media: 'screen' }); await d.goto(`${B}/admin/negocios/${N}?tab=vende`); ok(await d.getByText(/menos de 5/).first().isVisible() && !/Doña Mari|Lupita/.test(await d.content()), 'el Super Admin ve cuántos, nunca quién');
+    await d.context().addCookies([{ name: 'tl_lang', value: 'en', url: B }]); await d.reload(); ok(await d.getByText(/fewer than 5/).first().isVisible() && !(await d.getByText(/menos de 5/).count()), 'y en inglés, «fewer than 5»');
+    await d.context().addCookies([{ name: 'tl_lang', value: 'es', url: B }]);
+
+    console.log('«Ver como» y «Exportar sus datos», abiertos de verdad');
+    sql(`delete from aid_turns where user_id = '${ana}'`); mete(ana, 6, 600, 'vivo', 'Secretito'); sql(`insert into aid_turn_again (user_id, business_id, city_id, again_on) values ('${ana}', '${N}', 'hzl', ${HOY} + 7) on conflict (user_id, business_id) do update set again_on = excluded.again_on;
+      insert into notifications (user_id, tpl, title, body) values ('${ana}', 'turno_hora', 'AVISO-DE-TURNO', 'x'); insert into notifications (user_id, tpl, title, body) select '${ana}', key, 'AVISO-NORMAL', 'x' from notif_templates where key not like 'turno%' order by key limit 1`);
+    const NADA = /Secretito|AVISO-DE-TURNO|turnos_de_ayuda|turnos de ayuda|ayuda_puedes_volver|ayuda puedes volver|aid_turn|turno_hora/i, pulsa = (x) => d.getByText(x, { exact: true }).last().click();
+    await d.goto(`${B}/admin/usuarios/${ana}?tab=privacidad`); await pulsa('Ver como (solo lectura)'); await d.locator('textarea').last().fill('Prueba de Ig-6'); await pulsa('Ver');
+    await d.getByText(/^AVISOS · \d+$/).first().waitFor({ timeout: 20000 }); ok(!NADA.test(await d.innerText('body')), '«Ver como»: ni la parte de turnos ni sus avisos');
+    await d.screenshot({ path: OUT + 'fe-turnos-vercomo-d.png', fullPage: true });
+    await d.goto(`${B}/admin/usuarios/${ana}?tab=privacidad`); await pulsa('Exportar sus datos'); await d.locator('textarea').last().fill('Prueba de Ig-6');
+    const baja = d.waitForEvent('download', { timeout: 60000 }); await pulsa('Descargar'); const zip = await (await baja).path();
+    const dentro = execSync(`python3 -c "import sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); [print(n, z.read(n).decode('utf-8','replace')) for n in z.namelist()]" "${zip}"`, { maxBuffer: 64 << 20 }).toString();
+    ok(dentro.includes('AVISO-NORMAL') && !NADA.test(dentro), 'el ZIP que arma el equipo: trae sus avisos normales y nada de turnos, ni en los nombres de los archivos');
     ok(err.length === 0, 'sin errores en el navegador' + (err.length ? ': ' + err.join(' | ') : ''));
   } finally {
     await P.cerrarSesiones().catch(() => undefined); await P.db.end().catch(() => undefined); await b.close();

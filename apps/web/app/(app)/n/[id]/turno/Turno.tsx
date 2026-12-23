@@ -24,7 +24,7 @@ export function Turno({ es, negocio, dias, yo, tengo, vuelve, primero }: { es: b
   const B: (Bloque | null)[] = [
     { type: "head", eye: negocio.nombre.toUpperCase(), t: E2("Apartar turno", "Book a turn"), s: E2("Para no hacer fila. No es obligatorio: sin turno te atienden igual.", "So you skip the line. It is not required: you are helped without a turn too."), onBack: () => router.push(`/n/${negocio.id}`) },
     vuelve ? { type: "note", tone: "info", icon: "calendar", t: E2(`Aquí puedes volver desde el ${fechaCorta(vuelve, es)}. Solo tú lo ves y no te impide apartar.`, `You can come back here from ${fechaCorta(vuelve, es)}. Only you see this and it does not stop you from booking.`) } : null,
-    primero ? { type: "note", tone: "info", icon: "clock", t: E2("Perdiste tu turno anterior: por 24 horas eliges primero el próximo día.", "You lost your last turn: for 24 hours you pick first for the next day.") } : null,
+    primero ? { type: "note", tone: "info", icon: "clock", t: E2("Se canceló tu turno anterior: por 24 horas eliges primero el próximo día.", "Your last turn was canceled: for 24 hours you pick first for the next day.") } : null,
   ];
   if (!yo) B.push({ type: "note", tone: "ink", icon: "lock", t: E2("Entra con tu teléfono para apartar. El lugar no ve tu cuenta ni tu número.", "Sign in with your phone to book. The place does not see your account or number.") },
     { type: "acts", items: [{ l: E2("Entrar", "Sign in"), v: "primary", onClick: () => router.push(`/entrar?volver=${encodeURIComponent(`/n/${negocio.id}/turno`)}`) }] });

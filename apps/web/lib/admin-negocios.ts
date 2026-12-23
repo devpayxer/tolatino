@@ -260,7 +260,7 @@ export async function negocio360(s: Staff, id: string) {
         mas: [...h.fechas.map((x) => ({ t: C.fechaFeTexto(x, true), k: "fecha" as const })), ...h.ayudaHor.map((x) => ({ t: `${x.que === "ropa" ? "Ropa" : "Despensa"} · ${C.DIA_FE(true)[x.dow]![1]} ${C.rangoFe(x.min, x.fin, true)}`, k: "ayuda" as const })),
           ...(h.transmision ? [{ t: h.transmision, k: "video" as const }] : []), ...(C.conHorarios(h.kind) ? [{ t: h.confirmado ?? "Sin confirmar", k: "confirmado" as const }] : []),
           // Ig-6 · Cuántos turnos hubo por día (de 1 a 4 no se guarda el número). Nunca de quién.
-          ...(await (await import("./turnos")).conteoTurnos(id)).map((x) => ({ t: `${x.ymd} · ${x.n === null ? "menos de 5" : x.n}`, k: "turnos" as const })),
+          ...(await (await import("./turnos")).conteoTurnos(id)).map((x) => ({ t: `${x.ymd} · ${x.n ?? "menos de 5"}`, en: `${x.ymd} · ${x.n ?? "fewer than 5"}`, k: "turnos" as const })),
           ...C.preguntasDe(h).map((q) => ({ t: `${q.q.es} ${C.respuestaFe(h.resp, q.k, true) ?? "Sin contestar"}`, k: "respuesta" as const })),
           // Ig-2 · La funeraria: su lista de precios, sus piezas sueltas y a qué países repatría.
           ...(h.kind === "fun" ? [{ t: ((al) => (al ? C.listaTexto(al, h.hoy, true) : "Sin lista: su página dice «Pregunta el precio»"))(C.listaAl(h.preciosAl, [...h.totales, ...h.piezas].filter((x) => x.vende))), k: "lista" as const },

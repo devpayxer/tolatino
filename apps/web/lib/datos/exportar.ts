@@ -388,7 +388,8 @@ export async function armarPendientes(max = 3): Promise<number> {
       await db().query(
         `update data_exports set status = 'listo', media_key = $2, sha256 = $3, bytes = $4::int, sections = $5::jsonb, ready_at = now(), expires_at = now() + make_interval(hours => cfg_int('export_vence_h'))
           where id = $1::uuid and status = 'armando'`,
-        [e.id, clave, sha256, bytes, JSON.stringify({ ...Object.fromEntries([...secciones].map(([k, v]) => [k, v.filas])),
+        // Ig-6 · Cuántos turnos traía el archivo no se anota: esta fila se queda y los turnos se borran a los 7 días.
+        [e.id, clave, sha256, bytes, JSON.stringify({ ...Object.fromEntries([...secciones].filter(([k]) => !/(^|\/)(turnos_de_ayuda|ayuda_puedes_volver)$/.test(k)).map(([k, v]) => [k, v.filas])),
           ...([...secciones].some(([, v]) => v.partes > 1 || v.fuera) ? { _partes: Object.fromEntries([...secciones].filter(([, v]) => v.partes > 1 || v.fuera).map(([k, v]) => [k, v])) } : {}),
           _ms: Date.now() - t0 })]);
       const { avisar } = await import("../avisos");

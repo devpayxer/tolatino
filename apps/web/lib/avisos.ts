@@ -114,6 +114,7 @@ export async function avisar(userId: string, tpl: string, v: Vars, o: { deNegoci
     return true;
   } catch (e) {
     // Un aviso nunca rompe la acción que lo dispara; pero no se traga en silencio (revisión de ae940a7: un «false» sin rastro costó encontrar por qué).
+    if (tpl.startsWith("turno_")) { console.error(`[avisos] ${tpl}: el aviso no quedó`); return false; } // Ig-6 · un turno de ayuda, sin la persona ni el detalle
     console.error(`[avisos] ${tpl}: el aviso a ${userId} no quedó: ${String((e as Error)?.message ?? e).slice(0, 200)}`);
     return false;
   }

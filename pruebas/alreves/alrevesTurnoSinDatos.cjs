@@ -11,6 +11,7 @@ const casos = [
   [M3, 'push_private and not sms and', 'not sms and', 'el equipo puede quitarle lo privado'],
   [L, '"turno_cambio", {}, { href: "/cuenta/turnos", sinSms: true }', '"turno_cambio", {}, { href: "/cuenta/turnos", sinSms: true, ref: ["turno", a.turno] }', 'el aviso lleva el turno'],
   [L, 'console.error(`[turnos] ${que}: ${', 'console.error(e, `[turnos] ${que}: ${', 'el registro lleva el error entero'],
+  ['apps/web/lib/avisos.ts', 'tpl.startsWith("turno_")', 'tpl.startsWith("tturno_")', 'un aviso de turno que falla deja la persona en el registro'],
   [L, 'negocio, "apuntar", {})', 'negocio, "apuntar", { apodo })', 'la auditoría lleva el apodo'],
   [M2, "exception when unique_violation then return 'otro';", "exception when no_data_found then return 'otro';", 'el choque del índice sale con su detalle'],
 ];

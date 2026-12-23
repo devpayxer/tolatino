@@ -2,7 +2,7 @@
 -- persona que firma la transacción (usuario:<uuid>, 0469), que sea miembro activo con su permiso, y contestan solo lo de HOY en la hora de la ciudad, sin decir de quién es.
 --   · Al equipo de To'Latino lo rechazan todas: ni declarado como equipo ni con su propia cuenta.
 --   · Una persona aparta con aid_turno_apartar: el cupo se cuenta con candado y un choque del índice se contesta «otro», sin que su detalle llegue a ningún registro.
---   · aid_turnos_barrer (barrido, y al restaurar una copia antes de abrir): cuenta el día que pasó, suelta lo que ya no se puede cumplir y borra lo de hace 7 días.
+--   · aid_turnos_barrer (barrido de cada minuto): cuenta el día que pasó, suelta lo que ya no se puede cumplir y borra lo de hace 7 días.
 --   · Pedir borrar la cuenta (users.delete_at o su estado) borra turnos, ventaja y avisos en la misma sentencia, la pida quien la pida: users_turnos_fuera.
 -- compatible: solo funciones nuevas y un disparador que no toca nada si la persona no tiene turnos; la app anterior no las llama. Vuelta atrás: drop trigger users_turnos_fuera on users.
 begin;
@@ -46,9 +46,9 @@ create or replace function aid_dia_sin_ayuda(p_negocio text, p_fecha date) retur
        and ('despensa' = any (coalesce(s.help, '{}')) or s.kind_override = 'ayuda' or 'despensa' = any (b.filter_values)
          or exists (select 1 from subcategories sc where sc.id = any (b.subcategory_ids) and sc.business_type = 'ayuda')))
 $$;
--- Las horas de turno de una fecha y cuántos caben en cada una.
-create or replace function aid_horas(p_negocio text, p_fecha date) returns table (hora integer, caben integer) language sql stable as $$
-  select g, max(s.per_hour * s.slot_min / 60)::integer
+-- Las horas de turno de una fecha, cuántos caben en cada una y a qué minuto termina.
+create or replace function aid_horas(p_negocio text, p_fecha date) returns table (hora integer, caben integer, hasta integer) language sql stable as $$
+  select g, max(s.per_hour * s.slot_min / 60)::integer, max(g + s.slot_min)::integer
     from aid_slots s join aid_times t on t.id = s.aid_time_id and t.removed_at is null and t.what = 'despensa' cross join lateral generate_series(t.start_min::integer, (t.end_min - s.slot_min)::integer, s.slot_min::integer) g
    where s.business_id = p_negocio and s.active and t.dow = extract(dow from p_fecha) and not aid_dia_sin_ayuda(p_negocio, p_fecha)
      and not exists (select 1 from aid_day_state d where d.business_id = p_negocio and d.on_date = p_fecha and d.state <> 'abierto' and g >= d.from_min)
@@ -65,7 +65,7 @@ create or replace function aid_cupos(p_negocio text, p_fecha date, p_en_curso bo
   select h.hora, greatest(0, h.caben - aid_tomados(b.id, b.city_id, p_fecha, h.hora))
     from businesses b cross join lateral aid_horas(b.id, p_fecha) h
    where b.id = p_negocio and flag_en_ciudad('iglesias.turnos', b.city_id) and p_fecha between hoy_en_ciudad(b.city_id) and hoy_en_ciudad(b.city_id) + 7
-     and (now() < aid_inicio(b.city_id, p_fecha, h.hora) or (p_en_curso and now() < aid_inicio(b.city_id, p_fecha, coalesce((select min(x.hora) from aid_horas(b.id, p_fecha) x where x.hora > h.hora), h.hora + 60))))
+     and (now() < aid_inicio(b.city_id, p_fecha, h.hora) or (p_en_curso and now() < aid_inicio(b.city_id, p_fecha, h.hasta)))
    order by h.hora
 $$;
 
@@ -104,7 +104,8 @@ create or replace function aid_turno_cancelar(p_usuario uuid, p_turno uuid) retu
 begin
   perform acceso_exigir_persona(p_usuario, 'aid_turno_cancelar');
   perform aid_exigir_persona(p_usuario);
-  update aid_turns set status = 'cancelado', updated_at = now() where id = p_turno and user_id = p_usuario and status = 'vivo';
+  update aid_turns set status = 'cancelado', updated_at = now() where id = p_turno and user_id = p_usuario and status = 'vivo'
+     and now() < aid_inicio(city_id, on_date, at_min) + interval '20 minutes';   -- uno que ya pasó se queda como está: cuenta en su día
   return found;
 end $$;
 
