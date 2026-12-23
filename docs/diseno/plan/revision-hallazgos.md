@@ -272,7 +272,7 @@ Dónde: /cuenta/vecinos, teléfono, ES, vecino 5705550611. Pasos: 1) silenciar a
 
 ## Super Admin
 
-Sin recorrer: licencias, repartidores, cambios sensibles y reportes de mensajes en Colas; firmas dobles (salvo la de fusionar cuentas) y conciliación; editar macros, plantillas, catálogo, Crecimiento y Ciudades. En inglés y computadora, solo una muestra.
+Sin recorrer: repartidores, cambios sensibles de un negocio y reportes de mensajes en Colas; de las firmas dobles, solo se probaron fusionar cuentas y cerrar una ciudad; editar macros, plantillas, catálogo, Crecimiento y Ciudades. En inglés y computadora, solo una muestra.
 
 ### ADM-1 · La cola «Eventos a revisar» trae 8 casos que no se pueden decidir ni cerrar (sandbox recién sembrado) · menor
 
@@ -382,6 +382,12 @@ Dónde: /admin/colas?cola=cambio&caso=53, computadora y teléfono, ES, segundo a
 
 **Comprobación:** Solo visto en pantalla.
 
+### ADM-19 · Conciliación: un día SIN CORRER dice «Este día todavía no se concilió» y debajo «Stripe y nuestro libro dicen lo mismo.» · se nota
+
+Dónde: /admin/planes?tab=ing, computadora, ES (admin 0199). Pasos: 1. CONCILIACIÓN DIARIA. 2. Tocar «sáb, 19 de dic» (o «vie, 18 de dic»), que dice SIN CORRER. Se ve: título «Este día todavía no se concilió» con el texto «Stripe y nuestro libro dicen lo mismo.» (nunca se compararon). Debería verse: que no se ha comparado / que se puede conciliar; no afirmar que cuadra (es el guardián del dinero). Código: apps/web/app/admin/Planes.tsx:93 (el `s` solo distingue «fallo»). Repetido: 19 dic y, tras recargar, 18 dic.
+
+**Comprobación:** Comprobado en admin/Planes.tsx:93: el texto solo cambia cuando la corrida falló.
+
 ## Buscador, inglés y Centro de ayuda
 
 Comprobados sobre lo servido y en el código por quien los encontró; falta la segunda mirada de otro modelo.
@@ -463,7 +469,7 @@ Dónde: /n/barberia-el-primo, teléfono, ES, sin sesión → 5705550614. Pasos: 
 
 **Comprobación:** Visto dos veces en pantalla; el código no se siguió.
 
-## Frenan abrir: licencias, cobros y viajes
+## Licencias, cobros y viajes
 
 ### POR-5 · Licencia de guardería VENCIDA por fecha: la ficha sigue diciendo «Sí: licencia del estado… Verificada por To’Latino» · frena abrir
 
@@ -476,6 +482,12 @@ Dónde: /n/guarderia-revisora (teléfono y computadora, ES, sin sesión y con ve
 Dónde: /panel/{id}/cobros, teléfono (barberia-0727, 5705550727) y computadora (guarderia-revisora, 5705550771), ES. Pasos: 1. Cobros y plan. 2. Tocar «Cobros con tarjeta» (o abrir /panel/{id}/cobros directo). Se ve: se queda/regresa a «Tu plan»; nunca aparece «Cobra con tarjeta en la app» ni el botón para conectar el banco. Con eso no se puede activar depósito de citas (POR-6), y el aviso de evento privado «conecta Cobros con tarjeta» (EventoPrivado.tsx:61) manda al mismo callejón (no probado). Debería verse: la pantalla para conectar Stripe en toda categoría que cobra en la app (citas, visitas, noches, fiestas, inscripciones; panel-cobros.md: «citas, boletos, inscripciones, noches, planes, rentas»).  Código: apps/web/app/panel/[id]/[[...r]]/page.tsx:144-145 (`ruta.sub = "plan"` salvo NEG-FOOD u organizador). Repetido: dos negocios de categorías distintas, tocando la pestaña y por dirección directa. Los negocios de ejemplo no lo muestran si ya nacen con cuenta.
 
 **Comprobación:** Comprobado en panel/[id]/[[...r]]/page.tsx:144-145: manda a «Tu plan» a todo lo que no sea Comida ni organice eventos.
+
+### POR-6 · Sin Cobros activados, el panel deja poner depósito y dice «Así lo ve el cliente: … Depósito $5», pero la página dice «DEPÓSITO · No pide» · se nota
+
+Dónde: /panel/barberia-0727/vendes/citas y /n/barberia-0727, teléfono, ES, negocio recién publicado (5705550727) sin cuenta de cobro. Pasos: 1. Lo que vendes › Citas › Depósito $5 (se guarda). 2. Abrir la página como vecino. Se ve: el panel promete «se retiene al enviar la solicitud» y «Así lo ve el cliente: … Depósito $5», sin ningún aviso; al vecino no se le pide nada. El dueño cree que está protegido contra quien no llega. Debería verse: «Activa Cobros para que el depósito se pida» (con botón) y el resumen diciendo lo que de verdad ve el cliente. Código: apps/web/lib/citas.ts:121 (`dep: cuenta ? dep : 0`) contra la pantalla de reglas de Citas, que no mira la cuenta. Repetido: recargando las dos pantallas.
+
+**Comprobación:** Visto en pantalla. El código citado apaga el depósito si no hay cuenta de cobro. Va con POR-7.
 
 ### POR-8 · «No llegó» en una cita: al cliente no le llega aviso y ve «Cita terminada · El depósito de $5 se descontó del total» + «¿Cómo te quedó?» (reseña verificada) · frena abrir
 
