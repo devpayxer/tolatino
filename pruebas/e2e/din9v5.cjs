@@ -76,7 +76,7 @@ const espera = async (f, ms = 15000) => { const t0 = Date.now(); for (;;) { cons
     for (const N of [N1, N2, N3]) {
       const m = await (await telefono(b)).newPage(); m.on('pageerror', (e) => err.push(e.message));
       await entrarComo(m, N.tel); await m.goto(B + `/noche/${N.num}`);
-      const r = await accion(m, 'nocheAccion', [N.num, 'cancelar']);
+      const r = await accion(m, 'nocheAccion', [N.num, 'cancelar', N === N3 ? 2500 : 0]);
       ok(r.j?.ok === true && sql(`select status || '|' || cancelled_by from operations where number = '${N.num}'`) === 'cancelled|user', `${N.num}: el cliente canceló`);
       await m.context().close();
     }

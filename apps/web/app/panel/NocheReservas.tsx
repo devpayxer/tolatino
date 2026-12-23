@@ -104,7 +104,7 @@ export function nocheDetalle(c: Ctx): Sec {
   }
   // D2 · La noche se cerró sin marcar: el local dice si llegaron. Lo del cliente no se enseña hasta que se cierre.
   if (x.detalle === "por_aclarar") {
-    out.push({ type: "note", tone: "info", icon: "clock", t: x.fueNeg == null ? E2(`Esta mesa quedó sin marcar. Di si llegaron: tienes ${x.horas ?? 1} h. Si nadie contesta, su depósito vuelve al cliente; si tú y el cliente dicen cosas distintas, lo decide To’Latino.`, `This table was left unmarked. Say whether they arrived: you have ${x.horas ?? 1} h. If nobody answers, the deposit goes back to the customer; if you and the customer say different things, To’Latino decides.`)
+    out.push({ type: "note", tone: "info", icon: "clock", t: x.fueNeg == null ? E2(`Esta mesa quedó sin marcar. Di si llegaron: tienes ${x.horas ?? 1} h. Si contesta solo uno, vale lo que diga; si nadie contesta, su depósito vuelve al cliente; si tú y el cliente dicen cosas distintas, lo decide To’Latino.`, `This table was left unmarked. Say whether they arrived: you have ${x.horas ?? 1} h. If only one of you answers, that answer counts; if nobody answers, the deposit goes back to the customer; if you and the customer say different things, To’Latino decides.`)
       : E2(`Dijiste que ${x.fueNeg ? "sí llegaron" : "no llegaron"}. El cliente tiene ${x.horas ?? 1} h para decir lo suyo.`, `You said they ${x.fueNeg ? "arrived" : "did not arrive"}. The customer has ${x.horas ?? 1} h to answer.`) });
     if (x.fueNeg == null) out.push({ type: "acts", items: [
       { l: E2("Sí llegaron", "They arrived"), v: "primary", icon: "check", off: c.pending, onClick: () => c.run(() => nocheAclarar(c.d.id, x.numero, true), E2("Listo: quedó tu respuesta.", "Done: your answer is saved.")) },

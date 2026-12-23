@@ -4,11 +4,12 @@
 const G = "nocheCuentas";
 export const NOMBRE = G;
 const L = "apps/web/lib/", N = `${L}noche-reservas.ts`, C = `${L}noche-comun.ts`, P = `${L}noche-publico.ts`, K = `${L}cobros.ts`;
+const X = `${L}datos/exportar.ts`, A = "apps/web/app/admin/acciones-colas.ts", Q = "apps/web/app/admin/Colas.tsx";
 const E = "apps/web/app/(app)/noche/[num]/NocheEstado.tsx", R = "apps/web/app/(app)/n/[id]/noche/Reservar.tsx";
 const u = (t) => t.replace(/\s+/g, " ");
 
 export function nocheCuentas({ existsSync, falla, sinComent }) {
-  for (const f of [N, C, P, K, E, R]) if (!existsSync(f)) return falla(G, f, 0, "falta una pieza de las cuentas de la noche");
+  for (const f of [N, C, P, K, E, R, X, A, Q]) if (!existsSync(f)) return falla(G, f, 0, "falta una pieza de las cuentas de la noche");
   const n = u(sinComent(N)), c = u(sinComent(C)), e = u(sinComent(E)), r = u(sinComent(R)), p = u(sinComent(P));
   const fn = (t, x) => { const i = t.search(new RegExp(`(async )?function ${x}\\(`)); if (i < 0) return ""; const j = t.slice(i + 10).search(/ (export )?(async )?function \w+\(/); return t.slice(i, j < 0 ? undefined : i + 10 + j); };
   // D4 · «cobrado» solo con el cobro leído como captured
@@ -44,6 +45,22 @@ export function nocheCuentas({ existsSync, falla, sinComent }) {
   if ((n.match(/corteAlConfirmar\(/g) ?? []).length !== 2 || !/Math\.max\(corte, Math\.min\(ahora \+ ARREPENTIRSE_MIN \+ 1, llega\)\)/.test(c)) falla(G, N, 0, "al confirmar y al aceptar la otra hora queda el mínimo para cancelar gratis (corteAlConfirmar)");
   // D6 · el depósito se anuncia solo si el local puede cobrarlo
   if (!/b\.cobra && !s\.gratis \? s : \{ \.\.\.s, dep: 0 \}/.test(p) || !/= 'pro' and exists \(select 1 from negocio_cuenta_cobro\(b\.id\) k where k\.cobra\)/.test(p)) falla(G, P, 0, "la página anuncia un depósito solo si el local puede cobrarlo");
+  // S-48 y S-62 (montoQueVio mira que se compare antes; aquí, que la pantalla mande lo que enseña y que sea la misma cuenta)
+  const rs = fn(n, "reservarNoche"), nc = fn(n, "nocheCliente");
+  if (!/if \(!w\.vale \|\| otra\) \{/.test(rs) || !/= montoVisto\(\{ total: f\.visto\?\.cover \}, \{ total: m\.cover \}\)/.test(rs) || rs.indexOf("client_key = $2") > rs.indexOf("montoVisto(") || !/visto: montosNoche\(mesa, dep, lista/.test(r)) falla(G, N, 0, "S-48: pedir la mesa");
+  if (!/if \(!v\.vale \|\| !w\.vale \|\| f\.m !== p\.m\) \{/.test(nc) || !/"Done: table confirmed"\), alt\)/.test(e) || !/nm\(alt\.puerta\)/.test(e)) falla(G, N, 0, "S-48: aceptar la otra hora");
+  if (!/const cargo = pierdeAlCancelar\(/.test(nc) || !/const cargo = costo \?\? pierdeAlCancelar\(/.test(e) || !/"Done: cancelled"\), cargo\)/.test(e)) falla(G, E, 0, "S-62");
+  // Las reservas en pausa por el equipo: una sola pregunta, también al confirmar
+  if ((n.match(/enPausa\((?:x|b)\.off\)/g) ?? []).length !== 3 || !/if \(enPausa\(b\.off\)\) return "articulo"/.test(vi) || /x\.off\.rsv/.test(n)) falla(G, N, 0, "S-46: la pausa");
+  // El depósito retenido de una mesa en revisión: con permiso, eligiendo y auditado como dinero
+  const a = u(sinComent(A)), so = a.slice(a.indexOf("export async function decidirSop(")), i1 = so.indexOf('if (!s.puede("tx", "aprobar")) return E2("El depósito de esta mesa'), i2 = so.indexOf('if (destino !== "cliente" && destino !== "local") return E2('), i3 = so.indexOf("a_favor: destino, a_favor_caso: String(id)"), i4 = so.indexOf('destino === "cliente" ? "transacciones.devolver" : "transacciones.cobrar"');
+  if (!(i1 > 0 && i1 < i2 && i2 < i3 && i3 < i4) || i4 > so.indexOf("if (!(cents > 0)) return { rf: null, estado: null }")) falla(G, A, 0, "resolver una mesa con el depósito retenido mueve dinero: pide su permiso, que se elija a quién va, y se audita");
+  if (!/decidido && mesa\.favor !== destino\) return E2\(/.test(so) || !/mesa\.det === "resuelta" && mesa\.caso === String\(id\)/.test(so)) falla(G, A, 0, "lo decidido se puede terminar si se cortó, y no se cambia a mitad");
+  const ca = u(sinComent(Q)), bo = ca.slice(ca.indexOf("else if (h.mesa) acts = ["), ca.indexOf("else if (h.mesa) acts = [") + 2600);
+  if (!/^else if \(h\.mesa\) acts = \[ \.\.\.\(dinero \?/.test(bo) || !/elegir: \{ label: E2\("EL DEPÓSITO", "THE DEPOSIT"\), items: \[[^\]]*\]\.filter\([^)]*\) \}/.test(bo.replace(/\(z\) =>/, "z =>"))) falla(G, Q, 0, "a quién va el depósito se elige, sin nada marcado de fábrica, y solo con el permiso de dinero");
+  // Una retención en revisión a punto de caducar sube en la cola; y el archivo del cliente no trae la respuesta del local
+  if (!/set priority = 'alta' from help_requests h.*p\.held_at < now\(\) - make_interval\(hours => \$4::int\).*HORAS_VIVE - 48\]\)/.test(ce)) falla(G, N, 0, "una mesa en revisión con la retención a punto de caducar sube en la cola del equipo");
+  if (!/new Set\(\["fue_neg", "fue_neg_at"\]\)/.test(u(sinComent(X))) || !/f\.status_detail === "por_aclarar" \? sinLoDelLocal\(v\) : v/.test(u(sinComent(X)))) falla(G, X, 0, "mientras falta aclarar, el archivo del cliente no trae la respuesta del local");
   // D7 y D8
   if (!/no incluye impuesto ni propina/.test(c) || !/cuentaNoche\(mesa, dep\)/.test(r)) falla(G, R, 0, "antes de enviar se ve el total aproximado y que faltan impuesto y propina");
   if (!/payK = dep \? E2\("HOY SE RETIENE", "HELD TODAY"\)/.test(r) || !/totalLabel: payK/.test(r)) falla(G, R, 0, "con depósito, hoy se retiene: no dice «hoy pagas»");

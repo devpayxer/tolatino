@@ -4,6 +4,7 @@ const fs = require('fs'), path = require('path');
 const R = path.resolve(__dirname, '..', '..');
 const G = 'nocheCuentas';
 const N = 'apps/web/lib/noche-reservas.ts', C = 'apps/web/lib/noche-comun.ts', P = 'apps/web/lib/noche-publico.ts', K = 'apps/web/lib/cobros.ts';
+const X = 'apps/web/lib/datos/exportar.ts', A = 'apps/web/app/admin/acciones-colas.ts', Q = 'apps/web/app/admin/Colas.tsx';
 const E = 'apps/web/app/(app)/noche/[num]/NocheEstado.tsx', RV = 'apps/web/app/(app)/n/[id]/noche/Reservar.tsx';
 const casos = [
   // «cobrado» sin mirar el cobro
@@ -43,6 +44,24 @@ const casos = [
   [N, 'bloquea ? `${sql} for share of i` : sql', 'sql'],
   [N, 'paso === "nohay" ? null : await sinVigencia(', 'paso !== "otra" ? null : await sinVigencia('],
   [N, 'que === "aceptar" ? await sinVigencia(', 'false ? await sinVigencia('],
+  [N, 'if (enPausa(b.off)) return "articulo";', ''],
+  // S-48
+  [N, 'if (!w.vale || otra) {', 'if (false) {'],
+  [RV, 'visto: montosNoche(mesa, dep, lista ? { hasta: b.listaHasta } : undefined), ', ''],
+  [N, '|| f.m !== p.m) {', ') {'],
+  // S-62
+  [E, '"Done: cancelled"), cargo)', '"Done: cancelled"))'],
+  [E, 'const cargo = costo ?? pierdeAlCancelar(', 'const cargo = costo ?? ((x: unknown) => 0)('],
+  // el depósito retenido se decide sin permiso, sin elegir, sin auditar o al revés de lo ya decidido
+  [A, 'if (!s.puede("tx", "aprobar")) return E2("El depósito de esta mesa', 'if (false) return E2("El depósito de esta mesa'],
+  [A, 'if (destino !== "cliente" && destino !== "local") return E2(', 'if (false) return E2('],
+  [A, 'destino === "cliente" ? "transacciones.devolver" : "transacciones.cobrar"', '"soporte.resolver"'],
+  [A, 'if (decidido && mesa.favor !== destino) return E2(', 'if (false) return E2('],
+  [Q, '.filter((z) => !h.mesa!.a || z.k === h.mesa!.a) }', '.filter((z) => !h.mesa!.a || z.k === h.mesa!.a), ini: "local" }'],
+  // la que va a caducar no sube en la cola
+  [N, 'HORAS_VIVE - 48])', 'HORAS_VIVE * 48])'],
+  // el archivo del cliente trae la respuesta del local
+  [X, 'f.status_detail === "por_aclarar" ? sinLoDelLocal(v) : v', 'false ? sinLoDelLocal(v) : v'],
   // la devolución pierde su llave
   [N, 'idem: `nduda-${numero}`', 'idem: `n-${Date.now()}`'],
   // se puede cambiar la respuesta

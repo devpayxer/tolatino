@@ -8,8 +8,8 @@ import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useState, type ComponentType, type ReactNode } from "react";
-import { cuentaNoche, diaNoche, hNoche, LINEA_NOCHE, usdN } from "@/lib/noche-comun";
-import type { NocheVista } from "@/lib/noche-reservas";
+import { cuentaNoche, diaNoche, hNoche, LINEA_NOCHE, usdN, pierdeAlCancelar } from "@/lib/noche-comun";
+import type { NocheVista, VistaAlt } from "@/lib/noche-reservas";
 import { nocheAccion, nocheFui } from "./acciones";
 import { Cuenta } from "../Cuenta";
 import { abrirComoLlegar } from "@/lib/como-llegar";
@@ -25,10 +25,15 @@ const OCC = (es: unknown): Record<string, string> => { const E2 = (a: string, b:
 export function NocheEstado({ x, es, franja = null }: { franja?: ReactNode; x: NocheVista; es: boolean }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter(), nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es);
   const [ocupado, setOcupado] = useState(false), [error, setError] = useState<string | null>(null), [flash, setFlash] = useState<string | null>(null), [confirmar, setConfirmar] = useState(false);
-  const hacer = async (que: "cancelar" | "aceptar" | "nogracias", ok: string) => {
+  // S-62 y S-48 · Lo que el servidor contestó al parar: el costo de cancelar de ahora y lo que se paga con la otra hora. Se enseña y es lo que se manda la vez siguiente.
+  const [costo, setCosto] = useState<number | null>(null), [otra, setOtra] = useState<VistaAlt | null>(null);
+  const hacer = async (que: "cancelar" | "aceptar" | "nogracias", ok: string, visto?: number | VistaAlt) => {
     if (ocupado) return; setOcupado(true); setError(null);
-    const r = await nocheAccion(x.numero, que).catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
-    setOcupado(false); setConfirmar(false);
+    const r = await nocheAccion(x.numero, que, visto).catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
+    setOcupado(false);
+    if (!r.ok && "cargo" in r && r.cargo != null) { setCosto(r.cargo); refrescar(router); return; } // la hoja sigue abierta con el costo de ahora
+    setConfirmar(false); setCosto(null);
+    if (!r.ok && "mesa" in r && r.mesa) { setOtra(r.mesa); refrescar(router); }
     // 9v (quinta tanda) · «No me sirve» con la retención que la pasarela no soltó todavía (retenida): nunca «se liberó».
     // 26 nov (LAUNCH (2)) · Y la que Stripe ya había cobrado: la acción devuelve soltada y la nota es la del aviso (devolucion-cancelar › notaAlSoltar).
     if (r.ok) { setFlash("soltada" in r && r.soltada ? notaAlSoltar(r.soltada, "cliente", E2) : ok); setTimeout(() => setFlash(null), 3200); refrescar(router); } else setError(es ? r.msg.es : r.msg.en);
@@ -103,6 +108,9 @@ export function NocheEstado({ x, es, franja = null }: { franja?: ReactNode; x: N
     : cobrado && queda > 0 ? (queda === dep ? E2(`Ya pasaron las ${corte}: el depósito de ${usdN(queda)} se queda con el local.`, `It is past ${corte}: the venue keeps the ${usdN(queda)} deposit.`)
       : E2(`Ya pasaron las ${corte}: lo que queda del depósito (${usdN(queda)}) se queda con el local.`, `It is past ${corte}: the venue keeps what is left of the deposit (${usdN(queda)}).`))
     : `${E2(`Ya pasaron las ${corte}.`, `It is past ${corte}.`)} ${pideCx || sinCargo}`;
+  // S-62 · Lo que la hoja dice que se pierde: la misma cuenta que el servidor, o lo que contestó al parar.
+  const cargo = costo ?? pierdeAlCancelar({ lista, confirmada: x.status === "confirmed", ahora: x.nowN, corte: x.cut ?? x.corteBase, cobrado: cobrado && dep > 0, queda });
+  const alt = otra ?? x.alt;
   const llegar = () => { if (x.negocio.direccion) abrirComoLlegar({ dir: `${x.negocio.direccion}, ${B}` }); };
   return (
     <div data-screen-label="APP-NEG-NOCHE-ESTADO" className="min-h-[100dvh] bg-paper pb-10">
@@ -127,15 +135,17 @@ export function NocheEstado({ x, es, franja = null }: { franja?: ReactNode; x: N
               <div className="mt-1.5 text-[12.5px] font-medium text-white/75">{E2("Dilo con tu nombre. Es solo tuyo: no lo compartas.", "Say it with your name. It is only yours: do not share it.")}</div></div>
             <div className="font-mono text-[30px] font-extrabold tracking-[0.18em]">{x.code}</div>
           </div>)}
-        {x.status === "change_proposed" && x.alt && (
+        {x.bajo && (x.status === "pending" || x.status === "confirmed") && <div role="note" className="flex items-start gap-[9px] rounded-[14px] bg-signal/[.16] px-3.5 py-[11px]"><Icon name="check" size={15} color="var(--tl-open-text)" strokeWidth={2.4} /><span className="text-[12.5px] font-bold text-open-text">{E2(`El precio bajó antes de que enviaras: quedó lo menor. ${x.puerta.es}${dep ? `; depósito ${usdN(dep)}` : ""}.`, `The price went down before you sent it: you got the lower one. ${x.puerta.en}${dep ? `; ${usdN(dep)} deposit` : ""}.`)}</span></div>}
+        {x.status === "change_proposed" && alt && (
           <div data-screen-label="Noche · otra hora" className="flex flex-col gap-2.5 rounded-[18px] border border-ink/[.07] bg-white p-4">
-            <div className="text-[13.5px] font-bold">{E2(`Pediste las ${hNoche(x.llega)}. Te proponen las ${hNoche(x.alt.m)}.`, `You asked for ${hNoche(x.llega)}. They propose ${hNoche(x.alt.m)}.`)}</div>
-            <div className="flex gap-2.5"><div className="flex min-w-0 flex-1"><Button block icon="check" disabled={ocupado} onClick={() => void hacer("aceptar", E2("Listo: mesa confirmada", "Done: table confirmed"))}>{E2("Aceptar esta hora", "Accept this time")}</Button></div>
+            <div className="text-[13.5px] font-bold">{E2(`Pediste las ${hNoche(x.llega)}. Te proponen las ${hNoche(alt.m)}.`, `You asked for ${hNoche(x.llega)}. They propose ${hNoche(alt.m)}.`)}</div>
+            <div className="text-pretty text-[12.5px] font-medium leading-[1.5] text-ink/70">{`${E2("En el local", "At the venue")}: ${nm(alt.puerta)}.${dep ? E2(` El depósito es el mismo: ${usdN(dep)}.`, ` The deposit is the same: ${usdN(dep)}.`) : ""}`}</div>
+            <div className="flex gap-2.5"><div className="flex min-w-0 flex-1"><Button block icon="check" disabled={ocupado} onClick={() => void hacer("aceptar", E2("Listo: mesa confirmada", "Done: table confirmed"), alt)}>{E2("Aceptar esta hora", "Accept this time")}</Button></div>
               <div className="flex min-w-0 flex-1"><Button block variant="secondary" disabled={ocupado} onClick={() => void hacer("nogracias", retenido ? E2("Listo: se liberó tu depósito", "Done: your deposit was released") : E2("Listo: cancelada", "Done: cancelled"))}>{E2("No me sirve", "Doesn’t work")}</Button></div></div>
           </div>)}
         {x.duda && x.duda.dije == null && (
           <div data-screen-label="Noche · ¿fuiste?" className="flex flex-col gap-2.5 rounded-[18px] border border-ink/[.07] bg-white p-4">
-            <div className="text-pretty text-[13px] font-medium leading-[1.5] text-ink/75">{E2(`Si uno de los dos dice que fuiste, o que no llegaste, el depósito es del local. Si dicen cosas distintas, lo decide el equipo de To’Latino. Si nadie contesta, pedimos la devolución para ti.`, `If either of you says you went, or that you did not arrive, the deposit is the venue’s. If you say different things, the To’Latino team decides. If nobody answers, we request the refund for you.`)}</div>
+            <div className="text-pretty text-[13px] font-medium leading-[1.5] text-ink/75">{E2(`Si contesta solo uno, vale lo que diga: el depósito es del local si fuiste y también si no llegaste. Si dicen cosas distintas, lo decide el equipo de To’Latino. Si nadie contesta, pedimos la devolución para ti.`, `If only one of you answers, that answer counts: the deposit is the venue’s if you went and also if you did not arrive. If you say different things, the To’Latino team decides. If nobody answers, we request the refund for you.`)}</div>
             <div className="flex gap-2.5"><div className="flex min-w-0 flex-1"><Button block icon="check" disabled={ocupado} onClick={() => void decir(true)}>{E2("Sí fui", "I went")}</Button></div>
               <div className="flex min-w-0 flex-1"><Button block variant="secondary" disabled={ocupado} onClick={() => void decir(false)}>{E2("No fui", "I did not go")}</Button></div></div>
           </div>)}
@@ -157,7 +167,7 @@ export function NocheEstado({ x, es, franja = null }: { franja?: ReactNode; x: N
         <div className="flex flex-col gap-2.5">
           {vivo && x.negocio.direccion && <Button variant="secondary" icon="pin" onClick={llegar}>{E2("Cómo llegar", "Directions")}</Button>}
           {x.negocio.telefono && vivo && <Button variant="secondary" icon="phone" onClick={() => { location.href = `tel:${x.negocio.telefono}`; }}>{E2("Llamar", "Call")}</Button>}
-          {vivo && <Button variant="ghost" icon="close" onClick={() => setConfirmar(true)}>{lista ? E2("Salir de la lista", "Leave the list") : E2("Cancelar la reserva", "Cancel the booking")}</Button>}
+          {vivo && <Button variant="ghost" icon="close" onClick={() => { setCosto(null); setConfirmar(true); }}>{lista ? E2("Salir de la lista", "Leave the list") : E2("Cancelar la reserva", "Cancel the booking")}</Button>}
           {x.status === "done" && x.detalle === "entro" && !x.resena && <Button icon="star" onClick={() => router.push(`/n/${x.negocio.id}/resena?pedido=${x.numero}`)}>{E2("Calificar", "Rate")}</Button>}
           {(x.status === "done" || (x.status === "cancelled" && !!x.motivoNeg)) && <Button variant="secondary" icon="help" onClick={() => router.push(`/noche/${x.numero}/ayuda`)}>{E2("Ayuda con la noche", "Night help")}</Button>}
           {!vivo && <Button variant="secondary" icon="drink" onClick={() => router.push(`/n/${x.negocio.id}?tab=svc`)}>{E2("Otra noche", "Another night")}</Button>}
@@ -169,9 +179,10 @@ export function NocheEstado({ x, es, franja = null }: { franja?: ReactNode; x: N
           <div onClick={() => setConfirmar(false)} className="absolute inset-0 bg-ink/50" />
           <div role="dialog" aria-modal="true" aria-label={E2("Cancelar", "Cancel")} className="absolute inset-x-0 bottom-0 flex flex-col gap-3 rounded-t-[26px] bg-white px-5 pb-6 pt-5 lg:inset-auto lg:left-1/2 lg:top-1/2 lg:w-[460px] lg:-translate-x-1/2 lg:-translate-y-1/2 lg:rounded-[26px]">
             <div className="font-display text-[20px] font-extrabold tracking-[-0.03em]">{lista ? E2("¿Salir de la lista?", "Leave the list?") : E2("¿Cancelar la reserva?", "Cancel the booking?")}</div>
-            <p className="m-0 text-pretty text-[13.5px] leading-[1.55] text-ink/70">{reglaCx}</p>
+            <p className="m-0 text-pretty text-[13.5px] leading-[1.55] text-ink/70">{costo == null ? reglaCx : cargo ? E2(`Cambió mientras lo mirabas: cancelar ahora cuesta ${usdN(cargo)} de tu depósito, que se quedan con el local. Todavía no se canceló nada.`, `This changed while you were looking: cancelling now costs ${usdN(cargo)} of your deposit, which the venue keeps. Nothing has been cancelled yet.`)
+              : E2("Cancelar es gratis. Todavía no se canceló nada: confirma otra vez.", "Cancelling is free. Nothing has been cancelled yet: confirm again.")}</p>
             <div className="flex gap-2.5"><div className="flex min-w-0 flex-1"><Button block variant="secondary" onClick={() => setConfirmar(false)}>{E2("No, volver", "No, go back")}</Button></div>
-              <div className="flex min-w-0 flex-1"><Button block disabled={ocupado} onClick={() => void hacer("cancelar", lista ? E2("Listo: saliste de la lista", "Done: you left the list") : E2("Listo: cancelada", "Done: cancelled"))}>{lista ? E2("Sí, salir", "Yes, leave") : E2("Sí, cancelar", "Yes, cancel")}</Button></div></div>
+              <div className="flex min-w-0 flex-1"><Button block disabled={ocupado} onClick={() => void hacer("cancelar", lista ? E2("Listo: saliste de la lista", "Done: you left the list") : E2("Listo: cancelada", "Done: cancelled"), cargo)}>{lista ? E2("Sí, salir", "Yes, leave") : E2("Sí, cancelar", "Yes, cancel")}</Button></div></div>
           </div>
         </div>)}
     </div>

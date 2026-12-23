@@ -14,11 +14,12 @@ import { contar, dineroAlCancelar, dineroAlCancelarCliente, dineroAlNegocio, pid
 import { db, tx } from "./db";
 import { hayAcceso, ponerAcceso, qAcceso, txAcceso, type Acceso } from "./acceso-db";
 import { herramientaNoche, NOCHE_SQL } from "./noche";
-import { corteAlConfirmar, coverAl, coverDeL, coverSube, decidirDuda, diaNoche, hNoche, mesaPuertaL, usdN, type Bi, type CoverDe, type FinClaro, type FinDuda, type HerrNoche, type MesaCuenta } from "./noche-comun";
+import { corteAlConfirmar, coverAl, coverDeL, coverSube, decidirDuda, diaNoche, hNoche, mesaPuertaL, montosNoche, pierdeAlCancelar, usdN, type Bi, type CoverDe, type FinClaro, type FinDuda, type HerrNoche, type MesaCuenta, type VistoNoche } from "./noche-comun";
 import { pasarela } from "./pagos/pasarela";
 import { bancoPide } from "./pagos/verificacion";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { precioCambio } from "./total-servicio";
+import { cargoVisto, montoVisto } from "./monto-visto";
 
 /* La lista de la noche y la mesa / VIP (Fase 4 · 4nc · fase4-noche.md §3 y §4nc · neg-noche-flow.js).
    - Una lista o una mesa es una operación `night` (N-7101…). La noche es la fecha de la tarde en que abre (corte 6 AM).
@@ -55,6 +56,8 @@ async function servicio(c: Q, negocio: string, id: string, op: string | null = n
 }
 
 /* El local y sus 7 noches: si abre, a qué hora abre y cierra (minutos desde las 12 PM), el cover de esa noche y los minutos de ahora. */
+/* Las reservas o los servicios del local, en pausa por el equipo (modules_off): la misma pregunta al pedir y al confirmar. */
+const enPausa = (off: Record<string, unknown> | null) => !!(off?.rsv || off?.svc);
 type Ctx = { id: string; name: string; city: string; tz: string; plan: string; mods: string[]; off: Record<string, unknown>; cuenta: string | null; mes: string; address: string | null; alConfirmar: boolean;
   phone: string | null; foto: string | null; ciudad: string; hoy: string; ahoraN: number; reply: number; hold: number; listCap: number | null };
 async function contexto(c: Q, negocio: string): Promise<Ctx | null> {
@@ -114,7 +117,7 @@ export async function bookingNoche(negocio: string, svcId: string, userId: strin
   const s = x ? await servicio(db(), negocio, svcId) : null;
   if (!x || !s) return null;
   const h = (await herramientaNoche(negocio))!;
-  const pro = x.plan === "pro", booking = (x.mods ?? []).includes("rsv") && !x.off.rsv && !x.off.svc;
+  const pro = x.plan === "pro", booking = (x.mods ?? []).includes("rsv") && !enPausa(x.off);
   // Free (Preguntas #7): lista y mesa sin depósito ni tarjeta, tope del mes. Pro sin cuenta de cobro: sin depósito.
   const dep = s.k !== "lista" && pro && x.cuenta ? s.dep : 0;
   const mias = userId ? (await db().query<{ numero: string; fecha: string }>(
@@ -125,7 +128,8 @@ export async function bookingNoche(negocio: string, svcId: string, userId: strin
 }
 
 /* ── Anotarse en la lista / pedir la mesa ── */
-export type NocheIn = { vistoGratis?: boolean; svc: string; noche: string; llega: number; pax: number; ocasion?: string | null; nota?: string; sms?: boolean; pm?: string | null; clave: string };
+/* `visto`: SIEMPRE lo que la pantalla enseñó (S-48). */
+export type NocheIn = { vistoGratis?: boolean; visto?: VistoNoche; svc: string; noche: string; llega: number; pax: number; ocasion?: string | null; nota?: string; sms?: boolean; pm?: string | null; clave: string };
 type Res = { ok: true; numero: string } | { ok: false; msg: Bi; precio?: true; tarjeta?: true; hora?: true; verificar?: import("./pagos/pasarela").Verificar };
 export async function reservarNoche(userId: string, negocio: string, f: NocheIn, entorno: string): Promise<Res> {
   if (!UUID.test(String(f?.clave)) || !ID.test(String(f?.svc)) || !YMD.test(String(f?.noche))) return no("Revisa tu solicitud y vuelve a intentarlo.", "Check your request and try again.");
@@ -146,7 +150,7 @@ export async function reservarNoche(userId: string, negocio: string, f: NocheIn,
     if (!x || !s) { await c.query("rollback"); return no("Eso no se pide en línea.", "That is not requested online."); }
     const cambio = precioCambio(f.vistoGratis, s);
     if (cambio) { await c.query("rollback"); return no(cambio.es, cambio.en, { precio: true }); }
-    if (!(x.mods ?? []).includes("rsv") || x.off.rsv || x.off.svc) { await c.query("rollback"); return no(`${x.name} no toma listas ni mesas en línea por ahora: llama al local.`, `${x.name} is not taking lists or tables online right now: call the venue.`); }
+    if (!(x.mods ?? []).includes("rsv") || enPausa(x.off)) { await c.query("rollback"); return no(`${x.name} no toma listas ni mesas en línea por ahora: llama al local.`, `${x.name} is not taking lists or tables online right now: call the venue.`); }
     const lista = s.k === "lista";
     if (lista && (await sinVigencia(c, negocio, s.id))) { await c.query("rollback"); return no("Eso no se pide en línea.", "That is not requested online."); } // S-46
     if (!(pax >= 1 && pax <= Math.min(s.pax, lista ? 20 : 50))) { await c.query("rollback"); return no(`Hasta ${Math.min(s.pax, lista ? 20 : 50)} personas.`, `Up to ${Math.min(s.pax, lista ? 20 : 50)} people.`); }
@@ -170,6 +174,13 @@ export async function reservarNoche(userId: string, negocio: string, f: NocheIn,
     // Mesa: el local responde en reply_min, y nunca después de 15 min antes de la llegada.
     const h = (await herramientaNoche(negocio, c))!;
     const dep = lista || !pro || !x.cuenta ? 0 : s.dep;
+    // S-48 · Lo que la persona vio contra lo que se acaba de leer: el depósito y el total, y aparte lo de cada persona en la puerta (no siempre va en el total). Si algo subió, no se retiene nada.
+    const mesa: MesaCuenta = { gratis: s.gratis, hr: s.hr, cents: s.cents, cover: N.cover, after: N.after, llega, ...(lista || s.cov == null ? {} : { cov: s.cov }), pax };
+    const m = montosNoche(mesa, dep, lista ? { hasta: h.listaHasta } : undefined);
+    const v = montoVisto(f.visto, { total: m.total, deposito: m.deposito });
+    const w = montoVisto({ total: f.visto?.cover }, { total: m.cover }), otra = !!f.visto && f.visto.hr !== m.hr;
+    if (!v.vale) { await c.query("rollback"); const t = lista || m.hr || !dep ? puertaNueva(mesa, dep, lista ? h.listaHasta : undefined) : v.msg; return no(t.es, t.en, { precio: true }); }
+    if (!w.vale || otra) { await c.query("rollback"); const t = puertaNueva(mesa, dep, lista ? h.listaHasta : undefined); return no(t.es, t.en, { precio: true }); }
     const numero = `N-${(await c.query<{ n: string }>(`select nextval('night_seq')::text as n`)).rows[0]!.n}`;
     let ret: Awaited<ReturnType<typeof pasarela.retener>> | null = null, fee = 0;
     if (dep > 0) {
@@ -187,7 +198,7 @@ export async function reservarNoche(userId: string, negocio: string, f: NocheIn,
     let code = "";
     for (let k = 0; k < 50 && (!code || usados.has(code)); k++) code = String(randomInt(1000, 10000));
     // Lo de la puerta se COPIA al enviar: si el local cambia la herramienta después, lo enviado no cambia.
-    const det = { ...(s.gratis ? { gratis: true } : {}), k: s.k, item: s.id, svc: s.name, night: f.noche, arrive: llega, occ: ocasion, door_cents: lista ? s.cents : null, list_until: lista ? h.listaHasta : null,
+    const det = { ...(s.gratis ? { gratis: true } : {}), ...(v.bajo || w.bajo ? { bajo: true } : {}), k: s.k, item: s.id, svc: s.name, night: f.noche, arrive: llega, occ: ocasion, door_cents: lista ? s.cents : null, list_until: lista ? h.listaHasta : null,
       cover_cents: N.cover, after: N.after, min_cents: lista || s.hr ? null : s.cents, hr: s.hr, ...(s.hr ? { hr_cents: s.cents } : {}), ...(lista || s.cov == null ? {} : { cov: s.cov }), edad: h.edad, hold: x.hold, sms: f.sms !== false, cut: lista ? null : corteMin(llega, await valor("noche_corte_min")), inc: s.inc };
     const op = (await c.query<{ id: string }>(
       `insert into operations (number, kind, city_id, business_id, user_id, status, scheduled_at, duration_min, buffer_min, customer_note, details, party_size, night_date, door_code,
@@ -215,6 +226,15 @@ export async function reservarNoche(userId: string, negocio: string, f: NocheIn,
   } finally {
     c.release();
   }
+}
+
+/* S-48 · Lo que se paga ahora, dicho como en la pantalla, cuando «el total» no lo dice (la lista, por hora, sin depósito o el cover que cambió). */
+function puertaNueva(m: MesaCuenta, dep: number, hasta?: number | null): Bi {
+  const t = (es: boolean) => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b), k = hasta === undefined ? montosNoche(m, dep) : montosNoche(m, 0, { hasta });
+    const base = hasta === undefined ? mesaPuertaL(m, es) : m.cents ? E2(`${usdN(m.cents)} por persona`, `${usdN(m.cents)} per person`) : E2("gratis", "free");
+    const cover = hasta !== undefined ? E2(`; después, ${k.cover ? `cover ${usdN(k.cover)}` : "sin cover"}`, `; after that, ${k.cover ? `${usdN(k.cover)} cover` : "no cover"}`) : !m.gratis && m.cov === undefined && k.cover ? E2(`; el cover de esa noche es ${usdN(k.cover)} por persona`, `; that night's cover is ${usdN(k.cover)} per person`) : "";
+    return `${base}${cover}${dep ? E2(`; depósito ${usdN(dep)}`, `; ${usdN(dep)} deposit`) : ""}`; };
+  return { es: `Revisa lo que se paga antes de enviar. Ahora es: ${t(true)}. Mira que esté bien y envía otra vez. No se cobró nada.`, en: `Check what you pay before you send. It is now: ${t(false)}. Make sure it is right and send it again. Nothing was charged.` };
 }
 
 /* ── Datos y avisos ── */
@@ -295,7 +315,9 @@ async function cobroDicho(o: Op): Promise<{ cobro?: CobroMesa; cliente: Bi; loca
 
 /* S-46 · El negocio y el artículo, bloqueados en este orden y antes que la reserva, y leídos otra vez: null si los dos siguen vigentes. `op` es la solicitud ya hecha (DE_LA_OPERACION). */
 async function sinVigencia(c: PoolClient, negocio: string, item: string, op: string | null = null): Promise<"negocio" | "articulo" | null> {
-  if (!(await c.query(`select 1 from businesses where id = $1 and status = 'active' for share`, [negocio])).rowCount) return "negocio";
+  const b = (await c.query<{ off: Record<string, unknown> | null }>(`select modules_off as off from businesses where id = $1 and status = 'active' for share`, [negocio])).rows[0];
+  if (!b) return "negocio";
+  if (enPausa(b.off)) return "articulo";
   if (!ID.test(item)) return "articulo";
   return (await servicio(c, negocio, item, op, true)) ? null : "articulo";
 }
@@ -360,14 +382,19 @@ export async function responderMesa(negocio: string, numero: string, paso: PasoM
   return r.ok ? { ok: true, ...(soltada ? { soltada } : {}), ...(cobro ? { cobro } : {}) } : r;
 }
 
+/* Lo que se paga con la otra hora que proponen: la pantalla lo enseña y lo manda al aceptar (S-48). */
+export type VistaAlt = VistoNoche & { m: number; puerta: Bi };
+export const vistaAlt = (det: Record<string, unknown>, pax: number, dep: number, m: number): VistaAlt => { const x: MesaCuenta = { ...mesaDe(det, pax), llega: m }; return { ...montosNoche(x, dep), m, puerta: { es: mesaPuertaL(x, true), en: mesaPuertaL(x, false) } }; };
+
 /* ── El cliente: salir de la lista / cancelar, aceptar la otra hora o «No me sirve» ── */
 export type QueNoche = "cancelar" | "aceptar" | "nogracias";
-export async function nocheCliente(userId: string, numero: string, que: QueNoche): Promise<ResN & { quedo?: boolean; soltada?: SoltadaVista }> {
+export async function nocheCliente(userId: string, numero: string, que: QueNoche, visto?: unknown): Promise<ResN & { cargo?: number; mesa?: VistaAlt; quedo?: boolean; soltada?: SoltadaVista }> {
   if (!NUM_N.test(numero)) return no("Esa reserva no existe.", "That booking does not exist.");
   await vencerNoche({ userId, numero });
   const o0 = await leerNocheComo({ usuario: userId }, "o.user_id = $1 and o.number = $2", [userId, numero]);
   if (!o0) return no("Esa reserva no existe.", "That booking does not exist.");
   let despues: (() => Promise<void>) | null = null, quedo = false, soltada: SoltadaVista | undefined;
+  let dice: { cargo?: number; mesa?: VistaAlt } = {};
   const r = await tx(async (c): Promise<ResN> => {
     await lock(c, o0);
     await ponerAcceso(c, { usuario: userId });
@@ -382,6 +409,12 @@ export async function nocheCliente(userId: string, numero: string, que: QueNoche
       // El corte se mide con la hora real de esa noche (nunca la fija del prototipo, Preguntas #14).
       const conf = o.status === "confirmed", aTiempo = lista || !conf || o.nowN < Number(o.det.cut ?? 360);
       const pierde = conf && !aTiempo && o.dep > 0 && (o.pay === "captured" || o.pay === "partially_refunded");
+      // Lo que se queda es lo que queda del depósito (una devolución parcial previa ya salió: queda = lo cobrado menos lo devuelto).
+      const queda = Math.max(0, (o.amount ?? o.dep) - (o.refunded ?? 0));
+      // S-62 · La hoja mandó lo que dijo que se pierde: si ahora cuesta más, o no llegó, no se cancela nada y se enseña el costo de ahora.
+      const cargo = pierdeAlCancelar({ lista, confirmada: conf, ahora: o.nowN, corte: Number(o.det.cut ?? 360), cobrado: pierde, queda });
+      const k = cargoVisto(visto, cargo);
+      if (!k.vale) { dice = { cargo: k.cargo }; return no(k.msg.es, k.msg.en); }
       quedo = pierde;
       await c.query(`update operations set status = 'cancelled', cancelled_by = 'user', cancelled_at = now(), cancel_reason = $2, respond_by = null, details = details || $3::jsonb, updated_at = now() where id = $1::bigint`,
         [o.id, lista ? "salio" : conf ? (aTiempo ? "a_tiempo" : "tarde") : "solicitud", JSON.stringify({ perdio: pierde })]);
@@ -389,9 +422,7 @@ export async function nocheCliente(userId: string, numero: string, que: QueNoche
       await ev(c, o.id, pierde ? "night_cx_kept" : "night_cx", "user", userId, pierde ? { es: "Canceló después del corte: el depósito se queda con el local", en: "Cancelled after the cutoff: the venue keeps the deposit" } : undefined);
       // 9v (cuarta tanda) · Lo que de verdad pasó con el depósito (devolverAlCancelar: hecha · en camino · fallida, que alerta al equipo · liberada · retenida ·
       // nada; lo retenido lo suelta devolverAlCancelar), en el aviso ({dinero}); nunca «Te devolvemos» sin mirar.
-      // 9v (quinta tanda) · Al local también lo que pasó (dineroAlNegocio, {dinero} de biz_noche_cx: 0222), nunca «Se le devuelve» con lo decidido; y lo que se
-      // queda es lo que queda del depósito (una devolución parcial previa ya salió: queda = lo cobrado menos lo devuelto).
-      const queda = Math.max(0, (o.amount ?? o.dep) - (o.refunded ?? 0));
+      // 9v (quinta tanda) · Al local también lo que pasó (dineroAlNegocio, {dinero} de biz_noche_cx: 0222), nunca «Se le devuelve» con lo decidido.
       despues = async () => {
         const d = pierde ? null : await devolverAlCancelar(o, { actorId: userId, motivo: "Cancelación antes del corte", idem: `ncx-${numero}`, por: "policy" });
         soltada = vistaSoltada(d); // 26 nov (LAUNCH (2)) · la pantalla dice la retención que no se soltó o que ya estaba cobrada (notaAlSoltar)
@@ -418,6 +449,10 @@ export async function nocheCliente(userId: string, numero: string, que: QueNoche
     }
     if (falta) return no("Esa mesa ya no se puede confirmar. Elige «No me sirve» y pide otra.", "That table can no longer be confirmed. Choose “Doesn’t work” and request another one.");
     if (o.dep > 0 && o.pay !== "held") return no("Tu depósito ya no está retenido. Elige «No me sirve» y pide la mesa otra vez.", "Your deposit is no longer held. Choose “Doesn’t work” and request the table again.");
+    // S-48 · Otra hora no cambia el depósito, pero sí puede cambiar el cover de la puerta (el de «después de»): se acepta la hora y lo que la pantalla enseñó, no otra propuesta.
+    const nueva = vistaAlt(o.det, o.pax, o.dep, p.m), f = (visto && typeof visto === "object" ? visto : {}) as Partial<VistaAlt>;
+    const v = montoVisto(f, { total: nueva.total, deposito: nueva.deposito }), w = montoVisto({ total: f.cover }, { total: nueva.cover });
+    if (!v.vale || !w.vale || f.m !== p.m) { dice = { mesa: nueva }; return no(`Revisa antes de aceptar: te proponen las ${hNoche(p.m)}. ${nueva.puerta.es}. Todavía no se confirmó nada.`, `Check before you accept: they propose ${hNoche(p.m)}. ${nueva.puerta.en}. Nothing has been confirmed yet.`); }
     await c.query(`update operations set status = 'confirmed', scheduled_at = ($2::date + time '12:00' + make_interval(mins => $3::int)) at time zone $4, details = details || $5::jsonb, confirmed_at = now(), respond_by = null, updated_at = now() where id = $1::bigint`,
       [o.id, o.night, p.m, o.tz, JSON.stringify({ arrive: p.m, cut: corteAlConfirmar(corteMin(p.m, await valor("noche_corte_min")), o.nowN, p.m) })]);
     await c.query(`update change_proposals set status = 'accepted', answered_at = now() where id = $1`, [p.id]);
@@ -429,7 +464,7 @@ export async function nocheCliente(userId: string, numero: string, que: QueNoche
     return { ok: true };
   }).catch(sinParte("cliente")); // Decisión DE
   if (r.ok && despues) await (despues as () => Promise<void>)();
-  return r.ok ? { ok: true, quedo, ...(soltada ? { soltada } : {}) } : r;
+  return r.ok ? { ok: true, quedo, ...(soltada ? { soltada } : {}) } : { ...r, ...dice };
 }
 
 /* ── El local cancela una mesa (motivo obligatorio; devolución completa siempre) ── */
@@ -633,6 +668,12 @@ async function cerrarDudas(f: { negocio?: string; userId?: string; numero?: stri
         or (o.status_detail = 'nadie_dijo' and o.details->>'duda_dev' is null)
         or (o.status_detail = 'en_ayuda' and exists (select 1 from help_requests h where h.operation_id = o.id and h.status = 'resolved')))
         and ($1::text is null or o.business_id = $1) and ($2::uuid is null or o.user_id = $2) and ($3::text is null or o.number = $3) order by o.id limit 200`, [f.negocio ?? null, f.userId ?? null, f.numero ?? null])).rows;
+  // Una mesa en revisión con el depósito solo retenido: a los 7 días la tarjeta suelta la autorización (HORAS_VIVE) y ya no hay qué decidir. Sube a «alta» en la cola del equipo 48 horas antes.
+  const { HORAS_VIVE } = await import("./renovar-retencion");
+  await qAcceso({ sistema: "barrido-noche" }, `update queue_items q set priority = 'alta' from help_requests h, operations o, payments p
+      where q.subject_kind = 'help_request' and q.status = 'open' and q.priority <> 'alta' and q.subject_id = h.id::text and o.id = h.operation_id and o.kind = 'night' and o.status = 'done' and o.status_detail = 'en_ayuda'
+        and p.operation_id = o.id and p.kind = 'deposit' and p.status = 'held' and p.held_at < now() - make_interval(hours => $4::int)
+        and ($1::text is null or o.business_id = $1) and ($2::uuid is null or o.user_id = $2) and ($3::text is null or o.number = $3)`, [f.negocio ?? null, f.userId ?? null, f.numero ?? null, HORAS_VIVE - 48]);
   let n = 0;
   for (const v of L) {
     try {
@@ -778,7 +819,7 @@ export type NocheVista = {
   numero: string; status: string; detalle: string | null; k: "lista" | "mesa" | "vip"; negocio: { id: string; nombre: string; telefono: string | null; direccion: string | null; alConfirmar: boolean; foto: string | null };
   svc: Bi; night: string; hoy: boolean; dow: number; llega: number; pax: number; occ: string | null; nota: string | null; code: string | null; puerta: { es: string; en: string };
   edad: number; hold: number; resp: number | null; corteBase: number; cut: number | null; nowN: number; dep: number; pago: { st: string | null; monto: number; devuelto: number; marca: string | null; l4: string | null };
-  alt: { m: number } | null; motivoNeg: string | null; perdio: boolean; inN: number | null; cover: number; gratis: boolean; resena: boolean; mesa: MesaCuenta | null;
+  alt: VistaAlt | null; bajo: boolean; motivoNeg: string | null; perdio: boolean; inN: number | null; cover: number; gratis: boolean; resena: boolean; mesa: MesaCuenta | null;
   // La que nadie marcó: cuántas horas quedan para decir si fuiste y lo que ya dijiste (lo del local no se enseña hasta que se cierre).
   duda: { horas: number; dije: boolean | null } | null;
   linea: { at: string; kind: string; note: Bi | null }[];
@@ -804,7 +845,7 @@ export async function nocheVista(userId: string, numero: string): Promise<NocheV
     svc: d.svc as Bi, night: o.night, hoy: o.night === o.hoy, dow: new Date(`${o.night}T12:00:00Z`).getUTCDay(), llega: Number(d.arrive), pax: o.pax, occ: (d.occ as string) ?? null, nota: o.note,
     // El código solo mientras la reserva está viva (y nunca antes de que el local confirme la mesa).
     code: o.status === "confirmed" ? o.code : null, puerta: { es: puertaTexto(d, true), en: puertaTexto(d, false) }, edad: Number(d.edad ?? 21), hold: Number(d.hold ?? await valor("noche_mesa_guardada_min")), resp: o.resp, corteBase: await valor("noche_corte_min"),
-    cut: d.cut == null ? null : Number(d.cut), nowN: o.nowN, dep: o.dep, pago: { st: o.pst, monto: o.amt ?? o.dep, devuelto: o.dev ?? 0, marca: o.marca, l4: o.l4 }, alt, motivoNeg: (d.motivoNeg as string) ?? null,
+    cut: d.cut == null ? null : Number(d.cut), nowN: o.nowN, dep: o.dep, pago: { st: o.pst, monto: o.amt ?? o.dep, devuelto: o.dev ?? 0, marca: o.marca, l4: o.l4 }, alt: alt ? vistaAlt(d, o.pax, o.dep, alt.m) : null, bajo: d.bajo === true, motivoNeg: (d.motivoNeg as string) ?? null,
     perdio: !!d.perdio, inN: d.in_n == null ? null : Number(d.in_n), cover: Number(d.cover_cents ?? 0), gratis: d.gratis === true, resena, mesa: d.k === "lista" ? null : mesaDe(d, o.pax), duda: o.detail === "por_aclarar" ? { horas: o.horas ?? 1, dije: dijo(d.fue_cli) } : null, linea: L,
     devolucion: await devolucionesDe(o.id),
   };

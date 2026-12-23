@@ -71,7 +71,7 @@ const HOY = `((now() at time zone 'America/New_York') - interval '6 hours')::dat
     ok(r.ok && !r.cobro && de(av, 'noche_ok')[0]?.[3].dep.es === '', 'sin depósito no se habla de dinero');
 
     console.log('D5 · Arrepentirse a tiempo devuelve');
-    [r] = await desde(() => N.nocheCliente(u, a.num, 'cancelar'));
+    [r] = await desde(() => N.nocheCliente(u, a.num, 'cancelar', 0));
     o = await lee(a); ok(r.ok && o.st === 'cancelled' && o.pay === 'refunded', `cancelar dentro de los 15 minutos devuelve el depósito (${o.st}, ${o.pay})`);
 
     console.log('D2 · La que nadie marcó');
@@ -166,7 +166,7 @@ const HOY = `((now() at time zone 'America/New_York') - interval '6 hours')::dat
     await db.query(`update operations set status = 'change_proposed' where id = $1::bigint`, [v2.op]);
     await A.propuesta(v2.op, u, new Date(Date.now() + 18e5).toISOString(), { m: 700 });
     await poner(I2, 'hidden');
-    const r1 = await N.responderMesa(B, v1.num, 'confirmar', u), rc = await N.nocheCliente(u, v2.num, 'aceptar');
+    const r1 = await N.responderMesa(B, v1.num, 'confirmar', u), ver = async () => (await N.nocheVista(u, v2.num)).alt, rc = await N.nocheCliente(u, v2.num, 'aceptar', await ver());
     ok(!r1.ok && r1.msg.es && r1.msg.en && (await lee(v1)).st === 'pending' && await cobro(v1) === 'held', 'el local: no, y nada se escribió');
     ok(!rc.ok && rc.msg.es && rc.msg.en && (await lee(v2)).st === 'change_proposed' && await cobro(v2) === 'held', 'el cliente: no, y nada se escribió');
     // A la vez: quien cambia el artículo primero manda.
@@ -174,8 +174,38 @@ const HOY = `((now() at time zone 'America/New_York') - interval '6 hours')::dat
     const espera = N.responderMesa(B, v1.num, 'confirmar', u); await new Promise((k) => setTimeout(k, 400)); await cx.query('commit'); cx.release();
     ok(!(await espera).ok && (await lee(v1)).st === 'pending', 'dos a la vez: espera y no');
     ok((await N.responderMesa(B, v1.num, 'nohay', u)).ok, '«No hay mesa» sigue valiendo');
-    await poner(I2, 'live'); ok((await N.nocheCliente(u, v2.num, 'aceptar')).ok && (await lee(v2)).st === 'confirmed', 'vigente: se confirma');
+    await db.query(`update businesses set modules_off = '{"rsv":{"es":"Prueba"}}'::jsonb where id = $1`, [B]); await poner(I2, 'live');
+    const v3 = await mesa({ det: { item: I2 } }), p1 = await N.responderMesa(B, v3.num, 'confirmar', u), p2 = await N.nocheCliente(u, v2.num, 'aceptar', await ver());
+    ok(!p1.ok && !p2.ok && (await lee(v3)).st === 'pending' && (await lee(v2)).st === 'change_proposed', 'con las reservas en pausa: no, a los dos');
+    await db.query(`update businesses set modules_off = '{}'::jsonb where id = $1`, [B]);
+    const sinVer = await N.nocheCliente(u, v2.num, 'aceptar'); ok(!sinVer.ok && sinVer.mesa?.m === 700 && (await lee(v2)).st === 'change_proposed', 'S-48 · sin lo que la pantalla enseñó no se acepta, y contesta lo de ahora');
+    ok((await N.nocheCliente(u, v2.num, 'aceptar', sinVer.mesa)).ok && (await lee(v2)).st === 'confirmed', 'vigente: se confirma');
     const tarde = await N.aclararNoche({ negocio: B }, d4.num, true, u); ok(!tarde.ok, 'contestar después de cerrada se rechaza');
+
+    console.log('S-62');
+    const x1 = await mesa({ st: 'confirmed', pay: 'captured' }), x2 = await mesa({ st: 'confirmed', pay: 'held' });
+    for (const visto of [undefined, 0, 4999]) { const z = await N.nocheCliente(u, x1.num, 'cancelar', visto); ok(!z.ok && z.cargo === 5000 && z.msg.es && z.msg.en && (await lee(x1)).st === 'confirmed', `tarde, con «${visto}» visto: no se cancela y dice lo de ahora`); }
+    const c2 = await Promise.all([N.nocheCliente(u, x1.num, 'cancelar', 5000), N.nocheCliente(u, x1.num, 'cancelar', 5000)]);
+    ok(c2.filter((z) => z.ok).length === 1 && c2.every((z) => z.ok || z.cargo === undefined) && await cobro(x1) === 'captured', 'dos toques: una cancelación; al otro se le dice que ya cambió');
+    ok((await N.nocheCliente(u, x2.num, 'cancelar', 0)).ok && await cobro(x2) === 'released', 'tarde y solo retenido: no cuesta nada y se suelta');
+
+    console.log('En revisión y a punto de caducar');
+    const w1 = await vieja({ pay: 'held' }), w2 = await vieja({ pay: 'held' }), pri = async (x) => (await q1(`select q.priority as p from queue_items q join help_requests h on h.id::text = q.subject_id and q.subject_kind = 'help_request' where h.operation_id = $1::bigint and q.status = 'open'`, [x.op])).p;
+    for (const x of [w1, w2]) { await abre(x); await N.aclararNoche({ usuario: u }, x.num, true, u); await N.aclararNoche({ negocio: B }, x.num, false, u); }
+    await db.query(`update payments set held_at = now() - interval '121 hours' where operation_id = $1::bigint`, [w1.op]); await barrer(w1); await barrer(w2);
+    ok(await pri(w1) === 'alta' && await pri(w2) === 'normal', 'faltan menos de 48 horas para que la tarjeta la suelte: sube en la cola; la otra, no');
+
+    console.log('Los datos que se descargan');
+    const e5 = await vieja(); await abre(e5); await N.aclararNoche({ negocio: B }, e5.num, false, u);
+    const { cargar } = require('../lib/ts-servidor.cjs'), AC = cargar('apps/web/lib/acceso-db.ts', { './db': { db: () => db } }), Dx = { db: () => db, tx: (f) => f(db) };
+    const X9 = cargar('apps/web/lib/datos/exportar.ts', { '../db': Dx, '../acceso-db': AC, './mapa': cargar('apps/web/lib/datos/mapa.ts', { '../db': Dx, '../../../../packages/db/mapa-de-datos.json': require('../../packages/db/mapa-de-datos.json') }), '../csv': cargar('apps/web/lib/csv.ts'), '../pases/zip': cargar('apps/web/lib/pases/zip.ts') });
+    const baja = async (L) => JSON.stringify(await X9.vistaPrevia(L.filter((z) => z.nombre.startsWith('operaciones') || z.tabla === 'operations'), db, 500));
+    const mio = async () => baja(await X9.datosDeCuenta(u));
+    ok((await mio()).includes(e5.num) && (await q1(`select details ? 'fue_neg' as si from operations where id = $1::bigint`, [e5.op])).si, 'su reserva sale en su archivo');
+    const suya = async () => { const L = (await X9.vistaPrevia((await X9.datosDeCuenta(u)).filter((z) => z.tabla === 'operations'), db, 500)).flatMap((z) => z.filas); return L.find((z) => z.number === e5.num).details; };
+    ok(!Object.keys(await suya()).some((z) => z.startsWith('fue_neg')), 'por aclarar: lo que contestó el local no va en el archivo del cliente');
+    ok(!/fue_cli|fue_neg|dijo que/.test(await baja(X9.datosDeNegocio(B))), 'ni lo del cliente en el del local');
+    await N.aclararNoche({ usuario: u }, e5.num, false, u); ok((await suya()).fue_neg === false, 'ya cerrada, sale entera');
 
     console.log('El aviso del cover');
     await mesa({ st: 'confirmed', dep: 0 }); await mesa({ st: 'confirmed', dep: 0, noche: 2 }); await mesa({ st: 'confirmed', dep: 0, noche: 2, det: { sms: false } });
