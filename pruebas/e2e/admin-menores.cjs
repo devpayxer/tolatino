@@ -22,8 +22,11 @@ const uid = (tel) => sql(`select id from users where phone = '+1${tel}'`);
   const conCodigo = () => sql(`select o.number || '|' || d.code from operations o join ticket_holds h on h.operation_id = o.id join discount_codes d on d.id = h.code_id where o.kind = 'tickets' and o.discount_cents > 0 and o.sent_at > now() - interval '60 days' order by o.id desc limit 1`);
   const [BOL, CODIGO] = requiere('evt6c', conCodigo, { que: 'una orden de boletos con código' }).split('|');
   const INS = requiere('ins4e', () => sql(`select o.number from operations o join payments p on p.operation_id = o.id and p.kind = 'deposit' where o.kind = 'enrollment' and p.status in ('captured', 'partially_refunded') and p.amount_cents - p.refunded_cents >= 1000 and o.sent_at > now() - interval '60 days' order by o.id desc limit 1`), { que: 'un depósito cobrado' });
-  const UNVOTO = () => sql(`select p.id || '|' || u.phone from com_posts p join com_poll_votes v on v.post_id = p.id join users u on u.id = v.user_id where p.kind = 'encuesta' and p.status = 'visible' and (select sum(x) from unnest(p.poll_counts) x) = 1 and u.status = 'active' order by p.id desc limit 1`);
-  const [ENC, VOTANTE] = requiere('com5a', UNVOTO, { que: 'una encuesta con un voto' }).split('|');
+  // La encuesta con UN voto se hace aquí (com5a borra la suya al terminar): copia de una de la semilla, con el voto por su tabla (las reglas de la base lo cuentan).
+  const VOTANTE = telefonoLibre('5705557');
+  const VID = sql(`insert into users (phone, phone_verified_at, first_name, last_name, home_city_id, lang, is_test) values ('+1${VOTANTE}', now(), 'Vera', 'Vota', 'hzl', 'es', true) returning id`).split('\n')[0];
+  const ENC = sql(`insert into com_posts (city_id, author_kind, author_user_id, geom, kind, body, status, poll_options, poll_counts, poll_ends_at) select city_id, author_kind, author_user_id, geom, 'encuesta', body, 'visible', poll_options, array_fill(0, array[cardinality(poll_options)]), now() + interval '1 day' from com_posts where kind = 'encuesta' and status = 'visible' and author_kind = 'user' order by id limit 1 returning id`).split('\n')[0];
+  sql(`insert into com_poll_votes (post_id, user_id, opt) values (${ENC}, '${VID}', 0)`);
 
   const b = await chromium.launch(); const err = [];
   const nueva = async (w, h, lang) => { const c = await b.newContext({ viewport: { width: w, height: h } }); if (lang) await c.addCookies([{ name: 'tl_lang', value: lang, url: B }]); const p = await c.newPage(); p.on('pageerror', (e) => err.push(e.message)); return p; };

@@ -7434,6 +7434,7 @@
   {"id":"ADM-TRANSACCIONES.e2-da97c792cd99","es":"Buscar transacción","en":"Search transaction","max_len":40,"locked":false,"n":1,"donde":["app/admin/Transacciones.tsx"]},
   {"id":"ADM-TRANSACCIONES.e2-dae6ef248ca2","es":"canceló","en":"cancelled by","max_len":40,"locked":false,"n":1,"donde":["app/admin/Transacciones.tsx"]},
   {"id":"ADM-TRANSACCIONES.e2-db22720dd7d9","es":" · desde «Recogí»","en":" · since “Picked up”","max_len":40,"locked":false,"n":1,"donde":["app/admin/Transacciones.tsx"]},
+  {"id":"ADM-TRANSACCIONES.e2-dca8de8ec22f","es":"descuento","en":"discount","max_len":40,"locked":false,"n":1,"donde":["app/admin/Transacciones.tsx"]},
   {"id":"ADM-TRANSACCIONES.e2-dcdd0892d33b","es":"comisión","en":"commission","max_len":40,"locked":false,"n":8,"donde":["app/admin/Transacciones.tsx"]},
   {"id":"ADM-TRANSACCIONES.e2-dd1f81b29898","es":"se retiró el anuncio","en":"listing withdrawn","max_len":40,"locked":false,"n":1,"donde":["app/admin/Transacciones.tsx"]},
   {"id":"ADM-TRANSACCIONES.e2-dd5253869411","es":"cancelado","en":"cancelled","max_len":40,"locked":false,"n":3,"donde":["app/admin/Reparto9w.tsx","app/admin/Transacciones.tsx"]},

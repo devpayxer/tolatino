@@ -283,16 +283,17 @@ export async function yo(): Promise<Yo | null> {
   try { ua = (await headers()).get("user-agent"); } catch { /* fuera de una petición */ }
   const ap = appDeSesion(ua);
   const r = await db().query<Yo>(
-    `with yo as (update sessions s set last_seen_at = now(),
+    `with libre as (select u.id from sessions x join users u on u.id = x.user_id
+                    where x.token_hash = $1 and x.signed_out_at is null and not x.blocked and x.expires_at > now() and cuenta_estado(u.status, u.status_until) in ('active', 'muted')
+                      and (u.last_seen_at is null or u.last_seen_at < now() - interval '10 minutes') for no key update of u skip locked),
+          visto as (update users u set last_seen_at = now() from libre where u.id = libre.id)
+     update sessions s set last_seen_at = now(),
             app_version = case when $2::text is not null and s.app = $4 and s.platform = $5 then $2 else s.app_version end,
             app_build = case when $3::int is not null and s.app = $4 and s.platform = $5 then $3 else s.app_build end
        from users u
       where s.token_hash = $1 and s.user_id = u.id and s.signed_out_at is null and not s.blocked
         and s.expires_at > now() and cuenta_estado(u.status, u.status_until) in ('active', 'muted')
-      returning u.id, u.phone, u.first_name, u.last_name, u.nick, u.lang, cuenta_estado(u.status, u.status_until) as estado, u.status_until as hasta, u.big_text as letra),
-     libre as (select u.id from users u join yo on yo.id = u.id where u.last_seen_at is null or u.last_seen_at < now() - interval '10 minutes' for no key update of u skip locked),
-     visto as (update users u set last_seen_at = now() from libre where u.id = libre.id)
-     select * from yo`,
+      returning u.id, u.phone, u.first_name, u.last_name, u.nick, u.lang, cuenta_estado(u.status, u.status_until) as estado, u.status_until as hasta, u.big_text as letra`,
     [huellaToken(t), ap.version, ap.build, ap.app, ap.platform],
   );
   return r.rows[0] ?? null;
