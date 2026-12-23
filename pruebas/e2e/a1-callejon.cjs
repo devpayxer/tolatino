@@ -5,6 +5,8 @@
 //   2. Permisos del panel: «Hoy y pedidos» Y «Cobros». 3. Cuándo no: sin aceptar, ya salió, recogido, con disputa. 4. El equipo, Comida y Mercados: tx:aprobar,
 //   su ciudad, nunca lo suyo. 5. DoorDash vivo: «Cancela primero DoorDash», y «con el pedido» cancela las dos cosas. 6. La tasa no cambia. 7. La red.
 //   8. (Pieza 4, reglas 5 a 9) «No se pudo entregar» en Comida, Mercados y Tiendas: las tres pruebas del repartidor, qué vuelve, en efectivo, DoorDash y alcohol.
+//   9. (Pieza 5, reglas 10 a 12) «No me llegó» en los tres: el plazo, los motivos, 7 días, nada mueve dinero solo, lo retenido lleva a cerrar y nada vuelve dos veces.
+//   10. (Pieza 6, regla 14) La alarma «En camino»: el aviso al negocio una vez, la alerta al equipo más tarde y su cierre; uno que falla no frena a los demás.
 // Precondiciones propias; no depende de la semilla. Vale en una base recién sembrada y dos veces seguidas.
 // Uso: DATABASE_URL=… node pruebas/e2e/a1-callejon.cjs
 process.env.TOLATINO_ENTORNO = 'pruebas'; process.env.TOLATINO_DRIVE_SIMULADOR = '1';
@@ -32,6 +34,7 @@ const L = (r) => cargarApp(`apps/web/${r}.ts`, S);
 const ACC = L('app/panel/acciones-mercado'), COM = L('app/panel/acciones-pedidos'), EQ = L('app/admin/acciones-pedidos-equipo'), DRV = L('app/admin/acciones-drive');
 const MER = L('lib/mercado'), BAR = L('lib/barrido'), DR = L('lib/drive-dinero'), DD = L('lib/drive-despacho'), DUP = L('lib/admin-negocios-dup'), STF = L('lib/drive-staff'), COB = L('lib/cobros');
 const APA = L('app/panel/acciones-apartados'), REP = L('app/repartidor/acciones'), NE = L('lib/encargo-no-entregado'), NA = L('lib/nadie-abre'), APT = L('lib/apartados');
+const AYU = L('lib/ayuda'), AYC = L('lib/ayuda-cita'), CIT = L('app/panel/acciones-citas'), TAR = L('lib/entrega-tarde');
 
 const RUN = crypto.randomBytes(4).toString('hex'), M = `a1m-${RUN}`, F = `a1f-${RUN}`, SOLO = `a1s-${RUN}`, SUYO = `a1y-${RUN}`, T = `a1t-${RUN}`;
 let NUM = Number(String(Date.now()).slice(-7)), ITEM, U, DU, ADM;
@@ -264,6 +267,61 @@ const neg = (m, motivo = 'agotado', texto = '') => ACC.mercCancelar(m.b, m.num, 
     { const m = await salio(F, {}, { llego: 6 }), n = async () => (await L('lib/repartidor').misEntregas(R2)); await db.query(`update operations set driver_id = $2::bigint where id = $1::bigint`, [m.op, DVR[F][R2]]); await evento(m, 'driver_assigned', DU, 0);
       repartidor = R2; const p0 = await REP.repPruebasNadie(m.num), g = await L('lib/repartidor').pasoRepartidor(R2, m.num, 'llegue'), p1 = await REP.repPruebasNadie(m.num); repartidor = R1; const ajeno = await REP.repPruebasNadie(m.num);
       ok(p0 && !p0.llego && g.ok && p1.llego && p1.faltan.includes('espera') && ajeno === null && await n(), 'el «Llegué» es de quien lo lleva ahora: el nuevo empieza su propia espera', [p0, g, p1, ajeno]); }
+    console.log('9 · «No me llegó»');
+    const DIA = 1440, NOM = { [F]: 'Comida', [M]: 'Mercados', [T]: 'Tiendas' }, PLAZO = { [F]: 60, [M]: 60, [T]: 7 * DIA }, EQUIPO = { [F]: 180, [M]: 180, [T]: 14 * DIA };
+    // Uno que salió hace tantos minutos, de una persona nueva (el tope de ayudas es por persona). La tienda, con «3-5» días: 5 + 2.
+    const hace = async (b, m, o = {}) => { const uid = await persona('Espera'), x = await salio(b, { ...o, uid }); x.cli = uid; if (b === T) await db.query(`update operations set details = details || '{"ship_days":"3-5"}' where id = $1::bigint`, [x.op]); await evento(x, 'on_the_way', DU, m); return x; };
+    const ver = (m, u = m.cli) => (m.b === F ? AYU.ayudaDePedido(u, m.num) : AYC.ayudaDeCita(u, m.num));
+    const pide = (m, reason, wants = 'devolver', u = m.cli) => (m.b === F ? AYU.pedirAyuda(u, m.num, { reason, wants, body: 'Llevo rato esperando y no llega', items: [{ n: 'Arroz a1', q: 1 }] }) : AYC.pedirAyudaCita(u, m.num, { reason, wants: { devolver: 'rev', reponer: 'corr' }[wants], body: 'Llevo rato esperando y no llega' }));
+    const suAyuda = (m) => q(`select id::text, status as st, reason as r, offer_cents as offer from help_requests where operation_id = $1::bigint`, [m.op]);
+    const como = async (m) => JSON.stringify([await est(m), await tarjeta(m), await devs(m)]);
+    const contesta = (m, dec = 'ok', monto = null) => { dueno(m.b); return CIT.citaAyudaResponder(m.b, m.num, dec, 'Lo revisamos contigo', monto, crypto.randomUUID()); };
+    const conDrive = (m, st, rec) => D.tx(async (c) => { await c.query('set local session_replication_role = replica'); await c.query(`insert into drive_deliveries (city_id, business_id, operation_id, attempt, external_delivery_id, status, picked_up_at) values ('hzl', $1, $2::bigint, 1, $3, $4, case when $5 then now() end)`, [m.b, m.op, `tl-a1-${RUN}-${m.op}`, st, rec]); });
+    const conDD = [];
+    for (const b of [F, M, T]) {
+      const pronto = await hace(b, PLAZO[b] - 3), v0 = await ver(pronto), r0 = await pide(pronto, 'nollego');
+      ok(!v0.puede && !r0.ok && (await suAyuda(pronto)).length === 0, `${NOM[b]}, en camino y dentro del plazo: todavía no`, [v0, r0]);
+      const m = await hace(b, PLAZO[b] + 3), f = await como(m), v = await ver(m), malos = [await pide(m, 'otro'), await pide(m, b === F ? 'frio' : 'dano'), await pide(m, 'pago'), await pide(m, 'nollego', 'reponer'), await pide(m, 'nollego', 'devolver', U)];
+      ok(v.puede && v.soloNoLlego && !v.noEntregado && malos.every((r) => !r.ok && r.msg.en) && (await suAyuda(m)).length === 0, 'pasado el plazo: solo «No me llegó», sin reposición y solo quien lo pidió', [v, malos]);
+      const dos = await Promise.all([pide(m, 'nollego'), pide(m, 'nollego')]), H = await suAyuda(m);
+      ok(dos.filter((r) => r.ok).length === 1 && H.length === 1 && H[0].st === 'open' && H[0].r === 'nollego' && await como(m) === f, 'se pide una vez y no mueve dinero ni estado', [dos, H]);
+      await db.query(`update help_requests set created_at = now() - interval '10 days' where id = $1::bigint`, [H[0].id]); await AYU.escalarVencidas();
+      ok((await suAyuda(m))[0].st === 'escalated' && (await q1(`select count(*)::int as n from queue_items where subject_kind = 'help_request' and subject_id = $1`, [H[0].id])).n === 1 && await como(m) === f, 'si el negocio no contesta, pasa al equipo, y el dinero sigue igual', await suAyuda(m));
+      // Marcado entregado y cerrado como no entregado: 7 días.
+      const listo = async (dias) => { const x = await hace(b, 2 * DIA, { st: 'done', stage: 'delivered', det: 'entregado', pay: 'captured' }); await db.query(`update operations set done_at = now() - make_interval(days => $2::int) where id = $1::bigint`, [x.op, dias]); return x; };
+      const e6 = await listo(6), e8 = await listo(8), re = [await pide(e6, 'nollego'), await pide(e8, 'nollego')]; ok(re[0].ok && !re[1].ok, 'marcado entregado: hasta 7 días', re);
+      const cerrado = async (dias) => { const x = await hace(b, 20, { pay: 'captured' }), r = await cierra(x, NO, x.total); if (!r.ok) throw new Error(`no cerró: ${JSON.stringify(r)}`); await db.query(`update operations set cancelled_at = now() - make_interval(days => $2::int) where id = $1::bigint`, [x.op, dias]); return x; };
+      const c6 = await cerrado(6), c8 = await cerrado(8), vc = [await ver(c6), await ver(c8)], rc = [await pide(c6, b === F ? 'frio' : b === M ? 'fresco' : 'talla'), await pide(c6, 'nollego', 'reponer'), await pide(c8, 'nollego'), await pide(c6, 'pago')];
+      ok(vc[0].puede && vc[0].noEntregado && !vc[0].soloNoLlego && !vc[1].puede && rc.slice(0, 3).every((r) => !r.ok) && rc[3].ok, 'cerrado como no entregado: 7 días, por «No me llegó», el pago u otro, sin reposición', [vc, rc]);
+      const mal = []; for (const [st, rec] of [['created', false], ['picked_up', true], ['cancelled', true]]) { const x = await hace(b, EQUIPO[b] + 60); await conDrive(x, st, rec); const r = await pide(x, 'nollego'); if (r.ok || (await ver(x)).puede) mal.push([st, r]); conDD.push(x); }
+      ok(!mal.length, 'en camino con DoorDash: rige lo suyo', mal);
+    }
+    { const p = await pedido(M, { uid: await persona('Recoge'), st: 'done', stage: 'picked_up', det: 'entregado', pay: 'captured' }); p.cli = (await q1(`select user_id::text as u from operations where id = $1::bigint`, [p.op])).u; const v = await ver(p), r = await pide(p, 'nollego'); ok(v.puede && !v.motivos.includes('nollego') && v.motivos.includes('peso') && !r.ok, 'uno que se recoge no tiene «No me llegó», y conserva los suyos', [v, r]); }
+    { const m = await hace(F, 90), n = async () => (await q1(`select count(*)::int as n from operations where business_id = $1`, [F])).n; await pide(m, 'nollego'); const n0 = await n(), r = await AYU.reponerPedido(F, m.num, 'Te mando otro igual', DU);
+      const r2 = await cierra(m, NO, 3000), r3 = await AYU.reponerPedido(F, m.num, 'Te mando otro igual', DU); ok(!r.ok && r2.ok && !r3.ok && await n() === n0 && await cero(m) && (await suAyuda(m))[0].st === 'open', 'Comida: no se repone lo que no se entregó (su dinero vuelve al cerrarlo): nunca las dos cosas', [r, r2, r3]); }
+    for (const [b, extra] of [[M, 0], [M, 700], [T, 0]]) { const m = await hace(b, PLAZO[b] + 3, { pay: 'held', extra }); await pide(m, 'nollego'); const f = await como(m), R = [await contesta(m), await contesta(m, 'alt', '5')];
+      ok(R.every((r) => !r.ok && r.cerrar === NO && /No pudimos llevarlo/.test(r.mensaje.es) && r.mensaje.en) && (await suAyuda(m))[0].st === 'open' && await como(m) === f, `${NOM[b]}, retenido${extra ? ' con lo de más' : ''}: devolver lleva a cerrar con «No pudimos llevarlo», y la ayuda sigue abierta`, R);
+      const c = await cierra(m, NO, m.total), alt = await contesta(m, 'alt', '5'), r = await contesta(m), H = (await suAyuda(m))[0]; ok(c.ok && !alt.ok && r.ok && H.st === 'answered' && H.offer === null && await cero(m) && (await devs(m)).length === 0, 'al cerrarlo se suelta todo; contestar después no promete ni devuelve nada', [c, alt, r, H]); }
+    { const m = await hace(M, 90, { pay: 'captured' }); await pide(m, 'nollego'); const r = await contesta(m), c = await cierra(m, NO, 0), V = await devs(m); ok(r.ok && c.ok && await cero(m) && V.reduce((a, x) => a + x.n, 0) === m.total, 'cobrado: se devuelve por la ayuda y, al cerrarlo, no vuelve dos veces', [r, c, V]); }
+    { const m = await probado(M, { pay: 'captured', uid: await persona('Espera') }); m.cli = (await q1(`select user_id::text as u from operations where id = $1::bigint`, [m.op])).u; const c = await cierra(m, NADIE, 2500), p = await pide(m, 'nollego'), r = await contesta(m), V = await devs(m);
+      ok(c.ok && p.ok && r.ok && await cero(m) && V.reduce((a, x) => a + x.n, 0) === m.total && (await suAyuda(m))[0].offer === 300, '«Nadie lo recibió» y no está de acuerdo: vuelve hasta lo que quedaba cobrado, ni un centavo más', [c, p, r, V]); }
+
+    console.log('10 · La alarma «En camino»');
+    { const tpl = async (m) => (await avisos(m)).filter((a) => a.tpl === 'biz_dlv_camino'), alerta = (m) => q1(`select a.id::text, a.city_id as ciudad, a.detail as d, (select n.action from money_alert_notes n where n.alert_id = a.id order by n.at desc, n.id desc limit 1) as nota from money_alerts a where a.kind = 'entrega_stuck' and a.subject_id = 'entrega:' || $1`, [m.op]);
+      const X = []; for (const b of [F, M, T]) X.push({ b, antes: await hace(b, PLAZO[b] - 3), aviso: await hace(b, PLAZO[b] + 3), casi: await hace(b, EQUIPO[b] - 3), equipo: await hace(b, EQUIPO[b] + 3) });
+      const todos = X.flatMap((x) => [x.antes, x.aviso, x.casi, x.equipo]), f = JSON.stringify(await Promise.all(todos.map(como)));
+      // Uno que falla no frena a los demás, y se repite en la vuelta siguiente.
+      const malo = X[0].equipo, AVR = L('lib/avisos'), T2 = cargarApp('apps/web/lib/entrega-tarde.ts', { ...S, 'apps/web/lib/avisos.ts': { ...AVR, avisarNegocio: async (b, t, v, o) => { if (o.ref[1] === malo.num) throw new Error('no salió'); return AVR.avisarNegocio(b, t, v, o); } } });
+      const e = await T2.barrerEntregasTarde().then(() => null, (z) => z.message); ok(e?.includes(`aviso ${malo.op}`) && (await tpl(malo)).length === 0 && !!(await alerta(malo)) && (await tpl(X[2].aviso)).length === 1, 'un aviso que falla no frena a los demás ni a su alerta, y la tarea lo dice', e);
+      await TAR.barrerEntregasTarde(); await TAR.barrerEntregasTarde();
+      for (const x of X) { const A = [await tpl(x.antes), await tpl(x.aviso), await tpl(x.casi), await tpl(x.equipo)], E = [await alerta(x.antes), await alerta(x.aviso), await alerta(x.casi), await alerta(x.equipo)], t = A[1][0]?.es ?? '';
+        ok(A.map((a) => a.length).join() === '0,1,1,1' && A.flat().every((a) => a.u === DU) && t.includes(x.b === T ? 'hace 7 días' : 'hace 1 hora ') && t.includes(x.b === F ? `#${x.aviso.num}` : ` ${x.aviso.num} `) && !/\{|#[AM]-/.test(t), `${NOM[x.b]}: el negocio, una vez y solo pasado el plazo, con cuánto hace`, A);
+        ok(!E[0] && !E[1] && !E[2] && E[3]?.ciudad === 'hzl' && E[3].d.es.includes(x.equipo.num) && E[3].d.en.includes(x.b === T ? '14 days' : '3 hours'), 'y el equipo, una alerta más tarde', E); }
+      ok(JSON.stringify(await Promise.all(todos.map(como))) === f, 'no toca dinero ni estados');
+      ok((await Promise.all(conDD.map(async (m) => (await tpl(m)).length + (await alerta(m) ? 1 : 0)))).every((n) => n === 0), 'lo que lleva DoorDash no entra en esta alarma');
+      const viejo = await salio(F); await db.query(`update operations set updated_at = now() where id = $1::bigint`, [X[0].aviso.op]); await TAR.barrerEntregasTarde(); ok((await tpl(viejo)).length === 0, 'el que acaba de salir, no', await tpl(viejo));
+      await cierra(X[0].equipo, NO, X[0].equipo.total); await db.query(`update operations set status = 'done', stage = 'delivered', done_at = now() where id = $1::bigint`, [X[2].equipo.op]); await TAR.barrerEntregasTarde(); await TAR.barrerEntregasTarde();
+      ok((await alerta(X[0].equipo)).nota === 'resuelta_sola' && (await alerta(X[2].equipo)).nota === 'resuelta_sola' && (await alerta(X[1].equipo)).nota === null && (await q1(`select count(*)::int as n from money_alert_notes where alert_id = $1::bigint`, [(await alerta(X[0].equipo)).id])).n === 1, 'la alerta se cierra sola, una vez, al cerrarse o entregarse el pedido; la otra sigue', await Promise.all(X.map((x) => alerta(x.equipo)))); }
   } catch (e) { fallas++; console.log('  ✗ excepción:', e && e.stack || e); }
   finally {
     await db.query(`update feature_flags set enabled = $1, scope = $2, cities = $3 where key = 'reparto.drive'`, [flag0?.enabled ?? false, flag0?.scope ?? 'all', flag0?.cities ?? []]).catch((e) => { fallas++; console.log('  ✗ no pude dejar reparto.drive como estaba:', e.message); });

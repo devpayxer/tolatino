@@ -74,12 +74,12 @@ export async function citaCambioResponder(id: string, numero: string, que: "acep
 
 /* Ayuda con la cita (3e): responder en 24 h con una decisión (acepta, propone un monto o no puede) y un mensaje que el
    cliente ve. Devolver dinero a su tarjeta pide además el permiso de Cobros (solo el dueño). */
-export async function citaAyudaResponder(id: string, numero: string, decision: "ok" | "alt" | "no", texto: string, monto: string | null, clave: string): Promise<Res> {
+export async function citaAyudaResponder(id: string, numero: string, decision: "ok" | "alt" | "no", texto: string, monto: string | null, clave: string): Promise<Res & { cerrar?: "enc_no_llevado" }> {
   const a = await entrar(id);
   if (!a) return SIN_ACCESO;
   const pagar = typeof id === "string" && !!(await accesoPanel(id, "pay"));
   const r = await responderAyudaCita(a.negocio.id, String(numero ?? ""), { decision: String(decision ?? ""), texto: String(texto ?? ""), monto: monto == null ? null : String(monto), clave: String(clave ?? "") }, a.yo.id, pagar,
     (c) => auditar(c, a, "cita.ayuda.responder", { cita: numero, decision: { ok: "Acepta", alt: "Propone un monto", no: "No puede" }[decision] ?? decision, monto: monto ?? null, respuesta: String(texto).trim().slice(0, 120) }));
-  if (!r.ok) return { ok: false, mensaje: r.msg };
+  if (!r.ok) return { ok: false, mensaje: r.msg, ...(r.cerrar ? { cerrar: r.cerrar } : {}) };
   return { ok: true };
 }

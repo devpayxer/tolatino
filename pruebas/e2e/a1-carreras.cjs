@@ -7,6 +7,7 @@
 //   4. soltarMercado suelta la primera y la de más; si una no se suelta, lo dice y el pedido sigue 'held'.
 //   5. repararMercado: devuelve lo cobrado de un cancelado (una vez, dos barridos a la vez, tras devolución parcial, con otra en camino, la que falló no se
 //      repite, con disputa no) y cobra lo de «nadie abrió». Repetir no mueve nada.
+//   5b. «No me llegó» (pieza 5) contra el cierre, y la respuesta del negocio contra el cierre.
 //   7. Cancelar de verdad (pieza 3, pedido-cancelar) contra «Va en camino», contra «Está bien, cobrar», dos toques, negocio y equipo a la vez, y el
 //      proceso que muere justo después del commit: lo termina el barrido.
 // Precondiciones propias (su mercado, sus personas y sus pedidos); al final borra lo suyo. Vale en una base recién sembrada y dos veces seguidas.
@@ -55,6 +56,7 @@ const CX = cargar('apps/web/lib/pedido-cancelar.ts', { './db': D, './cobros': co
 const { cargarApp } = require('../lib/ts-servidor.cjs');
 const SA = { 'apps/web/lib/db.ts': D, 'apps/web/lib/cobros.ts': cobros, 'apps/web/lib/mercado.ts': MER, 'apps/web/lib/avisos.ts': avisos, 'apps/web/lib/dinero-alertas.ts': alertas, 'apps/web/lib/pagos/pasarela.ts': { pasarela: P }, 'apps/web/lib/admin.ts': { auditar }, 'next/cache': { revalidatePath() {} } };
 const NE = cargarApp('apps/web/lib/encargo-no-entregado.ts', SA), REP = cargarApp('apps/web/lib/repartidor.ts', SA), APT = cargarApp('apps/web/lib/apartados.ts', { ...SA, 'apps/web/lib/encargo-no-entregado.ts': NE });
+const AYU = cargarApp('apps/web/lib/ayuda.ts', SA), AYC = cargarApp('apps/web/lib/ayuda-cita.ts', { ...SA, 'apps/web/lib/ayuda.ts': AYU });
 
 const RUN = crypto.randomBytes(4).toString('hex'), B = `a1c-${RUN}`, ops = [], personas = [];
 let NUM = Number(String(Date.now()).slice(-7));
@@ -103,6 +105,7 @@ async function limpiar() {
     await c.query(`delete from money_alert_notes where alert_id in (select id from money_alerts where business_id = $1)`, [B]);
     await c.query(`delete from money_alerts where business_id = $1`, [B]);
     await c.query(`delete from disputes where payment_id in ${pid}`, [ops]); await c.query(`delete from refunds where payment_id in ${pid}`, [ops]);
+    await c.query(`delete from queue_items where subject_kind = 'help_request' and subject_id in (select id::text from help_requests where operation_id = any($1::bigint[]))`, [ops]); await c.query(`delete from help_requests where operation_id = any($1::bigint[])`, [ops]);
     await c.query(`delete from masked_calls where order_id = any($1::bigint[])`, [ops]);
     for (const t of ['delivery_proofs', 'delivery_offers', 'payments', 'order_business_cancellations', 'delivery_codes', 'operation_events', 'operation_lines']) await c.query(`delete from ${t} where operation_id = any($1::bigint[])`, [ops]);
     await c.query(`delete from operations where id = any($1::bigint[])`, [ops]);
@@ -306,6 +309,18 @@ async function limpiar() {
       if (kind === 'hold') await APT.cobrarApartado(m.op, { sistema: 'apartados' }); else await cobra(m);
       await db.query(`update operations set cancelled_at = now() - interval '5 minutes' where id = $1::bigint`, [m.op]); await red(); const t = await tarjeta(m), V = await devs(m.op);
       ok(c?.ok && t.viva === 0 && t.paga === quedaCon(m, motivo) && new Set(V.map((x) => x.k)).size === V.length, `${que} (${motivo}): se cierra justo ${cuando === 'antes' ? 'antes' : 'después'} de que la pasarela cobre: queda lo que toca`, [c, t, V, await est(m.op)]); }
+
+    // Pieza 5 · «No me llegó» contra el cierre y contra «Entregado»: la ayuda queda, y nada vuelve dos veces. Cada pedido, de otra persona (el tope de ayudas es de cada una).
+    const U0 = U, tarde = async (kind, o) => { U = await persona(); const m = await sale(kind, o); m.uid = U; U = U0; await db.query(`insert into operation_events (operation_id, kind, actor, at) values ($1::bigint, 'on_the_way', 'member', now() - interval '20 days')`, [m.op]); return m; };
+    const pide = (m) => (m.kind === 'order' ? AYU.pedirAyuda(m.uid, m.num, { reason: 'nollego', wants: 'devolver' }) : AYC.pedirAyudaCita(m.uid, m.num, { reason: 'nollego', wants: 'rev', body: 'No ha llegado nada a mi casa' }));
+    const ayuda = (m) => q1(`select count(*)::int as n, min(status) as st from help_requests where operation_id = $1::bigint`, [m.op]), responde = (m) => AYC.responderAyudaCita(B, m.num, { decision: 'ok', texto: 'Te lo devolvemos', monto: null, clave: crypto.randomUUID() }, U0, true);
+    for (const [kind, que] of KINDS) { const mal = []; for (let i = 0; i < 6; i++) { const m = await tarde(kind, { cobrado: i % 3 === 0 }), motivo = kind === 'hold' || i % 2 ? NO : NADIE, fs = [() => pide(m), () => cierraNo(m, motivo), () => pide(m)], R = await Promise.all((i % 2 ? fs : [...fs].reverse()).map((f) => f())); if (!(i % 2)) R.reverse();
+        await red(); const t = await tarjeta(m), H = await ayuda(m); if (!(R[1].ok && [R[0], R[2]].filter((r) => r.ok).length === 1 && H.n === 1 && H.st === 'open' && t.viva === 0 && t.paga === quedaCon(m, motivo) && await nd(m.op) === 1)) mal.push([i, motivo, R, H, t]); }
+      ok(!mal.length, `${que}: «No me llegó» (dos toques) y el cierre a la vez, 6 veces: una ayuda abierta, un cierre y el dinero del cierre`, mal); }
+    for (const [kind, que] of KINDS.slice(1)) { const mal = []; for (let i = 0; i < 6; i++) { const m = await tarde(kind, { cobrado: i % 2 === 0 }); await pide(m); const fs = [() => responde(m), () => cierraNo(m, NO)], R = await Promise.all((i % 3 ? fs : [...fs].reverse()).map((f) => f())); if (!(i % 3)) R.reverse();
+        if (!R[1].ok) R.push(await cierraNo(m, NO, R[1].cambio)); await red(); const t = await tarjeta(m), V = (await devs(m.op)).filter((x) => x.st === 'done').reduce((a, x) => a + x.n, 0);
+        if (!((R[2] ?? R[1]).ok && t.paga === 0 && t.viva === 0 && V === (i % 2 === 0 ? 3300 : 0) && (R[0].ok || R[0].cerrar === NO || R[0].msg))) mal.push([i, R, t, V]); }
+      ok(!mal.length, `${que}: el negocio acepta devolver y cierra a la vez, 6 veces: vuelve todo, una sola vez`, mal); }
 
     console.log('6 · Lo que trae la base');
     { const t = (await db.query(`select key from notif_templates where key in ('dlv_no_entregado', 'biz_dlv_camino', 'cx_equipo', 'biz_cx_equipo') and title->>'es' <> '' and title->>'en' <> '' and body->>'es' <> '' and body->>'en' <> ''`)).rows;
