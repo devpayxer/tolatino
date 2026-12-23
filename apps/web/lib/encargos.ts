@@ -236,7 +236,7 @@ const YA_LISTO = ["ready", "on_the_way", "delivered", "picked_up"];
 export async function puedeCancelar(c: Q, opId: string, userId: string): Promise<Cancelable | null> {
   if (!ID.test(opId)) return null;
   const r = (await c.query<{ puede: boolean; aceptado: boolean; hasta: Date }>(
-    `select (o.status in ('pending', 'confirmed') and coalesce(o.stage, '') <> all($3::text[]) and clock_timestamp() < e.cancel_until
+    `select (o.status in ('pending', 'confirmed') and coalesce(o.stage, '') <> all($3::text[]) and (clock_timestamp() < e.cancel_until or e.mayoreo and o.status = 'pending') and not (e.mayoreo and coalesce(o.stage, '') = 'preparing')
              and (o.status <> 'pending' or o.respond_by is null or o.respond_by > clock_timestamp())) as puede, o.status = 'confirmed' as aceptado, e.cancel_until as hasta
        from operations o join operation_encargos e on e.operation_id = o.id where o.id = $1::bigint and o.user_id = $2::uuid`, [opId, userId, YA_LISTO])).rows[0];
   return r ? { puede: r.puede, aceptado: r.aceptado, hasta: r.hasta.toISOString() } : null;
@@ -254,7 +254,15 @@ async function porDevolver(c: Q, op: string): Promise<{ pid: string; falta: numb
        from payments p where p.operation_id = $1::bigint and p.kind = 'full' and p.status in ('captured', 'partially_refunded') order by p.id desc limit 1`, [op])).rows[0];
 }
 /* El cobro se toma antes que la operación, como todo lo que mueve dinero (cobros.ts): cancelar mientras se cobra espera su turno, no se bloquean entre sí. */
-const tomarCobro = (c: Q, numero: string) => c.query(`select 1 from payments p where p.operation_id = (select o.id from operations o where o.number = $1 and o.kind in ('order', 'hold')) and p.kind = 'full' order by p.id for update`, [numero]);
+const tomarCobro = (c: Q, numero: string) => c.query(`select 1 from payments p where p.operation_id = (select o.id from operations o where o.number = $1 and o.kind in ('order', 'hold', 'market_order')) and p.kind = 'full' order by p.id for update`, [numero]);
+/* P-3 · Mayoreo: las cajas de un pedido que ya no va vuelven al inventario, en la transacción que lo cierra: lo que el mayorista dijo tener (o lo pedido) menos lo
+   que faltó. Solo existencias fijas. Lo que no es mayoreo no tiene operation_line_mayoreo: no toca nada. */
+export async function cajasVuelven(c: PoolClient, opId: string): Promise<void> {
+  await c.query(`select 1 from items where id in (select l.item_id from operation_line_mayoreo m join operation_lines l on l.id = m.line_id where m.operation_id = $1::bigint) order by id for update`, [opId]);
+  await c.query(`update items i set stock_left = least(9999, i.stock_left + z.q), updated_at = now()
+    from (select l.item_id, sum(coalesce(m.q_propuesta, m.q_pedida) - m.q_falta)::int as q from operation_line_mayoreo m join operation_lines l on l.id = m.line_id where m.operation_id = $1::bigint group by l.item_id) z
+   where i.id = z.item_id and i.stock_mode = 'qty' and z.q > 0`, [opId]);
+}
 /* Quien encargó lo cancela, esperando respuesta o ya aceptado, hasta cancel_until: todo vuelve. Un segundo toque (o el proceso que murió después de
    cancelar) solo termina lo que falte, con la misma llave. Quien llama avisa con lo que de verdad pasó (devolucion). */
 export async function cancelarEncargo(userId: string, numero: string, motivo: string | null): Promise<{ ok: true; ya?: true; opId: string; aceptado: boolean; devolucion: DevCancelar } | No> {
@@ -272,6 +280,7 @@ export async function cancelarEncargo(userId: string, numero: string, motivo: st
     if (!p?.puede) return p?.aceptado ? no("La preparación ya empezó: para cancelarlo, habla con el negocio.", "Preparation has already started: to cancel, talk to the business.") : no("Este encargo ya no se puede cancelar.", "This special order can no longer be cancelled.");
     await c.query(`update operations set status = 'cancelled', cancelled_at = now(), cancelled_by = 'user', cancel_reason = $2, updated_at = now() where id = $1::bigint`, [id, motivo ? motivo.slice(0, 40) : null]);
     await c.query(`insert into operation_events (operation_id, kind, actor, actor_id) values ($1::bigint, 'cancelled', 'user', $2::uuid)`, [id, userId]);
+    await cajasVuelven(c, id);
     // Lo ya cobrado: la devolución COMPLETA queda anotada aquí mismo. Si no se puede anotar (otra devolución en camino), devolverEncargo alerta y el barrido sigue.
     const pg = await porDevolver(c, id);
     if (pg && pg.falta > 0) await anotarDevolucionPago(c, { paymentId: pg.pid, centavos: pg.falta, por: "policy", actorId: userId, motivo: MOTIVO.es, idem: `ccx-${id}`, nadieMira: true });
@@ -296,6 +305,7 @@ export async function cancelarEncargoNegocio(x: { negocio: string; numero: strin
     if (o.status !== "confirmed") return no("Este encargo ya no está activo.", "This special order is no longer active.");
     await c.query(`update operations set status = 'cancelled', cancelled_at = now(), cancelled_by = 'business', updated_at = now() where id = $1::bigint`, [id]);
     await c.query(`insert into operation_events (operation_id, kind, actor, actor_id) values ($1::bigint, 'cancelled', 'business', $2::uuid)`, [id, x.actorId]);
+    await cajasVuelven(c, id);
     const pg = await porDevolver(c, id);
     if (pg && pg.falta > 0) await anotarDevolucionPago(c, { paymentId: pg.pid, centavos: pg.falta, por: "business", actorId: x.actorId, motivo: `El negocio canceló el encargo: ${x.motivo}`.slice(0, 200), idem: `ccx-${id}`, nadieMira: true });
     await x.alGuardar?.(c);

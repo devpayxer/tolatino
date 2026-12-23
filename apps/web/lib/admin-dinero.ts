@@ -62,6 +62,7 @@ export async function datosDinero(s: Staff, negocio: string) {
   return {
     modo: c ? pasarela.modoDe(c.acct) : pasarela.modo(), // 9 dic (modo por cuenta) · el de SU cuenta
     drive,
+    mayorista: await (await import("./mayoristas-admin")).mayoristaDe(negocio), // P-3 · null: no es mayorista
     kpi: k.rows[0]!,
     cuenta: c,
     pagos,

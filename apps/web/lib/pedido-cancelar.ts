@@ -66,7 +66,7 @@ async function leerPedidoCx(q: Quien, numero: string): Promise<Op | null> {
             o.pay_mode = 'app' as "pagoApp", exists (select 1 from operation_encargos e where e.operation_id = o.id) as encargo,
             case when $3::boolean then o.status = 'cancelled' and o.details ? 'cxEq' else exists (select 1 from order_business_cancellations x where x.operation_id = o.id) end as cx
        from operations o join businesses b on b.id = o.business_id
-      where o.number = $2 and o.kind in ('order', 'market_order') and ($3::boolean or o.business_id = $1) and (cardinality($4::text[]) = 0 or o.city_id = any($4::text[]))`,
+      where o.number = $2 and o.kind in ('order', 'market_order') and not o.mayoreo and ($3::boolean or o.business_id = $1) and (cardinality($4::text[]) = 0 or o.city_id = any($4::text[]))`,
     [q.k === "negocio" ? q.negocio : null, numero, q.k === "equipo", q.k === "equipo" ? q.ciudades : []])).rows[0] ?? null;
 }
 const DRIVE_VIVO: Bi = { es: "Cancela primero DoorDash: todavía tiene este pedido.", en: "Cancel DoorDash first: it still has this order." };
