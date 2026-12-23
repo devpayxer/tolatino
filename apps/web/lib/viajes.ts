@@ -6,11 +6,11 @@ import { atiendeEnDestino, SIN_PERMISO_AHI } from "./estado-cliente";
 import type { PoolClient } from "pg";
 import { contexto } from "./citas";
 import { alertarCapturaTarde, capturaSinRespuesta, cobrarOperacion, comision, devolucionesDe, devolverAlCancelar, reclamarAvisoCobro, registrarRetencion, soltarRetencion, soltarSuelta, type Retenida } from "./cobros";
-import { contar, dineroAlCancelar, dineroAlCancelarCliente, pideSoltarSi, sinDevoluciones, soltadaO, usdTxt, vistaSoltada, type DevCancelar, type DevCuenta, type ReglaTarde, type Soltada, type SoltadaVista } from "./devolucion-cancelar";
+import { contar, dineroAlCancelar, dineroAlCancelarCliente, dineroAlNegocio, pideSoltarSi, sinDevoluciones, soltadaO, usdTxt, vistaSoltada, type DevCancelar, type DevCuenta, type ReglaTarde, type Soltada, type SoltadaVista } from "./devolucion-cancelar";
 import { cifrar } from "./cifrado";
 import { db, tx } from "./db";
 import { hayAcceso, ponerAcceso, qAcceso, txAcceso, type Acceso } from "./acceso-db";
-import { valor } from "./config";
+import { cfgSql, valor } from "./config";
 import { destinatarioDe, fotosDe, precioDe, type Precio } from "./envios";
 import { pasarela } from "./pagos/pasarela";
 import { PAUSA_COT } from "./modulo-pausa";
@@ -21,6 +21,8 @@ import { estadoEscrito, permisoViaje, sinPermiso, type PermisoViaje } from "./vi
 import { enteroONulo } from "./llave-sql";
 import { precioCambio } from "./total-servicio";
 import { direccionCita } from "./lugar-auto";
+import { cambioAbierto, type CambioV } from "./viaje-cambio-leer";
+import { alCancelarViaje, alEquipo, cancelarEntero, candadoViaje, cerrarViaje, devolverEntero, SALIDA_VIAJE_SQL, type AvisosViaje, type RelojViaje, type SalidaViaje } from "./viaje-salidas";
 
 /* Reservar un viaje (Fase 4 · 4y-1 · fase4-fiestas-transporte.md §3 y §4y · neg-trans-flow.js).
    - Un viaje es una operación `trip` (V-9101…). El TOTAL cerrado (asientos × precio + niños × precio de niño + maletas extra, o el
@@ -28,6 +30,7 @@ import { direccionCita } from "./lugar-auto";
      aceptas o no contesta a tiempo, se libera completo.
    - Los asientos van en run_seats y trip_runs.seats_booked es su suma: todo lo que toca una salida va con el candado
      «salida:{id}» y en la misma transacción, así nadie vende un asiento que no queda.
+   - 23 dic (TR-1) · Qué pasa si se cancela, «no ha llegado», quién cancela devolviendo todo y qué hace el reloj: lib/viaje-salidas.ts.
    - Cancelar (cliente): sin confirmar → se libera; confirmado y faltan 24 h o más → devolución completa; menos → se cobra la mitad
      (la otra mitad vuelve; redondeo a favor del cliente). Si el negocio cancela la salida: devolución completa a cada pasajero.
    - Pasos de la salida: va tarde (aviso a todos) · salió · llegó (el viaje queda terminado).
@@ -44,7 +47,7 @@ export const DIAS_VIAJE = 7; // hoy y los 6 días siguientes (DN L12)
    y «$22.50» en el mismo aviso. */
 const money = usdTxt;
 const no = (es: string, en: string, extra?: Record<string, true>) => ({ ok: false as const, msg: { es, en } as Bi, ...extra });
-const horaL = (m: number) => `${Math.floor(m / 60) % 12 || 12}:${String(m % 60).padStart(2, "0")} ${m < 720 ? "AM" : "PM"}`;
+export const horaL = (m: number) => `${Math.floor(m / 60) % 12 || 12}:${String(m % 60).padStart(2, "0")} ${m < 720 ? "AM" : "PM"}`;
 type Q = PoolClient | ReturnType<typeof db>;
 
 /* Lo que se cobra (el servidor; la pantalla muestra lo mismo con la misma regla). */
@@ -104,7 +107,7 @@ export async function bookingViaje(negocio: string, svcId: string, userId: strin
 }
 
 /* Mover asientos (siempre con el candado de la salida). */
-async function tomarAsientos(c: PoolClient, op: string, run: string, seats: number): Promise<boolean> {
+export async function tomarAsientos(c: PoolClient, op: string, run: string, seats: number): Promise<boolean> {
   await c.query(`select pg_advisory_xact_lock(hashtext('salida:' || $1))`, [run]);
   const r = await c.query(`update trip_runs set seats_booked = seats_booked + $2, updated_at = now() where id = $1::bigint and status = 'scheduled' and run_at > now() and seats_total - seats_outside - seats_booked >= $2`, [run, seats]);
   if (!r.rowCount) return false;
@@ -112,8 +115,8 @@ async function tomarAsientos(c: PoolClient, op: string, run: string, seats: numb
                  on conflict (operation_id, run_id) do update set seats = excluded.seats, status = 'held', updated_at = now()`, [op, run, seats]);
   return true;
 }
-async function soltarAsientos(c: PoolClient, op: string) {
-  const L = (await c.query<{ run: string; seats: number }>(`select run_id::text as run, seats from run_seats where operation_id = $1::bigint and status in ('held', 'boarded', 'noshow')`, [op])).rows;
+export async function soltarAsientos(c: PoolClient, op: string, solo: string | null = null) {
+  const L = (await c.query<{ run: string; seats: number }>(`select run_id::text as run, seats from run_seats where operation_id = $1::bigint and status in ('held', 'boarded', 'noshow') and ($2::text is null or run_id::text = $2)`, [op, solo])).rows;
   for (const x of L) {
     await c.query(`select pg_advisory_xact_lock(hashtext('salida:' || $1))`, [x.run]);
     await c.query(`update run_seats set status = 'cancelled', updated_at = now() where operation_id = $1::bigint and run_id = $2::bigint and status in ('held', 'boarded', 'noshow')`, [op, x.run]);
@@ -245,15 +248,15 @@ export async function reservarViaje(userId: string, negocio: string, f: ViajeIn,
 
 /* ── Leer y avisar ── */
 type Op = { id: string; num: string; biz: string; negocio: string; uid: string; cliente: string | null; status: string; detail: string | null; ymd: string; m: number; tz: string;
-  det: Record<string, unknown>; tot: number; pay: string | null; pid: string | null; amount: number | null; refunded: number | null; hours_to: number; past: boolean };
+  det: Record<string, unknown>; tot: number; pay: string | null; pid: string | null; amount: number | null; refunded: number | null; hours_to: number; past: boolean } & RelojViaje;
 const SEL_VIAJE = `select o.id::text, o.number as num, o.business_id as biz, b.name as negocio, o.user_id::text as uid, nullif(u.first_name, '') as cliente, o.status, o.status_detail as detail,
                     (o.scheduled_at at time zone c.timezone)::date::text as ymd, (extract(hour from o.scheduled_at at time zone c.timezone) * 60 + extract(minute from o.scheduled_at at time zone c.timezone))::int as m,
                     c.timezone as tz, o.details as det, o.total_cents as tot, o.pay_status as pay, p.id::text as pid, p.amount_cents as amount, p.refunded_cents as refunded,
-                    (extract(epoch from (o.scheduled_at - now())) / 3600)::float8 as hours_to, o.scheduled_at < now() as past
+                    (extract(epoch from (o.scheduled_at - now())) / 3600)::float8 as hours_to, o.scheduled_at < now() as past, ${SALIDA_VIAJE_SQL}
                from operations o join businesses b on b.id = o.business_id join cities c on c.id = o.city_id join users u on u.id = o.user_id
                left join payments p on p.operation_id = o.id and p.kind = 'full'`;
-async function leerViaje(c: Q, where: string, args: unknown[], lock = false): Promise<Op | null> {
-  // nosemgrep: tolatino-sql-con-texto-interpolado — leerViaje() es privada y cada llamada de este archivo pasa una condición fija con $1/$2
+export async function leerViaje(c: Q, where: string, args: unknown[], lock = false): Promise<Op | null> {
+  // nosemgrep: tolatino-sql-con-texto-interpolado — leerViaje() la usan este archivo y viaje-cambios.ts, y cada llamada pasa una condición fija con $1/$2
   return (await c.query<Op>(`${SEL_VIAJE} where o.kind = 'trip' and ${where}${lock ? " for update of o" : ""}`, args)).rows[0] ?? null;
 }
 /* Seguridad · S-02 · Leer fuera de una transacción, con quién pide declarado (el cobro tiene RLS: sin declarar se leería «sin cobro»). */
@@ -263,7 +266,7 @@ async function leerViajeComo(a: Acceso, where: string, args: unknown[]): Promise
 const diaL = (ymd: string) => { const d = new Date(`${ymd}T12:00:00Z`); return `${["dom", "lun", "mar", "mié", "jue", "vie", "sáb"][d.getUTCDay()]} ${d.getUTCDate()}/${d.getUTCMonth() + 1}`; };
 /* 25 nov (LAUNCH «el dinero dice lo que pasó» e) · El día de los avisos en los dos idiomas: avisos › avisar pone el de quien lo recibe (antes «mié 26/11»
    también en un aviso en inglés). */
-const diaBi = (ymd: string): Bi => { const d = new Date(`${ymd}T12:00:00Z`); return { es: diaL(ymd), en: `${["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][d.getUTCDay()]} ${d.getUTCMonth() + 1}/${d.getUTCDate()}` }; };
+export const diaBi = (ymd: string): Bi => { const d = new Date(`${ymd}T12:00:00Z`); return { es: diaL(ymd), en: `${["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][d.getUTCDay()]} ${d.getUTCMonth() + 1}/${d.getUTCDate()}` }; };
 /* 25 nov (revisión de ae940a7) · unaVez: el aviso que se reintenta no se repite a quien pagó si ya lo tiene (avisos › avisar). */
 async function avisarCliente(numero: string, tpl: string, extra: Record<string, string | Bi> = {}, unaVez?: string) {
   const o = await leerViajeComo({ sistema: "avisos-viajes" }, "o.number = $1", [numero]);
@@ -286,16 +289,17 @@ export async function avisarViajeNuevo(numero: string) {
   const k = (await db().query<{ k: string }>(`select details->>'k' as k from operations where number = $1 and kind = 'trip'`, [numero])).rows[0]?.k;
   await avisarNeg(numero, k === "caja" ? "biz_envio" : k === "cotiza" ? "biz_mudanza" : "biz_viaje");
 }
-async function ev(c: PoolClient, op: string, kind: string, actor: "user" | "member" | "system", actorId: string | null, note?: Bi) {
+export async function ev(c: PoolClient, op: string, kind: string, actor: "user" | "member" | "system", actorId: string | null, note?: Bi) {
   await c.query(`insert into operation_events (operation_id, kind, actor, actor_id, note) values ($1::bigint, $2, $3, $4, $5::jsonb)`, [op, kind, actor, actorId, note ? JSON.stringify(note) : null]);
 }
+export const AVISOS_VIAJE: AvisosViaje = { cliente: avisarCliente, negocio: avisarNeg };
 const ok1 = { ok: true as const };
 /* 9v (quinta tanda) · {dinero} de viaje_no y viaje_exp (0222; antes la plantilla decía «Liberamos lo retenido» siempre): lo que de verdad pasó con la retención. */
 const dineroSoltado = (s: Soltada) => soltadaO(s, s.e === "liberada" ? { es: " Liberamos lo retenido.", en: " We released the hold." } : { es: " No se cobró nada.", en: " Nothing was charged." });
 type ResV = { ok: true } | { ok: false; msg: Bi };
 
 /* Seguridad · S-37 · El permiso de una reserva ya hecha, en su fecha o en la hora propuesta. */
-async function permisoDelGuardado(c: PoolClient, o: { id: string; det: Record<string, unknown> }, en?: { ymd: string; m: number }): Promise<PermisoViaje> {
+export async function permisoDelGuardado(c: PoolClient, o: { id: string; det: Record<string, unknown> }, en?: { ymd: string; m: number }): Promise<PermisoViaje> {
   const f = en ?? (await c.query<{ ymd: string; m: number }>(
     `select (o.scheduled_at at time zone ci.timezone)::date::text as ymd, (extract(hour from o.scheduled_at at time zone ci.timezone) * 60 + extract(minute from o.scheduled_at at time zone ci.timezone))::int as m
        from operations o join cities ci on ci.id = o.city_id where o.id = $1::bigint`, [o.id])).rows[0]!;
@@ -308,6 +312,7 @@ export async function responderViaje(negocio: string, numero: string, paso: "con
   await barrerViajes({ negocio, numero });
   let despues: (() => Promise<void>) | null = null, soltada: SoltadaVista | undefined;
   const r = await tx(async (c): Promise<ResV> => {
+    await candadoViaje(c, numero);
     await ponerAcceso(c, { negocio });
     const o = await leerViaje(c, "o.business_id = $1 and o.number = $2", [negocio, numero], true);
     if (!o) return no("Ese viaje no existe.", "That trip does not exist.");
@@ -363,24 +368,53 @@ export async function responderViaje(negocio: string, numero: string, paso: "con
 }
 
 /* ── El cliente: cancelar (24 h; después la mitad), aceptar la otra salida o «No me sirve» ── */
-export async function viajeCliente(userId: string, numero: string, que: "cancelar" | "aceptar" | "nogracias"): Promise<ResV & { soltada?: SoltadaVista }> {
+export async function viajeCliente(userId: string, numero: string, que: "cancelar" | "aceptar" | "nogracias" | "nollego" | "llegue", visto = 0): Promise<ResV & { soltada?: SoltadaVista }> {
   if (!NUM_V.test(numero)) return no("Ese viaje no existe.", "That trip does not exist.");
   await barrerViajes({ userId, numero });
   let despues: (() => Promise<void>) | null = null, soltada: SoltadaVista | undefined;
   const r = await tx(async (c): Promise<ResV> => {
+    await candadoViaje(c, numero);
     await ponerAcceso(c, { usuario: userId });
     const o = await leerViaje(c, "o.user_id = $1 and o.number = $2", [userId, numero], true);
     if (!o) return no("Ese viaje no existe.", "That trip does not exist.");
     const ya = no("Este viaje ya cambió. Actualiza la pantalla.", "This trip already changed. Refresh the screen.");
+    const s = alCancelarViaje(o);
+    if (que === "llegue") {
+      if (!s.llegue || !(await cerrarViaje(c, { id: o.id, actor: "user", actorId: userId, nota: { es: "El cliente dijo que llegó bien", en: "The customer said they arrived well" } }))) return ya;
+      despues = async () => { await avisarCliente(numero, "viaje_llego"); };
+      return ok1;
+    }
+    if (que === "nollego" && s.noLlego === "espera") return no(`Todavía puede llegar. Desde las ${s.desde} puedes cancelar y te vuelve todo.`, `They may still come. From ${s.desde} you can cancel and get everything back.`);
+    if (que === "nollego" && s.noLlego === "equipo") {
+      const h = await alEquipo(c, { id: o.id, userId, nota: { es: "El cliente dice que no llegó: lo revisa el equipo de To'Latino", en: "The customer says it did not arrive: the To'Latino team is reviewing it" },
+        body: o.marcado ? "El negocio marcó que salió y el cliente dice que no llegó." : "Nadie marcó el viaje y el cliente dice que no llegó." });
+      if (!h) return no("Ya tienes una solicitud de ayuda de este viaje.", "You already have a help request for this trip.");
+      despues = async () => { await avisarNeg(numero, "biz_viaje_reclamo"); };
+      return ok1;
+    }
+    if (que === "nollego" && s.noLlego !== "cancela") return ya;
+    // El negocio no llegó o ya no da servicio: vuelve todo, con la misma devolución la pida quien la pida.
+    if (que === "nollego" || (que === "cancelar" && s.puede && (s.razon === "no_llego" || s.razon === "sin_servicio"))) {
+      const razon = s.razon === "sin_servicio" ? "sin_servicio" : "no_llego";
+      if (!(await cancelarEntero(c, { id: o.id, razon, sinMarcar: true, por: "user", actorId: userId, nota: razon === "no_llego" ? { es: "Canceló: el negocio no llegó", en: "Cancelled: the business did not come" } : { es: "Canceló: el negocio ya no da servicio", en: "Cancelled: the business no longer operates" } }))) return ya;
+      despues = async () => {
+        const d = await devolverEntero(o.id, numero, razon, userId), con = o.tot > 0;
+        await avisarCliente(numero, "viaje_cx", { dinero: dineroAlCancelarCliente(d) });
+        await avisarNeg(numero, "biz_viaje_nollego", { dinero: con ? dineroAlNegocio(d) : "" });
+      };
+      return ok1;
+    }
     if (que === "cancelar") {
-      if (!["pending", "change_proposed", "confirmed"].includes(o.status) || o.detail === "camino" || o.detail === "recogida") return ya;
-      const conf = o.status === "confirmed", aTiempo = !conf || o.hours_to >= 24;
-      // Tarde: se cobra la mitad (redondeo a favor del cliente: se queda con la mitad hacia abajo).
-      const cobra = conf && !aTiempo && o.tot > 0 ? Math.floor(o.tot / 2) : 0;
+      if (!s.puede) return ya;
+      const conf = o.status === "confirmed", tarde = s.razon === "tarde";
+      // Tarde: se cobra la mitad (redondeo a favor del cliente: se queda con la mitad hacia abajo), y nunca más de lo que se le dijo al confirmar (visto).
+      const cobra = s.mitad;
+      const queda = o.pay === "held" ? o.amount ?? 0 : ["captured", "partially_refunded"].includes(o.pay ?? "") ? Math.max(0, (o.amount ?? 0) - (o.refunded ?? 0)) : 0;
+      if (Math.min(cobra, queda) > (Number.isFinite(visto) ? visto : 0)) return no(`Ya faltan menos de 24 horas: cancelar ahora cuesta ${money(Math.min(cobra, queda))}. Actualiza la pantalla.`, `Less than 24 hours left: cancelling now costs ${money(Math.min(cobra, queda))}. Refresh the screen.`);
       await soltarAsientos(c, o.id);
       await c.query(`update change_proposals set status = 'declined', answered_at = now() where operation_id = $1::bigint and status = 'open'`, [o.id]);
       await c.query(`update operations set status = 'cancelled', cancelled_by = 'user', cancelled_at = now(), cancel_reason = $2, details = details || $3::jsonb, updated_at = now() where id = $1::bigint`,
-        [o.id, conf ? (aTiempo ? "a_tiempo" : "tarde") : "solicitud", JSON.stringify({ cobroMitad: cobra })]);
+        [o.id, s.razon, JSON.stringify({ cobroMitad: cobra })]);
       // 25 nov (regla 13, revisión) · La nota del historial dice solo la regla (neutra), antes de actuar: lo que se cobró de verdad lo dicen cobroMitad (lo
       // que quedaba cobrado), la pantalla y el aviso, después.
       await ev(c, o.id, "cancelled", "user", userId, cobra ? { es: "Canceló a menos de 24 h", en: "Cancelled less than 24 h before" } : undefined);
@@ -396,7 +430,7 @@ export async function viajeCliente(userId: string, numero: string, que: "cancela
         // tarjeta, cancelado, vencido) no alerta: no se cobró. Si salió, soltar la encuentra cobrada (pasarela.liberar mira el intento): «cobrada», nunca
         // «liberada».
         let fallo = false, err: unknown = null, cap: Awaited<ReturnType<typeof cobrarOperacion>> = null;
-        if (conf && !aTiempo && o.pay === "held") { try { cap = await cobrarOperacion(o.id); } catch (e) { fallo = true; err = e; console.error(`[captura tarde] ${numero} (operación ${o.id}): ${String((e as Error)?.message ?? e).slice(0, 200)}`); } }
+        if (tarde && o.pay === "held") { try { cap = await cobrarOperacion(o.id); } catch (e) { fallo = true; err = e; console.error(`[captura tarde] ${numero} (operación ${o.id}): ${String((e as Error)?.message ?? e).slice(0, 200)}`); } }
         if (capturaSinRespuesta(cap)) console.error(`[captura tarde] ${numero} (operación ${o.id}): Stripe no contestó (${cap.codigo})`);
         const leerP = async () => (await qAcceso<{ id: string; amount: number; refunded: number; status: string }>({ usuario: userId }, `select id::text, amount_cents as amount, refunded_cents as refunded, status from payments where operation_id = $1::bigint and kind = 'full'`, [o.id])).rows[0];
         const cerrar = async (p: Awaited<ReturnType<typeof leerP>>) => {
@@ -496,13 +530,13 @@ export async function pasoSalida(negocio: string, run: string, paso: "tarde" | "
     if (paso === "salio") {
       if (R.st !== "scheduled") return no("Esa salida ya cambió.", "That departure already changed.");
       await c.query(`update trip_runs set status = 'departed', departed_at = now(), updated_at = now() where id = $1::bigint`, [run]);
-      for (const o of ops) { await c.query(`update operations set status_detail = 'camino', updated_at = now() where id = $1::bigint`, [o.id]); await ev(c, o.id, "run_departed", "member", actorId); }
+      for (const o of ops) { if ((await c.query(`update operations set status_detail = 'camino', updated_at = now() where id = $1::bigint and status = 'confirmed'`, [o.id])).rowCount) await ev(c, o.id, "run_departed", "member", actorId); }
       despues = async () => { for (const o of ops) await avisarCliente(o.num, "viaje_salio"); };
       return ok1;
     }
     if (R.st !== "departed") return no("Primero marca «Salió».", "Mark “Left” first.");
     await c.query(`update trip_runs set status = 'arrived', arrived_at = now(), updated_at = now() where id = $1::bigint`, [run]);
-    for (const o of ops) { await c.query(`update operations set status = 'done', status_detail = 'llego', done_at = now(), updated_at = now() where id = $1::bigint`, [o.id]); await ev(c, o.id, "run_arrived", "member", actorId); }
+    for (const o of ops) { if ((await c.query(`update operations set status = 'done', status_detail = 'llego', done_at = now(), updated_at = now() where id = $1::bigint and status = 'confirmed'`, [o.id])).rowCount) await ev(c, o.id, "run_arrived", "member", actorId); }
     despues = async () => { for (const o of ops) await avisarCliente(o.num, "viaje_llego"); };
     return ok1;
   });
@@ -516,8 +550,8 @@ export async function cancelarSalida(negocio: string, run: string, motivo: strin
   let ops: { id: string; num: string; pay: string | null }[] = [];
   const r = await tx(async (c): Promise<ResV> => {
     await c.query(`select pg_advisory_xact_lock(hashtext('salida:' || $1))`, [run]);
-    const R = (await c.query<{ st: string; futura: boolean }>(`select status as st, run_at > now() - interval '2 hours' as futura from trip_runs where id = $1::bigint and business_id = $2 for update`, [run, negocio])).rows[0];
-    if (!R || R.st !== "scheduled" || !R.futura) return no("Esa salida ya cambió.", "That departure already changed.");
+    const R = (await c.query<{ st: string }>(`select status as st from trip_runs where id = $1::bigint and business_id = $2 for update`, [run, negocio])).rows[0];
+    if (!R || R.st !== "scheduled") return no("Esa salida ya cambió.", "That departure already changed.");
     ops = (await c.query<{ id: string; num: string; pay: string | null }>(
       `select o.id::text, o.number as num, o.pay_status as pay from run_seats s join operations o on o.id = s.operation_id where s.run_id = $1::bigint and s.status in ('held', 'boarded', 'noshow') and o.status in ('pending', 'change_proposed', 'confirmed') for update of o`, [run])).rows;
     for (const o of ops) {
@@ -541,10 +575,32 @@ export async function cancelarSalida(negocio: string, run: string, motivo: strin
   }
   return { ok: true, n: ops.length, devolucion };
 }
+/* 23 dic (TR-1, regla 1) · El negocio cancela un vehículo completo, una mudanza o una caja que no ha recogido, con motivo: vuelve todo. El asiento se cancela con su salida. */
+export async function negocioCancela(negocio: string, numero: string, motivo: string, actorId: string): Promise<ResV & { devolucion?: DevCuenta }> {
+  const mot = String(motivo ?? "").replace(/[\u0000-\u001F\u007F]/g, " ").trim().slice(0, 200);
+  if (!NUM_V.test(numero)) return no("Ese viaje no existe.", "That trip does not exist.");
+  if (mot.length < 4) return no("Escribe el motivo: tu cliente lo ve.", "Write the reason: your customer sees it.");
+  let id = "";
+  const r = await tx(async (c): Promise<ResV> => {
+    await candadoViaje(c, numero);
+    await ponerAcceso(c, { negocio });
+    const o = await leerViaje(c, "o.business_id = $1 and o.number = $2", [negocio, numero], true);
+    if (!o || o.status !== "confirmed") return no("Este viaje ya cambió.", "This trip already changed.");
+    if (o.det.run) return no("Este pasajero va en una salida: cancela la salida.", "This passenger is on a departure: cancel the departure.");
+    if (o.det.k === "caja" && o.detail) return no("Ya recogiste la caja: entrégala o escribe a Soporte.", "You already picked up the box: deliver it or write to Support.");
+    id = o.id;
+    return (await cancelarEntero(c, { id, razon: "negocio", motivo: mot, sinMarcar: false, por: "business", actorId, nota: { es: `El negocio canceló: ${mot}`, en: `The business cancelled: ${mot}` } })) ? ok1 : no("Este viaje ya cambió.", "This trip already changed.");
+  });
+  if (!r.ok) return r;
+  const d = await devolverEntero(id, numero, "negocio", actorId);
+  await avisarCliente(numero, "viaje_neg_cx", { motivo: mot, dinero: dineroAlCancelar(d) });
+  return { ok: true, devolucion: contar(sinDevoluciones(), d) };
+}
 /* Abordó / No llegó (por pasajero; el cobro no cambia). */
 export async function abordo(negocio: string, numero: string, si: boolean, actorId: string): Promise<ResV> {
   if (!NUM_V.test(numero)) return no("Ese viaje no existe.", "That trip does not exist.");
   return tx(async (c): Promise<ResV> => {
+    await candadoViaje(c, numero);
     await ponerAcceso(c, { negocio });
     const o = await leerViaje(c, "o.business_id = $1 and o.number = $2", [negocio, numero], true);
     if (!o || o.status !== "confirmed" || !o.det.run) return no("Este viaje ya cambió.", "This trip already changed.");
@@ -586,6 +642,7 @@ export async function barrerViajes(f: { negocio?: string; userId?: string; numer
     `select o.id::text, o.number as num, o.status as st from operations o where o.kind = 'trip' and o.status in ('pending', 'change_proposed') and o.respond_by < now()${y} limit 50`, a)).rows;
   for (const v of L) {
     const hecho = await tx(async (c) => {
+      await candadoViaje(c, v.num);
       const o = (await c.query<{ st: string }>(`select status as st from operations where id = $1::bigint for update`, [v.id])).rows[0];
       if (!o || o.st !== v.st) return false;
       await soltarAsientos(c, v.id);
@@ -614,7 +671,7 @@ export async function barrerViajes(f: { negocio?: string; userId?: string; numer
 async function avisarSinSalir(negocio?: string) {
   const R = (await db().query<{ run: string; nums: string[] }>(
     `update trip_runs r set late_alert_at = now(), updated_at = now()
-      where r.id in (select r2.id from trip_runs r2 where r2.status = 'scheduled' and r2.late_alert_at is null and coalesce(r2.late_until, r2.run_at) < now() - interval '15 minutes'
+      where r.id in (select r2.id from trip_runs r2 where r2.status = 'scheduled' and r2.late_alert_at is null and coalesce(r2.late_until, r2.run_at) < now() - make_interval(mins => ${cfgSql("viaje_aviso_min")})
                        and r2.run_at > now() - interval '6 hours' and ($1::text is null or r2.business_id = $1)
                        and exists (select 1 from run_seats s join operations o on o.id = s.operation_id where s.run_id = r2.id and s.status in ('held', 'boarded') and o.status = 'confirmed')
                      order by r2.run_at limit 50 for update skip locked)
@@ -636,6 +693,8 @@ export type ViajeVista = {
   alt: { ymd: string; m: number } | null; tarde: number | null; linea: { at: number; kind: string; note: Bi | null }[];
   // 4y-2: caja (cajas, destinatario descifrado solo para su dueño, rastreo) y mudanza (fotos, destino, precio cerrado)
   boxes: number; dest: Destino | null; rastreo: string | null; fotos: string[]; drop: string | null; precio: Precio | null;
+  cambio: CambioV | null; // el negocio pide cambiar la hora o el precio de lo confirmado: sin tu OK queda como estaba
+  salida: SalidaViaje; // qué pasa si cancela ahora, y «no ha llegado»
 };
 export async function viajeVista(userId: string, numero: string): Promise<ViajeVista | null> {
   if (!NUM_V.test(numero)) return null;
@@ -650,7 +709,7 @@ export async function viajeVista(userId: string, numero: string): Promise<ViajeV
   ]);
   const d = o.det, b = B.rows[0];
   return {
-    numero, status: o.status, detalle: o.detail, negocio: { id: o.biz, nombre: o.negocio, telefono: b?.phone ?? null, direccion: b?.address ?? null, alConfirmar: !!b?.alConfirmar }, svc: d.svc as Bi, svcId: String(d.svcId ?? ""), k: String(d.k),
+    numero, status: o.status, detalle: o.detail, salida: alCancelarViaje(o), cambio: o.status === "confirmed" ? await cambioAbierto(db(), o.id) : null, negocio: { id: o.biz, nombre: o.negocio, telefono: b?.phone ?? null, direccion: b?.address ?? null, alConfirmar: !!b?.alConfirmar }, svc: d.svc as Bi, svcId: String(d.svcId ?? ""), k: String(d.k),
     ymd: o.ymd, m: o.m, adults: Number(d.adults ?? 1), kids: Number(d.kids ?? 0), childSeat: !!d.childSeat, bagsIncl: Number(d.bagsIncl ?? 0), bagsExtra: Number(d.bagsExtra ?? 0),
     inc: (d.inc as Bi[] | undefined) ?? [], from: (d.from as Bi | null) ?? null, to: (d.to as Bi | null) ?? null, pickup: (d.pickup as { t: string } | null)?.t ?? null,
     tot: o.tot, pago: { st: o.pay, monto: o.amount ?? o.tot, devuelto: o.refunded ?? 0, marca: b?.marca ?? null, l4: b?.l4 ?? null }, horasFaltan: o.hours_to, cobroMitad: Number(d.cobroMitad ?? 0), motivoNeg: (d.motivoNeg as string | undefined) ?? null,

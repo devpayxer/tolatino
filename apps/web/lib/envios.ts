@@ -16,7 +16,7 @@ import { permisoViaje, sinPermiso } from "./viaje-permiso";
 /* Envío de caja y mudanza (Fase 4 · 4y-2 · fase4-fiestas-transporte.md §4y).
    - Caja confirmada (cobrada): «Recogida hecha» → «Salió del almacén» con número de rastreo → «Entregada». Desde la recogida ya
      no se cancela. El destinatario solo lo ven el cliente y el negocio, descifrado aquí; nunca va en avisos ni vistas públicas.
-   - Mudanza: el negocio mira las fotos y manda el PRECIO CERRADO (written_totals, versión nueva cada vez, vale 48 h). El cliente lo
+   - Mudanza: el negocio mira las fotos y manda el PRECIO CERRADO (written_totals, versión nueva cada vez, vale 48 h o hasta su fecha, lo que llegue antes). El cliente lo
      acepta con su tarjeta: se retiene y se cobra en la misma pasada (el precio es el acordado; nada se agrega ese día) — o «No,
      gracias». Si nadie contesta, vence (barrerViajes) y no se cobra nada. */
 const no = (es: string, en: string, extra?: Record<string, true>) => ({ ok: false as const, msg: { es, en } as Bi, ...extra });
@@ -24,11 +24,11 @@ const ok1 = { ok: true as const };
 type ResE = { ok: true } | { ok: false; msg: Bi; tarjeta?: true; verificar?: import("./pagos/pasarela").Verificar };
 import { usd as money } from "./dinero-comun";
 
-type OpE = { id: string; num: string; biz: string; uid: string; status: string; detail: string | null; k: string; tot: number; pay: string | null; city: string };
+type OpE = { id: string; num: string; biz: string; uid: string; status: string; detail: string | null; k: string; tot: number; pay: string | null; city: string; past: boolean };
 async function op(c: { query: ReturnType<typeof db>["query"] }, where: string, args: unknown[], lock = false): Promise<OpE | null> {
   return (await c.query<OpE>(
     // nosemgrep: tolatino-sql-con-texto-interpolado — op() es privada y cada llamada pasa una condición fija con $1/$2
-    `select o.id::text, o.number as num, o.business_id as biz, o.user_id::text as uid, o.status, o.status_detail as detail, o.details->>'k' as k, o.total_cents as tot, o.pay_status as pay, o.city_id as city
+    `select o.id::text, o.number as num, o.business_id as biz, o.user_id::text as uid, o.status, o.status_detail as detail, o.details->>'k' as k, o.total_cents as tot, o.pay_status as pay, o.city_id as city, o.scheduled_at <= now() as past
        from operations o where o.kind = 'trip' and ${where}${lock ? " for update" : ""}`, args)).rows[0] ?? null;
 }
 async function ev(c: { query: ReturnType<typeof db>["query"] }, opId: string, kind: string, actor: "user" | "member" | "system", actorId: string | null, note?: Bi) {
@@ -82,15 +82,16 @@ export async function mandarPrecio(negocio: string, numero: string, cents: numbe
     const o = await op(c, "o.business_id = $1 and o.number = $2", [negocio, numero], true);
     if (!o || o.k !== "cotiza") return no("Esa mudanza no existe.", "That move does not exist.");
     if (o.status !== "pending") return no("Esta solicitud ya cambió. Actualiza la pantalla.", "This request already changed. Refresh the screen.");
+    if (o.past) return no("La fecha de esta mudanza ya pasó: no se le puede mandar un precio.", "The date of this move already passed: no price can be sent.");
     if ((await permisoDe(c, o.id)) !== "ok") return no("Tu licencia no está vigente para esa ruta y esa fecha. Revisa Tus licencias.", "Your license is not valid for that route and date. Check Your licenses.");
     const v = (await c.query<{ v: number }>(`select coalesce(max(version), 0)::int + 1 as v from written_totals where operation_id = $1::bigint`, [o.id])).rows[0]!.v;
     if (v > 20) return no("Ya mandaste 20 precios para esta mudanza. Llama al cliente.", "You already sent 20 prices for this move. Call the client.");
     await c.query(`update written_totals set status = 'superseded' where operation_id = $1::bigint and status = 'sent'`, [o.id]);
     await c.query(
       `insert into written_totals (operation_id, business_id, city_id, version, fee_cents, gov_cents, credit_cents, extras, note, total_cents, valid_until, status, created_by)
-       values ($1::bigint, $2, $3, $4, $5, 0, 0, '[]'::jsonb, $6::jsonb, $5, now() + interval '48 hours', 'sent', $7)`,
+       select $1::bigint, $2, $3, $4, $5::int, 0, 0, '[]'::jsonb, $6::jsonb, $5::int, least(now() + interval '48 hours', o.scheduled_at), 'sent', $7 from operations o where o.id = $1::bigint`,
       [o.id, o.biz, o.city, v, c0, JSON.stringify({ es: incl, en: incl }), actorId]);
-    await c.query(`update operations set status_detail = 'precio', total_cents = $2, subtotal_cents = $2, answered_at = coalesce(answered_at, now()), respond_by = now() + interval '48 hours', updated_at = now() where id = $1::bigint`, [o.id, c0]);
+    await c.query(`update operations set status_detail = 'precio', total_cents = $2, subtotal_cents = $2, answered_at = coalesce(answered_at, now()), respond_by = least(now() + interval '48 hours', scheduled_at), updated_at = now() where id = $1::bigint`, [o.id, c0]);
     await ev(c, o.id, "quote_sent", "member", actorId, { es: `Mandaste el precio cerrado: ${money(c0)}`, en: `You sent the fixed price: ${money(c0)}` });
     return ok1;
   });
@@ -111,6 +112,7 @@ export async function aceptarPrecio(userId: string, numero: string, version: num
     const t = (await c.query<{ id: string; v: number; cents: number; vivo: boolean; st: string }>(
       `select id::text, version as v, total_cents as cents, valid_until > now() as vivo, status as st from written_totals where operation_id = $1::bigint order by version desc limit 1 for update`, [o.id])).rows[0];
     if (o.status !== "pending" || o.detail !== "precio" || !t || t.st !== "sent") { await c.query("rollback"); return no("Este precio ya cambió. Actualiza la pantalla.", "This price already changed. Refresh the screen."); }
+    if (o.past) { await c.query("rollback"); return no("La fecha de esta mudanza ya pasó. Pide otra con su fecha nueva.", "The date of this move already passed. Ask for another with its new date."); }
     if (!t.vivo) { await c.query("rollback"); return no("Este precio ya venció. Pide otro.", "This price expired. Ask for another."); }
     if (t.v !== Math.round(Number(version))) { await c.query("rollback"); return no("El negocio mandó un precio nuevo. Míralo antes de aceptar.", "The business sent a new price. Check it before accepting."); }
     const x = await contexto(c, o.biz, ["NEG-TRANS"]);

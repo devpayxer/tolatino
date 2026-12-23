@@ -16,13 +16,13 @@ Ficha y reserva de los cuatro tipos (asiento, privado, caja, mudanza), Hoy y Lo 
 |---|---|---|
 | 1 | El negocio cancela un privado, una caja sin recoger o una mudanza, con motivo: vuelve todo. Una salida sin salir se cancela siempre, también pasadas 2 horas | |
 | 2 | «No ha llegado»: a los 15 min, aviso y teléfono. Cancela y vuelve todo a los 30 (privado), 15 (aeropuerto) o 60 (salida). «Va tarde» cuenta desde la hora nueva | `viaje_aviso_min`, `viaje_nollego_priv_min`, `viaje_nollego_aero_min`, `viaje_nollego_salida_min` |
-| 3 | Si el negocio marcó «Salió» o «Abordó», «no ha llegado» no devuelve solo: va al equipo | |
+| 3 | Si el negocio marcó «Salió» o «Abordó», «no ha llegado» no devuelve solo: va al equipo; también si nadie marcó y ya pasaron 2 horas del final | `viaje_marca_h` |
 | 4 | Si falló el negocio, no se cobra la mitad, cancele quien cancele | |
 | 5 | Primera hora después de confirmar algo pedido con menos de 24 h: cancelar es gratis, si no ha salido | `viaje_gracia_min` |
 | 6 | Nadie marca «Llegó»: recordatorio al negocio; a las 24 h, «¿Llegaste bien?». «No» va al equipo. A las 48 se cierra, con la ayuda abierta 7 días. Si el negocio ya no da servicio, vuelve entero | `viaje_pregunta_h`, `viaje_cierre_h` |
 | 7 | La caja no se cierra sola | |
 | 8 | Un precio de mudanza no se manda ni se acepta pasada su fecha, y se acepta la versión que se nombró | |
-| 9 | Cambiar la hora o el precio de algo confirmado pide el OK del cliente; sin OK queda lo acordado. Un precio menor devuelve la diferencia | |
+| 9 | Cambiar la hora o el precio de algo confirmado pide el OK del cliente; sin OK queda lo acordado. Un precio menor devuelve la diferencia. Uno mayor se cobra aparte y va con el resto de la mudanza (TR-6): hasta entonces la app no lo deja pedir | |
 | 10 | Con el viaje o la caja en camino, el cliente conserva Llamar y Ayuda | |
 | 11 | El negocio ve todo lo confirmado, no solo 2 días | |
 | 12 | El equipo cancela o cierra con motivo y auditoría, y ve los viajes con la fecha pasada | |
