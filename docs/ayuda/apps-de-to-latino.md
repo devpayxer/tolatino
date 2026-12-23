@@ -31,6 +31,10 @@ teléfono** (no se borran solas a los 7 días como en el navegador) y mantiene l
 | Hay una versión nueva, pero la tuya sirve | Arriba sale «Hay una versión nueva de …» con **Actualizar**. La cierras con la × y vuelve en 7 días. |
 | La app está en pausa por un problema | «Esta app está en pausa»: todo sigue en la web con tu misma cuenta (**Abrir en la web**). |
 | Abres la app sin señal | «Sin señal»: en To'Latino, **Ver mis boletos**; en Puerta, **Escanear sin señal**; en Repartidor, **Ver mis entregas**. Con señal, **Probar otra vez**. |
+| Guardas algo y no hay señal | «Sin conexión. No se guardó nada: lo que escribiste sigue aquí.» La pantalla no cambia; con señal, toca otra vez. |
+| La señal se corta mientras se guarda | «Se cortó la conexión y no sabemos si se guardó.» Lo escrito sigue ahí: revisa antes de repetir. Donde repetir es seguro, te lo dice. |
+| Una pantalla falla | «Esta pantalla no cargó», con **Intentar otra vez** e **Ir al inicio**. |
+| Abres un negocio o un enlace que ya no existe | «Este negocio no está en To'Latino» o «No encontramos esta página», con cómo seguir buscando. |
 | Algo es de otra app | «Esto se abre en …»: **Abrir** lo manda a esa app o al navegador; **Volver** te deja donde estabas. |
 | Sales de tu cuenta | Lo guardado para sin señal en ese teléfono se borra (boletos, puertas y entregas). |
 
@@ -74,6 +78,10 @@ All four open **the same To'Latino as the web**, with your same account and the 
 | There is a new version, but yours works | At the top it says «There is a new version of …» with **Update**. Close it with the × and it comes back in 7 days. |
 | The app is paused because of a problem | «This app is paused»: everything continues on the web with your same account (**Open on the web**). |
 | You open the app with no signal | «No signal»: in To'Latino, **See my tickets**; in Puerta, **Scan offline**; in Repartidor, **See my deliveries**. With signal, **Try again**. |
+| You save something with no signal | “No connection. Nothing was saved: what you typed is still here.” The screen stays; with signal, tap again. |
+| The signal drops while saving | “The connection dropped and we can’t tell if it was saved.” What you typed is still there: check before you repeat it. Where repeating is safe, it says so. |
+| A screen fails | “This screen didn’t load”, with **Try again** and **Go to the start**. |
+| You open a business or a link that no longer exists | “This business isn’t on To'Latino” or “We couldn’t find this page”, with ways to keep looking. |
 | Something belongs to another app | «This opens in …»: **Open** sends it to that app or to the browser; **Back** leaves you where you were. |
 | You sign out of your account | What was saved for offline on that phone is erased (tickets, doors and deliveries). |
 
