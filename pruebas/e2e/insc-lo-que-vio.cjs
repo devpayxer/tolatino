@@ -47,6 +47,10 @@ const CAP = path.join(ENT.S, 'cap'); fs.mkdirSync(CAP, { recursive: true });
       const p = r4.ok ? await q1(`select p.amount_cents as a, s.amount_cents as real from payments p join operations o on o.id = p.operation_id join sim_intents s on s.id = p.stripe_payment_intent where o.number = $1`, [r4.numero]) : null;
       igual([r4.ok, p?.a, p?.real], [true, 9000, 9000], 'lo anotado es lo que de verdad quedó retenido');
       ok((await q1(`select status as s from sim_intents where id = $1`, [r1.verificar.pi])).s === 'canceled' || (await q1(`select status as s from payment_actions where pi = $1`, [r1.verificar.pi])).s === 'soltada', 'y la retención de $50 se soltó');
+      // Y si ahora no se cobra matrícula, la que el banco verificó tampoco se queda en la tarjeta.
+      const u2 = await H.persona('Banco2'), c2 = crypto.randomUUID(), t2 = (m, pm) => I.inscribirme(u2, E, { svc: cm, grupo: gm, para: 'yo', clave: c2, pm, visto: { total: 24000, deposito: m } }, 'pruebas', null);
+      const b1 = await t2(9000, 'pm_sim_visa_3184'); await db.query(`update sim_intents set status = 'requires_capture' where id = $1`, [b1.verificar.pi]); await sube(0);
+      const b2 = await t2(0, null); ok(b2.ok && (await q1(`select status as s from payment_actions where pi = $1`, [b1.verificar.pi])).s === 'soltada', 'la matrícula se quitó: se inscribe y la retención verificada se suelta');
     }
 
     console.log('2 · Al cancelar');

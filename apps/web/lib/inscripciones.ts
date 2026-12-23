@@ -282,6 +282,10 @@ export async function inscribirme(userId: string, negocio: string, f: InscIn, en
       if (!ret.ok) { await c.query("rollback"); return no("Tu tarjeta fue rechazada. No se cobró nada.", "Your card was declined. Nothing was charged.", { tarjeta: true }); }
       retenido = { pi: ret.pi, que: { es: `Inscripción ${numero} (se retuvo la matrícula y no se guardó)`, en: `Enrollment ${numero} (fee held and not saved)` }, monto: mat, persona: userId, negocio: x.id, ciudad: x.city };
       if (ret.estado === "accion") { await c.query("rollback"); const r0 = retenido; retenido = null; return bancoPide(ret, r0); }
+    } else {
+      // El banco ya había verificado una matrícula y ahora no se cobra ninguna: esa retención se suelta (si no se pudo, la suelta el barrido).
+      await ponerAcceso(c, { usuario: userId });
+      await soltarOtroMonto(c, { base: `insc-${f.clave}-`, prefijo: true, monto: 0, userId, negocio: x.id, ciudad: x.city, numero });
     }
     // Lo que importa se COPIA al enviar.
     const neutro = x.neutro;
@@ -789,6 +793,7 @@ export async function ofrecerCupo(negocio: string, entrada: string, actorId: str
     if (!w || w.status !== "waiting") return no("Esa persona ya no está esperando.", "That person is no longer waiting.");
     const x = await contexto(c, negocio), cerrado = x?.kn ? await noRecibeNinos(c, x.id, x.kn) : null; // Seguridad · S-36
     if (cerrado) return no(cerrado.es, cerrado.en);
+    if (!x || !(await servicio(c, negocio, w.item))) return no("Este servicio no está a la vista ahora: no se puede ofrecer el cupo.", "This service is not showing right now: the spot cannot be offered."); // S-46
     const libres = w.grupo
       ? (await c.query<{ n: number }>(`select greatest(0, seats_total - seats_outside - seats_booked - (select count(*)::int from waitlist_entries z where z.group_id = g.id and z.status = 'offered' and z.offered_until > now()))::int as n from class_groups g where g.id = $1::bigint and g.status in ('open', 'started')`, [w.grupo])).rows[0]?.n ?? 0
       : w.banda ? (await c.query<{ n: number }>(`select greatest(0, openings - (select count(*)::int from waitlist_entries z where z.band_id = o.id and z.status = 'offered' and z.offered_until > now()))::int as n from care_openings o where o.id = $1::bigint and o.removed_at is null`, [w.banda])).rows[0]?.n ?? 0
