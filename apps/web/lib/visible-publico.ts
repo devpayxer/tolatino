@@ -36,7 +36,18 @@ export const SECCION_MENU_VISIBLE = (s: string) => `${s}.module = 'menu' and ${s
 /* Servicios de Auto y Hogar, Doctores y Profesionales: se vende en línea, no lo ocultó To'Latino y no es un extra. E-1 (cambio 2), CA-2a: un servicio ligado
    a una subcategoría o plantilla y sin precio (lib/oficios.ts tienePrecio: $0, salvo el diagnóstico con su precio aparte) nunca sale, aunque algo lo hubiera
    dejado a la venta o la categoría se haya apagado. */
-export const SERVICIO_VIVO = (i: string) => `${i}.module = 'svc' and ${CON_PRECIO_CATALOGO(i)} and ${CONTROL_OK(i)} and ${i}.removed_at is null and ${i}.sell and ${i}.status = 'live' and not ${i}.is_extra`;
+export const SERVICIO_VIVO = (i: string) => `${i}.module = 'svc' and ${CON_PRECIO_CATALOGO(i)} and ${CONTROL_OK(i)} and ${i}.removed_at is null and ${PLAN_OFRECIDO(i)} and ${i}.sell and ${i}.status = 'live' and not ${i}.is_extra`;
+/* Hogar H-1b (P3) · «Un plan se contrata solo si es de una vez al mes»: el motor (lib/planes.ts) hace una visita y un cobro cada mes. Lo que no lo es (su fr, o el
+   plan_cada de su plantilla, 0592) no se ofrece ni se contrata hasta H-5; lo ya contratado sigue. Lo que no es un plan pasa siempre. Lo leen opcionesPlan y
+   empezarPlan, los sugeridos (PLANTILLA_MENSUAL) y el panel (Tu herramienta). */
+export const PLAN_MENSUAL = (i: string) =>
+  `(coalesce(${i}.svc_kind, '') <> 'plan' or (coalesce(${i}.svc_attrs->>'fr', 'mes') = 'mes' and not exists (select 1 from service_templates tp where tp.id = ${i}.template_id and tp.plan_cada <> 'mes')))`;
+/* Lo que sale en la página: además, un plan «por temporada» que ya existía, con «Llamar». Lo repite tal cual perfil_fuerza (0592, con `i`). Lleva escrito
+   el texto de PLAN_MENSUAL (no lo llama) para que sql9u siga enumerando las consultas de SERVICIO_VIVO; guardián planSoloMensual: son el mismo. */
+export const PLAN_OFRECIDO = (i: string) =>
+  `((coalesce(${i}.svc_kind, '') <> 'plan' or (coalesce(${i}.svc_attrs->>'fr', 'mes') = 'mes' and not exists (select 1 from service_templates tp where tp.id = ${i}.template_id and tp.plan_cada <> 'mes'))) or ${i}.svc_attrs->>'fr' = 'temp')`;
+/* La misma regla para una plantilla del catálogo: sin decir cada cuánto, es de cada mes. */
+export const PLANTILLA_MENSUAL = (t: string) => `(coalesce(${t}.svc_kind, '') <> 'plan' or coalesce(${t}.plan_cada, 'mes') = 'mes')`;
 /* CA-2a (cambio 1 de la revisión de docs/diseno/plan/catalogo-abierto.md; antes AUTO_CON_PRECIO, solo NEG-AUTO) · «Sin precio no se vende»: un servicio
    ligado a una subcategoría o a una plantilla no sale a $0 (salvo el diagnóstico con su precio aparte). 22 dic (hallazgo E) · Ya NO depende de que la
    categoría tenga la experiencia encendida (catalog_on): esas dos columnas solo las pone el catálogo, así que apagar una categoría (Auto incluida) no deja

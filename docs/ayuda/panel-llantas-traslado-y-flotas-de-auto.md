@@ -10,7 +10,7 @@ Recibes tres clases de solicitud de Auto, además de las cotizaciones y piezas. 
   fijo por llanta, la cita llega con la cantidad y la medida («4 llantas · 225/65R17») y el total ya viene calculado por el servidor.
 - **Traslado de vehículos.** Te llega la **zona aproximada** del lugar de recogida y del de entrega, las **millas** hasta la recogida y del recorrido (línea recta), la **fecha deseada** y si el
   vehículo **enciende** y **rueda**. No ves la dirección ni la referencia hasta que la persona te elige y confirma la cita; ahí ves las dos. Al terminar la cita, conservas solo la zona del origen.
-  Te llega solo si el lugar de recogida queda dentro de tu zona. El destino puede estar fuera de Pensilvania.
+  Te llega solo si el lugar de recogida queda dentro de tu zona. El destino puede estar fuera del estado.
 - **Flotas.** Te llega cuántos vehículos (1 a 200), qué tipos y cada cuánto. Solo te llega si atiendes **todos** los tipos marcados.
 
 ## Cómo se usa
@@ -49,7 +49,7 @@ You receive three kinds of Auto requests, besides quotes and parts. **Nothing is
   the appointment arrives with the quantity and size («4 tires · 225/65R17») and the total is already worked out by the server.
 - **Vehicle transport.** You get the **approximate area** of the pickup and of the delivery, the **miles** to the pickup and of the trip (straight line), the **preferred date** and whether the
   vehicle **starts** and **rolls**. You do not see the address or reference until the person picks you and confirms the appointment; then you see both. When the appointment is done, you keep only the origin area.
-  It reaches you only if the pickup place is inside your area. The destination can be outside Pennsylvania.
+  It reaches you only if the pickup place is inside your area. The destination can be outside the state.
 - **Fleets.** You get how many vehicles (1 to 200), which types and how often. It only reaches you if you serve **all** the types picked.
 
 ### How to use it

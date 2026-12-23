@@ -4,6 +4,8 @@ import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
 import { nocheVista } from "@/lib/noche-reservas";
 import { NocheEstado } from "./NocheEstado";
+import { FranjaSeFue } from "@/app/(app)/FranjaSeFue";
+import { cancelaNoche } from "@/lib/puede-cancelar";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Tu noche · To'Latino" };
@@ -14,5 +16,5 @@ export default async function Page({ params }: { params: Promise<{ num: string }
   if (!u) redirect(`/entrar?volver=${encodeURIComponent(`/noche/${num}`)}`);
   const x = await nocheVista(u.id, num);
   if (!x) notFound();
-  return <NocheEstado x={x} es={lang === "es"} />;
+  return <NocheEstado franja={<FranjaSeFue persona={u.id} numero={num} cancela={cancelaNoche(x)} es={lang === "es"} />} x={x} es={lang === "es"} />;
 }

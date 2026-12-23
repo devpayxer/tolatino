@@ -46,8 +46,8 @@ const NOTAS = [
   ["Muy buen consumo de gasolina. Ideal para el trabajo diario.", "Great fuel economy. Ideal for daily commuting."],
   ["Sin accidentes reportados. Historial disponible.", "No reported accidents. History available."],
 ];
-const NOTA_SALV = ["Título salvage: se vende para reparar. No se maneja en la calle hasta pasar la inspección de PA.", "Salvage title: sold to be repaired. It cannot be driven on the street until it passes PA inspection."];
-const NOTA_RECO = ["Título reconstruido: ya pasó la inspección de PA. Pregunta por el informe de reparación.", "Rebuilt title: it passed PA inspection. Ask for the repair report."];
+const NOTA_SALV = ["Título salvage: se vende para reparar. No se maneja en la calle hasta pasar la inspección del estado.", "Salvage title: sold to be repaired. It cannot be driven on the street until it passes state inspection."];
+const NOTA_RECO = ["Título reconstruido: ya pasó la inspección del estado. Pregunta por el informe de reparación.", "Rebuilt title: it passed state inspection. Ask for the repair report."];
 
 /* ── fórmulas de lib/autos.ts ── */
 export const enLaPuerta = (price, taxBp, tags, fee) => { const tax = Math.floor((price * taxBp + 5000) / 10000); return { price, taxBp, tax, tags, fee, otd: price + tax + tags + fee }; };
@@ -212,7 +212,7 @@ function faqsDealer(B, kind, fee, tags, itin, itinDown, bhph, bDown, bWeek, bMon
   F.push(["¿Puedo llevar el carro a mi mecánico antes de comprar?", "Can I take the car to my mechanic before buying?", "Sí, siempre. Nos dices cuándo y lo preparamos. Si algo sale en la revisión, lo hablamos antes de firmar.", "Yes, always. Tell us when and we get it ready. If anything comes up in the check, we talk about it before you sign."]);
   F.push(["¿Aceptan mi carro como parte de pago?", "Do you take my car as a trade-in?", trade ? "Sí. Te damos la oferta por escrito, gratis, y puedes comparar sin compromiso." : "Por ahora no recibimos carros como parte de pago; si quieres vender el tuyo, te decimos a quién preguntar.", trade ? "Yes. We give you the offer in writing, free, and you can compare with no commitment." : "We do not take trade-ins right now; if you want to sell yours, we will point you to who to ask."]);
   F.push(["¿Cómo pido una prueba de manejo?", "How do I book a test drive?", `En la ficha de cada carro eliges una hora libre y nos llega al instante.${casa ? " También la hacemos en tu casa." : ""} Antes de la prueba no se cobra nada.`, `On each car you pick a free time and it reaches us instantly.${casa ? " We also do it at your home." : ""} Nothing is charged before the test drive.`]);
-  F.push(["¿Qué pasa con el título?", "What about the title?", "Cada carro dice si el título es limpio, reconstruido o salvage. Un salvage no se maneja en la calle hasta pasar la inspección de PA.", "Each car says whether the title is clean, rebuilt or salvage. A salvage car cannot be driven on the street until it passes PA inspection."]);
+  F.push(["¿Qué pasa con el título?", "What about the title?", "Cada carro dice si el título es limpio, reconstruido o salvage. Un salvage no se maneja en la calle hasta pasar la inspección del estado.", "Each car says whether the title is clean, rebuilt or salvage. A salvage car cannot be driven on the street until it passes state inspection."]);
   return F;
 }
 function novedadesDealer(B, plan, r) {

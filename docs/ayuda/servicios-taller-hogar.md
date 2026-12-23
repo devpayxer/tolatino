@@ -6,12 +6,12 @@ Negocios › Lo que vende. Versión: 22 dic 2026. Audiencia: negocio. Tema: pane
 ## Qué hace
 - **Servicios:** cada servicio dice **cómo se cobra**, y eso es lo que el cliente ve:
   - Auto: precio cerrado · desde (el final va en el estimado) · se cotiza (con un rango típico) · diagnóstico (se
-    descuenta siempre si lo arreglan ahí, o gratis con el arreglo) · por goma · inspección de PA · por tamaño de carro (lavado:
+    descuenta siempre si lo arreglan ahí, o gratis con el arreglo) · por goma · inspección del estado · por tamaño de carro (lavado:
     carro, SUV o van) · grúa (no se reserva: el cliente llama).
   - Un servicio **por goma** (o por sensor o por eje) lo cobra por unidad: el cliente elige la cantidad al reservar y el total es precio × cantidad.
   - Hogar: visita y diagnóstico (se descuenta siempre, o es gratis con el arreglo) · precio cerrado · por hora (con mínimo) · por
     medida (pie², cuarto o salida, con mínimo) · presupuesto en tu casa · emergencia 24/7 (con el recargo incluido) · plan
-    (cada mes o por temporada).
+    (una visita y un cobro cada mes; otras frecuencias todavía no se ofrecen).
   - **Gratis:** en una **visita** o un **presupuesto en tu casa** (Hogar), y en un **precio cerrado**, un **diagnóstico** o una **inspección** (Auto), puedes
     encender **Gratis**. Tu página dice «Gratis», se reserva sin depósito y, en Hogar, entras en el filtro «Presupuesto gratis». Dejar el precio en $0 no basta: sin precio y sin esa marca, el servicio no sale.
   - Además: cuánto dura (en minutos u horas, o en días), cómo lo deja el cliente (Auto: espera, lo deja, a domicilio,
@@ -36,7 +36,7 @@ Negocios › Lo que vende. Versión: 22 dic 2026. Audiencia: negocio. Tema: pane
 | Lavado sin el precio de algún tamaño | No deja guardar. |
 | Diagnóstico gratis sin decir cuánto cuesta si no lo arreglan | No deja guardar. |
 | Hogar: dejas una visita o un presupuesto de tu especialidad sin precio y sin marcar **Gratis** | No deja guardarlo a la vista: «Para guardar falta: el precio, o marca «Gratis»». Oculto sí se guarda. |
-| Hogar: tu depósito es más alto que lo que permite tu estado o el de la casa del cliente | Se retiene solo hasta el máximo; en Pensilvania, un tercio del total en trabajos de más de $1,000. El cliente ve ese mismo monto antes de reservar. |
+| Hogar: tu depósito es más alto que lo que permite tu estado o el de la casa del cliente | Se retiene solo hasta el máximo; algunos estados ponen un máximo en trabajos grandes (por ejemplo, un tercio del total). El cliente ve ese mismo monto antes de reservar. |
 | Hogar: tu estado o el de la casa del cliente todavía no tiene su regla en To'Latino | La cita se reserva sin depósito. |
 | Hogar: pides depósito y el código postal de la casa del cliente no es de ningún estado | No se reserva ni se retiene nada: al elegir esa casa le sale «Revisa el código postal de tu dirección.» |
 | El cliente aprueba menos que su depósito, o nada | Al cerrar, lo que sobra vuelve a su tarjeta. Para cobrar la ida, pon un cargo de visita (en Auto, ponle precio al diagnóstico). |
@@ -62,10 +62,10 @@ Negocios › Lo que vende. Versión: 22 dic 2026. Audiencia: negocio. Tema: pane
 ### What it does
 - **Services:** each service says **how it is charged**, and that is what the customer sees:
   - Auto: fixed price · from (the final price goes in the estimate) · quoted (with a typical range) · diagnosis (always deducted if they fix it
-    there, or free with the repair) · per tire · PA inspection · by car size (wash: car, SUV or van) · towing (it isn't booked: the customer calls).
+    there, or free with the repair) · per tire · state inspection · by car size (wash: car, SUV or van) · towing (it isn't booked: the customer calls).
   - A **per tire** service (or per sensor or per axle) is charged per unit: the customer picks the quantity when booking and the total is price × quantity.
   - Home: visit and diagnosis (always deducted, or free with the repair) · fixed price · hourly (with a minimum) · by measure (sq ft, room or outlet, with
-    a minimum) · estimate at your home · 24/7 emergency (with the surcharge included) · plan (every month or by season).
+    a minimum) · estimate at your home · 24/7 emergency (with the surcharge included) · plan (one visit and one charge every month; other frequencies are not offered yet).
   - **Free:** on a **visit** or an **estimate at your home** (Home), and on a **set price**, a **diagnosis** or an **inspection** (Auto), you can turn on
     **Free**. Your page says “Free”, it is booked with no deposit and, in Home, you show in the “Free estimate” filter. Leaving the price at $0 isn’t enough: with no price and without that mark, the service doesn’t show.
   - Also: how long it takes (in minutes or hours, or in days), how the customer leaves it (Auto: waits, drops off, at home, walk-in only), what is
@@ -91,7 +91,7 @@ Negocios › Lo que vende. Versión: 22 dic 2026. Audiencia: negocio. Tema: pane
 | The client approves less than their deposit, or nothing | At closing, what is left goes back to their card. To charge for the trip, set a visit fee (in Auto, set a price on the diagnosis). |
 | They booked with «I don't know» for the size | You cannot mark it «Done» until you send the price and they answer. |
 | Home: you leave a visit or estimate from your specialty with no price and without marking **Free** | It can’t be saved as visible: “To save, add: the price, or mark “Free””. Hidden, it can be saved. |
-| Home: your deposit is higher than your state, or the client's home state, allows | Only up to the maximum is held; in Pennsylvania, one third of the total on jobs over $1,000. The client sees that same amount before booking. |
+| Home: your deposit is higher than your state, or the client's home state, allows | Only up to the maximum is held; some states set a maximum on large jobs (for example, one third of the total). The client sees that same amount before booking. |
 | Home: your state, or the client's home state, does not have its rule in To'Latino yet | The appointment is booked with no deposit. |
 | Home: you ask for a deposit and the ZIP code of the client's home belongs to no state | Nothing is booked or held: when they pick that home they get “Check the ZIP code of your address.” |
 | You set a price on a service marked **Free** | The price wins and the mark turns off. |

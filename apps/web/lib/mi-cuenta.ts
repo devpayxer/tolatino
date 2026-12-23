@@ -54,6 +54,7 @@ const EST_MESA = `case when o.status = 'pending' then 'pend' when o.status = 'ch
   when o.status = 'done' then (case when o.status_detail = 'noshow' then 'nos' else 'done' end) when o.status = 'declined' then 'no' when o.status = 'expired' and o.status_detail = 'sinmarcar' then 'sm' when o.status = 'expired' then 'exp' else 'cx' end`;
 /* 21 dic (Auto D-3, cambio 23) · Un carro que duerme en el taller (cita de ayer, hoy en trabajo) sigue en «próximas» mientras esté en el taller, no cae a «pasadas». */
 const UP_MESA = `(o.status in ('pending', 'change_proposed', 'confirmed') and ((o.scheduled_at at time zone c.timezone)::date >= (now() at time zone c.timezone)::date
+  or (o.kind = 'appointment' and o.status = 'change_proposed') -- espera su respuesta a otra hora, aunque el día pedido ya pasó
   or (o.kind = 'appointment' and o.status = 'confirmed' and o.status_detail in ('in', 'est', 'work', 'xtra', 'ready'))))`;
 export async function misReservas(userId: string, f: "up" | "past", antes: string | null) {
   await Promise.all([vencerMesas({ userId }), vencerCitas({ userId }), import("./fiestas-reservas").then((F) => F.barrerFiestas({ userId })), import("./viajes").then((V) => V.barrerViajes({ userId })), import("./noche-reservas").then((N) => N.vencerNoche({ userId })), import("./inscripciones").then((I) => I.vencerInsc({ userId })), import("./visitas-inm").then((V) => V.barrerVisitas({ userId })), import("./evento-privado").then((E) => E.vencerEvp({ userId }))]);

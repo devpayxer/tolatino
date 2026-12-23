@@ -160,7 +160,7 @@ export async function CategoriaPagina({ slug, cat, P, loc, lang, userId, sp, mov
       <span className="grid flex-none"><Icon name="emergency" size={18} color="var(--tl-danger)" /></span>
       <span className="flex min-w-[220px] flex-1 flex-col gap-0.5">
         <span className="text-[14px] font-extrabold leading-[1.35]">{emOn ? L("Mostrando emergencias 24/7", "Showing 24/7 emergencies") : L("¿Emergencia en casa?", "Emergency at home?")}</span>
-        <span className="text-[12.5px] font-medium leading-[1.5] text-ink/60">{L(`${nEm} técnicos llegan a cualquier hora${emOn ? "" : ", hoy mismo"}`, `${nEm} technicians arrive at any hour${emOn ? "" : ", today"}`)}</span>
+        <span className="text-[12.5px] font-medium leading-[1.5] text-ink/60">{nEm === 1 ? L("1 negocio atiende 24/7", "1 business is on call 24/7") : L(`${nEm} negocios atienden 24/7`, `${nEm} businesses are on call 24/7`)}</span>
       </span>
       <EnlaceCat href={tog(gCuando, "h24")} className="inline-flex min-h-11 items-center rounded-full border px-4 text-[13px] font-bold"
         style={emOn ? { background: "var(--tl-white)", color: "var(--tl-danger)", borderColor: "var(--tl-danger)" } : { background: "var(--tl-danger)", color: "var(--tl-white)", borderColor: "var(--tl-danger)" }}>{emOn ? L("Quitar", "Remove") : L("Ver ahora", "See now")}</EnlaceCat>
