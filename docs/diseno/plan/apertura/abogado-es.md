@@ -230,11 +230,11 @@ Hay negocios que cocinan en su casa. El fundador quiere que usen la app y la ent
 
 Un contratista puede pedir un depósito en la app. Está planeado que cobre una obra por etapas, cada una cuando el cliente la aprueba.
 
-**Pregunta:** ¿Es correcto el tope de un tercio en trabajos de más de $1,000? ¿Qué debe decir el contrato escrito y cuántos días hay para cancelar? ¿Hay que pedir el registro de contratista o avisar de pintura con plomo y asbesto?
+**Pregunta:** ¿Es correcto el tope de un tercio en trabajos de más de $1,000? ¿Qué debe decir el contrato escrito y cuántos días hay para cancelar? ¿Hay que pedir el registro de contratista o avisar de pintura con plomo y asbesto? Si retenemos en la tarjeta el resto del trabajo sin cobrarlo todavía, ¿esa retención cuenta para el tope de un tercio?
 
 **Hoy:** El tope se aplica solo, sobre el precio que hay al reservar. Si el trabajo se presupuesta después de una visita, el depósito (hasta $500) se pide antes de conocer el total y no se vuelve a comparar con él; si la visita está marcada como gratis, no se pide depósito. No se muestra texto de la ley ni se exige el registro. El contrato escrito está planeado y quedará apagado.
 
-**Según la respuesta:** Ajustamos el tope y encendemos el contrato con su texto.
+**Según la respuesta:** Ajustamos el tope y encendemos el contrato con su texto. Mientras contesta, la contamos: depósito y retención juntos no pasarán del tope.
 
 ### 23. Depósitos que no vuelven y cargos por no llegar
 

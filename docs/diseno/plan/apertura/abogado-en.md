@@ -230,11 +230,11 @@ Some businesses cook at home. The founder wants them to use the app and delivery
 
 A contractor can ask for a deposit in the app. Charging a project in stages, each one when the customer approves it, is planned.
 
-**Question:** Is the one-third cap on jobs over $1,000 correct? What must the written contract say, and how many days are there to cancel? Must we require the contractor registration, or give notice about lead paint and asbestos?
+**Question:** Is the one-third cap on jobs over $1,000 correct? What must the written contract say, and how many days are there to cancel? Must we require the contractor registration, or give notice about lead paint and asbestos? If we place a hold on the card for the rest of the job without charging it yet, does that hold count toward the one-third cap?
 
 **Today:** The cap is applied automatically, on the price known at booking. If the job is quoted after a visit, the deposit (up to $500) is asked before the total is known and is not compared with it again; if the visit is marked as free, no deposit is asked. No text about the law is shown and the registration is not required. The written contract is planned and will stay off.
 
-**Depending on the answer:** We adjust the cap and turn on the contract with your text.
+**Depending on the answer:** We adjust the cap and turn on the contract with your text. Until you answer, we count it: deposit and hold together will not exceed the cap.
 
 ### 23. Non-refundable deposits and no-show fees
 
