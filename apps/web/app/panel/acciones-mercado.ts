@@ -7,7 +7,7 @@ import { errorDeBaseAlcohol } from "@/lib/alcohol-pantallas";
 import { noHay, pasoMercado, pesarLinea, type PasoMerc } from "@/lib/mercado";
 import { accesoPanel } from "@/lib/panel";
 import type { Res } from "./acciones";
-import type { SoltadaVista } from "@/lib/devolucion-cancelar";
+import type { DevCuenta, SoltadaVista } from "@/lib/devolucion-cancelar";
 
 const SIN: Res = { ok: false, mensaje: { es: "No tienes acceso a esta parte del panel.", en: "You don’t have access to this part of the dashboard." } };
 async function entrar(id: unknown) { if (!(await mismoOrigen())) return null; return typeof id === "string" ? accesoPanel(id, "ord") : null; }
@@ -20,6 +20,15 @@ export async function mercPaso(id: string, numero: string, paso: PasoMerc): Prom
   if (!["aceptar", "rechazar", "mandar", "mas", "listo", "camino", "entregado"].includes(paso)) return { ok: false, mensaje: { es: "Ese paso no existe.", en: "That step does not exist." } };
   // 9al-8 · Un error crudo de la base (alcohol_entrega, sin_revision, alcohol_ramp…) se dice en palabras, nunca tal cual.
   try { return r2(await pasoMercado(a.negocio.id, String(numero ?? ""), paso, a.yo.id)); } catch (e) { const m = errorDeBaseAlcohol(e); if (m) return { ok: false, mensaje: m }; throw e; }
+}
+/* A-1 · «Cancelar pedido» de un pedido del mercado YA ACEPTADO que no ha salido, con motivo. Mueve dinero: el dueño, «todo el panel» o quien tiene «Hoy y
+   pedidos» Y «Cobros», como en Comida (acciones-pedidos › pedidoCancelar). Con DoorDash vivo no: primero se cancela el viaje. */
+export async function mercCancelar(id: string, numero: string, motivo: string, texto: string): Promise<Res & { devolucion?: DevCuenta }> {
+  const a = await entrar(id); if (!a) return SIN;
+  const dueno = a.kind === "owner" || a.partes.includes("all");
+  if (!dueno && !a.partes.includes("pay")) return { ok: false, mensaje: { es: "Cancelar un pedido aceptado devuelve dinero: lo hace el dueño o quien tiene «Cobros».", en: "Cancelling an accepted order refunds money: the owner or someone with “Payouts” does it." } };
+  const r = await (await import("@/lib/pedido-cancelar")).cancelarAceptadoNegocio({ negocio: a.negocio.id, numero: String(numero ?? ""), userId: a.yo.id, motivo, texto, puedeDrive: dueno });
+  return r.ok ? { ok: true, devolucion: r.devolucion } : { ok: false, mensaje: r.msg };
 }
 export async function mercPesar(id: string, numero: string, linea: string, lb: string, foto: string): Promise<Res> {
   const a = await entrar(id); if (!a) return SIN;

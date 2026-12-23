@@ -64,7 +64,7 @@ MER = cargar('apps/web/lib/mercado.ts', { './partes-vivas': cargar('apps/web/lib
   './drive-dinero': DR, './drive-dinero-calculo': K, './drive-despacho': DD });
 const STAFF = cargar('apps/web/lib/drive-staff.ts', { './admin': { auditar: async () => undefined }, './db': D, './drive-despacho': DD, './drive-dinero': DR });
 const CX = cargar('apps/web/lib/pedido-cancelar.ts', { './db': D, './cobros': cobros, './devolucion-cancelar': cargar('apps/web/lib/devolucion-cancelar.ts'), './pedido-cancelar-comun': cargar('apps/web/lib/pedido-cancelar-comun.ts', { './encargo-no-entregado-comun': cargar('apps/web/lib/encargo-no-entregado-comun.ts') }),
-  './drive-staff': STAFF, './pedidos': { devolver: async () => undefined }, './dinero-alertas': alertas, './avisos': avisos });
+  './drive-staff': STAFF, './pedidos': { devolver: async () => undefined }, './dinero-alertas': alertas, './avisos': avisos, './mercado': MER, './admin': {}, './su-persona': cargar('apps/web/lib/su-persona.ts') });
 
 // La oferta sola (repartidor-auto real) con rep_programado_min = 30 y nadie del equipo en línea (la respuesta de ofrecer sin repartidores en línea).
 const RA = cargar('apps/web/lib/repartidor-auto.ts', { './config': { valor: async (k) => (k === 'rep_programado_min' ? 30 : 2) }, './db': D, './reparto-comun': RC, './avisos': avisos,

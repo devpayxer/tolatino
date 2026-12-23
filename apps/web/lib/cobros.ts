@@ -1111,8 +1111,8 @@ export async function devolverPago(x: InDevolver, alGuardar?: AlGuardar<{ pago: 
    regla, p. ej. la mitad de un viaje cancelado tarde; se devuelve el resto). Y la retención se mira: si la pasarela no la soltó, «retenida» y alerta
    hold_stuck al equipo (una vez por cobro; el barrido la sigue soltando), como el resto de lo que nadie mira. */
 export async function devolverAlCancelar(o: { id: string; pay: string | null; pid: string | null; amount: number | null; refunded: number | null },
-  x: { actorId: string | null; motivo: string; idem: string; por?: "business" | "policy"; seQueda?: number }): Promise<import("./devolucion-cancelar").DevCancelar> {
-  const por = x.por ?? "business", quien = por === "business" ? { es: "lo canceló el negocio", en: "The business cancelled" } : { es: "lo canceló el cliente", en: "The client cancelled" };
+  x: { actorId: string | null; motivo: string; idem: string; por?: "business" | "policy" | "admin"; seQueda?: number }): Promise<import("./devolucion-cancelar").DevCancelar> {
+  const por = x.por ?? "business", quien = por === "business" ? { es: "lo canceló el negocio", en: "The business cancelled" } : por === "admin" ? { es: "lo canceló el equipo de To'Latino", en: "The To'Latino team cancelled" } : { es: "lo canceló el cliente", en: "The client cancelled" };
   if (o.pay === "held") {
     // La retención se mira (soltarRetencion): la que la pasarela no soltó es «retenida» y alerta hold_stuck al equipo, una vez por cobro; la que Stripe
     // ya había cobrado es «cobrada» (la base la anota cobrada y alerta cobrada:<cobro>, que no se cierra sola): nunca «liberada» con el dinero cobrado.
