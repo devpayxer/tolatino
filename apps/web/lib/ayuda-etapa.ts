@@ -6,13 +6,13 @@ import { cfgSql } from "./config";
    - 'media': Auto y Hogar, en camino, en la casa o el taller, con el estimado o trabajando. Nada se devuelve por la Ayuda (el cobro final lo volvería a tomar): se acuerda una
      rebaja y se aplica al cerrar (lib/ayuda-acuerdo.ts).
    - 'sin': confirmada y sin empezar. Aquí solo cabe «No me atendieron» (lib/citas-no-atendida.ts).   - 'otra': confirmada y empezada en las demás categorías: el dinero espera a que termine.
-   - 'fuera': terminada, cancelada o de otro tipo: lo de siempre (se devuelve por la puerta de siempre). Profesionales tras la consulta ('hired') también: no cobra en la app.
+   - 'fuera': terminada, cancelada o de otro tipo: lo de siempre (se devuelve por la puerta de siempre). Profesionales tras la consulta ('consulted', 'quote', 'hired') también: no cobra en la app.
    Con alias o = operations. */
 export type Etapa = "media" | "sin" | "otra" | "fuera";
 export const CITA_SIN_EMPEZAR = `(o.kind = 'appointment' and o.status = 'confirmed' and coalesce(o.status_detail, '') = '')`;
 export const CITA_A_MEDIAS = `(o.kind = 'appointment' and o.status = 'confirmed' and coalesce(o.details->>'rubro', '') in ('auto', 'hogar') and o.status_detail in ('road', 'in', 'est', 'work', 'xtra', 'ready'))`;
 export const ETAPA_SQL = `case when ${CITA_A_MEDIAS} then 'media' when ${CITA_SIN_EMPEZAR} then 'sin'
-    when o.kind = 'appointment' and o.status = 'confirmed' and coalesce(o.status_detail, '') <> 'hired' then 'otra' else 'fuera' end`;
+    when o.kind = 'appointment' and o.status = 'confirmed' and coalesce(o.status_detail, '') not in ('consulted', 'quote', 'hired') then 'otra' else 'fuera' end`;
 /* En el local del negocio (Hogar va siempre a la casa; Auto, si se pidió a domicilio), pasados los minutos de Configuración desde la hora, y hasta 7 días. */
 const VA_A_DOMICILIO = `(coalesce(o.details->>'rubro', '') = 'hogar' or (coalesce(o.details->>'rubro', '') = 'auto' and coalesce(o.details->>'dom', '') = 'true'))`;
 export const PUEDE_NO_ATENDIDA = `(${CITA_SIN_EMPEZAR} and not ${VA_A_DOMICILIO}

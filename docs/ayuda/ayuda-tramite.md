@@ -1,7 +1,7 @@
 # Ayuda con el trámite (Profesionales) · Help with a professional case
 
 _Pantallas: Tu consulta con una oficina de Profesionales (`/cita/{C-…}`) › **Ayuda con el trámite** (`/cita/{C-…}/ayuda`), Panel › Hoy de la oficina y
-Super Admin › Colas › Ayuda con pedidos y citas. Versión: 10 nov 2026. Audiencia: vecino. Tema: citas._
+Super Admin › Colas › Ayuda con pedidos y citas. Versión: 23 dic 2026. Audiencia: vecino. Tema: citas._
 
 ## Qué es
 Si algo salió mal con una oficina (abogado, contador, notario, gestor…) que contrataste por To'Latino, pides ayuda desde tu
@@ -9,8 +9,11 @@ consulta: **Ayuda con el trámite**. La oficina responde en 24 horas; si no, o s
 48 horas.
 
 ## Cuándo se puede
-- Mientras la oficina tiene tu trámite (contratado), en cualquier momento.
-- Cuando terminó (trámite terminado o solo la consulta), hasta 7 días después. Una solicitud por consulta.
+- Desde tu consulta y mientras la oficina tiene tu trámite, en cualquier momento. Antes de contratar no salen «No hizo lo acordado» ni «Perdió una
+  fecha o un documento».
+- Si llegó la hora y no te atendieron: «No me atendieron».
+- Cuando terminó (trámite terminado o solo la consulta), hasta 7 días después. Una solicitud por consulta; si
+  ya se resolvió y tu trámite sigue, la puedes ampliar una vez.
 
 ## Los motivos
 Cobró más del total por escrito · Ofreció algo que no podía hacer por ley · No hizo lo acordado · Perdió una fecha o un
@@ -43,8 +46,11 @@ consultation: **Case help**. The office replies within 24 hours; if it does not,
 hours.
 
 ### When you can
-- While the office has your case (hired), at any time.
-- When it has ended (case finished, or consultation only), up to 7 days after. One request per consultation.
+- From your consultation and while the office has your case, at any time. Before hiring, «Did not do what was agreed» and «Missed a deadline or
+  lost a document» do not appear.
+- If the time came and you were not seen: «I was not seen».
+- When it has ended (case finished, or consultation only), up to 7 days after. One request per consultation; if it was
+  resolved and your case continues, you can add to it once.
 
 ### The reasons
 Charged more than the written total · Offered something they could not legally do · Did not do what was agreed · Missed a deadline or lost a
