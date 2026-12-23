@@ -23,9 +23,9 @@ const REGLAS: [RegExp, (m: string, ...g: string[]) => string][] = [
   // CVV / código de seguridad // GUARDIAN-OK: tapar() quita ese dato antes de guardar; nunca lo lee ni lo guarda
   [/\b(cvv2?|cvc|c[oó]digo de seguridad|security code)(\s*(?:es|is|:|#|=)?\s*)\d{3,4}\b/gi, (_m, a: string, b: string) => `${a}${b}${TAPADO}`], // GUARDIAN-OK: tapar() quita ese dato antes de guardar; nunca lo lee ni lo guarda
   // Códigos de verificación o de entrada (4–8 dígitos junto a la palabra)
-  [/(?<!\b(?:zip|area|postal|country|dress|promo|promotion|discount|coupon)\s{1,3})\b(c[oó]digo|code|pin|otp)((?:\s+de\s+(?:verificaci[oó]n|entrada|acceso))?\s*(?:es|is|:|=)?\s*)\d{4,8}\b/gi, (_m, a: string, b: string) => `${a}${b}${TAPADO}`],
+  [/(?<!\b(?:zip|area|postal|country|dress|promo|promotion|discount|coupon|gate|door|garage)\s{1,3})\b(c[oó]digo|code|pin|otp)((?:\s+de\s+(?:verificaci[oó]n|entrada|acceso))?\s*(?:es|is|:|=)?\s*)\d{4,8}\b/gi, (_m, a: string, b: string) => `${a}${b}${TAPADO}`],
   // Contraseñas
-  [/\b(contrase[ñn]a|password|passcode|clave)(\s*(?:es|is|:|=)\s*|\s+)(\S{3,})/gi, (_m, a: string, b: string) => `${a}${b}${TAPADO}`],
+  [/\b(contrase[ñn]a|password|passcode|clave)(\s*(?:es|is|:|=)\s*|\s+(?!(?:del|para|que|por|con|for|and|the)\s))(\S{3,})/gi, (_m, a: string, b: string) => `${a}${b}${TAPADO}`],
   // Número A (inmigración)
   [/\bA[- ]?\d{8,9}\b/g, () => TAPADO],
   // Cuentas bancarias y de ruta
@@ -48,10 +48,15 @@ const MONEDA = /^\s{0,2}(?:pesos|d[oó]lares|dollars|usd|bucks|%)/i;
 const antes = (t: string, i: number, n: number) => t.slice(Math.max(0, i - n), i);
 
 /* Tarjetas dentro de un renglón con más números (vencimiento, código, un pedido antes): se miran los grupos que tienen forma de tarjeta. 4-4-4-4 se tapa
-   siempre (una cifra mal escrita sigue siendo una tarjeta); las demás formas, con Luhn. */
+   con Luhn o, si empieza como una tarjeta (3 a 6), aunque tenga una cifra mal escrita; cuatro precios o cuatro pedidos seguidos no son una tarjeta. Las
+   demás formas, con Luhn. Un número con + delante es un teléfono de otro país. */
+const LISTA = (g: string[]) => g.every((x) => Number(x) % 5 === 0) || g.every((x, i) => i === 0 || (x !== g[i - 1] && Math.abs(Number(x) - Number(g[i - 1])) <= 20));
+const ANIOS = (g: string[]) => g.length === 4 && g.every((x) => /^(?:19|20)\d{2}$/.test(x));
+const PAREJAS = (g: string[]) => /^[3-6]/.test(g[0]!) && !LISTA(g);
 const FORMAS_TARJETA = new Set(["4-6-5", "4-6-4", "8-8", "4-4-4-1", "4-4-4-4-3", "4-4-4-3", "6-13", "6-10", "4-12", "12-4"]);
 function tarjetas(t: string): string {
-  return t.replace(re(String.raw`\d(?:${S}{0,3}\d){12,79}`, "g"), (m) => {
+  return t.replace(re(String.raw`\d(?:${S}{0,3}\d){12,79}`, "g"), (m, i0: number) => {
+    if (/(?:^|[^\d+])\+$/.test(antes(t, i0, 2)) && cifras(m).length <= 15) return m;
     const g = [...m.matchAll(/\d+/g)].map((x) => ({ d: x[0], i: x.index!, f: x.index! + x[0].length }));
     const cortes: [number, number][] = [];
     for (let a = 0; a < g.length; a++) {
@@ -59,7 +64,7 @@ function tarjetas(t: string): string {
         const tramo = g.slice(a, b + 1), d = tramo.map((x) => x.d).join("");
         if (d.length < 13 || d.length > 19) continue;
         const forma = tramo.map((x) => x.d.length).join("-");
-        if (forma === "4-4-4-4" || (luhn(d) && (a === b || (a === 0 && b === g.length - 1) || FORMAS_TARJETA.has(forma) || (tramo.every((x) => x.d.length <= 2) && d.length >= 15)))) {
+        if ((forma === "4-4-4-4" && PAREJAS(tramo.map((x) => x.d))) || (luhn(d) && !ANIOS(tramo.map((x) => x.d)) && (a === b || (a === 0 && b === g.length - 1) || FORMAS_TARJETA.has(forma) || (tramo.every((x) => x.d.length <= 2) && d.length >= 15)))) {
           cortes.push([g[a]!.i, g[b]!.f]); a = b; break;
         }
       }
@@ -103,9 +108,11 @@ const FORMAS: [RegExp, (m: string, ...g: string[]) => string][] = [
 
 /* Nueve cifras sueltas: un seguro social, un ITIN, un número A o una ruta de banco sin su nombre. No son un teléfono (10) ni un pedido. */
 const NUEVE = re(String.raw`(?<![\p{L}\d$#\/+\-_]|\d[.,:]|\d${S}{1,3})(?:\d{9}|\d{3}${S}{1,3}\d{3}${S}{1,3}\d{3}|\d{3}${S}{1,2}\d{6}|\d(?:\s\d){8})(?![\p{L}\d]|[.,:]\d|${S}{1,3}\d)`, "gu");
+/* «ref 123456789», «folio…»: un número de pago o de trámite (solo aquí: junto a «código» esas palabras no salvan nada). */
+const REFERENCIA = /(?:^|[^\p{L}])(?:ref|referencia|reference|folio|confirmaci[oó]n|confirmation)(?:[^\p{L}\d]{1,3}\p{L}{1,7}){0,2}[^\p{L}\d]{0,4}$/iu;
 const nueve = (t: string) => t.replace(NUEVE, (m, i: number) => {
   const a = antes(t, i, 40);
-  if (DICHO.test(a) || /\+\d{1,3}[\s.\-]{1,3}$/.test(a) || MONEDA.test(t.slice(i + m.length, i + m.length + 12))) return m;
+  if (DICHO.test(a) || REFERENCIA.test(a) || /\+\d{1,3}[\s.\-]{1,3}$/.test(a) || MONEDA.test(t.slice(i + m.length, i + m.length + 12))) return m;
   // «120 150 180»: tres precios, no un número partido.
   if (/^\d{3}\s\d{3}\s\d{3}$/.test(m) && m.split(/\s/).every((x) => Number(x) % 5 === 0)) return m;
   return TAPADO;
@@ -123,8 +130,8 @@ const banco = (t: string) => t.replace(BANCO, (m, a: string, medio: string, d: s
 /* Códigos de verificación lejos de la palabra, antes de ella o partidos («482 913», «482913 es mi código»). Seis u ocho cifras se tapan hasta a 120 letras
    de la palabra; cuatro, cinco o siete, solo si la frase las une. Código postal, de área, de descuento, de recoger… no son de verificación. */
 const CODIGO = /(?<![\p{L}\d])(?:c[oó]digos?|codes?|pin|otp|token|verificaci[oó]n|verification|2fa|passcode)(?![\p{L}\d])/giu;
-const NO_ANTES = /(?:zip|postal|area|country|promo|promotion|discount|coupon|gift|referral|dress|product|item|order|pickup|delivery|error|qr|bar|building|part|colou?r|paint)\s{1,3}$/i;
-const NO_DESPUES = /^\s{1,3}(?:(?:de|del|para)\s{1,3})?(?:(?:el|la|mi|su|tu)\s{1,3})?(?:postal|[aá]rea|descuento|promo\p{L}*|cup[oó]n|producto|barras?|qr|vestimenta|recogida|recoger|entrega|pedido|reserva|boleto|pa[ií]s|error|regalo|referido|invitaci[oó]n|colou?r|pintura|art[ií]culo|pieza|parte)(?![\p{L}])/iu;
+const NO_ANTES = /(?:zip|postal|area|country|promo|promotion|discount|coupon|gift|referral|dress|product|item|order|pickup|delivery|error|qr|bar|building|part|colou?r|paint|gate|door|garage)\s{1,3}$/i;
+const NO_DESPUES = /^\s{1,3}(?:(?:de|del|para)\s{1,3})?(?:(?:el|la|mi|su|tu)\s{1,3})?(?:postal|[aá]rea|descuento|promo\p{L}*|cup[oó]n|producto|barras?|qr|vestimenta|recogida|recoger|entrega|pedido|reserva|boleto|pa[ií]s|error|regalo|referido|invitaci[oó]n|colou?r|pintura|art[ií]culo|pieza|parte|puerta|port[oó]n|edificio|garaje|reja)(?![\p{L}])/iu;
 const CANDIDATO = /(?<![\p{L}\d$#/+]|\d[.,:\-]|\$\s)(?:G-)?(?:\d{3}[\s-]\d{3}|\d{4}[\s-]\d{4}|\d{2}[\s-]\d{2}[\s-]\d{2}|\d(?:[\s-]\d){3,7}|\d{4,8})(?![\p{L}\d%]|[.,:/]\d)/gu;
 const UNE = /(?:^|[^\p{L}])(?:es|is|era|was|fue|lleg[oó]|sent|sends?|mand\p{L}*|recib\p{L}*|got|get|dice|says|dieron|gave|puse|pongo|entered|n[uú]mero|number)(?![\p{L}])|[:=]\s*$/iu;
 const JUNTO = /(?:^|[^\p{L}])(?:es|is|era|was|fue)(?:\s+(?:el|la|the))?\W{0,3}$|[:=]\s*$/iu;
@@ -158,7 +165,7 @@ export function tapar(texto: string, o: { suelto?: boolean } = {}): { texto: str
   const base = String(texto ?? "").replace(/[\uFF10-\uFF19]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)).replace(/(?<=\d)[\u200B-\u200D\u2060\uFEFF\u00AD]+(?=\d)/g, "");
   let t = tarjetas(base);
   // Tarjetas: primero (13–19 dígitos con espacios o guiones y Luhn).
-  t = t.replace(/(?:\d[ -]?){12,18}\d/g, (m, i: number) => (DOS_FONOS.test(t.slice(i, i + 60)) ? m : luhn(m.replace(/\D/g, "")) ? TAPADO : m));
+  t = t.replace(/(?:\d[ -]?){12,18}\d/g, (m, i: number) => (DOS_FONOS.test(t.slice(i, i + 60)) || (/(?:^|[^\d+])\+$/.test(antes(t, i, 2)) && cifras(m).length <= 15) ? m : luhn(m.replace(/\D/g, "")) && !ANIOS(m.trim().split(/[ -]+/)) ? TAPADO : m));
   for (const [r, f] of FORMAS) t = t.replace(r, f);
   for (const [re, f] of REGLAS) t = t.replace(re, f as (m: string, ...g: string[]) => string);
   t = nueve(banco(codigos(t)));

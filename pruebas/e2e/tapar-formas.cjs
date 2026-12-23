@@ -33,6 +33,7 @@ const SI = [
   // Contraseñas y cuentas
   ['mi contraseña es Gato2025', 'Gato2025'], ['mi contraseña nueva es Gato2025', 'Gato2025'], ['my password for the app is Gato2025!', 'Gato2025'], ['Gato2025 es mi contraseña', 'Gato2025'], ['password: Gato2025', 'Gato2025'],
   ['routing 021000021', '021000021'], ['cuenta 000123456789', '123456789'], ['mi cuenta de banco es la 1234567890123', '1234567890123'], ['my checking account number is 1234 5678 9012', '9012'], ['021000021', '021000021'],
+  ['mi tarjeta es 4242 4242 4242 4243', '4242 4243'],
 ];
 for (const [t, fuera] of SI) { const r = tapar(t); ok(r.tapado && r.texto.includes(TAPADO) && !r.texto.includes(fuera), `tapa «${t.replace(/\s+/g, ' ')}» → «${r.texto.replace(/\s+/g, ' ')}»`); }
 
@@ -45,6 +46,8 @@ const NO = [
   'código postal 18201', 'mi zip code 18201', 'zip code: 18201', 'Hazleton PA 18201-1234', 'area code 570', 'código de descuento 2026', 'promo code 1234', 'código de recogida 4821', '¿dónde está el código de mi pedido 1368?',
   '123 N Wyoming St, Apt 4567', '10/12/2026 a las 7:30', '2026-12-23', 'el 23 de diciembre de 2026', 'abrimos de 9 a 5', 'nos vemos a las 1030', '¿piden seguro social? somos 4 adultos', 'no piden seguro social desde 2019', 'the code expired in 2025',
   'no me llega el código', 'Te mandamos un código de 6 dígitos que vence en 10 minutos', 'I did not get the code', 'llevo 3 días esperando el código', 'evento social 2026', 'Boleto TL-ABC-2345', 'Toyota Corolla 2018, 125000 millas',
+  'mis pedidos 1001 1002 1003 1004', 'Precios: 1200 1500 1800 2000', 'los paquetes son 3000 3500 4000 4500', 'años 2023 2024 2025 2026', '+52 1 55 1234 5678', 'ref 123456789', 'folio: 123456789', 'número de confirmación 123456789',
+  'el código de la puerta es 4821', 'the gate code is 4821', 'olvidé mi contraseña para entrar', 'la clave del wifi no sirve',
 ];
 for (const t of NO) { const r = tapar(t); ok(!r.tapado && r.texto === t, `no toca «${t}»${r.tapado ? ` (dio «${r.texto}»)` : ''}`); }
 

@@ -318,6 +318,8 @@ export async function selloCancelar(id: string): Promise<Res> {
   const a = await entrar(id, "set");
   if (!a) return SIN_ACCESO;
   await tx(async (c) => {
+    // Primero el caso y después la solicitud, en el mismo orden que decidirSello: así cancelar y decidir a la vez no se traban.
+    await c.query(`select 1 from queue_items where business_id = $1 and queue = 'sello' and status = 'open' order by id for update`, [a.negocio.id]);
     const v = (await c.query<{ id: string }>(`update verification_requests set status = 'canceled' where business_id = $1 and status in ('review', 'info') returning id::text`, [a.negocio.id])).rows;
     for (const x of v) await c.query(`update queue_items set status = 'decided', decision = 'canceled', reason = 'El dueño canceló la solicitud', decided_at = now() where queue = 'sello' and subject_id = $1 and status = 'open'`, [x.id]);
     await auditar(c, a, "panel.sello_cancelar", null, null);

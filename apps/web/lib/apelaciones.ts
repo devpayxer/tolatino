@@ -3,6 +3,7 @@ import { cfgSql } from "./config";
 import type { PoolClient } from "pg";
 import { avisar } from "./avisos";
 import { db, tx } from "./db";
+import { tapar } from "./compa/tapar";
 import { MOTIVO_TEXTO, type MotivoRechazo } from "./fotos-decision";
 import { APELABLE, MAX_APELACION, MIN_APELACION, type Apelable } from "./moderacion-comun";
 import { SANCIONES, type Sancion } from "./sanciones";
@@ -176,7 +177,7 @@ export async function avisoDe(userId: string, k: string, id: string): Promise<Av
 
 /* ── Apelar ── */
 export async function apelar(userId: string, k: string, id: string, texto: string): Promise<{ ok: true; numero: string } | { ok: false; msg: Bi }> {
-  const t = String(texto ?? "").replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").trim();
+  const t = tapar(String(texto ?? "").replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").trim()).texto;
   if (t.length < MIN_APELACION) return no(`Cuéntanos un poco más: al menos ${MIN_APELACION} letras.`, `Tell us a bit more: at least ${MIN_APELACION} characters.`);
   if (t.length > MAX_APELACION) return no(`Máximo ${MAX_APELACION} letras.`, `${MAX_APELACION} characters at most.`);
   const a = await avisoDe(userId, k, id);

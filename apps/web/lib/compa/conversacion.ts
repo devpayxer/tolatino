@@ -873,7 +873,7 @@ export async function registroCanalNegocio(negocio: string): Promise<{ id: strin
             left(m.text, 220) as a, exists (select 1 from compa_handoffs h where h.conversation_id = m.conversation_id and h."to" = 'owner' and h.at between m.at - interval '5 seconds' and m.at + interval '5 seconds') as paso,
             to_char(m.at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at
        from compa_messages m join compa_conversations c on c.id = m.conversation_id
-      where c.business_id = $1 and c.use = 'auto_reply' and c.channel in ('whatsapp', 'sms') and m.sender = 'compa' and m.at > now() - interval '30 days' order by m.at desc, m.id desc limit 8`, [String(negocio ?? "")])).rows;
+      where c.business_id = $1 and c.use = 'auto_reply' and c.channel in ('whatsapp', 'sms') and m.sender = 'compa' and m.text is not null and m.at > now() - interval '30 days' order by m.at desc, m.id desc limit 8`, [String(negocio ?? "")])).rows;
 }
 
 /* «Pruébalo como cliente» (Panel › El Compa): la misma respuesta con los ajustes de AHORA, sin escribir en Mensajes ni en el registro del

@@ -278,6 +278,9 @@ export async function decidirSello(id: string, accion: "aprobar" | "info" | "no"
     if (typeof q === "string") return q;
     if (q.queue !== "sello") return E2("Ese caso no es de esta cola.", "That case is not in this queue.");
     if (accion === "aprobar") {
+      // Sin candado: aquí el caso ya está bloqueado y selloRevisar toma primero el negocio (al revés se trabarían).
+      const neg = (await c.query<{ st: string }>(`select status as st from businesses where id = $1`, [q.business_id])).rows[0]?.st;
+      if (neg !== "active") return E2("Ese negocio no está activo: el sello se da a negocios activos.", "That business isn't active: the seal is given to active businesses.");
       const st = (await c.query<{ plan: string }>(`select plan from business_stats_cache where business_id = $1 for update`, [q.business_id])).rows[0];
       if (st?.plan !== "pro") return E2("Ese negocio ya no es Pro: el sello se da a negocios Pro.", "That business is no longer Pro: the seal is given to Pro businesses.");
     }
