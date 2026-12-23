@@ -46,6 +46,7 @@ export async function barridoCentral(): Promise<ResultadoBarrido> {
         // 23 dic (H-1b, P2) · El negocio que dejó de dar servicio: la renta que nadie recogió se cierra y cada cliente con algo vivo recibe un aviso, uno por negocio.
         ["rentasNoRecogidas", () => rentas.barrerNoRecogidas()],
         ["negociosIdos", async () => (await import("./negocio-se-fue")).barrerNegociosIdos()],
+        ["velorios", async () => (await import("./velorio")).barrerVelorios()],
         // Fiestas: «Libre este sábado» (filtro y tarjeta) cambia solo cuando cambia el día en la ciudad.
         ["fiestasDia", async () => (await import("./fiestas")).barrerDiaFiestas()],
         // Noche (4na): la tarjeta y los filtros cambian cuando cambia la noche (6 AM) o la fila deja de ser «ahora».

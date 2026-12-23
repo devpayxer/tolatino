@@ -170,6 +170,8 @@ export type ClaveConfig =
   | "alcohol_id_vigencia_min" | "alcohol_id_radio_m" | "alcohol_reposicion_cents" | "alcohol_vuelta_espera_min"
   // 9al-7 · el plazo de la cola «alc» y la pregunta F4 (comisión y cargo de servicio sobre el alcohol; fijas en 100 = igual que hoy, 0444)
   | "cola_sla_alc" | "alcohol_comision_pct" | "alcohol_servicio"
+  // Ig-7 · El aviso de velorio (1031): el plazo de su cola, lo que se guarda después de cerrarlo y los topes de «Quitar este aviso» (los lee la base).
+  | "cola_sla_velorio" | "velorio_permiso_meses" | "velorio_huella_dias" | "velorio_quitar_ip_h" | "velorio_quitar_aviso_h" | "velorio_quitar_total_h"
   // 9w-12k1 · el tope de «Confirmar» por link al día (0297; lo cuenta la base: link_confirmar_pasa)
   | "link_confirmar_dia";
 

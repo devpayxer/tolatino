@@ -295,6 +295,7 @@ export type SvcPanel = {
   dep: import("./deporte-comun").HerrDep | null; // «Membresías y contrato» o «Liga e inscripciones» (4ec)
   fe: import("./fe-comun").HerrFe | null; // «Horarios y ayuda» · «La ayuda de hoy» · «Precios y repatriación» (4ia)
   feEdu: import("./inscripciones-comun").HerrEdu | null; // los grupos del catecismo (4ia)
+  velorio?: import("./velorio-comun").VelPanel | null; // los avisos de velorio (Ig-7); null con su interruptor apagado
   inm: import("./inmuebles-comun").HerrInm | null; // «Propiedades y visitas» y sus variantes (4ib)
   autos: import("./autos-comun").HerrAutos | null; // «Inventario del lote» (4ic)
   eventos?: { id: string; t: Bi; dia: string; vivo: boolean }[]; // 6b · Noche especial → su evento
@@ -329,6 +330,7 @@ export async function serviciosPanel(negocio: string): Promise<SvcPanel> {
     ninos: x.cat === "NEG-NINOS" ? await (await import("./ninos")).herramientaNinos(negocio) : null,
     dep: x.cat === "NEG-DEPORTE" ? await (await import("./deporte")).herramientaDeporte(negocio) : null,
     fe, feEdu: x.cat === "NEG-FE" ? await (await import("./edu")).herramientaEdu(negocio) : null,
+    velorio: x.cat === "NEG-FE" ? await (await import("./velorio")).velorioPanel(negocio) : null,
     // Bienes Raíces (4ib): las propiedades viven en property_listings (no salen en Servicios) y «Tu herramienta».
     inm: x.cat === "NEG-INMUEBLE" ? await (await import("./inmuebles")).herramientaInm(negocio) : null,
     // Venta de Autos (4ic): los vehículos viven en vehicle_listings (no salen en Servicios) y «Inventario del lote».

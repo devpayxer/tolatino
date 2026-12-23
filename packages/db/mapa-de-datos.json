@@ -19,6 +19,10 @@
     "envios": { "es": "Registro cifrado de los mensajes de texto que se mandaron (reglas de los SMS): el teléfono y el texto se vacían a los 90 días (retener_sms_dias).", "en": "Encrypted record of the text messages that were sent (SMS rules): the phone and the text are cleared after 90 days (retener_sms_dias)." }
   },
   "sinPersona": {
+    "wake_notices": { "es": "El aviso de velorio de un negocio: el nombre de una persona fallecida, que no tiene cuenta. Al cerrar (30 días después de la última fecha) velorio_cerrar borra el nombre y la foto.", "en": "A business's funeral notice: the name of a deceased person, who has no account. When it closes (30 days after the last date) velorio_cerrar deletes the name and photo." },
+    "wake_services": { "es": "Las fechas y lugares de un aviso de velorio; en una casa, solo la zona. Se borran al cerrar.", "en": "The dates and places of a funeral notice; for a home, only the area. Deleted when it closes." },
+    "wake_consents_kept": { "es": "El familiar que autorizó un aviso ya cerrado, su parentesco y la fecha: no tiene cuenta. Solo lo ve el equipo y se borra al vencer velorio_permiso_meses.", "en": "The relative who authorized a closed notice, how they are related and the date: they have no account. Only the team sees it, and it is deleted when velorio_permiso_meses ends." },
+    "wake_removals": { "es": "Las peticiones de quitar un aviso, sin cuenta: el motivo de una lista y la huella de la red, que se borra al cerrar o al vencer velorio_huella_dias.", "en": "Requests to remove a notice, without an account: a reason from a list and the network fingerprint, deleted at closing or when velorio_huella_dias ends." },
     "com_host_news": { "es": "Las noticias públicas que lee un anfitrión de la Comunidad: título, resumen y enlace de su fuente; sin ninguna persona.", "en": "Public news a Community host reads: title, summary and link from its source; no person." },
     "com_thread_recs": { "es": "Cuántos votos y recomendaciones tiene un negocio en un hilo: un derivado que se rehace, sin quién.", "en": "How many votes and recommendations a business has in a thread: a derived count that is rebuilt, without who." },
     "delivery_codes": { "es": "Los códigos de recogida y entrega de un pedido y sus intentos: números al azar que solo sirven para ese pedido.", "en": "An order's pickup and delivery codes and their attempts: random numbers that only work for that order." },
@@ -441,7 +445,9 @@
     "store_secret_checks": { "equipo": ["by"] },
     "delivery_leg_contacts": { "reglas": [ { "col": "actor_id", "accion": "guardar", "porque": "auditoria", "fusion": "no" } ] },
     "delivery_geo_fallos": { "reglas": [ { "col": "actor_id", "accion": "guardar", "porque": "auditoria", "fusion": "no" } ] },
-    "delivery_location_signals": { "reglas": [ { "col": "rider_user_id", "accion": "guardar", "porque": "auditoria", "fusion": "no" } ] }
+    "delivery_location_signals": { "reglas": [ { "col": "rider_user_id", "accion": "guardar", "porque": "auditoria", "fusion": "no" } ] },
+    "wake_saves": { "reglas": [ { "col": "user_id", "accion": "borrar", "exporta": "avisos_de_velorio_guardados", "fusion": "mover" } ] },
+    "wake_consents": { "reglas": [ { "col": "noted_by", "accion": "guardar", "porque": "negocio", "fusion": "no" } ] }
   },
   "internas": {
     "$fuente": "22 nov · Columnas que NO salen en «Descargar mis datos» aunque la fila sea de la persona: lo que dice de OTRA persona o de cómo está armado por dentro el servicio. tabla.columna → ve (por qué no sale). La lee apps/web/lib/datos/mapa.ts (columnaInterna) y limpiar() de lib/datos/exportar.ts las quita de cada archivo (JSON y CSV); guardián notaInternaFueraDelArchivo; la prueba contra la base, nota9u2. Aquí no entran las notas (van en «notas») ni lo que nunca sale por su nombre (NUNCA_SE_EXPORTA).",
@@ -556,6 +562,7 @@
     "job_saves": {"sale": ["job_id", "user_id", "created_at"], "no": {}},
     "post_saves": {"sale": ["post_id", "user_id", "created_at"], "no": {}},
     "item_saves": {"sale": ["id", "user_id", "item_id", "city_id", "created_at", "removed_at"], "no": {}},
+    "wake_saves": {"sale": ["notice_id", "user_id", "notified", "created_at"], "no": {}},
     "com_saves": {"sale": ["post_id", "user_id", "created_at"], "no": {}},
     "onboarding_drafts": {"sale": ["user_id", "step", "answers", "imported_from", "promo_code", "started_at", "completed_at", "business_id"], "no": {}},
     "onboarding_drafts_done": {"sale": ["id", "user_id", "step", "answers", "imported_from", "promo_code", "started_at", "completed_at", "business_id", "archived_at"], "no": {}},

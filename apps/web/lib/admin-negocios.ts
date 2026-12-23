@@ -252,6 +252,8 @@ export async function negocio360(s: Staff, id: string) {
         bandas: h.bandas.map((b) => `${b.label.es}: ${b.libres}`).join(" · ") }; })() : null,
     // Deporte (4ec): «Membresías y contrato» o «Liga e inscripciones» en solo lectura (summary L308).
     // Iglesias (4ia): «Horarios y ayuda», «La ayuda de hoy» o «Precios y repatriación» en solo lectura (summary L315–317).
+    // Ig-7 · Sus avisos de velorio: cuántos y en qué estado, sin nombres.
+    velorios: b.cat_id === "NEG-FE" ? await (await import("./velorio")).velorios360(id) : [],
     herramientaFe: b.cat_id === "NEG-FE" ? await (async () => { const h = hFe; if (!h) return null;
       const C = CFe;
       return { titulo: h.kind === "tienda" ? "Por contacto" : C.tituloFe(h, true), resumen: C.resumenFe(h, true), kind: h.kind, forzado: h.forzado,

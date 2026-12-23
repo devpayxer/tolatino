@@ -17,6 +17,12 @@
     "compa_mensaje": "(select acceso_ve_todo()) or el mensaje es de una conversación con El Compa de la persona que declara (compa_conversations.user_id), comparación cerrada; al escribir, además, la persona a su nombre (sender 'user' con su id) o la voz de El Compa o del sistema sin persona"
   },
   "activas": {
+    "wake_notices": { "clase": "documentos", "politica": "negocio", "migracion": "1029", "motivo": "el aviso de velorio (nombre de una persona fallecida, a veces un menor, y su foto): el negocio que lo publica, el equipo y el sistema; el público lee solo por velorio_publico, que no devuelve nada si está escondido o cerrado (Ig-7)" },
+    "wake_services": { "clase": "documentos", "politica": "negocio", "migracion": "1029", "motivo": "las fechas y lugares de un aviso de velorio; en una casa, solo la zona (Ig-7)" },
+    "wake_consents": { "clase": "documentos", "politica": "negocio", "migracion": "1029", "motivo": "el permiso de la familia mientras el aviso vive: familiar, parentesco, fecha y quién lo anotó; nunca sale al público (Ig-7)" },
+    "wake_consents_kept": { "clase": "documentos", "politica": "sistema", "migracion": "1029", "motivo": "lo que queda del permiso al cerrar el aviso, hasta que vence su plazo de Configuración: solo el equipo y el sistema; el negocio ya no (Ig-7)" },
+    "wake_removals": { "clase": "documentos", "politica": "sistema", "migracion": "1029", "motivo": "las peticiones de «Quitar este aviso» con la huella de la red (nunca la dirección): solo el equipo y el sistema; escribe velorio_quitar (Ig-7)" },
+    "wake_saves": { "clase": "documentos", "politica": "persona", "migracion": "1029", "motivo": "quién guardó un aviso de velorio: solo esa persona, el equipo y el sistema (Ig-7)" },
     "driver_documents": { "clase": "documentos", "politica": "persona", "migracion": "0391", "motivo": "licencia, seguro y registro del repartidor (la foto en privado/docs/, la fecha de vencimiento, el rechazo)" },
     "driver_background_checks": { "clase": "antecedentes", "politica": "persona", "migracion": "0391", "motivo": "la verificación de antecedentes (FCRA): resultado, decisión, aviso adverso" },
     "driver_background_consents": { "clase": "antecedentes", "politica": "persona", "migracion": "0391", "motivo": "el consentimiento firmado para la verificación" },

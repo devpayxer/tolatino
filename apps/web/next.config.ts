@@ -28,6 +28,11 @@ const nextConfig: NextConfig = {
     { source: "/puerta/sw.js", headers: [{ key: "Service-Worker-Allowed", value: "/puerta" }, { key: "Cache-Control", value: "no-cache" }] },
     // 23 nov · Las fotos de las páginas de categoría (public/paginas): el nombre lleva la huella del contenido, así que nunca cambian bajo la misma dirección.
     { source: "/paginas/:archivo", headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] },
+    // Ig-7 · Un aviso de velorio está fuera de buscadores de fábrica, también por cabecera. ?buscar=1 (el que la familia autorizó): la cabecera no va y decide la página
+    // (generateMetadata mira la autorización en la base; sin ella, noindex igual). Nunca se guarda en una caché.
+    { source: "/aviso/:ruta*", missing: [{ type: "query" as const, key: "buscar", value: "1" }], headers: [{ key: "X-Robots-Tag", value: "noindex, noarchive, noimageindex" }] },
+    { source: "/api/aviso/:ruta*", headers: [{ key: "X-Robots-Tag", value: "noindex, noimageindex" }] },
+    { source: "/aviso/:ruta*", headers: [{ key: "Cache-Control", value: "private, no-store" }] },
     { source: "/sw-boletos.js", headers: [{ key: "Cache-Control", value: "no-cache" }] },
     // 8c · El service worker de los avisos (alcance «/»): siempre el último.
     { source: "/sw-push.js", headers: [{ key: "Cache-Control", value: "no-cache" }] },

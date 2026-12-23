@@ -13,6 +13,7 @@ import {
 } from "@/lib/fe-comun";
 import { fechaCorta } from "@/lib/inscripciones-comun";
 import { feGuardar } from "./acciones-fe";
+import { velorioBloques, velorioDetalle } from "./Velorios";
 import { usd as usdC } from "@/lib/dinero-comun";
 import type { Ctx, Sec } from "./Panel";
 
@@ -91,6 +92,7 @@ export function herramientaFeBloques(c: Ctx): Sec {
     if (h.paises.length) out.push({ type: "rows", cols: cols2, items: h.paises.map((x) => ({ key: x.p, icon: "globe", t: es ? PAISES_REP[x.p]!.es : PAISES_REP[x.p]!.en, s: diasRep(x, es), compact: true,
       acts: [{ l: E2("Quitar", "Remove"), v: "soft", off: c.pending, onClick: () => save({ quitarPais: x.p }, E2("Quitado · ya no sale en tu página.", "Removed · no longer on your page.")) }] })) });
     else out.push({ type: "note", tone: h.repatria ? "warn" : "info", icon: "globe", t: h.repatria ? E2("Ofreces repatriación y no has dicho a qué países: tu página dice «Pregunta a qué países».", "You offer repatriation but have not said where: your page says “Ask to which countries”.") : E2("¿Envías restos a otro país? Agrega cada uno con los días que tarda.", "Do you send remains abroad? Add each country with the days it takes.") });
+    out.push(...velorioBloques(c)); // Ig-7
     reglas(REGLAS_FUN);
     return { blocks: out, ed: null };
   }
@@ -125,6 +127,7 @@ export function herramientaFeBloques(c: Ctx): Sec {
   if (mi) out.push({ type: "rows", items: [{ icon: "calendar", t: E2("Catecismo · inscripciones abiertas", "Catechism · registration open"),
     s: !h.hayCurso ? E2("Agrega el catecismo en Servicios (curso con grupos) para que salga.", "Add catechism in Services (course with groups) so it shows.") : h.catequesis ? E2("Las familias se inscriben en la app.", "Families register in the app.") : E2("Cerradas: no sale para inscribirse.", "Closed: not open for registration."),
     tgOn: h.catequesis, onTg: () => save({ catequesis: !h.catequesis }) }] });
+  out.push(...velorioBloques(c)); // Ig-7
   reglas(REGLAS_FE);
   return { blocks: out, ed: null };
 }
@@ -206,6 +209,7 @@ function finDeHorarios(c: Ctx, h: HerrFe): Sec {
 
 /* Detalle «Otro horario» (fe:hor:new): día, hora, nombre, idioma y qué es. */
 export function feDetalle(c: Ctx, id: string): Sec {
+  if (id.startsWith("fe:vel:")) return velorioDetalle(c, id); // Ig-7
   const { E2, es } = c, h = c.svc?.fe;
   if (h && conHorarios(h.kind)) { if (id === "fe:fecha:new") return fechaNueva(c, h); if (id === "fe:video") return videoFe(c, h); if (id === "fe:fin") return finDeHorarios(c, h); }
   if (h?.kind === "fun" && id === "fe:pais:new") return paisNuevo(c, h);

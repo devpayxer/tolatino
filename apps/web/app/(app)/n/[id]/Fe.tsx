@@ -95,13 +95,15 @@ export type FeV = NonNullable<ReturnType<typeof useFe>>;
 /* Ig-4 · FECHAS ESPECIALES, cuándo es la ayuda, «Horarios actualizados el…» y el botón a la transmisión. */
 function FeHorarios({ v }: { v: FeV }) {
   const { E2 } = v;
-  if (!v.especiales.length && !v.dias.length && !v.alDia && !v.transmision && !v.paises.length) return null;
+  if (!v.especiales.length && !v.dias.length && !v.alDia && !v.transmision && !v.paises.length && !v.fp.velorios) return null;
   return (
     <div data-screen-label="Iglesia · horarios al día" className="flex flex-col gap-2.5">
       {v.especiales.length > 0 && <Caja k={E2("FECHAS ESPECIALES", "SPECIAL DATES")}>{v.especiales.map((x) => <Renglon key={x.id} t={x.t} />)}</Caja>}
       {v.paises.length > 0 && <Caja k={E2("REPATRIACIÓN · DÍAS QUE TARDA", "REPATRIATION · DAYS IT TAKES")}>{v.paises.map((x) => <Renglon key={x.id} t={x.t} />)}</Caja>}
       {v.dias.length > 0 && <Caja k={E2("CUÁNDO ES LA AYUDA", "WHEN HELP IS GIVEN")}>{v.dias.map((t) => <Renglon key={t} t={t} />)}</Caja>}
       {v.transmision && <Button variant="secondary" icon="globe" block onClick={() => window.open(v.transmision!, "_blank", "noopener,noreferrer")}>{E2("Ver la transmisión", "Watch the livestream")}</Button>}
+      {/* Ig-7 · Solo el enlace: ningún nombre queda en el HTML de la ficha. */}
+      {v.fp.velorios && <Button variant="secondary" icon="calendar" block onClick={() => window.location.assign(`/aviso/negocio/${v.fp.negocio.id}`)}>{E2("Avisos de velorio", "Funeral notices")}</Button>}
       {v.alDia && <div className="text-pretty text-[12.5px] font-medium leading-[1.5] text-ink/60">{v.alDia}</div>}
     </div>
   );
