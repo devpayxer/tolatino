@@ -95,7 +95,7 @@ en la caja) o *Envío a tu casa* (llega en los días que dice la tienda, con el 
 - **Mi envío dice que no se entregó. ¿Qué me cobran?** Nada: vuelve todo, con el envío. Si algo no cuadra, pide ayuda desde tu apartado hasta 7 días después.
 - **¿Por qué no puedo apartarlo?** Porque la tienda lo marcó «Agotado», o porque sale en «Se compra en la tienda»: lo de 21+ y lo que la tienda no aparta en la app.
 - **¿Puedo cambiarlo después?** Lo decide cada tienda. Sus días salen en la página y en la hoja del producto; guarda el recibo.
-- **¿Puedo apartar varias cosas?** Sí, hasta 10 artículos distintos y 3 de cada uno.
+- **¿Puedo apartar varias cosas?** Sí, hasta 10 artículos distintos y 3 de cada uno. El 11 no entra: la app te lo dice y lo demás se queda.
 
 ## English
 
@@ -189,4 +189,4 @@ for auto shops and home businesses, To'Latino sets them in its Configuration, an
 - **My shipment says it was not delivered. What am I charged?** Nothing: everything comes back, shipping included. If something is off, ask for help from your hold up to 7 days later.
 - **Why can't I hold it?** Because the store marked it "Sold out", or because it is under "Bought in store": 21+ items and what the store does not hold in the app.
 - **Can I exchange it later?** Each store decides. Its days show on the page and on the product's sheet; keep the receipt.
-- **Can I hold several things?** Yes, up to 10 different items and 3 of each.
+- **Can I hold several things?** Yes, up to 10 different items and 3 of each. The 11th does not go in: the app tells you and the rest stays.

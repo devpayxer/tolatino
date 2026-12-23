@@ -27,6 +27,7 @@ export type Carrito = { item: string; qty: number; v?: string; c?: Record<string
 export const llaveLinea = (l: { item: string; v?: string; c?: Record<string, string> }) => `${l.item}:${l.v ?? ""}${l.c && Object.keys(l.c).length ? `:${JSON.stringify(l.c)}` : ""}`;
 /* Un encargo de Tiendas lleva hasta 20 por línea (el servidor decide: lib/apartados-encargo.ts MAX_QTY_ENCARGO). */
 const MAX_ENCARGO = 20;
+const MAX_LINEAS_CARRITO = 10;
 export const claveCarrito = (negocio: string) => `tl-apartado-${negocio}`;
 export function leerCarrito(negocio: string): Carrito { try { const x = JSON.parse(localStorage.getItem(claveCarrito(negocio)) ?? "[]"); return Array.isArray(x) ? x.filter((l) => typeof l?.item === "string" && Number.isInteger(l?.qty) && (l.v === undefined || typeof l.v === "string")).slice(0, 10) : []; } catch { return []; } }
 export function guardarCarrito(negocio: string, c: Carrito) { try { if (c.length) localStorage.setItem(claveCarrito(negocio), JSON.stringify(c)); else localStorage.removeItem(claveCarrito(negocio)); } catch { /* sin almacenamiento: el carrito vive en la pantalla */ } }
@@ -55,7 +56,10 @@ export function TiendaTab({ L, V, negocio, es, mia, auto, tienda = false, horas,
   const nC = carro.reduce((s, l) => s + l.qty, 0), totC = carro.reduce((s, l) => s + (V.find((x) => x.id === l.item)?.precio ?? 0) * l.qty, 0);
   // Lo que va en plan se aparta solo (con su acuerdo): al agregarlo se quita lo demás, y al revés.
   const esPlan = (id: string) => V.find((x) => x.id === id)?.k === "plan";
-  const agregar = (a: ArticuloVenta, q: number, v?: string, cp?: Record<string, string>) => { const n = { item: a.id, qty: q, ...(v ? { v } : {}), ...(cp && Object.keys(cp).length ? { c: cp } : {}) }; const c = [...carro.filter((l) => llaveLinea(l) !== llaveLinea(n) && esPlan(l.item) === (a.k === "plan") && a.k !== "plan"), n].slice(-10); setCarro(c); guardarCarrito(negocio, c); setHoja(null); };
+  const agregar = (a: ArticuloVenta, q: number, v?: string, cp?: Record<string, string>) => { const n = { item: a.id, qty: q, ...(v ? { v } : {}), ...(cp && Object.keys(cp).length ? { c: cp } : {}) }; const c = [...carro.filter((l) => llaveLinea(l) !== llaveLinea(n) && esPlan(l.item) === (a.k === "plan") && a.k !== "plan"), n];
+    // TIE-0 · Un apartado lleva hasta 10 artículos distintos (MAX_LINEAS, lib/apartados.ts): el 11 no entra y se dice; antes borraba el primero callado.
+    if (c.length > MAX_LINEAS_CARRITO) { setAvisoG(E2("Un apartado lleva hasta 10 artículos distintos. Quita uno o manda este primero.", "A hold takes up to 10 different items. Remove one or send this one first.")); setTimeout(() => setAvisoG(null), 3600); return; }
+    setCarro(c); guardarCarrito(negocio, c); setHoja(null); };
   const H = `${horas}`, enCarro = (a: ArticuloVenta) => carro.filter((l) => l.item === a.id).reduce((s, l) => s + l.qty, 0);
   const ab = mia.abiertos[0];
   const abrir = (x: ArticuloVenta) => { const l = carro.find((z) => z.item === x.id);
@@ -181,6 +185,7 @@ export function TiendaTab({ L, V, negocio, es, mia, auto, tienda = false, horas,
           <Button icon="bag" onClick={() => router.push(`/n/${negocio}/apartar`)}>{hayEnc ? E2("Ver encargo", "View order") : E2("Ver apartado", "View hold")}</Button>
         </div>
       )}
+      {avisoG && !hoja && <div role="status" className="fixed inset-x-4 top-[58px] z-[70] rounded-[13px] bg-ink px-3.5 py-[11px] text-[12.5px] font-bold text-white lg:left-auto lg:right-[30px] lg:top-[90px]">{avisoG}</div>}
       {hoja && (() => {
         const tl = ti != null ? hoja.tallas[ti] ?? null : null, tq = hoja.tallas.length ? (tl?.quedan ?? 3) : hoja.quedan;
         // P-2 · Por encargo: la cantidad va del mínimo a 20 y no mira lo que queda hoy; lo que pide el producto se llena aquí.

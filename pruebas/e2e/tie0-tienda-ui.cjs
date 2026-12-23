@@ -44,11 +44,18 @@ const espera = async (l) => { for (let i = 0; i < 48; i++) { const x = await vis
       await foto('agotado', false);
     }
     const en = await (await b.newContext({ viewport: { width: 390, height: 844 } })).newPage(); await en.context().addCookies([{ name: 'tl_lang', value: 'en', url: B }]);
-    await en.goto(`${B}/n/${N}?tab=shop`); await espera(en.locator('[data-screen-label="Ficha · tienda"]')); const te = await en.locator('[data-screen-label="Ficha · tienda"]').innerText();
+    await en.goto(`${B}/n/${N}?tab=shop`); ok(!!(await espera(en.locator('[data-screen-label="Ficha · tienda"]'))), 'la tienda abre en inglés'); const te = await en.locator('[data-screen-label="Ficha · tienda"]').innerText();
     ok(/Bought in store/.test(te) && /21\+ · IN STORE ONLY/.test(te) && /Exchanges with receipt: up to 30 days\./.test(te) && /SOLD OUT/.test(te), 'en inglés, lo mismo');
+    // El artículo 11 no entra y se dice: antes borraba el primero callado. (El vestido en plan no cuenta: diez ya apartados y el bolso por agregar.)
+    const DIEZ = Array.from({ length: 10 }, (_, i) => item(`Pulsera ${i + 1}`, `Bracelet ${i + 1}`, 1000, { sort: 10 + i }));
+    const q = await (await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 })).newPage(); await q.goto(`${B}/n/${N}?tab=shop`);
+    await q.evaluate(([k, v]) => localStorage.setItem(k, v), [`tl-apartado-${N}`, JSON.stringify(DIEZ.map((x) => ({ item: x, qty: 1 })))]);
+    await q.goto(`${B}/n/${N}?tab=shop&producto=${BOLSO}`); const HQ = q.locator('[data-screen-label="Tienda · artículo"]'); ok(!!(await espera(HQ)), 'la hoja del bolso abre'); await (await espera(HQ.getByRole('button', { name: 'Apartar', exact: true }))).click();
+    ok(!!(await espera(HQ.getByText(/hasta 10 artículos distintos/))), 'el artículo 11 se avisa en la hoja'); await q.screenshot({ path: `${OUT}tie0-lleno-m.png` });
+    ok(JSON.stringify(await q.evaluate((k) => JSON.parse(localStorage.getItem(k)).map((x) => x.item), `tl-apartado-${N}`)) === JSON.stringify(DIEZ), 'el artículo 11 no entra, se dice y los diez siguen');
     // Una licorera: nada se aparta y los días de cambio están en 0 (lo que queda al guardar cualquier otro ajuste).
     sql(`update retail_settings set returns_days = 0 where business_id = '${N}'; update items set status = 'hidden' where business_id = '${N}' and not in_store_only`);
-    const l = await (await b.newContext({ viewport: { width: 390, height: 844 } })).newPage(); await l.goto(`${B}/n/${N}?tab=shop`); const FL = l.locator('[data-screen-label="Ficha · tienda"]'); await espera(FL); const tl = await FL.innerText();
+    const l = await (await b.newContext({ viewport: { width: 390, height: 844 } })).newPage(); await l.goto(`${B}/n/${N}?tab=shop`); const FL = l.locator('[data-screen-label="Ficha · tienda"]'); ok(!!(await espera(FL)), 'la licorera abre'); const tl = await FL.innerText();
     ok(/Vino de la casa/.test(tl) && !/Te lo guardan|Pagas en la caja|Puedes pagar/.test(tl), 'si nada se aparta, la nota no promete apartar');
     ok(/Pregunta en la tienda si acepta cambios\./.test(tl) && !/no acepta/.test(tl), 'con 0 días manda a preguntar: no dice «no acepta» en nombre de la tienda');
     ok(!err.length, 'sin errores en la consola' + (err.length ? ': ' + err.slice(0, 3).join(' | ') : ''));

@@ -22,14 +22,14 @@ const APT = cargarApp('apps/web/lib/apartados.ts', S), VIT = cargarApp('apps/web
     await db.query(`insert into delivery_settings (business_id, pay_card) values ($1, true) on conflict (business_id) do update set pay_card = true`, [B]);
     await db.query(`insert into stripe_accounts (business_id, stripe_account_id, status, charges_enabled, payouts_enabled, simulated) values ($1, $2, 'enabled', true, true, true)`, [B, `acct_sim_${B}`]);
     const U = (await q1(`insert into users (phone, first_name, last_name, home_city_id) values ($1, 'Clienta', 'Tie0', 'hzl') returning id::text`, [await require('../lib/telefono-libre.cjs').telNuevo(q1)])).id;
-    const item = async (es, o = {}) => (await q1(`insert into items (business_id, module, name, descr, price_cents, tax_pct, sell, status, stock_mode, stock_left, shop_kind, age_min, in_store_only, photos)
-      values ($1, 'shop', $2::jsonb, '{"es":"","en":""}', 2000, 6, $3, 'live', 'qty', 5, $4, $5, $6, $7) returning id::text`, [B, JSON.stringify({ es, en: es }), o.sell ?? true, o.k ?? null, o.edad ?? 0, o.tienda ?? false, o.fotos ?? []])).id;
+    const item = async (es, o = {}) => (await q1(`insert into items (business_id, module, name, descr, price_cents, tax_pct, sell, status, stock_mode, stock_left, stock_par, shop_kind, age_min, in_store_only, photos)
+      values ($1, 'shop', $2::jsonb, '{"es":"","en":""}', 2000, 6, $3, 'live', 'qty', 5, 5, $4, $5, $6, $7) returning id::text`, [B, JSON.stringify({ es, en: es }), o.sell ?? true, o.k ?? null, o.edad ?? 0, o.tienda ?? false, o.fotos ?? []])).id;
     const NORMAL = await item('Bolso', { fotos: ['/a.jpg', '/b.jpg', '/c.jpg'] }), CARTERA = await item('Cartera'), BLUSA = await item('Blusa'), PLACA = await item('Placa'),
       LICOR = await item('Vino', { edad: 21, tienda: true }), JEANS = await item('Jeans', { tienda: true }), CATALOGO = await item('Sofá', { sell: false }), PLAN = await item('Vestido de quince', { k: 'plan' });
     const TALLA = (await q1(`insert into item_variants (business_id, item_id, label, stock_left) values ($1, $2::bigint, 'M', 4) returning id::text`, [B, BLUSA])).id;
     await db.query(`insert into item_encargo (item_id, business_id, city_id, enabled, lead_days, pack, min_packs, campos) values ($1::bigint, $2, 'hzl', true, 2, 1, 1, '[]')`, [PLACA, B]);
     const agotar = (id, hasta = 'manual', cuando = 'now()') => db.query(`update items set sold_out = true, sold_out_until = $2, sold_out_at = ${cuando} where id = $1::bigint`, [id, hasta]);
-    const volver = (id) => db.query(`update items set sold_out = false, sold_out_at = null where id = $1::bigint`, [id]);
+    const volver = (id) => db.query(`update items set sold_out = false, sold_out_at = null, stock_left = greatest(stock_left, stock_par), stock_day = null where id = $1::bigint`, [id]);
     const lista = async () => APT.tiendaVenta(B, U), de = async (id) => (await lista()).find((x) => x.id === id);
     const O = await APT.opcionesApartar(B, U), DIA = O.dias.find((d) => d.k !== 'hoy' && d.horas.length);
     const aparta = (lineas) => APT.apartar(U, { negocio: B, lineas, dia: DIA.f, hora: DIA.horas[0], clave: crypto.randomUUID() }, 'pruebas');
