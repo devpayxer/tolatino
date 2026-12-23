@@ -196,16 +196,19 @@ export async function listaCasos(s: Staff, f: { cola?: Cola | null; mios?: boole
 }
 /* El traspaso detrás de un cambio de dueño (null si lo pidió el equipo): las dos confirmaciones, desde cuándo se puede aplicar (72 h desde el aviso al dueño), el día en que la
    cuenta del dueño se borra y la cuenta de cobro que queda con el negocio. A nombre de quién está lo dice Stripe: aquí, sus 4 últimos y su estado. */
-export type TraspasoCaso = { id: string; pidio: "dueno"; de: string; a: string | null; pedido: string; acepto: string | null; avisado: string | null; desde: string | null; ya: boolean; seBorra: string | null; estado: string;
+export type TraspasoCaso = { id: string; pidio: "dueno"; de: string; a: string | null; pedido: string; acepto: string | null; avisado: string | null; sinAviso: boolean; desde: string | null; ya: boolean; seBorra: string | null; estado: string;
+  /* La cuenta de quien lo da y la de quien lo recibe, hoy: active · muted · suspended · banned · deleted_pending… Con la de quien lo da suspendida o baneada no se aplica. */
+  cuentaDe: string; cuentaA: string | null;
   cobro: { cuenta: string; banco: string | null; estado: string; simulada: boolean } | null };
 async function traspasoDelCambio(staff: string, cambio: string): Promise<TraspasoCaso | null> {
-  const iso = (x: string) => `to_char(${x} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`;
+  const iso = (x: string) => `to_char((${x}) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`;
   const { HORAS_AVISO } = await import("./negocio-cambios");
   return (await qAcceso<TraspasoCaso>({ equipo: staff },
     // nosemgrep: tolatino-sql-con-texto-interpolado — iso() solo recibe nombres de columna fijos de aquí
     `select t.id::text, 'dueno' as pidio, coalesce(nullif(trim(coalesce(d.first_name, '') || ' ' || coalesce(d.last_name, '')), ''), 'Dueño') as de,
             nullif(trim(coalesce(n.first_name, '') || ' ' || coalesce(n.last_name, '')), '') as a, t.status as estado,
-            ${iso("t.created_at")} as pedido, ${iso("t.accepted_at")} as acepto, ${iso("t.owner_notified_at")} as avisado, ${iso("t.owner_notified_at + make_interval(hours => $2::int)")} as desde,
+            ${iso("t.created_at")} as pedido, ${iso("t.accepted_at")} as acepto, ${iso("t.owner_notified_at")} as avisado, t.owner_notified_at is null as "sinAviso",
+            cuenta_estado(d.status, d.status_until) as "cuentaDe", cuenta_estado(n.status, n.status_until) as "cuentaA", ${iso("t.owner_notified_at + make_interval(hours => $2::int)")} as desde,
             coalesce(t.owner_notified_at + make_interval(hours => $2::int) <= now(), false) as ya, ${iso("d.delete_at")} as "seBorra",
             case when k.business_id is not null then jsonb_build_object('cuenta', k.stripe_account_id, 'banco', k.bank_last4, 'estado', k.status, 'simulada', k.simulated) end as cobro
        from negocio_traspasos t join users d on d.id = t.from_user left join users n on n.id = t.to_user left join stripe_accounts k on k.business_id = t.business_id

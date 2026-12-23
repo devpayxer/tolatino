@@ -1,11 +1,13 @@
 import "server-only";
+import type { Staff } from "./admin";
+import { hoyEn } from "./fecha-local";
 import type { PoolClient } from "pg";
 import { randomBytes } from "node:crypto";
 import { db } from "./db";
 import { qAcceso, txAcceso } from "./acceso-db";
 import { cifrar, huella } from "./cifrado";
 import { consumirCodigo, ErrorCuenta, normalizarTelefono, pedirCodigo } from "./cuenta";
-import { cerrarTraspaso, genteDe, HORAS_AVISO, type Gente } from "./negocio-cambios";
+import { cerrarTraspaso, conTraspasos, daActiva, genteDe, HORAS_AVISO, tomarTraspasos, type Gente } from "./negocio-cambios";
 import { esSuPersona } from "./su-persona";
 
 /* 23 dic (decisión DE, plan cta2 parte B; 1121) · El traspaso de un negocio. Lo pide su dueño con un código por SMS, lo acepta quien lo recibe con el enlace de su SMS y lo
@@ -27,14 +29,14 @@ const NO_EXISTE = () => no("Ese negocio no existe o no es tuyo.", "That business
 const NO_SIRVE = () => no("Ese enlace no sirve con esta cuenta: venció, ya se usó o es para otro teléfono. Entra con el teléfono que recibió el SMS o pide uno nuevo.", "That link does not work with this account: it expired, was already used or is for another phone. Sign in with the phone that got the text or ask for a new one.");
 const MUCHOS = () => no("Muchos intentos. Espera una hora.", "Too many tries. Wait an hour.");
 const VENCIO = () => no("Ese traspaso venció. Pídele al dueño que lo mande otra vez.", "That handover expired. Ask the owner to send it again.");
-const ISO = (x: string) => `to_char(${x} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`;
+const ISO = (x: string) => `to_char((${x}) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`;
 
 export type Destino = { miembro: string } | { telefono: string };
 export type EstadoTr = "offered" | "accepted" | "applied" | "declined" | "canceled" | "expired" | "rejected";
 /* Lo que ve el dueño. `quien` solo cuando ya lo aceptaron; antes, los 4 últimos. `desde`: cuándo lo puede aplicar el equipo (72 h desde su aviso). */
 export type TraspasoDueno = { id: string; estado: EstadoTr; l4: string | null; quien: string | null; pedido: string; vence: string; acepto: string | null; desde: string | null; termino: string | null; puedeCancelar: boolean };
-/* Lo que ve quien recibe. `gente`: quién entra hoy al panel y a la puerta. `cobro`: el negocio tiene cuenta de cobro (la confirma al recibirlo). */
-export type TraspasoVista = { id: string; estado: "offered" | "accepted"; negocio: { id: string; nombre: string }; de: string; vence: string; gente: Gente[]; cobro: boolean; pro: boolean };
+/* Lo que ve quien recibe. Antes de aceptar: el dueño como nombre e inicial y solo cuántas personas entran al panel y a la puerta (`cuantos`); los nombres (`gente`, vacía antes), al aceptar. `cobro`: el negocio tiene cuenta de cobro (la confirma al recibirlo). */
+export type TraspasoVista = { id: string; estado: "offered" | "accepted"; negocio: { id: string; nombre: string }; de: string; vence: string; cuantos: { panel: number; puerta: number }; gente: Gente[]; cobro: boolean; pro: boolean };
 
 const auditar = (c: PoolClient, x: { quien: string; accion: string; negocio: string; ciudad: string; after: unknown }) =>
   c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, after) values ('user', $1, $2, 'business', $3, $4, $5::jsonb)`, [x.quien, x.accion, x.negocio, x.ciudad, JSON.stringify(x.after)]);
@@ -119,14 +121,17 @@ export async function pedirTraspaso(userId: string, negocio: string, destino: De
   const t = await delDueno(userId, r.b.id);
   return t ? { ok: true, t } : NO_EXISTE();
 }
-/* El aviso al dueño («si no fuiste tú, cancélalo»), una vez. Desde que consta corren las 72 h; si no salió, no consta y se repite cuando alguien mira o acepta el traspaso. */
+/* El aviso al dueño («si no fuiste tú, cancélalo»). Las 72 h corren desde uno que de verdad se encoló por SMS o al teléfono: el que solo quedó en la campana (STOP, sin app, falló) no
+   cuenta, la cola lo dice y se vuelve a intentar, una vez al día como mucho, cuando alguien mira o acepta el traspaso y en el barrido. */
 async function avisarAlDueno(id: string): Promise<void> {
   const t = (await qAcceso<{ de: string; l4: string | null; negocio: string; nombre: string }>(SISTEMA,
     `select t.from_user::text as de, t.to_phone_last4 as l4, t.business_id as negocio, b.name as nombre from negocio_traspasos t join businesses b on b.id = t.business_id
       where t.id = $1::bigint and t.owner_notified_at is null and t.status in ('offered', 'accepted')`, [id])).rows[0];
   if (!t) return;
-  const v = await (await import("./avisos")).avisar(t.de, "traspaso_pedido", { negocio: t.nombre, l4: t.l4 ?? "" }, { href: "/cuenta/ajustes", ref: ["business", t.negocio], unaVez: `traspaso_pedido:${id}` });
-  if (v === true) await qAcceso(SISTEMA, `update negocio_traspasos set owner_notified_at = now() where id = $1::bigint and owner_notified_at is null`, [id]);
+  const v = await (await import("./avisos")).avisar(t.de, "traspaso_pedido", { negocio: t.nombre, l4: t.l4 ?? "" }, { href: "/cuenta/ajustes", ref: ["business", t.negocio], unaVez: `traspaso_pedido:${id}:${hoyEn()}` });
+  if (v === true) await qAcceso(SISTEMA, `update negocio_traspasos t set owner_notified_at = now() where t.id = $1::bigint and t.owner_notified_at is null
+    and exists (select 1 from notifications n where n.user_id = t.from_user and n.tpl = 'traspaso_pedido' and n.ref_id = t.business_id and n.created_at >= t.created_at
+                   and (n.sms_status in ('pruebas', 'pendiente', 'enviado', 'respaldo') or n.push_status in ('pruebas', 'pendiente', 'enviado')))`, [id]);
 }
 
 async function delDueno(userId: string, negocio: string): Promise<TraspasoDueno | null> {
@@ -138,8 +143,22 @@ async function delDueno(userId: string, negocio: string): Promise<TraspasoDueno 
             t.status = 'accepted' or (t.status = 'offered' and t.expires_at > now()) as "puedeCancelar"
        from negocio_traspasos t left join users u on u.id = t.to_user where t.business_id = $1 and t.from_user = $2::uuid order by t.id desc limit 1`, [negocio, userId, HORAS_AVISO])).rows[0] ?? null;
 }
-/* Para la pantalla del dueño: el último traspaso de su negocio (null si nunca), por qué no puede pedir otro ahora y si la cuenta de cobro espera su confirmación. */
-export async function estadoTraspaso(userId: string, negocio: string): Promise<ResTr<{ negocio: { id: string; nombre: string }; t: TraspasoDueno | null; freno: Bi | null; confirmarCuenta: { banco: string | null } | null }>> {
+/* Quien dio el negocio lo ve terminado durante estos días: el nombre del negocio, a quién (nombre e inicial) y cuándo. Nada más: ya no es suyo. */
+const DIAS_TERMINADO = 30;
+export type TraspasoTerminado = { a: string; fecha: string };
+async function terminadoDe(userId: string, negocio: string): Promise<(TraspasoTerminado & { nombre: string }) | null> {
+  if (!UUID.test(String(userId)) || typeof negocio !== "string" || negocio.length > 80 || !NEGOCIO.test(negocio)) return null;
+  return (await qAcceso<TraspasoTerminado & { nombre: string }>(SISTEMA,
+    // nosemgrep: tolatino-sql-con-texto-interpolado — ISO() solo recibe nombres de columna fijos de aquí
+    `select /* pantalla */ b.name as nombre, ${ISO("t.ended_at")} as fecha,
+            coalesce(nullif(trim(coalesce(split_part(trim(u.first_name), ' ', 1), '') || coalesce(' ' || nullif(left(trim(u.last_name), 1), '') || '.', '')), ''), 'Vecino') as a
+       from negocio_traspasos t join businesses b on b.id = t.business_id left join users u on u.id = t.to_user
+      where t.business_id = $1 and t.from_user = $2::uuid and t.status = 'applied' and t.ended_at > now() - make_interval(days => $3::int) and b.owner_user_id is distinct from $2::uuid
+      order by t.id desc limit 1`, [negocio, userId, DIAS_TERMINADO])).rows[0] ?? null;
+}
+/* Para la pantalla del dueño: el último traspaso de su negocio (null si nunca), por qué no puede pedir otro ahora y si la cuenta de cobro espera su confirmación. Para quien ya
+   lo dio, solo `terminado` (lo demás en null). */
+export async function estadoTraspaso(userId: string, negocio: string): Promise<ResTr<{ negocio: { id: string; nombre: string }; t: TraspasoDueno | null; freno: Bi | null; confirmarCuenta: { banco: string | null } | null; terminado: TraspasoTerminado | null }>> {
   const r = await txAcceso(SISTEMA, async (c) => {
     const b = await suNegocio(c, userId, negocio);
     if (!b) return null;
@@ -147,23 +166,26 @@ export async function estadoTraspaso(userId: string, negocio: string): Promise<R
       `select a.bank_last4 as banco from payout_holds h join stripe_accounts a on a.business_id = h.business_id where h.business_id = $1 and h.cause = 'traspaso' and h.released_at is null`, [b.id])).rows[0] ?? null;
     return { b, f: (await freno(c, b, userId))?.mensaje ?? null, k };
   });
-  if (!r) return NO_EXISTE();
+  if (!r) {
+    const f = await terminadoDe(userId, negocio);
+    return f ? { ok: true, negocio: { id: negocio, nombre: f.nombre }, t: null, freno: null, confirmarCuenta: null, terminado: { a: f.a, fecha: f.fecha } } : NO_EXISTE();
+  }
   let t = await delDueno(userId, r.b.id);
   if (t?.puedeCancelar && !t.desde) { await avisarAlDueno(t.id).catch(() => undefined); t = await delDueno(userId, r.b.id); }
-  return { ok: true, negocio: { id: r.b.id, nombre: r.b.name }, t, freno: r.f, confirmarCuenta: r.k };
+  return { ok: true, negocio: { id: r.b.id, nombre: r.b.name }, t, freno: r.f, confirmarCuenta: r.k, terminado: null };
 }
 
 /* 3 · Cancelar, hasta que se aplique: cierra también su cambio y su caso. */
 export async function cancelarTraspaso(userId: string, negocio: string): Promise<ResTr> {
-  const r = await txAcceso(SISTEMA, async (c) => {
+  const r = await conTraspasos(() => txAcceso(SISTEMA, async (c) => {
     if (!(await suNegocio(c, userId, negocio, false))) return NO_EXISTE();
     // Caso → cambio → negocio → traspaso; y con todo bloqueado se vuelve a mirar.
-    await (await import("./negocio-cambios")).tomarTraspasos(c, [negocio]);
+    await tomarTraspasos(c, [negocio]);
     if (!(await suNegocio(c, userId, negocio))) return NO_EXISTE();
     const t = (await c.query<{ id: string }>(`select id::text from negocio_traspasos where business_id = $1 and from_user = $2::uuid and (status = 'accepted' or (status = 'offered' and expires_at > now()))`, [negocio, userId])).rows[0];
     const x = t ? await cerrarTraspaso(c, { id: t.id, estado: "canceled", actor: { kind: "user", id: userId }, razon: "lo_cancelo_el_dueno" }) : null;
     return x ? { ok: true as const, x } : no("No hay un traspaso en curso.", "There is no handover in progress.");
-  });
+  }));
   if (!r.ok) return r;
   if (r.x.a) await (await import("./avisos")).avisar(r.x.a, "traspaso_cancelado", { negocio: r.x.nombre }, { href: "/cuenta", ref: ["business", r.x.negocio] }).catch(() => undefined);
   return { ok: true };
@@ -189,17 +211,17 @@ export async function verTraspaso(userId: string, code: string): Promise<ResTr<{
   if (r.m.st === "offered" && r.m.vencido) return VENCIO();
   const v = await txAcceso(SISTEMA, async (c) => {
     // nosemgrep: tolatino-sql-con-texto-interpolado — ISO() solo recibe nombres de columna fijos de aquí
-    const t = (await c.query<{ id: string; estado: "offered" | "accepted"; bid: string; nombre: string; de: string; deId: string; vence: string; cobro: boolean; pro: boolean }>(
+    const t = (await c.query<{ id: string; estado: "offered" | "accepted"; bid: string; nombre: string; de: string; deId: string; vence: string; cobro: boolean; pro: boolean; corto: string }>(
       `select /* pantalla */ t.id::text, t.status as estado, b.id as bid, b.name as nombre, coalesce(nullif(trim(coalesce(d.first_name, '') || ' ' || coalesce(d.last_name, '')), ''), 'Dueño') as de, d.id::text as "deId",
+              coalesce(nullif(trim(coalesce(split_part(trim(d.first_name), ' ', 1), '') || coalesce(' ' || nullif(left(trim(d.last_name), 1), '') || '.', '')), ''), 'Dueño') as corto,
               ${ISO("t.expires_at")} as vence, exists (select 1 from stripe_accounts a where a.business_id = b.id) as cobro,
               exists (select 1 from subscriptions s where s.business_id = b.id and s.status in ('trial', 'active', 'past_due', 'courtesy', 'canceling')) as pro
          from negocio_traspasos t join businesses b on b.id = t.business_id join users d on d.id = t.from_user where t.id = $1::bigint and t.status in ('offered', 'accepted')`, [r.m.id])).rows[0];
     return t ? { t, gente: await genteDe(c, t.bid, t.deId) } : null;
   });
   if (!v) return NO_SIRVE();
-  const { bid, nombre, deId: _d, ...t } = v.t;
-  void _d;
-  return { ok: true, v: { ...t, negocio: { id: bid, nombre }, gente: v.gente } };
+  const { bid, nombre, de, corto, id, estado, vence, cobro, pro } = v.t, suyo = estado === "accepted";
+  return { ok: true, v: { id, estado, vence, cobro, pro, de: suyo ? de : corto, negocio: { id: bid, nombre }, cuantos: { panel: v.gente.filter((x) => x.panel).length, puerta: v.gente.filter((x) => x.puerta).length }, gente: suyo ? v.gente : [] } };
 }
 
 /* 5 · Aceptar: no cambia el dueño; deja el cambio en la cola para que lo aplique un Admin. */
@@ -217,7 +239,7 @@ export async function aceptarTraspaso(userId: string, code: string): Promise<Res
     if (!u?.tel || huella(u.tel) !== t.tel) return NO_SIRVE();
     if (u.status !== "active" || !u.ok || u.borrandose) return no("Tu cuenta no puede recibir un negocio ahora: tiene que estar activa, con el teléfono verificado y sin borrado pedido.", "Your account can’t receive a business right now: it has to be active, with a verified phone and no deletion requested.");
     if (await esSuPersona(c, userId, t.de)) return no("Ese negocio ya es de tu persona: no se pasa a otra cuenta tuya.", "That business already belongs to you: it can’t be handed to another account of yours.");
-    if (!sePuede(b.status) || !(await suNegocio(c, t.de, e.m.negocio))) return no("Este negocio ya no se puede pasar. Habla con su dueño.", "This business can no longer be handed over. Talk to its owner.");
+    if (!sePuede(b.status) || !(await daActiva(c, t.de)) || !(await suNegocio(c, t.de, e.m.negocio))) return no("Este negocio ya no se puede pasar. Habla con su dueño.", "This business can no longer be handed over. Talk to its owner.");
     if (await otroPendiente(c, e.m.negocio)) return PENDIENTE();
     await c.query("savepoint encola");
     let cs: string;
@@ -266,4 +288,43 @@ export async function confirmarCuentaCobro(userId: string, negocio: string): Pro
   });
   if (r.ok) await (await import("./pagos-banco")).aplicarPausaEnStripe(negocio).catch((x) => console.error("[traspaso] la pausa de los pagos: la repite el barrido", x));
   return r;
+}
+
+/* 7 · El barrido: lo que nadie aceptó a tiempo vence y suelta el teléfono y las huellas; y al dueño que todavía no recibió ningún aviso se le intenta otra vez. */
+export async function barrerTraspasos(negocio: string | null = null): Promise<void> {
+  const U = await import("./barrido-uno"), B = new U.Fallos("traspasos");
+  await U.porTandas(B, 100, async (vistos) => (await qAcceso<{ id: string; negocio: string }>(SISTEMA,
+    `select t.id::text, t.business_id as negocio from negocio_traspasos t where t.status = 'offered' and t.expires_at <= now() and not (t.id = any($1::bigint[])) and ($2::text is null or t.business_id = $2::text) order by t.expires_at, t.id limit 100`, [vistos, negocio])).rows, (x) => x.id,
+  (x) => conTraspasos(() => txAcceso(SISTEMA, async (c) => {
+    await tomarTraspasos(c, [x.negocio]);
+    if ((await c.query(`select 1 from negocio_traspasos where id = $1::bigint and status = 'offered' and expires_at <= now()`, [x.id])).rowCount)
+      await cerrarTraspaso(c, { id: x.id, estado: "expired", actor: { kind: "system", id: null }, razon: "vencio" });
+  })));
+  const L = (await qAcceso<{ id: string }>(SISTEMA, `select t.id::text from negocio_traspasos t where t.status in ('offered', 'accepted') and t.owner_notified_at is null and t.created_at < now() - interval '1 hour' and t.created_at > now() - interval '14 days' and ($1::text is null or t.business_id = $1::text)
+     and not exists (select 1 from notif_once o where o.key = 'traspaso_pedido:' || t.id || ':' || $2::text || ':' || t.from_user) order by t.created_at, t.id limit 100`, [negocio, hoyEn()])).rows;
+  await B.cada(L, (x) => `aviso ${x.id}`, (x) => avisarAlDueno(x.id));
+  B.fin();
+}
+
+/* 8 · La ficha 360 del Super Admin: los traspasos de un negocio, del más nuevo al más viejo (los 20 últimos). La puerta de las demás lecturas de esa ficha: quien ve Negocios, en sus
+   ciudades (si no, vacío). Sin teléfonos: ni completo ni sus últimos números. */
+export type Traspaso360 = { id: string; estado: EstadoTr; de: string; a: string | null; pedido: string; acepto: string | null; termino: string | null;
+  /* Quién lo terminó: null si sigue vivo. `nombre` es de quien del equipo decidió, o de la persona; con «sistema», null. */
+  decidio: { quien: "equipo" | "dueno" | "recibe" | "sistema"; nombre: string | null } | null; razon: string | null };
+export async function traspasosDelNegocio(s: Staff, negocio: string): Promise<Traspaso360[]> {
+  if (!s.puede("neg", "ver") || typeof negocio !== "string" || negocio.length > 80 || !NEGOCIO.test(negocio)) return [];
+  const nom = (u: string, si: string) => `coalesce(nullif(trim(coalesce(${u}.first_name, '') || ' ' || coalesce(${u}.last_name, '')), ''), '${si}')`;
+  const L = (await qAcceso<Omit<Traspaso360, "decidio"> & { equipo: string | null }>({ equipo: s.id },
+    // nosemgrep: tolatino-sql-con-texto-interpolado — ISO() y nom() solo reciben nombres fijos de aquí
+    `select /* pantalla */ t.id::text, case when t.status = 'offered' and t.expires_at <= now() then 'expired' else t.status end as estado, ${nom("d", "Dueño")} as de,
+            case when t.to_user is not null then ${nom("n", "Vecino")} end as a, ${ISO("t.created_at")} as pedido, ${ISO("t.accepted_at")} as acepto,
+            ${ISO("coalesce(t.ended_at, case when t.status = 'offered' and t.expires_at <= now() then t.expires_at end)")} as termino, t.end_reason as razon,
+            case when t.status in ('applied', 'rejected') and e.id is not null then ${nom("e", "Equipo")} end as equipo
+       from negocio_traspasos t join businesses b on b.id = t.business_id join users d on d.id = t.from_user left join users n on n.id = t.to_user
+       left join sensitive_changes c on c.id = t.change_id left join users e on e.id = c.decided_by
+      where t.business_id = $1 and (cardinality($2::text[]) = 0 or b.city_id = any($2::text[])) order by t.id desc limit 20`, [negocio, s.cities])).rows;
+  return L.map(({ equipo, ...t }) => ({ ...t, decidio: t.estado === "offered" || t.estado === "accepted" ? null
+    : t.estado === "applied" || t.estado === "rejected" ? { quien: "equipo", nombre: equipo }
+    : t.estado === "declined" ? { quien: "recibe", nombre: t.a }
+    : t.estado === "canceled" && t.razon === "lo_cancelo_el_dueno" ? { quien: "dueno", nombre: t.de } : { quien: "sistema", nombre: null } }));
 }

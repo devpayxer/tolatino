@@ -251,6 +251,9 @@ export async function barridoCentral(): Promise<ResultadoBarrido> {
         ["alertasDinero", async () => (await import("./dinero-alertas")).barrerAlertasDinero()], ["planPro", async () => (await import("./suscripcion")).procesar()],
         // 9t3 · Los cobros de Pro que quedaron en camino (Stripe no contestó o el proceso murió) se terminan con su llave; pasadas 23 h, la alerta.
         ["cobrosPro", async () => (await import("./suscripcion")).barrerCobrosPro()],
+        // 23 dic (plan cta2) · Lo que esperaba al banco de quien ya no puede pagar un negocio se suelta (o se devuelve), y los traspasos que vencieron.
+        ["verificacionesDelAnterior", async () => (await import("./suscripcion")).barrerVerificacionesDelAnterior()],
+        ["traspasos", async () => (await import("./traspaso")).barrerTraspasos()],
         // 9t4 · Los demás cobros con tarjeta guardada (planes del Hogar, rentas, renovaciones de patrocinios) que quedaron en camino, igual.
         ["cobrosFuera", async () => (await import("./cobro-fuera")).barrerCobrosFuera()],
         // 9t6 · Las renovaciones de retenciones cuya vieja ya no está retenida (la renta o la cita se cerraron mientras iban en camino; las demás las recorre

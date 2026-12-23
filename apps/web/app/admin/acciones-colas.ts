@@ -508,6 +508,8 @@ export async function decidirLicencia(id: string, accion: "valid" | "expired" | 
 /* Con el cambio de dueño ya guardado: Stripe queda como dice la base (lo que no conteste lo repite el barrido) y salen los avisos. */
 async function despuesDeCambiarDueno(negocio: string, avisos: Array<import("@/lib/negocio-cambios").Aviso>) {
   await (await import("@/lib/pagos-banco")).aplicarPausaEnStripe(negocio).catch((e) => console.error("[cambio de dueño] la pausa de los pagos: la repite el barrido", e));
+  const dueno = (await db().query<{ d: string | null }>(`select owner_user_id::text as d from businesses where id = $1`, [negocio])).rows[0]?.d;
+  if (dueno) await (await import("@/lib/suscripcion")).soltarVerificacionesDelAnterior(negocio, dueno).catch((e) => console.error("[cambio de dueño] lo que esperaba al banco del anterior: lo repite el barrido", e));
   const { avisar } = await import("@/lib/avisos");
   for (const a of avisos) await avisar(a.uid, a.tpl, a.vars, { href: a.href, ref: a.ref }).catch(() => undefined);
 }
@@ -522,7 +524,8 @@ export async function decidirReclamo(id: string, aprobar: boolean, motivo: strin
   const m = motivoOk(motivo);
   if (!m) return no(E2("Escribe el motivo.", "Write the reason."));
   let avisosNeg: Array<import("@/lib/negocio-cambios").Aviso> = [], cambiado: string | null = null;
-  const r = await tx(async (c) => {
+  const { conTraspasos } = await import("@/lib/negocio-cambios");
+  const r = await conTraspasos(() => tx(async (c) => {
     const q = await abrir(c, s, id);
     if (typeof q === "string") return q;
     if (q.queue !== "cambio" || q.subject_kind !== "claim") return E2("Ese caso no es de esta cola.", "That case is not in this queue.");
@@ -552,7 +555,7 @@ export async function decidirReclamo(id: string, aprobar: boolean, motivo: strin
     await cerrar(c, q, s, aprobar ? "aprobar" : "rechazar", m);
     await auditar(c, { actor: s.id, action: aprobar ? "reclamo.aprobar" : "reclamo.rechazar", targetKind: "claim", targetId: cl.id, city: q.city_id, before: { estado: "en revisión" }, after: { estado: aprobar ? "aprobado" : "no aprobado" }, reason: m });
     return "ok";
-  });
+  }));
   if (r !== "ok") return no(r);
   listo();
   if (cambiado) await despuesDeCambiarDueno(cambiado, avisosNeg);
@@ -561,15 +564,16 @@ export async function decidirReclamo(id: string, aprobar: boolean, motivo: strin
 
 /* Cambios sensibles de una cuenta (por ahora, borrar): lo pide una persona del equipo y lo aplica OTRA. Al aplicar el
    borrado: la cuenta queda «borrándose» 30 días (se puede restaurar), sus sesiones se cierran y no puede entrar. */
-export async function decidirCambio(id: string, aprobar: boolean, motivo: string): Promise<ResAdm> {
+export async function decidirCambio(id: string, aprobar: boolean, motivo: string, motivoPersonas?: import("@/lib/traspaso-motivos").MotivoTraspaso): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await quien();
   if (!s) return no(E2("Tu rol solo puede ver esta cola.", "Your role can only view this queue."));
   const m = motivoOk(motivo);
   if (!m) return no(E2("Escribe el motivo.", "Write the reason."));
   let borrada = "";
-  let avisosNeg: Array<import("@/lib/negocio-cambios").Aviso> = [], negocioCambiado: string | null = null, rangoDe: string | null = null, rangoFusionada: string | null = null;
-  const r = await tx(async (c) => {
+  let avisosNeg: Array<import("@/lib/negocio-cambios").Aviso> = [], negocioCambiado: string | null = null, duenoCambiado: string | null = null, rangoDe: string | null = null, rangoFusionada: string | null = null;
+  const { conTraspasos } = await import("@/lib/negocio-cambios");
+  const r = await conTraspasos(() => tx(async (c) => {
     const q = await abrir(c, s, id);
     if (typeof q === "string") return q;
     if (q.queue !== "cambio" || q.subject_kind !== "sensitive_change") return E2("Ese caso no es de esta cola.", "That case is not in this queue.");
@@ -602,6 +606,7 @@ export async function decidirCambio(id: string, aprobar: boolean, motivo: string
       if (sc.type === "mergeBiz" && p.dup) await auditar(c, { actor: s.id, action: "negocio.fusionado", targetKind: "business", targetId: p.dup, city: q.city_id, before: { estado: "visible" }, after: { estado: "fusionado", queda: sc.target_id, pedido: sc.id }, reason: m });
       avisosNeg = ap.avisos;
       negocioCambiado = sc.target_id;
+      if (sc.type === "transferOwner" || ap.despues.dueno === "pasó con el duplicado") duenoCambiado = sc.target_id;
     }
     // Rechazar un traspaso que pidió el dueño lo termina en la misma transacción (el cambio y el caso los cierra esta decisión, abajo) y lo saben las dos personas.
     if (sc.type === "transferOwner" && !aprobar) {
@@ -609,8 +614,10 @@ export async function decidirCambio(id: string, aprobar: boolean, motivo: string
       if (t) {
         await c.query(`update sensitive_changes set status = 'rejected', decided_by = $2, decided_at = now(), decision_reason = $3 where id = $1`, [sc.id, s.id, m]);
         await c.query(`select 1 from businesses where id = $1 for update`, [sc.target_id]);
+        // Las dos personas leen un motivo de la lista fija; lo que escribió el equipo queda en la auditoría.
+        const { MOTIVOS_TRASPASO, motivoTraspaso } = await import("@/lib/traspaso-motivos"), dicho = MOTIVOS_TRASPASO[motivoTraspaso(motivoPersonas)];
         const x = await (await import("@/lib/negocio-cambios")).cerrarTraspaso(c, { id: t, estado: "rejected", actor: { kind: "staff", id: s.id }, razon: "rechazado" });
-        if (x) avisosNeg = [x.de, x.a].filter((u): u is string => !!u).map((uid) => ({ uid, tpl: "traspaso_rechazado", vars: { negocio: x.nombre, motivo: m }, href: "/soporte", ref: ["business", x.negocio] as [string, string] }));
+        if (x) avisosNeg = [x.de, x.a].filter((u): u is string => !!u).map((uid) => ({ uid, tpl: "traspaso_rechazado", vars: { negocio: x.nombre, motivo: dicho }, href: "/soporte", ref: ["business", x.negocio] as [string, string] }));
       }
     }
     // 9d · Fusionar cuentas (L186): la aplica OTRA persona del equipo (fusionar() y la base lo vuelven a exigir).
@@ -625,6 +632,7 @@ export async function decidirCambio(id: string, aprobar: boolean, motivo: string
           seguidores: f.tablas["follows.target_id"] ?? 0, votos: f.votos, utiles: f.utiles, coi: f.coi, votosVuelta: f.votosVuelta, utilesVuelta: f.utilesVuelta, ref: { quedan: f.quedan } }, reason: m });
       // 29 nov · Los votos de la que se fue a lo de la que queda dejaron de contar y sus puntos se revirtieron: su rango, después de guardar. 29 nov
       // (0246) · Y al revés (los votos de la que queda a lo que se quedó en la fusionada): el rango de la fusionada.
+      if (f.avisos.length) avisosNeg = f.avisos;
       if (f.puntos < 0) rangoDe = p.into;
       if (f.puntosVuelta < 0) rangoFusionada = sc.target_id;
     }
@@ -642,15 +650,15 @@ export async function decidirCambio(id: string, aprobar: boolean, motivo: string
     await cerrar(c, q, s, aprobar ? "aplicar" : "rechazar", m);
     await auditar(c, { actor: s.id, action: aprobar ? "cambio.aplicar" : "cambio.rechazar", targetKind: "sensitive_change", targetId: sc.id, city: q.city_id, before: { estado: "pendiente" }, after: { estado: aprobar ? "aplicado" : "rechazado" }, reason: m });
     return sc.type === "mergeUser" ? "ok-fusion" : ["mergeBiz", "changeCategory", "transferOwner"].includes(sc.type) ? "ok-negocio" : "ok";
-  });
+  }));
   if (r !== "ok" && r !== "ok-fusion" && r !== "ok-negocio") return no(r);
   listo();
   revalidatePath("/admin/usuarios");
   // Decisión DE · Como si lo pidiera la persona: lo que nadie le aceptó se cancela, con el borrado ya guardado. Lo que falte lo termina el barrido.
   if (borrada) await (await import("@/lib/partes-cierre")).cerrarLoNoAceptado({ persona: borrada }).catch((e) => console.error("[borrar cuenta] lo no aceptado: lo retoma el barrido", e));
   if (negocioCambiado) { revalidatePath("/admin/negocios"); revalidatePath(`/admin/negocios/${negocioCambiado}`); }
-  if (negocioCambiado) await (await import("@/lib/pagos-banco")).aplicarPausaEnStripe(negocioCambiado).catch((e) => console.error("[cambio de dueño] la pausa de los pagos: la repite el barrido", e));
-  if (avisosNeg.length) { const { avisar } = await import("@/lib/avisos"); for (const a of avisosNeg) await avisar(a.uid, a.tpl, a.vars, { href: a.href, ref: a.ref }).catch(() => undefined); }
+  if (duenoCambiado) await despuesDeCambiarDueno(duenoCambiado, avisosNeg);
+  else if (avisosNeg.length) { const { avisar } = await import("@/lib/avisos"); for (const a of avisosNeg) await avisar(a.uid, a.tpl, a.vars, { href: a.href, ref: a.ref }).catch(() => undefined); }
   if (rangoDe) await (await import("@/lib/puntos")).recalcularRango(rangoDe).catch(() => undefined);
   if (rangoFusionada) await (await import("@/lib/puntos")).recalcularRango(rangoFusionada).catch(() => undefined);
   return { ok: true, mensaje: !aprobar ? E2("Rechazado. Queda en el historial.", "Rejected. It stays in the history.") : r === "ok-fusion" ? E2("Aplicado. Las cuentas quedaron fusionadas; quedó en la auditoría.", "Applied. The accounts were merged; it's in the audit log.") : r === "ok-negocio" ? E2("Aplicado. El dueño recibe su aviso; quedó en la auditoría.", "Applied. The owner gets their notice; it's in the audit log.") : E2("Aplicado. La cuenta tiene 30 días de gracia.", "Applied. The account has a 30-day grace period.") };

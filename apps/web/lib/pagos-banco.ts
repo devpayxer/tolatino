@@ -88,11 +88,11 @@ export async function pausasDe(negocio: string): Promise<{ causa: CausaPausa; mo
     `select h.cause as causa, h.reason as motivo, u.first_name as quien, to_char(h.held_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as desde
        from payout_holds h left join users u on u.id = h.held_by where h.business_id = $1::text and h.released_at is null order by h.id`, [negocio])).rows;
 }
-/* Al suspender y al restaurar (acciones-negocios.ts), con el estado ya guardado: Stripe queda como dice la base y el negocio lo sabe, solo si de verdad cambió: si el equipo
-   ya los tenía en pausa, suspender no avisa otra vez y restaurar no los suelta. Lo que Stripe no conteste lo repite el barrido. */
+/* Al suspender y al restaurar (acciones-negocios.ts), con el estado ya guardado: Stripe queda como dice la base y el negocio lo sabe, solo si de verdad cambió: si otra
+   causa (el equipo, un cambio de dueño) ya los tenía en pausa, suspender no avisa otra vez y restaurar no los suelta. Lo que Stripe no conteste lo repite el barrido. */
 export async function pausaPorEstado(negocio: string): Promise<{ pausados: boolean }> {
   const h = (await qAcceso<{ id: string | null; suelta: boolean | null; otra: boolean; cuenta: boolean; nombre: string }>({ sistema: "pagos-banco" },
-    `select s.id::text, s.released_at is not null as suelta, exists (select 1 from payout_holds e where e.business_id = b.id and e.cause = 'equipo' and e.released_at is null) as otra,
+    `select s.id::text, s.released_at is not null as suelta, exists (select 1 from payout_holds e where e.business_id = b.id and e.cause <> 'suspension' and e.released_at is null) as otra,
             exists (select 1 from stripe_accounts a where a.business_id = b.id) as cuenta, b.name as nombre
        from businesses b left join lateral (select id, released_at from payout_holds where business_id = b.id and cause = 'suspension' order by payout_holds.id desc limit 1) s on true where b.id = $1::text`, [negocio])).rows[0];
   await aplicarPausaEnStripe(negocio);

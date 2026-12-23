@@ -2,11 +2,12 @@
 --   · negocio_traspasos: quién lo da, el teléfono invitado (cifrado, su huella y los 4 últimos), la huella del código del enlace, quién lo aceptó y su cambio sensible.
 --     Estados: offered → accepted → applied; salidas declined · canceled · expired · rejected. Uno vivo por negocio. Lo terminado no se reabre y suelta el teléfono. Nada se borra.
 --   · otp_codes admite el propósito 'biz_transfer' (su propio código: no sirve para nada más).
---   · payout_holds admite la causa 'traspaso': los envíos al banco esperan a que el nuevo dueño confirme la cuenta de cobro. La pausa sigue siendo «hay una causa abierta» (0700).
+--   · payout_holds admite la causa 'traspaso': los envíos al banco esperan a que el nuevo dueño confirme la cuenta de cobro. La pausa sigue siendo «hay una causa abierta» (0700), y esta causa no toca las sillas.
+--   · gateway_refunds admite la devolución que sale sola: lo cobrado a quien ya no manda en el negocio (sin review_id).
 --   · caso_partes: quien pidió pasar el negocio (payload.de) también es parte del caso.
 --   · Plantillas de los avisos, en ES y EN.
 -- compatible: la app anterior no escribe ni lee nada de esto; las listas de valores solo crecen y caso_partes devuelve lo mismo cuando el pedido no trae `de`.
--- Vuelta atrás: la app anterior funciona con todo puesto. Para quitarlo: drop trigger users_traspaso_prioridad on users, caso_partes de 0455 y drop table negocio_traspasos; los valores nuevos de las listas pueden quedarse. Idempotente.
+-- Vuelta atrás: la app anterior funciona con todo puesto. Para quitarlo: drop trigger users_traspaso_prioridad on users, caso_partes de 0455, pausa_pagos_aplicar y cuenta_nace_con_pausa de 0700, y drop table negocio_traspasos; los valores nuevos de las listas pueden quedarse. Idempotente.
 begin;
 set local lock_timeout = '5s';
 set local statement_timeout = '1min';
@@ -58,7 +59,7 @@ begin
      or old.status = 'accepted' and new.status in ('applied', 'canceled', 'rejected')) then
     raise exception 'negocio_traspasos: de % no se pasa a %', old.status, new.status;
   end if;
-  if new.status not in ('offered', 'accepted') then new.to_phone_enc := null; new.to_phone_hash := null; end if;
+  if new.status not in ('offered', 'accepted') then new.to_phone_enc := null; new.to_phone_hash := null; new.code_hash := null; end if;
   return new;
 end $$;
 drop trigger if exists negocio_traspasos_fija on negocio_traspasos;
@@ -83,6 +84,40 @@ alter table otp_codes validate constraint otp_codes_purpose_check;
 alter table payout_holds drop constraint if exists payout_holds_cause_check;
 alter table payout_holds add constraint payout_holds_cause_check check (cause in ('equipo', 'suspension', 'traspaso')) not valid;
 alter table payout_holds validate constraint payout_holds_cause_check;
+
+-- La causa 'traspaso' es de la cuenta del negocio (falta que su nuevo dueño la confirme): las sillas, que cobran en su propia cuenta, no se pausan por ella. Lo demás, como en 0700.
+create or replace function pausa_pagos_aplicar(p_negocio text) returns void language plpgsql security definer set search_path = public, pg_temp as $$
+declare h payout_holds; silla boolean;
+begin
+  perform pg_advisory_xact_lock(hashtextextended('pausa-pagos:' || p_negocio, 0));
+  select * into h from payout_holds where business_id = p_negocio and released_at is null order by (cause = 'equipo') desc, id limit 1;
+  silla := exists (select 1 from payout_holds s where s.business_id = p_negocio and s.released_at is null and s.cause <> 'traspaso');
+  update stripe_accounts set payouts_paused = h.id is not null, paused_reason = left(h.reason, 300), paused_at = h.held_at, paused_by = h.held_by, payouts_sync_at = now(), updated_at = now()
+   where business_id = p_negocio and payouts_paused is distinct from (h.id is not null);
+  update member_payout_accounts set payouts_paused = silla, payouts_sync_at = now(), updated_at = now()
+   where business_id = p_negocio and payouts_paused is distinct from silla;
+end $$;
+create or replace function cuenta_nace_con_pausa() returns trigger language plpgsql security definer set search_path = public, pg_temp as $$
+declare p boolean;
+begin
+  perform pg_advisory_xact_lock(hashtextextended('pausa-pagos:' || new.business_id, 0));
+  p := exists (select 1 from payout_holds h where h.business_id = new.business_id and h.released_at is null and (tg_table_name = 'stripe_accounts' or h.cause <> 'traspaso'));
+  if p and not new.payouts_paused then new.payouts_paused := true; new.payouts_sync_at := now();
+  elsif not p and new.payouts_paused and tg_op = 'UPDATE' then new.payouts_paused := false; new.payouts_sync_at := now(); end if;
+  return new;
+end $$;
+
+revoke execute on function pausa_pagos_aplicar(text), cuenta_nace_con_pausa() from public;
+
+-- La devolución que sale sola: lo que Stripe cobró a quien ya no manda en el negocio no necesita la decisión de una persona (sin review_id). Solo de un cobro de Pro o de un patrocinio.
+alter table gateway_refunds alter column review_id drop not null;
+alter table gateway_refunds drop constraint if exists gateway_refunds_decidida_check;
+alter table gateway_refunds add constraint gateway_refunds_decidida_check check (review_id is not null or (medio = 'refund' and subject_kind in ('subscription_charges', 'offsession_charges'))) not valid;
+alter table gateway_refunds validate constraint gateway_refunds_decidida_check;
+-- Lo que espera al banco o quedó confirmado sin aplicarse, por negocio (lib/suscripcion.ts), y los traspasos que el barrido vence.
+create index if not exists payment_actions_renovacion_idx on payment_actions (business_id) where kind = 'renovacion' and status in ('pendiente', 'verificada');
+create index if not exists negocio_traspasos_vence_idx on negocio_traspasos (expires_at) where status = 'offered';
+create index if not exists negocio_traspasos_tel_idx on negocio_traspasos (to_phone_hash) where status = 'offered';
 
 create or replace function caso_partes(qid bigint, out cuentas uuid[], out negocios text[], out desconocido boolean) language plpgsql stable security definer set search_path = public, pg_temp as $$
 declare q record; x record; y record;

@@ -404,9 +404,14 @@ async function traspasosDe(c: PoolClient, cuenta: string): Promise<{ uid: string
   const V = (await c.query<{ id: string; negocio: string }>(
     `select t.id::text, t.business_id as negocio from negocio_traspasos t where t.status in ('offered', 'accepted')
         and (t.from_user = any (array(select $1::uuid union all select f.id from fusionadas_en($1::uuid) f)) or t.to_user = any (array(select $1::uuid union all select f.id from fusionadas_en($1::uuid) f))) order by t.id`, [cuenta])).rows;
-  if (!V.length) return [];
+  // Y los ofrecidos a su teléfono que nadie aceptó: vencen sin decirle a nadie que ahí había una cuenta (el dueño los ve como cualquier otro que venció).
+  const tel = (await c.query<{ t: string | null }>(`select phone as t from users where id = $1::uuid`, [cuenta])).rows[0]?.t ?? null;
+  const O = tel ? (await c.query<{ id: string; negocio: string }>(`select t.id::text, t.business_id as negocio from negocio_traspasos t where t.status = 'offered' and t.to_phone_hash = $1 order by t.id`, [(await import("../cifrado")).huella(tel)])).rows : [];
+  if (!V.length && !O.length) return [];
   const { cerrarTraspaso, tomarTraspasos } = await import("../negocio-cambios");
-  await tomarTraspasos(c, V.map((x) => x.negocio));
+  await tomarTraspasos(c, [...V, ...O].map((x) => x.negocio));
+  await ponerAcceso(c, { sistema: "purga" });
+  for (const t of O) if ((await c.query(`select 1 from negocio_traspasos where id = $1::bigint and status = 'offered'`, [t.id])).rowCount) await cerrarTraspaso(c, { id: t.id, estado: "expired", actor: { kind: "system", id: null }, razon: "vencio" });
   const out: { uid: string; negocio: string; nombre: string }[] = [];
   for (const t of V) {
     const x = await cerrarTraspaso(c, { id: t.id, estado: "canceled", actor: { kind: "system", id: null }, razon: "cuenta_borrada" });
@@ -422,6 +427,8 @@ export async function purgarCuenta(cuenta: string): Promise<ResPurga> {
   const M = await mapa();
   const inicio = new Date();
   let avisaTraspasos: { uid: string; negocio: string; nombre: string }[] = [];
+  const { conTraspasos } = await import("../negocio-cambios");
+  const vuelta = async () => {
   const r = await tx(async (c): Promise<ResPurga & { cola: string[] }> => {
     await c.query(`select pg_advisory_xact_lock(hashtextextended($1, 0))`, [`purga:${cuenta}`]);
     await ponerAcceso(c, { sistema: "purga" }); // E5 · la purga recorre también las tablas con RLS (papeles y antecedentes del repartidor)
@@ -450,6 +457,9 @@ export async function purgarCuenta(cuenta: string): Promise<ResPurga> {
     const x = await purgarUna(c, M, lote, cuenta, u, inicio, otras);
     return { ...x, fusionadas: F.length, cola: [...cola, ...x.cola] };
   });
+  return r;
+  };
+  const r = await conTraspasos(vuelta);
   // La otra persona del traspaso que se cerró lo sabe, con la purga ya guardada.
   for (const x of avisaTraspasos) await (await import("../avisos")).avisar(x.uid, "traspaso_cerrado", { negocio: x.nombre }, { href: "/soporte", ref: ["business", x.negocio] }).catch(() => undefined);
   // 29 nov (0246) · Ya confirmada: sus fotos (y las de sus fusionadas) salen del almacén. La que no sale queda anotada con su error y el barrido la
