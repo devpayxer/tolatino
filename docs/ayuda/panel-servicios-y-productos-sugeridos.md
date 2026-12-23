@@ -43,8 +43,8 @@ Audiencia: negocio. Tema: panel._
   sirve de sustituto en un pedido. No se puede quitar.
 - **Lo que viene fijo en el sugerido** (21+, solo en la tienda, sin EBT) no tiene interruptor en el editor. Puedes ponerle más cuidado, no menos.
 - **Un plato por libra** se pide en libras enteras y se cobra lo que se pidió, sin pesarlo. En un mercado, lo que va por libra sí se pesa.
-- **Los alérgenos los marcas tú.** Si el sugerido suele llevar alguno, el editor te lo dice. Tu página no dice nada hasta que lo marcas en
-  **Lleva o es**; entonces sale como **Puede contener**. Revisa tu receta: puede llevar otros.
+- **Los alérgenos los marcas tú.** Si el sugerido suele llevar alguno, el editor te lo dice. Hasta que lo marques en
+  **Alergias y dieta**, tu página dice que no lo has dicho. Revisa tu receta: puede llevar otros.
 - **Qué es, para el impuesto.** Elige la opción que describe lo que vendes. Si no estás seguro, pregúntale a tu contador. A lo que ya tenías
   publicado no se le pone sola.
 - **Duplicas un plato o producto.** La copia lleva todo: unidad, tallas (en 0), 21+, EBT, alérgenos y lo del impuesto.
@@ -97,8 +97,8 @@ Audiencia: negocio. Tema: panel._
   special-ordered or used as a substitute in an order. This cannot be removed.
 - **What the suggestion sets** (21+, in store only, no EBT) has no switch in the editor. You can be stricter, not looser.
 - **A dish sold by the pound** is ordered in whole pounds and charged as ordered, without weighing. In a market, items sold by the pound are weighed.
-- **You mark the allergens.** If the suggestion usually has any, the editor tells you. Your page says nothing until you mark them under
-  **Contains or is**; then they show as **May contain**. Check your recipe: it may have others.
+- **You mark the allergens.** If the suggestion usually has any, the editor tells you. Until you mark them under
+  **Allergies and diet**, your page says you haven't said. Check your recipe: it may have others.
 - **What it is, for tax.** Pick the option that describes what you sell. If you are not sure, ask your accountant. Nothing you had already
   published gets one by itself.
 - **You duplicate a dish or product.** The copy keeps everything: unit, sizes (at 0), 21+, EBT, allergens and the tax choice.

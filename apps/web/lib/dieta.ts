@@ -74,3 +74,18 @@ export function conOpciones(plato: Dietary, elegidas: readonly Dietary[]): { lle
   for (const k of ["vegano", "vegetariano", "halal"] as const) if (plato[k] === "si" && elegidas.some((o) => o[k] !== "si")) duda.push(k);
   return { lleva, duda };
 }
+
+/* Lo que se dice de un plato o de una opción, ya separado: lo que lleva, lo que no, lo que es y, de los nueve, lo que el negocio no ha dicho (una marca vieja sin separar no cuenta
+   como dicha). Una sola lectura para la ficha, el panel y El Compa. */
+export function loDicho(d: Dietary, tags: readonly string[] = []) {
+  const viejas = sinSeparar(d, tags);
+  return {
+    lleva: [...viejas.map((t) => SIN_SEPARAR[t].n), ...[...NUEVE, "gluten" as const].filter((k) => d[k] === "si").map((k) => NOMBRES[k].n)],
+    no: [...NUEVE, "gluten" as const].filter((k) => d[k] === "no").map((k) => NOMBRES[k].no),
+    es: (["vegano", "vegetariano", "halal", "picante"] as const).filter((k) => d[k] === "si" && !(k === "vegetariano" && d.vegano === "si")).map((k) => NOMBRES[k].si),
+    sinDecir: NUEVE.filter((k) => d[k] === undefined).map((k) => NOMBRES[k].n),
+  };
+}
+
+/* Lo que dicen las marcas viejas (items.tags), para quien todavía solo las trae (la ficha de un producto): las mismas equivalencias que el disparador de la 0850. */
+export const desdeTags = (tags: readonly string[]): Dietary => Object.fromEntries(([["lac", "leche", "si"], ["hue", "huevo", "si"], ["pica", "picante", "si"], ["veg", "vegetariano", "si"], ["sg", "gluten", "no"]] as const).filter(([t]) => tags.includes(t)).map(([, k, v]) => [k, v]));
