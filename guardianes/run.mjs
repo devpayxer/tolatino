@@ -32155,6 +32155,35 @@ const guardianes = {
       const [vis, lin] = cuenta.get(k);
       if (vis !== n) falla(G, k.split("|")[0], lin, `${k.split("|")[1]}: tiene ${vis} «return no(» después de escribir y la lista aceptó ${n}: mira el nuevo (¿confirma media operación?) y ajusta el número con su porqué`);
     }
+    // 23 dic (fallos de Hogar y Auto, D-1) · Los BUCLES: en uno que escribe, todo «return no(…)» confirma lo de las vueltas anteriores aunque en el texto vaya antes de escribir
+    // (ajustarFinal guardaba la primera línea y decía «no» por la segunda). Mira también txAuditada y las transacciones con el tipo de lo que devuelven, que el recorrido de arriba
+    // no ve. BUCLE_PENDIENTE solo puede encoger. Al revés: alrevesEstimadoBaja.
+    const BUCLE_PENDIENTE = new Map([["apps/web/lib/apartados.ts|apartadoCliente", [1, "otraTalla, con varias líneas ofrecidas a la vez: el arreglo es de la sesión de Tiendas (leer y bloquear todo, revisar y después escribir)"]]]);
+    const bucles = (b) => [...b.matchAll(/\b(?:for|while)\s*(?:await\s*)?\(|\bdo\s*\{/g)].flatMap((m) => {
+      let i = m.index + m[0].length;
+      if (m[0].endsWith("{")) return [[i, cuerpo(b, i - 1)]];
+      for (let d = 1; i < b.length && d; i++) { const ch = b[i]; if (ch === '"' || ch === "'" || ch === "`") { i = saltaTexto(b, i) - 1; continue; } if (ch === "(") d++; else if (ch === ")") d--; }
+      while (/\s/.test(b[i] ?? "")) i++;
+      return b[i] === "{" ? [[i, cuerpo(b, i)]] : [];
+    });
+    let conBucle = 0;
+    const enBucle = new Map();
+    for (const f of archivos.filter((x) => /^apps\/web\/(lib|app)\/.+\.tsx?$/.test(x))) {
+      const s = sinComent(f);
+      for (const m of s.matchAll(/\b(?:tx\(|txAuditada\([\w.]+, |txAcceso\((?:\{[^{}]*\}|\w+\([^()]*\)), )async \((\w+)[^)]*\)\s*(?::[^\n]*?)?=>\s*\{/g)) {
+        const ini = m.index + m[0].length - 1, b = cuerpo(s, ini), escribe = new RegExp(ESCRIBE.source.replace("auditar\\(c\\b", `auditar\\(${m[1]}\\b`).replace("\\.query", `\\b${m[1]}\\.query`), "i");
+        const fn = [...s.slice(0, ini).matchAll(/export async function (\w+)/g)].pop()?.[1] ?? "?", k = `${f}|${fn}`, lin = (i) => s.slice(0, ini + i).split("\n").length;
+        for (const [i, x] of bucles(b)) {
+          if (!escribe.test(x)) continue;
+          conBucle++;
+          const n = [...x.matchAll(/\breturn no\(/g)].length;
+          if (n) enBucle.set(k, [(enBucle.get(k)?.[0] ?? 0) + n, enBucle.get(k)?.[1] ?? lin(i)]);
+        }
+      }
+    }
+    for (const [k, [n, lin]] of enBucle) if (n > (BUCLE_PENDIENTE.get(k)?.[0] ?? 0)) falla(G, k.split("|")[0], lin, `${k.split("|")[1]}: un «return no(…)» dentro de un bucle que escribe: lo de las vueltas anteriores queda guardado. Lee y bloquea todo, revisa todo y después escribe`);
+    for (const [k, [n]] of BUCLE_PENDIENTE) if ((enBucle.get(k)?.[0] ?? 0) < n) falla(G, k.split("|")[0], 0, `${k.split("|")[1]} ya no dice «no» dentro de un bucle que escribe: quítala de BUCLE_PENDIENTE (solo puede encoger)`);
+    if (conBucle < 20) falla(G, "apps/web", 0, `el recorrido solo encontró ${conBucle} bucles que escriben: el extractor está roto`);
     if (bloques < 20) falla(G, "apps/web", 0, `el recorrido solo encontró ${bloques} bloques tx(async …): el extractor está roto (un extractor que no ve nada no puede dar verde)`);
     // 5 dic (9w-12d; revisión de Opus a 9w-9c) · La misma clase en los AYUDANTES que reciben la conexión de quien llama (`c: PoolClient`): corren dentro de
     // la transacción de otro, así que un «return no(…)» después de escribir también confirma media operación (reponerEn devolvía «no» tras el pedido de $0 y
