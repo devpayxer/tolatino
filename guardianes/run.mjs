@@ -7787,7 +7787,7 @@ const guardianes = {
       if (!/const partes = m\.kind === "owner" \? \["all"\] : m\.access \?\? \[\];/.test(cp) || !/\(puedeAbrir\(partes, s\.parte\) \? secciones : prohibidas\)\.set\(s\.code, s\)/.test(cp)) falla(G, P, 0, "la guía del panel se reparte con la regla de accesoPanel (dueño todo; equipo sus partes)");
       if (!/export const puedeAbrir = \(partes: string\[\], parte: string \| null\) => !parte \|\| partes\.includes\("all"\) \|\| partes\.includes\(parte\);/.test(t)) falla(G, P, 0, "puedeAbrir = la regla de accesoPanel");
       if (!/puedes_abrir: \[\.\.\.secciones\.values\(\)\]/.test(cp) || /prohibidas\.values\(\)\]\.map/.test(cp)) falla(G, P, 0, "el modelo recibe solo las secciones que esa persona puede abrir");
-      if (!/ve\("ord"\) \? db\(\)/.test(cp) || !/ve\("msg"\) \? qAcceso(<[^()]*>)?\(\{ negocio \}, /.test(cp) || !/\.\.\.\(pay \? \{ plan:/.test(cp)) falla(G, P, 0, "las cifras del panel solo de las partes de esa persona");
+      if (!/ve\("ord"\) \? db\(\)\.query<\{ n: number \}>/.test(cp) || !/ve\("ord"\) \? db\(\)\.query<\{ t: Limite \}>/.test(cp) || !/ve\("msg"\) \? qAcceso(<[^()]*>)?\(\{ negocio \}, /.test(cp) || !/\.\.\.\(pay \? \{ plan:/.test(cp)) falla(G, P, 0, "las cifras del panel solo de las partes de esa persona");
     } else falla(G, P, 0, "falta el contexto del panel");
     if (!/const s = \/\^\[a-z\]\+\(\\\/\[a-z\]\+\)\?\$\/\.test\(a\.ref\) \? x\.secciones\.get\(a\.ref\) : undefined;/.test(val)) falla(G, A, 0, "go_to_panel: solo una sección del mapa del servidor (las que esa persona puede abrir)");
     if (existsSync(C)) {

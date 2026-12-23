@@ -192,6 +192,8 @@ const fotoDe = (uid) => sql(`insert into media (owner_kind, owner_id, url, uploa
       if (n === 'computadora') ok(/\$203\.75/.test(x) && /efectivo/i.test(x) && !/\$407\.50/.test(x), 'Transacciones: $203.75, en efectivo');
       await S.goto(B + `/admin/negocios/${H.id}?tab=oper`); const y = visto(S.getByText(new RegExp(`${h1}.*203\\.75`))); await y.waitFor({ timeout: 20000 });
       if (n === 'computadora') ok(/efectivo/i.test(await texto(S)), 'la 360: lo mismo');
+      const pz = sql(`select expires_h from booking_policies where business_id = '${H.id}'`); // 23 dic (H-1b) · el plazo que eligió el negocio también se ve en la 360
+      if (pz) ok(new RegExp(`Plazo para contestar una cita: ${pz} h con el local abierto`).test(await texto(S)), `la 360: el plazo para contestar una cita (${pz} h, ${n})`);
       await foto(S, y, `360-${n}`);
     }
 
