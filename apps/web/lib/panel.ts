@@ -12,7 +12,7 @@ import { TLOnbNeg } from "./onb/datos";
 import { aPanel, fuerza, prueba, seDuerme, type DiaPanel } from "./panel-reglas";
 import { topeFreeDe } from "./pedir";
 import { estado } from "./tarjeta";
-import { licenciasDe, licenciasEquipo } from "./licencias";
+import { licenciasPanel, licenciasEquipo } from "./licencias";
 import { videoPanel } from "@/lib/video-negocio";
 import { SERVICIOS_CONTADOS } from "@/lib/visible-publico";
 
@@ -115,12 +115,12 @@ export async function datosPanel(acc: Acceso, lang: Lang) {
   if (!acc.soloVer) await (await import("./suscripcion")).procesar(id).catch(() => undefined);
   const b = (await db().query<{
     id: string; name: string; cat: string; city: string; ciudad: string; ciudad_on: boolean; status: string; plan: string; verified: boolean; review_count: number;
-    attrs: Record<string, any>; items: number; logo: string | null; about: Bi | null; amen: string[]; precio: 1 | 2 | 3 | null; fundado: number | null; precio_prom: number | null; op: string; from_home: boolean; mods: string[]; evt_aplica: boolean; pausa_cot: string | null; pausa_staff: string | null;
+    attrs: Record<string, any>; items: number; logo: string | null; about: Bi | null; amen: string[]; precio: 1 | 2 | 3 | null; fundado: number | null; precio_prom: number | null; op: string; from_home: boolean; mods: string[]; evt_aplica: boolean; compa_lee: boolean; pausa_cot: string | null; pausa_staff: string | null;
     email_ok: boolean; owner: string | null; tz: string; dow: number; hm: string; hoy: string; hora: number; open: boolean; closed_today: boolean; created: string;
     status_reason: string | null; temp_until: string | null; temp_reason: string | null; admin_edits: Record<string, unknown>; phone: string | null; owner_phone: string | null;
     email: string | null; sello: string | null; sello_note: string | null; reclamo_aviso: string | null; sub_until: string | null; sub_days: number | null; sub_used: boolean;
   }>(
-    `select b.id, b.name, b.category_id as cat, b.city_id as city, c.name as ciudad, ciudad_abierta_para(c.id, b.owner_user_id) as ciudad_on, b.status, coalesce(s.plan, 'free') as plan,
+    `select b.id, b.name, b.category_id as cat, negocio_compa_lee(b.id) as compa_lee, b.city_id as city, c.name as ciudad, ciudad_abierta_para(c.id, b.owner_user_id) as ciudad_on, b.status, coalesce(s.plan, 'free') as plan,
             coalesce(s.verified, false) as verified, coalesce(s.review_count, 0) as review_count, b.category_attrs as attrs, ${SERVICIOS_CONTADOS("b")} as items, b.logo_url as logo,
             b.about, b.amenities as amen, b.price_level as precio, b.founded_year as fundado,
             -- C-018 · El promedio de lo que vende (módulo principal, solo lo visible) para sugerir su nivel de precio (lib/precio-nivel.ts); solo con «Tu página» ($2).
@@ -175,7 +175,7 @@ export async function datosPanel(acc: Acceso, lang: Lang) {
     !pag ? nada : db().query<{ key: string; icon: string; label: Bi }>(`select key, icon, label from amenities where categories = '{}' or $1 = any(categories) order by (categories = '{}'), sort`, [b.cat]),
     // 9n-23 · En la vista del equipo, «Tus negocios» es solo este (los de la persona del equipo no tienen nada que hacer aquí).
     acc.soloVer ? Promise.resolve([]) : misNegocios(acc.yo.id),
-    pag ? licenciasDe(id) : Promise.resolve([]),
+    pag ? licenciasPanel(id) : Promise.resolve([]),
     !pag ? nada : db().query<{ key: string; title: Bi }>(`select k.key, k.title from license_kinds k join license_kind_categories kc on kc.kind = k.key where kc.category_id = $1 and not k.alcohol order by k.sort`, [b.cat]),
     pag || cat ? permisosDe(id) : Promise.resolve(SIN_PERMISOS), // CA-7a · los permisos que piden sus servicios y cuáles no salen por eso (lib/permisos-negocio.ts); con «Lo que vendes» solo viajan los que no salen
   ]);
@@ -257,7 +257,7 @@ export async function datosPanel(acc: Acceso, lang: Lang) {
     // 9n-23 · Vista del equipo (solo lectura): el aviso arriba, «Guardar» apagado y la dirección leída aquí (la pantalla de Dirección y mapa la pide
     // con una acción que exige ser miembro del negocio).
     soloVer: !!acc.soloVer, dirEquipo: acc.soloVer ? await (await import("./direccion-negocio")).direccionNegocio(id) : null,
-    trial: pag && tr && tr.on ? tr : null, trialUsed: b.sub_used, onb, sells, mods: b.mods, evtAplica: b.evt_aplica,
+    trial: pag && tr && tr.on ? tr : null, trialUsed: b.sub_used, onb, sells, mods: b.mods, evtAplica: b.evt_aplica, turnos: acc.negocio.category_id === "NEG-FE" && (await (await import("./turnos")).abreTurnos(acc.negocio.id, acc.yo.id, cat)), compaReservado: b.compa_lee !== true,   // Seguridad · S-36 · El Compa no contesta sus Mensajes: el panel no lo ofrece
     // 9n · Cotizaciones y Staff en pausa de To’Latino (el motivo que ve el dueño; null = no están en pausa; el motivo siempre se escribe).
     pausas: { cot: b.pausa_cot, staff: b.pausa_staff }, op: b.op, itemsW, items,
     st: { open: st.open, text: st.text, closedToday: b.closed_today },

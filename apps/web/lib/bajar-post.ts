@@ -1,3 +1,4 @@
+"use client";
 /* Bajar un archivo con un POST del mismo sitio: «Descargar mis datos» (Mi cuenta), «Exportar los datos del negocio» (Panel › Más), «Exportar sus
    datos» del equipo (Super Admin › Usuarios 360°) y la app de prueba (Beta). Un formulario oculto navega la página a la ruta; el servidor contesta
    «attachment» y el navegador guarda el archivo sin dejar la pantalla. Un uso: un GET (la vista previa de un enlace) nunca lo gasta.
@@ -12,12 +13,26 @@
      de un archivo estático, sin caché) falla mientras la navegación está pendiente y pasa en cuanto terminó en descarga (en Chromium pasa siempre).
      Nunca un tiempo fijo: con la respuesta del servidor lenta, el refresco «a los 2,5 s» que tenía Mi cuenta cortaba la descarga igual.
    Guardián bajarSinCarrera (y su al revés en alreves9texpflujo). e2e expeq9t, usr1l y datos9d en WebKit (iPhone SE, iPad). */
+import { alCambiarRed, sinRed } from "./nativo/senal";
+
 const SONDA = "/assets/logo-tolatino.svg";
 const PASO_MS = 250; // entre una sonda y la siguiente
 const ARRANQUE_MS = 1000; // la navegación arranca en milisegundos: si las sondas pasan desde antes de esto y ninguna falló, el navegador no corta (Chromium)
 const TOPE_MS = 120_000; // sin poder cargar en 2 minutos no se refresca: refrescar con la navegación aún pendiente la cortaría
 
+/* Sin señal no se calla: la pantalla que baja se apunta aquí para avisar (con su texto ES/EN); lo de después corre cuando vuelve la señal. */
+let avisar: (() => void) | null = null;
+export function alBajarSinSenal(f: () => void): () => void {
+  avisar = f;
+  return () => { if (avisar === f) avisar = null; };
+}
+const alVolverSenal = (fn: () => void): void => {
+  const quitar = alCambiarRed((red) => { if (red) { quitar(); fn(); } });
+};
+
 export function bajarPorPost(accion: string, despues?: () => void): void {
+  // Sin red no se envía: la navegación caería en la pantalla de error del navegador. El enlace no se gasta.
+  if (sinRed()) { avisar?.(); if (despues) alVolverSenal(despues); return; }
   const f = document.createElement("form");
   f.method = "post"; f.action = accion; f.style.display = "none";
   document.body.appendChild(f); f.submit(); f.remove();
@@ -33,7 +48,9 @@ function cuandoPuedaCargar(fn: () => void): void {
       const t = Date.now() - t0;
       if (!ok) fallo = true;
       if (ok && (fallo || t >= ARRANQUE_MS)) { fn(); return; }
+      if (!ok && sinRed()) { avisar?.(); alVolverSenal(() => cuandoPuedaCargar(fn)); return; }
       if (t < TOPE_MS) window.setTimeout(probar, PASO_MS);
+      else if (!ok) { avisar?.(); alVolverSenal(() => cuandoPuedaCargar(fn)); }
     });
   };
   window.setTimeout(probar, PASO_MS);

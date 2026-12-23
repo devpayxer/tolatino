@@ -241,14 +241,29 @@ export async function vencerCitas(f: { negocio?: string; userId?: string; numero
   if (Date.now() - ultimoBarrido > 60_000) { ultimoBarrido = Date.now(); await recordatorios().catch(() => undefined); await borrarNotas().catch(() => undefined); await borrarEntradas().catch(() => undefined); await import("./total-escrito").then((t) => t.vencerTotales()).catch(() => undefined); await import("./ayuda-cita").then((a) => a.purgarFotosAyuda()).catch(() => undefined); }
 }
 
-/* §3: la nota cifrada de una cita (op_private) se borra a los sp_notas_purga_dias (Configuración) de que la cita termina (terminada, cancelada, vencida o
-   no confirmada). Lo hace el barrido de citas; el guardián privacidadSalud vigila que nadie más la toque. */
+/* Seguridad · S-36 · Lo privado de una cita de Doctores o Profesionales sale junto, en una sola sentencia: la nota, el motivo o la situación, el nombre del
+   paciente y su edad (op_private) y, de los detalles, «para quién» y el seguro (queda solo si lo aceptaron). A los sp_notas_purga_dias (Configuración) de
+   terminada, cancelada, vencida o no confirmada; la que no llega a cerrarse, a esos días después de los ESPERA_TOTAL_DIAS que se espera el total, contados
+   desde la fecha de la cita. Lo de las inscripciones (niño, iglesia, otra persona) y la casa tiene su plazo y su barrido; del destinatario de un envío, solo la nota, al terminar.
+   Por tandas, con su índice (0806), sin esperar por una cita que otro tiene tomada. Guardianes purgaPorRazon y loPrivadoDeLaCita. */
+const ESPERA_TOTAL_DIAS = 30;
+const DIAS_PRIVADO = cfgSql("sp_notas_purga_dias");
 async function borrarNotas() {
   await qAcceso({ sistema: "barrido-citas" },
-    `update op_private p set note_enc = null, purge_at = now() from operations o
-      where o.id = p.operation_id and p.note_enc is not null and o.status in ('done', 'cancelled', 'expired', 'declined')
-        and p.reason not in ('nino', 'fe', 'casa') -- 9n-5 · esas tienen su plazo (ninos_purga_dias, vis_purga_dias) y su barrido; aquí, solo lo de Salud, Pro y el destinatario
-        and coalesce(o.done_at, o.cancelled_at, o.updated_at) < now() - make_interval(days => ${cfgSql("sp_notas_purga_dias")})`);
+    `with z as (
+       select p.operation_id from op_private p join operations o on o.id = p.operation_id
+        where (p.note_enc is not null or p.patient_enc is not null or p.patient_age is not null or p.purge_at is null or coalesce(p.reason, 'destinatario') <> 'destinatario')
+          and coalesce(p.reason, '') not in ('nino', 'fe', 'casa', 'otro')
+          and ((o.status in ('done', 'cancelled', 'expired', 'declined') and coalesce(o.done_at, o.cancelled_at, o.updated_at) < now() - make_interval(days => ${DIAS_PRIVADO}))
+            or (o.kind = 'appointment' and o.status in ('pending', 'change_proposed', 'confirmed')
+                and coalesce(o.scheduled_at, o.sent_at) < now() - make_interval(days => ${ESPERA_TOTAL_DIAS} + ${DIAS_PRIVADO})))
+        order by p.operation_id limit 500 for update of p, o skip locked),
+     d as (
+       update operations o set details = (o.details - 'para' - 'seguro') || case when jsonb_typeof(o.details->'seguro') = 'object' and coalesce(o.details->'seguro'->>'kind', '') <> 'none'
+                then jsonb_build_object('seguro', jsonb_build_object('acepta', coalesce((o.details->'seguro'->>'acepta')::boolean, false))) else '{}'::jsonb end
+         from z where o.id = z.operation_id and o.details->>'rubro' in ('salud', 'pro') and (o.details ? 'para' or o.details ? 'seguro'))
+     update op_private p set note_enc = null, patient_enc = null, patient_age = null, interp = false, reason = case when p.reason = 'destinatario' then p.reason end, purge_at = now()
+       from z where p.operation_id = z.operation_id`);
 }
 
 /* Cómo entrar a la casa (la llave, el código): la copia de la cita (details.accesoNota) se borra a los mismos días de que termina, y con ella la de la urgencia

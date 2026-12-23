@@ -242,6 +242,7 @@ export type HerrFe = {
   bil: boolean; help: HelpFe[]; sinid: boolean; agotado: boolean; catequesis: boolean; hayCurso: boolean;
   resp: RespFe; fechas: FechaFe[]; ayudaHor: AyudaHorFe[]; ayudaViva: AyudaHorFe[]; sinCulto: string[]; ayudaDia: AyudaDiaFe | null; confirmado: string | null; transmision: string | null; cerradoHasta: string | null; ahora: number;
   h24: boolean; plan: boolean; paises: PaisRep[]; repatria: boolean; totales: PrecioFe[]; piezas: PrecioFe[]; preciosAl: string | null; hoy: string;
+  turnos: boolean; // Ig-6: el interruptor iglesias.turnos de su ciudad
   conCaja: boolean; conPieza: boolean; mixta: boolean; // Ig-2: si puede usar cada forma, y si además de tienda es otra cosa
 };
 
