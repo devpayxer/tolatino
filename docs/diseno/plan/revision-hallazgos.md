@@ -264,7 +264,7 @@ Dónde: /cuenta/vecinos, teléfono, ES, vecino 5705550611. Pasos: 1) silenciar a
 
 ## Super Admin
 
-Sin recorrer: repartidores, cambios sensibles de un negocio y reportes de mensajes en Colas; de las firmas dobles, solo se probaron fusionar cuentas y cerrar una ciudad; editar macros, plantillas, catálogo, Crecimiento y Ciudades. En inglés y computadora, solo una muestra.
+Sin recorrer todavía: aprobar a un repartidor independiente, cambios sensibles de un negocio y reportes de mensajes en Colas; aprobar cupones y campañas, patrocinios, el asistente y los ajustes de una ciudad, y mover o fusionar categorías. De las firmas dobles, solo se probaron fusionar cuentas y cerrar una ciudad. Las Colas, en inglés, solo una muestra.
 
 ### ADM-1 · La cola «Eventos a revisar» trae 8 casos que no se pueden decidir ni cerrar (sandbox recién sembrado) · menor
 
@@ -379,6 +379,54 @@ Dónde: /admin/colas?cola=cambio&caso=53, computadora y teléfono, ES, segundo a
 Dónde: /admin/planes?tab=ing, computadora, ES (admin 0199). Pasos: 1. CONCILIACIÓN DIARIA. 2. Tocar «sáb, 19 de dic» (o «vie, 18 de dic»), que dice SIN CORRER. Se ve: título «Este día todavía no se concilió» con el texto «Stripe y nuestro libro dicen lo mismo.» (nunca se compararon). Debería verse: que no se ha comparado / que se puede conciliar; no afirmar que cuadra (es el guardián del dinero). Código: apps/web/app/admin/Planes.tsx:93 (el `s` solo distingue «fallo»). Repetido: 19 dic y, tras recargar, 18 dic.
 
 **Comprobación:** Comprobado en admin/Planes.tsx:93: el texto solo cambia cuando la corrida falló.
+
+### ADM-30 · Con el Super Admin en inglés, el horario y el plazo de Soporte salen en español («lunes a viernes, de 9 AM a 6 PM», «Due mañana antes de las 4:21 PM») · se nota
+
+Dónde: /admin/soporte y ficha de un caso, computadora, EN, admin. Pasos: 1 navegador en EN 2 Soporte 3 abrir un caso nuevo. Se ve: «Deadline: team hours (lunes a viernes, de 9 AM a 6 PM).» y en la ficha DEADLINE «Due mañana antes de las 4:21 PM». Debería verse: «Monday to Friday…», «Due tomorrow before…». Código: apps/web/app/admin/soporte/page.tsx:29 (horarioEquipo(h, true) fijo en español) y el plazoDicho del mismo archivo. Repetido: lista (dos cargas) y ficha TK-5213. No está en ingles.md.
+
+**Comprobación:** Comprobado en soporte/page.tsx:29: el horario se pide siempre en español.
+
+### ADM-31 · «Nuevo sinónimo»: lo que hay que escribir va en el único campo, rotulado «MOTIVO» («Queda en la auditoría con tu nombre») · se nota
+
+Dónde: /admin/catalogo?tab=syn › Agregar sinónimo, computadora, EN (igual ES por código), admin. Se ve: título «New synonym», instrucción «Write: word → synonym1, synonym2» y un solo campo «REASON» con texto fantasma «It stays in the audit log under your name.»; el motivo que queda en la auditoría es fijo «Agregado desde Catálogo» (también en inglés). Debería verse: campo «SINÓNIMO» (palabra → sinónimos) y, si se pide, el motivo aparte (como «Agregar subcategoría»). Código: apps/web/app/admin/Catalogo.tsx:347 (nota:"interna" reutiliza el campo de motivo) y acciones-catalogo.ts:354 (reason fijo). Repetido: dos aperturas de la hoja, una palabra creada y luego apagada.
+
+**Comprobación:** Visto en pantalla; el código citado reutiliza el campo del motivo.
+
+### ADM-32 · Campaña con una fecha que no existe («2026-02-30 10:00», «2026-13-45 99:00») tumba el Super Admin: «Application error: a server-side exception» y se pierde todo lo escrito · se nota
+
+Dónde: /admin/crecimiento?t=camp, computadora, EN, admin. Pasos: 1 llenar nombre, títulos y textos 2 WHEN «2026-02-30 10:00» 3 Schedule › motivo › Schedule. Se ve: pantalla en blanco con «Application error… Digest», HTTP 500; no se crea nada. Debería verse: «Esa fecha no existe» en el formulario (el campo es de texto libre; lo demás sí da mensaje: enlace externo, formato). Código: apps/web/lib/crecimiento/campanas.ts:76-83 (solo revisa el patrón y la base hace $2::timestamp sin atrapar). Repetido: 13-45 y 02-30, dos cargas. Misma clase en Destacados › Pin an event: FROM «2026-12-32» → misma pantalla de error (lib/crecimiento/destacados.ts).
+
+**Comprobación:** Comprobado en campanas.ts:76-83: solo mira la forma de la fecha, y la base falla al convertirla. En Destacados, solo visto en pantalla.
+
+### ADM-33 · La fecha de apertura de la landing acepta fechas pasadas o que no existen y las publica: «Opens on January 1, 2020»; con 2027-02-30 la landing dice «March 2» y el admin «2027-02-30» · se nota
+
+Dónde: /admin/crecimiento?t=lista → /acceso (público), computadora admin EN y teléfono público EN, admin. Pasos: 1 escribir 2020-01-01 (o 2027-02-30) 2 Show the date › motivo › Save 3 abrir /acceso. Se ve: «OPENS ON JANUARY 1, 2020»; con 02-30, «OPENS ON MARCH 2, 2027» y en el admin «Opens on 2027-02-30». Debería verse: rechazar fecha pasada o inexistente y enseñar en la hoja cómo quedará antes de publicar. Código: apps/web/lib/crecimiento/lista.ts (guardar fecha: solo patrón). Repetido: 02-30 dos veces y una fecha pasada. La fecha quedó OCULTA como estaba.
+
+**Comprobación:** Visto en pantalla dos veces con fecha inexistente y una con fecha pasada.
+
+### ADM-34 · Crecimiento: «Atrás» desde la confirmación (o cuando el servidor la rechaza) borra todo el formulario · se nota
+
+Dónde: /admin/crecimiento?t=camp (igual enlaces y promotores por código), computadora, EN, admin. Pasos: 1 llenar la campaña (quién, nombre, dos títulos, dos textos, hora) 2 Schedule › motivo › Schedule con algo mal (p. ej. enlace «https://…»: «The link is a To'Latino path…») 3 Back para corregir. Se ve: los 7 campos vacíos y el público vuelto a «Neighbors» (3 personas). Debería verse: el formulario como estaba (la macro de Soporte sí lo conserva). Código: apps/web/app/admin/Crecimiento.tsx:57-59 (`if (conf) return …` desmonta Campanas/Enlaces y su estado local). Repetido: dos veces (enlace externo y fecha mal) y en Featured › Pin an event (las fechas vuelven a las de fábrica). La confirmación tampoco resume a quién, cuándo ni el texto que se va a mandar.
+
+**Comprobación:** Visto en pantalla dos veces.
+
+### ADM-35 · Super Admin en inglés: listas enteras en español (categorías del Catálogo, descripciones de Comisiones/Impuestos/Flags, matriz de permisos y roles) · se nota
+
+Dónde: computadora, EN, admin. Lista por sección: Catalog › Categories: los 17 nombres y sus líneas fijas («Comida y Bebidas», «Servicios del Hogar»…), aunque la ficha sí dice «Shops & Stores»; Businesses: etiquetas de categoría como «Servicios del Hogar · No owner on To’Latino»; Plans › Fees: «Comisión inicial (Super Admin › Planes)», «Fase 4 · planes recurrentes»; Plans › Taxes: «Tasa general del estado… Por confirmar con el contador»; System › Flags: descripciones («Apps · las cuentas de revisión…», «El Compa · app y web»); System › Team: roles «CIUDAD MANAGER», «SOPORTE», «FINANZAS» y en la matriz «VER/EDITAR/APROBAR», «Inicio, Colas, Usuarios…»; System › Settings: «…“The team is available lunes a viernes, de 9 AM a 6 PM”» (ver ADM-30). Código: apps/web/app/admin/Catalogo.tsx:37 (la lista solo recibe `es` y `line` en español); el resto son textos de la base sin inglés. Repetido: dos cargas de cada una. (No incluye lo ya en ING-1/ING-2/ADM-13 ni nombres/textos que escribió la gente.) También: Growth › Promoters «1 businesses brought».
+
+**Comprobación:** Solo visto en pantalla.
+
+### ADM-36 · Comisiones muestra claves internas como título: «evp», «insc», «noche» · se nota
+
+Dónde: /admin/planes?tab=fees, computadora, ES y EN, admin. Pasos: 1 Planes › Comisiones. Se ve: tres tarjetas tituladas «evp», «insc» y «noche» (8 %, 8 %, 5 % + $1) con «Schedule change»: es donde se cambia dinero. Debería verse: «Evento privado», «Inscripciones», «Mesas de noche». Código: apps/web/app/admin/Planes.tsx:41 (KIND no trae evp, insc ni noche). Repetido: en inglés y en español.
+
+**Comprobación:** Comprobado en Planes.tsx:41: esas tres claves no tienen nombre.
+
+### ADM-37 · Ajustar puntos a alguien sin ciudad solo dice «It could not be adjusted.» (con monedas sí dice «La persona no tiene ciudad») · menor
+
+Dónde: /admin/usuarios/{id} › Community › Points and coins › Adjust points, computadora, EN, admin; cuenta nueva sin ciudad. Pasos: Add › 20 › motivo › Apply. Se ve: «It could not be adjusted.» sin decir por qué. Debería verse: «La persona no tiene ciudad». Código: apps/web/app/admin/acciones-gam.ts:171 (falta el caso /ciudad/ que sí tiene la línea 247). Repetido: dos intentos (50 y 20 puntos).
+
+**Comprobación:** Comprobado en acciones-gam.ts:172: el caso «sin ciudad» cae en el mensaje general.
 
 ## Buscador, inglés y Centro de ayuda
 
