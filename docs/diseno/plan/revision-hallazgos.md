@@ -1,6 +1,6 @@
 # Revisión en pantalla: hallazgos
 
-_Carril Revisión, 23 dic 2026, sobre `main` 204bd03, en una base local recién sembrada. No incluye nada de seguridad: eso va aparte. Las capturas quedan en la máquina de la revisión._
+_Carril Revisión, 23 dic 2026, sobre `main` 204bd03, en una base local recién sembrada. No incluye nada de seguridad: eso va aparte. Las capturas quedan en la máquina de la revisión, salvo las que alguien pide (`revision-capturas/`)._
 
 «Comprobación» la hizo otro modelo intentando refutar el hallazgo. Lo que no la lleva está sin comprobar.
 
@@ -370,3 +370,11 @@ Casi todas las pantallas de cliente: «Mi cuenta · To'Latino», «Tu cita…»,
 
 Sin sesión, ES y EN. Ejemplos servidos: /ayuda/mandao «Le llegó el link a quien entrega (9w-12m2)»; /ayuda/transferir-boletos «(bol_transferir_h)»; /ayuda/cancelar-y-devoluciones-de-boletos «(bol_cancelar_h, Configuración › Eventos)»; /ayuda/lista-de-espera «(espera_oferta_min, Configuración)»; /ayuda/mi-cuenta «(LAUNCH-CHECKLIST)»; /ayuda/pagar-con-tarjeta y /ayuda/plan-pro un apartado «Sandbox» con tarjetas de prueba; /ayuda/renta-de-herramienta «(Equipo) ¿Dónde lo veo? Super Admin › …»; rutas como /cita/{n} y /pre/{número}; y marcadores sin llenar «{N} minutos» en /ayuda/comprar-boletos y /ayuda/rsvp-gratis.
 Debería: texto para personas; lo del equipo, en artículos con audiencia de equipo. El Compa también se alimenta de aquí. Código: docs/ayuda/*.md (audiencia vecino); indexador apps/web/lib/compa/ayuda-indice.ts. Repetido: araña en ES y EN y segunda pasada (ayu.txt).
+
+## Las demás categorías, en inglés y computadora (en curso)
+
+### CAT-1 · En computadora, tocar un servicio de la lista no lo elige: solo se reservan los 2 de la tarjeta de la derecha · frena abrir
+
+Dónde: /n/barberia-el-primo, computadora 1280, EN, vecino 5705550155. Pasos: 1) abrir la ficha; 2) en «Services» tocar «Fade» (o «Cut + beard», «Kids cut», «Classic shave»); 3) o tocar «See 6» en «Booking» y después el servicio. Se ve: la fila solo se rodea de negro; «Booking» sigue en «Choose a service», total «—» y «Continue» apagado. «See 6» solo baja a la misma lista: 4 de 6 servicios no se pueden reservar. Debería verse: el servicio tocado, elegido en la tarjeta. Captura: revision-capturas/cat-1.png. Código: apps/web/app/(app)/n/[id]/FichaNueva.tsx:321. Repetido: dos cargas desde cero.
+
+**Comprobación:** Comprobado: captura, y `pick` (línea 321) llama siempre a `abrirReserva`, la hoja del teléfono; en computadora toca `elegirDesk({ svc: id })` (línea 158), como el botón del equipo en la 663. Solo probado en esta barbería; el código es común a las fichas con esa tarjeta de cita.
