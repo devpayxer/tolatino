@@ -16,14 +16,13 @@ import { apunteGuardar, apunteQuitar, apuntesMas, equipoGuardar, equipoQuitar, h
 
 const caja = (ymd: string, es: boolean) => cajaFecha(`${ymd}T12:00:00Z`, "UTC", es);
 const fechaL = (ymd: string, es: boolean) => { const c = caja(ymd, es); return es ? `${c.dd} ${c.mo} ${ymd.slice(0, 4)}` : `${c.mo} ${c.dd}, ${ymd.slice(0, 4)}`; };
-const ymdDe = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 /* Dentro de n meses, el mismo día (o el último del mes): solo la fecha que se propone en el campo; la persona la cambia. */
-const enMeses = (n: number) => { const [y, m, d] = ymdDe(new Date()).split("-").map(Number) as [number, number, number], k = m - 1 + n, Y = y + Math.floor(k / 12), M = k % 12;
+const enMeses = (hoy: string, n: number) => { const [y, m, d] = hoy.split("-").map(Number) as [number, number, number], k = m - 1 + n, Y = y + Math.floor(k / 12), M = k % 12;
   return `${Y}-${String(M + 1).padStart(2, "0")}-${String(Math.min(d, new Date(Date.UTC(Y, M + 1, 0)).getUTCDate())).padStart(2, "0")}`; };
 type Modo = null | { k: "equipo"; id: string | null } | { k: "anotar" } | { k: "rec"; equipo: Equipo | null };
 const EQ0 = { kind: "", nombre: "", marca: "", modelo: "", anio: "", garantia: "", nota: "" };
 
-export function Casa({ es, yo, c, tipos, equipos, recs, gars, hist, serv }: { es: boolean; yo: Yo; c: MiCasa; tipos: TipoEquipo[]; equipos: Equipo[]; recs: RecCasa[]; gars: CitaCasa[]; hist: Pagina<CitaCasa>; serv: Pagina<Apunte> }) {
+export function Casa({ es, hoy, yo, c, tipos, equipos, recs, gars, hist, serv }: { es: boolean; /* el día de la persona (hoy_de_persona), no el del navegador */ hoy: string; yo: Yo; c: MiCasa; tipos: TipoEquipo[]; equipos: Equipo[]; recs: RecCasa[]; gars: CitaCasa[]; hist: Pagina<CitaCasa>; serv: Pagina<Apunte> }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), nm = (b: Bi) => (es ? b.es : b.en || b.es), OPC = E2("OPCIONAL", "OPTIONAL");
   const router = useRouter(), ui = useCuentaUi(), [ocupado, start] = useTransition();
   const [modo, setModo] = useState<Modo>(null), [err, setErr] = useState(""), [eq, setEq] = useState(EQ0), [an, setAn] = useState({ que: "", fecha: "", costo: "", nota: "", equipo: "" }), [rc, setRc] = useState({ que: "", fecha: "", cada: "" });
@@ -41,8 +40,8 @@ export function Casa({ es, yo, c, tipos, equipos, recs, gars, hist, serv }: { es
 
   const nuevoEq = () => { setEq(EQ0); abrir({ k: "equipo", id: null }); };
   const editaEq = (e: Equipo) => { setEq({ kind: e.kind, nombre: e.nombre ?? "", marca: e.marca ?? "", modelo: e.modelo ?? "", anio: e.anio ? String(e.anio) : "", garantia: e.garantia ?? "", nota: e.nota ?? "" }); abrir({ k: "equipo", id: e.id }); };
-  const nuevoRec = (e: Equipo | null) => { setRc({ que: e?.tarea ? nm(e.tarea) : "", fecha: e?.cada ? enMeses(e.cada) : "", cada: e?.cada ? String(e.cada) : "" }); abrir({ k: "rec", equipo: e }); };
-  const nuevoAn = () => { setAn({ que: "", fecha: ymdDe(new Date()), costo: "", nota: "", equipo: "" }); abrir({ k: "anotar" }); };
+  const nuevoRec = (e: Equipo | null) => { setRc({ que: e?.tarea ? nm(e.tarea) : "", fecha: e?.cada ? enMeses(hoy, e.cada) : "", cada: e?.cada ? String(e.cada) : "" }); abrir({ k: "rec", equipo: e }); };
+  const nuevoAn = () => { setAn({ que: "", fecha: hoy, costo: "", nota: "", equipo: "" }); abrir({ k: "anotar" }); };
 
   const filaRec = (r: RecCasa): Fila => ({ key: r.id, ic: r.tipo === "equipo" ? "wrench" : "bell", al: "flex-start", t: nm(r.titulo), tag: r.toca ? [E2("YA TOCA", "DUE NOW"), "action"] : r.aplazado ? [E2("APLAZADO", "SNOOZED"), "neutral"] : null,
     s: (r.aplazado ? E2(`aplazado al ${fechaL(r.aplazado, true)}`, `snoozed to ${fechaL(r.aplazado, false)}`) : fechaL(r.fecha, es)).toUpperCase(), x: r.cada ? E2(`Cada ${r.cada} ${r.cada === 1 ? "mes" : "meses"}.`, `Every ${r.cada} ${r.cada === 1 ? "month" : "months"}.`) : undefined,
