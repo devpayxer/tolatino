@@ -130,13 +130,13 @@ async function main() {
     ok((await cfgFalla('connect_pago_cents', 20)) === null && (await cfgFalla('connect_instant_bp', 100)) === null, 'bajar un costo siempre se deja (20 ¢ por pago; 1 %)');
     await config('connect_instant_bp', 150);
     await config('connect_pago_cents', 25);
-    const CF = cargar('apps/web/lib/config.ts', { './db': base, './admin': { auditar: async () => {} }, './cache-aviso': { cacheConAviso: () => ({ olvidar() {}, leer: async () => new Map() }) } });
+    const CF = cargar('apps/web/lib/config.ts', { './db': base, './admin': { auditar: async () => {} }, './numero-escrito': cargar('apps/web/lib/numero-escrito.ts'), './cache-aviso': { cacheConAviso: () => ({ olvidar() {}, leer: async () => new Map() }) } });
     const rc = await CF.cambiarConfig(ADM, 'connect_instant_bp', '300', 'Prueba: Stripe sube');
     ok(!rc.ok && /«Cobrar ahora» daría pérdida en Allentown, Hazleton\. Sube primero su tarifa en Repartidores › Tarifas \(Allentown: cargo fijo al menos \$1\.75 y cargo después del umbral al menos 3\.5 %; Hazleton: cargo fijo al menos \$1\.75 y cargo después del umbral al menos 3\.5 %\)/.test(rc.msg)
         && /“Cash out now” would lose money in Allentown, Hazleton\. Raise its rate first in Drivers › Rates \(Allentown: flat fee at least \$1\.75/.test(rc.en ?? ''),
       `Super Admin › Configuración lo dice antes, con TODAS las ciudades y lo que hay que subir: «${rc.ok ? '' : rc.msg}»`);
     // La ventana: el servidor no ve la tarifa (como si entrara justo después de su pregunta); la base la ve y lo rechaza; cambiarConfig lo dice igual.
-    const CFc = cargar('apps/web/lib/config.ts', { './db': baseCiega(/from cobrar_ahora_bajo_piso\(/, { rows: [] }), './admin': { auditar: async () => {} }, './cache-aviso': { cacheConAviso: () => ({ olvidar() {}, leer: async () => new Map() }) } });
+    const CFc = cargar('apps/web/lib/config.ts', { './db': baseCiega(/from cobrar_ahora_bajo_piso\(/, { rows: [] }), './admin': { auditar: async () => {} }, './numero-escrito': cargar('apps/web/lib/numero-escrito.ts'), './cache-aviso': { cacheConAviso: () => ({ olvidar() {}, leer: async () => new Map() }) } });
     let rcc; try { rcc = await CFc.cambiarConfig(ADM, 'connect_instant_bp', '300', 'Prueba: la ventana'); } catch (e) { rcc = { ok: false, msg: `ERROR ${e.message}` }; }
     ok(!rcc.ok && /^Con ese costo, «Cobrar ahora» daría pérdida en Allentown, Hazleton\./.test(rcc.msg) && /^With that cost/.test(rcc.en ?? '') && (await v1(`select cfg_int('connect_instant_bp') as b`)).b === 150,
       `si el «no» llega de la base (platform_config_cobrar_ahora), cambiarConfig lo dice con las mismas palabras y no cambia nada: «${rcc.ok ? '' : rcc.msg.slice(0, 90)}»`);

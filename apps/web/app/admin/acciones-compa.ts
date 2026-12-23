@@ -39,7 +39,8 @@ export async function compaLevantar(id: string, motivo: string): Promise<ResAdm>
 export async function compaTope(dolares: string, motivo: string): Promise<ResAdm> {
   const s = await staff();
   if (!s || !s.puede("compa", "aprobar")) return SIN();
-  return res(await cambiarTope(s, String(dolares ?? ""), String(motivo ?? "")));
+  const r = await cambiarTope(s, String(dolares ?? ""), String(motivo ?? ""));
+  return !r.ok && r.en ? { ok: false, mensaje: dosIdiomas((await idioma()) !== "en", r.msg, r.en) } : res(r);
 }
 
 export async function compaAutoNegocio(negocio: string, apagar: boolean, motivo: string): Promise<ResAdm> {

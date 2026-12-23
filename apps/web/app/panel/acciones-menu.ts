@@ -14,6 +14,7 @@ import { AGOTADO_SQL, QUEDAN_SQL } from "@/lib/menu";
 import { catalogoOn } from "@/lib/onb/alta-catalogo";
 import { esClaseImpuesto } from "@/lib/clases-impuesto";
 import { comoTalla } from "@/lib/unidad-venta";
+import { centavosDe, leerDinero, primerMal } from "@/lib/numero-escrito";
 
 type Bi = { es: string; en: string };
 const no = (es: string, en: string): Res => ({ ok: false, mensaje: { es, en } });
@@ -97,9 +98,10 @@ export async function platoGuardar(negocio: string, itemId: string, entra: Plato
     if (!nuevo && !prev) return no("Ese plato ya no está en tu menú.", "That item is no longer on your menu.");
     const p = prev ? completar(entra, prev) : entra;
     const name = txt(p?.name, 60), en = txt(p?.en, 60), desc = txt(p?.desc, 140), descEn = txt(p?.descEn, 140);
-    const cents = Math.round((parseFloat(String(p?.price ?? "").replace(/[^0-9.]/g, "")) || 0) * 100);
+    const cents = centavosDe(p?.price, 0), malP = primerMal([p?.price, leerDinero]);
     if (name.length < 2) return no("Escribe el nombre del plato.", "Write the item name.");
-    if (cents <= 0 || cents > 1_000_000) return no("Escribe el precio.", "Enter the price.");
+    if (malP) return no(malP.es, malP.en);
+    if (!(cents > 0 && cents <= 1_000_000)) return no("Escribe el precio.", "Enter the price.");
     if (!ID.test(String(p?.sec))) return no("Elige la categoría.", "Pick the category.");
     const ch = (Array.isArray(p?.ch) ? p.ch : []).filter((x) => x === "dlv" || x === "pick");
     const sell = !!p?.sell;
@@ -384,8 +386,10 @@ export async function grupoGuardar(negocio: string, grpId: string, p: { es: stri
   const nuevo = grpId === "new";
   if (!nuevo && !ID.test(grpId)) return no("Ese grupo no existe.", "That group doesn’t exist.");
   const es = txt(p?.es, 40), en = txt(p?.en, 40);
-  const opts = (Array.isArray(p?.o) ? p.o : []).map((o) => ({ es: txt(o?.es, 40), en: txt(o?.en, 40), cents: Math.max(0, Math.min(100_000, Math.round((parseFloat(String(o?.p ?? "0").replace(/[^0-9.]/g, "")) || 0) * 100))), on: o?.on !== false })).filter((o) => o.es).slice(0, 30);
+  const opts = (Array.isArray(p?.o) ? p.o : []).map((o) => ({ es: txt(o?.es, 40), en: txt(o?.en, 40), cents: Math.min(100_000, centavosDe(o?.p, 0)), on: o?.on !== false })).filter((o) => o.es).slice(0, 30);
   if (es.length < 2) return no("Escribe el nombre del grupo.", "Write the group name.");
+  const malO = primerMal(...(Array.isArray(p?.o) ? p.o : []).filter((o) => txt(o?.es, 40)).map((o) => [o?.p, leerDinero] as const));
+  if (malO) return no(malO.es, malO.en);
   if (!opts.length) return no("Agrega al menos una opción con nombre.", "Add at least one named option.");
   const max = Math.max(1, Math.min(Math.round(Number(p?.max) || 1), opts.length));
   const use = [...new Set((Array.isArray(p?.use) ? p.use : []).filter((x) => ID.test(String(x))))];

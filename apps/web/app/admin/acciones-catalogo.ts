@@ -17,6 +17,7 @@ import { dosIdiomas } from "@/lib/dos-idiomas";
 import { rubroDe } from "@/lib/oficios";
 import { errorDelCatalogo } from "@/lib/catalogo-errores";
 import { cambioDeTipo } from "@/lib/tipo-cambio";
+import { leerDolares } from "@/lib/numero-escrito";
 
 const no = (mensaje: string): ResAdm => ({ ok: false, mensaje });
 const limpio = (m: unknown, max = 500) => (typeof m === "string" ? m.replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").replace(/\s+/g, " ").trim().slice(0, max) : "");
@@ -334,7 +335,7 @@ export async function limiteCambiar(key: string, valorTxt: string, motivo: strin
   if (!s || s.role !== "admin" || !s.puede("cat", "editar")) return no(E2("Solo un Admin cambia los límites del plan.", "Only an Admin changes the plan limits."));
   if (!LIMITES_PLAN.some((l) => l.key === key)) return no(E2("Ese límite no existe.", "That limit does not exist."));
   const r = await cambiarConfig(s.id, key, String(valorTxt ?? ""), limpio(motivo, 300), { desde: "/admin/catalogo?tab=mod" });
-  if (!r.ok) return no(r.msg);
+  if (!r.ok) return no(r.en ? E2(r.msg, r.en) : r.msg);
   listo();
   return { ok: true, mensaje: E2(`Guardado: ${r.v}. Aplica desde ahora en todas las ciudades.`, `Saved: ${r.v}. It applies from now on in every city.`) };
 }
@@ -468,9 +469,11 @@ export async function topeCargoDealer(dolares: string, motivo: string): Promise<
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await staff();
   if (!s || s.role !== "admin") return no(E2("Solo un Admin cambia el tope del cargo del dealer.", "Only an Admin changes the dealer charge cap."));
-  const v = Math.round(Number(String(dolares ?? "").replace(/[^0-9.]/g, "")));
+  const leido = leerDolares(dolares);
   const m = limpio(motivo, 300);
-  if (!(Number.isFinite(v) && v >= 0 && v <= 2000) || !String(dolares ?? "").trim()) return no(E2("Escribe el tope en dólares (de $0 a $2,000).", "Write the cap in dollars ($0 to $2,000)."));
+  if (!leido.ok && String(dolares ?? "").trim()) return no(E2(leido.msg.es, leido.msg.en));
+  const v = leido.ok ? leido.v / 100 : NaN;
+  if (!(v >= 0 && v <= 2000)) return no(E2("Escribe el tope en dólares (de $0 a $2,000).", "Write the cap in dollars ($0 to $2,000)."));
   if (m.length < 3) return no(E2("Escribe el motivo.", "Write the reason."));
   const A = await import("@/lib/autos");
   // 5i · El tope es un valor de Configuración: lo escribe cambiarConfig (límites del catálogo, auditoría antes → después); los dealers que

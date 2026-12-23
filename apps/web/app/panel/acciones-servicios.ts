@@ -202,6 +202,7 @@ export async function servicioMover(negocio: string, itemId: string, dir: number
 export async function modeloGuardar(negocio: string, model: string, renta: number | null, comision: number | null): Promise<Res> {
   return hacer(negocio, async (c, a) => {
     if (!["emp", "comm", "chair"].includes(model)) return no("Elige cómo trabajas.", "Pick how you work.");
+    if (model === "chair" && renta != null && !Number.isFinite(Number(renta))) return no("Escribe la renta de la silla.", "Write the chair rent.");
     const antes = (await c.query<{ m: string }>(`select svc_model as m from businesses where id = $1`, [a.negocio.id])).rows[0]?.m;
     await c.query(`update businesses set svc_model = $2, svc_rent_cents = $3, svc_comm_pct = $4, updated_at = now() where id = $1`,
       [a.negocio.id, model, model === "chair" && renta != null ? ent(Number(renta) * 100, 0, 500000, 0) : null, model === "comm" && comision != null ? ent(comision, 0, 100, 60) : null]);

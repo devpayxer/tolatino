@@ -16,6 +16,7 @@ import type { ModoPaga, VistaPaga } from "@/lib/reparto-paga";
 import { pagaGuardar, tarifaAnular, tarifaGuardar, tarifaMalTiempo, tarifaSimular, type PicoIn, type ZonaIn } from "./acciones-tarifas";
 import { ConfirmarMotivo, Toast, useAncho, useToast, type Confirmar } from "./Colas";
 import { useE2 } from "./idioma-admin";
+import { centavosDe, leerDinero, malEscrito, numeroDe, tecleo } from "@/lib/numero-escrito";
 
 type N = "QtyStepper" | "Tag" | "Button";
 const { QtyStepper, Tag, Button } = UI as unknown as Record<N, ComponentType<any>>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -28,10 +29,10 @@ const HORA_OK = /^(?:(?:[01]\d|2[0-3]):[0-5]\d|24:00)$/;
 function leerZonas(zs: ZonaEd[]): ZonaIn[] | null {
   const fuera: ZonaIn[] = [];
   for (const z of zs) {
-    const m = /^(\d{1,2})(?:\.(\d{1,2}))?$/.exec(z.extra.trim());
+    const extraCents = numeroDe(z.extra, (t) => leerDinero(t, { max: 99.99 }));
     const pts = z.puntos.split(/[\n;]+/).map((l) => l.trim()).filter(Boolean).map((l) => l.split(",").map((x) => x.trim()));
-    if (!m || z.nombre.trim().length < 2 || pts.length < 3 || pts.some((q) => q.length !== 2 || !/^-?\d{1,3}(?:\.\d+)?$/.test(q[0]!) || !/^-?\d{1,3}(?:\.\d+)?$/.test(q[1]!))) return null;
-    fuera.push({ nombre: z.nombre.trim(), extraCents: Number(m[1]) * 100 + Number((m[2] ?? "").padEnd(2, "0") || 0), poligono: pts.map(([a, b]) => ({ lat: Number(a), lng: Number(b) })) });
+    if (!(extraCents >= 0) || z.nombre.trim().length < 2 || pts.length < 3 || pts.some((q) => q.length !== 2 || !/^-?\d{1,3}(?:\.\d+)?$/.test(q[0]!) || !/^-?\d{1,3}(?:\.\d+)?$/.test(q[1]!))) return null;
+    fuera.push({ nombre: z.nombre.trim(), extraCents, poligono: pts.map(([a, b]) => ({ lat: Number(a), lng: Number(b) })) });
   }
   return fuera;
 }
@@ -157,7 +158,7 @@ export function Tarifas({ ciudades, vista, limites, paga }: { ciudades: CiudadTa
   const alternarMal = (): Confirmar => vista.malTiempo.prendido
     ? { titulo: E2("Apagar el mal tiempo", "Turn off bad weather"), cta: E2("Apagar", "Turn off"), sub: E2("Los viajes que se coticen desde ahora ya no llevan el extra.", "Trips quoted from now on no longer carry the extra."), plantillas: [E2("Ya paró la lluvia", "The rain stopped")], nota: "interna", hacer: (m) => tarifaMalTiempo(vista.ciudad.id, false, "0", m) }
     : { titulo: E2("Prender el mal tiempo", "Turn on bad weather"), cta: E2("Prender", "Turn on"), sub: E2("Suma el extra a los viajes que se coticen desde ahora, hasta la hora que digas (de 1 a 24 horas).", "Adds the extra to trips quoted from now on, until the time you say (1 to 24 hours)."),
-      valor: { k: E2("HORAS QUE DURA (1 A 24)", "HOURS IT LASTS (1 TO 24)"), ini: "4", max: 2 }, plantillas: [E2("Nieve en la tarde", "Snow this afternoon"), E2("Lluvia fuerte", "Heavy rain")], nota: "interna", hacer: (m, _e, v) => tarifaMalTiempo(vista.ciudad.id, true, v, m) };
+      valor: { k: E2("HORAS QUE DURA (1 A 24)", "HOURS IT LASTS (1 TO 24)"), ini: "4", max: 14 }, plantillas: [E2("Nieve en la tarde", "Snow this afternoon"), E2("Lluvia fuerte", "Heavy rain")], nota: "interna", hacer: (m, _e, v) => tarifaMalTiempo(vista.ciudad.id, true, v, m) };
   const anular = (): Confirmar => ({ titulo: E2("Anular la tarifa programada", "Cancel the scheduled rate"), cta: E2("Anular", "Cancel"), peligro: true, sub: E2("No entra en vigor y sigue la que ya valía. Queda en el historial.", "It doesn't take effect and the current one stays. It stays in the history."),
     plantillas: [E2("Se programó por error", "Scheduled by mistake")], nota: "interna", hacer: (m) => tarifaAnular(vista.ciudad.id, vista.programada!.id, m) });
 
@@ -176,9 +177,9 @@ export function Tarifas({ ciudades, vista, limites, paga }: { ciudades: CiudadTa
           s: E2("En los pedidos de comida y del mercado que lleva un repartidor independiente. Al repartidor se le paga lo mismo.", "On food and market orders carried by an independent driver. The driver is paid the same.") },
         { type: "chips", k: E2("QUIÉN PAGA", "WHO PAYS"), items: (["customer", "business", "split"] as ModoPaga[]).map((m) => ({ l: MP[m].t, v: pagaSel === m ? "selected" : "filter", onClick: () => setPagaSel(m) })) },
         { type: "note", tone: "info", icon: "info", t: MP[pagaSel].s },
-        ...(pagaSel === "split" ? [{ type: "field" as const, k: E2("LO QUE CUBRE EL NEGOCIO POR VIAJE (DE $0 A $50)", "WHAT THE BUSINESS COVERS PER TRIP ($0 TO $50)"), val: topeTxt, onChange: (v: string) => setTopeTxt(v.replace(/[^\d.]/g, "").slice(0, 6)), im: "decimal", max: 6, pre: "$",
-          help: E2("Si el viaje cuesta menos, el negocio paga solo el viaje.", "If the trip costs less, the business pays only the trip.") }] : []),
-        { type: "acts", items: [{ l: E2("Guardar", "Save"), v: "action", off: pagaSel === "split" && !/^\d{1,3}(?:\.\d{1,2})?$/.test(topeTxt.trim()), onClick: () => setConf(guardarPaga(pagaSel)) }] },
+        ...(pagaSel === "split" ? [{ type: "field" as const, k: E2("LO QUE CUBRE EL NEGOCIO POR VIAJE (DE $0 A $50)", "WHAT THE BUSINESS COVERS PER TRIP ($0 TO $50)"), val: topeTxt, onChange: (v: string) => setTopeTxt(tecleo(v)), im: "decimal", max: 12, pre: "$",
+          help: malEscrito(E2, topeTxt, (t) => leerDinero(t, { max: 50 })) ?? E2("Si el viaje cuesta menos, el negocio paga solo el viaje.", "If the trip costs less, the business pays only the trip.") }] : []),
+        { type: "acts", items: [{ l: E2("Guardar", "Save"), v: "action", off: pagaSel === "split" && !(centavosDe(topeTxt) <= 5000), onClick: () => setConf(guardarPaga(pagaSel)) }] },
       ]} />
       <Toast t={toast} desk={desk} />
     </div>);
@@ -223,7 +224,7 @@ export function Tarifas({ ciudades, vista, limites, paga }: { ciudades: CiudadTa
           ...zonasEd.flatMap((z, i): Bloque[] => [
             { type: "group", k: E2(`ZONA ${i + 1}`, `ZONE ${i + 1}`), first: i === 0 },
             { type: "field", k: E2("NOMBRE", "NAME"), val: z.nombre, onChange: (v: string) => poner(i, { nombre: v.slice(0, 40) }), max: 40 },
-            { type: "field", k: E2("EXTRA EN DÓLARES (DE 0 A 20)", "EXTRA IN DOLLARS (0 TO 20)"), val: z.extra, onChange: (v: string) => poner(i, { extra: v.replace(/[^\d.]/g, "").slice(0, 5) }), im: "decimal", max: 5 },
+            { type: "field", k: E2("EXTRA EN DÓLARES (DE 0 A 20)", "EXTRA IN DOLLARS (0 TO 20)"), val: z.extra, help: malEscrito(E2, z.extra, leerDinero), onChange: (v: string) => poner(i, { extra: tecleo(v) }), im: "decimal", max: 12 },
             { type: "field", k: E2("CONTORNO (UN PUNTO POR LÍNEA)", "OUTLINE (ONE POINT PER LINE)"), val: z.puntos, onChange: (v: string) => poner(i, { puntos: v.slice(0, 4000) }), area: true, rows: 5 },
             { type: "acts", items: [{ l: E2("Quitar esta zona", "Remove this zone"), v: "secondary", icon: "ban", onClick: () => setZonasEd((a) => (a ?? []).filter((_, j) => j !== i)) }] },
           ]),

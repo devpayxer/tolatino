@@ -15,6 +15,7 @@ import { ConfirmarMotivo, Toast, useToast, type Confirmar } from "./Colas";
 import type { ResAdm } from "./acciones-colas";
 import { useE2 } from "./idioma-admin";
 import { usd } from "@/lib/dinero-comun";
+import { leerDinero, leerPorcentaje, malEscrito } from "@/lib/numero-escrito";
 
 const dos = (c: number) => (c / 100).toFixed(2).replace(/\.00$/, "");
 const pct = (bp: number) => `${dos(bp)} %`;
@@ -35,8 +36,8 @@ export function Margenes({ v, desk, aprobarDinero }: { v: VistaMargenes; desk: b
   const V = v.vigente, P = v.programada;
   const linea = (x: ValoresMargen) => E2(`comisión ${pct(x.comisionBp)} · servicio ${pct(x.servicioBp)} (${usd(x.servicioMin)}–${usd(x.servicioMax)}) · pequeño ${usd(x.pequenoCargo)} bajo ${usd(x.pequenoBajo)}`,
     `commission ${pct(x.comisionBp)} · service ${pct(x.servicioBp)} (${usd(x.servicioMin)}–${usd(x.servicioMax)}) · small ${usd(x.pequenoCargo)} under ${usd(x.pequenoBajo)}`);
-  const campo = (k: keyof MargenTexto, l: string, suf: "%" | "$", help?: string): Bloque => ({ type: "field", k: l, val: t[k], onChange: (x: string) => setT((a) => ({ ...a, [k]: x.slice(0, 9) })), im: "decimal", max: 9,
-    ...(suf === "$" ? { pre: "$" } : { suf: "%" }), ...(help ? { help } : {}) });
+  const campo = (k: keyof MargenTexto, l: string, suf: "%" | "$", help?: string): Bloque => ({ type: "field", k: l, val: t[k], onChange: (x: string) => setT((a) => ({ ...a, [k]: x.slice(0, 12) })), im: "decimal", max: 12,
+    ...(suf === "$" ? { pre: "$" } : { suf: "%" }), help: malEscrito(E2, t[k], suf === "$" ? leerDinero : leerPorcentaje) ?? help });
   const B: Bloque[] = [
     { type: "note", tone: "info", icon: "info", t: E2("Lo que To’Latino gana de cada pedido con tarjeta, por ciudad: la comisión que paga el negocio y el cargo de servicio que paga el cliente (va entero a To’Latino; en efectivo o en el local no se cobra). Un cambio es una regla nueva con motivo y queda en la auditoría; aplica solo a pedidos nuevos. Un cambio de la comisión rige a 30 días.",
       "What To’Latino earns from each card order, per city: the commission the business pays and the service fee the customer pays (it all goes to To’Latino; cash or pay-at-store orders aren’t charged). A change is a new rule with a reason and stays in the audit log; it only applies to new orders. A commission change takes effect in 30 days.") },

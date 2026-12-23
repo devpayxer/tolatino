@@ -12,6 +12,7 @@ import { fechaIso, vendeAlcohol } from "@/lib/admin-alcohol-comun";
 import { agregarSugerido } from "@/lib/onb/alta-catalogo";
 import { editorDe } from "@/lib/modulos-editor";
 import type { Res } from "./acciones";
+import { enteroDe, leerDecimal, leerEntero, numeroDe, primerMal } from "@/lib/numero-escrito";
 
 /* 9al-7 (plan docs/diseno/plan/alcohol.md §7.1) · El alcohol desde el panel del negocio: enviar y renovar la licencia de licor (Tu página › Licencias, parte
    «page»), clasificar un artículo como alcohol (Lo que vendes, parte «cat») y revisar la identificación en el mostrador de un pedido para recoger (Hoy y
@@ -59,7 +60,9 @@ export type ArtAlcIn = { clase: string; mlUnidad: string; unidades: string; abv:
 /* Lo que trae: mililitros por unidad, unidades del paquete y grado. La misma regla al clasificar un artículo y al crear uno sugerido. */
 function leerMedida(x: { mlUnidad: string; unidades: string; abv: string }): { ok: true; ml: number; abv: number | null } | { ok: false; res: Res } {
   const mal = (es: string, en: string) => ({ ok: false as const, res: no(es, en) });
-  const mlU = Number(x.mlUnidad), uds = Number(x.unidades || "1"), abv = String(x.abv ?? "").trim() === "" ? null : Number(String(x.abv).replace(",", "."));
+  const mlU = enteroDe(x.mlUnidad), uds = enteroDe(x.unidades, 1), abv = String(x.abv ?? "").trim() === "" ? null : numeroDe(x.abv, (t) => leerDecimal(t, { decimales: 1 }));
+  const feo = primerMal([x.mlUnidad, leerEntero], [x.unidades, leerEntero], [x.abv, (t) => leerDecimal(t, { decimales: 1 })]);
+  if (feo) return mal(feo.es, feo.en);
   if (!Number.isInteger(mlU) || mlU < 30 || mlU > 5000) return mal("Escribe lo que trae cada unidad en ml (de 30 a 5,000).", "Enter what each unit holds in ml (30 to 5,000).");
   if (!Number.isInteger(uds) || uds < 1 || uds > 48) return mal("Las unidades del paquete van de 1 a 48.", "Units in the pack go from 1 to 48.");
   if (mlU * uds > 60000) return mal("Ese paquete pasa de 60 litros: revisa los números.", "That pack is over 60 liters: check the numbers.");

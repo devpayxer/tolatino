@@ -15,6 +15,7 @@ import { esClaseConTasa } from "@/lib/impuesto-clases";
 import { anularMargen, nuevoMargen, simularMargen, type EjemploMargen, type ValoresMargen } from "@/lib/margenes";
 import { avisarCambiosDeComision } from "@/lib/comision-aviso";
 import { after } from "next/server";
+import { enteroDe, leerEntero, primerMal } from "@/lib/numero-escrito";
 
 async function negocioMio(s: Staff, negocio: string) {
   const r = (await db().query<{ city: string }>(`select city_id as city from businesses where id = $1 and (cardinality($2::text[]) = 0 or city_id = any($2::text[]))`, [String(negocio ?? ""), s.cities])).rows[0];
@@ -39,12 +40,14 @@ async function hacer(accion: "editar" | "aprobar", negocio: string, motivo: stri
 }
 export async function planExtender(negocio: string, dias: string, motivo: string): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
-  const n = Math.round(Number(String(dias ?? "").replace(/\D/g, "")) || 0);
+  const mal = primerMal([dias, leerEntero]), n = enteroDe(dias, 0);
+  if (mal) return { ok: false, mensaje: E2(mal.es, mal.en) };
   return hacer("editar", negocio, motivo, (s, al) => extenderPrueba(String(negocio), n, s.id, String(motivo ?? "").trim(), al), "plan.extender_prueba", { dias: n }, E2(`Prueba extendida ${n} días. El dueño lo ve en Tu plan.`, `Trial extended ${n} days. The owner sees it in Your plan.`));
 }
 export async function planCortesia(negocio: string, dias: string, motivo: string): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
-  const n = Math.round(Number(String(dias ?? "").replace(/\D/g, "")) || 0);
+  const mal = primerMal([dias, leerEntero]), n = enteroDe(dias, 0);
+  if (mal) return { ok: false, mensaje: E2(mal.es, mal.en) };
   return hacer("aprobar", negocio, motivo, (s, al) => darCortesia(String(negocio), n, s.id, String(motivo ?? "").trim(), al), "plan.cortesia", { dias: n }, E2(`Pro de cortesía por ${n} días.`, `Complimentary Pro for ${n} days.`));
 }
 export async function planQuitarCortesia(negocio: string, motivo: string): Promise<ResAdm> {

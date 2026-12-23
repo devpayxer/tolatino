@@ -3,6 +3,7 @@ import { auditar } from "./admin";
 import { cacheConAviso } from "./cache-aviso";
 import { db, tx } from "./db";
 import { esBajoPisoCobrarAhora, pctBp, usd } from "./dinero-comun";
+import { leerDinero, leerEntero } from "./numero-escrito";
 
 /* 5i · Configuración global (fase5-comunidad.md §2 0105 y §4 5i; hueco #10). ÚNICO lugar de la app que lee o escribe un valor
    del catálogo `config_keys` (los plazos de la Comunidad y los diferidos de la Fase 4 viven en platform_config):
@@ -218,14 +219,15 @@ export async function catalogoConfig(): Promise<FilaConfig[]> {
 export const conUnidad = (k: string, v: number, u: Bi) => (k.endsWith("_cents") ? `$${(v / 100).toFixed(2)}` : `${v.toLocaleString("en-US")} ${u.es}`); /* dinero fijo: super admin */
 
 export type ResConfig = { ok: true; antes: number; v: number } | { ok: false; msg: string; en?: string };
+/* 23 dic (ADM-10) · Un TEXTO en una clave de dinero (_cents) son dólares («15.00») y aquí pasa a centavos; en las demás, un entero. Un NÚMERO ya viene como se guarda
+   (centavos). Lo ambiguo («1,5») se rechaza, no se adivina: lib/numero-escrito.ts, guardián numeroAmbiguo. */
 /* La única escritura de un valor del catálogo. `desde` = la pantalla que lo cambia (una clave con edit_in solo se cambia allí,
    porque esa pantalla hace algo más en la misma transacción: `tambien`). */
 export async function cambiarConfig(actor: string, k: string, valorTxt: string | number, motivo: string,
   o: { desde?: string; tambien?: (c: import("pg").PoolClient, antes: number, v: number) => Promise<unknown> } = {}): Promise<ResConfig> {
   const m = (motivo ?? "").trim().slice(0, 500);
   if (m.length < 3) return { ok: false, msg: "Escribe el motivo." };
-  const txt = String(valorTxt ?? "").trim().replace(/[,\s]/g, "");
-  const v = Number(txt);
+  let v = NaN;
   const r = await tx(async (c): Promise<ResConfig> => {
     await c.query(`select pg_advisory_xact_lock(hashtextextended($1, 0))`, [`cfg:${k}`]);
     const x = (await c.query<{ min: number; max: number; label: Bi; unit: Bi; editable: boolean; bloqueo: Bi | null; edit_in: string | null; antes: number }>(
@@ -233,7 +235,10 @@ export async function cambiarConfig(actor: string, k: string, valorTxt: string |
     if (!x) return { ok: false, msg: "Ese valor no existe en la configuración." };
     if (!x.editable) return { ok: false, msg: `Todavía no se cambia aquí: ${x.bloqueo?.es ?? "un texto dice el número"}` };
     if (x.edit_in && o.desde !== x.edit_in) return { ok: false, msg: "Este valor se cambia en su pantalla (hace algo más al guardar)." };
-    if (!txt || !Number.isFinite(v) || !Number.isInteger(v)) return { ok: false, msg: "Escribe un número entero." };
+    const n = typeof valorTxt === "string" && k.endsWith("_cents") ? leerDinero(valorTxt) : leerEntero(valorTxt, { signo: x.min < 0 });
+    if (!n.ok) return { ok: false, msg: n.msg.es, en: n.msg.en };
+    v = n.v;
+    if (!Number.isInteger(v)) return { ok: false, msg: "Escribe un número entero.", en: "Write a whole number." };
     if (v < x.min || v > x.max) return { ok: false, msg: `Entre ${conUnidad(k, x.min, x.unit)} y ${conUnidad(k, x.max, x.unit)}.` };
     if (v === x.antes) return { ok: false, msg: "Ya tiene ese valor." };
     // BJ (0317) · Los costos del pago al momento son el piso de «Cobrar ahora»: subirlos no puede dejar con pérdida una tarifa vigente o programada.

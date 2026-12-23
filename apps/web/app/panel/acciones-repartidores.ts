@@ -6,6 +6,7 @@ import { accesoPanel, type Acceso } from "@/lib/panel";
 import { asignarRepartidor, invitarRepartidor, quitarRepartidor } from "@/lib/repartidor";
 import { usd } from "@/lib/dinero-comun";
 import type { Res } from "./acciones";
+import { leerDinero } from "@/lib/numero-escrito";
 
 /* Tus repartidores y el despacho (Panel › Entrega y el detalle del pedido). Invitar y quitar piden «Entrega» (dlv);
    asignar un pedido, «Hoy y pedidos» (ord) o «Entrega». Todo queda en la auditoría. */
@@ -105,9 +106,10 @@ export async function repAsignar(id: string, numero: string, rid: string | null)
 export async function repProponer(id: string, rid: string, turno: string, pago: string, periodo: string): Promise<Res> {
   const a = await entrar(id, "dlv");
   if (!a) return SIN_ACCESO;
-  const m = /^(\d{1,3})(?:\.(\d{1,2}))?$/.exec(String(pago ?? "").trim());
-  if (!m) return no("El pago por entrega va de $0 a $100.", "Pay per delivery goes from $0 to $100.");
-  const cents = Number(m[1]) * 100 + Number((m[2] ?? "").padEnd(2, "0") || 0);
+  if (!String(pago ?? "").trim()) return no("El pago por entrega va de $0 a $100.", "Pay per delivery goes from $0 to $100.");
+  const n = leerDinero(pago);
+  if (!n.ok) return no(n.msg.es, n.msg.en);
+  const cents = n.v;
   const { proponerTerminos } = await import("@/lib/repartidor-terminos");
   const r = await proponerTerminos(a.negocio.id, a.yo.id, String(rid ?? ""), { turno: String(turno ?? ""), pagoCents: cents, periodo: periodo as "weekly" });
   if (!r.ok) return { ok: false, mensaje: r.msg };

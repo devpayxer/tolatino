@@ -11,6 +11,7 @@ import { nuevaReglaPaga, type ModoPaga } from "@/lib/reparto-paga";
 import type { ResAdm } from "./acciones-colas";
 import { idioma } from "@/lib/idioma";
 import { dosIdiomas } from "@/lib/dos-idiomas";
+import { leerDinero } from "@/lib/numero-escrito";
 
 const listo = () => revalidatePath("/admin/repartidores/tarifas");
 const sinSesion = (E2: (a: string, b: string) => string): ResAdm => ({ ok: false, mensaje: E2("Tu sesión no sirve para esto.", "Your session can't do this.") });
@@ -93,9 +94,10 @@ export async function pagaGuardar(ciudad: string, modo: string, tope: string, mo
   const m = String(modo ?? "") as ModoPaga, t = String(tope ?? "").trim();
   let centavos = 0;
   if (m === "split") {
-    if (!/^\d{1,3}(?:\.\d{1,2})?$/.test(t)) return { ok: false, mensaje: E2("Escribe cuánto cubre el negocio en dólares, por ejemplo 3.50.", "Write how much the business covers in dollars, for example 3.50.") };
-    const [d, c = ""] = t.split(".");
-    centavos = Number(d) * 100 + Number(c.padEnd(2, "0"));
+    if (!t) return { ok: false, mensaje: E2("Escribe cuánto cubre el negocio en dólares, por ejemplo 3.50.", "Write how much the business covers in dollars, for example 3.50.") };
+    const n = leerDinero(t);
+    if (!n.ok) return { ok: false, mensaje: E2(n.msg.es, n.msg.en) };
+    centavos = n.v;
   }
   const r = await nuevaReglaPaga(s, String(ciudad ?? ""), m, centavos, String(motivo ?? ""), vista ? String(vista) : null);
   if (!r.ok) return { ok: false, mensaje: E2(r.msg.es, r.msg.en) };

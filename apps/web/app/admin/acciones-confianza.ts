@@ -20,6 +20,7 @@ import { uuidONulo } from "@/lib/llave-sql";
 import { esSuNegocio, esSuPersona, partesDelCaso } from "@/lib/su-persona";
 import { idioma } from "@/lib/idioma";
 import { dosIdiomas } from "@/lib/dos-idiomas";
+import { leerDecimal, leerEntero } from "@/lib/numero-escrito";
 
 const no = (mensaje: string): ResAdm => ({ ok: false, mensaje });
 const motivoOk = (m: unknown) => (typeof m === "string" ? m.replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").trim().slice(0, 500) : "");
@@ -246,9 +247,10 @@ export async function reglaParams(k: string, p: Record<string, string>, motivo: 
   if (!m) return no(E2("Escribe el motivo.", "Write the reason."));
   const nuevo: Record<string, number> = {};
   for (const [key, label, min, max] of def) {
-    const v = Number(String(p?.[key] ?? "").replace(",", "."));
-    if (!Number.isFinite(v) || v < min || v > max) return no(`${label}: entre ${min} y ${max}.`);
-    nuevo[key] = key === "umbral" ? Math.round(v * 100) / 100 : Math.round(v);
+    const n = key === "umbral" ? leerDecimal(p?.[key]) : leerEntero(p?.[key]);
+    if (!n.ok) return no(`${label}: ${E2(n.msg.es, n.msg.en)}`);
+    if (n.v < min || n.v > max) return no(`${label}: entre ${min} y ${max}.`);
+    nuevo[key] = n.v;
   }
   const r = await tx(async (c) => {
     const x = (await c.query<{ params: Record<string, number> }>(`select params from mod_rules where key = $1 for update`, [k])).rows[0];
@@ -310,7 +312,7 @@ export async function limiteCambiar(k: string, valor: string, motivo: string): P
   if (!(k in LIMITES)) return no(E2("Ese límite no existe.", "That limit does not exist."));
   // 5i · Un solo camino para escribir un valor de Configuración: límites, auditoría antes → después y caché (lib/config.ts).
   const r = await cambiarConfig(s.id, LIMITES[k as Limite].key, valor, motivoOk(motivo));
-  if (!r.ok) return no(r.msg);
+  if (!r.ok) return no(r.en ? E2(r.msg, r.en) : r.msg);
   listo();
   return { ok: true, mensaje: E2("Límite guardado. Quedó en la auditoría.", "Limit saved. It's in the audit log.") };
 }
@@ -321,7 +323,7 @@ export async function traduccionTope(valor: string, motivo: string): Promise<Res
   const s = await staff();
   if (!edita(s)) return no(E2("Tu rol no edita los límites.", "Your role does not edit the limits."));
   const r = await cambiarConfig(s.id, "com_traduccion_hora", valor, motivoOk(motivo));
-  if (!r.ok) return no(r.msg);
+  if (!r.ok) return no(r.en ? E2(r.msg, r.en) : r.msg);
   listo();
   return { ok: true, mensaje: E2("Límite guardado. Quedó en la auditoría.", "Limit saved. It's in the audit log.") };
 }
