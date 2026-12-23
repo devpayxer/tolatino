@@ -1,5 +1,5 @@
 // GENERADO por scripts/catalogo/portar-onboarding.mjs junto con datos.ts. No editar a mano.
-// fuente: sha256 de datos.ts = fa993c9fdc5f6ccbc06f5a7d634c75542aa93cf796de2c20a26ee0cba1f5b8f3
+// fuente: sha256 de datos.ts = 48823c6b6a3d4abefdb0303e8aa49402556fdcc190075524256da827736cd1e5
 /* Cada par ES/EN que trae la config de «Publica tu negocio» (datos.ts), escrito como E2("es", "en") para que el extractor de cadenas (scripts/cms/extraer.mjs) lo
    meta al catálogo del CMS. La pantalla los lee con E2(x[0], x[1]) y dosIdiomas busca el par exacto: lo que se edite en Super Admin › Cadenas sale ahí.
    No se llama: solo existe para que el catálogo vea los textos. */
@@ -227,7 +227,6 @@ export const CADENAS_ONB = (es: unknown): string[] => {
     E2("0 = delivery gratis", "0 = free delivery"),
     E2("Tu menú", "Your menu"),
     E2("los restaurantes", "restaurants"),
-    E2("Tómale foto a tu menú", "Snap your menu"),
     E2("La bandera · arroz, habichuelas y carne", "La bandera · rice, beans and meat"),
     E2("PLATO", "PLATE"),
     E2("Pernil con arroz y habichuelas", "Roast pork with rice and beans"),

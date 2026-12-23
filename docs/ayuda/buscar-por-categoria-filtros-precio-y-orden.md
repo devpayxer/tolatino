@@ -17,7 +17,8 @@ primero; dentro de cada grupo, el orden es el que eliges.
    **Ver N** te lleva a los resultados). Los atajos junto a **Filtros** (por ejemplo **Abierto ahora**) se marcan con
    un toque.
 4. Lo que marcaste sale como chips arriba de la lista: toca la **×** de uno para quitarlo o **Limpiar** para quitar todo.
-5. **Ordenar** cambia el orden: **Relevancia**, **Más cerca**, **Mejor calificados** o **Más reseñas**.
+5. **Ordenar** cambia el orden: **Relevancia**, **Más cerca**, **Mejor calificados** o **Más reseñas**. Los Pro salen primero en
+   los cuatro órdenes; con **Más cerca** la página lo dice: «Los Pro salen primero.»
 6. **Mapa** muestra los mismos negocios en el mapa. Abajo, **Anterior** y **Siguiente** pasan de página (12 por página
    en la computadora, 8 en el teléfono).
 
