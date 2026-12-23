@@ -45,7 +45,7 @@ const titulos = (p) => aside(p).locator('[role="group"] > div').evaluateAll((E) 
     await ir(p, '/c/hogar?need=zzz&f=precio1,sameday'); ok(await total(p) > 0, 'valores inventados se ignoran');
     console.log('2 · Teléfono y EN');
     const m = await ctx(b, true, false); await ir(m, '/c/hogar');
-    const t = await m.locator('body').innerText(); ok(['Llega hoy', 'Presupuesto gratis', 'Con licencia', 'Abierto ahora'].every((x) => t.includes(x)), 'atajos del teléfono');
+    const t = await m.locator('body').innerText(); ok(['Llega hoy', 'Presupuesto gratis', 'Garantía del trabajo', 'Abierto ahora'].every((x) => t.includes(x)), 'atajos del teléfono');
     ok((await tarjetas(m).count()) === 8, '8 por página');
     const e = await ctx(b, false, true); await ir(e, '/c/hogar');
     const te = await e.locator('body').innerText(); ok(/Emergency at home\?/.test(te) && /How they charge/i.test(te), 'EN');

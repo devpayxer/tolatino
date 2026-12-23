@@ -1,6 +1,7 @@
 "use server";
 import { TOPE_SUBS } from "@/lib/especialidades-comun";
 import { claveAmenidad } from "@/lib/amenidades";
+import { confianzaDelAlta } from "@/lib/confianza";
 import { SIN_ABOGADO } from "@/lib/catalogo-sub";
 import { db, tx } from "@/lib/db";
 import { puntoFinal, sugerir } from "@/lib/direcciones";
@@ -292,6 +293,7 @@ export async function publicar(dIn: Borrador): Promise<RespPublicar> {
     }
     // CA-5 · Otra categoría encendida: sus sugeridos y lo que agregó, filas reales sin precio y sin vender (el mismo alta común).
     if (catOn) creados = await altaCatalogo(c, { cat: d.cat!, negocio: slug, ciudad: loc.ciudad, actor: me.id, op: op ?? "local", tpls: dIn.tpls, cust: d.cust.map((x) => ({ n: x.n, p: Number(x.p) || 0 })) });
+    if (d.cat === "NEG-HOGAR") await confianzaDelAlta(c, slug, me.id, dv.cx); // H-3 · su seguro y su garantía, como declarados
     if (op === "rento" && d.join)
       await c.query(`insert into business_members (business_id, user_id, kind, display_name, status, phone) select $1, $2, 'renter', $3, 'requested', $4 where exists (select 1 from businesses where id = $1 and status = 'active')`, [d.join, me.id, d.name, tel]);
     await c.query(

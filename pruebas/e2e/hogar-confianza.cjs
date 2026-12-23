@@ -21,7 +21,7 @@ const ok = (c, m) => { if (!c) throw new Error('ASSERT ' + m); console.log('  âœ
     await C.query('begin');
     const comun = cargar('apps/web/lib/confianza-comun.ts'), K = cargar('apps/web/lib/confianza.ts', { './db': DB, './confianza-comun': comun });
     const NEG = 'plomeria-rodriguez', SUB = 'NEG-HOGAR-02', RRP = 'NEG-HOGAR-01';
-    const [A, B, D] = (await q(`select id::text from users u where not exists (select 1 from business_members m where m.user_id = u.id) order by created_at, id limit 3`)).rows.map((x) => x.id);
+    const [A, B, D] = (await q(`select id::text from users u where not exists (select 1 from business_members m where m.user_id = u.id) order by u.created_at, u.id limit 3`)).rows.map((x) => x.id);
     await q(`update businesses set subcategory_ids = array['${SUB}', '${RRP}'], filter_values = array['lic', 'seguro', 'garantia', 'res24'] where id = $1`, [NEG]);
     const fv = async () => (await v1(`select filter_values as f from businesses where id = $1`, [NEG])).f;
     const est = async (clase, sub = null) => (await K.confianzaDe([NEG], sub)).get(NEG)?.find((x) => x.clase === clase)?.estado;

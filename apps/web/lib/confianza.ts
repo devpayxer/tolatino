@@ -49,9 +49,9 @@ export async function confianzaPanel(negocio: string): Promise<ConfPanel | null>
     confianzaDe([negocio]),
     db().query<Declarada>(
       `select id::text, class as clase, state as estado, number as numero, amount_cents::int8::float8 as monto, expires_on::text as vence, status, coalesce(expires_on < $2::date, false) as vencida, removed_reason as motivo
-         from business_declarations where business_id = $1 and status <> 'withdrawn' and state in ('US', $3) order by id`, [negocio, b.hoy, b.st]),
+         from business_declarations d where d.business_id = $1 and d.status <> 'withdrawn' and d.state in ('US', $3) order by d.id`, [negocio, b.hoy, b.st]),
     db().query<Garantia>(`select ${G} from work_warranties where business_id = $1 and status = 'on' order by subcategory_id nulls first`, [negocio]),
-    db().query<{ id: string; t: Bi }>(`select s.id, s.name as t from businesses b join subcategories s on s.id = any (b.subcategory_ids) where b.id = $1 order by array_position(b.subcategory_ids, s.id)`, [negocio]),
+    db().query<{ id: string; t: Bi }>(`select s.id, s.name as t from businesses b join subcategorias_vivas s on s.id = any (b.subcategory_ids) where b.id = $1 order by array_position(b.subcategory_ids, s.id)`, [negocio]),
   ]);
   return { estadoNegocio: b.st, hoy: b.hoy, garantias: W.rows, subs: S.rows,
     clases: (P.get(negocio) ?? []).map((x) => ({ clase: x.clase, tipo: x.tipo, t: x.t, verificada: x.estado === "verificada", d: D.rows.find((d) => d.clase === x.clase) ?? null })) };
@@ -94,6 +94,12 @@ export async function ponerGarantia(c: Q, negocio: string, quien: string, p: { s
   if (p.meses != null) await c.query(`insert into work_warranties (business_id, city_id, subcategory_id, months, covers, excludes, updated_by) values ($1, $2, $3, $4, $5::text[], $6::text[], $7::uuid)`,
     [negocio, b.city, p.sub, p.meses, cubre, noCubre, quien]);
   return { antes };
+}
+
+/* El alta (Publica tu negocio): lo que marcó nace declarado, sin número ni fecha, y su garantía general. Nada de esto queda verificado. Va en la transacción que crea el negocio. */
+export async function confianzaDelAlta(c: Q, negocio: string, quien: string, cx: Record<string, unknown> | undefined): Promise<void> {
+  if (cx?.seguro) await declarar(c, negocio, quien, { clase: "seguro_responsabilidad" });
+  if (typeof cx?.garantia === "number") await ponerGarantia(c, negocio, quien, { sub: null, meses: cx.garantia, cubre: ["mano_obra"], noCubre: [] });
 }
 
 /* ── El barrido ── lo que venció no escribe nada: los filtros que ya no dicen lo cierto se repasan por tandas. */
