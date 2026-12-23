@@ -34,7 +34,7 @@ const casos = [
   [RU, 'void vuelta("revisar");', '', 'cada 30 s'],
   // (4) Solo partes y cuentas, de lo que puede ver.
   [RU, 've.filter((p) => cambiaron.has(p))', '[...cambiaron]', 'sale solo {partes, esperan}'],
-  [RU, 'esperanRespuesta(negocio, ve)', 'esperanRespuesta(negocio, Object.keys(PERMISO_PARTE) as ParteViva[])', 'sale solo {partes, esperan}'],
+  [RU, 'esperanRespuesta(negocio, ve,', 'esperanRespuesta(negocio, Object.keys(PERMISO_PARTE) as ParteViva[],', 'sale solo {partes, esperan}'],
   [L, 'where x.parte = any($2::text[]) group by 1', 'where $2::text[] is not null group by 1', 'esperanRespuesta cuenta solo'],
   [L, "where t.business_id = $1 and t.status = 'sent'", "where t.status = 'sent'", 'esperanRespuesta cuenta solo'],
   // (5) El permiso de cada parte y el contexto.

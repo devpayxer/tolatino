@@ -167,11 +167,11 @@ const PARTE = { order: 'pedidos', market_order: 'mercado', hold: 'apartados', ap
     // ── Nada de datos ──
     await db.query(`update feature_flags set enabled = true where key = 'panel.en_vivo'`); await op('order');
     ok(await espera(() => avisos.length > 0) && avisos.every((x) => new RegExp(`^${N}\\|[a-z]+$`).test(x)), 'el aviso de la base es solo «negocio|parte»', avisos.slice(0, 3));
-    const CLAVES = new Set(['t', 'partes', 'esperan']), PARTES = new Set([...Object.values(PARTE), 'encargos', 'solicitudes']);
+    const CLAVES = new Set(['t', 'partes', 'esperan', 'calla', 'solos']), PARTES = new Set([...Object.values(PARTE), 'encargos', 'solicitudes']);
     const todo = [d, o, e, m, a].map((p) => p.crudo).join('');
     ok(!/A2[0-9A-F]{8}|Zenobia|987654|nota-secreta|570555/i.test(todo), 'en lo que salió no hay nombres, montos, notas ni números');
     const evs = [...todo.matchAll(/^data: (.*)$/gm)].map((x) => JSON.parse(x[1]));
-    ok(evs.length > 30 && evs.every((x) => Object.keys(x).every((y) => CLAVES.has(y)) && (x.partes ?? []).every((y) => PARTES.has(y)) && Object.entries(x.esperan ?? {}).every(([y, n]) => PARTES.has(y) && Number.isInteger(n))), `los ${evs.length} envíos traen solo partes y cuentas`);
+    ok(evs.length > 30 && evs.every((x) => Object.keys(x).every((y) => CLAVES.has(y)) && (x.partes ?? []).every((y) => PARTES.has(y)) && Object.entries({ ...x.esperan, ...x.calla, ...x.solos }).every(([y, n]) => PARTES.has(y) && Number.isInteger(n))), `los ${evs.length} envíos traen solo partes y cuentas`);
     ok(a.ev.every((x) => x.t !== 'cambio'), 'el otro negocio terminó sin recibir un solo cambio');
     console.log('\nEN VERDE');
   } finally {

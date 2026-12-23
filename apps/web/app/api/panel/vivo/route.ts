@@ -9,6 +9,7 @@ import { dentroDelTope } from "@/lib/topes";
    Lo que manda NUNCA lleva datos, solo qué partes y cuántas cosas esperan respuesta; la pantalla vuelve a leer lo suyo por su camino de siempre:
    - «listo» {partes, esperan} al conectarse: las partes que esta persona puede ver y cuántas esperan en cada una.
    - «cambio» {partes, esperan}: las partes que cambiaron (solo las que puede ver), juntadas en 250 ms.
+   Los dos pueden llevar además, solo como cuentas por parte, «calla» (lo que espera y no debe sonar) y «solos» (lo que entró ya aceptado): lib/panel-vivo.ts.
    - «cerrada» {} si perdió el acceso o cerró sesión, y «apagada» {} si se apagó el interruptor; después se corta.
    Antes de CADA envío se vuelve a comprobar el acceso y el permiso de cada parte (accesoPanel lee la sesión y el miembro otra vez). Además, cada 30 s aunque no
    haya cambios: sin cambios no sale nada, así que ese reloj solo cierra la conexión de quien ya no es del negocio; 30 s la deja abierta poco y cuesta dos consultas
@@ -32,7 +33,7 @@ export async function GET(req: Request) {
     if (!a || a.yo.id !== u.id) return null;
     return (Object.keys(PERMISO_PARTE) as ParteViva[]).filter((p) => puedeParte(a.partes, PERMISO_PARTE[p]));
   };
-  const enc = new TextEncoder(), cambiaron = new Set<ParteViva>();
+  const desde = Date.now(), enc = new TextEncoder(), cambiaron = new Set<ParteViva>();
   let parar = () => {}, revisa: ReturnType<typeof setInterval> | null = null, vence: ReturnType<typeof setTimeout> | null = null, junta: ReturnType<typeof setTimeout> | null = null;
   let cerrado = false, ocupado = false, listo = false;
   const limpiar = () => { cerrado = true; parar(); if (revisa) clearInterval(revisa); if (vence) clearTimeout(vence); if (junta) clearTimeout(junta); };
@@ -53,7 +54,7 @@ export async function GET(req: Request) {
           const partes = que === "listo" ? ve : ve.filter((p) => cambiaron.has(p));
           cambiaron.clear();
           if (que === "cambio" && !partes.length) return;
-          mandar(que, { partes, esperan: await esperanRespuesta(negocio, ve) });
+          mandar(que, { partes, ...(await esperanRespuesta(negocio, ve, (Date.now() - desde) / 1000)) });
         } catch { fin(); /* la base no contestó: se corta sin decir nada y la pantalla se vuelve a conectar */ } finally { ocupado = false; if (cambiaron.size) pronto(); }
       };
       const pronto = () => { if (junta || cerrado || !listo) return; junta = setTimeout(() => { junta = null; if (ocupado) pronto(); else void vuelta("cambio"); }, JUNTA_MS); };
