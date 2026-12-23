@@ -45,7 +45,7 @@ const limpiar = () => {
     }
     sql(`insert into geo_names (norm, name, zip, place, state, n, source, geom) values (dir_abrev('${name}'), '${name}', '${zip}', '${place}', '${st}', ${k}, 'prueba', st_setsrid(st_point(${ln}, ${la}), 4326))
          on conflict (norm, zip) do nothing`);
-    if (sql(`insert into geo_zips (zip, state, place, geom) values ('${zip}', '${st}', '${place}', st_setsrid(st_point(${ln}, ${la}), 4326)) on conflict (zip) do nothing returning zip`)) zipsNuevos.push(zip);
+    if (/^\d{5}$/m.test(sql(`insert into geo_zips (zip, state, place, geom) values ('${zip}', '${st}', '${place}', st_setsrid(st_point(${ln}, ${la}), 4326)) on conflict (zip) do nothing returning zip`))) zipsNuevos.push(zip);
   }
   // La casa 113 de N Wyoming St como punto de dirección (la de OpenAddresses gana al rango).
   sql(`insert into geo_points (num, num_i, street, norm, state, zip, place, source, hash, geom) values ('113', 113, 'N Wyoming St', dir_abrev('N Wyoming St'), 'PA', '18201', 'Hazleton', 'prueba', 'dir9m-113', st_setsrid(st_point(-75.97485, 40.959844), 4326))`);

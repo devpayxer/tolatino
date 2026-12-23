@@ -62,7 +62,7 @@ async function hastaD1(p, capturas, pre) {
   // Precondición propia (como dir9m): la dirección del punto base existe en las tablas de direcciones de la base de pruebas (vacías en una base nueva).
   sql(`delete from geo_points where source = 'prueba' and hash = 'alta-auto-412'`);
   sql(`insert into geo_points (num, num_i, street, norm, state, zip, place, source, hash, geom) values ('412', 412, 'N Wyoming St', dir_abrev('N Wyoming St'), 'PA', '18201', 'Hazleton', 'prueba', 'alta-auto-412', st_setsrid(st_point(-75.97523, 40.96210), 4326))`);
-  const zipNuevo = !!sql(`insert into geo_zips (zip, state, place, geom) values ('18201', 'PA', 'Hazleton', st_setsrid(st_point(-75.9746, 40.9584), 4326)) on conflict (zip) do nothing returning zip`);
+  const zipNuevo = /^\d{5}$/m.test(sql(`insert into geo_zips (zip, state, place, geom) values ('18201', 'PA', 'Hazleton', st_setsrid(st_point(-75.9746, 40.9584), 4326)) on conflict (zip) do nothing returning zip`));
   try {
     // ── 1 · El alta, UNA vez por la pantalla (teléfono) ──
     const ctx = await br.newContext(TEL); await medios(ctx); const p = await ctx.newPage();
