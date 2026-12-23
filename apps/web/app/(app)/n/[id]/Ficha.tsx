@@ -715,7 +715,7 @@ export function Ficha({ f, t, menu, rsv, svc, ofi, salud, prof, merc, fiesta, tr
                   {(f.pro || freeOn) && mn.canOrd && (
                     // Panel v2 · svc: «Pickup 25 min» y «Delivery $3».
                     <div className="mt-3.5 flex flex-wrap gap-1.5">
-                      {mn.est.modes.includes("pickup") && <Chip variant="slot">{`Pickup ${mn.est.readyMin} min`}</Chip>}
+                      {mn.est.modes.includes("pickup") && <Chip variant="slot">{`${es ? "Recoger" : "Pickup"} ${mn.est.readyMin} min`}</Chip>}
                       {mn.est.dlv && mn.est.modes.includes("delivery") && <Chip variant="filter">{`Delivery ${mn.est.dlv.fee ? `$${(mn.est.dlv.fee / 100).toFixed(0)}` : es ? "gratis" : "free"}`}</Chip>}
                     </div>)}
                   <div className="mt-[18px] flex">
@@ -763,7 +763,7 @@ export function Ficha({ f, t, menu, rsv, svc, ofi, salud, prof, merc, fiesta, tr
           <div className="min-w-0 flex-1">
             <div className="font-display text-[18px] font-extrabold leading-none tracking-[-0.02em]">{es ? "Desde" : "From"} {usd(mn.m.desde)}</div>
             <div className="mt-1.5 truncate font-mono text-[9.5px] font-semibold tracking-[0.08em] text-ink/60">
-              {!sePide ? aviso : f.pro ? mn.etaCaps : freeOn && mn.m.tarjeta ? `${mn.est.modes.includes("delivery") ? (es ? "DELIVERY O PICKUP" : "DELIVERY OR PICKUP") : "PICKUP"} · ${mn.m.efectivo === "siempre" ? (es ? "TARJETA O EFECTIVO" : "CARD OR CASH") : mn.m.efectivo === "recoger" ? (es ? "TARJETA, O EFECTIVO AL RECOGER" : "CARD, OR CASH AT PICKUP") : mn.m.efectivo === "entrega" ? (es ? "TARJETA, O EFECTIVO AL RECIBIR" : "CARD, OR CASH ON DELIVERY") : es ? "PAGAS CON TARJETA" : "PAY BY CARD"}` : freeOn ? (mn.est.modes.includes("delivery") ? (es ? "DELIVERY O PICKUP · PAGAS EN EFECTIVO" : "DELIVERY OR PICKUP · PAY CASH") : es ? "PICKUP · PAGAS EN EL LOCAL" : "PICKUP · PAY AT THE STORE") : (es ? "PAGO EN EL LOCAL" : "PAY IN STORE")}
+              {!sePide ? aviso : f.pro ? mn.etaCaps : freeOn && mn.m.tarjeta ? `${mn.est.modes.includes("delivery") ? (es ? "DELIVERY O RECOGER" : "DELIVERY OR PICKUP") : es ? "PARA RECOGER" : "PICKUP"} · ${mn.m.efectivo === "siempre" ? (es ? "TARJETA O EFECTIVO" : "CARD OR CASH") : mn.m.efectivo === "recoger" ? (es ? "TARJETA, O EFECTIVO AL RECOGER" : "CARD, OR CASH AT PICKUP") : mn.m.efectivo === "entrega" ? (es ? "TARJETA, O EFECTIVO AL RECIBIR" : "CARD, OR CASH ON DELIVERY") : es ? "PAGAS CON TARJETA" : "PAY BY CARD"}` : freeOn ? (mn.est.modes.includes("delivery") ? (es ? "DELIVERY O RECOGER · PAGAS EN EFECTIVO" : "DELIVERY OR PICKUP · PAY CASH") : es ? "PARA RECOGER · PAGAS EN EL LOCAL" : "PICKUP · PAY AT THE STORE") : (es ? "PAGO EN EL LOCAL" : "PAY IN STORE")}
             </div>
           </div>
           {sePide ? (

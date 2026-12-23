@@ -161,8 +161,8 @@ const devolverOfertas = () => { for (const x of ofertas0.split(';').filter(Boole
   sql(`update platform_config set value='${usadosMes + 5}' where key='free_ops_cap'`);
   await m.goto(B + N); await m.locator('[data-screen-label="Resumen · menú"]').waitFor();
   ok(await m.getByRole('tab', { name: /Menú/ }).count() === 0, 'Free: sin pestaña Menú');
-  // Con delivery encendido (otra prueba lo puede dejar así) la barra dice «DELIVERY O PICKUP · PAGAS EN EFECTIVO»: las dos son «se pide en línea».
-  ok(/PICKUP · PAGAS EN (EL LOCAL|EFECTIVO)/.test(await m.locator('[data-screen-label="Ficha · barra de pedido"]').innerText()), 'Free con pedidos: barra pickup');
+  // Con delivery encendido (otra prueba lo puede dejar así) la barra dice «DELIVERY O RECOGER · PAGAS EN EFECTIVO»: las dos son «se pide en línea».
+  ok(/PARA RECOGER · PAGAS EN (EL LOCAL|EFECTIVO)/.test(await m.locator('[data-screen-label="Ficha · barra de pedido"]').innerText()), 'Free con pedidos: barra pickup');
   await shot(m, 'b19-free-m.png', true);
   sql(`update platform_config set value='0' where key='free_ops_cap'`);
   await m.reload(); await m.locator('[data-screen-label="Resumen · menú"]').waitFor();

@@ -103,7 +103,7 @@ export async function platoGuardar(negocio: string, itemId: string, entra: Plato
     if (!ID.test(String(p?.sec))) return no("Elige la categoría.", "Pick the category.");
     const ch = (Array.isArray(p?.ch) ? p.ch : []).filter((x) => x === "dlv" || x === "pick");
     const sell = !!p?.sell;
-    if (sell && !ch.length) return no("Enciende delivery o pickup, o apaga «Se pide en línea».", "Turn on delivery or pickup, or turn off “Ordered online”.");
+    if (sell && !ch.length) return no("Enciende delivery o recoger, o apaga «Se pide en línea».", "Turn on delivery or pickup, or turn off “Ordered online”.");
     const avail = ["cat", "siempre", "own"].includes(p?.avail) ? p.avail : "cat", av = avail === "own" ? avOk(p?.av) : null;
     if (avail === "own" && !av) return no("Elige los días y las horas de su horario.", "Pick the days and hours.");
     const stk = ["none", "day", "qty"].includes(p?.stk) ? p.stk : "none";

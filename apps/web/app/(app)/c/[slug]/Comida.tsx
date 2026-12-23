@@ -98,7 +98,7 @@ export async function ComidaPagina({ slug, cat, P, loc, lang, userId, sp, movil,
     { id: "pais", titulo: L("País", "Country"), filas: paisesVer.map((x) => fila(`p-${x.key}`, nom(x), cont.pais[x.key] ?? 0, pais.includes(x.key), href({ pais: alt(pais, x.key) }))), verMas: verMas("pais", paisesVivos.length, PAISES_VISIBLES) },
     { id: "tipo", titulo: L("Tipo de comida", "Type of food"), filas: platosVer.map((x) => fila(`t-${x.key}`, nom(x), cont.tipo[x.key] ?? 0, tipo.includes(x.key), href({ tipo: alt(tipo, x.key) }))), verMas: verMas("tipo", platosVivos.length, SUBS_VISIBLES) },
     { id: "entrega", titulo: L("Cómo lo quieres", "How you want it"), filas: ([
-      fila("delivery", "Delivery", cont.entrega.delivery ?? 0, f.includes("delivery"), tf("delivery")), fila("pickup", "Pickup", cont.entrega.pickup ?? 0, f.includes("pickup"), tf("pickup")),
+      fila("delivery", "Delivery", cont.entrega.delivery ?? 0, f.includes("delivery"), tf("delivery")), fila("pickup", L("Recoger", "Pickup"), cont.entrega.pickup ?? 0, f.includes("pickup"), tf("pickup")),
       fila("dinein", L("Comer allí", "Dine in"), cont.entrega.dinein ?? 0, f.includes("dinein"), tf("dinein")), fila("catering", "Catering", cont.entrega.catering ?? 0, f.includes("catering"), tf("catering"))]).filter((r) => activo(r.id)) },
     { id: "ahora", titulo: L("Ahora", "Right now"), filas: ([
       fila("open", L("Abierto ahora", "Open now"), cont.ahora.open ?? 0, f.includes("open"), tf("open")), fila("oferta", L("Con oferta", "With a deal"), cont.ahora.oferta ?? 0, f.includes("oferta"), tf("oferta")),
@@ -171,7 +171,7 @@ export async function ComidaPagina({ slug, cat, P, loc, lang, userId, sp, movil,
       </div>
     </div>);
   const atajos: Atajo[] = (["pickup", "delivery", "open", "oferta"] as const).filter(activo).map((k) => ({ id: k, on: f.includes(k), href: tf(k),
-    label: k === "open" ? L("Abierto ahora", "Open now") : k === "oferta" ? L("Con oferta", "With a deal") : k === "pickup" ? "Pickup" : "Delivery" }));
+    label: k === "open" ? L("Abierto ahora", "Open now") : k === "oferta" ? L("Con oferta", "With a deal") : k === "pickup" ? L("Recoger", "Pickup") : "Delivery" }));
 
   return (
     <Armazon clave="comida" movil={movil} es={es} buscar={{ ph: L(`Buscar en ${P.title.es}`, `Search ${P.title.en}`), slug, label: P.title[lang] }} titulo={P.title[lang]} cifras={cifras} volverHref="/negocios"

@@ -29,7 +29,7 @@ export function revWhen(d: number, es: boolean) {
   return es ? `HACE ${Math.floor(d / 30)} MESES` : `${Math.floor(d / 30)} MONTHS AGO`;
 }
 const SRC: Record<Tarjeta["src"], [string, string, string]> = {
-  dl: ["VERIFICADA · DELIVERY", "VERIFIED · DELIVERY", "signal"], pk: ["VERIFICADA · PICKUP", "VERIFIED · PICKUP", "signal"],
+  dl: ["VERIFICADA · DELIVERY", "VERIFIED · DELIVERY", "signal"], pk: ["VERIFICADA · PARA RECOGER", "VERIFIED · PICKUP", "signal"],
   rsv: ["VERIFICADA · RESERVÓ", "VERIFIED · BOOKED", "signal"], cita: ["VERIFICADA · CON CITA", "VERIFIED · BOOKED", "signal"], vis: ["VISITANTE", "VISITOR", "neutral"],
 };
 

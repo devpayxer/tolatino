@@ -146,7 +146,8 @@ export async function ficha(id: string, lang: Lang, p?: Punto, o?: { equipo?: bo
   const tras = (pref: string) => (eta.indexOf(pref) === 0 ? eta.slice(pref.length + 1) : "");
   const cols: { k: string; v: string }[] = [];
   if (dl && tras("Delivery")) cols.push({ k: "DELIVERY", v: tras("Delivery") });
-  if (pk && tras("Pickup")) cols.push({ k: "PICKUP", v: tras("Pickup") });
+  const listo = tras("Recoger") || tras("Pickup");
+  if (pk && listo) cols.push({ k: L("RECOGER", "PICKUP"), v: listo });
   if (dl && /\$/.test(fee)) cols.push({ k: L("ENVÍO", "FEE"), v: fee.replace("Delivery ", "") });
   if (di && cols.length < 3) cols.push({ k: L("EN EL LOCAL", "DINE-IN"), v: L("Para comer aquí", "Eat in") });
   if (cols.length && cols.length < 3) cols.push({ k: L("PAGO", "PAYMENT"), v: L("En el local", "In store") });
@@ -271,7 +272,7 @@ async function relacionados(id: string, lang: Lang, desde: string) {
     [id, lang],
   );
   const es = lang === "es", L = (a: string, b: string) => (es ? a : b);
-  const SV: Record<string, string> = { delivery: "Delivery", pickup: "Pickup", dinein: L("Para comer aquí", "Dine-in"), catering: "Catering" };
+  const SV: Record<string, string> = { delivery: "Delivery", pickup: L("Recoger", "Pickup"), dinein: L("Para comer aquí", "Dine-in"), catering: "Catering" };
   return r.rows.map((x) => {
     const suc = x.kind === "sucursal", movil = x.from_home && !!x.radius;
     return {

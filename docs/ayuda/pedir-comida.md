@@ -1,7 +1,7 @@
 # Pedir comida · Ordering food
 
 _Pantallas: pestaña **Menú** de la página del negocio (`/n/{negocio}?tab=menu`), **Finalizar pedido** (`/n/{negocio}/pagar`) y **Tu pedido**
-(`/pedido/{número}`), teléfono y escritorio. Comida y Bebidas. Pickup y delivery, con tarjeta o pago en el local según el negocio. Versión: 25 nov 2026. Audiencia: vecino. Tema: pedidos._
+(`/pedido/{número}`), teléfono y escritorio. Comida y Bebidas. Recoger y delivery, con tarjeta o pago en el local según el negocio. Versión: 25 nov 2026. Audiencia: vecino. Tema: pedidos._
 
 ## Qué hace
 - **Menú (Pro):** pestaña con las categorías arriba (se pegan al bajar), **Populares**, y cada plato con foto, precio y
@@ -13,9 +13,9 @@ _Pantallas: pestaña **Menú** de la página del negocio (`/n/{negocio}?tab=menu
   Si tienes el mismo plato de varias formas, el − pregunta cuál quitas.
 - **Tu pedido:** la barra negra de abajo (teléfono) o la tarjeta de la derecha (escritorio): editar, − / +, subtotal,
   impuestos (los de cada plato en la ciudad del negocio) y total. Un plato que todavía no tiene su impuesto puesto se ve con su precio y no se pide en la app. El pedido se guarda en tu teléfono 24 horas por negocio.
-- **Delivery / Pickup:** si el negocio lleva a domicilio, arriba del menú eliges **Delivery** o **Pickup** (la app recuerda
+- **Delivery / Recoger:** si el negocio lleva a domicilio, arriba del menú eliges **Delivery** o **Recoger** (la app recuerda
   lo último que elegiste). Delivery dice «Llega entre…» (preparación + camino); un plato que solo se recoge dice SOLO
-  PICKUP y uno que solo se lleva SOLO DELIVERY. El carrito muestra el **envío**, la barra «Te faltan $X para envío gratis»
+  RECOGER y uno que solo se lleva SOLO DELIVERY. El carrito muestra el **envío**, la barra «Te faltan $X para envío gratis»
   y el **pedido mínimo** de delivery («Mínimo $15 · faltan $10»).
 - **Resumen de la página:** hasta 4 platos para pedir directo y la barra «Desde $X · Pedir». Con delivery, el riel dice
   «Pickup N min · Delivery $X».
@@ -55,11 +55,11 @@ _Pantallas: pestaña **Menú** de la página del negocio (`/n/{negocio}?tab=menu
 | El negocio rechaza | Tu pedido y el aviso dicen lo que pasó con tu tarjeta: no se cobró nada y se soltó la retención; si tu tarjeta no la soltó todavía, lo dicen y la seguimos soltando sola. |
 | Ya lo aceptaron o está listo | Ya no se cancela desde la app: la pantalla de cancelar lo dice y ofrece volver al pedido. |
 | To'Latino pausó el Menú o los Pedidos en línea | Sin pestaña Menú, o se ve el menú sin poder pedir. |
-| Delivery: tu dirección queda fuera de la zona del negocio | «No llega a tu dirección · Tu dirección queda a N mi y el negocio lleva hasta 3 mi. Pide pickup.» Cambiando a Pickup se puede pedir. El servidor lo vuelve a medir al enviar. |
+| Delivery: tu dirección queda fuera de la zona del negocio | «No llega a tu dirección · Tu dirección queda a N mi y el negocio lleva hasta 3 mi. Pide para recoger.» Cambiando a Recoger se puede pedir. El servidor lo vuelve a medir al enviar. |
 | Delivery: no tienes dirección guardada | En el pago sale **Agregar dirección**; al guardarla vuelves al pago. |
 | Delivery: no llegas al mínimo | El botón dice cuánto falta; el servidor tampoco lo envía. |
 | Delivery: el pedido pasa de «gratis desde» | El envío sale $0.00 («Envío gratis»). |
-| Delivery: después del último delivery del día o To'Latino pausó el delivery | Solo se ofrece Pickup. |
+| Delivery: después del último delivery del día o To'Latino pausó el delivery | Solo se ofrece Recoger. |
 | Delivery: el negocio marca «Salió en camino» | Ves «En camino»; ya no se cancela desde la app (llama al negocio). |
 | El negocio cocina en su casa | Su dirección exacta te llega cuando acepta tu pedido y sigue ahí hasta un día después de recogerlo. |
 | Escribes un teléfono, un correo o un enlace en la nota del pedido | No se envía: quítalo de la nota. El negocio ya tiene cómo contactarte cuando acepta. |
@@ -76,7 +76,7 @@ _Pantallas: pestaña **Menú** de la página del negocio (`/n/{negocio}?tab=menu
 negocio.
 
 **¿Por qué no veo delivery?** Ese negocio no lleva a domicilio, tu dirección queda fuera de su zona, ya pasó su último
-delivery de hoy o lo tiene en pausa. Pickup sigue disponible.
+delivery de hoy o lo tiene en pausa. Recoger sigue disponible.
 
 **¿La propina es obligatoria?** No. Puedes elegir 15, 18, 20 % u otra cantidad, incluso $0. Va completa a quien entrega.
 

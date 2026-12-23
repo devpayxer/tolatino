@@ -13,7 +13,7 @@ cuenta._
   por escribir), accesos, **Tu apoyo al barrio** este mes (lo que dejaste en negocios latinos, pedidos, reservas, reseñas)
   y tu cuenta. Si pediste borrar la cuenta, arriba sale la fecha.
 - **Pedidos:** todos, por mes, con filtro (Todos, En curso, Entregados, Cancelados) y «Ver más». Cada uno con el negocio, el
-  estado, número, pickup o delivery, fecha, lo que pediste y el total; «Volver a pedir» y «Escribir reseña» en los
+  estado, número, recoger o delivery, fecha, lo que pediste y el total; «Volver a pedir» y «Escribir reseña» en los
   entregados. Tocarlo abre la página del pedido (recibo y estado en vivo).
   Bajo el total va **cómo se paga de verdad**, según el cobro y no según el estado del pedido: **TARJETA RETENIDA** (apartado en tu
   tarjeta, todavía no cobrado), **COBRO PENDIENTE**, **PAGADO**, **DEVUELTO**, **DEVOLUCIÓN EN CAMINO** (pedida y aún sin hacer),

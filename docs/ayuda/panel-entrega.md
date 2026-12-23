@@ -4,8 +4,8 @@ _Pantallas: `/panel/{negocio}/entrega` (Entrega; en el teléfono, desde **Más**
 Versión: 13 dic 2026. Audiencia: negocio. Tema: panel._
 
 ## Qué hace
-- **Cómo entregas:** Delivery (lo llevas a la casa) y Pickup (lo recogen en tu local). Al menos una encendida.
-- **Pickup · cómo se recoge** (opcional, hasta 120 letras): lo ve el cliente al pedir y en su pedido.
+- **Cómo entregas:** Delivery (lo llevas a la casa) y Recoger (lo recogen en tu local). Al menos una encendida.
+- **Recoger · cómo se recoge** (opcional, hasta 120 letras): lo ve el cliente al pedir y en su pedido.
 - **Zona y costo** (con Delivery): hasta dónde llevas (1, 3, 5 o 10 millas), lo que cobras por llevarlo (gratis a $5),
   **gratis desde** ($25, $40, $60) y **pedido mínimo** para delivery ($10 a $25).
 - **Tiempo y horario:** tiempo de camino (10–20, 15–30, 20–40 min; el cliente ve preparación + camino) y último delivery
@@ -14,7 +14,7 @@ Versión: 13 dic 2026. Audiencia: negocio. Tema: panel._
   app y pegas el enlace de seguimiento en el pedido. Con una app externa no se cobra efectivo al entregar.
 - **DoorDash de respaldo** (solo si tu ciudad lo tiene encendido y entregas con Mi equipo): Apagado, Si mi equipo no puede o Siempre, lo
   que paga el cliente, el tope que cubres y una línea de **ejemplo** que calcula el servidor. En **Pedidos** ves cuáles lleva DoorDash y puedes **Cancelar DoorDash** (solo el dueño). Ver `panel-doordash-respaldo`.
-- **Artículos que DoorDash no lleva:** en **Lo que vendes** marcas cada plato o producto en **¿DoorDash lo puede llevar?**. Un pedido con alcohol (o con algo marcado) no va por DoorDash: lo llevas tú o tu equipo. Solo si elegiste **Siempre** y no tienes repartidor ni app externa, el cliente ve «solo para recoger» y puede cambiar a pickup.
+- **Artículos que DoorDash no lleva:** en **Lo que vendes** marcas cada plato o producto en **¿DoorDash lo puede llevar?**. Un pedido con alcohol (o con algo marcado) no va por DoorDash: lo llevas tú o tu equipo. Solo si elegiste **Siempre** y no tienes repartidor ni app externa, el cliente ve «solo para recoger» y puede cambiar a recoger.
 - **Así lo ve el cliente** y **Guardar**. Cada cambio queda en la auditoría.
 - En **Pedidos en línea** están **Efectivo al entregar** (cobra tu repartidor) y **Pedir propina en delivery** (15, 18 o 20 % u
   otra cantidad; va completa a quien entrega).
@@ -29,13 +29,13 @@ reclamo y después se borran.
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
 |---|---|
-| Delivery y Pickup apagados | No se guarda: «Con todo apagado nadie puede pedir en la app». |
+| Delivery y Recoger apagados | No se guarda: «Con todo apagado nadie puede pedir en la app». |
 | Delivery encendido sin forma de pago | Aviso «Falta cómo te pagan en delivery» con el enlace a Pedidos en línea. |
 | El mínimo es igual o mayor que «gratis desde» | Aviso: todos los delivery salen gratis. |
 | Eliges una app externa | El efectivo al entregar se apaga solo. |
-| La dirección del cliente queda más lejos que tu zona | No se puede pedir delivery: «No llega a tu dirección · pide pickup». |
-| To’Latino pausó tu delivery | Aviso con el motivo; tu página ofrece solo pickup. |
-| Elegiste **Siempre** y el pedido lleva algo que DoorDash no lleva, sin repartidor propio | Al cliente le sale «solo para recoger» con **Cambiar a pickup**; no se manda nada a DoorDash. |
+| La dirección del cliente queda más lejos que tu zona | No se puede pedir delivery: «No llega a tu dirección · pide para recoger». |
+| To’Latino pausó tu delivery | Aviso con el motivo; tu página ofrece solo recoger. |
+| Elegiste **Siempre** y el pedido lleva algo que DoorDash no lleva, sin repartidor propio | Al cliente le sale «solo para recoger» con **Cambiar a recoger**; no se manda nada a DoorDash. |
 | To’Latino pausó DoorDash para tu negocio | Aviso «DoorDash pausado por To’Latino»: tus pedidos no se mandan a DoorDash (los entrega tu equipo o los recogen en tu local) y no lo puedes volver a encender hasta que el equipo lo reanude. Tu configuración de DoorDash no se pierde. Si tienes dudas, escríbenos en Ayuda. |
 | Tu repartidor no compartió su ubicación (dijo que no al permiso o no tiene señal) | El pedido no muestra mapa, o muestra la última posición con su hora. |
 | Lo lleva una app externa | No hay mapa de To'Latino: el cliente sigue el enlace de esa app. |
