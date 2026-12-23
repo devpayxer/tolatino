@@ -416,7 +416,10 @@ async function aFree(negocio: string, por: string, esperado: string) {
   if (!hecho) return;
   await evento(negocio, "ended", { note: { por } });
   await avisarDueño(negocio, "pro_free", { negocio: await nombre(negocio) });
+  await cuponesEnFree(negocio);
 }
+/* 23 dic · Los cupones que los vecinos ya canjearon se siguen validando en Free: el negocio sabe cuántos le quedan. */
+const cuponesEnFree = async (negocio: string) => (await import("./cupones")).avisarCodigosVivos(negocio, await nombre(negocio)).catch(() => undefined);
 
 /* Procesa lo vencido: fin de prueba, renovación, reintentos, cortesía y avisos del día 25. Una sola vez a la vez. */
 let ultimo = 0;
@@ -598,7 +601,7 @@ export async function darCortesia(negocio: string, dias: number, actor: string, 
   });
 }
 export async function quitarCortesia(negocio: string, actor: string, motivo: string, alGuardar?: AlGuardar): Promise<ResS> {
-  return tx(async (c) => {
+  const h = await tx(async (c) => {
     const r = await c.query(`update subscriptions set status = 'ended', ended_at = now(), courtesy_until = null, updated_at = now() where business_id = $1 and status = 'courtesy'`, [negocio]);
     if (!r.rowCount) return no("Ese negocio no tiene cortesía.", "That business has no courtesy.");
     await plan(c, negocio, "free");
@@ -606,6 +609,8 @@ export async function quitarCortesia(negocio: string, actor: string, motivo: str
     await alGuardar?.(c);
     return { ok: true } as const;
   });
+  if (h.ok) await cuponesEnFree(negocio);
+  return h;
 }
 /* Reintentar ya un cobro fallido. 20 nov · La decisión (adelantar el intento + «retry_admin») y la auditoría de quien la toma van en UNA transacción
    (antes: tres escrituras sueltas, y la auditoría solo si el banco aceptaba, aparte y después). El cobro va fuera (procesar → la pasarela, con su
@@ -680,6 +685,6 @@ export async function anularSuscripcion(negocio: string, actor: string, motivo: 
   });
   if (!h.tomado) return no("El plan se está procesando ahora mismo (un cobro o un cambio). Prueba en un minuto.", "The plan is being processed right now (a charge or a change). Try again in a minute.");
   // Con cobro fallido, el aviso al dueño de que quedó en Free (después del commit, como aFree).
-  if (h.r.ok && aFreeHoy) await avisarDueño(negocio, "pro_free", { negocio: await nombre(negocio) }).catch(() => undefined);
+  if (h.r.ok && aFreeHoy) { await avisarDueño(negocio, "pro_free", { negocio: await nombre(negocio) }).catch(() => undefined); await cuponesEnFree(negocio); }
   return h.r;
 }
