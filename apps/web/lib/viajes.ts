@@ -80,7 +80,7 @@ async function ajustes(c: Q, negocio: string) {
 /* ── El Booking (APP-NEG-TRANS-RESERVA) ── */
 export type DiaViaje = { ymd: string; salidas: { run: string; m: number; quedan: number; libre: boolean }[] };
 export type BookingViaje = {
-  negocio: { id: string; nombre: string; foto: string | null; ciudad: string; direccion: string | null; alConfirmar: boolean }; svc: SvcV; hoy: string; dias: DiaViaje[];
+  negocio: { id: string; nombre: string; foto: string | null; ciudad: string; estado: string; direccion: string | null; alConfirmar: boolean }; svc: SvcV; hoy: string; dias: DiaViaje[];
   aj: { bags: number; extra: number | null; nino: boolean }; enApp: boolean; booking: boolean; zone: number | null; dirs: { id: string; t: string; enZona: boolean; def: boolean }[];
 };
 export async function bookingViaje(negocio: string, svcId: string, userId: string | null): Promise<BookingViaje | null> {
@@ -88,7 +88,7 @@ export async function bookingViaje(negocio: string, svcId: string, userId: strin
   if (!x) return null;
   const s = await servicio(c, negocio, svcId);
   if (!s) return null;
-  const b = (await c.query<{ zone: number | null; ciudad: string }>(`select b.service_radius_mi as zone, ci.name as ciudad from businesses b join cities ci on ci.id = b.city_id where b.id = $1`, [negocio])).rows[0]!;
+  const b = (await c.query<{ zone: number | null; ciudad: string; estado: string }>(`select b.service_radius_mi as zone, ci.name as ciudad, ci.state as estado from businesses b join cities ci on ci.id = b.city_id where b.id = $1`, [negocio])).rows[0]!;
   const dias: DiaViaje[] = []; let conPermiso = false;
   for (let i = 0; i < DIAS_VIAJE; i++) {
     const ymd = (await c.query<{ d: string }>(`select ($1::date + $2::int)::text as d`, [x.hoy, i])).rows[0]!.d;
@@ -103,7 +103,7 @@ export async function bookingViaje(negocio: string, svcId: string, userId: strin
     `select a.id::text, concat_ws(', ', a.street || coalesce(' ' || nullif(a.apt, ''), ''), a.zip) as t, a.is_default as def,
             coalesce(a.geo is null or bz.geo_publico is null or bz.service_radius_mi is null or st_dwithin(a.geo, bz.geo_publico, bz.service_radius_mi * 1609.344), true) as "enZona"
        from user_addresses a, businesses bz where bz.id = $2 and a.user_id = $1 and a.removed_at is null order by a.is_default desc, a.created_at limit 10`, [userId, negocio])).rows : [];
-  return { negocio: { id: x.id, nombre: x.name, foto: x.foto, ciudad: b.ciudad, direccion: x.address, alConfirmar: x.alConfirmar }, svc: s, hoy: x.hoy, dias, aj: await ajustes(c, negocio), enApp: !!x.cuenta,
+  return { negocio: { id: x.id, nombre: x.name, foto: x.foto, ciudad: b.ciudad, estado: b.estado, direccion: x.address, alConfirmar: x.alConfirmar }, svc: s, hoy: x.hoy, dias, aj: await ajustes(c, negocio), enApp: !!x.cuenta,
     booking: (await viajesEnLinea(c, negocio)).ok && !(s.k === "cotiza" && x.off.cot) && conPermiso, zone: b.zone, dirs };
 }
 
@@ -128,7 +128,7 @@ export async function soltarAsientos(c: PoolClient, op: string, solo: string | n
 /* ── Reservar ── */
 export type Destino = { nombre: string; tel: string; prov: string; dir: string; ref?: string };
 export type ViajeIn = { vistoGratis?: boolean; svc: string; day: string; m: number; run?: string | null; adults: number; kids?: number; childSeat?: boolean; bagsExtra?: number;
-  pickup?: string | null; nota?: string; sms?: boolean; pm?: string | null; clave: string;
+  pickup?: string | null; nota?: string; pm?: string | null; clave: string;
   boxes?: number; dest?: Destino | null; prohibido?: boolean; drop?: string; fotos?: string[] };
 /* El destinatario de una caja: se revisa aquí y se guarda cifrado. */
 const limpio = (v: unknown, max: number) => String(v ?? "").replace(/[\u0000-\u001F\u007F]/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
@@ -167,7 +167,7 @@ export async function reservarViaje(userId: string, negocio: string, f: ViajeIn,
     if (s.k === "cotiza" && !fotos.length) { await c.query("rollback"); return no("Agrega al menos una foto: cuartos, muebles grandes y escaleras.", "Add at least one photo: rooms, large furniture and stairs."); }
     if (s.k === "cotiza" && fotos.length > 6) { await c.query("rollback"); return no("Hasta 6 fotos.", "Up to 6 photos."); }
     if (s.k === "cotiza" && drop.length < 6) { await c.query("rollback"); return no("Escribe a dónde va la mudanza.", "Write where the move is going."); }
-    if (s.k === "cotiza" && !(await estadoEscrito(c, drop))) { await c.query("rollback"); return no("Agrega la ciudad y el estado o el código postal de a dónde va. Ej.: Hazleton, PA 18201.", "Add the city and state or ZIP code of where it is going. E.g. Hazleton, PA 18201."); }
+    if (s.k === "cotiza" && !(await estadoEscrito(c, drop))) { await c.query("rollback"); return no("Agrega la ciudad y el estado, o el código postal, de a dónde va.", "Add the city and state, or the ZIP code, of where it is going."); }
     const dias = (await c.query<{ d: number }>(`select ($1::date - $2::date)::int as d`, [f.day, x.hoy])).rows[0]!.d;
     if (!(dias >= 0 && dias < DIAS_VIAJE)) { await c.query("rollback"); return no("Elige un día de esta semana.", "Pick a day this week.", { salida: true }); }
     const aj = await ajustes(c, negocio), calc = calcularViaje(s, { adults: f.adults, kids: f.kids, bagsExtra: f.bagsExtra, boxes: f.boxes }, aj.extra);
@@ -216,7 +216,7 @@ export async function reservarViaje(userId: string, negocio: string, f: ViajeIn,
       if (ret.estado === "accion") { await c.query("rollback"); const r0 = retenido; retenido = null; return bancoPide(ret, r0); }
     }
     const det = { ...(s.gratis ? { gratis: true } : {}), svc: s.name, svcId: s.id, k: s.k, unit: s.cents, child: s.child, adults: calc.adults, kids: calc.kids, childSeat: !!f.childSeat && aj.nino, bagsIncl: aj.bags, bagsExtra: calc.bags, extraBag: aj.extra,
-      inc: s.inc, from: s.from, to: s.to, run, pickup, sms: f.sms !== false, terms: { cancelH: 24, feePct: 50 },
+      inc: s.inc, from: s.from, to: s.to, run, pickup, sms: true, terms: { cancelH: 24, feePct: 50 },
       ...(s.k === "caja" ? { boxes: calc.boxes, prov: dest!.prov } : {}), ...(s.k === "cotiza" ? { quote: true, drop, fotos: fotos.length } : {}) };
     const op = (await c.query<{ id: string }>(
       `insert into operations (number, kind, city_id, business_id, user_id, status, scheduled_at, duration_min, buffer_min, customer_note, details, party_size,

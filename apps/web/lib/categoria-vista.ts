@@ -197,6 +197,7 @@ const FAM_ICONO: Record<string, Record<string, string>> = {
   "NEG-FE": { misa: "candle", culto: "atril", grupo: "chat", sacr: "dress", consejo: "consejo", fun: "vase", oracion: "librabierto", ayuda: "crate", tienda: "store" },
   "NEG-FOOD": { mesa: "fc-lugar-rest", mostrador: "fc-taco", encargo: "cake", casera: "bowl", evento: "cocktail", calle: "truck" },
   "NEG-MERC": { despensa: "cart", fresco: "banana", mayoreo: "forklift", edad: "champagne", especial: "candle" },
+  "NEG-TRANS": { rutas: "van", privado: "car", escolar: "wheelchair", mensajeria: "parcel", envios: "airplane", mudanza: "hc-mud", carga: "truck", grua: "ac-urgencia", renta: "steering" },
   "NEG-TIENDA": { ropa: "sneakers", medida: "dress", mostrador: "parcel", unico: "chain", hogar: "armchair", tecnologia: "phone", obra: "hammer", general: "toyblock" },
 };
 /* S-1b · Las de Belleza, con los íconos que ya tenían «Qué buscas» y «Tipo de lugar» (C-019, el mismo estilo). */

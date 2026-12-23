@@ -12,7 +12,7 @@ Por buscador; las páginas de FlixBus y Uber no se abrieron enteras.
 ## Reglas (cada una es una prueba)
 | # | Regla |
 |---|---|
-| 1 | Las 30 subcategorías tienen familia, botón y formas de cobro; 247 servicios sugeridos, sin precio. Lo que pide permiso o abogado entra apagado con su motivo |
+| 1 | Las 30 subcategorías tienen familia, botón y formas de cobro; 230 servicios sugeridos cargados, sin precio (los 17 de renta entran con su mandato, TR-9). Lo que pide permiso o abogado entra apagado con su motivo |
 | 2 | Una forma que todavía no tiene su mandato (grúa, semana, mes, visita, por unidad, precio fijo) se enseña y se pide llamando; si además pide permiso, sin él no se vende |
 | 3 | «{ciudad} → Nueva York» sale con la ciudad del negocio, y no se sugiere una ruta a la propia ciudad |
 | 4 | Un negocio con varios caminos ve los ajustes de todos: salidas, cajas, privados. El tipo forzado por el equipo sigue mandando |

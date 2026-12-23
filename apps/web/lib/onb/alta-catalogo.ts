@@ -227,7 +227,7 @@ export async function siguePermiso(negocio: string, c: Q = db()): Promise<Sigue[
   const L = (await permisosDe(negocio, c)).permisos.filter((p) => p.para.length);
   if (!L.length) return [];
   const f = L.filter((p) => p.estado !== "verificada");
-  return [{ k: "permiso", ok: !f.length, n: f.length, href: `/panel/${negocio}/pagina/lic`, ...(f[0] ? { que: [f[0].t.es, f[0].t.en] as [string, string] } : {}) }];
+  return [{ k: "permiso", ok: !f.length, n: f.length, href: `/panel/${negocio}/pagina/lic`, ...(f[0] ? { que: { es: f[0].t.es, en: f[0].t.en } } : {}) }];
 }
 
 /* «Lo que sigue» de una categoría que no es Auto: poner el precio a lo que creó el alta (Auto tiene el suyo por familia: loQueSigue). No mira si la

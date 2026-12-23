@@ -14,7 +14,7 @@ import { type Bi, type HerrTrans, type KindTrans, type SvcTrans } from "./transp
 export type TransPublico = {
   negocio: { id: string; nombre: string; direccion: string | null; telefono: string | null; foto: string | null; ciudad: string };
   secciones: { id: string; name: Bi }[]; servicios: (SvcTrans & { permiso: PermisoViaje })[]; kind: KindTrans; h: Omit<HerrTrans, "salidas"> | null;
-  lic: { kind: string; titulo: Bi; numero: string | null }[]; licOk: boolean; licEnRevision: boolean; booking: boolean; tope: boolean; cotOff: boolean;
+  lic: { kind: string; titulo: Bi; numero: string | null; estado: string | null; revisada: string | null; vence: string | null }[]; licOk: boolean; licEnRevision: boolean; booking: boolean; tope: boolean; cotOff: boolean;
   tags: string[]; zone: number | null; sinLocal: boolean; h24: boolean;
 };
 
@@ -34,8 +34,10 @@ export async function transPublico(negocio: string): Promise<TransPublico | null
             (i.svc_attrs->>'wait')::int as wait, coalesce(i.svc_attrs->'inc', '[]'::jsonb) as inc, i.photos[1] as foto, i.svc_attrs->'u' as u, viaje_permiso(i.id) as permiso
        from items i where i.business_id = $1 and ${SERVICIO_VIVO("i")} order by i.sort, i.id`, [negocio]);
   if (!I.rows.length) return null;
-  const L = await db().query<{ kind: string; titulo: Bi; numero: string | null }>(
-    `select l.kind, coalesce(nullif(l.title, '{}'::jsonb), lk.title) as titulo, l.number as numero from licenses l join license_kinds lk on lk.key = l.kind join businesses b on b.id = l.business_id
+  const L = await db().query<TransPublico["lic"][number]>(
+    `select l.kind, coalesce(nullif(l.title, '{}'::jsonb), lk.title) as titulo, l.number as numero, l.expires_on::text as vence,
+            (l.checked_at at time zone ci.timezone)::date::text as revisada, case when exists (select 1 from license_rules r where r.kind = l.kind and r.scope = 'US' and r.status = 'on') then 'US' else coalesce(l.state, ci.state) end as estado
+       from licenses l join license_kinds lk on lk.key = l.kind join businesses b on b.id = l.business_id join cities ci on ci.id = b.city_id
       where l.business_id = $1 and l.member_id is null and l.status = 'valid' and (l.expires_on is null or l.expires_on >= fecha_en_ciudad(b.city_id, now())) order by l.sort`, [negocio]);
   const h0 = await herramientaTrans(negocio);
   // La próxima salida con asientos de cada ruta: hoy (las que faltan) o mañana.
@@ -50,8 +52,7 @@ export async function transPublico(negocio: string): Promise<TransPublico | null
       if (a) prox[s.id] = { m: a.m, hoy: true, quedan: a.quedan }; else if (m) prox[s.id] = { m: m.m, hoy: false, quedan: m.quedan };
     }
   }
-  const h24 = (await db().query<{ ok: boolean }>(
-    `select count(*) filter (where open and ranges = '[["00:00", "00:00"]]'::jsonb or ranges = '[["00:00", "24:00"]]'::jsonb) = 7 as ok from business_hours where business_id = $1 and module = ''`, [negocio])).rows[0]?.ok ?? false;
+  const h24 = (await db().query<{ ok: boolean }>(`select abre_24h($1) as ok`, [negocio])).rows[0]?.ok ?? false;
   const kind = k?.kind ?? "taxi", licOk = I.rows.every((s) => s.permiso === "ok" || s.permiso === "llama");
   const enLinea = await viajesEnLinea(db(), negocio);
   const usados = new Set(I.rows.map((x) => x.sec)), tags = b.fv ?? [];
@@ -61,6 +62,6 @@ export async function transPublico(negocio: string): Promise<TransPublico | null
     secciones: S.rows.filter((x) => usados.has(x.id)), servicios: I.rows.map((s) => ({ ...s, prox: prox[s.id] ?? null })), kind, h,
     lic: L.rows, licOk, licEnRevision: I.rows.some((s) => s.permiso === "review"),
     booking: enLinea.ok && I.rows.some((s) => s.permiso === "ok"), tope: enLinea.por === "tope", cotOff: enPausa(b.off, "cot"), tags, zone: b.zone,
-    sinLocal: b.casa || !b.address || ["grua", "courier", "mud", "cdl"].includes(kind), h24: h24 || tags.includes("24h"),
+    sinLocal: b.casa || !b.address || ["grua", "courier", "mud", "cdl"].includes(kind), h24,
   };
 }

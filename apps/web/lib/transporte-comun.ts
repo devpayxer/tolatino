@@ -63,3 +63,5 @@ export function metaTrans(s: SvcTrans, es: boolean): string {
   if (s.inc.length) a.push(`${E2("INCLUYE ", "INCLUDES ")}${s.inc.slice(0, 3).map((z) => (es ? z.es : z.en || z.es)).join(" · ")}`);
   return a.join(" · ").toUpperCase();
 }
+/* Lo que «hay en el negocio» de Transporte y sale de sus ajustes, su horario y sus destinos (recalcularFiltrosTrans): no se marca a mano. En el orden de nino, equipaje, 24h y estados. */
+export const AMEN_TRANS = ["asiento-de-nino", "equipaje", "24-7", "cruza-estados"];

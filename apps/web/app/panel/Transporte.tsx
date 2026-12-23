@@ -6,7 +6,7 @@
 import { pasoSrv } from "@tolatino/ui";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import { haceCaja, resumenTrans, tituloHerrTrans } from "@/lib/transporte-comun";
-import { SIGUE_T } from "@/lib/onb/alta-auto-comun";
+import { sigueT } from "@/lib/onb/alta-auto-comun";
 import { transFuera, transGuardar, transSalida } from "./acciones-transporte";
 import { filasRenta } from "./RentaArticulo";
 import type { Ctx, Sec } from "./Panel";
@@ -33,10 +33,10 @@ export function herramientaTransBloques(c: Ctx): Sec {
   ];
   // TR-2 (regla 5) · Lo que falta para que le reserven; cada fila lleva a su sitio y se va sola al cumplirse. Un permiso verificado se queda, con su fecha.
   const falta = h.falta.filter((x) => !x.ok), ver = h.falta.filter((x) => x.ok && x.k === "permiso");
-  const fila = (x: (typeof falta)[number], i: number): Fila => { const T = SIGUE_T[x.k], q = x.que ? E2(x.que[0], x.que[1]) : "";
+  const fila = (x: (typeof falta)[number], i: number): Fila => { const T = sigueT(x.k, es), q = x.que ? nm(x.que) : "";
     return { key: `${x.k}${i}`, icon: x.k === "permiso" ? "shield" : x.ok ? "check" : "warning", chev: true, onClick: () => window.location.assign(x.href),
-      t: !q ? (x.k === "precio" && x.n ? E2(`Pon el precio a ${x.n === 1 ? "un servicio" : `${x.n} servicios`}`, `Set the price of ${x.n === 1 ? "one service" : `${x.n} services`}`) : E2(T.t[0], T.t[1])) : x.ok ? q : x.rev ? E2(`En revisión: ${q}`, `Under review: ${q}`) : E2(`Te falta un permiso: ${q}`, `You need a permit: ${q}`),
-      s: x.ok ? (x.vence ? E2(`Verificado · vence el ${fechaV(x.vence, true)}`, `Verified · expires ${fechaV(x.vence, false)}`) : E2("Verificado", "Verified")) : x.rev ? E2("El equipo lo está mirando. Mientras tanto te piden llamando.", "The team is checking it. Until then people book by phone.") : E2(T.s[0], T.s[1]) }; };
+      t: !q ? (x.k === "precio" && x.n ? E2(`Pon el precio a ${x.n === 1 ? "un servicio" : `${x.n} servicios`}`, `Set the price of ${x.n === 1 ? "one service" : `${x.n} services`}`) : T.t) : x.ok ? q : x.rev ? E2(`En revisión: ${q}`, `Under review: ${q}`) : E2(`Te falta un permiso: ${q}`, `You need a permit: ${q}`),
+      s: x.ok ? (x.vence ? E2(`Verificado · vence el ${fechaV(x.vence, true)}`, `Verified · expires ${fechaV(x.vence, false)}`) : E2("Verificado", "Verified")) : x.rev ? E2("El equipo lo está mirando. Mientras tanto te piden llamando.", "The team is checking it. Until then people book by phone.") : T.s }; };
   if (falta.length) out.push({ type: "rows", k: E2("TE FALTA ESTO PARA QUE TE RESERVEN", "WHAT IS LEFT BEFORE PEOPLE CAN BOOK"), cols: cols2, items: falta.map(fila) });
   if (ver.length) out.push({ type: "rows", k: E2("TUS PERMISOS", "YOUR PERMITS"), cols: cols2, items: ver.map(fila) });
   if (h.tieneAsiento) {

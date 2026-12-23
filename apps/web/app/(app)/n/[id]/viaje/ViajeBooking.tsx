@@ -41,7 +41,7 @@ export function ViajeBooking({ b, es, pago, yo }: { b: BookingViaje; es: boolean
   const dinero = (c: number) => (s.gratis && !c ? E2("Gratis", "Free") : dineroB(c));
   const i0 = Math.max(0, b.dias.findIndex((d) => d.salidas.some((z) => z.libre)));
   const [paso, setPaso] = useState(0), [i, setI] = useState(i0), [sel, setSel] = useState<{ run: string; m: number } | null>(null);
-  const [adults, setAdults] = useState(1), [kids, setKids] = useState(0), [ninoSeat, setNinoSeat] = useState(false), [extra, setExtra] = useState(0), [nota, setNota] = useState(""), [sms, setSms] = useState(true);
+  const [adults, setAdults] = useState(1), [kids, setKids] = useState(0), [ninoSeat, setNinoSeat] = useState(false), [extra, setExtra] = useState(0), [nota, setNota] = useState("");
   const dirDef = b.dirs.find((d) => d.def && d.enZona);
   const [pickup, setPickup] = useState<string | null>(dirDef?.id ?? null);
   const [tarjetas, setTarjetas] = useState<Tarjeta[]>(pago?.tarjetas ?? []), [tarjeta, setTarjeta] = useState<Tarjeta | null>(pago?.tarjetas.find((t) => t.def) ?? pago?.tarjetas[0] ?? null);
@@ -74,7 +74,7 @@ export function ViajeBooking({ b, es, pago, yo }: { b: BookingViaje; es: boolean
     if (!listo || ocupado || !sel) return;
     if (!yo) return entrar();
     setOcupado(true); setError(null);
-    const r = await reservarViajeAccion(b.negocio.id, { svc: s.id, vistoGratis: esGratis(s), day: dia.ymd, m: sel.m, run: sel.run || null, adults, kids, childSeat: ninoSeat, bagsExtra: bagsX, pickup, nota, sms, pm: enApp ? tarjeta?.pm ?? null : null, clave: clave.current,
+    const r = await reservarViajeAccion(b.negocio.id, { svc: s.id, vistoGratis: esGratis(s), day: dia.ymd, m: sel.m, run: sel.run || null, adults, kids, childSeat: ninoSeat, bagsExtra: bagsX, pickup, nota, pm: enApp ? tarjeta?.pm ?? null : null, clave: clave.current,
       ...(esCaja ? { boxes, dest, prohibido } : {}), ...(cot ? { drop, fotos: fotos.map((f) => f.id) } : {}) })
       .catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
     if (r.ok) { router.push(`/viaje/${r.numero}`); return; }
@@ -164,7 +164,7 @@ export function ViajeBooking({ b, es, pago, yo }: { b: BookingViaje; es: boolean
           </div>)}
         {cot && (
           <label className="flex flex-col gap-1.5 border-t border-ink/[.07] pt-3.5"><span className={K}>{E2("¿A DÓNDE VA?", "WHERE IS IT GOING?")}</span>
-            <input value={drop} maxLength={200} onChange={(e) => setDrop(e.target.value.slice(0, 200))} aria-label={E2("A dónde va", "Where it is going")} placeholder={E2("Ej.: 120 Alter St, Hazleton, PA · 2.º piso", "E.g. 120 Alter St, Hazleton, PA · 2nd floor")} className="box-border w-full rounded-[13px] border border-ink/[.12] px-[13px] py-[11px] text-[13.5px] font-medium outline-none" /></label>)}
+            <input value={drop} maxLength={200} onChange={(e) => setDrop(e.target.value.slice(0, 200))} aria-label={E2("A dónde va", "Where it is going")} placeholder={E2(`Ej.: 120 Main St, ${b.negocio.ciudad}, ${b.negocio.estado} · 2.º piso`, `E.g. 120 Main St, ${b.negocio.ciudad}, ${b.negocio.estado} · 2nd floor`)} className="box-border w-full rounded-[13px] border border-ink/[.12] px-[13px] py-[11px] text-[13.5px] font-medium outline-none" /></label>)}
       </>)}
       <div>
         <div className="flex justify-between gap-2.5"><span className={K}>{E2("NOTA · OPCIONAL", "NOTE · OPTIONAL")}</span><span className="font-mono text-[9.5px] font-semibold text-ink/60">{nota.length}/200</span></div>
@@ -219,9 +219,9 @@ export function ViajeBooking({ b, es, pago, yo }: { b: BookingViaje; es: boolean
     foot: E2("Lo que se libera vuelve a tu tarjeta en unos días; lo devuelto, en 3 a 5 días hábiles.", "Released holds clear in a few days; refunds take 3 to 5 business days.") } : null;
   const extras = (
     <div className={`flex flex-col gap-3.5 p-4 ${caja}`}>
-      <div role="switch" aria-checked={sms} aria-label={E2("Recordatorio", "Reminder")} tabIndex={0} onClick={() => setSms(!sms)} onKeyDown={(e) => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); setSms(!sms); } }} className="flex cursor-pointer items-center gap-3">
-        <div className="min-w-0 flex-1"><div className="text-[13.5px] font-bold">{E2("Recordatorio", "Reminder")}</div><div className="mt-0.5 text-[12px] font-medium leading-[1.45] text-ink/60">{E2("Te avisamos en Avisos cuando confirman, cuando sale y si va tarde.", "We let you know in Alerts when they confirm, when it leaves and if it is late.")}</div></div>
-        <span className={`relative h-6 w-[42px] flex-none rounded-full transition-colors ${sms ? "bg-ink" : "bg-ink/20"}`}><span className={`absolute top-[3px] h-[18px] w-[18px] rounded-full bg-white transition-transform ${sms ? "translate-x-[21px]" : "translate-x-[3px]"}`} /></span>
+      {/* TR-2 (regla 10) · Siempre se avisa: no es un interruptor, porque no había nada que apagar. */}
+      <div data-avisos-viaje className="flex items-start gap-3"><span className="grid flex-none pt-0.5"><Icon name="bell" size={17} color="rgba(11,14,18,.6)" /></span>
+        <div className="min-w-0 flex-1"><div className="text-[13.5px] font-bold">{E2("Te avisamos", "We keep you posted")}</div><div className="mt-0.5 text-[12px] font-medium leading-[1.45] text-ink/60">{E2("En Avisos: cuando confirman, cuando sale y si va tarde.", "In Alerts: when they confirm, when it leaves and if it is late.")}</div></div>
       </div>
     </div>
   );

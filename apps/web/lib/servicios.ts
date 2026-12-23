@@ -279,7 +279,7 @@ export type SvcPanel = {
   on: boolean; off: { svc: string | null; citas: string | null };
   sp: HerrSP | null; // Tu herramienta de Doctores y Profesionales (4h-2)
   fiesta: import("./fiestas-comun").HerrFiesta | null; // Tu herramienta de Fiestas (4t)
-  trans: (import("./transporte-comun").HerrTrans & { falta: import("./onb/alta-auto-comun").Sigue[] }) | null; // Tu herramienta de Transporte (4w)
+  trans: (import("./transporte-comun").HerrTrans & { falta: Array<import("./onb/alta-auto-comun").Sigue> }) | null; // Tu herramienta de Transporte (4w)
   viaje?: { st: string; subs: { id: string; name: Bi }[]; formas: string[] } | null; // S-37 · Transporte: el estado del negocio y lo que hace (sus subcategorías)
   noche: import("./noche-comun").HerrNoche | null; // «Esta noche» (4na)
   edu: import("./inscripciones-comun").HerrEdu | null; // «Grupos y cupos» (4ea)

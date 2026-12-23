@@ -7,6 +7,7 @@ import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useState, type ComponentType, type MouseEvent } from "react";
 import { LINEA_TRANS, metaTrans, precioTrans, type SvcTrans } from "@/lib/transporte-comun";
+import { estadoNombre } from "@/lib/estados";
 import type { TransPublico } from "@/lib/trans-publico";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { fotoFondo } from "@tolatino/ui";
@@ -141,10 +142,13 @@ export function ViHoja({ v }: { v: Vi }) {
 
 export function ViResumen({ v, desk, onAll }: { v: Vi; desk: boolean; onAll?: () => void }) {
   const { E2, tp, nm } = v;
-  const lic = tp.lic.map((l) => nm(l.titulo)).join(" · ");
+  // TR-2 (regla 11) · Cada permiso verificado: de qué estado es, cuándo se revisó y hasta cuándo vale.
+  const fechaL = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(v.es ? "es-US" : "en-US", { day: "numeric", month: "short", year: "numeric" });
+  const lic = tp.lic.map((l) => [nm(l.titulo), l.estado ? nm(estadoNombre(l.estado)) : "",
+    l.revisada ? E2(`verificada por To’Latino el ${fechaL(l.revisada)}`, `verified by To’Latino on ${fechaL(l.revisada)}`) : E2("verificada por To’Latino", "verified by To’Latino"), l.vence ? E2(`vence el ${fechaL(l.vence)}`, `expires ${fechaL(l.vence)}`) : ""].filter(Boolean).join(" · "));
   const facts: [string, string, string][] = [
     ["dollar", E2("PRECIO", "PRICE"), E2("Cerrado antes de salir, con lo que dice «incluye»", "Fixed before leaving, with what “includes” lists")],
-    ...(lic ? [["shield", E2("LICENCIA", "LICENSE"), `${lic} · ${E2("verificada por To’Latino", "verified by To’Latino")}`] as [string, string, string]] : []),
+    ...lic.map((x): [string, string, string] => ["shield", E2("LICENCIA", "LICENSE"), x]),
     ...(tp.h?.bags ? [["bag", E2("EQUIPAJE", "LUGGAGE"), `${E2(`${tp.h.bags} maletas incluidas`, `${tp.h.bags} bags included`)}${tp.h.extraBag != null ? E2(` · la extra ${usd(tp.h.extraBag)}`, ` · extra bag ${usd(tp.h.extraBag)}`) : ""}`] as [string, string, string]] : []),
     ["card", E2("PAGO", "PAYMENT"), E2("Con tarjeta al confirmar · si no sale, se devuelve", "By card on confirmation · refunded if it does not run")],
   ];
@@ -164,10 +168,10 @@ export function ViResumen({ v, desk, onAll }: { v: Vi; desk: boolean; onAll?: ()
         {v.top.map((it) => <Fila key={it.id} v={v} it={it} tarjeta={desk} />)}
       </div>
       {!v.pro && <div className="mt-3 text-pretty text-[12.5px] font-medium leading-[1.5] text-ink/60">{`${tp.tope ? E2("Este mes ya no recibe más reservas en línea: llama para tu viaje.", "No more online bookings this month: call about your trip.") : E2("No reserva en To’Latino: llama para tu viaje.", "No To’Latino bookings: call about your trip.")} ${v.linea}`}</div>}
-      {v.pro && (
+      {(v.pro || lic.length > 0) && (
         <div data-screen-label="Resumen · datos del viaje" className="mt-6 rounded-[18px] border border-ink/[.08] bg-white px-4">
-          {facts.map(([ic, k, val], i) => (
-            <div key={k} className={`flex items-start gap-3 py-3.5 ${i ? "border-t border-ink/[.06]" : ""}`}>
+          {(v.pro ? facts : facts.filter((x) => x[0] === "shield")).map(([ic, k, val], i) => (
+            <div key={`${k}${i}`} className={`flex items-start gap-3 py-3.5 ${i ? "border-t border-ink/[.06]" : ""}`}>
               <span className="grid flex-none pt-0.5"><Icon name={ic} size={17} color="rgba(11,14,18,.6)" /></span>
               <div className="min-w-0 flex-1"><div className="font-mono text-[9px] font-bold tracking-[0.14em] text-ink/60">{k}</div><div className="mt-1 text-pretty text-[13.5px] font-semibold leading-[1.45]">{val}</div></div>
             </div>))}
