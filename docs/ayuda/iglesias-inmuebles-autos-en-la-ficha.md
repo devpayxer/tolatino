@@ -7,8 +7,8 @@ raíces y Venta de autos. Versión: 7 nov 2026. Audiencia: vecino. Tema: explora
 ## Qué hace
 Cada página responde primero la pregunta de su tipo, con datos de verdad:
 - **Iglesias:** «¿HAY QUE INSCRIBIRSE? No: llegas al servicio», la **próxima misa** (o culto, o reunión) que sale del horario de la semana, el
-  idioma y la ayuda gratis. Despensa: «¿PIDEN PAPELES?» y si hay ayuda hoy («Se acabó por hoy»). Funeraria: «¿ME DAN EL PRECIO ANTES? Sí, el
-  total por escrito» y la repatriación. Línea fija: **«La ayuda de la iglesia es gratis; nunca se cobra por despensa, ropa ni oración.»**
+  idioma y la ayuda gratis. Despensa: «¿PIDEN PAPELES?» y si hay ayuda hoy («Se acabó por hoy»). Funeraria: «¿ME DAN EL PRECIO ANTES?» con
+  «Sí, precio claro» y la fecha de su lista, o «Pregunta el precio» si no la puso, y a qué países repatría. Línea fija: **«La ayuda de la iglesia es gratis; nunca se cobra por despensa, ropa ni oración.»**
 - **Bienes Raíces:** «¿PIDEN SEGURO SOCIAL?», **«Para mudarte: renta + depósito = total»** en cada propiedad, cuántas hay disponibles; en
   venta, el precio y la **cuota estimada**; en préstamos, «¿ME GARANTIZAN LA APROBACIÓN? No, nadie puede». Línea fija: **«Lo que pagas para
   mudarte está completo aquí: nadie cobra por ver una propiedad.»**
@@ -67,7 +67,7 @@ Cada página responde primero la pregunta de su tipo, con datos de verdad:
 Each page first answers the question for its kind of place, with real data:
 - **Churches:** «DO I NEED TO SIGN UP? No: you just come to the service», the **next Mass** (or service, or meeting) taken from the weekly
   schedule, the language and the free help. Food pantry: «DO THEY ASK FOR PAPERS?» and whether there is help today («Out for today»). Funeral
-  home: «DO THEY GIVE ME THE PRICE FIRST? Yes, the total in writing» and repatriation. Fixed line: **«Church help is free; food, clothing and
+  home: «DO I GET THE PRICE FIRST?» with «Yes, clear price» and the date of its list, or «Ask for the price» if it has not posted it, and to which countries it repatriates. Fixed line: **«Church help is free; food, clothing and
   prayer are never charged.»**
 - **Real Estate:** «DO THEY ASK FOR SOCIAL SECURITY?», **«To move in: rent + deposit = total»** on every property, how many are available; for
   sale, the price and the **estimated payment**; for loans, «DO THEY GUARANTEE MY APPROVAL? No, nobody can». Fixed line: **«What you pay to
