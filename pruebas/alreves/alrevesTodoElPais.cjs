@@ -18,7 +18,7 @@ const casos = [
   [A + 'publica/PasosFH.tsx', 'hoyEn(tz, new Date(ms))', 'hoyEn(undefined, new Date(ms))', ZONA],
   [A + 'publica/PasosFH.tsx', 'hoyEn(tz, new Date(ms))', '[0, 1, new Date(ms).getDate()].join("-")', FORMATO],
   [A + 'publica/PasosFH.tsx', 'hoyEn(tz, new Date(ms))', 'hoyEn()', ZONA],
-  ['apps/web/lib/jobs.ts', '((now() at time zone zona_negocio(j.business_id))::date', "((now() at time zone 'America/New_York')::date", ZONA],
+  ['apps/web/lib/jobs.ts', '((now() at time zone zona_ciudad(j.city_id))::date', "((now() at time zone 'America/New_York')::date", ZONA],
   [M, 'commit;', "create or replace function zz_hoy() returns date language sql stable as $$ select (now() at time zone 'America/New_York')::date $$;\ncommit;", ZONA],
   [M, "'America/New_York')\n$$;\ncreate or replace function zona_negocio", "'America/New_York') || coalesce(p_city, 'America/New_York')\n$$;\ncreate or replace function zona_negocio", ZONA],
   [PM, (t) => t.replaceAll('hoy_en_ciudad(', 'hoy_de_antes('), null, 'un filtro con margen que ya no decide'],
