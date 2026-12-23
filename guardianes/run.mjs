@@ -7213,7 +7213,7 @@ const guardianes = {
     }
     const l = sinComent(L);
     const vis = /const VISIBLE = [\s\S]*?`;/.exec(l)?.[0] ?? "";
-    if (!/\(\(\$\{n\}::text is null and c\.business_id is null and c\.user_id = \$\{u\}\)/.test(vis) || !/and bm\.status = 'active' and \(bm\.kind = 'owner' or 'all' = any\(bm\.panel_access\)\)/.test(vis)) falla(G, L, 0, "VISIBLE: los suyos sin negocio, o los del negocio si es su dueño");
+    if (!/\(\(\$\{n\}::text is null and c\.business_id is null and c\.user_id = \$\{u\}\)/.test(vis) || !/exists \(select 1 from equipo_hoy e where e\.business_id = c\.business_id and e\.user_id = \$\{u\}\s+and 'all' = any\(e\.partes\)\)/.test(vis)) falla(G, L, 0, "VISIBLE: los suyos sin negocio, o los del negocio si es su dueño");
     for (const fn of ["misCasos", "casoVecino", "miCaso"]) if (!/\$\{VISIBLE\("\$\d", "\$\d"\)\}/.test(cuerpoFn(l, fn))) falla(G, L, 0, `${fn}() busca el caso con VISIBLE`);
     for (const q of l.match(/`[^`]*`/g) ?? []) if (/\bfrom support_cases c where c\.number = \$1\b/.test(q) && !/VISIBLE/.test(q)) falla(G, L, 0, `un caso por número sin VISIBLE: «${q.slice(0, 60)}»`);
     for (const q of l.match(/`update media set owner_kind = 'support'[^`]*`/g) ?? ["`sin`"]) if (!/and private and url like 'privado\/a\/%'`$/.test(q)) falla(G, L, 0, "la foto de un caso tiene que ser privada y de la ruta de Soporte (and private and url like 'privado/a/%')");
@@ -22635,7 +22635,7 @@ const guardianes = {
     if (!/add constraint media_chat_privada check \(owner_kind <> 'chat' or \(private and \(url like 'privado\/m\/%'/.test(mig)) falla(G, "packages/db/migrations", 0, "la base: una foto del chat es privada y vive bajo privado/m/ (media_chat_privada)");
     if (!/create unique index if not exists chat_messages_media_uidx on chat_messages \(media_id\) where media_id is not null;/.test(mig)) falla(G, "packages/db/migrations", 0, "una foto va en un solo mensaje (chat_messages_media_uidx)");
     const TR = "apps/web/lib/traduccion.ts";
-    if (existsSync(TR) && !/const FUENTE_TR_CHAT = `[\s\S]*?\(t\.user_id = \$1::uuid or exists \(select 1 from business_members bm[\s\S]*?'msg' = any\(bm\.panel_access\)/.test(sinComent(TR))) falla(G, TR, 0, "«Ver traducción» de un mensaje solo para las partes de la conversación");
+    if (existsSync(TR) && !/const FUENTE_TR_CHAT = `[\s\S]*?\(t\.user_id = \$1::uuid or equipo_puede\(t\.business_id, \$1::uuid, array\['msg'\]\)\)`/.test(sinComent(TR))) falla(G, TR, 0, "«Ver traducción» de un mensaje solo para las partes de la conversación");
     for (const [f, re] of [["apps/web/app/(app)/cuenta/mensajes/[negocio]/Chat.tsx", /tr\("chat_message", m\.id, m\.lang, m\.t, false\)/], ["apps/web/app/panel/MensajesPanel.tsx", /tr\("chat_message", m\.id, m\.lang, m\.t, false\)/]])
       if (existsSync(f) && !re.test(sinComent(f))) falla(G, f, 0, "esta conversación ofrece «Ver traducción» (lo del otro lado, en su idioma)");
   },
@@ -23918,7 +23918,7 @@ const guardianes = {
      por su cuenta sin pasar por accesoPanel. Al revés (alreves9n). */
   panelSinAccesoBloqueado() {
     const G = "panelSinAccesoBloqueado", P = "apps/web/lib/panel.ts", t = sinComent(P);
-    for (const fn of ["accesoPanel", "misNegocios"]) if (!/m\.panel_off_at is null/.test(cuerpoFn(t, fn))) falla(G, P, 0, `${fn} deja entrar a quien To'Latino le quitó el acceso (panel_off_at)`);
+    for (const fn of ["accesoPanel", "misNegocios"]) if (!/from equipo_hoy m\b/.test(cuerpoFn(t, fn)) || /business_members/.test(cuerpoFn(t, fn))) falla(G, P, 0, `${fn} deja entrar a quien To'Latino le quitó el acceso (panel_off_at)`);
     for (const f of archivos.filter((x) => /^apps\/web\/app\/(panel|api\/panel)\//.test(x) && /\.tsx?$/.test(x))) {
       const u = sinComent(f), m = /from business_members[^`]*user_id = \$\d/.exec(u);
       if (m) falla(G, f, u.slice(0, m.index).split("\n").length, "busca al miembro por su cuenta sin accesoPanel: se salta el bloqueo de acceso");
@@ -26950,7 +26950,7 @@ const guardianes = {
     for (const [k, que] of [["m.owner_kind in ('appointment', 'trip') and o.id = m.nid", "cita/visita/viaje"], ["m.owner_kind = 'line' and l.id = m.nid", "la balanza"], ["m.owner_kind = 'estimate_line' and e.id = m.nid", "el estimado"],
       ["m.owner_kind = 'help' and h.id = m.nid", "la ayuda"], ["m.owner_kind = 'user' and r.damage_photo = m.id", "el daño de una renta"], ["m.owner_kind = 'request' and r.id = m.nid join request_targets t on t.request_id = r.id", "la solicitud"]])
       if (!fp.includes(k)) falla(G, FP, 0, `el permiso no sabe a qué operación quedó adjunta la foto de ${que}`);
-    if (!/bm\.user_id = \$2::uuid and bm\.status = 'active' and bm\.panel_off_at is null\s+and b\.status <> 'merged' and \(bm\.kind = 'owner' or 'all' = any\(bm\.panel_access\) or 'ord' = any\(bm\.panel_access\)\)/.test(pf))
+    if (!/exists \(select 1 from equipo_hoy e where e\.business_id in \(select negocio from lado\) and e\.user_id = \$2::uuid\s+and e\.partes && array\['all', 'ord'\]::text\[\]\) as negocio/.test(pf))
       falla(G, FP, 0, "el negocio que la recibe: dueño o equipo activo con «Pedidos», sin acceso quitado (como accesoPanel(…, \"ord\"))");
     if (!/where q\.status = 'open' and \(/.test(pf) || !/if \(!e\.colas\.includes\(c\.cola\) \|\| \(e\.ciudades\.length && !\(c\.ciudad && e\.ciudades\.includes\(c\.ciudad\)\)\)\) continue;/.test(pf) || !/if \(c\.salud && !\(await e\.vidrio\(c\.ref\)\)\) continue;/.test(pf))
       falla(G, FP, 0, "el equipo: solo con un caso ABIERTO de esa operación, en una cola que ve, en su ciudad (y el vidrio roto en una ayuda de Salud)");
@@ -37074,7 +37074,7 @@ const guardianes = {
     const G = "llamadaNegocioConPanel", L = "apps/web/lib/llamada.ts", R = "apps/web/app/api/llamada/route.ts", MIG = "packages/db/migrations";
     for (const f of [L, R]) if (!existsSync(f)) return falla(G, f, 0, "falta");
     const PANEL = /m\.status = 'active' and m\.panel_off_at is null\s+and \(m\.kind = 'owner' or m\.panel_access && array\['all', 'ord', 'dlv'\]::text\[\]\)\)/;
-    if (!PANEL.test(cuerpoFn(sinComent(L), "papelDe"))) falla(G, L, 0, "papelDe: del negocio, su dueño o quien tiene «ord» o «dlv» en su panel");
+    if (!/equipo_puede\(s\.business_id, \$2::uuid, array\['ord', 'dlv'\]\) as neg/.test(cuerpoFn(sinComent(L), "papelDe"))) falla(G, L, 0, "papelDe: del negocio, su dueño o quien tiene «ord» o «dlv» en su panel");
     if (!PANEL.test(ultimaFn("llamada_quien_es"))) falla(G, MIG, 0, "llamada_quien_es: del negocio, su dueño o quien tiene «ord» o «dlv» en su panel");
     const r = sinComent(R), dn = cuerpoFn(r, "delNegocio");
     if (!/const a = \(await accesoPanel\(negocio, "ord"\)\) \?\? \(await accesoPanel\(negocio, "dlv"\)\);\s+return a && a\.yo\.id === yoId \? a\.negocio\.id : false;/.test(dn)) falla(G, R, 0, "delNegocio: accesoPanel «ord» o «dlv» con la sesión de esa persona");
@@ -37871,8 +37871,7 @@ const guardianes = {
     if (!/if \("devuelveNegocio" in s\) \{ if \(centavos !== "resto"\) return no\(/.test(it)
         || !/if \(!t \|\| t\.negocio !== s\.devuelveNegocio \|\| t\.servicio !== "envio" \|\| t\.paso !== "cancelled" \|\| !\["leg", "tip"\]\.includes\(t\.clase\) \|\| !t\.tramo \|\| !s\.tramos\.includes\(t\.tramo\)\) return no\(/.test(it)
         || !/c\.kind as clase, c\.leg_id::text as tramo/.test(it)
-        || !/flag_en_ciudad\('reparto\.envios', \$3\) and exists \(select 1 from business_members bm join businesses b on b\.id = bm\.business_id/.test(it)
-        || !/bm\.status = 'active' and bm\.panel_off_at is null and b\.status <> 'merged'/.test(it) || !/'dlv' = any\(coalesce\(bm\.panel_access, '\{\}'\)\)/.test(it)
+        || !/select flag_en_ciudad\('reparto\.envios', \$3\) and equipo_puede\(\$1, \$2::uuid, array\['dlv'\]\) as ok/.test(it)
         || !/if \(!puede\) return no\(/.test(it))
       falla(G, RD, 0, "intencionDevolucionTramo (el negocio): solo «resto», el cobro de un tramo YA cancelado de un Envío de ESE negocio, persona activa con «Entrega» y el interruptor de la ciudad");
     const iNeg = it.indexOf('if (!t || t.negocio !== s.devuelveNegocio'), iIns = it.indexOf("insert into leg_charge_refunds");
