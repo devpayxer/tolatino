@@ -82,7 +82,7 @@ export const ESTADO_PAYOUT: Record<string, Bi> = { pending: { es: "Programado", 
 /* 23 dic (decisión DE, subida 2, 0700) · Los pagos están en pausa si hay alguna causa abierta (payout_holds): 'equipo' (una persona, con su motivo) o 'suspension' (el
    negocio está suspendido: la base la abre y la cierra con su estado). La pausa vale para la cuenta del negocio y para las de sus sillas; no toca cobrar, capturar,
    devolver ni la paga de un repartidor. Para el equipo (Negocio 360° › Dinero): las abiertas, con quién y por qué. Al negocio nunca se le manda el motivo. */
-export type CausaPausa = "equipo" | "suspension";
+export type CausaPausa = "equipo" | "suspension" | "traspaso"; // traspaso: cambió el dueño y falta que confirme la cuenta de cobro (1121)
 export async function pausasDe(negocio: string): Promise<{ causa: CausaPausa; motivo: string | null; quien: string | null; desde: string }[]> {
   return (await qAcceso<{ causa: CausaPausa; motivo: string | null; quien: string | null; desde: string }>({ sistema: "pagos-banco" },
     `select h.cause as causa, h.reason as motivo, u.first_name as quien, to_char(h.held_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as desde

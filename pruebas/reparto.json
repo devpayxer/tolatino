@@ -577,7 +577,8 @@
    "prd2-comida-ui",
    "rsvpanel",
    "veh-base",
-   "vi-auto-dom"
+   "vi-auto-dom",
+   "traspaso-regla"
   ]
  ],
  "seg": {
@@ -1129,6 +1130,7 @@
   "visita-cambiar": 60,
   "vivo-cierre": 60,
   "vivo-motores": 60,
+  "traspaso-regla": 60,
   "vivo-regla": 60,
   "zona-al-elegir": 60
  }

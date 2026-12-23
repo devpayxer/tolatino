@@ -505,6 +505,13 @@ export async function decidirLicencia(id: string, accion: "valid" | "expired" | 
   return { ok: true, mensaje: E2("Listo. Quedó en la auditoría.", "Done. It's in the audit log.") };
 }
 
+/* Con el cambio de dueño ya guardado: Stripe queda como dice la base (lo que no conteste lo repite el barrido) y salen los avisos. */
+async function despuesDeCambiarDueno(negocio: string, avisos: Array<import("@/lib/negocio-cambios").Aviso>) {
+  await (await import("@/lib/pagos-banco")).aplicarPausaEnStripe(negocio).catch((e) => console.error("[cambio de dueño] la pausa de los pagos: la repite el barrido", e));
+  const { avisar } = await import("@/lib/avisos");
+  for (const a of avisos) await avisar(a.uid, a.tpl, a.vars, { href: a.href, ref: a.ref }).catch(() => undefined);
+}
+
 /* Reclamo (Cambios sensibles): aplicar el cambio de dueño o rechazarlo. Con dueño anterior (decisión R2): solo un Admin
    y solo pasados 7 días desde que el dueño vio el aviso en su panel. Nada se borra: el dueño anterior sale del panel
    como miembro «removed / claim». */
@@ -514,6 +521,7 @@ export async function decidirReclamo(id: string, aprobar: boolean, motivo: strin
   if (!s) return no(E2("Tu rol solo puede ver esta cola.", "Your role can only view this queue."));
   const m = motivoOk(motivo);
   if (!m) return no(E2("Escribe el motivo.", "Write the reason."));
+  let avisosNeg: Array<import("@/lib/negocio-cambios").Aviso> = [], cambiado: string | null = null;
   const r = await tx(async (c) => {
     const q = await abrir(c, s, id);
     if (typeof q === "string") return q;
@@ -521,6 +529,8 @@ export async function decidirReclamo(id: string, aprobar: boolean, motivo: strin
     const cl = (await c.query<{ id: string; user_id: string; status: string; role: string; owner_notified_at: string | null }>(
       `select id, user_id, status, role, owner_notified_at from claims where id = $1 for update`, [q.subject_id])).rows[0];
     if (!cl || cl.status !== "pending") return E2("Este reclamo ya se decidió.", "This claim has already been decided.");
+    const NC = await import("@/lib/negocio-cambios");
+    if (aprobar && q.business_id) await NC.tomarTraspasos(c, [q.business_id]); // caso → cambio del traspaso vivo, antes que el negocio
     const b = (await c.query<{ owner: string | null; status: string; name: string }>(`select owner_user_id as owner, status, name from businesses where id = $1 for update`, [q.business_id])).rows[0];
     // 30 nov (0258 · LAUNCH 9b «Fusión 0258: lo que queda», revisión de Fable, I1) · Ni su propio reclamo ni el de un negocio suyo (quien reclama o el dueño
     // de hoy es de su persona: su cuenta, sus fusionadas en cadena o la cuenta en que terminó): ni aplicarlo ni rechazarlo. Guardián equipoNoActuaSobreSuPersona.
@@ -531,12 +541,10 @@ export async function decidirReclamo(id: string, aprobar: boolean, motivo: strin
       if (!cl.owner_notified_at || Date.now() - new Date(cl.owner_notified_at).getTime() < 7 * 86_400_000) return E2("El dueño actual tiene 7 días desde el aviso para responder. Todavía no se puede aplicar.", "The current owner has 7 days from the notice to respond. It can’t be applied yet.");
     }
     if (aprobar) {
-      const u = (await c.query<{ nombre: string; phone: string }>(`select /* pantalla */ coalesce(nullif(trim(coalesce(first_name,'') || ' ' || coalesce(last_name,'')), ''), 'Dueño') as nombre, phone from users where id = $1`, [cl.user_id])).rows[0]!;
-      await c.query(`update business_members set status = 'removed', removed_reason = 'claim', removed_at = now(), panel_access = '{}', updated_at = now()
-                      where business_id = $1 and kind = 'owner' and status = 'active' and user_id is distinct from $2`, [q.business_id, cl.user_id]);
-      const ya = (await c.query(`update business_members set kind = 'owner', panel_access = '{all}', status = 'active', updated_at = now() where business_id = $1 and user_id = $2 and status = 'active'`, [q.business_id, cl.user_id])).rowCount;
-      if (!ya) await c.query(`insert into business_members (business_id, user_id, kind, display_name, phone, panel_access, status) values ($1, $2, 'owner', $3, $4, '{all}', 'active')`, [q.business_id, cl.user_id, u.nombre, u.phone]);
-      await c.query(`update businesses set owner_user_id = $2, origin = case when origin = 'self' then origin else 'claim' end, updated_at = now() where id = $1`, [q.business_id, cl.user_id]);
+      const u = (await c.query<{ nombre: string }>(`select /* pantalla */ coalesce(nullif(trim(coalesce(first_name,'') || ' ' || coalesce(last_name,'')), ''), 'Dueño') as nombre from users where id = $1`, [cl.user_id])).rows[0]!;
+      // Un solo sitio cambia el dueño (lib/negocio-cambios.ts): la tarjeta del anterior deja de pagar, la cuenta de cobro espera a que la confirmen y un traspaso vivo se cierra.
+      avisosNeg = await NC.ponerDueno(c, q.business_id!, cl.user_id, "claim", s.id);
+      cambiado = q.business_id;
       const antes = b.owner ? (await c.query<{ n: string }>(`select coalesce(nullif(trim(coalesce(first_name,'') || ' ' || coalesce(last_name,'')), ''), phone) as n from users where id = $1`, [b.owner])).rows[0]?.n : null;
       await auditar(c, { actor: s.id, action: "negocio.dueno.cambiar", targetKind: "business", targetId: q.business_id, city: q.city_id, before: { dueno: antes ?? "sin dueño", ref: { usuario: b.owner } }, after: { dueno: u.nombre, reclamo: cl.id, ref: { usuario: cl.user_id } }, reason: m });
     }
@@ -547,6 +555,7 @@ export async function decidirReclamo(id: string, aprobar: boolean, motivo: strin
   });
   if (r !== "ok") return no(r);
   listo();
+  if (cambiado) await despuesDeCambiarDueno(cambiado, avisosNeg);
   return { ok: true, mensaje: aprobar ? E2("Cambio aplicado. Ya es el dueño.", "Change applied. They are now the owner.") : E2("Listo. Quien reclamó ve el motivo.", "Done. The claimant sees the reason.") };
 }
 
@@ -567,7 +576,7 @@ export async function decidirCambio(id: string, aprobar: boolean, motivo: string
     const sc = (await c.query<{ id: string; type: string; status: string; target_id: string; requested_by: string; personas: string[] }>(
       `select id, type, status, target_id, requested_by,
               case when target_kind = 'user' then array[target_id, payload->>'into']
-                   when type = 'transferOwner' then array[payload->>'to', (select b.owner_user_id::text from businesses b where b.id = target_id)] else '{}'::text[] end as personas
+                   when type = 'transferOwner' then array[payload->>'to', (select b.owner_user_id::text from businesses b where b.id = target_id)] || array[payload->>'de'] else '{}'::text[] end as personas
          from sensitive_changes where id = $1 for update`, [q.subject_id])).rows[0];
     if (!sc || sc.status !== "pending") return E2("Este cambio ya se decidió.", "This change has already been decided.");
     // 30 nov (0258 · LAUNCH 9b «Fusión 0258: lo que queda», revisión de Fable, I1) · Un cambio sobre su propia persona (borrar o fusionar su cuenta o
@@ -579,19 +588,30 @@ export async function decidirCambio(id: string, aprobar: boolean, motivo: string
     // 9n-8 · Los cambios de un NEGOCIO (fusionar, categoría, dueño): lo que pasa al aplicarlos vive en lib/negocio-cambios.ts. Quitarle el negocio a
     // un dueño que ya lo tiene lo aplica solo un Admin (como un reclamo de un negocio con dueño).
     if (["mergeBiz", "changeCategory", "transferOwner"].includes(sc.type) && aprobar) {
-      const p = (await c.query<{ dup: string | null; to: string | null }>(`select payload->>'dup' as dup, payload->>'to' as to from sensitive_changes where id = $1`, [sc.id])).rows[0]!;
+      const p = (await c.query<{ dup: string | null; to: string | null; de: string | null; traspaso: string | null }>(`select payload->>'dup' as dup, payload->>'to' as to, payload->>'de' as de, payload->>'traspaso' as traspaso from sensitive_changes where id = $1`, [sc.id])).rows[0]!;
       const NC = await import("@/lib/negocio-cambios");
+      if (sc.type === "transferOwner" && s.role !== "admin" && p.traspaso) return E2("Un traspaso lo aplica solo un Admin.", "Only an Admin applies a handover.");
       if (sc.type === "transferOwner" && s.role !== "admin" && (await c.query(`select 1 from businesses where id = $1 and owner_user_id is not null`, [sc.target_id])).rowCount)
         return E2("Este negocio tiene dueño: solo un Admin aplica la transferencia.", "This business has an owner: only an Admin applies the transfer.");
       const ap = sc.type === "mergeBiz" ? (p.dup ? await NC.aplicarFusion(c, { queda: sc.target_id, dup: p.dup, aprobo: s.id, motivo: m }) : { ok: false as const, msg: E2("Al pedido le falta el otro negocio.", "The order is missing the other business.") })
         : !p.to ? { ok: false as const, msg: E2("Al pedido le falta el dato nuevo.", "The order is missing the new detail.") }
-        : sc.type === "changeCategory" ? await NC.aplicarCategoria(c, { id: sc.target_id, a: p.to }) : await NC.aplicarTransferencia(c, { id: sc.target_id, a: p.to });
-      if (!ap.ok) return ap.msg;
+        : sc.type === "changeCategory" ? await NC.aplicarCategoria(c, { id: sc.target_id, a: p.to }) : await NC.aplicarTransferencia(c, { id: sc.target_id, a: p.to, de: p.de, traspaso: p.traspaso, aprobo: s.id });
+      if (!ap.ok) return E2(ap.msg, "en" in ap && ap.en ? ap.en : ap.msg);
       const accion = sc.type === "mergeBiz" ? "negocio.fusionar" : sc.type === "changeCategory" ? "negocio.categoria.cambiar" : "negocio.dueno.cambiar";
       await auditar(c, { actor: s.id, action: accion, targetKind: "business", targetId: sc.target_id, city: q.city_id, before: ap.antes, after: { ...ap.despues, pedido: sc.id }, reason: m });
       if (sc.type === "mergeBiz" && p.dup) await auditar(c, { actor: s.id, action: "negocio.fusionado", targetKind: "business", targetId: p.dup, city: q.city_id, before: { estado: "visible" }, after: { estado: "fusionado", queda: sc.target_id, pedido: sc.id }, reason: m });
       avisosNeg = ap.avisos;
       negocioCambiado = sc.target_id;
+    }
+    // Rechazar un traspaso que pidió el dueño lo termina en la misma transacción (el cambio y el caso los cierra esta decisión, abajo) y lo saben las dos personas.
+    if (sc.type === "transferOwner" && !aprobar) {
+      const t = (await c.query<{ id: string | null }>(`select payload->>'traspaso' as id from sensitive_changes where id = $1`, [sc.id])).rows[0]?.id;
+      if (t) {
+        await c.query(`update sensitive_changes set status = 'rejected', decided_by = $2, decided_at = now(), decision_reason = $3 where id = $1`, [sc.id, s.id, m]);
+        await c.query(`select 1 from businesses where id = $1 for update`, [sc.target_id]);
+        const x = await (await import("@/lib/negocio-cambios")).cerrarTraspaso(c, { id: t, estado: "rejected", actor: { kind: "staff", id: s.id }, razon: "rechazado" });
+        if (x) avisosNeg = [x.de, x.a].filter((u): u is string => !!u).map((uid) => ({ uid, tpl: "traspaso_rechazado", vars: { negocio: x.nombre, motivo: m }, href: "/soporte", ref: ["business", x.negocio] as [string, string] }));
+      }
     }
     // 9d · Fusionar cuentas (L186): la aplica OTRA persona del equipo (fusionar() y la base lo vuelven a exigir).
     if (sc.type === "mergeUser" && aprobar) {
@@ -629,6 +649,7 @@ export async function decidirCambio(id: string, aprobar: boolean, motivo: string
   // Decisión DE · Como si lo pidiera la persona: lo que nadie le aceptó se cancela, con el borrado ya guardado. Lo que falte lo termina el barrido.
   if (borrada) await (await import("@/lib/partes-cierre")).cerrarLoNoAceptado({ persona: borrada }).catch((e) => console.error("[borrar cuenta] lo no aceptado: lo retoma el barrido", e));
   if (negocioCambiado) { revalidatePath("/admin/negocios"); revalidatePath(`/admin/negocios/${negocioCambiado}`); }
+  if (negocioCambiado) await (await import("@/lib/pagos-banco")).aplicarPausaEnStripe(negocioCambiado).catch((e) => console.error("[cambio de dueño] la pausa de los pagos: la repite el barrido", e));
   if (avisosNeg.length) { const { avisar } = await import("@/lib/avisos"); for (const a of avisosNeg) await avisar(a.uid, a.tpl, a.vars, { href: a.href, ref: a.ref }).catch(() => undefined); }
   if (rangoDe) await (await import("@/lib/puntos")).recalcularRango(rangoDe).catch(() => undefined);
   if (rangoFusionada) await (await import("@/lib/puntos")).recalcularRango(rangoFusionada).catch(() => undefined);

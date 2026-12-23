@@ -21,7 +21,7 @@ const casos = [
   ['smsConReintento', SIM, '  if (ENTORNO === "produccion") throw new Error("CANDADO: el simulador de SMS no existe en producción.");\n', ''],
   ['smsConReintento', A, '  const r = await enviarSms({ tel, texto, tpl, origen:', '  const r = await fetch("https://sms.ejemplo.invalid", { method: "POST" }).then(() => null) ?? await enviarSms({ tel, texto, tpl, origen:'],
   ['smsConReintento', K, '    const s = await enviarSms({ tel: o.tel, texto, origen: { kind: "compa", id }, ciudad: o.ciudad, de: o.n.address });', '    const s = await mandar("telnyx", o.n.address, o.tel, texto).then(() => null);'],
-  ['smsConReintento', CU, '  const sms = await (await import("./sms/codigo")).smsCodigo(tel, codigo, CODIGO_MIN, await langPantalla());\n  if (MODO_SMS === "pruebas") return { reenviarEn: REENVIO_SEG, codigoPrueba: codigo };\n  if (!sms', '  const sms = null as { estado: string } | null;\n  if (MODO_SMS === "pruebas") return { reenviarEn: REENVIO_SEG, codigoPrueba: codigo };\n  if (!sms'],
+  ['smsConReintento', CU, '  const sms = await (await import("./sms/codigo")).smsCodigo(tel, codigo, CODIGO_MIN, await langPantalla(), proposito === "biz_transfer" ? negocio : undefined);\n  if (MODO_SMS === "pruebas") return { reenviarEn: REENVIO_SEG, codigoPrueba: codigo };\n  if (!sms', '  const sms = null as { estado: string } | null;\n  if (MODO_SMS === "pruebas") return { reenviarEn: REENVIO_SEG, codigoPrueba: codigo };\n  if (!sms'],
   ['smsConReintento', CO, 'venceSeg: minutos * 60', 'venceSeg: null'],
   ['smsConReintento', M, "  body_enc         bytea,", "  body             text,"],
   ['smsConReintento', M, "    raise exception 'ese SMS ya se decidió (% → %)', old.status, new.status;", "    null;"],

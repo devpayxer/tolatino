@@ -602,3 +602,9 @@ export async function terminarPorAdminEvento(staffId: string, ciudades: string[]
         : { es: "Patrocinio terminado. La devolución sigue pendiente: el barrido la reintenta. Quedó en la auditoría.", en: "Sponsorship ended. The refund is still pending: the sweep retries it. It is in the audit log." })
     : { es: "Patrocinio terminado sin devolver. Quedó en la auditoría.", en: "Sponsorship ended with no refund. It is in the audit log." } };
 }
+
+/* 23 dic (plan cta2, T14) · El negocio cambió de dueño (lib/negocio-cambios.ts › ponerDueno, en su transacción): los patrocinios vivos de sus eventos que pagó otra persona se cumplen
+   hasta su fecha y no se renuevan; su tarjeta sale de la fila. */
+export async function soltarTarjetaDelAnteriorEvento(c: PoolClient, negocio: string, dueno: string): Promise<void> {
+  await c.query(`update event_sponsorships set auto_renew = false, card_pm = null, updated_at = now() where business_id = $1 and status in ('activo', 'reservado') and payer_user_id <> $2::uuid`, [negocio, dueno]);
+}

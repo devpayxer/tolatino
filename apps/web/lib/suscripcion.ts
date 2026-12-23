@@ -124,6 +124,9 @@ type ResCobro = { ok: true } | { ok: false; msg: Bi; verificar?: true; hoja?: im
 
 /* Paso 1. La intención de ESTE negocio que sigue en camino (de cualquier período) se termina primero; si no hay, la de esta llave (hecha o rechazada)
    o una nueva. Con el candado de los cobros del negocio en la transacción: dos a la vez no anotan dos. */
+/* Quien paga Pro es el dueño de HOY. Se mira con el negocio bloqueado (for share) dentro del candado de sus cobros: un cambio de dueño que se está guardando se espera. */
+const PAGA_EL_DUENO = `select b.id from businesses b where b.id = $1 and (b.owner_user_id = $2::uuid or exists (select 1 from business_members m where m.business_id = b.id and m.user_id = $2::uuid and m.kind = 'owner' and m.status = 'active'))`;
+const YA_NO_ES_DUENO: Bi = { es: "Pro lo paga el dueño del negocio con su tarjeta. Esa tarjeta ya no es del dueño: no se cobró nada.", en: "Pro is paid by the business owner with their card. That card no longer belongs to the owner: nothing was charged." };
 async function anotarCobro(s: Fila, desde: number, alGuardar?: (c: PoolClient) => Promise<unknown>): Promise<Intencion> {
   const monto = precio(s.cycle), base = `sub-${s.business_id}-${new Date(desde).toISOString()}-${s.card_pm!.slice(-16)}-${s.failed_attempts}`;
   return tx(async (c) => {
@@ -137,6 +140,8 @@ async function anotarCobro(s: Fila, desde: number, alGuardar?: (c: PoolClient) =
     const ya = (await c.query<Omit<Intencion, "nueva">>(`select ${SEL_INT} from subscription_charges where business_id = $1 and (status = 'pending' or idem_key = $2 or (status = 'done' and period_start = $3::timestamptz))
                                                          order by (status = 'pending') desc, id desc limit 1`, [s.business_id, idem, new Date(desde).toISOString()])).rows[0];
     if (ya) return { ...ya, nueva: false };
+    await c.query(`select 1 from businesses where id = $1 for share`, [s.business_id]);
+    if (!(await c.query(PAGA_EL_DUENO, [s.business_id, s.payer_user_id])).rowCount) return { id: "", idem, monto, pm: s.card_pm!, payer: s.payer_user_id!, desde, cycle: s.cycle, st: "no_es_dueno", vieja: false, n: 0, err: null, nueva: false };
     const n = (await c.query<Omit<Intencion, "nueva">>(
       `insert into subscription_charges (business_id, city_id, period_start, cycle, amount_cents, pm, payer_user_id, idem_key)
        values ($1, (select city_id from businesses where id = $1), $2::timestamptz, $3, $4, $5, $6::uuid, $7) returning ${SEL_INT}`,
@@ -158,6 +163,7 @@ async function cobrarPeriodo(s: Fila, desde: number, enSesion = false, alGuardar
 async function terminarCobro(s: Fila, a: Intencion, enSesion = false): Promise<ResCobro> {
   if (a.st === "done") return { ok: true };
   if (a.st === "failed") return { ok: false, msg: YA_RECHAZADO };
+  if (a.st === "no_es_dueno") return { ok: false, msg: YA_NO_ES_DUENO }; // no se anotó nada
   if (a.st !== "pending") return { ok: false, msg: { es: "Tu banco pide confirmar que eres tú. Confírmalo para seguir.", en: "Your bank asks you to confirm it is you. Confirm it to continue." }, verificar: true };
   // 9t5 · Pasadas HORAS_LLAVE nunca va a la pasarela con su llave: se cierra con lo que contestó la consulta (o sigue en camino con su alerta).
   if (a.vieja) return terminarViejo(s, a);
@@ -169,6 +175,9 @@ async function terminarCobro(s: Fila, a: Intencion, enSesion = false): Promise<R
     await alertaCobroViejo(s.business_id, a, true);
     return { ok: false, msg: VIEJO, enCamino: true };
   }
+  // Una intención que nunca salió y cuyo pagador ya no es el dueño no sale: queda fallida (nada se cobró). La que ya salió se termina con su llave.
+  if (!(await db().query(PAGA_EL_DUENO, [s.business_id, a.payer])).rowCount
+    && (await db().query(`update subscription_charges set status = 'failed', last_error = 'ya_no_es_dueno' where id = $1::bigint and status = 'pending' and sent_at is null`, [a.id])).rowCount) return { ok: false, msg: YA_NO_ES_DUENO };
   // 9t5 · Se anota que se manda ANTES de la llamada (sent_at) con el dato buscable (gateway_ref), en una sentencia y solo la primera vez: un reintento de
   // una intención que salió sin él va sin él (la misma llave con otros parámetros, Stripe la rechaza) y esa nunca se da por «no llegó».
   const m = (await db().query<{ gref: string | null }>(`update subscription_charges set gateway_ref = case when sent_at is null then 'subscription_charges:' || id else gateway_ref end, sent_at = coalesce(sent_at, now()) where id = $1::bigint and status = 'pending' returning gateway_ref as gref`, [a.id])).rows[0];

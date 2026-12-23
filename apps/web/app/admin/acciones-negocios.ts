@@ -657,6 +657,12 @@ async function encolarCambio(c: PoolClient, x: { tipo: "mergeBiz" | "changeCateg
 const yaPendiente = async (c: PoolClient, tipo: string, id: string) =>
   !!(await c.query(`select 1 from sensitive_changes where type = $1 and status = 'pending' and (target_id = $2 or payload->>'dup' = $2)`, [tipo, id])).rowCount;
 
+/* Un traspaso vivo (lo pidió el dueño: ofrecido sin vencer, o aceptado): mientras dure, el equipo no encola otro cambio de dueño ni una fusión de ese negocio. */
+const traspasoVivo = async (c: PoolClient, staff: string, ...ids: string[]) => {
+  await ponerAcceso(c, { equipo: staff });
+  return !!(await c.query(`select 1 from negocio_traspasos where business_id = any($1::text[]) and (status = 'accepted' or (status = 'offered' and expires_at > now()))`, [ids])).rowCount;
+};
+
 /* «Fusionar»: desde un par de «Posibles duplicados» (el par tiene que existir y estar por revisar). `queda` es el que se queda. */
 export async function pedirFusion(queda: string, otro: string, motivo: string): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
@@ -673,6 +679,7 @@ export async function pedirFusion(queda: string, otro: string, motivo: string): 
     if ((await c.query(`select 1 from business_dup_decisions where a_id = $1 and b_id = $2`, [a1, b1])).rowCount) return E2("Ya se decidió que no son duplicados.", "It was already decided that they are not duplicates.");
     if ((await c.query(`select 1 from business_links where status = 'ok' and ((a_id = $1 and b_id = $2) or (a_id = $2 and b_id = $1))`, [a1, b1])).rowCount) return E2("Son sucursales vinculadas: no son duplicados.", "They are linked branches: they are not duplicates.");
     if (await yaPendiente(c, "mergeBiz", b.id) || await yaPendiente(c, "mergeBiz", o.id)) return E2("Ya hay una fusión de uno de los dos en la cola.", "There is already a merge of one of the two in the queue.");
+    if (await yaPendiente(c, "transferOwner", b.id) || await yaPendiente(c, "transferOwner", o.id) || await traspasoVivo(c, s.id, b.id, o.id)) return E2("Uno de los dos está cambiando de dueño: espera a que se decida.", "One of the two is changing owners: wait until that is decided.");
     const dq = (await c.query<{ owner: string | null }>(`select owner_user_id::text as owner from businesses where id = $1`, [b.id])).rows[0]?.owner ?? null;
     if (dq && o.owner && dq !== o.owner) return E2("Los dos tienen dueño distinto: que uno reclame o transfiera antes de fusionar.", "The two have different owners: have one claim or transfer before merging.");
     const cs = await encolarCambio(c, { tipo: "mergeBiz", negocio: b.id, ciudad: b.city_id, payload: { dup: o.id }, motivo: m, quien: s.id });
@@ -733,6 +740,8 @@ export async function pedirTransferencia(id: string, telefono: string, motivo: s
     if (await esSuPersona(c, s.id, u.id, dueno)) return E2("El negocio es tuyo o el nuevo dueño eres tú (tu cuenta o una que se juntó con la tuya): la transferencia la pide otra persona del equipo.", "The business is yours or you're the new owner (your account or one merged with yours): another team member requests the transfer.");
     if (dueno === u.id) return E2("Esa persona ya es la dueña.", "That person is already the owner.");
     if (await yaPendiente(c, "transferOwner", b.id)) return E2("Ya hay una transferencia de este negocio en la cola.", "There is already a transfer of this business in the queue.");
+    if (await yaPendiente(c, "mergeBiz", b.id)) return E2("Hay una fusión de este negocio en la cola: espera a que se decida.", "There is a merge of this business in the queue: wait until it is decided.");
+    if (await traspasoVivo(c, s.id, b.id)) return E2("El dueño ya tiene un traspaso en curso: espera a que termine.", "The owner already has a handover in progress: wait until it ends.");
     const cs = await encolarCambio(c, { tipo: "transferOwner", negocio: b.id, ciudad: b.city_id, payload: { to: u.id }, motivo: m, quien: s.id });
     await auditar(c, { actor: s.id, action: "negocio.transferir.pedir", targetKind: "business", targetId: b.id, city: b.city_id, after: { nuevo_dueno: u.nombre ?? `…${tel.slice(-4)}`, pedido: cs, ref: { usuario: u.id } }, reason: m });
     return null;
