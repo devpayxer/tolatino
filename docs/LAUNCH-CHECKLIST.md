@@ -3,7 +3,7 @@
 Todo lo que se decide «después / al lanzar / cuando esté listo» se anota aquí
 en el momento. Se marca solo cuando está hecho de verdad.
 
-- [ ] (mejora, C-b, 23 dic) Super Admin › Planes › Impuestos lista las tasas que faltan, pero no cuántos artículos espera cada una. Añadir la cuenta para saber cuál urge.
+- [ ] **→ 9b** · (mejora, C-b, 23 dic) Super Admin › Planes › Impuestos lista las tasas que faltan, pero no cuántos artículos espera cada una. Añadir la cuenta para saber cuál urge.
 
 ## Infraestructura
 - [x] **→ 9o** · **Seguridad · S-06** (el detalle está en el documento privado del fundador: el repositorio es público; decisión CE, 14 dic). — **✓ (14 dic):** cerrado (reglas de las ramas activas y revisada la lista de quien escribe); el detalle, en el documento privado del fundador.
