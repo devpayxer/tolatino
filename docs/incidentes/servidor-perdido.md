@@ -12,6 +12,7 @@ _Manual interno de incidentes (9o; fase9-apertura.md §3.4). No es ayuda de El C
 
 ## Qué hace Claude
 - `scripts/produccion/reconstruir.sh ENTORNO ROL` (en el flujo con el entorno de GitHub): la máquina nueva nace con el mismo cloud-init y `TOLATINO_RECONSTRUIR=1`, publica una llave provisional, recibe su sobre de recuperación (de la llave de recuperación) y vuelve a tener sus llaves de siempre; los sobres sellados del repo vuelven a abrir. Si es la app: `cloudflare.sh dns` con la IP nueva. Si es la base: su disco aparte se vuelve a montar (o PITR desde el almacén si se perdió). Objetivo ≤ 1 h (medido en el ensayo).
+- Si la máquina era la base y arrancó desde el respaldo, el despliegue corre `aid_turnos_barrer()` antes de abrir: los turnos de ayuda que ya se habían borrado no vuelven. Si falla, no abre.
 
 ## Qué se le dice al fundador
 - «La máquina X se perdió a las HH:MM; la reconstruí en N minutos; se perdió / no se perdió nada.»

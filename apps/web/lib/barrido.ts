@@ -62,6 +62,8 @@ export async function barridoCentral(): Promise<ResultadoBarrido> {
         ["deporte", () => dep.barrerDeporte()],
         // Iglesias (4ia): la tarjeta y los filtros del día («Se acabó por hoy» se apaga solo al cambiar el día en la ciudad).
         ["fe", () => fe.barrerFe()],
+        // Iglesias, Ig-6: los turnos de la ayuda. Lo que se borra a los 7 días, el conteo del día, lo que el lugar soltó y los dos avisos.
+        ["turnos", async () => (await import("./turnos")).barrerTurnos()],
         // Bienes Raíces (4ib): las horas de visita 14 días adelante, las que ya pasaron se cierran, la tarjeta y los filtros del día.
         ["inmuebles", () => inm.barrerInm()],
         // Venta de Autos (4ic): el recálculo por lotes si cambió el tope o el impuesto, y los totales, la tarjeta y los filtros del día.

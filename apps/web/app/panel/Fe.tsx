@@ -54,6 +54,8 @@ export function herramientaFeBloques(c: Ctx): Sec {
     if (!h.agotado) out.push({ type: "note", tone: x.v && !h.ayudaDia?.pregunta ? "info" : "warn", icon: "clock", t: h.ayudaDia?.pregunta ? E2("Pon cuándo es la ayuda: hoy tu página dice «Pregunta el horario».", "Set when help is given: today your page says «Ask for the hours».") : `${E2("Tu página dice", "Your page says")}: ${[x.v, x.s].filter(Boolean).join(" · ")}` });
   };
   const horarioAyuda = () => {
+    // Ig-6 · Los turnos tienen su propia pantalla (cupos, la lista de hoy, cerrar el día). «Se acabó por hoy» también suelta los de hoy.
+    if (h.turnos && llevaDespensa(h) && !c.d.soloVer) out.push({ type: "rows", items: [{ icon: "users", t: E2("Turnos", "Turns"), s: E2("Para que nadie haga fila: cupos por hora, con un apodo.", "So nobody waits in line: spots per hour, with a nickname."), chev: true, onClick: () => location.assign(`/panel/${c.d.id}/turnos`) }] });
     out.push({ type: "group", k: E2("CUÁNDO ES LA AYUDA", "WHEN HELP IS GIVEN"), link: E2("Agregar día", "Add day"), onLink: () => c.det("fe:ayu:new") });
     if (h.ayudaHor.length) out.push({ type: "rows", cols: cols2, items: h.ayudaHor.map((x) => ({ key: x.id, icon: "clock", t: `${DIA_FE(es)[x.dow]![1].replace(/^./, (z) => z.toUpperCase())} ${rangoFe(x.min, x.fin, es)}`, s: x.que === "ropa" ? E2("Ropa", "Clothing") : E2("Despensa", "Food pantry"), compact: true,
       acts: [{ l: E2("Quitar", "Remove"), v: "soft", off: c.pending, onClick: () => save({ quitarAyudaHor: x.id }, E2("Quitado · ya no sale en tu página.", "Removed · no longer on your page.")) }] })) });

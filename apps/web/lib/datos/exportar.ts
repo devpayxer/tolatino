@@ -57,9 +57,17 @@ const OCULTO_AL_EQUIPO: Record<string, string> = {
   reviews: "conversacion_reservada(reviews.business_id)",
   user_insurances: "true",
 };
+/* Iglesias, Ig-6 · Lo que el equipo no recibe ni vacío: los turnos de una ayuda y desde cuándo puede volver (ni la parte sale: su sola fila ya diría que la persona pidió ayuda), y sus
+   avisos. El archivo que pide la propia persona sí los trae. Si un día la consulta de avisos cambia de forma, no sale ninguno. Guardián equipoNoVeTurno. */
+const SOLO_DE_LA_PERSONA = new Set(["aid_turns", "aid_turn_again"]);
+const sinAvisosDeTurno = (q: Consulta): Consulta => {
+  if (q.tabla !== "notifications") return q;
+  const sql = q.sql.replace(/ from "?notifications"? where /, (m) => `${m}tpl not in ('turno_hora', 'turno_cambio') and `);
+  return { ...q, sql: sql === q.sql ? q.sql.replace(/ order by /, " and false order by ") : sql };
+};
 /* Las mismas consultas, marcando esas filas: «limpiar» las vacía. */
 export const paraElEquipo = (Q: Consulta[]): Consulta[] =>
-  Q.map((q) => (q.tabla && Object.hasOwn(OCULTO_AL_EQUIPO, q.tabla) ? { ...q, sql: q.sql.replace(/^select \*/, `select *, ${OCULTO_AL_EQUIPO[q.tabla]} as "__delicada__"`) } : q));
+  Q.map((q) => (q.tabla && Object.hasOwn(OCULTO_AL_EQUIPO, q.tabla) ? { ...q, sql: q.sql.replace(/^select \*/, `select *, ${OCULTO_AL_EQUIPO[q.tabla]} as "__delicada__"`) } : q)).filter((q) => !(q.tabla && SOLO_DE_LA_PERSONA.has(q.tabla))).map(sinAvisosDeTurno);
 
 /* Una fila legible: fechas en ISO, sin binarios, sin lo que nunca sale ni lo de otra persona, y sin las notas internas del equipo (9u-2: una nota
    «interna» o sin clasificar no sale; una que sale solo en ciertas filas va vacía en las demás: la bandera «__sale__<col>» la pone la consulta). */
