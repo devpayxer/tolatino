@@ -55,7 +55,7 @@ const casos = [
   [G, L + 'pedir.ts', 'const fuera = textoParteFuera(e, "cliente"); if (fuera)', 'const fuera = null as { es: string; en: string } | null; if (fuera)'],
   [G, L + 'reservas.ts', '}).catch(sinParte("negocio"));', '});'],
   [G, L + 'citas-flujo.ts', '}).catch(sinParte("cliente"));', '});'],
-  [G, L + 'planes.ts', 'crearVisita(c, numero, fecha, entorno); } catch (e) { if (!parteFuera(e)) throw e;', 'crearVisita(c, numero, fecha, entorno); } catch (e) { throw e;'],
+  [G, L + 'planes.ts', 'catch (e) { if (!parteFuera(e)) throw e;', 'catch (e) { throw e;'],
   [G, L + 'envios.ts', '    if (retenido) await soltarSuelta(retenido.pi, retenido);\n    const fuera = textoParteFuera(err, "cliente"); if (fuera) return { ok: false, msg: fuera };', '    const fuera = textoParteFuera(err, "cliente"); if (fuera) return { ok: false, msg: fuera };\n    if (retenido) await soltarSuelta(retenido.pi, retenido);'],
   [G, PV, "::boolean and b.status not in ('draft', 'merged')))`;", '::boolean))`;'],
   [G, L + 'citas.ts', '${ESTADO_NEGOCIO("$3")} and b.category_id', "b.status <> 'merged' and b.category_id"],
