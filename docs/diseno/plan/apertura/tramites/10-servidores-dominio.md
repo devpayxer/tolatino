@@ -24,7 +24,7 @@ El ensayo en máquinas que se borran al terminar, crear los servidores, los resp
 
 ## Ojo
 
-- **La máquina aprobada para la app no aparece hoy disponible en New Jersey** (`vhp-4c-8gb-amd`, visto el 23 de diciembre en la API de Vultr ✓). La misma con Intel sí, a $48. Puede ser temporal: se vuelve a mirar al ensayar.
+- **La máquina aprobada para la app no aparece hoy disponible en New Jersey** (`vhp-4c-8gb-amd`, visto el 23 de diciembre en la API de Vultr ✓). Puede ser temporal. No se cambia lo aprobado: se vuelve a mirar el día de encender. La alternativa, si sigue sin haber, es `vhp-4c-8gb-intel`, a $48.
 - Cloudflare no deja pasar archivos de más de 100 MB en el plan gratis ✓.
 - Las alertas por correo pueden salir gratis por Cloudflare a direcciones verificadas ✓. Es una opción, no está decidida.
 

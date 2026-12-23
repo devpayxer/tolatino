@@ -67,7 +67,7 @@ Para nosotros: cuando llegue una respuesta, aquí se ve qué pregunta vieja y qu
 | 1 | Quién cobra y entrega el impuesto de ventas | C-08, comida, C-04, alcohol 14 |
 | 2 | Registros y estructura de la empresa | C-01 |
 | 3 | Comida, entrega, cargo de servicio y propina | C-03, C-18, C-15, comida |
-| 4 | Tiendas y mercados: qué paga impuesto | C-05, tiendas, mercados |
+| 4 | Comida, tiendas y mercados: qué paga impuesto | C-05, tiendas, mercados |
 | 5 | Reparaciones de autos y de la casa | C-02, hogar |
 | 6 | Quién reporta los cobros de los negocios | C-08, EA-3 |
 | 7 | Boletos de eventos | C-09, C-10 |

@@ -10,7 +10,7 @@ To'Latino is a platform for the Latino community, with businesses, neighbors, ti
 
 The figures and laws we mention are the team's understanding. They are not verified and are not legal conclusions. "Off" means nobody can use it. "Built" means it exists in a test environment, without real customers.
 
-**Sent separately:** the 14 legal texts, the moderation rules, the DoorDash Drive terms and the table of permits per service.
+**Sent separately:** the 14 legal texts, the moderation rules and the table of permits. The DoorDash Drive terms are at https://developer.doordash.com/terms/v2/2/.
 
 ## Blocks everything
 
@@ -30,7 +30,7 @@ There are 14 draft texts in Spanish and English: 11 general and 3 Pennsylvania a
 
 **Question:** Can you return each text as "reviewed" or with your changes?
 
-**Today:** They describe what the app does, with gaps marked "[pendiente]" (pending). Several of those gaps are questions in this document.
+**Today:** They describe what the app does, with gaps marked "[pending: …]". Several of those gaps are questions in this document.
 
 **Depending on the answer:** We apply the changes and publish them with your review date. If it has to go in parts: Privacy and Terms first, because other companies ask for them before opening our accounts.
 
@@ -60,7 +60,7 @@ Businesses sign up on their own and accept the Terms. There are new money rules 
 
 **Question:** Is a separate agreement for businesses needed? Are these rules valid? (a) The business pays a lost dispute out of its next payouts, unless it is To'Latino's or DoorDash's fault, delivery is proven or the business has no balance. (b) To'Latino may refund the customer up to $20 at the business's expense, and the business has 14 days to object. (c) A suspended business completes or refunds what has already been paid.
 
-**Today:** The business accepts the Terms when it publishes, with date and version stored. The founder approved all three rules. The dispute rule is not built: today To'Latino pays.
+**Today:** The business accepts the Terms when it publishes, with date and version stored. The founder approved all three rules. The dispute rule (today To'Latino pays them) and the refund of up to $20 are not built.
 
 **Depending on the answer:** We write the agreement with your conditions. Whatever is not valid stays off.
 
@@ -110,7 +110,7 @@ The Community is a wall for each city, with reviews and messages. No one reviews
 
 **Question:** Do our rules and moderation keep Section 230 protection? What should the Terms say about defamation and harassment, and is a path needed for a business to ask for a review to be checked?
 
-**Today:** Report, hide with notice, and one appeal. Five reports from different accounts within 24 hours hide a post automatically while a person reviews it.
+**Today:** Report, hide with notice, and one appeal. Five reports within 24 hours, from accounts more than 3 days old, hide a post automatically (top-ranked neighbors count as 3) while a person reviews it.
 
 **Depending on the answer:** We change rules and texts. Without your answer the Community does not open.
 
@@ -120,27 +120,27 @@ If it appears, it must be hidden, preserved and reported. The team is small and 
 
 **Question:** Who reports to NCMEC, by when, what is preserved, for how long, and who may see it?
 
-**Today:** It is hidden at once and preserved with restricted access. An administrator reports it by hand.
+**Today:** It is hidden at once. Preserving and reporting it is done by hand, and the protocol is not written.
 
 **Depending on the answer:** We write the protocol with your deadlines. Without it the Community does not open.
 
 ### 12. Automatic photo review
 
-Every public photo goes through our own model. When in doubt, or if our model is not responding, a reduced copy, without data about who uploaded it, goes to an AI provider (Anthropic).
+Every public photo goes through our own model. When in doubt, or if our model is not responding, a reduced copy, without data about who uploaded it, goes to an AI provider (Anthropic). A verified business with a good record publishes the doubtful one without that second review.
 
 **Question:** Is that second, outside review acceptable? How long may or must we keep rejected photos and private ones (appointments, requests, trips)?
 
-**Today:** Rejected photos are never deleted. Private ones in Health and Professionals last 90 days; those in appointments, requests and trips have no limit.
+**Today:** Rejected photos have no period of their own: they are deleted if the account is deleted. Those sent when asking for help in Health and Professionals are deleted 90 days after the case closes; those in appointments, requests and trips have no limit.
 
 **Depending on the answer:** We set the periods you give. If the outside review is not acceptable, it is turned off with a switch.
 
 ### 13. Minimum age
 
-The Community asks people to declare they are 18 or older. The rest of the app does not ask for age.
+The Community asks people to declare they are 18 or older. Alcohol (off) and tattoos, piercings and permanent makeup ask people to confirm their age. For vehicle rental, the business checks the license and age 21 at pickup. The rest does not ask for age.
 
 **Question:** What minimum age should an account have to order, book or buy tickets? Is a declaration enough, without a date of birth, also for an adults-only beauty service? What are our duties if a child under 13 gets in?
 
-**Today:** No date of birth is requested. A child's data is entered only by a parent or guardian.
+**Today:** Date of birth is requested only for alcohol, and is not stored. A child's data is entered only by a parent or guardian.
 
 **Depending on the answer:** We change the Terms and screens, and the age rating at Apple and Google.
 
@@ -160,13 +160,13 @@ Messages between neighbors are stored. The team reads a conversation only if som
 
 **Question:** Is this acceptable, and do those messages need a retention limit? When an account is deleted, is it fine to keep only the transaction in progress, up to 90 days, and for a bank dispute only the evidence already sent?
 
-**Today:** Personal data is deleted after 30 days. The founder decided the 90-day limit and it can be changed.
+**Today:** Personal data is deleted after 30 days. Receipts and payments are kept without the name. The founder decided the 90-day limit and it can be changed.
 
 **Depending on the answer:** We change the periods, which are settings, and the text on the delete-account screen.
 
 ### 16. Software and photo licenses
 
-We use LibreTranslate (AGPL-3.0), unmodified and on an internal network, and NudeNet (MIT package), whose weights were trained with YOLOv8, which claims AGPL-3.0. The 640 category-page photos came from Pexels.
+We use LibreTranslate (AGPL-3.0), unmodified and on an internal network, and NudeNet (MIT package), whose weights were trained with YOLOv8, which claims AGPL-3.0. The category-page photos (about 640) came from Pexels.
 
 **Question:** Do we comply for LibreTranslate and its models? May we use NudeNet, or must it be replaced before opening? Do you want the inventory of the rest and the photo licenses?
 
@@ -176,11 +176,11 @@ We use LibreTranslate (AGPL-3.0), unmodified and on an internal network, and Nud
 
 ### 17. Cookies without a banner
 
-There are only first-party, necessary cookies. There is no advertising or third-party tracking.
+There are only first-party cookies. One records which QR code the person came from. There is no advertising or third-party tracking.
 
 **Question:** Is the Cookies page enough, without a consent banner?
 
-**Today:** Six first-party cookies; the longest lasts 5 years and serves in-house analytics and abuse prevention.
+**Today:** Eight first-party cookies. The page lists six: we will update it before publishing. The longest lasts 5 years and serves in-house analytics and abuse prevention.
 
 **Depending on the answer:** We leave it as is or add the banner.
 
@@ -190,7 +190,7 @@ This is a Latino community and these notices will appear. There is a risk of rum
 
 **Question:** Is it right to allow them within our limits, or should the rule change?
 
-**Today:** They are allowed without photos of people, license plates or addresses, and go first in the review queue. Pointing out someone's status is hidden and sanctioned.
+**Today:** The intended rule is to allow them without photos of people, license plates or addresses; the app does not enforce it by itself. They are published and move to the front of the review queue. Pointing out someone's status is hidden and sanctioned.
 
 **Depending on the answer:** We change the rule and the team's guide.
 
@@ -212,7 +212,7 @@ If a business has no driver, To'Latino buys the delivery from DoorDash Drive and
 
 **Question:** Can we sign them as they are, and does that last rule reach the business's own driver? What addendum does the business need? Who answers to the customer if the order is lost or arrives in bad shape? What must the customer be told about their data, DoorDash's messages and the tip requested at checkout?
 
-**Today:** Built and off. DoorDash receives name, phone, address and delivery instructions. The customer complains to To'Latino, which refunds and then claims from DoorDash.
+**Today:** Built and off. DoorDash receives name, phone, address, instructions, order number, item count, value and tip. The customer complains to To'Latino, which refunds and then claims from DoorDash.
 
 **Depending on the answer:** We sign, buy the insurance and write the addendum. Otherwise we open with the business's own drivers only.
 
@@ -242,7 +242,7 @@ Venues, parties, restaurants and nightlife tables ask for a deposit. Some want t
 
 **Question:** How much may the business keep if the customer cancels or does not show? What must be said beforehand, and what happens with rain, wind or an official weather alert? Can someone without ID lose the deposit? Is today's 72-hour rule valid?
 
-**Today:** Private event at a restaurant: free cancellation up to 72 hours before; after that the restaurant keeps the deposit, and if it cancels, everything is refunded. Table deposits also work. Policies of 7, 30 and 60 days for parties and a guarantee of up to $25 per person for restaurant tables are planned and off.
+**Today:** Four work in testing. Appointments: free up to 2, 4, 12, 24 or 72 hours before; a no-show loses the deposit. Parties: the business sets the deadline, 1 to 90 days (30 if unchanged). Private event at a restaurant: free up to 72 hours before. Tables: with a deposit. If the business cancels, everything is refunded. Three fixed policies for parties (7, 30 and 60 days) and a guarantee of up to $25 per person for tables are planned.
 
 **Depending on the answer:** We turn on what is allowed, by state. Without a rule, the mildest policy applies.
 
@@ -262,17 +262,17 @@ Tools, equipment, baby items and vehicles are rented, with a deposit held on the
 
 **Question:** What must the contract say about damage, injuries, fines and tolls? May used car seats and cribs be rented? What license and insurance does vehicle rental require?
 
-**Today:** Rental with a deposit works in testing. Tool rental and car seat rental are off.
+**Today:** Tool and equipment rental with a deposit works in testing, and vehicle rental is built too. The tool and car seat services suggested by the catalog are off.
 
 **Depending on the answer:** We turn on each type of rental with its contract. 17 services wait for this answer, not counting vehicles.
 
 ### 26. Prepaid packages, passes and memberships
 
-Businesses sell packages of beauty sessions and classes, and travel passes. Gyms want to sell annual memberships, including for children.
+Businesses want to sell packages of beauty sessions and classes, and travel passes. Gyms want to sell annual memberships, including for children.
 
 **Question:** What does each state require to charge in advance: a contract, days to cancel, registration or a bond? May a package expire? Does a youth academy count as a gym?
 
-**Today:** Packages: approved, off wherever the state's rule is missing. Memberships with a contract: off.
+**Today:** Packages: approved, not built. Gyms: in testing, the page shows a 3, 6 or 12-month contract with an early-exit fee and takes the sign-up; the app does not charge the membership.
 
 **Depending on the answer:** We turn them on with your contract and notice. 26 Sports services wait for this answer.
 
@@ -280,7 +280,7 @@ Businesses sell packages of beauty sessions and classes, and travel passes. Gyms
 
 A licensed business would sell through the app for pickup or delivery. The charge is in the business's name and To'Latino earns a commission.
 
-**Question:** (a) Can To'Latino do this without a license and charge a percentage? (b) What may each license type sell and deliver, in what quantity and hours, and who may carry it (the business, DoorDash)? (c) When does the sale take place, and where is delivery not allowed? (d) Which ID is valid, what record is kept, and may we charge for what was not delivered for lack of ID? (e) Who is liable for a minor or an intoxicated person, and with what insurance? (f) May it be advertised, sold as a bottle with a table, tied to theme nights or after-hours, or served by a hired bartender pouring the customer's own liquor? (g) Does the person delivering need a transporter license, a marked vehicle, a minimum age or RAMP training? (h) Are there limits on discounts, open bar, minimum price or 18-and-over venues? (i) May we also charge the service fee (8%), accept back-to-back orders or cash, and how long are records kept? What happens if the license expires with orders in progress?
+**Question:** (a) Can To'Latino do this without a license and charge a percentage? (b) What may each license type sell and deliver, in what quantity and hours, and who may carry it (the business, DoorDash)? (c) When does the sale take place, and where is delivery not allowed? (d) Which ID is valid, what record is kept, and may we charge for what was not delivered for lack of ID? (e) Who is liable for a minor or an intoxicated person, and with what insurance? (f) May it be advertised, sold as a bottle with a table, tied to theme nights or after-hours, or served by a hired bartender pouring the customer's own liquor? (g) Does the person delivering need a transporter license, a marked vehicle, a minimum age or RAMP training? (h) Are there limits on discounts, open bar, minimum price or 18-and-over venues, or on renting the whole venue for parties with people under 21? (i) May we also charge the service fee (8%), accept back-to-back orders or cash, and how long are records kept? What happens if the license expires with orders in progress?
 
 **Today:** Built and off. It requires a verified license and age 21 at payment and at delivery. It stores the result, not the date of birth or the image. Without ID, the alcohol goes back to the store and is refunded.
 
@@ -342,11 +342,11 @@ Medical offices receive appointments through the app. The app does not charge fo
 
 There are daycares, nannies, after-school programs and school transportation. Support may receive a report of abuse.
 
-**Question:** What must the team do, whom do they call and by when? Is the ChildLine number we show correct? What may we say about a place with or without a license? May a business charge for help with the FAFSA or for attending school meetings? What may we promise about nannies and children's photos?
+**Question:** What must the team do, whom do they call and by when? Is the ChildLine number we show correct? What may we say about a place with or without a license? May a business charge for help with the FAFSA, for attending school meetings or for guiding relatives who raise children? What is required to teach foster care or home health aide (HHA) courses, or to run an after-school program without certification? What may we promise about nannies and children's photos?
 
 **Today:** Cases go to a queue with a 4-hour deadline, without a written protocol. An unlicensed place receives no requests. Nannies are contact only.
 
-**Depending on the answer:** We write the protocol before turning on Children. 7 services wait for the last part.
+**Depending on the answer:** We write the protocol before turning on Children. 7 family and school services are waiting.
 
 ### 34. Housing: listings, deposits and tenant help
 
@@ -434,7 +434,7 @@ There are courses in beauty, English, driving and trades. Students pay tuition, 
 
 **Question:** What refund does Pennsylvania require from a private trade school if the student withdraws? Is a long course paid in installments credit even without interest?
 
-**Today:** We did not find Pennsylvania's rule. Installments will stay off.
+**Today:** In testing, the app charges only the registration fee, refunded if the student cancels before the start, and shows an interest-free plan paid at the school. Charging installments in the app is not built. We did not find Pennsylvania's rule.
 
 **Depending on the answer:** We load the rule. Without it, a regulated trade school does not charge tuition in the app.
 

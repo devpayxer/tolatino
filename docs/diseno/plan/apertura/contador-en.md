@@ -10,7 +10,7 @@ To'Latino is a platform for the Latino community, with businesses, neighbors, ti
 
 The figures and rules we mention are the team's understanding. They are not verified. "Off" means nobody can use it. "Built" means it exists in a test environment, without real money.
 
-**Sent separately:** the list of tax classes and the 131 doubtful products.
+**Sent separately:** the list of tax classes and the 262 doubtful products.
 
 ## Blocks charging
 
@@ -40,19 +40,19 @@ An order may carry delivery, a service fee (8%, between $0.99 and $4.99), a smal
 
 **Question:** Which ones are taxable, and does it change if the business or DoorDash delivers? Is takeout the same as dining in? What about a mandatory gratuity? Is there a local tax in any of the five cities?
 
-**Today:** Only the dish is taxed: 6% or nothing, as marked by the business. The other charges carry no tax. The service fee is off.
+**Today:** Only the dish is taxed: 6% or nothing, by the item's class or as marked by the business. The other charges carry no tax. The service fee is off.
 
 **Depending on the answer:** We change the rule for each charge. It is a dated data value.
 
-### 4. Stores and markets: what is taxable
+### 4. Food, stores and markets: what is taxable
 
-Each catalog product has a tax class: groceries, prepared food, clothing, cleaning and others.
+Each catalog product has a tax class: groceries, prepared food, sugary drinks, clothing, general and exempt.
 
-**Question:** Are our classes correct, and who keeps them up to date? Which class applies to the 131 doubtful products, sent as a separate list? Is an EBT purchase taxable?
+**Question:** Are our classes correct, and who keeps them up to date? Which class applies to the 262 doubtful products (98 food, 33 markets, 131 stores), sent as a separate list? Is an EBT purchase taxable?
 
 **Today:** A doubtful product, or one without a rate, is not sold. EBT is charged only at the store's register.
 
-**Depending on the answer:** We mark each class as confirmed and the 131 can be sold.
+**Depending on the answer:** We mark each class as confirmed and the 262 can be sold.
 
 ### 5. Car and home repairs
 
@@ -112,7 +112,7 @@ Besides food and stores, the app charges for private events, rentals, trips and 
 
 **Question:** Which ones are taxable and on what part: the room, the decoration, the service, the deposit? Is there a special tax on vehicle rentals?
 
-**Today:** Private events apply 6% to everything. Classes and trips carry no tax.
+**Today:** Private events at a restaurant apply 6% to everything. Classes, trips, rentals and parties carry no tax.
 
 **Depending on the answer:** We load a rule per type. Whatever has no rule is not charged in the app.
 
@@ -132,7 +132,7 @@ A store can ship a package outside Pennsylvania.
 
 **Question:** When must To'Latino register in another state, and which rate applies? Should we open with shipping inside Pennsylvania only?
 
-**Today:** A sale without a loaded rate for its destination is not charged.
+**Today:** A shipment to another state is charged without tax. No other state's rates are loaded.
 
 **Depending on the answer:** We open only the states you confirm.
 
@@ -152,7 +152,7 @@ A car's page shows an estimated total. The sale takes place at the dealer.
 
 **Question:** Are the dealer's fee and the plates taxable? Does a trade-in lower the tax?
 
-**Today:** 6% is added to the price, without the dealer's fee or plates.
+**Today:** The total adds the price, 6% on the price, the plates and the dealer's fee. Those two carry no tax.
 
 **Depending on the answer:** We correct the formula or remove the estimate.
 
@@ -162,7 +162,7 @@ The admin panel shows commissions, held tickets, refunds and tax, and compares t
 
 **Question:** Which reports do you need, in what detail and format?
 
-**Today:** They can be viewed on screen.
+**Today:** They can be viewed on screen, and transactions can be exported to CSV.
 
 **Depending on the answer:** We prepare the export you ask for.
 

@@ -10,7 +10,7 @@ To'Latino es una plataforma para la comunidad latina, con negocios, vecinos, eve
 
 Las cifras y las leyes que mencionamos son lo que entendió el equipo. No están verificadas y no son conclusiones legales. «Apagado» significa que nadie puede usarlo. «Construido» significa que existe en un entorno de pruebas, sin clientes reales.
 
-**Le mandamos aparte:** los 14 textos legales, las reglas de moderación, los términos de DoorDash Drive y la tabla de permisos por servicio.
+**Le mandamos aparte:** los 14 textos legales, las reglas de moderación y la tabla de permisos. Los términos de DoorDash Drive están en https://developer.doordash.com/terms/v2/2/.
 
 ## Frena todo
 
@@ -60,7 +60,7 @@ Los negocios se dan de alta solos y aceptan los Términos. Hay reglas de dinero 
 
 **Pregunta:** ¿Hace falta un contrato aparte para negocios? ¿Son válidas estas reglas? (a) La disputa perdida la paga el negocio de sus próximos pagos, salvo que sea culpa de To'Latino o de DoorDash, la entrega esté probada o el negocio no tenga saldo. (b) To'Latino puede devolver hasta $20 al cliente a cargo del negocio, que tiene 14 días para reclamar. (c) Un negocio suspendido termina o devuelve lo ya pagado.
 
-**Hoy:** El negocio acepta los Términos al publicar, con fecha y versión guardadas. El fundador aprobó las tres reglas. La de disputas no está construida: hoy las paga To'Latino.
+**Hoy:** El negocio acepta los Términos al publicar, con fecha y versión guardadas. El fundador aprobó las tres reglas. La de disputas (hoy las paga To'Latino) y la devolución de hasta $20 no están construidas.
 
 **Según la respuesta:** Escribimos el contrato con sus condiciones. Lo que no sea válido no se enciende.
 
@@ -110,7 +110,7 @@ La Comunidad es un muro por ciudad, con reseñas y mensajes. Nadie revisa un tex
 
 **Pregunta:** ¿Nuestras reglas y nuestra moderación conservan la protección de la Sección 230? ¿Qué deben decir los Términos sobre difamación y acoso, y hace falta un camino para que un negocio pida revisar una reseña?
 
-**Hoy:** Reportar, ocultar con aviso y apelar una vez. Cinco reportes de cuentas distintas en 24 horas ocultan solos mientras una persona revisa.
+**Hoy:** Reportar, ocultar con aviso y apelar una vez. Cinco reportes en 24 horas, de cuentas con más de 3 días, ocultan solos (los vecinos de más rango cuentan por 3) mientras una persona revisa.
 
 **Según la respuesta:** Cambiamos reglas y textos. Sin su respuesta no se abre la Comunidad.
 
@@ -120,27 +120,27 @@ Si aparece, hay que ocultarlo, conservarlo y reportarlo. El equipo es pequeño y
 
 **Pregunta:** ¿Quién reporta a NCMEC, en qué plazo, qué se conserva, por cuánto tiempo y quién puede verlo?
 
-**Hoy:** Se oculta al instante y se conserva con acceso restringido. Un administrador reporta a mano.
+**Hoy:** Se oculta al instante. Conservarlo y reportarlo se hace a mano, y el protocolo no está escrito.
 
 **Según la respuesta:** Escribimos el protocolo con sus plazos. Sin él no se abre la Comunidad.
 
 ### 12. Revisión automática de fotos
 
-Cada foto pública pasa por un modelo propio. Si hay duda, o si nuestro modelo no responde, una copia reducida, sin datos de quién la subió, va a un proveedor de IA (Anthropic).
+Cada foto pública pasa por un modelo propio. Si hay duda, o si nuestro modelo no responde, una copia reducida, sin datos de quién la subió, va a un proveedor de IA (Anthropic). Un negocio verificado con buen historial publica la dudosa sin esa segunda revisión.
 
 **Pregunta:** ¿Es aceptable esa segunda revisión externa? ¿Cuánto tiempo podemos o debemos guardar las fotos rechazadas y las privadas (citas, solicitudes, viajes)?
 
-**Hoy:** Las rechazadas no se borran nunca. Las privadas de Salud y Profesionales duran 90 días; las de citas, solicitudes y viajes no tienen plazo.
+**Hoy:** Las rechazadas no tienen plazo propio: se borran si se borra la cuenta. Las que se mandan al pedir ayuda en Salud y Profesionales se borran 90 días después de cerrarse el caso; las de citas, solicitudes y viajes no tienen plazo.
 
 **Según la respuesta:** Ponemos los plazos que diga. Si la revisión externa no vale, se apaga con un interruptor.
 
 ### 13. Edad mínima
 
-La Comunidad pide declarar 18 años o más. El resto de la app no pregunta la edad.
+La Comunidad pide declarar 18 años o más. Alcohol (apagado) y tatuajes, perforaciones y maquillaje permanente piden confirmar la edad. En la renta de vehículos, el negocio revisa la licencia y los 21 años al entregar. El resto no pregunta la edad.
 
 **Pregunta:** ¿Qué edad mínima debe tener una cuenta para pedir, reservar o comprar boletos? ¿Basta la declaración, sin fecha de nacimiento, también para un servicio de belleza solo para adultos? ¿Qué nos toca si entra un menor de 13?
 
-**Hoy:** No se pide fecha de nacimiento. Los datos de un niño solo los escribe su madre, padre o tutor.
+**Hoy:** La fecha de nacimiento solo se pide para alcohol, y no se guarda. Los datos de un niño solo los escribe su madre, padre o tutor.
 
 **Según la respuesta:** Cambiamos Términos y pantallas, y la clasificación por edad en Apple y Google.
 
@@ -160,13 +160,13 @@ Los mensajes entre vecinos se guardan. El equipo solo lee una conversación si a
 
 **Pregunta:** ¿Es aceptable, y hace falta un plazo para esos mensajes? Al borrar la cuenta, ¿está bien conservar solo la operación en curso, hasta 90 días, y de una disputa bancaria solo la evidencia ya enviada?
 
-**Hoy:** A los 30 días se borra lo personal. El plazo de 90 días está decidido por el fundador y se puede cambiar.
+**Hoy:** A los 30 días se borra lo personal. Los recibos y pagos se guardan sin el nombre. El plazo de 90 días está decidido por el fundador y se puede cambiar.
 
 **Según la respuesta:** Cambiamos los plazos, que son datos, y el texto de la pantalla de borrar la cuenta.
 
 ### 16. Licencias de software y de fotos
 
-Usamos LibreTranslate (AGPL-3.0) sin modificar y en red interna, y NudeNet (paquete MIT), cuyos pesos se entrenaron con YOLOv8, que reclama AGPL-3.0. Las 640 fotos de las páginas de categoría salieron de Pexels.
+Usamos LibreTranslate (AGPL-3.0) sin modificar y en red interna, y NudeNet (paquete MIT), cuyos pesos se entrenaron con YOLOv8, que reclama AGPL-3.0. Las fotos (unas 640) de las páginas de categoría salieron de Pexels.
 
 **Pregunta:** ¿Cumplimos con LibreTranslate y sus modelos? ¿Podemos usar NudeNet o hay que cambiarlo antes de abrir? ¿Quiere ver el inventario de lo demás y la licencia de las fotos?
 
@@ -176,11 +176,11 @@ Usamos LibreTranslate (AGPL-3.0) sin modificar y en red interna, y NudeNet (paqu
 
 ### 17. Cookies sin aviso
 
-Solo hay cookies propias y necesarias. No hay publicidad ni seguimiento de otras empresas.
+Solo hay cookies propias. Una anota de qué código QR llegó la persona. No hay publicidad ni seguimiento de otras empresas.
 
 **Pregunta:** ¿Basta la página de Cookies, sin un aviso de consentimiento?
 
-**Hoy:** Seis cookies propias; la más larga dura 5 años y sirve para la analítica propia y para frenar el abuso.
+**Hoy:** Ocho cookies propias. La página lista seis: la pondremos al día antes de publicarla. La más larga dura 5 años y sirve para la analítica propia y para frenar el abuso.
 
 **Según la respuesta:** La dejamos igual o agregamos el aviso.
 
@@ -190,7 +190,7 @@ Es una comunidad latina y estos avisos van a aparecer. Hay riesgo de rumor y de 
 
 **Pregunta:** ¿Es correcto permitirlos, con nuestros límites, o debe cambiar la regla?
 
-**Hoy:** Se permiten sin fotos de personas, placas ni direcciones, y van primero a revisión. Señalar el estatus de alguien se oculta y se sanciona.
+**Hoy:** La regla prevista es permitirlos sin fotos de personas, placas ni direcciones; la app no lo impide sola. Se publican y pasan al frente de la cola de revisión. Señalar el estatus de alguien se oculta y se sanciona.
 
 **Según la respuesta:** Cambiamos la regla y la guía del equipo.
 
@@ -212,7 +212,7 @@ Si el negocio no tiene repartidor, To'Latino compra la entrega a DoorDash Drive 
 
 **Pregunta:** ¿Podemos firmarlos así, y alcanza esa última regla al repartidor del propio negocio? ¿Qué anexo necesita el negocio? ¿Quién responde ante el cliente si el pedido se pierde o llega mal? ¿Qué se le dice al cliente sobre sus datos, los mensajes de DoorDash y la propina que se pide al pagar?
 
-**Hoy:** Construido y apagado. A DoorDash van nombre, teléfono, dirección e indicaciones de entrega. El cliente reclama a To'Latino, que devuelve y luego reclama a DoorDash.
+**Hoy:** Construido y apagado. A DoorDash van nombre, teléfono, dirección, indicaciones, número de pedido, cuántos artículos, valor y propina. El cliente reclama a To'Latino, que devuelve y luego reclama a DoorDash.
 
 **Según la respuesta:** Se firma, se contratan los seguros y se escribe el anexo. Si no, se abre solo con el repartidor del negocio.
 
@@ -242,7 +242,7 @@ Salones, fiestas, restaurantes y mesas de noche piden un depósito. Algunos quie
 
 **Pregunta:** ¿Hasta cuánto puede quedarse el negocio si el cliente cancela o no llega? ¿Qué hay que decir antes, y qué pasa con la lluvia, el viento o una alerta oficial? ¿Puede perder el depósito quien no trae identificación? ¿Es válida la regla de 72 horas de hoy?
 
-**Hoy:** Evento privado en un restaurante: gratis hasta 72 horas antes; después el restaurante se queda el depósito, y si cancela él, vuelve todo. El depósito de mesa también funciona. Las políticas de 7, 30 y 60 días para fiestas y la garantía de hasta $25 por persona en mesas están planeadas y apagadas.
+**Hoy:** En pruebas funcionan cuatro. Citas: gratis hasta 2, 4, 12, 24 o 72 horas antes; quien no llega pierde el depósito. Fiestas: el negocio fija el plazo, de 1 a 90 días (30 si no lo cambia). Evento privado en un restaurante: gratis hasta 72 horas antes. Mesas: con depósito. Si cancela el negocio, vuelve todo. Tres políticas fijas para fiestas (7, 30 y 60 días) y una garantía de hasta $25 por persona en mesas están planeadas.
 
 **Según la respuesta:** Encendemos lo permitido, por estado. Sin regla, vale la política más suave.
 
@@ -262,17 +262,17 @@ Se rentan herramientas, equipo, artículos de bebé y vehículos, con un depósi
 
 **Pregunta:** ¿Qué debe decir el contrato sobre daños, lesiones, multas y peajes? ¿Se pueden rentar sillas de carro y cunas usadas? ¿Qué licencia y qué seguro pide la renta de vehículos?
 
-**Hoy:** La renta con depósito funciona en pruebas. La renta de herramienta y la de sillas de carro están apagadas.
+**Hoy:** La renta de herramienta y equipo con depósito funciona en pruebas, y la de vehículos también está construida. Los servicios de herramienta y de sillas de carro que sugiere el catálogo están apagados.
 
 **Según la respuesta:** Encendemos cada tipo de renta con su contrato. 17 servicios esperan esta respuesta, sin contar los vehículos.
 
 ### 26. Paquetes, pases y membresías pagados por adelantado
 
-Se venden paquetes de sesiones de belleza, de clases y pases de viaje. Los gimnasios quieren vender membresías anuales, también para niños.
+Se quieren vender paquetes de sesiones de belleza, de clases y pases de viaje. Los gimnasios quieren vender membresías anuales, también para niños.
 
 **Pregunta:** ¿Qué exige cada estado para cobrar por adelantado: contrato, días para cancelar, registro o fianza? ¿Un paquete puede vencer? ¿Una academia juvenil cuenta como gimnasio?
 
-**Hoy:** Paquetes: aprobados, apagados donde falte la regla del estado. Membresías con contrato: apagadas.
+**Hoy:** Paquetes: aprobados, sin construir. Gimnasios: en pruebas, la ficha muestra un contrato de 3, 6 o 12 meses con cargo por salirse y recibe la inscripción; la app no cobra la membresía.
 
 **Según la respuesta:** Encendemos con su contrato y su aviso. 26 servicios de Deporte esperan esta respuesta.
 
@@ -280,7 +280,7 @@ Se venden paquetes de sesiones de belleza, de clases y pases de viaje. Los gimna
 
 Un negocio con licencia vendería por la app para recoger o entregar. El cobro sale a nombre del negocio y To'Latino gana una comisión.
 
-**Pregunta:** (a) ¿Puede To'Latino hacerlo sin licencia y cobrar un porcentaje? (b) ¿Qué puede vender y entregar cada tipo de licencia, en qué cantidad y horario, y quién puede llevarlo (el negocio, DoorDash)? (c) ¿Cuándo ocurre la venta, y dónde no se puede entregar? (d) ¿Qué documento vale, qué constancia se guarda y puede cobrarse lo que no se entregó por falta de identificación? (e) ¿Quién responde ante un menor o una persona ebria, y con qué seguro? (f) ¿Se puede anunciar, vender una botella con la mesa, hacer noches temáticas o after-hours, o contratar un bartender que sirva el licor del cliente? (g) ¿Necesita quien entrega licencia de transportista, vehículo rotulado, edad mínima o curso RAMP? (h) ¿Hay límites a descuentos, barra libre, precio mínimo o locales para mayores de 18? (i) ¿Podemos cobrar también el cargo de servicio (8 %), aceptar varios pedidos seguidos o efectivo, y cuánto se guardan las constancias? ¿Qué pasa si la licencia vence con pedidos en curso?
+**Pregunta:** (a) ¿Puede To'Latino hacerlo sin licencia y cobrar un porcentaje? (b) ¿Qué puede vender y entregar cada tipo de licencia, en qué cantidad y horario, y quién puede llevarlo (el negocio, DoorDash)? (c) ¿Cuándo ocurre la venta, y dónde no se puede entregar? (d) ¿Qué documento vale, qué constancia se guarda y puede cobrarse lo que no se entregó por falta de identificación? (e) ¿Quién responde ante un menor o una persona ebria, y con qué seguro? (f) ¿Se puede anunciar, vender una botella con la mesa, hacer noches temáticas o after-hours, o contratar un bartender que sirva el licor del cliente? (g) ¿Necesita quien entrega licencia de transportista, vehículo rotulado, edad mínima o curso RAMP? (h) ¿Hay límites a descuentos, barra libre, precio mínimo o locales para mayores de 18, o al rentar el local entero para fiestas con menores de 21? (i) ¿Podemos cobrar también el cargo de servicio (8 %), aceptar varios pedidos seguidos o efectivo, y cuánto se guardan las constancias? ¿Qué pasa si la licencia vence con pedidos en curso?
 
 **Hoy:** Construido y apagado. Exige licencia comprobada y mayoría de 21 al pagar y al entregar. Guarda el resultado, no la fecha de nacimiento ni la imagen. Sin identificación, vuelve a la tienda y se devuelve el alcohol.
 
@@ -342,11 +342,11 @@ Los consultorios reciben citas por la app. La app no cobra la cita ni guarda his
 
 Hay guarderías, niñeras, programas después de la escuela y transporte escolar. Soporte puede recibir un aviso de maltrato.
 
-**Pregunta:** ¿Qué debe hacer el equipo, a quién llama y en qué plazo? ¿Es correcto el número de ChildLine que mostramos? ¿Qué podemos decir de un lugar con licencia o sin ella? ¿Se puede cobrar por ayudar con la FAFSA o acompañar a reuniones escolares? ¿Qué podemos prometer sobre niñeras y sobre fotos de niños?
+**Pregunta:** ¿Qué debe hacer el equipo, a quién llama y en qué plazo? ¿Es correcto el número de ChildLine que mostramos? ¿Qué podemos decir de un lugar con licencia o sin ella? ¿Se puede cobrar por ayudar con la FAFSA, acompañar a reuniones escolares u orientar a familiares que crían niños? ¿Qué pide dar cursos de acogida o de cuidador en casa (HHA), o tener un programa después de la escuela sin certificación? ¿Qué podemos prometer sobre niñeras y sobre fotos de niños?
 
 **Hoy:** Los casos van a una cola con plazo de 4 horas, sin protocolo escrito. Un lugar sin licencia no recibe solicitudes. Las niñeras son solo contacto.
 
-**Según la respuesta:** Escribimos el protocolo antes de encender Niños. 7 servicios esperan la última parte.
+**Según la respuesta:** Escribimos el protocolo antes de encender Niños. 7 servicios de familia y escuela esperan.
 
 ### 34. Vivienda: anuncios, depósitos y ayuda a inquilinos
 
@@ -434,7 +434,7 @@ Hay cursos de belleza, inglés, manejo y oficios. El alumno paga matrícula, por
 
 **Pregunta:** ¿Qué devolución exige Pensilvania a una escuela privada de oficio si el alumno se retira? ¿Un curso largo en cuotas es crédito aunque no tenga intereses?
 
-**Hoy:** No encontramos la regla de Pensilvania. Las cuotas quedarán apagadas.
+**Hoy:** En pruebas, la app cobra solo la matrícula, que se devuelve si el alumno cancela antes de empezar, y muestra un plan sin intereses que se paga en la escuela. Cobrar cuotas en la app no está construido. No encontramos la regla de Pensilvania.
 
 **Según la respuesta:** Cargamos la regla. Sin ella, una escuela de oficio regulada no cobra matrícula en la app.
 

@@ -10,7 +10,7 @@ To'Latino es una plataforma para la comunidad latina, con negocios, vecinos, eve
 
 Las cifras y reglas que mencionamos son lo que entendió el equipo. No están verificadas. «Apagado» significa que nadie puede usarlo. «Construido» significa que existe en un entorno de pruebas, sin dinero real.
 
-**Le mandamos aparte:** la lista de clases de impuesto y los 131 productos dudosos.
+**Le mandamos aparte:** la lista de clases de impuesto y los 262 productos dudosos.
 
 ## Frena los cobros
 
@@ -40,19 +40,19 @@ Un pedido puede llevar envío, cargo de servicio (8 %, entre $0.99 y $4.99), car
 
 **Pregunta:** ¿Cuáles pagan impuesto, y cambia si entrega el negocio o DoorDash? ¿Es igual para llevar que en la mesa? ¿Y una propina obligatoria? ¿Hay impuesto local en alguna de las cinco ciudades?
 
-**Hoy:** Solo paga el plato: 6 % o nada, según lo marque el negocio. Los demás cargos van sin impuesto. El cargo de servicio está apagado.
+**Hoy:** Solo paga el plato: 6 % o nada, según la clase del artículo o lo que marque el negocio. Los demás cargos van sin impuesto. El cargo de servicio está apagado.
 
 **Según la respuesta:** Cambiamos la regla de cada cargo. Es un dato con fecha.
 
-### 4. Tiendas y mercados: qué paga impuesto
+### 4. Comida, tiendas y mercados: qué paga impuesto
 
-Cada producto del catálogo tiene una clase de impuesto: víveres, comida lista, ropa, limpieza y otras.
+Cada producto del catálogo tiene una clase de impuesto: comida para la casa, comida preparada, bebida azucarada, ropa, general y exento.
 
-**Pregunta:** ¿Son correctas nuestras clases y quién las mantiene al día? ¿Qué clase toca a los 131 productos dudosos, que van en lista aparte? ¿Paga impuesto lo comprado con EBT?
+**Pregunta:** ¿Son correctas nuestras clases y quién las mantiene al día? ¿Qué clase toca a los 262 productos dudosos (98 de comida, 33 de mercados y 131 de tiendas), que van en lista aparte? ¿Paga impuesto lo comprado con EBT?
 
 **Hoy:** Un producto dudoso o sin tasa no se vende. El EBT se cobra solo en la caja de la tienda.
 
-**Según la respuesta:** Marcamos cada clase como confirmada y se pueden vender los 131.
+**Según la respuesta:** Marcamos cada clase como confirmada y se pueden vender los 262.
 
 ### 5. Reparaciones de autos y de la casa
 
@@ -112,7 +112,7 @@ Además de comida y tiendas, se cobran eventos privados, rentas, viajes y clases
 
 **Pregunta:** ¿Cuáles pagan impuesto y sobre qué parte: el salón, la decoración, el servicio, el depósito? ¿Hay un impuesto especial por rentar vehículos?
 
-**Hoy:** El evento privado aplica 6 % a todo. Las clases y los viajes van sin impuesto.
+**Hoy:** El evento privado en un restaurante aplica 6 % a todo. Las clases, los viajes, las rentas y las fiestas van sin impuesto.
 
 **Según la respuesta:** Cargamos una regla por tipo. Lo que no tenga regla no se cobra en la app.
 
@@ -132,7 +132,7 @@ Una tienda puede enviar un paquete fuera de Pensilvania.
 
 **Pregunta:** ¿Desde cuándo debe To'Latino registrarse en otro estado, y qué tasa se usa? ¿Conviene abrir solo con envíos dentro de Pensilvania?
 
-**Hoy:** Una venta sin tasa cargada para su destino no se cobra.
+**Hoy:** Un envío a otro estado se cobra sin impuesto. No hay tasas cargadas de otros estados.
 
 **Según la respuesta:** Abrimos solo los estados que usted confirme.
 
@@ -152,7 +152,7 @@ La ficha de un carro muestra un total estimado. La venta se hace en el dealer.
 
 **Pregunta:** ¿Pagan impuesto el cargo del dealer y las placas? ¿El carro que se entrega a cambio baja el impuesto?
 
-**Hoy:** Se suma 6 % al precio, sin cargo del dealer ni placas.
+**Hoy:** El total suma el precio, 6 % sobre el precio, las placas y el cargo del dealer. Esos dos van sin impuesto.
 
 **Según la respuesta:** Corregimos la fórmula o quitamos el estimado.
 
@@ -162,7 +162,7 @@ El panel de administración muestra comisiones, boletos retenidos, devoluciones 
 
 **Pregunta:** ¿Qué reportes necesita, con qué detalle y en qué formato?
 
-**Hoy:** Se ven en pantalla.
+**Hoy:** Se ven en pantalla, y las transacciones se exportan en CSV.
 
 **Según la respuesta:** Preparamos la exportación que pida.
 

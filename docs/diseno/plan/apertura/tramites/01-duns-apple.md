@@ -11,14 +11,20 @@
 
 **Estado:** está en espera. No consta que haya llegado.
 
+## Mirar si llegó el D-U-N-S, en cinco líneas
+
+1. Busca en tu correo «D-U-N-S» o «Dun & Bradstreet», también en correo no deseado.
+2. Si no está, abre https://developer.apple.com/enroll/duns-lookup/, entra con tu Apple Account y busca la empresa.
+3. Debe decir el **nombre legal exacto, con LLC**, y la dirección de los papeles de la empresa. No la marca ni tu nombre.
+4. Si aparece, guarda el número de 9 cifras; no hace falta mandarlo por el chat. Espera 2 días hábiles antes de usarlo con Apple.
+5. Si está mal, o pasaron más de dos semanas, escribe a https://support.dnb.com/?CUST=APPLEDEV con los papeles a mano. No envíes otra solicitud.
+
 ## Pasos para el teléfono
 
-1. Mira si llegó el correo de D&B con el número. Si no, búscalo en https://developer.apple.com/enroll/duns-lookup/.
-2. Comprueba que diga LLC y el nombre legal exacto. Si dice «sole proprietorship», pide la corrección a D&B con los documentos de la empresa.
-3. Con el número y la web nueva publicada, instala la app «Apple Developer», inscríbete como organización.
-4. Si Apple llama para verificar, contesta. Cuando apruebe la empresa, acepta el contrato y paga los $99.
-5. Crea la llave de App Store Connect y la de avisos (APNs). Se descargan una sola vez.
-6. Súbelas en Super Admin › Sistema › Integraciones › Llaves.
+1. Con el número y la web nueva publicada, instala la app «Apple Developer», inscríbete como organización.
+2. Si Apple llama para verificar, contesta. Cuando apruebe la empresa, acepta el contrato y paga los $99.
+3. Crea la llave de App Store Connect y la de avisos (APNs). Se descargan una sola vez.
+4. Súbelas en Super Admin › Sistema › Integraciones › Llaves.
 
 ## Lo que hacemos nosotros
 
