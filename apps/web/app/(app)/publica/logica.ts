@@ -45,6 +45,21 @@ export const F = (d: Borrador) => (d.cat ? Fl.of(d.cat) : null);
 export const own = (d: Borrador): Record<string, unknown> => (d.cat ? Fl.answers(d.cat, d.own, d) : d.own || {});
 /* 23 dic · Lo que se guarda y se publica: solo las respuestas de las preguntas que esta persona ve hoy (Fl.dichas). */
 export const dichas = (d: Borrador): Record<string, unknown> => (d.cat ? Fl.dichas(d.cat, d.own, d) : {});
+/* Lo mismo, revisado por el servidor: cada valor tiene que ser uno de los que la pregunta ofrece (opción, dentro de su mínimo y su máximo, sí o no). Lo que no, queda sin
+   contestar y el paso lo vuelve a pedir. */
+type Preg = { k: string; type: string; min?: number; max?: number; opts?: { v: string | number }[] };
+export function limpiasC1(d: Borrador): Record<string, unknown> {
+  const o = dichas(d), out: Record<string, unknown> = {};
+  for (const q of (F(d)?.own.qs ?? []) as Preg[]) {
+    if (!(q.k in o)) continue;
+    const v = o[q.k], de = (x: unknown) => q.opts?.find((y) => String(y.v) === String(x))?.v;
+    if (q.type === "yn") out[q.k] = v === true;
+    else if (q.type === "chips") out[q.k] = Array.isArray(v) ? [...new Set(v.map(de).filter((x) => x !== undefined))] : [];
+    else if (q.type === "opt" || q.type === "one") out[q.k] = v == null ? null : de(v) ?? null;
+    else { const n = typeof v === "number" ? v : NaN; out[q.k] = Number.isInteger(n) && n >= (q.min ?? 0) && n <= (q.max ?? 99) ? n : null; }
+  }
+  return out;
+}
 /* 9n · El Catálogo del Super Admin manda sobre la lista del diseño (es lo que el servidor guarda: subcategorias_vivas por nombre): una
    subcategoría nueva sale en el paso de subcategorías y en la búsqueda de Publica, una apagada o renombrada deja de salir con su nombre viejo.
    Se rehace cada vez desde la copia del diseño (su orden primero); sin lista viva de una categoría, queda la del diseño. */
