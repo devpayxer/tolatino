@@ -190,7 +190,8 @@ export type Usuario360 = NonNullable<Awaited<ReturnType<typeof usuario360>>>;
 export async function dinero360(uid: string, staffId: string) {
   const [k, tarjetas, cobros] = await Promise.all([
     qAcceso<{ cobrado: number; retenido: number; devuelto: number; n: number }>({ equipo: staffId }, 
-      `select coalesce(sum(p.amount_cents - p.refunded_cents) filter (where p.captured_at > now() - interval '90 days'), 0)::int as cobrado,
+      // 23 dic (admin-avisos-9) · «Cobrado» es BRUTO, igual que en el 360 del negocio (lib/admin-dinero): lo devuelto va aparte.
+      `select coalesce(sum(p.amount_cents) filter (where p.status in ('captured', 'partially_refunded', 'refunded') and p.created_at > now() - interval '90 days'), 0)::int as cobrado,
               coalesce(sum(p.amount_cents) filter (where p.status = 'held'), 0)::int as retenido,
               coalesce(sum(p.refunded_cents) filter (where p.created_at > now() - interval '90 days'), 0)::int as devuelto,
               count(*)::int as n

@@ -17,7 +17,7 @@ export async function datosDinero(s: Staff, negocio: string) {
               coalesce(sum(amount_cents) filter (where status = 'held'), 0)::int as retenido,
               coalesce(sum(refunded_cents), 0)::int as devuelto,
               coalesce(sum(fee_cents::bigint * (amount_cents - refunded_cents) / amount_cents) filter (where status in ('captured', 'partially_refunded')), 0)::int as comision,
-              count(*)::int as n
+              count(*) filter (where status in ('captured', 'partially_refunded', 'refunded'))::int as n
          from payments where business_id = $1 and created_at > now() - interval '90 days'`, [negocio]),
     qAcceso<{ estado: string; banco: string | null; pide: string[]; pausado: boolean; motivo: string | null; desde: string | null; quien: string | null; sim: boolean; acct: string }>({ equipo: s.id },
       `select a.status as estado, a.bank_last4 as banco, a.requirements as pide, a.payouts_paused as pausado, a.paused_reason as motivo,
