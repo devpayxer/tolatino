@@ -115,7 +115,10 @@ const staffDe = (id, role) => ({ id, role, roleName: role, cities: [], ciudadesR
     if (APP) {
       const pideAdm = await sesion('5705550188'), pideLec = await sesion('5705550693'), pideSop = await sesion('5705550694');
       const PEDIR = { 'quien la subió': pideA, 'lectura': pideLec, 'soporte': pideSop, 'Admin': pideAdm };
-      ok((await pideA(`/api/medios/revision/${g1}`)).status() === 200, 'quien subió otra rechazada sí la ve (la ruta sirve)');
+      const pinta = async (r) => { const x = await pideA(r); const h = { ...x.headers() }; for (const k of ['date', 'x-request-id', 'cf-ray']) delete h[k]; return JSON.stringify([x.status(), (await x.body()).toString('base64'), h]); };
+      ok(await pinta(`/api/medios/revision/${g1}`) === await pinta(`/api/medios/revision/${m1}`) && (await pideA(`/api/medios/revision/${g1}`)).status() === 404, 'la dirección contesta igual para las dos rechazadas: estado, cuerpo y cabeceras');
+      const ver = async (id) => (await (await pideA(`/cuenta/moderacion?k=media&id=${id}`)).text()), vg = await ver(g1), vm = await ver(m1);
+      ok([vg, vm].every((x) => x.includes('Subida desde tu cuenta') && !x.includes('/api/medios/revision/')), 'la pantalla de las dos: cuándo y dónde, sin la imagen');
       for (const [k, pide] of Object.entries(PEDIR)) for (const ruta of ['medios/revision', 'medios/privada', 'mensajes/foto', 'ayuda/foto', 'entrega/foto']) {
         const r = await pide(`/api/${ruta}/${m1}`); ok(r.status() === 404 && (await r.body()).length < 200, `${ruta}: 404 para ${k}`);
       }
@@ -125,6 +128,32 @@ const staffDe = (id, role) => ({ id, role, roleName: role, cities: [], ciudadesR
       ok(rl.status() === 200 && /no-store/.test(rl.headers()['cache-control'] ?? '') && sha(await rl.body()) === sha(f1), 'la suya: el Admin la abre, sin guardarse');
       ok(await auds() === a0 + 1, 'y queda en la auditoría');
     } else console.log('  (sin app: 2 · por HTTP, omitida)');
+    // Aquí mismo, con el código real de la ruta: las dos, y una que no existe.
+    const REV = async (id, cab = {}) => { const x = await RUTA('medios/revision/[id]').GET(new NextRequest(`http://local/api/medios/revision/${id}`, { headers: cab }), { params: Promise.resolve({ id }) }); return { s: x.status, t: JSON.stringify([x.status, [...x.headers], Buffer.from(await x.arrayBuffer()).toString('base64')]) }; };
+    SESION.yo = { id: A }; SESION.staff = null;
+    const v0 = await REV(crypto.randomUUID()), vN = await REV(g1), vR = await REV(m1);
+    ok(v0.s === 404 && vN.t === v0.t && vR.t === v0.t && (await REV(g1, { 'if-none-match': '"x"' })).t === v0.t && (await REV(m1, { 'if-none-match': '"x"' })).t === v0.t, 'la ruta: las dos contestan igual que una que no existe');
+    const enRev = async (datos) => { const id = crypto.randomUUID(); await MED.guardarObjeto(`privado/rev/${id}.jpg`, datos, 'image/jpeg'); await q(`insert into media (id, owner_kind, owner_id, url, w, h, uploaded_by, status, bytes, sha256, rev_at, rev_capa, rev_motivo, rev_llave, rev_siguiente) values ($1, 'user', $2::text, $3, 300, 200, $2::uuid, 'review', $4, $5, now(), 'c2', 'no_segura', $6, now() + interval '1 hour')`, [id, A, `/medios/n/${id}.jpg`, datos.length, sha(datos), `privado/rev/${id}.jpg`]); return id; };
+    const fN = await lisa(), fR = await lisa(), fL = await lisa(), eN = await enRev(fN), eR = await enRev(fR), eL = await enRev(fL);
+    ok((await REV(eN)).s === 200 && (await REV(eR)).s === 200 && !!(await AP.avisoDe(A, 'media', eN)).foto, 'una que sigue en revisión, sí la ve');
+    await rechazada(A, fN, 'desnudez'); await rechazada(A, fR);
+    ok((await REV(eN)).t === v0.t && (await REV(eR)).t === v0.t && (await AP.avisoDe(A, 'media', eN)).foto === null && (await AP.avisoDe(A, 'media', eR)).foto === null && (await REV(eL)).s === 200, 'y si su contenido se rechaza en otra subida, las dos dejan de verse igual');
+    await q(`update media set rev_siguiente = null, status = 'removed', removed_reason = 'revision', removed_at = now() where id = any($1::uuid[])`, [[eN, eR, eL]]);
+    // El equipo, con la apelación abierta, sigue viendo la rechazada; nunca la de su persona.
+    const gA = await rechazada(A, await lisa(), 'desnudez'); await AP.apelar(A, 'media', gA, 'Es una prueba con un color liso, nada más.');
+    SESION.yo = { id: SOP }; SESION.staff = staffDe(SOP, 'soporte');
+    ok((await REV(gA)).s === 200 && (await REV(g1)).s === 404 && (await REV(m1)).s === 404, 'el equipo la ve con su apelación abierta, y solo esa');
+    await q(`update users set merged_into = $2 where id = $1`, [A, SOP]); const vS = await REV(gA); await q(`update users set merged_into = null where id = $1`, [A]);
+    ok(vS.s === 404, 'ni el equipo si es de su persona');
+    SESION.yo = null; SESION.staff = staffDe(ADM, 'admin');
+
+    console.log('2b · Mis datos y avisos: las dos iguales');
+    const EX = app('apps/web/lib/datos/exportar.ts');
+    const zip = await D.tx(async (c) => { await declarar(c, 'sistema:exportar'); const out = {}; const Q = await EX.datosDeCuenta(A, c); for (const x of await EX.vistaPrevia(Q, c, 200)) out[x.k] = x.filas; return out; });
+    const fN2 = zip.fotos.find((x) => x.id === g1), fR2 = zip.fotos.find((x) => x.id === m1), igual = (x) => JSON.stringify(Object.entries(x).map(([k, v]) => [k, ['id', 'url', 'w', 'h', 'bytes', 'sha256', 'created_at', 'removed_at', 'rev_at', 'rev_motivo'].includes(k) ? typeof v : v]));
+    ok(fN2 && fR2 && igual(fN2) === igual(fR2) && !('rev_llave' in fR2) && !/menor|retenid|retencion/i.test(JSON.stringify(zip)), 'Mis datos: las mismas columnas y valores, sin la llave ni una marca');
+    const avisoDeFoto = (id) => { const a = AVISOS.find((x) => x[1] === 'foto_rechazada' && x[3]?.ref?.[1] === id); return a && JSON.stringify(a).split(id).join('ID').replace(/"motivo":\{[^}]*\}/, '"motivo":0'); };
+    ok(avisoDeFoto(g1) && avisoDeFoto(g1) === avisoDeFoto(m1) && !/medios\//.test(avisoDeFoto(m1)), 'el aviso: el mismo, sin imagen');
     ok((await delAlmacen(`/n/${m1}.jpg`)).s === 404, 'nada en lo público');
 
     console.log('3 · Nadie más');
@@ -154,8 +183,14 @@ const staffDe = (id, role) => ({ id, role, roleName: role, cities: [], ciudadesR
     ok((await casosDe(sha(f1))).filter((x) => x.status === 'open').length === 1, 'en el mismo caso');
 
     console.log('5 · Apelar');
-    const avN = await AP.avisoDe(A, 'media', g1), avR = await AP.avisoDe(A, 'media', m1), forma = (x) => ({ ...x, id: 0, at: 0, vence: new Date(x.vence) - new Date(x.at), foto: 0, fotoRev: { ...x.fotoRev, motivo: 0 } });
+    const avN = await AP.avisoDe(A, 'media', g1), avR = await AP.avisoDe(A, 'media', m1), forma = (x) => ({ ...x, id: 0, at: 0, vence: new Date(x.vence) - new Date(x.at), donde: { ...x.donde, subida: 0 }, fotoRev: { ...x.fotoRev, motivo: 0 } });
     ok(avR?.puedeApelar === true && JSON.stringify(forma(avN)) === JSON.stringify(forma(avR)), 'su aviso es el de otra rechazada: mismo texto, mismo plazo, se puede apelar');
+    ok(avN.foto === null && avR.foto === null && avR.donde?.lugar.es === 'Subida desde tu cuenta' && avR.donde.de === 1, 'ninguna lleva su foto; las dos dicen dónde y cuándo');
+    const lis = (await AP.misAvisos(A)).items.filter((x) => x.fotoRev?.estado === 'rechazada');
+    ok(lis.length >= 2 && lis.every((x) => x.foto === null && x.donde), 'en la lista, tampoco');
+    const juntas = []; for (let i = 1; i <= 3; i++) { const id = await rechazada(A, await lisa(), i === 2 ? 'menores' : 'desnudez'); await q(`update media set owner_kind = 'review', owner_id = '999999999', sort = $2 where id = $1`, [id, i]); juntas.push(id); }
+    const dj = await Promise.all(juntas.map(async (id) => (await AP.avisoDe(A, 'media', id)).donde));
+    ok(dj.every((d, i) => d.n === i + 1 && d.de === 3 && d.lugar.es === 'Tu reseña'), 'las que iban juntas: «Foto 1, 2 y 3 de 3»');
     const TXT = 'Es una prueba con un color liso, nada más.';
     const ap = await AP.apelar(A, 'media', m1, TXT), apN = await AP.apelar(A, 'media', g1, TXT);
     ok(ap.ok === true && apN.ok === true && /^\S+$/.test(ap.numero), 'su apelación se recibe como la otra');

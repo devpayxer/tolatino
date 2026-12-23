@@ -10,7 +10,7 @@ _Pantallas: Panel › Tu página › **Fotos y portada** (el aviso «Tienes N fo
 - **Una foto en revisión no es de tu negocio todavía.** No sale en tu página, ni en listas, ni en el menú, ni cuenta en tu galería,
   hasta que se publica. Tu portada y tu galería siguen como estaban.
 - **En Fotos y portada** aparece un aviso con **cuántas fotos tuyas no se publicaron** y un enlace a **Mi cuenta › Avisos de moderación**,
-  donde ves cada una (solo tú la ves), su estado, el motivo y **Pedir revisión**. Son las fotos de la persona que mira, no de todo el equipo.
+  donde sale cada una con el día y el lugar donde la subiste, su estado, el motivo y **Pedir revisión** (una que no se publicó sale sin la imagen). Son las fotos de la persona que mira, no de todo el equipo.
 - **Pedir revisión:** cuéntanos qué se ve y por qué está bien (20 a 500 letras). Una persona de To'Latino la mira y te respondemos en 72 h.
   Se pide una vez por foto y hasta 14 días después del aviso.
 - **Si varias personas reportan una foto de tu página**, se oculta mientras se revisa y recibes un aviso con el motivo. Si está bien,
@@ -54,7 +54,7 @@ _Pantallas: Panel › Tu página › **Fotos y portada** (el aviso «Tienes N fo
 - **A photo under review does not belong to your business yet.** It does not show on your page, in lists or in the menu, and does not count
   in your gallery, until it is published. Your cover and gallery stay as they were.
 - **In Photos and cover** a notice shows **how many of your photos were not published** with a link to **My account › Moderation
-  notices**, where you see each one (only you see it), its status, the reason and **Ask for a review**. These are the photos of the person
+  notices**, where each one is listed with the day and place you uploaded it, its status, the reason and **Ask for a review** (one that was not published is listed without the image). These are the photos of the person
   looking, not of the whole team.
 - **Ask for a review:** tell us what it shows and why it is fine (20 to 500 characters). A person at To'Latino looks at it and we answer
   within 72 h. You can ask once per photo and up to 14 days after the notice.

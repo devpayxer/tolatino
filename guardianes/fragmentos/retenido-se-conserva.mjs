@@ -4,6 +4,7 @@
 //   - Su copia aparte tiene un solo prefijo, que borrarObjeto y guardarObjeto rechazan por el nombre, y una sola salida: la levantó un Admin.
 //   - Nada la publica: los caminos de vuelta la miran bajo el candado, y un disparador de media lo respalda. Ni se vacía sin su copia aparte.
 //   - Las rutas de fotos contestan su 404 de siempre; la suya es solo del Admin, con el renglón de auditoría antes de entregar.
+//   - Una foto rechazada no se sirve ni se pinta a quien la subió, en ningún lado: ve cuándo y dónde la subió (lib/foto-propia.ts).
 //   - Quien la subió lee el mismo texto que en cualquier foto rechazada; su apelación se recibe como las demás y espera el caso del Admin.
 //   - Toda subida de una foto pasa por su huella; quien publica o aprueba contesta un rechazo, nunca un error.
 //   - Retener lee los bytes antes de esperar a la purga de la cuenta. La copia y los datos van cifrados con su propia llave y versión.
@@ -71,8 +72,27 @@ export function retenidoSeConserva({ readFileSync, existsSync, falla, sinComent,
   // (4) Lo que lee quien la subió.
   if (!/export const motivoVisible = [^;]*\(m === "menores" \? "reglas" : m\)/.test(sinComent(`${L}/fotos-decision.ts`)) || !/MOTIVO_TEXTO\[motivoVisible\(/.test(fn(`${L}/fotos-decision.ts`, "mensajeSubida"))) no(`${L}/fotos-decision.ts`, "la respuesta de la subida lleva el texto de cualquier foto rechazada");
   if (/MOTIVO_TEXTO\[(?!motivoVisible\()/.test(sinComent(FR))) no(FR, "un texto para quien la subió pasa por motivoVisible");
-  const ap = sinComent(AP), fi = ap.slice(ap.indexOf("const FILAS"), ap.indexOf("const QUE_FOTO"));
-  if (!/puedeApelar: !ap && Date\.now\(\) </.test(ap) || !/vence, *fotoRev|vence,\s/.test(ap) || (fi.match(/retencion_\w+/g) ?? []).length !== 2 || (fi.match(/case when (?:m\.rev_llave is not null and )?not retencion_de_foto\(m\.id\) then/g) ?? []).length !== 2) no(AP, "su aviso y su plazo son los de cualquier foto rechazada: ahí solo falta su foto");
+  const ap = sinComent(AP), fi = ap.slice(ap.indexOf("const FILAS"), ap.indexOf("const QUE_FOTO")).replace(/^\s*--.*$/gm, "");
+  if (!/puedeApelar: !ap && Date\.now\(\) </.test(ap) || !/vence, *fotoRev|vence,\s/.test(ap) || /retencion_\w+/.test(fi)) no(AP, "su aviso y su plazo son los de cualquier foto rechazada");
+  // (4b) Una rechazada no se sirve ni se pinta a quien la subió.
+  const FP = `${L}/foto-propia.ts`, REV = `${W}/app/api/medios/revision/[id]/route.ts`, MOD = `${W}/app/(app)/cuenta/moderacion/Moderacion.tsx`, AV = `${W}/app/AvisoFoto.tsx`, VISOR = "/api/medios/revision/";
+  for (const f of [FP, REV, MOD, AV]) if (!existsSync(f)) return no(f, "falta un archivo de lo que ve quien subió una foto rechazada");
+  if (!sinComent(FP).includes("`(${m}.status = 'review' and not retencion_viva(${m}.id) and not exists (select 1 from photo_reviews pr where pr.sha256 = ${m}.sha256 and pr.decision = 'rechazar'))`")) no(FP, "seVe: quien la subió la ve solo mientras sigue en revisión y su contenido no se rechazó");
+  if (/m\.url\b/.test(fi) || fi.split(VISOR).length !== 2 || !fi.includes(`case when m.rev_llave is not null and \${seVe("m")} then '${VISOR}' || m.id end`)) no(AP, "FILAS: la única foto que lleva un aviso es la que sigue en revisión (seVe)");
+  const rv = sinComent(REV);
+  if (!rv.includes('${seVe("media")} as propia from media') || !/let ok = me\.id === m\.subio;\s*if \(ok && !m\.propia\) return no\(\);\s*if \(!ok\) \{/.test(rv) || (rv.match(/me\.id === m\.subio/g) ?? []).length !== 1) no(REV, "una rechazada contesta a quien la subió el mismo 404 (no), antes de mirar nada más");
+  if (!antes(rv, "if (await esSuPersona(db(), s.id, m.subio)) return no();", "colasVisibles(s)")) no(REV, "el equipo no abre la de su persona");
+  const mo = sinComent(MOD);
+  if ((mo.match(/\ba\.foto\b/g) ?? []).length !== 2 || !/if \(fr && fr\.estado !== "rechazada"\) B\.push\([^\n]*ph: a\.foto\b/.test(mo) || !/a\.fotoRev\?\.estado === "rechazada" \? \{ ic: "image" \} : \{ ph: a\.foto,/.test(mo)) no(MOD, "una rechazada se pinta sin su imagen (el ícono, cuándo y dónde)");
+  if (!/\{a\.id && rev \? <span aria-hidden/.test(sinComent(AV))) no(AV, "la hoja de una rechazada no lleva su imagen");
+  // El visor y la llave de revisión, en lista cerrada: quien los nombre de nuevo se mira aquí (los de admin son del equipo).
+  const NOMBRAN = [REV, AP, AV, `${L}/admin-colas.ts`], LLAVE = [REV, `${W}/app/admin/acciones-colas.ts`, `${W}/app/admin/acciones-confianza.ts`];
+  for (const f of archivos) {
+    if (!/^apps\/web\/(?:app|lib)\/.*\.tsx?$/.test(f) || !/medios\/revision|rev_llave/.test(readFileSync(f, "utf8"))) continue;
+    const t = sinComent(f);
+    if (/medios\/revision/.test(t) && !NOMBRAN.includes(f)) no(f, "la dirección de una foto en revisión sale solo de donde se sabe quién la ve");
+    if (f.startsWith(`${W}/app/`) && /\brev_llave\b/.test(t) && !LLAVE.includes(f)) no(f, "la llave de revisión no se lee desde otra ruta ni pantalla");
+  }
   if (!/fotoRetenida\(a\.tid, c\)/.test(fn(AP, "decidirApelacion"))) no(AP, "la apelación de lo retenido la decide el Admin en su caso");
   if (!/create trigger retencion_su_cola before insert on queue_items/.test(sql) || !/retencion_de_foto\([^\n]*then return null/.test(ultimaFn("retencion_su_cola")) || !/create trigger retencion_al_apelar after insert on appeals/.test(sql) || !/insert into queue_items/.test(ultimaFn("retencion_al_apelar"))) no(M, "la apelación de lo retenido no sale en la cola general: abre el caso del Admin");
   if (!antes(fn(ACC, "decidirRetencion"), "await cerrar(", "await L.seguirApelaciones(")) no(ACC, "al decidir el caso, las apelaciones que quedan siguen su curso");

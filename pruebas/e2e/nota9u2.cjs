@@ -359,7 +359,7 @@ const ADM = '5705550199';
     r = await html(pa, '/cuenta/moderacion');
     ok(r.s === 200 && r.t.includes(tag('DEC')), `Moderación responde con la apelación decidida (${r.s})`);
     const M1 = sql(`select id from media where uploaded_by = '${UA}' and removed_reason = 'revision'`);
-    ok(r.t.includes(`/api/medios/revision/${M1}`), 'Moderación responde con la foto que quitó la revisión (su miniatura privada)');
+    ok(r.t.includes(M1) && r.t.includes('Subida desde tu cuenta') && !r.t.includes(`/api/medios/revision/${M1}`), 'Moderación responde con la foto que quitó la revisión: cuándo y dónde la subió, sin su miniatura');
     ok(!r.t.includes(T['media.rev_nota']), 'Moderación: la nota interna de la revisión de la foto no viaja (ni en la foto ni en la apelación)');
     ok(!r.t.includes(T['appeals.hidden_reason']), 'Moderación: la copia del motivo en la apelación no viaja');
 

@@ -1,6 +1,6 @@
 # Tus fotos: qué pasa al subirlas, «en revisión» y cómo pedir revisión · Your photos: what happens when you upload, «under review» and how to ask for a review
 
-_Pantallas: toda pantalla donde subes una foto que se verá en público (foto de perfil, reseñas, publicaciones de la Comunidad, eventos, novedades, Publica tu negocio y las fotos del panel), **Mi cuenta › Avisos de moderación** (`/cuenta/moderacion`; `?k=media&id=…` abre una foto) y el aviso de la campana. Teléfono, escritorio y las apps. Solo con cuenta. Versión: 23 nov 2026. Audiencia: vecino. Tema: cuenta._
+_Pantallas: toda pantalla donde subes una foto que se verá en público (foto de perfil, reseñas, publicaciones de la Comunidad, eventos, novedades, Publica tu negocio y las fotos del panel), **Mi cuenta › Avisos de moderación** (`/cuenta/moderacion`; `?k=media&id=…` abre una foto) y el aviso de la campana. Teléfono, escritorio y las apps. Solo con cuenta. Versión: 23 dic 2026. Audiencia: vecino. Tema: cuenta._
 
 ## Qué hace
 - **Cada foto que se va a ver en público se revisa sola, antes de verse.** Lo hace To'Latino en unos segundos, sin que nadie tenga que
@@ -20,7 +20,9 @@ _Pantallas: toda pantalla donde subes una foto que se verá en público (foto de
 - **Si una persona dice que está bien, la foto se publica** y te avisamos. Si vuelves a subir esa misma foto, entra directo.
 - **Si varias personas reportan tu foto**, queda **oculta mientras se revisa** (te llega un aviso, con el motivo). Si no rompe las reglas,
   vuelve a verse donde estaba. También puedes pedir que la revise una persona.
-- **Solo tú ves una foto que no se publicó**, con su miniatura en Mi cuenta › Avisos de moderación. Nada se borra.
+- **Una foto que no se publicó no se ve en ninguna parte.** En Mi cuenta › Avisos de moderación no sale la imagen: sale **qué día la
+  subiste, dónde** (tu negocio, una reseña, tu publicación…) y, si iba con otras, **cuál era** («Foto 2 de 5»). Una que sigue **EN
+  REVISIÓN** sí puede salir con su miniatura, y solo la ves tú. Nada se borra.
 
 ## Cómo se usa
 1. Sube la foto como siempre. Si sale la hoja **«Tu foto está en revisión»** o **«No pudimos publicar tu foto»**, léela: dice qué pasó.
@@ -57,6 +59,8 @@ _Pantallas: toda pantalla donde subes una foto que se verá en público (foto de
   difuminan caras ni textos. Las fotos privadas no van a esa segunda opinión.
 - **¿Quién ve la foto de mi cita, solicitud, viaje o «Ayuda con…»?** Tú, el negocio que la recibe y, solo si hay un caso abierto sobre
   esa operación, la persona del equipo que lo atiende. No tiene una dirección pública: si alguien copia el enlace, no la puede ver.
+- **¿Cómo sé cuál foto no se publicó, si no la veo?** Por el día, el lugar donde la subiste y su número entre las que iban juntas. Si
+  pides revisión, la persona del equipo sí ve la foto para decidir.
 - **¿Me aplican una sanción por una foto rechazada?** No. Una foto rechazada solo no se publica.
 - **¿Y si no estoy de acuerdo con la respuesta?** La decisión de la persona del equipo es final; si tu foto es otra, puedes subir otra.
 - **¿Qué hago con mi foto de portada si está en revisión?** Nada: sigue la que ya tenías hasta que la nueva esté lista.
@@ -85,7 +89,9 @@ _Pantallas: toda pantalla donde subes una foto que se verá en público (foto de
 - **If a person says it is fine, the photo is published** and we let you know. If you upload that same photo again, it goes straight in.
 - **If several people report your photo**, it stays **hidden while it is reviewed** (you get a notice with the reason). If it does not
   break the rules, it shows again where it was. You can also ask a person to review it.
-- **Only you see a photo that was not published**, with its thumbnail in My account › Moderation notices. Nothing is deleted.
+- **A photo that was not published does not show anywhere.** My account › Moderation notices does not show the image: it shows **the day
+  you uploaded it, where** (your business, a review, your post…) and, if it went with others, **which one it was** (“Photo 2 of 5”). One
+  that is still **UNDER REVIEW** can show its thumbnail, and only you see it. Nothing is deleted.
 
 ### How to use it
 1. Upload the photo as usual. If the **“Your photo is under review”** or **“We couldn’t publish your photo”** sheet appears, read it: it says what happened.
@@ -122,6 +128,8 @@ _Pantallas: toda pantalla donde subes una foto que se verá en público (foto de
   do not go to that second opinion.
 - **Who sees the photo of my appointment, request, trip or “Help with…”?** You, the business that receives it and, only if there is an
   open case about that operation, the team member handling it. It has no public address: if someone copies the link, they cannot see it.
+- **How do I know which photo was not published if I can't see it?** By the day, the place where you uploaded it and its number among the
+  ones that went together. If you ask for a review, the team member does see the photo to decide.
 - **Am I sanctioned for a rejected photo?** No. A rejected photo is simply not published.
 - **What if I disagree with the answer?** The team member's decision is final; if your photo is different, you can upload another one.
 - **What about my cover photo if the new one is under review?** Nothing: the one you had stays until the new one is ready.
