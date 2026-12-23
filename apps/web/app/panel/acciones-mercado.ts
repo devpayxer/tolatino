@@ -24,7 +24,7 @@ export async function mercPaso(id: string, numero: string, paso: PasoMerc): Prom
 }
 /* A-1 · «Cancelar pedido» de un pedido del mercado YA ACEPTADO que no ha salido, con motivo. Mueve dinero: el dueño, «todo el panel» o quien tiene «Hoy y
    pedidos» Y «Cobros», como en Comida (acciones-pedidos › pedidoCancelar). Con DoorDash vivo no: primero se cancela el viaje. */
-export async function mercCancelar(id: string, numero: string, motivo: string, texto: string): Promise<Res & { devolucion?: DevCuenta }> {
+export async function mercCancelarNegocio(id: string, numero: string, motivo: string, texto: string): Promise<Res & { devolucion?: DevCuenta }> {
   const a = await entrar(id); if (!a) return SIN;
   const dueno = a.kind === "owner" || a.partes.includes("all");
   if (!dueno && !a.partes.includes("pay")) return { ok: false, mensaje: { es: "Cancelar un pedido aceptado devuelve dinero: lo hace el dueño o quien tiene «Cobros».", en: "Cancelling an accepted order refunds money: the owner or someone with “Payouts” does it." } };

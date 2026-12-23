@@ -18531,14 +18531,14 @@ const guardianes = {
     if (!/if \(await esSuPersona\(db\(\), s\.id, o\.uid\)\) return no\(/.test(pq) || !/if \(await esSuNegocio\(db\(\), s\.id, o\.bid\)\) return no\(/.test(pq)) falla(G, PC, 0, "puedeEquipo: nadie del equipo cancela un pedido suyo ni de su negocio");
     if (!/if \(q\.k === "equipo"\) await auditar\(c as PoolClient, \{ actor: q\.id, action: "pedido\.cancelar_equipo"/.test(cuerpoTx)) falla(G, PC, 0, "cancelar: lo del equipo queda en la auditoría, en la misma transacción");
     // La acción de Mercados, con los permisos de la de Comida.
-    const mc = existsSync(MK) ? cuerpoFn(sinComent(MK), "mercCancelar") : "", mE = mc.search(/const a = await entrar\(id\); if \(!a\) return SIN;/), mP = mc.search(/const dueno = a\.kind === "owner" \|\| a\.partes\.includes\("all"\);\n\s+if \(!dueno && !a\.partes\.includes\("pay"\)\) return \{ ok: false/), mL = mc.search(/cancelarAceptadoNegocio\(\{ negocio: a\.negocio\.id, numero: [^\n]+, userId: a\.yo\.id, motivo, texto, puedeDrive: dueno \}\)/);
-    if (mE < 0 || mP < 0 || mL < 0 || !(mE < mP && mP < mL) || !/async function entrar\(id: unknown\) \{ if \(!\(await mismoOrigen\(\)\)\) return null; return typeof id === "string" \? accesoPanel\(id, "ord"\) : null; \}/.test(sinComent(MK))) falla(G, MK, 0, "mercCancelar: «ord» y además el dueño, «todo el panel» o «Cobros» ANTES de cancelar, con el negocio y el actor de la sesión");
+    const mc = existsSync(MK) ? cuerpoFn(sinComent(MK), "mercCancelarNegocio") : "", mE = mc.search(/const a = await entrar\(id\); if \(!a\) return SIN;/), mP = mc.search(/const dueno = a\.kind === "owner" \|\| a\.partes\.includes\("all"\);\n\s+if \(!dueno && !a\.partes\.includes\("pay"\)\) return \{ ok: false/), mL = mc.search(/cancelarAceptadoNegocio\(\{ negocio: a\.negocio\.id, numero: [^\n]+, userId: a\.yo\.id, motivo, texto, puedeDrive: dueno \}\)/);
+    if (mE < 0 || mP < 0 || mL < 0 || !(mE < mP && mP < mL) || !/async function entrar\(id: unknown\) \{ if \(!\(await mismoOrigen\(\)\)\) return null; return typeof id === "string" \? accesoPanel\(id, "ord"\) : null; \}/.test(sinComent(MK))) falla(G, MK, 0, "mercCancelarNegocio: «ord» y además el dueño, «todo el panel» o «Cobros» ANTES de cancelar, con el negocio y el actor de la sesión");
     // (3) Quién escribe la tabla y quién llama.
     for (const f of codigo) {
       if (!/^apps\/web\/.*\.(tsx?|jsx?|mjs)$/.test(f) || f.includes("node_modules") || f.includes("/.next/")) continue;
       const t = sinComent(f);
       if (f !== PC && /insert into order_business_cancellations\b/i.test(t)) falla(G, f, 0, "solo lib/pedido-cancelar.ts escribe order_business_cancellations (la fila es el candado de «una vez»)");
-      if (f !== PC && f !== AP && f !== MK && /\bcancelarAceptadoNegocio\b/.test(t)) falla(G, f, 0, "cancelarAceptadoNegocio solo se llama desde la acción del panel (pedidoCancelar y mercCancelar: permiso y sesión)");
+      if (f !== PC && f !== AP && f !== MK && /\bcancelarAceptadoNegocio\b/.test(t)) falla(G, f, 0, "cancelarAceptadoNegocio solo se llama desde la acción del panel (pedidoCancelar y mercCancelarNegocio: permiso y sesión)");
       if (![PC, AQ, AV].includes(f) && /\bcancelarAceptadoEquipo\b/.test(t)) falla(G, f, 0, "cancelarAceptadoEquipo solo se llama desde las acciones del Super Admin (acciones-pedidos-equipo y «Cancelar en DoorDash y el pedido»)");
     }
     // (4) La base: única y solo inserción; nada después lo quita.

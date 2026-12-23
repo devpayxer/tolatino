@@ -70,7 +70,7 @@ const cero = async (m) => { const t = await tarjeta(m); return t.paga === 0 && t
 const intacto = async (m) => { const e = await est(m), n = (await devs(m)).length; return e.st !== 'cancelled' && n === 0 && (await filaCx(m)) === 0; };
 const msg = (r) => r.mensaje?.es ?? r.mensaje ?? '';
 const viaje = (m) => q1(`select status, id::text from drive_deliveries where operation_id = $1::bigint order by drive_deliveries.id desc limit 1`, [m.op]);
-const neg = (m, motivo = 'agotado', texto = '') => ACC.mercCancelar(m.b, m.num, motivo, texto);
+const neg = (m, motivo = 'agotado', texto = '') => ACC.mercCancelarNegocio(m.b, m.num, motivo, texto);
 
 (async () => {
   const flag0 = await q1(`select enabled, scope, cities from feature_flags where key = 'reparto.drive'`);
@@ -119,7 +119,7 @@ const neg = (m, motivo = 'agotado', texto = '') => ACC.mercCancelar(m.b, m.num, 
     console.log('2 · Los permisos y el motivo');
     { const m = await pedido(M), er = [];
       for (const p of [{ kind: 'member', partes: ['ord'] }, { kind: 'member', partes: ['pay'] }, { kind: 'member', partes: ['cat'] }]) { panel = { yo: { id: DU }, negocio: { id: M, city_id: 'hzl' }, ...p }; er.push(await neg(m)); }
-      dueno(F); er.push(await ACC.mercCancelar(F, m.num, 'cierre', '')); panel = null; er.push(await neg(m));
+      dueno(F); er.push(await ACC.mercCancelarNegocio(F, m.num, 'cierre', '')); panel = null; er.push(await neg(m));
       ok(er.every((r) => !r.ok) && await intacto(m) && (await tarjeta(m)).viva === 1, 'sin «Cobros», sin «Hoy y pedidos», otro negocio o sin sesión: no', er);
       dueno(M); const ma = [await neg(m, ''), await neg(m, 'inventado'), await neg(m, 'otro', 'x'), await neg(m, 'cliente_pidio')];
       ok(ma.every((r) => !r.ok && msg(r)) && await intacto(m), 'sin un motivo de su lista (u «Otro» sin texto): no', ma);
