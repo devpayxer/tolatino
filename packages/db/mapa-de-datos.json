@@ -265,6 +265,7 @@
     "dealer_settings": { "equipo": ["updated_by"] },
     "deposit_rules": { "equipo": ["updated_by"] },
     "mortgage_references": { "equipo": ["created_by"] },
+    "housing_rules": { "equipo": ["created_by"] },
     "home_cost_references": { "equipo": ["created_by"] },
     "esp_etiquetas": { "equipo": ["updated_by"] },
     "discount_codes": { "equipo": ["created_by"] },

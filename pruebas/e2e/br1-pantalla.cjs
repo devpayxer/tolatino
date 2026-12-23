@@ -37,7 +37,7 @@ const limpiar = () => sql(`delete from mortgage_references where source = '${FUE
     }
 
     console.log('2 · Super Admin › Cuota de una casa');
-    for (const [n, vp] of [['pc', { width: 1360, height: 900 }], ['tel', { width: 390, height: 844 }]]) {
+    for (const [n, vp] of [['tel', { width: 390, height: 844 }], ['pc', { width: 1360, height: 900 }]]) {
       const cx = await br.newContext({ viewport: vp, locale: 'es-US' }), p = await cx.newPage(); await entrar(p, '5705550199');
       await p.goto(B + '/admin/catalogo?tab=cuota'); await p.getByText('IMPUESTO Y SEGURO POR ESTADO').first().waitFor();
       ok(/Multifamiliar Sin tasa: sale sin cuota/.test(await texto(p)), `${n}: dice qué préstamo no tiene tasa`);

@@ -2,7 +2,7 @@
 
 _Pantallas: Panel › Lo que vendes › Propiedades (al guardar); cada propiedad (pie «Igualdad de oportunidad en la vivienda»); Super Admin › Catálogo ›
 Vivienda justa, Colas › Vivienda justa y Negocios 360° › Lo que vende. Los textos legales y la lista están por revisar con un abogado (Fair Housing
-Act y Pennsylvania Human Relations Act). Versión: 7 nov 2026. Audiencia: vecino. Tema: explorar._
+Act y Pennsylvania Human Relations Act). Versión: 23 dic 2026. Audiencia: vecino. Tema: explorar._
 
 ## Qué hace
 To'Latino no deja publicar una propiedad que prefiera o excluya a alguien por **quién vive**: raza, color, religión, sexo,
@@ -20,9 +20,17 @@ mascotas: se aceptan siempre.»**
 3. **El Super Admin** ve la lista en Catálogo › Vivienda justa. Solo un **Admin** agrega una frase («es: frase» o «en: frase») o apaga una
    agregada, siempre con motivo; las frases de fábrica no se apagan. Nada se borra.
 
+## Qué textos se revisan
+Todo lo que escribe un negocio de Bienes Raíces: propiedades, servicios, «Quiénes somos», novedades, ofertas, cupones, respuestas a reseñas, la
+presentación de su gente y lo que El Compa dice por el negocio. En Comunidad, también una publicación que **ofrece** un cuarto o una casa;
+quien **busca** cuarto no ofrece nada y no se frena. Además de la frase exacta se reconocen variantes («aquí no aceptamos familias», «women only»).
+
 ## Qué pasa en cada caso
-- **Una frase nueva** frena los anuncios desde el próximo guardado; los ya publicados se revisan cuando el dueño los vuelva a guardar o el
-  equipo los oculte con motivo (Negocios 360° › Ocultar).
+- **Una frase nueva** frena los textos desde el próximo guardado y vuelve a revisar lo ya publicado. Si algo la tiene, va a **Colas › Vivienda
+  justa**.
+- **Un texto dudoso** («perfecto para estudiantes») sí se guarda: una persona del equipo lo lee y decide. «Se queda» lo deja como está; «Quitar» lo
+  saca de tu página, te llega el aviso «Quitamos un texto de tu página» con el motivo y puedes escribirlo de nuevo. Nada se quita solo.
+- **Una publicación de Comunidad dudosa** sigue visible y la revisa el equipo, como cualquier otra; si se oculta, se puede apelar.
 - **Mayúsculas y acentos no importan**: «NO NIÑOS», «no ninos» y «No niños» son la misma frase.
 - **Vivienda para mayores de 62**: solo con la declaración de la excepción de la ley; al guardarla abre un caso en **Colas › Vivienda
   justa**. El equipo la confirma o no (con motivo, desde la cola o desde Negocios 360°); si no se confirma, la propiedad queda oculta con el
@@ -58,9 +66,17 @@ property carries at the bottom **"Equal Housing Opportunity"** and the note **"S
 3. **The Super Admin** sees the list in Catalog › Fair housing. Only an **Admin** adds a phrase ("es: phrase" or "en: phrase") or turns off one
    that was added, always with a reason; the built-in phrases are not turned off. Nothing is deleted.
 
+### Which texts are checked
+Everything a Real Estate business writes: properties, services, "About us," updates, deals, coupons, replies to reviews, its team's intros and
+what El Compa says for the business. In Community, also a post that **offers** a room or a home; someone **looking for** a room is not offering
+anything and is not blocked. Besides the exact phrase, variants are recognized ("we do not accept families," "women only").
+
 ### What happens in each case
-- **A new phrase** stops listings from the next save on; the ones already published are reviewed when the owner saves them again or the team
-  hides them with a reason (Businesses 360° › Hide).
+- **A new phrase** stops texts from the next save on and checks what is already published again. If something has it, it goes to **Queues › Fair
+  housing**.
+- **A doubtful text** ("perfect for students") is saved: a person on the team reads it and decides. "It stays" leaves it as is; "Remove" takes it off
+  your page, you get the notice "We removed a text from your page" with the reason and you can write it again. Nothing is removed automatically.
+- **A doubtful Community post** stays visible and the team reviews it like any other; if it is hidden, you can appeal.
 - **Capitals and accents do not matter**: "NO KIDS," "no kids" and "No Kids" are the same phrase.
 - **Housing for people 62 and older**: only with the declaration of the exception in the law; when you save it, it opens a case in **Queues ›
   Fair housing**. The team confirms it or not (with a reason, from the queue or from Businesses 360°); if it is not confirmed, the property is

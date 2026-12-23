@@ -270,6 +270,8 @@ export async function aboutGuardar(id: string, x: { es: string; en: string; amen
   const t = (s: unknown) => (typeof s === "string" ? s.replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").trim() : "");
   const es = t(x?.es), en = t(x?.en);
   if (es.length > 300 || en.length > 300) return no("Máximo 300 letras.", "300 characters max.");
+  const vj = await (await import("@/lib/vivienda-textos")).frenoVivienda(a.negocio.id, { es: [es], en: [en], donde: "Quiénes somos", actor: a.yo.id }); // Br-2 · Bienes Raíces: vivienda justa
+  if (vj) return no(vj.es, vj.en);
   const pedidas = Array.isArray(x?.amen) ? [...new Set(x.amen.filter((k) => typeof k === "string").map(claveAmenidad))].slice(0, 30) : [];
   const validas = (await db().query<{ key: string }>(
     `select key from amenities where key = any($2::text[]) and (categories = '{}' or $1 = any(categories))`, [a.negocio.category_id, pedidas])).rows.map((r) => r.key);

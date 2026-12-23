@@ -27,10 +27,13 @@ const ID = /^\d{1,18}$/, UUID = /^[0-9a-f-]{36}$/;
 const txt = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").replace(/\s+/g, " ").trim().slice(0, max) : "");
 const ent = (v: unknown, min: number, max: number, def: number) => { const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : def; };
 
-async function hacer(id: string, fn: (c: PoolClient, a: Acceso) => Promise<Res | null>): Promise<Res & { id?: string }> {
+/* `antes`: lo que se mira con el acceso ya comprobado y fuera de la transacción (vivienda justa deja su registro aunque no se guarde nada). */
+async function hacer(id: string, fn: (c: PoolClient, a: Acceso) => Promise<Res | null>, antes?: (a: Acceso) => Promise<{ es: string; en: string } | null>): Promise<Res & { id?: string }> {
   if (!(await mismoOrigen())) return SIN_ACCESO;
   const a = typeof id === "string" ? await accesoPanel(id, "cat") : null;
   if (!a) return SIN_ACCESO;
+  const alto = await antes?.(a);
+  if (alto) return no(alto.es, alto.en);
   const r = await tx(async (c) => {
     const x = await fn(c, a);
     // Doctores y Profesionales: sus filtros salen de los servicios (sin cita, consulta gratis, por video…).
@@ -154,7 +157,7 @@ export async function servicioGuardar(negocio: string, itemId: string, p: Servic
     for (const [k, v] of hacen) if (v !== -1) await c.query(`insert into staff_services (member_id, item_id, price_cents) values ($1, $2, $3)`, [k, id, v == null ? null : ent(Number(v) * 100, 0, 1_000_000, 0)]);
     await auditar(c, a, itemId === "new" ? "servicio.crear" : "servicio.editar", null, { servicio: name, precio: usd(cents2), ...(gratis ? { gratis: true } : {}), dura: `${dur} min` });
     return null;
-  });
+  }, async (a) => (await import("@/lib/vivienda-textos")).frenoVivienda(a.negocio.id, { es: [txt(p?.name, 50), txt(p?.desc, 120), txt(p?.newSec, 40)], en: [txt(p?.en, 50), txt(p?.descEn, 120)], donde: txt(p?.name, 50) || "Servicio", actor: a.yo.id })); // Br-2 · Bienes Raíces: vivienda justa
   return { ...r, id: nuevoId };
 }
 export async function servicioVisible(negocio: string, itemId: string, visible: boolean): Promise<Res> {

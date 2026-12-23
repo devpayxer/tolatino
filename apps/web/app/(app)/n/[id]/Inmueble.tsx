@@ -6,6 +6,7 @@
    propiedad y firmar el contrato.». De cada propiedad se ve solo la zona (ciudad y código postal): la dirección de un cuarto o de «solo
    la zona» llega al confirmar la visita (4ie). «Para mudarte» y la cuota ESTIMADA vienen del servidor. 4ie: «Pedir visita», «Pedir
    precalificación», «Pedir oferta» y «Pedir cita» llevan a la solicitud (/n/{id}/ver); con Free, la fila va directo (sin hoja). */
+import Link from "next/link";
 import { useEffect, useState, type MouseEvent } from "react";
 import type { Bi } from "@/lib/inscripciones-comun";
 import {
@@ -21,11 +22,13 @@ const MES = (es: unknown): string[] => { const E2 = (a: string, b: string) => do
 const fecha = (iso: string, hoy: string, es: boolean) => { if (iso <= hoy) return es ? "Ya" : "Now"; const [, m, d] = iso.split("-").map(Number) as [number, number, number]; return es ? `${d} ${MES(es)[m - 1]!}` : `${MES(es)[m - 1]!} ${d}`; };
 
 /* El pie de vivienda justa: va detrás de TODA propiedad que se pinta (lista, Resumen y hoja). */
-function pie(es: boolean) {
+function pie(es: boolean, negocio: string, item?: string) {
   return (
     <div data-screen-label="Propiedad · vivienda justa" className="flex flex-col gap-1.5 rounded-2xl border border-ink/[.08] px-4 py-3">
       <div className="flex items-center gap-2 font-mono text-[10px] font-bold tracking-[0.1em] text-ink/60"><Icon name="home" size={14} color="rgba(11,14,18,.6)" />{bi(EHO, es).toUpperCase()}</div>
       <div className="text-pretty text-[12.5px] font-semibold leading-[1.5] text-ink/70">{bi(ANIMALES_SERVICIO, es)}</div>
+      {/* Br-2 · Siempre a la vista: qué es, cómo quejarse ante el gobierno y cómo contárnoslo sin que el negocio lo sepa. */}
+      <Link href={`/soporte/discriminacion?negocio=${encodeURIComponent(negocio)}${item ? `&item=${item}` : ""}`} onClick={stop} className="inline-flex min-h-11 items-center gap-1.5 self-start text-[12.5px] font-bold text-action underline underline-offset-2">{dosIdiomas(es, "Creo que me discriminaron", "I think I was discriminated against")}</Link>
     </div>
   );
 }
@@ -102,7 +105,7 @@ export function InmTab({ v, desk }: { v: InmV; desk: boolean }) {
       <Top top={v.top} label="bienes raíces" />
       {v.notes.map(([ic, t]) => <Nota key={t} ic={ic} t={t} />)}
       <Lista secs={v.secs} desk={desk} can abrir={v.abrir} vacio={sinPropiedades(v.ip.kind) ? v.E2("Todavía no publica sus servicios en To’Latino: pregúntalos al lugar.", "No services posted on To’Latino yet: ask the place.") : v.E2("Ahora no tiene propiedades disponibles en To’Latino.", "No properties available on To’Latino right now.")}>
-        {v.hayProps && pie(v.es)}
+        {v.hayProps && pie(v.es, v.ip.negocio.id)}
       </Lista>
     </div>
   );
@@ -167,14 +170,14 @@ export function InmHoja({ v }: { v: InmV }) {
       </Caja>
       <Nota ic="shield" t={bi(NO_PAGUES, es)} />
       <Nota ic="key" t={E2("Ver es gratis y no te compromete. Pides el día y la hora aquí; te confirman.", "Viewing is free and commits you to nothing. Request the day and time here; they confirm.")} />
-      {pie(es)}
+      {pie(es, v.ip.negocio.id, x.id)}
     </Hoja>
   );
 }
 export function InmResumen({ v, desk, onAll }: { v: InmV; desk: boolean; onAll?: () => void }) {
   return <Resumen titulo={v.tabL} primeros={v.primeros} desk={desk} can abrir={v.abrir} onAll={onAll} verTodo={v.E2("Ver todo", "See all")}
     top={v.pro ? <Top top={v.top} label="bienes raíces" /> : undefined}
-    pie={<>{v.hayProps && <div className="mt-3">{pie(v.es)}</div>}{!v.pro && <div className="mt-3 text-pretty text-[12.5px] font-medium leading-[1.5] text-ink/60">{v.E2("Pide la visita o la cita aquí, o llama al lugar.", "Request the visit or booking here, or call the place.")}</div>}</>} />;
+    pie={<>{v.hayProps && <div className="mt-3">{pie(v.es, v.ip.negocio.id)}</div>}{!v.pro && <div className="mt-3 text-pretty text-[12.5px] font-medium leading-[1.5] text-ink/60">{v.E2("Pide la visita o la cita aquí, o llama al lugar.", "Request the visit or booking here, or call the place.")}</div>}</>} />;
 }
 export function InmRiel({ v }: { v: InmV }) {
   return <Riel desde={v.desde} td={v.pro ? v.td : []} linea={v.linea} cta={v.cta} label="bienes raíces" />;
