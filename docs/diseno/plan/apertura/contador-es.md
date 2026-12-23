@@ -152,7 +152,7 @@ La ficha de un carro muestra un total estimado. La venta se hace en el dealer.
 
 **Pregunta:** ¿Pagan impuesto el cargo del dealer y las placas? ¿El carro que se entrega a cambio baja el impuesto?
 
-**Hoy:** El total suma el precio, 6 % sobre el precio, las placas y el cargo del dealer. Esos dos van sin impuesto.
+**Hoy:** El total suma el precio, 6 % sobre el precio, las placas y el cargo del dealer. Esos dos van sin impuesto. El aviso estatal de 2026 dice que el cargo del dealer no paga impuesto.
 
 **Según la respuesta:** Corregimos la fórmula o quitamos el estimado.
 
@@ -174,7 +174,7 @@ En una segunda etapa, To'Latino pagaría a repartidores independientes por entre
 
 **Pregunta:** ¿Qué formulario les toca, con qué montos mínimos de 2026, y entra la propina? ¿Se retiene algo si falta el número fiscal? ¿Es nuestro ingreso solo el cargo, y paga impuesto la entrega? ¿Qué reporta un negocio por el repartidor al que paga él mismo? ¿Y la presentación estatal en Pensilvania?
 
-**Hoy:** Construido y apagado. Stripe pide el número fiscal; sin él no se paga.
+**Hoy:** Construido y apagado. Stripe pide el número fiscal y frena los pagos si no puede comprobarlo al llegar a su plazo o monto; antes podría salir algún pago.
 
 **Según la respuesta:** Activamos los formularios antes de encenderlo.
 

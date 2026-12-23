@@ -364,7 +364,7 @@ Dealers list cars. The app can show a sample payment with down payment, rate and
 
 **Question:** (a) What notices and license do the sample payment, "buy here, pay here", "no credit", ITIN and leases require? (b) Does our warranty text match the Buyers Guide? (c) What is today's cap on the dealer's documentary fee? (d) What license do extended warranties and GAP require? (e) Who is liable in an at-home test drive? (f) Are the license badges correct? (g) Is it correct to let the dealer enter rates from 0 to 30% in the sample payment, and to let the resulting rate in "buy here, pay here" reach 200%?
 
-**Today:** The payment says "estimated, subject to approval". The cap loaded, $477, is unconfirmed. In testing, the sample payment, "buy here, pay here", ITIN and "no credit" are on. The catalog of financing and warranties is a proposal, not loaded.
+**Today:** The payment says "estimated, subject to approval". The cap loaded, $477, is the one the state published for 2025; for 2026 it publishes $490 (electronic) and $409 (non-electronic). It still has to be updated. In testing, the sample payment, "buy here, pay here", ITIN and "no credit" are on. The catalog of financing and warranties is a proposal, not loaded.
 
 **Depending on the answer:** 66 proposed services wait for (a) and 18 for (d). Without an answer, we build a switch and cars are listed with no mention of credit.
 

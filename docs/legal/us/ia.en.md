@@ -84,4 +84,7 @@ changes something is confirmed in the app. If you reply STOP, we stop writing to
 
 Separately, if you write by WhatsApp or SMS to the number of a business that turned on auto-replies, El Compa may answer you on its behalf.
 
+By WhatsApp and SMS, To'Latino's El Compa says it is AI if you ask or if you write HELP. When it answers for a business, it says so in its
+first reply.
+
 [pending: what the laws on AI notices require in the states where To'Latino opens, to be reviewed with the lawyer.]

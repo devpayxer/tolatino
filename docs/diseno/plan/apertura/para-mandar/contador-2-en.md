@@ -68,7 +68,7 @@ A car's page shows an estimated total. The sale takes place at the dealer.
 
 **Question:** Are the dealer's fee and the plates taxable? Does a trade-in lower the tax?
 
-**Today:** The total adds the price, 6% on the price, the plates and the dealer's fee. Those two carry no tax.
+**Today:** The total adds the price, 6% on the price, the plates and the dealer's fee. Those two carry no tax. The state's 2026 notice says the dealer's fee is non-taxable.
 
 **Depending on the answer:** We correct the formula or remove the estimate.
 
@@ -90,7 +90,7 @@ In a second stage, To'Latino would pay independent couriers per delivery and mil
 
 **Question:** Which form applies, with what 2026 thresholds, and is the tip included? Is anything withheld if the tax number is missing? Is only the fee our income, and is delivery taxable? What does a business report for a driver it pays itself? And the Pennsylvania state filing?
 
-**Today:** Built and off. Stripe asks for the tax number; without it there is no payment.
+**Today:** Built and off. Stripe asks for the tax number and stops payouts if it cannot verify it by its deadline or amount; some payment could go out before that.
 
 **Depending on the answer:** We turn on the forms before enabling it.
 

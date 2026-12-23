@@ -83,4 +83,7 @@ confirma en la app. Si respondes STOP, dejamos de escribirte por ese número.
 
 Aparte, si escribes por WhatsApp o SMS al número de un negocio que encendió las respuestas automáticas, El Compa puede contestarte por él.
 
+Por WhatsApp y SMS, El Compa de To'Latino dice que es IA si se lo preguntas o si escribes AYUDA. Cuando contesta por un negocio, lo dice en su
+primera respuesta.
+
 [pendiente: lo que piden las leyes sobre avisos de IA en los estados donde abre To'Latino, a revisar con el abogado.]

@@ -172,7 +172,7 @@ Los dealers publican carros. La app puede mostrar un pago de ejemplo con enganch
 
 **Pregunta:** (a) ¿Qué avisos y qué licencia piden el pago de ejemplo, «compre aquí, pague aquí», «sin crédito», ITIN y lease? (b) ¿Coincide nuestro texto de garantía con la Buyers Guide? (c) ¿Cuál es hoy el tope del cargo del dealer? (d) ¿Qué licencia piden la garantía extendida y el GAP? (e) ¿Quién responde en una prueba de manejo a domicilio? (f) ¿Son correctos los sellos de licencia? (g) ¿Es correcto dejar que el dealer ponga tasas de 0 a 30 % en el pago de ejemplo, y que en «compre aquí, pague aquí» la tasa que resulta pueda llegar a 200 %?
 
-**Hoy:** El pago dice «estimado, sujeto a aprobación». El tope cargado, $477, está sin confirmar. En pruebas están encendidos el pago de ejemplo, «compre aquí, pague aquí», ITIN y «sin crédito». El catálogo de financiamiento y garantías es una propuesta sin cargar.
+**Hoy:** El pago dice «estimado, sujeto a aprobación». El tope cargado, $477, es el que el estado publicó para 2025; para 2026 publica $490 (cargo electrónico) y $409 (no electrónico). Falta actualizarlo. En pruebas están encendidos el pago de ejemplo, «compre aquí, pague aquí», ITIN y «sin crédito». El catálogo de financiamiento y garantías es una propuesta sin cargar.
 
 **Según la respuesta:** 66 servicios propuestos esperan (a) y 18 esperan (d). Sin respuesta, construimos un interruptor y se listan carros sin hablar de crédito.
 
@@ -424,10 +424,11 @@ Puedes mandar una contranotificación con:
 3. Tu nombre, tu dirección y tu teléfono, y que aceptas la jurisdicción del tribunal federal que corresponde a tu dirección.
 4. Tu firma.
 
-Se la pasamos a quien mandó el aviso. [pendiente: los plazos para volver a mostrarlo, a confirmar con el abogado.]
+Se la pasamos a quien mandó el aviso. [pendiente: quién la pasa y los plazos para volver a mostrarlo, a confirmar con el abogado.]
 
 ### Quien lo repite
-A quien publica una y otra vez obras de otros sin permiso le cerramos la cuenta.
+A quien publica una y otra vez obras de otros sin permiso le cerramos la cuenta. [pendiente: cuántas veces y quién lo
+decide, a confirmar con el abogado.]
 
 ## Inteligencia artificial en To'Latino
 
@@ -513,6 +514,9 @@ Solo si encendiste «Hablar con El Compa por WhatsApp y SMS» en Mi cuenta › A
 confirma en la app. Si respondes STOP, dejamos de escribirte por ese número.
 
 Aparte, si escribes por WhatsApp o SMS al número de un negocio que encendió las respuestas automáticas, El Compa puede contestarte por él.
+
+Por WhatsApp y SMS, El Compa de To'Latino dice que es IA si se lo preguntas o si escribes AYUDA. Cuando contesta por un negocio, lo dice en su
+primera respuesta.
 
 [pendiente: lo que piden las leyes sobre avisos de IA en los estados donde abre To'Latino, a revisar con el abogado.]
 
