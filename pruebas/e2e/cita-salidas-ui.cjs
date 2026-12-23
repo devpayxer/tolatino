@@ -87,7 +87,7 @@ const VISTAS = [{ k: 'telefono', viewport: { width: 393, height: 852 }, deviceSc
     await ir(telD, panel(bell, x4)); await boton(telD, /^Pasarla$/).click(); await telD.getByRole('button', { name: /Rita Mora/ }).first().click(); await boton(telD, /^Pasarla a Rita$/).click(); await hay(telD, /la cita es de Rita/, 'pasada');
     ok(op(x4, 'member_id') === rita, 'la tiene Rita'); await ir(tel, `/cita/${x4}`); await hay(tel, /Rita Mora/, 'la persona ve el nombre de quien va'); await foto(tel, 'cliente-pasada-telefono-es');
     // Sin nadie más que pueda: se dice por qué.
-    const x4b = cita(hogar.id, Ana, 'hogar', { d: 4, h: 10 }); await ir(telD, panel(hogar, x4b)); await boton(telD, /^Pasarla$/).click(); await hay(telD, /nadie más|nadie/i, 'sin nadie que pueda, dice por qué'); await foto(telD, 'panel-pasar-nadie-telefono-es', telD.getByText(/nadie/i).last());
+    const x4b = cita(hogar.id, Ana, 'hogar', { d: 4, h: 10 }); await ir(telD, panel(hogar, x4b)); await boton(telD, /^Pasarla$/).click(); await hay(telD, /No hay otra persona en tu equipo/, 'sin nadie que pueda, dice por qué'); await foto(telD, 'panel-pasar-nadie-telefono-es', telD.getByText(/No hay otra persona/).last());
 
     console.log('5 · Cancelar desde el panel');
     const x5 = cita(bell.id, Ana, '', { d: 2, h: 10 }, { svc: it, dep: 2000 }), motivo = 'Se enfermó quien atiende';

@@ -79,7 +79,7 @@ export async function misPuertas(userId: string): Promise<{ puertas: PuertaAsign
               to_char(d.doors_at at time zone ci.timezone, 'HH24:MI') as puertas, puerta_puede(d.id, $1, x.staff) as abrible,
               d.local_date = (now() at time zone ci.timezone)::date as hoy, x.staff::text as staff, x.miembro
          from mias x join events e on e.id = x.eid join event_dates d on d.event_id = e.id join businesses b on b.id = e.business_id join cities ci on ci.id = d.city_id
-        where b.status = 'active' and d.status in ('scheduled', 'done') and d.ends_at + make_interval(hours => cfg_int('puerta_ventana_h')) > now() and d.starts_at < now() + interval '7 days'
+        where puerta_sigue(d.id) and d.status in ('scheduled', 'done') and d.ends_at + make_interval(hours => cfg_int('puerta_ventana_h')) > now() and d.starts_at < now() + interval '7 days'
         order by d.id, x.miembro, d.starts_at limit 40`, [userId]),
     db().query<SesionAbierta>(
       `select s.id::text as sesion, e.title as titulo, s.door_name as puerta, b.name as negocio from door_sessions s join events e on e.id = s.event_id join businesses b on b.id = s.business_id

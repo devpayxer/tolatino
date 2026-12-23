@@ -1,5 +1,7 @@
 import "server-only";
+import { VE_LA_CASA } from "./lugar-pedido";
 import { CONTROL_OK, CON_PRECIO_CATALOGO } from "./visible-publico";
+import { sinParte, textoParteFuera } from "./partes-vivas";
 import { atiendeEnDestino, SIN_PERMISO_AHI } from "./estado-cliente";
 import type { PoolClient } from "pg";
 import { contexto } from "./citas";
@@ -233,6 +235,7 @@ export async function reservarViaje(userId: string, negocio: string, f: ViajeIn,
   } catch (err) {
     await c.query("rollback").catch(() => undefined);
     if (retenido) await soltarSuelta(retenido.pi, retenido);
+    const fuera = textoParteFuera(err, "cliente"); if (fuera) return { ok: false, msg: fuera }; // Decisión DE · lo retenido ya se soltó
     throw err;
   } finally {
     c.release();
@@ -338,7 +341,7 @@ export async function responderViaje(negocio: string, numero: string, paso: "con
     // 25 nov (regla 13) · «No me sirve» solo suelta la retención: el aviso lo dice si hay algo retenido ({dinero}, 0224).
     despues = async () => { await avisarCliente(numero, "viaje_alt", { alt: { es: `${diaL(prop.ymd)} a las ${horaL(prop.m)}`, en: `${diaBi(prop.ymd).en} at ${horaL(prop.m)}` }, dinero: pideSoltarSi("sirve", { st: o.pay, monto: o.amount ?? o.tot }, money) }); };
     return ok1;
-  });
+  }).catch(sinParte("negocio")); // Decisión DE
   if (r.ok && despues) await (despues as () => Promise<void>)();
   return r.ok && soltada ? { ok: true, soltada } : r;
 }
@@ -430,7 +433,7 @@ export async function viajeCliente(userId: string, numero: string, que: "cancela
     await ev(c, o.id, "alt_accepted", "user", userId);
     despues = async () => { await cobrarOperacion(o.id); await avisarNeg(numero, "biz_viaje_alt_ok"); };
     return ok1;
-  });
+  }).catch(sinParte("cliente")); // Decisión DE
   if (r.ok && despues) await (despues as () => Promise<void>)();
   return r.ok && soltada ? { ok: true, soltada } : r;
 }
@@ -623,7 +626,7 @@ export async function viajeVista(userId: string, numero: string): Promise<ViajeV
   const o = await leerViajeComo({ usuario: userId }, "o.user_id = $1 and o.number = $2", [userId, numero]);
   if (!o) return null;
   const [B, P, E, R] = await Promise.all([
-    qAcceso<{ phone: string | null; address: string | null; alConfirmar: boolean; marca: string | null; l4: string | null }>({ usuario: userId }, `select b.phone, case when b.works_from_home and o.status not in ('confirmed', 'done') then null else b.address end as address, (b.works_from_home and b.address is not null and o.status not in ('confirmed', 'done')) as "alConfirmar", p.card_brand as marca, p.card_last4 as l4 from businesses b join operations o on o.id = $2::bigint left join payments p on p.operation_id = o.id and p.kind = 'full' where b.id = $1`, [o.biz, o.id]),
+    qAcceso<{ phone: string | null; address: string | null; alConfirmar: boolean; marca: string | null; l4: string | null }>({ usuario: userId }, `select b.phone, case when b.works_from_home and not ${VE_LA_CASA("o")} then null else b.address end as address, (b.works_from_home and b.address is not null and o.status not in ('confirmed', 'done')) as "alConfirmar", p.card_brand as marca, p.card_last4 as l4 from businesses b join operations o on o.id = $2::bigint left join payments p on p.operation_id = o.id and p.kind = 'full' where b.id = $1`, [o.biz, o.id]),
     db().query<{ ymd: string; m: number }>(`select proposed->>'ymd' as ymd, (proposed->>'m')::int as m from change_proposals where operation_id = $1::bigint and side = 'business' and status = 'open' order by id desc limit 1`, [o.id]),
     db().query<{ at: number; kind: string; note: Bi | null }>(`select (extract(epoch from at) * 1000)::float8 as at, kind, note from operation_events where operation_id = $1::bigint order by id`, [o.id]),
     o.det.run ? db().query<{ m: number | null }>(`select case when late_until is null then null else (extract(hour from late_until at time zone $2) * 60 + extract(minute from late_until at time zone $2))::int end as m from trip_runs where id = $1::bigint`, [String(o.det.run), o.tz]) : Promise.resolve({ rows: [] as { m: number | null }[] }),
