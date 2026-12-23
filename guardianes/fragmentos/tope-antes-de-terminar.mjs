@@ -21,7 +21,7 @@ export function topeAntesDeTerminar({ existsSync, readFileSync, falla, sinComent
   // (3)
   const listo = d.slice(d.indexOf("const LISTO"), d.indexOf("async function reglasDe("));
   if (!si(listo, "o.status = 'confirmed'", "r.status = 'pending'", "d.status in ('needs_response', 'under_review')", "${DEBE} > 0")) falla(G, D, 0, "se devuelve con la cita cerrada, otra devolución en camino o una disputa abierta");
-  if (!si(d, "least(coalesce(o.cap_excess_cents, 0) - ${SALIO}, ${COBRADO} - ${PERDIDO})")) falla(G, D, 0, "lo que falta no descuenta lo que ya salió o lo que devolvió el banco");
+  if (!(/least\( coalesce\(o\.cap_excess_cents, 0\) - coalesce\(\(select sum\(r\.amount_cents\)[^;]*? 'dtp-'[^;]*?sum\(p\.amount_cents - p\.refunded_cents\)[^;]*?- coalesce\(\(select sum\(d\.amount_cents\)[^;]*?'lost', 'accepted'/).test(d)) falla(G, D, 0, "lo que falta no descuenta lo que ya salió o lo que devolvió el banco");
   if (!si(d, 'kinds: ["deposit"], por: "policy"') || (d.match(/\$\{LISTO\}/g) ?? []).length !== 2) falla(G, D, 0, "el exceso sale solo del depósito y solo cuando está listo");
   // (4)
   if (!si(d, "idem: `dtp-${opId}-${o.n}`", "r.idem_key like 'dtp-' || o.id::text || '-%') as n")) falla(G, D, 0, "la llave no sale de las devoluciones que ya hay en el libro");

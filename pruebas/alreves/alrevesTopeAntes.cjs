@@ -14,7 +14,7 @@ const casos = [
   [G, D, 'coalesce(cap_excess_cents, 0) + $2::int', '$2::int'], // la segunda borra la primera
   [G, D, "and o.status = 'confirmed' and", 'and'], // devuelve con la cita cerrada
   [G, D, "d.status in ('needs_response', 'under_review')", 'false'], // no espera la disputa
-  [G, D, '${COBRADO} - ${PERDIDO}', '${COBRADO}'], // sale otra vez lo que devolvió el banco
+  [G, D, "- coalesce((select sum(d.amount_cents) from disputes d", "- 0 * coalesce((select sum(d.amount_cents) from disputes d"], // sale otra vez lo que devolvió el banco
   [G, D, 'kinds: ["deposit"]', 'kinds: ["deposit", "estimate"]'],
   [G, D, '`dtp-${opId}-${o.n}`', '`dtp-${opId}-${n}`'], // dos a la vez salen las dos
   [G, 'apps/web/lib/barrido.ts', '["depositoTope", async', '["depositoTopeNo", async'],

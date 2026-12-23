@@ -29,7 +29,7 @@ let hechas = 0; const ok = (c, m) => { if (!c) throw new Error('ASSERT ' + m); h
     const cita = async ({ dep = 0, rubro = 'hogar', estados = { neg: 'PA', casa: 'PA' }, ret = 0, st = 'confirmed' } = {}) => {
       const op = (await v1(`insert into operations (number, kind, city_id, business_id, user_id, member_id, status, status_detail, scheduled_at, duration_min, details, subtotal_cents, total_cents, deposit_cents, pay_mode, confirmed_at, answered_at, client_key, is_test)
         values ($1, 'appointment', $2, $3, $4, $5::uuid, $6, 'work', now(), 60, $7::jsonb, 0, 0, $8::int, 'app', now(), now(), gen_random_uuid(), true) returning id::text`,
-      [`C-98${++k}${Date.now() % 100000}`, biz.city_id, biz.id, cli, biz.member, st, JSON.stringify({ rubro, svc: { es: 'Techo', en: 'Roof' }, casa: { id: '00000000-0000-4000-8000-000000000000' }, ...(estados ? { topeEstados: estados } : {}) }), dep])).id;
+      [`C-98${++k}${Date.now() % 100000}`, biz.city_id, biz.id, cli, biz.member, st, JSON.stringify({ rubro, svc: { es: 'Techo', en: 'Roof' }, casa: { id: '00000000-0000-4000-8000-000000000000' }, ...(estados ? { estados } : {}) }), dep])).id;
       if (dep) await pago(op, 'deposit', dep, 'captured'); if (ret) await pago(op, 'estimate', ret, 'held');
       return op;
     };
@@ -54,6 +54,11 @@ let hechas = 0; const ok = (c, m) => { if (!c) throw new Error('ASSERT ' + m); h
     await T.devolverExceso(op); await T.barrerTopes(); ok((await vuelto(op)) === 20000, 'otra vez y el barrido: siguen siendo $200');
     op = await cita({ ret: 90000 }); t = await aprobar(op, 110000);
     ok(t.soltar && t.retener === 36666, 'cruza $1,000 con $900 retenidos: se suelta y se retienen $366.66');
+    op = await cita({ ret: 90000 }); const vieja = (await v1(`select id::text from payments where operation_id = $1::bigint and kind = 'estimate'`, [op])).id, nueva = await pago(op, 'extra', 36666, 'held');
+    await q(`insert into hold_renewals (payment_id, kind, operation_id, business_id, city_id, amount_cents, idem_key, old_held_at) values ($1::bigint, 'estimado', $2::bigint, $3, $4, 36666, $5, now())`, [vieja, op, biz.id, biz.city_id, `dt-cambio-${op}`]);
+    await q(`update hold_renewals set status = 'done', sent_at = now(), stripe_pi = 'pi_sim_dt_nueva', new_payment_id = $2::bigint where payment_id = $1::bigint`, [vieja, nueva]);
+    t = await T.topeAlAprobar(enFila, op, 110000);
+    ok(!t.soltar && t.retener === 0, 'la vieja con su cambio hecho ya no cuenta, aunque Stripe no la haya soltado');
     op = await cita({}); await pago(op, 'deposit', 60000, 'held'); t = await T.topeAlAprobar(enFila, op, 120000);
     ok(t.retener === 0 && t.sobra === 20000, 'un depósito retenido sin cobrar también cuenta');
 
