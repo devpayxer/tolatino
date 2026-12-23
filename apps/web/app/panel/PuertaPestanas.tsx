@@ -74,10 +74,10 @@ export function reglasAforoFilas(c: Ctx, e: EvtPanel, P: PuertaPanelX): Fila[] {
   return [
     { key: "a9", icon: "bell", t: E2(`Avisarme al ${pct} % del aforo`, `Alert me at ${pct}% of capacity`),
       s: aviso ? E2("Push a ti y aviso ámbar en cada puerta.", "Push to you and an amber notice at each door.") : E2("Apagado: sin push ni aviso ámbar; al 100 % la puerta sigue diciendo que se llenó.", "Off: no push and no amber notice; at 100% the door still says it is full."), compact: true, tgOn: aviso,
-      onTg: () => void c.run(() => evtPuertaAvisoFreno(c.d.id, e.id, { aviso: !aviso }), E2("Regla guardada.", "Rule saved.")) },
+      onTg: () => void c.run(() => evtPuertaAvisoFreno(c.d.id, e.id, { aviso: !aviso, avisoPct: pct, freno: G.freno }), E2("Regla guardada.", "Rule saved.")) },
     { key: "a1", icon: "users", t: E2("Detener la entrada al 100 %", "Stop entry at 100%"),
       s: G.freno ? E2("La puerta deja de marcar hasta que salga alguien.", "The door stops marking until someone leaves.") : E2("Apagado: la puerta deja pasar aunque se llene el aforo.", "Off: the door lets people in even when capacity is full."), compact: true, tgOn: G.freno,
-      onTg: () => void c.run(() => evtPuertaAvisoFreno(c.d.id, e.id, { freno: !G.freno }), E2("Regla guardada.", "Rule saved.")) },
+      onTg: () => void c.run(() => evtPuertaAvisoFreno(c.d.id, e.id, { aviso: G.aviso, avisoPct: G.avisoPct, freno: !G.freno }), E2("Regla guardada.", "Rule saved.")) },
   ];
 }
 export function entregasBloques(c: Ctx, e: EvtPanel, P: PuertaPanelX): Bloque[] {

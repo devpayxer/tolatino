@@ -8,9 +8,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ComponentType } from "react";
 import type { DirGuardada, EntradaLugar } from "@/lib/lugar-auto";
 import { subirFoto } from "@/lib/subir-foto";
-import type { ParaLlamar } from "@/lib/solicitudes";
-import { alcanceEmergencia, llamarDirecto, pedirEmergencia, type AlcanceEm } from "./acciones";
-import { BarraLlamar, LlamaDirecto } from "./LlamaDirecto";
+import { alcanceEmergencia, pedirEmergencia, type AlcanceEm } from "./acciones";
 import { LugarCarro } from "../../_dir/LugarCarro";
 import { uuid } from "@/lib/uuid";
 import { dosIdiomas } from "@/lib/dos-idiomas";
@@ -52,15 +50,8 @@ export function EmergenciaAuto({ tipos, es, yo, desde, ek0, linea911, telefono, 
   }, [llave, yo, es]);
 
   const o = alcance?.find((x) => x.ek === ek) ?? null, nadie = !!o && !o.n;
-  // Ningún Pro llega para lo que eligió: a quién llamar (se pregunta al servidor con el mismo lugar). `tope`: la lista que vino con el «no» al pedir.
-  const [llamar, setLlamar] = useState<ParaLlamar[]>([]), [tope, setTope] = useState<ParaLlamar[]>([]);
-  useEffect(() => {
-    let vivo = true; setLlamar([]); setTope([]);
-    if (nadie && ek) void llamarDirecto(ek, lugarRef.current).then((L) => { if (vivo) setLlamar(L); }).catch(() => undefined);
-    return () => { vivo = false; };
-  }, [nadie, ek, llave]);
   const miss = [!lugar ? E2("Dinos dónde está tu carro", "Tell us where your car is") : null, !ek ? E2("Elige qué pasa", "Pick what is going on") : null,
-    lugar && ek && errLugar ? errLugar : null, lugar && ek && !errLugar && buscando ? E2("Buscando quién llega…", "Finding who can reach you…") : null, lugar && ek && nadie ? E2("Ningún negocio Pro 24/7 llega ahora a donde estás.", "No Pro 24/7 business can reach you right now.") : null].filter(Boolean) as string[];
+    lugar && ek && errLugar ? errLugar : null, lugar && ek && !errLugar && buscando ? E2("Buscando quién llega…", "Finding who can reach you…") : null, lugar && ek && nadie ? E2("Ningún negocio 24/7 llega ahora a donde estás.", "No 24/7 business can reach you right now.") : null].filter(Boolean) as string[];
   const rango = o?.n ? (o.lo === o.hi ? dinero(o.lo) : `${dinero(o.lo)}–${dinero(o.hi)}`) : "";
   const subir = async (file: File | undefined) => {
     if (!file || fotos.length >= 3) return;
@@ -71,15 +62,15 @@ export function EmergenciaAuto({ tipos, es, yo, desde, ek0, linea911, telefono, 
   const enviar = async () => {
     if (!yo) return entrar();
     if (miss.length || ocupado || !ek || !lugar) return;
-    setOcupado(true); setError(null); setTope([]);
-    const r = await pedirEmergencia({ ek, nota, fotos: fotos.map((f) => f.id), clave: clave.current, lugar, veh, dest: ek === "u:grua" ? dest : null }).catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." }, llamar: [] }));
+    setOcupado(true); setError(null);
+    const r = await pedirEmergencia({ ek, nota, fotos: fotos.map((f) => f.id), clave: clave.current, lugar, veh, dest: ek === "u:grua" ? dest : null, cuando: "now" }).catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
     setOcupado(false);
-    if (r.ok) router.push(`/pre/${r.numero}`); else { setError(es ? r.msg.es : r.msg.en); setTope(r.llamar ?? []); }
+    if (r.ok) router.push(`/pre/${r.numero}`); else setError(es ? r.msg.es : r.msg.en);
   };
-  const como = [E2("Se manda a los negocios Pro 24/7 que llegan a donde está tu carro.", "It goes to the Pro 24/7 businesses that can reach your car."),
+  const como = [E2(`Se lo mandamos a ${o?.n ? `${o.n} negocios` : "los negocios"} 24/7 que llegan a donde está tu carro.`, `We send it to ${o?.n ? `${o.n} businesses` : "the businesses"} on 24/7 call that can reach your car.`),
     E2("El primero que acepta, va. Ves su nombre, su precio de salida y cuándo llega.", "The first to accept comes. You see their name, call-out price and arrival time."),
     E2("Hoy no se cobra nada. Le pagas al negocio al terminar, al precio de salida que ves antes de pedir.", "Nothing is charged now. You pay the business when the job is done, at the call-out price you see before requesting.")];
-  const barra = nadie && !errLugar && !buscando && llamar.length && !tope.length ? <BarraLlamar es={es} t={E2("Ningún negocio Pro 24/7 llega ahora a donde estás.", "No Pro 24/7 business can reach you right now.")} /> : (
+  const barra = (
     <div className="flex flex-col gap-2">
       {miss.length > 0 && <div data-pieza="falta" className="text-[12px] font-semibold leading-[1.45] text-ink/60"><span className="font-mono text-[9.5px] font-bold tracking-[0.12em] text-ink/60">{E2("TE FALTA · ", "STILL NEEDED · ")}</span>{miss.join(" · ")}</div>}
       <div className="flex items-center justify-between gap-2"><span className="font-mono text-[9.5px] font-bold tracking-[0.12em] text-open-text">{E2("HOY NO SE COBRA NADA", "NOTHING IS CHARGED NOW")}</span></div>
@@ -91,7 +82,7 @@ export function EmergenciaAuto({ tipos, es, yo, desde, ek0, linea911, telefono, 
       <div className="sticky top-[57px] z-20 flex items-center gap-3 border-b border-ink/[.07] bg-white px-4 py-3 lg:top-0">
         <button type="button" aria-label={E2("Volver", "Back")} onClick={() => router.push(desde ? `/n/${desde}?tab=svc` : "/")} className="grid h-[38px] w-[38px] flex-none place-items-center rounded-[13px] bg-ink/5"><Icon name="chevronLeft" size={16} strokeWidth={2.4} /></button>
         <div className="min-w-0 flex-1"><h1 className="m-0 font-display text-[17px] font-extrabold leading-none tracking-[-0.03em]">{E2("Auxilio en carretera", "Roadside help")}</h1>
-          <div className="mt-[5px] truncate font-mono text-[9.5px] font-semibold tracking-[0.06em] text-ink/60">{E2("SE MANDA A LOS PRO 24/7 QUE LLEGAN A DONDE ESTÁS", "SENT TO THE PRO 24/7 BUSINESSES THAT CAN REACH YOU")}</div></div>
+          <div className="mt-[5px] truncate font-mono text-[9.5px] font-semibold tracking-[0.06em] text-ink/60">{E2("SE MANDA A LOS 24/7 QUE LLEGAN A DONDE ESTÁS", "SENT TO THE 24/7 PROS WHO CAN REACH YOU")}</div></div>
       </div>
       <div className="mx-auto flex max-w-[620px] flex-col gap-3 px-4 pt-4">
         <div role="note" data-screen-label="Emergencia · 911" className="flex items-start gap-2.5 rounded-[14px] bg-danger/[.09] px-3.5 py-3"><span className="grid flex-none pt-px"><Icon name="warning" size={16} color="var(--tl-danger)" /></span><span className="text-pretty text-[13px] font-extrabold leading-[1.4] text-danger">{es ? linea911.es : linea911.en}</span></div>
@@ -104,23 +95,22 @@ export function EmergenciaAuto({ tipos, es, yo, desde, ek0, linea911, telefono, 
           {lugar && ek && (
             <div data-pieza="alcance" role="status" className="rounded-[14px] bg-paper px-3.5 py-3 text-[13px] font-bold leading-[1.4]">
               {errLugar ? <span data-pieza="error-alcance" className="text-danger">{errLugar}</span> : buscando || !o ? <span className="text-ink/60">{E2("Buscando quién llega…", "Finding who can reach you…")}</span>
-                : o.n ? <><span className="block">{E2(o.n === 1 ? "Puede ir 1 negocio Pro 24/7" : `Pueden ir ${o.n} negocios Pro 24/7`, `${o.n} Pro 24/7 ${o.n === 1 ? "business" : "businesses"} can come`)}</span>
+                : o.n ? <><span className="block">{E2(`Pueden ir ${o.n} ${o.n === 1 ? "negocio" : "negocios"} 24/7`, `${o.n} 24/7 ${o.n === 1 ? "business" : "businesses"} can come`)}</span>
                   <span className="mt-0.5 block font-mono text-[10.5px] font-semibold tracking-[0.04em] text-ink/60">{`${E2("SALIDA ", "CALL-OUT ")}${rango}`}</span></>
-                : <span data-pieza="sin-alcance" className="text-danger">{E2("Ningún negocio Pro 24/7 llega ahora a donde estás.", "No Pro 24/7 business can reach you right now.")}</span>}
-              {!errLugar && o && !o.n && !llamar.length && telefono && <a href={`tel:${telefono}`} className="mt-1.5 block text-[12.5px] font-bold text-action">{E2("Llamar al negocio", "Call the business")}</a>}
+                : <span data-pieza="sin-alcance" className="text-danger">{E2("Ningún negocio 24/7 llega ahora a donde estás.", "No 24/7 business can reach you right now.")}</span>}
+              {!errLugar && o && !o.n && telefono && <a href={`tel:${telefono}`} className="mt-1.5 block text-[12.5px] font-bold text-action">{E2("Llamar al negocio", "Call the business")}</a>}
             </div>)}
           {vehiculos.length > 0 && <div><div className={K}>{E2("TU VEHÍCULO", "YOUR VEHICLE")}</div>
             <div className="mt-2 flex flex-wrap gap-2">{vehiculos.map((x) => <Chip key={x.id} variant={veh === x.id ? "selected" : "filter"} onClick={() => setVeh(x.id)}>{x.t}</Chip>)}</div></div>}
           {ek === "u:grua" && <div><div className={K}>{E2("¿A DÓNDE LO LLEVAMOS? · OPCIONAL", "WHERE DO WE TAKE IT? · OPTIONAL")}</div>
             <input aria-label={E2("A dónde lo llevamos", "Where we take it")} value={dest} onChange={(e) => setDest(e.target.value.slice(0, 120))} placeholder={E2("Ej.: Taller Hermanos Peña, calle 9", "E.g. Peña Brothers Auto, 9th St")}
               className="mt-2 box-border h-11 w-full rounded-[13px] border border-ink/[.12] px-[13px] text-[13px] font-medium outline-none" /></div>}
-          {!nadie && <div>
+          <div>
             <div className="flex justify-between gap-2.5"><span className={K}>{E2("CUÉNTALES · OPCIONAL", "TELL THEM · OPTIONAL")}</span><span className="font-mono text-[9.5px] font-semibold text-ink/60">{nota.length} / 300</span></div>
             <textarea value={nota} onChange={(e) => setNota(e.target.value.slice(0, 300))} rows={2} aria-label={E2("Qué pasa", "What is going on")} placeholder={E2("Ej.: no prende, se quedó en la esquina con las intermitentes puestas…", "E.g. it will not start, it stopped at the corner with the hazards on…")}
               className="mt-2 box-border w-full resize-none rounded-[13px] border border-ink/[.12] px-[13px] py-[11px] text-[13px] font-medium leading-[1.5] outline-none" />
-          </div>}
+          </div>
         </div>
-        {nadie && !errLugar && !buscando && !tope.length && <LlamaDirecto L={llamar} es={es} />}
         <div className={`flex flex-col gap-3 p-4 ${caja}`}>
           <div className="flex items-baseline justify-between gap-2.5"><span className="font-display text-[17px] font-extrabold tracking-[-0.03em]">{E2("Fotos · opcional", "Photos · optional")}</span><span className="font-mono text-[9.5px] font-semibold text-ink/60">{fotos.length} / 3</span></div>
           <div className="text-[12px] font-medium leading-[1.5] text-ink/60">{E2("Si puedes, una foto ayuda a que traigan lo que hace falta.", "If you can, a photo helps them bring what is needed.")}</div>
@@ -135,7 +125,6 @@ export function EmergenciaAuto({ tipos, es, yo, desde, ek0, linea911, telefono, 
           <div className="mt-3 flex flex-col gap-2.5">{como.map((t, i) => <div key={i} className="flex items-start gap-2.5"><span className="grid h-[22px] w-[22px] flex-none place-items-center rounded-full bg-ink font-mono text-[10px] font-bold text-white">{i + 1}</span><span className="text-pretty text-[12.5px] font-medium leading-[1.5] text-ink/70">{t}</span></div>)}</div>
         </div>
         {error && <div role="alert" data-pieza="error-envio" className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}
-        <LlamaDirecto L={tope} es={es} />
         <div className="hidden lg:block">{barra}</div>
       </div>
       <div data-screen-label="Emergencia · barra" className="fixed inset-x-0 bottom-0 z-30 border-t border-ink/[.08] bg-paper/[.96] px-4 pb-5 pt-3 backdrop-blur-[14px] lg:hidden">{barra}</div>

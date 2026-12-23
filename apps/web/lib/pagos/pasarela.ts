@@ -577,9 +577,8 @@ export const pasarela = {
   /* Devolver (total o parcial) lo cobrado. La transferencia al negocio se revierte en proporción y la comisión también. */
   /* 6d · `plataforma`: un cobro que quedó en To'Latino (boletos, transfer_group): no hay transferencia ni comisión de destino que revertir.
      El simulador devuelve una sola vez por llave (sim_refunds), como Stripe con la misma Idempotency-Key: reintentar no devuelve dos veces. */
-  /* A-1 · sinComision: en ese cobro ya no queda comisión que devolver (devolverComision la devolvió entera, o se cobró con $0): no se pide. */
   /* 9t6 · meta: lo que se manda con la devolución (la de lo que sobró lleva su dato buscable, tl_intencion, para la consulta de buscarDevolucion). */
-  async devolver(pi: string, centavos: number, idem: string, o: { plataforma?: boolean; sinComision?: boolean; meta?: Record<string, string> } = {}): Promise<{ ok: boolean; id?: string; codigo?: string }> {
+  async devolver(pi: string, centavos: number, idem: string, o: { plataforma?: boolean; meta?: Record<string, string> } = {}): Promise<{ ok: boolean; id?: string; codigo?: string }> {
     if (modoDe(pi) === "apagado") return { ok: false, codigo: sinLado(pi) };
     if (pi.startsWith("pi_sim_")) {
       const id = `re_sim_${idem}`.slice(0, 200);
@@ -601,27 +600,8 @@ export const pasarela = {
     }
     try {
       const m = o.meta ? { metadata: o.meta } : {};
-      const r = await stripe<{ id: string }>("POST", "/v1/refunds", o.plataforma ? { payment_intent: pi, amount: centavos, ...m } : { payment_intent: pi, amount: centavos, reverse_transfer: true, ...(o.sinComision ? {} : { refund_application_fee: true }), ...m }, { idem: `dev-${idem}` });
+      const r = await stripe<{ id: string }>("POST", "/v1/refunds", o.plataforma ? { payment_intent: pi, amount: centavos, ...m } : { payment_intent: pi, amount: centavos, reverse_transfer: true, refund_application_fee: true, ...m }, { idem: `dev-${idem}` });
       return { ok: true, id: r.id };
-    } catch (e) { return { ok: false, codigo: e instanceof ErrorStripe ? e.codigo ?? e.tipo : "error" }; }
-  },
-
-  /* A-1 · Devolverle al negocio lo que quede de la comisión de un cobro, sin tocar al cliente (nadie abrió: se queda solo el viaje, sin comisión). Repetirlo no
-     devuelve dos veces: se lee lo que falta y la llave lleva ese monto. */
-  async devolverComision(pi: string): Promise<{ ok: boolean; codigo?: string }> {
-    if (modoDe(pi) === "apagado") return { ok: false, codigo: sinLado(pi) };
-    if (pi.startsWith("pi_sim_")) {
-      const u = await db().query(`update sim_intents set fee_cents = 0 where id = $1 and status = 'succeeded'`, [pi]);
-      return u.rowCount ? { ok: true } : { ok: false, codigo: "no_existe" };
-    }
-    try {
-      const x = await stripe<{ latest_charge?: { application_fee?: string | { id: string } | null } | string | null }>("GET", `/v1/payment_intents/${encodeURIComponent(pi)}`, { expand: ["latest_charge"] });
-      const af = x.latest_charge && typeof x.latest_charge === "object" ? x.latest_charge.application_fee : null, id = typeof af === "string" ? af : af?.id ?? null;
-      if (!id) return { ok: true };
-      const f = await stripe<{ amount: number; amount_refunded: number }>("GET", `/v1/application_fees/${encodeURIComponent(id)}`, {});
-      const falta = f.amount - f.amount_refunded;
-      if (falta > 0) await stripe("POST", `/v1/application_fees/${encodeURIComponent(id)}/refunds`, { amount: falta }, { idem: `com-${pi}-${falta}` });
-      return { ok: true };
     } catch (e) { return { ok: false, codigo: e instanceof ErrorStripe ? e.codigo ?? e.tipo : "error" }; }
   },
 

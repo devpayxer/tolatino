@@ -2,15 +2,14 @@
 /* APP-NEG-CITA · móvil (prototipo citaVals): «Cita · estado» (Solicitud enviada / Cita confirmada / Te propone otra hora
    / No pudo tomarla / Sin respuesta / Cita cancelada / Cita terminada), el camino (OrderTracker), los detalles, el dinero
    y Llamar · Mensaje. Se actualiza solo mientras espera respuesta. Compuesto con el sistema de diseño. */
-import { cancelaCitaOk } from "@/lib/puede-cancelar";
 import { refrescar } from "@/lib/nativo/senal";
 import { notaAlSoltar } from "@/lib/devolucion-cancelar";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, type ComponentType, type ReactNode } from "react";
+import { useEffect, useState, type ComponentType } from "react";
 import { citaAccion, totalDecidir } from "./acciones";
 import type { CitaVista } from "@/lib/citas";
-import { antesDe, horasTxt } from "@/lib/plazo-txt";
+import { horasTxt } from "@/lib/plazo-txt";
 import { noCambiaTxt, paginaCambiar } from "@/lib/cambio-cita";
 import { EstimadoCliente, type PagoEst } from "./EstimadoCliente";
 import { reciboLocal } from "@/lib/pago-local";
@@ -31,7 +30,7 @@ const MO = (es: unknown): string[] => { const E2 = (a: string, b: string) => dos
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const fondo = (u: string | null, w: number) => (u ? { backgroundImage: fotoFondo(u, w), backgroundSize: "cover", backgroundPosition: "center" } : {});
 
-export function Estado({ c, yo, es, cambio, pago = null, franja = null }: { franja?: ReactNode; c: CitaVista; yo: string; es: boolean; cambio?: boolean; pago?: PagoEst }) {
+export function Estado({ c, yo, es, cambio, pago = null }: { c: CitaVista; yo: string; es: boolean; cambio?: boolean; pago?: PagoEst }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter();
   const nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es);
@@ -81,7 +80,7 @@ export function Estado({ c, yo, es, cambio, pago = null, franja = null }: { fran
   // «No, gracias» y la otra hora que vence solo sueltan la retención (citas-flujo › soltarRetencion): con la otra hora no se promete ninguna devolución.
   const pideAlt = !c.dep ? "" : c.pago === "held" ? E2(`Si no te sirve, pedimos que se suelte la retención de ${dinero(c.cobro)} de tu tarjeta.`, `If it does not work for you, we ask for the ${dinero(c.cobro)} hold to come off your card.`) : "";
   const H: Record<CitaVista["st"], [string, string, string, string, string, string, string, string]> = {
-    pend: ["clock", "bg-pro/[.18]", "var(--tl-pro-ink)", E2("Solicitud enviada", "Request sent"), E2(`${who1} tiene ${c.exp} horas para contestar y dice que contesta en ${mins}. Te avisamos en Avisos apenas responda.`, `${who1} has ${c.exp} hours to reply and says they reply in ${mins}. We notify you in Alerts as soon as they do.`), E2("PENDIENTE DE CONFIRMAR", "WAITING FOR CONFIRMATION"), "bg-pro/20", "var(--tl-pro-ink)"],
+    pend: ["clock", "bg-pro/[.18]", "var(--tl-pro-ink)", E2("Solicitud enviada", "Request sent"), E2(`${who1} tiene ${c.exp} horas para contestar. Suele tardar ${mins}. Te avisamos en Avisos apenas responda.`, `${who1} has ${c.exp} hours to reply. Usually ${mins}. We notify you in Alerts as soon as they do.`), E2("PENDIENTE DE CONFIRMAR", "WAITING FOR CONFIRMATION"), "bg-pro/20", "var(--tl-pro-ink)"],
     ok: ["check", "bg-signal/[.18]", "var(--tl-open-text)", E2("Cita confirmada", "Booking confirmed"), `${cap(diaL)}${E2(" a las ", " at ")}${horaL(c.m)}${E2(" con ", " with ")}${withL}.`, `${E2("CONFIRMADA POR ", "CONFIRMED BY ")}${silla ? who1 : E2("EL NEGOCIO", "THE BUSINESS")}`.toUpperCase(), "bg-signal/20", "var(--tl-open-text)"],
     alt: ["calendar", "bg-action/10", "var(--tl-action)", E2("Te propone otra hora", "A new time was proposed"), `${E2(`${who1} no puede a las ${horaL(c.m)}. `, `${who1} cannot do ${horaL(c.m)}. `)}${pideAlt || E2("Decide abajo.", "Decide below.")}`, E2("TE PROPONEN UN CAMBIO", "THEY PROPOSE A CHANGE"), "bg-action/10", "var(--tl-action)"],
     no: ["close", "bg-danger/10", "var(--tl-danger)", E2("No pudo tomarla", "Could not take it"), `${E2(`${who1} no tiene otra hora que ofrecerte. `, `${who1} has no other time to offer. `)}${dev}`, E2("NO PUDO", "COULD NOT"), "bg-danger/10", "var(--tl-danger)"],
@@ -154,9 +153,7 @@ export function Estado({ c, yo, es, cambio, pago = null, franja = null }: { fran
   if (c.rubro && (ok || done) && !c.noshow) {
     // 21 dic (Auto D-3) · La hora de cada paso que ya pasó (de los eventos de la lista blanca; hoy solo la hora, otro día con su fecha).
     const horaPaso = (p: string) => { const x = c.prog.find((z) => z.p === p); return x ? `${x.dia ? `${E2(x.dia.es, x.dia.en)} ` : ""}${x.hora}`.toUpperCase() : ""; };
-    // H-1b (P3) · «Precio aprobado» solo si la persona aprobó uno: ya trabajando o terminada sin estimado aprobado, ese paso no existió y no sale.
-    const aprob = c.est?.estimado?.st === "answered" && c.est.estimado.lineas.some((l) => l.dec === "ok");
-    const ce = !!c.est?.conEst && (aprob || !(done || ["work", "xtra", "ready"].includes(c.paso ?? ""))), ORD = [...(aDom ? ["road", "in"] : ["in"]), ...(ce ? ["est"] : []), "work", "ready"], k = done ? ORD.length : c.paso ? ORD.indexOf(c.paso === "xtra" ? "work" : c.paso) : -1;
+    const ce = !!c.est?.conEst, ORD = [...(aDom ? ["road", "in"] : ["in"]), ...(ce ? ["est"] : []), "work", "ready"], k = done ? ORD.length : c.paso ? ORD.indexOf(c.paso === "xtra" ? "work" : c.paso) : -1;
     const LB: Record<string, string> = { road: E2("Va en camino", "On the way"), in: autoDom ? E2("Donde está tu carro", "Where your car is") : auto ? E2("En el taller", "At the shop") : E2("En tu casa", "At your home"), est: auto ? E2("Estimado aprobado", "Estimate approved") : E2("Precio aprobado", "Price approved"), work: E2("Trabajando", "In progress"), ready: auto && !autoDom ? E2("Listo para recoger", "Ready for pickup") : E2("Terminado · revisa el trabajo", "Done · check the work") };
     steps.splice(2, steps.length - 2, ...ORD.map((p, j) => ({ label: LB[p]!, time: j === 0 && !c.paso && !done ? `${diaS} ${aDom ? win : horaL(c.m)}`.toUpperCase() : horaPaso(p), state: j < k ? "done" : j === k ? (done ? "done" : "current") : "next" })),
       { label: `${E2("Calificas a ", "You rate ")}${who1}`, time: "", state: done ? "current" : "next" });
@@ -298,7 +295,7 @@ export function Estado({ c, yo, es, cambio, pago = null, franja = null }: { fran
           : pideCx || E2(`No hay cargo, pero avísale a ${who1}.`, `No charge, but let ${who1} know.`)}`;
   // «No llegó» (a domicilio): el botón sale pasada la franja; antes, el mismo día, se dice desde cuándo. Con él a la vista, «Cancelar cita» sobra (es lo mismo).
   const nl = ok && c.noLlego ? c.noLlego : null;
-  const puedeCx = cancelaCitaOk(c);
+  const puedeCx = ok && c.cancelar.puede && !(prof && c.paso) && !nl?.puede;
   const ayudaT = prof ? E2("Ayuda con el trámite", "Case help") : c.rubro === "hogar" ? E2("Ayuda con la visita", "Visit help") : E2("Ayuda con la cita", "Appointment help");
   const sheetT = hoja === "cx" ? cxT : hoja === "nl" ? E2("¿Nadie llegó?", "Nobody came?") : E2("¿Cuánto tarde llegas?", "How late are you?");
 
@@ -310,7 +307,6 @@ export function Estado({ c, yo, es, cambio, pago = null, franja = null }: { fran
           <div className="mt-[5px] truncate font-mono text-[9.5px] font-semibold tracking-[0.06em] text-ink/60">{`${E2("CITA ", "BOOKING ")}#${c.numero} · ${c.negocio.nombre}`.toUpperCase()}</div></div>
       </div>
       <div className="mx-auto flex max-w-[560px] flex-col gap-3 px-4 pt-4">
-        {franja}
         {flash && <div role="status" className="flex items-center gap-[9px] rounded-[14px] bg-signal/[.16] px-3.5 py-[11px]"><Icon name="check" size={15} color="var(--tl-open-text)" strokeWidth={2.4} /><span className="text-[12.5px] font-bold text-open-text">{flash}</span></div>}
         {error && <div role="alert" className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}
         {cambio && c.chg && !flash && <div className="flex items-center gap-[9px] rounded-[14px] bg-signal/[.16] px-3.5 py-[11px]"><Icon name="check" size={15} color="var(--tl-open-text)" strokeWidth={2.4} /><span className="text-[12.5px] font-bold text-open-text">{E2(`Listo: le pediste el cambio a ${who1}`, `Done: you asked ${who1} for the change`)}</span></div>}
@@ -335,7 +331,7 @@ export function Estado({ c, yo, es, cambio, pago = null, franja = null }: { fran
             <div className="font-mono text-[10px] font-bold tracking-[0.2em] text-ink/60">{E2("TE PROPONE", "PROPOSED TIME")}</div>
             {ok && <div className="mt-2 text-pretty text-[12.5px] font-bold leading-[1.5]">{E2(`${c.negocio.nombre} te propone otra hora. Tu cita sigue a las ${hv(c.m)} mientras contestas.`, `${c.negocio.nombre} proposes another time. Your booking stays at ${hv(c.m)} while you answer.`)}</div>}
             <div className="mt-2 font-display text-[20px] font-extrabold leading-[1.15] tracking-[-0.03em]">{`${cap(DLs(c.alt.i, c.alt.ymd))} · ${hv(c.alt.m)}`}</div>
-            <div className="mt-1.5 text-[12.5px] font-medium leading-[1.5] text-ink/60">{E2(`En lugar de ${diaS.toLowerCase()} a las ${horaL(c.m)}.${c.alt.hasta ? ` Responde ${antesDe(c.alt.hasta, true)}${ok ? "" : "; si no, no hay cita"}.` : ""}`, `Instead of ${diaS} at ${horaL(c.m)}.${c.alt.hasta ? ` Reply ${antesDe(c.alt.hasta, false)}${ok ? "" : "; otherwise there is no booking"}.` : ""}`)}</div>
+            <div className="mt-1.5 text-[12.5px] font-medium leading-[1.5] text-ink/60">{E2(`En lugar de ${diaS.toLowerCase()} a las ${horaL(c.m)}.${c.alt.hasta ? ` Responde antes de las ${c.alt.hasta}.` : ""}`, `Instead of ${diaS} at ${horaL(c.m)}.${c.alt.hasta ? ` Reply by ${c.alt.hasta}.` : ""}`)}</div>
             <div className="mt-3.5 flex flex-col gap-2">
               <div className="grid"><Button variant="primary" icon="check" disabled={ocupado} onClick={() => hacer("aceptar", ok ? E2("Listo: tu cita cambió de hora", "Done: your booking has a new time") : E2("Listo: tu cita quedó confirmada", "Done: your booking is confirmed"))}>{E2("Aceptar esta hora", "Accept this time")}</Button></div>
               {alt && <div className="grid"><Button variant="secondary" disabled={ocupado} onClick={() => router.push(otra)}>{E2("Buscar otra", "Find another")}</Button></div>}

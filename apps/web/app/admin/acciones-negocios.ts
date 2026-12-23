@@ -7,8 +7,7 @@ import { recalcularFiltrosSP } from "@/lib/salud-pro";
 import type { PoolClient } from "pg";
 import { auditar, staff, type Staff } from "@/lib/admin";
 import { normalizarTelefono } from "@/lib/cuenta";
-import { avisar, avisarNegocio, avisarTelefono } from "@/lib/avisos";
-import { LIC_MOTIVO } from "@/lib/licencias-comun";
+import { avisar, avisarTelefono } from "@/lib/avisos";
 import { db, tx } from "@/lib/db";
 import { hayAcceso, ponerAcceso } from "@/lib/acceso-db";
 import { devolverQuitada, textoVuelta } from "@/lib/fotos-revision-copia";
@@ -117,7 +116,6 @@ export async function invitarReclamar(id: string, motivo: string): Promise<ResAd
   }
   return r;
 }
-const LIC_RETIRADA = { es: "El equipo de To'Latino la retiró y ya no sale en tu página.", en: "The To'Latino team withdrew it and it no longer shows on your page." };
 const LIC_EST: Record<string, string> = { review: "en revisión", valid: "verificada", expired: "vencida", not_found: "no se pudo verificar", revoked: "retirada por To'Latino" };
 const ESTADO_L: Record<string, string> = { active: "visible", hidden: "oculto", suspended: "suspendido", closed: "cerrado", temp_closed: "cerrado temporal", draft: "borrador" };
 
@@ -293,10 +291,9 @@ export async function nota(id: string, texto: string): Promise<ResAdm> {
 export async function licencia(id: string, licId: string, accion: "valid" | "not_found" | "expired" | "revoked", motivo: string): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   if (!/^\d{1,18}$/.test(String(licId)) || !["valid", "not_found", "expired", "revoked"].includes(accion)) return no(E2("Esa licencia no existe.", "That license does not exist."));
-  let avisa: { nombre: string; titulo: { es: string; en: string } } | null = null;
-  const r = await hacer(id, "editar", motivo, async (c, s, b, m) => {
-    const l = (await c.query<{ kind: string; status: string; titulo: string; ti: { es: string; en: string }; vencida: boolean; alcohol: boolean }>(
-      `select l.kind, l.status, coalesce(nullif(l.title, '{}'::jsonb), k.title)->>'es' as titulo, coalesce(nullif(l.title, '{}'::jsonb), k.title) as ti, coalesce(l.expires_on < fecha_en_ciudad(l.city_id, now()), false) as vencida, k.alcohol from licenses l join license_kinds k on k.key = l.kind where l.id = $1::bigint and l.business_id = $2 for update of l`, [licId, b.id])).rows[0];
+  return hacer(id, "editar", motivo, async (c, s, b, m) => {
+    const l = (await c.query<{ kind: string; status: string; titulo: string; vencida: boolean; alcohol: boolean }>(
+      `select l.kind, l.status, coalesce(nullif(l.title, '{}'::jsonb), k.title)->>'es' as titulo, coalesce(l.expires_on < fecha_en_ciudad(l.city_id, now()), false) as vencida, k.alcohol from licenses l join license_kinds k on k.key = l.kind where l.id = $1::bigint and l.business_id = $2 for update of l`, [licId, b.id])).rows[0];
     if (!l || l.status === "withdrawn") return E2("Esa licencia no existe.", "That license does not exist.");
     // 9al-7 · La licencia de licor (pa_plcb*) no se decide desde la ficha: Colas › Licencias (dos personas) o Alcohol › Revocar.
     if (l.alcohol) return E2("Es una licencia de licor: se verifica en Colas › Licencias con dos personas, o se revoca en la pestaña Alcohol.", "It’s a liquor license: it’s verified in Queues › Licenses by two people, or revoked in the Alcohol tab.");
@@ -311,13 +308,8 @@ export async function licencia(id: string, licId: string, accion: "valid" | "not
     await recalcularFiltrosSP(c, b.id); // «El médico habla español» sale de las licencias verificadas del equipo
     await c.query(`update queue_items set status = 'decided', decision = $2, reason = $3, decided_by = $4, decided_at = now() where queue = 'lic' and subject_id = $1 and status = 'open'`, [String(licId), accion, m, s.id]);
     await auditar(c, { actor: s.id, action: accion === "valid" ? "licencia.verificar" : accion === "expired" ? "licencia.vencer" : accion === "revoked" ? "licencia.retirar" : "licencia.no_aparece", targetKind: "business", targetId: b.id, city: b.city_id, before: { licencia: l.titulo, estado: LIC_EST[l.status] ?? "en revisión" }, after: { licencia: l.titulo, estado: accion === "valid" ? "verificada" : "no se pudo verificar" }, reason: m });
-    if (accion === "expired" || accion === "revoked") avisa = { nombre: b.name, titulo: l.ti };
     return null;
   }, accion === "valid" ? E2("Licencia verificada.", "License verified.") : accion === "expired" ? E2("Marcada vencida: su página lo dice.", "Marked expired: its page says so.") : accion === "revoked" ? E2("Licencia retirada: su página ya no dice «con licencia».", "License withdrawn: its page no longer says “licensed”.") : E2("Listo. Quedó en la auditoría.", "Done. It's in the audit log."));
-  // H-1b (P2) · El negocio lo sabe en cuanto se decide, igual que desde la cola (acciones-colas.ts decidirLicencia). La nota interna del equipo no va en el aviso.
-  const av = avisa as { nombre: string; titulo: { es: string; en: string } } | null;
-  if (r.ok && av) await avisarNegocio(id, "biz_licencia_no", { negocio: av.nombre, licencia: av.titulo, motivo: accion === "expired" ? { es: LIC_MOTIVO.vencida!.es, en: LIC_MOTIVO.vencida!.en } : LIC_RETIRADA }, { href: `/panel/${id}/pagina/lic`, ref: ["license", String(licId)] });
-  return r;
 }
 
 /* Menú (Comida): ocultar o volver a mostrar un plato (neg:retirar). El dueño ve el motivo en su panel; el cliente

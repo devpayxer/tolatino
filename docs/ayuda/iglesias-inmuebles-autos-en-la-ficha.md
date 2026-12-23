@@ -37,7 +37,7 @@ Cada página responde primero la pregunta de su tipo, con datos de verdad:
   visita. La página de quien renta cuartos en su casa tampoco muestra su dirección.
 - **Pago al mes de un carro:** solo aparece con enganche, meses y tasa juntos; si falta uno, no hay pago. Compre aquí pague aquí dice el total
   que pagas al final.
-- **Título salvage:** siempre dice «no se maneja en la calle hasta pasar la inspección del estado».
+- **Título salvage:** siempre dice «no se maneja en la calle hasta pasar la inspección de PA».
 - **Sellos** («Dealer con licencia de PA», «NMLS», «Funeraria con licencia de PA»): solo cuando To'Latino verificó la licencia.
 - **Plan Free:** la lista enseña hasta 5; tocar una propiedad, un carro o una fecha lleva directo a pedirla (hasta 10 solicitudes al mes por
   negocio); el botón de abajo sigue siendo llamar o escribir.
@@ -97,7 +97,7 @@ Each page first answers the question for its kind of place, with real data:
   visit. The page of someone who rents rooms in their home does not show their address either.
 - **A car's monthly payment:** it only shows with down payment, months and rate together; if one is missing, there is no payment. Buy here pay
   here says the total you pay at the end.
-- **Salvage title:** it always says «not to be driven on the street until it passes state inspection».
+- **Salvage title:** it always says «not to be driven on the street until it passes the PA inspection».
 - **Badges** («PA licensed dealer», «NMLS», «PA licensed funeral home»): only when To'Latino verified the license.
 - **Free plan:** the list shows up to 5; tapping a property, a car or a date takes you straight to requesting it (up to 10 requests a month per
   business); the button below is still to call or write.

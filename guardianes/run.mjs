@@ -2491,14 +2491,14 @@ const guardianes = {
     }
   },
 
-  /* 4ic. Un título salvage dice SIEMPRE «Título salvage: no se maneja en la calle hasta pasar la inspección del estado» (faq L55): la línea vive
+  /* 4ic. Un título salvage dice SIEMPRE «Título salvage: no se maneja en la calle hasta pasar la inspección de PA» (faq L55): la línea vive
      en autos-comun, notasCarro la pone primero, todo lo que pinta carros llama a notasCarro, el servidor lo marca «no va por la calle» y la
      base no deja un salvage que vaya por la calle. */
   tituloSalvage() {
     const G = "tituloSalvage", C = "apps/web/lib/autos-comun.ts", A = "apps/web/lib/autos.ts", M = "packages/db/migrations/0093_autos_inventario.sql";
     if (!existsSync(C)) return falla(G, C, 0, "falta lib/autos-comun.ts");
     const c = readFileSync(C, "utf8");
-    if (!c.includes('export const SALVAGE: Bi = { es: "Título salvage: no se maneja en la calle hasta pasar la inspección del estado.')) falla(G, C, 0, "la línea del título salvage va verbatim");
+    if (!c.includes('export const SALVAGE: Bi = { es: "Título salvage: no se maneja en la calle hasta pasar la inspección de PA.')) falla(G, C, 0, "la línea del título salvage va verbatim");
     const n = /export function notasCarro\([\s\S]*?\n\}/.exec(c)?.[0] ?? "";
     if (!/if \(x\.title === "salvage"\) L\.push\(b\(SALVAGE\)\);/.test(n) || n.indexOf("b(SALVAGE)") > n.indexOf("L.push(garantiaTexto")) falla(G, C, 0, "notasCarro pone la línea del salvage primero");
     if (existsSync(M) && !readFileSync(M, "utf8").includes("check (title <> 'salvage' or not street_legal)")) falla(G, M, 0, "la base no deja un salvage que vaya por la calle");
@@ -3845,15 +3845,6 @@ const guardianes = {
     if ((sol.match(/where user_id = \$1 and mode = 'em' and rubro = \$2 and status = 'sent' and respond_by > now\(\)/g) ?? []).length !== 2 || /where user_id = \$1 and mode = 'em' and status = 'sent'/.test(sol)) falla(G, S, 0, "«una urgencia abierta a la vez» se mira por rubro, al pedir y al mandar otra vez");
     const sc = cuerpoFn(sol, "solicitudCliente");
     if (!/select pg_advisory_xact_lock\(hashtext\('em:' \|\| \$1::text\)\)/.test(sc) || !/if \(\(await urgenciasHoy\(c, userId, rEm\)\) >= tope\) return topeDia\(tope, rEm\);/.test(sc)) falla(G, S, 0, "«mandar otra vez» una urgencia cuenta para el tope del día y lleva el candado por persona");
-    // 23 dic (H-1b) · «LLAMA DIRECTO»: enseña a quién llamar y nada más. Solo activos con 24/7, de ese trabajo, con teléfono y dentro de su zona; al negocio no le llega
-    // nada; y la lista de una solicitud es solo de la persona que la pidió.
-    const ld = cuerpoFn(sol, "llamarDesde"), lq = cuerpoFn(sol, "paraLlamarDe"), lm = cuerpoFn(sol, "paraLlamarEm");
-    if (!/b\.status = 'active' and t\.h24 and b\.subcategory_ids && \$4::text\[\] and b\.phone is not null/.test(ld) || !/and ST_DWithin\(p\.g, b\.geo_publico, coalesce\(b\.service_radius_mi, 20\) \* 1609\.344\)/.test(ld))
-      falla(G, S, 0, "llamarDesde: solo negocios activos, con 24/7, que hacen ese trabajo, con teléfono y con el lugar dentro de su zona");
-    if (!/and not negocio_se_fue\(b\.id\) and not coalesce\(b\.temp_closed_until > now\(\), false\) and b\.closed_on is distinct from \(now\(\) at time zone ci\.timezone\)::date/.test(ld)) falla(G, S, 0, "llamarDesde: no sale quien dejó de dar servicio, el que el equipo cerró un tiempo ni el que cerró hoy");
-    if (!/select b\.id, b\.name as nombre, b\.logo_url as foto, b\.phone as telefono, round\(\(ST_Distance\(p\.g, b\.geo_publico\) \/ 1609\.344\)::numeric\)::int as millas\s+from p, businesses b/.test(ld)) falla(G, S, 0, "llamarDesde entrega solo id, nombre, foto, teléfono y millas enteras");
-    if (!lm || /avisar|request_targets|\binsert\b|\bupdate\b/i.test(ld + lm) || /avisar|\binsert\b|\bupdate\b/i.test(lq)) falla(G, S, 0, "«Llama directo» no le manda nada al negocio (ni solicitud ni aviso): llama la persona");
-    if (!/where r\.user_id = \$1 and r\.number = \$2 and r\.mode = 'em' and r\.status = 'nobody'/.test(lq)) falla(G, S, 0, "paraLlamarDe: la lista de una urgencia es solo de la persona que la pidió, y cuando nadie aceptó");
     // (5) Los pasos de la cita según a dónde va.
     if (!/const aDom = \(det: Record<string, unknown> \| null \| undefined\) => det\?\.rubro === "hogar" \|\| \(det\?\.rubro === "auto" && det\?\.dom === true\);/.test(existsSync(SAL) ? sinComent(SAL) : "") || !/import \{ aDom,[^}]*\} from "\.\/citas-salidas";/.test(cf) || /const aDom\b/.test(cf)) falla(G, SAL, 0, "aDom: la cita va a donde está el cliente si es de Hogar o de Auto con dom");
     if (!/if \(paso === "camino"\) \{ if \(!dom \|\| d\) return ya;/.test(cf) || !/if \(paso === "recibido"\) \{ if \(rubro !== "auto" \|\| dom \|\| d\) return ya;/.test(cf)) falla(G, CF, 0, "«en camino» vale solo en la cita que va a donde está el cliente y «recibido» solo en la de taller");
@@ -6592,7 +6583,7 @@ const guardianes = {
       const ls = cuerpoFn(l, fn).split("\n").filter((x) => x.trim()), k = ls.findIndex((x) => /\{\s*$/.test(x)), primera = k < 0 ? "" : ls[k + 1] ?? "";
       if (!/^\s*if \(!s\.puede\("evt", "(ver|aprobar|exportar)"\)/.test(primera)) falla(G, L, 0, `«${fn}» (Super Admin) pregunta s.puede("evt", …) en su primera línea`);
     }
-    const NEG = ["ponerReglasAforo", "cambiarReglasAforo", "subirAforo", "revocarSesion", "ponerEntrega", "responderIncidencia", "subirIncidenciaATolatino", "exportarNegocio", "incidenciaNegocio", "reglasAforo", "entregasDe", "monitorPuerta", "mesasEntregas", "historial", "llegadaMesa", "deshacerLlegada", "entregar", "notaMesa"];
+    const NEG = ["ponerReglasAforo", "subirAforo", "revocarSesion", "ponerEntrega", "responderIncidencia", "subirIncidenciaATolatino", "exportarNegocio", "incidenciaNegocio", "reglasAforo", "entregasDe", "monitorPuerta", "mesasEntregas", "historial", "llegadaMesa", "deshacerLlegada", "entregar", "notaMesa"];
     for (const f of codigo) {
       if (!/^apps\/web\/app\/(panel|admin)\/.*\.tsx?$/.test(f)) continue;
       const t = sinComent(f);
@@ -16187,14 +16178,7 @@ const guardianes = {
     {
       const DMA = "packages/db/migrations", PLT = "apps/web/app/admin/Planes.tsx", migs = readdirSync(DMA).filter((y) => /^\d{4}_.*\.sql$/.test(y)).sort().map((y) => `${DMA}/${y}`);
       const conCheck = migs.filter((f) => /add constraint money_alerts_kind_check/.test(readFileSync(f, "utf8"))), MK = conCheck.at(-1) ?? M;
-      // A-1 (0561) · Después de la última lista entera, una migración puede ampliarla desde su definición viva (sin reescribirla): declara cada tipo nuevo con
-      // «tipo_nuevo constant text := '…'», y ese tipo cuenta como de la base. La que la toque de otra forma, roja.
-      const amplian = migs.filter((f) => f > MK && /money_alerts_kind_check/.test(readFileSync(f, "utf8").replace(/--.*$/gm, ""))).map((f) => {
-        const s = readFileSync(f, "utf8").replace(/--.*$/gm, ""), n = [...s.matchAll(/tipo_nuevo constant text := '([a-z_]+)';/g)].map((x) => x[1]);
-        if (!n.length || !/pg_get_constraintdef\(/.test(s) || !/raise exception/.test(s)) falla(G, f, 0, "toca los tipos de money_alerts sin la lista entera ni la forma que la amplía desde su definición viva (tipo_nuevo + pg_get_constraintdef, con su raise si no la reconoce)");
-        return n;
-      }).flat();
-      const enBase = [...[...(/add constraint money_alerts_kind_check\s+check \(kind in \(([^)]*)\)\)/.exec(readFileSync(MK, "utf8"))?.[1] ?? "").matchAll(/'([a-z_]+)'/g)].map((x) => x[1]), ...amplian].sort();
+      const enBase = [...(/add constraint money_alerts_kind_check\s+check \(kind in \(([^)]*)\)\)/.exec(readFileSync(MK, "utf8"))?.[1] ?? "").matchAll(/'([a-z_]+)'/g)].map((x) => x[1]).sort();
       const enTipo = [...(/export type TipoAlerta = ([^;]*);/.exec(a)?.[1] ?? "").matchAll(/"([a-z_]+)"/g)].map((x) => x[1]).sort();
       if (!enBase.length || enBase.join() !== enTipo.join()) falla(G, A, 0, `TipoAlerta (${enTipo.join(", ")}) no son los tipos que deja la base (${MK}: ${enBase.join(", ")}): una alerta de un tipo que la app no nombra, o uno que la base no deja anotar`);
       const pl = existsSync(PLT) ? sinComent(PLT) : "";
@@ -18508,25 +18492,22 @@ const guardianes = {
     if (en < 0 || du < 0 || pa < 0 || ll < 0 || !(en < du && du < pa && pa < ll)) falla(G, AP, 0, "pedidoCancelar: entra con «ord» y exige el dueño, «todo el panel» o «Cobros» ANTES de cancelar (mueve dinero)");
     if (ll >= 0 && !/cancelarAceptadoNegocio\(\{ negocio: a\.negocio\.id, numero: [^,]+, userId: a\.yo\.id, motivo, texto, puedeDrive: dueno \}\)/.test(ac)) falla(G, AP, 0, "pedidoCancelar: el negocio y el actor son los de la sesión (a.negocio.id, a.yo.id) y DoorDash vivo solo con el dueño (puedeDrive: dueno)");
     // (2) La pieza del servidor.
-    const pc = sinComent(PC), fn = cuerpoFn(pc, "cancelar"), dv = cuerpoFn(pc, "devolverComida");
-    // A-1 · El negocio y el equipo entran por su puerta al MISMO núcleo (cancelar) y a la misma devolución (devolverTodo).
-    if (!/return cancelar\(\{ k: "negocio", id: x\.userId, negocio: x\.negocio, puedeDrive: x\.puedeDrive \}, String\(x\.numero \?\? ""\), mo\);/.test(cuerpoFn(pc, "cancelarAceptadoNegocio"))) falla(G, PC, 0, "cancelarAceptadoNegocio: entra al núcleo (cancelar) con su negocio, su actor y su puedeDrive, tal cual");
-    if (!/if \(o\.merc\) return dineroDelCancelado\(o\.id, /.test(cuerpoFn(pc, "devolverTodo")) || !/return \[await devolverComida\(o, q, motivo\)\];/.test(cuerpoFn(pc, "devolverTodo"))) falla(G, PC, 0, "devolverTodo: Mercados por dineroDelCancelado (lib/mercado.ts) y Comida por devolverComida; ningún otro camino");
-    if (!/const k = await turnoDelPedido\(o0\.id, async \(\)/.test(fn) || !/\nexport function turnoDelPedido<T>\(opId: string, fn: \(\) => Promise<T>\)[^\n]*\{\n\s+return unaCancelacion\(opId, fn\);\n\}/.test(sinComent("apps/web/lib/drive-staff.ts")) || !/if \(!k\.tomado\) return \{ ok: false, msg: CANCELANDO \};/.test(fn)) falla(G, PC, 0, "cancelar: corre en el turno del pedido (turnoDelPedido = unaCancelacion de drive-staff); sin el turno, no hace nada");
-    const fu = fn.search(/from operations o where o\.id = \$1::bigint for update of o`/), pgs = fn.search(/from payments where operation_id = \$1::bigint order by payments\.id for update`/), re = fn.search(/const p2 = z \? porQueNo\(/), ins = fn.search(/insert into order_business_cancellations \([^)]*\)\s+values \([^`]*?\) on conflict \(operation_id\) do nothing`/),
-      rc = fn.search(/if \(!ins\.rowCount\) return CANCELANDO;/), up = fn.search(/update operations set status = 'cancelled'/), dd = fn.search(/const d = await devolverTodo\(o, q, nota\);\n\s+await avisar\(/);
-    if ([pgs, fu, re, ins, rc, up, dd].some((v) => v < 0) || !(pgs < fu && fu < re && re < ins && ins < rc && rc < up && up < dd)) falla(G, PC, 0, "cancelar: los cobros bloqueados por id y después el pedido (el orden del proyecto), pedido bloqueado y estado mirado otra vez, la fila única ANTES de cancelar (si no entró, nada), y la devolución después");
-    if (!/if \(o\.cx\) \{ const d = await devolverTodo\(o, q, nota\);/.test(fn)) falla(G, PC, 0, "cancelarAceptadoNegocio: el segundo toque solo termina lo que falte por devolverTodo (las mismas llaves)");
-    if (!/if \(!q\.puedeDrive\) return no\(/.test(fn)) falla(G, PC, 0, "cancelarAceptadoNegocio: con DoorDash vivo, solo con puedeDrive (el dueño)");
-    const cie = dv.search(/from drive_closures where operation_id = \$1::bigint and order_cancelled/), ret = dv.search(/if \(cierre\) return devDelCierre\(/), dac = dv.search(/return devolverAlCancelar\(\{[^}]*\}, \{ actorId: q\.id, motivo, idem: `pcx-\$\{o\.id\}`, por: POR\[q\.k\] \}\);/);
+    const pc = sinComent(PC), fn = cuerpoFn(pc, "cancelarAceptadoNegocio"), dv = cuerpoFn(pc, "devolverTodo");
+    if (!/const k = await turnoDelPedido\(o0\.id, async \(\)/.test(fn) || !/\nexport function turnoDelPedido<T>\(opId: string, fn: \(\) => Promise<T>\)[^\n]*\{\n\s+return unaCancelacion\(opId, fn\);\n\}/.test(sinComent("apps/web/lib/drive-staff.ts")) || !/if \(!k\.tomado\) return \{ ok: false, msg: CANCELANDO \};/.test(fn)) falla(G, PC, 0, "cancelarAceptadoNegocio: corre en el turno del pedido (turnoDelPedido = unaCancelacion de drive-staff); sin el turno, no hace nada");
+    const fu = fn.search(/from operations o where o\.id = \$1::bigint for update of o`/), re = fn.search(/const p2 = z \? porQueNo\(/), ins = fn.search(/insert into order_business_cancellations \([^)]*\)\s+values \([^`]*?\) on conflict \(operation_id\) do nothing`/),
+      rc = fn.search(/if \(!ins\.rowCount\) return CANCELANDO;/), up = fn.search(/update operations set status = 'cancelled'/), dd = fn.search(/const d = await devolverTodo\(o, x\.userId, nota\);\n\s+await avisar\(/);
+    if ([fu, re, ins, rc, up, dd].some((v) => v < 0) || !(fu < re && re < ins && ins < rc && rc < up && up < dd)) falla(G, PC, 0, "cancelarAceptadoNegocio: pedido bloqueado y estado mirado otra vez, la fila única ANTES de cancelar (si no entró, nada), y la devolución después");
+    if (!/if \(o\.cx\) \{ const d = await devolverTodo\(o, x\.userId, nota\);/.test(fn)) falla(G, PC, 0, "cancelarAceptadoNegocio: el segundo toque solo termina lo que falte por devolverTodo (las mismas llaves)");
+    if (!/if \(!x\.puedeDrive\) return no\(/.test(fn)) falla(G, PC, 0, "cancelarAceptadoNegocio: con DoorDash vivo, solo con puedeDrive (el dueño)");
+    const cie = dv.search(/from drive_closures where operation_id = \$1::bigint and order_cancelled/), ret = dv.search(/if \(cierre\) return devDelCierre\(/), dac = dv.search(/return devolverAlCancelar\(\{[^}]*\}, \{ actorId, motivo, idem: `pcx-\$\{o\.id\}`, por: "business" \}\);/);
     if (cie < 0 || ret < 0 || dac < 0 || !(cie < ret && ret < dac)) falla(G, PC, 0, "devolverTodo: si el cierre de DoorDash ya devolvió, no se devuelve otra vez (BW); si no, devolverAlCancelar con la llave fija «pcx-<pedido>»");
     // Revisión de Fable (A1) · Con el cobro capturado, la devolución se ANOTA dentro de la transacción que cancela (después de la fila única), con la llave
     // fija y nadieMira: si el proceso cae tras el commit, la termina el barrido. Después del commit se manda por ejecutarDevolucionPago.
     const txi = fn.indexOf("const hecho = await tx(async (c) => {"), txf = fn.indexOf("if (hecho) return { ok: false, msg: hecho };"), cuerpoTx = txi < 0 || txf < 0 ? "" : fn.slice(txi, txf);
-    const an = cuerpoTx.search(/const an = await anota\(\{ paymentId: pg\.pid, centavos: pg\.falta, idem: `pcx-\$\{o\.id\}` \}\);/);
+    const an = cuerpoTx.search(/const an = await anotarDevolucionPago\(c, \{ paymentId: pg\.pid, centavos: pg\.falta, por: "business", actorId: x\.userId, motivo: nota, idem: `pcx-\$\{o\.id\}`, nadieMira: true \}\);/);
     if (an < 0 || an < cuerpoTx.search(/if \(!ins\.rowCount\) return CANCELANDO;/)) falla(G, PC, 0, "cancelarAceptadoNegocio: la devolución del cobro capturado se anota DENTRO de la transacción que cancela (anotarDevolucionPago con «pcx-<pedido>» y nadieMira), después de la fila única");
     // Revisión de Fable (R2) · Si la anotación no entra (otra devolución en camino), queda dicho y, ya con el commit, la alerta refund_stuck con la llave fija.
-    const tras = txf < 0 ? "" : fn.slice(txf, fn.search(/const d = await devolverTodo\(o, q, nota\);\n\s+await avisar\(/));
+    const tras = txf < 0 ? "" : fn.slice(txf, fn.search(/const d = await devolverTodo\(o, x\.userId, nota\);\n\s+await avisar\(/));
     if (!/if \(!an\.ok\) sinAnotar = \{/.test(cuerpoTx) || !/if \(sa\) await atascada\(`pcx-\$\{o\.id\}`/.test(tras)) falla(G, PC, 0, "cancelarAceptadoNegocio: si anotarDevolucionPago dice que no (otra devolución en camino), se alerta refund_stuck después del commit y antes de devolver (nunca un caso sin rastro)");
     if (!/not exists \(select 1 from drive_closures k where k\.operation_id = p\.operation_id and k\.order_cancelled\)/.test(cuerpoTx)) falla(G, PC, 0, "cancelarAceptadoNegocio: la anotación en la transacción no se hace si el cierre de DoorDash ya devolvió (BW)");
     if (!/if \(pend\) await ejecutarDevolucionPago\(pend\.id, \{ nadieMira: true \}\);/.test(dv)) falla(G, PC, 0, "devolverTodo: la devolución anotada (pendiente) se manda con su misma llave (ejecutarDevolucionPago)");
@@ -18538,31 +18519,13 @@ const guardianes = {
     // Revisión de Fable (R4) · cerrarCierreNegocio solo termina un cierre que ya existe: nunca lo crea.
     const ccn = cuerpoFn(sinComent("apps/web/lib/drive-staff.ts"), "cerrarCierreNegocio"), iHay = ccn.search(/from drive_closures where delivery_id = \$1::bigint and order_cancelled`/), iNo = ccn.search(/if \(!hay\) return false;/), iCd = ccn.search(/cerrarDrive\(/);
     if (iHay < 0 || iNo < 0 || iCd < 0 || !(iHay < iNo && iNo < iCd)) falla(G, PC, 0, "cerrarCierreNegocio: mira que el cierre (con el pedido cancelado) exista antes de llamar a cerrarDrive; si no existe, no hace nada");
-    if ((pc.match(/\bdevolverAlCancelar\(/g) ?? []).length !== 1 || /\b(?:devolverOperacion|devolverPago|soltarRetencion)\(/.test(pc)) falla(G, PC, 0, "una sola devolución: devolverAlCancelar en devolverComida y nada más (ni devolverOperacion, devolverPago ni soltarRetencion sueltos)");
-    if (!/^const POR = \{ negocio: "business", equipo: "admin" \} as const;$/m.test(pc)) falla(G, PC, 0, "POR: cancela «business» el negocio y «admin» el equipo");
-    // A-1 · Con DoorDash vivo, el equipo y Mercados no cancelan (el dueño en Comida, sí: con el viaje); y una disputa viva no deja cancelar a nadie.
-    if (!/if \(o\.drive && \(q\.k === "equipo" \|\| o\.merc\)\) return \{ ok: false, msg: DRIVE_VIVO \};/.test(fn) || !/\?\? \(z\.drive \? DRIVE_VIVO : null\)/.test(cuerpoTx)) falla(G, PC, 0, "cancelar: con DoorDash vivo, el equipo y Mercados cancelan primero el viaje, y se mira otra vez con el pedido bloqueado");
-    if (!/if \(o\.disputa\) return /.test(cuerpoFn(pc, "porQueNo")) || !/disputa: z\.disputa \}, q\)/.test(cuerpoTx)) falla(G, PC, 0, "porQueNo: con una disputa viva del cobro no se cancela (y se mira otra vez con el pedido bloqueado)");
-    // A-1 · Mercados: lo cobrado se anota en la transacción que cancela, con la llave de lib/mercado.ts (una sola fuente: aquí no se escribe «mcx-»).
-    const anm = cuerpoTx.search(/for \(const d of await porDevolverCancelado\(c, o\.id\)\) await anota\(d\);/);
-    if (anm < 0 || anm < cuerpoTx.search(/update operations set status = 'cancelled'/) || /mcx-/.test(pc)) falla(G, PC, 0, "cancelar: la devolución de Mercados se anota DENTRO de la transacción que cancela (porDevolverCancelado, con la llave de lib/mercado.ts, nunca copiada)");
-    if (!/const anota = \([^\n]*\) => \(q\.k === "equipo"\n\s+\? anotarDevolucionPago\(c, \{ \.\.\.d, por: "admin", actorId: q\.id, motivo: nota, nadieMira: true \}\)\n\s+: anotarDevolucionPago\(c, \{ \.\.\.d, por: "business", actorId: q\.id, motivo: nota, nadieMira: true \}\)\);/.test(cuerpoTx)) falla(G, PC, 0, "cancelar: la devolución se anota en la transacción (c), con quién la pidió («admin» el equipo, «business» el negocio), el actor de la sesión y nadieMira");
-    // A-1 · La puerta del equipo: permiso de dinero, la ciudad de su rol, nunca lo suyo ni lo de su negocio, y solo desde sus dos acciones.
-    const eq = cuerpoFn(pc, "cancelarAceptadoEquipo"), pq = cuerpoFn(pc, "puedeEquipo"), AQ = "apps/web/app/admin/acciones-pedidos-equipo.ts", AV = "apps/web/app/admin/acciones-drive.ts", MK = "apps/web/app/panel/acciones-mercado.ts";
-    if (!/const p = await puedeEquipo\(s, [^\n]*\);\n\s+if \(!p\.ok\) return p;/.test(eq)) falla(G, PC, 0, "cancelarAceptadoEquipo: primero su puerta (puedeEquipo); si no, nada");
-    if (!/if \(!s\.puede\("tx", "aprobar"\)\) return no\(/.test(pq) || !/ciudades: s\.ciudadesRol \}/.test(pq) || !/cardinality\(\$4::text\[\]\) = 0 or o\.city_id = any\(\$4::text\[\]\)/.test(cuerpoFn(pc, "leerPedidoCx"))) falla(G, PC, 0, "puedeEquipo: el permiso tx:aprobar y la ciudad de su rol (leerPedidoCx la filtra)");
-    if (!/if \(await esSuPersona\(db\(\), s\.id, o\.uid\)\) return no\(/.test(pq) || !/if \(await esSuNegocio\(db\(\), s\.id, o\.bid\)\) return no\(/.test(pq)) falla(G, PC, 0, "puedeEquipo: nadie del equipo cancela un pedido suyo ni de su negocio");
-    if (!/if \(q\.k === "equipo"\) await auditar\(c as PoolClient, \{ actor: q\.id, action: "pedido\.cancelar_equipo"/.test(cuerpoTx)) falla(G, PC, 0, "cancelar: lo del equipo queda en la auditoría, en la misma transacción");
-    // La acción de Mercados, con los permisos de la de Comida.
-    const mc = existsSync(MK) ? cuerpoFn(sinComent(MK), "mercCancelarNegocio") : "", mE = mc.search(/const a = await entrar\(id\); if \(!a\) return SIN;/), mP = mc.search(/const dueno = a\.kind === "owner" \|\| a\.partes\.includes\("all"\);\n\s+if \(!dueno && !a\.partes\.includes\("pay"\)\) return \{ ok: false/), mL = mc.search(/cancelarAceptadoNegocio\(\{ negocio: a\.negocio\.id, numero: [^\n]+, userId: a\.yo\.id, motivo, texto, puedeDrive: dueno \}\)/);
-    if (mE < 0 || mP < 0 || mL < 0 || !(mE < mP && mP < mL) || !/async function entrar\(id: unknown\) \{ if \(!\(await mismoOrigen\(\)\)\) return null; return typeof id === "string" \? accesoPanel\(id, "ord"\) : null; \}/.test(sinComent(MK))) falla(G, MK, 0, "mercCancelarNegocio: «ord» y además el dueño, «todo el panel» o «Cobros» ANTES de cancelar, con el negocio y el actor de la sesión");
+    if ((pc.match(/\bdevolverAlCancelar\(/g) ?? []).length !== 1 || /\b(?:devolverOperacion|devolverPago|soltarRetencion)\(/.test(pc)) falla(G, PC, 0, "una sola devolución: devolverAlCancelar en devolverTodo y nada más (ni devolverOperacion, devolverPago ni soltarRetencion sueltos)");
     // (3) Quién escribe la tabla y quién llama.
     for (const f of codigo) {
       if (!/^apps\/web\/.*\.(tsx?|jsx?|mjs)$/.test(f) || f.includes("node_modules") || f.includes("/.next/")) continue;
       const t = sinComent(f);
       if (f !== PC && /insert into order_business_cancellations\b/i.test(t)) falla(G, f, 0, "solo lib/pedido-cancelar.ts escribe order_business_cancellations (la fila es el candado de «una vez»)");
-      if (f !== PC && f !== AP && f !== MK && /\bcancelarAceptadoNegocio\b/.test(t)) falla(G, f, 0, "cancelarAceptadoNegocio solo se llama desde la acción del panel (pedidoCancelar y mercCancelarNegocio: permiso y sesión)");
-      if (![PC, AQ, AV].includes(f) && /\bcancelarAceptadoEquipo\b/.test(t)) falla(G, f, 0, "cancelarAceptadoEquipo solo se llama desde las acciones del Super Admin (acciones-pedidos-equipo y «Cancelar en DoorDash y el pedido»)");
+      if (f !== PC && f !== AP && /\bcancelarAceptadoNegocio\b/.test(t)) falla(G, f, 0, "cancelarAceptadoNegocio solo se llama desde la acción del panel (pedidoCancelar: permiso y sesión)");
     }
     // (4) La base: única y solo inserción; nada después lo quita.
     const m = readFileSync(M, "utf8").replace(/--.*$/gm, "");
@@ -21149,7 +21112,7 @@ const guardianes = {
         "resenaOcultar", "novedadOcultar", "vacanteOcultar", "comentarioOcultar", "tipoForzado", "especialidadVerificar", "precioCorregir", "quienCorregir", "moduloPausar", "propiedadOcultar", "mayoresRevisar", "carroOcultar", "puntoCorregir", "pedirFusion", "noEsDuplicado",
         "pedirCategoria", "pedirTransferencia", "accesoPanelEquipo"].map((x) => [x, ["hacer"]])),
       [PL]: Object.fromEntries(["planExtender", "planCortesia", "planQuitarCortesia", "planReintentar", "planAnular"].map((x) => [x, ["hacer"]])),
-      [AD]: { pagosPausar: [] }, [A + "acciones-cotizaciones.ts"]: { cotizacionCerrar: [] }, [A + "acciones-pedidos-equipo.ts"]: { pedidoCancelarEquipo: ["cancelarAceptadoEquipo"] }, [ACP]: { compaAutoNegocio: [], compaPausarEn: ["pausarEn"], compaLevantar: ["levantarPausa"], compaHilo: ["apagarEnHilo"], compaNumero: ["agregarNumero"], compaNumeroRetirar: ["retirarNumero"] },
+      [AD]: { pagosPausar: [] }, [A + "acciones-cotizaciones.ts"]: { cotizacionCerrar: [] }, [ACP]: { compaAutoNegocio: [], compaPausarEn: ["pausarEn"], compaLevantar: ["levantarPausa"], compaHilo: ["apagarEnHilo"], compaNumero: ["agregarNumero"], compaNumeroRetirar: ["retirarNumero"] },
       [AH]: { hoyRetirar: [] }, [ATX]: { devolverTx: [], devolverOtraVezTx: ["devolverOtraVez"], devueltaPorFueraTx: ["devueltaPorFuera"] },
       [A + "acciones-alcohol.ts"]: { licAlcProponer: [], licAlcConfirmar: [], licAlcRechazar: [], licAlcRevocar: [], alcNegocioPausa: ["hacer"], alcArticuloPausa: ["hacer"],
         alcCuenta: ["cuentaSinAlcohol"], alcCasoCerrar: ["cuentaSinAlcohol"], alcPropuestaCancelar: [], alcCatalogoConfirmar: [] },
@@ -31003,9 +30966,6 @@ const guardianes = {
     const SITIOS = [
       ["apps/web/app/api/repartidor/foto/route.ts", "select o.id::text from operations o join delivery_drivers d on d.id = o.driver_id", "la foto de la prueba la sube quien lleva ESE pedido (d.id = o.driver_id), sea fijo o independiente; el negocio sale del pedido, no del repartidor"],
       ["apps/web/lib/pedido-cancelar.ts", "(select d.user_id::text from delivery_drivers d where d.id = o.driver_id)", "BX · el repartidor que ESTE pedido tiene asignado (o.driver_id) recibe el aviso de que se canceló: vale igual para un fijo o un independiente"],
-      ["apps/web/lib/encargo-no-entregado.ts", "(select d.user_id::text from delivery_drivers d where d.id = o.driver_id) as drv", "A-1 · el repartidor que ESTE pedido tiene asignado (o.driver_id) recibe el aviso de que se cerró, fijo o independiente"],
-      ["apps/web/lib/nadie-abre.ts", "with r as (select o.id, o.city_id, d.user_id as uid, d.display_name as rep", "A-1 · las tres pruebas de «nadie abre» son de quien lleva ESE pedido (d.id = o.driver_id), fijo o independiente; el negocio no se lee del repartidor"],
-      ["apps/web/lib/nadie-abre.ts", "select o.id::text, o.business_id as negocio, d.display_name as rep, o.stage, o.alcohol from operations o join delivery_drivers d", "A-1 · avisa «nadie abre» quien lleva ESE pedido (d.id = o.driver_id), fijo o independiente; el negocio sale del pedido"],
       ["apps/web/lib/chofer.ts", "select r.business_id as biz from trip_runs r join delivery_drivers d on d.id = r.driver_id", "la salida (trip_runs) es del negocio y él la asigna a SUS choferes (asignarChofer acota business_id): un independiente nunca tiene una"],
       ["apps/web/lib/repartidor-admin.ts", "o.business_id as biz, o.city_id as city from operations o join delivery_drivers d on d.id = o.driver_id where o.number = $1 and d.user_id = $2", "la incidencia de un pedido que llevó esa persona: el negocio y la ciudad salen del pedido, valga para fijo o independiente"],
       ["apps/web/lib/repartidor-admin.ts", "update delivery_drivers set online = false where user_id = $1 and status = 'active'", "una sanción de To'Latino desconecta a la persona en TODAS sus fuentes: lo que la mantiene fuera es la base (delivery_drivers_fuente y driver_profiles_antes miran repartidor_sancionado, y la sanción ya está escrita); esto y el perfil la apagan a la vista"],
@@ -38444,7 +38404,6 @@ const guardianes = {
         cobrar: [true, (P, x) => P.cobrar(x.pi, 1000, 100)],
         liberar: [true, (P, x) => P.liberar(x.pi)],
         devolver: [true, (P, x) => P.devolver(x.pi, 100, "g-dev")],
-        devolverComision: [true, (P, x) => P.devolverComision(x.pi)],
         cuentaEnlace: [false, (P, x) => P.cuentaEnlace(x.acct, "/v", "/o")],
         cuentaPanel: [false, (P, x) => P.cuentaPanel(x.acct)],
         disputaResponder: [false, (P, x) => P.disputaResponder(x.dp, { texto: "t", producto: "p", cliente: "c", fecha: "2026-12-09" })],

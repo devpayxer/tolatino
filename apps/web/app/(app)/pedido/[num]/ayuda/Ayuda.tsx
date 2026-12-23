@@ -33,7 +33,7 @@ export function Ayuda({ p, puede, delivery, repone, conFoto, soloNoLlego, noEntr
     frio: ["hot", E2("Llegó frío o mal preparado", "Cold or poorly made"), E2("Dinos qué plato y qué pasó", "Tell us which dish and what happened")],
     danado: ["water", E2("Llegó dañado o derramado", "Damaged or spilled"), E2("Derramado, aplastado o con el envase roto", "Spilled, crushed or broken container")],
     tarde: ["clock", E2("Llegó tarde", "Arrived late"), E2("Después de la hora que te dijeron", "After the time they told you")],
-    nollego: ["home", E2("No me llegó", "It never arrived"), noEntregado ? E2("El negocio dice que no se entregó y no estás de acuerdo", "The business says it was not delivered and you disagree") : soloNoLlego ? E2("Ya debió llegar y no lo tienes", "It should have arrived by now and you don't have it") : E2("Lo marcaron entregado y no lo tienes", "Marked delivered and you don't have it")],
+    nollego: ["home", E2("No me llegó", "It never arrived"), noEntregado ? E2("El negocio dice que no se entregó y no estás de acuerdo", "The business says it was not delivered and you disagree") : soloNoLlego ? E2("Pasó su franja y no lo tienes", "Its time window passed and you don't have it") : E2("Lo marcaron entregado y no lo tienes", "Marked delivered and you don't have it")],
     pago: ["card", E2("Problema con el pago", "Payment issue"), p.pago ? E2(`Lo que se cobró en tu ${p.pago.tarjeta ?? "tarjeta"}`, `What was charged to your ${p.pago.tarjeta ?? "card"}`) : E2("Lo que pagaste al recibir o en el local", "What you paid on delivery or in store")],
     otro: ["chat", E2("Otro problema", "Something else"), E2(`Cuéntale a ${p.negocio.nombre} qué pasó`, `Tell ${p.negocio.nombre} what happened`)],
   };

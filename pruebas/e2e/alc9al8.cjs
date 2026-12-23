@@ -43,10 +43,7 @@ ok(P.fechaParaEnviar('01/15/1990') === '1990-01-15' && P.fechaParaEnviar('02/30/
 
 console.log('El servidor usa lo traducido');
 const A = leer('apps/web/app/repartidor/acciones.ts'), M = leer('apps/web/app/panel/acciones-mercado.ts');
-// A-1 · Solo repProblema: «Nadie abre» (repNadieAbre) avisa siempre con biz_dlv_issue porque no acepta un pedido con alcohol (se comprueba aquí).
-const REP = A.slice(A.indexOf('export async function repProblema('), A.indexOf('export async function repNadieAbre('));
-ok(REP.length > 100 && /if \(o\.alcohol\) return no\(/.test(leer('apps/web/lib/nadie-abre.ts')), '«Nadie abre» no acepta un pedido con alcohol: ese va por «No se puede entregar», con la revisión');
-ok(/r\.tpl \?\? "biz_dlv_issue"/.test(REP) && !/avisarNegocio\(r\.aviso\.negocio, "biz_dlv_issue"/.test(REP), 'repProblema manda el aviso que dice la lógica (biz_alc_vuelve) y no siempre biz_dlv_issue');
+ok(/r\.tpl \?\? "biz_dlv_issue"/.test(A) && !/avisarNegocio\(r\.aviso\.negocio, "biz_dlv_issue"/.test(A), 'repProblema manda el aviso que dice la lógica (biz_alc_vuelve) y no siempre biz_dlv_issue');
 ok(/try \{ r = await pasoRepartidor[^\n]*errorDeBaseAlcohol/.test(A), 'repPaso dice el error de la base en palabras (no lo deja subir crudo)');
 ok(/export async function repRevisarId/.test(A) && /revisarId\(u\.id, "repartidor"/.test(A) && /d\.user_id = \$1/.test(A), 'repRevisarId existe, es del repartidor y solo de SU pedido');
 ok(/errorDeBaseAlcohol\(e\)/.test(M) && /pasoMercado/.test(M), 'mercPaso (panel del mercado) dice el error en palabras');

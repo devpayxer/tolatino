@@ -20,7 +20,7 @@ Dos casos de urgencia viven dentro del **auxilio en carretera** (mira «Auxilio 
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
 |---|---|
-| Ningún negocio Pro 24/7 llega a donde estás | Te lo dice y enseña a quién **llamar directo**, si hay. No se cobra nada. |
+| Ningún negocio 24/7 llega a donde estás | Te lo dice y ofrece **Llamar al negocio**. No se cobra nada. |
 | Nadie acepta a tiempo | Queda «Nadie disponible»; puedes mandarla otra vez o llamar directo. |
 | El negocio no tiene urgencias 24/7 | El servicio dice **Llamar**; las llaves normales se reservan. |
 | Se pierde la llave y no hay copia | El negocio te dice si puede hacerla en el lugar o hay que llevar el carro. |
@@ -51,7 +51,7 @@ Two emergency cases live inside **roadside help** (see “Roadside help for your
 ### What happens in each case
 | Case | What happens |
 |---|---|
-| No Pro 24/7 business reaches where you are | It tells you and shows who to **call directly**, if any. Nothing is charged. |
+| No 24/7 business reaches where you are | It tells you and offers **Call the business**. Nothing is charged. |
 | Nobody accepts in time | It ends as “Nobody available”; you can send it again or call directly. |
 | The business has no 24/7 emergency service | The service says **Call**; regular key jobs are booked. |
 | The key is lost and there is no copy | The business tells you whether it can make one on the spot or the car has to be brought in. |

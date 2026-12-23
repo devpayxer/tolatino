@@ -6,7 +6,7 @@ import { refrescar } from "@/lib/nativo/senal";
 import { useBrilloQr } from "@/lib/nativo/pantalla";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
-import { useState, type ComponentType, type ReactNode } from "react";
+import { useState, type ComponentType } from "react";
 import type { BoletoVista, OrdenVista } from "@/lib/boletos";
 import { diaCorto, dinero, hora } from "@/lib/evt-comun";
 import { useToast } from "../../comun";
@@ -45,7 +45,7 @@ export function TarjetaBoleto({ b, es, cuando, ancho, onClick }: { b: BoletoVist
   );
 }
 
-export function Orden({ o, es, cambio = null, franja = null }: { franja?: ReactNode; o: OrdenVista; es: boolean; cambio?: CambioOrden | null }) {
+export function Orden({ o, es, cambio = null }: { o: OrdenVista; es: boolean; cambio?: CambioOrden | null }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter();
   const [recibo, setRecibo] = useState(false);
@@ -177,14 +177,14 @@ export function Orden({ o, es, cambio = null, franja = null }: { franja?: ReactN
   return (
     <div data-pantalla="APP-EVT-ORDEN" className="min-h-[100dvh] bg-paper">
       <div data-screen-label="APP-EVT-ORDEN · móvil" className="flex flex-col gap-4 pb-10 lg:hidden">
-        {cab(false)}{franja && <div className="px-4">{franja}</div>}{boletos(false)}
+        {cab(false)}{boletos(false)}
         <div className="flex flex-col gap-3 px-4">{!cancelada && !cx && <OrderTracker steps={pasos} />}{acciones}{plazos}{recibo && reciboB}
           <button type="button" onClick={() => router.push("/cuenta/boletos")} className="inline-flex min-h-11 items-center self-start text-[13px] font-bold text-action">{E2("Mis boletos", "My tickets")}</button></div>
       </div>
       <div data-screen-label="APP-EVT-ORDEN · desktop" className="mx-auto hidden max-w-[1180px] px-[30px] pb-[60px] pt-[22px] lg:block">
         <button type="button" onClick={() => router.push("/cuenta/boletos")} className="inline-flex min-h-11 items-center gap-1.5 text-[13px] font-bold text-action"><Icon name="chevronLeft" size={16} strokeWidth={2} />{E2("Mis boletos", "My tickets")}</button>
         <div className="mt-3.5 grid grid-cols-[minmax(0,1fr)_400px] items-start gap-x-12">
-          <div className="flex min-w-0 flex-col gap-5">{cab(true)}{franja}{boletos(true)}</div>
+          <div className="flex min-w-0 flex-col gap-5">{cab(true)}{boletos(true)}</div>
           <aside className={`sticky top-[96px] flex flex-col gap-3 p-4 ${caja}`}>{!cancelada && !cx && <OrderTracker steps={pasos} />}{acciones}{plazos}{reciboB}</aside>
         </div>
       </div>

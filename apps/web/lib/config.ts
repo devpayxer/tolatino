@@ -125,7 +125,6 @@ export type ClaveConfig =
   | "ana_auto_min" // E-2 · Analítica de Auto por subcategoría: el mínimo de casos por cifra (0512; Configuración › Hogar y Auto)
   // 22 dic · las salidas de una cita confirmada (0583, lib/citas-salidas.ts)
   | "cita_nollego_min" | "cita_sinmarcar_h" | "cita_camino_min"
-  | "cita_prop_h" // 23 dic · cuánto tiene el cliente para contestar la hora que le propone el negocio (0594)
   | "veh_recordatorios" | "veh_int_aceite_m" | "veh_int_aceite_mi" | "veh_int_rot_m" | "veh_int_rot_mi" | "veh_int_insp_m" | "veh_recordatorio_hora"
   // C-2a · cotizar a hasta 3 en Auto y preguntar por una pieza: topes, plazos e interruptores (0494; Configuración › Hogar y Auto)
   | "sol_pq_n" | "sol_pq_abiertas" | "sol_pq_dia" | "sol_pq_max_neg" | "sol_pz_h" | "sol_pz_vale_h" | "sol_pq_auto" | "sol_pz"
@@ -147,7 +146,6 @@ export type ClaveConfig =
   // 9w-6 · llamada con número oculto: el intento, los límites y los Costos (0273)
   | "llamada_intento_seg" | "llamada_max_tramo" | "llamada_rafaga_10min" | "llamada_max_min" | "llamada_sin_intento_dia" | "llamada_sin_intento_hora_total" | "llamada_sin_intento_dia_total" | "llamada_sin_intento_parte_mes" | "llamada_costo_min_mils" | "llamada_numero_mes_cents" | "llamada_tope_mes_cents"
   | "llamada_pin_intentos" | "despacho_espera_corre_max_min"   // 9w-12o1
-  | "nadie_llamada_min_seg" | "nadie_llamada_separa_seg"   // A-1 · «Nadie abre»: cuándo cuenta una llamada (0565; los lee la base)
   // 9w-12h2 · el tope de los SMS con el link de la otra persona de un Mandao, por persona y por número (0289; los cuenta la base: mandao_link_cupo)
   | "mandao_sms_persona_dia" | "mandao_sms_destino_dia" | "mandao_sms_destino_semana"
   // 9w-12i1 · la geocerca de los pasos del viaje, cuán fresco es el punto y los mensajes fijos del repartidor por viaje (0290: los pide la base)

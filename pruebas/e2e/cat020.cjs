@@ -33,9 +33,9 @@ const titulos = (p) => aside(p).locator('[role="group"] > div').evaluateAll((E) 
     ok(orden.every((t, i) => T[i] === t), 'la columna: ' + T.join(' · '));
     ok(await aside(p).getByText('Precio', { exact: true }).count() === 0, 'sin Precio');
     const av = p.locator('[data-aviso="emergencia"]'); ok(await av.count() === 1, 'el aviso de emergencia arriba');
-    const nEm = Number(((await av.innerText()).match(/(\d+) negocios?/) || [])[1]);
+    const nEm = Number(((await av.innerText()).match(/(\d+) técnicos/) || [])[1]);
     await av.getByRole('link', { name: 'Ver ahora' }).click(); await p.waitForURL(/f=h24/); await p.waitForSelector('[data-resultados]');
-    ok(await total(p) === nEm && nEm > 0, `«Ver ahora»: ${nEm} negocios = ${await total(p)} resultados (número real)`);
+    ok(await total(p) === nEm && nEm > 0, `«Ver ahora»: ${nEm} técnicos = ${await total(p)} resultados (número real)`);
     ok((await p.locator('[data-aviso="emergencia"]').innerText()).includes('Mostrando emergencias 24/7'), 'el aviso pasa a «Mostrando emergencias 24/7»');
     await p.locator('[data-aviso="emergencia"]').getByRole('link', { name: 'Quitar' }).click(); await p.waitForFunction(() => !/h24/.test(location.search));
     await ir(p, '/c/hogar?f=sameday'); const c = await cuentaDe(fila(p, /^Llega hoy/)); ok(c === await total(p) || c > 0, '«Llega hoy» filtra');

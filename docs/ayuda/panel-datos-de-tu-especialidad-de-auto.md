@@ -7,7 +7,7 @@ Cada especialidad de Auto pide unos datos propios, y aquí solo ves los que pide
 
 - **Zona que cubres.** 10, 15, 20 o 30 millas: hasta dónde vas a donde está el carro.
 - **Interruptores.** Según tu especialidad: **Sala de espera**, **Transporte de cortesía**, **Vendes piezas**, **Instalas lo que vendes** y **Pago a plazos**.
-- **Atiendes las 24 horas.** Sale en tu página como atención las 24 horas y, con el plan Pro, recibes urgencias en carretera (mira «Urgencias de Auto y citas a domicilio»). Con el plan Free sales con tu teléfono en «Llama directo» cuando nadie las toma.
+- **Atiendes las 24 horas.** Sale en tu página como atención las 24 horas y, con el plan Pro, recibes urgencias en carretera (mira «Urgencias de Auto y citas a domicilio»).
 - **Tipos de vehículo.** Qué tipos recibes.
 - **Marcas que atiendes.** Las mismas marcas que el cliente elige en Mi vehículo. Sin marcas marcadas, atiendes todas.
 - **Garantía del trabajo.** Se pone arriba, en **GARANTÍA DEL TRABAJO**; esta sección te lo recuerda.
@@ -41,7 +41,7 @@ Each Auto specialty asks for some details of its own, and here you only see the 
 
 - **Area you cover.** 10, 15, 20 or 30 miles: how far you go to where the car is.
 - **Switches.** Depending on your specialty: **Waiting room**, **Courtesy ride**, **You sell parts**, **You install what you sell** and **Pay in installments**.
-- **Open 24 hours.** Shows on your page as 24-hour service and, with the Pro plan, you receive roadside emergencies (see “Auto emergencies and at-location appointments”). With the Free plan you show with your phone under “Call directly” when nobody takes them.
+- **Open 24 hours.** Shows on your page as 24-hour service and, with the Pro plan, you receive roadside emergencies (see “Auto emergencies and at-location appointments”).
 - **Vehicle types.** Which types you take.
 - **Makes you work on.** The same makes customers pick in My vehicle. With none marked, you work on all.
 - **Work warranty.** Set above, in **WORK WARRANTY**; this section reminds you.

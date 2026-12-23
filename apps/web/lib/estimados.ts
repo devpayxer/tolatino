@@ -176,15 +176,15 @@ function limpiar(L: unknown, extra: boolean): LineaOk[] | Bi {
     if (!["now", "soon", "later"].includes(urg)) return { es: "Cada línea dice si es necesaria ahora, recomendada o puede esperar.", en: "Each line says if it is needed now, recommended or can wait." };
     const t = String(x.t ?? "").trim().replace(/\s+/g, " "), why = String(x.why ?? "").trim().replace(/\s+/g, " ");
     if (t.length < 2 || t.length > 90) return { es: "Cada línea lleva qué es (2 a 90 letras).", en: "Each line needs what it is (2 to 90 characters)." };
-    if (why.length < 2 || why.length > 240) return { es: `«${t}»: di por qué hace falta.`, en: `“${t}”: say why it is needed.` };
+    if (why.length < 2 || why.length > 240) return { es: `«${t}»: di por qué hace falta (la medida o el código).`, en: `“${t}”: say why it is needed (the measurement or the code).` };
     const P = Array.isArray(x.piezas) ? x.piezas : [];
     if (P.length > 6) return { es: "Hasta 6 piezas o materiales por línea.", en: "Up to 6 parts or materials per line." };
     const parts = P.map((p, j) => ({ n: { es: String(p?.n ?? "").trim().slice(0, 60), en: String(x.piezasEn?.[j] ?? p?.n ?? "").trim().slice(0, 60) }, cents: Math.round(Number(p?.cents)) }));
-    if (parts.some((p) => !p.n.es || !(p.cents >= 0) || p.cents > 2000000)) return { es: `«${t}»: cada pieza o material lleva nombre y precio.`, en: `“${t}”: each part or material needs a name and a price.` };
+    if (parts.some((p) => !p.n.es || !(p.cents >= 0) || p.cents > 2000000)) return { es: `«${t}»: cada pieza lleva nombre y precio.`, en: `“${t}”: each part needs a name and a price.` };
     const horas = Math.round(Number(x.horas) * 10) / 10;
     if (!(horas >= 0) || horas > 200) return { es: `«${t}»: las horas van de 0 a 200.`, en: `“${t}”: hours go from 0 to 200.` };
     const partsC = parts.reduce((n, p) => n + p.cents, 0);
-    if (partsC + horas <= 0) return { es: `«${t}»: ponle precio (pieza, material o mano de obra).`, en: `“${t}”: give it a price (part, material or labor).` };
+    if (partsC + horas <= 0) return { es: `«${t}»: ponle precio (pieza o mano de obra).`, en: `“${t}”: give it a price (part or labor).` };
     const foto = typeof x.foto === "string" && UUID.test(x.foto) ? x.foto : null;
     if ((urg === "now" || extra) && !foto) return { es: `«${t}»: lo necesario ahora va con foto (el cliente la ve).`, en: `“${t}”: what is needed now goes with a photo (the client sees it).` };
     out.push({ urg: urg as LineaOk["urg"], t: { es: t, en: String(x.tEn ?? t).trim().slice(0, 90) || t }, why: { es: why, en: String(x.whyEn ?? why).trim().slice(0, 240) || why }, parts, partsC, horas, foto });

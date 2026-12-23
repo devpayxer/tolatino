@@ -1,6 +1,6 @@
 # Pedido del mercado · Market order
 
-_Pantallas: la página de un mercado › Productos › «Tu pedido» (`/n/{negocio}/mercado`) y tu pedido (`/mercado/{M-…}`). Versión: 23 dic 2026.
+_Pantallas: la página de un mercado › Productos › «Tu pedido» (`/n/{negocio}/mercado`) y tu pedido (`/mercado/{M-…}`). Versión: 22 dic 2026.
 Audiencia: vecino. Tema: pedidos._
 
 ## Cómo funciona
@@ -71,23 +71,6 @@ Para el mercado: con repartidores en la app (Panel › Entrega › Tus repartido
 en el pedido: **Ofrecer a los que están en línea** (cuenta regresiva), **Asignar** a uno, o **Va en camino · lo llevo yo**. Con el código de
 recogida encendido, le dices el código al repartidor al darle el pedido (o tocas **Ya se lo di**). Desde que el repartidor lo tiene, ves su
 estado y el mapa; **«Entregado» es suyo** (con la prueba) y ahí se cobra lo real. Si no puede terminarlo, **Quitar** y lo terminas tú.
-
-## Si se cancela o no llega
-| Caso | Qué pasa y cuánto vuelve |
-|---|---|
-| El mercado lo cancela **ya aceptado**, antes de que salga | **Vuelve todo**: lo retenido se suelta, también los $X más que hubieras aprobado, y lo ya cobrado se devuelve entero. Te llega el motivo. |
-| El equipo de To'Latino lo cancela antes de que salga | Lo mismo: vuelve todo, con el motivo. |
-| **El mercado no pudo llevarlo** | **Vuelve todo**, con el envío y la propina. |
-| **Nadie lo recibió** | Se quedan cobrados solo **el envío y la propina**, porque el viaje se hizo. Los productos y su impuesto no los pagas. |
-| **No me llegó** | Sale en tu pedido cuando lleva más de **1 hora** en camino, y si se marcó «Entregado», hasta **7 días** después. Contesta el mercado (24 horas) y, si no, lo revisa To'Latino. |
-
-- **¿Cuándo puede decir el mercado que nadie lo recibió?** Cuando su repartidor esperó 5 minutos en tu puerta, te llamó 2 veces desde la app y dejó una foto.
-  Si falta algo de eso, solo puede cerrarlo como «No pudimos llevarlo», con todo de vuelta.
-- **¿Y si no estoy de acuerdo?** Pide ayuda desde el pedido, hasta 7 días después de que se cerró.
-- **¿Puedo pedir que me lo repongan si no llegó?** Mientras no conste como entregado, no: pide que no te lo cobren o que te lo devuelvan.
-- **¿Me cobran algo si lo cancelan?** No. Si tu tarjeta tarda en soltar lo retenido, tu pedido lo dice.
-
-**Para el mercado:** los pasos están en «Cancelar un pedido ya aceptado» y en «Panel: Entrega» › «No se pudo entregar».
 
 ## English
 
@@ -161,20 +144,3 @@ For the market: with drivers in the app (Dashboard › Delivery › Your drivers
 **Offer to online drivers** (countdown), **Assign** to one, or **On the way · I take it**. With the pickup code on, you tell the driver the code
 when you hand over the order (or tap **Already handed over**). Once the driver has it, you see their status and the map; **"Delivered" is theirs**
 (with proof) and that is when the real total is charged. If they cannot finish, **Remove** them and finish it yourself.
-
-### If it is cancelled or does not arrive
-| Case | What happens and how much comes back |
-|---|---|
-| The market cancels it **after accepting**, before it leaves | **Everything comes back**: the hold is released, including the $X more you may have approved, and anything already charged is refunded in full. You get the reason. |
-| The To'Latino team cancels it before it leaves | The same: everything comes back, with the reason. |
-| **The market could not deliver it** | **Everything comes back**, delivery fee and tip included. |
-| **Nobody received it** | Only **the delivery fee and the tip** stay charged, because the trip was made. You do not pay for the products or their tax. |
-| **It never arrived** | It shows on your order once it has been on its way for more than **1 hour** and, if it was marked "Delivered", up to **7 days** later. The market replies (24 hours) and, if not, To'Latino reviews it. |
-
-- **When can the market say nobody received it?** When its driver waited 5 minutes at your door, called you 2 times from the app and left a photo. If any of
-  that is missing, it can only be closed as "We could not deliver it", with everything back.
-- **What if I disagree?** Ask for help from the order, up to 7 days after it was closed.
-- **Can I ask for a replacement if it did not arrive?** Not until it is marked as delivered: ask not to be charged or to get your money back.
-- **Am I charged anything if it is cancelled?** No. If your card takes a while to release the hold, your order says so.
-
-**For the market:** the steps are in "Cancel an accepted order" and in "Dashboard: Delivery" › "Could not deliver".

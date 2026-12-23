@@ -11,7 +11,6 @@ import { responderAyuda } from "@/lib/ayuda";
 import type { Res } from "./acciones";
 import { centavosEnteros, MONTO_MAL, motivoDinero, MOTIVO_DEVOLUCION_MAX, usd } from "@/lib/dinero-comun";
 import type { DevCancelar, DevCuenta, SoltadaVista } from "@/lib/devolucion-cancelar";
-import type { PruebaNadie } from "@/lib/encargo-no-entregado-comun";
 
 /* Pedidos desde el panel (Panel v2 · Hoy, Clientes y Lo que vendes › Pedidos en línea). Responder y mover un pedido
    pide acceso a «Hoy y pedidos» (ord); los ajustes de Pedidos en línea, a «Lo que vendes» (cat). Cada paso queda en la
@@ -75,18 +74,6 @@ export async function encargoNoEntregado(id: string, numero: string, motivo: str
   if (a.kind !== "owner" && !a.partes.includes("all") && !a.partes.includes("pay")) return no("Cerrar un encargo que no se entregó devuelve dinero: lo hace el dueño o quien tiene «Cobros».", "Closing an undelivered special order refunds money: the owner or someone with “Payouts” does it.");
   const r = await (await import("@/lib/encargo-no-entregado")).noEntregado({ negocio: a.negocio.id, numero: String(numero ?? ""), userId: a.yo.id, motivo, visto });
   return r.ok ? { ok: true, devolucion: r.devolucion } : { ok: false, mensaje: r.msg, ...(r.cambio != null ? { cambio: r.cambio } : {}) };
-}
-
-/* A-1 · Lo mismo en un pedido de comida normal: «No pudimos llevarlo» (vuelve todo) o «Nadie lo recibió» (con las tres pruebas del repartidor; faltan dice
-   cuáles no están). dinero: la frase de lo que pasó, ya escrita por el servidor. */
-export type ResNoEntregadoPanel = Res & { devolucion?: DevCancelar; dinero?: { es: string; en: string }; cambio?: number; faltan?: PruebaNadie[] };
-export async function pedidoNoEntregado(id: string, numero: string, motivo: string, visto: number): Promise<ResNoEntregadoPanel> {
-  const a = await entrar(id, "ord");
-  if (!a) return SIN_ACCESO;
-  if (a.kind !== "owner" && !a.partes.includes("all") && !a.partes.includes("pay")) return no("Cerrar un pedido que no se entregó mueve dinero: lo hace el dueño o quien tiene «Cobros».", "Closing an undelivered order moves money: the owner or someone with “Payouts” does it.");
-  if (!/^\d{1,12}$/.test(String(numero ?? ""))) return no("Ese pedido no existe.", "That order does not exist.");
-  const r = await (await import("@/lib/encargo-no-entregado")).noEntregado({ negocio: a.negocio.id, numero: String(numero), userId: a.yo.id, motivo, visto });
-  return r.ok ? { ok: true, devolucion: r.devolucion, dinero: r.dinero } : { ok: false, mensaje: r.msg, ...(r.cambio != null ? { cambio: r.cambio } : {}), ...(r.faltan ? { faltan: r.faltan } : {}) };
 }
 
 /* 9n-2 · «Pedir reseña» (L248) en un pedido entregado: el cliente recibe «¿Cómo estuvo?» (campana y, si no abre la app, SMS). Una vez por pedido. */

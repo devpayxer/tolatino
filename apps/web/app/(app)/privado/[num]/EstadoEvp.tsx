@@ -4,11 +4,10 @@
    dinero, las acciones, LO QUE PEDISTE y, si no pudieron, OTROS QUE HACEN EVENTOS PRIVADOS. Escritorio: la columna con el restaurante y TU EVENTO.
    Los montos vienen del servidor (la propuesta guardada); aquí solo se muestran. Hueco compuesto: «Pedir un cambio» y el cambio de un evento
    confirmado (hoja con los campos del formulario y la misma tarjeta de la propuesta). */
-import { cancelaPrivado } from "@/lib/puede-cancelar";
 import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
-import { useRef, useState, type ComponentType, type ReactNode } from "react";
+import { useRef, useState, type ComponentType } from "react";
 import { AREAS_EVP, HORAS_EVP, OCASIONES, PRESUPUESTOS, diaEvp, dinero, horaL, lbl, nm } from "@/lib/evento-privado-comun";
 import type { EvpVista } from "@/lib/evento-privado";
 import { MetodoPago, marcaL, tarjetaL, type ModoTarjeta, type Tarjeta } from "../../pago/MetodoPago";
@@ -28,7 +27,7 @@ const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const hora = (t: number | undefined) => (t ? new Date(t).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: "America/New_York" }) : "");
 type Q = NonNullable<EvpVista["quote"]>;
 
-export function EstadoEvp({ x, es, pago, franja = null }: { franja?: ReactNode; x: EvpVista; es: boolean; pago: { modo: ModoTarjeta; pk: string | null; tarjetas: Tarjeta[] } | null }) {
+export function EstadoEvp({ x, es, pago }: { x: EvpVista; es: boolean; pago: { modo: ModoTarjeta; pk: string | null; tarjetas: Tarjeta[] } | null }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter(), B = x.negocio.nombre;
   const [ocupado, setOcupado] = useState(false), [error, setError] = useState<string | null>(null), [flash, setFlash] = useState<string | null>(null);
   const [cx, setCx] = useState(false), [cambio, setCambio] = useState(false), [rechazo, setRechazo] = useState(false);
@@ -149,7 +148,7 @@ export function EstadoEvp({ x, es, pago, franja = null }: { franja?: ReactNode; 
     { l: E2("No, gracias", "No, thanks"), v: "secondary", on: () => void correr(() => evpClienteAccion(x.numero, "nogracias"), E2("Listo: no se cobró nada", "Done: nothing was charged")), ic: "close", off: ocupado }];
   if (st === "confirmed") acts = [{ l: E2("Agregar al calendario", "Add to calendar"), v: "secondary", on: ics, ic: "calendar" }, ...(llegar ? [{ l: E2("Cómo llegar", "Directions"), v: "secondary", on: llegar, ic: "pin" }] : []),
     { l: E2("Mensaje", "Message"), v: "secondary", on: mensaje, ic: "chat" }, ...(!det && x.asks.length < x.cambiosMax && !x.pasada ? [{ l: E2("Pedir un cambio", "Ask for a change"), v: "secondary", on: () => setCambio(true), ic: "edit" }] : []),
-    ...(cancelaPrivado(x) ? [{ l: E2("Cancelar el evento", "Cancel the event"), v: "secondary", on: () => setCx(true), ic: "close" }] : [])];
+    ...(!x.pasada ? [{ l: E2("Cancelar el evento", "Cancel the event"), v: "secondary", on: () => setCx(true), ic: "close" }] : [])];
   if (st === "declined" || st === "expired") acts = [{ l: E2("Probar otra fecha", "Try another date"), v: "primary", on: otraVez, ic: "calendar" }, { l: E2("Reservar mesas aparte", "Book separate tables"), v: "secondary", on: () => router.push(`/n/${x.negocio.id}?tab=rsv`), ic: "restaurant" }];
   if (st === "cancelled") acts = [{ l: E2("Pedir otro evento", "Request another event"), v: "secondary", on: otraVez, ic: "party" }];
   if (st === "done") acts = [...(!x.resena ? [{ l: E2("Calificar", "Rate"), v: "primary", on: () => router.push(`/n/${x.negocio.id}/resena?pedido=${x.numero}`), ic: "star" }] : []),
@@ -195,7 +194,6 @@ export function EstadoEvp({ x, es, pago, franja = null }: { franja?: ReactNode; 
         <h1 className="m-0 text-balance font-display text-[24px] font-extrabold leading-[1.12] tracking-[-0.035em] lg:text-[30px]">{h[0]}</h1>
         {h[1] ? <p className="m-0 text-pretty text-[14px] font-medium leading-[1.6] text-ink/[.68]">{h[1]}</p> : null}
       </div>
-      {franja}
       {flash && <div role="status" className="flex items-center gap-[9px] rounded-[14px] bg-signal/[.16] px-3.5 py-[11px]"><Icon name="check" size={15} color="var(--tl-open-text)" strokeWidth={2.4} /><span className="text-[12.5px] font-bold text-open-text">{flash}</span></div>}
       <div className="grid"><OrderTracker steps={steps} /></div>
       {q && st === "change_proposed" && tablaQ(q, `${E2("La propuesta de ", "Proposal from ")}${B}`, q.vence > Date.now() ? E2(`VÁLIDA ${Math.max(1, Math.round((q.vence - Date.now()) / 36e5))} H`, `VALID ${Math.max(1, Math.round((q.vence - Date.now()) / 36e5))} H`) : "", false)}

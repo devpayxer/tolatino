@@ -95,9 +95,9 @@ const foto = async (p, boton) => { const fc = p.waitForEvent('filechooser'); awa
   ok(await espera(() => det(C), 'confirmed|in') === 'confirmed|in', 'llegó a la casa');
   await h.goto(B + `/panel/${H}/hoy?det=cita:${C}`); await clic(ht.getByRole('button', { name: 'Armar el precio completo' }));
   await ht.getByLabel('QUÉ ES', { exact: true }).fill('Cambiar la válvula de la ducha');
-  await ht.getByLabel('POR QUÉ HACE FALTA', { exact: true }).fill('La válvula gotea por dentro y no cierra del todo.');
+  await ht.getByLabel('POR QUÉ · LA MEDIDA O EL CÓDIGO', { exact: true }).fill('La válvula gotea por dentro y no cierra del todo.');
   await ht.getByLabel('MATERIAL', { exact: true }).fill('Válvula Moen');
-  await ht.getByLabel('PRECIO DEL MATERIAL · DÓLARES', { exact: true }).fill('120');
+  await ht.getByLabel('PRECIO DE LA PIEZA · DÓLARES', { exact: true }).fill('120');
   for (let i = 0; i < 3; i++) await clic(ht.getByRole('button', { name: 'Mano de obra +' }));
   await foto(h, ht.getByText('Tomar o subir foto'));
   // 9b-1 · Antes de mandar: la foto subida (1/1) y el total con la pieza, la mano de obra y el impuesto que se escribieron (con la máquina

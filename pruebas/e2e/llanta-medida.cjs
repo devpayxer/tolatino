@@ -56,7 +56,7 @@ const UUID = () => require('crypto').randomUUID();
   const OT = cargar('apps/web/lib/oficios-texto.ts');
   const SC = cargar('apps/web/lib/solicitudes-comun.ts');
   const comunSub = cargar('apps/web/lib/catalogo-auto-comun.ts');
-  const CS = cargar('apps/web/lib/catalogo-sub.ts', { './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './attrs-plantilla': cargar('apps/web/lib/attrs-plantilla.ts'), './db': B, './catalogo-auto-comun': comunSub });
+  const CS = cargar('apps/web/lib/catalogo-sub.ts', { './attrs-plantilla': cargar('apps/web/lib/attrs-plantilla.ts'), './db': B, './catalogo-auto-comun': comunSub });
   const CIT = cargar('apps/web/lib/citas.ts', { './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': B }), './citas-salidas': require('../lib/dobles-salidas.cjs')(), './cambio-cita': cargar('apps/web/lib/cambio-cita.ts'), './total-servicio': cargar('apps/web/lib/total-servicio.ts'), './catalogo-sub': CS,
     './dias-especiales': cargar('apps/web/lib/dias-especiales.ts'), './visible-publico': cargar('apps/web/lib/visible-publico.ts'),
     './estimados': { estadoEstimado: async () => null }, './db': B, './acceso-db': { qAcceso: (_a, t, p) => q(t, p), txAcceso: (_a, f) => f(C) },
@@ -71,7 +71,7 @@ const UUID = () => require('crypto').randomUUID();
     './solicitudes': { ligarCita: async () => undefined, usarPre: async (_c, _u, num) => (num === 'P-999' ? { num, lo: 9000, hi: 11000, fotos: [], nota: '', lugar: null } : null) },
     './db': B, './cobros': COB, './citas': CIT, './oficios-publico': OP, './pagos/pasarela': PAS, './pagos/verificacion': VER, './catalogo-sub': CS, './lugar-auto': LUGAR, './oficios-texto': OT,
   });
-  const S = cargar('apps/web/lib/solicitudes.ts', { './directorio': { slugCat: (x) => x.toLowerCase() }, './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': B }), './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './estado-cliente': cargar('apps/web/lib/estado-cliente.ts'),
+  const S = cargar('apps/web/lib/solicitudes.ts', { './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': B }), './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './estado-cliente': cargar('apps/web/lib/estado-cliente.ts'),
     './config': CFG, './db': B, './modulo-pausa': cargar('apps/web/lib/modulo-pausa.ts'), './plazo-txt': cargar('apps/web/lib/plazo-txt.ts'),
     './vista-equipo': { soloLectura: () => false }, './catalogo-sub': CS, './oficios-texto': OT, './solicitudes-comun': SC,
     './fotos-privadas': cargar('apps/web/lib/fotos-privadas.ts', { './db': {}, './medios': {}, './fotos-variantes': {} }),

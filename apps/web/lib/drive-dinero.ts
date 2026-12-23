@@ -191,22 +191,18 @@ export async function cerrarDrive(x: CierreIn): Promise<{ ok: true; plan: PlanCi
       if (!(await hayAcceso(c as PoolClient))) await ponerAcceso(c as PoolClient, { sistema: "drive" }); // Seguridad · S-02 (0471)
       // El candado de la entrega (el libro y el recobro de la misma entrega van uno detrás del otro); lo congelado se lee después, sin candado.
       await c.query(`select id from drive_deliveries where id = $1::bigint for update`, [x.entrega]);
-      const d = (await c.query<{ id: string; op: string; fee: number | null; tax: number | null; tip: number | null; status: string; aceptada: boolean; returned: boolean; cliente: number; absorbe: boolean; merc: boolean }>(
+      const d = (await c.query<{ id: string; op: string; fee: number | null; tax: number | null; tip: number | null; status: string; aceptada: boolean; returned: boolean; cliente: number; absorbe: boolean }>(
         `select d.id::text, d.operation_id::text as op, d.fee_cents as fee, d.tax_cents as tax, d.tip_cents as tip, d.status, d.accepted_at is not null as aceptada,
-                d.returned_at is not null as returned, s.customer_cents as cliente, drive_vuelta_absorbe(d.city_id, coalesce(d.returned_at, now())) as absorbe,
-                exists (select 1 from operations o where o.id = d.operation_id and o.kind = 'market_order') as merc
+                d.returned_at is not null as returned, s.customer_cents as cliente, drive_vuelta_absorbe(d.city_id, coalesce(d.returned_at, now())) as absorbe
            from drive_deliveries d join operation_drive_splits s on s.operation_id = d.operation_id where d.id = $1::bigint`, [x.entrega])).rows[0];
       if (!d) throw new Error("drive: sin entrega");
       const ya = (await c.query<{ closing: string; refund: number; keep: boolean }>(`select closing, customer_refund_cents as refund, keep_transfer as keep from drive_closures where delivery_id = $1::bigint`, [d.id])).rows[0];
       if (ya) return { op: d.op, plan: null, refund: ya.refund, conserva: ya.keep, cierre: CIERRE_DE[ya.closing]! };
       const p = await cobroDe(c, d.op);
-      // A-1 · Un pedido del mercado se cobra al final: si el viaje se cancela (sin costo de DoorDash) con el dinero solo retenido, el cierre se anota igual (el
-      // crédito al libro) y no hay nada que devolver ni recobrar; lo retenido sigue con el pedido, o lo suelta quien lo cancela (lib/pedido-cancelar.ts).
-      const retenido = p?.status === "held" && d.merc && cobro === 0 && x.cierre.startsWith("cancela_");
-      if (!p || !(retenido || ["captured", "partially_refunded", "refunded"].includes(p.status))) throw Object.assign(new Error("drive: sin cobro"), { hint: "drive_sin_cobro" });
+      if (!p || !["captured", "partially_refunded", "refunded"].includes(p.status)) throw Object.assign(new Error("drive: sin cobro"), { hint: "drive_sin_cobro" });
       const costo = (d.fee ?? 0) + (d.tax ?? 0);
       const plan = planCierre(x.cierre, {
-        total: retenido ? 0 : p.total, fee: retenido ? 0 : p.fee, restante: retenido ? 0 : p.restante, costo, propina: d.tip ?? 0, tarifa: d.fee ?? 0, devuelto: p.todo, vuelta: d.returned,
+        total: p.total, fee: p.fee, restante: p.restante, costo, propina: d.tip ?? 0, tarifa: d.fee ?? 0, devuelto: p.todo, vuelta: d.returned,
         cobroDoorDash: cobro, cancelaPedido: !!x.cancelaPedido, vueltaAbsorbe: d.absorbe,
       });
       await c.query(

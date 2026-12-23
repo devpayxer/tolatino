@@ -1,7 +1,7 @@
 "use server";
 import { mismoOrigen } from "@/lib/cuenta";
 import { accesoPanel, type Acceso } from "@/lib/panel";
-import { entregar, deshacerLlegada, historial, exportarNegocio, llegadaMesa, ponerEntrega, cambiarReglasAforo, responderIncidencia, subirAforo, subirIncidenciaATolatino, type ConteoHist, type FilaHistorial, type Porteros, type TipoEntrega, type TipoExport } from "@/lib/puerta-flujo";
+import { entregar, deshacerLlegada, historial, exportarNegocio, llegadaMesa, ponerEntrega, ponerReglasAforo, reglasAforo, responderIncidencia, subirAforo, subirIncidenciaATolatino, type ConteoHist, type FilaHistorial, type Porteros, type TipoEntrega, type TipoExport } from "@/lib/puerta-flujo";
 import { fechaPropia } from "@/lib/puerta-panel";
 import type { Res } from "./acciones";
 
@@ -19,12 +19,13 @@ async function entrar(id: unknown): Promise<Acceso | null> {
 const bi = (m: { es: string; en: string }): Mal => ({ ok: false, mensaje: m });
 
 /* Aviso al X % (encendido o APAGADO: apagado no hay ámbar ni push) y freno al 100 %: el aforo y la hora de cerrar quedan como están (cambiar el aforo pide
-   motivo: evtPuertaSubirAforo). Llega solo el que se tocó. */
-export async function evtPuertaAvisoFreno(negocio: string, evento: string, x: { aviso?: boolean; freno?: boolean }): Promise<Res> {
+   motivo: evtPuertaSubirAforo). */
+export async function evtPuertaAvisoFreno(negocio: string, evento: string, x: { aviso: boolean; avisoPct: number; freno: boolean }): Promise<Res> {
   const a = await entrar(negocio);
   if (!a) return SIN_ACCESO;
-  const cambio = { ...(typeof x?.aviso === "boolean" ? { aviso: x.aviso } : {}), ...(typeof x?.freno === "boolean" ? { freno: x.freno } : {}) };
-  const r = await cambiarReglasAforo(negocio, a.yo.id, String(evento ?? ""), cambio, null);
+  const r0 = await reglasAforo(negocio, String(evento ?? ""));
+  if (!r0) return no("Ese evento no es de tu negocio.", "That event is not yours.");
+  const r = await ponerReglasAforo(negocio, a.yo.id, String(evento), { ...r0, aviso: x?.aviso !== false, avisoPct: Math.floor(Number(x?.avisoPct)), freno: x?.freno === true }, null);
   return r.ok ? { ok: true } : bi(r.msg);
 }
 /* «Subir el aforo» (o bajarlo): pide motivo y queda en el registro del negocio con el antes y el después. */

@@ -27,9 +27,9 @@ const { ok, sql, B, GO } = H;
       for (let i = 0; i < 6 && (await l.getAttribute('aria-checked')) !== 'true'; i++) { await l.click(); await c.p.waitForTimeout(800); }
       ok((await l.getAttribute('aria-checked')) === 'true', `${svc.name}: elige su lugar guardado`);
       await H.clic(c.p.getByRole('button', { name: chip, exact: true }));
-      await c.p.waitForFunction(() => /Pueden? ir \d/.test(document.body.innerText), null, { timeout: 60000 }).catch(() => {});
+      await c.p.waitForFunction(() => /Pueden ir \d/.test(document.body.innerText), null, { timeout: 60000 }).catch(() => {});
       const txt = await c.p.locator('body').innerText();
-      ok(/Pueden? ir \d/.test(txt), `${svc.name}: dice cuántos pueden ir (este taller: 24 horas, Pro, con punto y grúa con precio) · pantalla: ` + txt.replace(/\n+/g, ' | ').slice(0, 500));
+      ok(/Pueden ir \d/.test(txt), `${svc.name}: dice cuántos pueden ir (este taller: 24 horas, Pro, con punto y grúa con precio) · pantalla: ` + txt.replace(/\n+/g, ' | ').slice(0, 500));
       const dest = c.p.getByLabel('A dónde lo llevamos'); if (await dest.count() && !(await dest.inputValue())) await dest.fill('Taller de la calle 9');
       if (remolque) ok(await dest.count() > 0, 'el remolque pide a dónde lo llevan');
       await c.p.locator('input[maxlength="80"]').first().fill('Frente a la farmacia azul');

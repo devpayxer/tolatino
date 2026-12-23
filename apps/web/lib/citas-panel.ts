@@ -1,6 +1,4 @@
 import "server-only";
-import { LIMITE_SQL } from "./citas-salidas";
-import type { Limite } from "./plazo-txt";
 import { estadoEstimado, type EstadoEstimado } from "./estimados";
 import { db } from "./db";
 import { qAcceso, txAcceso } from "./acceso-db";
@@ -74,7 +72,7 @@ const PV_VISIBLE = `(o.status not in ('done', 'cancelled', 'declined', 'expired'
 export type CitaPanel = FilaCita & {
   gratis: boolean; // 0536 · el negocio marcó el servicio «Gratis»
   tel: string | null; nota: string | null; para: string; nombre: string | null; edad: string | null; opts: { g: Bi; o: Bi; p: number }[]; adds: { name: Bi; cents: number }[];
-  total: number; desde: boolean; pago: string | null; devuelto: number; fotos: string[]; responde: string | null; alt: { ymd: string; m: number; hasta: Limite | null } | null; cambio: { ymd: string; m: number; hasta: Limite | null } | null;
+  total: number; desde: boolean; pago: string | null; devuelto: number; fotos: string[]; responde: string | null; alt: { ymd: string; m: number; hasta: string } | null; cambio: { ymd: string; m: number; hasta: string } | null;
   tl: { t: Bi; at: string }[]; auto: boolean;
   eta: { ymd: string; m: number; txt: string } | null; // 21 dic (Auto D-3) · «Listo aprox.» que puso el taller (operations.ready_at, hora local del negocio)
   cant: CantMedida; // Cierre de Auto (CT) · cuántas unidades (por goma, sensor o eje); sin unidad o de antes, 1
@@ -101,7 +99,7 @@ export async function citaPanel(negocio: string, numero: string): Promise<CitaPa
   if (!/^C-\d{1,10}$/.test(numero)) return null;
   await vencerCitas({ negocio, numero });
   const r = (await qAcceso<FilaCita & { id: string; nota: string | null; det: Record<string, unknown>; total: number; pago: string | null; devuelto: number; fotos: string[]; responde: string | null; tz: string; auto: boolean; resp: Array<import("./catalogo-sub").Respuesta> | null; placa: string | null; vin: string | null;
-    alt: { ymd: string; m: number } | null; alt_hasta: Limite | null; chgp: { ymd: string; m: number } | null; chg_hasta: Limite | null;
+    alt: { ymd: string; m: number } | null; alt_hasta: string | null; chgp: { ymd: string; m: number } | null; chg_hasta: string | null;
     eta_ymd: string | null; eta_m: number | null; eta_txt: string | null; lp: import("./pago-local").ComoPago | null; lp_at: string | null; lp_falta: number | null }>({ negocio },
     `select o.id::text, ${COLS}, o.customer_note as nota, o.details as det, case when not $3::boolean then o.customer_answers end as resp,
             case when not $3::boolean and ${PV_VISIBLE} then o.customer_plate end as placa, case when not $3::boolean and ${PV_VISIBLE} then o.customer_vin end as vin, o.total_cents as total, p.status as pago, coalesce(p.refunded_cents, 0) as devuelto, c.timezone as tz,
@@ -112,9 +110,9 @@ export async function citaPanel(negocio: string, numero: string): Promise<CitaPa
             (o.ready_at at time zone c.timezone)::date::text as eta_ymd, (extract(hour from o.ready_at at time zone c.timezone) * 60 + extract(minute from o.ready_at at time zone c.timezone))::int as eta_m,
             to_char(o.ready_at at time zone c.timezone, 'FMDD/FMMM FMHH12:MI AM') as eta_txt,
             (select q.proposed from change_proposals q where q.operation_id = o.id and q.side = 'business' and q.status = 'open' order by q.id desc limit 1) as alt,
-            (select ${LIMITE_SQL("q.respond_by", "c.timezone")} from change_proposals q where q.operation_id = o.id and q.side = 'business' and q.status = 'open' order by q.id desc limit 1) as alt_hasta,
+            (select to_char(q.respond_by at time zone c.timezone, 'FMHH12:MI AM') from change_proposals q where q.operation_id = o.id and q.side = 'business' and q.status = 'open' order by q.id desc limit 1) as alt_hasta,
             (select q.proposed from change_proposals q where q.operation_id = o.id and q.side = 'customer' and q.status = 'open' order by q.id desc limit 1) as chgp,
-            (select ${LIMITE_SQL("q.respond_by", "c.timezone")} from change_proposals q where q.operation_id = o.id and q.side = 'customer' and q.status = 'open' order by q.id desc limit 1) as chg_hasta
+            (select to_char(q.respond_by at time zone c.timezone, 'FMHH12:MI AM') from change_proposals q where q.operation_id = o.id and q.side = 'customer' and q.status = 'open' order by q.id desc limit 1) as chg_hasta
        ${DESDE} join businesses b on b.id = o.business_id left join booking_policies bp on bp.business_id = o.business_id left join payments p on p.operation_id = o.id and p.kind = 'deposit'
       where o.business_id = $1 and o.number = $2 and o.kind = 'appointment'`, [negocio, numero, soloLectura()])).rows[0];
   if (!r) return null;
@@ -123,7 +121,7 @@ export async function citaPanel(negocio: string, numero: string): Promise<CitaPa
   const K: Record<string, Bi> = {
     sent: { es: "Pidió la cita", en: "Booking requested" }, accepted: { es: "Confirmada", en: "Confirmed" }, declined: { es: "No se pudo", en: "Declined" }, expired: { es: "Venció sin respuesta", en: "Expired without reply" },
     change_proposed: { es: "Propusiste otra hora", en: "You proposed another time" }, alt_accepted: { es: "Aceptó la otra hora", en: "Accepted the new time" }, alt_declined: { es: "No aceptó la otra hora", en: "Declined the new time" },
-    change_withdrawn: { es: "Retiraste la hora propuesta", en: "You withdrew the proposed time" }, alt_expired: { es: "Venció la otra hora", en: "The new time expired" }, cancelled: { es: "Canceló", en: "Cancelled" }, late: { es: "Avisó que llega tarde", en: "Said they are late" },
+    alt_expired: { es: "Venció la otra hora", en: "The new time expired" }, cancelled: { es: "Canceló", en: "Cancelled" }, late: { es: "Avisó que llega tarde", en: "Said they are late" },
     arrived: { es: "Llegó · en atención", en: "Arrived · in progress" }, on_the_way: { es: "Va en camino", en: "On the way" }, received: { es: "Recibió el carro", en: "Car received" },
     started: { es: "Empezó el trabajo", en: "Work started" }, ready: { es: "Listo", en: "Ready" }, noshow: { es: "No llegó", en: "No-show" }, done: { es: "Terminada", en: "Done" },
     changed: { es: "Cambió la hora", en: "Changed the time" }, change_requested: { es: "Pidió cambiar la hora", en: "Asked to change the time" }, change_accepted: { es: "Aceptaste el cambio", en: "You accepted the change" },
@@ -141,7 +139,7 @@ export async function citaPanel(negocio: string, numero: string): Promise<CitaPa
     numero: r.numero, who: r.who, svc: r.svc, ymd: r.ymd, dia: r.dia, m: r.m, dur: r.dur, st: r.st, con: r.con, dep: r.dep, chg: r.chg, late: r.late, hace: r.hace, rubro: (r as { rubro?: "auto" | "hogar" | null }).rubro ?? null, salud: d.rubro === "salud", dom: d.rubro === "auto" && d.dom === true,
     tel, nota: r.nota, para: d.para ?? "me", nombre: d.nombre ?? null, edad: d.edad ?? null, opts: d.opts ?? [], adds: d.adds ?? [], gratis: (r.det as { gratis?: boolean }).gratis === true, total: r.total, desde: (r.det as { desde?: unknown }).desde === true && !(est && (est.estimado || est.extras.length)), // con estimado, manda el estimado
     pago: r.pago, devuelto: r.devuelto, fotos: [...(r.fotos ?? []), ...(d.preFotos ?? [])], responde: r.responde, auto: r.auto,
-    alt: r.alt ? { ymd: r.alt.ymd, m: r.alt.m, hasta: r.alt_hasta } : null, cambio: r.chgp ? { ymd: r.chgp.ymd, m: r.chgp.m, hasta: r.chg_hasta } : null,
+    alt: r.alt ? { ymd: r.alt.ymd, m: r.alt.m, hasta: r.alt_hasta ?? "" } : null, cambio: r.chgp ? { ymd: r.chgp.ymd, m: r.chgp.m, hasta: r.chg_hasta ?? "" } : null,
     eta: r.eta_ymd && r.eta_m != null ? { ymd: r.eta_ymd, m: r.eta_m, txt: r.eta_txt ?? "" } : null,
     tl: tl.map((e) => ({ t: e.note ?? K[e.kind] ?? { es: e.kind, en: e.kind }, at: e.at })),
     enPersona: r.lp_falta != null && d.rubro !== "salud" && d.rubro !== "pro" ? { falta: r.lp_falta, como: r.lp, cuando: r.lp_at } : null,

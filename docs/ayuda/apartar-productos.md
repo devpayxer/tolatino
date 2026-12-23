@@ -1,7 +1,7 @@
 # Apartar productos · Hold products
 
 _Pantallas: ficha › pestaña **Tienda** (la hoja del artículo y la barra «Tu apartado»), `/n/{negocio}/apartar`, tu apartado `/apartado/{A-…}`, Panel ›
-Hoy › «Apartados» y su detalle. En las Tiendas la pestaña se llama **Productos**. Versión: 23 dic 2026. Audiencia: vecino. Tema: pedidos._
+Hoy › «Apartados» y su detalle. En las Tiendas la pestaña se llama **Productos**. Versión: 22 dic 2026. Audiencia: vecino. Tema: pedidos._
 
 ## Qué hace
 En la Tienda de un taller o de un negocio del hogar (baterías, gomas, termostatos, calentadores…) puedes **apartar** lo que
@@ -37,9 +37,6 @@ en la caja) o *Envío a tu casa* (llega en los días que dice la tienda, con el 
   que faltaba, se cobra menos y el resto se libera). Nunca se cobra más de lo retenido.
 - Ves **Va en camino** y, si la tienda pegó el enlace, **Ver el seguimiento**. Después la tienda marca **Entregado**.
 - Ya enviado no se puede cancelar desde la app: usa Mensaje o la ayuda con la compra.
-- **Si no te llega:** pasado el máximo de días que dijo la tienda **más 2** (con «3–5 días», a los 7 de haber salido), en tu apartado sale **No me
-  llegó**. Contesta la tienda en 24 horas y, si no, lo revisa To'Latino. Decirlo no mueve dinero solo.
-- **Si la tienda no pudo entregarlo**, lo cierra como **No se pudo entregar** y **te vuelve todo**, con el envío. Te llega el aviso con el motivo.
 
 ### Para el negocio
 - **Cobrar en línea lo que recogen:** se enciende en Lo que vendes › Tu herramienta (pide los pagos con tarjeta encendidos y que ya esté en tu
@@ -49,9 +46,6 @@ en la caja) o *Envío a tu casa* (llega en los días que dice la tienda, con el 
 - Hoy › **Apartados**: los que esperan que confirmes (arriba), los guardados y los recogidos de hoy.
 - Con envío: en el detalle pegas el **enlace de seguimiento** (opcional, https) y tocas **Enviado** (se cobra lo que va en la
   tarjeta del cliente); después **Entregado**. Si no lo envías en 6 días, se libera solo. Hoy te lo marca «POR ENVIAR».
-- **Un envío que no llegó:** en su detalle, **No se pudo entregar** › **No pudimos llevarlo**. Al cliente le vuelve todo, con el envío. En los envíos de
-  tienda no existe «Nadie lo recibió». Lo hace el dueño, quien tiene todo el panel, o quien tiene **Hoy y pedidos** y **Cobros**. Las existencias no vuelven solas: si
-  la pieza regresa, súmala tú. Si nadie lo cierra, te avisamos al pasar el máximo de días más 2, y 7 días después lo ve el equipo de To'Latino.
 - En el detalle: **Lo tengo · guárdalo**, **Falta esa talla · ofrecer otra** (eliges la talla de al lado que sí tienes, al
   mismo precio; solo salen tallas con existencia suficiente), **Falta uno** (eliges cuál; el cliente decide si sigue), **No lo
   tengo** y, cuando pasa, **Lo recogió**.
@@ -89,7 +83,6 @@ en la caja) o *Envío a tu casa* (llega en los días que dice la tienda, con el 
   la hoja del artículo y en «Revisa y envía».
 - **¿Y si no tienen mi talla?** Te ofrecen la de al lado al mismo precio; tú decides.
 - **¿Cuándo me cobran el envío?** Cuando la tienda lo envía. Antes solo se retiene.
-- **Mi envío dice que no se entregó. ¿Qué me cobran?** Nada: vuelve todo, con el envío. Si algo no cuadra, pide ayuda desde tu apartado hasta 7 días después.
 - **¿Puedo apartar varias cosas?** Sí, hasta 10 artículos distintos y 3 de cada uno.
 
 ## English
@@ -125,9 +118,6 @@ register) or *Ship to your home* (it arrives in the days the store says, with th
   something that was missing, you are charged less and the rest is released). You are never charged more than what was held.
 - You see **On the way** and, if the store pasted the link, **Track it**. After that the store marks it **Delivered**.
 - Once shipped it cannot be cancelled from the app: use Messages or the purchase help.
-- **If it does not arrive:** once the store's maximum number of days **plus 2** has passed (with "3–5 days", 7 days after it left), your hold shows **It
-  never arrived**. The store replies within 24 hours and, if not, To'Latino reviews it. Saying so does not move money by itself.
-- **If the store could not deliver it**, it closes it as **Could not deliver** and **everything comes back to you**, shipping included. You get the notice with the reason.
 
 #### For the business
 - **Charge pickup orders online:** turn it on in What you sell › Your tool (it needs card payments on and availability in your city). The hold shows
@@ -137,9 +127,6 @@ register) or *Ship to your home* (it arrives in the days the store says, with th
 - Today › **Holds**: the ones waiting for you to confirm (at the top), the kept ones and today's picked-up ones.
 - With shipping: in the detail you paste the **tracking link** (optional, https) and tap **Shipped** (what is on the customer's card is charged);
   then **Delivered**. If you do not ship it within 6 days, it is released by itself. Today marks it "TO SHIP" for you.
-- **A shipment that did not arrive:** in its detail, **Could not deliver** › **We could not deliver it**. The customer gets everything back, shipping included.
-  Store shipments have no "Nobody received it". The owner does it, or someone with the whole dashboard, or with **Today and orders** and **Payouts**. Stock does not
-  come back by itself: if the item returns, add it yourself. If nobody closes it, we alert you after the maximum number of days plus 2, and 7 days later the To'Latino team sees it.
 - In the detail: **I have it · hold it**, **Size is out · offer another** (you pick the next size that you do have, at the same price; only sizes
   with enough stock appear), **One is missing** (you pick which one; the customer decides whether to continue), **Not in stock** and, when it
   happens, **Picked up**.
@@ -178,5 +165,4 @@ for auto shops and home businesses, To'Latino sets them in its Configuration, an
   and in "Review and send".
 - **What if they do not have my size?** They offer you the next one at the same price; you decide.
 - **When am I charged for shipping?** When the store ships it. Before that it is only held.
-- **My shipment says it was not delivered. What am I charged?** Nothing: everything comes back, shipping included. If something is off, ask for help from your hold up to 7 days later.
 - **Can I hold several things?** Yes, up to 10 different items and 3 of each.

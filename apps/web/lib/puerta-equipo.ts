@@ -174,29 +174,20 @@ export async function salirPortero(userId: string, id: string): Promise<R> {
 
 /* ── REGLAS DE PUERTA (reentrada, pedir ID, hora de cerrar la puerta, aforo por puerta). No pasan por revisión: no cambian lo que se
    vendió ni el día (ver «cambio que importa», 6a); quedan en la auditoría del panel. ── */
-/* Solo lo que se tocó (cap: el aforo de UNA puerta; n nulo lo quita). Se aplica sobre lo guardado con el evento cerrado: una pantalla sin refrescar no devuelve lo demás a como estaba. */
-export type ReglasCambio = { reentrada?: boolean; pideId?: boolean; cierre?: number | null; cap?: { puerta: string; n: number | null } };
-type Reglas = { reentrada: boolean; pideId: boolean; cierre: number | null; caps: Record<string, number> };
-export async function reglasPuerta(negocio: string, eventoId: string, r: ReglasCambio, c: PoolClient): Promise<R & { antes?: Reglas; ahora?: Reglas }> {
+export type ReglasIn = { reentrada: boolean; pideId: boolean; cierre: number | null; caps: Record<string, number> };
+export async function reglasPuerta(negocio: string, eventoId: string, r: ReglasIn, cx?: PoolClient): Promise<R & { antes?: unknown }> {
   if (!ID.test(String(eventoId ?? ""))) return no("Ese evento no existe.", "That event does not exist.");
-  const antes = (await c.query<Reglas>(`select reentry as reentrada, id_required as "pideId", door_close_after_min as cierre, door_caps as caps from events
-     where id = $1::bigint and business_id = $2 and status not in ('cancelled', 'rejected', 'done') for no key update`, [eventoId, negocio])).rows[0];
-  if (!antes) return no("Este evento ya no cambia.", "This event can no longer change.");
-  const cierre = r.cierre === undefined ? antes.cierre : r.cierre === null ? null : Math.floor(Number(r.cierre));
+  const cierre = r.cierre == null ? null : Math.floor(Number(r.cierre));
   if (cierre !== null && !(cierre >= 0 && cierre <= 720)) return no("La hora de cerrar la puerta es hasta 12 h después de empezar.", "The door closing time is up to 12 h after the start.");
-  const caps: Record<string, number> = { ...(antes.caps ?? {}) };
-  if (r.cap) {
-    const p = String(r.cap.puerta ?? "").replace(/\s+/g, " ").trim().slice(0, 30), n = r.cap.n === null ? null : Math.floor(Number(r.cap.n));
-    if (n === null) delete caps[p];
-    else {
-      if (!p || !(n >= 1 && n <= 20000)) return no("El aforo de una puerta va de 1 a 20,000.", "A door’s capacity goes from 1 to 20,000.");
-      if (!(p in caps) && Object.keys(caps).length >= 6) return no("Hasta 6 puertas con aforo propio.", "Up to 6 doors with their own capacity.");
-      caps[p] = n;
-    }
-  }
-  const ahora: Reglas = { reentrada: r.reentrada ?? antes.reentrada, pideId: r.pideId ?? antes.pideId, cierre, caps };
-  await c.query(`update events set reentry = $2, id_required = $3, door_close_after_min = $4, door_caps = $5::jsonb where id = $1::bigint`, [eventoId, ahora.reentrada, ahora.pideId, ahora.cierre, JSON.stringify(ahora.caps)]);
-  return { ok: true, antes, ahora };
+  const caps: Record<string, number> = {};
+  for (const [k, v] of Object.entries(r.caps ?? {}).slice(0, 6)) { const n = String(k).replace(/\s+/g, " ").trim().slice(0, 30), x = Math.floor(Number(v)); if (n && x >= 1 && x <= 20000) caps[n] = x; }
+  const a = (await (cx ?? db()).query<{ antes: unknown }>(
+    `update events e set reentry = $3, id_required = $4, door_close_after_min = $5, door_caps = $6::jsonb
+       from (select reentry, id_required, door_close_after_min, door_caps from events where id = $1::bigint) x
+      where e.id = $1::bigint and e.business_id = $2 and e.status not in ('cancelled', 'rejected', 'done')
+      returning json_build_object('reentrada', x.reentry, 'pideId', x.id_required, 'cierre', x.door_close_after_min, 'caps', x.door_caps) as antes`,
+    [eventoId, negocio, !!r.reentrada, !!r.pideId, cierre, JSON.stringify(caps)])).rows[0];
+  return a ? { ok: true, antes: a.antes } : no("Este evento ya no cambia.", "This event can no longer change.");
 }
 
 /* ── Panel › la ficha del evento › PUERTA: porteros, reglas, la sesión del modo puerta y el Monitor en vivo de la fecha que se ve ── */

@@ -23,9 +23,6 @@ const { Icon, Button, Chip } = UI as unknown as Record<N, ComponentType<any>>;
 const K = "font-mono text-[10px] font-bold tracking-[0.2em] text-ink/60";
 const caja = "rounded-[18px] border border-ink/[.07] bg-white";
 const LIGHTS = (es: unknown): [string, string][] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [["ce", E2("Check engine", "Check engine")], ["bat", E2("Batería", "Battery")], ["temp", E2("Temperatura", "Temperature")], ["abs", E2("Frenos o ABS", "Brakes or ABS")], ["oil", E2("Aceite", "Oil")], ["tpms", E2("Presión de gomas", "Tire pressure")]]; };
-/* H-1b · Qué pregunta la casa según la subcategoría: marca y edad solo donde hay un equipo; fuera de la casa (exterior y jardín) no hay cuartos. */
-const CON_EQUIPO = new Set(["02", "04", "05", "06", "07", "08", "38", "39", "51", "53", "54", "55", "56", "57"].map((n) => `NEG-HOGAR-${n}`));
-const DE_AFUERA = new Set(["15", "23", "24", "25", "31", "32", "33", "34", "35", "36", "37", "38", "39", "45"].map((n) => `NEG-HOGAR-${n}`));
 const AREAS = (es: unknown): [string, string][] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [["cocina", E2("Cocina", "Kitchen")], ["bano", E2("Baño", "Bathroom")], ["sotano", E2("Sótano", "Basement")], ["cuarto", E2("Cuarto", "Bedroom")], ["sala", E2("Sala", "Living room")], ["afuera", E2("Afuera", "Outside")], ["toda", E2("Toda la casa", "Whole house")]]; };
 
 export function PreEstimado({ op, svcId, es, yo, pide = null, dom = false, dirs = [] }: { op: OficiosPublico; svcId: string; es: boolean; yo: boolean; pide?: AskServicio | null;
@@ -34,9 +31,6 @@ export function PreEstimado({ op, svcId, es, yo, pide = null, dom = false, dirs 
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter();
   const v = useOficio(op, es, yo)!;
   const s = op.servicios.find((x) => x.id === svcId)!, auto = op.rubro === "auto", nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es);
-  // La subcategoría del servicio; sin ella (lo que el dueño escribió a mano), las del negocio.
-  const subs = s.sub ? [s.sub] : op.subs, equipo = subs.some((x) => CON_EQUIPO.has(x)), afuera = subs.length > 0 && subs.every((x) => DE_AFUERA.has(x));
-  const areas = AREAS(es).filter(([k]) => !afuera || k === "afuera" || k === "toda");
   const [luces, setLuces] = useState<string[]>([]), [area, setArea] = useState<string | null>(null), [nota, setNota] = useState(""), [code, setCode] = useState("");
   const [marca, setMarca] = useState(""), [edad, setEdad] = useState(""), [cuando, setCuando] = useState("sem");
   const [fotos, setFotos] = useState<{ id: string; url: string }[]>([]), [subiendo, setSubiendo] = useState(false), [error, setError] = useState<string | null>(null), [ocupado, setOcupado] = useState(false);
@@ -71,7 +65,7 @@ export function PreEstimado({ op, svcId, es, yo, pide = null, dom = false, dirs 
     if (!yo) return entrar();
     if (miss.length || ocupado) return;
     setOcupado(true); setError(null);
-    const r = await pedirPreEstimado({ negocio: op.negocio.id, svc: s.id, luces, nota, code, cuando, area, marca: equipo ? marca : "", edad: equipo ? edad : "", fotos: fotos.map((f) => f.id), clave: clave.current, ...(pideTam && zSel != null ? { z: zSel } : {}), ...(dom ? { lugar } : {}),
+    const r = await pedirPreEstimado({ negocio: op.negocio.id, svc: s.id, luces, nota, code, cuando, area, marca, edad, fotos: fotos.map((f) => f.id), clave: clave.current, ...(pideTam && zSel != null ? { z: zSel } : {}), ...(dom ? { lugar } : {}),
       ...(P ? { resp: rps.slice(0, P.preguntas.length), seguro: P.ask.seguro ? seguro : null } : {}) }).catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
     setOcupado(false);
     if (r.ok) router.push(`/pre/${r.numero}`); else setError(es ? r.msg.es : r.msg.en);
@@ -117,28 +111,28 @@ export function PreEstimado({ op, svcId, es, yo, pide = null, dom = false, dirs 
             <div className="mt-2 flex flex-wrap gap-2">{LIGHTS(es).map(([k, l1]) => <Chip key={k} variant={luces.includes(k) ? "selected" : "filter"} onClick={() => setLuces(luces.includes(k) ? luces.filter((z) => z !== k) : [...luces, k])}>{l1}</Chip>)}</div></div>
         ) : (
           <div><div className={K}>{E2("¿DÓNDE ES?", "WHERE IS IT?")}</div>
-            <div className="mt-2 flex flex-wrap gap-2">{areas.map(([k, l1]) => <Chip key={k} variant={area === k ? "selected" : "filter"} onClick={() => setArea(area === k ? null : k)}>{l1}</Chip>)}</div></div>
+            <div className="mt-2 flex flex-wrap gap-2">{AREAS(es).map(([k, l1]) => <Chip key={k} variant={area === k ? "selected" : "filter"} onClick={() => setArea(area === k ? null : k)}>{l1}</Chip>)}</div></div>
         )}
         <div>
           <div className="flex justify-between gap-2.5"><span className={K}>{E2("CUÉNTANOS", "TELL US")}</span><span className="font-mono text-[9.5px] font-semibold text-ink/60">{nota.length} / 400</span></div>
           <textarea value={nota} onChange={(e) => setNota(e.target.value.slice(0, 400))} rows={3} aria-label={auto ? E2("Qué le pasa", "What is wrong") : E2("Qué pasa", "What is going on")}
-            placeholder={auto ? E2("Ej.: chilla al frenar desde hace una semana, más en la mañana…", "E.g. squeals when braking for a week, worse in the morning…") : E2("Ej.: desde cuándo pasa, dónde se ve y qué tan seguido…", "E.g. since when, where you see it and how often…")}
+            placeholder={auto ? E2("Ej.: chilla al frenar desde hace una semana, más en la mañana…", "E.g. squeals when braking for a week, worse in the morning…") : E2("Ej.: gotea debajo del fregadero desde ayer…", "E.g. leaking under the sink since yesterday…")}
             className="mt-2 box-border w-full resize-none rounded-[13px] border border-ink/[.12] px-[13px] py-[11px] text-[13px] font-medium leading-[1.5] outline-none" />
         </div>
         {auto ? (
           <div><div className={K}>{E2("CÓDIGO DEL ESCÁNER · SI LO TIENES", "SCANNER CODE · IF YOU HAVE IT")}</div>
             <input aria-label={E2("Código del escáner", "Scanner code")} value={code} onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9 ,]/g, "").slice(0, 20))} placeholder="P0420"
               className="mt-2 box-border h-11 w-full rounded-[13px] border border-ink/[.12] px-[13px] font-mono text-[13px] font-semibold outline-none" /></div>
-        ) : equipo && (
+        ) : (
           <div className="grid grid-cols-2 gap-2.5">
-            <div><div className={K}>{E2("MARCA DEL EQUIPO", "EQUIPMENT BRAND")}</div><input aria-label={E2("Marca del equipo", "Equipment brand")} value={marca} onChange={(e) => setMarca(e.target.value.slice(0, 40))} placeholder={E2("Si la sabes", "If you know it")} className="mt-2 box-border h-11 w-full rounded-[13px] border border-ink/[.12] px-[13px] text-[13px] font-medium outline-none" /></div>
+            <div><div className={K}>{E2("MARCA DEL EQUIPO", "EQUIPMENT BRAND")}</div><input aria-label={E2("Marca del equipo", "Equipment brand")} value={marca} onChange={(e) => setMarca(e.target.value.slice(0, 40))} placeholder={E2("Ej.: Moen", "E.g. Moen")} className="mt-2 box-border h-11 w-full rounded-[13px] border border-ink/[.12] px-[13px] text-[13px] font-medium outline-none" /></div>
             <div><div className={K}>{E2("¿QUÉ EDAD TIENE?", "HOW OLD?")}</div><input aria-label={E2("Edad del equipo", "Equipment age")} value={edad} onChange={(e) => setEdad(e.target.value.slice(0, 20))} placeholder={E2("Ej.: 10 años", "E.g. 10 years")} className="mt-2 box-border h-11 w-full rounded-[13px] border border-ink/[.12] px-[13px] text-[13px] font-medium outline-none" /></div>
           </div>
         )}
       </div>
       {fotosM !== "no" && <div className={`flex flex-col gap-3 p-4 ${caja}`}>
         <div className="flex items-baseline justify-between gap-2.5"><span className="font-display text-[17px] font-extrabold tracking-[-0.03em]">{fotosM === "opt" ? E2("Fotos · opcional", "Photos · optional") : E2("Fotos", "Photos")}</span><span className="font-mono text-[9.5px] font-semibold text-ink/60">{fotos.length} / 6</span></div>
-        <div className="text-[12px] font-medium leading-[1.5] text-ink/60">{auto ? E2("La pieza, la luz del tablero o donde suena.", "The part, the dash light or where the noise is.") : E2("Lo que hay que ver y el lugar completo.", "What needs to be seen and the whole area.")}</div>
+        <div className="text-[12px] font-medium leading-[1.5] text-ink/60">{auto ? E2("La pieza, la luz del tablero o donde suena.", "The part, the dash light or where the noise is.") : E2("Lo que se ve: la fuga, el equipo, la pared o la medida.", "What you can see: the leak, the equipment, the wall or the size.")}</div>
         <div className="flex flex-wrap gap-2.5">
           {fotos.map((f) => <span key={f.id} className="relative h-[76px] w-[76px] rounded-[13px] bg-photo-bg" style={{ backgroundImage: fotoFondo(f.url, 76), backgroundSize: "cover" }}><button type="button" aria-label={E2("Quitar foto", "Remove photo")} onClick={() => setFotos((L) => L.filter((z) => z.id !== f.id))} className="absolute -right-1.5 -top-1.5 grid h-[22px] w-[22px] place-items-center rounded-full bg-ink"><Icon name="close" size={10} color="var(--tl-white)" strokeWidth={2.6} /></button></span>)}
           {fotos.length < 6 && <button type="button" disabled={subiendo} onClick={() => (yo ? fileRef.current?.click() : entrar())} className="box-border flex h-[76px] w-[76px] flex-col items-center justify-center gap-1 rounded-[13px] border-[1.5px] border-dashed border-ink/[.22] text-ink/60"><Icon name="image" size={18} color="rgba(11,14,18,.6)" /><span className="text-[10.5px] font-bold">{subiendo ? E2("Subiendo…", "Uploading…") : E2("Foto", "Photo")}</span></button>}

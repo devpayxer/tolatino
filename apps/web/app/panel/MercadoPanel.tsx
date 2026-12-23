@@ -14,9 +14,7 @@ import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import type { FilaMerc, MercadoVista } from "@/lib/mercado";
 import type { AjustesPed } from "@/lib/pedidos";
 import { subirFoto } from "@/lib/subir-foto";
-import { mercCancelarNegocio, mercNoEntregado, mercNoHay, mercPaso, mercPesar } from "./acciones-mercado";
-import { avisoTarde, noEntregaBloques, puedeCerrar } from "./NoEntrega";
-import { MOTIVOS_CX_NEG, MOTIVO_CX_NEG_L, motivoCxNegTexto, OTRO_MAX, OTRO_MIN, type MotivoCxNeg } from "@/lib/pedido-cancelar-comun";
+import { mercNoHay, mercPaso, mercPesar } from "./acciones-mercado";
 import { repAsignar, repOfertaCancelar, repOfrecer, repRecogido } from "./acciones-repartidores";
 import { rutaBloque, type RutaUi } from "./RutaPanel";
 import type { Ctx, Editor } from "./Panel";
@@ -25,7 +23,7 @@ type Sec = { blocks: (Bloque | null)[]; ed: Editor | null };
 type Bi = { es: string; en: string };
 export type MercPanel = { hoy?: FilaMerc[]; det?: MercadoVista | null; prods?: { id: string; name: Bi; cents: number; k: string }[]; aj?: AjustesPed };
 import { usd as money } from "@/lib/dinero-comun";
-import { notaAlSoltar, textoPanelCancelar, type DevCuenta } from "@/lib/devolucion-cancelar";
+import { notaAlSoltar } from "@/lib/devolucion-cancelar";
 
 export function hoyMercado(c: Ctx): Bloque[] {
   const { E2 } = c, L = c.mped?.hoy ?? [];
@@ -78,33 +76,6 @@ function repartoMerc(c: Ctx, x: MercadoVista): (Bloque | null)[] {
   return out;
 }
 
-/* A-1 · «Cancelar pedido» de un pedido del mercado YA aceptado que no ha salido, con motivo, como en Comida (DoorDash Merchant, Uber Eats Manager: motivo
-   obligatorio y qué pasa con el dinero antes de confirmar). El servidor decide (lib/pedido-cancelar.ts). */
-function cancelarMerc(c: Ctx, x: MercadoVista): (Bloque | null)[] {
-  const { E2, es } = c, out: (Bloque | null)[] = [];
-  if (x.st === "cancelled" && x.cancelado) {
-    const m = motivoCxNegTexto(x.cancelado.m, x.cancelado.t);
-    return [{ type: "note", tone: "ink", icon: "close", t: `${x.cancelado.noEntrega ? E2("No se pudo entregar", "Could not deliver") : E2("Cancelado", "Cancelled")}: ${es ? m.es : m.en}.` }];
-  }
-  if (x.st !== "confirmed" || !["preparando", "pesado", "listo"].includes(x.detalle ?? "") || x.reparto?.recogido || !puedeCerrar(c)) return out;
-  const key = `cxm:${x.numero}`, h = c.ui[key] as { m: MotivoCxNeg | null; t: string } | null | undefined;
-  if (!h) return [{ type: "acts", pt: "4px", items: [{ l: E2("Cancelar pedido", "Cancel order"), v: "secondary", icon: "close", off: c.pending, onClick: () => c.setUi({ [key]: { m: null, t: "" } }) }] }];
-  const partes = [x.local ? E2("Pagaba en el mercado: no hay dinero que devolver.", "They were paying at the market: there is no money to refund.") : E2("Lo retenido en su tarjeta se suelta; lo que ya se haya cobrado se le devuelve entero.", "The hold on their card is released; anything already charged is refunded in full."),
-    E2("El cliente recibe el aviso con el motivo.", "The client gets the notice with the reason."),
-    x.reparto?.rep ? E2(`${x.reparto.rep.nombre} deja de verlo en su app y recibe el aviso.`, `${x.reparto.rep.nombre} stops seeing it in their app and gets the notice.`) : "",
-    E2("No se puede deshacer.", "This cannot be undone.")].filter(Boolean).join(" ");
-  const tOk = h.m !== "otro" || (h.t.trim().length >= OTRO_MIN && h.t.trim().length <= OTRO_MAX);
-  out.push({ type: "group", k: E2("CANCELAR PEDIDO", "CANCEL ORDER") });
-  out.push({ type: "chips", k: E2("¿POR QUÉ? · LO VE EL CLIENTE", "WHY? · THE CLIENT SEES IT"), items: MOTIVOS_CX_NEG.filter((m) => m !== "saturado").map((m) => /* A-1 · en un mercado no hay cocina */ ({ l: es ? MOTIVO_CX_NEG_L[m].es : MOTIVO_CX_NEG_L[m].en, v: h.m === m ? "selected" : "filter", onClick: () => c.setUi({ [key]: { ...h, m } }) })) });
-  if (h.m === "otro") out.push({ type: "field", k: E2("CUÉNTALE EL MOTIVO", "TELL THEM THE REASON"), val: h.t, max: OTRO_MAX, count: `${h.t.length}/${OTRO_MAX}`, onChange: (v: string) => c.setUi({ [key]: { ...h, t: v.slice(0, OTRO_MAX) } }) });
-  out.push({ type: "note", tone: "danger", icon: "warning", t: partes });
-  out.push({ type: "acts", items: [
-    { l: E2("Sí, cancelar", "Yes, cancel"), v: "primary", icon: "close", off: c.pending || !h.m || !tOk,
-      onClick: () => c.run(() => mercCancelarNegocio(c.d.id, x.numero, h.m ?? "", h.t), (r: { devolucion?: DevCuenta }) => { const t = textoPanelCancelar(r?.devolucion); return `${E2("Pedido cancelado.", "Order cancelled.")} ${E2(t.es, t.en)}`; }, () => c.setUi({ [key]: null })) },
-    { l: E2("No, volver", "No, go back"), v: "ghost", off: c.pending, onClick: () => c.setUi({ [key]: null }) }] });
-  return out;
-}
-
 export function mercadoDetalle(c: Ctx): Sec {
   const { E2, es, ui } = c, x = c.mped?.det, nm = (b: Bi) => (es ? b.es : b.en || b.es);
   if (!x) return { blocks: [{ type: "head", t: E2("Pedido no encontrado", "Order not found"), onBack: c.closeDet }, { type: "empty", icon: "bag", t: E2("Ese pedido no existe", "That order does not exist"), s: E2("Puede ser de otro negocio.", "It may belong to another business.") }], ed: null };
@@ -119,7 +90,6 @@ export function mercadoDetalle(c: Ctx): Sec {
     { type: "kv", items: [{ k: E2("ESTIMADO", "ESTIMATE"), v: money(t.est) }, faltan ? { k: E2("TOTAL", "TOTAL"), v: E2("Por pesar", "To weigh") } : { k: E2("PESO REAL", "REAL TOTAL"), v: money(t.real) }, { k: x.local ? E2("PAGA", "PAYS") : E2("RETENIDO", "HELD"), v: x.local ? E2("En el mercado", "At the market") : money(t.ret) }, { k: E2("SI ALGO NO HAY", "IF SOMETHING IS OUT"), v: subL }] },
     x.nota ? { type: "note", tone: "ink", icon: "bubble", t: `«${x.nota}»` } : null,
   ];
-  out.push(avisoTarde(c, x.tarde));
   if (x.st === "pending") out.push({ type: "acts", items: [
     { l: E2("Aceptar", "Accept"), v: "primary", icon: "check", off: c.pending, onClick: () => c.run(() => mercPaso(c.d.id, x.numero, "aceptar"), E2("Aceptado. Ahora arma y pesa.", "Accepted. Now prepare and weigh.")) },
     { l: E2("No puedo", "I can’t"), v: "secondary", icon: "close", off: c.pending, onClick: () => c.run(() => mercPaso(c.d.id, x.numero, "rechazar"), (r) => (r?.soltada ? notaAlSoltar(r.soltada, "negocio", E2) : E2("Listo: el cliente sabe y se liberó su retención.", "Done: the client knows and the hold was released."))) }] });
@@ -174,12 +144,7 @@ export function mercadoDetalle(c: Ctx): Sec {
   const propio = x.modo !== "delivery" || (D === "camino" && !x.reparto?.rep);
   if (x.st === "confirmed" && (D === "listo" || D === "camino") && propio) out.push({ type: "acts", items: [{ l: x.modo === "delivery" ? E2("Entregado", "Delivered") : E2("Lo recogió", "Picked up"), v: "primary", icon: "check", off: c.pending || (!!alc && alc.modo !== "delivery" && !alc.ok), onClick: () => c.run(() => mercPaso(c.d.id, x.numero, "entregado"), x.local ? E2("Listo.", "Done.") : E2("Listo: se cobró lo real y se liberó el resto.", "Done: the real total was charged and the rest released.")) }] });
   if (t.cobrado) out.push({ type: "note", tone: "ok", icon: "check", t: E2(`Cobrado ${money(t.cobrado)}${t.liberado ? ` · liberado ${money(t.liberado)}` : ""}.`, `Charged ${money(t.cobrado)}${t.liberado ? ` · released ${money(t.liberado)}` : ""}.`) });
-  // A-1 · «No se pudo entregar». Si la ayuda contestó que se cierra así (lo retenido no se «devuelve»), sale junto a la ayuda con el motivo ya elegido.
-  const cerrar = !!ui[`cerrar:${x.numero}`], noEnt = noEntregaBloques(c, { numero: x.numero, v: x.noEntrega, cosa: "pedido", desde: cerrar ? "enc_no_llevado" : undefined, accion: (m, visto) => mercNoEntregado(c.d.id, x.numero, m, visto) });
-  if (!cerrar) out.push(...noEnt);
-  out.push(...cancelarMerc(c, x));
   out.push(...ayudaCita(c, x.numero, E2("el cliente", "the client")));
-  if (cerrar) out.push(...noEnt);
   out.push({ type: "rows", k: E2("LÍNEA DE TIEMPO", "TIMELINE"), items: x.eventos.filter((e) => e.t.es).map((e, i): Fila => ({ key: `e${i}`, icon: "clock", t: nm(e.t), s: new Date(e.at).toLocaleTimeString(es ? "es-US" : "en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" }), compact: true, chev: false })) });
   return { blocks: out, ed: null };
 }

@@ -10,7 +10,7 @@ let n = 0; const ok = (x, m) => { if (!x) throw new Error('ASSERT ' + m); n++; c
   const conSp = async (f) => { const s = `dp_${++k}`; await C.query(`savepoint ${s}`); try { const r = await f(); await C.query(`release savepoint ${s}`); return r; } catch (e) { await C.query(`rollback to savepoint ${s}`); throw e; } };
   let fila = Promise.resolve(); const q = (t, p) => { const r = fila.then(() => conSp(() => C.query(t, p))); fila = r.catch(() => {}); return r; }; // la ficha lee en paralelo: aquí, de una en una
   const v1 = async (t, p) => (await q(t, p)).rows[0];
-  const DB = { db: () => ({ query: q, connect: async () => ({ release() {}, query: q }) }), tx: (f) => f({ query: q }), txAuditada: (_g, f) => f({ query: q }) }, ADB = { qAcceso: (_a, t, p) => q(t, p), txAcceso: (_a, f) => f({ query: q }), ponerAcceso: async () => {}, hayAcceso: async () => true };
+  const DB = { db: () => ({ query: q, connect: async () => ({ release() {}, query: q }) }), tx: (f) => f({ query: q }), txAuditada: (_g, f) => f({ query: q }) }, ADB = { qAcceso: (_a, t, p) => q(t, p), txAcceso: (_a, f) => f({ query: q }), ponerAcceso: async () => {} };
   const D = { 'apps/web/lib/db.ts': DB, 'apps/web/lib/acceso-db.ts': ADB };
   try {
     await C.query('begin');

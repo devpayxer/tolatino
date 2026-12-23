@@ -1,5 +1,4 @@
 import "server-only";
-import { AsyncResource } from "node:async_hooks";
 import { Client } from "pg";
 import { db } from "./db";
 import { ID, sinBloqueos } from "./comunidad";
@@ -80,12 +79,11 @@ async function conectar(): Promise<void> {
 
 /* Escuchar el muro de una ciudad (c:<id>) o el hilo de una publicación (p:<id>); devuelve cómo dejar de escuchar. */
 export function escucharComunidad(clave: string, cb: Cb): () => void {
-  const f: Cb = AsyncResource.bind(cb); // S-28 · en el contexto de la petición que escucha
   let s = subs.get(clave);
   if (!s) subs.set(clave, (s = new Set()));
-  s.add(f);
+  s.add(cb);
   void conectar();
-  return () => { const x = subs.get(clave); if (!x) return; x.delete(f); if (!x.size) subs.delete(clave); };
+  return () => { const x = subs.get(clave); if (!x) return; x.delete(cb); if (!x.size) subs.delete(clave); };
 }
 export const escuchandoComunidad = () => cliente != null;
 

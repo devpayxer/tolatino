@@ -30,14 +30,3 @@ export async function apartadoAccionPanel(id: string, numero: string, a: QueNego
   // P-2 · «Lo tengo» de un encargo también dice su cobro (al confirmar se cobra todo), y cancelarlo, qué pasó con la devolución.
   return { ok: true, ...(r.cobro ? { cobro: r.cobro, monto: r.monto } : {}), ...(r.devolucion ? { devolucion: r.devolucion } : {}) };
 }
-/* A-1 · «No se pudo entregar» de un envío de la tienda que ya salió: solo «No pudimos llevarlo», con todo de vuelta (lib/encargo-no-entregado.ts decide). Mueve
-   dinero: el dueño, «todo el panel» o quien tiene «Hoy y pedidos» Y «Cobros». */
-export async function apartadoNoEntregado(id: string, numero: string, motivo: string, visto: number): Promise<{ ok: true; devolucion: DevCancelar; dinero?: Bi } | { ok: false; mensaje: Bi; cambio?: number }> {
-  if (!(await mismoOrigen())) return SIN;
-  const x = typeof id === "string" ? await accesoPanel(id, "ord") : null;
-  if (!x) return SIN;
-  if (x.kind !== "owner" && !x.partes.includes("all") && !x.partes.includes("pay")) return { ok: false, mensaje: { es: "Cerrar un envío que no se entregó mueve dinero: lo hace el dueño o quien tiene «Cobros».", en: "Closing an undelivered shipment moves money: the owner or someone with “Payouts” does it." } };
-  if (!/^A-\d{1,10}$/.test(String(numero ?? ""))) return { ok: false, mensaje: { es: "Ese apartado no existe.", en: "That hold does not exist." } };
-  const r = await (await import("@/lib/encargo-no-entregado")).noEntregado({ negocio: x.negocio.id, numero: String(numero), userId: x.yo.id, motivo, visto });
-  return r.ok ? { ok: true, devolucion: r.devolucion, ...(r.dinero ? { dinero: r.dinero } : {}) } : { ok: false, mensaje: r.msg, ...(r.cambio != null ? { cambio: r.cambio } : {}) };
-}

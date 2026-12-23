@@ -66,8 +66,6 @@ const pedir = async (m, lines) => {
   const LA = sql(`select id from operation_lines where operation_id = ${O1} and name->>'es' = 'Aguacate'`);
   await clic(D.getByRole('button', { name: 'No hay Aguacate' })); await clic(D.getByText('Habichuelas rojas', { exact: true }));
   ok(await espera(() => sql(`select status from change_proposals where operation_id = ${O1} and line_id = ${LA}`), 'open') === 'open', 'no hay aguacate → proponen habichuelas (10 min)');
-  // A-1 · La fila en la base aparece antes de que la pantalla reciba la respuesta: se toca «Mandar» cuando el panel ya dice la propuesta (como una persona).
-  await verV(D.getByText(/propusiste Habichuelas rojas · espera al cliente/));
   await clic(D.getByRole('button', { name: 'Mandar al cliente' })); await verV(h.getByText(/Espera la respuesta del cliente al cambio/)); ok(true, 'no se manda mientras el cliente no contesta el cambio');
   await h.screenshot({ path: OUT + 's2-pesar-d.png', fullPage: true });
   // ── Cliente: no quiere el cambio ──

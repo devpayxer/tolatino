@@ -19,7 +19,6 @@ import { usd } from "@/lib/dinero-comun";
 import { rubroDe, tienePrecio, type Attrs } from "@/lib/oficios";
 import { puedeGratis } from "@/lib/oficios-texto";
 import { GRATIS_NO_COBRA, gratisCobra, peorCombinacion, sinCobros } from "@/lib/total-servicio";
-import { PLAN_OFRECIDO } from "@/lib/visible-publico";
 
 const no = (es: string, en: string): Res => ({ ok: false, mensaje: { es, en } });
 const SIN_ACCESO = no("No tienes acceso a esta parte del panel.", "You don’t have access to this part of the dashboard.");
@@ -163,9 +162,6 @@ export async function servicioVisible(negocio: string, itemId: string, visible: 
     // E-1 (cambio 2), CA-2a · Un servicio ligado a una subcategoría (o plantilla) del catálogo y sin precio (lib/oficios.ts tienePrecio) no se
     // muestra: primero el precio. La misma regla que CON_PRECIO_CATALOGO (lib/visible-publico.ts).
     if (visible) {
-      // H-1b (P3) · Un plan que no es de una vez al mes no sale en la página: no se enciende como si saliera.
-      if ((await c.query(`select 1 from items i where i.id = $2 and i.business_id = $1 and i.svc_kind = 'plan' and not coalesce(${PLAN_OFRECIDO("i")}, false)`, [a.negocio.id, itemId])).rowCount)
-        return no("Ese plan no es de una vez al mes: todavía no se ofrece en la app.", "That plan is not once a month: it is not offered in the app yet.");
       const x = (await c.query<{ cat: string; k: string; cents: number; dur: number | null; a: Attrs; gratis: boolean }>(
         `select b.category_id as cat, coalesce(i.svc_kind, 'fijo') as k, i.price_cents as cents, i.duration_min as dur, i.svc_attrs as a, i.is_free as gratis from items i join businesses b on b.id = i.business_id
           where i.id = $2 and i.business_id = $1 and i.module = 'svc' and (i.subcategory_id is not null or i.template_id is not null) for update of i`, [a.negocio.id, itemId])).rows[0];

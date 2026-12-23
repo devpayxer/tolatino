@@ -2,7 +2,7 @@
 // y escritorio (1440). El servidor decide todo (lib/solicitudes.ts, lib/lugar-auto.ts); aquí se mira lo que la persona ve y lo que queda en la base:
 //   1. Sin lugar el botón está deshabilitado y dice qué falta; la línea del 911 de Auto está arriba.
 //   2. Con un lugar dentro de zona y «Remolque»: cuántos pueden ir y el rango de salida, aparece el destino; con «Ponchadura» no aparece.
-//   3. Un lugar lejos de todos: «Ningún negocio Pro 24/7 llega ahora a donde estás.» y el botón sigue deshabilitado.
+//   3. Un lugar lejos de todos: «Ningún negocio 24/7 llega ahora a donde estás.» y el botón sigue deshabilitado.
 //   4. Se pide por la pantalla y llega a /pre/E-… con el lugar, el destino, el vehículo y el 911 de Auto; el lugar queda en sus columnas.
 //   5. /emergencia (Hogar) sigue igual (título, «Tu casa», su 911). La ficha de una grúa con despacho dice «Pedir ahora».
 // Base recién sembrada con infra/pruebas/semilla/0069_urgencias_auto.sql. Restaura todo: las solicitudes quedan canceladas y con la fecha corrida (no gastan el tope).
@@ -61,9 +61,9 @@ const LAT = 40.95613, LNG = -75.97987, CALLE = '200 N Wyoming St', REF = 'Frente
       console.log('2 · Lugar dentro de zona');
       ok(await elige(DIR), 'elige su dirección guardada');
       await chip('Remolque');
-      await p.waitForFunction(() => /Pueden? ir \d/.test(document.body.innerText), null, { timeout: 30000 }).catch(() => {});
+      await p.waitForFunction(() => /Pueden ir \d/.test(document.body.innerText), null, { timeout: 30000 }).catch(() => {});
       const al = await p.locator('[data-pieza="alcance"]').innerText();
-      ok(/Pueden? ir \d+ negocios?/.test(al) && /SALIDA \$\d+/i.test(al), `se ve cuántos pueden ir y el rango (${al.replace(/\n/g, ' · ')})`);
+      ok(/Pueden ir \d+ negocios?/.test(al) && /SALIDA \$\d+/i.test(al), `se ve cuántos pueden ir y el rango (${al.replace(/\n/g, ' · ')})`);
       ok(await p.getByLabel('A dónde lo llevamos').isVisible(), 'con Remolque aparece el destino');
       ok(await boton.last().isEnabled(), 'el botón se habilita');
       await p.locator('input[maxlength="80"]').first().fill(REF);
@@ -76,14 +76,14 @@ const LAT = 40.95613, LNG = -75.97987, CALLE = '200 N Wyoming St', REF = 'Frente
 
       console.log('3 · Lugar lejos de todos');
       ok(await elige(LEJ), 'elige la dirección lejana');
-      await p.waitForFunction(() => /Ningún negocio Pro 24\/7 llega ahora a donde estás/.test(document.body.innerText), null, { timeout: 30000 }).catch(() => {});
-      ok(await p.locator('[data-pieza="sin-alcance"]').isVisible(), '«Ningún negocio Pro 24/7 llega ahora a donde estás.»');
+      await p.waitForFunction(() => /Ningún negocio 24\/7 llega ahora a donde estás/.test(document.body.innerText), null, { timeout: 30000 }).catch(() => {});
+      ok(await p.locator('[data-pieza="sin-alcance"]').isVisible(), '«Ningún negocio 24/7 llega ahora a donde estás.»');
       ok(await boton.last().isDisabled(), 'el botón queda deshabilitado');
       await cap('nadie-llega');
 
       console.log('4 · Pedir');
       ok(await elige(DIR), 'vuelve a su dirección');
-      await p.waitForFunction(() => /Pueden? ir \d/.test(document.body.innerText), null, { timeout: 30000 }).catch(() => {});
+      await p.waitForFunction(() => /Pueden ir \d/.test(document.body.innerText), null, { timeout: 30000 }).catch(() => {});
       if (!(await p.getByLabel('A dónde lo llevamos').inputValue())) await p.getByLabel('A dónde lo llevamos').fill(DEST);
       await p.locator('input[maxlength="80"]').first().fill(REF);
       await boton.last().click();

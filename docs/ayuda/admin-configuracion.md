@@ -145,8 +145,8 @@ many **rejected attempts per minute** it takes before answering «wait» (60) an
   **Apartado en Auto y Hogar · horas que se guarda** (`apartado_h`, 48 h; 12–168; las Tiendas eligen las suyas en su herramienta). Cada
   solicitud y cada apartado guardan el plazo con que se enviaron: un cambio solo toca los nuevos. Las pantallas y los avisos dicen el valor.
   Para las urgencias en carretera de Auto (grúa, auxilio, cerrajero): **Urgencias · cuántas puede pedir una persona por día** (`sol_em_dia`, 3;
-  1–10; cuenta también los reenvíos cuando nadie aceptó) y **Urgencias · cuántos negocios reciben cada una** (`sol_em_max_neg`, 8; 1–20; en Auto, primero
-  los más cercanos; en Hogar, primero los que dicen que llegan antes; el primero que acepta la toma).
+  1–10; cuenta también los reenvíos cuando nadie aceptó) y **Urgencias · cuántos negocios reciben cada una** (`sol_em_max_neg`, 8; 1–20; los más
+  cercanos que atienden en ese punto y a esa hora; el primero que acepta la toma).
   Para cotizar a hasta 3 talleres y preguntar por una pieza (Auto): **a cuántos negocios va** (`sol_pq_n`, 3; 1–3, nunca más de 3),
   **cuántas abiertas por persona** (`sol_pq_abiertas`, 3; 1–10), **cuántas pide una persona al día** (`sol_pq_dia`, 5; 1–20), **cuántas recibe
   un negocio al día** (`sol_pq_max_neg`, 20; 1–200; el que llegó a su tope no sale como candidato), **Preguntar por una pieza · horas para
@@ -163,8 +163,6 @@ many **rejected attempts per minute** it takes before answering «wait» (60) an
   (pestañas en el teléfono; una sola página con la tarjeta a la derecha en la computadora). Con **0**, todos los Pro vuelven a la ficha de
   siempre al momento, sin desplegar nada. Los negocios Free siempre tienen la de siempre. Pedidos, citas, reservas y apartados funcionan igual
   con las dos. El cambio pide motivo y queda en la auditoría.
-- **Negocios › Citas · cuánto tiene el cliente para contestar otra hora** (`cita_prop_h`, 24; 2–72 horas): vale igual para una solicitud nueva y para una cita
-  confirmada. Vence antes si llega la hora propuesta o, en la confirmada, la hora de la cita. Un cambio solo toca las propuestas nuevas.
 
 ## Avisos y canales: los SMS de promoción
 - **Avisos y canales › SMS de promoción** (`sms_promociones`, 0; 0–1): con **0** (de fábrica) no sale ningún SMS de promoción (campañas por SMS,
@@ -300,8 +298,8 @@ notices show the value from here.
   Auto and Home · hours it is held** (`apartado_h`, 48 hours; 12–168; Stores choose their own in their tool). Each request and each hold keep
   the deadline they were sent with: a change only affects new ones. The screens and notices state the value.
   For Auto roadside emergencies (towing, roadside help, locksmith): **Emergencies · how many one person can request a day** (`sol_em_dia`, 3;
-  1–10; resends after nobody accepted also count) and **Emergencies · how many businesses get each one** (`sol_em_max_neg`, 8; 1–20; in
-  Auto, the closest first; in Home, first the ones that say they arrive sooner; the first to accept takes it).
+  1–10; resends after nobody accepted also count) and **Emergencies · how many businesses get each one** (`sol_em_max_neg`, 8; 1–20; the
+  closest ones that serve that spot at that time; the first to accept takes it).
   To quote from up to 3 shops and ask for a part (Auto): **how many businesses get it** (`sol_pq_n`, 3; 1–3, never more than 3), **how many
   open per person** (`sol_pq_abiertas`, 3; 1–10), **how many one person can send a day** (`sol_pq_dia`, 5; 1–20), **how many one business
   gets a day** (`sol_pq_max_neg`, 20; 1–200; a business at its cap does not show as a choice), **Ask for a part · hours to reply**
@@ -318,8 +316,6 @@ notices show the value from here.
   (tabs on the phone; one page with the card on the right on a computer). With **0**, every Pro goes back to the usual page right away, with no
   deploy. Free businesses always have the usual one. Orders, appointments, reservations and holds work the same with both. The change asks
   for a reason and stays in the audit log.
-- **Businesses › Bookings · how long the client has to answer another time** (`cita_prop_h`, 24; 2–72 hours): the same for a new request and for a confirmed
-  booking. It expires earlier if the proposed time comes first or, when confirmed, the booking time. A change only affects new proposals.
 
 ### Notifications and channels: promotional texts
 - **Notifications and channels › Promotional texts** (`sms_promociones`, 0; 0–1): with **0** (the default) no promotional text goes out (campaigns by

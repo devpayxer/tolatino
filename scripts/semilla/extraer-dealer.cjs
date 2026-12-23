@@ -21,8 +21,6 @@ const NEG = new Set(JSON.parse(fs.readFileSync("infra/pruebas/semilla/negocios.j
 const q = (s) => `'${String(s).replace(/'/g, "''")}'`, J = (o) => `${q(JSON.stringify(o))}::jsonb`;
 const c = (n) => Math.round(Number(n || 0) * 100);
 const bi = (a, b) => ({ es: String(a || ""), en: String(b || a || "") });
-// 23 dic · El prototipo nombra un estado en la inspección; la semilla no.
-const sinEstado = (x) => ({ ...x, es: x.es.replace("Inspección de PA", "Inspección del estado"), en: x.en.replace("PA inspection", "State inspection") });
 const FOTO = (ph) => (typeof ph === "number" ? [`https://images.pexels.com/photos/${ph}/pexels-photo-${ph}.jpeg?auto=compress&cs=tinysrgb&h=600`] : []);
 const arr = (L) => `${q(`{${L.map((u) => `"${u}"`).join(",")}}`)}::text[]`;
 const DUENO = { "autos-el-cibao": ["+15705550444", "Juan", "Polanco", "Juan Polanco", "Dueño", "Owner", 2014] };
@@ -120,7 +118,7 @@ for (const b of w.TLDealer.B) {
       if (!r) {
         // Servicio normal (precalificación, garantía extendida, GAP, taller, envío, consignación…): sin depósito.
         if (!sec) { out.push(`  insert into item_sections (business_id, module, name, sort) values (b, 'svc', ${J(bi(g[0], g[1]))}, ${gi}) returning id into s;`); sec = true; }
-        out.push(`  insert into items (business_id, module, section_id, name, descr, price_cents, duration_min, svc_attrs, deposit_cents, photos, sort) values (b, 'svc', s, ${J(sinEstado(bi(it.n, it.ne)))}, ${J(bi(it.d, it.de))}, ${c(it.p)}, 60, '{}'::jsonb, 0, ${arr(FOTO(it.ph))}, ${gi * 20 + ii});`);
+        out.push(`  insert into items (business_id, module, section_id, name, descr, price_cents, duration_min, svc_attrs, deposit_cents, photos, sort) values (b, 'svc', s, ${J(bi(it.n, it.ne))}, ${J(bi(it.d, it.de))}, ${c(it.p)}, 60, '{}'::jsonb, 0, ${arr(FOTO(it.ph))}, ${gi * 20 + ii});`);
         return;
       }
       if (r.price !== Number(it.p)) throw new Error(`precio distinto del prototipo: ${it.n}`);

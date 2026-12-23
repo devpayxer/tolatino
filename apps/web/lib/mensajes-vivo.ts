@@ -1,5 +1,4 @@
 import "server-only";
-import { AsyncResource } from "node:async_hooks";
 import { Client } from "pg";
 
 /* 9m · Mensajes en vivo con SSE propio (L385, L599: sin preguntar cada 5 s; guardián mensajesEnVivo). El mismo patrón que lib/ruta-vivo.ts: UNA
@@ -50,11 +49,10 @@ async function conectar(): Promise<void> {
 
 /* Escuchar lo de una persona (u:<id>) o de un negocio (b:<id>); devuelve cómo dejar de escuchar. */
 export function escucharMensajes(clave: string, cb: Cb): () => void {
-  const f: Cb = AsyncResource.bind(cb); // S-28 · en el contexto de la petición que escucha
   let s = subs.get(clave);
   if (!s) subs.set(clave, (s = new Set()));
-  s.add(f);
+  s.add(cb);
   void conectar();
-  return () => { const x = subs.get(clave); if (!x) return; x.delete(f); if (!x.size) subs.delete(clave); };
+  return () => { const x = subs.get(clave); if (!x) return; x.delete(cb); if (!x.size) subs.delete(clave); };
 }
 export const escuchandoMensajes = () => cliente != null;

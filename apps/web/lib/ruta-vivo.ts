@@ -1,5 +1,4 @@
 import "server-only";
-import { AsyncResource } from "node:async_hooks";
 import { Client } from "pg";
 
 /* 8e · La ruta en vivo sin servicio nuevo (el mismo patrón que lib/puerta-vivo.ts): UNA conexión por proceso hace LISTEN 'ruta' (el trigger de
@@ -29,10 +28,9 @@ async function conectar(): Promise<void> {
 
 /* Escuchar los cambios de una entrega; devuelve cómo dejar de escuchar. */
 export function escucharRuta(op: string, cb: Cb): () => void {
-  const f: Cb = AsyncResource.bind(cb); // cada aviso corre en el contexto de la petición que escucha, como lib/panel-vivo.ts
   let s = subs.get(op);
   if (!s) subs.set(op, (s = new Set()));
-  s.add(f);
+  s.add(cb);
   void conectar();
-  return () => { const x = subs.get(op); if (!x) return; x.delete(f); if (!x.size) subs.delete(op); };
+  return () => { const x = subs.get(op); if (!x) return; x.delete(cb); if (!x.size) subs.delete(op); };
 }

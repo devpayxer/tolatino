@@ -61,7 +61,7 @@ export const LINEA_BHPH: Bi = { es: "El enganche, el pago y el total que pagas a
 export const LINEA_FIN: Bi = { es: "La tasa, los meses y el total que pagas se dan por escrito; nadie garantiza la aprobación.", en: "Rate, term and total paid are put in writing; no one guarantees approval." };
 export const LINEA_BROKER: Bi = { es: "La tarifa es fija y por escrito; nunca pagues antes de ver el carro y el título.", en: "The fee is flat and in writing; never pay before seeing the car and the title." };
 export const LINEA_CASH: Bi = { es: "La oferta es gratis, por escrito y después de ver el carro; nadie te cobra por la grúa.", en: "The offer is free, in writing and after seeing the car; nobody charges you for the tow." };
-export const LINEA_PLACAS: Bi = { es: "Lo que cobra el estado y la tarifa de la oficina se dicen antes de empezar.", en: "State fees and the office fee are stated before starting." };
+export const LINEA_PLACAS: Bi = { es: "Lo de PennDOT y la tarifa de la oficina se dicen antes de empezar.", en: "PennDOT fees and the office fee are stated before starting." };
 export const LINEA_TALLER: Bi = { es: "El precio es el total por escrito antes de empezar.", en: "The price is the written total before starting." };
 export const LINEA_MAYOR: Bi = { es: "La tarifa del comprador y el total se dicen antes de pujar.", en: "The buyer fee and the total are stated before you bid." };
 export function lineaAutos(k: KindAutos, pro: boolean): Bi {
@@ -69,8 +69,8 @@ export function lineaAutos(k: KindAutos, pro: boolean): Bi {
     : k === "broker" && !pro ? LINEA_BROKER : k === "mayor" ? LINEA_MAYOR : LINEA_AUTOS;
 }
 /* Un título salvage dice SIEMPRE esto (faq L55; guardián totalEnLaPuerta/salvage): en el panel, la ficha, la hoja y la revisión. */
-export const SALVAGE: Bi = { es: "Título salvage: no se maneja en la calle hasta pasar la inspección del estado.", en: "Salvage title: it cannot be driven on the street until it passes state inspection." };
-export const RECONSTRUIDO: Bi = { es: "Título reconstruido: ya pasó la inspección del estado y se puede manejar.", en: "Rebuilt title: it passed state inspection and can be driven." };
+export const SALVAGE: Bi = { es: "Título salvage: no se maneja en la calle hasta pasar la inspección de PA.", en: "Salvage title: it cannot be driven on the street until it passes PA inspection." };
+export const RECONSTRUIDO: Bi = { es: "Título reconstruido: ya pasó la inspección de PA y se puede manejar.", en: "Rebuilt title: it passed PA inspection and can be driven." };
 /* La garantía extendida y el GAP (L37–38, faq L60): siempre «No es obligatoria». */
 export const NO_OBLIGATORIA: Bi = { es: "La garantía extendida y el GAP no son obligatorios: nadie te los puede exigir para darte el préstamo.", en: "Extended warranty and GAP are not required: no one can make you buy them to get the loan." };
 export const esExtraFinanciero = (nombre: string) => /garant[ií]a extendida|extended warranty|\bgap\b/i.test(nombre);

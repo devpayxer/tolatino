@@ -6,7 +6,7 @@ _Pantallas: la ficha de un negocio de traslado de vehículos › **Servicios** �
 Pides que un transportista lleve tu vehículo de un lugar a otro y comparas las respuestas de hasta 3 negocios. **No hay rastreo en vivo ni pago en la app**: el
 precio y el pago se arreglan con el transportista.
 
-- **Dos lugares.** **Recoger** (dónde está tu carro) y **Entregar** (a dónde se lleva). El destino puede estar **fuera del estado**: las millas se miden desde el
+- **Dos lugares.** **Recoger** (dónde está tu carro) y **Entregar** (a dónde se lleva). El destino puede estar **fuera de Pensilvania**: las millas se miden desde el
   centro de su código postal.
 - **Fecha deseada.** Desde hoy hasta 90 días.
 - **¿ENCIENDE?** y **¿RUEDA?** Con eso el transportista sabe si necesita grúa o plataforma.
@@ -31,7 +31,7 @@ precio y el pago se arreglan con el transportista.
 | Respondió **Hay que verlo** | Ves un rango amplio y puedes reservar la recogida para que lo revise. |
 | Ya tienes una abierta para ese servicio | Se abre la que ya tenías. |
 | Llegaste al tope de 3 abiertas o al tope del día | La pantalla lo dice con el número de hoy. Cancela una o vuelve mañana. |
-| El destino no se encuentra | Corrige la dirección o mueve el pin; fuera del estado también vale. |
+| El destino no se encuentra | Corrige la dirección o mueve el pin; fuera de Pensilvania también vale. |
 | El transportista pausó o apagó el servicio | Ya no sale como opción; sus respuestas vigentes valen hasta que vencen. |
 | Escribes una dirección o teléfono en la nota | No la pongas: se pide aparte y se ve solo con la cita confirmada. |
 
@@ -49,7 +49,7 @@ precio y el pago se arreglan con el transportista.
 You ask a transporter to take your vehicle from one place to another and compare the answers of up to 3 businesses. **There is no live tracking and no payment in the
 app**: price and payment are settled with the transporter.
 
-- **Two places.** **Pick up** (where your car is) and **Deliver** (where it goes). The destination can be **outside the state**: miles are measured from the
+- **Two places.** **Pick up** (where your car is) and **Deliver** (where it goes). The destination can be **outside Pennsylvania**: miles are measured from the
   center of its ZIP code.
 - **WANTED DATE.** From today up to 90 days.
 - **DOES IT START?** and **DOES IT ROLL?** With that the transporter knows whether it needs a tow truck or a flatbed.
@@ -74,7 +74,7 @@ app**: price and payment are settled with the transporter.
 | They answered **Needs a look** | You see a wide range and can book the pickup so they check it. |
 | You already have one open for that service | The one you had opens. |
 | You reached the limit of 3 open or the daily limit | The screen says so, with today's number. Cancel one or come back tomorrow. |
-| The destination is not found | Fix the address or move the pin; outside the state works too. |
+| The destination is not found | Fix the address or move the pin; outside Pennsylvania works too. |
 | The transporter paused or turned off the service | It stops showing as an option; its current answers are valid until they expire. |
 | You type an address or phone in the note | Do not: they are asked separately and seen only with the appointment confirmed. |
 

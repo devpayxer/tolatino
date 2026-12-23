@@ -450,9 +450,7 @@ export type ApartadoVista = { numero: string; st: St; detalle: string | null; bi
 export type ApartadoCliente = ApartadoVista & { codigo: string | null; codigoCerrado: boolean };
 /* P-1 · Lo del panel para entregar un pagado en línea: cuántos intentos le quedan al código y desde cuándo vale «Revisé su identificación». Nunca el código. */
 export type RecogerPanel = { quedan: number; agotado: boolean; idDesde: string; idYa: boolean };
-export type ApartadoPanelVista = ApartadoVista & { recoger: RecogerPanel | null;
-  // A-1 · Un envío en camino: cuánto vuelve si no se pudo entregar y si ya pasó su plazo; uno cerrado así, con qué motivo.
-  noEntrega: import("./encargo-no-entregado").VistaNoEntrega | null; tarde: boolean; noEntregado: import("./encargo-no-entregado-comun").NoEntrega | null };
+export type ApartadoPanelVista = ApartadoVista & { recoger: RecogerPanel | null };
 type FilaApt = Omit<ApartadoVista, "cliente"> & { cliente: string | null; op: string; uid: string };
 /* Seguridad · S-02 · quien: la persona (lo suyo) o el panel del negocio; lo retenido, lo cobrado y la tarjeta salen de los cobros, con RLS. */
 async function leerApartado(quien: { usuario: string } | { negocio: string }, where: string, args: unknown[], soloVer = false): Promise<FilaApt | null> {
@@ -509,12 +507,7 @@ export async function apartadoPanel(negocio: string, numero: string, soloVer = f
     recoger = { quedan: Math.max(0, max - k.n), agotado: k.n >= max, idDesde: k.de, idYa: k.ya };
   }
   // A dónde se manda: con el apartado confirmado (en curso) y nunca en la vista del equipo, como las citas a domicilio.
-  const camino = x.ship && x.st === "confirmed" && x.etapa === "on_the_way";
-  const cxr = x.ship && x.st === "cancelled" ? (await qAcceso<{ m: string | null }>({ negocio }, `select o.cancel_reason as m from operations o where o.id = $1::bigint and o.business_id = $2`, [x.op, negocio])).rows[0]?.m : null;
-  const { esNoEntrega } = await import("./encargo-no-entregado-comun");
-  const extra = { noEntrega: camino ? await (await import("./encargo-no-entregado")).vistaNoEntrega(x.op, negocio) : null, tarde: camino ? await (await import("./entrega-tarde")).vaTarde(negocio, x.op) : false,
-    noEntregado: esNoEntrega(cxr) ? cxr : null };
-  return { ...v, ...extra, to: x.st === "confirmed" && !soloLectura() ? x.to : null, cliente: x.cliente ?? "Cliente", recoger };
+  return { ...v, to: x.st === "confirmed" && !soloLectura() ? x.to : null, cliente: x.cliente ?? "Cliente", recoger };
 }
 export type ApartadoFila = { numero: string; st: St; cliente: string; tot: number; n: number; dia: string; hora: number; hasta: string; responde: string; ship: boolean; etapa: string; plan: string | null; pagado: boolean; caja: boolean;
   encargo: string | null }; // P-2 · la fecha de un encargo (AAAA-MM-DD). Aquí solo sale el que ya se prepara; los que esperan y los de otro día, en su agenda (lib/encargos-panel.ts)
@@ -865,7 +858,7 @@ export async function barrerApartados(f: { negocio?: string; userId?: string; nu
     if (x.enc) { await (await import("./apartados-encargo")).soltarSinRespuesta(x.op); return; }
     const det = x.st === "pending" ? "sin_respuesta" : x.st === "change_proposed" ? "sin_decision" : x.ship ? "no_envio" : "no_paso";
     const ok = await tx(async (c) => {
-      const u = await c.query(`update operations set status = 'expired', status_detail = $2, cancelled_at = now(), cancelled_by = 'system', updated_at = now() where id = $1::bigint and status = $3 and (status <> 'confirmed' or (ready_at < now() and stage is distinct from 'on_the_way'))`, [x.op, det, x.st]);
+      const u = await c.query(`update operations set status = 'expired', status_detail = $2, cancelled_at = now(), cancelled_by = 'system', updated_at = now() where id = $1::bigint and status = $3 and (status <> 'confirmed' or ready_at < now())`, [x.op, det, x.st]);
       if (!u.rowCount) return false;
       await devolverStock(c, x.op);
       await cerrarPropuestas(c, x.op, "expired");
@@ -914,7 +907,7 @@ export async function cobrarApartado(opId: string, quien: Acceso, mostrador = fa
   const p = (await qAcceso<{ id: string; pi: string; held: number; tot: number; sub: number }>(quien,
     `select p.id::text, p.stripe_payment_intent as pi, p.held_cents as held, o.total_cents as tot,
             (select coalesce(sum(l.line_total_cents), 0)::int from operation_lines l where l.operation_id = o.id and l.status = 'ok') as sub
-       from payments p join operations o on o.id = p.operation_id where p.operation_id = $1::bigint and o.kind = 'hold' and p.kind = 'full' and p.status = 'held' and not exists (select 1 from operation_encargos e where e.operation_id = o.id) and o.status in ('confirmed', 'done')
+       from payments p join operations o on o.id = p.operation_id where p.operation_id = $1::bigint and o.kind = 'hold' and p.kind = 'full' and p.status = 'held' and not exists (select 1 from operation_encargos e where e.operation_id = o.id)
           and not (coalesce(o.details->>'como', '') = 'pagado' and (o.pay_mode is distinct from 'app' or o.status <> 'done' or o.stage <> 'picked_up'))`, [opId])).rows[0];
   if (!p) return { r: "ya", cobrado: 0, liberado: 0 };
   const monto = Math.min(p.tot, p.held);
@@ -929,17 +922,14 @@ export async function cobrarApartado(opId: string, quien: Acceso, mostrador = fa
   }
   // 25 nov · Ya capturado (reintento o respuesta perdida): se anota lo que Stripe capturó de verdad (r.cobrado), no lo pedido.
   const real = r.cobrado ?? monto;
-  let enCaja = false, cerrado = false;
+  let enCaja = false;
   const hecho = await txAcceso(quien, async (c) => {
     const u = await c.query(`update payments set status = 'captured', amount_cents = $2, fee_cents = least($3::int, $2::int), captured_at = now(), failure_code = null, updated_at = now() where id = $1::bigint and status = 'held'`, [p.id, real, fee]);
     if (!u.rowCount) return false;
-    const z = (await c.query<{ caja: boolean; cx: boolean }>(`update operations set pay_status = 'captured' where id = $1::bigint returning (pay_mode = 'local') is true as caja, status = 'cancelled' as cx`, [opId])).rows[0];
-    enCaja = z?.caja ?? false; cerrado = z?.cx ?? false;
+    enCaja = (await c.query<{ caja: boolean }>(`update operations set pay_status = 'captured' where id = $1::bigint returning (pay_mode = 'local') is true as caja`, [opId])).rows[0]?.caja ?? false;
     await ev(c, opId, "payment_captured", "system", null, { es: `Se cobraron ${money(real)}${p.held > real ? ` y se liberaron ${money(p.held - real)}` : ""}`, en: `${money(real)} charged${p.held > real ? ` and ${money(p.held - real)} released` : ""}` });
     return true;
   });
-  // A-1 · Lo cerraron («No se pudo entregar») mientras la pasarela cobraba el envío: vuelve entero, una vez (y si el proceso muere aquí, el barrido).
-  if (hecho && cerrado) { await (await import("./encargo-no-entregado")).devolverTarde(opId); return { r: "ya", cobrado: 0, liberado: 0 }; }
   // P-1 · Salió mientras otro paso ya lo mandaba a la caja: el equipo de dinero mira que no se pague dos veces.
   if (hecho && enCaja) await (await import("./dinero-alertas")).alertar("hold_stuck", `cobrada:${p.id}`, { monto: real, detalle: { es: `Apartado cobrado en línea (${money(real)}) cuando ya se había pasado a pagar en la caja: revisa con la tienda que no se pague dos veces y devuelve lo que sobre.`, en: `Hold charged online (${money(real)}) after it had moved to pay at the register: check with the store that it is not paid twice and refund the excess.` } });
   // 25 nov (revisión de 621f214) · Otro monto que el pedido (Stripe ya lo había capturado): el equipo de dinero lo sabe (dinero-alertas › alertarOtroMonto).
@@ -947,7 +937,6 @@ export async function cobrarApartado(opId: string, quien: Acceso, mostrador = fa
   return hecho ? { r: "cobrado", cobrado: real, liberado: Math.max(0, p.held - real) } : { r: "ya", cobrado: 0, liberado: 0 };
 }
 /* Lo que quedó a medias (una llamada a la pasarela que falló): enviado, entregado o recogido pagado en línea → cobrar; ya no sigue → liberar.
-   A-1 · Uno que salió y se cerró sin entregarse sigue con stage 'on_the_way': manda su estado (cancelado), así que se suelta y nunca se cobra.
    P-1 · Lo recién entregado (2 min) lo está cobrando el mostrador: el barrido no se le cruza. Lo que pasó a la caja (pay_mode 'local') NUNCA se cobra: solo se suelta. Lo que la pasarela ya no deja cobrar, con su alerta anotada, no se reintenta
    (como cobros › repararPagos). */
 export async function repararApartados(negocio: string) {
@@ -956,7 +945,7 @@ export async function repararApartados(negocio: string) {
   await B.uno("layaway", async () => (await import("./layaway")).repararPlanes(negocio));
   const cob = await import("./cobros");
   const L = (await qAcceso<{ op: string; cobra: boolean; enc: boolean }>({ negocio },
-    `select p.operation_id::text as op, exists (select 1 from operation_encargos e where e.operation_id = o.id) as enc, o.status in ('confirmed', 'done') and (o.pay_mode is distinct from 'local' and (o.stage in ('on_the_way', 'delivered') or (o.stage = 'picked_up' and o.status = 'done'))) as cobra
+    `select p.operation_id::text as op, exists (select 1 from operation_encargos e where e.operation_id = o.id) as enc, (o.pay_mode is distinct from 'local' and (o.stage in ('on_the_way', 'delivered') or (o.stage = 'picked_up' and o.status = 'done'))) as cobra
        from payments p join operations o on o.id = p.operation_id
       where p.business_id = $1 and p.status = 'held' and p.kind = 'full' and o.kind = 'hold'
         and (o.stage in ('on_the_way', 'delivered') or o.status in ('declined', 'cancelled', 'expired') or (o.details->>'como' = 'pagado' and (o.pay_mode = 'local' or (o.stage = 'picked_up' and o.status = 'done'))))

@@ -23,7 +23,7 @@ y comparas sus presupuestos en la app. Es gratis y no te compromete.
 | Uno no hace ese trabajo | Sale «No hace este trabajo» con su mensaje. |
 | Reservas con uno | Los otros se cierran (también los que no habían respondido). |
 | Ya no los necesitas | «Ya no los necesito» cancela la solicitud; no se cobra nada. |
-| Pasan 7 días desde la primera respuesta | Dice **VENCIÓ** y ya no se reserva con esos precios. **Pedirlo otra vez** la manda de nuevo a los mismos negocios (menos al que dijo que no hace ese trabajo o ya no recibe nada nuevo: su precio queda como **VENCIÓ**). |
+| Pasan 7 días desde la primera respuesta | El Booking ya no la ofrece. |
 
 **Los plazos de esta página** (cuántas horas tienen los negocios para responder) son los de hoy: To'Latino los fija en su Configuración y la pantalla siempre dice el que vale en ese momento.
 
@@ -53,7 +53,7 @@ the app. It is free and doesn't commit you.
 | One doesn't do that job | It shows «Doesn't do this job» with their message. |
 | You book with one | The others close (including those that hadn't replied). |
 | You no longer need them | «No longer needed» cancels the request; nothing is charged. |
-| 7 days pass since the first reply | It says **EXPIRED** and you can no longer book with those prices. **Ask again** sends it to the same businesses (except one that said it does not do that job or is not taking anything new: its price stays as **EXPIRED**). |
+| 7 days pass since the first reply | Booking no longer offers it. |
 
 **The time limits on this page** (how many hours businesses have to reply) are today's: To'Latino sets them in its Settings and the screen always
 shows the one in force at that moment.

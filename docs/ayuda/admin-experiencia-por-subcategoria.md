@@ -65,7 +65,6 @@ cada una con su motivo.
 **¿Por qué hay sugeridos apagados en una lista nueva?** Porque la ley de algunos estados pide una licencia para ese trabajo. En Hogar son 7: fertilización de césped, limpieza de piscina verde, retiro de electrodomésticos viejos y cuatro de cámaras y timbre con video.
 **Si se vuelve a cargar la lista, ¿se pierde lo que corregí?** No. La carga solo agrega lo que falta: lo que cambiaste o apagaste se queda.
 **¿Y los presupuestos gratis?** Los pone cada negocio: en una visita o un presupuesto de Hogar enciende **Gratis** y sale con esa palabra. A $0 sin esa marca no sale, y ni el alta ni un sugerido la ponen solos.
-**¿Por qué un plan encendido no se le sugiere a ningún negocio?** Porque no es de una vez al mes. Al abrirlo, **CADA CUÁNTO** dice su frecuencia y «todavía no se ofrece». En Hogar son 16 de 19: cada semana, cada dos semanas, varias veces por semana, cada tres meses, dos veces al año o por nevada. Tampoco salen en la página ni se contratan.
 **¿Apagar borra algo?** No. Se puede volver a encender y todo sigue como estaba.
 **¿Quién puede dar cat/encender?** Hoy solo lo tiene el rol Admin.
 
@@ -135,6 +134,5 @@ with its reason.
 **Why are some suggestions off in a new list?** Because some states require a license for that work. Home has 7: lawn fertilizing, green pool cleaning, old appliance removal and four about cameras and video doorbells.
 **If the list is loaded again, do I lose what I corrected?** No. Loading only adds what is missing: what you changed or turned off stays.
 **What about free estimates?** Each business sets them: on a Home visit or estimate it turns on **Free** and it shows with that word. At $0 without that mark it doesn’t show, and neither signup nor a suggestion sets it on its own.
-**Why is a plan that is on not suggested to any business?** Because it is not once a month. When you open it, **HOW OFTEN** gives its frequency and “not offered yet”. In Home that is 16 of 19: weekly, every two weeks, several times a week, every three months, twice a year or per snowfall. They do not show on the page or get signed up either.
 **Does turning it off delete anything?** No. It can be turned on again and everything stays as it was.
 **Who can grant cat/encender?** Today only the Admin role has it.

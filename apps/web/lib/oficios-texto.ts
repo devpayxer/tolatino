@@ -19,7 +19,7 @@ export function precioL(s: Pick<S, "k" | "cents" | "a"> & { gratis?: boolean }, 
   if (s.gratis) return E2("Gratis", "Free");
   if (s.k === "hora") return `${money(s.cents)}/h`;
   if (s.k === "area") return `${money(s.cents)}/${UNIT(es)[a.u ?? "pie2"]!}`;
-  if (s.k === "plan") return `${money(s.cents)}${{ mes: E2("/mes", "/mo"), temp: E2("/temporada", "/season"), semana: "", quincena: "", nevada: "" }[a.fr ?? "mes"]}`;
+  if (s.k === "plan") return `${money(s.cents)}${a.fr === "temp" ? E2("/temporada", "/season") : E2("/mes", "/mo")}`;
   if (!s.cents) return E2("Gratis", "Free");
   return `${s.k === "desde" ? E2("Desde ", "From ") : ""}${money(s.cents)}`;
 }
@@ -40,9 +40,7 @@ export function detalleL(r: "auto" | "hogar", s: S, es: boolean) {
     if (s.k === "area") L.push(cuandoL(s, es), `${E2("mínimo ", "minimum ")}${money(a.min ?? s.cents)}`);
     if (s.k === "pres") L.push(E2("presupuesto en tu casa", "estimate at your home"), a.rng ? `${E2("suele ser ", "usually ")}${money(a.rng[0])}–${money(a.rng[1])}` : "", cuandoL(s, es));
     if (s.k === "emer") L.push("24/7", a.sur ? E2(`incluye recargo de ${money(a.sur)}`, `includes ${money(a.sur)} surcharge`) : "");
-    if (s.k === "plan") L.push({ mes: E2("cada mes", "monthly"), temp: E2("por temporada", "per season"), semana: E2("cada semana", "every week"), quincena: E2("cada dos semanas", "every two weeks"), nevada: E2("por nevada", "per snowfall") }[a.fr ?? "mes"],
-      // H-1b (P3) · «Cancelas cuando quieras» solo donde se cancela en la app: el plan de cada mes. Los demás se arreglan llamando al negocio.
-      (a.fr ?? "mes") === "mes" ? E2("cancelas cuando quieras", "cancel any time") : "");
+    if (s.k === "plan") L.push(a.fr === "temp" ? E2("por temporada", "per season") : E2("cada mes", "monthly"), E2("cancelas cuando quieras", "cancel any time"));
   }
   return L.filter(Boolean).join(" · ");
 }

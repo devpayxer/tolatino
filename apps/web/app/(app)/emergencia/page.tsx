@@ -3,7 +3,7 @@ import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
 import { misCasas, misVehiculos, oficiosPublico } from "@/lib/oficios-publico";
 import { misDirecciones } from "@/lib/direcciones";
-import { MOTOR_EM, candidatosEm, paraLlamarEm, rubroEm } from "@/lib/solicitudes";
+import { MOTOR_EM, candidatosEm, rubroEm } from "@/lib/solicitudes";
 import { Emergencia, type OpcionEm } from "./Emergencia";
 import { EmergenciaAuto } from "./EmergenciaAuto";
 import { vehiculoTexto } from "@/lib/catalogo-auto-comun";
@@ -16,8 +16,7 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
 }
 
 /* APP-NEG-HOGAR-EMERGENCIA: desde la ficha de un negocio con emergencias 24/7 (?b=negocio&ek=tipo) o sola. Ver no pide
-   cuenta; mandar sí. Para cada tipo: cuántos negocios Pro 24/7 llegan a tu casa y el rango de sus salidas;
-   si no llega ninguno, a quién llamar (paraLlamarEm). El servidor decide. */
+   cuenta; mandar sí. Para cada tipo: cuántos negocios 24/7 llegan a tu casa y el rango de sus salidas (el servidor decide). */
 export default async function Page({ searchParams }: { searchParams: Promise<{ b?: string; ek?: string; r?: string }> }) {
   const [sp, lang, u] = await Promise.all([searchParams, idioma(), yo()]);
   // Auto C1 · El mismo motor con el rubro por parámetro: ?r=auto (o un tipo «u:») da los tipos de Auto y su línea del 911. En Auto los candidatos
@@ -35,7 +34,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ b
   const casa = u ? (await misCasas(u.id, op?.rubro === "hogar" ? b : null))[0] ?? null : null;
   const opciones: OpcionEm[] = await Promise.all(Object.entries(M.tipos).map(async ([ek, [es, en]]) => {
     const L = await candidatosEm(u?.id ?? null, ek), P = L.map((x) => x.salida);
-    return { ek, t: { es, en }, n: L.length, lo: P.length ? Math.min(...P) : 0, hi: P.length ? Math.max(...P) : 0, llamar: L.length ? [] : await paraLlamarEm(u?.id ?? null, ek) };
+    return { ek, t: { es, en }, n: L.length, lo: P.length ? Math.min(...P) : 0, hi: P.length ? Math.max(...P) : 0 };
   }));
   const ek0 = typeof sp.ek === "string" && M.tipos[sp.ek] ? sp.ek : null;
   return <Emergencia opciones={opciones} casa={casa} es={lang === "es"} yo={!!u} desde={op?.rubro === "hogar" ? b : null} ek0={ek0} linea911={M.linea} op={op?.rubro === "hogar" ? op : null} />;

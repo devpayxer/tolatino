@@ -88,9 +88,6 @@ const ok = (c, m) => { if (!c) throw new Error('ASSERT ' + m); console.log('  �
   const c = await pasarela.cobrar(pi, 2500, 220); ok(c.ok, 'cobrar: capture con comisión');
   const l = await pasarela.liberar(pi); ok(l.ok, 'liberar: cancel');
   const d = await pasarela.devolver(pi, 500, 'contrato-' + Date.now()); ok(d.ok && /^re_/.test(d.id), 'devolver: refunds con reverse_transfer y refund_application_fee');
-  // A-1 · Lo que quede de la comisión vuelve al negocio (payment_intents con latest_charge, application_fees/{id} y sus refunds), y una devolución de un cobro ya sin comisión.
-  const cm = await pasarela.devolverComision(pi); ok(cm.ok, 'devolver la comisión: application_fees/{id}/refunds · ' + (cm.codigo ?? 'ok'));
-  const dsc = await pasarela.devolver(pi, 100, 'contrato-sc-' + Date.now(), { sinComision: true }); ok(dsc.ok && /^re_/.test(dsc.id), 'devolver sin pedir la comisión que ya volvió');
   // 6d · Boletos: devolver un cobro de la plataforma (sin transferencia ni comisión de destino que revertir).
   const dvp = await pasarela.devolver(rp.ok ? rp.pi : 'pi_123', 500, 'contrato-bol-' + Date.now(), { plataforma: true }); ok(dvp.ok && /^re_/.test(dvp.id), 'boletos: refunds de un cobro de la plataforma (sin reverse_transfer)');
   // 6e · La liquidación del martes: transferir lo del organizador a su cuenta conectada (transfers, con transfer_group e idempotencia)

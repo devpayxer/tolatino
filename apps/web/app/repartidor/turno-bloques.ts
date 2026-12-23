@@ -41,7 +41,7 @@ export function bloquesOferta(a: { E2: Tr; o: OfertaVista; quedan: number; pend:
   B.push({ type: "note", tone: a.quedan <= 10 ? "warn" : "info", icon: "clock", t: a.quedan > 0 ? E2(`Quedan ${a.quedan} s para aceptar`, `${a.quedan} s left to accept`) : E2("La oferta venció", "The offer expired") });
   // Lo que importa antes de aceptar: cuánto pagan, cuántas millas y por dónde (la calle, sin número ni nombres).
   B.push({ type: "kpis", cols: "repeat(2,minmax(0,1fr))", items: [{ k: E2("GANAS", "YOU EARN"), v: o.pago, bg: "var(--tl-ink)", fg: "var(--tl-white)" }, { k: E2("MILLAS", "MILES"), v: o.millas }] });
-  B.push({ type: "kv", items: [...(o.zona !== o.llevas ? [{ k: E2("ZONA", "AREA"), v: o.zona }] : []), { k: E2("RECOGES EN", "PICK UP AT"), v: o.recoges }, { k: E2("LLEVAS A", "DELIVER TO"), v: o.llevas }] });
+  B.push({ type: "kv", items: [{ k: E2("ZONA", "AREA"), v: o.zona }, { k: E2("RECOGES EN", "PICK UP AT"), v: o.recoges }, { k: E2("LLEVAS A", "DELIVER TO"), v: o.llevas }] });
   if (o.tags.length) B.push({ type: "chips", k: E2("LO QUE LLEVAS", "WHAT YOU CARRY"), items: o.tags.map((l) => ({ l, v: "filter" })) });
   if (!a.rechazando) {
     B.push({ type: "acts", items: [{ l: E2("Aceptar", "Accept"), v: "primary", icon: "check", off: a.pend || a.quedan === 0, onClick: a.aceptar }, { l: E2("Rechazar", "Decline"), v: "secondary", off: a.pend, onClick: a.pedirRechazo }] });

@@ -27,7 +27,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/, Y
 const TEL = /(\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}/;
 import { usd as money } from "./dinero-comun";
 import { ENTORNO } from "./entorno";
-import { CON_PRECIO_CATALOGO, CONTROL_OK, PLAN_MENSUAL } from "./visible-publico";
+import { CON_PRECIO_CATALOGO, CONTROL_OK } from "./visible-publico";
 import { frenarPlan, parteFuera, puedeCobrarNuevo, sinParte, textoParte } from "./partes-vivas";
 
 /* ── Fechas (en días locales del negocio; las horas van aparte en minutos) ── */
@@ -64,10 +64,10 @@ async function cuentaDe(c: Q, negocio: string): Promise<string | null> {
 export type OpcionesPlan = { dias: { dow: number; m: number; fechas: string[] }[]; meses: number[] | null; precio: number; tarjeta: boolean };
 export async function opcionesPlan(negocio: string, svc: string): Promise<OpcionesPlan | null> {
   if (!/^\d{1,18}$/.test(svc)) return null;
-  const it = (await db().query<{ cents: number; a: { vis?: number[] } | null; city: string }>(
+  const it = (await db().query<{ cents: number; a: { fr?: string; vis?: number[] } | null; city: string }>(
     `select i.price_cents as cents, i.svc_attrs as a, b.city_id as city from items i join businesses b on b.id = i.business_id
-      where i.id = $1::bigint and i.business_id = $2 and i.svc_kind = 'plan' and i.removed_at is null and i.sell and i.status = 'live' and ${CONTROL_OK("i")} and ${CON_PRECIO_CATALOGO("i")} and ${PLAN_MENSUAL("i")} and b.status = 'active'`, [svc, negocio])).rows[0];
-  if (!it) return null;
+      where i.id = $1::bigint and i.business_id = $2 and i.svc_kind = 'plan' and i.removed_at is null and i.sell and i.status = 'live' and ${CONTROL_OK("i")} and ${CON_PRECIO_CATALOGO("i")} and b.status = 'active'`, [svc, negocio])).rows[0];
+  if (!it || !["mes", undefined].includes(it.a?.fr)) return null;
   const hoy = await hoyDe(db(), it.city);
   const H = (await db().query<{ weekday: number; open: boolean; ranges: [string, string][] }>(`select weekday, open, ranges from business_hours where business_id = $1 and module = ''`, [negocio])).rows;
   const de = await diasEspeciales(db(), negocio, hoy, 60); // 9n-10 · la primera visita no cae en un feriado, vacaciones ni fuera de temporada
@@ -110,9 +110,7 @@ export async function empezarPlan(userId: string, f: PlanIn, entorno: string): P
     if (!own && pasarela.modo() !== "simulador") return no("Esa tarjeta no es tuya.", "That card is not yours.", { tarjeta: true });
     const x = (await c.query<{ name: Bi; cents: number; city: string; bname: string; cl: string | null; tz: string }>(
       `select i.name, i.price_cents as cents, b.city_id as city, b.name as bname, nullif(u.first_name, '') as cl, ci.timezone as tz
-         from items i join businesses b on b.id = i.business_id join cities ci on ci.id = b.city_id, users u
-        where i.id = $1::bigint and u.id = $2 and ${PLAN_MENSUAL("i")}`, [f.svc, userId])).rows[0];
-    if (!x) return no("Ese plan ya no está.", "That plan is no longer available."); // H-1b (P3) · dejó de ser de una vez al mes entre elegir y contratar
+         from items i join businesses b on b.id = i.business_id join cities ci on ci.id = b.city_id, users u where i.id = $1::bigint and u.id = $2`, [f.svc, userId])).rows[0]!;
     const casa = (await c.query<{ id: string; dir: string; tenure: string; enZona: boolean }>(
       `select h.id::text, concat_ws(', ', a.street || coalesce(' ' || nullif(a.apt, ''), ''), a.zip) as dir, h.tenure,
               coalesce(a.geo is null or b.geo_publico is null or ST_DWithin(a.geo, b.geo_publico, coalesce(b.service_radius_mi, 20) * 1609.344), true) as "enZona"

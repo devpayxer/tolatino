@@ -244,7 +244,7 @@ export async function recibirEventoVoz(cuerpo: Buffer, firma: string | null, hor
         callId = k; outcome = (await c.query<{ r: string }>(`select llamada_evento($1::bigint, 'contestada', null, null) as r`, [k])).rows[0]!.r as typeof outcome;
       } else if (k && e.tipo === "call.hangup") {
         // La otra pata (la que sale) que termina normal y con segundos SÍ contestó, aunque su «contestó» no haya llegado: cuenta, con su costo.
-        const que = e.direccion === "outgoing" && e.motivo === "normal_clearing" && (e.segundos ?? 0) > 0 ? "colgada_contestada" : e.direccion === "outgoing" ? "colgada_salida" : "colgada"; // A-1 (0565) · la pata que sale trae cuánto timbró
+        const que = e.direccion === "outgoing" && e.motivo === "normal_clearing" && (e.segundos ?? 0) > 0 ? "colgada_contestada" : "colgada";
         callId = k; outcome = (await c.query<{ r: string }>(`select llamada_evento($1::bigint, $2, $3::int, $4) as r`, [k, que, e.segundos, e.motivo])).rows[0]!.r as typeof outcome;
       } else if (e.estado && "p" in e.estado && e.direccion === "incoming") {
         // 9w-12o1 (B8) · La llamada que espera el PIN: contestada → se pide; lo marcado (su huella, en el acto) → la base decide (puentear, otra vez o
@@ -309,9 +309,9 @@ export async function recibirEventoVoz(cuerpo: Buffer, firma: string | null, hor
    cuelgan a los `segundos`; si no, contesta To'Latino, dice el mensaje corto y cuelga, o rechaza sin contestar. Solo con el simulador (nunca en producción). */
 /* 9w-12o1 (B8) · `atestacion`: lo que dice la red del número que marca (STIR/SHAKEN; «A» de fábrica, como hasta hoy; null = sin dato). Si To'Latino pide
    el PIN, `pin` es lo que se marca en cada intento, en orden ("" = no marcó nada a tiempo); acabada la lista, quien llama cuelga. `pedidos`: cuántas veces
-   se pidió el PIN. `timbre`: si no contesta, cuántos segundos timbró (30 de fábrica). «pin_fin»: To'Latino colgó sin puentear (PIN equivocado al tope, o algo ya no valía); «colgo_pin»: quien llamó colgó esperando. */
+   se pidió el PIN. «pin_fin»: To'Latino colgó sin puentear (PIN equivocado al tope, o algo ya no valía); «colgo_pin»: quien llamó colgó esperando. */
 export type Simulada = { resultado: "puenteada" | "sin_intento" | "rechazada" | "fallo" | "pin_fin" | "colgo_pin"; estado: string | null; segundos: number | null; costoCents: number | null; pedidos: number };
-export async function simularLlamada(tel: string, o: { contesta?: boolean; timbre?: number; segundos?: number; atestacion?: "A" | "B" | "C" | null; pin?: string[] } = {}): Promise<Simulada | null> {
+export async function simularLlamada(tel: string, o: { contesta?: boolean; segundos?: number; atestacion?: "A" | "B" | "C" | null; pin?: string[] } = {}): Promise<Simulada | null> {
   if (V.modoVoz() !== "simulador" || !/^\+1\d{10}$/.test(tel)) return null;
   const numero = V.numeroVoz()!, A = `v3:sim-${createHash("sha256").update(`${tel}:${Date.now()}:${Math.random()}`).digest("hex").slice(0, 32)}`;
   const mandar = async (tipo: string, payload: Record<string, unknown>) => {
@@ -355,7 +355,7 @@ export async function simularLlamada(tel: string, o: { contesta?: boolean; timbr
       await mandar("call.hangup", { call_control_id: B, direction: "outgoing", client_state: st, hangup_cause: "normal_clearing",
         start_time: new Date(ini).toISOString(), end_time: new Date(fin).toISOString() });
     } else {
-      await mandar("call.hangup", { call_control_id: B, direction: "outgoing", client_state: st, hangup_cause: "timeout", start_time: new Date(fin - Math.max(0, Math.min(Math.round(o.timbre ?? 30), 600)) * 1000).toISOString(), end_time: new Date(fin).toISOString() });
+      await mandar("call.hangup", { call_control_id: B, direction: "outgoing", client_state: st, hangup_cause: "timeout", start_time: new Date(fin - 30_000).toISOString(), end_time: new Date(fin).toISOString() });
     }
     await mandar("call.hangup", { call_control_id: A, direction: "incoming", client_state: st, hangup_cause: "normal_clearing", start_time: new Date(ini).toISOString(), end_time: new Date(fin).toISOString() });
     const id = V.leerEstadoCliente(st);

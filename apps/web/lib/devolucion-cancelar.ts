@@ -41,17 +41,6 @@ export function dineroAlCancelar(d: DevCancelar): Bi {
   return { es: "No se cobró nada.", en: "Nothing was charged." };
 }
 
-/* A-1 · Un pedido del mercado tiene dos cobros (el primero y lo de más con su OK) y pueden acabar distinto. Uno solo se dice como siempre; con varios, lo que se
-   retuvo se dice aparte: con algo cobrado al lado, nunca «No se cobró nada». Sin espacio delante (cliente) o con él (negocio), como las de una. */
-export function dineroAlCancelarVarios(L: DevCancelar[], para: "cliente" | "negocio" = "cliente"): Bi {
-  const uno = (d: DevCancelar): Bi => (para === "cliente" ? dineroAlCancelar(d) : dineroAlNegocio(d));
-  if (L.length <= 1) return uno(L[0] ?? { e: "nada", monto: 0 });
-  const otra = (d: DevCancelar): Bi => (d.e === "liberada" ? { es: `También se soltó una retención de ${usd(d.monto)}.`, en: `A ${usd(d.monto)} hold was also released.` }
-    : d.e === "retenida" ? { es: `Una retención de ${usd(d.monto)} todavía no se soltó: se sigue soltando sola.`, en: `A ${usd(d.monto)} hold has not been released yet: it keeps being released automatically.` } : uno(d));
-  const T = L.map((d, i) => (i ? otra(d) : uno(d)));
-  return { es: `${para === "negocio" ? " " : ""}${T.map((t) => t.es.trim()).join(" ")}`, en: `${para === "negocio" ? " " : ""}${T.map((t) => t.en.trim()).join(" ")}` };
-}
-
 /* {dinero} cuando cancela QUIEN PAGÓ: lo que se queda el negocio por la regla (queda: «Se cobró la mitad…», «El depósito … se quedó con …», «Saliste de la
    lista.»), y después lo que de verdad pasó con el resto (d, de devolverAlCancelar). Sin d (no había nada que devolver), solo lo que se queda. */
 export function dineroAlCancelarCliente(d: DevCancelar | null, queda?: Bi): Bi {

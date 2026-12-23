@@ -1,7 +1,7 @@
 # To'Latino Repartidor · Driver app
 
 _Pantallas: `/repartidor` (Inicio · Pedidos · Ganancias · Perfil y el detalle de cada entrega), Panel › Entrega › Tus repartidores y el cuadre de
-efectivo, y el detalle del pedido en el panel («¿Quién lo lleva?»). Repartidores del propio negocio (fijos) y repartidores independientes de To'Latino. Versión: 23 dic 2026. Audiencia: vecino. Tema: pedidos._
+efectivo, y el detalle del pedido en el panel («¿Quién lo lleva?»). Repartidores del propio negocio (fijos) y repartidores independientes de To'Latino. Versión: 5 dic 2026. Audiencia: vecino. Tema: pedidos._
 
 ## Qué hace
 - **El negocio** (Entrega, con «Mi equipo») toca **Invitar repartidor**: nombre y teléfono → To'Latino crea un **código de
@@ -34,28 +34,6 @@ efectivo, y el detalle del pedido en el panel («¿Quién lo lleva?»). Repartid
 | El negocio quita al repartidor | Lo que tenía asignado queda sin repartidor para dárselo a otro. |
 | El repartidor sale del equipo | No puede si tiene entregas activas. |
 | El negocio entrega con una app externa | No hay despacho: se pega el enlace de seguimiento. |
-
-## Si nadie abre
-En un pedido de comida o del mercado de tu negocio, después de tocar **Llegué** sale **Nadie abre**. La pantalla te enseña lo que falta:
-1. **Esperar 5 minutos** desde que tocaste **Llegué** (sale la cuenta).
-2. **Llamar 2 veces al cliente** desde la app, después de llegar. Cuenta la que contestan (también el buzón) o la que suena al menos **20 segundos**,
-   con al menos **1 minuto** entre una y otra. Si una no cuenta, la pantalla te dice por qué: «Sonó muy poco: llama otra vez».
-3. **Una foto de la puerta.** Solo la ven el cliente, el negocio y To'Latino. No es una prueba de entrega.
-
-Con las tres, toca **Avisar al negocio: nadie abre**. **Avisar no cierra el pedido ni mueve dinero:** lo cierra el negocio desde su panel. Si te abren
-después de avisar, entrégalo como siempre.
-
-| Caso | Qué pasa |
-|---|---|
-| Falta una de las tres | El botón no se enciende y dice cuál falta. |
-| Tu app no te deja llamar a ese cliente | «Nadie abre» no se puede completar: usa **Reportar un problema**. El negocio puede cerrarlo como «No pudimos llevarlo». |
-| Se dañó o tuviste un accidente | **Reportar un problema**. No hace falta esperar ni llamar. |
-| Lleva alcohol | No sale «Nadie abre»: sigue la revisión de la identificación (ver `repartidor-alcohol.md`). |
-| El pedido pasó de otro repartidor a ti | Cuenta lo que hiciste tú, no lo que hizo el otro. |
-| El negocio o To'Latino lo cierra o lo cancela | Deja de salir en tu app y te llega «Pedido cancelado». |
-
-**¿Puedo cerrarlo yo?** No. Tú avisas y dejas las pruebas; el negocio decide.
-**¿Qué hago con lo que llevo?** Llévalo de vuelta o haz lo que te diga el negocio.
 
 ## Encargos con fecha
 Un encargo (pastel, charola) sale **el día que pidió el cliente**, cuando el negocio lo marca **Listo**, y llega dentro de su franja de una hora
@@ -124,28 +102,6 @@ También llevas los **envíos del mercado** (pedidos M-…) si repartes para un 
 | The business removes the driver | What was assigned to them is left with no driver so it can be given to someone else. |
 | The driver leaves the team | They cannot if they have active deliveries. |
 | The business delivers with an outside app | There is no dispatch: the tracking link is pasted. |
-
-### If no one answers
-On a food or market order from your business, after you tap **I'm here** you see **No one answers**. The screen shows what is missing:
-1. **Wait 5 minutes** from when you tapped **I'm here** (you see the countdown).
-2. **Call the customer 2 times** from the app, after arriving. A call counts if it is answered (voicemail too) or rings for at least
-   **20 seconds**, with at least **1 minute** between calls. If one does not count, the screen tells you why, for example: "It barely rang: call again".
-3. **A photo of the door.** Only the customer, the business and To'Latino see it. It is not proof of delivery.
-
-With all three, tap **Tell the business: no one answers**. **Telling them does not close the order or move money:** the business closes it from its
-dashboard. If someone answers afterwards, deliver it as usual.
-
-| Case | What happens |
-|---|---|
-| One of the three is missing | The button stays off and says which one. |
-| Your app does not let you call that customer | "No one answers" cannot be completed: use **Report a problem**. The business can close it as "We could not deliver it". |
-| It was damaged or you had an accident | **Report a problem**. No need to wait or call. |
-| It has alcohol | "No one answers" does not show: the ID check applies (see `repartidor-alcohol.md`). |
-| The order moved from another driver to you | What you did counts, not what the other driver did. |
-| The business or To'Latino closes or cancels it | It leaves your app and you get "Order cancelled". |
-
-**Can I close it myself?** No. You report it and leave the evidence; the business decides.
-**What do I do with what I am carrying?** Take it back or do what the business tells you.
 
 ### Special orders by date
 A special order (cake, tray) goes out **on the day the client picked**, once the business marks it **Ready**, and arrives within its one-hour window

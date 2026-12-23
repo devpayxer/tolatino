@@ -2,7 +2,7 @@
 
 _Pantallas: `/mercado/{M-…}/ayuda` (desde el pedido terminado o una reseña de 2 estrellas o menos), `/apartado/{A-…}/ayuda` (desde el apartado
 recogido o entregado), Panel › Hoy › «Ayuda que espera tu respuesta» y el detalle del pedido o apartado, Super Admin › Colas › Ayuda. Mismo motor que
-la ayuda con la cita. Versión: 23 dic 2026. Audiencia: vecino. Tema: pedidos._
+la ayuda con la cita. Versión: 10 nov 2026. Audiencia: vecino. Tema: pedidos._
 
 ## Qué hace
 - **Primero El Compa:** al tocar **Ayuda** se abre la hoja de **El Compa** (el asistente de IA de To'Latino) sobre tu operación, con opciones
@@ -12,9 +12,9 @@ Si algo salió mal con tu pedido del mercado o con lo que apartaste en una tiend
 ayuda sí puede.
 1. **¿Qué pasó?**
    - Mercado: el peso no me cuadra · faltó algo · no estaba fresco · cambiaron algo sin preguntar · no cobraron el precio del
-     estante · llegó tarde · **no me llegó** (si era con envío) · otra cosa.
+     estante · llegó tarde · otra cosa.
    - Tienda: cobraron más en la caja · no guardaron mi apartado · talla o artículo equivocado · no me aceptan el cambio · llegó
-     dañado · **no me llegó** (si era con envío) · otra cosa.
+     dañado · otra cosa.
 2. Cuentas qué pasó (15 letras o más) y, si quieres, cuánto. **La foto es obligatoria** en peso, faltó algo, no estaba fresco,
    precio, cambio y daño (del producto, la etiqueta o el recibo). En el mercado comparamos tu foto con la **foto de la balanza**.
 3. **¿Qué quieres?** Que me devuelvan · Que me lo repongan (mercado: en tu próximo pickup o envío, sin costo) / Cambiarlo
@@ -36,17 +36,12 @@ puedo**. Solo quien tiene permiso de dinero devuelve a la tarjeta.
 | El negocio no responde en 24 h | Pasa a To'Latino (cola de Ayuda). Revisamos en 48 h. |
 | Le devuelven a la tarjeta | Vuelve en 3–5 días hábiles; la comisión baja en proporción. |
 | Pagaste en el local | El negocio te lo devuelve en el local; To'Latino puede mediar. |
-| Tu envío sigue en camino | **No me llegó** sale en el mercado después de 1 hora, y en la tienda al pasar el máximo de días que dijo más 2. Mientras siga en camino es el único motivo. |
-| Se cerró como «no se entregó» | Hasta 7 días después: **no me llegó**, problema con el pago u otra cosa. Se devuelve hasta lo que siga cobrado. |
-| Tu pago solo estaba retenido | No hay nada cobrado que devolver: eliges **Que no me cobren** y, cuando el negocio cierra el pedido con «No pudimos llevarlo», la retención se suelta entera. |
 | Ya pediste ayuda con ese pedido | Una por pedido o apartado; ves su estado en la misma pantalla. |
 | Pasaron más de 7 días | Ya no se puede pedir desde la app; escribe a Soporte. |
 | Abriste muchas hoy | Hasta 5 solicitudes en 24 horas (To’Latino puede ajustar ese número). |
 
 ## FAQ
 - **¿La reseña me devuelve el dinero?** No. Para eso es la ayuda.
-- **¿Hace falta una foto si no me llegó?** No. Cuenta qué pasó en 15 letras o más.
-- **¿Puedo pedir que me lo repongan si no llegó?** Mientras no conste como entregado, no: pide tu dinero.
 - **¿Quién ve mis fotos?** El negocio y To'Latino.
 
 ## English
@@ -59,9 +54,9 @@ If something went wrong with your market order or with what you put on hold at a
 can.
 1. **What happened?**
    - Market: the weight doesn't add up · something was missing · it wasn't fresh · they swapped something without asking · they didn't charge
-     the shelf price · it arrived late · **it never arrived** (if it was a delivery) · something else.
+     the shelf price · it arrived late · something else.
    - Store: they charged more at the register · they didn't keep my hold · wrong size or item · they won't accept my exchange · it arrived
-     damaged · **it never arrived** (if it was shipped) · something else.
+     damaged · something else.
 2. You tell us what happened (15 characters or more) and, if you want, how much. **A photo is required** for weight, something missing, not
    fresh, price, exchange and damage (of the product, the label or the receipt). In the market we compare your photo with the **scale's photo**.
 3. **What do you want?** Refund me · Replace it for me (market: on your next pickup or delivery, at no cost) / Exchange it (store: for another
@@ -83,15 +78,10 @@ Only someone with money permission refunds to the card.
 | The business doesn't reply in 24 h | It goes to To'Latino (Help queue). We review within 48 h. |
 | They refund to the card | It returns in 3–5 business days; the fee goes down in proportion. |
 | You paid at the location | The business refunds you at the location; To'Latino can mediate. |
-| Your delivery is still on its way | **It never arrived** shows after 1 hour at a market, and at a store once the maximum number of days it gave plus 2 has passed. While it is on its way it is the only reason. |
-| It was closed as "not delivered" | For up to 7 days: **it never arrived**, payment problem or something else. The refund is up to what is still charged. |
-| Your payment was only on hold | There is no charge to refund: you choose **Do not charge me** and, when the business closes the order with "We could not deliver it", the whole hold is released. |
 | You already asked for help with that order | One per order or hold; you see its status on the same screen. |
 | More than 7 days have passed | It can no longer be requested from the app; write to Support. |
 | You opened many today | Up to 5 requests in 24 hours (To’Latino can adjust that number). |
 
 ### FAQ
 - **Does the review refund my money?** No. That is what help is for.
-- **Do I need a photo if it never arrived?** No. Tell us what happened in 15 characters or more.
-- **Can I ask for a replacement if it did not arrive?** Not until it is marked as delivered: ask for your money.
 - **Who sees my photos?** The business and To'Latino.

@@ -10,7 +10,6 @@ import { tienePrecio, wPorPerfil, type Attrs } from "@/lib/oficios";
 import { limpiarBell, limpiarFe, limpiarFiesta, limpiarInsc, limpiarNoche, limpiarSP, limpiarTrans, rubroSvc } from "@/lib/servicios";
 import { permisoNombre, permisosDe } from "@/lib/permisos-negocio";
 import { POR_SUB, TOPE_ALTA, type AutoAlta, type Sigue } from "./alta-auto-comun";
-import { PLANTILLA_MENSUAL } from "../visible-publico";
 
 /* CA-5 (plan docs/diseno/plan/catalogo-abierto.md, pieza CA-5 y cambios 1, 2, 16 y 18 de su revisión) · El alta del catálogo COMÚN: lo que hacía
    solo Auto (lib/onb/alta-auto.ts) para cualquier categoría con categories.catalog_on. Los sugeridos salen de service_templates de sus subcategorías
@@ -57,7 +56,7 @@ export async function plantillasCat(cat: string, subIds: string[] | null, c: Q, 
        from service_templates t
        join subcategorias_vivas v on v.category_id = $1 and (v.id = t.subcategory_id
             or exists (select 1 from subcategory_merges m where m.from_id = t.subcategory_id and m.into_id = v.id and m.undone_at is null))
-      where t.status = 'on' and ${PLANTILLA_MENSUAL("t")} and t.hold_reason is null and (case when $3::boolean then t.alcohol_class is not null else t.alcohol_class is null and t.restricted is distinct from 'alcohol' end) and ($2::text[] is null or v.id = any($2::text[])) and ${SIN_ABOGADO("v.id")}
+      where t.status = 'on' and t.hold_reason is null and (case when $3::boolean then t.alcohol_class is not null else t.alcohol_class is null and t.restricted is distinct from 'alcohol' end) and ($2::text[] is null or v.id = any($2::text[])) and ${SIN_ABOGADO("v.id")}
       order by v.sort, v.id, t.sort, t.id`, [cat, subIds, alcohol])).rows.filter((t) => (t.mod === "svc" ? formaCobrable(cat, t.k, t.a, t.forma) : t.mod === editorDe(cat)));
   return T.map(({ edad, tienda, restr, ebt, opts, ...t }) => ({ ...t, reglas: { edad, tienda, restr, ebt, ...tallasDeTpl(opts) } }));
 }

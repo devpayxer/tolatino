@@ -111,7 +111,7 @@ export function DlHoja({ v }: { v: DlV }) {
     ...(c.fuel ? [{ k: E2("COMBUSTIBLE", "FUEL"), v: (FUEL.find((t) => t[0] === c.fuel) ?? FUEL[0]!)[es ? 1 : 2] }] : []),
     ...(c.drive ? [{ k: E2("TRACCIÓN", "DRIVE"), v: (DRIVE.find((t) => t[0] === c.drive) ?? DRIVE[0]!)[es ? 1 : 2] }] : []),
     { k: E2("HISTORIAL", "HISTORY"), v: c.history ? (c.historySrc ?? E2("Sí", "Yes")) : E2("No lo trae", "Not included") },
-    { k: E2("INSPECCIÓN DEL ESTADO", "STATE INSPECTION"), v: c.inspeccion ? E2("Sí", "Yes") : "No" },
+    { k: E2("INSPECCIÓN DE PA", "PA INSPECTION"), v: c.inspeccion ? E2("Sí", "Yes") : "No" },
     ...(c.vin ? [{ k: "VIN", v: c.vin }] : [])];
   const pago = pagoTexto(c.est, es), bh = bhphTexto(c.bhph, es);
   return (

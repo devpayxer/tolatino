@@ -6,7 +6,7 @@ const R = ENT.RAIZ, G = 'encargoConFecha';
 const E = 'apps/web/lib/encargos.ts', F = 'apps/web/lib/fotos-privadas.ts', B = 'apps/web/lib/barrido.ts', U = 'apps/web/lib/datos/purgar.ts', M = 'packages/db/migrations/0543_encargos_con_fecha.sql', MD = 'packages/db/mapa-de-datos.json';
 const PD = 'apps/web/lib/pedir.ts', PS = 'apps/web/lib/pedidos.ts', CI = 'apps/web/lib/encargos-ciclo.ts', CN = 'apps/web/lib/pedido-cancelar.ts', AP = 'apps/web/app/panel/acciones-pedidos.ts', AE = 'apps/web/app/panel/acciones-encargos.ts', M4 = 'packages/db/migrations/0544_encargos_avisos.sql';
 const PA = 'apps/web/app/panel/acciones-apartados.ts', MV = 'packages/db/migrations/0551_encargo_vivo_con_fecha.sql';
-const NE = 'apps/web/lib/encargo-no-entregado.ts', NC = 'apps/web/lib/encargo-no-entregado-comun.ts', NA = 'apps/web/lib/nadie-abre.ts', MC = 'apps/web/lib/mercado.ts', AM = 'apps/web/app/panel/acciones-mercado.ts', AP2 = 'apps/web/app/panel/acciones-pedidos.ts', AC2 = 'apps/web/lib/ayuda-cita.ts';
+const NE = 'apps/web/lib/encargo-no-entregado.ts', NC = 'apps/web/lib/encargo-no-entregado-comun.ts', AP2 = 'apps/web/app/panel/acciones-pedidos.ts', AC2 = 'apps/web/lib/ayuda-cita.ts';
 const RC = 'apps/web/lib/reparto-comun.ts', RP = 'apps/web/lib/repartidor.ts', RO = 'apps/web/lib/repartidor-ofertas.ts', RA = 'apps/web/lib/repartidor-auto.ts', RT = 'apps/web/lib/ruta.ts', AY = 'apps/web/lib/ayuda.ts', RS = 'apps/web/lib/resenas.ts', MS = 'packages/db/migrations/0552_encargos_entrega.sql';
 const TA = 'apps/web/lib/apartados.ts', TE = 'apps/web/lib/apartados-encargo.ts', TP = 'apps/web/lib/encargos-panel.ts', CO = 'apps/web/app/admin/Colas.tsx', M9 = 'packages/db/migrations/0549_encargos_tiendas_codigo.sql';
 const casos = [
@@ -178,22 +178,6 @@ const casos = [
   [G, NE, 'Lo dice ${q', 'Cerrado ${q'],
   [G, E, "        and coalesce(o.cancel_reason, '') not in ${NO_ENTREGA_SQL}\n", ''],
   [G, AP2, 'if (a.kind !== "owner" && !a.partes.includes("all") && !a.partes.includes("pay")) return no("Cerrar', 'if (false) return no("Cerrar'],
-  // A-1 · Lo que no es un encargo: devolver o cobrar de más, sin pruebas (o las de otro), Tiendas, alcohol, DoorDash, el candado de lo de más y los permisos.
-  [G, NC, 'if (m === "enc_nadie" && regla === "normal") return 0;', ''],
-  [G, NC, 'ESPERA_NADIE_MIN = 5', 'ESPERA_NADIE_MIN = 0'],
-  [G, NE, 'if (pruebas.faltan.length)', 'if (false)'],
-  [G, NE, 'if (o0.kind === "hold") return no(', 'if (false) return no('],
-  [G, NE, 'if (o.alcohol) return no(', 'if (false) return no('],
-  [G, NE, ' or dd.picked_up_at is not null', ''],
-  [G, NE, "where operation_id = $1::bigint and kind in ('full', 'extra') order by payments.id for update", "where operation_id = $1::bigint and kind = 'full' order by payments.id for update"],
-  [G, NE, 'const deLoCobrado = Math.min(monto, Math.max(0, p.cobrado - p.devuelto));', 'const deLoCobrado = monto;'],
-  [G, NE, 'if (!z || z.m !== "enc_no_llevado" ||', 'if (!z ||'],
-  [G, NA, "e.actor_id = r.uid::text and e.at >= r.desde", 'e.at >= r.desde'],
-  [G, NA, 'k.caller_user = l.uid and k.created_at >= l.at', 'k.caller_user = l.uid'],
-  [G, NA, "m.uploaded_by = l.uid and m.private and m.status = 'visible'", "m.private and m.status = 'visible'"],
-  [G, MC, 'nadie ? soloElViaje(T0, o.viaje) : T0', 'T0'],
-  [G, MC, 'let queda = NADIE_ABRIO(o) ? o.viaje : 0;', 'let queda = 0;'],
-  [G, AM, 'if (a.kind !== "owner" && !a.partes.includes("all") && !a.partes.includes("pay")) return { ok: false, mensaje: { es: "Cerrar un pedido', 'if (false) return { ok: false, mensaje: { es: "Cerrar un pedido'],
   // La foto de la ayuda a su plazo.
   [G, AC2, " or (m.url = '/api/medios/privada/' || m.id::text and ${AYUDA_DE_ENCARGO})", ''],
   [G, AC2, "'/api/medios/privada/' || m.id::text and ${AYUDA_DE_ENCARGO})", "'/api/medios/privada/' || m.id::text)"],
