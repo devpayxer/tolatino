@@ -21826,6 +21826,7 @@ const guardianes = {
       "apps/web/lib/repartidor-barrido.ts": "privadas (privado/e/): sin copias", "apps/web/lib/compa/purga.ts": "privadas (privado/a/): sin copias",
       "apps/web/lib/mensajes-purga.ts": "privadas (privado/m/): sin copias", "apps/web/lib/ayuda-cita.ts": "privadas de una ayuda: sin copias",
       "apps/web/lib/datos/retener.ts": "privadas (privado/r/): sin copias",
+      "apps/web/lib/viaje-purga.ts": "mira enOtraFila antes: con otra fila viva del mismo archivo, el archivo se queda y solo se vacía la fila del viaje",
       "apps/web/lib/mandao-barrido.ts": "privadas (privado/e/) de lo que se manda en un Mandao, que ningún envío tomó: sin copias",
     };
     for (const x of codigo) {

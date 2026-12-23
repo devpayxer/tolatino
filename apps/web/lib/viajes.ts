@@ -16,7 +16,8 @@ import { pasarela } from "./pagos/pasarela";
 import { PAUSA_COT } from "./modulo-pausa";
 import { bancoPide } from "./pagos/verificacion";
 import { kindTrans, salidasDe } from "./transporte";
-import { LIC_TRANS, type Bi, type SvcTrans } from "./transporte-comun";
+import type { Bi, SvcTrans } from "./transporte-comun";
+import { permisoViaje, sinPermiso } from "./viaje-permiso";
 import { enteroONulo } from "./llave-sql";
 import { precioCambio } from "./total-servicio";
 import { direccionCita } from "./lugar-auto";
@@ -67,11 +68,6 @@ async function servicio(c: Q, negocio: string, id: string): Promise<SvcV | null>
             (i.svc_attrs->>'wait')::int as wait, coalesce(i.svc_attrs->'inc', '[]'::jsonb) as inc, i.photos[1] as foto, null::jsonb as prox, coalesce((i.svc_attrs->>'dmin')::int, 60) as dur
        from items i where i.id = $1::bigint and i.business_id = $2 and i.module = 'svc' and i.removed_at is null and i.sell and i.status = 'live' and i.svc_kind in ('asiento', 'priv', 'caja', 'cotiza') and ${CONTROL_OK("i")} and ${CON_PRECIO_CATALOGO("i")}`, [id, negocio])).rows[0] ?? null;
 }
-async function licOk(c: Q, negocio: string) {
-  const k = await kindTrans(negocio, c), req = LIC_TRANS[k?.kind ?? "taxi"] ?? [];
-  if (!req.length) return true;
-  return (await c.query(`select 1 from licenses where business_id = $1 and member_id is null and status = 'valid' and kind = any($2::text[]) limit 1`, [negocio, req])).rowCount! > 0;
-}
 async function ajustes(c: Q, negocio: string) {
   const s = (await c.query<{ bags: number; extra: number | null; nino: boolean }>(`select bags_included as bags, extra_bag_cents as extra, child_seat as nino from trans_settings where business_id = $1`, [negocio])).rows[0];
   return { bags: s?.bags ?? 2, extra: s?.extra ?? null, nino: !!s?.nino };
@@ -89,20 +85,22 @@ export async function bookingViaje(negocio: string, svcId: string, userId: strin
   const s = await servicio(c, negocio, svcId);
   if (!s) return null;
   const b = (await c.query<{ zone: number | null; ciudad: string }>(`select b.service_radius_mi as zone, ci.name as ciudad from businesses b join cities ci on ci.id = b.city_id where b.id = $1`, [negocio])).rows[0]!;
-  const dias: DiaViaje[] = [];
+  const dias: DiaViaje[] = []; let conPermiso = false;
   for (let i = 0; i < DIAS_VIAJE; i++) {
     const ymd = (await c.query<{ d: string }>(`select ($1::date + $2::int)::text as d`, [x.hoy, i])).rows[0]!.d;
     if (s.k === "asiento") {
       const L = (await salidasDe(negocio, ymd)).filter((r) => r.item === s.id);
       dias.push({ ymd, salidas: L.map((r) => ({ run: r.run, m: r.m, quedan: r.quedan, libre: r.futura && !r.cancelada && r.quedan > 0 })) });
     } else dias.push({ ymd, salidas: HORAS_PRIV.map((m) => ({ run: "", m, quedan: 0, libre: i > 0 || m > x.now + 60 })) });
+    // Seguridad · S-37 · Un día sin su permiso vigente no se ofrece.
+    if ((await permisoViaje(c, s.id, { ymd, m: 720 })) !== "ok") for (const z of dias[i]!.salidas) z.libre = false; else conPermiso = true;
   }
   const dirs = s.k !== "asiento" && userId ? (await c.query<{ id: string; t: string; enZona: boolean; def: boolean }>(
     `select a.id::text, concat_ws(', ', a.street || coalesce(' ' || nullif(a.apt, ''), ''), a.zip) as t, a.is_default as def,
             coalesce(a.geo is null or bz.geo_publico is null or bz.service_radius_mi is null or st_dwithin(a.geo, bz.geo_publico, bz.service_radius_mi * 1609.344), true) as "enZona"
        from user_addresses a, businesses bz where bz.id = $2 and a.user_id = $1 and a.removed_at is null order by a.is_default desc, a.created_at limit 10`, [userId, negocio])).rows : [];
   return { negocio: { id: x.id, nombre: x.name, foto: x.foto, ciudad: b.ciudad, direccion: x.address, alConfirmar: x.alConfirmar }, svc: s, hoy: x.hoy, dias, aj: await ajustes(c, negocio), enApp: !!x.cuenta,
-    booking: x.plan === "pro" && x.mods.includes("citas") && !x.off.citas && !x.off.svc && !(s.k === "cotiza" && x.off.cot) && await licOk(c, negocio), zone: b.zone, dirs };
+    booking: x.plan === "pro" && x.mods.includes("citas") && !x.off.citas && !x.off.svc && !(s.k === "cotiza" && x.off.cot) && conPermiso, zone: b.zone, dirs };
 }
 
 /* Mover asientos (siempre con el candado de la salida). */
@@ -154,7 +152,6 @@ export async function reservarViaje(userId: string, negocio: string, f: ViajeIn,
     if (x.plan !== "pro" || !x.mods.includes("citas") || x.off.citas || x.off.svc) { await c.query("rollback"); return no(`${x.name} no toma reservas en línea por ahora: llama al negocio.`, `${x.name} is not taking online bookings right now: call the business.`); }
     // 9n · «Pedir precio» (mudanza) es de Cotizaciones: en pausa el servidor no la recibe (modules_off.cot).
     if (s.k === "cotiza" && x.off.cot) { await c.query("rollback"); return no(PAUSA_COT.es, PAUSA_COT.en); }
-    if (!(await licOk(c, negocio))) { await c.query("rollback"); return no(`La licencia de ${x.name} está en revisión: por ahora se reserva llamando.`, `${x.name}'s license is under review: book by phone for now.`); }
     // Caja: destinatario completo y «Lo que no se puede mandar» aceptado. Mudanza: fotos (1–6, del propio cliente) y el destino.
     const dest = s.k === "caja" ? destinoValido(f.dest) : null;
     if (s.k === "caja" && !dest) { await c.query("rollback"); return no("Completa el destinatario: nombre, teléfono, provincia y dirección.", "Complete the recipient: name, phone, province and address."); }
@@ -193,6 +190,9 @@ export async function reservarViaje(userId: string, negocio: string, f: ViajeIn,
       if (!(await atiendeEnDestino(c, s.id, { dir: String(f.pickup) }))) { await c.query("rollback"); return no(SIN_PERMISO_AHI.es, SIN_PERMISO_AHI.en); }
       pickup = { id: String(f.pickup), t: p.t };
     }
+    // Seguridad · S-37 · El permiso de este viaje: lo que vende, de dónde sale, a dónde va y su fecha.
+    const perm = await permisoViaje(c, s.id, { ymd: f.day, m, recogida: pickup?.id, destino: drop });
+    if (perm !== "ok") { await c.query("rollback"); const t = sinPermiso(perm, x.name); return no(t.es, t.en); }
     const pend = (await c.query<{ n: number }>(`select count(*)::int as n from operations where user_id = $1 and kind = 'trip' and status in ('pending', 'change_proposed')`, [userId])).rows[0]!.n;
     if (pend >= 3) { await c.query("rollback"); return no("Tienes 3 reservas esperando respuesta. Espera a que te contesten.", "You have 3 bookings waiting for a reply. Wait for an answer."); }
     const tot = calc.tot, enApp = !!x.cuenta && tot > 0;
@@ -332,8 +332,14 @@ export async function responderViaje(negocio: string, numero: string, paso: "con
       prop = { run: alt.run, ymd: z.ymd, m: z.m };
     } else {
       if (!alt?.day || !/^\d{4}-\d{2}-\d{2}$/.test(alt.day) || !HORAS_PRIV.includes(Number(alt.m))) return no("Elige la otra hora.", "Pick the other time.");
+      const dd = (await c.query<{ ok: boolean }>(
+        `select ($1::date + make_interval(mins => $2::int)) at time zone $3 > now() and $1::date < (now() at time zone $3)::date + $4::int as ok`, [alt.day, Number(alt.m), o.tz, DIAS_VIAJE])).rows[0];
+      if (!dd?.ok) return no("Elige una hora que no haya pasado, dentro de esta semana.", "Pick a time that has not passed, within this week.");
       prop = { ymd: alt.day, m: Number(alt.m) };
     }
+    // Seguridad · S-37 · La hora nueva también necesita su permiso vigente en su fecha.
+    if ((await permisoViaje(c, String(o.det.svcId ?? "0"), { ymd: prop.ymd, m: prop.m, recogida: (o.det.pickup as { id?: string } | null)?.id })) !== "ok")
+      return no("Tu licencia no está vigente para esa fecha. Propón otra o revisa Tus licencias.", "Your license is not valid for that date. Propose another or check Your licenses.");
     await c.query(`insert into change_proposals (operation_id, kind, proposed, created_by, side, respond_by) values ($1::bigint, 'time', $2::jsonb, $3, 'business', least(now() + interval '24 hours', ($4::date + make_interval(mins => $5::int)) at time zone $6))`,
       [o.id, JSON.stringify(prop), actorId, prop.ymd, prop.m, o.tz]);
     await c.query(`update operations set status = 'change_proposed', answered_at = now(), respond_by = least(now() + interval '24 hours', scheduled_at), updated_at = now() where id = $1::bigint`, [o.id]);

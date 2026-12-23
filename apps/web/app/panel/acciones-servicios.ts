@@ -20,6 +20,7 @@ import { rubroDe, tienePrecio, type Attrs } from "@/lib/oficios";
 import { puedeGratis } from "@/lib/oficios-texto";
 import { GRATIS_NO_COBRA, gratisCobra, peorCombinacion, sinCobros } from "@/lib/total-servicio";
 import { PLAN_OFRECIDO } from "@/lib/visible-publico";
+import { faltaPermiso } from "@/lib/viaje-permiso";
 
 const no = (es: string, en: string): Res => ({ ok: false, mensaje: { es, en } });
 const SIN_ACCESO = no("No tienes acceso a esta parte del panel.", "You don’t have access to this part of the dashboard.");
@@ -49,7 +50,7 @@ export type ServicioIn = {
   name: string; en: string; desc: string; descEn: string; sec: string; newSec: string; price: number; desde: boolean; dur: number; buf: number;
   foto: string | null; visible: boolean; extra: boolean; hacen: Record<string, number | null>; k?: string; a?: AttrsSP;
   /* 0536 · El dueño lo marcó «Gratis». Sin el campo, al editar se conserva. */
-  gratis?: boolean; opts: { t: string; tEn: string; o: { n: string; nEn: string; p: number; m: number }[] }[];
+  gratis?: boolean; sub?: string; /* S-37 · Transporte: cuál de sus subcategorías es */ opts: { t: string; tEn: string; o: { n: string; nEn: string; p: number; m: number }[] }[];
 };
 export async function servicioGuardar(negocio: string, itemId: string, p: ServicioIn): Promise<Res & { id?: string }> {
   let nuevoId: string | undefined;
@@ -122,6 +123,7 @@ export async function servicioGuardar(negocio: string, itemId: string, p: Servic
       const mal = peorCombinacion(sillas.length ? sillas : [cents2], opts);
       if (mal) return no(mal.es, mal.en);
     }
+    await c.query("savepoint antes_de_guardar"); // S-37 · si no se puede vender, no queda nada escrito
     // La categoría: una que ya existe, una nueva o «Extras».
     let sec: string | null = ID.test(String(p?.sec ?? "")) ? String(p.sec) : null;
     if (sec && !(await c.query(`select 1 from item_sections where id = $1 and business_id = $2 and module = 'svc' and removed_at is null`, [sec, a.negocio.id])).rowCount) sec = null;
@@ -142,6 +144,16 @@ export async function servicioGuardar(negocio: string, itemId: string, p: Servic
                                svc_kind = coalesce($13, svc_kind), svc_attrs = case when $13::text is null then svc_attrs else $14::jsonb end, is_free = $15, updated_at = now()
                                where id = $16 and business_id = $1 and module = 'svc' and removed_at is null and coalesce(svc_kind, '') not in ('renta', 'venta', 'auto')`, [...vals, itemId]); // una propiedad (4ib) se edita en Propiedades
       if (!u.rowCount) return no("Ese servicio ya no está.", "That service is gone.");
+    }
+    // S-37 · Transporte: qué es (una de las suyas; puesta una vez no cambia, 0534) y, si se muestra, con el permiso que pide su ruta.
+    if (rub === "trans") {
+      if (typeof p?.sub === "string" && p.sub) {
+        const u = await c.query(`update items i set subcategory_id = $3 from businesses b where i.id = $2 and i.business_id = $1 and b.id = $1 and i.subcategory_id is null and $3 = any (b.subcategory_ids)
+                                    and exists (select 1 from subcategorias_vivas s where s.id = $3 and s.category_id = 'NEG-TRANS')`, [a.negocio.id, id, p.sub]);
+        if (!u.rowCount && !(await c.query(`select 1 from items where id = $2 and business_id = $1 and subcategory_id = $3`, [a.negocio.id, id, p.sub])).rowCount) { await c.query("rollback to savepoint antes_de_guardar"); return no("Elige uno de los servicios de tu negocio.", "Pick one of your business services."); }
+      }
+      const f = p?.visible !== false ? await faltaPermiso(c, id) : null;
+      if (f?.p === "no") { await c.query("rollback to savepoint antes_de_guardar"); return no(f.msg.es, f.msg.en); }
     }
     // Noche: el depósito de la mesa o del VIP (lo que se retiene al pedirla en 4nc). Lo demás, sin depósito.
     if (rub === "noche" || rub === "edu" || rub === "ninos" || rub === "dep") await c.query(`update items set deposit_cents = $3 where id = $2 and business_id = $1`, [a.negocio.id, id, attrs?.dep ?? 0]);
@@ -170,6 +182,10 @@ export async function servicioVisible(negocio: string, itemId: string, visible: 
         `select b.category_id as cat, coalesce(i.svc_kind, 'fijo') as k, i.price_cents as cents, i.duration_min as dur, i.svc_attrs as a, i.is_free as gratis from items i join businesses b on b.id = i.business_id
           where i.id = $2 and i.business_id = $1 and i.module = 'svc' and (i.subcategory_id is not null or i.template_id is not null) for update of i`, [a.negocio.id, itemId])).rows[0];
       if (x && !tienePrecio(x.cat, x.k, x.cents, x.dur, x.a, x.gratis)) return no("Ponle tu precio para que salga en tu página.", "Set your price so it shows on your page.");
+      // S-37 · Transporte: no se muestra sin el permiso que pide su ruta.
+      const viaje = (await c.query(`select 1 from items i join businesses b on b.id = i.business_id where i.id = $2 and i.business_id = $1 and b.category_id = 'NEG-TRANS' and i.module = 'svc' and not i.is_extra`, [a.negocio.id, itemId])).rowCount;
+      const f = viaje ? await faltaPermiso(c, itemId) : null;
+      if (f?.p === "no") return no(f.msg.es, f.msg.en);
     }
     await c.query(`update items set sell = $3, updated_at = now() where id = $2 and business_id = $1 and module = 'svc' and coalesce(svc_kind, '') not in ('renta', 'venta', 'auto')`, [a.negocio.id, itemId, !!visible]);
     await auditar(c, a, visible ? "servicio.mostrar" : "servicio.ocultar", null, { servicio: itemId });

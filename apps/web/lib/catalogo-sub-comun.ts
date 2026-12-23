@@ -53,6 +53,13 @@ export const PERMISO_ETIQ: Record<string, Bi2> = {
   licencia_comerciante_segunda_mano: { es: "Licencia de comerciante de segunda mano", en: "Secondhand dealer license" },
   ea: { es: "Agente registrado, CPA o abogado ante el IRS", en: "Enrolled agent, CPA or attorney before the IRS" },
   caa: { es: "Agente certificador de ITIN del IRS (CAA)", en: "IRS certifying acceptance agent (CAA)" },
+  pasajeros_en_el_estado: { es: "Permiso para llevar pasajeros dentro del estado", en: "Permit to carry passengers within the state" },
+  pasajeros_entre_estados: { es: "Autoridad para llevar pasajeros entre estados", en: "Authority to carry passengers across states" },
+  carga_en_el_estado: { es: "Permiso de mudanza y carga dentro del estado", en: "Moving and freight permit within the state" },
+  carga_entre_estados: { es: "Autoridad de carga entre estados", en: "Interstate freight authority" },
+  carga_comercial: { es: "Número USDOT de vehículo comercial", en: "Commercial vehicle USDOT number" },
+  envio_al_extranjero: { es: "Licencia de envíos al extranjero", en: "Overseas shipping license" },
+  transporte_escolar: { es: "Autorización de transporte escolar", en: "School transport authorization" },
   autoridad_corredor_fmcsa: { es: "Autoridad de corredor de carga (FMCSA)", en: "Freight broker authority (FMCSA)" },
 };
 /* Marcas informativas de un sugerido (service_templates.marks), en claro: cada categoría trae las suyas (lib/marcas/<categoría>.ts) y son las de catalog_marks (0535). */

@@ -1,0 +1,54 @@
+// Prueba al revés de permisoDelViaje y datosDelViaje (23 dic, Transporte TR-0; guardianes/fragmentos/permiso-del-viaje.mjs y datos-del-viaje.mjs): un defecto por regla; el guardián tiene
+// que fallar con SU mensaje; se restaura y al final todo queda limpio. Un caso con texto original null crea el archivo y después lo quita.
+const ENT = require('../lib/entorno.cjs');
+const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
+const R = ENT.RAIZ, L = 'apps/web/lib/', PV = 'permisoDelViaje', DV = 'datosDelViaje';
+const M = 'packages/db/migrations/0870_transporte_permisos.sql', V = L + 'viajes.ts', E = L + 'envios.ts', T = L + 'trans-publico.ts', P = L + 'viaje-purga.ts', VP = L + 'viaje-permiso.ts', AS = 'apps/web/app/panel/acciones-servicios.ts', VI = 'apps/web/app/(app)/n/[id]/Viaje.tsx';
+// [guardián, archivo, texto a cambiar (una vez) o null, por qué, qué defecto, mensaje que tiene que salir]
+const casos = [
+  [PV, M, "where i.sub = any (i.subs))", "where true)", 'una subcategoría que no es del negocio decide', 'cuenta solo si es una de las del negocio'],
+  [PV, M, "    union select t.kind_override from i", "    union select '*' from i", 'el tipo forzado no suma', 'todas las del negocio y su tipo forzado'],
+  [PV, M, "else array['dentro', 'entre'] end", "else array['dentro'] end", 'sin destino, solo dentro del estado', 'sin destino se piden todos los alcances'],
+  [PV, M, "coalesce(license_class, 'sin_regla')", "license_class", 'una ruta sin regla se vende', 'sin fila no se vende'],
+  [PV, M, "permiso_vigente(i.biz, k.clase, p_at, i.dest)", "permiso_vigente(i.biz, k.clase, now(), i.dest)", 'la licencia de hoy y no la de la fecha', 'vigente en la fecha del viaje'],
+  [PV, M, "where cat = 'NEG-TRANS') then 'no'", "where cat = 'NEG-TRANS') then 'ok'", 'fuera de la categoría pasa', "'ok' solo si no falta"],
+  [PV, M, "revoke insert, update, delete on transport_permits from tolatino_app;", "", 'la app puede escribir las reglas', 'la app solo la lee'],
+  [PV, L + 'alreves-lic.ts', null, 'export const LIC_TRANS = { taxi: ["pa_puc"] };\n', 'la licencia por el tipo del negocio', 'no se decide por el tipo'],
+  [PV, L + 'alreves-regla.ts', null, 'import { db } from "./db";\nexport const x = () => db().query(`delete from transport_permits`);\n', 'otro archivo escribe las reglas', 'la app no escribe transport_permits'],
+  [PV, VP, "?.s ?? DESCONOCIDO : null", "?.s ?? null : null", 'una dirección sin estado cuenta como la del negocio', 'cuenta como otro estado'],
+  [PV, VP, "zip ? DESCONOCIDO : null", "null", 'un código postal desconocido pasa', 'un código postal que no se conoce'],
+  [PV, V, 'if (perm !== "ok") { await c.query("rollback");', 'if (perm === "no") { await c.query("rollback");', 'reservar con la licencia en revisión', 'reservarViaje: el permiso'],
+  [PV, V, 'z.libre = false; else conPermiso = true;', 'z.libre = z.libre; else conPermiso = true;', 'el calendario ofrece un día sin permiso', 'un día sin su permiso no se ofrece'],
+  [PV, V, '{ ymd: prop.ymd, m: prop.m, recogida', '{ ymd: "2020-01-01", m: prop.m, recogida', 'la otra hora con otra fecha', 'la otra hora, con su permiso'],
+  [PV, V, 'if (!dd?.ok) return no(', 'if (!dd) return no(', 'proponer una hora pasada', 'futura y dentro de los días'],
+  [PV, E, 'if ((await permisoDe(c, o.id)) !== "ok") return no(', 'if ((await permisoDe(c, o.id)) === "x") return no(', 'el precio cerrado sin permiso', 'mandarPrecio'],
+  [PV, E, 'if (perm !== "ok") { await c.query("rollback");', 'if (perm === "x") { await c.query("rollback");', 'aceptar el precio sin permiso', 'aceptarPrecio'],
+  [PV, T, "l.status = 'valid' and (l.expires_on is null or l.expires_on >= fecha_en_ciudad(b.city_id, now()))", "l.status = 'valid'", 'la ficha enseña una licencia vencida', 'solo licencias vigentes'],
+  [PV, VI, 's.permiso === "ok"', 'true', 'la ficha reserva lo que no tiene permiso', 'solo el servicio con su permiso'],
+  [PV, AS, 'const f = p?.visible !== false ? await faltaPermiso(c, id) : null;', 'const f = null as { p: string; msg: { es: string; en: string } } | null;', 'publicar sin permiso', 'servicioGuardar'],
+  [PV, AS, 'if (f?.p === "no") return no(f.msg.es, f.msg.en);', '', 'mostrar sin permiso', 'servicioVisible'],
+  [DV, P, '${cfgSql("sp_notas_purga_dias")}', '3650', 'un plazo escrito en el código', 'el plazo sale de Configuración'],
+  [DV, P, "(o.status not in ('done', 'cancelled', 'expired', 'declined') or coalesce", "(false or coalesce", 'el que nunca se cerró se queda', 'también el que nunca se cerró'],
+  [DV, P, "h.status <> 'resolved'", "h.status = 'open'", 'una ayuda con el equipo no espera', 'una ayuda sin resolver'],
+  [DV, P, "('needs_response', 'under_review')", "('needs_response')", 'una disputa en revisión no espera', 'una disputa abierta'],
+  [DV, P, "and ${TOCA} for update of o skip locked", "for update of o skip locked", 'no se mira otra vez', 'con la fila tomada'],
+  [DV, P, " - 'drop' - 'prov'", "", 'el destino se queda', 'la recogida, el destino'],
+  [DV, P, "JSON.stringify({ viaje: o.num, fotos: m.rowCount })", "JSON.stringify({ viaje: o.num, fotos })", 'la auditoría guarda las fotos', 'la auditoría no guarda'],
+  [DV, P, "|| (await enOtraFila(f))", "", 'saca del almacén una foto que otra fila usa', 'primero si otra fila la usa'],
+  [DV, L + 'barrido.ts', '["viajesPurga", async () => (await import("./viaje-purga")).purgarViajes()],', '', 'nadie la corre', 'el barrido corre viajesPurga'],
+  [DV, V, 'to: s.to, run, pickup, sms:', 'to: s.to, run, ...(pickup ? { pickup } : {}), sms:', 'un viaje sin su marca', 'todo viaje nace con details.pickup'],
+];
+const correr = (G) => { try { execSync(`node guardianes/run.mjs --solo ${G}`, { cwd: R, stdio: 'pipe' }); return []; } catch (e) { return String(e.stderr).split('\n').filter((x) => x.trim().startsWith(`[${G}]`)); } };
+let bien = 0;
+for (const [G, f, a, b, que, msg] of casos) {
+  const ruta = path.join(R, f), orig = a === null ? null : fs.readFileSync(ruta, 'utf8');
+  if (a !== null && orig.split(a).length !== 2) { console.log(`  ✗ «${que}»: el texto a cambiar aparece ${orig.split(a).length - 1} veces en ${f}`); continue; }
+  let l; fs.writeFileSync(ruta, a === null ? b : orig.replace(a, () => b));
+  try { l = correr(G); } finally { if (a === null) fs.rmSync(ruta); else fs.writeFileSync(ruta, orig); }
+  const suya = l.find((x) => x.includes(msg));
+  if (suya) bien++;
+  console.log(`  ${suya ? '✓' : '✗'} ${que}${suya ? '' : ` → ${l[0] ? 'otro mensaje: ' + l[0].trim().slice(0, 200) : 'el guardián no falló'}`}`);
+}
+const limpio = require('../lib/alreves-fin.cjs')(R);
+console.log(`${bien}/${casos.length} defectos cazados · guardianes limpios después: ${limpio ? 'sí' : 'NO'}`);
+process.exit(bien === casos.length && limpio ? 0 : 1);

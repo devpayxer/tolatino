@@ -106,16 +106,16 @@ export async function recalcularFiltrosTrans(c: Q, negocio: string) {
     `select b.category_id as cat, b.filter_values as fv, coalesce(st.plan, 'free') = 'pro' as pro from businesses b left join business_stats_cache st on st.business_id = b.id where b.id = $1`, [negocio])).rows[0];
   if (!b || b.cat !== "NEG-TRANS") return;
   const h = await herramientaTrans(negocio, c);
-  const S = (await c.query<{ k: string; to: string; name: string }>(
-    `select svc_kind as k, coalesce(svc_attrs->'to'->>'es', '') as "to", name->>'es' as name from items where business_id = $1 and module = 'svc' and removed_at is null and sell and status = 'live'`, [negocio])).rows;
-  const lic = (await c.query(`select 1 from licenses where business_id = $1 and kind = 'fmcsa_mc' and status = 'valid' limit 1`, [negocio])).rowCount! > 0;
+  const S = (await c.query<{ k: string; to: string; otro: boolean; name: string }>(
+    `select svc_kind as k, coalesce(svc_attrs->'to'->>'es', '') as "to", coalesce(svc_attrs->>'st' not in ('XX', (select ci.state from businesses b join cities ci on ci.id = b.city_id where b.id = $1)), false) as otro, name->>'es' as name from items where business_id = $1 and module = 'svc' and removed_at is null and sell and status = 'live'`, [negocio])).rows;
+  const lic = (await c.query<{ ok: boolean }>(`select permiso_vigente($1, 'pasajeros_entre_estados') as ok`, [negocio])).rows[0]?.ok === true; // S-37 · con su fecha
   const F = new Set<string>();
   if (S.some((x) => ["asiento", "priv", "cotiza"].includes(x.k))) F.add("viaje");
   if (S.some((x) => x.k === "caja")) F.add("envio");
   if (b.pro && S.length) F.add("cerrado");
   if (h?.hoy) F.add("hoy");
   if (h && h.bags > 0 && S.some((x) => x.k === "asiento")) F.add("equipaje");
-  if (lic || S.some((x) => /\b(NY|NJ|New York|Nueva York|New Jersey|Washington Heights|Paterson|Passaic|JFK|Newark|EWR)\b/i.test(`${x.to} ${x.name}`))) F.add("estados");
+  if (lic || S.some((x) => x.otro || /\b(NY|NJ|New York|Nueva York|New Jersey|Washington Heights|Paterson|Passaic|JFK|Newark|EWR)\b/i.test(`${x.to} ${x.name}`))) F.add("estados");
   if (h?.nino) F.add("nino");
   if (h?.rampa) F.add("silla");
   const fv = [...(b.fv ?? []).filter((x) => !DER.includes(x)), ...F];

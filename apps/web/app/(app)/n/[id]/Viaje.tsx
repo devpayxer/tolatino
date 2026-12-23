@@ -30,10 +30,11 @@ export function useViaje(tp: TransPublico | null, es: boolean, pro: boolean) {
   const secs = [...tp.secciones.map((sc) => ({ title: nm(sc.name).toUpperCase(), items: tp.servicios.filter((s) => s.sec === sc.id).map(item) })),
     { title: E2("OTROS", "OTHER"), items: tp.servicios.filter((s) => !tp.secciones.some((sc) => sc.id === s.sec)).map(item) }].filter((x) => x.items.length);
   // Notas (L82–83): la línea + lo que incluye el total; el asiento de niño; la licencia en revisión.
+  const uno = tp.servicios.some((s) => s.permiso === "ok"); // S-37 · unos servicios con su permiso y otros no
   const notes: [string, string][] = [["dollar", `${linea} ${E2("El total incluye lo que dice «incluye». Nada se agrega al llegar.", "The total includes what “includes” says. Nothing is added on arrival.")}`]];
   if (h?.nino) notes.push(["users", E2("Asiento de niño sin costo si lo pides al reservar.", "Free child seat if you ask when booking.")]);
   if (h?.rampa) notes.push(["users", E2("Van con rampa para silla de ruedas.", "Van with a wheelchair ramp.")]);
-  if (pro && !tp.licOk) notes.push(["shield", tp.licEnRevision ? E2("Licencia en revisión: por ahora se reserva llamando.", "License under review: for now, book by phone.") : E2("Todavía no muestra su licencia: por ahora se reserva llamando.", "No license shown yet: for now, book by phone.")]);
+  if (pro && !tp.licOk) notes.push(["shield", uno ? E2("Algunos servicios se reservan llamando mientras el negocio pone al día su licencia.", "Some services are booked by phone while the business updates its license.") : tp.licEnRevision ? E2("Licencia en revisión: por ahora se reserva llamando.", "License under review: for now, book by phone.") : E2("Todavía no muestra su licencia: por ahora se reserva llamando.", "No license shown yet: for now, book by phone.")]);
   const precios = tp.servicios.filter((s) => s.cents > 0).map((s) => s.cents);
   const desde = !pro ? (tp.h24 ? E2("Abierto 24 horas", "Open 24 hours") : E2("Llama para tu viaje", "Call about your trip")) : precios.length ? `${E2("Desde ", "From ")}${usd(Math.min(...precios))}` : E2("Servicios", "Services");
   const disp = tp.h24 ? "24/7" : h?.hoy ? E2("Hoy", "Today") : E2("Con reserva", "By booking");
@@ -101,7 +102,7 @@ export function ViHoja({ v }: { v: Vi }) {
   const pago = cot ? E2("Mandas fotos y te dan el precio cerrado. No se cobra nada hasta que lo aceptes.", "Send photos and get a fixed price. Nothing is charged until you accept it.")
     : s.gratis ? E2("Es gratis: no se cobra nada ni se pide tarjeta.", "It is free: nothing is charged and no card is needed.")
     : E2("Se retiene en tu tarjeta al reservar y se cobra cuando confirman. Si no sale o no confirman, se libera completo.", "Held on your card when you book and charged once they confirm. If it does not run or they do not confirm, it is fully released.");
-  const enApp = tp.booking && !(cot && tp.cotOff);
+  const enApp = tp.booking && !(cot && tp.cotOff) && s.permiso === "ok";
   const go = () => { if (!enApp) return v.llamar(); v.router.push(`/n/${tp.negocio.id}/viaje?s=${s.id}`); };
   const cta = !enApp ? E2("Llama para reservar", "Call to book") : s.k === "caja" ? E2("Enviar una caja", "Send a box") : cot ? E2("Pedir precio cerrado", "Get a fixed price") : E2("Reservar", "Book");
   const ruta = [s.from ? nm(s.from) : "", s.to ? nm(s.to) : ""].filter(Boolean).join(" → ");

@@ -52,5 +52,3 @@ export function metaTrans(s: SvcTrans, es: boolean): string {
   if (s.inc.length) a.push(`${E2("INCLUYE ", "INCLUDES ")}${s.inc.slice(0, 3).map((z) => (es ? z.es : z.en || z.es)).join(" · ")}`);
   return a.join(" · ").toUpperCase();
 }
-/* La licencia que hace falta para reservar en la app según el tipo (Preguntas #9). Sin requisito: mensajería, grúa, renta. */
-export const LIC_TRANS: Partial<Record<KindTrans, string[]>> = { van: ["fmcsa_mc", "pa_puc"], air: ["pa_puc"], taxi: ["pa_puc"], med: ["pa_puc"], emp: ["pa_puc"], mud: ["pa_puc", "fmcsa_mc"], caja: ["fmc_oti"], cdl: ["usdot"], escolar: ["act_menores"] };

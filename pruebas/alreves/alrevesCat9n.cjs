@@ -53,7 +53,7 @@ const casos = [
   ['moduloPorCiudad', W + 'lib/oficios-publico.ts', 'cotOff: enPausa(off, "cot"),', 'cotOff: false,'],
   ['moduloPorCiudad', W + 'app/(app)/n/[id]/preestimado/page.tsx', '!op.can || op.cotOff ||', '!op.can ||'],
   ['moduloPorCiudad', W + 'app/(app)/n/[id]/Oficios.tsx', 'admitePq(op.rubro, s.k, { cta: s.cta }) && op.can && !op.cotOff', 'admitePq(op.rubro, s.k, { cta: s.cta }) && op.can'],
-  ['moduloPorCiudad', W + 'app/(app)/n/[id]/Viaje.tsx', 'const enApp = tp.booking && !(cot && tp.cotOff);', 'const enApp = tp.booking;'],
+  ['moduloPorCiudad', W + 'app/(app)/n/[id]/Viaje.tsx', 'const enApp = tp.booking && !(cot && tp.cotOff) &&', 'const enApp = tp.booking &&'],
   ['moduloPorCiudad', W + 'lib/ficha.ts', "and (x.staff_hidden or coalesce(x.modules_off, '{}'::jsonb) ? 'staff'))", 'and x.staff_hidden)'],
   ['moduloPorCiudad', W + 'app/(app)/n/[id]/FichaNueva.tsx', 'const verEquipo = f.equipoOff ? [] : gente;', 'const verEquipo = gente;'],
   ['moduloPorCiudad', NE, '"eventos", "cot", "staff"].includes(modulo)', '"eventos"].includes(modulo)'],

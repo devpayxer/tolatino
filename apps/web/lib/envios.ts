@@ -4,12 +4,14 @@ import { textoParte, textoParteFuera } from "./partes-vivas";
 import { descifrar } from "./cifrado";
 import { soloLectura } from "./vista-equipo";
 import { cobrarOperacion, comision, registrarRetencion, soltarSuelta, type Retenida } from "./cobros";
+import type { PoolClient } from "pg";
 import { db, tx } from "./db";
 import { qAcceso, type Acceso } from "./acceso-db";
 import { pasarela } from "./pagos/pasarela";
 import { bancoPide } from "./pagos/verificacion";
 import type { Bi } from "./transporte-comun";
 import { NUM_V, type Destino } from "./viajes";
+import { permisoViaje, sinPermiso } from "./viaje-permiso";
 
 /* Envío de caja y mudanza (Fase 4 · 4y-2 · fase4-fiestas-transporte.md §4y).
    - Caja confirmada (cobrada): «Recogida hecha» → «Salió del almacén» con número de rastreo → «Entregada». Desde la recogida ya
@@ -61,6 +63,14 @@ export async function precioDe(opId: string): Promise<Precio | null> {
     `select version as v, total_cents as cents, note->>'es' as inc, (extract(epoch from valid_until) * 1000)::float8 as vence, status as st from written_totals where operation_id = $1::bigint order by version desc limit 1`, [opId])).rows[0] ?? null;
 }
 
+/* Seguridad · S-37 · El permiso de una mudanza en su fecha, con su recogida y su destino. */
+async function permisoDe(c: PoolClient, opId: string) {
+  const o = (await c.query<{ svc: string | null; ymd: string; m: number; rec: string | null; drop: string | null }>(
+    `select o.details->>'svcId' as svc, (o.scheduled_at at time zone ci.timezone)::date::text as ymd, (extract(hour from o.scheduled_at at time zone ci.timezone) * 60 + extract(minute from o.scheduled_at at time zone ci.timezone))::int as m,
+            o.details->'pickup'->>'id' as rec, o.details->>'drop' as drop from operations o join cities ci on ci.id = o.city_id where o.id = $1::bigint`, [opId])).rows[0];
+  return o?.svc && /^\d{1,18}$/.test(o.svc) ? permisoViaje(c, o.svc, { ymd: o.ymd, m: o.m, recogida: o.rec, destino: o.drop }) : "no";
+}
+
 /* ── El negocio manda el precio cerrado de la mudanza (Panel › detalle). ── */
 export async function mandarPrecio(negocio: string, numero: string, cents: number, inc: string, actorId: string): Promise<ResE> {
   if (!NUM_V.test(numero)) return no("Esa mudanza no existe.", "That move does not exist.");
@@ -72,6 +82,7 @@ export async function mandarPrecio(negocio: string, numero: string, cents: numbe
     const o = await op(c, "o.business_id = $1 and o.number = $2", [negocio, numero], true);
     if (!o || o.k !== "cotiza") return no("Esa mudanza no existe.", "That move does not exist.");
     if (o.status !== "pending") return no("Esta solicitud ya cambió. Actualiza la pantalla.", "This request already changed. Refresh the screen.");
+    if ((await permisoDe(c, o.id)) !== "ok") return no("Tu licencia no está vigente para esa ruta y esa fecha. Revisa Tus licencias.", "Your license is not valid for that route and date. Check Your licenses.");
     const v = (await c.query<{ v: number }>(`select coalesce(max(version), 0)::int + 1 as v from written_totals where operation_id = $1::bigint`, [o.id])).rows[0]!.v;
     if (v > 20) return no("Ya mandaste 20 precios para esta mudanza. Llama al cliente.", "You already sent 20 prices for this move. Call the client.");
     await c.query(`update written_totals set status = 'superseded' where operation_id = $1::bigint and status = 'sent'`, [o.id]);
@@ -104,6 +115,8 @@ export async function aceptarPrecio(userId: string, numero: string, version: num
     if (t.v !== Math.round(Number(version))) { await c.query("rollback"); return no("El negocio mandó un precio nuevo. Míralo antes de aceptar.", "The business sent a new price. Check it before accepting."); }
     const x = await contexto(c, o.biz, ["NEG-TRANS"]);
     if (!x) { await c.query("rollback"); return { ok: false, msg: textoParte("negocio", "cliente") }; } // Decisión DE
+    const perm = await permisoDe(c, o.id);
+    if (perm !== "ok") { await c.query("rollback"); const s = sinPermiso(perm, x.name); return no(s.es, s.en); }
     let fee = 0;
     if (x.cuenta) {
       const p = typeof pm === "string" && /^pm_[A-Za-z0-9_]{3,200}$/.test(pm) ? pm : null;
