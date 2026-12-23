@@ -18,7 +18,7 @@ const casos = [
   [L + 'viajes.ts', "status = 'change_proposed', answered_at = now(), respond_by = least(now() + interval '24 hours', scheduled_at),", "status = 'change_proposed', answered_at = now(), respond_by = scheduled_at, respond_by = least(now() + interval '24 hours', scheduled_at),", cuenta('viajes.ts › responderViaje')],
   // El arreglado sale de la lista.
   [L + 'solicitudes.ts', 'now() + make_interval(hours => ${cfgSql("sol_pre_h")})', '(select vence from plazo_negocio($14, now(), 240))', quita('solicitudes.ts › pedirPre', 1)],
-  [L + 'plazo-negocio.ts', 'with z as materialized (select vence, abre from plazo_cita(${biz}, ${hora}))', 'with z as materialized (select now() as vence, now() as abre)', 'piden el plazo a la cuenta de la base'],
+  [L + 'plazo-negocio.ts', 'with z as materialized (select vence, abre, horas from plazo_cita(${biz}, ${hora}))', 'with z as materialized (select now() as vence, now() as abre, 2 as horas)', 'piden el plazo a la cuenta de la base'],
   [L + 'plazo-negocio.ts', '(select vence from plazo_cita(${biz}, least(${vieja}, ${nueva})))', '(select least(${vieja}, ${nueva}))', 'piden el plazo a la cuenta de la base'],
   [L + 'plazo-negocio.ts', "from plazo_negocio($1, now(), cfg_int('vis_responder_h') * 60, $2::timestamptz - interval '1 hour')", "from (select now() + interval '4 hours' as vence, null as abre) y", 'piden el plazo a la cuenta de la base'],
   [M + '0598_plazo_de_la_ayuda.sql', 'update help_requests h set respond_by = plazo_ayuda(h.business_id, coalesce(h.widened_at, h.created_at))', "update help_requests h set respond_by = now() + interval '24 hours'", 'una migración no pone el plazo del negocio por reloj'],
