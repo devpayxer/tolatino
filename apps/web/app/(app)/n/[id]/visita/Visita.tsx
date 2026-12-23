@@ -19,7 +19,7 @@ import { HojaCasa, HojaVehiculo, PreguntasServicio, SZ, casaMeta, compatCasa, co
 import { horasDeVisita, pedirVisita, zonaCarro } from "./acciones";
 import { uuid } from "@/lib/uuid";
 import { dosIdiomas } from "@/lib/dos-idiomas";
-import { TOPE_UNIDAD, TOTAL_MAX, cantidadInicial, cantidadPregunta, cantidadTexto, cobroMinimo, minimoUnidad, normalizarMedida, porMedida, precioL as tarifaL, puedeNoSaber, rangoCot, unidadDe } from "@/lib/oficios-texto";
+import { TOPE_UNIDAD, TOTAL_MAX, cantidadInicial, cantidadPregunta, cantidadTexto, cobroMinimo, minimoUnidad, normalizarMedida, porMedida, precioL as tarifaL, puedeNoSaber, rangoCot, seDescuenta, unidadDe } from "@/lib/oficios-texto";
 import type { AskServicio } from "@/lib/catalogo-sub";
 import type { DirGuardada, EntradaLugar } from "@/lib/lugar-auto";
 import { LugarCarro, claveLugar, textoLugar, type ZonaLugar } from "../../../../_dir/LugarCarro";
@@ -106,7 +106,7 @@ export function Visita({ op, svcId, inicial, es, pago, yo, pre = null, warr = nu
   const okVeh = vehM === "no" || (vehM === "opt" && !dato) || (!!dato && !!cp?.ok), okTam = !a.sz || szI != null, okFoto = fotosM !== "req" || fotos.length > 0, zonaOk = !!lugar && zona?.k === claveLugar(lugar) && zona.e === "ok", okLugar = !dom || !!pre?.lugar || zonaOk, ok0 = !sinTotal && !muyGrande && okMide && okVeh && okTam && okFoto && okLugar;
   const pideVin = !!P && !!P.ask.vin && P.ask.vin !== "no", verPlaca = !!P && P.ask.vin !== "no" && !!(vehU?.placa || vehU?.vin);
   // 23 dic · Con una cotización de este servicio, el precio que se dice es el cotizado, no el «desde» del catálogo. Una visita o un diagnóstico para verlo cuesta lo suyo.
-  const extrasC = al.reduce((m, x) => m + x.p, 0), cot = pre && !["diag", "visita"].includes(s.k) ? rangoCot(pre.lo + extrasC, pre.hi + extrasC) : null;
+  const extrasC = al.reduce((m, x) => m + x.p, 0), cot = pre && !seDescuenta(s.k) ? rangoCot(pre.lo + extrasC, pre.hi + extrasC) : null;
   // CZ · Lo que sale gratis se dice «Gratis»: nunca «$0», ni «Desde $0» (22 dic, revisión de Hogar).
   const gratis = !cot && s.k !== "cotiza" && !sinTotal && total === 0, totalV = sinTotal ? E2("No disponible", "Not available") : cot ? cot : s.k === "cotiza" ? E2("Se cotiza", "Quoted") : gratis ? E2("Gratis", "Free") : dinero(total);
   const precioL = sinTotal ? E2("No disponible", "Not available") : cot && pre ? rangoCot(pre.lo, pre.hi) : s.k === "cotiza" ? E2("Se cotiza", "Quoted") : `${["desde", "pres"].includes(s.k) && !gratis ? E2("Desde ", "From ") : ""}${total ? dinero(total) : E2("Gratis", "Free")}`;

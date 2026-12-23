@@ -24,6 +24,6 @@ const X = require('../lib/citas-negocio-base.cjs'); const { sql, ok, cita, B } =
       const { campo } = await baja(num.auto, boton); ok(/Negocio cauto CN/.test(campo('SUMMARY')) && /Wyoming/.test(campo('LOCATION') ?? ''), `${idioma} · auto: sigue con el servicio, el negocio y la dirección`);
     }
     if (errores.length) throw new Error('errores de página: ' + errores.slice(0, 3).join(' · '));
-    console.log('LISTO');
+    console.log('  ✓ sin errores de página'); console.log('LISTO');
   } finally { X.limpiar(); await br.close(); }
 })().catch((e) => { console.error('✗', e); process.exit(1); });

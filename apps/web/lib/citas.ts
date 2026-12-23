@@ -20,6 +20,7 @@ import { bancoPide } from "./pagos/verificacion";
 import { cobrarOperacion, comision, devolucionesDe, registrarRetencion, soltarSuelta, type Retenida } from "./cobros";
 import { usd } from "./dinero-comun";
 import { cantidadMedidaDe } from "./oficios-texto";
+import { seDescuenta } from "./oficios-texto";
 import { precioCambio } from "./total-servicio";
 
 /* Citas (Fase 3 · 3b). Lo que el cliente ve en la ficha (pestaña Servicios, hoja del servicio) y el Booking: el motor de
@@ -570,7 +571,7 @@ export type CitaVista = {
   salud: { seguro: Bi; acepta: boolean; ninguno: boolean; precio: Bi; para: "yo" | "hijo" | "otro"; tele: boolean; seg: boolean; segHasta: string | null; segH: number; sinSeg: number } | null;
 };
 const cotizadoDe = (d: { pre?: { lo: number; hi: number } | null; k?: string; adds?: { cents: number }[] }) => {
-  if (!d.pre || ["diag", "visita"].includes(String(d.k))) return null;
+  if (!d.pre || seDescuenta(String(d.k))) return null;
   const x = (d.adds ?? []).reduce((n, a) => n + (Number(a.cents) || 0), 0);
   return { lo: d.pre.lo + x, hi: d.pre.hi + x };
 };

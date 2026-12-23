@@ -9,7 +9,7 @@ let n = 0; const ok = (x, m) => { if (!x) throw new Error('ASSERT ' + m); n++; c
   try {
     await C.query('begin');
     const R = cargarApp('apps/web/lib/lugar-pedido.ts', {}), v1 = async (t, p) => (await C.query(t, p)).rows[0];
-    const b = await v1(`select id, city_id from businesses where owner_user_id is not null order by created_at, id limit 1`), u = await v1(`select id::text from users order by created_at, id limit 1`);
+    const b = await v1(`select id, city_id from businesses where owner_user_id is not null order by businesses.created_at, businesses.id limit 1`), u = await v1(`select id::text from users order by users.created_at, users.id limit 1`);
     const o = (await v1(`insert into operations (number, kind, city_id, business_id, user_id, status, pay_mode, scheduled_at, customer_note, client_key, is_test) values ('C-' || (900000000 + floor(random() * 9e7))::int, 'appointment', $1, $2, $3, 'pending', 'local', now() + interval '1 day', 'La nota', gen_random_uuid(), true) returning id::text`, [b.city_id, b.id, u.id])).id;
     const ve = async (s) => { if (s) await C.query(`update operations set ${s} where id = $1::bigint`, [o]); const r = await v1(`select ${R.VE_LA_NOTA('o')} as nota, ${R.VE_LA_NOTA_FECHA('o')} as fecha from operations o where o.id = $1::bigint`, [o]); return `${r.nota}|${r.fecha}`; };
     const SI = 'true|true', NO = 'false|false';
