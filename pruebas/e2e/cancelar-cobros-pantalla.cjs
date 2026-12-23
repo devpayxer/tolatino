@@ -1,6 +1,6 @@
 // 23 dic · Seguridad · S-50 · Lo que se VE: quien no tiene «Cobros» no encuentra un botón que falla, encuentra por qué no puede y a quién pedírselo; quien lo tiene ve su botón.
 // En los seis sitios del panel (inscripción, grupo, salida, fiesta, noche, evento privado), con el dinero ya cobrado; sin dinero en la app, el botón sale para los dos.
-// Uso: node pruebas/e2e/cancelar-cobros-pantalla.cjs   (la app y la base de pruebas arriba). Capturas en $PRUEBAS_SALIDA/cap/.
+// Uso: node pruebas/e2e/cancelar-cobros-pantalla.cjs   (la app y la base de pruebas arriba). Cada comprobación escribe «✓ …» o «✗ …». Capturas en $PRUEBAS_SALIDA/cap/.
 const fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
 const ENT = require('../lib/entorno.cjs');
