@@ -18,6 +18,7 @@ import type { AutoAlta } from "@/lib/onb/alta-auto-comun";
 
 import { tec } from "@/lib/tec";
 import { dosIdiomas } from "@/lib/dos-idiomas";
+import { enviarJson } from "@/lib/enviar-json";
 type N = "Icon" | "Button" | "Tag" | "OnbTopBar" | "OnbPhases" | "OnbProgress" | "OnbActionBar" | "BusinessPreview";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { Icon, Button, Tag, OnbTopBar, OnbPhases, OnbProgress, OnbActionBar, BusinessPreview } = UI as unknown as Record<N, ComponentType<any>>;
@@ -30,10 +31,7 @@ export type VistaPublica = {
   usuario: { nombre: string; primero: string } | null;
   inicial: { paso: string; d: Partial<Borrador> } | null; publicado: Publicado | null; prueba: boolean;
 };
-async function enviar(url: string, cuerpo: unknown) {
-  const r = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(cuerpo) });
-  return (await r.json()) as { ok: boolean; mensaje?: { es: string; en: string }; codigoPrueba?: string; nombre?: string | null } & Record<string, unknown>;
-}
+const enviar = (url: string, cuerpo: unknown) => enviarJson<{ mensaje?: { es: string; en: string }; codigoPrueba?: string; nombre?: string | null } & Record<string, unknown>>(url, cuerpo);
 function useAncho() {
   const [w, setW] = useState(0);
   useEffect(() => { const f = () => setW(window.innerWidth); f(); window.addEventListener("resize", f); return () => window.removeEventListener("resize", f); }, []);
@@ -131,18 +129,19 @@ export function Publica({ v }: { v: VistaPublica }) {
     const last = elegido?.started && SEQ.includes(elegido.last as never) ? (elegido.last as Paso) : "B1";
     go(last);
   }, [go, router, setUi]);
+  const falloEnvio = (r: { mensaje?: { es: string; en: string }; sinRed?: boolean }) => r.mensaje ? r.mensaje[v.lang] : r.sinRed ? E2("No se pudo. Revisa tu conexión.", "Could not do it. Check your connection.") : E2("Algo falló.", "Something failed.");
   const pedirCodigo = async (reenvio = false) => {
     setUi({ busy: true, err: null });
     const r = await enviar("/api/cuenta/codigo", { telefono: dig(ui.ph) });
     setUi({ busy: false });
-    if (!r.ok) return setUi({ err: r.mensaje ? r.mensaje[v.lang] : E2("Algo falló.", "Something failed.") });
+    if (!r.ok) return setUi({ err: falloEnvio(r) });
     setUi({ codeSent: true, cd: "", prueba: (r.codigoPrueba as string) ?? null, sendN: reenvio ? ui.sendN + 1 : ui.sendN });
   };
   const verificar = async () => {
     setUi({ busy: true, err: null });
     const r = await enviar("/api/cuenta/verificar", { telefono: dig(ui.ph), codigo: dig(ui.cd) });
     setUi({ busy: false });
-    if (!r.ok) return setUi({ err: r.mensaje ? r.mensaje[v.lang] : E2("Algo falló.", "Something failed.") });
+    if (!r.ok) return setUi({ err: falloEnvio(r) });
     if (r.nombre) { const n = String(r.nombre), p = n.split(" ")[0] ?? n; setUi({ back: true, bkName: p }); setTimeout(() => void tras({ nombre: n, primero: p }), 1500); return; }
     setUi({ needName: true });
   };
@@ -151,7 +150,7 @@ export function Publica({ v }: { v: VistaPublica }) {
     setUi({ busy: true, err: null });
     const r = await enviar("/api/cuenta/perfil", { nombre: fn, apellido: ln, apodo: "" });
     setUi({ busy: false });
-    if (!r.ok) return setUi({ err: r.mensaje ? r.mensaje[v.lang] : E2("Algo falló.", "Something failed.") });
+    if (!r.ok) return setUi({ err: falloEnvio(r) });
     void tras({ nombre: `${fn} ${ln[0]}.`, primero: fn });
   };
   // 9n-7 · «Publicar otro negocio»: el servidor guarda el publicado y deja el borrador en blanco; aquí se empieza en B1.
