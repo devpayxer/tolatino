@@ -20,6 +20,7 @@ import { agregarZona, nuevaVersionRegla, retirarZona } from "@/lib/alcohol-regla
 import { esTipoLicenciaAlcohol, esZonaAlcohol, CLASES_ALCOHOL } from "@/lib/alcohol-comun";
 import { MOTIVO_CUENTA, MOTIVO_PAUSA_ART, MOTIVO_PAUSA_NEG, MOTIVO_REANUDAR } from "@/lib/admin-alcohol-comun";
 import type { ResAdm } from "./acciones-colas";
+import { diaReal, NO_EXISTE } from "@/lib/fecha-real";
 
 type EF = (es: string, en: string) => string;
 type Bi = { es: string; en: string };
@@ -76,6 +77,7 @@ export async function licAlcProponer(caso: string, d: DatosLic, motivo: string):
   if (!m) return no(E2("Escribe qué comparaste en el registro (de 3 a 300 letras).", "Write what you compared in the registry (3 to 300 characters)."));
   if (!d || !esTipoLicenciaAlcohol(d.tipo)) return no(E2("Elige el tipo de licencia como sale en el registro.", "Choose the license type as shown in the registry."));
   if (!FECHA.test(String(d.vence))) return no(E2("Escribe el vencimiento como sale en el registro.", "Enter the expiration as shown in the registry."));
+  if (!diaReal(String(d.vence)) || (d.transportista && FECHA.test(String(d.transportistaVence)) && !diaReal(String(d.transportistaVence)))) return no(E2(NO_EXISTE.es, NO_EXISTE.en));
   for (const b of [d.vino, d.rtd, d.domingo, d.transportista]) if (typeof b !== "boolean") return no(E2("Marca los permisos como salen en el registro.", "Mark the permits as shown in the registry."));
   if (d.transportista && !FECHA.test(String(d.transportistaVence))) return no(E2("Escribe el vencimiento de la licencia de transportista.", "Enter the transporter license expiration."));
   const r = await txAcceso({ equipo: s.id }, async (c) => {

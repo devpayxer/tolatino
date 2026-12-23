@@ -18,7 +18,7 @@ import { useAhora } from "@/lib/ahora";
 import { cxEnRojo } from "@/lib/cancelaciones-umbral";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const A = UI as unknown as Record<"DenseTable" | "AdminList" | "Pager" | "Icon", ComponentType<any>>;
-type Fila = { id: string; name: string; cat: string; cat_id: string; subs: string | null; plan: string; trial: boolean; verified: boolean; rating: number | null; reviews: number; perfil: number; estado: string; cover: string | null };
+type Fila = { id: string; name: string; cat: string; cat_en: string; cat_id: string; subs: string | null; subs_en: string | null; plan: string; trial: boolean; verified: boolean; rating: number | null; reviews: number; perfil: number; estado: string; cover: string | null };
 type EF = (es: string, en: string) => string;
 const EST = (E2: EF): Record<string, [string, string]> => ({ activo: [E2("ACTIVO", "ACTIVE"), "neutral"], temp: [E2("CERRADO TEMPORAL", "TEMPORARILY CLOSED"), "action"], oculto: [E2("OCULTO", "HIDDEN"), "danger"], susp: [E2("SUSPENDIDO", "SUSPENDED"), "danger"], cerrado: [E2("CERRADO", "CLOSED"), "danger"] });
 const estadoDe = (r: Fila, E2: EF) => (r.estado === "activo" && r.verified ? [E2("VERIFICADO", "VERIFIED"), "signal"] : EST(E2)[r.estado] ?? EST(E2).activo!);
@@ -85,7 +85,7 @@ export function Negocios({ filas, siguiente, total, porCat, cab, f, cats, porPag
       <PanelBloques bloques={[{ type: "group", k: E2(`SIN RECLAMAR · ${rec.sinDuenoTotal}`, `UNCLAIMED · ${rec.sinDuenoTotal}`) }]} />
       {rec.sinDueno.length ? <A.AdminList rows={rec.sinDueno.map((x) => {
         const reciente = !!x.inv && ahora - new Date(x.inv).getTime() < 30 * 86_400_000;
-        return { icon: "store", title: x.name, sub: `${x.cat} · ${E2("Sin dueño en To’Latino", "No owner on To’Latino")}${x.inv ? ` · ${E2("invitación enviada", "invite sent")} ${hace(x.inv)}` : ""}`, chevron: true, onClick: () => abrir(x.id),
+        return { icon: "store", title: x.name, sub: `${E2(x.cat, x.cat_en || x.cat)} · ${E2("Sin dueño en To’Latino", "No owner on To’Latino")}${x.inv ? ` · ${E2("invitación enviada", "invite sent")} ${hace(x.inv)}` : ""}`, chevron: true, onClick: () => abrir(x.id),
           actions: puedeEditar && x.phone && !reciente ? [{ label: E2("Invitar a reclamar", "Invite to claim"), variant: "secondary", icon: "chat", onClick: () => setConf({ titulo: E2(`Invitar a ${x.name} a reclamar su página`, `Invite ${x.name} to claim their page`),
             sub: E2("Le llega un SMS al teléfono de su página con el enlace para reclamarla gratis. Una vez cada 30 días; respeta STOP y las horas de silencio.", "A text goes to the phone on their page with the link to claim it for free. Once every 30 days; respects STOP and quiet hours."), cta: E2("Enviar el SMS", "Send the text"),
             plantillas: [E2("Lo recomendaron vecinos", "Neighbors recommended it"), E2("Semilla de la apertura", "Launch seed"), E2("Pidió información", "Asked for information")], nota: "interna", hacer: (m) => invitarReclamar(x.id, m) }) }] : undefined };
@@ -129,8 +129,8 @@ export function Negocios({ filas, siguiente, total, porCat, cab, f, cats, porPag
             return {
               opacity: ["oculto", "susp", "cerrado"].includes(r.estado) ? 0.6 : 1, onClick: () => abrir(r.id),
               cells: [
-                { image: r.cover ?? undefined, initials: r.cover ? undefined : r.name.slice(0, 1), text: r.name, bold: true, sub: r.subs ?? r.id },
-                { text: r.cat },
+                { image: r.cover ?? undefined, initials: r.cover ? undefined : r.name.slice(0, 1), text: r.name, bold: true, sub: E2(r.subs ?? r.id, r.subs_en ?? r.subs ?? r.id) },
+                { text: E2(r.cat, r.cat_en || r.cat) },
                 { text: r.trial ? E2("Prueba", "Trial") : r.plan === "pro" ? "Pro" : "Free", color: r.plan === "pro" ? "var(--tl-action)" : "rgba(11,14,18,.6)", bold: r.plan === "pro" },
                 r.reviews ? { text: `${r.rating?.toFixed(1) ?? "—"} ★`, sub: String(r.reviews) } : { text: E2("Nuevo", "New") },
                 { text: `${r.perfil} %`, align: "right", color: r.perfil < 70 ? "var(--tl-pro-ink)" : undefined },
@@ -143,7 +143,7 @@ export function Negocios({ filas, siguiente, total, porCat, cab, f, cats, porPag
         <>
           <A.AdminList rows={filas.map((r) => {
             const [tag] = estadoDe(r, E2);
-            return { image: r.cover ?? undefined, initials: r.cover ? undefined : r.name.slice(0, 1), title: r.name, sub: `${r.cat} · ${r.plan === "pro" ? "Pro" : "Free"}${r.verified ? E2(" · Verificado", " · Verified") : ""}`, tag: r.estado !== "activo" ? tag : undefined, tone: "danger", chevron: true, onClick: () => abrir(r.id) };
+            return { image: r.cover ?? undefined, initials: r.cover ? undefined : r.name.slice(0, 1), title: r.name, sub: `${E2(r.cat, r.cat_en || r.cat)} · ${r.plan === "pro" ? "Pro" : "Free"}${r.verified ? E2(" · Verificado", " · Verified") : ""}`, tag: r.estado !== "activo" ? tag : undefined, tone: "danger", chevron: true, onClick: () => abrir(r.id) };
           })} />
           <A.Pager {...pager} />
         </>

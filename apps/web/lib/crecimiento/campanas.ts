@@ -6,6 +6,7 @@ import { BASE_URL, enlaceBaja, encolar } from "../correo";
 import { marco } from "../correo/plantillas";
 import { db, tx } from "../db";
 import { CANALES, PLANTILLA, TIPOS_CAMPANA, bien, mal, rutaPropia, type Bi, type Canal, type Res, type Segmento, ITEMS_SEGMENTO } from "./comun";
+import { fechaHoraReal, NO_EXISTE } from "../fecha-real";
 
 /* 9h · Campañas (fase9-apertura.md §4 9h; admin-dashboard.md ADM-MKT; prototipo secMkt «Campañas»): segmento → plantilla → canal (en la app, push, SMS o
    correo). Las reglas las decide el servidor, siempre (guardián campanaConPermiso):
@@ -74,6 +75,7 @@ export async function crearCampana(s: Staff, p: Nueva): Promise<Res<{ id?: strin
   if (motivo.length < 3) return mal("Escribe el motivo.", "Write the reason.");
   const seg = segmentoDe(p.segmento), cuando = limpio(p.cuando, 16);
   if (cuando && !/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(cuando)) return mal("La fecha va como AAAA-MM-DD HH:MM.", "The date goes as YYYY-MM-DD HH:MM.");
+  if (cuando && !fechaHoraReal(cuando)) return mal(NO_EXISTE.es, NO_EXISTE.en);
   const cfg = await valores("campana_aprobar_desde");
   return tx(async (c) => {
     const ci = (await c.query<{ tz: string; at: string; pasado: boolean; lejos: boolean }>(

@@ -143,7 +143,7 @@ export function SeccionesMovil({ grupos }: { grupos: GrupoNav[] }) {
 
 /* Acción sobre un tercero: siempre con motivo (patrón 2ao). Envía un server action con campos ocultos. */
 export function ConMotivo({
-  accion, campos, boton, titulo, sub, plantillas = [], peligro, cta = "Confirmar",
+  accion, campos, boton, titulo, sub, plantillas = [], peligro, cta: ctaDado,
 }: {
   accion: (p: Resultado | null, f: FormData) => Promise<Resultado>;
   campos: Record<string, string>;
@@ -155,6 +155,7 @@ export function ConMotivo({
   cta?: string;
 }) {
   const { E2 } = useE2();
+  const cta = ctaDado ?? E2("Confirmar", "Confirm");
   const [abierto, setAbierto] = useState(false);
   const [motivo, setMotivo] = useState("");
   const [estado, enviar, pendiente] = useActionState((p: Resultado | null, f: FormData) => conRedAdm(() => accion(p, f), E2("", "x") === "x"), null);
@@ -204,6 +205,10 @@ export function Matriz({ roles, secciones, acciones, permisos, puedeEditar, acci
 }) {
   const [rol, setRol] = useState(roles[1]?.key ?? "admin");
   const [sel, setSel] = useState<{ section: string; action: string } | null>(null);
+  const { E2 } = useE2();
+  // ADM-35 · Las acciones de la matriz son una lista cerrada: se nombran aquí en los dos idiomas (la clave es la de la base).
+  const VERBOS: Record<string, string> = { ver: E2("Ver", "View"), editar: E2("Editar", "Edit"), aprobar: E2("Aprobar", "Approve"), retirar: E2("Retirar", "Retire"), exportar: E2("Exportar", "Export") };
+  const verbo = (a: string) => VERBOS[a] ?? a, seccionDe = (k: string) => secciones.find((s) => s.key === k)?.name ?? k, rolDe = (k: string) => roles.find((r) => r.key === k)?.name ?? k;
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap gap-1.5">
@@ -217,7 +222,7 @@ export function Matriz({ roles, secciones, acciones, permisos, puedeEditar, acci
       <div className="overflow-x-auto rounded-card border border-line bg-white">
         <A.PermMatrix
           columns={`minmax(150px,1.6fr) repeat(${acciones.length}, minmax(64px,1fr))`}
-          head={acciones.map((a) => a.toUpperCase())}
+          head={acciones.map((a) => verbo(a).toUpperCase())}
           rows={secciones.map((s) => ({
             label: s.name,
             cells: acciones.map((a) => ({
@@ -232,10 +237,10 @@ export function Matriz({ roles, secciones, acciones, permisos, puedeEditar, acci
           key={`${rol}${sel.section}${sel.action}`}
           accion={accion}
           campos={{ rol, seccion: sel.section, accion: sel.action }}
-          boton="Cambiar este permiso"
-          titulo={`${permisos[`${rol}:${sel.section}:${sel.action}`] ? "Quitar" : "Dar"} «${sel.action}» en ${secciones.find((s) => s.key === sel.section)?.name}`}
-          sub={`Rol: ${roles.find((r) => r.key === rol)?.name}. Queda en la auditoría.`}
-          plantillas={["Ajuste de responsabilidades del rol", "Corrección de un permiso mal puesto"]}
+          boton={E2("Cambiar este permiso", "Change this permission")}
+          titulo={permisos[`${rol}:${sel.section}:${sel.action}`] ? E2(`Quitar «${verbo(sel.action)}» en ${seccionDe(sel.section)}`, `Remove “${verbo(sel.action)}” in ${seccionDe(sel.section)}`) : E2(`Dar «${verbo(sel.action)}» en ${seccionDe(sel.section)}`, `Grant “${verbo(sel.action)}” in ${seccionDe(sel.section)}`)}
+          sub={E2(`Rol: ${rolDe(rol)}. Queda en la auditoría.`, `Role: ${rolDe(rol)}. It goes in the audit log.`)}
+          plantillas={[E2("Ajuste de responsabilidades del rol", "Change to the role’s responsibilities"), E2("Corrección de un permiso mal puesto", "Fixing a permission set by mistake")]}
         />
       )}
     </div>

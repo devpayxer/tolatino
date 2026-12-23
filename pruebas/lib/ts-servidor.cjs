@@ -48,6 +48,8 @@ function cargar(rel, stubs = {}) {
     if (/(^|\/)dinero-comun$/.test(m)) return cargar('apps/web/lib/dinero-comun.ts');
     // 23 dic (ADM-10) · LA lectura de un número escrito (lib/numero-escrito.ts) no tiene importaciones: se carga la real, sin stub.
     if (/(^|\/)numero-escrito$/.test(m)) return cargar('apps/web/lib/numero-escrito.ts');
+    // 23 dic (ADM-32) · LA comprobación de una fecha escrita a mano (lib/fecha-real.ts) no tiene importaciones: se carga la real, sin stub.
+    if (/(^|\/)fecha-real$/.test(m)) return cargar('apps/web/lib/fecha-real.ts');
     // 29 nov · Las llaves hacia la base sin perder el índice (lib/llave-sql.ts: uuidONulo, enteroONulo) no tienen importaciones: se carga la real.
     if (/(^|\/)llave-sql$/.test(m)) return cargar('apps/web/lib/llave-sql.ts');
     // 30 nov (0258) · «Su propia persona» (lib/su-persona.ts: solo llave-sql) y la fábrica de los textos ES/EN (lib/dos-idiomas.ts: sin importaciones):

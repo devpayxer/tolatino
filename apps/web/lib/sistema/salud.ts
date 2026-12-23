@@ -5,6 +5,7 @@ import { estadoEscucha, type EstadoEscucha } from "../cambios-config";
 import { db, tx } from "../db";
 import { ENTORNO } from "../entorno";
 import { estadoSubidas, type EstadoSubidas } from "../subida";
+import { fechaHoraReal, formaDeFecha, NO_EXISTE } from "../fecha-real";
 
 /* 9j · Super Admin › Sistema › Salud (prototipo secSys «health»; ADM-SYS «errores, latencia, colas de trabajos, estado de servicios; mantenimiento
    programado»; fase9-apertura.md §3.5). En el sandbox lee el sandbox: lo que mide el barrido cada 5 minutos (health_checks: la base, el barrido, la
@@ -185,6 +186,7 @@ export async function programarMantenimiento(s: Staff, x: { desde: string; hasta
   const m = limpio(motivo, 300), es = limpio(x.es, 200), en = limpio(x.en, 200);
   if (m.length < 3) return mal("Escribe el motivo.", "Write the reason.");
   if (es.length < 3 || en.length < 3) return mal("El aviso va en español y en inglés.", "The notice goes in Spanish and in English.");
+  if ([x.desde, x.hasta].some((t) => { const v = String(t ?? "").trim(); return formaDeFecha(v) && v.length > 10 && !fechaHoraReal(v); })) return mal(NO_EXISTE.es, NO_EXISTE.en);
   const d = enNuevaYork(String(x.desde ?? "")), h = enNuevaYork(String(x.hasta ?? ""));
   if (!d || !h) return mal("Las horas van como AAAA-MM-DD HH:MM (hora de Hazleton).", "Times go as YYYY-MM-DD HH:MM (Hazleton time).");
   if (d.getTime() < Date.now() + 60 * 60 * 1000) return mal("Se programa con al menos una hora de anticipación.", "Schedule it at least one hour ahead.");

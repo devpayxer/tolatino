@@ -3,6 +3,7 @@ import { auditar, type Staff } from "./admin";
 import { db, tx } from "./db";
 import { pareceEmergencia, revisarPublicacion, diasEncuesta, type Tipo } from "./comunidad-filtro";
 import { valor } from "./config";
+import { fechaHoraReal, NO_EXISTE } from "./fecha-real";
 
 /* La cuenta oficial «To'Latino {Ciudad}» (Super Admin › Contenido › Cuenta oficial; fase5-comunidad.md §4 5e). No es una persona: no
    hay fila en users, no tiene teléfono, no gana puntos ni sale en la Tabla, no se sigue ni recibe mensajes (guardián oficialNoEsPersona).
@@ -60,6 +61,7 @@ export async function publicarOficial(s: Staff, ciudad: string, p: EntradaOficia
   // «Cuándo sale»: ahora, o una fecha y hora de la ciudad («2026-11-09T09:00»); la base la pasa a su zona horaria.
   const local = p.sale ? String(p.sale).trim() : "";
   if (local && !/^\d{4}-\d\d-\d\d[T ]\d\d:\d\d$/.test(local)) return no("Escribe la fecha y la hora así: 2026-11-09 09:00.");
+  if (local && !fechaHoraReal(local)) return no(NO_EXISTE.es);
   const lang = p.lang === "en" ? "en" : "es", body = String(p.body).trim();
   const opts = kind === "encuesta" ? (p.opts ?? []).map((x) => String(x).trim()).filter(Boolean) : null;
   const topic = kind === "pregunta" ? p.topic || "otro" : p.topic || null;

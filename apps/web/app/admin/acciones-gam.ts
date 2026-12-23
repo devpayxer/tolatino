@@ -172,7 +172,7 @@ export async function usrAjustarPuntos(uid: string, signo: string | null, cantid
     await c.query(`select pts_ajustar($1::uuid, $2, $3::uuid, $4)`, [uid, d, s.id, m]);
     await auditar(c, { actor: s.id, action: "gam.puntos.ajustar", targetKind: "user", targetId: uid, city: u.ciudad, before: { puntos: u.antes }, after: { puntos: u.antes + d }, reason: m });
     return null;
-  }).catch((e: Error) => (/negativo/.test(String(e?.message)) ? E2("El ajuste deja los puntos en negativo.", "The adjustment leaves the points negative.") : /propios puntos/.test(String(e?.message)) ? PROPIOS : E2("No se pudo ajustar.", "It could not be adjusted.")));
+  }).catch((e: Error) => (/negativo/.test(String(e?.message)) ? E2("El ajuste deja los puntos en negativo.", "The adjustment leaves the points negative.") : /ciudad/.test(String(e?.message)) ? E2("La persona no tiene ciudad.", "The person has no city.") : /propios puntos/.test(String(e?.message)) ? PROPIOS : E2("No se pudo ajustar.", "It could not be adjusted.")));
   if (r) return no(r);
   await avisar(uid, "gam_ajuste", { delta: d > 0 ? `+${d}` : `−${-d}`, motivo: m.slice(0, 160) }, { href: "/comunidad/rango", ref: ["gam_ajuste", `${uid}:${Date.now()}`], sinSms: true });
   await recalcularRango(uid).catch(() => undefined);

@@ -25,7 +25,7 @@ aceptar con «Transacciones: aprobar» (Finanzas y Admin). Versión: 21 nov 2026
 | Stripe no acepta la respuesta | No cambia nada; inténtalo otra vez. |
 | La disputa cambió mientras respondías o aceptabas (el banco la cerró u otra persona la respondió) | Lo que llegó del banco no se pisa: «La disputa cambió mientras tanto (ahora: …)». Lo que mandaste a Stripe queda en la auditoría con el estado que encontró. Actualiza y mira el caso. |
 | Stripe la pasa a «en revisión» por tu misma respuesta antes de anotarla | Se anota tu respuesta; el estado ya era el correcto. |
-| El pedido no tiene foto de entrega | Va la constancia con la línea de tiempo (la foto llega con el Repartidor). |
+| El pedido no tiene foto de entrega | Va la constancia con la línea de tiempo (y, si el cliente dio su código de 4 cifras, lo dice). Cuando el repartidor tomó foto en la entrega y todavía está guardada, va también al banco como archivo aparte. |
 | La disputa es de una cita | El recibo lleva lo reservado, cada trabajo aprobado, los extras, el descuento y el impuesto, y dice cuánto pasó por la app y cuánto se paga en persona. |
 | El banco decide | Llega por Stripe: ganada (el dinero se queda) o perdida; el negocio recibe el resultado. Si su caso seguía abierto en la cola, se cierra solo (una vez), con el resultado y en la auditoría como «sistema». |
 | Sandbox | La disputa y el resultado se simulan desde Transacciones; el «banco» del simulador recibe los mismos archivos. |
@@ -57,11 +57,11 @@ Los archivos se guardan en el almacén privado (nunca públicos) y quedan anotad
 ### What happens in each case
 | Case | What happens |
 |---|---|
-| Responding twice | Not allowed: "This dispute was already answered or closed." |
+| Responding twice | Not allowed: "This dispute was already answered or closed." (in Spanish on screen) |
 | Stripe does not accept the response | Nothing changes; try again. |
 | The dispute changed while you were responding or accepting (the bank closed it or someone else answered) | What came from the bank is not overwritten: «The dispute changed meanwhile (now: …)» (in Spanish on screen). What you sent to Stripe is in the audit with the status it found. Refresh and check the case. |
 | Stripe moves it to «under review» because of your own response before it is recorded | Your response is recorded; the status was already right. |
-| The order has no delivery photo | The delivery record goes with the timeline (the photo will come with the Repartidor app). |
+| The order has no delivery photo | The delivery record goes with the timeline (and says so if the customer gave their 4-digit code). When the driver took a photo at delivery and it is still stored, it also goes to the bank as a separate file. |
 | The dispute is about a booking | The receipt lists what was booked, each approved job, the extras, the credit and the tax, and says how much went through the app and how much is paid in person. |
 | The bank decides | It arrives through Stripe: won (the money stays) or lost; the business receives the result. If its case was still open in the queue, it closes by itself (once), with the result and in the audit as «system». |
 | Sandbox | The dispute and the result are simulated from Transactions; the simulator's "bank" receives the same files. |

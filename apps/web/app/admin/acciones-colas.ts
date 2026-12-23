@@ -17,6 +17,7 @@ import { esSuNegocio, esSuPersona, partesDelCaso } from "@/lib/su-persona";
 import { idioma } from "@/lib/idioma";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { centavosDeTexto, esCeroTexto, MONTO_MAL } from "@/lib/dinero-comun";
+import { NO_EXISTE } from "@/lib/fecha-real";
 import { acordarRebaja } from "@/lib/ayuda-acuerdo";
 import { etapaConCandado } from "@/lib/ayuda-etapa";
 import { cancelarNoAtendida, devolverNoAtendida } from "@/lib/citas-no-atendida";
@@ -205,7 +206,8 @@ export async function feriadoEquipo(dia: string, ciudad: string | null, nombre: 
   const s = await staff();
   if (!s || s.role !== "admin") return no(E2("Solo un Admin cambia los feriados del equipo.", "Only an Admin changes the team holidays."));
   const d = String(dia ?? ""), n = motivoOk(nombre).slice(0, 60);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || Number.isNaN(Date.parse(d))) return no(E2("Escribe la fecha como 2026-12-25.", "Write the date as 2026-12-25."));
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return no(E2("Escribe la fecha como 2026-12-25.", "Write the date as 2026-12-25."));
+  if (!diaReal(d)) return no(dosIdiomas(es, NO_EXISTE.es, NO_EXISTE.en));
   if (n.length < 3) return no(E2("Escribe el nombre del feriado.", "Write the holiday name."));
   const c0 = ciudad && /^[a-z0-9-]{2,40}$/.test(ciudad) ? ciudad : null;
   const r = await tx(async (c) => {

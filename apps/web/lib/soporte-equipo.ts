@@ -660,8 +660,8 @@ export async function barrerSoporte(): Promise<number> {
 }
 
 /* Lo que dice la ficha del plazo («vence hoy antes de las 4:30 PM»). */
-export async function plazoDicho(due: string, ciudad: string | null) {
+export async function plazoDicho(due: string, ciudad: string | null, es = true) {
   const tz = (await db().query<{ tz: string }>(`select coalesce((select timezone from cities where id = $1), 'America/New_York') as tz`, [ciudad])).rows[0]!.tz;
-  return prometido(due, tz, true);
+  return prometido(due, tz, es);
 }
 export { horario };

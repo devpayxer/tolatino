@@ -23,13 +23,13 @@ export default async function Sistema() {
   const [eq, roles, secc, perms] = await Promise.all([
     db().query<{ user_id: string; nombre: string; phone: string; role: string; rol: string; status: string; desde: Date; llaves: number }>(
       `select m.user_id, trim(coalesce(u.first_name,'') || ' ' || coalesce(u.last_name,'')) as nombre, u.phone, m.role,
-              r.name->>'es' as rol, m.status, m.added_at as desde,
+              coalesce(r.name->>$1::text, r.name->>'es') as rol, m.status, m.added_at as desde,
               (select count(*)::int from passkeys p where p.user_id = m.user_id and p.revoked_at is null) as llaves
          from staff_members m join users u on u.id = m.user_id join staff_roles r on r.key = m.role
-        where m.status <> 'removed' order by r.sort, m.added_at`,
+        where m.status <> 'removed' order by r.sort, m.added_at`, [lang === "en" ? "en" : "es"],
     ),
-    db().query<{ key: string; name: string }>("select key, name->>'es' as name from staff_roles order by sort"),
-    db().query<{ key: string; name: string }>("select key, name->>'es' as name from admin_sections order by sort"),
+    db().query<{ key: string; name: string }>("select key, coalesce(name->>$1::text, name->>'es') as name from staff_roles order by sort", [lang === "en" ? "en" : "es"]),
+    db().query<{ key: string; name: string }>("select key, coalesce(name->>$1::text, name->>'es') as name from admin_sections order by sort", [lang === "en" ? "en" : "es"]),
     db().query<{ k: string }>("select role || ':' || section || ':' || action as k from role_permissions where allowed"),
   ]);
   const permisos = Object.fromEntries(perms.rows.map((p) => [p.k, true]));

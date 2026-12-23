@@ -6,8 +6,8 @@ _Pantallas: Super Admin › Planes › **Márgenes** (`/admin/planes?tab=mar`) y
 - Un solo lugar, **por ciudad**, para los márgenes de To'Latino en pedidos de comida y del mercado:
   - **Comisión al negocio** (de fábrica 10 %; de 0 a 30 %).
   - **Cargo de servicio al cliente**: porcentaje (8 %; de 0 a 15 %), **mínimo** ($0.99) y **máximo** ($4.99). El mínimo no puede pasar del máximo.
-  - **Pedido pequeño**: el **umbral** ($12: se cobra si el subtotal es menor) y el **monto** ($2).
-  - El **tope de DoorDash que cubre el negocio** no está aquí: el máximo por ciudad se cambia en Repartidores › DoorDash y cada negocio elige el suyo (de fábrica $8) en su panel, en Entrega › DoorDash.
+  - **Pedido pequeño**: el **umbral** ($12: se cobra si lo que se paga por los productos, el subtotal menos el cupón, es menor) y el **monto** ($2).
+  - El **tope de DoorDash que cubre el negocio** no está aquí: el máximo por ciudad se cambia en Repartidores › DoorDash y cada negocio elige el suyo en su panel, en Entrega › DoorDash (de fábrica $5, o el máximo de su ciudad si es menor).
 - El cargo de servicio y el pedido pequeño se cobran **solo con tarjeta** y van enteros a To'Latino. Todo se escribe con dos decimales como mucho; «-5», «5.001» o letras se rechazan.
 
 ## Cómo se usa
@@ -17,7 +17,7 @@ _Pantallas: Super Admin › Planes › **Márgenes** (`/admin/planes?tab=mar`) y
 
 ## Qué pasa en cada caso
 - **Solo cambia el cargo de servicio o el pedido pequeño:** rige desde ese momento para los **pedidos nuevos**. Los pedidos ya hechos conservan lo suyo.
-- **Cambia la comisión:** se programa a **30 días**. Hoy la app no les manda un aviso a los negocios: si cambia, avísales tú. Mientras hay un cambio programado no entra otro: se **anula** primero (con motivo) y se hace el nuevo.
+- **Cambia la comisión:** se programa a **30 días**. La app les manda sola el aviso a los negocios de esa ciudad a los que les toca (los activos que cobran con tarjeta en la app y venden comida o del mercado, o ya vendieron pedidos), con la comisión de antes, la nueva y la fecha en que rige. Mientras hay un cambio programado no entra otro: se **anula** primero (con motivo) y se hace el nuevo.
 - **Lo que ya rige no se anula ni se edita:** se cambia con otra regla. Nada se borra.
 - **Otra persona cambió la ciudad mientras editabas:** no se pisa; vuelve a abrirla.
 - **El cliente tenía la pantalla abierta con los montos de antes:** su pedido no se envía; se le pide revisar el total.
@@ -36,8 +36,8 @@ _Pantallas: Super Admin › Planes › **Márgenes** (`/admin/planes?tab=mar`) y
 - One place, **per city**, for To'Latino's margins on food and market orders:
   - **Business commission** (default 10%; 0 to 30%).
   - **Customer service fee**: percentage (8%; 0 to 15%), **minimum** ($0.99) and **maximum** ($4.99). The minimum can't be over the maximum.
-  - **Small order**: the **threshold** ($12: charged if the subtotal is below it) and the **amount** ($2).
-  - The **DoorDash cap the business covers** is not here: the per-city maximum is changed in Drivers › DoorDash and each business picks its own (default $8) in its dashboard, under Delivery › DoorDash.
+  - **Small order**: the **threshold** ($12: charged if what is paid for the items, the subtotal minus any coupon, is below it) and the **amount** ($2).
+  - The **DoorDash cap the business covers** is not here: the per-city maximum is changed in Drivers › DoorDash and each business picks its own in its dashboard, under Delivery › DoorDash (default $5, or its city's maximum if that is lower).
 - The service fee and the small order fee are charged **only by card** and go entirely to To'Latino. Everything takes at most two decimals; "-5", "5.001" or letters are rejected.
 
 ### How to use it
@@ -47,7 +47,7 @@ _Pantallas: Super Admin › Planes › **Márgenes** (`/admin/planes?tab=mar`) y
 
 ### What happens in each case
 - **Only the service fee or the small order changes:** it applies from that moment to **new orders**. Orders already placed keep theirs.
-- **The commission changes:** it is scheduled **30 days** out. Today the app doesn't send businesses a notice: if it changes, let them know yourself. While a change is scheduled no other gets in: **cancel** it first (with a reason) and make the new one.
+- **The commission changes:** it is scheduled **30 days** out. The app sends the notice by itself to the businesses in that city it affects (active ones that charge by card in the app and sell food or market items, or already sold orders), with the old commission, the new one and the date it applies. While a change is scheduled no other gets in: **cancel** it first (with a reason) and make the new one.
 - **What already applies isn't canceled or edited:** it is changed with another rule. Nothing is deleted.
 - **Someone else changed the city while you edited:** it isn't overwritten; open it again.
 - **The customer had the screen open with the old amounts:** their order isn't sent; they are asked to check the total.

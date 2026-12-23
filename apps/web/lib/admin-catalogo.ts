@@ -16,8 +16,8 @@ import type { Control } from "./catalogo-sub-comun";
 const NOMBRE = (a: string) => `nullif(trim(coalesce(${a}.first_name, '') || ' ' || coalesce(${a}.last_name, '')), '')`;
 
 export async function categoriasAdmin() {
-  return (await db().query<{ id: string; es: string; en: string; icon: string; op_kind: string | null; line: string | null; subs: number; off: number; negocios: number; pro: number; filtros: number; filtros_off: number }>(
-    `select c.id, c.name->>'es' as es, c.name->>'en' as en, c.icon, c.op_kind, c.fixed_line->>'es' as line,
+  return (await db().query<{ id: string; es: string; en: string; icon: string; op_kind: string | null; line: string | null; line_en: string | null; subs: number; off: number; negocios: number; pro: number; filtros: number; filtros_off: number }>(
+    `select c.id, c.name->>'es' as es, c.name->>'en' as en, c.icon, c.op_kind, c.fixed_line->>'es' as line, c.fixed_line->>'en' as line_en,
             (select count(*)::int from subcategories s where s.category_id = c.id and s.status = 'on') as subs,
             (select count(*)::int from subcategories s where s.category_id = c.id and s.status = 'off') as off,
             (select count(*)::int from businesses b where b.category_id = c.id and b.status = 'active') as negocios,
