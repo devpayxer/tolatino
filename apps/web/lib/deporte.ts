@@ -124,7 +124,7 @@ export async function recalcularFiltrosDeporte(c: Q, negocio: string) {
     if (h.mes) tj.fee = { es: `${usdD(h.mes.cents)} al mes · ${h.inscripcion ? `inscripción ${usdD(h.inscripcion)}` : "sin cuota de inscripción"}`, en: `${usdD(h.mes.cents)} a month · ${h.inscripcion ? `signup ${usdD(h.inscripcion)}` : "no signup fee"}` };
   } else if (h.liga && h.temporada) {
     const t = h.temporada, l = t.grupo?.libres ?? 0, quien = (es: boolean) => (t.team ? (es ? "equipos" : "teams") : (es ? "jugadores" : "players"));
-    tj.eta = !t.grupo || !l ? { es: "Liga llena · lista de espera", en: "League full · waitlist" }
+    tj.eta = h.hasta && h.hasta < b.hoy ? { es: "Inscripción cerrada", en: "Signups closed" } : !t.grupo || !l ? { es: "Liga llena · lista de espera", en: "League full · waitlist" }
       : h.hasta && h.hasta >= b.hoy ? { es: `Inscripción de ${quien(true)} hasta el ${fechaCorta(h.hasta, true)}`, en: `${t.team ? "Team" : "Player"} signups until ${fechaCorta(h.hasta, false)}` }
       : { es: `Quedan ${l} lugares`, en: `${l} spots left` };
     tj.fee = { es: `${usdD(t.cents)} ${t.team ? "por equipo" : "por jugador"} · ${t.dep ? `depósito ${usdD(t.dep)}` : "sin depósito"}`, en: `${usdD(t.cents)} ${t.team ? "per team" : "per player"} · ${t.dep ? `deposit ${usdD(t.dep)}` : "no deposit"}` };

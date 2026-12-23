@@ -22,6 +22,8 @@ clase gratis»).
 - **Con contrato**: la tarjeta dice «Contrato de 12 meses · cancelar antes cuesta $50» (o «no cuesta»). Nunca se dice que no se puede cancelar.
 - **Los precios son los del servicio**: cambiar la mensualidad aquí cambia el precio del servicio (una sola fuente).
 - **Liga sin lugares**: la tarjeta dice «Liga llena · lista de espera».
+- **Pasó la fecha límite de la liga**: la app deja de recibir jugadores y equipos y tu página dice que la inscripción cerró; lo que pidieron
+  antes lo puedes confirmar igual. Para recibir a alguien más, cambia la fecha en Tu herramienta.
 - **El depósito de la liga** siempre es menos que la cuota: aparta el lugar y se descuenta. Si la liga no abre, se devuelve completo
   (llega con las inscripciones).
 - **To'Latino nunca cobra la membresía ni la penalidad**: se pagan en tu lugar; la app solo las dice antes de firmar.
@@ -58,6 +60,8 @@ contract», «Childcare», «Free first class»).
 - **With a contract**: the card says «12-month contract · canceling early costs $50» (or «costs nothing»). It never says that you cannot cancel.
 - **The prices are those of the service**: changing the monthly fee here changes the price of the service (a single source).
 - **League with no spots**: the card says «League full · waitlist».
+- **The league's deadline passed**: the app stops taking players and teams and your page says signups are closed; you can still confirm
+  requests made before it. To take someone else, change the date in Your tool.
 - **The league deposit** is always less than the fee: it holds the spot and is deducted. If the league does not open, it is refunded in full
   (handled with the signups).
 - **To'Latino never charges the membership or the penalty**: they are paid at your location; the app only states them before signing.

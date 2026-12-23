@@ -7,6 +7,9 @@ Cuentas de prueba: vecino Marisol (570) 555-0122 · dueño de Sabor Dominicano P
 
 Marca cada punto: ✅ bien · ✏️ cambiar (con lo que quieras) · ❓ duda.
 
+## 23 dic · Niños y Deporte, pieza 1 (sin servir todavía)
+Una sola regla (puerta-insc) para la ficha, la página de inscribirse y el servidor; lo pedido a tiempo se contesta aunque la fecha límite haya pasado; la edad o el grado se comparan con el cupo; el cuidado en casa sale siempre por zona. Migración 1200; guardianes puertaInsc y cuidadoEnCasa; ayuda cupos-y-licencia y membresias-y-liga.
+
 ## 23 dic · TIE-0, piezas 1 y 2 (carril Tiendas; apagada; sin servir todavía)
 Lo agotado no se aparta ni se encarga; lo que solo se compra en la tienda se ve con su precio; días de cambio y fotos a la vista. El equipo devuelve por monto un apartado; no un plan de pagos ni un cobro con disputa del banco sin ganar. Un encargo devuelto entero deja de decirse pagado. Pendiente: «otra talla» no mira «Agotado», Guardados muestra lo agotado como disponible y la pantalla de apartar no avisa hasta enviar.
 

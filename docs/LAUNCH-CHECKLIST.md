@@ -2492,3 +2492,4 @@ Lo diferido de la tanda del 11-12 dic. «Ref.» son los identificadores tal como
 - [ ] **→ 9b** · **Fusionar cuentas** (23 dic): `lib/datos/fusionar.ts` no mueve las direcciones que chocan con el índice parcial (ya pasaba antes).
 - [ ] **→ 9b** · **Recordatorios del carro** (23 dic): el barrido marca como avisado aunque el aviso falle; en la casa ya está arreglado.
 - [ ] **→ 9b** · **Buscador** (23 dic): el de Recomendar aún encuentra por la calle, y «snap» suelto siempre filtra por EBT.
+- [ ] **→ 9b** · **Niños** (23 dic): la etiqueta y el filtro «Con licencia» se recalculan con la fecha de vencimiento; va en Ni-2.
