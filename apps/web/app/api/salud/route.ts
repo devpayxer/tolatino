@@ -98,6 +98,13 @@ export async function GET(req: Request) {
       firma = { ok: false, error: e instanceof Error ? e.message.slice(0, 160) : "error" };
     }
   }
+  // 23 dic · Las categorías con su catálogo encendido (categories.catalog_on): solo sus claves, que ya son públicas. En el sandbox las páginas están detrás de
+  // Access: así se ve desde fuera que un encendido entró. null = no se pudo leer; no cambia `ok`.
+  let catalogo: string[] | null = null;
+  if (p && base.ok) {
+    try { catalogo = (await p.query<{ id: string }>("select id from categories where catalog_on order by id")).rows.map((x) => x.id); }
+    catch { /* sin esta lista la salud sigue igual */ }
+  }
   let latidos: { barrido_s: number | null; vigia_s: number | null } = { barrido_s: null, vigia_s: null };
   if (p && base.ok) {
     try {
@@ -132,6 +139,7 @@ export async function GET(req: Request) {
     base,
     firma,
     ...latidos,
+    catalogo,
     mapa,
     tesela,
     ms: Date.now() - inicio,

@@ -642,3 +642,24 @@ begin
 end $comida$;
 
 commit;
+
+begin;
+set local lock_timeout = '10s';
+-- 23 dic · «Panel en vivo y con sonido» (panel.en_vivo) encendido en el SANDBOX. En producción nace apagado (0568) y lo enciende una persona en Super Admin >
+-- Sistema > Interruptores. UNA sola vez: con un renglón de auditoría (de aquí o de una persona) no se toca, para no deshacer lo que alguien decidió.
+do $envivo$
+begin
+  if legal_entorno() <> 'pruebas' then
+    raise exception 'candado: esta base no dice que es el sandbox (legal_entorno() <> pruebas)';
+  end if;
+  perform 1 from feature_flags where key = 'panel.en_vivo' and not enabled for update;
+  if not found or exists (select 1 from audit_entries where target_kind = 'feature_flag' and target_id = 'panel.en_vivo' and action = 'sistema.flag') then
+    return;
+  end if;
+  update feature_flags set enabled = true, updated_at = now(), updated_by = null where key = 'panel.en_vivo';
+  insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, before, after, reason)
+  values ('system', null, 'sistema.flag', 'feature_flag', 'panel.en_vivo', '{"encendido":"no","alcance":"todas las ciudades"}', '{"encendido":"sí","alcance":"todas las ciudades"}',
+    'Encendido en el sandbox para probar el aviso y el sonido de los pedidos (23 dic)');
+end $envivo$;
+
+commit;
