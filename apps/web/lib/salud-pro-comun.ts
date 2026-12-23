@@ -30,7 +30,7 @@ export function resumenSP(h: HerrSP, es: boolean, lic?: { ok: number; rev: numbe
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   if (h.rubro === "salud") {
     return `${h.ins.length}${E2(" seguros", " insurers")}${h.sin ? h.cash ? E2(` · sin seguro ${usd(h.cash)}`, ` · uninsured ${usd(h.cash)}`) : E2(" · falta el precio sin seguro", " · uninsured price missing") : ""}${h.walk ? E2(` · espera ~${h.wait} min`, ` · wait ~${h.wait} min`) : ""}`
-      + `${h.escala ? E2(" · según ingresos", " · income-based") : ""}${h.sinid ? E2(" · sin papeles", " · no papers") : ""}${h.nuevos ? "" : E2(" · sin pacientes nuevos", " · no new patients")} · ${h.langs.map((l) => l.toUpperCase()).join(" · ")}`;
+      + `${h.escala ? E2(" · según ingresos", " · income-based") : ""}${h.sinid ? E2(" · sin papeles", " · no papers") : ""}${h.nuevos ? "" : E2(" · sin pacientes nuevos", " · no new patients")}${h.langs.map((l) => ` · ${l.toUpperCase()}`).join("")}`;
   }
   const ok = lic?.ok ?? 0, rv = lic?.rev ?? 0;
   if (!h.legal) {

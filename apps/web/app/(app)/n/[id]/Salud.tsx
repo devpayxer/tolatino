@@ -293,7 +293,7 @@ export function SaResumen({ v, desk, onAll }: { v: Sa; desk: boolean; onAll?: ()
 /* Hechos (SEGUROS · SIN SEGURO · IDIOMAS · PAGO) y «Cómo funciona» en 4 pasos (listingAdd facts / how). */
 function SaDatos({ v }: { v: Sa }) {
   const { E2, sp, es } = v;
-  const idiomas = v.tg("medesp") ? E2("El médico habla español · English", "Doctor speaks Spanish · English") : sp.h.interp ? E2("Inglés · con intérprete sin costo", "English · with a free interpreter") : sp.h.langs.map((l) => (LANG(es)[l] ?? l)).join(" · ");
+  const idiomas = v.tg("medesp") ? E2("El médico habla español · English", "Doctor speaks Spanish · English") : sp.h.interp ? E2("Inglés · con intérprete sin costo", "English · with a free interpreter") : sp.h.langs.map((l) => (LANG(es)[l] ?? l)).join(" · ") || E2("Pregunta en recepción", "Ask the front desk");
   const facts: [string, string, string][] = [
     ["insurance", E2("SEGUROS", "INSURANCE"), v.insL.join(" · ") || E2("Pregunta en recepción", "Ask the front desk")],
     ["dollar", E2("SIN SEGURO", "UNINSURED"), `${sp.h.sin ? sp.h.cash ? E2(`Consulta ${usd(sp.h.cash)}`, `Visit ${usd(sp.h.cash)}`) : E2("Pregunta el precio", "Ask the price") : E2("No atienden sin seguro", "No uninsured visits")}${sp.h.escala ? E2(" · según tus ingresos", " · income-based") : ""}`],

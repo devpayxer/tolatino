@@ -2,7 +2,7 @@ import "server-only";
 import type { PoolClient } from "pg";
 import { db } from "./db";
 import { TIPO_SQL } from "./tipo-negocio";
-import { PRO_DEF, PRO_LEGAL, proKind, type Aseguradora, type Bi, type HerrPro, type HerrSalud, type HerrSP } from "./salud-pro-comun";
+import { LANGS_SALUD, PRO_DEF, PRO_LEGAL, proKind, type Aseguradora, type Bi, type HerrPro, type HerrSalud, type HerrSP } from "./salud-pro-comun";
 
 /* Tu herramienta de Doctores (health_settings) y de Profesionales (pro_settings) · 4h-2 (fase4-salud-pro.md §6).
    Si el negocio todavía no la guardó, se lee de su página (category_attrs: ins, cash, wait) y de sus filtros. Los
@@ -15,10 +15,12 @@ export async function catalogoSeguros(c?: PoolClient): Promise<Aseguradora[]> {
 export const cashValido = (cents: number): number | null => (Number.isInteger(cents) && cents >= 2000 && cents <= 40000 && cents % 500 === 0 ? cents : null);
 
 /* DO-1 (D3, S2) · Lo que el consultorio dijo al publicar (seguros, precio sin seguro, video) nace en su herramienta, dentro de la misma transacción del alta. */
-export async function nacerSalud(c: PoolClient, negocio: string, actor: string, tool: { ins?: unknown; cash?: unknown; tele?: unknown } | null) {
+export async function nacerSalud(c: PoolClient, negocio: string, actor: string, tool: { ins?: unknown; cash?: unknown; langs?: unknown; tele?: unknown } | null) {
   const cat = await catalogoSeguros(c), ins = Array.isArray(tool?.ins) ? cat.map((x) => x.key).filter((k) => (tool!.ins as unknown[]).includes(k)) : [];
-  await c.query(`insert into health_settings (business_id, insurers, uninsured, cash_cents, tele, updated_by) values ($1, $2, true, $3, $4, $5) on conflict (business_id) do nothing`,
-    [negocio, ins, cashValido(Math.round(Number(tool?.cash) * 100)), tool?.tele === true, actor]);
+  // DO-2 · Los idiomas, los que marcó: sin marcar ninguno no se dice «habla español» ni sale en ese filtro.
+  const langs = Array.isArray(tool?.langs) ? LANGS_SALUD.map((x) => x[0]).filter((l) => (tool!.langs as unknown[]).includes(l)) : [];
+  await c.query(`insert into health_settings (business_id, insurers, uninsured, cash_cents, tele, updated_by, langs) values ($1, $2, true, $3, $4, $5, $6) on conflict (business_id) do nothing`,
+    [negocio, ins, cashValido(Math.round(Number(tool?.cash) * 100)), tool?.tele === true, actor, langs]);
   await recalcularFiltrosSP(c, negocio);
 }
 
@@ -37,7 +39,7 @@ export async function herramientaSP(negocio: string, rubro: "salud" | "pro", c?:
     if (h) return { rubro, ...h, ins: h.ins.filter((k) => cat.some((x) => x.key === k)), wait: h.wait ?? 20, walk, cat } satisfies HerrSalud;
     const ins0 = Array.isArray(b.attrs?.ins) ? (b.attrs.ins as string[]).filter((k) => cat.some((x) => x.key === k)) : [];
     // DO-1 · El precio sin seguro es el que puso el consultorio; sin él, null: la app no pone uno de fábrica. Guardián saludPrecioDeclarado.
-    return { rubro, ins: ins0, sin: fv.has("sinseguro") || !ins0.length, cash: cashValido(Number(b.attrs?.cash) * 100), langs: ["es", "en"], tele: fv.has("tele"),
+    return { rubro, ins: ins0, sin: fv.has("sinseguro") || !ins0.length, cash: cashValido(Number(b.attrs?.cash) * 100), langs: fv.has("esp") ? ["es"] : [], tele: fv.has("tele"),
       nuevos: true, walk, wait: Math.max(0, Math.min(180, Number(b.attrs?.wait ?? 20) || 20)), escala: fv.has("escala"), sinid: fv.has("sinid"), interp: fv.has("interp"), cat };
   }
   const kind = proKind(b.tipo), legal = PRO_LEGAL.includes(kind), D = PRO_DEF[kind] ?? { days: 2, warr: 0, est: true };
