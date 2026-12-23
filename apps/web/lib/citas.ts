@@ -350,6 +350,7 @@ export async function enviarCita(userId: string, negocio: string, f: CitaIn, ent
   let retenido: Retenida | null = null;
   try {
     await c.query("begin");
+    await c.query(`select pg_advisory_xact_lock(hashtextextended('intento:' || $1::text || ':' || lower($2::text), 0))`, [userId, f.clave]); // Seguridad · S-65
     const ya = (await c.query<{ number: string; status: string }>(`select number, status from operations where user_id = $1 and client_key = $2`, [userId, f.clave])).rows[0];
     if (ya) { await c.query("rollback"); return { ok: true, numero: ya.number, st: ya.status === "confirmed" ? "ok" : "pend" }; }
     // Un candado por negocio: la hora se revisa y se toma sin que otra solicitud se cruce.

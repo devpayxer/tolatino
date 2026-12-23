@@ -630,6 +630,10 @@ export async function extenderPrueba(negocio: string, dias: number, actor: strin
   const n = Math.round(dias);
   if (!(n >= 1 && n <= 60)) return no("Entre 1 y 60 días.", "Between 1 and 60 days.");
   return tx(async (c) => {
+    // Seguridad · S-65
+    await c.query(`select 1 from subscriptions where business_id = $1 for update`, [negocio]);
+    if ((await c.query(`select 1 from subscription_events where business_id = $1 and kind = 'trial_extended' and note->>'dias' = $2::text and note->>'motivo' = $3 and at > now() - interval '10 minutes' limit 1`, [negocio, String(n), motivo])).rowCount)
+      return no("Esa extensión ya quedó hecha hace un momento. Si de verdad es otra, escribe un motivo distinto.", "That extension was already made a moment ago. If it really is another one, write a different reason.");
     const r = await c.query(`update subscriptions set trial_ends_at = trial_ends_at + make_interval(days => $2), updated_at = now() where business_id = $1 and status = 'trial'`, [negocio, n]);
     if (!r.rowCount) return no("Solo se extiende una prueba activa.", "Only an active trial can be extended.");
     await adminEvento(c, negocio, "trial_extended", actor, { dias: n, motivo });

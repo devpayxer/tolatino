@@ -41,12 +41,12 @@ export function RentaEstado({ r, es, pago, franja = null }: { franja?: ReactNode
   const hacer = async (que: "cancelar" | "dia" | "tarjeta" | "dano_ok" | "dano_no", ok: string, pm?: string) => {
     if (ocupado) return; setOcupado(true); setError(null);
     let red = false;
-    const x = await rentaAccion(r.numero, que, pm, que === "dia" ? clave.current : undefined).catch(() => { red = true; return { ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }; });
+    const x = await rentaAccion(r.numero, que, pm, que === "dia" ? clave.current : undefined, que === "dia" ? r.due : undefined).catch(() => { red = true; return { ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }; });
     // 29 nov (LAUNCH 9q) · El banco pide confirmar «Un día más»: la hoja aquí mismo. Al confirmarla, el servidor ya aplicó el día: solo se vuelve a leer la renta.
     const pide = !x.ok && que === "dia" && V.pide(x, () => { setFlash(E2("Listo: tu banco lo confirmó", "Done: your bank confirmed it")); setTimeout(() => setFlash(null), 3200); refrescar(router); });
     if (que === "dia" && !red) clave.current = uuid();
     setOcupado(false); setConfirmar(false);
-    if (x.ok) { setFlash(ok); setTimeout(() => setFlash(null), 3200); refrescar(router); } else if (pide) refrescar(router); else setError(es ? x.msg.es : x.msg.en);
+    if (x.ok) { setFlash("ya" in x && x.ya ? E2("Ese día más ya estaba puesto: no se cobró otra vez", "That extra day was already added: you were not charged again") : ok); setTimeout(() => setFlash(null), 3200); refrescar(router); } else if (pide) refrescar(router); else setError(es ? x.msg.es : x.msg.en);
   };
   const pickRel = r.pick === r.hoy ? E2("hoy", "today") : r.pick > r.hoy && new Date(`${r.pick}T12:00:00Z`).getTime() - new Date(`${r.hoy}T12:00:00Z`).getTime() === 86400000 ? E2("mañana", "tomorrow") : `${E2("el ", "on ")}${fL(r.pick)}`;
   const card = (r.sinTarjeta ? null : r.tarjeta) ?? E2("tu tarjeta", "your card");

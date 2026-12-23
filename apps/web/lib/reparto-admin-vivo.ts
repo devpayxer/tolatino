@@ -93,8 +93,14 @@ export async function cancelarEnvioEquipo(s: Staff, numero: string, motivo: stri
   if (await esSuNegocio(db(), s.id, e.negocio)) return no("Ese envío es de un negocio tuyo: lo decide otra persona del equipo.", "That delivery belongs to a business of yours: another team member decides it.");
   // La misma llave otra vez (doble toque, la red que corta la respuesta): ya se canceló con ella; se contesta lo que pasó, sin cancelar ni devolver otra vez.
   // 9w-12p2 · Las dos a la vez: la segunda espera el candado, ve el envío terminado y contesta igual (yaConLlave, otra vez después de la transacción).
-  const yaConLlave = async (): Promise<{ ok: true; cancelados: number; capturados: number; quedan: number; devuelto: Devuelto } | null> => {
-    if (!devolver) return null;
+  const yaConLlave = async (): Promise<{ ok: true; cancelados: number; capturados: number; quedan: number; devuelto: Devuelto | null } | null> => {
+    // Seguridad · S-65
+    if (!devolver) {
+      const y = (await db().query<{ ids: string[] | null }>(
+        `select array(select x from jsonb_array_elements_text(a.after->'tramos') x) as ids from audit_entries a
+          where a.action = 'reparto.cancelar' and a.target_kind = 'operation' and a.target_id = $1 and a.actor_id = $2 and a.reason = $3 and a.after->>'llave' is null and a.at > now() - interval '10 minutes' order by a.id desc limit 1`, [e.op, s.id, m])).rows[0];
+      return y ? { ok: true, cancelados: y.ids?.length ?? 0, capturados: await porDevolver(y.ids ?? []), quedan: 0, devuelto: null } : null;
+    }
     const ya = (await db().query<{ ids: string[] | null }>(
       `select array(select x from jsonb_array_elements_text(a.after->'tramos') x) as ids from audit_entries a
         where a.action = 'reparto.cancelar' and a.target_kind = 'operation' and a.target_id = $1 and a.after->>'llave' = $2 order by a.id desc limit 1`, [e.op, String(devolver)])).rows[0];

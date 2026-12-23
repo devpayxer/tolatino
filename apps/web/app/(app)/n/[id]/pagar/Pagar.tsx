@@ -23,6 +23,7 @@ import { useVerificacion } from "../../../pago/Verificacion";
 import { AvisoAlcohol, EdadAlcohol, RechazoAlcohol } from "../../../pago/EdadAlcohol";
 import { estadoFecha, fechaParaEnviar, TEXTO_MENOR, TEXTO_MOTIVO, textoAlcohol, type Bi as BiA } from "@/lib/alcohol-pantallas";
 import { uuid } from "@/lib/uuid";
+import { guardarIntento, leerIntento, olvidarIntento } from "@/lib/intento-guardado";
 import { abrirComoLlegar } from "@/lib/como-llegar";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 
@@ -237,12 +238,16 @@ export function Pagar({ m, es, pago, tz, acepta = false }: { m: MenuFicha; es: b
     if (OD && !avisosDD) { setError({ msg: E2("Marca que aceptas los avisos de DoorDash para seguir.", "Check that you accept DoorDash's messages to continue."), menu: false }); document.querySelector("[data-avisos-drive]")?.scrollIntoView({ block: "center", behavior: "smooth" }); return; }
     if (conTarjeta && !tarjeta) { setHoja(true); return; }
     setEnviando(true); setError(null); setAlcErr(null); setErrEdad(null); setArreglar(null); setErrF(null);
+    // Seguridad · S-65
+    const contenido = lines.map((l) => [l.id, l.ch, l.k, l.q, l.nt, l.c ?? null]), previo = intento.current.total === null ? leerIntento("comida", biz, contenido) : null;
+    if (previo) { intento.current = { clave: previo.clave, total: previo.total }; sinRespuesta.current = previo.sin; }
     let anterior: string | undefined;
     if (intento.current.total !== null && intento.current.total !== total) { anterior = intento.current.clave; intento.current = { clave: uuid(), total }; }
     else intento.current.total = total;
     const clave = intento.current.clave;
     const anteriores = sinRespuesta.current.filter((x) => x !== clave).slice(-5);
     sinRespuesta.current = [...anteriores, clave];
+    guardarIntento("comida", biz, contenido, { clave, total, sin: sinRespuesta.current });
     try {
       const r = await enviarPedido({
         negocio: biz, cuando: hayEnc ? "asap" : cuando, ...(hayEnc && diaOk && horaOk ? { encargo: { fecha: diaOk.fecha, hora: horaOk } } : {}), clave, modo, ...(anterior ? { anterior } : {}), ...(anteriores.length ? { anteriores } : {}), visto: { envio: dl ? envioC : 0, propina: tipC, total }, lineas: lines.map((l) => ({ item: l.id, ch: l.ch, k: l.k, q: l.q, nota: l.nt, ...(l.c ? { campos: l.c } : {}) })),
@@ -251,7 +256,7 @@ export function Pagar({ m, es, pago, tz, acepta = false }: { m: MenuFicha; es: b
         ...(dl ? { direccion: dirV?.id, propina: tipOn ? { k: tip, monto: tipC } : undefined, entrega: { drop: dropE, at, note: nota.trim(), guardar } } : {}),
         ...(conAlcohol && vigenteE !== true && fechaParaEnviar(fechaN) ? { edad: fechaParaEnviar(fechaN)! } : {}),
       });
-      sinRespuesta.current = [];
+      sinRespuesta.current = []; if (r.ok || !r.verificar) olvidarIntento("comida", biz);
       if (r.ok) { vibrar("hecho"); guardarCarrito(biz, []); router.push(`/pedido/${r.numero}`); return; }
       if (r.entrar || r.perfil) { router.push(`/entrar?volver=${aqui}`); return; }
       if (V.pide(r, () => { void enviar(); })) { setEnviando(false); return; }

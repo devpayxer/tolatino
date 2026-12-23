@@ -108,12 +108,16 @@ export async function apartarRenta(userId: string, f: RentaIn, entorno: string):
   const dias = Number(f.dias);
   if (!(DIAS_RENTA as readonly number[]).includes(dias)) return no("Elige cuántos días.", "Pick how many days.");
   if (!/^pm_[A-Za-z0-9_]{3,200}$/.test(String(f.pm))) return no("Elige la tarjeta.", "Choose the card.", { tarjeta: true });
+  // Seguridad · S-65
+  const ya0 = (await db().query<{ number: string }>(`select number from operations where user_id = $1 and client_key = $2::uuid`, [userId, f.clave])).rows[0];
+  if (ya0) return { ok: true, numero: ya0.number };
   const o = await opcionesRenta(f.negocio, f.item);
   if (!o) return no("Ese artículo ya no se renta.", "That item is no longer for rent.");
   if (!o.tarjeta) return no("Este negocio todavía no renta en la app. Llámalo para apartarla.", "This business does not take rentals in the app yet. Call them to hold it.");
   if (!o.dias.some((d) => d.f === f.recoger)) return no("Elige uno de los días para recoger.", "Pick one of the pickup days.");
   let aviso: { art: Bi; nombre: string; cliente: string | Bi } | null = null;
   const r = await tx(async (c): Promise<Res<{ numero: string }>> => {
+    await c.query(`select pg_advisory_xact_lock(hashtextextended('intento:' || $1::text || ':' || lower($2::text), 0))`, [userId, f.clave]); // Seguridad · S-65
     const ya = (await c.query<{ number: string }>(`select number from operations where user_id = $1 and client_key = $2::uuid`, [userId, f.clave])).rows[0];
     if (ya) return { ok: true, numero: ya.number };
     const tv = await tarjetaParaCobrar(userId, f.pm);
@@ -945,7 +949,7 @@ async function liquidarDeposito(rid: string): Promise<void> {
 export type QueCliente = "cancelar" | "dia" | "tarjeta" | "dano_ok" | "dano_no";
 /* 9t8 · clave: la del toque («Un día más»): la pantalla la crea una vez por intento y la cambia solo cuando el servidor contestó. El mismo toque repetido (la red
    se cortó con el día ya cobrado) devuelve lo que ya pasó con ESA clave y nunca es otro día; otro toque (otra clave) sí es otro día. */
-export async function rentaCliente(userId: string, numero: string, que: QueCliente, pm?: string, clave?: string): Promise<Res> {
+export async function rentaCliente(userId: string, numero: string, que: QueCliente, pm?: string, clave?: string, fin?: string): Promise<Res<{ ya?: true }>> {
   if (!NUM.test(String(numero))) return no("Esa renta no existe.", "That rental does not exist.");
   const x = (await db().query<Fila>(`${SEL} where o.number = $1 and r.user_id = $2`, [numero, userId])).rows[0];
   if (!x) return no("Esa renta no existe.", "That rental does not exist.");
@@ -1013,6 +1017,9 @@ export async function rentaCliente(userId: string, numero: string, que: QueClien
     const ya = await toque();
     if (ya) return terminarCobroRenta((await CF.intencion(ya.id))!);
     if (x.st !== "out") return no("Solo mientras la tienes.", "Only while you have it.");
+    // Seguridad · S-65
+    if (fin !== undefined && fin < x.due) return { ok: true, ya: true };
+    if (fin !== undefined && fin !== x.due) return no("La fecha cambió. Actualiza la pantalla.", "The date changed. Refresh the screen.");
     const destino = await cuentaDe(db(), x.biz);
     if (!destino) return no("Llama al negocio para quedártela un día más.", "Call the business to keep it one more day.");
     const fee = Math.min(await comision(db(), "renta", x.p), x.p);

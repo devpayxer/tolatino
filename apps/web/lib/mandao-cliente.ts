@@ -1307,6 +1307,12 @@ export async function revocarLinkMandao(userId: string, numero: string): Promise
    repartidor, ANTES de cancelar; lo retenido de cada tramo se suelta. `llave`: la del toque (uuid); el cobro de la cancelación es uno por tramo.
    El cobro y el «Recogí» no se cruzan (0277 §4b): si el repartidor recogió primero, el cobro no nace y se dice el estado de ahora; si el cobro nació
    primero, el tramo ya no avanza y la cancelación sigue. Nunca queda una cancelación cobrada con el Mandao siguiendo. */
+async function yaCancelado(op: string, userId: string): Promise<{ ok: true; cargoCents: number } | null> {
+  const r = (await db().query<{ suyo: boolean; c: number }>(
+    `select exists (select 1 from delivery_leg_events e join delivery_legs l on l.id = e.leg_id where l.operation_id = $1::bigint and e.to_status = 'cancelled' and e.actor_role = 'requester' and e.actor_id = $2::uuid) as suyo,
+            coalesce((select sum(k.amount_cents - k.refunded_cents) from leg_charges k where k.kind = 'cancel' and k.status in ('captured', 'partially_refunded') and k.leg_id in (select l.id from delivery_legs l where l.operation_id = $1::bigint)), 0)::int as c`, [op, userId])).rows[0];
+  return r?.suyo ? { ok: true, cargoCents: r.c } : null;
+}
 export async function cancelarMandao(userId: string, numero: string, cargoVistoCents: number, llave: string): Promise<{ ok: true; cargoCents: number } | (No & { cargoCents?: number })> {
   if (!UUIDRE.test(String(userId)) || !NUM.test(String(numero))) return NO_EXISTE();
   if (!UUIDRE.test(String(llave ?? "")) || !Number.isInteger(cargoVistoCents) || cargoVistoCents < 0) return no("Vuelve a intentarlo.", "Try again.");
@@ -1315,7 +1321,8 @@ export async function cancelarMandao(userId: string, numero: string, cargoVistoC
   const cargo = cargoCancelar(x.opEstado, x.tramos);
   const yaNo = (opEstado: string) => opEstado !== "confirmed" ? no("Ese Mandao ya terminó.", "That Mandao already ended.")
     : no("Ya lo recogieron: no se puede cancelar. Si hay un problema, escríbenos desde Ayuda.", "It was already picked up: it can't be canceled. If there's a problem, write to us from Help.");
-  if (cargo === null) return yaNo(x.opEstado);
+  // Seguridad · S-65
+  if (cargo === null) return (x.opEstado === "cancelled" ? await yaCancelado(x.op, userId) : null) ?? yaNo(x.opEstado);
   const cambio = (c: number) => ({ ok: false as const, cargoCents: c, msg: c > 0
     ? { es: `Un repartidor ya va en camino: cancelar cuesta ${usd(c)}, entero para el repartidor.`, en: `A driver is already on the way: canceling costs ${usd(c)}, all for the driver.` }
     : { es: "Cancelar ya es gratis: ningún repartidor va en camino.", en: "Canceling is free now: no driver is on the way." } });
@@ -1375,7 +1382,11 @@ export async function calificarMandao(userId: string, numero: string, c: { estre
        from shipments s join operations o on o.id = s.operation_id join mandao_orders m on m.operation_id = s.operation_id
       where o.number = $1 and s.requested_by = $2::uuid and s.service = 'mandao'`, [numero, userId])).rows[0];
   if (!s) return NO_EXISTE();
-  if (s.estrellas != null) return no("Ya calificaste este Mandao.", "You already rated this Mandao.");
+  // Seguridad · S-65
+  if (s.estrellas != null) {
+    const p = s.estrellas !== c.estrellas ? null : propina === 0 ? 0 : (await db().query<{ c: number }>(`select amount_cents as c from leg_charges where operation_id = $1::bigint and kind = 'tip' and idem_key like 'mdo-propina:%' and amount_cents = $2::int and status in ('held', 'captured')`, [s.op, propina])).rows[0]?.c ?? null;
+    return p === null ? no("Ya calificaste este Mandao.", "You already rated this Mandao.") : { ok: true, propinaCents: p };
+  }
   if (s.estado !== "done" || !s.leg) return no("Califica cuando te lo entreguen.", "Rate it once it's delivered.");
   try {
     const n = (await db().query(`update mandao_orders set stars = $2, note = $3 where operation_id = $1::bigint and stars is null returning rated_leg_id`, [s.op, c.estrellas, nota || null])).rowCount;

@@ -642,12 +642,12 @@ export async function apartadoCliente(userId: string, numero: string, a: QueClie
   return no("Eso no se puede.", "That cannot be done.");
 }
 
-export type QueNegocioApt = { que: "tengo" | "no" | "entregado" | "pagoTienda" | "cancelarPlan" } | { que: "recogio"; codigo?: string | null; identificacion?: boolean } | { que: "falta"; linea: string } | { que: "talla"; linea: string; variante: string } | { que: "enviado"; track?: string | null }
+export type QueNegocioApt = { que: "tengo" | "no" | "entregado" | "cancelarPlan" } | { que: "pagoTienda"; cuota: number } | { que: "recogio"; codigo?: string | null; identificacion?: boolean } | { que: "falta"; linea: string } | { que: "talla"; linea: string; variante: string } | { que: "enviado"; track?: string | null }
   // P-2 · Solo de un encargo: «Listo» desde que empieza su preparación, y cancelarlo con todo de vuelta (motivo: MOTIVOS_CX_NEG de pedido-cancelar-comun).
   | { que: "listo" } | { que: "cancelarEncargo"; motivo: string; texto?: string };
 /* P-1 · Lo que contesta «Lo recogió» de un pagado en línea. cobro: «cobrado» o «pendiente» (la pasarela no contestó; el barrido lo termina). Si la tarjeta dijo que
    no, la respuesta es un «no» con caja: lo que se cobra en la caja antes de entregarlo. */
-export type ResNegocioApt = { ok: true; cobro?: "cobrado" | "pendiente"; monto?: number; devolucion?: import("./devolucion-cancelar").DevCancelar } | { ok: false; msg: Bi; caja?: { monto: number }; agotado?: true };
+export type ResNegocioApt = { ok: true; cobro?: "cobrado" | "pendiente"; monto?: number; devolucion?: import("./devolucion-cancelar").DevCancelar; ya?: true } | { ok: false; msg: Bi; caja?: { monto: number }; agotado?: true };
 /* 9n · alGuardar: la auditoría de la acción del panel, escrita en la misma transacción que el cambio de cada paso. */
 export async function apartadoNegocio(negocio: string, numero: string, a: QueNegocioApt, actorId: string, alGuardar?: AlGuardar): Promise<ResNegocioApt> {
   const x = NUM.test(String(numero)) ? await leerApartado({ negocio }, "o.number = $1 and o.business_id = $2", [numero, negocio]) : null;
@@ -690,7 +690,7 @@ export async function apartadoNegocio(negocio: string, numero: string, a: QueNeg
     return { ok: true };
   }
   if ((a?.que === "falta" || a?.que === "talla") && x.plan) return no("Un plan no se cambia: si no lo tienes, usa «No lo tengo» (se libera el abono).", "A layaway cannot change: if you do not have it, use “Not in stock” (the down payment is released).");
-  if (a?.que === "pagoTienda") { const r = await (await import("./layaway")).pagoEnTienda(negocio, numero, actorId, alGuardar); return r.ok ? { ok: true } : r; }
+  if (a?.que === "pagoTienda") { const r = await (await import("./layaway")).pagoEnTienda(negocio, numero, a.cuota, actorId, alGuardar); return r; }
   if (a?.que === "cancelarPlan") { const r = await (await import("./layaway")).cancelarPlan({ numero, negocio }, "business", actorId, alGuardar); return r.ok ? { ok: true } : r; }
   if (a?.que === "falta") {
     const ln = x.lineas.find((l) => l.id === String(a.linea) && l.st === "ok");

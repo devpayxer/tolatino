@@ -103,6 +103,7 @@ export async function empezarPlan(userId: string, f: PlanIn, entorno: string): P
   if (!dia) return no("Elige la primera visita de las que se ofrecen.", "Pick one of the offered first visits.");
   let numero = "", aviso: { negocio: string; plan: Bi; dia: string; cliente: string | null } | null = null;
   const r = await tx(async (c): Promise<Res<{ numero: string; bajo?: number }> & { vigente?: Montos }> => {
+    await c.query(`select pg_advisory_xact_lock(hashtextextended('intento:' || $1::text || ':' || lower($2::text), 0))`, [userId, f.clave]); // Seguridad · S-65
     const ya = (await c.query<{ number: string }>(`select o.number from operations o where o.user_id = $1 and o.client_key = $2::uuid`, [userId, f.clave])).rows[0];
     if (ya) return { ok: true, numero: ya.number };
     await c.query(`select pg_advisory_xact_lock(hashtext('cita:' || $1))`, [f.negocio]);

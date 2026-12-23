@@ -100,6 +100,8 @@ export async function aceptarPrecio(userId: string, numero: string, version: num
     opId = o.id;
     const t = (await c.query<{ id: string; v: number; cents: number; vivo: boolean; st: string }>(
       `select id::text, version as v, total_cents as cents, valid_until > now() as vivo, status as st from written_totals where operation_id = $1::bigint order by version desc limit 1 for update`, [o.id])).rows[0];
+    // Seguridad · S-65
+    if (t?.st === "accepted" && t.v === Math.round(Number(version)) && ["confirmed", "done"].includes(o.status)) { await c.query("rollback"); return ok1; }
     if (o.status !== "pending" || o.detail !== "precio" || !t || t.st !== "sent") { await c.query("rollback"); return no("Este precio ya cambió. Actualiza la pantalla.", "This price already changed. Refresh the screen."); }
     if (!t.vivo) { await c.query("rollback"); return no("Este precio ya venció. Pide otro.", "This price expired. Ask for another."); }
     if (t.v !== Math.round(Number(version))) { await c.query("rollback"); return no("El negocio mandó un precio nuevo. Míralo antes de aceptar.", "The business sent a new price. Check it before accepting."); }
@@ -139,15 +141,18 @@ export async function aceptarPrecio(userId: string, numero: string, version: num
 }
 export async function rechazarPrecio(userId: string, numero: string): Promise<ResE> {
   if (!NUM_V.test(numero)) return no("Esa mudanza no existe.", "That move does not exist.");
+  let ya = false; // Seguridad · S-65
   const r = await tx(async (c): Promise<ResE> => {
     const o = await op(c, "o.user_id = $1 and o.number = $2", [userId, numero], true);
+    ya = o?.status === "cancelled" && !!(await c.query(`select 1 from operations where id = $1::bigint and cancelled_by = 'user' and cancel_reason = 'precio_no'`, [o.id])).rowCount;
+    if (ya) return ok1;
     if (!o || o.k !== "cotiza" || o.status !== "pending" || o.detail !== "precio") return no("Este precio ya cambió. Actualiza la pantalla.", "This price already changed. Refresh the screen.");
     await c.query(`update written_totals set status = 'declined' where operation_id = $1::bigint and status = 'sent'`, [o.id]);
     await c.query(`update operations set status = 'cancelled', cancelled_by = 'user', cancelled_at = now(), cancel_reason = 'precio_no', updated_at = now() where id = $1::bigint`, [o.id]);
     await ev(c, o.id, "quote_no", "user", userId);
     return ok1;
   });
-  if (r.ok) await avisar(numero, "negocio", "biz_precio_no").catch(() => undefined);
+  if (r.ok && !ya) await avisar(numero, "negocio", "biz_precio_no").catch(() => undefined);
   return r;
 }
 

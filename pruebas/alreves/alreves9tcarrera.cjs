@@ -32,7 +32,7 @@ const casos = [
   [U, E, "    const audX = sql(`select count(*) from audit_entries where action = 'evento.cancelar' and target_id = '${E.id}'`);\n    ok(audX === '1', ", "    const audX = '1'; ok(await espera(() => sql(`select count(*) from audit_entries where action = 'evento.cancelar' and target_id = '${E.id}'`) === '1'), "],
   [U, E, "ok(audX === '1', `en la auditoría: un renglón «evento.cancelar» escrito con la cancelación (hay ${audX})`);", "ok(audX !== '0', 'en la auditoría');"],
   // 20 nov · La misma clase en el dinero y los planes del Super Admin (auditoría por clase). Cada acción vuelve a auditar aparte, después (como estaba).
-  [U, TX, 'idem: `adm-${clave}` },\n    (c, x) => auditar(c, { actor: s.id, action: "transacciones.devolver"', 'idem: `adm-${clave}` });\n  await tx((c) => auditar(c, { actor: s.id, action: "transacciones.devolver"'],
+  [U, TX, 'idem: `adm-${clave}`, visto: { devuelto: visto } },\n    (c, x) => auditar(c, { actor: s.id, action: "transacciones.devolver"', 'idem: `adm-${clave}`, visto: { devuelto: visto } });\n  await tx((c) => auditar(c, { actor: s.id, action: "transacciones.devolver"'],
   [U, CO, '{ por: "equipo", staffId: s.id },\n    (c, g) => auditar(', '{ por: "equipo", staffId: s.id });\n  await tx((c) => auditar('],
   [U, PL, 'const r = await hacer(s, (c) => auditar(c, { actor: s.id, action: verbo, targetKind: "business", targetId: String(negocio), city, after, reason: m }));\n  if (!r.ok) return { ok: false, mensaje: r.msg.es };\n',
     'const r = await hacer(s, async () => undefined);\n  if (!r.ok) return { ok: false, mensaje: r.msg.es };\n  await tx((c) => auditar(c, { actor: s.id, action: verbo, targetKind: "business", targetId: String(negocio), city, after, reason: m }));\n'],

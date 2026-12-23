@@ -173,6 +173,7 @@ export async function crearEnvio(quien: { userId: string; negocio?: string | nul
   if (a.tipo === "send" && !UUIDRE.test(String(a.fotoId ?? ""))) return no("Toma la foto de lo que mandas.", "Take the photo of what you're sending.");
   const r = await atrapa(() => tx(async (c) => {
     // La misma clave: el mismo envío (doble toque o red).
+    await c.query(`select pg_advisory_xact_lock(hashtextextended('intento:' || $1::text || ':' || lower($2::text), 0))`, [quien.userId, a.clave]); // Seguridad · S-65
     const ya = (await c.query<{ id: string; number: string }>(`select id::text, number from operations where user_id = $1 and client_key = $2::uuid and kind in ('shipment', 'mandao')`, [quien.userId, a.clave])).rows[0];
     if (ya) return { ok: true as const, ya: true as const, numero: ya.number, id: ya.id, tramos: (await c.query<{ id: string }>(`select id::text from delivery_legs where operation_id = $1::bigint order by seq`, [ya.id])).rows.map((x) => x.id) };
     let ciudad: string;

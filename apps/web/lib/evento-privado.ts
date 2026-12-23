@@ -149,6 +149,7 @@ export async function pedirEvp(userId: string, negocio: string, f: EvpIn, entorn
   if (!PRESUPUESTOS(true).some((z) => z[0] === f.bud)) return no("Elige el presupuesto por persona.", "Pick the budget per person.");
   const cfg = await valores("evp_anticipacion_dias", "evp_dias_adelante", "evp_pendientes_max", "evp_responder_h");
   return tx(async (c): Promise<Res<{ numero: string }>> => {
+    await c.query(`select pg_advisory_xact_lock(hashtextextended('intento:' || $1::text || ':' || lower($2::text), 0))`, [userId, f.clave]); // Seguridad · S-65
     const ya = (await c.query<{ number: string }>(`select number from operations where user_id = $1 and client_key = $2`, [userId, f.clave])).rows[0];
     if (ya) return { ok: true, numero: ya.number };
     await c.query(`select pg_advisory_xact_lock(hashtext('evp:' || $1::text))`, [userId]);
