@@ -1,7 +1,7 @@
 # Calendario y depósito (Fiestas) · Calendar and deposit (Parties)
 
 _Pantallas: Panel › Lo que vendes › Servicios (cómo cobras) y › Calendario y depósito; Super Admin › Negocios › 360 › Lo que vende (solo lectura);
-Buscar › Fiestas (filtros «Libre este sábado / domingo / el sábado siguiente»). Versión: 7 nov 2026. Audiencia: negocio. Tema: panel._
+Buscar › Fiestas (filtros «Libre este sábado / domingo / el sábado siguiente»). Versión: 23 dic 2026. Audiencia: negocio. Tema: panel._
 
 ## Qué hace
 Para salones, decoradores, DJ, mariachis, fotógrafos, renta de mesas y sillas, pasteles y todo lo de fiestas.
@@ -11,7 +11,8 @@ Para salones, decoradores, DJ, mariachis, fotógrafos, renta de mesas y sillas, 
   salón) y *Cotizado* («Desde $X», el total va por escrito).
 - **Calendario y depósito:**
   - **Depósito para apartar la fecha** (en pasos de $50): se retiene cuando te piden la fecha y se cobra cuando confirmas; si no
-    confirmas, se libera completo.
+    confirmas, se libera completo. El que pones al publicar tu negocio ya queda guardado aquí.
+  - **Si el cliente cancela:** eliges Flexible, Normal o Firme ([Tu política de cancelación](tu-politica-de-cancelacion-fiestas.md)).
   - **Invitados como máximo** (o «No aplica»): si piden más, la app dice que no caben.
   - **Eventos el mismo día:** cuántas fiestas atiendes en un día; al llenarse, la fecha sale ocupada.
   - **Hasta dónde vas** (millas) y **hasta cuántos días** se aparta en la app (90, 180 o 365).
@@ -46,7 +47,8 @@ For venues, decorators, DJs, mariachis, photographers, table and chair rentals, 
   page tells the customer how many they need), *Fixed*, *Free venue visit* (to see the venue) and *Quoted* ("From $X", the total in writing).
 - **Calendar and deposit:**
   - **Deposit to hold the date** (in steps of $50): it is held when they ask for the date and charged when you confirm; if you do not confirm, it
-    is released in full.
+    is released in full. The one you set when you published your business is already saved here.
+  - **If the customer cancels:** you pick Flexible, Standard or Firm ([Your cancellation policy](tu-politica-de-cancelacion-fiestas.md)).
   - **Maximum guests** (or "N/A"): if they ask for more, the app says they do not fit.
   - **Events the same day:** how many parties you handle in a day; when it fills, the date shows as booked.
   - **How far you travel** (miles) and **how many days ahead** a date can be held in the app (90, 180 or 365).

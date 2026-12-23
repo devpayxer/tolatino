@@ -10,7 +10,9 @@ import { useRouter } from "next/navigation";
 import { useState, type ComponentType, type ReactNode } from "react";
 import { diaFiesta, EVT, LINEA_FIESTA } from "@/lib/fiestas-comun";
 import type { FiestaVista } from "@/lib/fiestas-reservas";
-import { fiestaAccion } from "./acciones";
+import { ElDia } from "./ElDia";
+import type { QueDia } from "@/lib/fiestas-dia";
+import { fiestaAccion, fiestaDiaAccion } from "./acciones";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { cobradoVisto, notaAlSoltar, pideAlCancelar, pideSoltarSi, quedaVisto } from "@/lib/devolucion-cancelar";
 
@@ -33,6 +35,13 @@ export function FiestaEstado({ x, es, franja = null }: { franja?: ReactNode; x: 
     // 26 nov (LAUNCH (2)) · Y la que Stripe ya había cobrado: la acción devuelve soltada y la nota es la del aviso (devolucion-cancelar › notaAlSoltar).
     if (r.ok) { setFlash("soltada" in r && r.soltada ? notaAlSoltar(r.soltada, "cliente", E2) : ok); setTimeout(() => setFlash(null), 3200); refrescar(router); } else setError(es ? r.msg.es : r.msg.en);
   };
+  const hacerDia = async (que: QueDia, ok: string) => {
+    if (ocupado) return; setOcupado(true); setError(null);
+    const r = await fiestaDiaAccion(x.numero, que).catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
+    setOcupado(false);
+    if (r.ok) { setFlash(ok); setTimeout(() => setFlash(null), 3200); } else setError(es ? r.msg.es : r.msg.en);
+    refrescar(router);
+  };
   const B = x.negocio.nombre, dia = cap(diaFiesta(x.ymd, es)), cuando = `${dia} · ${horaL(x.m)}`, dep = x.dep, vis = x.visita;
   const liberado = x.pago.st === "released", devuelto = x.pago.devuelto;
   // 9v · Lo que no está hecho se dice como está (cobros › devolucionesDe): en camino o que no salió; nunca «te devolvemos todo» sin mirar.
@@ -50,8 +59,8 @@ export function FiestaEstado({ x, es, franja = null }: { franja?: ReactNode; x: 
     change_proposed: ["warning", "bg-pro/20", "var(--tl-pro-ink)", E2("TE PROPONEN UN CAMBIO", "A CHANGE IS PROPOSED"), x.alt ? `${dia} · ${horaL(x.alt.m)}` : dia, `${E2("La fecha está libre, pero a otra hora.", "The date is free, but at another time.")}${nm(pideSoltarSi("sirve", x.pago, dinero))}`],
     declined: ["warning", "bg-danger/10", "var(--tl-danger)", E2("NO PUDIERON", "THEY COULD NOT"), x.detalle === "lleno" ? E2("El día se llenó con otra fiesta", "The day filled with another party") : E2("Esa fecha ya no está libre", "That date is no longer free"), `${devT} ${E2("Mira abajo sus fechas libres.", "See their free dates below.")}`.trim()],
     expired: ["clock", "bg-ink/[.06]", "rgba(11,14,18,.6)", E2("SIN RESPUESTA", "NO REPLY"), E2("No contestaron en 24 h", "No reply within 24 h"), `${devT} ${E2("Mira abajo sus fechas libres.", "See their free dates below.")}`.trim()],
-    cancelled: ["close", "bg-ink/[.06]", "rgba(11,14,18,.6)", E2("CANCELADA", "CANCELLED"), x.motivoNeg ? E2(`${B} canceló la fecha`, `${B} cancelled the date`) : E2("Cancelaste la fecha", "You cancelled the date"),
-      x.motivoNeg ? `«${x.motivoNeg}». ${devT || (cobrado ? E2("La devolución todavía no sale: escríbenos en Soporte y lo resolvemos.", "The refund has not gone out yet: write to us in Support and we will sort it out.") : E2("No se cobró nada.", "Nothing was charged."))}` : x.perdio ? (queda > 0 && queda !== dep ? E2(`Lo que quedaba del depósito (${dinero(queda)}) se quedó con ${B}.`, `${B} kept what was left of the deposit (${dinero(queda)}).`) : E2(`El depósito de ${dinero(dep)} se quedó con ${B}.`, `The ${dinero(dep)} deposit was kept by ${B}.`)) : devT || E2("No se cobró nada.", "Nothing was charged.")],
+    cancelled: ["close", "bg-ink/[.06]", "rgba(11,14,18,.6)", E2("CANCELADA", "CANCELLED"), x.motivoNeg ? E2(`${B} canceló la fecha`, `${B} cancelled the date`) : x.motivoCx === "no_llego" ? E2(`${B} no llegó`, `${B} did not come`) : x.motivoCx === "no_estaba" ? E2("Se cerró porque no contestaste si estabas", "It closed because you did not say whether you were there") : E2("Cancelaste la fecha", "You cancelled the date"),
+      x.motivoNeg ? `«${x.motivoNeg}». ${devT || (cobrado ? E2("La devolución todavía no sale: escríbenos en Soporte y lo resolvemos.", "The refund has not gone out yet: write to us in Support and we will sort it out.") : E2("No se cobró nada.", "Nothing was charged."))}` : x.perdio ? (queda > 0 && queda !== dep ? E2(`Lo que quedaba del depósito (${dinero(queda)}) se quedó con ${B}.`, `${B} kept what was left of the deposit (${dinero(queda)}).`) : E2(`El depósito de ${dinero(dep)} se quedó con ${B}.`, `The ${dinero(dep)} deposit was kept by ${B}.`)) : devT || (cobrado && queda > 0 ? E2("La devolución todavía no sale: seguimos en eso y te avisamos.", "The refund has not gone out yet: we are on it and will let you know.") : E2("No se cobró nada.", "Nothing was charged."))],
     done: ["check", "bg-signal/[.18]", "var(--tl-open-text)", vis ? E2("VISITA HECHA", "TOUR DONE") : E2("FIESTA TERMINADA", "PARTY DONE"), cuando, vis ? E2("Si te gustó, pide la fecha.", "If you liked it, request the date.") : x.k !== "cotiza" && !(x.acuerdo?.fee ?? x.tot) ? E2("Fue gratis: no pagaste nada.", "It was free: you paid nothing.") : [cobrado && queda > 0 ? E2(`Pagaste ${dinero(queda)} de depósito en la app.`, `You paid a ${dinero(queda)} deposit in the app.`) : "", E2(`El resto lo arreglas con ${B}, como dice el acuerdo.`, `You settle the rest with ${B}, per the agreement.`)].filter(Boolean).join(" ")],
   };
   const h = H[x.status] ?? H.pending!;
@@ -91,6 +100,8 @@ export function FiestaEstado({ x, es, franja = null }: { franja?: ReactNode; x: 
           <h1 className="m-0 mt-2 font-display text-[22px] font-extrabold leading-[1.15] tracking-[-0.04em]">{h[4]}</h1>
           <p className="m-0 mt-[9px] text-pretty text-[13px] leading-[1.55] text-ink/[.62]">{h[5]}</p>
         </div>
+        {x.hoy && <ElDia x={x} h={x.hoy} es={es} ocupado={ocupado} hacer={hacerDia} />}
+        {x.motivoCx === "no_llego" && <Button icon="search" onClick={() => router.push("/c/fiestas")}>{E2("Ver quién más hace fiestas", "See who else does parties")}</Button>}
         {x.status === "change_proposed" && x.alt && (
           <div data-screen-label="Fiesta · otra hora" className="flex flex-col gap-2.5 rounded-[18px] border border-ink/[.07] bg-white p-4">
             <div className="text-[13.5px] font-bold">{E2(`Pediste las ${horaL(x.m)}. Te proponen las ${horaL(x.alt.m)}.`, `You asked for ${horaL(x.m)}. They propose ${horaL(x.alt.m)}.`)}</div>

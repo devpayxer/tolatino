@@ -8,6 +8,7 @@ import { marcarDia, recalcularFiltrosFiesta } from "@/lib/fiestas";
 import { cancelarFechaNegocio, responderFecha, terminarFiesta, type PasoFiesta } from "@/lib/fiestas-reservas";
 import { accesoPanel } from "@/lib/panel";
 import type { DevCuenta, SoltadaVista } from "@/lib/devolucion-cancelar";
+import { clienteNoEstaba, contestarTarde, llamarCliente, yaLlegue } from "@/lib/fiestas-dia";
 import { esPolitica, type Politica } from "@/lib/fiestas-politica";
 import type { Res } from "./acciones";
 
@@ -77,5 +78,25 @@ export async function fiestaCancelarNeg(id: string, numero: string, motivo: stri
 }
 export async function fiestaTerminar(id: string, numero: string): Promise<Res> {
   const a = await entrar(id); if (!a) return SIN_ACCESO;
-  return r2(await terminarFiesta(a.negocio.id, String(numero ?? ""), a.yo.id));
+  return r2(await terminarFiesta({ negocio: a.negocio.id }, String(numero ?? ""), a.yo.id));
+}
+/* El día de la fiesta (lib/fiestas-dia.ts). El punto del teléfono solo se compara con el lugar: no se guarda. */
+export async function fiestaLlegue(id: string, numero: string, punto: { lat: number; lng: number } | null): Promise<Res & { donde?: string }> {
+  const a = await entrar(id); if (!a) return SIN_ACCESO;
+  const r = await yaLlegue(a.negocio.id, String(numero ?? ""), a.yo.id, punto);
+  return r.ok ? { ok: true, donde: r.donde } : { ok: false, mensaje: r.msg };
+}
+export async function fiestaContestar(id: string, numero: string, resp: "voy" | "no_voy"): Promise<Res> {
+  const a = await entrar(id); if (!a) return SIN_ACCESO;
+  if (resp !== "voy" && resp !== "no_voy") return no("Ese paso no existe.", "That step does not exist.");
+  return r2(await contestarTarde(a.negocio.id, String(numero ?? ""), a.yo.id, resp));
+}
+export async function fiestaLlamar(id: string, numero: string): Promise<Res & { tel?: string }> {
+  const a = await entrar(id); if (!a) return SIN_ACCESO;
+  const r = await llamarCliente(a.negocio.id, String(numero ?? ""), a.yo.id);
+  return r.ok ? { ok: true, tel: r.tel } : { ok: false, mensaje: r.msg };
+}
+export async function fiestaNoEstaba(id: string, numero: string): Promise<Res> {
+  const a = await entrar(id); if (!a) return SIN_ACCESO;
+  return r2(await clienteNoEstaba(a.negocio.id, String(numero ?? ""), a.yo.id));
 }
