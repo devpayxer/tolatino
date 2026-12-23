@@ -27,13 +27,13 @@ Comparado con: **Clio** ([recordar y volver a mandar](https://help.clio.com/hc/e
 | Regla | Cómo |
 |---|---|
 | 1 | El cliente cierra en `consulted` y `quote` → `done/nohire`; contratado → `done/sinterminar`, con motivo de lista y la opción «quiero copia de mi expediente». Nunca dice cuánto debe |
-| 2 | La oficina: «No puedo seguir», contratado → `done/sinterminar`, con motivo de lista. Dice si hay una fecha en los próximos 7 días; si la hay, la escribe y confirma que ya habló con el cliente. El cliente ve arriba esa fecha y el teléfono; el motivo no se le enseña si es «no puedo tomarlo» |
+| 2 | La oficina: «No puedo seguir», contratado → `done/sinterminar`, con motivo de lista. Dice si hay una fecha en los próximos 7 días (queda solo en lo privado); si la hay, la escribe y confirma que ya habló con el cliente. El cliente ve arriba esa fecha y el teléfono; el motivo no se le enseña si es «no puedo tomarlo» |
 | 3 | «Pasó la consulta» se rechaza antes de su hora. «Terminó» sale solo desde `hired` |
 | 4 | Sin total: a los 7 días se recuerda a la oficina, a los 30 se cierra `done/sintotal` con aviso a los dos. La oficina puede cerrarlo antes («Cerrar sin total»). Los días cuentan desde «Pasó la consulta» |
 | 5 | El total avisa 3 días antes y al vencer. Vencido: `done/nohire` con el total `expired`; durante 30 días la oficina manda otro y la misma consulta se reabre. Si el cliente dijo que no o cerró él, no |
 | 6 | Sin marcar a las 48 h: 7 días para «Sí pasó», que reabre en `consulted` con aviso. No si el cliente canceló, dijo que ya no, tiene «No me atendieron» abierta o reservó otra |
 | 7 | «No llegó», 30 min después de la hora: `done/noshow`, no cuesta, no gasta el tope del mes y no da reseña. El cliente dice «sí estuve» en 7 días: vuelve a `consulted`, y queda escrito que no coincidieron |
-| 8 | Pasada la hora se quitan «Voy tarde», «Cancelar» y «Proponer otra hora»; la pantalla dice qué sigue |
+| 8 | Pasada la hora se quitan «Cancelar» y «Proponer otra hora», y a los 15 min «Voy tarde» (quien viene tarde todavía avisa); la pantalla dice qué sigue |
 | 9 | Contratado, en los números, es **tener un total aceptado**, no el estado final |
 
 ## P4 · Mensajes y Ayuda
@@ -48,7 +48,7 @@ condiciones: solo `quote` se cierra al vencer; un caso `hired` no se cierra nunc
 1. **Cuál vale:** el último aceptado; si no hay, el último mandado que no se reemplazó. **Cambio** es el mandado después de aceptar uno. Una sola función (`totalDe`) y una sola expresión SQL.
 2. Mandar un cambio no toca el estado del caso; el «no» solo marca esa versión; lo que se paga a la oficina cambia al aceptar.
 3. Toda salida retira el total mandado en la misma transacción y deja escrito quién cerró (cliente, oficina, venció, sistema). Solo lo que venció se renueva, y solo 30 días.
-4. «Sí estuve» deja escrito que no coinciden; si después la oficina cierra sin total, no hay reseña verificada.
+4. «Sí estuve» deja escrito que no coinciden; si la oficina nunca mandó un total, no hay reseña verificada, cierre quien cierre.
 5. Al contratar se corrigen los datos de una reseña ya escrita. «Contratado», en los números y en las reseñas, es tener un total aceptado.
 6. Ayuda: antes de empezar, solo «No me atendieron»; sin contrato, cobro, ley, no contestan, trato y otro; contratado, todos. Una resuelta se amplía una vez si el caso sigue contratado.
 7. «No llegó» espera lo mayor entre la tolerancia (más lo que avisó de tarde) y 30 min.

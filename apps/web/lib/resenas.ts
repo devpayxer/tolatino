@@ -123,7 +123,7 @@ export async function opParaResena(c: PoolClient | ReturnType<typeof db>, negoci
       where o.business_id = $1 and o.user_id = $2 and o.kind in ('order', 'table', 'appointment', 'hold', 'market_order', 'party', 'trip', 'night', 'enrollment', 'visit')
         and (o.status = 'done' or (o.kind = 'enrollment' and o.status = 'confirmed' and o.status_detail = 'started' and o.details->>'k' in ('mes', 'semana') and o.confirmed_at < now() - interval '28 days'))
         and coalesce(o.status_detail, '') <> 'noshow'
-        and not (o.status_detail is not distinct from 'sintotal' and o.details->>'disputa' = 'true') -- la oficina dijo que no llegó y el cliente que sí: sin acuerdo, no hay reseña verificada
+        and not (o.details->>'disputa' is not distinct from 'true' and not exists (select 1 from written_totals t where t.operation_id = o.id)) -- la oficina dijo que no llegó y el cliente que sí: sin acuerdo, no hay reseña verificada
         and (o.kind <> 'night' or o.status_detail = 'entro')
         -- 4ef: una membresía o la semana de la guardería se reseña a las 4 semanas de estar activa (§6 #13).
         and coalesce(o.done_at, now()) > now() - interval '${VERIFICADA_DIAS} days' and ($3::text is null or o.number = $3)

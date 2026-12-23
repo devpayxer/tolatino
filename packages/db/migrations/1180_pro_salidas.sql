@@ -7,7 +7,8 @@
 -- El motor: apps/web/lib/total-escrito.ts.
 --
 -- compatible: columnas nuevas con valor de fábrica y filas nuevas; la app anterior no las lee, y los totales de envíos, viajes y fiestas siguen igual (kept 0).
--- Vuelta atrás: ninguna hace falta; las columnas y las filas pueden quedarse.
+-- Vuelta atrás: las columnas y las filas pueden quedarse. Un cambio de precio sin contestar en un caso contratado sí importa: la app anterior, al vencerlo, cerraba el caso. Antes de volver
+-- atrás: update written_totals t set status = 'superseded' from operations o where o.id = t.operation_id and t.status = 'sent' and o.status_detail = 'hired' and o.details->>'rubro' = 'pro';
 begin;
 set local lock_timeout = '5s';
 set local statement_timeout = '1min';

@@ -21,7 +21,7 @@ export function proSalidas({ existsSync, falla, sinComent }) {
   if (!MT.includes("= totalPro(o.det, fee, gov)") || !lee(PA).includes("totalPro(p.det, fee, gov)")) mal(F, "el total sale de una sola cuenta (totalPro), en el servidor y en la vista previa del panel");
   if (!/s\.k === "pct" && s\.unit === "caso" && !!kind && ABOGADO\.includes\(kind\)/.test(lee(P))) mal(P, "«solo si ganas» lo dice solo un abogado que cobra parte de lo que ganes");
 
-  if (!/MOT_CAMBIO\)\) return no\(/.test(MT) || !MT.includes("t.extras.filter((_, k) => t.ok.includes(k))") || !MT.includes("JSON.stringify([...kept, ...extras])")) mal(F, "un cambio de precio pide motivo y lleva escrito lo que el cliente ya aceptó");
+  if (!MT.includes('if (!Object.hasOwn(MOT_CAMBIO, String(f?.motivo ?? ""))) return no(') || !MT.includes("t.extras.filter((_, k) => t.ok.includes(k))") || !MT.includes("JSON.stringify([...kept, ...extras])")) mal(F, "un cambio de precio pide motivo y lleva escrito lo que el cliente ya aceptó");
   if (!MT.includes("else if (!cambia) await c.query(`update operations set status_detail = 'quote'")) mal(F, "mandar un cambio no toca un caso contratado");
   if (!orden(DT, 'await retirarMandado(c, o.id, "declined"); if (cambio) {', "return { ok: true }; }", 'await cerrar(c, o.id, "nohire"')) mal(F, "decir que no a un cambio deja el caso con el total de antes");
   if (!orden(BP, 'if (o.detail === "hired") {', "return async () =>", 'if (o.detail !== "quote") return null;', 'await cerrar(c, o.id, "nohire"')) mal(F, "un cambio que vence no cierra un caso contratado");
@@ -39,10 +39,13 @@ export function proSalidas({ existsSync, falla, sinComent }) {
   if (!orden(PS, "if (!o.si_paso) return", "if (!o.partes) return NO_PARTE;", "await reabrir(") || !orden(CC, "if (!o.si_estuve) return", "if (!o.partes) return NO_PARTE;", "await reabrir(") || !MT.includes("if (o.renueva && !o.partes) return NO_PARTE;")) mal(F, "reabrir exige su plazo y que la oficina y el cliente sigan activos");
 
   if (!/insert into op_private \(operation_id, close_code, near_enc\)/.test(lee(V)) || !/x\.fecha \? cifrar\(x\.fecha\) : null|fecha \? cifrar\(/.test(lee(V))) mal(V, "el motivo y la fecha de un cierre van a op_private, la fecha cifrada");
-  if (/jsonb_build_object\('cierre'[^)]*(?:close|motivo|fecha)/.test(T) || !/export type Cierre = \{ por: [^;]+; cerca\?: boolean; copia\?: boolean \};/.test(T)) mal(F, "la cita no guarda el motivo ni la fecha del cierre");
+  if (/jsonb_build_object\('cierre'[^)]*(?:close|motivo|fecha)/.test(T) || !/export type Cierre = \{ por: [^;]+; copia\?: boolean \};/.test(T)) mal(F, "la cita no guarda el motivo ni la fecha del cierre");
+  if (!lee(`${L}resenas.ts`).includes("and not (o.details->>'disputa' is not distinct from 'true' and not exists (select 1 from written_totals t where t.operation_id = o.id))")) mal(`${L}resenas.ts`, "un «No llegó» que el cliente niega no da reseña verificada si la oficina no mandó un total");
   if (!VP.includes('"usuario" in quien && p.m === "notomar" ? null : p.m')) mal(F, "«No puedo tomarlo» no se le enseña al cliente");
   if (!lee(FL).includes("set note_enc = null, near_enc = null, close_code = null")) mal(FL, "el motivo y la fecha del cierre se borran con la nota");
+  if (!lee(FL).includes("and (p.reason is null or p.reason not in ('nino', 'fe', 'casa'))")) mal(FL, "lo privado se borra en su plazo aunque el cliente no haya marcado su situación");
+  if (!PS.includes("!Object.hasOwn(MOT_OFICINA, String(x.m))") || !CC.includes("!Object.hasOwn(MOT_CLIENTE, m)")) mal(F, "los motivos son solo los de la lista");
 
   const ES = lee(M), HC = de(ES, "hiloDeConsulta");
-  if (!/ESCRIBE_SQL = `o\.kind = 'appointment' and o\.details->>'rubro' = 'pro' and persona_recibe\(o\.user_id\) and/.test(ES) || !HC.includes("select o.user_id, o.business_id") || !HC.includes("where o.business_id = $1 and o.number = $2 and ${ESCRIBE_SQL}") || !HC.includes("where chat_threads.blocked_at is null")) mal(M, "la oficina escribe primero solo sobre una consulta suya viva, y la persona sale de la consulta");
+  if (!/ESCRIBE_SQL = `o\.kind = 'appointment' and o\.details->>'rubro' = 'pro' and persona_recibe\(o\.user_id\) and negocio_recibe\(o\.business_id\) and/.test(ES) || !HC.includes("select o.user_id, o.business_id") || !HC.includes("where o.business_id = $1 and o.number = $2 and ${ESCRIBE_SQL}") || !HC.includes("where chat_threads.blocked_at is null")) mal(M, "la oficina escribe primero solo sobre una consulta suya viva, y la persona sale de la consulta");
 }

@@ -2,14 +2,14 @@
 // final todo queda limpio. Solo textos (sin base). Lo que pasa de verdad en el servidor: pruebas/e2e/pro-salidas.cjs.
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
-const R = ENT.RAIZ, G = 'proSalidas', P = 'apps/web/lib/pro-comun.ts', T = 'apps/web/lib/total-escrito.ts', PA = 'apps/web/app/panel/Citas.tsx', V = 'apps/web/lib/citas-pro.ts', M = 'apps/web/lib/mensajes.ts', FL = 'apps/web/lib/citas-flujo.ts';
+const R = ENT.RAIZ, G = 'proSalidas', L = 'apps/web/lib/', P = 'apps/web/lib/pro-comun.ts', T = 'apps/web/lib/total-escrito.ts', PA = 'apps/web/app/panel/Citas.tsx', V = 'apps/web/lib/citas-pro.ts', M = 'apps/web/lib/mensajes.ts', FL = 'apps/web/lib/citas-flujo.ts';
 // [archivo, texto (una vez), defecto, mensaje que tiene que salir]
 const casos = [
   [P, 'return { credit, total: fee - credit + gov };', 'return { credit, total: fee + gov };', 'el total por escrito es honorario'],
   [T, '= totalPro(o.det, fee, gov);', '= { credit: 0, total: fee + gov };', 'el total sale de una sola cuenta'],
   [PA, 'T = totalPro(p.det, fee, gov)', 'T = { credit: 0, total: fee + gov }', 'el total sale de una sola cuenta'],
   [P, 's.unit === "caso" && !!kind && ABOGADO.includes(kind)', 's.unit === "caso"', 'solo un abogado'],
-  [T, '      if (!(String(f?.motivo ?? "") in MOT_CAMBIO)) return no("Di por qué cambia el precio.", "Say why the price changes.");\n', '', 'pide motivo y lleva escrito'],
+  [T, '      if (!Object.hasOwn(MOT_CAMBIO, String(f?.motivo ?? ""))) return no("Di por qué cambia el precio.", "Say why the price changes.");\n', '', 'pide motivo y lleva escrito'],
   [T, 'JSON.stringify([...kept, ...extras])', 'JSON.stringify(extras)', 'pide motivo y lleva escrito'],
   [T, 'else if (!cambia) await c.query(', 'else await c.query(', 'mandar un cambio no toca'],
   [T, '      if (cambio) {\n        await ev(c, o.id, "change_declined"', '      if (false) {\n        await ev(c, o.id, "change_declined"', 'decir que no a un cambio'],
@@ -30,11 +30,14 @@ const casos = [
   [T, 'if (o.renueva && !o.partes) return NO_PARTE;', '', 'reabrir exige su plazo'],
   [T, '      if (!o.si_estuve) return no("Pasó el tiempo para decirlo.", "The time to say so has passed.");\n', '', 'reabrir exige su plazo'],
   [V, 'x.fecha ? cifrar(x.fecha) : null', 'x.fecha ?? null', 'la fecha cifrada'],
-  [T, 'cerca?: boolean; copia?: boolean };', 'cerca?: boolean; copia?: boolean; motivo?: string };', 'la cita no guarda el motivo'],
+  [T, '; copia?: boolean };', '; copia?: boolean; motivo?: string };', 'la cita no guarda el motivo'],
   [T, '"usuario" in quien && p.m === "notomar" ? null : p.m', 'p.m', 'no se le enseña al cliente'],
   [FL, 'near_enc = null, close_code = null', 'near_enc = null', 'se borran con la nota'],
   [M, 'o.details->>\'rubro\' = \'pro\' and persona_recibe(o.user_id) and', 'persona_recibe(o.user_id) and', 'la oficina escribe primero'],
   [M, 'where chat_threads.blocked_at is null', '', 'la oficina escribe primero'],
+  [FL, "and (p.reason is null or p.reason not in", "and (p.reason not in", 'aunque el cliente no haya marcado'],
+  [T, '!Object.hasOwn(MOT_OFICINA, String(x.m))', '!(x.m in MOT_OFICINA)', 'los motivos son solo los de la lista'],
+  [L + 'resenas.ts', "and not (o.details->>'disputa'", "and not (o.details->>'nada'", 'no da reseña verificada'],
 ];
 let bien = 0;
 for (const [f, a, b, msg] of casos) {

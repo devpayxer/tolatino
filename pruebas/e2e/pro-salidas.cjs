@@ -88,10 +88,13 @@ async function enFila(biz, a, b) {
     ok(!/otra/.test(op(q, `(details->'cierre')::text`)) && sql(`select close_code from op_private where operation_id = ${deOp(q)}`) === 'otra', 'el motivo va a lo privado, no a la cita');
     const cierreCliente = q;
     const hoy = sql(`select (now() at time zone 'America/New_York')::date`), en = (d) => sql(`select (now() at time zone 'America/New_York')::date + ${d}`);
-    q = await contratada(); malo(await paso(q, 'nopuedo'), /motivo/, 'la oficina: sin motivo, no'); malo(await paso(q, 'nopuedo', { m: 'tiempo', cerca: true, fecha: en(3) }), /habla primero/, 'con una fecha cerca y sin hablar con el cliente: no');
+    q = await contratada(); malo(await paso(q, 'nopuedo'), /motivo/, 'la oficina: sin motivo, no'); malo(await paso(q, 'nopuedo', { m: 'constructor', cerca: false }), /motivo/, 'ni uno que no es de la lista'); malo(await paso(q, 'nopuedo', { m: 'tiempo', cerca: true, fecha: en(3) }), /habla primero/, 'con una fecha cerca y sin hablar con el cliente: no');
     malo(await paso(q, 'nopuedo', { m: 'tiempo', cerca: true, fecha: en(9), hable: true }), /próximos 7 días/, 'fecha fuera de los 7 días: no'); void hoy;
     bien(await paso(q, 'nopuedo', { m: 'notomar', cerca: true, fecha: en(3), hable: true }), 'no puede seguir'); ok(est(q) === 'done|sinterminar|' && avisos(q, 'pro_nosigue') === 1, 'queda cerrado sin terminar y el cliente lo sabe');
     ok(sql(`select (near_enc is not null)::text from op_private where operation_id = ${deOp(q)}`) === 'true' && !op(q, 'details::text').includes(en(3)), 'la fecha se guarda cifrada');
+    ok(!/cerca|near/.test(op(q, 'details::text') + sql(`select string_agg(note::text, ' ') from operation_events where operation_id = ${deOp(q)}`)), 'ni la cita ni su historial dicen que hay una fecha cerca');
+    const viejo = await contratada(); bien(await paso(viejo, 'nopuedo', { m: 'tiempo', cerca: true, fecha: en(2), hable: true }), 'cierra otro'); sql(`update operations set done_at = now() - interval '400 days' where number = '${viejo}'`);
+    ok(sql(`select (reason is null)::text from op_private where operation_id = ${deOp(viejo)}`) === 'true', 'sin situación marcada');
     const dejado = q; await Ana.p.goto(B + `/cita/${q}`); await Ana.p.getByText('La oficina no puede seguir').first().waitFor(); const T = await Ana.p.locator('body').innerText(), [, m3, d3] = en(3).split('-').map(Number);
     ok(T.includes(`hay una fecha el ${d3}/${m3}`) && !/No puedo tomarlo/i.test(T), 'el cliente ve la fecha y no «No puedo tomarlo»');
     ok(!(await Ana.p.content()).includes('notomar'), 'ni viene escondido en la página');
@@ -103,6 +106,7 @@ async function enFila(biz, a, b) {
     evento(f6, 'consulted', 6); evento(f8, 'consulted', 8); evento(f31, 'consulted', 31); evento(hv, 'consulted', 90); sql(`update operations set updated_at = now() - interval '90 days' where number = '${hv}'`);
     await barrido('totales'); await barrido('totales');
     ok(avisos(f6, 'biz_pro_falta') === 0 && avisos(f8, 'biz_pro_falta') === 1 && est(f8) === 'confirmed|consulted|', 'a los 6 días nada; a los 8, un solo aviso a la oficina');
+    ok(sql(`select (near_enc is null and close_code is null and purge_at is not null)::text from op_private where operation_id = ${deOp(viejo)}`) === 'true', 'cumplido su plazo, el motivo y la fecha se borran aunque no hubiera situación marcada');
     ok(est(f31) === 'done|sintotal|' && avisos(f31, 'pro_sintotal') === 1 && avisos(f31, 'biz_pro_sintotal') >= 1 && avisos(f31, 'pro_terminado') === 0, 'a los 31 se cierra sin total, con aviso a los dos y sin decir «terminado»');
     ok(est(hv) !== 'done|sintotal|', 'un caso contratado no se cierra nunca solo');
 
@@ -124,8 +128,11 @@ async function enFila(biz, a, b) {
     const n29 = pro(-29), n31 = pro(-32); sql(`update operations set free_quota_month = to_char(now(), 'YYYY-MM') where number = '${n31}'`); const cuota = op(n31, 'free_quota_month');
     malo(await flujo(n29, 'nollego'), /./, '«No llegó» a los 29 min: no'); bien(await flujo(n31, 'nollego'), 'a los 31'); ok(est(n31) === 'done|noshow|' && avisos(n31, 'pro_nollego') === 1 && op(n31, `(free_quota_month is null)::text`) === 'true', 'a los 32 sí: el cliente lo sabe y no gasta el tope del mes');
     ok(!/\{\w+\}/.test(aviso(n31, 'pro_nollego')), `el aviso va completo: «${aviso(n31, 'pro_nollego')}»`);
-    await Ana.p.goto(B + `/cita/${n31}`); await Ana.p.getByRole('button', { name: 'Sí estuve' }).first().waitFor(); ok(!(await Ana.p.getByText('¿Cómo te quedó?').count()), 'puede decir «Sí estuve» y no se le pide reseña'); await Ana.p.screenshot({ path: CAP + 'pro1-nollego-m.png', fullPage: true });
+    await Ana.p.goto(B + `/cita/${n31}`); await Ana.p.getByRole('button', { name: 'Sí estuve' }).first().waitFor(); ok(!(await Ana.p.getByText('¿Cómo te atendieron?').count()), 'puede decir «Sí estuve» y no se le pide reseña'); await Ana.p.screenshot({ path: CAP + 'pro1-nollego-m.png', fullPage: true });
     bien(await caso(n31, 'siestuve'), 'sí estuve'); ok(est(n31) === 'confirmed|consulted|' && op(n31, `details->>'disputa'`) === 'true' && op(n31, 'free_quota_month') === cuota && avisos(n31, 'biz_pro_siestuve') >= 1, 'se reabre, queda escrito que no coinciden y la cuota vuelve');
+    const RES = (num) => { const f = require('fs').readFileSync(ENT.RAIZ + '/apps/web/lib/resenas.ts', 'utf8').match(/and (not \(o\.details->>'disputa'.*?t\.operation_id = o\.id\)\))/)[1]; return sql(`select (${f})::text from operations o where o.number = '${num}'`); };
+    bien(await caso(n31, 'cerrar'), 'cierra'); ok(est(n31) === 'done|nohire|' && RES(n31) === 'false', 'negar el «No llegó» y cerrar no da una reseña verificada'); ok(RES(k) === 'true', 'una consulta normal, sí');
+    await Ana.p.goto(B + `/cita/${n31}`); await Ana.p.getByText('No contrataste').first().waitFor(); ok(!(await Ana.p.getByText('¿Cómo te atendieron?').count()), 'ni se le ofrece');
     const n8 = pro(-9 * 1440, { status: 'done', paso: 'noshow' }); sql(`update operations set done_at = now() - interval '8 days' where number = '${n8}'`); malo(await caso(n8, 'siestuve'), /Pasó el tiempo/, 'a los 8 días ya no');
     malo(await accion(Ana.p, QUE, [pro(-20), 'cancelar', 0]), /./, 'pasada la hora el cliente ya no la cancela');
 
@@ -139,6 +146,7 @@ async function enFila(biz, a, b) {
     const hilos = () => sql(`select count(*) from chat_threads where business_id = '${N.id}' and user_id = '${Ana.id}'`);
     const m1 = await accion(Dora.p, MSJ, [N.id, p1, 'Hola, trae tu pasaporte a la oficina.', null]); bien(m1, 'escribe'); ok(hilos() === '1' && sql(`select count(*) from chat_messages m join chat_threads t on t.id = m.thread_id where t.business_id = '${N.id}'`) === '1', 'con una consulta viva abre la conversación');
     for (const [quien, r] of [['sin permiso de Mensajes', await accion(Citas.p, MSJ, [N.id, p1, 'Hola', null])], ['otra oficina', await accion(Otra.p, MSJ, [N2.id, p1, 'Hola', null])], ['con una cancelada', await accion(Dora.p, MSJ, [N.id, cx, 'Hola', null])], ['con una cerrada hace 8 días', await accion(Dora.p, MSJ, [N.id, n8, 'Hola', null])]]) malo(r, /./, quien + ': no');
+    sql(`update businesses set status = 'suspended' where id = '${N2.id}'`); { const y = cita(N2.id, Beto, 'pro', 60, { det: DET }); malo(await accion(Otra.p, MSJ, [N2.id, y, 'Hola', null]), /./, 'una oficina suspendida: no'); } sql(`update businesses set status = 'active' where id = '${N2.id}'`);
     ok(hilos() === '1' && sql(`select count(*) from chat_threads where business_id = '${N2.id}'`) === '0', 'y no queda ninguna conversación de más');
 
     console.log('── 10 · La Ayuda, desde la consulta');

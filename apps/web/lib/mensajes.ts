@@ -274,7 +274,7 @@ export async function nuevosNegocio(negocio: string, threadId: string, desde: st
 
 /* PR-1 · Profesionales escribe primero, solo sobre una consulta suya viva (o recién cerrada): la persona sale de la consulta, nunca del panel, y va a la misma conversación de siempre, con
    sus filtros y límites. No de una cancelada o rechazada, ni a quien el negocio bloqueó. Con alias o. */
-const ESCRIBE_SQL = `o.kind = 'appointment' and o.details->>'rubro' = 'pro' and persona_recibe(o.user_id) and (o.status in ('pending', 'change_proposed', 'confirmed')
+const ESCRIBE_SQL = `o.kind = 'appointment' and o.details->>'rubro' = 'pro' and persona_recibe(o.user_id) and negocio_recibe(o.business_id) and (o.status in ('pending', 'change_proposed', 'confirmed')
     or o.status = 'done' and o.done_at > now() - interval '7 days'
     or o.status = 'expired' and o.status_detail = 'sinmarcar' and o.updated_at > now() - make_interval(days => ${cfgSql("pro_sipaso_d")}))`;
 const CITA_HILO = /^C-\d{1,10}$/;
@@ -302,6 +302,7 @@ export async function enviarNegocio(negocio: string, nombreNegocio: string, user
   const app = L.t ? (await qAcceso<{ lang: string | null }>({ negocio }, `select lang from users where id = $1`, [userId])).rows[0]?.lang : null;
   const lang = L.t ? idiomaTexto(await detectarIdioma(L.t), app) : null;
   const r = await txAcceso({ negocio }, async (c) => {
+    if (f && CITA_HILO.test(threadId)) return "foto" as const; // al escribir primero, solo texto: una foto rechazada dejaría la conversación abierta y vacía
     const hilo = CITA_HILO.test(threadId) ? await hiloDeConsulta(c, negocio, threadId) : threadId;
     if (!hilo) return "cita" as const;
     const t = (await c.query<{ id: string; user: string; unread: number; city: string | null }>(`select id::text, user_id::text as user, user_unread as unread, city_id as city from chat_threads where id = $1 and business_id = $2 for update`, [Number(hilo) || 0, negocio])).rows[0];

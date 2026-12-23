@@ -13,7 +13,7 @@ import { cambiaIgual, MOT_CAMBIO, MOT_CLIENTE, MOT_OFICINA, totalPro, usd, type 
    - Vigente = el último ACEPTADO; si no hay, el último mandado. Cambio = el mandado después de aceptar uno: vale el anterior hasta que el cliente lo acepte, y ni su «no» ni que venza
      cierran el caso.
    - Salidas: 'nohire' (no contrató), 'sintotal' (la oficina no mandó total), 'sinterminar' (contratado y cerrado antes de terminar). details.cierre dice quién (por), si hay
-     una fecha cerca (cerca) y si el cliente pidió copia de su expediente (copia); el motivo y la fecha son privados (citas-pro › guardarCierre). Ninguna dice cuánto se debe.
+     pidió copia de su expediente el cliente (copia); el motivo y si hay una fecha cerca son privados (citas-pro › guardarCierre). Ninguna dice cuánto se debe.
    - Se reabre solo: un total que venció (por 'vencio'), una consulta que nadie marcó («Sí pasó») y un «No llegó» («Sí estuve»), cada una en su plazo de Configuración.
    Todo cambio toma el candado del negocio, bloquea la cita y después el total, y mira otra vez con el candado puesto. Los trozos que leen otros: total-sql.ts. Guardián proSalidas. Prueba: pruebas/e2e/pro-salidas.cjs. */
 type Bi = { es: string; en: string };
@@ -46,7 +46,7 @@ const SIPASO_SQL = `coalesce(o.status = 'expired' and o.status_detail = 'sinmarc
     and (select max(e.at) from operation_events e where e.operation_id = o.id and e.kind = 'expired') > now() - make_interval(days => ${cfgSql("pro_sipaso_d")})
     and not exists (select 1 from operations p where p.user_id = o.user_id and p.business_id = o.business_id and p.kind = 'appointment' and p.id > o.id and p.status in ('pending', 'change_proposed', 'confirmed', 'done')), false)`;
 const SIESTUVE_SQL = `coalesce(o.status = 'done' and o.status_detail = 'noshow' and o.done_at > now() - make_interval(days => ${cfgSql("pro_sipaso_d")}), false)`;
-export type Cierre = { por: "cliente" | "oficina" | "vencio" | "sistema"; cerca?: boolean; copia?: boolean };
+export type Cierre = { por: "cliente" | "oficina" | "vencio" | "sistema"; copia?: boolean };
 export type VistaPro = { total: TotalDe | null; cierre: Cierre | null; pasoHora: boolean; renueva: boolean; siPaso: boolean; siEstuve: boolean; disputa: boolean; motivo: string | null; fecha: string | null };
 export async function vistaPro(quien: { negocio: string } | { usuario: string }, opId: string): Promise<VistaPro> {
   const [total, r] = await Promise.all([totalDe(opId), db().query<Omit<VistaPro, "total" | "motivo" | "fecha">>(
@@ -141,15 +141,15 @@ export async function pasoPro(negocio: string, numero: string, paso: PasoPro, ac
       return { ok: true };
     }
     if (paso === "nopuedo") {
-      if (!x || !(x.m in MOT_OFICINA) || typeof x.cerca !== "boolean") return no("Elige el motivo y di si hay una fecha cerca.", "Pick the reason and say whether there is a near date.");
+      if (!x || !Object.hasOwn(MOT_OFICINA, String(x.m)) || typeof x.cerca !== "boolean") return no("Elige el motivo y di si hay una fecha cerca.", "Pick the reason and say whether there is a near date.");
       const f = String(x.fecha ?? ""), dias = /^\d{4}-\d{2}-\d{2}$/.test(f) ? Math.round((Date.parse(f) - Date.parse(o.hoy)) / 864e5) : NaN;
       if (x.cerca && !(dias >= 0 && dias <= 7)) return no("Pon la fecha: hoy o en los próximos 7 días.", "Enter the date: today or within the next 7 days.");
       if (x.cerca && x.hable !== true) return no("Con una fecha tan cerca, habla primero con el cliente y confírmalo aquí.", "With a date this close, talk to the client first and confirm it here.");
       await retirarMandado(c, o.id);
-      await cerrar(c, o.id, "sinterminar", { por: "oficina", cerca: x.cerca });
+      await cerrar(c, o.id, "sinterminar", { por: "oficina" });
       await ponerAcceso(c, { negocio });
       await guardarCierre(c, o.id, { m: x.m, fecha: x.cerca ? f : null });
-      await ev(c, o.id, "case_dropped", "member", actorId, x.cerca ? { es: "La oficina no puede seguir. Dijo que ya habló con el cliente de una fecha cercana", en: "The office cannot continue. It said it already talked to the client about a near date" } : { es: "La oficina no puede seguir", en: "The office cannot continue" });
+      await ev(c, o.id, "case_dropped", "member", actorId, x.hable === true ? { es: "La oficina no puede seguir. Dijo que ya habló con el cliente", en: "The office cannot continue. It said it already talked to the client" } : { es: "La oficina no puede seguir", en: "The office cannot continue" });
       despues = () => aCliente(o, "pro_nosigue");
       return { ok: true };
     }
@@ -181,7 +181,7 @@ export async function casoCliente(userId: string, numero: string, que: "cerrar" 
     const d = o.detail ?? "";
     if (que !== "cerrar" || o.status !== "confirmed" || !["consulted", "quote", "hired"].includes(d)) return YA;
     const m = String(x?.m ?? "");
-    if (d === "hired" && !(m in MOT_CLIENTE)) return no("Elige el motivo.", "Pick the reason.");
+    if (d === "hired" && !Object.hasOwn(MOT_CLIENTE, m)) return no("Elige el motivo.", "Pick the reason.");
     await retirarMandado(c, o.id, d === "quote" ? "declined" : "superseded");
     await cerrar(c, o.id, d === "hired" ? "sinterminar" : "nohire", { por: "cliente", ...(d === "hired" ? { copia: x?.copia === true } : {}) });
     if (d === "hired") { await ponerAcceso(c, { usuario: userId }); await guardarCierre(c, o.id, { m }); }
@@ -226,13 +226,14 @@ export async function mandarTotal(negocio: string, numero: string, f: TotalIn, a
       const t = (await c.query<{ total: number; fee: number; gov: number; hours: string | null; extras: Extra[]; ok: number[] }>(
         `select total_cents as total, fee_cents as fee, gov_cents as gov, hours, extras, coalesce(accepted_extras, '{}') as ok from written_totals where operation_id = $1::bigint and status = 'accepted' order by version desc limit 1 for update`, [o.id])).rows[0];
       if (!t) return YA;
-      if (!(String(f?.motivo ?? "") in MOT_CAMBIO)) return no("Di por qué cambia el precio.", "Say why the price changes.");
+      if (!Object.hasOwn(MOT_CAMBIO, String(f?.motivo ?? ""))) return no("Di por qué cambia el precio.", "Say why the price changes.");
       motivo = f.motivo as MotCambio;
       kept = t.extras.filter((_, k) => t.ok.includes(k)); // lo que ya aceptó sigue, con su precio
       if (cambiaIgual({ fee, gov, hours, nuevos: extras.length }, t)) return no("Es el mismo total que ya aceptó.", "It is the same total they already accepted.");
       if (motivo === "baja" && total >= t.total) return no("Dijiste que sale en menos, pero el total no baja.", "You said it costs less, but the total does not go down.");
     }
     const v = (await c.query<{ v: number }>(`select coalesce(max(version), 0) + 1 as v from written_totals where operation_id = $1::bigint`, [o.id])).rows[0]!.v;
+    if (kept.length > 17) return no("Este trámite ya lleva muchos extras. Súmalos al honorario.", "This case already has many extras. Add them to the fee.");
     if (v > 20) return no("Ya mandaste muchas versiones de este total.", "You already sent many versions of this total.");
     await retirarMandado(c, o.id);
     await c.query(
@@ -284,7 +285,7 @@ export async function decidirTotal(userId: string, numero: string, acepta: boole
     // Lo que se paga a la oficina: honorario − crédito + extras aceptados (lo del gobierno nunca pasa por To'Latino).
     await c.query(`update operations set status_detail = 'hired', total_cents = $2, subtotal_cents = $2, details = details - 'disputa', updated_at = now() where id = $1::bigint`, [o.id, t.fee - t.credit + extra]);
     // Una reseña escrita mientras la consulta estaba cerrada decía «no contrató»: ahora sí.
-    await c.query(`update reviews set facts = facts || jsonb_build_object('tot', $2::int, 'hired', true) where operation_id = $1::bigint`, [o.id, t.total]);
+    await c.query(`update reviews set facts = facts || jsonb_build_object('tot', $2::int, 'hired', true) where operation_id = $1::bigint`, [o.id, t.total + extra]);
     await ev(c, o.id, cambio ? "change_accepted" : "total_accepted", "user", userId, { es: `Aceptó el total por escrito (versión ${t.version})${nuevos ? ` con ${nuevos} extra(s)` : ""}`, en: `Accepted the written total (version ${t.version})${nuevos ? ` with ${nuevos} extra(s)` : ""}` });
     despues = () => aOficina(o, cambio ? "biz_pro_cambio_ok" : "biz_pro_ok", { total: usd(t.total + extra), extras: nuevos ? { es: ` (con ${nuevos} extra)`, en: ` (with ${nuevos} extra)` } : "" });
     return { ok: true };
