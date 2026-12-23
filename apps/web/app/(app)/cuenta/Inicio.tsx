@@ -15,10 +15,10 @@ import { dosIdiomas } from "@/lib/dos-idiomas";
 
 import { usd as money } from "@/lib/dinero-comun";
 
-export function Inicio({ es, yo, r, dirs, ciudad, nick, nombre, negocio, sanciones, borrar, com, soporte, repartir = false }: {
+export function Inicio({ es, yo, r, dirs, ciudad, nick, nombre, negocio, sanciones, borrar, com, soporte, repartir = false, turnos = false }: {
   es: boolean; yo: Yo; r: Resumen; dirs: number; ciudad: string | null; nick: string | null; nombre: string; negocio: { id: string; name: string } | null;
   sanciones: { kind: string; reason: string; hasta: string | null }[]; borrar: string | null; com: { rango: number; nombre: { es: string; en: string }; monedas: number } | null;
-  soporte: { abiertos: number; horario: string; compa?: boolean }; repartir?: boolean;
+  soporte: { abiertos: number; horario: string; compa?: boolean }; repartir?: boolean; turnos?: boolean;
 }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter(), ui = useCuentaUi(), ir = (h: string) => router.push(h);
@@ -86,6 +86,7 @@ export function Inicio({ es, yo, r, dirs, ciudad, nick, nombre, negocio, sancion
     { ic: "users", t: E2("Perfil", "Profile"), s: E2("NOMBRE, FOTO, CORREO", "NAME, PHOTO, EMAIL"), chev: true, on: () => ir("/cuenta/perfil") },
     { ic: "home", t: E2("Direcciones", "Addresses"), s: `${dirs}${E2(" GUARDADAS", " SAVED")}`, chev: true, on: () => ir("/cuenta/direcciones") },
     { ic: "insurance", t: E2("Mis seguros", "My insurance"), s: E2("PARA SABER SI LO ACEPTAN Y CUÁNTO PAGAS", "TO KNOW IF IT IS TAKEN AND WHAT YOU PAY"), chev: true, on: () => ir("/cuenta/seguros") },
+    ...(turnos ? [{ ic: "clock", t: E2("Mis turnos", "My turns"), s: E2("LOS QUE APARTASTE, SOLO PARA TI", "THE ONES YOU BOOKED, ONLY FOR YOU"), chev: true, on: () => ir("/cuenta/turnos") }] : []),
     { ic: "bell", t: E2("Avisos", "Notifications"), s: E2("QUÉ TE LLEGA Y CUÁNDO", "WHAT YOU GET AND WHEN"), chev: true, on: () => ir("/cuenta/avisos") },
     { ic: "shield", t: E2("Ajustes", "Settings"), s: E2("IDIOMA · MI CIUDAD · PRIVACIDAD", "LANGUAGE · MY CITY · PRIVACY"), chev: true, on: () => ir("/cuenta/ajustes") },
     { ic: "share", t: E2("Invita vecinos", "Invite neighbors"), s: E2("TU ENLACE PARA INVITAR", "YOUR INVITE LINK"), chev: true, on: () => ir("/cuenta/invitar") },

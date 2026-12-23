@@ -105,7 +105,10 @@ export async function avisar(userId: string, tpl: string, v: Vars, o: { deNegoci
     // lo que pasó con él está en sms_outbox (origen aviso:<id>).
     try {
       if (pst === "pendiente") await encolar([id]);
-    } catch (e) { console.error(`[avisos] ${tpl} ${id}: quedó en la campana, pero el push no se encoló: ${String((e as Error)?.message ?? e).slice(0, 200)}`); }
+    } catch (e) {
+      if (tpl.startsWith("turno_")) console.error(`[avisos] ${tpl}: el push no se encoló`); // Ig-6 · sin el número del aviso: con él se llega a la persona
+      else console.error(`[avisos] ${tpl} ${id}: quedó en la campana, pero el push no se encoló: ${String((e as Error)?.message ?? e).slice(0, 200)}`);
+    }
     try {
       if (st === "pendiente" || st === "pruebas") await salirSms("notifications", id, r.phone, body, tpl, r.city, st === "pruebas", r.enlace ? o.href : null);
     } catch (e) {
@@ -114,6 +117,7 @@ export async function avisar(userId: string, tpl: string, v: Vars, o: { deNegoci
     return true;
   } catch (e) {
     // Un aviso nunca rompe la acción que lo dispara; pero no se traga en silencio (revisión de ae940a7: un «false» sin rastro costó encontrar por qué).
+    if (tpl.startsWith("turno_")) { console.error(`[avisos] ${tpl}: el aviso no quedó`); return false; } // Ig-6 · un turno de ayuda, sin la persona ni el detalle
     console.error(`[avisos] ${tpl}: el aviso a ${userId} no quedó: ${String((e as Error)?.message ?? e).slice(0, 200)}`);
     return false;
   }

@@ -27,6 +27,7 @@ inscribirse**. Lo que sí se pide por la app es una **fecha** (bautizo, bendici�
   ha contestado dice «No lo dice en su página. Pregúntales».
 - **La ayuda de hoy:** sale del horario del lugar: «Hoy de 9 AM a 12 PM», «Hoy ya cerró», «Hoy no abre» con la próxima fecha, o «Pregunta el horario»
   si no lo ha puesto.
+- **Apartar turno:** algunas despensas dan turnos para no hacer fila. Es gratis, con un apodo, y no es obligatorio: ver `turnos-de-ayuda`.
 - **Fechas especiales:** Navidad, Semana Santa o un día sin servicio salen con su fecha, y la próxima misa o culto ya las tiene en cuenta.
 - **«Horarios actualizados el…»:** es el día en que el lugar los puso o los confirmó. Si pasaron más de 90 días, la página dice «Llama antes de ir».
 - **Ver la transmisión:** abre el video del lugar en YouTube, Facebook u otro sitio; To'Latino no lo transmite.
@@ -88,6 +89,7 @@ no sign-up**. What you do ask for through the app is a **date** (baptism, house 
   hospitals…). Anything it has not answered says "Their page does not say. Ask them."
 - **Today's help:** it comes from the place's hours: "Today 9 AM to 12 PM", "Closed for today", "Not open today" with the next date, or "Ask for the
   hours" if they have not set them.
+- **Book a turn:** some food pantries give turns so you skip the line. It is free, with a nickname, and not required: see `turnos-de-ayuda`.
 - **Special dates:** Christmas, Holy Week or a day with no service show with their date, and the next mass or service already counts them.
 - **"Times updated on…":** the day the place set or confirmed them. After 90 days the page says "Call before you go".
 - **Watch the livestream:** opens the place's video on YouTube, Facebook or another site; To'Latino does not stream it.

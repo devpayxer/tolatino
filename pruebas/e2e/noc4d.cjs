@@ -45,7 +45,7 @@ const AY = (n, col) => sql(`select ${col} from help_requests h join operations o
   ok(!!(await vis(m.getByText(`Noche ${L} · lista o mesa`))), 'la verificada dice la noche');
   ok(!!(await vis(m.getByText('Fui sin reservar · Pagué en la puerta'))), 'visitante: «Fui sin reservar · Pagué en la puerta»');
   ok(!!(await vis(m.getByText('PAGASTE EN LA APP'))) && !!(await vis(m.getByText('PERSONAS'))), 'dato de la reserva: personas y lo pagado en la app');
-  await clic(m.getByRole('radio', { name: /2 estrellas|2 stars/ }).or(m.getByRole('button', { name: /^2$/ })).first()).catch(async () => { await m.locator('[aria-label*="2"]').first().click(); });
+  await clic(m.getByRole('button', { name: '2 ★', exact: true })); // antes, cualquier etiqueta con un «2»: con 2, 12 o 21 avisos sin leer pulsaba la campana
   for (const t of ['¿COBRARON EL COVER PUBLICADO?', '¿LA FILA FUE LA QUE DECÍA?', '¿REGLAS CLARAS?', '¿TE SENTISTE SEGURO?', '¿LA MÚSICA FUE LA ANUNCIADA?', 'TRATO EN LA PUERTA']) ok(!!(await sale(m.getByText(t))), t);
   const grupo = async (t, o) => clic(m.getByText(t).locator('xpath=ancestor::div[1]/following-sibling::*[1]').getByText(o, { exact: true }).or(m.locator(`[aria-label="${t}"]`).getByText(o, { exact: true })));
   await grupo('¿COBRARON EL COVER PUBLICADO?', 'Cobraron más').catch(async () => { await clic(m.getByText('Cobraron más', { exact: true })); });

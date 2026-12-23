@@ -21,13 +21,13 @@ type Q = Pool | PoolClient;
 const HOY_SQL = `(now() at time zone ci.timezone)::date`;
 const MIXTA_SQL = `exists (select 1 from subcategorias_vivas sm where sm.id = any(b.subcategory_ids) and sm.business_type is distinct from 'tienda')`;
 type Fila = { subs: string[]; tipo: string | null; fv: string[]; ov: string | null; hay: boolean; bil: boolean | null; help: string[] | null; sinid: boolean | null; answers: RespFe | null; confirmado: string | null; transmision: string | null; agot: string | null;
-  cat: boolean | null; h24: boolean | null; plan_n: number | null; paises: unknown; al: string | null; hoy: string; ahora: number; cerrado: string | null; caja: boolean; pieza: boolean; mixta: boolean };
+  cat: boolean | null; h24: boolean | null; plan_n: number | null; paises: unknown; al: string | null; hoy: string; ahora: number; cerrado: string | null; caja: boolean; pieza: boolean; turnos: boolean; mixta: boolean };
 
 export async function herramientaFe(negocio: string, c: Q = db()): Promise<HerrFe | null> {
   const b = (await c.query<Fila>(
     `select ${TIPO_SQL()} as tipo, coalesce((select array_agg(sc.name->>'es' order by array_position(b.subcategory_ids, sc.id)) from subcategorias_vivas sc where sc.id = any(b.subcategory_ids)), '{}') as subs,
             b.filter_values as fv, s.kind_override as ov, s.business_id is not null as hay, s.bil, s.help, s.sinid, s.answers, s.sched_checked_on::text as confirmado, s.stream_url as transmision, s.out_today_on::text as agot, s.catequesis_open as cat,
-            s.h24, s.plan_n, s.rep_countries as paises, s.prices_on::text as al, fe_forma_cabe(b.id, 'pcaja') as caja, fe_forma_cabe(b.id, 'pieza') as pieza, ${MIXTA_SQL} as mixta, ${HOY_SQL}::text as hoy,
+            s.h24, s.plan_n, s.rep_countries as paises, s.prices_on::text as al, fe_forma_cabe(b.id, 'pcaja') as caja, fe_forma_cabe(b.id, 'pieza') as pieza, ${MIXTA_SQL} as mixta, flag_en_ciudad('iglesias.turnos', b.city_id) as turnos, ${HOY_SQL}::text as hoy,
             (extract(hour from now() at time zone ci.timezone) * 60 + extract(minute from now() at time zone ci.timezone))::int as ahora,
             case when b.temp_closed_until > now() then (b.temp_closed_until at time zone ci.timezone)::date::text end as cerrado
        from businesses b join cities ci on ci.id = b.city_id left join fe_settings s on s.business_id = b.id where b.id = $1 and b.category_id = 'NEG-FE'`, [negocio])).rows[0];
@@ -64,7 +64,7 @@ export async function herramientaFe(negocio: string, c: Q = db()): Promise<HerrF
     h24: b.h24 ?? fv.includes("24h"), plan: (b.plan_n ?? 0) > 0, paises,
     repatria: paises.length > 0 || b.subs.includes("Repatriación de restos") || I.rows.some((x) => x.vende && /^repatriaci/i.test(x.name.es)),
     totales: precios("tot"), piezas: precios("pieza"), preciosAl: kind === "fun" ? b.al : null, hoy: b.hoy,
-    conCaja: b.caja, conPieza: b.pieza, mixta: b.mixta,
+    turnos: b.turnos, conCaja: b.caja, conPieza: b.pieza, mixta: b.mixta,
   };
 }
 

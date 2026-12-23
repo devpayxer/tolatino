@@ -2,6 +2,7 @@ import "server-only";
 import { hayVelorios } from "./velorio";
 import { db } from "./db";
 import { herramientaFe } from "./fe";
+import { daTurnos } from "./turnos";
 import { SERVICIO_VIVO } from "./visible-publico";
 import {
   DONATIVO, HELP, LANG_FE, ayudaDiasTexto, ayudaHoyTexto, cortoFe, costoFe, horaFe, lineaFe, largoFe, cajaAlLeer, listaAl, listaTexto, llevaDespensa, DIA_FE, masDias, minIni, paisTexto, papelesFe, respuestaFe, serviciosPorFecha,
@@ -31,6 +32,7 @@ export type FePublica = {
   catequesis: boolean;
   secciones: { id: string; name: Bi }[]; servicios: SvcFePub[]; sellos: SelloPub[];
   booking: boolean; // 4ie: «Pedir fecha» e «Inscribirme» se piden en la app (motor de inscripciones, $0).
+  turnos: boolean; // Ig-6: aparta turno para su ayuda (interruptor iglesias.turnos y cupos encendidos)
   td?: { k: string; v: string }[]; // las columnas de la tarjeta de Hoy (las pone la página con hoyFe)
 };
 
@@ -45,7 +47,7 @@ export async function fePublica(negocio: string): Promise<FePublica | null> {
   if (!b) return null;
   const h = (await herramientaFe(negocio))!;
   // Una consulta por cosa, sin N+1: secciones, servicios a la venta, grupos del catecismo y sellos verificados.
-  const [S, I, L] = await Promise.all([
+  const [S, I, L, turnos] = await Promise.all([
     db().query<{ id: string; name: Bi }>(`select id::text, name from item_sections where business_id = $1 and module = 'svc' and removed_at is null order by sort, item_sections.id`, [negocio]),
     (b.off ?? {}).svc ? Promise.resolve({ rows: [] as (Omit<SvcFePub, "grupos" | "forma" | "don"> & { k: string | null; fe: string | null; tipo: string | null })[] }) : db().query<Omit<SvcFePub, "grupos" | "forma" | "don"> & { k: string | null; fe: string | null; tipo: string | null }>(
       `select i.id::text, i.section_id::text as sec, i.name, ('{"es":"","en":""}'::jsonb || coalesce(i.descr, '{}')) as desc, i.svc_kind as k, i.svc_attrs->>'fe' as fe, case when i.svc_attrs->>'fe' = 'don' then fe_tipo_de(i.subcategory_id, i.template_id) end as tipo, i.price_cents as cents, i.is_free as gratis,
@@ -54,6 +56,7 @@ export async function fePublica(negocio: string): Promise<FePublica | null> {
     db().query<{ kind: string; titulo: Bi; numero: string | null; etiqueta: string }>(
       `select l.kind, k.title as titulo, l.number as numero, k.number_label as etiqueta from licenses l join license_kinds k on k.key = l.kind
         where l.business_id = $1 and l.status = 'valid' and k.category_id = 'NEG-FE' order by k.sort, l.id`, [negocio]),
+    daTurnos(negocio),
   ]);
   const cursos = I.rows.filter((x) => x.k === "curso").map((x) => x.id);
   const G = cursos.length ? (await db().query<GrupoFePub & { item: string }>(
@@ -75,7 +78,7 @@ export async function fePublica(negocio: string): Promise<FePublica | null> {
     ayudaHor: h.ayudaViva, ayudaDia: h.ayudaDia, ahora: h.ahora, despensa: llevaDespensa(h), resp: h.resp, pideHasta: fechasFe(h.hoy).length + 1,
     bil: h.bil, esp: fv.includes("esp") || h.horarios.some((x) => x.lang === "es" || x.lang === "bil"), help: h.help, agotado: h.agotado, h24: h.h24,
     paises: h.paises, repatria: h.repatria, lista: listaAl(h.preciosAl, servicios.filter((x) => x.forma === "tot" || x.forma === "pieza")), hoy: h.hoy, catequesis: h.catequesis,
-    secciones: S.rows.filter((x) => usados.has(x.id)), servicios, sellos: L.rows, booking: true,
+    secciones: S.rows.filter((x) => usados.has(x.id)), servicios, sellos: L.rows, booking: true, turnos,
   };
 }
 /* nextCul (L34): el próximo servicio por fecha. En una parroquia, la próxima misa; en un culto, el próximo culto; en un grupo, la próxima reunión; si no hay
