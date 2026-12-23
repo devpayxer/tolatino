@@ -19,11 +19,12 @@ const fondo = (u: string | null, w: number) => (u ? { backgroundImage: fotoFondo
 const stop = (e?: MouseEvent) => e?.stopPropagation();
 const SALE = (es: unknown): Record<string, string> => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return { sab: E2("Sábado", "Saturday"), mie: E2("Miércoles", "Wednesday"), "15d": E2("Cada 15 días", "Every 2 weeks") }; };
 
-export function useViaje(tp: TransPublico | null, es: boolean, pro: boolean) {
+export function useViaje(tp: TransPublico | null, es: boolean, esPro: boolean) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter();
   const [hoja, setHoja] = useState<string | null>(null);
   if (!tp) return null;
+  const pro = esPro || tp.booking; // TR-2 · Con Free también se reserva aquí, hasta el tope del mes
   const nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es), linea = nm(LINEA_TRANS), h = tp.h;
   const btn = (s: TransPublico["servicios"][number]) => (s.permiso === "llama" ? E2("Ver", "See") : s.k === "caja" ? E2("Enviar", "Send") : s.k === "cotiza" ? (tp.cotOff ? E2("Ver", "See") : E2("Pedir precio", "Get a price")) : E2("Reservar", "Book"));
   const item = (s: TransPublico["servicios"][number]) => { const P = precioTrans(s, es); return { id: s.id, name: nm(s.name), foto: s.foto, price: P.l, meta: [P.s, metaTrans(s, es)].filter(Boolean).join(" · "), btn: btn(s) }; };
@@ -43,7 +44,7 @@ export function useViaje(tp: TransPublico | null, es: boolean, pro: boolean) {
     : [{ k: E2("PRECIO", "PRICE"), v: E2("Cerrado", "Fixed") }, { k: E2("DISPONIBLE", "AVAILABLE"), v: disp }, h?.rampa ? { k: E2("RAMPA", "RAMP"), v: E2("Sí", "Yes") } : { k: E2("CRUZA ESTADOS", "CROSSES STATES"), v: tp.tags.includes("estados") ? E2("Sí", "Yes") : E2("No", "No") }];
   const llamar = () => { if (tp.negocio.telefono) location.href = `tel:${tp.negocio.telefono}`; };
   return { tp, es, E2, nm, pro, secs, notes, riel, desde, linea, hoja, router, llamar,
-    abrir: (id: string, e?: MouseEvent) => { stop(e); if (pro) setHoja(id); }, cerrar: () => setHoja(null), top: tp.servicios.slice(0, pro ? 4 : 5).map(item) };
+    abrir: (id: string, e?: MouseEvent) => { stop(e); if (pro) setHoja(id); }, cerrar: () => setHoja(null), top: (esPro ? tp.servicios.slice(0, 4) : pro ? tp.servicios : tp.servicios.slice(0, 5)).map(item) };
 }
 export type Vi = NonNullable<ReturnType<typeof useViaje>>;
 
@@ -162,7 +163,7 @@ export function ViResumen({ v, desk, onAll }: { v: Vi; desk: boolean; onAll?: ()
       <div data-screen-label={desk ? "Resumen desktop · servicios" : "Resumen · servicios"} className={desk ? "mt-4 grid grid-cols-[repeat(auto-fill,minmax(320px,1fr))] gap-2.5" : "mt-1.5"}>
         {v.top.map((it) => <Fila key={it.id} v={v} it={it} tarjeta={desk} />)}
       </div>
-      {!v.pro && <div className="mt-3 text-pretty text-[12.5px] font-medium leading-[1.5] text-ink/60">{`${E2("No reserva en To’Latino: llama para tu viaje.", "No To’Latino bookings: call about your trip.")} ${v.linea}`}</div>}
+      {!v.pro && <div className="mt-3 text-pretty text-[12.5px] font-medium leading-[1.5] text-ink/60">{`${tp.tope ? E2("Este mes ya no recibe más reservas en línea: llama para tu viaje.", "No more online bookings this month: call about your trip.") : E2("No reserva en To’Latino: llama para tu viaje.", "No To’Latino bookings: call about your trip.")} ${v.linea}`}</div>}
       {v.pro && (
         <div data-screen-label="Resumen · datos del viaje" className="mt-6 rounded-[18px] border border-ink/[.08] bg-white px-4">
           {facts.map(([ic, k, val], i) => (

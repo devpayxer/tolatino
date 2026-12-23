@@ -19,6 +19,7 @@ import { kindTrans, salidasDe } from "./transporte";
 import type { Bi, SvcTrans } from "./transporte-comun";
 import { estadoEscrito, permisoViaje, sinPermiso, type PermisoViaje } from "./viaje-permiso";
 import { enteroONulo } from "./llave-sql";
+import { apartarCupoGratis, sinCupo, viajesEnLinea } from "./viajes-gratis";
 import { precioCambio } from "./total-servicio";
 import { direccionCita } from "./lugar-auto";
 import { cambioAbierto, type CambioV } from "./viajes-cambio-leer";
@@ -103,7 +104,7 @@ export async function bookingViaje(negocio: string, svcId: string, userId: strin
             coalesce(a.geo is null or bz.geo_publico is null or bz.service_radius_mi is null or st_dwithin(a.geo, bz.geo_publico, bz.service_radius_mi * 1609.344), true) as "enZona"
        from user_addresses a, businesses bz where bz.id = $2 and a.user_id = $1 and a.removed_at is null order by a.is_default desc, a.created_at limit 10`, [userId, negocio])).rows : [];
   return { negocio: { id: x.id, nombre: x.name, foto: x.foto, ciudad: b.ciudad, direccion: x.address, alConfirmar: x.alConfirmar }, svc: s, hoy: x.hoy, dias, aj: await ajustes(c, negocio), enApp: !!x.cuenta,
-    booking: x.plan === "pro" && x.mods.includes("citas") && !x.off.citas && !x.off.svc && !(s.k === "cotiza" && x.off.cot) && conPermiso, zone: b.zone, dirs };
+    booking: (await viajesEnLinea(c, negocio)).ok && !(s.k === "cotiza" && x.off.cot) && conPermiso, zone: b.zone, dirs };
 }
 
 /* Mover asientos (siempre con el candado de la salida). */
@@ -152,7 +153,9 @@ export async function reservarViaje(userId: string, negocio: string, f: ViajeIn,
     if (!x || !s) { await c.query("rollback"); return no("Ese servicio no se reserva en línea.", "That service is not booked online."); }
     const cambio = precioCambio(f.vistoGratis, s);
     if (cambio) { await c.query("rollback"); return no(cambio.es, cambio.en, { precio: true }); }
-    if (x.plan !== "pro" || !x.mods.includes("citas") || x.off.citas || x.off.svc) { await c.query("rollback"); return no(`${x.name} no toma reservas en línea por ahora: llama al negocio.`, `${x.name} is not taking online bookings right now: call the business.`); }
+    // TR-2 (regla 7) · Con Free, hasta el tope del mes: se cuenta aquí, una persona tras otra, y antes de tocar la tarjeta.
+    const cupo = await apartarCupoGratis(c, x.id);
+    if (!cupo.ok) { await c.query("rollback"); return { ok: false, msg: sinCupo(cupo, x.name) }; }
     // 9n · «Pedir precio» (mudanza) es de Cotizaciones: en pausa el servidor no la recibe (modules_off.cot).
     if (s.k === "cotiza" && x.off.cot) { await c.query("rollback"); return no(PAUSA_COT.es, PAUSA_COT.en); }
     // Caja: destinatario completo y «Lo que no se puede mandar» aceptado. Mudanza: fotos (1–6, del propio cliente) y el destino.
@@ -220,8 +223,8 @@ export async function reservarViaje(userId: string, negocio: string, f: ViajeIn,
                                subtotal_cents, total_cents, pay_mode, respond_by, free_quota_month, client_key, is_test)
        values ($1, 'trip', $2, $3, $4, 'pending', ($5::date + make_interval(mins => $6::int)) at time zone $7, $8, 0, nullif($9, ''), $10::jsonb, $11,
                $12, $12, $13, least(now() + case when $5::date = (now() at time zone $7)::date then interval '2 hours' else interval '24 hours' end, ($5::date + make_interval(mins => $6::int)) at time zone $7),
-               null, $14, $15) returning id::text`,
-      [numero, x.city, x.id, userId, f.day, m, x.tz, Math.min(600, Math.max(15, s.dur)), nota, JSON.stringify(det), Math.min(500, Math.max(1, people)), tot, enApp || (s.k === "cotiza" && !!x.cuenta) ? "app" : "local", f.clave, entorno !== "produccion"])).rows[0]!.id;
+               $16, $14, $15) returning id::text`,
+      [numero, x.city, x.id, userId, f.day, m, x.tz, Math.min(600, Math.max(15, s.dur)), nota, JSON.stringify(det), Math.min(500, Math.max(1, people)), tot, enApp || (s.k === "cotiza" && !!x.cuenta) ? "app" : "local", f.clave, entorno !== "produccion", cupo.mes])).rows[0]!.id;
     if (dest) await ponerAcceso(c, { usuario: userId }); // E5 · op_private tiene RLS: el cliente guarda su destinatario
     if (dest) await c.query(`insert into op_private (operation_id, reason, note_enc) values ($1::bigint, 'destinatario', $2)`, [op, cifrar(JSON.stringify(dest))]);
     if (fotos.length) {

@@ -21,7 +21,7 @@ llega.
 |---|---|
 | El negocio no tiene válida la licencia que su tipo necesita | «Licencia en revisión»: por ahora se reserva llamando. |
 | La salida de hoy ya pasó o está llena | Te muestra la próxima con asientos (hoy o mañana). |
-| Negocio sin plan Pro | Solo «Llamar»: no reserva en To'Latino. |
+| Negocio con plan Free | Se reserva igual, hasta su tope de reservas en línea del mes. Con el tope lleno dice que llames; lo que ya reservaste sigue igual. |
 | El negocio escribió su propia pregunta en Tu página | Gana la suya sobre la automática. |
 
 ## FAQ
@@ -48,7 +48,7 @@ to New York), the luggage included and the extra bag. For a box it says what day
 |---|---|
 | The business does not have valid the license its type needs | «License under review»: for now, book by phone. |
 | Today's departure has passed or is full | It shows you the next one with seats (today or tomorrow). |
-| Business without the Pro plan | Only «Call»: no booking on To'Latino. |
+| Business on the Free plan | You book just the same, up to its monthly limit of online bookings. Once full it says to call; what you already booked stays as it is. |
 | The business wrote its own question in Your page | Theirs wins over the automatic one. |
 
 ### FAQ

@@ -1,6 +1,7 @@
 import "server-only";
 import { db } from "./db";
 import { enPausa } from "./modulo-pausa";
+import { viajesEnLinea } from "./viajes-gratis";
 import { SERVICIO_VIVO } from "./visible-publico";
 import type { PermisoViaje } from "./viaje-permiso";
 import { herramientaTrans, kindTrans, salidasDe } from "./transporte";
@@ -13,17 +14,16 @@ import { type Bi, type HerrTrans, type KindTrans, type SvcTrans } from "./transp
 export type TransPublico = {
   negocio: { id: string; nombre: string; direccion: string | null; telefono: string | null; foto: string | null; ciudad: string };
   secciones: { id: string; name: Bi }[]; servicios: (SvcTrans & { permiso: PermisoViaje })[]; kind: KindTrans; h: Omit<HerrTrans, "salidas"> | null;
-  lic: { kind: string; titulo: Bi; numero: string | null }[]; licOk: boolean; licEnRevision: boolean; booking: boolean; cotOff: boolean;
+  lic: { kind: string; titulo: Bi; numero: string | null }[]; licOk: boolean; licEnRevision: boolean; booking: boolean; tope: boolean; cotOff: boolean;
   tags: string[]; zone: number | null; sinLocal: boolean; h24: boolean;
 };
 
 export async function transPublico(negocio: string): Promise<TransPublico | null> {
-  const b = (await db().query<{ id: string; name: string; address: string | null; phone: string | null; foto: string | null; mods: string[]; off: Record<string, unknown> | null; fv: string[];
-    cat: string; zone: number | null; casa: boolean; ciudad: string; pro: boolean }>(
+  const b = (await db().query<{ id: string; name: string; address: string | null; phone: string | null; foto: string | null; off: Record<string, unknown> | null; fv: string[];
+    cat: string; zone: number | null; casa: boolean; ciudad: string }>(
     `select b.id, b.name, b.address, b.phone, (select m.url from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible' order by m.sort limit 1) as foto,
-            b.modules_on as mods, b.modules_off as off, b.filter_values as fv, b.category_id as cat, b.service_radius_mi as zone, b.works_from_home as casa, ci.name as ciudad,
-            coalesce(st.plan, 'free') = 'pro' as pro
-       from businesses b join cities ci on ci.id = b.city_id left join business_stats_cache st on st.business_id = b.id where b.id = $1 and b.status = 'active'`, [negocio])).rows[0];
+            b.modules_off as off, b.filter_values as fv, b.category_id as cat, b.service_radius_mi as zone, b.works_from_home as casa, ci.name as ciudad
+       from businesses b join cities ci on ci.id = b.city_id where b.id = $1 and b.status = 'active'`, [negocio])).rows[0];
   if (!b || b.cat !== "NEG-TRANS" || (b.off ?? {}).svc) return null;
   const k = await kindTrans(negocio);
   const S = await db().query<{ id: string; name: Bi }>(`select id::text, name from item_sections where business_id = $1 and module = 'svc' and removed_at is null order by sort, item_sections.id`, [negocio]);
@@ -53,13 +53,14 @@ export async function transPublico(negocio: string): Promise<TransPublico | null
   const h24 = (await db().query<{ ok: boolean }>(
     `select count(*) filter (where open and ranges = '[["00:00", "00:00"]]'::jsonb or ranges = '[["00:00", "24:00"]]'::jsonb) = 7 as ok from business_hours where business_id = $1 and module = ''`, [negocio])).rows[0]?.ok ?? false;
   const kind = k?.kind ?? "taxi", licOk = I.rows.every((s) => s.permiso === "ok" || s.permiso === "llama");
+  const enLinea = await viajesEnLinea(db(), negocio);
   const usados = new Set(I.rows.map((x) => x.sec)), tags = b.fv ?? [];
   const h = h0 ? (({ salidas: _s, ...r }) => r)(h0) : null;
   return {
     negocio: { id: b.id, nombre: b.name, direccion: b.casa ? null : b.address, telefono: b.phone, foto: b.foto, ciudad: b.ciudad },
     secciones: S.rows.filter((x) => usados.has(x.id)), servicios: I.rows.map((s) => ({ ...s, prox: prox[s.id] ?? null })), kind, h,
     lic: L.rows, licOk, licEnRevision: I.rows.some((s) => s.permiso === "review"),
-    booking: b.pro && (b.mods ?? []).includes("citas") && !(b.off ?? {}).citas && I.rows.some((s) => s.permiso === "ok"), cotOff: enPausa(b.off, "cot"), tags, zone: b.zone,
+    booking: enLinea.ok && I.rows.some((s) => s.permiso === "ok"), tope: enLinea.por === "tope", cotOff: enPausa(b.off, "cot"), tags, zone: b.zone,
     sinLocal: b.casa || !b.address || ["grua", "courier", "mud", "cdl"].includes(kind), h24: h24 || tags.includes("24h"),
   };
 }

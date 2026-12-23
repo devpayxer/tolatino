@@ -4,7 +4,7 @@ _Pantallas: la página de un negocio de Transporte › Servicios › **Reservar*
 Audiencia: vecino. Tema: citas._
 
 ## Qué hace
-En un negocio de Transporte con plan Pro y licencia verificada puedes reservar **un asiento** en una ruta con salidas fijas
+En un negocio de Transporte con su licencia verificada puedes reservar **un asiento** en una ruta con salidas fijas
 (por ejemplo, Hazleton → Washington Heights a las 5 AM, 1 PM y 7 PM) o **el vehículo completo** con recogida en tu dirección. El
 precio es cerrado antes de salir: lo que ves es lo que pagas, con lo que incluye (peajes, maletas). También puedes **enviar una caja**
 y **pedir el precio cerrado de una mudanza** con fotos.
@@ -77,7 +77,7 @@ la milla de más se descuenta del depósito y te enseñan la foto del odómetro 
 ## English
 
 ### What it does
-At a Transportation business with the Pro plan and a verified license you can book **one seat** on a route with fixed departures (for
+At a Transportation business with its license verified you can book **one seat** on a route with fixed departures (for
 example, Hazleton → Washington Heights at 5 AM, 1 PM and 7 PM) or **the whole vehicle** with pickup at your address. The price is fixed before
 you leave: what you see is what you pay, with what it includes (tolls, luggage). You can also **send a box** and
 **request a fixed price for a move** with photos.

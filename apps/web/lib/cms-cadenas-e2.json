@@ -12800,6 +12800,7 @@
   {"id":"APP-FICHA-VIAJE.e2-7ed49d4a30ff","es":"Es gratis: no se cobra nada ni se pide tarjeta.","en":"It is free: nothing is charged and no card is needed.","max_len":80,"locked":false,"n":1,"donde":["app/(app)/n/[id]/Viaje.tsx"]},
   {"id":"APP-FICHA-VIAJE.e2-7edd46442366","es":"LLEGA EN","en":"ARRIVES IN","max_len":40,"locked":false,"n":4,"donde":["app/(app)/n/[id]/Viaje.tsx","app/diseno-9w/Maqueta.tsx","app/panel/Retail.tsx","app/panel/Transporte.tsx"]},
   {"id":"APP-FICHA-VIAJE.e2-8556f949a9f6","es":"verificada por To’Latino","en":"verified by To’Latino","max_len":40,"locked":false,"n":1,"donde":["app/(app)/n/[id]/Viaje.tsx"]},
+  {"id":"APP-FICHA-VIAJE.e2-86009dad80f5","es":"Este mes ya no recibe más reservas en línea: llama para tu viaje.","en":"No more online bookings this month: call about your trip.","max_len":100,"locked":false,"n":1,"donde":["app/(app)/n/[id]/Viaje.tsx"]},
   {"id":"APP-FICHA-VIAJE.e2-87ed6d6b74ec","es":"Reservas aquí; el negocio confirma.","en":"Book here; the business confirms.","max_len":60,"locked":false,"n":1,"donde":["app/(app)/n/[id]/Viaje.tsx"]},
   {"id":"APP-FICHA-VIAJE.e2-8d4c470240b4","es":"EQUIPAJE","en":"LUGGAGE","max_len":40,"locked":false,"n":1,"donde":["app/(app)/n/[id]/Viaje.tsx"]},
   {"id":"APP-FICHA-VIAJE.e2-93bb129efebf","es":"Algunos servicios se reservan llamando mientras el negocio pone al día su licencia.","en":"Some services are booked by phone while the business updates its license.","max_len":130,"locked":false,"n":1,"donde":["app/(app)/n/[id]/Viaje.tsx"]},

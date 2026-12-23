@@ -102,8 +102,8 @@ export async function salidaHoy(c: PoolClient, negocio: string, run: string, sal
    horario, la subcategoría o el catálogo y se conservan. */
 const DER = ["viaje", "envio", "cerrado", "hoy", "equipaje", "estados", "nino", "silla"];
 export async function recalcularFiltrosTrans(c: Q, negocio: string) {
-  const b = (await c.query<{ cat: string; fv: string[]; pro: boolean }>(
-    `select b.category_id as cat, b.filter_values as fv, coalesce(st.plan, 'free') = 'pro' as pro from businesses b left join business_stats_cache st on st.business_id = b.id where b.id = $1`, [negocio])).rows[0];
+  const b = (await c.query<{ cat: string; fv: string[] }>(
+    `select b.category_id as cat, b.filter_values as fv from businesses b where b.id = $1`, [negocio])).rows[0];
   if (!b || b.cat !== "NEG-TRANS") return;
   const h = await herramientaTrans(negocio, c);
   const S = (await c.query<{ k: string; to: string; otro: boolean; name: string }>(
@@ -112,7 +112,7 @@ export async function recalcularFiltrosTrans(c: Q, negocio: string) {
   const F = new Set<string>();
   if (S.some((x) => ["asiento", "priv", "cotiza", "semana", "mes"].includes(x.k))) F.add("viaje");
   if (S.some((x) => x.k === "caja")) F.add("envio");
-  if (b.pro && S.length) F.add("cerrado");
+  if (S.length) F.add("cerrado");
   if (h?.hoy) F.add("hoy");
   if (h && h.bags > 0 && S.some((x) => x.k === "asiento")) F.add("equipaje");
   if (lic || S.some((x) => x.otro || /\b(NY|NJ|New York|Nueva York|New Jersey|Washington Heights|Paterson|Passaic|JFK|Newark|EWR)\b/i.test(`${x.to} ${x.name}`))) F.add("estados");
