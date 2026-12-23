@@ -17,7 +17,7 @@ const svc = (n, k, c, a, sub) => { const id = sql(`insert into items (business_i
 const antes = sql(`select array_to_string(subcategory_ids, ',') from businesses where id = '${H}'`);
 const encendida = sql(`select catalog_on from categories where id = 'NEG-HOGAR'`) === 't'; // apagada, el perfil no pide nada (H2)
 let hecho = false;
-const volver = () => { if (hecho) return; hecho = true; sql(`update categories set catalog_on = ${encendida} where id = 'NEG-HOGAR'; update businesses set subcategory_ids = string_to_array('${antes}', ',') where id = '${H}'; ${creados.length ? `update items set removed_at = now(), sell = false where id in (${creados.join(',')});` : ''}`); };
+const volver = () => { if (hecho) return; hecho = true; sql(`update categories set catalog_on = ${encendida} where id = 'NEG-HOGAR'; update businesses set subcategory_ids = string_to_array('${antes}', ',') where id = '${H}'; ${creados.length ? `update items set removed_at = now(), sell = false, subcategory_id = null where id in (${creados.join(',')});` : ''}`); };
 process.on('exit', volver); for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(s, () => process.exit(130));
 
 (async () => {
