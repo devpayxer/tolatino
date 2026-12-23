@@ -6,10 +6,10 @@ _23 dic 2026, carril Pendientes, sobre `main` 204bd03. Cada línea se clasificó
 
 | Clase | Cuántas |
 |---|---|
-| Ya hecha | 38 |
-| Bloquea abrir | 26 |
-| Puede esperar | 311 |
-| Depende de alguien | 217 |
+| Ya hecha | 37 |
+| Bloquea abrir | 20 |
+| Puede esperar | 317 |
+| Depende de alguien | 218 |
 | **Total** | **592** |
 
 **Qué tan firme es:** las «hecha» y «bloquea» se comprobaron una segunda vez, abriendo la línea citada, salvo las de seguridad, cuyo detalle no está en el repo. En «espera» y «depende», la cita dice dónde vive lo pendiente; no prueba cada punto del texto. Nada de esto se probó en pantalla.
@@ -24,7 +24,7 @@ _23 dic 2026, carril Pendientes, sobre `main` 204bd03. Cada línea se clasificó
 | L581 | Android no se puede subir: nadie crea la llave de subida; el CI firma con una desechable. | este carril |
 | L738 | Un video de negocio de 100 a 120 MB se acepta en pantalla y, por el tope de Cloudflare, no debería llegar. El mismo tope alcanza a los archivos de las tiendas. Deducido del código, sin reproducir. | este carril |
 | L694 | La página de acceso anticipado promete la insignia Fundadores en la ficha y la ficha no la pinta. La página está apagada: se diseña la insignia o se quita la frase antes de encenderla. | fundador (diseño) y este carril |
-| L2423 | Interruptor por estado y ciudad de renta con depósito, financiamiento, mesas con depósito, citas por video y apartado (DI). | sin dueño: propongo «Reglas por estado» |
+| L2423 | Interruptor por estado y ciudad de renta con depósito, financiamiento, mesas con depósito, citas por video y apartado (DI). | País (su paquete E) |
 | L2424, L2464 | Citas por video: se ofrecen y no hay sala, enlace ni llamada. | Servicios (sala de video) |
 | L2450 | La visita de un plan nace y se cobra aunque el negocio esté en cierre temporal. | Auto y Hogar (H-5) |
 | L2451 | Suspender un negocio no detiene los pagos que se le hacen (DE). | Productos («lo vivo», subida 2) |
@@ -32,7 +32,7 @@ _23 dic 2026, carril Pendientes, sobre `main` 204bd03. Cada línea se clasificó
 | L2454 | Pantallas del Super Admin y del borrado de cuenta para lo que está en curso, y encender `operaciones.partes_vivas`. | Productos («lo vivo», subida 2) |
 | L2455 | La visita pagada de un plan no vuelve sola a las 48 h (EB). | Productos («lo vivo», subida 2; EB) |
 | L2465 | La disputa perdida no se le descuenta al negocio (EA). | Productos (C-5b) |
-| L593, L737, L2243, L2246, L2248, L2249, L2250, L2251, L2265, L2404, L2411, L2414 | 12 restos de seguridad que la decisión CE pide cerrar antes de abrir. | quien tenga el documento privado |
+| L2243, L2249, L2251, L2404, L2405, L2411 | 6 restos de seguridad que la decisión CE pide cerrar antes de abrir. | este carril (S-26, por confirmar con Auto) |
 
 ### De fuera (sin esto tampoco se abre)
 
@@ -50,7 +50,7 @@ _23 dic 2026, carril Pendientes, sobre `main` 204bd03. Cada línea se clasificó
 
 | LAUNCH | Qué se ve | Área |
 |---|---|---|
-| L1958 | 300 líneas literales solo en español en 32 archivos de `lib` que importa el Super Admin; no todas se ven | admin |
+| L1958 | 300 líneas literales solo en español en 32 archivos de lib que importa el Super Admin; no todas se ven | admin |
 | L2190 | El fijo en «Devuelto» ve «Ganaste» lo acordado por entrega. | repartidor |
 | L2313 | Conversión es pedidos/vistas sin tope: puede pasar de 100 %. | admin |
 | L2399 | El panel dice «Booking» en español; quedan checks not valid e íconos. | panel |
@@ -60,6 +60,8 @@ _23 dic 2026, carril Pendientes, sobre `main` 204bd03. Cada línea se clasificó
 
 ## Lo que construye este carril
 
+Orden de la coordinadora (23 dic): primero un paquete de Seguridad · S-36, con los restos de seguridad de este carril (detalle en privado); después lo de Super Admin, Comunidad y Mi cuenta; las apps, con su cambio del CI solo y en turno aparte.
+
 1. **Apps listas para las tiendas:** Firebase de cada app desde el llavero, llave de subida de Android creada por el primer job, enlaces de las apps (`apple-app-site-association` y `assetlinks.json`; L564, L589) y el tope de 100 MB. Se prueba con los simuladores; el último paso real espera las cuentas.
 2. **Super Admin, Comunidad y Mi cuenta:** mensajes en inglés (L1958, L2236), conversión imposible (L2313), «Gamification» y roles (L2285), orden de los tickets (L1591), «útil» de la cuenta fusionada (L1502), lo que el vecino ocultó (L2390) y bajar un archivo sin señal (L1238). Cada una se confirma en el código antes de tocarla.
 
@@ -68,7 +70,7 @@ _23 dic 2026, carril Pendientes, sobre `main` 204bd03. Cada línea se clasificó
 - **Auto y Hogar:** L2450 (bloquea), L2407 y L2469 (fallos), L2399 («Booking» en español).
 - **Productos:** L2451, L2453, L2454, L2455 y L2465 (bloquean), L2445 («Pickup» en español).
 - **Servicios:** L2424 y L2464 (bloquean).
-- **Sin dueño claro:** L2423, los cinco interruptores de DI. Toca rentas, autos, noche, citas y apartados.
+- **País:** L2423, los cinco interruptores de DI (su paquete E).
 
 ## Cambios que propongo en LAUNCH
 
@@ -109,7 +111,6 @@ Marcar como hechas (la prueba, al lado):
 - [ ] L2312 · Respaldo por mirror.gcr.io con huella. — `pruebas/servir/imagen.sh:36`
 - [ ] L2328 · Cancelar «con pedido» ya cancela el pedido (A-1). — `apps/web/app/admin/acciones-drive.ts:75`
 - [ ] L2331 · La prueba de comportamiento ya existe en dlv9dd4. — `pruebas/e2e/dlv9dd4.cjs:415`
-- [ ] L2405 · La parte visible en el repo está (0581). Confirmar con el documento privado antes de marcarla. — `packages/db/migrations/0581_operations_entrada_idx.sql:9`
 - [ ] L2408 · Decidido y construido: lo que sobra vuelve al cliente. — `apps/web/app/panel/Oficios.tsx:343`
 - [ ] L2409 · El cierre cobra primero el depósito retenido o espera. — `apps/web/lib/cita-cierre.ts:38`
 
@@ -489,7 +490,7 @@ Clase: H hecha · B bloquea · E espera · D depende. «F» = fallo visible hoy.
 | 587 | E | apps |  | Cierres nativos sin simbolizar. | apps/web/lib/tiendas/tuberia.ts:211 |
 | 589 | E | apps |  | Huella de Google sin usar en assetlinks ni llaves. | apps/web/lib/tiendas/play.ts:84 |
 | 591 | B | apps |  | Misma pieza que L478. | .github/workflows/tiendas.yml; apps/mobile/scripts/generar.mjs:202 |
-| 593 | B | seguridad |  | Resto de seguridad (CE). Detalle en privado. | sin comprobar aquí |
+| 593 | D | seguridad | fundador (permiso en GitHub) | Paso del fundador; bloquea solo subir las apps a las tiendas. | sin comprobar aquí |
 | 594 | E | apps |  | Sin builds reales que medir frente a 100 MB. | infra/produccion/nginx-produccion.conf:143 |
 | 595 | D | apps | fundador (OK de tiendas) | Interruptor app.tiendas.publico bloquea hasta fase 9. | apps/web/lib/tiendas/tuberia.ts:35 |
 
@@ -593,7 +594,7 @@ Clase: H hecha · B bloquea · E espera · D depende. «F» = fallo visible hoy.
 | 732 | D | infra | fundador (aprobar proveedor y costo) | Ensayo escrito; no ha corrido. | .github/workflows/ensayo.yml:6 |
 | 733 | D | infra | fundador | Scripts listos; faltan proveedor, token, almacén y dominio. | scripts/produccion/sellar.sh:8 |
 | 734 | D | infra | proveedor producción | Cloudflare de producción con su token. | infra/produccion/cloudflare/reglas.json:14 |
-| 737 | B | seguridad |  | Resto de seguridad (CE). Detalle en privado. | infra/produccion/cloudflare/reglas.json |
+| 737 | E | seguridad |  | Producción ya va con su valor; queda subir el del sandbox. | infra/produccion/cloudflare/reglas.json |
 | 738 | B F | panel |  | Video de 100-120 MB lo corta Cloudflare; la app acepta 120 y dice «prueba otra vez». | apps/web/app/api/negocio/video/route.ts:25; apps/web/app/panel/Panel.tsx:729 |
 | 739 | E | infra |  | El manual no cuenta la llave del origen tras reconstruir. | docs/incidentes/sandbox-no-se-actualiza.md |
 | 740 | E | infra |  | No hay SMS crítico independiente de la app. | infra/produccion/base/Dockerfile |
@@ -800,7 +801,7 @@ Clase: H hecha · B bloquea · E espera · D depende. «F» = fallo visible hoy.
 | 1917 | E | cobro |  | Alerta duplicada ya con candado; sin alerta si la plataforma está apagada | apps/web/lib/planes.ts:550 |
 | 1948 | E | cobro |  | El equipo solo ve el aviso fallido a las 24 h; falta señal antes | apps/web/lib/cobro-fuera.ts:206 |
 | 1957 | E | ci |  | Prueba arreglada; no hay guardián de la clase | pruebas/e2e/com5c.cjs:24 |
-| 1958 | E F | admin |  | 300 líneas literales solo en español en 32 archivos de `lib` que importa el Super Admin; no todas se ven | apps/web/lib/soporte-equipo.ts:246 |
+| 1958 | E F | admin |  | 300 líneas literales solo en español en 32 archivos de lib que importa el Super Admin; no todas se ven | apps/web/lib/soporte-equipo.ts:246 |
 | 1959 | E | mi-cuenta |  | Menores sin cambio: candado dentro de la función y nota de ayuda | packages/db/migrations/0264_fusion_una_persona_una_vez.sql:309 |
 | 1960 | E | ci |  | Sigue esperando la base y tocando enseguida | pruebas/e2e/svc4h2.cjs:28 |
 | 1969 | E | ci |  | Artefactos sin número de intento en el nombre | .github/workflows/ci.yml:453 |
@@ -899,10 +900,10 @@ Clase: H hecha · B bloquea · E espera · D depende. «F» = fallo visible hoy.
 | 2241 | E | infra |  | Sigue entrando como tolatino. | .github/workflows/tiendas.yml:379 |
 | 2243 | B | seguridad |  | Resto de seguridad: la decisión CE pide cerrarlo antes de abrir. Detalle en el documento privado. | packages/db/migrations/0474_cuenta_cobro_sin_pausa.sql:15 |
 | 2245 | D | legal | abogado | Texto publicado dice 90 días; falta confirmarlo en la página de Telnyx. | docs/legal/terceros.json:58 |
-| 2246 | B | seguridad |  | Resto de seguridad: la decisión CE pide cerrarlo antes de abrir. Detalle en el documento privado. | pruebas/e2e/renta4f.cjs:7 |
-| 2248 | B | seguridad |  | Resto de seguridad: la decisión CE pide cerrarlo antes de abrir. Detalle en el documento privado. | packages/db/migrations/0440_alcohol_edad_id.sql:282 |
+| 2246 | E | ci |  | Prueba inestable sin causa hallada. | pruebas/e2e/renta4f.cjs:7 |
+| 2248 | E | ci |  | Pasada de rendimiento pendiente. | packages/db/migrations/0440_alcohol_edad_id.sql:282 |
 | 2249 | B | seguridad |  | Resto de seguridad: la decisión CE pide cerrarlo antes de abrir. Detalle en el documento privado. | apps/web/lib/reportes.ts:111 |
-| 2250 | B | seguridad |  | Resto de seguridad: la decisión CE pide cerrarlo antes de abrir. Detalle en el documento privado. | pruebas/correr.mjs:85 |
+| 2250 | E | ci |  | Cuelgue visto dos veces; sin causa. | pruebas/correr.mjs:85 |
 | 2251 | B | seguridad |  | Resto de seguridad: la decisión CE pide cerrarlo antes de abrir. Detalle en el documento privado. | sin comprobar aquí |
 | 2253 | E | ci |  | base.sh solo agrega llaves ausentes, no vacías. | pruebas/servir/base.sh:91 |
 | 2256 | E | panel |  | «Nuevo envío», términos del fijo y varios avisos siguen sin conectar; sin botones muertos. | apps/web/app/panel/Envios.tsx:31 |
@@ -912,7 +913,7 @@ Clase: H hecha · B bloquea · E espera · D depende. «F» = fallo visible hoy.
 | 2262 | E | avisos |  | Decisión antes de encender el interruptor de SMS, hoy apagado. | docs/LAUNCH-CHECKLIST.md:2262 |
 | 2263 | E | apps |  | La señal solo mira onLine; portal cautivo y router sin cubrir. | apps/web/lib/nativo/senal.ts:17 |
 | 2264 | E | eventos |  | La ayuda ya existe; quedan chips y semilla de cola. | docs/ayuda/eventos-buscar-y-ver.md:1 |
-| 2265 | B | seguridad |  | Resto de seguridad: la decisión CE pide cerrarlo antes de abrir. Detalle en el documento privado. | apps/web/app/repartidor/alta-bloques.ts:183 |
+| 2265 | E | repartidor |  | Lo de seguridad está hecho (14 dic); quedan textos menores. | apps/web/app/repartidor/alta-bloques.ts:183 |
 | 2266 | E | repartidor |  | Etapa 2 con candado; activar independiente no crea delivery_drivers. | guardianes/run.mjs:32842 |
 | 2267 | E | repartidor |  | Huecos solo al cambiar de etapa; hoy es 1. | packages/db/migrations/0410_reparto_etapa.sql:5 |
 | 2269 | E | pedidos |  | DoorDash apagado; pendientes de despacho antes de encenderlo. | apps/web/lib/drive-proveedor.ts:15 |
@@ -1036,7 +1037,7 @@ Clase: H hecha · B bloquea · E espera · D depende. «F» = fallo visible hoy.
 | 2400 | E | citas |  | Menores C-1: catálogo json, plan de cuenta borrada, admin de urgencias. | packages/db/migrations/0488_auto_ubicacion.sql:1 |
 | 2403 | D | otra | fundador | Decisiones del fundador del bloque S-24; la línea pide cerrarlas antes de abrir. Detalle en privado. | docs/PROGRESS.md:67 |
 | 2404 | B | seguridad |  | Resto de seguridad: la decisión CE pide cerrarlo antes de abrir. Detalle en el documento privado. | sin comprobar aquí |
-| 2405 | H | citas |  | La parte visible en el repo está (0581). Confirmar con el documento privado antes de marcarla. | packages/db/migrations/0581_operations_entrada_idx.sql:9 |
+| 2405 | B | seguridad |  | Sigue abierta según la coordinadora; una parte está en 0581. Se confirma con quien la abrió. Detalle en privado. | packages/db/migrations/0581_operations_entrada_idx.sql:9 |
 | 2406 | E | ci |  | El flujo imprime avisos pero no falla por ellos. | .github/workflows/estado-sandbox.yml:75 |
 | 2407 | E F | citas |  | La ficha promete «si no, $X» y la app no lo cobra; el panel pide cargo de visita. | apps/web/lib/oficios-texto.ts:35 |
 | 2408 | H | citas |  | Decidido y construido: lo que sobra vuelve al cliente. | apps/web/app/panel/Oficios.tsx:343 |
@@ -1045,7 +1046,7 @@ Clase: H hecha · B bloquea · E espera · D depende. «F» = fallo visible hoy.
 | 2411 | B | seguridad |  | Resto de seguridad: la decisión CE pide cerrarlo antes de abrir. Detalle en el documento privado. | guardianes/run.mjs:4014 |
 | 2412 | E | citas |  | Validez fija de 7 días y otros menores. | apps/web/lib/solicitudes.ts:221 |
 | 2413 | E | ci |  | Guardianes de texto sin repasar por clase. | guardianes/run.mjs:41 |
-| 2414 | B | seguridad |  | Resto de seguridad: la decisión CE pide cerrarlo antes de abrir. Detalle en el documento privado. | pruebas/servir/limpia.sh:1 |
+| 2414 | E | ci |  | Base limpia manual; no está en la herramienta de subida. | pruebas/servir/limpia.sh:1 |
 | 2418 | E | citas |  | Limpiezas por patrón sin barrer y detalles de pantalla. | pruebas/e2e/inm4ib.cjs:31 |
 | 2419 | E | citas |  | Verlo servido; lo demás queda fuera del mandato. | apps/web/app/panel/Citas.tsx:206 |
 | 2420 | E | apps |  | Urgencias fijas; botones del aviso sin probar en teléfono. | apps/web/lib/recordatorios-veh.ts:31 |
