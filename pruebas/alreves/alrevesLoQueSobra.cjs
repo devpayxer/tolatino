@@ -2,10 +2,10 @@
 // final todo queda limpio. Solo textos (sin base). Lo que pasa de verdad en el servidor: pruebas/e2e/deposito-sobra.cjs.
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
-const R = ENT.RAIZ, G = 'loQueSobraVuelve', L = 'apps/web/lib/', D = L + 'deposito-sobra.ts', E = L + 'estimados.ts', S = L + 'citas-salidas.ts', M = 'packages/db/migrations/0587_deposito_que_sobra.sql';
+const R = ENT.RAIZ, G = 'loQueSobraVuelve', L = 'apps/web/lib/', D = L + 'deposito-sobra.ts', E = L + 'estimados.ts', S = L + 'citas-salidas.ts', M = 'packages/db/migrations/0587_deposito_que_sobra.sql', MT = 'packages/db/migrations/0733_minimo_la_visita.sql'; // MT: la última cita_total_final
 // [archivo, texto (una vez), defecto, mensaje que tiene que salir]
 const casos = [
-  [M, "case when coalesce(o.details->>'rubro', '') in ('auto', 'hogar') then 0 else cita_deposito(o.id) end)::integer", 'cita_deposito(o.id))::integer', 'el total no sube hasta el depósito'], // el fallo real
+  [MT, "case when coalesce(o.details->>'rubro', '') in ('auto', 'hogar') then 0 else cita_deposito(o.id) end)::integer", 'cita_deposito(o.id))::integer', 'el total no sube hasta el depósito'], // el fallo real
   [E, 'piso = oficio ? 0 : Number(', 'piso = Number(', 'el mismo piso que cita_total_final'],
   [M, 'greatest(0, greatest(0, v_vuelve) - v_rebaja)', 'greatest(0, v_vuelve)', 'no cuenta la parte de la rebaja'],
   [M, "r.payment_id = p.id and r.status = 'pending'", "r.payment_id = p.id and r.status = 'done'", 'ni lo que ya va de vuelta'],

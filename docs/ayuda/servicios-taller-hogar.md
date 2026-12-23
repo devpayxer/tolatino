@@ -5,11 +5,11 @@ Negocios › Lo que vende. Versión: 22 dic 2026. Audiencia: negocio. Tema: pane
 
 ## Qué hace
 - **Servicios:** cada servicio dice **cómo se cobra**, y eso es lo que el cliente ve:
-  - Auto: precio cerrado · desde (el final va en el estimado) · se cotiza (con un rango típico) · diagnóstico (se
-    descuenta siempre si lo arreglan ahí, o gratis con el arreglo) · por goma · inspección del estado · por tamaño de carro (lavado:
+  - Auto: precio cerrado · desde (el final va en el estimado) · se cotiza (con un rango típico) · diagnóstico (es
+    lo mínimo: si lo arreglan ahí se descuenta de lo aprobado, o es gratis con el arreglo) · por goma · inspección del estado · por tamaño de carro (lavado:
     carro, SUV o van) · grúa (no se reserva: el cliente llama).
   - Un servicio **por goma** (o por sensor o por eje) lo cobra por unidad: el cliente elige la cantidad al reservar y el total es precio × cantidad.
-  - Hogar: visita y diagnóstico (se descuenta siempre, o es gratis con el arreglo) · precio cerrado · por hora (con mínimo) · por
+  - Hogar: visita y diagnóstico (es lo mínimo: se descuenta de lo aprobado, o es gratis con el arreglo) · precio cerrado · por hora (con mínimo) · por
     medida (pie², cuarto o salida, con mínimo) · presupuesto en tu casa · emergencia 24/7 (con el recargo incluido) · plan
     (una visita y un cobro cada mes; otras frecuencias todavía no se ofrecen).
   - **Gratis:** en una **visita** o un **presupuesto en tu casa** (Hogar), y en un **precio cerrado**, un **diagnóstico** o una **inspección** (Auto), puedes

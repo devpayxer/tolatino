@@ -49,9 +49,9 @@ export async function contextoVecino(userId: string, lang: Lang): Promise<Contex
       `select u.first_name as nombre, coalesce(u.home_city_id, 'hzl') as ciudad, c.name as ciudad_nombre, u.lang from users u left join cities c on c.id = coalesce(u.home_city_id, 'hzl') where u.id = $1`, [userId]),
     db().query<{ id: string; number: string; kind: string; status: string; detail: string | null; pago: string | null; negocio: string; nid: string; cuando: string; total: number; desde: boolean; prop: Limite | null; resp: Limite | null }>(
       `select o.id::text, o.number, o.kind, o.status, o.status_detail as detail, o.pay_status as pago, b.name as negocio, b.id as nid,
-              to_char(coalesce(o.scheduled_at, o.sent_at) at time zone coalesce(ci.timezone, 'America/New_York'), 'YYYY-MM-DD HH24:MI') as cuando, coalesce(o.details->>'desde', '') = 'true' as desde,
+              to_char(coalesce(o.scheduled_at, o.sent_at) at time zone coalesce(ci.timezone, 'America/New_York'), 'YYYY-MM-DD HH24:MI') as cuando, coalesce(o.details->>'desde', '') = 'true' and not exists (select 1 from estimate_lines l where l.operation_id = o.id and l.decision = 'ok') as desde,
               case when o.kind = 'appointment' and o.status in ('change_proposed', 'confirmed') then (select ${LIMITE_SQL("p.respond_by", "coalesce(ci.timezone, 'America/New_York')")} from change_proposals p
-                where p.operation_id = o.id and p.side = 'business' and p.status = 'open' and p.respond_by > now() order by p.id desc limit 1) end as prop, o.total_cents as total,
+                where p.operation_id = o.id and p.side = 'business' and p.status = 'open' and p.respond_by > now() order by p.id desc limit 1) end as prop, case when o.kind = 'appointment' and o.status = 'confirmed' and coalesce(o.details->>'rubro', '') in ('auto', 'hogar') then (select t.total from cita_total_final(o.id) t) else o.total_cents end as total,
               case when o.kind = 'appointment' and o.status = 'pending' and o.respond_by > now() and coalesce(o.status_detail, '') <> 'seg' then ${LIMITE_SQL("o.respond_by", "coalesce(ci.timezone, 'America/New_York')")} end as resp
          from operations o join businesses b on b.id = o.business_id left join cities ci on ci.id = o.city_id
         where o.user_id = $1
