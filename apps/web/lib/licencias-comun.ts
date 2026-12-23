@@ -8,6 +8,17 @@ export const LIC_MOTIVO: Record<string, Bi & { boton: Bi }> = {
   otro_estado: { es: "Es de otro estado: aquí hace falta la del estado que te la pide.", en: "It is from another state: you need the one from the state that requires it.", boton: { es: "Es de otro estado", en: "From another state" } },
   vencida: { es: "El registro oficial dice que ya venció.", en: "The official registry says it has expired.", boton: { es: "Ya venció", en: "Expired" } },
 };
+/* Permisos de comida (0690) · La que da una autoridad local (license_kinds.local_issuer) no está en un registro único: el equipo la comprueba con quien la dio y el motivo lo dice así. */
+const MOTIVO_LOCAL: Record<string, Bi> = {
+  no_aparece: { es: "Quien la dio no la encontró.", en: "The issuer could not find it." },
+  numero: { es: "El número no coincide con el que tiene quien la dio.", en: "The number does not match the issuer’s records." },
+  nombre: { es: "Está a nombre de otra persona o negocio.", en: "It is under another person or business." },
+  vencida: { es: "Quien la dio dice que ya venció.", en: "The issuer says it has expired." },
+};
+export const motivoLic = (razon: string, local: boolean): Bi | null => { const m = LIC_MOTIVO[razon], x = (local ? MOTIVO_LOCAL[razon] : undefined) ?? m; return m && x ? { es: x.es, en: x.en } : null; };
+/* Quién la dio, como lo escribe el negocio: una línea de 3 a 80 letras, sin caracteres de control ni invisibles. Nulo = no sirve. La base vuelve a exigir el largo (0690). */
+export const QUIEN_MAX = 80;
+export const quienLaDio = (v: unknown): string | null => { const s = typeof v === "string" ? v.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, " ").replace(/\s+/g, " ").trim() : ""; return s.length >= 3 && s.length <= QUIEN_MAX && /\p{L}/u.test(s) ? s : null; };
 /* Con cuántos días de margen se puede avisar «ya la renové» de una licencia vigente (sus servicios no dejan de salir mientras se revisa). */
 export const RENUEVA_DIAS = 60;
 /* ¿Es un día que existe (AAAA-MM-DD)? «02/30/2027» no llega a la base. */

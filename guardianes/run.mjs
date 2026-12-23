@@ -13573,7 +13573,7 @@ const guardianes = {
       [/const quitadas = !pag \?/, "las fotos que quitó To’Latino se consultan solo con «Tu página»"],
       [/const avOff = !todo \?/, "los avisos del negocio (Más › Lo que te avisamos) solo para el dueño"],
       [/!todo \? null : db\(\)\.query<\{ n: number \}>\(`select count\(\*\)::int as n from support_cases/, "los casos de Soporte del negocio solo para el dueño"],
-      [/\n    pag \? licenciasDe\(id\) : Promise\.resolve\(\[\]\),/, "las licencias se consultan solo con «Tu página»"],
+      [/\n    pag \? licenciasPanel\(id\) : Promise\.resolve\(\[\]\),/, "las licencias se consultan solo con «Tu página»"],
       [/\n    pag \|\| cat \? permisosDe\(id\) : Promise\.resolve\(SIN_PERMISOS\),/, "qué permisos le faltan se consulta solo con «Tu página» o Lo que vendes"],
       [/const licEq = pag && /, "las licencias del equipo se consultan solo con «Tu página»"],
       [/const tope = !\(ord \|\| cat \|\| pay\) \?/, "el uso del plan Free solo con Hoy, Lo que vendes o Cobros"],
