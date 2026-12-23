@@ -21,7 +21,7 @@ export const KINDS: Record<Rubro, readonly string[]> = { auto: AUTO.kinds, hogar
 export type Extra = { n: Bi; p: number; m: number };
 export type Attrs = {
   rng?: [number, number]; sz?: [number, number, number]; days?: [number, number]; w?: "espera" | "deja" | "ambos" | "dom" | "call"; walk?: boolean;
-  per?: "eje" | "goma" | "sensor"; cred?: boolean; alt?: number; free?: boolean; mh?: number; u?: "pie2" | "cuarto" | "salida"; min?: number; sur?: number;
+  per?: "eje" | "goma" | "sensor"; cred?: boolean; alt?: number; free?: boolean; mh?: number; u?: (typeof HOGAR.unidades)[number]; min?: number; sur?: number;
   fr?: "mes" | "temp" | "semana" | "quincena" | "nevada"; cls?: string; sym?: string[]; inc?: Bi[]; no?: Bi[]; x?: Extra[];
   /* C-2b · «precio según la medida»: un servicio por llanta cuyo precio depende de la medida (llantas nuevas o usadas instaladas). No se reserva
      directo: se pregunta el precio (lib/solicitudes.ts, pieza con forma de llanta) o se reserva con un pre-estimado o presupuesto de ese servicio. */
@@ -177,7 +177,10 @@ export function limpiarOficio(rubro: Rubro, p: { k?: unknown; cents?: unknown; d
     if (k === "hora") { if (!cents) return { ok: false, es: "Pon el precio por hora.", en: "Set the hourly price." }; a.mh = ent(s.mh, 1, 8) ?? 1; }
     if (k === "area") {
       if (!cents) return { ok: false, es: "Pon el precio por unidad.", en: "Set the price per unit." };
-      a.u = (["pie2", "cuarto", "salida"].includes(String(s.u)) ? String(s.u) : "pie2") as Attrs["u"];
+      // H-2 · La unidad la dice el dueño: sin una, o con una que no existe, no se guarda (antes valía pie² sin que nadie lo dijera).
+      const u = HOGAR.unidades.find((x) => x === s.u);
+      if (!u) return { ok: false, es: "Elige por qué unidad cobras.", en: "Pick the unit you charge by." };
+      a.u = u;
       const min = ent(s.min, 0, 2_000_000); if (min) a.min = min;
     }
     if (k === "pres") {

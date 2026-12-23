@@ -293,6 +293,11 @@ begin
   end loop;
 end $lleno$;
 
+-- ── 23 dic · Hogar H-2 · Los ejemplos que ya dicen «por pie lineal» (cercas, canaletas) o son por toma llevan esa unidad. Solo negocios de ejemplo; repetible.
+update items i set svc_attrs = i.svc_attrs || jsonb_build_object('u', case when i.name->>'es' = 'Salida nueva' then 'punto' else 'pie' end), updated_at = now()
+  from businesses z where z.id = i.business_id and z.is_demo and z.category_id = 'NEG-HOGAR' and i.module = 'svc' and i.svc_kind = 'area' and i.removed_at is null
+   and ((i.svc_attrs->>'u' = 'pie2' and (i.name->>'es' = 'Canaletas nuevas' or i.descr->>'es' like 'Por pie lineal%')) or (i.svc_attrs->>'u' = 'salida' and i.name->>'es' = 'Salida nueva'));
+
 -- ── 18 dic · A4 · Servicios de Auto de ejemplo (plan: docs/diseno/plan/auto-por-subcategoria.md). Solo negocios de ejemplo (is_demo) de NEG-AUTO y vecinos de prueba
 --    (+15705557xxx). Todo repetible: 1) liga los servicios que ya existen con su subcategoría y plantilla (mismo nombre); 2) completa cada subcategoría del negocio
 --    hasta 5-8 servicios desde sus plantillas encendidas, con precios deterministas (hash del negocio y la clave) válidos según limpiarOficio (lib/oficios.ts);
