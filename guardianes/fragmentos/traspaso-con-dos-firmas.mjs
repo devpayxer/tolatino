@@ -6,7 +6,7 @@
 //   - T9: quien recibe está activo, verificado y sin borrado pedido, al aceptar y al aplicar.
 //   - T11: aceptar no cambia el dueño; lo aplica un Admin que no es ninguna de las dos personas (payload.de, en decidirCambio y en caso_partes).
 //   - T12: al aplicar, bajo los candados, el traspaso sigue aceptado por esa persona y el dueño sigue siendo quien lo pidió.
-//   - T14: un solo sitio escribe el dueño (ponerDueno); la tarjeta del anterior deja de pagar y quien cobra vuelve a mirar que quien paga es el dueño.
+//   - T14: un solo sitio escribe el dueño (ponerDueno); la tarjeta del anterior deja de pagar y quien cobra vuelve a mirar que quien paga es el dueño o tiene el permiso de cobros.
 //   - T18: ni en los 7 días de un cambio de teléfono, ni antes de 72 h desde que consta el aviso al dueño.
 //   - T19: rechazar y cambiar de dueño por otro camino cierran el traspaso, su cambio y su caso en la misma transacción.
 // Lo carga cargarFragmentos (guardianes/run.mjs). Al revés: pruebas/alreves/alrevesTraspaso.cjs.
@@ -45,21 +45,64 @@ export function traspasoConDosFirmas({ readFileSync, existsSync, falla, sinComen
   if (!/if \(!t \|\| t\.st !== "accepted" \|\| t\.a !== x\.a\) return/.test(apl) || !/if \(b\.owner !== t\.de \|\| x\.de !== t\.de\) return/.test(apl) || !antes(apl, "from negocio_traspasos where id = $1::bigint and business_id = $2 for update", "await ponerDueno(")) no(NC, "T12 · al aplicar, el traspaso sigue aceptado por esa persona y el dueño sigue siendo quien lo pidió");
   // T14
   for (const f of archivos.filter((x) => /^apps\/web\/(lib|app)\/.+\.tsx?$/.test(x) && x !== NC)) if (/set owner_user_id = \$/.test(sinComent(f))) no(f, "T14 · un solo sitio cambia el dueño de un negocio: ponerDueno (lib/negocio-cambios.ts)");
-  if (!/update subscriptions set card_pm = null, payer_user_id = null/.test(pon) || !/soltarTarjetaDelAnterior\(c, bid, uid\)/.test(pon) || !/soltarTarjetaDelAnteriorEvento\(c, bid, uid\)/.test(pon)
+  if (!/update subscriptions set card_pm = null, payer_user_id = null/.test(pon) || !/soltarTarjetaDelAnterior\(c, bid\)/.test(pon) || !/soltarTarjetaDelAnteriorEvento\(c, bid\)/.test(pon)
     || !/update sponsorships set auto_renew = false, card_pm = null/.test(fn(PA, "soltarTarjetaDelAnterior")) || !/update event_sponsorships set auto_renew = false, card_pm = null/.test(fn(PE, "soltarTarjetaDelAnteriorEvento"))) no(NC, "T14 · al cambiar el dueño, la tarjeta del anterior deja de pagar Pro y los patrocinios no se renuevan");
   if (!/insert into payout_holds [^`]*'traspaso'/.test(pon)) no(NC, "T15 · al cambiar el dueño, los envíos al banco esperan a que confirme la cuenta de cobro");
   if (!/NC\.ponerDueno\(c, q\.business_id!, cl\.user_id, "claim", s\.id\)/.test(rec)) no(AC, "T14 · un reclamo aprobado cambia el dueño por ponerDueno");
   const anota = fn(SU, "anotarCobro");
-  if (!antes(anota, "'sub-cobro:'", "for share") || !antes(anota, "for share", "PAGA_EL_DUENO, [s.business_id, s.payer_user_id]") || !antes(anota, "PAGA_EL_DUENO, [s.business_id, s.payer_user_id]", "insert into subscription_charges")) no(SU, "T14 · un cobro nuevo de Pro mira, bajo su candado, que quien paga sigue siendo el dueño");
-  if (!antes(fn(SU, "terminarCobro"), "PAGA_EL_DUENO, [s.business_id, a.payer]", "pasarela.cobrarDirecto(")) no(SU, "T14 · un cobro de Pro que nunca salió no sale si quien paga ya no es el dueño");
+  if (!antes(anota, "'sub-cobro:'", "for share") || !antes(anota, "for share", "PAGA_HOY, [s.business_id, s.payer_user_id]") || !antes(anota, "PAGA_HOY, [s.business_id, s.payer_user_id]", "insert into subscription_charges")) no(SU, "T14 · un cobro nuevo de Pro mira, bajo su candado, que quien paga todavía puede pagar ese negocio");
+  if (!antes(fn(SU, "terminarCobro"), "PAGA_HOY, [s.business_id, a.payer]", "pasarela.cobrarDirecto(")) no(SU, "T14 · un cobro de Pro que nunca salió no sale si quien paga ya no puede pagar ese negocio");
   // T18
   if (!/kind = 'phone' and at > now\(\) - make_interval\(days => \$2::int\)/.test(fre) || !/DIAS_TELEFONO = 7\b/.test(sinComent(TR)) || !/const f = await freno\(c, b, userId\);\s+if \(f\) return f;/.test(ped)) no(TR, "T18 · no se pide en los 7 días siguientes a cambiar el teléfono de la cuenta");
-  if (!/export const HORAS_AVISO = 72;/.test(sinComent(NC)) || !/if \(t\.faltan === null\) return/.test(apl) || !/if \(t\.faltan > 0\) return/.test(apl) || !/if \(v === true\) await qAcceso\(SISTEMA, `update negocio_traspasos set owner_notified_at = now\(\)/.test(fn(TR, "avisarAlDueno"))) no(NC, "T18 · no se aplica antes de 72 h desde que consta el aviso al dueño");
+  if (!/export const HORAS_AVISO = 72;/.test(sinComent(NC)) || !/if \(t\.faltan === null\) return/.test(apl) || !/if \(t\.faltan > 0\) return/.test(apl) || !/if \(v === true\) await qAcceso\(SISTEMA, `update negocio_traspasos t set owner_notified_at = now\(\)[^`]*from notifications n [^`]*n\.sms_status in \('pruebas', 'pendiente', 'enviado', 'respaldo'\) or n\.push_status in \('pruebas', 'pendiente', 'enviado'\)/.test(fn(TR, "avisarAlDueno"))) no(NC, "T18 · no se aplica antes de 72 h desde que consta un aviso al dueño que salió por SMS o al teléfono");
   // T19
   if (!/update sensitive_changes set status = 'rejected'/.test(cer) || !/update queue_items set status = 'decided', decision = 'canceled'/.test(cer) || !/insert into audit_entries/.test(cer)) no(NC, "T19 · cerrar un traspaso cierra su cambio y su caso, con auditoría");
   if (!/await cerrarVivos\(c, bid, aprobo, avisos\);/.test(pon)) no(NC, "T19 · un cambio de dueño por otro camino cierra el traspaso vivo");
   if (!/set status = 'applied', ended_at = now\(\)/.test(apl) || !/estado: "rejected", actor: \{ kind: "staff", id: s\.id \}/.test(dec) || !/tpl: "traspaso_rechazado"/.test(dec)) no(AC, "T19 · aplicar o rechazar termina el traspaso en la misma transacción y lo saben las dos personas");
   // Uno vivo por negocio, solo avanza y su tabla es del sistema.
   if (!/create unique index if not exists negocio_traspasos_vivo_uq on negocio_traspasos \(business_id\) where status in \('offered', 'accepted'\)/.test(sql) || !/force row level security/.test(sql)) no(M, "un traspaso vivo por negocio, con RLS forzada");
-  if (!/if new\.status not in \('offered', 'accepted'\) then new\.to_phone_enc := null; new\.to_phone_hash := null; end if;/.test(ultimaFn("negocio_traspasos_fija"))) no(M, "lo terminado suelta el teléfono completo");
+  if (!/if new\.status not in \('offered', 'accepted'\) then new\.to_phone_enc := null; new\.to_phone_hash := null; new\.code_hash := null; end if;/.test(ultimaFn("negocio_traspasos_fija"))) no(M, "lo terminado suelta el teléfono completo y las huellas");
+
+  // Lo que pidió la revisión del 23 dic (R1–R12): dinero, candados y avisos alrededor del cambio de dueño.
+  const VE = "apps/web/lib/pagos/verificacion.ts", CF = "apps/web/lib/cobro-fuera.ts", AD = "apps/web/app/admin/acciones-dinero.ts", PB = "apps/web/lib/pagos-banco.ts", BA = "apps/web/lib/barrido.ts", CO = "apps/web/lib/sms/codigo.ts", PU = "apps/web/lib/datos/purgar.ts";
+  for (const f of [VE, CF, AD, PB, BA, CO, PU]) if (!existsSync(f)) return no(f, "falta una pieza del cambio de dueño");
+  // R1 · Lo que esperaba al banco del anterior se suelta; lo que Stripe ya cobró se devuelve, nunca se aplica.
+  const des = fn(AC, "despuesDeCambiarDueno"), comp = fn(SU, "completarRenovacion"), dda = fn(SU, "devolverDelAnterior"), cob = fn(SU, "cobrarPeriodo");
+  if (!/soltarVerificacionesDelAnterior\(negocio, dueno\)\.catch\(/.test(des) || !/if \(duenoCambiado\) await despuesDeCambiarDueno\(duenoCambiado, avisosNeg\)/.test(dec) || !/await despuesDeCambiarDueno\(/.test(rec)) no(AC, "R1 · después de cambiar el dueño (reclamo, traspaso o fusión) se suelta lo que esperaba al banco del anterior");
+  if (!/soltarVerificaciones\(negocio, dueno\)/.test(fn(SU, "soltarVerificacionesDelAnterior")) || !/soltarRenovDelAnterior\(negocio\)/.test(fn(SU, "soltarVerificacionesDelAnterior")) || !/\["verificacionesDelAnterior", /.test(sinComent(BA))) no(SU, "R1 · se sueltan las de Pro y las de los patrocinios, y el barrido repite lo que falle");
+  if (!antes(comp, "PAGA_HOY, [negocio, paga]", "insert into subscription_events") && !antes(comp, "PAGA_HOY, [negocio, paga]", "ev.rowCount")) no(SU, "R1 · un cobro confirmado por quien ya no puede pagar ese negocio no se aplica");
+  if (!/if \(ajena\) await devolverDelAnterior\(negocio, pi\)/.test(comp) || !antes(dda, "for update", "anotarDevolucionSinAplicar(c,") || !antes(dda, "anotarDevolucionSinAplicar(c,", "ejecutarDevolucionSobra(") || !/await sinAplicar\(/.test(dda)) no(SU, "R1 · se devuelve una vez, anotado antes de la pasarela, y el equipo de dinero lo sabe (charge_unapplied)");
+  if (!/if \(await aplicada\(x\.idem\)\) \{ cobrado = true; return; \}/.test(fn(SU, "soltarVerificaciones")) || (sinComent(SU).match(/\bcobrado = true/g) ?? []).length !== 1) no(SU, "R1 · cuenta como cobrado solo lo que quedó aplicado al plan");
+  if (!antes(cob, "await soltarVerificaciones(s.business_id)", "!s.card_pm || !s.payer_user_id")) no(SU, "R1 · un plan sin tarjeta también mira lo que esperaba al banco");
+  if (["verificacionDe", "confirmarVerificacion", "simularBanco"].some((n) => !/!\(await aunPuede\(a, userId\)\)/.test(fn(VE, n))) || !/a\.kind !== "renovacion" \|\| \([^;]*puedeConfirmarPro\(a\.business_id, userId\)/.test(sinComent(VE))) no(VE, "R1 · la verificación de una renovación de Pro es solo de quien todavía puede pagar ese negocio");
+  if (!/if \(q\.e === "hecho" && x\.sinDueno\) \{\s*await CF\.devolverSinAplicar\(a, q\.pi\);\s*return \{ ok: false/.test(sinComent(PA)) || !/const cobro: Cobro = \{ sinDueno: !s\.card_pm, /.test(fn(PA, "vencerUno")) || !/const cobro: Cobro = \{ sinDueno: !s\.card_pm, /.test(fn(PE, "vencerUnoEvt")) || !antes(fn(CF, "devolverSinAplicar"), "anotarDevolucionSinAplicar(c,", "ejecutarDevolucionSobra(")) no(PA, "R1 · la renovación de un patrocinio que confirmó el dueño anterior se devuelve, no se aplica");
+  // R2 · La pausa por cambio de dueño tiene salida del equipo.
+  const qui = fn(AD, "pausaTraspasoQuitar");
+  if (!antes(qui, 's.puede("tx", "aprobar")', "update payout_holds") || !antes(qui, "m.length < 3", "update payout_holds") || !antes(qui, "esSuNegocio(db(), s.id, id)", "update payout_holds") || !/cause = 'traspaso' and released_at is null/.test(qui) || !/await auditar\(c, /.test(qui) || !/reason: m/.test(qui)) no(AD, "R2 · quitar la pausa por cambio de dueño pide permiso, motivo, que no sea su negocio y auditoría");
+  if (!/SIGUEN\(a\.causas\)/.test(fn(AD, "pagosPausar"))) no(AD, "R2 · el mensaje nombra la causa verdadera de la pausa");
+  // R3 · Las sillas no se pausan por el cambio de dueño.
+  if (!/silla := exists \([^;]*s\.cause <> 'traspaso'\)/.test(ultimaFn("pausa_pagos_aplicar")) || !/update member_payout_accounts set payouts_paused = silla/.test(ultimaFn("pausa_pagos_aplicar")) || !/tg_table_name = 'stripe_accounts' or h\.cause <> 'traspaso'/.test(ultimaFn("cuenta_nace_con_pausa"))) no(M, "R3 · la causa 'traspaso' pausa la cuenta del negocio, no las de las sillas");
+  // R4 · Paga el dueño o alguien activo con el permiso de cobros; con otro dueño la tarjeta se suelta sin mirar de quién era.
+  if (!/pb\.owner_user_id = \$\{uid\}/.test(sinComent(SU)) || !/pm\.status = 'active' and \(pm\.kind = 'owner' or \(pm\.panel_off_at is null and pm\.panel_access && '\{all,pay\}'::text\[\]\)\)/.test(sinComent(SU))) no(SU, "R4 · Pro lo paga el dueño o alguien activo de su equipo con el permiso de cobros");
+  if (!/if \(b\.owner !== uid\) \{\s*await c\.query\(`update subscriptions set card_pm = null, payer_user_id = null/.test(pon) || /payer_user_id is distinct from|payer_user_id <> \$/.test(pon + fn(PA, "soltarTarjetaDelAnterior") + fn(PE, "soltarTarjetaDelAnteriorEvento"))) no(NC, "R4 · al cambiar el dueño la tarjeta se suelta siempre, sea de quien sea");
+  // R5
+  if (!/e\.cause <> 'suspension' and e\.released_at is null\) as otra/.test(sinComent(PB))) no(PB, "R5 · cualquier causa distinta de la suspensión cuenta: con ella abierta no se avisa «reanudados»");
+  // R6 · R7
+  const tom = fn(NC, "tomarTraspasos");
+  if (!/if \(\(await cambiosVivos\(c, negocios\)\)\.some\(\(x\) => !T\.includes\(x\)\)\) throw new TraspasoCambio\(\)/.test(tom) || !antes(tom, "from businesses", "throw new TraspasoCambio()")) no(NC, "R6 · con el negocio bloqueado se vuelven a leer los cambios vivos; si nació uno, se deshace");
+  for (const [f, t] of [[AC, dec], [AC, rec], [TR, fn(TR, "cancelarTraspaso")], [TR, fn(TR, "barrerTraspasos")], [PU, fn(PU, "purgarCuenta").replace("const r = await conTraspasos(vuelta)", "conTraspasos(() => tx(")]]) if (!/conTraspasos\(\(\) => tx(?:Acceso)?\(/.test(t)) no(f, "R6 · quien toma los candados del traspaso vuelve a empezar si nació un cambio (conTraspasos)");
+  for (const [n, t] of [["ponerDueno", pon], ["tomarTraspasos", tom], ["cerrarTraspaso", cer], ["aplicarTransferencia", apl]]) if (!antes(t, "await accesoPuesto(c)", "await volverAcceso(c, ")) no(NC, `R7 · ${n} le devuelve a la transacción la declaración de quien llama`);
+  // R9
+  if (!/estado: "expired"/.test(fn(TR, "barrerTraspasos")) || !/\["traspasos", /.test(sinComent(BA)) || !/t\.status = 'offered' and t\.to_phone_hash = \$1/.test(sinComent(PU))) no(TR, "R9 · lo ofrecido que nadie aceptó vence en el barrido y al purgar la cuenta de ese teléfono");
+  // R10
+  if (!antes(fn(CO, "smsTraspaso"), "enBajaSms(tel)) return;", "await enviarSms(")) no(CO, "R10 · el SMS a quien recibe respeta STOP");
+  // R11
+  if (!/motivo: dicho \}/.test(dec) || /tpl: "traspaso_rechazado"[^}]*motivo: m\b/.test(dec)) no(AC, "R11 · a las dos personas les llega un motivo de la lista fija; el texto del equipo queda en la auditoría");
+  // R13 · Lo que ve cada quien: los nombres del equipo solo al aceptar; quien ya lo dio, solo lo terminado; la ficha 360, con su permiso y sin teléfono.
+  const ter = fn(TR, "terminadoDe"), f36 = fn(TR, "traspasosDelNegocio");
+  if (!/gente: suyo \? v\.gente : \[\]/.test(fn(TR, "verTraspaso")) || !/de: suyo \? de : corto/.test(fn(TR, "verTraspaso"))) no(TR, "R13 · antes de aceptar, cuántas personas y el dueño con su inicial, sin nombres");
+  if (!/t\.from_user = \$2::uuid and t\.status = 'applied' and t\.ended_at > now\(\) - make_interval\(days => \$3::int\)/.test(ter)) no(TR, "R13 · lo terminado lo ve solo quien lo dio, y unos días");
+  if (!/if \(!s\.puede\("neg", "ver"\)/.test(f36) || !/b\.city_id = any\(\$2::text\[\]\)/.test(f36) || /phone|last4/.test(f36)) no(TR, "R13 · la ficha 360 pide ver Negocios y la ciudad, y no lleva teléfonos");
+  // R12
+  if (!/!\(await daActiva\(c, t\.de\)\)/.test(ace) || !antes(apl, "!(await daActiva(c, t.de))", "await ponerDueno(") || !/not in \('suspended', 'banned', 'deleted', 'merged'\)/.test(fn(NC, "daActiva"))) no(NC, "R12 · con la cuenta de quien lo da suspendida o baneada ni se acepta ni se aplica");
 }

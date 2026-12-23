@@ -201,7 +201,7 @@
     "door_staff": { "equipo": ["invited_by", "removed_by"], "reglas": [ { "col": "user_id", "accion": "guardar", "porque": "negocio", "exporta": "portero", "fusion": "no" } ] },
     "negocio_traspasos": { "reglas": [
       { "col": "from_user", "accion": "vaciar", "fusion": "no", "exporta": "traspasos_dados", "set": { "to_phone_enc": "null", "to_phone_hash": "null", "to_phone_last4": "null", "code_hash": "null" } },
-      { "col": "to_user", "accion": "vaciar", "fusion": "no", "exporta": "traspasos_recibidos", "set": { "to_phone_enc": "null", "to_phone_hash": "null", "to_phone_last4": "null", "code_hash": "null" } } ] },
+      { "col": "to_user", "accion": "vaciar", "fusion": "no", "set": { "to_phone_enc": "null", "to_phone_hash": "null", "to_phone_last4": "null", "code_hash": "null" } } ] },
     "door_sessions": { "equipo": ["revoked_by"], "reglas": [
       { "col": "user_id", "accion": "guardar", "porque": "negocio", "fusion": "no" },
       { "col": "member_user_id", "accion": "guardar", "porque": "negocio", "fusion": "no" } ] },
@@ -596,7 +596,7 @@
     "rsvps": {"sale": ["id", "event_date_id", "event_id", "city_id", "user_id", "party", "status", "hold_until", "door_code", "reminded_at", "doors_notified_at", "cancelled_at", "created_at", "updated_at", "arrived_n"], "no": {}},
     "waitlist": {"sale": ["id", "event_date_id", "event_id", "city_id", "user_id", "party", "status", "hold_id", "offered_at", "offer_expires_at", "created_at", "updated_at"], "no": {}},
     "door_staff": {"sale": ["id", "business_id", "city_id", "user_id", "display_name", "phone_last4", "invite_code", "invite_expires_at", "scope", "event_ids", "role", "status", "removed_at", "accepted_at", "created_at", "updated_at"], "no": {"phone_enc": "nunca", "phone_hash": "nunca", "removed_reason": "nota", "removed_by": "otra", "invited_by": "otra"}},
-    "negocio_traspasos": {"sale": ["id", "business_id", "city_id", "from_user", "to_user", "to_phone_last4", "status", "change_id", "owner_notified_at", "expires_at", "created_at", "accepted_at", "ended_at"], "no": {"to_phone_enc": "nunca", "to_phone_hash": "nunca", "code_hash": "nunca", "end_reason": "nota"}},
+    "negocio_traspasos": {"sale": ["id", "business_id", "city_id", "from_user", "to_phone_last4", "status", "change_id", "owner_notified_at", "expires_at", "created_at", "accepted_at", "ended_at"], "no": {"to_user": "otra", "to_phone_enc": "nunca", "to_phone_hash": "nunca", "code_hash": "nunca", "end_reason": "nota"}},
     "private_event_asks": {"sale": ["id", "operation_id", "kind", "party_size", "starts_at", "note", "user_id", "created_at"], "no": {}},
     "private_event_acceptances": {"sale": ["id", "quote_id", "operation_id", "kind", "user_id", "ip", "payment_id", "created_at"], "no": {}},
     "coin_entries": {"sale": ["id", "user_id", "city_id", "delta", "reason_key", "ref_kind", "ref_id", "reverses_id", "reason", "created_at"], "no": {"by_staff": "otra"}},

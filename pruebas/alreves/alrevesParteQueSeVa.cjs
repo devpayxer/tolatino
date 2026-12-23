@@ -111,7 +111,7 @@ const casos = [
   [G, L + 'barrido.ts', '["partesCierre"', '["partesCierreNo"'],
   [G, 'packages/db/migrations/0701_lo_que_nadie_acepto.sql', 'no está dando servicio por ahora', 'está suspendido'],
   // Los pagos al banco: las sillas fuera, sin causa única, suspender no pausa, la app escribe la columna, Stripe no se entera.
-  [G, M70, 'update member_payout_accounts', 'update member_payout_accounts_no'],
+  [G, require('../lib/ultima-fn.cjs').archivoUltimaFn('pausa_pagos_aplicar'), 'update member_payout_accounts', 'update member_payout_accounts_no'],
   [G, M70, 'create unique index if not exists payout_holds_abierta_uq', 'create index if not exists payout_holds_abierta_uq'],
   [G, M70, 'create trigger businesses_pausa_pagos after update of status on businesses', 'create trigger businesses_pausa_pagos after update of name on businesses'],
   [G, L + 'pagos-banco.ts', 'pasarela.cuentaPagos(x.acct, x.paused)', 'pasarela.cuentaPagos(x.acct, false)'],

@@ -578,6 +578,18 @@ export async function alertaSinAplicar(a: Intencion, detalle: Bi) {
     es: `Se cobró ${QUE[a.kind].es} (${money(a.monto)}) cuando ya no aplicaba: ${detalle.es} No se aplicó. Decide si se devuelve.`,
     en: `${QUE[a.kind].en[0]!.toUpperCase()}${QUE[a.kind].en.slice(1)} was charged (${money(a.monto)}) when it no longer applied: ${detalle.en} It was not applied. Decide whether to refund it.` } }).catch(() => undefined);
 }
+/* 23 dic (plan cta2) · Lo que Stripe cobró con la verificación de quien ya no manda en el negocio: no se aplica y se devuelve solo. Primero la devolución anotada (una por
+   cobro), después la intención y la verificación cerradas, y al final la pasarela: cortado donde sea, la siguiente vuelta llega a lo mismo. El equipo de dinero lo sabe. */
+export async function devolverSinAplicar(a: Intencion, pi: string): Promise<void> {
+  const RS = await import("./revision-pasarela");
+  const dev = await tx((c) => RS.anotarDevolucionSinAplicar(c, { t: "offsession_charges", id: a.id, pi, monto: a.monto, negocio: a.negocio, ciudad: a.ciudad ?? null }));
+  await rechazarSinCobro(a.id, "devuelto");
+  await cerrarVerif(pi, true);
+  await (await import("./dinero-alertas")).alertar("offsession_unapplied", a.idem, { monto: a.monto, negocio: a.negocio, ciudad: a.ciudad, detalle: {
+    es: `Se cobró ${QUE[a.kind].es} (${money(a.monto)}, ${pi}) a quien pagaba antes de cambiar el dueño: no se aplicó y su devolución sale sola. Mira en Stripe que haya salido.`,
+    en: `${QUE[a.kind].en[0]!.toUpperCase()}${QUE[a.kind].en.slice(1)} was charged (${money(a.monto)}, ${pi}) to whoever paid before the owner changed: it was not applied and its refund goes out by itself. Check in Stripe that it went out.` } }).catch(() => undefined);
+  if (dev) await RS.ejecutarDevolucionSobra(dev);
+}
 /* 29 nov (LAUNCH 9q, revisión de 0243 (3)) · Con una verificación del banco viva no hay alerta: quien paga todavía puede confirmarla (no es «Stripe no
    contesta»); al vencer, su flujo la cierra y, si algo queda en camino, la consulta vuelve a mirarla y alerta entonces. */
 async function alertaVieja(a: Intencion) {

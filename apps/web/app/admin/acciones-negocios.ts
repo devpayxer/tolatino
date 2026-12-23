@@ -153,7 +153,7 @@ export async function restaurar(id: string, motivo: string): Promise<ResAdm> {
   }, E2("Restaurado.", "Restored."));
   if (r.ok && suspendido) {
     const p = await (await import("@/lib/pagos-banco")).pausaPorEstado(id).catch((e) => { console.error(`[restaurar] los pagos de ${id}: los retoma el barrido`, e); return null; });
-    if (p?.pausados) return { ok: true, mensaje: E2("Restaurado. Sus pagos al banco siguen en pausa: el equipo los pausó aparte.", "Restored. Its bank payouts stay paused: the team paused them separately.") };
+    if (p?.pausados) return { ok: true, mensaje: E2("Restaurado. Sus pagos al banco siguen en pausa por otra causa: mírala en Dinero.", "Restored. Its bank payouts stay paused for another reason: see it in Money.") };
   }
   return r;
 }

@@ -97,7 +97,9 @@ export async function tarjetaDe(userId: string, pm: string) {
    29 nov (revisión de Fable de 61f4aba) · forzar dice por qué: «apagada» (se apagó «Renovar») o «no_sigue» (el negocio o el evento dejó de estar publicado):
    cada uno con su motivo (antes los dos decían «apagaste la renovación»). */
 export type Cobro = { kind: "negocio" | "evento"; negocio: string; ciudad: string; payer: string; pm: string; centavos: number; idem: string; razon: "compra" | "renovacion"; meta: Record<string, string>; enSesion?: boolean; ref?: string;
-  periodo?: { desde: string; hasta: string }; forzar?: false | "apagada" | "no_sigue" };
+  periodo?: { desde: string; hasta: string }; forzar?: false | "apagada" | "no_sigue";
+  /* 23 dic · La tarjeta se soltó porque el negocio cambió de dueño (soltarTarjetaDelAnterior): lo que su banco confirme después nunca renueva; se devuelve. */
+  sinDueno?: boolean };
 /* intencion/idem/centavos: fuera de sesión, la intención anotada (quien llama la cierra con marcarHecho en su transacción y anota el pago con ESA llave y
    ESE monto). enCamino: Stripe no contestó; nada cambia (ni se termina el patrocinio ni se avisa) y el barrido la termina con la misma llave.
    29 nov (0247) · espera: el banco pide que quien pagó el patrocinio confirme la renovación (su verificación, viva): nada cambia todavía (ni termina ni «no se
@@ -109,6 +111,7 @@ export type Cobrado = { ok: true; pi: string; marca: string | null; l4: string |
    cuando la renovación esperaba que quien la paga la confirmara con su banco y no se confirmó: lo que pasó, y que no se cobró nada. */
 export const RENOV_VENCIDA: Bi = { es: "no se confirmó con tu banco a tiempo y no se cobró nada", en: "it was not confirmed with your bank in time and nothing was charged" };
 export const RENOV_BANCO_NO: Bi = { es: "tu banco no confirmó el cobro y no se cobró nada", en: "your bank did not confirm the charge and nothing was charged" };
+export const RENOV_OTRO_DUENO: Bi = { es: "el negocio cambió de dueño y lo que se cobró se devuelve a esa tarjeta", en: "the business changed owners and what was charged is refunded to that card" };
 export const RENOV_APAGADA: Bi = { es: "apagaste la renovación antes de confirmarla con tu banco y no se cobró nada", en: "you turned off the renewal before confirming it with your bank and nothing was charged" };
 /* 29 nov (revisión de Fable de 61f4aba) · Cuando lo que se renovaba dejó de estar publicado mientras esperaba al banco (el patrocinio de un evento no se puede
    aplicar a un evento que no se ve: la base no lo deja). */
@@ -182,6 +185,10 @@ export async function cobrar(x: Cobro): Promise<Cobrado> {
       cerrada: { es: "Cerrada sola: quien pagó el patrocinio confirmó la renovación con su banco en ese momento; el patrocinio se renovó con ese cobro.", en: "Closed by itself: whoever paid for the sponsorship confirmed the renewal with their bank at that moment; the sponsorship renewed with that charge." } }, !!x.forzar, true);
     if (q.e === "espera") return { ok: false, msg: RENOV_ESPERA, espera: { pi: VC.pi, vence: VC.vence, monto: a.monto } };
     if (q.e === "calla") return { ok: false, msg: CF.EN_CAMINO, enCamino: true };
+    if (q.e === "hecho" && x.sinDueno) {
+      await CF.devolverSinAplicar(a, q.pi);
+      return { ok: false, sinVerificar: true, msg: RENOV_OTRO_DUENO };
+    }
     await CF.cerrarVerif(VC.pi, q.e === "hecho");
     if (q.e === "no") {
       // Una vez: quien rechaza la intención (where status = 'pending'). Si otra llegada la cerró, lo que dejó: hecha (se renueva con ese cobro) o rechazada.
@@ -740,6 +747,14 @@ export async function renovSueltasEnEspera(kind: "patrocinio_negocio" | "patroci
         and exists (select 1 from payment_actions pa where pa.base_idem = q.idem_key || '-cobro' and pa.status = 'pendiente' and pa.expires_at > now())
       order by q.id limit 100`, [kind])).rows;
 }
+/* 23 dic (plan cta2) · Después de cambiar el dueño: las renovaciones de sus patrocinios que esperaban al banco de quien pagaba antes se cierran en el acto (cerrarRenovEnEspera ›
+   el vencimiento con sinDueno: el intento se cancela en Stripe; si ya estaba cobrado, se devuelve). La que no conteste la sigue el barrido por el mismo camino. */
+export async function soltarRenovDelAnterior(negocio: string): Promise<void> {
+  const L = (await db().query<{ id: string; ev: boolean }>(
+    `select s.id::text, false as ev from sponsorships s where s.business_id = $1 and s.status = 'activo' and s.card_pm is null and ${RENOV_BANCO_SQL("patrocinio_negocio", "s")}
+     union all select s.id::text, true from event_sponsorships s where s.business_id = $1 and s.status = 'activo' and s.card_pm is null and ${RENOV_BANCO_SQL("patrocinio_evento", "s")}`, [negocio])).rows;
+  for (const x of L) await cerrarRenovEnEspera(x.ev ? "evento" : "negocio", x.id);
+}
 /* Lo que dice la pantalla de eso (msg), con lo que pasó de verdad. */
 export const renovEnEsperaDice = async (q: "renovado" | "cerrada" | null): Promise<{ msg?: Bi }> => q === "renovado"
   ? { msg: { es: "Tu banco ya había confirmado la renovación: el patrocinio se renovó con ese cobro y ya no se renueva solo.", en: "Your bank had already confirmed the renewal: the sponsorship renewed with that charge and will not renew by itself again." } }
@@ -1000,7 +1015,7 @@ async function vencerUno(id: string): Promise<Vencido | null> {
       const centavos = s.duration === "week" ? P.week : P.month, idem = `pat-negocio-renov-${id}`;
       // Una renovación ya anotada se cobra con SU monto (el de Configuración el día que se anotó), nunca con otro.
       const aCobrar = camino?.monto ?? centavos;
-      const cobro: Cobro = { kind: "negocio", negocio: s.business_id, ciudad: s.city_id, payer: s.payer_user_id, pm: tarjeta!.pm, centavos: aCobrar, idem, razon: "renovacion", meta: { business_id: s.business_id, category_id: s.category_id }, ref: id };
+      const cobro: Cobro = { sinDueno: !s.card_pm, kind: "negocio", negocio: s.business_id, ciudad: s.city_id, payer: s.payer_user_id, pm: tarjeta!.pm, centavos: aCobrar, idem, razon: "renovacion", meta: { business_id: s.business_id, category_id: s.category_id }, ref: id };
       // 0247 · Con su período (la renovación en camino guarda su puesto) y, si la renovación se apagó o el negocio ya no está publicado mientras esperaba al
       // banco, sin seguir esperando (forzar: su intento se cancela; si ya la habían confirmado, se renueva con ese cobro).
       const p = await cobrar({ ...cobro, periodo: { desde: f.a, hasta: f.b }, forzar: !s.auto_renew ? "apagada" : !s.b_on ? "no_sigue" : false });
@@ -1124,8 +1139,8 @@ export async function terminarPorAdmin(staffId: string, ciudades: string[], id: 
     : { es: "Patrocinio terminado sin devolver. Quedó en la auditoría.", en: "Sponsorship ended with no refund. It is in the audit log." } };
 }
 
-/* 23 dic (plan cta2, T14) · El negocio cambió de dueño (lib/negocio-cambios.ts › ponerDueno, en su transacción): los patrocinios vivos del negocio que pagó otra persona se cumplen
-   hasta su fecha y no se renuevan; su tarjeta sale de la fila. */
-export async function soltarTarjetaDelAnterior(c: PoolClient, negocio: string, dueno: string): Promise<void> {
-  await c.query(`update sponsorships set auto_renew = false, card_pm = null, updated_at = now() where business_id = $1 and status in ('activo', 'reservado') and payer_user_id <> $2::uuid`, [negocio, dueno]);
+/* 23 dic (plan cta2, T14) · El negocio cambió de dueño (lib/negocio-cambios.ts › ponerDueno, en su transacción): los patrocinios vivos del negocio, los haya pagado quien los haya pagado, se cumplen
+   hasta su fecha y no se renuevan; la tarjeta sale de la fila. */
+export async function soltarTarjetaDelAnterior(c: PoolClient, negocio: string): Promise<void> {
+  await c.query(`update sponsorships set auto_renew = false, card_pm = null, updated_at = now() where business_id = $1 and status in ('activo', 'reservado')`, [negocio]);
 }

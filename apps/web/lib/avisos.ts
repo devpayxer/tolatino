@@ -44,7 +44,7 @@ async function salirSms(tabla: "notifications" | "phone_messages", id: string, t
 
 /* 7h · ¿Este teléfono pidió STOP al número de SMS de To'Latino? (compa_canal_consent; la última palabra manda). Ante la duda (la base falla), no se
    manda: mejor un SMS de menos que uno a quien pidió que no. */
-async function enBajaSms(tel: string): Promise<boolean> {
+export async function enBajaSms(tel: string): Promise<boolean> {
   try {
     const { huella } = await import("./cifrado");
     return !!(await db().query<{ v: boolean }>(`select compa_canal_en_baja($1, 'sms', null) as v`, [huella(tel)])).rows[0]?.v;

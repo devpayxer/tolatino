@@ -26,6 +26,8 @@ export async function smsCodigo(tel: string, codigo: string, minutos: number, la
 /* El SMS con el enlace para quien recibe un negocio (lib/traspaso.ts). Va directo por el camino de los SMS, tenga o no cuenta ese teléfono: los mismos pasos, y el enlace
    nunca queda en la campana ni en claro en la base (sms_outbox lo guarda cifrado). No dice de qué negocio es: eso solo lo ve la cuenta de ese teléfono. */
 export async function smsTraspaso(tel: string, enlace: string, lang: "es" | "en"): Promise<void> {
+  // Un teléfono que respondió STOP no lo recibe. Quien lo pidió no lo sabe: la respuesta y los pasos son los de siempre.
+  if (await (await import("../avisos")).enBajaSms(tel)) return;
   const r = (await db().query<{ body: { es: string; en: string }; lang: string | null; city: string | null }>(
     `select t.body, (select u.lang from users u where u.phone = $1 and u.status not in ('deleted', 'merged') limit 1) as lang,
             (select u.home_city_id from users u where u.phone = $1 and u.status not in ('deleted', 'merged') limit 1) as city
