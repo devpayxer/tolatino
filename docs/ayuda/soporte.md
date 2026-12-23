@@ -24,7 +24,7 @@ escritorio (tus casos a la izquierda, el caso a la derecha). Versión: 14 nov 20
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
 |---|---|
-| Escribes un número de tarjeta, un código o una contraseña | Se tapa antes de guardarse («[tapado]»). Nunca te pedimos esos datos. |
+| Escribes un número de tarjeta, tu seguro social, tu número de inmigración, un código o una contraseña | Se tapa antes de guardarse («[tapado]»). Nunca te pedimos esos datos. |
 | Escribes fuera del horario del equipo | Te dice cuándo te escriben (por ejemplo, el lunes desde las 9 AM). |
 | Abres muchos casos el mismo día | Después de 5 te pedimos escribir en uno de los que ya tienes. Si es de seguridad (alguien entró a tu cuenta), nunca se frena y va primero. |
 | El equipo te devuelve dinero | Ves «Te devolvimos $… a tu tarjeta» en el caso y te llega el aviso de la devolución. Tu banco lo muestra en 3 a 5 días hábiles. |
@@ -71,7 +71,7 @@ escritorio (tus casos a la izquierda, el caso a la derecha). Versión: 14 nov 20
 ### What happens in each case
 | Case | What happens |
 |---|---|
-| You type a card number, a code or a password | It is covered before being saved («[tapado]»). We never ask you for that data. |
+| You type a card number, your social security number, your immigration number, a code or a password | It is covered before being saved («[tapado]»). We never ask you for that data. |
 | You write outside the team's hours | It tells you when they will write to you (for example, Monday from 9 AM). |
 | You open many cases on the same day | After 5 we ask you to write in one of those you already have. If it is about safety (someone got into your account), it is never held back and goes first. |
 | The team refunds you money | You see «We refunded $… to your card» in the case and you get the refund notice. Your bank shows it in 3 to 5 business days. |

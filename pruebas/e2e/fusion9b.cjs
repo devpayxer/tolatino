@@ -438,7 +438,7 @@ const CIFRAS = `select coalesce(cp.followers_n, 0) as followers_n, coalesce(cp.f
       const zb = leerZip((await X9.armarZip(await X9.datosDeCuenta(x.B, c), false, c)).zip), suyos = JSON.parse(zb['reportaste.json'].toString('utf8'));
       ok(suyos.length === 1 && suyos[0].target_id === String(x.RH) && !suyos.some((r) => r.target_id === RV),
         `el archivo de quien aplicó la fusión no trae el reporte «coi» de To'Latino (el de la app anterior, a su nombre); el suyo sí (${suyos.map((r) => r.target_id).join(', ') || 'ninguno'})`);
-      const RC = cargar('apps/web/lib/reportar-contenido.ts', { './db': { db: () => c } }), CUPO = /Ya reportaste mucho hoy/;
+      const RC = cargar('apps/web/lib/reportar-contenido.ts', { './db': { db: () => c }, './compa/tapar': cargar('apps/web/lib/compa/tapar.ts') }), CUPO = /Ya reportaste mucho hoy/;
       for (let i = 0; i < 8; i++) await q(`insert into content_reports (target_kind, target_id, city_id, reporter_user_id, reason) values ('job', $1, 'hzl', $2, 'spam')`, [`f9b-${RUN}-${i}`, x.B]);
       const r9 = await RC.reportarContenido(x.B, 'job', String(x.job), 'spam', '');
       await q(`insert into content_reports (target_kind, target_id, city_id, reporter_user_id, reason) values ('job', $1, 'hzl', $2, 'spam')`, [`f9b-${RUN}-9`, x.B]);

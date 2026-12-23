@@ -67,6 +67,8 @@ Lo hace otra persona del equipo; lo tuyo, en Mi cuenta.». Si se intenta igual (
 tampoco se puede: «Ese teléfono es de tu cuenta, o de una que se juntó con la tuya: lo pide otra persona del equipo.» A alguien del equipo de To'Latino primero se le quita el rol (Sistema › Equipo). Toda acción pide motivo y queda en la auditoría. Nada se borra: estados.
 
 ## Preguntas frecuentes
+**¿Queda registro de que abrí una ficha?** Sí. Cada vez que alguien del equipo abre la ficha de una persona queda anotado quién y cuándo; se ve al
+final de la pestaña Seguridad, en «Quién abrió esta ficha» (las últimas 15). Cambiar de pestaña o volver antes de 30 minutos es la misma apertura.
 **¿Le llega un SMS cuando lo sancionan?** No: los avisos de moderación no salen por SMS. Lo ve en la campana y en Mi cuenta ›
 Avisos de moderación.
 
@@ -183,6 +185,8 @@ either: «That phone belongs to your account, or one merged with yours: another 
 is logged in the audit. Nothing is deleted: statuses.
 
 ### FAQ
+**Is there a record that I opened a profile?** Yes. Every time someone on the team opens a person's profile, who and when is recorded; it shows at the
+end of the Security tab, in “Who opened this profile” (the last 15). Switching tabs or coming back within 30 minutes is the same opening.
 **Do they get a text when they are sanctioned?** No: moderation notices do not go out by SMS. They see it in the bell and in My account ›
 Moderation notices.
 

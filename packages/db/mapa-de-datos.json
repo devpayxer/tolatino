@@ -259,6 +259,7 @@
     "compa_models": { "equipo": ["updated_by"] },
     "compa_pauses": { "equipo": ["lifted_by", "paused_by"] },
     "compa_reads": { "equipo": ["staff_id"] },
+    "staff_reads": { "equipo": ["staff_id"] },
     "compa_reviews": { "equipo": ["cleared_by", "staff_id"] },
     "compa_unknowns": { "equipo": ["decided_by"] },
     "coupons": { "equipo": ["approved_by", "created_by"] },

@@ -1,4 +1,5 @@
 import "server-only";
+import { tapar } from "./compa/tapar";
 import { cacheConAviso } from "./cache-aviso";
 import type { PoolClient } from "pg";
 import { db, tx } from "./db";
@@ -218,7 +219,7 @@ export type QueReporto = "post" | "comment" | "user";
 export async function reportar(viewer: string, que: QueReporto, id: string, motivo: string, nota: string, device: string | null): Promise<ResMod<{ oculto: boolean }>> {
   if (!REP.some(([k]) => k === motivo)) return no("Elige por qué lo reportas.", "Pick why you're reporting it.");
   if (que === "user" ? !UUID.test(id) : !ID.test(id)) return no("Eso ya no está.", "That is gone.");
-  const n = String(nota ?? "").replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").trim().slice(0, MAX_NOTA) || null;
+  const n = tapar(String(nota ?? "").replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").trim()).texto.slice(0, MAX_NOTA) || null;
   const dev = device && UUID.test(device) ? device : null;
   const r = await tx(async (c) => {
     const e = await efectoSancion(c, viewer);

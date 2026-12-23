@@ -25,7 +25,8 @@ Compa como copiloto del equipo). Versión: 30 nov 2026. Audiencia: equipo. Tema:
 | Está bien / Quitar foto | Medios marcados | colas · aprobar | La foto sale de la ficha; «To'Latino quitó 1 foto…» con el motivo en Fotos. La única foto visible no se quita |
 | Ya existe (cuál) / Crear semilla / Descartar | Recomendaciones | colas · aprobar | Crear semilla: sale al final de su categoría como «Sin reclamar · ¿Es tuyo?» hasta que el dueño lo publique |
 | Aplicar cambio / Rechazar (con motivo) | Cambios sensibles | colas · aprobar | Aplicar: quien reclamó queda como dueño y abre el panel; el dueño anterior sale del equipo. Si ya tenía dueño, solo un Admin y pasados 7 días del aviso en su panel (R2). Rechazar: ve el motivo |
-| Dar / Quitar sello | 360 › Resumen | neg · editar | Ficha y panel; al quitarlo, aviso en su panel |
+| Revisar el sello | 360 › Resumen | neg · editar, y ver la cola del sello | Abre su caso en Colas › Sello (o lleva al que ya está abierto). Solo negocios Pro activos sin sello. El sello se da ahí, con las 3 comprobaciones; desde el 360 no se da |
+| Quitar sello | 360 › Resumen | neg · editar | Ficha y panel; aviso en su panel |
 | Cierre temporal (1, 3, 7, 14 días) / Reabrir | 360 › Resumen | neg · editar | Ficha y listas: «Cerrado temporalmente»; panel: «To’Latino cerró tu página por unos días…»; vuelve solo |
 | Invitar a reclamar | 360 › Resumen (negocio sin dueño, con teléfono) | neg · editar | Un SMS al teléfono de la página con el enlace para reclamarla gratis; una vez cada 30 días; respeta STOP y las horas de silencio. Es un SMS de promoción: con «SMS de promoción» apagado (Configuración › Avisos y canales, de fábrica) la acción lo dice y no anota nada |
 | Destacar | 360 › Resumen | mkt · editar | Sale primero en Negocios › Destacados de su ciudad los días de Configuración y vuelve solo a la rotación (se retira en Crecimiento › Destacados) |
@@ -226,7 +227,8 @@ A los 90 días de pedido el borrado (se cambia en Configuración › Retención,
 | It's fine / Remove photo | Flagged media | queues · approve | The photo leaves the page; «To'Latino removed 1 photo…» with the reason in Photos. The only visible photo is not removed |
 | Already listed (which) / Create seed / Dismiss | Recommendations | queues · approve | Create seed: it shows at the end of its category as «Unclaimed · Is this yours?» until the owner publishes it |
 | Apply change / Reject (with a reason) | Sensitive changes | queues · approve | Apply: whoever claimed becomes the owner and opens the dashboard; the previous owner leaves the team. If it already had an owner, only an Admin and after 7 days from the notice in their dashboard (R2). Reject: they see the reason |
-| Give / Remove badge | 360 › Overview | biz · edit | Page and dashboard; when it is removed, a notice in their dashboard |
+| Review the badge | 360 › Overview | biz · edit, and seeing the badge queue | Opens its case in Queues › Badge (or takes you to the one already open). Only active Pro businesses without the badge. The badge is given there, with the 3 checks; it is not given from the 360 |
+| Remove badge | 360 › Overview | biz · edit | Page and dashboard; a notice in their dashboard |
 | Temporary closure (1, 3, 7, 14 days) / Reopen | 360 › Overview | biz · edit | Page and lists: «Temporarily closed»; dashboard: «To’Latino closed your page for a few days…»; it comes back on its own |
 | Invite to claim | 360 › Overview (business without an owner, with a phone) | biz · edit | An SMS to the page's phone with the link to claim it for free; once every 30 days; it respects STOP and quiet hours. It is a promotional text: with «Promotional texts» off (Configuration › Notifications and channels, the default) the action says so and records nothing |
 | Feature | 360 › Overview | mkt · edit | It shows first in Businesses › Featured in its city for the days set in Settings and returns to the rotation on its own (it is removed in Growth › Featured) |

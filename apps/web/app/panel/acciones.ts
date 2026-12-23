@@ -293,6 +293,8 @@ export async function selloPedir(id: string): Promise<Res> {
   const a = await entrar(id, "set");
   if (!a) return SIN_ACCESO;
   const r = await tx(async (c) => {
+    // 23 dic (S-54) · El negocio se bloquea primero, como en «Revisar el sello» del 360: pedirlo a la vez desde los dos lados deja una sola solicitud.
+    await c.query(`select 1 from businesses where id = $1 for update`, [a.negocio.id]);
     const ult = (await c.query<{ id: string; status: string }>(`select id::text, status from verification_requests where business_id = $1 order by created_at desc limit 1 for update`, [a.negocio.id])).rows[0];
     if (ult && ["review", "ok"].includes(ult.status)) return ult.status === "ok" ? "ya" : "revision";
     const veces = (await c.query<{ n: number }>(`select count(*)::int as n from verification_requests where business_id = $1 and created_at > now() - interval '1 day'`, [a.negocio.id])).rows[0]!.n;

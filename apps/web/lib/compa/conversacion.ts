@@ -150,7 +150,7 @@ export async function turno(q: { userId: string }, x: { conversacion?: string | 
       fuenteCuenta: r.fuente === "cuenta", chips, accion: acc, persona: r.persona ?? null, aviso, porque: r.porque ?? null };
   };
   const historial = async (): Promise<string[]> => (await qAcceso<{ text: string }>({ usuario: q.userId }, 
-    `select text from (select text, at, id from compa_messages where conversation_id = $1 and sender = 'user' order by at desc, id desc limit 4) x order by at, id`, [conv.id])).rows.map((r) => r.text);
+    `select text from (select text, at, id from compa_messages where conversation_id = $1 and sender = 'user' and text is not null order by at desc, id desc limit 4) x order by at, id`, [conv.id])).rows.map((r) => r.text);
   const aPersona = async (motivo: Motivo, linea: Bi, porque: string): Promise<TurnoOk> => {
     const p = await pasarAPersona({ userId: q.userId, conversacionId: conv.id, motivo, textos: await historial(), lang, operacion: op?.numero ?? null });
     // El caso no se pudo abrir (p. ej. el límite de casos del día): se dice tal cual; «Con una persona» sigue a la vista en la pantalla.
@@ -235,7 +235,7 @@ async function consultar(x: Consulta & { verificador?: Verificador<unknown> }): 
   const id = motor === "simulador" ? "simulador" : await modeloDe(x.uso);
   if (!id) return { ok: false, porque: "sin_modelo" };
   const mensajes: MensajeModelo[] = x.historial ?? (await qAcceso<{ sender: string; text: string }>(x.userId ? { usuario: x.userId } : { sistema: "compa" }, 
-    `select sender, text from (select sender, text, at, id from compa_messages where conversation_id = $1 and sender in ('user', 'compa') order by at desc, id desc limit 12) x order by at, id`, [x.convId]))
+    `select sender, text from (select sender, text, at, id from compa_messages where conversation_id = $1 and sender in ('user', 'compa') and text is not null order by at desc, id desc limit 12) x order by at, id`, [x.convId]))
     .rows.map((r) => ({ de: r.sender === "user" ? "persona" : "compa", texto: tapar(r.text).texto }));
   const entrada = { uso: x.uso, modelo: id, lang: x.lang, sistema: x.sistema, datos: x.datos, trozos: x.trozos, mensajes, maxTokens: cfg.compa_salida_tokens, esperaMs: cfg.compa_espera_ms, esquema: x.esquema };
   const largo = x.sistema.length + JSON.stringify(x.datos).length + JSON.stringify(x.trozos).length + mensajes.reduce((s, z) => s + z.texto.length + 12, 0) + 400;
@@ -349,7 +349,7 @@ export async function paso(q: { userId: string }, x: { conversacion?: string | n
   };
   const aPersona = async (motivo: Motivo, linea: Bi, porque: string): Promise<PasoOk> => {
     const textos = (await qAcceso<{ text: string }>({ usuario: q.userId }, 
-      `select text from (select text, at, id from compa_messages where conversation_id = $1 and sender = 'user' order by at desc, id desc limit 4) x order by at, id`, [conv.id])).rows.map((r) => r.text);
+      `select text from (select text, at, id from compa_messages where conversation_id = $1 and sender = 'user' and text is not null order by at desc, id desc limit 4) x order by at, id`, [conv.id])).rows.map((r) => r.text);
     const opNum = op?.numero ?? (conv.op ? (await db().query<{ n: string }>(`select number as n from operations where id = $1::bigint and user_id = $2`, [conv.op, q.userId])).rows[0]?.n ?? null : null);
     const grupo = op?.grupo ?? null;
     const p = await pasarAPersona({ userId: q.userId, conversacionId: conv.id, motivo, textos, lang, operacion: opNum,
@@ -473,7 +473,7 @@ export async function turnoPanel(q: { userId: string }, x: { negocio: string; co
     // Lo de cobros lo ve quien tiene Cobros (la misma regla de Soporte del negocio): sin esa parte no se abre un caso de pago.
     if (motivo === "money" && !ctx.pay) return fija(LINEAS.dueno, `${porque}:sin_cobros`);
     const textos = (await qAcceso<{ text: string }>({ usuario: q.userId }, 
-      `select text from (select text, at, id from compa_messages where conversation_id = $1 and sender = 'user' order by at desc, id desc limit 4) x order by at, id`, [conv.id])).rows.map((r) => r.text);
+      `select text from (select text, at, id from compa_messages where conversation_id = $1 and sender = 'user' and text is not null order by at desc, id desc limit 4) x order by at, id`, [conv.id])).rows.map((r) => r.text);
     const p = await pasarAPersona({ userId: q.userId, conversacionId: conv.id, motivo, textos, lang, negocio });
     if (!p.ok) return responder({ texto: p.msg[lang], tipo: "persona", fuente: "", chips: [], motor: "reglas", porque: `persona_fallida:${porque}` });
     return responder({ texto: linea[lang], tipo: "persona", fuente: "", chips: [], motor: "reglas", persona: { caso: p.caso, promesa: p.promesa }, porque });
@@ -543,7 +543,7 @@ export async function hiloPanel(userId: string, negocio: string): Promise<HiloPa
   if (!c) return null;
   const [M, A, K, aud] = await Promise.all([
     qAcceso<{ de: "user" | "compa"; t: string; slug: string | null; label: string | null; motor: string | null }>({ usuario: userId }, 
-      `select sender as de, text as t, source_slug as slug, source_label as label, engine as motor from (select * from compa_messages where conversation_id = $1::bigint and sender in ('user', 'compa') order by at desc, id desc limit 40) x order by at, id`, [c.id]),
+      `select sender as de, text as t, source_slug as slug, source_label as label, engine as motor from (select * from compa_messages where conversation_id = $1::bigint and sender in ('user', 'compa') and text is not null order by at desc, id desc limit 40) x order by at, id`, [c.id]),
     qAcceso<{ id: string; seccion: string }>({ usuario: userId }, 
       `select id::text, target->>'seccion' as seccion from compa_actions where conversation_id = $1::bigint and user_id = $2 and type = 'go_to_panel' and status = 'proposed' and expires_at > now()
         and message_id = (select max(id) from compa_messages where conversation_id = $1::bigint and sender = 'compa') order by proposed_at desc limit 1`, [c.id, userId]),

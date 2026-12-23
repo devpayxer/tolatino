@@ -35,7 +35,7 @@ const VISIBLE = (u: string, n: string) => `((${n}::text is null and c.business_i
       and bm.status = 'active' and (bm.kind = 'owner' or 'all' = any(bm.panel_access))))))`;
 
 /* El hilo de la persona: nunca las notas internas (ni las líneas internas del sistema). */
-export const HILO_VECINO_SQL = `select m.id::text, m.sender, case when m.hidden_at is null then m.body end as body, m.hidden_at is not null as oculto,
+export const HILO_VECINO_SQL = `select m.id::text, m.sender, case when m.hidden_at is null then m.body end as body, (m.hidden_at is not null or m.purged_at is not null) as oculto,
     case when m.photo_media_id is not null and m.hidden_at is null then '/api/ayuda/foto/' || m.photo_media_id::text end as foto, m.sys_key, m.vars,
     ${ISO("m.at")} as at, su.first_name as equipo, coalesce(m.user_id = $2, false) as mio
   from support_messages m left join users su on su.id = m.staff_id

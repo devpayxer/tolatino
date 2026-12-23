@@ -33,7 +33,7 @@ const casos = [
   ['soporteDevolverConTope', E, 'const a = await cobros.anotarDevolucionPago(c, { paymentId: fx.pid, centavos: fx.amount,', 'const a = await cobros.anotarDevolucionPago(c, { paymentId: fx.pid, centavos: cents,'],
   ['soporteDevolverConTope', E, 'const puedeDevolverRol = (s: Staff) =>', 'const TOPE_SOP = 5000; void TOPE_SOP;\nconst puedeDevolverRol = (s: Staff) =>'],
   // compaTapaSecretos
-  ['compaTapaSecretos', T, 't = t.replace(/(?:\\d[ -]?){12,18}\\d/g, (m) => (luhn(m.replace(/\\D/g, "")) ? TAPADO : m));', ''],
+  ['compaTapaSecretos', T, 't = t.replace(/(?:\\d[ -]?){12,18}\\d/g, (m, i: number) => (DOS_FONOS.test(t.slice(i, i + 60)) ? m : luhn(m.replace(/\\D/g, "")) ? TAPADO : m));', ''],
   ['compaTapaSecretos', T, '  [/(^|[^\\d])(\\d{3}[- ]\\d{2}[- ]\\d{4})(?!\\d)/g, (_m, a: string) => `${a}${TAPADO}`],', ''],
   ['compaTapaSecretos', T, '[/\\b(contrase[ñn]a|password|passcode|clave)(\\s*(?:es|is|:|=)\\s*|\\s+)(\\S{3,})/gi', '[/\\b(contrase[ñn]a|passcode|clave)(\\s*(?:es|is|:|=)\\s*|\\s+)(\\S{3,})/gi'],
   // 9b-3 · support_messages_antes la redefine 0124 (la última manda).

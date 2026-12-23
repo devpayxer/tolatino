@@ -277,9 +277,14 @@ export async function decidirSello(id: string, accion: "aprobar" | "info" | "no"
     const q = await abrir(c, s, id);
     if (typeof q === "string") return q;
     if (q.queue !== "sello") return E2("Ese caso no es de esta cola.", "That case is not in this queue.");
+    if (accion === "aprobar") {
+      const st = (await c.query<{ plan: string }>(`select plan from business_stats_cache where business_id = $1 for update`, [q.business_id])).rows[0];
+      if (st?.plan !== "pro") return E2("Ese negocio ya no es Pro: el sello se da a negocios Pro.", "That business is no longer Pro: the seal is given to Pro businesses.");
+    }
     const est = accion === "aprobar" ? "ok" : accion;
-    await c.query(`update verification_requests set status = $2, checks = $3::jsonb, note = $4, reviewed_by = $5, decided_at = now() where id = $1::bigint`,
+    const viva = await c.query(`update verification_requests set status = $2, checks = $3::jsonb, note = $4, reviewed_by = $5, decided_at = now() where id = $1::bigint and status = 'review'`,
       [q.subject_id, est, JSON.stringify({ ...marcas, por: s.id, at: new Date().toISOString() }), accion === "aprobar" ? null : m, s.id]);
+    if (!viva.rowCount) return E2("Esa solicitud ya no está en revisión.", "That request is no longer under review.");
     if (accion === "aprobar") await c.query(`update business_stats_cache set verified = true, updated_at = now() where business_id = $1`, [q.business_id]);
     await cerrar(c, q, s, accion, m);
     await auditar(c, { actor: s.id, action: accion === "aprobar" ? "negocio.sello.aprobar" : accion === "info" ? "negocio.sello.pedir_dato" : "negocio.sello.rechazar", targetKind: "business", targetId: q.business_id, city: q.city_id, before: { sello: "en revisión" }, after: { sello: accion === "aprobar" ? "verificado" : accion === "info" ? "te falta un dato" : "no aprobado" }, reason: m });

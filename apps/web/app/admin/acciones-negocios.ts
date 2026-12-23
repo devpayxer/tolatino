@@ -17,6 +17,7 @@ import type { ResAdm } from "./acciones-colas";
 import { esSuNegocio, esSuPersona } from "@/lib/su-persona";
 import { idioma } from "@/lib/idioma";
 import { LIC_CAMBIO, motivoLic, VISTO_LIC_SQL } from "@/lib/licencias-comun";
+import { colasVisibles } from "@/lib/admin-colas";
 import { FORZADO, FORZADO_OV_SQL, TIPO_SQL } from "@/lib/tipo-negocio";
 import { nivelValido } from "@/lib/precio-nivel";
 import { quienValido } from "@/lib/quien-belleza";
@@ -166,20 +167,37 @@ export async function reabrir(id: string, motivo: string): Promise<ResAdm> {
   }, E2("Reabierto.", "Reopened."));
 }
 
-/* Sello desde el 360: dar (solo Pro sin sello) o quitar. */
-export async function sello(id: string, dar: boolean, motivo: string): Promise<ResAdm> {
+/* 23 dic (Seguridad · S-54) · El sello se da en UN solo sitio: su caso de la cola «Sello de verificación», con las tres comprobaciones (decidirSello, en
+   acciones-colas.ts; la base lo exige: 1221). Desde el 360 se abre ese caso (o se va al que ya está abierto) y se quita el sello. */
+export async function selloRevisar(id: string): Promise<ResAdm & { caso?: string }> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  let caso = "";
+  const r = await hacer(id, "editar", null, async (c, s, b) => {
+    if (!colasVisibles(s).includes("sello")) return E2("Tu rol no ve la cola «Sello de verificación»: lo revisa otra persona del equipo.", "Your role can't see the “Verification seal” queue: someone else on the team reviews it.");
+    const st = (await c.query<{ plan: string; verified: boolean }>(`select plan, verified from business_stats_cache where business_id = $1`, [b.id])).rows[0];
+    if (b.status !== "active" || st?.plan !== "pro" || st.verified) return E2("El sello se da a negocios Pro activos sin sello.", "The seal is given to active Pro businesses without one.");
+    const ya = (await c.query<{ id: string }>(`select q.id::text from queue_items q where q.business_id = $1 and q.queue = 'sello' and q.status = 'open' order by q.id desc limit 1`, [b.id])).rows[0];
+    if (ya) { caso = ya.id; return null; }
+    const v = (await c.query<{ id: string }>(`update verification_requests set status = 'review' where id = (select v.id from verification_requests v where v.business_id = $1 order by v.created_at desc, v.id desc limit 1) and status in ('info', 'review') returning id::text`, [b.id])).rows[0]
+      ?? (await c.query<{ id: string }>(`insert into verification_requests (business_id, status, evidence) values ($1, 'review', '{"origen":"360"}'::jsonb) returning id::text`, [b.id])).rows[0]!;
+    caso = (await c.query<{ id: string }>(`insert into queue_items (queue, subject_kind, subject_id, business_id, city_id) values ('sello', 'verification_request', $1, $2, $3) returning id::text`, [v.id, b.id, b.city_id])).rows[0]!.id;
+    await auditar(c, { actor: s.id, action: "negocio.sello.revisar", targetKind: "business", targetId: b.id, city: b.city_id, before: { sello: "sin sello" }, after: { sello: "en revisión" } });
+    return null;
+  }, E2("Marca las tres comprobaciones para dar el sello.", "Check the three items to give the seal."), true);
+  return r.ok ? { ...r, caso } : r;
+}
+export async function selloQuitar(id: string, motivo: string): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   return hacer(id, "editar", motivo, async (c, s, b, m) => {
-    const st = (await c.query<{ plan: string; verified: boolean }>(`select plan, verified from business_stats_cache where business_id = $1`, [b.id])).rows[0];
-    if (dar && (st?.plan !== "pro" || st.verified)) return E2("El sello se da a negocios Pro sin sello.", "The seal is given to Pro businesses without one.");
-    if (!dar && !st?.verified) return E2("Este negocio no tiene el sello.", "This business does not have the seal.");
-    await c.query(`insert into verification_requests (business_id, status, note, reviewed_by, decided_at, evidence) values ($1, $2, $3, $4, now(), '{"origen":"360"}'::jsonb)`, [b.id, dar ? "ok" : "revoked", m, s.id]);
-    await c.query(`update queue_items set status = 'decided', decision = $2, reason = $3, decided_by = $4, decided_at = now() where business_id = $1 and queue = 'sello' and status = 'open'`, [b.id, dar ? "aprobar" : "no", m, s.id]);
+    const st = (await c.query<{ verified: boolean }>(`select verified from business_stats_cache where business_id = $1`, [b.id])).rows[0];
+    if (!st?.verified) return E2("Este negocio no tiene el sello.", "This business does not have the seal.");
+    await c.query(`insert into verification_requests (business_id, status, note, reviewed_by, decided_at, evidence) values ($1, 'revoked', $2, $3, now(), '{"origen":"360"}'::jsonb)`, [b.id, m, s.id]);
+    await c.query(`update queue_items set status = 'decided', decision = 'no', reason = $2, decided_by = $3, decided_at = now() where business_id = $1 and queue = 'sello' and status = 'open'`, [b.id, m, s.id]);
     await c.query(`update verification_requests set status = 'canceled' where business_id = $1 and status in ('review', 'info') `, [b.id]);
-    await c.query(`update business_stats_cache set verified = $2, updated_at = now() where business_id = $1`, [b.id, dar]);
-    await auditar(c, { actor: s.id, action: dar ? "negocio.sello.dar" : "negocio.sello.quitar", targetKind: "business", targetId: b.id, city: b.city_id, before: { sello: dar ? "sin sello" : "verificado" }, after: { sello: dar ? "verificado" : "sin sello" }, reason: m });
+    await c.query(`update business_stats_cache set verified = false, updated_at = now() where business_id = $1`, [b.id]);
+    await auditar(c, { actor: s.id, action: "negocio.sello.quitar", targetKind: "business", targetId: b.id, city: b.city_id, before: { sello: "verificado" }, after: { sello: "sin sello" }, reason: m });
     return null;
-  }, dar ? E2("Sello otorgado.", "Seal granted.") : E2("Sello retirado.", "Seal removed."));
+  }, E2("Sello retirado.", "Seal removed."));
 }
 
 /* Editar en nombre del negocio: nombre, Quiénes somos, teléfono, dirección. Queda la marca «EDITADO POR TO'LATINO»

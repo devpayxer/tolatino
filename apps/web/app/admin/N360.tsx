@@ -17,7 +17,7 @@ import { fmtHora } from "@/lib/panel-reglas";
 import { KIND_ETIQ } from "@/lib/catalogo-sub-comun";
 import { KINDS_LOCAL } from "@/lib/noche-comun";
 import { PuntoAdmin } from "./PuntoAdmin";
-import { cambiarEstado, especialidadVerificar, precioCorregir, quienCorregir, tipoForzado, cierreTemporal, editarCampo, especialidadesCambiar, foto, licencia, moduloPausar, nota, novedadOcultar, vacanteOcultar, platoOcultar, propiedadOcultar, mayoresRevisar, carroOcultar, reabrir, resenaOcultar, restaurar, sello, staffPagina, mensajeAlDueno, invitarReclamar, pedirCategoria, pedirTransferencia, accesoPanelEquipo } from "./acciones-negocios";
+import { cambiarEstado, especialidadVerificar, precioCorregir, quienCorregir, tipoForzado, cierreTemporal, editarCampo, especialidadesCambiar, foto, licencia, moduloPausar, nota, novedadOcultar, vacanteOcultar, platoOcultar, propiedadOcultar, mayoresRevisar, carroOcultar, reabrir, resenaOcultar, restaurar, selloQuitar, selloRevisar, staffPagina, mensajeAlDueno, invitarReclamar, pedirCategoria, pedirTransferencia, accesoPanelEquipo } from "./acciones-negocios";
 import type { ResAdm } from "./acciones-colas";
 import { ConfirmarMotivo, Toast, useAncho, useToast, type Confirmar } from "./Colas";
 import { N360Dinero } from "./N360Dinero";
@@ -87,6 +87,7 @@ const VERBO = (E2: EF): Record<string, string> => ({
   "plan.reintentar_cobro": E2("reintentó el cobro de Pro de", "retried the Pro charge for"),
   "plan.anular": E2("anuló la suscripción de", "cancelled the subscription of"),
   "negocio.pagos.reanudar": E2("reanudó los pagos al banco de", "resumed payouts for"), "negocio.sello.dar": E2("dio el sello a", "gave the badge to"),
+  "negocio.sello.revisar": E2("abrió la revisión del sello de", "opened the badge review for"),
   "negocio.sello.quitar": E2("quitó el sello a", "removed the badge from"),
   "negocio.sello.aprobar": E2("aprobó el sello de", "approved the badge for"),
   "negocio.sello.pedir_dato": E2("pidió un dato a", "asked for information from"),
@@ -491,8 +492,8 @@ export function N360({ auto = null, n, tab, din, oper, operK = "all", evts = nul
     const viejo = ahora - new Date(n.updated).getTime() > 30 * 86_400_000;
     const acts: { l: string; v?: string; icon?: string; onClick: () => void }[] = [];
     if (P.editar && n.status === "active") {
-      if (n.plan === "pro" && !n.verified) acts.push({ l: E2("Dar sello", "Give badge"), icon: "verified", onClick: () => setConf({ titulo: E2("Dar el sello Verificado", "Give the Verified badge"), sub: E2("¿Cómo lo verificaste?", "How did you verify it?"), nota: "interna", hacer: (m) => sello(n.id, true, m) }) });
-      if (n.verified) acts.push({ l: E2("Quitar sello", "Remove badge"), icon: "shield", onClick: () => setConf({ titulo: E2("¿Por qué se quita el sello?", "Why is the badge being removed?"), plantillas: SELLO_NO(E2), peligro: true, nota: "interna", hacer: (m) => sello(n.id, false, m) }) });
+      if (n.plan === "pro" && !n.verified) acts.push({ l: E2("Revisar el sello", "Review the badge"), icon: "verified", onClick: async () => { const r = await selloRevisar(n.id); if (r.ok && r.caso) router.push(`/admin/colas?cola=sello&caso=${r.caso}`); else setToast(r.mensaje ?? E2("No se pudo. Intenta de nuevo.", "It didn’t work. Try again.")); } });
+      if (n.verified) acts.push({ l: E2("Quitar sello", "Remove badge"), icon: "shield", onClick: () => setConf({ titulo: E2("¿Por qué se quita el sello?", "Why is the badge being removed?"), plantillas: SELLO_NO(E2), peligro: true, nota: "interna", hacer: (m) => selloQuitar(n.id, m) }) });
       if (!(n.temp_until && new Date(n.temp_until).getTime() > Date.now())) acts.push({ l: E2("Cierre temporal", "Temporary closure"), icon: "clock", onClick: () => setConf({ titulo: E2(`Cerrar ${n.name} por unos días`, `Close ${n.name} for a few days`), sub: E2("La ficha dice «Cerrado temporalmente» y no recibe pedidos ni citas. Vuelve sola al vencer. El dueño ve el motivo en su panel.", "The page says “Temporarily closed” and takes no orders or bookings. It reopens on its own when it ends. The owner sees the reason in their dashboard."), elegir: { label: E2("POR CUÁNTO", "FOR HOW LONG"), items: [["1", E2("1 día", "1 day")], ["3", E2("3 días", "3 days")], ["7", E2("7 días", "7 days")], ["14", E2("14 días", "14 days")]].map(([k, l]) => ({ k: k!, l: l! })) }, plantillas: BIZ(E2), nota: "persona", hacer: (m, e) => cierreTemporal(n.id, Number(e), m) }) });
     }
     // 9n-7 · «Mensaje al dueño»: la misma pieza que «Enviar mensaje» de Usuarios 360° (app o SMS, sin enlaces, motivo interno); le llega con el enlace a su panel.
