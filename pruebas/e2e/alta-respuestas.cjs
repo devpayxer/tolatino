@@ -17,18 +17,22 @@ const CASOS = {
   FOOD: { cat: 'Comida y Bebidas', sub: 'Comida casera', r: { how: ['Para llevar · pickup', 'Delivery propio'], fee: 3 },
     db: [['select pickup, delivery, fee_cents from delivery_settings where business_id = $N', 't|t|300']] },
   HOGAR: { cat: 'Servicios del Hogar', sub: 'Plomería', r: { zone: '20 mi', h24: true }, db: [['select service_radius_mi from businesses where id = $N', '20'], ['select h24 from trade_settings where business_id = $N', 't']] },
-  NOCHE: { cat: 'Vida Nocturna', sub: 'Bar', r: { cover: 10, edad: '18+', lista: true, mesas: true }, vende: {},
-    db: [['select cover_cents, min_age, list_on, list_until_min from noche_settings where business_id = $N', '1000|18|t|660'], [`select 'rsv' = any(modules_on) from businesses where id = $N`, 't']], pagina: [/18\+/, /\$10/], no: [/EDAD\s+21\+/, /Sin publicar/, /Brugal|Hookah/] },
+  NOCHE: { cat: 'Vida Nocturna', sub: 'Bar', r: { cover: 10, edad: '18+', lista: true, mesas: true }, vende: {}, agrega: ['Paquete de cumpleaños', 150],
+    db: [['select cover_cents, min_age, list_on, list_until_min from noche_settings where business_id = $N', '1000|18|t|660'], [`select 'rsv' = any(modules_on) from businesses where id = $N`, 't'], [`select svc_kind is null, price_cents, sell from items where business_id = $N and name->>'es' = 'Paquete de cumpleaños'`, 't|15000|f'], // lo agregado a mano no es la entrada
+      [`select svc_kind, price_cents, sell from items where business_id = $N and name->>'es' = 'Entrada general'`, 'cover|1000|t']], pagina: [/18\+/, /\$10/], no: [/EDAD\s+21\+/, /Sin publicar/, /Brugal|Hookah/] },
   MERC: { cat: 'Mercados y Bodegas', sub: 'Supermercado latino', r: { how: ['Pickup: lo preparo y lo recogen', 'Entrega a domicilio'], fee: 4, min: 20, ebt: true, lb: true }, vende: { 'Plátanos verdes (3)': 2 },
-    db: [['select pickup, delivery, fee_cents, min_order_cents from delivery_settings where business_id = $N', 't|t|400|2000'], ['select ebt, weighs_front from retail_settings where business_id = $N', 't|t'], [`select unit, shop_kind, sell from items where business_id = $N`, 'u|unid|t']], pagina: [/env[ií]o \$4\b/i], no: [/\$3\.99/] },
-  FIESTA: { cat: 'Fiestas y Celebraciones', sub: 'Renta de mesas y sillas', r: { kind: 'Rento artículos', dep: 100, zone: '30 mi', mont: true },
-    db: [['select deposit_cents from fiesta_settings where business_id = $N', '10000'], ['select service_radius_mi from businesses where id = $N', '30']] },
+    db: [['select pickup, delivery, fee_cents, min_order_cents from delivery_settings where business_id = $N', 't|t|400|2000'], ['select ebt, weighs_front from retail_settings where business_id = $N', 't|t'], [`select unit, shop_kind, sell from items where business_id = $N`, 'u|unid|t']], pagina: [/\$4 · mín\. \$20/], no: [/\$3\.99/] },
+  FIESTA: { cat: 'Fiestas y Celebraciones', sub: 'Renta de mesas y sillas', r: { kind: 'Rento artículos', dep: 100, zone: '30 mi', mont: true }, vende: { 'Mantelería · por mesa': 8 },
+    db: [['select deposit_cents from fiesta_settings where business_id = $N', '10000'], ['select service_radius_mi from businesses where id = $N', '30'],
+      ['select price_cents, sell from items where business_id = $N', '800|f']] }, // por mesa: sin saber cuántas, cobraría una sola
   SALUD: { cat: 'Doctores y Medicina', sub: 'Medicina general', r: { ins: ['Highmark'], cash: 85, tele: true }, vende: {},
     db: [['select insurers, cash_cents, tele from health_settings where business_id = $N', '{highmark}|8500|t']], pagina: [/Highmark/i, /\$85/] },
   PRO: { cat: 'Servicios Profesionales', sub: 'Notario público', r: { lic: ['Notario público'] },
     db: [[`select status, source from licenses where business_id = $N`, 'review|publica'], [`select count(*) from queue_items where business_id = $N and queue = 'lic' and status = 'open'`, '1']], pagina: [/en revisión|por verificar/i], no: [/Licencia verificada/i] },
-  TIENDA: { cat: 'Tiendas', sub: 'Ropa de mujer', r: { hold: true, env: true, efee: 6, dev: '30 días' },
-    db: [['select ship, ship_fee_cents from delivery_settings where business_id = $N', 't|600'], ['select returns_days, layaway from retail_settings where business_id = $N', '30|f'], [`select 'pedidos' = any(modules_on) from businesses where id = $N`, 't']], abre: '¿Aceptan cambios y devoluciones?', pagina: [/30 días/] },
+  TIENDA: { cat: 'Tiendas', sub: 'Ropa de mujer', r: { hold: true, env: true, efee: 6, dev: '30 días' }, vende: { 'Vestido de fiesta': 65, 'Vestido de quinceañera': 289 },
+    db: [['select ship, ship_fee_cents from delivery_settings where business_id = $N', 't|600'], ['select returns_days, layaway from retail_settings where business_id = $N', '30|f'], [`select 'pedidos' = any(modules_on) from businesses where id = $N`, 't'],
+      [`select string_agg(price_cents || ':' || price_from || ':' || sell, ',' order by price_cents) from items where business_id = $N`, '6500:false:true,28900:true:false']], // «desde» no se vende a precio cerrado
+    abre: '¿Aceptan cambios y devoluciones?', pagina: [/30 días/] },
   TRANS: { cat: 'Transporte', sub: 'Traslado al aeropuerto', r: { kind: 'Viajes privados', h24: true, silla: true }, db: [['select child_seat from trans_settings where business_id = $N', 't'], [`select filter_values @> '{24h}' from businesses where id = $N`, 't']] },
   EDU: { cat: 'Cursos y Educación', sub: 'Clases de inglés', r: { how: ['En el salón', 'En línea'] }, db: [['select how_presencial, how_linea, how_hibrido from insc_settings where business_id = $N', 't|t|f']], pagina: [/en línea/i] },
   NINOS: { cat: 'Niños', sub: 'Guardería', r: { lic: 'Sí, de Pennsylvania (DHS)', ages: ['0 a 2 años', '6 a 12 años'], ccis: true, com: true }, vende: {},
@@ -69,7 +73,7 @@ async function una(br, k) {
       const previas = await p.locator(`${C1} [role=switch][aria-checked=true]`).count(); ok(!previas, 'una pregunta de sí o no ya venía en sí');
       for (const [q, v] of Object.entries(x.r)) await contesta(p, q, v);
       await foto(p, '1-preguntas');
-    }]);
+    }], { marca: false });
     const d = p.locator(D1).first();
     if (x.panel) ok(/en tu panel/.test(await d.innerText()), 'lo que vende: dice que se agrega en su panel');
     else if (x.vende) {
@@ -77,6 +81,7 @@ async function una(br, k) {
       for (const [n, precio] of Object.entries(x.vende)) { const f = filas.filter({ hasText: n }).first(); ok(await f.getAttribute('aria-checked') === 'false', `«${n}» ya venía marcado`); await f.click(); await f.locator('xpath=..').locator('input').fill(String(precio)); }
       if (!(await d.locator('[role=checkbox][aria-checked=true]').count())) await filas.first().click();
     } else if (await d.locator('[role=checkbox]').count() && !(await d.locator('[role=checkbox][aria-checked=true]').count())) await d.locator('[role=checkbox]').first().click();
+    if (x.agrega) { await d.getByText('Agregar otro', { exact: true }).click(); await d.getByLabel('Nombre', { exact: true }).fill(x.agrega[0]); await d.getByLabel('Precio', { exact: true }).last().fill(String(x.agrega[1])); await d.getByText('Agregar', { exact: true }).click(); }
     await foto(p, '2-vendes');
     await p.locator('button, span, div').filter({ hasText: /^Seguir( · .*)?$/ }).last().click();
     await p.locator(E1).first().waitFor({ timeout: 20000 }); await p.waitForTimeout(300);
@@ -90,7 +95,7 @@ async function una(br, k) {
     for (const [q, v] of x.db) { const r = sql(q.replace(/\$N/g, `'${id}'`)); if (r !== v) mal.push(`base: ${q.slice(0, 110)} → «${r}», se esperaba «${v}»`); }
     if (sql(`select category_attrs ? 'items' from businesses where id = '${id}'`) !== 'f') mal.push('base: lo que vende volvió al JSON category_attrs.items');
     if (Number(sql(`select count(*) from licenses where business_id = '${id}' and status = 'valid'`))) mal.push('base: una licencia nació verificada');
-    const pub = await ctx.newPage(); await pub.goto(B + '/n/' + id); await pub.waitForTimeout(1200); if (x.abre) { await pub.getByText('Antes de ir', { exact: true }).first().click(); await pub.getByText(x.abre, { exact: true }).filter({ visible: true }).first().click(); await pub.waitForTimeout(300); } const t = (await pub.locator('body').innerText()).replace(/\u00ad/g, '').replace(/[ \u00a0]+/g, ' ');
+    const pub = await ctx.newPage(); await pub.goto(B + '/n/' + id); await pub.waitForTimeout(1200); if (x.abre) { await pub.getByText('Antes de ir', { exact: true }).first().click(); const b = pub.getByRole('button', { name: x.abre }).filter({ visible: true }).first(); if (await b.getAttribute('aria-expanded') !== 'true') await b.click(); await pub.waitForTimeout(300); } const t = (await pub.locator('body').innerText()).replace(/\u00ad/g, '').replace(/[ \u00a0]+/g, ' ');
     await foto(pub, '3-pagina');
     for (const re of x.pagina ?? []) if (!re.test(t)) mal.push(`página: falta ${re}`);
     for (const re of x.no ?? []) if (re.test(t)) mal.push(`página: dice ${re} («${t.match(re)[0].replace(/\s+/g, ' ')}»)`);

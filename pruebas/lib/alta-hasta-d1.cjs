@@ -1,5 +1,5 @@
 // 22 dic (CA-7a) · Publica tu negocio por la pantalla hasta D1 (lo que vende), para una categoría. La usan las pruebas de los catálogos cargados.
-async function hastaD1(p, B, tel, cat, subs, nombre, respuestas = []) {
+async function hastaD1(p, B, tel, cat, subs, nombre, respuestas = [], { marca = true } = {}) {
   const seguir = () => p.getByText('Seguir', { exact: true }).last().click();
   await p.goto(B + '/publica'); await p.getByText('Publica tu negocio en 5 minutos').waitFor();
   await p.getByPlaceholder('(570) 555-0134').fill(tel); await p.getByText('Enviarme el código').click();
@@ -20,5 +20,8 @@ async function hastaD1(p, B, tel, cat, subs, nombre, respuestas = []) {
   }
   if (await p.locator('[data-screen-label^="ONB-NEG-C1"]').count()) await seguir();
   await p.locator('[data-screen-label^="ONB-NEG-D1"]').first().waitFor({ timeout: 20000 }); await p.waitForTimeout(600);
+  // Tampoco lo que vende viene marcado (salvo los sugeridos de un catálogo encendido): se marca lo primero.
+  const casillas = p.locator('[data-screen-label^="ONB-NEG-D1"] [role=checkbox]');
+  if (marca && await casillas.count() && !(await p.locator('[data-screen-label^="ONB-NEG-D1"] [role=checkbox][aria-checked=true]').count())) await casillas.first().click();
 }
 module.exports = { hastaD1 };
