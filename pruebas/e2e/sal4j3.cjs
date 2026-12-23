@@ -95,6 +95,7 @@ const verV = async (l) => { for (let i = 0; i < 60; i++) { if (await vis(l)) ret
   await clic(m.getByText('Para mí', { exact: true }));
   const c4 = await enviar();
   ok(guardado(c4) === 'priv|highmark|9902', `${c4}: la cita guarda lo último elegido`);
+  ok(sql(`select kind || '|' || member_last4 from user_insurances where user_id = '${MU}' and is_default and removed_at is null`) === 'medicaid|4471', 'elegir o agregar uno para una cita no cambia el principal de la cuenta');
   await m.screenshot({ path: OUT + 'sal4j3-cita-m.png', fullPage: true });
 
   // Queda como estaba: un solo seguro (Medicaid, principal) y sin citas abiertas.

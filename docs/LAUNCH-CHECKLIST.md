@@ -2493,3 +2493,5 @@ Lo diferido de la tanda del 11-12 dic. «Ref.» son los identificadores tal como
 - [ ] **→ 9b** · **Recordatorios del carro** (23 dic): el barrido marca como avisado aunque el aviso falle; en la casa ya está arreglado.
 - [ ] **→ 9b** · **Buscador** (23 dic): el de Recomendar aún encuentra por la calle, y «snap» suelto siempre filtra por EBT.
 - [ ] **→ 9b** · **Niños** (23 dic): la etiqueta y el filtro «Con licencia» se recalculan con la fecha de vencimiento; va en Ni-2.
+- [ ] **→ 9b** · **Condición para encender Doctores** (23 dic): la licencia vencida todavía no frena citas nuevas; espera la función única de licencia vigente (Pendientes).
+- [ ] **→ 9b** · **Doctores** (23 dic): las filas de `health_settings` que ya tenían $85 no se tocaron: hoy son solo de ejemplo.

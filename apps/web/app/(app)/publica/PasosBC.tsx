@@ -127,13 +127,13 @@ export function PasoC1({ d, up, es }: { d: Borrador; up: Up; es: boolean }) {
               </div>
             ) : null}
             {q.towns && Fl.TOWNS[v as string] ? <div style={{ font: "500 12.5px/1.45 Manrope,sans-serif", color: "rgba(11,14,18,.6)" }}>{E2(Fl.TOWNS[v as string][0], Fl.TOWNS[v as string][1])}.</div> : null}
-            {q.type === "num" || q.type === "money" ? (() => { const n = Number(v) || 0, stp = q.step || 1, mn = q.min || 0, mx = q.max || 99; return (
+            {q.type === "num" || q.type === "money" ? (() => { const n = Number(v) || 0, stp = q.step || 1, mn = q.min || 0, mx = q.max || 99, piso = q.desde || 0 /* el primer valor después de «sin precio» */; const menos = () => setOwn(q.k, n - stp < piso ? mn : Math.max(mn, Math.round((n - stp) * 100) / 100)), mas = () => setOwn(q.k, Math.min(mx, Math.max(piso, Math.round((n + stp) * 100) / 100))); return (
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: "12px 14px", borderRadius: 16, background: "var(--tl-paper)" }}>
                 <div style={{ flex: 1, minWidth: 0 }}><div style={{ font: "700 14px/1.3 Manrope,sans-serif" }}>{t}</div>{sx ? <div style={{ marginTop: 3, font: "500 12px/1.4 Manrope,sans-serif", color: "rgba(11,14,18,.6)" }}>{sx}</div> : null}</div>
                 <div style={{ flex: "none", display: "flex", alignItems: "center", gap: 2, height: 40, padding: "0 4px", borderRadius: 13, background: "var(--tl-white)", border: "1px solid rgba(11,14,18,.12)" }}>
-                  <span role="button" aria-label="−" onClick={() => setOwn(q.k, Math.max(mn, Math.round((n - stp) * 100) / 100))} {...tec(() => setOwn(q.k, Math.max(mn, Math.round((n - stp) * 100) / 100)))} style={{ width: 32, height: 32, borderRadius: 10, display: "grid", placeItems: "center", cursor: "pointer", opacity: n <= mn ? 0.3 : 1 }}><Icon name="minus" size={15} /></span>
+                  <span role="button" aria-label="−" onClick={menos} {...tec(menos)} style={{ width: 32, height: 32, borderRadius: 10, display: "grid", placeItems: "center", cursor: "pointer", opacity: n <= mn ? 0.3 : 1 }}><Icon name="minus" size={15} /></span>
                   <span style={{ minWidth: 58, textAlign: "center", font: "800 15px Sora,sans-serif", letterSpacing: "-.02em", whiteSpace: "nowrap" }}>{n === 0 && ZERO[q.k] ? E2(ZERO[q.k]![0], ZERO[q.k]![1]) : q.type === "money" ? money(n) : String(n)}</span>
-                  <span role="button" aria-label="+" onClick={() => setOwn(q.k, Math.min(mx, Math.round((n + stp) * 100) / 100))} {...tec(() => setOwn(q.k, Math.min(mx, Math.round((n + stp) * 100) / 100)))} style={{ width: 32, height: 32, borderRadius: 10, display: "grid", placeItems: "center", cursor: "pointer", opacity: n >= mx ? 0.3 : 1 }}><Icon name="plus" size={15} /></span>
+                  <span role="button" aria-label="+" onClick={mas} {...tec(mas)} style={{ width: 32, height: 32, borderRadius: 10, display: "grid", placeItems: "center", cursor: "pointer", opacity: n >= mx ? 0.3 : 1 }}><Icon name="plus" size={15} /></span>
                 </div>
               </div>); })() : null}
             {q.type === "yn" ? (
