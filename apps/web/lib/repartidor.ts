@@ -202,7 +202,7 @@ export async function misEntregas(userId: string, numero?: string): Promise<Entr
                        where l.operation_id = o.id and (o.kind = 'order' or l.status = 'ok')), '[]') as lineas
        from operations o join delivery_drivers d on d.id = o.driver_id join businesses b on b.id = o.business_id join users u on u.id = o.user_id join cities c on c.id = o.city_id
             left join delivery_settings ds on ds.business_id = o.business_id left join delivery_codes dc on dc.operation_id = o.id
-      where d.user_id = $1 and ${ESTADO_SQL} and ($2::text is null or o.number = $2)
+      where d.user_id = $1 and d.status = 'active' and ${ESTADO_SQL} and ($2::text is null or o.number = $2)
         and (o.status = 'confirmed' and ${encargoEnSuDiaSql("o")} or (o.status = 'done' and (o.done_at at time zone c.timezone)::date = (now() at time zone c.timezone)::date))
       order by (o.status = 'confirmed') desc, o.ready_at nulls last, o.id desc limit 50`, [userId, numero ?? null]);
   const h = (v: string | null) => { if (!v) return null; const [a = 0, m = 0] = v.split(":").map(Number); return `${a % 12 || 12}:${String(m).padStart(2, "0")} ${a < 12 ? "AM" : "PM"}`; };

@@ -2,7 +2,7 @@
 /* Menú del panel (Lo que vendes › Menú): platos, categorías, grupos de opciones, inventario y horarios. Cada acción:
    mismo sitio, miembro activo con acceso a «Lo que vendes» (parte cat), datos revisados en el servidor y una línea en la
    auditoría. Nada se borra (removed_at). Los pedidos ya hechos guardan su copia del plato: cambiar aquí no los toca. */
-import { contradiceTexto, leerDietary, type Dietary } from "@/lib/dieta";
+import { contradiceTexto, leerDietary, marSinDecir, type Dietary } from "@/lib/dieta";
 import { mismoOrigen } from "@/lib/cuenta";
 import { db, tx } from "@/lib/db";
 import { accesoPanel, type Acceso } from "@/lib/panel";
@@ -15,6 +15,7 @@ import { AGOTADO_SQL, QUEDAN_SQL } from "@/lib/menu";
 import { catalogoOn } from "@/lib/onb/alta-catalogo";
 import { esClaseImpuesto } from "@/lib/clases-impuesto";
 import { comoTalla } from "@/lib/unidad-venta";
+import { guardarCombo, leerCombos } from "@/lib/combos";
 
 type Bi = { es: string; en: string };
 const no = (es: string, en: string): Res => ({ ok: false, mensaje: { es, en } });
@@ -114,6 +115,8 @@ export async function platoGuardar(negocio: string, itemId: string, entra: Plato
     // C-6 · Lo que lleva, en tres estados (0850): solo claves conocidas con «si» o «no»; lo que se contradice no se guarda, se dice qué choca.
     const dieta = leerDietary(p?.dietary), choca = contradiceTexto(dieta);
     if (choca) return no(choca.es, choca.en);
+    const mar = marSinDecir(dieta, itemId === "new" ? tags : (await c.query<{ t: string[] | null }>(`select i.tags as t from items i where i.id = $1::bigint and i.business_id = $2`, [ID.test(itemId) ? itemId : null, a.negocio.id])).rows[0]?.t ?? []);
+    if (mar) return no(mar.es, mar.en);
     // Solo null explícito quita la marca de lo que DoorDash no lleva; otra cosa que no sea una clase no se acepta. Sin llegar, la guardada (completar).
     if (p?.rest !== undefined && p.rest !== null && !esClaseRestringida(p.rest)) return no("Vuelve a elegir si DoorDash lo puede llevar.", "Choose again whether DoorDash can carry it.");
     // Regla 3 · El tabaco de un sugerido lo es siempre; un alcohol sin clasificar, mientras no diga otra cosa.
@@ -265,18 +268,26 @@ export async function platoMover(negocio: string, itemId: string, dir: number): 
    (PLATO_VIVO, PRODUCTO_MERCADO_VIVO y el disparador de la 0522); sin ella salía a $0 en la página.
    CA-7a, P2 · Y su plantilla, su edad, «solo en la tienda» y su alcohol: copiar no le quita el control a nada.
    Porción C, regla 7 · Y todo lo demás: cómo se vende, su unidad, EBT, su clase de impuesto, sus marcas y sus tallas (en 0: la copia no tiene existencias contadas). */
+class NoSeCopia extends Error { constructor(readonly msg: Bi) { super(msg.es); } }
 export async function platoDuplicar(negocio: string, itemId: string): Promise<Res & { id?: string }> {
   if (!ID.test(itemId)) return no("Ese plato no existe.", "That item doesn’t exist.");
   return hacer(negocio, async (c, a) => {
+    // C-6 · Un combo se copia con sus partes; si hoy no se pueden copiar todas, no se copia: la copia sería un plato normal al precio del combo.
+    const k = (await leerCombos(c, a.negocio.id, itemId))[itemId];
+    if (k && (!k.on || !k.pro || k.mal || k.huecos.some((h) => !h.partes.length || h.partes.some((p) => p.mal)))) return no("Este combo no se puede duplicar ahora. Ábrelo y mira qué le falta.", "This combo can’t be duplicated right now. Open it to see what’s missing.");
     const r = (await c.query<{ id: string }>(
       `insert into items (business_id, module, section_id, name, descr, price_cents, unit, tax_pct, photos, sell, channels, stock_mode, stock_left, stock_par, stock_day, max_qty, tags, dietary, extra_min, avail, av, group_ids, template_id, age_min, in_store_only, alcohol_class, alcohol_ml, shop_kind, ebt, size_label, tax_class, attrs, alcohol_abv, restricted, sort, subcategory_id)
        select business_id, module, section_id, jsonb_set(name, '{es}', to_jsonb(left(name->>'es' || ' (copia)', 60))), descr, price_cents, unit, tax_pct, photos, sell, channels, stock_mode, stock_left, stock_par, stock_day, max_qty, tags, dietary, extra_min, avail, av, group_ids, template_id, age_min, in_store_only, alcohol_class, alcohol_ml, shop_kind, ebt, size_label, tax_class, attrs, alcohol_abv, restricted, sort + 1, subcategory_id
          from items where id = $2::bigint and business_id = $1 and removed_at is null returning id::text`, [a.negocio.id, itemId])).rows[0];
     if (!r) return no("Ese plato ya no está en tu menú.", "That item is no longer on your menu.");
     await c.query(`insert into item_variants (item_id, business_id, label, sort, stock_left, updated_by) select $1::bigint, business_id, label, sort, 0, $3 from item_variants where item_id = $2::bigint and business_id = $4 and removed_at is null`, [r.id, itemId, a.yo.id, a.negocio.id]);
+    if (k) {
+      const g = await guardarCombo(c, a.negocio.id, r.id, k.huecos.map((h) => ({ id: null, es: h.name.es, en: h.name.en ?? "", req: h.req, min: h.min, max: h.max, p: h.partes.map((p) => ({ id: p.id, extra: (p.extra / 100).toFixed(2), max: p.max })) })));
+      if (!g.ok) throw new NoSeCopia(g.msg); // deshace la copia entera
+    }
     await auditar(c, a, "menu.plato.duplicar", null, { de: itemId, nuevo: r.id });
     return { ok: true, id: r.id } as Res & { id: string };
-  });
+  }).catch((e) => { if (e instanceof NoSeCopia) return no(e.msg.es, e.msg.en); throw e; });
 }
 
 /* ── Cambios en lote (Seleccionar): agotar hoy, activar, mover, precio, dónde se pide, quitar ── */
@@ -407,8 +418,11 @@ export async function grupoGuardar(negocio: string, grpId: string, p: { es: stri
     const completo = (await c.query<{ on: boolean }>(`select enabled as on from feature_flags where key = 'menu_completo'`)).rows[0]?.on === true;
     type Op = { es: string; en: string; cents: number; on: boolean; dietary?: Dietary; max?: number; sub?: string };
     const antes = nuevo ? [] : (await c.query<{ o: Op[] }>(`select options as o from option_groups where id = $2::bigint and business_id = $1 and removed_at is null for update`, [b, grpId])).rows[0]?.o ?? [];
-    const lista: Op[] = opts.map((o) => {
-      const v = antes.find((x) => x.es === o.es), d = o.dietary ?? v?.dietary, sub = completo && o.sub !== undefined ? (o.sub && ID.test(String(o.sub)) ? String(o.sub) : undefined) : v?.sub;
+    // Lo anterior de cada opción: la del mismo nombre (dos iguales, en su orden); si se renombró y siguen siendo las mismas, la de su puesto. De esa, un «no lleva» no pasa a otro nombre.
+    const usada = new Set<number>(), deNombre = opts.map((o) => { const i = antes.findIndex((x, k) => !usada.has(k) && x.es === o.es); if (i >= 0) usada.add(i); return i; });
+    const lista: Op[] = opts.map((o, j) => {
+      const k = deNombre[j]!, w = antes.length === opts.length && !usada.has(j) ? antes[j] : undefined;
+      const v = k >= 0 ? antes[k] : w && { ...w, dietary: Object.fromEntries(Object.entries(w.dietary ?? {}).filter(([, x]) => x === "si")) as Dietary }, d = o.dietary ?? v?.dietary, sub = completo && o.sub !== undefined ? (o.sub && ID.test(String(o.sub)) ? String(o.sub) : undefined) : v?.sub;
       const veces = completo && o.max !== undefined ? Math.max(1, Math.min(20, Math.round(Number(o.max) || 1))) : v?.max ?? 1;
       return { es: o.es, en: o.en, cents: o.cents, on: o.on, ...(d && Object.keys(d).length ? { dietary: d } : {}), ...(sub ? { sub } : veces > 1 ? { max: veces } : {}) };
     });
@@ -452,6 +466,9 @@ export async function grupoQuitar(negocio: string, grpId: string): Promise<Res> 
     const b = a.negocio.id;
     if (!(await c.query(`update option_groups set removed_at = now() where id = $2::bigint and business_id = $1 and removed_at is null`, [b, grpId])).rowCount) return no("Ese grupo ya no existe.", "That group no longer exists.");
     await c.query(`update items set group_ids = array_remove(group_ids, $2::bigint), updated_at = now() where business_id = $1 and $2::bigint = any(group_ids)`, [b, grpId]);
+    // C-6 (0852) · Las opciones que lo abrían dejan de abrirlo: con el paso roto no se podrían ni elegir ni volver a guardar.
+    await c.query(`update option_groups g set options = (select jsonb_agg(case when e.o->>'sub' = $2::text then e.o - 'sub' else e.o end order by e.n) from jsonb_array_elements(g.options) with ordinality e(o, n))
+      where g.business_id = $1 and g.removed_at is null and jsonb_path_exists(g.options, '$[*] ? (@.sub == $yo)', jsonb_build_object('yo', $2::text))`, [b, grpId]);
     await auditar(c, a, "menu.grupo.quitar", { grupo: grpId }, null);
     return null;
   });

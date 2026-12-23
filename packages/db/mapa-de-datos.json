@@ -187,6 +187,8 @@
     "age_attestations": {"reglas": [{"col": "user_id", "accion": "guardar", "porque": "alcohol", "exporta": "declaraciones_de_edad", "fusion": "no"}]},
     "alcohol_id_checks": {"reglas": [{"col": "customer_user_id", "accion": "guardar", "porque": "alcohol", "exporta": "revisiones_de_identificacion", "fusion": "no"}, {"col": "by_user_id", "accion": "guardar", "porque": "alcohol", "fusion": "no"}]},
     "driver_alcohol_certs": {"equipo": ["reviewed_by"], "reglas": [{"col": "user_id", "accion": "guardar", "porque": "papeles", "exporta": "constancias_ramp", "fusion": "no"}, {"col": "created_by", "accion": "guardar", "porque": "negocio", "fusion": "no"}, {"col": "ended_by", "accion": "guardar", "porque": "negocio", "fusion": "no"}]},
+    "menu_readings": {"reglas": [{"col": "created_by", "accion": "guardar", "porque": "negocio", "fusion": "no"}, {"col": "closed_by", "accion": "guardar", "porque": "negocio", "fusion": "no"}]},
+    "menu_reading_photos": {"reglas": [{"col": "uploaded_by", "accion": "guardar", "porque": "negocio", "fusion": "no"}]},
     "delivery_positions": { "reglas": [ { "col": "rider_user_id", "accion": "guardar", "porque": "vence", "fusion": "no" } ] },
     "delivery_tracks": { "reglas": [ { "col": "rider_user_id", "accion": "guardar", "porque": "ley", "fusion": "no" } ] },
     "tickets": { "equipo": ["comp_by"], "reglas": [ { "col": "holder_user_id", "accion": "seudonimizar", "porque": "dinero", "exporta": "boletos", "fusion": "no", "set": { "holder_name": "null" } } ] },

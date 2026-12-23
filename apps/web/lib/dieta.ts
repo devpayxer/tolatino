@@ -52,7 +52,10 @@ export function contradiceTexto(d: Dietary): Bi | null {
 /* Las marcas viejas que juntan dos alérgenos y no dicen cuál: se enseñan así, y cada uno sigue sin decir, hasta que el dueño los separe. */
 export const SIN_SEPARAR = { mar: { claves: ["pescado", "mariscos"], n: { es: "Pescado o mariscos", en: "Fish or shellfish" } }, nuez: { claves: ["mani", "nueces"], n: { es: "Maní o nueces", en: "Peanuts or tree nuts" } } } as const;
 export const sinSeparar = (d: Dietary, tags: readonly string[]): (keyof typeof SIN_SEPARAR)[] =>
-  (["mar", "nuez"] as const).filter((t) => tags.includes(t) && !SIN_SEPARAR[t].claves.some((k) => d[k] === "si"));
+  (["mar", "nuez"] as const).filter((t) => tags.includes(t) && !SIN_SEPARAR[t].claves.some((k) => d[k] === "si") && !SIN_SEPARAR[t].claves.every((k) => d[k] === "no"));
+/* «Pescado o mariscos» sin separar es que lleva uno de los dos: con eso no se dice vegano ni vegetariano (la base lo rechaza igual, 0850). */
+export const marSinDecir = (d: Dietary, tags: readonly string[]): Bi | null => ((d.vegano === "si" || d.vegetariano === "si") && sinSeparar(d, tags).includes("mar")
+  ? { es: "Antes marcaste «Pescado o mariscos». Di cuál lleva, o que no lleva ninguno, para marcarlo vegano o vegetariano.", en: "You marked “Fish or shellfish” before. Say which one it has, or that it has neither, to mark it vegan or vegetarian." } : null);
 
 /* Lo que se filtra: solo lo declarado. «Sin maní» = dicho «no»; «Vegano» = dicho «si». */
 export const FILTROS_DIETA = [

@@ -21,8 +21,8 @@ import { CON_PRECIO_CATALOGO, CONTROL_OK, PLAN_OFRECIDO } from "../visible-publi
 type Bi = { es: string; en: string };
 /* C-6, regla 6 · Lo que El Compa puede decir de alergias. */
 const ALERGIAS = {
-  es: "Solo vale lo que dice «lleva» o «no_lleva» de cada plato. Si un alérgeno no sale ahí, el negocio NO lo ha dicho: dilo así y pide que le pregunten al negocio antes de pedir. Nunca digas que algo no lo lleva porque no sale, ni lo deduzcas del nombre.",
-  en: "Only what each dish says under “lleva” (contains) or “no_lleva” (does not contain) counts. If an allergen is not there, the business has NOT said it: say so and tell them to ask the business before ordering. Never say a dish is free of it because it is not listed, and never infer it from the name.",
+  es: "Solo vale lo que dice «lleva» o «no_lleva» de cada plato. Si un alérgeno no sale ahí, el negocio NO lo ha dicho: dilo así y pide que le pregunten al negocio antes de pedir. Nunca digas que algo no lo lleva porque no sale, ni lo deduzcas del nombre. Una opción o un extra que la persona elija puede cambiarlo: díselo.",
+  en: "Only what each dish says under “lleva” (contains) or “no_lleva” (does not contain) counts. If an allergen is not there, the business has NOT said it: say so and tell them to ask the business before ordering. Never say a dish is free of it because it is not listed, and never infer it from the name. An option or add-on they pick can change this: tell them.",
 };
 export type Tema = "hours" | "menu" | "how_to_order" | "faq";
 export const TEMAS: Tema[] = ["hours", "menu", "how_to_order", "faq"];

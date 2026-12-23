@@ -47,6 +47,10 @@ Cada cambio queda en la auditoría.
 
 **¿Por qué no me deja guardar?** Porque algo se contradice, por ejemplo un plato vegano que lleva lácteos. El aviso dice qué corregir.
 
+**¿Puedo vender un combo?** Los combos y la lectura del menú por foto se encienden por etapas: si no ves la fila **Combo** en Más ajustes del plato, todavía no está. Cuando esté (plan Pro), abres un plato, tocas **Volverlo un combo** y armas sus partes: qué platos se eligen, cuántos y cuánto suma cada uno. Cada parte usa su propio inventario.
+
+**¿Pueden pasar mi menú de una foto?** Cuando veas **Leer tu menú de una foto** en Platos, mandas de 1 a 6 fotos y sale un borrador que tú revisas. Nada sale en tu página hasta que lo publiques, y nunca adivina alergias: esas las dices tú.
+
 **¿Cambiar un precio cambia los pedidos que ya tengo?** No. Cada pedido guarda el precio con el que se hizo.
 
 **¿Me llega el SMS de «quedan pocos»?** La preferencia queda guardada; el SMS llega con las notificaciones.
@@ -98,6 +102,10 @@ shows the one in force at that moment.
 **What if the allergen comes in an option?** Open it in **Options** and say it there, under “Allergies and diet of this option”. When the customer picks it, their sheet warns them.
 
 **Why can't I save?** Because something contradicts itself, for example a vegan item that contains dairy. The notice says what to fix.
+
+**Can I sell a combo?** Combos and reading your menu from a photo are turned on in stages: if you don't see the **Combo** row in the dish's More settings, it isn't available yet. Once it is (Pro plan), open a dish, tap **Turn it into a combo** and build its parts: which dishes can be picked, how many and what each one adds. Each part uses its own stock.
+
+**Can you copy my menu from a photo?** When you see **Read your menu from a photo** in Items, send 1 to 6 photos and you get a draft to check. Nothing shows on your page until you publish it, and it never guesses allergies: you say those yourself.
 
 **Does changing a price change the orders I already have?** No. Each order keeps the price it was made with.
 

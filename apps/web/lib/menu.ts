@@ -22,10 +22,12 @@ export type MItem = {
 export type MTpl = { edad: number; tienda: boolean; ebt: boolean; restr: string | null; clase: string | null; marcas: string[] /* lo que suele llevar o ser: se sugiere en el editor, y no sale en la ficha hasta que el dueño lo marca */; opts: { g: number; t: Bi; ob: boolean; o: Bi[] }[] };
 export type MSec = { id: string; name: Bi; visible: boolean; avail: string; av: Av | null; sort: number };
 export type MGrp = { id: string; name: Bi; required: boolean; max: number; options: { es: string; en: string; cents: number; on: boolean; dietary?: import("./dieta").Dietary; max?: number; sub?: string }[] }; // C-6 (0852) · lo que lleva, cuántas veces, qué grupo abre
-export type MCfg = { last: number; pause: string | null; pauseKind: string | null; busy: number; low: number };
+export type MCfg = { last: number; pause: string | null; pauseKind: string | null; busy: number; low: number; prep: number /* minutos de preparación (Pedidos en línea) */ };
 /* 9n-2 · `v30`: pedidos, unidades y dinero de cada plato en los últimos 30 días; `pop`: los que hoy salen en Populares (fijados + más pedidos). */
 export type MenuPanel = { completo: boolean /* C-6 · interruptor menu_completo: opciones en dos pasos y con cantidad, combos, medias libras */; mod: "menu" | "shop"; sections: MSec[]; items: MItem[]; groups: MGrp[]; cfg: MCfg; cat: boolean /* la categoría tiene el catálogo encendido */;
   tasas: Record<string, number | null> /* porción C · la tasa de cada clase de impuesto en la ciudad del negocio, en % (null = sin tasa todavía) */; tasaCiudad: number /* la de lo que no tiene clase */; off: { menu: string | null; pedidos: string | null }; v30: Ventas30; pop: string[];
+  carta?: boolean /* C-6 · se puede leer la carta de una foto, o hay una lectura sin cerrar */;
+  combo?: import("./combos").ComboPanel | null /* C-6 · el plato abierto en el editor, visto como combo (det=item: o det=combo:) */;
   sug?: import("./onb/alta-catalogo").SugPanel | null }; // CA-5 · «Sugeridos para tu negocio» (categoría con catalog_on)
 
 /* Expresiones SQL del estado real (zona de la ciudad del negocio). */
@@ -53,7 +55,7 @@ export async function menuPanel(negocio: string, mod: "menu" | "shop" = "menu"):
     db().query<MGrp & { max_pick: number }>(`select id::text, name, required, max_pick, options from option_groups where business_id = $1 and removed_at is null order by option_groups.id`, [negocio]),
     db().query<{ last_min: number; pause_until: string | null; pause_kind: string | null; busy_min: number; low_alert: number }>(
       `select last_min, case when pause_until > now() then pause_until end as pause_until, case when pause_until > now() then pause_kind end as pause_kind, busy_min, low_alert from menu_settings where business_id = $1`, [negocio]),
-    db().query<{ off: Record<string, { reason?: string }>; cat: boolean; ciudad: string; completo: boolean }>(`select coalesce((select f.enabled from feature_flags f where f.key = 'menu_completo'), false) as completo, b.modules_off as off, b.city_id as ciudad, k.catalog_on as cat from businesses b join categories k on k.id = b.category_id where b.id = $1`, [negocio]),
+    db().query<{ off: Record<string, { reason?: string }>; cat: boolean; ciudad: string; completo: boolean; prep: number | null }>(`select (select e.prep_min::int from delivery_settings e where e.business_id = b.id) as prep, coalesce((select f.enabled from feature_flags f where f.key = 'menu_completo'), false) as completo, b.modules_off as off, b.city_id as ciudad, k.catalog_on as cat from businesses b join categories k on k.id = b.category_id where b.id = $1`, [negocio]),
     mod === "menu" ? db().query<{ id: string; pedidos: number; uds: number; cents: number }>(VENTAS_SQL, [negocio]) : Promise.resolve({ rows: [] as { id: string; pedidos: number; uds: number; cents: number }[] }),
   ]);
   const v30: Ventas30 = {};
@@ -65,7 +67,7 @@ export async function menuPanel(negocio: string, mod: "menu" | "shop" = "menu"):
     mod, sections: s.rows,
     items: i.rows.map(({ agotado, quedan, ...x }) => ({ ...x, desc: x.desc?.es ? x.desc : { es: "", en: "" }, ago: agotado || (x.stk !== "none" && quedan <= 0), left: Math.max(0, quedan) })),
     groups: g.rows.map(({ max_pick, ...x }) => ({ ...x, max: max_pick })),
-    cfg: { last: cf?.last_min ?? 15, pause: cf?.pause_until ?? null, pauseKind: cf?.pause_kind ?? null, busy: cf?.busy_min ?? 0, low: cf?.low_alert ?? 3 },
+    cfg: { last: cf?.last_min ?? 15, pause: cf?.pause_until ?? null, pauseKind: cf?.pause_kind ?? null, busy: cf?.busy_min ?? 0, low: cf?.low_alert ?? 3, prep: b.rows[0]?.prep ?? 20 },
     completo: b.rows[0]?.completo === true, cat: b.rows[0]?.cat === true, tasas: lugar.clases, tasaCiudad: lugar.ciudad, off: { menu: off.menu?.reason ?? null, pedidos: off.pedidos?.reason ?? null },
     v30, pop: populares(v30, i.rows.filter((x) => x.feat && !x.hidden).map((x) => x.id)),
   };
