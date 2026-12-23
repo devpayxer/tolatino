@@ -5,7 +5,7 @@
 #   base-diferencial  (máquina base, cada 6 h)       pgBackRest diferencial
 #   wal               (máquina base, cada hora)      pgbackrest check: el WAL continuo llega al almacén (RPO ≤ 5 min con archive_timeout=60)
 #   fotos             (máquina base, diario 04:10)   Garage → almacén con rclone; lo borrado o cambiado se aparta 35 días (fotos-apartadas/<fecha>)
-#                                                    y lo conservado aparte (privado/legal/, S-47) va en su propia copia cifrada, sin caducidad
+#                                                    y lo conservado aparte (privado/legal/, S-47, ya cifrado) va en su propia copia, sin caducidad
 #   sobre             (cada máquina, diario 04:40)   el sobre de recuperación de ESTA máquina (sus llaves que nacen en el servidor + su llave age),
 #                                                    cifrado para la llave pública de recuperación del entorno (sellado/recuperacion.txt)
 # Nada de aquí imprime un secreto: las credenciales pasan a los contenedores por el entorno (-e NOMBRE), nunca en la línea de comandos.
@@ -50,28 +50,32 @@ values (:'e', :'k', (:'i')::timestamptz, now(), nullif(:'b', '')::bigint, nullif
 SQL
 }
 
-# Seguridad · S-47 · Lo conservado aparte: cada objeto nuevo de privado/legal/ se cifra para la llave de recuperación del entorno (la del sobre) y se guarda una
-# vez en legal/<id>.jpg.age. No caduca ni se sincroniza: lo que falte en Garage NO se borra aquí. Sale solo lo que un Admin levantó (la base lo dice).
-# Para recuperarlo: rclone cat de ese objeto y age -d con la llave privada de recuperación.
+# Seguridad · S-47 · Lo conservado aparte: los objetos de privado/legal/ ya llegan cifrados por la app (byte de versión al principio) y se guardan tal cual,
+# una vez, en legal/<id>.jpg. No caduca ni se sincroniza: lo que falte en Garage NO se borra aquí. La que ya está se compara por tamaño y MD5: si no es la
+# misma no se pisa y la corrida queda en fallo. Sale solo lo que un Admin levantó (la base lo dice).
+# Para recuperarlo: restaurar-prueba.sh --conservado baja una, la abre y la compara con su huella (abrir-conservado.mjs).
+LEGAL="$RESPALDO_S3_BUCKET/$TOLATINO_ENTORNO/legal"
+listar_legal() { S3_ARGS=(lsf --files-only --format psh --hash MD5 --separator ";" "$1"); s3 </dev/null 2>/tmp/tl-legal.log || grep -q 'directory not found' /tmp/tl-legal.log; }
 conservado() {
-  local pub hay ya id tmp mal=0 L="$RESPALDO_S3_BUCKET/$TOLATINO_ENTORNO/legal"
-  pub=$(grep -Eo 'age1[0-9a-z]{58}' "$REPO/infra/${TOLATINO_ENTORNO_DIR:-$TOLATINO_ENTORNO}/sellado/recuperacion.txt" 2>/dev/null | head -1)
-  S3_ARGS=(lsf --files-only "G:medios/privado/legal"); hay=$(s3 </dev/null 2>/tmp/tl-legal.log) || { grep -q 'directory not found' /tmp/tl-legal.log && return 0; echo "lo conservado: no se pudo leer"; return 1; }
-  [ -n "$hay" ] || return 0
-  [ -n "$pub" ] || { echo "lo conservado: falta la llave pública de recuperación"; return 1; }
-  S3_ARGS=(lsf --files-only "R:$L"); ya=$(s3 </dev/null 2>/tmp/tl-legal.log) || { grep -q 'directory not found' /tmp/tl-legal.log || { echo "lo conservado: no se pudo leer su copia"; return 1; }; ya=""; }
-  tmp=$(mktemp)
-  for id in $(printf '%s\n' "$hay" | grep -Eo '^[0-9a-f-]{36}\.jpg$'); do
-    printf '%s\n' "$ya" | grep -qxF "$id.age" && continue
-    S3_ARGS=(cat "G:medios/privado/legal/$id")
-    if s3 </dev/null 2>/dev/null | age -r "$pub" -o "$tmp" 2>/dev/null; then S3_ARGS=(rcat "R:$L/$id.age"); s3 <"$tmp" >/dev/null 2>&1 || mal=1; else mal=1; fi
+  local hay ya id a b v mal=0
+  hay=$(listar_legal "G:medios/privado/legal") || { echo "lo conservado: no se pudo leer"; return 1; }
+  ya=$(listar_legal "R:$LEGAL") || { echo "lo conservado: no se pudo leer su copia"; return 1; }
+  for id in $(printf '%s\n' "$hay" | grep -Eo '^[0-9a-f-]{36}\.jpg'); do
+    a=$(printf '%s\n' "$hay" | grep -m1 "^$id;"); b=$(printf '%s\n' "$ya" | grep -m1 "^$id;")
+    if [ -z "$b" ]; then
+      S3_ARGS=(cat --head 1 "G:medios/privado/legal/$id"); v=$(s3 </dev/null 2>/dev/null | od -An -tu1 | tr -d ' ')
+      if [ -z "$v" ] || [ "$v" -lt 1 ] || [ "$v" -gt 15 ]; then echo "lo conservado: un objeto no va cifrado"; mal=1; continue; fi
+      S3_ARGS=(copyto "G:medios/privado/legal/$id" "R:$LEGAL/$id"); s3 </dev/null >/dev/null 2>&1 || { mal=1; continue; }
+      b=$(listar_legal "R:$LEGAL/$id" | grep -m1 "^$id;")
+    fi
+    # Mismo tamaño y, si los dos la dan, misma huella.
+    if [ "${a%;*}" != "${b%;*}" ] || { [ -n "${a##*;}" ] && [ -n "${b##*;}" ] && [ "${a##*;}" != "${b##*;}" ]; }; then echo "lo conservado: una copia no es igual"; mal=1; fi
   done
-  rm -f "$tmp"
   for id in $("${PSQL[@]}" -c "select id from retencion_legal where estado = 'levantada'" </dev/null 2>/dev/null); do
-    printf '%s\n' "$ya" | grep -qxF "$id.jpg.age" || continue
-    S3_ARGS=(deletefile "R:$L/$id.jpg.age"); s3 </dev/null >/dev/null 2>&1 || mal=1
+    printf '%s\n' "$ya" | grep -q "^$id\.jpg;" || continue
+    S3_ARGS=(deletefile "R:$LEGAL/$id.jpg"); s3 </dev/null >/dev/null 2>&1 || mal=1
   done
-  [ "$mal" = 0 ] || echo "lo conservado: quedó algo sin copiar"
+  [ "$mal" = 0 ] || echo "lo conservado: quedó algo sin copiar o sin comprobar"
   return "$mal"
 }
 
@@ -126,6 +130,11 @@ case "$TIPO" in
         S3_ARGS=(rcat "R:$RESPALDO_S3_BUCKET/$TOLATINO_ENTORNO/sobres/$TOLATINO_ROL/ultimo.age"); s3 < "$tmp.age" >/dev/null 2>&1 || true
         anotar sobre "$INICIO" ok "$bytes" "$sha" "sobre de recuperación de la máquina $TOLATINO_ROL"
       else anotar sobre "$INICIO" fallo "" "" "no se pudo subir el sobre de $TOLATINO_ROL"; fi
-    else anotar sobre "$INICIO" fallo "" "" "no se pudo cifrar el sobre de $TOLATINO_ROL"; fi ;;
+    else anotar sobre "$INICIO" fallo "" "" "no se pudo cifrar el sobre de $TOLATINO_ROL"; fi
+    # S-47 · En la máquina de la app (la única con la llave de los datos), cada día: una copia de lo conservado se baja, se abre y se compara. Si falla,
+    # queda como fallo de «fotos» (la alerta crítica de los respaldos).
+    if grep -q '^DATOS_SECRET=' "$ENV_FILE" && ! bash "$REPO/infra/comun/respaldos/restaurar-prueba.sh" --conservado >/tmp/tl-conservado.log 2>&1; then
+      anotar fotos "$INICIO" fallo "" "" "lo conservado no se pudo restaurar: $(tail -c 120 /tmp/tl-conservado.log | tr '\n' ' ')"
+    fi ;;
   *) echo "tipo desconocido: $TIPO" >&2; exit 2 ;;
 esac

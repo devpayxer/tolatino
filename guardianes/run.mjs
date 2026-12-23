@@ -21972,7 +21972,7 @@ const guardianes = {
     // (2) La revisión.
     if (!/import \{[^}]*\bcandadoCopia\b[^}]*\bllaveRevision\b[^}]*\bsacarCopiaRevision\b[^}]*\bsirveLoPublico\b[^}]*\} from "\.\/fotos-revision-copia";/.test(f) || /\bconst llaveRevision\b/.test(f))
       falla(G, F, 0, "la revisión usa la llave, el candado, sirveLoPublico y sacarCopiaRevision de lib/fotos-revision-copia.ts (una sola definición)");
-    const NOMBRAN = new Set(["guardarNoPublicada", "revisarReportes"]), ESCRIBEN = new Set(["guardarNoPublicada", "revisarReportes", "aVisible"]);
+    const NOMBRAN = new Set(["guardarNoPublicada", "revisarReportes", "copiaDeRetenida" /* S-47 · bajo candadoCopia (lo exige retenidoSeConserva) */]), ESCRIBEN = new Set(["guardarNoPublicada", "revisarReportes", "aVisible", "copiaDeRetenida"]);
     for (const mm of f.matchAll(/\n(?:export )?(?:async )?function (\w+)\(/g)) {
       const b = cuerpoFn(f, mm[1]);
       if (/\bllaveRevision\(/.test(b) && !NOMBRAN.has(mm[1])) falla(G, F, 0, `«${mm[1]}» nombra la copia de revisión (llaveRevision): solo guardarNoPublicada (un uuid nuevo, antes de su fila) y la capa 3 (bajo candadoCopia) la escriben; sacarla es de sacarCopiaRevision`);
@@ -26804,7 +26804,7 @@ const guardianes = {
     const G = "fotosRevisionPrivacidad", S = "apps/web/lib/fotos-segunda-opinion.ts", F = "apps/web/lib/fotos-revision.ts", SIM = "apps/web/lib/compa/modelo-simulador.ts", MC = "apps/web/lib/compa/modelo-claude.ts";
     if (!existsSync(S)) return falla(G, S, 0, "falta lib/fotos-segunda-opinion.ts");
     const s = sinComent(S);
-    const IMPORTA_S = new Set([F]), IMPORTA_F = new Set(["apps/web/app/api/medios/route.ts", "apps/web/lib/barrido.ts", "apps/web/app/(app)/acciones.ts", "apps/web/lib/apelaciones.ts", "apps/web/lib/fotos-resumen.ts", "apps/web/app/admin/acciones-colas.ts", "apps/web/lib/retencion-decidir.ts" /* S-47 · la decisión de una persona sobre lo retenido */]);
+    const IMPORTA_S = new Set([F]), IMPORTA_F = new Set(["apps/web/app/api/medios/route.ts", "apps/web/lib/barrido.ts", "apps/web/app/(app)/acciones.ts", "apps/web/lib/apelaciones.ts", "apps/web/lib/fotos-resumen.ts", "apps/web/app/admin/acciones-colas.ts", "apps/web/lib/retencion-decidir.ts" /* S-47 · la decisión de una persona sobre lo retenido */, "apps/web/lib/retencion-subida.ts" /* S-47 · una subida cuya huella ya está retenida: se rechaza sin preguntar a ningún modelo */]);
     const PRIVADAS = /^apps\/web\/app\/api\/(mensajes|ayuda|entrega|repartidor|reclamo|soporte|admin)\//;
     for (const x of codigo) {
       if (!/^apps\/web\/.*\.tsx?$/.test(x)) continue;

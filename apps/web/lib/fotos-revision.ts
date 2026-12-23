@@ -282,7 +282,7 @@ async function aVisible(c: Q, f: Fila, v: Omit<Veredicto, "mediaId" | "sha" | "u
       [ids, "Revisión automática: la foto está bien", v.staffId ?? null]);
   }
 }
-async function aRechazada(c: Q, f: Fila, v: Omit<Veredicto, "mediaId" | "sha" | "uploader">, nota: string): Promise<void> {
+async function aRechazada(c: Q, f: Fila, v: Omit<Veredicto, "mediaId" | "sha" | "uploader">, nota: string, datos?: Buffer): Promise<void> {
   const filas = (await c.query<{ id: string; uploaded_by: string | null }>(
     `update media set status = 'removed', removed_reason = 'revision', removed_note = $3, removed_by = $4::uuid, removed_at = now(), rev_at = now(), rev_capa = $5, rev_motivo = $6, rev_nota = $3, rev_siguiente = null
       where purged_at is null and rev_llave = $2 and (id = $1::uuid or (url = $7 and status = 'review' and rev_capa = 'c3')) returning id::text, uploaded_by::text`,
@@ -292,7 +292,7 @@ async function aRechazada(c: Q, f: Fila, v: Omit<Veredicto, "mediaId" | "sha" | 
   // S-47 · Por protección de menores: también las que comparten su archivo, cada una con quien la subió, y su copia aparte antes de confirmar.
   if (v.motivo === "menores") {
     for (const x of filas) if (x.id !== f.id) await anotarVeredicto(c, { capa: v.capa, decision: "rechazar", motivo: "menores", staffId: v.staffId, mediaId: x.id, sha: f.sha256, uploader: x.uploaded_by });
-    for (const x of filas) await conservar(c as PoolClient, x.id);
+    for (const x of filas) await conservar(c as PoolClient, x.id, { datos });
   }
 }
 /* Después de publicar: se rehacen las variantes, la copia privada sale (el contenido ya está en n/) y se avisa. Nunca lanza.
@@ -361,10 +361,17 @@ export async function revisarRetenida(id: string, R?: ReglasFotos): Promise<"pub
     const motivo = r.d.motivo;
     const ok = await tx(async (c) => {
       const g = await filaRev(c, f.id, true);
-      if (!g || g.rev_llave !== f.rev_llave) return false;
+      if (!g || g.rev_llave !== f.rev_llave) {
+        // S-47 · La cuenta se borró mientras se miraba: por protección de menores se conserva igual, con los bytes ya leídos.
+        if (motivo === "menores" && (await c.query(`select 1 from media where id = $1::uuid and purged_at is not null`, [f.id])).rowCount) {
+          for (const v of vs) await anotarVeredicto(c, v);
+          await conservar(c, f.id, { datos });
+        }
+        return false;
+      }
       for (const v of vs.slice(0, -1)) await anotarVeredicto(c, v);
       const fin = vs[vs.length - 1]!;
-      await aRechazada(c, g, { capa: fin.capa, decision: "rechazar", puntaje: fin.puntaje, motivo, modelo: fin.modelo, costo: fin.costo, tokens: fin.tokens, ms: fin.ms }, nota);
+      await aRechazada(c, g, { capa: fin.capa, decision: "rechazar", puntaje: fin.puntaje, motivo, modelo: fin.modelo, costo: fin.costo, tokens: fin.tokens, ms: fin.ms }, nota, datos);
       return true;
     });
     if (ok && f.uploaded_by) await avisarFoto(f.uploaded_by, "foto_rechazada", f.id, motivo);
@@ -479,6 +486,14 @@ export async function revisarReportes(mediaId: string): Promise<"oculta" | "nada
   await revisarRetenida(f.id, R).catch(() => undefined);
   return "oculta";
 }
+/* S-47 · Lo que el equipo retiene a mano: su copia de revisión, bajo el candado de la copia y antes de quitarla, para que quede como cualquier rechazada. */
+export async function copiaDeRetenida(c: Q, uuid: string, datos: Buffer): Promise<string> {
+  await candadoCopia(c, uuid);
+  const llave = llaveRevision(uuid);
+  await guardarObjeto(llave, datos, "image/jpeg");
+  return llave;
+}
+export const quitarRetenida = (f: { url: string; w: number | null; var_widths: number[] | null }) => quitarDeLoPublico(f, f.var_widths);
 /* La maestra y todas sus variantes salen de n/ (DELETE es idempotente: lo que ya no está, no falla) SOLO si, bajo el candado de las filas de ese archivo
    (la de su nombre y sus copias; sin esperar ninguna, como sacarOculta del barrido de huérfanas: aVisible puede tener una y querer otra, y esperar sería
    un interbloqueo), ninguna fila viva la necesita (sirveLoPublico: ni visible ni esperando la moderación de la Comunidad), alguna está oculta o rechazada

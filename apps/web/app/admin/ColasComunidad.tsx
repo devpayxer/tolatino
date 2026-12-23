@@ -132,8 +132,10 @@ export function cuerpoComunidad(k: Caso, x: Ctx): { bloques: Bloque[]; acts: Acc
       { k: E2("COPIA APARTE", "SEPARATE COPY"), v: l.sinArchivo ? E2("Sin archivo", "No file") : l.copiada ? E2("Guardada", "Saved") : E2("Pendiente", "Pending"), fg: l.copiada ? undefined : "var(--tl-danger)" },
       { k: E2("DATOS DE LA CUENTA", "ACCOUNT DATA"), v: l.datos ? E2("Guardados, cifrados", "Saved, encrypted") : l.estado === "levantada" ? E2("Borrados", "Deleted") : E2("Pendientes", "Pending") }] });
     if (l.subio) { const subio = l.subio; B.push({ type: "rows", items: [{ icon: "users", t: l.quien ?? E2("Cuenta borrada", "Deleted account"), s: E2("Quien la subió · ver su 360°", "Uploader · see their 360°"), chev: true, onClick: () => x.usuario(subio) }] }); }
+    if (l.nota) B.push({ type: "kv", cols: 1, items: [{ k: E2("POR QUÉ LA RETUVO", "WHY IT WAS HELD"), v: l.nota }] });
+    for (const a of l.apelaciones) B.push({ type: "kv", cols: 1, items: [{ k: `${E2("APELACIÓN", "APPEAL")} ${a.numero}`, v: a.texto }] });
     B.push({ type: "note", tone: "warn", icon: "lock", t: E2("Nadie más la ve. Ábrela solo si hace falta para decidir: cada vez queda en la auditoría.", "No one else can see it. Open it only if you need to in order to decide: every view is logged.") });
-    if (l.estado !== "sin_confirmar" || k.suyoP) return { bloques: B, acts: [] };
+    if (l.estado === "levantada" || k.status !== "open" || k.suyoP) return { bloques: B, acts: [] };
     return { bloques: B, acts: [
       ...(l.copiada ? [{ l: E2("Abrir la foto", "Open the photo"), icon: "lock", onClick: () => x.setConf({ titulo: E2("¿Abrir la foto retenida?", "Open the held photo?"), sub: E2("Queda en la auditoría con tu nombre.", "It is logged with your name."), cta: E2("Abrir", "Open"), plantillas: [E2("Para decidir el caso", "To decide the case")], nota: "interna",
         hacer: async () => { x.abrir(`/api/medios/legal/${l.id}`); return { ok: true as const }; } }) }] : []),

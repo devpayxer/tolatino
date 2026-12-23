@@ -8,7 +8,7 @@
 -- compatible: una tabla, funciones y disparadores nuevos; el check de queue_items crece y caso_partes suma una rama (lo demás, igual que en la 0455). La
 -- app anterior no nombra nada de esto.
 -- Idempotente: se puede aplicar dos veces.
--- Vuelta atrás: drop trigger retencion_al_rechazar on photo_reviews; drop trigger media_retenida_no_vuelve_i, media_retenida_no_vuelve_u y
+-- Vuelta atrás: drop trigger retencion_al_rechazar on photo_reviews; drop trigger retencion_al_apelar on appeals; drop trigger retencion_su_cola on queue_items; drop trigger media_retenida_no_vuelve_i, media_retenida_no_vuelve_u y
 -- media_retenida_purga on media. La tabla y sus copias se quedan (no se borran nunca); caso_partes puede quedar como está.
 begin;
 set local lock_timeout = '5s';
@@ -31,6 +31,7 @@ create table if not exists retencion_legal (
   estado         text not null default 'sin_confirmar' check (estado in ('sin_confirmar', 'confirmada', 'levantada')),
   puesta_por     uuid references users (id),
   puesta_at      timestamptz not null default now(),
+  puesta_nota    text check (char_length(puesta_nota) between 1 and 500),
   copiada_at     timestamptz,
   sin_archivo_at timestamptz,
   datos_cifrados bytea,
@@ -40,6 +41,9 @@ create table if not exists retencion_legal (
   levantada_at   timestamptz,
   levantada_motivo text check (char_length(levantada_motivo) between 1 and 500),
   copia_fuera_at timestamptz,
+  fuera_at       timestamptz,                             -- su archivo ya no está en lo público
+  vista_at       timestamptz,                             -- la última vez que el barrido abrió su copia y era la misma
+  falta_at       timestamptz,                             -- desde cuándo no la encuentra igual (la tarea lo dice hasta que vuelva)
   constraint retencion_legal_coherente check (
     (origen = 'equipo') = (puesta_por is not null)
     and (confirmada_at is null) = (confirmada_por is null)
@@ -56,6 +60,8 @@ create index if not exists retencion_legal_media_idx on retencion_legal (media_i
 create index if not exists retencion_legal_sha_idx on retencion_legal (sha256) where sha256 is not null;
 create index if not exists retencion_legal_pendiente_idx on retencion_legal (puesta_at)
   where (estado <> 'levantada' and ((copiada_at is null and sin_archivo_at is null) or datos_cifrados is null)) or (estado = 'levantada' and copia_fuera_at is null);
+create index if not exists retencion_legal_vista_idx on retencion_legal (vista_at nulls first) where estado <> 'levantada' and copiada_at is not null;
+create index if not exists retencion_legal_fuera_idx on retencion_legal (puesta_at) where estado <> 'levantada' and fuera_at is null;
 create index if not exists retencion_legal_quien_idx on retencion_legal (quien_subio) where quien_subio is not null;
 
 alter table retencion_legal enable row level security;
@@ -119,6 +125,22 @@ begin
   perform acceso_exigir_ve_todo('retencion_anotar_datos');
   update retencion_legal r set datos_cifrados = p_datos where r.id = p_id and r.estado <> 'levantada' and r.datos_cifrados is null;
 end $$;
+-- Quien la retuvo escribe por qué; lo lee solo un Admin.
+create or replace function retencion_anotar_nota(p_media uuid, p_staff uuid, p_nota text) returns void language plpgsql volatile security definer set search_path = public, pg_temp as $$
+begin
+  perform acceso_exigir_equipo(p_staff, 'retencion_anotar_nota');
+  update retencion_legal r set puesta_nota = left(p_nota, 500) where r.media_id = p_media and r.estado <> 'levantada' and r.puesta_por = p_staff and r.puesta_nota is null;
+end $$;
+create or replace function retencion_anotar_fuera(p_id uuid) returns void language plpgsql volatile security definer set search_path = public, pg_temp as $$
+begin
+  perform acceso_exigir_ve_todo('retencion_anotar_fuera');
+  update retencion_legal r set fuera_at = now() where r.id = p_id and r.estado <> 'levantada' and r.fuera_at is null;
+end $$;
+create or replace function retencion_anotar_vista(p_id uuid, p_igual boolean) returns void language plpgsql volatile security definer set search_path = public, pg_temp as $$
+begin
+  perform acceso_exigir_ve_todo('retencion_anotar_vista');
+  update retencion_legal r set vista_at = now(), falta_at = case when p_igual then null else coalesce(r.falta_at, now()) end where r.id = p_id and r.estado <> 'levantada' and r.copiada_at is not null;
+end $$;
 
 -- ── La decisión de un Admin: vale para todo lo retenido con ese contenido ──
 create or replace function retencion_exigir_admin(p_staff uuid, p_que text) returns void language plpgsql stable set search_path = public, pg_temp as $$
@@ -132,8 +154,9 @@ create or replace function retencion_confirmar(p_id uuid, p_staff uuid) returns 
 begin
   perform acceso_exigir_equipo(p_staff, 'retencion_confirmar');
   perform retencion_exigir_admin(p_staff, 'retencion_confirmar');
-  return query update retencion_legal r set estado = 'confirmada', confirmada_por = p_staff, confirmada_at = now()
-    where r.estado = 'sin_confirmar' and (r.id = p_id or r.sha256 = (select x.sha256 from retencion_legal x where x.id = p_id)) returning r.media_id;
+  update retencion_legal r set estado = 'confirmada', confirmada_por = p_staff, confirmada_at = now()
+    where r.estado = 'sin_confirmar' and (r.id = p_id or r.sha256 = (select x.sha256 from retencion_legal x where x.id = p_id));
+  return query select r.media_id from retencion_legal r where r.estado = 'confirmada' and (r.id = p_id or r.sha256 = (select x.sha256 from retencion_legal x where x.id = p_id));
 end $$;
 create or replace function retencion_levantar(p_id uuid, p_staff uuid, p_motivo text) returns table (retencion uuid, media uuid) language plpgsql volatile security definer set search_path = public, pg_temp as $$
 begin
@@ -270,7 +293,7 @@ end $$;
 -- Un caso abierto por contenido, al frente de la cola «medios» (lo ve solo un Admin); nace con la fila.
 create or replace function retencion_abre_caso() returns trigger language plpgsql security definer set search_path = public, pg_temp as $$
 begin
-  update queue_items q set status = 'decided', decision = 'caso_admin', decided_at = now()
+  update queue_items q set status = 'decided', decision = 'quitar', reason = 'Quitada: no cumple las reglas de To''Latino.', decided_at = now()
    where q.status = 'open' and (q.queue = 'medios' and q.subject_kind = 'media' and q.subject_id = new.media_id::text
       or q.queue = 'apel' and q.subject_kind = 'appeal' and q.subject_id in (select a.id::text from appeals a where a.target_kind = 'media' and a.target_id = new.media_id::text));
   if exists (select 1 from queue_items q join retencion_legal o on o.id = uuid_o_nulo(q.subject_id)
@@ -299,9 +322,99 @@ drop trigger if exists retencion_al_rechazar on photo_reviews;
 create trigger retencion_al_rechazar after insert on photo_reviews for each row
   when (new.decision = 'rechazar' and new.motivo = 'menores') execute function retencion_al_rechazar();
 
+-- ── Su apelación: se recibe como cualquier otra y espera el caso del Admin (si ya se decidió, se abre otra vez); no pasa por la cola «apel» ──
+-- La de la 0258 (con lo que le puso la 0455), con una condición más: vale también la que todavía no tiene su copia de revisión.
+create or replace function appeals_antes() returns trigger language plpgsql security definer set search_path = public, pg_temp as $$
+declare x record;
+begin
+  if tg_op = 'DELETE' then raise exception 'una apelación no se borra'; end if;
+  if tg_op = 'UPDATE' then
+    if old.status <> 'open' then raise exception 'una apelación decidida no cambia'; end if;
+    if (new.user_id, new.city_id, new.target_kind, new.target_id, new.sanction_id, new.sanctioned_by, new.hidden_reason, new.text, new.created_at, new.number)
+       is distinct from (old.user_id, old.city_id, old.target_kind, old.target_id, old.sanction_id, old.sanctioned_by, old.hidden_reason, old.text, old.created_at, old.number) then
+      raise exception 'de una apelación solo cambia la decisión';
+    end if;
+    if new.status = 'open' then raise exception 'decidir una apelación es mantener (upheld) o levantar (lifted)'; end if;
+    if new.decided_by is null then raise exception 'la decisión dice quién la tomó'; end if;
+    -- 0258 · Con toda la persona: la cuenta en que termina quien decide contra la de quien apela y la de quien sancionó (la misma cuenta, también).
+    if cuenta_que_queda(new.decided_by) = cuenta_que_queda(old.user_id) then raise exception 'nadie decide su propia apelación'; end if;
+    if old.sanctioned_by is not null and cuenta_que_queda(new.decided_by) = cuenta_que_queda(old.sanctioned_by) then raise exception 'la apelación la decide otra persona, no quien sancionó'; end if;
+    new.decided_at := coalesce(new.decided_at, now());
+    return new;
+  end if;
+  new.status := 'open'; new.decided_by := null; new.decided_at := null; new.decision_reason := null;
+  if new.target_kind = 'com_post' then
+    select p.hidden_staff_id as por, p.hidden_reason as motivo, p.city_id as ciudad into x from com_posts p
+     where p.id = entero_o_nulo(new.target_id) and p.author_user_id = new.user_id and p.status = 'hidden';
+  elsif new.target_kind = 'com_comment' then
+    select c.hidden_staff_id as por, c.hidden_reason as motivo, c.city_id as ciudad into x from com_comments c
+     where c.id = entero_o_nulo(new.target_id) and c.author_user_id = new.user_id and c.status = 'hidden';
+  elsif new.target_kind = 'dm_message' then
+    select m.hidden_by as por, m.hidden_reason as motivo, m.city_id as ciudad into x from dm_messages m
+     where m.id = entero_o_nulo(new.target_id) and m.sender_user_id = new.user_id and m.hidden_at is not null;
+  elsif new.target_kind = 'media' then
+    select m.removed_by as por, m.removed_note as motivo, p.city_id as ciudad into x from media m join com_posts p on m.owner_kind = 'com_post' and p.id = entero_o_nulo(m.owner_id)
+     where m.id = uuid_o_nulo(new.target_id) and m.uploaded_by = new.user_id and m.status = 'removed' and m.removed_reason = 'admin';
+    if not found then
+      -- AJ · La foto que la revisión automática retuvo, rechazó u ocultó por reportes (con su archivo en la llave privada).
+      select null::uuid as por, m.rev_nota as motivo, coalesce(b.city_id, u.home_city_id) as ciudad into x
+        from media m join users u on u.id = m.uploaded_by left join businesses b on m.owner_kind = 'business' and b.id = m.owner_id
+       where m.id = uuid_o_nulo(new.target_id) and m.uploaded_by = new.user_id and m.purged_at is null and m.rev_at is not null and (m.rev_llave is not null or retencion_de_foto(m.id))
+         and (m.status = 'review' or (m.status = 'removed' and m.removed_reason = 'revision'));
+    end if;
+  elsif new.target_kind = 'event' then
+    -- 6a · lo apela el dueño del negocio organizador: un evento oculto por To'Latino o no aprobado.
+    select case when e.hidden_at is not null then e.hidden_by else e.reviewed_by end as por, coalesce(e.hidden_reason, e.review_note) as motivo, e.city_id as ciudad into x
+      from events e join business_members m on m.business_id = e.business_id and m.kind = 'owner' and m.status = 'active' and m.user_id = new.user_id
+     where e.id = entero_o_nulo(new.target_id) and (e.hidden_at is not null or e.status = 'rejected');
+  elsif new.target_kind = 'evt_org' then
+    select o.blocked_by as por, o.blocked_reason as motivo, o.city_id as ciudad into x
+      from event_organizers o join business_members m on m.business_id = o.business_id and m.kind = 'owner' and m.status = 'active' and m.user_id = new.user_id
+     where o.business_id = new.target_id and o.blocked_at is not null;
+  else
+    select s.by_staff as por, s.reason as motivo, s.city_id as ciudad, s.id as sid into x from sanctions s
+     where s.id = entero_o_nulo(new.target_id) and s.target_kind = 'user' and s.target_id = new.user_id::text and s.lifted_at is null and (s.ends_at is null or s.ends_at > now());
+    if not found then raise exception 'no hay nada oculto ni sanción vigente que apelar'; end if;
+    new.sanction_id := x.sid;
+  end if;
+  if not found then raise exception 'no hay nada oculto ni sanción vigente que apelar'; end if;
+  new.sanctioned_by := x.por; new.hidden_reason := left(x.motivo, 500); new.city_id := coalesce(x.ciudad, new.city_id);
+  return new;
+end $$;
+create or replace function retencion_reabrir(p_media uuid) returns void language plpgsql volatile security definer set search_path = public, pg_temp as $$
+declare r record;
+begin
+  perform acceso_exigir_ve_todo('retencion_reabrir');
+  select x.* into r from retencion_legal x where x.media_id = p_media and x.estado <> 'levantada';
+  if not found or exists (select 1 from queue_items q join retencion_legal o on o.id = uuid_o_nulo(q.subject_id)
+     where q.status = 'open' and q.queue = 'medios' and q.subject_kind = 'retencion_legal' and (o.id = r.id or o.sha256 = r.sha256)) then return; end if;
+  insert into queue_items (queue, subject_kind, subject_id, city_id, priority) values ('medios', 'retencion_legal', r.id::text, r.city_id, 'alta') on conflict (queue, subject_kind, subject_id) where status = 'open' do nothing;
+end $$;
+create or replace function retencion_al_apelar() returns trigger language plpgsql security definer set search_path = public, pg_temp as $$
+declare r record;
+begin
+  perform retencion_candado(uuid_o_nulo(new.target_id));
+  select x.* into r from retencion_legal x where x.media_id = uuid_o_nulo(new.target_id) and x.estado <> 'levantada';
+  if not found or exists (select 1 from queue_items q join retencion_legal o on o.id = uuid_o_nulo(q.subject_id)
+     where q.status = 'open' and q.queue = 'medios' and q.subject_kind = 'retencion_legal' and (o.id = r.id or o.sha256 = r.sha256)) then return null; end if;
+  insert into queue_items (queue, subject_kind, subject_id, city_id, priority) values ('medios', 'retencion_legal', r.id::text, r.city_id, 'alta') on conflict (queue, subject_kind, subject_id) where status = 'open' do nothing;
+  return null;
+end $$;
+drop trigger if exists retencion_al_apelar on appeals;
+create trigger retencion_al_apelar after insert on appeals for each row when (new.target_kind = 'media') execute function retencion_al_apelar();
+create or replace function retencion_su_cola() returns trigger language plpgsql security definer set search_path = public, pg_temp as $$
+begin
+  if exists (select 1 from appeals a where a.id = entero_o_nulo(new.subject_id) and a.target_kind = 'media' and retencion_de_foto(uuid_o_nulo(a.target_id))) then return null; end if;
+  return new;
+end $$;
+drop trigger if exists retencion_su_cola on queue_items;
+create trigger retencion_su_cola before insert on queue_items for each row when (new.queue = 'apel' and new.subject_kind = 'appeal') execute function retencion_su_cola();
+
 -- ── El respaldo en media: lo retenido no se pone visible, y no se vacía sin su copia aparte (la purga lo vuelve a intentar) ──
 create or replace function media_retenida_no_vuelve() returns trigger language plpgsql as $$
 begin
+  -- Una foto nueva espera a quien esté reteniendo ese contenido (su fila todavía no la ve nadie: no hay con quién cruzarse).
+  if tg_op = 'INSERT' and new.sha256 is not null then perform retencion_candado(new.id, new.sha256); end if;
   if retencion_de_foto(new.id) or retencion_de_sha(new.sha256) then raise exception 'revisión: esa foto está retenida y no se publica' using hint = 'foto_retenida'; end if;
   return new;
 end $$;
@@ -336,9 +449,9 @@ update media m set rev_motivo = 'reglas', rev_nota = 'No se publicó: no cumple 
 
 revoke execute on function acceso_es_admin(), retencion_candado(uuid, text), retencion_de_foto(uuid), retencion_de_sha(text), retencion_viva(uuid), retencion_espera(uuid), retencion_levantada(uuid),
   retencion_por_hacer(uuid), retencion_anotar_copia(uuid, text), retencion_anotar_datos(uuid, bytea), retencion_exigir_admin(uuid, text), retencion_confirmar(uuid, uuid),
-  retencion_levantar(uuid, uuid, text), retencion_copia_fuera(uuid), retencion_abre_caso(), retencion_al_rechazar(), retencion_legal_guardia(), caso_partes(bigint) from public;
+  retencion_levantar(uuid, uuid, text), retencion_copia_fuera(uuid), retencion_anotar_nota(uuid, uuid, text), retencion_anotar_fuera(uuid), retencion_anotar_vista(uuid, boolean), retencion_reabrir(uuid), retencion_al_apelar(), retencion_su_cola(), appeals_antes(), retencion_abre_caso(), retencion_al_rechazar(), retencion_legal_guardia(), caso_partes(bigint) from public;
 grant execute on function acceso_es_admin(), retencion_candado(uuid, text), retencion_de_foto(uuid), retencion_de_sha(text), retencion_viva(uuid), retencion_espera(uuid), retencion_levantada(uuid),
   retencion_por_hacer(uuid), retencion_anotar_copia(uuid, text), retencion_anotar_datos(uuid, bytea), retencion_exigir_admin(uuid, text), retencion_confirmar(uuid, uuid),
-  retencion_levantar(uuid, uuid, text), retencion_copia_fuera(uuid), caso_partes(bigint) to tolatino_app;
+  retencion_levantar(uuid, uuid, text), retencion_copia_fuera(uuid), retencion_anotar_nota(uuid, uuid, text), retencion_anotar_fuera(uuid), retencion_anotar_vista(uuid, boolean), retencion_reabrir(uuid), caso_partes(bigint) to tolatino_app;
 select tolatino_privilegios();
 commit;

@@ -94,7 +94,7 @@ const FILAS = (filtro: string) => `
   select 'com_comment', c.id::text, c.hidden_reason, c.hidden_at, left(c.body, 280), null, c.hidden_by = 'auto', '/comunidad/p/' || c.post_id, null, null, null
     from com_comments c where c.author_user_id = $1 and c.status = 'hidden' and c.hidden_at > now() - interval '90 days' ${filtro.replace(/\$K/g, "'com_comment'").replace(/\$X/g, "c.id::text")}
   union all
-  select 'media', m.id::text, m.removed_note, m.removed_at, coalesce(left(p.body, 120), ''), case when not retencion_de_foto(m.id) then m.url end, false, '/comunidad/p/' || p.id, null, null, case when retencion_de_foto(m.id) then ':::x' end
+  select 'media', m.id::text, m.removed_note, m.removed_at, coalesce(left(p.body, 120), ''), case when not retencion_de_foto(m.id) then m.url end, false, '/comunidad/p/' || p.id, null, null, null
     from media m join com_posts p on m.owner_kind = 'com_post' and p.id = entero_o_nulo(m.owner_id)
    where m.uploaded_by = $1 and m.status = 'removed' and m.removed_reason = 'admin' and m.removed_at > now() - interval '90 days' ${filtro.replace(/\$K/g, "'media'").replace(/\$X/g, "m.id::text")}
   union all
@@ -102,7 +102,7 @@ const FILAS = (filtro: string) => `
   -- R3 · Su miniatura sale del visor privado (/api/medios/revision/{id}: solo quien la subió) y «fm» lleva su estado: status:motivo:capa.
   -- 9u-2 · Sin rev_nota (la nota de la revisión es del equipo): la pantalla pinta el motivo traducido de «fm» (rev_motivo), nunca esta nota.
   select 'media', m.id::text, null::text, m.rev_at, '', case when m.rev_llave is not null and not retencion_de_foto(m.id) then '/api/medios/revision/' || m.id end, m.rev_capa = 'c3', null, null, null,
-         m.status || ':' || coalesce(m.rev_motivo, '') || ':' || coalesce(m.rev_capa, '') || case when m.rev_llave is null or retencion_de_foto(m.id) then ':x' else '' end
+         m.status || ':' || coalesce(m.rev_motivo, '') || ':' || coalesce(m.rev_capa, '')
     from media m
    where m.uploaded_by = $1 and (m.rev_llave is not null or m.removed_reason = 'revision') and m.rev_at is not null and m.purged_at is null and (m.status = 'review' or (m.status = 'removed' and m.removed_reason = 'revision'))
      and m.rev_at > now() - interval '90 days' ${filtro.replace(/\$K/g, "'media'").replace(/\$X/g, "m.id::text")}
@@ -137,14 +137,12 @@ async function armar(userId: string, F: Fila[]): Promise<AvisoMod[]> {
     const ap = A.rows.find((a) => a.k === x.k && a.id === x.id) ?? null, vence = new Date(new Date(x.at).getTime() + d * 86_400_000).toISOString();
     const s = x.kind ? SANCIONES[x.kind] : null;
     // fm = «status:motivo:capa» de una foto de la revisión automática: rechazada (removed), oculta por reportes (review · c3) o retenida (review).
-    const [fst, fmot, fcapa, fcerrada] = (x.fm ?? "").split(":");
-    // S-47 · «x»: una foto que ya no admite revisión; contesta como una a la que se le pasó el plazo.
-    const cerrada = fcerrada === "x", limite = cerrada ? new Date(x.at).toISOString() : vence;
+    const [fst, fmot, fcapa] = (x.fm ?? "").split(":");
     const fotoRev: AvisoMod["fotoRev"] = fst ? { estado: fst === "removed" ? "rechazada" : fcapa === "c3" ? "oculta" : "retenida", motivo: fst === "removed" && fmot && fmot in MOTIVO_TEXTO ? MOTIVO_TEXTO[fmot as MotivoRechazo] : null } : null;
     return {
       k: x.k, id: x.id, que: x.k === "sanction" && s ? { es: s.es, en: s.en } : fotoRev ? QUE_FOTO[fotoRev.estado] : { es: APELABLE[x.k].oculto.es, en: APELABLE[x.k].oculto.en }, motivo: x.motivo, at: new Date(x.at).toISOString(),
-      texto: x.texto, foto: x.foto, auto: x.auto, href: x.href, efecto: s ? s.com : null, hasta: x.hasta ? new Date(x.hasta).toISOString() : null, vence: limite,
-      puedeApelar: !ap && !cerrada && Date.now() < new Date(vence).getTime(), fotoRev,
+      texto: x.texto, foto: x.foto, auto: x.auto, href: x.href, efecto: s ? s.com : null, hasta: x.hasta ? new Date(x.hasta).toISOString() : null, vence,
+      puedeApelar: !ap && Date.now() < new Date(vence).getTime(), fotoRev,
       apelacion: ap ? { numero: ap.numero, estado: ap.estado, texto: ap.texto, at: new Date(ap.at).toISOString(), decision: ap.decision, decidida: ap.decidida ? new Date(ap.decidida).toISOString() : null } : null,
     };
   });

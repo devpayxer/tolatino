@@ -12,6 +12,7 @@ import { fotoRecogidaClave } from "@/lib/mandao-cliente";
 import { fotoRetenida } from "@/lib/retencion-legal";
 import { conTopeDeFotos, fotosEnLaHora, TOPE_FOTOS_HORA } from "@/lib/tope-fotos";
 import { ubicacion } from "@/lib/ubicacion";
+import { conHuella } from "@/lib/retencion-subida";
 
 /* 9w-11 · La foto al recoger de un tramo de TU Mandao (seguimiento). El servidor (mandao-cliente › fotoRecogidaClave) dice la llave y solo si el Mandao es de
    quien la pide; a cualquier otra persona, o si no existe: el MISMO 404 (no se dice si existe). Nunca se guarda (private, no-store). */
@@ -68,14 +69,17 @@ export async function POST(req: NextRequest) {
     } catch {
       return err(415, "Eso no parece una foto. Prueba con otra.", "That doesn’t look like a photo. Try another one.");
     }
-    const id = randomUUID(), clave = `privado/e/${id}.jpg`;
-    const anotada = await conTopeDeFotos(me.id, "mandao", (c) => c.query(`insert into media (id, owner_kind, owner_id, url, uploaded_by, status, private) values ($1, 'delivery', 'mandao', $2, $3, 'visible', true)`, [id, clave, me.id]));
-    if (!anotada) return MUCHAS();
-    try { await guardarObjeto(clave, img, "image/jpeg"); } catch (e) {
-      await db().query(`update media set status = 'removed', removed_reason = 'subida_fallida', purged_at = now() where id = $1::uuid and status = 'visible'`, [id]).catch(() => undefined);
-      throw e;
-    }
-    await guardarVariantesEn(clave, img);
-    return NextResponse.json({ ok: true, id });
+    // S-47 · Su huella queda en la fila; un contenido retenido se rechaza aquí.
+    return conHuella({ datos: img, userId: me.id }, async (sha) => {
+      const id = randomUUID(), clave = `privado/e/${id}.jpg`;
+      const anotada = await conTopeDeFotos(me.id, "mandao", (c) => c.query(`insert into media (id, owner_kind, owner_id, url, uploaded_by, status, private, sha256) values ($1, 'delivery', 'mandao', $2, $3, 'visible', true, $4)`, [id, clave, me.id, sha]));
+      if (!anotada) return MUCHAS();
+      try { await guardarObjeto(clave, img, "image/jpeg"); } catch (e) {
+        await db().query(`update media set status = 'removed', removed_reason = 'subida_fallida', purged_at = now() where id = $1::uuid and status = 'visible'`, [id]).catch(() => undefined);
+        throw e;
+      }
+      await guardarVariantesEn(clave, img);
+      return NextResponse.json({ ok: true, id });
+    });
   });
 }

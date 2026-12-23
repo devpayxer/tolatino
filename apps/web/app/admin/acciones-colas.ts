@@ -329,7 +329,7 @@ export async function decidirMedios(id: string, accion: "mantener" | "quitar", m
   // 30 nov (0260) · los mensajes de lo suyo, en su idioma
   const m = accion === "mantener" ? "Falso positivo" : motivoOk(motivo);
   if (!m) return no(E2("Escribe el motivo.", "Write the reason."));
-  let reportaron: string[] = [], negocioFoto: string | null = null, deRevision: { media: string; quien: string | null; publicada: boolean; capa: string | null } | null = null;
+  let foto: string | null = null, reportaron: string[] = [], negocioFoto: string | null = null, deRevision: { media: string; quien: string | null; publicada: boolean; capa: string | null } | null = null;
   const r = await tx(async (c) => {
     const q = await abrir(c, s, id);
     if (typeof q === "string") return q;
@@ -345,6 +345,7 @@ export async function decidirMedios(id: string, accion: "mantener" | "quitar", m
     const rev = (await c.query<{ subio: string | null; capa: string | null }>(`select uploaded_by::text as subio, rev_capa as capa from media where id = $1::uuid and rev_llave is not null and purged_at is null and status in ('review', 'removed') for update`, [q.subject_id])).rows[0];
     let deLaRevision: string[] = [];
     if (rev) {
+      foto = q.subject_id;
       // Quienes reportaron, antes de que la decisión cierre sus reportes: a ellos también se les avisa el resultado.
       deLaRevision = (await c.query<{ u: string }>(`select reporter_user_id::text as u from photo_reports where media_id = $1::uuid and status = 'open'`, [q.subject_id])).rows.map((x) => x.u);
       const { decidirFotoPorPersona } = await import("@/lib/fotos-revision");
@@ -362,7 +363,8 @@ export async function decidirMedios(id: string, accion: "mantener" | "quitar", m
     await cerrar(c, q, s, accion, m);
     await auditar(c, { actor: s.id, action: accion === "quitar" ? "negocio.foto.quitar" : "foto.reporte.mantener", targetKind: "media", targetId: q.subject_id, city: q.city_id, before: { foto: "marcada" }, after: { foto: accion === "quitar" ? "quitada" : "aprobada", negocio: q.business_id }, reason: m });
     return "ok";
-  }).catch((e) => {
+  }).catch(async (e) => {
+    if (await (await import("@/lib/retencion-subida")).quedoRetenida(e, foto)) return E2("Esa foto no se puede publicar: quedó rechazada.", "That photo can’t be published: it was rejected.");
     // R3 · Publicar una foto de la revisión la devuelve al almacén público: si el almacén no responde, la transacción se deshace entera (nada cambia) y se dice.
     if (/almacenamiento|revisión:|ECONN|timeout/i.test(String((e as Error)?.message ?? e))) return E2("No se pudo mover la foto en el almacén de fotos. No cambió nada: prueba otra vez en un momento.", "The photo could not be moved in the photo store. Nothing changed: try again in a moment.");
     throw e;
@@ -403,10 +405,12 @@ export async function retenerPorMenores(id: string, motivo: string): Promise<Res
     if (!media) return E2("Ese caso no es de una foto.", "That case is not about a photo.");
     const k = await partesDelCaso(c, s.id, q.id);
     if (await esSuPersona(c, s.id, ...k.cuentas)) return MIO(E2);
+    await ponerAcceso(c, { equipo: s.id });
     const R = await L.retenerFoto(c, s.id, media);
     if (!R.length) return E2("Esa foto ya no está.", "That photo is gone.");
-    await cerrar(c, q, s, "caso_admin", m);
-    await auditar(c, { actor: s.id, action: "fotos.caso.abrir", targetKind: "media", targetId: media, city: q.city_id, after: { fotos: R.length }, reason: m });
+    await c.query(`select retencion_anotar_nota($1::uuid, $2::uuid, $3)`, [media, s.id, m]);
+    await cerrar(c, q, s, "quitar", E2("Quitada: no cumple las reglas de To'Latino.", "Removed: it breaks To'Latino’s rules."));
+    await auditar(c, { actor: s.id, action: "fotos.caso.abrir", targetKind: "media", targetId: null, city: q.city_id, after: null });
     return R;
   }).catch(ALMACEN(E2));
   if (typeof r === "string") return no(r);
@@ -433,6 +437,7 @@ export async function decidirRetencion(id: string, accion: "confirmar" | "levant
     const x = accion === "confirmar" ? await L.confirmarRetencion(c, s.id, q.subject_id) : await L.levantarRetencion(c, s.id, q.subject_id, m, destino as "bien" | "regla");
     if (!x) return E2("Este caso ya se decidió.", "This case has already been decided.");
     await cerrar(c, q, s, accion === "confirmar" ? "confirmada" : "levantada", m);
+    await L.seguirApelaciones(c, x.medias, accion === "levantar");
     await auditar(c, { actor: s.id, action: accion === "confirmar" ? "fotos.caso.confirmar" : "fotos.caso.levantar", targetKind: "retencion_legal", targetId: q.subject_id, city: q.city_id, after: accion === "confirmar" ? { caso: "confirmado" } : { caso: "levantado", foto: destino }, reason: m });
     return x;
   }).catch(ALMACEN(E2));
