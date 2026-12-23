@@ -292,7 +292,7 @@ function SaDatos({ v }: { v: Sa }) {
     ["language", E2("IDIOMAS", "LANGUAGES"), idiomas],
     ["card", E2("PAGO", "PAYMENT"), E2("Copago o precio en la consulta", "Copay or price at the visit")],
   ];
-  const pasos = [E2("Agrega tu seguro: te decimos si lo aceptan.", "Add your insurance: we tell you if they take it."), E2("Si no lo aceptan o no tienes, ves el precio sin seguro antes de pedir la cita.", "If they do not take it or you have none, you see the uninsured price before booking."),
+  const pasos = [E2("Agrega tu seguro: te decimos si lo aceptan.", "Add your insurance: we tell you if they take it."), E2("Si no lo aceptan o no tienes, te lo decimos antes de pedir la cita.", "If they do not take it or you have none, we tell you before booking."),
     E2("La cita es una solicitud: el consultorio revisa tu seguro y confirma.", "The visit is a request: the clinic checks your insurance and confirms."), E2("Pagas el copago o el precio en la consulta. Nada se cobra antes.", "You pay the copay or price at the visit. Nothing is charged before.")];
   return (
     <div className="mt-6 flex flex-col gap-4">

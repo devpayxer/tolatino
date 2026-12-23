@@ -28,3 +28,9 @@ S10 y lo premarcado del alta los arregla el carril Planes; se traen de su rama.
 
 ## Para después
 DO-2: qué cubre cada seguro servicio por servicio, los idiomas en el alta (hoy se da por hecho español e inglés), seguros por estado. DO-3: cambiar la hora y el nombre del paciente. DO-4: la espera con su hora. PR-6: el video.
+
+## Revisión (otro modelo, dos miradas, 23 dic)
+Arreglado: «Seguir sin seguro» solo donde atienden sin seguro (servidor, pantalla, guardián y «al revés»); el panel no dice «TOTAL $0» ni «Cobras $0»; un servicio gratis no pide elegir el precio sin seguro; «Desde» se
+conserva; «PAGASTE» solo con un precio cierto; «Mis seguros» ya no promete «cuánto pagas».
+Se deja, con su porqué: (a) las filas de `health_settings` que ya tenían $85 no se tocan: hoy solo hay datos de ejemplo y ese precio lo pone la semilla; (b) el filtro «Habla español» nace con el idioma de fábrica: el alta pregunta
+los idiomas en DO-2 y ahí se corrige.

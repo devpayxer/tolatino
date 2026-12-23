@@ -15,6 +15,7 @@ const casos = [
   [CO, 'if (it.gratis) return { l: E2("Gratis", "Free"), s: "" };', 'if (it.gratis || !it.cents) return { l: E2("Gratis", "Free"), s: "" };', '«Gratis» sale solo'],
   [CI, 'if (!acc && !H.sin) {', 'if (!acc && !H.sin && seg.kind === "none") {', 'rechaza un seguro que no aceptan'],
   [CI, 'if (pagoSin && f.pagoSin !== true) {', 'if (false && f.pagoSin !== true) {', 'pide elegir el precio sin seguro'],
+  ['apps/web/lib/citas-flujo.ts', 'where business_id = $1 and uninsured`, [o.biz])', 'where business_id = $1`, [o.biz])', 'solo se puede donde atienden sin seguro'],
   [CI, 'const auto = x.pol.auto && !acc,', 'const auto = x.pol.auto,', 'no se confirma sola'],
   [CI, 'const dur = Math.max(15, s.dur);\n    const h', 'const cap = "free_ops_cap"; const dur = Math.max(15, s.dur);\n    const h', 'no tienen tope al mes'],
   ['apps/web/app/(app)/publica/acciones.ts', 'if (d.cat === "NEG-SALUD") await nacerSalud(', 'if (d.cat === "NEG-X") await nacerSalud(', 'publicar un consultorio guarda'],

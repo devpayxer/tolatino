@@ -452,7 +452,7 @@ async function hechosCita(c: PoolClient | Pool, opId: string, rubro: Exclude<Rub
     const z = o.det as { seguro?: { acepta?: boolean; kind?: string } | null; precio?: Bi };
     const tiene = !!z.seguro && !!z.seguro.kind && z.seguro.kind !== "none";
     // DO-1 · Con un seguro aceptado la app no sabe cuánto pagó: «PAGASTE» sale solo con el precio sin seguro (o la marca de gratis) del consultorio.
-    if (rubro === "salud") return { seg: tiene, segOk: tiene && !!z.seguro?.acepta, ...(z.precio && !(tiene && z.seguro?.acepta) && /\$|^Gratis/.test(z.precio.es) ? { pago: z.precio } : {}) };
+    if (rubro === "salud") return { seg: tiene, segOk: tiene && !!z.seguro?.acepta, ...(z.precio && !(tiene && z.seguro?.acepta) && /^(\$|Gratis)/.test(z.precio.es) ? { pago: z.precio } : {}) };
     return { ...(o.tot != null ? { tot: o.tot } : {}), hired: o.hired };
   }
   const o = (await c.query<{ win: number | null; ok: number | null; cob: number | null; xtra: boolean; total: number }>(

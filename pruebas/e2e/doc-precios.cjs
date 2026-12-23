@@ -81,6 +81,13 @@ const nuevos = [];
     ok(sql(`select count(*) from payments where operation_id = (select id from operations where number = '${n1}')`) === '0', 'ningún pago en la cita');
     await c.goto(B + `/cita/${n1}`); await c.getByText(/Revisan tu seguro/).first().waitFor({ timeout: 20000 }); t = await texto(c);
     ok(!/\$0\b|no pagas/i.test(t), '«Tu cita» tampoco promete $0'); await c.screenshot({ path: OUT + 'doc3-cita-pendiente-m.png', fullPage: true });
+    // El consultorio dice que no acepta ese seguro: seguir sin seguro solo donde atienden sin seguro (también si la pantalla es vieja).
+    const segNo = (u) => { sql(`update operations set status_detail = 'seg', respond_by = now() + interval '2 hours' where number = '${n1}'`); pon(`uninsured = ${u}`); };
+    segNo(true); await c.goto(B + `/cita/${n1}`); const seguir = c.getByRole('button', { name: /Seguir sin seguro · \$85/ }).first(); await seguir.waitFor({ timeout: 20000 });
+    segNo(false); await seguir.click(); await c.getByText(/Este consultorio no atiende sin seguro/).first().waitFor({ timeout: 20000 });
+    ok(sql(`select status || '|' || status_detail from operations where number = '${n1}'`) === 'pending|seg', 'no atienden sin seguro: «Seguir sin seguro» no confirma la cita');
+    await c.goto(B + `/cita/${n1}`); await c.getByText(/Aquí no atienden sin seguro/).first().waitFor({ timeout: 20000 });
+    ok(await c.getByRole('button', { name: /Seguir sin seguro/ }).count() === 0, 'y su cita no ofrece ese botón'); pon(`uninsured = true`);
     limpiar(); r = await pedir({ seg: 'none' }); ok(r?.ok === true && r.st === 'ok', 'sin seguro no hay nada que revisar: se confirma al instante' + (r?.st === 'ok' ? '' : ' ' + JSON.stringify(r))); limpiar();
 
     console.log('7 · Sin tope de citas en Free');

@@ -3,18 +3,19 @@
 // seguro se le decía después de pedir la cita.
 //   (1) el precio de la consulta sin seguro no tiene un valor de reserva en ningún lado (ni en la base, ni en el alta);  (2) nadie escribe «no pagas»
 //   ni «$0» en Doctores; «Gratis» sale solo de la marca del consultorio;  (3) el servidor rechaza un seguro que no aceptan si la persona no eligió pagar sin
-//   seguro, y no confirma solo una cita con un seguro por revisar;  (4) las citas de Doctores no cuentan para el tope de Free;  (5) lo que dijo al publicar
+//   seguro, y no confirma solo una cita con un seguro por revisar, ni deja
+//   seguir sin seguro donde no atienden sin seguro;  (4) las citas de Doctores no cuentan para el tope de Free;  (5) lo que dijo al publicar
 //   llega a su herramienta;  (6) el recordatorio no dice qué llevar.
 // Lo carga cargarFragmentos. Al revés: pruebas/alreves/alrevesSaludPrecioDeclarado.cjs. Lo que pasa de verdad: pruebas/e2e/doc-precios.cjs.
 import { readdirSync } from "node:fs";
 const G = "saludPrecioDeclarado";
 export const NOMBRE = G;
-const PRO = "apps/web/lib/salud-pro.ts", CO = "apps/web/lib/salud-compat.ts", CI = "apps/web/lib/citas-salud.ts", ON = "apps/web/lib/onb/datos.ts", PU = "apps/web/app/(app)/publica/acciones.ts", PL = "apps/web/lib/plan.ts";
+const PRO = "apps/web/lib/salud-pro.ts", CO = "apps/web/lib/salud-compat.ts", CI = "apps/web/lib/citas-salud.ts", ON = "apps/web/lib/onb/datos.ts", PU = "apps/web/app/(app)/publica/acciones.ts", PL = "apps/web/lib/plan.ts", FL = "apps/web/lib/citas-flujo.ts";
 const PANTALLAS = [CO, "apps/web/app/(app)/n/[id]/Salud.tsx", "apps/web/app/(app)/n/[id]/consulta/Consulta.tsx", "apps/web/lib/salud-publico.ts"];
 const MIG = "packages/db/migrations", BASE = `${MIG}/1070_salud_precio_declarado.sql`;
 
 export function saludPrecioDeclarado({ readFileSync, existsSync, falla, sinComent }) {
-  for (const f of [PRO, CO, CI, ON, PU, PL, BASE, ...PANTALLAS]) if (!existsSync(f)) return falla(G, f, 0, "falta un archivo del precio de Doctores");
+  for (const f of [PRO, CO, CI, ON, PU, PL, FL, BASE, ...PANTALLAS]) if (!existsSync(f)) return falla(G, f, 0, "falta un archivo del precio de Doctores");
   const linea = (t, i) => t.slice(0, i).split("\n").length;
   // (1)
   for (const f of [PRO, CO, CI, "apps/web/lib/salud-pro-comun.ts", "apps/web/lib/salud-publico.ts", "apps/web/app/panel/acciones-salud-pro.ts", "apps/web/app/panel/SaludPro.tsx"]) {
@@ -39,6 +40,8 @@ export function saludPrecioDeclarado({ readFileSync, existsSync, falla, sinComen
   if (!/if \(!acc && !H\.sin\) \{ await c\.query\("rollback"\)/.test(ci)) falla(G, CI, 0, "el servidor rechaza un seguro que no aceptan donde no atienden sin seguro");
   if (!/if \(pagoSin && f\.pagoSin !== true\) \{ await c\.query\("rollback"\)/.test(ci)) falla(G, CI, 0, "el servidor pide elegir el precio sin seguro cuando no aceptan ese seguro");
   if (!/const auto = x\.pol\.auto && !acc\b/.test(ci)) falla(G, CI, 0, "una cita con un seguro por revisar no se confirma sola");
+  const fl = sinComent(FL), i9 = fl.indexOf('if (que === "sinseguro")'), sg = i9 < 0 ? "" : fl.slice(i9, fl.indexOf("return { ok: true }", i9)), pide = sg.search(/select 1 from health_settings where business_id = \$1 and uninsured`, \[o\.biz\]\)\)\.rowCount\) return no\(/), pasa = sg.indexOf("update operations");
+  if (pide < 0 || pasa < pide) falla(G, FL, 0, "seguir sin seguro solo se puede donde atienden sin seguro: el servidor lo mira antes de confirmar");
   // (4)
   if (/free_ops_cap|topeFree/.test(ci) || !/citasSinTope = \([^)]*\) => cat === "NEG-SALUD"/.test(sinComent(PL))) falla(G, CI, 0, "las citas de Doctores no tienen tope al mes en Free");
   // (5)
