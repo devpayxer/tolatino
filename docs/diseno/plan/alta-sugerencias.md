@@ -7,10 +7,10 @@
 | # | Regla | Dónde vive | Cómo se comprueba |
 |---|---|---|---|
 | 1 | Cada sugerencia está ligada a sus artículos aprobados, o dicha LIBRE una por una | `scripts/catalogo/sugerencias-alta.mjs` → `lib/onb/sugerencias-control.json` | guardián (1) |
-| 2 | El control se lee en vivo de la base, como el panel, aunque el catálogo de la categoría siga apagado; lo que aún no está cargado usa su archivo aprobado | `lib/onb/sugerencias.ts` | guardián (4); prueba «en vivo» |
+| 2 | El control se lee en vivo de la base, como el panel, aunque el catálogo de la categoría siga apagado; lo que aún no está cargado usa su archivo aprobado. Las subcategorías enteras se leen como en el panel (`subcategorias_controladas`); con el catálogo apagado manda su archivo | `lib/onb/sugerencias.ts` | guardián (4); prueba «en vivo» |
 | 3 | Mandan las subcategorías que eligió: si una de ellas tiene el artículo retenido, no sale. Si ninguna lo tiene, basta con que esté retenido en otra | `retenida()` en `lib/onb/sugerencias-comun.ts` | guardián (2): cada sugerencia con cada subcategoría |
 | 3b | Dos excepciones, donde manda solo la subcategoría elegida: Comida (el permiso es de quien cocina en casa, no del plato: un restaurante sí vende sancocho) y «Mano de obra» de Hogar (pide licencia en plomería, electricidad y generadores) | `PROPIAS` del script | guardián (2); prueba RESTAURANTE y PLOMERO |
-| 3c | Una subcategoría retenida entera retiene sus artículos aunque la base los tenga uno por uno en «normal» | `arma()` | guardián (2), base cargada |
+| 3c | Una subcategoría retenida entera retiene sus artículos aunque la base los tenga uno por uno en «normal» | `arma()` | guardián (2), base encendida |
 | 4 | Con todas sus subcategorías retenidas enteras (notario, ayuda con documentos de inmigración, remesas…) no se sugiere nada | igual | guardián (2); prueba NOTARIO y DOCS |
 | 5 | `publicar()` pone él el control: lo que la pantalla mande marcado y esté retenido no cuenta | `publica/acciones.ts` | guardián (3); prueba «publicar()» |
 | 6 | Si algo quedó fuera, la pantalla lo dice y no obliga a marcar otra cosa | `PasosDE.tsx`, `logica.ts` | prueba, todos los casos |

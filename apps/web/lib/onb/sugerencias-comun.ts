@@ -21,12 +21,12 @@ export function retenida(c: ControlAlta | null | undefined, elegidas: readonly s
 }
 
 export type DatosControl = { enteras: Record<string, string>; propias: Record<string, string[]>; sug: Record<string, Record<string, [string, string, number][]>> };
-export type FilasControl = { subs: { id: string; cat: string; es: string }[]; controles: { id: string }[]; articulos: { sub: string; key: string; ret: boolean }[]; cargadas: { id: string }[] };
-/* Junta el archivo aprobado con lo que dice la base. Una subcategoría está entera en abogado o permiso si la base lo dice, o si lo dice su archivo y todavía no está cargada; sus
+export type FilasControl = { subs: { id: string; cat: string; es: string }[]; controles: { id: string }[]; articulos: { sub: string; key: string; ret: boolean }[]; encendidas: { id: string }[] };
+/* Junta el archivo aprobado con lo que dice la base. Una subcategoría está entera en abogado o permiso si la base lo dice, o si lo dice su archivo y su catálogo sigue apagado; sus
    artículos quedan retenidos con ella aunque uno por uno estén en «normal». */
 export function arma(cats: readonly string[], D: DatosControl, F: FilasControl): Record<string, ControlAlta> {
-  const cargadas = new Set(F.cargadas.map((x) => x.id)), vivo = new Map(F.articulos.map((x) => [`${x.sub}|${x.key}`, x.ret]));
-  const enteras = new Set([...F.controles.map((x) => x.id), ...Object.keys(D.enteras).filter((id) => !cargadas.has(id))]);
+  const encendidas = new Set(F.encendidas.map((x) => x.id)), vivo = new Map(F.articulos.map((x) => [`${x.sub}|${x.key}`, x.ret]));
+  const enteras = new Set([...F.controles.map((x) => x.id), ...Object.keys(D.enteras).filter((id) => !encendidas.has(id))]);
   return Object.fromEntries(cats.map((cat) => {
     const sug: ControlAlta["sug"] = {};
     for (const [n, refs] of Object.entries(D.sug[cat] ?? {})) {

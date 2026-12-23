@@ -24,9 +24,9 @@ export function sugerenciasDelAlta({ readFileSync, existsSync, falla, sinComent 
   const { cargar } = createRequire(import.meta.url)(path.resolve("pruebas/lib/ts-servidor.cjs")), { retenida, arma } = cargar(COM);
   const { arts, enteras } = articulos(), D = JSON.parse(json), cats = Object.keys(D.sug), todas = [...new Set([...arts.map((a) => a.sub), ...Object.keys(enteras)])], catDe = (s) => s.replace(/-\d+$/, "");
   const subs = todas.map((id) => ({ id, cat: catDe(id), es: id })), solo = new Map(arts.map((a) => [`${a.sub}|${a.key}`, a.propio]));
-  // Dos bases: sin nada cargado (manda el archivo) y con todo cargado, donde el artículo de una subcategoría retenida entera está en «normal» si él solo no pide nada.
-  const bases = { "sin cargar": arma(cats, D, { subs, controles: [], articulos: [], cargadas: [] }),
-    cargada: arma(cats, D, { subs, controles: Object.keys(enteras).map((id) => ({ id })), articulos: arts.map((a) => ({ sub: a.sub, key: a.key, ret: solo.get(`${a.sub}|${a.key}`) })), cargadas: todas.map((id) => ({ id })) }) };
+  // Dos bases: con el catálogo apagado y sin cargar (manda el archivo) y encendido con todo cargado, donde el artículo de una subcategoría retenida entera está en «normal» si él solo no pide nada.
+  const bases = { "apagada": arma(cats, D, { subs, controles: [], articulos: [], encendidas: [] }),
+    encendida: arma(cats, D, { subs, controles: Object.keys(enteras).map((id) => ({ id })), articulos: arts.map((a) => ({ sub: a.sub, key: a.key, ret: solo.get(`${a.sub}|${a.key}`) })), encendidas: todas.map((id) => ({ id })) }) };
   let vistas = 0, retenidas = 0;
   for (const [base, C] of Object.entries(bases)) for (const [cat, sug] of Object.entries(D.sug)) for (const s of todas.filter((x) => catDe(x) === cat)) for (const [n, R] of Object.entries(sug)) {
     vistas++;
@@ -48,9 +48,10 @@ export function sugerenciasDelAlta({ readFileSync, existsSync, falla, sinComent 
   if (!/controlAlta\(\)/.test(pag)) no(PUB + "page.tsx", "la pantalla no recibe el control de las sugerencias");
   // (4)
   const srv = sinComent(SRV);
-  for (const [re, q] of [[/t\.control <> 'normal'/, "el control"], [/t\.hold_reason is not null/, "la espera"], [/t\.status <> 'on'/, "el estado"], [/'licencia' = any\(t\.marks\)/, "la marca de licencia"], [/from subcategory_controls /, "la subcategoría entera"]]) if (!re.test(srv)) no(SRV, `ya no se lee ${q} de la base`);
-  if (/catalog_on|subcategorias_controladas/.test(srv)) no(SRV, "la regla vale también con el catálogo apagado: no la ates a catalog_on");
-  if (!/return arma\(cats, D, \{ subs: S\.rows, controles: E\.rows, articulos: T\.rows, cargadas: C\.rows \}\)/.test(srv)) no(SRV, "el control se arma en otro lado: el guardián ya no lo ve (arma, en sugerencias-comun.ts)");
+  for (const [re, q] of [[/t\.control <> 'normal'/, "el control"], [/t\.hold_reason is not null/, "la espera"], [/t\.status <> 'on'/, "el estado"], [/'licencia' = any\(t\.marks\)/, "la marca de licencia"], [/from subcategorias_controladas /, "la subcategoría entera"]]) if (!re.test(srv)) no(SRV, `ya no se lee ${q} de la base`);
+  const lee = srv.slice(srv.indexOf("select t.subcategory_id"), srv.indexOf("k.key = t.key"));
+  if (!lee || /catalog_on|categories/.test(lee)) no(SRV, "la regla vale también con el catálogo apagado: no la ates a catalog_on");
+  if (!/return arma\(cats, D, \{ subs: S\.rows, controles: E\.rows, articulos: T\.rows, encendidas: C\.rows \}\)/.test(srv)) no(SRV, "el control se arma en otro lado: el guardián ya no lo ve (arma, en sugerencias-comun.ts)");
   // (5)
   if (!/it\.ret \? \{ sell: false \}/.test(sinComent(LIS)) || !/guardadas\(d\)\.map\(\((\w+)\) => \(\{ \.\.\.\1, ret: true \}\)\)/.test(acc) || !/ret: "ret" in /.test(acc)) no(LIS, "un precio contestado con su artículo retenido se guarda, y oculto");
 }
