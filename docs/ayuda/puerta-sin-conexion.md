@@ -42,7 +42,7 @@ teléfono. Versión: 23 dic 2026. Audiencia: portero. Tema: puerta._
 | Un boleto que se vendió después de la última lista | Si su QR es de To'Latino, la puerta pregunta: si lo dejas entrar, se revisa al volver la señal. |
 | El negocio cierra tu puerta | Lo que escaneaste sin señal antes del cierre todavía sube; después se borra todo del teléfono. |
 | El negocio **revoca tu teléfono** (por ejemplo, se perdió) | En la próxima señal el teléfono borra todo y sale **Ya no tienes acceso a esta puerta**. Lo que no se subió **ya no cuenta** (no se sube). |
-| Sales de tu cuenta | Se borra todo lo de la puerta guardado en el teléfono. |
+| Sales de tu cuenta | Primero se sube lo que falta y se borra todo lo de la puerta. Si algo no se pudo subir, te dice cuántos escaneos son y te pregunta otra vez; si sales igual, se borra la lista y esos escaneos quedan cifrados en el teléfono hasta que vuelvas a entrar ahí. Otra persona con ese teléfono no los ve ni los sube. |
 | Pasan 6 horas después del final | La lista vence: el teléfono la borra y ya no se puede subir nada de esa fecha. |
 | Otro teléfono con tu misma cuenta | No recibe la lista de tu puerta: abre su propia puerta. |
 
@@ -99,7 +99,7 @@ teléfono. Versión: 23 dic 2026. Audiencia: portero. Tema: puerta._
 | A ticket sold after the last list | If its QR is from To'Latino, the door asks: if you let it in, it is checked when the signal comes back. |
 | The business closes your door | What you scanned without a signal before the closing still uploads; after that, everything is erased from the phone. |
 | The business **revokes your phone** (for example, it was lost) | On the next signal the phone erases everything and **You no longer have access to this door** shows. What was not uploaded **no longer counts** (it is not uploaded). |
-| You sign out of your account | Everything about the door stored on the phone is erased. |
+| You sign out of your account | First what is missing is uploaded and everything about the door is erased. If something could not be uploaded, it tells you how many scans and asks again; if you still sign out, the list is erased and those scans stay encrypted on the phone until you sign in there again. Someone else on that phone cannot see or upload them. |
 | 6 hours pass after the end (Settings) | The list expires: the phone erases it and nothing more can be uploaded for that date. |
 | Another phone with your same account | It does not receive your door's list: it opens its own door. |
 
