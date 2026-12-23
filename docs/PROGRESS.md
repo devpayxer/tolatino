@@ -4,7 +4,7 @@ _Actualizado: 22 dic 2026 (ver «Ahora»). Antes: 11 dic 2026 (noche). Antes: 6 
 
 ## Ahora (léelo primero: ≤60 líneas; lo de abajo de «Ramas» es historia y no hace falta leerla)
 - **23 dic (léelo primero; Auto y Hogar):** se sigue sin pausa. Las ramas son locales, con respaldo en `claude/keen-mccarthy-tnz3yq` (cada una es un padre del último commit). La porción C está **SERVIDA** (28a9a15d).
-  (1) **C-b, impuesto por clase al cobro**: **SERVIDA** (e8032582, 473 migraciones; corrida de `main` 51267010724 en verde). El contador confirma las tasas antes de cobrar de verdad.
+  (1) **C-b, impuesto por clase al cobro**: **SERVIDA** (e8032582, 473 migraciones; corrida de `main` 51266268977 en verde). El contador confirma las tasas antes de cobrar de verdad.
   (2) **B, «salidas»** (rama `salidas`; 0583, 0584, 0586): terminada, con sus pantallas y los cinco retoques de Auto, y revisada de dos miradas. Sube con el turno; detrás va A-1 de Productos.
   (3) **H-1a de Hogar** (rama local `hogar-1a`, sale de `salidas`; plan `docs/diseno/plan/hogar-1a.md`; 0587, 0588 y 0589): reservar por medida y por hora, y lo que sobre del depósito vuelve (DS). Motor, pantallas, ayuda y guardián `loQueSobraVuelve` escritos;
   faltan sus pruebas en verde, la revisión de dos miradas y subir después de B. Le sigue H-1b.
