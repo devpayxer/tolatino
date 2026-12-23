@@ -28,8 +28,14 @@ export type MercPublico = {
   pro: boolean; ord: boolean; secciones: { id: string; name: Bi }[]; prods: ProdMerc[]; h: HerrMerc; edad21: boolean;
   /* C-008 · «Lo más pedido»: los que el mercado fija y los más pedidos en 30 días (pedidos terminados), como en el menú de Comida. */
   pop: string[];
+  tarjeta?: boolean; // A-2 · este mercado cobra con tarjeta (lo pone la página de la ficha: no se dice «tarjeta» ni «en el local» sin mirarlo)
   guardados: string[]; // 9t · los productos de este mercado que la persona guardó (lib/platos-guardados.ts)
 };
+
+/* Si este mercado toma pedidos en To’Latino: la ficha y la tarjeta de las listas (lib/pide-en-app.ts). */
+export function mercRecibe(x: { pro: boolean; pk: boolean; env: boolean; mods: string[] | null; off: Record<string, unknown> | null }) {
+  return x.pro && (x.pk || x.env) && (x.mods ?? []).includes("pedidos") && !(x.off ?? {}).pedidos;
+}
 
 export async function mercPublico(negocio: string, userId: string | null = null): Promise<MercPublico | null> {
   const b = (await db().query<{ id: string; name: string; address: string | null; alConfirmar: boolean; phone: string | null; foto: string | null; mods: string[]; off: Record<string, unknown> | null; cat: string; pro: boolean; tz: string }>(
@@ -57,7 +63,7 @@ export async function mercPublico(negocio: string, userId: string | null = null)
   ]);
   const prods = I.rows.map(({ g, base, ...x }) => { const grp = gruposMerc(g), k = (["peso", "unid", "plato"].includes(x.k) ? x.k : "unid") as ProdMerc["k"];
     return { ...x, was: base > x.cents ? base : null, k, desc: { es: x.desc?.es ?? "", en: x.desc?.en ?? "" }, ago: x.ago || sinOpciones(grp), opc: opcVieja(grp), grp, nota: k === "peso" || grp.length > 0 }; });
-  const ord = b.pro && (h.pk || h.env) && (b.mods ?? []).includes("pedidos") && !(b.off ?? {}).pedidos;
+  const ord = mercRecibe({ pro: b.pro, pk: h.pk, env: h.env, mods: b.mods, off: b.off });
   const ventas: Ventas30 = Object.fromEntries(V.rows.map((r) => [r.id, { pedidos: r.pedidos, uds: r.uds, cents: r.cents }]));
   const vende = (id: string) => prods.some((p) => p.id === id && !p.ago && !p.tienda);
   // CA-7a, P1 · La lista de la herramienta es del dueño (sin el control): a la página pública van solo las opciones.

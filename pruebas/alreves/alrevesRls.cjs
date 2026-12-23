@@ -312,6 +312,8 @@ for (const [que, cambios, esperado] of interp) {
 // (a) el callback de noAplica de planes.ts, que recibe su propia `c`, vuelve a anotar el pago sin declarar (pagoDelPlan sin su ponerAcceso) y cae
 // aunque el cierre de al lado sí declare; (b) la transacción de «cambiar la tarjeta» de una renta, sin la suya, cae aunque el bloque declare en otra.
 // Revisión de cobros (B2-1) · (c) quién pide antes de anotarDevolucionPago no es cualquier id: uno leído de una fila (no de la sesión ni del parámetro) cae.
+const PON_V = '      await ponerAcceso(c, { usuario: userId }); // E5 · op_private tiene RLS: el cliente guarda su destinatario\n',
+  INS_V = "      await c.query(`insert into op_private (operation_id, reason, note_enc) values ($1::bigint, 'destinatario', $2)`, [op, cifrar(JSON.stringify(dest))]);\n", ANTES_V = PON_V + INS_V;
 const finos = [
   ['el callback de noAplica de planes sin declarar cae', 'apps/web/lib/planes.ts', '  if (!(await hayAcceso(c))) await ponerAcceso(c, { sistema: "planes" });\n  const seq', '  const seq',
     /planes\.ts:\d+ — terminarCobroPlan llama pagoDelPlan\(c, …\) .*desde una función que recibe «c» sin declarar quién pide en ella/],
@@ -319,6 +321,17 @@ const finos = [
     /rentas\.ts:\d+ — consulta a una tabla con RLS en rentaCliente con «c» sin declarar quién pide en la función que recibe esa transacción/],
   ['quién pide leído de una fila antes de anotarDevolucionPago cae', 'apps/web/app/admin/acciones-colas.ts', 'cancelada?: string }> => {\n    await ponerAcceso(c, { equipo: s.id });', 'cancelada?: string }> => {\n    await ponerAcceso(c, { usuario: fila.uid });',
     /acciones-colas\.ts:\d+ — anotarDevolucionPago\(c, …\): quién pide \(\{ usuario: fila\.uid \}\) sale de la sesión/],
+  // Seguridad · S-36 · la declaración va antes de la consulta y en su misma rama; dos ramas valen si las dos declaran.
+  ['S-36 · la declaración después de la consulta cae', 'apps/web/lib/viajes.ts', ANTES_V, INS_V + PON_V, /viajes\.ts:\d+ — consulta a una tabla con RLS en reservarViaje con «c» sin declarar quién pide .*antes de la consulta y en su misma rama/],
+  ['S-36 · la declaración en otra rama («if» sin llaves) cae', 'apps/web/lib/viajes.ts', ANTES_V, "      if (fotos.length) " + PON_V.trim() + "\n" + INS_V, /viajes\.ts:\d+ — consulta a una tabla con RLS en reservarViaje con «c» sin declarar quién pide .*antes de la consulta y en su misma rama/],
+  ['S-36 · la declaración en el bloque de otra rama cae', 'apps/web/lib/viajes.ts', ANTES_V, "      if (fotos.length) {\n" + PON_V + "      }\n" + INS_V, /viajes\.ts:\d+ — consulta a una tabla con RLS en reservarViaje con «c» sin declarar quién pide .*antes de la consulta y en su misma rama/],
+  ['S-36 · la declaración tras «&&» cae', 'apps/web/lib/viajes.ts', ANTES_V, "      fotos.length && await ponerAcceso(c, { usuario: userId });\n" + INS_V, /viajes\.ts:\d+ — consulta a una tabla con RLS en reservarViaje con «c» sin declarar quién pide .*antes de la consulta y en su misma rama/],
+  ['S-36 · una sola mitad de un if / else cae', 'apps/web/lib/viajes.ts', ANTES_V, "      if (fotos.length) await ponerAcceso(c, { usuario: userId }); else await Promise.resolve();\n" + INS_V, /viajes\.ts:\d+ — consulta a una tabla con RLS en reservarViaje con «c» sin declarar quién pide .*antes de la consulta y en su misma rama/],
+  ['S-36 · la llamada antes de la declaración cae', 'apps/web/lib/inscripciones.ts', "      await ponerAcceso(c, { usuario: userId });\n      await guardarNotaFe(c, op, nota);\n", "      await guardarNotaFe(c, op, nota);\n      await ponerAcceso(c, { usuario: userId });\n",
+    /inscripciones\.ts:\d+ — inscribirme llama guardarNotaFe\(c, …\) .*sin declarar quién pide .*antes de la llamada y en su misma rama/],
+  ['S-36 · control: las dos mitades de un if / else declaran', 'apps/web/lib/viajes.ts', ANTES_V, "      if (fotos.length) await ponerAcceso(c, { usuario: userId }); else await ponerAcceso(c, { sistema: \"viajes\" });\n" + INS_V, null],
+  ['S-36 · control: las dos salidas de «? :» declaran', 'apps/web/lib/viajes.ts', ANTES_V, "      await (fotos.length ? ponerAcceso(c, { usuario: userId }) : ponerAcceso(c, { sistema: \"viajes\" }));\n" + INS_V, null],
+  ['S-36 · control: «si no la hay, la pone»', 'apps/web/lib/viajes.ts', ANTES_V, "      if (!(await hayAcceso(c))) await ponerAcceso(c, { usuario: userId });\n" + INS_V, null],
 ];
 for (const [que, f, a, b, esperado] of finos) {
   total++;
@@ -326,7 +339,7 @@ for (const [que, f, a, b, esperado] of finos) {
   if (orig.split(a).length !== 2) { console.log(`  ✗ ${G} (fino): no encontré una sola vez el texto a cambiar en ${f}: ${a.trim().slice(0, 70)}`); continue; }
   fs.writeFileSync(ruta, orig.replace(a, () => b));
   let r; try { r = guardian(); } finally { fs.writeFileSync(ruta, orig); }
-  const si = r.falla && r.lineas.some((l) => esperado.test(l));
+  const si = esperado ? r.falla && r.lineas.some((l) => esperado.test(l)) : !r.falla; // sin «esperado»: un control que tiene que pasar
   console.log(`  ${si ? '✓' : '✗'} ${G} (fino): ${que}${si ? '' : ' → ' + (r.lineas.join(' | ') || r.out || '(el guardián no falló)').trim().slice(0, 300)}`); if (si) bien++;
 }
 for (const [sql, esperado] of nuevas) {

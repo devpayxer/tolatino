@@ -594,3 +594,51 @@ begin
 end $auto$;
 
 commit;
+
+begin;
+set local lock_timeout = '10s';
+-- 23 dic · Comida y Bebidas encendida en el SANDBOX, con el OK del fundador («Ok», 23 dic). Producción no lee este archivo: ahí la
+-- enciende una persona en Super Admin > Catálogo. Hace lo mismo que catExperiencia (acciones-catalogo.ts): la misma exigencia y su renglón de auditoría.
+-- UNA sola vez: si Comida ya se encendió o se apagó alguna vez (hay renglón), no se toca, para no deshacer lo que decida una persona en el Super Admin.
+do $comida$
+declare
+  fams int;
+  perfiles int;
+  era boolean;
+begin
+  if legal_entorno() <> 'pruebas' then
+    raise exception 'candado: esta base no dice que es el sandbox (legal_entorno() <> pruebas)';
+  end if;
+  select catalog_on into era from categories where id = 'NEG-FOOD' for update;
+  if era is distinct from false or exists (select 1 from audit_entries where target_kind = 'category' and target_id = 'NEG-FOOD'
+       and action in ('catalogo.cat.experiencia_encender', 'catalogo.cat.experiencia_apagar')) then
+    return;
+  end if;
+  select count(*) into fams from catalog_families where category_id = 'NEG-FOOD' and status = 'on';
+  select count(*) into perfiles from subcategories s join subcategory_profiles p on p.subcategory_id = s.id
+    join catalog_families f on f.category_id = s.category_id and f.key = p.family and f.status = 'on'
+   where s.category_id = 'NEG-FOOD' and s.status = 'on';
+  if fams = 0 or perfiles = 0 then
+    return;   -- el catálogo de Comida (0576) todavía no está: la próxima vuelta
+  end if;
+  -- Permisos de comida (0690, regla 8): si alguna especialidad pide un permiso sin ninguna regla encendida, su dueño quedaría sin salida: no se enciende.
+  if exists (select 1 from subcategory_controls k join subcategories s on s.id = k.subcategory_id and s.category_id = 'NEG-FOOD' and s.status = 'on'
+              where k.control = 'permiso' and not exists (select 1 from license_rules r where r.license_class = k.license_need and r.status = 'on')) then
+    return;
+  end if;
+  begin
+    update categories set catalog_on = true where id = 'NEG-FOOD';
+  exception when others then   -- lo que la base no deja encender (un sugerido con edad mínima, por ejemplo) no tumba el despliegue: se avisa y se queda apagada
+    raise warning 'Comida no se encendió: %', sqlerrm;
+    return;
+  end;
+  insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, before, after, reason)
+  select 'system', null, 'catalogo.cat.experiencia_encender', 'category', 'NEG-FOOD',
+         jsonb_build_object('categoria', c.name->>'es', 'experiencia', 'apagada'),
+         jsonb_build_object('experiencia', 'encendida', 'familias', fams, 'perfiles', perfiles,
+           'negocios', (select count(*) from businesses b where b.category_id = c.id and b.status = 'active') || ' negocios'),
+         'Encendida en el sandbox con el OK del fundador (23 dic)'
+    from categories c where c.id = 'NEG-FOOD';
+end $comida$;
+
+commit;

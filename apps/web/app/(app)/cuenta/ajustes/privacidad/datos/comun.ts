@@ -1,3 +1,4 @@
+"use client";
 /* 9d · Lo común de «Descargar mis datos» (Mi cuenta) y «Exportar los datos del negocio» (Panel › Más): las filas del archivo con su estado, si se
    puede pedir otro y bajar con POST (un uso; el GET de una vista previa nunca lo gasta: /api/datos/archivo/[id]). */
 import type { Exportacion } from "@/lib/datos/exportar";

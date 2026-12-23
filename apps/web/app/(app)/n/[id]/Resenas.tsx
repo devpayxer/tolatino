@@ -85,13 +85,11 @@ function hechos(c: Tarjeta, es: boolean) {
     if (A.trato != null && A.trato !== 0) add(A.trato === 1, "bubble", A.trato === 1 ? E2("Con respeto", "With respect") : E2("Mal trato", "Treated badly"));
     return f.slice(0, 6);
   }
-  // Doctores y Profesionales (4m): seguro aceptado, idioma, espera, explicación, cobro, lo que podía por ley, fecha, trato.
-  if (["lengua", "explico", "cobro", "ley", "fecha", "seguro"].some((k) => k in A) || F.seg != null || F.hired != null) {
+  // Doctores y Profesionales (4m): idioma, espera, explicación, cobro, lo que podía por ley, fecha, trato.
+  if (c.sp) {
     const add = (ok: boolean | null, icon: string, label: string) => f.push({ icon, label, color: ok === null ? NEUTRO : ok ? BIEN : MAL });
-    if (F.seg) add(!!F.segOk, "shield", F.segOk ? E2("Aceptaron su seguro", "Took their insurance") : E2("No aceptaron su seguro · avisaron antes", "Did not take their insurance · told them first"));
-    else if (A.seguro) add(A.seguro === "sin" ? null : A.seguro === "si", "shield", A.seguro === "si" ? E2("Aceptaron su seguro", "Took their insurance") : A.seguro === "no" ? E2("No aceptaron su seguro", "Did not take their insurance") : E2("Fue sin seguro", "Went uninsured"));
-    if (F.hired != null && F.tot != null && F.hired) add(true, "dollar", E2(`Total por escrito: $${Math.round(F.tot / 100).toLocaleString("en-US")}`, `Written total: $${Math.round(F.tot / 100).toLocaleString("en-US")}`));
-    if (A.lengua) add(A.lengua === "no" ? false : true, "bubble", A.lengua === "es" ? ("ley" in A || "fecha" in A || F.hired != null ? E2("Lo atendieron en español", "Served in Spanish") : E2("El médico habló español", "The doctor spoke Spanish")) : A.lengua === "int" ? E2("Con intérprete", "With an interpreter") : E2("No lo entendieron", "Not understood"));
+    // Seguridad · S-36 · Ni el seguro ni lo que costó salen junto al nombre: el servidor no los manda (lib/resenas-filtro.ts publicable).
+    if (A.lengua) add(A.lengua === "no" ? false : true, "bubble", A.lengua === "es" ? (c.sp === "pro" ? E2("Lo atendieron en español", "Served in Spanish") : E2("El médico habló español", "The doctor spoke Spanish")) : A.lengua === "int" ? E2("Con intérprete", "With an interpreter") : E2("No lo entendieron", "Not understood"));
     if (A.wait) add(A.wait === "a" ? true : A.wait === "c" ? false : null, "clock", { a: E2("Lo atendieron a la hora", "Seen on time"), b: E2("Esperó hasta 30 min", "Waited up to 30 min"), c: E2("Esperó más de 30 min", "Waited over 30 min") }[A.wait]);
     if (A.explico != null && A.explico !== 0) add(A.explico === 1, "check", A.explico === 1 ? E2("Le explicaron todo", "Explained everything") : E2("No le explicaron", "Did not explain"));
     if (A.cobro != null) add(A.cobro === 1, "dollar", A.cobro === 1 ? E2("Cobraron lo que dijeron", "Charged what they said") : E2("Cobraron algo que no dijeron", "Charged something not mentioned"));
