@@ -1,11 +1,12 @@
-// Prueba al revés de fiestasDia (23 dic; guardianes/fragmentos/fiestas-dia.mjs): un defecto por regla; el guardián tiene que fallar con SU mensaje;
-// se restaura y al final todo queda limpio. Solo textos (sin base). Lo que pasa de verdad: pruebas/e2e/fi1a-dia.cjs.
+// Prueba al revés de fiestasDia y fiestasEquipo (23 dic; guardianes/fragmentos/fiestas-dia.mjs y fiestas-equipo.mjs): un defecto por regla; el guardián tiene que fallar con SU mensaje;
+// se restaura y al final todo queda limpio. Solo textos (sin base). Lo que pasa de verdad: pruebas/e2e/fi1a-dia.cjs y fi1a-equipo.cjs.
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
-const R = ENT.RAIZ, G = 'fiestasDia', D = 'apps/web/lib/fiestas-dia.ts', V = 'apps/web/lib/fiestas-reservas.ts', C = 'apps/web/app/admin/acciones-colas.ts';
-// [archivo, texto (una vez), defecto, mensaje que tiene que salir]
+const R = ENT.RAIZ, D = 'apps/web/lib/fiestas-dia.ts', V = 'apps/web/lib/fiestas-reservas.ts', C = 'apps/web/app/admin/acciones-colas.ts';
+const E = 'apps/web/lib/fiestas-equipo.ts', W = 'apps/web/lib/fiestas-vigilar.ts', H = 'apps/web/lib/fiestas.ts';
+// [archivo, texto (una vez), defecto, mensaje que tiene que salir, guardián (fiestasDia si no se dice)]
 const casos = [
-  [D, 'await c.query(`select pg_advisory_xact_lock(', 'await c.query(`select length(', 'sin el candado de la fiesta'],
+  [D, "await c.query(`select pg_advisory_xact_lock(hashtext('fiesta:' || $1 || ':' || $2))`", "await c.query(`select length('fiesta:' || $1 || ':' || $2)`", 'sin el candado de la fiesta'],
   [D, 'if (!puedeEl(x).cancelar) return CAMBIO;', '', 'cancelarNoLlego no pregunta puedeEl'],
   [D, 'if (!P.noHaLlegado) return CAMBIO;', '', 'diaCliente no pregunta puedeEl'],
   [D, '(noVa || (pasoElRato && !llegada))', '(noVa || pasoElRato)', 'con una llegada que se sostiene'],
@@ -15,9 +16,16 @@ const casos = [
   [V, 'if (!(await puedeTerminar(c, o.id))) return no(', 'if (!o.past) return no(', 'cierra sin preguntar puedeTerminar'],
   [V, 'and d.case_at is null and (d.late_at is not null or d.noshow_at is not null)', 'and d.case_at is null', 'con algo abierto de ese día'],
   [C, 'await fiestaDia.candadoCaso(c, id);', '', 'sin su candado, sin decidir la fiesta'],
+  // fiestasEquipo
+  [E, 'if (!s.puede("tx", "aprobar")) return no(', 'if (false) return no(', 'sin el permiso de dinero', 'fiestasEquipo'],
+  [E, 'if (await esSuPersona(', 'if (false && await esSuPersonaX(', 'sin mirar antes su ciudad', 'fiestasEquipo'],
+  [E, 'action: "fiestas.cancelar"', 'action: "x"', 'sin auditoría en su transacción', 'fiestasEquipo'],
+  [W, "o.cancel_reason in ('negocio', 'no_llego')", "o.cancel_reason in ('negocio', 'no_llego', 'equipo')", 'que no canceló él', 'fiestasEquipo'],
+  [D, '    await vigilarCancelan(c, x.biz, x.id);\n    await cerrarCaso(', '    await cerrarCaso(', 'no se cuenta en la misma transacción', 'fiestasEquipo'],
+  [H, 'export const libreElDia', 'export const BAJAR = "update fiesta_settings set baja_hasta = null";\nexport const libreElDia', 'escribe baja_hasta', 'fiestasEquipo'],
 ];
 let bien = 0;
-for (const [f, a, b, msg] of casos) {
+for (const [f, a, b, msg, G = 'fiestasDia'] of casos) {
   const ruta = path.join(R, f), orig = fs.readFileSync(ruta, 'utf8'), n = orig.split(a).length - 1;
   if (n !== 1) { console.log(`  ✗ el lugar a cambiar aparece ${n} veces en ${f}: ${a.slice(0, 60)}`); continue; }
   fs.writeFileSync(ruta, orig.replace(a, () => b));

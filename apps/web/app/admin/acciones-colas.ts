@@ -1019,22 +1019,22 @@ export async function decidirNoche(id: string, pausar: boolean, texto: string): 
   const r = await tx(async (c) => {
     const q = await abrir(c, s, id);
     if (typeof q === "string") return q;
-    if ((q.queue !== "mesa" && q.queue !== "noid" && q.queue !== "grupo" && q.queue !== "plantones") || !q.business_id) return E2("Ese caso no es de esta cola.", "That case is not in this queue.");
+    if ((q.queue !== "mesa" && q.queue !== "noid" && q.queue !== "grupo" && q.queue !== "plantones" && q.queue !== "fcancela") || !q.business_id) return E2("Ese caso no es de esta cola.", "That case is not in this queue.");
     // 4eg · «Grupos que no abrieron» pausa las inscripciones (svc); Noche pausa mesas y lista (rsv).
     // 4ie · «Plantones» pausa las visitas y pruebas de manejo (svc).
-    const mod = q.queue === "grupo" || q.queue === "plantones" ? "svc" : "rsv";
+    const mod = q.queue === "grupo" || q.queue === "plantones" || q.queue === "fcancela" ? "svc" : "rsv";
     if (pausar) {
       await c.query(`update businesses set modules_off = modules_off || jsonb_build_object($4::text, jsonb_build_object('reason', $2::text, 'at', now(), 'by', $3::text)), updated_at = now() where id = $1 and not (modules_off ? $4::text)`, [q.business_id, m, s.id, mod]);
-      await auditar(c, { actor: s.id, action: "negocio.modulo.pausar", targetKind: "business", targetId: q.business_id, city: q.city_id, before: { modulo: q.queue === "grupo" ? "Inscripciones" : q.queue === "plantones" ? "Visitas" : "Mesas y lista", estado: "activo" }, after: { estado: "pausado", cola: q.queue === "mesa" ? "Mesas no respetadas" : q.queue === "plantones" ? "Plantones" : q.queue === "grupo" ? "Grupos que no abrieron" : "Sin identificación" }, reason: m });
+      await auditar(c, { actor: s.id, action: "negocio.modulo.pausar", targetKind: "business", targetId: q.business_id, city: q.city_id, before: { modulo: q.queue === "grupo" ? "Inscripciones" : q.queue === "plantones" ? "Visitas" : q.queue === "fcancela" ? "Pedir fecha" : "Mesas y lista", estado: "activo" }, after: { estado: "pausado", cola: q.queue === "mesa" ? "Mesas no respetadas" : q.queue === "plantones" ? "Plantones" : q.queue === "fcancela" ? "Fiestas canceladas" : q.queue === "grupo" ? "Grupos que no abrieron" : "Sin identificación" }, reason: m });
     }
     await cerrar(c, q, s, pausar ? "pausar" : "revisado", m);
-    await auditar(c, { actor: s.id, action: pausar ? "noche.cola_pausar" : "noche.cola_revisado", targetKind: "case", targetId: q.id, city: q.city_id, before: { caso: "abierto" }, after: { caso: pausar ? "mesas y lista en pausa" : "revisado, sin cambios" }, reason: m });
+    await auditar(c, { actor: s.id, action: pausar ? "noche.cola_pausar" : "noche.cola_revisado", targetKind: "case", targetId: q.id, city: q.city_id, before: { caso: "abierto" }, after: { caso: pausar ? (q.queue === "fcancela" ? "pedir fecha en pausa" : "mesas y lista en pausa") : "revisado, sin cambios" }, reason: m });
     return `ok:${mod}`;
   });
   if (!r.startsWith("ok:")) return no(r);
   const mod = r.slice(3);
   listo();
-  return { ok: true, mensaje: pausar ? (mod === "svc" ? E2("En pausa (inscripciones o visitas). El dueño ve el motivo en su panel.", "Paused (sign-ups or visits). The owner sees the reason in their dashboard.") : E2("Mesas y lista en pausa. El dueño ve el motivo en su panel.", "Tables and waitlist paused. The owner sees the reason in their dashboard.")) : E2("Caso cerrado como revisado.", "Case closed as reviewed.") };
+  return { ok: true, mensaje: pausar ? (mod === "svc" ? E2("En pausa. El dueño ve el motivo en su panel.", "Paused. The owner sees the reason in their dashboard.") : E2("Mesas y lista en pausa. El dueño ve el motivo en su panel.", "Tables and waitlist paused. The owner sees the reason in their dashboard.")) : E2("Caso cerrado como revisado.", "Case closed as reviewed.") };
 }
 
 /* Daño de una renta (4f-2): descontarlo del depósito o liberarlo. Pide decidir sobre dinero (tx:aprobar). */

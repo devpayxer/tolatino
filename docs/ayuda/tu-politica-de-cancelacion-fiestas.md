@@ -16,6 +16,8 @@ Si cancela con esos días o más, le devolvemos el depósito. Si cancela despué
 | El cliente se arrepiente | Cancela gratis en las 24 horas desde que confirmas, si faltan más de 7 días. |
 | Mi estado pide menos días | Rige lo del estado, y el panel te lo dice. Mientras no tengamos cargada la regla de tu estado, son 7 días aunque elijas más. Si la fiesta es en otro estado, cuenta también el de allá. |
 | Cancelo yo, o no llego | Vuelve todo el depósito, siempre. |
+| Cancelo, o no llego a, 2 fiestas ya confirmadas en 90 días | Sales más abajo en la lista de Fiestas, y el equipo de To'Latino lo revisa. Al pasar los 90 días vuelves a tu lugar solo. |
+| Cancelo una fiesta confirmada a menos de 14 días | El equipo recibe el aviso ese mismo momento, para ayudar a esa familia. |
 | Todavía no confirmo | El cliente cancela gratis. |
 
 ## FAQ
@@ -38,6 +40,8 @@ If they cancel with those days or more left, we refund the deposit. If they canc
 | The customer changes their mind | They cancel for free within 24 hours of your confirmation, if more than 7 days are left. |
 | My state asks for fewer days | The state’s rule applies, and the panel tells you. While we do not have your state’s rule loaded, it is 7 days even if you pick more. If the party is in another state, that state counts too. |
 | I cancel, or I do not show up | The full deposit goes back, always. |
+| I cancel, or do not show up to, 2 confirmed parties in 90 days | You show lower in the Parties list, and the To'Latino team reviews it. After the 90 days you go back to your place on your own. |
+| I cancel a confirmed party with fewer than 14 days left | The team is told right away, so it can help that family. |
 | I have not confirmed yet | The customer cancels for free. |
 
 ### FAQ

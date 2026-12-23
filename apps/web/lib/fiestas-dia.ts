@@ -1,12 +1,14 @@
 import "server-only";
 import type { PoolClient } from "pg";
-import { ponerAcceso, qAcceso, type Acceso } from "./acceso-db";
+import { ponerAcceso, qAcceso, type Acceso, txAcceso } from "./acceso-db";
 import { devolverTodo } from "./citas-salidas";
 import { COLA_AYUDA_SQL } from "./colas";
 import { cfgSql } from "./config";
 import { db, tx } from "./db";
 import { dineroAlCancelar, dineroAlNegocio, type DevCancelar } from "./devolucion-cancelar";
+import { recalcularFiltrosFiesta } from "./fiestas";
 import { diasDe, type Terminos } from "./fiestas-politica";
+import { vigilarCancelan } from "./fiestas-vigilar";
 
 /* FI-1a, P2 (docs/diseno/plan/fiestas-fi1a.md) · El día de la fiesta. Quién llegó, quién no, y qué pasa con el depósito:
    - «No ha llegado» del cliente devuelve todo solo si el negocio dijo «No voy», o pasó el rato y NO hay una llegada que se sostenga (a menos de unos metros, o que no se pudo medir).
@@ -61,7 +63,7 @@ export async function puedeTerminar(c: PoolClient, opId: string): Promise<boolea
 }
 
 type Quien = { negocio: string } | { usuario: string } | { sistema: string };
-const filtro = (q: Quien) => ("negocio" in q ? { w: "o.business_id = $2", v: q.negocio } : "usuario" in q ? { w: "o.user_id::text = $2", v: q.usuario } : { w: "$2::text is not null", v: "x" });
+const filtro = (q: Quien) => ("negocio" in q ? { w: "o.business_id = $2", v: q.negocio } : "usuario" in q ? { w: "o.user_id = $2::uuid", v: q.usuario } : { w: "$2::text is not null", v: "x" });
 const acceso = (q: Quien): Acceso => ("sistema" in q ? { sistema: "fiestas-dia" } : q);
 /* La fiesta con su candado y su fila bloqueada; f decide con lo que hay en ese momento. */
 async function conFiesta<T>(q: Quien, numero: string, f: (c: PoolClient, r: Dia) => Promise<T>): Promise<T | (ResD & { ok: false })> {
@@ -197,6 +199,7 @@ async function cancelarNoLlego(userId: string, numero: string): Promise<ResD> {
     if (!puedeEl(x).cancelar) return CAMBIO;
     await c.query(`update operations set status = 'cancelled', cancelled_by = 'user', cancelled_at = now(), cancel_reason = 'no_llego', details = details || '{"perdio":false}'::jsonb, updated_at = now() where id = $1::bigint`, [x.id]);
     await soltarDia(c, x.id);
+    await vigilarCancelan(c, x.biz, x.id);
     await cerrarCaso(c, x.id, "El negocio dijo que no iba: la fiesta quedó cancelada y se devuelve lo pagado.");
     await ev(c, x.id, "cancelled", { k: "user", id: userId }, { es: "El cliente canceló: no llegaron", en: "The customer cancelled: nobody arrived" });
     o = x; return { ok: true };
@@ -204,6 +207,7 @@ async function cancelarNoLlego(userId: string, numero: string): Promise<ResD> {
   if (r.ok && o) {
     const d = await devolver(o, userId, "no_llego"), A = await avisos();
     await A.avisarCliente(numero, "fiesta_nollego", { dinero: dineroAlCancelar(d) }); await A.avisarNeg(numero, "biz_fiesta_nollego", { dinero: dineroAlNegocio(d) });
+    await recalcularFiltrosFiesta(db(), (o as Dia).biz);
   }
   return r;
 }
@@ -233,6 +237,7 @@ export async function decidirCaso(c: PoolClient, opId: string, cents: number, st
   const pierde = !cents && diasDe(x.terms) > 0 && queda > 0, cx = !cents ? "no_estaba" : x.tarde ? "no_llego" : "equipo";
   await c.query(`update operations set status = 'cancelled', cancelled_by = 'admin', cancelled_at = now(), cancel_reason = $3, details = details || $2::jsonb, updated_at = now() where id = $1::bigint`, [x.id, JSON.stringify({ perdio: pierde }), cx]);
   await soltarDia(c, x.id);
+  if (cx === "no_llego") await vigilarCancelan(c, x.biz, x.id);
   await ev(c, x.id, "cancelled", { k: "system", id: staffId }, pierde ? { es: "El equipo de To'Latino la cerró: el depósito se queda con el negocio", en: "The To'Latino team closed it: the business keeps the deposit" } : { es: "El equipo de To'Latino la canceló: vuelve todo lo pagado en la app", en: "The To'Latino team cancelled it: everything paid in the app goes back" });
   return { cancelada: x, devuelve: !pierde, queda };
 }
@@ -241,14 +246,14 @@ export async function trasDecidirCaso(d: { cancelada: Dia; devuelve: boolean; qu
   const x = d.cancelada, r = d.devuelve ? await devolver(x, staffId, "equipo") : null, A = await avisos(), usd = `$${(d.queda / 100).toLocaleString("en-US")}`;
   await A.avisarCliente(x.num, "fiesta_caso_fin", { dinero: r ? dineroAlCancelar(r) : { es: `El depósito de ${usd} se queda con el negocio.`, en: `The business keeps the ${usd} deposit.` } });
   await A.avisarNeg(x.num, "biz_fiesta_caso_fin", { dinero: r ? dineroAlNegocio(r) : { es: ` El depósito de ${usd} se queda contigo.`, en: ` You keep the ${usd} deposit.` } });
+  await recalcularFiltrosFiesta(db(), x.biz);
 }
 
 /* ── Lo que ven las dos pantallas ── */
 export type DiaVista = Puede & { min: number; llego: string | null; tarde: string | null; resp: string | null; noEstabaVence: string | null; enCaso: boolean; llamadas: number; lugarFijo: boolean; plazos: { cancela: number; espera: number } };
 export async function vistaDia(q: { negocio: string } | { usuario: string }, numero: string): Promise<DiaVista | null> {
-  const w = filtro(q);
-  // nosemgrep: tolatino-sql-con-texto-interpolado — filtro() da una de tres condiciones fijas; los valores van en $1 y $2
-  const r = (await qAcceso<Dia>(acceso(q), `${SEL} and o.number = $1 and ${w.w}`, [numero, w.v])).rows[0];
+  const r = (await txAcceso(q, (c) => ("negocio" in q ? c.query<Dia>(`${SEL} and o.number = $1 and o.business_id = $2`, [numero, q.negocio])
+    : c.query<Dia>(`${SEL} and o.number = $1 and o.user_id = $2::uuid`, [numero, q.usuario])))).rows[0];
   return r ? { ...puedeEl(r), min: r.min, llego: r.llego, tarde: r.tarde, resp: r.resp, noEstabaVence: r.vence, enCaso: r.caso && !!r.caso_at, llamadas: r.llamo2 ? 2 : r.llamo1 ? 1 : 0, lugarFijo: (r.donde?.k ?? "local") === "local", plazos: { cancela: r.cancela, espera: r.espera } } : null;
 }
 

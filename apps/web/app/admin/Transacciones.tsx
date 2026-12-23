@@ -13,6 +13,7 @@ import type { SubAuto } from "@/lib/admin-urgencias";
 import type { EncargosAdmin } from "@/lib/encargos-admin";
 import { diaTexto, franjaTexto } from "@/lib/encargos-comun";
 import { filtroSubAuto } from "./FiltroSubAuto";
+import { fiestaEquipo } from "./acciones-fiestas";
 import { devolverTx, disputaSimular, disputaSimularResultado, exportarTx, verLlamadasTx, verRutaTx } from "./acciones-tx";
 import type { LlamadaPedido } from "@/lib/llamada-pedidos-admin";
 import { filasLlamadas } from "./Reparto9w";
@@ -244,6 +245,16 @@ export function Transacciones({ cierre = null, atascados = [], encargos, d, f, p
               cta: !x.pago || !vuelve ? E2("Cancelar pedido", "Cancel order") : x.cob ? E2(`Cancelar y devolver ${money(vuelve)}`, `Cancel and refund ${money(vuelve)}`) : E2(`Cancelar y soltar ${money(vuelve)}`, `Cancel and release ${money(vuelve)}`),
               elegir: { label: E2("MOTIVO · LO VE EL CLIENTE", "REASON · THE CUSTOMER SEES IT"), items: MOTIVOS_CX_EQ.map((m) => ({ k: m, l: E2(MOTIVO_CX_EQ_L[m].es, MOTIVO_CX_EQ_L[m].en) })) },
               nota: "persona", hacer: (m, e) => pedidoCancelarEquipo(x.num, e ?? "", m) }); } }] : []),
+            // FI-1a · El equipo cancela o cierra una fiesta (lib/fiestas-equipo.ts decide). Con un caso abierto se decide el caso, en Colas.
+            ...(devolver && !x.suya && !x.suyoNeg && x.k === "party" && x.fi?.cx && !x.fi.caso ? [{ label: E2("Cancelar fiesta", "Cancel party"), variant: "secondary", onClick: () => setConf({
+              titulo: E2(`Cancelar fiesta · ${x.num}`, `Cancel party · ${x.num}`), peligro: true, cta: E2("Cancelar fiesta", "Cancel party"),
+              sub: `${x.cob ? E2(`Hay ${money(x.cob)} de depósito cobrado. `, `There is a ${money(x.cob)} deposit charged. `) : x.reten ? E2(`Hay ${money(x.reten)} retenidos: se sueltan. `, `${money(x.reten)} is on hold: it is released. `) : ""}${E2("El cliente y el negocio reciben el aviso con tu motivo. No se puede deshacer.", "The customer and the business get the notice with your reason. This cannot be undone.")}`,
+              elegir: { label: E2("QUÉ PASA CON EL DEPÓSITO", "WHAT HAPPENS TO THE DEPOSIT"), items: [...(x.fi?.conf ? [{ k: "falla", l: E2("El negocio falló: vuelve todo y le cuenta", "The business failed: full refund, and it counts") }] : []), { k: "todo", l: E2("Sin culpa de nadie: vuelve todo", "Nobody’s fault: full refund") }, { k: "politica", l: E2("Como si cancelara el cliente: con la política", "As if the customer cancelled: under the policy") }] },
+              plantillas: [E2("El negocio nos dijo que no puede cumplir.", "The business told us it cannot do it."), E2("Los dos lo pidieron.", "Both of them asked for it."), E2("El cliente pidió cancelar y no pudo hacerlo en la app.", "The customer asked to cancel and could not do it in the app.")],
+              nota: "persona", hacer: (m, e) => fiestaEquipo(x.num, e ?? "", m) }) }] : []),
+            ...(devolver && !x.suya && !x.suyoNeg && x.k === "party" && x.fi?.fin && !x.fi.caso ? [{ label: E2("Cerrar fiesta", "Close party"), variant: "secondary", onClick: () => setConf({
+              titulo: E2(`Cerrar fiesta · ${x.num}`, `Close party · ${x.num}`), cta: E2("Cerrar fiesta", "Close party"), sub: E2("Queda como terminada y el depósito no se mueve. El cliente recibe el aviso para dejar su reseña.", "It is marked as done and the deposit does not move. The customer is asked for a review."),
+              plantillas: [E2("Los dos confirman que la fiesta se dio.", "Both confirm the party took place.")], nota: "interna", hacer: (m) => fiestaEquipo(x.num, "cerrar", m) }) }] : []),
             ...(x.st === "cx" && (x.k === "order" || x.k === "market_order" || x.k === "hold") ? [{ label: E2("Ver cierre", "See how it closed"), variant: "secondary", onClick: () => ir({ cierre: x.num }) }] : []),
             // Sandbox (2r): simular la disputa del banco y, ya respondida, el resultado.
             ...(sim && devolver && x.pid && !x.disputa && (x.pago === "captured" || x.pago === "partially_refunded") ? [{ label: E2("Simular disputa", "Simulate dispute"), variant: "secondary", onClick: () => setConf({
