@@ -18,9 +18,9 @@ const casos = [
   [Q, 'idem: `ayr-${h.id}`', 'idem: `ayr-${Date.now()}`', 'devolverRebaja: por devolverOperacion'],
   [E, 'await devolverRebaja(opId)', 'await Promise.resolve(opId)', 'cobrarLiquidacion devuelve la diferencia'],
   [E, 'neto = Math.max(0, final - rebaja)', 'neto = final', 'lo que se cobra al cerrar trae restada'],
-  [M, "+ l.fin, cita_deposito(o.id))::integer", "+ l.fin, 0)::integer", 'conserva el piso del depósito'],
+  ['packages/db/migrations/0587_deposito_que_sobra.sql', 'else cita_deposito(o.id) end)::integer', 'else 0 end)::integer', 'conserva el piso del depósito'],
   [N, "and ${CITA_SIN_EMPEZAR} and exists", "and o.status = 'confirmed' and exists", 'cancelarNoAtendida: con el candado'],
-  [N, 'idem: `ayr-${o.hid}-p${o.pid ?? 0}`', 'idem: `can-${o.id}`', 'devolverNoAtendida: por devolverAlCancelar'],
+  [N, 'devolverAlCancelar(o, { actorId, motivo: "No atendieron la cita", idem: `ayr-${o.hid}-p${o.pid ?? 0}`', 'devolverAlCancelar(o, { actorId, motivo: "No atendieron la cita", idem: `can-${o.id}`', 'devolverNoAtendida: por devolverAlCancelar'],
   [A, "h.widened_at is null and h.created_at <", 'h.created_at <', 'ampliar: una sola vez'],
 ];
 let bien = 0;
